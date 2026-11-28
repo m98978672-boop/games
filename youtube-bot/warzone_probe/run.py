@@ -43,6 +43,11 @@ def run(out):
             time.sleep(2)
             after = call('exec', CONTAINER, 'python3', '/app/container.py', 'screenshot', capture=True).stdout
             feedback = compare_frames(shot, after)
+            if action == 'DISMISS_MISSING_VIDEOS':
+                (out / 'notice-before.png').write_bytes(shot)
+                (out / 'notice-after.png').write_bytes(after)
+            if index == 23:
+                (out / 'final-frame.png').write_bytes(after)
             agent.frame_feedback = feedback['assessment']
             trace.append({'step': index+1, 'elapsed_seconds': at, 'action': action, 'command': command,
                           'ocr_menu': agent.last_menu, 'model_observation': agent.last_observation,

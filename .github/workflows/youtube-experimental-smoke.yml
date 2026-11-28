@@ -261,6 +261,26 @@ jobs:
           MKL_NUM_THREADS: '2'
           QWEN_GAME_ADAPTER_PATH: ${{ runner.temp }}/kvenya-adapter
         run: python -u youtube-bot/warzone_probe/run.py "$RUNNER_TEMP/warzone-private"
+      - name: Emit bounded private diagnostic thumbnails
+        if: always()
+        run: |
+          python - <<'PYCODE'
+          import base64, io, os
+          from pathlib import Path
+          from PIL import Image
+          folder = Path(os.environ['RUNNER_TEMP']) / 'warzone-private'
+          for name in ('notice-before.png', 'notice-after.png', 'final-frame.png'):
+              file = folder / name
+              if not file.exists():
+                  continue
+              with Image.open(file) as frame:
+                  frame.thumbnail((400, 300))
+                  buffer = io.BytesIO()
+                  frame.convert('RGB').save(buffer, format='JPEG', quality=55, optimize=True)
+              data = base64.b64encode(buffer.getvalue()).decode('ascii')
+              for offset in range(0, len(data), 2000):
+                  print(f'::notice::{name}:{offset // 2000:03d}:{data[offset:offset+2000]}')
+          PYCODE
       - name: Download Russian voice for a private action recap
         run: |
           base=https://huggingface.co/rhasspy/piper-voices/resolve/main/ru/ru_RU/irina/medium/ru_RU-irina-medium.onnx
