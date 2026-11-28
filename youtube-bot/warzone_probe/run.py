@@ -29,6 +29,9 @@ def run(out):
                 raise RuntimeError('Warzone container stopped before the desktop was ready')
             time.sleep(1)
         else: raise RuntimeError('Warzone desktop did not become ready')
+        start = float(call('exec', CONTAINER, 'cat', '/out/record-start-monotonic', capture=True).stdout)
+        if start <= 0 or start > time.monotonic():
+            raise RuntimeError('Invalid recording clock')
         agent = StrategyQwen(allow_drag=False, semantic_mission=True)
         for index in range(24):
             shot = call('exec', CONTAINER, 'python3', '/app/container.py', 'screenshot', capture=True).stdout

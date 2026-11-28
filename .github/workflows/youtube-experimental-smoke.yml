@@ -250,7 +250,7 @@ jobs:
           gh release download frontline-qwen-home --pattern adapter.tar.gz --dir "$RUNNER_TEMP/kvenya-release"
           python youtube-bot/prepare_kvenya_adapter.py "$RUNNER_TEMP/kvenya-release/adapter.tar.gz" "$RUNNER_TEMP/kvenya-adapter"
       - name: Test action validation
-        run: python -m unittest youtube-bot/tests/test_strategy_desktop.py youtube-bot/tests/test_strategy_qwen.py youtube-bot/tests/test_warzone_menu_ocr.py youtube-bot/tests/test_warzone_visual_feedback.py
+        run: python -m unittest youtube-bot/tests/test_strategy_desktop.py youtube-bot/tests/test_strategy_qwen.py youtube-bot/tests/test_warzone_menu_ocr.py youtube-bot/tests/test_warzone_visual_feedback.py youtube-bot/tests/test_warzone_voice_draft.py
       - name: Install capture inspector
         run: sudo apt-get update && sudo apt-get install -y ffmpeg tesseract-ocr
       - name: Build isolated Warzone desktop
@@ -261,6 +261,15 @@ jobs:
           MKL_NUM_THREADS: '2'
           QWEN_GAME_ADAPTER_PATH: ${{ runner.temp }}/kvenya-adapter
         run: python -u youtube-bot/warzone_probe/run.py "$RUNNER_TEMP/warzone-private"
+      - name: Download Russian voice for a private action recap
+        run: |
+          base=https://huggingface.co/rhasspy/piper-voices/resolve/main/ru/ru_RU/irina/medium/ru_RU-irina-medium.onnx
+          curl --fail --location --retry 4 --max-time 180 "$base" -o "$RUNNER_TEMP/voice.onnx"
+          curl --fail --location --retry 4 --max-time 180 "$base.json" -o "$RUNNER_TEMP/voice.onnx.json"
+      - name: Prepare private action voice draft (not a publishable review)
+        env:
+          PIPER_MODEL_PATH: ${{ runner.temp }}/voice.onnx
+        run: python youtube-bot/warzone_probe/voice_draft.py "$RUNNER_TEMP/warzone-private"
       - name: Inspect captured file and action trace
         if: always()
         run: |

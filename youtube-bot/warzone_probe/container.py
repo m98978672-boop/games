@@ -34,6 +34,7 @@ def serve():
             raise RuntimeError('Game window did not appear')
         (OUT / 'window.json').write_text(json.dumps({'window': window, 'pid': game.pid}))
         desktop()  # Verify dimensions, position and PID before any model action.
+        (OUT / 'record-start-monotonic').write_text(str(time.monotonic()))
         rec = subprocess.Popen(['ffmpeg', '-y', '-loglevel', 'warning', '-f', 'x11grab', '-video_size', '800x600', '-framerate', '20', '-i', ':93.0', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', str(OUT / 'capture.mp4')], stdin=subprocess.PIPE)
         time.sleep(3)
         if rec.poll() is not None:
