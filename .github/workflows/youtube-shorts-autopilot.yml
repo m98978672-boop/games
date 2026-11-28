@@ -269,7 +269,7 @@ jobs:
           exit 1
 
   check-puzzle-episode:
-    if: github.event_name == 'workflow_dispatch' && inputs.puzzle_episode && !inputs.review_capture_run && !inputs.adventure_preview && !inputs.check_topics_only
+    if: github.event_name == 'workflow_dispatch' && inputs.puzzle_episode && !inputs.review_capture_run && !inputs.adventure_preview && !inputs.check_topics_only && !inputs.gameplay_episode
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -305,7 +305,7 @@ jobs:
       puzzle_episode: true
 
   record-adventure-preview:
-    if: github.event_name == 'workflow_dispatch' && inputs.adventure_preview && !inputs.review_capture_run && !inputs.puzzle_episode && !inputs.check_topics_only && inputs.adventure_capture_run == ''
+    if: github.event_name == 'workflow_dispatch' && inputs.adventure_preview && !inputs.review_capture_run && !inputs.puzzle_episode && !inputs.check_topics_only && !inputs.gameplay_episode && inputs.adventure_capture_run == ''
     permissions:
       contents: read
     uses: ./.github/workflows/adventure-experiment.yml
@@ -314,7 +314,7 @@ jobs:
 
   publish-adventure-pilot:
     needs: record-puzzle-episode
-    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && !inputs.review_capture_run && !inputs.adventure_preview && !inputs.check_topics_only && ((inputs.puzzle_episode && needs.record-puzzle-episode.result == 'success') || (!inputs.puzzle_episode && inputs.adventure_capture_run != '' && inputs.adventure_capture_run != '45857021167' && inputs.adventure_capture_run != '45866506191' && inputs.adventure_capture_run != '45884136453')) }}
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && !inputs.review_capture_run && !inputs.adventure_preview && !inputs.check_topics_only && !inputs.gameplay_episode && ((inputs.puzzle_episode && needs.record-puzzle-episode.result == 'success') || (!inputs.puzzle_episode && inputs.adventure_capture_run != '' && inputs.adventure_capture_run != '45857021167' && inputs.adventure_capture_run != '45866506191' && inputs.adventure_capture_run != '45884136453')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -411,7 +411,7 @@ jobs:
           fi
 
   publish-saved-review:
-    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.review_capture_run != '' && !inputs.review_preview && !inputs.adventure_preview && !inputs.puzzle_episode && !inputs.check_topics_only && inputs.adventure_capture_run == ''
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.review_capture_run != '' && !inputs.review_preview && !inputs.adventure_preview && !inputs.puzzle_episode && !inputs.check_topics_only && !inputs.gameplay_episode && inputs.adventure_capture_run == ''
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -447,7 +447,7 @@ jobs:
           python youtube-bot/publish_review_preview.py "$RUNNER_TEMP/saved-review" "$CAPTURE_RUN" "$PUBLISH_AT"
 
   publish-verified-stk:
-    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.adventure_capture_run == '45866506191' && !inputs.puzzle_episode && !inputs.adventure_preview && !inputs.review_preview && !inputs.review_capture_run && !inputs.check_topics_only
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.adventure_capture_run == '45866506191' && !inputs.puzzle_episode && !inputs.adventure_preview && !inputs.review_preview && !inputs.review_capture_run && !inputs.check_topics_only && !inputs.gameplay_episode
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -485,7 +485,7 @@ jobs:
           python youtube-bot/publish_verified_stk.py "$RUNNER_TEMP/stk-verified" "45866506191"
 
   publish-verified-maze:
-    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.adventure_capture_run == '45884136453' && !inputs.puzzle_episode && !inputs.adventure_preview && !inputs.review_preview && !inputs.review_capture_run && !inputs.check_topics_only
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.adventure_capture_run == '45884136453' && !inputs.puzzle_episode && !inputs.adventure_preview && !inputs.review_preview && !inputs.review_capture_run && !inputs.check_topics_only && !inputs.gameplay_episode
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
