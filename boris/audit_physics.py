@@ -10,7 +10,7 @@ def smooth(a, b, t):
     return R.smooth(a, b, t)
 
 BOXES = {
-    48: lambda t: (-3.0 + 3.3*smooth(0.6, 3.2, t), 2.10, 0.80, None),
+    48: lambda t: (-1.85 + 2.15*smooth(0.6, 3.2, t), 2.10, 0.80, None),
     49: lambda t: (0.30, 2.10, 0.80, None),
     50: lambda t: (0.30, 2.10, 0.80, None),
     51: lambda t: (0.30, 2.10, 0.80, None),
@@ -45,7 +45,7 @@ for k, D in ANIM.items():
         bx, bz, rim, roof = BOXES[k](t)
         for i, (x0, x1, y0, y1, z0, z1) in enumerate(cats):
             cx, cz = (x0+x1)/2, (z0+z1)/2
-            r = max((x1-x0)/2, (z1-z0)/2) * 0.62
+            r = min(max((x1-x0)/2, (z1-z0)/2) * 0.62, 0.28)  # корпус без хвоста
             if circle_ring_hit(cx, cz, r, bx, bz):
                 if not (y0 > rim + 0.04) and not (inside_cavity(cx, cz, r, bx, bz) and y0 > 0.05):
                     bad.append((k, round(t, 1), f"cat{i} clips wall ring at ({cx:.2f},{cz:.2f}) y0={y0:.2f} rim={rim}"))
