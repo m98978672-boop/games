@@ -124,4 +124,10 @@ def make_draft(folder, voice_model):
 
 if __name__ == '__main__':
     import sys
-    make_draft(sys.argv[1], os.environ['PIPER_MODEL_PATH'])
+    try:
+        make_draft(sys.argv[1], os.environ['PIPER_MODEL_PATH'])
+    except Exception:
+        import traceback
+        message = traceback.format_exc()[-2500:]
+        print('::error::Private voice draft failed: ' + message.replace('%','%25').replace('\r','%0D').replace('\n','%0A'), flush=True)
+        raise
