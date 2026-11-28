@@ -40,6 +40,15 @@ class ReviewWorkflowFormatTests(unittest.TestCase):
                 slot = served_slot(cron, now=fired).astimezone(CHANNEL_TZ)
                 self.assertEqual(slot.strftime('%Y-%m-%d %H:%M'), '2026-11-21 ' + local_time)
 
+    def test_private_preview_cannot_reach_upload(self):
+        root = Path(__file__).resolve().parents[2]
+        workflow = (root / '.github/workflows/youtube-shorts-autopilot.yml').read_text()
+        self.assertLess(workflow.index('Refuse unavailable private review preview'),
+                        workflow.index('Start resumable YouTube upload'))
+        guard = workflow.split('- name: Refuse unavailable private review preview', 1)[1].split('- name:', 1)[0]
+        self.assertIn('if: inputs.review_preview', guard)
+        self.assertIn('exit 1', guard)
+
     def test_manual_format_and_fail_closed(self):
         for kind in ('short', 'long'):
             self.assertEqual(choose_format('workflow_dispatch', '', kind), kind)

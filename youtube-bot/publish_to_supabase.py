@@ -31,7 +31,7 @@ API_ATTEMPTS = 4
 CHUNK_ATTEMPTS = 5
 TRANSIENT_HTTP = {429, 500, 502, 503, 504}
 OIDC_HOST_SUFFIX = ".actions.githubusercontent.com"
-SUPABASE_PATHS = {"/autopilot/prepare", "/autopilot/complete", "/autopilot/fail"}
+SUPABASE_PATHS = {"/autopilot/prepare", "/autopilot/complete", "/autopilot/fail", "/autopilot/topic-history"}
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -157,7 +157,8 @@ def _read_http_error(exc: urllib.error.HTTPError) -> tuple[int, Any, bytes]:
 
 def _supabase_post(path: str, payload: dict[str, Any]) -> dict[str, Any]:
     """Call only the fixed publisher origin; safely retry idempotent job operations."""
-    url = f"{SUPABASE_BASE}{path}"
+    url = (f"https://{SUPABASE_HOST}/functions/v1/youtube-topic-history"
+           if path == "/autopilot/topic-history" else f"{SUPABASE_BASE}{path}")
     parsed = urllib.parse.urlsplit(url)
     route = ("/autopilot/topic-history" if parsed.path == "/functions/v1/youtube-topic-history"
              else parsed.path.removeprefix("/functions/v1/youtube-bot"))

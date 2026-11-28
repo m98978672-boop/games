@@ -8,13 +8,13 @@ import os
 import re
 import sys
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
 from game_reviews import generate_game_review, generate_long_narration, youtube_description, ensure_editorial_quality, make_review_title, occasionally_ask_viewers
 from renderer import render_long_review, render_short
-from schedule_policy import manual_publish_time, next_publish_slot, resolve_manual_after_render, CHANNEL_TZ
+from schedule_policy import manual_publish_time, next_publish_slot, resolve_manual_after_render, CHANNEL_TZ, served_slot, slot_format, CRON_SLOTS
 from steam_catalog import download_screenshots, load_steam_games
 from review_slot_state import QueueStateUnknown, UncertainSlot
 
@@ -58,7 +58,16 @@ def run(output: Path, *, video_format: str = "short", preview: bool = False) -> 
     if video_format not in {"short", "long"}:
         raise ValueError("video_format must be short or long")
     manual_time = os.getenv("MANUAL_PUBLISH_AT", "").strip()
-    requested = manual_publish_time(manual_time) if manual_time else None  # Validate before rendering.
+    scheduled_event = not preview and os.getenv("GITHUB_EVENT_NAME") == "schedule"
+    if scheduled_event:
+        cron = os.getenv("REVIEW_SCHEDULE", "")
+        if cron not in CRON_SLOTS or slot_format(CRON_SLOTS[cron][1]) != video_format:
+            raise ValueError("Scheduled format does not match its trusted cron slot")
+        requested = served_slot(cron)
+        if requested < datetime.now(timezone.utc) + timedelta(minutes=45):
+            raise ValueError("Scheduled slot is too close or has passed; refusing to shift or upload")
+    else:
+        requested = manual_publish_time(manual_time) if manual_time and not preview else None
     history_path = DATA_DIR / "recent-games.json"
     previous = recent_games(history_path)
     if not preview and os.getenv('REQUIRE_SHARED_TOPIC_HISTORY') == 'true':
@@ -97,6 +106,8 @@ def run(output: Path, *, video_format: str = "short", preview: bool = False) -> 
         scheduled = None
     elif requested is not None:
         scheduled, adjusted = resolve_manual_after_render(requested)
+        if adjusted and scheduled_event:
+            raise ValueError("Scheduled slot became too close during rendering; refusing to shift or upload")
         if adjusted:
             print(f"Requested Moscow time {manual_time} became too close during rendering; "
                   f"rescheduled once to {scheduled.astimezone(CHANNEL_TZ):%Y-%m-%d %H:%M} Moscow.", file=sys.stderr)
