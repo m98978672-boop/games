@@ -97,7 +97,8 @@ class StrategyQwen:
         if self.semantic_mission and self.campaign_selected and not targets:
             # Two model decisions: the intent and the map cell. OCR assistance
             # identifies the campaign menu only; no unit or destination is scripted.
-            intents = ('SELECT', 'MOVE', 'PANLEFT', 'PANRIGHT', 'PANUP', 'PANDOWN', 'WAIT')
+            # Keep the camera on the starting units until control is demonstrated.
+            intents = ('SELECT', 'MOVE', 'WAIT')
             recent_intents = [item.split('_', 1)[0] for item in self.history[-2:]]
             if len(recent_intents) == 2 and recent_intents[0] == recent_intents[1]:
                 intents = tuple(item for item in intents if item != recent_intents[0])
