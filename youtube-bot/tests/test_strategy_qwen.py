@@ -81,6 +81,21 @@ class StrategyQwenTests(unittest.TestCase):
         self.assertNotIn('SELECT', seen[0])
         self.assertIn('MOVE', seen[0])
 
+    def test_static_screen_restricts_recent_mission_intents(self):
+        calls = []
+        def choose(image, prompt, allowed):
+            calls.append(allowed)
+            return 'MOVE' if 'MOVE' in allowed else 'CC'
+        agent = StrategyQwen(menu_scanner=lambda image:[], observer=lambda image:'map',
+                             generator=choose, allow_drag=False, semantic_mission=True)
+        agent.campaign_selected = True
+        agent.frame_feedback = 'little_visible_change'
+        agent.history = ['SELECT_BB', 'SELECT_CC', 'PANDOWN']
+        self.assertEqual(agent.choose(screenshot())[0], 'MOVE_CC')
+        self.assertNotIn('SELECT', calls[0])
+        self.assertNotIn('PANDOWN', calls[0])
+        self.assertIn('MOVE', calls[0])
+
     def test_semantic_selection_rejects_unpermitted_target(self):
         replies = iter(['SELECT', 'AA'])  # The top margin is outside the map area.
         agent = StrategyQwen(menu_scanner=lambda image:[], observer=lambda image:'map',
