@@ -38,6 +38,10 @@ on:
         description: "Record today's gameplay video (one a day, only while the playthrough is open)"
         type: boolean
         default: false
+      check_topics_only:
+        description: "Read-only check of review history and publication queue; no video upload"
+        type: boolean
+        default: false
       publish_at:
         description: "Moscow time YYYY-MM-DD HH:MM; if rendering runs late, publish later once"
         type: string
@@ -72,7 +76,7 @@ jobs:
     # The gameplay firing is a different category: it must never render a review.
     # Without this guard the 17:00 Moscow run would also start a review render
     # and, on a busy day, publish a tenth video nobody asked for.
-    if: ${{ !inputs.check_topics_only && !inputs.review_capture_run && !inputs.adventure_capture_run && !inputs.puzzle_episode && !inputs.adventure_preview && !(github.event_name == 'schedule' && github.event.schedule == '0 14 * * *') }}
+    if: ${{ !inputs.check_topics_only && !inputs.review_capture_run && !inputs.adventure_capture_run && !inputs.puzzle_episode && !inputs.adventure_preview && !inputs.gameplay_episode && !(github.event_name == 'schedule' && github.event.schedule == '0 14 * * *') }}
     runs-on: ubuntu-latest
     timeout-minutes: 150
     env:
@@ -225,6 +229,44 @@ jobs:
         with:
           path: youtube-bot/data/recent-games.json
           key: youtube-review-history-${{ github.run_id }}-${{ github.run_attempt }}
+
+  check-review-state:
+    if: github.event_name == 'workflow_dispatch' && inputs.check_topics_only && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - name: Check read-only topic history and publication queue
+        run: |
+          PYTHONPATH=youtube-bot python - <<'PYCODE'
+          from publish_to_supabase import read_queue, _supabase_post
+          from review_slot_state import queue_rows
+          import re
+          jobs = queue_rows({'status': 'ok', 'jobs': read_queue()})
+          data = _supabase_post('/autopilot/topic-history', {})
+          ids = data.get('game_ids')
+          if type(data.get('version')) is not int or data['version'] != 1 or not isinstance(ids, list) or len(ids) > 20000 or any(not isinstance(x, str) or not re.fullmatch(r'[a-z0-9-]{1,60}', x) for x in ids) or len(ids) != len(set(ids)):
+              raise ValueError('Incomplete review topic history')
+          print(f'Read-only check passed: {len(jobs)} queue records, {len(ids)} topic IDs. No upload was attempted.')
+          PYCODE
+
+  gameplay-not-ready:
+    if: github.event_name == 'workflow_dispatch' && inputs.gameplay_episode
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Stop instead of publishing a non-gameplay review
+        run: |
+          echo '::error::Gameplay recording is not ready; no video was rendered or uploaded.'
+          exit 1
 
   check-puzzle-episode:
     if: github.event_name == 'workflow_dispatch' && inputs.puzzle_episode && !inputs.review_capture_run && !inputs.adventure_preview && !inputs.check_topics_only

@@ -50,6 +50,15 @@ class ReviewWorkflowFormatTests(unittest.TestCase):
         self.assertIn('--preview', preview)
         self.assertIn('Save private review preview', workflow)
 
+    def test_manual_gameplay_and_state_check_cannot_start_review_upload(self):
+        root = Path(__file__).resolve().parents[2]
+        workflow = (root / '.github/workflows/youtube-shorts-autopilot.yml').read_text()
+        review = workflow.split('  create-and-schedule:', 1)[1].split('runs-on:', 1)[0]
+        self.assertIn('!inputs.gameplay_episode', review)
+        self.assertIn('!inputs.check_topics_only', review)
+        self.assertIn('  check-review-state:', workflow)
+        self.assertIn('  gameplay-not-ready:', workflow)
+
     def test_manual_format_and_fail_closed(self):
         for kind in ('short', 'long'):
             self.assertEqual(choose_format('workflow_dispatch', '', kind), kind)
