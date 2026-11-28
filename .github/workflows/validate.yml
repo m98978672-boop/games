@@ -56,6 +56,7 @@ jobs:
             youtube-bot/tests/test_warzone_menu_ocr.py \
             youtube-bot/tests/test_warzone_visual_feedback.py \
             youtube-bot/tests/test_warzone_voice_draft.py \
+            youtube-bot/tests/test_warzone_frame_notice.py \
             youtube-bot/tests/test_speech_policy.py \
             youtube-bot/tests/test_autopilot.py \
             youtube-bot/tests/test_youtube_api.py \
