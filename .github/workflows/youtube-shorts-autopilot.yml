@@ -192,6 +192,12 @@ jobs:
           for attempt in 1 2; do
             if python youtube-bot/run_game_review.py "$RUNNER_TEMP/games-review.mp4" --format "$VIDEO_FORMAT"; then
               exit 0
+            else
+              status=$?
+              if [ "$status" = 3 ] || [ "$status" = 75 ]; then
+                echo "::error::Publication slot is occupied or uncertain; no retry or upload."
+                exit "$status"
+              fi
             fi
             if [ "$attempt" = 1 ]; then
               echo "::warning::Review rendering failed; retrying once before any upload."

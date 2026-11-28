@@ -59,6 +59,14 @@ class ReviewWorkflowFormatTests(unittest.TestCase):
         self.assertIn('  check-review-state:', workflow)
         self.assertIn('  gameplay-not-ready:', workflow)
 
+    def test_uncertain_queue_never_retries_render(self):
+        root = Path(__file__).resolve().parents[2]
+        workflow = (root / '.github/workflows/youtube-shorts-autopilot.yml').read_text()
+        render = workflow.split('- name: Generate a Steam-sourced Russian game review', 1)[1].split('- name:', 1)[0]
+        self.assertIn('status=$?', render)
+        self.assertIn('[ "$status" = 3 ] || [ "$status" = 75 ]', render)
+        self.assertIn('exit "$status"', render)
+
     def test_manual_format_and_fail_closed(self):
         for kind in ('short', 'long'):
             self.assertEqual(choose_format('workflow_dispatch', '', kind), kind)
