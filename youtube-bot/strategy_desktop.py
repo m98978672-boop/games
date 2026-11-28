@@ -14,7 +14,7 @@ from typing import Any
 WIDTH, HEIGHT = 800, 600
 KEYS = {'escape': 'Escape', 'enter': 'Return', 'space': 'space',
         'up': 'Up', 'down': 'Down', 'left': 'Left', 'right': 'Right',
-        'pause': 'Pause'}
+        'pause': 'Pause', 'select_all': 'ctrl+u'}  # Warzone Ctrl+U: select all units.
 
 
 def _point(value: Any) -> tuple[int, int]:

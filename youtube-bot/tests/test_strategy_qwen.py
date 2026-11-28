@@ -68,6 +68,12 @@ class StrategyQwenTests(unittest.TestCase):
         self.assertNotIn('RAB', selected)
         self.assertIn('RAC', selected)
 
+    def test_select_all_is_an_explicit_model_choice(self):
+        agent = StrategyQwen(menu_scanner=lambda image:[], observer=lambda image:'map',
+                             generator=lambda image,prompt,allowed:'SELECTALL', semantic_mission=True)
+        agent.campaign_selected = True
+        self.assertEqual(agent.choose(screenshot()), ('SELECTALL', {'type':'key','key':'select_all'}))
+
     def test_semantic_mission_actions_are_two_model_choices(self):
         replies = iter(['SELECT', 'CC', 'MOVE', 'CD'])
         agent = StrategyQwen(menu_scanner=lambda image:[], observer=lambda image:'map',
