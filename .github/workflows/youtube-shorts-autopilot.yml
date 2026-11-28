@@ -6,12 +6,12 @@ name: YouTube reviews autopilot (Shorts and long)
 on:
   schedule:
     # Owner-approved review cadence: two Shorts and one long per day.
-    - cron: "0 3 * * *" # Short at 09:00 Moscow
-    - cron: "0 7 * * *" # Short at 13:00 Moscow
-    - cron: "0 0 * * *" # Long review at 06:00 Moscow
+    - cron: "0 2 * * *" # Fires 05:00 Moscow for the 08:00 Short
+    - cron: "0 6 * * *" # Fires 09:00 Moscow for the 12:00 Short
+    - cron: "0 0 * * *" # Fires 03:00 Moscow for the 06:00 long review
     # Gameplay: one a day at 18:00 Moscow, and only while a playthrough is open.
     # The run checks readiness; a finished playthrough uploads nothing.
-    - cron: "0 14 * * *"
+    - cron: "0 14 * * *" # Fires 17:00 Moscow for the 18:00 gameplay slot
   workflow_dispatch:
     inputs:
       review_capture_run:
@@ -102,6 +102,11 @@ jobs:
           python-version: "3.11"
           cache: pip
           cache-dependency-path: youtube-bot/requirements-autopilot.txt
+      - name: Refuse unavailable private review preview
+        if: inputs.review_preview
+        run: |
+          echo "::error::Private review preview is temporarily unavailable; no video will be uploaded."
+          exit 1
       - name: Select review format from trusted workflow event
         run: python youtube-bot/review_workflow_format.py
       - name: Validate optional manual publication time

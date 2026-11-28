@@ -24,6 +24,22 @@ class ReviewWorkflowFormatTests(unittest.TestCase):
         self.assertEqual(kinds.count('long'), 1)
         # One gameplay firing a day, recognised as its own category.
         self.assertEqual(kinds.count('gameplay'), 1)
+    def test_review_slots_and_utc_firings_match_owner_cadence(self):
+        from datetime import datetime, timezone
+        from schedule_policy import CHANNEL_TZ, served_slot
+        expected = {
+            '0 2 * * *': ('short', '08:00'),
+            '0 6 * * *': ('short', '12:00'),
+            '0 0 * * *': ('long', '06:00'),
+        }
+        for cron, (kind, local_time) in expected.items():
+            with self.subTest(cron=cron):
+                self.assertEqual(choose_format('schedule', cron, ''), kind)
+                hour = int(cron.split()[1])
+                fired = datetime(2026, 11, 21, hour, tzinfo=timezone.utc)
+                slot = served_slot(cron, now=fired).astimezone(CHANNEL_TZ)
+                self.assertEqual(slot.strftime('%Y-%m-%d %H:%M'), '2026-11-21 ' + local_time)
+
     def test_manual_format_and_fail_closed(self):
         for kind in ('short', 'long'):
             self.assertEqual(choose_format('workflow_dispatch', '', kind), kind)
