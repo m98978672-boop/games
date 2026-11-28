@@ -87,6 +87,9 @@ class RunReviewTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             with patch.object(run_game_review, "DATA_DIR", root), \
+                 patch('publish_to_supabase.read_queue', return_value=[]), \
+                 patch.object(run_game_review, 'reserve_slot_before_render', return_value=datetime(2026, 11, 24, 13, tzinfo=timezone.utc)), \
+                 patch.object(run_game_review, 'settle_slot_after_render', return_value=(datetime(2026, 11, 24, 13, tzinfo=timezone.utc), False)), \
                  patch.object(run_game_review, "load_steam_games", return_value=[game]), \
                  patch.object(run_game_review, "generate_game_review", return_value=review), \
                  patch.object(run_game_review, "generate_long_narration", return_value=[{"dialogue": "текст"} for _ in range(10)]), \
@@ -109,6 +112,7 @@ class RunReviewTests(unittest.TestCase):
         template = [{'dialogue': 'Повторяемая фраза ' * 12, 'generation': 'source-template'} for _ in range(10)]
         with tempfile.TemporaryDirectory() as temp, \
              patch.object(run_game_review, 'DATA_DIR', Path(temp)), \
+             patch('publish_to_supabase.read_queue', return_value=[]), \
              patch.object(run_game_review, 'load_steam_games', return_value=[game]), \
              patch.object(run_game_review, 'generate_game_review', return_value=review), \
              patch.object(run_game_review, 'generate_long_narration', return_value=template), \

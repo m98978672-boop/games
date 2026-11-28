@@ -102,15 +102,10 @@ jobs:
           python-version: "3.11"
           cache: pip
           cache-dependency-path: youtube-bot/requirements-autopilot.txt
-      - name: Refuse unavailable private review preview
-        if: inputs.review_preview
-        run: |
-          echo "::error::Private review preview is temporarily unavailable; no video will be uploaded."
-          exit 1
       - name: Select review format from trusted workflow event
         run: python youtube-bot/review_workflow_format.py
       - name: Validate optional manual publication time
-        if: env.MANUAL_PUBLISH_AT != ''
+        if: env.MANUAL_PUBLISH_AT != '' && !inputs.review_preview
         run: python youtube-bot/schedule_policy.py --manual-publish-at "$MANUAL_PUBLISH_AT"
       - name: Require the explicit owner-approved audience value
         run: |
@@ -184,6 +179,7 @@ jobs:
             ${{ runner.temp }}/ru_RU-irina-medium.onnx.json
           key: piper-ru-irina-medium-v1
       - name: Generate a Steam-sourced Russian game review with local Qwen
+        if: ${{ !inputs.review_preview }}
         env:
           HF_HOME: ${{ runner.temp }}/huggingface
         run: |
@@ -201,7 +197,28 @@ jobs:
           echo "::error::Review rendering failed twice; no upload was started."
           exit 1
       - name: Start resumable YouTube upload and schedule
+        if: ${{ !inputs.review_preview }}
         run: python youtube-bot/publish_to_supabase.py "$RUNNER_TEMP/games-review.result.json"
+      - name: Render a private review preview without publication
+        if: inputs.review_preview
+        env:
+          HF_HOME: ${{ runner.temp }}/huggingface
+        run: |
+          mkdir -p "$RUNNER_TEMP/review-preview"
+          python -u youtube-bot/run_game_review.py "$RUNNER_TEMP/review-preview/review.mp4" --format "$VIDEO_FORMAT" --preview
+      - name: Verify private review preview
+        if: inputs.review_preview
+        run: python youtube-bot/verify_review_artifact.py "$RUNNER_TEMP/review-preview"
+      - name: Save private review preview
+        if: inputs.review_preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: voiced-steam-review-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/review-preview/review.mp4
+            ${{ runner.temp }}/review-preview/review.result.json
+            ${{ runner.temp }}/review-preview/review.media.json
+          if-no-files-found: error
       - name: Retain only non-sensitive model selection memory
         if: always() && hashFiles('youtube-bot/data/recent-games.json') != ''
         uses: actions/cache/save@v6

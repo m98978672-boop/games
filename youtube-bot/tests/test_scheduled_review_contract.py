@@ -34,6 +34,7 @@ class ScheduledReviewContract(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, \
              patch.dict(os.environ, {'GITHUB_EVENT_NAME': 'schedule', 'REVIEW_SCHEDULE': '0 2 * * *'}, clear=True), \
              patch.object(review, 'served_slot', return_value=selected), \
+             patch('publish_to_supabase.read_queue', return_value=[]), \
              patch.object(review, 'load_steam_games', return_value=[{}]), \
              patch.object(review, 'generate_game_review', return_value=game), \
              patch.object(review, 'download_screenshots', return_value=[]), \

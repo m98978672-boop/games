@@ -71,6 +71,14 @@ class StrategyQwen:
             allowed = tuple('D'+cell for cell in CELLS) + ('WAIT',)
         menu = self.menu_scanner(screenshot) if not self.drag_start else []
         self.last_menu = menu
+        # The known first-run missing-video notice may block all map input.
+        # Closing this infrastructure warning is not a model gameplay action.
+        notice = next((item for item in menu if item['label'] == 'dismiss missing videos'), None)
+        if notice:
+            action = 'DISMISS_MISSING_VIDEOS'
+            self.history.append(action)
+            self.menu_actions += 1
+            return action, {'type': 'click', 'at': notice['at'], 'button': 'left'}
         # OCR only proposes visible menu targets. Qwen chooses the token; no
         # menu option is clicked automatically and OCR is never proof of play.
         targets = {f'M{chr(65 + i // 5)}{chr(65 + i % 5)}': item for i, item in enumerate(menu)}

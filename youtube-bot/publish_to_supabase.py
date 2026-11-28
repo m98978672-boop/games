@@ -31,7 +31,7 @@ API_ATTEMPTS = 4
 CHUNK_ATTEMPTS = 5
 TRANSIENT_HTTP = {429, 500, 502, 503, 504}
 OIDC_HOST_SUFFIX = ".actions.githubusercontent.com"
-SUPABASE_PATHS = {"/autopilot/prepare", "/autopilot/complete", "/autopilot/fail", "/autopilot/topic-history"}
+SUPABASE_PATHS = {"/autopilot/prepare", "/autopilot/complete", "/autopilot/fail", "/autopilot/topic-history", "/autopilot/queue"}
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -157,11 +157,14 @@ def _read_http_error(exc: urllib.error.HTTPError) -> tuple[int, Any, bytes]:
 
 def _supabase_post(path: str, payload: dict[str, Any]) -> dict[str, Any]:
     """Call only the fixed publisher origin; safely retry idempotent job operations."""
-    url = (f"https://{SUPABASE_HOST}/functions/v1/youtube-topic-history"
-           if path == "/autopilot/topic-history" else f"{SUPABASE_BASE}{path}")
+    read_endpoints = {"/autopilot/topic-history": "youtube-topic-history",
+                      "/autopilot/queue": "youtube-review-queue"}
+    url = (f"https://{SUPABASE_HOST}/functions/v1/{read_endpoints[path]}"
+           if path in read_endpoints else f"{SUPABASE_BASE}{path}")
     parsed = urllib.parse.urlsplit(url)
-    route = ("/autopilot/topic-history" if parsed.path == "/functions/v1/youtube-topic-history"
-             else parsed.path.removeprefix("/functions/v1/youtube-bot"))
+    route = next((key for key, slug in read_endpoints.items()
+                  if parsed.path == f"/functions/v1/{slug}"),
+                 parsed.path.removeprefix("/functions/v1/youtube-bot"))
     if parsed.scheme != "https" or parsed.hostname != SUPABASE_HOST or route not in SUPABASE_PATHS:
         raise PublishError("Publisher URL failed the network allowlist.")
     body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
@@ -524,6 +527,12 @@ def diagnostic_category(error: Exception) -> tuple[str, str]:
     if "youtube" in text or "upload" in text:
         return "youtube-upload", "YouTube upload failed. Check YouTube Studio before any retry."
     return "unknown", "Upload step failed. Inspect its log and YouTube Studio before any retry."
+
+
+def read_queue() -> list[dict[str, Any]]:
+    """Fetch complete upcoming reservations, failing closed when unavailable."""
+    from review_slot_state import queue_rows
+    return queue_rows(_supabase_post("/autopilot/queue", {}))
 
 
 if __name__ == "__main__":

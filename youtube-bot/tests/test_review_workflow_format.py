@@ -43,11 +43,12 @@ class ReviewWorkflowFormatTests(unittest.TestCase):
     def test_private_preview_cannot_reach_upload(self):
         root = Path(__file__).resolve().parents[2]
         workflow = (root / '.github/workflows/youtube-shorts-autopilot.yml').read_text()
-        self.assertLess(workflow.index('Refuse unavailable private review preview'),
-                        workflow.index('Start resumable YouTube upload'))
-        guard = workflow.split('- name: Refuse unavailable private review preview', 1)[1].split('- name:', 1)[0]
-        self.assertIn('if: inputs.review_preview', guard)
-        self.assertIn('exit 1', guard)
+        upload = workflow.split('- name: Start resumable YouTube upload and schedule', 1)[1].split('- name:', 1)[0]
+        self.assertIn('!inputs.review_preview', upload)
+        preview = workflow.split('- name: Render a private review preview without publication', 1)[1].split('- name:', 1)[0]
+        self.assertIn('if: inputs.review_preview', preview)
+        self.assertIn('--preview', preview)
+        self.assertIn('Save private review preview', workflow)
 
     def test_manual_format_and_fail_closed(self):
         for kind in ('short', 'long'):
@@ -81,11 +82,9 @@ class ReviewWorkflowFormatTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[2]
         workflow = (root / '.github/workflows/youtube-shorts-autopilot.yml').read_text(encoding='utf-8')
         self.assertIn("github.event.schedule == '0 14 * * *'", workflow)
-        # Its own concurrency lane, checked before the review lanes.
-        group = workflow[workflow.index('group: youtube-review-'):]
-        group = group[:group.index('\n')]
-        self.assertIn("'gameplay'", group)
-        self.assertLess(group.index("'gameplay'"), group.index("'long'"))
+        # A single serial publisher lane prevents interleaved uploads.
+        self.assertIn('group: youtube-shorts-autopilot', workflow)
+        self.assertIn('cancel-in-progress: false', workflow)
         # And the review render is explicitly skipped for it.
         start = workflow.index('  create-and-schedule:')
         condition = workflow[start:workflow.index('runs-on', start)]
@@ -102,16 +101,8 @@ class ReviewWorkflowFormatTests(unittest.TestCase):
         self.assertNotIn('publish_to_supabase.py', monitor)
         self.assertNotIn('gh run rerun', monitor)
         self.assertNotIn('gh workflow run', monitor)
-        # Annotations must be read from the check run: the Actions job endpoint
-        # answers 404, which used to put a raw "Not Found" JSON blob into the
-        # issue instead of the failed step's message.
-        self.assertIn('/$1/${job_id}/annotations', monitor)
-        self.assertIn('read_annotations check-runs', monitor)
-        # The 404 body is valid JSON but not an array; the reader must require
-        # an array, otherwise the fallback never runs and the blob is kept.
-        self.assertIn('if type == "array"', monitor)
-        # Report the job that actually failed, not jobs[0]: the workflow also
-        # has a read-only reconciliation job that normally succeeds.
-        self.assertIn('select(.conclusion == "failure")][0].id', monitor)
+        # The monitor reports the run link, without copying potentially sensitive logs.
+        self.assertIn('RUN_URL', monitor)
+        self.assertIn('секреты и полные логи', monitor)
 
 if __name__ == '__main__': unittest.main()

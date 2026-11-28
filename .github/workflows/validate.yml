@@ -49,6 +49,13 @@ jobs:
             youtube-bot/tests/test_run_game_review.py \
             youtube-bot/tests/test_publish_to_supabase.py \
             youtube-bot/tests/test_review_workflow_format.py \
+            youtube-bot/tests/test_review_batch.py \
+            youtube-bot/tests/test_scheduled_review_contract.py \
+            youtube-bot/tests/test_strategy_qwen.py \
+            youtube-bot/tests/test_strategy_desktop.py \
+            youtube-bot/tests/test_warzone_menu_ocr.py \
+            youtube-bot/tests/test_warzone_visual_feedback.py \
+            youtube-bot/tests/test_warzone_voice_draft.py \
             youtube-bot/tests/test_speech_policy.py \
             youtube-bot/tests/test_autopilot.py \
             youtube-bot/tests/test_youtube_api.py \
@@ -81,6 +88,8 @@ jobs:
             youtube-bot/tests/test_voxel_voiceover.py \
             youtube-bot/tests/test_feedback_youtube.py \
             youtube-bot/tests/test_playthrough_continue.py
+          node supabase/functions/youtube-bot/tests/review-queue.test.mjs
+          node supabase/functions/youtube-bot/tests/topic-history.test.mjs
           node supabase/functions/youtube-bot/tests/oidc-policy.test.mjs
           node youtube-bot/gameplay/test-solver2048.cjs
           node --check youtube-bot/gameplay/play2048.cjs

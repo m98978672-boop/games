@@ -36,6 +36,14 @@ def candidates_from_tsv(text):
     for words in groups.values():
         words.sort()
         normalized = ' '.join(v[4] for v in words)
+        # A first-run in-game notice covers the mission screen when optional
+        # campaign movies are absent. Match its exact visible heading, within
+        # the known dialog area, before exposing the safe Dismiss target. This
+        # is UI housekeeping, not a gameplay move or evidence of progress.
+        if normalized == 'campaign videos are missing':
+            x1, y1 = min(w[0] for w in words), min(w[1] for w in words)
+            if 130 <= x1 <= 190 and 0 <= y1 <= 65:
+                return [{'label': 'dismiss missing videos', 'at': (450, 80)}]
         label = next((s for s in LABELS if normalized == s), None)
         if not label:
             continue

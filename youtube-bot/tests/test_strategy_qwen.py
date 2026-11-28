@@ -11,6 +11,14 @@ def screenshot(size=(800,600)):
     data=io.BytesIO(); Image.new('RGB',size).save(data,format='PNG'); return data.getvalue()
 
 class StrategyQwenTests(unittest.TestCase):
+    def test_known_missing_videos_notice_is_dismissed_without_a_game_action(self):
+        def no_model(*args, **kwargs):
+            raise AssertionError('UI notice should not invoke a model decision')
+        agent = StrategyQwen(menu_scanner=lambda image:[{'label':'dismiss missing videos', 'at':(450,80)}],
+                             observer=no_model, generator=no_model, semantic_mission=True)
+        agent.campaign_selected = True
+        self.assertEqual(agent.choose(screenshot()), ('DISMISS_MISSING_VIDEOS', {'type':'click','at':(450,80),'button':'left'}))
+
     def test_grid_click_is_model_choice(self):
         agent=StrategyQwen(menu_scanner=lambda image:[], observer=lambda image:'test screen', generator=lambda image,prompt,allowed:'LAA')
         self.assertEqual(agent.choose(screenshot()),('LAA', {'type':'click','at':(80,50),'button':'left'}))

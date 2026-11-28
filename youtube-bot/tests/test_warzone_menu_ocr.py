@@ -28,6 +28,13 @@ class MenuOCRTests(unittest.TestCase):
         self.assertEqual(candidates_from_tsv(HEADER+'\n'.join(rows)),
                          [{'label':'alpha campaign', 'at':(392,254)}])
 
+    def test_missing_campaign_video_notice_is_bounded(self):
+        rows = [f'5\t1\t1\t1\t1\t{i+1}\t{160+i*65}\t20\t60\t12\t90\t{word}'
+                for i, word in enumerate(('Campaign', 'videos', 'are', 'missing'))]
+        self.assertEqual(candidates_from_tsv(HEADER+'\n'.join(rows)),
+                         [{'label':'dismiss missing videos', 'at':(450,80)}])
+        self.assertEqual(candidates_from_tsv(HEADER+'\n'.join(row.replace('\t20\t60\t12', '\t250\t60\t12') for row in rows)), [])
+
     def test_contrast_recovers_menu_and_deduplicates(self):
         img = io.BytesIO(); Image.new('RGB',(800,600)).save(img,'PNG')
         rows = ['5\t1\t1\t1\t1\t1\t300\t240\t70\t28\t80\tAlpha',

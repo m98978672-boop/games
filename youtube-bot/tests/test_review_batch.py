@@ -23,10 +23,10 @@ class ReviewBatchTests(unittest.TestCase):
         self.assertEqual(plan(2, 'long', '2026-11-25 20:30', now=now), ['2026-11-25 20:30', '2026-11-26 06:00'])
         self.assertEqual(plan(1, 'short', '', now=now), [''])
         # The approved cadence spreads the batch over days.
-        self.assertEqual(plan(5, 'short', '2026-11-25 09:00', now=now),
-                         ['2026-11-25 09:00', '2026-11-25 13:00', '2026-11-26 09:00',
-                          '2026-11-26 13:00', '2026-11-27 09:00'])
-        self.assertEqual(plan(2, 'short', '', now=now), ['2026-11-25 09:00', '2026-11-25 13:00'])
+        self.assertEqual(plan(5, 'short', '2026-11-25 08:00', now=now),
+                         ['2026-11-25 08:00', '2026-11-25 12:00', '2026-11-26 08:00',
+                          '2026-11-26 12:00', '2026-11-27 08:00'])
+        self.assertEqual(plan(2, 'short', '', now=now), ['2026-11-25 08:00', '2026-11-25 12:00'])
         self.assertEqual(plan(2, 'long', '', now=now), ['2026-11-25 06:00', '2026-11-26 06:00'])
         for args in [(0, 'short', ''), (6, 'short', ''), (3, 'long', ''), (1, 'other', '')]:
             with self.subTest(args=args), self.assertRaises(ValueError):
@@ -172,7 +172,7 @@ class ReviewBatchTests(unittest.TestCase):
         self.assertEqual(len(shorts), 4)
         self.assertEqual(shorts, sorted(shorts))
         # Every planned time must be one of the two regular Short slots.
-        allowed_short = {'09:00', '13:00'}
+        allowed_short = {'08:00', '12:00'}
         self.assertTrue(all(s[11:] in allowed_short for s in shorts), shorts)
         longs = plan(2, 'long', '', now=now)
         self.assertEqual(len(longs), 2)
