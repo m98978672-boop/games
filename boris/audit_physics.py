@@ -10,15 +10,15 @@ def smooth(a, b, t):
     return R.smooth(a, b, t)
 
 BOXES = {
-    48: lambda t: (-1.85 + 2.15*smooth(0.6, 3.2, t), 2.10, 0.80, None),
-    49: lambda t: (0.30, 2.10, 0.80, None),
-    50: lambda t: (0.30, 2.10, 0.80, None),
-    51: lambda t: (0.30, 2.10, 0.80, None),
-    52: lambda t: (0.30, 2.10, 0.80, None),
-    53: lambda t: (0.30 + 1.30*smooth(1.2, 4.0, t) - 0.30*smooth(4.0, 4.8, t)*(1-smooth(4.8, 5.6, t)), 2.10, 0.80, None),
-    54: lambda t: (0.30, 2.10, 0.80, 0.81 if smooth(1.0, 2.4, t) > 0.8 else None),
-    55: lambda t: (0.30, 2.10, 0.80, 0.81),
-    56: lambda t: (0.30, 2.10, 0.80, 0.81),
+    48: lambda t: (-1.85 + 2.15*smooth(0.6, 3.2, t), 2.10, 0.816, None),
+    49: lambda t: (0.30, 2.10, 0.816, None),
+    50: lambda t: (0.30, 2.10, 0.816, None),
+    51: lambda t: (0.30, 2.10, 0.816, None),
+    52: lambda t: (0.30, 2.10, 0.816, None),
+    53: lambda t: (0.30 + 1.30*smooth(1.2, 4.0, t) - 0.30*smooth(4.0, 4.8, t)*(1-smooth(4.8, 5.6, t)), 2.10, 0.816, None),
+    54: lambda t: (0.30, 2.10, 0.816, 0.826 if smooth(1.0, 2.4, t) > 0.8 else None),
+    55: lambda t: (0.30, 2.10, 0.816, 0.826),
+    56: lambda t: (0.30, 2.10, 0.816, 0.826),
 }
 ANIM = {48: 16, 49: 16, 50: 15, 51: 16, 52: 17, 53: 16, 54: 16, 55: 16, 56: 16}
 HW, HD, WALL = 0.55, 0.50, 0.06

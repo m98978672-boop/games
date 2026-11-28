@@ -55,8 +55,23 @@ def box(c, s, col):
          (p[2],p[3],p[7],p[6]),(p[1],p[2],p[6],p[5]),(p[0],p[3],p[7],p[4])]
     return [(list(q), col, False) for q in f]
 
-def quad(a, b, c, d, col, emis=False):
-    return [([a, b, c, d], col, emis)]
+def quad(a, b, c, d, col, emis=False, bias=0.0):
+    return [([a, b, c, d], col, emis, False, bias)]
+
+def tiled_quad(a, b, c, d, col, nx=4, ny=4, emis=False, bias=0.0):
+    """Большой квад, разбитый на nx*ny плиток: у художника по глубине сортировка
+    по средней глубине грани, поэтому огромные пол/стены перекрывали ближние
+    объекты. Мелкие плитки сортируются локально и правильно."""
+    def lp(p, q, u): return (p[0]+(q[0]-p[0])*u, p[1]+(q[1]-p[1])*u, p[2]+(q[2]-p[2])*u)
+    out = []
+    for i in range(nx):
+        for j in range(ny):
+            u0, u1 = i/float(nx), (i+1)/float(nx)
+            v0, v1 = j/float(ny), (j+1)/float(ny)
+            p00, p10 = lp(a, b, u0), lp(a, b, u1)
+            p01, p11 = lp(d, c, u0), lp(d, c, u1)
+            out.append(([lp(p00, p01, v0), lp(p10, p11, v0), lp(p10, p11, v1), lp(p00, p01, v1)], col, emis, False, bias))
+    return out
 
 def scale_pts(pts, c, s):
     return [(c[0]+(p[0]-c[0])*s, c[1]+p[1]*s, c[2]+(p[2]-c[2])*s) for p in pts]
@@ -669,49 +684,49 @@ def room_faces(night=False, lamp=0.0):
     f = []
     wall = (206, 188, 168) if not night else (132, 116, 112)
     wall_d = (188, 170, 150) if not night else (104, 92, 90)
-    f += quad((-2.6, 0, -1.2), (2.6, 0, -1.2), (2.6, 0, 3.8), (-2.6, 0, 3.8), (128, 100, 74))
+    f += tiled_quad((-2.6, 0, -1.2), (2.6, 0, -1.2), (2.6, 0, 3.8), (-2.6, 0, 3.8), (128, 100, 74), 8, 10)
     for i2 in range(-2, 3):
-        f += quad((i2*0.9-0.02, 0.004, -1.2), (i2*0.9+0.02, 0.004, -1.2),
-                  (i2*0.9+0.02, 0.004, 3.8), (i2*0.9-0.02, 0.004, 3.8), (106, 80, 58))
+        f += tiled_quad((i2*0.9-0.02, 0.004, -1.2), (i2*0.9+0.02, 0.004, -1.2),
+                        (i2*0.9+0.02, 0.004, 3.8), (i2*0.9-0.02, 0.004, 3.8), (106, 80, 58), 1, 10, False, 0.08)
     for zz in (0.4, 1.3, 2.2, 3.1):
-        f += quad((-2.6, 0.004, zz-0.02), (2.6, 0.004, zz-0.02), (2.6, 0.004, zz+0.02), (-2.6, 0.004, zz+0.02), (106, 80, 58))
-    f += quad((-2.6, 0.008, 3.70), (2.6, 0.008, 3.70), (2.6, 0.008, 3.80), (-2.6, 0.008, 3.80), (88, 66, 48))
-    f += quad((-2.58, 0.0, 1.70), (-2.58, 0.0, 2.70), (-2.58, 1.90, 2.70), (-2.58, 1.90, 1.70), (104, 76, 52))
-    f += quad((-2.57, 0.0, 1.66), (-2.57, 0.0, 1.74), (-2.57, 1.94, 1.74), (-2.57, 1.94, 1.66), (86, 62, 42))
-    f += quad((-2.57, 1.90, 1.66), (-2.57, 1.90, 2.74), (-2.57, 1.94, 2.74), (-2.57, 1.94, 1.66), (86, 62, 42))
-    f += quad((-2.56, 0.92, 2.52), (-2.56, 0.92, 2.60), (-2.56, 1.00, 2.60), (-2.56, 1.00, 2.52), (214, 186, 120))
-    f += quad((-2.6, 0, 3.8), (2.6, 0, 3.8), (2.6, 2.7, 3.8), (-2.6, 2.7, 3.8), wall)
+        f += tiled_quad((-2.6, 0.004, zz-0.02), (2.6, 0.004, zz-0.02), (2.6, 0.004, zz+0.02), (-2.6, 0.004, zz+0.02), (106, 80, 58), 8, 1, False, 0.08)
+    f += tiled_quad((-2.6, 0.008, 3.70), (2.6, 0.008, 3.70), (2.6, 0.008, 3.80), (-2.6, 0.008, 3.80), (88, 66, 48), 8, 1, False, 0.06)
+    f += quad((-2.58, 0.0, 1.70), (-2.58, 0.0, 2.70), (-2.58, 1.90, 2.70), (-2.58, 1.90, 1.70), (104, 76, 52), False, 0.30)
+    f += quad((-2.57, 0.0, 1.66), (-2.57, 0.0, 1.74), (-2.57, 1.94, 1.74), (-2.57, 1.94, 1.66), (86, 62, 42), False, 0.32)
+    f += quad((-2.57, 1.90, 1.66), (-2.57, 1.90, 2.74), (-2.57, 1.94, 2.74), (-2.57, 1.94, 1.66), (86, 62, 42), False, 0.32)
+    f += quad((-2.56, 0.92, 2.52), (-2.56, 0.92, 2.60), (-2.56, 1.00, 2.60), (-2.56, 1.00, 2.52), (214, 186, 120), False, 0.34)
+    f += tiled_quad((-2.6, 0, 3.8), (2.6, 0, 3.8), (2.6, 2.7, 3.8), (-2.6, 2.7, 3.8), wall, 8, 4)
     for sx in (-1, 1):
-        f += quad((sx*2.6, 0, 1.6), (sx*2.6, 0, 3.8), (sx*2.6, 2.7, 3.8), (sx*2.6, 2.7, 1.6), wall_d)
-        f += quad((sx*2.6, 0, -0.6), (sx*2.6, 0, 1.6), (sx*2.6, 2.7, 1.6), (sx*2.6, 2.7, -0.6), wall_d)
-    f += quad((-2.6, 2.7, -1.2), (2.6, 2.7, -1.2), (2.6, 2.7, 3.8), (-2.6, 2.7, 3.8), (176, 156, 138))
+        f += tiled_quad((sx*2.6, 0, 1.6), (sx*2.6, 0, 3.8), (sx*2.6, 2.7, 3.8), (sx*2.6, 2.7, 1.6), wall_d, 4, 4)
+        f += tiled_quad((sx*2.6, 0, -0.6), (sx*2.6, 0, 1.6), (sx*2.6, 2.7, 1.6), (sx*2.6, 2.7, -0.6), wall_d, 4, 4)
+    f += tiled_quad((-2.6, 2.7, -1.2), (2.6, 2.7, -1.2), (2.6, 2.7, 3.8), (-2.6, 2.7, 3.8), (176, 156, 138), 4, 4)
     f += quad((-2.6, 0.0, 3.78), (2.6, 0.0, 3.78), (2.6, 0.30, 3.78), (-2.6, 0.30, 3.78), (226, 214, 196))
     wz = 3.76
-    f += quad((-1.10, 1.00, wz), (1.10, 1.00, wz), (1.10, 2.20, wz), (-1.10, 2.20, wz), (86, 60, 48))
-    f += quad((-0.98, 1.12, wz-0.010), (0.98, 1.12, wz-0.010), (0.98, 2.08, wz-0.010), (-0.98, 2.08, wz-0.010),
-              (188, 210, 226) if not night else (66, 70, 104))
-    f += quad((-0.98, 1.12, wz-0.020), (0.98, 1.12, wz-0.020), (0.98, 1.40, wz-0.020), (-0.98, 1.40, wz-0.020), (240, 244, 250))
+    f += tiled_quad((-1.10, 1.00, wz), (1.10, 1.00, wz), (1.10, 2.20, wz), (-1.10, 2.20, wz), (86, 60, 48), 4, 2, False, 0.35)
+    f += tiled_quad((-0.98, 1.12, wz-0.010), (0.98, 1.12, wz-0.010), (0.98, 2.08, wz-0.010), (-0.98, 2.08, wz-0.010),
+                    (188, 210, 226) if not night else (66, 70, 104), 4, 2, False, 0.42)
+    f += tiled_quad((-0.98, 1.12, wz-0.020), (0.98, 1.12, wz-0.020), (0.98, 1.40, wz-0.020), (-0.98, 1.40, wz-0.020), (240, 244, 250), 4, 1, False, 0.47)
     for dx in (-0.7, -0.15, 0.45, 0.8):
-        f += quad((dx, 1.62, wz-0.020), (dx+0.06, 1.62, wz-0.020), (dx+0.06, 1.68, wz-0.020), (dx, 1.68, wz-0.020), (246, 248, 252))
-    f += quad((-0.025, 1.12, wz-0.015), (0.025, 1.12, wz-0.015), (0.025, 2.08, wz-0.015), (-0.025, 2.08, wz-0.015), (86, 60, 48))
-    f += quad((-1.16, 2.20, wz-0.03), (1.16, 2.20, wz-0.03), (1.16, 2.28, wz-0.03), (-1.16, 2.28, wz-0.03), (120, 90, 62))
-    f += quad((-1.30, 0.010, 0.7), (1.30, 0.010, 0.7), (1.45, 0.010, 2.9), (-1.45, 0.010, 2.9), (158, 84, 80))
-    f += quad((-1.10, 0.014, 0.92), (1.10, 0.014, 0.92), (1.22, 0.014, 2.68), (-1.22, 0.014, 2.68), (182, 116, 108))
-    f += quad((-1.75, 0.006, 2.86), (-0.75, 0.006, 2.86), (-0.75, 0.006, 3.58), (-1.75, 0.006, 3.58), (84, 62, 44))
+        f += quad((dx, 1.62, wz-0.020), (dx+0.06, 1.62, wz-0.020), (dx+0.06, 1.68, wz-0.020), (dx, 1.68, wz-0.020), (246, 248, 252), False, 0.45)
+    f += quad((-0.025, 1.12, wz-0.015), (0.025, 1.12, wz-0.015), (0.025, 2.08, wz-0.015), (-0.025, 2.08, wz-0.015), (86, 60, 48), False, 0.45)
+    f += tiled_quad((-1.16, 2.20, wz-0.03), (1.16, 2.20, wz-0.03), (1.16, 2.28, wz-0.03), (-1.16, 2.28, wz-0.03), (120, 90, 62), 4, 1, False, 0.49)
+    f += tiled_quad((-1.30, 0.010, 0.7), (1.30, 0.010, 0.7), (1.45, 0.010, 2.9), (-1.45, 0.010, 2.9), (158, 84, 80), 6, 6, False, 0.10)
+    f += tiled_quad((-1.10, 0.014, 0.92), (1.10, 0.014, 0.92), (1.22, 0.014, 2.68), (-1.22, 0.014, 2.68), (182, 116, 108), 6, 6, False, 0.14)
+    f += tiled_quad((-1.75, 0.006, 2.86), (-0.75, 0.006, 2.86), (-0.75, 0.006, 3.58), (-1.75, 0.006, 3.58), (84, 62, 44), 2, 2, False, 0.16)
     for lx, lz in ((-1.63, 2.96), (-0.87, 2.96), (-1.63, 3.44), (-0.87, 3.44)):
-        f += box((lx, 0.24, lz), (0.06, 0.24, 0.06), (96, 70, 48))
+        f += box((lx, 0.25, lz), (0.06, 0.50, 0.06), (96, 70, 48))
     f += box((-1.25, 0.50, 3.20), (0.46, 0.05, 0.32), (110, 78, 52))
-    f += box((-1.25, 0.60, 3.20), (0.16, 0.06, 0.16), (196, 120, 96))
-    f += quad((-2.00, 1.50, 3.77), (-1.40, 1.50, 3.77), (-1.40, 2.05, 3.77), (-2.00, 2.05, 3.77), (120, 90, 62))
-    f += quad((-1.93, 1.57, 3.765), (-1.47, 1.57, 3.765), (-1.47, 1.98, 3.765), (-1.93, 1.98, 3.765), (214, 190, 150))
+    f += box((-1.25, 0.555, 3.20), (0.16, 0.06, 0.16), (196, 120, 96))
+    f += quad((-2.00, 1.50, 3.77), (-1.40, 1.50, 3.77), (-1.40, 2.05, 3.77), (-2.00, 2.05, 3.77), (120, 90, 62), False, 0.35)
+    f += quad((-1.93, 1.57, 3.765), (-1.47, 1.57, 3.765), (-1.47, 1.98, 3.765), (-1.93, 1.98, 3.765), (214, 190, 150), False, 0.37)
     if lamp > 0:
         f += box((2.25, 0.85, 3.30), (0.045, 0.85, 0.045), (90, 70, 60))
         f += quad((1.99, 1.70, 3.30), (2.51, 1.70, 3.30), (2.51, 2.04, 3.30), (1.99, 2.04, 3.30), (255, 214, 140), True)
         f += quad((2.25, 1.70, 3.04), (2.25, 1.70, 3.56), (2.25, 2.04, 3.56), (2.25, 2.04, 3.04), (255, 214, 140), True)
-        f += quad((1.30, 0.016, 2.30), (2.55, 0.016, 2.30), (2.55, 0.016, 3.70), (1.30, 0.016, 3.70), (196, 150, 110))
+        f += tiled_quad((1.30, 0.016, 2.30), (2.55, 0.016, 2.30), (2.55, 0.016, 3.70), (1.30, 0.016, 3.70), (196, 150, 110), 2, 2, False, 0.18)
     return f
 
-def cardboard_box(cx, cz, yaw=0.0, w=1.10, h=0.80, d=1.00, flap=1.0, cut=0, tilt=0.0):
+def cardboard_box(cx, cz, yaw=0.0, w=1.10, h=0.80, d=1.00, flap=1.0, cut=0, tilt=0.0, y=0.0):
     """Картонная коробка: 4 стенки, клапаны (flap 0 — закрыта крышей, 1 — раскрыты),
     cut: 0 — целая, 1 — окно спереди, 2 — плюс боковые окна."""
     f = []
@@ -719,9 +734,9 @@ def cardboard_box(cx, cz, yaw=0.0, w=1.10, h=0.80, d=1.00, flap=1.0, cut=0, tilt
     def T(p):
         p = rx(p, tilt, (0, 0, 0))
         p = ry(p, yaw)
-        return (p[0]+cx, p[1], p[2]+cz)
+        return (p[0]+cx, p[1]+y, p[2]+cz)
     f += [([T(p) for p in [(-hw-0.13, 0.006, -hd-0.13), (hw+0.13, 0.006, -hd-0.13),
-                           (hw+0.13, 0.006, hd+0.13), (-hw-0.13, 0.006, hd+0.13)]], (60, 42, 30), False, False)]
+                           (hw+0.13, 0.006, hd+0.13), (-hw-0.13, 0.006, hd+0.13)]], (60, 42, 30), False, False, 0.26)]
     f += [([T(p) for p in q], c, False, True) for q, c in (
         ([(-hw, 0, hd), (hw, 0, hd), (hw, h, hd), (-hw, h, hd)], CARD_D),
         ([(-hw, 0, -hd), (-hw, 0, hd), (-hw, h, hd), (-hw, h, -hd)], CARD_L),
@@ -743,8 +758,8 @@ def cardboard_box(cx, cz, yaw=0.0, w=1.10, h=0.80, d=1.00, flap=1.0, cut=0, tilt
                 [(sx*hw, oy2+oh2, -hd), (sx*hw, oy2+oh2, hd), (sx*hw, h, hd), (sx*hw, h, -hd)],
                 [(sx*hw, oy2-oh2, -hd), (sx*hw, oy2-oh2, -ow2), (sx*hw, oy2+oh2, -ow2), (sx*hw, oy2+oh2, -hd)],
                 [(sx*hw, oy2-oh2, ow2), (sx*hw, oy2-oh2, hd), (sx*hw, oy2+oh2, hd), (sx*hw, oy2+oh2, ow2)])]
-    f += [([T(p) for p in [(-hw+0.03, 0.04, -hd+0.03), (hw-0.03, 0.04, -hd+0.03),
-                           (hw-0.03, 0.04, hd-0.03), (-hw+0.03, 0.04, hd-0.03)]], CARD_I, False, False)]
+    f += [([T(p) for p in [(-hw+0.03, 0.045, -hd+0.03), (hw-0.03, 0.045, -hd+0.03),
+                           (hw-0.03, 0.045, hd-0.03), (-hw+0.03, 0.045, hd-0.03)]], CARD_I, False, False)]
     fl = 0.42*h + 0.10
     for sz in (-1, 1):
         oz = sz*(hd - fl + 2*fl*flap)
@@ -2547,7 +2562,7 @@ def render_frame(k, t, ovl_imgs, ot=None):
         faces += room_faces()
         bx = -1.85 + 2.15 * smooth(0.6, 3.2, t)
         bz = 2.10
-        faces += cardboard_box(bx, bz, yaw=0.10*math.sin(t*0.9), flap=0.85)
+        faces += cardboard_box(bx, bz, yaw=0.10*math.sin(t*0.9), flap=0.85, y=0.016)
         if t < 3.2:
             px, pz = bx - 0.95, bz
             walkv = t*1.6
@@ -2581,7 +2596,7 @@ def render_frame(k, t, ovl_imgs, ot=None):
         sky = sky_img("room_d", (168, 178, 190), (206, 206, 202))
         grid = False
         faces += room_faces()
-        faces += cardboard_box(0.30, 2.10, yaw=0.0, flap=0.85)
+        faces += cardboard_box(0.30, 2.10, yaw=0.0, flap=0.85, y=0.016)
         if t < 1.4:
             blift, bzp, bsit = 0.0, 1.00, 0.0
         elif t < 2.0:
@@ -2605,14 +2620,14 @@ def render_frame(k, t, ovl_imgs, ot=None):
                  rear=rearv, pitch=-0.45*rearv, lift=0.10*rearv, head_pitch=-0.15*rearv,
                  tail_t=t*0.7+2.0, blink=blink(t+1.3), grey=True)
         cf, cl = cat_faces(M); faces += cf; lines += cl
-        shadow = [(0.30, 1.00, 0.30/(1+blift*1.3), (70, 50, 36)), (mx, mz, 0.30, (70, 50, 36))]
+        shadow = [(0.30, 1.00, 0.30/(1+blift*1.3)*(1-smooth(2.6, 3.2, t)), (70, 50, 36)), (mx, mz, 0.30, (70, 50, 36))]
         cam = make_cam((0.15, 0.92, -0.35), (0.30, 0.66, 2.00))
     elif k == 50:
         # ЭП8 ч1 · вечер: Борис спит в коробке, Мурка клубком, лампа горит
         sky = sky_img("room_n", (52, 46, 78), (122, 92, 96))
         grid = False
         faces += room_faces(night=True, lamp=1.0)
-        faces += cardboard_box(0.30, 2.10, yaw=0.0, flap=0.85)
+        faces += cardboard_box(0.30, 2.10, yaw=0.0, flap=0.85, y=0.016)
         BB = dict(x=0.30, z=2.10, yaw=0.10*math.sin(t*0.3), sit=1.0, lift=0.50,
                   head_pitch=0.38, tail_t=t*0.5, blink=0.12, painted=True)
         cf, cl = cat_faces(BB); faces += cf; lines += cl
@@ -2629,7 +2644,7 @@ def render_frame(k, t, ovl_imgs, ot=None):
         sky = sky_img("room_d", (168, 178, 190), (206, 206, 202))
         grid = False
         faces += room_faces()
-        faces += cardboard_box(0.30, 2.10, yaw=0.0, flap=0.85)
+        faces += cardboard_box(0.30, 2.10, yaw=0.0, flap=0.85, y=0.016)
         M = dict(x=0.30, z=2.10, yaw=0.0, sit=1.0, lift=0.50, grey=True,
                  head_yaw=0.30*math.sin(t*0.5), tail_t=t*0.8+1.0, blink=blink(t+0.4))
         cf, cl = cat_faces(M); faces += cf; lines += cl
@@ -2648,7 +2663,7 @@ def render_frame(k, t, ovl_imgs, ot=None):
         sky = sky_img("room_d", (168, 178, 190), (206, 206, 202))
         grid = False
         faces += room_faces()
-        faces += cardboard_box(0.30, 2.10, yaw=0.0, flap=0.85)
+        faces += cardboard_box(0.30, 2.10, yaw=0.0, flap=0.85, y=0.016)
         wstop = min(t, 8.0)
         wa = wstop*1.05
         bpx = 0.30 + 1.35*math.sin(wa)
@@ -2687,7 +2702,7 @@ def render_frame(k, t, ovl_imgs, ot=None):
         b = smooth(4.0, 4.8, t)*(1-smooth(4.8, 5.6, t))
         sx = 0.30 + 1.30*u - 0.30*b
         syaw = 0.12*math.sin(t*10)*smooth(1.2, 4.4, t)*(1-smooth(4.4, 5.2, t))
-        faces += cardboard_box(sx, 2.10, yaw=syaw, flap=0.85)
+        faces += cardboard_box(sx, 2.10, yaw=syaw, flap=0.85, y=0.016)
         startl = smooth(4.0, 4.5, t)*(1-smooth(5.5, 6.2, t))
         BK = dict(x=sx, z=2.10, yaw=syaw, sit=1.0, lift=0.50, black=True,
                   head_pitch=-0.25*startl, ear_tw=0.5 if 4.0 < t < 4.6 else 0.0,
@@ -2715,12 +2730,12 @@ def render_frame(k, t, ovl_imgs, ot=None):
         faces += room_faces()
         flapv = 0.85 - 0.80*smooth(1.0, 2.4, t)
         cutv = 1 if smooth(3.4, 3.9, t) > 0.5 else 0
-        faces += cardboard_box(0.30, 2.10, yaw=0.0, flap=flapv, cut=cutv)
+        faces += cardboard_box(0.30, 2.10, yaw=0.0, flap=flapv, cut=cutv, y=0.016)
         for i in range(4):
             if 3.4 < t < 4.8 + 0.2*i:
                 cu = clamp01((t-3.4)/1.3)
                 cxx = 0.30 + (i-1.5)*0.24
-                cyy = 0.75 - 0.62*cu*cu
+                cyy = 0.766 - 0.62*cu*cu
                 faces += quad((cxx-0.06, cyy, 1.52-0.10*cu), (cxx+0.06, cyy, 1.52-0.10*cu),
                               (cxx+0.06, cyy+0.09, 1.52-0.10*cu), (cxx-0.06, cyy+0.09, 1.52-0.10*cu), CARD_D)
         wv = smooth(5.0, 7.0, t)
@@ -2740,11 +2755,11 @@ def render_frame(k, t, ovl_imgs, ot=None):
         sky = sky_img("room_d", (168, 178, 190), (206, 206, 202))
         grid = False
         faces += room_faces()
-        faces += cardboard_box(0.30, 2.10, yaw=0.0, flap=0.05, cut=2)
+        faces += cardboard_box(0.30, 2.10, yaw=0.0, flap=0.05, cut=2, y=0.016)
         M = dict(x=0.30, z=1.16, yaw=0.0, sit=1.0, lift=0.05, grey=True,
                  head_pitch=0.05, head_yaw=0.15*math.sin(t*0.7), tail_t=t*0.9+1.0, blink=blink(t+0.2))
         cf, cl = cat_faces(M); faces += cf; lines += cl
-        BB = dict(x=0.30, z=2.10, yaw=0.15*math.sin(t*0.4), sit=1.0, lift=0.80, painted=True,
+        BB = dict(x=0.30, z=2.10, yaw=0.15*math.sin(t*0.4), sit=1.0, lift=0.816, painted=True,
                   head_yaw=0.35*math.sin(t*0.5), tail_t=t*0.8, blink=blink(t))
         cf, cl = cat_faces(BB); faces += cf; lines += cl
         BK = dict(x=1.15, z=1.28, yaw=math.atan2(0.30-1.15, 2.10-1.28), sit=1.0, black=True,
@@ -2757,14 +2772,14 @@ def render_frame(k, t, ovl_imgs, ot=None):
         sky = sky_img("room_n", (52, 46, 78), (122, 92, 96))
         grid = False
         faces += room_faces(night=True, lamp=1.0)
-        faces += cardboard_box(0.30, 2.10, yaw=0.0, flap=0.05, cut=2)
-        faces += quad((-0.03, 0.18, 1.66), (0.63, 0.18, 1.66), (0.63, 0.62, 1.66), (-0.03, 0.62, 1.66), (255, 206, 128), True)
+        faces += cardboard_box(0.30, 2.10, yaw=0.0, flap=0.05, cut=2, y=0.016)
+        faces += quad((-0.03, 0.196, 1.66), (0.63, 0.196, 1.66), (0.63, 0.636, 1.66), (-0.03, 0.636, 1.66), (255, 206, 128), True)
         for sxx in (-0.25, 0.85):
             faces += quad((sxx, 0.30, 2.05), (sxx, 0.30, 2.55), (sxx, 0.68, 2.55), (sxx, 0.68, 2.05), (255, 206, 128), True)
         M = dict(x=0.30, z=1.16, yaw=0.0, sit=1.0, lift=0.05, grey=True,
                  head_pitch=0.05, head_yaw=0.12*math.sin(t*0.5), tail_t=t*0.5+1.0, blink=0.25)
         cf, cl = cat_faces(M); faces += cf; lines += cl
-        BB = dict(x=0.30, z=2.10, yaw=0.0, sit=1.0, lift=0.80, painted=True,
+        BB = dict(x=0.30, z=2.10, yaw=0.0, sit=1.0, lift=0.816, painted=True,
                   head_pitch=0.35, tail_t=t*0.4, blink=0.12)
         cf, cl = cat_faces(BB); faces += cf; lines += cl
         BK = dict(x=1.20, z=2.35, yaw=0.7, sit=1.0, black=True,
@@ -2792,13 +2807,14 @@ def render_frame(k, t, ovl_imgs, ot=None):
             for kk in range(16):
                 a = math.radians(360.0*kk/16.0)
                 ca, sa = math.cos(a), math.sin(a)
-                outer.append((x + r*ca, 0.010, z + r*0.78*sa))
-                inner.append((x + r*0.66*ca, 0.010, z + r*0.52*sa))
-            faces = [(outer, lite, True, False), (inner, col, True, False)] + faces
+                outer.append((x + r*ca, 0.018, z + r*0.78*sa))
+                inner.append((x + r*0.66*ca, 0.018, z + r*0.52*sa))
+            faces = [(outer, lite, True, False, 0.22), (inner, col, True, False, 0.22)] + faces
     proj = []
     for item in faces:
         q, col, emis = item[0], item[1], item[2]
         ol = item[3] if len(item) > 3 else False
+        ymax = max(p[1] for p in q); ymean = sum(p[1] for p in q)/len(q)
         cs = [cam_space(p, cam) for p in q]
         clp = []
         nn = len(cs)
@@ -2812,9 +2828,13 @@ def render_frame(k, t, ovl_imgs, ot=None):
         if len(clp) < 3: continue
         pp = [project_cs(p) for p in clp]
         depth = sum(p[2] for p in pp)/len(pp)
-        proj.append((depth, [(p[0], p[1]) for p in pp], shade((q, col, emis)), ol))
-    proj.sort(key=lambda x: -x[0])
-    for depth, poly, col, ol in proj:
+        bias = item[4] if len(item) > 4 else 0.0
+        proj.append((depth - bias, [(p[0], p[1]) for p in pp], shade((q, col, emis)), ol, ymean, ymax))
+    ground = [p for p in proj if p[5] <= 0.035]   # horizontal layers of floor/rug/shadow
+    objs = [p for p in proj if p[5] > 0.035]
+    ground.sort(key=lambda x: (x[4], -x[0]))      # higher Y = closer to camera = on top
+    objs.sort(key=lambda x: -x[0])
+    for depth, poly, col, ol, ymean, ymax in ground + objs:
         dr.polygon(poly, fill=col, outline=col)
         if ol:
             dr.line(poly + [poly[0]], fill=(36, 36, 40), width=2, joint="curve")
