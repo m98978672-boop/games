@@ -20,6 +20,15 @@ def menu_stalled(trace, campaign_selected):
             all(not event['ocr_menu'] and event['frame_feedback']['assessment'] == 'little_visible_change'
                 for event in trace[-5:]))
 
+def mission_stalled(trace, campaign_selected):
+    # A long sequence of similar frames is a diagnostic, not a judgment that
+    # inputs failed or the campaign is finished. Stop a private experiment
+    # instead of spending many minutes generating static footage.
+    return (campaign_selected and len(trace) >= 12 and
+            all(not event['ocr_menu'] and event['frame_feedback']['assessment'] == 'little_visible_change'
+                for event in trace[-12:]))
+
+
 def call(*args, timeout=30, capture=False):
     return subprocess.run(['docker', *args], check=True, timeout=timeout, capture_output=capture)
 
@@ -62,6 +71,9 @@ def run(out):
             print(f'Action {index+1}: {action} at {at}s; {feedback["assessment"]}', flush=True)
             if menu_stalled(trace, agent.campaign_selected):
                 print('Stopping private capture: unidentified menu remained static.', flush=True)
+                break
+            if mission_stalled(trace, agent.campaign_selected):
+                print('Stopping private capture: the view remained similar after varied inputs; outcome is unknown.', flush=True)
                 break
     finally:
         (out / 'trace.json').write_text(json.dumps({'private_probe': True, 'victory_verified': False, 'review_ready': False, 'actions': trace}, ensure_ascii=False, indent=2))
