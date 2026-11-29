@@ -76,6 +76,7 @@ def run(out):
         agent = StrategyQwen(allow_drag=False, semantic_mission=True, fast_mission=True)
         for index in range(60):
             shot = call('exec', CONTAINER, 'python3', '/app/container.py', 'screenshot', capture=True).stdout
+            before_at = round(time.monotonic()-start, 2)
             if index in (0, 7, 15, 23, 35, 47, 59):
                 (out / f'frame-{index + 1:02}.png').write_bytes(shot)
             action, command = agent.choose(shot)
@@ -83,6 +84,9 @@ def run(out):
             call('exec', CONTAINER, 'python3', '/app/container.py', 'action', json.dumps(command), capture=True)
             time.sleep(2)
             after = call('exec', CONTAINER, 'python3', '/app/container.py', 'screenshot', capture=True).stdout
+            after_at = round(time.monotonic()-start, 2)
+            if not 0 <= before_at <= at <= after_at:
+                raise RuntimeError('Invalid action evidence timestamps')
             feedback = compare_frames(shot, after)
             evidence = {'before': save_action_frame(out, index+1, 'before', shot),
                         'after': save_action_frame(out, index+1, 'after', after)}
@@ -92,6 +96,7 @@ def run(out):
             (out / 'final-frame.png').write_bytes(after)
             agent.frame_feedback = feedback['assessment']
             trace.append({'step': index+1, 'elapsed_seconds': at, 'action': action, 'command': command,
+                          'before_elapsed_seconds': before_at, 'after_elapsed_seconds': after_at,
                           'ocr_menu': agent.last_menu, 'model_observation': agent.last_observation,
                           'frame_feedback': feedback, 'visual_evidence': evidence})
             print(f'Action {index+1}: {action} at {at}s; {feedback["assessment"]}', flush=True)
