@@ -108,18 +108,19 @@ class StrategyQwen:
             # a latency experiment, not proof that a command succeeded.
             cells = tuple(c for c in CELLS if c[0] in 'BCDE')
             options = tuple(prefix + cell for prefix in ('SELECT', 'MOVE') for cell in cells) + ('SELECTALL', 'WAIT', 'UP', 'DOWN', 'LEFT', 'RIGHT')
-            if self.history and self.history[-1] == 'SELECTALL':
-                options = tuple(option for option in options if option != 'SELECTALL')
-            # Disallow a third consecutive SELECT or MOVE intent. During the
-            # first fast probe the model selected the same empty cell 54 times.
-            # This changes the available choices, not the selected action, and
-            # does not claim that a previous input succeeded.
-            recent = [item.split('_', 1)[0] for item in self.history[-2:]]
-            if len(recent) == 2 and recent[0] == recent[1] and recent[0] in ('SELECT', 'MOVE'):
-                options = tuple(option for option in options if not option.startswith(recent[0]))
-            elif self.frame_feedback == 'little_visible_change' and self.history:
-                last = self.history[-1].replace('_', '')
-                options = tuple(option for option in options if option != last)
+            # Prevent alternating SELECTALL / SELECT_cell loops and repeated
+            # camera drift while keeping the model's choice within a safe set.
+            # Visible pixel change is only a heuristic, never proof of success.
+            last_three = self.history[-3:]
+            selections = sum(a == 'SELECTALL' or a.startswith('SELECT_') for a in last_three)
+            if selections >= 2:
+                options = tuple(option for option in options if not option.startswith('SELECT'))
+            repeated = {a.replace('_', '') for a in self.history[-4:] if self.history[-4:].count(a) >= 2}
+            if self.frame_feedback == 'little_visible_change' and self.history:
+                repeated.add(self.history[-1].replace('_', ''))
+            filtered = tuple(option for option in options if option not in repeated)
+            if filtered:
+                options = filtered
             prompt = ('You control Warzone 2100 with default mouse controls. '
                       'Choose SELECTALL to select units, SELECT plus the grid label to select a visible unit, '
                       'or MOVE plus the grid label to order selected units to walk there. '

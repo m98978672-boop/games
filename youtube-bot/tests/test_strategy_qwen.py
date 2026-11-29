@@ -94,6 +94,28 @@ class StrategyQwenTests(unittest.TestCase):
         self.assertFalse(any(option.startswith('SELECT') for option in choices))
         self.assertIn('UP', choices)
 
+    def test_fast_mission_avoids_alternating_selection_loop(self):
+        seen = []
+        agent = StrategyQwen(menu_scanner=lambda image: [], observer=lambda image: self.fail('extra inference'),
+                             generator=lambda image, prompt, allowed: (seen.extend(allowed) or 'MOVEBC'),
+                             semantic_mission=True, fast_mission=True)
+        agent.campaign_selected = True
+        agent.history = ['SELECT_ED', 'SELECTALL', 'SELECT_ED']
+        agent.frame_feedback = 'little_visible_change'
+        self.assertEqual(agent.choose(screenshot())[0], 'MOVE_BC')
+        self.assertFalse(any(item.startswith('SELECT') for item in seen))
+        self.assertIn('MOVEBC', seen)
+
+    def test_fast_mission_does_not_keep_panning_same_direction(self):
+        seen = []
+        agent = StrategyQwen(menu_scanner=lambda image: [], observer=lambda image: self.fail('extra inference'),
+                             generator=lambda image, prompt, allowed: (seen.extend(allowed) or 'MOVEBC'),
+                             semantic_mission=True, fast_mission=True)
+        agent.campaign_selected = True
+        agent.history = ['RIGHT', 'SELECT_ED', 'SELECT_ED', 'RIGHT']
+        self.assertEqual(agent.choose(screenshot())[0], 'MOVE_BC')
+        self.assertNotIn('RIGHT', seen)
+
     def test_fast_mission_model_can_move_camera(self):
         agent = StrategyQwen(menu_scanner=lambda image: [], observer=lambda image: self.fail('extra inference'),
                              generator=lambda image, prompt, allowed: 'UP', semantic_mission=True, fast_mission=True)
