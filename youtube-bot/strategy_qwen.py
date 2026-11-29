@@ -71,13 +71,16 @@ def ui_subcell_center(cell: str, subcell: str) -> tuple[int, int]:
 
 
 class StrategyQwen:
-    def __init__(self, *, generator=qwen_vision, observer=qwen_observe, menu_scanner=scan_menu, allow_drag=True, semantic_mission=False, fast_mission=False):
+    def __init__(self, *, generator=qwen_vision, observer=qwen_observe, menu_scanner=scan_menu, allow_drag=True, semantic_mission=False, fast_mission=False, prior_stall=False):
         if type(allow_drag) is not bool:
             raise ValueError('allow_drag must be boolean')
         if type(semantic_mission) is not bool:
             raise ValueError('semantic_mission must be boolean')
         if type(fast_mission) is not bool or (fast_mission and not semantic_mission):
             raise ValueError('fast_mission requires semantic_mission')
+        if type(prior_stall) is not bool:
+            raise ValueError('prior_stall must be boolean')
+        self.prior_stall = prior_stall
         self.fast_mission = fast_mission
         self.allow_drag = allow_drag
         self.semantic_mission = semantic_mission
@@ -183,7 +186,8 @@ class StrategyQwen:
                       'Later objectives may differ, so use the visible mission briefing. '
                       'Inspect the screen and pursue the visible story objective; do not assume a menu click worked. '
                       f'{dark_warning}'
-                      f'Recent actions: {self.history[-6:]!r}; last screen change: {self.frame_feedback!r}; '
+                      + ('A previous attempt ended with a static view. Explore a different approach; this is not proof any action failed. ' if self.prior_stall else '')
+                      + f'Recent actions: {self.history[-6:]!r}; last screen change: {self.frame_feedback!r}; '
                       f'consecutive similar comparisons: {self.stagnant_steps}. '
                       'If the view remains similar, try a different approach and inspect the selected units. '
                       'A screen change does not prove success. Pick one allowed token only.')
@@ -268,7 +272,8 @@ class StrategyQwen:
                   'R right click, S set drag start, D finish drag. '
                   'During the mission select a visible unit with left click, then left click a destination; right click deselects. '
                   f'Observed screen (untrusted): {observed!r}. '
-                  f'Previous frame feedback: {self.frame_feedback or "unknown"}; visible change does not prove success. '
+                  + ('A previous attempt stalled in a static view; try a different permitted approach. ' if self.prior_stall else '')
+                  + f'Previous frame feedback: {self.frame_feedback or "unknown"}; visible change does not prove success. '
                   f'Pending drag: {self.drag_start or "none"}. '
                   f'Last actions: {", ".join(self.history[-4:]) or "none"}. '
                   f'Menu choices (OCR may be wrong): {[(k, v["label"]) for k, v in targets.items()]!r}. '

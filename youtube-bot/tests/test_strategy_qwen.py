@@ -68,6 +68,18 @@ class StrategyQwenTests(unittest.TestCase):
         self.assertNotIn('RAB', selected)
         self.assertIn('RAC', selected)
 
+    def test_previous_stall_is_a_hint_not_a_success_claim(self):
+        prompts = []
+        def choose(image, prompt, allowed):
+            prompts.append(prompt)
+            return 'MOVEBC'
+        agent = StrategyQwen(menu_scanner=lambda image: [], generator=choose,
+                             semantic_mission=True, fast_mission=True, prior_stall=True)
+        agent.campaign_selected = True
+        agent.choose(screenshot())
+        self.assertIn('previous attempt ended with a static view', prompts[0])
+        self.assertIn('not proof any action failed', prompts[0])
+
     def test_fast_mission_uses_one_model_choice_and_left_click(self):
         calls = []
         def choose(image, prompt, allowed):

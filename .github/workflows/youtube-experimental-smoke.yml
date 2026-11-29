@@ -243,7 +243,7 @@ jobs:
     # It produces a private diagnostic capture, never a review or an upload.
     if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/arena/5da71980-games' && !inputs.inspect_capture && !inputs.create_teaser && !inputs.test_audio }}
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 120
     permissions:
       contents: read
     steps:
@@ -273,7 +273,7 @@ jobs:
           OMP_NUM_THREADS: '2'
           MKL_NUM_THREADS: '2'
           QWEN_GAME_ADAPTER_PATH: ${{ runner.temp }}/kvenya-adapter
-        run: python -u youtube-bot/warzone_probe/run.py "$RUNNER_TEMP/warzone-private"
+        run: python -u youtube-bot/warzone_probe/retry_session.py "$RUNNER_TEMP/warzone-private"
       - name: Emit bounded private diagnostic thumbnails
         if: always()
         run: python youtube-bot/warzone_probe/frame_notice.py "$RUNNER_TEMP/warzone-private"
@@ -300,6 +300,14 @@ jobs:
           path: ${{ runner.temp }}/warzone-private/
           if-no-files-found: warn
           # Keep the paired action evidence available for later review.
+          retention-days: 14
+      - name: Save the previous stalled attempt if present
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: warzone-previous-attempt-${{ github.run_id }}
+          path: ${{ runner.temp }}/warzone-private-attempt-01/
+          if-no-files-found: ignore
           retention-days: 14
 
   inspect-existing-warzone:
