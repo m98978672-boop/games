@@ -12,6 +12,14 @@ from warzone_probe.visual_feedback import compare_frames
 
 CONTAINER = 'kvenya-warzone-private'
 
+
+def menu_stalled(trace, campaign_selected):
+    # Stop wasting recording time in an unidentified static menu.  This is
+    # not an assertion that the game failed or that a campaign was started.
+    return (not campaign_selected and len(trace) >= 5 and
+            all(not event['ocr_menu'] and event['frame_feedback']['assessment'] == 'little_visible_change'
+                for event in trace[-5:]))
+
 def call(*args, timeout=30, capture=False):
     return subprocess.run(['docker', *args], check=True, timeout=timeout, capture_output=capture)
 
@@ -46,13 +54,15 @@ def run(out):
             if action == 'DISMISS_MISSING_VIDEOS':
                 (out / 'notice-before.png').write_bytes(shot)
                 (out / 'notice-after.png').write_bytes(after)
-            if index == 59:
-                (out / 'final-frame.png').write_bytes(after)
+            (out / 'final-frame.png').write_bytes(after)
             agent.frame_feedback = feedback['assessment']
             trace.append({'step': index+1, 'elapsed_seconds': at, 'action': action, 'command': command,
                           'ocr_menu': agent.last_menu, 'model_observation': agent.last_observation,
                           'frame_feedback': feedback})
             print(f'Action {index+1}: {action} at {at}s; {feedback["assessment"]}', flush=True)
+            if menu_stalled(trace, agent.campaign_selected):
+                print('Stopping private capture: unidentified menu remained static.', flush=True)
+                break
     finally:
         (out / 'trace.json').write_text(json.dumps({'private_probe': True, 'victory_verified': False, 'review_ready': False, 'actions': trace}, ensure_ascii=False, indent=2))
         subprocess.run(['docker', 'exec', CONTAINER, 'touch', '/out/stop'], timeout=10, capture_output=True)
