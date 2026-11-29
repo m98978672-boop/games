@@ -18,3 +18,16 @@ class WarzoneAudioCaptureTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+class WarzoneInspectionTests(unittest.TestCase):
+    def test_game_sound_is_not_treated_as_narration(self):
+        import sys
+        sys.path.insert(0, str(ROOT))
+        from warzone_probe.inspect_capture import summarize
+        info = {'format': {'duration': '5', 'size': '100'}, 'streams': [
+            {'codec_type': 'video', 'width': 800, 'height': 600, 'avg_frame_rate': '20/1'},
+            {'codec_type': 'audio'}]}
+        result = summarize(info, {'private_probe': True, 'review_ready': False, 'actions': []})
+        self.assertTrue(result['game_audio_stream_present'])
+        self.assertFalse(result['commentary_present'])
+        self.assertFalse(result['victory_verified'])
