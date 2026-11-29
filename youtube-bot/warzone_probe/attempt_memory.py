@@ -11,7 +11,8 @@ REASONS = STALLED | {'step_limit'}
 
 def _valid(record):
     return (isinstance(record, dict) and set(record) == {'stop_reason', 'actions'}
-            and record['stop_reason'] in REASONS and isinstance(record['actions'], list)
+            and isinstance(record['stop_reason'], str) and record['stop_reason'] in REASONS
+            and isinstance(record['actions'], list)
             and len(record['actions']) <= 8
             and all(isinstance(a, str) and re.fullmatch(r'[A-Z0-9_]{1,30}', a)
                     for a in record['actions']))
