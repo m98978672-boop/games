@@ -318,7 +318,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh run download 46251728171 --name warzone-private-46251728171 --dir "$RUNNER_TEMP/private-capture"
+          gh run download 46272403293 --name warzone-private-46272403293 --dir "$RUNNER_TEMP/private-capture"
       - name: Inspect action trace and mission screenshots
         run: |
           PYTHONPATH=youtube-bot python - <<'PYCODE'
@@ -334,48 +334,6 @@ jobs:
               data = encode_thumbnail(folder / name, limit=16000)
               for i in range(0, len(data), 2000):
                   print(f'::notice::{name}:{i//2000:03d}:{data[i:i+2000]}')
-          PYCODE
-      - name: Compare frames around the first movement command
-        run: |
-          PYTHONPATH=youtube-bot python - <<'PYCODE'
-          import json, os, subprocess
-          from pathlib import Path
-          from warzone_probe.frame_notice import encode_thumbnail
-          folder = Path(os.environ['RUNNER_TEMP']) / 'private-capture'
-          trace = json.loads((folder / 'trace.json').read_text())['actions']
-          moves = [x for x in trace if x['action'].startswith('MOVE_')]
-          if not moves:
-              raise ValueError('No movement attempt to inspect')
-          for move in moves[:1]:
-              print('::notice::MOVE ' + json.dumps(move, ensure_ascii=True))
-              for label, offset in [('before', -1), ('after', 5)]:
-                  frame = folder / f"move-{move['step']}-{label}.png"
-                  timestamp = max(0, move['elapsed_seconds'] + offset)
-                  subprocess.run(['ffmpeg', '-v', 'error', '-ss', str(timestamp), '-i', str(folder/'capture.mp4'), '-frames:v', '1', '-y', str(frame)], check=True)
-                  data = encode_thumbnail(frame, limit=6000)
-                  for i in range(0, len(data), 2000):
-                      print(f'::notice::{frame.name}:{i//2000:03d}:{data[i:i+2000]}')
-          PYCODE
-      - name: Compare the second movement command over twenty seconds
-        run: |
-          PYTHONPATH=youtube-bot python - <<'PYCODE'
-          import json, os, subprocess
-          from pathlib import Path
-          from warzone_probe.frame_notice import encode_thumbnail
-          folder = Path(os.environ['RUNNER_TEMP']) / 'private-capture'
-          trace = json.loads((folder / 'trace.json').read_text())['actions']
-          moves = [x for x in trace if x['action'].startswith('MOVE_')]
-          if len(moves) < 2:
-              raise ValueError('Not enough movement attempts to inspect')
-          move = moves[1]
-          print('::notice::MOVE2 ' + json.dumps(move, ensure_ascii=True))
-          for label, offset in [('before', -1), ('after', 20)]:
-              frame = folder / f"move-{move['step']}-{label}.png"
-              timestamp = max(0, move['elapsed_seconds'] + offset)
-              subprocess.run(['ffmpeg', '-v', 'error', '-ss', str(timestamp), '-i', str(folder/'capture.mp4'), '-frames:v', '1', '-y', str(frame)], check=True)
-              data = encode_thumbnail(frame, limit=6000)
-              for i in range(0, len(data), 2000):
-                  print(f'::notice::{frame.name}:{i//2000:03d}:{data[i:i+2000]}')
           PYCODE
       - name: Diagnose menu OCR on the captured frames
         run: |
