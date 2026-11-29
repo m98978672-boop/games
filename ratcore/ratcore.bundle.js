@@ -99,6 +99,30 @@ const RATCORE_VERSION = '1.0.0';
     exports["WEBGL2_FRAG_MAIN"] = __import("src/render/webgl2-renderer.js")["WEBGL2_FRAG_MAIN"];
     exports["AnimationSystem"] = __import("src/modules/anim.js")["AnimationSystem"];
     exports["solveTwoBoneIK"] = __import("src/modules/anim.js")["solveTwoBoneIK"];
+    exports["Rig"] = __import("src/modules/skeleton.js")["Rig"];
+    exports["SkeletonPose"] = __import("src/modules/skeleton.js")["SkeletonPose"];
+    exports["SkeletalAnimator"] = __import("src/modules/skeleton.js")["SkeletalAnimator"];
+    exports["rigFromMesh"] = __import("src/modules/skeleton.js")["rigFromMesh"];
+    exports["skin"] = __import("src/modules/skeleton.js")["skin"];
+    exports["isRig"] = __import("src/modules/skeleton.js")["isRig"];
+    exports["BridgeLink"] = __import("src/packs/bridge-link.js")["BridgeLink"];
+    exports["Transport"] = __import("src/packs/bridge-link.js")["Transport"];
+    exports["InProcTransport"] = __import("src/packs/bridge-link.js")["InProcTransport"];
+    exports["FileTransport"] = __import("src/packs/bridge-link.js")["FileTransport"];
+    exports["PostMessageTransport"] = __import("src/packs/bridge-link.js")["PostMessageTransport"];
+    exports["CountingTransport"] = __import("src/packs/bridge-link.js")["CountingTransport"];
+    exports["FRAME_KINDS"] = __import("src/packs/bridge-link.js")["FRAME_KINDS"];
+    exports["CONTROL_KINDS"] = __import("src/packs/bridge-link.js")["CONTROL_KINDS"];
+    exports["LINK_STATES"] = __import("src/packs/bridge-link.js")["LINK_STATES"];
+    exports["PROTOCOL_VERSION"] = __import("src/packs/bridge-link.js")["PROTOCOL_VERSION"];
+    exports["FastAssistant"] = __import("src/packs/assistant.js")["FastAssistant"];
+    exports["AssistantMemory"] = __import("src/packs/assistant.js")["AssistantMemory"];
+    exports["HINT_LEVELS"] = __import("src/packs/assistant.js")["HINT_LEVELS"];
+    exports["FallbackChain"] = __import("src/runtime/resilience.js")["FallbackChain"];
+    exports["AutoSave"] = __import("src/runtime/resilience.js")["AutoSave"];
+    exports["ERROR_HELP"] = __import("src/runtime/resilience.js")["ERROR_HELP"];
+    exports["explainError"] = __import("src/runtime/resilience.js")["explainError"];
+    exports["guardCall"] = __import("src/runtime/resilience.js")["guardCall"];
     exports["FxSystem"] = __import("src/modules/fx.js")["FxSystem"];
     exports["GameAiSystem"] = __import("src/modules/ai.js")["GameAiSystem"];
     exports["SimulationEconomy"] = __import("src/modules/sim.js")["SimulationEconomy"];
@@ -150,6 +174,137 @@ function computeBounds(positions) {
   return { minX, minY, minZ, maxX, maxY, maxZ };
 }
 
+// Сглаженные нормали с порогом угла.
+// Раньше нормали складывались по всем граням вершины без разбора, из-за чего
+// у куба «зализались» рёбра, а у сферы всё равно оставался шов. Здесь грани
+// группируются: если угол между ними больше порога (по умолчанию 60°), это
+// жёсткое ребро и нормали не смешиваются.
+function computeSmoothNormals(positions, indices, { angleDeg = 60 } = {}) {
+  const triCount = Math.floor(indices.length / 3);
+  const faceNormals = new Array(triCount);
+  for (let f = 0; f < triCount; f++) {
+    const i0 = indices[f * 3] * 3;
+    const i1 = indices[f * 3 + 1] * 3;
+    const i2 = indices[f * 3 + 2] * 3;
+    const a = [positions[i0], positions[i0 + 1], positions[i0 + 2]];
+    const b = [positions[i1], positions[i1 + 1], positions[i1 + 2]];
+    const c = [positions[i2], positions[i2 + 1], positions[i2 + 2]];
+    faceNormals[f] = vec3Normalize(vec3Cross(vec3Sub(b, a), vec3Sub(c, a)));
+  }
+  // Какие грани смотрят в какую вершину.
+  // Вершины склеиваем по позиции: у сферы/цилиндра шов продублирован
+  // (u=0 и u=1 — разные индексы, одна точка), и без склейки на шве
+  // остаётся видимая полоса с другой нормалью.
+  const weldKey = (v) => {
+    const q = 1e5;
+    return `${Math.round(positions[v * 3] * q)}|${Math.round(positions[v * 3 + 1] * q)}|${Math.round(positions[v * 3 + 2] * q)}`;
+  };
+  const welded = new Array(indices.length);
+  for (let i = 0; i < indices.length; i++) welded[i] = weldKey(indices[i]);
+  const byVertex = new Map();
+  for (let f = 0; f < triCount; f++) {
+    for (let k = 0; k < 3; k++) {
+      const key = welded[f * 3 + k];
+      if (!byVertex.has(key)) byVertex.set(key, []);
+      byVertex.get(key).push(f);
+    }
+  }
+  const cosLimit = Math.cos((Math.max(0, Math.min(180, Number(angleDeg) || 60)) * Math.PI) / 180);
+  const normals = new Float32Array(positions.length);
+  const perKey = new Map();
+  for (const [key, faces] of byVertex) {
+    const n = faceNormals[faces[0]];
+    let sx = n[0], sy = n[1], sz = n[2];
+    for (let i = 1; i < faces.length; i++) {
+      const m = faceNormals[faces[i]];
+      // Смешиваем только с теми гранями, что не образуют жёсткого ребра
+      if (n[0] * m[0] + n[1] * m[1] + n[2] * m[2] >= cosLimit) {
+        sx += m[0]; sy += m[1]; sz += m[2];
+      }
+    }
+    let out = vec3Normalize([sx, sy, sz]);
+    // У вершины на верхушке конуса грани гасят друг друга — берём грань как есть,
+    // иначе получается нулевая нормаль и чёрное пятно в рендере.
+    if (!Number.isFinite(out[0]) || Math.hypot(out[0], out[1], out[2]) < 1e-6) out = n;
+    perKey.set(key, out);
+  }
+  // Нормаль берётся по склеенной позиции для КАЖДОЙ вершины, а не только
+  // для тех, что попали в индексы. На полюсе сферы одна из вершин кольца
+  // в индексах не участвует, но стоит в той же точке — иначе она получала
+  // нулевую нормаль и давала чёрное пятно на макушке.
+  for (let v = 0; v < positions.length / 3; v++) {
+    const out = perKey.get(weldKey(v));
+    if (out) {
+      normals[v * 3] = out[0];
+      normals[v * 3 + 1] = out[1];
+      normals[v * 3 + 2] = out[2];
+    } else {
+      // Вершина, не связанная ни с одной гранью (центр конуса) — нормаль вверх
+      normals[v * 3] = 0;
+      normals[v * 3 + 1] = 1;
+      normals[v * 3 + 2] = 0;
+    }
+  }
+  return normals;
+}
+
+// UV по проекции: без них текстура физически не ложится на модель.
+// Выбираем плоскость проекции по доминирующей нормали грани (box-маппинг),
+// затем масштабируем, чтобы один тайл приходился примерно на uTile единиц мира.
+function computeProjectedUVs(positions, indices, normals, { uTile = 1, vTile = 1, mode = 'box' } = {}) {
+  const uvs = new Float32Array((positions.length / 3) * 2);
+  const tu = Math.max(1e-4, Number(uTile) || 1);
+  const tv = Math.max(1e-4, Number(vTile) || 1);
+  for (let i = 0; i < positions.length / 3; i++) {
+    const x = positions[i * 3];
+    const y = positions[i * 3 + 1];
+    const z = positions[i * 3 + 2];
+    let u;
+    let v;
+    if (mode === 'spherical') {
+      const len = Math.hypot(x, y, z) || 1;
+      u = 0.5 + Math.atan2(z, x) / (2 * Math.PI);
+      v = 0.5 - Math.asin(Math.max(-1, Math.min(1, y / len))) / Math.PI;
+    } else if (mode === 'cylindrical') {
+      u = 0.5 + Math.atan2(z, x) / (2 * Math.PI);
+      v = y / tv;
+    } else {
+      // box: плоскость проекции по главной оси нормали
+      const nx = Math.abs(normals[i * 3] || 0);
+      const ny = Math.abs(normals[i * 3 + 1] || 0);
+      const nz = Math.abs(normals[i * 3 + 2] || 0);
+      if (ny >= nx && ny >= nz) { u = x / tu; v = z / tv; }
+      else if (nx >= nz) { u = z / tu; v = y / tv; }
+      else { u = x / tu; v = y / tv; }
+    }
+    uvs[i * 2] = u;
+    uvs[i * 2 + 1] = v;
+  }
+  // Одна плитка без тайлинга => раскладываем UV в 0..1 по габаритам.
+  // Так плоскость получает классический 0..1 (раньше приходили -0.5..0.5,
+  // и текстура на ней обрезалась или зеркалилась), а не «как получится».
+  if (mode === 'box' && tu === 1 && tv === 1) {
+    let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity;
+    for (let i = 0; i < uvs.length; i += 2) {
+      if (uvs[i] < minU) minU = uvs[i];
+      if (uvs[i] > maxU) maxU = uvs[i];
+      if (uvs[i + 1] < minV) minV = uvs[i + 1];
+      if (uvs[i + 1] > maxV) maxV = uvs[i + 1];
+    }
+    // Один и тот же делитель по U и V — иначе квадратная текстура
+    // растягивается на вытянутой модели (2x1 плоскость получала бы
+    // разный масштаб по осям, и рисунок перекашивало).
+    const spanU = maxU - minU || 1;
+    const spanV = maxV - minV || 1;
+    const span = Math.max(spanU, spanV);
+    for (let i = 0; i < uvs.length; i += 2) {
+      uvs[i] = (uvs[i] - minU) / span;
+      uvs[i + 1] = (uvs[i + 1] - minV) / span;
+    }
+  }
+  return uvs;
+}
+
 function computeFlatNormals(positions, indices) {
   const normals = new Float32Array(positions.length);
   for (let i = 0; i < indices.length; i += 3) {
@@ -173,11 +328,24 @@ function computeFlatNormals(positions, indices) {
   return normals;
 }
 
-function finalizeGeometry(posArr, idxArr, uvArr = null, colorHex = '#88b4d8') {
+function finalizeGeometry(posArr, idxArr, uvArr = null, colorHex = '#88b4d8', opts = {}) {
   const positions = new Float32Array(posArr);
   const indices = new Uint32Array(idxArr);
-  const normals = computeFlatNormals(positions, indices);
-  const uvs = uvArr ? new Float32Array(uvArr) : new Float32Array((positions.length / 3) * 2);
+  // Гладкие нормали по умолчанию: модели перестают выглядеть гранёными.
+  // smooth: false возвращает прежнее поведение (плоские нормали).
+  const smooth = opts.smooth !== false;
+  const normals = opts.normals instanceof Float32Array && opts.normals.length === positions.length
+    ? opts.normals
+    : (smooth
+      ? computeSmoothNormals(positions, indices, { angleDeg: opts.angleDeg ?? 60 })
+      : computeFlatNormals(positions, indices));
+  // UV: если примитив не задал свои, считаем проекцию — иначе текстура
+  // не может лечь на модель вообще (раньше массив был из нулей).
+  const uvs = uvArr
+    ? new Float32Array(uvArr)
+    : computeProjectedUVs(positions, indices, normals, {
+      uTile: opts.uTile ?? 1, vTile: opts.vTile ?? 1, mode: opts.uvMode || 'box',
+    });
   const m = /^#?([0-9a-f]{6})$/i.exec(String(colorHex || ''));
   const rgb = m ? parseInt(m[1], 16) : 0x88b4d8;
   const col = packRGBA((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255, 255);
@@ -350,7 +518,16 @@ function buildPrimitiveGeometry(opts = {}) {
       const b = a + 1;
       const c = a + stride;
       const d = c + 1;
-      idx.push(a, c, b, b, c, d);
+      // На полюсах вершины кольца слипаются в одну точку: квад там даёт
+      // вырожденный треугольник с нулевой площадью (их было 32 из 256).
+      // У полюса выпускаем один треугольник вместо двух.
+      if (iy === 0) {
+        idx.push(a, c, d);
+      } else if (iy === rings - 1) {
+        idx.push(a, c, b);
+      } else {
+        idx.push(a, c, b, b, c, d);
+      }
     }
   }
   return finalizeGeometry(pos, idx, null, color);
@@ -577,6 +754,9 @@ function buildVoxelsGreedyGeometry({ voxels = [], voxelSize = 1, color = '#76a4c
 function combineGeometries(parts, color = '#88b4d8') {
   const pos = [];
   const idx = [];
+  const nrm = [];
+  const uv = [];
+  let keepBuffers = true;
   for (const part of parts) {
     const base = pos.length / 3;
     const ox = part.offset ? part.offset[0] : 0;
@@ -588,6 +768,22 @@ function combineGeometries(parts, color = '#88b4d8') {
     }
     const srcIdx = part.buffers.indices;
     for (let i = 0; i < srcIdx.length; i++) idx.push(base + srcIdx[i]);
+    // Нормали и UV каждой части уже посчитаны её генератором. Пересчитывать
+    // их по всей сборке нельзя: вершины соседних деталей, стоящих вплотную,
+    // склеились бы по позиции, и нормали «залили» бы стык — на стыке куба
+    // и сферы появляется мыльная полоса.
+    const srcNrm = part.buffers.normals;
+    const srcUv = part.buffers.uvs;
+    if (!srcNrm || srcNrm.length !== srcPos.length || !srcUv || srcUv.length !== (srcPos.length / 3) * 2) {
+      keepBuffers = false;
+      break;
+    }
+    for (let i = 0; i < srcNrm.length; i++) nrm.push(srcNrm[i]);
+    for (let i = 0; i < srcUv.length; i++) uv.push(srcUv[i]);
+  }
+  if (keepBuffers) {
+    const geom = finalizeGeometry(pos, idx, uv, color, { normals: new Float32Array(nrm) });
+    return geom;
   }
   return finalizeGeometry(pos, idx, null, color);
 }
@@ -2056,6 +2252,9 @@ const CORE_BRANCHES = Object.freeze([
 
 const STANDARD_MODULES = Object.freeze([
   'anim', 'phys', 'nav', 'env', 'fx', 'ai', 'sim', 'audio', 'hear', 'test',
+  // Запасные пути: каскад отката, автосейв, понятные ошибки.
+  // Включён по умолчанию: цена — 0 Б, когда не используется (RC-108).
+  'resilience',
 ]);
 
 const OPTIONAL_PACKS = Object.freeze({
@@ -2081,7 +2280,7 @@ const PRESETS = Object.freeze({
   'rpg-3d': Object.freeze({ modules: ['anim', 'phys', 'nav', 'env', 'sim', 'audio'], packs: ['pack:narrative'] }),
   'shooter-fps': Object.freeze({ modules: ['anim', 'phys', 'nav', 'fx', 'ai', 'audio', 'hear'], packs: [] }),
   'citybuilder': Object.freeze({ modules: ['nav', 'env', 'sim', 'audio'], packs: [] }),
-  'survival': Object.freeze({ modules: ['anim', 'phys', 'nav', 'env', 'fx', 'ai', 'sim', 'audio', 'hear'], packs: [] }),
+  'survival': Object.freeze({ modules: ['anim', 'phys', 'nav', 'env', 'fx', 'ai', 'sim', 'audio', 'hear', 'resilience'], packs: [] }),
   'multiplayer-sandbox': Object.freeze({ modules: ['phys', 'nav', 'fx', 'audio'], packs: ['pack:multiplayer', 'pack:mods'] }),
   'ai-dev-full': Object.freeze({ modules: [...STANDARD_MODULES], packs: Object.keys(OPTIONAL_PACKS) }),
 });
@@ -9576,12 +9775,20 @@ class RatCoreWorkerPool {
     var { AccessibilityAssistSystem } = __import("src/packs/assist.js");
     var { RatStudioController, runAutoBalance, findBalanceExploits } = __import("src/packs/studio.js");
     var { AnimationSystem, solveTwoBoneIK } = __import("src/modules/anim.js");
+    var { Rig, SkeletonPose, SkeletalAnimator, rigFromMesh, skin: skinMesh } = __import("src/modules/skeleton.js");
+    var { BridgeLink, InProcTransport, FileTransport, PostMessageTransport, CountingTransport, FRAME_KINDS, PROTOCOL_VERSION } = __import("src/packs/bridge-link.js");
+    var { FastAssistant, AssistantMemory } = __import("src/packs/assistant.js");
+    var { FallbackChain, AutoSave, explainError, guardCall } = __import("src/runtime/resilience.js");
     var { FxSystem } = __import("src/modules/fx.js");
     var { GameAiSystem } = __import("src/modules/ai.js");
     var { SimulationEconomy } = __import("src/modules/sim.js");
     var { TestAutomationSuite } = __import("src/modules/test.js");
 // RatCore — Единый шлюз инструментов RatCore.tools.* (v0.2 Этап 2: ядро + RCW2 + CoreGovernor 75 % + Opt-In модули + AI-Team)
 // Захватывает одноразовую печать claimMintAuthority() (Барьер 1) и обслуживает все операции через единый конвейер §0.
+
+
+
+
 
 
 
@@ -9690,6 +9897,14 @@ function createRatCoreEngine(config = {}) {
   let assistSys = null;
   let studioCtrl = null;
   let animSys = null;
+  let skeletalAnim = null;          // клипы по костям
+  const rigs = new Map();           // id -> Rig
+  const poses = new Map();          // id -> SkeletonPose
+  let bridgeLink = null;            // мост: данные + служебный трафик
+  let fastAssistant = null;         // быстрый помощник
+  let renderChain = null;           // каскад рендера
+  let autoSave = null;              // автосейв
+
   let fxSys = null;
   let gameAiSys = null;
   let simEconomy = null;
@@ -10451,7 +10666,67 @@ function createRatCoreEngine(config = {}) {
             entities: [...entities.values()],
           })),
           verifyWire2: wrapTool('bridge.verifyWire2', (args) => aiTeamSuite.bridgeVerifyWire2(args.frame)),
-          status: wrapTool('bridge.status', () => ({ branch: 'bridge', enabled: true })),
+          // Один status на ветку: раньше было два ключа с одним именем,
+          // и второй молча перекрывал первый — экспорт терял видимость.
+          status: wrapTool('bridge.status', () => ({
+            branch: 'bridge', enabled: true, exports: true, channel: bridgeLink ? bridgeLink.stats() : null,
+          })),
+
+          // --- Мост как живой канал: данные + служебный трафик -------------
+          connect: wrapTool('bridge.connect', (args = {}) => {
+            const kind = args.transport || 'inproc';
+            let transport = null;
+            if (kind === 'inproc') {
+              // Пара «в процессе»: удобно для тестов и для моста в самого себя
+              const [here] = InProcTransport.pair({ latencyMs: args.latencyMs || 0 });
+              transport = here;
+            } else if (kind === 'postmessage') {
+              transport = new PostMessageTransport({ id: args.id || 'pm', port: args.port || null, target: args.target || null });
+            } else if (kind === 'file') {
+              transport = new FileTransport({ id: args.id || 'file', dirIn: args.dirIn, dirOut: args.dirOut });
+              throw new RatCoreError('RC-104', 'Файловый транспорт нужно подключить снаружи',
+                'Передай готовый транспорт через attach({ transport }): движок не трогает файловую систему сам.');
+            } else {
+              throw new RatCoreError('RC-104', `Неизвестный транспорт: ${kind}`, 'Доступно: inproc, postmessage, file или готовый объект.');
+            }
+            bridgeLink = new BridgeLink({
+              id: args.id || 'link', transport, peer: args.peer || 'peer',
+              windowSize: args.windowSize ?? 8,
+              heartbeatSec: args.heartbeatSec ?? 1,
+              timeoutSec: args.timeoutSec ?? 3,
+              capabilities: args.capabilities || [],
+              onPayload: (payload, meta) => { bridgeLink.lastPayload = { payload, meta }; },
+            });
+            return { connected: true, ...bridgeLink.hello() };
+          }),
+          attach: wrapTool('bridge.attach', (args = {}) => {
+            if (!args.transport) throw new RatCoreError('RC-104', 'Нужен готовый транспорт', 'Передай объект с onMessage/send/start/stop.');
+            bridgeLink = new BridgeLink({
+              id: args.id || 'link', transport: args.transport, peer: args.peer || 'peer',
+              windowSize: args.windowSize ?? 8,
+              heartbeatSec: args.heartbeatSec ?? 1,
+              timeoutSec: args.timeoutSec ?? 3,
+              capabilities: args.capabilities || [],
+              onPayload: (payload, meta) => { bridgeLink.lastPayload = { payload, meta }; },
+            });
+            return { attached: true, ...bridgeLink.hello() };
+          }),
+          hello: wrapTool('bridge.hello', () => bridgeLink.hello()),
+          // Полезная нагрузка: модель, текстура, состояние, ввод
+          send: wrapTool('bridge.send', (args = {}) => bridgeLink.send(args.payload, { id: args.id, deadlineSec: args.deadlineSec })),
+          // Что доехало с той стороны
+          received: wrapTool('bridge.received', () => ({ payload: bridgeLink.lastPayload || null, count: bridgeLink.received })),
+          ack: wrapTool('bridge.ack', (args = {}) => bridgeLink.ack(args.seq)),
+          nack: wrapTool('bridge.nack', (args = {}) => bridgeLink.nack(args.seq, args.reason)),
+          cancel: wrapTool('bridge.cancel', (args = {}) => bridgeLink.cancel(args.id ?? args.seq, args.reason)),
+          ping: wrapTool('bridge.ping', () => bridgeLink.tick(0)),
+          tick: wrapTool('bridge.tick', (args = {}) => bridgeLink.tick(args.dt ?? 1 / 60)),
+          stats: wrapTool('bridge.stats', () => bridgeLink.stats()),
+          // История служебных событий: рукопожатие, подтверждения, отмены, таймауты
+          log: wrapTool('bridge.log', (args = {}) => ({ events: bridgeLink.log(args.n ?? 10) })),
+          close: wrapTool('bridge.close', (args = {}) => bridgeLink.close(args.reason || '')),
+      
+
         };
       }
     }
@@ -10650,8 +10925,27 @@ function createRatCoreEngine(config = {}) {
     // Пакет pack:assist (умный наставник, дальтонизм, аудио-субтитры, режим 1 руки)
     if (branch === 'assist') {
       if (!assistSys) assistSys = new AccessibilityAssistSystem();
+      if (!fastAssistant) fastAssistant = new FastAssistant({ maxAdvicePerSec: 2 });
       return {
         trackPlayer: wrapTool('assist.trackPlayer', (args) => assistSys.trackPlayer(args)),
+        // --- Быстрый помощник: правила решают кадр, память хранит опыт,
+        // модель зовут только если без неё нельзя (pack:assist, v2)
+        addRule: wrapTool('assist.addRule', (args = {}) => {
+          const safe = (fn) => (typeof fn === 'function' ? fn : () => fn);
+          return fastAssistant.addRule({
+            id: args.id, situation: args.situation, level: args.level,
+            cooldownSec: args.cooldownSec, weight: args.weight,
+            when: safe(args.when), text: safe(args.text),
+          });
+        }),
+        advise: wrapTool('assist.advise', (args = {}) => fastAssistant.advise(args.state || {}, { dt: args.dt ?? 1 / 60 })),
+        feedback: wrapTool('assist.feedback', (args = {}) => fastAssistant.feedback(args)),
+        report: wrapTool('assist.report', () => ({ branch: 'assist', ...fastAssistant.report() })),
+        // Память помощника: что он помнит и чего лучше не повторять
+        memory: wrapTool('assist.memory', (args = {}) => ({
+          recent: fastAssistant.memory.recent(args.n ?? 8),
+          stats: fastAssistant.memory.stats(),
+        })),
         setVisualMode: wrapTool('assist.setVisualMode', (args) => assistSys.setVisualMode(args)),
         setAudioSubtitles: wrapTool('assist.setAudioSubtitles', (args) => assistSys.setAudioSubtitles(args)),
         audioSubtitles: wrapTool('assist.audioSubtitles', (args) => {
@@ -10672,13 +10966,117 @@ function createRatCoreEngine(config = {}) {
     // Стандартные жанровые модули Уровня 1: anim, fx, ai, sim, test
     if (branch === 'anim') {
       if (!animSys) animSys = new AnimationSystem();
+      if (!skeletalAnim) skeletalAnim = new SkeletalAnimator();
+      const getRig = (id) => {
+        const rig = rigs.get(String(id || 'default'));
+        if (!rig) {
+          throw new RatCoreError('RC-104', `Скелета "${id}" нет`,
+            'Построй его из меша: anim.rigFromMesh({ mesh: handle, boneCount: 4 }).');
+        }
+        return rig;
+      };
       return {
         solveTwoBoneIK: wrapTool('anim.solveTwoBoneIK', (args) => solveTwoBoneIK(args)),
         defineClip: wrapTool('anim.defineClip', (args) => animSys.defineClip(args)),
         sampleClip: wrapTool('anim.sampleClip', (args) => animSys.sampleClip(args)),
         createVerletChain: wrapTool('anim.createVerletChain', (args) => animSys.createVerletChain(args)),
         stepVerletChain: wrapTool('anim.stepVerletChain', (args) => animSys.stepVerletChain(args)),
-        status: wrapTool('anim.status', () => ({ branch: 'anim', enabled: true, clips: animSys.clips.size, chains: animSys.chains.size })),
+        // --- Скелеты из мешей (v2): без ручной разметки
+        rigFromMesh: wrapTool('anim.rigFromMesh', (args = {}) => {
+          const handle = args.mesh && typeof args.mesh === 'object' ? args.mesh : null;
+          if (!handle) {
+            throw new RatCoreError('RC-101', 'Для скелета нужен запечатанный меш',
+              'Собери модель через build.primitive и передай её меш в { mesh }.');
+          }
+          // Буферы достаём из хранилища по печати — так же, как build.combine.
+          // Это сохраняет ToolGuard: сырую геометрию снаружи не принимаем.
+          const entry = vault.readSealedMesh(handle, 'anim.rigFromMesh');
+          const rig = rigFromMesh(entry.buffers, {
+            id: args.id || `rig-${rigs.size + 1}`,
+            layout: args.layout || 'chain',
+            boneCount: args.boneCount ?? 4,
+            maxWeightsPerVertex: args.maxWeightsPerVertex ?? 2,
+            falloff: args.falloff ?? 1.6,
+          });
+          rigs.set(rig.id, rig);
+          return { ...rig.stats(), layout: rig.boneList().map((b) => ({ id: b.id, head: b.head, tail: b.tail })) };
+        }),
+        rigBones: wrapTool('anim.rigBones', (args = {}) => ({ bones: getRig(args.rigId).boneList() })),
+        setWeight: wrapTool('anim.setWeight', (args = {}) => getRig(args.rigId).setWeight(args.vertex, args.pairs)),
+        createPose: wrapTool('anim.createPose', (args = {}) => {
+          const rig = getRig(args.rigId);
+          const pose = new SkeletonPose(rig);
+          poses.set(String(args.poseId || `pose-${poses.size + 1}`), pose);
+          return { poseId: String(args.poseId || `pose-${poses.size}`), bones: rig.bones.size };
+        }),
+        setPose: wrapTool('anim.setPose', (args = {}) => {
+          const pose = poses.get(String(args.poseId || ''));
+          if (!pose) throw new RatCoreError('RC-104', 'Позы нет', 'Создай её: anim.createPose.');
+          if (args.rot) pose.setBoneRotation(args.bone, ...args.rot);
+          if (args.offset) pose.setBoneOffset(args.bone, ...args.offset);
+          if (args.scale != null) pose.setBoneScale(args.bone, args.scale);
+          return { poseId: args.poseId, bone: args.bone, pose: pose.toJSON() };
+        }),
+        // Пересчёт вершин под позу: отдаём новые позиции, меш не портим
+        skin: wrapTool('anim.skin', (args = {}) => {
+          const handle = args.mesh;
+          if (!handle) throw new RatCoreError('RC-101', 'Нужен запечатанный меш', 'Передай { mesh }.');
+          const entry = vault.readSealedMesh(handle, 'anim.skin');
+          const pose = args.poseId ? poses.get(String(args.poseId)) : null;
+          if (!pose) throw new RatCoreError('RC-104', 'Позы нет', 'Создай её: anim.createPose и задай anim.setPose.');
+          const out = skinMesh(entry.buffers, pose.rig, pose);
+          return {
+            positions: Array.from(out.positions),
+            bounds: out.bounds,
+            skinnedVertices: out.skinnedVertices,
+            bones: out.bones,
+          };
+        }),
+        // --- Клипы по костям
+        defineBoneClip: wrapTool('anim.defineBoneClip', (args = {}) => skeletalAnim.defineClip(args)),
+        boneClipList: wrapTool('anim.boneClipList', () => ({ clips: skeletalAnim.clipList() })),
+        applyBoneClip: wrapTool('anim.applyBoneClip', (args = {}) => {
+          const pose = poses.get(String(args.poseId || ''));
+          if (!pose) throw new RatCoreError('RC-104', 'Позы нет', 'Создай её: anim.createPose.');
+          skeletalAnim.apply({ id: args.clipId, timeSec: args.timeSec || 0, pose });
+          return { poseId: args.poseId, clipId: args.clipId, timeSec: Number(args.timeSec) || 0 };
+        }),
+        status: wrapTool('anim.status', () => ({
+          branch: 'anim', enabled: true,
+          clips: animSys.clips.size, chains: animSys.chains.size,
+          rigs: rigs.size, poses: poses.size, boneClips: skeletalAnim.clips.size,
+        })),
+      };
+    }
+
+    // Запасные пути: каскад отката, автосейв, понятные ошибки (модуль resilience)
+    if (branch === 'resilience') {
+      if (!renderChain) renderChain = new FallbackChain({ name: 'render' });
+      if (!autoSave) autoSave = new AutoSave({});
+      return {
+        addPath: wrapTool('resilience.addPath', (args = {}) => {
+          renderChain.add({
+            id: args.id || `path-${renderChain.links.length + 1}`,
+            cost: args.cost ?? renderChain.links.length,
+            probe: typeof args.probe === 'function' ? args.probe : () => args.available !== false,
+            init: typeof args.init === 'function' ? args.init : () => ({ path: args.id }),
+          });
+          return renderChain.status();
+        }),
+        // Пробуем пути по очереди: основной упал — берём следующий
+        start: wrapTool('resilience.start', () => renderChain.init()),
+        // Путь сломался во время игры — переключаемся на живой
+        degrade: wrapTool('resilience.degrade', (args = {}) => renderChain.degrade(args.reason || 'сбой во время игры')),
+        chainStatus: wrapTool('resilience.chainStatus', () => renderChain.status()),
+        autosaveTick: wrapTool('resilience.autosaveTick', (args = {}) => autoSave.tick(args.dt ?? 0, args.snapshot || {}) || { saved: false }),
+        autosaveNow: wrapTool('resilience.autosaveNow', (args = {}) => autoSave.save(args.snapshot || {})),
+        restore: wrapTool('resilience.restore', () => autoSave.load()),
+        // Ошибка -> что случилось и что сделать (без кодов для игрока)
+        explain: wrapTool('resilience.explain', (args = {}) => explainError(args.code, { detail: args.detail || '' })),
+        status: wrapTool('resilience.status', () => ({
+          branch: 'resilience', enabled: true,
+          chain: renderChain.status(), autosave: autoSave.stats(),
+        })),
       };
     }
 

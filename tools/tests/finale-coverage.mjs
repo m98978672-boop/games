@@ -145,6 +145,7 @@ const GUARDED = {
   'road-tycoon': 'road-tycoon/tests/victory.test.js',
   'cascade-hydro': 'cascade-hydro/tests/finale.mjs',
   'last-shore': 'last-shore/tests/escape.mjs',
+  'bot-gladiators': 'bot-gladiators/tests/finale.mjs',
 };
 for (const [name, test] of Object.entries(GUARDED)) {
   const exists = existsSync(path.join(root, test));

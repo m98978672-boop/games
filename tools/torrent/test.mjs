@@ -312,6 +312,7 @@ try {
   await fsPromises.writeFile(catalogPath, JSON.stringify(injected, null, 2));
   const caught = checkCatalog() === false;
   ok(caught, 'изменение файлов игры делает каталог устаревшим (--check ловит)');
+  await fsPromises.writeFile(catalogPath, originalCatalog);
 
   // б) изменилась только документация → каталог остаётся свежим.
   const docPath = path.join(repoRoot, targetGame.dir, 'PLAN.md');
