@@ -68,5 +68,14 @@ class SkillMemoryBackupTests(unittest.TestCase):
             self.assertEqual(memory.dump(), [])
 
 
+    def test_adventure_backup_is_separate_from_ephemeral_video(self):
+        workflow = (Path(__file__).resolve().parents[2] / '.github/workflows/adventure-experiment.yml').read_text()
+        section = workflow.split('      - name: Back up verified adventure skills', 1)[1].split('  finite-puzzle:', 1)[0]
+        self.assertIn('adventure-recording/skills.json', section)
+        self.assertIn('retention-days: 90', section)
+        self.assertIn('if: always()', section)
+        self.assertNotIn('publish', section)
+
+
 if __name__ == '__main__':
     unittest.main()
