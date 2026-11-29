@@ -265,7 +265,9 @@ jobs:
           PYCODE
 
   gameplay-not-ready:
-    if: github.event_name == 'workflow_dispatch' && inputs.gameplay_episode
+    # A scheduled gameplay run must not silently succeed without a capture.
+    # Fail closed until authoritative playthrough state and release evidence exist.
+    if: (github.event_name == 'workflow_dispatch' && inputs.gameplay_episode) || (github.event_name == 'schedule' && github.event.schedule == '0 14 * * *')
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:

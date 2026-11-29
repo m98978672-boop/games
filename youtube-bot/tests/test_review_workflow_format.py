@@ -59,6 +59,15 @@ class ReviewWorkflowFormatTests(unittest.TestCase):
         self.assertIn('  check-review-state:', workflow)
         self.assertIn('  gameplay-not-ready:', workflow)
 
+    def test_scheduled_gameplay_failure_is_reported_not_silently_skipped(self):
+        root = Path(__file__).resolve().parents[2]
+        workflow = (root / '.github/workflows/youtube-shorts-autopilot.yml').read_text()
+        job = workflow.split('  gameplay-not-ready:', 1)[1].split('  check-puzzle-episode:', 1)[0]
+        self.assertIn("github.event_name == 'schedule'", job)
+        self.assertIn("github.event.schedule == '0 14 * * *'", job)
+        self.assertIn('exit 1', job)
+        self.assertNotIn('publish_to_supabase.py', job)
+
     def test_uncertain_queue_never_retries_render(self):
         root = Path(__file__).resolve().parents[2]
         workflow = (root / '.github/workflows/youtube-shorts-autopilot.yml').read_text()
