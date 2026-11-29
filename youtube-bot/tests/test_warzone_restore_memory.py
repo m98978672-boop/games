@@ -15,7 +15,7 @@ class RestoreTests(unittest.TestCase):
             path = Path(temp) / 'memory' / 'attempts.json'
             def query(args):
                 if args[0] == 'run':
-                    return [{'databaseId': 12, 'event': 'workflow_dispatch', 'headBranch': 'arena/5da71980-games'}]
+                    return [{'databaseId': 12, 'event': 'workflow_dispatch', 'status': 'completed', 'headBranch': 'arena/5da71980-games'}]
                 return {'artifacts': [{'name': 'warzone-attempt-memory-12-1', 'expired': False}]}
             def download(args, **kwargs):
                 target = Path(args[args.index('--dir') + 1])
@@ -30,8 +30,8 @@ class RestoreTests(unittest.TestCase):
             path = Path(temp) / 'attempts.json'
             def query(args):
                 if args[0] == 'run':
-                    return [{'databaseId': 5, 'event': 'workflow_dispatch', 'headBranch': 'other'},
-                            {'databaseId': 6, 'event': 'workflow_dispatch', 'headBranch': 'arena/5da71980-games'}]
+                    return [{'databaseId': 5, 'event': 'workflow_dispatch', 'status': 'completed', 'headBranch': 'other'},
+                            {'databaseId': 6, 'event': 'workflow_dispatch', 'status': 'completed', 'headBranch': 'arena/5da71980-games'}]
                 return {'artifacts': [{'name': 'warzone-attempt-memory-6-1', 'expired': False}]}
             def download(args, **kwargs):
                 (Path(args[args.index('--dir') + 1]) / 'attempts.json').write_text(

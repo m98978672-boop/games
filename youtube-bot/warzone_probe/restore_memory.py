@@ -33,11 +33,11 @@ def restore(path, *, query=gh_json, execute=subprocess.run):
         read_memory(path)
         return 'cache'
     runs = query(['run', 'list', '--workflow', WORKFLOW, '--branch', BRANCH,
-                  '--status', 'completed', '--limit', '30', '--json', 'databaseId,event,headBranch'])
+                  '--limit', '100', '--json', 'databaseId,event,headBranch,status'])
     for run in runs:
         run_id = run.get('databaseId')
         if (type(run_id) is not int or run_id <= 0 or run.get('headBranch') != BRANCH
-                or run.get('event') != 'workflow_dispatch'):
+                or run.get('event') != 'workflow_dispatch' or run.get('status') != 'completed'):
             continue
         artifacts = query(['api', f'repos/{{owner}}/{{repo}}/actions/runs/{run_id}/artifacts?per_page=100'])
         if not isinstance(artifacts, dict) or not isinstance(artifacts.get('artifacts'), list):
