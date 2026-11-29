@@ -14,7 +14,7 @@ from typing import Any
 WIDTH, HEIGHT = 800, 600
 KEYS = {'escape': 'Escape', 'enter': 'Return', 'space': 'space',
         'up': 'Up', 'down': 'Down', 'left': 'Left', 'right': 'Right',
-        'pause': 'Pause', 'select_all': 'ctrl+u',
+        'pause': 'Pause', 'select_all': 'ctrl+u', 'select_trucks': 'shift+t',
         'factory': 'F1', 'research': 'F2', 'build': 'F3'}  # Warzone Ctrl+U: select all units.
 
 

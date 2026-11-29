@@ -169,7 +169,7 @@ class StrategyQwenTests(unittest.TestCase):
         self.assertIn('mostly dark', prompts[0])
 
     def test_fast_mission_can_choose_build_and_interface_click(self):
-        answers = iter(['BUILD', 'UIFA'])
+        answers = iter(['TRUCKS', 'BUILD', 'UIFA'])
         seen = []
         def choose(image, prompt, allowed):
             seen.append((prompt, allowed))
@@ -177,6 +177,7 @@ class StrategyQwenTests(unittest.TestCase):
         agent = StrategyQwen(menu_scanner=lambda image: [], observer=lambda image: self.fail('extra inference'),
                              generator=choose, semantic_mission=True, fast_mission=True)
         agent.campaign_selected = True
+        self.assertEqual(agent.choose(screenshot()), ('TRUCKS', {'type': 'key', 'key': 'select_trucks'}))
         self.assertEqual(agent.choose(screenshot()), ('BUILD', {'type': 'key', 'key': 'build'}))
         self.assertEqual(agent.choose(screenshot()), ('UI_FA', {'type': 'click', 'at': (80, 550), 'button': 'left'}))
         self.assertIn('RESEARCH', seen[0][1])
