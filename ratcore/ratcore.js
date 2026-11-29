@@ -23,7 +23,7 @@ export { RatCoreWorkerPool } from './src/runtime/worker-pool.js';
 export { WebGL2Renderer, createHeadlessWebGL2Context, WEBGL2_VERT_MAIN, WEBGL2_FRAG_MAIN } from './src/render/webgl2-renderer.js';
 export { AnimationSystem, solveTwoBoneIK } from './src/modules/anim.js';
 export { Rig, SkeletonPose, SkeletalAnimator, rigFromMesh, skin, isRig } from './src/modules/skeleton.js';
-export { BridgeGrid, Channel, Hub, Trunk, DeliveryQueue, LOAD_KINDS, BRIDGE_PRIORITIES } from './src/packs/bridge-grid.js';
+export { BridgeLink, Transport, InProcTransport, FileTransport, PostMessageTransport, CountingTransport, FRAME_KINDS, CONTROL_KINDS, LINK_STATES, PROTOCOL_VERSION } from './src/packs/bridge-link.js';
 export { FastAssistant, AssistantMemory, HINT_LEVELS } from './src/packs/assistant.js';
 export { FallbackChain, AutoSave, ERROR_HELP, explainError, guardCall } from './src/runtime/resilience.js';
 export { FxSystem } from './src/modules/fx.js';

@@ -53,7 +53,7 @@ import { AccessibilityAssistSystem } from '../packs/assist.js';
 import { RatStudioController, runAutoBalance, findBalanceExploits } from '../packs/studio.js';
 import { AnimationSystem, solveTwoBoneIK } from '../modules/anim.js';
 import { Rig, SkeletonPose, SkeletalAnimator, rigFromMesh, skin as skinMesh } from '../modules/skeleton.js';
-import { BridgeGrid, Channel, Hub, Trunk, DeliveryQueue } from '../packs/bridge-grid.js';
+import { BridgeLink, InProcTransport, FileTransport, PostMessageTransport, CountingTransport, FRAME_KINDS, PROTOCOL_VERSION } from '../packs/bridge-link.js';
 import { FastAssistant, AssistantMemory } from '../packs/assistant.js';
 import { FallbackChain, AutoSave, explainError, guardCall } from '../runtime/resilience.js';
 import { FxSystem } from '../modules/fx.js';
@@ -129,7 +129,7 @@ export function createRatCoreEngine(config = {}) {
   let skeletalAnim = null;          // клипы по костям
   const rigs = new Map();           // id -> Rig
   const poses = new Map();          // id -> SkeletonPose
-  let bridgeGrid = null;            // магистрали мостов
+  let bridgeLink = null;            // мост: данные + служебный трафик
   let fastAssistant = null;         // быстрый помощник
   let renderChain = null;           // каскад рендера
   let autoSave = null;              // автосейв
@@ -896,6 +896,63 @@ export function createRatCoreEngine(config = {}) {
           })),
           verifyWire2: wrapTool('bridge.verifyWire2', (args) => aiTeamSuite.bridgeVerifyWire2(args.frame)),
           status: wrapTool('bridge.status', () => ({ branch: 'bridge', enabled: true })),
+
+          // --- Мост как живой канал: данные + служебный трафик -------------
+          connect: wrapTool('bridge.connect', (args = {}) => {
+            const kind = args.transport || 'inproc';
+            let transport = null;
+            if (kind === 'inproc') {
+              // Пара «в процессе»: удобно для тестов и для моста в самого себя
+              const [here] = InProcTransport.pair({ latencyMs: args.latencyMs || 0 });
+              transport = here;
+            } else if (kind === 'postmessage') {
+              transport = new PostMessageTransport({ id: args.id || 'pm', port: args.port || null, target: args.target || null });
+            } else if (kind === 'file') {
+              transport = new FileTransport({ id: args.id || 'file', dirIn: args.dirIn, dirOut: args.dirOut });
+              throw new RatCoreError('RC-104', 'Файловый транспорт нужно подключить снаружи',
+                'Передай готовый транспорт через attach({ transport }): движок не трогает файловую систему сам.');
+            } else {
+              throw new RatCoreError('RC-104', `Неизвестный транспорт: ${kind}`, 'Доступно: inproc, postmessage, file или готовый объект.');
+            }
+            bridgeLink = new BridgeLink({
+              id: args.id || 'link', transport, peer: args.peer || 'peer',
+              windowSize: args.windowSize ?? 8,
+              heartbeatSec: args.heartbeatSec ?? 1,
+              timeoutSec: args.timeoutSec ?? 3,
+              capabilities: args.capabilities || [],
+              onPayload: (payload, meta) => { bridgeLink.lastPayload = { payload, meta }; },
+            });
+            return { connected: true, ...bridgeLink.hello() };
+          }),
+          attach: wrapTool('bridge.attach', (args = {}) => {
+            if (!args.transport) throw new RatCoreError('RC-104', 'Нужен готовый транспорт', 'Передай объект с onMessage/send/start/stop.');
+            bridgeLink = new BridgeLink({
+              id: args.id || 'link', transport: args.transport, peer: args.peer || 'peer',
+              windowSize: args.windowSize ?? 8,
+              heartbeatSec: args.heartbeatSec ?? 1,
+              timeoutSec: args.timeoutSec ?? 3,
+              capabilities: args.capabilities || [],
+              onPayload: (payload, meta) => { bridgeLink.lastPayload = { payload, meta }; },
+            });
+            return { attached: true, ...bridgeLink.hello() };
+          }),
+          hello: wrapTool('bridge.hello', () => bridgeLink.hello()),
+          // Полезная нагрузка: модель, текстура, состояние, ввод
+          send: wrapTool('bridge.send', (args = {}) => bridgeLink.send(args.payload, { id: args.id, deadlineSec: args.deadlineSec })),
+          // Что доехало с той стороны
+          received: wrapTool('bridge.received', () => ({ payload: bridgeLink.lastPayload || null, count: bridgeLink.received })),
+          ack: wrapTool('bridge.ack', (args = {}) => bridgeLink.ack(args.seq)),
+          nack: wrapTool('bridge.nack', (args = {}) => bridgeLink.nack(args.seq, args.reason)),
+          cancel: wrapTool('bridge.cancel', (args = {}) => bridgeLink.cancel(args.id ?? args.seq, args.reason)),
+          ping: wrapTool('bridge.ping', () => bridgeLink.tick(0)),
+          tick: wrapTool('bridge.tick', (args = {}) => bridgeLink.tick(args.dt ?? 1 / 60)),
+          stats: wrapTool('bridge.stats', () => bridgeLink.stats()),
+          // История служебных событий: рукопожатие, подтверждения, отмены, таймауты
+          log: wrapTool('bridge.log', (args = {}) => ({ events: bridgeLink.log(args.n ?? 10) })),
+          close: wrapTool('bridge.close', (args = {}) => bridgeLink.close(args.reason || '')),
+          status: wrapTool('bridge.status', () => ({ branch: 'grid', enabled: true, ...bridgeLink.stats() })),
+      
+
         };
       }
     }
@@ -1162,6 +1219,7 @@ export function createRatCoreEngine(config = {}) {
           const entry = vault.readSealedMesh(handle, 'anim.rigFromMesh');
           const rig = rigFromMesh(entry.buffers, {
             id: args.id || `rig-${rigs.size + 1}`,
+            layout: args.layout || 'chain',
             boneCount: args.boneCount ?? 4,
             maxWeightsPerVertex: args.maxWeightsPerVertex ?? 2,
             falloff: args.falloff ?? 1.6,
@@ -1214,48 +1272,6 @@ export function createRatCoreEngine(config = {}) {
           clips: animSys.clips.size, chains: animSys.chains.size,
           rigs: rigs.size, poses: poses.size, boneClips: skeletalAnim.clips.size,
         })),
-      };
-    }
-
-    // Магистрали мостов: энергия, тепло и доставка контента (pack:grid)
-    if (branch === 'grid') {
-      if (!bridgeGrid) bridgeGrid = new BridgeGrid({ seed });
-      return {
-        addHub: wrapTool('grid.addHub', (args) => bridgeGrid.addHub(args)),
-        addTrunk: wrapTool('grid.addTrunk', (args) => bridgeGrid.addTrunk(args)),
-        addChannel: wrapTool('grid.addChannel', (args = {}) => {
-          const trunk = bridgeGrid.trunk(args.trunkId);
-          return trunk.addChannel(args.channel || args);
-        }),
-        send: wrapTool('grid.send', (args = {}) => {
-          const trunk = bridgeGrid.trunk(args.trunkId);
-          return trunk.send(args.amount ?? 0, { now: bridgeGrid.time });
-        }),
-        requestPower: wrapTool('grid.requestPower', (args = {}) => {
-          const hub = bridgeGrid.hub(args.hubId);
-          return hub.request({
-            id: args.id || 'request', amount: args.amount ?? 1,
-            priority: args.priority || 'normal', note: args.note || '',
-          });
-        }),
-        deliver: wrapTool('grid.deliver', (args = {}) => {
-          const trunk = args.trunkId ? bridgeGrid.trunk(args.trunkId) : null;
-          return bridgeGrid.delivery.enqueue({
-            id: args.id || 'asset', kind: args.kind || 'model',
-            bytes: args.bytes ?? 100, priority: args.priority || 'normal', trunk,
-          });
-        }),
-        // Честный ответ «когда будет»: секунды, а не «скоро»
-        when: wrapTool('grid.when', (args = {}) => {
-          const r = bridgeGrid.delivery.remaining(args.id);
-          if (!r) throw new RatCoreError('RC-104', `Доставки "${args.id}" нет`, 'Поставь её в очередь: grid.deliver.');
-          return r;
-        }),
-        pending: wrapTool('grid.pending', () => ({ pending: bridgeGrid.delivery.pending() })),
-        killChannel: wrapTool('grid.killChannel', (args = {}) => bridgeGrid.trunk(args.trunkId).kill(args.channelId)),
-        reviveChannel: wrapTool('grid.reviveChannel', (args = {}) => bridgeGrid.trunk(args.trunkId).revive(args.channelId)),
-        tick: wrapTool('grid.tick', (args = {}) => bridgeGrid.tick(args.dt ?? 1 / 60)),
-        status: wrapTool('grid.status', () => ({ branch: 'grid', enabled: true, ...bridgeGrid.status() })),
       };
     }
 

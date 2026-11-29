@@ -148,6 +148,7 @@ export function isRig(value) {
 // вертикальных объектов (дерево, фонарь) — ствол → ветви.
 export function rigFromMesh(buffers, {
   id = 'rig-from-mesh',
+  layout = 'chain',          // 'chain' (зверь, дерево, фонарь) | 'biped' (руки-ноги)
   boneCount = 4,
   maxWeightsPerVertex = 2,
   falloff = 1.6,
@@ -183,6 +184,14 @@ export function rigFromMesh(buffers, {
   for (let k = 0; k < 3; k++) center[k] = (min[k] + max[k]) * 0.5;
 
   const rig = new Rig({ id, source: 'mesh' });
+
+  // Скелет гуманоидного типа: позвоночник вдоль высоты, две ноги и две руки.
+  // Для зверей и деревьев такая раскладка не нужна — там цепочка.
+  if (layout === 'biped') {
+    rig.__positions = positions;
+    return rigBiped(rig, { min, max, center, extent, maxWeightsPerVertex, falloff });
+  }
+
   const step = span / count;
   const chain = [];
   for (let i = 0; i < count; i++) {
@@ -223,6 +232,88 @@ export function rigFromMesh(buffers, {
     rig.weights[i] = { vertex: i, pairs: raw.map((r) => ({ bone: r.bone, w: r.w / sum })) };
   }
 
+  return rig;
+}
+
+
+// ---------------------------------------------------------------------------
+// Раскладка «гуманоид»: таз, позвоночник, две ноги, две руки
+// ---------------------------------------------------------------------------
+// Соглашения движка: ось высоты — Y (внутри это h), план — X и Z.
+// Модель стоит от minY (ступни) до maxY (макушка).
+function rigBiped(rig, { min, max, center, extent, maxWeightsPerVertex, falloff }) {
+  const yBot = min[1];
+  const yTop = max[1];
+  const height = Math.max(EPS, yTop - yBot);
+  const legTop = yBot + height * 0.45;      // таз чуть ниже середины
+  const chest = yBot + height * 0.72;       // грудь
+  const hipY = yBot + height * 0.48;
+  const shoulderY = yBot + height * 0.80;
+  const hipHalf = Math.max(0.02, extent[0] * 0.22);   // где стоят ноги по X
+  const shoulderHalf = Math.max(0.02, extent[0] * 0.38);
+  const armY = yBot + height * 0.40;        // кисти на уровне бёдер
+  const cx = center[0];
+  const cz = center[2];
+
+  // Позвоночник: таз -> грудь -> шея
+  rig.addBone({ id: 'hips', parent: null, head: [cx, hipY, cz], tail: [cx, chest, cz] });
+  rig.addBone({ id: 'spine', parent: 'hips', head: [cx, chest, cz], tail: [cx, shoulderY, cz] });
+  rig.addBone({ id: 'head', parent: 'spine', head: [cx, shoulderY, cz], tail: [cx, yTop, cz] });
+
+  // Ноги: бедро -> колено -> ступня
+  for (const side of [-1, 1]) {
+    const x = cx + side * hipHalf;
+    const kneeY = yBot + height * 0.24;
+    const ankleY = yBot + height * 0.06;
+    const name = side < 0 ? 'legL' : 'legR';
+    rig.addBone({ id: `${name}_upper`, parent: 'hips', head: [x, hipY, cz], tail: [x, kneeY, cz] });
+    rig.addBone({ id: `${name}_lower`, parent: `${name}_upper`, head: [x, kneeY, cz], tail: [x, ankleY, cz] });
+    rig.addBone({ id: `${name}_foot`, parent: `${name}_lower`, head: [x, ankleY, cz], tail: [x, yBot, cz + Math.max(0.02, extent[2] * 0.15)] });
+  }
+
+  // Руки: плечо -> локоть -> кисть
+  for (const side of [-1, 1]) {
+    const x = cx + side * shoulderHalf;
+    const elbowY = yBot + height * 0.62;
+    const name = side < 0 ? 'armL' : 'armR';
+    rig.addBone({ id: `${name}_upper`, parent: 'spine', head: [x, shoulderY, cz], tail: [x, elbowY, cz] });
+    rig.addBone({ id: `${name}_lower`, parent: `${name}_upper`, head: [x, elbowY, cz], tail: [x, armY, cz] });
+    rig.addBone({ id: `${name}_hand`, parent: `${name}_lower`, head: [x, armY, cz], tail: [x, armY - height * 0.08, cz] });
+  }
+
+  // Веса: та же идея, что и в цепочке, но с привязкой к стороне.
+  // Вершина слева от оси не должна тянуться к правой руке — иначе
+  // при поднятии руки модель рвётся по шву.
+  const n = rig.weights.length || 0;
+  const maxW = Math.max(1, Math.min(4, Number(maxWeightsPerVertex) | 0 || 2));
+  const f = Math.max(0.1, Number(falloff) || 1.6);
+  const positions = rig.__positions;
+  const segDist = (p, a, b) => {
+    const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    const ap = [p[0] - a[0], p[1] - a[1], p[2] - a[2]];
+    const len2 = ab[0] * ab[0] + ab[1] * ab[1] + ab[2] * ab[2] || EPS;
+    let t = (ap[0] * ab[0] + ap[1] * ab[1] + ap[2] * ab[2]) / len2;
+    t = Math.max(0, Math.min(1, t));
+    return dist3(p, [a[0] + ab[0] * t, a[1] + ab[1] * t, a[2] + ab[2] * t]);
+  };
+
+  for (let i = 0; i < positions.length / 3; i++) {
+    const p = [positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2]];
+    const side = p[0] < cx ? 'L' : 'R';
+    const scored = rig.order.map((boneId) => {
+      const b = rig.bones.get(boneId);
+      let d = segDist(p, b.head, b.tail);
+      // Штраф за «чужую» сторону: левая рука/нога не тянет правые вершины
+      if (boneId.endsWith('L') || boneId.includes('L_')) { if (side === 'R') d *= 4; }
+      if (boneId.endsWith('R') || boneId.includes('R_')) { if (side === 'L') d *= 4; }
+      return { bone: boneId, d };
+    }).sort((a, b) => a.d - b.d);
+    const picked = scored.slice(0, maxW);
+    const raw = picked.map((s) => ({ bone: s.bone, w: 1 / Math.pow(Math.max(EPS, s.d), f) }));
+    const sum = raw.reduce((acc, r) => acc + r.w, 0) || 1;
+    rig.weights[i] = { vertex: i, pairs: raw.map((r) => ({ bone: r.bone, w: r.w / sum })) };
+  }
+  void n; void legTop;
   return rig;
 }
 

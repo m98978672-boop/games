@@ -1,7 +1,8 @@
 // Автотест Этапа 6 RatCore v2 — то, чего в v1 не было:
 // 1. Скелеты прямо из мешей (без ручной разметки), веса, позы, скиннинг
 // 2. Анимация по костям: клипы с каналами и сглаживанием
-// 3. Магистрали мостов: энергия, тепло и доставка контента (pack:grid)
+// 3. Мост: полезная нагрузка + служебный трафик — рукопожатие, подтверждения,
+//    отказ, отмена, heartbeat, окно (backpressure), таймауты, учёт накладных
 // 4. Быстрый помощник: правила за микросекунды, память, кэш модели
 // 5. Запасные пути: каскад отката, автосейв с проверкой целостности, понятные ошибки
 
@@ -15,7 +16,10 @@ import {
   rigFromMesh,
   skin,
   isRig,
-  BridgeGrid,
+  BridgeLink,
+  InProcTransport,
+  CountingTransport,
+  FRAME_KINDS,
   FastAssistant,
   AssistantMemory,
   FallbackChain,
@@ -70,6 +74,27 @@ function main() {
   assert.ok(topShift / topCount > 0.2, 'верх модели следует за костью');
   assert.ok(bottomShift / bottomCount < 1e-6, 'низ модели остаётся на месте');
 
+  // 1.5 Гуманоидная раскладка: руки и ноги отдельными ветвями
+  const body = buildPrimitiveGeometry({ kind: 'box', w: 2, h: 6, d: 1 });
+  const biped = rigFromMesh(body.buffers, { layout: 'biped' });
+  assert.equal(biped.bones.size, 15, 'гуманоид: таз, позвоночник, голова, две ноги, две руки');
+  for (const id of ['hips', 'spine', 'head', 'legL_upper', 'legR_foot', 'armL_hand', 'armR_hand']) {
+    assert.ok(biped.bones.has(id), `есть кость ${id}`);
+  }
+  const armPose = new SkeletonPose(biped);
+  armPose.setBoneRotation('armL_upper', 0, 0, -1.2);
+  const armSkinned = skin(body.buffers, biped, armPose);
+  assert.ok(armSkinned.bounds.maxX - armSkinned.bounds.minX > 2.2, 'поднятая рука выходит за габарит тела');
+  const legPose = new SkeletonPose(biped);
+  legPose.setBoneRotation('legR_upper', 0.9, 0, 0);
+  const legSkinned = skin(body.buffers, biped, legPose);
+  assert.ok(legSkinned.bounds.maxZ - legSkinned.bounds.minZ > 1.5, 'шаг бедром уводит ногу вперёд');
+  // Веса не перетекают на чужую сторону: левые кости не тянут правые вершины
+  const rightFoot = [...Array(body.buffers.positions.length / 3).keys()]
+    .find((i) => body.buffers.positions[i * 3] > 0.9 && body.buffers.positions[i * 3 + 1] < 0.01);
+  assert.ok(biped.weightOf(rightFoot).pairs.every((pr) => pr.bone.includes('R')),
+    'правая ступня привязана только к правым костям');
+
   // ── 2. Клипы по костям ─────────────────────────────────────────────────
   const anim = new SkeletalAnimator();
   anim.defineClip({
@@ -95,52 +120,106 @@ function main() {
   anim.apply({ id: 'bend', timeSec: 5, pose: pEnd });   // время за пределами
   assert.ok(Math.abs(pEnd.rot.get(bones[bones.length - 1].id)[0] - 0.8) < 1e-6, 'незацикленный клип держит конец');
 
-  // ── 3. Магистрали: энергия, тепло, доставка ────────────────────────────
-  const grid = new BridgeGrid({ seed: 7 });
-  grid.addHub({ id: 'base', kind: 'power', capacity: 200, rechargePerSec: 10 });
-  grid.addTrunk({ id: 'main', kind: 'power' });
-  grid.trunk('main').addChannel({ id: 'fibre', capacity: 100, latencySec: 0.1 });
-  grid.trunk('main').addChannel({ id: 'radio', capacity: 50, latencySec: 0.4 });
+  // ── 3. Мост: данные + служебный трафик ─────────────────────────────────
+  // Проверяем ровно то, чего в v1 не было: мост передаёт не только файлы,
+  // но и служебные кадры, без которых канал разваливается.
+  const [sideA, sideB] = InProcTransport.pair({ latencyMs: 20 });
+  const delivered = [];
+  const linkA = new BridgeLink({ id: 'game', transport: sideA, peer: 'engine', capabilities: ['mesh', 'texture'] });
+  const linkB = new BridgeLink({ id: 'engine', transport: sideB, peer: 'game', onPayload: (p, meta) => delivered.push({ p, meta }) });
 
-  // Балансировка: груз раскладывается по каналам, ничего не теряется
-  const sent = grid.trunk('main').send(150, { now: 1 });
-  assert.equal(sent.sent, 150, 'магистраль приняла весь груз');
-  assert.equal(sent.channels, 2);
-  grid.trunk('main').advance(2);
-  const delivered = grid.trunk('main').status().channels.reduce((a, c) => a + c.delivered, 0);
-  assert.ok(Math.abs(delivered - 150) < 1e-6, `доехало всё: ${delivered}`);
+  // 3.1 Рукопожатие: обе стороны узнают версию протокола и возможности
+  linkA.hello();
+  sideA.pump(30); sideB.pump(30); sideA.pump(30);
+  assert.equal(linkA.state, 'open', 'отправитель открыл канал');
+  assert.equal(linkB.state, 'open', 'получатель ответил hello-ack');
+  assert.deepEqual(linkB.stats().capabilities, ['mesh', 'texture'], 'возможности доехали');
 
-  // Отказ канала не валит линию: остаётся запасной путь
-  grid.trunk('main').kill('radio');
-  const afterKill = grid.trunk('main').send(60, { now: 3 });
-  assert.equal(afterKill.channels, 1, 'работает единственный живой канал');
-  assert.ok(afterKill.sent > 0, 'линия продолжает передавать');
-  grid.trunk('main').revive('radio');
-  assert.equal(grid.trunk('main').status().alive, 2, 'канал вернулся в строй');
+  // 3.2 Полезная нагрузка доезжает и подтверждается
+  const sentOne = linkA.send({ model: 'rat.glb', bytes: 4096 }, { id: 'asset-1' });
+  assert.equal(sentOne.sent, true);
+  sideA.pump(30); sideB.pump(30); sideA.pump(30);
+  assert.equal(delivered.length, 1, 'получатель принял кадр');
+  assert.equal(linkA.inflight.size, 0, 'подтверждение сняло кадр из полёта');
 
-  // Питание по приоритету: сначала critical, потом low
-  grid.hub('base').charge(30);
-  grid.hub('base').request({ id: 'render', amount: 20, priority: 'critical' });
-  grid.hub('base').request({ id: 'decor', amount: 20, priority: 'low' });
-  const step = grid.tick(0.001);
-  const grants = step.energy[0].grants;
-  assert.equal(grants[0].id, 'render', 'сначала критичное');
-  assert.equal(grants[0].granted, 20);
-  assert.ok(grants[1].granted < 20, 'на низкий приоритет энергии не хватило — честный отказ');
+  // 3.3 Служебный трафик учтён отдельно от полезного
+  const traffic = linkA.stats();
+  assert.ok(traffic.controlBytes > 0, 'служебные кадры посчитаны');
+  assert.ok(traffic.payloadBytes > traffic.controlBytes, 'полезного больше, чем служебного');
+  assert.ok(traffic.overheadPct > 0 && traffic.overheadPct < 100, 'доля накладных в разумных пределах');
+  assert.ok(FRAME_KINDS.includes('heartbeat') && FRAME_KINDS.includes('cancel') && FRAME_KINDS.includes('window'));
 
-  // Доставка контента: конкретное время, а не «скоро»
-  const item = grid.delivery.enqueue({ id: 'rat-model', kind: 'model', bytes: 300, priority: 'high', trunk: grid.trunk('main') });
-  assert.ok(item.etaSec > 0, 'есть оценка времени');
-  const when = grid.delivery.remaining('rat-model');
-  assert.equal(when.done, false);
-  assert.ok(Math.abs(when.waitSec - item.etaSec) < 0.01, 'ожидание совпадает с оценкой');
-  grid.delivery.tick(item.etaSec + 0.01);
-  assert.equal(grid.delivery.remaining('rat-model').done, true, 'контент доехал');
+  // 3.4 Окно (backpressure): при переполнении кадр ждёт, а не теряется
+  linkA.windowSize = 2;
+  linkA.send({ chunk: 1 }, { id: 'c1' });
+  linkA.send({ chunk: 2 }, { id: 'c2' });
+  const blocked = linkA.send({ chunk: 3 }, { id: 'c3' });
+  assert.equal(blocked.sent, false, 'третий кадр не ушёл в переполненное окно');
+  assert.ok(blocked.reason.includes('окно'), 'причина названа честно');
+  assert.equal(linkA.queue.length, 1, 'кадр ждёт в очереди, а не потерян');
+  // Подтверждения рассасывают очередь
+  sideA.pump(30); sideB.pump(30); sideA.pump(30);
+  sideA.pump(30); sideB.pump(30); sideA.pump(30);
+  assert.ok(delivered.some((d) => d.meta.id === 'c3'), 'отложенный кадр всё-таки доехал');
+  linkA.windowSize = 8;
 
-  // Тепло — такая же нагрузка, как энергия и данные
-  grid.addTrunk({ id: 'cooling', kind: 'heat' });
-  grid.trunk('cooling').addChannel({ id: 'pipe', capacity: 80 });
-  assert.ok(grid.trunk('cooling').send(50, { now: 10 }).sent === 50, 'тепло отводится по магистрали');
+  // 3.5 Отмена: отправитель передумал — кадр снимается с полёта
+  linkA.send({ huge: 'model' }, { id: 'to-cancel' });
+  const cancelled = linkA.cancel('to-cancel');
+  assert.equal(cancelled.cancelled, true, 'кадр отменён');
+  assert.equal(linkA.cancel('нет-такого').cancelled, false, 'отмена несуществующего — честный отказ');
+
+  // 3.6 Повтор по отказу получателя (nack) и сдача после лимита
+  const retryLink = new BridgeLink({ id: 'r', transport: new CountingTransport(), maxRetries: 2 });
+  retryLink.send({ x: 1 });
+  const retried = retryLink.nack(0, 'битый кадр');
+  assert.equal(retried.retried, true, 'после nack кадр отправлен снова');
+  // maxRetries = 2: первая отправка + один повтор, дальше честная сдача
+  const giveUp = retryLink.nack(0, 'опять битый');
+  assert.equal(giveUp.gaveUp, true, 'после лимита повторов — честная сдача');
+  assert.equal(giveUp.attempts, 2, 'сдались ровно на лимите');
+  assert.ok(retryLink.stats().frames.error >= 1, 'получателю ушёл кадр ошибки');
+
+  // 3.7 Heartbeat и обнаружение мёртвого канала по молчанию
+  let fakeClock = 1000;
+  const deadTransport = new CountingTransport();
+  const deadA = new BridgeLink({
+    id: 'dead', transport: deadTransport, clock: () => fakeClock,
+    heartbeatSec: 0.5, timeoutSec: 2,
+  });
+  deadA.hello();
+  // Вторая сторона отвечает: канал открыт и «слышал» её
+  deadTransport.reply(0, JSON.stringify({ k: 'hello-ack', v: 1, from: 'peer', caps: [], t: fakeClock }));
+  assert.equal(deadA.state, 'open');
+  fakeClock = 1600;
+  assert.equal(deadA.tick(0.6).heartbeats, 1, 'heartbeat ушёл по расписанию');
+  // Теперь собеседник молчит дольше таймаута
+  fakeClock = 9000;
+  assert.equal(deadA.tick(0).dead, true, 'молчание дольше таймаута — канал мёртв');
+  assert.equal(deadA.state, 'dead');
+  assert.ok(deadA.log(5).some((e) => e.kind === 'timeout'), 'смерть канала записана в журнал');
+
+  // 3.8 Просроченный кадр не доставляется, вместо него уходит отмена
+  const expiryTransport = new CountingTransport();
+  const expiryB = new BridgeLink({ id: 'exp', transport: expiryTransport, clock: () => 5000 });
+  const expired = expiryB.receive(JSON.stringify({ k: 'data', seq: 1, t: 1000, deadlineSec: 1, payload: { x: 1 } }));
+  assert.equal(expired.expired, true, 'просроченный кадр отброшен');
+  assert.equal(expiryTransport.kindCounts().cancel, 1, 'отправителю ушла отмена');
+
+  // 3.9 Дубли не отдаются дважды (надёжность при повторе)
+  const dupTransport = new CountingTransport();
+  const dupB = new BridgeLink({ id: 'dup', transport: dupTransport });
+  let dupCount = 0;
+  dupB.onPayload = () => { dupCount += 1; };
+  const frameText = JSON.stringify({ k: 'data', seq: 7, t: 0, payload: { once: true } });
+  dupB.receive(frameText);
+  dupB.receive(frameText);
+  assert.equal(dupCount, 1, 'повторный кадр не отдан второй раз');
+  assert.equal(dupTransport.kindCounts().ack, 2, 'на дубль всё равно отвечаем подтверждением');
+
+  // 3.10 Прощание закрывает канал
+  assert.equal(linkA.close('работа окончена').state, 'closed');
+  assert.ok(linkA.stats().frames.bye >= 1, 'был кадр прощания');
 
   // ── 4. Быстрый помощник ────────────────────────────────────────────────
   const assistant = new FastAssistant({ maxAdvicePerSec: 5 });
@@ -220,7 +299,8 @@ function main() {
   assert.equal(result.error.code, 'RC-201');
 
   // ── 6. Всё это доступно через публичный API движка ─────────────────────
-  const engine = createEngine({ preset: 'survival', packs: ['pack:grid', 'pack:assist'], manifest });
+  // pack:ai-team включает ветку bridge — у моста свой набор инструментов
+  const engine = createEngine({ preset: 'survival', packs: ['pack:ai-team', 'pack:assist'], manifest });
   const mesh = engine.tools.build.fromRecipe({
     modelId: 'rat', ops: [{ tool: 'build.primitive', args: { shape: 'box', w: 1, h: 4, d: 1 } }],
   }).data;
@@ -242,13 +322,16 @@ function main() {
   assert.equal(rawAttempt.ok, false, 'сырые буферы снаружи отклонены');
   assert.equal(rawAttempt.error.code, 'RC-101');
 
-  // Магистрали и помощник — через API
-  assert.equal(engine.tools.grid.addHub({ id: 'h', kind: 'power', capacity: 100 }).ok, true);
-  assert.equal(engine.tools.grid.addTrunk({ id: 't', kind: 'data' }).ok, true);
-  assert.equal(engine.tools.grid.addChannel({ trunkId: 't', id: 'c', capacity: 50 }).ok, true);
-  const apiDelivery = engine.tools.grid.deliver({ id: 'tex', kind: 'texture', bytes: 100, trunkId: 't' });
-  assert.equal(apiDelivery.ok, true);
-  assert.ok(apiDelivery.data.etaSec > 0);
+  // Мост и помощник — через API
+  const apiConnect = engine.tools.bridge.connect({ id: 'api-link', peer: 'other', capabilities: ['mesh'] });
+  assert.equal(apiConnect.ok, true, 'мост открывается через API');
+  const apiSend = engine.tools.bridge.send({ payload: { texture: 'stone.png' }, id: 'tex-1' });
+  assert.equal(apiSend.ok, true);
+  assert.equal(apiSend.data.sent, true);
+  const apiStats = engine.tools.bridge.stats();
+  assert.equal(apiStats.ok, true);
+  assert.ok(apiStats.data.controlBytes > 0, 'через API видно служебный трафик отдельно');
+  assert.ok(engine.tools.bridge.log({ n: 3 }).ok, 'журнал событий моста доступен');
   engine.tools.assist.addRule({ id: 'lowhp', situation: 'hp', when: (s) => s.hp < 5, text: () => 'Ищи аптечку.' });
   const apiAdvice = engine.tools.assist.advise({ state: { hp: 2 }, dt: 0.016 });
   assert.equal(apiAdvice.ok, true);
@@ -264,8 +347,14 @@ function main() {
 
   console.log('PASS ratcore/tests/stage6.mjs', {
     rig: { bones: rig.bones.size, weighted: rig.weights.length, bindShift: maxBind },
+    biped: { bones: biped.bones.size, armReach: Number((armSkinned.bounds.maxX - armSkinned.bounds.minX).toFixed(2)) },
     animation: { clips: anim.clipList().length, bendAtEnd: parts[3] },
-    grid: { delivered, channelsAlive: grid.trunk('main').status().alive, deliveryEta: item.etaSec },
+    bridge: {
+      state: linkB.state, delivered: delivered.length,
+      overheadPct: traffic.overheadPct, controlBytes: traffic.controlBytes,
+      queuedThenSent: delivered.some((d) => d.meta.id === 'c3'),
+      cancelled: cancelled.cancelled, expiredCaught: expired.expired,
+    },
     assistant: { micros: Number(micros.toFixed(1)), modelCalls, cachedAnswer: second.source },
     resilience: { fallback: started.id, restored: loaded.data.hp, skipped: loaded.skipped.length },
   });

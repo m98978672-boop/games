@@ -26,18 +26,15 @@ export const OPTIONAL_PACKS = Object.freeze({
   'pack:wasm-accel': Object.freeze({ branches: ['wasm'], deps: [], estKB: 24 }),
   'pack:studio': Object.freeze({ branches: ['studio'], deps: ['test'], estKB: 22, devOnly: true }),
   'pack:ai-team': Object.freeze({ branches: ['think', 'guess', 'comm', 'bugs', 'bridge'], deps: [], estKB: 26 }),
-  // Магистрали мостов: энергия, тепло и доставка контента по линиям связи.
-  // Отдельно от pack:ai-team, потому что нужны и играм без ИИ-команды.
-  'pack:grid': Object.freeze({ branches: ['grid'], deps: [], estKB: 14 }),
 });
 
 export const PRESETS = Object.freeze({
   'minimal-2d': Object.freeze({ modules: [], packs: [] }),
   'arcade-3d': Object.freeze({ modules: ['anim', 'phys', 'fx', 'audio'], packs: [] }),
-  'rpg-3d': Object.freeze({ modules: ['anim', 'phys', 'nav', 'env', 'sim', 'audio'], packs: ['pack:narrative', 'pack:grid'] }),
+  'rpg-3d': Object.freeze({ modules: ['anim', 'phys', 'nav', 'env', 'sim', 'audio'], packs: ['pack:narrative'] }),
   'shooter-fps': Object.freeze({ modules: ['anim', 'phys', 'nav', 'fx', 'ai', 'audio', 'hear'], packs: [] }),
   'citybuilder': Object.freeze({ modules: ['nav', 'env', 'sim', 'audio'], packs: [] }),
-  'survival': Object.freeze({ modules: ['anim', 'phys', 'nav', 'env', 'fx', 'ai', 'sim', 'audio', 'hear', 'resilience'], packs: ['pack:grid'] }),
+  'survival': Object.freeze({ modules: ['anim', 'phys', 'nav', 'env', 'fx', 'ai', 'sim', 'audio', 'hear', 'resilience'], packs: [] }),
   'multiplayer-sandbox': Object.freeze({ modules: ['phys', 'nav', 'fx', 'audio'], packs: ['pack:multiplayer', 'pack:mods'] }),
   'ai-dev-full': Object.freeze({ modules: [...STANDARD_MODULES], packs: Object.keys(OPTIONAL_PACKS) }),
 });

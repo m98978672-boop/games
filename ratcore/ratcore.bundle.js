@@ -105,13 +105,16 @@ const RATCORE_VERSION = '1.0.0';
     exports["rigFromMesh"] = __import("src/modules/skeleton.js")["rigFromMesh"];
     exports["skin"] = __import("src/modules/skeleton.js")["skin"];
     exports["isRig"] = __import("src/modules/skeleton.js")["isRig"];
-    exports["BridgeGrid"] = __import("src/packs/bridge-grid.js")["BridgeGrid"];
-    exports["Channel"] = __import("src/packs/bridge-grid.js")["Channel"];
-    exports["Hub"] = __import("src/packs/bridge-grid.js")["Hub"];
-    exports["Trunk"] = __import("src/packs/bridge-grid.js")["Trunk"];
-    exports["DeliveryQueue"] = __import("src/packs/bridge-grid.js")["DeliveryQueue"];
-    exports["LOAD_KINDS"] = __import("src/packs/bridge-grid.js")["LOAD_KINDS"];
-    exports["BRIDGE_PRIORITIES"] = __import("src/packs/bridge-grid.js")["BRIDGE_PRIORITIES"];
+    exports["BridgeLink"] = __import("src/packs/bridge-link.js")["BridgeLink"];
+    exports["Transport"] = __import("src/packs/bridge-link.js")["Transport"];
+    exports["InProcTransport"] = __import("src/packs/bridge-link.js")["InProcTransport"];
+    exports["FileTransport"] = __import("src/packs/bridge-link.js")["FileTransport"];
+    exports["PostMessageTransport"] = __import("src/packs/bridge-link.js")["PostMessageTransport"];
+    exports["CountingTransport"] = __import("src/packs/bridge-link.js")["CountingTransport"];
+    exports["FRAME_KINDS"] = __import("src/packs/bridge-link.js")["FRAME_KINDS"];
+    exports["CONTROL_KINDS"] = __import("src/packs/bridge-link.js")["CONTROL_KINDS"];
+    exports["LINK_STATES"] = __import("src/packs/bridge-link.js")["LINK_STATES"];
+    exports["PROTOCOL_VERSION"] = __import("src/packs/bridge-link.js")["PROTOCOL_VERSION"];
     exports["FastAssistant"] = __import("src/packs/assistant.js")["FastAssistant"];
     exports["AssistantMemory"] = __import("src/packs/assistant.js")["AssistantMemory"];
     exports["HINT_LEVELS"] = __import("src/packs/assistant.js")["HINT_LEVELS"];
@@ -2097,18 +2100,15 @@ const OPTIONAL_PACKS = Object.freeze({
   'pack:wasm-accel': Object.freeze({ branches: ['wasm'], deps: [], estKB: 24 }),
   'pack:studio': Object.freeze({ branches: ['studio'], deps: ['test'], estKB: 22, devOnly: true }),
   'pack:ai-team': Object.freeze({ branches: ['think', 'guess', 'comm', 'bugs', 'bridge'], deps: [], estKB: 26 }),
-  // Магистрали мостов: энергия, тепло и доставка контента по линиям связи.
-  // Отдельно от pack:ai-team, потому что нужны и играм без ИИ-команды.
-  'pack:grid': Object.freeze({ branches: ['grid'], deps: [], estKB: 14 }),
 });
 
 const PRESETS = Object.freeze({
   'minimal-2d': Object.freeze({ modules: [], packs: [] }),
   'arcade-3d': Object.freeze({ modules: ['anim', 'phys', 'fx', 'audio'], packs: [] }),
-  'rpg-3d': Object.freeze({ modules: ['anim', 'phys', 'nav', 'env', 'sim', 'audio'], packs: ['pack:narrative', 'pack:grid'] }),
+  'rpg-3d': Object.freeze({ modules: ['anim', 'phys', 'nav', 'env', 'sim', 'audio'], packs: ['pack:narrative'] }),
   'shooter-fps': Object.freeze({ modules: ['anim', 'phys', 'nav', 'fx', 'ai', 'audio', 'hear'], packs: [] }),
   'citybuilder': Object.freeze({ modules: ['nav', 'env', 'sim', 'audio'], packs: [] }),
-  'survival': Object.freeze({ modules: ['anim', 'phys', 'nav', 'env', 'fx', 'ai', 'sim', 'audio', 'hear', 'resilience'], packs: ['pack:grid'] }),
+  'survival': Object.freeze({ modules: ['anim', 'phys', 'nav', 'env', 'fx', 'ai', 'sim', 'audio', 'hear', 'resilience'], packs: [] }),
   'multiplayer-sandbox': Object.freeze({ modules: ['phys', 'nav', 'fx', 'audio'], packs: ['pack:multiplayer', 'pack:mods'] }),
   'ai-dev-full': Object.freeze({ modules: [...STANDARD_MODULES], packs: Object.keys(OPTIONAL_PACKS) }),
 });
@@ -3605,6 +3605,7 @@ function isRig(value) {
 // вертикальных объектов (дерево, фонарь) — ствол → ветви.
 function rigFromMesh(buffers, {
   id = 'rig-from-mesh',
+  layout = 'chain',          // 'chain' (зверь, дерево, фонарь) | 'biped' (руки-ноги)
   boneCount = 4,
   maxWeightsPerVertex = 2,
   falloff = 1.6,
@@ -3640,6 +3641,14 @@ function rigFromMesh(buffers, {
   for (let k = 0; k < 3; k++) center[k] = (min[k] + max[k]) * 0.5;
 
   const rig = new Rig({ id, source: 'mesh' });
+
+  // Скелет гуманоидного типа: позвоночник вдоль высоты, две ноги и две руки.
+  // Для зверей и деревьев такая раскладка не нужна — там цепочка.
+  if (layout === 'biped') {
+    rig.__positions = positions;
+    return rigBiped(rig, { min, max, center, extent, maxWeightsPerVertex, falloff });
+  }
+
   const step = span / count;
   const chain = [];
   for (let i = 0; i < count; i++) {
@@ -3680,6 +3689,88 @@ function rigFromMesh(buffers, {
     rig.weights[i] = { vertex: i, pairs: raw.map((r) => ({ bone: r.bone, w: r.w / sum })) };
   }
 
+  return rig;
+}
+
+
+// ---------------------------------------------------------------------------
+// Раскладка «гуманоид»: таз, позвоночник, две ноги, две руки
+// ---------------------------------------------------------------------------
+// Соглашения движка: ось высоты — Y (внутри это h), план — X и Z.
+// Модель стоит от minY (ступни) до maxY (макушка).
+function rigBiped(rig, { min, max, center, extent, maxWeightsPerVertex, falloff }) {
+  const yBot = min[1];
+  const yTop = max[1];
+  const height = Math.max(EPS, yTop - yBot);
+  const legTop = yBot + height * 0.45;      // таз чуть ниже середины
+  const chest = yBot + height * 0.72;       // грудь
+  const hipY = yBot + height * 0.48;
+  const shoulderY = yBot + height * 0.80;
+  const hipHalf = Math.max(0.02, extent[0] * 0.22);   // где стоят ноги по X
+  const shoulderHalf = Math.max(0.02, extent[0] * 0.38);
+  const armY = yBot + height * 0.40;        // кисти на уровне бёдер
+  const cx = center[0];
+  const cz = center[2];
+
+  // Позвоночник: таз -> грудь -> шея
+  rig.addBone({ id: 'hips', parent: null, head: [cx, hipY, cz], tail: [cx, chest, cz] });
+  rig.addBone({ id: 'spine', parent: 'hips', head: [cx, chest, cz], tail: [cx, shoulderY, cz] });
+  rig.addBone({ id: 'head', parent: 'spine', head: [cx, shoulderY, cz], tail: [cx, yTop, cz] });
+
+  // Ноги: бедро -> колено -> ступня
+  for (const side of [-1, 1]) {
+    const x = cx + side * hipHalf;
+    const kneeY = yBot + height * 0.24;
+    const ankleY = yBot + height * 0.06;
+    const name = side < 0 ? 'legL' : 'legR';
+    rig.addBone({ id: `${name}_upper`, parent: 'hips', head: [x, hipY, cz], tail: [x, kneeY, cz] });
+    rig.addBone({ id: `${name}_lower`, parent: `${name}_upper`, head: [x, kneeY, cz], tail: [x, ankleY, cz] });
+    rig.addBone({ id: `${name}_foot`, parent: `${name}_lower`, head: [x, ankleY, cz], tail: [x, yBot, cz + Math.max(0.02, extent[2] * 0.15)] });
+  }
+
+  // Руки: плечо -> локоть -> кисть
+  for (const side of [-1, 1]) {
+    const x = cx + side * shoulderHalf;
+    const elbowY = yBot + height * 0.62;
+    const name = side < 0 ? 'armL' : 'armR';
+    rig.addBone({ id: `${name}_upper`, parent: 'spine', head: [x, shoulderY, cz], tail: [x, elbowY, cz] });
+    rig.addBone({ id: `${name}_lower`, parent: `${name}_upper`, head: [x, elbowY, cz], tail: [x, armY, cz] });
+    rig.addBone({ id: `${name}_hand`, parent: `${name}_lower`, head: [x, armY, cz], tail: [x, armY - height * 0.08, cz] });
+  }
+
+  // Веса: та же идея, что и в цепочке, но с привязкой к стороне.
+  // Вершина слева от оси не должна тянуться к правой руке — иначе
+  // при поднятии руки модель рвётся по шву.
+  const n = rig.weights.length || 0;
+  const maxW = Math.max(1, Math.min(4, Number(maxWeightsPerVertex) | 0 || 2));
+  const f = Math.max(0.1, Number(falloff) || 1.6);
+  const positions = rig.__positions;
+  const segDist = (p, a, b) => {
+    const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    const ap = [p[0] - a[0], p[1] - a[1], p[2] - a[2]];
+    const len2 = ab[0] * ab[0] + ab[1] * ab[1] + ab[2] * ab[2] || EPS;
+    let t = (ap[0] * ab[0] + ap[1] * ab[1] + ap[2] * ab[2]) / len2;
+    t = Math.max(0, Math.min(1, t));
+    return dist3(p, [a[0] + ab[0] * t, a[1] + ab[1] * t, a[2] + ab[2] * t]);
+  };
+
+  for (let i = 0; i < positions.length / 3; i++) {
+    const p = [positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2]];
+    const side = p[0] < cx ? 'L' : 'R';
+    const scored = rig.order.map((boneId) => {
+      const b = rig.bones.get(boneId);
+      let d = segDist(p, b.head, b.tail);
+      // Штраф за «чужую» сторону: левая рука/нога не тянет правые вершины
+      if (boneId.endsWith('L') || boneId.includes('L_')) { if (side === 'R') d *= 4; }
+      if (boneId.endsWith('R') || boneId.includes('R_')) { if (side === 'L') d *= 4; }
+      return { bone: boneId, d };
+    }).sort((a, b) => a.d - b.d);
+    const picked = scored.slice(0, maxW);
+    const raw = picked.map((s) => ({ bone: s.bone, w: 1 / Math.pow(Math.max(EPS, s.d), f) }));
+    const sum = raw.reduce((acc, r) => acc + r.w, 0) || 1;
+    rig.weights[i] = { vertex: i, pairs: raw.map((r) => ({ bone: r.bone, w: r.w / sum })) };
+  }
+  void n; void legTop;
   return rig;
 }
 
@@ -4822,401 +4913,580 @@ class FastAssistant {
     exports["FastAssistant"] = FastAssistant;
   });
 
-  __define("src/packs/bridge-grid.js", function (exports, __import) {
+  __define("src/packs/bridge-link.js", function (exports, __import) {
     var { RatCoreError } = __import("src/core/seal.js");
-// RatCore Pack [pack:bridge] — Мосты как магистрали: не только трафик туда-сюда,
-// а энергия, тепло и доставка контента (модели, текстуры, звук, данные).
+// RatCore Pack [pack:bridge] — Мост как канал с ДВУМЯ видами трафика.
 // ------------------------------------------------------------
-// Зачем: в `BRIDGE.md` мост был описан как «передать меш в Three.js». На деле
-// мост — это линия снабжения: по нему идёт питание и вместе с ним едет то,
-// что нужно сцене прямо сейчас. Если линия перегружена — питание падает,
-// доставка ждёт в очереди, а сцена получает честный ответ «когда будет».
+// Мост передаёт не только полезные данные (модели, текстуры, состояние,
+// ввод), но и служебный трафик — то, без чего канал разваливается:
 //
-// Что моделируется:
-//   • Канал (`Channel`): пропускная способность (единиц/с), задержка (с),
-//     потери. Три вида полезной нагрузки: `power` (энергия), `heat` (тепло),
-//     `data` (контент).
-//   • Узел (`Hub`): накопитель, приоритеты, ограничитель. Умеет отдавать
-//     энергию по приоритету и честно отказывать, когда её нет.
-//   • Магистраль (`Trunk`): несколько каналов, балансировка нагрузки,
-//     отказ одного канала не валит линию (запасной путь).
-//   • Доставка (`Delivery`): очередь контента с оценкой времени готовности.
-//     Это ответ на вопрос «когда модель доедет», а не «может быть, когда-то».
+//   полезная нагрузка (data):  сама модель, кадр сцены, нажатие, событие;
+//   служебный слой (control):  рукопожатие и версия протокола, подтверждение
+//                              (ack), отказ (nack), отмена (cancel), «жив ли
+//                              ты» (heartbeat), окно приёма (window =
+//                              backpressure), ошибка, прощание.
 //
-// Ничего не ходит в сеть: всё внутри процесса, детерминированно, с сидом.
-// Внешние каналы (браузер/файлы) могут подключаться через `attachPort`,
-// но сама математика от них не зависит.
+// В сетях это называют control plane / data plane, и служебные пакеты
+// составляют единицы процентов трафика, но именно они держат канал
+// (см. замер в статье по SDN-видеоконференциям: control plane ≈ 3.5 %
+// пакетов и 0.35 % байт). Поэтому здесь честно считается, сколько ушло
+// на полезное, а сколько на службу: `stats().overheadPct`.
+//
+// Мост — это ещё и точка подмены транспорта (паттерн Bridge): игра
+// работает с одним интерфейсом `link.*`, а транспорт может быть
+// внутрипроцессным, через файлы (как описано в BRIDGE.md), через
+// postMessage в iframe/воркер или вовсе заглушкой для тестов.
+//
+// Никаких внешних зависимостей, работа в браузере и Node 22.
 
 
 
-const EPS = 1e-6;
+const FRAME_KINDS = Object.freeze([
+  'hello', 'hello-ack', 'data', 'ack', 'nack', 'cancel', 'heartbeat', 'window', 'error', 'bye',
+]);
 
-const LOAD_KINDS = ['power', 'heat', 'data'];
+const CONTROL_KINDS = new Set(FRAME_KINDS.filter((k) => k !== 'data'));
 
-const BRIDGE_PRIORITIES = {
-  critical: 0,   // остановится мир: рендер, физика
-  high: 1,       // игрок и его управление
-  normal: 2,     // контент сцены
-  low: 3,        // предзагрузка, фоновый декор
-};
+const LINK_STATES = Object.freeze(['new', 'handshake', 'open', 'degraded', 'dead', 'closed']);
 
-function clamp01(v) {
-  return Math.max(0, Math.min(1, Number(v) || 0));
+const PROTOCOL_VERSION = 1;
+
+function nowMs(clock) {
+  return typeof clock === 'function' ? clock() : Date.now();
 }
 
 // ---------------------------------------------------------------------------
-// Канал: одна линия передачи с пропускной способностью и задержкой
+// Транспорты: один интерфейс, разные способы доставки
 // ---------------------------------------------------------------------------
-class Channel {
+class Transport {
+  constructor({ id = 'transport' } = {}) {
+    this.id = String(id);
+    this.handlers = [];
+    this.started = false;
+  }
+
+  onMessage(fn) {
+    if (typeof fn === 'function') this.handlers.push(fn);
+    return this;
+  }
+
+  emit(text) {
+    for (const fn of this.handlers) {
+      try {
+        fn(String(text));
+      } catch (err) {
+        // Транспорт не должен падать из-за обработчика
+      }
+    }
+  }
+
+  start() { this.started = true; return this; }
+  stop() { this.started = false; return this; }
+  send() { throw new RatCoreError('RC-104', 'Транспорт не реализует send', 'Возьми InProcTransport, FileTransport или PostMessageTransport.'); }
+}
+
+// Два конца в одном процессе: удобно для тестов и для «моста в самого себя»
+class InProcTransport extends Transport {
+  constructor(opts = {}) {
+    super(opts);
+    this.peer = null;
+    this.sent = 0;
+    this.latencyMs = Math.max(0, Number(opts.latencyMs) || 0);
+    this.pending = [];
+  }
+
+  static pair({ latencyMs = 0, idA = 'a', idB = 'b' } = {}) {
+    const a = new InProcTransport({ id: idA, latencyMs });
+    const b = new InProcTransport({ id: idB, latencyMs });
+    a.peer = b;
+    b.peer = a;
+    return [a, b];
+  }
+
+  send(text) {
+    if (!this.peer) throw new RatCoreError('RC-104', 'У транспорта нет второй стороны', 'Создай пару: InProcTransport.pair().');
+    this.sent += String(text).length;
+    const deliver = () => this.peer.emit(text);
+    if (this.latencyMs > 0) this.pending.push({ at: this.latencyMs, deliver });
+    else deliver();
+    return String(text).length;
+  }
+
+  // Продвинуть отложенную доставку (для тестов с задержкой)
+  pump(dtMs = 1) {
+    const left = [];
+    for (const item of this.pending) {
+      item.at -= dtMs;
+      if (item.at <= 0) item.deliver();
+      else left.push(item);
+    }
+    this.pending = left;
+    return this.pending.length;
+  }
+}
+
+// Файловый транспорт: то, что в BRIDGE.md было описано, но не работало.
+// Пишет кадры в out/, читает in/. Атомарная запись через временный файл.
+class FileTransport extends Transport {
+  constructor({ id = 'file', dirIn = null, dirOut = null, fs = null, path = null } = {}) {
+    super({ id });
+    this.dirIn = dirIn;
+    this.dirOut = dirOut;
+    this.fs = fs;         // модуль node:fs, передаётся снаружи
+    this.path = path;     // модуль node:path
+    this.seq = 0;
+    this.cursor = 0;
+  }
+
+  send(text) {
+    if (!this.fs || !this.dirOut) {
+      throw new RatCoreError('RC-104', 'Файловый транспорт не настроен', 'Передай fs, path, dirIn и dirOut.');
+    }
+    const name = `${String(this.seq++).padStart(6, '0')}.json`;
+    const tmp = this.path.join(this.dirOut, `.tmp-${name}`);
+    const final = this.path.join(this.dirOut, name);
+    this.fs.writeFileSync(tmp, String(text), 'utf8');
+    this.fs.renameSync(tmp, final);   // атомарно: получатель не увидит полуфайл
+    return String(text).length;
+  }
+
+  // Читает новые файлы из in/ по порядку номеров
+  pump() {
+    if (!this.fs || !this.dirIn) return 0;
+    const files = this.fs.readdirSync(this.dirIn).filter((f) => /^\d{6}\.json$/.test(f)).sort();
+    let delivered = 0;
+    for (const f of files) {
+      const n = Number(f.slice(0, 6));
+      if (n < this.cursor) continue;
+      const text = this.fs.readFileSync(this.path.join(this.dirIn, f), 'utf8');
+      this.cursor = n + 1;
+      this.emit(text);
+      delivered += 1;
+    }
+    return delivered;
+  }
+}
+
+// postMessage: iframe, воркер, окно. Работает и в браузере, и в Node-воркере.
+class PostMessageTransport extends Transport {
+  constructor({ id = 'postmessage', port = null, target = null } = {}) {
+    super({ id });
+    this.port = port;
+    this.target = target;
+  }
+
+  start() {
+    super.start();
+    if (this.port && typeof this.port.addEventListener === 'function') {
+      this.listener = (event) => this.emit(typeof event.data === 'string' ? event.data : JSON.stringify(event.data));
+      this.port.addEventListener('message', this.listener);
+    } else if (this.port && 'onmessage' in this.port) {
+      this.port.onmessage = (event) => this.emit(typeof event.data === 'string' ? event.data : JSON.stringify(event.data));
+    }
+    return this;
+  }
+
+  send(text) {
+    const payload = String(text);
+    if (this.port && typeof this.port.postMessage === 'function') this.port.postMessage(payload);
+    else if (this.target && typeof this.target.postMessage === 'function') this.target.postMessage(payload, '*');
+    else throw new RatCoreError('RC-104', 'Нет ни порта, ни цели для postMessage', 'Передай port (MessagePort) или target (window/worker).');
+    return payload.length;
+  }
+}
+
+// Прозрачный транспорт: ничего не доставляет, только считает кадры.
+// Нужен, когда хотим увидеть «доп. трафик» отдельно от полезной нагрузки
+// и отдельно от фактической доставки.
+class CountingTransport extends Transport {
+  constructor({ id = 'counting', latencyMs = 0 } = {}) {
+    super({ id });
+    this.frames = [];
+    this.sent = 0;
+    this.latencyMs = Math.max(0, Number(latencyMs) || 0);
+    this.pending = [];
+  }
+
+  send(text) {
+    const payload = String(text);
+    this.frames.push({ at: this.sent, text: payload, size: payload.length });
+    this.sent += payload.length;
+    return payload.length;
+  }
+
+  // Ответить на конкретный кадр так, будто он вернулся от второй стороны
+  reply(index, text) {
+    const item = this.frames[index];
+    if (!item) return false;
+    this.emit(String(text));
+    return true;
+  }
+
+  kindCounts() {
+    const out = {};
+    for (const f of this.frames) {
+      try {
+        const k = JSON.parse(f.text).k;
+        out[k] = (out[k] || 0) + 1;
+      } catch (err) {
+        out.unparsed = (out.unparsed || 0) + 1;
+      }
+    }
+    return out;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Мост: рукопожатие, подтверждения, окно, heartbeat, отмена, учёт трафика
+// ---------------------------------------------------------------------------
+class BridgeLink {
   constructor({
-    id = 'ch-1',
-    kind = 'data',
-    capacity = 100,      // единиц в секунду
-    latencySec = 0.05,   // чистая задержка распространения
-    lossPct = 0,         // потери, %
-    meterPerSec = 0,     // физическая скорость по земле (0 — не важно)
-    lengthM = 0,
+    id = 'link', transport = null, peer = 'peer', clock = null,
+    windowSize = 8, heartbeatSec = 1, timeoutSec = 3, maxRetries = 3,
+    capabilities = [], onPayload = null, onEvent = null,
   } = {}) {
+    if (!transport) throw new RatCoreError('RC-104', 'Мосту нужен транспорт', 'Передай transport: InProcTransport / FileTransport / PostMessageTransport.');
     this.id = String(id);
-    this.kind = LOAD_KINDS.includes(kind) ? kind : 'data';
-    this.capacity = Math.max(EPS, Number(capacity) || 100);
-    this.latencySec = Math.max(0, Number(latencySec) || 0);
-    this.lossPct = Math.max(0, Math.min(100, Number(lossPct) || 0));
-    this.meterPerSec = Math.max(0, Number(meterPerSec) || 0);
-    this.lengthM = Math.max(0, Number(lengthM) || 0);
-    this.inFlight = [];   // [{ amount, arrivesAt }]
-    this.delivered = 0;
-    this.dropped = 0;
-    this.time = 0;
+    this.transport = transport;
+    this.peer = String(peer);
+    this.clock = clock;
+    this.windowSize = Math.max(1, Number(windowSize) | 0 || 8);
+    this.heartbeatSec = Math.max(0.05, Number(heartbeatSec) || 1);
+    this.timeoutSec = Math.max(this.heartbeatSec, Number(timeoutSec) || 3);
+    this.maxRetries = Math.max(1, Number(maxRetries) | 0 || 3);
+    this.capabilities = Array.isArray(capabilities) ? [...capabilities] : [];
+    this.onPayload = typeof onPayload === 'function' ? onPayload : null;
+    this.onEvent = typeof onEvent === 'function' ? onEvent : null;
+
+    this.state = 'new';
+    this.seq = 0;
+    this.inflight = new Map();      // seq -> { payload, sentAt, attempts, id }
+    this.seen = new Set();          // защита от повторов
+    this.seenOrder = [];
+    this.queue = [];                // что отложено из-за окна (backpressure)
+    this.events = [];
+    this.remoteCapabilities = [];
+    this.lastHeard = 0;
+    this.lastHeartbeat = 0;
+    this.counters = { payloadBytes: 0, controlBytes: 0 };
+    this.frames = Object.fromEntries(FRAME_KINDS.map((k) => [k, 0]));
+    this.received = 0;
+
+    this.transport.onMessage((text) => this.receive(text));
   }
 
-  // Задержка с учётом физической длины: сигнал идёт не мгновенно.
-  totalLatency() {
-    const travel = this.meterPerSec > 0 ? this.lengthM / this.meterPerSec : 0;
-    return this.latencySec + travel;
+  // ---- служебный слой -----------------------------------------------------
+  stamp() {
+    return nowMs(this.clock);
   }
 
-  // Сколько канал способен протолкнуть за dt секунд
-  throughput(dt) {
-    return this.capacity * Math.max(0, Number(dt) || 0);
-  }
-
-  // Поставить груз в канал. Возвращает, сколько реально принято.
-  push(amount, { now = this.time, dt = null } = {}) {
-    const a = Math.max(0, Number(amount) || 0);
-    if (a <= 0) return 0;
-    // Сначала освобождаем то, что уже доехало.
-    // Запас по времени считаем ДО advance: иначе время «съедалось» и канал
-    // пропускал меньше, чем может.
-    const elapsed = dt != null ? Math.max(0, Number(dt) || 0) : Math.max(0, now - this.time);
-    this.advance(now);
-    const sent = Math.min(a, this.throughput(elapsed));
-    const lost = sent * (this.lossPct / 100);
-    const arrivesAt = now + this.totalLatency();
-    this.inFlight.push({ amount: sent - lost, arrivesAt });
-    this.dropped += lost;
-    this.time = Math.max(this.time, now);
-    return sent - lost;
-  }
-
-  // Продвинуть время: доставленное выходит из канала
-  advance(now) {
-    if (!this.inFlight.length) return 0;
-    let done = 0;
-    const keep = [];
-    for (const item of this.inFlight) {
-      if (item.arrivesAt <= now + EPS) done += item.amount;
-      else keep.push(item);
+  event(kind, detail = {}) {
+    const e = { kind, t: this.stamp(), link: this.id, ...detail };
+    this.events.push(e);
+    if (this.events.length > 200) this.events.shift();
+    if (this.onEvent) {
+      try { this.onEvent(e); } catch (err) { void err; }
     }
-    this.inFlight = keep;
-    this.delivered += done;
-    this.time = Math.max(this.time, now);
-    return done;
+    return e;
   }
 
-  stats() {
-    return {
-      id: this.id, kind: this.kind, capacity: this.capacity,
-      latencySec: Number(this.totalLatency().toFixed(4)),
-      inFlight: this.inFlight.length, delivered: Number(this.delivered.toFixed(2)),
-      dropped: Number(this.dropped.toFixed(2)),
-    };
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Узел: накопитель энергии / буфер контента с приоритетами
-// ---------------------------------------------------------------------------
-class Hub {
-  constructor({ id = 'hub-1', capacity = 1000, rechargePerSec = 20, kind = 'power' } = {}) {
-    this.id = String(id);
-    this.kind = LOAD_KINDS.includes(kind) ? kind : 'power';
-    this.capacity = Math.max(EPS, Number(capacity) || 1000);
-    this.stored = 0;
-    this.rechargePerSec = Math.max(0, Number(rechargePerSec) || 0);
-    this.requests = [];   // [{ id, amount, priority, note }]
-    this.denied = 0;
-    this.served = 0;
+  // Отправка кадра: сам считает, сколько байт ушло на службу, а сколько на данные
+  transmit(frame) {
+    const text = JSON.stringify(frame);
+    const isControl = CONTROL_KINDS.has(frame.k) || frame.k !== 'data';
+    if (isControl) this.counters.controlBytes += text.length;
+    else this.counters.payloadBytes += text.length;
+    this.frames[frame.k] = (this.frames[frame.k] || 0) + 1;
+    this.transport.send(text);
+    return text.length;
   }
 
-  charge(amount) {
-    this.stored = Math.min(this.capacity, this.stored + Math.max(0, Number(amount) || 0));
-    return this.stored;
-  }
-
-  tick(dt) {
-    const sec = Math.max(0, Number(dt) || 0);
-    this.charge(this.rechargePerSec * sec);
-    // Отдаём по приоритету: critical раньше high, и так далее
-    this.requests.sort((a, b) => (BRIDGE_PRIORITIES[a.priority] ?? 2) - (BRIDGE_PRIORITIES[b.priority] ?? 2));
-    const granted = [];
-    for (const req of this.requests) {
-      const want = Math.max(0, Number(req.amount) || 0);
-      const give = Math.min(want, this.stored);
-      if (give > EPS) {
-        this.stored -= give;
-        this.served += give;
-        granted.push({ id: req.id, granted: Number(give.toFixed(3)), short: Number((want - give).toFixed(3)) });
-      } else {
-        this.denied += 1;
-        granted.push({ id: req.id, granted: 0, short: Number(want.toFixed(3)) });
-      }
-    }
-    this.lastGrant = granted;
-    this.requests = [];
-    return granted;
-  }
-
-  request({ id = 'req', amount = 1, priority = 'normal', note = '' } = {}) {
-    this.requests.push({ id: String(id), amount: Number(amount) || 0, priority: String(priority), note: String(note) });
-    return { queued: this.requests.length };
-  }
-
-  stats() {
-    return {
-      id: this.id, kind: this.kind, stored: Number(this.stored.toFixed(2)),
-      capacity: this.capacity, fill: Number((this.stored / this.capacity).toFixed(3)),
-      served: Number(this.served.toFixed(2)), denied: this.denied,
-    };
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Магистраль: несколько каналов, балансировка и живучесть
-// ---------------------------------------------------------------------------
-class Trunk {
-  constructor({ id = 'trunk-1', kind = 'data' } = {}) {
-    this.id = String(id);
-    this.kind = LOAD_KINDS.includes(kind) ? kind : 'data';
-    this.channels = new Map();
-    this.dead = new Set();
-    this.time = 0;
-  }
-
-  addChannel(opts = {}) {
-    const ch = opts instanceof Channel ? opts : new Channel({ ...opts, kind: opts.kind || this.kind });
-    this.channels.set(ch.id, ch);
-    return ch.stats();
-  }
-
-  // Канал вышел из строя: линия продолжает работать на остальных.
-  kill(id) {
-    if (!this.channels.has(id)) throw new RatCoreError('RC-104', `Канала "${id}" нет`, 'Проверь trunk.status().');
-    this.dead.add(String(id));
-    return this.status();
-  }
-
-  revive(id) {
-    this.dead.delete(String(id));
-    return this.status();
-  }
-
-  // Отправить груз: раскладываем по живым каналам пропорционально их ёмкости.
-  send(amount, { now = this.time } = {}) {
-    const alive = [...this.channels.values()].filter((c) => !this.dead.has(c.id));
-    if (!alive.length) {
-      return { sent: 0, reason: 'все каналы магистрали недоступны — нужен запасной путь' };
-    }
-    let total = Math.max(0, Number(amount) || 0);
-    const want = total;
-    const capacitySum = alive.reduce((acc, c) => acc + c.capacity, 0) || 1;
-    const per = alive.map((c) => ({ ch: c, share: (c.capacity / capacitySum) * want }));
-    let sent = 0;
-    for (const { ch, share } of per) {
-      const real = ch.push(share, { now });
-      sent += real;
-      total -= real;
-    }
-    this.time = Math.max(this.time, now);
-    return {
-      sent: Number(sent.toFixed(3)),
-      short: Number(Math.max(0, want - sent).toFixed(3)),
-      channels: alive.length,
-      latencySec: Number(Math.max(...alive.map((c) => c.totalLatency())).toFixed(4)),
-    };
-  }
-
-  advance(now) {
-    let done = 0;
-    for (const c of this.channels.values()) done += c.advance(now);
-    this.time = Math.max(this.time, now);
-    return Number(done.toFixed(3));
-  }
-
-  status() {
-    return {
-      id: this.id, kind: this.kind,
-      channels: [...this.channels.values()].map((c) => ({ ...c.stats(), dead: this.dead.has(c.id) })),
-      alive: this.channels.size - this.dead.size,
-      capacity: [...this.channels.values()]
-        .filter((c) => !this.dead.has(c.id))
-        .reduce((acc, c) => acc + c.capacity, 0),
-    };
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Доставка контента: очередь с честной оценкой «когда будет»
-// ---------------------------------------------------------------------------
-class DeliveryQueue {
-  constructor() {
-    this.items = new Map();   // id -> { id, kind, bytes, priority, sentAt, etaSec, done, at }
-    this.time = 0;
-    this.completed = 0;
-  }
-
-  // Поставить контент в очередь. bytes — размер в КБ, trunk — магистраль данных.
-  enqueue({ id = 'asset', kind = 'model', bytes = 100, priority = 'normal', trunk = null } = {}) {
-    const size = Math.max(1, Number(bytes) || 1);
-    const cap = trunk ? Math.max(EPS, trunk.status().capacity) : 100;
-    const latency = trunk ? Math.max(...trunk.status().channels.map((c) => c.latencySec), 0) : 0;
-    const etaSec = Number((size / cap + latency).toFixed(3));
-    this.items.set(String(id), {
-      id: String(id), kind: String(kind), bytes: size,
-      priority: String(priority), sentAt: this.time,
-      etaSec, done: false, at: null,
+  hello() {
+    this.state = 'handshake';
+    this.transmit({
+      k: 'hello', v: PROTOCOL_VERSION, from: this.id, peer: this.peer,
+      caps: this.capabilities, window: this.windowSize, t: this.stamp(),
     });
-    return { id: String(id), etaSec, priority: String(priority) };
+    this.event('hello-sent', { caps: this.capabilities.length });
+    return { state: this.state, version: PROTOCOL_VERSION, capabilities: this.capabilities };
   }
 
-  tick(dt) {
-    this.time += Math.max(0, Number(dt) || 0);
-    const ready = [];
-    // Приоритет влияет на порядок готовности: критичное доезжает первым
-    const sorted = [...this.items.values()]
-      .filter((it) => !it.done)
-      .sort((a, b) => (BRIDGE_PRIORITIES[a.priority] ?? 2) - (BRIDGE_PRIORITIES[b.priority] ?? 2));
-    for (const it of sorted) {
-      const wait = Math.max(0, this.time - it.sentAt);
-      if (wait + EPS >= it.etaSec) {
-        it.done = true;
-        it.at = Number(this.time.toFixed(3));
-        this.completed += 1;
-        ready.push({ id: it.id, kind: it.kind, at: it.at });
+  // ---- полезная нагрузка --------------------------------------------------
+  send(payload, { id = null, deadlineSec = null } = {}) {
+    if (this.state === 'dead' || this.state === 'closed') {
+      return { sent: false, reason: `мост ${this.state}: сначала hello` };
+    }
+    if (this.inflight.size >= this.windowSize) {
+      // Окно заполнено — это и есть backpressure: честно откладываем,
+      // а не молча теряем.
+      this.queue.push({ payload, id, deadlineSec });
+      this.transmit({ k: 'window', from: this.id, peer: this.peer, free: 0, t: this.stamp() });
+      this.event('backpressure', { queued: this.queue.length });
+      return { sent: false, reason: 'окно заполнено — кадр ждёт подтверждений', queued: this.queue.length };
+    }
+    return this.pushNow(payload, { id, deadlineSec });
+  }
+
+  pushNow(payload, { id = null, deadlineSec = null } = {}) {
+    const seq = this.seq++;
+    const frame = {
+      k: 'data', seq, from: this.id, peer: this.peer,
+      id, t: this.stamp(), payload,
+    };
+    if (deadlineSec != null) frame.deadlineSec = Number(deadlineSec);
+    // ВАЖНО: регистрируем кадр ДО отправки. На синхронном транспорте
+    // подтверждение может прийти прямо внутри transmit, и тогда ack
+    // не нашёл бы кадр в списке «в полёте» (кадр считался бы неподтверждённым
+    // навсегда и уходил в повтор).
+    this.inflight.set(seq, { payload, id, sentAt: this.stamp(), attempts: 1, deadlineSec });
+    this.transmit(frame);
+    return { sent: true, seq, inflight: this.inflight.size };
+  }
+
+  ack(seq) {
+    const item = this.inflight.get(seq);
+    if (!item) return { acked: false, reason: 'такого кадра нет в полёте' };
+    this.inflight.delete(seq);
+    this.transmit({ k: 'ack', from: this.id, peer: this.peer, seq, t: this.stamp() });
+    this.flushQueue();
+    return { acked: true, seq, inflight: this.inflight.size };
+  }
+
+  nack(seq, reason = 'получатель не принял') {
+    const item = this.inflight.get(seq);
+    if (!item) return { retried: false, reason: 'такого кадра нет в полёте' };
+    this.transmit({ k: 'nack', from: this.id, peer: this.peer, seq, why: reason, t: this.stamp() });
+    return this.retry(seq, reason);
+  }
+
+  retry(seq, why = 'таймаут') {
+    const item = this.inflight.get(seq);
+    if (!item) return { retried: false };
+    if (item.attempts >= this.maxRetries) {
+      this.inflight.delete(seq);
+      this.transmit({ k: 'error', from: this.id, peer: this.peer, seq, why, t: this.stamp() });
+      this.event('gave-up', { seq, attempts: item.attempts, why });
+      return { retried: false, gaveUp: true, attempts: item.attempts };
+    }
+    item.attempts += 1;
+    item.sentAt = this.stamp();
+    const frame = {
+      k: 'data', seq, from: this.id, peer: this.peer, retry: item.attempts,
+      id: item.id, t: this.stamp(), payload: item.payload,
+    };
+    this.transmit(frame);
+    this.event('retry', { seq, attempt: item.attempts, why });
+    return { retried: true, attempt: item.attempts };
+  }
+
+  cancel(idOrSeq, why = 'отменено отправителем') {
+    let seq = null;
+    if (typeof idOrSeq === 'number') seq = idOrSeq;
+    else {
+      for (const [s, item] of this.inflight) {
+        if (item.id === idOrSeq) { seq = s; break; }
+      }
+      if (seq === null) {
+        const before = this.queue.length;
+        this.queue = this.queue.filter((q) => q.id !== idOrSeq);
+        if (this.queue.length !== before) {
+          this.transmit({ k: 'cancel', from: this.id, peer: this.peer, id: idOrSeq, why, t: this.stamp() });
+          return { cancelled: true, inQueue: true };
+        }
       }
     }
-    return ready;
+    if (seq === null) return { cancelled: false, reason: 'нечего отменять' };
+    this.inflight.delete(seq);
+    this.transmit({ k: 'cancel', from: this.id, peer: this.peer, seq, id: idOrSeq, why, t: this.stamp() });
+    this.event('cancel', { seq, why });
+    return { cancelled: true, seq };
   }
 
-  // Сколько ещё ждать: конкретное число секунд, а не «скоро»
-  remaining(id) {
-    const it = this.items.get(String(id));
-    if (!it) return null;
-    if (it.done) return { id: it.id, done: true, waitSec: 0 };
-    return { id: it.id, done: false, waitSec: Number(Math.max(0, it.etaSec - (this.time - it.sentAt)).toFixed(3)) };
+  flushQueue() {
+    let sent = 0;
+    while (this.queue.length && this.inflight.size < this.windowSize) {
+      const next = this.queue.shift();
+      this.pushNow(next.payload, next);
+      sent += 1;
+    }
+    if (sent) this.event('queue-drained', { sent });
+    return sendCount(sent);
   }
 
-  pending() {
-    return [...this.items.values()].filter((it) => !it.done)
-      .sort((a, b) => (BRIDGE_PRIORITIES[a.priority] ?? 2) - (BRIDGE_PRIORITIES[b.priority] ?? 2))
-      .map((it) => ({ id: it.id, kind: it.kind, waitSec: Number(Math.max(0, it.etaSec - (this.time - it.sentAt)).toFixed(3)) }));
+  // ---- приём --------------------------------------------------------------
+  receive(text) {
+    let frame;
+    try {
+      frame = JSON.parse(String(text));
+    } catch (err) {
+      this.transmit({ k: 'error', from: this.id, peer: this.peer, why: 'кадр не разобран', t: this.stamp() });
+      return { ok: false, reason: 'кадр не разобран' };
+    }
+    this.lastHeard = this.stamp();
+
+    switch (frame.k) {
+      case 'hello': {
+        this.remoteCapabilities = Array.isArray(frame.caps) ? frame.caps : [];
+        this.state = 'open';
+        this.transmit({
+          k: 'hello-ack', v: PROTOCOL_VERSION, from: this.id, peer: this.peer,
+          caps: this.capabilities, window: this.windowSize, t: this.stamp(),
+        });
+        this.event('open', { peerVersion: frame.v, caps: this.remoteCapabilities.length });
+        return { ok: true, kind: 'hello', state: this.state };
+      }
+      case 'hello-ack': {
+        this.remoteCapabilities = Array.isArray(frame.caps) ? frame.caps : [];
+        this.state = 'open';
+        this.event('open', { peerVersion: frame.v, caps: this.remoteCapabilities.length });
+        return { ok: true, kind: 'hello-ack', state: this.state };
+      }
+      case 'data': {
+        // Дубль: уже видели этот seq — молча подтверждаем и не отдаём повторно
+        if (this.seen.has(frame.seq)) {
+          this.transmit({ k: 'ack', from: this.id, peer: this.peer, seq: frame.seq, dup: true, t: this.stamp() });
+          return { ok: true, kind: 'data', duplicate: true };
+        }
+        if (frame.deadlineSec != null && Number(frame.deadlineSec) > 0) {
+          const ageSec = (this.stamp() - Number(frame.t || 0)) / 1000;
+          if (ageSec > Number(frame.deadlineSec)) {
+            this.transmit({ k: 'cancel', from: this.id, peer: this.peer, seq: frame.seq, why: 'просрочено', t: this.stamp() });
+            this.event('expired', { seq: frame.seq, ageSec: Number(ageSec.toFixed(3)) });
+            return { ok: false, kind: 'data', expired: true };
+          }
+        }
+        this.seen.add(frame.seq);
+        this.seenOrder.push(frame.seq);
+        if (this.seenOrder.length > 512) this.seen.delete(this.seenOrder.shift());
+        this.received += 1;
+        this.transmit({ k: 'ack', from: this.id, peer: this.peer, seq: frame.seq, t: this.stamp() });
+        if (this.onPayload) {
+          try { this.onPayload(frame.payload, { seq: frame.seq, id: frame.id, retry: frame.retry || 0 }); } catch (err) { void err; }
+        }
+        return { ok: true, kind: 'data', seq: frame.seq };
+      }
+      case 'ack': {
+        const item = this.inflight.get(frame.seq);
+        if (item) {
+          this.inflight.delete(frame.seq);
+          this.flushQueue();
+        }
+        return { ok: true, kind: 'ack', seq: frame.seq, wasInflight: Boolean(item) };
+      }
+      case 'nack': {
+        this.retry(frame.seq, frame.why || 'получатель не принял');
+        return { ok: true, kind: 'nack', seq: frame.seq };
+      }
+      case 'cancel': {
+        if (frame.seq != null) this.inflight.delete(frame.seq);
+        if (frame.id) this.queue = this.queue.filter((q) => q.id !== frame.id);
+        this.event('remote-cancel', { seq: frame.seq, id: frame.id, why: frame.why });
+        return { ok: true, kind: 'cancel' };
+      }
+      case 'heartbeat': {
+        this.transmit({ k: 'heartbeat', from: this.id, peer: this.peer, ack: true, t: this.stamp() });
+        return { ok: true, kind: 'heartbeat' };
+      }
+      case 'window': {
+        this.remoteWindow = Number(frame.free) || 0;
+        return { ok: true, kind: 'window', free: this.remoteWindow };
+      }
+      case 'error': {
+        this.event('remote-error', { why: frame.why, seq: frame.seq });
+        this.state = this.state === 'open' ? 'degraded' : this.state;
+        return { ok: false, kind: 'error', why: frame.why };
+      }
+      case 'bye': {
+        this.state = 'closed';
+        this.event('closed', { why: frame.why || '' });
+        return { ok: true, kind: 'bye' };
+      }
+      default:
+        return { ok: false, reason: `неизвестный кадр: ${frame.k}` };
+    }
   }
 
+  // ---- время: heartbeat, таймауты, повтор ---------------------------------
+  tick(dtSec = 0) {
+    const t = this.stamp();
+    const dt = Math.max(0, Number(dtSec) || 0);
+    this.lastHeartbeat += dt * 1000;
+    const out = { heartbeats: 0, retries: 0, dead: false };
+
+    if (this.state === 'open' || this.state === 'degraded') {
+      if (this.lastHeartbeat >= this.heartbeatSec * 1000) {
+        this.lastHeartbeat = 0;
+        this.transmit({ k: 'heartbeat', from: this.id, peer: this.peer, t });
+        out.heartbeats += 1;
+      }
+      // Молчание дольше таймаута — канал мёртв, это событие, а не тишина
+      if (this.lastHeard && t - this.lastHeard > this.timeoutSec * 1000) {
+        if (this.state !== 'dead') {
+          this.state = 'dead';
+          this.event('timeout', { silentMs: t - this.lastHeard });
+          out.dead = true;
+        }
+      }
+      // Повтор по таймауту: кадр висит слишком долго — шлём снова
+      for (const [seq, item] of [...this.inflight]) {
+        if (t - item.sentAt > this.timeoutSec * 1000) {
+          const r = this.retry(seq, 'нет подтверждения');
+          if (r.retried) out.retries += 1;
+        }
+      }
+    }
+    return out;
+  }
+
+  close(why = '') {
+    const wasOpen = this.state;
+    if (wasOpen !== 'closed') {
+      this.transmit({ k: 'bye', from: this.id, peer: this.peer, why, t: this.stamp() });
+    }
+    this.state = 'closed';
+    this.transport.stop();
+    this.event('closed', { why });
+    return { state: this.state };
+  }
+
+  // ---- честная статистика: сколько ушло на данные, а сколько на службу ----
   stats() {
+    const payload = this.counters.payloadBytes;
+    const control = this.counters.controlBytes;
+    const total = payload + control;
     return {
-      queued: this.pending().length, completed: this.completed,
-      total: this.items.size,
+      id: this.id, state: this.state,
+      payloadBytes: payload, controlBytes: control, totalBytes: total,
+      // Это и есть «доп. трафик»: доля служебных кадров
+      overheadPct: total ? Number(((control / total) * 100).toFixed(2)) : 0,
+      frames: { ...this.frames },
+      inflight: this.inflight.size, queued: this.queue.length,
+      received: this.received,
+      window: this.windowSize,
+      capabilities: this.remoteCapabilities,
+      lastEvent: this.events.length ? this.events[this.events.length - 1].kind : null,
     };
+  }
+
+  // История служебных событий: видно, что происходило с каналом
+  log(n = 10) {
+    return this.events.slice(-n);
   }
 }
 
-// ---------------------------------------------------------------------------
-// Магистральная сеть: узлы + магистрали + очередь доставки в одном месте
-// ---------------------------------------------------------------------------
-class BridgeGrid {
-  constructor({ seed = 2026 } = {}) {
-    this.seed = Number(seed) || 2026;
-    this.hubs = new Map();
-    this.trunks = new Map();
-    this.delivery = new DeliveryQueue();
-    this.time = 0;
-    this.history = [];
-  }
-
-  addHub(opts = {}) {
-    const hub = opts instanceof Hub ? opts : new Hub(opts);
-    this.hubs.set(hub.id, hub);
-    return hub.stats();
-  }
-
-  addTrunk(opts = {}) {
-    const trunk = opts instanceof Trunk ? opts : new Trunk(opts);
-    this.trunks.set(trunk.id, trunk);
-    return trunk.status();
-  }
-
-  trunk(id) {
-    const t = this.trunks.get(String(id));
-    if (!t) throw new RatCoreError('RC-104', `Магистрали "${id}" нет`, 'Создай её: bridge.grid.addTrunk.');
-    return t;
-  }
-
-  hub(id) {
-    const h = this.hubs.get(String(id));
-    if (!h) throw new RatCoreError('RC-104', `Узла "${id}" нет`, 'Создай его: bridge.grid.addHub.');
-    return h;
-  }
-
-  // Один шаг мира: питание по узлам, движение груза по магистралям,
-  // готовность контента. Всё за один детерминированный вызов.
-  tick(dt = 1 / 60) {
-    const sec = Math.max(0, Number(dt) || 0);
-    this.time += sec;
-    const energy = [];
-    for (const hub of this.hubs.values()) {
-      const grants = hub.tick(sec);
-      if (grants.length) energy.push({ hub: hub.id, grants });
-    }
-    const moved = [];
-    for (const trunk of this.trunks.values()) {
-      const done = trunk.advance(this.time);
-      if (done > 0) moved.push({ trunk: trunk.id, delivered: done });
-    }
-    const ready = this.delivery.tick(sec);
-    const step = { t: Number(this.time.toFixed(3)), energy, moved, ready };
-    this.history.push(step);
-    if (this.history.length > 240) this.history.shift();
-    return step;
-  }
-
-  // Сводка «как дела у снабжения» — для HUD и для ИИ
-  status() {
-    return {
-      time: Number(this.time.toFixed(3)),
-      hubs: [...this.hubs.values()].map((h) => h.stats()),
-      trunks: [...this.trunks.values()].map((t) => t.status()),
-      delivery: this.delivery.stats(),
-      brownout: [...this.hubs.values()].some((h) => h.stored / h.capacity < 0.15),
-    };
-  }
+function sendCount(n) {
+  return { sent: n, queued: 0 };
 }
-    exports["LOAD_KINDS"] = LOAD_KINDS;
-    exports["BRIDGE_PRIORITIES"] = BRIDGE_PRIORITIES;
-    exports["Channel"] = Channel;
-    exports["Hub"] = Hub;
-    exports["Trunk"] = Trunk;
-    exports["DeliveryQueue"] = DeliveryQueue;
-    exports["BridgeGrid"] = BridgeGrid;
+    exports["FRAME_KINDS"] = FRAME_KINDS;
+    exports["CONTROL_KINDS"] = CONTROL_KINDS;
+    exports["LINK_STATES"] = LINK_STATES;
+    exports["PROTOCOL_VERSION"] = PROTOCOL_VERSION;
+    exports["Transport"] = Transport;
+    exports["InProcTransport"] = InProcTransport;
+    exports["FileTransport"] = FileTransport;
+    exports["PostMessageTransport"] = PostMessageTransport;
+    exports["CountingTransport"] = CountingTransport;
+    exports["BridgeLink"] = BridgeLink;
   });
 
   __define("src/packs/cinema.js", function (exports, __import) {
@@ -9276,7 +9546,7 @@ class RatCoreWorkerPool {
     var { RatStudioController, runAutoBalance, findBalanceExploits } = __import("src/packs/studio.js");
     var { AnimationSystem, solveTwoBoneIK } = __import("src/modules/anim.js");
     var { Rig, SkeletonPose, SkeletalAnimator, rigFromMesh, skin: skinMesh } = __import("src/modules/skeleton.js");
-    var { BridgeGrid, Channel, Hub, Trunk, DeliveryQueue } = __import("src/packs/bridge-grid.js");
+    var { BridgeLink, InProcTransport, FileTransport, PostMessageTransport, CountingTransport, FRAME_KINDS, PROTOCOL_VERSION } = __import("src/packs/bridge-link.js");
     var { FastAssistant, AssistantMemory } = __import("src/packs/assistant.js");
     var { FallbackChain, AutoSave, explainError, guardCall } = __import("src/runtime/resilience.js");
     var { FxSystem } = __import("src/modules/fx.js");
@@ -9400,7 +9670,7 @@ function createRatCoreEngine(config = {}) {
   let skeletalAnim = null;          // клипы по костям
   const rigs = new Map();           // id -> Rig
   const poses = new Map();          // id -> SkeletonPose
-  let bridgeGrid = null;            // магистрали мостов
+  let bridgeLink = null;            // мост: данные + служебный трафик
   let fastAssistant = null;         // быстрый помощник
   let renderChain = null;           // каскад рендера
   let autoSave = null;              // автосейв
@@ -10167,6 +10437,63 @@ function createRatCoreEngine(config = {}) {
           })),
           verifyWire2: wrapTool('bridge.verifyWire2', (args) => aiTeamSuite.bridgeVerifyWire2(args.frame)),
           status: wrapTool('bridge.status', () => ({ branch: 'bridge', enabled: true })),
+
+          // --- Мост как живой канал: данные + служебный трафик -------------
+          connect: wrapTool('bridge.connect', (args = {}) => {
+            const kind = args.transport || 'inproc';
+            let transport = null;
+            if (kind === 'inproc') {
+              // Пара «в процессе»: удобно для тестов и для моста в самого себя
+              const [here] = InProcTransport.pair({ latencyMs: args.latencyMs || 0 });
+              transport = here;
+            } else if (kind === 'postmessage') {
+              transport = new PostMessageTransport({ id: args.id || 'pm', port: args.port || null, target: args.target || null });
+            } else if (kind === 'file') {
+              transport = new FileTransport({ id: args.id || 'file', dirIn: args.dirIn, dirOut: args.dirOut });
+              throw new RatCoreError('RC-104', 'Файловый транспорт нужно подключить снаружи',
+                'Передай готовый транспорт через attach({ transport }): движок не трогает файловую систему сам.');
+            } else {
+              throw new RatCoreError('RC-104', `Неизвестный транспорт: ${kind}`, 'Доступно: inproc, postmessage, file или готовый объект.');
+            }
+            bridgeLink = new BridgeLink({
+              id: args.id || 'link', transport, peer: args.peer || 'peer',
+              windowSize: args.windowSize ?? 8,
+              heartbeatSec: args.heartbeatSec ?? 1,
+              timeoutSec: args.timeoutSec ?? 3,
+              capabilities: args.capabilities || [],
+              onPayload: (payload, meta) => { bridgeLink.lastPayload = { payload, meta }; },
+            });
+            return { connected: true, ...bridgeLink.hello() };
+          }),
+          attach: wrapTool('bridge.attach', (args = {}) => {
+            if (!args.transport) throw new RatCoreError('RC-104', 'Нужен готовый транспорт', 'Передай объект с onMessage/send/start/stop.');
+            bridgeLink = new BridgeLink({
+              id: args.id || 'link', transport: args.transport, peer: args.peer || 'peer',
+              windowSize: args.windowSize ?? 8,
+              heartbeatSec: args.heartbeatSec ?? 1,
+              timeoutSec: args.timeoutSec ?? 3,
+              capabilities: args.capabilities || [],
+              onPayload: (payload, meta) => { bridgeLink.lastPayload = { payload, meta }; },
+            });
+            return { attached: true, ...bridgeLink.hello() };
+          }),
+          hello: wrapTool('bridge.hello', () => bridgeLink.hello()),
+          // Полезная нагрузка: модель, текстура, состояние, ввод
+          send: wrapTool('bridge.send', (args = {}) => bridgeLink.send(args.payload, { id: args.id, deadlineSec: args.deadlineSec })),
+          // Что доехало с той стороны
+          received: wrapTool('bridge.received', () => ({ payload: bridgeLink.lastPayload || null, count: bridgeLink.received })),
+          ack: wrapTool('bridge.ack', (args = {}) => bridgeLink.ack(args.seq)),
+          nack: wrapTool('bridge.nack', (args = {}) => bridgeLink.nack(args.seq, args.reason)),
+          cancel: wrapTool('bridge.cancel', (args = {}) => bridgeLink.cancel(args.id ?? args.seq, args.reason)),
+          ping: wrapTool('bridge.ping', () => bridgeLink.tick(0)),
+          tick: wrapTool('bridge.tick', (args = {}) => bridgeLink.tick(args.dt ?? 1 / 60)),
+          stats: wrapTool('bridge.stats', () => bridgeLink.stats()),
+          // История служебных событий: рукопожатие, подтверждения, отмены, таймауты
+          log: wrapTool('bridge.log', (args = {}) => ({ events: bridgeLink.log(args.n ?? 10) })),
+          close: wrapTool('bridge.close', (args = {}) => bridgeLink.close(args.reason || '')),
+          status: wrapTool('bridge.status', () => ({ branch: 'grid', enabled: true, ...bridgeLink.stats() })),
+      
+
         };
       }
     }
@@ -10433,6 +10760,7 @@ function createRatCoreEngine(config = {}) {
           const entry = vault.readSealedMesh(handle, 'anim.rigFromMesh');
           const rig = rigFromMesh(entry.buffers, {
             id: args.id || `rig-${rigs.size + 1}`,
+            layout: args.layout || 'chain',
             boneCount: args.boneCount ?? 4,
             maxWeightsPerVertex: args.maxWeightsPerVertex ?? 2,
             falloff: args.falloff ?? 1.6,
@@ -10485,48 +10813,6 @@ function createRatCoreEngine(config = {}) {
           clips: animSys.clips.size, chains: animSys.chains.size,
           rigs: rigs.size, poses: poses.size, boneClips: skeletalAnim.clips.size,
         })),
-      };
-    }
-
-    // Магистрали мостов: энергия, тепло и доставка контента (pack:grid)
-    if (branch === 'grid') {
-      if (!bridgeGrid) bridgeGrid = new BridgeGrid({ seed });
-      return {
-        addHub: wrapTool('grid.addHub', (args) => bridgeGrid.addHub(args)),
-        addTrunk: wrapTool('grid.addTrunk', (args) => bridgeGrid.addTrunk(args)),
-        addChannel: wrapTool('grid.addChannel', (args = {}) => {
-          const trunk = bridgeGrid.trunk(args.trunkId);
-          return trunk.addChannel(args.channel || args);
-        }),
-        send: wrapTool('grid.send', (args = {}) => {
-          const trunk = bridgeGrid.trunk(args.trunkId);
-          return trunk.send(args.amount ?? 0, { now: bridgeGrid.time });
-        }),
-        requestPower: wrapTool('grid.requestPower', (args = {}) => {
-          const hub = bridgeGrid.hub(args.hubId);
-          return hub.request({
-            id: args.id || 'request', amount: args.amount ?? 1,
-            priority: args.priority || 'normal', note: args.note || '',
-          });
-        }),
-        deliver: wrapTool('grid.deliver', (args = {}) => {
-          const trunk = args.trunkId ? bridgeGrid.trunk(args.trunkId) : null;
-          return bridgeGrid.delivery.enqueue({
-            id: args.id || 'asset', kind: args.kind || 'model',
-            bytes: args.bytes ?? 100, priority: args.priority || 'normal', trunk,
-          });
-        }),
-        // Честный ответ «когда будет»: секунды, а не «скоро»
-        when: wrapTool('grid.when', (args = {}) => {
-          const r = bridgeGrid.delivery.remaining(args.id);
-          if (!r) throw new RatCoreError('RC-104', `Доставки "${args.id}" нет`, 'Поставь её в очередь: grid.deliver.');
-          return r;
-        }),
-        pending: wrapTool('grid.pending', () => ({ pending: bridgeGrid.delivery.pending() })),
-        killChannel: wrapTool('grid.killChannel', (args = {}) => bridgeGrid.trunk(args.trunkId).kill(args.channelId)),
-        reviveChannel: wrapTool('grid.reviveChannel', (args = {}) => bridgeGrid.trunk(args.trunkId).revive(args.channelId)),
-        tick: wrapTool('grid.tick', (args = {}) => bridgeGrid.tick(args.dt ?? 1 / 60)),
-        status: wrapTool('grid.status', () => ({ branch: 'grid', enabled: true, ...bridgeGrid.status() })),
       };
     }
 
