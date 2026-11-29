@@ -46,6 +46,7 @@ const GAMES = [
   ['night-taxi/game.bundle.js', 'Ночное такси (сборка)'],
   ['road-tycoon/src/main.js', 'ТРАССА'],
   ['road-tycoon/src/sim.js', 'ТРАССА (шаг симуляции)'],
+  ['bot-gladiators/src/main.js', 'ГЛАДИАТОРЫ: ЖЕЛЕЗО И РАЗУМ 3D'],
   ['truck-haul/src/main.js', 'ДАЛЬНОБОЙ 3D (исходник)'],
   ['truck-haul/game3d.bundle.js', 'ДАЛЬНОБОЙ 3D (сборка)'],
   ['truck-showroom/src/app.js', 'ГАРАЖ 3D (исходник)'],

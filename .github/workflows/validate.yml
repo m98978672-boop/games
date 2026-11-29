@@ -303,6 +303,11 @@ jobs:
           exit $status
       - name: Test Folder OS (apps, terminal, disk export)
         run: node folder-os/tests/smoke.mjs
+      - name: Test Bot Gladiators 3D (assembly, rope automation, neural AI, 5-league finale)
+        run: |
+          node bot-gladiators/tests/smoke.mjs
+          node bot-gladiators/tests/logic.mjs
+          node bot-gladiators/tests/finale.mjs
       - name: Test the bug-hunting bot keeps distinguishing real NaN from library limits
         run: node tools/bughunt/tests/nonfinite-rule.mjs
       - name: Test knowledge collector and bug benchmark (data quality, no duplicates, real defects)

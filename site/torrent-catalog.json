@@ -3,15 +3,96 @@
   "generatedAt": "2026-11-18T00:00:00.000Z",
   "chunkSize": 262144,
   "stats": {
-    "games": 234,
-    "storefront": 18,
+    "games": 235,
+    "storefront": 19,
     "collection": 216,
-    "files": 2161,
-    "totalBytes": 53257111,
-    "chunks": 401,
+    "files": 2173,
+    "totalBytes": 53489152,
+    "chunks": 402,
     "blockedFiles": 5
   },
   "games": [
+    {
+      "gameId": "bot-gladiators",
+      "title": "ГЛАДИАТОРЫ: ЖЕЛЕЗО И РАЗУМ 3D",
+      "subtitle": "Собери 3D-робота, свяжи таблички верёвочками и обучи ИИ",
+      "accent": "#f59e0b",
+      "version": "v1.0",
+      "play": "bot-gladiators/index.html",
+      "cover": "bot-gladiators/cover.svg",
+      "dir": "bot-gladiators",
+      "infoHash": "6a2b8a640903a943bb1c7488a4ab1cc7dc5b6f7cbda9e88c3d1daa10dda1c943",
+      "totalSize": 232041,
+      "chunkSize": 262144,
+      "chunkCount": 1,
+      "fileCount": 12,
+      "files": [
+        {
+          "path": "cover.svg",
+          "size": 5256,
+          "sha256": "3e2050231249ee89865de03545a0fd867fd36c18721674e7de57055b2512c8fa"
+        },
+        {
+          "path": "index.html",
+          "size": 14859,
+          "sha256": "aff96aa640c2fa9b03d6d8b5195dea84121398434b5ed70cfb34be4591467ec4"
+        },
+        {
+          "path": "publish.html",
+          "size": 11220,
+          "sha256": "715ce4848261c5f7bbade5f4faee5361013a5d752fee2b251c6bd7fd9a3f20a4"
+        },
+        {
+          "path": "src/arena-sim.js",
+          "size": 53846,
+          "sha256": "4734a795cfd5225c55520e2b213611cf75105c8922775d8966f26bafe44315c4"
+        },
+        {
+          "path": "src/brain.js",
+          "size": 32079,
+          "sha256": "3991dac25e14de139fd3f8e25b6c46a5223f88b9241589cc8a1d1d4d403cf766"
+        },
+        {
+          "path": "src/i18n.js",
+          "size": 4534,
+          "sha256": "aabf9918bd872ac188575ac417bbd6eb49635b13f1cc93ea133c5093275bb9a3"
+        },
+        {
+          "path": "src/main.js",
+          "size": 42969,
+          "sha256": "952eaf194dd86f03965197b1e6d0341b175ecd7945993525dad4322ad0d3bf1a"
+        },
+        {
+          "path": "src/parts.js",
+          "size": 20408,
+          "sha256": "ab016b3b3bf398d29e0cd74e0f6b8979b2507efd6f27dde365b043e0a0032057"
+        },
+        {
+          "path": "src/platform-sdk.js",
+          "size": 4230,
+          "sha256": "c75120bdc1a229aca7df640e513080a6aaff8fcca8dda14628155096717cb536"
+        },
+        {
+          "path": "src/publisher-hub.js",
+          "size": 16268,
+          "sha256": "e0fd017b0432e803dbd6d47851037668b149af4060fd255475c2098b629acb35"
+        },
+        {
+          "path": "src/rope-board-ui.js",
+          "size": 15989,
+          "sha256": "196310edb56203e3e710cb6c02c45ad52c9305e45f4a225cf79f5aa9d08fbd37"
+        },
+        {
+          "path": "style.css",
+          "size": 10383,
+          "sha256": "3348d73ba5d6f5a5aee8911abb1f5d27ac6de07199613932b97c27a89c3aae80"
+        }
+      ],
+      "blocked": [],
+      "blockedCount": 0,
+      "blockedBytes": 0,
+      "addedAt": "2026-11-18T00:00:00.000Z"
+    },
     {
       "gameId": "country-atlas",
       "title": "РАТГРАД",
