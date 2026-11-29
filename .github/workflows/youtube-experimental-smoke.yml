@@ -28,6 +28,10 @@ on:
         description: "Create a private voiced teaser from the inspected Warzone capture (no upload)"
         type: boolean
         default: false
+      test_audio:
+        description: "Test Warzone desktop game audio privately"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -237,7 +241,7 @@ jobs:
   warzone-private-probe:
     # This branch-only dispatch runs the untrusted game in a networkless container.
     # It produces a private diagnostic capture, never a review or an upload.
-    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/arena/5da71980-games' && !inputs.inspect_capture && !inputs.create_teaser }}
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/arena/5da71980-games' && !inputs.inspect_capture && !inputs.create_teaser && !inputs.test_audio }}
     runs-on: ubuntu-latest
     timeout-minutes: 75
     permissions:
@@ -298,7 +302,7 @@ jobs:
           retention-days: 3
 
   inspect-existing-warzone:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/arena/5da71980-games' && inputs.inspect_capture && !inputs.create_teaser
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/arena/5da71980-games' && inputs.inspect_capture && !inputs.create_teaser && !inputs.test_audio
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -392,7 +396,7 @@ jobs:
           PYCODE
 
   zuza-private-teaser:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/arena/5da71980-games' && inputs.create_teaser && !inputs.inspect_capture
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/arena/5da71980-games' && inputs.create_teaser && !inputs.inspect_capture && !inputs.test_audio
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
@@ -441,3 +445,26 @@ jobs:
           for i in range(0, len(data), 2000):
               print(f'::notice::teaser-frame:{i//2000:03d}:{data[i:i+2000]}')
           PYCODE
+
+  warzone-audio-test:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/arena/5da71980-games' && inputs.test_audio && !inputs.inspect_capture && !inputs.create_teaser
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install isolated desktop and audio tools
+        run: sudo apt-get update && sudo apt-get install -y warzone2100 xvfb pulseaudio pulseaudio-utils ffmpeg
+      - name: Capture and measure game audio privately
+        run: bash youtube-bot/warzone_probe/audio_smoke.sh
+      - name: Save private audio diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: warzone-audio-private-${{ github.run_id }}
+          path: ${{ runner.temp }}/warzone-audio/
+          if-no-files-found: warn
+          retention-days: 3
