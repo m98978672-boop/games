@@ -32,10 +32,10 @@ def run(out):
         start = float(call('exec', CONTAINER, 'cat', '/out/record-start-monotonic', capture=True).stdout)
         if start <= 0 or start > time.monotonic():
             raise RuntimeError('Invalid recording clock')
-        agent = StrategyQwen(allow_drag=False, semantic_mission=True)
-        for index in range(24):
+        agent = StrategyQwen(allow_drag=False, semantic_mission=True, fast_mission=True)
+        for index in range(60):
             shot = call('exec', CONTAINER, 'python3', '/app/container.py', 'screenshot', capture=True).stdout
-            if index in (0, 7, 15, 23):
+            if index in (0, 7, 15, 23, 35, 47, 59):
                 (out / f'frame-{index + 1:02}.png').write_bytes(shot)
             action, command = agent.choose(shot)
             at = round(time.monotonic()-start, 2)
@@ -46,7 +46,7 @@ def run(out):
             if action == 'DISMISS_MISSING_VIDEOS':
                 (out / 'notice-before.png').write_bytes(shot)
                 (out / 'notice-after.png').write_bytes(after)
-            if index == 23:
+            if index == 59:
                 (out / 'final-frame.png').write_bytes(after)
             agent.frame_feedback = feedback['assessment']
             trace.append({'step': index+1, 'elapsed_seconds': at, 'action': action, 'command': command,

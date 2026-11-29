@@ -43,11 +43,14 @@ def marked_image(png: bytes) -> Image.Image:
 
 
 class StrategyQwen:
-    def __init__(self, *, generator=qwen_vision, observer=qwen_observe, menu_scanner=scan_menu, allow_drag=True, semantic_mission=False):
+    def __init__(self, *, generator=qwen_vision, observer=qwen_observe, menu_scanner=scan_menu, allow_drag=True, semantic_mission=False, fast_mission=False):
         if type(allow_drag) is not bool:
             raise ValueError('allow_drag must be boolean')
         if type(semantic_mission) is not bool:
             raise ValueError('semantic_mission must be boolean')
+        if type(fast_mission) is not bool or (fast_mission and not semantic_mission):
+            raise ValueError('fast_mission requires semantic_mission')
+        self.fast_mission = fast_mission
         self.allow_drag = allow_drag
         self.semantic_mission = semantic_mission
         self.campaign_selected = False
@@ -100,6 +103,32 @@ class StrategyQwen:
             if repeated.startswith('S'):
                 allowed = tuple(a for a in allowed if a != repeated)
         marked = marked_image(screenshot)
+        if self.fast_mission and self.campaign_selected and not targets:
+            # A single model inference chooses both intent and location. This is
+            # a latency experiment, not proof that a command succeeded.
+            cells = tuple(c for c in CELLS if c[0] in 'BCDE')
+            options = tuple(prefix + cell for prefix in ('SELECT', 'MOVE') for cell in cells) + ('SELECTALL', 'WAIT')
+            if self.history and self.history[-1] == 'SELECTALL':
+                options = tuple(option for option in options if option != 'SELECTALL')
+            prompt = ('You control Warzone 2100 with default mouse controls. '
+                      'Choose SELECTALL to select units, SELECT plus the grid label to select a visible unit, '
+                      'or MOVE plus the grid label to order selected units to walk there. '
+                      'Both select and move are left click. The grid labels are overlaid, not units. '
+                      'Avoid clicking the interface and seek the story mission objective. '
+                      f'Recent actions: {self.history[-6:]!r}; last screen change: {self.frame_feedback!r}. '
+                      'A screen change does not prove success. Pick one allowed token only.')
+            token = parse_action(self.generator(marked, prompt, allowed=options), options)
+            if token in ('SELECTALL', 'WAIT'):
+                action = token
+                command = {'type': 'key', 'key': 'select_all'} if token == 'SELECTALL' else {'type': 'wait'}
+            else:
+                intent, cell = token[:-2], token[-2:]
+                action = f'{intent}_{cell}'
+                command = {'type': 'click', 'at': center(cell), 'button': 'left'}
+            self.last_observation = ''
+            self.history.append(action)
+            self.menu_actions += 1
+            return action, command
         observed = bounded_observation(self.observer(marked))
         self.last_observation = observed
         if self.semantic_mission and self.campaign_selected and not targets:

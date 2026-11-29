@@ -68,6 +68,26 @@ class StrategyQwenTests(unittest.TestCase):
         self.assertNotIn('RAB', selected)
         self.assertIn('RAC', selected)
 
+    def test_fast_mission_uses_one_model_choice_and_left_click(self):
+        calls = []
+        def choose(image, prompt, allowed):
+            calls.append(allowed)
+            return 'MOVEBC'
+        agent = StrategyQwen(menu_scanner=lambda image: [], observer=lambda image: self.fail('extra inference'),
+                             generator=choose, semantic_mission=True, fast_mission=True)
+        agent.campaign_selected = True
+        self.assertEqual(agent.choose(screenshot()), ('MOVE_BC', {'type': 'click', 'at': (400, 150), 'button': 'left'}))
+        self.assertEqual(len(calls), 1)
+        self.assertNotIn('MOVEAA', calls[0])
+
+    def test_fast_mission_refuses_invalid_choice(self):
+        agent = StrategyQwen(menu_scanner=lambda image: [], observer=lambda image: 'map',
+                             generator=lambda image, prompt, allowed: 'MOVEAA', semantic_mission=True, fast_mission=True)
+        agent.campaign_selected = True
+        with self.assertRaises(ValueError):
+            agent.choose(screenshot())
+        self.assertEqual(agent.history, [])
+
     def test_select_all_is_an_explicit_model_choice(self):
         agent = StrategyQwen(menu_scanner=lambda image:[], observer=lambda image:'map',
                              generator=lambda image,prompt,allowed:'SELECTALL', semantic_mission=True)
