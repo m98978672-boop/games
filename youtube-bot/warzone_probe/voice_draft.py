@@ -79,10 +79,12 @@ def make_draft(folder, voice_model):
         raise ValueError('Missing capture or draft already exists')
     if not voice_model.is_file() or not Path(str(voice_model)+'.json').is_file():
         raise ValueError('Russian Piper voice model is missing')
-    raw = subprocess.run(['ffprobe','-v','error','-show_entries','format=duration',
-                          '-of','default=noprint_wrappers=1:nokey=1',str(video)],
+    raw = subprocess.run(['ffprobe','-v','error','-show_entries','format=duration:stream=codec_type',
+                          '-of','json',str(video)],
                          capture_output=True,text=True,check=True,timeout=30).stdout
-    duration = float(raw.strip())
+    info = json.loads(raw)
+    duration = float(info['format']['duration'])
+    game_audio = any(stream.get('codec_type') == 'audio' for stream in info.get('streams', []))
     events = plan(json.loads((folder/'trace.json').read_text(encoding='utf-8')), duration)
     if not events:
         raise ValueError('No safe action descriptions to voice')
@@ -106,17 +108,20 @@ def make_draft(folder, voice_model):
         for _, wav in clips:
             args += ['-i',str(wav)]
         filters=[]
+        if game_audio:
+            filters.append('[0:a]aresample=24000,aformat=channel_layouts=mono,volume=0.25[gameaudio]')
         for i,(at,_) in enumerate(clips,2):
             ms = int(at*1000)
             filters.append(f'[{i}:a]adelay={ms}:all=1[a{i}]')
-        inputs='[1:a]'+''.join(f'[a{i}]' for i in range(2,len(clips)+2))
-        filters.append(f'{inputs}amix=inputs={len(clips)+1}:duration=first:normalize=0[aout]')
+        inputs='[1:a]'+('[gameaudio]' if game_audio else '')+''.join(f'[a{i}]' for i in range(2,len(clips)+2))
+        filters.append(f'{inputs}amix=inputs={len(clips)+1+int(game_audio)}:duration=first:normalize=0[aout]')
         args += ['-filter_complex',';'.join(filters),'-map','0:v:0','-map','[aout]',
                  '-c:v','copy','-c:a','aac','-movflags','+faststart',str(output)]
         subprocess.run(args,check=True,timeout=600)
     report = {'private_draft': True, 'is_review': False, 'commentary_source': 'templates_from_attempted_actions',
               'duration_seconds': duration, 'spoken_seconds': round(speech,2),
               'spoken_fraction': round(speech/duration, 4), 'clips': len(clips),
+              'game_audio_stream_present': game_audio,
               'requires_editorial_review': True, 'publishable': False}
     (folder/'voice-draft.json').write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')
     print('::notice::Private voice draft: '+json.dumps(report),flush=True)

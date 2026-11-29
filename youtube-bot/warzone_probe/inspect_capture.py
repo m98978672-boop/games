@@ -18,5 +18,8 @@ summary = {'seconds': info['format']['duration'], 'bytes': info['format']['size'
            'ocr_menus': [[item['label'] for item in x.get('ocr_menu', [])] for x in trace['actions']],
            'frame_feedback': [x.get('frame_feedback', {}).get('assessment') for x in trace['actions']],
            'victory_verified': False,
-           'commentary_present': any(s['codec_type'] == 'audio' for s in info['streams'])}
+           'game_audio_stream_present': any(s['codec_type'] == 'audio' for s in info['streams']),
+           # The capture contains game sound only. Spoken commentary is added
+           # separately and must never be inferred from an audio stream.
+           'commentary_present': False}
 print('::notice::Private Warzone capture: ' + json.dumps(summary, ensure_ascii=True), flush=True)
