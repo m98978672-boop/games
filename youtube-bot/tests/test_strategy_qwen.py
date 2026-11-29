@@ -81,7 +81,7 @@ class StrategyQwenTests(unittest.TestCase):
                              allow_drag=False, semantic_mission=True)
         agent.campaign_selected = True
         self.assertEqual(agent.choose(screenshot()), ('SELECT_CC', {'type':'click','at':(400,250),'button':'left'}))
-        self.assertEqual(agent.choose(screenshot()), ('MOVE_CD', {'type':'click','at':(560,250),'button':'right'}))
+        self.assertEqual(agent.choose(screenshot()), ('MOVE_CD', {'type':'click','at':(560,250),'button':'left'}))
     def test_repeated_semantic_intent_is_temporarily_removed(self):
         seen = []
         def choose(image, prompt, allowed):
