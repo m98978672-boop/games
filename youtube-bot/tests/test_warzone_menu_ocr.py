@@ -6,7 +6,7 @@ from PIL import Image
 import unittest
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from warzone_menu_ocr import candidates_from_tsv, scan_menu
+from warzone_menu_ocr import candidates_from_tsv, cropped_main_menu_candidates, scan_menu
 
 HEADER = 'level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n'
 
@@ -34,6 +34,17 @@ class MenuOCRTests(unittest.TestCase):
         self.assertEqual(candidates_from_tsv(HEADER+'\n'.join(rows)),
                          [{'label':'dismiss missing videos', 'at':(450,80)}])
         self.assertEqual(candidates_from_tsv(HEADER+'\n'.join(row.replace('\t20\t60\t12', '\t250\t60\t12') for row in rows)), [])
+
+    def test_partially_obscured_main_menu_requires_all_landmarks(self):
+        words = [('ngle', 210, 88, 98, 42), ('Pla', 328, 88, 67, 45),
+                 ('Tutorial', 227, 208, 179, 62), ('Options', 228, 298, 180, 41),
+                 ('Quit', 195, 508, 99, 38), ('Game', 310, 508, 132, 33)]
+        rows = [f'5\t1\t1\t1\t{i+1}\t1\t{x}\t{y}\t{w}\t{h}\t90\t{word}'
+                for i, (word, x, y, w, h) in enumerate(words)]
+        self.assertEqual(cropped_main_menu_candidates(HEADER+'\n'.join(rows)),
+                         [{'label':'single player', 'at':(391,285)}])
+        self.assertEqual(cropped_main_menu_candidates(HEADER+'\n'.join(rows[:-1])), [])
+        self.assertEqual(cropped_main_menu_candidates(HEADER+'\n'.join(rows).replace('\t90\tTutorial', '\t5\tTutorial')), [])
 
     def test_contrast_recovers_menu_and_deduplicates(self):
         img = io.BytesIO(); Image.new('RGB',(800,600)).save(img,'PNG')

@@ -53,6 +53,40 @@ def candidates_from_tsv(text):
     return sorted(choices, key=lambda c: (c['at'][1], c['at'][0]))[:16]
 
 
+def cropped_main_menu_candidates(text):
+    """Recover a partly obscured Single Player label, only with menu landmarks.
+
+    Input is TSV from a 2x crop at (240,230)-(560,520). The exact bounded
+    landmarks prevent guessing a target on a mission screen. OCR suggests a
+    button; the model still chooses it, and no click is evidence of gameplay.
+    """
+    if not isinstance(text, str) or len(text) > 1_000_000:
+        raise ValueError('Invalid OCR result')
+    words = []
+    for row in csv.DictReader(io.StringIO(text), delimiter='\t'):
+        try:
+            word = re.sub(r'[^A-Za-z]', '', row['text']).lower()
+            conf = float(row['conf'])
+            x, y, w, h = (int(row[k]) for k in ('left', 'top', 'width', 'height'))
+        except (KeyError, TypeError, ValueError):
+            continue
+        if conf >= 70 and word and 0 <= x < 640 and 0 <= y < 580 and w > 0 and h > 0 and x+w <= 640 and y+h <= 580:
+            words.append((word, x, y, w, h))
+    def find(names, x1, x2, y1, y2):
+        return next((w for w in words if w[0] in names and x1 <= w[1] <= x2 and y1 <= w[2] <= y2), None)
+    first = find({'single', 'ingle', 'ngle'}, 140, 240, 70, 110)
+    second = find({'player', 'play', 'pla', 'pl'}, 300, 360, 70, 110)
+    tutorial = find({'tutorial'}, 180, 270, 190, 250)
+    options = find({'options'}, 180, 270, 280, 330)
+    quit_word = find({'quit'}, 170, 230, 490, 530)
+    game = find({'game'}, 290, 350, 490, 530)
+    if not all((first, second, tutorial, options, quit_word, game)):
+        return []
+    left = min(first[1], second[1]); right = max(first[1]+first[3], second[1]+second[3])
+    top = min(first[2], second[2]); bottom = max(first[2]+first[4], second[2]+second[4])
+    return [{'label': 'single player', 'at': (240+(left+right)//4, 230+(top+bottom)//4)}]
+
+
 def scan_menu(png):
     if not isinstance(png, bytes) or not 0 < len(png) <= 2_000_000:
         raise ValueError('Invalid screenshot')
@@ -61,6 +95,9 @@ def scan_menu(png):
             raise ValueError('Expected an 800x600 PNG screenshot')
         gray = ImageOps.autocontrast(image.convert('L'))
         boosted = ImageEnhance.Contrast(gray).enhance(2)
+        cropped = ImageOps.autocontrast(image.convert('L').crop((240, 230, 560, 520))).resize((640, 580))
+        cropped_buffer = io.BytesIO()
+        cropped.save(cropped_buffer, format='PNG')
         variants = [png]
         for variant in (gray, boosted):
             out = io.BytesIO()
@@ -77,4 +114,9 @@ def scan_menu(png):
                        abs(item['at'][0]-prior['at'][0]) < 25 and
                        abs(item['at'][1]-prior['at'][1]) < 25 for prior in found):
                 found.append(item)
+    if not found:
+        proc = subprocess.run(['tesseract', 'stdin', 'stdout', '--psm', '11', 'tsv'],
+                              input=cropped_buffer.getvalue(), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                              timeout=20, check=True)
+        found.extend(cropped_main_menu_candidates(proc.stdout.decode('utf-8', errors='replace')))
     return sorted(found, key=lambda c: (c['at'][1], c['at'][0]))[:16]
