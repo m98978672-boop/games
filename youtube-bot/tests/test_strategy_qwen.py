@@ -169,7 +169,7 @@ class StrategyQwenTests(unittest.TestCase):
         self.assertIn('mostly dark', prompts[0])
 
     def test_fast_mission_can_choose_build_and_interface_click(self):
-        answers = iter(['TRUCKS', 'BUILD', 'UIFA'])
+        answers = iter(['TRUCKS', 'BUILD', 'UIFA', 'CD'])
         seen = []
         def choose(image, prompt, allowed):
             seen.append((prompt, allowed))
@@ -179,12 +179,20 @@ class StrategyQwenTests(unittest.TestCase):
         agent.campaign_selected = True
         self.assertEqual(agent.choose(screenshot()), ('TRUCKS', {'type': 'key', 'key': 'select_trucks'}))
         self.assertEqual(agent.choose(screenshot()), ('BUILD', {'type': 'key', 'key': 'build'}))
-        self.assertEqual(agent.choose(screenshot()), ('UI_FA', {'type': 'click', 'at': (80, 550), 'button': 'left'}))
+        self.assertEqual(agent.choose(screenshot()), ('UI_FA', {'type': 'click', 'at': (140, 562), 'button': 'left'}))
         self.assertIn('RESEARCH', seen[0][1])
         self.assertIn('FACTORY', seen[0][1])
         self.assertIn('do not assume a menu click worked', seen[0][0])
         self.assertIn('Later objectives may differ', seen[0][0])
         self.assertIn('menus are normally along the left or bottom edge', seen[0][0])
+
+    def test_interface_subcell_stays_within_original_cell(self):
+        from strategy_qwen import ui_subcell_center, marked_ui_cell
+        self.assertEqual(ui_subcell_center('FA', 'AA'), (20, 512))
+        self.assertEqual(ui_subcell_center('FA', 'DD'), (140, 587))
+        self.assertEqual(marked_ui_cell(screenshot(), 'FA').size, (800, 500))
+        with self.assertRaises(ValueError):
+            ui_subcell_center('FA', 'ZX')
 
     def test_fast_mission_refuses_invalid_choice(self):
         agent = StrategyQwen(menu_scanner=lambda image: [], observer=lambda image: 'map',
