@@ -436,7 +436,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
-      contents: write
+      contents: read
       actions: read
     steps:
       - uses: actions/checkout@v7
@@ -469,21 +469,6 @@ jobs:
           path: ${{ runner.temp }}/zuza-teaser/
           if-no-files-found: error
           retention-days: 7
-      - name: Transfer the finished teaser to the workspace
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          python - <<'PYCODE'
-          import base64, json, os
-          from pathlib import Path
-          root = Path(os.environ['RUNNER_TEMP'])
-          data = (root / 'zuza-teaser' / 'teaser.mp4').read_bytes()
-          if not 0 < len(data) < 10_000_000:
-              raise ValueError('Unexpected teaser size')
-          (root / 'blob.json').write_text(json.dumps({'content': base64.b64encode(data).decode('ascii'), 'encoding': 'base64'}))
-          PYCODE
-          sha=$(gh api "repos/$GITHUB_REPOSITORY/git/blobs" --method POST --input "$RUNNER_TEMP/blob.json" --jq .sha)
-          echo "::notice::ZUZA_TEASER_BLOB $sha"
       - name: Inspect a frame of the finished teaser
         run: |
           ffmpeg -v error -ss 10 -i "$RUNNER_TEMP/zuza-teaser/teaser.mp4" -frames:v 1 "$RUNNER_TEMP/teaser-frame.png"
