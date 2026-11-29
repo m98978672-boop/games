@@ -87,6 +87,38 @@ def cropped_main_menu_candidates(text):
     return [{'label': 'single player', 'at': (240+(left+right)//4, 230+(top+bottom)//4)}]
 
 
+def cropped_campaign_menu_candidates(text):
+    """Find a partially obscured New Campaign label on a verified submenu.
+
+    The green-channel 2x crop recovers fragments of the top label and several
+    independent, positioned submenu labels. Never infer gameplay from a click.
+    """
+    if not isinstance(text, str) or len(text) > 1_000_000:
+        raise ValueError('Invalid OCR result')
+    words = []
+    for row in csv.DictReader(io.StringIO(text), delimiter='\t'):
+        try:
+            word = re.sub(r'[^A-Za-z]', '', row['text']).lower()
+            conf = float(row['conf'])
+            x, y, w, h = (int(row[k]) for k in ('left', 'top', 'width', 'height'))
+        except (KeyError, TypeError, ValueError):
+            continue
+        if conf >= 70 and word and 0 <= x < 640 and 0 <= y < 580 and w > 0 and h > 0 and x+w <= 640 and y+h <= 580:
+            words.append((word, x, y))
+    def find(names, x1, x2, y1, y2):
+        return any(word in names and x1 <= x <= x2 and y1 <= y <= y2 for word, x, y in words)
+    required = (
+        find({'w', 'new'}, 180, 230, 80, 110),
+        find({'cam', 'campaign'}, 250, 290, 80, 110),
+        find({'challenges'}, 170, 220, 190, 240),
+        find({'load'}, 50, 90, 280, 315),
+        find({'campaign'}, 180, 220, 280, 315),
+        find({'game'}, 430, 460, 280, 315),
+        find({'skirmish'}, 190, 230, 350, 390),
+    )
+    return [{'label': 'new campaign', 'at': (400, 285)}] if all(required) else []
+
+
 def scan_menu(png):
     if not isinstance(png, bytes) or not 0 < len(png) <= 2_000_000:
         raise ValueError('Invalid screenshot')
@@ -98,6 +130,9 @@ def scan_menu(png):
         cropped = ImageOps.autocontrast(image.convert('L').crop((240, 230, 560, 520))).resize((640, 580))
         cropped_buffer = io.BytesIO()
         cropped.save(cropped_buffer, format='PNG')
+        green = ImageOps.autocontrast(image.convert('RGB').getchannel('G').crop((240, 230, 560, 520))).resize((640, 580))
+        green_buffer = io.BytesIO()
+        green.save(green_buffer, format='PNG')
         variants = [png]
         for variant in (gray, boosted):
             out = io.BytesIO()
@@ -119,4 +154,9 @@ def scan_menu(png):
                               input=cropped_buffer.getvalue(), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                               timeout=20, check=True)
         found.extend(cropped_main_menu_candidates(proc.stdout.decode('utf-8', errors='replace')))
+    if not found:
+        proc = subprocess.run(['tesseract', 'stdin', 'stdout', '--psm', '11', 'tsv'],
+                              input=green_buffer.getvalue(), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                              timeout=20, check=True)
+        found.extend(cropped_campaign_menu_candidates(proc.stdout.decode('utf-8', errors='replace')))
     return sorted(found, key=lambda c: (c['at'][1], c['at'][0]))[:16]

@@ -6,7 +6,7 @@ from PIL import Image
 import unittest
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from warzone_menu_ocr import candidates_from_tsv, cropped_main_menu_candidates, scan_menu
+from warzone_menu_ocr import candidates_from_tsv, cropped_campaign_menu_candidates, cropped_main_menu_candidates, scan_menu
 
 HEADER = 'level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n'
 
@@ -45,6 +45,18 @@ class MenuOCRTests(unittest.TestCase):
                          [{'label':'single player', 'at':(391,285)}])
         self.assertEqual(cropped_main_menu_candidates(HEADER+'\n'.join(rows[:-1])), [])
         self.assertEqual(cropped_main_menu_candidates(HEADER+'\n'.join(rows).replace('\t90\tTutorial', '\t5\tTutorial')), [])
+
+    def test_campaign_submenu_requires_bounded_landmarks(self):
+        words = [('w', 210, 97, 34, 23), ('Cam', 263, 88, 98, 33),
+                 ('Challenges', 190, 211, 256, 62), ('Load', 66, 296, 106, 36),
+                 ('Campaign', 193, 298, 230, 42), ('Game', 443, 298, 131, 33),
+                 ('Skirmish', 210, 365, 201, 36)]
+        rows = [f'5\t1\t1\t1\t{i+1}\t1\t{x}\t{y}\t{w}\t{h}\t90\t{word}'
+                for i, (word, x, y, w, h) in enumerate(words)]
+        self.assertEqual(cropped_campaign_menu_candidates(HEADER+'\n'.join(rows)),
+                         [{'label': 'new campaign', 'at': (400, 285)}])
+        self.assertEqual(cropped_campaign_menu_candidates(HEADER+'\n'.join(rows[:-1])), [])
+        self.assertEqual(cropped_campaign_menu_candidates(HEADER+'\n'.join(rows).replace('\t90\tChallenges', '\t5\tChallenges')), [])
 
     def test_contrast_recovers_menu_and_deduplicates(self):
         img = io.BytesIO(); Image.new('RGB',(800,600)).save(img,'PNG')
