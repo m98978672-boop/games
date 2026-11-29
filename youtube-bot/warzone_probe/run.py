@@ -13,6 +13,7 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from strategy_qwen import StrategyQwen
 from warzone_probe.visual_feedback import compare_frames
+from warzone_probe.guide_lookup import load_guide
 
 CONTAINER = 'kvenya-warzone-private'
 
@@ -74,7 +75,10 @@ def run(out, *, prior_stall=False, previous_actions=()):
         start = float(call('exec', CONTAINER, 'cat', '/out/record-start-monotonic', capture=True).stdout)
         if start <= 0 or start > time.monotonic():
             raise RuntimeError('Invalid recording clock')
-        agent = StrategyQwen(allow_drag=False, semantic_mission=True, fast_mission=True, prior_stall=prior_stall, previous_actions=previous_actions)
+        guide = ''
+        if os.environ.get('WARZONE_GUIDE_PATH'):
+            guide = load_guide(os.environ['WARZONE_GUIDE_PATH'])
+        agent = StrategyQwen(allow_drag=False, semantic_mission=True, fast_mission=True, prior_stall=prior_stall, previous_actions=previous_actions, guide=guide)
         for index in range(60):
             shot = call('exec', CONTAINER, 'python3', '/app/container.py', 'screenshot', capture=True).stdout
             before_at = round(time.monotonic()-start, 2)

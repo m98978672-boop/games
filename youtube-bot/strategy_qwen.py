@@ -10,6 +10,7 @@ import re
 from PIL import Image, ImageDraw, ImageFont, ImageStat
 from gameplay_qwen import qwen_vision, parse_action, qwen_observe, bounded_observation
 from warzone_menu_ocr import scan_menu
+from warzone_probe.guide_lookup import lookup_guide
 
 COLS, ROWS = 5, 6
 CELLS = tuple(f'{chr(65 + row)}{chr(65 + col)}' for row in range(ROWS) for col in range(COLS))
@@ -72,7 +73,7 @@ def ui_subcell_center(cell: str, subcell: str) -> tuple[int, int]:
 
 
 class StrategyQwen:
-    def __init__(self, *, generator=qwen_vision, observer=qwen_observe, menu_scanner=scan_menu, allow_drag=True, semantic_mission=False, fast_mission=False, prior_stall=False, previous_actions=()):
+    def __init__(self, *, generator=qwen_vision, observer=qwen_observe, menu_scanner=scan_menu, allow_drag=True, semantic_mission=False, fast_mission=False, prior_stall=False, previous_actions=(), guide=""):
         if type(allow_drag) is not bool:
             raise ValueError('allow_drag must be boolean')
         if type(semantic_mission) is not bool:
@@ -84,6 +85,7 @@ class StrategyQwen:
         if (not isinstance(previous_actions, tuple) or len(previous_actions) > 8
                 or any(not isinstance(a, str) or not re.fullmatch(r'[A-Z0-9_]{1,30}', a) for a in previous_actions)):
             raise ValueError('Invalid previous action memory')
+        self.guide = guide
         self.prior_stall = prior_stall
         self.previous_actions = previous_actions
         self.fast_mission = fast_mission
@@ -188,7 +190,8 @@ class StrategyQwen:
                       'Alpha begins by building a base and dealing with scavengers. If the visible mission objective '
                       'is the early base mission, select trucks, open BUILD, choose a visible structure in its menu, '
                       'then place it on clear ground. Research or manufacture only when the required facility exists. '
-                      'Later objectives may differ, so use the visible mission briefing. '
+                      + (lookup_guide(self.guide, self.history) + ' ' if self.guide else '')
+                      + 'Later objectives may differ, so use the visible mission briefing. '
                       'Inspect the screen and pursue the visible story objective; do not assume a menu click worked. '
                       f'{dark_warning}'
                       + (f'A previous attempt ended with a static view; its recent inputs were {self.previous_actions!r}. Explore a different approach; this is not proof any action failed. ' if self.prior_stall else '')
