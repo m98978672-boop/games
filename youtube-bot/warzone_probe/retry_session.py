@@ -25,10 +25,14 @@ def run_attempts(output, *, runner=run, max_attempts=2):
         # run() creates and removes a disposable networkless container each time.
         # An exception stops the entire experiment; never reinterpret it as defeat.
         runner(output, prior_stall=attempt > 1)
-        trace = json.loads((output / 'trace.json').read_text(encoding='utf-8'))
-        if (trace.get('private_probe') is not True or trace.get('review_ready') is not False
-                or trace.get('victory_verified') is not False
-                or trace.get('stop_reason') not in STALLED | {'step_limit'}):
+        trace_file, video = output / 'trace.json', output / 'capture.mp4'
+        if (trace_file.is_symlink() or not trace_file.is_file()
+                or video.is_symlink() or not video.is_file() or video.stat().st_size == 0):
+            raise ValueError('Private attempt evidence is incomplete')
+        trace = json.loads(trace_file.read_text(encoding='utf-8'))
+        if (not isinstance(trace, dict) or trace.get('private_probe') is not True or trace.get('review_ready') is not False
+                or trace.get('victory_verified') is not False or not isinstance(trace.get('actions'), list)
+                or not trace['actions'] or trace.get('stop_reason') not in STALLED | {'step_limit'}):
             raise ValueError('Incomplete or unsafe private attempt trace')
         summaries.append({'attempt': attempt, 'stop_reason': trace['stop_reason'],
                           'victory_verified': False})

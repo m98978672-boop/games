@@ -15,7 +15,7 @@ class RetryTests(unittest.TestCase):
             calls.append(prior_stall)
             folder.mkdir()
             (folder / 'trace.json').write_text(json.dumps({'private_probe': True, 'review_ready': False,
-                'victory_verified': False, 'stop_reason': reasons[len(calls)-1]}))
+                'victory_verified': False, 'actions': [{'step': 1}], 'stop_reason': reasons[len(calls)-1]}))
             (folder / 'capture.mp4').write_bytes(bytes([len(calls)]))
         return run
 
@@ -46,6 +46,18 @@ class RetryTests(unittest.TestCase):
                 raise RuntimeError('container failed')
             with self.assertRaises(RuntimeError):
                 run_attempts(Path(temp) / 'capture', runner=broken)
+            self.assertEqual(calls, [False])
+
+    def test_missing_video_is_not_mistaken_for_a_game_stall(self):
+        with tempfile.TemporaryDirectory() as temp:
+            calls = []
+            def missing_video(folder, *, prior_stall):
+                calls.append(prior_stall)
+                folder.mkdir()
+                (folder / 'trace.json').write_text(json.dumps({'private_probe': True, 'review_ready': False,
+                    'victory_verified': False, 'actions': [{'step': 1}], 'stop_reason': 'menu_stalled'}))
+            with self.assertRaisesRegex(ValueError, 'incomplete'):
+                run_attempts(Path(temp) / 'capture', runner=missing_video)
             self.assertEqual(calls, [False])
 
     def test_existing_paths_are_never_overwritten(self):
