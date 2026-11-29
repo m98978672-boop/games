@@ -116,6 +116,19 @@ class StrategyQwenTests(unittest.TestCase):
         self.assertEqual(agent.choose(screenshot())[0], 'MOVE_BC')
         self.assertNotIn('RIGHT', seen)
 
+    def test_fast_mission_breaks_observed_four_action_static_cycle(self):
+        seen = []
+        agent = StrategyQwen(menu_scanner=lambda image: [], observer=lambda image: self.fail('extra inference'),
+                             generator=lambda image, prompt, allowed: (seen.extend(allowed) or 'MOVEBC'),
+                             semantic_mission=True, fast_mission=True)
+        agent.campaign_selected = True
+        agent.history = ['MOVE_ED', 'MOVE_EA', 'SELECT_ED', 'SELECTALL'] * 2
+        agent.frame_feedback = 'little_visible_change'
+        self.assertEqual(agent.choose(screenshot())[0], 'MOVE_BC')
+        for repeated in ('MOVEED', 'MOVEEA', 'SELECTED', 'SELECTALL'):
+            self.assertNotIn(repeated, seen)
+        self.assertIn('SPACE', seen)
+
     def test_fast_mission_model_can_move_camera(self):
         agent = StrategyQwen(menu_scanner=lambda image: [], observer=lambda image: self.fail('extra inference'),
                              generator=lambda image, prompt, allowed: 'UP', semantic_mission=True, fast_mission=True)

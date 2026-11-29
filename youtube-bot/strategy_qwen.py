@@ -115,7 +115,8 @@ class StrategyQwen:
             selections = sum(a == 'SELECTALL' or a.startswith('SELECT_') for a in last_three)
             if selections >= 2:
                 options = tuple(option for option in options if not option.startswith('SELECT'))
-            repeated = {a.replace('_', '') for a in self.history[-4:] if self.history[-4:].count(a) >= 2}
+            recent = self.history[-8:] if self.frame_feedback == 'little_visible_change' else self.history[-4:]
+            repeated = {a.replace('_', '') for a in recent if recent.count(a) >= 2}
             if self.frame_feedback == 'little_visible_change' and self.history:
                 repeated.add(self.history[-1].replace('_', ''))
             filtered = tuple(option for option in options if option not in repeated)
