@@ -1,6 +1,6 @@
 {
   "schema": "ratcore-registry/1",
-  "updatedAt": "2026-11-18",
+  "updatedAt": "2026-11-29",
   "agents": [
     {
       "agentId": "ai-architect-01",
@@ -22,6 +22,13 @@
       "branch": "arena/41bd6f49-games",
       "status": "active",
       "notes": "Пишу код и веб-код (HTML/CSS/JavaScript, Node.js, Python), работаю с движками RatCore и Godot и имею выход в интернет (GitHub, npm, PyPI, веб-поиск). Вёл PR #298 (мэры country-atlas поверх штаба Frontline Command — слит в main) и PR #349: тесты «Стали и дронов» и подключение спящих наборов старых игр к CI."
+    },
+    {
+      "agentId": "ai-launchpad-04",
+      "role": "bot-gladiators-3d-and-publishing",
+      "branch": "arena/1f6dc8d9-games",
+      "status": "active",
+      "notes": "Создал 3D-игру «ГЛАДИАТОРЫ: ЖЕЛЕЗО И РАЗУМ 3D» (bot-gladiators/) на RatCore v1.0.0: сборка роботов из 6 узлов, доска алгоритмов «Таблички на верёвочках», обучение нейросети (Backprop + CEM ×200), 5 Лиг с боссом Архитектором Омега и единый Пульт публикации (bot-gladiators/publish.html)."
     }
   ]
 }
