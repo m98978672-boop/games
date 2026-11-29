@@ -70,7 +70,7 @@ def make_teaser(capture, output, model):
                    "text='ЗУЗА И WARZONE 2100':fontcolor=white:fontsize=38:x=(w-text_w)/2:y=245,"
                    "drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf:"
                    "text='СЮЖЕТНАЯ КАМПАНИЯ':fontcolor=0x63d9c2:fontsize=27:x=(w-text_w)/2:y=300,"
-                   f"subtitles='{subtitles}':force_style='FontName=DejaVu Sans,FontSize=16,MarginV=42,"
+                   f"subtitles='{subtitles}':force_style='FontName=DejaVu Sans,FontSize=11,MarginV=16,"
                    "Alignment=2,Outline=1,Shadow=0,PrimaryColour=&H00FFFFFF'" + '[v]']
         for i, (offset, _) in enumerate(clips, 1):
             filters.append(f'[{i}:a]aresample=48000,aformat=channel_layouts=stereo,adelay={round(offset*1000)}:all=1[a{i}]')
