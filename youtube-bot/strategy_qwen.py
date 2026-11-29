@@ -114,7 +114,10 @@ class StrategyQwen:
             # A single model inference chooses both intent and location. This is
             # a latency experiment, not proof that a command succeeded.
             cells = tuple(c for c in CELLS if c[0] in 'BCDE')
-            options = tuple(prefix + cell for prefix in ('SELECT', 'MOVE') for cell in cells) + ('SELECTALL', 'WAIT', 'UP', 'DOWN', 'LEFT', 'RIGHT', 'SPACE')
+            options = (tuple(prefix + cell for prefix in ('SELECT', 'MOVE') for cell in cells)
+                       + tuple('UI' + cell for cell in CELLS)
+                       + ('SELECTALL', 'WAIT', 'UP', 'DOWN', 'LEFT', 'RIGHT', 'SPACE',
+                          'FACTORY', 'RESEARCH', 'BUILD'))
             # Prevent alternating SELECTALL / SELECT_cell loops and repeated
             # camera drift while keeping the model's choice within a safe set.
             # Visible pixel change is only a heuristic, never proof of success.
@@ -141,14 +144,16 @@ class StrategyQwen:
                       'Choose SELECTALL to select units, SELECT plus the grid label to select a visible unit, '
                       'or MOVE plus the grid label to order selected units to walk there. '
                       'Both select and move are left click. Arrows move the camera; SPACE follows selected units. Grid labels are overlaid, not units. '
-                      'Avoid clicking the interface and seek the story mission objective. '
+                      'BUILD opens the construction menu (usually requires a selected truck); RESEARCH opens research, FACTORY opens production. '
+                      'UI plus a grid label clicks the interface at that location, for menus only. '
+                      'Inspect the screen and pursue the visible story objective; do not assume a menu click worked. '
                       f'{dark_warning}'
                       f'Recent actions: {self.history[-6:]!r}; last screen change: {self.frame_feedback!r}; '
                       f'consecutive similar comparisons: {self.stagnant_steps}. '
                       'If the view remains similar, try a different approach and inspect the selected units. '
                       'A screen change does not prove success. Pick one allowed token only.')
             token = parse_action(self.generator(marked, prompt, allowed=options), options)
-            if token in ('SELECTALL', 'WAIT', 'UP', 'DOWN', 'LEFT', 'RIGHT', 'SPACE'):
+            if token in ('SELECTALL', 'WAIT', 'UP', 'DOWN', 'LEFT', 'RIGHT', 'SPACE', 'FACTORY', 'RESEARCH', 'BUILD'):
                 action = token
                 if token == 'WAIT':
                     command = {'type': 'wait'}

@@ -168,6 +168,21 @@ class StrategyQwenTests(unittest.TestCase):
         self.assertEqual(agent.choose(screenshot()), ('SPACE', {'type': 'key', 'key': 'space'}))
         self.assertIn('mostly dark', prompts[0])
 
+    def test_fast_mission_can_choose_build_and_interface_click(self):
+        answers = iter(['BUILD', 'UIFA'])
+        seen = []
+        def choose(image, prompt, allowed):
+            seen.append((prompt, allowed))
+            return next(answers)
+        agent = StrategyQwen(menu_scanner=lambda image: [], observer=lambda image: self.fail('extra inference'),
+                             generator=choose, semantic_mission=True, fast_mission=True)
+        agent.campaign_selected = True
+        self.assertEqual(agent.choose(screenshot()), ('BUILD', {'type': 'key', 'key': 'build'}))
+        self.assertEqual(agent.choose(screenshot()), ('UI_FA', {'type': 'click', 'at': (80, 550), 'button': 'left'}))
+        self.assertIn('RESEARCH', seen[0][1])
+        self.assertIn('FACTORY', seen[0][1])
+        self.assertIn('do not assume a menu click worked', seen[0][0])
+
     def test_fast_mission_refuses_invalid_choice(self):
         agent = StrategyQwen(menu_scanner=lambda image: [], observer=lambda image: 'map',
                              generator=lambda image, prompt, allowed: 'MOVEAA', semantic_mission=True, fast_mission=True)

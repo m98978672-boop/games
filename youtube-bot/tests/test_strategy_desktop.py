@@ -11,6 +11,8 @@ class StrategyDesktopTests(unittest.TestCase):
     def test_action_whitelist_and_bounds(self):
         self.assertEqual(validate_action({'type':'click','at':[0,599],'button':'right'})['at'],(0,599))
         self.assertEqual(validate_action({'type':'key','key':'select_all'})['key'], 'select_all')
+        for key in ('factory', 'research', 'build'):
+            self.assertEqual(validate_action({'type': 'key', 'key': key})['key'], key)
         for action in ({'type':'click','at':[800,0],'button':'left'},
                        {'type':'click','at':[True,0],'button':'left'},
                        {'type':'key','key':'ctrl+alt+t'}, {'type':'wait','command':'rm'},
