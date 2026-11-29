@@ -323,6 +323,8 @@ jobs:
               found = scan_menu((folder / name).read_bytes())
               print(f'::notice::Menu OCR {name}: {found}')
           PYCODE
+      - name: Compare OCR preprocessing on the captured menu
+        run: python youtube-bot/warzone_probe/test_ocr_variants.py "$RUNNER_TEMP/private-capture/notice-after.png"
       - name: Show the warning before dismissal
         env:
           FRAME_NAME: notice-before.png
