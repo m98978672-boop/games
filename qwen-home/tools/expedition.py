@@ -982,6 +982,11 @@ class StoryMap:
         # «за заходы», а не «за прогоны»: иначе on во втором заходе сразу
         # решала «всё видела» и бежала по кругу.
         self.seen_run = {}
+        # Preserve metadata introduced by the newer expedition cache. The
+        # partial regression did not implement variant behaviour, so these
+        # fields are retained without claiming that it has been restored.
+        self.variant_key = {}
+        self.pressed_old = set()
 
     @staticmethod
     def key(text, context=None, options=None):
@@ -1466,6 +1471,8 @@ class StoryMap:
                 'beacon': [[a, b, c] for (a, b), c in self.beacon.items()],
                 'sus_gain': self.sus_gain,
                 'seen_run': [[a, b, c] for (a, b), c in self.seen_run.items()],
+                'variant_key': self.variant_key,
+                'pressed_old': sorted([list(t) for t in self.pressed_old]),
                 'tried': sorted([list(t) for t in self.tried])}
 
     # v4: место — один текст без названий ссылок (Harlowe дописывает их прямо
@@ -1510,6 +1517,12 @@ class StoryMap:
                 if (e.get('from'), e.get('choice')) in conflicting:
                     edge['shaky'] = True
                 self.edges.append(edge)
+        variants = data.get('variant_key') or {}
+        if isinstance(variants, dict):
+            self.variant_key.update(variants)
+        for pair in (data.get('pressed_old') or []):
+            if isinstance(pair, (list, tuple)) and len(pair) == 2 and all(isinstance(x, str) for x in pair):
+                self.pressed_old.add(tuple(pair))
         for pair in (data.get('tried') or []):
             if len(pair) == 2:
                 self.tried.add((pair[0], pair[1]))

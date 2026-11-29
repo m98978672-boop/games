@@ -99,6 +99,16 @@ jobs:
           path: ${{ runner.temp }}/adventure-recording/
           if-no-files-found: error
           retention-days: 3
+      # An Actions cache is evictable and is not a reliable long-term backup.
+      # Keep the exported snapshot separately from the short-lived video draft.
+      - name: Back up verified adventure skills
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: adventure-skills-backup-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/adventure-recording/skills.json
+          if-no-files-found: warn
+          retention-days: 90
   finite-puzzle:
     if: ${{ !inputs.adventure_only }}
     runs-on: ubuntu-latest

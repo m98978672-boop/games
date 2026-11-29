@@ -24,6 +24,58 @@ class ReviewWorkflowFormatTests(unittest.TestCase):
         self.assertEqual(kinds.count('long'), 1)
         # One gameplay firing a day, recognised as its own category.
         self.assertEqual(kinds.count('gameplay'), 1)
+    def test_review_slots_and_utc_firings_match_owner_cadence(self):
+        from datetime import datetime, timezone
+        from schedule_policy import CHANNEL_TZ, served_slot
+        expected = {
+            '0 2 * * *': ('short', '08:00'),
+            '0 6 * * *': ('short', '12:00'),
+            '0 0 * * *': ('long', '06:00'),
+        }
+        for cron, (kind, local_time) in expected.items():
+            with self.subTest(cron=cron):
+                self.assertEqual(choose_format('schedule', cron, ''), kind)
+                hour = int(cron.split()[1])
+                fired = datetime(2026, 11, 21, hour, tzinfo=timezone.utc)
+                slot = served_slot(cron, now=fired).astimezone(CHANNEL_TZ)
+                self.assertEqual(slot.strftime('%Y-%m-%d %H:%M'), '2026-11-21 ' + local_time)
+
+    def test_private_preview_cannot_reach_upload(self):
+        root = Path(__file__).resolve().parents[2]
+        workflow = (root / '.github/workflows/youtube-shorts-autopilot.yml').read_text()
+        upload = workflow.split('- name: Start resumable YouTube upload and schedule', 1)[1].split('- name:', 1)[0]
+        self.assertIn('!inputs.review_preview', upload)
+        preview = workflow.split('- name: Render a private review preview without publication', 1)[1].split('- name:', 1)[0]
+        self.assertIn('if: inputs.review_preview', preview)
+        self.assertIn('--preview', preview)
+        self.assertIn('Save private review preview', workflow)
+
+    def test_manual_gameplay_and_state_check_cannot_start_review_upload(self):
+        root = Path(__file__).resolve().parents[2]
+        workflow = (root / '.github/workflows/youtube-shorts-autopilot.yml').read_text()
+        review = workflow.split('  create-and-schedule:', 1)[1].split('runs-on:', 1)[0]
+        self.assertIn('!inputs.gameplay_episode', review)
+        self.assertIn('!inputs.check_topics_only', review)
+        self.assertIn('  check-review-state:', workflow)
+        self.assertIn('  gameplay-not-ready:', workflow)
+
+    def test_scheduled_gameplay_failure_is_reported_not_silently_skipped(self):
+        root = Path(__file__).resolve().parents[2]
+        workflow = (root / '.github/workflows/youtube-shorts-autopilot.yml').read_text()
+        job = workflow.split('  gameplay-not-ready:', 1)[1].split('  check-puzzle-episode:', 1)[0]
+        self.assertIn("github.event_name == 'schedule'", job)
+        self.assertIn("github.event.schedule == '0 14 * * *'", job)
+        self.assertIn('exit 1', job)
+        self.assertNotIn('publish_to_supabase.py', job)
+
+    def test_uncertain_queue_never_retries_render(self):
+        root = Path(__file__).resolve().parents[2]
+        workflow = (root / '.github/workflows/youtube-shorts-autopilot.yml').read_text()
+        render = workflow.split('- name: Generate a Steam-sourced Russian game review', 1)[1].split('- name:', 1)[0]
+        self.assertIn('status=$?', render)
+        self.assertIn('[ "$status" = 3 ] || [ "$status" = 75 ]', render)
+        self.assertIn('exit "$status"', render)
+
     def test_manual_format_and_fail_closed(self):
         for kind in ('short', 'long'):
             self.assertEqual(choose_format('workflow_dispatch', '', kind), kind)
@@ -56,11 +108,9 @@ class ReviewWorkflowFormatTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[2]
         workflow = (root / '.github/workflows/youtube-shorts-autopilot.yml').read_text(encoding='utf-8')
         self.assertIn("github.event.schedule == '0 14 * * *'", workflow)
-        # Its own concurrency lane, checked before the review lanes.
-        group = workflow[workflow.index('group: youtube-review-'):]
-        group = group[:group.index('\n')]
-        self.assertIn("'gameplay'", group)
-        self.assertLess(group.index("'gameplay'"), group.index("'long'"))
+        # A single serial publisher lane prevents interleaved uploads.
+        self.assertIn('group: youtube-shorts-autopilot', workflow)
+        self.assertIn('cancel-in-progress: false', workflow)
         # And the review render is explicitly skipped for it.
         start = workflow.index('  create-and-schedule:')
         condition = workflow[start:workflow.index('runs-on', start)]
@@ -77,16 +127,8 @@ class ReviewWorkflowFormatTests(unittest.TestCase):
         self.assertNotIn('publish_to_supabase.py', monitor)
         self.assertNotIn('gh run rerun', monitor)
         self.assertNotIn('gh workflow run', monitor)
-        # Annotations must be read from the check run: the Actions job endpoint
-        # answers 404, which used to put a raw "Not Found" JSON blob into the
-        # issue instead of the failed step's message.
-        self.assertIn('/$1/${job_id}/annotations', monitor)
-        self.assertIn('read_annotations check-runs', monitor)
-        # The 404 body is valid JSON but not an array; the reader must require
-        # an array, otherwise the fallback never runs and the blob is kept.
-        self.assertIn('if type == "array"', monitor)
-        # Report the job that actually failed, not jobs[0]: the workflow also
-        # has a read-only reconciliation job that normally succeeds.
-        self.assertIn('select(.conclusion == "failure")][0].id', monitor)
+        # The monitor reports the run link, without copying potentially sensitive logs.
+        self.assertIn('RUN_URL', monitor)
+        self.assertIn('секреты и полные логи', monitor)
 
 if __name__ == '__main__': unittest.main()

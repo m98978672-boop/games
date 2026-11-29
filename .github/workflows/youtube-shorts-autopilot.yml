@@ -6,12 +6,12 @@ name: YouTube reviews autopilot (Shorts and long)
 on:
   schedule:
     # Owner-approved review cadence: two Shorts and one long per day.
-    - cron: "0 3 * * *" # Short at 09:00 Moscow
-    - cron: "0 7 * * *" # Short at 13:00 Moscow
-    - cron: "0 0 * * *" # Long review at 06:00 Moscow
+    - cron: "0 2 * * *" # Fires 05:00 Moscow for the 08:00 Short
+    - cron: "0 6 * * *" # Fires 09:00 Moscow for the 12:00 Short
+    - cron: "0 0 * * *" # Fires 03:00 Moscow for the 06:00 long review
     # Gameplay: one a day at 18:00 Moscow, and only while a playthrough is open.
     # The run checks readiness; a finished playthrough uploads nothing.
-    - cron: "0 14 * * *"
+    - cron: "0 14 * * *" # Fires 17:00 Moscow for the 18:00 gameplay slot
   workflow_dispatch:
     inputs:
       review_capture_run:
@@ -36,6 +36,10 @@ on:
         required: false
       gameplay_episode:
         description: "Record today's gameplay video (one a day, only while the playthrough is open)"
+        type: boolean
+        default: false
+      check_topics_only:
+        description: "Read-only check of review history and publication queue; no video upload"
         type: boolean
         default: false
       publish_at:
@@ -72,7 +76,7 @@ jobs:
     # The gameplay firing is a different category: it must never render a review.
     # Without this guard the 17:00 Moscow run would also start a review render
     # and, on a busy day, publish a tenth video nobody asked for.
-    if: ${{ !inputs.check_topics_only && !inputs.review_capture_run && !inputs.adventure_capture_run && !inputs.puzzle_episode && !inputs.adventure_preview && !(github.event_name == 'schedule' && github.event.schedule == '0 14 * * *') }}
+    if: ${{ !inputs.check_topics_only && !inputs.review_capture_run && !inputs.adventure_capture_run && !inputs.puzzle_episode && !inputs.adventure_preview && !inputs.gameplay_episode && !(github.event_name == 'schedule' && github.event.schedule == '0 14 * * *') }}
     runs-on: ubuntu-latest
     timeout-minutes: 150
     env:
@@ -105,7 +109,7 @@ jobs:
       - name: Select review format from trusted workflow event
         run: python youtube-bot/review_workflow_format.py
       - name: Validate optional manual publication time
-        if: env.MANUAL_PUBLISH_AT != ''
+        if: env.MANUAL_PUBLISH_AT != '' && !inputs.review_preview
         run: python youtube-bot/schedule_policy.py --manual-publish-at "$MANUAL_PUBLISH_AT"
       - name: Require the explicit owner-approved audience value
         run: |
@@ -179,6 +183,7 @@ jobs:
             ${{ runner.temp }}/ru_RU-irina-medium.onnx.json
           key: piper-ru-irina-medium-v1
       - name: Generate a Steam-sourced Russian game review with local Qwen
+        if: ${{ !inputs.review_preview }}
         env:
           HF_HOME: ${{ runner.temp }}/huggingface
         run: |
@@ -187,6 +192,12 @@ jobs:
           for attempt in 1 2; do
             if python youtube-bot/run_game_review.py "$RUNNER_TEMP/games-review.mp4" --format "$VIDEO_FORMAT"; then
               exit 0
+            else
+              status=$?
+              if [ "$status" = 3 ] || [ "$status" = 75 ]; then
+                echo "::error::Publication slot is occupied or uncertain; no retry or upload."
+                exit "$status"
+              fi
             fi
             if [ "$attempt" = 1 ]; then
               echo "::warning::Review rendering failed; retrying once before any upload."
@@ -196,7 +207,28 @@ jobs:
           echo "::error::Review rendering failed twice; no upload was started."
           exit 1
       - name: Start resumable YouTube upload and schedule
+        if: ${{ !inputs.review_preview }}
         run: python youtube-bot/publish_to_supabase.py "$RUNNER_TEMP/games-review.result.json"
+      - name: Render a private review preview without publication
+        if: inputs.review_preview
+        env:
+          HF_HOME: ${{ runner.temp }}/huggingface
+        run: |
+          mkdir -p "$RUNNER_TEMP/review-preview"
+          python -u youtube-bot/run_game_review.py "$RUNNER_TEMP/review-preview/review.mp4" --format "$VIDEO_FORMAT" --preview
+      - name: Verify private review preview
+        if: inputs.review_preview
+        run: python youtube-bot/verify_review_artifact.py "$RUNNER_TEMP/review-preview"
+      - name: Save private review preview
+        if: inputs.review_preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: voiced-steam-review-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/review-preview/review.mp4
+            ${{ runner.temp }}/review-preview/review.result.json
+            ${{ runner.temp }}/review-preview/review.media.json
+          if-no-files-found: error
       - name: Retain only non-sensitive model selection memory
         if: always() && hashFiles('youtube-bot/data/recent-games.json') != ''
         uses: actions/cache/save@v6
@@ -204,8 +236,48 @@ jobs:
           path: youtube-bot/data/recent-games.json
           key: youtube-review-history-${{ github.run_id }}-${{ github.run_attempt }}
 
+  check-review-state:
+    if: github.event_name == 'workflow_dispatch' && inputs.check_topics_only && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - name: Check read-only topic history and publication queue
+        run: |
+          PYTHONPATH=youtube-bot python - <<'PYCODE'
+          from publish_to_supabase import read_queue, _supabase_post
+          from review_slot_state import queue_rows
+          import re
+          jobs = queue_rows({'status': 'ok', 'jobs': read_queue()})
+          data = _supabase_post('/autopilot/topic-history', {})
+          ids = data.get('game_ids')
+          if type(data.get('version')) is not int or data['version'] != 1 or not isinstance(ids, list) or len(ids) > 20000 or any(not isinstance(x, str) or not re.fullmatch(r'[a-z0-9-]{1,60}', x) for x in ids) or len(ids) != len(set(ids)):
+              raise ValueError('Incomplete review topic history')
+          print(f'Read-only check passed: {len(jobs)} queue records, {len(ids)} topic IDs. No upload was attempted.')
+          PYCODE
+
+  gameplay-not-ready:
+    # A scheduled gameplay run must not silently succeed without a capture.
+    # Fail closed until authoritative playthrough state and release evidence exist.
+    if: (github.event_name == 'workflow_dispatch' && inputs.gameplay_episode) || (github.event_name == 'schedule' && github.event.schedule == '0 14 * * *')
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Stop instead of publishing a non-gameplay review
+        run: |
+          echo '::error::Gameplay recording is not ready; no video was rendered or uploaded.'
+          exit 1
+
   check-puzzle-episode:
-    if: github.event_name == 'workflow_dispatch' && inputs.puzzle_episode && !inputs.review_capture_run && !inputs.adventure_preview && !inputs.check_topics_only
+    if: github.event_name == 'workflow_dispatch' && inputs.puzzle_episode && !inputs.review_capture_run && !inputs.adventure_preview && !inputs.check_topics_only && !inputs.gameplay_episode
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -241,7 +313,7 @@ jobs:
       puzzle_episode: true
 
   record-adventure-preview:
-    if: github.event_name == 'workflow_dispatch' && inputs.adventure_preview && !inputs.review_capture_run && !inputs.puzzle_episode && !inputs.check_topics_only && inputs.adventure_capture_run == ''
+    if: github.event_name == 'workflow_dispatch' && inputs.adventure_preview && !inputs.review_capture_run && !inputs.puzzle_episode && !inputs.check_topics_only && !inputs.gameplay_episode && inputs.adventure_capture_run == ''
     permissions:
       contents: read
     uses: ./.github/workflows/adventure-experiment.yml
@@ -250,7 +322,7 @@ jobs:
 
   publish-adventure-pilot:
     needs: record-puzzle-episode
-    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && !inputs.review_capture_run && !inputs.adventure_preview && !inputs.check_topics_only && ((inputs.puzzle_episode && needs.record-puzzle-episode.result == 'success') || (!inputs.puzzle_episode && inputs.adventure_capture_run != '' && inputs.adventure_capture_run != '45857021167' && inputs.adventure_capture_run != '45866506191' && inputs.adventure_capture_run != '45884136453')) }}
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && !inputs.review_capture_run && !inputs.adventure_preview && !inputs.check_topics_only && !inputs.gameplay_episode && ((inputs.puzzle_episode && needs.record-puzzle-episode.result == 'success') || (!inputs.puzzle_episode && inputs.adventure_capture_run != '' && inputs.adventure_capture_run != '45857021167' && inputs.adventure_capture_run != '45866506191' && inputs.adventure_capture_run != '45884136453')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -347,7 +419,7 @@ jobs:
           fi
 
   publish-saved-review:
-    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.review_capture_run != '' && !inputs.review_preview && !inputs.adventure_preview && !inputs.puzzle_episode && !inputs.check_topics_only && inputs.adventure_capture_run == ''
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.review_capture_run != '' && !inputs.review_preview && !inputs.adventure_preview && !inputs.puzzle_episode && !inputs.check_topics_only && !inputs.gameplay_episode && inputs.adventure_capture_run == ''
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -383,7 +455,7 @@ jobs:
           python youtube-bot/publish_review_preview.py "$RUNNER_TEMP/saved-review" "$CAPTURE_RUN" "$PUBLISH_AT"
 
   publish-verified-stk:
-    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.adventure_capture_run == '45866506191' && !inputs.puzzle_episode && !inputs.adventure_preview && !inputs.review_preview && !inputs.review_capture_run && !inputs.check_topics_only
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.adventure_capture_run == '45866506191' && !inputs.puzzle_episode && !inputs.adventure_preview && !inputs.review_preview && !inputs.review_capture_run && !inputs.check_topics_only && !inputs.gameplay_episode
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -421,7 +493,7 @@ jobs:
           python youtube-bot/publish_verified_stk.py "$RUNNER_TEMP/stk-verified" "45866506191"
 
   publish-verified-maze:
-    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.adventure_capture_run == '45884136453' && !inputs.puzzle_episode && !inputs.adventure_preview && !inputs.review_preview && !inputs.review_capture_run && !inputs.check_topics_only
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.adventure_capture_run == '45884136453' && !inputs.puzzle_episode && !inputs.adventure_preview && !inputs.review_preview && !inputs.review_capture_run && !inputs.check_topics_only && !inputs.gameplay_episode
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:

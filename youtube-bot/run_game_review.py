@@ -8,13 +8,13 @@ import os
 import re
 import sys
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
 from game_reviews import generate_game_review, generate_long_narration, youtube_description, ensure_editorial_quality, make_review_title, occasionally_ask_viewers
 from renderer import render_long_review, render_short
-from schedule_policy import manual_publish_time, next_publish_slot, resolve_manual_after_render, CHANNEL_TZ
+from schedule_policy import manual_publish_time, next_publish_slot, resolve_manual_after_render, CHANNEL_TZ, served_slot, slot_format, CRON_SLOTS, reserve_slot_before_render, settle_slot_after_render
 from steam_catalog import download_screenshots, load_steam_games
 from review_slot_state import QueueStateUnknown, UncertainSlot
 
@@ -58,7 +58,30 @@ def run(output: Path, *, video_format: str = "short", preview: bool = False) -> 
     if video_format not in {"short", "long"}:
         raise ValueError("video_format must be short or long")
     manual_time = os.getenv("MANUAL_PUBLISH_AT", "").strip()
-    requested = manual_publish_time(manual_time) if manual_time else None  # Validate before rendering.
+    scheduled_event = not preview and os.getenv("GITHUB_EVENT_NAME") == "schedule"
+    if scheduled_event:
+        cron = os.getenv("REVIEW_SCHEDULE", "")
+        if cron not in CRON_SLOTS or slot_format(CRON_SLOTS[cron][1]) != video_format:
+            raise ValueError("Scheduled format does not match its trusted cron slot")
+        requested = served_slot(cron)
+        if requested < datetime.now(timezone.utc) + timedelta(minutes=45):
+            raise ValueError("Scheduled slot is too close or has passed; refusing to shift or upload")
+    else:
+        requested = manual_publish_time(manual_time) if manual_time and not preview else None
+    reserved = None
+    if not preview:
+        from publish_to_supabase import read_queue
+        from review_slot_state import assess, booked_slots
+        try:
+            jobs = read_queue()
+        except Exception as exc:
+            raise QueueStateUnknown("Could not read publication queue; no review was rendered or uploaded.") from exc
+        reserved = requested or reserve_slot_before_render(video_format, occupied=booked_slots(jobs))
+        missing, _ = assess([reserved], jobs)
+        if not missing:
+            if requested is not None:
+                raise OccupiedReviewSlot("Requested publication slot already has a video; no review was rendered or uploaded.")
+            raise RuntimeError("Automatic publication slot already has a nearby scheduled video; no review was rendered or uploaded.")
     history_path = DATA_DIR / "recent-games.json"
     previous = recent_games(history_path)
     if not preview and os.getenv('REQUIRE_SHARED_TOPIC_HISTORY') == 'true':
@@ -87,7 +110,7 @@ def run(output: Path, *, video_format: str = "short", preview: bool = False) -> 
     else:
         review["format"] = "game-review"
         rendered = render_short(review, output, workdir)
-        title = review["title"][:100]
+        title = make_review_title(review["game_title"])
     # Selection memory is updated only by the publisher after confirmed upload.
     # Slow rendering may consume the lead time. Preserve the chosen slot if it
     # still works; otherwise explicitly report a safe one-off delay. Never
@@ -97,11 +120,21 @@ def run(output: Path, *, video_format: str = "short", preview: bool = False) -> 
         scheduled = None
     elif requested is not None:
         scheduled, adjusted = resolve_manual_after_render(requested)
+        if adjusted and scheduled_event:
+            raise ValueError("Scheduled slot became too close during rendering; refusing to shift or upload")
         if adjusted:
             print(f"Requested Moscow time {manual_time} became too close during rendering; "
                   f"rescheduled once to {scheduled.astimezone(CHANNEL_TZ):%Y-%m-%d %H:%M} Moscow.", file=sys.stderr)
     else:
-        scheduled = next_publish_slot(video_format=video_format)
+        scheduled, adjusted = settle_slot_after_render(reserved, video_format)
+    if not preview:
+        try:
+            jobs = read_queue()
+        except Exception as exc:
+            raise QueueStateUnknown("Could not recheck publication queue; no upload was started.") from exc
+        missing, _ = assess([scheduled], jobs)
+        if not missing:
+            raise OccupiedReviewSlot("Final publication slot already has a video; no upload was started.")
     source_description = youtube_description(review)
     description = (
         source_description

@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import { compare } from '../tools/promotion-gate.mjs';
+const row = (id, answer) => ({ id, instruction: `question ${id}`, mustContain: ['yes'], adapter: answer });
+const before = {results: [row('old', 'yes'), row('new', 'no')]};
+assert.equal(compare(before, {results: [row('old', 'yes'), row('new', 'yes')]}).publish, true);
+const swapped = compare(before, {results: [row('old', 'no'), row('new', 'yes')]});
+assert.equal(swapped.before, swapped.after);
+assert.equal(swapped.publish, false);
+assert.deepEqual(swapped.regressions, ['old']);
+assert.throws(() => compare(before, {results: [row('old', 'yes')]}));
+assert.throws(() => compare(before, {results: [row('old', 'yes'), row('old', 'yes')]}));
+assert.throws(() => compare(before, {results: [{...row('old', 'yes'), instruction: 'different'}, row('new', 'yes')]}));
+assert.throws(() => compare(before, {results: [{...row('old', 'yes'), adapter: null}, row('new', 'yes')]}));
+assert.throws(() => compare(before, {results: [{...row('old', 'yes'), mustContain: []}, row('new', 'yes')]}));
+assert.throws(() => compare(before, {results: [{...row('old', 'yes'), mustFormat: 'unknown'}, row('new', 'yes')]}));
+console.log('Adapter promotion gate: per-item regression and fail-closed checks passed');

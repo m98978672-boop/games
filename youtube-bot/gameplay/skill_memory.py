@@ -51,6 +51,7 @@ class SkillMemory:
         self.max_entries = max_entries
         self.min_confidence = min_confidence
         self._rows: dict[tuple[str, str], list[int]] = {}
+        self.capacity_rejections = 0
         # Hot cache of the last lookups: with a disk database every recall() would
         # be a query, and the reflex loop does one per frame. Bounded on purpose.
         self._hot: dict[str, str | None] = {}
@@ -60,6 +61,7 @@ class SkillMemory:
         # One connection *per thread*: sqlite3 forbids sharing a connection across
         # threads, and the real-time loop calls the agent from a worker thread.
         self._conns: dict[int, sqlite3.Connection] = {}
+        self._db_versions: dict[int, int] = {}
         if self.path is not None:
             self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
             with self._connect() as db:
@@ -81,6 +83,7 @@ class SkillMemory:
             conn.execute("PRAGMA journal_mode=WAL")
             conn.execute("PRAGMA synchronous=NORMAL")
             self._conns[key] = conn
+            self._db_versions[key] = conn.execute("PRAGMA data_version").fetchone()[0]
         return conn
 
     def close(self) -> None:
@@ -91,9 +94,11 @@ class SkillMemory:
             except sqlite3.Error:
                 pass
         self._conns.clear()
+        self._db_versions.clear()
+        self._hot.clear()
 
     # -- writes -----------------------------------------------------------
-    def record(self, signature: str, intent: str, changed: bool) -> None:
+    def record(self, signature: str, intent: str, changed: bool) -> bool:
         intent = (intent or "").strip().upper()
         if not signature_pattern.fullmatch(signature or ""):
             raise ValueError("invalid screen signature")
@@ -103,34 +108,35 @@ class SkillMemory:
             raise ValueError("changed must be boolean")
         self._hot.pop(signature, None)
         if self.path is None:
-            hits, misses = self._rows.setdefault((signature, intent), [0, 0])
-            if changed:
-                hits += 1
-            else:
-                misses += 1
-            self._rows[(signature, intent)] = [hits, misses]
-            self._trim()
-            return
-        with self._connect() as db:
+            key = (signature, intent)
+            if key not in self._rows and len(self._rows) >= self.max_entries:
+                self.capacity_rejections += 1
+                return False
+            hits, misses = self._rows.setdefault(key, [0, 0])
+            self._rows[key] = [hits + int(changed), misses + int(not changed)]
+            return True
+        db = self._connect()
+        db.execute("BEGIN IMMEDIATE")
+        try:
+            present = db.execute("SELECT 1 FROM skills WHERE signature=? AND intent=?",
+                                 (signature, intent)).fetchone() is not None
+            if not present and db.execute("SELECT COUNT(*) FROM skills").fetchone()[0] >= self.max_entries:
+                db.execute("COMMIT")
+                self.capacity_rejections += 1
+                return False
             column = "hits" if changed else "misses"
             db.execute(
                 "INSERT INTO skills (signature, intent, hits, misses, last_seen) VALUES (?,?,?,?, strftime('%s','now'))"
                 f" ON CONFLICT(signature, intent) DO UPDATE SET {column} = {column} + 1,"
                 " last_seen = strftime('%s','now')",
                 (signature, intent, 1 if changed else 0, 0 if changed else 1))
-            count = db.execute("SELECT COUNT(*) FROM skills").fetchone()[0]
-            if count > self.max_entries:
-                db.execute("DELETE FROM skills WHERE rowid IN ("
-                           " SELECT rowid FROM skills ORDER BY last_seen ASC, hits ASC LIMIT ?)",
-                           (count - self.max_entries,))
+            db.execute("COMMIT")
+        except BaseException:
+            db.execute("ROLLBACK")
+            raise
+        return True
 
     # -- reads ------------------------------------------------------------
-    def _trim(self) -> None:
-        """Keep the in-memory table bounded the same way SQLite is."""
-        while len(self._rows) > self.max_entries:
-            weakest = min(self._rows, key=lambda k: (self._rows[k][0], sum(self._rows[k])))
-            del self._rows[weakest]
-
     def best(self, signature: str, *, min_confidence: float | None = None) -> Skill | None:
         """Highest-confidence intent for a screen (single indexed query)."""
         if self.path is None:
@@ -147,6 +153,15 @@ class SkillMemory:
         return max(ranked, key=lambda s: (s.confidence, s.hits))
 
     def recall(self, signature: str) -> str | None:
+        if self.path is not None:
+            conn = self._connect()
+            thread = threading.get_ident()
+            version = conn.execute("PRAGMA data_version").fetchone()[0]
+            if version != self._db_versions[thread]:
+                # Another connection changed the DB: cached misses and hits may
+                # now be stale, even when this process did not write anything.
+                self._hot.clear()
+                self._db_versions[thread] = version
         if signature in self._hot:  # reads are atomic enough for a dict cache
             return self._hot[signature]
         best = self.best(signature)
@@ -158,31 +173,73 @@ class SkillMemory:
 
     # -- file transfer ---------------------------------------------------
     def load_json(self, source: Path | str) -> int:
-        """Merge a JSON snapshot produced by ``export``; returns rows merged."""
+        """Conservatively merge a snapshot, without replaying or evicting skills.
+
+        Counters are cumulative, so importing the same snapshot again must not
+        multiply observations. For each counter retain the larger value. This
+        deliberately does not sum independent replicas: without event IDs we
+        cannot distinguish genuinely new observations from overlapping backups.
+        Existing skills are never evicted to make room for imported ones.
+        """
         try:
-            payload = json.loads(Path(source).read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+            path = Path(source)
+            if path.stat().st_size > 4_000_000:
+                return 0
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError, UnicodeError):
             return 0
-        if not isinstance(payload, dict) or payload.get("version") != 1:
+        if (not isinstance(payload, dict) or payload.get("version") != 1
+                or not isinstance(payload.get("skills"), list)
+                or len(payload["skills"]) > MAX_ENTRIES):
             return 0
-        merged = 0
-        for row in payload.get("skills") or []:
+        valid = []
+        for row in payload["skills"]:
             if not isinstance(row, dict):
                 continue
             signature, intent = row.get("signature"), row.get("intent")
             hits, misses = row.get("hits"), row.get("misses")
-            if (not isinstance(signature, str) or not isinstance(intent, str)
+            if (not isinstance(signature, str) or not signature_pattern.fullmatch(signature)
+                    or not isinstance(intent, str) or intent != intent.strip().upper()
+                    or not intent or len(intent) > 32 or not intent.isalnum()
                     or type(hits) is not int or type(misses) is not int
-                    or hits < 0 or misses < 0 or hits + misses == 0):
+                    or not 0 <= hits <= 1_000_000 or not 0 <= misses <= 1_000_000
+                    or hits + misses == 0):
                 continue
-            try:
-                for _ in range(min(hits, 100)):
-                    self.record(signature, intent, True)
-                for _ in range(min(misses, 100)):
-                    self.record(signature, intent, False)
-            except ValueError:
-                continue
-            merged += 1
+            valid.append((signature, intent, hits, misses))
+        if self.path is None:
+            merged = 0
+            for signature, intent, hits, misses in valid:
+                key = (signature, intent)
+                if key not in self._rows and len(self._rows) >= self.max_entries:
+                    continue
+                current = self._rows.get(key, [0, 0])
+                self._rows[key] = [max(current[0], hits), max(current[1], misses)]
+                self._hot.pop(signature, None)
+                merged += 1
+            return merged
+        db = self._connect()
+        merged = 0
+        db.execute("BEGIN IMMEDIATE")
+        try:
+            count = db.execute("SELECT COUNT(*) FROM skills").fetchone()[0]
+            for signature, intent, hits, misses in valid:
+                present = db.execute("SELECT 1 FROM skills WHERE signature=? AND intent=?",
+                                     (signature, intent)).fetchone() is not None
+                if not present and count >= self.max_entries:
+                    continue
+                db.execute(
+                    "INSERT INTO skills (signature,intent,hits,misses,last_seen) VALUES (?,?,?,?,strftime('%s','now')) "
+                    "ON CONFLICT(signature,intent) DO UPDATE SET "
+                    "hits=max(skills.hits,excluded.hits), misses=max(skills.misses,excluded.misses), "
+                    "last_seen=strftime('%s','now')", (signature, intent, hits, misses))
+                if not present:
+                    count += 1
+                merged += 1
+            db.execute("COMMIT")
+        except BaseException:
+            db.execute("ROLLBACK")
+            raise
+        self._hot.clear()
         return merged
 
     def forget(self, signature: str | None = None) -> int:

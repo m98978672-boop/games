@@ -14,6 +14,23 @@ import publish_to_supabase as publisher
 
 
 class PublisherNetworkTests(unittest.TestCase):
+    def test_topic_history_uses_dedicated_read_only_endpoint(self):
+        class Response:
+            def __enter__(self): return self
+            def __exit__(self, *_): pass
+            def read(self): return b'{"version":1,"game_ids":["123"]}'
+        with patch.object(publisher, 'github_oidc_token', return_value='oidc'), \
+             patch.object(publisher, '_safe_urlopen', return_value=Response()) as opener:
+            self.assertEqual(publisher._supabase_post('/autopilot/topic-history', {}),
+                             {'version': 1, 'game_ids': ['123']})
+        request = opener.call_args.args[0]
+        self.assertEqual(request.full_url, 'https://cuhfnzgytndyntpbnbda.supabase.co/functions/v1/youtube-topic-history')
+        self.assertEqual(request.get_method(), 'POST')
+        with patch.object(publisher, '_safe_urlopen') as opener:
+            with self.assertRaises(publisher.PublishError):
+                publisher._supabase_post('/autopilot/unknown', {})
+            opener.assert_not_called()
+
     def test_diagnostic_annotation_does_not_echo_untrusted_secrets(self):
         for message, category in (("Untrusted GitHub identity claims: workflow_ref secret123", "identity"),
                                   ("YouTube accepted video secret123, but confirmation failed", "ambiguous-upload"),
@@ -286,7 +303,7 @@ class PublisherNetworkTests(unittest.TestCase):
                 publisher.publish(result)
             # Four Short slots a day: a conflict moves to 13:00 Moscow, not to
             # tomorrow. Only one upload is ever started.
-            self.assertEqual([r['publish_at'] for r in requests], ['2026-12-01T07:00:00Z', '2026-12-01T10:00:00Z'])
+            self.assertEqual([r['publish_at'] for r in requests], ['2026-12-01T07:00:00Z', '2026-12-01T09:00:00Z'])
             self.assertEqual(requests[0]['job_id'], requests[1]['job_id'])
             self.assertEqual(start.call_count, 1)
 

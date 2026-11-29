@@ -24,6 +24,4 @@ def learn_choices(memory, transitions, *, outcome):
         if before != after:
             route.setdefault(before, choice)
         expected = before
-    for key, choice in route.items():
-        memory.record(key, choice, True)
-    return len(route)
+    return sum(bool(memory.record(key, choice, True)) for key, choice in route.items())

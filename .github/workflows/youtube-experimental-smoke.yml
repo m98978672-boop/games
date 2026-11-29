@@ -19,12 +19,26 @@ on:
       - 'youtube-bot/tests/smoke_*.py'
       - '.github/workflows/youtube-experimental-smoke.yml'
   workflow_dispatch:
+    inputs:
+      inspect_capture:
+        description: "Inspect an existing private Warzone recording only"
+        type: boolean
+        default: false
+      create_teaser:
+        description: "Create a private voiced teaser from the inspected Warzone capture (no upload)"
+        type: boolean
+        default: false
+      test_audio:
+        description: "Test Warzone desktop game audio privately"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   gameplay-capture:
+    if: ${{ github.event_name != 'workflow_dispatch' || github.ref != 'refs/heads/arena/5da71980-games' }}
     # Never expose upload credentials to downloaded game code. This is a private
     # short technical recording test, not a publication or rights approval.
     runs-on: ubuntu-latest
@@ -60,6 +74,7 @@ jobs:
         run: python youtube-bot/tests/smoke_browser_bridge.py
 
   review-video:
+    if: ${{ github.event_name != 'workflow_dispatch' || github.ref != 'refs/heads/arena/5da71980-games' }}
     # Synthetic source material; no channel credentials or publishing.
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -91,6 +106,7 @@ jobs:
           exit "$result"
 
   qwen-long-script:
+    if: ${{ github.event_name != 'workflow_dispatch' || github.ref != 'refs/heads/arena/5da71980-games' }}
     # Synthetic source data, no YouTube upload and no secrets.
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -122,6 +138,7 @@ jobs:
           exit "$result"
 
   qwen-gameplay:
+    if: ${{ github.event_name != 'workflow_dispatch' || github.ref != 'refs/heads/arena/5da71980-games' }}
     # No OAuth, upload or untrusted game downloads; the model controls a test game.
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -174,6 +191,7 @@ jobs:
           exit "$result"
 
   private-review-repair:
+    if: ${{ github.event_name != 'workflow_dispatch' || github.ref != 'refs/heads/arena/5da71980-games' }}
     # Real Steam and Qwen, synthetic failed plans; no publishing credentials.
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -208,14 +226,281 @@ jobs:
 
   voxel-survival-one-off:
     # One explicitly requested test; independent game, not official Minecraft.
-    if: ${{ github.event_name == 'workflow_dispatch' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/arena/5da71980-games' }}
     permissions:
       contents: read
     uses: ./.github/workflows/voxel-survival-experiment.yml
 
   finite-adventure-one-off:
     # Private, bounded, finite game; never uploads or pads a short session.
-    if: ${{ github.event_name == 'workflow_dispatch' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/arena/5da71980-games' }}
     permissions:
       contents: read
     uses: ./.github/workflows/adventure-experiment.yml
+
+  warzone-private-probe:
+    # This branch-only dispatch runs the untrusted game in a networkless container.
+    # It produces a private diagnostic capture, never a review or an upload.
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/arena/5da71980-games' && !inputs.inspect_capture && !inputs.create_teaser && !inputs.test_audio }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - name: Install model dependencies
+        run: pip install -r youtube-bot/requirements-autopilot.txt "torchvision>=0.20,<1.0" "transformers==5.5.4" "peft==0.19.1" "accelerate==1.13.0"
+      - name: Fetch and validate the pinned Kvenya adapter
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/kvenya-release"
+          gh release download frontline-qwen-home --pattern adapter.tar.gz --dir "$RUNNER_TEMP/kvenya-release"
+          python youtube-bot/prepare_kvenya_adapter.py "$RUNNER_TEMP/kvenya-release/adapter.tar.gz" "$RUNNER_TEMP/kvenya-adapter"
+      - name: Test action validation
+        run: python -m unittest youtube-bot/tests/test_strategy_desktop.py youtube-bot/tests/test_strategy_qwen.py youtube-bot/tests/test_warzone_menu_ocr.py youtube-bot/tests/test_warzone_visual_feedback.py youtube-bot/tests/test_warzone_voice_draft.py youtube-bot/tests/test_warzone_frame_notice.py youtube-bot/tests/test_warzone_retry.py youtube-bot/tests/test_warzone_attempt_memory.py youtube-bot/tests/test_warzone_restore_memory.py
+      - name: Install capture inspector
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg tesseract-ocr
+      - name: Build isolated Warzone desktop
+        run: docker build -f youtube-bot/warzone_probe/Dockerfile -t kvenya-warzone-private:1 youtube-bot
+      - name: Restore bounded private attempt memory
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/warzone-memory
+          key: warzone-attempt-memory-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            warzone-attempt-memory-v1-
+      - name: Restore attempt memory from artifact if cache was evicted
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python youtube-bot/warzone_probe/restore_memory.py "$RUNNER_TEMP/warzone-memory/attempts.json"
+      - name: Capture a bounded private Kvenya session
+        env:
+          OMP_NUM_THREADS: '2'
+          MKL_NUM_THREADS: '2'
+          QWEN_GAME_ADAPTER_PATH: ${{ runner.temp }}/kvenya-adapter
+          WARZONE_MEMORY_PATH: ${{ runner.temp }}/warzone-memory/attempts.json
+        run: python -u youtube-bot/warzone_probe/retry_session.py "$RUNNER_TEMP/warzone-private"
+      - name: Save bounded private attempt memory
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/warzone-memory
+          key: warzone-attempt-memory-v1-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Back up attempt memory
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: warzone-attempt-memory-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/warzone-memory/attempts.json
+          if-no-files-found: ignore
+          retention-days: 90
+      - name: Emit bounded private diagnostic thumbnails
+        if: always()
+        run: python youtube-bot/warzone_probe/frame_notice.py "$RUNNER_TEMP/warzone-private"
+      - name: Download Russian voice for a private action recap
+        run: |
+          base=https://huggingface.co/rhasspy/piper-voices/resolve/main/ru/ru_RU/irina/medium/ru_RU-irina-medium.onnx
+          curl --fail --location --retry 4 --max-time 180 "$base" -o "$RUNNER_TEMP/voice.onnx"
+          curl --fail --location --retry 4 --max-time 180 "$base.json" -o "$RUNNER_TEMP/voice.onnx.json"
+      - name: Prepare private action voice draft (not a publishable review)
+        env:
+          PIPER_MODEL_PATH: ${{ runner.temp }}/voice.onnx
+        run: python youtube-bot/warzone_probe/voice_draft.py "$RUNNER_TEMP/warzone-private"
+      - name: Inspect captured file and action trace
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/warzone-private/capture.mp4" ]; then
+            python youtube-bot/warzone_probe/inspect_capture.py "$RUNNER_TEMP/warzone-private"
+          fi
+      - name: Save private diagnostic material, including failures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: warzone-private-${{ github.run_id }}
+          path: ${{ runner.temp }}/warzone-private/
+          if-no-files-found: warn
+          # Keep the paired action evidence available for later review.
+          retention-days: 14
+      - name: Save the previous stalled attempt if present
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: warzone-previous-attempt-${{ github.run_id }}
+          path: ${{ runner.temp }}/warzone-private-attempt-01/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  inspect-existing-warzone:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/arena/5da71980-games' && inputs.inspect_capture && !inputs.create_teaser && !inputs.test_audio
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - run: python -m pip install 'Pillow>=10.4,<13.0'
+      - name: Verify private teaser editor on synthetic media
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          python youtube-bot/tests/smoke_warzone_promo.py
+      - name: Fetch the existing private capture only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run download 46272403293 --name warzone-private-46272403293 --dir "$RUNNER_TEMP/private-capture"
+      - name: Inspect action trace and mission screenshots
+        run: |
+          PYTHONPATH=youtube-bot python - <<'PYCODE'
+          import json, os
+          from pathlib import Path
+          from warzone_probe.frame_notice import encode_thumbnail
+          folder = Path(os.environ['RUNNER_TEMP']) / 'private-capture'
+          trace = json.loads((folder / 'trace.json').read_text())
+          for item in trace['actions']:
+              payload = {key: item.get(key) for key in ('step', 'elapsed_seconds', 'action', 'command', 'model_observation', 'frame_feedback')}
+              print('::notice::TRACE ' + json.dumps(payload, ensure_ascii=True))
+          for name in ('frame-08.png', 'frame-16.png', 'frame-24.png'):
+              data = encode_thumbnail(folder / name, limit=16000)
+              for i in range(0, len(data), 2000):
+                  print(f'::notice::{name}:{i//2000:03d}:{data[i:i+2000]}')
+          PYCODE
+      - name: Diagnose menu OCR on the captured frames
+        run: |
+          sudo apt-get update && sudo apt-get install -y tesseract-ocr
+          PYTHONPATH=youtube-bot python - <<'PYCODE'
+          import os
+          from pathlib import Path
+          from warzone_menu_ocr import scan_menu
+          folder = Path(os.environ['RUNNER_TEMP']) / 'private-capture'
+          for name in ('notice-after.png', 'final-frame.png'):
+              found = scan_menu((folder / name).read_bytes())
+              print(f'::notice::Menu OCR {name}: {found}')
+          PYCODE
+      - name: Compare OCR preprocessing on the captured menu
+        run: python youtube-bot/warzone_probe/test_ocr_variants.py "$RUNNER_TEMP/private-capture/notice-after.png"
+      - name: Compare OCR on the stalled submenu
+        run: python youtube-bot/warzone_probe/test_ocr_variants.py "$RUNNER_TEMP/private-capture/final-frame.png"
+      - name: Show the warning before dismissal
+        env:
+          FRAME_NAME: notice-before.png
+        run: |
+          PYTHONPATH=youtube-bot python - <<'PYCODE'
+          import os
+          from pathlib import Path
+          from warzone_probe.frame_notice import encode_thumbnail
+          path = Path(os.environ['RUNNER_TEMP']) / 'private-capture' / os.environ['FRAME_NAME']
+          data = encode_thumbnail(path, limit=16000)
+          for i in range(0, len(data), 2000):
+              print(f'::notice::{path.name}:{i//2000:03d}:{data[i:i+2000]}')
+          PYCODE
+      - name: Show the screen after dismissal
+        env:
+          FRAME_NAME: notice-after.png
+        run: |
+          PYTHONPATH=youtube-bot python - <<'PYCODE'
+          import os
+          from pathlib import Path
+          from warzone_probe.frame_notice import encode_thumbnail
+          path = Path(os.environ['RUNNER_TEMP']) / 'private-capture' / os.environ['FRAME_NAME']
+          data = encode_thumbnail(path, limit=16000)
+          for i in range(0, len(data), 2000):
+              print(f'::notice::{path.name}:{i//2000:03d}:{data[i:i+2000]}')
+          PYCODE
+      - name: Show the final screen
+        env:
+          FRAME_NAME: final-frame.png
+        run: |
+          PYTHONPATH=youtube-bot python - <<'PYCODE'
+          import os
+          from pathlib import Path
+          from warzone_probe.frame_notice import encode_thumbnail
+          path = Path(os.environ['RUNNER_TEMP']) / 'private-capture' / os.environ['FRAME_NAME']
+          data = encode_thumbnail(path, limit=16000)
+          for i in range(0, len(data), 2000):
+              print(f'::notice::{path.name}:{i//2000:03d}:{data[i:i+2000]}')
+          PYCODE
+
+  zuza-private-teaser:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/arena/5da71980-games' && inputs.create_teaser && !inputs.inspect_capture && !inputs.test_audio
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - name: Install editor and Russian speech engine
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core
+          pip install 'Pillow>=10.4,<13.0' 'piper-tts==1.3.0'
+      - name: Fetch already-inspected private capture
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download 46251728171 --name warzone-private-46251728171 --dir "$RUNNER_TEMP/source"
+      - name: Fetch Russian voice
+        run: |
+          base=https://huggingface.co/rhasspy/piper-voices/resolve/main/ru/ru_RU/irina/medium/ru_RU-irina-medium.onnx
+          curl --fail --location --retry 4 --max-time 180 "$base" -o "$RUNNER_TEMP/voice.onnx"
+          curl --fail --location --retry 4 --max-time 180 "$base.json" -o "$RUNNER_TEMP/voice.onnx.json"
+      - name: Render voiced vertical teaser without publishing
+        env:
+          PIPER_MODEL_PATH: ${{ runner.temp }}/voice.onnx
+        run: python youtube-bot/warzone_probe/make_teaser.py "$RUNNER_TEMP/source" "$RUNNER_TEMP/zuza-teaser"
+      - name: Save private teaser
+        uses: actions/upload-artifact@v4
+        with:
+          name: zuza-warzone-teaser-${{ github.run_id }}
+          path: ${{ runner.temp }}/zuza-teaser/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Inspect a frame of the finished teaser
+        run: |
+          ffmpeg -v error -ss 10 -i "$RUNNER_TEMP/zuza-teaser/teaser.mp4" -frames:v 1 "$RUNNER_TEMP/teaser-frame.png"
+          PYTHONPATH=youtube-bot python - <<'PYCODE'
+          import os
+          from pathlib import Path
+          from warzone_probe.frame_notice import encode_thumbnail
+          path = Path(os.environ['RUNNER_TEMP']) / 'teaser-frame.png'
+          data = encode_thumbnail(path, limit=16000)
+          for i in range(0, len(data), 2000):
+              print(f'::notice::teaser-frame:{i//2000:03d}:{data[i:i+2000]}')
+          PYCODE
+
+  warzone-audio-test:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/arena/5da71980-games' && inputs.test_audio && !inputs.inspect_capture && !inputs.create_teaser
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install isolated desktop and audio tools
+        run: sudo apt-get update && sudo apt-get install -y warzone2100 xvfb pulseaudio pulseaudio-utils ffmpeg
+      - name: Capture and measure game audio privately
+        run: bash youtube-bot/warzone_probe/audio_smoke.sh
+      - name: Save private audio diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: warzone-audio-private-${{ github.run_id }}
+          path: ${{ runner.temp }}/warzone-audio/
+          if-no-files-found: warn
+          retention-days: 3
