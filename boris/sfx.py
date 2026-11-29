@@ -370,6 +370,7 @@ if __name__ == "__main__":
         "meow":       lambda: meow(.88),
         "meow_long":  lambda: meow(1.45, f0=640., f1=360., f2=470., nasal=.7, vib=5.4, vibd=.05, breath=.24),
         "mew":        lambda: meow(.34, f0=880., f1=700., f2=980., nasal=.3, vib=9., vibd=.06, breath=.1),
+        "mew_q":      lambda: meow(.30, f0=1150., f1=900., f2=1250., nasal=.35, vib=10., vibd=.06, breath=.12),
         "meow_happy": lambda: meow(1.0, f0=520., f1=470., f2=760., nasal=.45, vib=6.8, vibd=.055),
         "purr":       lambda: purr(4.0),
         "purr_soft":  lambda: purr(3.2, f=24., depth=.85, peak=.6),
