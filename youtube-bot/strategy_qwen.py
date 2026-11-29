@@ -143,7 +143,9 @@ class StrategyQwen:
             # a latency experiment, not proof that a command succeeded.
             cells = tuple(c for c in CELLS if c[0] in 'BCDE')
             options = (tuple(prefix + cell for prefix in ('SELECT', 'MOVE') for cell in cells)
-                       + tuple('UI' + cell for cell in CELLS)
+                       # The standard mission panels are on the left and bottom.
+                       # Do not mislabel terrain in the centre as a UI button.
+                       + tuple('UI' + cell for cell in CELLS if cell[1] == 'A' or cell[0] in 'EF')
                        + ('SELECTALL', 'WAIT', 'UP', 'DOWN', 'LEFT', 'RIGHT', 'SPACE',
                           'FACTORY', 'RESEARCH', 'BUILD', 'TRUCKS'))
             # Prevent alternating SELECTALL / SELECT_cell loops and repeated
