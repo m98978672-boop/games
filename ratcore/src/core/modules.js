@@ -6,6 +6,9 @@ export const CORE_BRANCHES = Object.freeze([
 
 export const STANDARD_MODULES = Object.freeze([
   'anim', 'phys', 'nav', 'env', 'fx', 'ai', 'sim', 'audio', 'hear', 'test',
+  // Запасные пути: каскад отката, автосейв, понятные ошибки.
+  // Включён по умолчанию: цена — 0 Б, когда не используется (RC-108).
+  'resilience',
 ]);
 
 export const OPTIONAL_PACKS = Object.freeze({
@@ -31,7 +34,7 @@ export const PRESETS = Object.freeze({
   'rpg-3d': Object.freeze({ modules: ['anim', 'phys', 'nav', 'env', 'sim', 'audio'], packs: ['pack:narrative'] }),
   'shooter-fps': Object.freeze({ modules: ['anim', 'phys', 'nav', 'fx', 'ai', 'audio', 'hear'], packs: [] }),
   'citybuilder': Object.freeze({ modules: ['nav', 'env', 'sim', 'audio'], packs: [] }),
-  'survival': Object.freeze({ modules: ['anim', 'phys', 'nav', 'env', 'fx', 'ai', 'sim', 'audio', 'hear'], packs: [] }),
+  'survival': Object.freeze({ modules: ['anim', 'phys', 'nav', 'env', 'fx', 'ai', 'sim', 'audio', 'hear', 'resilience'], packs: [] }),
   'multiplayer-sandbox': Object.freeze({ modules: ['phys', 'nav', 'fx', 'audio'], packs: ['pack:multiplayer', 'pack:mods'] }),
   'ai-dev-full': Object.freeze({ modules: [...STANDARD_MODULES], packs: Object.keys(OPTIONAL_PACKS) }),
 });
