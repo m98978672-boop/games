@@ -69,19 +69,20 @@ display:flex;align-items:center;justify-content:center}
 <thead><tr><th>Пункт</th><th>Метка</th><th>Почему именно так</th><th>Цена</th></tr></thead>
 <tbody>
 <tr>
-  <td class="item">Сглаженные нормали<span class="fact">сейчас всегда <code>computeFlatNormals()</code></span></td>
+  <td class="item">Сглаженные нормали<span class="fact">сделано: <code>computeSmoothNormals()</code></span></td>
   <td><span class="chip good">🟢 Идеально</span></td>
-  <td class="why">Одна функция в <code>mesh-builder.js</code>, влияет на <b>все</b> модели сразу.
-  Сфера перестаёт быть гранёной — самый заметный эффект на скриншоте за минимум кода.
-  Ничего не ломает: старый режим остаётся флагом.</td>
-  <td class="cost">1 файл, ~50 строк<br>риск низкий</td>
+  <td class="why">Сглаживание с порогом 60° и склейкой вершин по позиции: шов сферы и цилиндра
+  исчез, рёбра куба остались жёсткими. У сферы все 153 нормали смотрят наружу,
+  вырожденных треугольников на полюсах — 0 (было 32). Старый режим — флаг <code>smooth: false</code>.</td>
+  <td class="cost">сделано<br><code>mesh-builder.js</code></td>
 </tr>
 <tr>
-  <td class="item">Автоматические UV<span class="fact">сейчас UV — нули в <code>finalizeGeometry()</code></span></td>
+  <td class="item">Автоматические UV<span class="fact">сделано: box-проекция + режимы spherical / cylindrical</span></td>
   <td><span class="chip good">🟢 Идеально</span></td>
-  <td class="why">Без UV текстуры физически не могут лечь на модель, работает только заливка цветом.
-  Проекции (box / цилиндр / сфера) — школьная математика, зато сразу «оживляет» все поверхности.</td>
-  <td class="cost">1 файл, ~80 строк<br>риск низкий</td>
+  <td class="why">Раньше UV были нулями, и текстура физически не могла лечь на модель. Теперь
+  проекция по доминирующей оси нормали, приведённая к 0..1 с единым делителем по U и V
+  (квадратную текстуру не перекашивает). У плоскости — ровно <code>0,0 1,0 1,1 0,1</code>.</td>
+  <td class="cost">сделано<br><code>mesh-builder.js</code></td>
 </tr>
 <tr>
   <td class="item">Пресеты материалов<span class="fact">сейчас только цвет + 3 бита <code>matId</code></span></td>
@@ -345,8 +346,8 @@ display:flex;align-items:center;justify-content:center}
 
 <h2>Порядок, который я предлагаю</h2>
 <ol class="order">
-  <li><b>Сглаженные нормали + авто-UV + пресеты материалов</b> — вид моделей меняется сразу,
-  всё зелёное, откатывается флагом.</li>
+  <li><b>Сглаженные нормали + авто-UV</b> — сделано. Остались <b>пресеты материалов</b>:
+  вид моделей меняется сразу, всё зелёное, откатывается флагом.</li>
   <li><b>Каскад рендера + автосейв + тексты ошибок</b> — «мало запасных путей» закрыто
   дешево и без риска.</li>
   <li><b>Наставник по правилам + память напарника</b> — «мало помогаторов» закрыто
@@ -358,10 +359,18 @@ display:flex;align-items:center;justify-content:center}
   и покрыты тестами.</li>
 </ol>
 
+<div class="note">
+<b>Что из зелёного уже сделано.</b> Сглаженные нормали, авто-UV, скелет со скиннингом,
+служебный слой моста и подмена транспорта, наставник по правилам, каскад рендера,
+автосейв и понятные ошибки — в коде и под тестом (<code>ratcore/tests/stage6.mjs</code>).
+Проверено отдельно: 9/9 наборов тестов зелёные, бандл актуален
+(<code>52</code> модуля, <code>459 КБ</code>).
+</div>
+
 <p class="foot">Метки выставлены по коду в этом репозитории: <code>ratcore/src/assets/mesh-builder.js</code>
-(<code>computeFlatNormals</code>, 7 примитивов), <code>ratcore/tools-manifest.json</code>
-(91 инструмент, ветка <code>bridge</code> — 3), <code>ratcore/comms/bridges/</code> (пусто),
-<code>shared/engine-registry.json</code> (28 разделов). Ни одна оценка не взята из документации
+(<code>computeSmoothNormals</code>, 7 примитивов), <code>ratcore/tools-manifest.json</code>
+(127 инструментов, ветка <code>bridge</code> — 17), <code>ratcore/comms/bridges/</code> (пусто),
+<code>shared/engine-registry.json</code>. Ни одна оценка не взята из документации
 «как задумано» — только из того, что реально работает.</p>
 
 </div>

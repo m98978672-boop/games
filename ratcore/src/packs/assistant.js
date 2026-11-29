@@ -107,13 +107,21 @@ export class FastAssistant {
     slowBudgetMs = 12,     // сколько ждём внешнего советника, не больше
   } = {}) {
     this.rules = [];
-    this.memory = memory instanceof AssistantMemory ? memory : new AssistantMemory();
-    this.maxAdvicePerSec = Math.max(0.1, Number(maxAdvicePerSec) || 2);
+    // Проверка по устройству, а не по instanceof: модуль может быть собран
+    // в бандл или воркер, и тогда строгая проверка класса отбросила бы
+    // годную память (эта же ошибка уже была со скелетом).
+    const memoryOk = memory && typeof memory.remember === 'function'
+      && typeof memory.isDisliked === 'function' && typeof memory.effectiveness === 'function';
+    this.memory = memoryOk ? memory : new AssistantMemory();
+    // min 1 в секунду: 0 означал бы «без предела», но тогда троттлинг
+    // терял смысл. Хочешь тишины — не добавляй правил.
+    this.maxAdvicePerSec = Math.max(1, Number(maxAdvicePerSec) || 2);
     this.advisor = typeof advisor === 'function' ? advisor : null;
     this.cacheSize = Math.max(4, Number(cacheSize) | 0 || 64);
     this.cache = new Map();     // ситуация -> подсказка
     this.slowBudgetMs = Math.max(1, Number(slowBudgetMs) || 12);
     this.shownAt = [];
+    this.shownHistory = [];   // что реально показали и когда (для кулдаунов)
     this.time = 0;
     this.counters = { shown: 0, cached: 0, byModel: 0, byRules: 0, throttled: 0 };
     this.pending = null;        // незавершённая медленная подсказка
@@ -143,6 +151,9 @@ export class FastAssistant {
   // Основной вход. state — произвольный объект состояния игры.
   // Возвращает подсказку СРАЗУ (правила/память/кэш) либо ответ «пока ничего».
   advise(state = {}, { dt = 1 / 60 } = {}) {
+    // null и мусор — законный вход: помощник не должен ронять кадр
+    // из-за того, что игру вызвали до инициализации состояния.
+    const st = state && typeof state === 'object' ? state : {};
     this.time += Math.max(0, Number(dt) || 0);
     this.shownAt = this.shownAt.filter((t) => this.time - t < 1);
 
@@ -151,13 +162,16 @@ export class FastAssistant {
     for (const rule of this.rules) {
       let hit = false;
       try {
-        hit = Boolean(rule.when(state));
+        hit = Boolean(rule.when(st));
       } catch (err) {
         hit = false;   // правило не должно ронять игру
       }
       if (!hit) continue;
       if (this.memory.isDisliked(rule.id)) continue;
-      const last = this.memory.events.filter((e) => e.hintId === rule.id).pop();
+      // Кулдаун считаем только по реально показанным подсказкам этой
+      // ситуации: иначе при потолке частоты они блокируют друг друга
+      // навсегда (событие «показано» не пишется, а правило снова готово).
+      const last = this.shownHistory.filter((e) => e.situation === rule.situation).pop();
       if (last && this.time - last.time < rule.cooldownSec) continue;
       matched.push(rule);
     }
@@ -166,8 +180,12 @@ export class FastAssistant {
 
     if (matched.length) {
       const rule = matched[0];
-      const text = String(rule.text(state) || '').slice(0, 400);
-      if (!text) return this.empty('rules');
+      const text = String(rule.text(st) || '').slice(0, 400);
+      if (!text) {
+        // Правило сработало, но сказать нечего — не тратим кадр и
+        // не помечаем ситуацию как «показанную».
+        return this.empty('rules-empty');
+      }
       this.counters.byRules += 1;
       return this.deliver({
         id: rule.id, situation: rule.situation, level: rule.level,
@@ -176,7 +194,7 @@ export class FastAssistant {
     }
 
     // 2) Кэш: та же ситуация уже объяснялась моделью — отвечаем мгновенно
-    const situation = this.situationOf(state);
+    const situation = this.situationOf(st);
     if (situation && this.cache.has(situation)) {
       this.counters.cached += 1;
       return this.deliver({
@@ -244,6 +262,8 @@ export class FastAssistant {
       return this.empty('throttled');
     }
     this.shownAt.push(this.time);
+    this.shownHistory.push({ time: this.time, situation: hint.situation, hintId: hint.id });
+    if (this.shownHistory.length > 64) this.shownHistory.shift();
     this.counters.shown += 1;
     this.memory.remember({ time: this.time, hintId: hint.id, situation: hint.situation, source: hint.source });
     return { ...hint, time: round(this.time), throttled: false };

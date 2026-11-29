@@ -1,8 +1,9 @@
 # RatCore v1.0.0 — собственный 2D/3D-движок с инструментами ИИ и `ToolGuard`
 
-> **Статус:** **Релиз `v1.0.0` полностью реализован и протестирован** (**47 ES-модулей**, **0 внешних зависимостей**, **10/10 базовых веток ядра**, **10/10 стандартных жанровых модулей**, **14/14 опциональных пакетов по выбору `Zero-Cost Opt-In`**, **39 активных веток `RatCore.tools.*`**, **89 инструментов в `tools-manifest.json`**, **7/7 зелёных тестовых наборов в CI**, живая песочница с `RatStudio Dev-Overlay` и первая 3D-игра **«Стража Цитадели»**).  
+> **Статус:** **v2 готов и протестирован** (**51 ES-модуль**, **0 внешних зависимостей**, **10/10 базовых веток ядра**, **10/10 стандартных жанровых модулей**, **14/14 опциональных пакетов `Zero-Cost Opt-In`**, **40 активных веток `RatCore.tools.*`**, **127 инструментов в `tools-manifest.json`**, **9/9 зелёных тестовых наборов**, живая песочница с `RatStudio Dev-Overlay` и 3D-игра **«Стража Цитадели»**).  
+> **Что нового в v2:** скелеты прямо из мешей (`chain`/`biped`) со скиннингом, мост как канал с полезным и служебным трафиком, быстрый помощник с памятью, каскад запасных путей. Подробности — [`V2.md`](./V2.md).  
 > **Подключение ко всем разделам Games:** по решению владельца движок теперь используется **везде** — витрина, новости, мессенджер, портал разработчиков и каждая игра.
-> Для браузера модули собираются в один классический скрипт [`ratcore.bundle.js`](./ratcore.bundle.js) (`48` модулей, `node ratcore/tools/build-browser-bundle.mjs`), а единая точка входа — [`shared/engine.js`](../shared/engine.js) + [`shared/engine-bootstrap.js`](../shared/engine-bootstrap.js). Реестр разделов и обязательная проверка покрытия: [`shared/engine-registry.json`](../shared/engine-registry.json) и `node game-base/tests/engine.mjs`.
+> Для браузера модули собираются в один классический скрипт [`ratcore.bundle.js`](./ratcore.bundle.js) (`52` модуля, `node ratcore/tools/build-browser-bundle.mjs`), а единая точка входа — [`shared/engine.js`](../shared/engine.js) + [`shared/engine-bootstrap.js`](../shared/engine-bootstrap.js). Реестр разделов и обязательная проверка покрытия: [`shared/engine-registry.json`](../shared/engine-registry.json) и `node game-base/tests/engine.mjs`.
 > **Безопасность сохранена:** игры получают только собранный бандл и публичный API (`createEngine`, `createRng`, `createClock`, `tools.*`), внутренние модули `ratcore/src/**` напрямую не подключаются, `ToolGuard` не ослаблен.
 
 ---
@@ -44,7 +45,7 @@ const packed = engine.tools.save.exportWire2(); // ratcore-wire/2 + FastCDC + CR
 ### Запуск живых стендов и тестов
 
 ```bash
-# Запустить все 7 тестовых наборов RatCore v1.0.0
+# Запустить все 9 тестовых наборов RatCore v2
 node ratcore/tests/tool-contract.mjs
 node ratcore/tests/stage1.mjs
 node ratcore/tests/stage2.mjs
@@ -52,7 +53,8 @@ node ratcore/tests/stage3.mjs
 node ratcore/tests/stage4.mjs
 node ratcore/tests/stage5.mjs
 node ratcore/tests/demo-game.mjs
-node ratcore/tests/stage6.mjs   # скелеты из мешей, магистрали, помощник, запасные пути (v2)
+node ratcore/tests/texture-bridge.mjs
+node ratcore/tests/stage6.mjs   # скелеты из мешей, мост, помощник, запасные пути, геометрия (v2)
 
 # Поднять изолированный dev-сервер для песочницы и 3D-игры (http://0.0.0.0:8081)
 node ratcore/playground/dev-server.mjs
@@ -77,7 +79,7 @@ node ratcore/playground/dev-server.mjs
 | Файл / Папка | Назначение |
 |---|---|
 | [`ratcore.js`](./ratcore.js) | Главная публичная ES-точка входа `RatCore v1.0.0` |
-| [`tools-manifest.json`](./tools-manifest.json) | Офлайн-манифест **89 инструментов** для BM25-поиска `tools.discover()` |
+| [`tools-manifest.json`](./tools-manifest.json) | Офлайн-манифест **127 инструментов** для BM25-поиска `tools.discover()` |
 | [`INDEX.json`](./INDEX.json) | Машиночитаемый реестр всех 47 модулей, 7 тестов, 14 пакетов и облачной экосистемы |
 | [`playground/index.html`](./playground/index.html) | Интерактивная 3D-песочница `v1.0.0` с живым **RatStudio Dev-Overlay** |
 | [`demos/citadel-watch/index.html`](./demos/citadel-watch/index.html) | Первая полноценная 3D-игра на `RatCore v1.0.0` — **«Стража Цитадели»** |

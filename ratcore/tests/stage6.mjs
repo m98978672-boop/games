@@ -19,6 +19,7 @@ import {
   BridgeLink,
   InProcTransport,
   CountingTransport,
+  Transport,
   FRAME_KINDS,
   FastAssistant,
   AssistantMemory,
@@ -27,9 +28,17 @@ import {
   explainError,
   guardCall,
 } from '../ratcore.js';
-import { buildPrimitiveGeometry } from '../src/assets/mesh-builder.js';
+import { buildPrimitiveGeometry, combineGeometries } from '../src/assets/mesh-builder.js';
+import { RatCoreError } from '../src/core/seal.js';
 
 const manifest = JSON.parse(fs.readFileSync(new URL('../tools-manifest.json', import.meta.url), 'utf8'));
+
+// Транспорт-приёмник: принимает кадры и ни на что не отвечает.
+// Нужен, чтобы честно упереться в окно и предел очереди.
+class FakeSinkTransport extends Transport {
+  constructor() { super({ id: 'fake-sink' }); this.texts = []; }
+  send(text) { this.texts.push(String(text)); return String(text).length; }
+}
 
 function main() {
   // ── 1. Скелет из меша ──────────────────────────────────────────────────
@@ -221,6 +230,47 @@ function main() {
   assert.equal(linkA.close('работа окончена').state, 'closed');
   assert.ok(linkA.stats().frames.bye >= 1, 'был кадр прощания');
 
+  // ── 3.11–3.15 Регрессии аудита: ошибки не должны выходить наружу ───────
+  // 3.11 Круговая ссылка в payload: понятная ошибка RC-104, а не TypeError
+  const cyclicLink = new BridgeLink({ id: 'cyc', transport: new CountingTransport() });
+  const cyclic = { name: 'rat' };
+  cyclic.self = cyclic;
+  let cyclicErr = null;
+  try {
+    cyclicLink.send(cyclic);
+  } catch (err) {
+    cyclicErr = err;
+  }
+  assert.ok(cyclicErr instanceof RatCoreError, 'круговая ссылка даёт RatCoreError');
+  assert.equal(cyclicErr.code, 'RC-104', 'код ошибки — RC-104');
+  assert.ok(cyclicErr.hint.length > 10, 'у ошибки есть подсказка, что делать');
+  assert.ok(cyclicLink.log(10).some((e) => e.kind === 'encode-failed'), 'сбой кодирования записан в журнал');
+
+  // 3.12 Упавший транспорт: кадр не остаётся в полёте навсегда
+  const brokenTransport = new CountingTransport();
+  brokenTransport.send = () => { throw new Error('канал оборван'); };
+  const brokenLink = new BridgeLink({ id: 'broken', transport: brokenTransport });
+  brokenLink.state = 'open';   // канал уже установлен, падает именно транспорт
+  const brokenSend = brokenLink.send({ model: 'rat.glb' }, { id: 'br-1' });
+  assert.equal(brokenSend.sent, false, 'отправитель видит честный отказ');
+  assert.ok(brokenSend.reason.includes('транспорт'), 'причина названа');
+  assert.equal(brokenLink.inflight.size, 0, 'кадр не завис в полёте');
+  assert.equal(brokenLink.state, 'degraded', 'канал помечен как деградировавший');
+  assert.equal(brokenLink.stats().transportFailed, 'канал оборван', 'сбой виден в статистике');
+  assert.ok(brokenLink.log(10).some((e) => e.kind === 'transport-error'), 'сбой транспорта записан');
+
+  // 3.13 Предел очереди: переполнение — отказ dropped, а не рост без конца
+  const floodTransport = new FakeSinkTransport();   // никого не подтверждает
+  const flooded = new BridgeLink({ id: 'flood', transport: floodTransport, windowSize: 1, maxQueue: 5 });
+  flooded.state = 'open';
+  const floodResults = [];
+  for (let i = 0; i < 20; i++) floodResults.push(flooded.send({ i }));
+  const dropped = floodResults.filter((r) => r.dropped).length;
+  assert.equal(flooded.queue.length, 5, 'очередь уперлась в предел');
+  assert.ok(dropped >= 14, `лишние кадры отклонены (${dropped})`);
+  assert.equal(flooded.stats().maxQueue, 5, 'предел виден в статистике');
+  assert.ok(flooded.log(50).some((e) => e.kind === 'queue-full'), 'переполнение записано в журнал');
+
   // ── 4. Быстрый помощник ────────────────────────────────────────────────
   const assistant = new FastAssistant({ maxAdvicePerSec: 5 });
   assistant.addRule({
@@ -257,6 +307,46 @@ function main() {
   const offline = new FastAssistant();
   assert.equal(offline.advise({}, { dt: 0.1 }).source, 'nothing', 'без правил и модели — честное «нечего сказать»');
 
+  // ── 4.1–4.4 Регрессии аудита помощника ────────────────────────────────
+  // 4.1 advise(null) не роняет кадр
+  const nullSafe = new FastAssistant({ advisor: () => 'Совет' });
+  assert.equal(nullSafe.advise(null, { dt: 0.1 }).source, 'nothing', 'advise(null) — «нечего сказать», а не TypeError');
+  assert.equal(nullSafe.advise(undefined, { dt: 0.1 }).source, 'nothing', 'advise(undefined) тоже безопасен');
+
+  // 4.2 Потолок частоты не залипает: подсказка, погашенная троттлингом,
+  // не должна отбрасывать кулдаун на все следующие
+  let clock = 0;
+  const throttled = new FastAssistant({ maxAdvicePerSec: 1, clock: () => clock });
+  throttled.addRule({
+    id: 'hint', situation: 'hint', when: () => true, text: () => 'Смотри налево.', cooldownSec: 0.5,
+  });
+  throttled.time = 0;
+  const r1 = throttled.advise({}, { dt: 0.016 });
+  const r2 = throttled.advise({}, { dt: 0.016 });
+  clock += 1100;
+  throttled.time = clock / 1000;
+  const r3 = throttled.advise({}, { dt: 0.016 });
+  assert.equal(r1.source, 'rules', 'первая подсказка проходит');
+  assert.notEqual(r2.source, 'rules', 'вторая в ту же секунду погашена бюджетом');
+  assert.equal(r3.source, 'rules', 'через секунду подсказки снова идут — кулдаун не залип');
+
+  // 4.3 Кулдаун считается от момента ПОКАЗА, а не от попытки
+  const cd = new FastAssistant({ maxAdvicePerSec: 10, clock: () => clock });
+  cd.addRule({ id: 'slow', situation: 'slow', when: () => true, text: () => 'Погоди.', cooldownSec: 2 });
+  cd.time = 0;
+  clock = 0;
+  assert.equal(cd.advise({}, { dt: 0.016 }).source, 'rules');
+  clock = 600; cd.time = 0.6;
+  assert.equal(cd.advise({}, { dt: 0.016 }).source, 'nothing', 'внутри кулдауна — молчим');
+  clock = 2100; cd.time = 2.1;
+  assert.equal(cd.advise({}, { dt: 0.016 }).source, 'rules', 'после кулдауна — снова говорим');
+
+  // 4.4 Ноль в бюджете не отключает защиту от спама
+  const zeroBudget = new FastAssistant({ maxAdvicePerSec: 0 });
+  zeroBudget.addRule({ id: 'z', situation: 'z', when: () => true, text: () => 'Эй.', cooldownSec: 0 });
+  assert.ok(zeroBudget.maxAdvicePerSec >= 1, 'maxAdvicePerSec поднят минимум до 1');
+  assert.equal(zeroBudget.advise({}, { dt: 0.016 }).source, 'rules', 'подсказки продолжают работать');
+
   // ── 5. Запасные пути ───────────────────────────────────────────────────
   const chain = new FallbackChain({ name: 'render' });
   chain.add({ id: 'software', cost: 3, init: () => ({ backend: 'software' }) });
@@ -292,11 +382,97 @@ function main() {
   assert.equal(explainError('RC-101').severity, 'critical');
   assert.equal(explainError('RC-999').severity, 'unknown', 'неизвестный код не притворяется понятым');
 
+  // addPath без init — понятная RC-104 с подсказкой, а не голый Error
+  let addPathErr = null;
+  try {
+    new FallbackChain({ name: 'x' }).add({ id: 'пусто' });
+  } catch (err) {
+    addPathErr = err;
+  }
+  assert.ok(addPathErr instanceof RatCoreError, 'addPath кидает RatCoreError');
+  assert.equal(addPathErr.code, 'RC-104');
+  assert.ok(addPathErr.hint.includes('init'), 'подсказка говорит про init()');
+
   // Охраняемый вызов не роняет кадр
   const guarded = guardCall(() => { const err = new Error('мелкий меш'); err.code = 'RC-201'; throw err; });
   const result = guarded();
   assert.equal(result.ok, false);
   assert.equal(result.error.code, 'RC-201');
+
+  // ── 5.5 Геометрия: нормали и UV — без них модель не рисуется правильно ──
+  // У каждого примитива нормали единичные, а UV лежат в 0..1. Раньше UV были
+  // нулевыми (текстура не ложилась), а нормали на швах сферы расходились.
+  for (const kind of ['box', 'roof', 'cylinder', 'cone', 'torus', 'plane', 'sphere']) {
+    const geom = buildPrimitiveGeometry({ kind, w: 2, h: 2, d: 2, radius: 1, segments: 16 });
+    const { positions, normals, uvs, indices } = geom.buffers;
+    assert.ok(uvs && uvs.length === (positions.length / 3) * 2, `${kind}: UV на каждую вершину`);
+    for (let i = 0; i < normals.length; i += 3) {
+      const len = Math.hypot(normals[i], normals[i + 1], normals[i + 2]);
+      assert.ok(Number.isFinite(len) && Math.abs(len - 1) < 1e-3, `${kind}: нормаль единичная (${len})`);
+    }
+    for (const t of uvs) assert.ok(Number.isFinite(t) && t >= -1e-6 && t <= 1 + 1e-6, `${kind}: UV в 0..1`);
+    for (const i of indices) assert.ok(i >= 0 && i < positions.length / 3, `${kind}: индексы в границах`);
+  }
+  // Плоскость — классический 0..1 по углам
+  const planeUV = buildPrimitiveGeometry({ kind: 'plane', w: 1, d: 1 }).buffers.uvs;
+  assert.deepEqual(Array.from(planeUV).map((v) => Number(v.toFixed(3))), [0, 0, 1, 0, 1, 1, 0, 1],
+    'плоскость: UV ровно по углам 0..1');
+  // Куб: рёбра остаются жёсткими — нормали строго по осям
+  const cubeNormals = buildPrimitiveGeometry({ kind: 'box', w: 2, h: 2, d: 2 }).buffers.normals;
+  let axisAligned = 0;
+  for (let i = 0; i < cubeNormals.length; i += 3) {
+    const n = [cubeNormals[i], cubeNormals[i + 1], cubeNormals[i + 2]];
+    if (Math.max(...n.map(Math.abs)) > 1 - 1e-3 && n.filter((v) => Math.abs(v) > 1e-3).length === 1) axisAligned++;
+  }
+  assert.equal(axisAligned, cubeNormals.length / 3, 'у куба все нормали осевые — грани не зализаны');
+  // Сфера: нормаль смотрит наружу от центра, шва не видно (склейка по позиции)
+  const sphere = buildPrimitiveGeometry({ kind: 'sphere', radius: 1, segments: 16 });
+  const sP = sphere.buffers.positions;
+  const sN = sphere.buffers.normals;
+  let outward = 0;
+  for (let i = 0; i < sN.length; i += 3) {
+    const dy = sP[i + 1] - 1;
+    const len = Math.hypot(sP[i], dy, sP[i + 2]) || 1;
+    if ((sN[i] * sP[i] + sN[i + 1] * dy + sN[i + 2] * sP[i + 2]) / len > 0.99) outward++;
+  }
+  assert.equal(outward, sN.length / 3, 'сфера: ВСЕ нормали смотрят наружу от центра');
+  // Вырожденных треугольников быть не должно: на полюсах кольцо слипается
+  // в точку, и квад давал 32 треугольника нулевой площади (их не видно,
+  // но они жгут растеризатор и ломают нормали).
+  let degenerate = 0;
+  for (const kind of ['box', 'roof', 'cylinder', 'cone', 'torus', 'plane', 'sphere']) {
+    const g = buildPrimitiveGeometry({ kind, w: 2, h: 2, d: 2, radius: 1, segments: 16 });
+    const P = g.buffers.positions;
+    const I = g.buffers.indices;
+    for (let f = 0; f < I.length / 3; f++) {
+      const a = I[f * 3] * 3;
+      const b = I[f * 3 + 1] * 3;
+      const c = I[f * 3 + 2] * 3;
+      const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2];
+      const vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      if (Math.hypot(nx, ny, nz) < 1e-9) degenerate++;
+    }
+  }
+  assert.equal(degenerate, 0, 'ни одного треугольника нулевой площади');
+
+  // Сборка из деталей: нормали и UV частей сохраняются, а не пересчитываются
+  // по всей сборке — иначе у стоящих вплотную деталей «заливается» стык.
+  const boxPart = buildPrimitiveGeometry({ kind: 'box', w: 2, h: 2, d: 2 });
+  const ballPart = buildPrimitiveGeometry({ kind: 'sphere', radius: 0.5, segments: 16 });
+  const assembled = combineGeometries([
+    { buffers: boxPart.buffers },
+    { buffers: ballPart.buffers, offset: [3, 0, 0] },
+  ]);
+  const aN = assembled.buffers.normals;
+  let boxAxisAligned = 0;
+  for (let i = 0; i < 24 * 3; i += 3) {
+    const n = [aN[i], aN[i + 1], aN[i + 2]];
+    if (Math.max(...n.map(Math.abs)) > 1 - 1e-3 && n.filter((v) => Math.abs(v) > 1e-3).length === 1) boxAxisAligned++;
+  }
+  assert.equal(boxAxisAligned, 24, 'в сборке рёбра куба остались жёсткими');
+  assert.equal(assembled.buffers.uvs.length, (assembled.buffers.positions.length / 3) * 2, 'UV есть у каждой вершины сборки');
+  assert.ok(assembled.bounds.maxX >= 3, 'смещение детали учтено в габаритах');
 
   // ── 6. Всё это доступно через публичный API движка ─────────────────────
   // pack:ai-team включает ветку bridge — у моста свой набор инструментов
