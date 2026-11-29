@@ -32,6 +32,15 @@ const frame = engine.tools.look.capture({ format: 'ascii' });
 const packed = engine.tools.save.exportWire2(); // ratcore-wire/2 + FastCDC + CRC32
 ```
 
+### Что нового в v2 (подробно — [`V2.md`](./V2.md))
+
+| Требование | Что сделано | Где |
+|---|---|---|
+| Строить **скелеты из мешей** и анимации | `anim.rigFromMesh` строит скелет прямо из запечатанного меша (кости вдоль длинной оси, веса каждой вершины), `anim.skin` пересчитывает вершины под позу, `anim.defineBoneClip` даёт клипы по костям со сглаживанием | [`src/modules/skeleton.js`](./src/modules/skeleton.js) |
+| Мосты — это **магистрали** (энергия, тепло, доставка контента) | `grid.*`: каналы с пропускной способностью и задержкой, узлы с приоритетами питания, магистрали с балансировкой и живучестью, очередь доставки с честной оценкой «когда будет» | [`src/packs/bridge-grid.js`](./src/packs/bridge-grid.js) |
+| Помощники **быстро, чётко, грамотно, с памятью** | `assist.addRule/advise/feedback/report`: правила отвечают за ~240 мкс в том же кадре, память гасит навязчивое, внешняя модель зовётся один раз на ситуацию и её ответ кэшируется | [`src/packs/assistant.js`](./src/packs/assistant.js) |
+| **Запасные пути** | `resilience.*`: каскад отката WebGPU → WebGL2 → Software, автосейв с контрольной суммой и пропуском битых снимков, понятные объяснения кодов `RC-1xx/2xx` | [`src/runtime/resilience.js`](./src/runtime/resilience.js) |
+
 ### Запуск живых стендов и тестов
 
 ```bash
@@ -43,6 +52,7 @@ node ratcore/tests/stage3.mjs
 node ratcore/tests/stage4.mjs
 node ratcore/tests/stage5.mjs
 node ratcore/tests/demo-game.mjs
+node ratcore/tests/stage6.mjs   # скелеты из мешей, магистрали, помощник, запасные пути (v2)
 
 # Поднять изолированный dev-сервер для песочницы и 3D-игры (http://0.0.0.0:8081)
 node ratcore/playground/dev-server.mjs

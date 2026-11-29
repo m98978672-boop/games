@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RatCore v2 — карта решений с метками</title>
+<style>
+:root{--bg:#0d1117;--panel:#161b22;--line:#30363d;--text:#e6edf3;--dim:#8b949e;
+--good:#3fb950;--hard:#d29922;--bad:#f85149}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);
+font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:32px 20px 72px}
+h1{font-size:30px;line-height:1.25;margin:0 0 8px}
+.lead{color:var(--dim);margin:0 0 26px;max-width:820px}
+h2{font-size:20px;margin:36px 0 12px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+h3{font-size:16px;margin:22px 0 8px;color:var(--dim);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin:0 0 10px}
+.lg{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.lg b{display:block;margin-bottom:6px;font-size:15px}
+.lg span{color:var(--dim);font-size:14px}
+.lg.good{border-left:4px solid var(--good)}
+.lg.hard{border-left:4px solid var(--hard)}
+.lg.bad{border-left:4px solid var(--bad)}
+table{width:100%;border-collapse:collapse;margin:10px 0 4px;font-size:15px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--dim);font-weight:600;font-size:13px;text-transform:uppercase;letter-spacing:.04em}
+tbody tr:hover{background:#11161d}
+.chip{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12.5px;font-weight:700;white-space:nowrap}
+.chip.good{background:rgba(63,185,80,.15);color:var(--good);border:1px solid rgba(63,185,80,.4)}
+.chip.hard{background:rgba(210,153,34,.15);color:var(--hard);border:1px solid rgba(210,153,34,.4)}
+.chip.bad{background:rgba(248,81,73,.15);color:var(--bad);border:1px solid rgba(248,81,73,.4)}
+td.item{font-weight:600;width:230px}
+td.why{color:#c9d1d9}
+.cost{color:var(--dim);font-size:13.5px;white-space:nowrap}
+code{background:#1f2630;padding:1px 6px;border-radius:5px;font-size:13.5px;color:#a5d6ff}
+.fact{color:var(--dim);font-size:13.5px;display:block;margin-top:5px}
+.note{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--hard);
+border-radius:10px;padding:14px 16px;margin:18px 0;color:#c9d1d9;font-size:15px}
+.order{counter-reset:o;list-style:none;padding:0;margin:12px 0 0}
+.order li{counter-increment:o;background:var(--panel);border:1px solid var(--line);border-radius:10px;
+padding:12px 16px 12px 52px;margin:8px 0;position:relative}
+.order li::before{content:counter(o);position:absolute;left:14px;top:11px;width:24px;height:24px;
+border-radius:50%;background:#1f6feb;color:#fff;font-size:13px;font-weight:700;
+display:flex;align-items:center;justify-content:center}
+.foot{color:var(--dim);font-size:13.5px;margin-top:34px;border-top:1px solid var(--line);padding-top:16px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>RatCore v2 — метки: что идеально, что тяжко, что будет плохо</h1>
+<p class="lead">Оценка сделана по фактическому коду в репозитории, а не по планам в документации.
+Под каждой меткой — причина и цена. «Идеально» ≠ «главное»: это про соотношение
+пользы, риска и объёма работы.</p>
+
+<h3>Как читать метки</h3>
+<div class="legend">
+  <div class="lg good"><b>🟢 ИДЕАЛЬНО</b><span>Даёт заметный результат, вписывается в текущую архитектуру,
+  мало риска. Делать спокойно.</span></div>
+  <div class="lg hard"><b>🟡 ТЯЖКО</b><span>Результат хороший, но нужен новый слой, много кода или
+  аккуратная отладка. Делать осознанно, с тестами.</span></div>
+  <div class="lg bad"><b>🔴 БУДЕТ ПЛОХО</b><span>Выглядит соблазнительно, но ломает инварианты движка:
+  нулевые зависимости, ToolGuard, офлайн-работу или стабильность.</span></div>
+</div>
+
+<h2>1. 3D-модели</h2>
+<table>
+<thead><tr><th>Пункт</th><th>Метка</th><th>Почему именно так</th><th>Цена</th></tr></thead>
+<tbody>
+<tr>
+  <td class="item">Сглаженные нормали<span class="fact">сейчас всегда <code>computeFlatNormals()</code></span></td>
+  <td><span class="chip good">🟢 Идеально</span></td>
+  <td class="why">Одна функция в <code>mesh-builder.js</code>, влияет на <b>все</b> модели сразу.
+  Сфера перестаёт быть гранёной — самый заметный эффект на скриншоте за минимум кода.
+  Ничего не ломает: старый режим остаётся флагом.</td>
+  <td class="cost">1 файл, ~50 строк<br>риск низкий</td>
+</tr>
+<tr>
+  <td class="item">Автоматические UV<span class="fact">сейчас UV — нули в <code>finalizeGeometry()</code></span></td>
+  <td><span class="chip good">🟢 Идеально</span></td>
+  <td class="why">Без UV текстуры физически не могут лечь на модель, работает только заливка цветом.
+  Проекции (box / цилиндр / сфера) — школьная математика, зато сразу «оживляет» все поверхности.</td>
+  <td class="cost">1 файл, ~80 строк<br>риск низкий</td>
+</tr>
+<tr>
+  <td class="item">Пресеты материалов<span class="fact">сейчас только цвет + 3 бита <code>matId</code></span></td>
+  <td><span class="chip good">🟢 Идеально</span></td>
+  <td class="why">Набор «дерево / металл / стекло / камень» поверх существующего цвета,
+  без переписывания рендера. Даёт разнообразие сцены почти бесплатно.</td>
+  <td class="cost">1 файл, ~120 строк<br>риск низкий</td>
+</tr>
+<tr>
+  <td class="item">Настоящий PBR (metallic / roughness / emissive)</td>
+  <td><span class="chip hard">🟡 Тяжко</span></td>
+  <td class="why">Нужны новые атрибуты вершин, правки обоих рендереров (Software 3D и WebGL2)
+  и освещение. Красиво, но это переделка конвейера, а не добавка.</td>
+  <td class="cost">3–4 файла, ~600 строк<br>риск средний</td>
+</tr>
+<tr>
+  <td class="item">CSG: вычитание (окна, двери, дырки)</td>
+  <td><span class="chip hard">🟡 Тяжко</span></td>
+  <td class="why">Булевы операции дают швы и вырожденные треугольники — нужна аккуратная
+  численная отладка. Только <code>subtract</code>, без полного дерева операций.</td>
+  <td class="cost">1 новый модуль, ~400 строк<br>риск высокий</td>
+</tr>
+<tr>
+  <td class="item">LOD (упрощение меша)<span class="fact">сейчас LOD упомянут только в тексте ошибки <code>RC-204</code></span></td>
+  <td><span class="chip hard">🟡 Тяжко</span></td>
+  <td class="why">Quadric decimation — это алгоритм на несколько сотен строк плюс проверка,
+  что силуэт не развалился. Полезно для больших сцен, но не для 7 примитивов.</td>
+  <td class="cost">1 модуль, ~350 строк<br>риск средний</td>
+</tr>
+<tr>
+  <td class="item">SDF → меш (marching cubes)</td>
+  <td><span class="chip hard">🟡 Тяжко</span></td>
+  <td class="why">Единственный честный способ получить органику (зверей, людей, деревья).
+  Но это таблица Кейсов, разрешение сетки и долгая отладка формы. Зато снимает
+  главную претензию «плохие 3D-модели».</td>
+  <td class="cost">1 модуль, ~700 строк<br>риск средний</td>
+</tr>
+<tr>
+  <td class="item">Импорт glTF / GLB (и из Blender)</td>
+  <td><span class="chip hard">🟡 Тяжко</span></td>
+  <td class="why">Даёт готовые модели, но парсер тянет за собой доступ к файлам/сети и
+  <b>обязан</b> проходить через ToolGuard, иначе появится дыра в защите.
+  Работа большая, но она одна закрывает «мало моделей» навсегда.</td>
+  <td class="cost">2 модуля, ~900 строк<br>риск средний</td>
+</tr>
+<tr>
+  <td class="item">Скелет и skinning</td>
+  <td><span class="chip hard">🟡 Тяжко</span></td>
+  <td class="why">В <code>anim.js</code> нет понятий кости/веса — сейчас анимируется только весь меш.
+  Нужны веса вершин, матрицы костей и поддержка в рендерере. Иначе персонажи — статуи.</td>
+  <td class="cost">3 файла, ~800 строк<br>риск высокий</td>
+</tr>
+</tbody>
+</table>
+
+<h2>2. Мосты в интернет</h2>
+<table>
+<thead><tr><th>Пункт</th><th>Метка</th><th>Почему именно так</th><th>Цена</th></tr></thead>
+<tbody>
+<tr>
+  <td class="item">Файловый транспорт <code>comms/bridges/</code><span class="fact">папка есть и описана, но пустая</span></td>
+  <td><span class="chip good">🟢 Идеально</span></td>
+  <td class="why">Обмен между ИИ-агентами уже спроектирован в документации, нужен только код:
+  атомарная запись JSON + чтение входящих. Работает офлайн, ничего не ломает.</td>
+  <td class="cost">1 модуль, ~200 строк<br>риск низкий</td>
+</tr>
+<tr>
+  <td class="item">Универсальный адаптер для разделов<span class="fact">в реестре 28 разделов, реальных мостов — 2</span></td>
+  <td><span class="chip good">🟢 Идеально</span></td>
+  <td class="why">Один адаптер + таблица соответствий вместо 28 отдельных мостов.
+  Мосты достаются разделам почти бесплатно, дублирования нет.</td>
+  <td class="cost">1 модуль, ~250 строк<br>риск низкий</td>
+</tr>
+<tr>
+  <td class="item"><code>net.fetch</code> с белым списком доменов</td>
+  <td><span class="chip hard">🟡 Тяжко</span></td>
+  <td class="why">В браузере мешает CORS, нужен таймаут, лимит размера, кэш и проверка хэша.
+  Плюс это первая дверь наружу — её надо делать вместе с ToolGuard, а не рядом с ним.</td>
+  <td class="cost">2 модуля, ~450 строк<br>риск высокий</td>
+</tr>
+<tr>
+  <td class="item">Импорт ассетов по URL (<code>asset.importUrl</code>)</td>
+  <td><span class="chip hard">🟡 Тяжко</span></td>
+  <td class="why">Полезно, но требует проверки размера, хэша и формата — иначе чужая модель
+  положит движок или принесёт мусор в <code>AssetVault</code>.</td>
+  <td class="cost">1 модуль, ~300 строк<br>риск средний</td>
+</tr>
+<tr>
+  <td class="item">Серверный прокси в репозитории (вместо запросов из браузера)</td>
+  <td><span class="chip bad">🔴 Будет плохо</span></td>
+  <td class="why">Ломает главное обещание движка: <b>ноль внешних зависимостей</b> и работа
+  с <code>file://</code>. Появляется бэкенд, ключи, простой сервиса. Лучше белый список
+  в браузере, чем свой прокси.</td>
+  <td class="cost">вечный сервис<br>риск высокий</td>
+</tr>
+<tr>
+  <td class="item">Ослабить ToolGuard ради удобства мостов</td>
+  <td><span class="chip bad">🔴 Будет плохо</span></td>
+  <td class="why">Разрешить сырые <code>positions/indices</code> или неподписанные хэндлы —
+  значит выключить <code>RC-101/RC-102</code>. Это единственная реальная защита
+  архитектуры, её нельзя разменивать на скорость разработки.</td>
+  <td class="cost">потеря гарантий<br>риск критический</td>
+</tr>
+</tbody>
+</table>
+
+<h2>3. Помощники (наставники)</h2>
+<table>
+<thead><tr><th>Пункт</th><th>Метка</th><th>Почему именно так</th><th>Цена</th></tr></thead>
+<tbody>
+<tr>
+  <td class="item">Память напарника между сессиями</td>
+  <td><span class="chip good">🟢 Идеально</span></td>
+  <td class="why">Напарник сейчас живёт только внутри сессии. Сохранение доверия и истории
+  в <code>save</code> — небольшой слой, а ощущение «он меня помнит» появляется сразу.</td>
+  <td class="cost">1 файл, ~120 строк<br>риск низкий</td>
+</tr>
+<tr>
+  <td class="item">Наставник по правилам (без ИИ)</td>
+  <td><span class="chip good">🟢 Идеально</span></td>
+  <td class="why">Уже есть <code>assist.trackPlayer</code> (застревание &gt; 20 с). Расширить
+  на инвентарь, цель и ошибки — детерминированно, мгновенно, без задержек модели.
+  Это и есть «мало помогаторов» закрытое по-честному.</td>
+  <td class="cost">1 файл, ~200 строк<br>риск низкий</td>
+</tr>
+<tr>
+  <td class="item">Несколько напарников с ролями</td>
+  <td><span class="chip hard">🟡 Тяжко</span></td>
+  <td class="why">Нужны разные стратегии, распределение приказов и разрешение конфликтов
+  между ними. Полезно, но это уже система, а не настройка.</td>
+  <td class="cost">2 файла, ~400 строк<br>риск средний</td>
+</tr>
+<tr>
+  <td class="item">Второй ИИ-критик, проверяющий план</td>
+  <td><span class="chip hard">🟡 Тяжко</span></td>
+  <td class="why">Двойной расход и задержка. Имеет смысл только на редких важных решениях,
+  а не на каждом кадре.</td>
+  <td class="cost">1 модуль, ~250 строк<br>риск средний</td>
+</tr>
+<tr>
+  <td class="item">Живая языковая модель в кадре (LLM на каждое действие)</td>
+  <td><span class="chip bad">🔴 Будет плохо</span></td>
+  <td class="why">Убивает 60 FPS и офлайн-работу. Движок с <b>0 зависимостей</b> не может
+  требовать сеть для подсказки. Модель — только на «медленных» событиях, с кэшем.</td>
+  <td class="cost">кадры и офлайн<br>риск высокий</td>
+</tr>
+</tbody>
+</table>
+
+<h2>4. Запасные пути (устойчивость)</h2>
+<table>
+<thead><tr><th>Пункт</th><th>Метка</th><th>Почему именно так</th><th>Цена</th></tr></thead>
+<tbody>
+<tr>
+  <td class="item">Каскад рендера WebGPU → WebGL2 → Software</td>
+  <td><span class="chip good">🟢 Идеально</span></td>
+  <td class="why">Все три пути уже существуют отдельно, не хватает автоматического отката
+  при ошибке. Небольшой диспетчер — и игра не падает на чужом устройстве.</td>
+  <td class="cost">1 файл, ~100 строк<br>риск низкий</td>
+</tr>
+<tr>
+  <td class="item">Автосейв и восстановление после падения</td>
+  <td><span class="chip good">🟢 Идеально</span></td>
+  <td class="why">Механика сохранений готова, нужен таймер и загрузка последнего целого
+  снимка. Дешёвая страховка от потери прогресса.</td>
+  <td class="cost">1 файл, ~130 строк<br>риск низкий</td>
+</tr>
+<tr>
+  <td class="item">Понятный текст у каждого кода ошибки</td>
+  <td><span class="chip good">🟢 Идеально</span></td>
+  <td class="why">Коды <code>RC-1xx/2xx</code> уже есть, но игрок видит «ошибка». Таблица
+  «код → что случилось → что сделать» — это чистая польза без риска.</td>
+  <td class="cost">1 файл-таблица<br>риск нулевой</td>
+</tr>
+<tr>
+  <td class="item">Выбор самой полной записи вместо «последней»</td>
+  <td><span class="chip good">🟢 Идеально</span></td>
+  <td class="why">Мы это уже поймали на Квене: свежий, но пустой прогон затирал память
+  о 70 местах. Правило «не затирать более полное менее полным» — несколько строк,
+  а спасает дни работы.</td>
+  <td class="cost">~20 строк<br>риск нулевой</td>
+</tr>
+<tr>
+  <td class="item">Миграции схемы сохранений</td>
+  <td><span class="chip hard">🟡 Тяжко</span></td>
+  <td class="why">Нужны версии формата и пошаговые преобразования. Полезно на длинной
+  дистанции, но требует дисциплины при каждом изменении полей.</td>
+  <td class="cost">1 модуль, ~300 строк<br>риск средний</td>
+</tr>
+<tr>
+  <td class="item">Пиксельные скриншот-диффы как блокирующий CI</td>
+  <td><span class="chip bad">🔴 Будет плохо</span></td>
+  <td class="why">Пиксели «плывут» от драйвера, шрифтов и сглаживания — CI станет красным
+  без реальных багов и его начнут игнорировать. Лучше структурные проверки сцены.</td>
+  <td class="cost">вечные ложные падения<br>риск средний</td>
+</tr>
+</tbody>
+</table>
+
+<h2>5. Чего нет совсем</h2>
+<table>
+<thead><tr><th>Пункт</th><th>Метка</th><th>Почему именно так</th><th>Цена</th></tr></thead>
+<tbody>
+<tr>
+  <td class="item">Профилировщик (оверлей FPS / память / число треугольников)</td>
+  <td><span class="chip good">🟢 Идеально</span></td>
+  <td class="why">Оверлей RatStudio уже есть — добавить счётчики дешево, а видно сразу,
+  что тормозит. Без него оптимизация — гадание.</td>
+  <td class="cost">1 файл, ~150 строк<br>риск низкий</td>
+</tr>
+<tr>
+  <td class="item">Редактор уровней (сцена, а не только модель)</td>
+  <td><span class="chip hard">🟡 Тяжко</span></td>
+  <td class="why"><code>mesh-studio</code> умеет модели, но не сцену. Нужны расстановка,
+  слои, сохранение уровня и проверка коллизий. Большая, но полезная работа.</td>
+  <td class="cost">новый раздел, ~1200 строк<br>риск средний</td>
+</tr>
+<tr>
+  <td class="item">Озвученные диалоги</td>
+  <td><span class="chip hard">🟡 Тяжко</span></td>
+  <td class="why"><code>pack:voice</code> умеет PCM, но диалоговой системы нет: нужны фразы,
+  кэш, приоритеты и прерывание. Звучит эффектно, стоит много.</td>
+  <td class="cost">2 модуля, ~600 строк<br>риск средний</td>
+</tr>
+<tr>
+  <td class="item">Сетевой кооп с лобби</td>
+  <td><span class="chip hard">🟡 Тяжко</span></td>
+  <td class="why">Есть 2 инструмента <code>net</code> без лобби и синхронизации сцены.
+  Кооп — это сетевой протокол, отладка рассинхрона и хостинг.</td>
+  <td class="cost">3 модуля, ~900 строк<br>риск высокий</td>
+</tr>
+<tr>
+  <td class="item">Своя замена Three.js внутри ядра</td>
+  <td><span class="chip bad">🔴 Будет плохо</span></td>
+  <td class="why">Соблазн «всё своё» убивает совместимость с уже написанными играми
+  на Three.js и тянет годы работы. Мосты должны оставаться мостами.</td>
+  <td class="cost">годы<br>риск критический</td>
+</tr>
+<tr>
+  <td class="item">Тянуть фичи у чужих движков без тестов</td>
+  <td><span class="chip bad">🔴 Будет плохо</span></td>
+  <td class="why">Каждая новая подсистема без инвариантов и фаззера (<code>test</code>)
+  превращается в источник тихих багов. Сначала тест-каркас, потом фича.</td>
+  <td class="cost">долг<br>риск высокий</td>
+</tr>
+</tbody>
+</table>
+
+<div class="note">
+<b>Короткое правило.</b> Зелёное — это то, что можно делать сегодня и не сломать вчерашнее.
+Жёлтое — то, что даёт «в 2 раза лучше», но требует отдельного этапа с тестами.
+Красное — то, от чего выигрыш кажется быстрым, а плата приходит через месяц.
+</div>
+
+<h2>Порядок, который я предлагаю</h2>
+<ol class="order">
+  <li><b>Сглаженные нормали + авто-UV + пресеты материалов</b> — вид моделей меняется сразу,
+  всё зелёное, откатывается флагом.</li>
+  <li><b>Каскад рендера + автосейв + тексты ошибок</b> — «мало запасных путей» закрыто
+  дешево и без риска.</li>
+  <li><b>Наставник по правилам + память напарника</b> — «мало помогаторов» закрыто
+  без единого сетевого запроса.</li>
+  <li><b>SDF → меш</b> — главный шаг по «плохим 3D-моделям»: появляется органика.</li>
+  <li><b><code>net.fetch</code> с белым списком + файловый транспорт + адаптер разделов</b> —
+  «мало мостов» закрыто на всех трёх уровнях.</li>
+  <li><b>glTF-импорт</b> — только после того, как мосты и ToolGuard-проверки готовы
+  и покрыты тестами.</li>
+</ol>
+
+<p class="foot">Метки выставлены по коду в этом репозитории: <code>ratcore/src/assets/mesh-builder.js</code>
+(<code>computeFlatNormals</code>, 7 примитивов), <code>ratcore/tools-manifest.json</code>
+(91 инструмент, ветка <code>bridge</code> — 3), <code>ratcore/comms/bridges/</code> (пусто),
+<code>shared/engine-registry.json</code> (28 разделов). Ни одна оценка не взята из документации
+«как задумано» — только из того, что реально работает.</p>
+
+</div>
+</body>
+</html>
