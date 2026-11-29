@@ -43,6 +43,19 @@ class SkillMemoryBackupTests(unittest.TestCase):
                 self.assertIsNone(memory.recall('b' * 16))
                 memory.close()
 
+    def test_recording_at_capacity_preserves_known_skills_and_reports_rejection(self):
+        with tempfile.TemporaryDirectory() as temp:
+            for path in (None, Path(temp) / 'db'):
+                memory = SkillMemory(path, max_entries=1)
+                self.assertTrue(memory.record('a' * 16, 'FORWARD', True))
+                self.assertFalse(memory.record('b' * 16, 'LEFT', True))
+                self.assertEqual(memory.capacity_rejections, 1)
+                self.assertTrue(memory.record('a' * 16, 'FORWARD', True))
+                self.assertEqual(memory.recall('a' * 16), 'FORWARD')
+                self.assertIsNone(memory.recall('b' * 16))
+                self.assertEqual(memory.dump()[0]['hits'], 2)
+                memory.close()
+
     def test_malformed_or_excessive_data_is_ignored(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / 'bad.json'

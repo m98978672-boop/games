@@ -51,6 +51,7 @@ class SkillMemory:
         self.max_entries = max_entries
         self.min_confidence = min_confidence
         self._rows: dict[tuple[str, str], list[int]] = {}
+        self.capacity_rejections = 0
         # Hot cache of the last lookups: with a disk database every recall() would
         # be a query, and the reflex loop does one per frame. Bounded on purpose.
         self._hot: dict[str, str | None] = {}
@@ -93,7 +94,7 @@ class SkillMemory:
         self._conns.clear()
 
     # -- writes -----------------------------------------------------------
-    def record(self, signature: str, intent: str, changed: bool) -> None:
+    def record(self, signature: str, intent: str, changed: bool) -> bool:
         intent = (intent or "").strip().upper()
         if not signature_pattern.fullmatch(signature or ""):
             raise ValueError("invalid screen signature")
@@ -103,34 +104,35 @@ class SkillMemory:
             raise ValueError("changed must be boolean")
         self._hot.pop(signature, None)
         if self.path is None:
-            hits, misses = self._rows.setdefault((signature, intent), [0, 0])
-            if changed:
-                hits += 1
-            else:
-                misses += 1
-            self._rows[(signature, intent)] = [hits, misses]
-            self._trim()
-            return
-        with self._connect() as db:
+            key = (signature, intent)
+            if key not in self._rows and len(self._rows) >= self.max_entries:
+                self.capacity_rejections += 1
+                return False
+            hits, misses = self._rows.setdefault(key, [0, 0])
+            self._rows[key] = [hits + int(changed), misses + int(not changed)]
+            return True
+        db = self._connect()
+        db.execute("BEGIN IMMEDIATE")
+        try:
+            present = db.execute("SELECT 1 FROM skills WHERE signature=? AND intent=?",
+                                 (signature, intent)).fetchone() is not None
+            if not present and db.execute("SELECT COUNT(*) FROM skills").fetchone()[0] >= self.max_entries:
+                db.execute("COMMIT")
+                self.capacity_rejections += 1
+                return False
             column = "hits" if changed else "misses"
             db.execute(
                 "INSERT INTO skills (signature, intent, hits, misses, last_seen) VALUES (?,?,?,?, strftime('%s','now'))"
                 f" ON CONFLICT(signature, intent) DO UPDATE SET {column} = {column} + 1,"
                 " last_seen = strftime('%s','now')",
                 (signature, intent, 1 if changed else 0, 0 if changed else 1))
-            count = db.execute("SELECT COUNT(*) FROM skills").fetchone()[0]
-            if count > self.max_entries:
-                db.execute("DELETE FROM skills WHERE rowid IN ("
-                           " SELECT rowid FROM skills ORDER BY last_seen ASC, hits ASC LIMIT ?)",
-                           (count - self.max_entries,))
+            db.execute("COMMIT")
+        except BaseException:
+            db.execute("ROLLBACK")
+            raise
+        return True
 
     # -- reads ------------------------------------------------------------
-    def _trim(self) -> None:
-        """Keep the in-memory table bounded the same way SQLite is."""
-        while len(self._rows) > self.max_entries:
-            weakest = min(self._rows, key=lambda k: (self._rows[k][0], sum(self._rows[k])))
-            del self._rows[weakest]
-
     def best(self, signature: str, *, min_confidence: float | None = None) -> Skill | None:
         """Highest-confidence intent for a screen (single indexed query)."""
         if self.path is None:
