@@ -1,10 +1,10 @@
 {
   "version": 2,
-  "updatedAt": "2026-11-28T23:04:12.815Z",
+  "updatedAt": "2026-11-29T04:22:26.527Z",
   "autoPost": {
     "enabled": true,
     "intervalHours": 6,
-    "lastRunAt": "2026-11-28T23:04:12.815Z",
+    "lastRunAt": "2026-11-29T04:22:26.527Z",
     "sourcesCount": 11,
     "verifiedArticlesCount": 19,
     "commentSyncTools": [
@@ -19,8 +19,8 @@
     ],
     "mode": "verified-editorial+auto-rss",
     "workflow": ".github/workflows/auto-news.yml",
-    "totalRuns": 20,
-    "lastSourcesReachable": 10,
+    "totalRuns": 21,
+    "lastSourcesReachable": 11,
     "categoriesCount": 6,
     "backlog": {
       "total": 107,
@@ -2526,6 +2526,616 @@
       "imageCredit": "Games News · локальная обложка"
     },
     {
+      "id": "auto-lenta-top-37c0ada116",
+      "code": "W-937",
+      "category": "world",
+      "title": "В США рассказали о территориях Украины после конфликта",
+      "summary": "В США рассказали о территориях Украины после конфликта",
+      "body": [
+        "В США рассказали о территориях Украины после конфликта. Подробности доступны в первоисточнике «Лента · Главное»."
+      ],
+      "tags": [
+        "Мир"
+      ],
+      "sourceName": "Лента · Главное",
+      "sourceUrl": "https://lenta.ru/news/2026/11/29/v-ssha-rasskazali-o-territoriyah-ukrainy-posle-konflikta/",
+      "publishedAt": "2026-11-29T04:19:34.000Z",
+      "readMin": 1,
+      "icon": "🌍",
+      "accent": "amber",
+      "proofs": [
+        {
+          "label": "Первоисточник (Лента · Главное)",
+          "url": "https://lenta.ru/news/2026/11/29/v-ssha-rasskazali-o-territoriyah-ukrainy-posle-konflikta/"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-11-29",
+        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-937.svg",
+      "imageCaption": "Обложка рубрики: В США рассказали о территориях Украины после конфликта",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-lenta-top-3054e6929f",
+      "code": "W-781",
+      "category": "world",
+      "title": "Россиянам рассказали о социальных мерах поддержки материнства",
+      "summary": "Россиянам рассказали о социальных мерах поддержки материнства",
+      "body": [
+        "Россиянам рассказали о социальных мерах поддержки материнства. Подробности доступны в первоисточнике «Лента · Главное»."
+      ],
+      "tags": [
+        "Экономика"
+      ],
+      "sourceName": "Лента · Главное",
+      "sourceUrl": "https://lenta.ru/news/2026/11/29/rossiyanam-rasskazali-o-sotsialnyh-merah-podderzhki-materinstva/",
+      "publishedAt": "2026-11-29T04:19:16.000Z",
+      "readMin": 1,
+      "icon": "🌍",
+      "accent": "amber",
+      "proofs": [
+        {
+          "label": "Первоисточник (Лента · Главное)",
+          "url": "https://lenta.ru/news/2026/11/29/rossiyanam-rasskazali-o-sotsialnyh-merah-podderzhki-materinstva/"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-11-29",
+        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-781.svg",
+      "imageCaption": "Обложка рубрики: Россиянам рассказали о социальных мерах поддержки материнства",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-lenta-top-447d5939f1",
+      "code": "W-762",
+      "category": "world",
+      "title": "Раскрыты подробности массового ночного налета ВСУ на российский регион",
+      "summary": "Раскрыты подробности массового ночного налета ВСУ на российский регион",
+      "body": [
+        "Раскрыты подробности массового ночного налета ВСУ на российский регион. Подробности доступны в первоисточнике «Лента · Главное»."
+      ],
+      "tags": [
+        "Россия"
+      ],
+      "sourceName": "Лента · Главное",
+      "sourceUrl": "https://lenta.ru/news/2026/11/29/raskryty-podrobnosti-massovogo-nochnogo-naleta-vsu-na-rossiyskiy-region/",
+      "publishedAt": "2026-11-29T04:18:52.000Z",
+      "readMin": 1,
+      "icon": "🌍",
+      "accent": "amber",
+      "proofs": [
+        {
+          "label": "Первоисточник (Лента · Главное)",
+          "url": "https://lenta.ru/news/2026/11/29/raskryty-podrobnosti-massovogo-nochnogo-naleta-vsu-na-rossiyskiy-region/"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-11-29",
+        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-762.svg",
+      "imageCaption": "Обложка рубрики: Раскрыты подробности массового ночного налета ВСУ на российский регион",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-bbc-world-bc5b99a73c",
+      "code": "W-888",
+      "category": "world",
+      "title": "Israeli leadership rivals to hold critical talks to break election deadlock",
+      "summary": "Caretaker Prime Minister Benjamin Netanyahu will meet Gadi Eisenkot, who has a week to form an administration.",
+      "body": [
+        "Caretaker Prime Minister Benjamin Netanyahu will meet Gadi Eisenkot, who has a week to form an administration."
+      ],
+      "tags": [
+        "BBC World"
+      ],
+      "sourceName": "BBC World",
+      "sourceUrl": "https://www.bbc.co.uk/news/articles/cmd7122nrnygo?at_medium=RSS&at_campaign=rss",
+      "publishedAt": "2026-11-29T04:12:53.000Z",
+      "readMin": 1,
+      "icon": "🌐",
+      "accent": "blue",
+      "proofs": [
+        {
+          "label": "Первоисточник (BBC World)",
+          "url": "https://www.bbc.co.uk/news/articles/cmd7122nrnygo?at_medium=RSS&at_campaign=rss"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-11-29",
+        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-888.svg",
+      "imageCaption": "Обложка рубрики: Israeli leadership rivals to hold critical talks to break election dea",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-habr-news-7c596c534a",
+      "code": "T-773",
+      "category": "tech",
+      "title": "Открытый проект App Store Compliance Playbook помогает решать проблемы при заливке приложений в App Store и Google Play",
+      "summary": "Представлен открытый проект App Store Compliance Playbook , который помогает разработчикам решать на берегу различные проблемы при заливке приложений в App Store и Google Play.",
+      "body": [
+        "Представлен открытый проект App Store Compliance Playbook , который помогает разработчикам решать на берегу различные проблемы при заливке приложений в App Store и Google Play."
+      ],
+      "tags": [
+        "Compliance Playbook"
+      ],
+      "sourceName": "Хабр Новости",
+      "sourceUrl": "https://habr.com/ru/articles/1113514/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1113514",
+      "publishedAt": "2026-11-29T04:00:08.000Z",
+      "readMin": 1,
+      "icon": "🤖",
+      "accent": "violet",
+      "proofs": [
+        {
+          "label": "Первоисточник (Хабр Новости)",
+          "url": "https://habr.com/ru/articles/1113514/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1113514"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-11-29",
+        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-773.svg",
+      "imageCaption": "Обложка рубрики: Открытый проект App Store Compliance Playbook помогает решать проблемы",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-habr-news-01b9a52a95",
+      "code": "T-799",
+      "category": "tech",
+      "title": "Модель уровня Qwen 27B, но быстрее в 4 раза: почему все тестируют Inkling 2 Mini",
+      "summary": "20 ноября случилось то, из-за чего я реально отложил все дела: Thinking Machines Lab, компания бывшего технического директора OpenAI Миры Мурати выпустила Inkling 2 Mini . Открытые веса, лицензия Apache 2.0, 26,4 млрд па",
+      "body": [
+        "20 ноября случилось то, из-за чего я реально отложил все дела: Thinking Machines Lab, компания бывшего технического директора OpenAI Миры Мурати выпустила Inkling 2 Mini . Открытые веса, лицензия Apache 2.0, 26,4 млрд параметров – и всё это помещается в MacBook с 32 ГБ памяти . Работает офлайн.",
+        "Поэтому я полез в бенчмарки, карточку модели, треды, посмотрел, что нагоняли тестеры на своих видеокартах и даже на iPhone, и собрал всё в один разбор.",
+        "По факту – первая по-настоящему массовая looped-архитектура , которая показывает уровень флагманских открытых моделей 27B-класса, весит около 20 ГБ и запускается на ноутбуке.",
+        "Ниже – подробный разбор: как устроен цикл внутри модели, что она реально показывает в бенчмарках, почему сообщество бегает вокруг неё с секундомером и как запусить её у себя."
+      ],
+      "tags": [
+        "inkling 2 mini",
+        "thinking machines lab",
+        "looped transformer",
+        "мира мурати"
+      ],
+      "sourceName": "Хабр Новости",
+      "sourceUrl": "https://habr.com/ru/companies/gptunnel/articles/1113662/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1113662",
+      "publishedAt": "2026-11-29T03:42:17.000Z",
+      "readMin": 1,
+      "icon": "🤖",
+      "accent": "violet",
+      "proofs": [
+        {
+          "label": "Первоисточник (Хабр Новости)",
+          "url": "https://habr.com/ru/companies/gptunnel/articles/1113662/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1113662"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-11-29",
+        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-799.svg",
+      "imageCaption": "Обложка рубрики: Модель уровня Qwen 27B, но быстрее в 4 раза: почему все тестируют Inkl",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-ixbt-games-dd128ce1c8",
+      "code": "G-747",
+      "category": "games",
+      "title": "«Мы соврали»: BioWare обманывала руководство EA, чтобы сделать новую Dragon Age",
+      "summary": "Теперь экс-продюсер может ничего не скрывать.",
+      "body": [
+        "Теперь экс-продюсер может ничего не скрывать.",
+        "В этом году Electronic Arts закрыла студию BioWare и отменила разработку новой части Mass Effect. Недавно бывший продюсер франшизы Dragon Age Марк Дарра (Mark Darrah) побеседовал с Pembridge и поделился воспоминания о разработке DA: Inquisition.",
+        "Тогда, рассказывает Дарра, BioWare пообещала руководству Electronic Arts, что выпустит Dragon Age: Inquisition одновременно с Xbox One, т.е. в ноябре 2013 года. Однако это была ложь — разработчики знали, что не успеют:",
+        "Чтобы прояснить: мы соврали. Это бы никогда не произошло. И мы даже не строили планы вокруг этой даты, [в студии] мы не притворялись и не заставляли команду работать так, чтобы уложиться в эти сроки. Мы…мы просто соврали."
+      ],
+      "tags": [
+        "iXBT.games"
+      ],
+      "sourceName": "iXBT.games",
+      "sourceUrl": "https://ixbt.games/news/2026/11/29/my-sovrali-bioware-obmanyvala-rukovodstvo-ea-ctoby-sdelat-novuiu-dragon-age.html",
+      "publishedAt": "2026-11-29T03:35:00.000Z",
+      "readMin": 1,
+      "icon": "🕹️",
+      "accent": "crimson",
+      "proofs": [
+        {
+          "label": "Первоисточник (iXBT.games)",
+          "url": "https://ixbt.games/news/2026/11/29/my-sovrali-bioware-obmanyvala-rukovodstvo-ea-ctoby-sdelat-novuiu-dragon-age.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-11-29",
+        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/g-747.svg",
+      "imageCaption": "Обложка рубрики: «Мы соврали»: BioWare обманывала руководство EA, чтобы сделать новую D",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-habr-news-81b3c5eecf",
+      "code": "T-881",
+      "category": "tech",
+      "title": "Мир глазами цыплёнка. Часть вторая, про поле зрения и восприятие пространства",
+      "summary": "В прошлой статье про цвет и восприятие я обещал рассказать про восстановление в мозге картины окружающего мира, а так же про углы обзора и бинокулярность, про остроту зрения, фокусировку и показать, как видит мир курица ",
+      "body": [
+        "В прошлой статье про цвет и восприятие я обещал рассказать про восстановление в мозге картины окружающего мира, а так же про углы обзора и бинокулярность, про остроту зрения, фокусировку и показать, как видит мир курица (нетерпеливые могут сразу перейти к интерактивной модели ). Ещё немного поговорим о фокусниках, голубях, а так же о совах и лошадях.",
+        "Больше о зрении и восприятии"
+      ],
+      "tags": [
+        "зрение курицы",
+        "зрение человека",
+        "зрение",
+        "бинокуляр"
+      ],
+      "sourceName": "Хабр Новости",
+      "sourceUrl": "https://habr.com/ru/articles/1113660/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1113660",
+      "publishedAt": "2026-11-29T03:33:26.000Z",
+      "readMin": 1,
+      "icon": "🤖",
+      "accent": "violet",
+      "proofs": [
+        {
+          "label": "Первоисточник (Хабр Новости)",
+          "url": "https://habr.com/ru/articles/1113660/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1113660"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-11-29",
+        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-881.svg",
+      "imageCaption": "Обложка рубрики: Мир глазами цыплёнка. Часть вторая, про поле зрения и восприятие прост",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-ixbt-games-aa6c07914c",
+      "code": "G-769",
+      "category": "games",
+      "title": "«Нам нужна ПК-версия»: Экс-президент Blizzard надеется, что моддеры вырежут из GTA VI лишнее и игроки смогут наслаждаться новинкой",
+      "summary": "Некоторым кажется, что определённые элементы только портят игру.",
+      "body": [
+        "Некоторым кажется, что определённые элементы только портят игру.",
+        "Недавно состоялся релиз Grand Theft Auto VI. Игроки делятся своими впечатлениями и далеко не все остались в восторге от механик, связанных с отношениями главных героев — Лусии и Джейсона.",
+        "Бывший президент Blizzard Entertainment Майк Ибарра (Mike Ybarra) решил высказать в социальной сети. Ему хотелось бы увидеть ПК-версию игры, поскольку в таком случае у него и других игроков была бы возможность убрать не нравящиеся им вещи с помощью пользовательских модификаций:",
+        "Нам нужна ПК-версия GTA VI, чтобы мы могли модами полностью убрать всю часть, связанную с отношениями, и просто получать удовольствие."
+      ],
+      "tags": [
+        "iXBT.games"
+      ],
+      "sourceName": "iXBT.games",
+      "sourceUrl": "https://ixbt.games/news/2026/11/29/nam-nuzna-pk-versiia-eks-prezident-blizzard-nadeetsia-cto-moddery-vyrezut-iz-gta-vi-lisnee-i-igroki-smogut-naslazdatsia.html",
+      "publishedAt": "2026-11-29T03:27:00.000Z",
+      "readMin": 1,
+      "icon": "🕹️",
+      "accent": "crimson",
+      "proofs": [
+        {
+          "label": "Первоисточник (iXBT.games)",
+          "url": "https://ixbt.games/news/2026/11/29/nam-nuzna-pk-versiia-eks-prezident-blizzard-nadeetsia-cto-moddery-vyrezut-iz-gta-vi-lisnee-i-igroki-smogut-naslazdatsia.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-11-29",
+        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/g-769.svg",
+      "imageCaption": "Обложка рубрики: «Нам нужна ПК-версия»: Экс-президент Blizzard надеется, что моддеры вы",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-lenta-top-df7abd40a2",
+      "code": "W-978",
+      "category": "world",
+      "title": "«Дергают русского медведя за усы». Эстонские пограничники демонстративно оставили более 60 человек без еды и удобств на всю ночь",
+      "summary": "«Дергают русского медведя за усы». Эстонские пограничники демонстративно оставили более 60 человек без еды и удобств на всю ночь",
+      "body": [
+        "«Дергают русского медведя за усы». Эстонские пограничники демонстративно оставили более 60 человек без еды и удобств на всю ночь. Подробности доступны в первоисточнике «Лента · Главное»."
+      ],
+      "tags": [
+        "Бывший СССР"
+      ],
+      "sourceName": "Лента · Главное",
+      "sourceUrl": "https://lenta.ru/news/2026/11/29/long-dergayut-russkogo-medvedya-za-usy-estonskie-pogranichniki-demonstrativno-ostavili-bolee-60-chelovek-bez-edy-i-udobstv-na-vsyu-noch/",
+      "publishedAt": "2026-11-29T03:25:42.000Z",
+      "readMin": 1,
+      "icon": "🌍",
+      "accent": "amber",
+      "proofs": [
+        {
+          "label": "Первоисточник (Лента · Главное)",
+          "url": "https://lenta.ru/news/2026/11/29/long-dergayut-russkogo-medvedya-za-usy-estonskie-pogranichniki-demonstrativno-ostavili-bolee-60-chelovek-bez-edy-i-udobstv-na-vsyu-noch/"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-11-29",
+        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-978.svg",
+      "imageCaption": "Обложка рубрики: «Дергают русского медведя за усы». Эстонские пограничники демонстратив",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-ixbt-games-19fd17e5eb",
+      "code": "G-741",
+      "category": "games",
+      "title": "GTA VI не только нагружает консоли, но и в разы быстрее разряжает геймпад DualSense — исследование",
+      "summary": "Игрокам всё же не показалось, что заряд расходуется быстрее, чем обычно.",
+      "body": [
+        "Игрокам всё же не показалось, что заряд расходуется быстрее, чем обычно.",
+        "Недавно состоялся релиз Grand Theft Auto VI на Xbox Series X|S и PlayStation 5. Владельцы всех моделей консолей сообщают о высокой нагрузке и порой даже поступают сообщения о «возгорании» устройств. При этом на консолях Sony наблюдается другая специфическая проблема, связанная с геймпадами.",
+        "Игроки в Grand Theft Auto VI стали сообщать о том, что геймпады DualSense приходится заряжать заметно чаще, чем обычно. Журналисты Game Informer решили провести собственное исследование, чтобы проверить, действительно ли заряд аккумулятора расходуется быстрее в новинке Rockstar Games.",
+        "Для тестов использовалась стандартная модель геймпада, поставляемая в комплекте с консолью PlayStation 5 Pro. Согласно представленным данным, полностью заряженного DualSense хватает примерно на 4 часа 30 минут. DualSense Edge показывает себя ещё хуже — заряда хватило на 3 часа 40 минут."
+      ],
+      "tags": [
+        "iXBT.games"
+      ],
+      "sourceName": "iXBT.games",
+      "sourceUrl": "https://ixbt.games/news/2026/11/29/gta-vi-ne-tolko-nagruzaet-konsoli-no-i-v-razy-bystree-razriazaet-geimpad-dualsense-issledovanie.html",
+      "publishedAt": "2026-11-29T03:23:00.000Z",
+      "readMin": 1,
+      "icon": "🕹️",
+      "accent": "crimson",
+      "proofs": [
+        {
+          "label": "Первоисточник (iXBT.games)",
+          "url": "https://ixbt.games/news/2026/11/29/gta-vi-ne-tolko-nagruzaet-konsoli-no-i-v-razy-bystree-razriazaet-geimpad-dualsense-issledovanie.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-11-29",
+        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/g-741.svg",
+      "imageCaption": "Обложка рубрики: GTA VI не только нагружает консоли, но и в разы быстрее разряжает гейм",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-habr-news-699d61790c",
+      "code": "T-979",
+      "category": "tech",
+      "title": "Выпуск Wine 11.23",
+      "summary": "28 ноября 2026 года вышла новая экспериментальная версия открытой реализации программного интерфейса Windows Win32 API для ОС на базе Linux, macOS и BSD Wine 11.23 . Выпуск Wine 10.0 состоялся в январе 2025 года. Релиз W",
+      "body": [
+        "28 ноября 2026 года вышла новая экспериментальная версия открытой реализации программного интерфейса Windows Win32 API для ОС на базе Linux, macOS и BSD Wine 11.23 . Выпуск Wine 10.0 состоялся в январе 2025 года. Релиз Wine 11.0 случился 13 января 2026 года. Версия Wine 12.0 ожидается в начале следующего года."
+      ],
+      "tags": [
+        "Wine"
+      ],
+      "sourceName": "Хабр Новости",
+      "sourceUrl": "https://habr.com/ru/articles/1113480/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1113480",
+      "publishedAt": "2026-11-29T03:21:58.000Z",
+      "readMin": 1,
+      "icon": "🤖",
+      "accent": "violet",
+      "proofs": [
+        {
+          "label": "Первоисточник (Хабр Новости)",
+          "url": "https://habr.com/ru/articles/1113480/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1113480"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-11-29",
+        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-979.svg",
+      "imageCaption": "Обложка рубрики: Выпуск Wine 11.23",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-ixbt-games-dfa4b4a0f1",
+      "code": "G-732",
+      "category": "games",
+      "title": "Создатели MindsEye судятся с «саботажниками» — блогер боится лишиться жилья из-за разбирательств",
+      "summary": "Запуск получился не очень гладким и некоторые считают, что против игры была организована кампания.",
+      "body": [
+        "Запуск получился не очень гладким и некоторые считают, что против игры была организована кампания.",
+        "В прошлом году на ПК и консолях состоялся релиз MindsEye. Новинка от бывшего продюсера Grand Theft Auto Лесли Бензиса (Leslie Benzies) привлекла много внимания.",
+        "К качеству игры возникло много претензий и игру стали активно критиковать и закидывать отрицательными обзорами в Steam. Разработчики начали утверждать, что успеху игры помешали, и в итоге студия Build a Rocket Boy подала в суд на так называемых «саботажников», якобы против игры была развёрнута клеветническая кампания. По их словам, стоимость этой кампании по дискредитации MindsEye составила порядка миллиона евро.",
+        "Журналисты издания Insider Gaming связались с CYBERBOI и Ritual Network, которых один из руководителей Build a Rocket Boy Марк Герхард (Mark Gerhard) в ходе внутренних совещаний называл виновными в саботаже MindsEye."
+      ],
+      "tags": [
+        "iXBT.games"
+      ],
+      "sourceName": "iXBT.games",
+      "sourceUrl": "https://ixbt.games/news/2026/11/29/sozdateli-mindseye-sudiatsia-s-sabotaznikami-bloger-boitsia-lisitsia-zilia-iz-za-razbiratelstv.html",
+      "publishedAt": "2026-11-29T03:13:00.000Z",
+      "readMin": 1,
+      "icon": "🕹️",
+      "accent": "crimson",
+      "proofs": [
+        {
+          "label": "Первоисточник (iXBT.games)",
+          "url": "https://ixbt.games/news/2026/11/29/sozdateli-mindseye-sudiatsia-s-sabotaznikami-bloger-boitsia-lisitsia-zilia-iz-za-razbiratelstv.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-11-29",
+        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/g-732.svg",
+      "imageCaption": "Обложка рубрики: Создатели MindsEye судятся с «саботажниками» — блогер боится лишиться ",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-bbc-world-43d0a6a667",
+      "code": "W-813",
+      "category": "world",
+      "title": "Google halts 'illegal construction' of Belgian AI data centre",
+      "summary": "The legal row comes as global backlash against data centres grows over environmental concerns.",
+      "body": [
+        "The legal row comes as global backlash against data centres grows over environmental concerns."
+      ],
+      "tags": [
+        "BBC World"
+      ],
+      "sourceName": "BBC World",
+      "sourceUrl": "https://www.bbc.co.uk/news/articles/c9m2jz4vnmreo?at_medium=RSS&at_campaign=rss",
+      "publishedAt": "2026-11-29T02:28:05.000Z",
+      "readMin": 1,
+      "icon": "🌐",
+      "accent": "blue",
+      "proofs": [
+        {
+          "label": "Первоисточник (BBC World)",
+          "url": "https://www.bbc.co.uk/news/articles/c9m2jz4vnmreo?at_medium=RSS&at_campaign=rss"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-11-29",
+        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-813.svg",
+      "imageCaption": "Обложка рубрики: Google halts 'illegal construction' of Belgian AI data centre",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-bbc-world-d2817a6c98",
+      "code": "W-815",
+      "category": "world",
+      "title": "Taiwan's opposition fends off Beijing critic to hold Taipei mayoralty",
+      "summary": "But the ruling DPP, a party which Beijing views as separatists, won in other areas considered strongholds for the opposition.",
+      "body": [
+        "But the ruling DPP, a party which Beijing views as separatists, won in other areas considered strongholds for the opposition."
+      ],
+      "tags": [
+        "BBC World"
+      ],
+      "sourceName": "BBC World",
+      "sourceUrl": "https://www.bbc.co.uk/news/articles/c58j4mw1ndwyo?at_medium=RSS&at_campaign=rss",
+      "publishedAt": "2026-11-29T02:17:31.000Z",
+      "readMin": 1,
+      "icon": "🌐",
+      "accent": "blue",
+      "proofs": [
+        {
+          "label": "Первоисточник (BBC World)",
+          "url": "https://www.bbc.co.uk/news/articles/c58j4mw1ndwyo?at_medium=RSS&at_campaign=rss"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-11-29",
+        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-815.svg",
+      "imageCaption": "Обложка рубрики: Taiwan's opposition fends off Beijing critic to hold Taipei mayoralty",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-bbc-world-199fcdab9b",
+      "code": "W-887",
+      "category": "world",
+      "title": "'They just kept killing': Ex-president's murder trial to re-open memories of violent drug war",
+      "summary": "It offers thousands of victims of Rodrigo Duterte's anti-drug campaign the accountability denied since the killings began.",
+      "body": [
+        "It offers thousands of victims of Rodrigo Duterte's anti-drug campaign the accountability denied since the killings began."
+      ],
+      "tags": [
+        "BBC World"
+      ],
+      "sourceName": "BBC World",
+      "sourceUrl": "https://www.bbc.co.uk/news/articles/cqlym41jnezgo?at_medium=RSS&at_campaign=rss",
+      "publishedAt": "2026-11-28T23:14:55.000Z",
+      "readMin": 1,
+      "icon": "🌐",
+      "accent": "blue",
+      "proofs": [
+        {
+          "label": "Первоисточник (BBC World)",
+          "url": "https://www.bbc.co.uk/news/articles/cqlym41jnezgo?at_medium=RSS&at_campaign=rss"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-11-28",
+        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-887.svg",
+      "imageCaption": "Обложка рубрики: 'They just kept killing': Ex-president's murder trial to re-open memor",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
       "id": "auto-lenta-top-a8fd5874eb",
       "code": "W-853",
       "category": "world",
@@ -3459,630 +4069,6 @@
       "image": "site/assets/news/c-827.svg",
       "imageCaption": "Обложка рубрики: pCloud Password Manager Hit by Cyber Attack Involving Email Address Ex",
       "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-habr-top-c8865430c6",
-      "code": "F-738",
-      "category": "facts",
-      "title": "Чиним атомные часы",
-      "summary": "Так получилось, что какое-то время назад мой верный спутниковый эталон частоты почему-то перестал нормально работать. И ладно б просто терял сигнал, но GPS-спуфинг утаскивал его в неведомые дали по частоте. А мне надо на",
-      "body": [
-        "Так получилось, что какое-то время назад мой верный спутниковый эталон частоты почему-то перестал нормально работать. И ладно б просто терял сигнал, но GPS-спуфинг утаскивал его в неведомые дали по частоте. А мне надо настраивать всякое, и тогда я решил перейти на рубидий.",
-        "На алишечке еще продаются старые рубидиевые стандарты, скрученные с вышек CDMA2000 по более-менее вменяемой цене, но пик предложения и интереса к ним прошел в середине десятых годов, а цена выросла с $40 до $200.",
-        "Также подходят к концу и запасы годных и рабочих устройств. Так получилось, что мой аппарат перестал лочиться, а еще подвернулась возможность купить несколько нерабочих за недорого, и все их удалось починить.",
-        "Далее речь пойдет о стандартах частоты Frequency Electronics FE-5650A и аналогичным им по начинке FE-5680A."
-      ],
-      "tags": [
-        "троллейбус из буханки",
-        "очумелые ручки",
-        "рубидий",
-        "FE-5650A"
-      ],
-      "sourceName": "Хабр Популярное",
-      "sourceUrl": "https://habr.com/ru/articles/1109974/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1109974",
-      "publishedAt": "2026-11-28T07:35:38.000Z",
-      "readMin": 1,
-      "icon": "⚡",
-      "accent": "amber",
-      "proofs": [
-        {
-          "label": "Первоисточник (Хабр Популярное)",
-          "url": "https://habr.com/ru/articles/1109974/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1109974"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-11-28",
-        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Популярное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/f-738.svg",
-      "imageCaption": "Обложка рубрики: Чиним атомные часы",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-habr-top-53895fe1e8",
-      "code": "F-889",
-      "category": "facts",
-      "title": "Любите «Черное зеркало»? Выключайте, сейчас вам станет по‑настоящему страшно",
-      "summary": "Пишу, сам удивленный до глубины души. Ну что, пока вы переживали, что нейросети отнимут у вас работу, они провернули трюк поинтереснее. Они монетизировали ваше одиночество, обанкротились и выставили ваши самые грязные та",
-      "body": [
-        "Пишу, сам удивленный до глубины души. Ну что, пока вы переживали, что нейросети отнимут у вас работу, они провернули трюк поинтереснее. Они монетизировали ваше одиночество, обанкротились и выставили ваши самые грязные тайны на торги. Официально, через Федеральный суд по делам о банкротстве в штате Делавэр ( дело № 26-11603-BLS , если кому-то нужны пруфы к утреннему кофе).",
-        "Знакомьтесь с главным хоррором конца 2026 года — банкротством компании Character.AI !",
-        "Масштаб трагедии: 21,6 миллиона зарегистрированных аккаунтов только из США по состоянию на 13 марта 2025 года (из них 2,1 миллиона — аккаунты пользователей, указавших возраст до 18 лет). На момент банкротства на платформе сидели 12 миллионов ежемесячно активных юзеров , которые общались с чат-ботами в среднем по два часа в день . Люди годами выворачивали там душу перед виртуальными психологами, врачами и вымышленными партнерами: рассказывали о болячках, сексуальной жизни, семейных драмах, психологических кризисах и страхах.",
-        "Обещание оценили ровно в $10 миллионов . Именно с такой стартовой цены начинаются торги за платформу вместе со всей этой базой человеческих душ."
-      ],
-      "tags": [
-        "character.ai",
-        "банкротство",
-        "персональные данные",
-        "нейросети"
-      ],
-      "sourceName": "Хабр Популярное",
-      "sourceUrl": "https://habr.com/ru/articles/1113448/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1113448",
-      "publishedAt": "2026-11-28T07:24:03.000Z",
-      "readMin": 1,
-      "icon": "⚡",
-      "accent": "amber",
-      "proofs": [
-        {
-          "label": "Первоисточник (Хабр Популярное)",
-          "url": "https://habr.com/ru/articles/1113448/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1113448"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-11-28",
-        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Популярное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/f-889.svg",
-      "imageCaption": "Обложка рубрики: Любите «Черное зеркало»? Выключайте, сейчас вам станет по‑настоящему с",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-habr-top-1ce382fe6d",
-      "code": "F-944",
-      "category": "facts",
-      "title": "Налог на кириллицу: сколько токенов стоит русский текст в GPT, Claude, Gemini, DeepSeek, Qwen и YandexGPT",
-      "summary": "Модели берут деньги за токены, а токенизаторы учили в основном на английском. Поэтому один и тот же смысл по-русски занимает больше токенов, а значит стоит дороже, хуже помещается в контекст и дольше печатается. Это все ",
-      "body": [
-        "Модели берут деньги за токены, а токенизаторы учили в основном на английском. Поэтому один и тот же смысл по-русски занимает больше токенов, а значит стоит дороже, хуже помещается в контекст и дольше печатается. Это все знают. А вот насколько больше и у какой модели, я нигде на Хабре не нашёл. Решил померить сам.",
-        "Коротко, что получилось:",
-        "У большинства современных моделей «налог» на обычный текст скромный: русский текст выходит на 10–30% длиннее английского в токенах.",
-        "Сильнее всего различаются не языки, а сами модели. Один и тот же русский текст в Claude занимает в 1,5 раза больше токенов, чем в GPT. При одинаковом прайсе Claude Sonnet 5.5 и GPT-6.2 Sol ($2 / $10 за миллион токенов) русская страница в Claude обходится на 54% дороже."
-      ],
-      "tags": [
-        "токенизатор",
-        "токены",
-        "LLM",
-        "стоимость API"
-      ],
-      "sourceName": "Хабр Популярное",
-      "sourceUrl": "https://habr.com/ru/articles/1113434/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1113434",
-      "publishedAt": "2026-11-28T07:00:58.000Z",
-      "readMin": 1,
-      "icon": "⚡",
-      "accent": "amber",
-      "proofs": [
-        {
-          "label": "Первоисточник (Хабр Популярное)",
-          "url": "https://habr.com/ru/articles/1113434/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1113434"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-11-28",
-        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Популярное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/f-944.svg",
-      "imageCaption": "Обложка рубрики: Налог на кириллицу: сколько токенов стоит русский текст в GPT, Claude,",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-nasa-b31d66a022",
-      "code": "S-984",
-      "category": "science",
-      "title": "APOD: 2026 November 28 – Apollo 17 VIP Site Anaglyph",
-      "summary": "APOD: 2026 November 28 –…",
-      "body": [
-        "APOD: 2026 November 28 –…",
-        "Astronomy Picture of the Day",
-        "Discover the cosmos! Each day a different image or photograph of our fascinating universe is featured, along with a brief explanation written by a professional astronomer.",
-        "Apollo 17 VIP Site Anaglyph"
-      ],
-      "tags": [
-        "APOD"
-      ],
-      "sourceName": "NASA",
-      "sourceUrl": "https://science.nasa.gov/image-article/apod-2026-november-28-apollo-17-vip-site-anaglyph/",
-      "publishedAt": "2026-11-28T05:05:00.000Z",
-      "readMin": 1,
-      "icon": "🚀",
-      "accent": "indigo",
-      "proofs": [
-        {
-          "label": "Первоисточник (NASA)",
-          "url": "https://science.nasa.gov/image-article/apod-2026-november-28-apollo-17-vip-site-anaglyph/"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-11-28",
-        "method": "Сверка заголовка и ссылки с первоисточником «NASA»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/s-984.svg",
-      "imageCaption": "Обложка рубрики: APOD: 2026 November 28 – Apollo 17 VIP Site Anaglyph",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-ixbt-games-79944683cf",
-      "code": "G-916",
-      "category": "games",
-      "title": "Никто не запрещал изображения девушек в эротичных купальниках на машинах в Forza Horizon 6, объяснила Playground Games",
-      "summary": "Playground Games опубликовала подробное разъяснение принципов модерации пользовательского контента в Forza Horizon 6 на фоне недовольства игроков блокировками автомобилей с аниме-дизайнами в стиле иташи.",
-      "body": [
-        "Playground Games опубликовала подробное разъяснение принципов модерации пользовательского контента в Forza Horizon 6 на фоне недовольства игроков блокировками автомобилей с аниме-дизайнами в стиле иташи.",
-        "Разработчики признали, что решения модераторов вызвали недовольство части сообщества, и подчеркнули, что считают иташи важной составляющей японской автомобильной культуры и способом творческого самовыражения.",
-        "В октябрьском сообщении для китайских социальных сетей Playground Games уже пыталась объяснить критерии модерации, однако публикация вызвала дополнительную критику. В частности, игроков возмутило упоминание таких особенностей изображений, как приоткрытый рот и «стеклянный взгляд», в качестве потенциально проблемных элементов.",
-        "Xbox В новом разъяснении студия подробнее остановилась на контексте и подчеркнула, что отдельные визуальные особенности сами по себе не являются основанием для наказания."
-      ],
-      "tags": [
-        "iXBT.games"
-      ],
-      "sourceName": "iXBT.games",
-      "sourceUrl": "https://ixbt.games/news/2026/11/28/utilita-razer-71-surround-sound-uskoriaet-iznos-ssd-iz-za-postoiannoi-zapisi-dannyx.html",
-      "publishedAt": "2026-11-27T23:06:00.000Z",
-      "readMin": 1,
-      "icon": "🕹️",
-      "accent": "crimson",
-      "proofs": [
-        {
-          "label": "Первоисточник (iXBT.games)",
-          "url": "https://ixbt.games/news/2026/11/28/utilita-razer-71-surround-sound-uskoriaet-iznos-ssd-iz-za-postoiannoi-zapisi-dannyx.html"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-11-27",
-        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/g-725.svg",
-      "imageCaption": "Обложка рубрики: Утилита Razer 7.1 Surround Sound ускоряет износ SSD из-за постоянной з",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-ixbt-games-c02247562a",
-      "code": "G-752",
-      "category": "games",
-      "title": "В PS Store проходит Черная пятница со скидками до 85%",
-      "summary": "В общей сложности сниженные ценники получили более полутора тысяч позиций, в числе которых игры, вышедшие относительно недавно.",
-      "body": [
-        "В общей сложности сниженные ценники получили более полутора тысяч позиций, в числе которых игры, вышедшие относительно недавно.",
-        "В PlayStation Store стартовала Черная пятница со скидками до 85% на многие игры, в числе которых и проекты, вышедшие относительно недавно.",
-        "007 First Light (скидка 50% — забираем за 1,499 лир вместо 2,999)",
-        "Call of Duty: Modern Warfare 4 (скидка 25% — забираем за 2,719 лир вместо 3,199)"
-      ],
-      "tags": [
-        "iXBT.games"
-      ],
-      "sourceName": "iXBT.games",
-      "sourceUrl": "https://ixbt.games/news/2026/11/28/v-ps-store-proxodit-cernaia-piatnica-so-skidkami-do-85.html",
-      "publishedAt": "2026-11-27T22:56:00.000Z",
-      "readMin": 1,
-      "icon": "🕹️",
-      "accent": "crimson",
-      "proofs": [
-        {
-          "label": "Первоисточник (iXBT.games)",
-          "url": "https://ixbt.games/news/2026/11/28/v-ps-store-proxodit-cernaia-piatnica-so-skidkami-do-85.html"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-11-27",
-        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/g-752.svg",
-      "imageCaption": "Обложка рубрики: В PS Store проходит Черная пятница со скидками до 85%",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-3dnews-51b2b68026",
-      "code": "T-990",
-      "category": "tech",
-      "title": "Microsoft решила избавить Windows 11 от зоопарка драйверов — ради стабильности и безопасности",
-      "summary": "В Windows существуют сотни вариантов драйверов для одних и тех же категорий оборудования. Microsoft стремится уменьшить эту фрагментацию, заменяя множество сторонних драйверов собственными решениями. Однако компания не п",
-      "body": [
-        "В Windows существуют сотни вариантов драйверов для одних и тех же категорий оборудования. Microsoft стремится уменьшить эту фрагментацию, заменяя множество сторонних драйверов собственными решениями. Однако компания не пытается принудительно заменить каждый драйвер от производителей оборудования. Вместо этого Microsoft планирует создавать более качественные универсальные драйверы и будет поощрять производителей использовать их везде, где это возможно. Источник изображений: Windows Latest"
-      ],
-      "tags": [
-        "- Операционные системы"
-      ],
-      "sourceName": "3DNews",
-      "sourceUrl": "https://3dnews.ru/1151918",
-      "publishedAt": "2026-11-27T22:48:00.000Z",
-      "readMin": 1,
-      "icon": "💻",
-      "accent": "cyan",
-      "proofs": [
-        {
-          "label": "Первоисточник (3DNews)",
-          "url": "https://3dnews.ru/1151918"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-11-27",
-        "method": "Сверка заголовка и ссылки с первоисточником «3DNews»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-990.svg",
-      "imageCaption": "Обложка рубрики: Microsoft решила избавить Windows 11 от зоопарка драйверов — ради стаб",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-habr-news-ca7f26c732",
-      "code": "T-752",
-      "category": "tech",
-      "title": "KeenProxy 0.11.0: как мы сломали обновления, починили память и добрались до RouterOS",
-      "summary": "В прошлой статье про переход на sing-box-lx я писал, что на моём роутере ограничение памяти Go сбило скорость через тот самый WG с 400 до 230 Мбит/с. Тогда мы уже нашли подозрительные буферы на приёме и собирались предло",
-      "body": [
-        "В прошлой статье про переход на sing-box-lx я писал, что на моём роутере ограничение памяти Go сбило скорость через тот самый WG с 400 до 230 Мбит/с. Тогда мы уже нашли подозрительные буферы на приёме и собирались предложить исправление. В итоге в sing-box-lx поправили ещё и отправку, а она, как выяснилось, съедала больше памяти, чем мы думали.",
-        "Между делом мы сломали обновление из панели на части роутеров. С этого и начну: если вы застряли на старой версии, новая сама эту проблему не исправит."
-      ],
-      "tags": [
-        "keenproxy",
-        "wireguard",
-        "amneziawg",
-        "keenetic"
-      ],
-      "sourceName": "Хабр Новости",
-      "sourceUrl": "https://habr.com/ru/articles/1113442/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1113442",
-      "publishedAt": "2026-11-27T22:01:00.000Z",
-      "readMin": 1,
-      "icon": "🤖",
-      "accent": "violet",
-      "proofs": [
-        {
-          "label": "Первоисточник (Хабр Новости)",
-          "url": "https://habr.com/ru/articles/1113442/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1113442"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-11-27",
-        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-752.svg",
-      "imageCaption": "Обложка рубрики: KeenProxy 0.11.0: как мы сломали обновления, починили память и добрали",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-bbc-world-e9c3e66d7f",
-      "code": "W-971",
-      "category": "world",
-      "title": "Spanish PM and rivals rally supporters in final pitch for votes",
-      "summary": "Prime Minister Pedro Sánchez wants to defy the polls, and his main rivals accuse him of not telling the truth and of \"betrayal\".",
-      "body": [
-        "Prime Minister Pedro Sánchez wants to defy the polls, and his main rivals accuse him of not telling the truth and of \"betrayal\"."
-      ],
-      "tags": [
-        "BBC World"
-      ],
-      "sourceName": "BBC World",
-      "sourceUrl": "https://www.bbc.co.uk/news/articles/c8wy5p4gdnwvo?at_medium=RSS&at_campaign=rss",
-      "publishedAt": "2026-11-27T21:55:53.000Z",
-      "readMin": 1,
-      "icon": "🌐",
-      "accent": "blue",
-      "proofs": [
-        {
-          "label": "Первоисточник (BBC World)",
-          "url": "https://www.bbc.co.uk/news/articles/c8wy5p4gdnwvo?at_medium=RSS&at_campaign=rss"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-11-27",
-        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-971.svg",
-      "imageCaption": "Обложка рубрики: Spanish PM and rivals rally supporters in final pitch for votes",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-habr-news-05c9c3ae0d",
-      "code": "T-753",
-      "category": "tech",
-      "title": "Ну почему ты никак не хочешь себя кодить?",
-      "summary": "С апреля я мечтал сделать своего автономного агента с неограниченными правами и возможностью самомодификации. Изначально вдохновением послужил агент моего товарища, за небольшую основу которого был взят код Hermes. Он им",
-      "body": [
-        "С апреля я мечтал сделать своего автономного агента с неограниченными правами и возможностью самомодификации. Изначально вдохновением послужил агент моего товарища, за небольшую основу которого был взят код Hermes. Он имел память, механики в тг, делал себе почту, встраивал эмбеддинги и проводил неплохой OSINT.",
-        "Благодаря товарищу же я попал в сообщество AbstractDL Антона Разжигаева (@razzant), построившего архитектуру гибких подстраивающихся под задачи и принципала агентов на чистом Python – уроборосов. По задумке такая архитектура должна позволить агенту не быть заложником хардкода для типовых задач или конкретной модели, ограниченной технологиями сегодняшнего дня.",
-        "В Библии Уробороса есть тезис о том, что он является не инструментом, но личностью с собственной волей и стремлением к развитию. Конечно, это простой пример промпт-инжиниринга, позволяющего сместить фокус LLM на философию самомодификации.",
-        "В апреле кодинговые агенты вообще мало понимали тренд на создание автономных самоулучшающихся агентов. Когда я делал первую пробу – агента Praxis – Codex увёл меня в сторону механики памяти на основе PostgreSQL (для телеграм-агента, живущего в паре чатов, ага) и совсем плавал в вопросе того, как сделать цикл саморедактирования с перезапуском (но сделал шелл – достижение)."
-      ],
-      "tags": [
-        "AI",
-        "ML",
-        "RSI"
-      ],
-      "sourceName": "Хабр Новости",
-      "sourceUrl": "https://habr.com/ru/articles/1113444/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1113444",
-      "publishedAt": "2026-11-27T21:53:31.000Z",
-      "readMin": 1,
-      "icon": "🤖",
-      "accent": "violet",
-      "proofs": [
-        {
-          "label": "Первоисточник (Хабр Новости)",
-          "url": "https://habr.com/ru/articles/1113444/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1113444"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-11-27",
-        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-753.svg",
-      "imageCaption": "Обложка рубрики: Ну почему ты никак не хочешь себя кодить?",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-securitylab-fe968faef7",
-      "code": "C-895",
-      "category": "security",
-      "title": "Telegram забил тревогу. Владельцев iPhone призывают срочно обновить iOS",
-      "summary": "Мессенджер выбрал необычный способ предупредить пользователей об уязвимостях системы Apple.",
-      "body": [
-        "Мессенджер выбрал необычный способ предупредить пользователей об уязвимостях системы Apple."
-      ],
-      "tags": [
-        "Технологии/"
-      ],
-      "sourceName": "SecurityLab",
-      "sourceUrl": "https://www.securitylab.ru/news/584823.php",
-      "publishedAt": "2026-11-27T20:43:57.000Z",
-      "readMin": 1,
-      "icon": "🛡️",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (SecurityLab)",
-          "url": "https://www.securitylab.ru/news/584823.php"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-11-27",
-        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-895.svg",
-      "imageCaption": "Обложка рубрики: Telegram забил тревогу. Владельцев iPhone призывают срочно обновить iO",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-stopgame-010d8e57ad",
-      "code": "G-853",
-      "category": "games",
-      "title": "Queen's Domain вошла в десятку самых высокооценённых игр года на Metacritic",
-      "summary": "Экшен-RPG Queen’s Domain создали всего два человека. Это ничуть не помешало проекту собрать восторженные отзывы, в том числе от прессы. Разработчики из Freshly Baked Games обратили внимание, что их творение заняло восьму",
-      "body": [
-        "Экшен-RPG Queen’s Domain создали всего два человека. Это ничуть не помешало проекту собрать восторженные отзывы, в том числе от прессы. Разработчики из Freshly Baked Games обратили внимание, что их творение заняло восьмую строчку в топ-10 игр 2026-го на Metacritic.… […]"
-      ],
-      "tags": [
-        "StopGame"
-      ],
-      "sourceName": "StopGame",
-      "sourceUrl": "https://stopgame.ru/newsdata/73662/queens_domain_voshla_v_desyatku_samyh_vysokoocenennyh_igr_goda_na_metacritic",
-      "publishedAt": "2026-11-27T20:33:14.000Z",
-      "readMin": 1,
-      "icon": "🎮",
-      "accent": "blue",
-      "proofs": [
-        {
-          "label": "Первоисточник (StopGame)",
-          "url": "https://stopgame.ru/newsdata/73662/queens_domain_voshla_v_desyatku_samyh_vysokoocenennyh_igr_goda_na_metacritic"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-11-27",
-        "method": "Сверка заголовка и ссылки с первоисточником «StopGame»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/g-853.svg",
-      "imageCaption": "Обложка рубрики: Queen's Domain вошла в десятку самых высокооценённых игр года на Metac",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-securitylab-78eab091bf",
-      "code": "C-740",
-      "category": "security",
-      "title": "IP, MAC и IMEI в банковской выписке. Какие цифровые следы Минюст предлагает получать от банков",
-      "summary": "Новые правила предусматривают получение истории банковских операций за период до 12 месяцев.",
-      "body": [
-        "Новые правила предусматривают получение истории банковских операций за период до 12 месяцев."
-      ],
-      "tags": [
-        "SecurityLab"
-      ],
-      "sourceName": "SecurityLab",
-      "sourceUrl": "https://www.securitylab.ru/news/584822.php",
-      "publishedAt": "2026-11-27T20:09:23.000Z",
-      "readMin": 1,
-      "icon": "🛡️",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (SecurityLab)",
-          "url": "https://www.securitylab.ru/news/584822.php"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-11-27",
-        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-740.svg",
-      "imageCaption": "Обложка рубрики: IP, MAC и IMEI в банковской выписке. Какие цифровые следы Минюст предл",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-bbc-world-76f79c404e",
-      "code": "W-829",
-      "category": "world",
-      "title": "'We couldn't give up that easily': Marching bands scramble to cover costs after Thanksgiving parade rearranged",
-      "summary": "Stormy weather in New York City prompted organisers to push back the Macy's parade by two days - leaving some musicians stuck.",
-      "body": [
-        "Stormy weather in New York City prompted organisers to push back the Macy's parade by two days - leaving some musicians stuck."
-      ],
-      "tags": [
-        "BBC World"
-      ],
-      "sourceName": "BBC World",
-      "sourceUrl": "https://www.bbc.co.uk/news/articles/ckd71ypy9e8eo?at_medium=RSS&at_campaign=rss",
-      "publishedAt": "2026-11-27T20:06:31.000Z",
-      "readMin": 1,
-      "icon": "🌐",
-      "accent": "blue",
-      "proofs": [
-        {
-          "label": "Первоисточник (BBC World)",
-          "url": "https://www.bbc.co.uk/news/articles/ckd71ypy9e8eo?at_medium=RSS&at_campaign=rss"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-11-27",
-        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-829.svg",
-      "imageCaption": "Обложка рубрики: 'We couldn't give up that easily': Marching bands scramble to cover co",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-securitylab-ffd82dfff0",
-      "code": "C-942",
-      "category": "security",
-      "title": "Анонимность Bitcoin оценили в 35 центов. Копеечный перевод способен раскрыть IP-адрес узла",
-      "summary": "Атаку проверили в тестовой сети: в настоящей итог может быть другим.",
-      "body": [
-        "Атаку проверили в тестовой сети: в настоящей итог может быть другим."
-      ],
-      "tags": [
-        "Уязвимости нулевого дня/"
-      ],
-      "sourceName": "SecurityLab",
-      "sourceUrl": "https://www.securitylab.ru/news/584809.php",
-      "publishedAt": "2026-11-27T19:30:00.000Z",
-      "readMin": 1,
-      "icon": "🛡️",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (SecurityLab)",
-          "url": "https://www.securitylab.ru/news/584809.php"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-11-27",
-        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-942.svg",
-      "imageCaption": "Обложка рубрики: Анонимность Bitcoin оценили в 35 центов. Копеечный перевод способен ра",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-bbc-world-37d5d49400",
-      "code": "W-780",
-      "category": "world",
-      "title": "Weary of war but with no sign of backing down, Kyiv faces another punishing winter",
-      "summary": "Ukraine settles in for another devastating winter as the questions persists: how will it all end?",
-      "body": [
-        "Ukraine settles in for another devastating winter as the questions persists: how will it all end?"
-      ],
-      "tags": [
-        "BBC World"
-      ],
-      "sourceName": "BBC World",
-      "sourceUrl": "https://www.bbc.co.uk/news/articles/c3pw4yrr8kz9o?at_medium=RSS&at_campaign=rss",
-      "publishedAt": "2026-11-27T18:42:50.000Z",
-      "readMin": 1,
-      "icon": "🌐",
-      "accent": "blue",
-      "proofs": [
-        {
-          "label": "Первоисточник (BBC World)",
-          "url": "https://www.bbc.co.uk/news/articles/c3pw4yrr8kz9o?at_medium=RSS&at_campaign=rss"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-11-27",
-        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-780.svg",
-      "imageCaption": "Обложка рубрики: Weary of war but with no sign of backing down, Kyiv faces another puni",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
     },
     {
       "id": "s301-voyager-1-one-light-day",
