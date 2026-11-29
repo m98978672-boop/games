@@ -1,45 +1,66 @@
 window.VIDEO_CATALOG = [
   {
+    id: "ep10-part1",
+    title: "Эпизод 10 — Тень и сосиска · Часть 1",
+    description: "Дождь кончился. Тень не нападает — она садится у ворот и ждёт. У ворот — пустая миска. Борис понимает: тут все кого-то ждут.",
+    file: "boris_ep10_part1_shorts.mp4", poster: "thumb_ep10a.png", duration: 52,
+    format: "9:16", category: "shorts", series: "ep10", channel: "Канал Бориса", badge: "НОВОЕ", order: 0, part: 1, parts: 3
+  },
+  {
+    id: "ep10-part2",
+    title: "Эпизод 10 — Тень и сосиска · Часть 2",
+    description: "Общая сосиска на рассвете, скамейка на троих и знакомство без слов. Человек говорит «Грей», Борис говорит «Комочек».",
+    file: "boris_ep10_part2_shorts.mp4", poster: "thumb_ep10b.png", duration: 58,
+    format: "9:16", category: "shorts", series: "ep10", channel: "Канал Бориса", badge: "НОВОЕ", order: 1, part: 2, parts: 3
+  },
+  {
+    id: "ep10-part3",
+    title: "Эпизод 10 — Тень и сосиска · Часть 3",
+    description: "Вторая миска у забора, Тень на крыльце и три силуэта на рассвете. Финал сезона: кот вышел на обход — и вернулся с семьёй.",
+    file: "boris_ep10_part3_shorts.mp4", poster: "thumb_ep10c.png", duration: 58,
+    format: "9:16", category: "shorts", series: "ep10", channel: "Канал Бориса", badge: "НОВОЕ", order: 2, part: 3, parts: 3
+  },
+  {
     id: "ep09-part1",
     title: "Эпизод 9 — Комочек и Тень · Часть 1",
     description: "Весенняя капель: под лавкой Борис находит серый комочек, который шипит на весь двор. Борис решает: комочек пойдёт с ним.",
     file: "boris_ep09_part1_shorts.mp4", poster: "thumb_ep09a.png", duration: 58,
-    format: "9:16", category: "shorts", series: "ep09", channel: "Канал Бориса", badge: "НОВОЕ", order: 0, part: 1, parts: 3
+    format: "9:16", category: "shorts", series: "ep09", channel: "Канал Бориса", badge: "ЭПИЗОД 9", order: 3, part: 1, parts: 3
   },
   {
     id: "ep09-part2",
     title: "Эпизод 9 — Комочек и Тень · Часть 2",
     description: "Комочек живёт в коробке из EP8. Ночью гроза распахивает дверь, и комочек убегает в ливень. Борис выходит в темноту.",
     file: "boris_ep09_part2_shorts.mp4", poster: "thumb_ep09b.png", duration: 53,
-    format: "9:16", category: "shorts", series: "ep09", channel: "Канал Бориса", badge: "НОВОЕ", order: 1, part: 2, parts: 3
+    format: "9:16", category: "shorts", series: "ep09", channel: "Канал Бориса", badge: "ЭПИЗОД 9", order: 4, part: 2, parts: 3
   },
   {
     id: "ep09-part3",
     title: "Эпизод 9 — Комочек и Тень · Часть 3",
     description: "Борис находит комочка под дождём и несёт домой. Но из ворот выходит Тень — большой чёрный пёс. Предфинал.",
     file: "boris_ep09_part3_shorts.mp4", poster: "thumb_ep09c.png", duration: 47,
-    format: "9:16", category: "shorts", series: "ep09", channel: "Канал Бориса", badge: "НОВОЕ", order: 2, part: 3, parts: 3
+    format: "9:16", category: "shorts", series: "ep09", channel: "Канал Бориса", badge: "ЭПИЗОД 9", order: 5, part: 3, parts: 3
   },
   {
     id: "ep08-part1",
     title: "Эпизод 8 — Коробка счастья · Часть 1",
     description: "Коробка приехала: Борис обходит её по кругу, нюхает и селится внутрь. Вечером место в коробке — трон, который не оспаривают.",
     file: "boris_ep08_part1_shorts.mp4", poster: "thumb_ep08a.png", duration: 48,
-    format: "9:16", category: "shorts", series: "ep08", channel: "Канал Бориса", badge: "ЭПИЗОД 8", order: 3, part: 1, parts: 3
+    format: "9:16", category: "shorts", series: "ep08", channel: "Канал Бориса", badge: "ЭПИЗОД 8", order: 6, part: 1, parts: 3
   },
   {
     id: "ep08-part2",
     title: "Эпизод 8 — Коробка счастья · Часть 2",
     description: "Великий коробочный спор: Мурка заняла место, коты ходят кругами, а Барсик молча сел и уехал кататься по полу. Проезд платный.",
     file: "boris_ep08_part2_shorts.mp4", poster: "thumb_ep08b.png", duration: 48,
-    format: "9:16", category: "shorts", series: "ep08", channel: "Канал Бориса", badge: "ЭПИЗОД 8", order: 4, part: 2, parts: 3
+    format: "9:16", category: "shorts", series: "ep08", channel: "Канал Бориса", badge: "ЭПИЗОД 8", order: 7, part: 2, parts: 3
   },
   {
     id: "ep08-part3",
     title: "Эпизод 8 — Коробка счастья · Часть 3",
     description: "Человек вырезал окно — и коробка стала домом: Мурка на входе, Борис на крыше, Барсик в очереди. Вечером дом горит тёплым светом.",
     file: "boris_ep08_part3_shorts.mp4", poster: "thumb_ep08c.png", duration: 51,
-    format: "9:16", category: "shorts", series: "ep08", channel: "Канал Бориса", badge: "ЭПИЗОД 8", order: 5, part: 3, parts: 3
+    format: "9:16", category: "shorts", series: "ep08", channel: "Канал Бориса", badge: "ЭПИЗОД 8", order: 8, part: 3, parts: 3
   },
   
   
@@ -49,14 +70,14 @@ window.VIDEO_CATALOG = [
     title: "Эпизод 7 — Первый снег",
     description: "Зимний день кота Бориса: скрипучий снег, чих в сугроб, снеговик с сосиской и тёплое окно человека.",
     file: "boris_ep07_shorts.mp4", poster: "thumb_ep07.png", duration: 54,
-    format: "9:16", category: "shorts", series: "ep07", channel: "Канал Бориса", badge: "ЭПИЗОД 7", order: 6
+    format: "9:16", category: "shorts", series: "ep07", channel: "Канал Бориса", badge: "ЭПИЗОД 7", order: 9
   },
   {
     id: "ep06-part1",
     title: "Эпизод 6 — Просто жизнь",
     description: "Обычный день кота Бориса: будильник-рыба, горка с картонкой, полотенце-привидение и закат на крыше. Никаких обзоров — только жизнь.",
     file: "boris_ep06_shorts.mp4", poster: "thumb_ep06.png", duration: 52,
-    format: "9:16", category: "shorts", series: "ep06", channel: "Канал Бориса", badge: "ЭПИЗОД 6", order: 7
+    format: "9:16", category: "shorts", series: "ep06", channel: "Канал Бориса", badge: "ЭПИЗОД 6", order: 10
   },
   
   

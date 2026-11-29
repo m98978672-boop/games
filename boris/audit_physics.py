@@ -23,10 +23,15 @@ BOXES = {
     60: lambda t: (0.30, 2.10, 0.816, None), 61: lambda t: (0.30, 2.10, 0.816, None),
     62: lambda t: (0.30, 2.10, 0.816, None),
     63: lambda t: (0, 0, None, None), 64: lambda t: (0, 0, None, None), 65: lambda t: (0, 0, None, None),
+    66: lambda t: (0, 0, None, None), 67: lambda t: (0, 0, None, None),
+    68: lambda t: (0.30, 2.10, 0.816, None), 69: lambda t: (0, 0, None, None),
+    70: lambda t: (0, 0, None, None), 71: lambda t: (0.30, 2.10, 0.816, None),
+    72: lambda t: (0, 0, None, None), 73: lambda t: (0, 0, None, None), 74: lambda t: (0.30, 2.10, 0.816, None),
 }
 WIN = (0.19, 0.68)  # проём окна в коробке (cut>=2): проход сквозь стенку легален
 ANIM = {48: 16, 49: 16, 50: 15, 51: 16, 52: 17, 53: 16, 54: 16, 55: 16, 56: 16,
-        57: 16, 58: 16, 59: 16, 60: 16, 61: 16, 62: 16, 63: 16, 64: 16, 65: 16}
+        57: 16, 58: 16, 59: 16, 60: 16, 61: 16, 62: 16, 63: 16, 64: 16, 65: 16,
+        66: 16, 67: 16, 68: 16, 69: 16, 70: 16, 71: 16, 72: 16, 73: 16, 74: 16}
 HW, HD, WALL = 0.55, 0.50, 0.06
 
 def circle_ring_hit(cx, cz, r, bx, bz):
