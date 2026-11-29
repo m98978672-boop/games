@@ -1,10 +1,14 @@
 """Private Warzone recording probe; failures are not victories or publishable reviews."""
+import hashlib
+import io
 import json
 import os
 import subprocess
 import sys
 import time
 from pathlib import Path
+
+from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from strategy_qwen import StrategyQwen
@@ -27,6 +31,26 @@ def mission_stalled(trace, campaign_selected):
     return (campaign_selected and len(trace) >= 12 and
             all(not event['ocr_menu'] and event['frame_feedback']['assessment'] == 'little_visible_change'
                 for event in trace[-12:]))
+
+
+def save_action_frame(folder, step, phase, png):
+    """Preserve bounded visual evidence; never label it as success or failure."""
+    if type(step) is not int or not 1 <= step <= 60 or phase not in ('before', 'after'):
+        raise ValueError('Invalid evidence identity')
+    if not isinstance(png, bytes) or not 0 < len(png) <= 2_000_000:
+        raise ValueError('Invalid evidence frame')
+    with Image.open(io.BytesIO(png)) as image:
+        if image.format != 'PNG' or image.size != (800, 600):
+            raise ValueError('Expected an 800x600 PNG')
+        image = image.convert('RGB')
+    destination = folder / 'action-frames'
+    destination.mkdir(exist_ok=True)
+    relative = f'action-frames/{step:02}-{phase}.jpg'
+    path = folder / relative
+    if path.exists() or path.is_symlink():
+        raise ValueError('Evidence frame already exists')
+    image.save(path, 'JPEG', quality=85, optimize=True)
+    return {'path': relative, 'sha256': hashlib.sha256(path.read_bytes()).hexdigest()}
 
 
 def call(*args, timeout=30, capture=False):
@@ -60,6 +84,8 @@ def run(out):
             time.sleep(2)
             after = call('exec', CONTAINER, 'python3', '/app/container.py', 'screenshot', capture=True).stdout
             feedback = compare_frames(shot, after)
+            evidence = {'before': save_action_frame(out, index+1, 'before', shot),
+                        'after': save_action_frame(out, index+1, 'after', after)}
             if action == 'DISMISS_MISSING_VIDEOS':
                 (out / 'notice-before.png').write_bytes(shot)
                 (out / 'notice-after.png').write_bytes(after)
@@ -67,7 +93,7 @@ def run(out):
             agent.frame_feedback = feedback['assessment']
             trace.append({'step': index+1, 'elapsed_seconds': at, 'action': action, 'command': command,
                           'ocr_menu': agent.last_menu, 'model_observation': agent.last_observation,
-                          'frame_feedback': feedback})
+                          'frame_feedback': feedback, 'visual_evidence': evidence})
             print(f'Action {index+1}: {action} at {at}s; {feedback["assessment"]}', flush=True)
             if menu_stalled(trace, agent.campaign_selected):
                 print('Stopping private capture: unidentified menu remained static.', flush=True)
