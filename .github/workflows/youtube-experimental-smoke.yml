@@ -349,6 +349,8 @@ jobs:
           PYCODE
       - name: Compare OCR preprocessing on the captured menu
         run: python youtube-bot/warzone_probe/test_ocr_variants.py "$RUNNER_TEMP/private-capture/notice-after.png"
+      - name: Compare OCR on the stalled submenu
+        run: python youtube-bot/warzone_probe/test_ocr_variants.py "$RUNNER_TEMP/private-capture/final-frame.png"
       - name: Show the warning before dismissal
         env:
           FRAME_NAME: notice-before.png
