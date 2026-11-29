@@ -393,6 +393,10 @@ check('откат не вернулся: память карты хранит te
 check('откат не вернулся: страница-отчёт показывает найденные финалы',
   (await readFile(path.join(home, '..', 'tools', 'make-lost-spot-report.py'), 'utf8'))
     .includes('Найденные финалы'));
+const spotReportGen = await readFile(path.join(home, '..', 'tools', 'make-lost-spot-report.py'), 'utf8');
+check('отчёт заполняет финалы и не оставляет заглушек {{nend}}/{{endings}}',
+  spotReportGen.includes("'nend': len(endings), 'endings': endings_html")
+  && spotReportGen.includes("report.get('endingsSeen')"));
 
 check('ребро пишется ключом ПРЕДЫДУЩЕГО места (иначе петля не видна: 185 кругов)',
   expNow.includes("'from_key': my_key") && expNow.includes("prev_key[0] = my_key")
