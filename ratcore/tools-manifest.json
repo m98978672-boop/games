@@ -1446,161 +1446,6 @@
       "summary": "Применить клип к позе в заданный момент времени с плавной интерполяцией"
     },
     {
-      "id": "grid.addHub",
-      "branch": "grid",
-      "tier": "pack",
-      "tags": [
-        "bridge",
-        "hub",
-        "узел",
-        "энергия",
-        "накопитель",
-        "магистраль"
-      ],
-      "summary": "Создать узел магистрали: накопитель энергии или буфер контента с приоритетами"
-    },
-    {
-      "id": "grid.addTrunk",
-      "branch": "grid",
-      "tier": "pack",
-      "tags": [
-        "bridge",
-        "trunk",
-        "магистраль",
-        "линия",
-        "снабжение"
-      ],
-      "summary": "Создать магистраль — линию снабжения из нескольких каналов"
-    },
-    {
-      "id": "grid.addChannel",
-      "branch": "grid",
-      "tier": "pack",
-      "tags": [
-        "bridge",
-        "channel",
-        "канал",
-        "пропускная способность",
-        "задержка"
-      ],
-      "summary": "Добавить в магистраль канал с пропускной способностью, задержкой и потерями"
-    },
-    {
-      "id": "grid.send",
-      "branch": "grid",
-      "tier": "pack",
-      "tags": [
-        "bridge",
-        "send",
-        "отправка",
-        "энергия",
-        "нагрузка",
-        "балансировка"
-      ],
-      "summary": "Отправить нагрузку по магистрали с балансировкой по живым каналам"
-    },
-    {
-      "id": "grid.requestPower",
-      "branch": "grid",
-      "tier": "pack",
-      "tags": [
-        "power",
-        "энергия",
-        "запрос",
-        "приоритет",
-        "питание"
-      ],
-      "summary": "Запросить энергию у узла по приоритету: сначала критичное, потом фоновое"
-    },
-    {
-      "id": "grid.deliver",
-      "branch": "grid",
-      "tier": "pack",
-      "tags": [
-        "delivery",
-        "content",
-        "доставка",
-        "контент",
-        "модель",
-        "текстура",
-        "ETA"
-      ],
-      "summary": "Поставить контент в очередь доставки по мосту и получить честное время готовности"
-    },
-    {
-      "id": "grid.when",
-      "branch": "grid",
-      "tier": "pack",
-      "tags": [
-        "delivery",
-        "eta",
-        "когда",
-        "доставка",
-        "ожидание"
-      ],
-      "summary": "Узнать, когда именно контент доедет: секунды ожидания, а не «скоро»"
-    },
-    {
-      "id": "grid.pending",
-      "branch": "grid",
-      "tier": "pack",
-      "tags": [
-        "delivery",
-        "queue",
-        "очередь",
-        "ожидание"
-      ],
-      "summary": "Показать очередь доставки с приоритетами и оставшимся временем"
-    },
-    {
-      "id": "grid.killChannel",
-      "branch": "grid",
-      "tier": "pack",
-      "tags": [
-        "failover",
-        "отказ",
-        "канал",
-        "живучесть"
-      ],
-      "summary": "Вывести канал из строя: магистраль продолжит работу на остальных"
-    },
-    {
-      "id": "grid.reviveChannel",
-      "branch": "grid",
-      "tier": "pack",
-      "tags": [
-        "failover",
-        "восстановление",
-        "канал"
-      ],
-      "summary": "Вернуть вышедший из строя канал в работу"
-    },
-    {
-      "id": "grid.tick",
-      "branch": "grid",
-      "tier": "pack",
-      "tags": [
-        "tick",
-        "шаг",
-        "питание",
-        "доставка",
-        "тепло"
-      ],
-      "summary": "Один шаг магистралей: выдача энергии, движение груза и готовность контента"
-    },
-    {
-      "id": "grid.status",
-      "branch": "grid",
-      "tier": "pack",
-      "tags": [
-        "status",
-        "сводка",
-        "магистраль",
-        "снабжение"
-      ],
-      "summary": "Сводка снабжения: узлы, магистрали, доставка и признак просадки питания"
-    },
-    {
       "id": "assist.addRule",
       "branch": "assist",
       "tier": "pack",
@@ -1762,6 +1607,216 @@
         "инструкция"
       ],
       "summary": "Объяснить код ошибки человеческим языком: что случилось и что сделать"
+    },
+    {
+      "id": "bridge.connect",
+      "branch": "bridge",
+      "tier": "pack",
+      "tags": [
+        "bridge",
+        "мост",
+        "трафик",
+        "служебный",
+        "ack",
+        "heartbeat",
+        "backpressure"
+      ],
+      "summary": "Мост к другому движку или окну: рукопожатие и версия протокола сразу при подключении"
+    },
+    {
+      "id": "bridge.attach",
+      "branch": "bridge",
+      "tier": "pack",
+      "tags": [
+        "bridge",
+        "мост",
+        "трафик",
+        "служебный",
+        "ack",
+        "heartbeat",
+        "backpressure"
+      ],
+      "summary": "Подключить готовый транспорт к мосту: в процессе, файлы или postMessage"
+    },
+    {
+      "id": "bridge.hello",
+      "branch": "bridge",
+      "tier": "pack",
+      "tags": [
+        "bridge",
+        "мост",
+        "трафик",
+        "служебный",
+        "ack",
+        "heartbeat",
+        "backpressure"
+      ],
+      "summary": "Начать рукопожатие моста: отправить версию протокола и свои возможности"
+    },
+    {
+      "id": "bridge.send",
+      "branch": "bridge",
+      "tier": "pack",
+      "tags": [
+        "bridge",
+        "мост",
+        "трафик",
+        "служебный",
+        "ack",
+        "heartbeat",
+        "backpressure"
+      ],
+      "summary": "Отправить полезную нагрузку по мосту: модель, текстуру, состояние или ввод"
+    },
+    {
+      "id": "bridge.received",
+      "branch": "bridge",
+      "tier": "pack",
+      "tags": [
+        "bridge",
+        "мост",
+        "трафик",
+        "служебный",
+        "ack",
+        "heartbeat",
+        "backpressure"
+      ],
+      "summary": "Что доехало с другой стороны моста и сколько кадров принято"
+    },
+    {
+      "id": "bridge.ack",
+      "branch": "bridge",
+      "tier": "pack",
+      "tags": [
+        "bridge",
+        "мост",
+        "трафик",
+        "служебный",
+        "ack",
+        "heartbeat",
+        "backpressure"
+      ],
+      "summary": "Подтвердить приём кадра, чтобы отправитель убрал его из очереди на повтор"
+    },
+    {
+      "id": "bridge.nack",
+      "branch": "bridge",
+      "tier": "pack",
+      "tags": [
+        "bridge",
+        "мост",
+        "трафик",
+        "служебный",
+        "ack",
+        "heartbeat",
+        "backpressure"
+      ],
+      "summary": "Сообщить, что кадр битый: отправитель повторит его, пока не кончится лимит"
+    },
+    {
+      "id": "bridge.cancel",
+      "branch": "bridge",
+      "tier": "pack",
+      "tags": [
+        "bridge",
+        "мост",
+        "трафик",
+        "служебный",
+        "ack",
+        "heartbeat",
+        "backpressure"
+      ],
+      "summary": "Отменить кадр, который уже в пути или ждёт в очереди"
+    },
+    {
+      "id": "bridge.ping",
+      "branch": "bridge",
+      "tier": "pack",
+      "tags": [
+        "bridge",
+        "мост",
+        "трафик",
+        "служебный",
+        "ack",
+        "heartbeat",
+        "backpressure"
+      ],
+      "summary": "Проверить живость канала одним вызовом"
+    },
+    {
+      "id": "bridge.tick",
+      "branch": "bridge",
+      "tier": "pack",
+      "tags": [
+        "bridge",
+        "мост",
+        "трафик",
+        "служебный",
+        "ack",
+        "heartbeat",
+        "backpressure"
+      ],
+      "summary": "Шаг моста: heartbeat по расписанию, повторы по таймауту, обнаружение мёртвого канала"
+    },
+    {
+      "id": "bridge.stats",
+      "branch": "bridge",
+      "tier": "pack",
+      "tags": [
+        "bridge",
+        "мост",
+        "трафик",
+        "служебный",
+        "ack",
+        "heartbeat",
+        "backpressure"
+      ],
+      "summary": "Честная статистика трафика: сколько байт на данные и сколько на службу"
+    },
+    {
+      "id": "bridge.log",
+      "branch": "bridge",
+      "tier": "pack",
+      "tags": [
+        "bridge",
+        "мост",
+        "трафик",
+        "служебный",
+        "ack",
+        "heartbeat",
+        "backpressure"
+      ],
+      "summary": "Журнал служебных событий моста: рукопожатие, подтверждения, отмены, таймауты"
+    },
+    {
+      "id": "bridge.close",
+      "branch": "bridge",
+      "tier": "pack",
+      "tags": [
+        "bridge",
+        "мост",
+        "трафик",
+        "служебный",
+        "ack",
+        "heartbeat",
+        "backpressure"
+      ],
+      "summary": "Закрыть мост по-хорошему: кадр прощания и остановка транспорта"
+    },
+    {
+      "id": "bridge.status",
+      "branch": "bridge",
+      "tier": "pack",
+      "tags": [
+        "bridge",
+        "мост",
+        "трафик",
+        "служебный",
+        "ack",
+        "heartbeat",
+        "backpressure"
+      ],
+      "summary": "Состояние моста, окно, очередь и накладные расходы одним ответом"
     }
   ]
 }
