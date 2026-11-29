@@ -82,7 +82,7 @@ class StrategyQwen:
         if type(prior_stall) is not bool:
             raise ValueError('prior_stall must be boolean')
         if (not isinstance(previous_actions, tuple) or len(previous_actions) > 8
-                or any(not isinstance(a, str) or not re.fullmatch(r'[A-Z_]{1,30}', a) for a in previous_actions)):
+                or any(not isinstance(a, str) or not re.fullmatch(r'[A-Z0-9_]{1,30}', a) for a in previous_actions)):
             raise ValueError('Invalid previous action memory')
         self.prior_stall = prior_stall
         self.previous_actions = previous_actions

@@ -15,7 +15,7 @@ class RetryTests(unittest.TestCase):
             calls.append((prior_stall, previous_actions))
             folder.mkdir()
             (folder / 'trace.json').write_text(json.dumps({'private_probe': True, 'review_ready': False,
-                'victory_verified': False, 'actions': [{'step': 1, 'action': 'SELECTALL'}], 'stop_reason': reasons[len(calls)-1]}))
+                'victory_verified': False, 'actions': [{'step': 1, 'action': 'M01'}], 'stop_reason': reasons[len(calls)-1]}))
             (folder / 'capture.mp4').write_bytes(bytes([len(calls)]))
         return run
 
@@ -24,7 +24,7 @@ class RetryTests(unittest.TestCase):
             output = Path(temp) / 'capture'
             calls = []
             summary = run_attempts(output, runner=self.runner(['mission_stalled', 'step_limit'], calls))
-            self.assertEqual(calls, [(False, ()), (True, ('SELECTALL',))])
+            self.assertEqual(calls, [(False, ()), (True, ('M01',))])
             self.assertEqual((output.parent / 'capture-attempt-01' / 'capture.mp4').read_bytes(), b'\x01')
             self.assertEqual((output / 'capture.mp4').read_bytes(), b'\x02')
             self.assertFalse(summary['victory_verified'])

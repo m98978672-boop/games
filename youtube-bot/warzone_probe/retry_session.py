@@ -37,7 +37,7 @@ def run_attempts(output, *, runner=run, max_attempts=2):
                 or not trace['actions'] or trace.get('stop_reason') not in STALLED | {'step_limit'}):
             raise ValueError('Incomplete or unsafe private attempt trace')
         recent = [entry.get('action') for entry in trace['actions'][-8:] if isinstance(entry, dict)]
-        if any(not isinstance(action, str) or not re.fullmatch(r'[A-Z_]{1,30}', action) for action in recent):
+        if any(not isinstance(action, str) or not re.fullmatch(r'[A-Z0-9_]{1,30}', action) for action in recent):
             raise ValueError('Invalid action memory in private trace')
         previous_actions = tuple(recent)
         summaries.append({'attempt': attempt, 'stop_reason': trace['stop_reason'],
