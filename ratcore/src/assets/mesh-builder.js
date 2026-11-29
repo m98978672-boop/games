@@ -17,6 +17,137 @@ function computeBounds(positions) {
   return { minX, minY, minZ, maxX, maxY, maxZ };
 }
 
+// Сглаженные нормали с порогом угла.
+// Раньше нормали складывались по всем граням вершины без разбора, из-за чего
+// у куба «зализались» рёбра, а у сферы всё равно оставался шов. Здесь грани
+// группируются: если угол между ними больше порога (по умолчанию 60°), это
+// жёсткое ребро и нормали не смешиваются.
+function computeSmoothNormals(positions, indices, { angleDeg = 60 } = {}) {
+  const triCount = Math.floor(indices.length / 3);
+  const faceNormals = new Array(triCount);
+  for (let f = 0; f < triCount; f++) {
+    const i0 = indices[f * 3] * 3;
+    const i1 = indices[f * 3 + 1] * 3;
+    const i2 = indices[f * 3 + 2] * 3;
+    const a = [positions[i0], positions[i0 + 1], positions[i0 + 2]];
+    const b = [positions[i1], positions[i1 + 1], positions[i1 + 2]];
+    const c = [positions[i2], positions[i2 + 1], positions[i2 + 2]];
+    faceNormals[f] = vec3Normalize(vec3Cross(vec3Sub(b, a), vec3Sub(c, a)));
+  }
+  // Какие грани смотрят в какую вершину.
+  // Вершины склеиваем по позиции: у сферы/цилиндра шов продублирован
+  // (u=0 и u=1 — разные индексы, одна точка), и без склейки на шве
+  // остаётся видимая полоса с другой нормалью.
+  const weldKey = (v) => {
+    const q = 1e5;
+    return `${Math.round(positions[v * 3] * q)}|${Math.round(positions[v * 3 + 1] * q)}|${Math.round(positions[v * 3 + 2] * q)}`;
+  };
+  const welded = new Array(indices.length);
+  for (let i = 0; i < indices.length; i++) welded[i] = weldKey(indices[i]);
+  const byVertex = new Map();
+  for (let f = 0; f < triCount; f++) {
+    for (let k = 0; k < 3; k++) {
+      const key = welded[f * 3 + k];
+      if (!byVertex.has(key)) byVertex.set(key, []);
+      byVertex.get(key).push(f);
+    }
+  }
+  const cosLimit = Math.cos((Math.max(0, Math.min(180, Number(angleDeg) || 60)) * Math.PI) / 180);
+  const normals = new Float32Array(positions.length);
+  const perKey = new Map();
+  for (const [key, faces] of byVertex) {
+    const n = faceNormals[faces[0]];
+    let sx = n[0], sy = n[1], sz = n[2];
+    for (let i = 1; i < faces.length; i++) {
+      const m = faceNormals[faces[i]];
+      // Смешиваем только с теми гранями, что не образуют жёсткого ребра
+      if (n[0] * m[0] + n[1] * m[1] + n[2] * m[2] >= cosLimit) {
+        sx += m[0]; sy += m[1]; sz += m[2];
+      }
+    }
+    let out = vec3Normalize([sx, sy, sz]);
+    // У вершины на верхушке конуса грани гасят друг друга — берём грань как есть,
+    // иначе получается нулевая нормаль и чёрное пятно в рендере.
+    if (!Number.isFinite(out[0]) || Math.hypot(out[0], out[1], out[2]) < 1e-6) out = n;
+    perKey.set(key, out);
+  }
+  // Нормаль берётся по склеенной позиции для КАЖДОЙ вершины, а не только
+  // для тех, что попали в индексы. На полюсе сферы одна из вершин кольца
+  // в индексах не участвует, но стоит в той же точке — иначе она получала
+  // нулевую нормаль и давала чёрное пятно на макушке.
+  for (let v = 0; v < positions.length / 3; v++) {
+    const out = perKey.get(weldKey(v));
+    if (out) {
+      normals[v * 3] = out[0];
+      normals[v * 3 + 1] = out[1];
+      normals[v * 3 + 2] = out[2];
+    } else {
+      // Вершина, не связанная ни с одной гранью (центр конуса) — нормаль вверх
+      normals[v * 3] = 0;
+      normals[v * 3 + 1] = 1;
+      normals[v * 3 + 2] = 0;
+    }
+  }
+  return normals;
+}
+
+// UV по проекции: без них текстура физически не ложится на модель.
+// Выбираем плоскость проекции по доминирующей нормали грани (box-маппинг),
+// затем масштабируем, чтобы один тайл приходился примерно на uTile единиц мира.
+function computeProjectedUVs(positions, indices, normals, { uTile = 1, vTile = 1, mode = 'box' } = {}) {
+  const uvs = new Float32Array((positions.length / 3) * 2);
+  const tu = Math.max(1e-4, Number(uTile) || 1);
+  const tv = Math.max(1e-4, Number(vTile) || 1);
+  for (let i = 0; i < positions.length / 3; i++) {
+    const x = positions[i * 3];
+    const y = positions[i * 3 + 1];
+    const z = positions[i * 3 + 2];
+    let u;
+    let v;
+    if (mode === 'spherical') {
+      const len = Math.hypot(x, y, z) || 1;
+      u = 0.5 + Math.atan2(z, x) / (2 * Math.PI);
+      v = 0.5 - Math.asin(Math.max(-1, Math.min(1, y / len))) / Math.PI;
+    } else if (mode === 'cylindrical') {
+      u = 0.5 + Math.atan2(z, x) / (2 * Math.PI);
+      v = y / tv;
+    } else {
+      // box: плоскость проекции по главной оси нормали
+      const nx = Math.abs(normals[i * 3] || 0);
+      const ny = Math.abs(normals[i * 3 + 1] || 0);
+      const nz = Math.abs(normals[i * 3 + 2] || 0);
+      if (ny >= nx && ny >= nz) { u = x / tu; v = z / tv; }
+      else if (nx >= nz) { u = z / tu; v = y / tv; }
+      else { u = x / tu; v = y / tv; }
+    }
+    uvs[i * 2] = u;
+    uvs[i * 2 + 1] = v;
+  }
+  // Одна плитка без тайлинга => раскладываем UV в 0..1 по габаритам.
+  // Так плоскость получает классический 0..1 (раньше приходили -0.5..0.5,
+  // и текстура на ней обрезалась или зеркалилась), а не «как получится».
+  if (mode === 'box' && tu === 1 && tv === 1) {
+    let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity;
+    for (let i = 0; i < uvs.length; i += 2) {
+      if (uvs[i] < minU) minU = uvs[i];
+      if (uvs[i] > maxU) maxU = uvs[i];
+      if (uvs[i + 1] < minV) minV = uvs[i + 1];
+      if (uvs[i + 1] > maxV) maxV = uvs[i + 1];
+    }
+    // Один и тот же делитель по U и V — иначе квадратная текстура
+    // растягивается на вытянутой модели (2x1 плоскость получала бы
+    // разный масштаб по осям, и рисунок перекашивало).
+    const spanU = maxU - minU || 1;
+    const spanV = maxV - minV || 1;
+    const span = Math.max(spanU, spanV);
+    for (let i = 0; i < uvs.length; i += 2) {
+      uvs[i] = (uvs[i] - minU) / span;
+      uvs[i + 1] = (uvs[i + 1] - minV) / span;
+    }
+  }
+  return uvs;
+}
+
 function computeFlatNormals(positions, indices) {
   const normals = new Float32Array(positions.length);
   for (let i = 0; i < indices.length; i += 3) {
@@ -40,11 +171,24 @@ function computeFlatNormals(positions, indices) {
   return normals;
 }
 
-function finalizeGeometry(posArr, idxArr, uvArr = null, colorHex = '#88b4d8') {
+function finalizeGeometry(posArr, idxArr, uvArr = null, colorHex = '#88b4d8', opts = {}) {
   const positions = new Float32Array(posArr);
   const indices = new Uint32Array(idxArr);
-  const normals = computeFlatNormals(positions, indices);
-  const uvs = uvArr ? new Float32Array(uvArr) : new Float32Array((positions.length / 3) * 2);
+  // Гладкие нормали по умолчанию: модели перестают выглядеть гранёными.
+  // smooth: false возвращает прежнее поведение (плоские нормали).
+  const smooth = opts.smooth !== false;
+  const normals = opts.normals instanceof Float32Array && opts.normals.length === positions.length
+    ? opts.normals
+    : (smooth
+      ? computeSmoothNormals(positions, indices, { angleDeg: opts.angleDeg ?? 60 })
+      : computeFlatNormals(positions, indices));
+  // UV: если примитив не задал свои, считаем проекцию — иначе текстура
+  // не может лечь на модель вообще (раньше массив был из нулей).
+  const uvs = uvArr
+    ? new Float32Array(uvArr)
+    : computeProjectedUVs(positions, indices, normals, {
+      uTile: opts.uTile ?? 1, vTile: opts.vTile ?? 1, mode: opts.uvMode || 'box',
+    });
   const m = /^#?([0-9a-f]{6})$/i.exec(String(colorHex || ''));
   const rgb = m ? parseInt(m[1], 16) : 0x88b4d8;
   const col = packRGBA((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255, 255);
@@ -217,7 +361,16 @@ export function buildPrimitiveGeometry(opts = {}) {
       const b = a + 1;
       const c = a + stride;
       const d = c + 1;
-      idx.push(a, c, b, b, c, d);
+      // На полюсах вершины кольца слипаются в одну точку: квад там даёт
+      // вырожденный треугольник с нулевой площадью (их было 32 из 256).
+      // У полюса выпускаем один треугольник вместо двух.
+      if (iy === 0) {
+        idx.push(a, c, d);
+      } else if (iy === rings - 1) {
+        idx.push(a, c, b);
+      } else {
+        idx.push(a, c, b, b, c, d);
+      }
     }
   }
   return finalizeGeometry(pos, idx, null, color);
@@ -444,6 +597,9 @@ export function buildVoxelsGreedyGeometry({ voxels = [], voxelSize = 1, color = 
 export function combineGeometries(parts, color = '#88b4d8') {
   const pos = [];
   const idx = [];
+  const nrm = [];
+  const uv = [];
+  let keepBuffers = true;
   for (const part of parts) {
     const base = pos.length / 3;
     const ox = part.offset ? part.offset[0] : 0;
@@ -455,6 +611,22 @@ export function combineGeometries(parts, color = '#88b4d8') {
     }
     const srcIdx = part.buffers.indices;
     for (let i = 0; i < srcIdx.length; i++) idx.push(base + srcIdx[i]);
+    // Нормали и UV каждой части уже посчитаны её генератором. Пересчитывать
+    // их по всей сборке нельзя: вершины соседних деталей, стоящих вплотную,
+    // склеились бы по позиции, и нормали «залили» бы стык — на стыке куба
+    // и сферы появляется мыльная полоса.
+    const srcNrm = part.buffers.normals;
+    const srcUv = part.buffers.uvs;
+    if (!srcNrm || srcNrm.length !== srcPos.length || !srcUv || srcUv.length !== (srcPos.length / 3) * 2) {
+      keepBuffers = false;
+      break;
+    }
+    for (let i = 0; i < srcNrm.length; i++) nrm.push(srcNrm[i]);
+    for (let i = 0; i < srcUv.length; i++) uv.push(srcUv[i]);
+  }
+  if (keepBuffers) {
+    const geom = finalizeGeometry(pos, idx, uv, color, { normals: new Float32Array(nrm) });
+    return geom;
   }
   return finalizeGeometry(pos, idx, null, color);
 }
