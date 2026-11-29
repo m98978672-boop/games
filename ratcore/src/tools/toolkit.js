@@ -52,6 +52,10 @@ import { CompanionAiSystem } from '../packs/companion.js';
 import { AccessibilityAssistSystem } from '../packs/assist.js';
 import { RatStudioController, runAutoBalance, findBalanceExploits } from '../packs/studio.js';
 import { AnimationSystem, solveTwoBoneIK } from '../modules/anim.js';
+import { Rig, SkeletonPose, SkeletalAnimator, rigFromMesh, skin as skinMesh } from '../modules/skeleton.js';
+import { BridgeGrid, Channel, Hub, Trunk, DeliveryQueue } from '../packs/bridge-grid.js';
+import { FastAssistant, AssistantMemory } from '../packs/assistant.js';
+import { FallbackChain, AutoSave, explainError, guardCall } from '../runtime/resilience.js';
 import { FxSystem } from '../modules/fx.js';
 import { GameAiSystem } from '../modules/ai.js';
 import { SimulationEconomy } from '../modules/sim.js';
@@ -122,6 +126,14 @@ export function createRatCoreEngine(config = {}) {
   let assistSys = null;
   let studioCtrl = null;
   let animSys = null;
+  let skeletalAnim = null;          // клипы по костям
+  const rigs = new Map();           // id -> Rig
+  const poses = new Map();          // id -> SkeletonPose
+  let bridgeGrid = null;            // магистрали мостов
+  let fastAssistant = null;         // быстрый помощник
+  let renderChain = null;           // каскад рендера
+  let autoSave = null;              // автосейв
+
   let fxSys = null;
   let gameAiSys = null;
   let simEconomy = null;
@@ -1082,8 +1094,27 @@ export function createRatCoreEngine(config = {}) {
     // Пакет pack:assist (умный наставник, дальтонизм, аудио-субтитры, режим 1 руки)
     if (branch === 'assist') {
       if (!assistSys) assistSys = new AccessibilityAssistSystem();
+      if (!fastAssistant) fastAssistant = new FastAssistant({ maxAdvicePerSec: 2 });
       return {
         trackPlayer: wrapTool('assist.trackPlayer', (args) => assistSys.trackPlayer(args)),
+        // --- Быстрый помощник: правила решают кадр, память хранит опыт,
+        // модель зовут только если без неё нельзя (pack:assist, v2)
+        addRule: wrapTool('assist.addRule', (args = {}) => {
+          const safe = (fn) => (typeof fn === 'function' ? fn : () => fn);
+          return fastAssistant.addRule({
+            id: args.id, situation: args.situation, level: args.level,
+            cooldownSec: args.cooldownSec, weight: args.weight,
+            when: safe(args.when), text: safe(args.text),
+          });
+        }),
+        advise: wrapTool('assist.advise', (args = {}) => fastAssistant.advise(args.state || {}, { dt: args.dt ?? 1 / 60 })),
+        feedback: wrapTool('assist.feedback', (args = {}) => fastAssistant.feedback(args)),
+        report: wrapTool('assist.report', () => ({ branch: 'assist', ...fastAssistant.report() })),
+        // Память помощника: что он помнит и чего лучше не повторять
+        memory: wrapTool('assist.memory', (args = {}) => ({
+          recent: fastAssistant.memory.recent(args.n ?? 8),
+          stats: fastAssistant.memory.stats(),
+        })),
         setVisualMode: wrapTool('assist.setVisualMode', (args) => assistSys.setVisualMode(args)),
         setAudioSubtitles: wrapTool('assist.setAudioSubtitles', (args) => assistSys.setAudioSubtitles(args)),
         audioSubtitles: wrapTool('assist.audioSubtitles', (args) => {
@@ -1104,13 +1135,158 @@ export function createRatCoreEngine(config = {}) {
     // Стандартные жанровые модули Уровня 1: anim, fx, ai, sim, test
     if (branch === 'anim') {
       if (!animSys) animSys = new AnimationSystem();
+      if (!skeletalAnim) skeletalAnim = new SkeletalAnimator();
+      const getRig = (id) => {
+        const rig = rigs.get(String(id || 'default'));
+        if (!rig) {
+          throw new RatCoreError('RC-104', `Скелета "${id}" нет`,
+            'Построй его из меша: anim.rigFromMesh({ mesh: handle, boneCount: 4 }).');
+        }
+        return rig;
+      };
       return {
         solveTwoBoneIK: wrapTool('anim.solveTwoBoneIK', (args) => solveTwoBoneIK(args)),
         defineClip: wrapTool('anim.defineClip', (args) => animSys.defineClip(args)),
         sampleClip: wrapTool('anim.sampleClip', (args) => animSys.sampleClip(args)),
         createVerletChain: wrapTool('anim.createVerletChain', (args) => animSys.createVerletChain(args)),
         stepVerletChain: wrapTool('anim.stepVerletChain', (args) => animSys.stepVerletChain(args)),
-        status: wrapTool('anim.status', () => ({ branch: 'anim', enabled: true, clips: animSys.clips.size, chains: animSys.chains.size })),
+        // --- Скелеты из мешей (v2): без ручной разметки
+        rigFromMesh: wrapTool('anim.rigFromMesh', (args = {}) => {
+          const handle = args.mesh && typeof args.mesh === 'object' ? args.mesh : null;
+          if (!handle) {
+            throw new RatCoreError('RC-101', 'Для скелета нужен запечатанный меш',
+              'Собери модель через build.primitive и передай её меш в { mesh }.');
+          }
+          // Буферы достаём из хранилища по печати — так же, как build.combine.
+          // Это сохраняет ToolGuard: сырую геометрию снаружи не принимаем.
+          const entry = vault.readSealedMesh(handle, 'anim.rigFromMesh');
+          const rig = rigFromMesh(entry.buffers, {
+            id: args.id || `rig-${rigs.size + 1}`,
+            boneCount: args.boneCount ?? 4,
+            maxWeightsPerVertex: args.maxWeightsPerVertex ?? 2,
+            falloff: args.falloff ?? 1.6,
+          });
+          rigs.set(rig.id, rig);
+          return { ...rig.stats(), layout: rig.boneList().map((b) => ({ id: b.id, head: b.head, tail: b.tail })) };
+        }),
+        rigBones: wrapTool('anim.rigBones', (args = {}) => ({ bones: getRig(args.rigId).boneList() })),
+        setWeight: wrapTool('anim.setWeight', (args = {}) => getRig(args.rigId).setWeight(args.vertex, args.pairs)),
+        createPose: wrapTool('anim.createPose', (args = {}) => {
+          const rig = getRig(args.rigId);
+          const pose = new SkeletonPose(rig);
+          poses.set(String(args.poseId || `pose-${poses.size + 1}`), pose);
+          return { poseId: String(args.poseId || `pose-${poses.size}`), bones: rig.bones.size };
+        }),
+        setPose: wrapTool('anim.setPose', (args = {}) => {
+          const pose = poses.get(String(args.poseId || ''));
+          if (!pose) throw new RatCoreError('RC-104', 'Позы нет', 'Создай её: anim.createPose.');
+          if (args.rot) pose.setBoneRotation(args.bone, ...args.rot);
+          if (args.offset) pose.setBoneOffset(args.bone, ...args.offset);
+          if (args.scale != null) pose.setBoneScale(args.bone, args.scale);
+          return { poseId: args.poseId, bone: args.bone, pose: pose.toJSON() };
+        }),
+        // Пересчёт вершин под позу: отдаём новые позиции, меш не портим
+        skin: wrapTool('anim.skin', (args = {}) => {
+          const handle = args.mesh;
+          if (!handle) throw new RatCoreError('RC-101', 'Нужен запечатанный меш', 'Передай { mesh }.');
+          const entry = vault.readSealedMesh(handle, 'anim.skin');
+          const pose = args.poseId ? poses.get(String(args.poseId)) : null;
+          if (!pose) throw new RatCoreError('RC-104', 'Позы нет', 'Создай её: anim.createPose и задай anim.setPose.');
+          const out = skinMesh(entry.buffers, pose.rig, pose);
+          return {
+            positions: Array.from(out.positions),
+            bounds: out.bounds,
+            skinnedVertices: out.skinnedVertices,
+            bones: out.bones,
+          };
+        }),
+        // --- Клипы по костям
+        defineBoneClip: wrapTool('anim.defineBoneClip', (args = {}) => skeletalAnim.defineClip(args)),
+        boneClipList: wrapTool('anim.boneClipList', () => ({ clips: skeletalAnim.clipList() })),
+        applyBoneClip: wrapTool('anim.applyBoneClip', (args = {}) => {
+          const pose = poses.get(String(args.poseId || ''));
+          if (!pose) throw new RatCoreError('RC-104', 'Позы нет', 'Создай её: anim.createPose.');
+          skeletalAnim.apply({ id: args.clipId, timeSec: args.timeSec || 0, pose });
+          return { poseId: args.poseId, clipId: args.clipId, timeSec: Number(args.timeSec) || 0 };
+        }),
+        status: wrapTool('anim.status', () => ({
+          branch: 'anim', enabled: true,
+          clips: animSys.clips.size, chains: animSys.chains.size,
+          rigs: rigs.size, poses: poses.size, boneClips: skeletalAnim.clips.size,
+        })),
+      };
+    }
+
+    // Магистрали мостов: энергия, тепло и доставка контента (pack:grid)
+    if (branch === 'grid') {
+      if (!bridgeGrid) bridgeGrid = new BridgeGrid({ seed });
+      return {
+        addHub: wrapTool('grid.addHub', (args) => bridgeGrid.addHub(args)),
+        addTrunk: wrapTool('grid.addTrunk', (args) => bridgeGrid.addTrunk(args)),
+        addChannel: wrapTool('grid.addChannel', (args = {}) => {
+          const trunk = bridgeGrid.trunk(args.trunkId);
+          return trunk.addChannel(args.channel || args);
+        }),
+        send: wrapTool('grid.send', (args = {}) => {
+          const trunk = bridgeGrid.trunk(args.trunkId);
+          return trunk.send(args.amount ?? 0, { now: bridgeGrid.time });
+        }),
+        requestPower: wrapTool('grid.requestPower', (args = {}) => {
+          const hub = bridgeGrid.hub(args.hubId);
+          return hub.request({
+            id: args.id || 'request', amount: args.amount ?? 1,
+            priority: args.priority || 'normal', note: args.note || '',
+          });
+        }),
+        deliver: wrapTool('grid.deliver', (args = {}) => {
+          const trunk = args.trunkId ? bridgeGrid.trunk(args.trunkId) : null;
+          return bridgeGrid.delivery.enqueue({
+            id: args.id || 'asset', kind: args.kind || 'model',
+            bytes: args.bytes ?? 100, priority: args.priority || 'normal', trunk,
+          });
+        }),
+        // Честный ответ «когда будет»: секунды, а не «скоро»
+        when: wrapTool('grid.when', (args = {}) => {
+          const r = bridgeGrid.delivery.remaining(args.id);
+          if (!r) throw new RatCoreError('RC-104', `Доставки "${args.id}" нет`, 'Поставь её в очередь: grid.deliver.');
+          return r;
+        }),
+        pending: wrapTool('grid.pending', () => ({ pending: bridgeGrid.delivery.pending() })),
+        killChannel: wrapTool('grid.killChannel', (args = {}) => bridgeGrid.trunk(args.trunkId).kill(args.channelId)),
+        reviveChannel: wrapTool('grid.reviveChannel', (args = {}) => bridgeGrid.trunk(args.trunkId).revive(args.channelId)),
+        tick: wrapTool('grid.tick', (args = {}) => bridgeGrid.tick(args.dt ?? 1 / 60)),
+        status: wrapTool('grid.status', () => ({ branch: 'grid', enabled: true, ...bridgeGrid.status() })),
+      };
+    }
+
+    // Запасные пути: каскад отката, автосейв, понятные ошибки (модуль resilience)
+    if (branch === 'resilience') {
+      if (!renderChain) renderChain = new FallbackChain({ name: 'render' });
+      if (!autoSave) autoSave = new AutoSave({});
+      return {
+        addPath: wrapTool('resilience.addPath', (args = {}) => {
+          renderChain.add({
+            id: args.id || `path-${renderChain.links.length + 1}`,
+            cost: args.cost ?? renderChain.links.length,
+            probe: typeof args.probe === 'function' ? args.probe : () => args.available !== false,
+            init: typeof args.init === 'function' ? args.init : () => ({ path: args.id }),
+          });
+          return renderChain.status();
+        }),
+        // Пробуем пути по очереди: основной упал — берём следующий
+        start: wrapTool('resilience.start', () => renderChain.init()),
+        // Путь сломался во время игры — переключаемся на живой
+        degrade: wrapTool('resilience.degrade', (args = {}) => renderChain.degrade(args.reason || 'сбой во время игры')),
+        chainStatus: wrapTool('resilience.chainStatus', () => renderChain.status()),
+        autosaveTick: wrapTool('resilience.autosaveTick', (args = {}) => autoSave.tick(args.dt ?? 0, args.snapshot || {}) || { saved: false }),
+        autosaveNow: wrapTool('resilience.autosaveNow', (args = {}) => autoSave.save(args.snapshot || {})),
+        restore: wrapTool('resilience.restore', () => autoSave.load()),
+        // Ошибка -> что случилось и что сделать (без кодов для игрока)
+        explain: wrapTool('resilience.explain', (args = {}) => explainError(args.code, { detail: args.detail || '' })),
+        status: wrapTool('resilience.status', () => ({
+          branch: 'resilience', enabled: true,
+          chain: renderChain.status(), autosave: autoSave.stats(),
+        })),
       };
     }
 

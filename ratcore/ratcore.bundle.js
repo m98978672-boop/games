@@ -1,7 +1,7 @@
 /*!
  * RatCore v1.0.0 — браузерный бандл (ratcore.bundle.js)
  * ------------------------------------------------------------
- * АВТОМАТИЧЕСКИ СОБРАН из 48 ES-модулей папки ratcore/
+ * АВТОМАТИЧЕСКИ СОБРАН из 52 ES-модулей папки ratcore/
  * инструментом ratcore/tools/build-browser-bundle.mjs.
  * Руками не редактировать: правьте исходники в ratcore/src/* и
  * пересоберите: node ratcore/tools/build-browser-bundle.mjs
@@ -99,6 +99,27 @@ const RATCORE_VERSION = '1.0.0';
     exports["WEBGL2_FRAG_MAIN"] = __import("src/render/webgl2-renderer.js")["WEBGL2_FRAG_MAIN"];
     exports["AnimationSystem"] = __import("src/modules/anim.js")["AnimationSystem"];
     exports["solveTwoBoneIK"] = __import("src/modules/anim.js")["solveTwoBoneIK"];
+    exports["Rig"] = __import("src/modules/skeleton.js")["Rig"];
+    exports["SkeletonPose"] = __import("src/modules/skeleton.js")["SkeletonPose"];
+    exports["SkeletalAnimator"] = __import("src/modules/skeleton.js")["SkeletalAnimator"];
+    exports["rigFromMesh"] = __import("src/modules/skeleton.js")["rigFromMesh"];
+    exports["skin"] = __import("src/modules/skeleton.js")["skin"];
+    exports["isRig"] = __import("src/modules/skeleton.js")["isRig"];
+    exports["BridgeGrid"] = __import("src/packs/bridge-grid.js")["BridgeGrid"];
+    exports["Channel"] = __import("src/packs/bridge-grid.js")["Channel"];
+    exports["Hub"] = __import("src/packs/bridge-grid.js")["Hub"];
+    exports["Trunk"] = __import("src/packs/bridge-grid.js")["Trunk"];
+    exports["DeliveryQueue"] = __import("src/packs/bridge-grid.js")["DeliveryQueue"];
+    exports["LOAD_KINDS"] = __import("src/packs/bridge-grid.js")["LOAD_KINDS"];
+    exports["BRIDGE_PRIORITIES"] = __import("src/packs/bridge-grid.js")["BRIDGE_PRIORITIES"];
+    exports["FastAssistant"] = __import("src/packs/assistant.js")["FastAssistant"];
+    exports["AssistantMemory"] = __import("src/packs/assistant.js")["AssistantMemory"];
+    exports["HINT_LEVELS"] = __import("src/packs/assistant.js")["HINT_LEVELS"];
+    exports["FallbackChain"] = __import("src/runtime/resilience.js")["FallbackChain"];
+    exports["AutoSave"] = __import("src/runtime/resilience.js")["AutoSave"];
+    exports["ERROR_HELP"] = __import("src/runtime/resilience.js")["ERROR_HELP"];
+    exports["explainError"] = __import("src/runtime/resilience.js")["explainError"];
+    exports["guardCall"] = __import("src/runtime/resilience.js")["guardCall"];
     exports["FxSystem"] = __import("src/modules/fx.js")["FxSystem"];
     exports["GameAiSystem"] = __import("src/modules/ai.js")["GameAiSystem"];
     exports["SimulationEconomy"] = __import("src/modules/sim.js")["SimulationEconomy"];
@@ -2056,6 +2077,9 @@ const CORE_BRANCHES = Object.freeze([
 
 const STANDARD_MODULES = Object.freeze([
   'anim', 'phys', 'nav', 'env', 'fx', 'ai', 'sim', 'audio', 'hear', 'test',
+  // Запасные пути: каскад отката, автосейв, понятные ошибки.
+  // Включён по умолчанию: цена — 0 Б, когда не используется (RC-108).
+  'resilience',
 ]);
 
 const OPTIONAL_PACKS = Object.freeze({
@@ -2073,15 +2097,18 @@ const OPTIONAL_PACKS = Object.freeze({
   'pack:wasm-accel': Object.freeze({ branches: ['wasm'], deps: [], estKB: 24 }),
   'pack:studio': Object.freeze({ branches: ['studio'], deps: ['test'], estKB: 22, devOnly: true }),
   'pack:ai-team': Object.freeze({ branches: ['think', 'guess', 'comm', 'bugs', 'bridge'], deps: [], estKB: 26 }),
+  // Магистрали мостов: энергия, тепло и доставка контента по линиям связи.
+  // Отдельно от pack:ai-team, потому что нужны и играм без ИИ-команды.
+  'pack:grid': Object.freeze({ branches: ['grid'], deps: [], estKB: 14 }),
 });
 
 const PRESETS = Object.freeze({
   'minimal-2d': Object.freeze({ modules: [], packs: [] }),
   'arcade-3d': Object.freeze({ modules: ['anim', 'phys', 'fx', 'audio'], packs: [] }),
-  'rpg-3d': Object.freeze({ modules: ['anim', 'phys', 'nav', 'env', 'sim', 'audio'], packs: ['pack:narrative'] }),
+  'rpg-3d': Object.freeze({ modules: ['anim', 'phys', 'nav', 'env', 'sim', 'audio'], packs: ['pack:narrative', 'pack:grid'] }),
   'shooter-fps': Object.freeze({ modules: ['anim', 'phys', 'nav', 'fx', 'ai', 'audio', 'hear'], packs: [] }),
   'citybuilder': Object.freeze({ modules: ['nav', 'env', 'sim', 'audio'], packs: [] }),
-  'survival': Object.freeze({ modules: ['anim', 'phys', 'nav', 'env', 'fx', 'ai', 'sim', 'audio', 'hear'], packs: [] }),
+  'survival': Object.freeze({ modules: ['anim', 'phys', 'nav', 'env', 'fx', 'ai', 'sim', 'audio', 'hear', 'resilience'], packs: ['pack:grid'] }),
   'multiplayer-sandbox': Object.freeze({ modules: ['phys', 'nav', 'fx', 'audio'], packs: ['pack:multiplayer', 'pack:mods'] }),
   'ai-dev-full': Object.freeze({ modules: [...STANDARD_MODULES], packs: Object.keys(OPTIONAL_PACKS) }),
 });
@@ -3426,6 +3453,497 @@ class SimulationEconomy {
     exports["SimulationEconomy"] = SimulationEconomy;
   });
 
+  __define("src/modules/skeleton.js", function (exports, __import) {
+    var { RatCoreError } = __import("src/core/seal.js");
+// RatCore Module [anim] — Скелеты из мешей, веса вершин и анимация по костям
+// ------------------------------------------------------------
+// Зачем отдельный файл: в `anim.js` были только 2-костная IK, скалярные клипы
+// и цепь Verlet. Персонажа из этого не собрать — нечем двигать части модели.
+//
+// Что здесь:
+//   1. `rigFromMesh()` — строит скелет ПРЯМО ИЗ МЕША, без ручной разметки.
+//      Кости нарезаются по длинной оси модели (голова/торс/ноги или ствол/ветви),
+//      каждая вершина получает веса к ближайшим костям (2 веса, сумма = 1).
+//   2. `Rig` — кости, иерархия, bind-позы, веса; правка весов вручную.
+//   3. Клипы по костям: каналы «кость + поворот/смещение/масштаб» с
+//      линейной и сглаженной (ease) интерполяцией.
+//   4. `skin()` — пересчёт вершин под позу (линейное смешивание матриц).
+//
+// Всё считается на CPU, без внешних зависимостей и без сети: движок обязан
+// работать с file:// и в Node 22.
+//
+// Соглашения осей — как в остальном движке: (x, y) — план, h — высота.
+
+
+
+const EPS = 1e-6;
+
+function toVec3(v, fallback = [0, 0, 0]) {
+  if (Array.isArray(v) && v.length >= 3) return [Number(v[0]), Number(v[1]), Number(v[2])];
+  if (v && typeof v === 'object') return [Number(v.x || 0), Number(v.y || 0), Number(v.h || v.z || 0)];
+  return [...fallback];
+}
+
+function dist3(a, b) {
+  return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+}
+
+// Поворот вектора вокруг оси Y (план) и X (наклон) — позы костей задаются ими.
+function rotAxis(v, axis, angleRad) {
+  const c = Math.cos(angleRad);
+  const s = Math.sin(angleRad);
+  const [x, y, h] = v;
+  if (axis === 'h' || axis === 'y') return [x * c + y * s, -x * s + y * c, h];
+  if (axis === 'x') return [x, y * c - h * s, y * s + h * c];
+  return [x * c - h * s, y, x * s + h * c];
+}
+
+function matMulPoint(m, p) {
+  // m — матрица 3x3 построчно
+  return [
+    m[0][0] * p[0] + m[0][1] * p[1] + m[0][2] * p[2],
+    m[1][0] * p[0] + m[1][1] * p[1] + m[1][2] * p[2],
+    m[2][0] * p[0] + m[2][1] * p[1] + m[2][2] * p[2],
+  ];
+}
+
+function eulerMatrix(rx = 0, ry = 0, rz = 0) {
+  const cx = Math.cos(rx), sx = Math.sin(rx);
+  const cy = Math.cos(ry), sy = Math.sin(ry);
+  const cz = Math.cos(rz), sz = Math.sin(rz);
+  return [
+    [cy * cz, cy * sz, -sy],
+    [sx * sy * cz - cx * sz, sx * sy * sz + cx * cz, sx * cy],
+    [cx * sy * cz + sx * sz, cx * sy * sz - sx * cz, cx * cy],
+  ];
+}
+
+const RIG_UP_AXIS_VERSION = 1;
+
+// ---------------------------------------------------------------------------
+// Rig — скелет: кости, иерархия, bind-позы, веса
+// ---------------------------------------------------------------------------
+class Rig {
+  constructor({ id = 'rig', source = 'mesh' } = {}) {
+    this.id = String(id);
+    this.source = source;
+    this.bones = new Map();     // boneId -> { id, parent, head, tail, bindDir, length }
+    this.order = [];            // порядок создания: родители раньше детей
+    this.weights = [];          // [{ vertex, pairs: [{ bone, w }, ...] }]
+    this.version = 1;
+  }
+
+  addBone({ id, parent = null, head = [0, 0, 0], tail = [0, 0, 1] } = {}) {
+    if (!id) throw new RatCoreError('RC-104', 'Кость без id', 'Передай id: "spine".');
+    if (parent && !this.bones.has(parent)) {
+      throw new RatCoreError('RC-104', `Родитель "${parent}" не найден`, 'Сначала добавь родительскую кость.');
+    }
+    const h = toVec3(head);
+    const t = toVec3(tail);
+    const dir = [t[0] - h[0], t[1] - h[1], t[2] - h[2]];
+    const length = Math.max(EPS, Math.hypot(...dir));
+    const bone = {
+      id: String(id), parent: parent ? String(parent) : null,
+      head: h, tail: t, length,
+      bindDir: [dir[0] / length, dir[1] / length, dir[2] / length],
+    };
+    this.bones.set(bone.id, bone);
+    this.order.push(bone.id);
+    return { ...bone };
+  }
+
+  boneList() {
+    return this.order.map((id) => ({ ...this.bones.get(id) }));
+  }
+
+  // Ручная установка весов: vertex -> [{ bone, w }]
+  setWeight(vertex, pairs) {
+    const clean = (pairs || [])
+      .filter((p) => p && this.bones.has(p.bone))
+      .map((p) => ({ bone: String(p.bone), w: Math.max(0, Number(p.w) || 0) }))
+      .sort((a, b) => b.w - a.w)
+      .slice(0, 4);
+    const sum = clean.reduce((acc, p) => acc + p.w, 0);
+    if (!clean.length || sum <= EPS) {
+      throw new RatCoreError('RC-104', 'Веса вершины пусты', 'Укажи хотя бы одну кость с весом > 0.');
+    }
+    this.weights[vertex] = { vertex, pairs: clean.map((p) => ({ bone: p.bone, w: p.w / sum })) };
+    return this.weights[vertex];
+  }
+
+  weightOf(vertex) {
+    return this.weights[vertex] || null;
+  }
+
+  stats() {
+    let maxPairs = 0;
+    let weighted = 0;
+    for (const w of this.weights) {
+      if (!w) continue;
+      weighted += 1;
+      maxPairs = Math.max(maxPairs, w.pairs.length);
+    }
+    return { id: this.id, bones: this.bones.size, vertices: this.weights.length, weighted, maxPairsPerVertex: maxPairs };
+  }
+}
+
+// Скелет узнаём по устройству (кости + веса), а не по имени класса:
+// так он работает и в бандле, и в воркере, и в копии модуля.
+function isRig(value) {
+  return Boolean(value)
+    && typeof value === 'object'
+    && value.bones && typeof value.bones.has === 'function'
+    && Array.isArray(value.weights)
+    && Array.isArray(value.order);
+}
+
+// ---------------------------------------------------------------------------
+// Построение скелета из меша
+// ---------------------------------------------------------------------------
+// Раскладка по умолчанию: цепочка костей вдоль самой длинной оси модели.
+// Это «гуманоидная» схема: голова → шея → торс → бёдра → ноги, а для
+// вертикальных объектов (дерево, фонарь) — ствол → ветви.
+function rigFromMesh(buffers, {
+  id = 'rig-from-mesh',
+  boneCount = 4,
+  maxWeightsPerVertex = 2,
+  falloff = 1.6,
+} = {}) {
+  const positions = buffers && buffers.positions;
+  if (!positions || !positions.length) {
+    throw new RatCoreError('RC-101', 'Для скелета нужен меш с позициями', 'Собери меш через tools.build.primitive и передай его buffers.');
+  }
+  const n = positions.length / 3;
+  if (n < 8) {
+    throw new RatCoreError('RC-201', `Слишком мало вершин для скелета: ${n}`, 'Собери модель хотя бы из 8 вершин.');
+  }
+
+  // Габариты и выбор главной оси
+  let min = [Infinity, Infinity, Infinity];
+  let max = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < n; i++) {
+    for (let k = 0; k < 3; k++) {
+      const v = positions[i * 3 + k];
+      if (v < min[k]) min[k] = v;
+      if (v > max[k]) max[k] = v;
+    }
+  }
+  const extent = [max[0] - min[0], max[1] - min[1], max[2] - min[2]];
+  let axis = 0;
+  if (extent[1] > extent[axis]) axis = 1;
+  if (extent[2] > extent[axis]) axis = 2;
+
+  const count = Math.max(2, Math.min(16, Number(boneCount) | 0 || 4));
+  const start = min[axis];
+  const span = Math.max(EPS, extent[axis]);
+  const center = [0, 0, 0];
+  for (let k = 0; k < 3; k++) center[k] = (min[k] + max[k]) * 0.5;
+
+  const rig = new Rig({ id, source: 'mesh' });
+  const step = span / count;
+  const chain = [];
+  for (let i = 0; i < count; i++) {
+    const head = [...center];
+    const tail = [...center];
+    head[axis] = start + step * i;
+    tail[axis] = start + step * (i + 1);
+    const boneId = i === 0 ? 'root' : `bone_${i}`;
+    rig.addBone({ id: boneId, parent: i === 0 ? null : chain[i - 1], head, tail });
+    chain.push(boneId);
+  }
+
+  // Веса: два ближайших отрезка кости, обратно пропорционально расстоянию.
+  // Это дешёвая и предсказуемая альтернатива heat-diffusion: для процедурных
+  // мешей разница в картинке мала, а считается за один проход.
+  const maxW = Math.max(1, Math.min(4, Number(maxWeightsPerVertex) | 0 || 2));
+  const f = Math.max(0.1, Number(falloff) || 1.6);
+  const segDist = (p, a, b) => {
+    const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    const ap = [p[0] - a[0], p[1] - a[1], p[2] - a[2]];
+    const len2 = ab[0] * ab[0] + ab[1] * ab[1] + ab[2] * ab[2] || EPS;
+    let t = (ap[0] * ab[0] + ap[1] * ab[1] + ap[2] * ab[2]) / len2;
+    t = Math.max(0, Math.min(1, t));
+    return dist3(p, [a[0] + ab[0] * t, a[1] + ab[1] * t, a[2] + ab[2] * t]);
+  };
+
+  for (let i = 0; i < n; i++) {
+    const p = [positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2]];
+    const scored = chain.map((boneId) => {
+      const b = rig.bones.get(boneId);
+      const d = segDist(p, b.head, b.tail);
+      return { bone: boneId, d };
+    }).sort((x, y) => x.d - y.d);
+
+    const picked = scored.slice(0, maxW);
+    const raw = picked.map((s) => ({ bone: s.bone, w: 1 / Math.pow(Math.max(EPS, s.d), f) }));
+    const sum = raw.reduce((acc, r) => acc + r.w, 0) || 1;
+    rig.weights[i] = { vertex: i, pairs: raw.map((r) => ({ bone: r.bone, w: r.w / sum })) };
+  }
+
+  return rig;
+}
+
+// ---------------------------------------------------------------------------
+// Позы
+// ---------------------------------------------------------------------------
+// Поза — это повороты и смещения костей относительно bind-позы.
+// Поворот задаётся в радианах вокруг локальных осей кости (x — наклон вперёд,
+// y — поворот вокруг вертикали, z — крен).
+class SkeletonPose {
+  constructor(rig) {
+    // Проверяем по форме, а не по instanceof: движок может собрать модули
+    // в другой контекст (бандл, воркер, копия файла), и строгая проверка
+    // класса молча отклоняла корректный скелет.
+    if (!isRig(rig)) {
+      throw new RatCoreError('RC-104', 'Позе нужен скелет Rig', 'Сначала создай скелет: anim.rigFromMesh.');
+    }
+    this.rig = rig;
+    this.rot = new Map();   // boneId -> [rx, ry, rz]
+    this.offset = new Map();// boneId -> [dx, dy, dh]
+    this.scale = new Map(); // boneId -> число
+  }
+
+  setBoneRotation(boneId, rx = 0, ry = 0, rz = 0) {
+    if (!this.rig.bones.has(boneId)) throw new RatCoreError('RC-104', `Кости "${boneId}" нет`, 'Проверь rig.boneList().');
+    this.rot.set(boneId, [Number(rx) || 0, Number(ry) || 0, Number(rz) || 0]);
+    return this;
+  }
+
+  setBoneOffset(boneId, dx = 0, dy = 0, dh = 0) {
+    if (!this.rig.bones.has(boneId)) throw new RatCoreError('RC-104', `Кости "${boneId}" нет`, 'Проверь rig.boneList().');
+    this.offset.set(boneId, [Number(dx) || 0, Number(dy) || 0, Number(dh) || 0]);
+    return this;
+  }
+
+  setBoneScale(boneId, s = 1) {
+    if (!this.rig.bones.has(boneId)) throw new RatCoreError('RC-104', `Кости "${boneId}" нет`, 'Проверь rig.boneList().');
+    this.scale.set(boneId, Math.max(0.01, Number(s) || 1));
+    return this;
+  }
+
+  clear() {
+    this.rot.clear();
+    this.offset.clear();
+    this.scale.clear();
+    return this;
+  }
+
+  toJSON() {
+    return {
+      rot: Object.fromEntries(this.rot),
+      offset: Object.fromEntries(this.offset),
+      scale: Object.fromEntries(this.scale),
+    };
+  }
+}
+
+// Мировые матрицы костей: накопленный поворот по иерархии + смещение в
+// родительской системе координат. Возвращает Map boneId -> матрица 3x3.
+function worldMatrices(rig, pose) {
+  const out = new Map();
+  const heads = new Map();
+  const tails = new Map();
+  const visit = (boneId) => {
+    if (out.has(boneId)) return;
+    const bone = rig.bones.get(boneId);
+    const r = pose.rot.get(boneId) || [0, 0, 0];
+    const local = eulerMatrix(r[0], r[1], r[2]);
+    if (!bone.parent) {
+      out.set(boneId, local);
+      return;
+    }
+    visit(bone.parent);
+    const pm = out.get(bone.parent);
+    const combined = [
+      [0, 0, 0], [0, 0, 0], [0, 0, 0],
+    ];
+    for (let i = 0; i < 3; i++) {
+      for (let j = 0; j < 3; j++) {
+        combined[i][j] = pm[i][0] * local[0][j] + pm[i][1] * local[1][j] + pm[i][2] * local[2][j];
+      }
+    }
+    out.set(boneId, combined);
+  };
+  for (const boneId of rig.order) visit(boneId);
+  return { matrices: out, heads, tails };
+}
+
+function boneWorldHead(rig, pose, boneId) {
+  // Голова кости = голова родителя + смещение (+ поворот родителя от bind)
+  const bone = rig.bones.get(boneId);
+  if (!bone.parent) {
+    const off = pose.offset.get(boneId) || [0, 0, 0];
+    return [bone.head[0] + off[0], bone.head[1] + off[1], bone.head[2] + off[2]];
+  }
+  const parentHead = boneWorldHead(rig, pose, bone.parent);
+  const parent = rig.bones.get(bone.parent);
+  const off = pose.offset.get(boneId) || [0, 0, 0];
+  const local = [bone.head[0] - parent.head[0] + off[0],
+    bone.head[1] - parent.head[1] + off[1],
+    bone.head[2] - parent.head[2] + off[2]];
+  const pr = pose.rot.get(bone.parent) || [0, 0, 0];
+  const rotated = matMulPoint(eulerMatrix(pr[0], pr[1], pr[2]), local);
+  return [parentHead[0] + rotated[0], parentHead[1] + rotated[1], parentHead[2] + rotated[2]];
+}
+
+// ---------------------------------------------------------------------------
+// Пересчёт вершин под позу (линейное смешивание матриц)
+// ---------------------------------------------------------------------------
+function skin(buffers, rig, pose, { into = null } = {}) {
+  const positions = buffers && buffers.positions;
+  if (!positions) throw new RatCoreError('RC-101', 'Нужен меш с позициями', 'Передай buffers из запечатанного меша.');
+  if (!isRig(rig)) throw new RatCoreError('RC-104', 'Нужен скелет Rig', 'Создай скелет: anim.rigFromMesh.');
+  const p = pose instanceof SkeletonPose ? pose : new SkeletonPose(rig);
+  const n = positions.length / 3;
+  const outPos = into || new Float32Array(positions.length);
+  if (outPos.length !== positions.length) {
+    throw new RatCoreError('RC-201', 'Буфер назначения другого размера', 'Передай into такой же длины, как positions.');
+  }
+
+  const { matrices } = worldMatrices(rig, p);
+  // Каждая кость: поворот вокруг своей головы + перенос головы
+  const worldHeads = new Map();
+  for (const boneId of rig.order) worldHeads.set(boneId, boneWorldHead(rig, p, boneId));
+
+  for (let i = 0; i < n; i++) {
+    const w = rig.weights[i];
+    const px = positions[i * 3], py = positions[i * 3 + 1], ph = positions[i * 3 + 2];
+    if (!w) {
+      outPos[i * 3] = px; outPos[i * 3 + 1] = py; outPos[i * 3 + 2] = ph;
+      continue;
+    }
+    let ax = 0, ay = 0, ah = 0;
+    for (const pair of w.pairs) {
+      const bone = rig.bones.get(pair.bone);
+      if (!bone) continue;
+      const m = matrices.get(pair.bone);
+      const headWorld = worldHeads.get(pair.bone);
+      const s = p.scale.get(pair.bone) || 1;
+      // Локальная позиция относительно головы кости в bind-позе
+      const local = [px - bone.head[0], py - bone.head[1], ph - bone.head[2]];
+      const rotated = matMulPoint(m, local);
+      // Перенос головы кости в мировые координаты позы
+      const headDelta = [headWorld[0] - bone.head[0], headWorld[1] - bone.head[1], headWorld[2] - bone.head[2]];
+      ax += pair.w * (rotated[0] * s + bone.head[0] + headDelta[0]);
+      ay += pair.w * (rotated[1] * s + bone.head[1] + headDelta[1]);
+      ah += pair.w * (rotated[2] * s + bone.head[2] + headDelta[2]);
+    }
+    outPos[i * 3] = ax;
+    outPos[i * 3 + 1] = ay;
+    outPos[i * 3 + 2] = ah;
+  }
+
+  return {
+    positions: outPos,
+    bounds: boundsOf(outPos),
+    skinnedVertices: n,
+    bones: rig.bones.size,
+  };
+}
+
+// Формат габаритов — как у движка (плоский: minX..maxZ), а не свой:
+// иначе код, проверяющий bounds после скиннинга, читает undefined.
+function boundsOf(positions) {
+  const n = positions.length / 3;
+  const min = [Infinity, Infinity, Infinity];
+  const max = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < n; i++) {
+    for (let k = 0; k < 3; k++) {
+      const v = positions[i * 3 + k];
+      if (v < min[k]) min[k] = v;
+      if (v > max[k]) max[k] = v;
+    }
+  }
+  if (!Number.isFinite(min[0])) {
+    return { minX: 0, minY: 0, minZ: 0, maxX: 0, maxY: 0, maxZ: 0, triCount: 0 };
+  }
+  return {
+    minX: min[0], minY: min[1], minZ: min[2],
+    maxX: max[0], maxY: max[1], maxZ: max[2],
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Клипы по костям: каналы «кость + поворот/смещение/масштаб»
+// ---------------------------------------------------------------------------
+class SkeletalAnimator {
+  constructor() {
+    this.clips = new Map();
+  }
+
+  defineClip({ id = 'idle', durationSec = 1, loop = true, channels = [] } = {}) {
+    if (!Array.isArray(channels) || !channels.length) {
+      throw new RatCoreError('RC-104', 'Клип без каналов', 'Передай channels: [{ bone: "spine", kind: "rot", keys: [{ t: 0, v: [0,0,0] }] }].');
+    }
+    const kinds = new Set(['rot', 'offset', 'scale']);
+    const clean = channels.map((ch) => {
+      if (!ch || !ch.bone) throw new RatCoreError('RC-104', 'Канал без кости', 'Укажи bone: "spine".');
+      const kind = kinds.has(ch.kind) ? ch.kind : 'rot';
+      const keys = (ch.keys || []).map((k) => ({
+        t: Number(k.t) || 0,
+        v: kind === 'scale' ? [Number(k.v) || 1, 0, 0] : toVec3(k.v),
+        ease: k.ease === 'ease' ? 'ease' : 'linear',
+      })).sort((a, b) => a.t - b.t);
+      if (keys.length < 1) throw new RatCoreError('RC-104', `Канал ${ch.bone} без ключей`, 'Добавь хотя бы один ключ.');
+      return { bone: String(ch.bone), kind, keys };
+    });
+    const clip = {
+      id: String(id), durationSec: Math.max(0.05, Number(durationSec) || 1),
+      loop: Boolean(loop), channels: clean,
+    };
+    this.clips.set(clip.id, clip);
+    return { clipId: clip.id, channels: clean.length, durationSec: clip.durationSec };
+  }
+
+  clipList() {
+    return [...this.clips.values()].map((c) => ({ id: c.id, durationSec: c.durationSec, loop: c.loop, channels: c.channels.length }));
+  }
+
+  // Применить клип в момент времени t к позе
+  apply({ id, timeSec = 0, pose } = {}) {
+    const clip = this.clips.get(id);
+    if (!clip) throw new RatCoreError('RC-104', `Клип "${id}" не найден`, 'Создай его через anim.defineClip.');
+    if (!(pose instanceof SkeletonPose)) throw new RatCoreError('RC-104', 'Нужна поза SkeletonPose', 'Создай её из скелета: anim.createPose.');
+    let t = Number(timeSec) || 0;
+    if (clip.loop) t = ((t % clip.durationSec) + clip.durationSec) % clip.durationSec;
+    else t = Math.max(0, Math.min(clip.durationSec, t));
+
+    for (const ch of clip.channels) {
+      const keys = ch.keys;
+      let a = keys[0];
+      let b = keys[keys.length - 1];
+      for (let i = 0; i < keys.length - 1; i++) {
+        if (t >= keys[i].t && t <= keys[i + 1].t) { a = keys[i]; b = keys[i + 1]; break; }
+      }
+      const span = Math.max(EPS, b.t - a.t);
+      let alpha = Math.max(0, Math.min(1, (t - a.t) / span));
+      if (b.ease === 'ease') alpha = alpha * alpha * (3 - 2 * alpha); // smoothstep
+      if (ch.kind === 'rot') {
+        pose.setBoneRotation(ch.bone,
+          a.v[0] + (b.v[0] - a.v[0]) * alpha,
+          a.v[1] + (b.v[1] - a.v[1]) * alpha,
+          a.v[2] + (b.v[2] - a.v[2]) * alpha);
+      } else if (ch.kind === 'offset') {
+        pose.setBoneOffset(ch.bone,
+          a.v[0] + (b.v[0] - a.v[0]) * alpha,
+          a.v[1] + (b.v[1] - a.v[1]) * alpha,
+          a.v[2] + (b.v[2] - a.v[2]) * alpha);
+      } else {
+        pose.setBoneScale(ch.bone, a.v[0] + (b.v[0] - a.v[0]) * alpha);
+      }
+    }
+    return pose;
+  }
+}
+    exports["RIG_UP_AXIS_VERSION"] = RIG_UP_AXIS_VERSION;
+    exports["Rig"] = Rig;
+    exports["isRig"] = isRig;
+    exports["rigFromMesh"] = rigFromMesh;
+    exports["SkeletonPose"] = SkeletonPose;
+    exports["skin"] = skin;
+    exports["SkeletalAnimator"] = SkeletalAnimator;
+  });
+
   __define("src/modules/test.js", function (exports, __import) {
     var { createRng } = __import("src/core/math.js");
     var { runAutoBalance, findBalanceExploits } = __import("src/packs/studio.js");
@@ -4022,6 +4540,683 @@ class AccessibilityAssistSystem {
 }
     exports["COLORBLIND_MODES"] = COLORBLIND_MODES;
     exports["AccessibilityAssistSystem"] = AccessibilityAssistSystem;
+  });
+
+  __define("src/packs/assistant.js", function (exports, __import) {
+    var { RatCoreError } = __import("src/core/seal.js");
+// RatCore Pack [assist] — Быстрый помощник: правила решают кадр, память хранит
+// опыт, модель зовут только когда без неё нельзя.
+// ------------------------------------------------------------
+// Требование владельца: «быстро, чётко, грамотно, с памятью».
+// Отсюда три слоя и жёсткие правила, кто за что отвечает:
+//
+//   1. МГНОВЕННЫЙ слой (правила, ~0.1 мс). Смотрит на состояние и выдаёт
+//      подсказку сразу, в том же кадре. Никакой сети, никаких моделей.
+//   2. ПАМЯТЬ (кольцевой буфер событий + сводка). Что уже подсказали, что
+//      сработало, чего игрок не любит. Ограничено по размеру, чтобы не росла.
+//   3. МЕДЛЕННЫЙ слой (внешний советник, опционально). Вызывается ТОЛЬКО
+//      когда правила не справились И есть запас времени. С кэшем по
+//      ситуации — повторная та же ситуация не ждёт модель снова.
+//
+// Гарантии:
+//   • `advise()` никогда не бросает исключение из-за отсутствия модели —
+//     помощник обязан работать офлайн.
+//   • Ответ всегда содержит `source: 'rules' | 'memory' | 'model' | 'cache'`,
+//     чтобы было видно, откуда взялась подсказка.
+//   • Бюджет: не больше `maxAdvicePerSec` подсказок в секунду, чтобы не
+//     заваливать игрока и не жечь кадры.
+
+
+
+const EPS = 1e-6;
+
+const HINT_LEVELS = ['none', 'nudge', 'hint', 'full'];
+
+function round(v, d = 3) {
+  return Number(Number(v).toFixed(d));
+}
+
+// ---------------------------------------------------------------------------
+// Память помощника: события, статистика срабатываний, «не любит»
+// ---------------------------------------------------------------------------
+class AssistantMemory {
+  constructor({ size = 240, dislikesLimit = 24 } = {}) {
+    this.size = Math.max(8, Number(size) | 0 || 240);
+    this.events = [];                  // кольцо последних событий
+    this.bySituation = new Map();      // ситуация -> { shown, helped, ignored }
+    this.dislikes = new Map();         // id подсказки -> сколько раз проигнорировали
+    this.dislikesLimit = Math.max(1, Number(dislikesLimit) | 0 || 24);
+    this.total = 0;
+  }
+
+  remember(event) {
+    const e = { at: this.total, ...event };
+    this.events.push(e);
+    if (this.events.length > this.size) this.events.shift();
+    this.total += 1;
+    return e;
+  }
+
+  noteSituation(situation, outcome) {
+    const s = this.bySituation.get(situation) || { shown: 0, helped: 0, ignored: 0 };
+    s.shown += 1;
+    if (outcome === 'helped') s.helped += 1;
+    if (outcome === 'ignored') s.ignored += 1;
+    this.bySituation.set(situation, s);
+    return s;
+  }
+
+  noteIgnored(hintId) {
+    const n = (this.dislikes.get(hintId) || 0) + 1;
+    this.dislikes.set(hintId, n);
+    // Старое забываем, чтобы память не превратилась в чёрный список навсегда
+    if (this.dislikes.size > this.dislikesLimit) {
+      const oldest = this.dislikes.keys().next().value;
+      this.dislikes.delete(oldest);
+    }
+    return n;
+  }
+
+  // Помощник не должен повторять то, что игрок уже трижды проигнорировал
+  isDisliked(hintId) {
+    return (this.dislikes.get(hintId) || 0) >= 3;
+  }
+
+  // Востребованность подсказки: если она помогала — показываем охотнее
+  effectiveness(situation) {
+    const s = this.bySituation.get(situation);
+    if (!s || !s.shown) return 0.5;
+    return s.helped / Math.max(1, s.shown);
+  }
+
+  recent(n = 8) {
+    return this.events.slice(-n);
+  }
+
+  stats() {
+    return {
+      events: this.events.length, total: this.total,
+      situations: this.bySituation.size, disliked: this.dislikes.size,
+    };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Быстрый помощник
+// ---------------------------------------------------------------------------
+class FastAssistant {
+  constructor({
+    maxAdvicePerSec = 2,
+    memory = null,
+    advisor = null,        // (situation) => string | Promise<string> | null
+    cacheSize = 64,
+    slowBudgetMs = 12,     // сколько ждём внешнего советника, не больше
+  } = {}) {
+    this.rules = [];
+    this.memory = memory instanceof AssistantMemory ? memory : new AssistantMemory();
+    this.maxAdvicePerSec = Math.max(0.1, Number(maxAdvicePerSec) || 2);
+    this.advisor = typeof advisor === 'function' ? advisor : null;
+    this.cacheSize = Math.max(4, Number(cacheSize) | 0 || 64);
+    this.cache = new Map();     // ситуация -> подсказка
+    this.slowBudgetMs = Math.max(1, Number(slowBudgetMs) || 12);
+    this.shownAt = [];
+    this.time = 0;
+    this.counters = { shown: 0, cached: 0, byModel: 0, byRules: 0, throttled: 0 };
+    this.pending = null;        // незавершённая медленная подсказка
+  }
+
+  // Правило: { id, situation, when(state) -> bool, text(state) -> string, level }
+  addRule(rule) {
+    if (!rule || !rule.id || typeof rule.when !== 'function' || typeof rule.text !== 'function') {
+      throw new RatCoreError('RC-104', 'Правило помощника неполное', 'Нужны id, when(state) и text(state).');
+    }
+    this.rules.push({
+      id: String(rule.id),
+      situation: String(rule.situation || rule.id),
+      level: HINT_LEVELS.includes(rule.level) ? rule.level : 'hint',
+      cooldownSec: Math.max(0, Number(rule.cooldownSec) || 3),
+      when: rule.when,
+      text: rule.text,
+      weight: Number(rule.weight) || 1,
+    });
+    return { rules: this.rules.length };
+  }
+
+  ruleList() {
+    return this.rules.map((r) => ({ id: r.id, situation: r.situation, level: r.level, cooldownSec: r.cooldownSec }));
+  }
+
+  // Основной вход. state — произвольный объект состояния игры.
+  // Возвращает подсказку СРАЗУ (правила/память/кэш) либо ответ «пока ничего».
+  advise(state = {}, { dt = 1 / 60 } = {}) {
+    this.time += Math.max(0, Number(dt) || 0);
+    this.shownAt = this.shownAt.filter((t) => this.time - t < 1);
+
+    // 1) Правила: детерминированно, быстро, в том же кадре
+    const matched = [];
+    for (const rule of this.rules) {
+      let hit = false;
+      try {
+        hit = Boolean(rule.when(state));
+      } catch (err) {
+        hit = false;   // правило не должно ронять игру
+      }
+      if (!hit) continue;
+      if (this.memory.isDisliked(rule.id)) continue;
+      const last = this.memory.events.filter((e) => e.hintId === rule.id).pop();
+      if (last && this.time - last.time < rule.cooldownSec) continue;
+      matched.push(rule);
+    }
+    matched.sort((a, b) => (b.weight * this.memory.effectiveness(b.situation))
+      - (a.weight * this.memory.effectiveness(a.situation)));
+
+    if (matched.length) {
+      const rule = matched[0];
+      const text = String(rule.text(state) || '').slice(0, 400);
+      if (!text) return this.empty('rules');
+      this.counters.byRules += 1;
+      return this.deliver({
+        id: rule.id, situation: rule.situation, level: rule.level,
+        text, source: 'rules',
+      });
+    }
+
+    // 2) Кэш: та же ситуация уже объяснялась моделью — отвечаем мгновенно
+    const situation = this.situationOf(state);
+    if (situation && this.cache.has(situation)) {
+      this.counters.cached += 1;
+      return this.deliver({
+        id: `cache:${situation}`, situation,
+        level: 'hint', text: this.cache.get(situation), source: 'cache',
+      });
+    }
+
+    // 3) Медленный слой: только если есть советник и не превышен бюджет
+    if (this.advisor && situation && !this.pending) {
+      const started = Date.now();
+      let answer = null;
+      try {
+        answer = this.advisor(situation);
+      } catch (err) {
+        answer = null;
+      }
+      if (answer && typeof answer.then === 'function') {
+        // Асинхронный советник не должен задерживать кадр: результат придёт
+        // в следующий раз, а сейчас отвечаем «пока ничего».
+        this.pending = answer
+          .then((text) => {
+            if (text) this.rememberAnswer(situation, String(text));
+            return text;
+          })
+          .catch(() => null)
+          .finally(() => { this.pending = null; });
+        return this.empty('model-pending');
+      }
+      if (answer && Date.now() - started <= this.slowBudgetMs) {
+        this.counters.byModel += 1;
+        this.rememberAnswer(situation, String(answer));
+        return this.deliver({
+          id: `model:${situation}`, situation, level: 'hint',
+          text: String(answer).slice(0, 400), source: 'model',
+        });
+      }
+    }
+
+    return this.empty('nothing');
+  }
+
+  situationOf(state) {
+    // Ситуацию описываем коротко и стабильно: одинаковое положение дел
+    // должно давать одинаковый ключ кэша.
+    const parts = [];
+    if (state.goalId) parts.push(`goal:${state.goalId}`);
+    if (Number.isFinite(state.energy)) parts.push(`e:${Math.round(state.energy / 10)}`);
+    if (Number.isFinite(state.stuckSec) && state.stuckSec > 5) parts.push('stuck');
+    if (state.lastEvent) parts.push(String(state.lastEvent).slice(0, 24));
+    return parts.join('|') || '';
+  }
+
+  rememberAnswer(situation, text) {
+    this.cache.set(situation, text);
+    if (this.cache.size > this.cacheSize) {
+      const oldest = this.cache.keys().next().value;
+      this.cache.delete(oldest);
+    }
+  }
+
+  deliver(hint) {
+    if (this.shownAt.length >= Math.ceil(this.maxAdvicePerSec)) {
+      this.counters.throttled += 1;
+      return this.empty('throttled');
+    }
+    this.shownAt.push(this.time);
+    this.counters.shown += 1;
+    this.memory.remember({ time: this.time, hintId: hint.id, situation: hint.situation, source: hint.source });
+    return { ...hint, time: round(this.time), throttled: false };
+  }
+
+  empty(reason) {
+    return { text: '', level: 'none', source: 'nothing', reason, time: round(this.time) };
+  }
+
+  // Обратная связь: помогло или проигнорировали. Влияет на будущие подсказки.
+  feedback({ hintId, situation, outcome = 'helped' } = {}) {
+    if (situation) this.memory.noteSituation(situation, outcome);
+    if (outcome === 'ignored' && hintId) this.memory.noteIgnored(hintId);
+    return this.memory.stats();
+  }
+
+  // Сводка для ИИ и HUD: что показано, что в кэше, что ждём
+  report() {
+    return {
+      time: round(this.time), rules: this.rules.length,
+      counters: { ...this.counters },
+      memory: this.memory.stats(),
+      cache: this.cache.size,
+      waitingForModel: Boolean(this.pending),
+    };
+  }
+}
+    exports["HINT_LEVELS"] = HINT_LEVELS;
+    exports["AssistantMemory"] = AssistantMemory;
+    exports["FastAssistant"] = FastAssistant;
+  });
+
+  __define("src/packs/bridge-grid.js", function (exports, __import) {
+    var { RatCoreError } = __import("src/core/seal.js");
+// RatCore Pack [pack:bridge] — Мосты как магистрали: не только трафик туда-сюда,
+// а энергия, тепло и доставка контента (модели, текстуры, звук, данные).
+// ------------------------------------------------------------
+// Зачем: в `BRIDGE.md` мост был описан как «передать меш в Three.js». На деле
+// мост — это линия снабжения: по нему идёт питание и вместе с ним едет то,
+// что нужно сцене прямо сейчас. Если линия перегружена — питание падает,
+// доставка ждёт в очереди, а сцена получает честный ответ «когда будет».
+//
+// Что моделируется:
+//   • Канал (`Channel`): пропускная способность (единиц/с), задержка (с),
+//     потери. Три вида полезной нагрузки: `power` (энергия), `heat` (тепло),
+//     `data` (контент).
+//   • Узел (`Hub`): накопитель, приоритеты, ограничитель. Умеет отдавать
+//     энергию по приоритету и честно отказывать, когда её нет.
+//   • Магистраль (`Trunk`): несколько каналов, балансировка нагрузки,
+//     отказ одного канала не валит линию (запасной путь).
+//   • Доставка (`Delivery`): очередь контента с оценкой времени готовности.
+//     Это ответ на вопрос «когда модель доедет», а не «может быть, когда-то».
+//
+// Ничего не ходит в сеть: всё внутри процесса, детерминированно, с сидом.
+// Внешние каналы (браузер/файлы) могут подключаться через `attachPort`,
+// но сама математика от них не зависит.
+
+
+
+const EPS = 1e-6;
+
+const LOAD_KINDS = ['power', 'heat', 'data'];
+
+const BRIDGE_PRIORITIES = {
+  critical: 0,   // остановится мир: рендер, физика
+  high: 1,       // игрок и его управление
+  normal: 2,     // контент сцены
+  low: 3,        // предзагрузка, фоновый декор
+};
+
+function clamp01(v) {
+  return Math.max(0, Math.min(1, Number(v) || 0));
+}
+
+// ---------------------------------------------------------------------------
+// Канал: одна линия передачи с пропускной способностью и задержкой
+// ---------------------------------------------------------------------------
+class Channel {
+  constructor({
+    id = 'ch-1',
+    kind = 'data',
+    capacity = 100,      // единиц в секунду
+    latencySec = 0.05,   // чистая задержка распространения
+    lossPct = 0,         // потери, %
+    meterPerSec = 0,     // физическая скорость по земле (0 — не важно)
+    lengthM = 0,
+  } = {}) {
+    this.id = String(id);
+    this.kind = LOAD_KINDS.includes(kind) ? kind : 'data';
+    this.capacity = Math.max(EPS, Number(capacity) || 100);
+    this.latencySec = Math.max(0, Number(latencySec) || 0);
+    this.lossPct = Math.max(0, Math.min(100, Number(lossPct) || 0));
+    this.meterPerSec = Math.max(0, Number(meterPerSec) || 0);
+    this.lengthM = Math.max(0, Number(lengthM) || 0);
+    this.inFlight = [];   // [{ amount, arrivesAt }]
+    this.delivered = 0;
+    this.dropped = 0;
+    this.time = 0;
+  }
+
+  // Задержка с учётом физической длины: сигнал идёт не мгновенно.
+  totalLatency() {
+    const travel = this.meterPerSec > 0 ? this.lengthM / this.meterPerSec : 0;
+    return this.latencySec + travel;
+  }
+
+  // Сколько канал способен протолкнуть за dt секунд
+  throughput(dt) {
+    return this.capacity * Math.max(0, Number(dt) || 0);
+  }
+
+  // Поставить груз в канал. Возвращает, сколько реально принято.
+  push(amount, { now = this.time, dt = null } = {}) {
+    const a = Math.max(0, Number(amount) || 0);
+    if (a <= 0) return 0;
+    // Сначала освобождаем то, что уже доехало.
+    // Запас по времени считаем ДО advance: иначе время «съедалось» и канал
+    // пропускал меньше, чем может.
+    const elapsed = dt != null ? Math.max(0, Number(dt) || 0) : Math.max(0, now - this.time);
+    this.advance(now);
+    const sent = Math.min(a, this.throughput(elapsed));
+    const lost = sent * (this.lossPct / 100);
+    const arrivesAt = now + this.totalLatency();
+    this.inFlight.push({ amount: sent - lost, arrivesAt });
+    this.dropped += lost;
+    this.time = Math.max(this.time, now);
+    return sent - lost;
+  }
+
+  // Продвинуть время: доставленное выходит из канала
+  advance(now) {
+    if (!this.inFlight.length) return 0;
+    let done = 0;
+    const keep = [];
+    for (const item of this.inFlight) {
+      if (item.arrivesAt <= now + EPS) done += item.amount;
+      else keep.push(item);
+    }
+    this.inFlight = keep;
+    this.delivered += done;
+    this.time = Math.max(this.time, now);
+    return done;
+  }
+
+  stats() {
+    return {
+      id: this.id, kind: this.kind, capacity: this.capacity,
+      latencySec: Number(this.totalLatency().toFixed(4)),
+      inFlight: this.inFlight.length, delivered: Number(this.delivered.toFixed(2)),
+      dropped: Number(this.dropped.toFixed(2)),
+    };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Узел: накопитель энергии / буфер контента с приоритетами
+// ---------------------------------------------------------------------------
+class Hub {
+  constructor({ id = 'hub-1', capacity = 1000, rechargePerSec = 20, kind = 'power' } = {}) {
+    this.id = String(id);
+    this.kind = LOAD_KINDS.includes(kind) ? kind : 'power';
+    this.capacity = Math.max(EPS, Number(capacity) || 1000);
+    this.stored = 0;
+    this.rechargePerSec = Math.max(0, Number(rechargePerSec) || 0);
+    this.requests = [];   // [{ id, amount, priority, note }]
+    this.denied = 0;
+    this.served = 0;
+  }
+
+  charge(amount) {
+    this.stored = Math.min(this.capacity, this.stored + Math.max(0, Number(amount) || 0));
+    return this.stored;
+  }
+
+  tick(dt) {
+    const sec = Math.max(0, Number(dt) || 0);
+    this.charge(this.rechargePerSec * sec);
+    // Отдаём по приоритету: critical раньше high, и так далее
+    this.requests.sort((a, b) => (BRIDGE_PRIORITIES[a.priority] ?? 2) - (BRIDGE_PRIORITIES[b.priority] ?? 2));
+    const granted = [];
+    for (const req of this.requests) {
+      const want = Math.max(0, Number(req.amount) || 0);
+      const give = Math.min(want, this.stored);
+      if (give > EPS) {
+        this.stored -= give;
+        this.served += give;
+        granted.push({ id: req.id, granted: Number(give.toFixed(3)), short: Number((want - give).toFixed(3)) });
+      } else {
+        this.denied += 1;
+        granted.push({ id: req.id, granted: 0, short: Number(want.toFixed(3)) });
+      }
+    }
+    this.lastGrant = granted;
+    this.requests = [];
+    return granted;
+  }
+
+  request({ id = 'req', amount = 1, priority = 'normal', note = '' } = {}) {
+    this.requests.push({ id: String(id), amount: Number(amount) || 0, priority: String(priority), note: String(note) });
+    return { queued: this.requests.length };
+  }
+
+  stats() {
+    return {
+      id: this.id, kind: this.kind, stored: Number(this.stored.toFixed(2)),
+      capacity: this.capacity, fill: Number((this.stored / this.capacity).toFixed(3)),
+      served: Number(this.served.toFixed(2)), denied: this.denied,
+    };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Магистраль: несколько каналов, балансировка и живучесть
+// ---------------------------------------------------------------------------
+class Trunk {
+  constructor({ id = 'trunk-1', kind = 'data' } = {}) {
+    this.id = String(id);
+    this.kind = LOAD_KINDS.includes(kind) ? kind : 'data';
+    this.channels = new Map();
+    this.dead = new Set();
+    this.time = 0;
+  }
+
+  addChannel(opts = {}) {
+    const ch = opts instanceof Channel ? opts : new Channel({ ...opts, kind: opts.kind || this.kind });
+    this.channels.set(ch.id, ch);
+    return ch.stats();
+  }
+
+  // Канал вышел из строя: линия продолжает работать на остальных.
+  kill(id) {
+    if (!this.channels.has(id)) throw new RatCoreError('RC-104', `Канала "${id}" нет`, 'Проверь trunk.status().');
+    this.dead.add(String(id));
+    return this.status();
+  }
+
+  revive(id) {
+    this.dead.delete(String(id));
+    return this.status();
+  }
+
+  // Отправить груз: раскладываем по живым каналам пропорционально их ёмкости.
+  send(amount, { now = this.time } = {}) {
+    const alive = [...this.channels.values()].filter((c) => !this.dead.has(c.id));
+    if (!alive.length) {
+      return { sent: 0, reason: 'все каналы магистрали недоступны — нужен запасной путь' };
+    }
+    let total = Math.max(0, Number(amount) || 0);
+    const want = total;
+    const capacitySum = alive.reduce((acc, c) => acc + c.capacity, 0) || 1;
+    const per = alive.map((c) => ({ ch: c, share: (c.capacity / capacitySum) * want }));
+    let sent = 0;
+    for (const { ch, share } of per) {
+      const real = ch.push(share, { now });
+      sent += real;
+      total -= real;
+    }
+    this.time = Math.max(this.time, now);
+    return {
+      sent: Number(sent.toFixed(3)),
+      short: Number(Math.max(0, want - sent).toFixed(3)),
+      channels: alive.length,
+      latencySec: Number(Math.max(...alive.map((c) => c.totalLatency())).toFixed(4)),
+    };
+  }
+
+  advance(now) {
+    let done = 0;
+    for (const c of this.channels.values()) done += c.advance(now);
+    this.time = Math.max(this.time, now);
+    return Number(done.toFixed(3));
+  }
+
+  status() {
+    return {
+      id: this.id, kind: this.kind,
+      channels: [...this.channels.values()].map((c) => ({ ...c.stats(), dead: this.dead.has(c.id) })),
+      alive: this.channels.size - this.dead.size,
+      capacity: [...this.channels.values()]
+        .filter((c) => !this.dead.has(c.id))
+        .reduce((acc, c) => acc + c.capacity, 0),
+    };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Доставка контента: очередь с честной оценкой «когда будет»
+// ---------------------------------------------------------------------------
+class DeliveryQueue {
+  constructor() {
+    this.items = new Map();   // id -> { id, kind, bytes, priority, sentAt, etaSec, done, at }
+    this.time = 0;
+    this.completed = 0;
+  }
+
+  // Поставить контент в очередь. bytes — размер в КБ, trunk — магистраль данных.
+  enqueue({ id = 'asset', kind = 'model', bytes = 100, priority = 'normal', trunk = null } = {}) {
+    const size = Math.max(1, Number(bytes) || 1);
+    const cap = trunk ? Math.max(EPS, trunk.status().capacity) : 100;
+    const latency = trunk ? Math.max(...trunk.status().channels.map((c) => c.latencySec), 0) : 0;
+    const etaSec = Number((size / cap + latency).toFixed(3));
+    this.items.set(String(id), {
+      id: String(id), kind: String(kind), bytes: size,
+      priority: String(priority), sentAt: this.time,
+      etaSec, done: false, at: null,
+    });
+    return { id: String(id), etaSec, priority: String(priority) };
+  }
+
+  tick(dt) {
+    this.time += Math.max(0, Number(dt) || 0);
+    const ready = [];
+    // Приоритет влияет на порядок готовности: критичное доезжает первым
+    const sorted = [...this.items.values()]
+      .filter((it) => !it.done)
+      .sort((a, b) => (BRIDGE_PRIORITIES[a.priority] ?? 2) - (BRIDGE_PRIORITIES[b.priority] ?? 2));
+    for (const it of sorted) {
+      const wait = Math.max(0, this.time - it.sentAt);
+      if (wait + EPS >= it.etaSec) {
+        it.done = true;
+        it.at = Number(this.time.toFixed(3));
+        this.completed += 1;
+        ready.push({ id: it.id, kind: it.kind, at: it.at });
+      }
+    }
+    return ready;
+  }
+
+  // Сколько ещё ждать: конкретное число секунд, а не «скоро»
+  remaining(id) {
+    const it = this.items.get(String(id));
+    if (!it) return null;
+    if (it.done) return { id: it.id, done: true, waitSec: 0 };
+    return { id: it.id, done: false, waitSec: Number(Math.max(0, it.etaSec - (this.time - it.sentAt)).toFixed(3)) };
+  }
+
+  pending() {
+    return [...this.items.values()].filter((it) => !it.done)
+      .sort((a, b) => (BRIDGE_PRIORITIES[a.priority] ?? 2) - (BRIDGE_PRIORITIES[b.priority] ?? 2))
+      .map((it) => ({ id: it.id, kind: it.kind, waitSec: Number(Math.max(0, it.etaSec - (this.time - it.sentAt)).toFixed(3)) }));
+  }
+
+  stats() {
+    return {
+      queued: this.pending().length, completed: this.completed,
+      total: this.items.size,
+    };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Магистральная сеть: узлы + магистрали + очередь доставки в одном месте
+// ---------------------------------------------------------------------------
+class BridgeGrid {
+  constructor({ seed = 2026 } = {}) {
+    this.seed = Number(seed) || 2026;
+    this.hubs = new Map();
+    this.trunks = new Map();
+    this.delivery = new DeliveryQueue();
+    this.time = 0;
+    this.history = [];
+  }
+
+  addHub(opts = {}) {
+    const hub = opts instanceof Hub ? opts : new Hub(opts);
+    this.hubs.set(hub.id, hub);
+    return hub.stats();
+  }
+
+  addTrunk(opts = {}) {
+    const trunk = opts instanceof Trunk ? opts : new Trunk(opts);
+    this.trunks.set(trunk.id, trunk);
+    return trunk.status();
+  }
+
+  trunk(id) {
+    const t = this.trunks.get(String(id));
+    if (!t) throw new RatCoreError('RC-104', `Магистрали "${id}" нет`, 'Создай её: bridge.grid.addTrunk.');
+    return t;
+  }
+
+  hub(id) {
+    const h = this.hubs.get(String(id));
+    if (!h) throw new RatCoreError('RC-104', `Узла "${id}" нет`, 'Создай его: bridge.grid.addHub.');
+    return h;
+  }
+
+  // Один шаг мира: питание по узлам, движение груза по магистралям,
+  // готовность контента. Всё за один детерминированный вызов.
+  tick(dt = 1 / 60) {
+    const sec = Math.max(0, Number(dt) || 0);
+    this.time += sec;
+    const energy = [];
+    for (const hub of this.hubs.values()) {
+      const grants = hub.tick(sec);
+      if (grants.length) energy.push({ hub: hub.id, grants });
+    }
+    const moved = [];
+    for (const trunk of this.trunks.values()) {
+      const done = trunk.advance(this.time);
+      if (done > 0) moved.push({ trunk: trunk.id, delivered: done });
+    }
+    const ready = this.delivery.tick(sec);
+    const step = { t: Number(this.time.toFixed(3)), energy, moved, ready };
+    this.history.push(step);
+    if (this.history.length > 240) this.history.shift();
+    return step;
+  }
+
+  // Сводка «как дела у снабжения» — для HUD и для ИИ
+  status() {
+    return {
+      time: Number(this.time.toFixed(3)),
+      hubs: [...this.hubs.values()].map((h) => h.stats()),
+      trunks: [...this.trunks.values()].map((t) => t.status()),
+      delivery: this.delivery.stats(),
+      brownout: [...this.hubs.values()].some((h) => h.stored / h.capacity < 0.15),
+    };
+  }
+}
+    exports["LOAD_KINDS"] = LOAD_KINDS;
+    exports["BRIDGE_PRIORITIES"] = BRIDGE_PRIORITIES;
+    exports["Channel"] = Channel;
+    exports["Hub"] = Hub;
+    exports["Trunk"] = Trunk;
+    exports["DeliveryQueue"] = DeliveryQueue;
+    exports["BridgeGrid"] = BridgeGrid;
   });
 
   __define("src/packs/cinema.js", function (exports, __import) {
@@ -7499,6 +8694,306 @@ class CoreGovernor {
     exports["CoreGovernor"] = CoreGovernor;
   });
 
+  __define("src/runtime/resilience.js", function (exports, __import) {
+
+// RatCore — Запасные пути: каскад отката, автосейв и понятные ошибки
+// ------------------------------------------------------------
+// Требование: «по запасам реши сам, добавь всё что нужно». Отсюда три
+// независимых механизма, каждый из которых включается сам, без настройки.
+//
+//   1. `FallbackChain` — каскад: пробуем основной путь, при ошибке берём
+//      следующий. Не «попробуем ещё раз», а именно переход на другой способ.
+//      Пример: WebGPU → WebGL2 → Software → отказ с понятным текстом.
+//   2. `AutoSave` — снимок состояния по таймеру и восстановление последнего
+//      ЦЕЛОГО снимка. Битый снимок не затирает хороший.
+//   3. `explainError` — перевод кода RC-1xx/2xx в человеческую инструкцию.
+//      Игрок видит не «RC-201», а что случилось и что нажать.
+
+const EPS = 1e-6;
+
+// ---------------------------------------------------------------------------
+// 1. Каскад путей
+// ---------------------------------------------------------------------------
+class FallbackChain {
+  constructor({ name = 'chain', onFallback = null } = {}) {
+    this.name = String(name);
+    this.links = [];
+    this.current = -1;
+    this.history = [];
+    this.onFallback = typeof onFallback === 'function' ? onFallback : null;
+  }
+
+  // link: { id, probe() -> bool (доступен ли), init() -> ресурс, cost? }
+  add(link) {
+    if (!link || !link.id || typeof link.init !== 'function') {
+      throw new Error('FallbackChain: нужен link с id и init()');
+    }
+    this.links.push({
+      id: String(link.id),
+      probe: typeof link.probe === 'function' ? link.probe : () => true,
+      init: link.init,
+      // 0 — законная стоимость (самый дешёвый путь). Раньше `||` съедал её
+      // и подставлял индекс, из-за чего порядок попыток путался.
+      cost: link.cost != null && Number.isFinite(Number(link.cost)) ? Number(link.cost) : this.links.length,
+    });
+    // Дешёвые и быстрые пути — первыми, если порядок не задан явно
+    this.links.sort((a, b) => a.cost - b.cost);
+    return this;
+  }
+
+  // Пробуем по очереди. Возвращает { ok, id, resource, tried: [...] }
+  init() {
+    const tried = [];
+    for (let i = 0; i < this.links.length; i++) {
+      const link = this.links[i];
+      const step = { id: link.id };
+      try {
+        if (!link.probe()) {
+          step.skipped = true;
+          tried.push(step);
+          continue;
+        }
+        const resource = link.init();
+        this.current = i;
+        step.ok = true;
+        tried.push(step);
+        this.history.push({ at: Date.now(), id: link.id, ok: true, tried });
+        return { ok: true, id: link.id, resource, tried };
+      } catch (err) {
+        step.ok = false;
+        step.error = String((err && err.message) || err);
+        tried.push(step);
+        if (this.onFallback) this.onFallback(step);
+      }
+    }
+    this.history.push({ at: Date.now(), id: null, ok: false, tried });
+    return {
+      ok: false, id: null, resource: null, tried,
+      reason: 'все способы недоступны — сообщи игроку честно и предложи облегчённый режим',
+    };
+  }
+
+  // Текущий путь упал во время работы — переключаемся на следующий живой
+  degrade(reason = '') {
+    const from = this.current >= 0 ? this.links[this.current].id : null;
+    for (let i = this.current + 1; i < this.links.length; i++) {
+      const link = this.links[i];
+      try {
+        if (!link.probe()) continue;
+        const resource = link.init();
+        this.current = i;
+        this.history.push({ at: Date.now(), from, to: link.id, ok: true, reason });
+        return { ok: true, from, to: link.id, resource };
+      } catch (err) {
+        continue;
+      }
+    }
+    this.history.push({ at: Date.now(), from, to: null, ok: false, reason });
+    return { ok: false, from, to: null, reason: 'запасных путей больше нет' };
+  }
+
+  status() {
+    return {
+      name: this.name,
+      current: this.current >= 0 ? this.links[this.current].id : null,
+      links: this.links.map((l) => l.id),
+      fallbacks: this.history.filter((h) => h.to || h.from).length,
+    };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 2. Автосейв: снимки с проверкой целостности
+// ---------------------------------------------------------------------------
+class AutoSave {
+  constructor({
+    everySec = 15,
+    slots = 3,
+    store = null,                 // { read(key), write(key, text) } — например, localStorage-адаптер
+    serialize = (s) => JSON.stringify(s),
+    deserialize = (t) => JSON.parse(t),
+  } = {}) {
+    this.everySec = Math.max(1, Number(everySec) || 15);
+    this.slots = Math.max(1, Number(slots) | 0 || 3);
+    this.store = store || new Map();   // в памяти — тоже рабочий вариант
+    this.serialize = serialize;
+    this.deserialize = deserialize;
+    this.elapsed = 0;
+    this.saves = 0;
+    this.lastSlot = -1;
+    this.errors = [];
+  }
+
+  key(slot) {
+    return `ratcore.autosave.${slot}`;
+  }
+
+  read(key) {
+    if (this.store instanceof Map) return this.store.get(key) ?? null;
+    if (this.store && typeof this.store.read === 'function') return this.store.read(key);
+    return null;
+  }
+
+  write(key, value) {
+    if (this.store instanceof Map) { this.store.set(key, value); return true; }
+    if (this.store && typeof this.store.write === 'function') return this.store.write(key, value);
+    return false;
+  }
+
+  // Вызывается каждый кадр. Сам решает, пора ли сохранять.
+  tick(dt, snapshot) {
+    this.elapsed += Math.max(0, Number(dt) || 0);
+    if (this.elapsed < this.everySec) return null;
+    this.elapsed = 0;
+    return this.save(snapshot);
+  }
+
+  save(snapshot) {
+    const slot = (this.lastSlot + 1) % this.slots;
+    const payload = {
+      v: 1, slot, at: Date.now(),
+      data: snapshot,
+      // Контрольная сумма: битый снимок не должен притворяться хорошим
+      sum: AutoSave.checksum(this.serialize(snapshot || {})),
+    };
+    const text = JSON.stringify(payload);
+    try {
+      this.write(this.key(slot), text);
+      this.lastSlot = slot;
+      this.saves += 1;
+      return { saved: true, slot, bytes: text.length };
+    } catch (err) {
+      this.errors.push(String((err && err.message) || err));
+      return { saved: false, reason: 'запись не удалась, игра продолжается без снимка' };
+    }
+  }
+
+  // Восстановление: берём самый свежий ЦЕЛЫЙ снимок, битые пропускаем.
+  load() {
+    const found = [];
+    for (let slot = 0; slot < this.slots; slot++) {
+      const text = this.read(this.key(slot));
+      if (!text) continue;
+      try {
+        const payload = JSON.parse(text);
+        const sum = AutoSave.checksum(this.serialize(payload.data || {}));
+        if (payload.sum !== sum) {
+          found.push({ slot, ok: false, reason: 'контрольная сумма не совпала' });
+          continue;
+        }
+        found.push({ slot, ok: true, at: payload.at || 0, data: payload.data });
+      } catch (err) {
+        found.push({ slot, ok: false, reason: 'файл снимка испорчен' });
+      }
+    }
+    const good = found.filter((f) => f.ok).sort((a, b) => b.at - a.at);
+    return {
+      restored: Boolean(good.length),
+      slot: good.length ? good[0].slot : null,
+      data: good.length ? good[0].data : null,
+      skipped: found.filter((f) => !f.ok),
+      slots: found.length,
+    };
+  }
+
+  static checksum(text) {
+    // FNV-1a 32 бита: быстро и достаточно, чтобы поймать повреждение
+    let h = 0x811c9dc5;
+    for (let i = 0; i < text.length; i++) {
+      h ^= text.charCodeAt(i);
+      h = (h + ((h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24))) >>> 0;
+    }
+    return h >>> 0;
+  }
+
+  stats() {
+    return { saves: this.saves, slots: this.slots, everySec: this.everySec, errors: this.errors.length };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 3. Понятные ошибки
+// ---------------------------------------------------------------------------
+const ERROR_HELP = {
+  'RC-101': {
+    what: 'В движок попытались передать готовый меш «как есть», минуя конструктор.',
+    todo: 'Собери модель через tools.build.primitive / fromRecipe — движок сам проверит геометрию.',
+  },
+  'RC-102': {
+    what: 'Текстура пришла без печати подлинности.',
+    todo: 'Сгенерируй её через tools.build.texGenerate и передавай хэндл, а не картинку напрямую.',
+  },
+  'RC-104': {
+    what: 'Не найдено то, на что ссылается вызов (кость, клип, канал, правило).',
+    todo: 'Проверь список: anim.status(), bridge.grid.status() или assist.report().',
+  },
+  'RC-105': {
+    what: 'Печать уже выдана — повторно её получить нельзя.',
+    todo: 'Это защита от подделки. Создай новый меш, а не пытайся переиспользовать старый.',
+  },
+  'RC-106': {
+    what: 'Хэндл ссылается на запись, которой больше нет в хранилище.',
+    todo: 'Пересобери модель из рецепта — запись была удалена или повреждена.',
+  },
+  'RC-108': {
+    what: 'Модуль отключён политикой «нулевой стоимости».',
+    todo: 'Включи его в профиле движка: packs: ["pack:..."] при создании createEngine.',
+  },
+  'RC-201': {
+    what: 'Геометрия не годится: слишком мало вершин или вырожденный контур.',
+    todo: 'Увеличь число сегментов или упрости контур (убери точки на одной прямой).',
+  },
+  'RC-204': {
+    what: 'Модель тяжелее бюджета треугольников.',
+    todo: 'Уменьши segments, включи Greedy Meshing или построй упрощённый уровень (LOD).',
+  },
+};
+
+function explainError(code, { detail = '' } = {}) {
+  const c = String(code || '').toUpperCase();
+  const help = ERROR_HELP[c];
+  if (!help) {
+    return {
+      code: c || 'RC-???',
+      what: 'Неизвестная ошибка движка.',
+      todo: 'Сохрани текст целиком и передай разработчику — по коду не нашлось инструкции.',
+      detail: String(detail || ''),
+      severity: 'unknown',
+    };
+  }
+  const severity = c === 'RC-101' || c === 'RC-105' ? 'critical' : 'recoverable';
+  return {
+    code: c,
+    what: help.what,
+    todo: help.todo,
+    detail: String(detail || ''),
+    severity,
+    // Готовая фраза для игрока: без кодов и внутренних терминов
+    playerMessage: `${help.what} Что сделать: ${help.todo}`,
+  };
+}
+
+// Обёртка для вызова инструмента: ошибка превращается в понятный ответ,
+// а не в необработанное исключение посреди кадра.
+function guardCall(fn, { onError = null } = {}) {
+  return function guarded(...args) {
+    try {
+      return fn.apply(this, args);
+    } catch (err) {
+      const code = (err && err.code) || 'RC-???';
+      const explained = explainError(code, { detail: (err && err.message) || '' });
+      if (onError) onError(explained, err);
+      return { ok: false, error: explained };
+    }
+  };
+}
+    exports["FallbackChain"] = FallbackChain;
+    exports["AutoSave"] = AutoSave;
+    exports["ERROR_HELP"] = ERROR_HELP;
+    exports["explainError"] = explainError;
+    exports["guardCall"] = guardCall;
+  });
+
   __define("src/runtime/worker-pool.js", function (exports, __import) {
 
 // RatCore Stage 4 — Многоядерный пул потоков под управлением CoreGovernor (Eco 40 % / Balanced 60 % / Turbo 75 % CPU, F-116..F-117, A-75..A-76)
@@ -7780,12 +9275,20 @@ class RatCoreWorkerPool {
     var { AccessibilityAssistSystem } = __import("src/packs/assist.js");
     var { RatStudioController, runAutoBalance, findBalanceExploits } = __import("src/packs/studio.js");
     var { AnimationSystem, solveTwoBoneIK } = __import("src/modules/anim.js");
+    var { Rig, SkeletonPose, SkeletalAnimator, rigFromMesh, skin: skinMesh } = __import("src/modules/skeleton.js");
+    var { BridgeGrid, Channel, Hub, Trunk, DeliveryQueue } = __import("src/packs/bridge-grid.js");
+    var { FastAssistant, AssistantMemory } = __import("src/packs/assistant.js");
+    var { FallbackChain, AutoSave, explainError, guardCall } = __import("src/runtime/resilience.js");
     var { FxSystem } = __import("src/modules/fx.js");
     var { GameAiSystem } = __import("src/modules/ai.js");
     var { SimulationEconomy } = __import("src/modules/sim.js");
     var { TestAutomationSuite } = __import("src/modules/test.js");
 // RatCore — Единый шлюз инструментов RatCore.tools.* (v0.2 Этап 2: ядро + RCW2 + CoreGovernor 75 % + Opt-In модули + AI-Team)
 // Захватывает одноразовую печать claimMintAuthority() (Барьер 1) и обслуживает все операции через единый конвейер §0.
+
+
+
+
 
 
 
@@ -7894,6 +9397,14 @@ function createRatCoreEngine(config = {}) {
   let assistSys = null;
   let studioCtrl = null;
   let animSys = null;
+  let skeletalAnim = null;          // клипы по костям
+  const rigs = new Map();           // id -> Rig
+  const poses = new Map();          // id -> SkeletonPose
+  let bridgeGrid = null;            // магистрали мостов
+  let fastAssistant = null;         // быстрый помощник
+  let renderChain = null;           // каскад рендера
+  let autoSave = null;              // автосейв
+
   let fxSys = null;
   let gameAiSys = null;
   let simEconomy = null;
@@ -8854,8 +10365,27 @@ function createRatCoreEngine(config = {}) {
     // Пакет pack:assist (умный наставник, дальтонизм, аудио-субтитры, режим 1 руки)
     if (branch === 'assist') {
       if (!assistSys) assistSys = new AccessibilityAssistSystem();
+      if (!fastAssistant) fastAssistant = new FastAssistant({ maxAdvicePerSec: 2 });
       return {
         trackPlayer: wrapTool('assist.trackPlayer', (args) => assistSys.trackPlayer(args)),
+        // --- Быстрый помощник: правила решают кадр, память хранит опыт,
+        // модель зовут только если без неё нельзя (pack:assist, v2)
+        addRule: wrapTool('assist.addRule', (args = {}) => {
+          const safe = (fn) => (typeof fn === 'function' ? fn : () => fn);
+          return fastAssistant.addRule({
+            id: args.id, situation: args.situation, level: args.level,
+            cooldownSec: args.cooldownSec, weight: args.weight,
+            when: safe(args.when), text: safe(args.text),
+          });
+        }),
+        advise: wrapTool('assist.advise', (args = {}) => fastAssistant.advise(args.state || {}, { dt: args.dt ?? 1 / 60 })),
+        feedback: wrapTool('assist.feedback', (args = {}) => fastAssistant.feedback(args)),
+        report: wrapTool('assist.report', () => ({ branch: 'assist', ...fastAssistant.report() })),
+        // Память помощника: что он помнит и чего лучше не повторять
+        memory: wrapTool('assist.memory', (args = {}) => ({
+          recent: fastAssistant.memory.recent(args.n ?? 8),
+          stats: fastAssistant.memory.stats(),
+        })),
         setVisualMode: wrapTool('assist.setVisualMode', (args) => assistSys.setVisualMode(args)),
         setAudioSubtitles: wrapTool('assist.setAudioSubtitles', (args) => assistSys.setAudioSubtitles(args)),
         audioSubtitles: wrapTool('assist.audioSubtitles', (args) => {
@@ -8876,13 +10406,158 @@ function createRatCoreEngine(config = {}) {
     // Стандартные жанровые модули Уровня 1: anim, fx, ai, sim, test
     if (branch === 'anim') {
       if (!animSys) animSys = new AnimationSystem();
+      if (!skeletalAnim) skeletalAnim = new SkeletalAnimator();
+      const getRig = (id) => {
+        const rig = rigs.get(String(id || 'default'));
+        if (!rig) {
+          throw new RatCoreError('RC-104', `Скелета "${id}" нет`,
+            'Построй его из меша: anim.rigFromMesh({ mesh: handle, boneCount: 4 }).');
+        }
+        return rig;
+      };
       return {
         solveTwoBoneIK: wrapTool('anim.solveTwoBoneIK', (args) => solveTwoBoneIK(args)),
         defineClip: wrapTool('anim.defineClip', (args) => animSys.defineClip(args)),
         sampleClip: wrapTool('anim.sampleClip', (args) => animSys.sampleClip(args)),
         createVerletChain: wrapTool('anim.createVerletChain', (args) => animSys.createVerletChain(args)),
         stepVerletChain: wrapTool('anim.stepVerletChain', (args) => animSys.stepVerletChain(args)),
-        status: wrapTool('anim.status', () => ({ branch: 'anim', enabled: true, clips: animSys.clips.size, chains: animSys.chains.size })),
+        // --- Скелеты из мешей (v2): без ручной разметки
+        rigFromMesh: wrapTool('anim.rigFromMesh', (args = {}) => {
+          const handle = args.mesh && typeof args.mesh === 'object' ? args.mesh : null;
+          if (!handle) {
+            throw new RatCoreError('RC-101', 'Для скелета нужен запечатанный меш',
+              'Собери модель через build.primitive и передай её меш в { mesh }.');
+          }
+          // Буферы достаём из хранилища по печати — так же, как build.combine.
+          // Это сохраняет ToolGuard: сырую геометрию снаружи не принимаем.
+          const entry = vault.readSealedMesh(handle, 'anim.rigFromMesh');
+          const rig = rigFromMesh(entry.buffers, {
+            id: args.id || `rig-${rigs.size + 1}`,
+            boneCount: args.boneCount ?? 4,
+            maxWeightsPerVertex: args.maxWeightsPerVertex ?? 2,
+            falloff: args.falloff ?? 1.6,
+          });
+          rigs.set(rig.id, rig);
+          return { ...rig.stats(), layout: rig.boneList().map((b) => ({ id: b.id, head: b.head, tail: b.tail })) };
+        }),
+        rigBones: wrapTool('anim.rigBones', (args = {}) => ({ bones: getRig(args.rigId).boneList() })),
+        setWeight: wrapTool('anim.setWeight', (args = {}) => getRig(args.rigId).setWeight(args.vertex, args.pairs)),
+        createPose: wrapTool('anim.createPose', (args = {}) => {
+          const rig = getRig(args.rigId);
+          const pose = new SkeletonPose(rig);
+          poses.set(String(args.poseId || `pose-${poses.size + 1}`), pose);
+          return { poseId: String(args.poseId || `pose-${poses.size}`), bones: rig.bones.size };
+        }),
+        setPose: wrapTool('anim.setPose', (args = {}) => {
+          const pose = poses.get(String(args.poseId || ''));
+          if (!pose) throw new RatCoreError('RC-104', 'Позы нет', 'Создай её: anim.createPose.');
+          if (args.rot) pose.setBoneRotation(args.bone, ...args.rot);
+          if (args.offset) pose.setBoneOffset(args.bone, ...args.offset);
+          if (args.scale != null) pose.setBoneScale(args.bone, args.scale);
+          return { poseId: args.poseId, bone: args.bone, pose: pose.toJSON() };
+        }),
+        // Пересчёт вершин под позу: отдаём новые позиции, меш не портим
+        skin: wrapTool('anim.skin', (args = {}) => {
+          const handle = args.mesh;
+          if (!handle) throw new RatCoreError('RC-101', 'Нужен запечатанный меш', 'Передай { mesh }.');
+          const entry = vault.readSealedMesh(handle, 'anim.skin');
+          const pose = args.poseId ? poses.get(String(args.poseId)) : null;
+          if (!pose) throw new RatCoreError('RC-104', 'Позы нет', 'Создай её: anim.createPose и задай anim.setPose.');
+          const out = skinMesh(entry.buffers, pose.rig, pose);
+          return {
+            positions: Array.from(out.positions),
+            bounds: out.bounds,
+            skinnedVertices: out.skinnedVertices,
+            bones: out.bones,
+          };
+        }),
+        // --- Клипы по костям
+        defineBoneClip: wrapTool('anim.defineBoneClip', (args = {}) => skeletalAnim.defineClip(args)),
+        boneClipList: wrapTool('anim.boneClipList', () => ({ clips: skeletalAnim.clipList() })),
+        applyBoneClip: wrapTool('anim.applyBoneClip', (args = {}) => {
+          const pose = poses.get(String(args.poseId || ''));
+          if (!pose) throw new RatCoreError('RC-104', 'Позы нет', 'Создай её: anim.createPose.');
+          skeletalAnim.apply({ id: args.clipId, timeSec: args.timeSec || 0, pose });
+          return { poseId: args.poseId, clipId: args.clipId, timeSec: Number(args.timeSec) || 0 };
+        }),
+        status: wrapTool('anim.status', () => ({
+          branch: 'anim', enabled: true,
+          clips: animSys.clips.size, chains: animSys.chains.size,
+          rigs: rigs.size, poses: poses.size, boneClips: skeletalAnim.clips.size,
+        })),
+      };
+    }
+
+    // Магистрали мостов: энергия, тепло и доставка контента (pack:grid)
+    if (branch === 'grid') {
+      if (!bridgeGrid) bridgeGrid = new BridgeGrid({ seed });
+      return {
+        addHub: wrapTool('grid.addHub', (args) => bridgeGrid.addHub(args)),
+        addTrunk: wrapTool('grid.addTrunk', (args) => bridgeGrid.addTrunk(args)),
+        addChannel: wrapTool('grid.addChannel', (args = {}) => {
+          const trunk = bridgeGrid.trunk(args.trunkId);
+          return trunk.addChannel(args.channel || args);
+        }),
+        send: wrapTool('grid.send', (args = {}) => {
+          const trunk = bridgeGrid.trunk(args.trunkId);
+          return trunk.send(args.amount ?? 0, { now: bridgeGrid.time });
+        }),
+        requestPower: wrapTool('grid.requestPower', (args = {}) => {
+          const hub = bridgeGrid.hub(args.hubId);
+          return hub.request({
+            id: args.id || 'request', amount: args.amount ?? 1,
+            priority: args.priority || 'normal', note: args.note || '',
+          });
+        }),
+        deliver: wrapTool('grid.deliver', (args = {}) => {
+          const trunk = args.trunkId ? bridgeGrid.trunk(args.trunkId) : null;
+          return bridgeGrid.delivery.enqueue({
+            id: args.id || 'asset', kind: args.kind || 'model',
+            bytes: args.bytes ?? 100, priority: args.priority || 'normal', trunk,
+          });
+        }),
+        // Честный ответ «когда будет»: секунды, а не «скоро»
+        when: wrapTool('grid.when', (args = {}) => {
+          const r = bridgeGrid.delivery.remaining(args.id);
+          if (!r) throw new RatCoreError('RC-104', `Доставки "${args.id}" нет`, 'Поставь её в очередь: grid.deliver.');
+          return r;
+        }),
+        pending: wrapTool('grid.pending', () => ({ pending: bridgeGrid.delivery.pending() })),
+        killChannel: wrapTool('grid.killChannel', (args = {}) => bridgeGrid.trunk(args.trunkId).kill(args.channelId)),
+        reviveChannel: wrapTool('grid.reviveChannel', (args = {}) => bridgeGrid.trunk(args.trunkId).revive(args.channelId)),
+        tick: wrapTool('grid.tick', (args = {}) => bridgeGrid.tick(args.dt ?? 1 / 60)),
+        status: wrapTool('grid.status', () => ({ branch: 'grid', enabled: true, ...bridgeGrid.status() })),
+      };
+    }
+
+    // Запасные пути: каскад отката, автосейв, понятные ошибки (модуль resilience)
+    if (branch === 'resilience') {
+      if (!renderChain) renderChain = new FallbackChain({ name: 'render' });
+      if (!autoSave) autoSave = new AutoSave({});
+      return {
+        addPath: wrapTool('resilience.addPath', (args = {}) => {
+          renderChain.add({
+            id: args.id || `path-${renderChain.links.length + 1}`,
+            cost: args.cost ?? renderChain.links.length,
+            probe: typeof args.probe === 'function' ? args.probe : () => args.available !== false,
+            init: typeof args.init === 'function' ? args.init : () => ({ path: args.id }),
+          });
+          return renderChain.status();
+        }),
+        // Пробуем пути по очереди: основной упал — берём следующий
+        start: wrapTool('resilience.start', () => renderChain.init()),
+        // Путь сломался во время игры — переключаемся на живой
+        degrade: wrapTool('resilience.degrade', (args = {}) => renderChain.degrade(args.reason || 'сбой во время игры')),
+        chainStatus: wrapTool('resilience.chainStatus', () => renderChain.status()),
+        autosaveTick: wrapTool('resilience.autosaveTick', (args = {}) => autoSave.tick(args.dt ?? 0, args.snapshot || {}) || { saved: false }),
+        autosaveNow: wrapTool('resilience.autosaveNow', (args = {}) => autoSave.save(args.snapshot || {})),
+        restore: wrapTool('resilience.restore', () => autoSave.load()),
+        // Ошибка -> что случилось и что сделать (без кодов для игрока)
+        explain: wrapTool('resilience.explain', (args = {}) => explainError(args.code, { detail: args.detail || '' })),
+        status: wrapTool('resilience.status', () => ({
+          branch: 'resilience', enabled: true,
+          chain: renderChain.status(), autosave: autoSave.stats(),
+        })),
       };
     }
 
@@ -9881,7 +11556,7 @@ class OccupancyBrick64 {
   var api = {
     VERSION: namespace.RATCORE_VERSION || '1.0.0',
     BUNDLE: 'ratcore.bundle.js',
-    MODULE_COUNT: 48,
+    MODULE_COUNT: 52,
     createEngine: namespace.createEngine,
     namespace: namespace,
   };
