@@ -11,6 +11,8 @@
 //   3. `explainError` — перевод кода RC-1xx/2xx в человеческую инструкцию.
 //      Игрок видит не «RC-201», а что случилось и что нажать.
 
+import { RatCoreError } from '../core/seal.js';
+
 const EPS = 1e-6;
 
 // ---------------------------------------------------------------------------
@@ -28,7 +30,8 @@ export class FallbackChain {
   // link: { id, probe() -> bool (доступен ли), init() -> ресурс, cost? }
   add(link) {
     if (!link || !link.id || typeof link.init !== 'function') {
-      throw new Error('FallbackChain: нужен link с id и init()');
+      throw new RatCoreError('RC-104', 'Путь отката без id или init()',
+        'Передай { id, init() } — init создаёт ресурс, probe проверяет доступность.');
     }
     this.links.push({
       id: String(link.id),
@@ -116,6 +119,7 @@ export class AutoSave {
     deserialize = (t) => JSON.parse(t),
   } = {}) {
     this.everySec = Math.max(1, Number(everySec) || 15);
+    // slots: 0 невозможен — иначе некуда писать и восстановление пустое
     this.slots = Math.max(1, Number(slots) | 0 || 3);
     this.store = store || new Map();   // в памяти — тоже рабочий вариант
     this.serialize = serialize;

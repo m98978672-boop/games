@@ -225,7 +225,7 @@ export class CountingTransport extends Transport {
 export class BridgeLink {
   constructor({
     id = 'link', transport = null, peer = 'peer', clock = null,
-    windowSize = 8, heartbeatSec = 1, timeoutSec = 3, maxRetries = 3,
+    windowSize = 8, heartbeatSec = 1, timeoutSec = 3, maxRetries = 3, maxQueue = 256,
     capabilities = [], onPayload = null, onEvent = null,
   } = {}) {
     if (!transport) throw new RatCoreError('RC-104', 'Мосту нужен транспорт', 'Передай transport: InProcTransport / FileTransport / PostMessageTransport.');
@@ -237,6 +237,9 @@ export class BridgeLink {
     this.heartbeatSec = Math.max(0.05, Number(heartbeatSec) || 1);
     this.timeoutSec = Math.max(this.heartbeatSec, Number(timeoutSec) || 3);
     this.maxRetries = Math.max(1, Number(maxRetries) | 0 || 3);
+    // Предел очереди: иначе игра, которая шлёт каждый кадр, съест память.
+    // Переполнение — честный отказ с причиной, а не тихий рост.
+    this.maxQueue = Math.max(1, Number(maxQueue) | 0 || 256);
     this.capabilities = Array.isArray(capabilities) ? [...capabilities] : [];
     this.onPayload = typeof onPayload === 'function' ? onPayload : null;
     this.onEvent = typeof onEvent === 'function' ? onEvent : null;
@@ -264,7 +267,9 @@ export class BridgeLink {
   }
 
   event(kind, detail = {}) {
-    const e = { kind, t: this.stamp(), link: this.id, ...detail };
+    // `kind` события идёт ПОСЛЕ detail: в detail бывает поле kind (тип кадра),
+    // и раньше оно молча перетирало тип события — журнал терял transport-error.
+    const e = { ...detail, kind, t: this.stamp(), link: this.id };
     this.events.push(e);
     if (this.events.length > 200) this.events.shift();
     if (this.onEvent) {
@@ -275,12 +280,29 @@ export class BridgeLink {
 
   // Отправка кадра: сам считает, сколько байт ушло на службу, а сколько на данные
   transmit(frame) {
-    const text = JSON.stringify(frame);
+    let text;
+    try {
+      text = JSON.stringify(frame);
+    } catch (err) {
+      // Круговая ссылка в полезной нагрузке: честно говорим, а не роняем игру
+      this.event('encode-failed', { why: 'полезная нагрузка не сериализуется' });
+      throw new RatCoreError('RC-104', 'Полезная нагрузка не сериализуется',
+        'Убери круговые ссылки из payload: JSON не умеет их записывать.');
+    }
     const isControl = CONTROL_KINDS.has(frame.k) || frame.k !== 'data';
     if (isControl) this.counters.controlBytes += text.length;
     else this.counters.payloadBytes += text.length;
     this.frames[frame.k] = (this.frames[frame.k] || 0) + 1;
-    this.transport.send(text);
+    try {
+      this.transport.send(text);
+    } catch (err) {
+      // Канал упал: помечаем состояние и записываем событие, а не бросаем
+      // исключение наружу посреди кадра. Вызывающий видит sent: false.
+      this.state = this.state === 'open' ? 'degraded' : this.state;
+      this.transportFailed = String((err && err.message) || err);
+      this.event('transport-error', { why: this.transportFailed, frameKind: frame.k });
+      return 0;
+    }
     return text.length;
   }
 
@@ -302,12 +324,23 @@ export class BridgeLink {
     if (this.inflight.size >= this.windowSize) {
       // Окно заполнено — это и есть backpressure: честно откладываем,
       // а не молча теряем.
+      if (this.queue.length >= this.maxQueue) {
+        this.event('queue-full', { maxQueue: this.maxQueue });
+        return { sent: false, reason: `очередь переполнена (${this.maxQueue}) — кадр не принят`, dropped: true };
+      }
       this.queue.push({ payload, id, deadlineSec });
       this.transmit({ k: 'window', from: this.id, peer: this.peer, free: 0, t: this.stamp() });
       this.event('backpressure', { queued: this.queue.length });
       return { sent: false, reason: 'окно заполнено — кадр ждёт подтверждений', queued: this.queue.length };
     }
-    return this.pushNow(payload, { id, deadlineSec });
+    const before = this.inflight.size;
+    const r = this.pushNow(payload, { id, deadlineSec });
+    if (this.transportFailed && this.inflight.size > before) {
+      // Транспорт не принял кадр — не оставляем его «в полёте» навсегда
+      this.inflight.delete(r.seq);
+      return { sent: false, seq: r.seq, reason: `транспорт недоступен: ${this.transportFailed}` };
+    }
+    return r;
   }
 
   pushNow(payload, { id = null, deadlineSec = null } = {}) {
@@ -545,7 +578,8 @@ export class BridgeLink {
       frames: { ...this.frames },
       inflight: this.inflight.size, queued: this.queue.length,
       received: this.received,
-      window: this.windowSize,
+      window: this.windowSize, maxQueue: this.maxQueue,
+      transportFailed: this.transportFailed || null,
       capabilities: this.remoteCapabilities,
       lastEvent: this.events.length ? this.events[this.events.length - 1].kind : null,
     };

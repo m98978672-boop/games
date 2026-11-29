@@ -895,7 +895,11 @@ export function createRatCoreEngine(config = {}) {
             entities: [...entities.values()],
           })),
           verifyWire2: wrapTool('bridge.verifyWire2', (args) => aiTeamSuite.bridgeVerifyWire2(args.frame)),
-          status: wrapTool('bridge.status', () => ({ branch: 'bridge', enabled: true })),
+          // Один status на ветку: раньше было два ключа с одним именем,
+          // и второй молча перекрывал первый — экспорт терял видимость.
+          status: wrapTool('bridge.status', () => ({
+            branch: 'bridge', enabled: true, exports: true, channel: bridgeLink ? bridgeLink.stats() : null,
+          })),
 
           // --- Мост как живой канал: данные + служебный трафик -------------
           connect: wrapTool('bridge.connect', (args = {}) => {
@@ -950,7 +954,6 @@ export function createRatCoreEngine(config = {}) {
           // История служебных событий: рукопожатие, подтверждения, отмены, таймауты
           log: wrapTool('bridge.log', (args = {}) => ({ events: bridgeLink.log(args.n ?? 10) })),
           close: wrapTool('bridge.close', (args = {}) => bridgeLink.close(args.reason || '')),
-          status: wrapTool('bridge.status', () => ({ branch: 'grid', enabled: true, ...bridgeLink.stats() })),
       
 
         };
