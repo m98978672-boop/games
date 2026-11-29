@@ -26,6 +26,4 @@ def learn_win(memory, transitions, *, reported_win):
         # Walking backwards keeps the last exit from any repeated state.
         route.setdefault(signature(before), move)
         expected = before
-    for key, move in route.items():
-        memory.record(key, f'TILE{move}', True)
-    return len(route)
+    return sum(bool(memory.record(key, f'TILE{move}', True)) for key, move in route.items())

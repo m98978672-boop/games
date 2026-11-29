@@ -17,3 +17,11 @@ class AdventureLearningTests(unittest.TestCase):
         self.assertEqual(recall_choice(memory, start, ['CHOICEONE', 'CHOICETWO']), 'CHOICETWO')
         self.assertIsNone(recall_choice(memory, start, ['CHOICEONE']))
         self.assertIsNone(recall_choice(memory, screen_key(b'build-b', b'start'), ['CHOICETWO']))
+
+    def test_full_memory_does_not_claim_a_new_skill_was_saved(self):
+        memory = SkillMemory(max_entries=1)
+        memory.record('a' * 16, 'CHOICEONE', True)
+        start, end = (screen_key(b'build-a', png) for png in (b'start', b'end'))
+        self.assertEqual(learn_choices(memory, [(start, 'CHOICETWO', end)], outcome='game_reported_victory'), 0)
+        self.assertEqual(memory.recall('a' * 16), 'CHOICEONE')
+        self.assertEqual(memory.capacity_rejections, 1)
