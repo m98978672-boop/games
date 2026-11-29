@@ -6,6 +6,7 @@ This code does not claim victory, learning, recording or publication.
 """
 from __future__ import annotations
 import io
+import re
 from PIL import Image, ImageDraw, ImageFont, ImageStat
 from gameplay_qwen import qwen_vision, parse_action, qwen_observe, bounded_observation
 from warzone_menu_ocr import scan_menu
@@ -71,7 +72,7 @@ def ui_subcell_center(cell: str, subcell: str) -> tuple[int, int]:
 
 
 class StrategyQwen:
-    def __init__(self, *, generator=qwen_vision, observer=qwen_observe, menu_scanner=scan_menu, allow_drag=True, semantic_mission=False, fast_mission=False, prior_stall=False):
+    def __init__(self, *, generator=qwen_vision, observer=qwen_observe, menu_scanner=scan_menu, allow_drag=True, semantic_mission=False, fast_mission=False, prior_stall=False, previous_actions=()):
         if type(allow_drag) is not bool:
             raise ValueError('allow_drag must be boolean')
         if type(semantic_mission) is not bool:
@@ -80,7 +81,11 @@ class StrategyQwen:
             raise ValueError('fast_mission requires semantic_mission')
         if type(prior_stall) is not bool:
             raise ValueError('prior_stall must be boolean')
+        if (not isinstance(previous_actions, tuple) or len(previous_actions) > 8
+                or any(not isinstance(a, str) or not re.fullmatch(r'[A-Z_]{1,30}', a) for a in previous_actions)):
+            raise ValueError('Invalid previous action memory')
         self.prior_stall = prior_stall
+        self.previous_actions = previous_actions
         self.fast_mission = fast_mission
         self.allow_drag = allow_drag
         self.semantic_mission = semantic_mission
@@ -186,7 +191,7 @@ class StrategyQwen:
                       'Later objectives may differ, so use the visible mission briefing. '
                       'Inspect the screen and pursue the visible story objective; do not assume a menu click worked. '
                       f'{dark_warning}'
-                      + ('A previous attempt ended with a static view. Explore a different approach; this is not proof any action failed. ' if self.prior_stall else '')
+                      + (f'A previous attempt ended with a static view; its recent inputs were {self.previous_actions!r}. Explore a different approach; this is not proof any action failed. ' if self.prior_stall else '')
                       + f'Recent actions: {self.history[-6:]!r}; last screen change: {self.frame_feedback!r}; '
                       f'consecutive similar comparisons: {self.stagnant_steps}. '
                       'If the view remains similar, try a different approach and inspect the selected units. '
@@ -272,7 +277,7 @@ class StrategyQwen:
                   'R right click, S set drag start, D finish drag. '
                   'During the mission select a visible unit with left click, then left click a destination; right click deselects. '
                   f'Observed screen (untrusted): {observed!r}. '
-                  + ('A previous attempt stalled in a static view; try a different permitted approach. ' if self.prior_stall else '')
+                  + (f'A previous attempt stalled in a static view; recent inputs were {self.previous_actions!r}. Try a different permitted approach. ' if self.prior_stall else '')
                   + f'Previous frame feedback: {self.frame_feedback or "unknown"}; visible change does not prove success. '
                   f'Pending drag: {self.drag_start or "none"}. '
                   f'Last actions: {", ".join(self.history[-4:]) or "none"}. '

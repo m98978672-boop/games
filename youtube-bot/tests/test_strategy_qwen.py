@@ -74,11 +74,12 @@ class StrategyQwenTests(unittest.TestCase):
             prompts.append(prompt)
             return 'MOVEBC'
         agent = StrategyQwen(menu_scanner=lambda image: [], generator=choose,
-                             semantic_mission=True, fast_mission=True, prior_stall=True)
+                             semantic_mission=True, fast_mission=True, prior_stall=True, previous_actions=('BUILD', 'SELECTALL'))
         agent.campaign_selected = True
         agent.choose(screenshot())
         self.assertIn('previous attempt ended with a static view', prompts[0])
         self.assertIn('not proof any action failed', prompts[0])
+        self.assertIn("('BUILD', 'SELECTALL')", prompts[0])
 
     def test_fast_mission_uses_one_model_choice_and_left_click(self):
         calls = []

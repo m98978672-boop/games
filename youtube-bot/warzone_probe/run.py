@@ -56,7 +56,7 @@ def save_action_frame(folder, step, phase, png):
 def call(*args, timeout=30, capture=False):
     return subprocess.run(['docker', *args], check=True, timeout=timeout, capture_output=capture)
 
-def run(out, *, prior_stall=False):
+def run(out, *, prior_stall=False, previous_actions=()):
     out.mkdir(parents=True, exist_ok=True)
     trace = []
     stop_reason = 'step_limit'
@@ -74,7 +74,7 @@ def run(out, *, prior_stall=False):
         start = float(call('exec', CONTAINER, 'cat', '/out/record-start-monotonic', capture=True).stdout)
         if start <= 0 or start > time.monotonic():
             raise RuntimeError('Invalid recording clock')
-        agent = StrategyQwen(allow_drag=False, semantic_mission=True, fast_mission=True, prior_stall=prior_stall)
+        agent = StrategyQwen(allow_drag=False, semantic_mission=True, fast_mission=True, prior_stall=prior_stall, previous_actions=previous_actions)
         for index in range(60):
             shot = call('exec', CONTAINER, 'python3', '/app/container.py', 'screenshot', capture=True).stdout
             before_at = round(time.monotonic()-start, 2)

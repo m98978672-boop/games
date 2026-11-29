@@ -5,6 +5,7 @@ Prior attempt files are retained; an ambiguous end or infrastructure failure is
 not converted to a game defeat. Consecutive attempts are bounded by the runner.
 """
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -21,10 +22,11 @@ def run_attempts(output, *, runner=run, max_attempts=2):
     if output.exists() or output.is_symlink():
         raise ValueError('Capture destination must be new')
     summaries = []
+    previous_actions = ()
     for attempt in range(1, max_attempts + 1):
         # run() creates and removes a disposable networkless container each time.
         # An exception stops the entire experiment; never reinterpret it as defeat.
-        runner(output, prior_stall=attempt > 1)
+        runner(output, prior_stall=attempt > 1, previous_actions=previous_actions)
         trace_file, video = output / 'trace.json', output / 'capture.mp4'
         if (trace_file.is_symlink() or not trace_file.is_file()
                 or video.is_symlink() or not video.is_file() or video.stat().st_size == 0):
@@ -34,6 +36,10 @@ def run_attempts(output, *, runner=run, max_attempts=2):
                 or trace.get('victory_verified') is not False or not isinstance(trace.get('actions'), list)
                 or not trace['actions'] or trace.get('stop_reason') not in STALLED | {'step_limit'}):
             raise ValueError('Incomplete or unsafe private attempt trace')
+        recent = [entry.get('action') for entry in trace['actions'][-8:] if isinstance(entry, dict)]
+        if any(not isinstance(action, str) or not re.fullmatch(r'[A-Z_]{1,30}', action) for action in recent):
+            raise ValueError('Invalid action memory in private trace')
+        previous_actions = tuple(recent)
         summaries.append({'attempt': attempt, 'stop_reason': trace['stop_reason'],
                           'victory_verified': False})
         if trace['stop_reason'] not in STALLED or attempt == max_attempts:
