@@ -299,7 +299,8 @@ jobs:
           name: warzone-private-${{ github.run_id }}
           path: ${{ runner.temp }}/warzone-private/
           if-no-files-found: warn
-          retention-days: 3
+          # Keep the paired action evidence available for later review.
+          retention-days: 14
 
   inspect-existing-warzone:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/arena/5da71980-games' && inputs.inspect_capture && !inputs.create_teaser && !inputs.test_audio
