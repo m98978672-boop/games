@@ -89,18 +89,15 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/expedition"
           SECONDS_TO_PLAY="${EXP_SECONDS:-$EXP_SECONDS}"
-          # Прошлая карта истории: чтобы экспедиция не начинала знание с нуля.
-          # Если история по тому же адресу ещё не сохранялась — флага нет.
+          # Прошлая карта истории: берём самый свежий storymap.json в репозитории,
+          # чтобы эта экспедиция не начинала знание с нуля. Если история по тому
+          # же адресу ещё не сохранялась — флага просто нет.
           MEMO=$(python3 - <<'PY'
-          import json, os, sys
+          import json, os
           from pathlib import Path
           url = os.environ.get('EXP_URL', '')
-          # Память собираем из всех прошлых прогонов, а не берём «самый свежий»:
-          # последний заход бывает пустым, и он затирал знание о 70 местах.
-          # Основа — САМАЯ ПОЛНАЯ карта, а пути к финалу добираем из любой,
-          # где они есть: тогда повтор дороги не пропадёт.
-          best, best_key, routes = None, None, []
-          for rep in Path('qwen-home/bridge/expeditions').glob('*/report.json'):
+          best = None
+          for rep in sorted(Path('qwen-home/bridge/expeditions').glob('*/report.json')):
               try:
                   r = json.loads(rep.read_text(encoding='utf-8'))
               except Exception:
@@ -108,31 +105,9 @@ jobs:
               if r.get('url') != url:
                   continue
               cand = rep.parent / 'storymap.json'
-              if not cand.exists():
-                  continue
-              try:
-                  c = json.loads(cand.read_text(encoding='utf-8'))
-              except Exception:
-                  continue
-              key = (len(c.get('places') or {}), len(c.get('tried') or {}))
-              if best_key is None or key > best_key:
-                  best, best_key, best_map = cand, key, c
-              for item in (c.get('ending_routes') or []):
-                  if item.get('choices') and all(x['choices'] != item['choices'] for x in routes):
-                      routes.append(item)
-          if best is None:
-              print('')
-              sys.exit()
-          merged = dict(best_map)
-          # Свои пути — первыми: их и повторим в первую очередь.
-          own = list(best_map.get('ending_routes') or [])
-          merged['ending_routes'] = own + [x for x in routes if x['choices'] not in
-                                           [y['choices'] for y in own]][:10]
-          out = Path(os.environ.get('RUNNER_TEMP', '/tmp')) / 'memo.json'
-          out.write_text(json.dumps(merged, ensure_ascii=False), encoding='utf-8')
-          print(out)
-          print(f'Память: основа {best.parent.name} — {best_key[0]} мест, {best_key[1]} нажато; '
-                f'путей к финалу {len(merged["ending_routes"])}', file=sys.stderr)
+              if cand.exists():
+                  best = cand
+          print(best or '')
           PY
           )
           [ -n "$MEMO" ] && echo "Вспомню карту прошлого прогона: $MEMO — $(stat -c %s "$MEMO") байт" || echo "Прошлой карты для этого адреса нет — начну с чистого листа"
@@ -155,22 +130,6 @@ jobs:
           # логам нельзя было понять, что именно сломалось.
           trap 'echo "СТРОКА $LINENO: команда «$BASH_COMMAND» упала с кодом $?" >&2' ERR
           SRC="$RUNNER_TEMP/expedition"
-          # Уборку делаем ДО выхода «отчёта нет»: иначе старые каталоги копятся
-          # даже без новых экспедиций и валят сборку Pages по объёму (так и было:
-          # 52 МБ старых видео вернулись через merge, и Pages упал).
-          python3 - <<'PY'
-          import json, shutil
-          from pathlib import Path
-          bridge_path = Path('kvenya/bridge.json')
-          if bridge_path.exists():
-              keep = {e.get('dir') for e in json.loads(bridge_path.read_text(encoding='utf-8')).get('expeditions', []) if e.get('dir')}
-              root = Path('qwen-home/bridge/expeditions')
-              if root.exists():
-                  for old_dir in sorted(root.iterdir()):
-                      if old_dir.is_dir() and str(old_dir) not in keep:
-                          shutil.rmtree(old_dir, ignore_errors=True)
-                          print('убрала старый каталог:', old_dir.name)
-          PY
           [ -f "$SRC/report.json" ] || { echo "Отчёта нет — складывать нечего"; exit 0; }
           STAMP=$(date -u +%Y%m%d-%H%M)
           HOST=$(python3 -c "import os, urllib.parse; print((urllib.parse.urlparse(os.environ['EXP_URL']).hostname or 'site').replace('.', '-'))")
@@ -265,29 +224,7 @@ jobs:
             if git push origin HEAD:main; then pushed=1; break; fi
             echo "push отклонён (попытка $attempt): сливаюсь со свежим main"
             git fetch origin main
-            # Конфликт в отчётах/данных не должен терять саму экспедицию:
-            # в споре берём свою свежую версию — она только что снята.
-            if ! git merge --no-edit origin/main; then
-              echo "конфликт при слиянии — беру свою версию отчёта и данных"
-              git checkout --ours qwen-home/bridge/expeditions kvenya/bridge.json qwen-home/state.json 2>/dev/null || true
-              git add -A qwen-home/bridge/expeditions kvenya/bridge.json qwen-home/state.json 2>/dev/null || true
-              if ! git commit -m "Экспедиция Квени: конфликт слияния — своя версия"; then
-                # main переписывали в один корневой коммит: обычное слияние
-                # падает «refusing to merge unrelated histories», и отчёт
-                # не доезжает до страницы. Сливаемся, решая споры своей
-                # версией: она снята только что, в этом самом запуске.
-                git merge --abort 2>/dev/null || true
-                echo "истории несвязанные — сливаюсь со своей версией"
-                git merge --allow-unrelated-histories --no-edit -X ours origin/main \
-                  || { git merge --abort; exit 1; }
-                git checkout --ours -- qwen-home/bridge/expeditions kvenya/bridge.json 2>/dev/null || true
-                git add -A qwen-home/bridge/expeditions kvenya/bridge.json 2>/dev/null || true
-              fi
-            fi
+            git merge --no-edit origin/main || { git merge --abort; exit 1; }
           done
-          if [ -z "$pushed" ]; then
-            echo "Не удалось доставить отчёт за 5 попыток; коммит остаётся в ветке запуска" >&2
-            git log --oneline -2 >&2
-            exit 1
-          fi
+          if [ -z "$pushed" ]; then echo "Не удалось доставить отчёт за 5 попыток" >&2; exit 1; fi
           gh api -X POST "repos/${{ github.repository }}/pages/builds" || true
