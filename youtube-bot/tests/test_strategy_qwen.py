@@ -80,6 +80,20 @@ class StrategyQwenTests(unittest.TestCase):
         self.assertEqual(len(calls), 1)
         self.assertNotIn('MOVEAA', calls[0])
 
+    def test_fast_mission_avoids_selection_loop(self):
+        choices = []
+        def choose(image, prompt, allowed):
+            choices.extend(allowed)
+            return 'MOVEBC'
+        agent = StrategyQwen(menu_scanner=lambda image: [], observer=lambda image: self.fail('extra inference'),
+                             generator=choose, semantic_mission=True, fast_mission=True)
+        agent.campaign_selected = True
+        agent.history = ['SELECT_ED', 'SELECT_ED']
+        agent.frame_feedback = 'little_visible_change'
+        self.assertEqual(agent.choose(screenshot())[0], 'MOVE_BC')
+        self.assertFalse(any(option.startswith('SELECT') for option in choices))
+        self.assertIn('UP', choices)
+
     def test_fast_mission_model_can_move_camera(self):
         agent = StrategyQwen(menu_scanner=lambda image: [], observer=lambda image: self.fail('extra inference'),
                              generator=lambda image, prompt, allowed: 'UP', semantic_mission=True, fast_mission=True)

@@ -110,6 +110,16 @@ class StrategyQwen:
             options = tuple(prefix + cell for prefix in ('SELECT', 'MOVE') for cell in cells) + ('SELECTALL', 'WAIT', 'UP', 'DOWN', 'LEFT', 'RIGHT')
             if self.history and self.history[-1] == 'SELECTALL':
                 options = tuple(option for option in options if option != 'SELECTALL')
+            # Disallow a third consecutive SELECT or MOVE intent. During the
+            # first fast probe the model selected the same empty cell 54 times.
+            # This changes the available choices, not the selected action, and
+            # does not claim that a previous input succeeded.
+            recent = [item.split('_', 1)[0] for item in self.history[-2:]]
+            if len(recent) == 2 and recent[0] == recent[1] and recent[0] in ('SELECT', 'MOVE'):
+                options = tuple(option for option in options if not option.startswith(recent[0]))
+            elif self.frame_feedback == 'little_visible_change' and self.history:
+                last = self.history[-1].replace('_', '')
+                options = tuple(option for option in options if option != last)
             prompt = ('You control Warzone 2100 with default mouse controls. '
                       'Choose SELECTALL to select units, SELECT plus the grid label to select a visible unit, '
                       'or MOVE plus the grid label to order selected units to walk there. '
