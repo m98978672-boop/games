@@ -55,6 +55,7 @@ class StrategyQwen:
         self.semantic_mission = semantic_mission
         self.campaign_selected = False
         self.frame_feedback = None
+        self.stagnant_steps = 0
         self.generator = generator
         self.observer = observer
         self.menu_scanner = menu_scanner
@@ -104,6 +105,12 @@ class StrategyQwen:
                 allowed = tuple(a for a in allowed if a != repeated)
         marked = marked_image(screenshot)
         if self.fast_mission and self.campaign_selected and not targets:
+            # Treat screen similarity as an uncertainty signal, not proof that
+            # an action failed. Memory is local to this session, not training.
+            if self.frame_feedback == 'little_visible_change':
+                self.stagnant_steps += 1
+            else:
+                self.stagnant_steps = 0
             # A single model inference chooses both intent and location. This is
             # a latency experiment, not proof that a command succeeded.
             cells = tuple(c for c in CELLS if c[0] in 'BCDE')
@@ -119,6 +126,10 @@ class StrategyQwen:
             repeated = {a.replace('_', '') for a in recent if recent.count(a) >= 2}
             if self.frame_feedback == 'little_visible_change' and self.history:
                 repeated.add(self.history[-1].replace('_', ''))
+            if self.stagnant_steps >= 4:
+                # The last actions yielded no meaningful visual change; offer
+                # the model alternative inputs before trying them yet again.
+                repeated.update(action.replace('_', '') for action in self.history[-8:])
             filtered = tuple(option for option in options if option not in repeated)
             if filtered:
                 options = filtered
@@ -132,7 +143,9 @@ class StrategyQwen:
                       'Both select and move are left click. Arrows move the camera; SPACE follows selected units. Grid labels are overlaid, not units. '
                       'Avoid clicking the interface and seek the story mission objective. '
                       f'{dark_warning}'
-                      f'Recent actions: {self.history[-6:]!r}; last screen change: {self.frame_feedback!r}. '
+                      f'Recent actions: {self.history[-6:]!r}; last screen change: {self.frame_feedback!r}; '
+                      f'consecutive similar comparisons: {self.stagnant_steps}. '
+                      'If the view remains similar, try a different approach and inspect the selected units. '
                       'A screen change does not prove success. Pick one allowed token only.')
             token = parse_action(self.generator(marked, prompt, allowed=options), options)
             if token in ('SELECTALL', 'WAIT', 'UP', 'DOWN', 'LEFT', 'RIGHT', 'SPACE'):

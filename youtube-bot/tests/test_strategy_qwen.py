@@ -129,6 +129,27 @@ class StrategyQwenTests(unittest.TestCase):
             self.assertNotIn(repeated, seen)
         self.assertIn('SPACE', seen)
 
+    def test_stagnation_offers_untried_actions_and_resets_on_change(self):
+        prompts, offered = [], []
+        def choose(image, prompt, allowed):
+            prompts.append(prompt)
+            offered.append(allowed)
+            return 'MOVEBC'
+        agent = StrategyQwen(menu_scanner=lambda image: [], observer=lambda image: self.fail('extra inference'),
+                             generator=choose, semantic_mission=True, fast_mission=True)
+        agent.campaign_selected = True
+        agent.history = ['MOVE_ED', 'SELECT_ED', 'MOVE_EA', 'SELECTALL']
+        agent.frame_feedback = 'little_visible_change'
+        agent.stagnant_steps = 3
+        agent.choose(screenshot())
+        for action in ('MOVEED', 'SELECTED', 'MOVEEA', 'SELECTALL'):
+            self.assertNotIn(action, offered[0])
+        self.assertIn('consecutive similar comparisons: 4', prompts[0])
+        agent.frame_feedback = 'visible_change'
+        agent.choose(screenshot())
+        self.assertEqual(agent.stagnant_steps, 0)
+        self.assertIn('does not prove success', prompts[1])
+
     def test_fast_mission_model_can_move_camera(self):
         agent = StrategyQwen(menu_scanner=lambda image: [], observer=lambda image: self.fail('extra inference'),
                              generator=lambda image, prompt, allowed: 'UP', semantic_mission=True, fast_mission=True)
