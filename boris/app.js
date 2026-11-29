@@ -1,771 +1,491 @@
-(() => {
+/* ============================================================
+   Канал Бориса — видеотека на движке RatCore (shared/engine.js)
+   Данные: videos.js (window.VIDEO_CATALOG).
+   Движок: GamesEngine.rng — детерминированный «случайный эпизод»,
+           GamesEngine.clock — тик autoplay-отсчёта и hover-превью,
+           плашка версии монтируется shared/engine-bootstrap.js.
+   Хранилище полки: localStorage (автосохранение + #save-indicator).
+   ============================================================ */
+(function () {
   'use strict';
 
-  const videos = Array.isArray(window.VIDEO_CATALOG) ? window.VIDEO_CATALOG : [];
-  const STORAGE_KEY = 'boris-video-library-v1';
-  const views = ['home', 'series', 'shorts', 'chess', 'meme', 'history', 'later', 'liked'];
-  const categoryChips = [
-    { id: 'all', label: 'Все видео' },
-    { id: 'series', label: 'Серии Бориса' },
-    { id: 'shorts', label: 'Shorts' },
-    { id: 'chess', label: 'Квеня и шахматы' },
-    { id: 'meme', label: 'Балтика 0' }
+  var LS = 'boris.shelf.v3';
+  var state = {
+    view: 'home',
+    search: '',
+    shelf: load(),
+    current: null,          // id открытого в плеере
+    nextTimer: null,
+  };
+  var videos = [];
+  var rng = (window.GamesEngine && GamesEngine.rng) ? GamesEngine.rng(20260101) : null;
+  var clockNext = (window.GamesEngine && GamesEngine.clock) ? GamesEngine.clock({ tickHz: 4 }) : null;
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(LS);
+      if (raw) return JSON.parse(raw);
+    } catch (e) { void e; }
+    return { liked: [], later: [], history: [], progress: {} };
+  }
+  var saveQueued = false;
+  function save() {
+    if (saveQueued) return;
+    saveQueued = true;
+    setTimeout(function () {
+      saveQueued = false;
+      try { localStorage.setItem(LS, JSON.stringify(state.shelf)); } catch (e) { void e; }
+      var ind = document.getElementById('save-indicator');
+      if (ind) { ind.classList.add('is-visible'); setTimeout(function () { ind.classList.remove('is-visible'); }, 900); }
+    }, 250);
+  }
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function byId(id) { return videos.find(function (v) { return v.id === id; }); }
+  function fmtTime(sec) {
+    sec = Math.max(0, Math.round(sec || 0));
+    var m = Math.floor(sec / 60), s = sec % 60;
+    return m + ':' + String(s).padStart(2, '0');
+  }
+  function partsOf(v) {
+    return videos.filter(function (x) { return x.series === v.series && x.part; })
+      .sort(function (a, b) { return a.part - b.part; });
+  }
+  function sorted() { return videos.slice().sort(function (a, b) { return a.order - b.order; }); }
+  function filtered(list) {
+    var q = state.search.trim().toLowerCase();
+    if (!q) return list;
+    return list.filter(function (v) {
+      return (v.title + ' ' + v.description + ' ' + v.channel + ' ' + (v.series || '')).toLowerCase().indexOf(q) >= 0;
+    });
+  }
+
+  function toast(msg, kind) {
+    var host = document.getElementById('toasts');
+    var el = document.createElement('div');
+    el.className = 'toast' + (kind ? ' ' + kind : '');
+    el.textContent = msg;
+    host.appendChild(el);
+    setTimeout(function () { el.remove(); }, 3200);
+  }
+
+  /* ---------- шапка: сводка ---------- */
+  function renderStats() {
+    var total = videos.reduce(function (a, v) { return a + (v.duration || 0); }, 0);
+    var eps = new Set(videos.filter(function (v) { return v.series && v.series.indexOf('ep') === 0; })
+      .map(function (v) { return v.series; })).size;
+    var done = Object.keys(state.shelf.progress).length;
+    document.getElementById('topStats').innerHTML =
+      '<div class="stat"><b>' + videos.length + '</b><span>видео</span></div>' +
+      '<div class="stat"><b>' + eps + '</b><span>эпизодов</span></div>' +
+      '<div class="stat"><b>' + fmtTime(total) + '</b><span>хронометраж</span></div>' +
+      '<div class="stat"><b>' + done + '</b><span>начато</span></div>';
+    var news = sorted()[0];
+    document.getElementById('chipNews').textContent = news ? ('Новое: ' + news.title) : '';
+  }
+
+  /* ---------- чипы разделов ---------- */
+  var VIEWS = [
+    ['home', 'Главная'],
+    ['shorts', 'Shorts 9:16'],
+    ['series', 'Полные серии'],
+    ['continue', 'Продолжить'],
+    ['later', 'Смотреть позже'],
+    ['liked', 'Понравилось'],
+    ['history', 'История'],
   ];
-
-  const page = document.getElementById('pageContent');
-  const chipBar = document.getElementById('chipBar');
-  const sidebar = document.getElementById('sidebar');
-  const sidebarShade = document.getElementById('sidebarShade');
-  const searchInput = document.getElementById('searchInput');
-  const mobileSearchInput = document.getElementById('mobileSearchInput');
-  const searchForm = document.getElementById('searchForm');
-  const mobileSearchForm = document.getElementById('mobileSearchForm');
-  const clearSearch = document.getElementById('clearSearch');
-  const mobileSearchPanel = document.getElementById('mobileSearchPanel');
-  const toast = document.getElementById('toast');
-
-  let currentView = 'home';
-  let activeCategory = 'all';
-  let query = new URLSearchParams(location.search).get('q') || '';
-  let player = null;
-  let toastTimer = 0;
-  let state = loadState();
-
-  if (searchInput) searchInput.value = query;
-  if (mobileSearchInput) mobileSearchInput.value = query;
-
-  function loadState() {
-    try {
-      const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
-      return {
-        history: Array.isArray(parsed.history) ? parsed.history.filter((id) => videoById(id)).slice(0, 100) : [],
-        progress: parsed.progress && typeof parsed.progress === 'object' ? parsed.progress : {},
-        liked: Array.isArray(parsed.liked) ? parsed.liked.filter((id) => videoById(id)) : [],
-        later: Array.isArray(parsed.later) ? parsed.later.filter((id) => videoById(id)) : [],
-        autoplay: !!parsed.autoplay
-      };
-    } catch (_) {
-      return { history: [], progress: {}, liked: [], later: [], autoplay: false };
-    }
-  }
-
-  function saveState() {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch (_) {
-      showToast('История недоступна: хранилище браузера отключено.');
-    }
-  }
-
-  function videoById(id) {
-    return videos.find((video) => video.id === id) || null;
-  }
-
-  function esc(value) {
-    return String(value == null ? '' : value).replace(/[&<>"']/g, (character) => ({
-      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-    })[character]);
-  }
-
-  function normalize(value) {
-    return String(value || '').toLocaleLowerCase('ru').replace(/ё/g, 'е').trim();
-  }
-
-  function formatTime(seconds) {
-    const total = Math.max(0, Math.floor(Number(seconds) || 0));
-    const hours = Math.floor(total / 3600);
-    const minutes = Math.floor((total % 3600) / 60);
-    const remainder = total % 60;
-    if (hours) return `${hours}:${String(minutes).padStart(2, '0')}:${String(remainder).padStart(2, '0')}`;
-    return `${minutes}:${String(remainder).padStart(2, '0')}`;
-  }
-
-  function prettyCount(count) {
-    const n = Number(count) || 0;
-    if (n === 0) return '0 видео';
-    if (n === 1) return '1 видео';
-    return `${n} видео`;
-  }
-
-  function categoryVideos() {
-    if (currentView === 'history') return state.history.map(videoById).filter(Boolean);
-    if (currentView === 'later') return state.later.map(videoById).filter(Boolean);
-    if (currentView === 'liked') return state.liked.map(videoById).filter(Boolean);
-
-    let list = videos.slice().sort((a, b) => a.order - b.order);
-    const category = currentView === 'home' ? activeCategory : currentView;
-    if (category && category !== 'all' && category !== 'home') {
-      list = list.filter((video) => video.category === category);
-    }
-    return list;
-  }
-
-  function filteredVideos() {
-    const list = categoryVideos();
-    const needle = normalize(query);
-    if (!needle) return list;
-    return list.filter((video) => normalize([
-      video.title, video.description, video.channel, video.badge,
-      video.category === 'series' ? 'борис кот сериал эпизод' : '',
-      video.category === 'shorts' ? 'короткое вертикальное видео' : '',
-      video.category === 'meme' ? 'мем мультфильм сатира балтика безалкогольная' : '',
-      video.category === 'chess' ? 'шахматы партия квеня зуза' : ''
-    ].join(' ')).includes(needle));
-  }
-
-  function updateURL() {
-    try {
-      const url = new URL(location.href);
-      if (query) url.searchParams.set('q', query);
-      else url.searchParams.delete('q');
-      history.replaceState({}, '', url.pathname + url.search + url.hash);
-    } catch (_) { /* local file or restricted history API */ }
-  }
-
-  function updateSearch(value) {
-    query = String(value || '').trim();
-    if (searchInput && searchInput.value !== query) searchInput.value = query;
-    if (mobileSearchInput && mobileSearchInput.value !== query) mobileSearchInput.value = query;
-    if (clearSearch) clearSearch.hidden = !query;
-    updateURL();
-    render();
-  }
-
-  function showToast(message) {
-    if (!toast) return;
-    toast.textContent = message;
-    toast.classList.add('is-visible');
-    window.clearTimeout(toastTimer);
-    toastTimer = window.setTimeout(() => toast.classList.remove('is-visible'), 2600);
-  }
-
-  function icon(name) {
-    const paths = {
-      play: '<path d="m9 6.7 9.2 5.3L9 17.3z"/>',
-      clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/>',
-      heart: '<path d="M20.3 8.8c0 4.4-8.3 10-8.3 10s-8.3-5.6-8.3-10a4.4 4.4 0 0 1 8.3-2.1 4.4 4.4 0 0 1 8.3 2.1Z"/>',
-      bookmark: '<path d="M6 4.5h12v16l-6-4-6 4z"/>',
-      download: '<path d="M12 3v11m-4-4 4 4 4-4M5 17v3h14v-3"/>',
-      share: '<circle cx="18" cy="5" r="2.4"/><circle cx="6" cy="12" r="2.4"/><circle cx="18" cy="19" r="2.4"/><path d="m8.2 10.8 7.5-4.5m-7.5 7.1 7.5 4.5"/>',
-      arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
-      search: '<circle cx="10.8" cy="10.8" r="6.4"/><path d="m16 16 4 4"/>',
-      dots: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
-      check: '<path d="m5 12 4 4L19 6"/>',
-      close: '<path d="m6 6 12 12M18 6 6 18"/>',
-      repeat: '<path d="M17 2.8l3 3-3 3M20 5.8H8a4 4 0 0 0-4 4v1M7 21.2l-3-3 3-3M4 18.2h12a4 4 0 0 0 4-4v-1"/>',
-      expand: '<path d="M4 9V4h5M20 15v5h-5M4 4l6 6M20 20l-6-6"/>'
-    };
-    return `<svg viewBox="0 0 24 24" aria-hidden="true">${paths[name] || ''}</svg>`;
-  }
-
   function renderChips() {
-    const show = currentView === 'home' && !query;
-    chipBar.hidden = !show;
-    if (!show) {
-      chipBar.innerHTML = '';
-      return;
+    var bar = document.getElementById('chipBar');
+    bar.innerHTML = VIEWS.map(function (v) {
+      return '<button class="chipbtn' + (state.view === v[0] ? ' is-active' : '') + '" data-view="' + v[0] + '">' + v[1] + '</button>';
+    }).join('');
+  }
+
+  /* ---------- карточка ---------- */
+  function card(v, opts) {
+    opts = opts || {};
+    var pr = state.shelf.progress[v.id];
+    var pct = pr && pr.dur ? Math.min(100, Math.round((pr.t / pr.dur) * 100)) : 0;
+    var liked = state.shelf.liked.indexOf(v.id) >= 0;
+    var later = state.shelf.later.indexOf(v.id) >= 0;
+    return '' +
+      '<article class="card' + (v.format === '9:16' ? ' is-vertical' : '') + '" data-id="' + v.id + '" tabindex="0">' +
+        '<div class="thumb">' +
+          '<img loading="lazy" src="' + esc(v.poster) + '" alt="' + esc(v.title) + '">' +
+          (v.badge ? '<span class="badge">' + esc(v.badge) + '</span>' : '') +
+          '<span class="dur">' + fmtTime(v.duration) + '</span>' +
+          (pct > 2 && pct < 98 ? '<span class="progress"><i style="width:' + pct + '%"></i></span>' : '') +
+        '</div>' +
+        '<div class="card-body">' +
+          '<h3>' + esc(v.title) + '</h3>' +
+          '<p>' + esc(v.description) + '</p>' +
+          '<div class="card-meta">' +
+            '<span>' + esc(v.channel) + '</span><span class="dot"></span>' +
+            '<span>' + (v.part ? 'часть ' + v.part + ' из ' + v.parts : esc(v.format)) + '</span>' +
+          '</div>' +
+        '</div>' +
+        '<div class="card-actions">' +
+          '<button class="mini-btn' + (later ? ' is-on' : '') + '" data-act="later" title="Смотреть позже (S)" aria-label="Смотреть позже"><svg viewBox="0 0 24 24"><path d="M6 4.5h12v16l-6-4-6 4z"/></svg></button>' +
+          '<button class="mini-btn' + (liked ? ' is-on' : '') + '" data-act="like" title="Понравилось (L)" aria-label="Понравилось"><svg viewBox="0 0 24 24"><path d="M7.5 10.5 11 4a1.9 1.9 0 0 1 3.5 1.2l-.6 3.8h4.3a2 2 0 0 1 1.9 2.6l-2 7a2 2 0 0 1-1.9 1.4H8.5M4 10h3.5v10H4z"/></svg></button>' +
+        '</div>' +
+      '</article>';
+  }
+
+  function section(title, note, inner) {
+    return '<section><div class="section-head"><h2>' + title + '</h2><span>' + (note || '') + '</span></div>' + inner + '</section>';
+  }
+
+  /* ---------- виды ---------- */
+  function viewHome() {
+    var list = sorted();
+    var hero = list.find(function (v) { return v.badge === 'НОВОЕ'; }) || list[0];
+    var out = '';
+    if (hero) {
+      var parts = partsOf(hero);
+      out += '<div class="hero">' +
+        '<img class="hero-bg" src="' + esc(hero.poster) + '" alt="">' +
+        '<div class="hero-body">' +
+          '<span class="hero-badge">' + esc(hero.badge || 'канал Бориса') + '</span>' +
+          '<h1>' + esc(hero.title) + '</h1>' +
+          '<p>' + esc(hero.description) + '</p>' +
+          '<div class="hero-actions">' +
+            '<button class="btn btn-primary" data-play="' + hero.id + '"><svg viewBox="0 0 24 24"><path d="M9 6.8v10.4L18 12z"/></svg>Смотреть</button>' +
+            (parts.length ? parts.map(function (p) {
+              return '<button class="part-chip" data-play="' + p.id + '">Часть ' + p.part + '</button>';
+            }).join('') : '') +
+          '</div>' +
+        '</div></div>';
     }
-    chipBar.innerHTML = categoryChips.map((chip) => `
-      <button class="category-chip${activeCategory === chip.id ? ' is-active' : ''}" type="button" data-category="${chip.id}" aria-pressed="${activeCategory === chip.id}">${esc(chip.label)}</button>
-    `).join('');
-  }
-
-  function updateNav() {
-    document.querySelectorAll('[data-view]').forEach((button) => {
-      const isActive = button.dataset.view === currentView;
-      button.classList.toggle('is-active', isActive);
-      if (button.matches('.nav-item')) button.setAttribute('aria-current', isActive ? 'page' : 'false');
+    var cont = list.filter(function (v) {
+      var pr = state.shelf.progress[v.id];
+      return pr && pr.t > 5 && pr.t < (pr.dur || 1) - 5;
     });
-    document.querySelectorAll('.nav-item[data-view="home"]').forEach((button) => {
-      button.classList.toggle('is-active', currentView === 'home');
-    });
+    if (cont.length) out += section('Продолжить просмотр', 'полка помнит место', '<div class="row">' + cont.map(function (v) { return card(v); }).join('') + '</div>');
+    var shorts = list.filter(function (v) { return v.category === 'shorts'; });
+    out += section('Shorts · вертикальные истории', shorts.length + ' шт.', '<div class="grid">' + shorts.map(function (v) { return card(v); }).join('') + '</div>');
+    var wide = list.filter(function (v) { return v.category !== 'shorts'; });
+    if (wide.length) out += section('Полные выпуски и другие каналы', '', '<div class="grid">' + wide.map(function (v) { return card(v); }).join('') + '</div>');
+    return out;
   }
 
-  function posterMarkup(video, extraClass = '') {
-    const progress = state.progress[video.id];
-    const value = progress && progress.duration > 0 && !progress.completed
-      ? Math.min(100, Math.max(2, (progress.current / progress.duration) * 100)) : 0;
-    return `
-      <span class="video-thumb ${video.format === '9:16' ? 'is-vertical' : ''} ${extraClass}" style="--card-index:${Math.max(0, video.order || 0)}">
-        <img src="${esc(video.poster)}" alt="" loading="lazy" decoding="async">
-        <span class="thumb-shade"></span>
-        ${video.badge ? `<span class="video-badge ${video.category === 'meme' ? 'badge-new' : ''}">${esc(video.badge)}</span>` : ''}
-        ${video.category === 'shorts' ? '<span class="shorts-mark" aria-label="Вертикальное видео"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M11.2 2.3 5.7 5.5a2.3 2.3 0 0 0 .1 4l3.6 2-2.2 1.3a1.6 1.6 0 1 0 1.6 2.7l3.9-2.2a3.1 3.1 0 0 0-.1-5.5L9.2 5.7l3.6-2a.8.8 0 0 0-1.6-1.4Z"/></svg></span>' : ''}
-        <span class="duration-pill">${formatTime(video.duration)}</span>
-        ${video.part ? `<span class="part-pill">Часть ${video.part}/${video.parts}</span>` : ''}
-        ${value ? `<span class="thumb-progress" style="--progress:${value}%"><i></i></span>` : ''}
-        <span class="thumb-play" aria-hidden="true">${icon('play')}</span>
-      </span>`;
-  }
-
-  function videoCard(video, index = 0) {
-    const isLiked = state.liked.includes(video.id);
-    const isLater = state.later.includes(video.id);
-    return `
-      <article class="video-card" style="--card-index:${index}">
-        <button class="thumb-button" type="button" data-watch="${esc(video.id)}" aria-label="Смотреть: ${esc(video.title)}">
-          ${posterMarkup(video)}
-        </button>
-        <div class="card-info">
-          <span class="channel-avatar ${video.category === 'meme' ? 'avatar-baltika' : (video.category === 'chess' ? 'avatar-chess' : 'avatar-boris')}">${video.category === 'meme' ? '0' : (video.category === 'chess' ? 'К' : 'Б')}</span>
-          <div class="card-copy">
-            <button class="card-title" type="button" data-watch="${esc(video.id)}">${esc(video.title)}</button>
-            <div class="card-channel">${esc(video.channel)}</div>
-            <div class="card-meta">${video.format === '9:16' ? 'Вертикальное' : 'Полный экран'} · ${formatTime(video.duration)}${state.history.includes(video.id) ? ' · смотрели' : ''}</div>
-          </div>
-          <div class="card-menu-wrap">
-            <button class="card-menu" type="button" data-menu="${esc(video.id)}" aria-label="Действия с видео" aria-haspopup="true" aria-expanded="false">${icon('dots')}</button>
-            <div class="card-menu-popover" data-menu-for="${esc(video.id)}" hidden>
-              <button type="button" data-toggle="later" data-id="${esc(video.id)}">${icon('bookmark')} ${isLater ? 'Убрать из «Смотреть позже»' : 'Смотреть позже'}</button>
-              <button type="button" data-toggle="liked" data-id="${esc(video.id)}">${icon('heart')} ${isLiked ? 'Убрать из понравившихся' : 'Понравилось'}</button>
-              <a href="${esc(video.file)}" download>${icon('download')} Скачать MP4</a>
-            </div>
-          </div>
-        </div>
-      </article>`;
-  }
-
-  function sectionHeading(title, subtitle = '', count = null) {
-    const countLabel = count == null ? '' : `<span class="result-count">${prettyCount(count)}</span>`;
-    return `<div class="section-heading"><div><h2>${esc(title)}</h2>${subtitle ? `<p>${esc(subtitle)}</p>` : ''}</div>${countLabel}</div>`;
-  }
-
-  function continueSection() {
-    const pending = state.history
-      .map(videoById)
-      .filter((video) => video && state.progress[video.id] && !state.progress[video.id].completed)
-      .sort((a, b) => (state.progress[b.id].updatedAt || 0) - (state.progress[a.id].updatedAt || 0));
-    if (!pending.length) return '';
-    const cards = pending.slice(0, 3).map((video, index) => videoCard(video, index)).join('');
-    return `<section class="content-section compact-section">${sectionHeading('Продолжить просмотр', 'Ваш прогресс сохранён в этом браузере', pending.length)}<div class="video-grid video-grid-compact">${cards}</div></section>`;
-  }
-
-  function homeMarkup(list) {
-    const byOrder = videos.slice().sort((a, b) => a.order - b.order);
-    const featured = byOrder.find((v) => v.badge === 'НОВОЕ') || byOrder[0] || null;
-    const feature = featured && !query && activeCategory === 'all' ? `
-      <section class="feature-hero" aria-label="Премьера: ${esc(featured.title)}">
-        <div class="feature-copy">
-          <span class="eyebrow"><span class="eyebrow-pulse"></span> НОВОЕ · ПРЕМЬЕРА</span>
-          <p class="feature-overline">${esc(featured.channel)}</p>
-          <h1>${esc(featured.title)}</h1>
-          <p class="feature-description">${esc(featured.description)}</p>
-          <div class="feature-meta"><span>${featured.format === '9:16' ? 'Shorts · 9:16' : 'Полный экран'}</span><i></i><span>${formatTime(featured.duration)}</span><i></i><span>${featured.part ? 'Часть ' + featured.part + ' из ' + featured.parts : esc(featured.badge || featured.category)}</span></div>
-          <div class="feature-actions">
-            <button class="primary-watch" type="button" data-watch="${esc(featured.id)}">${icon('play')} Смотреть</button>
-            <button class="feature-save" type="button" data-toggle="later" data-id="${esc(featured.id)}">${icon(state.later.includes(featured.id) ? 'check' : 'bookmark')} ${state.later.includes(featured.id) ? 'В библиотеке' : 'Смотреть позже'}</button>
-          </div>
-        </div>
-        <button class="feature-art" type="button" data-watch="${esc(featured.id)}" aria-label="Смотреть: ${esc(featured.title)}">
-          <img src="${esc(featured.poster)}" alt="Обложка мультфильма Похождения Балтики 0" fetchpriority="high">
-          <span class="feature-art-play">${icon('play')}</span>
-          <span class="feature-art-label">${esc(featured.badge || 'НОВОЕ')}</span>
-        </button>
-        <div class="feature-orbit" aria-hidden="true"></div>
-      </section>` : '';
-
-    const grid = list.map((video, index) => videoCard(video, index)).join('');
-    const empty = emptyState(query ? 'Ничего не нашлось' : 'В этой подборке пока пусто', query ? 'Проверьте запрос или попробуйте другие слова.' : 'Выберите другой раздел или вернитесь на главную.');
-    return `${feature}${continueSection()}<section class="content-section">${sectionHeading(query ? `Результаты поиска: «${query}»` : (activeCategory === 'all' ? 'Все видео' : categoryChips.find((item) => item.id === activeCategory)?.label || 'Видео'), query ? 'Поиск по всей видеотеке' : 'Смотрите серии Бориса, короткие ролики и новые истории', list.length)}${list.length ? `<div class="video-grid">${grid}</div>` : empty}</section>`;
-  }
-
-  function emptyState(title, description) {
-    return `<div class="empty-state"><div class="empty-icon">${icon('search')}</div><h3>${esc(title)}</h3><p>${esc(description)}</p><button class="empty-reset" type="button" data-reset>На главную</button></div>`;
-  }
-
-  function listingMarkup(list) {
-    const labels = {
-      series: ['Серии Бориса', 'Полные эпизоды и продолжения историй'],
-      shorts: ['Shorts', 'Короткие вертикальные версии и отдельные мини-истории'],
-      chess: ['Квеня и шахматы', 'Партии, разборы и комментарии Зузы'],
-      meme: ['Похождения Балтики 0', 'Авторский пролог — 1 минута 13 секунд'],
-      history: ['История просмотров', 'Недавно открытые видео на этом устройстве'],
-      later: ['Смотреть позже', 'Сохранённые видео в вашей личной библиотеке'],
-      liked: ['Понравившиеся', 'Видео, которые вы отметили сердцем']
-    };
-    const [title, description] = labels[currentView] || ['Видеотека', ''];
-    const heading = query ? `Результаты поиска: «${query}»` : title;
-    const subtitle = query ? `Найдено в разделе «${title}»` : description;
-    return `<section class="content-section listing-section">${sectionHeading(heading, subtitle, list.length)}${list.length ? `<div class="video-grid">${list.map((video, index) => videoCard(video, index)).join('')}</div>` : emptyState(query ? 'Ничего не нашлось' : emptyTitle(currentView), query ? 'Проверьте запрос или попробуйте другие слова.' : emptyDescription(currentView))}</section>`;
-  }
-
-  function emptyTitle(view) {
-    if (view === 'history') return 'История пока пуста';
-    if (view === 'later') return 'Пока ничего не сохранено';
-    if (view === 'liked') return 'Здесь появятся любимые видео';
-    return 'Видео не найдены';
-  }
-
-  function emptyDescription(view) {
-    if (view === 'history') return 'Откройте любое видео — оно появится здесь автоматически.';
-    if (view === 'later') return 'Нажмите меню на карточке и выберите «Смотреть позже». Список останется на этом устройстве.';
-    if (view === 'liked') return 'Отметьте понравившееся видео сердцем в меню карточки.';
-    return 'Попробуйте выбрать другой раздел.';
+  function viewList(filter, title, emptyText) {
+    var list = filtered(sorted().filter(filter));
+    if (!list.length) return '<div class="empty">' + emptyText + '</div>';
+    return section(title, list.length + ' шт.', '<div class="grid">' + list.map(function (v) { return card(v); }).join('') + '</div>');
   }
 
   function render() {
-    if (!page) return;
     renderChips();
-    updateNav();
-    if (clearSearch) clearSearch.hidden = !query;
-    const list = filteredVideos();
-    if (currentView === 'home') page.innerHTML = homeMarkup(list);
-    else page.innerHTML = listingMarkup(list);
+    renderStats();
+    var page = document.getElementById('page');
+    var q = state.search.trim();
+    if (q) {
+      page.innerHTML = viewList(function () { return true; }, 'Поиск: «' + esc(q) + '»', 'Ничего не нашлось — попробуй другое слово.');
+      return;
+    }
+    switch (state.view) {
+      case 'shorts': page.innerHTML = viewList(function (v) { return v.category === 'shorts'; }, 'Shorts 9:16', 'Пусто.'); break;
+      case 'series': page.innerHTML = viewList(function (v) { return v.category !== 'shorts'; }, 'Полные выпуски', 'Пусто.'); break;
+      case 'continue': page.innerHTML = viewList(function (v) { var p = state.shelf.progress[v.id]; return p && p.t > 5; }, 'Продолжить просмотр', 'Пока нечего продолжать — начни с главной.'); break;
+      case 'later': page.innerHTML = viewList(function (v) { return state.shelf.later.indexOf(v.id) >= 0; }, 'Смотреть позже', 'Полка пуста. Нажми на карточке значок закладки.'); break;
+      case 'liked': page.innerHTML = viewList(function (v) { return state.shelf.liked.indexOf(v.id) >= 0; }, 'Понравившиеся', 'Пока ничего не лайкнуто.'); break;
+      case 'history': page.innerHTML = viewList(function (v) { return state.shelf.history.indexOf(v.id) >= 0; }, 'История просмотров', 'История пуста.'); break;
+      default: page.innerHTML = viewHome();
+    }
   }
 
-  function setView(view) {
-    if (!views.includes(view)) return;
-    currentView = view;
-    if (view === 'home') activeCategory = 'all';
-    query = '';
-    if (searchInput) searchInput.value = '';
-    if (mobileSearchInput) mobileSearchInput.value = '';
-    if (clearSearch) clearSearch.hidden = true;
-    mobileSearchPanel.classList.remove('is-open');
-    updateURL();
+  /* ---------- плеер ---------- */
+  function openPlayer(id) {
+    var v = byId(id);
+    if (!v) return;
+    state.current = id;
+    if (state.shelf.history.indexOf(id) < 0) state.shelf.history.unshift(id);
+    state.shelf.history = state.shelf.history.slice(0, 60);
+    save();
+    var parts = partsOf(v);
+    var root = document.getElementById('modalRoot');
+    root.innerHTML =
+      '<div class="modal-backdrop" data-close></div>' +
+      '<div class="player' + (v.format !== '9:16' ? ' is-wide' : '') + '" role="dialog" aria-modal="true" aria-label="' + esc(v.title) + '">' +
+        '<div class="player-head">' +
+          '<h3>' + esc(v.title) + '</h3>' +
+          (parts.length ? parts.map(function (p) {
+            return '<button class="part-chip' + (p.id === id ? ' is-current' : '') + '" data-play="' + p.id + '">' + p.part + '</button>';
+          }).join('') : '') +
+          '<button class="mini-btn' + (state.shelf.later.indexOf(id) >= 0 ? ' is-on' : '') + '" data-act="later" title="Смотреть позже (S)"><svg viewBox="0 0 24 24"><path d="M6 4.5h12v16l-6-4-6 4z"/></svg></button>' +
+          '<button class="mini-btn' + (state.shelf.liked.indexOf(id) >= 0 ? ' is-on' : '') + '" data-act="like" title="Понравилось (L)"><svg viewBox="0 0 24 24"><path d="M7.5 10.5 11 4a1.9 1.9 0 0 1 3.5 1.2l-.6 3.8h4.3a2 2 0 0 1 1.9 2.6l-2 7a2 2 0 0 1-1.9 1.4H8.5M4 10h3.5v10H4z"/></svg></button>' +
+          '<button class="mini-btn" data-close title="Закрыть (Esc)"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>' +
+        '</div>' +
+        '<video id="video" src="' + esc(v.file) + '" playsinline preload="metadata"></video>' +
+        '<div class="player-foot">' +
+          '<div class="seekrow"><input type="range" id="seek" min="0" max="1000" value="0" aria-label="Перемотка"><span class="t" id="tcur">0:00 / 0:00</span></div>' +
+          '<div class="ctlrow">' +
+            '<button class="btn btn-primary" id="btnPlay"><svg viewBox="0 0 24 24"><path d="M9 6.8v10.4L18 12z"/></svg><span>Смотреть</span></button>' +
+            '<button class="btn" id="btnBack10" title="−10 с">−10</button>' +
+            '<button class="btn" id="btnFwd10" title="+10 с">+10</button>' +
+            '<button class="btn" id="btnMute" title="Звук (M)">звук</button>' +
+            '<button class="btn" id="btnSpeed" title="Скорость">1×</button>' +
+            '<span class="spacer"></span>' +
+            '<button class="btn" id="btnFs" title="Во весь экран (F)">экран</button>' +
+          '</div>' +
+          '<div class="next-note" id="nextNote"></div>' +
+        '</div>' +
+      '</div>';
+    root.classList.add('open');
+    bindPlayer(v);
+  }
+
+  function closePlayer() {
+    cancelNext();
+    var root = document.getElementById('modalRoot');
+    var vid = document.getElementById('video');
+    if (vid) { remember(vid); vid.pause(); }
+    root.classList.remove('open');
+    root.innerHTML = '';
+    state.current = null;
     render();
-    closeSidebar();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  function toggleMember(listName, id, button) {
-    const list = state[listName];
-    const index = list.indexOf(id);
-    if (index >= 0) list.splice(index, 1);
-    else list.unshift(id);
-    saveState();
-    const added = index < 0;
-    const label = listName === 'later' ? (added ? 'Добавлено в «Смотреть позже»' : 'Удалено из «Смотреть позже»') : (added ? 'Добавлено в понравившиеся' : 'Убрано из понравившихся');
-    showToast(label);
-    if (player && player.videoId === id) {
-      updatePlayerActions();
-      return;
-    }
-    const cardMenu = button && button.closest('.card-menu-popover');
-    render();
-    if (cardMenu) {
-      const menu = document.querySelector(`[data-menu-for="${cssEscape(id)}"]`);
-      if (menu) menu.hidden = false;
-      const trigger = document.querySelector(`[data-menu="${cssEscape(id)}"]`);
-      if (trigger) trigger.setAttribute('aria-expanded', 'true');
-    }
+  function remember(vid) {
+    if (!state.current || !vid.duration) return;
+    state.shelf.progress[state.current] = { t: Math.round(vid.currentTime), dur: Math.round(vid.duration) };
+    save();
   }
 
-  function cssEscape(value) {
-    if (window.CSS && typeof window.CSS.escape === 'function') return window.CSS.escape(value);
-    return String(value).replace(/[^a-zA-Z0-9_-]/g, '\\$&');
+  function cancelNext() {
+    if (state.nextTimer) { clearTimeout(state.nextTimer); clearInterval(state.nextTimer); state.nextTimer = null; }
+    var note = document.getElementById('nextNote');
+    if (note) note.textContent = '';
   }
 
-  function closeMenus(except) {
-    document.querySelectorAll('.card-menu-popover:not([hidden])').forEach((menu) => {
-      if (except && menu.dataset.menuFor === except) return;
-      menu.hidden = true;
-      const trigger = document.querySelector(`[data-menu="${cssEscape(menu.dataset.menuFor)}"]`);
-      if (trigger) trigger.setAttribute('aria-expanded', 'false');
-    });
-  }
-
-  function playerMarkup(video) {
-    const isVertical = video.format === '9:16';
-    const prev = player.neighbors[player.index - 1];
-    const next = player.neighbors[player.index + 1];
-    return `
-      <div class="player-modal" id="playerModal" role="dialog" aria-modal="true" aria-label="${esc(video.title)}">
-        <div class="player-dialog">
-          <header class="player-header">
-            <a class="player-brand" href="./index.html" data-home><span class="brand-mark">${icon('play')}</span><span>БОРИС<span>ВИДЕО</span></span></a>
-            <div class="player-header-actions">
-              ${prev ? `<button class="icon-button player-nav-button" type="button" data-player-move="-1" aria-label="Предыдущее видео" title="Предыдущее видео">${icon('arrow')}</button>` : ''}
-              ${next ? `<button class="icon-button player-nav-button" type="button" data-player-move="1" aria-label="Следующее видео" title="Следующее видео">${icon('arrow')}</button>` : ''}
-              <button class="icon-button player-auto${state.autoplay ? ' is-on' : ''}" type="button" data-autoplay aria-label="Смотреть подряд" aria-pressed="${state.autoplay ? 'true' : 'false'}" title="Смотреть подряд">${icon('repeat')}</button>
-              <button class="icon-button player-fs" type="button" data-fs aria-label="Полный экран" title="Полный экран">${icon('expand')}</button>
-              <a class="icon-button player-download" href="${esc(video.file)}" download="${esc(video.file.split('/').pop())}" aria-label="Скачать видео" title="Скачать">${icon('download')}</a>
-              <button class="icon-button player-close" type="button" data-close-player aria-label="Закрыть видео" title="Закрыть">${icon('close')}</button>
-            </div>
-          </header>
-          <div class="player-layout">
-            <div class="player-main">
-              <div class="modal-media ${isVertical ? 'is-vertical' : ''}">
-                <video id="activeVideo" controls playsinline preload="metadata" poster="${esc(video.poster)}" src="${esc(video.file)}" aria-label="${esc(video.title)}"></video>
-              </div>
-              <div class="player-details">
-                <span class="video-badge modal-badge">${esc(video.badge || video.channel)}</span>
-                <h1>${esc(video.title)}</h1>
-                <div class="player-detail-meta"><span>${esc(video.channel)}</span><i></i><span>${formatTime(video.duration)}</span><i></i><span>${video.format === '9:16' ? 'Вертикальное видео' : 'Полный экран'}</span></div>
-                <p class="player-description">${esc(video.description)}</p>
-                <div class="player-actions">
-                  <button class="player-action${state.liked.includes(video.id) ? ' is-selected' : ''}" type="button" data-toggle="liked" data-id="${esc(video.id)}" id="playerLike">${icon('heart')} <span>${state.liked.includes(video.id) ? 'Понравилось' : 'Мне нравится'}</span></button>
-                  <button class="player-action${state.later.includes(video.id) ? ' is-selected' : ''}" type="button" data-toggle="later" data-id="${esc(video.id)}" id="playerLater">${icon(state.later.includes(video.id) ? 'check' : 'bookmark')} <span>${state.later.includes(video.id) ? 'Сохранено' : 'Смотреть позже'}</span></button>
-                  <button class="player-action" type="button" data-share="${esc(video.id)}">${icon('share')} <span>Поделиться</span></button>
-                  <a class="player-action" href="${esc(video.file)}" download="${esc(video.file.split('/').pop())}">${icon('download')} <span>Скачать MP4</span></a>
-                </div>
-              </div>
-            </div>
-            <aside class="up-next">
-              <div class="up-next-heading"><div><strong>Следом</strong><span>В этой подборке</span></div>${next ? `<button type="button" data-player-move="1" aria-label="Следующее видео">${icon('arrow')}</button>` : ''}</div>
-              ${video.part ? `<div class="parts-row" aria-label="Части эпизода">${videos.filter((v) => v.series === video.series && v.part).sort((a, b) => a.part - b.part).map((v) => `<button class="part-chip${v.id === video.id ? ' is-current' : ''}" type="button" data-watch="${esc(v.id)}">Часть ${v.part}</button>`).join('')}</div>` : ''}
-              ${next ? `<button class="up-next-card" type="button" data-watch="${esc(next.id)}">${posterMarkup(next, 'up-next-thumb')}<span class="up-next-copy"><strong>${esc(next.title)}</strong><small>${esc(next.channel)} · ${formatTime(next.duration)}</small></span></button>` : `<p class="up-next-end">Вы дошли до конца подборки.</p>`}
-              <div class="player-note">Все видео воспроизводятся из файлов проекта. История и списки сохранены только в этом браузере.</div>
-            </aside>
-          </div>
-        </div>
-      </div>`;
-  }
-
-  function openPlayer(id, neighborList = null) {
-    const video = videoById(id);
-    if (!video) return;
-    const previousFocus = player && player.returnFocus;
-    closePlayer(false);
-    const neighbors = neighborList && neighborList.length ? neighborList : filteredVideos();
-    const list = neighbors.some((item) => item.id === id) ? neighbors : [video, ...neighbors];
-    const index = list.findIndex((item) => item.id === id);
-    player = { videoId: id, neighbors: list, index: Math.max(0, index), video: null, returnFocus: previousFocus || document.activeElement };
-    document.body.insertAdjacentHTML('beforeend', playerMarkup(video));
-    document.body.classList.add('player-open');
-    const modal = document.getElementById('playerModal');
-    const videoElement = document.getElementById('activeVideo');
-    if (!modal || !videoElement) return;
-    player.video = videoElement;
-    const saved = state.progress[id];
-    let hasResumed = false;
-    const resume = () => {
-      if (hasResumed || !saved || saved.completed || !Number.isFinite(videoElement.duration)) return;
-      hasResumed = true;
-      if (saved.current > 5 && saved.current < videoElement.duration - 8) {
-        try {
-          videoElement.currentTime = saved.current;
-          showToast(`Продолжили с ${formatTime(saved.current)}`);
-        } catch (_) { /* browser can seek after metadata */ }
-      }
-    };
-    videoElement.addEventListener('loadedmetadata', resume, { once: true });
-    videoElement.addEventListener('play', () => {
-      state.history = [id, ...state.history.filter((item) => item !== id)].slice(0, 100);
-      saveState();
-    });
-    let lastStoredAt = 0;
-    videoElement.addEventListener('timeupdate', () => {
-      if (!videoElement.duration || !Number.isFinite(videoElement.duration)) return;
-      const now = Date.now();
-      if (now - lastStoredAt < 4500 && videoElement.currentTime < videoElement.duration - 3) return;
-      lastStoredAt = now;
-      state.progress[id] = {
-        current: videoElement.currentTime,
-        duration: videoElement.duration,
-        updatedAt: now,
-        completed: false
-      };
-      saveState();
-    });
-    videoElement.addEventListener('ended', () => {
-      state.progress[id] = { current: 0, duration: videoElement.duration || video.duration, updatedAt: Date.now(), completed: true };
-      saveState();
-      if (state.autoplay && player && player.index < player.neighbors.length - 1) {
-        showToast('Смотрим подряд: следующее видео');
-        window.setTimeout(() => { if (player && player.videoId === id) movePlayer(1); }, 1100);
-      } else {
-        showToast('Видео просмотрено');
-      }
-    });
-    videoElement.addEventListener('error', () => {
-      showToast('Не удалось открыть видео. Проверьте, что сайт запущен из корня проекта.');
-    });
-    modal.querySelector('.player-close')?.focus();
-    setPlayerHash(id);
-    const playPromise = videoElement.play();
-    if (playPromise && typeof playPromise.catch === 'function') playPromise.catch(() => {});
-  }
-
-  function setPlayerHash(id) {
-    try {
-      history.replaceState({}, '', `${location.pathname}${location.search}#watch=${encodeURIComponent(id)}`);
-    } catch (_) { /* ignore */ }
-  }
-
-  function clearPlayerHash() {
-    try {
-      if (location.hash.startsWith('#watch=')) history.replaceState({}, '', `${location.pathname}${location.search}`);
-    } catch (_) { /* ignore */ }
-  }
-
-  function closePlayer(restoreFocus = true) {
-    const modal = document.getElementById('playerModal');
-    const videoId = player && player.videoId;
-    const focusTarget = player && player.returnFocus;
-    if (player && player.video) {
-      try {
-        if (player.video.duration && Number.isFinite(player.video.duration)) {
-          state.progress[player.videoId] = {
-            current: player.video.currentTime,
-            duration: player.video.duration,
-            updatedAt: Date.now(),
-            completed: player.video.ended
-          };
+  function scheduleNext(v) {
+    var parts = partsOf(v);
+    var next = parts.find(function (p) { return p.part === v.part + 1; });
+    var note = document.getElementById('nextNote');
+    if (!next) { note.textContent = 'Это была последняя часть эпизода.'; return; }
+    var left = 5;
+    note.textContent = 'Следующая часть через ' + left + ' с… (клик — отмена)';
+    note.onclick = cancelNext;
+    // тикаем через GamesEngine.clock: фиксированный шаг ядра
+    if (clockNext) {
+      var acc = 0;
+      var iv = setInterval(function () {
+        if (!document.getElementById('nextNote')) { clearInterval(iv); return; }
+        var res = clockNext.advance(0.25, function () { acc += 1; });
+        void res;
+        if (acc >= 4) {
+          acc = 0; left -= 1;
+          if (left <= 0) { clearInterval(iv); openPlayer(next.id); toast('Часть ' + next.part + ' — продолжаем', 'good'); }
+          else note.textContent = 'Следующая часть через ' + left + ' с… (клик — отмена)';
         }
-        player.video.pause();
-        saveState();
-      } catch (_) { /* playback can be unavailable */ }
-    }
-    if (modal) modal.remove();
-    document.body.classList.remove('player-open');
-    player = null;
-    clearPlayerHash();
-    if (modal) render();
-    if (restoreFocus) {
-      const fallback = videoId && document.querySelector(`.thumb-button[data-watch="${cssEscape(videoId)}"]`);
-      const target = focusTarget && focusTarget.isConnected ? focusTarget : fallback;
-      if (target && typeof target.focus === 'function') target.focus({ preventScroll: true });
-    }
-  }
-
-  function updatePlayerActions() {
-    if (!player) return;
-    const like = document.getElementById('playerLike');
-    const later = document.getElementById('playerLater');
-    if (like) {
-      const selected = state.liked.includes(player.videoId);
-      like.classList.toggle('is-selected', selected);
-      like.innerHTML = `${icon('heart')} <span>${selected ? 'Понравилось' : 'Мне нравится'}</span>`;
-    }
-    if (later) {
-      const selected = state.later.includes(player.videoId);
-      later.classList.toggle('is-selected', selected);
-      later.innerHTML = `${icon(selected ? 'check' : 'bookmark')} <span>${selected ? 'Сохранено' : 'Смотреть позже'}</span>`;
-    }
-  }
-
-  function movePlayer(direction) {
-    if (!player) return;
-    const target = player.neighbors[player.index + direction];
-    if (!target) return;
-    const returnFocus = player.returnFocus;
-    const list = player.neighbors;
-    closePlayer(false);
-    openPlayer(target.id, list);
-    if (player) player.returnFocus = returnFocus;
-  }
-
-  async function shareVideo(id) {
-    const video = videoById(id);
-    if (!video) return;
-    const shareUrl = new URL(location.href);
-    shareUrl.hash = `watch=${encodeURIComponent(id)}`;
-    const payload = { title: video.title, text: video.description, url: shareUrl.toString() };
-    try {
-      if (navigator.share) {
-        await navigator.share(payload);
-      } else if (navigator.clipboard && navigator.clipboard.writeText) {
-        await navigator.clipboard.writeText(payload.url);
-        showToast('Ссылка скопирована');
-      } else {
-        window.prompt('Скопируйте ссылку на видео:', payload.url);
-      }
-    } catch (error) {
-      if (error && error.name !== 'AbortError') showToast('Не удалось поделиться ссылкой');
-    }
-  }
-
-  function toggleFullscreen() {
-    const media = document.querySelector('.modal-media');
-    if (!media) return;
-    try {
-      if (document.fullscreenElement) document.exitFullscreen();
-      else if (media.requestFullscreen) media.requestFullscreen();
-    } catch (_) { showToast('Полный экран недоступен'); }
-  }
-
-  function updateSidebarToggle() {
-    const button = document.getElementById('sidebarToggle');
-    if (!button) return;
-    const expanded = window.matchMedia('(max-width: 600px)').matches
-      ? sidebar.classList.contains('is-open')
-      : window.matchMedia('(max-width: 1080px)').matches
-        ? document.body.classList.contains('sidebar-expanded')
-        : !document.body.classList.contains('sidebar-collapsed');
-    button.setAttribute('aria-expanded', String(expanded));
-    button.setAttribute('aria-label', expanded ? 'Свернуть меню' : 'Открыть меню');
-  }
-
-  function closeSidebar() {
-    sidebar.classList.remove('is-open');
-    sidebarShade.classList.remove('is-visible');
-    document.body.classList.remove('sidebar-open', 'sidebar-expanded');
-    updateSidebarToggle();
-  }
-
-  function openSidebar() {
-    sidebar.classList.add('is-open');
-    sidebarShade.classList.add('is-visible');
-    document.body.classList.add('sidebar-open');
-    updateSidebarToggle();
-  }
-
-  document.addEventListener('click', (event) => {
-    const viewButton = event.target.closest('[data-view]');
-    if (viewButton) {
-      setView(viewButton.dataset.view);
-      return;
-    }
-    const homeLink = event.target.closest('[data-home]');
-    if (homeLink) {
-      event.preventDefault();
-      if (player) closePlayer(false);
-      setView('home');
-      return;
-    }
-    const chip = event.target.closest('[data-category]');
-    if (chip) {
-      activeCategory = chip.dataset.category;
-      render();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      return;
-    }
-    const watchButton = event.target.closest('[data-watch]');
-    if (watchButton) {
-      const activeList = filteredVideos();
-      openPlayer(watchButton.dataset.watch, activeList);
-      return;
-    }
-    const toggle = event.target.closest('[data-toggle]');
-    if (toggle) {
-      toggleMember(toggle.dataset.toggle, toggle.dataset.id, toggle);
-      return;
-    }
-    const menuTrigger = event.target.closest('[data-menu]');
-    if (menuTrigger) {
-      const id = menuTrigger.dataset.menu;
-      const targetMenu = document.querySelector(`[data-menu-for="${cssEscape(id)}"]`);
-      const willOpen = targetMenu && targetMenu.hidden;
-      closeMenus(id);
-      if (targetMenu) {
-        targetMenu.hidden = !willOpen;
-        menuTrigger.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
-      }
-      event.stopPropagation();
-      return;
-    }
-    if (event.target.closest('[data-autoplay]')) {
-      state.autoplay = !state.autoplay;
-      saveState();
-      const btn = event.target.closest('[data-autoplay]');
-      btn.classList.toggle('is-on', state.autoplay);
-      btn.setAttribute('aria-pressed', state.autoplay ? 'true' : 'false');
-      showToast(state.autoplay ? 'Смотреть подряд: включено' : 'Смотреть подряд: выключено');
-      return;
-    }
-    if (event.target.closest('[data-fs]')) {
-      toggleFullscreen();
-      return;
-    }
-    if (event.target.closest('[data-share]')) {
-      shareVideo(event.target.closest('[data-share]').dataset.share);
-      return;
-    }
-    const close = event.target.closest('[data-close-player]');
-    if (close) {
-      closePlayer();
-      return;
-    }
-    if (event.target.matches('.player-dialog, .player-layout')) {
-      closePlayer();
-      return;
-    }
-    const move = event.target.closest('[data-player-move]');
-    if (move) {
-      movePlayer(Number(move.dataset.playerMove));
-      return;
-    }
-    if (event.target.closest('[data-reset]')) {
-      setView('home');
-      return;
-    }
-    closeMenus();
-  });
-
-  document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') {
-      if (player) closePlayer();
-      else closeSidebar();
-    }
-    if (player && event.key === 'Tab') {
-      const modal = document.getElementById('playerModal');
-      const focusable = modal ? [...modal.querySelectorAll('button:not([disabled]), a[href], video[controls]')]
-        .filter((element) => !element.hidden && element.getAttribute('tabindex') !== '-1') : [];
-      if (focusable.length) {
-        const first = focusable[0];
-        const last = focusable[focusable.length - 1];
-        if (event.shiftKey && (document.activeElement === first || !modal.contains(document.activeElement))) {
-          event.preventDefault();
-          last.focus();
-        } else if (!event.shiftKey && (document.activeElement === last || !modal.contains(document.activeElement))) {
-          event.preventDefault();
-          first.focus();
-        }
-      }
-    }
-    if (player && !event.metaKey && !event.ctrlKey && !event.altKey) {
-      const target = event.target;
-      const typing = target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT', 'VIDEO'].includes(target.tagName));
-      if (!typing && event.key === 'ArrowRight' && player.index < player.neighbors.length - 1) movePlayer(1);
-      if (!typing && event.key === 'ArrowLeft' && player.index > 0) movePlayer(-1);
-      const vid = document.getElementById('activeVideo');
-      if (!typing && vid && (event.key === ' ' || event.key.toLowerCase() === 'k')) {
-        event.preventDefault();
-        if (vid.paused) vid.play(); else vid.pause();
-      }
-      if (!typing && vid && event.key.toLowerCase() === 'm') vid.muted = !vid.muted;
-      if (!typing && event.key.toLowerCase() === 'f') toggleFullscreen();
-    }
-  });
-
-  document.getElementById('sidebarToggle')?.addEventListener('click', () => {
-    if (window.matchMedia('(max-width: 600px)').matches) {
-      if (sidebar.classList.contains('is-open')) closeSidebar();
-      else openSidebar();
-    } else if (window.matchMedia('(max-width: 1080px)').matches) {
-      document.body.classList.toggle('sidebar-expanded');
-      updateSidebarToggle();
+      }, 250);
+      state.nextTimer = iv;
     } else {
-      document.body.classList.toggle('sidebar-collapsed');
-      updateSidebarToggle();
+      state.nextTimer = setTimeout(function () { openPlayer(next.id); }, 5000);
+    }
+  }
+
+  function bindPlayer(v) {
+    var vid = document.getElementById('video');
+    var seek = document.getElementById('seek');
+    var tcur = document.getElementById('tcur');
+    var btnPlay = document.getElementById('btnPlay');
+    var speeds = [1, 1.25, 1.5, 0.75];
+    var si = 0;
+
+    var pr = state.shelf.progress[v.id];
+    vid.addEventListener('loadedmetadata', function () {
+      if (pr && pr.t > 5 && pr.t < vid.duration - 8) {
+        vid.currentTime = pr.t;
+        toast('Продолжаем с ' + fmtTime(pr.t));
+      }
+      tcur.textContent = fmtTime(vid.currentTime) + ' / ' + fmtTime(vid.duration);
+    });
+    vid.addEventListener('timeupdate', function () {
+      if (vid.duration) seek.value = Math.round((vid.currentTime / vid.duration) * 1000);
+      tcur.textContent = fmtTime(vid.currentTime) + ' / ' + fmtTime(vid.duration);
+    });
+    var saveIv = setInterval(function () { if (document.getElementById('video')) remember(vid); else clearInterval(saveIv); }, 4000);
+    vid.addEventListener('ended', function () {
+      remember(vid);
+      scheduleNext(v);
+    });
+    function toggle() {
+      if (vid.paused) { cancelNext(); vid.play(); btnPlay.querySelector('span').textContent = 'Пауза'; }
+      else { vid.pause(); btnPlay.querySelector('span').textContent = 'Смотреть'; }
+    }
+    btnPlay.onclick = toggle;
+    vid.onclick = toggle;
+    seek.oninput = function () { if (vid.duration) vid.currentTime = (seek.value / 1000) * vid.duration; };
+    document.getElementById('btnBack10').onclick = function () { vid.currentTime = Math.max(0, vid.currentTime - 10); };
+    document.getElementById('btnFwd10').onclick = function () { vid.currentTime = Math.min(vid.duration || 0, vid.currentTime + 10); };
+    document.getElementById('btnMute').onclick = function (e) {
+      vid.muted = !vid.muted;
+      e.currentTarget.textContent = vid.muted ? 'тихо' : 'звук';
+    };
+    document.getElementById('btnSpeed').onclick = function (e) {
+      si = (si + 1) % speeds.length;
+      vid.playbackRate = speeds[si];
+      e.currentTarget.textContent = speeds[si] + '×';
+    };
+    document.getElementById('btnFs').onclick = function () {
+      var p = document.querySelector('.player');
+      if (document.fullscreenElement) document.exitFullscreen();
+      else if (p.requestFullscreen) p.requestFullscreen();
+    };
+    vid.addEventListener('keydown', function (e) { void e; });
+    setTimeout(function () { vid.play().catch(function () { }); btnPlay.querySelector('span').textContent = 'Пауза'; }, 60);
+  }
+
+  /* ---------- помощник ---------- */
+  function openHelp() {
+    var root = document.getElementById('modalRoot');
+    root.innerHTML =
+      '<div class="modal-backdrop" data-close></div>' +
+      '<div class="modal" role="dialog" aria-modal="true">' +
+        '<h2>Как устроена видеотека</h2>' +
+        '<p>Полка хранится локально в браузере: история, «понравилось», «смотреть позже» и место остановки каждого ролика. Плеер сам предложит следующую часть эпизода.</p>' +
+        '<table>' +
+          '<tr><td>Space / K</td><td>пауза / продолжить</td></tr>' +
+          '<tr><td>← / →</td><td>перемотка ±10 секунд</td></tr>' +
+          '<tr><td>M</td><td>звук выкл/вкл</td></tr>' +
+          '<tr><td>F</td><td>во весь экран</td></tr>' +
+          '<tr><td>L / S</td><td>понравилось / смотреть позже</td></tr>' +
+          '<tr><td>Esc</td><td>закрыть плеер или окно</td></tr>' +
+          '<tr><td>H</td><td>эта справка</td></tr>' +
+        '</table>' +
+        '<p>Сайт работает на едином движке репозитория — <b>RatCore</b> (плашка версии внизу). Детали: <code>../ratcore/README.md</code>.</p>' +
+      '</div>';
+    root.classList.add('open');
+  }
+
+  /* ---------- события ---------- */
+  function toggleShelf(act, id) {
+    var arr = act === 'like' ? state.shelf.liked : state.shelf.later;
+    var i = arr.indexOf(id);
+    if (i >= 0) { arr.splice(i, 1); toast(act === 'like' ? 'Убрано из понравившихся' : 'Убрано из «смотреть позже»'); }
+    else { arr.push(id); toast(act === 'like' ? 'Добавлено в понравившиеся' : 'Отложено на потом', 'good'); }
+    save();
+    render();
+  }
+
+  document.addEventListener('click', function (e) {
+    var play = e.target.closest('[data-play]');
+    if (play) { openPlayer(play.getAttribute('data-play')); return; }
+    var close = e.target.closest('[data-close]');
+    if (close) { closePlayerOrModal(); return; }
+    var act = e.target.closest('[data-act]');
+    if (act) {
+      var hostCard = act.closest('[data-id]');
+      var id = hostCard ? hostCard.getAttribute('data-id') : state.current;
+      if (id) { toggleShelf(act.getAttribute('data-act'), id); refreshPlayerButtons(id); }
+      e.stopPropagation();
+      return;
+    }
+    var chip = e.target.closest('.chipbtn');
+    if (chip) { state.view = chip.getAttribute('data-view'); render(); return; }
+    var cardEl = e.target.closest('.card');
+    if (cardEl) { openPlayer(cardEl.getAttribute('data-id')); return; }
+  });
+
+  function refreshPlayerButtons(id) {
+    var root = document.getElementById('modalRoot');
+    if (!root.classList.contains('open') || state.current !== id) return;
+    var btns = root.querySelectorAll('.player-head [data-act]');
+    btns.forEach(function (b) {
+      var act = b.getAttribute('data-act');
+      var arr = act === 'like' ? state.shelf.liked : state.shelf.later;
+      b.classList.toggle('is-on', arr.indexOf(id) >= 0);
+    });
+  }
+
+  function closePlayerOrModal() {
+    var root = document.getElementById('modalRoot');
+    if (root.querySelector('.player')) closePlayer();
+    else { root.classList.remove('open'); root.innerHTML = ''; }
+  }
+
+  document.addEventListener('keydown', function (e) {
+    var tag = (e.target.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea') {
+      if (e.key === 'Escape') e.target.blur();
+      return;
+    }
+    var root = document.getElementById('modalRoot');
+    var vid = document.getElementById('video');
+    if (e.key === 'Escape') { closePlayerOrModal(); return; }
+    if (e.key.toLowerCase() === 'h') { openHelp(); return; }
+    if (!vid) return;
+    switch (e.key) {
+      case ' ': case 'k': e.preventDefault(); document.getElementById('btnPlay').click(); break;
+      case 'ArrowLeft': vid.currentTime = Math.max(0, vid.currentTime - 10); break;
+      case 'ArrowRight': vid.currentTime = Math.min(vid.duration || 0, vid.currentTime + 10); break;
+      case 'm': document.getElementById('btnMute').click(); break;
+      case 'f': document.getElementById('btnFs').click(); break;
+      case 'l': toggleShelf('like', state.current); refreshPlayerButtons(state.current); break;
+      case 's': toggleShelf('later', state.current); refreshPlayerButtons(state.current); break;
     }
   });
-  updateSidebarToggle();
-  sidebarShade?.addEventListener('click', closeSidebar);
-  document.getElementById('mobileSearchToggle')?.addEventListener('click', () => {
-    mobileSearchPanel.classList.toggle('is-open');
-    if (mobileSearchPanel.classList.contains('is-open')) mobileSearchInput.focus();
-  });
 
-  function handleSearchSubmit(event, input) {
-    event.preventDefault();
-    updateSearch(input.value);
-    mobileSearchPanel.classList.remove('is-open');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+  var searchInput = document.getElementById('searchInput');
+  searchInput.addEventListener('input', function () { state.search = searchInput.value; render(); });
+  document.getElementById('btnHistory').onclick = function () { state.view = 'history'; render(); };
+  document.getElementById('btnHelp').onclick = openHelp;
+  document.getElementById('btnRandom').onclick = function () {
+    var pool = sorted();
+    if (!pool.length) return;
+    var pick = rng ? pool[rng.int(0, pool.length - 1)] : pool[Math.floor(Math.random() * pool.length)];
+    toast('Случайный выбор ядра: ' + pick.title);
+    openPlayer(pick.id);
+  };
+  document.getElementById('brandHome').onclick = function (e) { e.preventDefault(); state.view = 'home'; state.search = ''; searchInput.value = ''; render(); };
+
+  /* hover-превью карточек: muted-видео через ~0.9 c наведения */
+  function initHoverPreviews() {
+    document.addEventListener('mouseover', function (e) {
+      var c = e.target.closest('.card');
+      if (!c || c.__hovT || c.querySelector('video')) return;
+      c.__hovT = setTimeout(function () { startHoverVideo(c.getAttribute('data-id')); }, 900);
+    });
+    document.addEventListener('mouseout', function (e) {
+      var c = e.target.closest('.card');
+      if (!c) return;
+      if (c.__hovT) { clearTimeout(c.__hovT); c.__hovT = null; }
+      stopHoverVideo(c);
+    });
+  }
+  function startHoverVideo(id) {
+    var cEl = document.querySelector('.card[data-id="' + id + '"] .thumb');
+    var v = byId(id);
+    if (!cEl || !v || cEl.querySelector('video')) return;
+    var vid = document.createElement('video');
+    vid.src = v.file; vid.muted = true; vid.loop = true; vid.playsInline = true; vid.preload = 'metadata';
+    cEl.appendChild(vid);
+    hoverVideo = vid;
+    vid.play().catch(function () { vid.remove(); });
+  }
+  function stopHoverVideo(cEl) {
+    var vid = cEl.querySelector('video');
+    if (vid) { vid.pause(); vid.remove(); }
   }
 
-  searchForm?.addEventListener('submit', (event) => handleSearchSubmit(event, searchInput));
-  mobileSearchForm?.addEventListener('submit', (event) => handleSearchSubmit(event, mobileSearchInput));
-  searchInput?.addEventListener('input', () => updateSearch(searchInput.value));
-  mobileSearchInput?.addEventListener('input', () => updateSearch(mobileSearchInput.value));
-  clearSearch?.addEventListener('click', () => {
-    updateSearch('');
-    searchInput.focus();
-  });
-
-  window.addEventListener('popstate', () => {
-    query = new URLSearchParams(location.search).get('q') || '';
-    if (searchInput) searchInput.value = query;
-    if (mobileSearchInput) mobileSearchInput.value = query;
+  /* ---------- старт ---------- */
+  function boot() {
+    videos = (window.VIDEO_CATALOG || []).slice();
     render();
-  });
-
-  const initialWatch = location.hash.match(/^#watch=([^&]+)/);
-  render();
-  if (query && searchInput) searchInput.value = query;
-  if (initialWatch) {
-    const id = decodeURIComponent(initialWatch[1]);
-    window.setTimeout(() => openPlayer(id, videos.slice().sort((a, b) => a.order - b.order)), 0);
+    initHoverPreviews();
+    if (window.GamesEngine && GamesEngine.create) {
+      GamesEngine.create({ preset: 'balanced', packs: [], seed: 2026 }).onReady(function (holder) {
+        if (holder && holder.version) {
+          toast('RatCore v' + holder.version + ': движок подключён, модулей ' + holder.moduleCount, 'good');
+        }
+      });
+    }
   }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
 })();

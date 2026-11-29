@@ -3367,7 +3367,7 @@ def render_frame(k, t, ovl_imgs, ot=None):
                  lift=0.575, sit=1.0, head_pitch=0.35*lick, tail_t=t*1.1, blink=blink(t+0.6))
         cf, cl = cat_faces(K); faces += cf; lines += cl
         faces += dog_faces(2.35, 2.15, math.atan2(1.75-2.35, 2.45-2.15), t, lie=1.0,
-                           wag=0.5, headp=-0.30*lick)
+                           wag=0.5, headp=0.22*lick)
         BB = dict(x=0.7, z=1.5, yaw=math.atan2(1.75-0.7, 2.45-1.5), sit=1.0,
                   tail_t=t*1.2, blink=blink(t), painted=True)
         cf, cl = cat_faces(BB); faces += cf; lines += cl
@@ -3388,7 +3388,7 @@ def render_frame(k, t, ovl_imgs, ot=None):
                  tail_t=t*0.6, blink=blink(t+1.1))
         cf, cl = cat_faces(M); faces += cf; lines += cl
         shadow = [(0.30, 2.10, 0.55, (70, 50, 36)), (1.6, 3.3, 0.30, (70, 50, 36))]
-        cam = make_cam((0.15, 1.05, -0.85), (0.10, 0.55, 2.15))
+        cam = make_cam((2.35, 1.05, 0.55), (0.25, 0.55, 2.15))
     elif k == 72:
         # ЭП10 ч3: вечер — вторая миска полна, Тень спит у крыльца
         sky = sky_img("night", (22, 26, 40), (64, 70, 92))
