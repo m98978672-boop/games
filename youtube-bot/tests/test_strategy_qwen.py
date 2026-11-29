@@ -183,6 +183,8 @@ class StrategyQwenTests(unittest.TestCase):
         self.assertIn('RESEARCH', seen[0][1])
         self.assertIn('FACTORY', seen[0][1])
         self.assertIn('do not assume a menu click worked', seen[0][0])
+        self.assertIn('Later objectives may differ', seen[0][0])
+        self.assertIn('menus are normally along the left or bottom edge', seen[0][0])
 
     def test_fast_mission_refuses_invalid_choice(self):
         agent = StrategyQwen(menu_scanner=lambda image: [], observer=lambda image: 'map',
