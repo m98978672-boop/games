@@ -107,20 +107,23 @@ class StrategyQwen:
             # A single model inference chooses both intent and location. This is
             # a latency experiment, not proof that a command succeeded.
             cells = tuple(c for c in CELLS if c[0] in 'BCDE')
-            options = tuple(prefix + cell for prefix in ('SELECT', 'MOVE') for cell in cells) + ('SELECTALL', 'WAIT')
+            options = tuple(prefix + cell for prefix in ('SELECT', 'MOVE') for cell in cells) + ('SELECTALL', 'WAIT', 'UP', 'DOWN', 'LEFT', 'RIGHT')
             if self.history and self.history[-1] == 'SELECTALL':
                 options = tuple(option for option in options if option != 'SELECTALL')
             prompt = ('You control Warzone 2100 with default mouse controls. '
                       'Choose SELECTALL to select units, SELECT plus the grid label to select a visible unit, '
                       'or MOVE plus the grid label to order selected units to walk there. '
-                      'Both select and move are left click. The grid labels are overlaid, not units. '
+                      'Both select and move are left click. Arrow tokens move the camera to explore the map. The grid labels are overlaid, not units. '
                       'Avoid clicking the interface and seek the story mission objective. '
                       f'Recent actions: {self.history[-6:]!r}; last screen change: {self.frame_feedback!r}. '
                       'A screen change does not prove success. Pick one allowed token only.')
             token = parse_action(self.generator(marked, prompt, allowed=options), options)
-            if token in ('SELECTALL', 'WAIT'):
+            if token in ('SELECTALL', 'WAIT', 'UP', 'DOWN', 'LEFT', 'RIGHT'):
                 action = token
-                command = {'type': 'key', 'key': 'select_all'} if token == 'SELECTALL' else {'type': 'wait'}
+                if token == 'WAIT':
+                    command = {'type': 'wait'}
+                else:
+                    command = {'type': 'key', 'key': 'select_all' if token == 'SELECTALL' else token.lower()}
             else:
                 intent, cell = token[:-2], token[-2:]
                 action = f'{intent}_{cell}'
