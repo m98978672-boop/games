@@ -4,6 +4,7 @@ This is a teaser for an unreleased video, not the full review. The chosen trace
 is the second movement attempt, whose before/after frames were inspected.
 It never uploads to YouTube or claims the campaign was completed.
 """
+import importlib.util
 import json
 import math
 import os
@@ -61,15 +62,25 @@ def make_teaser(capture, output, model):
         out = tmp / 'teaser.mp4'
         subtitles = tmp / 'teaser.ru.srt'
         subtitles.write_text(render_srt(cues, end=duration), encoding='utf-8')
+        mascot_script = Path(__file__).resolve().parents[2] / 'kvenya' / 'letsplay' / 'mascot2d.py'
+        spec = importlib.util.spec_from_file_location('zuza_mascot2d', mascot_script)
+        if spec is None or spec.loader is None:
+            raise ValueError('Zuza mascot artwork is unavailable')
+        mascot = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mascot)
+        portrait = tmp / 'zuza.png'
+        mascot.frame('excited', 0.15, 160).save(portrait)
         args = ['ffmpeg', '-nostdin', '-v', 'error', '-n', '-ss', str(start), '-i', str(video)]
         for _, wav in clips:
             args += ['-i', str(wav)]
+        args += ['-loop', '1', '-i', str(portrait)]
         filters = ["[0:v]scale=720:540:force_original_aspect_ratio=decrease,"
-                   "pad=720:1280:(ow-iw)/2:(oh-ih)/2:color=0x101521,setsar=1,"
+                   "pad=720:1280:(ow-iw)/2:(oh-ih)/2:color=0x101521,setsar=1[base]",
+                   f"[base][{len(clips)+1}:v]overlay=(W-w)/2:45:shortest=1,"
                    "drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:"
-                   "text='ЗУЗА И WARZONE 2100':fontcolor=white:fontsize=38:x=(w-text_w)/2:y=245,"
+                   "text='ЗУЗА И WARZONE 2100':fontcolor=white:fontsize=38:x=(w-text_w)/2:y=228,"
                    "drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf:"
-                   "text='СЮЖЕТНАЯ КАМПАНИЯ':fontcolor=0x63d9c2:fontsize=27:x=(w-text_w)/2:y=300,"
+                   "text='СЮЖЕТНАЯ КАМПАНИЯ':fontcolor=0x63d9c2:fontsize=27:x=(w-text_w)/2:y=285,"
                    f"subtitles='{subtitles}':force_style='FontName=DejaVu Sans,FontSize=11,MarginV=16,"
                    "Alignment=2,Outline=1,Shadow=0,PrimaryColour=&H00FFFFFF'" + '[v]']
         for i, (offset, _) in enumerate(clips, 1):
@@ -92,6 +103,7 @@ def make_teaser(capture, output, model):
             'Проверить перед публикацией; на YouTube не загружено.\n', encoding='utf-8')
         for _, wav in clips:
             wav.unlink()
+        portrait.unlink()
         if output.exists() or output.is_symlink():
             raise FileExistsError('Output directory appeared during rendering')
         os.rename(tmp, output)
