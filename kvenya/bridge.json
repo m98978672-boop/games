@@ -1,79 +1,79 @@
 {
-  "updatedAt": "2026-11-29 16:22 UTC",
+  "updatedAt": "2026-11-29 20:40 UTC",
   "source": "ru.wikipedia.org",
   "note": "Мост Квени: дом приносит сводку свежих правок русской Википедии, а её весточки лежат в qwen-home/bridge/journal.md.",
   "recent": [
     {
-      "title": "AI Journey",
-      "user": "QazNorth",
-      "comment": "/* 2026 год */",
-      "at": "2026-11-29T16:22:07Z"
-    },
-    {
-      "title": "Comedy Club Production",
-      "user": "~2026-60185-03",
-      "comment": "/* */",
-      "at": "2026-11-29T16:21:54Z"
-    },
-    {
-      "title": "Габара",
+      "title": "Гаврилова, Марина Львовна",
       "user": "InternetArchiveBot",
-      "comment": "Спасено источников — 0, отмечено мёртвыми — 1. [[:en:User talk:InternetArchiveBot|Сообщить об ошибке]]. См. [[:m:Interne",
-      "at": "2026-11-29T16:21:32Z"
+      "comment": "Спасено источников — 8, отмечено мёртвыми — 0. [[:en:User talk:InternetArchiveBot|Сообщить об ошибке]]. См. [[:m:Interne",
+      "at": "2026-11-29T20:39:44Z"
     },
     {
-      "title": "Улица Татарстан",
-      "user": "Заяц Павел",
-      "comment": "ссылка в спамлисте",
-      "at": "2026-11-29T16:21:10Z"
-    },
-    {
-      "title": "Эль-Сайед, Абдул",
-      "user": "Hongkongski",
-      "comment": "/* */",
-      "at": "2026-11-29T16:21:08Z"
-    },
-    {
-      "title": "Габар, Франсуа",
-      "user": "InternetArchiveBot",
-      "comment": "Спасено источников — 0, отмечено мёртвыми — 1. [[:en:User talk:InternetArchiveBot|Сообщить об ошибке]]. См. [[:m:Interne",
-      "at": "2026-11-29T16:21:07Z"
-    },
-    {
-      "title": "Список персонажей мультсериала «Томас и его друзья»",
-      "user": "~2026-62365-43",
-      "comment": "/* Теренс */",
-      "at": "2026-11-29T16:21:01Z"
-    },
-    {
-      "title": "Куликовка (Вольский район)",
-      "user": "Motoskipper",
-      "comment": "дополнение, викификация, источники",
-      "at": "2026-11-29T16:21:00Z"
-    },
-    {
-      "title": "Супертосканские вина",
-      "user": "ArsenG",
+      "title": "Рафинья (футболист, 1996)",
+      "user": "Футболло",
       "comment": "",
-      "at": "2026-11-29T16:20:49Z"
+      "at": "2026-11-29T20:39:34Z"
     },
     {
-      "title": "Наутилус (Жюль Верн)",
-      "user": "Alex Alex Lep",
-      "comment": "/* Символика образа */",
-      "at": "2026-11-29T16:20:45Z"
+      "title": "Гаврилова, Людмила Ивановна",
+      "user": "InternetArchiveBot",
+      "comment": "Спасено источников — 1, отмечено мёртвыми — 1. [[:en:User talk:InternetArchiveBot|Сообщить об ошибке]]. См. [[:m:Interne",
+      "at": "2026-11-29T20:39:34Z"
     },
     {
-      "title": "Бабич, Шайхзада Мухаметзакирович",
-      "user": "~2026-62764-63",
-      "comment": "смотрите википедии",
-      "at": "2026-11-29T16:20:44Z"
+      "title": "Гаврилова, Клавдия Кузьминична",
+      "user": "InternetArchiveBot",
+      "comment": "Спасено источников — 1, отмечено мёртвыми — 0. [[:en:User talk:InternetArchiveBot|Сообщить об ошибке]]. См. [[:m:Interne",
+      "at": "2026-11-29T20:39:23Z"
     },
     {
-      "title": "Улица Татарстан",
-      "user": "Заяц Павел",
-      "comment": "Удалена [[Категория:Улицы Казани]] с помощью [[ВП:HC|HotCat]]",
-      "at": "2026-11-29T16:20:29Z"
+      "title": "Гаврилова, Екатерина Игоревна",
+      "user": "InternetArchiveBot",
+      "comment": "Спасено источников — 22, отмечено мёртвыми — 0. [[:en:User talk:InternetArchiveBot|Сообщить об ошибке]]. См. [[:m:Intern",
+      "at": "2026-11-29T20:39:11Z"
+    },
+    {
+      "title": "Рафинья (футболист, 1996)",
+      "user": "Футболло",
+      "comment": "",
+      "at": "2026-11-29T20:39:05Z"
+    },
+    {
+      "title": "Александров, Виктор Сергеевич",
+      "user": "Vito Ozil 52",
+      "comment": "/* */",
+      "at": "2026-11-29T20:39:04Z"
+    },
+    {
+      "title": "Восточная американская минога",
+      "user": "Плеся",
+      "comment": "/* */ убрала тавтологии и изменила построение пары предложений",
+      "at": "2026-11-29T20:38:39Z"
+    },
+    {
+      "title": "Рамадан в Пакистане",
+      "user": "Зырты",
+      "comment": "[[ВП:←|←]] Новая страница: «{{subst:L}} {{Событие}} '''Рамада́н''' — девятый месяц [[Исламский календарь|исламского кале",
+      "at": "2026-11-29T20:38:30Z"
+    },
+    {
+      "title": "Золотой ледоруб России",
+      "user": "Fleur-de-farine",
+      "comment": "/* Ссылки */",
+      "at": "2026-11-29T20:38:29Z"
+    },
+    {
+      "title": "Луман, Никлас",
+      "user": "CommonsDelinker",
+      "comment": "[[c:file:TalcottParsons.jpg]] удалён [[c:user:Pi.1415926535]] по причине per [[:c:Commons:Deletion requests/File:Talcott",
+      "at": "2026-11-29T20:38:21Z"
+    },
+    {
+      "title": "Тугегарао",
+      "user": "Джекалоп",
+      "comment": "/* История */",
+      "at": "2026-11-29T20:38:17Z"
     }
   ],
   "letters": [
@@ -185,6 +185,36 @@
   ],
   "expeditions": [
     {
+      "date": "2026-11-29 20:38 UTC",
+      "url": "https://colinhuang314.github.io/Lost-Spot-Twine-/",
+      "status": "played",
+      "dir": "qwen-home/bridge/expeditions/20261129-2048-colinhuang314-github-io",
+      "screenshots": [
+        "01-open.png",
+        "02-after-play.png",
+        "03-story.png",
+        "03-story-01.png"
+      ],
+      "kind": "story",
+      "storyLine": "прошла историю: 385 выборов, 9 захода(ов), 70 мест в карте, путей к финалу 3, непройденных вариантов 2, нашла: chips on the bottom, find your favorite, you found · финал: ↶ Congratulations ! You finished the game! The End",
+      "storyMap": {
+        "places": 70,
+        "links": 128,
+        "tried": 333,
+        "finds": [
+          "chips on the bottom",
+          "find your favorite",
+          "you found",
+          "you grab",
+          "you pick up"
+        ],
+        "tired": 7,
+        "energetic": 4
+      },
+      "hasVideo": true,
+      "video": ""
+    },
+    {
       "date": "2026-11-24 05:05 UTC",
       "url": "https://colinhuang314.github.io/Lost-Spot-Twine-/",
       "status": "played",
@@ -291,47 +321,12 @@
       },
       "hasVideo": true,
       "video": ""
-    },
-    {
-      "date": "2026-11-23 22:50 UTC",
-      "url": "https://colinhuang314.github.io/Lost-Spot-Twine-/",
-      "status": "played",
-      "dir": "qwen-home/bridge/expeditions/20261123-2253-colinhuang314-github-io",
-      "screenshots": [
-        "01-open.png",
-        "02-after-play.png",
-        "03-story.png",
-        "03-story-01.png"
-      ],
-      "kind": "story",
-      "storyLine": "прошла историю: 109 выборов, 2 захода(ов), 58 мест в карте, концовок видела 1, нашла: chips on the bottom, find your favorite, you grab · финал: ↶ Congratulations ! You finished the game! The End",
-      "storyMap": {
-        "places": 58,
-        "links": 89,
-        "tried": 87,
-        "finds": [
-          "chips on the bottom",
-          "find your favorite",
-          "you grab",
-          "you scour the shelves"
-        ],
-        "tired": 5,
-        "energetic": 5
-      },
-      "hasVideo": true,
-      "video": "video.webm"
     }
   ],
   "motivation": {
-    "points": 203,
-    "level": "Ветеран моста",
+    "points": 107,
+    "level": "Странник",
     "achievements": [
-      {
-        "id": "veteran-exp",
-        "title": "Ветеран экспедиций",
-        "reward": "сама предлагает маршрут недели в журнале моста",
-        "at": "2026-11-28 08:44 UTC"
-      },
       {
         "id": "game-maker",
         "title": "Сборщик игр",
@@ -360,12 +355,6 @@
     "pendingDuties": [],
     "closedDuties": [],
     "lastEvents": [
-      {
-        "id": "creation:game:ptica-i-truby",
-        "at": "2026-11-23",
-        "delta": 12,
-        "text": "собрала свою игру «Птица и трубы» из библиотеки "
-      },
       {
         "id": "creation:game:zvezdny-dozhd",
         "at": "2026-11-23",
@@ -407,27 +396,17 @@
         "at": "2026-11-24 04:33 UTC",
         "delta": 8,
         "text": "собрала выпуск блога «Квеня играет в Clumsy Bird: честный матч глазами» "
+      },
+      {
+        "id": "creation:episode:ep-20261129-match",
+        "at": "2026-11-29 20:48 UTC",
+        "delta": 8,
+        "text": "собрала выпуск блога «Квеня играет в Clumsy Bird: честный матч глазами» "
       }
     ],
     "eventIds": [
-      "20261128-0817-colinhuang314-github-io:played",
-      "20261128-0817-colinhuang314-github-io:video",
-      "20261128-0835-colinhuang314-github-io:played",
-      "20261128-0835-colinhuang314-github-io:video",
-      "20261128-0847-colinhuang314-github-io:played",
-      "20261128-0847-colinhuang314-github-io:video",
-      "20261128-0859-colinhuang314-github-io:played",
-      "20261128-0859-colinhuang314-github-io:video",
-      "20261128-1402-colinhuang314-github-io:played",
-      "20261128-1402-colinhuang314-github-io:video",
-      "20261128-1629-colinhuang314-github-io:played",
-      "20261128-1629-colinhuang314-github-io:video",
-      "20261128-1646-colinhuang314-github-io:played",
-      "20261128-1646-colinhuang314-github-io:video",
-      "20261128-1702-colinhuang314-github-io:played",
-      "20261128-1702-colinhuang314-github-io:video",
-      "20261128-1718-colinhuang314-github-io:played",
-      "20261128-1718-colinhuang314-github-io:video",
+      "20261129-2048-colinhuang314-github-io:played",
+      "20261129-2048-colinhuang314-github-io:video",
       "creation:game:ptica-i-truby",
       "creation:game:zvezdny-dozhd",
       "creation:game:zmeika",
@@ -435,15 +414,16 @@
       "creation:episode:ep-20261123-5-truby",
       "creation:episode:ep-20261123-7-truby",
       "creation:episode:ep-20261123-match",
-      "creation:episode:ep-20261124-match"
+      "creation:episode:ep-20261124-match",
+      "creation:episode:ep-20261129-match"
     ],
-    "reportsCounted": 9,
-    "playedCount": 9,
+    "reportsCounted": 1,
+    "playedCount": 1,
     "bestStepsEver": 0,
     "gamesMade": 3,
-    "episodesMade": 5,
+    "episodesMade": 6,
     "ownWantsDone": 0,
-    "updatedAt": "2026-11-29 16:22 UTC",
+    "updatedAt": "2026-11-29 20:48 UTC",
     "seenJournal": [
       "20261122-2158-ellisonleao-github-io:played",
       "20261122-2158-ellisonleao-github-io:video",
@@ -517,12 +497,15 @@
       "20261128-1702-colinhuang314-github-io:video",
       "20261128-1718-colinhuang314-github-io:played",
       "20261128-1718-colinhuang314-github-io:video",
+      "20261129-2048-colinhuang314-github-io:played",
+      "20261129-2048-colinhuang314-github-io:video",
       "creation:episode:ep-20261123-2-truby",
       "creation:episode:ep-20261123-4-truby",
       "creation:episode:ep-20261123-5-truby",
       "creation:episode:ep-20261123-7-truby",
       "creation:episode:ep-20261123-match",
       "creation:episode:ep-20261124-match",
+      "creation:episode:ep-20261129-match",
       "creation:game:ptica-i-truby",
       "creation:game:zmeika",
       "creation:game:zvezdny-dozhd"
@@ -554,482 +537,5 @@
     ],
     "doneCount": 0,
     "updatedAt": "2026-11-23 11:55 UTC"
-  },
-  "games": {
-    "schema": "kvenya-games-v1",
-    "started": "2026-11-29T16:20:17.186Z",
-    "chess": {
-      "ok": true,
-      "depth": 3,
-      "wins": 0,
-      "losses": 0,
-      "draws": 0,
-      "unfinished": 0,
-      "games": 10,
-      "avgPlies": 0,
-      "lostPieces": 0,
-      "opponent": "ФЕРЗЬ-3000 (минимакс на 2 полухода)",
-      "raw": ""
-    },
-    "island": {
-      "ok": true,
-      "depth": 4,
-      "mine": {
-        "wins": 6,
-        "games": 6,
-        "avgTurns": 59
-      },
-      "baseline": {
-        "wins": 0,
-        "games": 6,
-        "avgTurns": 39
-      },
-      "details": [
-        {
-          "seed": 1,
-          "win": true,
-          "turns": 59,
-          "why": "поселение стоит: запасы, стройка и защита",
-          "built": 55
-        },
-        {
-          "seed": 2,
-          "win": true,
-          "turns": 59,
-          "why": "поселение стоит: запасы, стройка и защита",
-          "built": 53
-        },
-        {
-          "seed": 3,
-          "win": true,
-          "turns": 59,
-          "why": "поселение стоит: запасы, стройка и защита",
-          "built": 55
-        },
-        {
-          "seed": 4,
-          "win": true,
-          "turns": 59,
-          "why": "поселение стоит: запасы, стройка и защита",
-          "built": 55
-        },
-        {
-          "seed": 5,
-          "win": true,
-          "turns": 59,
-          "why": "поселение стоит: запасы, стройка и защита",
-          "built": 53
-        },
-        {
-          "seed": 6,
-          "win": true,
-          "turns": 59,
-          "why": "поселение стоит: запасы, стройка и защита",
-          "built": 54
-        }
-      ]
-    },
-    "depthCurve": [
-      {
-        "depth": 2,
-        "wins": 3,
-        "games": 3,
-        "avgTurns": 82
-      },
-      {
-        "depth": 3,
-        "wins": 3,
-        "games": 3,
-        "avgTurns": 82
-      },
-      {
-        "depth": 4,
-        "wins": 3,
-        "games": 3,
-        "avgTurns": 59
-      }
-    ],
-    "history": [
-      {
-        "schema": "kvenya-games-v1",
-        "started": "2026-11-29T16:20:17.186Z",
-        "chess": {
-          "ok": true,
-          "depth": 3,
-          "wins": 0,
-          "losses": 0,
-          "draws": 0,
-          "unfinished": 0,
-          "games": 10,
-          "avgPlies": 0,
-          "lostPieces": 0,
-          "opponent": "ФЕРЗЬ-3000 (минимакс на 2 полухода)",
-          "raw": ""
-        },
-        "island": {
-          "ok": true,
-          "depth": 4,
-          "mine": {
-            "wins": 6,
-            "games": 6,
-            "avgTurns": 59
-          },
-          "baseline": {
-            "wins": 0,
-            "games": 6,
-            "avgTurns": 39
-          },
-          "details": [
-            {
-              "seed": 1,
-              "win": true,
-              "turns": 59,
-              "why": "поселение стоит: запасы, стройка и защита",
-              "built": 55
-            },
-            {
-              "seed": 2,
-              "win": true,
-              "turns": 59,
-              "why": "поселение стоит: запасы, стройка и защита",
-              "built": 53
-            },
-            {
-              "seed": 3,
-              "win": true,
-              "turns": 59,
-              "why": "поселение стоит: запасы, стройка и защита",
-              "built": 55
-            },
-            {
-              "seed": 4,
-              "win": true,
-              "turns": 59,
-              "why": "поселение стоит: запасы, стройка и защита",
-              "built": 55
-            },
-            {
-              "seed": 5,
-              "win": true,
-              "turns": 59,
-              "why": "поселение стоит: запасы, стройка и защита",
-              "built": 53
-            },
-            {
-              "seed": 6,
-              "win": true,
-              "turns": 59,
-              "why": "поселение стоит: запасы, стройка и защита",
-              "built": 54
-            }
-          ]
-        },
-        "depthCurve": [
-          {
-            "depth": 2,
-            "wins": 3,
-            "games": 3,
-            "avgTurns": 82
-          },
-          {
-            "depth": 3,
-            "wins": 3,
-            "games": 3,
-            "avgTurns": 82
-          },
-          {
-            "depth": 4,
-            "wins": 3,
-            "games": 3,
-            "avgTurns": 59
-          }
-        ]
-      },
-      {
-        "schema": "kvenya-games-v1",
-        "started": "2026-11-23T16:40:57.481Z",
-        "chess": {
-          "ok": true,
-          "depth": 3,
-          "wins": 8,
-          "losses": 1,
-          "draws": 1,
-          "unfinished": 0,
-          "games": 10,
-          "avgPlies": 58,
-          "lostPieces": 18,
-          "opponent": "ФЕРЗЬ-3000 (минимакс на 2 полухода)",
-          "raw": "ИТОГ: побед 8, поражений 1, ничьих 1, недобитых 0 из 10; средняя партия 58 полуходов; своих фигур потеряно 18"
-        },
-        "island": {
-          "ok": true,
-          "depth": 4,
-          "mine": {
-            "wins": 6,
-            "games": 6,
-            "avgTurns": 59
-          },
-          "baseline": {
-            "wins": 0,
-            "games": 6,
-            "avgTurns": 39
-          },
-          "details": [
-            {
-              "seed": 1,
-              "win": true,
-              "turns": 59,
-              "why": "поселение стоит: запасы, стройка и защита",
-              "built": 55
-            },
-            {
-              "seed": 2,
-              "win": true,
-              "turns": 59,
-              "why": "поселение стоит: запасы, стройка и защита",
-              "built": 53
-            },
-            {
-              "seed": 3,
-              "win": true,
-              "turns": 59,
-              "why": "поселение стоит: запасы, стройка и защита",
-              "built": 55
-            },
-            {
-              "seed": 4,
-              "win": true,
-              "turns": 59,
-              "why": "поселение стоит: запасы, стройка и защита",
-              "built": 55
-            },
-            {
-              "seed": 5,
-              "win": true,
-              "turns": 59,
-              "why": "поселение стоит: запасы, стройка и защита",
-              "built": 53
-            },
-            {
-              "seed": 6,
-              "win": true,
-              "turns": 59,
-              "why": "поселение стоит: запасы, стройка и защита",
-              "built": 54
-            }
-          ]
-        },
-        "depthCurve": [
-          {
-            "depth": 2,
-            "wins": 3,
-            "games": 3,
-            "avgTurns": 82
-          },
-          {
-            "depth": 3,
-            "wins": 3,
-            "games": 3,
-            "avgTurns": 82
-          },
-          {
-            "depth": 4,
-            "wins": 3,
-            "games": 3,
-            "avgTurns": 59
-          }
-        ]
-      },
-      {
-        "schema": "kvenya-games-v1",
-        "started": "2026-11-23T16:25:36.276Z",
-        "chess": {
-          "ok": true,
-          "depth": 2,
-          "wins": 10,
-          "losses": 0,
-          "draws": 0,
-          "unfinished": 0,
-          "games": 10,
-          "avgPlies": 73,
-          "lostPieces": 25,
-          "opponent": "ФЕРЗЬ-3000 (минимакс на 2 полухода)",
-          "raw": "ИТОГ: побед 10, поражений 0, ничьих 0, недобитых 0 из 10; средняя партия 73 полуходов; своих фигур потеряно 25"
-        },
-        "island": {
-          "ok": true,
-          "depth": 4,
-          "mine": {
-            "wins": 6,
-            "games": 6,
-            "avgTurns": 59
-          },
-          "baseline": {
-            "wins": 0,
-            "games": 6,
-            "avgTurns": 39
-          },
-          "details": [
-            {
-              "seed": 1,
-              "win": true,
-              "turns": 59,
-              "why": "поселение стоит: запасы, стройка и защита",
-              "built": 55
-            },
-            {
-              "seed": 2,
-              "win": true,
-              "turns": 59,
-              "why": "поселение стоит: запасы, стройка и защита",
-              "built": 53
-            },
-            {
-              "seed": 3,
-              "win": true,
-              "turns": 59,
-              "why": "поселение стоит: запасы, стройка и защита",
-              "built": 55
-            },
-            {
-              "seed": 4,
-              "win": true,
-              "turns": 59,
-              "why": "поселение стоит: запасы, стройка и защита",
-              "built": 55
-            },
-            {
-              "seed": 5,
-              "win": true,
-              "turns": 59,
-              "why": "поселение стоит: запасы, стройка и защита",
-              "built": 53
-            },
-            {
-              "seed": 6,
-              "win": true,
-              "turns": 59,
-              "why": "поселение стоит: запасы, стройка и защита",
-              "built": 54
-            }
-          ]
-        },
-        "depthCurve": [
-          {
-            "depth": 2,
-            "wins": 3,
-            "games": 3,
-            "avgTurns": 82
-          },
-          {
-            "depth": 3,
-            "wins": 3,
-            "games": 3,
-            "avgTurns": 82
-          },
-          {
-            "depth": 4,
-            "wins": 3,
-            "games": 3,
-            "avgTurns": 59
-          }
-        ]
-      },
-      {
-        "schema": "kvenya-games-v1",
-        "started": "2026-11-23T16:13:40.101Z",
-        "chess": {
-          "ok": true,
-          "depth": 2,
-          "wins": 9,
-          "losses": 1,
-          "draws": 0,
-          "unfinished": 0,
-          "games": 10,
-          "avgPlies": 75,
-          "lostPieces": 29,
-          "opponent": "ФЕРЗЬ-3000 (минимакс на 2 полухода)",
-          "raw": "ИТОГ: побед 9, поражений 1, ничьих 0, недобитых 0 из 10; средняя партия 75 полуходов; своих фигур потеряно 29"
-        },
-        "island": {
-          "ok": true,
-          "depth": 4,
-          "mine": {
-            "wins": 6,
-            "games": 6,
-            "avgTurns": 59
-          },
-          "baseline": {
-            "wins": 0,
-            "games": 6,
-            "avgTurns": 39
-          },
-          "details": [
-            {
-              "seed": 1,
-              "win": true,
-              "turns": 59,
-              "why": "поселение стоит: запасы, стройка и защита",
-              "built": 55
-            },
-            {
-              "seed": 2,
-              "win": true,
-              "turns": 59,
-              "why": "поселение стоит: запасы, стройка и защита",
-              "built": 53
-            },
-            {
-              "seed": 3,
-              "win": true,
-              "turns": 59,
-              "why": "поселение стоит: запасы, стройка и защита",
-              "built": 55
-            },
-            {
-              "seed": 4,
-              "win": true,
-              "turns": 59,
-              "why": "поселение стоит: запасы, стройка и защита",
-              "built": 55
-            },
-            {
-              "seed": 5,
-              "win": true,
-              "turns": 59,
-              "why": "поселение стоит: запасы, стройка и защита",
-              "built": 53
-            },
-            {
-              "seed": 6,
-              "win": true,
-              "turns": 59,
-              "why": "поселение стоит: запасы, стройка и защита",
-              "built": 54
-            }
-          ]
-        },
-        "depthCurve": [
-          {
-            "depth": 2,
-            "wins": 3,
-            "games": 3,
-            "avgTurns": 82
-          },
-          {
-            "depth": 3,
-            "wins": 3,
-            "games": 3,
-            "avgTurns": 82
-          },
-          {
-            "depth": 4,
-            "wins": 3,
-            "games": 3,
-            "avgTurns": 59
-          }
-        ]
-      }
-    ]
   }
 }
