@@ -6,7 +6,7 @@ This code does not claim victory, learning, recording or publication.
 """
 from __future__ import annotations
 import io
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageStat
 from gameplay_qwen import qwen_vision, parse_action, qwen_observe, bounded_observation
 from warzone_menu_ocr import scan_menu
 
@@ -107,7 +107,7 @@ class StrategyQwen:
             # A single model inference chooses both intent and location. This is
             # a latency experiment, not proof that a command succeeded.
             cells = tuple(c for c in CELLS if c[0] in 'BCDE')
-            options = tuple(prefix + cell for prefix in ('SELECT', 'MOVE') for cell in cells) + ('SELECTALL', 'WAIT', 'UP', 'DOWN', 'LEFT', 'RIGHT')
+            options = tuple(prefix + cell for prefix in ('SELECT', 'MOVE') for cell in cells) + ('SELECTALL', 'WAIT', 'UP', 'DOWN', 'LEFT', 'RIGHT', 'SPACE')
             # Prevent alternating SELECTALL / SELECT_cell loops and repeated
             # camera drift while keeping the model's choice within a safe set.
             # Visible pixel change is only a heuristic, never proof of success.
@@ -121,15 +121,20 @@ class StrategyQwen:
             filtered = tuple(option for option in options if option not in repeated)
             if filtered:
                 options = filtered
+            with Image.open(io.BytesIO(screenshot)) as view:
+                brightness = ImageStat.Stat(view.convert('L').crop((80, 50, 800, 420)).resize((90, 47))).mean[0]
+            dark_warning = ('The map is mostly dark. Select the units and use SPACE to track them; '
+                            'do not assume the map itself is empty. ' if brightness < 18 else '')
             prompt = ('You control Warzone 2100 with default mouse controls. '
                       'Choose SELECTALL to select units, SELECT plus the grid label to select a visible unit, '
                       'or MOVE plus the grid label to order selected units to walk there. '
-                      'Both select and move are left click. Arrow tokens move the camera to explore the map. The grid labels are overlaid, not units. '
+                      'Both select and move are left click. Arrows move the camera; SPACE follows selected units. Grid labels are overlaid, not units. '
                       'Avoid clicking the interface and seek the story mission objective. '
+                      f'{dark_warning}'
                       f'Recent actions: {self.history[-6:]!r}; last screen change: {self.frame_feedback!r}. '
                       'A screen change does not prove success. Pick one allowed token only.')
             token = parse_action(self.generator(marked, prompt, allowed=options), options)
-            if token in ('SELECTALL', 'WAIT', 'UP', 'DOWN', 'LEFT', 'RIGHT'):
+            if token in ('SELECTALL', 'WAIT', 'UP', 'DOWN', 'LEFT', 'RIGHT', 'SPACE'):
                 action = token
                 if token == 'WAIT':
                     command = {'type': 'wait'}

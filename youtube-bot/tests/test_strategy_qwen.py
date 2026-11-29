@@ -122,6 +122,18 @@ class StrategyQwenTests(unittest.TestCase):
         agent.campaign_selected = True
         self.assertEqual(agent.choose(screenshot()), ('UP', {'type': 'key', 'key': 'up'}))
 
+    def test_fast_mission_can_follow_selected_units_on_dark_map(self):
+        prompts = []
+        def choose(image, prompt, allowed):
+            prompts.append(prompt)
+            self.assertIn('SPACE', allowed)
+            return 'SPACE'
+        agent = StrategyQwen(menu_scanner=lambda image: [], observer=lambda image: self.fail('extra inference'),
+                             generator=choose, semantic_mission=True, fast_mission=True)
+        agent.campaign_selected = True
+        self.assertEqual(agent.choose(screenshot()), ('SPACE', {'type': 'key', 'key': 'space'}))
+        self.assertIn('mostly dark', prompts[0])
+
     def test_fast_mission_refuses_invalid_choice(self):
         agent = StrategyQwen(menu_scanner=lambda image: [], observer=lambda image: 'map',
                              generator=lambda image, prompt, allowed: 'MOVEAA', semantic_mission=True, fast_mission=True)
