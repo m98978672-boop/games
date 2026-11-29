@@ -824,26 +824,65 @@ def spring_yard(night, t):
                   (86, 168, 74) if not night else (40, 70, 38))
     return f
 
-def dog_faces(x, z, yaw, t):
-    """Тень: большой дворовый пёс-силуэт с янтарными глазами."""
-    D = (26, 24, 30)
-    hy = 0.08*math.sin(t*0.9)
+def sausage_faces(x, y, z, yaw):
+    """Сосиска: маленький трофей Бориса."""
+    f = []
     def T(p):
-        q = ry(p, hy, (0, 0.62, 0.42)) if p[1] > 0.45 and p[2] > 0.28 else p
+        r = ry(p, yaw)
+        return (r[0]+x, r[1]+y, r[2]+z)
+    f += [([T(p) for p in q], c, e, False) for q, c, e in box((0, 0, 0), (0.045, 0.045, 0.115), (166, 86, 60))]
+    for sz in (-1, 1):
+        f += [([T(p) for p in q], c, e, False) for q, c, e in box((0, 0, sz*0.125), (0.032, 0.032, 0.018), (146, 70, 50))]
+    return f
+
+def bowl_prop(x, z, col, food=False):
+    """Миска у забора: корпус + еда внутри."""
+    f = loft([octa(0.17, 0.0, 0.13), octa(0.135, 0.13, 0.11)], col, False)
+    f = [([(p[0]+x, p[1], p[2]+z) for p in q], c, e, False) for q, c, e, ol in f]
+    f += [([(x-0.15, 0.002, z-0.15), (x+0.15, 0.002, z-0.15), (x+0.15, 0.002, z+0.15), (x-0.15, 0.002, z+0.15)],
+           (col[0]-18, col[1]-18, col[2]-16), False, False)]
+    if food:
+        f += [([(x-0.09, 0.115, z-0.09), (x+0.09, 0.115, z-0.09), (x+0.09, 0.115, z+0.09), (x-0.09, 0.115, z+0.09)],
+               (150, 96, 62), False, False)]
+    return f
+
+def dog_faces(x, z, yaw, t, sit=0.0, lie=0.0, wag=0.0, headp=0.0, eat=0.0):
+    """Тень: большой дворовый пёс-силуэт с янтарными глазами.
+    sit/lie — позы, wag — виляние, headp — наклон головы, eat — ест из миски."""
+    D = (26, 24, 30)
+    dy = -0.30*lie - 0.12*sit
+    hy = 0.08*math.sin(t*0.9) + headp + (-0.42*eat) + (0.05*math.sin(t*9.0) if eat > 0.5 else 0.0)
+    sway = math.sin(t*(2.0+5.0*wag)) * 0.38 * wag
+    def T(p):
+        q = ry(p, hy, (0, 0.62+dy*0.6, 0.42)) if p[1] > 0.45 and p[2] > 0.28 else p
         r = ry(q, yaw)
         return (r[0]+x, r[1], r[2]+z)
-    f = [([T(p) for p in q], c, e, False) for q, c, e in box((0, 0.52, 0.0), (0.34, 0.30, 0.62), D)]
-    f += [([T(p) for p in q], c, e, False) for q, c, e in box((0, 0.62, 0.42), (0.24, 0.24, 0.24), D)]
-    f += [([T(p) for p in q], c, e, False) for q, c, e in box((0, 0.56, 0.58), (0.12, 0.12, 0.14), (34, 30, 36))]
+    def Tt(p):
+        q = ry(p, sway, (0, 0.66+dy, -0.42))
+        r = ry(q, yaw)
+        return (r[0]+x, r[1], r[2]+z)
+    f = [([T(p) for p in q], c, e, False) for q, c, e in box((0, 0.52+dy, 0.0), (0.34, 0.30, 0.62), D)]
+    f += [([T(p) for p in q], c, e, False) for q, c, e in box((0, 0.62+dy*0.6, 0.42), (0.24, 0.24, 0.24), D)]
+    f += [([T(p) for p in q], c, e, False) for q, c, e in box((0, 0.56+dy*0.6, 0.58), (0.12, 0.12, 0.14), (34, 30, 36))]
+    ll = 0.44*(1.0-0.45*sit-0.75*lie)
+    lc = 0.22*(1.0-0.45*sit-0.75*lie)
     for sx in (-1, 1):
-        f += [([T(p) for p in q], c, e, False) for q, c, e in box((sx*0.09, 0.78, 0.40), (0.05, 0.14, 0.04), D)]
-        f += [([T(p) for p in q], c, e, False) for q, c, e in box((sx*0.12, 0.22, 0.22), (0.07, 0.44, 0.07), D)]
-        f += [([T(p) for p in q], c, e, False) for q, c, e in box((sx*0.12, 0.22, -0.22), (0.07, 0.44, 0.07), D)]
-    f += [([T(p) for p in q], c, e, False) for q, c, e in box((0, 0.66, -0.42), (0.06, 0.06, 0.34), D)]
+        f += [([T(p) for p in q], c, e, False) for q, c, e in box((sx*0.09, 0.78+dy*0.4, 0.40), (0.05, 0.14, 0.04), D)]
+        f += [([T(p) for p in q], c, e, False) for q, c, e in box((sx*0.12, lc, 0.22), (0.07, ll, 0.07), D)]
+        f += [([T(p) for p in q], c, e, False) for q, c, e in box((sx*0.12, lc, -0.22), (0.07, ll, 0.07), D)]
+    f += [([Tt(p) for p in q], c, e, False) for q, c, e in box((0, 0.66+dy, -0.42), (0.06, 0.06, 0.34), D)]
     for sx in (-1, 1):
-        f += [([T(p) for p in [(sx*0.055-0.022, 0.64, 0.545), (sx*0.055+0.022, 0.64, 0.545),
-                               (sx*0.055+0.022, 0.685, 0.545), (sx*0.055-0.022, 0.685, 0.545)]],
+        f += [([T(p) for p in [(sx*0.055-0.022, 0.64+dy*0.6, 0.545), (sx*0.055+0.022, 0.64+dy*0.6, 0.545),
+                               (sx*0.055+0.022, 0.685+dy*0.6, 0.545), (sx*0.055-0.022, 0.685+dy*0.6, 0.545)]],
                (255, 190, 90), True, False)]
+    if AUDIT:
+        vs = []
+        for q, c, e, ol in f:
+            if c == (255, 190, 90):
+                continue
+            vs += q
+        xs = [v[0] for v in vs]; ys = [v[1] for v in vs]; zs = [v[2] for v in vs]
+        CAT_BOXES.append((min(xs), max(xs), min(ys), max(ys), min(zs), max(zs)))
     return f
 
 def render_frame(k, t, ovl_imgs, ot=None):
@@ -3184,6 +3223,218 @@ def render_frame(k, t, ovl_imgs, ot=None):
             sh.append((dx, dz, 0.34, (40, 28, 20)))
         shadow = sh
         cam = make_cam((0.3, 0.85, -1.5), (0.3, 0.5, 1.7))
+    elif k == 66:
+        # ЭП10 ч1: стойка снята — Тень садится и смотрит в ворота, дождь кончился
+        sky = sky_img("night", (24, 28, 44), (70, 76, 96))
+        grid = False
+        faces += spring_yard(True, t)
+        faces += human_house(-3.4, 4.0, yaw=0.45, s=0.85, night=True, glow=0.6)
+        arch = 1.0-smooth(4.0, 7.0, t)
+        bx2, bz2 = -0.55, 1.25
+        yawB = math.atan2(1.5-bx2, 1.9-bz2)
+        BB = dict(x=bx2, z=bz2, yaw=yawB, sit=0.0, pitch=-0.30*arch, rear=0.5*arch,
+                  head_pitch=0.25*(1-arch), ear_tw=0.6 if 7.5 < t < 8.0 else 0.0,
+                  tail_t=t*(1.4+1.6*arch), blink=blink(t), painted=True)
+        cf, cl = cat_faces(BB); faces += cf; lines += cl
+        kx, kz = -0.15, 0.95
+        K = dict(x=kx, z=kz, yaw=yawB, scale=0.55, grey=True, lift=0.0, sit=0.0,
+                 head_pitch=0.2, tail_t=t*1.2, blink=blink(t+0.6))
+        cf, cl = cat_faces(K); faces += cf; lines += cl
+        g = smooth(6.0, 8.0, t)
+        dvx = (bx2-1.5)*(1-g)+(3.3-1.5)*g
+        dvz = (bz2-1.9)*(1-g)+(3.4-1.9)*g
+        faces += dog_faces(1.5, 1.9, math.atan2(dvx, dvz), t, sit=smooth(5.0, 7.0, t))
+        shadow = [(bx2, bz2, 0.30, (40, 28, 20)), (kx, kz, 0.18, (40, 28, 20)), (1.5, 1.9, 0.34, (40, 28, 20))]
+        cam = make_cam((0.15, 0.9, -1.7), (0.45, 0.5, 1.9))
+    elif k == 67:
+        # ЭП10 ч1: у ворот пустая миска; Тень ложится и ждёт; Борис решает
+        sky = sky_img("night", (22, 26, 40), (64, 70, 92))
+        grid = False
+        faces += spring_yard(True, t)
+        faces += human_house(-3.4, 4.0, yaw=0.45, s=0.85, night=True, glow=0.4)
+        faces += bowl_prop(2.2, 3.1, (96, 96, 104))
+        liev = smooth(4.0, 6.0, t)
+        faces += dog_faces(2.9, 3.2, -1.2, t, sit=1-liev, lie=liev, headp=-0.15*liev)
+        if t < 9.0:
+            bx2, bz2, bw = 1.3, 1.8, None
+            yawB = math.atan2(2.9-bx2, 3.2-bz2)
+        else:
+            u = smooth(9.0, 14.0, t)
+            bx2, bz2 = 1.3+(-2.2-1.3)*u, 1.8+(2.3-1.8)*u
+            bw = t*1.8
+            yawB = math.atan2(-2.8, 0.7)
+        BB = dict(x=bx2, z=bz2, yaw=yawB, walk=bw, sit=1.0 if t < 9.0 else 0.0,
+                  head_pitch=0.15, tail_t=t*1.4, blink=blink(t), painted=True)
+        cf, cl = cat_faces(BB); faces += cf; lines += cl
+        shadow = [(2.9, 3.2, 0.34, (40, 28, 20))]
+        if bx2 > -2.3:
+            shadow.append((bx2, bz2, 0.30, (40, 28, 20)))
+        cam = make_cam((2.0, 0.9, 0.9), (2.8, 0.35, 3.2))
+    elif k == 68:
+        # ЭП10 ч1: рассветная кухня — Борис занимает сосиску со стола
+        sky = sky_img("dawn", (72, 76, 84), (152, 154, 157))
+        faces += room_faces(night=False, lamp=0.0, door_ang=1.05)
+        faces += cardboard_box(0.30, 2.10, yaw=0.0, flap=0.05, cut=2, y=0.016)
+        K0 = dict(x=0.30, z=2.10, yaw=0.4, scale=0.55, grey=True, lift=0.62, sit=1.0,
+                  head_pitch=0.35, tail_t=t*0.5, blink=1.0 if (t % 3.0) < 2.4 else 0.0)
+        cf, cl = cat_faces(K0); faces += cf; lines += cl
+        if t < 3.5:
+            u = smooth(0.5, 3.5, t)
+            bx2, bz2 = -2.4+(-1.9+2.4)*u, 2.2+(2.7-2.2)*u
+            blift, bw = 0.0, t*2.6
+        elif t < 4.0:
+            bx2, bz2 = -1.9, 2.7
+            blift, bw = -0.06*math.sin(math.pi*(t-3.5)/0.5), None
+        elif t < 4.8:
+            u = (t-4.0)/0.8
+            bx2, bz2 = -1.9+(-1.5+1.9)*u, 2.7+(3.3-2.7)*u
+            blift, bw = 0.525*math.sin(math.pi*u)*0.9+0.525*u, None
+        else:
+            bx2, bz2, blift, bw = -1.5, 3.3, 0.525, None
+        yawB = math.atan2(-1.55-bx2, 3.42-bz2) if t < 6.4 else math.atan2(-1.2-bx2, 2.6-bz2)
+        if t >= 6.4 and t < 7.2:
+            u = (t-6.4)/0.8
+            bx2, bz2 = -1.5+(-1.2+1.5)*u, 3.3+(2.6-3.3)*u
+            blift = 0.525*(1-u)
+        if t >= 8.0:
+            u = smooth(8.0, 11.0, t)
+            bx2, bz2 = -1.2+(-2.5+1.2)*u, 2.6+(2.1-2.6)*u
+            blift, bw = 0.0, t*2.6
+        BB = dict(x=bx2, z=bz2, yaw=yawB, walk=bw, lift=blift, sit=0.0,
+                  head_pitch=0.2 if t > 5.2 else 0.0, tail_t=t*1.5, blink=blink(t), painted=True)
+        cf, cl = cat_faces(BB); faces += cf; lines += cl
+        if t < 5.2:
+            faces += sausage_faces(-1.55, 0.545, 3.42, 0.6)
+        elif bx2 > -2.4:
+            faces += sausage_faces(bx2+0.26*math.sin(yawB), blift+0.40, bz2+0.26*math.cos(yawB), yawB)
+        M = dict(x=-2.0, z=1.2, yaw=math.atan2(0.6, 1.6), sit=1.0, lift=0.05, grey=True,
+                 head_pitch=0.45, tail_t=t*0.4, blink=1.0 if (t % 4.0) < 3.4 else 0.0)
+        cf, cl = cat_faces(M); faces += cf; lines += cl
+        shadow = [(0.30, 2.10, 0.55, (70, 50, 36))]
+        if -2.4 < bx2 < 0.9:
+            shadow.append((bx2, bz2, 0.30/(1+max(blift, 0.0)*1.6), (70, 50, 36)))
+        cam = make_cam((1.6, 1.25, 1.5), (-1.6, 0.62, 3.3))
+    elif k == 69:
+        # ЭП10 ч2: общая сосиска на рассвете
+        sky = sky_img("dawn", (72, 76, 84), (152, 154, 157))
+        grid = False
+        faces += spring_yard(False, t)
+        faces += human_house(-4.4, 4.3, yaw=0.45, s=0.75, night=False)
+        faces += bowl_prop(2.2, 3.1, (96, 96, 104))
+        if t < 4.0:
+            u = smooth(0.5, 4.0, t)
+            bx2, bz2 = -1.8+(0.9+1.8)*u, 2.6+(2.55-2.6)*u
+            bw = t*2.4
+        elif t < 5.5:
+            u = smooth(4.2, 5.5, t)
+            bx2, bz2 = 0.9+(-0.2-0.9)*u, 2.55+(2.3-2.55)*u
+            bw = t*2.4
+        else:
+            bx2, bz2, bw = -0.2, 2.3, None
+        yawB = math.atan2(2.6-bx2, 3.1-bz2)
+        BB = dict(x=bx2, z=bz2, yaw=yawB, walk=bw, sit=1.0 if t > 5.5 else 0.0,
+                  head_pitch=0.15, tail_t=t*1.5, blink=blink(t), painted=True)
+        cf, cl = cat_faces(BB); faces += cf; lines += cl
+        if t < 4.2:
+            faces += sausage_faces(bx2+0.26*math.sin(yawB), 0.40, bz2+0.26*math.cos(yawB), yawB)
+        else:
+            faces += sausage_faces(0.9, 0.045, 2.9, 1.1)
+        if t < 5.5:
+            dx, dz = 2.6, 3.1
+            eatv, wagv = 0.0, 0.0
+        elif t < 7.5:
+            u = smooth(5.5, 7.5, t)
+            dx, dz = 2.6+(1.5-2.6)*u, 3.1+(3.0-3.1)*u
+            eatv, wagv = 0.0, 0.0
+        else:
+            dx, dz = 1.5, 3.0
+            eatv = 1.0
+            wagv = smooth(9.0, 10.5, t)
+        faces += dog_faces(dx, dz, math.atan2(0.9-dx, 2.9-dz), t, eat=eatv, wag=wagv)
+        shadow = [(0.9, 2.9, 0.10, (70, 50, 36))]
+        if bx2 > -2.0:
+            shadow.append((bx2, bz2, 0.30, (70, 50, 36)))
+        shadow.append((dx, dz, 0.34, (70, 50, 36)))
+        cam = make_cam((-0.9, 0.85, 1.1), (1.3, 0.35, 3.0))
+    elif k == 70:
+        # ЭП10 ч2: скамейка — Тень облизывает комочка
+        sky = sky_img("day", (128, 168, 208), (196, 216, 232))
+        grid = False
+        faces += spring_yard(False, t)
+        faces += human_house(-4.4, 4.3, yaw=0.45, s=0.75, night=False)
+        lick = smooth(6.0, 7.0, t)*(1-smooth(9.0, 9.6, t))
+        K = dict(x=1.75, z=2.45, yaw=math.atan2(2.35-1.75, 2.15-2.45), scale=0.55, grey=True,
+                 lift=0.575, sit=1.0, head_pitch=0.35*lick, tail_t=t*1.1, blink=blink(t+0.6))
+        cf, cl = cat_faces(K); faces += cf; lines += cl
+        faces += dog_faces(2.35, 2.15, math.atan2(1.75-2.35, 2.45-2.15), t, lie=1.0,
+                           wag=0.5, headp=-0.30*lick)
+        BB = dict(x=0.7, z=1.5, yaw=math.atan2(1.75-0.7, 2.45-1.5), sit=1.0,
+                  tail_t=t*1.2, blink=blink(t), painted=True)
+        cf, cl = cat_faces(BB); faces += cf; lines += cl
+        shadow = [(0.7, 1.5, 0.30, (70, 50, 36)), (2.35, 2.15, 0.34, (70, 50, 36))]
+        cam = make_cam((3.2, 0.8, 1.6), (1.7, 0.5, 2.45))
+    elif k == 71:
+        # ЭП10 ч2: имя и место — комочек в коробке, Борис на крыше
+        sky = sky_img("day", (128, 168, 208), (196, 216, 232))
+        faces += room_faces(night=False, lamp=0.0, door_ang=0.0)
+        faces += cardboard_box(0.30, 2.10, yaw=0.0, flap=0.05, cut=2, y=0.016)
+        K = dict(x=0.30, z=1.85, yaw=0.3*math.sin(t*0.5), scale=0.55, grey=True, lift=0.62, sit=1.0,
+                 ear_tw=0.5 if 6.0 < t < 6.4 else 0.0, tail_t=t*1.3, blink=blink(t+0.6))
+        cf, cl = cat_faces(K); faces += cf; lines += cl
+        BB = dict(x=0.30, z=2.25, yaw=math.pi+0.2*math.sin(t*0.4), sit=1.0, lift=0.86, painted=True,
+                  head_yaw=0.3*math.sin(t*0.7), tail_t=t*0.9, blink=blink(t))
+        cf, cl = cat_faces(BB); faces += cf; lines += cl
+        M = dict(x=1.6, z=3.3, yaw=math.atan2(0.3-1.6, 2.1-3.3), sit=1.0, lift=0.0, grey=True,
+                 tail_t=t*0.6, blink=blink(t+1.1))
+        cf, cl = cat_faces(M); faces += cf; lines += cl
+        shadow = [(0.30, 2.10, 0.55, (70, 50, 36)), (1.6, 3.3, 0.30, (70, 50, 36))]
+        cam = make_cam((0.15, 1.05, -0.85), (0.10, 0.55, 2.15))
+    elif k == 72:
+        # ЭП10 ч3: вечер — вторая миска полна, Тень спит у крыльца
+        sky = sky_img("night", (22, 26, 40), (64, 70, 92))
+        grid = False
+        faces += spring_yard(True, t)
+        faces += human_house(-3.4, 4.0, yaw=0.45, s=0.85, night=True, glow=1.0)
+        faces += bowl_prop(2.2, 3.1, (96, 96, 104), food=True)
+        faces += dog_faces(-1.9, 2.6, math.atan2(-3.0+1.9, 3.4-2.6), t, lie=1.0, headp=-0.25)
+        BB = dict(x=-1.1, z=1.7, yaw=math.atan2(-3.0+1.1, 3.6-1.7), sit=1.0,
+                  tail_t=t*1.0, blink=blink(t), painted=True)
+        cf, cl = cat_faces(BB); faces += cf; lines += cl
+        K = dict(x=-0.65, z=1.5, yaw=math.atan2(-3.0+0.65, 3.6-1.5), scale=0.55, grey=True,
+                 lift=0.0, sit=1.0, head_pitch=0.25, tail_t=t*0.9, blink=blink(t+0.6))
+        cf, cl = cat_faces(K); faces += cf; lines += cl
+        shadow = [(-1.9, 2.6, 0.34, (40, 28, 20)), (-1.1, 1.7, 0.30, (40, 28, 20)), (-0.65, 1.5, 0.18, (40, 28, 20))]
+        cam = make_cam((0.5, 0.8, 0.3), (-1.6, 0.5, 2.6))
+    elif k == 73:
+        # ЭП10 ч3: рассвет-зеркало — три силуэта смотрят на улицу
+        sky = sky_img("dawnw", (86, 80, 92), (214, 170, 142))
+        grid = False
+        faces += spring_yard(False, t)
+        BB = dict(x=-0.5, z=1.3, yaw=0.0, sit=1.0, head_pitch=0.1*math.sin(t*0.6),
+                  tail_t=t*0.8, blink=blink(t), painted=True)
+        cf, cl = cat_faces(BB); faces += cf; lines += cl
+        K = dict(x=-0.05, z=1.5, yaw=0.0, scale=0.55, grey=True, lift=0.0, sit=1.0,
+                 ear_tw=0.5 if 5.0 < t < 5.4 else 0.0, tail_t=t*1.0, blink=blink(t+0.6))
+        cf, cl = cat_faces(K); faces += cf; lines += cl
+        faces += dog_faces(0.55, 1.35, 0.0, t, lie=1.0, wag=0.3, headp=0.1*math.sin(t*0.5))
+        shadow = [(-0.5, 1.3, 0.30, (70, 50, 36)), (-0.05, 1.5, 0.18, (70, 50, 36)), (0.55, 1.35, 0.34, (70, 50, 36))]
+        cam = make_cam((0.0, 0.62, -1.15), (0.0, 0.40, 2.4))
+    elif k == 74:
+        # ЭП10 ч3: финал — коробка горит, все дома
+        sky = sky_img("night", (22, 26, 40), (64, 70, 92))
+        faces += room_faces(night=True, lamp=1.0, door_ang=0.0)
+        faces += cardboard_box(0.30, 2.10, yaw=0.0, flap=0.05, cut=2, y=0.016)
+        K = dict(x=0.30, z=2.10, yaw=0.5, scale=0.55, grey=True, lift=0.62, sit=1.0,
+                 head_pitch=0.3, tail_t=t*0.5, blink=1.0 if (t % 3.5) < 2.9 else 0.0)
+        cf, cl = cat_faces(K); faces += cf; lines += cl
+        BB = dict(x=-0.75, z=1.30, yaw=math.atan2(0.3+0.75, 2.1-1.30), sit=1.0,
+                  head_pitch=0.30, tail_t=t*0.7, blink=1.0 if (t % 4.0) < 3.3 else 0.0, painted=True)
+        cf, cl = cat_faces(BB); faces += cf; lines += cl
+        M = dict(x=-1.60, z=1.60, yaw=math.atan2(0.3+1.6, 2.1-1.6), sit=1.0, lift=0.05, grey=True,
+                 head_pitch=0.4, tail_t=t*0.4, blink=1.0 if (t % 4.5) < 3.8 else 0.0)
+        cf, cl = cat_faces(M); faces += cf; lines += cl
+        shadow = [(0.30, 2.10, 0.55, (40, 28, 20)), (-0.75, 1.30, 0.30, (40, 28, 20)), (-1.60, 1.60, 0.30, (40, 28, 20))]
+        cam = make_cam((0.5, 0.9, 0.1), (0.3, 0.5, 2.1))
     else:
         sky = sky_img("studio", (118, 118, 121), (162, 162, 164))
         cam = make_cam((0, 0.8, -2.6), (0, 0.4, 0))
