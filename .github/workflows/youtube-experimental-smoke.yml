@@ -311,6 +311,18 @@ jobs:
         run: |
           set -euo pipefail
           gh run download 46201783055 --name warzone-private-46201783055 --dir "$RUNNER_TEMP/private-capture"
+      - name: Diagnose menu OCR on the captured frames
+        run: |
+          sudo apt-get update && sudo apt-get install -y tesseract-ocr
+          PYTHONPATH=youtube-bot python - <<'PYCODE'
+          import os
+          from pathlib import Path
+          from warzone_menu_ocr import scan_menu
+          folder = Path(os.environ['RUNNER_TEMP']) / 'private-capture'
+          for name in ('notice-after.png', 'final-frame.png'):
+              found = scan_menu((folder / name).read_bytes())
+              print(f'::notice::Menu OCR {name}: {found}')
+          PYCODE
       - name: Show the warning before dismissal
         env:
           FRAME_NAME: notice-before.png
