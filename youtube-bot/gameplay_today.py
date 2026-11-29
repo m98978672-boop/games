@@ -28,15 +28,14 @@ from schedule_policy import CHANNEL_TZ
 
 
 def _rows() -> list[dict]:
-    """Read playthrough rows from the publisher.
+    """Fail closed until an authoritative playthrough ledger is available.
 
-    Absent history means "nothing recorded yet", which is an open playthrough:
-    the first game has obviously not been finished. A *failed* read is
-    different and must stop the job, because treating a finished playthrough as
-    open would restart a game the AI already completed.
+    The read-only review queue is bounded to recent reservations and contains
+    only publish_at, status and video_id. It cannot establish game identity,
+    whether a campaign is finished, or the last published gameplay episode.
+    An empty or truncated view is therefore not evidence of an open campaign.
     """
-    from publish_to_supabase import read_queue
-    return read_queue()
+    raise RuntimeError('Review queue is not an authoritative playthrough ledger')
 
 
 def _state_for(rows: list[dict], game_id: str) -> tuple[PlaythroughState, bool]:
