@@ -305,6 +305,10 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m pip install 'Pillow>=10.4,<13.0'
+      - name: Verify private teaser editor on synthetic media
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          python youtube-bot/tests/smoke_warzone_promo.py
       - name: Fetch the existing private capture only
         env:
           GH_TOKEN: ${{ github.token }}
