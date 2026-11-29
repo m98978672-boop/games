@@ -185,6 +185,8 @@ jobs:
         run: |
           node qwen-home/tests/learn.mjs
           python3 qwen-home/tests/test_encode.py
+          python3 -m unittest qwen-home/tests/test_training_safety.py
+          node qwen-home/tests/test-promotion-gate.mjs
           python3 -m unittest qwen-home/tests/test_expedition_story_map.py
       - name: Test Frontline battlefield visuals (Chromium)
         run: npm run test:battlefield:browser --prefix frontline-command

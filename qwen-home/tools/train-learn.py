@@ -5,8 +5,8 @@ Same pinned base and weight-hash check as the commander research trainer
 (frontline-command/tools/training/train-qwen.py), but the dataset is plain
 instruction/response rows (schema frontline-qwen-learn-v1) and training can
 continue from the previous home adapter (--initial-adapter) when its LoRA
-shape still matches; a shape upgrade retrains from the base on the full
-dataset instead of silently keeping the old small adapter.
+shape still matches. An incompatible previous adapter fails closed: silently
+starting over can erase abilities even if a small exam happens to pass.
 This produces a research PEFT adapter. It is NOT a WebLLM model, not the
 game's commander adapter and not evidence of general intelligence.
 """
@@ -98,6 +98,23 @@ def adapter_matches(path):
     return False
 
 
+def resolve_initial_adapter(path, output):
+    """Require compatible prior weights and keep the original outside output."""
+    path = Path(path).resolve(strict=True)
+    output = Path(output).resolve()
+    if path == output or path in output.parents or output in path.parents:
+        raise ValueError('training output must not overlap the previous adapter')
+    if not adapter_matches(path):
+        raise ValueError('previous adapter is missing or incompatible; refusing to start from base')
+    for candidate in (path, path / 'adapter'):
+        if (candidate / 'adapter_config.json').is_file():
+            if any(f.is_file() and f.stat().st_size > 0 for f in
+                   (candidate / 'adapter_model.safetensors', candidate / 'adapter_model.bin')):
+                return candidate
+            raise ValueError('previous adapter weights are missing or empty')
+    raise ValueError('previous adapter config is missing')
+
+
 def example_loss(model, encoded):
     prefix, target = encoded
     ids = torch.tensor([prefix + target[:-1]], dtype=torch.long)
@@ -124,6 +141,8 @@ def main():
     args = parser.parse_args()
     if not 1 <= args.steps <= 2000:
         raise ValueError('invalid steps')
+    if args.initial_adapter:
+        args.initial_adapter = resolve_initial_adapter(args.initial_adapter, args.output)
     os.environ.setdefault('TOKENIZERS_PARALLELISM', 'false')
     torch.manual_seed(args.seed); random.seed(args.seed)
     torch.set_num_threads(int(os.getenv('OMP_NUM_THREADS', '2')))
@@ -150,18 +169,13 @@ def main():
     train = encoded[:-8]
     print(f'Dataset: {len(train)} train, {len(validation)} validation, skipped-too-long {skipped}; kinds {manifest["counts"]}', flush=True)
     model = AutoModelForImageTextToText.from_pretrained(MODEL, revision=REVISION, dtype=torch.bfloat16, low_cpu_mem_usage=True)
-    if args.initial_adapter and adapter_matches(args.initial_adapter):
+    if args.initial_adapter:
         # is_trainable=True is required: by default PEFT loads an adapter
         # frozen for inference and continued training gets 0 trainable
         # parameters (second lesson run died exactly on this).
         model = PeftModel.from_pretrained(model, args.initial_adapter, is_trainable=True)
         print(f'Continuing from adapter: {args.initial_adapter}', flush=True)
     else:
-        if args.initial_adapter:
-            # Форма адаптера выросла (r и модули): старый маленький адаптер
-            # нельзя «дорастить» — учимся с базы на полном датасете, в нём
-            # и так все её уроки и вся память статей.
-            print(f'Адаптер {args.initial_adapter} прошлой формы — начинаю с базы с новой конфигурацией LoRA r={LORA_R}', flush=True)
         model = get_peft_model(model, LoraConfig(r=LORA_R, lora_alpha=LORA_ALPHA, lora_dropout=0.0, target_modules=LORA_MODULES, bias='none'))
     model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={'use_reentrant': False})
     trainable = sum(p.numel() for p in model.parameters() if p.requires_grad)
