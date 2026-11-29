@@ -20,3 +20,19 @@ for name, image in variants.items():
     rows=[line.split('\t')[-1] for line in tsv.splitlines()[1:] if len(line.split('\t'))>=12 and line.split('\t')[-1]]
     msg=json.dumps({'variant':name,'candidates':parsed,'recognized_words':rows[:80]},ensure_ascii=True)
     print('::notice::OCRDIAG '+msg)
+# Inspect the central menu independently of visually busy page backgrounds.
+for channel in ('gray', 'red', 'green', 'blue'):
+    crop = im.crop((240, 230, 560, 520))
+    if channel == 'gray':
+        crop = ImageOps.grayscale(crop)
+    else:
+        crop = crop.getchannel({'red': 'R', 'green': 'G', 'blue': 'B'}[channel])
+    crop = ImageOps.autocontrast(crop).resize((640, 580))
+    for psm in (6, 11):
+        buf = io.BytesIO(); crop.save(buf, format='PNG')
+        proc = subprocess.run(['tesseract', 'stdin', 'stdout', '--psm', str(psm), 'tsv'],
+                              input=buf.getvalue(), capture_output=True, check=True, timeout=30)
+        import csv
+        rows = [r for r in csv.DictReader(io.StringIO(proc.stdout.decode('utf-8', errors='replace')), delimiter='\t') if r.get('text', '').strip()]
+        summary = [{k: r[k] for k in ('text', 'conf', 'left', 'top', 'width', 'height')} for r in rows[:25]]
+        print('::notice::OCRCROP ' + json.dumps({'channel': channel, 'psm': psm, 'words': summary}, ensure_ascii=True))
