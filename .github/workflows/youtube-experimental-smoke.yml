@@ -310,7 +310,23 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh run download 46201783055 --name warzone-private-46201783055 --dir "$RUNNER_TEMP/private-capture"
+          gh run download 46247510236 --name warzone-private-46247510236 --dir "$RUNNER_TEMP/private-capture"
+      - name: Inspect action trace and mission screenshots
+        run: |
+          PYTHONPATH=youtube-bot python - <<'PYCODE'
+          import json, os
+          from pathlib import Path
+          from warzone_probe.frame_notice import encode_thumbnail
+          folder = Path(os.environ['RUNNER_TEMP']) / 'private-capture'
+          trace = json.loads((folder / 'trace.json').read_text())
+          for item in trace['actions']:
+              payload = {key: item.get(key) for key in ('step', 'elapsed_seconds', 'action', 'command', 'model_observation', 'frame_feedback')}
+              print('::notice::TRACE ' + json.dumps(payload, ensure_ascii=True))
+          for name in ('frame-08.png', 'frame-16.png', 'frame-24.png'):
+              data = encode_thumbnail(folder / name, limit=16000)
+              for i in range(0, len(data), 2000):
+                  print(f'::notice::{name}:{i//2000:03d}:{data[i:i+2000]}')
+          PYCODE
       - name: Diagnose menu OCR on the captured frames
         run: |
           sudo apt-get update && sudo apt-get install -y tesseract-ocr
