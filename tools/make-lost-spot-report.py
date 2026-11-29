@@ -70,6 +70,14 @@ figs = ''.join(
                    ('07-story-32.png', 'Город: школа, магазин, больница, парк')))
 
 endings = story.get('endings') or []
+# Если фин��лы есть только в данных верхнего уровня (endingsSeen), берём их:
+# в старых отчётах story.endings пуст, и на странице оставались заглушки.
+if not endings:
+    endings = [{'run': e.get('run', '?'), 'route': e.get('route', ''),
+                'text': e.get('route', '')}
+               for e in (report.get('endingsSeen') or [])]
+if not endings:
+    endings = [{'run': '?', 'route': '—', 'text': 'финалов в этом прогоне не было'}]
 endings_html = ''.join(
     '<div class="end"><b>заход %s</b> · %s<br><span class="lead">%s</span></div>' % (
         e.get('run', '?'),
@@ -126,6 +134,7 @@ values = {
     'figs': figs, 'tried': m.get('tried', 0), 'tired': m.get('tired', 0),
     'energetic': m.get('energetic', 0), 'finds_list': ', '.join(m.get('finds') or []) or '—',
     'rows': rows, 'milestones': milestones,
+    'nend': len(endings), 'endings': endings_html,
 }
 
 for k, v in values.items():
