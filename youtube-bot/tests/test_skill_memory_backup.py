@@ -56,6 +56,18 @@ class SkillMemoryBackupTests(unittest.TestCase):
                 self.assertEqual(memory.dump()[0]['hits'], 2)
                 memory.close()
 
+    def test_other_connection_updates_invalidate_cached_hits_and_misses(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / 'skills.db'
+            first, second = SkillMemory(path), SkillMemory(path)
+            self.assertIsNone(first.recall('a' * 16))
+            second.record('a' * 16, 'FORWARD', True)
+            self.assertEqual(first.recall('a' * 16), 'FORWARD')
+            second.record('a' * 16, 'FORWARD', False)
+            self.assertIsNone(first.recall('a' * 16))
+            first.close()
+            second.close()
+
     def test_malformed_or_excessive_data_is_ignored(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / 'bad.json'

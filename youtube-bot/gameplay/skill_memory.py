@@ -61,6 +61,7 @@ class SkillMemory:
         # One connection *per thread*: sqlite3 forbids sharing a connection across
         # threads, and the real-time loop calls the agent from a worker thread.
         self._conns: dict[int, sqlite3.Connection] = {}
+        self._db_versions: dict[int, int] = {}
         if self.path is not None:
             self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
             with self._connect() as db:
@@ -82,6 +83,7 @@ class SkillMemory:
             conn.execute("PRAGMA journal_mode=WAL")
             conn.execute("PRAGMA synchronous=NORMAL")
             self._conns[key] = conn
+            self._db_versions[key] = conn.execute("PRAGMA data_version").fetchone()[0]
         return conn
 
     def close(self) -> None:
@@ -92,6 +94,8 @@ class SkillMemory:
             except sqlite3.Error:
                 pass
         self._conns.clear()
+        self._db_versions.clear()
+        self._hot.clear()
 
     # -- writes -----------------------------------------------------------
     def record(self, signature: str, intent: str, changed: bool) -> bool:
@@ -149,6 +153,15 @@ class SkillMemory:
         return max(ranked, key=lambda s: (s.confidence, s.hits))
 
     def recall(self, signature: str) -> str | None:
+        if self.path is not None:
+            conn = self._connect()
+            thread = threading.get_ident()
+            version = conn.execute("PRAGMA data_version").fetchone()[0]
+            if version != self._db_versions[thread]:
+                # Another connection changed the DB: cached misses and hits may
+                # now be stale, even when this process did not write anything.
+                self._hot.clear()
+                self._db_versions[thread] = version
         if signature in self._hot:  # reads are atomic enough for a dict cache
             return self._hot[signature]
         best = self.best(signature)
