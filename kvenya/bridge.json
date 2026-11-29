@@ -185,6 +185,36 @@
   ],
   "expeditions": [
     {
+      "date": "2026-11-29 20:38 UTC",
+      "url": "https://colinhuang314.github.io/Lost-Spot-Twine-/",
+      "status": "played",
+      "dir": "qwen-home/bridge/expeditions/20261129-2048-colinhuang314-github-io",
+      "screenshots": [
+        "01-open.png",
+        "02-after-play.png",
+        "03-story.png",
+        "03-story-01.png"
+      ],
+      "kind": "story",
+      "storyLine": "прошла историю: 385 выборов, 9 захода(ов), 70 мест в карте, путей к финалу 3, непройденных вариантов 2, нашла: chips on the bottom, find your favorite, you found · финал: ↶ Congratulations ! You finished the game! The End",
+      "storyMap": {
+        "places": 70,
+        "links": 128,
+        "tried": 333,
+        "finds": [
+          "chips on the bottom",
+          "find your favorite",
+          "you found",
+          "you grab",
+          "you pick up"
+        ],
+        "tired": 7,
+        "energetic": 4
+      },
+      "hasVideo": true,
+      "video": ""
+    },
+    {
       "date": "2026-11-24 05:05 UTC",
       "url": "https://colinhuang314.github.io/Lost-Spot-Twine-/",
       "status": "played",
@@ -291,47 +321,12 @@
       },
       "hasVideo": true,
       "video": ""
-    },
-    {
-      "date": "2026-11-23 22:50 UTC",
-      "url": "https://colinhuang314.github.io/Lost-Spot-Twine-/",
-      "status": "played",
-      "dir": "qwen-home/bridge/expeditions/20261123-2253-colinhuang314-github-io",
-      "screenshots": [
-        "01-open.png",
-        "02-after-play.png",
-        "03-story.png",
-        "03-story-01.png"
-      ],
-      "kind": "story",
-      "storyLine": "прошла историю: 109 выборов, 2 захода(ов), 58 мест в карте, концовок видела 1, нашла: chips on the bottom, find your favorite, you grab · финал: ↶ Congratulations ! You finished the game! The End",
-      "storyMap": {
-        "places": 58,
-        "links": 89,
-        "tried": 87,
-        "finds": [
-          "chips on the bottom",
-          "find your favorite",
-          "you grab",
-          "you scour the shelves"
-        ],
-        "tired": 5,
-        "energetic": 5
-      },
-      "hasVideo": true,
-      "video": "video.webm"
     }
   ],
   "motivation": {
-    "points": 203,
-    "level": "Ветеран моста",
+    "points": 107,
+    "level": "Странник",
     "achievements": [
-      {
-        "id": "veteran-exp",
-        "title": "Ветеран экспедиций",
-        "reward": "сама предлагает маршрут недели в журнале моста",
-        "at": "2026-11-28 08:44 UTC"
-      },
       {
         "id": "game-maker",
         "title": "Сборщик игр",
@@ -360,12 +355,6 @@
     "pendingDuties": [],
     "closedDuties": [],
     "lastEvents": [
-      {
-        "id": "creation:game:ptica-i-truby",
-        "at": "2026-11-23",
-        "delta": 12,
-        "text": "собрала свою игру «Птица и трубы» из библиотеки "
-      },
       {
         "id": "creation:game:zvezdny-dozhd",
         "at": "2026-11-23",
@@ -407,27 +396,17 @@
         "at": "2026-11-24 04:33 UTC",
         "delta": 8,
         "text": "собрала выпуск блога «Квеня играет в Clumsy Bird: честный матч глазами» "
+      },
+      {
+        "id": "creation:episode:ep-20261129-match",
+        "at": "2026-11-29 20:48 UTC",
+        "delta": 8,
+        "text": "собрала выпуск блога «Квеня играет в Clumsy Bird: честный матч глазами» "
       }
     ],
     "eventIds": [
-      "20261128-0817-colinhuang314-github-io:played",
-      "20261128-0817-colinhuang314-github-io:video",
-      "20261128-0835-colinhuang314-github-io:played",
-      "20261128-0835-colinhuang314-github-io:video",
-      "20261128-0847-colinhuang314-github-io:played",
-      "20261128-0847-colinhuang314-github-io:video",
-      "20261128-0859-colinhuang314-github-io:played",
-      "20261128-0859-colinhuang314-github-io:video",
-      "20261128-1402-colinhuang314-github-io:played",
-      "20261128-1402-colinhuang314-github-io:video",
-      "20261128-1629-colinhuang314-github-io:played",
-      "20261128-1629-colinhuang314-github-io:video",
-      "20261128-1646-colinhuang314-github-io:played",
-      "20261128-1646-colinhuang314-github-io:video",
-      "20261128-1702-colinhuang314-github-io:played",
-      "20261128-1702-colinhuang314-github-io:video",
-      "20261128-1718-colinhuang314-github-io:played",
-      "20261128-1718-colinhuang314-github-io:video",
+      "20261129-2048-colinhuang314-github-io:played",
+      "20261129-2048-colinhuang314-github-io:video",
       "creation:game:ptica-i-truby",
       "creation:game:zvezdny-dozhd",
       "creation:game:zmeika",
@@ -435,15 +414,16 @@
       "creation:episode:ep-20261123-5-truby",
       "creation:episode:ep-20261123-7-truby",
       "creation:episode:ep-20261123-match",
-      "creation:episode:ep-20261124-match"
+      "creation:episode:ep-20261124-match",
+      "creation:episode:ep-20261129-match"
     ],
-    "reportsCounted": 9,
-    "playedCount": 9,
+    "reportsCounted": 1,
+    "playedCount": 1,
     "bestStepsEver": 0,
     "gamesMade": 3,
-    "episodesMade": 5,
+    "episodesMade": 6,
     "ownWantsDone": 0,
-    "updatedAt": "2026-11-29 16:22 UTC",
+    "updatedAt": "2026-11-29 20:48 UTC",
     "seenJournal": [
       "20261122-2158-ellisonleao-github-io:played",
       "20261122-2158-ellisonleao-github-io:video",
@@ -517,12 +497,15 @@
       "20261128-1702-colinhuang314-github-io:video",
       "20261128-1718-colinhuang314-github-io:played",
       "20261128-1718-colinhuang314-github-io:video",
+      "20261129-2048-colinhuang314-github-io:played",
+      "20261129-2048-colinhuang314-github-io:video",
       "creation:episode:ep-20261123-2-truby",
       "creation:episode:ep-20261123-4-truby",
       "creation:episode:ep-20261123-5-truby",
       "creation:episode:ep-20261123-7-truby",
       "creation:episode:ep-20261123-match",
       "creation:episode:ep-20261124-match",
+      "creation:episode:ep-20261129-match",
       "creation:game:ptica-i-truby",
       "creation:game:zmeika",
       "creation:game:zvezdny-dozhd"
