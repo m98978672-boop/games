@@ -458,21 +458,21 @@ input, select, textarea {
   font-weight: 700;
 }
 
-/* Нижний пульт готовых 3D-ботов (автомасштаб под ПК / ноутбук / планшет / телефон) */
+/* Нижний пульт готовых 3D-ботов (компактный, полупрозрачный — чтобы живой 3D-бой на арене всегда был отлично виден!) */
 .bg-dock {
   position: absolute;
   left: 50%;
-  bottom: calc(10px * var(--ui-scale) + var(--safe-bottom));
+  bottom: calc(8px * var(--ui-scale) + var(--safe-bottom));
   transform: translateX(-50%) scale(var(--ui-scale));
   transform-origin: bottom center;
   width: min(1220px, calc(96vw / var(--ui-scale)));
   z-index: 15;
-  background: rgba(9, 15, 29, 0.86);
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(148, 163, 184, 0.30);
-  border-radius: 18px;
-  padding: 10px 14px;
-  box-shadow: 0 12px 42px rgba(0, 0, 0, 0.65);
+  background: rgba(9, 15, 29, 0.78);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 16px;
+  padding: 8px 12px;
+  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.55);
   contain: layout style;
 }
 
@@ -1068,14 +1068,18 @@ input, select, textarea {
     font-size: 13.5px;
   }
   .bg-combat-hud {
-    top: calc(46px + var(--safe-top));
-    gap: 6px;
+    top: calc(44px + var(--safe-top));
+    gap: 5px;
+    grid-template-columns: 1fr auto 1fr;
   }
   .bg-hp-box {
-    padding: 6px 8px;
+    padding: 5px 7px;
   }
   .bg-hp-row {
-    font-size: 11.5px;
+    font-size: 11px;
+  }
+  .bg-rule-tag {
+    display: none;
   }
   .bg-manual-hint {
     display: none !important;
