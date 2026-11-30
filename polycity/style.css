@@ -14,6 +14,7 @@
 @media(max-width:375px){.nav{gap:5px}.nav #map-toggle{width:36px;padding:0}.nav #map-toggle b{display:none}}
 /* Keep map controls stationary when screen rotation changes the layout. */
 .radar{transition:none}
+.view.pixel-mode #scene{image-rendering:pixelated}
 .finale{width:min(520px,calc(100vw - 32px));border:1px solid #d5e7d351;padding:28px;background:#13262d;color:var(--cream);border-radius:9px}
 .finale::backdrop{background:#071315c4}
 .finale h2{margin:14px 0 10px;font-size:30px;letter-spacing:-.03em}
