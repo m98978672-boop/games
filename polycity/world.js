@@ -1,3 +1,4 @@
+import { clipBoxJoints } from './joints.js';
 import { FERRY_STOPS, FERRY_X, ferryState } from './ferry.js';
 import { makeCar, carPose, signal, pedestrianProgress } from './traffic.js';
 export const SIZE = 320;
@@ -24,7 +25,7 @@ export function createCity(T, rng) {
   const round = (shape, radius, h, color, segments = 8) => ({ shape, radius, h, color, segments });
   const add = (ops, args, x, y, h) => ops.push({ tool: 'build.primitive', args, offset: [x, h, -y] });
   function model(id, ops, x, y, h = 1, yaw = 0) {
-    const mesh = checked(T.build.fromRecipe({ modelId: id, ops, preserveColors: true }));
+    const mesh = checked(T.build.fromRecipe({ modelId: id, ops: clipBoxJoints(ops), preserveColors: true }));
     checked(T.build.placeEntity({ id, mesh, x, y, h, yaw }));
     return id;
   }
@@ -36,12 +37,10 @@ export function createCity(T, rng) {
     walls.push({ x, y, w: .48 * scale, d: .48 * scale });
     add(ops, round('cylinder', .24 * scale, 2 * scale, '#8d7363', 5), x, y, .12);
     if (broadleaf) {
-      add(ops, round('sphere', 1.47 * scale, 2.94 * scale, '#769775', 7), x, y, 2.92 * scale);
-      add(ops, round('sphere', 1.02 * scale, 2.04 * scale, '#84a583', 6), x - .78 * scale, y + .15 * scale, 2.40 * scale);
+      add(ops, round('sphere', 1.54 * scale, 3.08 * scale, '#769775', 8), x, y, .12 + 1.96 * scale);
       return;
     }
-    add(ops, round('cone', 1.7 * scale, 3.5 * scale, '#608f7b', 6), x, y, 1.3 * scale);
-    add(ops, round('cone', 1.25 * scale, 2.7 * scale, '#93bc8e', 6), x, y, 2.6 * scale);
+    add(ops, round('cone', 1.7 * scale, 4.05 * scale, '#608f7b', 7), x, y, .12 + 2 * scale);
   }
   function park(ops, walls, x, y, civic) {
     add(ops, box(22, .12, 22, PARK), 0, 0, .13);
@@ -169,15 +168,15 @@ export function createCity(T, rng) {
         add(near, round(place.kind === 'МУЗЕЙ' ? 'cone' : 'sphere', .45, .71, color, 8), side * 4.45, -3.35, 1.33);
       }
     }
-    const entry = { ...place, open: 0, y: y - 7.5 };
+    const entry = { ...place, open: 0, y: y - 7.15 };
     doors.push(entry);
     for (const side of [-1, 1]) {
       const panel = [];
       add(panel, box(1.98, 3.05, .16, '#50747d'), 0, 0, 0);
       add(panel, box(1.67, 1.63, .065, '#8bb5b6'), 0, -.10, 1.13);
       add(panel, box(.11, .45, .1, color), -side * .68, -.16, 1.04);
-      actor(`door-${x}-${y}-${side}`, panel, x, y - 7.5, 1.27,
-        () => ({ x: x + side * (1 + entry.open * 1.98), y: y - 7.5 }));
+      actor(`door-${x}-${y}-${side}`, panel, x, entry.y, 1.27,
+        () => ({ x: x + side * (1 + entry.open * 1.98), y: entry.y }));
     }
     const exhibitOps = [];
     add(exhibitOps, exhibit, 0, 0, 0);

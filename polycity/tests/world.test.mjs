@@ -1,3 +1,4 @@
+import { clipBoxJoints } from '../joints.js';
 import { FERRY_STOPS, ferryState, canBoard, arrivalEstimate } from '../ferry.js';
 import { makeCar, carPose, stepTraffic, signal } from '../traffic.js';
 import assert from 'node:assert/strict';
@@ -105,4 +106,20 @@ test('причалы достижимы пешком, паром ждёт пас
     assert.equal(arrived.index, ferryState(time).nextIndex);
     assert.ok(canBoard(arrived, FERRY_STOPS[arrived.index].x, FERRY_STOPS[arrived.index].y));
   }
+});
+
+test('стык коробок обрезается в точности, без пересечения, зазора и потери материала', () => {
+  const block = (x, y, z, w, h, d, color) => ({ tool: 'build.primitive', args: { shape: 'box', w, h, d, color }, offset: [x,y,z] });
+  const first = block(0,0,0,4,4,4,'#eeeeee');
+  const trim = block(2,1,0,2,2,2,'#123456');
+  const edge = block(-3,0,0,2,4,4,'#939393');
+  const pieces = clipBoxJoints([first, trim, edge]);
+  const coords = ({args:{w,h,d},offset:[x,y,z]}) => [[x-w/2,y,z-d/2],[x+w/2,y+h,z+d/2]];
+  for (let i = 0; i < pieces.length; i++) for (let j = i + 1; j < pieces.length; j++) {
+    const [a,b] = coords(pieces[i]), [c,d] = coords(pieces[j]);
+    assert.ok(a.some((low, axis) => Math.min(b[axis], d[axis]) - Math.max(low, c[axis]) <= 1e-7));
+  }
+  const total = pieces.reduce((sum,{args:{w,h,d}}) => sum + w*h*d, 0);
+  assert.equal(total, 64 + 8 + 32 - 4);
+  assert.deepEqual(pieces.find(p => p.args.color === '#123456'), trim);
 });
