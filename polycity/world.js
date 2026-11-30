@@ -262,7 +262,7 @@ export function createCity(T, rng) {
         }
       }
     }
-    const names = { base: model(`base:${key}`, base, x, y), near: model(`near:${key}`, near, x, y), far: far.length ? model(`far:${key}`, far, x, y) : null };
+    const names = { base: model(`base:${key}`, base, x, y, 1, 0, 'pixel-paving'), near: model(`near:${key}`, near, x, y), far: far.length ? model(`far:${key}`, far, x, y) : null };
     chunks.push({ x, y, ...names });
     cells.set(key, walls.map(w => ({ ...w, x: w.x + x, y: w.y + y })));
     map.push({ x, y, isPark, footprints });

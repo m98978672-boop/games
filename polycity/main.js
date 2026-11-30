@@ -1,5 +1,5 @@
 import { FERRY_STOPS, FERRY_X, ferryState, nearStop, canBoard, arrivalEstimate } from './ferry.js';
-import { stepTraffic } from './traffic.js';
+import { stepTraffic, carPose } from './traffic.js';
 import { SIZE, HALF, CELL, SPAWN, createCity, checked, blocked, inside, stepDoors } from './world.js';
 
 const el = id => document.getElementById(id);
@@ -460,7 +460,12 @@ function render(now) {
     if (actor.id.startsWith('leg') && Math.hypot(p.x - cam.x, p.y - cam.y) > 48) continue;
     ids.push(actor.id); poses[actor.id] = p;
   }
-  checked(T.look.renderWebGL2({ ids, poses, width, height, gridRoad: [CELL, 4.5, .12], bgRgb: blend(daylight, dusk, twilight), sunDir: blend([.45,.78,.38], [-.65,.43,.55], twilight), lightTint: blend([1,1,1], [.72,.62,.72], twilight), fog: playing ? [53, 130] : [88, 220], twoSided: true }));
+  const roadShadows = city.cars.map(car => ({ ...carPose(car), alongY: car.alongY }))
+    .map(p => ({ ...p, distance: (p.x - cam.x) ** 2 + (p.y - cam.y) ** 2 }))
+    .filter(p => p.distance < (playing ? 54 : 85) ** 2 && visible(p.x, p.y, 8))
+    .sort((a, b) => a.distance - b.distance).slice(0, 8)
+    .flatMap(p => [p.x - .22, p.y - .28, Number(p.alongY)]);
+  checked(T.look.renderWebGL2({ ids, poses, width, height, gridRoad: [CELL, 4.5, .12], roadShadows, bgRgb: blend(daylight, dusk, twilight), sunDir: blend([.45,.78,.38], [-.65,.43,.55], twilight), lightTint: blend([1,1,1], [.72,.62,.72], twilight), fog: playing ? [53, 130] : [88, 220], twoSided: true }));
   if (now - mapTimer > 100) { drawMap(); mapTimer = now; }
   frames++;
   if (now - report > 1100) {
