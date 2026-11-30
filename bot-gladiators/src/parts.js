@@ -199,31 +199,81 @@
   var PRESET_BLUEPRINTS = [
     {
       id: 'ripper',
+      icon: '🪚',
+      botName: 'ПОТРОШИТЕЛЬ',
       ru: '🪚 Потрошитель',
       en: '🪚 Plasma Ripper',
+      roleRu: 'Быстрый налёт + циркулярная пила в упор',
+      roleEn: 'Fast rush + buzzsaw shredder',
+      paint: '#0ea5e9',
+      ropePreset: 'brawler',
       loadout: { chassis: 'wheels', melee: 'saw', ranged: 'shotgun', armor: 'front_wedge', utility: 'dash', sensor: 'lidar360' },
       weights: { aggression: 0.85, ringOut: 0.45, kiting: 0.15, survival: 0.55 }
     },
     {
       id: 'toreador',
-      ru: '📐 Король Ям (Клин)',
-      en: '📐 Pit Toreador',
+      icon: '🐂',
+      botName: 'БУЛЬДОЗЕР',
+      ru: '🐂 Бульдозер',
+      en: '🐂 Pit Bulldozer',
+      roleRu: 'Гусеницы + клин: поддевает и кидает в лаву!',
+      roleEn: 'Tracks + flipper: throws foes into lava!',
+      paint: '#f59e0b',
+      ropePreset: 'brawler',
       loadout: { chassis: 'tracks', melee: 'flipper', ranged: 'plasma', armor: 'side_skirts', utility: 'dash', sensor: 'hazard_ai' },
       weights: { aggression: 0.65, ringOut: 1.0, kiting: 0.25, survival: 0.75 }
     },
     {
+      id: 'harvester',
+      icon: '🕷️',
+      botName: 'ПАУК-ШОКЕР',
+      ru: '🕷️ Паук-Шокер',
+      en: '🕷️ Spider Harvester',
+      roleRu: '4 шагающие лапы + гарпун + ЭМИ и силовой щит',
+      roleEn: '4 spider legs + harpoon + EMP & shield',
+      paint: '#a855f7',
+      ropePreset: 'hybrid',
+      loadout: { chassis: 'spider', melee: 'harpoon', ranged: 'emp', armor: 'dome_shield', utility: 'overdrive', sensor: 'ballistic' },
+      weights: { aggression: 0.90, ringOut: 0.60, kiting: 0.30, survival: 0.65 }
+    },
+    {
       id: 'phantom',
-      ru: '⚡ Рельсовый Призрак',
-      en: '⚡ Rail Phantom',
+      icon: '🛸',
+      botName: 'ПРИЗРАК',
+      ru: '🛸 Призрак',
+      en: '🛸 Rail Phantom',
+      roleRu: 'Парит над ареной и прошивает рельсотроном',
+      roleEn: 'Hovers & snipes with heavy railgun',
+      paint: '#06b6d4',
+      ropePreset: 'sniper',
       loadout: { chassis: 'hover', melee: 'flipper', ranged: 'railgun', armor: 'carbon_frame', utility: 'dash', sensor: 'ballistic' },
       weights: { aggression: 0.55, ringOut: 0.35, kiting: 0.95, survival: 0.85 }
     },
     {
-      id: 'harvester',
-      ru: '🪝 Охотник с Гарпуном',
-      en: '🪝 Harpoon Executioner',
-      loadout: { chassis: 'spider', melee: 'harpoon', ranged: 'emp', armor: 'dome_shield', utility: 'overdrive', sensor: 'ballistic' },
-      weights: { aggression: 0.90, ringOut: 0.60, kiting: 0.30, survival: 0.65 }
+      id: 'crusher',
+      icon: '🔨',
+      botName: 'КРУШИТЕЛЬ',
+      ru: '🔨 Крушитель',
+      en: '🔨 Titan Crusher',
+      roleRu: 'Бронетанкист с огромным молотом и картечью',
+      roleEn: 'Heavy tank with overhead seismic hammer',
+      paint: '#ef4444',
+      ropePreset: 'brawler',
+      loadout: { chassis: 'tracks', melee: 'hammer', ranged: 'shotgun', armor: 'front_wedge', utility: 'repair', sensor: 'lidar360' },
+      weights: { aggression: 0.92, ringOut: 0.55, kiting: 0.10, survival: 0.75 }
+    },
+    {
+      id: 'omega',
+      icon: '👑',
+      botName: 'ОМЕГА-ТИТАН',
+      ru: '👑 Омега-Титан',
+      en: '👑 Omega Prime',
+      roleRu: 'Элитный чемпион: пила + рельсотрон + купол',
+      roleEn: 'Elite champion: buzzsaw + railgun + dome',
+      paint: '#10b981',
+      ropePreset: 'hybrid',
+      loadout: { chassis: 'spider', melee: 'saw', ranged: 'railgun', armor: 'dome_shield', utility: 'overdrive', sensor: 'ballistic' },
+      weights: { aggression: 0.82, ringOut: 0.65, kiting: 0.45, survival: 0.80 }
     }
   ];
 

@@ -751,28 +751,34 @@
     var playerNeural = BrainMod.createNeuralBrain({ seed: seed });
     var enemyNeural = BrainMod.createNeuralBrain({ seed: seed + 777 });
 
+    var allUnlocked = {};
+    var slotKeys = Object.keys(PartsMod.PARTS);
+    for (var sk = 0; sk < slotKeys.length; sk++) {
+      var group = PartsMod.PARTS[slotKeys[sk]];
+      var pKeys = Object.keys(group);
+      for (var pk = 0; pk < pKeys.length; pk++) allUnlocked[pKeys[pk]] = true;
+    }
+
     var campaign = {
       status: 'hangar', // 'hangar' | 'fighting' | 'bout_won' | 'bout_lost' | 'victory'
       finalDone: false,
       endless: false,
       endlessStreak: 0,
       rosterIndex: 0, // 0..14 (15 боёв в 5 Лигах)
-      credits: 40,
-      unlockedParts: {
-        wheels: true, tracks: true, saw: true, flipper: true,
-        shotgun: true, plasma: true, front_wedge: true, side_skirts: true,
-        dash: true, lidar360: true
-      },
-      botName: 'ТИТАН-01',
+      credits: 500,
+      unlockedParts: allUnlocked,
+      activeBlueprint: 'toreador',
+      paint: '#f59e0b',
+      botName: 'БУЛЬДОЗЕР',
       loadout: {
-        chassis: 'wheels',
-        melee: 'saw',
+        chassis: 'tracks',
+        melee: 'flipper',
         ranged: 'plasma',
-        armor: 'front_wedge',
+        armor: 'side_skirts',
         utility: 'dash',
-        sensor: 'lidar360'
+        sensor: 'hazard_ai'
       },
-      ropeBoard: BrainMod.createDefaultRopeBoard('hybrid'),
+      ropeBoard: BrainMod.createDefaultRopeBoard('brawler'),
       controlMode: 'ropes', // 'manual' | 'ropes' | 'neural'
       recordDemos: true,
       demoBuffer: [],
@@ -999,15 +1005,16 @@
     function step(dtRaw, manualInput) {
       var dt = clamp(Number.isFinite(dtRaw) ? dtRaw : 1 / 60, 0.001, 0.05);
 
-      if (campaign.status === 'hangar' || !activeBout) {
+      var isLiveShow = Boolean(activeBout && activeBout.isShowMatch);
+      if (!isLiveShow && (campaign.status === 'hangar' || !activeBout)) {
         if (sceneHandles.playerEntity) {
           campaign.cameraYaw = wrapAngle(campaign.cameraYaw + dt * 0.75);
-          T.move.entity({ id: sceneHandles.playerEntity, x: 0, y: 0, h: 1.05, rotY: campaign.cameraYaw });
+          T.move.entity({ id: sceneHandles.playerEntity, x: 0, y: 0, h: 1.05, yaw: campaign.cameraYaw * 180 / Math.PI });
         }
         return { status: campaign.status, events: null };
       }
 
-      if (campaign.status !== 'fighting') {
+      if (!isLiveShow && campaign.status !== 'fighting') {
         return { status: campaign.status, events: null };
       }
 
@@ -1017,7 +1024,12 @@
 
       // 1. Вычисляем команду робота игрока по выбранному режиму: РУКАМИ / ТАБЛИЧКИ НА ВЕРЁВОЧКАХ / НЕЙРОСЕТЬ
       var cmdA;
-      if (campaign.controlMode === 'manual') {
+      if (isLiveShow) {
+        cmdA = BrainMod.evaluateRopeBoard(bout.showBoardA || campaign.ropeBoard, bout.obsA, playerNeural, bout.botA.stats);
+        bout.botA.activeNodeIds = cmdA.activeNodeIds || [];
+        bout.botA.activeRopeIds = cmdA.activeRopeIds || [];
+        bout.botA.winningRule = cmdA.winningType || '';
+      } else if (campaign.controlMode === 'manual') {
         var m = manualInput || {};
         // Если игрок ведёт мышью по арене — плавно доворачиваем робота к точке прицела
         var turnCmd = Number(m.turn) || 0;
@@ -1080,6 +1092,14 @@
       sync3DEntities(bout);
 
       if (bout.finished) {
+        if (bout.isShowMatch) {
+          // Фоновый живой бой готовых 3D-ботов на главном экране — сразу запускает следующую пару гладиаторов!
+          var bps = PartsMod.PRESET_BLUEPRINTS;
+          var idxA = (Math.floor(bout.timeSec * 7 + campaign.winsTotal) + 1) % bps.length;
+          var idxB = (idxA + 2) % bps.length;
+          startShowMatch(bps[idxA].id, bps[idxB].id);
+          return { status: 'hangar', events: events, bout: activeBout };
+        }
         if (bout.winner === 'player') {
           campaign.winsTotal += 1;
           if (bout.botA.ringOutWin) campaign.ringOutsTotal += 1;
@@ -1128,19 +1148,81 @@
       for (var i = 0; i < PartsMod.PRESET_BLUEPRINTS.length; i++) {
         var bp = PartsMod.PRESET_BLUEPRINTS[i];
         if (bp.id === bpId) {
-          // Бесплатно открываем детали выбранного стартового архетипа, чтобы игрок мог сразу пробовать разные стили!
           var keys = Object.keys(bp.loadout);
           for (var k = 0; k < keys.length; k++) {
             var pId = bp.loadout[keys[k]];
             campaign.unlockedParts[pId] = true;
             campaign.loadout[keys[k]] = pId;
           }
+          campaign.activeBlueprint = bp.id;
+          if (bp.botName) campaign.botName = bp.botName;
+          if (bp.paint) campaign.paint = bp.paint;
+          if (bp.ropePreset) campaign.ropeBoard = BrainMod.createDefaultRopeBoard(bp.ropePreset);
           playerNeural.setRewardWeights(bp.weights);
-          if (campaign.status === 'hangar') buildHangarPreview3D();
+          if (campaign.status === 'hangar' && (!activeBout || !activeBout.isShowMatch)) buildHangarPreview3D();
           return { ok: true, blueprint: bp };
         }
       }
       return { ok: false };
+    }
+
+    function startQuickDuel(enemyBpId) {
+      var targetBp = PartsMod.PRESET_BLUEPRINTS[0];
+      for (var i = 0; i < PartsMod.PRESET_BLUEPRINTS.length; i++) {
+        if (PartsMod.PRESET_BLUEPRINTS[i].id === enemyBpId) {
+          targetBp = PartsMod.PRESET_BLUEPRINTS[i];
+          break;
+        }
+      }
+      campaign.customDnaOpponent = {
+        league: 3,
+        bout: 1,
+        ru: targetBp.ru,
+        en: targetBp.en,
+        paint: targetBp.paint,
+        skill: 0.92,
+        reward: 45,
+        style: targetBp.ropePreset || 'hybrid',
+        loadout: PartsMod.normalizeLoadout(targetBp.loadout),
+        ropeBoard: BrainMod.createDefaultRopeBoard(targetBp.ropePreset || 'hybrid'),
+        useDecodedNeural: false,
+        isBoss: enemyBpId === 'omega'
+      };
+      return startBout();
+    }
+
+    function startShowMatch(bpIdA, bpIdB) {
+      var bpA = PartsMod.PRESET_BLUEPRINTS[1] || PartsMod.PRESET_BLUEPRINTS[0];
+      var bpB = PartsMod.PRESET_BLUEPRINTS[2] || PartsMod.PRESET_BLUEPRINTS[0];
+      for (var i = 0; i < PartsMod.PRESET_BLUEPRINTS.length; i++) {
+        if (PartsMod.PRESET_BLUEPRINTS[i].id === bpIdA) bpA = PartsMod.PRESET_BLUEPRINTS[i];
+        if (PartsMod.PRESET_BLUEPRINTS[i].id === bpIdB) bpB = PartsMod.PRESET_BLUEPRINTS[i];
+      }
+      var arena = ARENAS[2]; // Арена с обрывом в лаву и циркулярной пилой!
+      var botA = createFighterState('player', bpA.loadout, 0, -5.8, 0, false);
+      var botB = createFighterState('enemy', bpB.loadout, 0, 5.8, Math.PI, false);
+      botA.paint = bpA.paint;
+      botB.paint = bpB.paint;
+      activeBout = {
+        isShowMatch: true,
+        showNameA: bpA.ru,
+        showNameB: bpB.ru,
+        arena: arena,
+        opponent: { league: 3, bout: 1, ru: bpB.ru, en: bpB.en, paint: bpB.paint, skill: 0.95, style: bpB.ropePreset || 'hybrid', loadout: bpB.loadout },
+        oppBoard: BrainMod.createDefaultRopeBoard(bpB.ropePreset || 'hybrid'),
+        showBoardA: BrainMod.createDefaultRopeBoard(bpA.ropePreset || 'brawler'),
+        botA: botA,
+        botB: botB,
+        projectiles: [],
+        mines: [],
+        timeSec: 0,
+        finished: false,
+        winner: null,
+        obsA: new Float32Array(16),
+        obsB: new Float32Array(16)
+      };
+      campaign.status = 'hangar';
+      return activeBout;
     }
 
     function trainEvolutionBurst(generationsCount) {
@@ -1224,6 +1306,8 @@
       setPart: setPart,
       applyBlueprint: applyBlueprint,
       startBout: startBout,
+      startQuickDuel: startQuickDuel,
+      startShowMatch: startShowMatch,
       enterHangar: enterHangar,
       enterEndlessColosseum: enterEndlessColosseum,
       step: step,
