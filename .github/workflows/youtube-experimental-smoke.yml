@@ -28,6 +28,10 @@ on:
         description: "Private capture run ID to inspect (digits only)"
         type: string
         default: '46272403293'
+      inspect_step:
+        description: "First of four recorded actions to inspect (1 through 57; 0 disables)"
+        type: string
+        default: '0'
       create_teaser:
         description: "Create a private voiced teaser from the inspected Warzone capture (no upload)"
         type: boolean
@@ -373,18 +377,34 @@ jobs:
           set -euo pipefail
           [[ "$INSPECT_RUN_ID" =~ ^[0-9]{1,20}$ ]] || { echo 'Invalid run ID'; exit 1; }
           gh run download "$INSPECT_RUN_ID" --name "warzone-private-$INSPECT_RUN_ID" --dir "$RUNNER_TEMP/private-capture"
-      - name: Show early build attempt
-        if: ${{ inputs.inspect_run_id == '46314052065' }}
-        run: PYTHONPATH=youtube-bot python youtube-bot/warzone_probe/action_notice.py "$RUNNER_TEMP/private-capture" 13
-      - name: Show selection following build
-        if: ${{ inputs.inspect_run_id == '46314052065' }}
-        run: PYTHONPATH=youtube-bot python youtube-bot/warzone_probe/action_notice.py "$RUNNER_TEMP/private-capture" 14
-      - name: Show repeated selection
-        if: ${{ inputs.inspect_run_id == '46314052065' }}
-        run: PYTHONPATH=youtube-bot python youtube-bot/warzone_probe/action_notice.py "$RUNNER_TEMP/private-capture" 15
-      - name: Show next build attempt
-        if: ${{ inputs.inspect_run_id == '46314052065' }}
-        run: PYTHONPATH=youtube-bot python youtube-bot/warzone_probe/action_notice.py "$RUNNER_TEMP/private-capture" 16
+      - name: Show recorded action 1 of 4
+        if: ${{ inputs.inspect_step != '0' }}
+        env:
+          INSPECT_STEP: ${{ inputs.inspect_step }}
+        run: |
+          [[ "$INSPECT_STEP" =~ ^[1-9][0-9]?$ ]] && (( 10#$INSPECT_STEP <= 57 )) || { echo 'Invalid inspect step'; exit 1; }
+          PYTHONPATH=youtube-bot python youtube-bot/warzone_probe/action_notice.py "$RUNNER_TEMP/private-capture" "$((10#$INSPECT_STEP + 0))"
+      - name: Show recorded action 2 of 4
+        if: ${{ inputs.inspect_step != '0' }}
+        env:
+          INSPECT_STEP: ${{ inputs.inspect_step }}
+        run: |
+          [[ "$INSPECT_STEP" =~ ^[1-9][0-9]?$ ]] && (( 10#$INSPECT_STEP <= 57 )) || { echo 'Invalid inspect step'; exit 1; }
+          PYTHONPATH=youtube-bot python youtube-bot/warzone_probe/action_notice.py "$RUNNER_TEMP/private-capture" "$((10#$INSPECT_STEP + 1))"
+      - name: Show recorded action 3 of 4
+        if: ${{ inputs.inspect_step != '0' }}
+        env:
+          INSPECT_STEP: ${{ inputs.inspect_step }}
+        run: |
+          [[ "$INSPECT_STEP" =~ ^[1-9][0-9]?$ ]] && (( 10#$INSPECT_STEP <= 57 )) || { echo 'Invalid inspect step'; exit 1; }
+          PYTHONPATH=youtube-bot python youtube-bot/warzone_probe/action_notice.py "$RUNNER_TEMP/private-capture" "$((10#$INSPECT_STEP + 2))"
+      - name: Show recorded action 4 of 4
+        if: ${{ inputs.inspect_step != '0' }}
+        env:
+          INSPECT_STEP: ${{ inputs.inspect_step }}
+        run: |
+          [[ "$INSPECT_STEP" =~ ^[1-9][0-9]?$ ]] && (( 10#$INSPECT_STEP <= 57 )) || { echo 'Invalid inspect step'; exit 1; }
+          PYTHONPATH=youtube-bot python youtube-bot/warzone_probe/action_notice.py "$RUNNER_TEMP/private-capture" "$((10#$INSPECT_STEP + 3))"
       - name: Inspect action trace and mission screenshots
         run: |
           PYTHONPATH=youtube-bot python - <<'PYCODE'
