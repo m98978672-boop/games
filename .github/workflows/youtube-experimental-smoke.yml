@@ -420,6 +420,15 @@ jobs:
                       h.update(chunk)
               print(f'::notice::PREVIOUS_ADAPTER {name} sha256={h.hexdigest()} bytes={files[0].stat().st_size}')
           PYCODE
+      - name: Validate and preserve the pre-regression adapter
+        run: python youtube-bot/warzone_probe/restore_previous_adapter.py "$RUNNER_TEMP/old-home-eval" "$RUNNER_TEMP/pre-regression-adapter"
+      - name: Back up the validated pre-regression adapter
+        uses: actions/upload-artifact@v4
+        with:
+          name: pre-regression-home-adapter-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/pre-regression-adapter/
+          if-no-files-found: error
+          retention-days: 90
 
   inspect-existing-warzone:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/arena/5da71980-games' && inputs.inspect_capture && !inputs.create_teaser && !inputs.test_audio
