@@ -181,8 +181,23 @@ class StrategyQwen:
             # not evidence that Build opened or a truck/structure was selected.
             # WAIT stays available if the bar or builder is not visible.
             build_followup = bool(self.history and self.history[-1] == 'BUILD')
+            build_pick_structure = (len(self.history) >= 2 and self.history[-2] == 'BUILD'
+                                    and self.history[-1].startswith('UI_'))
+            build_place_structure = (len(self.history) >= 3 and self.history[-3] == 'BUILD'
+                                     and self.history[-2].startswith('UI_')
+                                     and self.history[-1].startswith('UI_'))
+            build_confirm_placement = (len(self.history) >= 4 and self.history[-4] == 'BUILD'
+                                       and self.history[-3].startswith('UI_')
+                                       and self.history[-2].startswith('UI_')
+                                       and self.history[-1].startswith('HOVER_'))
             if build_followup:
                 options = tuple('UI' + r + c for r in 'EF' for c in 'BCDE') + ('WAIT',)
+            elif build_pick_structure:
+                options = tuple('UI' + r + 'A' for r in 'ABCD') + ('WAIT',)
+            elif build_place_structure:
+                options = tuple('HOVER' + cell for cell in cells) + ('WAIT',)
+            elif build_confirm_placement:
+                options = ('MOVE' + self.history[-1].split('_', 1)[1], 'WAIT')
             with Image.open(io.BytesIO(screenshot)) as view:
                 brightness = ImageStat.Stat(view.convert('L').crop((80, 50, 800, 420)).resize((90, 47))).mean[0]
             dark_warning = ('The map is mostly dark. Select the units and use SPACE to track them; '
@@ -206,6 +221,9 @@ class StrategyQwen:
                       'Inspect the screen and pursue the visible story objective; do not assume a menu click worked. '
                       f'{dark_warning}'
                       + ('The previous input was BUILD. Look at the lower Fast Find bar: if a construction unit icon is visible in its top row, choose its UI cell; otherwise WAIT. Do not assume the panel opened. ' if build_followup else '')
+                      + ('If the construction structure menu is visibly open on the left, choose a structure icon there with UI; otherwise WAIT. Do not assume the previous click selected a truck. ' if build_pick_structure else '')
+                      + ('If a structure was visibly selected, use HOVER on clear ground to inspect its placement silhouette without clicking; otherwise WAIT. Do not assume construction succeeded. ' if build_place_structure else '')
+                      + ('Inspect the hovered placement silhouette. If it is visible and valid, choose MOVE to click this same spot; if it is red or absent, WAIT. Do not assume construction succeeded. ' if build_confirm_placement else '')
                       + (f'A previous attempt ended with a static view; its recent inputs were {self.previous_actions!r}. Explore a different approach; this is not proof any action failed. ' if self.prior_stall else '')
                       + f'Recent actions: {self.history[-6:]!r}; last screen change: {self.frame_feedback!r}; '
                       f'consecutive similar comparisons: {self.stagnant_steps}. '
@@ -235,7 +253,8 @@ class StrategyQwen:
                     subcell = parse_action(self.generator(marked_ui_cell(screenshot, cell), prompt_ui,
                                                           allowed=subcells), subcells)
                     point = ui_subcell_center(cell, subcell)
-                command = {'type': 'click', 'at': point, 'button': 'left'}
+                command = ({'type': 'hover', 'at': point} if intent == 'HOVER'
+                           else {'type': 'click', 'at': point, 'button': 'left'})
             self.last_observation = ''
             self.history.append(action)
             self.menu_actions += 1

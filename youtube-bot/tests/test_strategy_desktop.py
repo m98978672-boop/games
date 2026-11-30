@@ -11,10 +11,12 @@ class StrategyDesktopTests(unittest.TestCase):
     def test_action_whitelist_and_bounds(self):
         self.assertEqual(validate_action({'type':'click','at':[0,599],'button':'right'})['at'],(0,599))
         self.assertEqual(validate_action({'type':'key','key':'select_all'})['key'], 'select_all')
+        self.assertEqual(validate_action({'type':'hover','at':[400,300]}), {'type':'hover','at':(400,300)})
         for key in ('factory', 'research', 'build', 'select_trucks'):
             self.assertEqual(validate_action({'type': 'key', 'key': key})['key'], key)
         for action in ({'type':'click','at':[800,0],'button':'left'},
                        {'type':'click','at':[True,0],'button':'left'},
+                       {'type':'hover','at':[800,0]},
                        {'type':'key','key':'ctrl+alt+t'}, {'type':'wait','command':'rm'},
                        {'type':'drag','start':[0,0],'end':[-1,1]}):
             with self.subTest(action=action), self.assertRaises(ValueError): validate_action(action)
@@ -33,6 +35,8 @@ class StrategyDesktopTests(unittest.TestCase):
             desktop=IsolatedStrategyDesktop(display=':93',window_id=123,game_pid=42,isolation_acknowledged=True)
             desktop.act({'type':'click','at':[400,300],'button':'left'})
             self.assertEqual(run.call_args.args[0],['xdotool','click','1'])
+            desktop.act({'type':'hover','at':[200,100]})
+            self.assertEqual(run.call_args.args[0], ['xdotool','mousemove','--window','123','200','100'])
             from PIL import Image, ImageGrab
             with patch('PIL.ImageGrab.grab', return_value=Image.new('RGB',(800,600))) as grab:
                 self.assertTrue(desktop.screenshot().startswith(b'\x89PNG'))

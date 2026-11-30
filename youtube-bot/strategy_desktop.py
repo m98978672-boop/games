@@ -35,6 +35,8 @@ def validate_action(action: Any) -> dict:
         if action['button'] not in ('left', 'right'):
             raise ValueError('Invalid button')
         return {'type': kind, 'at': point, 'button': action['button']}
+    if kind == 'hover' and set(action) == {'type', 'at'}:
+        return {'type': kind, 'at': _point(action['at'])}
     if kind == 'drag' and set(action) == {'type', 'start', 'end'}:
         return {'type': kind, 'start': _point(action['start']), 'end': _point(action['end'])}
     if kind == 'key' and set(action) == {'type', 'key'} and action['key'] in KEYS:
@@ -84,6 +86,8 @@ class IsolatedStrategyDesktop:
         if action['type'] == 'click':
             self._run('mousemove', '--window', window, *map(str, action['at']))
             self._run('click', '1' if action['button'] == 'left' else '3')
+        elif action['type'] == 'hover':
+            self._run('mousemove', '--window', window, *map(str, action['at']))
         elif action['type'] == 'drag':
             self._run('mousemove', '--window', window, *map(str, action['start']))
             self._run('mousedown', '1')

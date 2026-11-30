@@ -177,6 +177,46 @@ class StrategyQwenTests(unittest.TestCase):
         self.assertEqual(set(offered[0]), {f'UI{r}{c}' for r in 'EF' for c in 'BCDE'} | {'WAIT'})
         self.assertIn('Do not assume the panel opened', prompts[0])
 
+    def test_build_structure_and_placement_remain_vision_choices(self):
+        offered, prompts = [], []
+        def choose(image, prompt, allowed):
+            offered.append(allowed)
+            prompts.append(prompt)
+            return 'WAIT'
+        agent = StrategyQwen(menu_scanner=lambda image: [], generator=choose,
+                             semantic_mission=True, fast_mission=True)
+        agent.campaign_selected = True
+        agent.history = ['BUILD', 'UI_ED']
+        self.assertEqual(agent.choose(screenshot())[0], 'WAIT')
+        self.assertEqual(set(offered[-1]), {'UIAA', 'UIBA', 'UICA', 'UIDA', 'WAIT'})
+        self.assertIn('otherwise WAIT', prompts[-1])
+        agent.history = ['BUILD', 'UI_ED', 'UI_CA']
+        self.assertEqual(agent.choose(screenshot())[0], 'WAIT')
+        self.assertTrue(all(x.startswith('HOVER') or x == 'WAIT' for x in offered[-1]))
+        self.assertIn('Do not assume construction succeeded', prompts[-1])
+        agent.history = ['BUILD', 'UI_ED', 'UI_CA', 'HOVER_BC']
+        self.assertEqual(agent.choose(screenshot())[0], 'WAIT')
+        self.assertEqual(set(offered[-1]), {'MOVEBC', 'WAIT'})
+        self.assertIn('red or absent', prompts[-1])
+
+    def test_build_hover_moves_pointer_without_clicking(self):
+        agent = StrategyQwen(menu_scanner=lambda image: [], generator=lambda image, prompt, allowed: 'HOVERBC',
+                             semantic_mission=True, fast_mission=True)
+        agent.campaign_selected = True
+        agent.history = ['BUILD', 'UI_ED', 'UI_CA']
+        self.assertEqual(agent.choose(screenshot()), ('HOVER_BC', {'type': 'hover', 'at': (400, 150)}))
+
+    def test_build_hover_can_be_confirmed_at_exact_same_cell(self):
+        answers = iter(['HOVERBC', 'MOVEBC'])
+        agent = StrategyQwen(menu_scanner=lambda image: [], generator=lambda image, prompt, allowed: next(answers),
+                             semantic_mission=True, fast_mission=True)
+        agent.campaign_selected = True
+        agent.history = ['BUILD', 'UI_ED', 'UI_CA']
+        hover = agent.choose(screenshot())
+        place = agent.choose(screenshot())
+        self.assertEqual(hover[1], {'type': 'hover', 'at': (400, 150)})
+        self.assertEqual(place[1], {'type': 'click', 'at': (400, 150), 'button': 'left'})
+
     def test_fast_mission_model_can_move_camera(self):
         agent = StrategyQwen(menu_scanner=lambda image: [], observer=lambda image: self.fail('extra inference'),
                              generator=lambda image, prompt, allowed: 'UP', semantic_mission=True, fast_mission=True)
