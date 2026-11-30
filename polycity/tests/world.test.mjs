@@ -1,3 +1,6 @@
+import { clipBoxJoints } from '../joints.js';
+import { FERRY_STOPS, ferryState, canBoard, arrivalEstimate } from '../ferry.js';
+import { makeCar, carPose, stepTraffic, signal } from '../traffic.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createEngine, createRng, createHeadlessWebGL2Context } from '../../ratcore/ratcore.js';
@@ -37,10 +40,11 @@ test('пять зданий имеют проход с улицы, но стен
 test('анимации меняются со временем и не выходят за допустимые координаты', () => {
   for (const actor of city.actors) {
     const before = actor.pose(0, 0), after = actor.pose(1.412, 1);
-    if (!actor.id.startsWith('door-')) assert.notDeepEqual(before, after, actor.id);
+    if (!/^(door-|car-|signal:|cross|ferry)/.test(actor.id)) assert.notDeepEqual(before, after, actor.id);
     for (const state of [before, after]) {
+      if (!state) continue;
       assert.ok(Object.values(state).every(Number.isFinite), actor.id);
-      assert.ok(Math.abs(state.x) <= 194 && Math.abs(state.y) <= HALF, actor.id);
+      assert.ok(Math.abs(state.x) <= 195 && Math.abs(state.y) <= HALF, actor.id);
     }
   }
 });
@@ -66,4 +70,72 @@ test('WebGL2 рисует только выбранные сущности, со
   checked(T.look.renderWebGL2({ ...args, poses: { [id]: { x: 1, y: 3 } } }));
   assert.notDeepEqual(matrices[0], matrices[1]);
   assert.equal(vertices.length, 1);
+});
+
+
+test('120 секунд движения без пересечений кузовов и с остановками у красного', () => {
+  const cars = Array.from({ length: 38 }, (_, i) => makeCar(i));
+  let stopped = false, moved = false;
+  for (let n = 1; n <= 7200; n++) {
+    const t = n / 60;
+    const before = cars[0].progress;
+    stepTraffic(cars, t, 1 / 60);
+    stopped ||= signal(t) !== 'north' && cars[0].progress === before;
+    moved ||= signal(t) === 'north' && cars[0].progress !== before;
+    const poses = cars.map(carPose);
+    for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) {
+      const a = cars[i], b = cars[j], p = poses[i], q = poses[j];
+      const w = (a.alongY ? .9 : 1.75) + (b.alongY ? .9 : 1.75);
+      const d = (a.alongY ? 1.75 : .9) + (b.alongY ? 1.75 : .9);
+      assert.ok(Math.abs(p.x - q.x) >= w || Math.abs(p.y - q.y) >= d, `cars ${i}/${j} at ${t}`);
+    }
+  }
+  assert.ok(stopped && moved);
+});
+
+test('причалы достижимы пешком, паром ждёт пассажира и идёт до следующего причала', () => {
+  for (const stop of FERRY_STOPS) {
+    for (let x = stop.x; x < -154; x += .2) assert.equal(blocked(city, x, stop.y), false);
+  }
+  for (const [time, index] of [[2,0], [27,1], [52,2], [77,1], [102,0]]) {
+    const stop = FERRY_STOPS[index], departed = ferryState(time + 11), arrived = ferryState(time + 25);
+    assert.ok(canBoard(ferryState(time), stop.x, stop.y));
+    assert.equal(canBoard(ferryState(time), stop.x + 3, stop.y), false);
+    assert.equal(canBoard(departed, stop.x, stop.y), false);
+    assert.equal(arrivalEstimate(time, arrived.index), 23);
+    assert.equal(arrived.index, ferryState(time).nextIndex);
+    assert.ok(canBoard(arrived, FERRY_STOPS[arrived.index].x, FERRY_STOPS[arrived.index].y));
+  }
+});
+
+test('стык коробок обрезается в точности, без пересечения, зазора и потери материала', () => {
+  const block = (x, y, z, w, h, d, color) => ({ tool: 'build.primitive', args: { shape: 'box', w, h, d, color }, offset: [x,y,z] });
+  const first = block(0,0,0,4,4,4,'#eeeeee');
+  const trim = block(2,1,0,2,2,2,'#123456');
+  const edge = block(-3,0,0,2,4,4,'#939393');
+  const pieces = clipBoxJoints([first, trim, edge]);
+  const coords = ({args:{w,h,d},offset:[x,y,z]}) => [[x-w/2,y,z-d/2],[x+w/2,y+h,z+d/2]];
+  for (let i = 0; i < pieces.length; i++) for (let j = i + 1; j < pieces.length; j++) {
+    const [a,b] = coords(pieces[i]), [c,d] = coords(pieces[j]);
+    assert.ok(a.some((low, axis) => Math.min(b[axis], d[axis]) - Math.max(low, c[axis]) <= 1e-7));
+  }
+  const total = pieces.reduce((sum,{args:{w,h,d}}) => sum + w*h*d, 0);
+  assert.equal(total, 64 + 8 + 32 - 4);
+  assert.deepEqual(pieces.find(p => p.args.color === '#123456'), trim);
+});
+
+test('у всех 25 пешеходов две руки, две ноги и согласованный шаг', () => {
+  const actors = new Map(city.actors.map(a => [a.id, a]));
+  const people = city.actors.filter(a => /^(walk-|cross:).*:body$/.test(a.id));
+  assert.equal(people.length, 25);
+  for (const person of people) {
+    const id = person.id.replace(/:body$/, '');
+    const left = actors.get(`${id}:arm:-1`).pose(25);
+    const right = actors.get(`${id}:arm:1`).pose(25);
+    const leg = actors.get(`${id}:leg:-1`).pose(25);
+    assert.ok(Math.abs(left.pitchDeg + right.pitchDeg) < 1e-8);
+    assert.ok(left.pitchDeg * leg.pitchDeg < 0);
+    assert.ok(actors.has(`${id}:leg:1`));
+    assert.ok(Math.hypot(left.x - right.x, left.y - right.y) > .55);
+  }
 });

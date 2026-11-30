@@ -1,3 +1,5 @@
+import { FERRY_STOPS, FERRY_X, ferryState, nearStop, canBoard, arrivalEstimate } from './ferry.js';
+import { stepTraffic } from './traffic.js';
 import { SIZE, HALF, SPAWN, createCity, checked, blocked, inside, stepDoors } from './world.js';
 
 const el = id => document.getElementById(id);
@@ -6,12 +8,29 @@ const map = el('minimap'), ctx = map.getContext('2d');
 const player = { ...SPAWN, pitch: 0, bob: 0, stride: 0 };
 const keys = new Set(), visited = new Set(), examined = new Set(), mapEntries = new Map();
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-const background = [0.62, 0.72, 0.71];
+let calmCamera = true;
+try { calmCamera = localStorage.getItem('polycity.calmCamera') !== 'off'; } catch {}
+const steady = () => calmCamera || reduced.matches;
+el('calm-camera').checked = calmCamera;
+el('calm-camera').onchange = e => {
+  calmCamera = e.currentTarget.checked;
+  try { localStorage.setItem('polycity.calmCamera', calmCamera ? 'on' : 'off'); } catch {}
+};
+const daylight = [0.62, 0.72, 0.71], dusk = [0.42, 0.44, 0.55];
+let evening = false, twilight = 0;
+const blend = (a, b, f) => a.map((n, i) => n + (b[i] - n) * f);
+el('light-toggle').onclick = () => {
+  evening = !evening;
+  el('light-toggle').setAttribute('aria-pressed', evening);
+  el('light-toggle').title = evening ? 'Вернуться к дневному свету' : 'Переключить на сумерки';
+};
 const speedKeys = { ArrowUp: 'KeyW', ArrowLeft: 'KeyA', ArrowDown: 'KeyS', ArrowRight: 'KeyD' };
 let T, city, playing = false, raf = 0, toastTimer, drag, dragging = false;
-let last = 0, report = 0, frames = 0, mapTimer = 0, resolution = 1;
+let last = 0, report = 0, frames = 0, mapTimer = 0, resolution = 1, slowReports = 0, fastReports = 0;
+const detailed = new Set();
 let lockTime = 0;
-let audio, stepGain, stepBuffers, stepIndex = 0;
+let audio, stepGain, stepBuffers, stepIndex = 0, hornBuffer, cityAmbience;
+let lastArrival = -1;
 let muted = false;
 function prepareAudio() {
   try {
@@ -28,6 +47,18 @@ function prepareAudio() {
         buffer.copyToChannel(sound.pcm, 0);
         return buffer;
       });
+      const call = checked(T.audio.synthesize({ preset: 'engine', wave: 'sine', freq: 168, duration: .42, decay: 4 }));
+      hornBuffer = audio.createBuffer(1, call.samples, call.sampleRate);
+      hornBuffer.copyToChannel(call.pcm, 0);
+      const water = checked(T.audio.synthesize({ preset: 'step', wave: 'noise', duration: 2, decay: 0, seed: 773 }));
+      const waterLoop = audio.createBuffer(1, water.samples, water.sampleRate);
+      waterLoop.copyToChannel(water.pcm, 0);
+      const ambience = audio.createBufferSource(), filter = audio.createBiquadFilter();
+      filter.type = 'lowpass'; filter.frequency.value = 440;
+      ambience.buffer = waterLoop; ambience.loop = true;
+      cityAmbience = audio.createGain(); cityAmbience.gain.value = 0;
+      ambience.connect(filter).connect(cityAmbience).connect(audio.destination);
+      ambience.start();
     }
     audio.resume().catch(() => {});
   } catch { /* Exploration remains available without audio. */ }
@@ -46,6 +77,7 @@ el('sound-toggle').onclick = () => {
   el('sound-toggle').title = muted ? 'Включить звук' : 'Выключить звук';
   if (!muted && playing) prepareAudio();
 };
+let destination, aboard = false, exitAtDock = false, sceneTime = 0;
 let mapBase, positionLabel = '', currentPlace;
 const clock = GamesEngine.clock({ tickHz: 60 });
 
@@ -93,10 +125,60 @@ const notes = {
   'МУЗЕЙ': 'Двускатная форма: профиль треугольника повторяется вдоль крыши.',
 };
 const nearbyExhibit = () => currentPlace && Math.hypot(currentPlace.x - player.x, currentPlace.y + 5.95 - player.y) < 3.1;
+const SAVE_KEY = 'polycity.progress.v1';
+function saveProgress() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ visited: [...visited], examined: [...examined] })); }
+  catch { /* Storage is optional in private or embedded sessions. */ }
+}
+function updateProgress() {
+  el('progress').textContent = `Открыто ${visited.size} / ${city.interiors.length} зданий`;
+  el('journal').textContent = `Экспонаты: ${examined.size} / ${city.interiors.length}`;
+  for (const [name, item] of mapEntries) item.classList.toggle('visited', visited.has(name));
+}
+function loadProgress() {
+  try {
+    const data = JSON.parse(localStorage.getItem(SAVE_KEY));
+    for (const place of city.interiors) {
+      if (Array.isArray(data?.visited) && data.visited.includes(place.name)) visited.add(place.name);
+      if (Array.isArray(data?.examined) && data.examined.includes(place.name)) examined.add(place.name);
+    }
+  } catch { /* Invalid saves do not block the game. */ }
+  updateProgress();
+}
+el('reset-progress').onclick = () => {
+  if (!city || !confirm('Очистить посещения и коллекцию экспонатов?')) return;
+  visited.clear(); examined.clear(); saveProgress(); updateProgress();
+};
+function takeFerry() {
+  if (!playing || guide.open) return;
+  const ferry = ferryState(sceneTime);
+  if (aboard) {
+    if (ferry.ramp > .8) leaveFerry(ferry);
+    else {
+      exitAtDock = !exitAtDock;
+      notify(exitAtDock ? 'Выход на следующей остановке' : 'Запрос на остановку отменён');
+    }
+    return;
+  }
+  if (!canBoard(ferry, player.x, player.y)) return;
+  aboard = true;
+  exitAtDock = false;
+  player.yaw = Math.PI / 2;
+  player.pitch = 0;
+  notify(`Речной маршрут · далее: ${FERRY_STOPS[ferry.nextIndex].name}`);
+}
+function leaveFerry(ferry) {
+  aboard = false;
+  exitAtDock = false;
+  const stop = FERRY_STOPS[ferry.index];
+  Object.assign(player, { x: stop.x + 1.15, y: stop.y, yaw: Math.PI / 2, pitch: 0, bob: 0 });
+  notify(`Остановка: ${stop.name}`);
+}
+el('ferry-action').onclick = takeFerry;
 function inspect() {
   if (!playing || !nearbyExhibit()) return;
   examined.add(currentPlace.name);
-  el('journal').textContent = `Экспонаты: ${examined.size} / ${city.interiors.length}`;
+  saveProgress(); updateProgress();
   notify(`${notes[currentPlace.kind]}${examined.size === city.interiors.length ? ' Коллекция собрана!' : ''}`);
 }
 el('inspect').onclick = inspect;
@@ -108,8 +190,14 @@ window.addEventListener('keydown', e => {
   if (['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight'].includes(key)) {
     e.preventDefault(); keys.add(key);
   }
-  if (e.code === 'KeyE' && !e.repeat) inspect();
-  if (e.code === 'KeyR' && !e.repeat) Object.assign(player, SPAWN, { pitch: 0, bob: 0, stride: 0 });
+  if (e.code === 'KeyE' && !e.repeat) {
+    if (aboard || canBoard(ferryState(sceneTime), player.x, player.y)) takeFerry();
+    else inspect();
+  }
+  if (e.code === 'KeyR' && !e.repeat) {
+    aboard = exitAtDock = false;
+    Object.assign(player, SPAWN, { pitch: 0, bob: 0, stride: 0 });
+  }
 });
 window.addEventListener('keyup', e => keys.delete(speedKeys[e.code] || e.code));
 window.addEventListener('blur', () => { keys.clear(); dragging = false; });
@@ -145,7 +233,19 @@ for (const b of el('touch').querySelectorAll('button')) {
   b.addEventListener('pointerdown', e => { b.setPointerCapture(e.pointerId); keys.add(b.dataset.key); });
   for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(event, () => keys.delete(b.dataset.key));
 }
-function tick(dt) {
+function tick(dt, t) {
+  sceneTime = t;
+  stepTraffic(city.cars, t, dt);
+  if (aboard) {
+    const ferry = ferryState(t);
+    if (exitAtDock && ferry.ramp > .8) leaveFerry(ferry);
+    else {
+      player.x = FERRY_X + .6;
+      player.y = ferry.y;
+      currentPlace = null;
+      return;
+    }
+  }
   if (!playing || guide.open) return;
   stepDoors(city.doors, player.x, player.y, dt);
   const f = Number(keys.has('KeyW')) - Number(keys.has('KeyS'));
@@ -169,19 +269,28 @@ function tick(dt) {
   currentPlace = city.interiors.find(p => inside(p, player.x, player.y));
   if (currentPlace && !visited.has(currentPlace.name)) {
     visited.add(currentPlace.name);
-    mapEntries.get(currentPlace.name).classList.add('visited');
-    el('progress').textContent = `Открыто ${visited.size} / ${city.interiors.length} зданий`;
+    saveProgress(); updateProgress();
     notify(visited.size === city.interiors.length ? '◆ Все пять зданий исследованы!' : `◆ Открыто: ${currentPlace.name}`);
   }
 }
 const u = x => (x + HALF) * map.width / SIZE;
 const v = y => (HALF - y) * map.height / SIZE;
 function buildMap() {
-  for (const place of city.interiors) {
+  for (const place of [...city.interiors, ...FERRY_STOPS]) {
+    const isDock = FERRY_STOPS.includes(place);
     const item = document.createElement('li');
     const dot = document.createElement('i');
-    dot.style.background = place.color;
-    item.append(dot, place.name);
+    dot.style.background = isDock ? '#8cd2df' : place.color;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.append(dot, place.name);
+    button.setAttribute('aria-pressed', 'false');
+    button.onclick = () => {
+      destination = destination === place ? null : place;
+      for (const [name, entry] of mapEntries) entry.firstElementChild.setAttribute('aria-pressed', name === destination?.name);
+      drawMap();
+    };
+    item.append(button);
     el('map-list').append(item);
     mapEntries.set(place.name, item);
   }
@@ -209,31 +318,76 @@ function drawMap() {
     ctx.strokeStyle = '#152833'; ctx.lineWidth = 2; ctx.stroke();
     ctx.fillStyle = visited.has(p.name) ? '#e5ff9a' : '#ffd28f'; ctx.fill();
   }
-  ctx.save(); ctx.translate(u(player.x), v(player.y)); ctx.rotate(player.yaw);
+  for (const p of city.interiors) {
+    ctx.fillStyle = '#edf6d4'; ctx.fillRect(u(p.x) - 3, v(p.y - 8) - 3, 6, 6);
+  }
+  const ferry = ferryState(sceneTime);
+  if (cityAmbience && audio.state === 'running') {
+    const shore = Math.max(0, Math.min(1, (-player.x - 102) / 51));
+    const wave = .65 + .27 * Math.sin(sceneTime * 1.5);
+    cityAmbience.gain.setTargetAtTime(playing && !muted ? shore * wave * .13 : 0, audio.currentTime, .18);
+    if (ferry.docked && ferry.index !== lastArrival) {
+      lastArrival = ferry.index;
+      const gain = 1 - Math.min(1, Math.hypot(player.x - FERRY_X, player.y - ferry.y) / 45);
+      if (gain > .02 && playing && !muted) {
+        const horn = audio.createBufferSource(), envelope = audio.createGain();
+        horn.buffer = hornBuffer; envelope.gain.value = gain * .19;
+        horn.connect(envelope).connect(audio.destination); horn.start();
+      }
+    }
+  }
+  ctx.strokeStyle = '#79b0b15f'; ctx.lineWidth = 3; ctx.beginPath();
+  ctx.moveTo(u(-156.6), v(-80)); ctx.lineTo(u(-156.6), v(80)); ctx.stroke();
+  ctx.fillStyle = '#8cd2df';
+  for (const stop of FERRY_STOPS) ctx.fillRect(u(stop.x) - 3, v(stop.y) - 4, 8, 8);
+  ctx.fillStyle = '#fcdd96'; ctx.fillRect(u(-157.3), v(ferry.y) - 3, 7, 6);
+  const goalY = destination ? destination.y - (FERRY_STOPS.includes(destination) ? 0 : 8) : 0;
+  if (destination) {
+    ctx.beginPath(); ctx.moveTo(u(player.x), v(player.y)); ctx.lineTo(u(destination.x), v(goalY));
+    ctx.strokeStyle = '#d7f58a'; ctx.lineWidth = 2; ctx.setLineDash([4, 4]); ctx.stroke(); ctx.setLineDash([]);
+  }
+  const dx = destination ? destination.x - player.x : 0, dy = destination ? goalY - player.y : 0;
+  el('waypoint').hidden = !playing || !destination;
+  if (destination) {
+    el('waypoint-arrow').style.transform = `rotate(${Math.atan2(dx, dy) - player.yaw}rad)`;
+    el('waypoint-name').textContent = `${destination.name} · ${Math.round(Math.hypot(dx, dy))} м`;
+  }
+  ctx.save(); ctx.translate(u(Math.max(-157.2, player.x)), v(player.y)); ctx.rotate(player.yaw);
   ctx.beginPath(); ctx.moveTo(0, -15); ctx.lineTo(9, 8); ctx.lineTo(0, 4); ctx.lineTo(-9, 8); ctx.closePath();
   ctx.fillStyle = '#f4ffda'; ctx.strokeStyle = '#17282e'; ctx.lineWidth = 3; ctx.stroke(); ctx.fill(); ctx.restore();
   const coord = n => (n < 0 ? '−' : '+') + String(Math.abs(Math.round(n))).padStart(3, '0');
   el('coords').textContent = `X ${coord(player.x)} / Y ${coord(player.y)}`;
   const nearby = city.interiors.find(p => Math.hypot(p.x - player.x, p.y - 7.5 - player.y) < 5);
   el('inspect').hidden = !playing || !nearbyExhibit();
-  const label = currentPlace?.name ?? (nearby ? `Вход: ${nearby.name}` : null) ?? (Math.abs(player.x) < 7 ? 'Центральный бульвар' : player.x < -131 ? 'Речной парк' : player.y > 34 ? 'Северный квартал' : player.y < -34 ? 'Южный квартал' : 'Центральный район');
+  const stopIndex = nearStop(player.x, player.y);
+  const ferryPanel = el('ferry-panel'), action = el('ferry-action');
+  ferryPanel.hidden = !playing || (!aboard && stopIndex === -1);
+  if (!ferryPanel.hidden) {
+    const message = aboard ? `Далее: ${FERRY_STOPS[ferry.nextIndex].name} · ${ferry.docked ? `отправление через ${ferry.seconds}` : `прибытие через ${ferry.seconds}`} с`
+      : `${FERRY_STOPS[stopIndex].name} · ${ferry.docked && ferry.index === stopIndex ? `отправление через ${ferry.seconds} с` : `прибытие через ${arrivalEstimate(sceneTime, stopIndex)} с`}`;
+    el('ferry-status').textContent = message;
+    action.hidden = !aboard && !canBoard(ferry, player.x, player.y);
+    action.textContent = aboard ? (ferry.ramp > .8 ? 'Выйти · E' : exitAtDock ? 'Отменить выход · E' : 'Выйти на следующей · E') : 'Сесть на паром · E';
+  }
+  const label = (aboard ? 'На борту парома' : null) ?? currentPlace?.name ?? (nearby ? `Вход: ${nearby.name}` : null) ?? (Math.abs(player.x) < 7 ? 'Центральный бульвар' : player.x < -131 ? 'Речной парк' : player.y > 34 ? 'Северный квартал' : player.y < -34 ? 'Южный квартал' : 'Центральный район');
   if (label !== positionLabel) el('location').textContent = positionLabel = label;
 }
 function render(now) {
   const dt = last ? (now - last) / 1000 : 0;
   last = now;
-  clock.advance(dt, tick);
+  clock.advance(dt, (step, n) => tick(step, n * step));
   const t = clock.simTimeSec;
+  twilight += ((evening ? 1 : 0) - twilight) * (reduced.matches ? 1 : Math.min(1, dt * 1.7));
   const width = Math.max(1, Math.round(canvas.clientWidth * Math.min(1.25, devicePixelRatio) * resolution));
   const height = Math.max(1, Math.round(canvas.clientHeight * Math.min(1.25, devicePixelRatio) * resolution));
   if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
   let cam;
   if (playing) {
-    const { x, y, yaw, pitch, bob } = player, h = 2.9 + (reduced.matches ? 0 : bob);
+    const { x, y, yaw, pitch, bob } = player, h = (aboard ? 3.18 : 2.9) + (steady() ? 0 : aboard ? .035 * Math.sin(t * 3) : bob);
     cam = { x, y, h, targetX: x + Math.sin(yaw) * Math.cos(pitch) * 10,
-      targetY: y + Math.cos(yaw) * Math.cos(pitch) * 10, targetH: h + Math.sin(pitch) * 10, fovDeg: 65 };
+      targetY: y + Math.cos(yaw) * Math.cos(pitch) * 10, targetH: h + Math.sin(pitch) * 10, fovDeg: 62 };
   } else {
-    const drift = reduced.matches ? 0 : Math.sin(t * .085);
+    const drift = steady() ? 0 : Math.sin(t * .085);
     cam = { x: 61 + 5 * drift, y: -87 + 3 * drift, h: 52, targetX: width / height < 1 ? 14 : -22,
       targetY: 30, targetH: 8, fovDeg: 53 };
   }
@@ -254,25 +408,30 @@ function render(now) {
   for (const c of city.chunks) {
     if (!visible(c.x, c.y, 24)) continue;
     ids.push(c.base);
-    const shape = Math.hypot(c.x - cam.x, c.y - cam.y) < (playing ? 89 : 128) ? c.near : c.far;
+    const distance = Math.hypot(c.x - cam.x, c.y - cam.y), cutoff = playing ? 85 : 120;
+    if (distance < cutoff - 8) detailed.add(c.near);
+    else if (distance > cutoff + 8) detailed.delete(c.near);
+    const shape = detailed.has(c.near) ? c.near : c.far;
     if (shape) ids.push(shape);
   }
   const pulse = checked(T.anim.sampleClip({ id: 'beacon-hover', timeSec: t })).value;
   for (const actor of city.actors) {
     const p = actor.pose(t, pulse);
-    if (!visible(p.x, p.y, actor.id.startsWith('cloud') ? 24 : 5)) continue;
+    if (!p || !visible(p.x, p.y, actor.id.startsWith('cloud') ? 24 : 5)) continue;
     if (actor.id.startsWith('leg') && Math.hypot(p.x - cam.x, p.y - cam.y) > 48) continue;
     ids.push(actor.id); poses[actor.id] = p;
   }
-  checked(T.look.renderWebGL2({ ids, poses, width, height, bgRgb: background, fog: playing ? [53, 130] : [88, 220], twoSided: true }));
+  checked(T.look.renderWebGL2({ ids, poses, width, height, bgRgb: blend(daylight, dusk, twilight), sunDir: blend([.45,.78,.38], [-.65,.43,.55], twilight), lightTint: blend([1,1,1], [.72,.62,.72], twilight), fog: playing ? [53, 130] : [88, 220], twoSided: true }));
   if (now - mapTimer > 100) { drawMap(); mapTimer = now; }
   frames++;
   if (now - report > 1100) {
     if (report) {
       const fps = Math.round(frames * 1000 / (now - report));
       el('fps').textContent = fps;
-      if (fps < 44) resolution = Math.max(.59, resolution - .08);
-      else if (fps > 57) resolution = Math.min(1, resolution + .035);
+      slowReports = fps < 43 ? slowReports + 1 : 0;
+      fastReports = fps > 57 ? fastReports + 1 : 0;
+      if (slowReports >= 2) { resolution = Math.max(.66, resolution - .07); slowReports = 0; }
+      if (fastReports >= 4) { resolution = Math.min(1, resolution + .04); fastReports = 0; }
     }
     frames = 0; report = now;
   }
@@ -289,7 +448,7 @@ function fail(error) {
 }
 function frame(now) { try { render(now); } catch (error) { fail(error); } }
 function initRenderer() {
-  const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
+  const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
   if (!gl) throw new Error('WebGL 2 unavailable');
   checked(T.look.setBackend({ backend: 'webgl2', gl, uploadAndDrop: false }));
   checked(T.look.shaderPrewarm({ all: true }));
@@ -303,7 +462,7 @@ GamesEngine.create({ seed: 7742, modules: ['anim', 'audio'], heightField: { widt
   T = engine.tools;
   initRenderer();
   city = createCity(T, GamesEngine.rng(7742).next);
-  buildMap(); drawMap();
+  buildMap(); loadProgress(); drawMap();
   start.disabled = false;
   start.innerHTML = 'Войти в город <span aria-hidden="true">↗</span>';
   raf = requestAnimationFrame(frame);
