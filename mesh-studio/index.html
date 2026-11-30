@@ -24,6 +24,7 @@
       <span class="chip" id="stat-meshes">0 моделей</span>
       <span class="chip" id="stat-tris">0 треугольников</span>
       <span class="chip" id="stat-scene-tris">0 в сцене</span>
+      <span class="chip" id="stat-quality" title="Дефекты меша: дырки, неманифолдные рёбра, вырожденные треугольники и UV, нормали, T-стыки">чёткость: —</span>
     </div>
   </header>
 
@@ -33,6 +34,15 @@
       <section class="block">
         <h2>Форма</h2>
         <div class="grid-shapes" id="primitive-list" role="group" aria-label="Добавить примитив"></div>
+      </section>
+
+      <section class="block">
+        <h2>Самосборка</h2>
+        <p class="hint">Нет нужной формы в списке? Напиши название — движок построит её сам.</p>
+        <div class="row">
+          <input class="field" id="auto-name" type="text" placeholder="стол, колесо, бочка, робот…" aria-label="Название модели для самосборки" />
+          <button class="btn" type="button" id="btn-auto">Собрать</button>
+        </div>
       </section>
 
       <section class="block">

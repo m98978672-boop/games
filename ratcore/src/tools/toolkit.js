@@ -23,8 +23,11 @@ import {
   buildExtrudeGeometry,
   buildLatheGeometry,
   buildVoxelsGreedyGeometry,
+  buildAutoGeometry,
   combineGeometries,
   validateMeshBuffers,
+  meshDefects,
+  signedVolume,
 } from '../assets/mesh-builder.js';
 import { Software3DRenderer } from '../render/software-3d.js';
 import { packRGBA } from '../assets/raster.js';
@@ -262,8 +265,36 @@ export function createRatCoreEngine(config = {}) {
   const coreImpl = {
     build: {
       primitive: wrapTool('build.primitive', (args, ctx) => {
-        const geom = buildPrimitiveGeometry(args);
-        return mintValidatedMesh(geom, { tool: 'build.primitive', recipe: { op: 'build.primitive', args }, agentId: ctx.agentId, traceId: ctx.traceId }, { dryRun: ctx.dryRun });
+        // Неизвестный вид — не повод отказывать: движок собирает форму сам по
+        // имени/габаритам (RC-202 → самосборка), а в provenance видно, что
+        // это была автосборка.
+        let geom;
+        let auto = null;
+        try {
+          geom = buildPrimitiveGeometry(args);
+        } catch (err) {
+          if (!err || err.code !== 'RC-202') throw err;
+          geom = buildAutoGeometry({
+            name: String(args.kind ?? args.shape ?? ''),
+            seed: args.seed ?? null,
+            resolution: args.segments ?? 16,
+            color: args.color,
+            smooth: args.smooth !== false,
+          });
+          auto = { source: geom.synthesis.source, family: geom.synthesis.family, seed: geom.synthesis.seed, parts: geom.synthesis.parts };
+        }
+        return mintValidatedMesh(geom, { tool: 'build.primitive', recipe: { op: 'build.primitive', args }, auto, agentId: ctx.agentId, traceId: ctx.traceId }, { dryRun: ctx.dryRun });
+      }),
+
+      // Самосборка по имени: «стол», «колесо», «бочка» или любое своё слово.
+      auto: wrapTool('build.auto', (args, ctx) => {
+        const geom = buildAutoGeometry(args || {});
+        return mintValidatedMesh(geom, {
+          tool: 'build.auto',
+          recipe: { op: 'build.auto', args },
+          auto: { source: geom.synthesis.source, family: geom.synthesis.family, seed: geom.synthesis.seed, parts: geom.synthesis.parts },
+          agentId: ctx.agentId, traceId: ctx.traceId,
+        }, { dryRun: ctx.dryRun });
       }),
 
       extrude: wrapTool('build.extrude', (args, ctx) => {
@@ -305,7 +336,18 @@ export function createRatCoreEngine(config = {}) {
         if (!ops.length) throw new RatCoreError('RC-103', 'Рецепт должен содержать непустой массив ops', 'Укажи ops: [{ tool: "build.primitive", args: {...} }].');
         const builtParts = [];
         for (const step of ops) {
-          if (step.tool === 'build.primitive') builtParts.push({ ...buildPrimitiveGeometry(step.args), offset: step.offset || [0, step.args?.y || 0, 0] });
+          if (step.tool === 'build.primitive') {
+            let part;
+            try {
+              part = buildPrimitiveGeometry(step.args);
+            } catch (err) {
+              if (!err || err.code !== 'RC-202') throw err;
+              // Детали нет в списке примитивов — собираем её сами из имени.
+              part = buildAutoGeometry({ name: String(step.args?.kind ?? step.args?.shape ?? ''), seed: step.args?.seed ?? null, color: step.args?.color });
+            }
+            builtParts.push({ ...part, offset: step.offset || [0, step.args?.y || 0, 0] });
+          }
+          else if (step.tool === 'build.auto') builtParts.push({ ...buildAutoGeometry(step.args || {}), offset: step.offset || [0, 0, 0] });
           else if (step.tool === 'build.indexed') builtParts.push({ ...buildIndexedGeometry(step.args), offset: step.offset || [0, 0, 0] });
           else if (step.tool === 'build.extrude') builtParts.push({ ...buildExtrudeGeometry(step.args), offset: step.offset || [0, 0, 0] });
           else if (step.tool === 'build.lathe') builtParts.push({ ...buildLatheGeometry(step.args), offset: step.offset || [0, 0, 0] });
@@ -1532,6 +1574,15 @@ export function createRatCoreEngine(config = {}) {
     }),
     getWorldGraph: () => graph,
     getHeightField: () => heightField,
+    // Метрика качества меша наружу: тесты, редактор и бейдж «чёткости».
+    meshDefects: (handle) => {
+      const entry = vault.readSealedMesh(handle, 'meshDefects');
+      return meshDefects(entry.buffers);
+    },
+    signedVolume: (handle) => {
+      const entry = vault.readSealedMesh(handle, 'meshDefects');
+      return signedVolume(entry.buffers);
+    },
     _verifySealedMesh: (handle) => vault.isSealedMesh(handle),
     _verifySealedTexture: (handle) => vault.isSealedTexture(handle),
     _attemptSecondMint: () => vault.claimMintAuthority('attacker'),

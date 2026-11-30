@@ -95,7 +95,8 @@ function makeEl(tag = 'div', id = '') {
 
 // Поля, кнопки и контейнеры, которые ищет studio.js.
 const ids = [
-  'stat-meshes', 'stat-tris', 'stat-scene-tris', 'primitive-list',
+  'stat-meshes', 'stat-tris', 'stat-scene-tris', 'stat-quality', 'primitive-list',
+  'auto-name', 'btn-auto',
   'lathe-profile', 'lathe-segments', 'btn-lathe', 'extrude-shape',
   'extrude-depth', 'btn-extrude', 'layer-expr', 'layer-voxel', 'btn-layer',
   'color-row', 'color-custom', 'view', 'viewport-hint', 'viewport-error',
@@ -113,6 +114,7 @@ elements.get('extrude-depth').value = '1';
 elements.get('layer-expr').value = '(0;0)h3(1,0;0,1)';
 elements.get('layer-voxel').value = '0.25';
 elements.get('color-custom').value = '#8fb8d8';
+elements.get('auto-name').value = 'стол';
 
 const body = makeEl('body');
 const viewParent = makeEl('div');
@@ -209,6 +211,18 @@ console.log('Кнопки создают модели');
   await new Promise((r) => setTimeout(r, 10));
   check('воксельный слой добавился', sceneList.children.length === before + 4,
     String(sceneList.children.length));
+
+  // Самосборка: формы «стол» в списке нет — движок строит её сам.
+  elements.get('auto-name').value = 'стол';
+  elements.get('btn-auto').click();
+  await new Promise((r) => setTimeout(r, 10));
+  check('самосборка по имени добавила модель', sceneList.children.length === before + 5,
+    `${before + 4} → ${sceneList.children.length}`);
+
+  // Бейдж чёткости: все модели построены движком, значит дефектов быть не должно.
+  const badge = elements.get('stat-quality');
+  check('бейдж чёткости заполнен', /чёткость/.test(badge.innerHTML), badge.innerHTML);
+  check('новые меши без дефектов', /идеально/.test(badge.innerHTML), badge.innerHTML);
 }
 
 console.log('Отмена и удаление');
