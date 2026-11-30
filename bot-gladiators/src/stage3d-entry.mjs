@@ -363,29 +363,28 @@ function buildRobot3D(loadout, paintHex = '#0ea5e9', isBoss = false) {
 }
 
 export function createBattleStage3D(canvas) {
-  if (!canvas || typeof window === 'undefined' || typeof canvas.getContext !== 'function') {
-    return createHeadlessStage();
-  }
-  const probeGl = canvas.getContext('webgl2') || canvas.getContext('webgl');
-  if (!probeGl || typeof probeGl.getShaderPrecisionFormat !== 'function' || typeof probeGl.getParameter !== 'function') {
-    return createHeadlessStage();
-  }
-  const verStr = probeGl.getParameter(probeGl.VERSION);
-  if (typeof verStr !== 'string') {
+  if (
+    !canvas ||
+    typeof window === 'undefined' ||
+    typeof window.WebGL2RenderingContext === 'undefined' ||
+    typeof canvas.getContext !== 'function'
+  ) {
     return createHeadlessStage();
   }
 
   let renderer = null;
   try {
+    if (typeof window === 'undefined' || typeof window.WebGL2RenderingContext === 'undefined') {
+      return createHeadlessStage(canvas);
+    }
     renderer = new THREE.WebGLRenderer({
       canvas,
-      context: probeGl,
       antialias: (window.devicePixelRatio || 1) < 2,
       powerPreference: 'high-performance',
       alpha: false
     });
   } catch (e) {
-    return createHeadlessStage();
+    return createHeadlessStage(canvas);
   }
 
   const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -563,6 +562,7 @@ export function createBattleStage3D(canvas) {
   // ==================== 3D БОЙЦЫ, СНАРЯДЫ, ЛУЧИ И РАЗЛЕТАЮЩИЕСЯ ОСКОЛКИ ====================
   let botRigA = null;
   let botRigB = null;
+  const extraRigs = [null, null];
 
   const fxGroup = new THREE.Group();
   scene.add(fxGroup);
@@ -726,7 +726,7 @@ export function createBattleStage3D(canvas) {
     }
 
     // 4. Навесная броня исчезает в 3D, когда её сбили!
-    rig.armorGroup.visible = !botState.armorBroken;
+    rig.armorGroup.visible = botState.armorIntact !== false && !botState.armorBroken;
 
     // 5. Энергетический купол (пульсирует пока есть щит!)
     if (botState.loadout.armor === 'dome_shield' && botState.shield > 1) {
@@ -751,27 +751,46 @@ export function createBattleStage3D(canvas) {
 
   function pushEvents(events, bout) {
     if (!events) return;
-    for (const h of (events.hits || [])) {
-      const isArmor = h.kind === 'armor_break';
-      const col = h.kind === 'emp' ? '#c084fc' : (h.kind === 'arena_saw' || isArmor ? '#fb923c' : '#fde047');
-      spawnSparks3D(h.x, 0.72, h.z, col, isArmor ? 22 : 10, isArmor);
-      if (h.kind === 'hammer' || h.kind === 'flipper' || h.kind === 'mine' || h.kind === 'emp') {
-        spawnShockwave3D(h.x, h.z, col, h.kind === 'emp' ? 5.2 : 3.4);
-        camState.shake = Math.min(0.45, camState.shake + 0.22);
+    // 1. Искры от попаданий, пил, мин и выстрелов (из arena-sim.js events.sparks)
+    for (const sp of (events.sparks || [])) {
+      spawnSparks3D(sp.x, 0.72, sp.z, sp.color || '#fde047', sp.count || 12, false);
+      if ((sp.count || 0) >= 14) {
+        spawnShockwave3D(sp.x, sp.z, sp.color || '#fde047', 3.6);
+        camState.shake = Math.min(0.45, camState.shake + 0.16);
       }
-      if (bout) {
-        if (h.kind === 'flipper' || h.kind === 'hammer') {
-          const dA = Math.hypot(bout.botA.x - h.x, bout.botA.z - h.z);
-          const dB = Math.hypot(bout.botB.x - h.x, bout.botB.z - h.z);
-          if (dA < dB && botRigB) botRigB.swingTimer = 1.0;
-          else if (botRigA) botRigA.swingTimer = 1.0;
+    }
+    // 2. Разлёт кусков сбитой навесной брони!
+    for (const db of (events.debris || [])) {
+      spawnSparks3D(db.x, 0.85, db.z, '#fb923c', 20, true);
+      spawnShockwave3D(db.x, db.z, '#fbbf24', 4.2);
+      camState.shake = Math.min(0.5, camState.shake + 0.28);
+    }
+    // 3. Звуковые/боевые триггеры: взмах молота/подъёмника, взрыв в лаве и ЭМИ-кольцо!
+    for (const sfx of (events.sfx || [])) {
+      if (sfx === 'explosion') {
+        camState.shake = Math.min(0.55, camState.shake + 0.34);
+      }
+      if (bout && (sfx === 'flipper' || sfx === 'hammer')) {
+        if (botRigA && bout.botA.loadout.melee === sfx && bout.botA.meleeCd > 0.25) botRigA.swingTimer = 1.0;
+        if (botRigB && bout.botB.loadout.melee === sfx && bout.botB.meleeCd > 0.25) botRigB.swingTimer = 1.0;
+        for (let k = 0; k < extraRigs.length; k++) {
+          const ex = bout.extraBots && bout.extraBots[k];
+          if (extraRigs[k] && ex && ex.loadout.melee === sfx && ex.meleeCd > 0.25) extraRigs[k].swingTimer = 1.0;
         }
       }
     }
+    // 4. Всплывающие события (ЭМИ, сброс в пропасть) -> 3D ударная волна!
+    for (const pop of (events.pops || [])) {
+      if (pop.text && (pop.text.indexOf('ЭМИ') !== -1 || pop.text.indexOf('ПРОПАСТЬ') !== -1 || pop.text.indexOf('ЛАВУ') !== -1 || pop.text.indexOf('ФОРСАЖ') !== -1)) {
+        spawnShockwave3D(pop.x, pop.z, pop.color || '#38bdf8', 5.2);
+        spawnSparks3D(pop.x, 0.6, pop.z, pop.color || '#fb923c', 18, false);
+      }
+    }
+    // 5. 3D-лучи рельсотрона, трос гарпуна и ЭМИ-разряд + отдача турели!
     for (const b of (events.beams || [])) {
       spawnBeam3D(b.x1, b.z1, b.x2, b.z2, b.color || '#38bdf8', b.ttl || 0.22);
-      if (bout && botRigA && Math.hypot(b.x1 - bout.botA.x, b.z1 - bout.botA.z) < 1.5) botRigA.recoilTimer = 1.0;
-      if (bout && botRigB && Math.hypot(b.x1 - bout.botB.x, b.z1 - bout.botB.z) < 1.5) botRigB.recoilTimer = 1.0;
+      if (bout && botRigA && Math.hypot(b.x1 - bout.botA.x, b.z1 - bout.botA.z) < 1.6) botRigA.recoilTimer = 1.0;
+      if (bout && botRigB && Math.hypot(b.x1 - bout.botB.x, b.z1 - bout.botB.z) < 1.6) botRigB.recoilTimer = 1.0;
     }
   }
 
@@ -883,6 +902,18 @@ export function createBattleStage3D(canvas) {
       botRigA = updateFighterRig(botRigA, bout.botA, bout.botB, dt, paintA, false);
       botRigB = updateFighterRig(botRigB, bout.botB, bout.botA, dt, paintB, Boolean(bout.opponent && bout.opponent.isBoss));
       if (botRigB) botRigB.root.visible = true;
+
+      // Доп. 3D-бойцы в режиме «Королевская свалка 4 ботов»!
+      const exList = bout.extraBots || [];
+      for (let ei = 0; ei < extraRigs.length; ei++) {
+        if (ei < exList.length && exList[ei]) {
+          const eb = exList[ei];
+          extraRigs[ei] = updateFighterRig(extraRigs[ei], eb, bout.botA, dt, eb.paint || '#eab308', false);
+          extraRigs[ei].root.visible = true;
+        } else if (extraRigs[ei]) {
+          extraRigs[ei].root.visible = false;
+        }
+      }
       syncProjectilesAndMines(bout);
 
       // Умная ТВ-камера: всегда держит ОБОИХ роботов крупно в кадре!
@@ -938,6 +969,9 @@ export function createBattleStage3D(canvas) {
       };
       botRigA = updateFighterRig(botRigA, previewState, null, dt, campaign.paint || '#0ea5e9', false);
       if (botRigB) botRigB.root.visible = false;
+      for (let ei = 0; ei < extraRigs.length; ei++) {
+        if (extraRigs[ei]) extraRigs[ei].root.visible = false;
+      }
       syncProjectilesAndMines(null);
 
       if (!camState.dragging) camState.userYawOffset += dt * 0.45;
@@ -982,6 +1016,17 @@ export function createBattleStage3D(canvas) {
     return null;
   }
 
+  const projVec = new THREE.Vector3();
+  function projectWorldToScreen(wx, wy, wz, viewW, viewH) {
+    projVec.set(wx, wy, wz);
+    projVec.project(camera);
+    if (projVec.z > 1) return null;
+    return {
+      x: (projVec.x * 0.5 + 0.5) * viewW,
+      y: (-projVec.y * 0.5 + 0.5) * viewH
+    };
+  }
+
   function cycleCameraMode() {
     const order = ['broadcast', 'chase', 'top'];
     camState.mode = order[(order.indexOf(camState.mode) + 1) % order.length];
@@ -999,20 +1044,94 @@ export function createBattleStage3D(canvas) {
     renderFrame,
     pushEvents,
     screenToArenaGround,
+    projectWorldToScreen,
     cycleCameraMode,
     focusShowcase,
     getCameraMode: () => camState.mode
   };
 }
 
-function createHeadlessStage() {
+function createHeadlessStage(canvas) {
   let mode = 'broadcast';
+  let swW = 960;
+  let swH = 540;
+  let camYaw = 0.35;
+
+  function swProject(wx, wy, wz, w, h) {
+    const cy = Math.cos(camYaw), sy = Math.sin(camYaw);
+    const rx = wx * cy - wz * sy;
+    const rz = wx * sy + wz * cy + 21;
+    if (rz < 1.5) return null;
+    const fov = Math.min(w, h) * 0.92;
+    return {
+      x: w * 0.5 + (rx / rz) * fov,
+      y: h * 0.56 - ((wy - 5.5 + rz * 0.24) / rz) * fov,
+      scale: fov / rz
+    };
+  }
+
+  function renderSoftwareFrame(game, dt) {
+    if (!canvas || typeof canvas.getContext !== 'function') return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx || typeof ctx.fillRect !== 'function') return;
+    const w = canvas.width || swW;
+    const h = canvas.height || swH;
+    camYaw += (dt || 0.016) * 0.14;
+
+    ctx.fillStyle = '#070d19';
+    ctx.fillRect(0, 0, w, h);
+
+    const bout = game && game.getActiveBout ? game.getActiveBout() : null;
+    const r = (bout && bout.arena && bout.arena.radius) || 12;
+
+    // Лавовое кольцо и 3D-проекция круглой арены
+    ctx.beginPath();
+    for (let i = 0; i <= 40; i++) {
+      const a = (i / 40) * Math.PI * 2;
+      const p = swProject(Math.cos(a) * r, 0, Math.sin(a) * r, w, h);
+      if (!p) continue;
+      if (i === 0) ctx.moveTo(p.x, p.y);
+      else ctx.lineTo(p.x, p.y);
+    }
+    ctx.fillStyle = '#1e293b';
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#f97316';
+    ctx.stroke();
+
+    const bots = bout
+      ? [bout.botA, bout.botB].concat(bout.extraBots || [])
+      : [{ x: 0, z: 0, yaw: camYaw, hp: 100, maxHp: 100, paint: (game && game.campaign && game.campaign.paint) || '#0ea5e9' }];
+
+    for (const b of bots) {
+      if (!b) continue;
+      const p = swProject(b.x, b.fellOut ? -2.2 : 0.7, b.z, w, h);
+      if (!p) continue;
+      const rad = Math.max(12, p.scale * 0.95);
+      ctx.fillStyle = b.paint || '#0ea5e9';
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#f8fafc';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+  }
+
   return {
     isWebGL: false,
-    resize() {},
-    renderFrame() {},
+    resize(w, h) {
+      swW = Math.max(320, Math.floor(w || 960));
+      swH = Math.max(220, Math.floor(h || 540));
+      if (canvas) { canvas.width = swW; canvas.height = swH; }
+    },
+    renderFrame: renderSoftwareFrame,
     pushEvents() {},
     screenToArenaGround() { return { x: 0, z: 5 }; },
+    projectWorldToScreen(wx, wy, wz, w, h) {
+      const p = swProject(wx, wy, wz, w || swW, h || swH);
+      return p ? { x: p.x, y: p.y } : null;
+    },
     cycleCameraMode() {
       const order = ['broadcast', 'chase', 'top'];
       mode = order[(order.indexOf(mode) + 1) % order.length];

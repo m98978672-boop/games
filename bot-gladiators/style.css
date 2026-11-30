@@ -49,6 +49,17 @@ input, select, textarea {
   cursor: grabbing;
 }
 
+/* Прозрачный 2D-слой плавающих полосок жизней и урона прямо над 3D-роботами */
+#hud2d {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  z-index: 8;
+}
+
 /* Верхняя панель поверх 3D */
 .bg-topbar {
   position: absolute;
@@ -59,9 +70,9 @@ input, select, textarea {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 10px 14px;
-  background: linear-gradient(180deg, rgba(7, 13, 25, 0.90) 0%, rgba(7, 13, 25, 0.45) 75%, rgba(7, 13, 25, 0) 100%);
+  gap: 8px;
+  padding: 9px 14px;
+  background: linear-gradient(180deg, rgba(7, 13, 25, 0.90) 0%, rgba(7, 13, 25, 0.42) 76%, rgba(7, 13, 25, 0) 100%);
   pointer-events: none;
   flex-wrap: wrap;
 }
@@ -73,29 +84,30 @@ input, select, textarea {
 .bg-brand {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
 }
 
 .bg-logo {
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   border-radius: 10px;
   background: linear-gradient(135deg, #f59e0b, #ef4444);
   display: grid;
   place-items: center;
-  font-size: 19px;
+  font-size: 18px;
   box-shadow: 0 4px 16px rgba(245, 158, 11, 0.4);
+  flex-shrink: 0;
 }
 
 .bg-title {
-  font-size: 16px;
+  font-size: 15.5px;
   font-weight: 900;
   letter-spacing: 0.04em;
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
 }
 
 .bg-sub {
-  font-size: 12px;
+  font-size: 11.5px;
   color: #fde047;
   font-weight: 600;
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
@@ -113,8 +125,8 @@ input, select, textarea {
   backdrop-filter: blur(8px);
   border: 1px solid rgba(148, 163, 184, 0.28);
   border-radius: 999px;
-  padding: 5px 12px;
-  font-size: 12.5px;
+  padding: 5px 11px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -137,7 +149,7 @@ input, select, textarea {
   backdrop-filter: blur(8px);
   color: #f8fafc;
   border-radius: 10px;
-  padding: 7px 12px;
+  padding: 7px 11px;
   font-size: 12.5px;
   font-weight: 700;
   cursor: pointer;
@@ -145,7 +157,7 @@ input, select, textarea {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 5px;
   transition: transform 0.08s ease, border-color 0.15s ease, background 0.15s ease;
 }
 
@@ -159,8 +171,8 @@ input, select, textarea {
 }
 
 .bg-btn.big {
-  padding: 10px 14px;
-  font-size: 13px;
+  padding: 9px 13px;
+  font-size: 12.5px;
   border-radius: 12px;
 }
 
@@ -179,14 +191,19 @@ input, select, textarea {
   border-color: #d8b4fe;
 }
 
+.bg-btn.accent-fire {
+  background: linear-gradient(135deg, #c2410c, #dc2626);
+  border-color: #fdba74;
+}
+
 .bg-fight-cta {
   appearance: none;
   border: 2px solid #fef08a;
   background: linear-gradient(135deg, #f59e0b 0%, #ea580c 55%, #dc2626 100%);
   color: #ffffff;
   border-radius: 14px;
-  padding: 11px 26px;
-  font-size: 16px;
+  padding: 10px 24px;
+  font-size: 15.5px;
   font-weight: 900;
   letter-spacing: 0.04em;
   cursor: pointer;
@@ -202,14 +219,14 @@ input, select, textarea {
 /* Боевой HUD ХП */
 .bg-combat-hud {
   position: absolute;
-  top: 62px;
+  top: 56px;
   left: 50%;
   transform: translateX(-50%);
   width: min(860px, 95vw);
   z-index: 14;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
-  gap: 12px;
+  gap: 10px;
   align-items: center;
   pointer-events: none;
 }
@@ -219,7 +236,7 @@ input, select, textarea {
   backdrop-filter: blur(8px);
   border: 1px solid rgba(56, 189, 248, 0.42);
   border-radius: 14px;
-  padding: 9px 13px;
+  padding: 8px 12px;
 }
 
 .bg-hp-box.enemy {
@@ -229,12 +246,12 @@ input, select, textarea {
 .bg-hp-row {
   display: flex;
   justify-content: space-between;
-  font-size: 13.5px;
-  margin-bottom: 5px;
+  font-size: 13px;
+  margin-bottom: 4px;
 }
 
 .bg-bar {
-  height: 11px;
+  height: 10px;
   background: rgba(30, 41, 59, 0.9);
   border-radius: 999px;
   overflow: hidden;
@@ -255,9 +272,12 @@ input, select, textarea {
 .bg-bar-fill.cyan { background: linear-gradient(90deg, #06b6d4, #67e8f9); }
 
 .bg-rule-tag {
-  font-size: 11.5px;
+  font-size: 11px;
   color: #fde047;
   font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .bg-rule-tag.right {
@@ -269,13 +289,13 @@ input, select, textarea {
   background: rgba(10, 17, 32, 0.9);
   border: 1px solid rgba(250, 204, 21, 0.45);
   border-radius: 14px;
-  padding: 6px 12px;
+  padding: 5px 10px;
   text-align: center;
   pointer-events: auto;
 }
 
 .bg-timer {
-  font-size: 20px;
+  font-size: 19px;
   font-weight: 900;
   color: #fde047;
 }
@@ -283,36 +303,37 @@ input, select, textarea {
 .bg-vs-btns {
   display: flex;
   gap: 5px;
-  margin-top: 4px;
+  margin-top: 3px;
 }
 
 .bg-manual-hint {
   position: absolute;
-  bottom: 18px;
+  bottom: 16px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 14;
   background: rgba(10, 17, 32, 0.88);
   border: 1px solid rgba(56, 189, 248, 0.45);
   border-radius: 999px;
-  padding: 8px 18px;
-  font-size: 13px;
+  padding: 7px 16px;
+  font-size: 12.5px;
   pointer-events: none;
+  white-space: nowrap;
 }
 
 /* Нижний пульт готовых 3D-ботов */
 .bg-dock {
   position: absolute;
   left: 50%;
-  bottom: 12px;
+  bottom: 10px;
   transform: translateX(-50%);
-  width: min(1180px, 96vw);
+  width: min(1220px, 96vw);
   z-index: 15;
   background: rgba(9, 15, 29, 0.86);
   backdrop-filter: blur(12px);
   border: 1px solid rgba(148, 163, 184, 0.30);
   border-radius: 18px;
-  padding: 11px 14px;
+  padding: 10px 14px;
   box-shadow: 0 12px 42px rgba(0, 0, 0, 0.65);
 }
 
@@ -321,14 +342,24 @@ input, select, textarea {
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  margin-bottom: 8px;
+  margin-bottom: 7px;
   font-size: 12px;
+}
+
+.bg-dock.collapsed .bg-dock-header {
+  margin-bottom: 0;
+}
+
+.bg-dock-head-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .bg-dock-label {
   font-weight: 900;
   color: #fde047;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.02em;
 }
 
 .bg-orbit-tip {
@@ -339,8 +370,8 @@ input, select, textarea {
 .bg-bots-strip {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 8px;
-  margin-bottom: 10px;
+  gap: 7px;
+  margin-bottom: 9px;
 }
 
 .bg-bot-card {
@@ -349,7 +380,7 @@ input, select, textarea {
   background: rgba(19, 30, 56, 0.88);
   border: 2px solid rgba(148, 163, 184, 0.24);
   border-radius: 13px;
-  padding: 8px 10px;
+  padding: 7px 10px;
   color: #f8fafc;
   cursor: pointer;
   transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
@@ -371,9 +402,9 @@ input, select, textarea {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 900;
-  margin-bottom: 3px;
+  margin-bottom: 2px;
 }
 
 .bg-bot-dot {
@@ -385,8 +416,8 @@ input, select, textarea {
 }
 
 .bg-bot-card-role {
-  font-size: 11px;
-  line-height: 1.28;
+  font-size: 10.8px;
+  line-height: 1.25;
   color: #cbd5e1;
 }
 
@@ -395,7 +426,7 @@ input, select, textarea {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
@@ -414,8 +445,8 @@ input, select, textarea {
   background: transparent;
   color: #cbd5e1;
   border-radius: 9px;
-  padding: 7px 11px;
-  font-size: 12.5px;
+  padding: 7px 10px;
+  font-size: 12px;
   font-weight: 800;
   cursor: pointer;
 }
@@ -428,11 +459,11 @@ input, select, textarea {
 .bg-fight-group, .bg-tools-group {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   flex-wrap: wrap;
 }
 
-/* Всплывающие окна деталей / верёвочек / соперников */
+/* Всплывающие окна деталей / верёвочек / ИИ / соперников */
 .bg-drawer, .bg-modal-backdrop {
   position: fixed;
   inset: 0;
@@ -441,7 +472,7 @@ input, select, textarea {
   backdrop-filter: blur(5px);
   display: grid;
   place-items: center;
-  padding: 14px;
+  padding: 12px;
 }
 
 .bg-drawer-card {
@@ -451,7 +482,7 @@ input, select, textarea {
   background: rgba(11, 19, 36, 0.96);
   border: 1px solid rgba(56, 189, 248, 0.42);
   border-radius: 18px;
-  padding: 18px;
+  padding: 16px;
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.8);
 }
 
@@ -464,17 +495,17 @@ input, select, textarea {
   justify-content: space-between;
   align-items: flex-start;
   gap: 12px;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
 }
 
 .bg-drawer-head h3 {
   margin: 0 0 4px;
-  font-size: 19px;
+  font-size: 18px;
 }
 
 .bg-drawer-head p {
   margin: 0;
-  font-size: 13px;
+  font-size: 12.5px;
   color: #94a3b8;
 }
 
@@ -484,21 +515,76 @@ input, select, textarea {
   background: rgba(127, 29, 29, 0.55);
   color: #fecaca;
   border-radius: 10px;
-  padding: 8px 14px;
-  font-size: 13px;
+  padding: 7px 13px;
+  font-size: 12.5px;
   font-weight: 800;
   cursor: pointer;
+  flex-shrink: 0;
 }
 
-/* Простая сетка деталей по 4 понятным строкам */
+/* Сводка ТТХ робота и палитра окраски в конструкторе */
+.bg-stats-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.bg-stat-chip {
+  background: rgba(15, 23, 42, 0.95);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 10px;
+  padding: 6px 11px;
+  font-size: 12px;
+  color: #cbd5e1;
+}
+
+.bg-stat-chip b {
+  color: #38bdf8;
+  margin-left: 4px;
+}
+
+.bg-paint-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #fde047;
+}
+
+.bg-swatch {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  cursor: pointer;
+  transition: transform 0.1s ease;
+}
+
+.bg-swatch.active {
+  transform: scale(1.18);
+  border-color: #ffffff;
+  box-shadow: 0 0 12px rgba(255, 255, 255, 0.7);
+}
+
+.bg-ai-actions {
+  display: flex;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+
+/* Простая сетка деталей по 6 понятным строкам */
 .bg-parts-simple {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 11px;
 }
 
 .bg-part-row-title {
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 900;
   color: #fde047;
   margin-bottom: 6px;
@@ -516,7 +602,7 @@ input, select, textarea {
   background: rgba(20, 32, 58, 0.9);
   border: 2px solid rgba(148, 163, 184, 0.24);
   border-radius: 12px;
-  padding: 9px 11px;
+  padding: 8px 10px;
   color: #f8fafc;
   cursor: pointer;
 }
@@ -532,17 +618,17 @@ input, select, textarea {
 
 .bg-part-item b {
   display: block;
-  font-size: 13px;
+  font-size: 12.5px;
   margin-bottom: 3px;
 }
 
 .bg-part-item span {
-  font-size: 11.5px;
+  font-size: 11px;
   color: #cbd5e1;
   line-height: 1.25;
 }
 
-/* Доска верёвочек */
+/* Доска верёвочек (плавный горизонтальный скролл на узких экранах без сплющивания!) */
 .bg-rope-toolbar {
   display: flex;
   align-items: center;
@@ -565,12 +651,14 @@ input, select, textarea {
   background: #080f1e;
   border: 1px solid rgba(56, 189, 248, 0.3);
   border-radius: 14px;
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
   height: 360px;
 }
 
 #rope-canvas {
   width: 100%;
+  min-width: 680px;
   height: 100%;
   display: block;
 }
@@ -591,7 +679,7 @@ input, select, textarea {
 
 .bg-dna-bar .bg-input {
   flex: 1;
-  min-width: 220px;
+  min-width: 200px;
 }
 
 /* Модалка победы */
@@ -600,39 +688,39 @@ input, select, textarea {
   background: rgba(11, 19, 36, 0.97);
   border: 2px solid #f59e0b;
   border-radius: 20px;
-  padding: 24px;
+  padding: 22px;
   text-align: center;
 }
 
 .bg-res-icon {
-  font-size: 52px;
+  font-size: 48px;
   margin-bottom: 6px;
 }
 
 .bg-modal h2 {
   margin: 0 0 8px;
-  font-size: 24px;
+  font-size: 22px;
 }
 
 .bg-modal p {
-  margin: 0 0 18px;
+  margin: 0 0 16px;
   color: #cbd5e1;
-  font-size: 14px;
+  font-size: 13.5px;
   line-height: 1.45;
 }
 
 .bg-modal-actions {
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 8px;
 }
 
 /* Сенсорное управление на мобильном */
 .bg-touch-controls {
   position: absolute;
-  left: 14px;
-  right: 14px;
-  bottom: 20px;
+  left: 12px;
+  right: 12px;
+  bottom: 18px;
   z-index: 16;
   display: flex;
   justify-content: space-between;
@@ -642,13 +730,13 @@ input, select, textarea {
 
 .bg-dpad, .bg-attack-pad {
   display: flex;
-  gap: 8px;
+  gap: 7px;
   pointer-events: auto;
 }
 
 .bg-tbtn {
-  width: 54px;
-  height: 54px;
+  width: 52px;
+  height: 52px;
   border-radius: 14px;
   border: 1px solid rgba(148, 163, 184, 0.45);
   background: rgba(15, 23, 42, 0.82);
@@ -658,35 +746,89 @@ input, select, textarea {
 }
 
 .bg-tbtn.fire {
-  width: 96px;
+  width: 92px;
   background: rgba(220, 38, 38, 0.86);
   border-color: #fde047;
 }
 
 .bg-toast {
   position: fixed;
-  top: 66px;
+  top: 62px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 45;
   background: rgba(14, 116, 144, 0.96);
   border: 1px solid #67e8f9;
   color: #fff;
-  padding: 9px 18px;
+  padding: 8px 16px;
   border-radius: 999px;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 800;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  max-width: 92vw;
+  text-align: center;
 }
 
+/* Планшеты и мобильные телефоны: компактная 1-строчная карусель ботов, чтобы 3D-арена занимала почти весь экран! */
 @media (max-width: 920px) {
-  .bg-bots-strip {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
   .bg-part-cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .bg-duel-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .hide-xs {
+    display: none !important;
+  }
+  .bg-sub {
+    display: none;
+  }
+  .bg-topbar {
+    padding: 7px 10px;
+    flex-wrap: nowrap;
+  }
+  .bg-title {
+    font-size: 13.5px;
+  }
+  .bg-combat-hud {
+    top: 48px;
+    gap: 6px;
+  }
+  .bg-hp-box {
+    padding: 6px 8px;
+  }
+  .bg-hp-row {
+    font-size: 11.5px;
+  }
+  .bg-bots-strip {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    gap: 7px;
+    padding-bottom: 3px;
+    scrollbar-width: none;
+  }
+  .bg-bots-strip::-webkit-scrollbar {
+    display: none;
+  }
+  .bg-bot-card {
+    min-width: 152px;
+    scroll-snap-align: start;
+    flex-shrink: 0;
+  }
+  .bg-dock {
+    padding: 8px 10px;
+    bottom: 6px;
+  }
+  .bg-fight-cta {
+    padding: 9px 16px;
+    font-size: 14px;
+  }
+  .bg-btn.big {
+    padding: 7px 10px;
+    font-size: 11.5px;
   }
 }

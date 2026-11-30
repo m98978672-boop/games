@@ -70,6 +70,14 @@ game.startBout(dna);
 for (let i = 0; i < 30; i++) game.step(0.04, {});
 check('Дуэль на 3D-арене против чужого ДНК-бота работает без ошибок', game.campaign.status === 'fighting' || game.campaign.status.startsWith('bout_'));
 
+// 5б. Проверка режима «Королевская свалка 4 ботов» (startRumble4)
+const rumbleBout = game.startRumble4();
+check('Королевская свалка создаёт 4 гладиаторов на открытом лавовом обрыве',
+  Boolean(rumbleBout && rumbleBout.isRumble && Array.isArray(rumbleBout.extraBots) && rumbleBout.extraBots.length === 2));
+for (let i = 0; i < 80; i++) game.step(0.04, {});
+check('Физика свалки 4 роботов отрабатывает 80 тактов без NaN и ошибок',
+  Number.isFinite(rumbleBout.botA.x) && Number.isFinite(rumbleBout.botA.hp));
+
 // 6. Чистота журнала ToolGuard
 const audit = game.engine.tools.watch.auditLog();
 check('Журнал RatCore ToolGuard чист (0 нарушений)', audit.ok && (audit.data.violations || []).length === 0);
