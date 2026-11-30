@@ -120,6 +120,9 @@
       z: z,
       vx: 0,
       vz: 0,
+      airY: 0,
+      airVy: 0,
+      visualSwingCd: 0,
       yaw: yaw, // 0 = смотрит вдоль +Z; вектор носа = [sin(yaw), cos(yaw)]
       hp: maxHp,
       maxHp: maxHp,
@@ -300,10 +303,25 @@
 
       var rateMul = (me.overdriveSec > 0 ? 1.50 : 1.0) * me.stats.reactorEff;
       me.meleeCd = Math.max(0, me.meleeCd - dt * rateMul);
+      me.visualSwingCd = Math.max(0, (me.visualSwingCd || 0) - dt);
       me.rangedCd = Math.max(0, me.rangedCd - dt * rateMul);
       me.utilCd = Math.max(0, me.utilCd - dt);
       me.overdriveSec = Math.max(0, me.overdriveSec - dt);
       me.stunSec = Math.max(0, me.stunSec - dt);
+
+      // Честная вертикальная 3D-физика полёта в воздухе от пневмо-подброса, взрыва мины и удара молота!
+      if (me.airY > 0 || me.airVy > 0) {
+        me.airVy -= 22.0 * dt;
+        me.airY += me.airVy * dt;
+        if (me.airY <= 0) {
+          if (me.airVy < -4.2 && events) {
+            events.sparks.push({ x: me.x, z: me.z, color: '#fde047', count: 10 });
+            events.sfx.push('clash');
+          }
+          me.airY = 0;
+          me.airVy = Math.abs(me.airVy) * 0.24 < 1.3 ? 0 : Math.abs(me.airVy) * 0.24;
+        }
+      }
 
       // Охлаждение реактора
       me.heat = Math.max(0, me.heat - me.stats.coolingRate * dt);
@@ -405,8 +423,14 @@
               var kb = (ml.knockback * me.stats.pushMul) / Math.max(0.7, foe.stats.grip * 0.85);
               foe.vx += nx * kb;
               foe.vz += nz * kb;
+              if (ml.id === 'flipper') {
+                foe.airVy = Math.max(foe.airVy || 0, 8.6 / Math.sqrt(Math.max(0.7, foe.stats.mass)));
+                if (events) events.pops.push({ x: foe.x, z: foe.z, text: '🚀 ПОДБРОС!', color: '#38bdf8' });
+              } else if (ml.id === 'hammer') {
+                foe.airVy = Math.max(foe.airVy || 0, 3.5);
+              }
               if (events) {
-                events.sparks.push({ x: (me.x + foe.x) * 0.5, z: (me.z + foe.z) * 0.5, color: ml.id === 'saw' ? '#38bdf8' : '#fb923c', count: ml.id === 'saw' ? 6 : 12 });
+                events.sparks.push({ x: (me.x + foe.x) * 0.5, z: (me.z + foe.z) * 0.5, color: ml.id === 'saw' ? '#38bdf8' : '#fb923c', count: ml.id === 'saw' ? 6 : 14 });
                 events.sfx.push(ml.id);
               }
             }
@@ -415,6 +439,10 @@
               foe.stunSec = Math.max(foe.stunSec, ml.stun);
               if (events && ml.stun >= 0.7) events.pops.push({ x: foe.x, z: foe.z, text: 'ОГЛУШЁН!', color: '#f97316' });
             }
+          } else if (collectEvents && me.id === 'player' && me.visualSwingCd <= 0) {
+            // Холостой взмах в ручном бою (чтобы 3D-оружие и звук сразу откликались на нажатие клавиши УДАР!)
+            me.visualSwingCd = 0.45;
+            if (events) events.sfx.push(ml.id);
           }
         }
 
@@ -532,6 +560,7 @@
         inflictDamage(mOwner, mTarget, 38, mdx, mdz, false, events);
         mTarget.vx += mdx * 13.5;
         mTarget.vz += mdz * 13.5;
+        mTarget.airVy = Math.max(mTarget.airVy || 0, 9.2);
         if (events) {
           events.sparks.push({ x: mine.x, z: mine.z, color: '#ef4444', count: 14 });
           events.pops.push({ x: mine.x, z: mine.z, text: '💥 МИНА!', color: '#ef4444' });
@@ -664,6 +693,7 @@
             inflictDamage(ex, bestTarget, ex.stats.melee.damage * 0.85, dxT / distT, dzT / distT, false, events);
             bestTarget.vx += (dxT / distT) * (ex.stats.melee.knockback * 0.85);
             bestTarget.vz += (dzT / distT) * (ex.stats.melee.knockback * 0.85);
+            if (ex.stats.melee.id === 'flipper') bestTarget.airVy = Math.max(bestTarget.airVy || 0, 7.5);
             if (events) {
               events.sparks.push({ x: bestTarget.x, z: bestTarget.z, color: '#fb923c', count: 8 });
               events.sfx.push(ex.stats.melee.id);
@@ -672,6 +702,11 @@
         }
         ex.x += ex.vx * dt;
         ex.z += ex.vz * dt;
+        if ((ex.airY || 0) > 0 || (ex.airVy || 0) > 0) {
+          ex.airVy -= 22.0 * dt;
+          ex.airY = Math.max(0, (ex.airY || 0) + ex.airVy * dt);
+          if (ex.airY === 0) ex.airVy = 0;
+        }
 
         // Столкновение с остальными живыми ботами и обрыв арены
         for (var cj = 0; cj < allFighters.length; cj++) {
