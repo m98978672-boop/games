@@ -311,8 +311,8 @@ export function createCity(T, rng) {
   const skins = ['#d8a37f', '#bd8a66', '#a46e54', '#e0b294'];
   const hairs = ['#4d3d36', '#473b38', '#73574a', '#8a7153'];
   for (let i = 0; i < 21; i++) {
-    const x = (i < 9 ? 0 : (i % 7) - 3) * CELL + (i % 2 ? 5.7 : -5.7);
-    const mid = (Math.floor(i / 2) % 5 - 2) * CELL + 16;
+    const x = (i < 9 ? 0 : (i % 7) - 3) * CELL + (i % 2 ? 4.96 : -4.96);
+    const mid = (i < 9 ? Math.floor(i / 2) - 2 : Math.floor((i - 9) / 7) + 3) * CELL + 16;
     pedestrian(`walk-${i}`, x, mid, t => {
       const period = (t * .92 + i * 3.8) % 34;
       return { x, y: mid - 8.5 + (period < 17 ? period : 34 - period), yawDeg: period < 17 ? 0 : 180 };
@@ -321,15 +321,22 @@ export function createCity(T, rng) {
   // Visible signals and pedestrians at the busiest crossings.
   for (const [x, y] of [[0, 0], [0, 32], [-32, 0], [32, 0]]) {
     const sign = [];
-    for (const [dx, dy] of [[-5.5, -5.5], [5.5, 5.5]]) {
-      add(sign, box(.18, 3.75, .18, '#3c5055'), dx, dy, .25);
+    for (const [dx, dy] of [[-6.45, -5.5], [6.45, 5.5]]) {
+      const px = x + dx, py = y + dy;
+      cells.get(`${Math.floor(px / CELL)},${Math.floor(py / CELL)}`).push({ x: px, y: py, w: .18, d: .18 });
+      add(sign, box(.18, 3.57, .18, '#3c5055'), dx, dy, .25);
       add(sign, box(.52, .86, .52, '#263337'), dx, dy, 3.82);
     }
     model(`signals:${x}:${y}`, sign, x, y);
-    for (const [dx, dy, axis] of [[-5.5, -5.5, 'north'], [5.5, 5.5, 'east']]) {
+    for (const [dx, dy, axis] of [[-6.45, -5.5, 'north'], [6.45, 5.5, 'east']]) {
       for (const [on, color, offset] of [[false, '#f38370', .59], [true, '#a7e886', .24]]) {
         const lamp = [];
-        add(lamp, box(.57, .24, .57, color), 0, 0, 0);
+        // Thin lenses on opposing faces; they meet the housing without
+        // wrapping through it, and only face the traffic they control.
+        for (const side of [-1, 1]) {
+          if (axis === 'north') add(lamp, box(.32, .19, .045, color), 0, side * .2825, 0);
+          else add(lamp, box(.045, .19, .32, color), side * .2825, 0, 0);
+        }
         actor(`signal:${x}:${y}:${axis}:${on}`, lamp, x + dx, y + dy, 4.82 + offset,
           t => ((signal(t) === axis) === on ? { x: x + dx, y: y + dy } : null));
       }
