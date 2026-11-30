@@ -17,7 +17,7 @@ export function checked(result) {
 }
 
 export function createCity(T, rng) {
-  const chunks = [], actors = [], map = [], interiors = [], cells = new Map();
+  const chunks = [], actors = [], map = [], interiors = [], doors = [], cells = new Map();
   const box = (w, h, d, color) => ({ shape: 'box', w, h, d, color });
   const round = (shape, radius, h, color, segments = 8) => ({ shape, radius, h, color, segments });
   const add = (ops, args, x, y, h) => ops.push({ tool: 'build.primitive', args, offset: [x, h, -y] });
@@ -39,7 +39,8 @@ export function createCity(T, rng) {
   function park(ops, walls, x, y, civic) {
     add(ops, box(22, .12, 22, PARK), 0, 0, .13);
     add(ops, box(20, .035, 2.2, '#d4ccb6'), 0, 0, .26);
-    add(ops, box(2.2, .035, 20, '#d4ccb6'), 0, 0, .26);
+    // Split the north/south path around the central crossing; no shared top area.
+    for (const side of [-1, 1]) add(ops, box(2.2, .035, 8.9, '#d4ccb6'), 0, side * 5.55, .26);
     for (const ox of [-8, 8]) for (const oy of [-8, 8]) tree(ops, walls, ox, oy, .85 + rng() * .45);
     for (const x of [-5, 5]) {
       walls.push({ x, y: 2, w: 2.5, d: .65 });
@@ -74,8 +75,11 @@ export function createCity(T, rng) {
     for (let z = 1.4; z < h - .6; z += 2.35) {
       for (const sign of [-1, 1]) {
         const glass = z % 3 < .9 ? '#c8ece7' : '#4c7388';
-        add(detail, box(w * .76, .8, .09, glass), x, y + sign * d / 2, z);
-        add(detail, box(.09, .8, d * .72, '#739aa8'), x + sign * w / 2, y, z);
+        for (const column of [-1, 0, 1]) {
+          add(detail, box(w * .22, .83, .11, glass), x + column * w * .26, y + sign * (d / 2 + .048), z);
+        }
+        add(detail, box(.11, .83, d * .72, '#739aa8'), x + sign * (w / 2 + .048), y, z);
+        if (z < 10) add(detail, box(w * .78, .09, .24, PALE), x, y + sign * (d / 2 + .12), z - .12);
       }
     }
     for (const ox of [-.27, .27]) add(detail, box(.18, h - .85, .14, color), x + w * ox, y - d / 2 - .06, .7);
@@ -106,7 +110,7 @@ export function createCity(T, rng) {
     wall(17, .43, 16.2, color, 0, 0, 5.95);
     wall(11, .62, 10, '#738f92', 0, .4, 6.38);
     wall(7, .33, 7, PALE, 0, .4, 7);
-    deco(3.5, .027, 14.7, '#b6c7bc', 0, -.1, .257);
+    deco(3.5, .027, 14.7, '#b6c7bc', 0, -.1, .39);
     deco(2.8, 1.1, 1.4, '#718491', 0, 5.95, .25, true);
     for (const side of [-1, 1]) {
       deco(.26, 3.2, .55, color, side * 2.3, -9.3, .25);
@@ -119,7 +123,24 @@ export function createCity(T, rng) {
       : place.kind === 'КАФЕ' ? round('cylinder', .82, .64, color, 12)
       : place.kind === 'ПАВИЛЬОН' ? round('sphere', .8, 1.3, color, 9)
       : { ...box(2.6, 1.5, 2.1, color), shape: 'roof' };
-    add(near, exhibit, 0, 5.95, 1.38);
+    const entry = { ...place, open: 0, y: y - 7.5 };
+    doors.push(entry);
+    for (const side of [-1, 1]) {
+      const panel = [];
+      add(panel, box(1.98, 3.05, .16, '#50747d'), 0, 0, 0);
+      add(panel, box(1.67, 1.63, .065, '#8bb5b6'), 0, -.10, 1.13);
+      add(panel, box(.11, .45, .1, color), -side * .68, -.16, 1.04);
+      actor(`door-${x}-${y}-${side}`, panel, x, y - 7.5, 1.27,
+        () => ({ x: x + side * (1 + entry.open * 1.98), y: y - 7.5 }));
+    }
+    const exhibitOps = [];
+    add(exhibitOps, exhibit, 0, 0, 0);
+    actor(`exhibit-${x}-${y}`, exhibitOps, x, y + 5.95, 2.54,
+      (t, pulse) => ({ x, y: y + 5.95, h: 2.54 + pulse * .35, yawDeg: t * 33 }));
+    for (const side of [-1, 1]) for (const z of [-5.2, .4, 5]) {
+      deco(.43, .63, .43, '#868a6e', side * 6.8, z, .26, true);
+      add(near, round('cone', .37, .95, '#7ca186', 6), side * 6.8, z, .88);
+    }
     const beacon = [];
     add(beacon, box(2.6, .24, .54, color), 0, 0, 0);
     add(beacon, round('cylinder', .59, 1.35, color, 5), 0, 0, 0);
@@ -131,7 +152,6 @@ export function createCity(T, rng) {
   for (let j = -5; j < 5; j++) for (let i = -5; i < 5; i++) {
     const x = i * CELL + CELL / 2, y = j * CELL + CELL / 2, key = `${i},${j}`;
     const base = [], near = [], far = [], walls = [], footprints = [];
-    add(base, box(32, .12, 32, STREET), 0, 0, 0);
     add(base, box(23, .13, 23, WALK), 0, 0, .12);
     for (const z of [-8, -2.7, 2.7, 8]) {
       add(base, box(.1, .018, 2.6, '#d9c28b'), -16, z, .125);
@@ -167,7 +187,7 @@ export function createCity(T, rng) {
   const river = [];
   add(river, box(46, .08, 320, '#649da9'), -22, 0, 0);
   add(river, box(3, .32, 320, '#d4c6ae'), 0, 0, 0);
-  for (let i = 0; i < 60; i++) add(river, box(2 + rng() * 5, .016, .17, '#80b8bf'), -4 - rng() * 35, rng() * 316 - 158, .09);
+  for (let i = 0; i < 60; i++) add(river, box(2 + rng() * 5, .016, .17, '#80b8bf'), -4 - rng() * 35, (-157 + i * 5.25 + rng() * 4), .09);
   for (let k = 0; k < 6; k++) {
     const cloud = [];
     add(cloud, box(19 + rng() * 15, .65, 6, '#ecede0'), 0, 0, 0);
@@ -209,12 +229,31 @@ export function createCity(T, rng) {
       return { x: p.x + s * .12, y: p.y + gait * .16, h: 1.25 + Math.max(0, gait) * .11 };
     });
   }
-  const extras = [model('river', river, -159, 0)];
+  const ground = [];
+  add(ground, box(SIZE, .12, SIZE, STREET), 0, 0, 0);
+  const extras = [model('ground', ground, 0, 0), model('river', river, -159, 0)];
+  for (let i = 0; i < 12; i++) {
+    const wake = [];
+    add(wake, box(3.8, .02, .22, '#b3d6cc'), 0, 0, 0);
+    const y = -140 + i * 24;
+    actor(`wake-${i}`, wake, -172 - i % 4 * 5, y, 1.125 + i * .0007, t => ({ x: -172 - i % 4 * 5 + Math.sin(t * .65 + i) * 2, y, h: 1.125 + i * .0007 }));
+  }
   checked(T.anim.defineClip({ id: 'beacon-hover', durationSec: 3, keyframes: [0, .25, .5, .75, 1].map((v, i) => ({ t: 3 * v, value: [0, .25, 1, .25, 0][i] })) }));
-  return { chunks, actors, map, interiors, cells, extras };
+  return { chunks, actors, map, interiors, doors, cells, extras };
+}
+
+export function stepDoors(doors, x, y, dt) {
+  for (const door of doors) {
+    const target = Math.abs(x - door.x) < 3.1 && Math.abs(y - door.y) < 3.15 ? 1 : 0;
+    door.open += Math.sign(target - door.open) * Math.min(dt * 2.2, Math.abs(target - door.open));
+  }
 }
 
 export function blocked(city, x, y, radius = .33) {
+  for (const door of city.doors) {
+    if (Math.abs(y - door.y) >= .08 + radius) continue;
+    if ([-1, 1].some(side => Math.abs(x - door.x - side * (1 + door.open * 1.98)) < .99 + radius)) return true;
+  }
   if (Math.abs(x) > HALF - 1 || Math.abs(y) > HALF - 1) return true;
   for (let j = Math.floor((y - radius) / CELL); j <= Math.floor((y + radius) / CELL); j++) {
     for (let i = Math.floor((x - radius) / CELL); i <= Math.floor((x + radius) / CELL); i++) {

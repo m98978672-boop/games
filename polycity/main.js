@@ -1,10 +1,10 @@
-import { SIZE, HALF, SPAWN, createCity, checked, blocked, inside } from './world.js';
+import { SIZE, HALF, SPAWN, createCity, checked, blocked, inside, stepDoors } from './world.js';
 
 const el = id => document.getElementById(id);
 const view = el('view'), canvas = el('scene'), start = el('start'), guide = el('guide');
 const map = el('minimap'), ctx = map.getContext('2d');
 const player = { ...SPAWN, pitch: 0, bob: 0, stride: 0 };
-const keys = new Set(), visited = new Set(), mapEntries = new Map();
+const keys = new Set(), visited = new Set(), examined = new Set(), mapEntries = new Map();
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const background = [0.62, 0.72, 0.71];
 const speedKeys = { ArrowUp: 'KeyW', ArrowLeft: 'KeyA', ArrowDown: 'KeyS', ArrowRight: 'KeyD' };
@@ -78,6 +78,28 @@ el('overview').onclick = () => {
   if (document.pointerLockElement === canvas) document.exitPointerLock();
   start.focus();
 };
+function notify(message) {
+  const toast = el('toast');
+  toast.textContent = message;
+  toast.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { toast.hidden = true; }, 3900);
+}
+const notes = {
+  'ГАЛЕРЕЯ': 'Тор: кольцо, полученное вращением окружности.',
+  'АРХИВ': 'Параллелепипед: шесть прямоугольных граней.',
+  'КАФЕ': 'Цилиндр: два круглых основания и боковая поверхность.',
+  'ПАВИЛЬОН': 'Сфера: все точки поверхности равноудалены от центра.',
+  'МУЗЕЙ': 'Двускатная форма: профиль треугольника повторяется вдоль крыши.',
+};
+const nearbyExhibit = () => currentPlace && Math.hypot(currentPlace.x - player.x, currentPlace.y + 5.95 - player.y) < 3.1;
+function inspect() {
+  if (!playing || !nearbyExhibit()) return;
+  examined.add(currentPlace.name);
+  el('journal').textContent = `Экспонаты: ${examined.size} / ${city.interiors.length}`;
+  notify(`${notes[currentPlace.kind]}${examined.size === city.interiors.length ? ' Коллекция собрана!' : ''}`);
+}
+el('inspect').onclick = inspect;
 window.addEventListener('keydown', e => {
   if (guide.open || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.code === 'KeyM' && !e.repeat) mapToggle();
@@ -86,6 +108,7 @@ window.addEventListener('keydown', e => {
   if (['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight'].includes(key)) {
     e.preventDefault(); keys.add(key);
   }
+  if (e.code === 'KeyE' && !e.repeat) inspect();
   if (e.code === 'KeyR' && !e.repeat) Object.assign(player, SPAWN, { pitch: 0, bob: 0, stride: 0 });
 });
 window.addEventListener('keyup', e => keys.delete(speedKeys[e.code] || e.code));
@@ -124,6 +147,7 @@ for (const b of el('touch').querySelectorAll('button')) {
 }
 function tick(dt) {
   if (!playing || guide.open) return;
+  stepDoors(city.doors, player.x, player.y, dt);
   const f = Number(keys.has('KeyW')) - Number(keys.has('KeyS'));
   const s = Number(keys.has('KeyD')) - Number(keys.has('KeyA'));
   const len = Math.hypot(f, s);
@@ -147,11 +171,7 @@ function tick(dt) {
     visited.add(currentPlace.name);
     mapEntries.get(currentPlace.name).classList.add('visited');
     el('progress').textContent = `Открыто ${visited.size} / ${city.interiors.length} зданий`;
-    const toast = el('toast');
-    toast.textContent = visited.size === city.interiors.length ? '◆ Все пять зданий исследованы!' : `◆ Открыто: ${currentPlace.name}`;
-    toast.hidden = false;
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { toast.hidden = true; }, 3500);
+    notify(visited.size === city.interiors.length ? '◆ Все пять зданий исследованы!' : `◆ Открыто: ${currentPlace.name}`);
   }
 }
 const u = x => (x + HALF) * map.width / SIZE;
@@ -195,6 +215,7 @@ function drawMap() {
   const coord = n => (n < 0 ? '−' : '+') + String(Math.abs(Math.round(n))).padStart(3, '0');
   el('coords').textContent = `X ${coord(player.x)} / Y ${coord(player.y)}`;
   const nearby = city.interiors.find(p => Math.hypot(p.x - player.x, p.y - 7.5 - player.y) < 5);
+  el('inspect').hidden = !playing || !nearbyExhibit();
   const label = currentPlace?.name ?? (nearby ? `Вход: ${nearby.name}` : null) ?? (Math.abs(player.x) < 7 ? 'Центральный бульвар' : player.x < -131 ? 'Речной парк' : player.y > 34 ? 'Северный квартал' : player.y < -34 ? 'Южный квартал' : 'Центральный район');
   if (label !== positionLabel) el('location').textContent = positionLabel = label;
 }
