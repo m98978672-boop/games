@@ -1824,8 +1824,8 @@ export function combineGeometries(parts, color = '#88b4d8', { preserveColors = f
     for (let i = 0; i < srcUv.length; i++) uv.push(srcUv[i]);
   }
   const geom = keepBuffers
-    ? finalizeGeometry(pos, idx, uv, color, { normals: new Float32Array(nrm) })
-    : finalizeGeometry(pos, idx, null, color);
+    ? finalizeGeometry(pos, idx, uv, color, { normals: new Float32Array(nrm), stitch })
+    : finalizeGeometry(pos, idx, null, color, { stitch });
   if (preserveColors) geom.buffers.colors = new Uint32Array(colors);
   if (!stitch) return geom;
   const repaired = stitchTJunctions(geom.buffers);

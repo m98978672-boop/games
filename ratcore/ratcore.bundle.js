@@ -1981,8 +1981,8 @@ function combineGeometries(parts, color = '#88b4d8', { preserveColors = false, s
     for (let i = 0; i < srcUv.length; i++) uv.push(srcUv[i]);
   }
   const geom = keepBuffers
-    ? finalizeGeometry(pos, idx, uv, color, { normals: new Float32Array(nrm) })
-    : finalizeGeometry(pos, idx, null, color);
+    ? finalizeGeometry(pos, idx, uv, color, { normals: new Float32Array(nrm), stitch })
+    : finalizeGeometry(pos, idx, null, color, { stitch });
   if (preserveColors) geom.buffers.colors = new Uint32Array(colors);
   if (!stitch) return geom;
   const repaired = stitchTJunctions(geom.buffers);
@@ -10173,11 +10173,13 @@ uniform mat3 u_normalMat;
 out vec4 v_color;
 out vec3 v_normal;
 out float v_depth;
+out highp vec3 v_local;
 
 void main() {
   gl_Position = u_mvp * vec4(a_pos, 1.0);
   v_normal = u_normalMat * a_normal;
   v_depth = gl_Position.w;
+  v_local = a_pos;
   v_color = a_color;
 }
 `;
@@ -10187,6 +10189,8 @@ precision mediump float;
 in vec4 v_color;
 in vec3 v_normal;
 in float v_depth;
+in highp vec3 v_local;
+uniform highp vec3 u_gridRoad; // spacing, road half-width, top height
 uniform vec3 u_sunDir;
 uniform vec3 u_fogColor;
 uniform vec2 u_fogRange;
@@ -10199,7 +10203,20 @@ void main() {
   vec3 normal = normalize(v_normal) * (u_twoSided && !gl_FrontFacing ? -1.0 : 1.0);
   float ambient = u_twoSided ? 0.56 : 0.28;
   float light = ambient + (1.0 - ambient) * max(dot(normal, normalize(u_sunDir)), 0.0);
-  vec3 rgb = v_color.rgb * light * u_lightTint;
+  vec3 base = v_color.rgb;
+  if (u_gridRoad.x > 0.0 && normal.y > 0.95 && abs(v_local.y - u_gridRoad.z) < 0.001) {
+    highp vec2 p = mod(vec2(v_local.x, -v_local.z) + u_gridRoad.x * 0.5, u_gridRoad.x) - u_gridRoad.x * 0.5;
+    highp float w = u_gridRoad.y;
+    highp vec2 stripe = abs(mod(p + w, 1.30) - 0.65);
+    bool zebra = (abs(p.x) < w && stripe.x < 0.26 && abs(p.y + w + 0.9) < 0.75) ||
+                 (abs(p.y) < w && stripe.y < 0.26 && abs(p.x + w + 0.9) < 0.75);
+    highp vec2 dash = abs(mod(p, 5.4) - 2.7);
+    bool line = (abs(p.x) < 0.055 && abs(p.y) > w + 2.0 && dash.y < 1.3) ||
+                (abs(p.y) < 0.055 && abs(p.x) > w + 2.0 && dash.x < 1.3);
+    if (zebra) base = vec3(0.73, 0.75, 0.72);
+    else if (line) base = vec3(0.79, 0.72, 0.50);
+  }
+  vec3 rgb = base * light * u_lightTint;
   if (u_styleMode == 1) {
     rgb = floor(rgb * 5.0 + 0.5) / 5.0;
   } else if (u_styleMode == 3) {
@@ -10419,6 +10436,7 @@ class WebGL2Renderer {
     return {
       program: prog,
       uniforms: {
+        u_gridRoad: gl.getUniformLocation(prog, 'u_gridRoad'),
         u_mvp: gl.getUniformLocation(prog, 'u_mvp'),
         u_normalMat: gl.getUniformLocation(prog, 'u_normalMat'),
         u_sunDir: gl.getUniformLocation(prog, 'u_sunDir'),
@@ -10510,7 +10528,7 @@ class WebGL2Renderer {
     return entry;
   }
 
-  renderScene({ vault, entities = [], camera, bgRgb = [0.07, 0.11, 0.16], stylePreset = 'none', objectIdPass = false, twoSided = false, fog = [0, 0], lightTint = [1, 1, 1], sunDir = this.sunDir } = {}) {
+  renderScene({ vault, entities = [], camera, bgRgb = [0.07, 0.11, 0.16], stylePreset = 'none', objectIdPass = false, twoSided = false, fog = [0, 0], gridRoad = null, lightTint = [1, 1, 1], sunDir = this.sunDir } = {}) {
     if (!this.gl) {
       return { ok: false, backend: 'unavailable', drawCalls: 0, drawnTris: 0 };
     }
@@ -10545,6 +10563,7 @@ class WebGL2Renderer {
 
     let drawCalls = 0;
     let drawnTris = 0;
+    let roadActive;
     for (const ent of entities) {
       if (!ent || !ent.mesh) continue;
       // Каждая сущность обязана пройти через vault.readSealedMesh (Барьер 2!)
@@ -10560,6 +10579,11 @@ class WebGL2Renderer {
         const oid = ent.objectId || 1;
         gl.uniform3f(progObj.uniforms.u_objectIdRgb, ((oid & 255) / 255), (((oid >> 8) & 255) / 255), (((oid >> 16) & 255) / 255));
       } else {
+        const paintRoad = Boolean(gridRoad && ent.tag === 'grid-road');
+        if (paintRoad !== roadActive) {
+          roadActive = paintRoad;
+          gl.uniform3f(progObj.uniforms.u_gridRoad, ...(paintRoad ? gridRoad : [0, 0, 0]));
+        }
         gl.uniformMatrix3fv(progObj.uniforms.u_normalMat, false, makeNormalMat3(yaw, pitch));
       }
       gl.bindVertexArray(gpu.vao);
@@ -11801,7 +11825,7 @@ function createRatCoreEngine(config = {}) {
             throw new RatCoreError('RC-104', `Неизвестная операция рецепта: ${step.tool}`, 'Допустимы build.primitive, build.indexed, build.extrude, build.lathe, build.voxels, build.layer.');
           }
         }
-        const geom = builtParts.length === 1 ? builtParts[0] : combineGeometries(builtParts, args.color || '#88b4d8', { preserveColors: Boolean(args.preserveColors) });
+        const geom = builtParts.length === 1 ? builtParts[0] : combineGeometries(builtParts, args.color || '#88b4d8', { preserveColors: Boolean(args.preserveColors), stitch: args.stitch !== false });
         return mintValidatedMesh(geom, { tool: 'build.fromRecipe', recipe: { modelId: args.modelId || 'recipe', ops }, agentId: ctx.agentId, traceId: ctx.traceId }, { dryRun: ctx.dryRun });
       }),
 
@@ -12091,6 +12115,7 @@ function createRatCoreEngine(config = {}) {
           bgRgb: args.bgRgb ?? bgRgb,
           twoSided: Boolean(args.twoSided),
           fog: args.fog,
+          gridRoad: args.gridRoad,
           lightTint: args.lightTint,
           sunDir: args.sunDir,
           stylePreset,

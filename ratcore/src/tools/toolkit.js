@@ -360,7 +360,7 @@ export function createRatCoreEngine(config = {}) {
             throw new RatCoreError('RC-104', `Неизвестная операция рецепта: ${step.tool}`, 'Допустимы build.primitive, build.indexed, build.extrude, build.lathe, build.voxels, build.layer.');
           }
         }
-        const geom = builtParts.length === 1 ? builtParts[0] : combineGeometries(builtParts, args.color || '#88b4d8', { preserveColors: Boolean(args.preserveColors) });
+        const geom = builtParts.length === 1 ? builtParts[0] : combineGeometries(builtParts, args.color || '#88b4d8', { preserveColors: Boolean(args.preserveColors), stitch: args.stitch !== false });
         return mintValidatedMesh(geom, { tool: 'build.fromRecipe', recipe: { modelId: args.modelId || 'recipe', ops }, agentId: ctx.agentId, traceId: ctx.traceId }, { dryRun: ctx.dryRun });
       }),
 
@@ -650,6 +650,7 @@ export function createRatCoreEngine(config = {}) {
           bgRgb: args.bgRgb ?? bgRgb,
           twoSided: Boolean(args.twoSided),
           fog: args.fog,
+          gridRoad: args.gridRoad,
           lightTint: args.lightTint,
           sunDir: args.sunDir,
           stylePreset,
