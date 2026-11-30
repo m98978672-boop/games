@@ -272,7 +272,7 @@ jobs:
           gh release download frontline-qwen-home --pattern adapter.tar.gz --dir "$RUNNER_TEMP/kvenya-release"
           python youtube-bot/prepare_kvenya_adapter.py "$RUNNER_TEMP/kvenya-release/adapter.tar.gz" "$RUNNER_TEMP/kvenya-adapter"
       - name: Test action validation
-        run: python -m unittest youtube-bot/tests/test_strategy_desktop.py youtube-bot/tests/test_strategy_qwen.py youtube-bot/tests/test_warzone_menu_ocr.py youtube-bot/tests/test_warzone_visual_feedback.py youtube-bot/tests/test_warzone_voice_draft.py youtube-bot/tests/test_warzone_frame_notice.py youtube-bot/tests/test_warzone_retry.py youtube-bot/tests/test_warzone_attempt_memory.py youtube-bot/tests/test_warzone_restore_memory.py youtube-bot/tests/test_warzone_guide_lookup.py
+        run: python -m unittest youtube-bot/tests/test_strategy_desktop.py youtube-bot/tests/test_strategy_qwen.py youtube-bot/tests/test_warzone_menu_ocr.py youtube-bot/tests/test_warzone_visual_feedback.py youtube-bot/tests/test_warzone_voice_draft.py youtube-bot/tests/test_warzone_frame_notice.py youtube-bot/tests/test_warzone_retry.py youtube-bot/tests/test_warzone_attempt_memory.py youtube-bot/tests/test_warzone_restore_memory.py youtube-bot/tests/test_warzone_guide_lookup.py youtube-bot/tests/test_warzone_experience_log.py
       - name: Install capture inspector
         run: sudo apt-get update && sudo apt-get install -y ffmpeg tesseract-ocr
       - name: Build isolated Warzone desktop

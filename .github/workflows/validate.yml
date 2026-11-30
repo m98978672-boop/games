@@ -60,6 +60,7 @@ jobs:
             youtube-bot/tests/test_warzone_audio_capture.py \
             youtube-bot/tests/test_warzone_menu_stall.py \
             youtube-bot/tests/test_warzone_retry.py \
+            youtube-bot/tests/test_warzone_experience_log.py \
             youtube-bot/tests/test_warzone_promo.py \
             youtube-bot/tests/test_gameplay_today_safety.py \
             youtube-bot/tests/test_skill_memory_backup.py \

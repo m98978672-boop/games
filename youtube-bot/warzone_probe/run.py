@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from strategy_qwen import StrategyQwen
 from warzone_probe.visual_feedback import compare_frames
 from warzone_probe.guide_lookup import load_guide
+from warzone_probe.experience_log import ExperienceLog
 
 CONTAINER = 'kvenya-warzone-private'
 
@@ -62,9 +63,14 @@ def run(out, *, prior_stall=False, previous_actions=()):
     trace = []
     stop_reason = 'step_limit'
     start = time.monotonic()
-    call('run', '-d', '--name', CONTAINER, '--network', 'none', '--cap-drop', 'ALL',
-         '--security-opt', 'no-new-privileges', '--pids-limit', '256', '--memory', '3g',
-         '--cpus', '2', 'kvenya-warzone-private:1', capture=True)
+    experience = ExperienceLog(out)
+    try:
+        call('run', '-d', '--name', CONTAINER, '--network', 'none', '--cap-drop', 'ALL',
+             '--security-opt', 'no-new-privileges', '--pids-limit', '256', '--memory', '3g',
+             '--cpus', '2', 'kvenya-warzone-private:1', capture=True)
+    except BaseException:
+        experience.close()
+        raise
     try:
         for _ in range(120):
             if subprocess.run(['docker', 'exec', CONTAINER, 'test', '-f', '/out/ready'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0: break
@@ -104,6 +110,7 @@ def run(out, *, prior_stall=False, previous_actions=()):
                           'before_elapsed_seconds': before_at, 'after_elapsed_seconds': after_at,
                           'ocr_menu': agent.last_menu, 'model_observation': agent.last_observation,
                           'frame_feedback': feedback, 'visual_evidence': evidence})
+            experience.append(trace[-1])
             print(f'Action {index+1}: {action} at {at}s; {feedback["assessment"]}', flush=True)
             if menu_stalled(trace, agent.campaign_selected):
                 stop_reason = 'menu_stalled'
@@ -114,6 +121,7 @@ def run(out, *, prior_stall=False, previous_actions=()):
                 print('Stopping private capture: the view remained similar after varied inputs; outcome is unknown.', flush=True)
                 break
     finally:
+        experience.close()
         (out / 'trace.json').write_text(json.dumps({'private_probe': True, 'victory_verified': False, 'review_ready': False, 'stop_reason': stop_reason, 'actions': trace}, ensure_ascii=False, indent=2))
         subprocess.run(['docker', 'exec', CONTAINER, 'touch', '/out/stop'], timeout=10, capture_output=True)
         try: subprocess.run(['docker', 'wait', CONTAINER], timeout=35, capture_output=True)
