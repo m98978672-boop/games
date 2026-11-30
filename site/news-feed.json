@@ -1,10 +1,10 @@
 {
   "version": 2,
-  "updatedAt": "2026-11-29T23:27:09.598Z",
+  "updatedAt": "2026-11-30T04:53:56.681Z",
   "autoPost": {
     "enabled": true,
     "intervalHours": 6,
-    "lastRunAt": "2026-11-29T23:27:09.598Z",
+    "lastRunAt": "2026-11-30T04:53:56.681Z",
     "sourcesCount": 11,
     "verifiedArticlesCount": 19,
     "commentSyncTools": [
@@ -19,7 +19,7 @@
     ],
     "mode": "verified-editorial+auto-rss",
     "workflow": ".github/workflows/auto-news.yml",
-    "totalRuns": 20,
+    "totalRuns": 21,
     "lastSourcesReachable": 11,
     "categoriesCount": 6,
     "backlog": {
@@ -2526,6 +2526,723 @@
       "imageCredit": "Games News · локальная обложка"
     },
     {
+      "id": "auto-ixbt-games-b22f54ad6a",
+      "code": "G-950",
+      "category": "games",
+      "title": "Зачем в Stranger Than Heaven управлять левой и правой сторонами тела? Директор объяснил необычную механику",
+      "summary": "Руководитель RGG Studio Масаяси Ёкояма рассказал, почему в Stranger Than Heaven атаки привязаны к сторонам тела главного героя, а не к привычным кнопкам контроллера.",
+      "body": [
+        "Руководитель RGG Studio Масаяси Ёкояма рассказал, почему в Stranger Than Heaven атаки привязаны к сторонам тела главного героя, а не к привычным кнопкам контроллера.",
+        "Студия, известная по сериям Yakuza, Like a Dragon и Judgment, решила отойти от традиционной схемы управления. Вместо разделения лёгких и тяжёлых ударов между кнопками атаки игрок управляет левой и правой сторонами тела главного героя Макото Дайто.",
+        "В интервью Ёкояма объяснил, что человек, впервые взявший в руки контроллер, не имеет привычных представлений об управлении. Поэтому вполне логично ожидать, что нажатие левой кнопки заставит персонажа двигать левой стороной тела.",
+        "Продюсер также призвал сомневаться в привычных вещах и задавать вопросы об их происхождении. В качестве примера он привёл синие джинсы: мало кто задумывается, почему они именно такого цвета. По мнению Ёкоямы, люди, которые постоянно задаются подобными вопросами, обладают природными задатками разработчиков игр."
+      ],
+      "tags": [
+        "iXBT.games"
+      ],
+      "sourceName": "iXBT.games",
+      "sourceUrl": "https://ixbt.games/news/2026/11/30/zacem-v-stranger-than-heaven-upravliat-levoi-i-pravoi-storonami-tela-direktor-obieiasnil-neobycnuiu-mexaniku.html",
+      "publishedAt": "2026-11-30T04:52:00.000Z",
+      "readMin": 1,
+      "icon": "🕹️",
+      "accent": "crimson",
+      "proofs": [
+        {
+          "label": "Первоисточник (iXBT.games)",
+          "url": "https://ixbt.games/news/2026/11/30/zacem-v-stranger-than-heaven-upravliat-levoi-i-pravoi-storonami-tela-direktor-obieiasnil-neobycnuiu-mexaniku.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-11-30",
+        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/g-950.svg",
+      "imageCaption": "Обложка рубрики: Зачем в Stranger Than Heaven управлять левой и правой сторонами тела? ",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-lenta-top-b70f758bf9",
+      "code": "W-939",
+      "category": "world",
+      "title": "Володин заявил о работе США против России",
+      "summary": "Володин заявил о работе США против России",
+      "body": [
+        "Володин заявил о работе США против России. Подробности доступны в первоисточнике «Лента · Главное»."
+      ],
+      "tags": [
+        "Россия"
+      ],
+      "sourceName": "Лента · Главное",
+      "sourceUrl": "https://lenta.ru/news/2026/11/30/volodin-zayavil-o-rabote-ssha-protiv-rossii/",
+      "publishedAt": "2026-11-30T04:50:38.000Z",
+      "readMin": 1,
+      "icon": "🌍",
+      "accent": "amber",
+      "proofs": [
+        {
+          "label": "Первоисточник (Лента · Главное)",
+          "url": "https://lenta.ru/news/2026/11/30/volodin-zayavil-o-rabote-ssha-protiv-rossii/"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-11-30",
+        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-939.svg",
+      "imageCaption": "Обложка рубрики: Володин заявил о работе США против России",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-ixbt-games-85755a1b59",
+      "code": "G-848",
+      "category": "games",
+      "title": "Вернутся ли Rayman 2 и Rayman 3? Ubisoft ответила на главный вопрос фанатов",
+      "summary": "Ubisoft пока не собирается выпускать ремейки или ремастеры Rayman 2 и Rayman 3. Решение о будущем серии зависит от успеха Rayman Legends Retold и реакции фанатов.",
+      "body": [
+        "Ubisoft пока не собирается выпускать ремейки или ремастеры Rayman 2 и Rayman 3. Решение о будущем серии зависит от успеха Rayman Legends Retold и реакции фанатов.",
+        "Портал Nintendo Everything пообщался с продюсерами Rayman Legends и узнал о планах Ubisoft относительно некогда одной из главных игровых франшиз компании. Многие фанаты считают Rayman 2 и Rayman 3 лучшими частями серии и надеются на их возвращение.",
+        "Представитель Ubisoft Лоик Гунон признался, что любит Rayman 2 и понимает интерес аудитории к обновлённым версиям старых игр. По его мнению, обе части заслуживают ремейков или ремастеров, однако сейчас компания не занимается этими проектами.",
+        "Сначала Ubisoft оценит результаты Rayman Legends Retold и изучить реакцию игроков. Это поможет понять, чего фанаты ждут от серии больше всего. При этом одна из главных целей команды – создание новой игры про Рэймена."
+      ],
+      "tags": [
+        "iXBT.games"
+      ],
+      "sourceName": "iXBT.games",
+      "sourceUrl": "https://ixbt.games/news/2026/11/30/vernutsia-li-rayman-2-i-rayman-3-ubisoft-otvetila-na-glavnyi-vopros-fanatov.html",
+      "publishedAt": "2026-11-30T04:47:00.000Z",
+      "readMin": 1,
+      "icon": "🕹️",
+      "accent": "crimson",
+      "proofs": [
+        {
+          "label": "Первоисточник (iXBT.games)",
+          "url": "https://ixbt.games/news/2026/11/30/vernutsia-li-rayman-2-i-rayman-3-ubisoft-otvetila-na-glavnyi-vopros-fanatov.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-11-30",
+        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/g-848.svg",
+      "imageCaption": "Обложка рубрики: Вернутся ли Rayman 2 и Rayman 3? Ubisoft ответила на главный вопрос фа",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-lenta-top-0ffa2821e0",
+      "code": "W-819",
+      "category": "world",
+      "title": "Назван способ похудеть с помощью швабры",
+      "summary": "Назван способ похудеть с помощью швабры",
+      "body": [
+        "Назван способ похудеть с помощью швабры. Подробности доступны в первоисточнике «Лента · Главное»."
+      ],
+      "tags": [
+        "Спорт"
+      ],
+      "sourceName": "Лента · Главное",
+      "sourceUrl": "https://lenta.ru/news/2026/11/30/nazvan-sposob-pohudet-s-pomoschyu-shvabry/",
+      "publishedAt": "2026-11-30T04:46:31.000Z",
+      "readMin": 1,
+      "icon": "🌍",
+      "accent": "amber",
+      "proofs": [
+        {
+          "label": "Первоисточник (Лента · Главное)",
+          "url": "https://lenta.ru/news/2026/11/30/nazvan-sposob-pohudet-s-pomoschyu-shvabry/"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-11-30",
+        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-819.svg",
+      "imageCaption": "Обложка рубрики: Назван способ похудеть с помощью швабры",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-ixbt-games-e90f03b459",
+      "code": "G-972",
+      "category": "games",
+      "title": "Утечка секретных инструментов Microsoft упростит перенос GTA VI на ПК – слух",
+      "summary": "В сеть могли попасть инструменты разработки Xbox Game Development Kit, которые способны упростить неофициальный перенос игр с консолей Microsoft на ПК, в том числе потенциальный порт GTA VI.",
+      "body": [
+        "В сеть могли попасть инструменты разработки Xbox Game Development Kit, которые способны упростить неофициальный перенос игр с консолей Microsoft на ПК, в том числе потенциальный порт GTA VI.",
+        "По сообщениям пользователей Reddit, в открытом доступе оказался пакет Xbox Game Development Kit вместе с расширениями GDKX. Это набор инструментов, которым пользуются разработчики игр для консолей Microsoft. Базовая версия GDK для ПК доступна публично. Консольные расширения распространяются исключительно среди лицензированных студий и защищены соглашениями о неразглашении, нарушение которых грозит огромными штрафами.",
+        "Среди предположительно утёкших материалов обнаружили документацию по консольной версии DirectX 12 (D3D12.X), компиляторы шейдеров, сведения об управлении памятью и диагностические инструменты PIX.",
+        "Особый интерес утечка представляет для энтузиастов, занимающихся неофициальным переносом игр с Xbox на ПК. Доступ к документации и инструментам Microsoft позволит не тратить столько времени на самостоятельное изучение технических решений. В первую очередь это касается работы с шейдерами и управления памятью, одних из самых сложных задач при переносе консольных проектов на компьютеры."
+      ],
+      "tags": [
+        "iXBT.games"
+      ],
+      "sourceName": "iXBT.games",
+      "sourceUrl": "https://ixbt.games/news/2026/11/30/utecka-sekretnyx-instrumentov-microsoft-uprostit-perenos-gta-vi-na-pk-slux.html",
+      "publishedAt": "2026-11-30T04:41:00.000Z",
+      "readMin": 1,
+      "icon": "🕹️",
+      "accent": "crimson",
+      "proofs": [
+        {
+          "label": "Первоисточник (iXBT.games)",
+          "url": "https://ixbt.games/news/2026/11/30/utecka-sekretnyx-instrumentov-microsoft-uprostit-perenos-gta-vi-na-pk-slux.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-11-30",
+        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/g-972.svg",
+      "imageCaption": "Обложка рубрики: Утечка секретных инструментов Microsoft упростит перенос GTA VI на ПК ",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-lenta-top-39056a7159",
+      "code": "W-896",
+      "category": "world",
+      "title": "Полицейские нейтрализовали обстрелявшего их при задержании россиянина",
+      "summary": "Полицейские нейтрализовали обстрелявшего их при задержании россиянина",
+      "body": [
+        "Полицейские нейтрализовали обстрелявшего их при задержании россиянина. Подробности доступны в первоисточнике «Лента · Главное»."
+      ],
+      "tags": [
+        "Силовые структуры"
+      ],
+      "sourceName": "Лента · Главное",
+      "sourceUrl": "https://lenta.ru/news/2026/11/30/politseyskie-neytralizovali-obstrelyavshego-ih-pri-zaderzhanii-rossiyanina/",
+      "publishedAt": "2026-11-30T04:38:40.000Z",
+      "readMin": 1,
+      "icon": "🌍",
+      "accent": "amber",
+      "proofs": [
+        {
+          "label": "Первоисточник (Лента · Главное)",
+          "url": "https://lenta.ru/news/2026/11/30/politseyskie-neytralizovali-obstrelyavshego-ih-pri-zaderzhanii-rossiyanina/"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-11-30",
+        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-896.svg",
+      "imageCaption": "Обложка рубрики: Полицейские нейтрализовали обстрелявшего их при задержании россиянина",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-ixbt-games-d86a4b7e92",
+      "code": "G-861",
+      "category": "games",
+      "title": "Конец привычной Fortnite? Epic Games готовит масштабные изменения",
+      "summary": "Epic Games готовит масштабный финал текущей главы Fortnite на 5 декабря, после которого популярная королевская битва может получить серьёзные изменения и перейти на новый этап развития.",
+      "body": [
+        "Epic Games готовит масштабный финал текущей главы Fortnite на 5 декабря, после которого популярная королевская битва может получить серьёзные изменения и перейти на новый этап развития.",
+        "Epic традиционно завершает каждую главу Fortnite большим внутриигровым событием, которое открывает дорогу следующему этапу развития проекта. На этот раз речь может идти не просто об очередном обновлении контента, а о масштабной перестройке всей игры.",
+        "По слухам, команда Тима Суини рассматривает возможность выхода на рынок соревновательных шутеров от первого лица, чтобы конкурировать с Counter-Strike, Valorant и даже Apex Legends. Также Epic Games намерена расширить инструменты создания и публикации игр в рамках UEFN. Это может стать одним из первых шагов на пути к переходу на Unreal Engine 6.",
+        "Во время финального события разработчики наконец раскроют личность Капитана X и тайну, которую скрывает Мегасундук. Мероприятие состоится 5 декабря и начнётся в 22:00 по московскому времени. Подключиться к нему можно будет уже с 21:20."
+      ],
+      "tags": [
+        "iXBT.games"
+      ],
+      "sourceName": "iXBT.games",
+      "sourceUrl": "https://ixbt.games/news/2026/11/30/konec-privycnoi-fortnite-epic-games-gotovit-masstabnye-izmeneniia.html",
+      "publishedAt": "2026-11-30T04:31:00.000Z",
+      "readMin": 1,
+      "icon": "🕹️",
+      "accent": "crimson",
+      "proofs": [
+        {
+          "label": "Первоисточник (iXBT.games)",
+          "url": "https://ixbt.games/news/2026/11/30/konec-privycnoi-fortnite-epic-games-gotovit-masstabnye-izmeneniia.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-11-30",
+        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/g-861.svg",
+      "imageCaption": "Обложка рубрики: Конец привычной Fortnite? Epic Games готовит масштабные изменения",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-habr-news-0d021cf322",
+      "code": "T-918",
+      "category": "tech",
+      "title": "[Перевод] Дампы памяти вместо исходников: мы с братом добавили кооператив в DOS-версию Wing Commander",
+      "summary": "В DOS-версии Wing Commander нельзя было лететь вдвоём на разных кораблях, а исходников у авторов проекта не было — только DOSBox, дампы памяти и IDA. Координаты корабля нашлись сравнением снимков памяти: стоим, стоим ещё",
+      "body": [
+        "В DOS-версии Wing Commander нельзя было лететь вдвоём на разных кораблях, а исходников у авторов проекта не было — только DOSBox, дампы памяти и IDA. Координаты корабля нашлись сравнением снимков памяти: стоим, стоим ещё раз, летим вперёд; из мегабайта памяти фильтр оставил 413 байт, а после сверки с видом из камеры преследования — 132. Функции игры пришлось вызывать трамплином, записанным поверх строки «Loading WING COMMANDER», а оверлейный загрузчик Borland с октября по декабрь ронял игру в случайные моменты, пока трамплин не получил настоящий кадр BP."
+      ],
+      "tags": [
+        "Wing Commander",
+        "DOS",
+        "DOSBox",
+        "реверс-инжиниринг"
+      ],
+      "sourceName": "Хабр Новости",
+      "sourceUrl": "https://habr.com/ru/articles/1113842/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1113842",
+      "publishedAt": "2026-11-30T04:26:40.000Z",
+      "readMin": 1,
+      "icon": "🤖",
+      "accent": "violet",
+      "proofs": [
+        {
+          "label": "Первоисточник (Хабр Новости)",
+          "url": "https://habr.com/ru/articles/1113842/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1113842"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-11-30",
+        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-918.svg",
+      "imageCaption": "Обложка рубрики: [Перевод] Дампы памяти вместо исходников: мы с братом добавили коопера",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-habr-news-1aeba280da",
+      "code": "T-984",
+      "category": "tech",
+      "title": "DevOps-гараж Meetup: 9 декабря, онлайн",
+      "summary": "Заглянем под капот инфраструктуры на DevOps-гараж Meetup 😎",
+      "body": [
+        "Заглянем под капот инфраструктуры на DevOps-гараж Meetup 😎",
+        "У каждой сложной системы есть своя история: как её собирали, почему выбрали именно такие инструменты, что пришлось переделать и какие решения в итоге прижились.",
+        "На DevOps-гараже разберёмся, как устроена современная инфраструктура изнутри, какие решения стоят за её работой и где ИИ становится частью работы инженеров.",
+        "9 декабря, 18:30-21:00 по мск"
+      ],
+      "tags": [
+        "митап",
+        "meetup",
+        "devops",
+        "кибербезопасность"
+      ],
+      "sourceName": "Хабр Новости",
+      "sourceUrl": "https://habr.com/ru/companies/docdoc/articles/1113144/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1113144",
+      "publishedAt": "2026-11-30T04:06:00.000Z",
+      "readMin": 1,
+      "icon": "🤖",
+      "accent": "violet",
+      "proofs": [
+        {
+          "label": "Первоисточник (Хабр Новости)",
+          "url": "https://habr.com/ru/companies/docdoc/articles/1113144/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1113144"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-11-30",
+        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-984.svg",
+      "imageCaption": "Обложка рубрики: DevOps-гараж Meetup: 9 декабря, онлайн",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-nplus1-e7dc321e28",
+      "code": "S-748",
+      "category": "science",
+      "title": "Египтяне использовали сосновую и кедровую смолы для бальзамирования крокодилов",
+      "summary": "Британские ученые исследовали семь крокодильих мумий, хранящихся в музеях Лондона, и выяснили с помощью химических анализов, какие вещества использовали древние египтяне при бальзамировании этих рептилий. По всей видимос",
+      "body": [
+        "Британские ученые исследовали семь крокодильих мумий, хранящихся в музеях Лондона, и выяснили с помощью химических анализов, какие вещества использовали древние египтяне при бальзамировании этих рептилий. По всей видимости, в арсенал бальзамировщиков входили сосновая смола или вар, кедровая смола, которые применялись вместе с пчелиным воском и, возможно, прочими материалами. Об этом сообщается в статье, которую опубликовали в журнале Scientific Reports."
+      ],
+      "tags": [
+        "N+1 Наука"
+      ],
+      "sourceName": "N+1 Наука",
+      "sourceUrl": "https://nplus1.ru/news/2026/11/30/egyptian-crocodiles",
+      "publishedAt": "2026-11-30T04:00:00.000Z",
+      "readMin": 1,
+      "icon": "🔬",
+      "accent": "indigo",
+      "proofs": [
+        {
+          "label": "Первоисточник (N+1 Наука)",
+          "url": "https://nplus1.ru/news/2026/11/30/egyptian-crocodiles"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-11-30",
+        "method": "Сверка заголовка и ссылки с первоисточником «N+1 Наука»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/s-748.svg",
+      "imageCaption": "Обложка рубрики: Египтяне использовали сосновую и кедровую смолы для бальзамирования кр",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-nplus1-55fd58bf76",
+      "code": "S-713",
+      "category": "science",
+      "title": "В данных ATLAS нашли возможный след туннелирования вакуума",
+      "summary": "Физики из эксперимента ATLAS на Большом адронном коллайдере обнаружили избыток событий, в которых частицы разлетались примерно равномерно во всех направлениях. Такой разлет ожидают при квантовом туннелировании между конф",
+      "body": [
+        "Физики из эксперимента ATLAS на Большом адронном коллайдере обнаружили избыток событий, в которых частицы разлетались примерно равномерно во всех направлениях. Такой разлет ожидают при квантовом туннелировании между конфигурациями вакуума сильного взаимодействия. Статистическая значимость избытка относительно модели обычных протонных столкновений составила 3,5 стандартного отклонения, сообщается в препринте, опубликованном на arXiv.org."
+      ],
+      "tags": [
+        "N+1 Наука"
+      ],
+      "sourceName": "N+1 Наука",
+      "sourceUrl": "https://nplus1.ru/news/2026/11/30/first-glimpse-of-vacuum-tunnelling",
+      "publishedAt": "2026-11-30T03:51:00.000Z",
+      "readMin": 1,
+      "icon": "🔬",
+      "accent": "indigo",
+      "proofs": [
+        {
+          "label": "Первоисточник (N+1 Наука)",
+          "url": "https://nplus1.ru/news/2026/11/30/first-glimpse-of-vacuum-tunnelling"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-11-30",
+        "method": "Сверка заголовка и ссылки с первоисточником «N+1 Наука»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/s-713.svg",
+      "imageCaption": "Обложка рубрики: В данных ATLAS нашли возможный след туннелирования вакуума",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-lenta-top-4c3ebd6cfa",
+      "code": "W-814",
+      "category": "world",
+      "title": "Кремль раскрыл возможные сроки нового раунда переговоров по Украине",
+      "summary": "Кремль раскрыл возможные сроки нового раунда переговоров по Украине",
+      "body": [
+        "Кремль раскрыл возможные сроки нового раунда переговоров по Украине. Подробности доступны в первоисточнике «Лента · Главное»."
+      ],
+      "tags": [
+        "Россия"
+      ],
+      "sourceName": "Лента · Главное",
+      "sourceUrl": "https://lenta.ru/news/2026/11/30/kreml-raskryl-vozmozhnye-sroki-novogo-raunda-peregovorov-po-ukraine/",
+      "publishedAt": "2026-11-30T03:50:00.000Z",
+      "readMin": 1,
+      "icon": "🌍",
+      "accent": "amber",
+      "proofs": [
+        {
+          "label": "Первоисточник (Лента · Главное)",
+          "url": "https://lenta.ru/news/2026/11/30/kreml-raskryl-vozmozhnye-sroki-novogo-raunda-peregovorov-po-ukraine/"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-11-30",
+        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-814.svg",
+      "imageCaption": "Обложка рубрики: Кремль раскрыл возможные сроки нового раунда переговоров по Украине",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-nplus1-2faffbff9f",
+      "code": "S-775",
+      "category": "science",
+      "title": "Палеонтологи описали второй вид птиц из меловых отложений Австралии",
+      "summary": "Палеонтологи обнаружили на раннемеловой формации Тулебук в австралийском штате Квинсленд голено-предплюсну древней птицы, возраст которой оценили примерно в 105 миллионов лет. Анализ показал, что обладательница кости при",
+      "body": [
+        "Палеонтологи обнаружили на раннемеловой формации Тулебук в австралийском штате Квинсленд голено-предплюсну древней птицы, возраст которой оценили примерно в 105 миллионов лет. Анализ показал, что обладательница кости принадлежала к неизвестному ранее роду и виду энанциорнисов. Ей дали название Tenuicruris piscanexum. О том, как выглядели и какой образ жизни вели эти пернатые, сказать трудно. Однако, вероятно, они населяли побережье мелководного внутреннего моря Эроманга, которое в те времена покрывало значительную часть Австралии, и питались рыбой и морс"
+      ],
+      "tags": [
+        "N+1 Наука"
+      ],
+      "sourceName": "N+1 Наука",
+      "sourceUrl": "https://nplus1.ru/news/2026/11/30/tenuicruris-piscanexum",
+      "publishedAt": "2026-11-30T03:39:00.000Z",
+      "readMin": 1,
+      "icon": "🔬",
+      "accent": "indigo",
+      "proofs": [
+        {
+          "label": "Первоисточник (N+1 Наука)",
+          "url": "https://nplus1.ru/news/2026/11/30/tenuicruris-piscanexum"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-11-30",
+        "method": "Сверка заголовка и ссылки с первоисточником «N+1 Наука»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/s-775.svg",
+      "imageCaption": "Обложка рубрики: Палеонтологи описали второй вид птиц из меловых отложений Австралии",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-bbc-world-3716721713",
+      "code": "W-963",
+      "category": "world",
+      "title": "Kim Jong Un to visit China, says state media",
+      "summary": "This trip would mark Kim's second meeting with Xi this year, following Xi's visit to Pyongyang in June.",
+      "body": [
+        "This trip would mark Kim's second meeting with Xi this year, following Xi's visit to Pyongyang in June."
+      ],
+      "tags": [
+        "BBC World"
+      ],
+      "sourceName": "BBC World",
+      "sourceUrl": "https://www.bbc.co.uk/news/articles/c6zjrp3lk84zo?at_medium=RSS&at_campaign=rss",
+      "publishedAt": "2026-11-30T03:37:32.000Z",
+      "readMin": 1,
+      "icon": "🌐",
+      "accent": "blue",
+      "proofs": [
+        {
+          "label": "Первоисточник (BBC World)",
+          "url": "https://www.bbc.co.uk/news/articles/c6zjrp3lk84zo?at_medium=RSS&at_campaign=rss"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-11-30",
+        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-963.svg",
+      "imageCaption": "Обложка рубрики: Kim Jong Un to visit China, says state media",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-habr-news-9a108e720c",
+      "code": "T-971",
+      "category": "tech",
+      "title": "Кооперативный текстовый редактор для онлайн-обучения, или тестируем Gemini 4 Neon",
+      "summary": "Учу немецкий на онлайн-курсах. Занятия проходят в Microsoft Teams, в группе до 16 человек, а для письменных заданий преподаватель обычно открывает Edupad (кооперативный текстовый редактор). Это простой совместный редакто",
+      "body": [
+        "Учу немецкий на онлайн-курсах. Занятия проходят в Microsoft Teams, в группе до 16 человек, а для письменных заданий преподаватель обычно открывает Edupad (кооперативный текстовый редактор). Это простой совместный редактор без регистрации, где каждый пишет текстом со своей подсветкой.",
+        "На одном из уроков Edupad посреди упражнения выдал 502 Bad Gateway. Поскольку все писали прямо там, а не в отдельном редакторе, проверить выполненную работу мы уже не смогли, и урок просто закончился без разбора. Сама ошибка пропала только пару часов спустя.",
+        "Этот случай подтолкнул меня к небольшому проекту выходного дня, а заодно стал хорошим поводом опробовать в реальной работе Gemini 4 Neon. Так появился Heft.im"
+      ],
+      "tags": [
+        "коорперативный редактор",
+        "редактор текста",
+        "онлайн-обучение",
+        "edupad"
+      ],
+      "sourceName": "Хабр Новости",
+      "sourceUrl": "https://habr.com/ru/articles/1113836/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1113836",
+      "publishedAt": "2026-11-30T03:31:10.000Z",
+      "readMin": 1,
+      "icon": "🤖",
+      "accent": "violet",
+      "proofs": [
+        {
+          "label": "Первоисточник (Хабр Новости)",
+          "url": "https://habr.com/ru/articles/1113836/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1113836"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-11-30",
+        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-971.svg",
+      "imageCaption": "Обложка рубрики: Кооперативный текстовый редактор для онлайн-обучения, или тестируем Ge",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-bbc-world-84b5d99c1a",
+      "code": "W-713",
+      "category": "world",
+      "title": "Watch: Spain's far right celebrates as it eyes role in power for first time in 51 years",
+      "summary": "Spain's People's Party and the far-right Vox party are on track to hold a majority of seats if they agree to a coalition.",
+      "body": [
+        "Spain's People's Party and the far-right Vox party are on track to hold a majority of seats if they agree to a coalition."
+      ],
+      "tags": [
+        "BBC World"
+      ],
+      "sourceName": "BBC World",
+      "sourceUrl": "https://www.bbc.co.uk/news/videos/c65y190jx9gqo?at_medium=RSS&at_campaign=rss",
+      "publishedAt": "2026-11-30T02:40:09.000Z",
+      "readMin": 1,
+      "icon": "🌐",
+      "accent": "blue",
+      "proofs": [
+        {
+          "label": "Первоисточник (BBC World)",
+          "url": "https://www.bbc.co.uk/news/videos/c65y190jx9gqo?at_medium=RSS&at_campaign=rss"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-11-30",
+        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-713.svg",
+      "imageCaption": "Обложка рубрики: Watch: Spain's far right celebrates as it eyes role in power for first",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-habr-news-61bec9e446",
+      "code": "T-843",
+      "category": "tech",
+      "title": "Представлен проект Windows Launcher for Android — лаунчер для Android 11+ в стиле Windows",
+      "summary": "Разработчик Горьян Йовановски с помощью Claude представил проект Windows Launcher for Android . Это лаунчер для Android 11+ в стиле Windows, цель которого — максимально точно воссоздать атмосферу классических версий Wind",
+      "body": [
+        "Разработчик Горьян Йовановски с помощью Claude представил проект Windows Launcher for Android . Это лаунчер для Android 11+ в стиле Windows, цель которого — максимально точно воссоздать атмосферу классических версий Windows на современных смартфонах. Решение написано на Kotlin."
+      ],
+      "tags": [
+        "Windows Launcher",
+        "Windows",
+        "Android"
+      ],
+      "sourceName": "Хабр Новости",
+      "sourceUrl": "https://habr.com/ru/articles/1113722/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1113722",
+      "publishedAt": "2026-11-30T02:09:22.000Z",
+      "readMin": 1,
+      "icon": "🤖",
+      "accent": "violet",
+      "proofs": [
+        {
+          "label": "Первоисточник (Хабр Новости)",
+          "url": "https://habr.com/ru/articles/1113722/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1113722"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-11-30",
+        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-843.svg",
+      "imageCaption": "Обложка рубрики: Представлен проект Windows Launcher for Android — лаунчер для Android ",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-bbc-world-2993ed5e3f",
+      "code": "W-862",
+      "category": "world",
+      "title": "What you need to know about Rodrigo Duterte’s historic ICC trial",
+      "summary": "The BBC's Jonathan Head explains why the former Philippine president is on trial for alleged crimes against humanity before the International Criminal Court.",
+      "body": [
+        "The BBC's Jonathan Head explains why the former Philippine president is on trial for alleged crimes against humanity before the International Criminal Court."
+      ],
+      "tags": [
+        "BBC World"
+      ],
+      "sourceName": "BBC World",
+      "sourceUrl": "https://www.bbc.co.uk/news/videos/ckz74pv3q38no?at_medium=RSS&at_campaign=rss",
+      "publishedAt": "2026-11-30T02:00:50.000Z",
+      "readMin": 1,
+      "icon": "🌐",
+      "accent": "blue",
+      "proofs": [
+        {
+          "label": "Первоисточник (BBC World)",
+          "url": "https://www.bbc.co.uk/news/videos/ckz74pv3q38no?at_medium=RSS&at_campaign=rss"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-11-30",
+        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-862.svg",
+      "imageCaption": "Обложка рубрики: What you need to know about Rodrigo Duterte’s historic ICC trial",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-bbc-world-d0f3d063e5",
+      "code": "W-757",
+      "category": "world",
+      "title": "North Korean barbecue boom points to cash influx from war and cyber-crime",
+      "summary": "A string of expensive new barbecue restaurants is seen as a sign of a burgeoning consumption class.",
+      "body": [
+        "A string of expensive new barbecue restaurants is seen as a sign of a burgeoning consumption class."
+      ],
+      "tags": [
+        "BBC World"
+      ],
+      "sourceName": "BBC World",
+      "sourceUrl": "https://www.bbc.co.uk/news/articles/c64gn0lkvzq9o?at_medium=RSS&at_campaign=rss",
+      "publishedAt": "2026-11-29T23:19:35.000Z",
+      "readMin": 1,
+      "icon": "🌐",
+      "accent": "blue",
+      "proofs": [
+        {
+          "label": "Первоисточник (BBC World)",
+          "url": "https://www.bbc.co.uk/news/articles/c64gn0lkvzq9o?at_medium=RSS&at_campaign=rss"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-11-29",
+        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-757.svg",
+      "imageCaption": "Обложка рубрики: North Korean barbecue boom points to cash influx from war and cyber-cr",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
       "id": "auto-lenta-top-c97febc245",
       "code": "W-977",
       "category": "world",
@@ -2715,6 +3432,78 @@
       "imageCaption": "Обложка рубрики: Определены российские регионы с самой доступной ипотекой",
       "imageCredit": "Games News · локальная обложка",
       "queue": "now"
+    },
+    {
+      "id": "auto-3dnews-39fbb5db40",
+      "code": "T-813",
+      "category": "tech",
+      "title": "Nvidia обязала неооблака раскрывать списки клиентов перед покупкой ИИ-ускорителей",
+      "summary": "Компания Nvidia начала требовать от неооблаков раскрывать списки своих клиентов и указывать, сколько именно им необходимо специализированных ИИ-ускорителей. Кроме того, компания также оставляет за собой право забрать ИИ-",
+      "body": [
+        "Компания Nvidia начала требовать от неооблаков раскрывать списки своих клиентов и указывать, сколько именно им необходимо специализированных ИИ-ускорителей. Кроме того, компания также оставляет за собой право забрать ИИ-ускорители обратно, если строительство дата-центра неооблачного провайдера отстаёт от графика, чтобы ускорители не простаивали на неготовых площадках. Источник изображения: nvidia.com"
+      ],
+      "tags": [
+        "3DNews"
+      ],
+      "sourceName": "3DNews",
+      "sourceUrl": "https://3dnews.ru/1151950",
+      "publishedAt": "2026-11-29T22:50:00.000Z",
+      "readMin": 1,
+      "icon": "💻",
+      "accent": "cyan",
+      "proofs": [
+        {
+          "label": "Первоисточник (3DNews)",
+          "url": "https://3dnews.ru/1151950"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-11-29",
+        "method": "Сверка заголовка и ссылки с первоисточником «3DNews»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-813.svg",
+      "imageCaption": "Обложка рубрики: Nvidia обязала неооблака раскрывать списки клиентов перед покупкой ИИ-",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-3dnews-2a8f7e17f4",
+      "code": "T-905",
+      "category": "tech",
+      "title": "Anthropic отрицает, что Claude саботирует чужие исследования в сфере ИИ",
+      "summary": "Несколько пользователей соцсети X обвинили ИИ-модель Anthropic Claude в том, что она намеренно некачественно выполняет задачи по программированию, связанные с разработкой ИИ. В сообщении одного из разработчиков сказано, ",
+      "body": [
+        "Несколько пользователей соцсети X обвинили ИИ-модель Anthropic Claude в том, что она намеренно некачественно выполняет задачи по программированию, связанные с разработкой ИИ. В сообщении одного из разработчиков сказано, что Claude «пытается саботировать работу на каждом этапе», если речь идёт о генерации программного кода, связанного с нейросетями. Anthropic с такими выводами не согласна. Источник изображений: Anthropic"
+      ],
+      "tags": [
+        "- программное обеспечение"
+      ],
+      "sourceName": "3DNews",
+      "sourceUrl": "https://3dnews.ru/1151948",
+      "publishedAt": "2026-11-29T22:49:00.000Z",
+      "readMin": 1,
+      "icon": "💻",
+      "accent": "cyan",
+      "proofs": [
+        {
+          "label": "Первоисточник (3DNews)",
+          "url": "https://3dnews.ru/1151948"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-11-29",
+        "method": "Сверка заголовка и ссылки с первоисточником «3DNews»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-905.svg",
+      "imageCaption": "Обложка рубрики: Anthropic отрицает, что Claude саботирует чужие исследования в сфере И",
+      "imageCredit": "Games News · локальная обложка"
     },
     {
       "id": "auto-lenta-top-3de94eeb5e",
@@ -3293,794 +4082,6 @@
       "autoPosted": true,
       "image": "site/assets/news/t-784.svg",
       "imageCaption": "Обложка рубрики: Google вернулась в лидеры гонки ИИ — глава DeepMind рассказал, что име",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-stopgame-080dd6fea0",
-      "code": "G-965",
-      "category": "games",
-      "title": "«Хроники Миртаны: Архолос» получит расширенное издание 21 декабря",
-      "summary": "Польская команда The Chronicles of Myrtana Team объявила точную дату релиза расширенного издания своей знаменитой конверсионной модификации «Хроники Миртаны: Архолос» для Gothic II. Согласно опубликованному трейлеру,… […",
-      "body": [
-        "Польская команда The Chronicles of Myrtana Team объявила точную дату релиза расширенного издания своей знаменитой конверсионной модификации «Хроники Миртаны: Архолос» для Gothic II. Согласно опубликованному трейлеру,… […]"
-      ],
-      "tags": [
-        "StopGame"
-      ],
-      "sourceName": "StopGame",
-      "sourceUrl": "https://stopgame.ru/newsdata/73669/hroniki_mirtany_arholos_poluchit_rasshirennoe_izdanie_21_dekabrya",
-      "publishedAt": "2026-11-29T15:04:05.000Z",
-      "readMin": 1,
-      "icon": "🎮",
-      "accent": "blue",
-      "proofs": [
-        {
-          "label": "Первоисточник (StopGame)",
-          "url": "https://stopgame.ru/newsdata/73669/hroniki_mirtany_arholos_poluchit_rasshirennoe_izdanie_21_dekabrya"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-11-29",
-        "method": "Сверка заголовка и ссылки с первоисточником «StopGame»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/g-965.svg",
-      "imageCaption": "Обложка рубрики: «Хроники Миртаны: Архолос» получит расширенное издание 21 декабря",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-bbc-world-6b9a4e329d",
-      "code": "W-858",
-      "category": "world",
-      "title": "Israeli leadership rivals discuss differences but no more talks planned, reports say",
-      "summary": "Caretaker PM Benjamin Netanyahu and opposition leader Gadi Eisenkot had sought to bridge the \"substantial differences\" between them.",
-      "body": [
-        "Caretaker PM Benjamin Netanyahu and opposition leader Gadi Eisenkot had sought to bridge the \"substantial differences\" between them."
-      ],
-      "tags": [
-        "BBC World"
-      ],
-      "sourceName": "BBC World",
-      "sourceUrl": "https://www.bbc.co.uk/news/articles/c862pnqlx73wo?at_medium=RSS&at_campaign=rss",
-      "publishedAt": "2026-11-29T14:47:03.000Z",
-      "readMin": 1,
-      "icon": "🌐",
-      "accent": "blue",
-      "proofs": [
-        {
-          "label": "Первоисточник (BBC World)",
-          "url": "https://www.bbc.co.uk/news/articles/c862pnqlx73wo?at_medium=RSS&at_campaign=rss"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-11-29",
-        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-858.svg",
-      "imageCaption": "Обложка рубрики: Israeli leadership rivals discuss differences but no more talks planne",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-stopgame-0711d0251f",
-      "code": "G-819",
-      "category": "games",
-      "title": "Supermassive Games работает над «психологическим хоррор-приключением» в партнёрстве с крупным издателем",
-      "summary": "Несмотря на актуальные проблемы в индустрии и неоднократные увольнения, коллектив Supermassive Games всё же продолжает трудиться над своей следующей игрой, о которой стало известно из новой вакансии дизайн-директора.… […",
-      "body": [
-        "Несмотря на актуальные проблемы в индустрии и неоднократные увольнения, коллектив Supermassive Games всё же продолжает трудиться над своей следующей игрой, о которой стало известно из новой вакансии дизайн-директора.… […]"
-      ],
-      "tags": [
-        "StopGame"
-      ],
-      "sourceName": "StopGame",
-      "sourceUrl": "https://stopgame.ru/newsdata/73668/supermassive_games_rabotaet_nad_psihologicheskim_horror_priklyucheniem_v_partnerstve_s_krupnym_izdatelem",
-      "publishedAt": "2026-11-29T14:36:14.000Z",
-      "readMin": 1,
-      "icon": "🎮",
-      "accent": "blue",
-      "proofs": [
-        {
-          "label": "Первоисточник (StopGame)",
-          "url": "https://stopgame.ru/newsdata/73668/supermassive_games_rabotaet_nad_psihologicheskim_horror_priklyucheniem_v_partnerstve_s_krupnym_izdatelem"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-11-29",
-        "method": "Сверка заголовка и ссылки с первоисточником «StopGame»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/g-819.svg",
-      "imageCaption": "Обложка рубрики: Supermassive Games работает над «психологическим хоррор-приключением» ",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-stopgame-563be2193d",
-      "code": "G-737",
-      "category": "games",
-      "title": "«Я могу потерять дом из-за них» — блогер о судебной тяжбе с авторами MindsEye",
-      "summary": "В середине месяца по Сети прошлась новость, согласно которой студия Build a Rocket Boy намерена подать в суд на предполагаемых «саботажников» MindsEye ради частичного погашения многомиллионного долга. Пару недель спустя ",
-      "body": [
-        "В середине месяца по Сети прошлась новость, согласно которой студия Build a Rocket Boy намерена подать в суд на предполагаемых «саботажников» MindsEye ради частичного погашения многомиллионного долга. Пару недель спустя студия начала действовать, и под её удар попал британский блогер CYBERBOI, активно критиковавший MindsEye.… […]"
-      ],
-      "tags": [
-        "StopGame"
-      ],
-      "sourceName": "StopGame",
-      "sourceUrl": "https://stopgame.ru/newsdata/73667/ya_mogu_poteryat_dom_iz_za_nih_bloger_o_sudebnoy_tyazhbe_s_avtorami_mindseye",
-      "publishedAt": "2026-11-29T14:12:24.000Z",
-      "readMin": 1,
-      "icon": "🎮",
-      "accent": "blue",
-      "proofs": [
-        {
-          "label": "Первоисточник (StopGame)",
-          "url": "https://stopgame.ru/newsdata/73667/ya_mogu_poteryat_dom_iz_za_nih_bloger_o_sudebnoy_tyazhbe_s_avtorami_mindseye"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-11-29",
-        "method": "Сверка заголовка и ссылки с первоисточником «StopGame»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/g-737.svg",
-      "imageCaption": "Обложка рубрики: «Я могу потерять дом из-за них» — блогер о судебной тяжбе с авторами M",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-bbc-world-0bbc5e9227",
-      "code": "W-933",
-      "category": "world",
-      "title": "Switzerland votes to ease strict arms export rules",
-      "summary": "The move will allow arms sales to 36 Western countries even if they are at war, but opponents warn it threatens the country's neutrality.",
-      "body": [
-        "The move will allow arms sales to 36 Western countries even if they are at war, but opponents warn it threatens the country's neutrality."
-      ],
-      "tags": [
-        "BBC World"
-      ],
-      "sourceName": "BBC World",
-      "sourceUrl": "https://www.bbc.co.uk/news/articles/cm93r0zgwnreo?at_medium=RSS&at_campaign=rss",
-      "publishedAt": "2026-11-29T14:09:46.000Z",
-      "readMin": 1,
-      "icon": "🌐",
-      "accent": "blue",
-      "proofs": [
-        {
-          "label": "Первоисточник (BBC World)",
-          "url": "https://www.bbc.co.uk/news/articles/cm93r0zgwnreo?at_medium=RSS&at_campaign=rss"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-11-29",
-        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-933.svg",
-      "imageCaption": "Обложка рубрики: Switzerland votes to ease strict arms export rules",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-stopgame-97548828e3",
-      "code": "G-759",
-      "category": "games",
-      "title": "В No Rest for the Wicked пройдёт открытое тестирование системы классов",
-      "summary": "Разработчики из Moon Studios приглашают геймеров принять участие в открытом бета-тестировании готовящейся системы классов для ролевого экшена No Rest for the Wicked.… […]",
-      "body": [
-        "Разработчики из Moon Studios приглашают геймеров принять участие в открытом бета-тестировании готовящейся системы классов для ролевого экшена No Rest for the Wicked.… […]"
-      ],
-      "tags": [
-        "StopGame"
-      ],
-      "sourceName": "StopGame",
-      "sourceUrl": "https://stopgame.ru/newsdata/73666/v_no_rest_for_the_wicked_proydet_otkrytoe_testirovanie_sistemy_klassov",
-      "publishedAt": "2026-11-29T13:31:10.000Z",
-      "readMin": 1,
-      "icon": "🎮",
-      "accent": "blue",
-      "proofs": [
-        {
-          "label": "Первоисточник (StopGame)",
-          "url": "https://stopgame.ru/newsdata/73666/v_no_rest_for_the_wicked_proydet_otkrytoe_testirovanie_sistemy_klassov"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-11-29",
-        "method": "Сверка заголовка и ссылки с первоисточником «StopGame»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/g-759.svg",
-      "imageCaption": "Обложка рубрики: В No Rest for the Wicked пройдёт открытое тестирование системы классов",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-3dnews-a164e21022",
-      "code": "T-989",
-      "category": "tech",
-      "title": "Apple перестала просто менять треснувшие iPhone Duo — теперь их отправляют в ремонт",
-      "summary": "Apple изменила подход к решению проблемы с появлением трещин на внутреннем дисплее складного смартфона iPhone Duo. Если ранее владельцам iPhone Duo, столкнувшимся с этим дефектом предлагали замену смартфона на новый, то ",
-      "body": [
-        "Apple изменила подход к решению проблемы с появлением трещин на внутреннем дисплее складного смартфона iPhone Duo. Если ранее владельцам iPhone Duo, столкнувшимся с этим дефектом предлагали замену смартфона на новый, то теперь компания, скорее всего, предложит ремонт устройства. Как сообщает MacRumors, поскольку в магазины Apple Store и авторизованные сервисные центры начали поступать запчасти для iPhone Duo, компания рекомендовала специалистам по ремонту сначала всё же попытаться устранить повреждение внутреннего дисплея, прежде чем предложить замену ус"
-      ],
-      "tags": [
-        "3DNews"
-      ],
-      "sourceName": "3DNews",
-      "sourceUrl": "https://3dnews.ru/1151941",
-      "publishedAt": "2026-11-29T13:17:00.000Z",
-      "readMin": 1,
-      "icon": "💻",
-      "accent": "cyan",
-      "proofs": [
-        {
-          "label": "Первоисточник (3DNews)",
-          "url": "https://3dnews.ru/1151941"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-11-29",
-        "method": "Сверка заголовка и ссылки с первоисточником «3DNews»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-989.svg",
-      "imageCaption": "Обложка рубрики: Apple перестала просто менять треснувшие iPhone Duo — теперь их отправ",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-habr-top-908aea2c12",
-      "code": "F-859",
-      "category": "facts",
-      "title": "Ротор на службе в милиции: «секретный» двигатель «Жигулей»",
-      "summary": "Знаменитая «Волга» ГАЗ-23, та самая «догонялка» с мотором от «Чайки», до сих пор будоражит умы любителей конспирологии и техники для спецслужб. Если кто не знает, это мелкосерийная версия ГАЗ-21, сделанная специально для",
-      "body": [
-        "Знаменитая «Волга» ГАЗ-23, та самая «догонялка» с мотором от «Чайки», до сих пор будоражит умы любителей конспирологии и техники для спецслужб. Если кто не знает, это мелкосерийная версия ГАЗ-21, сделанная специально для КГБ и развивающая куда более приличную скорость, нежели обычная «Волга»."
-      ],
-      "tags": [
-        "роторный двигатель",
-        "двигатель Ванкеля",
-        "ВАЗ",
-        "Жигули"
-      ],
-      "sourceName": "Хабр Популярное",
-      "sourceUrl": "https://habr.com/ru/companies/ruvds/articles/1110690/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1110690",
-      "publishedAt": "2026-11-29T13:01:02.000Z",
-      "readMin": 1,
-      "icon": "⚡",
-      "accent": "amber",
-      "proofs": [
-        {
-          "label": "Первоисточник (Хабр Популярное)",
-          "url": "https://habr.com/ru/companies/ruvds/articles/1110690/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1110690"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-11-29",
-        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Популярное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/f-859.svg",
-      "imageCaption": "Обложка рубрики: Ротор на службе в милиции: «секретный» двигатель «Жигулей»",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-habr-top-e8edf0e8da",
-      "code": "F-929",
-      "category": "facts",
-      "title": "«Ты (не) герой»: как видеоигры ломают психику игрока через величайшие сюжетные твисты",
-      "summary": "Пока весь мир играет в GTA VI (и я тоже, но меньше, чем почти все мои коллеги из-за переезда), я вспоминал релиз Red Dead Redemption 2 на PS4 в 2018 году, когда мы с друзьями отсчитывали секунды до запуска и провели в иг",
-      "body": [
-        "Пока весь мир играет в GTA VI (и я тоже, но меньше, чем почти все мои коллеги из-за переезда), я вспоминал релиз Red Dead Redemption 2 на PS4 в 2018 году, когда мы с друзьями отсчитывали секунды до запуска и провели в игре всю ночь и половину следующего дня, не вылезая, забыв про семьи, работу и прочие дела.",
-        "А еще я через несколько дней словил спойлер одного из сюжетных поворотов и сильно расстроился, потому что теперь всё понятно с концовкой продукта. Но ведь… есть игры с гораздо более шокирующими твистами, от которых челюсть падает на пол, а после финала еще долго остается послевкусие от шока.",
-        "Сегодня мы такие игры и вспомним. Предупреждаю, да, будут спойлеры к не самым новым играм нашей любимой индустрии, но для удобства я их спрячу под кат, чтобы никто случайно не узнал, кто убийца в Heavy Rain."
-      ],
-      "tags": [
-        "сюжет игры",
-        "сюжет",
-        "неожиданные твисты",
-        "clair obscur"
-      ],
-      "sourceName": "Хабр Популярное",
-      "sourceUrl": "https://habr.com/ru/companies/timeweb/articles/1113418/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1113418",
-      "publishedAt": "2026-11-29T10:05:49.000Z",
-      "readMin": 1,
-      "icon": "⚡",
-      "accent": "amber",
-      "proofs": [
-        {
-          "label": "Первоисточник (Хабр Популярное)",
-          "url": "https://habr.com/ru/companies/timeweb/articles/1113418/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1113418"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-11-29",
-        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Популярное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/f-929.svg",
-      "imageCaption": "Обложка рубрики: «Ты (не) герой»: как видеоигры ломают психику игрока через величайшие ",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-nasa-c1debfd93d",
-      "code": "S-752",
-      "category": "science",
-      "title": "APOD: 2026 November 29 – Barnard 68: Dark Molecular Cloud",
-      "summary": "APOD: 2026 November 29 –…",
-      "body": [
-        "APOD: 2026 November 29 –…",
-        "Astronomy Picture of the Day",
-        "Discover the cosmos! Each day a different image or photograph of our fascinating universe is featured, along with a brief explanation written by a professional astronomer.",
-        "Barnard 68: Dark Molecular Cloud"
-      ],
-      "tags": [
-        "APOD"
-      ],
-      "sourceName": "NASA",
-      "sourceUrl": "https://science.nasa.gov/image-article/apod-2026-november-29-barnard-68-dark-molecular-cloud/",
-      "publishedAt": "2026-11-29T05:05:00.000Z",
-      "readMin": 1,
-      "icon": "🚀",
-      "accent": "indigo",
-      "proofs": [
-        {
-          "label": "Первоисточник (NASA)",
-          "url": "https://science.nasa.gov/image-article/apod-2026-november-29-barnard-68-dark-molecular-cloud/"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-11-29",
-        "method": "Сверка заголовка и ссылки с первоисточником «NASA»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/s-752.svg",
-      "imageCaption": "Обложка рубрики: APOD: 2026 November 29 – Barnard 68: Dark Molecular Cloud",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-habr-top-2bd9d10bb4",
-      "code": "F-935",
-      "category": "facts",
-      "title": "Модель уровня Qwen 27B, но быстрее в 4 раза: почему все тестируют Inkling 2 Mini",
-      "summary": "20 ноября случилось то, из‑за чего я реально отложил все дела: Thinking Machines Lab, компания бывшего технического директора OpenAI Миры Мурати, выпустила Inkling 2 Mini . Открытые веса, лицензия Apache 2.0, 26,4 млрд п",
-      "body": [
-        "20 ноября случилось то, из‑за чего я реально отложил все дела: Thinking Machines Lab, компания бывшего технического директора OpenAI Миры Мурати, выпустила Inkling 2 Mini . Открытые веса, лицензия Apache 2.0, 26,4 млрд параметров — и всё это помещается в MacBook с 32 ГБ памяти . Работает офлайн.",
-        "Поэтому я полез в бенчмарки, карточку модели, треды, посмотрел, что нагоняли тестеры на своих видеокартах и даже на iPhone, и собрал всё в один разбор.",
-        "По факту — первая по‑настоящему массовая looped‑архитектура , которая показывает уровень флагманских открытых плотных моделей 27B‑класса, весит около 20 ГБ и запускается на ноутбуке.",
-        "Ниже — подробный разбор: как устроен цикл внутри модели, что она реально показывает в бенчмарках, почему сообщество бегает вокруг неё с секундомером и как запусить её у себя."
-      ],
-      "tags": [
-        "inkling 2 mini",
-        "thinking machines lab",
-        "looped transformer",
-        "мира мурати"
-      ],
-      "sourceName": "Хабр Популярное",
-      "sourceUrl": "https://habr.com/ru/companies/gptunnel/articles/1113662/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1113662",
-      "publishedAt": "2026-11-29T03:42:17.000Z",
-      "readMin": 1,
-      "icon": "⚡",
-      "accent": "amber",
-      "proofs": [
-        {
-          "label": "Первоисточник (Хабр Популярное)",
-          "url": "https://habr.com/ru/companies/gptunnel/articles/1113662/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1113662"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-11-29",
-        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Популярное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/f-935.svg",
-      "imageCaption": "Обложка рубрики: Модель уровня Qwen 27B, но быстрее в 4 раза: почему все тестируют Inkl",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-bbc-world-d2817a6c98",
-      "code": "W-818",
-      "category": "world",
-      "title": "Taiwan's opposition fends off Beijing critic to hold Taipei mayoralty",
-      "summary": "But the ruling DPP, a party which Beijing views as separatists, won in other areas considered strongholds for the opposition.",
-      "body": [
-        "But the ruling DPP, a party which Beijing views as separatists, won in other areas considered strongholds for the opposition."
-      ],
-      "tags": [
-        "BBC World"
-      ],
-      "sourceName": "BBC World",
-      "sourceUrl": "https://www.bbc.co.uk/news/articles/c58j4mw1ndwyo?at_medium=RSS&at_campaign=rss",
-      "publishedAt": "2026-11-29T02:17:31.000Z",
-      "readMin": 1,
-      "icon": "🌐",
-      "accent": "blue",
-      "proofs": [
-        {
-          "label": "Первоисточник (BBC World)",
-          "url": "https://www.bbc.co.uk/news/articles/c58j4mw1ndwyo?at_medium=RSS&at_campaign=rss"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-11-29",
-        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-818.svg",
-      "imageCaption": "Обложка рубрики: Taiwan's opposition fends off Beijing critic to hold Taipei mayoralty",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-habr-top-cd53fb4c98",
-      "code": "F-800",
-      "category": "facts",
-      "title": "Quick Commander 4.00: как я выполнил обещание двадцатилетней давности",
-      "summary": "В 2005 году я анонсировал Quick Commander 4.00 — совершенно новую версию своего коммандера для ZX Spectrum. Вышло около десяти бета-версий, а релиза так и не случилось. 14 ноября 2026 года 4.00 наконец вышла. Это рассказ",
-      "body": [
-        "В 2005 году я анонсировал Quick Commander 4.00 — совершенно новую версию своего коммандера для ZX Spectrum. Вышло около десяти бета-версий, а релиза так и не случилось. 14 ноября 2026 года 4.00 наконец вышла. Это рассказ о том, как ассемблерный проект пережил двадцать лет паузы и во что он превратился, пока мир Спектрума менялся без него."
-      ],
-      "tags": [
-        "ZX Spectrum",
-        "Quick Commander",
-        "TR-DOS",
-        "Z80"
-      ],
-      "sourceName": "Хабр Популярное",
-      "sourceUrl": "https://habr.com/ru/articles/1113656/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1113656",
-      "publishedAt": "2026-11-29T00:47:10.000Z",
-      "readMin": 1,
-      "icon": "⚡",
-      "accent": "amber",
-      "proofs": [
-        {
-          "label": "Первоисточник (Хабр Популярное)",
-          "url": "https://habr.com/ru/articles/1113656/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1113656"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-11-29",
-        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Популярное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/f-800.svg",
-      "imageCaption": "Обложка рубрики: Quick Commander 4.00: как я выполнил обещание двадцатилетней давности",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-bbc-world-199fcdab9b",
-      "code": "W-890",
-      "category": "world",
-      "title": "'They just kept killing': Ex-president's murder trial to re-open memories of violent drug war",
-      "summary": "It offers thousands of victims of Rodrigo Duterte's anti-drug campaign the accountability denied since the killings began.",
-      "body": [
-        "It offers thousands of victims of Rodrigo Duterte's anti-drug campaign the accountability denied since the killings began."
-      ],
-      "tags": [
-        "BBC World"
-      ],
-      "sourceName": "BBC World",
-      "sourceUrl": "https://www.bbc.co.uk/news/articles/cqlym41jnezgo?at_medium=RSS&at_campaign=rss",
-      "publishedAt": "2026-11-28T23:14:55.000Z",
-      "readMin": 1,
-      "icon": "🌐",
-      "accent": "blue",
-      "proofs": [
-        {
-          "label": "Первоисточник (BBC World)",
-          "url": "https://www.bbc.co.uk/news/articles/cqlym41jnezgo?at_medium=RSS&at_campaign=rss"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-11-28",
-        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-890.svg",
-      "imageCaption": "Обложка рубрики: 'They just kept killing': Ex-president's murder trial to re-open memor",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-nplus1-db36e53660",
-      "code": "S-747",
-      "category": "science",
-      "title": "«Джеймс Уэбб» отыскал самого далекого кандидата в маленькую красную точку",
-      "summary": "Инфракрасный космический телескоп «Джеймс Уэбб» обнаружил самого далекого на сегодня кандидата в маленькую красную точку, существовавшего уже спустя 400–500 миллионов лет после Большого Взрыва. Предполагается, что это ак",
-      "body": [
-        "Инфракрасный космический телескоп «Джеймс Уэбб» обнаружил самого далекого на сегодня кандидата в маленькую красную точку, существовавшего уже спустя 400–500 миллионов лет после Большого Взрыва. Предполагается, что это активное ядро галактики, содержащее растущую массивную черную дыру, которое поможет наложить более строгие ограничения на модели формирования сверхмассивных черных дыр в ранней Вселенной. Статья опубликована в журнале Astrophysical Journal Letters."
-      ],
-      "tags": [
-        "N+1 Наука"
-      ],
-      "sourceName": "N+1 Наука",
-      "sourceUrl": "https://nplus1.ru/news/2026/11/28/cw-lrd-z10",
-      "publishedAt": "2026-11-28T14:38:00.000Z",
-      "readMin": 1,
-      "icon": "🔬",
-      "accent": "indigo",
-      "proofs": [
-        {
-          "label": "Первоисточник (N+1 Наука)",
-          "url": "https://nplus1.ru/news/2026/11/28/cw-lrd-z10"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-11-28",
-        "method": "Сверка заголовка и ссылки с первоисточником «N+1 Наука»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/s-747.svg",
-      "imageCaption": "Обложка рубрики: «Джеймс Уэбб» отыскал самого далекого кандидата в маленькую красную то",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-nplus1-3de66f41d0",
-      "code": "S-864",
-      "category": "science",
-      "title": "Четыре потенциальных спутника Млечного Пути оказались ультратусклыми крошечными галактиками",
-      "summary": "Астрономы в рамках наземного обзора неба UNIONS обнаружили четыре новых кандидата в ультратусклые карликовые галактики, оказавшиеся также спутниками Млечного Пути. Две из найденных систем настолько компактны и маломассив",
-      "body": [
-        "Астрономы в рамках наземного обзора неба UNIONS обнаружили четыре новых кандидата в ультратусклые карликовые галактики, оказавшиеся также спутниками Млечного Пути. Две из найденных систем настолько компактны и маломассивны, что для подтверждения их галактической природы понадобятся более глубокие наблюдения. Препринт работы доступен на сайте arXiv.org."
-      ],
-      "tags": [
-        "N+1 Наука"
-      ],
-      "sourceName": "N+1 Наука",
-      "sourceUrl": "https://nplus1.ru/news/2026/11/28/new-tiny-satellites-mw",
-      "publishedAt": "2026-11-28T14:03:00.000Z",
-      "readMin": 1,
-      "icon": "🔬",
-      "accent": "indigo",
-      "proofs": [
-        {
-          "label": "Первоисточник (N+1 Наука)",
-          "url": "https://nplus1.ru/news/2026/11/28/new-tiny-satellites-mw"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-11-28",
-        "method": "Сверка заголовка и ссылки с первоисточником «N+1 Наука»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/s-864.svg",
-      "imageCaption": "Обложка рубрики: Четыре потенциальных спутника Млечного Пути оказались ультратусклыми к",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-nplus1-3baeb57120",
-      "code": "S-764",
-      "category": "science",
-      "title": "В домах и других помещениях в США и Канаде насчитали почти 2100 видов живых организмов",
-      "summary": "В домах, офисах, школах, аэропортах и других помещениях на территории США и Канады можно встретить почти 2100 разных видов живых организмов. К такому выводу пришли Брэдли Аллф (Bradley C. Allf) из Университета штата Коло",
-      "body": [
-        "В домах, офисах, школах, аэропортах и других помещениях на территории США и Канады можно встретить почти 2100 разных видов живых организмов. К такому выводу пришли Брэдли Аллф (Bradley C. Allf) из Университета штата Колорадо и его коллеги. В 2018 году они запустили на онлайн-платформе iNaturalist проект Never Home Alone («Никогда не один дома»). Его участников просили поделиться фотографиями диких живых организмов, которых они встретили внутри своего дома или других человеческих построек. Изображения домашних животных и комнатных растений не принимались."
-      ],
-      "tags": [
-        "N+1 Наука"
-      ],
-      "sourceName": "N+1 Наука",
-      "sourceUrl": "https://nplus1.ru/news/2026/11/28/never-home-alone-usa-canada",
-      "publishedAt": "2026-11-28T10:39:00.000Z",
-      "readMin": 1,
-      "icon": "🔬",
-      "accent": "indigo",
-      "proofs": [
-        {
-          "label": "Первоисточник (N+1 Наука)",
-          "url": "https://nplus1.ru/news/2026/11/28/never-home-alone-usa-canada"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-11-28",
-        "method": "Сверка заголовка и ссылки с первоисточником «N+1 Наука»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/s-764.svg",
-      "imageCaption": "Обложка рубрики: В домах и других помещениях в США и Канаде насчитали почти 2100 видов ",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-nplus1-24aee53c86",
-      "code": "S-855",
-      "category": "science",
-      "title": "Телеуправляемый андроид Unitree подрался с ненастоящим медведем",
-      "summary": "Китайская компания Unitree Robotics представила новую версию системы телеуправления человекоподобными роботами Embodied Avatar V3.0 Guardian, которая позволяет андроидам в реальном времени повторять движения всего тела ч",
-      "body": [
-        "Китайская компания Unitree Robotics представила новую версию системы телеуправления человекоподобными роботами Embodied Avatar V3.0 Guardian, которая позволяет андроидам в реальном времени повторять движения всего тела человека-оператора. По данным разработчиков система поддерживает два режима работы: стандартный с показателем синхронизации 99,8 процента и end-to-end задержкой 100 миллисекунд и режим движения (motion mode) с синхронизацией 99,5 процента с задержкой 80 миллисекунд. В демонстрационном видео робот H2-X отрабатывает удары на противнике челов"
-      ],
-      "tags": [
-        "N+1 Наука"
-      ],
-      "sourceName": "N+1 Наука",
-      "sourceUrl": "https://nplus1.ru/news/2026/11/28/unitree-avatar3",
-      "publishedAt": "2026-11-28T10:32:00.000Z",
-      "readMin": 1,
-      "icon": "🔬",
-      "accent": "indigo",
-      "proofs": [
-        {
-          "label": "Первоисточник (N+1 Наука)",
-          "url": "https://nplus1.ru/news/2026/11/28/unitree-avatar3"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-11-28",
-        "method": "Сверка заголовка и ссылки с первоисточником «N+1 Наука»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/s-855.svg",
-      "imageCaption": "Обложка рубрики: Телеуправляемый андроид Unitree подрался с ненастоящим медведем",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-hackernews-sec-7506fd6b82",
-      "code": "C-829",
-      "category": "security",
-      "title": "pCloud Password Manager Hit by Cyber Attack Involving Email Address Exposure and Login Attempts",
-      "summary": "Cross-platform password manager pCloud Pass has confirmed it was targeted by a cyber attack after users reported seeing unknown devices being connected to their accounts.",
-      "body": [
-        "Cross-platform password manager pCloud Pass has confirmed it was targeted by a cyber attack after users reported seeing unknown devices being connected to their accounts.",
-        "\"A cyber attack targeting pCloud Pass occurred, which was promptly contained by the pCloud team,\" the Swiss company said in response to a number of posts on Reddit. \"Unfortunately, a small number of pCloud Pass user email"
-      ],
-      "tags": [
-        "The Hacker News"
-      ],
-      "sourceName": "The Hacker News",
-      "sourceUrl": "https://thehackernews.com/2026/11/pcloud-password-manager-hit-by-cyber.html",
-      "publishedAt": "2026-11-28T08:08:11.000Z",
-      "readMin": 1,
-      "icon": "🔐",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (The Hacker News)",
-          "url": "https://thehackernews.com/2026/11/pcloud-password-manager-hit-by-cyber.html"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-11-28",
-        "method": "Сверка заголовка и ссылки с первоисточником «The Hacker News»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-829.svg",
-      "imageCaption": "Обложка рубрики: pCloud Password Manager Hit by Cyber Attack Involving Email Address Ex",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-nasa-b31d66a022",
-      "code": "S-985",
-      "category": "science",
-      "title": "APOD: 2026 November 28 – Apollo 17 VIP Site Anaglyph",
-      "summary": "APOD: 2026 November 28 –…",
-      "body": [
-        "APOD: 2026 November 28 –…",
-        "Astronomy Picture of the Day",
-        "Discover the cosmos! Each day a different image or photograph of our fascinating universe is featured, along with a brief explanation written by a professional astronomer.",
-        "Apollo 17 VIP Site Anaglyph"
-      ],
-      "tags": [
-        "APOD"
-      ],
-      "sourceName": "NASA",
-      "sourceUrl": "https://science.nasa.gov/image-article/apod-2026-november-28-apollo-17-vip-site-anaglyph/",
-      "publishedAt": "2026-11-28T05:05:00.000Z",
-      "readMin": 1,
-      "icon": "🚀",
-      "accent": "indigo",
-      "proofs": [
-        {
-          "label": "Первоисточник (NASA)",
-          "url": "https://science.nasa.gov/image-article/apod-2026-november-28-apollo-17-vip-site-anaglyph/"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-11-28",
-        "method": "Сверка заголовка и ссылки с первоисточником «NASA»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/s-985.svg",
-      "imageCaption": "Обложка рубрики: APOD: 2026 November 28 – Apollo 17 VIP Site Anaglyph",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-ixbt-games-79944683cf",
-      "code": "G-916",
-      "category": "games",
-      "title": "Никто не запрещал изображения девушек в эротичных купальниках на машинах в Forza Horizon 6, объяснила Playground Games",
-      "summary": "Playground Games опубликовала подробное разъяснение принципов модерации пользовательского контента в Forza Horizon 6 на фоне недовольства игроков блокировками автомобилей с аниме-дизайнами в стиле иташи.",
-      "body": [
-        "Playground Games опубликовала подробное разъяснение принципов модерации пользовательского контента в Forza Horizon 6 на фоне недовольства игроков блокировками автомобилей с аниме-дизайнами в стиле иташи.",
-        "Разработчики признали, что решения модераторов вызвали недовольство части сообщества, и подчеркнули, что считают иташи важной составляющей японской автомобильной культуры и способом творческого самовыражения.",
-        "В октябрьском сообщении для китайских социальных сетей Playground Games уже пыталась объяснить критерии модерации, однако публикация вызвала дополнительную критику. В частности, игроков возмутило упоминание таких особенностей изображений, как приоткрытый рот и «стеклянный взгляд», в качестве потенциально проблемных элементов.",
-        "Xbox В новом разъяснении студия подробнее остановилась на контексте и подчеркнула, что отдельные визуальные особенности сами по себе не являются основанием для наказания."
-      ],
-      "tags": [
-        "iXBT.games"
-      ],
-      "sourceName": "iXBT.games",
-      "sourceUrl": "https://ixbt.games/news/2026/11/28/utilita-razer-71-surround-sound-uskoriaet-iznos-ssd-iz-za-postoiannoi-zapisi-dannyx.html",
-      "publishedAt": "2026-11-27T23:06:00.000Z",
-      "readMin": 1,
-      "icon": "🕹️",
-      "accent": "crimson",
-      "proofs": [
-        {
-          "label": "Первоисточник (iXBT.games)",
-          "url": "https://ixbt.games/news/2026/11/28/utilita-razer-71-surround-sound-uskoriaet-iznos-ssd-iz-za-postoiannoi-zapisi-dannyx.html"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-11-27",
-        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/g-725.svg",
-      "imageCaption": "Обложка рубрики: Утилита Razer 7.1 Surround Sound ускоряет износ SSD из-за постоянной з",
       "imageCredit": "Games News · локальная обложка",
       "queue": "now"
     },
