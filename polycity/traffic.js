@@ -1,0 +1,43 @@
+// All junctions share a signal cycle. Clearance phases let vehicles exit
+// before perpendicular traffic or pedestrians enter the intersection.
+const PERIOD = 30, BLOCK = 32, EDGE = 160, GAP = 5.25, STOP = 8.25;
+const wrap = (n, limit) => ((n % limit) + limit) % limit;
+export function signal(time) {
+  const t = wrap(time, PERIOD);
+  return t < 9 ? 'north' : t < 12 ? 'clear' : t < 21 ? 'east' : t < 24 ? 'clear' : 'walk';
+}
+export function makeCar(i) {
+  const alongY = !(i % 2), direction = i % 4 < 2 ? 1 : -1;
+  const street = [0, -1, 1, -2, 2, -3, 3, -4, 4][Math.floor(i / 8)];
+  return { alongY, direction, lane: street * BLOCK + (alongY ? 2.15 : -2.15) * direction,
+    // Begin safely outside the intersection. A second car is half a city away.
+    progress: 72 + Math.floor(i / 4) % 2 * EDGE + Math.floor(i / 8) * BLOCK % 64 };
+}
+export function carPose(car) {
+  const s = (car.progress - EDGE) * car.direction;
+  return { x: car.alongY ? car.lane : s, y: car.alongY ? s : car.lane,
+    yawDeg: car.alongY ? (car.direction === 1 ? 0 : 180) : -car.direction * 90 };
+}
+export function stepTraffic(cars, time, dt) {
+  const phase = signal(time);
+  const steps = cars.map(car => {
+    let distance = dt * 8.4;
+    if (phase !== (car.alongY ? 'north' : 'east')) {
+      // A stop line already passed is not applied again until the next block.
+      const toLine = wrap(-STOP - car.progress + 1e-7, BLOCK);
+      distance = Math.min(distance, Math.max(0, toLine - 1e-7));
+    }
+    for (const other of cars) {
+      if (other === car || other.lane !== car.lane || other.alongY !== car.alongY) continue;
+      const gap = wrap(other.progress - car.progress, 2 * EDGE);
+      distance = Math.min(distance, Math.max(0, gap - GAP));
+    }
+    return distance;
+  });
+  cars.forEach((car, i) => { car.progress = wrap(car.progress + steps[i], 2 * EDGE); });
+}
+export function pedestrianProgress(t) {
+  const cycle = Math.floor(t / PERIOD), phase = wrap(t, PERIOD);
+  const f = Math.max(0, Math.min(1, (phase - 24.15) / 5.6));
+  return cycle % 2 ? 1 - f : f;
+}

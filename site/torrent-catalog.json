@@ -6,8 +6,8 @@
     "games": 236,
     "storefront": 20,
     "collection": 216,
-    "files": 2182,
-    "totalBytes": 54223084,
+    "files": 2183,
+    "totalBytes": 54232921,
     "chunks": 406,
     "blockedFiles": 5
   },
@@ -21,11 +21,11 @@
       "play": "polycity/index.html",
       "cover": "polycity/cover.svg",
       "dir": "polycity",
-      "infoHash": "3afa7b6714c42a4d6364366a9db197cadb3f2f08df16a3b357affd1829aa6ebc",
-      "totalSize": 45311,
+      "infoHash": "c6c14fae087ea75d88dd82a9e94da312387e909f232aca739b8f178f9edb72f6",
+      "totalSize": 55148,
       "chunkSize": 262144,
       "chunkCount": 1,
-      "fileCount": 5,
+      "fileCount": 6,
       "files": [
         {
           "path": "cover.svg",
@@ -34,23 +34,28 @@
         },
         {
           "path": "index.html",
-          "size": 5246,
-          "sha256": "0b21922ae58c292abbe8dc965c44a26d00e00faf8b157209d12ab3216ccfc3d3"
+          "size": 5628,
+          "sha256": "b4bc7028d4b416ba1c3ec632fed0a71d92eb12bfd0471aabfa27be9edb5014d5"
         },
         {
           "path": "main.js",
-          "size": 15471,
-          "sha256": "4691c7d7990c6477ccb9fd33e9f18e6206c0ea0d5d9beca1d41feba3bdf64929"
+          "size": 17803,
+          "sha256": "225fcd866ea3e826dca1196bbc4b339dface4d80b83b0b6e2163daf0363c7797"
         },
         {
           "path": "style.css",
-          "size": 8581,
-          "sha256": "6595cc40be4921bbb5dc8c8a7f1e1ed0fe411e7ce0c581e0a4b77f14ba8fd91c"
+          "size": 9614,
+          "sha256": "1160fa0d52fb526d68c06e4bfa1ffff0dfb0a157c635c40a0aaad4a6cd442031"
+        },
+        {
+          "path": "traffic.js",
+          "size": 2057,
+          "sha256": "442e7b21da0940a6390f1a962fad4b38b9d64c07d41e1971b1359e6485bb0566"
         },
         {
           "path": "world.js",
-          "size": 14314,
-          "sha256": "71a2f3d66a3e0ee7ceab6373af52469e8b94e5abb5e0c339036d675e0e46de33"
+          "size": 18347,
+          "sha256": "54e106411ead7a76e53fc509bdc4e029010c0a575fb16c677cb2c6733be69a04"
         }
       ],
       "blocked": [],

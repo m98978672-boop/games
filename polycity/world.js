@@ -1,3 +1,4 @@
+import { makeCar, carPose, signal, pedestrianProgress } from './traffic.js';
 export const SIZE = 320;
 export const CELL = 32;
 export const HALF = SIZE / 2;
@@ -17,7 +18,7 @@ export function checked(result) {
 }
 
 export function createCity(T, rng) {
-  const chunks = [], actors = [], map = [], interiors = [], doors = [], cells = new Map();
+  const cars = [], chunks = [], actors = [], map = [], interiors = [], doors = [], cells = new Map();
   const box = (w, h, d, color) => ({ shape: 'box', w, h, d, color });
   const round = (shape, radius, h, color, segments = 8) => ({ shape, radius, h, color, segments });
   const add = (ops, args, x, y, h) => ops.push({ tool: 'build.primitive', args, offset: [x, h, -y] });
@@ -123,6 +124,32 @@ export function createCity(T, rng) {
       : place.kind === 'КАФЕ' ? round('cylinder', .82, .64, color, 12)
       : place.kind === 'ПАВИЛЬОН' ? round('sphere', .8, 1.3, color, 9)
       : { ...box(2.6, 1.5, 2.1, color), shape: 'roof' };
+    // Furnish each public building differently, keeping the central aisle open.
+    if (place.kind === 'КАФЕ') {
+      for (const side of [-1, 1]) {
+        for (const py of [-3.4, .4]) {
+          const px = side * 4.65;
+          deco(.3, .78, .3, '#634c41', px, py, .37, true);
+          deco(1.55, .1, 1.25, '#ba855d', px, py, 1.15, true);
+          for (const dy of [-1.1, 1.1]) deco(.52, .45, .49, '#839b84', px, py + dy, .37, true);
+          add(near, round('cylinder', .105, .17, '#efe4cb', 6), px + .43, py, 1.26);
+        }
+      }
+    } else if (place.kind === 'АРХИВ') {
+      for (const side of [-1, 1]) {
+        const px = side * 7.15;
+        deco(.62, 2.25, 5.7, '#52666b', px, .1, .37, true);
+        for (const level of [.7, 1.27, 1.85]) {
+          deco(.76, .09, 5.75, '#baa485', px, .1, level);
+          for (let k = 0; k < 13; k++) deco(.29, .24 + k % 3 * .065, .27, BUILDINGS[k % 6], px - side * .3, -2.4 + k * .4, level + .1);
+        }
+      }
+    } else {
+      for (const side of [-1, 1]) {
+        deco(1.1, .94, 1.1, '#677d7f', side * 4.45, -3.35, .37, true);
+        add(near, round(place.kind === 'МУЗЕЙ' ? 'cone' : 'sphere', .45, .71, color, 8), side * 4.45, -3.35, 1.33);
+      }
+    }
     const entry = { ...place, open: 0, y: y - 7.5 };
     doors.push(entry);
     for (const side of [-1, 1]) {
@@ -179,6 +206,21 @@ export function createCity(T, rng) {
       add(near, box(.16, 4, .16, '#4f636c'), lx, ly, .25);
       add(near, box(.78, .14, .46, '#f6db9d'), lx, ly, 4.23);
     }
+    if ((i === -1 || i === 0) && (j === 2 || j === -3)) {
+      // Shelters have a rear panel and open space from the pavement.
+      add(near, box(.14, 2.3, 3.25, '#788f9a'), 9.55, -5.6, .25);
+      add(near, box(1.48, .14, 3.45, '#607f8a'), 10.16, -5.6, 2.55);
+      add(near, box(.49, .46, 2.4, '#aa8766'), 9.85, -5.6, .25);
+      walls.push({ x: 9.75, y: -5.6, w: .55, d: 3.25 });
+      add(near, box(.14, 2.45, .14, '#50696d'), 10.82, -7.55, .25);
+      add(near, box(.26, .45, .31, '#82bcc5'), 10.82, -7.55, 2.7);
+    }
+    // Utility furniture on a subset of sidewalks, outside through paths.
+    if ((i + j) % 3 === 0) {
+      add(near, box(.64, .82, .52, '#65807b'), 9.7, 7.9, .25);
+      add(near, box(.69, .12, .57, '#54686b'), 9.7, 7.9, 1.07);
+      walls.push({ x: 9.7, y: 7.9, w: .69, d: .57 });
+    }
     const names = { base: model(`base:${key}`, base, x, y), near: model(`near:${key}`, near, x, y), far: far.length ? model(`far:${key}`, far, x, y) : null };
     chunks.push({ x, y, ...names });
     cells.set(key, walls.map(w => ({ ...w, x: w.x + x, y: w.y + y })));
@@ -196,10 +238,9 @@ export function createCity(T, rng) {
     actor(`cloud-${k}`, cloud, x, y, h, t => ({ x: ((x + 170 + t * .75) % 340) - 170, y, h }));
   }
   for (let i = 0; i < 38; i++) {
-    const car = [], alongY = i % 2 === 0, direction = i % 4 < 2 ? 1 : -1;
-    const lane = (i < 8 ? 0 : Math.floor(rng() * 9) - 4) * CELL + (alongY ? 2.15 : -2.15) * direction;
-    const phase = i < 8 ? 135 + 10 * (i % 4) + (i >= 4 ? 24 : 0) : rng() * SIZE;
-    const speed = 7 + rng() * 4, col = ['#e8b25f', '#f17f63', '#8dd8cd', '#dadbd8'][i % 4];
+    const car = [], vehicle = makeCar(i);
+    cars.push(vehicle);
+    const col = ['#e8b25f', '#f17f63', '#8dd8cd', '#dadbd8'][i % 4];
     add(car, box(1.7, .65, 3.35, col), 0, 0, .25);
     add(car, box(1.4, .44, 1.63, '#43677a'), 0, -.03, .88);
     add(car, box(1.23, .11, 1.33, col), 0, -.04, 1.32);
@@ -208,10 +249,7 @@ export function createCity(T, rng) {
       add(car, box(.23, .14, .04, '#f8edce'), side * .52, 1.68, .61);
       add(car, box(.23, .14, .04, '#ea735f'), side * .52, -1.68, .61);
     }
-    actor(`car-${i}`, car, 0, 0, 1.14, t => {
-      const along = (((phase + speed * t) % SIZE) - HALF) * direction;
-      return { x: alongY ? lane : along, y: alongY ? along : lane, yawDeg: alongY ? (direction === 1 ? 0 : 180) : -direction * 90 };
-    });
+    actor(`car-${i}`, car, 0, 0, 1.14, () => carPose(vehicle));
   }
   for (let i = 0; i < 21; i++) {
     const top = [], leg = [], x = (i < 9 ? 0 : (i % 7) - 3) * CELL + (i % 2 ? 5.7 : -5.7);
@@ -229,9 +267,50 @@ export function createCity(T, rng) {
       return { x: p.x + s * .12, y: p.y + gait * .16, h: 1.25 + Math.max(0, gait) * .11 };
     });
   }
+  // Visible signals and pedestrians at the busiest crossings.
+  for (const [x, y] of [[0, 0], [0, 32], [-32, 0], [32, 0]]) {
+    const sign = [];
+    for (const [dx, dy] of [[-5.5, -5.5], [5.5, 5.5]]) {
+      add(sign, box(.18, 3.75, .18, '#3c5055'), dx, dy, .25);
+      add(sign, box(.52, .86, .52, '#263337'), dx, dy, 3.82);
+    }
+    model(`signals:${x}:${y}`, sign, x, y);
+    for (const [dx, dy, axis] of [[-5.5, -5.5, 'north'], [5.5, 5.5, 'east']]) {
+      for (const [on, color, offset] of [[false, '#f38370', .59], [true, '#a7e886', .24]]) {
+        const lamp = [];
+        add(lamp, box(.57, .24, .57, color), 0, 0, 0);
+        actor(`signal:${x}:${y}:${axis}:${on}`, lamp, x + dx, y + dy, 4.82 + offset,
+          t => ((signal(t) === axis) === on ? { x: x + dx, y: y + dy } : null));
+      }
+    }
+    const walker = [], foot = [];
+    const pose = t => ({ x: x - 5.15 + 10.3 * pedestrianProgress(t), y: y - 5.4, yawDeg: Math.floor(t / 30) % 2 ? 90 : -90 });
+    add(walker, round('sphere', .18, .35, '#dba67c', 7), 0, 0, 1.16);
+    add(walker, box(.41, .63, .27, '#d9ae69'), 0, 0, .53);
+    add(foot, box(.15, .53, .17, '#48555f'), 0, 0, 0);
+    actor(`cross:${x}:${y}`, walker, x, y - 5.4, 1.24, pose);
+    for (const side of [-1, 1]) actor(`crossleg:${x}:${y}:${side}`, foot, x, y - 5.4, 1.24, t => {
+      const p = pose(t), stride = signal(t) === 'walk' ? Math.sin(t * 10) * side : 0;
+      return { x: p.x + stride * .16, y: p.y + side * .12, h: 1.24 + Math.max(0, stride) * .1 };
+    });
+  }
   const ground = [];
   add(ground, box(SIZE, .12, SIZE, STREET), 0, 0, 0);
   const extras = [model('ground', ground, 0, 0), model('river', river, -159, 0)];
+  const boat = [], foam = [];
+  add(boat, box(2.65, .48, 6.4, '#425c66'), 0, 0, 0);
+  add(boat, box(2.44, .12, 6.15, '#d2c8ac'), 0, 0, .48);
+  add(boat, box(1.73, .93, 1.8, '#c9d5c6'), 0, -.65, .6);
+  add(boat, box(1.82, .16, 1.95, '#bd825f'), 0, -.65, 1.55);
+  add(boat, box(1.45, .4, .11, '#528492'), 0, .27, .93);
+  for (const side of [-1, 1]) add(foam, box(.16, .025, 3.6, '#a9c6bf'), side * .93, -4.95, 0);
+  function sailing(t) {
+    const a = t * .07;
+    const x = -181 + 10 * Math.cos(a), y = 96 * Math.sin(a);
+    return { x, y, yawDeg: -Math.atan2(-10 * Math.sin(a), 96 * Math.cos(a)) * 180 / Math.PI };
+  }
+  actor('river-boat', boat, -181, 0, 1.08, t => ({ ...sailing(t), h: 1.08 + .05 * Math.sin(t * 2.4) }));
+  actor('river-boat-foam', foam, -181, 0, 1.105, sailing);
   for (let i = 0; i < 12; i++) {
     const wake = [];
     add(wake, box(3.8, .02, .22, '#b3d6cc'), 0, 0, 0);
@@ -239,7 +318,7 @@ export function createCity(T, rng) {
     actor(`wake-${i}`, wake, -172 - i % 4 * 5, y, 1.125 + i * .0007, t => ({ x: -172 - i % 4 * 5 + Math.sin(t * .65 + i) * 2, y, h: 1.125 + i * .0007 }));
   }
   checked(T.anim.defineClip({ id: 'beacon-hover', durationSec: 3, keyframes: [0, .25, .5, .75, 1].map((v, i) => ({ t: 3 * v, value: [0, .25, 1, .25, 0][i] })) }));
-  return { chunks, actors, map, interiors, doors, cells, extras };
+  return { chunks, actors, map, interiors, doors, cells, extras, cars };
 }
 
 export function stepDoors(doors, x, y, dt) {
