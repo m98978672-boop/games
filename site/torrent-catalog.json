@@ -6,8 +6,8 @@
     "games": 236,
     "storefront": 20,
     "collection": 216,
-    "files": 2188,
-    "totalBytes": 54420664,
+    "files": 2190,
+    "totalBytes": 54452898,
     "chunks": 406,
     "blockedFiles": 5
   },
@@ -17,15 +17,15 @@
       "title": "ПОЛИС / 32",
       "subtitle": "Город геометрии: 100 кварталов для прогулки",
       "accent": "#b9d66c",
-      "version": "v1.0",
+      "version": "v1.1",
       "play": "polycity/index.html",
       "cover": "polycity/cover.svg",
       "dir": "polycity",
-      "infoHash": "3225fe280b4695e1c7d7aac554fac341774644b40294ab3420a44914701d3a9d",
-      "totalSize": 79306,
+      "infoHash": "7ff3e1d96468447a07718293dafdb719e9567eba0891384a3b2adc8572bda7b0",
+      "totalSize": 98301,
       "chunkSize": 262144,
       "chunkCount": 1,
-      "fileCount": 9,
+      "fileCount": 11,
       "files": [
         {
           "path": "cover.svg",
@@ -38,9 +38,14 @@
           "sha256": "6bbbe77ef90bcd00cdfaa22ce6cf96fdca45fce8007ff67be7980d3ebd9b4e21"
         },
         {
+          "path": "floors.js",
+          "size": 3040,
+          "sha256": "25d514188e958f6e5969341e8508f65f3ca330e8da42c000395a187db010fdb6"
+        },
+        {
           "path": "index.html",
-          "size": 7388,
-          "sha256": "a16fe9d4d2e1dd14cab12be9bc1b860ae2b1d453e7d8418f0eebeac60b9e4fcb"
+          "size": 9048,
+          "sha256": "2b97dc54d15409276b33773afba8ed12f51e024c7cdcf6d75b4423e229d81de6"
         },
         {
           "path": "joints.js",
@@ -49,18 +54,23 @@
         },
         {
           "path": "lettering.js",
-          "size": 1642,
-          "sha256": "797b425ba5b1db9ea0621cb64afe04f176480e4ad9332e462e2b1d31e0582688"
+          "size": 1986,
+          "sha256": "7faa6b336c7e47aa1d716cfbf07e12427d79bf6ab516db68610e9f687ca1e5f6"
         },
         {
           "path": "main.js",
-          "size": 26223,
-          "sha256": "3c122c8d85293ba5a27ecb53fdbaadcac0f3153e5dea963e9bf4e4874a00a037"
+          "size": 33345,
+          "sha256": "dd3cd1ab93fdec01f2789d5429264b0a2b8d0f31b0fd7630dfb13f2bb35514d0"
+        },
+        {
+          "path": "sparring.js",
+          "size": 1658,
+          "sha256": "4083685b24b2be9608705ee863d97ec5c5c92a47d18176c4b5fccc76b81bde8f"
         },
         {
           "path": "style.css",
-          "size": 11590,
-          "sha256": "e75cf7ec506bcbb0f766bec434ac5f6e8b975a678c03ff3436af0bd906cf9aab"
+          "size": 13770,
+          "sha256": "bdb053c78811f93a97cb132f0fa6b9e9e2e6fb6181f04ec96453af56d3d1d8f6"
         },
         {
           "path": "traffic.js",
@@ -69,8 +79,8 @@
         },
         {
           "path": "world.js",
-          "size": 24977,
-          "sha256": "492dd1c563723f962f9ed6ca7d48a297de37e19e8b99bb001744351d815b7828"
+          "size": 27968,
+          "sha256": "dadb65c7b227a5c43cc01243c93e83e3fbd0be9741090fb0c94f8d6c8e177b48"
         }
       ],
       "blocked": [],
@@ -87,8 +97,8 @@
       "play": "bot-gladiators/index.html",
       "cover": "bot-gladiators/cover.svg",
       "dir": "bot-gladiators",
-      "infoHash": "2f49fcebc26afc76e46b68ee1e96ee2169d0d71201d846cc331fb94b4ec4ebcc",
-      "totalSize": 974874,
+      "infoHash": "85a2801e698cf60840aba34d5f4a2b3270ca7cd0f2d92ee0612170aaa0ca6951",
+      "totalSize": 987876,
       "chunkSize": 262144,
       "chunkCount": 4,
       "fileCount": 16,
@@ -105,8 +115,8 @@
         },
         {
           "path": "index.html",
-          "size": 23512,
-          "sha256": "4fbf545f2ec6668be69e6375bed2f558330d33850cc7009af64e2c5507e22177"
+          "size": 23914,
+          "sha256": "a2ccb4101cc079eaa2bf9d897821bd66dd1203ce1166fcac05f4cf1105e70cee"
         },
         {
           "path": "package.json",
@@ -135,8 +145,8 @@
         },
         {
           "path": "src/main.js",
-          "size": 78086,
-          "sha256": "ee5d1338962b5bbaf96de1fd38591c193184bf80aa91b1dc2c2f1a1d5ede384d"
+          "size": 78456,
+          "sha256": "0490da92f7ce60b7777633bef76dfe6b09223ffb059449960179197f61005c80"
         },
         {
           "path": "src/parts.js",
@@ -160,18 +170,18 @@
         },
         {
           "path": "src/stage3d-entry.mjs",
-          "size": 84665,
-          "sha256": "7ff1482c380ac392c7b37afc79e515bf5e8a347bb9ce5bf328c5d5f568262e2e"
+          "size": 92835,
+          "sha256": "a1f2a9d021e2a654165273e31c17c6eaaa3415afc8a498a6842604b7755235d1"
         },
         {
           "path": "src/stage3d.bundle.js",
-          "size": 582582,
-          "sha256": "cd8dec0db69ccfb01e4e38fd555a012cf90de3a7e7b0cca121e465c516ba1b9f"
+          "size": 586501,
+          "sha256": "f67d62eac792b6da380493eaafc62c42976eff64a62da924e98dc5d6fada4266"
         },
         {
           "path": "style.css",
-          "size": 23608,
-          "sha256": "debf560d50c8da5d6b96707db87c22e08031e7e52aac03c0a78394a39c46090a"
+          "size": 23749,
+          "sha256": "ecbd2b8dcca256a84c2b695d2a80fe39253078794bac6f0bf7ce7ed1856f0bb1"
         }
       ],
       "blocked": [],
@@ -5829,8 +5839,8 @@
       "play": "mesh-studio/index.html",
       "cover": "site/assets/truck-showroom.webp",
       "dir": "mesh-studio",
-      "infoHash": "77835b26198819e8c8447052cb74e2258238c9e8accc35c718d42f6f053d7a13",
-      "totalSize": 197932,
+      "infoHash": "290499dbb056345eb77768410904221d887c5c9a00efdf7d08ee22528308eaff",
+      "totalSize": 198169,
       "chunkSize": 262144,
       "chunkCount": 1,
       "fileCount": 9,
@@ -5872,8 +5882,8 @@
         },
         {
           "path": "studio.css",
-          "size": 11257,
-          "sha256": "93bee10d4198689081b4603ba19e844b3674a55a4eea239da3b9c1da64d440a2"
+          "size": 11494,
+          "sha256": "1978edb7963ee378c358a59d1ce58ee96f329e04e1771227c7d8dd418b57fa40"
         },
         {
           "path": "studio.js",

@@ -1,6 +1,8 @@
+import { RING, createSparring, startSparring, playerPunch, stepSparring } from './sparring.js';
+import { FLOOR_SPAWN, furnitureBlocked, floorElevation, dayLighting } from './floors.js';
 import { FERRY_STOPS, FERRY_X, ferryState, nearStop, canBoard, arrivalEstimate } from './ferry.js';
 import { stepTraffic, carPose } from './traffic.js';
-import { SIZE, HALF, CELL, SPAWN, createCity, checked, blocked, inside, stepDoors } from './world.js';
+import { SIZE, HALF, CELL, SPAWN, createCity, checked, blocked, inside } from './world.js';
 
 const el = id => document.getElementById(id);
 const view = el('view'), canvas = el('scene'), start = el('start'), guide = el('guide');
@@ -28,13 +30,15 @@ el('calm-camera').onchange = e => {
   calmCamera = e.currentTarget.checked;
   try { localStorage.setItem('polycity.calmCamera', calmCamera ? 'on' : 'off'); } catch {}
 };
-const daylight = [0.62, 0.72, 0.71], dusk = [0.42, 0.44, 0.55];
-let evening = false, twilight = 0;
+const daylight = [0.62, 0.72, 0.71];
+let lightMode = 0, lighting = dayLighting(0), daylightAmount = lighting.sun;
 const blend = (a, b, f) => a.map((n, i) => n + (b[i] - n) * f);
 el('light-toggle').onclick = () => {
-  evening = !evening;
-  el('light-toggle').setAttribute('aria-pressed', evening);
-  el('light-toggle').title = evening ? 'Вернуться к дневному свету' : 'Переключить на сумерки';
+  lightMode = (lightMode + 1) % 3;
+  const name = ['Авто: смена дня и ночи', 'День', 'Ночь'][lightMode];
+  el('light-toggle').title = name;
+  el('light-toggle').setAttribute('aria-label', `Освещение: ${name}`);
+  el('light-toggle').setAttribute('aria-pressed', String(lightMode !== 0));
 };
 const speedKeys = { ArrowUp: 'KeyW', ArrowLeft: 'KeyA', ArrowDown: 'KeyS', ArrowRight: 'KeyD' };
 let T, city, playing = false, raf = 0, toastTimer, drag, dragging = false;
@@ -89,6 +93,30 @@ el('sound-toggle').onclick = () => {
   el('sound-toggle').title = muted ? 'Включить звук' : 'Выключить звук';
   if (!muted && playing) prepareAudio();
 };
+const sparring = createSparring();
+let nextHeal = 0, guardTouch = false;
+const nearRing = () => playing && !floorRoom && !aboard && Math.hypot(player.x-RING.x,player.y-RING.y) < 2.7;
+function sparAction() {
+  if (sparring.active) { sparring.active = false; sparring.strikeAt = 0; nextHeal = sceneTime + 2; return; }
+  if (!nearRing() || guide.open || floorDialog.open) return;
+  startSparring(sparring, sceneTime);
+  Object.assign(player, { x: RING.x, y: RING.y, yaw: 0, pitch: 0, bob: 0 });
+  notify('Спарринг: F — удар, удерживай G — блок');
+}
+function punch() {
+  const result = playerPunch(sparring, player, sceneTime);
+  if (!result) return;
+  const hands = el('spar-hands');
+  hands.classList.remove('striking'); void hands.offsetWidth; hands.classList.add('striking');
+  if (result === 'win') { nextHeal = sceneTime + 2; notify('Победа в спарринге!'); }
+  else if (result === 'miss') el('spar-status').textContent = 'Промах — подойди и повернись к сопернику';
+}
+el('spar-action').onclick = sparAction;
+el('spar-punch').onclick = punch;
+const guardButton = el('spar-guard');
+guardButton.onpointerdown = e => { guardButton.setPointerCapture(e.pointerId); guardTouch = true; };
+for (const event of ['pointerup','pointercancel','lostpointercapture']) guardButton.addEventListener(event, () => { guardTouch = false; });
+let floorRoom = null, pendingEntry;
 let destination, aboard = false, exitAtDock = false, sceneTime = 0;
 let mapBase, positionLabel = '', currentPlace;
 const clock = GamesEngine.clock({ tickHz: 60 });
@@ -116,6 +144,8 @@ start.addEventListener('click', () => {
   prepareAudio();
 });
 el('overview').onclick = () => {
+  if (sparring.active) sparAction();
+  leaveFloor();
   playing = false;
   keys.clear();
   view.classList.remove('playing');
@@ -184,6 +214,50 @@ el('reset-progress').onclick = () => {
   if (!city || !confirm('Очистить посещения и коллекцию экспонатов?')) return;
   visited.clear(); examined.clear(); saveProgress(); updateProgress();
 };
+const floorDialog = el('floor-dialog');
+function entranceNear() {
+  if (!city || aboard || floorRoom) return null;
+  let best = null, distance = 2.2;
+  for (const entry of city.entries) {
+    if (entry.walkIn) continue;
+    const d = Math.hypot(player.x - entry.x, player.y - entry.y);
+    if (d < distance) { best = entry; distance = d; }
+  }
+  return best;
+}
+function chooseFloor(entry) {
+  if (!entry || floorDialog.open || guide.open) return;
+  keys.clear();
+  if (document.pointerLockElement === canvas) document.exitPointerLock();
+  pendingEntry = entry;
+  el('floor-title').textContent = entry.name;
+  const select = el('floor-number');
+  select.replaceChildren(...Array.from({ length: entry.floors }, (_, i) => new Option(`Этаж ${i + 1} · ${floorElevation(i + 1).toFixed(1)} м`, i + 1)));
+  select.value = floorRoom?.floor || 1;
+  floorDialog.showModal();
+}
+el('floor-form').onsubmit = e => {
+  e.preventDefault();
+  const entry = pendingEntry, floor = Number(el('floor-number').value);
+  if (!entry || !Number.isInteger(floor) || floor < 1 || floor > entry.floors) return;
+  const outside = floorRoom?.outside ?? { ...player };
+  floorRoom = { entry, floor, outside, interior: city.getFloor(entry) };
+  currentPlace = null;
+  Object.assign(player, FLOOR_SPAWN);
+  view.classList.add('indoors');
+  floorDialog.close();
+  canvas.focus();
+};
+el('floor-cancel').onclick = () => floorDialog.close();
+function leaveFloor() {
+  if (!floorRoom) return;
+  Object.assign(player, floorRoom.outside);
+  floorRoom = null;
+  view.classList.remove('indoors');
+  canvas.focus();
+}
+el('floor-action').onclick = () => chooseFloor(floorRoom?.entry || entranceNear());
+el('floor-exit').onclick = leaveFloor;
 function takeFerry() {
   if (!playing || guide.open) return;
   const ferry = ferryState(sceneTime);
@@ -219,18 +293,27 @@ function inspect() {
 }
 el('inspect').onclick = inspect;
 window.addEventListener('keydown', e => {
-  if (guide.open || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (guide.open || floorDialog.open || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.code === 'KeyM' && !e.repeat) mapToggle();
   if (!playing) return;
   const key = speedKeys[e.code] || e.code;
-  if (['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight'].includes(key)) {
+  if (['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight','KeyG'].includes(key)) {
     e.preventDefault(); keys.add(key);
   }
+  if (e.code === 'KeyF' && !e.repeat) punch();
   if (e.code === 'KeyE' && !e.repeat) {
-    if (aboard || canBoard(ferryState(sceneTime), player.x, player.y)) takeFerry();
-    else inspect();
+    if (floorRoom) leaveFloor();
+    else if (sparring.active || nearRing()) sparAction();
+    else if (aboard || canBoard(ferryState(sceneTime), player.x, player.y)) takeFerry();
+    else {
+      const entry = entranceNear();
+      if (entry) chooseFloor(entry);
+      else inspect();
+    }
   }
   if (e.code === 'KeyR' && !e.repeat) {
+    if (sparring.active) sparAction();
+    leaveFloor();
     aboard = exitAtDock = false;
     Object.assign(player, SPAWN, { pitch: 0, bob: 0, stride: 0 });
   }
@@ -282,26 +365,40 @@ function tick(dt, t) {
       return;
     }
   }
-  if (!playing || guide.open) return;
-  stepDoors(city.doors, player.x, player.y, dt);
+  if (!playing || guide.open || floorDialog.open) return;
+  const blockedNow = floorRoom ? (x,y) => furnitureBlocked(floorRoom.interior.style,x,y)
+    : (x,y) => blocked(city,x,y) || Math.hypot(x-RING.x,y-RING.opponentY) < .68;
+  const guarding = keys.has('KeyG') || guardTouch;
+  const result = stepSparring(sparring, player, t, guarding);
+  if (result) {
+    el('spar-status').textContent = ({ warn: 'Замах — поставь блок или отойди', guard: 'Блок: −4 HP', hurt: 'Получен удар: −19 HP', dodged: 'Удар мимо' })[result] || '';
+    if (result === 'loss') {
+      nextHeal = t + 3;
+      Object.assign(player, { ...SPAWN, pitch: 0, bob: 0, stride: 0 });
+      notify('Спарринг окончен. Ты на бульваре — HP восстановится.');
+    } else if (result === 'left') { nextHeal = t + 2; notify('Ты вышел из зоны спарринга.'); }
+  }
+  city.sparPose.swing = sparring.strikeAt ? -0.7 + 1.7 * Math.max(0, 1 - (sparring.strikeAt - t) / .53) : 0;
+  if (!sparring.active && t >= nextHeal) sparring.hp = Math.min(100, sparring.hp + dt * 16);
   const f = Number(keys.has('KeyW')) - Number(keys.has('KeyS'));
   const s = Number(keys.has('KeyD')) - Number(keys.has('KeyA'));
   const len = Math.hypot(f, s);
   let targetBob = 0;
   if (len > 0) {
     const running = keys.has('ShiftLeft') || keys.has('ShiftRight');
-    const dist = dt * (running ? 10 : 5.8) / len;
+    const dist = dt * (sparring.active ? (guarding ? 2.4 : 4.2) : running ? 10 : 5.8) / len;
     const x = player.x + (f * Math.sin(player.yaw) + s * Math.cos(player.yaw)) * dist;
     const y = player.y + (f * Math.cos(player.yaw) - s * Math.sin(player.yaw)) * dist;
     const beforeX = player.x, beforeY = player.y;
-    if (!blocked(city, x, player.y)) player.x = x;
-    if (!blocked(city, player.x, y)) player.y = y;
+    if (!blockedNow(x, player.y)) player.x = x;
+    if (!blockedNow(player.x, y)) player.y = y;
     const previousStep = Math.floor(player.stride / Math.PI);
     player.stride += Math.hypot(player.x - beforeX, player.y - beforeY) * 3.7;
-    if (Math.floor(player.stride / Math.PI) > previousStep) footstep(running, Boolean(currentPlace));
+    if (Math.floor(player.stride / Math.PI) > previousStep) footstep(running, Boolean(currentPlace || floorRoom));
     if (player.x !== beforeX || player.y !== beforeY) targetBob = Math.sin(player.stride) * .042;
   }
   player.bob += (targetBob - player.bob) * Math.min(1, dt * 14);
+  if (floorRoom) return;
   currentPlace = city.interiors.find(p => inside(p, player.x, player.y));
   if (currentPlace && !visited.has(currentPlace.name)) {
     visited.add(currentPlace.name);
@@ -349,7 +446,34 @@ function buildMap() {
   c.beginPath(); c.moveTo(u(0), 0); c.lineTo(u(0), map.height); c.moveTo(0, v(0)); c.lineTo(map.width, v(0)); c.stroke();
 }
 function drawMap() {
+  const sparPanel = el('spar-panel');
+  sparPanel.hidden = !playing;
+  el('hp-meter').value = sparring.hp;
+  el('hp-value').textContent = `${Math.ceil(sparring.hp)} / 100`;
+  el('spar-action').hidden = !(nearRing() || sparring.active);
+  el('spar-action').textContent = sparring.active ? 'Выйти из спарринга · E' : 'Начать спарринг · E';
+  el('spar-controls').hidden = !sparring.active;
+  el('spar-hands').hidden = !playing || !sparring.active;
+  el('spar-hands').classList.toggle('guarding', keys.has('KeyG') || guardTouch);
+  el('spar-opponent').value = sparring.opponent;
+  el('spar-guard').setAttribute('aria-pressed', String(keys.has('KeyG') || guardTouch));
+  const floorButton = el('floor-action'), exitButton = el('floor-exit');
+  const entrance = playing && entranceNear();
+  floorButton.hidden = !(entrance || (playing && floorRoom));
+  floorButton.textContent = floorRoom ? 'Выбрать этаж' : 'Выбрать этаж · E';
+  exitButton.hidden = !(playing && floorRoom);
+  const hh = Math.floor(lighting.minutes / 60), mm = Math.floor(lighting.minutes % 60);
+  el('city-time').textContent = `${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}`;
+  if (playing && floorRoom) {
+    el('ferry-panel').hidden = true;
+    el('waypoint').hidden = true;
+    el('inspect').hidden = true;
+    const label = `${floorRoom.entry.name} · этаж ${floorRoom.floor}`;
+    if (label !== positionLabel) el('location').textContent = positionLabel = label;
+    return;
+  }
   ctx.drawImage(mapBase, 0, 0);
+  ctx.fillStyle = '#e7ab9a'; ctx.fillRect(u(RING.x)-4,v(RING.y)-4,8,8);
   for (const p of city.interiors) {
     ctx.beginPath(); ctx.arc(u(p.x), v(p.y), 6.5, 0, Math.PI * 2);
     ctx.strokeStyle = '#152833'; ctx.lineWidth = 2; ctx.stroke();
@@ -406,7 +530,7 @@ function drawMap() {
     action.hidden = !aboard && !canBoard(ferry, player.x, player.y);
     action.textContent = aboard ? (ferry.ramp > .8 ? 'Выйти · E' : exitAtDock ? 'Отменить выход · E' : 'Выйти на следующей · E') : 'Сесть на паром · E';
   }
-  const label = (aboard ? 'На борту парома' : null) ?? currentPlace?.name ?? (nearby ? `Вход: ${nearby.name}` : null) ?? (Math.abs(player.x) < 7 ? 'Центральный бульвар' : player.x < -131 ? 'Речной парк' : player.y > 34 ? 'Северный квартал' : player.y < -34 ? 'Южный квартал' : 'Центральный район');
+  const label = (aboard ? 'На борту парома' : null) ?? currentPlace?.name ?? (entrance ? `Вход: ${entrance.name}` : null) ?? (nearby ? `Вход: ${nearby.name}` : null) ?? (Math.abs(player.x) < 7 ? 'Центральный бульвар' : player.x < -131 ? 'Речной парк' : player.y > 34 ? 'Северный квартал' : player.y < -34 ? 'Южный квартал' : 'Центральный район');
   if (label !== positionLabel) el('location').textContent = positionLabel = label;
 }
 function render(now) {
@@ -414,7 +538,8 @@ function render(now) {
   last = now;
   clock.advance(dt, (step, n) => tick(step, n * step));
   const t = clock.simTimeSec;
-  twilight += ((evening ? 1 : 0) - twilight) * (reduced.matches ? 1 : Math.min(1, dt * 1.7));
+  lighting = dayLighting(t, lightMode);
+  daylightAmount += (lighting.sun - daylightAmount) * (reduced.matches ? 1 : Math.min(1, dt * 1.7));
   // Only the 3D buffer is pixelated. Map, text and controls render at native resolution.
   const density = pixelMode ? Math.min(.78, 490 / Math.max(1, canvas.clientHeight)) : Math.min(1.25, devicePixelRatio);
   const width = Math.max(1, Math.round(canvas.clientWidth * density * resolution));
@@ -430,7 +555,16 @@ function render(now) {
     cam = { x: 61 + 5 * drift, y: -87 + 3 * drift, h: 52, targetX: width / height < 1 ? 14 : -22,
       targetY: 30, targetH: 8, fovDeg: 53 };
   }
+  if (playing && floorRoom) {
+    cam.h += floorElevation(floorRoom.floor);
+    cam.targetH += floorElevation(floorRoom.floor);
+  }
   checked(T.look.at(cam));
+  if (playing && floorRoom) {
+    const id = floorRoom.interior.id;
+    checked(T.look.renderWebGL2({ ids: [id], poses: { [id]: { h: 1 + floorElevation(floorRoom.floor) } }, width, height, bgRgb: [.41,.45,.43], sunDir: [.38,.76,.39],
+      lightTint: [1.0,.98,.92], twoSided: true }));
+  } else {
   const ids = [...city.extras], poses = Object.create(null);
   const forward = [cam.targetX - cam.x, cam.targetY - cam.y];
   const flen = Math.hypot(...forward);
@@ -464,8 +598,9 @@ function render(now) {
     .map(p => ({ ...p, distance: (p.x - cam.x) ** 2 + (p.y - cam.y) ** 2 }))
     .filter(p => p.distance < (playing ? 54 : 85) ** 2 && visible(p.x, p.y, 8))
     .sort((a, b) => a.distance - b.distance).slice(0, 8)
-    .flatMap(p => [p.x - .22, p.y - .28, Number(p.alongY)]);
-  checked(T.look.renderWebGL2({ ids, poses, width, height, gridRoad: [CELL, 4.5, .12], roadShadows, bgRgb: blend(daylight, dusk, twilight), sunDir: blend([.45,.78,.38], [-.65,.43,.55], twilight), lightTint: blend([1,1,1], [.72,.62,.72], twilight), fog: playing ? [53, 130] : [88, 220], twoSided: true }));
+    .flatMap(p => [p.x - lighting.direction[0] * .43, p.y + lighting.direction[2] * .40, Number(p.alongY)]);
+  checked(T.look.renderWebGL2({ ids, poses, width, height, gridRoad: [CELL, 4.5, .12], roadShadows, bgRgb: blend([.12,.16,.27], daylight, daylightAmount), sunDir: lighting.direction, lightTint: blend([.56,.65,.85], [1,1,1], daylightAmount), night: 1 - daylightAmount, fog: playing ? [53, 130] : [88, 220], twoSided: true }));
+  }
   if (now - mapTimer > 100) { drawMap(); mapTimer = now; }
   frames++;
   if (now - report > 1100) {

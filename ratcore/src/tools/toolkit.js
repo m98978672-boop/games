@@ -661,6 +661,7 @@ export function createRatCoreEngine(config = {}) {
           fog: args.fog,
           gridRoad: args.gridRoad,
           roadShadows: args.roadShadows,
+          night: args.night,
           lightTint: args.lightTint,
           sunDir: args.sunDir,
           stylePreset,

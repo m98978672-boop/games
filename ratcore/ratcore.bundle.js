@@ -10246,6 +10246,8 @@ in float v_depth;
 in highp vec3 v_local;
 uniform highp vec3 u_gridRoad; // spacing, road half-width, top height
 uniform bool u_paving;
+uniform int u_structure;
+uniform highp vec2 u_materialLight;
 uniform int u_shadowCount;
 uniform highp vec3 u_roadShadows[8]; // local X, local north, long axis (1 = north)
 uniform vec3 u_sunDir;
@@ -10301,7 +10303,36 @@ void main() {
     base *= 1.0 - (max(edge.x, edge.y) > 0.47 ? 0.12 * visible : 0.0);
     base *= 1.0 + grain(p, 0.22) * 0.06;
   }
-  vec3 rgb = base * light * u_lightTint;
+  vec3 emission = vec3(0.0);
+  if (u_structure == 3) {
+    highp vec2 detail = abs(normal.x) > 0.6 ? v_local.zy : v_local.xy;
+    float paint = grain(detail,0.10) * 0.07;
+    float rim = pow(max(normal.y,0.0),3.0) * 0.07;
+    base *= 1.0 + paint + rim;
+  } else if (u_structure > 0) {
+    highp vec2 wall = abs(normal.x) > 0.6 ? v_local.zy : v_local.xy;
+    if (abs(normal.y) < 0.25) {
+      // Neutral concrete gains a narrow mortar pattern and base occlusion.
+      bool litWindow = distance(base, vec3(173.0,187.0,178.0) / 255.0) < 0.004;
+      bool windowGlass = litWindow || distance(base, vec3(112.0,138.0,145.0) / 255.0) < 0.004;
+      if (windowGlass) {
+        base *= 1.0 + grain(wall, 0.23) * 0.08;
+        if (litWindow && u_structure == 1) emission = vec3(0.48,0.33,0.14) * u_materialLight.x;
+      } else {
+        highp float course = fract(wall.y * 2.0);
+        highp float fade = 1.0 - smoothstep(0.02,0.20,fwidth(wall.y));
+        base *= 1.0 + grain(wall, 0.19) * 0.095 - (course < 0.06 ? fade * 0.065 : 0.0);
+        base *= mix(0.82, 1.0, smoothstep(0.14,0.70,v_local.y));
+      }
+    }
+    if (u_structure == 2 && normal.y > 0.95 && abs(v_local.y - 0.14) < 0.003) {
+      highp vec2 p = v_local.xz;
+      highp vec2 seam = fract(p * vec2(1.75,0.78));
+      highp float visible = 1.0 - smoothstep(0.022,0.13,max(fwidth(p.x),fwidth(p.y)));
+      base *= 1.0 + grain(p,0.28) * 0.10 - (min(seam.x,seam.y) < 0.042 ? visible * 0.15 : 0.0);
+    }
+  }
+  vec3 rgb = base * light * u_lightTint + emission;
   if (u_styleMode == 1) {
     rgb = floor(rgb * 5.0 + 0.5) / 5.0;
   } else if (u_styleMode == 3) {
@@ -10523,6 +10554,8 @@ class WebGL2Renderer {
       uniforms: {
         u_gridRoad: gl.getUniformLocation(prog, 'u_gridRoad'),
         u_paving: gl.getUniformLocation(prog, 'u_paving'),
+        u_structure: gl.getUniformLocation(prog, 'u_structure'),
+        u_materialLight: gl.getUniformLocation(prog, 'u_materialLight'),
         u_shadowCount: gl.getUniformLocation(prog, 'u_shadowCount'),
         u_roadShadows: gl.getUniformLocation(prog, 'u_roadShadows[0]'),
         u_mvp: gl.getUniformLocation(prog, 'u_mvp'),
@@ -10616,7 +10649,7 @@ class WebGL2Renderer {
     return entry;
   }
 
-  renderScene({ vault, entities = [], camera, bgRgb = [0.07, 0.11, 0.16], stylePreset = 'none', objectIdPass = false, twoSided = false, fog = [0, 0], gridRoad = null, roadShadows = [], lightTint = [1, 1, 1], sunDir = this.sunDir } = {}) {
+  renderScene({ vault, entities = [], camera, bgRgb = [0.07, 0.11, 0.16], stylePreset = 'none', objectIdPass = false, twoSided = false, fog = [0, 0], gridRoad = null, roadShadows = [], night = 0, lightTint = [1, 1, 1], sunDir = this.sunDir } = {}) {
     if (!this.gl) {
       return { ok: false, backend: 'unavailable', drawCalls: 0, drawnTris: 0 };
     }
@@ -10643,6 +10676,7 @@ class WebGL2Renderer {
     if (!objectIdPass) {
       gl.uniform3f(progObj.uniforms.u_sunDir, sunDir[0], sunDir[1], sunDir[2]);
       gl.uniform3f(progObj.uniforms.u_lightTint, ...lightTint);
+      gl.uniform2f(progObj.uniforms.u_materialLight, clamp(night, 0, 1), 0);
       const shadowCount = Math.min(8, Math.floor(roadShadows.length / 3));
       gl.uniform1i(progObj.uniforms.u_shadowCount, shadowCount);
       if (shadowCount) gl.uniform3fv(progObj.uniforms.u_roadShadows, new Float32Array(roadShadows.slice(0, shadowCount * 3)));
@@ -10654,7 +10688,7 @@ class WebGL2Renderer {
 
     let drawCalls = 0;
     let drawnTris = 0;
-    let roadActive, pavingActive;
+    let roadActive, pavingActive, structureActive;
     for (const ent of entities) {
       if (!ent || !ent.mesh) continue;
       // Каждая сущность обязана пройти через vault.readSealedMesh (Барьер 2!)
@@ -10670,6 +10704,11 @@ class WebGL2Renderer {
         const oid = ent.objectId || 1;
         gl.uniform3f(progObj.uniforms.u_objectIdRgb, ((oid & 255) / 255), (((oid >> 8) & 255) / 255), (((oid >> 16) & 255) / 255));
       } else {
+        const structure = ent.tag === 'building-material' ? 1 : ent.tag === 'floor-material' ? 2 : ent.tag === 'vehicle-material' ? 3 : 0;
+        if (structure !== structureActive) {
+          structureActive = structure;
+          gl.uniform1i(progObj.uniforms.u_structure, structure);
+        }
         const paving = ent.tag === 'pixel-paving';
         if (paving !== pavingActive) {
           pavingActive = paving;
@@ -12223,6 +12262,7 @@ function createRatCoreEngine(config = {}) {
           fog: args.fog,
           gridRoad: args.gridRoad,
           roadShadows: args.roadShadows,
+          night: args.night,
           lightTint: args.lightTint,
           sunDir: args.sunDir,
           stylePreset,

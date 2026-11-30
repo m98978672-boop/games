@@ -69,6 +69,11 @@ check('stage3d-entry.mjs использует мгновенные DataTexture �
   !stageCode.includes('RoomEnvironment') &&
   !stageCode.includes('MeshStandardMaterial') &&
   !stageCode.includes('CanvasTexture'));
+const mainCode = readFileSync(join(dir, 'src/main.js'), 'utf8');
+check('main.js не блокирует рендер боя при blur окна/iframe (visibilityMuted только для звука) и stage3d имеет авто-фолбэк readPixels',
+  !mainCode.includes('app.tabHidden || app.visibilityMuted') &&
+  stageCode.includes('activateSoftwareFallback') &&
+  stageCode.includes('readPixels'));
 check('index.html содержит кнопку качества 3D, паузу, реванш, 3 слота сборок и авто-порядок верёвочек',
   html.includes('id="btn-quality"') &&
   html.includes('id="btn-pause"') &&
