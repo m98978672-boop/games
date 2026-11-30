@@ -1,3 +1,4 @@
+import { pixelStrokes } from '../lettering.js';
 import { clipBoxJoints } from '../joints.js';
 import { FERRY_STOPS, ferryState, canBoard, arrivalEstimate } from '../ferry.js';
 import { makeCar, carPose, stepTraffic, signal } from '../traffic.js';
@@ -9,7 +10,11 @@ import { createCity, SPAWN, HALF, checked, blocked, inside, stepDoors } from '..
 const engine = createEngine({ modules: ['anim'], heightField: { width: 43, height: 35, cellSize: 10, originX: -230, originY: -170 } });
 const T = engine.tools;
 const rng = createRng(7742);
-const city = createCity(T, () => rng.next());
+const inspected = new Map();
+const city = createCity({ build: { placeEntity: T.build.placeEntity, fromRecipe: args => {
+  if (['near:-1,0', 'far:-1,0'].includes(args.modelId)) inspected.set(args.modelId, args.ops);
+  return T.build.fromRecipe(args);
+}}, anim: T.anim }, () => rng.next());
 
 test('город насчитывает 100 кварталов, безопасный старт и границы', () => {
   assert.equal(city.chunks.length, 100);
@@ -153,4 +158,26 @@ test('маршруты пешеходов обходят фасады, фона�
       }
     }
   }
+});
+
+
+test('стыки стен и крыши галереи закрыты в обеих детализациях, проход сохранён', () => {
+  for (const [id, ops] of inspected) {
+    const solid = (x, h, y) => ops.some(({args,offset:[a,b,c]}) => args.shape === 'box' &&
+      Math.abs(x - a) < args.w / 2 + 1e-8 && h >= b - 1e-8 && h <= b + args.h + 1e-8 && Math.abs(-y - c) < args.d / 2 + 1e-8);
+    for (let h = .3; h <= 6; h += .025) {
+      for (const [x,y] of [[-8,7.5], [8,7.5], [-7.98,-7.5], [7.98,-7.5]]) assert.ok(solid(x,h,y), `${id}: hole at ${x},${h},${y}`);
+    }
+    for (let x = -7.9; x < 8; x += .05) assert.ok(solid(x, 5.95, -7.5));
+    assert.equal(solid(0, 1.5, -7.5), false);
+    assert.ok(solid(0, 3.55, -7.5));
+  }
+  assert.equal(inspected.size, 2);
+});
+
+test('пиксельные буквы вывески укладываются в пятистрочную сетку', () => {
+  const strokes = pixelStrokes('ПОЛИС 32', .1);
+  assert.ok(strokes.length > 30);
+  assert.deepEqual([...new Set(strokes.map(s => Math.round(s.h * 10)))].sort(), [0,1,2,3,4]);
+  for (const s of strokes) assert.ok(s.w >= .1 && Math.abs(s.x) < 2.4);
 });
