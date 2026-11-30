@@ -14,3 +14,4 @@
 @media(max-width:375px){.nav{gap:5px}.nav #map-toggle{width:36px;padding:0}.nav #map-toggle b{display:none}}
 /* Keep map controls stationary when screen rotation changes the layout. */
 .radar{transition:none}
+.view.pixel-mode #scene{image-rendering:pixelated}

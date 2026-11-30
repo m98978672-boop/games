@@ -8,6 +8,18 @@ const map = el('minimap'), ctx = map.getContext('2d');
 const player = { ...SPAWN, pitch: 0, bob: 0, stride: 0 };
 const keys = new Set(), visited = new Set(), examined = new Set(), mapEntries = new Map();
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+let pixelMode = true;
+try { pixelMode = localStorage.getItem('polycity.pixelMode') !== 'off'; } catch {}
+function applyPixelMode() {
+  view.classList.toggle('pixel-mode', pixelMode);
+  el('pixel-graphics').checked = pixelMode;
+}
+applyPixelMode();
+el('pixel-graphics').onchange = e => {
+  pixelMode = e.currentTarget.checked;
+  applyPixelMode();
+  try { localStorage.setItem('polycity.pixelMode', pixelMode ? 'on' : 'off'); } catch {}
+};
 let calmCamera = true;
 try { calmCamera = localStorage.getItem('polycity.calmCamera') !== 'off'; } catch {}
 const steady = () => calmCamera || reduced.matches;
@@ -378,8 +390,10 @@ function render(now) {
   clock.advance(dt, (step, n) => tick(step, n * step));
   const t = clock.simTimeSec;
   twilight += ((evening ? 1 : 0) - twilight) * (reduced.matches ? 1 : Math.min(1, dt * 1.7));
-  const width = Math.max(1, Math.round(canvas.clientWidth * Math.min(1.25, devicePixelRatio) * resolution));
-  const height = Math.max(1, Math.round(canvas.clientHeight * Math.min(1.25, devicePixelRatio) * resolution));
+  // Only the 3D buffer is pixelated. Map, text and controls render at native resolution.
+  const density = pixelMode ? Math.min(.78, 490 / Math.max(1, canvas.clientHeight)) : Math.min(1.25, devicePixelRatio);
+  const width = Math.max(1, Math.round(canvas.clientWidth * density * resolution));
+  const height = Math.max(1, Math.round(canvas.clientHeight * density * resolution));
   if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
   let cam;
   if (playing) {
