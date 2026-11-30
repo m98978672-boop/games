@@ -1,3 +1,4 @@
+import { FERRY_STOPS, ferryState, canBoard, arrivalEstimate } from '../ferry.js';
 import { makeCar, carPose, stepTraffic, signal } from '../traffic.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -38,7 +39,7 @@ test('пять зданий имеют проход с улицы, но стен
 test('анимации меняются со временем и не выходят за допустимые координаты', () => {
   for (const actor of city.actors) {
     const before = actor.pose(0, 0), after = actor.pose(1.412, 1);
-    if (!/^(door-|car-|signal:|cross)/.test(actor.id)) assert.notDeepEqual(before, after, actor.id);
+    if (!/^(door-|car-|signal:|cross|ferry)/.test(actor.id)) assert.notDeepEqual(before, after, actor.id);
     for (const state of [before, after]) {
       if (!state) continue;
       assert.ok(Object.values(state).every(Number.isFinite), actor.id);
@@ -89,4 +90,19 @@ test('120 секунд движения без пересечений кузов
     }
   }
   assert.ok(stopped && moved);
+});
+
+test('причалы достижимы пешком, паром ждёт пассажира и идёт до следующего причала', () => {
+  for (const stop of FERRY_STOPS) {
+    for (let x = stop.x; x < -154; x += .2) assert.equal(blocked(city, x, stop.y), false);
+  }
+  for (const [time, index] of [[2,0], [27,1], [52,2], [77,1], [102,0]]) {
+    const stop = FERRY_STOPS[index], departed = ferryState(time + 11), arrived = ferryState(time + 25);
+    assert.ok(canBoard(ferryState(time), stop.x, stop.y));
+    assert.equal(canBoard(ferryState(time), stop.x + 3, stop.y), false);
+    assert.equal(canBoard(departed, stop.x, stop.y), false);
+    assert.equal(arrivalEstimate(time, arrived.index), 23);
+    assert.equal(arrived.index, ferryState(time).nextIndex);
+    assert.ok(canBoard(arrived, FERRY_STOPS[arrived.index].x, FERRY_STOPS[arrived.index].y));
+  }
 });
