@@ -1,3 +1,4 @@
+import { makeCar, carPose, stepTraffic, signal } from '../traffic.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createEngine, createRng, createHeadlessWebGL2Context } from '../../ratcore/ratcore.js';
@@ -37,10 +38,11 @@ test('пять зданий имеют проход с улицы, но стен
 test('анимации меняются со временем и не выходят за допустимые координаты', () => {
   for (const actor of city.actors) {
     const before = actor.pose(0, 0), after = actor.pose(1.412, 1);
-    if (!actor.id.startsWith('door-')) assert.notDeepEqual(before, after, actor.id);
+    if (!/^(door-|car-|signal:|cross)/.test(actor.id)) assert.notDeepEqual(before, after, actor.id);
     for (const state of [before, after]) {
+      if (!state) continue;
       assert.ok(Object.values(state).every(Number.isFinite), actor.id);
-      assert.ok(Math.abs(state.x) <= 194 && Math.abs(state.y) <= HALF, actor.id);
+      assert.ok(Math.abs(state.x) <= 195 && Math.abs(state.y) <= HALF, actor.id);
     }
   }
 });
@@ -66,4 +68,25 @@ test('WebGL2 рисует только выбранные сущности, со
   checked(T.look.renderWebGL2({ ...args, poses: { [id]: { x: 1, y: 3 } } }));
   assert.notDeepEqual(matrices[0], matrices[1]);
   assert.equal(vertices.length, 1);
+});
+
+
+test('120 секунд движения без пересечений кузовов и с остановками у красного', () => {
+  const cars = Array.from({ length: 38 }, (_, i) => makeCar(i));
+  let stopped = false, moved = false;
+  for (let n = 1; n <= 7200; n++) {
+    const t = n / 60;
+    const before = cars[0].progress;
+    stepTraffic(cars, t, 1 / 60);
+    stopped ||= signal(t) !== 'north' && cars[0].progress === before;
+    moved ||= signal(t) === 'north' && cars[0].progress !== before;
+    const poses = cars.map(carPose);
+    for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) {
+      const a = cars[i], b = cars[j], p = poses[i], q = poses[j];
+      const w = (a.alongY ? .9 : 1.75) + (b.alongY ? .9 : 1.75);
+      const d = (a.alongY ? 1.75 : .9) + (b.alongY ? 1.75 : .9);
+      assert.ok(Math.abs(p.x - q.x) >= w || Math.abs(p.y - q.y) >= d, `cars ${i}/${j} at ${t}`);
+    }
+  }
+  assert.ok(stopped && moved);
 });

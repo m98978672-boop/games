@@ -1,3 +1,4 @@
+import { stepTraffic } from './traffic.js';
 import { SIZE, HALF, SPAWN, createCity, checked, blocked, inside, stepDoors } from './world.js';
 
 const el = id => document.getElementById(id);
@@ -46,6 +47,7 @@ el('sound-toggle').onclick = () => {
   el('sound-toggle').title = muted ? 'Включить звук' : 'Выключить звук';
   if (!muted && playing) prepareAudio();
 };
+let destination;
 let mapBase, positionLabel = '', currentPlace;
 const clock = GamesEngine.clock({ tickHz: 60 });
 
@@ -93,10 +95,34 @@ const notes = {
   'МУЗЕЙ': 'Двускатная форма: профиль треугольника повторяется вдоль крыши.',
 };
 const nearbyExhibit = () => currentPlace && Math.hypot(currentPlace.x - player.x, currentPlace.y + 5.95 - player.y) < 3.1;
+const SAVE_KEY = 'polycity.progress.v1';
+function saveProgress() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ visited: [...visited], examined: [...examined] })); }
+  catch { /* Storage is optional in private or embedded sessions. */ }
+}
+function updateProgress() {
+  el('progress').textContent = `Открыто ${visited.size} / ${city.interiors.length} зданий`;
+  el('journal').textContent = `Экспонаты: ${examined.size} / ${city.interiors.length}`;
+  for (const [name, item] of mapEntries) item.classList.toggle('visited', visited.has(name));
+}
+function loadProgress() {
+  try {
+    const data = JSON.parse(localStorage.getItem(SAVE_KEY));
+    for (const place of city.interiors) {
+      if (Array.isArray(data?.visited) && data.visited.includes(place.name)) visited.add(place.name);
+      if (Array.isArray(data?.examined) && data.examined.includes(place.name)) examined.add(place.name);
+    }
+  } catch { /* Invalid saves do not block the game. */ }
+  updateProgress();
+}
+el('reset-progress').onclick = () => {
+  if (!city || !confirm('Очистить посещения и коллекцию экспонатов?')) return;
+  visited.clear(); examined.clear(); saveProgress(); updateProgress();
+};
 function inspect() {
   if (!playing || !nearbyExhibit()) return;
   examined.add(currentPlace.name);
-  el('journal').textContent = `Экспонаты: ${examined.size} / ${city.interiors.length}`;
+  saveProgress(); updateProgress();
   notify(`${notes[currentPlace.kind]}${examined.size === city.interiors.length ? ' Коллекция собрана!' : ''}`);
 }
 el('inspect').onclick = inspect;
@@ -145,7 +171,8 @@ for (const b of el('touch').querySelectorAll('button')) {
   b.addEventListener('pointerdown', e => { b.setPointerCapture(e.pointerId); keys.add(b.dataset.key); });
   for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(event, () => keys.delete(b.dataset.key));
 }
-function tick(dt) {
+function tick(dt, t) {
+  stepTraffic(city.cars, t, dt);
   if (!playing || guide.open) return;
   stepDoors(city.doors, player.x, player.y, dt);
   const f = Number(keys.has('KeyW')) - Number(keys.has('KeyS'));
@@ -169,8 +196,7 @@ function tick(dt) {
   currentPlace = city.interiors.find(p => inside(p, player.x, player.y));
   if (currentPlace && !visited.has(currentPlace.name)) {
     visited.add(currentPlace.name);
-    mapEntries.get(currentPlace.name).classList.add('visited');
-    el('progress').textContent = `Открыто ${visited.size} / ${city.interiors.length} зданий`;
+    saveProgress(); updateProgress();
     notify(visited.size === city.interiors.length ? '◆ Все пять зданий исследованы!' : `◆ Открыто: ${currentPlace.name}`);
   }
 }
@@ -181,7 +207,16 @@ function buildMap() {
     const item = document.createElement('li');
     const dot = document.createElement('i');
     dot.style.background = place.color;
-    item.append(dot, place.name);
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.append(dot, place.name);
+    button.setAttribute('aria-pressed', 'false');
+    button.onclick = () => {
+      destination = destination === place ? null : place;
+      for (const [name, entry] of mapEntries) entry.firstElementChild.setAttribute('aria-pressed', name === destination?.name);
+      drawMap();
+    };
+    item.append(button);
     el('map-list').append(item);
     mapEntries.set(place.name, item);
   }
@@ -209,6 +244,19 @@ function drawMap() {
     ctx.strokeStyle = '#152833'; ctx.lineWidth = 2; ctx.stroke();
     ctx.fillStyle = visited.has(p.name) ? '#e5ff9a' : '#ffd28f'; ctx.fill();
   }
+  for (const p of city.interiors) {
+    ctx.fillStyle = '#edf6d4'; ctx.fillRect(u(p.x) - 3, v(p.y - 8) - 3, 6, 6);
+  }
+  if (destination) {
+    ctx.beginPath(); ctx.moveTo(u(player.x), v(player.y)); ctx.lineTo(u(destination.x), v(destination.y - 8));
+    ctx.strokeStyle = '#d7f58a'; ctx.lineWidth = 2; ctx.setLineDash([4, 4]); ctx.stroke(); ctx.setLineDash([]);
+  }
+  const dx = destination ? destination.x - player.x : 0, dy = destination ? destination.y - 8 - player.y : 0;
+  el('waypoint').hidden = !playing || !destination;
+  if (destination) {
+    el('waypoint-arrow').style.transform = `rotate(${Math.atan2(dx, dy) - player.yaw}rad)`;
+    el('waypoint-name').textContent = `${destination.name} · ${Math.round(Math.hypot(dx, dy))} м`;
+  }
   ctx.save(); ctx.translate(u(player.x), v(player.y)); ctx.rotate(player.yaw);
   ctx.beginPath(); ctx.moveTo(0, -15); ctx.lineTo(9, 8); ctx.lineTo(0, 4); ctx.lineTo(-9, 8); ctx.closePath();
   ctx.fillStyle = '#f4ffda'; ctx.strokeStyle = '#17282e'; ctx.lineWidth = 3; ctx.stroke(); ctx.fill(); ctx.restore();
@@ -222,7 +270,7 @@ function drawMap() {
 function render(now) {
   const dt = last ? (now - last) / 1000 : 0;
   last = now;
-  clock.advance(dt, tick);
+  clock.advance(dt, (step, n) => tick(step, n * step));
   const t = clock.simTimeSec;
   const width = Math.max(1, Math.round(canvas.clientWidth * Math.min(1.25, devicePixelRatio) * resolution));
   const height = Math.max(1, Math.round(canvas.clientHeight * Math.min(1.25, devicePixelRatio) * resolution));
@@ -260,7 +308,7 @@ function render(now) {
   const pulse = checked(T.anim.sampleClip({ id: 'beacon-hover', timeSec: t })).value;
   for (const actor of city.actors) {
     const p = actor.pose(t, pulse);
-    if (!visible(p.x, p.y, actor.id.startsWith('cloud') ? 24 : 5)) continue;
+    if (!p || !visible(p.x, p.y, actor.id.startsWith('cloud') ? 24 : 5)) continue;
     if (actor.id.startsWith('leg') && Math.hypot(p.x - cam.x, p.y - cam.y) > 48) continue;
     ids.push(actor.id); poses[actor.id] = p;
   }
@@ -303,7 +351,7 @@ GamesEngine.create({ seed: 7742, modules: ['anim', 'audio'], heightField: { widt
   T = engine.tools;
   initRenderer();
   city = createCity(T, GamesEngine.rng(7742).next);
-  buildMap(); drawMap();
+  buildMap(); loadProgress(); drawMap();
   start.disabled = false;
   start.innerHTML = 'Войти в город <span aria-hidden="true">↗</span>';
   raf = requestAnimationFrame(frame);
