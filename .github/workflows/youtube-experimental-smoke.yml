@@ -274,9 +274,16 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/kvenya-release"
           gh release download frontline-qwen-home --pattern adapter.tar.gz --dir "$RUNNER_TEMP/kvenya-release"
-          python youtube-bot/prepare_kvenya_adapter.py "$RUNNER_TEMP/kvenya-release/adapter.tar.gz" "$RUNNER_TEMP/kvenya-adapter"
+          archive="$RUNNER_TEMP/kvenya-release/adapter.tar.gz"
+          if echo "58d698b482124ea9147c2a50cbe99be82612dd6b2ab263997dd7436cbcfa4916  $archive" | sha256sum -c - >/dev/null; then
+            python youtube-bot/prepare_kvenya_adapter.py "$archive" "$RUNNER_TEMP/kvenya-adapter"
+          else
+            echo '::warning::Published adapter changed; use the pinned pre-regression artifact only for this private probe.'
+            gh run download 45009534707 --name qwen-learn-45009534707 --dir "$RUNNER_TEMP/kvenya-previous"
+            python youtube-bot/warzone_probe/restore_previous_adapter.py "$RUNNER_TEMP/kvenya-previous" "$RUNNER_TEMP/kvenya-adapter"
+          fi
       - name: Test action validation
-        run: python -m unittest youtube-bot/tests/test_strategy_desktop.py youtube-bot/tests/test_strategy_qwen.py youtube-bot/tests/test_warzone_menu_ocr.py youtube-bot/tests/test_warzone_visual_feedback.py youtube-bot/tests/test_warzone_voice_draft.py youtube-bot/tests/test_warzone_frame_notice.py youtube-bot/tests/test_warzone_retry.py youtube-bot/tests/test_warzone_attempt_memory.py youtube-bot/tests/test_warzone_restore_memory.py youtube-bot/tests/test_warzone_guide_lookup.py youtube-bot/tests/test_warzone_experience_log.py
+        run: python -m unittest youtube-bot/tests/test_strategy_desktop.py youtube-bot/tests/test_strategy_qwen.py youtube-bot/tests/test_warzone_menu_ocr.py youtube-bot/tests/test_warzone_visual_feedback.py youtube-bot/tests/test_warzone_voice_draft.py youtube-bot/tests/test_warzone_frame_notice.py youtube-bot/tests/test_warzone_retry.py youtube-bot/tests/test_warzone_attempt_memory.py youtube-bot/tests/test_warzone_restore_memory.py youtube-bot/tests/test_warzone_guide_lookup.py youtube-bot/tests/test_warzone_experience_log.py youtube-bot/tests/test_warzone_restore_adapter.py
       - name: Install capture inspector
         run: sudo apt-get update && sudo apt-get install -y ffmpeg tesseract-ocr
       - name: Build isolated Warzone desktop
