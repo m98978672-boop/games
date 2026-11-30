@@ -383,28 +383,28 @@ jobs:
           INSPECT_STEP: ${{ inputs.inspect_step }}
         run: |
           [[ "$INSPECT_STEP" =~ ^[1-9][0-9]?$ ]] && (( 10#$INSPECT_STEP <= 57 )) || { echo 'Invalid inspect step'; exit 1; }
-          PYTHONPATH=youtube-bot python youtube-bot/warzone_probe/action_notice.py "$RUNNER_TEMP/private-capture" "$((10#$INSPECT_STEP + 0))"
+          PYTHONPATH=youtube-bot python youtube-bot/warzone_probe/action_notice.py "$RUNNER_TEMP/private-capture" "$((10#$INSPECT_STEP + 0))" after
       - name: Show recorded action 2 of 4
         if: ${{ inputs.inspect_step != '0' }}
         env:
           INSPECT_STEP: ${{ inputs.inspect_step }}
         run: |
           [[ "$INSPECT_STEP" =~ ^[1-9][0-9]?$ ]] && (( 10#$INSPECT_STEP <= 57 )) || { echo 'Invalid inspect step'; exit 1; }
-          PYTHONPATH=youtube-bot python youtube-bot/warzone_probe/action_notice.py "$RUNNER_TEMP/private-capture" "$((10#$INSPECT_STEP + 1))"
+          PYTHONPATH=youtube-bot python youtube-bot/warzone_probe/action_notice.py "$RUNNER_TEMP/private-capture" "$((10#$INSPECT_STEP + 1))" after
       - name: Show recorded action 3 of 4
         if: ${{ inputs.inspect_step != '0' }}
         env:
           INSPECT_STEP: ${{ inputs.inspect_step }}
         run: |
           [[ "$INSPECT_STEP" =~ ^[1-9][0-9]?$ ]] && (( 10#$INSPECT_STEP <= 57 )) || { echo 'Invalid inspect step'; exit 1; }
-          PYTHONPATH=youtube-bot python youtube-bot/warzone_probe/action_notice.py "$RUNNER_TEMP/private-capture" "$((10#$INSPECT_STEP + 2))"
+          PYTHONPATH=youtube-bot python youtube-bot/warzone_probe/action_notice.py "$RUNNER_TEMP/private-capture" "$((10#$INSPECT_STEP + 2))" after
       - name: Show recorded action 4 of 4
         if: ${{ inputs.inspect_step != '0' }}
         env:
           INSPECT_STEP: ${{ inputs.inspect_step }}
         run: |
           [[ "$INSPECT_STEP" =~ ^[1-9][0-9]?$ ]] && (( 10#$INSPECT_STEP <= 57 )) || { echo 'Invalid inspect step'; exit 1; }
-          PYTHONPATH=youtube-bot python youtube-bot/warzone_probe/action_notice.py "$RUNNER_TEMP/private-capture" "$((10#$INSPECT_STEP + 3))"
+          PYTHONPATH=youtube-bot python youtube-bot/warzone_probe/action_notice.py "$RUNNER_TEMP/private-capture" "$((10#$INSPECT_STEP + 3))" after
       - name: Inspect action trace and mission screenshots
         run: |
           PYTHONPATH=youtube-bot python - <<'PYCODE'
