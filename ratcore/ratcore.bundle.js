@@ -8544,6 +8544,7 @@ uniform vec3 u_sunDir;
 uniform vec3 u_fogColor;
 uniform vec2 u_fogRange;
 uniform bool u_twoSided;
+uniform vec3 u_lightTint;
 uniform int u_styleMode; // 0=none, 1=ps1, 2=crt, 3=thermal, 4=nightvision, 5=cel
 out vec4 outColor;
 
@@ -8551,7 +8552,7 @@ void main() {
   vec3 normal = normalize(v_normal) * (u_twoSided && !gl_FrontFacing ? -1.0 : 1.0);
   float ambient = u_twoSided ? 0.56 : 0.28;
   float light = ambient + (1.0 - ambient) * max(dot(normal, normalize(u_sunDir)), 0.0);
-  vec3 rgb = v_color.rgb * light;
+  vec3 rgb = v_color.rgb * light * u_lightTint;
   if (u_styleMode == 1) {
     rgb = floor(rgb * 5.0 + 0.5) / 5.0;
   } else if (u_styleMode == 3) {
@@ -8772,6 +8773,7 @@ class WebGL2Renderer {
         u_mvp: gl.getUniformLocation(prog, 'u_mvp'),
         u_normalMat: gl.getUniformLocation(prog, 'u_normalMat'),
         u_sunDir: gl.getUniformLocation(prog, 'u_sunDir'),
+        u_lightTint: gl.getUniformLocation(prog, 'u_lightTint'),
         u_twoSided: gl.getUniformLocation(prog, 'u_twoSided'),
         u_fogRange: gl.getUniformLocation(prog, 'u_fogRange'),
         u_fogColor: gl.getUniformLocation(prog, 'u_fogColor'),
@@ -8859,7 +8861,7 @@ class WebGL2Renderer {
     return entry;
   }
 
-  renderScene({ vault, entities = [], camera, bgRgb = [0.07, 0.11, 0.16], stylePreset = 'none', objectIdPass = false, twoSided = false, fog = [0, 0] } = {}) {
+  renderScene({ vault, entities = [], camera, bgRgb = [0.07, 0.11, 0.16], stylePreset = 'none', objectIdPass = false, twoSided = false, fog = [0, 0], lightTint = [1, 1, 1], sunDir = this.sunDir } = {}) {
     if (!this.gl) {
       return { ok: false, backend: 'unavailable', drawCalls: 0, drawnTris: 0 };
     }
@@ -8884,7 +8886,8 @@ class WebGL2Renderer {
     const vp = mulMat4(proj, view);
 
     if (!objectIdPass) {
-      gl.uniform3f(progObj.uniforms.u_sunDir, this.sunDir[0], this.sunDir[1], this.sunDir[2]);
+      gl.uniform3f(progObj.uniforms.u_sunDir, sunDir[0], sunDir[1], sunDir[2]);
+      gl.uniform3f(progObj.uniforms.u_lightTint, ...lightTint);
       gl.uniform1i(progObj.uniforms.u_twoSided, Number(twoSided));
       gl.uniform3f(progObj.uniforms.u_fogColor, ...bgRgb);
       gl.uniform2f(progObj.uniforms.u_fogRange, ...fog);
@@ -10399,6 +10402,8 @@ function createRatCoreEngine(config = {}) {
           bgRgb: args.bgRgb ?? bgRgb,
           twoSided: Boolean(args.twoSided),
           fog: args.fog,
+          lightTint: args.lightTint,
+          sunDir: args.sunDir,
           stylePreset,
           objectIdPass: Boolean(args.objectIdPass),
         });

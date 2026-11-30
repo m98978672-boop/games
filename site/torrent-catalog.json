@@ -6,8 +6,8 @@
     "games": 236,
     "storefront": 20,
     "collection": 216,
-    "files": 2183,
-    "totalBytes": 54261649,
+    "files": 2184,
+    "totalBytes": 54273024,
     "chunks": 406,
     "blockedFiles": 5
   },
@@ -21,11 +21,11 @@
       "play": "polycity/index.html",
       "cover": "polycity/cover.svg",
       "dir": "polycity",
-      "infoHash": "c6c14fae087ea75d88dd82a9e94da312387e909f232aca739b8f178f9edb72f6",
-      "totalSize": 55148,
+      "infoHash": "073bf8ad4bb49f49c34b1748035ce8d647d682080cd64667b7582d48c8b57a28",
+      "totalSize": 66523,
       "chunkSize": 262144,
       "chunkCount": 1,
-      "fileCount": 6,
+      "fileCount": 7,
       "files": [
         {
           "path": "cover.svg",
@@ -33,19 +33,24 @@
           "sha256": "570d3c46736b93a31070feaa82ae68c270eca28e45ae7d830edd5e6930a2de5d"
         },
         {
+          "path": "ferry.js",
+          "size": 1880,
+          "sha256": "6bbbe77ef90bcd00cdfaa22ce6cf96fdca45fce8007ff67be7980d3ebd9b4e21"
+        },
+        {
           "path": "index.html",
-          "size": 5628,
-          "sha256": "b4bc7028d4b416ba1c3ec632fed0a71d92eb12bfd0471aabfa27be9edb5014d5"
+          "size": 6186,
+          "sha256": "fb785cf184e553f76e56d138836d3c6b39b19619a68882e230e75be5288c2e6e"
         },
         {
           "path": "main.js",
-          "size": 17803,
-          "sha256": "225fcd866ea3e826dca1196bbc4b339dface4d80b83b0b6e2163daf0363c7797"
+          "size": 23116,
+          "sha256": "44bdd12f578c4eb367c79c2d432871c15775968f8d8fce824b8a5671b3a7af20"
         },
         {
           "path": "style.css",
-          "size": 9614,
-          "sha256": "1160fa0d52fb526d68c06e4bfa1ffff0dfb0a157c635c40a0aaad4a6cd442031"
+          "size": 10533,
+          "sha256": "adb66a935e9e2ef293ac92cbd9060845fb465dae48f63d78304c92c220595060"
         },
         {
           "path": "traffic.js",
@@ -54,8 +59,8 @@
         },
         {
           "path": "world.js",
-          "size": 18347,
-          "sha256": "54e106411ead7a76e53fc509bdc4e029010c0a575fb16c677cb2c6733be69a04"
+          "size": 21052,
+          "sha256": "99a6df26ffe46e366470584e0f04dce8a9fbe8b978a268d15df457990c61ce38"
         }
       ],
       "blocked": [],

@@ -1,3 +1,4 @@
+import { FERRY_STOPS, FERRY_X, ferryState } from './ferry.js';
 import { makeCar, carPose, signal, pedestrianProgress } from './traffic.js';
 export const SIZE = 320;
 export const CELL = 32;
@@ -297,20 +298,66 @@ export function createCity(T, rng) {
   const ground = [];
   add(ground, box(SIZE, .12, SIZE, STREET), 0, 0, 0);
   const extras = [model('ground', ground, 0, 0), model('river', river, -159, 0)];
-  const boat = [], foam = [];
-  add(boat, box(2.65, .48, 6.4, '#425c66'), 0, 0, 0);
-  add(boat, box(2.44, .12, 6.15, '#d2c8ac'), 0, 0, .48);
-  add(boat, box(1.73, .93, 1.8, '#c9d5c6'), 0, -.65, .6);
-  add(boat, box(1.82, .16, 1.95, '#bd825f'), 0, -.65, 1.55);
-  add(boat, box(1.45, .4, .11, '#528492'), 0, .27, .93);
-  for (const side of [-1, 1]) add(foam, box(.16, .025, 3.6, '#a9c6bf'), side * .93, -4.95, 0);
-  function sailing(t) {
-    const a = t * .07;
-    const x = -181 + 10 * Math.cos(a), y = 96 * Math.sin(a);
-    return { x, y, yawDeg: -Math.atan2(-10 * Math.sin(a), 96 * Math.cos(a)) * 180 / Math.PI };
+  const boat = [], foam = [], docks = [], ramp = [];
+  add(boat, box(3.65, .45, 10, '#476374'), 0, 0, 0);
+  add(boat, box(3.54, .16, 9.76, '#d9c6a5'), 0, 0, .45);
+  add(boat, box(3.53, .28, 9.8, '#dde6db'), 0, 0, .19);
+  add(boat, box(2.48, 1.53, 2.29, '#dce7dc'), 0, 2.65, .61);
+  add(boat, box(2.29, .67, .09, '#58888f'), 0, 3.80, 1.18);
+  add(boat, box(2.68, .18, 2.53, '#bb6854'), 0, 2.65, 2.14);
+  add(boat, box(.13, 1.12, .13, '#675d59'), 0, 2.65, 2.32);
+  add(boat, box(.67, .32, .08, '#edb785'), -.33, 2.65, 3.1);
+  for (const side of [-1, 1]) {
+    for (const y of [-4.55, -1.4, 1.4, 4.55]) add(boat, box(.11, .77, .11, '#456470'), side * 1.68, y, .61);
+    for (const y of [-3, 3]) add(boat, box(.08, .09, 3.1, '#809b9b'), side * 1.68, y, 1.32);
+    add(boat, box(.12, .62, 3, '#74857b'), side * 1.18, -2.9, .61);
+    add(foam, box(.25, .022, 5, '#c0d8d1'), side * .85, -8.7, 0);
   }
-  actor('river-boat', boat, -181, 0, 1.08, t => ({ ...sailing(t), h: 1.08 + .05 * Math.sin(t * 2.4) }));
-  actor('river-boat-foam', foam, -181, 0, 1.105, sailing);
+  add(ramp, box(4, .12, 1.52, '#bcc5ae'), 0, 0, 0);
+  add(ramp, box(3.86, .09, .11, '#daa46c'), 0, -.72, .12);
+  add(ramp, box(3.86, .09, .11, '#daa46c'), 0, .72, .12);
+  // Railings are built in segments so pier approaches stay completely open.
+  for (const [lo, hi] of [[-156, -85], [-75, -5], [5, 75], [85, 156]]) {
+    const x = -158.65, localX = x + 157;
+    add(docks, box(.12, .1, hi - lo, '#617779'), localX, (hi + lo) / 2, 1.25);
+    add(docks, box(.09, .07, hi - lo, '#829496'), localX, (hi + lo) / 2, .8);
+    for (let y = lo + 1; y < hi; y += 4.5) add(docks, box(.14, 1.02, .14, '#566b6f'), localX, y, .32);
+    for (let j = -5; j < 5; j++) {
+      const start = Math.max(lo, j * CELL), end = Math.min(hi, (j + 1) * CELL);
+      if (end > start) cells.get(`-5,${j}`).push({ x, y: (end + start) / 2, w: .14, d: end - start });
+    }
+  }
+  for (const stop of FERRY_STOPS) {
+    // Paving and pier fittings make the boarding point readable from the park.
+    add(docks, box(4.2, .045, 2.35, '#d0c9aa'), 4.42, stop.y, .325);
+    for (const y of [-3.2, 3.2]) {
+      add(docks, box(1.9, .11, .53, '#a67d60'), 5.2, stop.y + y, .72);
+      for (const x of [4.64, 5.78]) add(docks, box(.16, .44, .37, '#51666a'), x, stop.y + y, .28);
+      cells.get(`-5,${Math.floor((stop.y + y) / CELL)}`).push({ x: -151.8, y: stop.y + y, w: 1.9, d: .53 });
+    }
+    add(docks, box(5.9, .24, 8.6, '#b9a182'), -1.65, stop.y, .22);
+    add(docks, box(5.9, .04, .16, '#f6cf85'), -1.65, stop.y - 4.2, .46);
+    for (const side of [-1, 1]) {
+      add(docks, box(.24, 1.21, .24, '#53676d'), -4.4, stop.y + side * 3.83, .46);
+      add(docks, box(.31, .17, .31, '#eabc79'), -4.4, stop.y + side * 3.83, 1.67);
+    }
+    add(docks, box(.15, 2.75, .15, '#537882'), 3.55, stop.y - 3.15, .19);
+    add(docks, box(.36, .66, .91, '#5da7a2'), 3.55, stop.y - 3.15, 2.45);
+    add(docks, box(.1, .14, .92, '#eee4b9'), 3.76, stop.y - 3.15, 2.6);
+  }
+  extras.push(model('ferry-docks', docks, -157, 0));
+  actor('ferry', boat, FERRY_X, -80, 1.08, t => {
+    const p = ferryState(t);
+    return { x: p.x, y: p.y, yawDeg: p.yawDeg, h: 1.065 + .044 * p.wake * Math.sin(t * 3) };
+  });
+  actor('ferry-foam', foam, FERRY_X, -80, 1.105, t => {
+    const p = ferryState(t);
+    return p.wake > .18 ? { x: p.x, y: p.y, yawDeg: p.yawDeg, scale: .75 + p.wake * .25 } : null;
+  });
+  actor('ferry-ramp', ramp, FERRY_X + 3.25, -80, 1.47, t => {
+    const p = ferryState(t);
+    return p.ramp > .02 ? { x: FERRY_X + 3.25, y: p.y, scale: .18 + p.ramp * .82 } : null;
+  });
   for (let i = 0; i < 12; i++) {
     const wake = [];
     add(wake, box(3.8, .02, .22, '#b3d6cc'), 0, 0, 0);

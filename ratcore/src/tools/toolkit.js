@@ -608,6 +608,8 @@ export function createRatCoreEngine(config = {}) {
           bgRgb: args.bgRgb ?? bgRgb,
           twoSided: Boolean(args.twoSided),
           fog: args.fog,
+          lightTint: args.lightTint,
+          sunDir: args.sunDir,
           stylePreset,
           objectIdPass: Boolean(args.objectIdPass),
         });
