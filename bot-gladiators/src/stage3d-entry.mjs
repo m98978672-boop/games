@@ -782,28 +782,85 @@ export function createBattleStage3D(canvas) {
     beamList.push({ mesh, mat, ttl, maxTtl: ttl });
   }
 
-  // Состояние камеры: свободное вращение мышью/пальцем + 3 ракурса
+  // Состояние камеры: автомасштаб под телефон/ПК, учёт свободной зоны экрана, щипок 2 пальцами и 3 ракурса
   const camState = {
     mode: 'broadcast', // 'broadcast' | 'chase' | 'top'
     userYawOffset: 0.32,
     userPitch: 0.58,
     userDistMul: 1.0,
+    aspectDistMul: 1.0,
+    viewW: 960,
+    viewH: 540,
+    safeTopPx: 48,
+    safeBottomPx: 150,
+    manualCombatMouse: false,
     dragging: false,
     lastX: 0,
     lastY: 0,
+    pinchDist: 0,
     shake: 0,
     curPos: new THREE.Vector3(0, 12, -17),
     curLook: new THREE.Vector3(0, 0.8, 0)
   };
 
-  // Вращение 3D-камеры мышью / тачем и зум колесом
+  const activePointers = new Map();
+
+  function applyCameraProjection() {
+    const cw = Math.max(320, camState.viewW);
+    const ch = Math.max(220, camState.viewH);
+    const aspect = cw / ch;
+    camera.aspect = aspect;
+    // Автомасштаб угла обзора (FOV) для вертикальных экранов телефонов, планшетов и широких мониторов ПК!
+    if (aspect < 1.32) {
+      camera.fov = Math.min(65, Math.max(44, 44 * Math.pow(1.32 / Math.max(0.42, aspect), 0.50)));
+    } else {
+      camera.fov = 43;
+    }
+    camState.aspectDistMul = aspect < 1.0 ? (1.10 + (1.0 - Math.max(0.42, aspect)) * 0.42) : 1.0;
+
+    // Смещаем оптический центр 3D-камеры ровно в свободную область между верхней шапкой и нижним пультом!
+    const offsetY = Math.round((camState.safeBottomPx - camState.safeTopPx) * 0.44);
+    if (typeof camera.setViewOffset === 'function') {
+      if (Math.abs(offsetY) > 4) {
+        camera.setViewOffset(cw, ch, 0, offsetY, cw, ch);
+      } else if (typeof camera.clearViewOffset === 'function') {
+        camera.clearViewOffset();
+      }
+    }
+    camera.updateProjectionMatrix();
+  }
+
+  // Вращение 3D-камеры мышью / пальцем + щипок двумя пальцами (Pinch-to-Zoom) + колесо мыши
   canvas.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (activePointers.size === 2) {
+      const pts = Array.from(activePointers.values());
+      camState.pinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      camState.dragging = false;
+      return;
+    }
+    // В ручном бою ЛКМ целит и атакует по арене (а правая/средняя кнопка мыши вращает камеру!)
+    if (e.pointerType === 'mouse' && camState.manualCombatMouse && e.button === 0) return;
+    if (e.pointerType === 'mouse' && e.button !== 0 && e.button !== 2 && e.button !== 1) return;
     camState.dragging = true;
     camState.lastX = e.clientX;
     camState.lastY = e.clientY;
   });
+
   window.addEventListener('pointermove', (e) => {
+    if (activePointers.has(e.pointerId)) {
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+    if (activePointers.size === 2) {
+      const pts = Array.from(activePointers.values());
+      const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      if (camState.pinchDist > 12 && d > 12) {
+        const scale = camState.pinchDist / d;
+        camState.userDistMul = Math.max(0.55, Math.min(1.75, camState.userDistMul * scale));
+      }
+      camState.pinchDist = d;
+      return;
+    }
     if (!camState.dragging) return;
     const dx = e.clientX - camState.lastX;
     const dy = e.clientY - camState.lastY;
@@ -812,17 +869,34 @@ export function createBattleStage3D(canvas) {
     camState.userYawOffset -= dx * 0.007;
     camState.userPitch = Math.max(0.24, Math.min(1.22, camState.userPitch + dy * 0.005));
   });
-  window.addEventListener('pointerup', () => { camState.dragging = false; });
+
+  const endPtr = (e) => {
+    if (e && e.pointerId !== undefined) activePointers.delete(e.pointerId);
+    if (activePointers.size < 2) camState.pinchDist = 0;
+    if (activePointers.size === 0) camState.dragging = false;
+  };
+  window.addEventListener('pointerup', endPtr);
+  window.addEventListener('pointercancel', endPtr);
+
   canvas.addEventListener('wheel', (e) => {
-    camState.userDistMul = Math.max(0.55, Math.min(1.65, camState.userDistMul + (e.deltaY > 0 ? 0.08 : -0.08)));
+    camState.userDistMul = Math.max(0.55, Math.min(1.75, camState.userDistMul + (e.deltaY > 0 ? 0.08 : -0.08)));
   }, { passive: true });
 
   function resize(w, h) {
-    const cw = Math.max(320, Math.floor(w));
-    const ch = Math.max(220, Math.floor(h));
-    renderer.setSize(cw, ch, false);
-    camera.aspect = cw / ch;
-    camera.updateProjectionMatrix();
+    camState.viewW = Math.max(320, Math.floor(w));
+    camState.viewH = Math.max(220, Math.floor(h));
+    renderer.setSize(camState.viewW, camState.viewH, false);
+    applyCameraProjection();
+  }
+
+  function setSafeInsets(topPx, bottomPx) {
+    const t = Math.max(0, Math.floor(topPx || 0));
+    const b = Math.max(0, Math.floor(bottomPx || 0));
+    if (Math.abs(t - camState.safeTopPx) > 3 || Math.abs(b - camState.safeBottomPx) > 3) {
+      camState.safeTopPx = t;
+      camState.safeBottomPx = b;
+      applyCameraProjection();
+    }
   }
 
   // Геометрия бегущей гусеничной ленты вокруг катков (верх -> передний полукруг -> низ -> задний полукруг)
@@ -1357,19 +1431,30 @@ export function createBattleStage3D(canvas) {
       }
       syncProjectilesAndMines(bout);
 
-      // Умная ТВ-камера: всегда держит ОБОИХ роботов крупно в кадре!
-      const midX = (bout.botA.x + bout.botB.x) * 0.5;
-      const midZ = (bout.botA.z + bout.botB.z) * 0.5;
-      const sep = Math.hypot(bout.botA.x - bout.botB.x, bout.botA.z - bout.botB.z);
+      // Умная ТВ-камера с автомасштабом под портретный телефон и широкий монитор ПК (держит всех живых бойцов в кадре!)
+      let minX = bout.botA.x, maxX = bout.botA.x;
+      let minZ = bout.botA.z, maxZ = bout.botA.z;
+      const trackBots = [bout.botB].concat(bout.extraBots || []);
+      for (const tb of trackBots) {
+        if (!tb || (tb.hp <= 0 && tb.fellOut)) continue;
+        if (tb.x < minX) minX = tb.x;
+        if (tb.x > maxX) maxX = tb.x;
+        if (tb.z < minZ) minZ = tb.z;
+        if (tb.z > maxZ) maxZ = tb.z;
+      }
+      const midX = (minX + maxX) * 0.5;
+      const midZ = (minZ + maxZ) * 0.5;
+      const sep = Math.hypot(maxX - minX, maxZ - minZ);
+      const effZoom = camState.userDistMul * camState.aspectDistMul;
 
       let targetPos;
       let targetLook;
 
       if (camState.mode === 'chase' && !bout.isShowMatch) {
-        const backDist = 6.8 * camState.userDistMul;
+        const backDist = 6.8 * effZoom;
         targetPos = new THREE.Vector3(
           bout.botA.x - Math.sin(bout.botA.yaw) * backDist,
-          3.8,
+          3.9,
           bout.botA.z - Math.cos(bout.botA.yaw) * backDist
         );
         targetLook = new THREE.Vector3(
@@ -1378,13 +1463,13 @@ export function createBattleStage3D(canvas) {
           bout.botA.z + Math.cos(bout.botA.yaw) * 5.0
         );
       } else if (camState.mode === 'top') {
-        targetPos = new THREE.Vector3(midX * 0.35, 22.5 * camState.userDistMul, midZ * 0.35 - 3.5);
+        targetPos = new THREE.Vector3(midX * 0.35, 22.5 * effZoom, midZ * 0.35 - 3.5);
         targetLook = new THREE.Vector3(midX * 0.4, 0.5, midZ * 0.4);
       } else {
         if (bout.isShowMatch && !camState.dragging) {
           camState.userYawOffset += dt * 0.22;
         }
-        const dist = Math.max(10.5, Math.min(20.5, 9.2 + sep * 0.72)) * camState.userDistMul;
+        const dist = Math.max(10.5, Math.min(22.0, 9.2 + sep * 0.74)) * effZoom;
         const h = Math.sin(camState.userPitch) * dist + 2.2;
         const rHoriz = Math.cos(camState.userPitch) * dist;
         targetPos = new THREE.Vector3(
@@ -1417,7 +1502,7 @@ export function createBattleStage3D(canvas) {
       syncProjectilesAndMines(null);
 
       if (!camState.dragging) camState.userYawOffset += dt * 0.45;
-      const dist = 6.2 * camState.userDistMul;
+      const dist = 6.1 * camState.userDistMul * Math.min(1.18, camState.aspectDistMul);
       camState.curPos.lerp(new THREE.Vector3(
         Math.sin(camState.userYawOffset) * dist,
         2.65,
@@ -1494,9 +1579,26 @@ export function createBattleStage3D(canvas) {
     }
   }
 
+  function zoomBy(step) {
+    camState.userDistMul = Math.max(0.55, Math.min(1.75, camState.userDistMul + step));
+    return camState.userDistMul;
+  }
+
+  function setManualCombatMouse(active) {
+    camState.manualCombatMouse = Boolean(active);
+  }
+
+  function getCameraForwardYaw() {
+    return Math.atan2(camState.curLook.x - camState.curPos.x, camState.curLook.z - camState.curPos.z);
+  }
+
   return {
     isWebGL: true,
     resize,
+    setSafeInsets,
+    zoomBy,
+    setManualCombatMouse,
+    getCameraForwardYaw,
     renderFrame,
     pushEvents,
     screenToArenaGround,
@@ -1582,6 +1684,10 @@ function createHeadlessStage(canvas) {
       swH = Math.max(220, Math.floor(h || 540));
       if (canvas) { canvas.width = swW; canvas.height = swH; }
     },
+    setSafeInsets() {},
+    zoomBy() { return 1; },
+    setManualCombatMouse() {},
+    getCameraForwardYaw() { return 0; },
     renderFrame: renderSoftwareFrame,
     pushEvents() {},
     screenToArenaGround() { return { x: 0, z: 5 }; },
