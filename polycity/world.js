@@ -34,9 +34,9 @@ export function createCity(T, rng) {
       add(ops, box(stroke.w, pixel, .035, color), x + stroke.x, y - depth / 2 + .0175, h + pixel + stroke.h);
     }
   }
-  function model(id, ops, x, y, h = 1, yaw = 0) {
-    const mesh = checked(T.build.fromRecipe({ modelId: id, ops: clipBoxJoints(ops), preserveColors: true }));
-    checked(T.build.placeEntity({ id, mesh, x, y, h, yaw }));
+  function model(id, ops, x, y, h = 1, yaw = 0, tag) {
+    const mesh = checked(T.build.fromRecipe({ modelId: id, ops: clipBoxJoints(ops), preserveColors: true, stitch: false }));
+    checked(T.build.placeEntity({ id, mesh, x, y, h, yaw, tag }));
     return id;
   }
   function actor(id, ops, x, y, h, pose) {
@@ -54,9 +54,9 @@ export function createCity(T, rng) {
   }
   function park(ops, walls, x, y, civic) {
     add(ops, box(22, .12, 22, PARK), 0, 0, .13);
-    add(ops, box(20, .035, 2.2, '#d4ccb6'), 0, 0, .26);
+    add(ops, box(20, .02, 2.2, '#d4ccb6'), 0, 0, .25);
     // Split the north/south path around the central crossing; no shared top area.
-    for (const side of [-1, 1]) add(ops, box(2.2, .035, 8.9, '#d4ccb6'), 0, side * 5.55, .26);
+    for (const side of [-1, 1]) add(ops, box(2.2, .02, 8.9, '#d4ccb6'), 0, side * 5.55, .25);
     for (const ox of [-8, 8]) for (const oy of [-8, 8]) tree(ops, walls, ox, oy, .85 + rng() * .45, (ox + oy === 0) || x < -130);
     for (const x of [-5, 5]) {
       walls.push({ x, y: 2, w: 2.5, d: .65 });
@@ -213,17 +213,6 @@ export function createCity(T, rng) {
     const x = i * CELL + CELL / 2, y = j * CELL + CELL / 2, key = `${i},${j}`;
     const base = [], near = [], far = [], walls = [], footprints = [];
     add(base, box(23, .13, 23, WALK), 0, 0, .12);
-    for (const z of [-8, -2.7, 2.7, 8]) {
-      add(base, box(.1, .018, 2.6, '#d9c28b'), -16, z, .125);
-      add(base, box(2.6, .018, .1, '#d9c28b'), z, -16, .125);
-    }
-    // Mark the crossing at the shared intersection just once; paint stays
-    // off the sidewalk and the two rows don't overlap at their ends.
-    if (i < 4 && j < 4) for (let s = 0; s < 7; s++) {
-      const k = 12.05 + s * 1.30;
-      add(base, box(.52, .027, 1.50, '#bbc0b8'), k, 10.60, .126);
-      add(base, box(1.50, .027, .52, '#bbc0b8'), 10.60, k, .126);
-    }
     const place = PLACES.find(p => p.x === x && p.y === y);
     const isPark = !place && ((i === -1 && j === -1) || i === -5 || (i * 3 + j * 5) % 13 === 0);
     if (isPark && Math.abs(i) < 2 && Math.abs(j) < 2) walls.push({ x: 0, y: 0, w: 6, d: 6 });
@@ -281,7 +270,6 @@ export function createCity(T, rng) {
   const river = [];
   add(river, box(46, .08, 320, '#649da9'), -22, 0, 0);
   add(river, box(3, .32, 320, '#d4c6ae'), 0, 0, 0);
-  for (let i = 0; i < 60; i++) add(river, box(2 + rng() * 5, .016, .17, '#80b8bf'), -4 - rng() * 35, (-157 + i * 5.25 + rng() * 4), .09);
   for (let k = 0; k < 6; k++) {
     const cloud = [];
     add(cloud, box(19 + rng() * 15, .65, 6, '#ecede0'), 0, 0, 0);
@@ -381,7 +369,7 @@ export function createCity(T, rng) {
   }
   const ground = [];
   add(ground, box(SIZE, .12, SIZE, STREET), 0, 0, 0);
-  const extras = [model('ground', ground, 0, 0), model('river', river, -159, 0)];
+  const extras = [model('ground', ground, 0, 0, 1, 0, 'grid-road'), model('river', river, -159, 0)];
   const boat = [], foam = [], docks = [], ramp = [];
   add(boat, box(3.65, .45, 10, '#476374'), 0, 0, 0);
   add(boat, box(3.54, .16, 9.76, '#d9c6a5'), 0, 0, .45);

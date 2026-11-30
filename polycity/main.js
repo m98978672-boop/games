@@ -1,6 +1,6 @@
 import { FERRY_STOPS, FERRY_X, ferryState, nearStop, canBoard, arrivalEstimate } from './ferry.js';
 import { stepTraffic } from './traffic.js';
-import { SIZE, HALF, SPAWN, createCity, checked, blocked, inside, stepDoors } from './world.js';
+import { SIZE, HALF, CELL, SPAWN, createCity, checked, blocked, inside, stepDoors } from './world.js';
 
 const el = id => document.getElementById(id);
 const view = el('view'), canvas = el('scene'), start = el('start'), guide = el('guide');
@@ -460,7 +460,7 @@ function render(now) {
     if (actor.id.startsWith('leg') && Math.hypot(p.x - cam.x, p.y - cam.y) > 48) continue;
     ids.push(actor.id); poses[actor.id] = p;
   }
-  checked(T.look.renderWebGL2({ ids, poses, width, height, bgRgb: blend(daylight, dusk, twilight), sunDir: blend([.45,.78,.38], [-.65,.43,.55], twilight), lightTint: blend([1,1,1], [.72,.62,.72], twilight), fog: playing ? [53, 130] : [88, 220], twoSided: true }));
+  checked(T.look.renderWebGL2({ ids, poses, width, height, gridRoad: [CELL, 4.5, .12], bgRgb: blend(daylight, dusk, twilight), sunDir: blend([.45,.78,.38], [-.65,.43,.55], twilight), lightTint: blend([1,1,1], [.72,.62,.72], twilight), fog: playing ? [53, 130] : [88, 220], twoSided: true }));
   if (now - mapTimer > 100) { drawMap(); mapTimer = now; }
   frames++;
   if (now - report > 1100) {

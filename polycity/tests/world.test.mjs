@@ -12,7 +12,7 @@ const T = engine.tools;
 const rng = createRng(7742);
 const inspected = new Map();
 const city = createCity({ build: { placeEntity: T.build.placeEntity, fromRecipe: args => {
-  if (['near:-1,0', 'far:-1,0', 'base:1,1'].includes(args.modelId)) inspected.set(args.modelId, args.ops);
+  if (['near:-1,0', 'far:-1,0', 'base:1,1', 'ground'].includes(args.modelId)) inspected.set(args.modelId, args.ops);
   return T.build.fromRecipe(args);
 }}, anim: T.anim }, () => rng.next());
 
@@ -162,7 +162,7 @@ test('маршруты пешеходов обходят фасады, фона�
 
 
 test('стыки стен и крыши галереи закрыты в обеих детализациях, проход сохранён', () => {
-  for (const [id, ops] of [...inspected].slice().filter(([id]) => id !== 'base:1,1')) {
+  for (const [id, ops] of [...inspected].filter(([id]) => id.startsWith('near:') || id.startsWith('far:'))) {
     const solid = (x, h, y) => ops.some(({args,offset:[a,b,c]}) => args.shape === 'box' &&
       Math.abs(x - a) < args.w / 2 + 1e-8 && h >= b - 1e-8 && h <= b + args.h + 1e-8 && Math.abs(-y - c) < args.d / 2 + 1e-8);
     for (let h = .3; h <= 6; h += .025) {
@@ -198,4 +198,16 @@ test('краска букв и тени лежат заподлицо, без в
       Math.abs(z-c)<args.d/2-1e-8 && y+.005>b && y+.005<b+args.h);
     assert.equal(layers.length, 1);
   }
+});
+
+
+test('разметка рисуется только на меше дороги, без геометрии поверх асфальта', () => {
+  assert.equal(inspected.get('ground').length, 1);
+  assert.ok(inspected.get('base:1,1').every(op => !['#d9c28b', '#bbc0b8'].includes(op.args.color)));
+  const gl = createHeadlessWebGL2Context(), state = [];
+  gl.uniform3f = (uniform, ...v) => { if (uniform?.name === 'u_gridRoad' || uniform === 'u_gridRoad') state.push(v); };
+  gl.getUniformLocation = (_, name) => name;
+  checked(T.look.setBackend({ backend: 'webgl2', gl }));
+  checked(T.look.renderWebGL2({ ids: ['ground', 'base:1,1'], gridRoad: [32, 4.5, .12] }));
+  assert.deepEqual(state, [[32, 4.5, .12], [0, 0, 0]]);
 });
