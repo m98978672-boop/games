@@ -1,0 +1,228 @@
+export const SIZE = 320;
+export const CELL = 32;
+export const HALF = SIZE / 2;
+export const SPAWN = { x: 4.9, y: -10, yaw: -0.29 };
+export const PLACES = [
+  { x: -16, y: 16, name: 'Галерея форм', kind: 'ГАЛЕРЕЯ', color: '#fa9f52' },
+  { x: 16, y: 16, name: 'Бюро «Спектр»', kind: 'АРХИВ', color: '#78dad0' },
+  { x: 16, y: -16, name: 'Кафе «Грань»', kind: 'КАФЕ', color: '#f4cb69' },
+  { x: -16, y: -48, name: 'Павильон света', kind: 'ПАВИЛЬОН', color: '#b8b0ff' },
+  { x: -48, y: 48, name: 'Музей полигона', kind: 'МУЗЕЙ', color: '#d4ee7c' },
+];
+const STREET = '#555e70', WALK = '#acb2ac', PARK = '#88a88d', PALE = '#e0ddd0';
+const BUILDINGS = ['#9faeb9', '#e3d5bc', '#7b929f', '#d59d84', '#809bb7', '#b6b2cf'];
+export function checked(result) {
+  if (!result.ok) throw new Error(`${result.error.code}: ${result.error.message}`);
+  return result.data;
+}
+
+export function createCity(T, rng) {
+  const chunks = [], actors = [], map = [], interiors = [], cells = new Map();
+  const box = (w, h, d, color) => ({ shape: 'box', w, h, d, color });
+  const round = (shape, radius, h, color, segments = 8) => ({ shape, radius, h, color, segments });
+  const add = (ops, args, x, y, h) => ops.push({ tool: 'build.primitive', args, offset: [x, h, -y] });
+  function model(id, ops, x, y, h = 1, yaw = 0) {
+    const mesh = checked(T.build.fromRecipe({ modelId: id, ops, preserveColors: true }));
+    checked(T.build.placeEntity({ id, mesh, x, y, h, yaw }));
+    return id;
+  }
+  function actor(id, ops, x, y, h, pose) {
+    model(id, ops, x, y, h);
+    actors.push({ id, pose });
+  }
+  function tree(ops, walls, x, y, scale = 1) {
+    walls.push({ x, y, w: .48 * scale, d: .48 * scale });
+    add(ops, round('cylinder', .24 * scale, 2 * scale, '#8d7363', 5), x, y, .12);
+    add(ops, round('cone', 1.7 * scale, 3.5 * scale, '#608f7b', 6), x, y, 1.3 * scale);
+    add(ops, round('cone', 1.25 * scale, 2.7 * scale, '#93bc8e', 6), x, y, 2.6 * scale);
+  }
+  function park(ops, walls, x, y, civic) {
+    add(ops, box(22, .12, 22, PARK), 0, 0, .13);
+    add(ops, box(20, .035, 2.2, '#d4ccb6'), 0, 0, .26);
+    add(ops, box(2.2, .035, 20, '#d4ccb6'), 0, 0, .26);
+    for (const ox of [-8, 8]) for (const oy of [-8, 8]) tree(ops, walls, ox, oy, .85 + rng() * .45);
+    for (const x of [-5, 5]) {
+      walls.push({ x, y: 2, w: 2.5, d: .65 });
+      for (const dx of [-.84, .84]) add(ops, box(.17, .4, .48, '#586570'), x + dx, 2, .25);
+      add(ops, box(2.5, .12, .62, '#b68668'), x, 2, .65);
+      add(ops, box(2.5, .39, .14, '#936b56'), x, 2.24, .73);
+    }
+    if (civic) {
+      add(ops, round('cylinder', 3.3, .5, '#e5dcc5', 12), 0, 0, .3);
+      add(ops, round('cylinder', 2.9, .03, '#6ccaca', 12), 0, 0, .81);
+      add(ops, round('cylinder', .42, 1.2, '#d1e6d9'), 0, 0, .8);
+      for (let i = 0; i < 7; i++) {
+        const angle = i * Math.PI * 2 / 7, jet = [];
+        add(jet, round('sphere', .17, .3, '#bdf9ef', 7), 0, 0, 0);
+        actor(`jet-${x}-${y}-${i}`, jet, x, y, 2, t => {
+          const f = (t * .9 + i / 7) % 1;
+          return { x: x + Math.sin(angle) * f * 2.45, y: y + Math.cos(angle) * f * 2.45, h: 1.86 + 4.7 * f * (1 - f) };
+        });
+      }
+    }
+  }
+  function tower(detail, shell, walls, footprints, x, y, w, d, h, color, index) {
+    const block = (a, b, c, col, px, py, ph) => {
+      add(detail, box(a, b, c, col), px, py, ph);
+      add(shell, box(a, b, c, col), px, py, ph);
+    };
+    block(w, h, d, color, x, y, .13);
+    block(w + .38, .3, d + .38, PALE, x, y, h + .13);
+    block(w * .56, 1 + h * .11, d * .51, color, x, y, h + .43);
+    walls.push({ x, y, w, d }); footprints.push({ x, y, w, d });
+    if (index % 4 === 0) add(detail, round('cylinder', .09, 4, '#e5ede3', 5), x, y, h * 1.11 + 1.43);
+    for (let z = 1.4; z < h - .6; z += 2.35) {
+      for (const sign of [-1, 1]) {
+        const glass = z % 3 < .9 ? '#c8ece7' : '#4c7388';
+        add(detail, box(w * .76, .8, .09, glass), x, y + sign * d / 2, z);
+        add(detail, box(.09, .8, d * .72, '#739aa8'), x + sign * w / 2, y, z);
+      }
+    }
+    for (const ox of [-.27, .27]) add(detail, box(.18, h - .85, .14, color), x + w * ox, y - d / 2 - .06, .7);
+  }
+  function landmark(near, far, walls, footprints, place) {
+    const { x, y, color } = place;
+    const wall = (w, h, d, c, ox, oy, z, solid = false) => {
+      for (const ops of [near, far]) add(ops, box(w, h, d, c), ox, oy, z);
+      if (solid) walls.push({ x: ox, y: oy, w, d });
+    };
+    const deco = (w, h, d, c, ox, oy, z, solid = false) => {
+      add(near, box(w, h, d, c), ox, oy, z);
+      if (solid) walls.push({ x: ox, y: oy, w, d });
+    };
+    wall(19, .12, 19, '#e3dbbe', 0, 0, .13);
+    wall(.46, 5.7, 15, PALE, -8, 0, .25, true);
+    wall(.46, 5.7, 15, PALE, 8, 0, .25, true);
+    wall(16, 5.7, .46, PALE, 0, 7.5, .25, true);
+    for (const s of [-1, 1]) {
+      wall(6, 5.7, .46, PALE, s * 5, -7.5, .25, true);
+      deco(4.5, 2, .12, '#628895', s * 5, -7.76, 2.05);
+      deco(.23, 5.4, .62, color, s * 2, -7.78, .25);
+      deco(2.8, .64, 1.6, place.kind === 'КАФЕ' ? '#b78b68' : '#6d8587', s * 4.6, 2.7, .25, true);
+      deco(1.7, .09, 1.3, color, s * 4.6, 2.7, .89);
+      deco(4.8, .09, 1.1, '#b1c4b9', s * 4.5, -2, 5.52);
+    }
+    wall(4, 2.4, .46, color, 0, -7.5, 3.55);
+    wall(17, .43, 16.2, color, 0, 0, 5.95);
+    wall(11, .62, 10, '#738f92', 0, .4, 6.38);
+    wall(7, .33, 7, PALE, 0, .4, 7);
+    deco(3.5, .027, 14.7, '#b6c7bc', 0, -.1, .257);
+    deco(2.8, 1.1, 1.4, '#718491', 0, 5.95, .25, true);
+    for (const side of [-1, 1]) {
+      deco(.26, 3.2, .55, color, side * 2.3, -9.3, .25);
+      deco(.72, .2, .62, color, side * 2.3, -9.3, 3.43);
+    }
+    deco(5.2, .22, 1.7, color, 0, -9, 3.46);
+    // Each destination has a different exhibit, visible through the portal.
+    const exhibit = place.kind === 'ГАЛЕРЕЯ' ? round('torus', 1.25, 1, color, 12)
+      : place.kind === 'АРХИВ' ? box(2.1, 1.5, 1, color)
+      : place.kind === 'КАФЕ' ? round('cylinder', .82, .64, color, 12)
+      : place.kind === 'ПАВИЛЬОН' ? round('sphere', .8, 1.3, color, 9)
+      : { ...box(2.6, 1.5, 2.1, color), shape: 'roof' };
+    add(near, exhibit, 0, 5.95, 1.38);
+    const beacon = [];
+    add(beacon, box(2.6, .24, .54, color), 0, 0, 0);
+    add(beacon, round('cylinder', .59, 1.35, color, 5), 0, 0, 0);
+    add(beacon, box(.54, .24, 2.6, color), 0, 0, .46);
+    actor(`beacon-${x}-${y}`, beacon, x, y, 8.7,
+      (t, pulse) => ({ x, y, h: 8.7 + pulse * .6, yawDeg: t * 46 }));
+    interiors.push(place); footprints.push({ x: 0, y: 0, w: 16.4, d: 15.5, color });
+  }
+  for (let j = -5; j < 5; j++) for (let i = -5; i < 5; i++) {
+    const x = i * CELL + CELL / 2, y = j * CELL + CELL / 2, key = `${i},${j}`;
+    const base = [], near = [], far = [], walls = [], footprints = [];
+    add(base, box(32, .12, 32, STREET), 0, 0, 0);
+    add(base, box(23, .13, 23, WALK), 0, 0, .12);
+    for (const z of [-8, -2.7, 2.7, 8]) {
+      add(base, box(.1, .018, 2.6, '#d9c28b'), -16, z, .125);
+      add(base, box(2.6, .018, .1, '#d9c28b'), z, -16, .125);
+    }
+    if (i < 4 && j < 4) for (let s = 0; s < 6; s++) {
+      const k = s * 1.05 + .75;
+      add(base, box(.49, .02, 1.7, '#c6caca'), 12.62 + k, 10.5, .125);
+      add(base, box(1.7, .02, .49, '#c6caca'), 10.5, 12.62 + k, .125);
+    }
+    const place = PLACES.find(p => p.x === x && p.y === y);
+    const isPark = !place && ((i === -1 && j === -1) || i === -5 || (i * 3 + j * 5) % 13 === 0);
+    if (isPark && Math.abs(i) < 2 && Math.abs(j) < 2) walls.push({ x: 0, y: 0, w: 6, d: 6 });
+    if (place) landmark(near, far, walls, footprints, place);
+    else if (isPark) park(base, walls, x, y, Math.abs(i) < 2 && Math.abs(j) < 2);
+    else {
+      const height = 7 + 15 * rng() + Math.max(0, 4 - Math.hypot(i, j)) * 4.9;
+      tower(near, far, walls, footprints, -4.9, 2.4, 10.3, 13, height, BUILDINGS[Math.floor(rng() * BUILDINGS.length)], i - j);
+      tower(near, far, walls, footprints, 5.8, -2.6, 7.9, 12.7, 4.5 + 12 * rng(), BUILDINGS[Math.floor(rng() * BUILDINGS.length)], j + i);
+      tree(near, walls, -7.5, -8.4, .64);
+      tree(near, walls, 7.8, 7.7, .72);
+    }
+    for (const [lx, ly] of [[10.5, -9], [-10.5, 9]]) {
+      walls.push({ x: lx, y: ly, w: .16, d: .16 });
+      add(near, box(.16, 4, .16, '#4f636c'), lx, ly, .25);
+      add(near, box(.78, .14, .46, '#f6db9d'), lx, ly, 4.23);
+    }
+    const names = { base: model(`base:${key}`, base, x, y), near: model(`near:${key}`, near, x, y), far: far.length ? model(`far:${key}`, far, x, y) : null };
+    chunks.push({ x, y, ...names });
+    cells.set(key, walls.map(w => ({ ...w, x: w.x + x, y: w.y + y })));
+    map.push({ x, y, isPark, footprints });
+  }
+  const river = [];
+  add(river, box(46, .08, 320, '#649da9'), -22, 0, 0);
+  add(river, box(3, .32, 320, '#d4c6ae'), 0, 0, 0);
+  for (let i = 0; i < 60; i++) add(river, box(2 + rng() * 5, .016, .17, '#80b8bf'), -4 - rng() * 35, rng() * 316 - 158, .09);
+  for (let k = 0; k < 6; k++) {
+    const cloud = [];
+    add(cloud, box(19 + rng() * 15, .65, 6, '#ecede0'), 0, 0, 0);
+    add(cloud, box(11, .65, 4, '#ebefe6'), -8, 4, .35);
+    const x = -145 + k * 54, y = -105 + rng() * 220, h = 55 + rng() * 14;
+    actor(`cloud-${k}`, cloud, x, y, h, t => ({ x: ((x + 170 + t * .75) % 340) - 170, y, h }));
+  }
+  for (let i = 0; i < 38; i++) {
+    const car = [], alongY = i % 2 === 0, direction = i % 4 < 2 ? 1 : -1;
+    const lane = (i < 8 ? 0 : Math.floor(rng() * 9) - 4) * CELL + (alongY ? 2.15 : -2.15) * direction;
+    const phase = i < 8 ? 135 + 10 * (i % 4) + (i >= 4 ? 24 : 0) : rng() * SIZE;
+    const speed = 7 + rng() * 4, col = ['#e8b25f', '#f17f63', '#8dd8cd', '#dadbd8'][i % 4];
+    add(car, box(1.7, .65, 3.35, col), 0, 0, .25);
+    add(car, box(1.4, .44, 1.63, '#43677a'), 0, -.03, .88);
+    add(car, box(1.23, .11, 1.33, col), 0, -.04, 1.32);
+    for (const side of [-1, 1]) {
+      for (const end of [-1, 1]) add(car, box(.26, .47, .61, '#383e4a'), side * .77, end * 1.01, 0);
+      add(car, box(.23, .14, .04, '#f8edce'), side * .52, 1.68, .61);
+      add(car, box(.23, .14, .04, '#ea735f'), side * .52, -1.68, .61);
+    }
+    actor(`car-${i}`, car, 0, 0, 1.14, t => {
+      const along = (((phase + speed * t) % SIZE) - HALF) * direction;
+      return { x: alongY ? lane : along, y: alongY ? along : lane, yawDeg: alongY ? (direction === 1 ? 0 : 180) : -direction * 90 };
+    });
+  }
+  for (let i = 0; i < 21; i++) {
+    const top = [], leg = [], x = (i < 9 ? 0 : (i % 7) - 3) * CELL + (i % 2 ? 5.7 : -5.7);
+    const mid = (Math.floor(i / 2) % 5 - 2) * CELL + 16;
+    const motion = t => {
+      const offset = t * .92 + i * 3.8, period = offset % 34;
+      return { x, y: mid - 8.5 + (period < 17 ? period : 34 - period), yawDeg: period < 17 ? 0 : 180 };
+    };
+    add(top, round('sphere', .19, .3, '#dfaa83', 6), 0, 0, 1.12);
+    add(top, box(.44, .58, .28, BUILDINGS[i % BUILDINGS.length]), 0, 0, .53);
+    add(leg, box(.15, .52, .18, '#4e596c'), 0, 0, 0);
+    actor(`walk-${i}`, top, x, mid, 1.25, t => ({ ...motion(t), h: 1.25 + .045 * Math.sin(t * 11 + i) ** 2 }));
+    for (const s of [-1, 1]) actor(`leg-${i}-${s}`, leg, x, mid, 1.25, t => {
+      const p = motion(t), gait = Math.sin(t * 5.5 + i) * s;
+      return { x: p.x + s * .12, y: p.y + gait * .16, h: 1.25 + Math.max(0, gait) * .11 };
+    });
+  }
+  const extras = [model('river', river, -159, 0)];
+  checked(T.anim.defineClip({ id: 'beacon-hover', durationSec: 3, keyframes: [0, .25, .5, .75, 1].map((v, i) => ({ t: 3 * v, value: [0, .25, 1, .25, 0][i] })) }));
+  return { chunks, actors, map, interiors, cells, extras };
+}
+
+export function blocked(city, x, y, radius = .33) {
+  if (Math.abs(x) > HALF - 1 || Math.abs(y) > HALF - 1) return true;
+  for (let j = Math.floor((y - radius) / CELL); j <= Math.floor((y + radius) / CELL); j++) {
+    for (let i = Math.floor((x - radius) / CELL); i <= Math.floor((x + radius) / CELL); i++) {
+      for (const w of city.cells.get(`${i},${j}`) || []) {
+        if (Math.abs(x - w.x) < w.w / 2 + radius && Math.abs(y - w.y) < w.d / 2 + radius) return true;
+      }
+    }
+  }
+  return false;
+}
+export const inside = (place, x, y) => Math.abs(x - place.x) < 7.7 && Math.abs(y - place.y) < 7.1;

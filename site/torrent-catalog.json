@@ -3,15 +3,61 @@
   "generatedAt": "2026-11-18T00:00:00.000Z",
   "chunkSize": 262144,
   "stats": {
-    "games": 235,
-    "storefront": 19,
+    "games": 236,
+    "storefront": 20,
     "collection": 216,
-    "files": 2177,
-    "totalBytes": 54155841,
-    "chunks": 405,
+    "files": 2182,
+    "totalBytes": 54197453,
+    "chunks": 406,
     "blockedFiles": 5
   },
   "games": [
+    {
+      "gameId": "polycity",
+      "title": "ПОЛИС / 32",
+      "subtitle": "Город геометрии: 100 кварталов для прогулки",
+      "accent": "#b9d66c",
+      "version": "v1.0",
+      "play": "polycity/index.html",
+      "cover": "polycity/cover.svg",
+      "dir": "polycity",
+      "infoHash": "c6b8fa605c6bd426cc0b481a40d6ba3c71d13e3c58fe1500a29845a93cc0e1fe",
+      "totalSize": 41612,
+      "chunkSize": 262144,
+      "chunkCount": 1,
+      "fileCount": 5,
+      "files": [
+        {
+          "path": "cover.svg",
+          "size": 1699,
+          "sha256": "570d3c46736b93a31070feaa82ae68c270eca28e45ae7d830edd5e6930a2de5d"
+        },
+        {
+          "path": "index.html",
+          "size": 5056,
+          "sha256": "1b843628d258a131e13a5e632bdd9684101f7b029efdc392d85b8a646bc53771"
+        },
+        {
+          "path": "main.js",
+          "size": 14159,
+          "sha256": "f9cbe10c829759d8fa635b2b40159167876f4d127e051ad4e557b07c792208a6"
+        },
+        {
+          "path": "style.css",
+          "size": 8411,
+          "sha256": "25e11c5cc0da7889b43afda525169d784fc62b8e3c39a6f428936bdff6a1526e"
+        },
+        {
+          "path": "world.js",
+          "size": 12287,
+          "sha256": "6f20f38314e0ae6c530f0397bdf15a226bff3cdcc0b31950bd22f48f5cf87f9b"
+        }
+      ],
+      "blocked": [],
+      "blockedCount": 0,
+      "blockedBytes": 0,
+      "addedAt": "2026-11-18T00:00:00.000Z"
+    },
     {
       "gameId": "bot-gladiators",
       "title": "ГЛАДИАТОРЫ: ЖЕЛЕЗО И РАЗУМ 3D",

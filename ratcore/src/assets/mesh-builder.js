@@ -594,11 +594,12 @@ export function buildVoxelsGreedyGeometry({ voxels = [], voxelSize = 1, color = 
 }
 
 // 5. Объединение нескольких геометрий со смещениями
-export function combineGeometries(parts, color = '#88b4d8') {
+export function combineGeometries(parts, color = '#88b4d8', { preserveColors = false } = {}) {
   const pos = [];
   const idx = [];
   const nrm = [];
   const uv = [];
+  const colors = [];
   let keepBuffers = true;
   for (const part of parts) {
     const base = pos.length / 3;
@@ -608,6 +609,9 @@ export function combineGeometries(parts, color = '#88b4d8') {
     const srcPos = part.buffers.positions;
     for (let i = 0; i < srcPos.length; i += 3) {
       pos.push(srcPos[i] + ox, srcPos[i + 1] + oy, srcPos[i + 2] + oz);
+    }
+    if (preserveColors) {
+      for (let i = 0; i < srcPos.length / 3; i++) colors.push(part.buffers.colors?.[i] ?? packRGBA(136, 180, 216, 255));
     }
     const srcIdx = part.buffers.indices;
     for (let i = 0; i < srcIdx.length; i++) idx.push(base + srcIdx[i]);
@@ -619,16 +623,16 @@ export function combineGeometries(parts, color = '#88b4d8') {
     const srcUv = part.buffers.uvs;
     if (!srcNrm || srcNrm.length !== srcPos.length || !srcUv || srcUv.length !== (srcPos.length / 3) * 2) {
       keepBuffers = false;
-      break;
+      continue;
     }
     for (let i = 0; i < srcNrm.length; i++) nrm.push(srcNrm[i]);
     for (let i = 0; i < srcUv.length; i++) uv.push(srcUv[i]);
   }
-  if (keepBuffers) {
-    const geom = finalizeGeometry(pos, idx, uv, color, { normals: new Float32Array(nrm) });
-    return geom;
-  }
-  return finalizeGeometry(pos, idx, null, color);
+  const geom = keepBuffers
+    ? finalizeGeometry(pos, idx, uv, color, { normals: new Float32Array(nrm) })
+    : finalizeGeometry(pos, idx, null, color);
+  if (preserveColors) geom.buffers.colors = new Uint32Array(colors);
+  return geom;
 }
 
 // 6. Валидатор меша (RC-201..RC-204)
