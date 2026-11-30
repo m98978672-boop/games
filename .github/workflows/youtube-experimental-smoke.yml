@@ -24,6 +24,10 @@ on:
         description: "Inspect an existing private Warzone recording only"
         type: boolean
         default: false
+      inspect_run_id:
+        description: "Private capture run ID to inspect (digits only)"
+        type: string
+        default: '46272403293'
       create_teaser:
         description: "Create a private voiced teaser from the inspected Warzone capture (no upload)"
         type: boolean
@@ -364,9 +368,23 @@ jobs:
       - name: Fetch the existing private capture only
         env:
           GH_TOKEN: ${{ github.token }}
+          INSPECT_RUN_ID: ${{ inputs.inspect_run_id }}
         run: |
           set -euo pipefail
-          gh run download 46272403293 --name warzone-private-46272403293 --dir "$RUNNER_TEMP/private-capture"
+          [[ "$INSPECT_RUN_ID" =~ ^[0-9]{1,20}$ ]] || { echo 'Invalid run ID'; exit 1; }
+          gh run download "$INSPECT_RUN_ID" --name "warzone-private-$INSPECT_RUN_ID" --dir "$RUNNER_TEMP/private-capture"
+      - name: Show early build attempt
+        if: ${{ inputs.inspect_run_id == '46314052065' }}
+        run: PYTHONPATH=youtube-bot python youtube-bot/warzone_probe/action_notice.py "$RUNNER_TEMP/private-capture" 13
+      - name: Show selection following build
+        if: ${{ inputs.inspect_run_id == '46314052065' }}
+        run: PYTHONPATH=youtube-bot python youtube-bot/warzone_probe/action_notice.py "$RUNNER_TEMP/private-capture" 14
+      - name: Show repeated selection
+        if: ${{ inputs.inspect_run_id == '46314052065' }}
+        run: PYTHONPATH=youtube-bot python youtube-bot/warzone_probe/action_notice.py "$RUNNER_TEMP/private-capture" 15
+      - name: Show next build attempt
+        if: ${{ inputs.inspect_run_id == '46314052065' }}
+        run: PYTHONPATH=youtube-bot python youtube-bot/warzone_probe/action_notice.py "$RUNNER_TEMP/private-capture" 16
       - name: Inspect action trace and mission screenshots
         run: |
           PYTHONPATH=youtube-bot python - <<'PYCODE'
