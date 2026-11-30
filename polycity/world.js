@@ -11,7 +11,7 @@ export const PLACES = [
   { x: -16, y: -48, name: 'Павильон света', kind: 'ПАВИЛЬОН', color: '#b8b0ff' },
   { x: -48, y: 48, name: 'Музей полигона', kind: 'МУЗЕЙ', color: '#d4ee7c' },
 ];
-const STREET = '#555e70', WALK = '#acb2ac', PARK = '#88a88d', PALE = '#e0ddd0';
+const STREET = '#69747a', WALK = '#b0b2a6', PARK = '#8caa88', PALE = '#d7d5c7';
 const BUILDINGS = ['#9faeb9', '#e3d5bc', '#7b929f', '#d59d84', '#809bb7', '#b6b2cf'];
 export function checked(result) {
   if (!result.ok) throw new Error(`${result.error.code}: ${result.error.message}`);
@@ -32,9 +32,14 @@ export function createCity(T, rng) {
     model(id, ops, x, y, h);
     actors.push({ id, pose });
   }
-  function tree(ops, walls, x, y, scale = 1) {
+  function tree(ops, walls, x, y, scale = 1, broadleaf = false) {
     walls.push({ x, y, w: .48 * scale, d: .48 * scale });
     add(ops, round('cylinder', .24 * scale, 2 * scale, '#8d7363', 5), x, y, .12);
+    if (broadleaf) {
+      add(ops, round('sphere', 1.47 * scale, 2.94 * scale, '#769775', 7), x, y, 2.92 * scale);
+      add(ops, round('sphere', 1.02 * scale, 2.04 * scale, '#84a583', 6), x - .78 * scale, y + .15 * scale, 2.40 * scale);
+      return;
+    }
     add(ops, round('cone', 1.7 * scale, 3.5 * scale, '#608f7b', 6), x, y, 1.3 * scale);
     add(ops, round('cone', 1.25 * scale, 2.7 * scale, '#93bc8e', 6), x, y, 2.6 * scale);
   }
@@ -43,7 +48,7 @@ export function createCity(T, rng) {
     add(ops, box(20, .035, 2.2, '#d4ccb6'), 0, 0, .26);
     // Split the north/south path around the central crossing; no shared top area.
     for (const side of [-1, 1]) add(ops, box(2.2, .035, 8.9, '#d4ccb6'), 0, side * 5.55, .26);
-    for (const ox of [-8, 8]) for (const oy of [-8, 8]) tree(ops, walls, ox, oy, .85 + rng() * .45);
+    for (const ox of [-8, 8]) for (const oy of [-8, 8]) tree(ops, walls, ox, oy, .85 + rng() * .45, (ox + oy === 0) || x < -130);
     for (const x of [-5, 5]) {
       walls.push({ x, y: 2, w: 2.5, d: .65 });
       for (const dx of [-.84, .84]) add(ops, box(.17, .4, .48, '#586570'), x + dx, 2, .25);
@@ -70,17 +75,30 @@ export function createCity(T, rng) {
       add(shell, box(a, b, c, col), px, py, ph);
     };
     block(w, h, d, color, x, y, .13);
-    block(w + .38, .3, d + .38, PALE, x, y, h + .13);
-    block(w * .56, 1 + h * .11, d * .51, color, x, y, h + .43);
+    const variant = ((index % 3) + 3) % 3;
+    block(w + .29, .34, d + .29, '#c9c9bb', x, y, h + .1);
+    if (variant === 0) {
+      block(w * .58, Math.min(3.3, 1 + h * .10), d * .52, color, x, y, h + .41);
+      block(w * .63, .22, d * .58, '#b9c0b7', x, y, h + .39 + Math.min(3.3, 1 + h * .10));
+    } else if (variant === 1) {
+      const roof = { ...box(w * .94, 1.75, d * .93, '#909d97'), shape: 'roof' };
+      for (const ops of [detail, shell]) add(ops, roof, x, y, h + .43);
+    } else {
+      for (const n of [-1, 1]) block(w * .24, .63, d * .38, '#a4aba2', x + n * w * .19, y, h + .42);
+    }
     walls.push({ x, y, w, d }); footprints.push({ x, y, w, d });
     if (index % 4 === 0) add(detail, round('cylinder', .09, 4, '#e5ede3', 5), x, y, h * 1.11 + 1.43);
-    for (let z = 1.4; z < h - .6; z += 2.35) {
+    for (let floor = 0, z = 1.4; z < h - .6; floor++, z += 2.35) {
       for (const sign of [-1, 1]) {
-        const glass = z % 3 < .9 ? '#c8ece7' : '#4c7388';
+        const glass = floor % 5 === 2 ? '#adbbb2' : '#708a91';
+        if (floor % 2 === 0) {
+          add(shell, box(w * .73, .70, .12, '#849b9d'), x, y + sign * (d / 2 + .055), z);
+          add(shell, box(.12, .70, d * .68, '#839a9d'), x + sign * (w / 2 + .055), y, z);
+        }
         for (const column of [-1, 0, 1]) {
           add(detail, box(w * .22, .83, .11, glass), x + column * w * .26, y + sign * (d / 2 + .048), z);
         }
-        add(detail, box(.11, .83, d * .72, '#739aa8'), x + sign * (w / 2 + .048), y, z);
+        add(detail, box(.11, .83, d * .72, '#829a9d'), x + sign * (w / 2 + .048), y, z);
         if (z < 10) add(detail, box(w * .78, .09, .24, PALE), x, y + sign * (d / 2 + .12), z - .12);
       }
     }
@@ -185,10 +203,12 @@ export function createCity(T, rng) {
       add(base, box(.1, .018, 2.6, '#d9c28b'), -16, z, .125);
       add(base, box(2.6, .018, .1, '#d9c28b'), z, -16, .125);
     }
-    if (i < 4 && j < 4) for (let s = 0; s < 6; s++) {
-      const k = s * 1.05 + .75;
-      add(base, box(.49, .02, 1.7, '#c6caca'), 12.62 + k, 10.5, .125);
-      add(base, box(1.7, .02, .49, '#c6caca'), 10.5, 12.62 + k, .125);
+    // Mark the crossing at the shared intersection just once; paint stays
+    // off the sidewalk and the two rows don't overlap at their ends.
+    if (i < 4 && j < 4) for (let s = 0; s < 7; s++) {
+      const k = 12.05 + s * 1.30;
+      add(base, box(.52, .027, 1.50, '#bbc0b8'), k, 10.60, .126);
+      add(base, box(1.50, .027, .52, '#bbc0b8'), 10.60, k, .126);
     }
     const place = PLACES.find(p => p.x === x && p.y === y);
     const isPark = !place && ((i === -1 && j === -1) || i === -5 || (i * 3 + j * 5) % 13 === 0);
@@ -301,7 +321,7 @@ export function createCity(T, rng) {
   const boat = [], foam = [], docks = [], ramp = [];
   add(boat, box(3.65, .45, 10, '#476374'), 0, 0, 0);
   add(boat, box(3.54, .16, 9.76, '#d9c6a5'), 0, 0, .45);
-  add(boat, box(3.53, .28, 9.8, '#dde6db'), 0, 0, .19);
+  add(boat, box(3.74, .17, 10.08, '#dce3d7'), 0, 0, .24);
   add(boat, box(2.48, 1.53, 2.29, '#dce7dc'), 0, 2.65, .61);
   add(boat, box(2.29, .67, .09, '#58888f'), 0, 3.80, 1.18);
   add(boat, box(2.68, .18, 2.53, '#bb6854'), 0, 2.65, 2.14);

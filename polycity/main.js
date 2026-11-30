@@ -8,6 +8,14 @@ const map = el('minimap'), ctx = map.getContext('2d');
 const player = { ...SPAWN, pitch: 0, bob: 0, stride: 0 };
 const keys = new Set(), visited = new Set(), examined = new Set(), mapEntries = new Map();
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+let calmCamera = true;
+try { calmCamera = localStorage.getItem('polycity.calmCamera') !== 'off'; } catch {}
+const steady = () => calmCamera || reduced.matches;
+el('calm-camera').checked = calmCamera;
+el('calm-camera').onchange = e => {
+  calmCamera = e.currentTarget.checked;
+  try { localStorage.setItem('polycity.calmCamera', calmCamera ? 'on' : 'off'); } catch {}
+};
 const daylight = [0.62, 0.72, 0.71], dusk = [0.42, 0.44, 0.55];
 let evening = false, twilight = 0;
 const blend = (a, b, f) => a.map((n, i) => n + (b[i] - n) * f);
@@ -18,7 +26,8 @@ el('light-toggle').onclick = () => {
 };
 const speedKeys = { ArrowUp: 'KeyW', ArrowLeft: 'KeyA', ArrowDown: 'KeyS', ArrowRight: 'KeyD' };
 let T, city, playing = false, raf = 0, toastTimer, drag, dragging = false;
-let last = 0, report = 0, frames = 0, mapTimer = 0, resolution = 1;
+let last = 0, report = 0, frames = 0, mapTimer = 0, resolution = 1, slowReports = 0, fastReports = 0;
+const detailed = new Set();
 let lockTime = 0;
 let audio, stepGain, stepBuffers, stepIndex = 0, hornBuffer, cityAmbience;
 let lastArrival = -1;
@@ -374,11 +383,11 @@ function render(now) {
   if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
   let cam;
   if (playing) {
-    const { x, y, yaw, pitch, bob } = player, h = (aboard ? 3.18 : 2.9) + (reduced.matches ? 0 : aboard ? .035 * Math.sin(t * 3) : bob);
+    const { x, y, yaw, pitch, bob } = player, h = (aboard ? 3.18 : 2.9) + (steady() ? 0 : aboard ? .035 * Math.sin(t * 3) : bob);
     cam = { x, y, h, targetX: x + Math.sin(yaw) * Math.cos(pitch) * 10,
-      targetY: y + Math.cos(yaw) * Math.cos(pitch) * 10, targetH: h + Math.sin(pitch) * 10, fovDeg: 65 };
+      targetY: y + Math.cos(yaw) * Math.cos(pitch) * 10, targetH: h + Math.sin(pitch) * 10, fovDeg: 62 };
   } else {
-    const drift = reduced.matches ? 0 : Math.sin(t * .085);
+    const drift = steady() ? 0 : Math.sin(t * .085);
     cam = { x: 61 + 5 * drift, y: -87 + 3 * drift, h: 52, targetX: width / height < 1 ? 14 : -22,
       targetY: 30, targetH: 8, fovDeg: 53 };
   }
@@ -399,7 +408,10 @@ function render(now) {
   for (const c of city.chunks) {
     if (!visible(c.x, c.y, 24)) continue;
     ids.push(c.base);
-    const shape = Math.hypot(c.x - cam.x, c.y - cam.y) < (playing ? 89 : 128) ? c.near : c.far;
+    const distance = Math.hypot(c.x - cam.x, c.y - cam.y), cutoff = playing ? 85 : 120;
+    if (distance < cutoff - 8) detailed.add(c.near);
+    else if (distance > cutoff + 8) detailed.delete(c.near);
+    const shape = detailed.has(c.near) ? c.near : c.far;
     if (shape) ids.push(shape);
   }
   const pulse = checked(T.anim.sampleClip({ id: 'beacon-hover', timeSec: t })).value;
@@ -416,8 +428,10 @@ function render(now) {
     if (report) {
       const fps = Math.round(frames * 1000 / (now - report));
       el('fps').textContent = fps;
-      if (fps < 44) resolution = Math.max(.59, resolution - .08);
-      else if (fps > 57) resolution = Math.min(1, resolution + .035);
+      slowReports = fps < 43 ? slowReports + 1 : 0;
+      fastReports = fps > 57 ? fastReports + 1 : 0;
+      if (slowReports >= 2) { resolution = Math.max(.66, resolution - .07); slowReports = 0; }
+      if (fastReports >= 4) { resolution = Math.min(1, resolution + .04); fastReports = 0; }
     }
     frames = 0; report = now;
   }
@@ -434,7 +448,7 @@ function fail(error) {
 }
 function frame(now) { try { render(now); } catch (error) { fail(error); } }
 function initRenderer() {
-  const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
+  const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
   if (!gl) throw new Error('WebGL 2 unavailable');
   checked(T.look.setBackend({ backend: 'webgl2', gl, uploadAndDrop: false }));
   checked(T.look.shaderPrewarm({ all: true }));
