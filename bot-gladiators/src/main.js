@@ -772,8 +772,11 @@
         var bpId = botCard.getAttribute('data-pick-bot');
         var res = app.game.applyBlueprint(bpId);
         if (res.ok) {
-          playSfx('shot');
+          playSfx(res.blueprint.loadout.melee || 'hammer');
           returnToLobby(false);
+          if (app.stage3d && typeof app.stage3d.triggerDemoAttack === 'function') {
+            app.stage3d.triggerDemoAttack();
+          }
           saveProgress();
           showToast('Готовый 3D-бот выбран: ' + res.blueprint.ru);
         }
@@ -798,10 +801,13 @@
         var partId = partBtn.getAttribute('data-part');
         app.game.setPart(slot, partId);
         app.game.campaign.activeBlueprint = 'custom';
-        playSfx('shot');
+        playSfx(slot === 'melee' ? partId : 'shot');
         renderPartsDrawer();
         renderReadyBotsStrip();
         returnToLobby(false);
+        if (app.stage3d && typeof app.stage3d.triggerDemoAttack === 'function') {
+          app.stage3d.triggerDemoAttack();
+        }
         setHidden('drawer-parts', false);
         saveProgress();
         return;
@@ -896,6 +902,15 @@
     byId('btn-showmatch').addEventListener('click', function () {
       returnToLobby(true);
       showToast('🍿 Запущен живой 3D шоу-бой готовых ботов!');
+    });
+
+    byId('btn-demo-strike').addEventListener('click', function () {
+      ensureAudio();
+      returnToLobby(false);
+      if (app.stage3d && typeof app.stage3d.triggerDemoAttack === 'function') {
+        app.stage3d.triggerDemoAttack();
+      }
+      playSfx(app.game.campaign.loadout.melee || 'hammer');
     });
 
     byId('btn-toggle-dock').addEventListener('click', function () {

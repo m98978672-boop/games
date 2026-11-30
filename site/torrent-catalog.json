@@ -7,7 +7,7 @@
     "storefront": 19,
     "collection": 216,
     "files": 2177,
-    "totalBytes": 54130089,
+    "totalBytes": 54155841,
     "chunks": 405,
     "blockedFiles": 5
   },
@@ -21,8 +21,8 @@
       "play": "bot-gladiators/index.html",
       "cover": "bot-gladiators/cover.svg",
       "dir": "bot-gladiators",
-      "infoHash": "20726f1ed40ad250561b61d510062bb3850000632675a200a7aaf60da16c791b",
-      "totalSize": 872978,
+      "infoHash": "633a3bef7fdb7647926e53bf1d2cc649689c958c0151a9eae0cae956d2455a35",
+      "totalSize": 898730,
       "chunkSize": 262144,
       "chunkCount": 4,
       "fileCount": 16,
@@ -39,8 +39,8 @@
         },
         {
           "path": "index.html",
-          "size": 16705,
-          "sha256": "d9fd9278ad9eaeec0cadc804378fbe48ef20154bb7acda1db980e30090469acd"
+          "size": 16945,
+          "sha256": "076bce67b87147d714264c614d8a0f4574c595fd875759016a4ae1074d73d53c"
         },
         {
           "path": "package.json",
@@ -69,8 +69,8 @@
         },
         {
           "path": "src/main.js",
-          "size": 42822,
-          "sha256": "31822ec81e446178f7f6843b4b3a42aa37e7bc8c9e20cbc2db98156a997ebfe7"
+          "size": 43474,
+          "sha256": "e5173c810a802f86cdf57d26b0f1e36d591cbbc7824ca564e917fae7a9351a66"
         },
         {
           "path": "src/parts.js",
@@ -94,13 +94,13 @@
         },
         {
           "path": "src/stage3d-entry.mjs",
-          "size": 46184,
-          "sha256": "26a04c45cac209065ca6622007b356b0147c865b045fde3238857b3c9b6ba8f5"
+          "size": 63743,
+          "sha256": "c736301de31122aa1546515aa9dbc793ec4694645b1057478c1c86496a032d24"
         },
         {
           "path": "src/stage3d.bundle.js",
-          "size": 573057,
-          "sha256": "21dd251332e43975b2ef53f8c1b33a86ae0c20e87883025e079257c24c56c3cd"
+          "size": 580358,
+          "sha256": "17b6e2de63e8ca3567445421b4d38a5505f8b89ab3adfb2545a9220e1728dd5e"
         },
         {
           "path": "style.css",
