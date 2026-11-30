@@ -42,8 +42,13 @@
     audioCtx: null,
     keys: {},
     holds: { up: false, down: false, left: false, right: false, attack: false, utility: false },
+    stick: { active: false, pointerId: null, x: 0, y: 0 },
     pointerAttack: false,
+    pointerUtilityPulse: 0,
     pointerAimWorld: { x: 0, z: 5 },
+    uiScale: 1,
+    lastSafeTop: -1,
+    lastSafeBottom: -1,
     lastFrameMs: NaN,
     toastTimer: null
   };
@@ -257,12 +262,16 @@
     for (var i = 0; i < bps.length; i++) {
       var bp = bps[i];
       var isAct = bp.id === cur;
+      var goHint = isAct
+        ? ('<div class="bg-bot-go-tag">' + (isEn ? '⚔️ Tap again — FIGHT!' : '⚔️ Ещё клик — сразу В БОЙ!') + '</div>')
+        : '';
       html += '<button type="button" class="bg-bot-card' + (isAct ? ' active' : '') + '" data-pick-bot="' + bp.id + '">' +
         '<div class="bg-bot-card-top">' +
           '<span>' + (isEn ? bp.en : bp.ru) + '</span>' +
           '<span class="bg-bot-dot" style="background:' + bp.paint + '"></span>' +
         '</div>' +
         '<div class="bg-bot-card-role">' + (isEn ? bp.roleEn : bp.roleRu) + '</div>' +
+        goHint +
       '</button>';
     }
     strip.innerHTML = html;
@@ -394,6 +403,43 @@
     }
   }
 
+  function isTouchViewport() {
+    var hasTouch = ('ontouchstart' in global) || Boolean(global.navigator && global.navigator.maxTouchPoints > 0);
+    var w = global.innerWidth || 960;
+    var h = global.innerHeight || 540;
+    return hasTouch && (w <= 1024 || h <= 600);
+  }
+
+  function syncSafeCameraInsets() {
+    if (!app.stage3d || typeof app.stage3d.setSafeInsets !== 'function') return;
+    var topEl = typeof document !== 'undefined' && document.querySelector ? document.querySelector('.bg-topbar') : null;
+    var topPx = topEl && topEl.getBoundingClientRect ? Math.max(0, topEl.getBoundingClientRect().height) : 48;
+    var combatHud = byId('combat-hud');
+    if (combatHud && !combatHud.hasAttribute('hidden') && combatHud.getBoundingClientRect) {
+      topPx = Math.max(topPx, combatHud.getBoundingClientRect().bottom);
+    }
+
+    var bottomPx = 12;
+    var dock = byId('lobby-dock');
+    var abil = byId('combat-ability-bar');
+    var touch = byId('touch-controls');
+    if (dock && !dock.hasAttribute('hidden') && dock.getBoundingClientRect) {
+      var dr = dock.getBoundingClientRect();
+      bottomPx = Math.max(bottomPx, (app.hudH || 540) - dr.top);
+    } else if (abil && !abil.hasAttribute('hidden') && abil.getBoundingClientRect) {
+      var ar = abil.getBoundingClientRect();
+      bottomPx = Math.max(bottomPx, (app.hudH || 540) - ar.top);
+    } else if (touch && !touch.hasAttribute('hidden')) {
+      bottomPx = Math.max(bottomPx, 110);
+    }
+
+    if (Math.abs(topPx - app.lastSafeTop) > 2 || Math.abs(bottomPx - app.lastSafeBottom) > 2) {
+      app.lastSafeTop = topPx;
+      app.lastSafeBottom = bottomPx;
+      app.stage3d.setSafeInsets(topPx, bottomPx);
+    }
+  }
+
   function setControlMode(mode) {
     if (!app.game) return;
     app.game.campaign.controlMode = mode;
@@ -402,9 +448,22 @@
 
     var bout = app.game.getActiveBout();
     var isPlayerBout = Boolean(bout && !bout.isShowMatch && app.game.campaign.status === 'fighting');
-    var isTouch = ('ontouchstart' in global) || (global.navigator && global.navigator.maxTouchPoints > 0);
-    setHidden('manual-hint', !(isPlayerBout && mode === 'manual' && !isTouch));
-    setHidden('touch-controls', !(isPlayerBout && mode === 'manual' && isTouch));
+    var isTouch = isTouchViewport();
+    var manualActive = Boolean(isPlayerBout && mode === 'manual');
+
+    setHidden('manual-hint', !(manualActive && !isTouch));
+    setHidden('combat-ability-bar', !(manualActive && !isTouch));
+    setHidden('touch-controls', !(manualActive && isTouch));
+
+    var sceneCanvas = byId('scene3d');
+    if (sceneCanvas && sceneCanvas.classList) {
+      if (manualActive) sceneCanvas.classList.add('manual-aim');
+      else sceneCanvas.classList.remove('manual-aim');
+    }
+    if (app.stage3d && typeof app.stage3d.setManualCombatMouse === 'function') {
+      app.stage3d.setManualCombatMouse(manualActive);
+    }
+    syncSafeCameraInsets();
   }
 
   function renderLadderDrawer() {
@@ -586,8 +645,18 @@
     closeAllDrawers();
     setHidden('combat-hud', true);
     setHidden('manual-hint', true);
+    setHidden('combat-ability-bar', true);
     setHidden('touch-controls', true);
     setHidden('lobby-dock', false);
+    app.pointerAttack = false;
+    app.stick.active = false;
+    app.stick.x = 0;
+    app.stick.y = 0;
+    var sceneCanvas = byId('scene3d');
+    if (sceneCanvas && sceneCanvas.classList) sceneCanvas.classList.remove('manual-aim');
+    if (app.stage3d && typeof app.stage3d.setManualCombatMouse === 'function') {
+      app.stage3d.setManualCombatMouse(false);
+    }
 
     if (startBackgroundShow) {
       var curId = app.game.campaign.activeBlueprint || 'toreador';
@@ -690,6 +759,47 @@
     var timeLimit = bout.isRumble ? 55 : 48;
     byId('hud-arena-name').textContent = bout.arena.ru;
     byId('hud-timer').textContent = Math.max(0, Math.ceil(timeLimit - bout.timeSec)) + 'с';
+
+    // Живая индикация оружия и спецприёма (с таймером отката в секундах) для ПК и телефона!
+    var utSlotId = p.stats && p.stats.loadout && p.stats.loadout.utility;
+    var utPart = global.BGParts && global.BGParts.PARTS.utility && global.BGParts.PARTS.utility[utSlotId];
+    var utIcon = utPart ? utPart.icon : '⚡';
+    var utName = utPart ? utPart.ru.toUpperCase() : 'СПЕЦПРИЁМ';
+    var utCd = Math.max(0, p.utilCd || 0);
+    var fireCd = Math.min(Math.max(0, p.meleeCd || 0), Math.max(0, p.rangedCd || 0));
+
+    var icoUtil = byId('ico-act-util');
+    var lblUtil = byId('lbl-act-util');
+    var cdUtil = byId('cd-act-util');
+    var btnUtil = byId('btn-act-util');
+    if (icoUtil) icoUtil.textContent = utIcon;
+    if (lblUtil) lblUtil.textContent = utName;
+    if (cdUtil) cdUtil.textContent = utCd > 0.05 ? ('Перезарядка: ' + utCd.toFixed(1) + 'с') : 'ГОТОВ · ПКМ / Shift';
+    if (btnUtil && btnUtil.classList) {
+      if (utCd > 0.05) btnUtil.classList.add('cooling');
+      else btnUtil.classList.remove('cooling');
+    }
+
+    var cdFire = byId('cd-act-fire');
+    if (cdFire) {
+      cdFire.textContent = p.overheatedSec > 0.05
+        ? ('ОХЛАЖДЕНИЕ ' + p.overheatedSec.toFixed(1) + 'с')
+        : (fireCd > 0.08 ? ('Заряд: ' + fireCd.toFixed(1) + 'с') : 'ГОТОВО · ЛКМ / Пробел');
+    }
+
+    var tUtilIco = byId('touch-util-ico');
+    var tUtilCd = byId('touch-util-cd');
+    if (tUtilIco) tUtilIco.textContent = utIcon;
+    if (tUtilCd) tUtilCd.textContent = utCd > 0.05 ? (utCd.toFixed(1) + 'с') : 'СПЕЦ';
+  }
+
+  function computeAutoUiScale(w, h) {
+    // Автомасштаб интерфейса от компактных телефонов и ноутбуков до 2K / 4K мониторов ПК
+    if (w <= 760 || h <= 540) return 1;
+    var scaleW = w / 1380;
+    var scaleH = h / 820;
+    var raw = Math.min(scaleW, scaleH);
+    return Math.max(0.86, Math.min(1.26, raw));
   }
 
   function resizeCanvases() {
@@ -697,6 +807,10 @@
     var h = Math.max(220, global.innerHeight || 540);
     app.hudW = w;
     app.hudH = h;
+    app.uiScale = computeAutoUiScale(w, h);
+    if (typeof document !== 'undefined' && document.documentElement && document.documentElement.style) {
+      document.documentElement.style.setProperty('--ui-scale', app.uiScale.toFixed(3));
+    }
     if (app.stage3d) app.stage3d.resize(w, h);
     var hud = byId('hud2d');
     if (hud) {
@@ -704,6 +818,7 @@
       hud.width = Math.floor(w * dpr);
       hud.height = Math.floor(h * dpr);
     }
+    syncSafeCameraInsets();
   }
 
   function drawFloating3DHud(dt) {
@@ -819,19 +934,73 @@
     }
   }
 
+  function wrapAnglePi(a) {
+    while (a > Math.PI) a -= Math.PI * 2;
+    while (a < -Math.PI) a += Math.PI * 2;
+    return a;
+  }
+
   function readManualInput() {
-    var up = app.keys.KeyW || app.keys.ArrowUp || app.holds.up ? 1 : 0;
-    var dn = app.keys.KeyS || app.keys.ArrowDown || app.holds.down ? 1 : 0;
-    var lf = app.keys.KeyA || app.keys.ArrowLeft || app.holds.left ? 1 : 0;
-    var rt = app.keys.KeyD || app.keys.ArrowRight || app.holds.right ? 1 : 0;
+    var keyX = (app.keys.KeyD || app.keys.ArrowRight || app.holds.right ? 1 : 0) -
+               (app.keys.KeyA || app.keys.ArrowLeft  || app.holds.left  ? 1 : 0);
+    var keyY = (app.keys.KeyW || app.keys.ArrowUp    || app.holds.up    ? 1 : 0) -
+               (app.keys.KeyS || app.keys.ArrowDown  || app.holds.down  ? 1 : 0);
+
+    var sx = app.stick.active ? app.stick.x : keyX;
+    var sy = app.stick.active ? app.stick.y : keyY;
+    var mag = Math.hypot(sx, sy);
+
+    var throttle = 0;
+    var turn = 0;
+    var bout = app.game ? app.game.getActiveBout() : null;
+    var me = bout && bout.botA;
+
+    if (me && mag > 0.12) {
+      // Умное экранное управление относительно 3D-камеры: куда нажал (на стике или WASD), туда робот и едет!
+      var normX = sx / Math.max(1, mag);
+      var normY = sy / Math.max(1, mag);
+      var speedFactor = Math.min(1, mag);
+      var camYaw = (app.stage3d && typeof app.stage3d.getCameraForwardYaw === 'function')
+        ? app.stage3d.getCameraForwardYaw()
+        : Math.PI;
+      var fwdX = Math.sin(camYaw);
+      var fwdZ = Math.cos(camYaw);
+      var rightX = -fwdZ;
+      var rightZ = fwdX;
+
+      var wantX = fwdX * normY + rightX * normX;
+      var wantZ = fwdZ * normY + rightZ * normX;
+      var wantYaw = Math.atan2(wantX, wantZ);
+      var diff = wrapAnglePi(wantYaw - me.yaw);
+
+      turn = Math.max(-1, Math.min(1, diff * 2.8));
+      throttle = speedFactor * Math.max(-0.45, Math.min(1, Math.cos(diff) + 0.42));
+    } else if (me && app.pointerAttack) {
+      // Режим игры одной рукой на ПК: зажал ЛКМ по арене — робот сам мчится к курсору и бьёт!
+      var dx = app.pointerAimWorld.x - me.x;
+      var dz = app.pointerAimWorld.z - me.z;
+      var dist = Math.hypot(dx, dz);
+      if (dist > 0.9) {
+        var aimYaw = Math.atan2(dx, dz);
+        var aimDiff = wrapAnglePi(aimYaw - me.yaw);
+        turn = Math.max(-1, Math.min(1, aimDiff * 2.8));
+        throttle = dist > 1.7 ? Math.max(0.25, Math.cos(aimDiff) + 0.35) : 0.15;
+      }
+    }
+
     var atk = Boolean(app.keys.Space || app.holds.attack || app.pointerAttack);
+    var useUtil = Boolean(
+      app.keys.ShiftLeft || app.keys.ShiftRight || app.keys.KeyE ||
+      app.holds.utility || app.pointerUtilityPulse > 0
+    );
+
     return {
-      throttle: up - dn,
-      turn: rt - lf,
-      strafe: (app.keys.KeyE ? 1 : 0) - (app.keys.KeyQ ? 1 : 0),
+      throttle: throttle,
+      turn: turn,
+      strafe: (app.keys.KeyQ ? -1 : 0),
       fireMelee: atk,
       fireRanged: atk,
-      useUtility: Boolean(app.keys.ShiftLeft || app.keys.ShiftRight || app.holds.utility),
+      useUtility: useUtil,
       aimWorldX: app.pointerAimWorld.x,
       aimWorldZ: app.pointerAimWorld.z
     };
@@ -846,6 +1015,11 @@
     app.lastFrameMs = now;
 
     if (!app.game) return;
+    if (app.pointerUtilityPulse > 0) {
+      app.pointerUtilityPulse = Math.max(0, app.pointerUtilityPulse - dt);
+    }
+
+    syncSafeCameraInsets();
 
     // Если только что случился нокаут — 1 секунду крутим драматичное 3D слоу-мо (разлёт искр / падение в лаву)!
     if (app.koSlowMoTimer > 0) {
@@ -893,8 +1067,44 @@
       var botForRopes = bout && bout.botA;
       app.ropeUI.render(
         (botForRopes && botForRopes.activeNodeIds) || [],
-        (botForRopes && botForRopes.activeRopeIds) || []
+        (botForRopes && botForRopes.activeRopeIds) || [],
+        dt
       );
+    }
+  }
+
+  function toggleFullscreen() {
+    if (typeof document === 'undefined') return;
+    try {
+      if (!document.fullscreenElement && document.documentElement && document.documentElement.requestFullscreen) {
+        document.documentElement.requestFullscreen().catch(function () {});
+      } else if (document.exitFullscreen) {
+        document.exitFullscreen().catch(function () {});
+      }
+    } catch (e) { void e; }
+  }
+
+  function pickRandomReadyBot() {
+    if (!app.game || !global.BGParts) return;
+    ensureAudio();
+    var bps = global.BGParts.PRESET_BLUEPRINTS;
+    var cur = app.game.campaign.activeBlueprint;
+    var pool = [];
+    for (var i = 0; i < bps.length; i++) {
+      if (bps[i].id !== cur) pool.push(bps[i]);
+    }
+    var list = pool.length ? pool : bps;
+    var rVal = app.uiRng ? app.uiRng.next() : 0.35;
+    var chosen = list[Math.floor(rVal * list.length) % list.length];
+    var res = app.game.applyBlueprint(chosen.id);
+    if (res.ok) {
+      playSfx(res.blueprint.loadout.melee || 'hammer');
+      returnToLobby(false);
+      if (app.stage3d && typeof app.stage3d.triggerDemoAttack === 'function') {
+        app.stage3d.triggerDemoAttack();
+      }
+      saveProgress();
+      showToast('🎲 Случайный 3D-бот: ' + res.blueprint.ru);
     }
   }
 
@@ -903,6 +1113,9 @@
     var canvas = byId('scene3d');
 
     global.addEventListener('resize', resizeCanvases);
+    global.addEventListener('orientationchange', function () {
+      setTimeout(resizeCanvases, 80);
+    });
 
     global.addEventListener('keydown', function (e) {
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
@@ -915,8 +1128,18 @@
         var m = app.stage3d.cycleCameraMode();
         var names = { broadcast: 'Арена', chase: 'Сзади', top: 'Сверху' };
         byId('btn-cam').textContent = '🎥 ' + (names[m] || 'Арена');
+      } else if (e.code === 'KeyF') {
+        toggleFullscreen();
+      } else if (e.code === 'KeyR' && app.game && app.game.campaign.status !== 'fighting') {
+        pickRandomReadyBot();
+      } else if ((e.code === 'Equal' || e.code === 'NumpadAdd') && app.stage3d && app.stage3d.zoomBy) {
+        app.stage3d.zoomBy(-0.14);
+      } else if ((e.code === 'Minus' || e.code === 'NumpadSubtract') && app.stage3d && app.stage3d.zoomBy) {
+        app.stage3d.zoomBy(0.14);
       } else if (e.code === 'KeyM') {
         byId('btn-sound').click();
+      } else if (e.code === 'Escape') {
+        closeAllDrawers();
       }
     });
 
@@ -925,6 +1148,12 @@
     });
 
     if (canvas) {
+      canvas.addEventListener('contextmenu', function (e) {
+        if (app.game && app.game.campaign.status === 'fighting' && app.game.campaign.controlMode === 'manual') {
+          e.preventDefault();
+          app.pointerUtilityPulse = 0.20;
+        }
+      });
       canvas.addEventListener('pointermove', function (e) {
         if (!app.stage3d) return;
         var pt = app.stage3d.screenToArenaGround(e.clientX, e.clientY);
@@ -932,6 +1161,10 @@
       });
       canvas.addEventListener('pointerdown', function (e) {
         if (app.game && app.game.campaign.status === 'fighting' && app.game.campaign.controlMode === 'manual') {
+          if (e.button === 2) {
+            app.pointerUtilityPulse = 0.22;
+            return;
+          }
           app.pointerAttack = true;
           var pt = app.stage3d ? app.stage3d.screenToArenaGround(e.clientX, e.clientY) : null;
           if (pt) app.pointerAimWorld = pt;
@@ -942,31 +1175,85 @@
       app.pointerAttack = false;
     });
 
-    // Сенсорные кнопки удержания
+    // Аналоговый 360° джойстик на телефоне и планшете
+    var stickZone = byId('touch-stick');
+    var stickKnob = byId('touch-stick-knob');
+    var updateStickFromEvent = function (ev) {
+      if (!stickZone || !stickZone.getBoundingClientRect) return;
+      var r = stickZone.getBoundingClientRect();
+      var cx = r.left + r.width * 0.5;
+      var cy = r.top + r.height * 0.5;
+      var maxR = Math.max(28, r.width * 0.38);
+      var dx = ev.clientX - cx;
+      var dy = ev.clientY - cy;
+      var dist = Math.hypot(dx, dy);
+      if (dist > maxR) {
+        dx = (dx / dist) * maxR;
+        dy = (dy / dist) * maxR;
+      }
+      app.stick.x = dx / maxR;
+      app.stick.y = -dy / maxR; // вверх на экране = +1
+      if (stickKnob && stickKnob.style) {
+        stickKnob.style.transform = 'translate(' + dx.toFixed(1) + 'px, ' + dy.toFixed(1) + 'px)';
+      }
+    };
+    var resetStick = function () {
+      app.stick.active = false;
+      app.stick.pointerId = null;
+      app.stick.x = 0;
+      app.stick.y = 0;
+      if (stickKnob && stickKnob.style) {
+        stickKnob.style.transform = 'translate(0px, 0px)';
+      }
+    };
+    if (stickZone) {
+      stickZone.addEventListener('pointerdown', function (ev) {
+        ev.preventDefault();
+        ensureAudio();
+        app.stick.active = true;
+        app.stick.pointerId = ev.pointerId;
+        if (stickZone.setPointerCapture) {
+          try { stickZone.setPointerCapture(ev.pointerId); } catch (err) { void err; }
+        }
+        updateStickFromEvent(ev);
+      });
+      stickZone.addEventListener('pointermove', function (ev) {
+        if (!app.stick.active || (app.stick.pointerId !== null && ev.pointerId !== app.stick.pointerId)) return;
+        updateStickFromEvent(ev);
+      });
+      stickZone.addEventListener('pointerup', resetStick);
+      stickZone.addEventListener('pointercancel', resetStick);
+    }
+
+    // Кнопки удержания [data-hold] (работают и пальцем на телефоне, и мышью по панели способностей на ПК!)
     var clearHolds = function () {
       app.holds.up = false; app.holds.down = false; app.holds.left = false; app.holds.right = false;
       app.holds.attack = false; app.holds.utility = false;
     };
-    document.addEventListener('touchstart', function (ev) {
+    document.addEventListener('pointerdown', function (ev) {
       var hb = ev.target && ev.target.closest ? ev.target.closest('[data-hold]') : null;
       if (!hb) return;
       ev.preventDefault();
       ensureAudio();
       app.holds[hb.getAttribute('data-hold')] = true;
-    }, { passive: false });
-    document.addEventListener('touchend', clearHolds);
-    document.addEventListener('touchcancel', clearHolds);
+    });
+    document.addEventListener('pointerup', clearHolds);
+    document.addEventListener('pointercancel', clearHolds);
 
     // Делегирование всех кликов интерфейса
     document.addEventListener('click', function (ev) {
       var t = ev.target && ev.target.closest ? ev.target : null;
       if (!t || !app.game) return;
 
-      // 1. Выбор готового 3D-бота в 1 клик!
+      // 1. Выбор готового 3D-бота в 1 клик (а повторный клик по уже выбранному сразу запускает БОЙ!)
       var botCard = t.closest('[data-pick-bot]');
       if (botCard) {
         ensureAudio();
         var bpId = botCard.getAttribute('data-pick-bot');
+        if (bpId === app.game.campaign.activeBlueprint) {
+          beginPlayerFight(null, null, false);
+          return;
+        }
         var res = app.game.applyBlueprint(bpId);
         if (res.ok) {
           playSfx(res.blueprint.loadout.melee || 'hammer');
@@ -975,7 +1262,7 @@
             app.stage3d.triggerDemoAttack();
           }
           saveProgress();
-          showToast('Готовый 3D-бот выбран: ' + res.blueprint.ru);
+          showToast('Готовый 3D-бот выбран: ' + res.blueprint.ru + ' · Нажми ещё раз — сразу В БОЙ!');
         }
         return;
       }
@@ -1144,6 +1431,26 @@
       playSfx(app.game.campaign.loadout.melee || 'hammer');
     });
 
+    var btnFs = byId('btn-fullscreen');
+    if (btnFs) btnFs.addEventListener('click', toggleFullscreen);
+
+    var btnZoomIn = byId('btn-zoom-in');
+    if (btnZoomIn) {
+      btnZoomIn.addEventListener('click', function () {
+        if (app.stage3d && app.stage3d.zoomBy) app.stage3d.zoomBy(-0.14);
+      });
+    }
+
+    var btnZoomOut = byId('btn-zoom-out');
+    if (btnZoomOut) {
+      btnZoomOut.addEventListener('click', function () {
+        if (app.stage3d && app.stage3d.zoomBy) app.stage3d.zoomBy(0.14);
+      });
+    }
+
+    var btnRnd = byId('btn-random-bot');
+    if (btnRnd) btnRnd.addEventListener('click', pickRandomReadyBot);
+
     byId('btn-toggle-dock').addEventListener('click', function () {
       app.dockCollapsed = !app.dockCollapsed;
       var dock = byId('lobby-dock');
@@ -1153,6 +1460,7 @@
       }
       setHidden('dock-body', app.dockCollapsed);
       byId('btn-toggle-dock').textContent = app.dockCollapsed ? '▴ Развернуть ботов' : '▾ Свернуть';
+      syncSafeCameraInsets();
     });
 
     byId('btn-cam').addEventListener('click', function () {

@@ -7,7 +7,7 @@
     "storefront": 19,
     "collection": 216,
     "files": 2177,
-    "totalBytes": 54177773,
+    "totalBytes": 54206501,
     "chunks": 405,
     "blockedFiles": 5
   },
@@ -21,8 +21,8 @@
       "play": "bot-gladiators/index.html",
       "cover": "bot-gladiators/cover.svg",
       "dir": "bot-gladiators",
-      "infoHash": "7e8726ad5d6582a9756f67cfd20130dfc0d52a4b46a14ea89e2147c00a7b71b5",
-      "totalSize": 920662,
+      "infoHash": "dc3489c3313a8fc5ecef2e30b884fe012a21128c895d96f028567fa51e6411a8",
+      "totalSize": 949390,
       "chunkSize": 262144,
       "chunkCount": 4,
       "fileCount": 16,
@@ -39,8 +39,8 @@
         },
         {
           "path": "index.html",
-          "size": 18999,
-          "sha256": "5cb4890b265b70346e6019d7c2ef824cbedc1f454f5107dbdb7135ec33804afe"
+          "size": 20844,
+          "sha256": "7621f119afc522235eed0f0edae1916cb9e5c92b31278bc3cf5e1b733aa059f5"
         },
         {
           "path": "package.json",
@@ -69,8 +69,8 @@
         },
         {
           "path": "src/main.js",
-          "size": 53662,
-          "sha256": "7c0f4b17ac5a175633e7a03b9f4d0204b66a4b290dc4b9048627a33e47a8cb26"
+          "size": 66345,
+          "sha256": "3456f6966a251dd6a4e3ef1dc2e0132be33ade0f6393ec4c89c6d937e1261f0a"
         },
         {
           "path": "src/parts.js",
@@ -89,23 +89,23 @@
         },
         {
           "path": "src/rope-board-ui.js",
-          "size": 15989,
-          "sha256": "196310edb56203e3e710cb6c02c45ad52c9305e45f4a225cf79f5aa9d08fbd37"
+          "size": 17498,
+          "sha256": "45f3870c4ceb3f0d22fb6da864634fdf05e7285d64b4b49f94166b8c529c94c6"
         },
         {
           "path": "src/stage3d-entry.mjs",
-          "size": 68400,
-          "sha256": "85c6953c07ab270108fdb2985dbb3036af0bb9f66b74f6a2c31674285e590b09"
+          "size": 72761,
+          "sha256": "0e21df708dc88f173548d0dd27a7f98100fc295537239251af4290f8c07a15a1"
         },
         {
           "path": "src/stage3d.bundle.js",
-          "size": 582488,
-          "sha256": "11033af85693497ac38a0ff3ccf201266968571256b1929b2ad71059b3ae8245"
+          "size": 584211,
+          "sha256": "ea65d76a33999eb554a2fb4085c8be6f50e9a02a78c6536b4cf0e9589650d3b9"
         },
         {
           "path": "style.css",
-          "size": 16540,
-          "sha256": "1477f926b5d2ad5b86609705a538594ff0e4918c039e4888822e1e589e687800"
+          "size": 23147,
+          "sha256": "b673e22e63daf681f0da33d985e5cb1d99491f117e05b11fd501f6fe5d35d715"
         }
       ],
       "blocked": [],

@@ -31,10 +31,13 @@
     var activeRopeSet = {};
     var animPhase = 0;
 
+    var LOGICAL_W = 760;
+    var LOGICAL_H = 360;
+
     function toBoardCoords(clientX, clientY) {
-      var rect = canvas.getBoundingClientRect();
-      var scaleX = canvas.width / Math.max(1, rect.width);
-      var scaleY = canvas.height / Math.max(1, rect.height);
+      var rect = canvas.getBoundingClientRect ? canvas.getBoundingClientRect() : { left: 0, top: 0, width: LOGICAL_W, height: LOGICAL_H };
+      var scaleX = LOGICAL_W / Math.max(1, rect.width);
+      var scaleY = LOGICAL_H / Math.max(1, rect.height);
       return {
         x: (clientX - rect.left) * scaleX,
         y: (clientY - rect.top) * scaleY
@@ -117,7 +120,7 @@
         var tpl = templates[nd.type];
         if (hasOutput(tpl)) {
           var outP = getOutSocket(nd);
-          if (Math.hypot(pt.x - outP.x, pt.y - outP.y) < SOCKET_R + 7) {
+          if (Math.hypot(pt.x - outP.x, pt.y - outP.y) < SOCKET_R + 13) {
             wiringFromNode = nd;
             isDraggingWire = true;
             return;
@@ -125,14 +128,16 @@
         }
       }
 
-      // 3. Проверка клика по входному колечку ● (для режима Tap-to-Tap на телефоне!)
+      // 3. Проверка клика по входному колечку ● ИЛИ прямо по целевой табличке (удобный режим 2 нажатий для телефона и ПК!)
       if (wiringFromNode) {
         for (var j = board.nodes.length - 1; j >= 0; j--) {
           var inNd = board.nodes[j];
           var inTpl = templates[inNd.type];
-          if (hasInput(inTpl)) {
+          if (hasInput(inTpl) && inNd.id !== wiringFromNode.id) {
             var inP = getInSocket(inNd);
-            if (Math.hypot(pt.x - inP.x, pt.y - inP.y) < SOCKET_R + 9) {
+            var onSock = Math.hypot(pt.x - inP.x, pt.y - inP.y) < SOCKET_R + 15;
+            var onBody = pt.x >= inNd.x && pt.x <= inNd.x + CARD_W && pt.y >= inNd.y && pt.y <= inNd.y + CARD_H;
+            if (onSock || onBody) {
               addRopeSafe(board, wiringFromNode.id, inNd.id);
               wiringFromNode = null;
               isDraggingWire = false;
@@ -170,8 +175,8 @@
       pointerX = pt.x;
       pointerY = pt.y;
       if (dragCard) {
-        dragCard.x = Math.max(16, Math.min(canvas.width - CARD_W - 16, pt.x - dragOffsetX));
-        dragCard.y = Math.max(14, Math.min(canvas.height - CARD_H - 14, pt.y - dragOffsetY));
+        dragCard.x = Math.max(16, Math.min(LOGICAL_W - CARD_W - 16, pt.x - dragOffsetX));
+        dragCard.y = Math.max(14, Math.min(LOGICAL_H - CARD_H - 14, pt.y - dragOffsetY));
       }
     }
 
@@ -276,10 +281,25 @@
       }
     }
 
-    function render(dt) {
-      animPhase += (dt || 0.016);
-      var w = canvas.width;
-      var h = canvas.height;
+    function render(dtOrNodes, maybeRopes, maybeDt) {
+      if (Array.isArray(dtOrNodes)) {
+        setHighlights(dtOrNodes, maybeRopes || []);
+        animPhase += (typeof maybeDt === 'number' && Number.isFinite(maybeDt)) ? maybeDt : 0.016;
+      } else {
+        animPhase += (typeof dtOrNodes === 'number' && Number.isFinite(dtOrNodes)) ? dtOrNodes : 0.016;
+      }
+      var dpr = Math.min(2, (typeof global.devicePixelRatio === 'number' && global.devicePixelRatio > 0) ? global.devicePixelRatio : 1);
+      var targetW = Math.round(LOGICAL_W * dpr);
+      var targetH = Math.round(LOGICAL_H * dpr);
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+      if (ctx && typeof ctx.setTransform === 'function') {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      var w = LOGICAL_W;
+      var h = LOGICAL_H;
 
       // Перфорированная инженерная доска
       ctx.fillStyle = '#09101f';
@@ -292,16 +312,17 @@
         }
       }
 
-      // Подсказка приоритета слева
-      ctx.fillStyle = 'rgba(56, 189, 248, 0.55)';
-      ctx.font = '700 11px system-ui, sans-serif';
+      // Подсказка приоритета (или активная подсказка привязки верёвочки)
+      ctx.fillStyle = wiringFromNode ? '#fde047' : 'rgba(56, 189, 248, 0.72)';
+      ctx.font = '700 12px system-ui, sans-serif';
       var lang = getLang();
-      ctx.fillText(
-        lang === 'en'
-          ? '▲ TOP CARDS = HIGHER PRIORITY   ·   Drag ● to ● to tie a rope   ·   Click ✂ on rope to cut'
-          : '▲ ВЫШЕ ТАБЛИЧКА = ВЫШЕ ПРИОРИТЕТ   ·   Тяни от ● к ● чтобы связать верёвочкой   ·   Нажми ✂ чтобы перерезать',
-        16, h - 10
-      );
+      var tipRu = wiringFromNode
+        ? '👉 Теперь нажми на любую правую табличку действия, чтобы привязать верёвочку!'
+        : '▲ ВЫШЕ = ВЫШЕ ПРИОРИТЕТ · Нажми ● у датчика, затем на табличку справа · ✂ разрезать';
+      var tipEn = wiringFromNode
+        ? '👉 Now tap any Action card on the right to tie the rope!'
+        : '▲ TOP = HIGHER PRIORITY · Tap ● on sensor, then tap an Action card · ✂ cut';
+      ctx.fillText(lang === 'en' ? tipEn : tipRu, 16, h - 10);
 
       var board = getBoard();
       if (!board) return;
