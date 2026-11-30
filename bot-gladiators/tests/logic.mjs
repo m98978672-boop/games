@@ -78,6 +78,16 @@ for (let i = 0; i < 80; i++) game.step(0.04, {});
 check('Физика свалки 4 роботов отрабатывает 80 тактов без NaN и ошибок',
   Number.isFinite(rumbleBout.botA.x) && Number.isFinite(rumbleBout.botA.hp));
 
+// 5в. Проверка вертикального 3D-подброса пневмо-клином (airVy / airY)
+game.applyBlueprint('toreador'); // flipper
+const duelBout = game.startQuickDuel('ripper');
+duelBout.botA.x = 0; duelBout.botA.z = 0; duelBout.botA.yaw = 0;
+duelBout.botB.x = 0; duelBout.botB.z = 2.2; duelBout.botB.yaw = Math.PI;
+game.campaign.controlMode = 'manual';
+game.step(0.04, { throttle: 1, turn: 0, strafe: 0, fireMelee: true, fireRanged: false, useUtility: false });
+check('Пневмо-клин подбрасывает врага вверх по оси Y в 3D (airY > 0)',
+  duelBout.botB.airVy > 0 && duelBout.botB.airY > 0, `airY=${duelBout.botB.airY}`);
+
 // 6. Чистота журнала ToolGuard
 const audit = game.engine.tools.watch.auditLog();
 check('Журнал RatCore ToolGuard чист (0 нарушений)', audit.ok && (audit.data.violations || []).length === 0);
