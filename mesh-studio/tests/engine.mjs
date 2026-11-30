@@ -88,10 +88,26 @@ console.log('Неизвестная форма отвергается');
   try { createShape(engine, 'нет-такой'); } catch (e) { threw = true; msg = e.message; }
   check('неизвестный id формы — понятная ошибка', threw && /Неизвестная форма/.test(msg), msg);
 
+  // Контракт изменился осознанно: неизвестный вид больше не отказ. Движок
+  // собирает форму сам (RC-202 → автосборка) и честно помечает происхождение.
   const direct = engine.tools.build.primitive({ kind: 'что-угодно' });
-  check('движок отвергает неизвестный вид примитива',
-    direct.ok === false && direct.error && direct.error.code === 'RC-202',
-    JSON.stringify(direct.error && direct.error.code));
+  check('неизвестный вид — не отказ, движок собирает форму сам',
+    direct.ok === true && direct.data && direct.data.origin && direct.data.origin.auto === true,
+    JSON.stringify(direct.data && direct.data.origin));
+  check('автосборка даёт непустой закрытый меш',
+    direct.ok === true && direct.data.triCount > 0 && direct.data.origin.auto === true,
+    String(direct.data && direct.data.triCount));
+
+  // Метрика чёткости доступна редактору и совпадает с тестами.
+  const known = engine.tools.build.primitive({ kind: 'box', width: 1, height: 1, depth: 1 });
+  const def = engine.meshDefects(known.data);
+  check('метрика чёткости: куб без дефектов',
+    def && def.defects === 0 && def.watertight === true, JSON.stringify(def));
+  const vol = engine.signedVolume(known.data);
+  check('объём куба 1×1×1 = 1', Math.abs(vol - 1) < 1e-6, String(vol));
+  const shapeQuality = createShape(engine, 'sphere').quality;
+  check('у формы есть бейдж качества',
+    shapeQuality && shapeQuality.clean === true, JSON.stringify(shapeQuality));
 }
 
 console.log('Тело вращения');

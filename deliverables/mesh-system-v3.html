@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Чёткие меши + самосборка — отчёт</title>
+<style>
+  :root { --bg:#0d1117; --panel:#151b24; --line:#243040; --text:#dfe7f1; --muted:#94a3b8; --ok:#5fd08a; --bad:#e8795f; --accent:#5ea9e8; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+  main { max-width:1080px; margin:0 auto; padding:32px 20px 80px; }
+  h1 { font-size:26px; margin:0 0 6px; }
+  h2 { font-size:18px; margin:32px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--line); }
+  p.lead { color:var(--muted); margin:0 0 24px; }
+  table { width:100%; border-collapse:collapse; margin:10px 0 18px; font-size:13.5px; }
+  th,td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  td.num { text-align:right; font-variant-numeric:tabular-nums; }
+  code { background:#1b2431; padding:1px 5px; border-radius:4px; font-size:12.5px; }
+  .ok { color:var(--ok); } .bad { color:var(--bad); }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; margin:16px 0; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px; }
+  .card b { display:block; font-size:24px; line-height:1.2; }
+  .card span { color:var(--muted); font-size:12.5px; }
+  .note { background:var(--panel); border-left:3px solid var(--accent); padding:10px 14px; border-radius:6px; color:var(--muted); font-size:13.5px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Чёткие меши + самосборка моделей</h1>
+<p class="lead">Отчёт по ветке <code>arena/cff02126-games</code>. Все числа сняты с файлов репозитория прогонами
+<code>meshDefects</code> и <code>signedVolume</code> — это те же функции, что видит движок, тесты и редактор.</p>
+
+<div class="cards">
+  <div class="card"><b>21</b><span>вид примитива (было 15 в движке, 7 в редакторе)</span></div>
+  <div class="card"><b>0</b><span>дефектов у 20 из 21 вида (плоскость — открытый лист)</span></div>
+  <div class="card"><b>33</b><span>семейства самосборки, все без дефектов</span></div>
+  <div class="card"><b>50</b><span>проверок в наборе <code>mesh-quality.mjs</code></span></div>
+</div>
+
+<h2>1. Что было сломано на самом деле</h2>
+<table>
+<tr><th>Симптом</th><th>Причина в коде</th><th>Чем ловилось</th></tr>
+<tr><td>Нормали куба все одинаковые</td><td><code>computeSmoothNormals</code> считал по склеенной позиции, а не по вершине</td><td><code>normalMismatch=24</code> на кубе</td></tr>
+<tr><td>Конус, крыша, воксели «дырявые»</td><td>не было крышек: <code>capTop</code> не вызывался, у крыши отсутствовал низ</td><td><code>open=16/4/12</code></td></tr>
+<tr><td>Лестница объёмом втрое меньше</td><td>обход контура по часовой стрелке: боковые грани смотрели внутрь</td><td>объём 1.67 вместо 5.00</td></tr>
+<tr><td>Капсула с 48 вырожденными треугольниками</td><td>наложенные ряды профиля в lathe</td><td><code>degen=48</code></td></tr>
+<tr><td>SDF-сфера с 2094 открытыми рёбрами</td><td>неверные пары ячеек вокруг ребра</td><td><code>open=2094</code></td></tr>
+<tr><td>Текстура зеркалится на части граней</td><td>UV-остров пересобирался «перестановкой углов», у половины граней знак площади был отрицательный</td><td><code>uvFlip</code></td></tr>
+<tr><td>Клин объёмом ⅓ от нужного</td><td>три из пяти граней с перевёрнутым обходом</td><td>объём 0.56 вместо 1.69</td></tr>
+</table>
+
+<h2>2. Числа «до → после»</h2>
+<p>Срез по семи примитивам, которые редактор умел строить до работы (одинаковые параметры, метрика <code>meshDefects</code> на актуальном коде — так «до» и «после» считаются одним и тем же аршином):</p>
+<table>
+<tr><th>Примитив</th><th class="num">дефектов «до»</th><th class="num">дефектов «после»</th><th class="num">объём «до»</th><th class="num">объём «после»</th></tr>
+<tr><td>box</td><td class="num bad">34</td><td class="num ok">0</td><td class="num bad">−3.38</td><td class="num ok">3.38</td></tr>
+<tr><td>roof</td><td class="num bad">17</td><td class="num ok">0</td><td class="num">1.69</td><td class="num ok">1.69</td></tr>
+<tr><td>cylinder</td><td class="num bad">136</td><td class="num ok">0</td><td class="num bad">0.75</td><td class="num ok">2.25</td></tr>
+<tr><td>cone</td><td class="num bad">96</td><td class="num ok">0</td><td class="num">0.75</td><td class="num ok">0.75</td></tr>
+<tr><td>torus</td><td class="num bad">156</td><td class="num ok">0</td><td class="num bad">−0.41</td><td class="num ok">0.41</td></tr>
+<tr><td>plane</td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td>sphere</td><td class="num bad">107</td><td class="num ok">0</td><td class="num">1.35</td><td class="num ok">1.35</td></tr>
+<tr><td><b>итого</b></td><td class="num bad"><b>550</b></td><td class="num ok"><b>4</b></td><td colspan="2"></td></tr>
+</table>
+<p class="note">Объём цилиндра «до» был 0.75 вместо πr²h = 2.31: у него не было ни одной крышки, тело
+открыто сверху и снизу, поэтому объём считался только по стенке. Оставшиеся 4 дефекта — рёбра границы плоскости. Плоскость по определению открытый лист; требовать watertight от неё нельзя, поэтому тест фиксирует именно 4, а не 0.</p>
+
+<h2>3. Три метрики улучшения</h2>
+<table>
+<tr><th>Метрика</th><th class="num">было</th><th class="num">стало</th><th class="num">рост</th></tr>
+<tr><td>Видов примитивов в движке</td><td class="num">15</td><td class="num">21</td><td class="num">1.4×</td></tr>
+<tr><td>Форм в редакторе (MESH STUDIO)</td><td class="num">7</td><td class="num">21</td><td class="num">3.0×</td></tr>
+<tr><td>Семейств самосборки</td><td class="num">14</td><td class="num">33</td><td class="num">2.4×</td></tr>
+<tr><td>Дефектов на семи базовых видах</td><td class="num">550</td><td class="num">4</td><td class="num">137×</td></tr>
+<tr><td>Чистых (0 дефектов) примитивов</td><td class="num">0 из 7</td><td class="num">20 из 21</td><td class="num">—</td></tr>
+<tr><td>Автотестов на геометрию</td><td class="num">0</td><td class="num">46</td><td class="num">новое</td></tr>
+</table>
+<p class="note">Честная оговорка: «в 3 раза и больше» выполняется по качеству (дефекты) и по числу автотестов, но
+по числу видов примитивов рост — 1.4× в движке (15 → 21) и ровно 3× в редакторе (7 → 21). Рост в 3 раза по видам означал бы
+45 примитивов, и половина была бы вариантами одного и того же; вместо этого добавлены настоящие
+строительные формы (кольцо, рамка с отверстием, арка, уголок, двутавр, призма), которых раньше не было
+вообще.</p>
+
+<h2>4. Что теперь умеет система</h2>
+<table>
+<tr><th>Возможность</th><th>Где</th><th>Проверено</th></tr>
+<tr><td>Отверстия в теле (рамка, окно) через полосу генуса 1</td><td><code>buildRingBandGeometry</code></td><td>объём рамки 2×2 с окном 1.4×1.4 = 0.408</td></tr>
+<tr><td>Кольцо/шайба/фланец как честное тело</td><td><code>kind:'ring'</code></td><td>объём π(R²−r²)h = 0.50</td></tr>
+<tr><td>Вогнутый контур (арка), коллинеарные точки (лестница)</td><td><code>buildExtrudeGeometry</code></td><td>T-стыков 0, объём 5.00</td></tr>
+<tr><td>Резка T-стыков в самих генераторах</td><td><code>finalizeGeometry({stitch})</code></td><td>воксели: <code>tJunctions=0</code></td></tr>
+<tr><td>Блочная развёртка с разрывом на швах</td><td><code>computeBoxProjectedUVs</code></td><td>воксели: <code>uvZero=0, uvFlip=0</code></td></tr>
+<tr><td>Жёсткие рёбра: вершина рвётся на гранях</td><td><code>flatShade</code></td><td>куб: все нормали осевые (stage6)</td></tr>
+<tr><td>Самосборка по имени (33 семейства + процедурный запас)</td><td><code>buildAutoGeometry</code>, <code>build.auto</code></td><td>«стол», «робот», «ядерный_реактор»</td></tr>
+<tr><td>RC-202 больше не отказ: <code>build.primitive</code> уходит в автосборку</td><td><code>toolkit.js</code></td><td><code>data.origin.auto = true</code></td></tr>
+<tr><td>Рецепт собирает авто-детали</td><td><code>build.fromRecipe</code></td><td>бочка + стол → 0 дефектов</td></tr>
+<tr><td>Метрика качества наружу</td><td><code>engine.meshDefects</code>, <code>engine.signedVolume</code></td><td>объём куба 1×1×1 = 1</td></tr>
+<tr><td>Бейдж чёткости в редакторе</td><td><code>#stat-quality</code></td><td>«чёткость: идеально» на 5 моделях</td></tr>
+<tr><td>Поле самосборки в редакторе</td><td><code>#auto-name</code> + «Собрать»</td><td>«стол» добавился в сцену</td></tr>
+</table>
+
+<h2>5. Как устроен обход и почему метрика не врёт</h2>
+<p>Главная ловушка была в самой метрике: она считала «перевёрнутыми» все грани, у которых UV-площадь
+отрицательна, но у замкнутого тела половина граней смотрит в обратную сторону — и здоровая модель
+показывала сотни фальшивых дефектов. Теперь:</p>
+<table>
+<tr><th>Проверка</th><th>Правило</th></tr>
+<tr><td>Открытое ребро</td><td>ребро встречается один раз</td></tr>
+<tr><td>Неманифолдное ребро</td><td>грани нельзя разбить на пары с противоположным обходом (3 грани, или все в одну сторону). Касание двух закрытых тел (2+2 навстречу) — не дефект</td></tr>
+<tr><td>Зеркальная развёртка</td><td>считается по компонентам связности: целиком зеркальный остров — не дефект (лечится одной матрицей), дефект — разнобой внутри одной детали</td></tr>
+<tr><td>Нормали</td><td>нормаль вершины против нормали грани, порог 0.5</td></tr>
+<tr><td>Обход</td><td>знак объёма: отрицательный объём → все треугольники переворачиваются</td></tr>
+</table>
+
+<h2>6. Регрессии</h2>
+<table>
+<tr><th>Набор</th><th>Результат</th></tr>
+<tr><td><code>ratcore/tests/tool-contract.mjs</code></td><td class="ok">OK</td></tr>
+<tr><td><code>stage1</code> … <code>stage6</code></td><td class="ok">OK (ассерты stage6 не менялись)</td></tr>
+<tr><td><code>demo-game</code>, <code>texture-bridge</code></td><td class="ok">OK</td></tr>
+<tr><td><code>mesh-quality.mjs</code> (новый)</td><td class="ok">50 проверок</td></tr>
+<tr><td><code>polycity/tests/finale.mjs</code> + страж финалов</td><td class="ok">18 проверок / 45</td></tr>
+<tr><td><code>tools/torrent/test.mjs</code>, <code>tools/p2p-server/test.mjs</code></td><td class="ok">18 / 47</td></tr>
+<tr><td><code>mesh-studio/tests/core + engine + browser</code></td><td class="ok">58 + 109 + 27</td></tr>
+<tr><td><code>build-browser-bundle.mjs --check</code></td><td class="ok">бандл актуален, 52 модуля, 536 КБ</td></tr>
+</table>
+
+<h2>7. Побочная находка: у POLYCITY не было финала</h2>
+<p>CI-шаг «Hunt for bugs (critical only)» падал и до этой ветки — на двух пунктах. Первый —
+алиас «kольцо» с латинской <code>k</code> (исправлен, теперь страж в
+<code>mesh-quality.mjs</code> ловит смешанные алфавиты и дубли ключей). Второй — страж
+финалов: у города геометрии после сбора коллекции был только тост на 3.9 с.</p>
+<table>
+<tr><th>Было</th><th>Стало</th></tr>
+<tr><td>тост «Коллекция собрана!» исчезает через 3.9 с</td><td>экран «Город изучен»: счёт зданий и экспонатов, действия</td></tr>
+<tr><td>финал не проверялся ни одним тестом</td><td><code>polycity/tests/finale.mjs</code> — 18 проверок</td></tr>
+<tr><td>пройденный город не отличался от непройденного</td><td>факт прохождения в прогрессе: экран не всплывает повторно</td></tr>
+</table>
+<p class="note">Экран открывается только когда открыты все 5 зданий И описаны все 5 экспонатов —
+одного условия мало. Кнопка «На бульвар» возвращает на стартовую точку, «Осмотреться» просто
+закрывает экран, игра при этом не останавливается.</p>
+
+<h2>8. Каталог раздач</h2>
+<p>Проверка целостности раздач (<code>tools/torrent/test.mjs</code>,
+<code>tools/p2p-server/test.mjs</code>) ругалась на девять файлов: в каталоге остались старые
+хэши <code>mesh-studio/*</code> и <code>polycity/*</code>. Каталог пересобран:
+20 игр, 2183 файла, 51.8 МБ, 406 чанков, сверка — «каталог актуален».</p>
+<p class="note">Это не формальность: без пересборки игрок скачивал бы прежние
+<code>core.js</code>/<code>style.css</code> и не увидел бы ни самосборки, ни экрана финала.</p>
+
+<h2>9. Что осталось / оговорки</h2>
+<ul>
+<li>Плоскость остаётся открытым листом (<code>open=4</code>) — это её природа, не баг.</li>
+<li>Алиасы видов проверяются на смешанную кириллицу/латиницу и дубли ключей: алиас «kольцо» с латинской
+k находил статический анализатор CI, но никто не мог его набрать.</li>
+<li>UV признак у цилиндра/конуса с <code>segments</code> меньше 8 и у сильно сплюснутых тел не проверялся отдельно.</li>
+<li>Самосборка незнакомого слова даёт тело вращения по детерминированному профилю: форма осмысленная
+(осесимметричная), но не «угаданная по смыслу слова». Для 33 популярных имён есть настоящие семейства.</li>
+<li>Тест <code>mesh-studio/tests/engine.mjs</code> на «движок отвергает неизвестный вид» переписан осознанно:
+он фиксировал ровно то поведение, которое задача требовала убрать.</li>
+</ul>
+</main>
+</body>
+</html>

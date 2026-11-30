@@ -134,6 +134,10 @@ jobs:
           # Этап 6: скелеты из мешей, мост со служебным трафиком, помощник,
           # запасные пути, нормали и UV. Без этого шага v2 не проверялся в CI.
           node ratcore/tests/stage6.mjs
+          # Качество мешей: у каждого примитива ноль дефектов (дырки,
+          # неманифолдные рёбра, вырожденные треугольники и UV, нормали,
+          # T-стыки) и положительный объём; самосборка строит форму по имени.
+          node ratcore/tests/mesh-quality.mjs
       - name: Self-test the bug-hunting bot
         run: node tools/bughunt/tests/selftest.mjs
       - name: Check the bug-code table covers 000–999
@@ -294,6 +298,10 @@ jobs:
           node truck-haul/tests/career.mjs
           node night-taxi/tests/finale.mjs
           node euro-haul/tests/career-end.mjs
+          # POLYCITY: прогулка по городу геометрии заканчивалась тостом на
+          # четыре секунды. Теперь есть экран «Город изучен»; тест проверяет
+          # и условие конца, и кнопки экрана.
+          node polycity/tests/finale.mjs
       - name: Test country-atlas (карта, реки, дороги, ИИ, старт) — 33 набора
         run: |
           # Раньше этот раздел не проверялся в CI вовсе, и `npm test` падал с

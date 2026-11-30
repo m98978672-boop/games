@@ -41,6 +41,21 @@ export const SHAPES = [
   { id: 'torus', label: 'Тор', args: { kind: 'torus', radius: 0.6, tube: 0.18, segments: 24, tubeSegments: 12 }, base: 'Тор' },
   { id: 'plane', label: 'Плоскость', args: { kind: 'plane', width: 2, depth: 2 }, base: 'Плоскость' },
   { id: 'roof', label: 'Крыша', args: { kind: 'roof', width: 1.4, height: 0.7, depth: 1.4 }, base: 'Крыша' },
+  // Строительный набор: всё это замкнутые (watertight) тела.
+  { id: 'capsule', label: 'Капсула', args: { kind: 'capsule', radius: 0.35, height: 0.8, segments: 16 }, base: 'Капсула' },
+  { id: 'tube', label: 'Труба', args: { kind: 'tube', radius: 0.45, height: 1.2, segments: 16 }, base: 'Труба' },
+  { id: 'bevelBox', label: 'Куб с фаской', args: { kind: 'bevelBox', width: 1, height: 1, depth: 1, bevel: 0.12 }, base: 'Куб с фаской' },
+  { id: 'wedge', label: 'Клин', args: { kind: 'wedge', width: 1.2, height: 0.9, depth: 1.2 }, base: 'Клин' },
+  { id: 'pyramid', label: 'Пирамида', args: { kind: 'pyramid', width: 1.2, height: 1.1, depth: 1.2 }, base: 'Пирамида' },
+  { id: 'stairs', label: 'Ступени', args: { kind: 'stairs', width: 1.2, height: 1, depth: 1.6, steps: 4 }, base: 'Ступени' },
+  { id: 'disc', label: 'Диск', args: { kind: 'disc', radius: 0.6, thickness: 0.16, segments: 24 }, base: 'Диск' },
+  { id: 'icosphere', label: 'Икосфера', args: { kind: 'icosphere', radius: 0.6, subdivisions: 1 }, base: 'Икосфера' },
+  { id: 'ngon', label: 'Призма', args: { kind: 'ngon', radius: 0.6, height: 1.2, sides: 6 }, base: 'Призма' },
+  { id: 'ring', label: 'Кольцо', args: { kind: 'ring', radius: 0.6, thickness: 0.16, segments: 24 }, base: 'Кольцо' },
+  { id: 'corner', label: 'Уголок', args: { kind: 'corner', width: 0.6, depth: 0.6, height: 1.4, thickness: 0.12 }, base: 'Уголок' },
+  { id: 'arch', label: 'Арка', args: { kind: 'arch', width: 1.4, height: 1.6, depth: 0.3, open: 0.8, rise: 0.7 }, base: 'Арка' },
+  { id: 'frame', label: 'Рамка', args: { kind: 'frame', width: 1.4, height: 1.4, depth: 0.18, thickness: 0.18 }, base: 'Рамка' },
+  { id: 'ibeam', label: 'Двутавр', args: { kind: 'ibeam', width: 0.7, height: 0.7, depth: 1.6 }, base: 'Двутавр' },
 ];
 
 /* Создать модель и сразу поставить её в сцену движка.
@@ -57,6 +72,8 @@ export function createShape(engine, shapeId, opts = {}) {
   const started = Date.now();
   const mesh = meshOf(unwrap(build.primitive(args), `Создание «${shape.label}»`));
   if (!mesh) throw new Error(`Создание «${shape.label}»: движок не вернул меш`);
+  // Бейдж чёткости: метрика считается движком по закрытым буферам.
+  const quality = measureQuality(engine, mesh);
 
   const pos = opts.position || [0, 0, 0];
   const placed = placeMesh(engine, mesh, pos, opts);
@@ -72,9 +89,56 @@ export function createShape(engine, shapeId, opts = {}) {
     scale: placed.scale || 1,
     triCount: mesh.triCount,
     bounds: mesh.bounds,
+    origin: mesh.origin || { auto: false },
+    quality,
     op: 'primitive',
     args,
     ms: Date.now() - started,
+  };
+}
+
+/* Метрика чёткости меша: считается движком (engine.meshDefects), поэтому
+   редактор показывает ровно те же цифры, что и тесты. Всё, что не достали,
+   остаётся null — врать нулями нельзя. */
+export function measureQuality(engine, mesh) {
+  if (!engine || !mesh) return null;
+  try {
+    const d = engine.meshDefects(mesh);
+    if (!d) return null;
+    return {
+      defects: d.defects,
+      open: d.open,
+      nonManifold: d.nonManifold,
+      degen: d.degen,
+      uvZero: d.uvZero,
+      uvFlip: d.uvFlip,
+      normalMismatch: d.normalMismatch,
+      tJunctions: d.tJunctions,
+      watertight: d.watertight,
+      volume: engine.signedVolume ? Number(engine.signedVolume(mesh).toFixed(4)) : null,
+      clean: d.watertight && d.defects === 0,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/* Самосборка: движок строит модель по имени, даже если такого примитива нет.
+   Это и есть ответ на «модели сами строят, если чего-то нету». */
+export function createAuto(engine, name, opts = {}) {
+  const build = engine.tools.build;
+  const color = opts.color || '#8fb8d8';
+  const mesh = meshOf(unwrap(build.auto({ name, color, ...(opts.args || {}) }), `Самосборка «${name}»`));
+  if (!mesh) throw new Error(`Самосборка «${name}»: движок не вернул меш`);
+  const placed = placeMesh(engine, mesh, opts.position || [0, 0, 0], opts);
+  return {
+    id: newId(), name: opts.name || String(name), base: `Авто: ${name}`, color,
+    mesh, entityId: placed.id, position: [placed.x, placed.y, placed.h],
+    yaw: placed.yaw || 0, scale: placed.scale || 1,
+    triCount: mesh.triCount, bounds: mesh.bounds,
+    origin: mesh.origin || { auto: true },
+    quality: measureQuality(engine, mesh),
+    op: 'auto', args: { name, ...(opts.args || {}) },
   };
 }
 
@@ -107,6 +171,8 @@ export function createLathe(engine, profile, segments, opts = {}) {
     mesh, entityId: placed.id, position: [placed.x, placed.y, placed.h],
     yaw: placed.yaw || 0, scale: placed.scale || 1,
     triCount: mesh.triCount, bounds: mesh.bounds,
+    origin: mesh.origin || { auto: false },
+    quality: measureQuality(engine, mesh),
     op: 'lathe', args: { profile, segments },
   };
 }
@@ -117,12 +183,15 @@ export function createExtrude(engine, contour, height, opts = {}) {
   const color = opts.color || '#8fb8d8';
   const mesh = meshOf(unwrap(build.extrude({ contour, height, color }), 'Экструзия'));
   if (!mesh) throw new Error('Экструзия: движок не вернул меш');
+  const quality = measureQuality(engine, mesh);
   const placed = placeMesh(engine, mesh, opts.position || [0, 0, 0], opts);
   return {
     id: newId(), name: opts.name || 'Экструзия', base: 'Экструзия', color,
     mesh, entityId: placed.id, position: [placed.x, placed.y, placed.h],
     yaw: placed.yaw || 0, scale: placed.scale || 1,
     triCount: mesh.triCount, bounds: mesh.bounds,
+    origin: mesh.origin || { auto: false },
+    quality,
     op: 'extrude', args: { contour, height },
   };
 }
@@ -134,12 +203,15 @@ export function createLayer(engine, expr, voxelSize, opts = {}) {
   const res = unwrap(build.layer({ expr, voxelSize, color }), 'Воксельный слой');
   const mesh = meshOf(res);
   if (!mesh) throw new Error('Воксельный слой: движок не вернул меш');
+  const quality = measureQuality(engine, mesh);
   const placed = placeMesh(engine, mesh, opts.position || [0, 0, 0], opts);
   return {
     id: newId(), name: opts.name || 'Слой', base: 'Слой', color,
     mesh, entityId: placed.id, position: [placed.x, placed.y, placed.h],
     yaw: placed.yaw || 0, scale: placed.scale || 1,
     triCount: mesh.triCount, bounds: mesh.bounds,
+    origin: mesh.origin || { auto: false },
+    quality,
     op: 'layer', args: { expr, voxelSize },
   };
 }
@@ -234,6 +306,6 @@ export function exportScene(engine, scene, meta = {}) {
 }
 
 export default {
-  SHAPES, createShape, createLathe, createExtrude, createLayer,
+  SHAPES, createShape, createAuto, measureQuality, createLathe, createExtrude, createLayer,
   placeMesh, moveItem, recolorItem, removeItem, capture, exportScene,
 };

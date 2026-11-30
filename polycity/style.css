@@ -15,3 +15,14 @@
 /* Keep map controls stationary when screen rotation changes the layout. */
 .radar{transition:none}
 .view.pixel-mode #scene{image-rendering:pixelated}
+.finale{width:min(520px,calc(100vw - 32px));border:1px solid #d5e7d351;padding:28px;background:#13262d;color:var(--cream);border-radius:9px}
+.finale::backdrop{background:#071315c4}
+.finale h2{margin:14px 0 10px;font-size:30px;letter-spacing:-.03em}
+.finale p{margin:0 0 20px;line-height:1.6;color:#d3ded7;font-size:14px}
+.finale-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0 0 22px}
+.finale-stats div{border:1px solid #d5e7d32e;border-radius:6px;padding:11px}
+.finale-stats dt{font:600 9px var(--mono);letter-spacing:.1em;color:#9fb3a5;text-transform:uppercase}
+.finale-stats dd{margin:6px 0 0;font:800 20px var(--mono);color:var(--lime)}
+.finale-actions{display:flex;gap:10px;flex-wrap:wrap}
+.finale-actions #finale-close{border:1px solid #d5e7d351;border-radius:5px;background:transparent;min-height:51px;padding:0 18px}
+.finale-actions #finale-close:hover{background:#1c3439}
