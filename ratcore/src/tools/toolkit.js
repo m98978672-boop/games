@@ -90,7 +90,7 @@ export function createRatCoreEngine(config = {}) {
   const renderer3D = new Software3DRenderer(config.viewport || { width: 160, height: 90 });
 
   // Состояние мира
-  let heightField = new HeightField({ width: 32, height: 32, cellSize: 1, originX: -16, originY: -16 });
+  let heightField = new HeightField({ width: 32, height: 32, cellSize: 1, originX: -16, originY: -16, ...config.heightField });
   heightField.data.fill(1.0);
   let graph = new WorldGraph();
   const entities = new Map();
@@ -173,6 +173,7 @@ export function createRatCoreEngine(config = {}) {
         const data = fn(args || {}, { ...ctx, traceId, agentId, dryRun: Boolean(ctx.dryRun) });
         const costMs = Math.max(0, nowMs() - start);
         recordPerf(toolName, costMs);
+        if (operationLog.length === 8192) operationLog.splice(0, 4096);
         operationLog.push({ tool: toolName, tick: clock.tick, agentId, traceId, dryRun: Boolean(ctx.dryRun), costMs });
         const res = { ok: true, data, error: null, tick: clock.tick, costMs, traceId };
         if (ctx.memoize && ctx.idempotencyKey) {
@@ -317,7 +318,7 @@ export function createRatCoreEngine(config = {}) {
             throw new RatCoreError('RC-104', `Неизвестная операция рецепта: ${step.tool}`, 'Допустимы build.primitive, build.indexed, build.extrude, build.lathe, build.voxels, build.layer.');
           }
         }
-        const geom = builtParts.length === 1 ? builtParts[0] : combineGeometries(builtParts, args.color || '#88b4d8');
+        const geom = builtParts.length === 1 ? builtParts[0] : combineGeometries(builtParts, args.color || '#88b4d8', { preserveColors: Boolean(args.preserveColors) });
         return mintValidatedMesh(geom, { tool: 'build.fromRecipe', recipe: { modelId: args.modelId || 'recipe', ops }, agentId: ctx.agentId, traceId: ctx.traceId }, { dryRun: ctx.dryRun });
       }),
 
@@ -554,6 +555,7 @@ export function createRatCoreEngine(config = {}) {
         const requested = String(args.backend || 'software');
         if (requested === 'webgl2') {
           if (!webgl2Renderer || args.canvas || args.gl) {
+            webgl2Renderer?.dispose();
             webgl2Renderer = new WebGL2Renderer({
               canvas: args.canvas || null,
               gl: args.gl || null,
@@ -589,11 +591,23 @@ export function createRatCoreEngine(config = {}) {
           bgRgb = [light.skyRgb[0] / 255, light.skyRgb[1] / 255, light.skyRgb[2] / 255];
         }
         const stylePreset = stylePipeline && profile.activeBranches.has('shader') ? stylePipeline.activePreset : 'none';
+        if (args.width > 0 && args.height > 0) {
+          webgl2Renderer.width = args.width;
+          webgl2Renderer.height = args.height;
+        }
+        const visible = Array.isArray(args.ids) ? args.ids.map(id => entities.get(id)).filter(Boolean) : [...entities.values()];
         return webgl2Renderer.renderScene({
           vault,
-          entities: [...entities.values()],
+          entities: visible.map(ent => {
+            const pose = args.poses?.[ent.id];
+            return { ...ent, objectId: ent.numericId, yawDeg: (ent.yaw * 180) / Math.PI,
+              ...(pose && { x: pose.x ?? ent.x, y: pose.y ?? ent.y, h: pose.h ?? ent.h,
+                yawDeg: pose.yawDeg ?? (ent.yaw * 180) / Math.PI, scale: pose.scale ?? ent.scale }) };
+          }),
           camera,
-          bgRgb,
+          bgRgb: args.bgRgb ?? bgRgb,
+          twoSided: Boolean(args.twoSided),
+          fog: args.fog,
           stylePreset,
           objectIdPass: Boolean(args.objectIdPass),
         });
