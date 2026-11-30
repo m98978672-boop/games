@@ -35,7 +35,7 @@
   <div class="card"><b>21</b><span>вид примитива (было 15 в движке, 7 в редакторе)</span></div>
   <div class="card"><b>0</b><span>дефектов у 20 из 21 вида (плоскость — открытый лист)</span></div>
   <div class="card"><b>33</b><span>семейства самосборки, все без дефектов</span></div>
-  <div class="card"><b>50</b><span>проверок в новом наборе <code>mesh-quality.mjs</code></span></div>
+  <div class="card"><b>50</b><span>проверок в наборе <code>mesh-quality.mjs</code></span></div>
 </div>
 
 <h2>1. Что было сломано на самом деле</h2>
@@ -119,6 +119,8 @@
 <tr><td><code>stage1</code> … <code>stage6</code></td><td class="ok">OK (ассерты stage6 не менялись)</td></tr>
 <tr><td><code>demo-game</code>, <code>texture-bridge</code></td><td class="ok">OK</td></tr>
 <tr><td><code>mesh-quality.mjs</code> (новый)</td><td class="ok">50 проверок</td></tr>
+<tr><td><code>polycity/tests/finale.mjs</code> + страж финалов</td><td class="ok">18 проверок / 45</td></tr>
+<tr><td><code>tools/torrent/test.mjs</code>, <code>tools/p2p-server/test.mjs</code></td><td class="ok">18 / 47</td></tr>
 <tr><td><code>mesh-studio/tests/core + engine + browser</code></td><td class="ok">58 + 109 + 27</td></tr>
 <tr><td><code>build-browser-bundle.mjs --check</code></td><td class="ok">бандл актуален, 52 модуля, 536 КБ</td></tr>
 </table>
