@@ -7,7 +7,7 @@
     "storefront": 20,
     "collection": 216,
     "files": 2186,
-    "totalBytes": 54326632,
+    "totalBytes": 54326750,
     "chunks": 406,
     "blockedFiles": 5
   },
@@ -87,8 +87,8 @@
       "play": "bot-gladiators/index.html",
       "cover": "bot-gladiators/cover.svg",
       "dir": "bot-gladiators",
-      "infoHash": "a28b076c8bd1c8aa0018ff45d074148446a719480767eac8b1240362fde78201",
-      "totalSize": 974756,
+      "infoHash": "2f49fcebc26afc76e46b68ee1e96ee2169d0d71201d846cc331fb94b4ec4ebcc",
+      "totalSize": 974874,
       "chunkSize": 262144,
       "chunkCount": 4,
       "fileCount": 16,
@@ -160,13 +160,13 @@
         },
         {
           "path": "src/stage3d-entry.mjs",
-          "size": 79558,
-          "sha256": "2cd94935f0852ab5cd6eb5d9f87dee27f172acfc2d4e98276f096a6beae04ab7"
+          "size": 84665,
+          "sha256": "7ff1482c380ac392c7b37afc79e515bf5e8a347bb9ce5bf328c5d5f568262e2e"
         },
         {
           "path": "src/stage3d.bundle.js",
-          "size": 587571,
-          "sha256": "5730fd459a7e0557642982319f5b7dd52a2e567c58edf6425dfac8abe4610771"
+          "size": 582582,
+          "sha256": "cd8dec0db69ccfb01e4e38fd555a012cf90de3a7e7b0cca121e465c516ba1b9f"
         },
         {
           "path": "style.css",
