@@ -80,6 +80,28 @@ el('overview').onclick = () => {
   if (document.pointerLockElement === canvas) document.exitPointerLock();
   start.focus();
 };
+/* Финал: город пройден, когда открыты все здания и описаны все экспонаты.
+   Показывается один раз за прохождение — сам факт запоминается в прогрессе,
+   поэтому перезагрузка не возвращает экран и не отнимает его навсегда. */
+let finaleShown = false;
+function showFinale() {
+  if (finaleShown || !city) return;
+  finaleShown = true;
+  keys.clear();
+  if (document.pointerLockElement === canvas) document.exitPointerLock();
+  el('finale-buildings').textContent = `${visited.size} / ${city.interiors.length}`;
+  el('finale-exhibits').textContent = `${examined.size} / ${city.interiors.length}`;
+  el('finale').showModal();
+}
+el('finale-close').onclick = () => el('finale').close();
+el('finale-walk').onclick = () => {
+  el('finale').close();
+  Object.assign(player, SPAWN, { pitch: 0, bob: 0, stride: 0 });
+  notify('Бульвар впереди — город можно пройти заново.');
+};
+function checkFinale() {
+  if (city && visited.size === city.interiors.length && examined.size === city.interiors.length) showFinale();
+}
 function notify(message) {
   const toast = el('toast');
   toast.textContent = message;
@@ -113,6 +135,7 @@ function loadProgress() {
       if (Array.isArray(data?.examined) && data.examined.includes(place.name)) examined.add(place.name);
     }
   } catch { /* Invalid saves do not block the game. */ }
+  finaleShown = visited.size === city.interiors.length && examined.size === city.interiors.length;
   updateProgress();
 }
 el('reset-progress').onclick = () => {
@@ -124,6 +147,7 @@ function inspect() {
   examined.add(currentPlace.name);
   saveProgress(); updateProgress();
   notify(`${notes[currentPlace.kind]}${examined.size === city.interiors.length ? ' Коллекция собрана!' : ''}`);
+  checkFinale();
 }
 el('inspect').onclick = inspect;
 window.addEventListener('keydown', e => {
@@ -198,6 +222,7 @@ function tick(dt, t) {
     visited.add(currentPlace.name);
     saveProgress(); updateProgress();
     notify(visited.size === city.interiors.length ? '◆ Все пять зданий исследованы!' : `◆ Открыто: ${currentPlace.name}`);
+    checkFinale();
   }
 }
 const u = x => (x + HALF) * map.width / SIZE;

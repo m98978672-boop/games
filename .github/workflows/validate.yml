@@ -298,6 +298,10 @@ jobs:
           node truck-haul/tests/career.mjs
           node night-taxi/tests/finale.mjs
           node euro-haul/tests/career-end.mjs
+          # POLYCITY: прогулка по городу геометрии заканчивалась тостом на
+          # четыре секунды. Теперь есть экран «Город изучен»; тест проверяет
+          # и условие конца, и кнопки экрана.
+          node polycity/tests/finale.mjs
       - name: Test country-atlas (карта, реки, дороги, ИИ, старт) — 33 набора
         run: |
           # Раньше этот раздел не проверялся в CI вовсе, и `npm test` падал с

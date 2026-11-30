@@ -9,3 +9,14 @@
 #inspect{background:#d7f58a;color:#101e24;border:0;border-radius:5px;padding:8px 12px;font-size:13px;font-weight:700;margin-bottom:8px}#inspect:hover{background:#e6ffa9}
 .map-list button{display:flex;align-items:center;gap:4px;min-height:24px;text-align:left;background:transparent;border:1px solid transparent;border-radius:3px;font:inherit;padding:3px;color:inherit}.map-list button:hover,.map-list button[aria-pressed=true]{background:#cee88324;border-color:#cee88360}.waypoint{position:absolute;top:16px;left:50%;transform:translateX(-50%);padding:7px 11px;background:#15292fed;border:1px solid #a6bc80;border-radius:5px;color:var(--lime);font-size:12px;max-width:46%;pointer-events:none}.waypoint span:first-child{display:inline-block;margin-right:4px}#reset-progress{background:transparent;border:1px solid #d5e7d351;border-radius:4px;padding:7px 10px}
 @media(max-height:520px){.view.map-open .radar{width:min(405px,calc(100vw - 28px));display:grid;grid-template-columns:minmax(120px,1fr) minmax(150px,1fr)}.view.map-open .radar-head{grid-column:1/-1}.view.map-open #minimap{width:min(100%,calc(100dvh - 132px));margin:auto}.view.map-open .map-list{grid-template-columns:1fr;align-content:start}}
+.finale{width:min(520px,calc(100vw - 32px));border:1px solid #d5e7d351;padding:28px;background:#13262d;color:var(--cream);border-radius:9px}
+.finale::backdrop{background:#071315c4}
+.finale h2{margin:14px 0 10px;font-size:30px;letter-spacing:-.03em}
+.finale p{margin:0 0 20px;line-height:1.6;color:#d3ded7;font-size:14px}
+.finale-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0 0 22px}
+.finale-stats div{border:1px solid #d5e7d32e;border-radius:6px;padding:11px}
+.finale-stats dt{font:600 9px var(--mono);letter-spacing:.1em;color:#9fb3a5;text-transform:uppercase}
+.finale-stats dd{margin:6px 0 0;font:800 20px var(--mono);color:var(--lime)}
+.finale-actions{display:flex;gap:10px;flex-wrap:wrap}
+.finale-actions #finale-close{border:1px solid #d5e7d351;border-radius:5px;background:transparent;min-height:51px;padding:0 18px}
+.finale-actions #finale-close:hover{background:#1c3439}
