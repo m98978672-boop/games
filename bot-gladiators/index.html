@@ -7,7 +7,7 @@
 <meta name="description" content="Выбери готового 3D-бота или собери своего, управляй сам, соединяй таблички верёвочками или прокачивай ИИ на 3D-арене с лавой и пилами!">
 <meta name="theme-color" content="#070d19">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23070d19'/%3E%3Ccircle cx='16' cy='16' r='9' fill='%23f59e0b'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=7.2">
 </head>
 <body>
 <!-- Полноэкранная 3D-сцена Колизея + 2D-слой плавающих полосок ХП и урона над роботами -->
@@ -209,7 +209,10 @@
           <h3>🧶 Автоматизация: таблички на верёвочках</h3>
           <p>Тяни верёвочку от правого кружка датчика к левому кружку действия. Клик по узелку верёвочки — разрезать.</p>
         </div>
-        <button type="button" class="bg-close-btn" data-close="drawer-ropes">✕ Готово</button>
+        <div class="bg-head-actions">
+          <button type="button" class="bg-btn accent-fire" data-start-ladder="1">⚔️ Сразу в бой!</button>
+          <button type="button" class="bg-close-btn" data-close="drawer-ropes">✕ Готово</button>
+        </div>
       </div>
 
       <div class="bg-rope-toolbar">
@@ -259,7 +262,10 @@
           <h3>🧠 Школа ИИ твоего робота</h3>
           <p>Нейросеть сама изучает физику именно твоей текущей сборки в сверхбыстрых спаррингах и запоминает твои ручные приёмы!</p>
         </div>
-        <button type="button" class="bg-close-btn" data-close="drawer-ai">✕ Готово</button>
+        <div class="bg-head-actions">
+          <button type="button" class="bg-btn accent-fire" data-start-ladder="1">⚔️ Сразу в бой!</button>
+          <button type="button" class="bg-close-btn" data-close="drawer-ai">✕ Готово</button>
+        </div>
       </div>
 
       <div id="ai-school-stats" class="bg-stats-strip"></div>
@@ -352,13 +358,13 @@
 <script src="../ratcore/ratcore.bundle.js"></script>
 <script src="../shared/engine.js"></script>
 <script src="../shared/engine-bootstrap.js" defer></script>
-<script src="src/i18n.js"></script>
-<script src="src/platform-sdk.js"></script>
-<script src="src/parts.js"></script>
-<script src="src/brain.js"></script>
-<script src="src/arena-sim.js"></script>
-<script src="src/rope-board-ui.js"></script>
-<script src="src/stage3d.bundle.js"></script>
-<script src="src/main.js"></script>
+<script src="src/i18n.js?v=7.2"></script>
+<script src="src/platform-sdk.js?v=7.2"></script>
+<script src="src/parts.js?v=7.2"></script>
+<script src="src/brain.js?v=7.2"></script>
+<script src="src/arena-sim.js?v=7.2"></script>
+<script src="src/rope-board-ui.js?v=7.2"></script>
+<script src="src/stage3d.bundle.js?v=7.2"></script>
+<script src="src/main.js?v=7.2"></script>
 </body>
 </html>

@@ -7,7 +7,7 @@
     "storefront": 20,
     "collection": 216,
     "files": 2187,
-    "totalBytes": 54333199,
+    "totalBytes": 54346201,
     "chunks": 406,
     "blockedFiles": 5
   },
@@ -92,8 +92,8 @@
       "play": "bot-gladiators/index.html",
       "cover": "bot-gladiators/cover.svg",
       "dir": "bot-gladiators",
-      "infoHash": "2f49fcebc26afc76e46b68ee1e96ee2169d0d71201d846cc331fb94b4ec4ebcc",
-      "totalSize": 974874,
+      "infoHash": "85a2801e698cf60840aba34d5f4a2b3270ca7cd0f2d92ee0612170aaa0ca6951",
+      "totalSize": 987876,
       "chunkSize": 262144,
       "chunkCount": 4,
       "fileCount": 16,
@@ -110,8 +110,8 @@
         },
         {
           "path": "index.html",
-          "size": 23512,
-          "sha256": "4fbf545f2ec6668be69e6375bed2f558330d33850cc7009af64e2c5507e22177"
+          "size": 23914,
+          "sha256": "a2ccb4101cc079eaa2bf9d897821bd66dd1203ce1166fcac05f4cf1105e70cee"
         },
         {
           "path": "package.json",
@@ -140,8 +140,8 @@
         },
         {
           "path": "src/main.js",
-          "size": 78086,
-          "sha256": "ee5d1338962b5bbaf96de1fd38591c193184bf80aa91b1dc2c2f1a1d5ede384d"
+          "size": 78456,
+          "sha256": "0490da92f7ce60b7777633bef76dfe6b09223ffb059449960179197f61005c80"
         },
         {
           "path": "src/parts.js",
@@ -165,18 +165,18 @@
         },
         {
           "path": "src/stage3d-entry.mjs",
-          "size": 84665,
-          "sha256": "7ff1482c380ac392c7b37afc79e515bf5e8a347bb9ce5bf328c5d5f568262e2e"
+          "size": 92835,
+          "sha256": "a1f2a9d021e2a654165273e31c17c6eaaa3415afc8a498a6842604b7755235d1"
         },
         {
           "path": "src/stage3d.bundle.js",
-          "size": 582582,
-          "sha256": "cd8dec0db69ccfb01e4e38fd555a012cf90de3a7e7b0cca121e465c516ba1b9f"
+          "size": 586501,
+          "sha256": "f67d62eac792b6da380493eaafc62c42976eff64a62da924e98dc5d6fada4266"
         },
         {
           "path": "style.css",
-          "size": 23608,
-          "sha256": "debf560d50c8da5d6b96707db87c22e08031e7e52aac03c0a78394a39c46090a"
+          "size": 23749,
+          "sha256": "ecbd2b8dcca256a84c2b695d2a80fe39253078794bac6f0bf7ce7ed1856f0bb1"
         }
       ],
       "blocked": [],

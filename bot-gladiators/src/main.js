@@ -1112,8 +1112,9 @@
     app.lastFrameMs = now;
 
     if (!app.game) return;
-    // Экономия 100% GPU/CPU/батареи при свёрнутой вкладке!
-    if (app.tabHidden || app.visibilityMuted) return;
+    app.renderedFrames = (app.renderedFrames || 0) + 1;
+    // Экономия батареи только при реально свёрнутой вкладке (document.hidden), но НИКОГДА не стопорим рендер при blur окна/iframe!
+    if (app.tabHidden && app.renderedFrames > 2) return;
 
     if (app.pointerUtilityPulse > 0) app.pointerUtilityPulse = Math.max(0, app.pointerUtilityPulse - dt);
     if (app.mouseAimFreshSec > 0) app.mouseAimFreshSec = Math.max(0, app.mouseAimFreshSec - dt);
@@ -1431,7 +1432,7 @@
       var t = ev.target && ev.target.closest ? ev.target : null;
       if (!t || !app.game) return;
 
-      // 1. Выбор готового 3D-бота в 1 клик (а повторный клик по уже выбранному сразу запускает БОЙ!)
+      // 1. Выбор готового 3D-бота в 1 клик (сразу выводит его в живой 3D-бой на арене, а повторный клик — твой турнирный БОЙ!)
       var botCard = t.closest('[data-pick-bot]');
       if (botCard) {
         ensureAudio();
@@ -1443,12 +1444,9 @@
         var res = app.game.applyBlueprint(bpId);
         if (res.ok) {
           playSfx(res.blueprint.loadout.melee || 'hammer');
-          returnToLobby(false);
-          if (app.stage3d && typeof app.stage3d.triggerDemoAttack === 'function') {
-            app.stage3d.triggerDemoAttack();
-          }
+          returnToLobby(true);
           saveProgress();
-          showToast('Готовый 3D-бот выбран: ' + res.blueprint.ru + ' · Нажми ещё раз — сразу В БОЙ!');
+          showToast('В бою на арене: ' + res.blueprint.ru + ' · Кликни ещё раз или жми «⚔️ В БОЙ!»');
         }
         return;
       }
@@ -1574,10 +1572,14 @@
         return;
       }
 
-      // 9. Кнопки закрытия всплывающих окон
+      // 9. Кнопки закрытия всплывающих окон + клик по затемнённому фону вокруг карточки
       var closeBtn = t.closest('[data-close]');
       if (closeBtn) {
         setHidden(closeBtn.getAttribute('data-close'), true);
+        return;
+      }
+      if (t.classList && t.classList.contains('bg-drawer') && t.id) {
+        setHidden(t.id, true);
       }
     });
 
@@ -1646,10 +1648,8 @@
     });
 
     byId('btn-endless-mode').addEventListener('click', function () {
-      app.game.enterEndlessColosseum();
-      closeAllDrawers();
-      setHidden('lobby-dock', true);
-      setHidden('combat-hud', false);
+      app.game.campaign.endless = true;
+      beginPlayerFight(null, null, false);
     });
 
     byId('btn-back-lobby').addEventListener('click', function () {
@@ -1880,8 +1880,12 @@
     renderReadyBotsStrip();
     syncTopAndDockUI();
 
-    // С ПЕРВОЙ ЖЕ СЕКУНДЫ запускаем на 3D-арене живой бой двух готовых 3D-ботов!
+    // С ПЕРВОЙ ЖЕ МИЛЛИСЕКУНДЫ запускаем и отрисовываем на 3D-арене живой бой двух готовых 3D-ботов!
     app.game.startShowMatch(app.game.campaign.activeBlueprint || 'toreador', 'harvester');
+    if (app.stage3d) {
+      app.stage3d.renderFrame(app.game, 0.016);
+    }
+    drawFloating3DHud(0.016);
 
     if (global.BGPlatform) {
       global.BGPlatform.onVisibilityChange(function (muted) {

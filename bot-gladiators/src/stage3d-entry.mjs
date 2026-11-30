@@ -657,12 +657,24 @@ export function createBattleStage3D(canvas) {
     return createHeadlessStage(canvas);
   }
 
+  // Предварительная проверка WebGL2 на временном 1×1 холсте, чтобы при отказе драйвера не испортить #scene3d для 2D-фолбэка!
+  if (typeof document !== 'undefined' && typeof document.createElement === 'function') {
+    try {
+      const probe = document.createElement('canvas');
+      probe.width = 1;
+      probe.height = 1;
+      const probeGl = probe.getContext && probe.getContext('webgl2');
+      if (!probeGl) {
+        return createHeadlessStage(canvas);
+      }
+    } catch (e) {
+      return createHeadlessStage(canvas);
+    }
+  }
+
   let renderer = null;
   const isSmallScreen = (window.innerWidth || 960) <= 820 || (window.innerHeight || 540) <= 540;
   try {
-    if (typeof window === 'undefined' || typeof window.WebGL2RenderingContext === 'undefined') {
-      return createHeadlessStage(canvas);
-    }
     renderer = new THREE.WebGLRenderer({
       canvas,
       antialias: !isSmallScreen && (window.devicePixelRatio || 1) < 2,
@@ -671,6 +683,28 @@ export function createBattleStage3D(canvas) {
     });
   } catch (e) {
     return createHeadlessStage(canvas);
+  }
+
+  let contextLostFallback = null;
+  function activateSoftwareFallback() {
+    if (contextLostFallback) return contextLostFallback;
+    let targetCanvas = canvas;
+    if (typeof document !== 'undefined' && canvas && canvas.parentNode && typeof document.createElement === 'function') {
+      const swCanvas = document.createElement('canvas');
+      swCanvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;z-index:2;';
+      canvas.parentNode.insertBefore(swCanvas, canvas.nextSibling);
+      targetCanvas = swCanvas;
+    }
+    contextLostFallback = createHeadlessStage(targetCanvas);
+    contextLostFallback.resize(camState.viewW, camState.viewH);
+    return contextLostFallback;
+  }
+
+  if (canvas && typeof canvas.addEventListener === 'function') {
+    canvas.addEventListener('webglcontextlost', (ev) => {
+      if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+      activateSoftwareFallback();
+    });
   }
 
   const nativeDpr = Math.min(2, window.devicePixelRatio || 1);
@@ -1157,6 +1191,7 @@ export function createBattleStage3D(canvas) {
     camState.viewW = Math.max(320, Math.floor(w));
     camState.viewH = Math.max(220, Math.floor(h));
     renderer.setSize(camState.viewW, camState.viewH, false);
+    if (contextLostFallback) contextLostFallback.resize(camState.viewW, camState.viewH);
     applyCameraProjection();
   }
 
@@ -1834,7 +1869,35 @@ export function createBattleStage3D(canvas) {
     }
     camera.lookAt(camState.curLook);
 
+    if (contextLostFallback) {
+      contextLostFallback.renderFrame(game, dt);
+      return;
+    }
+
     renderer.render(scene, camera);
+
+    // Однократная самодиагностика на 4-м кадре: если видеодрайвер устройства выдал полностью чёрный буфер — мгновенно включаем яркий 2.5D-рендер!
+    camState.renderedCount = (camState.renderedCount || 0) + 1;
+    if (camState.renderedCount === 4) {
+      try {
+        const gl = renderer.getContext && renderer.getContext();
+        if (gl && typeof gl.readPixels === 'function' && gl.drawingBufferWidth > 8 && gl.drawingBufferHeight > 8) {
+          const px = new Uint8Array(4);
+          const cx = gl.drawingBufferWidth >> 1;
+          const cy = gl.drawingBufferHeight >> 1;
+          let maxLum = 0;
+          const pts = [[cx, cy], [cx, Math.floor(cy * 0.65)], [Math.floor(cx * 0.7), cy]];
+          for (let i = 0; i < pts.length; i++) {
+            gl.readPixels(pts[i][0], pts[i][1], 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+            const lum = px[0] + px[1] + px[2];
+            if (lum > maxLum) maxLum = lum;
+          }
+          if (maxLum < 12) {
+            activateSoftwareFallback().renderFrame(game, dt);
+          }
+        }
+      } catch (e) { void e; }
+    }
   }
 
   function screenToArenaGround(clientX, clientY) {
@@ -1853,6 +1916,9 @@ export function createBattleStage3D(canvas) {
 
   const projVec = new THREE.Vector3();
   function projectWorldToScreen(wx, wy, wz, viewW, viewH) {
+    if (contextLostFallback) {
+      return contextLostFallback.projectWorldToScreen(wx, wy, wz, viewW, viewH);
+    }
     projVec.set(wx, wy, wz);
     projVec.project(camera);
     if (projVec.z > 1) return null;
@@ -1949,69 +2015,214 @@ function createHeadlessStage(canvas) {
   let swW = 960;
   let swH = 540;
   let camYaw = 0.35;
+  let swClock = 0;
+  let zoomMul = 1.0;
+  const swBeams = [];
+  const swSparks = [];
 
   function swProject(wx, wy, wz, w, h) {
     const cy = Math.cos(camYaw), sy = Math.sin(camYaw);
     const rx = wx * cy - wz * sy;
-    const rz = wx * sy + wz * cy + 21;
+    const rz = wx * sy + wz * cy + 20.5 * zoomMul;
     if (rz < 1.5) return null;
-    const fov = Math.min(w, h) * 0.92;
+    const fov = Math.min(w, h) * 0.96;
     return {
       x: w * 0.5 + (rx / rz) * fov,
-      y: h * 0.56 - ((wy - 5.5 + rz * 0.24) / rz) * fov,
-      scale: fov / rz
+      y: h * 0.54 - ((wy - 5.2 + rz * 0.23) / rz) * fov,
+      scale: fov / rz,
+      rz
     };
   }
 
+  function pushEvents(events) {
+    if (!events) return;
+    for (const b of (events.beams || [])) {
+      if (swBeams.length < 18) {
+        swBeams.push({ x1: b.x1, z1: b.z1, x2: b.x2, z2: b.z2, color: b.color || '#38bdf8', ttl: b.ttl || 0.22 });
+      }
+    }
+    for (const sp of (events.sparks || [])) {
+      const cnt = Math.min(8, sp.count || 4);
+      for (let i = 0; i < cnt && swSparks.length < 48; i++) {
+        const a = (i / cnt) * Math.PI * 2 + swClock * 5;
+        swSparks.push({ x: sp.x, y: 0.7, z: sp.z, vx: Math.cos(a) * 5, vy: 4.5, vz: Math.sin(a) * 5, color: sp.color || '#fde047', ttl: 0.36 });
+      }
+    }
+  }
+
   function renderSoftwareFrame(game, dt) {
+    const stepDt = dt || 0.016;
+    swClock += stepDt;
     if (!canvas || typeof canvas.getContext !== 'function') return;
     const ctx = canvas.getContext('2d');
     if (!ctx || typeof ctx.fillRect !== 'function') return;
     const w = canvas.width || swW;
     const h = canvas.height || swH;
-    camYaw += (dt || 0.016) * 0.14;
-
-    ctx.fillStyle = '#162847';
-    ctx.fillRect(0, 0, w, h);
-
-    // Море раскалённой лавы вокруг арены (фолбэк без WebGL2 — тоже ярко и никогда не чёрный экран!)
-    ctx.fillStyle = 'rgba(234, 88, 12, 0.35)';
-    ctx.fillRect(0, Math.floor(h * 0.42), w, Math.ceil(h * 0.58));
 
     const bout = game && game.getActiveBout ? game.getActiveBout() : null;
+    if (!bout || bout.isShowMatch) camYaw += stepDt * 0.16;
+
+    // Небо Колизея и раскалённое море лавы внизу
+    ctx.fillStyle = '#132340';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#7c2d12';
+    ctx.fillRect(0, Math.floor(h * 0.36), w, Math.ceil(h * 0.64));
+    ctx.fillStyle = 'rgba(249, 115, 22, 0.42)';
+    for (let ring = 0; ring < 3; ring++) {
+      const lr = 14.5 + ring * 4.2 + Math.sin(swClock * 2.2 + ring) * 0.5;
+      ctx.beginPath();
+      for (let i = 0; i <= 36; i++) {
+        const a = (i / 36) * Math.PI * 2;
+        const p = swProject(Math.cos(a) * lr, -2.4, Math.sin(a) * lr, w, h);
+        if (!p) continue;
+        if (i === 0) ctx.moveTo(p.x, p.y);
+        else ctx.lineTo(p.x, p.y);
+      }
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = ring === 0 ? '#fbbf24' : '#fb923c';
+      if (typeof ctx.stroke === 'function') ctx.stroke();
+    }
+
     const r = (bout && bout.arena && bout.arena.radius) || 12;
 
-    // Светлый стальной настил круглой арены + жёлто-оранжевая кромка опасности
+    // Цоколь и светлый стальной настил круглой арены
     ctx.beginPath();
-    for (let i = 0; i <= 40; i++) {
-      const a = (i / 40) * Math.PI * 2;
+    for (let i = 0; i <= 48; i++) {
+      const a = (i / 48) * Math.PI * 2;
       const p = swProject(Math.cos(a) * r, 0, Math.sin(a) * r, w, h);
       if (!p) continue;
       if (i === 0) ctx.moveTo(p.x, p.y);
       else ctx.lineTo(p.x, p.y);
     }
-    ctx.fillStyle = '#526888';
+    ctx.fillStyle = '#4e6587';
     ctx.fill();
-    ctx.lineWidth = 6;
+    ctx.lineWidth = 7;
     ctx.strokeStyle = '#fbbf24';
     ctx.stroke();
 
-    const bots = bout
-      ? [bout.botA, bout.botB].concat(bout.extraBots || [])
-      : [{ x: 0, z: 0, yaw: camYaw, hp: 100, maxHp: 100, paint: (game && game.campaign && game.campaign.paint) || '#0ea5e9' }];
+    // Голубое тактическое кольцо в центре арены
+    ctx.beginPath();
+    for (let i = 0; i <= 40; i++) {
+      const a = (i / 40) * Math.PI * 2;
+      const p = swProject(Math.cos(a) * (r * 0.44), 0.02, Math.sin(a) * (r * 0.44), w, h);
+      if (!p) continue;
+      if (i === 0) ctx.moveTo(p.x, p.y);
+      else ctx.lineTo(p.x, p.y);
+    }
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = '#38bdf8';
+    ctx.stroke();
 
+    // Напольные пилы арены
+    for (const sw of ((bout && bout.arena && bout.arena.saws) || [])) {
+      const ps = swProject(sw.x, 0.08, sw.z, w, h);
+      if (!ps) continue;
+      ctx.beginPath();
+      ctx.arc(ps.x, ps.y, Math.max(8, ps.scale * sw.r), 0, Math.PI * 2);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#f97316';
+      ctx.stroke();
+    }
+
+    // Боевые 3D-проекции роботов с корпусом, пушкой и энергощитом
+    const bots = bout
+      ? [
+          Object.assign({}, bout.botA, { paint: bout.botA.paint || (game.campaign && game.campaign.paint) || '#0ea5e9' }),
+          Object.assign({}, bout.botB, { paint: bout.botB.paint || (bout.opponent && bout.opponent.paint) || '#ef4444' })
+        ].concat(bout.extraBots || [])
+      : [{ x: 0, z: 0, yaw: camYaw * 2, hp: 100, maxHp: 100, paint: (game && game.campaign && game.campaign.paint) || '#0ea5e9' }];
+
+    const projectedBots = [];
     for (const b of bots) {
       if (!b) continue;
-      const p = swProject(b.x, b.fellOut ? -2.2 : 0.7, b.z, w, h);
-      if (!p) continue;
-      const rad = Math.max(12, p.scale * 0.95);
+      const by = b.fellOut ? -2.2 : (0.55 + (b.airY || 0));
+      const p = swProject(b.x, by, b.z, w, h);
+      if (p) projectedBots.push({ b, p, by });
+    }
+    projectedBots.sort((a, b) => b.p.rz - a.p.rz);
+
+    for (const item of projectedBots) {
+      const { b, p } = item;
+      const rad = Math.max(13, p.scale * 1.05);
+      const nose = swProject(b.x + Math.sin(b.yaw || 0) * 1.35, item.by, b.z + Math.cos(b.yaw || 0) * 1.35, w, h);
+
+      // Тень под роботом
+      if (!b.fellOut) {
+        const sh = swProject(b.x, 0.02, b.z, w, h);
+        if (sh) {
+          ctx.fillStyle = 'rgba(7, 13, 25, 0.5)';
+          ctx.beginPath();
+          ctx.arc(sh.x, sh.y + rad * 0.25, rad * 0.95, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Бронекорпус
       ctx.fillStyle = b.paint || '#0ea5e9';
       ctx.beginPath();
       ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
       ctx.fill();
+      ctx.lineWidth = 2.5;
       ctx.strokeStyle = '#f8fafc';
-      ctx.lineWidth = 2;
       ctx.stroke();
+
+      // Ствол оружия / направление атаки
+      if (nose) {
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y - rad * 0.15);
+        ctx.lineTo(nose.x, nose.y - rad * 0.1);
+        ctx.lineWidth = Math.max(4, rad * 0.34);
+        ctx.strokeStyle = '#fde047';
+        ctx.stroke();
+      }
+
+      // Купольный энергощит
+      if ((b.shield || 0) > 2) {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, rad * 1.32, 0, Math.PI * 2);
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.75)';
+        ctx.stroke();
+      }
+    }
+
+    // Снаряды, мины, лучи рельсотрона и искры
+    for (const pr of ((bout && bout.projectiles) || [])) {
+      const pp = swProject(pr.x, 0.85, pr.z, w, h);
+      if (!pp) continue;
+      ctx.fillStyle = pr.color || '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(pp.x, pp.y, Math.max(4, pp.scale * 0.24), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (let i = swBeams.length - 1; i >= 0; i--) {
+      const bm = swBeams[i];
+      bm.ttl -= stepDt;
+      if (bm.ttl <= 0) { swBeams.splice(i, 1); continue; }
+      const p1 = swProject(bm.x1, 0.85, bm.z1, w, h);
+      const p2 = swProject(bm.x2, 0.85, bm.z2, w, h);
+      if (p1 && p2) {
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.lineWidth = 3.5;
+        ctx.strokeStyle = bm.color;
+        ctx.stroke();
+      }
+    }
+    for (let i = swSparks.length - 1; i >= 0; i--) {
+      const sp = swSparks[i];
+      sp.ttl -= stepDt;
+      if (sp.ttl <= 0) { swSparks.splice(i, 1); continue; }
+      sp.vy -= 14 * stepDt;
+      sp.x += sp.vx * stepDt; sp.y += sp.vy * stepDt; sp.z += sp.vz * stepDt;
+      const ps = swProject(sp.x, Math.max(0.05, sp.y), sp.z, w, h);
+      if (ps) {
+        ctx.fillStyle = sp.color;
+        ctx.fillRect(ps.x - 2, ps.y - 2, 4, 4);
+      }
     }
   }
 
@@ -2023,16 +2234,16 @@ function createHeadlessStage(canvas) {
       if (canvas) { canvas.width = swW; canvas.height = swH; }
     },
     setSafeInsets() {},
-    zoomBy() { return 1; },
+    zoomBy(step) { zoomMul = Math.max(0.6, Math.min(1.7, zoomMul + (step || 0))); return zoomMul; },
     setManualCombatMouse() {},
-    getCameraForwardYaw() { return 0; },
+    getCameraForwardYaw() { return camYaw; },
     setAimReticle() {},
     setQualityMode(m) { return m || 'auto'; },
     cycleQualityMode() { return 'auto'; },
     getQualityMode() { return 'auto'; },
     getFps() { return 60; },
     renderFrame: renderSoftwareFrame,
-    pushEvents() {},
+    pushEvents,
     screenToArenaGround() { return { x: 0, z: 5 }; },
     projectWorldToScreen(wx, wy, wz, w, h) {
       const p = swProject(wx, wy, wz, w || swW, h || swH);
