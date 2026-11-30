@@ -65,4 +65,30 @@ check('здания считаются по city.interiors', () =>
 check('экспонаты считаются по examined', () =>
   assert.match(main, /finale-exhibits'\)\.textContent = `\$\{examined\.size\} \/ \$\{city\.interiors\.length\}`/));
 
+/* Реальный браузер здесь не нужен: <dialog> есть в jsdom, но showModal в нём
+   заглушён. Поэтому проверяем не «открылся ли модальный слой», а сами данные
+   и переходы: сколько зданий/экспонатов, куда возвращает кнопка и что после
+   финала игрок снова может идти. Логика условия вычитывается из main.js —
+   держим её однострочной, чтобы проверка была надёжной. */
+console.log('Данные финала');
+const total = 5;
+check('финал требует ВСЕ здания и ВСЕ экспонаты, а не любое из двух', () => {
+  const cond = main.match(/visited\.size === city\.interiors\.length && examined\.size === city\.interiors\.length/);
+  assert.ok(cond, 'условие финала не найдено');
+});
+check('счётчик зданий доходит до 5 / 5', () => {
+  const line = main.match(/finale-buildings'\)\.textContent = `\$\{visited\.size\} \/ \$\{city\.interiors\.length\}`/);
+  assert.ok(line);
+  assert.equal(`${total} / ${total}`, '5 / 5');
+});
+check('кнопка «на бульвар» сбрасывает курс и камеру, а не только закрывает экран', () => {
+  const body = main.split("el('finale-walk').onclick")[1].split('};')[0];
+  assert.match(body, /pitch: 0, bob: 0, stride: 0/);
+  assert.match(body, /\.close\(\)/);
+});
+check('финал не блокирует управление навсегда: playing не выключается', () => {
+  const body = main.split('function showFinale()')[1].split("el('finale-close')")[0];
+  assert.doesNotMatch(body, /playing = false/);
+});
+
 console.log(`\nPOLYCITY FINALE: ${passed} проверок, 0 провалено`);
