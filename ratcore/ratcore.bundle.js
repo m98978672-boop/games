@@ -1054,15 +1054,15 @@ const KIND_ALIASES = Object.freeze({
   pill: 'capsule', капсула: 'capsule',
   bevel: 'bevelBox', bevelbox: 'bevelBox', chamfer: 'bevelBox', roundedbox: 'bevelBox', скруглённыйкуб: 'bevelBox',
   pipe: 'tube', труба: 'tube', трубка: 'tube', кольцо: 'torus', тор: 'torus',
-  prism: 'wedge', клин: 'wedge', ступени: 'stairs', лестница: 'stairs',
+  wedge: 'wedge', клин: 'wedge', ступени: 'stairs', лестница: 'stairs',
   конус: 'cone', цилиндр: 'cylinder', диск: 'disc', круг: 'disc', icosahedron: 'icosphere',
   // Строительные формы
   prism: 'ngon', призма: 'ngon', шестигранник: 'ngon', hexagon: 'ngon', polygon: 'ngon', многоугольник: 'ngon',
-  washer: 'ring', шайба: 'ring', фланец: 'ring', kольцо: 'ring',
+  washer: 'ring', шайба: 'ring', фланец: 'ring', ободок: 'ring',
   angle: 'corner', уголок: 'corner', гобразный: 'corner',
   арка: 'arch', свод: 'arch',
   рамка: 'frame', окно: 'frame', window: 'frame', рама: 'frame',
-  двутавр: 'ibeam', iпрофиль: 'ibeam', beam: 'ibeam', балка: 'ibeam',
+  двутавр: 'ibeam', iprofile: 'ibeam', beam: 'ibeam', балка: 'ibeam',
 });
 
 function resolveKind(raw) {

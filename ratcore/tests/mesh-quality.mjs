@@ -10,6 +10,7 @@
    ============================================================ */
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createEngine } from '../ratcore.js';
 import {
   PRIMITIVE_KINDS,
@@ -128,6 +129,29 @@ console.log('Сборка из деталей');
     assert.equal(d.defects, 0, JSON.stringify(d));
     assert.equal(assembled.buffers.uvs.length, (assembled.buffers.positions.length / 3) * 2,
       'UV на каждую вершину');
+  });
+}
+
+console.log('Алиасы видов');
+{
+  // Багоискатель ловит «kольцо» (латинская k) и повторяющиеся ключи: алиас,
+  // который никто не сможет набрать, — это тихо потерянный вид.
+  const src = readFileSync(new URL('../src/assets/mesh-builder.js', import.meta.url), 'utf8');
+  const kindBody = src.split('KIND_ALIASES = Object.freeze({')[1].split('});')[0];
+  const mixed = [...kindBody.matchAll(/([^\s,{}:]+)\s*:\s*'/g)]
+    .map((m) => m[1])
+    .filter((k) => /[A-Za-z]/.test(k) && /[А-Яа-яЁё]/.test(k));
+  check('нет алиасов со смешанной кириллицей и латиницей', () => assert.deepEqual(mixed, []));
+  for (const blockName of ['KIND_ALIASES', 'AUTO_ALIASES']) {
+    const body = src.split(`${blockName} = Object.freeze({`)[1].split('});')[0];
+    const keys = [...body.matchAll(/([^\s,{}:]+)\s*:\s*'/g)].map((m) => m[1]);
+    const dup = keys.filter((k, i) => keys.indexOf(k) !== i);
+    check(`${blockName}: ключи не повторяются`, () => assert.deepEqual(dup, []));
+  }
+  check('каждый вид строится и без алиаса', () => {
+    for (const k of PRIMITIVE_KINDS) {
+      assert.ok(buildPrimitiveGeometry({ kind: k, w: 1, h: 1, d: 1, segments: 12 }).triCount > 0, k);
+    }
   });
 }
 
