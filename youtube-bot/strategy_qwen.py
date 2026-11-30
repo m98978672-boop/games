@@ -195,7 +195,10 @@ class StrategyQwen:
             elif build_pick_structure:
                 options = tuple('UI' + r + 'A' for r in 'ABCD') + ('WAIT',)
             elif build_place_structure:
-                options = tuple('HOVER' + cell for cell in cells) + ('WAIT',)
+                # Row E overlaps the bottom HUD / Fast Find bar. Do not treat
+                # a UI click there as placing a structure on game terrain.
+                placement_cells = tuple(c for c in CELLS if c[0] in 'BCD' and c[1] in 'BCDE')
+                options = tuple('HOVER' + cell for cell in placement_cells) + ('WAIT',)
             elif build_confirm_placement:
                 options = ('MOVE' + self.history[-1].split('_', 1)[1], 'WAIT')
             with Image.open(io.BytesIO(screenshot)) as view:

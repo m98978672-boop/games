@@ -193,6 +193,8 @@ class StrategyQwenTests(unittest.TestCase):
         agent.history = ['BUILD', 'UI_ED', 'UI_CA']
         self.assertEqual(agent.choose(screenshot())[0], 'WAIT')
         self.assertTrue(all(x.startswith('HOVER') or x == 'WAIT' for x in offered[-1]))
+        self.assertNotIn('HOVERED', offered[-1])  # The bottom HUD is not terrain.
+        self.assertIn('HOVERBC', offered[-1])
         self.assertIn('Do not assume construction succeeded', prompts[-1])
         agent.history = ['BUILD', 'UI_ED', 'UI_CA', 'HOVER_BC']
         self.assertEqual(agent.choose(screenshot())[0], 'WAIT')
