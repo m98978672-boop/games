@@ -90,6 +90,41 @@
     return app.audioCtx;
   }
 
+  function ensureNoiseBuffer(ctx) {
+    if (app.noiseBuf) return app.noiseBuf;
+    try {
+      var len = Math.floor(ctx.sampleRate * 0.45);
+      var buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      var data = buf.getChannelData(0);
+      for (var i = 0; i < len; i++) {
+        var rv = app.uiRng ? app.uiRng.next() : ((i * 16807) % 2147483647) / 2147483647;
+        data[i] = rv * 2 - 1;
+      }
+      app.noiseBuf = buf;
+      return buf;
+    } catch (e) { return null; }
+  }
+
+  function playNoiseBurst(ctx, now, dur, freq, gainVal) {
+    var nBuf = ensureNoiseBuffer(ctx);
+    if (!nBuf || typeof ctx.createBufferSource !== 'function') return;
+    try {
+      var src = ctx.createBufferSource();
+      src.buffer = nBuf;
+      var flt = ctx.createBiquadFilter();
+      flt.type = 'bandpass';
+      flt.frequency.setValueAtTime(freq, now);
+      var ng = ctx.createGain();
+      ng.gain.setValueAtTime(gainVal, now);
+      ng.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      src.connect(flt);
+      flt.connect(ng);
+      ng.connect(ctx.destination);
+      src.start(now);
+      src.stop(now + dur + 0.01);
+    } catch (e) { void e; }
+  }
+
   function playSfx(kind) {
     var ctx = ensureAudio();
     if (!ctx) return;
@@ -101,46 +136,65 @@
 
     if (kind === 'saw') {
       osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(210, now);
-      osc.frequency.linearRampToValueAtTime(410, now + 0.08);
-      gain.gain.setValueAtTime(0.045, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
-      osc.start(now); osc.stop(now + 0.09);
+      osc.frequency.setValueAtTime(220, now);
+      osc.frequency.linearRampToValueAtTime(460, now + 0.09);
+      gain.gain.setValueAtTime(0.05, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.10);
+      osc.start(now); osc.stop(now + 0.10);
+      playNoiseBurst(ctx, now, 0.08, 1800, 0.05);
     } else if (kind === 'railgun' || kind === 'emp') {
       osc.type = kind === 'emp' ? 'square' : 'sawtooth';
-      osc.frequency.setValueAtTime(880, now);
-      osc.frequency.exponentialRampToValueAtTime(110, now + 0.22);
-      gain.gain.setValueAtTime(0.09, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
-      osc.start(now); osc.stop(now + 0.24);
+      osc.frequency.setValueAtTime(960, now);
+      osc.frequency.exponentialRampToValueAtTime(95, now + 0.24);
+      gain.gain.setValueAtTime(0.095, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+      osc.start(now); osc.stop(now + 0.25);
+      playNoiseBurst(ctx, now, 0.16, 2400, 0.08);
     } else if (kind === 'explosion') {
       osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(140, now);
-      osc.frequency.exponentialRampToValueAtTime(28, now + 0.42);
-      gain.gain.setValueAtTime(0.16, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.44);
-      osc.start(now); osc.stop(now + 0.45);
+      osc.frequency.setValueAtTime(135, now);
+      osc.frequency.exponentialRampToValueAtTime(26, now + 0.44);
+      gain.gain.setValueAtTime(0.17, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.46);
+      osc.start(now); osc.stop(now + 0.47);
+      playNoiseBurst(ctx, now, 0.40, 380, 0.18);
     } else if (kind === 'hammer' || kind === 'flipper' || kind === 'clash') {
       osc.type = 'triangle';
-      osc.frequency.setValueAtTime(150, now);
-      osc.frequency.exponentialRampToValueAtTime(36, now + 0.20);
-      gain.gain.setValueAtTime(0.12, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.21);
-      osc.start(now); osc.stop(now + 0.21);
+      osc.frequency.setValueAtTime(175, now);
+      osc.frequency.exponentialRampToValueAtTime(34, now + 0.22);
+      gain.gain.setValueAtTime(0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.23);
+      osc.start(now); osc.stop(now + 0.23);
+      playNoiseBurst(ctx, now, 0.14, 750, 0.12);
+    } else if (kind === 'dash' || kind === 'overdrive' || kind === 'harpoon') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(260, now);
+      osc.frequency.exponentialRampToValueAtTime(640, now + 0.15);
+      gain.gain.setValueAtTime(0.075, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+      osc.start(now); osc.stop(now + 0.17);
+      playNoiseBurst(ctx, now, 0.15, 1100, 0.07);
+    } else if (kind === 'repair') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.linearRampToValueAtTime(880, now + 0.22);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+      osc.start(now); osc.stop(now + 0.24);
     } else if (kind === 'victory') {
       osc.type = 'triangle';
       osc.frequency.setValueAtTime(440, now);
       osc.frequency.setValueAtTime(554.37, now + 0.11);
       osc.frequency.setValueAtTime(659.25, now + 0.22);
       osc.frequency.setValueAtTime(880, now + 0.34);
-      gain.gain.setValueAtTime(0.11, now);
+      gain.gain.setValueAtTime(0.12, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.62);
       osc.start(now); osc.stop(now + 0.64);
     } else {
       osc.type = 'sine';
       osc.frequency.setValueAtTime(480, now);
-      osc.frequency.exponentialRampToValueAtTime(220, now + 0.10);
-      gain.gain.setValueAtTime(0.06, now);
+      osc.frequency.exponentialRampToValueAtTime(210, now + 0.10);
+      gain.gain.setValueAtTime(0.065, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
       osc.start(now); osc.stop(now + 0.11);
     }
@@ -196,6 +250,7 @@
   function renderReadyBotsStrip() {
     var strip = byId('ready-bots-strip');
     if (!strip || !app.game) return;
+    var isEn = global.BG_I18N && global.BG_I18N.getLang() === 'en';
     var bps = global.BGParts.PRESET_BLUEPRINTS;
     var cur = app.game.campaign.activeBlueprint;
     var html = '';
@@ -204,10 +259,10 @@
       var isAct = bp.id === cur;
       html += '<button type="button" class="bg-bot-card' + (isAct ? ' active' : '') + '" data-pick-bot="' + bp.id + '">' +
         '<div class="bg-bot-card-top">' +
-          '<span>' + bp.ru + '</span>' +
+          '<span>' + (isEn ? bp.en : bp.ru) + '</span>' +
           '<span class="bg-bot-dot" style="background:' + bp.paint + '"></span>' +
         '</div>' +
-        '<div class="bg-bot-card-role">' + bp.roleRu + '</div>' +
+        '<div class="bg-bot-card-role">' + (isEn ? bp.roleEn : bp.roleRu) + '</div>' +
       '</button>';
     }
     strip.innerHTML = html;
@@ -217,7 +272,7 @@
     var container = byId('parts-grid-simple');
     if (!container || !app.game) return;
 
-    // 1. Живая сводка ТТХ текущей сборки
+    // 1. Живая сводка ТТХ текущей сборки + имя бота
     var st = global.BGParts.computeRobotStats(app.game.campaign.loadout);
     var statsBar = byId('parts-stats-bar');
     if (statsBar) {
@@ -225,8 +280,13 @@
         '<div class="bg-stat-chip">🛡️ Прочность:<b>' + Math.round(st.maxHp) + ' HP</b></div>' +
         '<div class="bg-stat-chip">💠 Энергощит:<b>' + Math.round(st.maxShield) + '</b></div>' +
         '<div class="bg-stat-chip">💨 Скорость:<b>' + st.topSpeed.toFixed(1) + ' м/с</b></div>' +
-        '<div class="bg-stat-chip">🪚 Удар вблизи:<b>' + st.melee.damage + ' ур.</b></div>' +
-        '<div class="bg-stat-chip">🔫 Залп пушки:<b>' + st.ranged.damage + ' ур.</b></div>';
+        '<div class="bg-stat-chip">🪚 Вблизи:<b>' + st.melee.damage + ' ур.</b></div>' +
+        '<div class="bg-stat-chip">🔫 Турель:<b>' + st.ranged.damage + ' ур.</b></div>' +
+        '<div class="bg-stat-chip">⚡ Реактор:<b>' + st.powerUsed + '/' + st.maxPower + ' МВт</b></div>';
+    }
+    var nameInp = byId('inp-bot-name');
+    if (nameInp && document.activeElement !== nameInp) {
+      nameInp.value = app.game.campaign.botName || 'БУЛЬДОЗЕР';
     }
 
     // 2. Палитра окраски брони (8 цветов)
@@ -243,14 +303,14 @@
       paintBar.innerHTML = pHtml;
     }
 
-    // 3. Все 6 модульных слотов робота
+    // 3. Все 6 настоящих модульных слотов робота (включая Спецмодуль и Сенсоры ИИ — каждый виден в 3D!)
     var rows = [
-      { slot: 'chassis', title: '1. Ходовая часть (колёса / паучьи лапы / ховер / гусеницы)' },
-      { slot: 'melee',   title: '2. Оружие ближнего боя (спереди)' },
-      { slot: 'ranged',  title: '3. Поворотная пушка (сверху)' },
-      { slot: 'armor',   title: '4. Навесная броня и энергетический купол' },
-      { slot: 'core',    title: '5. Реактор и охлаждение' },
-      { slot: 'utility', title: '6. Спецприём (клавиша Shift / кнопка СПЕЦ)' }
+      { slot: 'chassis', title: '1. Ходовая часть (колёса / гусеницы / паучьи лапы / магнитный ховер)' },
+      { slot: 'melee',   title: '2. Носовое оружие ближнего боя (пила / пневмо-клин / сейсмо-молот / гарпун)' },
+      { slot: 'ranged',  title: '3. Поворотная башня дальнего боя (картечь / плазма / рельсотрон / ЭМИ)' },
+      { slot: 'armor',   title: '4. Навесная броня и купольный энергощит' },
+      { slot: 'utility', title: '5. Спецприём [Shift / СПЕЦ] (реактивный рывок / мина / нано-дрон / форсаж)' },
+      { slot: 'sensor',  title: '6. Сенсоры ИИ и наведение (лидар 360° / баллистический визор / сканер обрыва)' }
     ];
     var loadout = app.game.campaign.loadout;
     var html = '';
@@ -347,11 +407,143 @@
     setHidden('touch-controls', !(isPlayerBout && mode === 'manual' && isTouch));
   }
 
+  function renderLadderDrawer() {
+    var listEl = byId('ladder-leagues-list');
+    var sumEl = byId('ladder-summary-bar');
+    if (!listEl || !app.game) return;
+    var sum = app.game.getSummary();
+    if (sumEl) {
+      sumEl.innerHTML =
+        '<div class="bg-stat-chip">🏅 Титул:<b>' + (sum.rank && sum.rank.ru ? sum.rank.ru : 'Гладиатор') + '</b></div>' +
+        '<div class="bg-stat-chip">⚔️ Побед всего:<b>' + sum.winsTotal + '</b></div>' +
+        '<div class="bg-stat-chip">🌋 Сбросов в лаву:<b>' + sum.ringOutsTotal + '</b></div>' +
+        '<div class="bg-stat-chip">👑 Финал Колизея:<b>' + (app.game.campaign.finalDone ? 'ПРОЙДЕН!' : (app.game.campaign.rosterIndex + '/15')) + '</b></div>';
+    }
+
+    var roster = global.BGArena.TOURNAMENT_ROSTER || [];
+    var arenas = global.BGArena.ARENAS || [];
+    var curIdx = app.game.campaign.rosterIndex;
+    var finalDone = app.game.campaign.finalDone;
+    var html = '';
+
+    for (var lg = 1; lg <= 5; lg++) {
+      var ar = arenas[lg - 1];
+      html += '<div><div class="bg-part-row-title">' + (ar ? ar.ru : ('Лига ' + lg)) + '</div><div class="bg-part-cards">';
+      for (var i = 0; i < roster.length; i++) {
+        if (roster[i].league !== lg) continue;
+        var r = roster[i];
+        var beaten = finalDone || i < curIdx;
+        var isCurrent = !finalDone && i === curIdx;
+        var badge = beaten ? '✅ Повержен' : (isCurrent ? '⚔️ НАЖМИ — В БОЙ!' : '🔒 Впереди');
+        html += '<button type="button" class="bg-part-item' + (isCurrent ? ' selected' : '') + '" ' +
+          (isCurrent ? 'data-start-ladder="1"' : '') + '>' +
+          '<b>' + (beaten ? '✅ ' : (isCurrent ? '⚔️ ' : '')) + r.ru + '</b>' +
+          '<span>' + badge + ' · Сила ИИ ' + Math.round(r.skill * 100) + '%</span>' +
+        '</button>';
+      }
+      html += '</div></div>';
+    }
+    listEl.innerHTML = html;
+  }
+
+  function downloadBotCardPng() {
+    if (!app.game || typeof document === 'undefined') return;
+    var cnv = document.createElement('canvas');
+    cnv.width = 1200;
+    cnv.height = 630;
+    var ctx = cnv.getContext('2d');
+    if (!ctx) return;
+
+    var sum = app.game.getSummary();
+    var c = app.game.campaign;
+    var st = global.BGParts.computeRobotStats(c.loadout);
+
+    var g = ctx.createLinearGradient(0, 0, 1200, 630);
+    g.addColorStop(0, '#070d19');
+    g.addColorStop(0.55, '#111c35');
+    g.addColorStop(1, '#1e1b4b');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 1200, 630);
+
+    ctx.strokeStyle = c.paint || '#f59e0b';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(22, 22, 1156, 586);
+
+    ctx.fillStyle = '#fde047';
+    ctx.font = '900 24px system-ui, sans-serif';
+    ctx.fillText('⚔️ ГЛАДИАТОРЫ 3D · КАРТОЧКА БОЕВОГО РОБОТА', 58, 78);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 64px system-ui, sans-serif';
+    ctx.fillText(c.botName || 'БУЛЬДОЗЕР', 58, 158);
+
+    ctx.fillStyle = c.paint || '#38bdf8';
+    ctx.font = '800 28px system-ui, sans-serif';
+    ctx.fillText((sum.rank && sum.rank.ru ? sum.rank.ru : 'Чемпион Арены') + ' · Побед: ' + sum.winsTotal + ' · Сбросов в лаву: ' + sum.ringOutsTotal, 58, 208);
+
+    var slots = ['chassis', 'melee', 'ranged', 'armor', 'utility', 'sensor'];
+    ctx.font = '700 23px system-ui, sans-serif';
+    for (var i = 0; i < slots.length; i++) {
+      var sl = slots[i];
+      var part = global.BGParts.PARTS[sl] && global.BGParts.PARTS[sl][c.loadout[sl]];
+      var colX = i < 3 ? 58 : 620;
+      var rowY = 278 + (i % 3) * 56;
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillText((i + 1) + '.', colX, rowY);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillText(part ? (part.icon + ' ' + part.ru) : c.loadout[sl], colX + 34, rowY);
+    }
+
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = '800 25px system-ui, sans-serif';
+    ctx.fillText(
+      '🛡️ ' + Math.round(st.maxHp) + ' HP   💠 Щит ' + Math.round(st.maxShield) +
+      '   💨 ' + st.topSpeed.toFixed(1) + ' м/с   🧠 Сила ИИ: ' + sum.winrate + '% (Поколение ' + sum.generation + ')',
+      58, 488
+    );
+
+    var dna = app.game.exportBotDNA();
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '600 17px monospace';
+    ctx.fillText('ДНК: ' + dna.slice(0, 82) + (dna.length > 82 ? '...' : ''), 58, 552);
+
+    try {
+      var url = cnv.toDataURL('image/png');
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = 'gladiator-3d-' + (c.botName || 'bot').toLowerCase() + '.png';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      showToast('📸 Карточка твоего 3D-бота сохранена (.png)!');
+    } catch (e) { void e; }
+  }
+
+  function applyLanguageUI() {
+    var lang = global.BG_I18N ? global.BG_I18N.getLang() : 'ru';
+    var isEn = lang === 'en';
+    var langBtn = byId('btn-lang');
+    if (langBtn) langBtn.textContent = isEn ? '🌐 EN' : '🌐 RU';
+    var titleEl = document.querySelector('.bg-title');
+    if (titleEl) titleEl.textContent = isEn ? 'BOT GLADIATORS 3D' : 'ГЛАДИАТОРЫ 3D';
+    var dockLbl = document.querySelector('.bg-dock-label');
+    if (dockLbl) {
+      dockLbl.textContent = isEn
+        ? '🤖 PICK A READY-MADE 3D BOT (ALL UNLOCKED & AI-TRAINED):'
+        : '🤖 ВЫБЕРИ ГОТОВОГО 3D-БОТА (ВСЕ ОТКРЫТЫ И ОБУЧЕНЫ):';
+    }
+    var rumbleBtn = byId('btn-rumble4');
+    if (rumbleBtn) rumbleBtn.textContent = isEn ? '🔥 4-Bot Rumble' : '🔥 Свалка 4 ботов';
+    renderReadyBotsStrip();
+    syncTopAndDockUI();
+  }
+
   function closeAllDrawers() {
     setHidden('drawer-parts', true);
     setHidden('drawer-ropes', true);
     setHidden('drawer-ai', true);
     setHidden('drawer-duel', true);
+    setHidden('drawer-ladder', true);
     setHidden('modal-result', true);
   }
 
@@ -384,7 +576,7 @@
     }
 
     setControlMode(app.game.campaign.controlMode);
-    if (global.PlatformSDK) global.PlatformSDK.gameplayStart();
+    if (global.BGPlatform) global.BGPlatform.gameplayStart();
   }
 
   function returnToLobby(startBackgroundShow) {
@@ -412,7 +604,7 @@
 
     renderReadyBotsStrip();
     syncTopAndDockUI();
-    if (global.PlatformSDK) global.PlatformSDK.gameplayStop();
+    if (global.BGPlatform) global.BGPlatform.gameplayStop();
   }
 
   function onBoutFinished() {
@@ -422,7 +614,7 @@
     var title = byId('res-title');
     var desc = byId('res-desc');
 
-    if (global.PlatformSDK) global.PlatformSDK.gameplayStop();
+    if (global.BGPlatform) global.BGPlatform.gameplayStop();
 
     // Если игрок управлял руками — автоматически дообучаем ИИ его приёмам!
     if (app.game.campaign.demoBuffer && app.game.campaign.demoBuffer.length >= 10) {
@@ -479,6 +671,8 @@
     byId('hud-p-hp').textContent = Math.max(0, Math.ceil(p.hp)) + ' HP';
     byId('bar-p-hp').style.width = Math.max(0, Math.min(100, (p.hp / p.maxHp) * 100)).toFixed(1) + '%';
     byId('bar-p-shield').style.width = p.maxShield > 0 ? Math.max(0, (p.shield / p.maxShield) * 100).toFixed(1) + '%' : '0%';
+    var heatBar = byId('bar-p-heat');
+    if (heatBar) heatBar.style.width = Math.max(0, Math.min(100, p.heat || 0)).toFixed(1) + '%';
 
     var modeLabel = app.game.campaign.controlMode === 'manual'
       ? '🕹️ Ты за рулём'
@@ -539,7 +733,7 @@
       for (var i = 0; i < fighters.length; i++) {
         var f = fighters[i];
         if (!f.bot || (f.bot.hp <= 0 && f.bot.fellOut)) continue;
-        var pt = app.stage3d.projectWorldToScreen(f.bot.x, 2.25, f.bot.z, app.hudW, app.hudH);
+        var pt = app.stage3d.projectWorldToScreen(f.bot.x, 2.25 + (f.bot.airY || 0), f.bot.z, app.hudW, app.hudH);
         if (!pt || pt.x < -80 || pt.x > app.hudW + 80 || pt.y < 36 || pt.y > app.hudH - 20) continue;
 
         var bw = 88;
@@ -714,7 +908,10 @@
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
       app.keys[e.code] = true;
       if (e.code === 'Space') e.preventDefault();
-      if (e.code === 'KeyC' && app.stage3d) {
+      if (e.code === 'Digit1') setControlMode('manual');
+      else if (e.code === 'Digit2') setControlMode('neural');
+      else if (e.code === 'Digit3') setControlMode('ropes');
+      else if (e.code === 'KeyC' && app.stage3d) {
         var m = app.stage3d.cycleCameraMode();
         var names = { broadcast: 'Арена', chase: 'Сзади', top: 'Сверху' };
         byId('btn-cam').textContent = '🎥 ' + (names[m] || 'Арена');
@@ -860,11 +1057,45 @@
         return;
       }
 
-      // 8. Кнопки закрытия всплывающих окон
+      // 8. Старт турнирного боя прямо из карты 5 Лиг
+      var ladderBtn = t.closest('[data-start-ladder]');
+      if (ladderBtn) {
+        beginPlayerFight(null, null, false);
+        return;
+      }
+
+      // 9. Кнопки закрытия всплывающих окон
       var closeBtn = t.closest('[data-close]');
       if (closeBtn) {
         setHidden(closeBtn.getAttribute('data-close'), true);
       }
+    });
+
+    var nameInput = byId('inp-bot-name');
+    if (nameInput) {
+      nameInput.addEventListener('input', function () {
+        var clean = (nameInput.value || '').trim().slice(0, 18);
+        if (clean) {
+          app.game.campaign.botName = clean;
+          saveProgress();
+        }
+      });
+    }
+
+    byId('btn-open-ladder').addEventListener('click', function () {
+      renderLadderDrawer();
+      setHidden('drawer-ladder', false);
+    });
+
+    byId('btn-card-png').addEventListener('click', function () {
+      downloadBotCardPng();
+    });
+
+    byId('btn-lang').addEventListener('click', function () {
+      if (!global.BG_I18N) return;
+      var next = global.BG_I18N.getLang() === 'ru' ? 'en' : 'ru';
+      global.BG_I18N.setLang(next);
+      applyLanguageUI();
     });
 
     // Главные именованные кнопки
@@ -1066,10 +1297,16 @@
     // С ПЕРВОЙ ЖЕ СЕКУНДЫ запускаем на 3D-арене живой бой двух готовых 3D-ботов!
     app.game.startShowMatch(app.game.campaign.activeBlueprint || 'toreador', 'harvester');
 
-    if (global.PlatformSDK) {
-      global.PlatformSDK.init({
-        onMuteChange: function (muted) { app.visibilityMuted = Boolean(muted); }
+    if (global.BGPlatform) {
+      global.BGPlatform.onVisibilityChange(function (muted) {
+        app.visibilityMuted = Boolean(muted);
       });
+      global.BGPlatform.init().then(function () {
+        global.BGPlatform.notifyGameReady();
+        applyLanguageUI();
+      });
+    } else {
+      applyLanguageUI();
     }
 
     global.requestAnimationFrame(frame);

@@ -390,6 +390,54 @@ function buildRobot3D(loadout, paintHex = '#0ea5e9', isBoss = false) {
   shieldBubble.visible = loadout.armor === 'dome_shield';
   root.add(shieldBubble);
 
+  // ==================== 5. СПЕЦМОДУЛЬ (UTILITY) И 6. СЕНСОРЫ ИИ (SENSOR) В 3D! ====================
+  let repairDrone = null;
+  let lidarDish = null;
+
+  if (loadout.utility === 'dash') {
+    // Два массивных реактивных сопла ускорителя на корме
+    addMesh(body, new THREE.CylinderGeometry(0.14, 0.19, 0.42, 10), chromeMat, -0.36, 0.56, -0.96, Math.PI / 2, 0, 0);
+    addMesh(body, new THREE.CylinderGeometry(0.14, 0.19, 0.42, 10), chromeMat, 0.36, 0.56, -0.96, Math.PI / 2, 0, 0);
+  } else if (loadout.utility === 'mine') {
+    // Кормовой отсек миноукладчика со светящейся боевой миной
+    addMesh(body, new THREE.BoxGeometry(0.62, 0.24, 0.32), darkSteel, 0, 0.44, -1.04);
+    const mineGlow = new THREE.MeshBasicMaterial({ color: '#ef4444' });
+    addMesh(body, new THREE.CylinderGeometry(0.20, 0.20, 0.08, 12), mineGlow, 0, 0.44, -1.20, Math.PI / 2, 0, 0);
+  } else if (loadout.utility === 'repair') {
+    // Парящий вокруг робота зелёный нано-дрон ремонтник!
+    repairDrone = new THREE.Group();
+    repairDrone.position.set(0.85, 1.45, -0.45);
+    root.add(repairDrone);
+    const healMat = new THREE.MeshBasicMaterial({ color: '#34d399' });
+    addMesh(repairDrone, new THREE.OctahedronGeometry(0.18, 0), healMat, 0, 0, 0);
+    addMesh(repairDrone, new THREE.TorusGeometry(0.28, 0.03, 8, 16), chromeMat, 0, 0, 0, Math.PI / 2, 0, 0);
+  } else if (loadout.utility === 'overdrive') {
+    // Огненные энергетические крылья-радиаторы форсажа
+    const odMat = new THREE.MeshStandardMaterial({ color: '#f97316', emissive: '#ea580c', emissiveIntensity: 1.8, roughness: 0.25 });
+    addMesh(body, new THREE.BoxGeometry(0.08, 0.44, 0.62), odMat, -0.62, 0.88, -0.68, 0.35, -0.22, -0.35);
+    addMesh(body, new THREE.BoxGeometry(0.08, 0.44, 0.62), odMat, 0.62, 0.88, -0.68, 0.35, 0.22, 0.35);
+  }
+
+  if (loadout.sensor === 'lidar360') {
+    // Вращающаяся 360° тарелка боевого Лидара на макушке башни
+    lidarDish = new THREE.Group();
+    lidarDish.position.set(0, 0.48, -0.18);
+    turret.add(lidarDish);
+    addMesh(lidarDish, new THREE.CylinderGeometry(0.04, 0.05, 0.22, 8), chromeMat, 0, 0.08, 0);
+    addMesh(lidarDish, new THREE.BoxGeometry(0.38, 0.09, 0.10), neonMat, 0, 0.20, 0);
+  } else if (loadout.sensor === 'ballistic') {
+    // Двойной лазерный целеуказатель сбоку от ствола турели
+    const laserMat = new THREE.MeshBasicMaterial({ color: '#fb7185' });
+    addMesh(barrelGroup, new THREE.BoxGeometry(0.14, 0.14, 0.36), darkSteel, 0.30, 0.26, 0.18);
+    addMesh(barrelGroup, new THREE.CylinderGeometry(0.04, 0.04, 0.45, 8), laserMat, 0.30, 0.26, 0.44, Math.PI / 2, 0, 0);
+  } else if (loadout.sensor === 'hazard_ai') {
+    // Передние жёлтые датчики обрыва и пил
+    addMesh(body, new THREE.CylinderGeometry(0.03, 0.03, 0.42, 8), chromeMat, -0.56, 0.92, 0.68, 0.32, 0, -0.2);
+    addMesh(body, new THREE.CylinderGeometry(0.03, 0.03, 0.42, 8), chromeMat, 0.56, 0.92, 0.68, 0.32, 0, 0.2);
+    addMesh(body, new THREE.SphereGeometry(0.07, 8, 8), hazardMat, -0.60, 1.12, 0.74);
+    addMesh(body, new THREE.SphereGeometry(0.07, 8, 8), hazardMat, 0.60, 1.12, 0.74);
+  }
+
   // Пламя реактивного рывка сзади
   const flameMat = new THREE.MeshBasicMaterial({ color: '#fde047', transparent: true, opacity: 0.9 });
   const flameL = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.85, 10), flameMat);
@@ -431,6 +479,8 @@ function buildRobot3D(loadout, paintHex = '#0ea5e9', isBoss = false) {
     shieldMat,
     reactorCore,
     reactorMat,
+    repairDrone,
+    lidarDish,
     flameL,
     flameR,
     meleeKind: loadout.melee,
@@ -445,6 +495,7 @@ function buildRobot3D(loadout, paintHex = '#0ea5e9', isBoss = false) {
     demoTimer: 1.1,
     prevHp: -1,
     prevMeleeCd: 0,
+    prevVisSwingCd: 0,
     prevRangedCd: 0,
     prevYaw: 0,
     prevFwdSpeed: 0,
@@ -828,19 +879,25 @@ export function createBattleStage3D(canvas) {
     rig.animClock += dt;
     const isShowcase = Boolean(botState.isShowcase);
 
-    // Позиция + вращение при падении в лаву за край арены!
-    const fallY = botState.fellOut ? -2.6 : 0;
+    // Позиция + параболический 3D-полёт в воздухе от подброса/мины + кувырок при падении в лаву!
+    const airY = Math.max(0, botState.airY || 0);
     rig.root.position.x = botState.x;
     rig.root.position.z = botState.z;
-    rig.root.position.y += (fallY - rig.root.position.y) * Math.min(1, dt * 10);
-    rig.root.rotation.y = botState.yaw;
     if (botState.fellOut) {
+      rig.root.position.y += (-2.6 - rig.root.position.y) * Math.min(1, dt * 10);
       rig.root.rotation.x += dt * 4.2;
       rig.root.rotation.z += dt * 3.1;
     } else {
-      rig.root.rotation.x = 0;
-      rig.root.rotation.z = 0;
+      rig.root.position.y = airY;
+      if (airY > 0.12) {
+        rig.root.rotation.x = -(botState.airVy || 0) * 0.055;
+        rig.root.rotation.z = Math.sin(rig.animClock * 13) * 0.24;
+      } else {
+        rig.root.rotation.x = 0;
+        rig.root.rotation.z = 0;
+      }
     }
+    rig.root.rotation.y = botState.yaw;
 
     // Честная знаковая продольная скорость и угловая скорость поворота
     const fx = Math.sin(botState.yaw || 0);
@@ -857,17 +914,30 @@ export function createBattleStage3D(canvas) {
     const fwdAccel = Math.max(-25, Math.min(25, (fwdSpeed - rig.prevFwdSpeed) / Math.max(0.008, dt)));
     rig.prevFwdSpeed = fwdSpeed;
 
-    // Автоматический запуск боевой анимации при КАЖДОМ взмахе оружия, выстреле и получении урона!
+    // Автоматический запуск боевой анимации при КАЖДОМ взмахе оружия (включая холостой взмах руками!), выстреле и получении урона!
     const curMeleeCd = botState.meleeCd || 0;
+    const curVisSwingCd = botState.visualSwingCd || 0;
     const curRangedCd = botState.rangedCd || 0;
-    if (curMeleeCd > rig.prevMeleeCd + 0.06) {
+    if (curMeleeCd > rig.prevMeleeCd + 0.06 || curVisSwingCd > rig.prevVisSwingCd + 0.06) {
       rig.swingTimer = 1.0;
     }
     if (curRangedCd > rig.prevRangedCd + 0.04) {
       rig.recoilTimer = 1.0;
     }
     rig.prevMeleeCd = curMeleeCd;
+    rig.prevVisSwingCd = curVisSwingCd;
     rig.prevRangedCd = curRangedCd;
+
+    // Вращение 360° Лидара и орбитального Нано-дрона ремонта!
+    if (rig.lidarDish) {
+      rig.lidarDish.rotation.y += dt * 9.5;
+    }
+    if (rig.repairDrone) {
+      const dAng = rig.animClock * 2.6;
+      rig.repairDrone.position.set(Math.cos(dAng) * 0.95, 1.42 + Math.sin(dAng * 2) * 0.12, Math.sin(dAng) * 0.95);
+      rig.repairDrone.rotation.y = -dAng;
+      rig.repairDrone.visible = (botState.repairsLeft === undefined) || botState.repairsLeft > 0;
+    }
 
     // Отдача и раскалённая вспышка брони при каждом пропущенном ударе!
     if (botState.hp !== undefined && rig.prevHp >= 0 && botState.hp < rig.prevHp - 0.5) {
@@ -1210,6 +1280,10 @@ export function createBattleStage3D(canvas) {
     }
     if (empSpire) {
       empSpire.rotation.y += dt * 3.2;
+      if (Math.sin(arenaClock * 17) > 0.92 && beamList.length < 10) {
+        const za = rng() * Math.PI * 2;
+        spawnBeam3D(0, 0, Math.cos(za) * 3.6, Math.sin(za) * 3.6, '#38bdf8', 0.12);
+      }
     }
 
     for (let i = debrisList.length - 1; i >= 0; i--) {

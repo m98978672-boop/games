@@ -26,7 +26,7 @@
     </div>
 
     <div class="bg-top-pills">
-      <span class="bg-pill">🏆 <b id="stat-league">Лига 1/5 · Бой 1</b></span>
+      <button id="btn-open-ladder" type="button" class="bg-pill bg-pill-btn" title="Открыть карту всех 5 Лиг Колизея">🏆 <b id="stat-league">Лига 1/5 · Бой 1</b> ▾</button>
       <span class="bg-pill hide-xs">🧠 ИИ: <b id="stat-ai-power">68%</b></span>
     </div>
 
@@ -34,13 +34,14 @@
       <div class="engine-hud-slot" data-engine-badge></div>
       <button id="btn-cam" type="button" class="bg-btn" title="Сменить ракурс 3D-камеры [C]">🎥 Арена</button>
       <button id="btn-showmatch" type="button" class="bg-btn hide-xs" title="Смотреть живую битву ботов">🍿 Шоу-бой</button>
+      <button id="btn-lang" type="button" class="bg-btn hide-xs" title="RU / EN">🌐 RU</button>
       <button id="btn-sound" type="button" class="bg-btn" title="Звук [M]">🔊</button>
       <a id="link-publish-hub" class="bg-btn accent-blue hide-xs" href="publish.html" data-hide-in-portal>🚀 Публикация</a>
       <a class="bg-btn" href="../index.html" data-hide-in-portal>← Игры</a>
     </div>
   </header>
 
-  <!-- Боевой HUD (полоски жизней и таймер во время схватки) -->
+  <!-- Боевой HUD (полоски жизней, нагрев, переключение руля на лету и таймер) -->
   <section id="combat-hud" class="bg-combat-hud" hidden aria-label="Здоровье бойцов">
     <div class="bg-hp-box player">
       <div class="bg-hp-row">
@@ -49,7 +50,15 @@
       </div>
       <div class="bg-bar"><div id="bar-p-hp" class="bg-bar-fill blue" style="width:100%"></div></div>
       <div class="bg-bar thin"><div id="bar-p-shield" class="bg-bar-fill cyan" style="width:0%"></div></div>
-      <div id="hud-p-mode" class="bg-rule-tag">🤖 Авто-бой</div>
+      <div class="bg-bar thin"><div id="bar-p-heat" class="bg-bar-fill orange" style="width:0%"></div></div>
+      <div class="bg-hud-pilot-row">
+        <span id="hud-p-mode" class="bg-rule-tag">🤖 Авто-бой</span>
+        <span class="bg-live-switch">
+          <button type="button" class="bg-mini-mode" data-mode="manual" title="Взять руль самому [1]">🕹️</button>
+          <button type="button" class="bg-mini-mode" data-mode="neural" title="Включить ИИ [2]">🤖</button>
+          <button type="button" class="bg-mini-mode" data-mode="ropes" title="По верёвочкам [3]">🧶</button>
+        </span>
+      </div>
     </div>
 
     <div class="bg-vs-center">
@@ -139,7 +148,12 @@
         <button type="button" class="bg-close-btn" data-close="drawer-parts">✕ Готово</button>
       </div>
       <div id="parts-stats-bar" class="bg-stats-strip"></div>
-      <div id="paint-picker-bar" class="bg-paint-strip"></div>
+      <div class="bg-name-paint-row">
+        <label class="bg-name-box">✏️ Имя бота:
+          <input id="inp-bot-name" type="text" maxlength="18" class="bg-input" placeholder="БУЛЬДОЗЕР">
+        </label>
+        <div id="paint-picker-bar" class="bg-paint-strip"></div>
+      </div>
       <div id="parts-grid-simple" class="bg-parts-simple"></div>
     </div>
   </div>
@@ -248,6 +262,21 @@
     </div>
   </div>
 
+  <!-- ОКНО 5: КАРТА ЧЕМПИОНАТА — ВСЕ 5 ЛИГ И 15 БОЁВ ДО БОССА АРХИТЕКТОРА ОМЕГА -->
+  <div id="drawer-ladder" class="bg-drawer" hidden>
+    <div class="bg-drawer-card">
+      <div class="bg-drawer-head">
+        <div>
+          <h3>🏆 Путь Чемпиона Колизея (5 Лиг · 15 Боёв)</h3>
+          <p>Пройди все 5 арен Колизея и победи финального босса — <b>👑 АРХИТЕКТОРА ОМЕГА</b>!</p>
+        </div>
+        <button type="button" class="bg-close-btn" data-close="drawer-ladder">✕ Закрыть</button>
+      </div>
+      <div id="ladder-summary-bar" class="bg-stats-strip"></div>
+      <div id="ladder-leagues-list" class="bg-parts-simple"></div>
+    </div>
+  </div>
+
   <!-- МОДАЛКА ИТОГА БОЯ И ПОБЕДЫ В ЧЕМПИОНАТЕ -->
   <div id="modal-result" class="bg-modal-backdrop" hidden>
     <div class="bg-modal">
@@ -257,6 +286,7 @@
       <div class="bg-modal-actions">
         <button id="btn-next-fight" type="button" class="bg-fight-cta">⚔️ СЛЕДУЮЩИЙ БОЙ!</button>
         <button id="btn-rematch-rumble" type="button" class="bg-btn big accent-fire">🔥 Ещё свалка 4 ботов!</button>
+        <button id="btn-card-png" type="button" class="bg-btn big accent-blue">📸 Скачать карточку моего бота (.png)</button>
         <button id="btn-endless-mode" type="button" class="bg-btn big accent-purple" hidden>♾️ Бесконечный Колизей</button>
         <button id="btn-back-lobby" type="button" class="bg-btn big">🤖 К выбору ботов</button>
       </div>
