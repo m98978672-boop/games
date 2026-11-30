@@ -8,7 +8,7 @@
    Запуск: node mesh-studio/tests/core.mjs                          */
 import {
   nextName, addItem, removeItem, replaceItem, duplicateItem,
-  createHistory, sceneStats, sceneBounds,
+  createHistory, sceneStats, sceneQuality, sceneBounds,
   parsePoints, parseLayer, toRecipe, fileName,
 } from '../core.js';
 
@@ -183,6 +183,24 @@ console.log('Рецепт сцены');
   check('позиция сохранена', JSON.stringify(recipe[1].position) === '[2,0,0]');
   check('рецепт сериализуется', (() => { try { JSON.stringify(recipe); return true; } catch { return false; } })());
   check('нет NaN в рецепте', !/NaN|undefined/.test(JSON.stringify(recipe)));
+}
+
+console.log('Качество мешей сцены (бейдж чёткости)');
+{
+  const clean = {
+    quality: { defects: 0, open: 0, nonManifold: 0, degen: 0, uvZero: 0, uvFlip: 0, normalMismatch: 0, tJunctions: 0, clean: true },
+  };
+  const dirty = {
+    quality: { defects: 7, open: 2, nonManifold: 1, degen: 0, uvZero: 3, uvFlip: 1, normalMismatch: 0, tJunctions: 0, clean: false },
+  };
+  const noQuality = { triCount: 12 };
+  const q1 = sceneQuality([clean, clean]);
+  check('чистая сцена: дефектов 0', q1.defects === 0 && q1.clean === 2, JSON.stringify(q1));
+  check('чистая сцена: все модели измерены', q1.measured === 2 && q1.total === 2);
+  const q2 = sceneQuality([clean, dirty, noQuality]);
+  check('дефекты суммируются', q2.defects === 7 && q2.open === 2 && q2.nonManifold === 1, JSON.stringify(q2));
+  check('модель без метрики не портит счёт', q2.measured === 2 && q2.total === 3, JSON.stringify(q2));
+  check('пустая сцена безопасна', sceneQuality([]).defects === 0);
 }
 
 console.log('Имя файла');

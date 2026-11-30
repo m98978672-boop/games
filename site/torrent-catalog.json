@@ -7,7 +7,7 @@
     "storefront": 20,
     "collection": 216,
     "files": 2186,
-    "totalBytes": 54308202,
+    "totalBytes": 54325939,
     "chunks": 406,
     "blockedFiles": 5
   },
@@ -21,8 +21,8 @@
       "play": "polycity/index.html",
       "cover": "polycity/cover.svg",
       "dir": "polycity",
-      "infoHash": "ec8c60e5215f125f120a7d996f4f62af9309746711e878fcb0eea0d61860f212",
-      "totalSize": 76335,
+      "infoHash": "65f774e1350f902fee60e939de48a03021ed877420f3a14e9baf4c33e7fda8aa",
+      "totalSize": 79506,
       "chunkSize": 262144,
       "chunkCount": 1,
       "fileCount": 9,
@@ -39,8 +39,8 @@
         },
         {
           "path": "index.html",
-          "size": 6480,
-          "sha256": "dea82a88e6be9f2257be4488fd2687827bcb581fc6c9c6c401ff7ec8dee37b11"
+          "size": 7388,
+          "sha256": "a16fe9d4d2e1dd14cab12be9bc1b860ae2b1d453e7d8418f0eebeac60b9e4fcb"
         },
         {
           "path": "joints.js",
@@ -54,13 +54,13 @@
         },
         {
           "path": "main.js",
-          "size": 24449,
-          "sha256": "4e6d88249192b28818bef86d86282de944bf1e32b29e4ce4a8b45f89d33e860d"
+          "size": 25806,
+          "sha256": "b558eedd9f37b29737e84ba149efe455e030e001fc8572af34a460b025518b66"
         },
         {
           "path": "style.css",
-          "size": 10684,
-          "sha256": "dc5ea78922394b8aebbd37c8d857d3fc58daa52916835c9cc44664902d86f68c"
+          "size": 11590,
+          "sha256": "e75cf7ec506bcbb0f766bec434ac5f6e8b975a678c03ff3436af0bd906cf9aab"
         },
         {
           "path": "traffic.js",
@@ -87,8 +87,8 @@
       "play": "bot-gladiators/index.html",
       "cover": "bot-gladiators/cover.svg",
       "dir": "bot-gladiators",
-      "infoHash": "a28b076c8bd1c8aa0018ff45d074148446a719480767eac8b1240362fde78201",
-      "totalSize": 974756,
+      "infoHash": "2f49fcebc26afc76e46b68ee1e96ee2169d0d71201d846cc331fb94b4ec4ebcc",
+      "totalSize": 974874,
       "chunkSize": 262144,
       "chunkCount": 4,
       "fileCount": 16,
@@ -160,13 +160,13 @@
         },
         {
           "path": "src/stage3d-entry.mjs",
-          "size": 79558,
-          "sha256": "2cd94935f0852ab5cd6eb5d9f87dee27f172acfc2d4e98276f096a6beae04ab7"
+          "size": 84665,
+          "sha256": "7ff1482c380ac392c7b37afc79e515bf5e8a347bb9ce5bf328c5d5f568262e2e"
         },
         {
           "path": "src/stage3d.bundle.js",
-          "size": 587571,
-          "sha256": "5730fd459a7e0557642982319f5b7dd52a2e567c58edf6425dfac8abe4610771"
+          "size": 582582,
+          "sha256": "cd8dec0db69ccfb01e4e38fd555a012cf90de3a7e7b0cca121e465c516ba1b9f"
         },
         {
           "path": "style.css",
@@ -5829,26 +5829,26 @@
       "play": "mesh-studio/index.html",
       "cover": "site/assets/truck-showroom.webp",
       "dir": "mesh-studio",
-      "infoHash": "e7f3fa446031c0d9d1bb86fa4220da39d89ec07930cd489ffadf254c0e6b02a3",
-      "totalSize": 88559,
+      "infoHash": "7e2050bc5daf02af36538a1bdcd028f961cd79809c6e8a9d784885e88c09776e",
+      "totalSize": 103007,
       "chunkSize": 262144,
       "chunkCount": 1,
       "fileCount": 7,
       "files": [
         {
           "path": "core.js",
-          "size": 9169,
-          "sha256": "60745d0063edd8a707f3f488d177f023e202fb2e8243bd6e4b421ebe35e15e98"
+          "size": 10296,
+          "sha256": "c0b87df85dd57f685e6ddf4eddc03a67b5dcdfbf67da7d2736ad7eb20fc64da1"
         },
         {
           "path": "engine-adapter.js",
-          "size": 10898,
-          "sha256": "a8289eafe1cc28cfacc3ec0359b729892d9d16336a0ae8c96c57b3c96036f13f"
+          "size": 15450,
+          "sha256": "9cffbf6607ad6caf4e5d3befb7ffeed80502fbf5cee881c9f9aaa433b81473bf"
         },
         {
           "path": "index.html",
-          "size": 7440,
-          "sha256": "638634e307a7fb766282eaa2a016b100aa1c1c0559e3b8f10a64be1e350ab360"
+          "size": 8238,
+          "sha256": "94ecc8a7564db39ef6f6d91d64cf210b11f8207c6d115fcb91c9294b140ef58a"
         },
         {
           "path": "package.json",
@@ -5857,18 +5857,18 @@
         },
         {
           "path": "studio.bundle.js",
-          "size": 26118,
-          "sha256": "da21485f7345ff0b2a7d3bcd188670e04339d3a4605fe7b55d94b49f6ce2266e"
+          "size": 31775,
+          "sha256": "ffa4b1c027bf1050a1ed8ae5d0999efadc4c6c82cb7bf148dacae02d5cb306c8"
         },
         {
           "path": "studio.css",
-          "size": 9706,
-          "sha256": "5e55af4bc89fb38b524cb4b2852f8d5eb3b866eab3e6813d42bcf05340f5d37c"
+          "size": 10059,
+          "sha256": "9fd64abc4e417388105de52d1d3304f4892ec393d7dc49df7afd8595c60e9171"
         },
         {
           "path": "studio.js",
-          "size": 24718,
-          "sha256": "e003eb7c70481d8a7e30eac613931502b88f17994fbefe5b942237d71483fbc2"
+          "size": 26679,
+          "sha256": "795c58a4560799b00eda87b114793607dd1503fde146932687867c819a5fb68e"
         }
       ],
       "blocked": [],

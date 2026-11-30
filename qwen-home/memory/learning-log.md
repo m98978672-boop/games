@@ -66,3 +66,10 @@
 - Экзамен после: 11/18
 - Адаптер опубликован: да
 - Прогон: https://github.com/m98978672-boop/games/actions/runs/45009534707
+
+## 2026-11-30 — обучение №5
+
+- Шагов: 360 (примеров в датасете — web: 17, dialogue: 132, wiki-summary: 21, commander: 100, wiki-facts: 21, thinking: 25, wiki-read: 21, game-skills: 26, blender: 15, identity: 10, youtube-script: 8, wiki-qa: 6)
+- Экзамен после: 20/73
+- Адаптер опубликован: да
+- Прогон: https://github.com/m98978672-boop/games/actions/runs/46433058988

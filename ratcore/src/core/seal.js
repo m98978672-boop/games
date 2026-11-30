@@ -95,6 +95,12 @@ export function createToolGuardVault() {
           bounds: entry.bounds,
           validated: entry.validated,
           tool: provenance.tool,
+          // Как получен меш: 'direct' — по рецепту, 'auto' — самосборка по
+          // имени, когда нужного примитива не нашлось. Буферы по-прежнему
+          // закрыты: здесь только метка происхождения.
+          origin: provenance.auto
+            ? Object.freeze({ auto: true, ...provenance.auto })
+            : Object.freeze({ auto: false }),
         });
         sealedMeshes.set(handle, { id, contentHash });
         return handle;

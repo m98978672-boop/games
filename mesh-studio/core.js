@@ -106,6 +106,33 @@ export function sceneStats(scene) {
   return { meshes, tris, items: scene.length };
 }
 
+/* ---------- качество мешей сцены ---------- */
+
+/* Сводка дефектов по сцене для бейджа чёткости. Цифры приходят из движка
+   (item.quality), поэтому редактор не придумывает свою метрику. Модели без
+   метрики считаются «неизмеренными» и не портят счёт. */
+export function sceneQuality(scene) {
+  const zero = {
+    defects: 0, open: 0, nonManifold: 0, degen: 0, uvZero: 0, uvFlip: 0,
+    normalMismatch: 0, tJunctions: 0, clean: 0, measured: 0, total: scene.length,
+  };
+  return scene.reduce((acc, m) => {
+    const q = m && m.quality;
+    if (!q) return acc;
+    acc.measured += 1;
+    acc.defects += q.defects || 0;
+    acc.open += q.open || 0;
+    acc.nonManifold += q.nonManifold || 0;
+    acc.degen += q.degen || 0;
+    acc.uvZero += q.uvZero || 0;
+    acc.uvFlip += q.uvFlip || 0;
+    acc.normalMismatch += q.normalMismatch || 0;
+    acc.tJunctions += q.tJunctions || 0;
+    if (q.clean) acc.clean += 1;
+    return acc;
+  }, zero);
+}
+
 /* ---------- габариты для кадрирования камеры ---------- */
 
 /* Берём общий bounding box всех моделей с учётом смещения, чтобы камера
@@ -209,6 +236,6 @@ export function fileName(prefix, ext, date = new Date()) {
 
 export default {
   nextName, addItem, removeItem, replaceItem, duplicateItem,
-  createHistory, sceneStats, sceneBounds,
+  createHistory, sceneStats, sceneQuality, sceneBounds,
   parsePoints, parseLayer, toRecipe, fileName,
 };

@@ -9,10 +9,10 @@
    ============================================================ */
 import {
   nextName, addItem, removeItem, replaceItem, duplicateItem,
-  createHistory, sceneStats, sceneBounds, parsePoints, parseLayer, toRecipe, fileName,
+  createHistory, sceneStats, sceneQuality, sceneBounds, parsePoints, parseLayer, toRecipe, fileName,
 } from './core.js';
 import {
-  SHAPES, createShape, createLathe, createExtrude, createLayer,
+  SHAPES, createShape, createAuto, measureQuality, createLathe, createExtrude, createLayer,
   moveItem, recolorItem, removeItem as engineRemove, capture, exportScene,
 } from './engine-adapter.js';
 
@@ -262,6 +262,17 @@ function updateStats() {
   $('#stat-tris').innerHTML = `<strong>${s.tris.toLocaleString('ru-RU')}</strong> треугольников`;
   const sceneTris = state.frame ? state.frame.tris : 0;
   $('#stat-scene-tris').innerHTML = `<strong>${sceneTris}</strong> в кадре`;
+  // Бейдж чёткости: суммарные дефекты по всем моделям сцены. Считает движок,
+  // поэтому цифра совпадает с тестами.
+  const q = sceneQuality(state.scene);
+  const badge = $('#stat-quality');
+  if (badge) {
+    badge.classList.toggle('warn', q.defects > 0);
+    badge.innerHTML = q.defects === 0
+      ? 'чёткость: <strong>идеально</strong>'
+      : `чёткость: <strong>${q.defects}</strong> дефектов`;
+    badge.title = `Чистых мешей: ${q.clean} из ${q.total} · дырки ${q.open} · неманифолд ${q.nonManifold} · вырожденные ${q.degen} · UV ${q.uvZero + q.uvFlip} · нормали ${q.normalMismatch} · T-стыки ${q.tJunctions}`;
+  }
   $('#scene-count').textContent = String(s.items);
   updateButtons();
 }
@@ -321,7 +332,12 @@ function select(id) {
   renderList();
   updateButtons();
   const item = state.scene.find((m) => m.id === state.selected);
-  if (item) say(`Выбрано: ${item.name} · ${item.triCount} треугольников`);
+  if (item) {
+    const q = item.quality;
+    const verdict = !q ? '' : (q.clean ? ' · меш чистый' : ` · дефектов ${q.defects}`);
+    const origin = item.origin && item.origin.auto ? ` · автосборка (${item.origin.source})` : '';
+    say(`Выбрано: ${item.name} · ${item.triCount} треугольников${verdict}${origin}`);
+  }
 }
 
 /* ---------- действия ---------- */
@@ -548,6 +564,21 @@ function buildShapeButtons() {
   }
 }
 
+/* Самосборка по имени: если нужной формы нет в списке, движок строит её сам. */
+function makeAuto() {
+  if (!state.engine) return;
+  const input = $('#auto-name');
+  const name = (input && input.value || '').trim();
+  if (!name) { say('Впиши название: стол, колесо, бочка или своё', 'warn'); return; }
+  try {
+    const offset = state.scene.length * 0.9;
+    const item = createAuto(state.engine, name, { color: state.color, position: [offset, 0, 0] });
+    addModel(item);
+  } catch (err) {
+    fail(err);
+  }
+}
+
 function buildSwatches() {
   const row = $('#color-row');
   if (!row) return;
@@ -649,6 +680,10 @@ function bindKeys() {
 }
 
 function bindButtons() {
+  const autoBtn = $('#btn-auto');
+  if (autoBtn) autoBtn.addEventListener('click', makeAuto);
+  const autoInput = $('#auto-name');
+  if (autoInput) autoInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') makeAuto(); });
   $('#btn-lathe').addEventListener('click', makeLathe);
   $('#btn-extrude').addEventListener('click', makeExtrude);
   $('#btn-layer').addEventListener('click', makeLayer);

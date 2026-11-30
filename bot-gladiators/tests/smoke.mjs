@@ -62,6 +62,13 @@ check('stage3d-entry.mjs включает пулы объектов FX, disposeH
   stageCode.includes('sparkPool') &&
   stageCode.includes('setQualityMode') &&
   stageCode.includes('setAimReticle'));
+check('stage3d-entry.mjs использует мгновенные DataTexture и MeshPhongMaterial без медленного PMREM/RoomEnvironment/CanvasTexture (защита от чёрных текстур)',
+  stageCode.includes('THREE.DataTexture') &&
+  stageCode.includes('MeshPhongMaterial') &&
+  !stageCode.includes('PMREMGenerator') &&
+  !stageCode.includes('RoomEnvironment') &&
+  !stageCode.includes('MeshStandardMaterial') &&
+  !stageCode.includes('CanvasTexture'));
 check('index.html содержит кнопку качества 3D, паузу, реванш, 3 слота сборок и авто-порядок верёвочек',
   html.includes('id="btn-quality"') &&
   html.includes('id="btn-pause"') &&
