@@ -12,7 +12,7 @@ const T = engine.tools;
 const rng = createRng(7742);
 const inspected = new Map();
 const city = createCity({ build: { placeEntity: T.build.placeEntity, fromRecipe: args => {
-  if (['near:-1,0', 'far:-1,0'].includes(args.modelId)) inspected.set(args.modelId, args.ops);
+  if (['near:-1,0', 'far:-1,0', 'base:1,1'].includes(args.modelId)) inspected.set(args.modelId, args.ops);
   return T.build.fromRecipe(args);
 }}, anim: T.anim }, () => rng.next());
 
@@ -162,7 +162,7 @@ test('маршруты пешеходов обходят фасады, фона�
 
 
 test('стыки стен и крыши галереи закрыты в обеих детализациях, проход сохранён', () => {
-  for (const [id, ops] of inspected) {
+  for (const [id, ops] of [...inspected].slice().filter(([id]) => id !== 'base:1,1')) {
     const solid = (x, h, y) => ops.some(({args,offset:[a,b,c]}) => args.shape === 'box' &&
       Math.abs(x - a) < args.w / 2 + 1e-8 && h >= b - 1e-8 && h <= b + args.h + 1e-8 && Math.abs(-y - c) < args.d / 2 + 1e-8);
     for (let h = .3; h <= 6; h += .025) {
@@ -172,7 +172,7 @@ test('стыки стен и крыши галереи закрыты в обе�
     assert.equal(solid(0, 1.5, -7.5), false);
     assert.ok(solid(0, 3.55, -7.5));
   }
-  assert.equal(inspected.size, 2);
+  assert.ok(inspected.has('near:-1,0') && inspected.has('far:-1,0'));
 });
 
 test('пиксельные буквы вывески укладываются в пятистрочную сетку', () => {
@@ -180,4 +180,22 @@ test('пиксельные буквы вывески укладываются в
   assert.ok(strokes.length > 30);
   assert.deepEqual([...new Set(strokes.map(s => Math.round(s.h * 10)))].sort(), [0,1,2,3,4]);
   for (const s of strokes) assert.ok(s.w >= .1 && Math.abs(s.x) < 2.4);
+});
+
+
+test('краска букв и тени лежат заподлицо, без второго слоя', () => {
+  const gallery = inspected.get('near:-1,0');
+  const glyphs = gallery.filter(op => op.args.color === '#f6ebd0');
+  assert.ok(glyphs.length > 30);
+  for (const op of glyphs) assert.ok(Math.abs(op.offset[2] + op.args.d / 2 - 9.98) < 1e-7);
+  const pavement = inspected.get('base:1,1');
+  const shade = pavement.filter(op => ['#959990', '#9da096', '#a6a99e'].includes(op.args.color));
+  assert.ok(shade.length > 0);
+  for (const op of shade) {
+    assert.ok(Math.abs(op.offset[1] + op.args.h - .25) < 1e-7);
+    const [x,y,z] = op.offset;
+    const layers = pavement.filter(({args,offset:[a,b,c]}) => Math.abs(x-a)<args.w/2-1e-8 &&
+      Math.abs(z-c)<args.d/2-1e-8 && y+.005>b && y+.005<b+args.h);
+    assert.equal(layers.length, 1);
+  }
 });

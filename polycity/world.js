@@ -30,8 +30,8 @@ export function createCity(T, rng) {
     const w = (text.length * 6 + 2) * pixel;
     add(ops, box(w, 7 * pixel, depth, backing), x, y, h);
     for (const stroke of pixelStrokes(text, pixel)) {
-      // Letters start exactly at the front face of the backing board.
-      add(ops, box(stroke.w, pixel, .035, color), x + stroke.x, y - depth / 2 - .0175, h + pixel + stroke.h);
+      // Glyphs replace material inside the board; their front is flush.
+      add(ops, box(stroke.w, pixel, .035, color), x + stroke.x, y - depth / 2 + .0175, h + pixel + stroke.h);
     }
   }
   function model(id, ops, x, y, h = 1, yaw = 0) {
@@ -95,15 +95,6 @@ export function createCity(T, rng) {
     } else {
       for (const n of [-1, 1]) block(w * .24, .63, d * .38, '#a4aba2', x + n * w * .19, y, h + .43);
     }
-    // Dark base and alternating masonry panels read as a pixel material.
-    for (const side of [-1, 1]) {
-      add(detail, box(w * .96, .31, .07, '#88928a'), x, y + side * (d / 2 + .035), .26);
-      for (let row = 0; row < 2; row++) for (let col = 0; col < 6; col++) {
-        const inset = (col - 2.5 + .22 * row) * w * .14;
-        add(detail, box(w * .132, .19, .05, (col + row + variant) % 3 ? '#a1ada1' : '#b5b6a8'),
-          x + inset, y + side * (d / 2 + .025), .60 + row * .21);
-      }
-    }
     walls.push({ x, y, w, d }); footprints.push({ x, y, w, d });
     if (index % 4 === 0) add(detail, round('cylinder', .09, 4, '#e5ede3', 5), x, y, h * 1.11 + 1.43);
     for (let floor = 0, z = 1.4; z < h - .6; floor++, z += 2.35) {
@@ -125,10 +116,10 @@ export function createCity(T, rng) {
     const { x, y, color } = place;
     const title = { 'АРХИВ': 'АРХИВ', 'КАФЕ': 'КАФЕ', 'ГАЛЕРЕЯ': 'ГАЛЕРЕЯ', 'ПАВИЛЬОН': 'СВЕТ', 'МУЗЕЙ': 'МУЗЕЙ' }[place.kind];
     sign(near, title, 0, -9.915, 3.63, .136, '#f6ebd0');
-    // Vertical cloth panel with a contrasting stripe, on its own bracket.
+    // The light stripes replace part of the cloth instead of sitting on it.
     add(near, box(.78, 2.92, .094, color), -6.3, -7.93, 2.78);
-    add(near, box(.65, .2, .027, '#eee2c8'), -6.3, -7.99, 3.22);
-    add(near, box(.65, .2, .027, '#eee2c8'), -6.3, -7.99, 3.58);
+    add(near, box(.65, .2, .027, '#eee2c8'), -6.3, -7.9635, 3.22);
+    add(near, box(.65, .2, .027, '#eee2c8'), -6.3, -7.9635, 3.58);
     const wall = (w, h, d, c, ox, oy, z, solid = false) => {
       for (const ops of [near, far]) add(ops, box(w, h, d, c), ox, oy, z);
       if (solid) walls.push({ x: ox, y: oy, w, d });
@@ -270,21 +261,15 @@ export function createCity(T, rng) {
       add(near, box(.14, 1.17, .13, '#6c7770'), 1.6, -10.2, .25);
       walls.push({ x: 1.6, y: -10.2, w: .14, d: .13 });
     }
-    if (isPark) {
-      // Broken-up paving, offset from the central path crossing.
-      for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (let b = 0; b < 4; b++) {
-        add(base, box(.55 + (b % 2) * .12, .025, .38, b % 2 ? '#a3ad87' : '#bac2a4'), sx * (4.2 + b * .79), sy * 4.33, .25);
-      }
-    }
     if (!isPark && !place) {
-      // Soft three-step baked contact shadows. Kept inside the pavement and
-      // merged with it, rather than hovering over roads or other models.
+      // Replace only the upper part of the pavement with darker material.
+      // Its surface stays at .25, so there is no second layer above it.
       for (const f of footprints) {
         const left = f.x - f.w / 2, right = f.x + f.w / 2;
         const x0 = Math.max(-11.45, left - .8), x1 = Math.min(11.45, right + .12);
         const edge = f.y - f.d / 2;
         for (const [offset, shade] of [[0, '#959990'], [.27, '#9da096'], [.54, '#a6a99e']]) {
-          add(base, box(x1 - x0, .014, .27, shade), (x0 + x1) / 2, edge - offset - .135, .25);
+          add(base, box(x1 - x0, .014, .27, shade), (x0 + x1) / 2, edge - offset - .135, .236);
         }
       }
     }
