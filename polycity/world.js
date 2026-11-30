@@ -1,3 +1,4 @@
+import { floorCount, FLOOR_WALLS } from './floors.js';
 import { pixelStrokes } from './lettering.js';
 import { clipBoxJoints } from './joints.js';
 import { FERRY_STOPS, FERRY_X, ferryState } from './ferry.js';
@@ -21,17 +22,17 @@ export function checked(result) {
 }
 
 export function createCity(T, rng) {
-  const cars = [], chunks = [], actors = [], map = [], interiors = [], doors = [], cells = new Map();
+  const cars = [], chunks = [], actors = [], map = [], interiors = [], entries = [], floors = [], cells = new Map();
   const box = (w, h, d, color) => ({ shape: 'box', w, h, d, color });
   const round = (shape, radius, h, color, segments = 8) => ({ shape, radius, h, color, segments });
   const add = (ops, args, x, y, h) => ops.push({ tool: 'build.primitive', args, offset: [x, h, -y] });
-  function sign(ops, text, x, y, h, pixel, color, backing = '#33494b') {
+  function sign(ops, text, x, y, h, pixel, color, backing = '#33494b', side = -1) {
     const depth = .13;
     const w = (text.length * 6 + 2) * pixel;
     add(ops, box(w, 7 * pixel, depth, backing), x, y, h);
     for (const stroke of pixelStrokes(text, pixel)) {
       // Glyphs replace material inside the board; their front is flush.
-      add(ops, box(stroke.w, pixel, .035, color), x + stroke.x, y - depth / 2 + .0175, h + pixel + stroke.h);
+      add(ops, box(stroke.w, pixel, .035, color), x - side * stroke.x, y + side * (depth / 2 - .0175), h + pixel + stroke.h);
     }
   }
   function model(id, ops, x, y, h = 1, yaw = 0, tag) {
@@ -40,7 +41,7 @@ export function createCity(T, rng) {
     return id;
   }
   function actor(id, ops, x, y, h, pose) {
-    model(id, ops, x, y, h);
+    model(id, ops, x, y, h, 0, id.startsWith('car-') ? 'vehicle-material' : undefined);
     actors.push({ id, pose });
   }
   function tree(ops, walls, x, y, scale = 1, broadleaf = false) {
@@ -78,12 +79,21 @@ export function createCity(T, rng) {
       }
     }
   }
-  function tower(detail, shell, walls, footprints, x, y, w, d, h, color, index) {
+  function tower(detail, shell, walls, footprints, x, y, w, d, h, color, index, wx, wy) {
     const block = (a, b, c, col, px, py, ph) => {
       add(detail, box(a, b, c, col), px, py, ph);
       add(shell, box(a, b, c, col), px, py, ph);
     };
-    block(w, h, d, color, x, y, .13);
+    const mouth = Math.min(2.45, w * .38), recess = .95;
+    // Split the shell at the entrance. The dark back is a recess, not a door.
+    block(w, h - 2.92, d, color, x, y, 3.05);
+    block(w, 2.92, d - recess, color, x, y + recess / 2, .13);
+    for (const side of [-1, 1]) block((w - mouth) / 2, 2.92, recess, color, x + side * (w + mouth) / 4, y - (d - recess) / 2, .13);
+    block(mouth, 2.60, .045, '#344849', x, y - d / 2 + recess - .024, .25);
+    for (const side of [-1, 1]) block(.14, 2.83, .17, '#a5bcb0', x + side * mouth / 2, y - d / 2 - .085, .25);
+    block(mouth + .28, .17, .21, '#e6d2a1', x, y - d / 2 - .105, 3.08);
+    sign(detail, 'ВХОД', x, y - d / 2 - .066, 3.26, .072, '#eee4cb');
+    entries.push({ x: wx + x, y: wy + y - d / 2 - .9, floors: floorCount(h), name: `Дом ${entries.length + 1}` });
     const variant = ((index % 3) + 3) % 3;
     block(w + .29, .30, d + .29, '#c9c9bb', x, y, h + .13);
     if (variant === 0) {
@@ -95,7 +105,9 @@ export function createCity(T, rng) {
     } else {
       for (const n of [-1, 1]) block(w * .24, .63, d * .38, '#a4aba2', x + n * w * .19, y, h + .43);
     }
-    walls.push({ x, y, w, d }); footprints.push({ x, y, w, d });
+    walls.push({ x, y: y + recess / 2, w, d: d - recess });
+    for (const side of [-1, 1]) walls.push({ x: x + side * (w + mouth) / 4, y: y - (d - recess) / 2, w: (w - mouth) / 2, d: recess });
+    footprints.push({ x, y, w, d });
     if (index % 4 === 0) add(detail, round('cylinder', .09, 4, '#e5ede3', 5), x, y, h * 1.11 + 1.43);
     for (let floor = 0, z = 1.4; z < h - .6; floor++, z += 2.35) {
       for (const sign of [-1, 1]) {
@@ -183,16 +195,8 @@ export function createCity(T, rng) {
         add(near, round(place.kind === 'МУЗЕЙ' ? 'cone' : 'sphere', .45, .71, color, 8), side * 4.45, -3.35, 1.33);
       }
     }
-    const entry = { ...place, open: 0, y: y - 7.15 };
-    doors.push(entry);
-    for (const side of [-1, 1]) {
-      const panel = [];
-      add(panel, box(1.98, 3.05, .16, '#50747d'), 0, 0, 0);
-      add(panel, box(1.67, 1.63, .065, '#8bb5b6'), 0, -.10, 1.13);
-      add(panel, box(.11, .45, .1, color), -side * .68, -.16, 1.04);
-      actor(`door-${x}-${y}-${side}`, panel, x, entry.y, 1.27,
-        () => ({ x: x + side * (1 + entry.open * 1.98), y: entry.y }));
-    }
+    const entry = { ...place, floors: 1, walkIn: true, y: y - 8.5 };
+    entries.push(entry);
     const exhibitOps = [];
     add(exhibitOps, exhibit, 0, 0, 0);
     actor(`exhibit-${x}-${y}`, exhibitOps, x, y + 5.95, 2.54,
@@ -220,8 +224,8 @@ export function createCity(T, rng) {
     else if (isPark) park(base, walls, x, y, Math.abs(i) < 2 && Math.abs(j) < 2);
     else {
       const height = 7 + 15 * rng() + Math.max(0, 4 - Math.hypot(i, j)) * 4.9;
-      tower(near, far, walls, footprints, -4.9, 2.4, 10.3, 13, height, BUILDINGS[Math.floor(rng() * BUILDINGS.length)], i - j);
-      tower(near, far, walls, footprints, 5.8, -2.6, 7.9, 12.7, 4.5 + 12 * rng(), BUILDINGS[Math.floor(rng() * BUILDINGS.length)], j + i);
+      tower(near, far, walls, footprints, -4.9, 2.4, 10.3, 13, height, BUILDINGS[Math.floor(rng() * BUILDINGS.length)], i - j, x, y);
+      tower(near, far, walls, footprints, 5.8, -2.6, 7.9, 12.7, 4.5 + 12 * rng(), BUILDINGS[Math.floor(rng() * BUILDINGS.length)], j + i, x, y);
       tree(near, walls, -7.5, -8.4, .64);
       tree(near, walls, 7.8, 7.7, .72);
     }
@@ -262,7 +266,7 @@ export function createCity(T, rng) {
         }
       }
     }
-    const names = { base: model(`base:${key}`, base, x, y, 1, 0, 'pixel-paving'), near: model(`near:${key}`, near, x, y), far: far.length ? model(`far:${key}`, far, x, y) : null };
+    const names = { base: model(`base:${key}`, base, x, y, 1, 0, 'pixel-paving'), near: model(`near:${key}`, near, x, y, 1, 0, 'building-material'), far: far.length ? model(`far:${key}`, far, x, y, 1, 0, 'building-material') : null };
     chunks.push({ x, y, ...names });
     cells.set(key, walls.map(w => ({ ...w, x: w.x + x, y: w.y + y })));
     map.push({ x, y, isPark, footprints });
@@ -439,21 +443,24 @@ export function createCity(T, rng) {
     actor(`wake-${i}`, wake, -172 - i % 4 * 5, y, 1.125 + i * .0007, t => ({ x: -172 - i % 4 * 5 + Math.sin(t * .65 + i) * 2, y, h: 1.125 + i * .0007 }));
   }
   checked(T.anim.defineClip({ id: 'beacon-hover', durationSec: 3, keyframes: [0, .25, .5, .75, 1].map((v, i) => ({ t: 3 * v, value: [0, .25, 1, .25, 0][i] })) }));
-  return { chunks, actors, map, interiors, doors, cells, extras, cars };
-}
-
-export function stepDoors(doors, x, y, dt) {
-  for (const door of doors) {
-    const target = Math.abs(x - door.x) < 3.1 && Math.abs(y - door.y) < 3.15 ? 1 : 0;
-    door.open += Math.sign(target - door.open) * Math.min(dt * 2.2, Math.abs(target - door.open));
+  // Reuse a single sealed interior mesh per floor appearance for all towers.
+  for (let i = 0; i < 3; i++) {
+    const ops = [], accent = ['#a5b9a7', '#b6a685', '#94aabc'][i];
+    add(ops, box(14.4, .14, 14.4, '#aab1a4'), 0, 0, 0);
+    add(ops, box(14.4, .15, 14.4, '#c8cec2'), 0, 0, 3.15);
+    for (const [x,y,w,d] of FLOOR_WALLS) {
+      const furniture = Math.abs(x) === 5.35;
+      add(ops, box(w, furniture ? .8 : 3.01, d, furniture ? '#948778' : accent), x, y, .14);
+      if (furniture) add(ops, box(w, .075, d, '#beb79f'), x, y, .94);
+    }
+    for (const y of [-4.3,0,4.3]) add(ops, box(1.62, .10, .34, '#e8deb7'), 0, y, 3.05);
+    sign(ops, 'ВЫХОД', 0, -6.925, 2.66, .065, '#f2efd3', '#33494b', 1);
+    floors.push(model(`floor:${i}`, ops, 0, 0, 1, 0, 'floor-material'));
   }
+  return { chunks, actors, map, interiors, entries, floors, cells, extras, cars };
 }
 
 export function blocked(city, x, y, radius = .33) {
-  for (const door of city.doors) {
-    if (Math.abs(y - door.y) >= .08 + radius) continue;
-    if ([-1, 1].some(side => Math.abs(x - door.x - side * (1 + door.open * 1.98)) < .99 + radius)) return true;
-  }
   if (Math.abs(x) > HALF - 1 || Math.abs(y) > HALF - 1) return true;
   for (let j = Math.floor((y - radius) / CELL); j <= Math.floor((y + radius) / CELL); j++) {
     for (let i = Math.floor((x - radius) / CELL); i <= Math.floor((x + radius) / CELL); i++) {

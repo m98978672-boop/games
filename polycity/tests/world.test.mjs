@@ -1,3 +1,4 @@
+import { floorCount, floorElevation, floorBlocked, dayLighting } from '../floors.js';
 import { pixelStrokes } from '../lettering.js';
 import { clipBoxJoints } from '../joints.js';
 import { FERRY_STOPS, ferryState, canBoard, arrivalEstimate } from '../ferry.js';
@@ -5,7 +6,7 @@ import { makeCar, carPose, stepTraffic, signal } from '../traffic.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createEngine, createRng, createHeadlessWebGL2Context } from '../../ratcore/ratcore.js';
-import { createCity, SPAWN, HALF, checked, blocked, inside, stepDoors } from '../world.js';
+import { createCity, SPAWN, HALF, checked, blocked, inside } from '../world.js';
 
 const engine = createEngine({ modules: ['anim'], heightField: { width: 43, height: 35, cellSize: 10, originX: -230, originY: -170 } });
 const T = engine.tools;
@@ -30,15 +31,12 @@ test('город насчитывает 100 кварталов, безопасн
 test('пять зданий имеют проход с улицы, но стены непроходимы', () => {
   assert.equal(city.interiors.length, 5);
   for (const place of city.interiors) {
-    stepDoors(city.doors, place.x, place.y - 7.5, 1);
     assert.equal(blocked(city, place.x, place.y - 7.5), false);
     for (let y = place.y - 15; y <= place.y; y += .25) assert.equal(blocked(city, place.x, y), false);
     assert.equal(inside(place, place.x, place.y), true);
     assert.equal(inside(place, place.x, place.y - 9), false);
     assert.equal(blocked(city, place.x + 5, place.y - 7.5), true);
     assert.equal(blocked(city, place.x, place.y + 7.5), true);
-    stepDoors(city.doors, 0, 0, 1);
-    assert.equal(blocked(city, place.x, place.y - 7.5), true);
   }
 });
 
@@ -229,4 +227,30 @@ test('освещение дороги ограничивает число дви
   assert.deepEqual(paving, [0, 1, 0]);
   checked(T.look.renderWebGL2(args));
   assert.equal(uniforms.get('u_shadowCount'), 0);
+});
+
+test('у каждого здания достижимый вход, комнаты всех этажей используют общий план', () => {
+  const towers = city.map.filter(block => block.footprints.length === 2).length * 2;
+  assert.equal(city.entries.length, towers + city.interiors.length);
+  for (const entry of city.entries) {
+    assert.ok(entry.floors >= 1 && Number.isInteger(entry.floors), entry.name);
+    assert.equal(blocked(city, entry.x, entry.y), false, entry.name);
+  }
+  assert.equal(city.floors.length, 3);
+  assert.ok(city.entries.some(entry => entry.floors > 5));
+  assert.equal(floorCount(12.8), 4);
+  assert.equal(floorElevation(5), 12.6);
+  for (const s of [-1, 1]) for (const y of [-3.5, 3.5]) {
+    for (let x = 0; x <= 4.7; x += .1) assert.equal(floorBlocked(s*x,y), false);
+    assert.ok(floorBlocked(s*2, 0));
+    assert.ok(floorBlocked(s*7.05, y));
+  }
+});
+
+test('городской цикл проходит ночь, рассвет и день и возвращается без скачка', () => {
+  assert.ok(dayLighting(40).sun > .95); // полдень
+  assert.ok(dayLighting(160).sun < .05); // полночь
+  assert.deepEqual(dayLighting(14), dayLighting(254));
+  assert.equal(dayLighting(20,1).minutes, 720);
+  assert.equal(dayLighting(20,2).minutes, 0);
 });

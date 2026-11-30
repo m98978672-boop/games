@@ -26,3 +26,4 @@
 .finale-actions{display:flex;gap:10px;flex-wrap:wrap}
 .finale-actions #finale-close{border:1px solid #d5e7d351;border-radius:5px;background:transparent;min-height:51px;padding:0 18px}
 .finale-actions #finale-close:hover{background:#1c3439}
+#floor-action,#floor-exit,#floor-cancel{background:#14272eea;border:1px solid #dde9dd53;border-radius:5px;color:#edf0e7;padding:8px 12px;margin-bottom:5px;font-size:13px}#floor-action{background:#d7f58a;color:#101e24}#floor-number{margin-left:9px;padding:8px;background:#213742;border:1px solid #9db2aa;border-radius:4px;color:#fff}.floor-controls{display:flex;gap:10px;align-items:center;margin-top:15px}.floor-controls .primary{min-height:38px}.indoors .radar{display:none}#city-time{color:#d7f58a}
