@@ -86,6 +86,7 @@ node ratcore/playground/dev-server.mjs
 | [`SPEC.md`](./SPEC.md) | Главная архитектурная спецификация, 5-барьерный `ToolGuard`, решения `D-01..D-17` |
 | [`AI_CONTRACT.md`](./AI_CONTRACT.md) | Строгий контракт для ИИ: запрет обхода `RatCore.tools.*`, правила `BridgeGuard` |
 | [`TOOLS.md`](./TOOLS.md) | Каталог всех веток инструментов, пресетов и рецептов по жанрам |
+| [`NEXT.md`](./NEXT.md) | Идеи следующей версии: рёбра и bevel, булевы операции, стек модификаторов, UV, скульпт, реплей |
 | [`ALGORITHMS.md`](./ALGORITHMS.md) | 185 формул (`F-01..F-185`) и 125 алгоритмов (`A-01..A-125`) |
 | [`COMPRESSION.md`](./COMPRESSION.md) | 12-уровневый стек сжатия, `ratcore-wire/2`, `CoreGovernor 40/60/75 %`, WebGPU/WASM |
 | [`BRIDGE.md`](./BRIDGE.md) | Протокол моста с Three.js, Godot 4 `.tscn`, Canvas 2D, `pereplet-prototype/` и ИИ |
