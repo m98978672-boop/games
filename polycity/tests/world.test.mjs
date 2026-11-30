@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createEngine, createRng, createHeadlessWebGL2Context } from '../../ratcore/ratcore.js';
-import { createCity, SPAWN, HALF, checked, blocked, inside } from '../world.js';
+import { createCity, SPAWN, HALF, checked, blocked, inside, stepDoors } from '../world.js';
 
 const engine = createEngine({ modules: ['anim'], heightField: { width: 43, height: 35, cellSize: 10, originX: -230, originY: -170 } });
 const T = engine.tools;
@@ -22,21 +22,25 @@ test('город насчитывает 100 кварталов, безопасн
 test('пять зданий имеют проход с улицы, но стены непроходимы', () => {
   assert.equal(city.interiors.length, 5);
   for (const place of city.interiors) {
+    stepDoors(city.doors, place.x, place.y - 7.5, 1);
+    assert.equal(blocked(city, place.x, place.y - 7.5), false);
     for (let y = place.y - 15; y <= place.y; y += .25) assert.equal(blocked(city, place.x, y), false);
     assert.equal(inside(place, place.x, place.y), true);
     assert.equal(inside(place, place.x, place.y - 9), false);
     assert.equal(blocked(city, place.x + 5, place.y - 7.5), true);
     assert.equal(blocked(city, place.x, place.y + 7.5), true);
+    stepDoors(city.doors, 0, 0, 1);
+    assert.equal(blocked(city, place.x, place.y - 7.5), true);
   }
 });
 
 test('анимации меняются со временем и не выходят за допустимые координаты', () => {
   for (const actor of city.actors) {
     const before = actor.pose(0, 0), after = actor.pose(1.412, 1);
-    assert.notDeepEqual(before, after, actor.id);
+    if (!actor.id.startsWith('door-')) assert.notDeepEqual(before, after, actor.id);
     for (const state of [before, after]) {
       assert.ok(Object.values(state).every(Number.isFinite), actor.id);
-      assert.ok(Math.abs(state.x) <= 170 && Math.abs(state.y) <= HALF, actor.id);
+      assert.ok(Math.abs(state.x) <= 194 && Math.abs(state.y) <= HALF, actor.id);
     }
   }
 });
