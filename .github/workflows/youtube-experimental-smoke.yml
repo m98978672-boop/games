@@ -279,8 +279,14 @@ jobs:
             python youtube-bot/prepare_kvenya_adapter.py "$archive" "$RUNNER_TEMP/kvenya-adapter"
           else
             echo '::warning::Published adapter changed; use the pinned pre-regression artifact only for this private probe.'
-            gh run download 45009534707 --name qwen-learn-45009534707 --dir "$RUNNER_TEMP/kvenya-previous"
-            python youtube-bot/warzone_probe/restore_previous_adapter.py "$RUNNER_TEMP/kvenya-previous" "$RUNNER_TEMP/kvenya-adapter"
+            source_dir="$RUNNER_TEMP/kvenya-previous-backup"
+            mkdir -p "$source_dir/adapter"
+            if ! gh run download 46508126982 --name pre-regression-home-adapter-46508126982-1 --dir "$source_dir/adapter"; then
+              echo '::warning::Longer-lived backup unavailable; trying the original retained learning artifact.'
+              source_dir="$RUNNER_TEMP/kvenya-previous-original"
+              gh run download 45009534707 --name qwen-learn-45009534707 --dir "$source_dir"
+            fi
+            python youtube-bot/warzone_probe/restore_previous_adapter.py "$source_dir" "$RUNNER_TEMP/kvenya-adapter"
           fi
       - name: Test action validation
         run: python -m unittest youtube-bot/tests/test_strategy_desktop.py youtube-bot/tests/test_strategy_qwen.py youtube-bot/tests/test_warzone_menu_ocr.py youtube-bot/tests/test_warzone_visual_feedback.py youtube-bot/tests/test_warzone_voice_draft.py youtube-bot/tests/test_warzone_frame_notice.py youtube-bot/tests/test_warzone_retry.py youtube-bot/tests/test_warzone_attempt_memory.py youtube-bot/tests/test_warzone_restore_memory.py youtube-bot/tests/test_warzone_guide_lookup.py youtube-bot/tests/test_warzone_experience_log.py youtube-bot/tests/test_warzone_restore_adapter.py
