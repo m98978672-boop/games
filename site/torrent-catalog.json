@@ -6,8 +6,8 @@
     "games": 236,
     "storefront": 20,
     "collection": 216,
-    "files": 2186,
-    "totalBytes": 54325739,
+    "files": 2187,
+    "totalBytes": 54333199,
     "chunks": 406,
     "blockedFiles": 5
   },
@@ -17,15 +17,15 @@
       "title": "ПОЛИС / 32",
       "subtitle": "Город геометрии: 100 кварталов для прогулки",
       "accent": "#b9d66c",
-      "version": "v1.0",
+      "version": "v1.1",
       "play": "polycity/index.html",
       "cover": "polycity/cover.svg",
       "dir": "polycity",
-      "infoHash": "3225fe280b4695e1c7d7aac554fac341774644b40294ab3420a44914701d3a9d",
-      "totalSize": 79306,
+      "infoHash": "06fe2f27919d544294d10f6a28969e5886b166ccbe3f72fa5b45f59c5e72789e",
+      "totalSize": 86766,
       "chunkSize": 262144,
       "chunkCount": 1,
-      "fileCount": 9,
+      "fileCount": 10,
       "files": [
         {
           "path": "cover.svg",
@@ -38,9 +38,14 @@
           "sha256": "6bbbe77ef90bcd00cdfaa22ce6cf96fdca45fce8007ff67be7980d3ebd9b4e21"
         },
         {
+          "path": "floors.js",
+          "size": 1347,
+          "sha256": "abf4ab03184bf70b4265518660edced3046cd71c1457a9b439f49bd8915fe239"
+        },
+        {
           "path": "index.html",
-          "size": 7388,
-          "sha256": "a16fe9d4d2e1dd14cab12be9bc1b860ae2b1d453e7d8418f0eebeac60b9e4fcb"
+          "size": 8176,
+          "sha256": "7b92910943f9ef0e7956740895fbd0f2cfb416ecd8353883a2ed8823129e9e0c"
         },
         {
           "path": "joints.js",
@@ -49,18 +54,18 @@
         },
         {
           "path": "lettering.js",
-          "size": 1642,
-          "sha256": "797b425ba5b1db9ea0621cb64afe04f176480e4ad9332e462e2b1d31e0582688"
+          "size": 1682,
+          "sha256": "22ff3dc3aad70c20cca0daf460c1bcb5cbb885f6c09674911556974cd2641e62"
         },
         {
           "path": "main.js",
-          "size": 26223,
-          "sha256": "3c122c8d85293ba5a27ecb53fdbaadcac0f3153e5dea963e9bf4e4874a00a037"
+          "size": 29870,
+          "sha256": "0d60ebe0a070691aed4b007a6f83aee13a13b1f59f55c251aa7ff29bface5303"
         },
         {
           "path": "style.css",
-          "size": 11590,
-          "sha256": "e75cf7ec506bcbb0f766bec434ac5f6e8b975a678c03ff3436af0bd906cf9aab"
+          "size": 12091,
+          "sha256": "7806e3358b807cf22fd955bdfa2601f2927ef67b868c05c5377544a061631c2f"
         },
         {
           "path": "traffic.js",
@@ -69,8 +74,8 @@
         },
         {
           "path": "world.js",
-          "size": 24977,
-          "sha256": "492dd1c563723f962f9ed6ca7d48a297de37e19e8b99bb001744351d815b7828"
+          "size": 26114,
+          "sha256": "a7e30f024f1bae3f40930fcb2bf73ffb218399c21d99790c337509d9701247a7"
         }
       ],
       "blocked": [],
