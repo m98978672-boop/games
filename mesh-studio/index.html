@@ -45,6 +45,36 @@
         </div>
       </section>
 
+      <section class="block edit-block">
+        <h2>Правка формы</h2>
+        <p class="hint" id="edit-hint">Выберите модель в списке и включите правку. Дальше — как в 3D-редакторе: тянете вершины, крутите, выдавливаете грани.</p>
+        <div class="row">
+          <button class="btn primary" id="btn-edit-on" aria-pressed="false">Правка: вкл</button>
+          <button class="btn" id="btn-edit-off" hidden>Выйти</button>
+        </div>
+        <div class="tools" id="edit-tools" role="group" aria-label="Инструмент правки">
+          <button class="tool" id="tool-select" data-tool="select" aria-pressed="true" title="Выделение (1)">Рамка</button>
+          <button class="tool" id="tool-move" data-tool="move" aria-pressed="false" title="Двигать (G)">G · Двигать</button>
+          <button class="tool" id="tool-rotate" data-tool="rotate" aria-pressed="false" title="Крутить (R)">R · Крутить</button>
+          <button class="tool" id="tool-scale" data-tool="scale" aria-pressed="false" title="Масштаб (S)">S · Масштаб</button>
+          <button class="tool" id="tool-extrude" data-tool="extrude" aria-pressed="false" title="Выдавить (E)">E · Выдавить</button>
+          <button class="tool" id="tool-knife" data-tool="knife" aria-pressed="false" title="Нож (K)">K · Нож</button>
+          <button class="tool" id="tool-merge" data-tool="merge" aria-pressed="false" title="Склеить вершины (M)">M · Склеить</button>
+        </div>
+        <div class="row">
+          <label class="check"><input type="checkbox" id="edit-proportional"> Пропорционально (O)</label>
+        </div>
+        <div class="row">
+          <label class="field"><span>Шаг</span><input id="edit-snap" type="number" step="0.05" min="0" value="0.1" inputmode="decimal"></label>
+          <label class="field"><span>Радиус O</span><input id="edit-radius" type="number" step="0.1" min="0.05" value="0.8" inputmode="decimal"></label>
+        </div>
+        <div class="row">
+          <button class="btn" id="btn-edit-apply" disabled>Применить</button>
+          <button class="btn" id="btn-edit-cancel" disabled>Отменить правку</button>
+        </div>
+        <p class="hint" id="edit-status">Правка выключена. Модель выбирается в списке справа.</p>
+      </section>
+
       <section class="block">
         <h2>Тело вращения</h2>
         <label class="field">
@@ -99,6 +129,10 @@
       <canvas id="view" tabindex="0" aria-label="Область просмотра модели. Вращение мышью или стрелками, масштаб колесом."></canvas>
       <div class="viewport-hint" id="viewport-hint">
         Мышь — вращать · колесо — масштаб · стрелки — вращать · 0 — сброс
+      </div>
+      <div class="edit-overlay" id="edit-overlay" hidden>
+        <span id="edit-gizmo">ПРАВКА</span>
+        <span id="edit-count">выделено 0</span>
       </div>
       <div class="viewport-tools" role="group" aria-label="Вид">
         <button class="vbtn" id="view-front" title="Спереди (1)">Спереди</button>

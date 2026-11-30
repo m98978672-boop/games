@@ -302,6 +302,15 @@ export function createRatCoreEngine(config = {}) {
         return mintValidatedMesh(geom, { tool: 'build.extrude', recipe: { op: 'build.extrude', args }, agentId: ctx.agentId, traceId: ctx.traceId }, { dryRun: ctx.dryRun });
       }),
 
+      // Меш из массива вершин и треугольников. Нужен редактору: после правки
+      // руками (тянуть вершину, выдавить грань, разрезать ножом) геометрия
+      // существует только как числа. Через build.indexed она снова проходит
+      // ToolGuard и становится обычным запечатанным мешем, а не «сырым».
+      indexed: wrapTool('build.indexed', (args, ctx) => {
+        const geom = buildIndexedGeometry(args);
+        return mintValidatedMesh(geom, { tool: 'build.indexed', recipe: { op: 'build.indexed', args: { color: args.color } }, agentId: ctx.agentId, traceId: ctx.traceId }, { dryRun: ctx.dryRun });
+      }),
+
       lathe: wrapTool('build.lathe', (args, ctx) => {
         const geom = buildLatheGeometry(args);
         return mintValidatedMesh(geom, { tool: 'build.lathe', recipe: { op: 'build.lathe', args }, agentId: ctx.agentId, traceId: ctx.traceId }, { dryRun: ctx.dryRun });

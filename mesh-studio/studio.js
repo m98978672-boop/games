@@ -14,7 +14,13 @@ import {
 import {
   SHAPES, createShape, createAuto, measureQuality, createLathe, createExtrude, createLayer,
   moveItem, recolorItem, removeItem as engineRemove, capture, exportScene,
+  meshData, replaceMesh, placeItem, projectPoint, rayFromPixel,
 } from './engine-adapter.js';
+import {
+  createSession, resetSession, selectVertex, selectFace, selectAll,
+  clearSelection, activeVerts, selectionInfo, dragTransform, pixelToWorld,
+  applyKnife, applyMerge, pickTriangle, nearestVertex,
+} from './session.js';
 
 const COLORS = ['#8fb8d8', '#e0a060', '#7bd88f', '#e8665e', '#c58fe8', '#f0d060', '#9aa7b8', '#4a5a6e'];
 const $ = (sel) => document.querySelector(sel);
@@ -36,6 +42,10 @@ const state = {
   dirty: true,
   viewW: 0,
   viewH: 0,
+  // Правка формы: пока выключена, редактор ведёт себя как раньше.
+  editing: false,
+  edit: null,
+  drag: null,
 };
 
 const history = createHistory(60);
@@ -64,7 +74,14 @@ function startEngine() {
     return false;
   }
   try {
-    state.engine = RC.createEngine({});
+    // pack:ai-team даёт bridge.exportMesh — единственный официальный способ
+    // получить геометрию для правки руками. Без него редактор работает как
+    // раньше, просто кнопка правки честно скажет, чего не хватает.
+    try {
+      state.engine = RC.createEngine({ packs: ['pack:ai-team'] });
+    } catch (err) {
+      state.engine = RC.createEngine({});
+    }
     const tools = Object.keys(state.engine.tools || {}).length;
     $('#engine-note').textContent =
       `RatCore ${RC.VERSION || RC.RATCORE_VERSION || ''} — ${tools} наборов инструментов. `
@@ -204,15 +221,25 @@ function renderFrame() {
     const w = Math.max(64, Math.round(vw * scale));
     const h = Math.max(64, Math.round(vh * scale));
 
-    const frame = capture(state.engine, state.camera, w, h);
-    if (!frame.pixels) throw new Error('движок не вернул пиксели');
+    // В режиме правки показываем именно то, что человек нарисовал: правка
+    // живёт ещё не в движке, и кадр движка её бы не показал.
+    let scan = null;
+    if (state.editing && state.edit) {
+      scan = previewEdit(w, h);
+    } else {
+      const frame = capture(state.engine, state.camera, w, h);
+      if (!frame.pixels) throw new Error('движок не вернул пиксели');
+      state.frame = { ...frame, tris: frame.tris, backend: frame.backend };
+    }
+    if (!state.editing && !state.frame) throw new Error('движок не вернул кадр');
 
     if (!state.imageData || state.imageData.width !== w || state.imageData.height !== h) {
       state.imageData = state.ctx.createImageData(w, h);
     }
     const out = state.imageData.data;
-    for (let i = 0, p = 0; i < frame.pixels.length; i++, p += 4) {
-      const v = frame.pixels[i];
+    const pixels = scan ? scan.pixels : state.frame.pixels;
+    for (let i = 0, p = 0; i < pixels.length; i++, p += 4) {
+      const v = pixels[i];
       out[p] = v & 0xff;
       out[p + 1] = (v >>> 8) & 0xff;
       out[p + 2] = (v >>> 16) & 0xff;
@@ -231,7 +258,15 @@ function renderFrame() {
     ctx.clearRect(0, 0, state.canvas.width, state.canvas.height);
     ctx.drawImage(tmp, 0, 0, state.canvas.width, state.canvas.height);
 
-    state.frame = { ...frame, tris: frame.tris, backend: frame.backend };
+    if (scan) {
+      state.frame = {
+        width: w,
+        height: h,
+        pixels: pixels32(scan),
+        tris: scan.tris,
+        backend: 'edit',
+      };
+    }
     updateStats();
     state.dirty = false;
     $('#viewport-error').hidden = true;
@@ -242,6 +277,110 @@ function renderFrame() {
   } finally {
     state.rendering = false;
   }
+}
+
+/* ---------- предпросмотр правки ---------- */
+
+/* Правка живёт в браузере до нажатия «Применить» — значит, её нужно
+   нарисовать самим. Делаем это той же математикой, что и движок
+   (projectPoint в adapter, он проверен тестом на совпадение с кадром):
+   только одна модель, её треугольники и простой свет по нормали.
+
+   Почему не «просто попросить движок»: сцена движка знает только меш,
+   который ей дали. Изменённые вершины туда ещё не попали, и ждать
+   «Применить» нельзя — человек должен видеть, что тянет. */
+function previewEdit(w, h) {
+  const item = currentItem();
+  if (!item || !state.edit) return null;
+  const { positions, indices } = state.edit.arrays;
+  const size = { width: w, height: h };
+  const cam = state.camera;
+  const bg = [18, 28, 42];
+  const pixels = new Uint32Array(w * h);
+  const pack = (r, g, b) => (255 << 24) | (b << 16) | (g << 8) | r;
+  pixels.fill(pack(bg[0], bg[1], bg[2]));
+  const depth = new Float32Array(w * h).fill(Infinity);
+
+  // Цвет модели; в правке он же и остаётся — перекраска не часть формы.
+  const hex = String(item.color || '#8fb8d8').replace('#', '');
+  const base = [parseInt(hex.slice(0, 2), 16) || 143, parseInt(hex.slice(2, 4), 16) || 184, parseInt(hex.slice(4, 6), 16) || 216];
+
+  const [px, py, pz] = item.position;
+  const yaw = item.yaw || 0;
+  const s = item.scale || 1;
+  const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+  const world = (i) => {
+    const lx = positions[i * 3] * s;
+    const ly = positions[i * 3 + 1] * s;
+    const lz = positions[i * 3 + 2] * s;
+    // Та же раскладка, что у движка: правка вершины задаёт мировые [x, h, y].
+    const wx = px + lx * cosY - lz * sinY;
+    const wz = pz + lx * sinY + lz * cosY;
+    return [wx, py + ly, wz];
+  };
+
+  const sun = [0.45, 0.82, 0.36];
+  const norm = Math.hypot(...sun) || 1;
+  const sunDir = sun.map((v) => v / norm);
+  let drawn = 0;
+
+  for (let t = 0; t < indices.length; t += 3) {
+    const i0 = indices[t], i1 = indices[t + 1], i2 = indices[t + 2];
+    const a = world(i0), b = world(i1), c = world(i2);
+    const p0 = projectPoint(cam, a, size);
+    const p1 = projectPoint(cam, b, size);
+    const p2 = projectPoint(cam, c, size);
+    if (!p0.visible || !p1.visible || !p2.visible) continue;
+    // Нормаль в мире: её же используем для света.
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+    const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const len = Math.hypot(nx, ny, nz) || 1;
+    const light = Math.abs((nx * sunDir[0] + ny * sunDir[1] + nz * sunDir[2]) / len);
+    const shade = 0.34 + light * 0.62;
+    const col = pack(
+      Math.min(255, base[0] * shade) | 0,
+      Math.min(255, base[1] * shade) | 0,
+      Math.min(255, base[2] * shade) | 0,
+    );
+    rasterize(pixels, depth, w, h, p0, p1, p2, col);
+    drawn++;
+  }
+  return { pixels, width: w, height: h, tris: drawn };
+}
+
+/* Заливка треугольника по правилу «ближайший побеждает». Тот же
+   алгоритм, что в программном рендере движка: иначе предпросмотр и
+   настоящий кадр расходились бы по перекрытиям. */
+function rasterize(pixels, depth, w, h, p0, p1, p2, color) {
+  const minX = Math.max(0, Math.floor(Math.min(p0.x, p1.x, p2.x)));
+  const maxX = Math.min(w - 1, Math.ceil(Math.max(p0.x, p1.x, p2.x)));
+  const minY = Math.max(0, Math.floor(Math.min(p0.y, p1.y, p2.y)));
+  const maxY = Math.min(h - 1, Math.ceil(Math.max(p0.y, p1.y, p2.y)));
+  const area = (p1.x - p0.x) * (p2.y - p0.y) - (p1.y - p0.y) * (p2.x - p0.x);
+  if (Math.abs(area) < 1e-6) return;
+  const inv = 1 / area;
+  for (let y = minY; y <= maxY; y++) {
+    for (let x = minX; x <= maxX; x++) {
+      const cx = x + 0.5, cy = y + 0.5;
+      const w0 = ((p1.x - cx) * (p2.y - cy) - (p1.y - cy) * (p2.x - cx)) * inv;
+      const w1 = ((p2.x - cx) * (p0.y - cy) - (p2.y - cy) * (p0.x - cx)) * inv;
+      const w2 = 1 - w0 - w1;
+      if (w0 < 0 || w1 < 0 || w2 < 0) continue;
+      const z = w0 * p0.depth + w1 * p1.depth + w2 * p2.depth;
+      const idx = y * w + x;
+      if (z < depth[idx]) {
+        depth[idx] = z;
+        pixels[idx] = color;
+      }
+    }
+  }
+}
+
+/* Пиксели для state.frame: подборка и подсветка выделения уже не нужны —
+   достаточно того, что нарисовано. */
+function pixels32(scan) {
+  return scan.pixels;
 }
 
 let rafId = 0;
@@ -328,7 +467,14 @@ function renderList() {
 }
 
 function select(id) {
-  state.selected = state.selected === id ? null : id;
+  const next = state.selected === id ? null : id;
+  // Переключение модели во время правки означало бы «правлю одну, а
+  // применяю к другой». Поэтому правка закрывается без сохранения.
+  if (state.editing && next !== state.selected) {
+    endEdit({ apply: false });
+    editStatus('Правка закрыта: выбрана другая модель.');
+  }
+  state.selected = next;
   renderList();
   updateButtons();
   const item = state.scene.find((m) => m.id === state.selected);
@@ -505,6 +651,231 @@ function doRecolor() {
   }
 }
 
+/* ---------- правка формы ---------- */
+
+/* Правка — это отдельный режим, а не «всё время включено»: пока он выключен,
+   мышь вращает камеру, как привычно. Включили — мышь работает по геометрии. */
+
+function editStatus(text, kind = '') {
+  const el = $('#edit-status');
+  if (!el) return;
+  el.textContent = text;
+  el.className = kind ? `hint ${kind}` : 'hint';
+}
+
+function currentItem() {
+  return state.scene.find((m) => m.id === state.selected) || null;
+}
+
+/* Начать правку выбранной модели: берём её геометрию у движка и заводим
+   сессию. Без движка править нечего — честно говорим об этом. */
+function beginEdit() {
+  const item = currentItem();
+  if (!item) { editStatus('Сначала выберите модель в списке справа.', 'error'); return false; }
+  try {
+    const arrays = meshData(state.engine, item.mesh);
+    state.edit = createSession(arrays);
+    state.editing = true;
+    syncEditUI();
+    editStatus(`Правка «${item.name}»: ${arrays.positions.length / 3} вершин, ${arrays.indices.length / 3} граней. Тяните мышью или выберите инструмент.`, 'ok');
+    refreshOverlay();
+    return true;
+  } catch (err) {
+    editStatus(`Правка недоступна: ${err.message}`, 'error');
+    return false;
+  }
+}
+
+function endEdit({ apply = false } = {}) {
+  if (!state.editing) return;
+  const item = currentItem();
+  if (apply && item && state.edit && state.edit.touched) {
+    try {
+      const replaced = replaceMesh(state.engine, item, state.edit.arrays, { color: item.color });
+      replaced.name = item.name;
+      replaced.base = item.base;
+      replaced.op = 'edited';
+      replaced.args = { ...(item.args || {}), edited: true };
+      commit(replaceItem(state.scene, item.id, replaced), `Форма применена: ${item.name} (${replaced.triCount} треугольников)`);
+    } catch (err) {
+      fail(err);
+      return;
+    }
+  }
+  state.editing = false;
+  state.edit = null;
+  state.drag = null;
+  syncEditUI();
+  refreshOverlay();
+  editStatus(apply ? 'Правка применена.' : 'Правка отменена — модель осталась прежней.');
+}
+
+function setTool(tool) {
+  if (!state.edit) return;
+  state.edit = { ...state.edit, tool };
+  for (const btn of document.querySelectorAll('#edit-tools .tool')) {
+    btn.setAttribute('aria-pressed', String(btn.dataset.tool === tool));
+  }
+}
+
+/* Синхронизация кнопок с режимом: две кнопки «вкл/выкл» звучат странно,
+   поэтому оставляем одну активную и подписываем состояние. */
+function syncEditUI() {
+  const on = $('#btn-edit-on'), off = $('#btn-edit-off');
+  if (on) {
+    on.setAttribute('aria-pressed', String(state.editing));
+    on.textContent = state.editing ? 'Правка идёт' : 'Правка: вкл';
+    on.disabled = state.editing;
+  }
+  // «Выйти» появляется только в режиме правки: две кнопки, одна из которых
+  // всегда бесполезна, — это не выбор, а путаница.
+  if (off) off.hidden = !state.editing;
+  for (const id of ['#btn-edit-apply', '#btn-edit-cancel']) {
+    const btn = $(id);
+    if (btn) btn.disabled = !state.editing;
+  }
+  for (const btn of document.querySelectorAll('#edit-tools .tool')) {
+    btn.disabled = !state.editing;
+    if (state.edit) btn.setAttribute('aria-pressed', String(btn.dataset.tool === state.edit.tool));
+  }
+  const view = $('.viewport');
+  if (view) view.classList.toggle('edit-mode', state.editing);
+}
+
+function refreshOverlay() {
+  const overlay = $('#edit-overlay');
+  if (!overlay) return;
+  overlay.hidden = !state.editing;
+  if (!state.editing || !state.edit) return;
+  const info = selectionInfo(state.edit);
+  $('#edit-count').textContent = `выделено ${info.selected} · ${info.tris} граней`;
+  $('#edit-gizmo').textContent = state.edit.tool.toUpperCase();
+}
+
+/* Луч из камеры в пиксель кадра. Размер кадра берём из state.frame, а не
+   из размеров холста: движок рисует уменьшенную копию, и путать эти два
+   размера — значит целиться мимо. */
+function pickAt(px, py) {
+  if (!state.frame) return null;
+  const size = { width: state.frame.width, height: state.frame.height };
+  const scaleX = size.width / (state.canvas.clientWidth || 1);
+  const scaleY = size.height / (state.canvas.clientHeight || 1);
+  const ray = rayFromPixel(state.camera, px * scaleX, py * scaleY, size);
+  return { ray, size };
+}
+
+/* Видимые вершины для рамки: клик по модели выделяет ближайшую. */
+function selectAtPointer(px, py, { add = false } = {}) {
+  const pick = pickAt(px, py);
+  if (!pick) return false;
+  const { ray } = pick;
+  const arrays = state.edit.arrays;
+  const hit = pickTriangle(arrays.positions, arrays.indices, ray.origin, ray.direction);
+  if (hit.triangle < 0) return false;
+  // Сначала пробуем взять вершину рядом с точкой попадания: по грани
+  // удобнее целиться, но тянут всё-таки вершину.
+  const point = [
+    ray.origin[0] + ray.direction[0] * hit.distance,
+    ray.origin[1] + ray.direction[1] * hit.distance,
+    ray.origin[2] + ray.direction[2] * hit.distance,
+  ];
+  const near = nearestVertex(arrays.positions, point);
+  if (near.index >= 0 && near.distance < 0.35) {
+    state.edit = selectVertex(state.edit, near.index, { add });
+    editStatus(`Вершина ${near.index} выделена. G — двигать, E — выдавить, K — нож.`);
+  } else {
+    state.edit = selectFace(state.edit, hit.triangle);
+    editStatus(`Грань ${hit.triangle} выделена (3 вершины). E — выдавить, R — крутить.`);
+  }
+  refreshOverlay();
+  state.dirty = true;
+  scheduleRender();
+  return true;
+}
+
+/* Применить инструмент к точке под курсором. Движение мыши сюда не
+   относится: оно живёт в dragTransform. */
+function applyToolAt(px, py) {
+  if (!state.edit) return;
+  const tool = state.edit.tool;
+  if (tool === 'knife') {
+    const pick = pickAt(px, py);
+    if (!pick) return;
+    const { ray } = pick;
+    const arrays = state.edit.arrays;
+    const hit = pickTriangle(arrays.positions, arrays.indices, ray.origin, ray.direction);
+    if (hit.triangle < 0) { editStatus('Нож: наведите на модель и щёлкните ещё раз.', 'warn'); return; }
+    const point = [
+      ray.origin[0] + ray.direction[0] * hit.distance,
+      ray.origin[1] + ray.direction[1] * hit.distance,
+      ray.origin[2] + ray.direction[2] * hit.distance,
+    ];
+    const res = applyKnife(state.edit, { point, viewDirection: ray.direction });
+    state.edit = res.session;
+    state.dirty = true;
+    scheduleRender();
+    refreshOverlay();
+    editStatus(res.cuts > 0
+      ? `Нож: сделано ${res.cuts} разрезов, граней ${res.session.arrays.indices.length / 3}.`
+      : 'Нож: в этой точке разрез не нужен — плоскость не пересекает грань.', res.cuts > 0 ? 'ok' : 'warn');
+    return;
+  }
+  if (tool === 'merge') {
+    const threshold = Math.max(1e-6, Number($('#edit-snap').value) / 20 || 1e-4);
+    const res = applyMerge(state.edit, threshold);
+    state.edit = res.session;
+    state.dirty = true;
+    scheduleRender();
+    refreshOverlay();
+    editStatus(`Склейка: убрано ${res.merged} вершин, ${res.removed} вырожденных граней.`, res.merged || res.removed ? 'ok' : 'warn');
+    return;
+  }
+  // Остальные инструменты работают перетаскиванием — здесь только подсказка.
+  const hint = {
+    select: 'Рамка: щёлкните по модели, Shift — добавить вершину к выделению.',
+    move: 'Двигать: нажмите на вершину и тяните. Shift — по одной оси, Ctrl — привязка к сетке.',
+    rotate: 'Крутить: тяните влево-вправо. У плоского листа поворот идёт в его плоскости.',
+    scale: 'Масштаб: тяните вправо — крупнее, влево — мельче.',
+    extrude: 'Выдавить: нажмите на грань и тяните вверх — она вытянется по нормали.',
+  };
+  editStatus(hint[tool] || 'Выберите инструмент.');
+}
+
+function bindEditUI() {
+  const on = $('#btn-edit-on');
+  if (on) on.addEventListener('click', () => {
+    if (state.editing) { editStatus('Правка уже идёт. «Применить» — сохранить, «Отменить» — вернуть.'); return; }
+    if (beginEdit()) {
+      state.edit = selectAll(state.edit);
+      refreshOverlay();
+      state.dirty = true;
+      scheduleRender();
+    }
+  });
+  const off = $('#btn-edit-off');
+  if (off) off.addEventListener('click', () => {
+    if (state.editing) { endEdit({ apply: false }); return; }
+  });
+  const applyBtn = $('#btn-edit-apply');
+  if (applyBtn) applyBtn.addEventListener('click', () => endEdit({ apply: true }));
+  const cancel = $('#btn-edit-cancel');
+  if (cancel) cancel.addEventListener('click', () => endEdit({ apply: false }));
+  for (const btn of document.querySelectorAll('#edit-tools .tool')) {
+    btn.addEventListener('click', () => {
+      if (!state.editing) { editStatus('Включите правку, чтобы выбрать инструмент.', 'warn'); return; }
+      setTool(btn.dataset.tool);
+      applyToolAt(0, 0);
+    });
+  }
+  const prop = $('#edit-proportional');
+  if (prop) prop.addEventListener('change', () => {
+    editStatus(prop.checked
+      ? 'Пропорциональная правка: соседние вершины подхватятся с затуханием.'
+      : 'Пропорциональная правка выключена.');
+  });
+  syncEditUI();
+}
+
 /* ---------- экспорт ---------- */
 
 function download(text, name, type) {
@@ -608,19 +979,97 @@ function bindPointer() {
   let lastY = 0;
 
   canvas.addEventListener('pointerdown', (e) => {
+    // В режиме правки мышь не вращает камеру: она тянет вершины. Камера
+    // в этом режиме вращается стрелками и колесом — иначе одно и то же
+    // движение означало бы две разные вещи.
+    if (state.editing && state.edit) {
+      const rect = canvas.getBoundingClientRect();
+      const px = e.clientX - rect.left;
+      const py = e.clientY - rect.top;
+      const tool = state.edit.tool;
+      if (tool === 'select' || tool === 'move' || tool === 'rotate' || tool === 'scale' || tool === 'extrude') {
+        const hit = tool === 'select'
+          ? selectAtPointer(px, py, { add: e.shiftKey })
+          : (selectAtPointer(px, py, { add: e.ctrlKey }) || true);
+        if (tool === 'select') return;
+        // Начало жеста: запоминаем точку, а смещение считаем от неё.
+        state.drag = { x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, kind: tool, shift: e.shiftKey };
+        if (hit === false && !state.edit.verts.length) {
+          editStatus('Под курсором ничего нет. Щёлкните по самой модели.', 'warn');
+          state.drag = null;
+        }
+        canvas.setPointerCapture(e.pointerId);
+        return;
+      }
+      // Нож и склейка срабатывают по щелчку, без перетаскивания.
+      applyToolAt(px, py);
+      return;
+    }
+
     dragging = true;
     lastX = e.clientX;
     lastY = e.clientY;
     canvas.setPointerCapture(e.pointerId);
   });
+
   canvas.addEventListener('pointermove', (e) => {
+    if (state.editing && state.edit && state.drag) {
+      const d = state.drag;
+      const rect = canvas.getBoundingClientRect();
+      const px = e.clientX - rect.left;
+      const py = e.clientY - rect.top;
+      // Смещение — накопленное с начала жеста: сессия считает от base,
+      // поэтому складывать приращения нельзя.
+      const dxTotal = e.clientX - d.startX;
+      const dyTotal = e.clientY - d.startY;
+      const depth = state.frame ? Math.max(1, state.frame.width / 2) * 0.02 + 2 : 4;
+      const perPixel = pixelToWorld({ width: state.viewW, height: state.viewH }, state.camera.fovDeg, depth);
+      const axes = screenAxes();
+      const snap = Number($('#edit-snap').value) || 0;
+      const proportional = Boolean($('#edit-proportional').checked);
+      const radius = Math.max(0.05, Number($('#edit-radius').value) || 0.8);
+
+      let kind = d.kind;
+      let dx = dxTotal;
+      let dy = dyTotal;
+      if (d.kind === 'move' && d.shift) {
+        // Shift — привязка к одной оси: какая больше, та и работает.
+        if (Math.abs(dxTotal) > Math.abs(dyTotal)) dy = 0; else dx = 0;
+      }
+      state.edit = dragTransform(state.edit, {
+        kind,
+        dx,
+        dy,
+        perPixel,
+        axisRight: axes.right,
+        axisUp: axes.up,
+        viewAxis: axes.view,
+        proportional,
+        radius,
+        snap: d.kind === 'move' ? snap : 0,
+      });
+      state.dirty = true;
+      scheduleRender();
+      refreshOverlay();
+      return;
+    }
     if (!dragging) return;
     orbit(e.clientX - lastX, e.clientY - lastY);
     lastX = e.clientX;
     lastY = e.clientY;
     scheduleRender();
   });
+
   const stop = (e) => {
+    if (state.drag) {
+      state.drag = null;
+      if (state.edit && state.edit.touched) {
+        const info = selectionInfo(state.edit);
+        editStatus(`Форма изменена: ${info.tris} граней. «Применить» — сохранить, «Отменить» — вернуть.`, 'ok');
+      }
+      state.dirty = true;
+      scheduleRender();
+    }
     dragging = false;
     if (canvas.hasPointerCapture && canvas.hasPointerCapture(e.pointerId)) {
       canvas.releasePointerCapture(e.pointerId);
@@ -659,6 +1108,29 @@ function bindPointer() {
   canvas.addEventListener('touchend', () => { pinchDist = 0; }, { passive: true });
 }
 
+/* Мировые оси «вправо» и «вверх» на экране: чтобы перетаскивание мышью
+   двигало вершину туда, куда ведёт курсор, а не по произвольной оси. */
+function screenAxes() {
+  const cam = state.camera;
+  const fwd = [-((cam.targetX - cam.x)), -((cam.targetH - cam.h)), (cam.targetY - cam.y)];
+  // Мировые координаты здесь [x, h, y]; для переноса в сцену движок сам
+  // разворачивает Y, поэтому «вправо» = fwd × вверх.
+  const up = [0, 1, 0];
+  const right = [
+    fwd[1] * up[2] - fwd[2] * up[1],
+    fwd[2] * up[0] - fwd[0] * up[2],
+    fwd[0] * up[1] - fwd[1] * up[0],
+  ];
+  const lr = Math.hypot(...right) || 1;
+  const view = [fwd[0], fwd[1], fwd[2]];
+  const lv = Math.hypot(...view) || 1;
+  return {
+    right: [right[0] / lr, right[1] / lr, right[2] / lr],
+    up,
+    view: [view[0] / lv, view[1] / lv, view[2] / lv],
+  };
+}
+
 function bindKeys() {
   window.addEventListener('keydown', (e) => {
     const tag = (e.target && e.target.tagName) || '';
@@ -671,6 +1143,24 @@ function bindKeys() {
     }
     if (ctrl && e.key.toLowerCase() === 'y') { e.preventDefault(); doRedo(); return; }
     if (ctrl && e.key.toLowerCase() === 'd') { e.preventDefault(); doDuplicate(); return; }
+    if (state.editing) {
+      const k = e.key.toLowerCase();
+      if (k === 'g' || k === 'р') { setTool('move'); applyToolAt(0, 0); return; }
+      if (k === 'r' || k === 'к') { setTool('rotate'); applyToolAt(0, 0); return; }
+      if (k === 's' || k === 'ы') { setTool('scale'); applyToolAt(0, 0); return; }
+      if (k === 'e' || k === 'у') { setTool('extrude'); applyToolAt(0, 0); return; }
+      if (k === 'k' || k === 'л') { setTool('knife'); applyToolAt(0, 0); return; }
+      if (k === 'm' || k === 'ь') { setTool('merge'); applyToolAt(0, 0); return; }
+      if (k === 'a' || k === 'ф') { state.edit = selectAll(state.edit); refreshOverlay(); state.dirty = true; scheduleRender(); return; }
+      if (k === 'o' || k === 'щ') {
+        const box = $('#edit-proportional');
+        if (box) { box.checked = !box.checked; editStatus(box.checked ? 'Пропорциональная правка включена.' : 'Пропорциональная правка выключена.'); }
+        return;
+      }
+      if (e.key === 'Escape') { endEdit({ apply: false }); return; }
+      if (e.key === 'Enter') { endEdit({ apply: true }); return; }
+      if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); return; }
+    }
     if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); doDelete(); return; }
     if (e.key === '1') { setView('front'); scheduleRender(); }
     if (e.key === '3') { setView('side'); scheduleRender(); }
@@ -712,6 +1202,7 @@ function boot() {
   buildShapeButtons();
   buildSwatches();
   bindButtons();
+  bindEditUI();
   bindPointer();
   bindKeys();
 

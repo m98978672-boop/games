@@ -11,6 +11,8 @@
    лезет внутрь, а пользуется сценой, камерой и рендером движка.
    ============================================================ */
 
+import { meshFromPayload } from './edit.js';
+
 /* Ответ инструмента: отказ приходит в поле error, а не исключением. */
 function unwrap(res, what) {
   if (!res) throw new Error(`${what}: движок не ответил`);
@@ -305,7 +307,125 @@ export function exportScene(engine, scene, meta = {}) {
   };
 }
 
+/* ---------- правка меша руками ---------- */
+
+/* Геометрия модели как массивы вершин и треугольников. Берём её только
+   официальным путём — bridge.exportMesh: сцена движка закрыта, и лезть в
+   хранилище мешей редактор не имеет права (RC-101). Пакет pack:ai-team
+   для этого включается при старте движка. */
+export function meshData(engine, mesh) {
+  const bridge = engine.tools.bridge;
+  if (!bridge || !bridge.exportMesh) {
+    throw new Error('Нет bridge.exportMesh: правка вершин требует пакета pack:ai-team');
+  }
+  const data = unwrap(bridge.exportMesh({ mesh, format: 'threejs', name: 'studio-edit' }), 'Геометрия модели');
+  return meshFromPayload(data);
+}
+
+/* Положить изменённую геометрию назад в движок. build.indexed снова
+   прогоняет её через ToolGuard: набор вершин и треугольников — это
+   по-прежнему проверенный меш, а не «сырой» массив из браузера. */
+export function meshFromArrays(engine, arrays, { color = '#8fb8d8' } = {}) {
+  const build = engine.tools.build;
+  const res = unwrap(build.indexed({
+    positions: arrays.positions,
+    indices: arrays.indices,
+    color,
+  }), 'Сборка изменённого меша');
+  const mesh = meshOf(res);
+  if (!mesh) throw new Error('Изменённый меш не собрался');
+  return mesh;
+}
+
+/* Заменить геометрию модели: старую сущность убираем, новую ставим на то
+   же место с тем же поворотом и масштабом. Возвращает обновлённую запись
+   сцены — её и кладём в историю. */
+export function replaceMesh(engine, item, arrays, { color = item.color } = {}) {
+  const mesh = meshFromArrays(engine, arrays, { color });
+  removeItem(engine, item);
+  const placed = placeMesh(engine, mesh, item.position, item);
+  return {
+    ...item,
+    color,
+    mesh,
+    entityId: placed.id,
+    position: [placed.x, placed.y, placed.h],
+    triCount: mesh.triCount,
+    bounds: mesh.bounds,
+    quality: measureQuality(engine, mesh),
+    op: 'edited',
+    args: { ...(item.args || {}), edited: true },
+  };
+}
+
+/* Перенести модель: редактор двигает её мышью и стрелками. */
+export function placeItem(engine, item, position, { yaw = item.yaw, scale = item.scale } = {}) {
+  const data = unwrap(engine.tools.move.entity({
+    id: item.entityId,
+    x: position[0], y: position[1], h: position[2],
+    yaw, scale,
+    allowUnderground: true,
+    allowWater: true,
+  }), 'Перемещение');
+  return { ...item, position: [data.x, data.y, data.h], yaw: data.yaw, scale };
+}
+
+/* ---------- проекция мира в пиксели ---------- */
+
+/* Редактору нужно знать, где на экране оказалась вершина, чтобы за неё
+   можно было взяться мышью. Матрицу рисует движок по своим правилам, и
+   повторять её «на глаз» нельзя — расхождение в один знак отправляет
+   вершину в противоположный угол. Поэтому та же математика, что в
+   software-3d движка (lookAt + перспектива), повторяется здесь один раз и
+   проверяется тестом на совпадение с кадром движка. */
+export function projectPoint(camera, point, size) {
+  const camX = camera.x, camY = camera.h, camZ = -(camera.y);
+  const tgX = camera.targetX, tgY = camera.targetH, tgZ = -(camera.targetY);
+  const fwd = normalize([tgX - camX, tgY - camY, tgZ - camZ]);
+  const right = normalize(cross(fwd, [0, 1, 0]));
+  const up = cross(right, fwd);
+  const rel = [point[0] - camX, point[1] - camY, -point[2] - camZ];
+  const cx = dot(rel, right);
+  const cy = dot(rel, up);
+  const cz = dot(rel, fwd);
+  const f = 1 / Math.tan(((camera.fovDeg || 60) * Math.PI) / 360);
+  const aspect = size.width / size.height;
+  const halfW = size.width / 2;
+  const halfH = size.height / 2;
+  return {
+    x: halfW + (cx * f / (cz * aspect)) * halfW,
+    y: halfH - (cy * f / cz) * halfH,
+    depth: cz,
+    visible: cz > 0.1,
+  };
+}
+
+/* Обратная операция: луч из камеры через пиксель. Нужен, чтобы понять,
+   какую грань человек ткнул мышью. */
+export function rayFromPixel(camera, px, py, size) {
+  const camX = camera.x, camY = camera.h, camZ = -(camera.y);
+  const fwd = normalize([camera.targetX - camX, camera.targetH - camY, -(camera.targetY) - camZ]);
+  const right = normalize(cross(fwd, [0, 1, 0]));
+  const up = cross(right, fwd);
+  const f = 1 / Math.tan(((camera.fovDeg || 60) * Math.PI) / 360);
+  const aspect = size.width / size.height;
+  const nx = (px - size.width / 2) / (size.width / 2);
+  const ny = -(py - size.height / 2) / (size.height / 2);
+  const dir = normalize(add3(fwd, add3(scale3(right, nx * aspect / f), scale3(up, ny / f))));
+  return { origin: [camX, camY, camZ], direction: dir };
+}
+
+function add3(a, b) { return [a[0] + b[0], a[1] + b[1], a[2] + b[2]]; }
+function scale3(a, k) { return [a[0] * k, a[1] * k, a[2] * k]; }
+function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+function cross(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
+function normalize(a) {
+  const l = Math.hypot(a[0], a[1], a[2]) || 1;
+  return [a[0] / l, a[1] / l, a[2] / l];
+}
+
 export default {
   SHAPES, createShape, createAuto, measureQuality, createLathe, createExtrude, createLayer,
   placeMesh, moveItem, recolorItem, removeItem, capture, exportScene,
+  meshData, meshFromArrays, replaceMesh, placeItem, projectPoint, rayFromPixel,
 };
