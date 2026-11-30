@@ -211,3 +211,22 @@ test('разметка рисуется только на меше дороги,
   checked(T.look.renderWebGL2({ ids: ['ground', 'base:1,1'], gridRoad: [32, 4.5, .12] }));
   assert.deepEqual(state, [[32, 4.5, .12], [0, 0, 0]]);
 });
+
+test('освещение дороги ограничивает число движущихся теней, а рисунок включается только для тротуаров', () => {
+  const gl = createHeadlessWebGL2Context(), uniforms = new Map(), paving = [];
+  gl.getUniformLocation = (_, name) => name;
+  gl.uniform1i = (name, value) => {
+    uniforms.set(name, value);
+    if (name === 'u_paving') paving.push(value);
+  };
+  gl.uniform3fv = (name, value) => uniforms.set(name, [...value]);
+  checked(T.look.setBackend({ backend: 'webgl2', gl }));
+  const args = { ids: ['ground', 'base:1,1', 'near:1,1'], gridRoad: [32, 4.5, .12] };
+  const shadows = Array.from({ length: 30 }, (_, i) => i / 2);
+  assert.equal(checked(T.look.renderWebGL2({ ...args, roadShadows: shadows })).drawCalls, 3);
+  assert.equal(uniforms.get('u_shadowCount'), 8);
+  assert.deepEqual(uniforms.get('u_roadShadows[0]'), shadows.slice(0, 24));
+  assert.deepEqual(paving, [0, 1, 0]);
+  checked(T.look.renderWebGL2(args));
+  assert.equal(uniforms.get('u_shadowCount'), 0);
+});

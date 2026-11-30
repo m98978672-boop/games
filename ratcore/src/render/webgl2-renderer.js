@@ -34,6 +34,9 @@ in vec3 v_normal;
 in float v_depth;
 in highp vec3 v_local;
 uniform highp vec3 u_gridRoad; // spacing, road half-width, top height
+uniform bool u_paving;
+uniform int u_shadowCount;
+uniform highp vec3 u_roadShadows[8]; // local X, local north, long axis (1 = north)
 uniform vec3 u_sunDir;
 uniform vec3 u_fogColor;
 uniform vec2 u_fogRange;
@@ -41,6 +44,13 @@ uniform bool u_twoSided;
 uniform vec3 u_lightTint;
 uniform int u_styleMode; // 0=none, 1=ps1, 2=crt, 3=thermal, 4=nightvision, 5=cel
 out vec4 outColor;
+
+// Filter world-aligned micro detail out before it is smaller than a screen pixel.
+highp float grain(highp vec2 p, highp float cell) {
+  highp vec2 q = floor(p / cell);
+  highp float hash = fract(sin(dot(q, vec2(41.37, 97.19))) * 1737.53);
+  return (hash - 0.5) * (1.0 - smoothstep(cell * 0.4, cell * 1.4, max(fwidth(p.x), fwidth(p.y))));
+}
 
 void main() {
   vec3 normal = normalize(v_normal) * (u_twoSided && !gl_FrontFacing ? -1.0 : 1.0);
@@ -56,8 +66,29 @@ void main() {
     highp vec2 dash = abs(mod(p, 5.4) - 2.7);
     bool line = (abs(p.x) < 0.055 && abs(p.y) > w + 2.0 && dash.y < 1.3) ||
                 (abs(p.y) < 0.055 && abs(p.x) > w + 2.0 && dash.x < 1.3);
+    highp vec2 world = vec2(v_local.x, -v_local.z);
+    base *= 1.0 + grain(world, 0.24) * 0.11;
     if (zebra) base = vec3(0.73, 0.75, 0.72);
     else if (line) base = vec3(0.79, 0.72, 0.50);
+    float shade = 0.0;
+    for (int i = 0; i < 8; i++) {
+      if (i >= u_shadowCount) break;
+      highp vec3 car = u_roadShadows[i];
+      highp vec2 delta = world - car.xy;
+      highp vec2 axis = car.z > 0.5 ? vec2(1.18, 2.25) : vec2(2.25, 1.18);
+      highp vec2 scaled = delta / axis;
+      shade = max(shade, 1.0 - smoothstep(0.37, 1.1, dot(scaled, scaled)));
+    }
+    base *= 1.0 - shade * 0.29;
+  }
+  if (u_paving && normal.y > 0.95 && abs(v_local.y - 0.25) < 0.002 && abs(base.r - base.g) < 0.06) {
+    highp vec2 p = v_local.xz;
+    highp float row = floor(p.y / 0.75);
+    highp vec2 tile = vec2(p.x + mod(row, 2.0) * 0.45, p.y);
+    highp vec2 edge = abs(fract(tile / vec2(0.9, 0.75)) - 0.5);
+    highp float visible = 1.0 - smoothstep(0.024, 0.18, max(fwidth(p.x), fwidth(p.y)));
+    base *= 1.0 - (max(edge.x, edge.y) > 0.47 ? 0.12 * visible : 0.0);
+    base *= 1.0 + grain(p, 0.22) * 0.06;
   }
   vec3 rgb = base * light * u_lightTint;
   if (u_styleMode == 1) {
@@ -280,6 +311,9 @@ export class WebGL2Renderer {
       program: prog,
       uniforms: {
         u_gridRoad: gl.getUniformLocation(prog, 'u_gridRoad'),
+        u_paving: gl.getUniformLocation(prog, 'u_paving'),
+        u_shadowCount: gl.getUniformLocation(prog, 'u_shadowCount'),
+        u_roadShadows: gl.getUniformLocation(prog, 'u_roadShadows[0]'),
         u_mvp: gl.getUniformLocation(prog, 'u_mvp'),
         u_normalMat: gl.getUniformLocation(prog, 'u_normalMat'),
         u_sunDir: gl.getUniformLocation(prog, 'u_sunDir'),
@@ -371,7 +405,7 @@ export class WebGL2Renderer {
     return entry;
   }
 
-  renderScene({ vault, entities = [], camera, bgRgb = [0.07, 0.11, 0.16], stylePreset = 'none', objectIdPass = false, twoSided = false, fog = [0, 0], gridRoad = null, lightTint = [1, 1, 1], sunDir = this.sunDir } = {}) {
+  renderScene({ vault, entities = [], camera, bgRgb = [0.07, 0.11, 0.16], stylePreset = 'none', objectIdPass = false, twoSided = false, fog = [0, 0], gridRoad = null, roadShadows = [], lightTint = [1, 1, 1], sunDir = this.sunDir } = {}) {
     if (!this.gl) {
       return { ok: false, backend: 'unavailable', drawCalls: 0, drawnTris: 0 };
     }
@@ -398,6 +432,9 @@ export class WebGL2Renderer {
     if (!objectIdPass) {
       gl.uniform3f(progObj.uniforms.u_sunDir, sunDir[0], sunDir[1], sunDir[2]);
       gl.uniform3f(progObj.uniforms.u_lightTint, ...lightTint);
+      const shadowCount = Math.min(8, Math.floor(roadShadows.length / 3));
+      gl.uniform1i(progObj.uniforms.u_shadowCount, shadowCount);
+      if (shadowCount) gl.uniform3fv(progObj.uniforms.u_roadShadows, new Float32Array(roadShadows.slice(0, shadowCount * 3)));
       gl.uniform1i(progObj.uniforms.u_twoSided, Number(twoSided));
       gl.uniform3f(progObj.uniforms.u_fogColor, ...bgRgb);
       gl.uniform2f(progObj.uniforms.u_fogRange, ...fog);
@@ -406,7 +443,7 @@ export class WebGL2Renderer {
 
     let drawCalls = 0;
     let drawnTris = 0;
-    let roadActive;
+    let roadActive, pavingActive;
     for (const ent of entities) {
       if (!ent || !ent.mesh) continue;
       // Каждая сущность обязана пройти через vault.readSealedMesh (Барьер 2!)
@@ -422,6 +459,11 @@ export class WebGL2Renderer {
         const oid = ent.objectId || 1;
         gl.uniform3f(progObj.uniforms.u_objectIdRgb, ((oid & 255) / 255), (((oid >> 8) & 255) / 255), (((oid >> 16) & 255) / 255));
       } else {
+        const paving = ent.tag === 'pixel-paving';
+        if (paving !== pavingActive) {
+          pavingActive = paving;
+          gl.uniform1i(progObj.uniforms.u_paving, Number(paving));
+        }
         const paintRoad = Boolean(gridRoad && ent.tag === 'grid-road');
         if (paintRoad !== roadActive) {
           roadActive = paintRoad;
@@ -522,6 +564,7 @@ export function createHeadlessWebGL2Context() {
     useProgram: () => {},
     uniform2f: () => {},
     uniform3f: () => {},
+    uniform3fv: () => {},
     uniform1i: (loc, v) => { if (loc && loc.name === 'u_styleMode') log.lastStyleMode = clamp(v | 0, 0, 5); },
     uniformMatrix4fv: () => {},
     uniformMatrix3fv: () => {},
