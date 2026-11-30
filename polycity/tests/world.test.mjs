@@ -1,4 +1,5 @@
-import { floorCount, floorElevation, floorBlocked, dayLighting } from '../floors.js';
+import { RING, createSparring, startSparring, playerPunch, stepSparring } from '../sparring.js';
+import { floorCount, floorElevation, floorBlocked, dayLighting, buildingInterior, furnitureBlocked } from '../floors.js';
 import { pixelStrokes } from '../lettering.js';
 import { clipBoxJoints } from '../joints.js';
 import { FERRY_STOPS, ferryState, canBoard, arrivalEstimate } from '../ferry.js';
@@ -43,7 +44,7 @@ test('пять зданий имеют проход с улицы, но стен
 test('анимации меняются со временем и не выходят за допустимые координаты', () => {
   for (const actor of city.actors) {
     const before = actor.pose(0, 0), after = actor.pose(1.412, 1);
-    if (!/^(door-|car-|signal:|cross|ferry)/.test(actor.id)) assert.notDeepEqual(before, after, actor.id);
+    if (!/^(door-|car-|signal:|cross|ferry|sparring)/.test(actor.id)) assert.notDeepEqual(before, after, actor.id);
     for (const state of [before, after]) {
       if (!state) continue;
       assert.ok(Object.values(state).every(Number.isFinite), actor.id);
@@ -236,7 +237,18 @@ test('у каждого здания достижимый вход, комнат
     assert.ok(entry.floors >= 1 && Number.isInteger(entry.floors), entry.name);
     assert.equal(blocked(city, entry.x, entry.y), false, entry.name);
   }
-  assert.equal(city.floors.length, 3);
+  assert.equal(city.floorCache.size, 0);
+  const [a,b] = city.entries.filter(e => !e.walkIn);
+  const floorA = city.getFloor(a), floorB = city.getFloor(b);
+  assert.equal(city.getFloor(a), floorA);
+  assert.notEqual(floorA.id, floorB.id);
+  assert.notDeepEqual(floorA.style, floorB.style);
+  for (const entry of city.entries.filter(e => !e.walkIn)) {
+    const layout = buildingInterior(entry.id);
+    assert.ok(layout.furniture.length === 4);
+    assert.ok(furnitureBlocked(layout, layout.furniture[0].x, layout.furniture[0].y));
+    assert.equal(furnitureBlocked(layout, 0, -5.85), false);
+  }
   assert.ok(city.entries.some(entry => entry.floors > 5));
   assert.equal(floorCount(12.8), 4);
   assert.equal(floorElevation(5), 12.6);
@@ -253,4 +265,26 @@ test('городской цикл проходит ночь, рассвет и �
   assert.deepEqual(dayLighting(14), dayLighting(254));
   assert.equal(dayLighting(20,1).minutes, 720);
   assert.equal(dayLighting(20,2).minutes, 0);
+});
+
+
+test('спарринг: замах, блок, HP, победа и выход за пределы площадки', () => {
+  assert.equal(blocked(city,RING.x,RING.y),false);
+  const state = createSparring(), p = {x:RING.x,y:RING.y,yaw:0};
+  assert.equal(playerPunch(state,p,0),null);
+  startSparring(state,0);
+  assert.equal(stepSparring(state,p,.6,false),'warn');
+  assert.equal(stepSparring(state,p,1.14,true),'guard');
+  assert.equal(state.hp,96);
+  assert.equal(playerPunch(state,{...p,yaw:Math.PI},1.2),'miss');
+  assert.equal(playerPunch(state,p,1.3),null);
+  for (let i=0;i<6;i++) playerPunch(state,p,2+i*.55);
+  assert.equal(state.result,'win');
+  assert.equal(state.opponent,0);
+  startSparring(state,7);
+  assert.equal(stepSparring(state,{...p,x:p.x+4},8,false),'left');
+  startSparring(state,10);
+  for (let i=0;i<6;i++) { stepSparring(state,p,11+i*2,false); stepSparring(state,p,12+i*2,false); }
+  assert.equal(state.result,'loss');
+  assert.equal(state.hp,0);
 });

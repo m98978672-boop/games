@@ -1,4 +1,5 @@
-import { FLOOR_SPAWN, floorBlocked, floorElevation, dayLighting } from './floors.js';
+import { RING, createSparring, startSparring, playerPunch, stepSparring } from './sparring.js';
+import { FLOOR_SPAWN, furnitureBlocked, floorElevation, dayLighting } from './floors.js';
 import { FERRY_STOPS, FERRY_X, ferryState, nearStop, canBoard, arrivalEstimate } from './ferry.js';
 import { stepTraffic, carPose } from './traffic.js';
 import { SIZE, HALF, CELL, SPAWN, createCity, checked, blocked, inside } from './world.js';
@@ -92,6 +93,29 @@ el('sound-toggle').onclick = () => {
   el('sound-toggle').title = muted ? 'Включить звук' : 'Выключить звук';
   if (!muted && playing) prepareAudio();
 };
+const sparring = createSparring();
+let nextHeal = 0, guardTouch = false;
+const nearRing = () => playing && !floorRoom && !aboard && Math.hypot(player.x-RING.x,player.y-RING.y) < 2.7;
+function sparAction() {
+  if (sparring.active) { sparring.active = false; sparring.strikeAt = 0; nextHeal = sceneTime + 2; return; }
+  if (!nearRing() || guide.open || floorDialog.open) return;
+  startSparring(sparring, sceneTime);
+  Object.assign(player, { x: RING.x, y: RING.y, yaw: 0, pitch: 0, bob: 0 });
+  notify('Спарринг: F — удар, удерживай G — блок');
+}
+function punch() {
+  const result = playerPunch(sparring, player, sceneTime);
+  if (!result) return;
+  const hands = el('spar-hands');
+  hands.classList.remove('striking'); void hands.offsetWidth; hands.classList.add('striking');
+  if (result === 'win') { nextHeal = sceneTime + 2; notify('Победа в спарринге!'); }
+  else if (result === 'miss') el('spar-status').textContent = 'Промах — подойди и повернись к сопернику';
+}
+el('spar-action').onclick = sparAction;
+el('spar-punch').onclick = punch;
+const guardButton = el('spar-guard');
+guardButton.onpointerdown = e => { guardButton.setPointerCapture(e.pointerId); guardTouch = true; };
+for (const event of ['pointerup','pointercancel','lostpointercapture']) guardButton.addEventListener(event, () => { guardTouch = false; });
 let floorRoom = null, pendingEntry;
 let destination, aboard = false, exitAtDock = false, sceneTime = 0;
 let mapBase, positionLabel = '', currentPlace;
@@ -120,6 +144,7 @@ start.addEventListener('click', () => {
   prepareAudio();
 });
 el('overview').onclick = () => {
+  if (sparring.active) sparAction();
   leaveFloor();
   playing = false;
   keys.clear();
@@ -216,7 +241,7 @@ el('floor-form').onsubmit = e => {
   const entry = pendingEntry, floor = Number(el('floor-number').value);
   if (!entry || !Number.isInteger(floor) || floor < 1 || floor > entry.floors) return;
   const outside = floorRoom?.outside ?? { ...player };
-  floorRoom = { entry, floor, outside };
+  floorRoom = { entry, floor, outside, interior: city.getFloor(entry) };
   currentPlace = null;
   Object.assign(player, FLOOR_SPAWN);
   view.classList.add('indoors');
@@ -272,11 +297,13 @@ window.addEventListener('keydown', e => {
   if (e.code === 'KeyM' && !e.repeat) mapToggle();
   if (!playing) return;
   const key = speedKeys[e.code] || e.code;
-  if (['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight'].includes(key)) {
+  if (['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight','KeyG'].includes(key)) {
     e.preventDefault(); keys.add(key);
   }
+  if (e.code === 'KeyF' && !e.repeat) punch();
   if (e.code === 'KeyE' && !e.repeat) {
     if (floorRoom) leaveFloor();
+    else if (sparring.active || nearRing()) sparAction();
     else if (aboard || canBoard(ferryState(sceneTime), player.x, player.y)) takeFerry();
     else {
       const entry = entranceNear();
@@ -285,6 +312,7 @@ window.addEventListener('keydown', e => {
     }
   }
   if (e.code === 'KeyR' && !e.repeat) {
+    if (sparring.active) sparAction();
     leaveFloor();
     aboard = exitAtDock = false;
     Object.assign(player, SPAWN, { pitch: 0, bob: 0, stride: 0 });
@@ -338,14 +366,27 @@ function tick(dt, t) {
     }
   }
   if (!playing || guide.open || floorDialog.open) return;
-  const blockedNow = floorRoom ? floorBlocked : (x, y) => blocked(city, x, y);
+  const blockedNow = floorRoom ? (x,y) => furnitureBlocked(floorRoom.interior.style,x,y)
+    : (x,y) => blocked(city,x,y) || Math.hypot(x-RING.x,y-RING.opponentY) < .68;
+  const guarding = keys.has('KeyG') || guardTouch;
+  const result = stepSparring(sparring, player, t, guarding);
+  if (result) {
+    el('spar-status').textContent = ({ warn: 'Замах — поставь блок или отойди', guard: 'Блок: −4 HP', hurt: 'Получен удар: −19 HP', dodged: 'Удар мимо' })[result] || '';
+    if (result === 'loss') {
+      nextHeal = t + 3;
+      Object.assign(player, { ...SPAWN, pitch: 0, bob: 0, stride: 0 });
+      notify('Спарринг окончен. Ты на бульваре — HP восстановится.');
+    } else if (result === 'left') { nextHeal = t + 2; notify('Ты вышел из зоны спарринга.'); }
+  }
+  city.sparPose.swing = sparring.strikeAt ? -0.7 + 1.7 * Math.max(0, 1 - (sparring.strikeAt - t) / .53) : 0;
+  if (!sparring.active && t >= nextHeal) sparring.hp = Math.min(100, sparring.hp + dt * 16);
   const f = Number(keys.has('KeyW')) - Number(keys.has('KeyS'));
   const s = Number(keys.has('KeyD')) - Number(keys.has('KeyA'));
   const len = Math.hypot(f, s);
   let targetBob = 0;
   if (len > 0) {
     const running = keys.has('ShiftLeft') || keys.has('ShiftRight');
-    const dist = dt * (running ? 10 : 5.8) / len;
+    const dist = dt * (sparring.active ? (guarding ? 2.4 : 4.2) : running ? 10 : 5.8) / len;
     const x = player.x + (f * Math.sin(player.yaw) + s * Math.cos(player.yaw)) * dist;
     const y = player.y + (f * Math.cos(player.yaw) - s * Math.sin(player.yaw)) * dist;
     const beforeX = player.x, beforeY = player.y;
@@ -405,6 +446,17 @@ function buildMap() {
   c.beginPath(); c.moveTo(u(0), 0); c.lineTo(u(0), map.height); c.moveTo(0, v(0)); c.lineTo(map.width, v(0)); c.stroke();
 }
 function drawMap() {
+  const sparPanel = el('spar-panel');
+  sparPanel.hidden = !playing;
+  el('hp-meter').value = sparring.hp;
+  el('hp-value').textContent = `${Math.ceil(sparring.hp)} / 100`;
+  el('spar-action').hidden = !(nearRing() || sparring.active);
+  el('spar-action').textContent = sparring.active ? 'Выйти из спарринга · E' : 'Начать спарринг · E';
+  el('spar-controls').hidden = !sparring.active;
+  el('spar-hands').hidden = !playing || !sparring.active;
+  el('spar-hands').classList.toggle('guarding', keys.has('KeyG') || guardTouch);
+  el('spar-opponent').value = sparring.opponent;
+  el('spar-guard').setAttribute('aria-pressed', String(keys.has('KeyG') || guardTouch));
   const floorButton = el('floor-action'), exitButton = el('floor-exit');
   const entrance = playing && entranceNear();
   floorButton.hidden = !(entrance || (playing && floorRoom));
@@ -421,6 +473,7 @@ function drawMap() {
     return;
   }
   ctx.drawImage(mapBase, 0, 0);
+  ctx.fillStyle = '#e7ab9a'; ctx.fillRect(u(RING.x)-4,v(RING.y)-4,8,8);
   for (const p of city.interiors) {
     ctx.beginPath(); ctx.arc(u(p.x), v(p.y), 6.5, 0, Math.PI * 2);
     ctx.strokeStyle = '#152833'; ctx.lineWidth = 2; ctx.stroke();
@@ -508,8 +561,8 @@ function render(now) {
   }
   checked(T.look.at(cam));
   if (playing && floorRoom) {
-    const variant = (floorRoom.floor - 1) % city.floors.length;
-    checked(T.look.renderWebGL2({ ids: [city.floors[variant]], poses: { [city.floors[variant]]: { h: 1 + floorElevation(floorRoom.floor) } }, width, height, bgRgb: [.41,.45,.43], sunDir: [.38,.76,.39],
+    const id = floorRoom.interior.id;
+    checked(T.look.renderWebGL2({ ids: [id], poses: { [id]: { h: 1 + floorElevation(floorRoom.floor) } }, width, height, bgRgb: [.41,.45,.43], sunDir: [.38,.76,.39],
       lightTint: [1.0,.98,.92], twoSided: true }));
   } else {
   const ids = [...city.extras], poses = Object.create(null);
