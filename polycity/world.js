@@ -1,4 +1,5 @@
-import { floorCount, FLOOR_WALLS } from './floors.js';
+import { RING } from './sparring.js';
+import { floorCount, FLOOR_WALLS, buildingInterior } from './floors.js';
 import { pixelStrokes } from './lettering.js';
 import { clipBoxJoints } from './joints.js';
 import { FERRY_STOPS, FERRY_X, ferryState } from './ferry.js';
@@ -22,7 +23,7 @@ export function checked(result) {
 }
 
 export function createCity(T, rng) {
-  const cars = [], chunks = [], actors = [], map = [], interiors = [], entries = [], floors = [], cells = new Map();
+  const cars = [], chunks = [], actors = [], map = [], interiors = [], entries = [], floorCache = new Map(), cells = new Map();
   const box = (w, h, d, color) => ({ shape: 'box', w, h, d, color });
   const round = (shape, radius, h, color, segments = 8) => ({ shape, radius, h, color, segments });
   const add = (ops, args, x, y, h) => ops.push({ tool: 'build.primitive', args, offset: [x, h, -y] });
@@ -92,8 +93,10 @@ export function createCity(T, rng) {
     block(mouth, 2.60, .045, '#344849', x, y - d / 2 + recess - .024, .25);
     for (const side of [-1, 1]) block(.14, 2.83, .17, '#a5bcb0', x + side * mouth / 2, y - d / 2 - .085, .25);
     block(mouth + .28, .17, .21, '#e6d2a1', x, y - d / 2 - .105, 3.08);
-    sign(detail, 'ВХОД', x, y - d / 2 - .066, 3.26, .072, '#eee4cb');
-    entries.push({ x: wx + x, y: wy + y - d / 2 - .9, floors: floorCount(h), name: `Дом ${entries.length + 1}` });
+    const id = entries.length + 1, style = buildingInterior(id);
+    sign(detail, `ВХОД ${id}`, x, y - d / 2 - .066, 3.26, .064, '#eee4cb');
+    block(.14, 2.45, .11, style.accent, x - mouth / 2 - .19, y - d / 2 - .055, .29);
+    entries.push({ id, x: wx + x, y: wy + y - d / 2 - .9, floors: floorCount(h), name: `${style.name} ${id}` });
     const variant = ((index % 3) + 3) % 3;
     block(w + .29, .30, d + .29, '#c9c9bb', x, y, h + .13);
     if (variant === 0) {
@@ -343,6 +346,10 @@ export function createCity(T, rng) {
       return { x, y: mid - 8.5 + (period < 17 ? period : 34 - period), yawDeg: period < 17 ? 0 : 180 };
     }, t => Math.sin(t * 7 + i), [BUILDINGS[i % BUILDINGS.length], skins[i % 4], hairs[(i + 1) % 4]]);
   }
+  const sparPose = { swing: 0 };
+  pedestrian('sparring-partner', RING.x, RING.opponentY,
+    () => ({ x: RING.x, y: RING.opponentY, yawDeg: 180 }), () => sparPose.swing,
+    ['#ac695e','#c59678','#4b3b35']);
   // Visible signals and pedestrians at the busiest crossings.
   for (const [x, y] of [[0, 0], [0, 32], [-32, 0], [32, 0]]) {
     const sign = [];
@@ -443,21 +450,44 @@ export function createCity(T, rng) {
     actor(`wake-${i}`, wake, -172 - i % 4 * 5, y, 1.125 + i * .0007, t => ({ x: -172 - i % 4 * 5 + Math.sin(t * .65 + i) * 2, y, h: 1.125 + i * .0007 }));
   }
   checked(T.anim.defineClip({ id: 'beacon-hover', durationSec: 3, keyframes: [0, .25, .5, .75, 1].map((v, i) => ({ t: 3 * v, value: [0, .25, 1, .25, 0][i] })) }));
-  // Reuse a single sealed interior mesh per floor appearance for all towers.
-  for (let i = 0; i < 3; i++) {
-    const ops = [], accent = ['#a5b9a7', '#b6a685', '#94aabc'][i];
-    add(ops, box(14.4, .14, 14.4, '#aab1a4'), 0, 0, 0);
+  // Lazily build one interior per house and reuse it on that house’s floors.
+  function getFloor(entry) {
+    if (floorCache.has(entry.id)) return floorCache.get(entry.id);
+    const style = buildingInterior(entry.id), ops = [];
+    add(ops, box(14.4, .14, 14.4, style.floor), 0, 0, 0);
     add(ops, box(14.4, .15, 14.4, '#c8cec2'), 0, 0, 3.15);
-    for (const [x,y,w,d] of FLOOR_WALLS) {
-      const furniture = Math.abs(x) === 5.35;
-      add(ops, box(w, furniture ? .8 : 3.01, d, furniture ? '#948778' : accent), x, y, .14);
-      if (furniture) add(ops, box(w, .075, d, '#beb79f'), x, y, .94);
+    for (const [x,y,w,d] of FLOOR_WALLS) add(ops, box(w, 3.01, d, style.wall), x, y, .14);
+    for (const p of style.furniture) {
+      const { kind, x, y, w, d } = p;
+      const part = (a,b,c,color,dx,dy,h) => add(ops, box(a,b,c,color), x+dx,y+dy,h);
+      if (kind === 'bed') {
+        part(w,.26,d,'#77695a',0,0,.14); part(w*.94,.22,d*.95,style.accent,0,0,.40);
+        for (const side of [-1,1]) part(w*.40,.085,.34,'#dedbd0',side*w*.23,d*.29,.62);
+        part(w,.49,.1,'#928375',0,d/2-.05,.40);
+      } else if (kind === 'shelf') {
+        for (const side of [-1,1]) part(.09,1.75,d,'#766c59',side*(w/2-.045),0,.14);
+        for (let k=0;k<3;k++) {
+          part(w,.06,d,'#96846b',0,0,.24+k*.53);
+          for (let q=0;q<5;q++) part(w*.125,.20+(q%3)*.047,d*.64,BUILDINGS[(q+k+entry.id)%6],(q-2)*w*.15,0,.30+k*.53);
+        }
+      } else if (kind === 'lounge') {
+        part(w,.42,d,style.accent,0,0,.14); part(w,.43,.19,style.accent,0,d/2-.095,.56);
+        for (const side of [-1,1]) part(.18,.14,d*.79,'#948779',side*(w/2-.09),0,.56);
+      } else {
+        for (const side of [-1,1]) part(.11,.74,d*.77,'#596465',side*(w/2-.08),0,.14);
+        part(w,.085,d,kind === 'bench' ? '#a4876c' : '#bab3a0',0,0,.88);
+        if (kind === 'desk') { part(.34,.045,.22,'#414f55',-.26,-.07,.965); part(.40,.27,.065,'#617b80',-.26,.07,1.01); }
+        else for (const side of [-1,1]) part(.13,.13,.14,style.accent,side*.25,d*.16,.965);
+      }
     }
-    for (const y of [-4.3,0,4.3]) add(ops, box(1.62, .10, .34, '#e8deb7'), 0, y, 3.05);
+    for (const y of [-4.3,0,4.3]) add(ops, box(1.62,.10,.34,'#e8deb7'),0,y,3.05);
     sign(ops, 'ВЫХОД', 0, -6.925, 2.66, .065, '#f2efd3', '#33494b', 1);
-    floors.push(model(`floor:${i}`, ops, 0, 0, 1, 0, 'floor-material'));
+    sign(ops, `ПОЛИС ${entry.id}`, 0, 6.925, 2.18, .082, '#f2efd3', style.accent);
+    const floor = { id: model(`floor:${entry.id}`,ops,0,0,1,0,'floor-material'), style };
+    floorCache.set(entry.id,floor);
+    return floor;
   }
-  return { chunks, actors, map, interiors, entries, floors, cells, extras, cars };
+  return { chunks, actors, map, interiors, entries, getFloor, floorCache, cells, extras, cars, sparPose };
 }
 
 export function blocked(city, x, y, radius = .33) {
