@@ -163,6 +163,20 @@ class StrategyQwenTests(unittest.TestCase):
         self.assertEqual(agent.stagnant_steps, 0)
         self.assertIn('does not prove success', prompts[1])
 
+    def test_build_followup_focuses_fast_find_without_assuming_success(self):
+        offered, prompts = [], []
+        def choose(image, prompt, allowed):
+            offered.append(allowed)
+            prompts.append(prompt)
+            return 'WAIT'
+        agent = StrategyQwen(menu_scanner=lambda image: [], observer=lambda image: self.fail('extra inference'),
+                             generator=choose, semantic_mission=True, fast_mission=True)
+        agent.campaign_selected = True
+        agent.history = ['BUILD']
+        self.assertEqual(agent.choose(screenshot()), ('WAIT', {'type': 'wait'}))
+        self.assertEqual(set(offered[0]), {f'UI{r}{c}' for r in 'EF' for c in 'BCDE'} | {'WAIT'})
+        self.assertIn('Do not assume the panel opened', prompts[0])
+
     def test_fast_mission_model_can_move_camera(self):
         agent = StrategyQwen(menu_scanner=lambda image: [], observer=lambda image: self.fail('extra inference'),
                              generator=lambda image, prompt, allowed: 'UP', semantic_mission=True, fast_mission=True)
@@ -182,7 +196,7 @@ class StrategyQwenTests(unittest.TestCase):
         self.assertIn('mostly dark', prompts[0])
 
     def test_fast_mission_can_choose_build_and_interface_click(self):
-        answers = iter(['TRUCKS', 'BUILD', 'UIFA', 'CD'])
+        answers = iter(['TRUCKS', 'BUILD', 'UIFB', 'CD'])
         seen = []
         def choose(image, prompt, allowed):
             seen.append((prompt, allowed))
@@ -192,7 +206,7 @@ class StrategyQwenTests(unittest.TestCase):
         agent.campaign_selected = True
         self.assertEqual(agent.choose(screenshot()), ('TRUCKS', {'type': 'key', 'key': 'select_trucks'}))
         self.assertEqual(agent.choose(screenshot()), ('BUILD', {'type': 'key', 'key': 'build'}))
-        self.assertEqual(agent.choose(screenshot()), ('UI_FA', {'type': 'click', 'at': (140, 562), 'button': 'left'}))
+        self.assertEqual(agent.choose(screenshot()), ('UI_FB', {'type': 'click', 'at': (300, 562), 'button': 'left'}))
         self.assertIn('RESEARCH', seen[0][1])
         self.assertIn('FACTORY', seen[0][1])
         self.assertIn('UIEA', seen[0][1])

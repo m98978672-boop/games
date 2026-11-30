@@ -176,6 +176,13 @@ class StrategyQwen:
             filtered = tuple(option for option in options if option not in repeated)
             if filtered:
                 options = filtered
+            # Immediately after opening Build, focus one decision on the Fast
+            # Find bar where builders are chosen. This is an exploration hint,
+            # not evidence that Build opened or a truck/structure was selected.
+            # WAIT stays available if the bar or builder is not visible.
+            build_followup = bool(self.history and self.history[-1] == 'BUILD')
+            if build_followup:
+                options = tuple('UI' + r + c for r in 'EF' for c in 'BCDE') + ('WAIT',)
             with Image.open(io.BytesIO(screenshot)) as view:
                 brightness = ImageStat.Stat(view.convert('L').crop((80, 50, 800, 420)).resize((90, 47))).mean[0]
             dark_warning = ('The map is mostly dark. Select the units and use SPACE to track them; '
@@ -198,6 +205,7 @@ class StrategyQwen:
                       + 'Later objectives may differ, so use the visible mission briefing. '
                       'Inspect the screen and pursue the visible story objective; do not assume a menu click worked. '
                       f'{dark_warning}'
+                      + ('The previous input was BUILD. Look at the lower Fast Find bar: if a construction unit icon is visible in its top row, choose its UI cell; otherwise WAIT. Do not assume the panel opened. ' if build_followup else '')
                       + (f'A previous attempt ended with a static view; its recent inputs were {self.previous_actions!r}. Explore a different approach; this is not proof any action failed. ' if self.prior_stall else '')
                       + f'Recent actions: {self.history[-6:]!r}; last screen change: {self.frame_feedback!r}; '
                       f'consecutive similar comparisons: {self.stagnant_steps}. '
