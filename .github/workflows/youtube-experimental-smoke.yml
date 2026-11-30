@@ -32,10 +32,6 @@ on:
         description: "First of four recorded actions to inspect (1 through 57; 0 disables)"
         type: string
         default: '0'
-      diagnose_build:
-        description: "Inspect the failed private Warzone image build (no upload)"
-        type: boolean
-        default: false
       create_teaser:
         description: "Create a private voiced teaser from the inspected Warzone capture (no upload)"
         type: boolean
@@ -253,7 +249,7 @@ jobs:
   warzone-private-probe:
     # This branch-only dispatch runs the untrusted game in a networkless container.
     # It produces a private diagnostic capture, never a review or an upload.
-    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/arena/5da71980-games' && !inputs.inspect_capture && !inputs.create_teaser && !inputs.test_audio && !inputs.diagnose_build }}
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/arena/5da71980-games' && !inputs.inspect_capture && !inputs.create_teaser && !inputs.test_audio }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     permissions:
@@ -280,7 +276,20 @@ jobs:
       - name: Install capture inspector
         run: sudo apt-get update && sudo apt-get install -y ffmpeg tesseract-ocr
       - name: Build isolated Warzone desktop
-        run: docker build -f youtube-bot/warzone_probe/Dockerfile -t kvenya-warzone-private:1 youtube-bot
+        run: |
+          set +e
+          docker build -f youtube-bot/warzone_probe/Dockerfile -t kvenya-warzone-private:1 youtube-bot 2>&1 | tee "$RUNNER_TEMP/warzone-image-build.log"
+          status=${PIPESTATUS[0]}
+          if (( status != 0 )); then
+            PYTHONPATH=youtube-bot python - "$RUNNER_TEMP/warzone-image-build.log" <<'PYCODE'
+          import sys
+          from pathlib import Path
+          from warzone_probe.build_log_notice import classify
+          text = Path(sys.argv[1]).read_text(errors='replace')[-250000:]
+          print('::notice::Warzone image build diagnostics: ' + ', '.join(classify('Build isolated Warzone desktop\n' + text)))
+          PYCODE
+          fi
+          exit "$status"
       - name: Restore bounded private attempt memory
         uses: actions/cache/restore@v4
         with:
@@ -356,25 +365,6 @@ jobs:
           path: ${{ runner.temp }}/warzone-private-attempt-01/
           if-no-files-found: ignore
           retention-days: 14
-
-  diagnose-warzone-build:
-    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/arena/5da71980-games' && inputs.diagnose_build && !inputs.inspect_capture && !inputs.create_teaser && !inputs.test_audio }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      actions: read
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - name: Read only failed image build diagnostics
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          gh api "repos/${GITHUB_REPOSITORY}/actions/jobs/141870003901/logs" > "$RUNNER_TEMP/failed-warzone-job.log"
-          python youtube-bot/warzone_probe/build_log_notice.py "$RUNNER_TEMP/failed-warzone-job.log"
 
   inspect-existing-warzone:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/arena/5da71980-games' && inputs.inspect_capture && !inputs.create_teaser && !inputs.test_audio
