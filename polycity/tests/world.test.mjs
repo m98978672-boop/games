@@ -139,3 +139,18 @@ test('у всех 25 пешеходов две руки, две ноги и со
     assert.ok(Math.hypot(left.x - right.x, left.y - right.y) > .55);
   }
 });
+
+test('маршруты пешеходов обходят фасады, фонари и других прохожих', () => {
+  const people = city.actors.filter(a => /^(walk-|cross:).*:body$/.test(a.id));
+  for (let t = 0; t < 180; t += .125) {
+    const poses = people.map(person => person.pose(t));
+    for (let i = 0; i < poses.length; i++) {
+      const p = poses[i];
+      assert.equal(blocked(city, p.x, p.y, .37), false, `${people[i].id} at ${t}`);
+      for (let j = i + 1; j < poses.length; j++) {
+        const q = poses[j];
+        assert.ok(Math.hypot(p.x - q.x, p.y - q.y) >= .74, `${people[i].id} / ${people[j].id} at ${t}`);
+      }
+    }
+  }
+});
