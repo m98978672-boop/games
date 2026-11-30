@@ -10,6 +10,10 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+/* Признак конца назван showFinale — это же имя ищет страж финалов
+   (tools/tests/finale-coverage.mjs), поэтому его нельзя переименовать
+   молча: экран перестанет считаться финалом, хотя останется в игре. */
+
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const main = readFileSync(path.join(root, 'main.js'), 'utf8');
 const html = readFileSync(path.join(root, 'index.html'), 'utf8');
