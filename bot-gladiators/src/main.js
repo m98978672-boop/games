@@ -31,12 +31,20 @@
     ropeUI: null,
     uiRng: null,
     simSpeed: 1,
+    paused: false,
+    qualityMode: 'auto',
     soundEnabled: true,
     visibilityMuted: false,
+    tabHidden: false,
     dockCollapsed: false,
     aiDoctrine: 'brawler',
+    customSlots: [null, null, null],
+    lastFightSpec: { duelBotId: null, dnaStr: null, isRumble4: false, rosterIdxBefore: 0 },
     koSlowMoTimer: 0,
     floatingPops: [],
+    hudCache: {},
+    hud2dCtx: null,
+    hud2dHadContent: true,
     hudW: 960,
     hudH: 540,
     audioCtx: null,
@@ -45,8 +53,10 @@
     stick: { active: false, pointerId: null, x: 0, y: 0 },
     pointerAttack: false,
     pointerUtilityPulse: 0,
+    mouseAimFreshSec: 0,
     pointerAimWorld: { x: 0, z: 5 },
     uiScale: 1,
+    insetsDirty: true,
     lastSafeTop: -1,
     lastSafeBottom: -1,
     lastFrameMs: NaN,
@@ -57,11 +67,29 @@
     return typeof document !== 'undefined' ? document.getElementById(id) : null;
   }
 
+  function setTextIfChanged(id, val) {
+    var str = String(val);
+    if (app.hudCache['t_' + id] === str) return;
+    app.hudCache['t_' + id] = str;
+    var el = byId(id);
+    if (el) el.textContent = str;
+  }
+
+  function setWidthIfChanged(id, pctStr) {
+    if (app.hudCache['w_' + id] === pctStr) return;
+    app.hudCache['w_' + id] = pctStr;
+    var el = byId(id);
+    if (el && el.style) el.style.width = pctStr;
+  }
+
   function setHidden(id, hide) {
     var el = byId(id);
     if (!el) return;
+    var already = el.hasAttribute('hidden');
+    if (Boolean(hide) === already) return;
     if (hide) el.setAttribute('hidden', '');
     else el.removeAttribute('hidden');
+    app.insetsDirty = true;
   }
 
   function setClassActive(el, active) {
@@ -222,6 +250,8 @@
         ropeBoard: c.ropeBoard,
         controlMode: c.controlMode,
         aiDoctrine: app.aiDoctrine,
+        qualityMode: app.qualityMode,
+        customSlots: app.customSlots,
         neural: app.game.playerNeural.serialize()
       };
       global.localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
@@ -246,6 +276,8 @@
       if (s.ropeBoard && Array.isArray(s.ropeBoard.nodes)) c.ropeBoard = s.ropeBoard;
       if (s.controlMode) c.controlMode = s.controlMode;
       if (s.aiDoctrine && AI_DOCTRINES[s.aiDoctrine]) app.aiDoctrine = s.aiDoctrine;
+      if (s.qualityMode) app.qualityMode = s.qualityMode;
+      if (Array.isArray(s.customSlots) && s.customSlots.length === 3) app.customSlots = s.customSlots;
       if (s.neural) app.game.playerNeural.deserialize(s.neural);
       return true;
     } catch (e) { return false; }
@@ -411,6 +443,8 @@
   }
 
   function syncSafeCameraInsets() {
+    if (!app.insetsDirty) return;
+    app.insetsDirty = false;
     if (!app.stage3d || typeof app.stage3d.setSafeInsets !== 'function') return;
     var topEl = typeof document !== 'undefined' && document.querySelector ? document.querySelector('.bg-topbar') : null;
     var topPx = topEl && topEl.getBoundingClientRect ? Math.max(0, topEl.getBoundingClientRect().height) : 48;
@@ -612,7 +646,18 @@
     ensureAudio();
     closeAllDrawers();
     app.koSlowMoTimer = 0;
+    app.paused = false;
+    var btnPause = byId('btn-pause');
+    if (btnPause) btnPause.textContent = '⏸';
     app.floatingPops.length = 0;
+    app.hudCache = {};
+
+    app.lastFightSpec = {
+      duelBotId: customDuelBotId || null,
+      dnaStr: customDnaStr || null,
+      isRumble4: Boolean(isRumble4),
+      rosterIdxBefore: app.game.campaign.rosterIndex
+    };
 
     if (isRumble4 && typeof app.game.startRumble4 === 'function') {
       app.game.startRumble4();
@@ -634,6 +679,7 @@
         : 'Идёт бой на 3D-арене! Крути камеру мышью или жми 🎥 Арена';
     }
 
+    app.insetsDirty = true;
     setControlMode(app.game.campaign.controlMode);
     if (global.BGPlatform) global.BGPlatform.gameplayStart();
   }
@@ -641,6 +687,7 @@
   function returnToLobby(startBackgroundShow) {
     if (!app.game) return;
     app.koSlowMoTimer = 0;
+    app.paused = false;
     app.floatingPops.length = 0;
     closeAllDrawers();
     setHidden('combat-hud', true);
@@ -654,9 +701,11 @@
     app.stick.y = 0;
     var sceneCanvas = byId('scene3d');
     if (sceneCanvas && sceneCanvas.classList) sceneCanvas.classList.remove('manual-aim');
-    if (app.stage3d && typeof app.stage3d.setManualCombatMouse === 'function') {
-      app.stage3d.setManualCombatMouse(false);
+    if (app.stage3d) {
+      if (typeof app.stage3d.setManualCombatMouse === 'function') app.stage3d.setManualCombatMouse(false);
+      if (typeof app.stage3d.setAimReticle === 'function') app.stage3d.setAimReticle(0, 0, false);
     }
+    app.insetsDirty = true;
 
     if (startBackgroundShow) {
       var curId = app.game.campaign.activeBlueprint || 'toreador';
@@ -736,31 +785,30 @@
     var p = bout.botA;
     var e = bout.botB;
 
-    byId('hud-p-name').textContent = '🟦 ' + app.game.campaign.botName;
-    byId('hud-p-hp').textContent = Math.max(0, Math.ceil(p.hp)) + ' HP';
-    byId('bar-p-hp').style.width = Math.max(0, Math.min(100, (p.hp / p.maxHp) * 100)).toFixed(1) + '%';
-    byId('bar-p-shield').style.width = p.maxShield > 0 ? Math.max(0, (p.shield / p.maxShield) * 100).toFixed(1) + '%' : '0%';
-    var heatBar = byId('bar-p-heat');
-    if (heatBar) heatBar.style.width = Math.max(0, Math.min(100, p.heat || 0)).toFixed(1) + '%';
+    setTextIfChanged('hud-p-name', '🟦 ' + app.game.campaign.botName);
+    setTextIfChanged('hud-p-hp', Math.max(0, Math.ceil(p.hp)) + ' HP');
+    setWidthIfChanged('bar-p-hp', Math.max(0, Math.min(100, (p.hp / p.maxHp) * 100)).toFixed(1) + '%');
+    setWidthIfChanged('bar-p-shield', p.maxShield > 0 ? Math.max(0, (p.shield / p.maxShield) * 100).toFixed(1) + '%' : '0%');
+    setWidthIfChanged('bar-p-heat', Math.max(0, Math.min(100, p.heat || 0)).toFixed(1) + '%');
 
     var modeLabel = app.game.campaign.controlMode === 'manual'
       ? '🕹️ Ты за рулём'
       : (app.game.campaign.controlMode === 'ropes' ? describeActiveRope(p) : '🤖 Умный ИИ');
-    byId('hud-p-mode').textContent = modeLabel;
+    setTextIfChanged('hud-p-mode', modeLabel);
 
     var eTitle = bout.isRumble
       ? ('🔥 Цель: ' + (e.nameRu || 'Соперник'))
       : ('🟥 ' + bout.opponent.ru);
-    byId('hud-e-name').textContent = eTitle;
-    byId('hud-e-hp').textContent = Math.max(0, Math.ceil(e.hp)) + ' HP';
-    byId('bar-e-hp').style.width = Math.max(0, Math.min(100, (e.hp / e.maxHp) * 100)).toFixed(1) + '%';
-    byId('bar-e-shield').style.width = e.maxShield > 0 ? Math.max(0, (e.shield / e.maxShield) * 100).toFixed(1) + '%' : '0%';
+    setTextIfChanged('hud-e-name', eTitle);
+    setTextIfChanged('hud-e-hp', Math.max(0, Math.ceil(e.hp)) + ' HP');
+    setWidthIfChanged('bar-e-hp', Math.max(0, Math.min(100, (e.hp / e.maxHp) * 100)).toFixed(1) + '%');
+    setWidthIfChanged('bar-e-shield', e.maxShield > 0 ? Math.max(0, (e.shield / e.maxShield) * 100).toFixed(1) + '%' : '0%');
 
     var timeLimit = bout.isRumble ? 55 : 48;
-    byId('hud-arena-name').textContent = bout.arena.ru;
-    byId('hud-timer').textContent = Math.max(0, Math.ceil(timeLimit - bout.timeSec)) + 'с';
+    setTextIfChanged('hud-arena-name', bout.arena.ru);
+    setTextIfChanged('hud-timer', app.paused ? 'ПАУЗА' : (Math.max(0, Math.ceil(timeLimit - bout.timeSec)) + 'с'));
 
-    // Живая индикация оружия и спецприёма (с таймером отката в секундах) для ПК и телефона!
+    // Живая индикация оружия и спецприёма (с таймером отката в секундах и проверкой изменений) для ПК и телефона!
     var utSlotId = p.stats && p.stats.loadout && p.stats.loadout.utility;
     var utPart = global.BGParts && global.BGParts.PARTS.utility && global.BGParts.PARTS.utility[utSlotId];
     var utIcon = utPart ? utPart.icon : '⚡';
@@ -768,29 +816,23 @@
     var utCd = Math.max(0, p.utilCd || 0);
     var fireCd = Math.min(Math.max(0, p.meleeCd || 0), Math.max(0, p.rangedCd || 0));
 
-    var icoUtil = byId('ico-act-util');
-    var lblUtil = byId('lbl-act-util');
-    var cdUtil = byId('cd-act-util');
+    setTextIfChanged('ico-act-util', utIcon);
+    setTextIfChanged('lbl-act-util', utName);
+    setTextIfChanged('cd-act-util', utCd > 0.05 ? ('Перезарядка: ' + utCd.toFixed(1) + 'с') : 'ГОТОВ · ПКМ / Shift');
     var btnUtil = byId('btn-act-util');
-    if (icoUtil) icoUtil.textContent = utIcon;
-    if (lblUtil) lblUtil.textContent = utName;
-    if (cdUtil) cdUtil.textContent = utCd > 0.05 ? ('Перезарядка: ' + utCd.toFixed(1) + 'с') : 'ГОТОВ · ПКМ / Shift';
-    if (btnUtil && btnUtil.classList) {
-      if (utCd > 0.05) btnUtil.classList.add('cooling');
+    var isCooling = utCd > 0.05;
+    if (btnUtil && btnUtil.classList && app.hudCache.utilCooling !== isCooling) {
+      app.hudCache.utilCooling = isCooling;
+      if (isCooling) btnUtil.classList.add('cooling');
       else btnUtil.classList.remove('cooling');
     }
 
-    var cdFire = byId('cd-act-fire');
-    if (cdFire) {
-      cdFire.textContent = p.overheatedSec > 0.05
-        ? ('ОХЛАЖДЕНИЕ ' + p.overheatedSec.toFixed(1) + 'с')
-        : (fireCd > 0.08 ? ('Заряд: ' + fireCd.toFixed(1) + 'с') : 'ГОТОВО · ЛКМ / Пробел');
-    }
+    setTextIfChanged('cd-act-fire', p.overheatedSec > 0.05
+      ? ('ОХЛАЖДЕНИЕ ' + p.overheatedSec.toFixed(1) + 'с')
+      : (fireCd > 0.08 ? ('Заряд: ' + fireCd.toFixed(1) + 'с') : 'ГОТОВО · ЛКМ / Пробел'));
 
-    var tUtilIco = byId('touch-util-ico');
-    var tUtilCd = byId('touch-util-cd');
-    if (tUtilIco) tUtilIco.textContent = utIcon;
-    if (tUtilCd) tUtilCd.textContent = utCd > 0.05 ? (utCd.toFixed(1) + 'с') : 'СПЕЦ';
+    setTextIfChanged('touch-util-ico', utIcon);
+    setTextIfChanged('touch-util-cd', utCd > 0.05 ? (utCd.toFixed(1) + 'с') : 'СПЕЦ');
   }
 
   function computeAutoUiScale(w, h) {
@@ -817,15 +859,34 @@
       var dpr = Math.min(2, global.devicePixelRatio || 1);
       hud.width = Math.floor(w * dpr);
       hud.height = Math.floor(h * dpr);
+      app.hud2dCtx = typeof hud.getContext === 'function' ? hud.getContext('2d') : null;
+      app.hud2dHadContent = true;
     }
+    app.insetsDirty = true;
     syncSafeCameraInsets();
   }
 
   function drawFloating3DHud(dt) {
-    var hud = byId('hud2d');
-    if (!hud || typeof hud.getContext !== 'function' || !app.stage3d || typeof app.stage3d.projectWorldToScreen !== 'function') return;
-    var ctx = hud.getContext('2d');
+    if (!app.stage3d || typeof app.stage3d.projectWorldToScreen !== 'function') return;
+    if (!app.hud2dCtx) {
+      var hud = byId('hud2d');
+      if (!hud || typeof hud.getContext !== 'function') return;
+      app.hud2dCtx = hud.getContext('2d');
+    }
+    var ctx = app.hud2dCtx;
     if (!ctx || typeof ctx.clearRect !== 'function' || typeof ctx.fillText !== 'function') return;
+
+    var bout = app.game ? app.game.getActiveBout() : null;
+    if (!bout && app.floatingPops.length === 0 && app.koSlowMoTimer <= 0) {
+      if (app.hud2dHadContent) {
+        var dpr0 = Math.min(2, global.devicePixelRatio || 1);
+        if (typeof ctx.setTransform === 'function') ctx.setTransform(dpr0, 0, 0, dpr0, 0, 0);
+        ctx.clearRect(0, 0, app.hudW, app.hudH);
+        app.hud2dHadContent = false;
+      }
+      return;
+    }
+    app.hud2dHadContent = true;
 
     var dpr = Math.min(2, global.devicePixelRatio || 1);
     if (typeof ctx.setTransform === 'function') ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -940,6 +1001,28 @@
     return a;
   }
 
+  function findNearestLiveFoe(bout, me) {
+    if (!bout || !me) return null;
+    var best = null;
+    var bestD = 999999;
+    var cands = [bout.botB];
+    var ex = bout.extraBots || [];
+    for (var i = 0; i < ex.length; i++) cands.push(ex[i]);
+    for (var j = 0; j < cands.length; j++) {
+      var foe = cands[j];
+      if (!foe || (foe.hp <= 0 && foe.fellOut)) continue;
+      var d = Math.hypot(foe.x - me.x, foe.z - me.z);
+      if (d < bestD) { bestD = d; best = foe; }
+    }
+    return best;
+  }
+
+  var manualCmdOut = {
+    throttle: 0, turn: 0, strafe: 0,
+    fireMelee: false, fireRanged: false, useUtility: false,
+    aimWorldX: 0, aimWorldZ: 5
+  };
+
   function readManualInput() {
     var keyX = (app.keys.KeyD || app.keys.ArrowRight || app.holds.right ? 1 : 0) -
                (app.keys.KeyA || app.keys.ArrowLeft  || app.holds.left  ? 1 : 0);
@@ -954,6 +1037,21 @@
     var turn = 0;
     var bout = app.game ? app.game.getActiveBout() : null;
     var me = bout && bout.botA;
+
+    // Умный автоприцел турели с упреждением на телефоне и при игре только с клавиатуры (а если двигаешь мышь — по курсору!)
+    var aimX = app.pointerAimWorld.x;
+    var aimZ = app.pointerAimWorld.z;
+    if (bout && me && app.mouseAimFreshSec <= 0 && !app.pointerAttack) {
+      var foe = findNearestLiveFoe(bout, me);
+      if (foe) {
+        aimX = foe.x + (foe.vx || 0) * 0.22;
+        aimZ = foe.z + (foe.vz || 0) * 0.22;
+      }
+    }
+    if (app.stage3d && typeof app.stage3d.setAimReticle === 'function') {
+      var showRet = Boolean(bout && !bout.isShowMatch && app.game.campaign.status === 'fighting' && app.game.campaign.controlMode === 'manual');
+      app.stage3d.setAimReticle(aimX, aimZ, showRet);
+    }
 
     if (me && mag > 0.12) {
       // Умное экранное управление относительно 3D-камеры: куда нажал (на стике или WASD), туда робот и едет!
@@ -994,19 +1092,18 @@
       app.holds.utility || app.pointerUtilityPulse > 0
     );
 
-    return {
-      throttle: throttle,
-      turn: turn,
-      strafe: (app.keys.KeyQ ? -1 : 0),
-      fireMelee: atk,
-      fireRanged: atk,
-      useUtility: useUtil,
-      aimWorldX: app.pointerAimWorld.x,
-      aimWorldZ: app.pointerAimWorld.z
-    };
+    manualCmdOut.throttle = throttle;
+    manualCmdOut.turn = turn;
+    manualCmdOut.strafe = app.keys.KeyQ ? -1 : 0;
+    manualCmdOut.fireMelee = atk;
+    manualCmdOut.fireRanged = atk;
+    manualCmdOut.useUtility = useUtil;
+    manualCmdOut.aimWorldX = aimX;
+    manualCmdOut.aimWorldZ = aimZ;
+    return manualCmdOut;
   }
 
-  // ==================== ГЛАВНЫЙ ЦИКЛ КАДРОВ (С ЗАЩИТОЙ Number.isFinite И СЛОУ-МО НОКАУТА) ====================
+  // ==================== ГЛАВНЫЙ ЦИКЛ КАДРОВ (С ЗАЩИТОЙ Number.isFinite, СНОМ В ФОНЕ И СЛОУ-МО НОКАУТА) ====================
   function frame(now) {
     global.requestAnimationFrame(frame);
     if (!Number.isFinite(now)) return;
@@ -1015,11 +1112,21 @@
     app.lastFrameMs = now;
 
     if (!app.game) return;
-    if (app.pointerUtilityPulse > 0) {
-      app.pointerUtilityPulse = Math.max(0, app.pointerUtilityPulse - dt);
-    }
+    // Экономия 100% GPU/CPU/батареи при свёрнутой вкладке!
+    if (app.tabHidden || app.visibilityMuted) return;
+
+    if (app.pointerUtilityPulse > 0) app.pointerUtilityPulse = Math.max(0, app.pointerUtilityPulse - dt);
+    if (app.mouseAimFreshSec > 0) app.mouseAimFreshSec = Math.max(0, app.mouseAimFreshSec - dt);
 
     syncSafeCameraInsets();
+
+    // Если включена пауза в бою — физика стоит, но 3D-камеру можно свободно крутить вокруг роботов!
+    if (app.paused && app.game.campaign.status === 'fighting') {
+      updateCombatHud(app.game.getActiveBout());
+      if (app.stage3d) app.stage3d.renderFrame(app.game, 0.001);
+      drawFloating3DHud(0);
+      return;
+    }
 
     // Если только что случился нокаут — 1 секунду крутим драматичное 3D слоу-мо (разлёт искр / падение в лаву)!
     if (app.koSlowMoTimer > 0) {
@@ -1033,7 +1140,7 @@
     }
 
     var prevStatus = app.game.campaign.status;
-    var steps = (prevStatus === 'fighting' && app.simSpeed === 2) ? 2 : 1;
+    var steps = prevStatus === 'fighting' ? app.simSpeed : 1;
 
     for (var s = 0; s < steps; s++) {
       var res = app.game.step(dt, readManualInput());
@@ -1108,6 +1215,67 @@
     }
   }
 
+  function randomizeAllParts() {
+    if (!app.game || !global.BGParts) return;
+    ensureAudio();
+    var slots = global.BGParts.SLOTS_ORDER || ['chassis', 'melee', 'ranged', 'armor', 'utility', 'sensor'];
+    for (var i = 0; i < slots.length; i++) {
+      var sl = slots[i];
+      var keys = Object.keys(global.BGParts.PARTS[sl] || {});
+      if (keys.length > 0) {
+        var r = app.uiRng ? app.uiRng.next() : 0.4;
+        app.game.setPart(sl, keys[Math.floor(r * keys.length) % keys.length]);
+      }
+    }
+    var pr = app.uiRng ? app.uiRng.next() : 0.3;
+    app.game.campaign.paint = PAINT_PALETTE[Math.floor(pr * PAINT_PALETTE.length) % PAINT_PALETTE.length].hex;
+    app.game.campaign.activeBlueprint = 'custom';
+    playSfx(app.game.campaign.loadout.melee || 'hammer');
+    renderPartsDrawer();
+    renderReadyBotsStrip();
+    returnToLobby(false);
+    if (app.stage3d && typeof app.stage3d.triggerDemoAttack === 'function') app.stage3d.triggerDemoAttack();
+    setHidden('drawer-parts', false);
+    saveProgress();
+    showToast('🎲 Собрана случайная комбинация из 6 боевых модулей!');
+  }
+
+  function tidyRopeBoard() {
+    if (!app.game || !app.game.campaign.ropeBoard || !global.BGBrain) return;
+    var nodes = app.game.campaign.ropeBoard.nodes || [];
+    var tpls = global.BGBrain.CARD_TEMPLATES;
+    var sY = 24, gY = 34, aY = 24;
+    for (var i = 0; i < nodes.length; i++) {
+      var nd = nodes[i];
+      var tpl = tpls[nd.type];
+      if (!tpl) continue;
+      if (tpl.kind === 'sensor') {
+        nd.x = 28; nd.y = Math.min(290, sY); sY += 64;
+      } else if (tpl.kind === 'gate') {
+        nd.x = 268; nd.y = Math.min(290, gY); gY += 68;
+      } else {
+        nd.x = 504; nd.y = Math.min(290, aY); aY += 64;
+      }
+    }
+    saveProgress();
+    showToast('✨ Таблички аккуратно разложены по колонкам!');
+  }
+
+  function applyQualityButtonLabel() {
+    var btn = byId('btn-quality');
+    if (!btn) return;
+    var labels = { auto: '⚡ Авто', perf: '⚡ 60 FPS', high: '⚡ Макс 3D' };
+    btn.textContent = labels[app.qualityMode] || '⚡ Авто';
+  }
+
+  function togglePauseFight() {
+    if (!app.game || app.game.campaign.status !== 'fighting') return;
+    app.paused = !app.paused;
+    var btn = byId('btn-pause');
+    if (btn) btn.textContent = app.paused ? '▶' : '⏸';
+    showToast(app.paused ? '⏸ Пауза — можешь крутить 3D-камеру вокруг арены!' : '▶ Бой продолжается!');
+  }
+
   // ==================== ЕДИНОЕ ДЕЛЕГИРОВАНИЕ СОБЫТИЙ ====================
   function bindEvents() {
     var canvas = byId('scene3d');
@@ -1116,14 +1284,28 @@
     global.addEventListener('orientationchange', function () {
       setTimeout(resizeCanvases, 80);
     });
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', function () {
+        app.tabHidden = Boolean(document.hidden);
+        app.lastFrameMs = NaN;
+      });
+    }
 
     global.addEventListener('keydown', function (e) {
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
       app.keys[e.code] = true;
+      var modalRes = byId('modal-result');
+      if (modalRes && !modalRes.hasAttribute('hidden') && (e.code === 'Enter' || e.code === 'Space')) {
+        e.preventDefault();
+        beginPlayerFight(null, null, false);
+        return;
+      }
       if (e.code === 'Space') e.preventDefault();
       if (e.code === 'Digit1') setControlMode('manual');
       else if (e.code === 'Digit2') setControlMode('neural');
       else if (e.code === 'Digit3') setControlMode('ropes');
+      else if (e.code === 'KeyP') togglePauseFight();
+      else if (e.code === 'KeyG' && byId('btn-quality')) byId('btn-quality').click();
       else if (e.code === 'KeyC' && app.stage3d) {
         var m = app.stage3d.cycleCameraMode();
         var names = { broadcast: 'Арена', chase: 'Сзади', top: 'Сверху' };
@@ -1156,6 +1338,9 @@
       });
       canvas.addEventListener('pointermove', function (e) {
         if (!app.stage3d) return;
+        if (!e.pointerType || e.pointerType === 'mouse') {
+          app.mouseAimFreshSec = 2.8;
+        }
         var pt = app.stage3d.screenToArenaGround(e.clientX, e.clientY);
         if (pt) app.pointerAimWorld = pt;
       });
@@ -1166,6 +1351,7 @@
             return;
           }
           app.pointerAttack = true;
+          app.mouseAimFreshSec = 2.8;
           var pt = app.stage3d ? app.stage3d.screenToArenaGround(e.clientX, e.clientY) : null;
           if (pt) app.pointerAimWorld = pt;
         }
@@ -1344,10 +1530,47 @@
         return;
       }
 
-      // 8. Старт турнирного боя прямо из карты 5 Лиг
+      // 8. Старт турнирного боя прямо из карты 5 Лиг или Конструктора
       var ladderBtn = t.closest('[data-start-ladder]');
       if (ladderBtn) {
         beginPlayerFight(null, null, false);
+        return;
+      }
+
+      // 8б. Сохранение и загрузка 3 пользовательских слотов сборок в Конструкторе
+      var saveSlotBtn = t.closest('[data-save-slot]');
+      if (saveSlotBtn) {
+        var si = Number(saveSlotBtn.getAttribute('data-save-slot')) || 0;
+        app.customSlots[si] = {
+          loadout: Object.assign({}, app.game.campaign.loadout),
+          paint: app.game.campaign.paint,
+          botName: app.game.campaign.botName
+        };
+        playSfx('repair');
+        saveProgress();
+        showToast('💾 Твоя сборка сохранена в Слот ' + (si + 1) + '!');
+        return;
+      }
+
+      var loadSlotBtn = t.closest('[data-load-slot]');
+      if (loadSlotBtn) {
+        var li = Number(loadSlotBtn.getAttribute('data-load-slot')) || 0;
+        var saved = app.customSlots[li];
+        if (!saved || !saved.loadout) {
+          showToast('Слот ' + (li + 1) + ' пока пуст — нажми «📥 Сохр. ' + (li + 1) + '»!');
+          return;
+        }
+        app.game.campaign.loadout = global.BGParts.normalizeLoadout(saved.loadout);
+        if (saved.paint) app.game.campaign.paint = saved.paint;
+        if (saved.botName) app.game.campaign.botName = saved.botName;
+        app.game.campaign.activeBlueprint = 'custom';
+        playSfx(app.game.campaign.loadout.melee || 'hammer');
+        renderPartsDrawer();
+        renderReadyBotsStrip();
+        returnToLobby(false);
+        setHidden('drawer-parts', false);
+        saveProgress();
+        showToast('✅ Загружена сборка из Слота ' + (li + 1) + ' (' + app.game.campaign.botName + ')!');
         return;
       }
 
@@ -1397,6 +1620,26 @@
     byId('btn-rematch-rumble').addEventListener('click', function () {
       beginPlayerFight(null, null, true);
     });
+
+    var btnRematchSame = byId('btn-rematch-same');
+    if (btnRematchSame) {
+      btnRematchSame.addEventListener('click', function () {
+        var lf = app.lastFightSpec || {};
+        if (!lf.isRumble4 && !lf.duelBotId && !lf.dnaStr && Number.isFinite(lf.rosterIdxBefore)) {
+          app.game.campaign.rosterIndex = lf.rosterIdxBefore;
+        }
+        beginPlayerFight(lf.duelBotId, lf.dnaStr, lf.isRumble4);
+      });
+    }
+
+    var btnResParts = byId('btn-result-parts');
+    if (btnResParts) {
+      btnResParts.addEventListener('click', function () {
+        returnToLobby(false);
+        renderPartsDrawer();
+        setHidden('drawer-parts', false);
+      });
+    }
 
     byId('btn-next-fight').addEventListener('click', function () {
       beginPlayerFight(null, null, false);
@@ -1451,6 +1694,36 @@
     var btnRnd = byId('btn-random-bot');
     if (btnRnd) btnRnd.addEventListener('click', pickRandomReadyBot);
 
+    var btnRndLoad = byId('btn-random-loadout');
+    if (btnRndLoad) btnRndLoad.addEventListener('click', randomizeAllParts);
+
+    var btnTidy = byId('btn-tidy-ropes');
+    if (btnTidy) btnTidy.addEventListener('click', tidyRopeBoard);
+
+    var btnPause = byId('btn-pause');
+    if (btnPause) btnPause.addEventListener('click', togglePauseFight);
+
+    var btnQual = byId('btn-quality');
+    if (btnQual) {
+      btnQual.addEventListener('click', function () {
+        if (app.stage3d && typeof app.stage3d.cycleQualityMode === 'function') {
+          app.qualityMode = app.stage3d.cycleQualityMode();
+        } else {
+          var order = ['auto', 'perf', 'high'];
+          app.qualityMode = order[(order.indexOf(app.qualityMode) + 1) % order.length];
+        }
+        applyQualityButtonLabel();
+        saveProgress();
+        var fpsStr = (app.stage3d && typeof app.stage3d.getFps === 'function') ? (' · ~' + app.stage3d.getFps() + ' FPS') : '';
+        var descMap = {
+          auto: '⚡ Авто-оптимизация 3D включена' + fpsStr,
+          perf: '⚡ Режим 60 FPS и экономии батареи включён' + fpsStr,
+          high: '⚡ Максимальное 3D PBR качество включено' + fpsStr
+        };
+        showToast(descMap[app.qualityMode] || '⚡ Оптимизация обновлена');
+      });
+    }
+
     byId('btn-toggle-dock').addEventListener('click', function () {
       app.dockCollapsed = !app.dockCollapsed;
       var dock = byId('lobby-dock');
@@ -1460,6 +1733,7 @@
       }
       setHidden('dock-body', app.dockCollapsed);
       byId('btn-toggle-dock').textContent = app.dockCollapsed ? '▴ Развернуть ботов' : '▾ Свернуть';
+      app.insetsDirty = true;
       syncSafeCameraInsets();
     });
 
@@ -1471,7 +1745,7 @@
     });
 
     byId('btn-speed').addEventListener('click', function () {
-      app.simSpeed = app.simSpeed === 1 ? 2 : 1;
+      app.simSpeed = app.simSpeed === 1 ? 2 : (app.simSpeed === 2 ? 4 : 1);
       byId('btn-speed').textContent = '⏩ ' + app.simSpeed + '×';
     });
 
@@ -1585,7 +1859,11 @@
     var canvas = byId('scene3d');
     if (global.BGStage3D && typeof global.BGStage3D.createBattleStage3D === 'function') {
       app.stage3d = global.BGStage3D.createBattleStage3D(canvas);
+      if (app.stage3d && typeof app.stage3d.setQualityMode === 'function') {
+        app.stage3d.setQualityMode(app.qualityMode);
+      }
     }
+    applyQualityButtonLabel();
     resizeCanvases();
 
     if (global.BGRopeUI) {

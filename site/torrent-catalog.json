@@ -7,7 +7,7 @@
     "storefront": 20,
     "collection": 216,
     "files": 2185,
-    "totalBytes": 54277872,
+    "totalBytes": 54303238,
     "chunks": 406,
     "blockedFiles": 5
   },
@@ -82,8 +82,8 @@
       "play": "bot-gladiators/index.html",
       "cover": "bot-gladiators/cover.svg",
       "dir": "bot-gladiators",
-      "infoHash": "dc3489c3313a8fc5ecef2e30b884fe012a21128c895d96f028567fa51e6411a8",
-      "totalSize": 949390,
+      "infoHash": "a28b076c8bd1c8aa0018ff45d074148446a719480767eac8b1240362fde78201",
+      "totalSize": 974756,
       "chunkSize": 262144,
       "chunkCount": 4,
       "fileCount": 16,
@@ -100,8 +100,8 @@
         },
         {
           "path": "index.html",
-          "size": 20844,
-          "sha256": "7621f119afc522235eed0f0edae1916cb9e5c92b31278bc3cf5e1b733aa059f5"
+          "size": 23512,
+          "sha256": "4fbf545f2ec6668be69e6375bed2f558330d33850cc7009af64e2c5507e22177"
         },
         {
           "path": "package.json",
@@ -120,8 +120,8 @@
         },
         {
           "path": "src/brain.js",
-          "size": 32079,
-          "sha256": "3991dac25e14de139fd3f8e25b6c46a5223f88b9241589cc8a1d1d4d403cf766"
+          "size": 32418,
+          "sha256": "680d0f844a276693284bbe89d8d6081a445b7fef584cefaf5e0ba705df6632fe"
         },
         {
           "path": "src/i18n.js",
@@ -130,8 +130,8 @@
         },
         {
           "path": "src/main.js",
-          "size": 66345,
-          "sha256": "3456f6966a251dd6a4e3ef1dc2e0132be33ade0f6393ec4c89c6d937e1261f0a"
+          "size": 78086,
+          "sha256": "ee5d1338962b5bbaf96de1fd38591c193184bf80aa91b1dc2c2f1a1d5ede384d"
         },
         {
           "path": "src/parts.js",
@@ -155,18 +155,18 @@
         },
         {
           "path": "src/stage3d-entry.mjs",
-          "size": 72761,
-          "sha256": "0e21df708dc88f173548d0dd27a7f98100fc295537239251af4290f8c07a15a1"
+          "size": 79558,
+          "sha256": "2cd94935f0852ab5cd6eb5d9f87dee27f172acfc2d4e98276f096a6beae04ab7"
         },
         {
           "path": "src/stage3d.bundle.js",
-          "size": 584211,
-          "sha256": "ea65d76a33999eb554a2fb4085c8be6f50e9a02a78c6536b4cf0e9589650d3b9"
+          "size": 587571,
+          "sha256": "5730fd459a7e0557642982319f5b7dd52a2e567c58edf6425dfac8abe4610771"
         },
         {
           "path": "style.css",
-          "size": 23147,
-          "sha256": "b673e22e63daf681f0da33d985e5cb1d99491f117e05b11fd501f6fe5d35d715"
+          "size": 23608,
+          "sha256": "debf560d50c8da5d6b96707db87c22e08031e7e52aac03c0a78394a39c46090a"
         }
       ],
       "blocked": [],
