@@ -133,12 +133,12 @@ function buildRobot3D(loadout, paintHex = '#0ea5e9', isBoss = false) {
   const body = new THREE.Group();
   root.add(body);
 
-  const addMesh = (parent, geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => {
+  const addMesh = (parent, geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, castSh = true) => {
     const m = new THREE.Mesh(geo, mat);
     m.position.set(x, y, z);
     if (rx || ry || rz) m.rotation.set(rx, ry, rz);
-    m.castShadow = true;
-    m.receiveShadow = true;
+    m.castShadow = castSh;
+    m.receiveShadow = castSh;
     parent.add(m);
     return m;
   };
@@ -168,20 +168,21 @@ function buildRobot3D(loadout, paintHex = '#0ea5e9', isBoss = false) {
       steer.add(wg);
       addMesh(wg, new THREE.CylinderGeometry(0.42, 0.42, 0.34, 18), rubberMat, 0, 0, 0, 0, 0, Math.PI / 2);
       addMesh(wg, new THREE.CylinderGeometry(0.25, 0.25, 0.36, 12), chromeMat, 0, 0, 0, 0, 0, Math.PI / 2);
-      // Яркая спица диска + 8 грунтозацепов, чтобы вращение колёс было чётко видно издалека!
-      addMesh(wg, new THREE.BoxGeometry(0.38, 0.44, 0.08), hazardMat, 0, 0, 0);
+      // Яркая спица диска + 8 грунтозацепов (мелкие детали без лишнего прохода shadowMap!)
+      addMesh(wg, new THREE.BoxGeometry(0.38, 0.44, 0.08), hazardMat, 0, 0, 0, 0, 0, 0, false);
       for (let t = 0; t < 8; t++) {
         const a = (t / 8) * Math.PI * 2;
-        addMesh(wg, new THREE.BoxGeometry(0.36, 0.07, 0.11), chromeMat, 0, Math.cos(a) * 0.42, Math.sin(a) * 0.42, a, 0, 0);
+        addMesh(wg, new THREE.BoxGeometry(0.36, 0.07, 0.11), chromeMat, 0, Math.cos(a) * 0.42, Math.sin(a) * 0.42, a, 0, 0, false);
       }
       wheels.push(wg);
       // Пружина подвески
-      addMesh(body, new THREE.CylinderGeometry(0.06, 0.06, 0.38, 8), hazardMat, wx * 0.78, 0.56, wz, 0, 0, wx > 0 ? 0.35 : -0.35);
+      addMesh(body, new THREE.CylinderGeometry(0.06, 0.06, 0.38, 8), hazardMat, wx * 0.78, 0.56, wz, 0, 0, wx > 0 ? 0.35 : -0.35, false);
     }
   } else if (loadout.chassis === 'tracks') {
     // Тяжёлый танковый корпус + 2 гусеничные ленты с бегущими 3D-траками и зубчатыми катками!
     addMesh(body, new THREE.BoxGeometry(1.48, 0.54, 2.04), mainMat, 0, 0.52, 0);
     addMesh(body, new THREE.BoxGeometry(1.24, 0.28, 1.46), darkSteel, 0, 0.86, -0.08);
+    const sharedPadGeo = new THREE.BoxGeometry(0.40, 0.07, 0.18);
     for (const side of [-0.90, 0.90]) {
       addMesh(body, new THREE.BoxGeometry(0.32, 0.42, 1.92), rubberMat, side, 0.33, 0);
       addMesh(body, new THREE.BoxGeometry(0.42, 0.16, 2.14), mainMat, side, 0.60, 0);
@@ -190,19 +191,21 @@ function buildRobot3D(loadout, paintHex = '#0ea5e9', isBoss = false) {
         const wPivot = new THREE.Group();
         wPivot.position.set(side, 0.27, k * 0.44);
         body.add(wPivot);
-        addMesh(wPivot, new THREE.CylinderGeometry(0.23, 0.23, 0.38, 12), darkSteel, 0, 0, 0, 0, 0, Math.PI / 2);
-        addMesh(wPivot, new THREE.BoxGeometry(0.40, 0.36, 0.07), hazardMat, 0, 0, 0);
-        addMesh(wPivot, new THREE.BoxGeometry(0.40, 0.07, 0.36), chromeMat, 0, 0, 0);
+        addMesh(wPivot, new THREE.CylinderGeometry(0.23, 0.23, 0.38, 12), darkSteel, 0, 0, 0, 0, 0, Math.PI / 2, false);
+        addMesh(wPivot, new THREE.BoxGeometry(0.40, 0.36, 0.07), hazardMat, 0, 0, 0, 0, 0, 0, false);
+        addMesh(wPivot, new THREE.BoxGeometry(0.40, 0.07, 0.36), chromeMat, 0, 0, 0, 0, 0, 0, false);
         wheels.push(wPivot);
       }
-      // 14 подвижных стальных траков гусеницы, бегущих по конвейеру вокруг катков!
+      // 14 подвижных стальных траков гусеницы (общая геометрия, без лишних теней!)
       const padArr = side < 0 ? trackPadsL : trackPadsR;
       for (let p = 0; p < 14; p++) {
         const pad = addMesh(
           body,
-          new THREE.BoxGeometry(0.40, 0.07, 0.18),
+          sharedPadGeo,
           p % 2 === 0 ? chromeMat : hazardMat,
-          side, 0.54, 0
+          side, 0.54, 0,
+          0, 0, 0,
+          false
         );
         padArr.push({ mesh: pad, baseU: p / 14, side });
       }
@@ -504,6 +507,25 @@ function buildRobot3D(loadout, paintHex = '#0ea5e9', isBoss = false) {
   };
 }
 
+function disposeHierarchy(rootObj) {
+  if (!rootObj) return;
+  const disposedGeos = new Set();
+  const disposedMats = new Set();
+  rootObj.traverse((node) => {
+    if (node.geometry && !node.geometry.userData?.shared && !disposedGeos.has(node.geometry)) {
+      disposedGeos.add(node.geometry);
+      node.geometry.dispose();
+    }
+    const mats = Array.isArray(node.material) ? node.material : (node.material ? [node.material] : []);
+    for (const mat of mats) {
+      if (mat && !mat.userData?.shared && !disposedMats.has(mat)) {
+        disposedMats.add(mat);
+        mat.dispose();
+      }
+    }
+  });
+}
+
 export function createBattleStage3D(canvas) {
   if (
     !canvas ||
@@ -515,13 +537,14 @@ export function createBattleStage3D(canvas) {
   }
 
   let renderer = null;
+  const isSmallScreen = (window.innerWidth || 960) <= 820 || (window.innerHeight || 540) <= 540;
   try {
     if (typeof window === 'undefined' || typeof window.WebGL2RenderingContext === 'undefined') {
       return createHeadlessStage(canvas);
     }
     renderer = new THREE.WebGLRenderer({
       canvas,
-      antialias: (window.devicePixelRatio || 1) < 2,
+      antialias: !isSmallScreen && (window.devicePixelRatio || 1) < 2,
       powerPreference: 'high-performance',
       alpha: false
     });
@@ -529,22 +552,30 @@ export function createBattleStage3D(canvas) {
     return createHeadlessStage(canvas);
   }
 
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
-  renderer.setPixelRatio(dpr);
+  const nativeDpr = Math.min(2, window.devicePixelRatio || 1);
+  let qualityMode = 'auto'; // 'auto' | 'perf' | 'high'
+  let activeTier = isSmallScreen ? 'med' : 'high'; // 'low' | 'med' | 'high'
+  let fpsEma = 60;
+  let governorCooldown = 1.5;
+
+  renderer.setPixelRatio(isSmallScreen ? Math.min(1.5, nativeDpr) : nativeDpr);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.12;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#070d19');
   scene.fog = new THREE.FogExp2('#070d19', 0.014);
 
-  // Реалистичные студийные блики на броне через PMREM
+  // Реалистичные студийные блики на броне через PMREM (с немедленной очисткой временных буферов!)
   try {
     const pmrem = new THREE.PMREMGenerator(renderer);
-    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    const roomEnv = new RoomEnvironment();
+    scene.environment = pmrem.fromScene(roomEnv, 0.04).texture;
+    roomEnv.dispose();
+    pmrem.dispose();
   } catch (e) { void e; }
 
   const camera = new THREE.PerspectiveCamera(44, 16 / 9, 0.2, 220);
@@ -558,7 +589,8 @@ export function createBattleStage3D(canvas) {
   const keyLight = new THREE.DirectionalLight(0xfffbeb, 2.8);
   keyLight.position.set(14, 24, -14);
   keyLight.castShadow = true;
-  keyLight.shadow.mapSize.set(2048, 2048);
+  const shadowRes = isSmallScreen ? 1024 : 1536;
+  keyLight.shadow.mapSize.set(shadowRes, shadowRes);
   keyLight.shadow.camera.left = -18;
   keyLight.shadow.camera.right = 18;
   keyLight.shadow.camera.top = 18;
@@ -571,6 +603,28 @@ export function createBattleStage3D(canvas) {
   const lavaGlow = new THREE.PointLight(0xf97316, 4.2, 42);
   lavaGlow.position.set(0, -2.2, 0);
   scene.add(lavaGlow);
+
+  function applyQualityTier(tier) {
+    if (tier === activeTier) return;
+    activeTier = tier;
+    if (tier === 'low') {
+      renderer.setPixelRatio(Math.min(1.0, nativeDpr));
+      renderer.shadowMap.enabled = false;
+      keyLight.castShadow = false;
+      lavaGlow.visible = false;
+    } else if (tier === 'med') {
+      renderer.setPixelRatio(Math.min(1.35, nativeDpr));
+      renderer.shadowMap.enabled = true;
+      keyLight.castShadow = true;
+      lavaGlow.visible = true;
+    } else {
+      renderer.setPixelRatio(nativeDpr);
+      renderer.shadowMap.enabled = true;
+      keyLight.castShadow = true;
+      lavaGlow.visible = true;
+    }
+    renderer.setSize(camState.viewW, camState.viewH, false);
+  }
 
   // ==================== 3D КОЛИЗЕЙ И КИПЯЩАЯ ЛАВА ====================
   const arenaGroup = new THREE.Group();
@@ -592,6 +646,7 @@ export function createBattleStage3D(canvas) {
 
   // Внешние трибуны и 8 прожекторных башен Колизея
   const towerSteel = new THREE.MeshStandardMaterial({ color: '#0f172a', metalness: 0.72, roughness: 0.42 });
+  towerSteel.userData.shared = true;
   const lampEmissive = new THREE.MeshBasicMaterial({ color: '#fef08a' });
   const stadiumWall = new THREE.Mesh(new THREE.CylinderGeometry(28, 24, 9, 16, 1, true), new THREE.MeshStandardMaterial({
     color: '#0f172a', metalness: 0.5, roughness: 0.7, side: THREE.BackSide
@@ -646,7 +701,9 @@ export function createBattleStage3D(canvas) {
     currentArenaKey = key;
 
     while (arenaGroup.children.length > 0) {
-      arenaGroup.remove(arenaGroup.children[0]);
+      const ch = arenaGroup.children[0];
+      arenaGroup.remove(ch);
+      disposeHierarchy(ch);
     }
     sawMeshes.length = 0;
     empSpire = null;
@@ -721,7 +778,7 @@ export function createBattleStage3D(canvas) {
     }
   }
 
-  // ==================== 3D БОЙЦЫ, СНАРЯДЫ, ЛУЧИ И РАЗЛЕТАЮЩИЕСЯ ОСКОЛКИ ====================
+  // ==================== 3D БОЙЦЫ, ПУЛ ОБЪЕКТОВ СПЕЦЭФФЕКТОВ (0 АЛЛОКАЦИЙ В БОЮ!) И 3D-ПРИЦЕЛ ====================
   let botRigA = null;
   let botRigB = null;
   const extraRigs = [null, null];
@@ -729,26 +786,71 @@ export function createBattleStage3D(canvas) {
   const fxGroup = new THREE.Group();
   scene.add(fxGroup);
 
+  // Светящийся 3D-прицел на полу арены для ручного управления на ПК и телефоне!
+  const aimReticle = new THREE.Group();
+  aimReticle.visible = false;
+  const aimOuterMat = new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false });
+  const aimOuter = new THREE.Mesh(new THREE.RingGeometry(0.54, 0.68, 24), aimOuterMat);
+  aimOuter.rotation.x = -Math.PI / 2;
+  aimReticle.add(aimOuter);
+  const aimDot = new THREE.Mesh(new THREE.RingGeometry(0.08, 0.19, 16), new THREE.MeshBasicMaterial({ color: '#fde047', side: THREE.DoubleSide, depthWrite: false }));
+  aimDot.rotation.x = -Math.PI / 2;
+  aimReticle.add(aimDot);
+  aimReticle.position.y = 0.08;
+  scene.add(aimReticle);
+
   const projPool = [];
   const minePool = [];
-  const debrisList = []; // 3D искры и куски отбитой брони с гравитацией!
-  const beamList = [];   // 3D лучи рельсотрона / ЭМИ / трос гарпуна
-  const ringList = [];   // 3D ударные волны
+  const sparkPool = [];
+  const chunkPool = [];
+  const ringPool = [];
+  const beamPool = [];
+  const debrisList = []; // Активные искры/осколки из пула
+  const beamList = [];   // Активные 3D-лучи из пула
+  const ringList = [];   // Активные ударные волны из пула
 
   const sparkGeo = new THREE.BoxGeometry(0.14, 0.14, 0.14);
   const armorChunkGeo = new THREE.BoxGeometry(0.42, 0.12, 0.34);
+  const ringSharedGeo = new THREE.RingGeometry(0.35, 0.62, 24);
+  const beamUnitGeo = new THREE.CylinderGeometry(0.11, 0.11, 1.0, 8);
+  beamUnitGeo.rotateX(Math.PI / 2);
+  const projSharedGeo = new THREE.SphereGeometry(0.22, 10, 10);
+  const mineSharedGeo = new THREE.CylinderGeometry(0.36, 0.42, 0.16, 12);
+  const mineSharedMat = new THREE.MeshStandardMaterial({ color: '#dc2626', emissive: '#ef4444', emissiveIntensity: 1.4 });
+  const sparkMatCache = new Map();
   const rng = createPrng(20261129);
 
+  function getSparkMat(colorHex) {
+    let mat = sparkMatCache.get(colorHex);
+    if (!mat) {
+      mat = new THREE.MeshBasicMaterial({ color: colorHex });
+      sparkMatCache.set(colorHex, mat);
+    }
+    return mat;
+  }
+
+  function acquireDebrisMesh(isChunk, mat) {
+    const pool = isChunk ? chunkPool : sparkPool;
+    const m = pool.length > 0 ? pool.pop() : new THREE.Mesh(isChunk ? armorChunkGeo : sparkGeo, mat);
+    m.material = mat;
+    m.visible = true;
+    if (!m.parent) fxGroup.add(m);
+    return m;
+  }
+
   function spawnSparks3D(x, y, z, colorHex = '#fde047', count = 14, isArmorBreak = false) {
-    const mat = new THREE.MeshBasicMaterial({ color: colorHex });
-    for (let i = 0; i < count; i++) {
-      const m = new THREE.Mesh(isArmorBreak && i < 4 ? armorChunkGeo : sparkGeo, mat);
+    const cap = activeTier === 'low' ? Math.max(3, Math.ceil(count * 0.45)) : (activeTier === 'med' ? Math.ceil(count * 0.75) : count);
+    if (debrisList.length > 110) return;
+    const mat = getSparkMat(colorHex);
+    for (let i = 0; i < cap; i++) {
+      const isChunk = isArmorBreak && i < 4;
+      const m = acquireDebrisMesh(isChunk, mat);
       m.position.set(x, y, z);
       const ang = rng() * Math.PI * 2;
       const spd = (isArmorBreak ? 4.5 : 3.2) + rng() * 7.5;
-      fxGroup.add(m);
       debrisList.push({
         mesh: m,
+        isChunk,
         vx: Math.cos(ang) * spd,
         vy: 3.0 + rng() * 6.5,
         vz: Math.sin(ang) * spd,
@@ -760,26 +862,47 @@ export function createBattleStage3D(canvas) {
   }
 
   function spawnShockwave3D(x, z, colorHex = '#38bdf8', maxScale = 4.2) {
-    const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.85, side: THREE.DoubleSide });
-    const mesh = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.62, 28), mat);
-    mesh.rotation.x = -Math.PI / 2;
-    mesh.position.set(x, 0.14, z);
-    fxGroup.add(mesh);
-    ringList.push({ mesh, mat, scale: 1, maxScale, ttl: 0.36, maxTtl: 0.36 });
+    if (ringList.length > 18) return;
+    let entry = ringPool.pop();
+    if (!entry) {
+      const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false });
+      const mesh = new THREE.Mesh(ringSharedGeo, mat);
+      mesh.rotation.x = -Math.PI / 2;
+      fxGroup.add(mesh);
+      entry = { mesh, mat, scale: 1, maxScale, ttl: 0.36, maxTtl: 0.36 };
+    }
+    entry.mat.color.set(colorHex);
+    entry.mat.opacity = 0.85;
+    entry.mesh.scale.setScalar(1);
+    entry.mesh.position.set(x, 0.14, z);
+    entry.mesh.visible = true;
+    entry.maxScale = maxScale;
+    entry.ttl = 0.36;
+    entry.maxTtl = 0.36;
+    ringList.push(entry);
   }
 
   function spawnBeam3D(x1, z1, x2, z2, colorHex = '#38bdf8', ttl = 0.22) {
+    if (beamList.length > 18) return;
     const dx = x2 - x1;
     const dz = z2 - z1;
     const len = Math.max(0.2, Math.hypot(dx, dz));
-    const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.95 });
-    const geo = new THREE.CylinderGeometry(0.11, 0.11, len, 10);
-    geo.rotateX(Math.PI / 2);
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.set((x1 + x2) * 0.5, 0.88, (z1 + z2) * 0.5);
-    mesh.lookAt(x2, 0.88, z2);
-    fxGroup.add(mesh);
-    beamList.push({ mesh, mat, ttl, maxTtl: ttl });
+    let entry = beamPool.pop();
+    if (!entry) {
+      const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.95 });
+      const mesh = new THREE.Mesh(beamUnitGeo, mat);
+      fxGroup.add(mesh);
+      entry = { mesh, mat, ttl, maxTtl: ttl };
+    }
+    entry.mat.color.set(colorHex);
+    entry.mat.opacity = 0.95;
+    entry.mesh.position.set((x1 + x2) * 0.5, 0.88, (z1 + z2) * 0.5);
+    entry.mesh.scale.set(1, 1, len);
+    entry.mesh.lookAt(x2, 0.88, z2);
+    entry.mesh.visible = true;
+    entry.ttl = ttl;
+    entry.maxTtl = ttl;
+    beamList.push(entry);
   }
 
   // Состояние камеры: автомасштаб под телефон/ПК, учёт свободной зоны экрана, щипок 2 пальцами и 3 ракурса
@@ -941,10 +1064,15 @@ export function createBattleStage3D(canvas) {
   }
 
   function updateFighterRig(rig, botState, targetState, dt, paintHex, isBoss) {
-    const sig = JSON.stringify({ loadout: botState.loadout, paintHex, isBoss });
+    const L = botState.loadout || {};
+    const sig = `${L.chassis}|${L.melee}|${L.ranged}|${L.armor}|${L.utility}|${L.sensor}|${paintHex}|${isBoss ? 1 : 0}`;
     if (!rig || rig.sig !== sig) {
-      if (rig) scene.remove(rig.root);
+      if (rig) {
+        scene.remove(rig.root);
+        disposeHierarchy(rig.root);
+      }
       rig = buildRobot3D(botState.loadout, paintHex, isBoss);
+      rig.sig = sig;
       rig.prevYaw = botState.yaw || 0;
       rig.prevHp = botState.hp !== undefined ? botState.hp : 100;
       scene.add(rig.root);
@@ -1286,7 +1414,7 @@ export function createBattleStage3D(canvas) {
     const projs = bout ? bout.projectiles : [];
     while (projPool.length < projs.length) {
       const m = new THREE.Mesh(
-        new THREE.SphereGeometry(0.24, 10, 10),
+        projSharedGeo,
         new THREE.MeshBasicMaterial({ color: '#38bdf8' })
       );
       fxGroup.add(m);
@@ -1304,10 +1432,7 @@ export function createBattleStage3D(canvas) {
 
     const mines = bout ? bout.mines : [];
     while (minePool.length < mines.length) {
-      const m = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.36, 0.42, 0.16, 14),
-        new THREE.MeshStandardMaterial({ color: '#dc2626', emissive: '#ef4444', emissiveIntensity: 1.4 })
-      );
+      const m = new THREE.Mesh(mineSharedGeo, mineSharedMat);
       fxGroup.add(m);
       minePool.push(m);
     }
@@ -1364,7 +1489,8 @@ export function createBattleStage3D(canvas) {
       const d = debrisList[i];
       d.ttl -= dt;
       if (d.ttl <= 0) {
-        fxGroup.remove(d.mesh);
+        d.mesh.visible = false;
+        (d.isChunk ? chunkPool : sparkPool).push(d.mesh);
         debrisList.splice(i, 1);
         continue;
       }
@@ -1384,7 +1510,8 @@ export function createBattleStage3D(canvas) {
       const r = ringList[i];
       r.ttl -= dt;
       if (r.ttl <= 0) {
-        fxGroup.remove(r.mesh);
+        r.mesh.visible = false;
+        ringPool.push(r);
         ringList.splice(i, 1);
         continue;
       }
@@ -1398,15 +1525,44 @@ export function createBattleStage3D(canvas) {
       const b = beamList[i];
       b.ttl -= dt;
       if (b.ttl <= 0) {
-        fxGroup.remove(b.mesh);
+        b.mesh.visible = false;
+        beamPool.push(b);
         beamList.splice(i, 1);
         continue;
       }
       b.mat.opacity = b.ttl / b.maxTtl;
     }
+    if (aimReticle.visible) {
+      aimReticle.rotation.y += dt * 3.0;
+    }
+  }
+
+  const tmpTargetPos = new THREE.Vector3();
+  const tmpTargetLook = new THREE.Vector3();
+  const raycaster = new THREE.Raycaster();
+  const ndcVec2 = new THREE.Vector2();
+  const aimGroundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.5);
+  const rayHitVec = new THREE.Vector3();
+
+  function stepAutoQualityGovernor(dt) {
+    if (dt > 0.001 && dt < 0.25) {
+      const instFps = 1 / dt;
+      fpsEma += (instFps - fpsEma) * 0.08;
+    }
+    if (qualityMode !== 'auto') return;
+    governorCooldown -= dt;
+    if (governorCooldown > 0) return;
+    if (fpsEma < 42 && activeTier !== 'low') {
+      applyQualityTier(activeTier === 'high' ? 'med' : 'low');
+      governorCooldown = 2.5;
+    } else if (fpsEma > 57 && activeTier === 'low' && !isSmallScreen) {
+      applyQualityTier('med');
+      governorCooldown = 3.5;
+    }
   }
 
   function renderFrame(game, dt) {
+    stepAutoQualityGovernor(dt);
     const bout = game.getActiveBout();
     const campaign = game.campaign;
 
@@ -1434,8 +1590,14 @@ export function createBattleStage3D(canvas) {
       // Умная ТВ-камера с автомасштабом под портретный телефон и широкий монитор ПК (держит всех живых бойцов в кадре!)
       let minX = bout.botA.x, maxX = bout.botA.x;
       let minZ = bout.botA.z, maxZ = bout.botA.z;
-      const trackBots = [bout.botB].concat(bout.extraBots || []);
-      for (const tb of trackBots) {
+      if (bout.botB && !(bout.botB.hp <= 0 && bout.botB.fellOut)) {
+        if (bout.botB.x < minX) minX = bout.botB.x;
+        if (bout.botB.x > maxX) maxX = bout.botB.x;
+        if (bout.botB.z < minZ) minZ = bout.botB.z;
+        if (bout.botB.z > maxZ) maxZ = bout.botB.z;
+      }
+      for (let ei = 0; ei < exList.length; ei++) {
+        const tb = exList[ei];
         if (!tb || (tb.hp <= 0 && tb.fellOut)) continue;
         if (tb.x < minX) minX = tb.x;
         if (tb.x > maxX) maxX = tb.x;
@@ -1447,24 +1609,21 @@ export function createBattleStage3D(canvas) {
       const sep = Math.hypot(maxX - minX, maxZ - minZ);
       const effZoom = camState.userDistMul * camState.aspectDistMul;
 
-      let targetPos;
-      let targetLook;
-
       if (camState.mode === 'chase' && !bout.isShowMatch) {
         const backDist = 6.8 * effZoom;
-        targetPos = new THREE.Vector3(
+        tmpTargetPos.set(
           bout.botA.x - Math.sin(bout.botA.yaw) * backDist,
           3.9,
           bout.botA.z - Math.cos(bout.botA.yaw) * backDist
         );
-        targetLook = new THREE.Vector3(
+        tmpTargetLook.set(
           bout.botA.x + Math.sin(bout.botA.yaw) * 5.0,
           1.0,
           bout.botA.z + Math.cos(bout.botA.yaw) * 5.0
         );
       } else if (camState.mode === 'top') {
-        targetPos = new THREE.Vector3(midX * 0.35, 22.5 * effZoom, midZ * 0.35 - 3.5);
-        targetLook = new THREE.Vector3(midX * 0.4, 0.5, midZ * 0.4);
+        tmpTargetPos.set(midX * 0.35, 22.5 * effZoom, midZ * 0.35 - 3.5);
+        tmpTargetLook.set(midX * 0.4, 0.5, midZ * 0.4);
       } else {
         if (bout.isShowMatch && !camState.dragging) {
           camState.userYawOffset += dt * 0.22;
@@ -1472,16 +1631,16 @@ export function createBattleStage3D(canvas) {
         const dist = Math.max(10.5, Math.min(22.0, 9.2 + sep * 0.74)) * effZoom;
         const h = Math.sin(camState.userPitch) * dist + 2.2;
         const rHoriz = Math.cos(camState.userPitch) * dist;
-        targetPos = new THREE.Vector3(
+        tmpTargetPos.set(
           midX * 0.6 + Math.sin(camState.userYawOffset) * rHoriz,
           h,
           midZ * 0.6 - Math.cos(camState.userYawOffset) * rHoriz
         );
-        targetLook = new THREE.Vector3(midX * 0.75, 0.85, midZ * 0.75);
+        tmpTargetLook.set(midX * 0.75, 0.85, midZ * 0.75);
       }
 
-      camState.curPos.lerp(targetPos, Math.min(1, dt * 6.5));
-      camState.curLook.lerp(targetLook, Math.min(1, dt * 8.5));
+      camState.curPos.lerp(tmpTargetPos, Math.min(1, dt * 6.5));
+      camState.curLook.lerp(tmpTargetLook, Math.min(1, dt * 8.5));
     } else {
       // Крупный план твоего 3D-робота на подиуме Колизея при сборке — с живой демонстрацией шасси и ударов!
       rebuildArena({ id: 0, radius: 11.5, openCliff: true, saws: [], empCenter: false });
@@ -1503,12 +1662,14 @@ export function createBattleStage3D(canvas) {
 
       if (!camState.dragging) camState.userYawOffset += dt * 0.45;
       const dist = 6.1 * camState.userDistMul * Math.min(1.18, camState.aspectDistMul);
-      camState.curPos.lerp(new THREE.Vector3(
+      tmpTargetPos.set(
         Math.sin(camState.userYawOffset) * dist,
         2.65,
         -Math.cos(camState.userYawOffset) * dist
-      ), Math.min(1, dt * 7));
-      camState.curLook.lerp(new THREE.Vector3(0, 0.78, 0), Math.min(1, dt * 8));
+      );
+      tmpTargetLook.set(0, 0.78, 0);
+      camState.curPos.lerp(tmpTargetPos, Math.min(1, dt * 7));
+      camState.curLook.lerp(tmpTargetLook, Math.min(1, dt * 8));
     }
 
     stepFx(dt);
@@ -1531,14 +1692,13 @@ export function createBattleStage3D(canvas) {
   function screenToArenaGround(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return null;
-    const ndcX = ((clientX - rect.left) / rect.width) * 2 - 1;
-    const ndcY = -((clientY - rect.top) / rect.height) * 2 + 1;
-    const ray = new THREE.Raycaster();
-    ray.setFromCamera(new THREE.Vector2(ndcX, ndcY), camera);
-    const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.5);
-    const hit = new THREE.Vector3();
-    if (ray.ray.intersectPlane(plane, hit)) {
-      return { x: hit.x, z: hit.z };
+    ndcVec2.set(
+      ((clientX - rect.left) / rect.width) * 2 - 1,
+      -((clientY - rect.top) / rect.height) * 2 + 1
+    );
+    raycaster.setFromCamera(ndcVec2, camera);
+    if (raycaster.ray.intersectPlane(aimGroundPlane, rayHitVec)) {
+      return { x: rayHitVec.x, z: rayHitVec.z };
     }
     return null;
   }
@@ -1592,6 +1752,27 @@ export function createBattleStage3D(canvas) {
     return Math.atan2(camState.curLook.x - camState.curPos.x, camState.curLook.z - camState.curPos.z);
   }
 
+  function setAimReticle(x, z, visible) {
+    aimReticle.visible = Boolean(visible);
+    if (visible) {
+      aimReticle.position.x = x;
+      aimReticle.position.z = z;
+    }
+  }
+
+  function setQualityMode(mode) {
+    qualityMode = (mode === 'perf' || mode === 'high') ? mode : 'auto';
+    if (qualityMode === 'perf') applyQualityTier('low');
+    else if (qualityMode === 'high') applyQualityTier('high');
+    else applyQualityTier(isSmallScreen ? 'med' : 'high');
+    return qualityMode;
+  }
+
+  function cycleQualityMode() {
+    const order = ['auto', 'perf', 'high'];
+    return setQualityMode(order[(order.indexOf(qualityMode) + 1) % order.length]);
+  }
+
   return {
     isWebGL: true,
     resize,
@@ -1599,6 +1780,11 @@ export function createBattleStage3D(canvas) {
     zoomBy,
     setManualCombatMouse,
     getCameraForwardYaw,
+    setAimReticle,
+    setQualityMode,
+    cycleQualityMode,
+    getQualityMode: () => qualityMode,
+    getFps: () => Math.round(fpsEma),
     renderFrame,
     pushEvents,
     screenToArenaGround,
@@ -1688,6 +1874,11 @@ function createHeadlessStage(canvas) {
     zoomBy() { return 1; },
     setManualCombatMouse() {},
     getCameraForwardYaw() { return 0; },
+    setAimReticle() {},
+    setQualityMode(m) { return m || 'auto'; },
+    cycleQualityMode() { return 'auto'; },
+    getQualityMode() { return 'auto'; },
+    getFps() { return 60; },
     renderFrame: renderSoftwareFrame,
     pushEvents() {},
     screenToArenaGround() { return { x: 0, z: 5 }; },

@@ -57,6 +57,22 @@ check('нет внешних CDN', !/https?:\/\/cdn\./i.test(html));
 const stageCode = readFileSync(join(dir, 'src/stage3d-entry.mjs'), 'utf8');
 check('stage3d-entry.mjs поддерживает setSafeInsets, getCameraForwardYaw и zoomBy',
   stageCode.includes('setSafeInsets') && stageCode.includes('getCameraForwardYaw') && stageCode.includes('zoomBy'));
+check('stage3d-entry.mjs включает пулы объектов FX, disposeHierarchy, авто-FPS губернатор и 3D-прицел',
+  stageCode.includes('disposeHierarchy') &&
+  stageCode.includes('sparkPool') &&
+  stageCode.includes('setQualityMode') &&
+  stageCode.includes('setAimReticle'));
+check('index.html содержит кнопку качества 3D, паузу, реванш, 3 слота сборок и авто-порядок верёвочек',
+  html.includes('id="btn-quality"') &&
+  html.includes('id="btn-pause"') &&
+  html.includes('id="btn-rematch-same"') &&
+  html.includes('id="custom-slots-bar"') &&
+  html.includes('id="btn-tidy-ropes"'));
+
+const brainCode = readFileSync(join(dir, 'src/brain.js'), 'utf8');
+const optMatches = [...html.matchAll(/<option\s+value="([^"]+)"/g)].map(m => m[1]);
+check('все карточки в #sel-new-card существуют в BGBrain.CARD_TEMPLATES',
+  optMatches.length >= 15 && optMatches.every(k => brainCode.includes(`${k}:`)));
 
 for (const js of ['src/parts.js', 'src/brain.js', 'src/arena-sim.js', 'src/rope-board-ui.js', 'src/main.js']) {
   const code = readFileSync(join(dir, js), 'utf8');

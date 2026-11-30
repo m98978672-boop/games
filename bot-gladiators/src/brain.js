@@ -70,7 +70,7 @@
 
   function createDefaultRopeBoard(presetId) {
     var mode = presetId || 'hybrid';
-    if (mode === 'berserk') {
+    if (mode === 'berserk' || mode === 'brawler') {
       return {
         nextId: 10,
         nodes: [
@@ -343,8 +343,8 @@
     return (OBS_DIM * H1_DIM + H1_DIM) + (H1_DIM * H2_DIM + H2_DIM) + (H2_DIM * ACT_DIM + ACT_DIM);
   }
 
-  // Инженерный тактический инстинкт под конкретную сборку (даёт осмысленную базу и помогает сети быстрее сходиться)
-  function computeLoadoutPrior(obs, stats, rewardWeights) {
+  // Инженерный тактический инстинкт под конкретную сборку (пишет в переданный Float32Array без аллокаций в куче!)
+  function computeLoadoutPriorInto(out6, obs, stats, rewardWeights) {
     var l = (stats && stats.loadout) || { chassis: 'wheels', melee: 'saw', ranged: 'plasma', utility: 'dash' };
     var rw = rewardWeights || { aggression: 0.7, ringOut: 0.6, kiting: 0.4, survival: 0.6 };
     var distM = obs[0] * 22.0;
@@ -354,14 +354,13 @@
 
     // Защита от падения в яму
     if (obs[5] > 0.64) {
-      return [
-        cosC >= -0.15 ? 0.95 : -0.85,
-        clamp(sinC * 2.2, -1, 1),
-        clamp(sinC * 0.7, -1, 1),
-        distM < 3.0 ? 0.8 : -0.8,
-        cosE > 0.85 ? 0.7 : -0.8,
-        (l.utility === 'dash' && cosC > 0.3) ? 0.9 : -0.6
-      ];
+      out6[0] = cosC >= -0.15 ? 0.95 : -0.85;
+      out6[1] = clamp(sinC * 2.2, -1, 1);
+      out6[2] = clamp(sinC * 0.7, -1, 1);
+      out6[3] = distM < 3.0 ? 0.8 : -0.8;
+      out6[4] = cosE > 0.85 ? 0.7 : -0.8;
+      out6[5] = (l.utility === 'dash' && cosC > 0.3) ? 0.9 : -0.6;
+      return out6;
     }
 
     var isKiter = (l.ranged === 'railgun' || l.chassis === 'hover') && rw.kiting >= 0.55;
@@ -387,7 +386,13 @@
                 (l.utility === 'mine' && distM < 5.0) ||
                 (l.utility === 'dash' && ((distM > 5.5 && cosE > 0.9 && !isKiter) || obs[8] > 0.5))) ? 0.8 : -0.7;
 
-    return [throttle, turn, strafe, fireM, fireR, useU];
+    out6[0] = throttle;
+    out6[1] = turn;
+    out6[2] = strafe;
+    out6[3] = fireM;
+    out6[4] = fireR;
+    out6[5] = useU;
+    return out6;
   }
 
   function createNeuralBrain(opts) {
@@ -423,6 +428,8 @@
     var h1Buf = new Float32Array(H1_DIM);
     var h2Buf = new Float32Array(H2_DIM);
     var outBuf = new Float32Array(ACT_DIM);
+    var priorBuf = new Float32Array(ACT_DIM);
+    var actOut = { throttle: 0, turn: 0, strafe: 0, fireMelee: 0, fireRanged: 0, useUtility: 0 };
 
     function forwardWithParams(p, obs, stats, blendOverride) {
       var idx = 0;
@@ -443,7 +450,7 @@
         h2Buf[k] = fastTanh(sum2);
       }
       // Layer 3: H2_DIM -> ACT_DIM
-      var prior = computeLoadoutPrior(obs, stats, meta.rewardWeights);
+      var prior = computeLoadoutPriorInto(priorBuf, obs, stats, meta.rewardWeights);
       var pBlend = blendOverride !== undefined ? blendOverride : meta.priorBlend;
       for (var m = 0; m < ACT_DIM; m++) {
         var sum3 = p[idx++];
@@ -457,14 +464,13 @@
 
     function actWithParams(p, obs, stats, blendOverride) {
       var raw = forwardWithParams(p, obs, stats, blendOverride);
-      return {
-        throttle: clamp(raw[0], -1, 1),
-        turn: clamp(raw[1], -1, 1),
-        strafe: clamp(raw[2], -1, 1),
-        fireMelee: raw[3] > 0.05 ? 1 : 0,
-        fireRanged: raw[4] > 0.05 ? 1 : 0,
-        useUtility: raw[5] > 0.18 ? 1 : 0
-      };
+      actOut.throttle = clamp(raw[0], -1, 1);
+      actOut.turn = clamp(raw[1], -1, 1);
+      actOut.strafe = clamp(raw[2], -1, 1);
+      actOut.fireMelee = raw[3] > 0.05 ? 1 : 0;
+      actOut.fireRanged = raw[4] > 0.05 ? 1 : 0;
+      actOut.useUtility = raw[5] > 0.18 ? 1 : 0;
+      return actOut;
     }
 
     // Честное обучение с рук игрока (Обратное распространение ошибки Backpropagation + Momentum!)
