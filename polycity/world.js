@@ -270,21 +270,53 @@ export function createCity(T, rng) {
     }
     actor(`car-${i}`, car, 0, 0, 1.14, () => carPose(vehicle));
   }
-  for (let i = 0; i < 21; i++) {
-    const top = [], leg = [], x = (i < 9 ? 0 : (i % 7) - 3) * CELL + (i % 2 ? 5.7 : -5.7);
-    const mid = (Math.floor(i / 2) % 5 - 2) * CELL + 16;
-    const motion = t => {
-      const offset = t * .92 + i * 3.8, period = offset % 34;
-      return { x, y: mid - 8.5 + (period < 17 ? period : 34 - period), yawDeg: period < 17 ? 0 : 180 };
+  function pedestrian(id, x, y, motion, stride, palette) {
+    const [coat, skin, hair] = palette;
+    const torso = [], arm = [], shoe = [];
+    add(torso, box(.43, .59, .28, coat), 0, 0, .54);
+    add(torso, box(.13, .075, .13, skin), 0, .018, 1.13);
+    add(torso, box(.31, .31, .28, skin), 0, .025, 1.205);
+    add(torso, box(.32, .075, .306, hair), 0, .013, 1.49);
+    add(torso, box(.309, .105, .055, hair), 0, -.102, 1.40);
+    for (const side of [-1, 1]) {
+      add(torso, box(.035, .066, .078, skin), side * .162, .024, 1.30);
+      add(torso, box(.045, .032, .012, '#3b3533'), side * .065, .169, 1.383);
+      add(torso, box(.052, .013, .014, hair), side * .065, .17, 1.437);
+    }
+    add(torso, box(.041, .05, .042, skin), 0, .182, 1.324);
+    add(torso, box(.071, .016, .013, '#774f47'), 0, .169, 1.272);
+    add(torso, box(.055, .52, .018, '#a9ad9f'), 0, .145, .57);
+    add(arm, box(.129, .241, .166, coat), 0, 0, -.22);
+    add(arm, box(.106, .212, .133, skin), 0, 0, -.432);
+    add(arm, box(.115, .098, .144, skin), 0, 0, -.53);
+    add(shoe, box(.173, .466, .193, '#555b64'), 0, 0, -.466);
+    add(shoe, box(.177, .078, .27, '#454747'), 0, .035, -.544);
+    const base = 1.25;
+    const body = t => {
+      const gait = stride(t);
+      return { ...motion(t), h: base + Math.abs(gait) * .021 };
     };
-    add(top, round('sphere', .19, .3, '#dfaa83', 6), 0, 0, 1.12);
-    add(top, box(.44, .58, .28, BUILDINGS[i % BUILDINGS.length]), 0, 0, .53);
-    add(leg, box(.15, .52, .18, '#4e596c'), 0, 0, 0);
-    actor(`walk-${i}`, top, x, mid, 1.25, t => ({ ...motion(t), h: 1.25 + .045 * Math.sin(t * 11 + i) ** 2 }));
-    for (const s of [-1, 1]) actor(`leg-${i}-${s}`, leg, x, mid, 1.25, t => {
-      const p = motion(t), gait = Math.sin(t * 5.5 + i) * s;
-      return { x: p.x + s * .12, y: p.y + gait * .16, h: 1.25 + Math.max(0, gait) * .11 };
-    });
+    actor(`${id}:body`, torso, x, y, base, body);
+    for (const side of [-1, 1]) for (const [name, ops, lateral, pivot, angle] of [
+      ['arm', arm, .279, 1.095, 23], ['leg', shoe, .111, .545, -19],
+    ]) {
+      actor(`${id}:${name}:${side}`, ops, x, y, base + pivot, t => {
+        const p = body(t), yaw = p.yawDeg * Math.PI / 180;
+        return { ...p, x: p.x + Math.cos(yaw) * side * lateral,
+          y: p.y - Math.sin(yaw) * side * lateral, h: p.h + pivot,
+          pitchDeg: stride(t) * side * angle };
+      });
+    }
+  }
+  const skins = ['#d8a37f', '#bd8a66', '#a46e54', '#e0b294'];
+  const hairs = ['#4d3d36', '#473b38', '#73574a', '#8a7153'];
+  for (let i = 0; i < 21; i++) {
+    const x = (i < 9 ? 0 : (i % 7) - 3) * CELL + (i % 2 ? 5.7 : -5.7);
+    const mid = (Math.floor(i / 2) % 5 - 2) * CELL + 16;
+    pedestrian(`walk-${i}`, x, mid, t => {
+      const period = (t * .92 + i * 3.8) % 34;
+      return { x, y: mid - 8.5 + (period < 17 ? period : 34 - period), yawDeg: period < 17 ? 0 : 180 };
+    }, t => Math.sin(t * 7 + i), [BUILDINGS[i % BUILDINGS.length], skins[i % 4], hairs[(i + 1) % 4]]);
   }
   // Visible signals and pedestrians at the busiest crossings.
   for (const [x, y] of [[0, 0], [0, 32], [-32, 0], [32, 0]]) {
@@ -302,16 +334,10 @@ export function createCity(T, rng) {
           t => ((signal(t) === axis) === on ? { x: x + dx, y: y + dy } : null));
       }
     }
-    const walker = [], foot = [];
-    const pose = t => ({ x: x - 5.15 + 10.3 * pedestrianProgress(t), y: y - 5.4, yawDeg: Math.floor(t / 30) % 2 ? 90 : -90 });
-    add(walker, round('sphere', .18, .35, '#dba67c', 7), 0, 0, 1.16);
-    add(walker, box(.41, .63, .27, '#d9ae69'), 0, 0, .53);
-    add(foot, box(.15, .53, .17, '#48555f'), 0, 0, 0);
-    actor(`cross:${x}:${y}`, walker, x, y - 5.4, 1.24, pose);
-    for (const side of [-1, 1]) actor(`crossleg:${x}:${y}:${side}`, foot, x, y - 5.4, 1.24, t => {
-      const p = pose(t), stride = signal(t) === 'walk' ? Math.sin(t * 10) * side : 0;
-      return { x: p.x + stride * .16, y: p.y + side * .12, h: 1.24 + Math.max(0, stride) * .1 };
-    });
+    pedestrian(`cross:${x}:${y}`, x, y - 5.4,
+      t => ({ x: x - 5.15 + 10.3 * pedestrianProgress(t), y: y - 5.4, yawDeg: Math.floor(t / 30) % 2 ? 90 : -90 }),
+      t => signal(t) === 'walk' ? Math.sin(t * 10) : 0,
+      ['#c49c69', skins[Math.abs(x / CELL) % 4], '#534942']);
   }
   const ground = [];
   add(ground, box(SIZE, .12, SIZE, STREET), 0, 0, 0);

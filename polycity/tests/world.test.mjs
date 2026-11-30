@@ -123,3 +123,19 @@ test('стык коробок обрезается в точности, без �
   assert.equal(total, 64 + 8 + 32 - 4);
   assert.deepEqual(pieces.find(p => p.args.color === '#123456'), trim);
 });
+
+test('у всех 25 пешеходов две руки, две ноги и согласованный шаг', () => {
+  const actors = new Map(city.actors.map(a => [a.id, a]));
+  const people = city.actors.filter(a => /^(walk-|cross:).*:body$/.test(a.id));
+  assert.equal(people.length, 25);
+  for (const person of people) {
+    const id = person.id.replace(/:body$/, '');
+    const left = actors.get(`${id}:arm:-1`).pose(25);
+    const right = actors.get(`${id}:arm:1`).pose(25);
+    const leg = actors.get(`${id}:leg:-1`).pose(25);
+    assert.ok(Math.abs(left.pitchDeg + right.pitchDeg) < 1e-8);
+    assert.ok(left.pitchDeg * leg.pitchDeg < 0);
+    assert.ok(actors.has(`${id}:leg:1`));
+    assert.ok(Math.hypot(left.x - right.x, left.y - right.y) > .55);
+  }
+});
