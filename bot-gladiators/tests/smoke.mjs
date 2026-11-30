@@ -44,9 +44,21 @@ check('index.html подключает ../shared/engine.js до игровых �
   html.indexOf('../shared/engine.js') > 0 && html.indexOf('../shared/engine.js') < html.indexOf('src/arena-sim.js'));
 check('index.html подключает ../shared/engine-bootstrap.js', html.includes('../shared/engine-bootstrap.js'));
 check('index.html содержит слот плашки data-engine-badge', html.includes('data-engine-badge'));
+check('index.html включает viewport-fit=cover и эргономичные элементы (стик 360°, панель способностей, полный экран, случайный бот)',
+  html.includes('viewport-fit=cover') &&
+  html.includes('id="touch-stick"') &&
+  html.includes('id="combat-ability-bar"') &&
+  html.includes('id="btn-fullscreen"') &&
+  html.includes('id="btn-random-bot"'));
+check('style.css реализует автомасштаб (--ui-scale, 100dvh, landscape mobile @media (max-height: 540px))',
+  css.includes('--ui-scale') && css.includes('100dvh') && css.includes('max-height: 540px'));
 check('нет внешних CDN', !/https?:\/\/cdn\./i.test(html));
 
-for (const js of ['src/parts.js', 'src/brain.js', 'src/arena-sim.js', 'src/main.js']) {
+const stageCode = readFileSync(join(dir, 'src/stage3d-entry.mjs'), 'utf8');
+check('stage3d-entry.mjs поддерживает setSafeInsets, getCameraForwardYaw и zoomBy',
+  stageCode.includes('setSafeInsets') && stageCode.includes('getCameraForwardYaw') && stageCode.includes('zoomBy'));
+
+for (const js of ['src/parts.js', 'src/brain.js', 'src/arena-sim.js', 'src/rope-board-ui.js', 'src/main.js']) {
   const code = readFileSync(join(dir, js), 'utf8');
   check(`${js} не вызывает Math.random()`, !/Math\.random\s*\(/.test(code));
 }

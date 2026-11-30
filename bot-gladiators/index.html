@@ -33,8 +33,11 @@
     <div class="bg-top-actions">
       <div class="engine-hud-slot" data-engine-badge></div>
       <button id="btn-cam" type="button" class="bg-btn" title="Сменить ракурс 3D-камеры [C]">🎥 Арена</button>
+      <button id="btn-zoom-out" type="button" class="bg-btn hide-xs" title="Отдалить 3D-камеру [−]">−</button>
+      <button id="btn-zoom-in" type="button" class="bg-btn hide-xs" title="Приблизить 3D-камеру [+]">+</button>
       <button id="btn-showmatch" type="button" class="bg-btn hide-xs" title="Смотреть живую битву ботов">🍿 Шоу-бой</button>
       <button id="btn-lang" type="button" class="bg-btn hide-xs" title="RU / EN">🌐 RU</button>
+      <button id="btn-fullscreen" type="button" class="bg-btn" title="Полный экран [F]">⛶</button>
       <button id="btn-sound" type="button" class="bg-btn" title="Звук [M]">🔊</button>
       <a id="link-publish-hub" class="bg-btn accent-blue hide-xs" href="publish.html" data-hide-in-portal>🚀 Публикация</a>
       <a class="bg-btn" href="../index.html" data-hide-in-portal>← Игры</a>
@@ -80,31 +83,56 @@
     </div>
   </section>
 
-  <!-- Плашка подсказки при ручном управлении -->
+  <!-- Плашка подсказки + живые кнопки оружия и спецприёма при ручном управлении (ПК + телефон) -->
   <div id="manual-hint" class="bg-manual-hint" hidden>
-    🕹️ <b>WASD / Стрелки</b> — ехать · <b>Пробел / ЛКМ по арене</b> — атака · <b>Shift</b> — спецприём!
+    🕹️ <b>WASD / Стрелки</b> или <b>зажми ЛКМ по арене</b> — ехать и бить · <b>ПКМ / Shift</b> — спецприём!
   </div>
 
-  <!-- Сенсорные кнопки для телефона (только в ручном бою) -->
+  <!-- Живая панель способностей на ПК (в ручном бою можно кликать мышью или жать Пробел / Shift) -->
+  <div id="combat-ability-bar" class="bg-ability-bar" hidden>
+    <button id="btn-act-fire" type="button" class="bg-ability-btn fire" data-hold="attack" title="Огонь и ближний удар [Пробел / ЛКМ]">
+      <span class="bg-ab-icon">🔥</span>
+      <span class="bg-ab-meta">
+        <strong id="lbl-act-fire">УДАР + ЗАЛП</strong>
+        <small id="cd-act-fire">ГОТОВО · Пробел / ЛКМ</small>
+      </span>
+    </button>
+    <button id="btn-act-util" type="button" class="bg-ability-btn util" data-hold="utility" title="Спецмодуль [Shift / E / ПКМ]">
+      <span id="ico-act-util" class="bg-ab-icon">⚡</span>
+      <span class="bg-ab-meta">
+        <strong id="lbl-act-util">СПЕЦПРИЁМ</strong>
+        <small id="cd-act-util">ГОТОВ · Shift / ПКМ</small>
+      </span>
+    </button>
+  </div>
+
+  <!-- Сенсорный аналоговый стик + крупные кнопки боя для телефона и планшета -->
   <div id="touch-controls" class="bg-touch-controls" hidden>
-    <div class="bg-dpad">
-      <button type="button" class="bg-tbtn" data-hold="left">↺</button>
-      <button type="button" class="bg-tbtn" data-hold="up">▲</button>
-      <button type="button" class="bg-tbtn" data-hold="right">↻</button>
-      <button type="button" class="bg-tbtn" data-hold="down">▼</button>
+    <div id="touch-stick" class="bg-stick-zone" aria-label="Джойстик движения 360°">
+      <div class="bg-stick-ring">
+        <div id="touch-stick-knob" class="bg-stick-knob">🕹️</div>
+      </div>
+      <span class="bg-stick-caption">ТЯНИ В ЛЮБУЮ СТОРОНУ</span>
     </div>
     <div class="bg-attack-pad">
-      <button type="button" class="bg-tbtn fire" data-hold="attack">🔥 УДАР!</button>
-      <button type="button" class="bg-tbtn" data-hold="utility">⚡ СПЕЦ</button>
+      <button type="button" class="bg-tbtn util" data-hold="utility">
+        <span id="touch-util-ico">⚡</span>
+        <small id="touch-util-cd">СПЕЦ</small>
+      </button>
+      <button type="button" class="bg-tbtn fire" data-hold="attack">
+        <span>🔥</span>
+        <small>УДАР!</small>
+      </button>
     </div>
   </div>
 
   <!-- ГЛАВНЫЙ НИЖНИЙ ПУЛЬТ: 6 ГОТОВЫХ БОТОВ + БОЛЬШАЯ КНОПКА «В БОЙ!» -->
   <footer id="lobby-dock" class="bg-dock">
     <div class="bg-dock-header">
-      <span class="bg-dock-label">🤖 ВЫБЕРИ ГОТОВОГО 3D-БОТА (ВСЕ ОТКРЫТЫ И ОБУЧЕНЫ):</span>
+      <span class="bg-dock-label">🤖 ВЫБЕРИ ГОТОВОГО 3D-БОТА (КЛИКНИ ПО АКТИВНОМУ — СРАЗУ В БОЙ!):</span>
       <div class="bg-dock-head-right">
-        <span class="bg-orbit-tip hide-xs">🖱️ Вращай 3D-камеру мышью / пальцем</span>
+        <span class="bg-orbit-tip hide-xs">🖱️ Вращай 3D мышью / 2 пальцами зум</span>
+        <button id="btn-random-bot" type="button" class="bg-btn mini" title="Случайный готовый бот [R]">🎲 Случайный</button>
         <button id="btn-demo-strike" type="button" class="bg-btn mini accent-fire" title="Показать удар и выстрел выбранного 3D-робота крупным планом">🎬 Показать удар</button>
         <button id="btn-toggle-dock" type="button" class="bg-btn mini" title="Свернуть панель, чтобы смотреть 3D во весь экран">▾ Свернуть</button>
       </div>
