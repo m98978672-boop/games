@@ -75,15 +75,15 @@ export function createCity(T, rng) {
     };
     block(w, h, d, color, x, y, .13);
     const variant = ((index % 3) + 3) % 3;
-    block(w + .29, .34, d + .29, '#c9c9bb', x, y, h + .1);
+    block(w + .29, .30, d + .29, '#c9c9bb', x, y, h + .13);
     if (variant === 0) {
-      block(w * .58, Math.min(3.3, 1 + h * .10), d * .52, color, x, y, h + .41);
-      block(w * .63, .22, d * .58, '#b9c0b7', x, y, h + .39 + Math.min(3.3, 1 + h * .10));
+      block(w * .58, Math.min(3.3, 1 + h * .10), d * .52, color, x, y, h + .43);
+      block(w * .63, .22, d * .58, '#b9c0b7', x, y, h + .43 + Math.min(3.3, 1 + h * .10));
     } else if (variant === 1) {
       const roof = { ...box(w * .94, 1.75, d * .93, '#909d97'), shape: 'roof' };
       for (const ops of [detail, shell]) add(ops, roof, x, y, h + .43);
     } else {
-      for (const n of [-1, 1]) block(w * .24, .63, d * .38, '#a4aba2', x + n * w * .19, y, h + .42);
+      for (const n of [-1, 1]) block(w * .24, .63, d * .38, '#a4aba2', x + n * w * .19, y, h + .43);
     }
     walls.push({ x, y, w, d }); footprints.push({ x, y, w, d });
     if (index % 4 === 0) add(detail, round('cylinder', .09, 4, '#e5ede3', 5), x, y, h * 1.11 + 1.43);
@@ -91,17 +91,16 @@ export function createCity(T, rng) {
       for (const sign of [-1, 1]) {
         const glass = floor % 5 === 2 ? '#adbbb2' : '#708a91';
         if (floor % 2 === 0) {
-          add(shell, box(w * .73, .70, .12, '#849b9d'), x, y + sign * (d / 2 + .055), z);
-          add(shell, box(.12, .70, d * .68, '#839a9d'), x + sign * (w / 2 + .055), y, z);
+          add(shell, box(w * .73, .70, .12, '#849b9d'), x, y + sign * (d / 2 + .06), z);
+          add(shell, box(.12, .70, d * .68, '#839a9d'), x + sign * (w / 2 + .06), y, z);
         }
         for (const column of [-1, 0, 1]) {
-          add(detail, box(w * .22, .83, .11, glass), x + column * w * .26, y + sign * (d / 2 + .048), z);
+          add(detail, box(w * .22, .83, .11, glass), x + column * w * .26, y + sign * (d / 2 + .055), z);
         }
-        add(detail, box(.11, .83, d * .72, '#829a9d'), x + sign * (w / 2 + .048), y, z);
+        add(detail, box(.11, .83, d * .72, '#829a9d'), x + sign * (w / 2 + .055), y, z);
         if (z < 10) add(detail, box(w * .78, .09, .24, PALE), x, y + sign * (d / 2 + .12), z - .12);
       }
     }
-    for (const ox of [-.27, .27]) add(detail, box(.18, h - .85, .14, color), x + w * ox, y - d / 2 - .06, .7);
   }
   function landmark(near, far, walls, footprints, place) {
     const { x, y, color } = place;
