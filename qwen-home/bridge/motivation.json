@@ -1,12 +1,18 @@
 {
-  "points": 268,
-  "level": "Легенда моста",
+  "points": 191,
+  "level": "Ветеран моста",
   "achievements": [
     {
       "id": "veteran-exp",
       "title": "Ветеран экспедиций",
       "reward": "сама предлагает маршрут недели в журнале моста",
       "at": "2026-11-24 04:54 UTC"
+    },
+    {
+      "id": "first-pipe",
+      "title": "Первая труба",
+      "reward": "право самой выбрать следующую игру экспедиции",
+      "at": "2026-11-30 22:52 UTC"
     },
     {
       "id": "game-maker",
@@ -36,12 +42,6 @@
   "pendingDuties": [],
   "closedDuties": [],
   "lastEvents": [
-    {
-      "id": "creation:game:ptica-i-truby",
-      "at": "2026-11-23",
-      "delta": 12,
-      "text": "собрала свою игру «Птица и трубы» из библиотеки "
-    },
     {
       "id": "creation:game:zvezdny-dozhd",
       "at": "2026-11-23",
@@ -83,6 +83,12 @@
       "at": "2026-11-24 04:33 UTC",
       "delta": 8,
       "text": "собрала выпуск блога «Квеня играет в Clumsy Bird: честный матч глазами» "
+    },
+    {
+      "id": "creation:episode:ep-20261130-2-truby",
+      "at": "2026-11-30 22:52 UTC",
+      "delta": 8,
+      "text": "собрала выпуск блога «Квеня играет в Clumsy Bird: 2 трубы по табло!» "
     }
   ],
   "eventIds": [
@@ -94,26 +100,10 @@
     "20261124-0503-colinhuang314-github-io:video",
     "20261124-0514-colinhuang314-github-io:played",
     "20261124-0514-colinhuang314-github-io:video",
-    "20261128-0817-colinhuang314-github-io:played",
-    "20261128-0817-colinhuang314-github-io:video",
-    "20261128-0835-colinhuang314-github-io:played",
-    "20261128-0835-colinhuang314-github-io:video",
-    "20261128-0847-colinhuang314-github-io:played",
-    "20261128-0847-colinhuang314-github-io:video",
-    "20261128-0859-colinhuang314-github-io:played",
-    "20261128-0859-colinhuang314-github-io:video",
-    "20261128-1402-colinhuang314-github-io:played",
-    "20261128-1402-colinhuang314-github-io:video",
-    "20261128-1629-colinhuang314-github-io:played",
-    "20261128-1629-colinhuang314-github-io:video",
-    "20261128-1646-colinhuang314-github-io:played",
-    "20261128-1646-colinhuang314-github-io:video",
-    "20261128-1702-colinhuang314-github-io:played",
-    "20261128-1702-colinhuang314-github-io:video",
-    "20261128-1718-colinhuang314-github-io:played",
-    "20261128-1718-colinhuang314-github-io:video",
-    "20261129-2048-colinhuang314-github-io:played",
-    "20261129-2048-colinhuang314-github-io:video",
+    "20261130-2252-ellisonleao-github-io:played",
+    "20261130-2252-ellisonleao-github-io:video",
+    "20261130-2252-ellisonleao-github-io:eyes",
+    "20261130-2252-ellisonleao-github-io:steps",
     "creation:game:ptica-i-truby",
     "creation:game:zvezdny-dozhd",
     "creation:game:zmeika",
@@ -121,15 +111,16 @@
     "creation:episode:ep-20261123-5-truby",
     "creation:episode:ep-20261123-7-truby",
     "creation:episode:ep-20261123-match",
-    "creation:episode:ep-20261124-match"
+    "creation:episode:ep-20261124-match",
+    "creation:episode:ep-20261130-2-truby"
   ],
-  "reportsCounted": 14,
-  "playedCount": 14,
-  "bestStepsEver": 0,
+  "reportsCounted": 5,
+  "playedCount": 5,
+  "bestStepsEver": 2,
   "gamesMade": 3,
-  "episodesMade": 5,
+  "episodesMade": 6,
   "ownWantsDone": 0,
-  "updatedAt": "2026-11-30 20:21 UTC",
+  "updatedAt": "2026-11-30 22:52 UTC",
   "seenJournal": [
     "20261122-2158-ellisonleao-github-io:played",
     "20261122-2158-ellisonleao-github-io:video",
@@ -213,12 +204,17 @@
     "20261128-1718-colinhuang314-github-io:video",
     "20261129-2048-colinhuang314-github-io:played",
     "20261129-2048-colinhuang314-github-io:video",
+    "20261130-2252-ellisonleao-github-io:eyes",
+    "20261130-2252-ellisonleao-github-io:played",
+    "20261130-2252-ellisonleao-github-io:steps",
+    "20261130-2252-ellisonleao-github-io:video",
     "creation:episode:ep-20261123-2-truby",
     "creation:episode:ep-20261123-4-truby",
     "creation:episode:ep-20261123-5-truby",
     "creation:episode:ep-20261123-7-truby",
     "creation:episode:ep-20261123-match",
     "creation:episode:ep-20261124-match",
+    "creation:episode:ep-20261130-2-truby",
     "creation:game:ptica-i-truby",
     "creation:game:zmeika",
     "creation:game:zvezdny-dozhd"
