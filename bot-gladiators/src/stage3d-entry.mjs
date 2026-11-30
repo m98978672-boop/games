@@ -1,0 +1,1024 @@
+// Реальный 3D-движок арены и роботов «ГЛАДИАТОРЫ 3D» на Three.js (PBR металл, тени, лава, шагающие лапы, пилы и осколки)
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+function createPrng(seed = 2026) {
+  let a = seed >>> 0;
+  return function next() {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function makeDeckTexture(radiusMeters = 12) {
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas');
+  c.width = 1024;
+  c.height = 1024;
+  const ctx = c.getContext('2d');
+  if (!ctx) return null;
+  const rng = createPrng(7711);
+
+  // Тёмная бронесталь арены
+  ctx.fillStyle = '#1b2433';
+  ctx.fillRect(0, 0, 1024, 1024);
+
+  // Стальные плиты и заклёпки
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.18)';
+  ctx.lineWidth = 3;
+  const step = 128;
+  for (let x = 0; x <= 1024; x += step) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 1024); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, x); ctx.lineTo(1024, x); ctx.stroke();
+  }
+
+  // Потёртости и следы боёв
+  for (let i = 0; i < 240; i++) {
+    const x = rng() * 1024;
+    const y = rng() * 1024;
+    const w = 8 + rng() * 44;
+    ctx.fillStyle = rng() > 0.5 ? 'rgba(255,255,255,0.035)' : 'rgba(5,10,18,0.22)';
+    ctx.fillRect(x, y, w, 3);
+  }
+
+  // Центральное кольцо Колизея
+  ctx.save();
+  ctx.translate(512, 512);
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.38)';
+  ctx.lineWidth = 10;
+  ctx.beginPath(); ctx.arc(0, 0, 210, 0, Math.PI * 2); ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(245, 158, 11, 0.55)';
+  ctx.lineWidth = 6;
+  ctx.setLineDash([28, 18]);
+  ctx.beginPath(); ctx.arc(0, 0, 380, 0, Math.PI * 2); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Жёлто-чёрная полоса опасности у обрыва!
+  const outerR = 486;
+  for (let i = 0; i < 48; i++) {
+    const a0 = (i / 48) * Math.PI * 2;
+    const a1 = ((i + 1) / 48) * Math.PI * 2;
+    ctx.strokeStyle = i % 2 === 0 ? '#f59e0b' : '#111827';
+    ctx.lineWidth = 34;
+    ctx.beginPath();
+    ctx.arc(0, 0, outerR, a0, a1);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  void radiusMeters;
+  return tex;
+}
+
+function makeLavaTexture() {
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext('2d');
+  if (!ctx) return null;
+  const rng = createPrng(991);
+  const grad = ctx.createRadialGradient(256, 256, 30, 256, 256, 340);
+  grad.addColorStop(0, '#dc2626');
+  grad.addColorStop(0.55, '#ea580c');
+  grad.addColorStop(1, '#450a0a');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 512, 512);
+
+  for (let i = 0; i < 180; i++) {
+    const x = rng() * 512;
+    const y = rng() * 512;
+    const r = 6 + rng() * 28;
+    ctx.fillStyle = rng() > 0.45 ? 'rgba(253, 224, 71, 0.34)' : 'rgba(24, 8, 8, 0.42)';
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(4, 4);
+  return tex;
+}
+
+// Сборка детализированного 3D-робота с подвижными узлами (колёса, паучьи лапы, пила, клин, молот, турель, купольный щит)
+function buildRobot3D(loadout, paintHex = '#0ea5e9', isBoss = false) {
+  const root = new THREE.Group();
+  const scale = isBoss ? 1.24 : 1.0;
+  root.scale.setScalar(scale);
+
+  const mainMat = new THREE.MeshStandardMaterial({ color: paintHex, metalness: 0.62, roughness: 0.28 });
+  const darkSteel = new THREE.MeshStandardMaterial({ color: '#1e293b', metalness: 0.78, roughness: 0.34 });
+  const chromeMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', metalness: 0.92, roughness: 0.16 });
+  const rubberMat = new THREE.MeshStandardMaterial({ color: '#111827', metalness: 0.12, roughness: 0.88 });
+  const hazardMat = new THREE.MeshStandardMaterial({ color: '#f59e0b', metalness: 0.48, roughness: 0.32 });
+  const neonMat = new THREE.MeshStandardMaterial({
+    color: isBoss ? '#fb7185' : '#38bdf8',
+    emissive: isBoss ? '#e11d48' : '#0284c7',
+    emissiveIntensity: 2.1,
+    roughness: 0.2
+  });
+  const reactorMat = new THREE.MeshStandardMaterial({
+    color: '#38bdf8',
+    emissive: '#0ea5e9',
+    emissiveIntensity: 1.8,
+    roughness: 0.2
+  });
+
+  const body = new THREE.Group();
+  root.add(body);
+
+  const addMesh = (parent, geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    if (rx || ry || rz) m.rotation.set(rx, ry, rz);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    parent.add(m);
+    return m;
+  };
+
+  // ==================== 1. ХОДОВАЯ ЧАСТЬ (CHASSIS) ====================
+  const wheels = [];
+  const spiderLegs = [];
+  let hoverGlow = null;
+
+  if (loadout.chassis === 'wheels') {
+    // Скошенный бронекорпус багги
+    addMesh(body, new THREE.BoxGeometry(1.36, 0.46, 1.86), mainMat, 0, 0.50, 0);
+    addMesh(body, new THREE.BoxGeometry(1.12, 0.26, 1.24), darkSteel, 0, 0.80, -0.10);
+    // 4 широких внедорожных колеса с протектором, дисками и стойками подвески
+    const wheelOffsets = [[-0.84, 0.42, 0.68], [0.84, 0.42, 0.68], [-0.84, 0.42, -0.68], [0.84, 0.42, -0.68]];
+    for (const [wx, wy, wz] of wheelOffsets) {
+      const wg = new THREE.Group();
+      wg.position.set(wx, wy, wz);
+      body.add(wg);
+      addMesh(wg, new THREE.CylinderGeometry(0.42, 0.42, 0.34, 18), rubberMat, 0, 0, 0, 0, 0, Math.PI / 2);
+      addMesh(wg, new THREE.CylinderGeometry(0.24, 0.24, 0.36, 12), chromeMat, 0, 0, 0, 0, 0, Math.PI / 2);
+      for (let t = 0; t < 6; t++) {
+        const a = (t / 6) * Math.PI * 2;
+        addMesh(wg, new THREE.BoxGeometry(0.36, 0.06, 0.10), darkSteel, 0, Math.cos(a) * 0.41, Math.sin(a) * 0.41, a, 0, 0);
+      }
+      wheels.push(wg);
+      // Пружина подвески
+      addMesh(body, new THREE.CylinderGeometry(0.06, 0.06, 0.38, 8), hazardMat, wx * 0.78, 0.56, wz, 0, 0, wx > 0 ? 0.35 : -0.35);
+    }
+  } else if (loadout.chassis === 'tracks') {
+    // Тяжёлый танковый корпус + 2 массивные гусеничные тележки с катками
+    addMesh(body, new THREE.BoxGeometry(1.48, 0.54, 2.04), mainMat, 0, 0.52, 0);
+    addMesh(body, new THREE.BoxGeometry(1.24, 0.28, 1.46), darkSteel, 0, 0.86, -0.08);
+    for (const side of [-0.88, 0.88]) {
+      addMesh(body, new THREE.BoxGeometry(0.36, 0.52, 2.24), rubberMat, side, 0.34, 0);
+      addMesh(body, new THREE.BoxGeometry(0.40, 0.22, 2.12), mainMat, side, 0.56, 0);
+      for (let k = -2; k <= 2; k++) {
+        const rw = addMesh(body, new THREE.CylinderGeometry(0.22, 0.22, 0.40, 12), chromeMat, side, 0.26, k * 0.42, 0, 0, Math.PI / 2);
+        wheels.push(rw);
+      }
+    }
+  } else if (loadout.chassis === 'spider') {
+    // Шестигранное ядро меха-паука + 4 суставчатые шагающие лапы!
+    addMesh(body, new THREE.CylinderGeometry(0.86, 0.96, 0.54, 8), mainMat, 0, 0.68, 0);
+    addMesh(body, new THREE.CylinderGeometry(0.62, 0.74, 0.26, 8), darkSteel, 0, 0.98, 0);
+    const legAngles = [Math.PI * 0.26, -Math.PI * 0.26, Math.PI * 0.74, -Math.PI * 0.74];
+    legAngles.forEach((ang, idx) => {
+      const hip = new THREE.Group();
+      hip.position.set(Math.sin(ang) * 0.78, 0.62, Math.cos(ang) * 0.78);
+      hip.rotation.y = ang;
+      body.add(hip);
+
+      // Бедро + гидроцилиндр + голень с когтем
+      addMesh(hip, new THREE.SphereGeometry(0.18, 10, 10), neonMat, 0, 0, 0);
+      const thigh = new THREE.Group();
+      hip.add(thigh);
+      addMesh(thigh, new THREE.BoxGeometry(0.18, 0.18, 0.76), mainMat, 0, 0.14, 0.36, -0.35, 0, 0);
+      addMesh(thigh, new THREE.CylinderGeometry(0.05, 0.05, 0.62, 8), chromeMat, 0, 0.24, 0.34, Math.PI * 0.36, 0, 0);
+
+      const knee = new THREE.Group();
+      knee.position.set(0, 0.26, 0.70);
+      thigh.add(knee);
+      addMesh(knee, new THREE.SphereGeometry(0.14, 10, 10), hazardMat, 0, 0, 0);
+      addMesh(knee, new THREE.ConeGeometry(0.14, 0.86, 8), darkSteel, 0, -0.42, 0.16, Math.PI - 0.25, 0, 0);
+
+      spiderLegs.push({ hip, thigh, knee, baseYaw: ang, phase: (idx % 2) * Math.PI + (idx > 1 ? 0.8 : 0) });
+    });
+  } else {
+    // Футуристичный магнитный ХОВЕР с 4 светящимися кольцами-антигравами!
+    addMesh(body, new THREE.CylinderGeometry(0.95, 1.18, 0.42, 8), mainMat, 0, 0.62, 0);
+    addMesh(body, new THREE.BoxGeometry(1.16, 0.24, 1.68), darkSteel, 0, 0.84, -0.06);
+    const thrusters = [[-0.68, 0.36, 0.68], [0.68, 0.36, 0.68], [-0.68, 0.36, -0.68], [0.68, 0.36, -0.68]];
+    for (const [tx, ty, tz] of thrusters) {
+      addMesh(body, new THREE.TorusGeometry(0.28, 0.07, 10, 18), darkSteel, tx, ty, tz, Math.PI / 2, 0, 0);
+      addMesh(body, new THREE.CylinderGeometry(0.22, 0.22, 0.06, 14), neonMat, tx, ty - 0.02, tz);
+    }
+    hoverGlow = new THREE.PointLight(isBoss ? 0xf43f5e : 0x38bdf8, 2.2, 4.5);
+    hoverGlow.position.set(0, 0.25, 0);
+    body.add(hoverGlow);
+  }
+
+  // Светящийся визор спереди (+Z) и энергетическое ядро реактора сзади (-Z)
+  addMesh(body, new THREE.BoxGeometry(0.76, 0.11, 0.10), neonMat, 0, 0.84, 0.86);
+  const reactorCore = addMesh(body, new THREE.CylinderGeometry(0.24, 0.24, 0.32, 14), reactorMat, 0, 0.78, -0.82, Math.PI / 2, 0, 0);
+
+  // ==================== 2. НОСОВОЕ ОРУЖИЕ БЛИЖНЕГО БОЯ (+Z) ====================
+  const meleePivot = new THREE.Group();
+  body.add(meleePivot);
+  let sawBlade = null;
+
+  if (loadout.melee === 'saw') {
+    meleePivot.position.set(0, 0.46, 0.92);
+    addMesh(meleePivot, new THREE.BoxGeometry(0.14, 0.14, 0.72), darkSteel, -0.34, 0, 0.24);
+    addMesh(meleePivot, new THREE.BoxGeometry(0.14, 0.14, 0.72), darkSteel, 0.34, 0, 0.24);
+    sawBlade = new THREE.Group();
+    sawBlade.position.set(0, 0, 0.58);
+    meleePivot.add(sawBlade);
+    addMesh(sawBlade, new THREE.CylinderGeometry(0.68, 0.68, 0.07, 24), chromeMat, 0, 0, 0);
+    addMesh(sawBlade, new THREE.CylinderGeometry(0.22, 0.22, 0.14, 14), hazardMat, 0, 0, 0);
+    for (let t = 0; t < 14; t++) {
+      const a = (t / 14) * Math.PI * 2;
+      addMesh(sawBlade, new THREE.ConeGeometry(0.11, 0.24, 4), hazardMat, Math.sin(a) * 0.68, 0, Math.cos(a) * 0.68, Math.PI / 2, 0, -a - 0.35);
+    }
+  } else if (loadout.melee === 'flipper') {
+    meleePivot.position.set(0, 0.26, 0.88);
+    // Мощный скошенный пневмо-ковш с полосами опасности
+    const wedgeGeo = new THREE.ConeGeometry(0.95, 1.05, 4);
+    wedgeGeo.rotateY(Math.PI / 4);
+    wedgeGeo.scale(1.15, 0.38, 0.95);
+    addMesh(meleePivot, wedgeGeo, hazardMat, 0, 0.14, 0.46, Math.PI / 2, 0, 0);
+    addMesh(meleePivot, new THREE.BoxGeometry(1.36, 0.08, 0.74), darkSteel, 0, 0.02, 0.42, 0.14, 0, 0);
+  } else if (loadout.melee === 'hammer') {
+    meleePivot.position.set(0, 0.94, 0.18);
+    // Длинная рукоять + огромный реактивный боевой молот!
+    addMesh(meleePivot, new THREE.BoxGeometry(0.14, 0.14, 1.28), chromeMat, 0, 0.26, 0.54, -0.28, 0, 0);
+    addMesh(meleePivot, new THREE.CylinderGeometry(0.28, 0.28, 0.78, 12), hazardMat, 0, 0.42, 1.12, 0, 0, Math.PI / 2);
+    addMesh(meleePivot, new THREE.CylinderGeometry(0.30, 0.30, 0.14, 12), darkSteel, -0.40, 0.42, 1.12, 0, 0, Math.PI / 2);
+    addMesh(meleePivot, new THREE.CylinderGeometry(0.30, 0.30, 0.14, 12), darkSteel, 0.40, 0.42, 1.12, 0, 0, Math.PI / 2);
+  } else {
+    // Магнитный гарпун с зазубренным наконечником
+    meleePivot.position.set(0, 0.54, 0.88);
+    addMesh(meleePivot, new THREE.BoxGeometry(0.46, 0.22, 0.58), darkSteel, 0, 0, 0.18);
+    addMesh(meleePivot, new THREE.ConeGeometry(0.20, 0.68, 6), chromeMat, 0, 0, 0.72, Math.PI / 2, 0, 0);
+  }
+
+  // ==================== 3. ВЕРХНЯЯ ПОВОРОТНАЯ ТУРЕЛЬ ====================
+  const turret = new THREE.Group();
+  turret.position.set(0, 0.98, -0.06);
+  body.add(turret);
+  addMesh(turret, new THREE.CylinderGeometry(0.36, 0.44, 0.18, 14), darkSteel, 0, 0.06, 0);
+
+  const barrelGroup = new THREE.Group();
+  turret.add(barrelGroup);
+
+  if (loadout.ranged === 'shotgun') {
+    addMesh(barrelGroup, new THREE.BoxGeometry(0.56, 0.26, 0.54), mainMat, 0, 0.22, 0);
+    addMesh(barrelGroup, new THREE.CylinderGeometry(0.11, 0.11, 0.88, 12), darkSteel, -0.16, 0.22, 0.44, Math.PI / 2, 0, 0);
+    addMesh(barrelGroup, new THREE.CylinderGeometry(0.11, 0.11, 0.88, 12), darkSteel, 0.16, 0.22, 0.44, Math.PI / 2, 0, 0);
+  } else if (loadout.ranged === 'plasma') {
+    addMesh(barrelGroup, new THREE.SphereGeometry(0.30, 14, 14), mainMat, 0, 0.24, -0.04);
+    addMesh(barrelGroup, new THREE.CylinderGeometry(0.13, 0.16, 0.86, 14), darkSteel, 0, 0.24, 0.42, Math.PI / 2, 0, 0);
+    addMesh(barrelGroup, new THREE.TorusGeometry(0.17, 0.04, 8, 16), neonMat, 0, 0.24, 0.36);
+    addMesh(barrelGroup, new THREE.TorusGeometry(0.17, 0.04, 8, 16), neonMat, 0, 0.24, 0.62);
+  } else if (loadout.ranged === 'railgun') {
+    addMesh(barrelGroup, new THREE.BoxGeometry(0.44, 0.28, 0.68), darkSteel, 0, 0.24, -0.08);
+    addMesh(barrelGroup, new THREE.BoxGeometry(0.08, 0.14, 1.54), chromeMat, -0.14, 0.24, 0.58);
+    addMesh(barrelGroup, new THREE.BoxGeometry(0.08, 0.14, 1.54), chromeMat, 0.14, 0.24, 0.58);
+    addMesh(barrelGroup, new THREE.BoxGeometry(0.10, 0.08, 1.38), neonMat, 0, 0.24, 0.52);
+  } else {
+    // ЭМИ-катушка Теслы
+    addMesh(barrelGroup, new THREE.CylinderGeometry(0.16, 0.24, 0.54, 12), chromeMat, 0, 0.32, 0);
+    addMesh(barrelGroup, new THREE.TorusGeometry(0.34, 0.05, 8, 20), neonMat, 0, 0.38, 0, Math.PI / 2, 0, 0);
+    addMesh(barrelGroup, new THREE.SphereGeometry(0.18, 14, 14), neonMat, 0, 0.62, 0);
+  }
+
+  // ==================== 4. НАВЕСНАЯ БРОНЯ И КУПОЛЬНЫЙ ЩИТ ====================
+  const armorGroup = new THREE.Group();
+  body.add(armorGroup);
+  if (loadout.armor === 'front_wedge') {
+    addMesh(armorGroup, new THREE.BoxGeometry(0.86, 0.42, 0.14), hazardMat, -0.36, 0.48, 1.02, 0, 0.28, 0);
+    addMesh(armorGroup, new THREE.BoxGeometry(0.86, 0.42, 0.14), hazardMat, 0.36, 0.48, 1.02, 0, -0.28, 0);
+  } else if (loadout.armor === 'side_skirts') {
+    addMesh(armorGroup, new THREE.BoxGeometry(0.12, 0.44, 1.76), hazardMat, -0.96, 0.46, 0);
+    addMesh(armorGroup, new THREE.BoxGeometry(0.12, 0.44, 1.76), hazardMat, 0.96, 0.46, 0);
+  } else if (loadout.armor === 'carbon_frame') {
+    addMesh(armorGroup, new THREE.BoxGeometry(1.42, 0.08, 0.32), hazardMat, 0, 1.08, -0.88, 0.24, 0, 0);
+  }
+
+  const shieldMat = new THREE.MeshStandardMaterial({
+    color: '#38bdf8',
+    emissive: '#0ea5e9',
+    emissiveIntensity: 0.9,
+    transparent: true,
+    opacity: 0.24,
+    roughness: 0.1,
+    metalness: 0.1,
+    wireframe: false
+  });
+  const shieldBubble = new THREE.Mesh(new THREE.IcosahedronGeometry(1.48, 2), shieldMat);
+  shieldBubble.position.set(0, 0.68, 0);
+  shieldBubble.visible = loadout.armor === 'dome_shield';
+  root.add(shieldBubble);
+
+  // Пламя реактивного рывка сзади
+  const flameMat = new THREE.MeshBasicMaterial({ color: '#fde047', transparent: true, opacity: 0.9 });
+  const flameL = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.85, 10), flameMat);
+  const flameR = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.85, 10), flameMat);
+  flameL.rotation.x = -Math.PI / 2;
+  flameR.rotation.x = -Math.PI / 2;
+  flameL.position.set(-0.36, 0.56, -1.32);
+  flameR.position.set(0.36, 0.56, -1.32);
+  flameL.visible = false;
+  flameR.visible = false;
+  body.add(flameL, flameR);
+
+  const sig = JSON.stringify({ loadout, paintHex, isBoss });
+
+  return {
+    root,
+    body,
+    sig,
+    wheels,
+    spiderLegs,
+    hoverGlow,
+    sawBlade,
+    meleePivot,
+    turret,
+    barrelGroup,
+    armorGroup,
+    shieldBubble,
+    shieldMat,
+    reactorCore,
+    reactorMat,
+    flameL,
+    flameR,
+    meleeKind: loadout.melee,
+    chassisKind: loadout.chassis,
+    swingTimer: 0,
+    recoilTimer: 0,
+    walkPhase: 0
+  };
+}
+
+export function createBattleStage3D(canvas) {
+  if (!canvas || typeof window === 'undefined' || typeof canvas.getContext !== 'function') {
+    return createHeadlessStage();
+  }
+  const probeGl = canvas.getContext('webgl2') || canvas.getContext('webgl');
+  if (!probeGl || typeof probeGl.getShaderPrecisionFormat !== 'function' || typeof probeGl.getParameter !== 'function') {
+    return createHeadlessStage();
+  }
+  const verStr = probeGl.getParameter(probeGl.VERSION);
+  if (typeof verStr !== 'string') {
+    return createHeadlessStage();
+  }
+
+  let renderer = null;
+  try {
+    renderer = new THREE.WebGLRenderer({
+      canvas,
+      context: probeGl,
+      antialias: (window.devicePixelRatio || 1) < 2,
+      powerPreference: 'high-performance',
+      alpha: false
+    });
+  } catch (e) {
+    return createHeadlessStage();
+  }
+
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  renderer.setPixelRatio(dpr);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.12;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color('#070d19');
+  scene.fog = new THREE.FogExp2('#070d19', 0.014);
+
+  // Реалистичные студийные блики на броне через PMREM
+  try {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  } catch (e) { void e; }
+
+  const camera = new THREE.PerspectiveCamera(44, 16 / 9, 0.2, 220);
+  camera.position.set(0, 13.5, -18.5);
+  camera.lookAt(0, 0.8, 0);
+
+  // Освещение Колизея: холодный прожектор сверху + тёплый отсвет кипящей лавы снизу!
+  const hemi = new THREE.HemisphereLight(0xdbeafe, 0x7c2d12, 0.95);
+  scene.add(hemi);
+
+  const keyLight = new THREE.DirectionalLight(0xfffbeb, 2.8);
+  keyLight.position.set(14, 24, -14);
+  keyLight.castShadow = true;
+  keyLight.shadow.mapSize.set(2048, 2048);
+  keyLight.shadow.camera.left = -18;
+  keyLight.shadow.camera.right = 18;
+  keyLight.shadow.camera.top = 18;
+  keyLight.shadow.camera.bottom = -18;
+  keyLight.shadow.camera.near = 2;
+  keyLight.shadow.camera.far = 56;
+  keyLight.shadow.bias = -0.0005;
+  scene.add(keyLight);
+
+  const lavaGlow = new THREE.PointLight(0xf97316, 4.2, 42);
+  lavaGlow.position.set(0, -2.2, 0);
+  scene.add(lavaGlow);
+
+  // ==================== 3D КОЛИЗЕЙ И КИПЯЩАЯ ЛАВА ====================
+  const arenaGroup = new THREE.Group();
+  scene.add(arenaGroup);
+
+  const deckTex = makeDeckTexture(12);
+  const lavaTex = makeLavaTexture();
+
+  const lavaMat = new THREE.MeshStandardMaterial({
+    map: lavaTex,
+    emissiveMap: lavaTex,
+    emissive: new THREE.Color('#ea580c'),
+    emissiveIntensity: 1.55,
+    roughness: 0.45
+  });
+  const lavaSea = new THREE.Mesh(new THREE.CylinderGeometry(58, 58, 0.4, 48), lavaMat);
+  lavaSea.position.set(0, -3.1, 0);
+  scene.add(lavaSea);
+
+  // Внешние трибуны и 8 прожекторных башен Колизея
+  const towerSteel = new THREE.MeshStandardMaterial({ color: '#0f172a', metalness: 0.72, roughness: 0.42 });
+  const lampEmissive = new THREE.MeshBasicMaterial({ color: '#fef08a' });
+  const stadiumWall = new THREE.Mesh(new THREE.CylinderGeometry(28, 24, 9, 16, 1, true), new THREE.MeshStandardMaterial({
+    color: '#0f172a', metalness: 0.5, roughness: 0.7, side: THREE.BackSide
+  }));
+  stadiumWall.position.set(0, 1.5, 0);
+  scene.add(stadiumWall);
+
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+    const tx = Math.sin(a) * 21.5;
+    const tz = Math.cos(a) * 21.5;
+    const pylon = new THREE.Mesh(new THREE.BoxGeometry(1.6, 13, 1.6), towerSteel);
+    pylon.position.set(tx, 3.0, tz);
+    pylon.lookAt(0, 3.0, 0);
+    scene.add(pylon);
+
+    const lampBox = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.8, 0.6), lampEmissive);
+    lampBox.position.set(Math.sin(a) * 20.3, 8.8, Math.cos(a) * 20.3);
+    lampBox.lookAt(0, 0.5, 0);
+    scene.add(lampBox);
+  }
+
+  let currentArenaKey = '';
+  let arenaFloorMesh = null;
+  let arenaWallRing = null;
+  let empSpire = null;
+  const sawMeshes = [];
+
+  function rebuildArena(arenaSpec) {
+    const key = `${arenaSpec.id}_${arenaSpec.radius}_${arenaSpec.openCliff}`;
+    if (key === currentArenaKey) return;
+    currentArenaKey = key;
+
+    while (arenaGroup.children.length > 0) {
+      arenaGroup.remove(arenaGroup.children[0]);
+    }
+    sawMeshes.length = 0;
+    empSpire = null;
+
+    const r = arenaSpec.radius || 12.0;
+    const floorMat = new THREE.MeshStandardMaterial({
+      map: deckTex,
+      metalness: 0.58,
+      roughness: 0.44
+    });
+    arenaFloorMesh = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.92, 2.2, 32), floorMat);
+    arenaFloorMesh.position.set(0, -1.1, 0);
+    arenaFloorMesh.receiveShadow = true;
+    arenaGroup.add(arenaFloorMesh);
+
+    // Ограждение (если нет открытого обрыва в лаву) или светящаяся кромка обрыва
+    const rimMat = new THREE.MeshStandardMaterial({
+      color: arenaSpec.openCliff ? '#f97316' : '#f59e0b',
+      emissive: arenaSpec.openCliff ? '#ea580c' : '#b45309',
+      emissiveIntensity: arenaSpec.openCliff ? 1.4 : 0.4,
+      metalness: 0.65,
+      roughness: 0.28
+    });
+    arenaWallRing = new THREE.Mesh(
+      new THREE.TorusGeometry(r - 0.12, arenaSpec.openCliff ? 0.14 : 0.46, 12, 48),
+      rimMat
+    );
+    arenaWallRing.rotation.x = Math.PI / 2;
+    arenaWallRing.position.set(0, arenaSpec.openCliff ? 0.04 : 0.36, 0);
+    arenaWallRing.castShadow = !arenaSpec.openCliff;
+    arenaGroup.add(arenaWallRing);
+
+    // Напольные вращающиеся 3D циркулярные пилы!
+    const bladeMat = new THREE.MeshStandardMaterial({ color: '#e2e8f0', metalness: 0.94, roughness: 0.16 });
+    const hotEdgeMat = new THREE.MeshStandardMaterial({ color: '#fb923c', emissive: '#ea580c', emissiveIntensity: 1.8 });
+    for (const sw of (arenaSpec.saws || [])) {
+      const sg = new THREE.Group();
+      sg.position.set(sw.x, 0.06, sw.z);
+      arenaGroup.add(sg);
+
+      const disc = new THREE.Mesh(new THREE.CylinderGeometry(sw.r, sw.r, 0.09, 28), bladeMat);
+      disc.castShadow = true;
+      sg.add(disc);
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(sw.r * 0.28, sw.r * 0.34, 0.22, 16), hotEdgeMat);
+      sg.add(hub);
+      for (let t = 0; t < 16; t++) {
+        const a = (t / 16) * Math.PI * 2;
+        const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.34, 4), hotEdgeMat);
+        tooth.position.set(Math.sin(a) * sw.r, 0, Math.cos(a) * sw.r);
+        tooth.rotation.set(Math.PI / 2, 0, -a - 0.35);
+        sg.add(tooth);
+      }
+      sawMeshes.push(sg);
+    }
+
+    // Центральная башня ЭМИ
+    if (arenaSpec.empCenter) {
+      empSpire = new THREE.Group();
+      empSpire.position.set(0, 0, 0);
+      arenaGroup.add(empSpire);
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.68, 2.8, 16), towerSteel);
+      col.position.y = 1.4;
+      col.castShadow = true;
+      empSpire.add(col);
+      const ringMat = new THREE.MeshBasicMaterial({ color: '#38bdf8' });
+      for (const h of [1.1, 1.8, 2.5]) {
+        const tr = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.06, 8, 24), ringMat);
+        tr.rotation.x = Math.PI / 2;
+        tr.position.y = h;
+        empSpire.add(tr);
+      }
+    }
+  }
+
+  // ==================== 3D БОЙЦЫ, СНАРЯДЫ, ЛУЧИ И РАЗЛЕТАЮЩИЕСЯ ОСКОЛКИ ====================
+  let botRigA = null;
+  let botRigB = null;
+
+  const fxGroup = new THREE.Group();
+  scene.add(fxGroup);
+
+  const projPool = [];
+  const minePool = [];
+  const debrisList = []; // 3D искры и куски отбитой брони с гравитацией!
+  const beamList = [];   // 3D лучи рельсотрона / ЭМИ / трос гарпуна
+  const ringList = [];   // 3D ударные волны
+
+  const sparkGeo = new THREE.BoxGeometry(0.14, 0.14, 0.14);
+  const armorChunkGeo = new THREE.BoxGeometry(0.42, 0.12, 0.34);
+  const rng = createPrng(20261129);
+
+  function spawnSparks3D(x, y, z, colorHex = '#fde047', count = 14, isArmorBreak = false) {
+    const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+    for (let i = 0; i < count; i++) {
+      const m = new THREE.Mesh(isArmorBreak && i < 4 ? armorChunkGeo : sparkGeo, mat);
+      m.position.set(x, y, z);
+      const ang = rng() * Math.PI * 2;
+      const spd = (isArmorBreak ? 4.5 : 3.2) + rng() * 7.5;
+      fxGroup.add(m);
+      debrisList.push({
+        mesh: m,
+        vx: Math.cos(ang) * spd,
+        vy: 3.0 + rng() * 6.5,
+        vz: Math.sin(ang) * spd,
+        rx: (rng() - 0.5) * 14,
+        rz: (rng() - 0.5) * 14,
+        ttl: isArmorBreak ? 1.35 : (0.35 + rng() * 0.35)
+      });
+    }
+  }
+
+  function spawnShockwave3D(x, z, colorHex = '#38bdf8', maxScale = 4.2) {
+    const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.85, side: THREE.DoubleSide });
+    const mesh = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.62, 28), mat);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(x, 0.14, z);
+    fxGroup.add(mesh);
+    ringList.push({ mesh, mat, scale: 1, maxScale, ttl: 0.36, maxTtl: 0.36 });
+  }
+
+  function spawnBeam3D(x1, z1, x2, z2, colorHex = '#38bdf8', ttl = 0.22) {
+    const dx = x2 - x1;
+    const dz = z2 - z1;
+    const len = Math.max(0.2, Math.hypot(dx, dz));
+    const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.95 });
+    const geo = new THREE.CylinderGeometry(0.11, 0.11, len, 10);
+    geo.rotateX(Math.PI / 2);
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set((x1 + x2) * 0.5, 0.88, (z1 + z2) * 0.5);
+    mesh.lookAt(x2, 0.88, z2);
+    fxGroup.add(mesh);
+    beamList.push({ mesh, mat, ttl, maxTtl: ttl });
+  }
+
+  // Состояние камеры: свободное вращение мышью/пальцем + 3 ракурса
+  const camState = {
+    mode: 'broadcast', // 'broadcast' | 'chase' | 'top'
+    userYawOffset: 0.32,
+    userPitch: 0.58,
+    userDistMul: 1.0,
+    dragging: false,
+    lastX: 0,
+    lastY: 0,
+    shake: 0,
+    curPos: new THREE.Vector3(0, 12, -17),
+    curLook: new THREE.Vector3(0, 0.8, 0)
+  };
+
+  // Вращение 3D-камеры мышью / тачем и зум колесом
+  canvas.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    camState.dragging = true;
+    camState.lastX = e.clientX;
+    camState.lastY = e.clientY;
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!camState.dragging) return;
+    const dx = e.clientX - camState.lastX;
+    const dy = e.clientY - camState.lastY;
+    camState.lastX = e.clientX;
+    camState.lastY = e.clientY;
+    camState.userYawOffset -= dx * 0.007;
+    camState.userPitch = Math.max(0.24, Math.min(1.22, camState.userPitch + dy * 0.005));
+  });
+  window.addEventListener('pointerup', () => { camState.dragging = false; });
+  canvas.addEventListener('wheel', (e) => {
+    camState.userDistMul = Math.max(0.55, Math.min(1.65, camState.userDistMul + (e.deltaY > 0 ? 0.08 : -0.08)));
+  }, { passive: true });
+
+  function resize(w, h) {
+    const cw = Math.max(320, Math.floor(w));
+    const ch = Math.max(220, Math.floor(h));
+    renderer.setSize(cw, ch, false);
+    camera.aspect = cw / ch;
+    camera.updateProjectionMatrix();
+  }
+
+  function updateFighterRig(rig, botState, targetState, dt, paintHex, isBoss) {
+    const sig = JSON.stringify({ loadout: botState.loadout, paintHex, isBoss });
+    if (!rig || rig.sig !== sig) {
+      if (rig) scene.remove(rig.root);
+      rig = buildRobot3D(botState.loadout, paintHex, isBoss);
+      scene.add(rig.root);
+    }
+
+    // Позиция + падение в лаву при вылете за край!
+    const fallY = botState.fellOut ? -2.4 : 0;
+    rig.root.position.x = botState.x;
+    rig.root.position.z = botState.z;
+    rig.root.position.y += (fallY - rig.root.position.y) * Math.min(1, dt * 10);
+    rig.root.rotation.y = botState.yaw;
+
+    const speed = Math.hypot(botState.vx || 0, botState.vz || 0);
+    rig.walkPhase += speed * dt * 2.8;
+
+    // 1. Анимация колёс / паучьих лап / левитации ховера
+    for (const w of rig.wheels) {
+      w.rotation.x += speed * dt * 2.2;
+    }
+    for (const leg of rig.spiderLegs) {
+      const s = Math.sin(rig.walkPhase * 2.2 + leg.phase);
+      const lift = Math.max(0, Math.cos(rig.walkPhase * 2.2 + leg.phase)) * Math.min(1, speed * 0.35);
+      leg.hip.rotation.y = leg.baseYaw + s * 0.24 * Math.min(1, speed * 0.35);
+      leg.thigh.position.y = lift * 0.16;
+      leg.knee.rotation.x = -lift * 0.38;
+    }
+    if (rig.chassisKind === 'hover') {
+      rig.body.position.y = 0.12 + Math.sin(performance.now() * 0.005) * 0.07;
+      rig.body.rotation.x = Math.min(0.18, speed * 0.015);
+    } else {
+      rig.body.position.y = 0;
+      rig.body.rotation.x = 0;
+    }
+
+    // 2. Анимация оружия ближнего боя
+    if (rig.sawBlade) {
+      rig.sawBlade.rotation.y += dt * 28;
+    }
+    if (rig.swingTimer > 0) {
+      rig.swingTimer = Math.max(0, rig.swingTimer - dt * 4.5);
+      const p = Math.sin(rig.swingTimer * Math.PI);
+      if (rig.meleeKind === 'flipper') rig.meleePivot.rotation.x = -p * 0.85;
+      else if (rig.meleeKind === 'hammer') rig.meleePivot.rotation.x = p * 1.35;
+    } else {
+      rig.meleePivot.rotation.x = 0;
+    }
+
+    // 3. Поворот верхней турели прямо на врага + отдача ствола!
+    if (targetState) {
+      const worldAng = Math.atan2(targetState.x - botState.x, targetState.z - botState.z);
+      rig.turret.rotation.y = worldAng - botState.yaw;
+    }
+    if (rig.recoilTimer > 0) {
+      rig.recoilTimer = Math.max(0, rig.recoilTimer - dt * 5.5);
+      rig.barrelGroup.position.z = -rig.recoilTimer * 0.24;
+    } else {
+      rig.barrelGroup.position.z = 0;
+    }
+
+    // 4. Навесная броня исчезает в 3D, когда её сбили!
+    rig.armorGroup.visible = !botState.armorBroken;
+
+    // 5. Энергетический купол (пульсирует пока есть щит!)
+    if (botState.loadout.armor === 'dome_shield' && botState.shield > 1) {
+      rig.shieldBubble.visible = true;
+      rig.shieldMat.opacity = 0.12 + 0.22 * (botState.shield / Math.max(1, botState.maxShield));
+      rig.shieldBubble.rotation.y += dt * 0.8;
+    } else {
+      rig.shieldBubble.visible = false;
+    }
+
+    // 6. Свечение нагрева реактора и пламя рывка/форсажа
+    const heatRatio = Math.min(1, (botState.heat || 0) / 100);
+    rig.reactorMat.emissive.setHex(heatRatio > 0.65 ? 0xf97316 : 0x0ea5e9);
+    rig.reactorMat.emissiveIntensity = 1.4 + heatRatio * 2.5;
+
+    const boosting = (botState.overdriveSec || 0) > 0 || speed > botState.stats.topSpeed * 1.12;
+    rig.flameL.visible = boosting;
+    rig.flameR.visible = boosting;
+
+    return rig;
+  }
+
+  function pushEvents(events, bout) {
+    if (!events) return;
+    for (const h of (events.hits || [])) {
+      const isArmor = h.kind === 'armor_break';
+      const col = h.kind === 'emp' ? '#c084fc' : (h.kind === 'arena_saw' || isArmor ? '#fb923c' : '#fde047');
+      spawnSparks3D(h.x, 0.72, h.z, col, isArmor ? 22 : 10, isArmor);
+      if (h.kind === 'hammer' || h.kind === 'flipper' || h.kind === 'mine' || h.kind === 'emp') {
+        spawnShockwave3D(h.x, h.z, col, h.kind === 'emp' ? 5.2 : 3.4);
+        camState.shake = Math.min(0.45, camState.shake + 0.22);
+      }
+      if (bout) {
+        if (h.kind === 'flipper' || h.kind === 'hammer') {
+          const dA = Math.hypot(bout.botA.x - h.x, bout.botA.z - h.z);
+          const dB = Math.hypot(bout.botB.x - h.x, bout.botB.z - h.z);
+          if (dA < dB && botRigB) botRigB.swingTimer = 1.0;
+          else if (botRigA) botRigA.swingTimer = 1.0;
+        }
+      }
+    }
+    for (const b of (events.beams || [])) {
+      spawnBeam3D(b.x1, b.z1, b.x2, b.z2, b.color || '#38bdf8', b.ttl || 0.22);
+      if (bout && botRigA && Math.hypot(b.x1 - bout.botA.x, b.z1 - bout.botA.z) < 1.5) botRigA.recoilTimer = 1.0;
+      if (bout && botRigB && Math.hypot(b.x1 - bout.botB.x, b.z1 - bout.botB.z) < 1.5) botRigB.recoilTimer = 1.0;
+    }
+  }
+
+  function syncProjectilesAndMines(bout) {
+    const projs = bout ? bout.projectiles : [];
+    while (projPool.length < projs.length) {
+      const m = new THREE.Mesh(
+        new THREE.SphereGeometry(0.24, 10, 10),
+        new THREE.MeshBasicMaterial({ color: '#38bdf8' })
+      );
+      fxGroup.add(m);
+      projPool.push(m);
+    }
+    for (let i = 0; i < projPool.length; i++) {
+      if (i < projs.length) {
+        projPool[i].visible = true;
+        projPool[i].position.set(projs[i].x, 0.88, projs[i].z);
+        projPool[i].material.color.set(projs[i].color || '#38bdf8');
+      } else {
+        projPool[i].visible = false;
+      }
+    }
+
+    const mines = bout ? bout.mines : [];
+    while (minePool.length < mines.length) {
+      const m = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.36, 0.42, 0.16, 14),
+        new THREE.MeshStandardMaterial({ color: '#dc2626', emissive: '#ef4444', emissiveIntensity: 1.4 })
+      );
+      fxGroup.add(m);
+      minePool.push(m);
+    }
+    for (let i = 0; i < minePool.length; i++) {
+      if (i < mines.length) {
+        minePool[i].visible = true;
+        minePool[i].position.set(mines[i].x, 0.10, mines[i].z);
+      } else {
+        minePool[i].visible = false;
+      }
+    }
+  }
+
+  function stepFx(dt) {
+    if (lavaTex) {
+      lavaTex.offset.x = (lavaTex.offset.x + dt * 0.04) % 1;
+      lavaTex.offset.y = (lavaTex.offset.y + dt * 0.025) % 1;
+    }
+    for (const s of sawMeshes) {
+      s.rotation.y += dt * 16;
+    }
+    if (empSpire) {
+      empSpire.rotation.y += dt * 2.4;
+    }
+
+    for (let i = debrisList.length - 1; i >= 0; i--) {
+      const d = debrisList[i];
+      d.ttl -= dt;
+      if (d.ttl <= 0) {
+        fxGroup.remove(d.mesh);
+        debrisList.splice(i, 1);
+        continue;
+      }
+      d.vy -= 18 * dt;
+      d.mesh.position.x += d.vx * dt;
+      d.mesh.position.y += d.vy * dt;
+      d.mesh.position.z += d.vz * dt;
+      if (d.mesh.position.y < 0.08 && Math.hypot(d.mesh.position.x, d.mesh.position.z) < 12) {
+        d.mesh.position.y = 0.08;
+        d.vy = Math.abs(d.vy) * 0.42;
+      }
+      d.mesh.rotation.x += d.rx * dt;
+      d.mesh.rotation.z += d.rz * dt;
+    }
+
+    for (let i = ringList.length - 1; i >= 0; i--) {
+      const r = ringList[i];
+      r.ttl -= dt;
+      if (r.ttl <= 0) {
+        fxGroup.remove(r.mesh);
+        ringList.splice(i, 1);
+        continue;
+      }
+      const k = 1 - r.ttl / r.maxTtl;
+      const sc = 1 + k * r.maxScale;
+      r.mesh.scale.setScalar(sc);
+      r.mat.opacity = (1 - k) * 0.85;
+    }
+
+    for (let i = beamList.length - 1; i >= 0; i--) {
+      const b = beamList[i];
+      b.ttl -= dt;
+      if (b.ttl <= 0) {
+        fxGroup.remove(b.mesh);
+        beamList.splice(i, 1);
+        continue;
+      }
+      b.mat.opacity = b.ttl / b.maxTtl;
+    }
+  }
+
+  function renderFrame(game, dt) {
+    const bout = game.getActiveBout();
+    const campaign = game.campaign;
+
+    if (bout) {
+      rebuildArena(bout.arena);
+      const paintA = bout.botA.paint || campaign.paint || '#0ea5e9';
+      const paintB = bout.botB.paint || (bout.opponent && bout.opponent.paint) || (bout.opponent && bout.opponent.isBoss ? '#e11d48' : '#ef4444');
+      botRigA = updateFighterRig(botRigA, bout.botA, bout.botB, dt, paintA, false);
+      botRigB = updateFighterRig(botRigB, bout.botB, bout.botA, dt, paintB, Boolean(bout.opponent && bout.opponent.isBoss));
+      if (botRigB) botRigB.root.visible = true;
+      syncProjectilesAndMines(bout);
+
+      // Умная ТВ-камера: всегда держит ОБОИХ роботов крупно в кадре!
+      const midX = (bout.botA.x + bout.botB.x) * 0.5;
+      const midZ = (bout.botA.z + bout.botB.z) * 0.5;
+      const sep = Math.hypot(bout.botA.x - bout.botB.x, bout.botA.z - bout.botB.z);
+
+      let targetPos;
+      let targetLook;
+
+      if (camState.mode === 'chase' && !bout.isShowMatch) {
+        const backDist = 6.8 * camState.userDistMul;
+        targetPos = new THREE.Vector3(
+          bout.botA.x - Math.sin(bout.botA.yaw) * backDist,
+          3.8,
+          bout.botA.z - Math.cos(bout.botA.yaw) * backDist
+        );
+        targetLook = new THREE.Vector3(
+          bout.botA.x + Math.sin(bout.botA.yaw) * 5.0,
+          1.0,
+          bout.botA.z + Math.cos(bout.botA.yaw) * 5.0
+        );
+      } else if (camState.mode === 'top') {
+        targetPos = new THREE.Vector3(midX * 0.35, 22.5 * camState.userDistMul, midZ * 0.35 - 3.5);
+        targetLook = new THREE.Vector3(midX * 0.4, 0.5, midZ * 0.4);
+      } else {
+        if (bout.isShowMatch && !camState.dragging) {
+          camState.userYawOffset += dt * 0.22;
+        }
+        const dist = Math.max(10.5, Math.min(20.5, 9.2 + sep * 0.72)) * camState.userDistMul;
+        const h = Math.sin(camState.userPitch) * dist + 2.2;
+        const rHoriz = Math.cos(camState.userPitch) * dist;
+        targetPos = new THREE.Vector3(
+          midX * 0.6 + Math.sin(camState.userYawOffset) * rHoriz,
+          h,
+          midZ * 0.6 - Math.cos(camState.userYawOffset) * rHoriz
+        );
+        targetLook = new THREE.Vector3(midX * 0.75, 0.85, midZ * 0.75);
+      }
+
+      camState.curPos.lerp(targetPos, Math.min(1, dt * 6.5));
+      camState.curLook.lerp(targetLook, Math.min(1, dt * 8.5));
+    } else {
+      // Крупный план твоего 3D-робота на подиуме Колизея при сборке!
+      rebuildArena({ id: 0, radius: 11.5, openCliff: true, saws: [], empCenter: false });
+      const previewState = {
+        x: 0, z: 0, yaw: 0, vx: 1.6, vz: 0,
+        fellOut: false, armorBroken: false,
+        shield: campaign.loadout.armor === 'dome_shield' ? 58 : 0, maxShield: 58,
+        heat: 15, overdriveSec: 0,
+        loadout: campaign.loadout,
+        stats: { topSpeed: 10 }
+      };
+      botRigA = updateFighterRig(botRigA, previewState, null, dt, campaign.paint || '#0ea5e9', false);
+      if (botRigB) botRigB.root.visible = false;
+      syncProjectilesAndMines(null);
+
+      if (!camState.dragging) camState.userYawOffset += dt * 0.45;
+      const dist = 6.2 * camState.userDistMul;
+      camState.curPos.lerp(new THREE.Vector3(
+        Math.sin(camState.userYawOffset) * dist,
+        2.65,
+        -Math.cos(camState.userYawOffset) * dist
+      ), Math.min(1, dt * 7));
+      camState.curLook.lerp(new THREE.Vector3(0, 0.78, 0), Math.min(1, dt * 8));
+    }
+
+    stepFx(dt);
+
+    if (camState.shake > 0.001) {
+      camState.shake = Math.max(0, camState.shake - dt * 1.8);
+      camera.position.set(
+        camState.curPos.x + (rng() - 0.5) * camState.shake,
+        camState.curPos.y + (rng() - 0.5) * camState.shake,
+        camState.curPos.z + (rng() - 0.5) * camState.shake
+      );
+    } else {
+      camera.position.copy(camState.curPos);
+    }
+    camera.lookAt(camState.curLook);
+
+    renderer.render(scene, camera);
+  }
+
+  function screenToArenaGround(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    const ndcX = ((clientX - rect.left) / rect.width) * 2 - 1;
+    const ndcY = -((clientY - rect.top) / rect.height) * 2 + 1;
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2(ndcX, ndcY), camera);
+    const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.5);
+    const hit = new THREE.Vector3();
+    if (ray.ray.intersectPlane(plane, hit)) {
+      return { x: hit.x, z: hit.z };
+    }
+    return null;
+  }
+
+  function cycleCameraMode() {
+    const order = ['broadcast', 'chase', 'top'];
+    camState.mode = order[(order.indexOf(camState.mode) + 1) % order.length];
+    return camState.mode;
+  }
+
+  function focusShowcase() {
+    camState.userDistMul = 0.92;
+    camState.userPitch = 0.42;
+  }
+
+  return {
+    isWebGL: true,
+    resize,
+    renderFrame,
+    pushEvents,
+    screenToArenaGround,
+    cycleCameraMode,
+    focusShowcase,
+    getCameraMode: () => camState.mode
+  };
+}
+
+function createHeadlessStage() {
+  let mode = 'broadcast';
+  return {
+    isWebGL: false,
+    resize() {},
+    renderFrame() {},
+    pushEvents() {},
+    screenToArenaGround() { return { x: 0, z: 5 }; },
+    cycleCameraMode() {
+      const order = ['broadcast', 'chase', 'top'];
+      mode = order[(order.indexOf(mode) + 1) % order.length];
+      return mode;
+    },
+    focusShowcase() {},
+    getCameraMode: () => mode
+  };
+}

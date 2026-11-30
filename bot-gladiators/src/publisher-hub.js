@@ -120,6 +120,7 @@
       fetchText('./src/brain.js'),
       fetchText('./src/arena-sim.js'),
       fetchText('./src/rope-board-ui.js'),
+      fetchText('./src/stage3d.bundle.js'),
       fetchText('./src/main.js'),
       fetchText('./cover.svg')
     ]).then(function (arr) {
@@ -133,8 +134,9 @@
       var brainJs = arr[7];
       var arenaJs = arr[8];
       var ropeUiJs = arr[9];
-      var mainJs = arr[10];
-      var coverSvg = arr[11];
+      var stage3dJs = arr[10];
+      var mainJs = arr[11];
+      var coverSvg = arr[12];
 
       var oSc = '<' + 'script>';
       var cSc = '</' + 'script>';
@@ -162,6 +164,7 @@
         .replace(/<script\s+src="src\/brain\.js"><\/script>/g, '')
         .replace(/<script\s+src="src\/arena-sim\.js"><\/script>/g, '')
         .replace(/<script\s+src="src\/rope-board-ui\.js"><\/script>/g, '')
+        .replace(/<script\s+src="src\/stage3d\.bundle\.js"><\/script>/g, '')
         .replace(/<script\s+src="src\/main\.js"><\/script>/g, '')
         .replace(/<script\s+src="\.\.\/shared\/engine-bootstrap\.js"\s+defer><\/script>/g, '');
 
@@ -169,7 +172,7 @@
         html = html.replace(/data-hide-in-portal/g, 'data-hide-in-portal hidden');
       }
 
-      var scriptsJoined = [ratcoreJs, inlineBridge, i18nJs, sdkJs, partsJs, brainJs, arenaJs, ropeUiJs, mainJs]
+      var scriptsJoined = [ratcoreJs, inlineBridge, i18nJs, sdkJs, partsJs, brainJs, arenaJs, ropeUiJs, stage3dJs, mainJs]
         .map(function (code) { return oSc + '\n' + escapeCloseScript(code) + '\n' + cSc; })
         .join('\n');
 
