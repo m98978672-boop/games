@@ -473,6 +473,7 @@ input, select, textarea {
   border-radius: 18px;
   padding: 10px 14px;
   box-shadow: 0 12px 42px rgba(0, 0, 0, 0.65);
+  contain: layout style;
 }
 
 .bg-dock-header {
@@ -642,6 +643,29 @@ input, select, textarea {
   align-items: flex-start;
   gap: 12px;
   margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.bg-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.bg-slots-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 11px;
+  padding: 7px 10px;
+  border-radius: 11px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  font-size: 12px;
+  font-weight: 800;
+  color: #fde047;
 }
 
 .bg-drawer-head h3 {
@@ -1016,6 +1040,7 @@ input, select, textarea {
   transform: translateX(-50%) scale(var(--ui-scale));
   transform-origin: top center;
   width: min(860px, calc(95vw / var(--ui-scale)));
+  contain: layout style;
 }
 
 /* Планшеты и мобильные телефоны: компактная 1-строчная карусель ботов, чтобы 3D-арена занимала почти весь экран! */

@@ -6,8 +6,8 @@
     "games": 236,
     "storefront": 20,
     "collection": 216,
-    "files": 2183,
-    "totalBytes": 54279268,
+    "files": 2185,
+    "totalBytes": 54321346,
     "chunks": 406,
     "blockedFiles": 5
   },
@@ -21,11 +21,11 @@
       "play": "polycity/index.html",
       "cover": "polycity/cover.svg",
       "dir": "polycity",
-      "infoHash": "9b8ca6697375d5b2c0e497bdfce1914e68760e2a4dc77b711d4e8c158f0b8472",
-      "totalSize": 58319,
+      "infoHash": "4cef6f20cbf82e7917cf77e93d0dab4e7ab8acacc009c361dafcdd2aaede4b95",
+      "totalSize": 75031,
       "chunkSize": 262144,
       "chunkCount": 1,
-      "fileCount": 6,
+      "fileCount": 8,
       "files": [
         {
           "path": "cover.svg",
@@ -33,19 +33,29 @@
           "sha256": "570d3c46736b93a31070feaa82ae68c270eca28e45ae7d830edd5e6930a2de5d"
         },
         {
+          "path": "ferry.js",
+          "size": 1880,
+          "sha256": "6bbbe77ef90bcd00cdfaa22ce6cf96fdca45fce8007ff67be7980d3ebd9b4e21"
+        },
+        {
           "path": "index.html",
-          "size": 6536,
-          "sha256": "59c7954522f10435146a35fcdb1bff733e57a0158ec72eb7cdb5cb152e4f5fcd"
+          "size": 7228,
+          "sha256": "a2db2e98b20b8811c5459724cf0868ea38aac34934e5f33547b1832401cb22a1"
+        },
+        {
+          "path": "joints.js",
+          "size": 1850,
+          "sha256": "e75924516661941a041f16f1d323f2b0decebc85e30d9019e65a4954c291ae04"
         },
         {
           "path": "main.js",
-          "size": 19160,
-          "sha256": "811e1f36c2bb658eaa0c4f0fbb3a2cda0230c8c298a27974378353183169c081"
+          "size": 25209,
+          "sha256": "c102d3c75e51d2e76aaf6849ce53cacba0b70e8ff619432a7f568007b2f7db1c"
         },
         {
           "path": "style.css",
-          "size": 10520,
-          "sha256": "c78ffbd28a6364bee44f70b81ad63e607558adeb57640cbbdf6e4902a32d4ddf"
+          "size": 11539,
+          "sha256": "36d82699462c87da278bd7c601515fc9a21572cfdac4014385386b8686596c86"
         },
         {
           "path": "traffic.js",
@@ -54,8 +64,8 @@
         },
         {
           "path": "world.js",
-          "size": 18347,
-          "sha256": "54e106411ead7a76e53fc509bdc4e029010c0a575fb16c677cb2c6733be69a04"
+          "size": 23569,
+          "sha256": "ff0df472744b91e16c3be921e42236031b553b84bcd113ebfc8ca8fb752a6341"
         }
       ],
       "blocked": [],
@@ -72,8 +82,8 @@
       "play": "bot-gladiators/index.html",
       "cover": "bot-gladiators/cover.svg",
       "dir": "bot-gladiators",
-      "infoHash": "dc3489c3313a8fc5ecef2e30b884fe012a21128c895d96f028567fa51e6411a8",
-      "totalSize": 949390,
+      "infoHash": "a28b076c8bd1c8aa0018ff45d074148446a719480767eac8b1240362fde78201",
+      "totalSize": 974756,
       "chunkSize": 262144,
       "chunkCount": 4,
       "fileCount": 16,
@@ -90,8 +100,8 @@
         },
         {
           "path": "index.html",
-          "size": 20844,
-          "sha256": "7621f119afc522235eed0f0edae1916cb9e5c92b31278bc3cf5e1b733aa059f5"
+          "size": 23512,
+          "sha256": "4fbf545f2ec6668be69e6375bed2f558330d33850cc7009af64e2c5507e22177"
         },
         {
           "path": "package.json",
@@ -110,8 +120,8 @@
         },
         {
           "path": "src/brain.js",
-          "size": 32079,
-          "sha256": "3991dac25e14de139fd3f8e25b6c46a5223f88b9241589cc8a1d1d4d403cf766"
+          "size": 32418,
+          "sha256": "680d0f844a276693284bbe89d8d6081a445b7fef584cefaf5e0ba705df6632fe"
         },
         {
           "path": "src/i18n.js",
@@ -120,8 +130,8 @@
         },
         {
           "path": "src/main.js",
-          "size": 66345,
-          "sha256": "3456f6966a251dd6a4e3ef1dc2e0132be33ade0f6393ec4c89c6d937e1261f0a"
+          "size": 78086,
+          "sha256": "ee5d1338962b5bbaf96de1fd38591c193184bf80aa91b1dc2c2f1a1d5ede384d"
         },
         {
           "path": "src/parts.js",
@@ -145,18 +155,18 @@
         },
         {
           "path": "src/stage3d-entry.mjs",
-          "size": 72761,
-          "sha256": "0e21df708dc88f173548d0dd27a7f98100fc295537239251af4290f8c07a15a1"
+          "size": 79558,
+          "sha256": "2cd94935f0852ab5cd6eb5d9f87dee27f172acfc2d4e98276f096a6beae04ab7"
         },
         {
           "path": "src/stage3d.bundle.js",
-          "size": 584211,
-          "sha256": "ea65d76a33999eb554a2fb4085c8be6f50e9a02a78c6536b4cf0e9589650d3b9"
+          "size": 587571,
+          "sha256": "5730fd459a7e0557642982319f5b7dd52a2e567c58edf6425dfac8abe4610771"
         },
         {
           "path": "style.css",
-          "size": 23147,
-          "sha256": "b673e22e63daf681f0da33d985e5cb1d99491f117e05b11fd501f6fe5d35d715"
+          "size": 23608,
+          "sha256": "debf560d50c8da5d6b96707db87c22e08031e7e52aac03c0a78394a39c46090a"
         }
       ],
       "blocked": [],

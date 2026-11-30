@@ -12,7 +12,7 @@
 <header class="bar">
   <a class="brand" href="./" aria-label="Полис 32 — начало"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 29 9.5v13L16 30 3 22.5v-13zM3 9.5l13 7.6 13-7.6M16 17.1V30M9.5 6l13 7.5"/></svg><span>ПОЛИС<span class="slash">/</span>32<small>ГОРОДСКАЯ СРЕДА</small></span></a>
   <div class="bar-mid"><i></i> СИМУЛЯЦИЯ ГОРОДА <span> / </span> В РЕАЛЬНОМ ВРЕМЕНИ</div>
-  <div class="nav"><button id="map-toggle" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zm6-3v15m6-12v15"/></svg><b>Карта</b></button><button id="sound-toggle" type="button" aria-label="Звук выключен" aria-pressed="false" title="Выключить звук"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3zM16 9a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10"/></svg></button><button id="guide-toggle" type="button" aria-label="Управление" aria-expanded="false">?</button></div>
+  <div class="nav"><button id="map-toggle" type="button" aria-label="Карта" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zm6-3v15m6-12v15"/></svg><b>Карта</b></button><button id="sound-toggle" type="button" aria-label="Звук выключен" aria-pressed="false" title="Выключить звук"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3zM16 9a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10"/></svg></button><button id="light-toggle" type="button" aria-label="Сумерки" aria-pressed="false" title="Переключить на сумерки">◐</button><button id="guide-toggle" type="button" aria-label="Управление" aria-expanded="false">?</button></div>
 </header>
 <main id="view" class="view">
   <canvas id="scene" tabindex="-1" aria-label="Трёхмерный геометрический город"></canvas>
@@ -20,7 +20,7 @@
   <section id="intro" class="intro">
     <div class="eyebrow"><span></span> ИНТЕРАКТИВНЫЙ 3D-МИР <i></i> 01 / ПОЛИС</div>
     <h1>Город<br><em>геометрии<span>.</span></em></h1>
-    <p>Сто кварталов, живые улицы и пять зданий, открытых для исследования. Выбери свой маршрут.</p>
+    <p>Сто кварталов, пять открытых зданий и речной маршрут. Выбери свой путь — пешком или на пароме.</p>
     <button class="primary" id="start" type="button" disabled>Загрузка города…</button>
     <div id="status" class="intro-caption" role="status">ПРОЦЕДУРНЫЙ ГОРОД <span>◆</span> СВОБОДНАЯ ПРОГУЛКА</div>
   </section>
@@ -32,6 +32,7 @@
   </aside>
   <section class="mission" aria-label="Открытые здания"><span class="mission-icon">◇</span><div><strong id="location">Центральный бульвар</strong><span id="progress">Открыто 0 / 5 зданий</span><span id="journal">Экспонаты: 0 / 5</span></div></section>
   <div class="game-buttons"><button id="inspect" type="button" hidden>Изучить · E</button><button id="overview" type="button">Обзор</button></div>
+  <aside class="ferry-panel" id="ferry-panel" hidden><strong>РЕЧНОЙ МАРШРУТ</strong><span id="ferry-status"></span><button type="button" id="ferry-action" hidden></button></aside>
   <div id="waypoint" class="waypoint" hidden><span id="waypoint-arrow" aria-hidden="true">↑</span> <span id="waypoint-name"></span></div>
   <div id="toast" class="toast" role="status" hidden></div>
   <dialog id="finale" class="finale">
@@ -49,7 +50,7 @@
     </div>
   </dialog>
   <div id="touch" class="touch" aria-label="Сенсорное движение"><button data-key="KeyW" aria-label="Вперёд">↑</button><div><button data-key="KeyA" aria-label="Влево">←</button><button data-key="KeyS" aria-label="Назад">↓</button><button data-key="KeyD" aria-label="Вправо">→</button></div></div>
-  <dialog id="guide" class="guide"><div class="eyebrow"><span></span> ПОЛИС / 32</div><h2>Управление</h2><p><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> или стрелки — движение. Перетаскивай сцену для обзора или нажми на город, чтобы управлять камерой мышью.</p><p><kbd>Shift</kbd> — бег. <kbd>E</kbd> — изучить ближайший экспонат. <kbd>M</kbd> — карта. <kbd>R</kbd> — вернуться на бульвар. <kbd>Esc</kbd> — освободить курсор.</p><p>На телефоне используй экранные стрелки и свайп по городу. Чтобы отметить здание на карте, просто зайди внутрь через цветной портал.</p><p>Выбери здание на развёрнутой карте: стрелка покажет направление до входа.</p><p><button type="button" id="reset-progress">Сбросить журнал</button></p><form method="dialog"><button class="primary">Понятно <span>↗</span></button></form></dialog>
+  <dialog id="guide" class="guide"><div class="eyebrow"><span></span> ПОЛИС / 32</div><h2>Управление</h2><p><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> или стрелки — движение. Перетаскивай сцену для обзора или нажми на город, чтобы управлять камерой мышью.</p><p><kbd>Shift</kbd> — бег. <kbd>E</kbd> — изучить ближайший экспонат. <kbd>M</kbd> — карта. <kbd>R</kbd> — вернуться на бульвар. <kbd>Esc</kbd> — освободить курсор.</p><p>На телефоне используй экранные стрелки и свайп по городу. Чтобы отметить здание на карте, просто зайди внутрь через цветной портал.</p><p>Выбери здание или причал на развёрнутой карте: стрелка покажет направление. На причале дождись парома и нажми E, чтобы сесть; в пути E назначает выход на следующей остановке.</p><p><label><input type="checkbox" id="calm-camera" checked> Стабильная камера без покачивания</label></p><p><button type="button" id="reset-progress">Сбросить журнал</button></p><form method="dialog"><button class="primary">Понятно <span>↗</span></button></form></dialog>
 </main>
 <footer class="footer">
   <div class="telemetry"><span><i></i> <b id="fps">—</b> FPS</span><span>320 × 320 М</span><span>100 КВАРТАЛОВ</span></div>

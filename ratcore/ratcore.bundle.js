@@ -10191,6 +10191,7 @@ uniform vec3 u_sunDir;
 uniform vec3 u_fogColor;
 uniform vec2 u_fogRange;
 uniform bool u_twoSided;
+uniform vec3 u_lightTint;
 uniform int u_styleMode; // 0=none, 1=ps1, 2=crt, 3=thermal, 4=nightvision, 5=cel
 out vec4 outColor;
 
@@ -10198,7 +10199,7 @@ void main() {
   vec3 normal = normalize(v_normal) * (u_twoSided && !gl_FrontFacing ? -1.0 : 1.0);
   float ambient = u_twoSided ? 0.56 : 0.28;
   float light = ambient + (1.0 - ambient) * max(dot(normal, normalize(u_sunDir)), 0.0);
-  vec3 rgb = v_color.rgb * light;
+  vec3 rgb = v_color.rgb * light * u_lightTint;
   if (u_styleMode == 1) {
     rgb = floor(rgb * 5.0 + 0.5) / 5.0;
   } else if (u_styleMode == 3) {
@@ -10284,22 +10285,24 @@ function makeLookAt([ex, ey, ez], [tx, ty, tz]) {
   return m;
 }
 
-function makeModelMatrix(tx, ty, tz, yawRad, scale) {
+function makeModelMatrix(tx, ty, tz, yawRad, scale, pitchRad = 0) {
   const c = Math.cos(yawRad) * scale;
   const s = Math.sin(yawRad) * scale;
   const m = new Float32Array(16);
   m[0] = c; m[2] = -s;
-  m[5] = scale;
-  m[8] = s; m[10] = c;
+  const cp = Math.cos(pitchRad), sp = Math.sin(pitchRad);
+  m[4] = s * sp; m[5] = scale * cp; m[6] = c * sp;
+  m[8] = s * cp; m[9] = -scale * sp; m[10] = c * cp;
   m[12] = tx; m[13] = ty; m[14] = tz;
   m[15] = 1;
   return m;
 }
 
-function makeNormalMat3(yawRad) {
+function makeNormalMat3(yawRad, pitchRad = 0) {
   const c = Math.cos(yawRad);
   const s = Math.sin(yawRad);
-  return new Float32Array([c, 0, -s, 0, 1, 0, s, 0, c]);
+  const cp = Math.cos(pitchRad), sp = Math.sin(pitchRad);
+  return new Float32Array([c, 0, -s, s * sp, cp, c * sp, s * cp, -sp, c * cp]);
 }
 
 // Преобразование неиндексированного или индексированного запечатанного меша в плотный интерлив буфер (pos3 + norm3 + rgba4)
@@ -10419,6 +10422,7 @@ class WebGL2Renderer {
         u_mvp: gl.getUniformLocation(prog, 'u_mvp'),
         u_normalMat: gl.getUniformLocation(prog, 'u_normalMat'),
         u_sunDir: gl.getUniformLocation(prog, 'u_sunDir'),
+        u_lightTint: gl.getUniformLocation(prog, 'u_lightTint'),
         u_twoSided: gl.getUniformLocation(prog, 'u_twoSided'),
         u_fogRange: gl.getUniformLocation(prog, 'u_fogRange'),
         u_fogColor: gl.getUniformLocation(prog, 'u_fogColor'),
@@ -10506,7 +10510,7 @@ class WebGL2Renderer {
     return entry;
   }
 
-  renderScene({ vault, entities = [], camera, bgRgb = [0.07, 0.11, 0.16], stylePreset = 'none', objectIdPass = false, twoSided = false, fog = [0, 0] } = {}) {
+  renderScene({ vault, entities = [], camera, bgRgb = [0.07, 0.11, 0.16], stylePreset = 'none', objectIdPass = false, twoSided = false, fog = [0, 0], lightTint = [1, 1, 1], sunDir = this.sunDir } = {}) {
     if (!this.gl) {
       return { ok: false, backend: 'unavailable', drawCalls: 0, drawnTris: 0 };
     }
@@ -10531,7 +10535,8 @@ class WebGL2Renderer {
     const vp = mulMat4(proj, view);
 
     if (!objectIdPass) {
-      gl.uniform3f(progObj.uniforms.u_sunDir, this.sunDir[0], this.sunDir[1], this.sunDir[2]);
+      gl.uniform3f(progObj.uniforms.u_sunDir, sunDir[0], sunDir[1], sunDir[2]);
+      gl.uniform3f(progObj.uniforms.u_lightTint, ...lightTint);
       gl.uniform1i(progObj.uniforms.u_twoSided, Number(twoSided));
       gl.uniform3f(progObj.uniforms.u_fogColor, ...bgRgb);
       gl.uniform2f(progObj.uniforms.u_fogRange, ...fog);
@@ -10546,7 +10551,8 @@ class WebGL2Renderer {
       const gpu = this.uploadSealedMesh(vault, ent.mesh);
       const pos = worldToScene(ent.x, ent.y, ent.h);
       const yaw = ((ent.yawDeg || 0) * Math.PI) / 180;
-      const model = makeModelMatrix(pos[0], pos[1], pos[2], yaw, ent.scale || 1);
+      const pitch = ((ent.pitchDeg || 0) * Math.PI) / 180;
+      const model = makeModelMatrix(pos[0], pos[1], pos[2], yaw, ent.scale || 1, pitch);
       const mvp = mulMat4(vp, model);
 
       gl.uniformMatrix4fv(progObj.uniforms.u_mvp, false, mvp);
@@ -10554,7 +10560,7 @@ class WebGL2Renderer {
         const oid = ent.objectId || 1;
         gl.uniform3f(progObj.uniforms.u_objectIdRgb, ((oid & 255) / 255), (((oid >> 8) & 255) / 255), (((oid >> 16) & 255) / 255));
       } else {
-        gl.uniformMatrix3fv(progObj.uniforms.u_normalMat, false, makeNormalMat3(yaw));
+        gl.uniformMatrix3fv(progObj.uniforms.u_normalMat, false, makeNormalMat3(yaw, pitch));
       }
       gl.bindVertexArray(gpu.vao);
       gl.drawArrays(gl.TRIANGLES, 0, gpu.vertexCount);
@@ -12079,12 +12085,14 @@ function createRatCoreEngine(config = {}) {
             const pose = args.poses?.[ent.id];
             return { ...ent, objectId: ent.numericId, yawDeg: (ent.yaw * 180) / Math.PI,
               ...(pose && { x: pose.x ?? ent.x, y: pose.y ?? ent.y, h: pose.h ?? ent.h,
-                yawDeg: pose.yawDeg ?? (ent.yaw * 180) / Math.PI, scale: pose.scale ?? ent.scale }) };
+                yawDeg: pose.yawDeg ?? (ent.yaw * 180) / Math.PI, pitchDeg: pose.pitchDeg, scale: pose.scale ?? ent.scale }) };
           }),
           camera,
           bgRgb: args.bgRgb ?? bgRgb,
           twoSided: Boolean(args.twoSided),
           fog: args.fog,
+          lightTint: args.lightTint,
+          sunDir: args.sunDir,
           stylePreset,
           objectIdPass: Boolean(args.objectIdPass),
         });

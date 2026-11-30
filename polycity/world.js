@@ -1,3 +1,5 @@
+import { clipBoxJoints } from './joints.js';
+import { FERRY_STOPS, FERRY_X, ferryState } from './ferry.js';
 import { makeCar, carPose, signal, pedestrianProgress } from './traffic.js';
 export const SIZE = 320;
 export const CELL = 32;
@@ -10,7 +12,7 @@ export const PLACES = [
   { x: -16, y: -48, name: 'Павильон света', kind: 'ПАВИЛЬОН', color: '#b8b0ff' },
   { x: -48, y: 48, name: 'Музей полигона', kind: 'МУЗЕЙ', color: '#d4ee7c' },
 ];
-const STREET = '#555e70', WALK = '#acb2ac', PARK = '#88a88d', PALE = '#e0ddd0';
+const STREET = '#69747a', WALK = '#b0b2a6', PARK = '#8caa88', PALE = '#d7d5c7';
 const BUILDINGS = ['#9faeb9', '#e3d5bc', '#7b929f', '#d59d84', '#809bb7', '#b6b2cf'];
 export function checked(result) {
   if (!result.ok) throw new Error(`${result.error.code}: ${result.error.message}`);
@@ -23,7 +25,7 @@ export function createCity(T, rng) {
   const round = (shape, radius, h, color, segments = 8) => ({ shape, radius, h, color, segments });
   const add = (ops, args, x, y, h) => ops.push({ tool: 'build.primitive', args, offset: [x, h, -y] });
   function model(id, ops, x, y, h = 1, yaw = 0) {
-    const mesh = checked(T.build.fromRecipe({ modelId: id, ops, preserveColors: true }));
+    const mesh = checked(T.build.fromRecipe({ modelId: id, ops: clipBoxJoints(ops), preserveColors: true }));
     checked(T.build.placeEntity({ id, mesh, x, y, h, yaw }));
     return id;
   }
@@ -31,18 +33,21 @@ export function createCity(T, rng) {
     model(id, ops, x, y, h);
     actors.push({ id, pose });
   }
-  function tree(ops, walls, x, y, scale = 1) {
+  function tree(ops, walls, x, y, scale = 1, broadleaf = false) {
     walls.push({ x, y, w: .48 * scale, d: .48 * scale });
     add(ops, round('cylinder', .24 * scale, 2 * scale, '#8d7363', 5), x, y, .12);
-    add(ops, round('cone', 1.7 * scale, 3.5 * scale, '#608f7b', 6), x, y, 1.3 * scale);
-    add(ops, round('cone', 1.25 * scale, 2.7 * scale, '#93bc8e', 6), x, y, 2.6 * scale);
+    if (broadleaf) {
+      add(ops, round('sphere', 1.54 * scale, 3.08 * scale, '#769775', 8), x, y, .12 + 1.96 * scale);
+      return;
+    }
+    add(ops, round('cone', 1.7 * scale, 4.05 * scale, '#608f7b', 7), x, y, .12 + 2 * scale);
   }
   function park(ops, walls, x, y, civic) {
     add(ops, box(22, .12, 22, PARK), 0, 0, .13);
     add(ops, box(20, .035, 2.2, '#d4ccb6'), 0, 0, .26);
     // Split the north/south path around the central crossing; no shared top area.
     for (const side of [-1, 1]) add(ops, box(2.2, .035, 8.9, '#d4ccb6'), 0, side * 5.55, .26);
-    for (const ox of [-8, 8]) for (const oy of [-8, 8]) tree(ops, walls, ox, oy, .85 + rng() * .45);
+    for (const ox of [-8, 8]) for (const oy of [-8, 8]) tree(ops, walls, ox, oy, .85 + rng() * .45, (ox + oy === 0) || x < -130);
     for (const x of [-5, 5]) {
       walls.push({ x, y: 2, w: 2.5, d: .65 });
       for (const dx of [-.84, .84]) add(ops, box(.17, .4, .48, '#586570'), x + dx, 2, .25);
@@ -69,21 +74,33 @@ export function createCity(T, rng) {
       add(shell, box(a, b, c, col), px, py, ph);
     };
     block(w, h, d, color, x, y, .13);
-    block(w + .38, .3, d + .38, PALE, x, y, h + .13);
-    block(w * .56, 1 + h * .11, d * .51, color, x, y, h + .43);
+    const variant = ((index % 3) + 3) % 3;
+    block(w + .29, .30, d + .29, '#c9c9bb', x, y, h + .13);
+    if (variant === 0) {
+      block(w * .58, Math.min(3.3, 1 + h * .10), d * .52, color, x, y, h + .43);
+      block(w * .63, .22, d * .58, '#b9c0b7', x, y, h + .43 + Math.min(3.3, 1 + h * .10));
+    } else if (variant === 1) {
+      const roof = { ...box(w * .94, 1.75, d * .93, '#909d97'), shape: 'roof' };
+      for (const ops of [detail, shell]) add(ops, roof, x, y, h + .43);
+    } else {
+      for (const n of [-1, 1]) block(w * .24, .63, d * .38, '#a4aba2', x + n * w * .19, y, h + .43);
+    }
     walls.push({ x, y, w, d }); footprints.push({ x, y, w, d });
     if (index % 4 === 0) add(detail, round('cylinder', .09, 4, '#e5ede3', 5), x, y, h * 1.11 + 1.43);
-    for (let z = 1.4; z < h - .6; z += 2.35) {
+    for (let floor = 0, z = 1.4; z < h - .6; floor++, z += 2.35) {
       for (const sign of [-1, 1]) {
-        const glass = z % 3 < .9 ? '#c8ece7' : '#4c7388';
-        for (const column of [-1, 0, 1]) {
-          add(detail, box(w * .22, .83, .11, glass), x + column * w * .26, y + sign * (d / 2 + .048), z);
+        const glass = floor % 5 === 2 ? '#adbbb2' : '#708a91';
+        if (floor % 2 === 0) {
+          add(shell, box(w * .73, .70, .12, '#849b9d'), x, y + sign * (d / 2 + .06), z);
+          add(shell, box(.12, .70, d * .68, '#839a9d'), x + sign * (w / 2 + .06), y, z);
         }
-        add(detail, box(.11, .83, d * .72, '#739aa8'), x + sign * (w / 2 + .048), y, z);
+        for (const column of [-1, 0, 1]) {
+          add(detail, box(w * .22, .83, .11, glass), x + column * w * .26, y + sign * (d / 2 + .055), z);
+        }
+        add(detail, box(.11, .83, d * .72, '#829a9d'), x + sign * (w / 2 + .055), y, z);
         if (z < 10) add(detail, box(w * .78, .09, .24, PALE), x, y + sign * (d / 2 + .12), z - .12);
       }
     }
-    for (const ox of [-.27, .27]) add(detail, box(.18, h - .85, .14, color), x + w * ox, y - d / 2 - .06, .7);
   }
   function landmark(near, far, walls, footprints, place) {
     const { x, y, color } = place;
@@ -150,15 +167,15 @@ export function createCity(T, rng) {
         add(near, round(place.kind === 'МУЗЕЙ' ? 'cone' : 'sphere', .45, .71, color, 8), side * 4.45, -3.35, 1.33);
       }
     }
-    const entry = { ...place, open: 0, y: y - 7.5 };
+    const entry = { ...place, open: 0, y: y - 7.15 };
     doors.push(entry);
     for (const side of [-1, 1]) {
       const panel = [];
       add(panel, box(1.98, 3.05, .16, '#50747d'), 0, 0, 0);
       add(panel, box(1.67, 1.63, .065, '#8bb5b6'), 0, -.10, 1.13);
       add(panel, box(.11, .45, .1, color), -side * .68, -.16, 1.04);
-      actor(`door-${x}-${y}-${side}`, panel, x, y - 7.5, 1.27,
-        () => ({ x: x + side * (1 + entry.open * 1.98), y: y - 7.5 }));
+      actor(`door-${x}-${y}-${side}`, panel, x, entry.y, 1.27,
+        () => ({ x: x + side * (1 + entry.open * 1.98), y: entry.y }));
     }
     const exhibitOps = [];
     add(exhibitOps, exhibit, 0, 0, 0);
@@ -184,10 +201,12 @@ export function createCity(T, rng) {
       add(base, box(.1, .018, 2.6, '#d9c28b'), -16, z, .125);
       add(base, box(2.6, .018, .1, '#d9c28b'), z, -16, .125);
     }
-    if (i < 4 && j < 4) for (let s = 0; s < 6; s++) {
-      const k = s * 1.05 + .75;
-      add(base, box(.49, .02, 1.7, '#c6caca'), 12.62 + k, 10.5, .125);
-      add(base, box(1.7, .02, .49, '#c6caca'), 10.5, 12.62 + k, .125);
+    // Mark the crossing at the shared intersection just once; paint stays
+    // off the sidewalk and the two rows don't overlap at their ends.
+    if (i < 4 && j < 4) for (let s = 0; s < 7; s++) {
+      const k = 12.05 + s * 1.30;
+      add(base, box(.52, .027, 1.50, '#bbc0b8'), k, 10.60, .126);
+      add(base, box(1.50, .027, .52, '#bbc0b8'), 10.60, k, .126);
     }
     const place = PLACES.find(p => p.x === x && p.y === y);
     const isPark = !place && ((i === -1 && j === -1) || i === -5 || (i * 3 + j * 5) % 13 === 0);
@@ -251,66 +270,145 @@ export function createCity(T, rng) {
     }
     actor(`car-${i}`, car, 0, 0, 1.14, () => carPose(vehicle));
   }
-  for (let i = 0; i < 21; i++) {
-    const top = [], leg = [], x = (i < 9 ? 0 : (i % 7) - 3) * CELL + (i % 2 ? 5.7 : -5.7);
-    const mid = (Math.floor(i / 2) % 5 - 2) * CELL + 16;
-    const motion = t => {
-      const offset = t * .92 + i * 3.8, period = offset % 34;
-      return { x, y: mid - 8.5 + (period < 17 ? period : 34 - period), yawDeg: period < 17 ? 0 : 180 };
+  function pedestrian(id, x, y, motion, stride, palette) {
+    const [coat, skin, hair] = palette;
+    const torso = [], arm = [], shoe = [];
+    add(torso, box(.43, .59, .28, coat), 0, 0, .54);
+    add(torso, box(.13, .075, .13, skin), 0, .018, 1.13);
+    add(torso, box(.31, .31, .28, skin), 0, .025, 1.205);
+    add(torso, box(.32, .075, .306, hair), 0, .013, 1.49);
+    add(torso, box(.309, .105, .055, hair), 0, -.102, 1.40);
+    for (const side of [-1, 1]) {
+      add(torso, box(.035, .066, .078, skin), side * .162, .024, 1.30);
+      add(torso, box(.045, .032, .012, '#3b3533'), side * .065, .169, 1.383);
+      add(torso, box(.052, .013, .014, hair), side * .065, .17, 1.437);
+    }
+    add(torso, box(.041, .05, .042, skin), 0, .182, 1.324);
+    add(torso, box(.071, .016, .013, '#774f47'), 0, .169, 1.272);
+    add(torso, box(.055, .52, .018, '#a9ad9f'), 0, .145, .57);
+    add(arm, box(.129, .241, .166, coat), 0, 0, -.22);
+    add(arm, box(.106, .212, .133, skin), 0, 0, -.432);
+    add(arm, box(.115, .098, .144, skin), 0, 0, -.53);
+    add(shoe, box(.173, .466, .193, '#555b64'), 0, 0, -.466);
+    add(shoe, box(.177, .078, .27, '#454747'), 0, .035, -.544);
+    const base = 1.25;
+    const body = t => {
+      const gait = stride(t);
+      return { ...motion(t), h: base + Math.abs(gait) * .021 };
     };
-    add(top, round('sphere', .19, .3, '#dfaa83', 6), 0, 0, 1.12);
-    add(top, box(.44, .58, .28, BUILDINGS[i % BUILDINGS.length]), 0, 0, .53);
-    add(leg, box(.15, .52, .18, '#4e596c'), 0, 0, 0);
-    actor(`walk-${i}`, top, x, mid, 1.25, t => ({ ...motion(t), h: 1.25 + .045 * Math.sin(t * 11 + i) ** 2 }));
-    for (const s of [-1, 1]) actor(`leg-${i}-${s}`, leg, x, mid, 1.25, t => {
-      const p = motion(t), gait = Math.sin(t * 5.5 + i) * s;
-      return { x: p.x + s * .12, y: p.y + gait * .16, h: 1.25 + Math.max(0, gait) * .11 };
-    });
+    actor(`${id}:body`, torso, x, y, base, body);
+    for (const side of [-1, 1]) for (const [name, ops, lateral, pivot, angle] of [
+      ['arm', arm, .279, 1.095, 23], ['leg', shoe, .111, .545, -19],
+    ]) {
+      actor(`${id}:${name}:${side}`, ops, x, y, base + pivot, t => {
+        const p = body(t), yaw = p.yawDeg * Math.PI / 180;
+        return { ...p, x: p.x + Math.cos(yaw) * side * lateral,
+          y: p.y - Math.sin(yaw) * side * lateral, h: p.h + pivot,
+          pitchDeg: stride(t) * side * angle };
+      });
+    }
+  }
+  const skins = ['#d8a37f', '#bd8a66', '#a46e54', '#e0b294'];
+  const hairs = ['#4d3d36', '#473b38', '#73574a', '#8a7153'];
+  for (let i = 0; i < 21; i++) {
+    const x = (i < 9 ? 0 : (i % 7) - 3) * CELL + (i % 2 ? 4.96 : -4.96);
+    const mid = (i < 9 ? Math.floor(i / 2) - 2 : Math.floor((i - 9) / 7) + 3) * CELL + 16;
+    pedestrian(`walk-${i}`, x, mid, t => {
+      const period = (t * .92 + i * 3.8) % 34;
+      return { x, y: mid - 8.5 + (period < 17 ? period : 34 - period), yawDeg: period < 17 ? 0 : 180 };
+    }, t => Math.sin(t * 7 + i), [BUILDINGS[i % BUILDINGS.length], skins[i % 4], hairs[(i + 1) % 4]]);
   }
   // Visible signals and pedestrians at the busiest crossings.
   for (const [x, y] of [[0, 0], [0, 32], [-32, 0], [32, 0]]) {
     const sign = [];
-    for (const [dx, dy] of [[-5.5, -5.5], [5.5, 5.5]]) {
-      add(sign, box(.18, 3.75, .18, '#3c5055'), dx, dy, .25);
+    for (const [dx, dy] of [[-6.45, -5.5], [6.45, 5.5]]) {
+      const px = x + dx, py = y + dy;
+      cells.get(`${Math.floor(px / CELL)},${Math.floor(py / CELL)}`).push({ x: px, y: py, w: .18, d: .18 });
+      add(sign, box(.18, 3.57, .18, '#3c5055'), dx, dy, .25);
       add(sign, box(.52, .86, .52, '#263337'), dx, dy, 3.82);
     }
     model(`signals:${x}:${y}`, sign, x, y);
-    for (const [dx, dy, axis] of [[-5.5, -5.5, 'north'], [5.5, 5.5, 'east']]) {
+    for (const [dx, dy, axis] of [[-6.45, -5.5, 'north'], [6.45, 5.5, 'east']]) {
       for (const [on, color, offset] of [[false, '#f38370', .59], [true, '#a7e886', .24]]) {
         const lamp = [];
-        add(lamp, box(.57, .24, .57, color), 0, 0, 0);
+        // Thin lenses on opposing faces; they meet the housing without
+        // wrapping through it, and only face the traffic they control.
+        for (const side of [-1, 1]) {
+          if (axis === 'north') add(lamp, box(.32, .19, .045, color), 0, side * .2825, 0);
+          else add(lamp, box(.045, .19, .32, color), side * .2825, 0, 0);
+        }
         actor(`signal:${x}:${y}:${axis}:${on}`, lamp, x + dx, y + dy, 4.82 + offset,
           t => ((signal(t) === axis) === on ? { x: x + dx, y: y + dy } : null));
       }
     }
-    const walker = [], foot = [];
-    const pose = t => ({ x: x - 5.15 + 10.3 * pedestrianProgress(t), y: y - 5.4, yawDeg: Math.floor(t / 30) % 2 ? 90 : -90 });
-    add(walker, round('sphere', .18, .35, '#dba67c', 7), 0, 0, 1.16);
-    add(walker, box(.41, .63, .27, '#d9ae69'), 0, 0, .53);
-    add(foot, box(.15, .53, .17, '#48555f'), 0, 0, 0);
-    actor(`cross:${x}:${y}`, walker, x, y - 5.4, 1.24, pose);
-    for (const side of [-1, 1]) actor(`crossleg:${x}:${y}:${side}`, foot, x, y - 5.4, 1.24, t => {
-      const p = pose(t), stride = signal(t) === 'walk' ? Math.sin(t * 10) * side : 0;
-      return { x: p.x + stride * .16, y: p.y + side * .12, h: 1.24 + Math.max(0, stride) * .1 };
-    });
+    pedestrian(`cross:${x}:${y}`, x, y - 5.4,
+      t => ({ x: x - 5.15 + 10.3 * pedestrianProgress(t), y: y - 5.4, yawDeg: Math.floor(t / 30) % 2 ? 90 : -90 }),
+      t => signal(t) === 'walk' ? Math.sin(t * 10) : 0,
+      ['#c49c69', skins[Math.abs(x / CELL) % 4], '#534942']);
   }
   const ground = [];
   add(ground, box(SIZE, .12, SIZE, STREET), 0, 0, 0);
   const extras = [model('ground', ground, 0, 0), model('river', river, -159, 0)];
-  const boat = [], foam = [];
-  add(boat, box(2.65, .48, 6.4, '#425c66'), 0, 0, 0);
-  add(boat, box(2.44, .12, 6.15, '#d2c8ac'), 0, 0, .48);
-  add(boat, box(1.73, .93, 1.8, '#c9d5c6'), 0, -.65, .6);
-  add(boat, box(1.82, .16, 1.95, '#bd825f'), 0, -.65, 1.55);
-  add(boat, box(1.45, .4, .11, '#528492'), 0, .27, .93);
-  for (const side of [-1, 1]) add(foam, box(.16, .025, 3.6, '#a9c6bf'), side * .93, -4.95, 0);
-  function sailing(t) {
-    const a = t * .07;
-    const x = -181 + 10 * Math.cos(a), y = 96 * Math.sin(a);
-    return { x, y, yawDeg: -Math.atan2(-10 * Math.sin(a), 96 * Math.cos(a)) * 180 / Math.PI };
+  const boat = [], foam = [], docks = [], ramp = [];
+  add(boat, box(3.65, .45, 10, '#476374'), 0, 0, 0);
+  add(boat, box(3.54, .16, 9.76, '#d9c6a5'), 0, 0, .45);
+  add(boat, box(3.74, .17, 10.08, '#dce3d7'), 0, 0, .24);
+  add(boat, box(2.48, 1.53, 2.29, '#dce7dc'), 0, 2.65, .61);
+  add(boat, box(2.29, .67, .09, '#58888f'), 0, 3.80, 1.18);
+  add(boat, box(2.68, .18, 2.53, '#bb6854'), 0, 2.65, 2.14);
+  add(boat, box(.13, 1.12, .13, '#675d59'), 0, 2.65, 2.32);
+  add(boat, box(.67, .32, .08, '#edb785'), -.33, 2.65, 3.1);
+  for (const side of [-1, 1]) {
+    for (const y of [-4.55, -1.4, 1.4, 4.55]) add(boat, box(.11, .77, .11, '#456470'), side * 1.68, y, .61);
+    for (const y of [-3, 3]) add(boat, box(.08, .09, 3.1, '#809b9b'), side * 1.68, y, 1.32);
+    add(boat, box(.12, .62, 3, '#74857b'), side * 1.18, -2.9, .61);
+    add(foam, box(.25, .022, 5, '#c0d8d1'), side * .85, -8.7, 0);
   }
-  actor('river-boat', boat, -181, 0, 1.08, t => ({ ...sailing(t), h: 1.08 + .05 * Math.sin(t * 2.4) }));
-  actor('river-boat-foam', foam, -181, 0, 1.105, sailing);
+  add(ramp, box(4, .12, 1.52, '#bcc5ae'), 0, 0, 0);
+  add(ramp, box(3.86, .09, .11, '#daa46c'), 0, -.72, .12);
+  add(ramp, box(3.86, .09, .11, '#daa46c'), 0, .72, .12);
+  // Railings are built in segments so pier approaches stay completely open.
+  for (const [lo, hi] of [[-156, -85], [-75, -5], [5, 75], [85, 156]]) {
+    const x = -158.65, localX = x + 157;
+    add(docks, box(.12, .1, hi - lo, '#617779'), localX, (hi + lo) / 2, 1.25);
+    add(docks, box(.09, .07, hi - lo, '#829496'), localX, (hi + lo) / 2, .8);
+    for (let y = lo + 1; y < hi; y += 4.5) add(docks, box(.14, 1.02, .14, '#566b6f'), localX, y, .32);
+    for (let j = -5; j < 5; j++) {
+      const start = Math.max(lo, j * CELL), end = Math.min(hi, (j + 1) * CELL);
+      if (end > start) cells.get(`-5,${j}`).push({ x, y: (end + start) / 2, w: .14, d: end - start });
+    }
+  }
+  for (const stop of FERRY_STOPS) {
+    // Paving and pier fittings make the boarding point readable from the park.
+    add(docks, box(4.2, .045, 2.35, '#d0c9aa'), 4.42, stop.y, .325);
+    for (const y of [-3.2, 3.2]) {
+      add(docks, box(1.9, .11, .53, '#a67d60'), 5.2, stop.y + y, .72);
+      for (const x of [4.64, 5.78]) add(docks, box(.16, .44, .37, '#51666a'), x, stop.y + y, .28);
+      cells.get(`-5,${Math.floor((stop.y + y) / CELL)}`).push({ x: -151.8, y: stop.y + y, w: 1.9, d: .53 });
+    }
+    add(docks, box(5.9, .24, 8.6, '#b9a182'), -1.65, stop.y, .22);
+    add(docks, box(5.9, .04, .16, '#f6cf85'), -1.65, stop.y - 4.2, .46);
+    for (const side of [-1, 1]) {
+      add(docks, box(.24, 1.21, .24, '#53676d'), -4.4, stop.y + side * 3.83, .46);
+      add(docks, box(.31, .17, .31, '#eabc79'), -4.4, stop.y + side * 3.83, 1.67);
+    }
+    add(docks, box(.15, 2.75, .15, '#537882'), 3.55, stop.y - 3.15, .19);
+    add(docks, box(.36, .66, .91, '#5da7a2'), 3.55, stop.y - 3.15, 2.45);
+    add(docks, box(.1, .14, .92, '#eee4b9'), 3.76, stop.y - 3.15, 2.6);
+  }
+  extras.push(model('ferry-docks', docks, -157, 0));
+  actor('ferry', boat, FERRY_X, -80, 1.08, t => {
+    const p = ferryState(t);
+    return { x: p.x, y: p.y, yawDeg: p.yawDeg, h: 1.065 + .044 * p.wake * Math.sin(t * 3) };
+  });
+  actor('ferry-foam', foam, FERRY_X, -80, 1.105, t => {
+    const p = ferryState(t);
+    return p.wake > .18 ? { x: p.x, y: p.y, yawDeg: p.yawDeg, scale: .75 + p.wake * .25 } : null;
+  });
+  actor('ferry-ramp', ramp, FERRY_X + 3.25, -80, 1.47, t => {
+    const p = ferryState(t);
+    return p.ramp > .02 ? { x: FERRY_X + 3.25, y: p.y, scale: .18 + p.ramp * .82 } : null;
+  });
   for (let i = 0; i < 12; i++) {
     const wake = [];
     add(wake, box(3.8, .02, .22, '#b3d6cc'), 0, 0, 0);
