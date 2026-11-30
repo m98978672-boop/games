@@ -7,6 +7,28 @@
 
   const GAMES_CATALOG = [
     {
+      id: 'polycity',
+      title: 'ПОЛИС / 32',
+      subtitle: 'Город геометрии: 100 кварталов для прогулки',
+      version: 'v1.0',
+      badge: 'Новинка · 3D-мир',
+      isNew: true,
+      featured: 103,
+      releaseOrder: 19,
+      accent: '#b9d66c',
+      dimension: '3D · Исследование',
+      categories: ['new', '3d', 'sim'],
+      tech: 'RatCore · WebGL 2',
+      controls: 'WASD / мышь / сенсор',
+      description: 'Пройдись по улицам геометрического города, отдохни у фонтана и отыщи пять зданий, в которые можно зайти.',
+      features: ['100 кварталов, дороги, переходы, парки и речная набережная', 'Пять доступных интерьеров и карта открытий', 'Движение транспорта, пешеходов, облаков и скульптур'],
+      cover: { src: 'polycity/cover.svg', alt: 'Полис / 32 — геометрические здания в изометрии' },
+      play: 'polycity/index.html',
+      info: 'polycity/README.md',
+      infoLabel: 'Об игре',
+      keywords: 'город полис геометрия прогулка 3d ratcore webgl',
+    },
+    {
       id: 'bot-gladiators',
       title: 'ГЛАДИАТОРЫ: ЖЕЛЕЗО И РАЗУМ 3D',
       subtitle: 'Собери 3D-робота, свяжи таблички верёвочками и обучи ИИ',

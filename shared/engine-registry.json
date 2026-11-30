@@ -7,8 +7,8 @@
     "builder": "ratcore/tools/build-browser-bundle.mjs",
     "bridge": "shared/engine.js",
     "bootstrap": "shared/engine-bootstrap.js",
-    "modules": 48,
-    "sections": 23
+    "modules": 52,
+    "sections": 24
   },
   "rules": [
     "Каждый раздел Games подключает движок через ../shared/engine.js (или shared/engine.js в корне).",
@@ -17,6 +17,14 @@
     "Движок работает и с file://: это классический скрипт, без type=module."
   ],
   "sections": [
+    {
+      "id": "polycity",
+      "path": "polycity/index.html",
+      "kind": "game",
+      "engine": "../shared/engine.js",
+      "badge": "footer",
+      "note": "Полис / 32 — геометрический город на RatCore и WebGL 2"
+    },
     {
       "id": "storefront",
       "path": "index.html",

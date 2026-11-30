@@ -1316,8 +1316,507 @@
       "branch": "bridge",
       "tier": "pack",
       "pack": "pack:ai-team",
-      "tags": ["bridge", "texture", "export", "threejs", "мост", "текстура"],
+      "tags": [
+        "bridge",
+        "texture",
+        "export",
+        "threejs",
+        "мост",
+        "текстура"
+      ],
       "summary": "Копия RGBA запечатанной текстуры для внешнего рендера; сырой хэндл отклоняется ToolGuard"
+    },
+    {
+      "id": "anim.rigFromMesh",
+      "branch": "anim",
+      "tier": "module",
+      "tags": [
+        "skeleton",
+        "rig",
+        "bone",
+        "скелет",
+        "кость",
+        "из меша",
+        "анимация",
+        "персонаж"
+      ],
+      "summary": "Построить скелет прямо из меша: кости вдоль длинной оси и веса каждой вершины, без ручной разметки"
+    },
+    {
+      "id": "anim.rigBones",
+      "branch": "anim",
+      "tier": "module",
+      "tags": [
+        "skeleton",
+        "bones",
+        "кости",
+        "скелет",
+        "иерархия"
+      ],
+      "summary": "Показать кости скелета: голову, хвост, длину и родителя каждой кости"
+    },
+    {
+      "id": "anim.setWeight",
+      "branch": "anim",
+      "tier": "module",
+      "tags": [
+        "weights",
+        "skinning",
+        "веса",
+        "скиннинг",
+        "правка"
+      ],
+      "summary": "Задать веса вершин вручную, когда автоматическая развесовка не подошла"
+    },
+    {
+      "id": "anim.createPose",
+      "branch": "anim",
+      "tier": "module",
+      "tags": [
+        "pose",
+        "поза",
+        "skeleton",
+        "скелет"
+      ],
+      "summary": "Создать позу скелета, которую можно менять и применять к модели"
+    },
+    {
+      "id": "anim.setPose",
+      "branch": "anim",
+      "tier": "module",
+      "tags": [
+        "pose",
+        "поворот",
+        "offset",
+        "scale",
+        "поза кости"
+      ],
+      "summary": "Повернуть, сдвинуть или масштабировать отдельную кость в позе"
+    },
+    {
+      "id": "anim.skin",
+      "branch": "anim",
+      "tier": "module",
+      "tags": [
+        "skinning",
+        "skin",
+        "скиннинг",
+        "деформация",
+        "позиции вершин"
+      ],
+      "summary": "Пересчитать вершины меша под позу скелета: линейное смешивание матриц костей"
+    },
+    {
+      "id": "anim.defineBoneClip",
+      "branch": "anim",
+      "tier": "module",
+      "tags": [
+        "animation",
+        "clip",
+        "клип",
+        "кости",
+        "keyframe",
+        "анимация"
+      ],
+      "summary": "Создать клип анимации по костям: каналы поворота, смещения и масштаба с ключами"
+    },
+    {
+      "id": "anim.boneClipList",
+      "branch": "anim",
+      "tier": "module",
+      "tags": [
+        "animation",
+        "clips",
+        "клипы",
+        "список"
+      ],
+      "summary": "Список всех клипов анимации по костям"
+    },
+    {
+      "id": "anim.applyBoneClip",
+      "branch": "anim",
+      "tier": "module",
+      "tags": [
+        "animation",
+        "apply",
+        "клип",
+        "время",
+        "воспроизведение"
+      ],
+      "summary": "Применить клип к позе в заданный момент времени с плавной интерполяцией"
+    },
+    {
+      "id": "assist.addRule",
+      "branch": "assist",
+      "tier": "pack",
+      "tags": [
+        "assistant",
+        "rule",
+        "правило",
+        "помощник",
+        "подсказка"
+      ],
+      "summary": "Добавить правило помощника: условие и текст подсказки, работающие за микросекунды"
+    },
+    {
+      "id": "assist.advise",
+      "branch": "assist",
+      "tier": "pack",
+      "tags": [
+        "assistant",
+        "hint",
+        "подсказка",
+        "помощник",
+        "быстро",
+        "память"
+      ],
+      "summary": "Получить подсказку сразу: правила, затем кэш, и только потом внешняя модель"
+    },
+    {
+      "id": "assist.feedback",
+      "branch": "assist",
+      "tier": "pack",
+      "tags": [
+        "feedback",
+        "обратная связь",
+        "память",
+        "помощник"
+      ],
+      "summary": "Сказать помощнику, помогла подсказка или нет: он перестанет повторять бесполезное"
+    },
+    {
+      "id": "assist.report",
+      "branch": "assist",
+      "tier": "pack",
+      "tags": [
+        "report",
+        "сводка",
+        "помощник",
+        "счётчики"
+      ],
+      "summary": "Сводка помощника: сколько подсказок, сколько из кэша, сколько ждёт модель"
+    },
+    {
+      "id": "assist.memory",
+      "branch": "assist",
+      "tier": "pack",
+      "tags": [
+        "memory",
+        "память",
+        "история",
+        "помощник"
+      ],
+      "summary": "Память помощника: последние события и статистика по ситуациям"
+    },
+    {
+      "id": "resilience.addPath",
+      "branch": "resilience",
+      "tier": "module",
+      "tags": [
+        "fallback",
+        "запасной путь",
+        "каскад",
+        "резерв"
+      ],
+      "summary": "Добавить путь в каскад отката: движок попробует его, если основной недоступен"
+    },
+    {
+      "id": "resilience.start",
+      "branch": "resilience",
+      "tier": "module",
+      "tags": [
+        "fallback",
+        "start",
+        "каскад",
+        "запуск",
+        "webgpu",
+        "webgl2",
+        "software"
+      ],
+      "summary": "Запустить каскад: первый доступный путь, с записью всех попыток"
+    },
+    {
+      "id": "resilience.degrade",
+      "branch": "resilience",
+      "tier": "module",
+      "tags": [
+        "fallback",
+        "degrade",
+        "сбой",
+        "переключение"
+      ],
+      "summary": "Переключиться на запасной путь, когда текущий сломался во время игры"
+    },
+    {
+      "id": "resilience.chainStatus",
+      "branch": "resilience",
+      "tier": "module",
+      "tags": [
+        "fallback",
+        "status",
+        "каскад",
+        "состояние"
+      ],
+      "summary": "Состояние каскада: текущий путь и история переключений"
+    },
+    {
+      "id": "resilience.autosaveTick",
+      "branch": "resilience",
+      "tier": "module",
+      "tags": [
+        "autosave",
+        "автосейв",
+        "сохранение",
+        "таймер"
+      ],
+      "summary": "Автосохранение по таймеру: вызывается каждый кадр, сохраняет когда пора"
+    },
+    {
+      "id": "resilience.autosaveNow",
+      "branch": "resilience",
+      "tier": "module",
+      "tags": [
+        "autosave",
+        "save",
+        "снимок",
+        "контрольная сумма"
+      ],
+      "summary": "Сохранить снимок немедленно, с контрольной суммой от повреждения"
+    },
+    {
+      "id": "resilience.restore",
+      "branch": "resilience",
+      "tier": "module",
+      "tags": [
+        "restore",
+        "загрузка",
+        "восстановление",
+        "снимок"
+      ],
+      "summary": "Восстановить самый свежий ЦЕЛЫЙ снимок, пропустив битые"
+    },
+    {
+      "id": "resilience.explain",
+      "branch": "resilience",
+      "tier": "module",
+      "tags": [
+        "error",
+        "ошибка",
+        "rc-201",
+        "понятно",
+        "инструкция"
+      ],
+      "summary": "Объяснить код ошибки человеческим языком: что случилось и что сделать"
+    },
+    {
+      "id": "bridge.connect",
+      "branch": "bridge",
+      "tier": "pack",
+      "tags": [
+        "bridge",
+        "мост",
+        "трафик",
+        "служебный",
+        "ack",
+        "heartbeat",
+        "backpressure"
+      ],
+      "summary": "Мост к другому движку или окну: рукопожатие и версия протокола сразу при подключении"
+    },
+    {
+      "id": "bridge.attach",
+      "branch": "bridge",
+      "tier": "pack",
+      "tags": [
+        "bridge",
+        "мост",
+        "трафик",
+        "служебный",
+        "ack",
+        "heartbeat",
+        "backpressure"
+      ],
+      "summary": "Подключить готовый транспорт к мосту: в процессе, файлы или postMessage"
+    },
+    {
+      "id": "bridge.hello",
+      "branch": "bridge",
+      "tier": "pack",
+      "tags": [
+        "bridge",
+        "мост",
+        "трафик",
+        "служебный",
+        "ack",
+        "heartbeat",
+        "backpressure"
+      ],
+      "summary": "Начать рукопожатие моста: отправить версию протокола и свои возможности"
+    },
+    {
+      "id": "bridge.send",
+      "branch": "bridge",
+      "tier": "pack",
+      "tags": [
+        "bridge",
+        "мост",
+        "трафик",
+        "служебный",
+        "ack",
+        "heartbeat",
+        "backpressure"
+      ],
+      "summary": "Отправить полезную нагрузку по мосту: модель, текстуру, состояние или ввод"
+    },
+    {
+      "id": "bridge.received",
+      "branch": "bridge",
+      "tier": "pack",
+      "tags": [
+        "bridge",
+        "мост",
+        "трафик",
+        "служебный",
+        "ack",
+        "heartbeat",
+        "backpressure"
+      ],
+      "summary": "Что доехало с другой стороны моста и сколько кадров принято"
+    },
+    {
+      "id": "bridge.ack",
+      "branch": "bridge",
+      "tier": "pack",
+      "tags": [
+        "bridge",
+        "мост",
+        "трафик",
+        "служебный",
+        "ack",
+        "heartbeat",
+        "backpressure"
+      ],
+      "summary": "Подтвердить приём кадра, чтобы отправитель убрал его из очереди на повтор"
+    },
+    {
+      "id": "bridge.nack",
+      "branch": "bridge",
+      "tier": "pack",
+      "tags": [
+        "bridge",
+        "мост",
+        "трафик",
+        "служебный",
+        "ack",
+        "heartbeat",
+        "backpressure"
+      ],
+      "summary": "Сообщить, что кадр битый: отправитель повторит его, пока не кончится лимит"
+    },
+    {
+      "id": "bridge.cancel",
+      "branch": "bridge",
+      "tier": "pack",
+      "tags": [
+        "bridge",
+        "мост",
+        "трафик",
+        "служебный",
+        "ack",
+        "heartbeat",
+        "backpressure"
+      ],
+      "summary": "Отменить кадр, который уже в пути или ждёт в очереди"
+    },
+    {
+      "id": "bridge.ping",
+      "branch": "bridge",
+      "tier": "pack",
+      "tags": [
+        "bridge",
+        "мост",
+        "трафик",
+        "служебный",
+        "ack",
+        "heartbeat",
+        "backpressure"
+      ],
+      "summary": "Проверить живость канала одним вызовом"
+    },
+    {
+      "id": "bridge.tick",
+      "branch": "bridge",
+      "tier": "pack",
+      "tags": [
+        "bridge",
+        "мост",
+        "трафик",
+        "служебный",
+        "ack",
+        "heartbeat",
+        "backpressure"
+      ],
+      "summary": "Шаг моста: heartbeat по расписанию, повторы по таймауту, обнаружение мёртвого канала"
+    },
+    {
+      "id": "bridge.stats",
+      "branch": "bridge",
+      "tier": "pack",
+      "tags": [
+        "bridge",
+        "мост",
+        "трафик",
+        "служебный",
+        "ack",
+        "heartbeat",
+        "backpressure"
+      ],
+      "summary": "Честная статистика трафика: сколько байт на данные и сколько на службу"
+    },
+    {
+      "id": "bridge.log",
+      "branch": "bridge",
+      "tier": "pack",
+      "tags": [
+        "bridge",
+        "мост",
+        "трафик",
+        "служебный",
+        "ack",
+        "heartbeat",
+        "backpressure"
+      ],
+      "summary": "Журнал служебных событий моста: рукопожатие, подтверждения, отмены, таймауты"
+    },
+    {
+      "id": "bridge.close",
+      "branch": "bridge",
+      "tier": "pack",
+      "tags": [
+        "bridge",
+        "мост",
+        "трафик",
+        "служебный",
+        "ack",
+        "heartbeat",
+        "backpressure"
+      ],
+      "summary": "Закрыть мост по-хорошему: кадр прощания и остановка транспорта"
+    },
+    {
+      "id": "bridge.status",
+      "branch": "bridge",
+      "tier": "pack",
+      "tags": [
+        "bridge",
+        "мост",
+        "трафик",
+        "служебный",
+        "ack",
+        "heartbeat",
+        "backpressure"
+      ],
+      "summary": "Состояние моста, окно, очередь и накладные расходы одним ответом"
     }
   ]
 }

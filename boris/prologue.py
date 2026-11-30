@@ -158,18 +158,18 @@ def _center(d, txt, f, y, W, fill, dx=0, dy=0):
 
 def sub_png(path, text, color, W, H):
     vert = H > W
-    wrap, fsz = (25, 48) if vert else (46, 54)
-    lh = fsz + 16
+    wrap, fsz = (32, 32) if vert else (46, 54)
+    lh = fsz + 12
     im = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
     lines = textwrap.fill(text, wrap).split("\n")
     f = _font(fsz)
-    bw = max(d.textlength(l, font=f) for l in lines) + 62
-    bh = lh * len(lines) + 28
+    bw = min(max(d.textlength(l, font=f) for l in lines) + 44, W - 56)
+    bh = lh * len(lines) + 22
     x0 = (W - bw) / 2
-    y0 = H - bh - (210 if vert else 62)
-    d.rounded_rectangle([x0, y0, x0 + bw, y0 + bh], radius=20, fill=(10, 10, 12, 170))
+    y0 = H - bh - (150 if vert else 62)
+    d.rounded_rectangle([x0, y0, x0 + bw, y0 + bh], radius=16, fill=(8, 8, 10, 158))
     for i, l in enumerate(lines):
-        _center(d, l, f, y0 + 14 + i * lh, W, color + (255,))
+        _center(d, l, f, y0 + 11 + i * lh, W, color + (255,))
     im.save(path)
 
 
@@ -257,9 +257,12 @@ def make_overlays(scenes, W, H, TMP):
             p = os.path.join(TMP, f"sub_{k}_{j}.png")
             sub_png(p, TEXTS[clip], COL_N if who == "n" else COL_C, W, H)
             ovl.append((p, a, b))
+        sub_end = max([b for (_, _, _, b) in s["sub"]], default=0.0)
         for name, a, b, kind in s["ov"]:
             sc = 1.0 / s["tscale"] if kind == "anim" else 1.0
             a2 = (s["D"] + a) if a < 0 else a * sc
+            if name == "end":
+                a2 = max(a2, sub_end + 0.15)
             b2 = s["D"] if b > 90 else b * sc
             ovl.append((os.path.join(TMP, name + ".png"), round(a2, 2), round(min(b2, s["D"]), 2)))
         out.append(ovl)

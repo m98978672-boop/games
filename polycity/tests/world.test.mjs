@@ -1,0 +1,69 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createEngine, createRng, createHeadlessWebGL2Context } from '../../ratcore/ratcore.js';
+import { createCity, SPAWN, HALF, checked, blocked, inside, stepDoors } from '../world.js';
+
+const engine = createEngine({ modules: ['anim'], heightField: { width: 43, height: 35, cellSize: 10, originX: -230, originY: -170 } });
+const T = engine.tools;
+const rng = createRng(7742);
+const city = createCity(T, () => rng.next());
+
+test('город насчитывает 100 кварталов, безопасный старт и границы', () => {
+  assert.equal(city.chunks.length, 100);
+  assert.equal(city.map.length, 100);
+  assert.equal(blocked(city, SPAWN.x, SPAWN.y), false);
+  assert.equal(blocked(city, HALF, 0), true);
+  for (const block of city.map.filter(b => b.footprints.length === 2)) {
+    const building = block.footprints[0];
+    assert.equal(blocked(city, block.x + building.x, block.y + building.y), true);
+  }
+});
+
+test('пять зданий имеют проход с улицы, но стены непроходимы', () => {
+  assert.equal(city.interiors.length, 5);
+  for (const place of city.interiors) {
+    stepDoors(city.doors, place.x, place.y - 7.5, 1);
+    assert.equal(blocked(city, place.x, place.y - 7.5), false);
+    for (let y = place.y - 15; y <= place.y; y += .25) assert.equal(blocked(city, place.x, y), false);
+    assert.equal(inside(place, place.x, place.y), true);
+    assert.equal(inside(place, place.x, place.y - 9), false);
+    assert.equal(blocked(city, place.x + 5, place.y - 7.5), true);
+    assert.equal(blocked(city, place.x, place.y + 7.5), true);
+    stepDoors(city.doors, 0, 0, 1);
+    assert.equal(blocked(city, place.x, place.y - 7.5), true);
+  }
+});
+
+test('анимации меняются со временем и не выходят за допустимые координаты', () => {
+  for (const actor of city.actors) {
+    const before = actor.pose(0, 0), after = actor.pose(1.412, 1);
+    if (!actor.id.startsWith('door-')) assert.notDeepEqual(before, after, actor.id);
+    for (const state of [before, after]) {
+      assert.ok(Object.values(state).every(Number.isFinite), actor.id);
+      assert.ok(Math.abs(state.x) <= 194 && Math.abs(state.y) <= HALF, actor.id);
+    }
+  }
+});
+
+test('WebGL2 рисует только выбранные сущности, сохраняет цвет и кэширует меши', () => {
+  const gl = createHeadlessWebGL2Context();
+  const matrices = [], vertices = [];
+  gl.uniformMatrix4fv = (_, __, matrix) => matrices.push(matrix);
+  const upload = gl.bufferData;
+  gl.bufferData = (...args) => { vertices.push(args[1]); upload(...args); };
+  checked(T.look.setBackend({ backend: 'webgl2', gl }));
+  checked(T.look.at({ x: 0, y: -12, h: 3, targetX: 0, targetY: 0, targetH: 3 }));
+  const id = city.chunks[0].base;
+  const args = { ids: [id, 'absent'], width: 640, height: 360, twoSided: true, fog: [40, 100] };
+  const frame = checked(T.look.renderWebGL2(args));
+  assert.equal(frame.drawCalls, 1);
+  assert.ok(frame.drawnTris > 12);
+  assert.ok(matrices[0].every(Number.isFinite));
+  const stride = 10;
+  const colors = new Set();
+  for (let i = 6; i < vertices[0].length; i += stride) colors.add(vertices[0][i]);
+  assert.ok(colors.size >= 3);
+  checked(T.look.renderWebGL2({ ...args, poses: { [id]: { x: 1, y: 3 } } }));
+  assert.notDeepEqual(matrices[0], matrices[1]);
+  assert.equal(vertices.length, 1);
+});

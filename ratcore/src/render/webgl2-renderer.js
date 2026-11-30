@@ -13,16 +13,14 @@ layout(location = 2) in vec4 a_color;
 
 uniform mat4 u_mvp;
 uniform mat3 u_normalMat;
-uniform vec3 u_sunDir;
-
 out vec4 v_color;
-out float v_light;
+out vec3 v_normal;
+out float v_depth;
 
 void main() {
   gl_Position = u_mvp * vec4(a_pos, 1.0);
-  vec3 n = normalize(u_normalMat * a_normal);
-  float ndotl = max(dot(n, normalize(u_sunDir)), 0.0);
-  v_light = 0.28 + 0.72 * ndotl;
+  v_normal = u_normalMat * a_normal;
+  v_depth = gl_Position.w;
   v_color = a_color;
 }
 `;
@@ -30,12 +28,20 @@ void main() {
 export const WEBGL2_FRAG_MAIN = `#version 300 es
 precision mediump float;
 in vec4 v_color;
-in float v_light;
+in vec3 v_normal;
+in float v_depth;
+uniform vec3 u_sunDir;
+uniform vec3 u_fogColor;
+uniform vec2 u_fogRange;
+uniform bool u_twoSided;
 uniform int u_styleMode; // 0=none, 1=ps1, 2=crt, 3=thermal, 4=nightvision, 5=cel
 out vec4 outColor;
 
 void main() {
-  vec3 rgb = v_color.rgb * v_light;
+  vec3 normal = normalize(v_normal) * (u_twoSided && !gl_FrontFacing ? -1.0 : 1.0);
+  float ambient = u_twoSided ? 0.56 : 0.28;
+  float light = ambient + (1.0 - ambient) * max(dot(normal, normalize(u_sunDir)), 0.0);
+  vec3 rgb = v_color.rgb * light;
   if (u_styleMode == 1) {
     rgb = floor(rgb * 5.0 + 0.5) / 5.0;
   } else if (u_styleMode == 3) {
@@ -47,6 +53,7 @@ void main() {
   } else if (u_styleMode == 5) {
     rgb = floor(rgb * 4.0 + 0.5) / 4.0;
   }
+  if (u_fogRange.y > u_fogRange.x) rgb = mix(rgb, u_fogColor, smoothstep(u_fogRange.x, u_fogRange.y, v_depth));
   outColor = vec4(rgb, v_color.a);
 }
 `;
@@ -98,8 +105,8 @@ function makePerspective(fovRad, aspect, near, far) {
   return m;
 }
 
-function makeLookAt(eye, target) {
-  let zx = eye.x - target.x, zy = eye.y - target.y, zz = eye.z - target.z;
+function makeLookAt([ex, ey, ez], [tx, ty, tz]) {
+  let zx = ex - tx, zy = ey - ty, zz = ez - tz;
   const zl = Math.hypot(zx, zy, zz) || 1;
   zx /= zl; zy /= zl; zz /= zl;
   let xx = 1 * zz - 0 * zy; // up=(0,1,0) x z
@@ -113,9 +120,9 @@ function makeLookAt(eye, target) {
   const yy = zz * xx - zx * xz;
   const yz = zx * xy - zy * xx;
   const m = new Float32Array(16);
-  m[0] = xx; m[4] = xy; m[8] = xz; m[12] = -(xx * eye.x + xy * eye.y + xz * eye.z);
-  m[1] = yx; m[5] = yy; m[9] = yz; m[13] = -(yx * eye.x + yy * eye.y + yz * eye.z);
-  m[2] = zx; m[6] = zy; m[10] = zz; m[14] = -(zx * eye.x + zy * eye.y + zz * eye.z);
+  m[0] = xx; m[4] = xy; m[8] = xz; m[12] = -(xx * ex + xy * ey + xz * ez);
+  m[1] = yx; m[5] = yy; m[9] = yz; m[13] = -(yx * ex + yy * ey + yz * ez);
+  m[2] = zx; m[6] = zy; m[10] = zz; m[14] = -(zx * ex + zy * ey + zz * ez);
   m[15] = 1;
   return m;
 }
@@ -255,6 +262,9 @@ export class WebGL2Renderer {
         u_mvp: gl.getUniformLocation(prog, 'u_mvp'),
         u_normalMat: gl.getUniformLocation(prog, 'u_normalMat'),
         u_sunDir: gl.getUniformLocation(prog, 'u_sunDir'),
+        u_twoSided: gl.getUniformLocation(prog, 'u_twoSided'),
+        u_fogRange: gl.getUniformLocation(prog, 'u_fogRange'),
+        u_fogColor: gl.getUniformLocation(prog, 'u_fogColor'),
         u_styleMode: gl.getUniformLocation(prog, 'u_styleMode'),
         u_objectIdRgb: gl.getUniformLocation(prog, 'u_objectIdRgb'),
       },
@@ -339,7 +349,7 @@ export class WebGL2Renderer {
     return entry;
   }
 
-  renderScene({ vault, entities = [], camera, bgRgb = [0.07, 0.11, 0.16], stylePreset = 'none', objectIdPass = false } = {}) {
+  renderScene({ vault, entities = [], camera, bgRgb = [0.07, 0.11, 0.16], stylePreset = 'none', objectIdPass = false, twoSided = false, fog = [0, 0] } = {}) {
     if (!this.gl) {
       return { ok: false, backend: 'unavailable', drawCalls: 0, drawnTris: 0 };
     }
@@ -350,7 +360,8 @@ export class WebGL2Renderer {
 
     gl.viewport(0, 0, this.width, this.height);
     gl.enable(gl.DEPTH_TEST);
-    gl.enable(gl.CULL_FACE);
+    if (twoSided) gl.disable(gl.CULL_FACE);
+    else gl.enable(gl.CULL_FACE);
     if (objectIdPass) gl.clearColor(0, 0, 0, 1);
     else gl.clearColor(bgRgb[0], bgRgb[1], bgRgb[2], 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -364,6 +375,9 @@ export class WebGL2Renderer {
 
     if (!objectIdPass) {
       gl.uniform3f(progObj.uniforms.u_sunDir, this.sunDir[0], this.sunDir[1], this.sunDir[2]);
+      gl.uniform1i(progObj.uniforms.u_twoSided, Number(twoSided));
+      gl.uniform3f(progObj.uniforms.u_fogColor, ...bgRgb);
+      gl.uniform2f(progObj.uniforms.u_fogRange, ...fog);
       gl.uniform1i(progObj.uniforms.u_styleMode, STYLE_TO_ID[stylePreset] ?? 0);
     }
 
@@ -375,7 +389,7 @@ export class WebGL2Renderer {
       const gpu = this.uploadSealedMesh(vault, ent.mesh);
       const pos = worldToScene(ent.x, ent.y, ent.h);
       const yaw = ((ent.yawDeg || 0) * Math.PI) / 180;
-      const model = makeModelMatrix(pos.x, pos.y, pos.z, yaw, ent.scale || 1);
+      const model = makeModelMatrix(pos[0], pos[1], pos[2], yaw, ent.scale || 1);
       const mvp = mulMat4(vp, model);
 
       gl.uniformMatrix4fv(progObj.uniforms.u_mvp, false, mvp);
@@ -471,10 +485,12 @@ export function createHeadlessWebGL2Context() {
     enableVertexAttribArray: () => {},
     vertexAttribPointer: () => {},
     viewport: () => {},
+    disable: () => {},
     enable: () => {},
     clearColor: () => {},
     clear: () => {},
     useProgram: () => {},
+    uniform2f: () => {},
     uniform3f: () => {},
     uniform1i: (loc, v) => { if (loc && loc.name === 'u_styleMode') log.lastStyleMode = clamp(v | 0, 0, 5); },
     uniformMatrix4fv: () => {},

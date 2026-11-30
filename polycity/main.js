@@ -1,0 +1,310 @@
+import { SIZE, HALF, SPAWN, createCity, checked, blocked, inside, stepDoors } from './world.js';
+
+const el = id => document.getElementById(id);
+const view = el('view'), canvas = el('scene'), start = el('start'), guide = el('guide');
+const map = el('minimap'), ctx = map.getContext('2d');
+const player = { ...SPAWN, pitch: 0, bob: 0, stride: 0 };
+const keys = new Set(), visited = new Set(), examined = new Set(), mapEntries = new Map();
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const background = [0.62, 0.72, 0.71];
+const speedKeys = { ArrowUp: 'KeyW', ArrowLeft: 'KeyA', ArrowDown: 'KeyS', ArrowRight: 'KeyD' };
+let T, city, playing = false, raf = 0, toastTimer, drag, dragging = false;
+let last = 0, report = 0, frames = 0, mapTimer = 0, resolution = 1;
+let lockTime = 0;
+let audio, stepGain, stepBuffers, stepIndex = 0;
+let muted = false;
+function prepareAudio() {
+  try {
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    if (!Audio || muted) return;
+    if (!audio) {
+      audio = new Audio();
+      stepGain = audio.createGain();
+      stepGain.gain.value = .21;
+      stepGain.connect(audio.destination);
+      stepBuffers = [151, 113, 176, 129].map((freq, seed) => {
+        const sound = checked(T.audio.synthesize({ preset: 'step', freq, seed: seed + 1 }));
+        const buffer = audio.createBuffer(1, sound.samples, sound.sampleRate);
+        buffer.copyToChannel(sound.pcm, 0);
+        return buffer;
+      });
+    }
+    audio.resume().catch(() => {});
+  } catch { /* Exploration remains available without audio. */ }
+}
+function footstep(running, indoors) {
+  if (muted || audio?.state !== 'running' || !stepBuffers) return;
+  const source = audio.createBufferSource();
+  source.buffer = stepBuffers[stepIndex++ % stepBuffers.length];
+  source.playbackRate.value = indoors ? .9 : running ? 1.1 : 1;
+  source.connect(stepGain);
+  source.start();
+}
+el('sound-toggle').onclick = () => {
+  muted = !muted;
+  el('sound-toggle').setAttribute('aria-pressed', muted);
+  el('sound-toggle').title = muted ? 'Включить звук' : 'Выключить звук';
+  if (!muted && playing) prepareAudio();
+};
+let mapBase, positionLabel = '', currentPlace;
+const clock = GamesEngine.clock({ tickHz: 60 });
+
+function mapToggle() {
+  const open = view.classList.toggle('map-open');
+  el('map-toggle').setAttribute('aria-pressed', open);
+}
+el('map-toggle').onclick = mapToggle;
+el('guide-toggle').onclick = () => {
+  keys.clear();
+  if (document.pointerLockElement === canvas) document.exitPointerLock();
+  guide.showModal();
+  el('guide-toggle').setAttribute('aria-expanded', 'true');
+};
+guide.addEventListener('close', () => el('guide-toggle').setAttribute('aria-expanded', 'false'));
+function pointerLock() {
+  if (!matchMedia('(pointer: fine)').matches || !canvas.requestPointerLock) return;
+  try { canvas.requestPointerLock()?.catch(() => {}); } catch { /* Drag look remains available. */ }
+}
+start.addEventListener('click', () => {
+  playing = true;
+  view.classList.add('playing');
+  canvas.focus({ preventScroll: true });
+  prepareAudio();
+});
+el('overview').onclick = () => {
+  playing = false;
+  keys.clear();
+  view.classList.remove('playing');
+  if (document.pointerLockElement === canvas) document.exitPointerLock();
+  start.focus();
+};
+function notify(message) {
+  const toast = el('toast');
+  toast.textContent = message;
+  toast.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { toast.hidden = true; }, 3900);
+}
+const notes = {
+  'ГАЛЕРЕЯ': 'Тор: кольцо, полученное вращением окружности.',
+  'АРХИВ': 'Параллелепипед: шесть прямоугольных граней.',
+  'КАФЕ': 'Цилиндр: два круглых основания и боковая поверхность.',
+  'ПАВИЛЬОН': 'Сфера: все точки поверхности равноудалены от центра.',
+  'МУЗЕЙ': 'Двускатная форма: профиль треугольника повторяется вдоль крыши.',
+};
+const nearbyExhibit = () => currentPlace && Math.hypot(currentPlace.x - player.x, currentPlace.y + 5.95 - player.y) < 3.1;
+function inspect() {
+  if (!playing || !nearbyExhibit()) return;
+  examined.add(currentPlace.name);
+  el('journal').textContent = `Экспонаты: ${examined.size} / ${city.interiors.length}`;
+  notify(`${notes[currentPlace.kind]}${examined.size === city.interiors.length ? ' Коллекция собрана!' : ''}`);
+}
+el('inspect').onclick = inspect;
+window.addEventListener('keydown', e => {
+  if (guide.open || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.code === 'KeyM' && !e.repeat) mapToggle();
+  if (!playing) return;
+  const key = speedKeys[e.code] || e.code;
+  if (['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight'].includes(key)) {
+    e.preventDefault(); keys.add(key);
+  }
+  if (e.code === 'KeyE' && !e.repeat) inspect();
+  if (e.code === 'KeyR' && !e.repeat) Object.assign(player, SPAWN, { pitch: 0, bob: 0, stride: 0 });
+});
+window.addEventListener('keyup', e => keys.delete(speedKeys[e.code] || e.code));
+window.addEventListener('blur', () => { keys.clear(); dragging = false; });
+const look = (dx, dy) => {
+  player.yaw = (player.yaw + dx * .0029) % (Math.PI * 2);
+  player.pitch = Math.max(-1.42, Math.min(1.42, player.pitch - dy * .0029));
+};
+document.addEventListener('pointerlockchange', () => { lockTime = performance.now(); });
+document.addEventListener('mousemove', e => {
+  if (playing && document.pointerLockElement === canvas && performance.now() - lockTime > 100) {
+    look(Math.max(-180, Math.min(180, e.movementX)), Math.max(-180, Math.min(180, e.movementY)));
+  }
+});
+canvas.addEventListener('pointerdown', e => {
+  if (!playing || e.button !== 0 || document.pointerLockElement === canvas) return;
+  drag = { x: e.clientX, y: e.clientY, id: e.pointerId, touch: e.pointerType === 'touch' };
+  dragging = false;
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove', e => {
+  if (!drag || drag.id !== e.pointerId || document.pointerLockElement === canvas) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (Math.abs(dx) + Math.abs(dy) > 1) dragging = true;
+  look(dx, dy);
+  drag.x = e.clientX; drag.y = e.clientY;
+});
+canvas.addEventListener('pointerup', e => {
+  if (drag?.id === e.pointerId && !dragging && !drag.touch) pointerLock();
+  drag = null;
+});
+canvas.addEventListener('lostpointercapture', () => { drag = null; });
+for (const b of el('touch').querySelectorAll('button')) {
+  b.addEventListener('pointerdown', e => { b.setPointerCapture(e.pointerId); keys.add(b.dataset.key); });
+  for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(event, () => keys.delete(b.dataset.key));
+}
+function tick(dt) {
+  if (!playing || guide.open) return;
+  stepDoors(city.doors, player.x, player.y, dt);
+  const f = Number(keys.has('KeyW')) - Number(keys.has('KeyS'));
+  const s = Number(keys.has('KeyD')) - Number(keys.has('KeyA'));
+  const len = Math.hypot(f, s);
+  let targetBob = 0;
+  if (len > 0) {
+    const running = keys.has('ShiftLeft') || keys.has('ShiftRight');
+    const dist = dt * (running ? 10 : 5.8) / len;
+    const x = player.x + (f * Math.sin(player.yaw) + s * Math.cos(player.yaw)) * dist;
+    const y = player.y + (f * Math.cos(player.yaw) - s * Math.sin(player.yaw)) * dist;
+    const beforeX = player.x, beforeY = player.y;
+    if (!blocked(city, x, player.y)) player.x = x;
+    if (!blocked(city, player.x, y)) player.y = y;
+    const previousStep = Math.floor(player.stride / Math.PI);
+    player.stride += Math.hypot(player.x - beforeX, player.y - beforeY) * 3.7;
+    if (Math.floor(player.stride / Math.PI) > previousStep) footstep(running, Boolean(currentPlace));
+    if (player.x !== beforeX || player.y !== beforeY) targetBob = Math.sin(player.stride) * .042;
+  }
+  player.bob += (targetBob - player.bob) * Math.min(1, dt * 14);
+  currentPlace = city.interiors.find(p => inside(p, player.x, player.y));
+  if (currentPlace && !visited.has(currentPlace.name)) {
+    visited.add(currentPlace.name);
+    mapEntries.get(currentPlace.name).classList.add('visited');
+    el('progress').textContent = `Открыто ${visited.size} / ${city.interiors.length} зданий`;
+    notify(visited.size === city.interiors.length ? '◆ Все пять зданий исследованы!' : `◆ Открыто: ${currentPlace.name}`);
+  }
+}
+const u = x => (x + HALF) * map.width / SIZE;
+const v = y => (HALF - y) * map.height / SIZE;
+function buildMap() {
+  for (const place of city.interiors) {
+    const item = document.createElement('li');
+    const dot = document.createElement('i');
+    dot.style.background = place.color;
+    item.append(dot, place.name);
+    el('map-list').append(item);
+    mapEntries.set(place.name, item);
+  }
+  mapBase = document.createElement('canvas');
+  mapBase.width = map.width; mapBase.height = map.height;
+  const c = mapBase.getContext('2d');
+  c.fillStyle = '#21383e'; c.fillRect(0, 0, map.width, map.height);
+  const factor = map.width / SIZE;
+  for (const { x, y, isPark, footprints } of city.map) {
+    c.fillStyle = isPark ? '#466554' : '#3a5155';
+    c.fillRect(u(x - 11.5), v(y + 11.5), 23 * factor, 23 * factor);
+    for (const p of footprints) {
+      c.fillStyle = p.color || '#7a9391';
+      c.fillRect(u(x + p.x - p.w / 2), v(y + p.y + p.d / 2), p.w * factor, p.d * factor);
+    }
+  }
+  c.fillStyle = '#52878c'; c.fillRect(0, 0, 5, map.height);
+  c.strokeStyle = '#a9c9b52c'; c.lineWidth = 2;
+  c.beginPath(); c.moveTo(u(0), 0); c.lineTo(u(0), map.height); c.moveTo(0, v(0)); c.lineTo(map.width, v(0)); c.stroke();
+}
+function drawMap() {
+  ctx.drawImage(mapBase, 0, 0);
+  for (const p of city.interiors) {
+    ctx.beginPath(); ctx.arc(u(p.x), v(p.y), 6.5, 0, Math.PI * 2);
+    ctx.strokeStyle = '#152833'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = visited.has(p.name) ? '#e5ff9a' : '#ffd28f'; ctx.fill();
+  }
+  ctx.save(); ctx.translate(u(player.x), v(player.y)); ctx.rotate(player.yaw);
+  ctx.beginPath(); ctx.moveTo(0, -15); ctx.lineTo(9, 8); ctx.lineTo(0, 4); ctx.lineTo(-9, 8); ctx.closePath();
+  ctx.fillStyle = '#f4ffda'; ctx.strokeStyle = '#17282e'; ctx.lineWidth = 3; ctx.stroke(); ctx.fill(); ctx.restore();
+  const coord = n => (n < 0 ? '−' : '+') + String(Math.abs(Math.round(n))).padStart(3, '0');
+  el('coords').textContent = `X ${coord(player.x)} / Y ${coord(player.y)}`;
+  const nearby = city.interiors.find(p => Math.hypot(p.x - player.x, p.y - 7.5 - player.y) < 5);
+  el('inspect').hidden = !playing || !nearbyExhibit();
+  const label = currentPlace?.name ?? (nearby ? `Вход: ${nearby.name}` : null) ?? (Math.abs(player.x) < 7 ? 'Центральный бульвар' : player.x < -131 ? 'Речной парк' : player.y > 34 ? 'Северный квартал' : player.y < -34 ? 'Южный квартал' : 'Центральный район');
+  if (label !== positionLabel) el('location').textContent = positionLabel = label;
+}
+function render(now) {
+  const dt = last ? (now - last) / 1000 : 0;
+  last = now;
+  clock.advance(dt, tick);
+  const t = clock.simTimeSec;
+  const width = Math.max(1, Math.round(canvas.clientWidth * Math.min(1.25, devicePixelRatio) * resolution));
+  const height = Math.max(1, Math.round(canvas.clientHeight * Math.min(1.25, devicePixelRatio) * resolution));
+  if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
+  let cam;
+  if (playing) {
+    const { x, y, yaw, pitch, bob } = player, h = 2.9 + (reduced.matches ? 0 : bob);
+    cam = { x, y, h, targetX: x + Math.sin(yaw) * Math.cos(pitch) * 10,
+      targetY: y + Math.cos(yaw) * Math.cos(pitch) * 10, targetH: h + Math.sin(pitch) * 10, fovDeg: 65 };
+  } else {
+    const drift = reduced.matches ? 0 : Math.sin(t * .085);
+    cam = { x: 61 + 5 * drift, y: -87 + 3 * drift, h: 52, targetX: width / height < 1 ? 14 : -22,
+      targetY: 30, targetH: 8, fovDeg: 53 };
+  }
+  checked(T.look.at(cam));
+  const ids = [...city.extras], poses = Object.create(null);
+  const forward = [cam.targetX - cam.x, cam.targetY - cam.y];
+  const flen = Math.hypot(...forward);
+  const [fx, fy] = forward.map(n => n / flen);
+  const sideSlope = Math.tan(cam.fovDeg * Math.PI / 360) * width / height;
+  const tilted = Math.abs(cam.targetH - cam.h) / flen > .58;
+  const visible = (x, y, radius) => {
+    const dx = x - cam.x, dy = y - cam.y;
+    const d = Math.hypot(dx, dy);
+    const depth = dx * fx + dy * fy;
+    return d < (playing ? 138 : 235) + radius && depth > -radius &&
+      (tilted || Math.abs(dx * fy - dy * fx) < (depth + radius) * sideSlope + radius * 1.65);
+  };
+  for (const c of city.chunks) {
+    if (!visible(c.x, c.y, 24)) continue;
+    ids.push(c.base);
+    const shape = Math.hypot(c.x - cam.x, c.y - cam.y) < (playing ? 89 : 128) ? c.near : c.far;
+    if (shape) ids.push(shape);
+  }
+  const pulse = checked(T.anim.sampleClip({ id: 'beacon-hover', timeSec: t })).value;
+  for (const actor of city.actors) {
+    const p = actor.pose(t, pulse);
+    if (!visible(p.x, p.y, actor.id.startsWith('cloud') ? 24 : 5)) continue;
+    if (actor.id.startsWith('leg') && Math.hypot(p.x - cam.x, p.y - cam.y) > 48) continue;
+    ids.push(actor.id); poses[actor.id] = p;
+  }
+  checked(T.look.renderWebGL2({ ids, poses, width, height, bgRgb: background, fog: playing ? [53, 130] : [88, 220], twoSided: true }));
+  if (now - mapTimer > 100) { drawMap(); mapTimer = now; }
+  frames++;
+  if (now - report > 1100) {
+    if (report) {
+      const fps = Math.round(frames * 1000 / (now - report));
+      el('fps').textContent = fps;
+      if (fps < 44) resolution = Math.max(.59, resolution - .08);
+      else if (fps > 57) resolution = Math.min(1, resolution + .035);
+    }
+    frames = 0; report = now;
+  }
+  raf = requestAnimationFrame(frame);
+}
+function fail(error) {
+  cancelAnimationFrame(raf);
+  console.error(error);
+  start.disabled = true;
+  start.textContent = 'Город недоступен';
+  playing = false;
+  view.classList.remove('playing');
+  el('status').textContent = 'Для запуска нужен браузер с WebGL 2 и аппаратным ускорением.';
+}
+function frame(now) { try { render(now); } catch (error) { fail(error); } }
+function initRenderer() {
+  const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
+  if (!gl) throw new Error('WebGL 2 unavailable');
+  checked(T.look.setBackend({ backend: 'webgl2', gl, uploadAndDrop: false }));
+  checked(T.look.shaderPrewarm({ all: true }));
+}
+canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); cancelAnimationFrame(raf); start.disabled = true; });
+canvas.addEventListener('webglcontextrestored', () => {
+  try { initRenderer(); start.disabled = false; last = report = 0; raf = requestAnimationFrame(frame); }
+  catch (error) { fail(error); }
+});
+GamesEngine.create({ seed: 7742, modules: ['anim', 'audio'], heightField: { width: 43, height: 35, cellSize: 10, originX: -230, originY: -170 } }).promise.then(({ engine }) => {
+  T = engine.tools;
+  initRenderer();
+  city = createCity(T, GamesEngine.rng(7742).next);
+  buildMap(); drawMap();
+  start.disabled = false;
+  start.innerHTML = 'Войти в город <span aria-hidden="true">↗</span>';
+  raf = requestAnimationFrame(frame);
+}).catch(fail);
