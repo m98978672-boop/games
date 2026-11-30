@@ -393,6 +393,26 @@ jobs:
           test -s "$RUNNER_TEMP/home-eval/eval-after.json"
       - name: Check every evaluation item for regression
         run: node qwen-home/tools/promotion-gate.mjs "$RUNNER_TEMP/home-eval/eval-before.json" "$RUNNER_TEMP/home-eval/eval-after.json"
+      - name: Identify the last pre-regression adapter archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run download 45009534707 --name qwen-learn-45009534707 --dir "$RUNNER_TEMP/old-home-eval"
+          python - "$RUNNER_TEMP/old-home-eval" <<'PYCODE'
+          import hashlib, os, sys
+          from pathlib import Path
+          root = Path(sys.argv[1])
+          for name in ('adapter_config.json', 'adapter_model.safetensors'):
+              files = [p for p in root.rglob(name) if not p.is_symlink() and p.is_file() and p.parent.name == 'adapter']
+              if len(files) != 1 or files[0].stat().st_size > 100_000_000:
+                  raise ValueError('Missing or ambiguous previous adapter')
+              h = hashlib.sha256()
+              with files[0].open('rb') as f:
+                  for chunk in iter(lambda: f.read(1024 * 1024), b''):
+                      h.update(chunk)
+              print(f'::notice::PREVIOUS_ADAPTER {name} sha256={h.hexdigest()} bytes={files[0].stat().st_size}')
+          PYCODE
 
   inspect-existing-warzone:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/arena/5da71980-games' && inputs.inspect_capture && !inputs.create_teaser && !inputs.test_audio
