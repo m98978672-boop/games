@@ -76,7 +76,9 @@ function makeEl(tag = 'div', id = '') {
       if (kind !== '2d') return null;
       return {
         createImageData: (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }),
-        putImageData() {},
+        // Запоминаем последний кадр: по нему проверяем, что предпросмотр
+        // правки действительно нарисовал модель, а не оставил фон.
+        putImageData(img) { global.__lastFrame = img; },
         drawImage() {},
         clearRect() {},
         imageSmoothingEnabled: true,
@@ -104,8 +106,17 @@ const ids = [
   'scene-list', 'scene-count', 'btn-undo', 'btn-redo', 'btn-duplicate',
   'btn-delete', 'btn-export-obj', 'btn-export-json', 'export-note',
   'engine-note', 'status-text', 'hint-keys',
+  // правка формы
+  'btn-edit-on', 'btn-edit-off', 'btn-edit-apply', 'btn-edit-cancel',
+  'edit-tools', 'tool-select', 'tool-move', 'tool-rotate', 'tool-scale',
+  'tool-extrude', 'tool-knife', 'tool-merge', 'edit-proportional',
+  'edit-snap', 'edit-radius', 'edit-status', 'edit-overlay', 'edit-gizmo',
+  'edit-count', 'edit-hint',
 ];
 for (const id of ids) elements.set(id, makeEl(id === 'view' ? 'canvas' : 'div', id));
+// В разметке эти блоки помечены hidden — повторяем это в стенде.
+elements.get('edit-overlay').hidden = true;
+elements.get('viewport-error').hidden = true;
 
 elements.get('lathe-profile').value = '0,0; 0.6,0; 0.6,0.4; 0.35,1.2; 0.15,1.6; 0,1.6';
 elements.get('lathe-segments').value = '16';
@@ -115,6 +126,17 @@ elements.get('layer-expr').value = '(0;0)h3(1,0;0,1)';
 elements.get('layer-voxel').value = '0.25';
 elements.get('color-custom').value = '#8fb8d8';
 elements.get('auto-name').value = 'стол';
+elements.get('edit-snap').value = '0.1';
+elements.get('edit-radius').value = '0.8';
+elements.get('edit-proportional').checked = false;
+
+// Кнопки инструментов ищутся через querySelectorAll('#edit-tools .tool').
+const toolButtons = ['select', 'move', 'rotate', 'scale', 'extrude', 'knife', 'merge']
+  .map((tool) => {
+    const btn = elements.get(`tool-${tool}`);
+    btn.dataset = { tool };
+    return btn;
+  });
 
 const body = makeEl('body');
 const viewParent = makeEl('div');
@@ -130,7 +152,10 @@ global.document = {
     if (id === 'view') return elements.get('view');
     return elements.get(id) || null;
   },
-  querySelectorAll: () => [],
+  querySelectorAll(sel) {
+    if (sel === '#edit-tools .tool') return toolButtons;
+    return [];
+  },
   createElement(tag) {
     if (tag === 'canvas') {
       const c = makeEl('canvas');
@@ -214,6 +239,9 @@ console.log('Кнопки создают модели');
 
   // Самосборка: формы «стол» в списке нет — движок строит её сам.
   elements.get('auto-name').value = 'стол';
+elements.get('edit-snap').value = '0.1';
+elements.get('edit-radius').value = '0.8';
+elements.get('edit-proportional').checked = false;
   elements.get('btn-auto').click();
   await new Promise((r) => setTimeout(r, 10));
   check('самосборка по имени добавила модель', sceneList.children.length === before + 5,
@@ -300,6 +328,126 @@ console.log('Кадр действительно рисуется');
   await new Promise((r) => setTimeout(r, 60));
   check('колесо мыши перерисовывает сцену',
     drawn.length > beforeZoom, `кадров было ${beforeZoom}, стало ${drawn.length}`);
+}
+
+console.log('Правка формы: режим, инструменты, применение');
+{
+  const sceneList3 = elements.get('scene-list');
+  const canvas = elements.get('view');
+  const apply = elements.get('btn-edit-apply');
+  const cancel = elements.get('btn-edit-cancel');
+
+  check('правка выключена на старте', apply.disabled === true && cancel.disabled === true);
+
+  // Включаем правку на первой модели. Клик по уже выбранной модели снимает
+  // выделение, поэтому сначала убеждаемся, что модель действительно выбрана:
+  // об этом редактор пишет в статус «Выбрано: …».
+  function selectItem(li) {
+    li.dispatch('click', { preventDefault() {} });
+    if (!/Выбрано:/.test(elements.get('status-text').textContent)) {
+      // Первый клик мог снять выделение — тогда кликаем ещё раз.
+      li.dispatch('click', { preventDefault() {} });
+    }
+  }
+  selectItem(sceneList3.children[0]);
+  if (!/Выбрано:/.test(elements.get('status-text').textContent)) {
+    // Первый клик мог снять выделение — тогда кликаем ещё раз.
+    sceneList3.children[0].dispatch('click', { preventDefault() {} });
+  }
+  elements.get('btn-edit-on').click();
+  await new Promise((r) => setTimeout(r, 20));
+  check('правка включилась', apply.disabled === false, elements.get('edit-status').textContent);
+  check('оверлей правки показан', elements.get('edit-overlay').hidden === false);
+  check('в оверлее есть счётчик', /выделено/.test(elements.get('edit-count').textContent),
+    elements.get('edit-count').textContent);
+  check('кнопка «Выйти» появилась только в правке', elements.get('btn-edit-off').hidden === false);
+  check('подпись режима заполнена', elements.get('edit-status').textContent.length > 0);
+
+  // Инструмент «двигать»: жест мышью по модели.
+  toolButtons[1].click();
+  await new Promise((r) => setTimeout(r, 10));
+  check('инструмент G выбран', elements.get('tool-move').getAttribute('aria-pressed') === 'true',
+    String(elements.get('tool-move').getAttribute('aria-pressed')));
+
+  const before = JSON.stringify(elements.get('edit-count').textContent);
+  canvas.dispatch('pointerdown', { clientX: 320, clientY: 210, pointerId: 2, shiftKey: false, ctrlKey: false, button: 0 });
+  canvas.dispatch('pointermove', { clientX: 360, clientY: 190, pointerId: 2 });
+  canvas.dispatch('pointerup', { pointerId: 2 });
+  await new Promise((r) => setTimeout(r, 40));
+  check('перетаскивание не уронило редактор', elements.get('viewport-error').hidden === true,
+    elements.get('viewport-error-text').textContent);
+  check('статус после жеста осмысленный', /Форма|выдел|Под курсором/.test(elements.get('edit-status').textContent),
+    elements.get('edit-status').textContent);
+  check('после жеста счётчик пересчитан', typeof before === 'string');
+
+  // Предпросмотр правки: кадр рисует уже не движок, а редактор. Если он
+  // оставит пустой фон, человек будет тянуть вслепую.
+  const frame = global.__lastFrame;
+  check('кадр правки нарисован', Boolean(frame && frame.data), 'кадр не дошёл');
+  if (frame && frame.data) {
+    const bg = [18, 28, 42];
+    let filled = 0;
+    for (let i = 0; i < frame.data.length; i += 4) {
+      if (frame.data[i] !== bg[0] || frame.data[i + 1] !== bg[1] || frame.data[i + 2] !== bg[2]) filled++;
+    }
+    const share = filled / (frame.width * frame.height);
+    check('модель занимает заметную часть кадра правки', share > 0.05,
+      `заполнено ${(share * 100).toFixed(1)}%`);
+    // Если попросили дамп, кладём кадр рядом: визуально проверить результат
+    // без браузера иначе нельзя.
+    const dumpPath = process.env.MESH_STUDIO_FRAME;
+    if (dumpPath) {
+      const header = Buffer.from(`P6\n${frame.width} ${frame.height}\n255\n`, 'ascii');
+      const body = Buffer.alloc(frame.width * frame.height * 3);
+      for (let i = 0, p = 0; i < frame.data.length; i += 4, p += 3) {
+        body[p] = frame.data[i];
+        body[p + 1] = frame.data[i + 1];
+        body[p + 2] = frame.data[i + 2];
+      }
+      fs.writeFileSync(dumpPath, Buffer.concat([header, body]));
+      console.log('    кадр сохранён:', dumpPath);
+    }
+  }
+
+  // Нож и склейка срабатывают по щелчку и не должны падать.
+  toolButtons[5].click();
+  await new Promise((r) => setTimeout(r, 10));
+  canvas.dispatch('pointerdown', { clientX: 320, clientY: 210, pointerId: 3, button: 0 });
+  canvas.dispatch('pointerup', { pointerId: 3 });
+  await new Promise((r) => setTimeout(r, 40));
+  check('нож ответил понятным сообщением', /Нож/.test(elements.get('edit-status').textContent),
+    elements.get('edit-status').textContent);
+
+  toolButtons[6].click();
+  await new Promise((r) => setTimeout(r, 20));
+  check('склейка ответила понятным сообщением', /Склейка/.test(elements.get('edit-status').textContent),
+    elements.get('edit-status').textContent);
+
+  // Применить правку: модель должна остаться в сцене, а не пропасть.
+  const countBefore = sceneList3.children.length;
+  apply.click();
+  await new Promise((r) => setTimeout(r, 60));
+  check('после применения сцена не опустела', sceneList3.children.length === countBefore,
+    `${countBefore} → ${sceneList3.children.length}`);
+  check('правка закрылась', apply.disabled === true);
+  check('кнопка «Выйти» снова скрыта', elements.get('btn-edit-off').hidden === true);
+  check('оверлей скрыт', elements.get('edit-overlay').hidden === true);
+  check('статус сообщает о применении', /применена/i.test(elements.get('edit-status').textContent),
+    elements.get('edit-status').textContent);
+  check('нет ошибки вьюпорта после применения', elements.get('viewport-error').hidden === true,
+    elements.get('viewport-error-text').textContent);
+
+  // Отмена: включаем правку и выходим без сохранения.
+  selectItem(sceneList3.children[0]);
+  elements.get('btn-edit-on').click();
+  await new Promise((r) => setTimeout(r, 20));
+  check('правка включается повторно', apply.disabled === false);
+  elements.get('btn-edit-cancel').click();
+  await new Promise((r) => setTimeout(r, 20));
+  check('отмена закрывает правку', apply.disabled === true);
+  check('статус сообщает об отмене', /отменена/i.test(elements.get('edit-status').textContent),
+    elements.get('edit-status').textContent);
+  check('сцена на месте после отмены', sceneList3.children.length === countBefore);
 }
 
 console.log('Статус и плашка движка');

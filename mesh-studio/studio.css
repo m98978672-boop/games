@@ -196,6 +196,9 @@ body { overflow: hidden; }
 .btn:hover:not(:disabled) { border-color: var(--ms-accent); background: #1e2734; }
 .btn:active:not(:disabled) { transform: scale(.98); }
 .btn:disabled { opacity: .42; cursor: default; }
+/* display у .btn перебивает атрибут hidden: без этого правила кнопка
+   «Выйти» оставалась бы видимой вне режима правки. */
+.btn[hidden] { display: none; }
 .btn.primary {
   background: linear-gradient(180deg, #2c6f9e, #24587c);
   border-color: #3679a8;
@@ -399,3 +402,17 @@ body { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
+/* ---------- правка формы: инструменты, режим, оверлей ---------- */
+
+.edit-block .tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:10px 0}
+.edit-block .tool{border:1px solid #2a3a4a;background:#141c26;color:#cfdae6;border-radius:6px;padding:7px 8px;font-size:12px;line-height:1.2;text-align:left;cursor:pointer;transition:background .15s,border-color .15s}
+.edit-block .tool:hover{background:#1b2634}
+.edit-block .tool[aria-pressed="true"]{background:#2a4a3a;border-color:#5fd08a;color:#e8fff2}
+.edit-block .check{display:flex;align-items:center;gap:7px;font-size:12.5px;color:#cfdae6;cursor:pointer}
+.edit-block .check input{accent-color:#5fd08a}
+
+.viewport .edit-overlay{position:absolute;top:12px;left:12px;display:flex;gap:10px;align-items:center;padding:6px 10px;border-radius:6px;background:#12202bee;border:1px solid #5fd08a66;color:#e8fff2;font:600 11px/1 ui-monospace,Menlo,monospace;letter-spacing:.06em;pointer-events:none}
+.viewport .edit-overlay[hidden]{display:none}
+.viewport .edit-overlay #edit-count{color:#9fd8b6;font-weight:500}
+.viewport.edit-mode{cursor:crosshair}
+.viewport.edit-mode canvas{cursor:crosshair}

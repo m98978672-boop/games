@@ -187,7 +187,8 @@ console.log('Самосборка: модели строят себя сами')
 
 console.log('Движок: RC-202 больше не отказ');
 {
-  const engine = createEngine({ seed: 424242 });
+  // pack:ai-team нужен для bridge.exportMesh — без него стыка не проверить.
+  const engine = createEngine({ seed: 424242, packs: ['pack:ai-team'] });
 
   const unknown = engine.tools.build.primitive({ kind: 'летающая_табуретка' });
   check('build.primitive с незнакомым видом уходит в автосборку', () => {
@@ -219,6 +220,26 @@ console.log('Движок: RC-202 больше не отказ');
       { tool: 'build.auto', args: { name: 'стол' }, offset: [2, 0, 0] },
     ],
   });
+  // Правка формы отдаёт геометрию назад через build.indexed, и он не должен
+  // сам портить развёртку: раньше куб после «правки» показывал uvFlip:6 при
+  // полностью чистой оболочке — бейдж качества пугал человека без причины.
+  {
+    const box = engine.tools.build.primitive({ kind: 'box', width: 1, height: 1, depth: 1 });
+    const out = engine.tools.bridge.exportMesh({ mesh: box.data });
+    const back = engine.tools.build.indexed({
+      positions: out.data.payload.positions,
+      indices: out.data.payload.index,
+      color: '#8fb8d8',
+    });
+    check('build.indexed не ломает развёртку', () => {
+      assert.equal(back.ok, true, JSON.stringify(back.error));
+      const d = engine.meshDefects(back.data);
+      assert.equal(d.uvFlip, 0, JSON.stringify(d));
+      assert.equal(d.uvZero, 0, JSON.stringify(d));
+      assert.equal(d.defects, 0, JSON.stringify(d));
+    });
+  }
+
   check('fromRecipe собирает и авто-детали, и незнакомые виды', () => {
     assert.equal(recipe.ok, true, JSON.stringify(recipe.error));
     assert.ok(recipe.data.triCount > 0);

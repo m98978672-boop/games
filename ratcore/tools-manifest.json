@@ -40,6 +40,22 @@
       "summary": "Выдавить 3D-меш по 2D-контуру точками (Ear-Clipping триангуляция)"
     },
     {
+      "id": "build.indexed",
+      "branch": "build",
+      "tier": "core",
+      "tags": [
+        "mesh",
+        "indexed",
+        "vertices",
+        "triangles",
+        "edit",
+        "вершины",
+        "треугольники",
+        "правка"
+      ],
+      "summary": "Собрать запечатанный меш из массива вершин и треугольников (после правки формы)"
+    },
+    {
       "id": "build.lathe",
       "branch": "build",
       "tier": "core",

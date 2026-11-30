@@ -350,6 +350,67 @@ function computeProjectedUVs(positions, indices, normals, { uTile = 1, vTile = 1
   const uvs = new Float32Array((positions.length / 3) * 2);
   const tu = Math.max(1e-4, Number(uTile) || 1);
   const tv = Math.max(1e-4, Number(vTile) || 1);
+  if (mode === 'box') {
+    /* Блочная (planar) развёртка по ГРАНЯМ. У вершины куба одна нормаль, но
+       три грани: если считать UV по нормали вершины, оси на боковых гранях
+       меняются местами и обход в UV переворачивается — метрика ловила это
+       как uvFlip. Поэтому треугольник получает собственные копии вершин, а
+       UV считаются по нормали САМОГО треугольника; знак v выбран так, чтобы
+       u × v смотрел по нормали (иначе рисунок зеркалится). */
+    const triCount = Math.floor(indices.length / 3);
+    const p2 = new Float32Array(triCount * 9);
+    const n2 = new Float32Array(triCount * 9);
+    const uv2 = new Float32Array(triCount * 6);
+    const idx2 = new Uint32Array(triCount * 3);
+    for (let t = 0; t < triCount; t++) {
+      const ia = indices[t * 3], ib = indices[t * 3 + 1], ic = indices[t * 3 + 2];
+      const ux = positions[ib * 3] - positions[ia * 3];
+      const uy = positions[ib * 3 + 1] - positions[ia * 3 + 1];
+      const uz = positions[ib * 3 + 2] - positions[ia * 3 + 2];
+      const vx = positions[ic * 3] - positions[ia * 3];
+      const vy = positions[ic * 3 + 1] - positions[ia * 3 + 1];
+      const vz = positions[ic * 3 + 2] - positions[ia * 3 + 2];
+      let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      const len = Math.hypot(nx, ny, nz) || 1;
+      nx /= len; ny /= len; nz /= len;
+      const ax = Math.abs(nx), ay = Math.abs(ny), az = Math.abs(nz);
+      // Ось проекции — та, на которую грань смотрит сильнее всего; две другие
+      // оси образуют остров.
+      const axis = ax >= ay && ax >= az ? 0 : (ay >= az ? 1 : 2);
+      const uAxis = (axis + 1) % 3;
+      const vAxis = (axis + 2) % 3;
+      // u × v должен смотреть по нормали: при отрицательном знаке меняем v.
+      const flip = (axis === 0 ? nx : axis === 1 ? ny : nz) < 0 ? -1 : 1;
+      for (let k = 0; k < 3; k++) {
+        const src = indices[t * 3 + k];
+        const dst = t * 3 + k;
+        p2[dst * 3] = positions[src * 3];
+        p2[dst * 3 + 1] = positions[src * 3 + 1];
+        p2[dst * 3 + 2] = positions[src * 3 + 2];
+        n2[dst * 3] = normals ? normals[src * 3] : nx;
+        n2[dst * 3 + 1] = normals ? normals[src * 3 + 1] : ny;
+        n2[dst * 3 + 2] = normals ? normals[src * 3 + 2] : nz;
+        uv2[dst * 2] = p2[dst * 3 + uAxis] / tu;
+        uv2[dst * 2 + 1] = (flip * p2[dst * 3 + vAxis]) / tv;
+        idx2[dst] = dst;
+      }
+    }
+    // Нормировка в 0..1 по всей модели: текстура должна лечь целиком.
+    let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity;
+    for (let i = 0; i < uv2.length; i += 2) {
+      if (uv2[i] < minU) minU = uv2[i];
+      if (uv2[i] > maxU) maxU = uv2[i];
+      if (uv2[i + 1] < minV) minV = uv2[i + 1];
+      if (uv2[i + 1] > maxV) maxV = uv2[i + 1];
+    }
+    const spanU = maxU - minU || 1;
+    const spanV = maxV - minV || 1;
+    for (let i = 0; i < uv2.length; i += 2) {
+      uv2[i] = (uv2[i] - minU) / spanU;
+      uv2[i + 1] = (uv2[i + 1] - minV) / spanV;
+    }
+    return { positions: p2, indices: idx2, normals: n2, uvs: uv2 };
+  }
   for (let i = 0; i < positions.length / 3; i++) {
     const x = positions[i * 3];
     const y = positions[i * 3 + 1];
@@ -360,21 +421,14 @@ function computeProjectedUVs(positions, indices, normals, { uTile = 1, vTile = 1
       const len = Math.hypot(x, y, z) || 1;
       u = 0.5 + Math.atan2(z, x) / (2 * Math.PI);
       v = 0.5 - Math.asin(clamp(y / len, -1, 1)) / Math.PI;
-    } else if (mode === 'cylindrical') {
+    } else {
       u = 0.5 + Math.atan2(z, x) / (2 * Math.PI);
       v = y / tv;
-    } else {
-      const nx = Math.abs(normals[i * 3] || 0);
-      const ny = Math.abs(normals[i * 3 + 1] || 0);
-      const nz = Math.abs(normals[i * 3 + 2] || 0);
-      if (ny >= nx && ny >= nz) { u = x / tu; v = z / tv; }
-      else if (nx >= nz) { u = z / tu; v = y / tv; }
-      else { u = x / tu; v = y / tv; }
     }
     uvs[i * 2] = u;
     uvs[i * 2 + 1] = v;
   }
-  if (mode === 'box' && tu === 1 && tv === 1) {
+  if (tu === 1 && tv === 1) {
     let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity;
     for (let i = 0; i < uvs.length; i += 2) {
       if (uvs[i] < minU) minU = uvs[i];
@@ -11847,6 +11901,15 @@ function createRatCoreEngine(config = {}) {
       extrude: wrapTool('build.extrude', (args, ctx) => {
         const geom = buildExtrudeGeometry(args);
         return mintValidatedMesh(geom, { tool: 'build.extrude', recipe: { op: 'build.extrude', args }, agentId: ctx.agentId, traceId: ctx.traceId }, { dryRun: ctx.dryRun });
+      }),
+
+      // Меш из массива вершин и треугольников. Нужен редактору: после правки
+      // руками (тянуть вершину, выдавить грань, разрезать ножом) геометрия
+      // существует только как числа. Через build.indexed она снова проходит
+      // ToolGuard и становится обычным запечатанным мешем, а не «сырым».
+      indexed: wrapTool('build.indexed', (args, ctx) => {
+        const geom = buildIndexedGeometry(args);
+        return mintValidatedMesh(geom, { tool: 'build.indexed', recipe: { op: 'build.indexed', args: { color: args.color } }, agentId: ctx.agentId, traceId: ctx.traceId }, { dryRun: ctx.dryRun });
       }),
 
       lathe: wrapTool('build.lathe', (args, ctx) => {

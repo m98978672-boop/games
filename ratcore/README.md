@@ -1,6 +1,6 @@
 # RatCore v1.0.0 — собственный 2D/3D-движок с инструментами ИИ и `ToolGuard`
 
-> **Статус:** **v2 готов и протестирован** (**51 ES-модуль**, **0 внешних зависимостей**, **10/10 базовых веток ядра**, **10/10 стандартных жанровых модулей**, **14/14 опциональных пакетов `Zero-Cost Opt-In`**, **40 активных веток `RatCore.tools.*`**, **130 инструментов в `tools-manifest.json`**, **9/9 зелёных тестовых наборов**, живая песочница с `RatStudio Dev-Overlay` и 3D-игра **«Стража Цитадели»**).  
+> **Статус:** **v2 готов и протестирован** (**51 ES-модуль**, **0 внешних зависимостей**, **10/10 базовых веток ядра**, **10/10 стандартных жанровых модулей**, **14/14 опциональных пакетов `Zero-Cost Opt-In`**, **40 активных веток `RatCore.tools.*`**, **131 инструмент в `tools-manifest.json`**, **9/9 зелёных тестовых наборов**, живая песочница с `RatStudio Dev-Overlay` и 3D-игра **«Стража Цитадели»**).  
 > **Что нового в v2:** скелеты прямо из мешей (`chain`/`biped`) со скиннингом, мост как канал с полезным и служебным трафиком, быстрый помощник с памятью, каскад запасных путей. Подробности — [`V2.md`](./V2.md).  
 > **Подключение ко всем разделам Games:** по решению владельца движок теперь используется **везде** — витрина, новости, мессенджер, портал разработчиков и каждая игра.
 > Для браузера модули собираются в один классический скрипт [`ratcore.bundle.js`](./ratcore.bundle.js) (`52` модуля, `node ratcore/tools/build-browser-bundle.mjs`), а единая точка входа — [`shared/engine.js`](../shared/engine.js) + [`shared/engine-bootstrap.js`](../shared/engine-bootstrap.js). Реестр разделов и обязательная проверка покрытия: [`shared/engine-registry.json`](../shared/engine-registry.json) и `node game-base/tests/engine.mjs`.
@@ -79,13 +79,14 @@ node ratcore/playground/dev-server.mjs
 | Файл / Папка | Назначение |
 |---|---|
 | [`ratcore.js`](./ratcore.js) | Главная публичная ES-точка входа `RatCore v1.0.0` |
-| [`tools-manifest.json`](./tools-manifest.json) | Офлайн-манифест **130 инструментов** для BM25-поиска `tools.discover()` |
+| [`tools-manifest.json`](./tools-manifest.json) | Офлайн-манифест **131 инструмента** для BM25-поиска `tools.discover()` |
 | [`INDEX.json`](./INDEX.json) | Машиночитаемый реестр всех 47 модулей, 7 тестов, 14 пакетов и облачной экосистемы |
 | [`playground/index.html`](./playground/index.html) | Интерактивная 3D-песочница `v1.0.0` с живым **RatStudio Dev-Overlay** |
 | [`demos/citadel-watch/index.html`](./demos/citadel-watch/index.html) | Первая полноценная 3D-игра на `RatCore v1.0.0` — **«Стража Цитадели»** |
 | [`SPEC.md`](./SPEC.md) | Главная архитектурная спецификация, 5-барьерный `ToolGuard`, решения `D-01..D-17` |
 | [`AI_CONTRACT.md`](./AI_CONTRACT.md) | Строгий контракт для ИИ: запрет обхода `RatCore.tools.*`, правила `BridgeGuard` |
 | [`TOOLS.md`](./TOOLS.md) | Каталог всех веток инструментов, пресетов и рецептов по жанрам |
+| [`NEXT.md`](./NEXT.md) | Идеи следующей версии: рёбра и bevel, булевы операции, стек модификаторов, UV, скульпт, реплей |
 | [`ALGORITHMS.md`](./ALGORITHMS.md) | 185 формул (`F-01..F-185`) и 125 алгоритмов (`A-01..A-125`) |
 | [`COMPRESSION.md`](./COMPRESSION.md) | 12-уровневый стек сжатия, `ratcore-wire/2`, `CoreGovernor 40/60/75 %`, WebGPU/WASM |
 | [`BRIDGE.md`](./BRIDGE.md) | Протокол моста с Three.js, Godot 4 `.tscn`, Canvas 2D, `pereplet-prototype/` и ИИ |

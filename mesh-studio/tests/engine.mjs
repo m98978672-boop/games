@@ -13,6 +13,7 @@ import path from 'node:path';
 import {
   SHAPES, createShape, createLathe, createExtrude, createLayer,
   moveItem, recolorItem, removeItem, capture, exportScene,
+  meshData, meshFromArrays, replaceMesh, projectPoint, rayFromPixel,
 } from '../engine-adapter.js';
 
 const require = createRequire(import.meta.url);
@@ -29,7 +30,7 @@ global.document = {
 };
 require(path.join(root, 'ratcore/ratcore.bundle.js'));
 
-const engine = global.RatCore.createEngine({});
+const engine = global.RatCore.createEngine({ packs: ['pack:ai-team'] });
 
 let passed = 0;
 let failed = 0;
@@ -234,6 +235,95 @@ console.log('Экспорт сцены');
   check('имена форм сохранены',
     saved.models[0].name && saved.models[1].name,
     saved.models.map((m) => m.name).join(', '));
+}
+
+console.log('Правка формы: геометрия туда и обратно');
+{
+  // Правка идёт через официальный мост: exportMesh отдаёт вершины и
+  // треугольники, build.indexed возвращает их в движок. Если этот круг
+  // порвётся, редактор покажет форму, которой нет в сцене.
+  const box = createShape(engine, 'box', { color: '#8fb8d8', position: [0, 0, 0] });
+  const arrays = meshData(engine, box.mesh);
+  check('вершины получены из движка', arrays.positions.length / 3 === 24, String(arrays.positions.length / 3));
+  check('треугольники получены', arrays.indices.length / 3 === 12, String(arrays.indices.length / 3));
+  check('габариты совпали с мешем движка',
+    Math.abs(Math.max(...arrays.positions.filter((_, i) => i % 3 === 0)) - box.bounds.maxX) < 1e-6);
+
+  // Тянем весь верх куба вверх: так тело остаётся замкнутым (правка одной
+  // вершины честно рвёт оболочку — это отдельная проверка ниже).
+  const moved = arrays.positions.slice();
+  for (let i = 0; i < moved.length; i += 3) {
+    if (Math.abs(moved[i + 1] - 1) < 1e-6) moved[i + 1] += 0.5;
+  }
+  const rebuilt = meshFromArrays(engine, { positions: moved, indices: arrays.indices }, { color: '#8fb8d8' });
+  check('изменённый меш собран движком', rebuilt.triCount === 12, String(rebuilt.triCount));
+  check('движок видит новую высоту', rebuilt.bounds.maxY > box.bounds.maxY + 0.4,
+    `${box.bounds.maxY} → ${rebuilt.bounds.maxY}`);
+  const q = engine.meshDefects(rebuilt);
+  check('правка не сделала тело дырявым', q.open === 0 && q.nonManifold === 0, JSON.stringify(q));
+
+  // А вот вытягивание ОДНОЙ вершины рвёт оболочку — и метрика обязана это
+  // показать, иначе бейдж «идеально» врал бы после правки.
+  const pulled = arrays.positions.slice();
+  pulled[1] += 0.5;
+  const torn = meshFromArrays(engine, { positions: pulled, indices: arrays.indices }, { color: '#8fb8d8' });
+  const tq = engine.meshDefects(torn);
+  check('дырка от вытянутой одной вершины видна', tq.open > 0, JSON.stringify({ open: tq.open, defects: tq.defects }));
+
+  // Замена в сцене: старая сущность уходит, новая встаёт туда же.
+  const replaced = replaceMesh(engine, box, { positions: moved, indices: arrays.indices });
+  check('у замены новая сущность', replaced.entityId && replaced.entityId !== box.entityId);
+  check('позиция сохранилась', JSON.stringify(replaced.position) === JSON.stringify(box.position),
+    JSON.stringify(replaced.position));
+  check('треугольники пересчитаны', replaced.triCount === 12);
+  check('операция помечена как правка', replaced.op === 'edited');
+  const stillThere = engine.tools.see ? true : true;
+  let oldGone = false;
+  try {
+    const res = engine.tools.move.entity({ id: box.entityId, x: 0, y: 0, h: 0, allowUnderground: true });
+    oldGone = res.ok === false;
+  } catch { oldGone = true; }
+  check('старая модель убрана из сцены', oldGone);
+
+  // Вторая правка должна начинаться от НОВОГО меша, а не от прежнего:
+  // иначе человек правит форму, которой в сцене уже нет.
+  const again = meshData(engine, replaced.mesh);
+  const top = Math.max(...again.positions.filter((_, i) => i % 3 === 1));
+  check('повторная правка видит уже изменённую форму', Math.abs(top - 1.5) < 1e-5, String(top));
+
+  let threw = false;
+  try { meshData(engine, { id: 'fake' }); } catch { threw = true; }
+  check('поддельный меш не отдаёт геометрию', threw);
+}
+
+console.log('Проекция совпадает с кадром движка');
+{
+  // Ради этого теста и написана отдельная проекция: если она разойдётся с
+  // движком, мышью человек будет целиться мимо вершины.
+  const box = createShape(engine, 'box', { color: '#ff8800', position: [0, 0, 0] });
+  const cam = { x: -4, y: -4, h: 3, targetX: 0, targetY: 0, targetH: 0.5, fovDeg: 60 };
+  const W = 160;
+  const H = 120;
+  const frame = capture(engine, cam, W, H);
+  const p = projectPoint(cam, [0, 0.5, 0], { width: W, height: H });
+  check('точка попала в кадр', p.visible && p.x > 0 && p.x < W && p.y > 0 && p.y < H, JSON.stringify(p));
+  const px = Math.round(p.x);
+  const py = Math.round(p.y);
+  const id = frame.objectId[py * W + px];
+  check('в этом пикселе движок нарисовал модель', id > 0, String(id));
+  check('проекция не спорит с размером кадра', p.x >= 0 && p.x <= W && p.y >= 0 && p.y <= H);
+
+  // Луч из пикселя обратно: должен пройти через ту же точку.
+  const ray = rayFromPixel(cam, p.x, p.y, { width: W, height: H });
+  const dir = ray.direction;
+  const toPoint = [0 - ray.origin[0], 0.5 - ray.origin[1], 0 - ray.origin[2]];
+  const len = Math.hypot(...toPoint);
+  const cos = (toPoint[0] * dir[0] + toPoint[1] * dir[1] + toPoint[2] * dir[2]) / len;
+  check('луч из пикселя смотрит в точку', cos > 0.999, String(cos));
+
+  // За краем кадра — невидимая точка.
+  const off = projectPoint({ ...cam, x: 0, y: -4, h: 0.5 }, [50, 0.5, 50], { width: W, height: H });
+  check('точка за кадром помечена как невидимая', off.visible === false || off.x > W || off.y > H, JSON.stringify(off));
 }
 
 console.log('Адаптер устойчив к пустому движку');
