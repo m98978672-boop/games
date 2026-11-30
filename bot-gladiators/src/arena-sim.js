@@ -248,6 +248,14 @@
     victim.outOfCombatSec = 0;
     victim.damageTaken += dmg;
     if (attacker) attacker.damageDealt += dmg;
+    if (events && dmg >= 8) {
+      events.pops.push({
+        x: victim.x,
+        z: victim.z,
+        text: '-' + Math.round(dmg),
+        color: dmg >= 28 ? '#fb7185' : '#fde047'
+      });
+    }
 
     // Срыв навесной бронеплиты при накоплении 45% урона!
     if (victim.armorIntact && victim.damageTaken > victim.maxHp * 0.45) {
@@ -619,7 +627,115 @@
       }
     }
 
-    // Проверка завершения раунда (лимит боя 48 секунд — победа по ХП, если никто не добил раньше)
+    // Доп. бойцы для режима «Королевская свалка 4 ботов»
+    if (world.extraBots && world.extraBots.length > 0) {
+      var allFighters = [A, B].concat(world.extraBots);
+      for (var ei = 0; ei < world.extraBots.length; ei++) {
+        var ex = world.extraBots[ei];
+        if (ex.hp <= 0) continue;
+        // Ищем ближайшего живого врага для этого бота
+        var bestTarget = A.hp > 0 ? A : B;
+        var bestD = 999;
+        for (var tj = 0; tj < allFighters.length; tj++) {
+          var cand = allFighters[tj];
+          if (cand === ex || cand.hp <= 0) continue;
+          var dd = Math.hypot(cand.x - ex.x, cand.z - ex.z);
+          if (dd < bestD) { bestD = dd; bestTarget = cand; }
+        }
+        var obsEx = world.obsTmp || new Float32Array(16);
+        buildObservation(ex, bestTarget, arena, obsEx);
+        var cmdEx = BrainMod.evaluateRopeBoard(ex.ropeBoard, obsEx, null, ex.stats);
+
+        ex.meleeCd = Math.max(0, ex.meleeCd - dt);
+        ex.rangedCd = Math.max(0, ex.rangedCd - dt);
+        ex.stunSec = Math.max(0, ex.stunSec - dt);
+        ex.heat = Math.max(0, ex.heat - ex.stats.coolingRate * dt);
+        if (ex.stunSec <= 0) {
+          ex.yaw = wrapAngle(ex.yaw + clamp(Number(cmdEx.turn) || 0, -1, 1) * ex.stats.turnRate * dt);
+          var efx = Math.sin(ex.yaw), efz = Math.cos(ex.yaw);
+          var eth = clamp(Number(cmdEx.throttle) || 0, -1, 1);
+          ex.vx += (efx * eth * ex.stats.topSpeed - ex.vx) * clamp(8.0 * ex.stats.grip * dt, 0, 1);
+          ex.vz += (efz * eth * ex.stats.topSpeed - ex.vz) * clamp(8.0 * ex.stats.grip * dt, 0, 1);
+
+          var dxT = bestTarget.x - ex.x, dzT = bestTarget.z - ex.z;
+          var distT = Math.hypot(dxT, dzT) || 0.001;
+          if (cmdEx.fireMelee && ex.meleeCd <= 0 && distT <= ex.stats.melee.range) {
+            ex.meleeCd = ex.stats.melee.cooldown;
+            inflictDamage(ex, bestTarget, ex.stats.melee.damage * 0.85, dxT / distT, dzT / distT, false, events);
+            bestTarget.vx += (dxT / distT) * (ex.stats.melee.knockback * 0.85);
+            bestTarget.vz += (dzT / distT) * (ex.stats.melee.knockback * 0.85);
+            if (events) {
+              events.sparks.push({ x: bestTarget.x, z: bestTarget.z, color: '#fb923c', count: 8 });
+              events.sfx.push(ex.stats.melee.id);
+            }
+          }
+        }
+        ex.x += ex.vx * dt;
+        ex.z += ex.vz * dt;
+
+        // Столкновение с остальными живыми ботами и обрыв арены
+        for (var cj = 0; cj < allFighters.length; cj++) {
+          var oth = allFighters[cj];
+          if (oth === ex || oth.hp <= 0) continue;
+          var rdx = oth.x - ex.x, rdz = oth.z - ex.z;
+          var rdist = Math.hypot(rdx, rdz) || 0.001;
+          if (rdist < 1.84) {
+            var rnx = rdx / rdist, rnz = rdz / rdist;
+            var ov = (1.84 - rdist) * 0.5;
+            ex.x -= rnx * ov; ex.z -= rnz * ov;
+            oth.x += rnx * ov; oth.z += rnz * ov;
+          }
+        }
+        // Если основной бот B уже выбыл, но игрок A бьёт вблизи по ex — засчитываем попадание игрока!
+        if (A.hp > 0) {
+          var pDist = Math.hypot(ex.x - A.x, ex.z - A.z) || 0.001;
+          if (cmdA && cmdA.fireMelee && pDist <= A.stats.melee.range && A.meleeCd <= dt * 2) {
+            inflictDamage(A, ex, A.stats.melee.damage, (ex.x - A.x) / pDist, (ex.z - A.z) / pDist, false, events);
+            ex.vx += ((ex.x - A.x) / pDist) * A.stats.melee.knockback;
+            ex.vz += ((ex.z - A.z) / pDist) * A.stats.melee.knockback;
+          }
+        }
+        for (var es = 0; es < arena.saws.length; es++) {
+          var esw = arena.saws[es];
+          if (Math.hypot(ex.x - esw.x, ex.z - esw.z) < esw.r + 0.7) {
+            inflictDamage(A, ex, 24 * dt * 3, 0, 1, false, events);
+          }
+        }
+        if (Math.hypot(ex.x, ex.z) > arena.radius) {
+          ex.hp = 0;
+          ex.fellOut = true;
+          if (events) {
+            events.pops.push({ x: ex.x * 0.85, z: ex.z * 0.85, text: '🔥 В ЛАВУ!', color: '#fbbf24' });
+            events.sfx.push('explosion');
+          }
+        }
+      }
+
+      // Если B выбыл, перенаправляем ИИ игрока на живого соперника через подмену координат цели в следующем такте
+      var enemiesAlive = (B.hp > 0 ? 1 : 0);
+      for (var ek = 0; ek < world.extraBots.length; ek++) {
+        if (world.extraBots[ek].hp > 0) enemiesAlive++;
+      }
+      if (B.hp <= 0 && enemiesAlive > 0) {
+        for (var em = 0; em < world.extraBots.length; em++) {
+          if (world.extraBots[em].hp > 0) {
+            var liveBot = world.extraBots[em];
+            world.extraBots[em] = B;
+            world.botB = liveBot;
+            world.oppBoard = liveBot.ropeBoard || world.oppBoard;
+            break;
+          }
+        }
+      }
+
+      if (A.hp <= 0 || enemiesAlive === 0 || world.timeSec >= 55) {
+        world.finished = true;
+        world.winner = (A.hp > 0 && enemiesAlive === 0) ? 'player' : (A.hp > 0 ? 'player' : 'enemy');
+      }
+      return events;
+    }
+
+    // Проверка завершения раунда 1×1 (лимит боя 48 секунд — победа по ХП, если никто не добил раньше)
     if (A.hp <= 0 || B.hp <= 0 || world.timeSec >= 48) {
       world.finished = true;
       if (A.hp <= 0 && B.hp <= 0) {
@@ -1191,6 +1307,81 @@
       return startBout();
     }
 
+    // Королевская свалка на 4 3D-роботов одновременно (каждый сам за себя на арене с пилами и обрывом в лаву!)
+    function startRumble4() {
+      var bps = PartsMod.PRESET_BLUEPRINTS;
+      var curId = campaign.activeBlueprint;
+      var rivals = [];
+      for (var i = 0; i < bps.length && rivals.length < 3; i++) {
+        if (bps[i].id !== curId) rivals.push(bps[i]);
+      }
+      while (rivals.length < 3) rivals.push(bps[rivals.length % bps.length]);
+
+      var arena = {
+        id: 99,
+        ru: '🔥 Королевская Свалка (4 Бота · Лава!)',
+        en: '🔥 4-Bot Royal Rumble (Lava Cliff!)',
+        radius: 13.0,
+        openCliff: true,
+        saws: [{ x: -5.2, z: -2.6, r: 1.38 }, { x: 5.2, z: 2.6, r: 1.38 }],
+        empCenter: false,
+        skyPreset: 'sunset',
+        floorColor: [0.20, 0.14, 0.14],
+        rimColor: [1.0, 0.42, 0.10]
+      };
+
+      var botA = createFighterState('player', campaign.loadout, 0, -7.4, 0, false);
+      botA.nameRu = campaign.botName;
+      botA.paint = campaign.paint || '#0ea5e9';
+
+      var botB = createFighterState('enemy', rivals[0].loadout, 0, 7.4, Math.PI, false);
+      botB.nameRu = rivals[0].ru;
+      botB.paint = rivals[0].paint;
+
+      var botC = createFighterState('enemy_c', rivals[1].loadout, -7.4, 0, Math.PI * 0.5, false);
+      botC.nameRu = rivals[1].ru;
+      botC.paint = rivals[1].paint;
+      botC.ropeBoard = BrainMod.createDefaultRopeBoard(rivals[1].ropePreset || 'brawler');
+
+      var botD = createFighterState('enemy_d', rivals[2].loadout, 7.4, 0, -Math.PI * 0.5, false);
+      botD.nameRu = rivals[2].ru;
+      botD.paint = rivals[2].paint;
+      botD.ropeBoard = BrainMod.createDefaultRopeBoard(rivals[2].ropePreset || 'hybrid');
+
+      campaign.customDnaOpponent = {
+        league: 3,
+        bout: 1,
+        ru: '🔥 3 Соперника (Свалка)',
+        en: '🔥 3 Rivals (Rumble)',
+        paint: rivals[0].paint,
+        skill: 0.92,
+        reward: 60,
+        style: rivals[0].ropePreset || 'brawler',
+        loadout: rivals[0].loadout,
+        isRumble: true
+      };
+
+      activeBout = {
+        isRumble: true,
+        arena: arena,
+        opponent: campaign.customDnaOpponent,
+        oppBoard: BrainMod.createDefaultRopeBoard(rivals[0].ropePreset || 'brawler'),
+        botA: botA,
+        botB: botB,
+        extraBots: [botC, botD],
+        projectiles: [],
+        mines: [],
+        timeSec: 0,
+        finished: false,
+        winner: null,
+        obsA: new Float32Array(16),
+        obsB: new Float32Array(16),
+        obsTmp: new Float32Array(16)
+      };
+      campaign.status = 'fighting';
+      return activeBout;
+    }
+
     function startShowMatch(bpIdA, bpIdB) {
       var bpA = PartsMod.PRESET_BLUEPRINTS[1] || PartsMod.PRESET_BLUEPRINTS[0];
       var bpB = PartsMod.PRESET_BLUEPRINTS[2] || PartsMod.PRESET_BLUEPRINTS[0];
@@ -1307,6 +1498,7 @@
       applyBlueprint: applyBlueprint,
       startBout: startBout,
       startQuickDuel: startQuickDuel,
+      startRumble4: startRumble4,
       startShowMatch: startShowMatch,
       enterHangar: enterHangar,
       enterEndlessColosseum: enterEndlessColosseum,
