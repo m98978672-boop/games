@@ -128,22 +128,24 @@ function makeLookAt([ex, ey, ez], [tx, ty, tz]) {
   return m;
 }
 
-function makeModelMatrix(tx, ty, tz, yawRad, scale) {
+function makeModelMatrix(tx, ty, tz, yawRad, scale, pitchRad = 0) {
   const c = Math.cos(yawRad) * scale;
   const s = Math.sin(yawRad) * scale;
   const m = new Float32Array(16);
   m[0] = c; m[2] = -s;
-  m[5] = scale;
-  m[8] = s; m[10] = c;
+  const cp = Math.cos(pitchRad), sp = Math.sin(pitchRad);
+  m[4] = s * sp; m[5] = scale * cp; m[6] = c * sp;
+  m[8] = s * cp; m[9] = -scale * sp; m[10] = c * cp;
   m[12] = tx; m[13] = ty; m[14] = tz;
   m[15] = 1;
   return m;
 }
 
-function makeNormalMat3(yawRad) {
+function makeNormalMat3(yawRad, pitchRad = 0) {
   const c = Math.cos(yawRad);
   const s = Math.sin(yawRad);
-  return new Float32Array([c, 0, -s, 0, 1, 0, s, 0, c]);
+  const cp = Math.cos(pitchRad), sp = Math.sin(pitchRad);
+  return new Float32Array([c, 0, -s, s * sp, cp, c * sp, s * cp, -sp, c * cp]);
 }
 
 // Преобразование неиндексированного или индексированного запечатанного меша в плотный интерлив буфер (pos3 + norm3 + rgba4)
@@ -392,7 +394,8 @@ export class WebGL2Renderer {
       const gpu = this.uploadSealedMesh(vault, ent.mesh);
       const pos = worldToScene(ent.x, ent.y, ent.h);
       const yaw = ((ent.yawDeg || 0) * Math.PI) / 180;
-      const model = makeModelMatrix(pos[0], pos[1], pos[2], yaw, ent.scale || 1);
+      const pitch = ((ent.pitchDeg || 0) * Math.PI) / 180;
+      const model = makeModelMatrix(pos[0], pos[1], pos[2], yaw, ent.scale || 1, pitch);
       const mvp = mulMat4(vp, model);
 
       gl.uniformMatrix4fv(progObj.uniforms.u_mvp, false, mvp);
@@ -400,7 +403,7 @@ export class WebGL2Renderer {
         const oid = ent.objectId || 1;
         gl.uniform3f(progObj.uniforms.u_objectIdRgb, ((oid & 255) / 255), (((oid >> 8) & 255) / 255), (((oid >> 16) & 255) / 255));
       } else {
-        gl.uniformMatrix3fv(progObj.uniforms.u_normalMat, false, makeNormalMat3(yaw));
+        gl.uniformMatrix3fv(progObj.uniforms.u_normalMat, false, makeNormalMat3(yaw, pitch));
       }
       gl.bindVertexArray(gpu.vao);
       gl.drawArrays(gl.TRIANGLES, 0, gpu.vertexCount);

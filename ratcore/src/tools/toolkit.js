@@ -602,7 +602,7 @@ export function createRatCoreEngine(config = {}) {
             const pose = args.poses?.[ent.id];
             return { ...ent, objectId: ent.numericId, yawDeg: (ent.yaw * 180) / Math.PI,
               ...(pose && { x: pose.x ?? ent.x, y: pose.y ?? ent.y, h: pose.h ?? ent.h,
-                yawDeg: pose.yawDeg ?? (ent.yaw * 180) / Math.PI, scale: pose.scale ?? ent.scale }) };
+                yawDeg: pose.yawDeg ?? (ent.yaw * 180) / Math.PI, pitchDeg: pose.pitchDeg, scale: pose.scale ?? ent.scale }) };
           }),
           camera,
           bgRgb: args.bgRgb ?? bgRgb,
