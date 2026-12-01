@@ -17,7 +17,7 @@ export const PLACES = [
   { x: -48, y: 48, name: 'Музей полигона', kind: 'МУЗЕЙ', color: '#d4ee7c' },
 ];
 const STREET = '#69747a', WALK = '#b0b2a6', PARK = '#8caa88', PALE = '#d7d5c7';
-const BUILDINGS = ['#9faeb9', '#e3d5bc', '#7b929f', '#d59d84', '#809bb7', '#b6b2cf'];
+const BUILDINGS = ['#a4a090', '#c2ad8d', '#84918c', '#a66e52', '#809198', '#a3958e'];
 export function checked(result) {
   if (!result.ok) throw new Error(`${result.error.code}: ${result.error.message}`);
   return result.data;
@@ -112,7 +112,20 @@ export function createCity(T, rng) {
     walls.push({ x, y: y + recess / 2, w, d: d - recess });
     for (const side of [-1, 1]) walls.push({ x: x + side * (w + mouth) / 4, y: y - (d - recess) / 2, w: (w - mouth) / 2, d: recess });
     footprints.push({ x, y, w, d });
-    if (index % 4 === 0) add(detail, round('cylinder', .09, 4, '#e5ede3', 5), x, y, h * 1.11 + 1.43);
+    if (variant === 0) {
+      const top = h + .65 + Math.min(3.3, 1 + h * .10);
+      for (const side of [-1,1]) add(detail, box(.11,.25,.89,'#4a4940'), x+side*.24,y,top);
+      add(detail, round('cylinder', .52, .87, '#746457', 10), x,y,top+.25);
+      add(detail, round('cylinder', .57, .13, '#544e44', 10), x,y,top+1.12);
+    }
+    if (variant === 2) {
+      const trim = index % 2 ? '#667565' : '#9b634d';
+      for (const side of [-1,1]) {
+        const sx=x+side*(mouth/2+(w-mouth)/4), width=(w-mouth)/2-.24;
+        add(detail, box(width,.23,.66,trim),sx,y-d/2-.33,2.75);
+        add(detail, box(width,.12,.07,'#c8b28d'),sx,y-d/2-.625,2.63);
+      }
+    }
     for (let floor = 0, z = 1.4; z < h - .6; floor++, z += 2.35) {
       for (const sign of [-1, 1]) {
         const glass = floor % 5 === 2 ? '#adbbb2' : '#708a91';
@@ -290,8 +303,16 @@ export function createCity(T, rng) {
     cars.push(vehicle);
     const col = ['#e8b25f', '#f17f63', '#8dd8cd', '#dadbd8'][i % 4];
     add(car, box(1.7, .65, 3.35, col), 0, 0, .25);
-    add(car, box(1.4, .44, 1.63, '#43677a'), 0, -.03, .88);
-    add(car, box(1.23, .11, 1.33, col), 0, -.04, 1.32);
+    const cabin = i % 3;
+    const a = cabin === 2 ? .98 : .85, b = cabin === 1 ? .65 : .55;
+    const top = cabin === 2 ? 1.49 : 1.30;
+    car.push({tool:'build.indexed',offset:[0,0,0],args:{
+      positions:[-.71,.90,-a, .71,.90,-a, .71,.90,a, -.71,.90,a,
+        -.59,top,-b, .59,top,-b, .59,top,b, -.59,top,b],
+      indices:[0,1,2,0,2,3,4,7,6,4,6,5,0,4,5,0,5,1,1,5,6,1,6,2,2,6,7,2,7,3,3,7,4,3,4,0],color:'#485658',
+    }});
+    add(car, box(1.18, .075, b*2, col), 0, 0, top);
+    for(const end of [-1,1]) add(car, box(1.63,.13,.075,'#484942'),0,end*1.703,.36);
     for (const side of [-1, 1]) {
       for (const end of [-1, 1]) add(car, box(.26, .47, .61, '#383e4a'), side * .77, end * 1.01, 0);
       add(car, box(.23, .14, .04, '#f8edce'), side * .52, 1.68, .61);
