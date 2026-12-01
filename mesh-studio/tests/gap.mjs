@@ -176,6 +176,24 @@ console.log('\nМасштаб и поворот: раньше здесь и по
 }
 
 {
+  // Масштаб обязан доехать до редактора. Это была вторая половина того же
+  // бага: build.placeEntity сохранял scale в сущность, но не возвращал его
+  // в ответе, поэтому редактор считал модель нормального размера — и мерил
+  // зазор по габариту, которого на экране нет.
+  const one = createShape(engine, 'box', { position: [0, 0, 0], scale: 1 });
+  const twice = createShape(engine, 'box', { position: [3, 0, 0], scale: 2 });
+  check('масштаб доехал до модели', near(twice.scale, 2), String(twice.scale));
+  check('мировой габарит вырос вместе с масштабом',
+    near(boundsSize(worldBounds(twice)).x, 2 * boundsSize(worldBounds(one)).x),
+    `${boundsSize(worldBounds(twice)).x.toFixed(2)} vs ${boundsSize(worldBounds(one)).x.toFixed(2)}`);
+  check('поворот модели тоже сохранён',
+    near(createShape(engine, 'box', { position: [0, 0, 0], yaw: 45 }).yaw, 45));
+  check('масштаб и поворот вместе расширяют габарит',
+    boundsSize(worldBounds(createShape(engine, 'box', { position: [0, 0, 0], scale: 2, yaw: 45 }))).x >
+    boundsSize(worldBounds(twice)).x);
+}
+
+{
   // Повёрнутая модель занимает по миру больше, чем её локальный габарит.
   const straight = createShape(engine, 'box', { position: [0, 0, 0] });
   const turned = createShape(engine, 'box', { position: [4, 0, 0], yaw: 45 });

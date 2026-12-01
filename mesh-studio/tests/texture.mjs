@@ -17,7 +17,7 @@ import { createEngine } from '../../ratcore/ratcore.js';
 import {
   createShape, createLathe, meshData, meshUVs,
   TEXTURES, generateTexture, sampleTexture, triangleColor,
-  packColor, bakeTexture, applyTexture, triangleColors, measureQuality,
+  packColor, bakeTexture, applyTexture, triangleColors, measureQuality, exportOBJ,
 } from '../engine-adapter.js';
 
 let passed = 0;
@@ -239,6 +239,76 @@ console.log('\nЗапекание гранями: цвет своей грани
     new Set(Array.from(facet.colors)).size > 1,
     `${new Set(Array.from(facet.colors)).size} цвет(ов)`);
   check('UV у меша на месте', Boolean(uvs && uvs.length > 0));
+}
+
+/* ---------- 7г. Выгрузка в OBJ ----------
+
+   Раньше «Экспорт OBJ» писал в .obj одни комментарии с рецептом, и такой
+   файл не открывал ни один просмотрщик. Теперь это настоящий OBJ. */
+
+console.log('\nOBJ: вершины, UV, нормали и грани');
+
+{
+  const a = createShape(engine, 'box', { position: [0, 0, 0] });
+  const b = createShape(engine, 'cylinder', { position: [2, 0, 0], scale: 1.5, yaw: 30 });
+  const tex = generateTexture(engine, { kind: 'bricks', size: 32, seed: 7 });
+  const textured = applyTexture(engine, a, tex, { soften: true });
+  const obj = exportOBJ(engine, [textured, b]);
+  const lines = obj.text.split('\n');
+  const count = (prefix) => lines.filter((l) => l.startsWith(prefix + ' ')).length;
+
+  check('OBJ содержит вершины', count('v') > 0, String(count('v')));
+  check('вершин столько, сколько посчитал экспорт', count('v') === obj.vertices,
+    `${count('v')} vs ${obj.vertices}`);
+  check('OBJ содержит текстурные координаты', count('vt') > 0, String(count('vt')));
+  check('OBJ содержит нормали', count('vn') > 0, String(count('vn')));
+  check('OBJ содержит грани', count('f') === obj.tris, `${count('f')} vs ${obj.tris}`);
+  check('обе модели попали в файл', obj.models === 2, String(obj.models));
+  check('у обеих моделей есть UV', obj.textured === 2, String(obj.textured));
+
+  // Грани обязаны ссылаться на существующие вершины: иначе просмотрщик
+  // откроет файл с дырами или не откроет вовсе.
+  const vMax = count('v');
+  const vtMax = count('vt');
+  const vnMax = count('vn');
+  let bad = 0;
+  for (const line of lines) {
+    if (!line.startsWith('f ')) continue;
+    for (const part of line.slice(2).trim().split(/\s+/)) {
+      const [v, vt, vn] = part.split('/').map(Number);
+      if (!(v >= 1 && v <= vMax)) bad++;
+      if (!(vt >= 1 && vt <= vtMax)) bad++;
+      if (!(vn >= 1 && vn <= vnMax)) bad++;
+    }
+  }
+  check('все ссылки в гранях существуют', bad === 0, `${bad} битых ссылок`);
+
+  // Масштаб запекается в координаты: цилиндр с scale 1.5 стоит в x=2 и
+  // занимает 1.5 по ширине, значит края 1.25 и 2.75 (поворот на 30° чуть
+  // расширяет габарит). Без масштаба вышло бы 1.5 и 2.5.
+  // Разбираем по группам: у каждой модели свой g.
+  const groups = new Map();
+  let current = null;
+  for (const line of lines) {
+    if (line.startsWith('g ')) { current = line.slice(2).trim(); groups.set(current, []); }
+    else if (line.startsWith('v ') && current) groups.get(current).push(Number(line.split(/\s+/)[1]));
+  }
+  check('в файле две группы моделей', groups.size === 2, [...groups.keys()].join(', '));
+  const cyl = [...groups.entries()].find(([name]) => /цилиндр/i.test(name));
+  check('группа цилиндра найдена', Boolean(cyl), [...groups.keys()].join(', '));
+  if (cyl) {
+    const minX = Math.min(...cyl[1]);
+    const maxX = Math.max(...cyl[1]);
+    check('масштаб запечён в координаты OBJ', minX < 1.5 && maxX > 2.5,
+      `x от ${minX.toFixed(2)} до ${maxX.toFixed(2)}, без масштаба было бы 1.5..2.5`);
+  }
+  const box = [...groups.entries()].find(([name]) => /куб/i.test(name));
+  check('левая модель стоит на своём месте',
+    Boolean(box) && Math.abs(Math.min(...box[1]) + 0.5) < 1e-6,
+    box ? `x от ${Math.min(...box[1]).toFixed(2)}` : 'группы куба нет');
+
+  check('числа без экспоненты', !/e[+-]?\d/i.test(lines.filter((l) => /^v[n t]? /.test(l)).join(' ')));
+  check('файл не пустой', obj.text.length > 200, String(obj.text.length));
 }
 
 /* ---------- 8. Упаковка цвета ---------- */

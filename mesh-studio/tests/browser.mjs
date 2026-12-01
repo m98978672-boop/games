@@ -186,7 +186,15 @@ global.document = {
       // Промежуточный канвас: putImageData в него просто не падает.
       return c;
     }
-    return makeEl(tag);
+    const el = makeEl(tag);
+    if (tag === 'a') {
+      el.click = () => {
+        if (!el.download) return;
+        const blob = global.__lastBlob;
+        downloads.push({ name: el.download, text: blob ? blob.text : '' });
+      };
+    }
+    return el;
   },
   createElementNS: () => makeEl('div'),
   addEventListener() {},
@@ -201,7 +209,15 @@ global.cancelAnimationFrame = () => {};
 global.ResizeObserver = class { observe() {} disconnect() {} };
 global.devicePixelRatio = 1;
 global.URL = { createObjectURL: () => 'blob:x', revokeObjectURL() {} };
-global.Blob = class { constructor(parts) { this.parts = parts; } };
+global.Blob = class {
+  constructor(parts) {
+    this.parts = parts;
+    this.text = String(parts[0]);
+    global.__lastBlob = this;
+  }
+};
+// Всё, что редактор отдаёт в файл, складываем сюда: проверяем не намерение,
+// а сам текст выгрузки.
 const downloads = [];
 const origCreate = global.document.createElement;
 
@@ -388,6 +404,31 @@ console.log('Текстуры и стык моделей в интерфейсе
   check('уборка щелей отвечает понятным текстом',
     /щел|допуск|подвинуто/i.test(elements.get('gap-status').textContent),
     elements.get('gap-status').textContent);
+}
+
+console.log('Выгрузка OBJ: геометрия, а не описание');
+{
+  // Раньше кнопка «Экспорт OBJ» отдавала файл .obj, в котором были одни
+  // комментарии с рецептом: ни один просмотрщик его не откроет. Проверяем
+  // сам текст файла, а не факт клика.
+  downloads.length = 0;
+  const before = downloads.length;
+  elements.get('btn-export-obj').click();
+  await new Promise((r) => setTimeout(r, 20));
+  check('кнопка OBJ отдала файл', downloads.length === before + 1, String(downloads.length - before));
+  const file = downloads[downloads.length - 1];
+  if (file) {
+    check('файл назван .obj', /\.obj$/.test(file.name), file.name);
+    check('в файле есть вершины', /^v -?\d/m.test(file.text), file.text.slice(0, 40));
+    check('в файле есть грани', /^f \d/m.test(file.text), file.text.slice(0, 40));
+    check('в файле есть текстурные координаты', /^vt /m.test(file.text));
+    check('файл — не одни комментарии с рецептом',
+      !/^#.*: .* @ /m.test(file.text),
+      file.text.split('\n').slice(0, 2).join(' | '));
+    check('в подписи экспорта есть цифры геометрии',
+      /вершин|граней/i.test(elements.get('export-note').textContent),
+      elements.get('export-note').textContent);
+  }
 }
 
 console.log('Кадр действительно рисуется');
