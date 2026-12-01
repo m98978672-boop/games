@@ -60,7 +60,12 @@
     lastSafeTop: -1,
     lastSafeBottom: -1,
     lastFrameMs: NaN,
-    toastTimer: null
+    toastTimer: null,
+    // ===== СОЧНОСТЬ БОЯ: хит-стоп, комбо, виньетка, лента убийств =====
+    hitStopTimer: 0,
+    damageFlash: 0,
+    killFeed: [],
+    maxComboShown: 0
   };
 
   function byId(id) {
@@ -627,6 +632,18 @@
     }
     var rumbleBtn = byId('btn-rumble4');
     if (rumbleBtn) rumbleBtn.textContent = isEn ? '🔥 4-Bot Rumble' : '🔥 Свалка 4 ботов';
+    var statLabels = document.querySelectorAll('[data-stat-label]');
+    var statWords = isEn
+      ? { damage: 'DAMAGE', hits: 'HITS', combo: 'BEST COMBO', crits: 'CRITS', time: 'FIGHT TIME' }
+      : { damage: 'УРОН', hits: 'ПОПАДАНИЯ', combo: 'ЛУЧШЕЕ КОМБО', crits: 'КРИТЫ', time: 'ВРЕМЯ БОЯ' };
+    for (var sl = 0; sl < statLabels.length; sl++) {
+      var statKey = statLabels[sl].getAttribute('data-stat-label');
+      if (statWords[statKey]) statLabels[sl].textContent = statWords[statKey];
+    }
+    var resultStats = byId('res-stats');
+    if (resultStats) resultStats.setAttribute('aria-label', isEn ? 'Fight statistics' : 'Статистика боя');
+    var feed = byId('kill-feed');
+    if (feed) feed.setAttribute('aria-label', isEn ? 'Fight event feed' : 'Лента событий боя');
     renderReadyBotsStrip();
     syncTopAndDockUI();
   }
@@ -651,6 +668,11 @@
     if (btnPause) btnPause.textContent = '⏸';
     app.floatingPops.length = 0;
     app.hudCache = {};
+    app.hitStopTimer = 0;
+    app.damageFlash = 0;
+    app.killFeed = [];
+    app.maxComboShown = 0;
+    renderKillFeed();
 
     app.lastFightSpec = {
       duelBotId: customDuelBotId || null,
@@ -689,6 +711,10 @@
     app.koSlowMoTimer = 0;
     app.paused = false;
     app.floatingPops.length = 0;
+    app.hitStopTimer = 0;
+    app.damageFlash = 0;
+    app.killFeed = [];
+    renderKillFeed();
     closeAllDrawers();
     setHidden('combat-hud', true);
     setHidden('manual-hint', true);
@@ -725,12 +751,28 @@
     if (global.BGPlatform) global.BGPlatform.gameplayStop();
   }
 
+  function updateResultStats(bout) {
+    var player = bout && bout.botA;
+    var damage = player && Number.isFinite(player.damageDealt) ? Math.max(0, Math.round(player.damageDealt)) : 0;
+    var hits = player && Number.isFinite(player.hitsLanded) ? Math.max(0, Math.round(player.hitsLanded)) : 0;
+    var combo = player && Number.isFinite(player.maxCombo) ? Math.max(player.maxCombo, app.maxComboShown || 0) : (app.maxComboShown || 0);
+    var crits = player && Number.isFinite(player.crits) ? Math.max(0, Math.round(player.crits)) : 0;
+    var elapsed = bout && Number.isFinite(bout.timeSec) ? Math.max(0, Math.floor(bout.timeSec)) : 0;
+    var timeText = Math.floor(elapsed / 60) + ':' + String(elapsed % 60).padStart(2, '0');
+    setTextIfChanged('res-stat-damage', damage.toLocaleString('ru-RU'));
+    setTextIfChanged('res-stat-hits', String(hits));
+    setTextIfChanged('res-stat-combo', '×' + Math.max(0, Math.round(combo)));
+    setTextIfChanged('res-stat-crits', String(crits));
+    setTextIfChanged('res-stat-time', timeText);
+  }
+
   function onBoutFinished() {
     var st = app.game.campaign.status;
     var bout = app.game.getActiveBout();
     var icon = byId('res-icon');
     var title = byId('res-title');
     var desc = byId('res-desc');
+    updateResultStats(bout);
 
     if (global.BGPlatform) global.BGPlatform.gameplayStop();
 
@@ -766,6 +808,7 @@
       setHidden('btn-endless-mode', true);
     }
 
+    addKillFeed(st === 'bout_lost' ? '💥 БОЙ ЗАВЕРШЁН' : '🏆 ПОБЕДА ЗАСЧИТАНА', st === 'bout_lost' ? '#fb7185' : '#fbbf24');
     setHidden('modal-result', false);
   }
 
@@ -892,7 +935,6 @@
     if (typeof ctx.setTransform === 'function') ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, app.hudW, app.hudH);
 
-    var bout = app.game ? app.game.getActiveBout() : null;
     if (bout) {
       var fighters = [
         { bot: bout.botA, label: bout.isShowMatch ? (bout.showNameA || 'БОТ 1') : app.game.campaign.botName, color: '#38bdf8' },
@@ -972,14 +1014,78 @@
       ctx.fillStyle = '#fde047';
       ctx.fillText('💥 НОКАУТ!', app.hudW * 0.5, app.hudH * 0.28);
     }
+
+    // ===== КОМБО-МЕТЕР: серия попаданий игрока (справа по центру) =====
+    if (bout && !bout.isShowMatch && bout.botA && (bout.botA.combo || 0) >= 2 && bout.botA.hp > 0) {
+      var combo = bout.botA.combo;
+      var comboT = bout.botA.comboTimer || 0;
+      var comboRatio = Math.max(0, Math.min(1, comboT / 2.2));
+      var cx = app.hudW - 92;
+      var cy = app.hudH * 0.42;
+      var pulse = 1 + Math.sin((comboT * 10)) * 0.06;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(pulse, pulse);
+      ctx.font = '900 26px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+      ctx.lineWidth = 5;
+      ctx.strokeText('×' + combo, 0, 0);
+      ctx.fillStyle = combo >= 6 ? '#fb7185' : (combo >= 4 ? '#fb923c' : '#fbbf24');
+      ctx.fillText('×' + combo, 0, 0);
+      ctx.font = '800 10px system-ui, sans-serif';
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillText('КОМБО', 0, 14);
+      // Полоса времени комбо
+      ctx.fillStyle = 'rgba(30,41,59,0.85)';
+      ctx.fillRect(-28, 20, 56, 5);
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(-28, 20, 56 * comboRatio, 5);
+      ctx.restore();
+      app.maxComboShown = Math.max(app.maxComboShown || 0, combo);
+    }
+
+    // ===== ВИНЬЕТКА УРОНА + НИЗКОЕ ХП (красные края экрана) =====
+    var playerLowHp = bout && !bout.isShowMatch && bout.botA && bout.botA.hp > 0 && (bout.botA.hp / Math.max(1, bout.botA.maxHp)) < 0.3;
+    var vignette = Math.max(bout && !bout.isShowMatch ? (app.damageFlash || 0) : 0, playerLowHp ? 0.35 + Math.sin(Date.now() / 280) * 0.15 : 0);
+    if (vignette > 0.02) {
+      var vg = ctx.createRadialGradient(app.hudW * 0.5, app.hudH * 0.5, Math.min(app.hudW, app.hudH) * 0.32, app.hudW * 0.5, app.hudH * 0.5, Math.max(app.hudW, app.hudH) * 0.72);
+      vg.addColorStop(0, 'rgba(220,38,38,0)');
+      vg.addColorStop(1, 'rgba(220,38,38,' + (vignette * 0.55).toFixed(3) + ')');
+      ctx.fillStyle = vg;
+      ctx.fillRect(0, 0, app.hudW, app.hudH);
+    }
+    // Форсаж — золотая рамка по краям
+    if (bout && !bout.isShowMatch && bout.botA && (bout.botA.overdriveSec || 0) > 0) {
+      var og = ctx.createRadialGradient(app.hudW * 0.5, app.hudH * 0.5, Math.min(app.hudW, app.hudH) * 0.38, app.hudW * 0.5, app.hudH * 0.5, Math.max(app.hudW, app.hudH) * 0.7);
+      og.addColorStop(0, 'rgba(245,158,11,0)');
+      og.addColorStop(1, 'rgba(245,158,11,0.28)');
+      ctx.fillStyle = og;
+      ctx.fillRect(0, 0, app.hudW, app.hudH);
+    }
+
+    // Старение ленты убийств
+    if (app.killFeed && app.killFeed.length > 0) {
+      var changed = false;
+      for (var kfIdx = app.killFeed.length - 1; kfIdx >= 0; kfIdx--) {
+        app.killFeed[kfIdx].age += dt;
+        if (app.killFeed[kfIdx].age >= app.killFeed[kfIdx].ttl) {
+          app.killFeed.splice(kfIdx, 1);
+          changed = true;
+        }
+      }
+      if (changed) renderKillFeed();
+    }
   }
 
   function pushHudPops(events) {
     if (!events || !events.pops) return;
+    var bout = app.game ? app.game.getActiveBout() : null;
+    var isPlayerFight = Boolean(bout && !bout.isShowMatch);
     for (var i = 0; i < events.pops.length; i++) {
       var p = events.pops[i];
       var isBig = p.text && p.text.charAt(0) !== '-' && p.text.charAt(0) !== '+';
-      if (app.floatingPops.length < 26) {
+      if (app.floatingPops.length < 32) {
         var jx = app.uiRng ? (app.uiRng.next() - 0.5) * 0.5 : 0;
         var jz = app.uiRng ? (app.uiRng.next() - 0.5) * 0.5 : 0;
         app.floatingPops.push({
@@ -987,12 +1093,47 @@
           z: p.z + jz,
           text: p.text,
           color: p.color || '#fde047',
-          big: isBig,
+          big: isBig || Boolean(p.crit) || (p.combo || 0) >= 4,
+          crit: Boolean(p.crit),
+          combo: p.combo || 0,
           age: 0,
-          ttl: isBig ? 1.35 : 0.85
+          ttl: (isBig || p.crit) ? 1.35 : 0.85
         });
       }
+      // Красная вспышка только когда тяжёлый/критический удар прилетел именно по роботу игрока.
+      if (isPlayerFight && p.victimId === 'player' && (p.crit || p.color === '#fb7185')) {
+        app.damageFlash = Math.min(1, app.damageFlash + (p.crit ? 0.45 : 0.3));
+      }
     }
+    // Лента событий: сброс в лаву и завершение боя игрока, не фонового шоу-матча.
+    if (isPlayerFight) {
+      for (var k = 0; k < events.pops.length; k++) {
+        var kp = events.pops[k];
+        if (kp.text && (kp.text.indexOf('ПРОПАСТЬ') !== -1 || kp.text.indexOf('ЛАВУ') !== -1)) {
+          addKillFeed('🌋 СБРОС В ЛАВУ!', kp.color || '#fbbf24');
+        }
+      }
+    }
+  }
+
+  function renderKillFeed() {
+    var el = byId('kill-feed');
+    if (!el || typeof document === 'undefined') return;
+    while (el.firstChild) el.removeChild(el.firstChild);
+    for (var i = 0; i < app.killFeed.length; i++) {
+      var entry = app.killFeed[i];
+      var item = document.createElement('div');
+      item.className = 'bg-kill-item';
+      item.textContent = String(entry.text || '');
+      item.style.borderColor = /^#[0-9a-f]{3,8}$/i.test(entry.color || '') ? entry.color : '#fde047';
+      el.appendChild(item);
+    }
+  }
+
+  function addKillFeed(text, color) {
+    app.killFeed.push({ text: text, color: color || '#fde047', age: 0, ttl: 3.2 });
+    if (app.killFeed.length > 4) app.killFeed.shift();
+    renderKillFeed();
   }
 
   function wrapAnglePi(a) {
@@ -1118,6 +1259,15 @@
 
     if (app.pointerUtilityPulse > 0) app.pointerUtilityPulse = Math.max(0, app.pointerUtilityPulse - dt);
     if (app.mouseAimFreshSec > 0) app.mouseAimFreshSec = Math.max(0, app.mouseAimFreshSec - dt);
+    if (app.damageFlash > 0) app.damageFlash = Math.max(0, app.damageFlash - dt * 2.2);
+
+    // ХИТ-СТОП: короткая заморозка симуляции на тяжёлых попаданиях (кадр всё равно рендерится!)
+    if (app.hitStopTimer > 0) {
+      app.hitStopTimer -= dt;
+      if (app.stage3d) app.stage3d.renderFrame(app.game, 0.001);
+      drawFloating3DHud(0);
+      return;
+    }
 
     syncSafeCameraInsets();
 
@@ -1148,8 +1298,13 @@
       if (res && res.events) {
         if (app.stage3d) app.stage3d.pushEvents(res.events, app.game.getActiveBout());
         pushHudPops(res.events);
+        // Хит-стоп на критах и тяжёлых ударах!
+        if (res.events.sfx && res.events.sfx.indexOf('hitstop') !== -1) {
+          app.hitStopTimer = 0.045;
+        }
         if (res.events.sfx && res.events.sfx.length > 0 && (prevStatus === 'fighting' || s === 0)) {
-          playSfx(res.events.sfx[0]);
+          var firstSfx = res.events.sfx[0];
+          if (firstSfx !== 'hitstop') playSfx(firstSfx);
         }
       }
       if (prevStatus === 'fighting' && app.game.campaign.status !== 'fighting') {

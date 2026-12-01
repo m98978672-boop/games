@@ -258,6 +258,46 @@ input, select, textarea {
   pointer-events: none;
 }
 
+/* Компактная лента боевых событий под HUD; не перекрывает управление и автоматически прячется пустой. */
+.bg-kill-feed {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  width: min(230px, 42vw);
+  pointer-events: none;
+  text-align: right;
+}
+
+.bg-kill-feed:empty {
+  display: none;
+}
+
+.bg-kill-item {
+  max-width: 100%;
+  border: 1px solid rgba(245, 158, 11, 0.8);
+  border-right-width: 3px;
+  border-radius: 8px 0 0 8px;
+  padding: 5px 8px;
+  background: rgba(7, 13, 25, 0.82);
+  color: #f8fafc;
+  font-size: 10.5px;
+  font-weight: 900;
+  line-height: 1.25;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+  box-shadow: 0 5px 18px rgba(0, 0, 0, 0.32);
+  animation: bg-kill-in 0.16s ease-out both;
+}
+
+@keyframes bg-kill-in {
+  from { opacity: 0; transform: translateX(8px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
 .bg-hp-box {
   background: rgba(10, 17, 32, 0.84);
   backdrop-filter: blur(8px);
@@ -876,6 +916,8 @@ input, select, textarea {
 /* Модалка победы */
 .bg-modal {
   width: min(460px, 94vw);
+  max-height: min(92vh, 92dvh);
+  overflow-y: auto;
   background: rgba(11, 19, 36, 0.97);
   border: 2px solid #f59e0b;
   border-radius: 20px;
@@ -898,6 +940,45 @@ input, select, textarea {
   color: #cbd5e1;
   font-size: 13.5px;
   line-height: 1.45;
+}
+
+.bg-res-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  margin: 0 0 14px;
+  text-align: left;
+}
+
+.bg-res-stat {
+  display: flex;
+  min-width: 0;
+  min-height: 42px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 9px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.82);
+}
+
+.bg-res-stat:last-child {
+  grid-column: 1 / -1;
+}
+
+.bg-res-stat span {
+  color: #94a3b8;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+}
+
+.bg-res-stat b {
+  color: #fde047;
+  font-size: 15px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
 }
 
 .bg-modal-actions {

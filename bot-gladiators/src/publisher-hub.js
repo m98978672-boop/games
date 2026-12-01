@@ -154,19 +154,19 @@
         '  badge: function () { return "RatCore v1.0.0"; }\n' +
         '};\n';
 
-      html = html.replace('<link rel="stylesheet" href="style.css">', '<style>\n' + tokensCss + '\n' + appCss + '\n</style>\n' + yandexHead);
+      html = html.replace(/<link\s+rel="stylesheet"\s+href="style\.css(?:\?[^\"]*)?"\s*\/?>/i, '<style>\n' + tokensCss + '\n' + appCss + '\n</style>\n' + yandexHead);
       html = html
-        .replace(/<script\s+src="\.\.\/ratcore\/ratcore\.bundle\.js"><\/script>/g, '')
-        .replace(/<script\s+src="\.\.\/shared\/engine\.js"><\/script>/g, '')
-        .replace(/<script\s+src="src\/i18n\.js"><\/script>/g, '')
-        .replace(/<script\s+src="src\/platform-sdk\.js"><\/script>/g, '')
-        .replace(/<script\s+src="src\/parts\.js"><\/script>/g, '')
-        .replace(/<script\s+src="src\/brain\.js"><\/script>/g, '')
-        .replace(/<script\s+src="src\/arena-sim\.js"><\/script>/g, '')
-        .replace(/<script\s+src="src\/rope-board-ui\.js"><\/script>/g, '')
-        .replace(/<script\s+src="src\/stage3d\.bundle\.js"><\/script>/g, '')
-        .replace(/<script\s+src="src\/main\.js"><\/script>/g, '')
-        .replace(/<script\s+src="\.\.\/shared\/engine-bootstrap\.js"\s+defer><\/script>/g, '');
+        .replace(/<script\s+src="\.\.\/ratcore\/ratcore\.bundle\.js(?:\?[^\"]*)?"><\/script>/g, '')
+        .replace(/<script\s+src="\.\.\/shared\/engine\.js(?:\?[^\"]*)?"><\/script>/g, '')
+        .replace(/<script\s+src="src\/i18n\.js(?:\?[^\"]*)?"><\/script>/g, '')
+        .replace(/<script\s+src="src\/platform-sdk\.js(?:\?[^\"]*)?"><\/script>/g, '')
+        .replace(/<script\s+src="src\/parts\.js(?:\?[^\"]*)?"><\/script>/g, '')
+        .replace(/<script\s+src="src\/brain\.js(?:\?[^\"]*)?"><\/script>/g, '')
+        .replace(/<script\s+src="src\/arena-sim\.js(?:\?[^\"]*)?"><\/script>/g, '')
+        .replace(/<script\s+src="src\/rope-board-ui\.js(?:\?[^\"]*)?"><\/script>/g, '')
+        .replace(/<script\s+src="src\/stage3d\.bundle\.js(?:\?[^\"]*)?"><\/script>/g, '')
+        .replace(/<script\s+src="src\/main\.js(?:\?[^\"]*)?"><\/script>/g, '')
+        .replace(/<script\s+src="\.\.\/shared\/engine-bootstrap\.js(?:\?[^\"]*)?"\s+defer><\/script>/g, '');
 
       if (mode === 'yandex' || mode === 'portals') {
         html = html.replace(/data-hide-in-portal/g, 'data-hide-in-portal hidden');
