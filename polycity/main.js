@@ -1,3 +1,4 @@
+import { deliveryAction, deliveryTarget, drive } from './delivery.js';
 import { RING, createSparring, startSparring, playerPunch, stepSparring } from './sparring.js';
 import { FLOOR_SPAWN, furnitureBlocked, floorElevation, dayLighting } from './floors.js';
 import { FERRY_STOPS, FERRY_X, ferryState, nearStop, canBoard, arrivalEstimate } from './ferry.js';
@@ -146,6 +147,7 @@ start.addEventListener('click', () => {
 el('overview').onclick = () => {
   if (sparring.active) sparAction();
   leaveFloor();
+  if (city?.van.driving) city.van.speed = 0;
   playing = false;
   keys.clear();
   view.classList.remove('playing');
@@ -303,6 +305,7 @@ window.addEventListener('keydown', e => {
   if (e.code === 'KeyF' && !e.repeat) punch();
   if (e.code === 'KeyE' && !e.repeat) {
     if (floorRoom) leaveFloor();
+    else if (canUseVan()) useVan();
     else if (sparring.active || nearRing()) sparAction();
     else if (aboard || canBoard(ferryState(sceneTime), player.x, player.y)) takeFerry();
     else {
@@ -315,6 +318,7 @@ window.addEventListener('keydown', e => {
     if (sparring.active) sparAction();
     leaveFloor();
     aboard = exitAtDock = false;
+    city.van.driving = false; city.van.speed = 0;
     Object.assign(player, SPAWN, { pitch: 0, bob: 0, stride: 0 });
   }
 });
@@ -352,9 +356,19 @@ for (const b of el('touch').querySelectorAll('button')) {
   b.addEventListener('pointerdown', e => { b.setPointerCapture(e.pointerId); keys.add(b.dataset.key); });
   for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(event, () => keys.delete(b.dataset.key));
 }
+const vanNearby = () => city && Math.hypot(player.x-city.van.x,player.y-city.van.y)<3.1;
+const canUseVan = () => playing && !floorRoom && !aboard && !sparring.active && (city.van.driving || vanNearby());
+function useVan() {
+  if (!canUseVan() || guide.open || floorDialog.open) return;
+  const result = deliveryAction(city.van,player,(x,y)=>blocked(city,x,y));
+  if (city.van.driving) { Object.assign(player,{x:city.van.x,y:city.van.y,yaw:city.van.yaw,pitch:0,bob:0}); currentPlace=null; }
+  const message = { start:'Редактор: ночной паром хотят отменить. На складе лежит запись разговора с докерами. Забери её.', pickup:'Диспетчер: запись здесь. Докеры объяснили, кто останется без переправы. Вези её на радио.', finish:'Редактор: запись в эфире. Теперь жители узнают, почему закрывают переправу.', moving:'Сбавь скорость, прежде чем выходить.', noExit:'С обеих сторон нет места для выхода.' }[result];
+  if (message) notify(message);
+}
+el('van-action').onclick=useVan;
 function tick(dt, t) {
   sceneTime = t;
-  stepTraffic(city.cars, t, dt);
+  stepTraffic(city.cars, t, dt, city.van);
   if (aboard) {
     const ferry = ferryState(t);
     if (exitAtDock && ferry.ramp > .8) leaveFerry(ferry);
@@ -366,6 +380,17 @@ function tick(dt, t) {
     }
   }
   if (!playing || guide.open || floorDialog.open) return;
+  if (city.van.driving) {
+    const axis=(a,b)=>Number(keys.has(a))-Number(keys.has(b));
+    const traffic=city.cars.map(carPose);
+    drive(city.van,dt,axis('KeyW','KeyS'),axis('KeyD','KeyA'),(x,y,r)=>blocked(city,x,y,r) || traffic.some(p=>{
+      const alongY = Math.abs(p.yawDeg)%180===0;
+      return Math.abs(x-p.x)<(alongY?.85:1.68)+r && Math.abs(y-p.y)<(alongY?1.68:.85)+r;
+    }));
+    Object.assign(player,{x:city.van.x,y:city.van.y,yaw:city.van.yaw,bob:0});
+    currentPlace=null;
+    return;
+  }
   const blockedNow = floorRoom ? (x,y) => furnitureBlocked(floorRoom.interior.style,x,y)
     : (x,y) => blocked(city,x,y) || Math.hypot(x-RING.x,y-RING.opponentY) < .68;
   const guarding = keys.has('KeyG') || guardTouch;
@@ -457,8 +482,15 @@ function drawMap() {
   el('spar-hands').classList.toggle('guarding', keys.has('KeyG') || guardTouch);
   el('spar-opponent').value = sparring.opponent;
   el('spar-guard').setAttribute('aria-pressed', String(keys.has('KeyG') || guardTouch));
+  const { van } = city;
+  const target = deliveryTarget(van);
+  el('van-action').hidden = !canUseVan();
+  el('van-action').textContent = van.driving ? (target && Math.hypot(target.x-van.x,target.y-van.y)<4.4 ? 'Передать груз · E' : 'Выйти из фургона · E') : 'Сесть в фургон · E';
+  el('delivery-hud').hidden = !playing || !!floorRoom || sparring.active;
+  el('delivery-step').textContent = ['Сядь в фургон редакции','Забери запись со склада','Отвези запись на радио','Запись в эфире · задание выполнено'][van.phase];
+  el('van-speed').textContent = van.driving ? `${Math.round(Math.abs(van.speed)*3.6)} км/ч` : '';
   const floorButton = el('floor-action'), exitButton = el('floor-exit');
-  const entrance = playing && entranceNear();
+  const entrance = playing && !van.driving && entranceNear();
   floorButton.hidden = !(entrance || (playing && floorRoom));
   floorButton.textContent = floorRoom ? 'Выбрать этаж' : 'Выбрать этаж · E';
   exitButton.hidden = !(playing && floorRoom);
@@ -502,16 +534,21 @@ function drawMap() {
   ctx.fillStyle = '#8cd2df';
   for (const stop of FERRY_STOPS) ctx.fillRect(u(stop.x) - 3, v(stop.y) - 4, 8, 8);
   ctx.fillStyle = '#fcdd96'; ctx.fillRect(u(-157.3), v(ferry.y) - 3, 7, 6);
-  const goalY = destination ? destination.y - (FERRY_STOPS.includes(destination) ? 0 : 8) : 0;
-  if (destination) {
-    ctx.beginPath(); ctx.moveTo(u(player.x), v(player.y)); ctx.lineTo(u(destination.x), v(goalY));
+  const navTarget = destination ?? target;
+  if (target) {
+    ctx.fillStyle='#ffe295';ctx.strokeStyle='#263039';ctx.lineWidth=2;
+    ctx.beginPath();ctx.arc(u(target.x),v(target.y),6,0,Math.PI*2);ctx.fill();ctx.stroke();
+  }
+  const goalY = navTarget ? navTarget.y - (navTarget.exact || FERRY_STOPS.includes(navTarget) ? 0 : 8) : 0;
+  if (navTarget) {
+    ctx.beginPath(); ctx.moveTo(u(player.x), v(player.y)); ctx.lineTo(u(navTarget.x), v(goalY));
     ctx.strokeStyle = '#d7f58a'; ctx.lineWidth = 2; ctx.setLineDash([4, 4]); ctx.stroke(); ctx.setLineDash([]);
   }
-  const dx = destination ? destination.x - player.x : 0, dy = destination ? goalY - player.y : 0;
-  el('waypoint').hidden = !playing || !destination;
-  if (destination) {
+  const dx = navTarget ? navTarget.x - player.x : 0, dy = navTarget ? goalY - player.y : 0;
+  el('waypoint').hidden = !playing || !navTarget;
+  if (navTarget) {
     el('waypoint-arrow').style.transform = `rotate(${Math.atan2(dx, dy) - player.yaw}rad)`;
-    el('waypoint-name').textContent = `${destination.name} · ${Math.round(Math.hypot(dx, dy))} м`;
+    el('waypoint-name').textContent = `${navTarget.name} · ${Math.round(Math.hypot(dx, dy))} м`;
   }
   ctx.save(); ctx.translate(u(Math.max(-157.2, player.x)), v(player.y)); ctx.rotate(player.yaw);
   ctx.beginPath(); ctx.moveTo(0, -15); ctx.lineTo(9, 8); ctx.lineTo(0, 4); ctx.lineTo(-9, 8); ctx.closePath();
@@ -546,7 +583,12 @@ function render(now) {
   const height = Math.max(1, Math.round(canvas.clientHeight * density * resolution));
   if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
   let cam;
-  if (playing) {
+  if (playing && city.van.driving) {
+    const {x,y,yaw}=city.van;
+    let distance=6;
+    while (distance>1 && blocked(city,x-Math.sin(yaw)*distance,y-Math.cos(yaw)*distance,.20)) distance-=.5;
+    cam={x:x-Math.sin(yaw)*distance,y:y-Math.cos(yaw)*distance,h:4.8,targetX:x+Math.sin(yaw)*3,targetY:y+Math.cos(yaw)*3,targetH:1.9,fovDeg:66};
+  } else if (playing) {
     const { x, y, yaw, pitch, bob } = player, h = (aboard ? 3.18 : 2.9) + (steady() ? 0 : aboard ? .035 * Math.sin(t * 3) : bob);
     cam = { x, y, h, targetX: x + Math.sin(yaw) * Math.cos(pitch) * 10,
       targetY: y + Math.cos(yaw) * Math.cos(pitch) * 10, targetH: h + Math.sin(pitch) * 10, fovDeg: 62 };
