@@ -1,3 +1,4 @@
+import { floorSurface } from './floor-surface.js';
 import { RING } from './sparring.js';
 import { floorCount, FLOOR_WALLS, buildingInterior } from './floors.js';
 import { pixelStrokes } from './lettering.js';
@@ -454,7 +455,7 @@ export function createCity(T, rng) {
   function getFloor(entry) {
     if (floorCache.has(entry.id)) return floorCache.get(entry.id);
     const style = buildingInterior(entry.id), ops = [];
-    add(ops, box(14.4, .14, 14.4, style.floor), 0, 0, 0);
+
     add(ops, box(14.4, .15, 14.4, '#c8cec2'), 0, 0, 3.15);
     for (const [x,y,w,d] of FLOOR_WALLS) add(ops, box(w, 3.01, d, style.wall), x, y, .14);
     for (const p of style.furniture) {
@@ -483,7 +484,10 @@ export function createCity(T, rng) {
     for (const y of [-4.3,0,4.3]) add(ops, box(1.62,.10,.34,'#e8deb7'),0,y,3.05);
     sign(ops, 'ВЫХОД', 0, -6.925, 2.66, .065, '#f2efd3', '#33494b', 1);
     sign(ops, `ПОЛИС ${entry.id}`, 0, 6.925, 2.18, .082, '#f2efd3', style.accent);
-    const floor = { id: model(`floor:${entry.id}`,ops,0,0,1,0,'floor-material'), style };
+    const surface = `floor-surface:${entry.id}`;
+    const mesh = checked(T.build.indexed(floorSurface(style)));
+    checked(T.build.placeEntity({ id: surface, mesh, x: 0, y: 0, h: 1, tag: 'floor-material' }));
+    const floor = { id: model(`floor:${entry.id}`,ops,0,0,1,0,'floor-material'), surface, style };
     floorCache.set(entry.id,floor);
     return floor;
   }
