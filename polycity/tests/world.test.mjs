@@ -1,3 +1,4 @@
+import { VAN_START, DELIVERY, createDelivery, deliveryAction, deliveryTarget, drive } from '../delivery.js';
 import { RING, createSparring, startSparring, playerPunch, stepSparring } from '../sparring.js';
 import { floorCount, floorElevation, floorBlocked, dayLighting, buildingInterior, furnitureBlocked } from '../floors.js';
 import { pixelStrokes } from '../lettering.js';
@@ -304,4 +305,31 @@ test('новый RatCore загружает раскраску плиты и р�
   const colors = new Set();
   for (let i = 6; i < data.length; i += 10) colors.add([...data.slice(i,i+3)].join(','));
   assert.ok(colors.size >= 4);
+});
+
+
+test('курьерский маршрут проходим, останавливает фургон у препятствия и требует двух передач', () => {
+  const van=createDelivery(), p={...SPAWN};
+  const collides=(x,y,r)=>blocked(city,x,y,r);
+  assert.equal(deliveryTarget(van).name,'Фургон редакции');
+  assert.equal(deliveryAction(van,p,collides),'start');
+  assert.equal(deliveryTarget(van),DELIVERY[0]);
+  for(let i=0;i<60;i++) drive(van,1/60,1,0,collides);
+  assert.ok(van.y>VAN_START.y+2);
+  assert.equal(deliveryAction(van,p,collides),'moving');
+  for(const [index,target] of DELIVERY.entries()) {
+    for(let i=0;i<500 && van.y<target.y-3;i++) drive(van,1/60,1,0,collides);
+    for(let i=0;i<120;i++) drive(van,1/60,0,0,collides);
+    assert.equal(deliveryAction(van,p,collides),index?'finish':'pickup');
+    assert.ok(blocked(city,6.17,target.y+1.5), 'стойка имеет коллизию');
+  }
+  assert.equal(deliveryAction(van,p,collides),'exit');
+  assert.equal(van.driving,false);
+  Object.assign(van,{x:0,y:0,yaw:0,speed:12});
+  drive(van,1/60,1,0,()=>true);
+  assert.equal(van.speed,0);
+  assert.equal(van.y,0);
+  const trafficCar={alongY:true,direction:1,lane:van.x,progress:156.3};
+  stepTraffic([trafficCar],0,1/60,van);
+  assert.equal(trafficCar.progress,156.3);
 });

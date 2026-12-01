@@ -1,3 +1,4 @@
+import { VAN_START, DELIVERY, createDelivery } from './delivery.js';
 import { floorSurface } from './floor-surface.js';
 import { RING } from './sparring.js';
 import { floorCount, FLOOR_WALLS, buildingInterior } from './floors.js';
@@ -298,6 +299,19 @@ export function createCity(T, rng) {
     const x = -145 + k * 54, y = -105 + rng() * 220, h = 55 + rng() * 14;
     actor(`cloud-${k}`, cloud, x, y, h, t => ({ x: ((x + 170 + t * .75) % 340) - 170, y, h }));
   }
+  const van = createDelivery(), vanMesh = [];
+  add(vanMesh, box(1.75,.62,3.45,'#a68b5d'),0,0,.30);
+  add(vanMesh, box(1.67,.77,2.06,'#bbb095'),0,-.60,.92);
+  add(vanMesh, box(1.57,.49,.94,'#41565a'),0,.92,.92);
+  add(vanMesh, box(1.65,.19,1.02,'#a68b5d'),0,.92,1.41);
+  for (const side of [-1,1]) for (const end of [-1,1])
+    add(vanMesh,box(.24,.51,.61,'#343739'),side*.77,end*1.06,0);
+  for (const side of [-1,1]) {
+    add(vanMesh,box(.28,.18,.07,'#e8d8ae'),side*.51,1.76,.65);
+    add(vanMesh,box(.19,.17,.07,'#a74939'),side*.59,-1.76,.65);
+  }
+  sign(vanMesh,'РАДИО',0,-1.666,1.24,.047,'#ded4b3');
+  actor('car-delivery',vanMesh,VAN_START.x,VAN_START.y,1.14,()=>({x:van.x,y:van.y,yawDeg:-van.yaw*180/Math.PI}));
   for (let i = 0; i < 38; i++) {
     const car = [], vehicle = makeCar(i);
     cars.push(vehicle);
@@ -403,6 +417,24 @@ export function createCity(T, rng) {
   const ground = [];
   add(ground, box(SIZE, .12, SIZE, STREET), 0, 0, 0);
   const extras = [model('ground', ground, 0, 0, 1, 0, 'grid-road'), model('river', river, -159, 0)];
+  for (const [i,p] of DELIVERY.entries()) {
+    const ops=[], x=6.17, y=p.y+1.5;
+    const body=i?'#697666':'#907958';
+    add(ops,box(1.08,1.93,1.65,body),0,0,.15);
+    add(ops,box(1.16,.13,1.76,'#535650'),0,0,2.08);
+    sign(ops,i?'РАДИО':'СКЛАД',0,-.76,1.55,.032,'#f4dd9e');
+    if (i) {
+      add(ops,box(.58,.48,.08,'#708a91'),0,-.802,1.02);
+      add(ops,round('cylinder',.045,.96,'#4f5147',6),.24,.27,2.21);
+      add(ops,box(.66,.045,.045,'#4f5147'),.24,.27,3.17);
+    } else {
+      add(ops,box(.76,.74,.09,'#655547'),0,-.794,.28);
+      for(let slat=0;slat<5;slat++) add(ops,box(.74,.032,.04,'#b7a37d'),0,-.837,.36+slat*.13);
+    }
+    model(`delivery:${i}`,ops,x,y,1,0,'building-material');
+    cells.get(`${Math.floor(x/CELL)},${Math.floor(y/CELL)}`).push({x,y,w:1.16,d:1.76});
+    extras.push(`delivery:${i}`);
+  }
   const boat = [], foam = [], docks = [], ramp = [];
   add(boat, box(3.65, .45, 10, '#476374'), 0, 0, 0);
   add(boat, box(3.54, .16, 9.76, '#d9c6a5'), 0, 0, .45);
@@ -512,7 +544,7 @@ export function createCity(T, rng) {
     floorCache.set(entry.id,floor);
     return floor;
   }
-  return { chunks, actors, map, interiors, entries, getFloor, floorCache, cells, extras, cars, sparPose };
+  return { chunks, actors, map, interiors, entries, getFloor, floorCache, cells, extras, cars, sparPose, van };
 }
 
 export function blocked(city, x, y, radius = .33) {
