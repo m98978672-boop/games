@@ -69,7 +69,9 @@ void main() {
     bool line = (abs(p.x) < 0.055 && abs(p.y) > w + 2.0 && dash.y < 1.3) ||
                 (abs(p.y) < 0.055 && abs(p.x) > w + 2.0 && dash.x < 1.3);
     highp vec2 world = vec2(v_local.x, -v_local.z);
-    base *= 1.0 + grain(world, 0.24) * 0.11;
+    highp float roughRepair = grain(world, 2.4) * 0.17 + grain(world, 0.38) * 0.13;
+    highp float shoulder = smoothstep(w - 0.85, w, min(abs(p.x), abs(p.y)));
+    base *= 1.0 + roughRepair - shoulder * 0.11;
     if (zebra) base = vec3(0.73, 0.75, 0.72);
     else if (line) base = vec3(0.79, 0.72, 0.50);
     float shade = 0.0;
@@ -105,12 +107,23 @@ void main() {
       bool litWindow = distance(base, vec3(173.0,187.0,178.0) / 255.0) < 0.004;
       bool windowGlass = litWindow || distance(base, vec3(112.0,138.0,145.0) / 255.0) < 0.004;
       if (windowGlass) {
-        base *= 1.0 + grain(wall, 0.23) * 0.08;
+        highp float strip = smoothstep(0.32,0.67,fract(wall.x*0.53 + wall.y*.79));
+        base *= 0.84 + strip*.22 + grain(wall, 0.23) * 0.08;
         if (litWindow && u_structure == 1) emission = vec3(0.48,0.33,0.14) * u_materialLight.x;
       } else {
         highp float course = fract(wall.y * 2.0);
         highp float fade = 1.0 - smoothstep(0.02,0.20,fwidth(wall.y));
-        base *= 1.0 + grain(wall, 0.19) * 0.095 - (course < 0.06 ? fade * 0.065 : 0.0);
+        float material = u_structure == 1 ? 1.0 : 0.0;
+        bool brick = material > 0.0 && base.r > base.g * 1.24 && base.r > base.b * 1.22;
+        highp float row = floor(wall.y * 4.6);
+        highp vec2 brickUV = vec2(wall.x * 2.05 + mod(row, 2.0) * 0.5, wall.y * 4.6);
+        highp vec2 joint = fract(brickUV);
+        highp float aa = clamp(max(fwidth(brickUV.x),fwidth(brickUV.y)),0.014,0.30);
+        float mortar = 1.0 - smoothstep(0.018,0.018+aa,min(joint.x,joint.y));
+        float masonry = brick ? -mortar*.22 + grain(vec2(brickUV.x,row+.1),1.0)*.19
+                              : -(course < 0.06 ? fade * 0.065 : 0.0);
+        float stains = material * (grain(vec2(wall.x*.38, wall.y*.10),.49)*.22 + grain(wall,1.37)*.12);
+        base *= 1.0 + stains + grain(wall, 0.19) * 0.095 + masonry;
         base *= mix(0.82, 1.0, smoothstep(0.14,0.70,v_local.y));
       }
     }
