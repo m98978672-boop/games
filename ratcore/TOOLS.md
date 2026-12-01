@@ -101,6 +101,52 @@
 | `build.exportRecipe` | `{ mesh: MeshHandle }` | Извлечение замороженного `recipe` (без сырых вершин!) | JSON-рецепт `.ratmodel.json` |
 | `build.validate` | `{ mesh: MeshHandle, maxTris?, checkNormals?: true, checkHoles?: true, checkNaN?: true }` | `A-18` (аудит геометрии) | `{ valid, validatedHandle, issues[], stats }` |
 
+### 1.1a. Правка формы и модель по фото (`tools.build.*`)
+
+Каждая операция правки принимает `mesh` (хэндл) и возвращает `{ mesh, report }`.
+Внутри результат всегда проходит один конвейер: сварка по координатам →
+выравнивание обхода → нормали по углу → развёртка без разрыва вершин →
+запечатывание. Поэтому после любой правки модель остаётся связной, и
+следующая правка находит соседей.
+
+| Инструмент | Аргументы | Что делает | Отчёт (`report`) |
+|---|---|---|---|
+| `build.subdivide` | `{ mesh, levels }` | Catmull-Clark, сглаживает форму | `{ levels, before, after }` |
+| `build.bevel` | `{ mesh, width, segments? }` | Фаска по всем рёбрам | `{ beveled }` |
+| `build.inset` | `{ mesh, amount }` | Внутренний контур граней | `{ inset }` |
+| `build.loopCut` | `{ mesh, at? }` | Разрез по петле (`at: null` — середина высоты) | `{ cutVertices }` |
+| `build.deleteFaces` | `{ mesh, faces, island?, angleDeg? }` | Удалить треугольник или целую плоскую грань (`island: true`) | `{ removed }` |
+| `build.mirror` | `{ mesh, axis, plane? }` | Отразить через плоскость; нужна геометрия по обе стороны (`RC-103` с подсказкой `plane=`) | `{ keptFaces, mirroredFaces, cutVertices }` |
+| `build.boolean` | `{ mesh, tool: { tool, args } \| other, op: 'union'\|'subtract'\|'intersect' }` | BSP-булева операция; при непересечении `subtract`/`intersect` — `RC-103` с границами обеих деталей | `{ op, triCount, defects, verdict }` |
+| `build.array` | `{ mesh, count, mode: 'linear'\|'radial'\|'grid', offset, angleDeg?, rows?, cols? }` | Размножение копий | `{ copies }` |
+| `build.deform` | `{ mesh, twistDeg?, bendDeg?, taper?, bulge?, noise? }` | Изгиб, скрутка, сужение, вспучивание | — |
+| `build.simplify` | `{ mesh, ratio? \| targetTriangles? }` | Стягивание рёбер с проверкой линка; шаг, который сплющивает соседнюю грань, откатывается | `{ before, after, collapsed }` |
+| `build.weld` | `{ mesh, epsilon? }` | Сварка совпадающих вершин | — |
+| `build.moveVertices` | `{ mesh, select, by }` | Перемещение выбранных вершин (`select: {}` — все) | `{ moved }` |
+| `build.select` | `{ mesh, select }` | Выбор вершин без правки: `ids`, `box`, `where`, `near` | `{ vertices, count, sample }` |
+| `build.unwrap` | `{ mesh, mode: 'cylindrical'\|'spherical'\|'planar', tile? }` | Развёртка без разрыва вершин | `{ mode, degenerate, note }` |
+| `build.paint` | `{ mesh, mode: 'solid'\|'gradient'\|'noise'\|'radial', color, color2?, size?, seed? }` | Красит по развёртке и отдаёт `TextureHandle` | — (это текстура) |
+| `build.describe` | `{ mesh }` или `{ json }` | Словами: пропорции, плотность, цельное ли, закрыта ли оболочка, плюс числа | `{ summary, proportions, fill, numbers }` |
+
+**Модель по фотографиям:**
+
+| Инструмент | Аргументы | Что делает |
+|---|---|---|
+| `build.imageInspect` | `{ image: base64, threshold?, background? }` | Читает PNG/JPEG/BMP своим декодером: размеры, цвет фона, доля объекта, его границы |
+| `build.imageViews` | `{ image, rows?, cols? }` | Ищет лист ракурсов (2×2, 3×1); не считает сеткой кадр, где объект разрезан границей ячейки |
+| `build.imageGrid` | `{ image, rows?, cols? }` | Режет лист на плитки, каждая — готовый base64 PNG |
+| `build.photo` | `{ images: [{ image, view }], resolution?, threshold?, iso?, clean?, color? }` | Пересекает силуэты (`front`/`side`/`top`) и снимает поверхность марширующими кубами; на выходе `{ mesh, checks, report }` |
+
+Ракурсы: `front`, `back`, `left`, `right`, `side` (= `right`), `top`, `bottom`.
+Правило: каждый ракурс отвечает за свою пару осей. Один снимок даёт
+барельеф, два — тело с толщиной, три — объём. Впадины внутри силуэта в
+оболочку не попадают — их дорисовывают отдельными деталями.
+
+**Авто-дефекты.** Любой `build.*`, который вернул меш, отдаёт в ответе
+поле `defects: { open, nonManifold, degen, watertight, verdict }`. Просить
+отдельный `build.inspect` не обязательно, но для подробностей (UV, T-стыки)
+он нужен.
+
 ### 1.2. Растровые текстуры и атлас (`tools.build.tex.*`)
 | Инструмент | Основные аргументы | Алгоритм / Формула | Результат |
 |---|---|---|---|
@@ -120,6 +166,38 @@
 | `build.map.connectRoad` | `{ fromNodeId, toNodeId, roadClass: 'M'|'R'|'L'|'G'|'FERRY', maxSlope? }` | `A-11` (`A*` по рельефу + проверка моста/уклона `F-21`) | `{ edgeId, lengthM, bridges, waypoints }` |
 | `build.map.placeEntity` | `{ mesh: MeshHandle, x, y, h?, yawDeg?, scale?, snapToTerrain?: true, allowWater?: false, tags? }` | Проверка `ToolGuard` (`RC-101`), `validated`, `H(X,Y)` (`F-05`, `F-06`) | `{ entityId, x, y, H, h }` |
 | `build.map.placeFace` | `{ s, i, j, k, t, n }` | Упаковка `BigInt` (`F-07`) + проверка границ `RC-301` | `{ faceId: BigInt }` |
+
+---
+
+## 1a. `tools.work.*` и `tools.research.*` — Работать честно, а не быстро
+
+Просьба звучала так: «сети должны выполнять всю часть работы, которую могут,
+а не бросать всё и писать текст». Технически это журнал и проверка слова
+«готово»: движок помнит каждый шаг и в конце сам говорит, что осталось
+несделанным.
+
+| Инструмент | Аргументы | Что делает |
+|---|---|---|
+| `work.start` | `{ goal, taskType?, photoRefs? }` | Заводит работу. По формулировке угадывает тип (`mesh`/`scene`/`photo`/`texture`), выдаёт бюджет шагов и план |
+| `work.step` | `{ id, tool, ok?, errorCode?, note? }` | Ручная отметка шага. Если передать `workId` в контексте ЛЮБОГО вызова, движок запишет шаг сам |
+| `work.help` | `{ id?, topic }` | Готовая справка: кресло, стол, дом, меч, существо, текстура, «по фото». Числа — ориентиры |
+| `research.find` | `{ id?, topic, needed?, found?, source? }` | Нужно ли искать справку и что именно. Известное отдаёт сразу; неизвестное возвращает `mustTellUser: true` — сеть обязана сказать «не знаю», а не выдумать |
+| `work.rules` | — | Шесть правил честной работы одним списком |
+| `work.finish` | `{ id, claimedDone? }` | Финал с проверкой: `done`, `verdict`, `problems[]`, `next[]` |
+| `work.audit` | `{ id }` | То же без закрытия работы |
+
+Что считается доказательством работы (иначе `done: false`):
+
+1. есть хотя бы одна успешная сборка;
+2. были проверки: `build.inspect` / `build.probe` (минимум 2 для меша);
+3. последняя проверка численно чистая — `open === 0`, `nonManifold === 0`;
+4. был снимок `build.snapshot` — форму видели, а не «предположили»;
+5. шагов не меньше бюджета (для меша — 4: черновик, проверка, правка, снимок);
+6. каждая ошибка разобрана: повторный успешный вызов того же инструмента её снимает;
+7. если задачу не удалось решить — сказано честно (`claimedDone: false`).
+
+Для задачи про фото дополнительно: `build.photo` вызывался, и картинки были
+прочитаны (`build.imageInspect` или `photoRefs`).
 
 ---
 

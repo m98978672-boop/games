@@ -31,6 +31,18 @@ import {
   buildSdfGeometry,
 } from '../assets/mesh-builder.js';
 import { inspectMeshInput, parseModelText } from '../assets/mesh-import.js';
+import {
+  catmullClark, bevelAllEdges, mirrorAxis, loopCut, insetFace, deleteFaces,
+  moveVertexSet, selectVertices, weldByPosition,
+} from '../assets/mesh-topology.js';
+import { booleanMeshes } from '../assets/mesh-csg.js';
+import { arrayInstances, deformMesh, simplifyMesh } from '../assets/mesh-ops.js';
+import { encodePng, probeMesh, renderMeshViews, toBase64 } from '../assets/mesh-inspect.js';
+import { cleanHull, marchingCubes, silhouetteOf, visualHullField } from '../assets/photo-sculpt.js';
+import { cropSilhouette, findViewSheet, gridTiles, inspectImage, readImage } from '../assets/image-tools.js';
+import { describeShape, paintTexture, planarUnwrap } from '../assets/mesh-surface.js';
+import { lintRecipe, repairRecipe } from '../assets/recipe-lint.js';
+import { WorkLedger, answerHelp, auditSession, guessTaskType, shouldResearch } from './work-ledger.js';
 import { Software3DRenderer } from '../render/software-3d.js';
 import { packRGBA } from '../assets/raster.js';
 import { encodeWire2Frame, decodeWire2Frame, fastCdcSplit, diffFastCdcChunks } from '../compress/wire2.js';
@@ -138,6 +150,7 @@ export function createRatCoreEngine(config = {}) {
   let fastAssistant = null;         // быстрый помощник
   let renderChain = null;           // каскад рендера
   let autoSave = null;              // автосейв
+  const workLedger = new WorkLedger(); // честный журнал работы ИИ
 
   let fxSys = null;
   let gameAiSys = null;
@@ -176,11 +189,28 @@ export function createRatCoreEngine(config = {}) {
 
       try {
         const data = fn(args || {}, { ...ctx, traceId, agentId, dryRun: Boolean(ctx.dryRun) });
+        // Авто-проверка формы у каждого build.*: после любой сборки сразу
+        // говорим, закрыта ли оболочка и сколько в ней разрывов. Раньше это
+        // надо было просить отдельным build.inspect, и нейросеть про него
+        // забывала — модель с дырами уходила в сцену как готовая.
+        const selfCheck = needsSelfCheck(toolName, data);
+        // Если вызывающий передал workId, шаг сам попадает в журнал: сети
+        // забывают вести записи, и тогда «работой» оказывается один вызов.
+        if (ctx.workId) {
+          workLedger.log({
+            id: ctx.workId,
+            tool: toolName,
+            ok: true,
+            note: '',
+            result: selfCheck ? { data, defects: selfCheck } : { data },
+          });
+        }
         const costMs = Math.max(0, nowMs() - start);
         recordPerf(toolName, costMs);
         if (operationLog.length === 8192) operationLog.splice(0, 4096);
         operationLog.push({ tool: toolName, tick: clock.tick, agentId, traceId, dryRun: Boolean(ctx.dryRun), costMs });
         const res = { ok: true, data, error: null, tick: clock.tick, costMs, traceId };
+        if (selfCheck) res.defects = selfCheck;
         if (ctx.memoize && ctx.idempotencyKey) {
           memoCache.set(`${toolName}:${clock.tick}:${ctx.idempotencyKey}`, res);
         }
@@ -189,6 +219,9 @@ export function createRatCoreEngine(config = {}) {
         const costMs = Math.max(0, nowMs() - start);
         recordPerf(toolName, costMs);
         const code = err instanceof RatCoreError ? err.code : 'RC-999';
+        if (ctx.workId) {
+          workLedger.log({ id: ctx.workId, tool: toolName, ok: false, errorCode: code, note: err && err.message ? err.message : '' });
+        }
         const message = err && err.message ? err.message : String(err);
         const autoFixHint = (err && (err.autoFixHint || err.hint)) || 'Проверь аргументы через tools.help() или tools.discover().';
         return {
@@ -201,6 +234,147 @@ export function createRatCoreEngine(config = {}) {
         };
       }
     };
+  }
+
+  /* Дешёвая авто-проверка результата сборки.
+
+     Что проверяем и почему именно это: после любой правки формы опасны три
+     вещи — дыры (видно на просвет), неманифолдные рёбра (импортёр такое не
+     примет) и вывернутые нормали (деталь светится изнутри). Всё остальное
+     (UV, T-стыки) полезно, но не смертельно, поэтому в сводку идёт только
+     когда дефектов нет по главному.
+
+     Проверка обязана быть дешёвой: она выполняется ПОСЛЕ каждой сборки. */
+  function needsSelfCheck(toolName, data) {
+    if (!toolName.startsWith('build.')) return null;
+    if (toolName === 'build.lint' || toolName === 'build.repair' || toolName === 'build.describe') return null;
+    if (!data || typeof data !== 'object') return null;
+    const handle = data.__kind === 'RatCoreMeshHandle' ? data
+      : data.mesh && data.mesh.__kind === 'RatCoreMeshHandle' ? data.mesh : null;
+    if (!handle) return null;
+    let entry;
+    try {
+      entry = vault.readSealedMesh(handle, 'build.selfCheck');
+    } catch {
+      return null;
+    }
+    const defects = meshDefects(entry.buffers);
+    const verdict = defects.open === 0 && defects.nonManifold === 0
+      ? 'оболочка закрыта'
+      : `есть дефекты: открытых рёбер ${defects.open}, неманифолдных ${defects.nonManifold}`;
+    return {
+      open: defects.open,
+      nonManifold: defects.nonManifold,
+      degen: defects.degen,
+      watertight: defects.open === 0 && defects.nonManifold === 0,
+      verdict,
+    };
+  }
+
+  /* Правка готового меша: прочитать из хранилища, применить операцию над
+     числами, собрать заново через тот же buildIndexedGeometry. Возвращает
+     новый запечатанный меш и короткий отчёт о правке.
+
+     Почему не «вернуть буферы»: снаружи сырые буферы запрещены (RC-101), а
+     инструмент, который их отдаёт, ломал бы главное свойство движка. Здесь
+     даже результат правки проходит полный конвейер: сварка, ориентация,
+     нормали, развёртка, бюджет. */
+  function editMesh(args, toolName, ctx, fn, { color = null, keepUv = false } = {}) {
+    assertMeshHandle(args.mesh, toolName);
+    const entry = vault.readSealedMesh(args.mesh, toolName);
+    // Запечатанный меш хранится с разрывом вершин по граням (у куба 24
+    // вершины, а не 8): так правильно рисовать острые рёбра, но для правки
+    // топологии это катастрофа — фаска считает каждую грань отдельной
+    // деталью и разваливает модель на пластины. Поэтому перед операцией
+    // свариваем по координатам и работаем со связной сеткой.
+    const welded = weldByPosition(
+      Array.from(entry.buffers.positions),
+      Array.from(entry.buffers.indices).reduce((acc, v, i) => {
+        if (i % 3 === 0) acc.push([v]);
+        else acc[acc.length - 1].push(v);
+        return acc;
+      }, []),
+    );
+    const result = fn({ positions: welded.positions, indices: welded.indices });
+    if (!result.indices.length) {
+      throw new RatCoreError('RC-103', `${toolName}: после правки не осталось граней`,
+        'Проверь параметры: возможно, выбрано слишком много (удаление всех граней) или сжатие до нуля.');
+    }
+    // Своя развёртка (build.unwrap): если операция вернула UV, передаём их в
+    // конвейер как есть — иначе он пересчитает проекцию и развёртка пропадёт.
+    const ownUvs = result.uvs && result.uvs.length === result.positions.length / 3 * 2
+      ? result.uvs
+      : null;
+    const geom = buildIndexedGeometry({
+      positions: result.positions,
+      indices: result.indices,
+      uvs: ownUvs,
+      color: color || args.color || '#8fb8d8',
+      // Правка меняет форму, но не замысел: обход выравниваем, чтобы новая
+      // геометрия не оказалась вывернутой из-за отражения или разреза.
+      // smooth:false — плоские нормали, иначе на фаске свет «плывёт»;
+      // weld:true — сохранить связность: у результата должны быть общие
+      // рёбра, иначе следующая правка не найдёт соседей.
+      orient: true,
+      weld: true,
+      // Развёртка без разрыва вершин: planar/box добавила бы каждой грани свой
+      // остров, вершины продублировались бы, и связность снова потерялась.
+      uvMode: 'projected',
+      // Досшивку T-стыков при правке отключаем. Она нужна там, где сетку
+      // собрали из чужих кусков и на стыке осталась щель; здесь сетка уже
+      // своя и связная. А разрез по T-стыку добавляет грани и рвёт рёбра: на
+      // упрощении сцены из пяти деталей он превращал чистый результат
+      // (814 граней, 0 открытых рёбер) в 893 грани с 10 дырами.
+      stitch: false,
+    });
+    // Пересборка возвращает меш уже в новых координатах, но в хранилище он
+    // попадает только отсюда. Раньше строчка была потеряна, и результат
+    // правки (зеркало, массив) физически не менял модель: границы оставались
+    // прежними, хотя граней становилось вдвое больше.
+    const minted = mintValidatedMesh(geom, {
+      tool: toolName,
+      recipe: { op: toolName, args: { source: entry.id, ...summarizeArgs(args) } },
+      agentId: ctx.agentId, traceId: ctx.traceId,
+    }, { dryRun: ctx.dryRun });
+    if (ctx.dryRun) return { ...minted, report: result.report || null };
+    void keepUv;
+    return {
+      mesh: minted,
+      report: result.report || null,
+      source: entry.id,
+      triCount: minted.triCount,
+      vertexCount: minted.vertexCount,
+    };
+  }
+
+  /* Короткая копия аргументов для провенанса: без мешей и буферов, чтобы
+     журнал не разбухал на мегабайты. */
+  function summarizeArgs(args) {
+    const out = {};
+    for (const [k, v] of Object.entries(args || {})) {
+      if (k === 'mesh' || k === 'json' || k === 'text' || k === 'model' || k === 'positions' || k === 'indices') continue;
+      if (Array.isArray(v) && v.length > 16) { out[k] = `[${v.length} значений]`; continue; }
+      out[k] = v;
+    }
+    return out;
+  }
+
+  /* Проверить, что пришёл именно хэндл меша, а не обёртка инструмента,
+     который вернул { mesh, report, ... }. Это очень частая ошибка: результат
+     build.subdivide передают как mesh, и ToolGuard честно отвечает RC-101 —
+     но не объясняет, что делать. Объясняем. */
+  function assertMeshHandle(handle, toolName) {
+    if (handle && typeof handle === 'object' && handle.mesh && !handle.__kind) {
+      throw new RatCoreError('RC-101',
+        `${toolName}: передан результат инструмента, а нужен сам меш`,
+        'Возьми поле mesh: build.subdivide(...).data.mesh, а не ...data целиком. У build.primitive такой обёртки нет — там data уже меш.');
+    }
+    if (handle && typeof handle === 'object' && handle.data && handle.data.mesh) {
+      throw new RatCoreError('RC-101',
+        `${toolName}: передан полный ответ { ok, data, ... }, а нужен меш`,
+        'Возьми data.mesh из ответа предыдущего инструмента.');
+    }
+    return handle;
   }
 
   function mintValidatedMesh(geom, provenance, { maxTris = 50000, dryRun = false } = {}) {
@@ -512,6 +686,558 @@ export function createRatCoreEngine(config = {}) {
         return { ok: true, source: 'arrays', ...report, defects: null };
       }),
 
+
+      // ─────────────── Модель как данные: правка формы ───────────────
+      //
+      // Ниже — инструменты, которые берут готовый меш, меняют в нём числа
+      // (вершины, грани) и отдают НОВЫЙ меш. Исходный не портится: AssetVault
+      // для того и запечатывает буферы. Это важно для нейросети: она может
+      // пробовать варианты, не теряя предыдущий результат.
+      //
+      // Общая часть — `editMesh`: прочитать меш из хранилища, вызвать
+      // операцию, собрать заново через buildIndexedGeometry (то есть снова
+      // через ToolGuard, а не «в обход»), вернуть новый хэндл и отчёт.
+      // ─────────────── Топология: как работают в блендере ───────────────
+      //
+      // Эти инструменты меняют не положение вершин, а СВЯЗИ между ними:
+      // добавляют грани, режут рёбра, срезают углы. Именно ими делается
+      // форма, которую не собрать из готовых примитивов.
+
+      // Подразбиение: коробка превращается в мягкую форму. 1–3 уровня.
+      subdivide: wrapTool('build.subdivide', (args, ctx) => editMesh(args, 'build.subdivide', ctx, (m) => {
+        const out = catmullClark(m.positions, m.indices, { levels: args.levels ?? 1 });
+        return { positions: out.positions, indices: out.indices, report: { levels: out.levels } };
+      })),
+
+      // Фаска: срезать все рёбра полоской. Главный приём «дорогого» вида —
+      // грань ловит блик, и предмет перестаёт быть мылом.
+      bevel: wrapTool('build.bevel', (args, ctx) => editMesh(args, 'build.bevel', ctx, (m) => {
+        const out = bevelAllEdges(m.positions, m.indices, {
+          width: args.width ?? 0.02,
+          segments: args.segments ?? 1,
+        });
+        return { positions: out.positions, indices: out.indices, report: { segments: out.segments } };
+      })),
+
+      // Зеркало: половина модели → целая, с гарантированной симметрией.
+      mirror: wrapTool('build.mirror', (args, ctx) => editMesh(args, 'build.mirror', ctx, (m) => {
+        const out = mirrorAxis(m.positions, m.indices, {
+          axis: args.axis || 'x',
+          plane: args.plane ?? 0,
+          weld: args.weld !== false,
+        });
+        return {
+          positions: out.positions,
+          indices: out.indices,
+          report: { keptFaces: out.keptFaces, mirroredFaces: out.mirroredFaces, cutVertices: out.cutVertices },
+        };
+      })),
+
+      // Разрез плоскостью: шов посередине, подготовка под вдавливание.
+      loopCut: wrapTool('build.loopCut', (args, ctx) => editMesh(args, 'build.loopCut', ctx, (m) => {
+        const out = loopCut(m.positions, m.indices, { axis: args.axis || 'y', at: args.at ?? null });
+        return { positions: out.positions, indices: out.indices, report: { cutVertices: out.cutVertices } };
+      })),
+
+      // Вдавить грань: получается рамка/окно/дно.
+      inset: wrapTool('build.inset', (args, ctx) => editMesh(args, 'build.inset', ctx, (m) => {
+        const out = insetFace(m.positions, m.indices, { face: args.face ?? 0, amount: args.amount ?? 0.1 });
+        return { positions: out.positions, indices: out.indices, report: { innerFace: out.innerFace } };
+      })),
+
+      // Стереть грани: вырезать окно, снять крышку.
+      deleteFaces: wrapTool('build.deleteFaces', (args, ctx) => editMesh(args, 'build.deleteFaces', ctx, (m) => {
+        const out = deleteFaces(m.positions, m.indices, {
+          faces: args.faces || [],
+          island: Boolean(args.island),
+          angleDeg: args.angleDeg ?? 30,
+        });
+        return { positions: out.positions, indices: out.indices, report: { removed: out.removed } };
+      })),
+
+      // Двинуть группу вершин: «потянуть угол», «выпрямить низ».
+      moveVertices: wrapTool('build.moveVertices', (args, ctx) => editMesh(args, 'build.moveVertices', ctx, (m) => {
+        const out = moveVertexSet(m.positions, m.indices, { select: args.select || null, delta: args.delta || [0, 0, 0] });
+        return { positions: out.positions, indices: out.indices, report: { moved: out.moved } };
+      })),
+
+      // Выбрать вершины и НЕ менять модель — чтобы генератор знал номера.
+      select: wrapTool('build.select', (args, ctx) => {
+        const entry = vault.readSealedMesh(args.mesh, 'build.select');
+        const sel = selectVertices(entry.buffers.positions, entry.buffers.indices, args.select || null);
+        return {
+          vertices: sel.vertices,
+          count: sel.vertices.length,
+          // Подсказка «что с ними делать»: у каждой вершины координаты, чтобы
+          // генератор мог проверить, ту ли часть он выбрал.
+          sample: sel.vertices.slice(0, 8).map((v) => ({
+            id: v,
+            x: Number(entry.buffers.positions[v * 3].toFixed(4)),
+            y: Number(entry.buffers.positions[v * 3 + 1].toFixed(4)),
+            z: Number(entry.buffers.positions[v * 3 + 2].toFixed(4)),
+          })),
+        };
+      }),
+
+      // ─────────────── Булевы операции: вырезы и отверстия ───────────────
+      boolean: wrapTool('build.boolean', (args, ctx) => {
+        const a = vault.readSealedMesh(args.mesh, 'build.boolean');
+        // Второй операнд: либо меш из хранилища, либо деталь, построенная тем
+        // же рецептом из build.primitive. Второй вариант удобнее: «вырежь
+        // цилиндром вот здесь» одной командой, без промежуточного хэндла.
+        let b;
+        if (args.tool && typeof args.tool === 'object') {
+          const spec = args.tool;
+          const toolName = String(spec.tool || spec.op || 'build.primitive');
+          if (toolName !== 'build.primitive') {
+            throw new RatCoreError('RC-104', `Второй операнд строится только build.primitive, а не «${toolName}»`,
+              'Построй деталь отдельно и передай её хэндл в поле «tool» как строку-идентификатор меша.');
+          }
+          b = buildPrimitiveGeometry(spec.args || spec).buffers;
+        } else if (typeof args.tool === 'string') {
+          const entry = vault.readSealedMesh(args.tool, 'build.boolean');
+          b = entry.buffers;
+        } else if (args.other) {
+          b = vault.readSealedMesh(args.other, 'build.boolean').buffers;
+        } else {
+          throw new RatCoreError('RC-309', 'build.boolean: не указан второй операнд',
+            'Передай tool: { tool: "build.primitive", args: { kind: "cylinder", ... } } — чем вырезать, или other: <хэндл меша>.');
+        }
+        const out = booleanMeshes(a.buffers, b, {
+          op: args.op || 'subtract',
+          offset: args.offset || [0, 0, 0],
+          scale: args.scale ?? 1,
+        });
+        const geom = buildIndexedGeometry({
+          positions: out.positions,
+          indices: out.indices,
+          color: args.color || '#8fb8d8',
+          orient: true,
+        });
+        const minted = mintValidatedMesh(geom, {
+          tool: 'build.boolean',
+          recipe: { op: 'build.boolean', args: { op: out.op, source: a.id } },
+          agentId: ctx.agentId, traceId: ctx.traceId,
+        }, { dryRun: ctx.dryRun });
+        const defects = meshDefects(geom.buffers);
+        return {
+          mesh: minted,
+          op: out.op,
+          triCount: minted.triCount,
+          // После булевой операции оболочка может перестать быть закрытой
+          // (например, вырезали деталь, не пересекающую модель). Говорим об
+          // этом сразу, а не оставляем выяснять на приёмке.
+          defects: { open: defects.open, nonManifold: defects.nonManifold, watertight: defects.watertight },
+          verdict: defects.watertight ? 'закрытая оболочка, годится' : 'после операции остались открытые рёбра — см. defects',
+        };
+      }),
+
+      // ─────────────── Повтор и вариация ───────────────
+      array: wrapTool('build.array', (args, ctx) => editMesh(args, 'build.array', ctx, (m) => {
+        const out = arrayInstances(m.positions, m.indices, {
+          count: args.count ?? 3,
+          mode: args.mode || 'linear',
+          offset: args.offset ?? null,
+          axis: args.axis || 'x',
+          radius: args.radius ?? null,
+          jitter: args.jitter ?? 0,
+          seed: args.seed ?? 1,
+        });
+        return { positions: out.positions, indices: out.indices, report: { copies: out.copies } };
+      })),
+
+      deform: wrapTool('build.deform', (args, ctx) => editMesh(args, 'build.deform', ctx, (m) => {
+        const out = deformMesh(m.positions, m.indices, {
+          mode: args.mode || 'bend',
+          amount: args.amount ?? 30,
+          axis: args.axis || 'y',
+          seed: args.seed ?? 1,
+          frequency: args.frequency ?? 2,
+        });
+        return { positions: out.positions, indices: out.indices, report: { mode: out.mode } };
+      })),
+
+      // Упрощение: ужать модель до бюджета, если генератор перестарался.
+      simplify: wrapTool('build.simplify', (args, ctx) => editMesh(args, 'build.simplify', ctx, (m) => {
+        const out = simplifyMesh(m.positions, m.indices, {
+          targetTriangles: args.targetTriangles ?? null,
+          ratio: args.ratio ?? null,
+        });
+        return {
+          positions: out.positions,
+          indices: out.indices,
+          report: { before: out.before, after: out.after, collapsed: out.collapsed },
+        };
+      })),
+
+      // ─────────────── Обратная связь: измерить и увидеть ───────────────
+      //
+      // Это то, из-за чего работа с формой была слепой. probe отвечает
+      // числами, snapshot — картинкой. Без них генератор печатает координаты
+      // и не знает, что получилось.
+
+      probe: wrapTool('build.probe', (args, ctx) => {
+        let positions = null;
+        let indices = null;
+        let source = '';
+        if (args.mesh) {
+          const entry = vault.readSealedMesh(args.mesh, 'build.probe');
+          positions = entry.buffers.positions;
+          indices = entry.buffers.indices;
+          source = `mesh:${entry.id}`;
+        } else {
+          const text = args.json ?? args.text ?? args.model;
+          if (text == null) {
+            throw new RatCoreError('RC-309', 'build.probe: нечего измерять',
+              'Передай mesh: <хэндл> или json: {vertices, faces}.');
+          }
+          const parsed = parseModelText(text, { weld: args.weld !== false, center: false });
+          const geom = buildIndexedGeometry({
+            positions: Array.from(parsed.positions),
+            indices: Array.from(parsed.indices),
+            orient: args.orient !== false,
+          });
+          positions = geom.buffers.positions;
+          indices = geom.buffers.indices;
+          source = 'json';
+        }
+        const report = probeMesh(positions, indices, { groundY: args.groundY ?? 0 });
+        return { source, ...report };
+      }),
+
+      // Картинка модели: несколько видов в одном PNG или SVG. Это единственный
+      // способ для генератора без зрения проверить силуэт, а для человека —
+      // быстро глянуть, что вышло, не открывая редактор.
+      snapshot: wrapTool('build.snapshot', (args, ctx) => {
+        let positions = null;
+        let indices = null;
+        let source = '';
+        const entry = args.mesh ? vault.readSealedMesh(args.mesh, 'build.snapshot') : null;
+        if (entry) {
+          positions = entry.buffers.positions;
+          indices = entry.buffers.indices;
+          source = `mesh:${entry.id}`;
+        } else {
+          const text = args.json ?? args.text ?? args.model;
+          if (text == null) {
+            throw new RatCoreError('RC-309', 'build.snapshot: нечего рисовать',
+              'Передай mesh: <хэндл> или json: {vertices, faces}.');
+          }
+          const parsed = parseModelText(text, { weld: args.weld !== false, center: false });
+          const geom = buildIndexedGeometry({
+            positions: Array.from(parsed.positions),
+            indices: Array.from(parsed.indices),
+            orient: args.orient !== false,
+          });
+          positions = geom.buffers.positions;
+          indices = geom.buffers.indices;
+          source = 'json';
+        }
+        const shot = renderMeshViews(positions, indices, {
+          views: args.views || ['front', 'iso', 'top'],
+          size: args.size ?? 256,
+          format: args.format || 'png',
+          color: args.color || '#8fb8d8',
+          labels: args.labels !== false,
+        });
+        if (shot.format === 'svg') {
+          return { source, format: 'svg', width: shot.width, height: shot.height, views: shot.views, svg: shot.svg };
+        }
+        return {
+          source,
+          format: 'png',
+          width: shot.width,
+          height: shot.height,
+          views: shot.views,
+          // base64, а не буфер: снаружи буферы запрещены (RC-101), а строку
+          // можно сразу вставить в <img src="data:image/png;base64,...">.
+          dataUrl: `data:image/png;base64,${shot.base64}`,
+          base64: shot.base64,
+          bytes: Math.floor((shot.base64.length * 3) / 4),
+        };
+      }),
+
+      // ─────────────── Модель по картинкам ───────────────
+      //
+      // У нейросети нет облака точек, зато есть картинки. Здесь картинка
+      // становится входом построения: силуэты с трёх ракурсов пересекаются,
+      // из пересечения снимается поверхность. Это честный путь «сделай
+      // модель по фото» — и он работает тем лучше, чем больше ракурсов.
+
+      photo: wrapTool('build.photo', (args, ctx) => {
+        const list = Array.isArray(args.images) ? args.images
+          : args.image ? [{ image: args.image, view: args.view || 'front' }]
+            : null;
+        if (!list || !list.length) {
+          throw new RatCoreError('RC-309', 'build.photo: нет картинок',
+            'Передай images: [{ image: "<base64>", view: "front" }, { image: ..., view: "side" }, { image: ..., view: "top" }].');
+        }
+        const margin = Number.isFinite(Number(args.margin)) ? Number(args.margin) : 0.08;
+        const views = list.map((item, i) => {
+          const view = String(item.view || (i === 0 ? 'front' : i === 1 ? 'side' : 'top'));
+          const img = readImage(item.image, { threshold: item.threshold ?? args.threshold });
+          // Поля вокруг объекта срезаем: иначе в модель попадает пустота и
+          // силуэт кажется меньше реального.
+          const trim = item.trim === false ? img : cropSilhouette(img, margin);
+          return { image: trim, view, threshold: item.threshold ?? args.threshold, flipU: item.flipU, flipV: item.flipV, invert: item.invert };
+        });
+        const resolution = args.resolution ?? 40;
+        const field = visualHullField(views, {
+          resolution,
+          threshold: args.threshold,
+          bounds: args.bounds || null,
+        });
+        const surface = marchingCubes(field.field, field.dims, field.bounds, Number(args.iso ?? 0.5));
+        if (!surface.indices.length) {
+          throw new RatCoreError('RC-103', 'build.photo: силуэты не дали объёма',
+            'Ракурсы не пересеклись: проверь view (front/side/top) и то, что объект на картинке отделён от фона. '
+            + 'Попробуй threshold больше 32 или задай background вручную.');
+        }
+        // Лечение оболочки: марширующие кубы на ступенчатом поле оставляют
+        // щели в одну ячейку и пылинки-островки. Сначала сварка и уборка
+        // мусора, потом заливка коротких контуров — иначе на выходе модель с
+        // сотней открытых рёбер, которую нельзя ни печатать, ни красить.
+        const cleaned = args.clean === false
+          ? { positions: surface.positions, indices: surface.indices, report: null }
+          : cleanHull(surface.positions, surface.indices, {
+            weldEps: args.weldEps ?? 1e-5,
+            minIslandTris: args.minIslandTris ?? 8,
+            fillHoles: args.fillHoles !== false,
+          });
+        const smooth = args.smooth !== false;
+        const geom = buildIndexedGeometry({
+          positions: cleaned.positions,
+          indices: cleaned.indices,
+          color: args.color || '#9fb6c6',
+          orient: true,
+          weld: true,
+          stitch: false,
+          smoothAngleDeg: smooth ? (args.smoothAngleDeg ?? 45) : undefined,
+        });
+        const minted = mintValidatedMesh(geom, {
+          tool: 'build.photo',
+          recipe: {
+            op: 'build.photo',
+            args: {
+              views: views.map((v) => v.view),
+              resolution: field.resolution,
+              images: views.map((v) => ({ view: v.view, coverage: Number(v.image.silhouette.coverage.toFixed(3)) })),
+              ...summarizeArgs({ ...args, images: undefined }),
+            },
+          },
+          agentId: ctx.agentId, traceId: ctx.traceId,
+        }, { maxTris: args.maxTriangles ?? 50000, dryRun: ctx.dryRun });
+        if (ctx.dryRun) return { ...minted, report: { views: field.views } };
+        const probe = probeMesh(geom.buffers.positions, geom.buffers.indices);
+        // Самопроверка обязательна: оболочка по силуэтам — самый частый путь
+        // получить модель с дырами. Сразу говорим числами, а не «наверное,
+        // получилось».
+        const check = meshDefects(geom.buffers);
+        return {
+          mesh: minted,
+          checks: {
+            open: check.open,
+            nonManifold: check.nonManifold,
+            watertight: check.open === 0 && check.nonManifold === 0,
+            verdict: check.open === 0 && check.nonManifold === 0
+              ? 'оболочка закрыта — можно красить и печатать'
+              : `остались дефекты: открытых рёбер ${check.open}. Попробуй resolution выше, threshold больше или clean: true`,
+          },
+          report: {
+            views: field.views,
+            resolution: field.resolution,
+            triCount: minted.triCount,
+            stress: surface.stress,
+            cleaned: cleaned.report,
+            volume: Number(probe.volume.toFixed(4)),
+            // Честная оговорка: оболочка — это пересечение силуэтов, впадины
+            // и детали внутри силуэта в неё не попадают.
+            note: 'Это оболочка по силуэтам: объём верный, впадины внутри силуэта не видны. Больше ракурсов — точнее форма.',
+          },
+          triCount: minted.triCount,
+          vertexCount: minted.vertexCount,
+        };
+      }),
+
+      imageInspect: wrapTool('build.imageInspect', (args) => {
+        const img = readImage(args.image ?? args.base64, { threshold: args.threshold });
+        return inspectImage(img, { threshold: args.threshold, background: args.background });
+      }),
+
+      imageViews: wrapTool('build.imageViews', (args) => {
+        const img = readImage(args.image ?? args.base64, { threshold: args.threshold });
+        const found = findViewSheet(img, { rows: args.rows ?? 0, cols: args.cols ?? 0 });
+        if (!found.found) {
+          return {
+            found: false,
+            width: found.width,
+            height: found.height,
+            hint: 'Сетки ракурсов не видно: либо это один кадр (тогда передай его в build.photo как есть), '
+              + 'либо ячейки не делятся ровно — укажи rows/cols вручную.',
+          };
+        }
+        return {
+          found: true,
+          width: found.width,
+          height: found.height,
+          rows: found.best.rows,
+          cols: found.best.cols,
+          cellWidth: found.best.cellWidth,
+          cellHeight: found.best.cellHeight,
+          meanCoverage: found.best.meanCoverage,
+          candidates: found.candidates,
+        };
+      }),
+
+      imageGrid: wrapTool('build.imageGrid', (args) => {
+        const img = readImage(args.image ?? args.base64, { threshold: args.threshold });
+        let rows = args.rows, cols = args.cols;
+        if (!rows || !cols) {
+          // Если сетку не задали — ищем её сами, а не режем угадывая.
+          const found = findViewSheet(img);
+          if (found.found) { rows = found.best.rows; cols = found.best.cols; }
+          else { rows = 1; cols = 1; }
+        }
+        const tiles = gridTiles(img, { rows, cols });
+        const out = tiles.map((tile) => {
+          const rgb = new Uint8Array(tile.width * tile.height * 3);
+          for (let i = 0; i < tile.pixels.length; i++) {
+            const p = tile.pixels[i];
+            rgb[i * 3] = p & 255; rgb[i * 3 + 1] = (p >> 8) & 255; rgb[i * 3 + 2] = (p >> 16) & 255;
+          }
+          return {
+            index: tile.index, row: tile.row, col: tile.col,
+            width: tile.width, height: tile.height,
+            coverage: tile.coverage, bounds: tile.bounds,
+            base64: toBase64(encodePng(tile.width, tile.height, rgb)),
+          };
+        });
+        return {
+          rows, cols, count: out.length, tiles: out,
+          // Подсказка, какой ракурс куда: ИИ знает свою картинку, но порядок
+          // «слева направо, сверху вниз» экономит ему один шаг.
+          order: 'слева направо, сверху вниз',
+          hint: 'Каждую плитку можно отдать в build.photo: { images: [{ image: tiles[i].base64, view: "front" }, ...] }.',
+        };
+      }),
+
+      // ─────────────── Развёртка, покраска, описание ───────────────
+
+      unwrap: wrapTool('build.unwrap', (args, ctx) => editMesh(args, 'build.unwrap', ctx, (m) => {
+        const uv = planarUnwrap(m.positions, m.indices, { mode: args.mode || 'cylindrical', tile: args.tile ?? 1 });
+        return {
+          positions: m.positions,
+          indices: m.indices,
+          uvs: uv.uvs,
+          report: { mode: uv.mode, degenerate: uv.degenerate, vertices: m.positions.length / 3, note: uv.note },
+        };
+      }, { keepUv: true })),
+
+      paint: wrapTool('build.paint', (args, ctx) => {
+        assertMeshHandle(args.mesh, 'build.paint');
+        const entry = vault.readSealedMesh(args.mesh, 'build.paint');
+        const painted = paintTexture(entry.buffers.positions, entry.buffers.indices, {
+          mode: args.mode || 'solid',
+          color: args.color || '#8fb8d8',
+          color2: args.color2 || null,
+          size: args.size ?? 256,
+          seed: args.seed ?? seed,
+          pattern: args.pattern || 'rough',
+        });
+        if (ctx.dryRun) return { dryRun: true, width: painted.width, height: painted.height, report: painted.report };
+        return mint.mintTexture({
+          width: painted.width,
+          height: painted.height,
+          pixels: painted.pixels,
+          provenance: {
+            tool: 'build.paint', args: summarizeArgs(args), agentId: ctx.agentId, traceId: ctx.traceId, tick: clock.tick,
+          },
+        });
+      }),
+
+      describe: wrapTool('build.describe', (args) => {
+        let positions, indices, source;
+        if (args.mesh) {
+          const entry = vault.readSealedMesh(args.mesh, 'build.describe');
+          positions = entry.buffers.positions;
+          indices = entry.buffers.indices;
+          source = `mesh:${entry.id}`;
+        } else {
+          const text = args.json ?? args.text ?? args.model;
+          if (text == null) {
+            throw new RatCoreError('RC-309', 'build.describe: нечего описывать',
+              'Передай mesh: <хэндл> или json: {vertices, faces}.');
+          }
+          const parsed = parseModelText(text, { weld: args.weld !== false, center: false });
+          const geom = buildIndexedGeometry({ positions: Array.from(parsed.positions), indices: Array.from(parsed.indices), orient: args.orient !== false });
+          positions = geom.buffers.positions;
+          indices = geom.buffers.indices;
+          source = 'json';
+        }
+        const probe = probeMesh(positions, indices);
+        // watertight считаем по дефектам: probe этого не знает, а обещать
+        // «закрыто» на дырявой модели нельзя.
+        const defects = meshDefects({ positions, indices });
+        const described = describeShape(probe, {
+          islands: probe.islands,
+          watertight: defects.open === 0 && defects.nonManifold === 0,
+        });
+        return {
+          source,
+          ...described,
+          numbers: {
+            triangles: indices.length / 3,
+            vertices: positions.length / 3,
+            volume: Number(probe.volume.toFixed(4)),
+            area: Number(probe.surfaceArea.toFixed(4)),
+            islands: probe.islands,
+            watertight: defects.open === 0 && defects.nonManifold === 0,
+          },
+          hint: defects.open === 0 && defects.nonManifold === 0
+            ? 'Форма закрыта: можно печатать, красить и ставить в сцену.'
+            : 'Есть открытые края: это видно на просвет. Проверь build.inspect({ mesh }) и закрой дыры.',
+        };
+      }),
+
+      // ─────────────── Проверка рецепта ДО исполнения ───────────────
+      //
+      // Главное по просьбе «пусть движок смотрит, что пишет ИИ, и сразу
+      // показывает ошибку». Рецепт разбирается статически: адрес ошибки —
+      // шаг, поле; плюс готовый исправленный вариант, чтобы не переписывать
+      // всё заново, а применить точечную правку.
+      lint: wrapTool('build.lint', (args) => {
+        const recipe = args.recipe ?? args.ops ?? args;
+        const report = lintRecipe(recipe, { strict: Boolean(args.strict) });
+        return {
+          ...report,
+          // Человеческая сводка: одна строка, которую можно показать сразу.
+          summary: report.verdict,
+        };
+      }),
+
+      // Проверить И починить: возвращает рецепт, который можно сразу кормить
+      // в build.fromRecipe, и список правок.
+      repair: wrapTool('build.repair', (args) => {
+        const recipe = args.recipe ?? args.ops ?? args;
+        const result = repairRecipe(recipe);
+        const remaining = result.issues.filter((it) => it.severity === 'error');
+        return {
+          // ok здесь — «рецепт можно исполнять». Если остались ошибки, которые
+          // нельзя исправить автоматически, отдаём их списком, а не молчим.
+          ok: remaining.length === 0,
+          ops: result.ops,
+          fixed: result.fixed,
+          applied: result.applied,
+          warnings: result.warnings,
+          remaining,
+          summary: remaining.length
+            ? `исправлено ${result.applied.length}, осталось ${remaining.length}: ${remaining.map((i) => i.message).join('; ')}`
+            : (result.applied.length
+              ? `исправлено ${result.applied.length}: ${result.applied.map((a) => `шаг ${a.step} ${a.field}: ${JSON.stringify(a.from)} → ${JSON.stringify(a.to)}`).join(', ')}`
+              : 'правок не потребовалось'),
+        };
+      }),
+
       lathe: wrapTool('build.lathe', (args, ctx) => {
         const geom = buildLatheGeometry(args);
         return mintValidatedMesh(geom, { tool: 'build.lathe', recipe: { op: 'build.lathe', args }, agentId: ctx.agentId, traceId: ctx.traceId }, { dryRun: ctx.dryRun });
@@ -617,6 +1343,116 @@ export function createRatCoreEngine(config = {}) {
         if (!edge) throw new RatCoreError('RC-301', `Не найдены узлы ${args.from} или ${args.to}`, 'Сначала создай узлы через tools.build.addNode.');
         return edge;
       }),
+    },
+
+    // ─────────────── Честная работа: журнал, самопроверка, справка ───────────────
+    //
+    // Просьба звучала так: «пусть сети работают честно, а не быстро».
+    // Технически это значит: у работы должен быть журнал, а у слова «готово» —
+    // проверка. Ниже четыре инструмента: начать, отметить шаг, найти справку,
+    // закрыть с проверкой.
+    work: {
+      start: wrapTool('work.start', (args) => workLedger.start({
+        goal: args.goal ?? args.task ?? '',
+        taskType: args.taskType || null,
+        agentId: args.agentId,
+        photoRefs: args.photoRefs ?? (Array.isArray(args.images) ? args.images.length : 0),
+      })),
+
+      // Отметка шага. Можно звать вручную, можно не звать: если в args есть
+      // workId, движок сам запишет шаг после вызова инструмента (см. ниже).
+      step: wrapTool('work.step', (args) => {
+        const step = workLedger.log({
+          id: args.id ?? args.workId,
+          tool: args.tool || 'manual',
+          ok: args.ok !== false,
+          errorCode: args.errorCode || null,
+          note: args.note || '',
+          result: args.result || null,
+        });
+        if (!step) {
+          throw new RatCoreError('RC-309', 'work.step: неизвестная работа',
+            'Сначала вызови work.start({ goal }) — он вернёт id, его и передавай.');
+        }
+        return step;
+      }),
+
+      // Справка: «как вообще выглядит/собирается вот это».
+      help: wrapTool('work.help', (args) => workLedger.help({
+        id: args.id ?? args.workId,
+        topic: args.topic || '',
+        question: args.question || '',
+      })),
+
+      // Поиск: нужен ли он и с чем идти. Сам движок в интернет не ходит —
+      // он не должен зависеть от сети. Он говорит, ЧТО искать и как это
+      // применить, а найденное возвращается сюда же для журнала.
+      research: wrapTool('research.find', (args) => {
+        const topic = String(args.topic ?? args.query ?? '').trim();
+        if (!topic) {
+          throw new RatCoreError('RC-309', 'research.find: не указано, что искать',
+            'Передай topic: «как выглядит кресло-кровать» или query: "wooden chair proportions".');
+        }
+        const needed = args.needed ?? shouldResearch(topic);
+        const builtIn = answerHelp(topic);
+        const found = args.found !== undefined ? Boolean(args.found) : builtIn.found;
+        const item = workLedger.research({
+          id: args.id ?? args.workId,
+          topic,
+          reason: args.reason || '',
+          found,
+          source: args.source || (builtIn.found ? 'движок: подсказки' : null),
+        });
+        return {
+          topic,
+          needed,
+          found,
+          known: item ? item.found : false,
+          text: builtIn.found ? builtIn.text : null,
+          // Если не нашли — сеть обязана сказать это вслух, а не выдумать.
+          mustTellUser: !found,
+          hint: found
+            ? 'Используй найденное как опору для формы, затем build.* и проверка.'
+            : 'Не нашлось: либо уточни запрос (topic), либо честно скажи «не знаю, как это выглядит» и попроси фото. Выдумывать форму нельзя.',
+          log: item,
+        };
+      }),
+
+      // Правила честной работы — коротким списком, без воды.
+      rules: wrapTool('work.rules', () => ({
+        rules: [
+          'Один вызов — не работа. Минимум: черновик → проверка → правка → снимок.',
+          'Слово «готово» разрешено только после build.inspect без открытых рёбер и build.snapshot, который ты видел.',
+          'Не знаешь, как выглядит предмет — найди справку (research.find) или попроси фото. Выдумывать нельзя.',
+          'Ошибку не переписывай целиком: прочитай code и autoFixHint, примени точечную правку (build.repair).',
+          'Задача про фото — начни с build.imageInspect и build.photo, а не с примитивов.',
+          'Если не вышло — так и скажи. Честное «не смог» лучше красивого «готово».',
+        ],
+        start: 'work.start({ goal }) → шаги → work.finish({ id })',
+      })),
+
+      finish: wrapTool('work.finish', (args) => {
+        const report = workLedger.finish({
+          id: args.id ?? args.workId,
+          claimedDone: args.claimedDone !== false,
+          note: args.note || '',
+        });
+        if (!report) {
+          throw new RatCoreError('RC-309', 'work.finish: неизвестная работа',
+            'Передай id из work.start. Журнал живёт в памяти движка, id из другой сессии не подойдёт.');
+        }
+        return report;
+      }),
+
+      audit: wrapTool('work.audit', (args) => {
+        const session = workLedger.get(args.id ?? args.workId);
+        if (!session) {
+          throw new RatCoreError('RC-309', 'work.audit: неизвестная работа', 'Передай id из work.start.');
+        }
+        return auditSession(session);
+      }),
+
+      guessType: wrapTool('work.guessType', (args) => ({ taskType: guessTaskType(args.goal ?? args.task ?? '') })),
     },
 
     move: {

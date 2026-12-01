@@ -1,7 +1,7 @@
 /*!
  * RatCore v1.0.0 — браузерный бандл (ratcore.bundle.js)
  * ------------------------------------------------------------
- * АВТОМАТИЧЕСКИ СОБРАН из 53 ES-модулей папки ratcore/
+ * АВТОМАТИЧЕСКИ СОБРАН из 63 ES-модулей папки ratcore/
  * инструментом ratcore/tools/build-browser-bundle.mjs.
  * Руками не редактировать: правьте исходники в ratcore/src/* и
  * пересоберите: node ratcore/tools/build-browser-bundle.mjs
@@ -149,6 +149,824 @@ const RATCORE_VERSION = '1.0.0';
     exports["RatStudioController"] = __import("src/packs/studio.js")["RatStudioController"];
     exports["runAutoBalance"] = __import("src/packs/studio.js")["runAutoBalance"];
     exports["findBalanceExploits"] = __import("src/packs/studio.js")["findBalanceExploits"];
+  });
+
+  __define("src/assets/image-decode.js", function (exports, __import) {
+    var { RatCoreError } = __import("src/core/seal.js");
+/* Декодер изображений без внешних зависимостей.
+
+   Зачем свой: движок обязан работать офлайн и без сторонних библиотек, а
+   путь «сделай модель по фото» начинается с чтения картинки. Node-модуль
+   `zlib` в браузерном бандле недоступен, поэтому inflate (zlib/deflate)
+   написан здесь целиком — с динамическими кодами Хаффмана, как в
+   спецификации RFC 1950/1951. Своим же кодом разбираются фильтры PNG
+   (None/Sub/Up/Average/Paeth) и JPEG (базовый последовательный, 8 бит,
+   YCbCr и градации серого).
+
+   Наружу отдаётся только то, что нужно для работы: размеры и пиксели в
+   виде 0xAABBGGRR (как в остальном движке, см. raster.js). */
+
+
+
+// ───────────────────────────── inflate ─────────────────────────────
+
+const LEN_BASE = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31,
+  35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258];
+const LEN_EXTRA = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2,
+  3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0];
+const DIST_BASE = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193,
+  257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289,
+  16385, 24577];
+const DIST_EXTRA = [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6,
+  7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13];
+const CLEN_ORDER = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
+
+/** Канонический код Хаффмана → таблица «сколько бит → какой символ». */
+function buildHuffman(lengths) {
+  const maxBits = 15;
+  const counts = new Uint16Array(maxBits + 1);
+  for (const len of lengths) if (len > 0) counts[len]++;
+  if (counts[0] === lengths.length) return { counts, symbols: new Uint16Array(0), maxBits: 0 };
+  const offsets = new Uint16Array(maxBits + 1);
+  for (let i = 1; i < maxBits; i++) offsets[i + 1] = offsets[i] + counts[i];
+  const symbols = new Uint16Array(lengths.length);
+  for (let s = 0; s < lengths.length; s++) {
+    const len = lengths[s];
+    if (len > 0) symbols[offsets[len]++] = s;
+  }
+  let maxUsed = 0;
+  for (let i = maxBits; i > 0; i--) if (counts[i]) { maxUsed = i; break; }
+  return { counts, symbols, maxBits: maxUsed };
+}
+
+/** Распаковка потока deflate. Возвращает Uint8Array. */
+function inflateRaw(data) {
+  const input = data instanceof Uint8Array ? data : new Uint8Array(data);
+  let pos = 0;
+  let bitBuf = 0;
+  let bitCnt = 0;
+  const out = [];
+  const bits = (n) => {
+    while (bitCnt < n) {
+      if (pos >= input.length) throw new RatCoreError('RC-201', 'Данные сжатия оборвались', 'Картинка повреждена: поток deflate закончился посреди блока.');
+      bitBuf |= input[pos++] << bitCnt;
+      bitCnt += 8;
+    }
+    const v = bitBuf & ((1 << n) - 1);
+    bitBuf >>>= n;
+    bitCnt -= n;
+    return v;
+  };
+  const decode = (huff) => {
+    if (huff.maxBits === 0) return -1;
+    let code = 0, first = 0, index = 0;
+    for (let len = 1; len <= huff.maxBits; len++) {
+      code |= bits(1);
+      const count = huff.counts[len];
+      if (code - first < count) return huff.symbols[index + (code - first)];
+      index += count;
+      first = (first + count) << 1;
+      code <<= 1;
+    }
+    throw new RatCoreError('RC-201', 'Битый код Хаффмана', 'Картинка повреждена: код не соответствует ни одному символу.');
+  };
+
+  let last = 0;
+  while (!last) {
+    last = bits(1);
+    const type = bits(2);
+    if (type === 0) {
+      // Stored: выравниваемся на байт и копируем как есть.
+      bitBuf = 0; bitCnt = 0;
+      if (pos + 4 > input.length) throw new RatCoreError('RC-201', 'Обрыв в блоке без сжатия', 'Картинка повреждена.');
+      const len = input[pos] | (input[pos + 1] << 8);
+      pos += 4;
+      for (let i = 0; i < len; i++) out.push(input[pos++]);
+      continue;
+    }
+    let litLen, dist;
+    if (type === 1) {
+      litLen = buildHuffman(new Uint8Array(288).map((_, i) => (i < 144 ? 8 : i < 256 ? 9 : i < 280 ? 7 : 8)));
+      dist = buildHuffman(new Uint8Array(30).fill(5));
+    } else if (type === 2) {
+      const hlit = bits(5) + 257;
+      const hdist = bits(5) + 1;
+      const hclen = bits(4) + 4;
+      const clen = new Uint8Array(19);
+      for (let i = 0; i < hclen; i++) clen[CLEN_ORDER[i]] = bits(3);
+      const clHuff = buildHuffman(clen);
+      const lens = new Uint8Array(hlit + hdist);
+      let i = 0;
+      while (i < lens.length) {
+        const sym = decode(clHuff);
+        if (sym < 16) { lens[i++] = sym; continue; }
+        let repeat = 0, value = 0;
+        if (sym === 16) {
+          if (i === 0) throw new RatCoreError('RC-201', 'Повтор без предыдущей длины', 'Картинка повреждена.');
+          value = lens[i - 1];
+          repeat = 3 + bits(2);
+        } else if (sym === 17) { value = 0; repeat = 3 + bits(3); }
+        else { value = 0; repeat = 11 + bits(7); }
+        for (let r = 0; r < repeat && i < lens.length; r++) lens[i++] = value;
+      }
+      litLen = buildHuffman(lens.subarray(0, hlit));
+      dist = buildHuffman(lens.subarray(hlit));
+    } else {
+      throw new RatCoreError('RC-201', 'Неизвестный тип блока deflate', `Тип ${type}: картинка повреждена или это не deflate.`);
+    }
+
+    for (;;) {
+      const sym = decode(litLen);
+      if (sym < 0) break;
+      if (sym < 256) { out.push(sym); continue; }
+      if (sym === 256) break;
+      const li = sym - 257;
+      if (li >= LEN_BASE.length) throw new RatCoreError('RC-201', 'Недопустимая длина копии', 'Картинка повреждена.');
+      const length = LEN_BASE[li] + bits(LEN_EXTRA[li]);
+      const di = decode(dist);
+      if (di < 0 || di >= DIST_BASE.length) throw new RatCoreError('RC-201', 'Недопустимое расстояние копии', 'Картинка повреждена.');
+      const distance = DIST_BASE[di] + bits(DIST_EXTRA[di]);
+      const start = out.length - distance;
+      if (start < 0) throw new RatCoreError('RC-201', 'Копия ссылается до начала данных', 'Картинка повреждена.');
+      for (let k = 0; k < length; k++) out.push(out[start + k]);
+    }
+  }
+  return Uint8Array.from(out);
+}
+
+/** Распаковка zlib-обёртки (заголовок 2 байта + deflate + adler32). */
+function inflateZlib(data) {
+  const src = data instanceof Uint8Array ? data : new Uint8Array(data);
+  if (src.length < 6) throw new RatCoreError('RC-201', 'Слишком короткие данные zlib', 'Картинка повреждена.');
+  const cmf = src[0], flg = src[1];
+  if ((cmf & 0x0f) !== 8) throw new RatCoreError('RC-201', 'Это не zlib-поток', 'Ожидался deflate с заголовком zlib.');
+  if ((cmf * 256 + flg) % 31 !== 0) throw new RatCoreError('RC-201', 'Заголовок zlib не сходится по контрольной сумме', 'Картинка повреждена.');
+  const raw = inflateRaw(src.subarray(2, src.length - 4));
+  return raw;
+}
+
+// ───────────────────────────── PNG ─────────────────────────────
+
+function paeth(a, b, c) {
+  const p = a + b - c;
+  const pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
+  if (pa <= pb && pa <= pc) return a;
+  if (pb <= pc) return b;
+  return c;
+}
+
+/** Декодирует PNG. Возвращает { width, height, pixels: Uint32Array(0xAABBGGRR) }. */
+function decodePng(bytes) {
+  const d = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  const sig = [137, 80, 78, 71, 13, 10, 26, 10];
+  for (let i = 0; i < 8; i++) {
+    if (d[i] !== sig[i]) throw new RatCoreError('RC-201', 'Это не PNG', 'Сигнатура файла не совпала: проверь формат (PNG/JPEG).');
+  }
+  let at = 8;
+  let width = 0, height = 0, depth = 8, colorType = 6, interlace = 0;
+  let palette = null;
+  const idat = [];
+  let sawIend = false;
+  while (at + 8 <= d.length) {
+    const len = (d[at] << 24 | d[at + 1] << 16 | d[at + 2] << 8 | d[at + 3]) >>> 0;
+    const type = String.fromCharCode(d[at + 4], d[at + 5], d[at + 6], d[at + 7]);
+    const body = d.subarray(at + 8, at + 8 + len);
+    at += 12 + len;
+    if (type === 'IHDR') {
+      width = (body[0] << 24 | body[1] << 16 | body[2] << 8 | body[3]) >>> 0;
+      height = (body[4] << 24 | body[5] << 16 | body[6] << 8 | body[7]) >>> 0;
+      depth = body[8];
+      colorType = body[9];
+      interlace = body[12];
+    } else if (type === 'PLTE') {
+      palette = body;
+    } else if (type === 'IDAT') {
+      idat.push(body);
+    } else if (type === 'IEND') {
+      sawIend = true;
+      break;
+    }
+  }
+  if (!width || !height) throw new RatCoreError('RC-201', 'В PNG нет заголовка IHDR', 'Файл повреждён.');
+  if (!sawIend && !idat.length) throw new RatCoreError('RC-201', 'В PNG нет данных изображения', 'Файл повреждён.');
+  if (depth !== 8) {
+    throw new RatCoreError('RC-202', `PNG с глубиной ${depth} бит не поддерживается`, 'Пересохрани картинку в 8 бит на канал (это делает любой редактор).');
+  }
+  if (interlace !== 0) {
+    throw new RatCoreError('RC-202', 'Чересстрочный PNG (Adam7) не поддерживается', 'Пересохрани картинку без чересстрочности.');
+  }
+  const channels = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[colorType];
+  if (!channels) throw new RatCoreError('RC-202', `Тип цвета PNG ${colorType} не поддерживается`, 'Нужен PNG в градациях серого, RGB или RGBA.');
+  if (colorType === 3 && !palette) throw new RatCoreError('RC-201', 'Индексный PNG без палитры', 'Файл повреждён.');
+
+  const merged = new Uint8Array(idat.reduce((s, b) => s + b.length, 0));
+  let off = 0;
+  for (const part of idat) { merged.set(part, off); off += part.length; }
+  const raw = inflateZlib(merged);
+
+  const stride = width * channels;
+  const pixels = new Uint32Array(width * height);
+  if (raw.length < (stride + 1) * height) {
+    throw new RatCoreError('RC-201', 'Распакованных данных меньше, чем нужно', `Ожидалось ${(stride + 1) * height} байт, получено ${raw.length}.`);
+  }
+  const px = new Uint8Array(stride * height);
+  for (let y = 0; y < height; y++) {
+    const filter = raw[y * (stride + 1)];
+    const rowIn = y * (stride + 1) + 1;
+    const rowOut = y * stride;
+    const prevOut = (y - 1) * stride;
+    for (let x = 0; x < stride; x++) {
+      const cur = raw[rowIn + x];
+      const a = x >= channels ? px[rowOut + x - channels] : 0;
+      const b = y > 0 ? px[prevOut + x] : 0;
+      const c = x >= channels && y > 0 ? px[prevOut + x - channels] : 0;
+      let value;
+      switch (filter) {
+        case 0: value = cur; break;
+        case 1: value = cur + a; break;
+        case 2: value = cur + b; break;
+        case 3: value = cur + ((a + b) >> 1); break;
+        case 4: value = cur + paeth(a, b, c); break;
+        default: throw new RatCoreError('RC-201', `Неизвестный фильтр PNG ${filter}`, 'Файл повреждён.');
+      }
+      px[rowOut + x] = value & 0xff;
+    }
+  }
+  for (let i = 0; i < width * height; i++) {
+    let r, g, b, a = 255;
+    const base = i * channels;
+    if (colorType === 0) { r = g = b = px[base]; }
+    else if (colorType === 4) { r = g = b = px[base]; a = px[base + 1]; }
+    else if (colorType === 2) { r = px[base]; g = px[base + 1]; b = px[base + 2]; }
+    else if (colorType === 6) { r = px[base]; g = px[base + 1]; b = px[base + 2]; a = px[base + 3]; }
+    else {
+      const p = px[base] * 3;
+      r = palette[p]; g = palette[p + 1]; b = palette[p + 2];
+    }
+    pixels[i] = ((a << 24) | (b << 16) | (g << 8) | r) >>> 0;
+  }
+  return { width, height, pixels };
+}
+
+// ───────────────────────────── JPEG ─────────────────────────────
+
+const ZIGZAG = new Uint8Array([
+  0, 1, 8, 16, 9, 2, 3, 10, 17, 24, 32, 25, 18, 11, 4, 5,
+  12, 19, 26, 33, 40, 48, 41, 34, 27, 20, 13, 6, 7, 14, 21, 28,
+  35, 42, 49, 56, 57, 50, 43, 36, 29, 22, 15, 23, 30, 37, 44, 51,
+  58, 59, 52, 45, 38, 31, 39, 46, 53, 60, 61, 54, 47, 55, 62, 63,
+]);
+
+/** Декодирует базовый JPEG (8 бит, без прогрессивной развёртки). */
+function decodeJpeg(bytes) {
+  const d = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  if (d[0] !== 0xff || d[1] !== 0xd8) throw new RatCoreError('RC-201', 'Это не JPEG', 'Нет метки SOI.');
+  let at = 2;
+  let qt = [];
+  const huffDC = [], huffAC = [];
+  let frame = null;
+  let restartInterval = 0;
+  let scanData = null;
+  let adobe = false;
+
+  while (at + 4 <= d.length) {
+    if (d[at] !== 0xff) { at++; continue; }
+    const marker = d[at + 1];
+    at += 2;
+    if (marker === 0xd8 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue;
+    if (marker === 0xd9) break;
+    const len = (d[at] << 8) | d[at + 1];
+    const seg = d.subarray(at + 2, at + len);
+    at += len;
+
+    if (marker === 0xdb) {
+      let p = 0;
+      while (p < seg.length) {
+        const info = seg[p++];
+        const prec = info >> 4, id = info & 15;
+        if (prec !== 0) throw new RatCoreError('RC-202', 'JPEG с 16-битными коэффициентами не поддерживается', 'Пересохрани картинку в обычном 8-битном JPEG.');
+        const table = new Uint16Array(64);
+        for (let i = 0; i < 64; i++) table[ZIGZAG[i]] = seg[p++];
+        qt[id] = table;
+      }
+    } else if (marker === 0xc4) {
+      let p = 0;
+      while (p < seg.length) {
+        const info = seg[p++];
+        const cls = info >> 4, id = info & 15;
+        const counts = new Uint8Array(17);
+        let total = 0;
+        for (let i = 1; i <= 16; i++) { counts[i] = seg[p++]; total += counts[i]; }
+        const values = new Uint8Array(total);
+        for (let i = 0; i < total; i++) values[i] = seg[p++];
+        // Канонические коды: firstCode[l] — первый код длины l, offset[l] —
+        // индекс в values, с которого начинаются коды этой длины. Без этих
+        // двух массивов расшифровка неверна, и картинка выходит серой: коды
+        // листаются по битам, а соответствие «код → значение» теряется.
+        const firstCode = new Int32Array(17);
+        const offset = new Int32Array(17);
+        let code = 0, k = 0;
+        for (let l = 1; l <= 16; l++) {
+          firstCode[l] = code;
+          offset[l] = k;
+          for (let c = 0; c < counts[l]; c++) k++;
+          code += counts[l];
+          code <<= 1;
+        }
+        const table = { counts, values, firstCode, offset };
+        if (cls === 0) huffDC[id] = table; else huffAC[id] = table;
+      }
+    } else if (marker === 0xdd) {
+      restartInterval = (seg[0] << 8) | seg[1];
+    } else if (marker === 0xee) {
+      if (String.fromCharCode(seg[0], seg[1], seg[2], seg[3], seg[4]) === 'Adobe') adobe = true;
+    } else if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+      const precision = seg[0];
+      const height = (seg[1] << 8) | seg[2];
+      const width = (seg[3] << 8) | seg[4];
+      const nComp = seg[5];
+      if (precision !== 8) throw new RatCoreError('RC-202', 'JPEG с точностью не 8 бит не поддерживается', 'Пересохрани картинку.');
+      const comps = [];
+      let p = 6;
+      for (let i = 0; i < nComp; i++) {
+        comps.push({ id: seg[p], h: seg[p + 1] >> 4, v: seg[p + 1] & 15, tq: seg[p + 2] });
+        p += 3;
+      }
+      frame = { width, height, comps, progressive: marker === 0xc2 || marker === 0xc6 || marker === 0xca || marker === 0xce };
+    } else if (marker === 0xda) {
+      if (!frame) throw new RatCoreError('RC-201', 'JPEG: скан до заголовка кадра', 'Файл повреждён.');
+      if (frame.progressive) {
+        throw new RatCoreError('RC-202', 'Прогрессивный JPEG не поддерживается', 'Пересохрани картинку в обычном (baseline) JPEG или в PNG — так надёжнее.');
+      }
+      const nScan = seg[0];
+      const scanComps = [];
+      let p = 1;
+      for (let i = 0; i < nScan; i++) {
+        const sc = { id: seg[p], td: seg[p + 1] >> 4, ta: seg[p + 1] & 15 };
+        scanComps.push(sc);
+        // Номера таблиц живут в скане, а нужны при разборе блоков: раньше они
+        // оставались в scanComps, и код молча брал таблицу №0 для всех
+        // компонентов — цветные каналы разбирались чужими кодами.
+        const comp = frame.comps.find((c) => c.id === sc.id);
+        if (comp) { comp.td = sc.td; comp.ta = sc.ta; }
+        p += 2;
+      }
+      // Данные скана — до следующей метки, кроме стаффинга FF00 и RSTn.
+      const chunks = [];
+      let q = at;
+      while (q + 1 < d.length) {
+        if (d[q] === 0xff) {
+          const m = d[q + 1];
+          if (m === 0x00) { chunks.push(0xff); q += 2; continue; }
+          if (m >= 0xd0 && m <= 0xd7) { q += 2; continue; }
+          break;
+        }
+        chunks.push(d[q]);
+        q++;
+      }
+      scanData = Uint8Array.from(chunks);
+      at = q;
+      break;
+    }
+  }
+  if (!frame || !scanData) throw new RatCoreError('RC-201', 'JPEG без данных изображения', 'Файл повреждён или это не JPEG.');
+  const { width, height, comps } = frame;
+  if (width <= 0 || height <= 0) throw new RatCoreError('RC-201', 'JPEG нулевого размера', 'Файл повреждён.');
+
+  const hMax = Math.max(...comps.map((c) => c.h));
+  const vMax = Math.max(...comps.map((c) => c.v));
+  for (const c of comps) {
+    c.blocksW = Math.ceil(Math.ceil((width * c.h) / hMax) / 8);
+    c.blocksH = Math.ceil(Math.ceil((height * c.v) / vMax) / 8);
+    c.plane = new Float32Array(c.blocksW * 8 * c.blocksH * 8);
+    c.pred = 0;
+  }
+
+  let bitPos = 0;
+  const readBit = () => {
+    const byte = scanData[bitPos >> 3];
+    if (byte === undefined) return 0;
+    const bit = (byte >> (7 - (bitPos & 7))) & 1;
+    bitPos++;
+    return bit;
+  };
+  const receive = (n) => {
+    let v = 0;
+    for (let i = 0; i < n; i++) v = (v << 1) | readBit();
+    return v;
+  };
+  const extend = (v, n) => (v < (1 << (n - 1)) ? v - (1 << n) + 1 : v);
+  const decodeHuff = (table) => {
+    let code = 0;
+    for (let l = 1; l <= 16; l++) {
+      code = (code << 1) | readBit();
+      const count = table.counts[l];
+      if (count) {
+        const shift = code - table.firstCode[l];
+        if (shift >= 0 && shift < count) return table.values[table.offset[l] + shift];
+      }
+    }
+    return 0;
+  };
+
+  const idctPut = (plane, block, bw, bx, by, quant, stride) => {
+    // Обратное ДКП по строкам-столбцам (простая и точная форма).
+    const out = new Float32Array(64);
+    for (let y = 0; y < 8; y++) {
+      for (let x = 0; x < 8; x++) {
+        let sum = 0;
+        for (let v = 0; v < 8; v++) {
+          for (let u = 0; u < 8; u++) {
+            const cu = u === 0 ? Math.SQRT1_2 : 1;
+            const cv = v === 0 ? Math.SQRT1_2 : 1;
+            sum += cu * cv * block[v * 8 + u] *
+              Math.cos(((2 * x + 1) * u * Math.PI) / 16) *
+              Math.cos(((2 * y + 1) * v * Math.PI) / 16);
+          }
+        }
+        out[y * 8 + x] = sum / 4;
+      }
+    }
+    void quant;
+    for (let y = 0; y < 8; y++) {
+      for (let x = 0; x < 8; x++) {
+        const px = bx * 8 + x, py = by * 8 + y;
+        if (px >= bw * 8) continue;
+        plane[py * stride + px] = out[y * 8 + x] + 128;
+      }
+    }
+  };
+
+  const mcu = [];
+  for (const c of comps) mcu.push(c);
+  const totalBlocksX = Math.ceil(width / (8 * hMax));
+  const totalBlocksY = Math.ceil(height / (8 * vMax));
+
+  for (let my = 0; my < totalBlocksY; my++) {
+    for (let mx = 0; mx < totalBlocksX; mx++) {
+      for (const c of mcu) {
+        for (let by = 0; by < c.v; by++) {
+          for (let bx = 0; bx < c.h; bx++) {
+            const block = new Float32Array(64);
+            const dcTable = huffDC[c.td ?? 0];
+            const acTable = huffAC[c.ta ?? 0];
+            if (!dcTable || !acTable) throw new RatCoreError('RC-201', 'JPEG без таблиц Хаффмана', 'Файл повреждён: таблицы идут до скана.');
+            const t = decodeHuff(dcTable);
+            c.pred += extend(receive(t), t);
+            const q0 = qt[c.tq ?? 0];
+            block[0] = c.pred * (q0 ? q0[0] : 1);
+            let k = 1;
+            while (k < 64) {
+              const rs = decodeHuff(acTable);
+              const run = rs >> 4, size = rs & 15;
+              if (size === 0) {
+                if (run === 15) { k += 16; continue; }
+                break;
+              }
+              k += run;
+              if (k > 63) break;
+              const value = extend(receive(size), size);
+              block[ZIGZAG[k]] = value * (q0 ? q0[ZIGZAG[k]] : 1);
+              k++;
+            }
+            const planeStride = c.blocksW * 8;
+            idctPut(c.plane, block, c.blocksW,
+              mx * c.h + bx, my * c.v + by, null, planeStride);
+          }
+        }
+      }
+      if (restartInterval && (my * totalBlocksX + mx + 1) % restartInterval === 0) {
+        for (const c of comps) c.pred = 0;
+        bitPos = (bitPos + 7) & ~7;
+      }
+    }
+  }
+
+  // Собираем RGB. При трёх компонентах это YCbCr (или RGB, если есть метка
+  // Adobe и она говорит «без преобразования»).
+  const pixels = new Uint32Array(width * height);
+  const sample = (c, x, y) => {
+    const bw = c.blocksW * 8;
+    const sx = Math.min(bw - 1, Math.floor((x * c.h) / hMax));
+    const sy = Math.min(c.blocksH * 8 - 1, Math.floor((y * c.v) / vMax));
+    return c.plane[sy * bw + sx];
+  };
+  const toRgb = comps.length >= 3 && !adobe;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      let r, g, b;
+      if (comps.length === 1) {
+        r = g = b = sample(comps[0], x, y);
+      } else {
+        const Y = sample(comps[0], x, y);
+        const Cb = sample(comps[1], x, y) - 128;
+        const Cr = sample(comps[2], x, y) - 128;
+        if (toRgb) {
+          r = Y + 1.402 * Cr;
+          g = Y - 0.344136 * Cb - 0.714136 * Cr;
+          b = Y + 1.772 * Cb;
+        } else {
+          r = Y; g = Cb + 128; b = Cr + 128;
+        }
+      }
+      const cl = (v) => (v < 0 ? 0 : v > 255 ? 255 : Math.round(v));
+      pixels[y * width + x] = (255 << 24 | cl(b) << 16 | cl(g) << 8 | cl(r)) >>> 0;
+    }
+  }
+  return { width, height, pixels };
+}
+
+/** Определяет формат по сигнатуре и декодирует. */
+function decodeImage(bytes) {
+  const d = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  if (d.length < 8) throw new RatCoreError('RC-201', 'Файл слишком мал для картинки', 'Проверь, что это файл изображения, а не пустая строка.');
+  if (d[0] === 0x89 && d[1] === 0x50) return { ...decodePng(d), format: 'png' };
+  if (d[0] === 0xff && d[1] === 0xd8) return { ...decodeJpeg(d), format: 'jpeg' };
+  // BMP без сжатия — частый выход скриншотов.
+  if (d[0] === 0x42 && d[1] === 0x4d) return { ...decodeBmp(d), format: 'bmp' };
+  throw new RatCoreError('RC-202', 'Формат картинки не распознан',
+    'Поддерживаются PNG (8 бит, без чересстрочности), обычный JPEG и несжатый BMP. Пересохрани картинку в PNG.');
+}
+
+/** BMP без сжатия (24/32 бита). */
+function decodeBmp(d) {
+  const offset = d[10] | (d[11] << 8) | (d[12] << 16) | (d[13] << 24);
+  const width = d[18] | (d[19] << 8) | (d[20] << 16) | (d[21] << 24);
+  const rawHeight = d[22] | (d[23] << 8) | (d[24] << 16) | (d[25] << 24);
+  const bpp = d[28] | (d[29] << 8);
+  const compression = d[30] | (d[31] << 8);
+  if (compression !== 0) throw new RatCoreError('RC-202', 'BMP со сжатием не поддерживается', 'Пересохрани картинку в PNG.');
+  if (bpp !== 24 && bpp !== 32) throw new RatCoreError('RC-202', `BMP с ${bpp} битами не поддерживается`, 'Нужен BMP 24 или 32 бита.');
+  const height = Math.abs(rawHeight);
+  const bottomUp = rawHeight > 0;
+  const rowSize = Math.floor((bpp * width + 31) / 32) * 4;
+  const pixels = new Uint32Array(width * height);
+  for (let y = 0; y < height; y++) {
+    const srcRow = offset + (bottomUp ? height - 1 - y : y) * rowSize;
+    for (let x = 0; x < width; x++) {
+      const p = srcRow + x * (bpp / 8);
+      const b = d[p], g = d[p + 1], r = d[p + 2];
+      const a = bpp === 32 ? d[p + 3] : 255;
+      pixels[y * width + x] = ((a << 24) | (b << 16) | (g << 8) | r) >>> 0;
+    }
+  }
+  return { width, height, pixels };
+}
+
+/** base64 → байты (data-URL тоже понимает). */
+function base64ToBytes(text) {
+  let s = String(text || '').trim();
+  const comma = s.indexOf(',');
+  if (s.startsWith('data:') && comma >= 0) s = s.slice(comma + 1);
+  s = s.replace(/\s+/g, '');
+  if (!s.length) throw new RatCoreError('RC-309', 'Пустые данные картинки', 'Передай base64 или data-URL файла PNG/JPEG.');
+  const table = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  const lookup = new Int16Array(256).fill(-1);
+  for (let i = 0; i < table.length; i++) lookup[table.charCodeAt(i)] = i;
+  lookup['-'.charCodeAt(0)] = 62;
+  lookup['_'.charCodeAt(0)] = 63;
+  const out = [];
+  let buffer = 0, bitsCount = 0;
+  for (let i = 0; i < s.length; i++) {
+    const v = lookup[s.charCodeAt(i)];
+    if (v < 0) {
+      if (s[i] === '=') break;
+      throw new RatCoreError('RC-201', 'В base64 недопустимый символ', `Символ «${s[i]}» в позиции ${i}: данные повреждены.`);
+    }
+    buffer = (buffer << 6) | v;
+    bitsCount += 6;
+    if (bitsCount >= 8) {
+      bitsCount -= 8;
+      out.push((buffer >> bitsCount) & 0xff);
+    }
+  }
+  return Uint8Array.from(out);
+}
+    exports["inflateRaw"] = inflateRaw;
+    exports["inflateZlib"] = inflateZlib;
+    exports["decodePng"] = decodePng;
+    exports["decodeJpeg"] = decodeJpeg;
+    exports["decodeImage"] = decodeImage;
+    exports["decodeBmp"] = decodeBmp;
+    exports["base64ToBytes"] = base64ToBytes;
+  });
+
+  __define("src/assets/image-tools.js", function (exports, __import) {
+    var { RatCoreError } = __import("src/core/seal.js");
+    var { base64ToBytes, decodeImage } = __import("src/assets/image-decode.js");
+    var { silhouetteOf } = __import("src/assets/photo-sculpt.js");
+/* Инструменты для работы с картинками на уровне движка.
+
+   Зачем отдельный модуль: в задаче «сделай модель по фото» картинка — это
+   вход, а не украшение. Значит нужно уметь:
+
+   • `imageInspect` — прочитать картинку (PNG/JPEG/BMP своим декодером),
+     сказать размеры, чем занят фон и где границы объекта;
+   • `imageViews` — найти в сетке «лист ожиданий» (contact sheet), который
+     отдаёт генератор картинок: несколько ракурсов в одном файле. Модели
+     часто приходят именно так, по 2×2 или 3×1;
+   • `imageGrid` — разобрать сетку на отдельные картинки, чтобы каждую
+     можно было отдать в `build.photo` со своим ракурсом.
+
+   Всё честно: если формат или ракурс не тот — понятная ошибка с подсказкой,
+   а не «наверное, получилось». */
+
+
+
+
+
+const DEFAULTS = { threshold: 32 };
+
+/** Разбор base64/байтов в картинку с человеческой ошибкой. */
+function readImage(input, { threshold = DEFAULTS.threshold } = {}) {
+  if (input == null) {
+    throw new RatCoreError('RC-309', 'Не передана картинка',
+      'Передай image: <base64 или data:image/png;base64,...>.');
+  }
+  let bytes;
+  if (typeof input === 'string') bytes = base64ToBytes(input);
+  else if (input instanceof Uint8Array) bytes = input;
+  else if (input instanceof ArrayBuffer) bytes = new Uint8Array(input);
+  else if (input && Array.isArray(input.bytes)) bytes = Uint8Array.from(input.bytes);
+  else {
+    throw new RatCoreError('RC-201', 'Картинка должна быть base64-строкой или байтами',
+      'Передай строку base64 (можно с префиксом data:image/png;base64,).');
+  }
+  const decoded = decodeImage(bytes);
+  return { ...decoded, bytes, thresholds: threshold, silhouette: silhouetteOf(decoded, { threshold }) };
+}
+
+/** Короткая сводка по картинке: размеры, фон, границы объекта. */
+function inspectImage(image, { threshold = DEFAULTS.threshold, background = null } = {}) {
+  const sil = silhouetteOf(image, { threshold, background });
+  const { width, height } = image;
+  const px = image.pixels;
+  // Средний цвет объекта — полезен, когда надо покрасить модель «как на фото».
+  let r = 0, g = 0, b = 0, n = 0;
+  for (let i = 0; i < px.length; i++) {
+    if (!sil.mask[i]) continue;
+    const p = px[i];
+    r += p & 255; g += (p >> 8) & 255; b += (p >> 16) & 255; n++;
+  }
+  const mean = n ? { r: Math.round(r / n), g: Math.round(g / n), b: Math.round(b / n) } : null;
+  return {
+    width,
+    height,
+    format: image.format || 'unknown',
+    background: `#${(sil.background & 255).toString(16).padStart(2, '0')}${((sil.background >> 8) & 255).toString(16).padStart(2, '0')}${((sil.background >> 16) & 255).toString(16).padStart(2, '0')}`,
+    coverage: Number(sil.coverage.toFixed(4)),
+    subject: sil.empty ? null : {
+      ...sil.bounds,
+      pixelWidth: sil.pixelBounds.maxX - sil.pixelBounds.minX + 1,
+      pixelHeight: sil.pixelBounds.maxY - sil.pixelBounds.minY + 1,
+    },
+    meanColor: mean,
+    dominantIsBackground: sil.coverage > 0.8 || sil.coverage < 0.02,
+    hint: sil.coverage > 0.8
+      ? 'похоже, объект занимает почти всю картинку: возможно, фон другого цвета — задай background или threshold'
+      : sil.coverage < 0.02
+        ? 'объект почти не найден: подними threshold (сейчас ' + threshold + ') или укажи background'
+        : null,
+  };
+}
+
+/**
+ * Поиск «листа ракурсов»: одна картинка, на которой несколько видов.
+ * Возвращает найденные ячейки сетки с их долями. Ракурсы не назначаются
+ * автоматически — их назначает ИИ, потому что только он знает, где у него
+ * спереди.
+ */
+function findViewSheet(image, { rows = 0, cols = 0 } = {}) {
+  const { width, height } = image;
+  const candidates = [];
+  const auto = !rows && !cols;
+  const rowOptions = rows ? [rows] : [1, 2, 3, 4];
+  const colOptions = cols ? [cols] : [1, 2, 3, 4];
+  for (const r of rowOptions) {
+    for (const c of colOptions) {
+      if (r === 1 && c === 1) continue;
+      if (width % c !== 0 || height % r !== 0) continue;
+      const cellW = width / c;
+      const cellH = height / r;
+      if (cellW < 16 || cellH < 16) continue;
+      // Проверка: каждая ячейка должна содержать объект, и объекты не должны
+      // повторяться ровно один в один (значит, сетка разбита неверно).
+      const cells = [];
+      let covered = 0;
+      for (let ry = 0; ry < r; ry++) {
+        for (let cx = 0; cx < c; cx++) {
+          const w = Math.floor(cellW), h = Math.floor(cellH);
+          const pixels = new Uint32Array(w * h);
+          for (let y = 0; y < h; y++) {
+            const srcY = ry * cellH + y;
+            for (let x = 0; x < w; x++) {
+              pixels[y * w + x] = image.pixels[srcY * width + Math.floor(cx * cellW + x)];
+            }
+          }
+          const sil = silhouetteOf({ width: w, height: h, pixels }, {});
+          // Объект, разрезанный границей ячейки, — это не ракурс на листе.
+          // Без этой проверки одинокая фигура в центре кадра «делилась» на
+          // 2×2 и 1×4: каждая часть выглядела отдельным объектом, и сетка
+          // находилась там, где её нет.
+          const cutAtBorder = (() => {
+            for (let x = 0; x < w; x++) {
+              if (sil.mask[x] || sil.mask[(h - 1) * w + x]) return true;
+            }
+            for (let y = 0; y < h; y++) {
+              if (sil.mask[y * w] || sil.mask[y * w + w - 1]) return true;
+            }
+            return false;
+          })();
+          cells.push({ row: ry, col: cx, width: w, height: h, coverage: Number(sil.coverage.toFixed(3)), pixels, cutAtBorder });
+          covered += sil.coverage;
+        }
+      }
+      const meanCoverage = covered / cells.length;
+      if (meanCoverage < 0.02 || meanCoverage > 0.98) continue;
+      // Ни один объект не должен быть разрезан границей ячейки.
+      if (cells.some((c) => c.cutAtBorder)) continue;
+      candidates.push({
+        rows: r, cols: c, cellWidth: Math.floor(cellW), cellHeight: Math.floor(cellH),
+        meanCoverage: Number(meanCoverage.toFixed(3)), cells,
+      });
+    }
+  }
+  if (!candidates.length) {
+    if (!auto) {
+      throw new RatCoreError('RC-103', 'Сетка ракурсов не делится на ровные ячейки',
+        `Картинка ${width}×${height} не делится на ${rows}×${cols}. Укажи другие rows/cols.`);
+    }
+    return { found: false, width, height, candidates: [] };
+  }
+  // Лучший кандидат — наибольшее число ячеек при ровном делении.
+  candidates.sort((a, b) => (b.rows * b.cols) - (a.rows * a.cols));
+  return { found: true, width, height, best: candidates[0], candidates: candidates.map((c) => ({ rows: c.rows, cols: c.cols, meanCoverage: c.meanCoverage })) };
+}
+
+/**
+ * Режет картинку на ячейки и возвращает их списком: индексы, размеры,
+ * силуэты и то, насколько ячейка «похожа на кусок той же модели».
+ */
+function gridTiles(image, { rows = 1, cols = 1 } = {}) {
+  const r = Math.max(1, Math.round(rows));
+  const c = Math.max(1, Math.round(cols));
+  if (r === 1 && c === 1) {
+    return [{ row: 0, col: 0, width: image.width, height: image.height, coverage: 1, pixels: image.pixels }];
+  }
+  const cellW = Math.floor(image.width / c);
+  const cellH = Math.floor(image.height / r);
+  const tiles = [];
+  for (let ry = 0; ry < r; ry++) {
+    for (let cx = 0; cx < c; cx++) {
+      const pixels = new Uint32Array(cellW * cellH);
+      for (let y = 0; y < cellH; y++) {
+        const srcY = ry * cellH + y;
+        const base = srcY * image.width + cx * cellW;
+        pixels.set(image.pixels.subarray(base, base + cellW), y * cellW);
+      }
+      const sil = silhouetteOf({ width: cellW, height: cellH, pixels }, {});
+      tiles.push({
+        row: ry, col: cx, index: ry * c + cx,
+        width: cellW, height: cellH,
+        coverage: Number(sil.coverage.toFixed(3)),
+        bounds: sil.bounds,
+        pixels,
+      });
+    }
+  }
+  return tiles;
+}
+
+/**
+ * Срезает поля вокруг объекта: оставляет силуэт и небольшую рамку.
+ * Зачем: снимок с большими полями занимает в объёме весь куб, и объект
+ * выходит сплющенным — будто его раздавили.
+ */
+function cropSilhouette(image, margin = 0.08) {
+  const sil = silhouetteOf(image, {});
+  if (sil.empty) return image;
+  const { width, height, pixels } = image;
+  const m = Math.max(0, Math.min(0.45, Number(margin) || 0));
+  const padX = Math.round((sil.pixelBounds.maxX - sil.pixelBounds.minX + 1) * m);
+  const padY = Math.round((sil.pixelBounds.maxY - sil.pixelBounds.minY + 1) * m);
+  const x0 = Math.max(0, sil.pixelBounds.minX - padX);
+  const y0 = Math.max(0, sil.pixelBounds.minY - padY);
+  const x1 = Math.min(width - 1, sil.pixelBounds.maxX + padX);
+  const y1 = Math.min(height - 1, sil.pixelBounds.maxY + padY);
+  const w = x1 - x0 + 1;
+  const h = y1 - y0 + 1;
+  if (w === width && h === height) return image;
+  const out = new Uint32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    out.set(pixels.subarray((y0 + y) * width + x0, (y0 + y) * width + x1 + 1), y * w);
+  }
+  return { ...image, width: w, height: h, pixels: out, cropped: { from: { width, height }, x0, y0 } };
+}
+    exports["readImage"] = readImage;
+    exports["inspectImage"] = inspectImage;
+    exports["findViewSheet"] = findViewSheet;
+    exports["gridTiles"] = gridTiles;
+    exports["cropSilhouette"] = cropSilhouette;
   });
 
   __define("src/assets/mesh-builder.js", function (exports, __import) {
@@ -673,7 +1491,11 @@ function finalizeGeometry(posArr, idxArr, uvArr = null, colorHex = '#88b4d8', op
       if (compactUV) uvsIn = compactUV;
     }
   }
-  const smooth = opts.smooth !== false;
+  // keepWeld: правка формы. Плоские нормали тут НЕ разрывают вершины — иначе
+  // связность теряется, а вместе с ней работают упрощение и следующие правки.
+  // Считаем нормали по углу: ребро 90° жёстче порога, поэтому грань остаётся
+  // плоской на вид, а сетка — связной.
+  const smooth = opts.smooth !== false || opts.keepWeld === true;
   let outPos = positions;
   let outIdx = indices;
   let outUV = uvsIn;
@@ -1167,6 +1989,38 @@ function resolveKind(raw) {
 //    capsule, bevelBox, tube, wedge, pyramid, stairs, disc, icosphere,
 //    ngon, ring, corner, arch, frame, ibeam.
 function buildPrimitiveGeometry(opts = {}) {
+  const geom = buildPrimitiveGeometryRaw(opts);
+  // Сдвиг по x/y/z. Раньше примитивы молча игнорировали эти поля и всегда
+  // вставали в центр в начале координат: нейросеть писала x: 3, получала
+  // деталь в нуле и не понимала, почему сцена собралась не так. Сдвиг
+  // применяется ко всем видам в одном месте, чтобы не повторять его в
+  // двадцати ветках.
+  const ox = Number(opts.x ?? opts.offset?.[0]);
+  const oy = Number(opts.y ?? opts.offset?.[1]);
+  const oz = Number(opts.z ?? opts.offset?.[2]);
+  const hasShift = Number.isFinite(ox) && ox !== 0 || Number.isFinite(oy) && oy !== 0 || Number.isFinite(oz) && oz !== 0;
+  if (!hasShift) return geom;
+  const dx = Number.isFinite(ox) ? ox : 0;
+  const dy = Number.isFinite(oy) ? oy : 0;
+  const dz = Number.isFinite(oz) ? oz : 0;
+  const moved = new Float32Array(geom.buffers.positions.length);
+  for (let i = 0; i < geom.buffers.positions.length; i += 3) {
+    moved[i] = geom.buffers.positions[i] + dx;
+    moved[i + 1] = geom.buffers.positions[i + 1] + dy;
+    moved[i + 2] = geom.buffers.positions[i + 2] + dz;
+  }
+  const bounds = {
+    minX: geom.bounds.minX + dx, minY: geom.bounds.minY + dy, minZ: geom.bounds.minZ + dz,
+    maxX: geom.bounds.maxX + dx, maxY: geom.bounds.maxY + dy, maxZ: geom.bounds.maxZ + dz,
+  };
+  return {
+    buffers: { ...geom.buffers, positions: moved },
+    bounds,
+    triCount: geom.triCount,
+  };
+}
+
+function buildPrimitiveGeometryRaw(opts = {}) {
   const kind = resolveKind(opts.kind || opts.shape || 'box');
   const sx = Math.max(0, Number(opts.sx ?? opts.w ?? opts.width ?? 1));
   const sy = Math.max(0, Number(opts.sy ?? opts.h ?? opts.height ?? 1));
@@ -1606,7 +2460,7 @@ function buildPrimitiveGeometry(opts = {}) {
 }
 
 // Indexed authoring recipe for externally sourced, preprocessed meshes.
-function buildIndexedGeometry({ positions, indices, color, orient, smoothAngleDeg } = {}) {
+function buildIndexedGeometry({ positions, indices, color, orient, smoothAngleDeg, weld = false, stitch: argsStitch = true, uvs: argsUvs = null } = {}) {
   const array = (a) => Array.isArray(a) || ArrayBuffer.isView(a) && !(a instanceof DataView);
   if (!array(positions) || !array(indices)) {
     throw new RatCoreError('RC-201', 'Некорректная индексированная геометрия', 'Проверь вершины и треугольники.');
@@ -1632,7 +2486,30 @@ function buildIndexedGeometry({ positions, indices, color, orient, smoothAngleDe
     opts.angleDeg = Number(smoothAngleDeg);
   }
   if (orient) { opts.orient = true; opts.closed = true; }
-  return finalizeGeometry(positions, indices, null, color, opts);
+  // weld: сварить совпадающие точки и сохранить СВЯЗНОСТЬ. Нужно после правки
+  // топологии (фаска, inset, разрез): там вершины уже разложены правильно, а
+  // разрыв по плоским граням превращает модель в россыпь отдельных граней —
+  // упрощение и повторные правки после этого не работают, потому что у граней
+  // нет общих рёбер.
+  // stitch:false — не разрезать T-стыки. Нужно при правке готовой сетки:
+  // разрез добавляет грани, и на результат правки (упрощение) он наложился
+  // сверху, добавив 79 граней и разорвав рёбра. Раньше опция принималась в
+  // finalizeGeometry, но не передавалась отсюда — и молча не работала.
+  if (argsStitch === false) opts.stitch = false;
+  if (weld) {
+    opts.smooth = false;
+    opts.keepWeld = true;
+    opts.angleDeg = 30;
+    // Развёртка без разрыва вершин. По умолчанию здесь 'box', а блочная
+    // проекция дублирует вершину на каждую грань — связность теряется вместе
+    // с возможностью упрощать и править модель повторно.
+    opts.uvMode = 'projected';
+  }
+  // uvs: готовая развёртка (build.unwrap). Если её дали — не пересчитываем:
+  // своя развёртка ценнее автоматической проекции, ради неё инструмент и
+  // вызывали.
+  const uvInput = argsUvs && argsUvs.length === positions.length / 3 * 2 ? argsUvs : null;
+  return finalizeGeometry(positions, indices, uvInput, color, opts);
 }
 
 // 2. A-15 / A-16: Выдавливание 2D-контура точками (Ear-Clipping + стены)
@@ -2565,6 +3442,7 @@ function packVertex64({ x, y, z, normalIdx = 0, uvU = 0, uvV = 0, matId = 0, ao 
   const hi = (((matId >>> 3) & 0xff) << 16) | ((clamp(uvV | 0, 0, 255) << 8) | clamp(uvU | 0, 0, 255));
   return new Uint32Array([lo, hi >>> 0]);
 }
+    exports["computeBounds"] = computeBounds;
     exports["signedVolume"] = signedVolume;
     exports["stitchTJunctions"] = stitchTJunctions;
     exports["meshDefects"] = meshDefects;
@@ -2581,6 +3459,349 @@ function packVertex64({ x, y, z, normalIdx = 0, uvU = 0, uvV = 0, matId = 0, ao 
     exports["buildSdfGeometry"] = buildSdfGeometry;
     exports["buildAutoGeometry"] = buildAutoGeometry;
     exports["packVertex64"] = packVertex64;
+  });
+
+  __define("src/assets/mesh-csg.js", function (exports, __import) {
+    var { RatCoreError } = __import("src/core/seal.js");
+// Булевы операции над мешами: объединить, вырезать, оставить пересечение.
+//
+// Зачем это нужно отдельно от build.combine: combine просто кладёт детали
+// рядом, и в месте стыка остаётся две стенки. Вырезать окно в стене, дырку в
+// кастрюле или паз в доске combine не умеет вообще.
+//
+// Метод — BSP-дерево (как в классическом CSG): каждая операция выражается
+// через «отсечь многоугольники одной модели другой». Это чистая арифметика
+// на числах, без случайности, поэтому результат воспроизводим.
+//
+// Что важно для приёмки движка: на выходе должна быть ЗАКРЫТАЯ оболочка.
+// BSP даёт согласованный обход граней, но оставляет совпадающие вершины
+// раздельными, поэтому результат обязательно сваривается по расстоянию —
+// иначе детектор честно увидит дыры по всем швам.
+
+
+
+const EPS = 1e-5;
+
+// ───────────────────────────── Плоскость и многоугольник ─────────────────────────────
+
+function planeFromPoints(a, b, c) {
+  const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+  const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+  let nx = uy * vz - uz * vy;
+  let ny = uz * vx - ux * vz;
+  let nz = ux * vy - uy * vx;
+  const l = Math.hypot(nx, ny, nz);
+  if (l < 1e-12) return null; // вырожденная грань — не плоскость
+  nx /= l; ny /= l; nz /= l;
+  return { nx, ny, nz, w: nx * a[0] + ny * a[1] + nz * a[2] };
+}
+
+const COPLANAR = 0;
+const FRONT = 1;
+const BACK = 2;
+const SPANNING = 3;
+
+/** Разрезать многоугольник плоскостью: что спереди, что сзади, что совпало. */
+function splitPolygon(poly, plane, coplanarFront, coplanarBack, front, back) {
+  let polyType = 0;
+  const types = [];
+  for (const v of poly) {
+    const t = plane.nx * v[0] + plane.ny * v[1] + plane.nz * v[2] - plane.w;
+    const type = t < -EPS ? BACK : t > EPS ? FRONT : COPLANAR;
+    polyType |= type;
+    types.push(type);
+  }
+  switch (polyType) {
+    case COPLANAR: {
+      // Совпадающая грань идёт по направлению нормали: так union не
+      // задваивает общую стенку двух деталей.
+      const facing = plane.nx * polyNormal(poly)[0] + plane.ny * polyNormal(poly)[1] + plane.nz * polyNormal(poly)[2];
+      (facing > 0 ? coplanarFront : coplanarBack).push(poly);
+      break;
+    }
+    case FRONT:
+      front.push(poly);
+      break;
+    case BACK:
+      back.push(poly);
+      break;
+    default: {
+      const f = [];
+      const b = [];
+      for (let i = 0; i < poly.length; i++) {
+        const j = (i + 1) % poly.length;
+        const ti = types[i];
+        const tj = types[j];
+        const vi = poly[i];
+        const vj = poly[j];
+        if (ti !== BACK) f.push(vi);
+        if (ti !== FRONT) b.push(vi);
+        if ((ti | tj) === SPANNING) {
+          const di = plane.nx * vi[0] + plane.ny * vi[1] + plane.nz * vi[2] - plane.w;
+          const dj = plane.nx * vj[0] + plane.ny * vj[1] + plane.nz * vj[2] - plane.w;
+          const t = di / (di - dj);
+          const v = [vi[0] + (vj[0] - vi[0]) * t, vi[1] + (vj[1] - vi[1]) * t, vi[2] + (vj[2] - vi[2]) * t];
+          f.push(v);
+          b.push(v);
+        }
+      }
+      if (f.length >= 3) front.push(f);
+      if (b.length >= 3) back.push(b);
+      break;
+    }
+  }
+}
+
+function polyNormal(poly) {
+  // Нормаль Ньюэлла: устойчива к почти вырожденным многоугольникам.
+  let nx = 0, ny = 0, nz = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i];
+    const b = poly[(i + 1) % poly.length];
+    nx += (a[1] - b[1]) * (a[2] + b[2]);
+    ny += (a[2] - b[2]) * (a[0] + b[0]);
+    nz += (a[0] - b[0]) * (a[1] + b[1]);
+  }
+  const l = Math.hypot(nx, ny, nz) || 1;
+  return [nx / l, ny / l, nz / l];
+}
+
+class Node {
+  constructor(polygons = []) {
+    this.plane = null;
+    this.front = null;
+    this.back = null;
+    this.polygons = [];
+    if (polygons.length) this.build(polygons);
+  }
+
+  invert() {
+    this.polygons.forEach((p) => p.reverse());
+    if (this.plane) {
+      this.plane.nx = -this.plane.nx;
+      this.plane.ny = -this.plane.ny;
+      this.plane.nz = -this.plane.nz;
+      this.plane.w = -this.plane.w;
+    }
+    if (this.front) this.front.invert();
+    if (this.back) this.back.invert();
+    const tmp = this.front;
+    this.front = this.back;
+    this.back = tmp;
+  }
+
+  clipPolygons(polygons) {
+    if (!this.plane) return polygons.slice();
+    let front = [];
+    let back = [];
+    for (const p of polygons) splitPolygon(p, this.plane, front, back, front, back);
+    if (this.front) front = this.front.clipPolygons(front);
+    back = this.back ? this.back.clipPolygons(back) : [];
+    return front.concat(back);
+  }
+
+  clipTo(node) {
+    this.polygons = node.clipPolygons(this.polygons);
+    if (this.front) this.front.clipTo(node);
+    if (this.back) this.back.clipTo(node);
+  }
+
+  allPolygons() {
+    let out = this.polygons.slice();
+    if (this.front) out = out.concat(this.front.allPolygons());
+    if (this.back) out = out.concat(this.back.allPolygons());
+    return out;
+  }
+
+  build(polygons) {
+    if (!polygons.length) return;
+    if (!this.plane) this.plane = planeFromPoints(polygons[0][0], polygons[0][1], polygons[0][2]);
+    if (!this.plane) {
+      // Первая грань вырождена — берём плоскую из остальных.
+      for (const p of polygons) {
+        const pl = planeFromPoints(p[0], p[1], p[2]);
+        if (pl) { this.plane = pl; break; }
+      }
+      if (!this.plane) return;
+    }
+    const front = [];
+    const back = [];
+    for (const p of polygons) splitPolygon(p, this.plane, this.polygons, this.polygons, front, back);
+    if (front.length) {
+      if (!this.front) this.front = new Node();
+      this.front.build(front);
+    }
+    if (back.length) {
+      if (!this.back) this.back = new Node();
+      this.back.build(back);
+    }
+  }
+}
+
+// ───────────────────────────── Вход/выход ─────────────────────────────
+
+function toPolygons(positions, indices) {
+  const polys = [];
+  for (let i = 0; i + 2 < indices.length; i += 3) {
+    const a = indices[i], b = indices[i + 1], c = indices[i + 2];
+    const pa = [positions[a * 3], positions[a * 3 + 1], positions[a * 3 + 2]];
+    const pb = [positions[b * 3], positions[b * 3 + 1], positions[b * 3 + 2]];
+    const pc = [positions[c * 3], positions[c * 3 + 1], positions[c * 3 + 2]];
+    if (!planeFromPoints(pa, pb, pc)) continue; // вырожденные грани не нужны
+    polys.push([pa, pb, pc]);
+  }
+  if (!polys.length) {
+    throw new RatCoreError('RC-209', 'У модели нет ни одной невырожденной грани',
+      'Булева операция требует настоящих треугольников: проверь build.inspect.');
+  }
+  return polys;
+}
+
+/** Сварка одинаковых точек: без неё каждый шов BSP выглядит дырой. */
+function weldPolygons(polys) {
+  const map = new Map();
+  const outPositions = [];
+  const key = (p) => `${Math.round(p[0] / EPS)}|${Math.round(p[1] / EPS)}|${Math.round(p[2] / EPS)}`;
+  const vid = (p) => {
+    const k = key(p);
+    if (map.has(k)) return map.get(k);
+    const idx = outPositions.length / 3;
+    outPositions.push(p[0], p[1], p[2]);
+    map.set(k, idx);
+    return idx;
+  };
+  const idx = [];
+  for (const poly of polys) {
+    const ids = [];
+    for (const v of poly) {
+      const id = vid(v);
+      if (ids.length && ids[ids.length - 1] === id) continue; // повтор подряд
+      ids.push(id);
+    }
+    if (ids.length > 1 && ids[0] === ids[ids.length - 1]) ids.pop();
+    if (ids.length < 3) continue;
+    for (let i = 1; i + 1 < ids.length; i++) {
+      const a = ids[0], b = ids[i], c = ids[i + 1];
+      if (a === b || b === c || a === c) continue;
+      idx.push(a, b, c);
+    }
+  }
+  return { positions: outPositions, indices: idx };
+}
+
+/**
+ * Объединить две модели в одну оболочку.
+ * @param {{positions:ArrayLike<number>,indices:ArrayLike<number>}} a
+ * @param {{positions:ArrayLike<number>,indices:ArrayLike<number>}} b
+ */
+function union(a, b) {
+  const A = new Node(toPolygons(a.positions, a.indices));
+  const B = new Node(toPolygons(b.positions, b.indices));
+  A.clipTo(B);
+  B.clipTo(A);
+  B.invert();
+  B.clipTo(A);
+  B.invert();
+  A.build(B.allPolygons());
+  return weldPolygons(A.allPolygons());
+}
+
+/** Вырезать b из a (a минус b). */
+function subtract(a, b) {
+  const A = new Node(toPolygons(a.positions, a.indices));
+  const B = new Node(toPolygons(b.positions, b.indices));
+  A.invert();
+  A.clipTo(B);
+  B.clipTo(A);
+  B.invert();
+  B.clipTo(A);
+  B.invert();
+  A.build(B.allPolygons());
+  A.invert();
+  return weldPolygons(A.allPolygons());
+}
+
+/** Оставить только общую часть двух моделей. */
+function intersect(a, b) {
+  const A = new Node(toPolygons(a.positions, a.indices));
+  const B = new Node(toPolygons(b.positions, b.indices));
+  A.invert();
+  B.clipTo(A);
+  B.invert();
+  A.clipTo(B);
+  B.clipTo(A);
+  A.build(B.allPolygons());
+  A.invert();
+  return weldPolygons(A.allPolygons());
+}
+
+/**
+ * Одна дверь для инструмента: op = 'union' | 'subtract' | 'intersect'.
+ * Сдвиг второй модели задаётся offset/scale — так удобнее, чем двигать
+ * вершины руками: вырезать окно «вот здесь» одной командой.
+ */
+function boundsOfPositions(positions) {
+  let minX = Infinity, minY = Infinity, minZ = Infinity;
+  let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+  for (let i = 0; i < positions.length; i += 3) {
+    const x = positions[i], y = positions[i + 1], z = positions[i + 2];
+    if (x < minX) minX = x; if (x > maxX) maxX = x;
+    if (y < minY) minY = y; if (y > maxY) maxY = y;
+    if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+  }
+  return { minX, minY, minZ, maxX, maxY, maxZ };
+}
+
+function booleanMeshes(a, b, { op = 'subtract', offset = [0, 0, 0], scale = 1 } = {}) {
+  const name = String(op || 'subtract').toLowerCase();
+  const ox = Number(offset[0]) || 0;
+  const oy = Number(offset[1]) || 0;
+  const oz = Number(offset[2]) || 0;
+  const k = Number.isFinite(Number(scale)) && Number(scale) > 0 ? Number(scale) : 1;
+  const bp = new Float64Array(b.positions.length);
+  for (let v = 0; v < b.positions.length / 3; v++) {
+    bp[v * 3] = b.positions[v * 3] * k + ox;
+    bp[v * 3 + 1] = b.positions[v * 3 + 1] * k + oy;
+    bp[v * 3 + 2] = b.positions[v * 3 + 2] * k + oz;
+  }
+  const A = { positions: a.positions, indices: a.indices };
+  const B = { positions: bp, indices: b.indices };
+  // Пересекаются ли тела ВООБЩЕ? Если нет, subtract молча вернёт исходник, а
+  // union — две отдельные детали; генератор решит, что вырез сделан, и будет
+  // искать несуществующее отверстие. Лучше отказать с числами.
+  const boxA = boundsOfPositions(A.positions);
+  const boxB = boundsOfPositions(B.positions);
+  const overlap = boxA.minX <= boxB.maxX && boxA.maxX >= boxB.minX
+    && boxA.minY <= boxB.maxY && boxA.maxY >= boxB.minY
+    && boxA.minZ <= boxB.maxZ && boxA.maxZ >= boxB.minZ;
+  if (!overlap) {
+    const where = `первая занимает X ${boxA.minX.toFixed(2)}..${boxA.maxX.toFixed(2)}, вторая X ${boxB.minX.toFixed(2)}..${boxB.maxX.toFixed(2)}`;
+    if (name === 'subtract' || name === 'intersect') {
+      throw new RatCoreError('RC-103',
+        `Операция «${name}»: детали не пересекаются, ${where}`,
+        `Ничего не вырезано: сдвинь вторую деталь через offset так, чтобы она вошла в первую. Границы первой: X ${boxA.minX.toFixed(2)}..${boxA.maxX.toFixed(2)}, Y ${boxA.minY.toFixed(2)}..${boxA.maxY.toFixed(2)}, Z ${boxA.minZ.toFixed(2)}..${boxA.maxZ.toFixed(2)}.`);
+    }
+    // union двух разнесённых деталей — законная операция (сборка из частей),
+    // но предупреждаем числами: получилось ДВЕ детали, а не одна.
+  }
+  let res;
+  if (name === 'union' || name === 'объединить' || name === 'add' || name === 'plus') res = union(A, B);
+  else if (name === 'intersect' || name === 'пересечение' || name === 'and') res = intersect(A, B);
+  else if (name === 'subtract' || name === 'difference' || name === 'вырезать' || name === 'minus' || name === 'cut') res = subtract(A, B);
+  else {
+    throw new RatCoreError('RC-103', `Неизвестная булева операция «${op}»`,
+      'Допустимы: union (объединить), subtract (вырезать), intersect (оставить общее).');
+  }
+  if (!res.indices.length) {
+    throw new RatCoreError('RC-103', `Операция «${name}» ничего не оставила от модели`,
+      'Проверь положение второй детали: при subtract она должна ПЕРЕСЕКАТЬ первую, иначе вычитать нечего.');
+  }
+  return { ...res, op: name, triCount: res.indices.length / 3 };
+}
+    exports["union"] = union;
+    exports["subtract"] = subtract;
+    exports["intersect"] = intersect;
+    exports["booleanMeshes"] = booleanMeshes;
   });
 
   __define("src/assets/mesh-import.js", function (exports, __import) {
@@ -3069,6 +4290,3043 @@ function parseModelText(text, { weld = true, center = true } = {}) {
     exports["parseModelText"] = parseModelText;
   });
 
+  __define("src/assets/mesh-inspect.js", function (exports, __import) {
+    var { RatCoreError } = __import("src/core/seal.js");
+// Измерения модели и её картинка — то, чего не хватало, чтобы работа с
+// формой не была слепой.
+//
+// Зачем. Инструменты build.* возвращают только «ok» и число граней. Нейросеть
+// пишет координаты и не видит, что получилось: где дырка, симметрично ли,
+// не провалилась ли модель под пол, из скольких кусков она состоит. Здесь
+// два ответа на это:
+//
+//   probeMesh()   — числа: размеры, объём, площадь, центр, куски, симметрия,
+//                   «стоит ли на земле», распределение размеров граней.
+//   renderMeshViews() — картинка (PNG или SVG) в нескольких видах, без
+//                   браузера, без canvas и без внешних библиотек.
+//
+// Рендер свой: ортографическая проекция с z-буфером и ламбертовым светом.
+// Он нарочно простой — его задача быть быстрым и детерминированным, а не
+// красивым. Один и тот же меш всегда даёт один и тот же пиксель.
+
+
+
+// ─────────────────────────────── Измерения ───────────────────────────────
+
+function boundsOf(positions) {
+  let minX = Infinity, minY = Infinity, minZ = Infinity;
+  let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+  for (let i = 0; i < positions.length; i += 3) {
+    const x = positions[i], y = positions[i + 1], z = positions[i + 2];
+    if (x < minX) minX = x; if (x > maxX) maxX = x;
+    if (y < minY) minY = y; if (y > maxY) maxY = y;
+    if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+  }
+  return { minX, minY, minZ, maxX, maxY, maxZ };
+}
+
+/**
+ * Разбить модель на связные куски по общим вершинам.
+ * Это отвечает на вопрос «получилась одна вещь или рассыпалась на детали».
+ */
+function meshIslands(positions, indices) {
+  const vertexCount = positions.length / 3;
+  // Связность считаем по СОВПАДЕНИЮ КООРДИНАТ, а не по номеру вершины.
+  // После плоских нормалей и блочной развёртки каждая грань куба имеет свои
+  // восемь вершин — по индексам куб выглядел шестью отдельными кусками,
+  // хотя это одна замкнутая коробка.
+  const EPS = 1e-5;
+  const keyOf = (x, y, z) => `${Math.round(x / EPS)}|${Math.round(y / EPS)}|${Math.round(z / EPS)}`;
+  const parent = new Map();
+  const find = (k) => {
+    let r = k;
+    while (parent.get(r) !== r) r = parent.get(r);
+    while (parent.get(k) !== r) { const n = parent.get(k); parent.set(k, r); k = n; }
+    return r;
+  };
+  const add = (k) => { if (!parent.has(k)) parent.set(k, k); };
+  const join = (a, b) => {
+    add(a); add(b);
+    const ra = find(a);
+    const rb = find(b);
+    if (ra !== rb) parent.set(ra, rb);
+  };
+  const keyAt = new Array(vertexCount);
+  const used = new Uint8Array(vertexCount);
+  for (let v = 0; v < vertexCount; v++) {
+    keyAt[v] = keyOf(positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2]);
+  }
+  for (let i = 0; i < indices.length; i++) used[indices[i]] = 1;
+  for (let v = 0; v < vertexCount; v++) if (used[v]) add(keyAt[v]);
+  for (let t = 0; t + 2 < indices.length; t += 3) {
+    join(keyAt[indices[t]], keyAt[indices[t + 1]]);
+    join(keyAt[indices[t + 1]], keyAt[indices[t + 2]]);
+  }
+  // Группируем по корню: число вершин и рамки.
+  const groups = new Map();
+  for (let v = 0; v < vertexCount; v++) {
+    if (!used[v]) continue;
+    const root = find(keyAt[v]);
+    if (!groups.has(root)) {
+      groups.set(root, {
+        vertices: 0,
+        bounds: { minX: Infinity, minY: Infinity, minZ: Infinity, maxX: -Infinity, maxY: -Infinity, maxZ: -Infinity },
+      });
+    }
+    const rec = groups.get(root);
+    rec.vertices++;
+    const x = positions[v * 3], y = positions[v * 3 + 1], z = positions[v * 3 + 2];
+    const b = rec.bounds;
+    if (x < b.minX) b.minX = x; if (x > b.maxX) b.maxX = x;
+    if (y < b.minY) b.minY = y; if (y > b.maxY) b.maxY = y;
+    if (z < b.minZ) b.minZ = z; if (z > b.maxZ) b.maxZ = z;
+  }
+  const list = [...groups.values()];
+  // Порядок детерминированный: по числу вершин, потом по координатам.
+  list.sort((a, b) => b.vertices - a.vertices
+    || a.bounds.minX - b.bounds.minX || a.bounds.minY - b.bounds.minY || a.bounds.minZ - b.bounds.minZ);
+  return list;
+}
+
+/** Объём и площадь поверхности по треугольникам. */
+function volumeAndArea(positions, indices) {
+  let volume = 0;
+  let area = 0;
+  let centroidX = 0, centroidY = 0, centroidZ = 0;
+  const triCount = Math.floor(indices.length / 3);
+  for (let t = 0; t < triCount; t++) {
+    const a = indices[t * 3] * 3, b = indices[t * 3 + 1] * 3, c = indices[t * 3 + 2] * 3;
+    const ax = positions[a], ay = positions[a + 1], az = positions[a + 2];
+    const bx = positions[b], by = positions[b + 1], bz = positions[b + 2];
+    const cx = positions[c], cy = positions[c + 1], cz = positions[c + 2];
+    volume += (ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx)) / 6;
+    const ux = bx - ax, uy = by - ay, uz = bz - az;
+    const vx = cx - ax, vy = cy - ay, vz = cz - az;
+    const nx = uy * vz - uz * vy;
+    const ny = uz * vx - ux * vz;
+    const nz = ux * vy - uy * vx;
+    const triArea = Math.hypot(nx, ny, nz) * 0.5;
+    area += triArea;
+    // Центр масс тетраэдра (0, a, b, c) с весом triArea * dist/3 — для
+    // площади центр считаем взвешенно, этого достаточно для отчёта.
+    centroidX += (ax + bx + cx) / 3 * triArea;
+    centroidY += (ay + by + cy) / 3 * triArea;
+    centroidZ += (az + bz + cz) / 3 * triArea;
+  }
+  const w = area || 1;
+  return {
+    volume: Math.abs(volume),
+    signedVolume: volume,
+    area,
+    centroid: [centroidX / w, centroidY / w, centroidZ / w],
+  };
+}
+
+/**
+ * Симметрия: доля вершин, у которых есть зеркальный двойник.
+ * Считается по квантованным координатам, допуск задаётся.
+ */
+function symmetryScore(positions, indices, axis = 0, tolerance = 1e-3) {
+  const key = (x, y, z) => `${Math.round(x / tolerance)}|${Math.round(y / tolerance)}|${Math.round(z / tolerance)}`;
+  const set = new Map();
+  const used = new Uint8Array(positions.length / 3);
+  for (let i = 0; i < indices.length; i++) used[indices[i]] = 1;
+  for (let v = 0; v < used.length; v++) {
+    if (!used[v]) continue;
+    const k = key(positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2]);
+    set.set(k, (set.get(k) || 0) + 1);
+  }
+  let total = 0;
+  let matched = 0;
+  for (const [k, count] of set) {
+    const parts = k.split('|').map(Number);
+    const mirror = [...parts];
+    mirror[axis] = -parts[axis];
+    total += count;
+    const mirrorKey = mirror.join('|');
+    matched += Math.min(count, set.get(mirrorKey) || 0);
+  }
+  return total ? matched / total : 0;
+}
+
+/**
+ * Полный отчёт по модели: то, что нужно проверить перед тем, как показать
+ * её человеку.
+ */
+function probeMesh(positions, indices, { groundY = 0 } = {}) {
+  if (!positions || !positions.length) {
+    throw new RatCoreError('RC-201', 'Нет вершин для измерений', 'Передай mesh: хэндл модели.');
+  }
+  if (!indices || !indices.length) {
+    throw new RatCoreError('RC-201', 'Нет граней для измерений', 'Передай mesh: хэндл модели.');
+  }
+  const bounds = boundsOf(positions);
+  const size = { x: bounds.maxX - bounds.minX, y: bounds.maxY - bounds.minY, z: bounds.maxZ - bounds.minZ };
+  const vol = volumeAndArea(positions, indices);
+  const islands = meshIslands(positions, indices);
+
+  // Длины рёбер: по ним видно «мыло» (тысячи микроскопических граней) и
+  // «прорехи» (огромные грани среди мелких).
+  const edgeSet = new Set();
+  let minEdge = Infinity;
+  let maxEdge = 0;
+  let totalEdge = 0;
+  for (let t = 0; t + 2 < indices.length; t += 3) {
+    const tri = [indices[t], indices[t + 1], indices[t + 2]];
+    for (let i = 0; i < 3; i++) {
+      const a = tri[i], b = tri[(i + 1) % 3];
+      const key = a < b ? `${a}|${b}` : `${b}|${a}`;
+      if (edgeSet.has(key)) continue;
+      edgeSet.add(key);
+      const len = Math.hypot(
+        positions[a * 3] - positions[b * 3],
+        positions[a * 3 + 1] - positions[b * 3 + 1],
+        positions[a * 3 + 2] - positions[b * 3 + 2],
+      );
+      if (len < minEdge) minEdge = len;
+      if (len > maxEdge) maxEdge = len;
+      totalEdge += len;
+    }
+  }
+  const avgEdge = edgeSet.size ? totalEdge / edgeSet.size : 0;
+
+  // «Стоит на земле» — низ модели в пределах 2% её высоты от поверхности.
+  // Раньше порог мешал 1 см на любую модель, и коробка на высоте 5 м
+  // считалась «размеры и положение в порядке».
+  const onGround = Math.abs(bounds.minY - groundY) <= Math.max(0.01, size.y * 0.02);
+  const belowGround = bounds.minY < groundY - 1e-6;
+
+  return {
+    vertices: positions.length / 3,
+    triangles: Math.floor(indices.length / 3),
+    bounds,
+    size,
+    volume: Number(vol.volume.toFixed(6)),
+    signedVolume: Number(vol.signedVolume.toFixed(6)),
+    surfaceArea: Number(vol.area.toFixed(6)),
+    centroid: vol.centroid.map((v) => Number(v.toFixed(6))),
+    islands: islands.length,
+    largestIslandShare: islands.length
+      ? Number((islands[0].vertices / islands.reduce((s, r) => s + r.vertices, 0)).toFixed(4))
+      : 0,
+    islandBounds: islands.slice(0, 8).map((r) => ({
+      vertices: r.vertices,
+      bounds: Object.fromEntries(Object.entries(r.bounds).map(([k, v]) => [k, Number(v.toFixed(4))])),
+    })),
+    symmetry: {
+      x: Number(symmetryScore(positions, indices, 0).toFixed(4)),
+      y: Number(symmetryScore(positions, indices, 1).toFixed(4)),
+      z: Number(symmetryScore(positions, indices, 2).toFixed(4)),
+    },
+    edges: {
+      count: edgeSet.size,
+      min: Number(minEdge.toFixed(6)),
+      max: Number(maxEdge.toFixed(6)),
+      average: Number(avgEdge.toFixed(6)),
+      // «Мыло»: заметная доля рёбер короче процента среднего.
+      tinyShare: avgEdge > 0
+        ? Number(([...edgeSet].filter((k) => {
+          const [a, b] = k.split('|').map(Number);
+          const len = Math.hypot(
+            positions[a * 3] - positions[b * 3],
+            positions[a * 3 + 1] - positions[b * 3 + 1],
+            positions[a * 3 + 2] - positions[b * 3 + 2],
+          );
+          return len < avgEdge * 0.01;
+        }).length / edgeSet.size).toFixed(4))
+        : 0,
+    },
+    placement: {
+      onGround,
+      belowGround,
+      bottomAt: Number(bounds.minY.toFixed(4)),
+      heightAboveGround: Number((bounds.minY - groundY).toFixed(4)),
+    },
+    // Готовый человеческий вывод: что не так с пропорциями и положением.
+    verdict: placementVerdict({ bounds, size, onGround, belowGround, islands: islands.length, groundY }),
+  };
+}
+
+function placementVerdict({ bounds, size, onGround, belowGround, islands, groundY }) {
+  const notes = [];
+  if (belowGround) notes.push(`модель уходит под землю на ${(groundY - bounds.minY).toFixed(3)} — подними или поставь snapToTerrain`);
+  else if (!onGround) notes.push(`висит над землёй на ${(bounds.minY - groundY).toFixed(3)}`);
+  if (islands > 1) notes.push(`${islands} отдельных кусков: если задумана одна вещь — детали не соединены`);
+  const maxDim = Math.max(size.x, size.y, size.z);
+  const minDim = Math.min(size.x, size.y, size.z);
+  if (maxDim > 0 && minDim / maxDim < 0.02) notes.push('одна сторона в 50 раз меньше другой — похоже на сплющенную или вырожденную форму');
+  if (maxDim > 40) notes.push(`самая большая сторона ${maxDim.toFixed(1)} — для городской сцены это очень много`);
+  if (!notes.length) notes.push('размеры и положение в порядке');
+  return notes;
+}
+
+// ─────────────────────────────── Картинка ───────────────────────────────
+//
+// Растеризатор: ортографическая проекция, z-буфер, ламбертов свет с
+// полунаправленным источником и фоновой подсветкой. Тени не считаются
+// намеренно: для проверки силуэта они мешают, а не помогают.
+
+function hexToRgb(hex) {
+  const s = String(hex || '#8fb8d8').replace('#', '');
+  const full = s.length === 3 ? s.split('').map((c) => c + c).join('') : s;
+  const n = parseInt(full.slice(0, 6), 16);
+  if (!Number.isFinite(n)) return [143, 184, 216];
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+function normalize3(v) {
+  const l = Math.hypot(v[0], v[1], v[2]) || 1;
+  return [v[0] / l, v[1] / l, v[2] / l];
+}
+
+const VIEW_AXES = {
+  front: { right: [1, 0, 0], up: [0, 1, 0], look: [0, 0, -1], name: 'спереди' },
+  back: { right: [-1, 0, 0], up: [0, 1, 0], look: [0, 0, 1], name: 'сзади' },
+  left: { right: [0, 0, -1], up: [0, 1, 0], look: [-1, 0, 0], name: 'слева' },
+  right: { right: [0, 0, 1], up: [0, 1, 0], look: [1, 0, 0], name: 'справа' },
+  top: { right: [1, 0, 0], up: [0, 0, 1], look: [0, -1, 0], name: 'сверху' },
+  iso: { right: [0.7071, 0, -0.7071], up: [0.4082, 0.8165, 0.4082], look: [0.577, -0.577, 0.577], name: 'изометрия' },
+};
+
+function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+
+/**
+ * Один вид: массив RGB (по 3 байта) + глубина для наложения.
+ */
+function renderView(positions, indices, view, { width, height, bounds, color }) {
+  const { right, up, look } = view;
+  const rgb = new Uint8Array(width * height * 3).fill(0);
+  const bg = [24, 26, 32];
+  for (let i = 0; i < width * height; i++) {
+    rgb[i * 3] = bg[0]; rgb[i * 3 + 1] = bg[1]; rgb[i * 3 + 2] = bg[2];
+  }
+  const depth = new Float32Array(width * height).fill(-Infinity);
+
+  // Проекция в плоскость вида.
+  const project = (x, y, z) => [dot([x, y, z], right), dot([x, y, z], up), dot([x, y, z], look)];
+
+  // Границы в плоскости вида — по всем вершинам.
+  let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity;
+  const vertexCount = positions.length / 3;
+  const projected = new Float32Array(vertexCount * 3);
+  for (let v = 0; v < vertexCount; v++) {
+    const p = project(positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2]);
+    projected[v * 3] = p[0];
+    projected[v * 3 + 1] = p[1];
+    projected[v * 3 + 2] = p[2];
+    if (p[0] < minU) minU = p[0]; if (p[0] > maxU) maxU = p[0];
+    if (p[1] < minV) minV = p[1]; if (p[1] > maxV) maxV = p[1];
+  }
+  const spanU = Math.max(1e-6, maxU - minU);
+  const spanV = Math.max(1e-6, maxV - minV);
+  const margin = 0.06;
+  const scale = Math.min((width * (1 - 2 * margin)) / spanU, (height * (1 - 2 * margin)) / spanV);
+  const offX = (width - spanU * scale) / 2;
+  const offY = (height - spanV * scale) / 2;
+  const toScreen = (u, v) => [
+    offX + (u - minU) * scale,
+    // Y экрана вниз, Y модели вверх — переворачиваем.
+    height - (offY + (v - minV) * scale),
+  ];
+
+  const base = hexToRgb(color);
+  // Свет привязан к камере: сверху-слева-спереди от зрителя. Фиксированный
+  // мировой свет давал тёмный силуэт в половине видов (сзади модель просто
+  // пропадала в фон), и по картинке нельзя было судить о форме.
+  const L = normalize3([
+    -look[0] * 0.6 + up[0] * 0.7 - right[0] * 0.35,
+    -look[1] * 0.6 + up[1] * 0.7 - right[1] * 0.35,
+    -look[2] * 0.6 + up[2] * 0.7 - right[2] * 0.35,
+  ]);
+  const H = normalize3([L[0] - look[0], L[1] - look[1], L[2] - look[2]]);
+
+  const triCount = Math.floor(indices.length / 3);
+  for (let t = 0; t < triCount; t++) {
+    const ia = indices[t * 3], ib = indices[t * 3 + 1], ic = indices[t * 3 + 2];
+    const ax = positions[ia * 3], ay = positions[ia * 3 + 1], az = positions[ia * 3 + 2];
+    const bx = positions[ib * 3], by = positions[ib * 3 + 1], bz = positions[ib * 3 + 2];
+    const cx = positions[ic * 3], cy = positions[ic * 3 + 1], cz = positions[ic * 3 + 2];
+    // Нормаль в пространстве модели.
+    const ux = bx - ax, uy = by - ay, uz = bz - az;
+    const vx = cx - ax, vy = cy - ay, vz = cz - az;
+    let nx = uy * vz - uz * vy;
+    let ny = uz * vx - ux * vz;
+    let nz = ux * vy - uy * vx;
+    const nl = Math.hypot(nx, ny, nz);
+    if (nl < 1e-12) continue;
+    nx /= nl; ny /= nl; nz /= nl;
+    // Отсечение обратных граней: у закрытой модели это половина работы и,
+    // главное, правильная видимость без сортировки.
+    if (dot([nx, ny, nz], look) > 0.0001) continue;
+
+    const aU = projected[ia * 3], aV = projected[ia * 3 + 1], aD = projected[ia * 3 + 2];
+    const bU = projected[ib * 3], bV = projected[ib * 3 + 1], bD = projected[ib * 3 + 2];
+    const cU = projected[ic * 3], cV = projected[ic * 3 + 1], cD = projected[ic * 3 + 2];
+    const [sax, say] = toScreen(aU, aV);
+    const [sbx, sby] = toScreen(bU, bV);
+    const [scx, scy] = toScreen(cU, cV);
+
+    const minX = Math.max(0, Math.floor(Math.min(sax, sbx, scx)));
+    const maxX = Math.min(width - 1, Math.ceil(Math.max(sax, sbx, scx)));
+    const minY = Math.max(0, Math.floor(Math.min(say, sby, scy)));
+    const maxY = Math.min(height - 1, Math.ceil(Math.max(say, sby, scy)));
+    const area = (sbx - sax) * (scy - say) - (scx - sax) * (sby - say);
+    if (Math.abs(area) < 1e-9) continue;
+
+    const ndl = Math.max(0, dot([nx, ny, nz], L));
+    const spec = Math.pow(Math.max(0, dot([nx, ny, nz], H)), 24);
+    const shade = 0.22 + 0.78 * ndl;
+    const px = base.map((c) => Math.min(255, Math.round(c * shade + 255 * spec * 0.28)));
+
+    for (let y = minY; y <= maxY; y++) {
+      for (let x = minX; x <= maxX; x++) {
+        const w0 = ((sbx - sax) * (y + 0.5 - say) - (x + 0.5 - sax) * (sby - say)) / area;
+        const w1 = ((x + 0.5 - sax) * (scy - say) - (scx - sax) * (y + 0.5 - say)) / area;
+        const w2 = 1 - w0 - w1;
+        if (w0 < -0.002 || w1 < -0.002 || w2 < -0.002) continue;
+        const d = w2 * aD + w0 * bD + w1 * cD;
+        const idx = y * width + x;
+        if (d <= depth[idx]) continue; // больше depth = ближе к камере (look направлен от неё)
+        depth[idx] = d;
+        rgb[idx * 3] = px[0];
+        rgb[idx * 3 + 1] = px[1];
+        rgb[idx * 3 + 2] = px[2];
+      }
+    }
+  }
+  return rgb;
+}
+
+// ─────────────────────────────── PNG ───────────────────────────────
+// Свой кодировщик: zlib из Node недоступен в браузерном бандле, а тянуть
+// зависимость нельзя. Пишем PNG без сжатия (stored deflate-блоки) и с
+// контрольными суммами CRC32/adler32 — это валидный PNG, просто крупнее.
+
+const CRC_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    table[n] = c >>> 0;
+  }
+  return table;
+})();
+
+function crc32(bytes) {
+  let c = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+function adler32(bytes) {
+  let a = 1;
+  let b = 0;
+  for (let i = 0; i < bytes.length; i++) {
+    a = (a + bytes[i]) % 65521;
+    b = (b + a) % 65521;
+  }
+  return ((b << 16) | a) >>> 0;
+}
+
+function chunk(type, data) {
+  const out = new Uint8Array(12 + data.length);
+  const view = new DataView(out.buffer);
+  view.setUint32(0, data.length);
+  for (let i = 0; i < 4; i++) out[4 + i] = type.charCodeAt(i);
+  out.set(data, 8);
+  const crcInput = new Uint8Array(4 + data.length);
+  crcInput.set(out.subarray(4, 8), 0);
+  crcInput.set(data, 4);
+  view.setUint32(8 + data.length, crc32(crcInput));
+  return out;
+}
+
+/** Собрать PNG из массива RGB (по 3 байта на пиксель). */
+function encodePng(width, height, rgb) {
+  const raw = new Uint8Array(height * (width * 3 + 1));
+  for (let y = 0; y < height; y++) {
+    raw[y * (width * 3 + 1)] = 0; // фильтр None
+    raw.set(rgb.subarray(y * width * 3, (y + 1) * width * 3), y * (width * 3 + 1) + 1);
+  }
+  // zlib: заголовок + stored-блоки по 65535 + adler32.
+  const blocks = [];
+  const MAX = 65535;
+  for (let i = 0; i < raw.length; i += MAX) {
+    const part = raw.subarray(i, Math.min(raw.length, i + MAX));
+    const last = i + MAX >= raw.length ? 1 : 0;
+    const head = new Uint8Array(5);
+    head[0] = last;
+    head[1] = part.length & 0xff;
+    head[2] = (part.length >>> 8) & 0xff;
+    head[3] = ~part.length & 0xff;
+    head[4] = (~part.length >>> 8) & 0xff;
+    blocks.push(head, part);
+  }
+  const zlib = new Uint8Array(2 + blocks.reduce((s, b) => s + b.length, 0) + 4);
+  zlib[0] = 0x78;
+  zlib[1] = 0x01;
+  let at = 2;
+  for (const b of blocks) { zlib.set(b, at); at += b.length; }
+  const adler = adler32(raw);
+  zlib[at] = (adler >>> 24) & 0xff;
+  zlib[at + 1] = (adler >>> 16) & 0xff;
+  zlib[at + 2] = (adler >>> 8) & 0xff;
+  zlib[at + 3] = adler & 0xff;
+
+  const ihdr = new Uint8Array(13);
+  const ihdrView = new DataView(ihdr.buffer);
+  ihdrView.setUint32(0, width);
+  ihdrView.setUint32(4, height);
+  ihdr[8] = 8; // бит на канал
+  ihdr[9] = 2; // RGB
+  ihdr[10] = 0; ihdr[11] = 0; ihdr[12] = 0;
+
+  const signature = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+  const chunks = [signature, chunk('IHDR', ihdr), chunk('IDAT', zlib), chunk('IEND', new Uint8Array(0))];
+  const total = chunks.reduce((s, c) => s + c.length, 0);
+  const png = new Uint8Array(total);
+  let off = 0;
+  for (const c of chunks) { png.set(c, off); off += c.length; }
+  return png;
+}
+
+/** PNG в base64 (без Buffer — работает и в браузере). */
+function toBase64(bytes) {
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  let out = '';
+  for (let i = 0; i < bytes.length; i += 3) {
+    const a = bytes[i];
+    const b = i + 1 < bytes.length ? bytes[i + 1] : 0;
+    const c = i + 2 < bytes.length ? bytes[i + 2] : 0;
+    out += chars[a >> 2];
+    out += chars[((a & 3) << 4) | (b >> 4)];
+    out += i + 1 < bytes.length ? chars[((b & 15) << 2) | (c >> 6)] : '=';
+    out += i + 2 < bytes.length ? chars[c & 63] : '=';
+  }
+  return out;
+}
+
+// ─────────────────────────────── SVG ───────────────────────────────
+// Векторный вариант: его удобно открыть где угодно и он мелкий. Каждая грань
+// — треугольник с заливкой по освещению, отсортированный от дальних к
+// ближним (z-порядок вместо z-буфера, для оверлея этого достаточно).
+
+function renderViewSvg(positions, indices, view, { width, height, color }) {
+  const { right, up, look } = view;
+  const project = (x, y, z) => [dot([x, y, z], right), dot([x, y, z], up), dot([x, y, z], look)];
+  const vertexCount = positions.length / 3;
+  const proj = new Float32Array(vertexCount * 3);
+  let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity;
+  for (let v = 0; v < vertexCount; v++) {
+    const p = project(positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2]);
+    proj[v * 3] = p[0]; proj[v * 3 + 1] = p[1]; proj[v * 3 + 2] = p[2];
+    if (p[0] < minU) minU = p[0]; if (p[0] > maxU) maxU = p[0];
+    if (p[1] < minV) minV = p[1]; if (p[1] > maxV) maxV = p[1];
+  }
+  const spanU = Math.max(1e-6, maxU - minU);
+  const spanV = Math.max(1e-6, maxV - minV);
+  const margin = 0.06;
+  const scale = Math.min((width * (1 - 2 * margin)) / spanU, (height * (1 - 2 * margin)) / spanV) * 0.92;
+  const offX = (width - spanU * scale) / 2;
+  const offY = (height - spanV * scale) / 2;
+  const sx = (u) => offX + (u - minU) * scale;
+  const sy = (v) => height - (offY + (v - minV) * scale);
+  const base = hexToRgb(color);
+  const Ln = normalize3([
+    -look[0] * 0.6 + up[0] * 0.7 - right[0] * 0.35,
+    -look[1] * 0.6 + up[1] * 0.7 - right[1] * 0.35,
+    -look[2] * 0.6 + up[2] * 0.7 - right[2] * 0.35,
+  ]);
+  const tris = [];
+  for (let t = 0; t + 2 < indices.length; t += 3) {
+    const ia = indices[t], ib = indices[t + 1], ic = indices[t + 2];
+    const ax = positions[ia * 3], ay = positions[ia * 3 + 1], az = positions[ia * 3 + 2];
+    const bx = positions[ib * 3], by = positions[ib * 3 + 1], bz = positions[ib * 3 + 2];
+    const cx = positions[ic * 3], cy = positions[ic * 3 + 1], cz = positions[ic * 3 + 2];
+    const ux = bx - ax, uy = by - ay, uz = bz - az;
+    const vx = cx - ax, vy = cy - ay, vz = cz - az;
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const nl = Math.hypot(nx, ny, nz);
+    if (nl < 1e-12) continue;
+    nx /= nl; ny /= nl; nz /= nl;
+    if (dot([nx, ny, nz], look) > 0.0001) continue;
+    const ndl = Math.max(0, dot([nx, ny, nz], Ln));
+    const shade = 0.22 + 0.78 * ndl;
+    const fill = `rgb(${Math.round(base[0] * shade)},${Math.round(base[1] * shade)},${Math.round(base[2] * shade)})`;
+    const depth = (proj[ia * 3 + 2] + proj[ib * 3 + 2] + proj[ic * 3 + 2]) / 3;
+    tris.push({
+      depth,
+      points: `${sx(proj[ia * 3]).toFixed(1)},${sy(proj[ia * 3 + 1]).toFixed(1)} `
+        + `${sx(proj[ib * 3]).toFixed(1)},${sy(proj[ib * 3 + 1]).toFixed(1)} `
+        + `${sx(proj[ic * 3]).toFixed(1)},${sy(proj[ic * 3 + 1]).toFixed(1)}`,
+      fill,
+    });
+  }
+  tris.sort((a, b) => a.depth - b.depth);
+  return tris.map((t) => `<polygon points="${t.points}" fill="${t.fill}" stroke="none"/>`).join('');
+}
+
+/**
+ * Несколько видов модели в одной картинке.
+ * @returns {{format:'png', width, height, base64, views:string[]} | {format:'svg', svg, views:string[]}}
+ */
+function renderMeshViews(positions, indices, {
+  views = ['front', 'iso', 'top'],
+  size = 256,
+  format = 'png',
+  color = '#8fb8d8',
+  labels = true,
+} = {}) {
+  const list = (Array.isArray(views) && views.length ? views : ['front', 'iso', 'top'])
+    .map((v) => String(v).toLowerCase())
+    .filter((v) => VIEW_AXES[v]);
+  if (!list.length) {
+    throw new RatCoreError('RC-103', `Неизвестные виды: ${views.join(', ')}`,
+      `Допустимы: ${Object.keys(VIEW_AXES).join(', ')}.`);
+  }
+  const px = Math.max(64, Math.min(768, Math.floor(Number(size) || 256)));
+  const width = px * list.length;
+  const height = px;
+  if (format === 'svg') {
+    const parts = list.map((name, i) => {
+      const body = renderViewSvg(positions, indices, VIEW_AXES[name], { width: px, height: px, color });
+      return `<g transform="translate(${i * px},0)">${body}`
+        + (labels ? `<text x="8" y="18" fill="#9fb4c8" font-family="sans-serif" font-size="12">${VIEW_AXES[name].name}</text>` : '')
+        + '</g>';
+    });
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`
+      + `<rect width="${width}" height="${height}" fill="#181a20"/>${parts.join('')}</svg>`;
+    return { format: 'svg', svg, width, height, views: list };
+  }
+  const rgb = new Uint8Array(width * height * 3).fill(0);
+  list.forEach((name, i) => {
+    const tile = renderView(positions, indices, VIEW_AXES[name], { width: px, height: px, color });
+    for (let y = 0; y < px; y++) {
+      for (let x = 0; x < px; x++) {
+        const src = (y * px + x) * 3;
+        const dst = ((y * width) + i * px + x) * 3;
+        rgb[dst] = tile[src];
+        rgb[dst + 1] = tile[src + 1];
+        rgb[dst + 2] = tile[src + 2];
+      }
+    }
+  });
+  const png = encodePng(width, height, rgb);
+  return { format: 'png', width, height, views: list, base64: toBase64(png) };
+}
+    exports["meshIslands"] = meshIslands;
+    exports["probeMesh"] = probeMesh;
+    exports["encodePng"] = encodePng;
+    exports["toBase64"] = toBase64;
+    exports["renderMeshViews"] = renderMeshViews;
+  });
+
+  __define("src/assets/mesh-ops.js", function (exports, __import) {
+    var { RatCoreError } = __import("src/core/seal.js");
+// Повтор и вариация: массив копий, деформации, упрощение.
+//
+// Это третий слой после топологии: топология меняет форму одной детали,
+// массив размножает её (болты по кругу, доски, кирпичи), деформация гнёт
+// готовое (ствол, ткань, флаг), упрощение ужимает слишком подробную модель
+// до бюджета движка.
+//
+// Детерминизм обязателен: «разброс» берётся из сида, а не из Math.random(),
+// иначе одна и та же модель на каждом запуске разная и её нельзя сравнивать.
+
+
+
+function trisOf(indices) {
+  const tris = [];
+  for (let i = 0; i + 2 < indices.length; i += 3) tris.push([indices[i], indices[i + 1], indices[i + 2]]);
+  return tris;
+}
+
+function checkInput(positions, indices) {
+  if (!positions || positions.length < 9) {
+    throw new RatCoreError('RC-201', 'Нужна модель хотя бы из одной грани', 'Передай mesh: хэндл модели.');
+  }
+  if (!indices || indices.length < 3) {
+    throw new RatCoreError('RC-201', 'В модели нет граней', 'Передай mesh: хэндл модели.');
+  }
+  const vertexCount = positions.length / 3;
+  for (let i = 0; i < indices.length; i++) {
+    const v = indices[i];
+    if (!Number.isInteger(v) || v < 0 || v >= vertexCount) {
+      throw new RatCoreError('RC-208', `Индекс ${v} вне модели (вершин ${vertexCount})`,
+        'Модель испорчена до операции — проверь build.inspect.');
+    }
+  }
+}
+
+// Детерминированный ПСЧ: малый PRNG (mulberry32). Ноль зависимостей,
+// одинаковый результат на одном сиде в любом окружении.
+function makeRandom(seed) {
+  let a = (Math.floor(Number(seed) || 1) >>> 0) || 1;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * Размножить модель.
+ *
+ * mode:
+ *   'linear' — count копий вдоль offset (по умолчанию [по X, шаг = размер]).
+ *   'radial' — по кругу в плоскости XZ вокруг центра, offset[1] = подъём.
+ *   'grid'   — count × count в плоскости XZ с шагом offset.
+ *   'mirror' — исходник + зеркальная копия (быстрый «симметричный ряд»).
+ *
+ * jitter — детерминированный разброс положения/поворота, seed обязателен.
+ */
+function arrayInstances(positions, indices, {
+  count = 3, mode = 'linear', offset = null, axis = 'x', radius = null, jitter = 0, seed = 1,
+} = {}) {
+  checkInput(positions, indices);
+  const tris = trisOf(indices);
+  const bounds = boundsOf(positions);
+  const size = {
+    x: bounds.maxX - bounds.minX,
+    y: bounds.maxY - bounds.minY,
+    z: bounds.maxZ - bounds.minZ,
+  };
+  const n = Math.max(1, Math.min(512, Math.floor(Number(count) || 1)));
+  const step = Array.isArray(offset)
+    ? offset.map((v) => Number(v) || 0)
+    : axis === 'y' ? [0, size.y, 0] : axis === 'z' ? [0, 0, size.z] : [size.x, 0, 0];
+  const rand = makeRandom(seed);
+  const jitterAmount = Math.max(0, Number(jitter) || 0);
+
+  const placements = [];
+  const modeName = String(mode || 'linear').toLowerCase();
+  if (modeName === 'radial' || modeName === 'ring' || modeName === 'круг') {
+    const r = Number.isFinite(Number(radius)) ? Number(radius) : Math.max(size.x, size.z) * 1.5;
+    // Центр по XZ и подъём из offset: [0] и [1] не используются, крутим вокруг
+    // центра модели, чтобы кольцо встало ровно.
+    const cx = Number(offset?.[0]) || (bounds.minX + bounds.maxX) / 2;
+    const cz = Number(offset?.[2]) || (bounds.minZ + bounds.maxZ) / 2;
+    const cy = Number(offset?.[1]) || 0;
+    const baseAngle = Number.isFinite(Number(axis === 'y' ? null : null)) ? 0 : 0;
+    for (let i = 0; i < n; i++) {
+      const a = baseAngle + (i / n) * Math.PI * 2;
+      placements.push({
+        offset: [cx + Math.sin(a) * r - (bounds.minX + bounds.maxX) / 2, cy, cz + Math.cos(a) * r - (bounds.minZ + bounds.maxZ) / 2],
+        yaw: a,
+      });
+    }
+  } else if (modeName === 'grid' || modeName === 'сетка') {
+    const cells = Math.max(1, Math.min(32, Math.floor(Math.sqrt(n))));
+    for (let i = 0; i < cells; i++) {
+      for (let j = 0; j < cells; j++) {
+        placements.push({ offset: [i * step[0], j * step[1], 0], yaw: 0 });
+      }
+    }
+  } else if (modeName === 'mirror' || modeName === 'зеркало') {
+    placements.push({ offset: [0, 0, 0], yaw: 0 });
+    placements.push({ offset: [step[0], 0, 0], yaw: Math.PI, mirrorX: true });
+  } else {
+    for (let i = 0; i < n; i++) {
+      placements.push({ offset: [step[0] * i, step[1] * i, step[2] * i], yaw: 0 });
+    }
+  }
+
+  const out = [];
+  const idx = [];
+  for (const place of placements) {
+    const base = out.length / 3;
+    const jx = jitterAmount ? (rand() - 0.5) * 2 * jitterAmount : 0;
+    const jy = jitterAmount ? (rand() - 0.5) * 2 * jitterAmount : 0;
+    const jz = jitterAmount ? (rand() - 0.5) * 2 * jitterAmount : 0;
+    const yaw = (Number(place.yaw) || 0) + (jitterAmount ? (rand() - 0.5) * 2 * jitterAmount * 0.5 : 0);
+    const cos = Math.cos(yaw);
+    const sin = Math.sin(yaw);
+    const cx = (bounds.minX + bounds.maxX) / 2;
+    const cz = (bounds.minZ + bounds.maxZ) / 2;
+    for (let v = 0; v < positions.length / 3; v++) {
+      let x = positions[v * 3] - cx;
+      const y = positions[v * 3 + 1];
+      let z = positions[v * 3 + 2] - cz;
+      const rx = x * cos - z * sin;
+      const rz = x * sin + z * cos;
+      x = rx;
+      z = rz;
+      if (place.mirrorX) x = -x;
+      out.push(
+        x + cx + place.offset[0] + jx,
+        y + place.offset[1] + jy,
+        z + cz + place.offset[2] + jz,
+      );
+    }
+    for (const t of tris) {
+      // Отражённая копия требует обратного обхода, иначе нормали внутрь.
+      if (place.mirrorX) idx.push(base + t[0], base + t[2], base + t[1]);
+      else idx.push(base + t[0], base + t[1], base + t[2]);
+    }
+  }
+  return { positions: out, indices: idx, copies: placements.length };
+}
+
+function boundsOf(positions) {
+  let minX = Infinity, minY = Infinity, minZ = Infinity;
+  let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+  for (let i = 0; i < positions.length; i += 3) {
+    const x = positions[i], y = positions[i + 1], z = positions[i + 2];
+    if (x < minX) minX = x; if (x > maxX) maxX = x;
+    if (y < minY) minY = y; if (y > maxY) maxY = y;
+    if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+  }
+  return { minX, minY, minZ, maxX, maxY, maxZ };
+}
+
+/**
+ * Деформация готовой модели.
+ *
+ * mode:
+ *   'bend'  — плавно согнуть вокруг оси, amount = угол в градусах.
+ *   'twist' — закрутить вокруг оси, amount = угол в градусах на длину.
+ *   'taper' — сузить к одному концу, amount = коэффициент на другом конце.
+ *   'noise' — лёгкое дрожание по нормали, amount = амплитуда, seed обязателен.
+ *   'spherify' — стянуть к шару, amount 0..1 (1 = полный шар).
+ *   'flatten' — сплющить по оси, amount = коэффициент (0.5 = вдвое тоньше).
+ */
+function deformMesh(positions, indices, {
+  mode = 'bend', amount = 30, axis = 'y', seed = 1, frequency = 2,
+} = {}) {
+  checkInput(positions, indices);
+  const ax = axis === 'x' ? 0 : axis === 'z' ? 2 : 1;
+  const amp = Number(amount);
+  if (!Number.isFinite(amp)) {
+    throw new RatCoreError('RC-309', `Деформация «${mode}»: amount должен быть числом`,
+      'Например: amount: 30 (угол в градусах для bend).');
+  }
+  const bounds = boundsOf(positions);
+  const lo = ax === 0 ? bounds.minX : ax === 2 ? bounds.minZ : bounds.minY;
+  const hi = ax === 0 ? bounds.maxX : ax === 2 ? bounds.maxZ : bounds.maxY;
+  const span = Math.max(1e-6, hi - lo);
+  const mid = (lo + hi) / 2;
+  const center = [(bounds.minX + bounds.maxX) / 2, (bounds.minY + bounds.maxY) / 2, (bounds.minZ + bounds.maxZ) / 2];
+  const out = new Array(positions.length);
+  const modeName = String(mode || 'bend').toLowerCase();
+  const rand = makeRandom(seed);
+
+  // Оси, перпендикулярные выбранной: для bend/twist нужна плоскость.
+  const perp = ax === 0 ? [1, 2] : ax === 2 ? [0, 1] : [0, 2];
+
+  for (let v = 0; v < positions.length / 3; v++) {
+    let x = positions[v * 3];
+    let y = positions[v * 3 + 1];
+    let z = positions[v * 3 + 2];
+    const p = [x, y, z];
+    const along = p[ax];
+    const t = (along - lo) / span; // 0 в начале, 1 в конце оси
+
+    if (modeName === 'bend' || modeName === 'согнуть') {
+      const angle = (amp * Math.PI) / 180;
+      const bend = angle * (t - 0.5);
+      const a = perp[0];
+      const b = perp[1];
+      const ca = p[a] - center[a];
+      const cb = p[b] - center[b];
+      const cos = Math.cos(bend);
+      const sin = Math.sin(bend);
+      p[a] = center[a] + ca * cos - cb * sin;
+      p[b] = center[b] + ca * sin + cb * cos;
+      // Чтобы сгиб не удлинял модель, подтягиваем вдоль оси.
+      p[ax] = center[ax] + (p[ax] - center[ax]) * (1 - 0.15 * Math.abs(Math.sin(angle / 2)) * Math.abs(t - 0.5) * 2);
+    } else if (modeName === 'twist' || modeName === 'скрутить') {
+      const angle = ((amp * Math.PI) / 180) * (t - 0.5);
+      const a = perp[0];
+      const b = perp[1];
+      const ca = p[a] - center[a];
+      const cb = p[b] - center[b];
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
+      p[a] = center[a] + ca * cos - cb * sin;
+      p[b] = center[b] + ca * sin + cb * cos;
+    } else if (modeName === 'taper' || modeName === 'сузить') {
+      const k = 1 + (amp - 1) * t;
+      for (const a of perp) p[a] = center[a] + (p[a] - center[a]) * k;
+    } else if (modeName === 'noise' || modeName === 'шум') {
+      // Псевдошум по позиции: одинаковые координаты дают одинаковое
+      // смещение, поэтому соседние грани не расходятся и шва нет.
+      const wave = (n) => Math.sin(n * frequency * 6.283185307179586);
+      p[0] += amp * wave(x * 1.7 + y * 0.3 + z * 1.1);
+      p[1] += amp * wave(y * 1.9 + z * 0.4 + x * 0.9);
+      p[2] += amp * wave(z * 2.3 + x * 0.5 + y * 1.3);
+      void rand;
+    } else if (modeName === 'spherify' || modeName === 'шар') {
+      const k = Math.max(0, Math.min(1, amp));
+      const dx = x - center[0], dy = y - center[1], dz = z - center[2];
+      const r = Math.hypot(dx, dy, dz) || 1e-6;
+      const target = Math.max(span, 1e-6) * 0.5;
+      const sx = center[0] + (dx / r) * target;
+      const sy = center[1] + (dy / r) * target;
+      const sz = center[2] + (dz / r) * target;
+      p[0] = x + (sx - x) * k;
+      p[1] = y + (sy - y) * k;
+      p[2] = z + (sz - z) * k;
+    } else if (modeName === 'flatten' || modeName === 'сплющить') {
+      const k = Math.max(0.01, amp);
+      p[ax] = center[ax] + (p[ax] - center[ax]) * k;
+    } else {
+      throw new RatCoreError('RC-103', `Неизвестная деформация «${mode}»`,
+        'Допустимы bend, twist, taper, noise, spherify, flatten.');
+    }
+    out[v * 3] = p[0];
+    out[v * 3 + 1] = p[1];
+    out[v * 3 + 2] = p[2];
+  }
+  return { positions: out, indices: Array.from(indices), mode: modeName };
+}
+
+/**
+ * Упростить модель, если она больше бюджета.
+ *
+ * Метод — стягивание коротких рёбер (edge collapse) в порядке длины: самая
+ * мелкая деталь формы исчезает первой, силуэт сохраняется. Это дешёвый
+ * аналог decimate, но без квадратичных матриц: для игровых моделей разница
+ * незаметна, а код понятен и не тянет за собой линейную алгебру.
+ *
+ * Важно: граница (край листа) не стягивается в внутренность — иначе у
+ * открытой модели поедет контур.
+ */
+function simplifyMesh(positions, indices, { targetTriangles = null, ratio = null } = {}) {
+  checkInput(positions, indices);
+  const tris = trisOf(indices);
+  const triCount = tris.length;
+  // null и undefined — это «не задано», а Number(null) === 0: без явной
+  // проверки на null цель молча становилась нулём и упрощение падало.
+  let target;
+  if (targetTriangles !== null && targetTriangles !== undefined && Number.isFinite(Number(targetTriangles))) {
+    target = Math.floor(Number(targetTriangles));
+  } else if (ratio !== null && ratio !== undefined && Number.isFinite(Number(ratio))) {
+    target = Math.floor(triCount * Math.max(0.01, Math.min(1, Number(ratio))));
+  } else {
+    target = Math.floor(triCount * 0.5);
+  }
+  if (target >= triCount) {
+    return { positions: Array.from(positions), indices: Array.from(indices), before: triCount, after: triCount, collapsed: 0 };
+  }
+  if (target < 4) {
+    throw new RatCoreError('RC-204', `Упрощать до ${target} треугольников нельзя`,
+      'Минимум 4: меньше — уже не форма. Оставь targetTriangles больше.');
+  }
+
+  const pos = Array.from(positions);
+  const vertexCount = pos.length / 3;
+  // Стягивание коротких рёбер. Вершины объединяются через союз (map), поэтому
+  // отдельного пересчёта индексов после каждого шага не нужно.
+  const map = new Int32Array(vertexCount);
+  for (let v = 0; v < vertexCount; v++) map[v] = v;
+  const find = (v) => {
+    let r = v;
+    while (map[r] !== r) r = map[r];
+    while (map[v] !== r) { const n = map[v]; map[v] = r; v = n; }
+    return r;
+  };
+
+  const liveTris = tris.map((t) => t.slice());
+  const faceAlive = new Uint8Array(triCount).fill(1);
+  let remaining = triCount;
+  const trisOfVertex = new Map();
+  for (let t = 0; t < triCount; t++) {
+    for (const v of tris[t]) {
+      if (!trisOfVertex.has(v)) trisOfVertex.set(v, new Set());
+      trisOfVertex.get(v).add(t);
+    }
+  }
+  const edgeFaces = new Map();
+  const ekey = (u, v) => (u < v ? `${u}|${v}` : `${v}|${u}`);
+  for (const t of tris) {
+    for (const [m, n] of [[t[0], t[1]], [t[1], t[2]], [t[2], t[0]]]) {
+      edgeFaces.set(ekey(m, n), (edgeFaces.get(ekey(m, n)) || 0) + 1);
+    }
+  }
+
+  // Изначально открытые рёбра (край листа) — их не считаем поломкой.
+  const initialBoundary = new Set();
+  for (const [key, n] of edgeFaces) if (n === 1) initialBoundary.add(key);
+  const boundaryKeys = initialBoundary;
+
+  const dist = (a, b) => Math.hypot(
+    pos[a * 3] - pos[b * 3],
+    pos[a * 3 + 1] - pos[b * 3 + 1],
+    pos[a * 3 + 2] - pos[b * 3 + 2],
+  );
+
+  // Двоичная куча по длине ребра. Своя, потому что порядок извлечения обязан
+  // быть детерминированным: при равной длине сравниваем номера вершин.
+  const heap = [];
+  const less = (a, b) => (a.len < b.len - 1e-12)
+    || (Math.abs(a.len - b.len) <= 1e-12 && (a.u < b.u || (a.u === b.u && a.v < b.v)));
+  const push = (item) => {
+    heap.push(item);
+    let i = heap.length - 1;
+    while (i > 0) {
+      const parent = (i - 1) >> 1;
+      if (!less(heap[i], heap[parent])) break;
+      const tmp = heap[i]; heap[i] = heap[parent]; heap[parent] = tmp;
+      i = parent;
+    }
+  };
+  const pop = () => {
+    const top = heap[0];
+    const last = heap.pop();
+    if (heap.length) {
+      heap[0] = last;
+      let i = 0;
+      for (;;) {
+        const l = i * 2 + 1;
+        const r = l + 1;
+        let best = i;
+        if (l < heap.length && less(heap[l], heap[best])) best = l;
+        if (r < heap.length && less(heap[r], heap[best])) best = r;
+        if (best === i) break;
+        const tmp = heap[i]; heap[i] = heap[best]; heap[best] = tmp;
+        i = best;
+      }
+    }
+    return top;
+  };
+  // Стягивать разрешено только ребро, у которого ровно две грани. Это не
+  // формальность: у открытого края (одна грань) стягивание уводит контур, а
+  // там, где сходятся три и больше граней, стягивание схлопывает «веер» в
+  // одну точку — и на торе вылезали лишние ветви. Такие рёбра просто не
+  // попадают в очередь.
+  const queued = new Set();
+  const pushEdge = (u, v) => {
+    if (u === v) return;
+    if ((edgeFaces.get(ekey(u, v)) || 0) !== 2) return;
+    const key = ekey(u, v);
+    if (queued.has(key)) return;
+    queued.add(key);
+    push({ u: Math.min(u, v), v: Math.max(u, v), len: dist(u, v) });
+  };
+  for (const t of tris) {
+    pushEdge(t[0], t[1]);
+    pushEdge(t[1], t[2]);
+    pushEdge(t[2], t[0]);
+  }
+
+  // Соседи живой вершины по живым граням.
+  const neighboursOf = (v) => {
+    const out = new Set();
+    for (const t of trisOfVertex.get(v) || []) {
+      if (!faceAlive[t]) continue;
+      for (const w of liveTris[t]) if (w !== v) out.add(find(w));
+    }
+    out.delete(v);
+    return out;
+  };
+  while (remaining > target && heap.length) {
+    const item = pop();
+      queued.delete(ekey(item.u, item.v));
+    const a = find(item.u);
+    const b = find(item.v);
+    if (a === b) continue;
+    if ((edgeFaces.get(ekey(a, b)) || 0) !== 2) continue;
+
+    // Грань нулевой площади (три точки почти на одной прямой). Такое
+    // стягивание сплющивает соседний треугольник в линию, и его рёбра
+    // выпадают из оболочки — детектор честно видит дыры.
+    const triangleIsDegenerate = (tri) => {
+      const q = [find(tri[0]), find(tri[1]), find(tri[2])];
+      if (q[0] === q[1] || q[1] === q[2] || q[0] === q[2]) return true;
+      // Координаты меряем во float32 — именно в нём вершины лягут в хранилище.
+      // В float64 треугольник ещё имеет площадь, а после округления три точки
+      // встают на одну прямую; детектор считает такую грань вырожденной и не
+      // учитывает её рёбра — на замкнутой оболочке это выглядело как 10–13
+      // «открытых» рёбер. Округляем здесь, чтобы решение принималось по той
+      // геометрии, которая реально сохранится.
+      const f = Math.fround;
+      const ax = f(pos[q[0] * 3]), ay = f(pos[q[0] * 3 + 1]), az = f(pos[q[0] * 3 + 2]);
+      const ux = f(pos[q[1] * 3]) - ax, uy = f(pos[q[1] * 3 + 1]) - ay, uz = f(pos[q[1] * 3 + 2]) - az;
+      const vx = f(pos[q[2] * 3]) - ax, vy = f(pos[q[2] * 3 + 1]) - ay, vz = f(pos[q[2] * 3 + 2]) - az;
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      return Math.hypot(nx, ny, nz) / 2 < 1e-9;
+    };
+
+    const shared = [...(trisOfVertex.get(b) || [])].filter((t) => faceAlive[t] && trisOfVertex.get(a)?.has(t));
+    if (!shared.length) continue;
+
+    // Проверка «линка» (link condition) — полная, а не «ровно две общие
+    // грани». Достаточно двух общих граней, но у полюса сферы сходятся
+    // десяток, и стягивание двух рёбер там склеивает соседние грани в одну:
+    // появлялись рёбра с четырьмя гранями (неманифолд) и терялся объём.
+    // Настоящее условие: у a и b ровно ДВЕ общие соседние вершины.
+    if (shared.length !== 2) continue;
+    // Не трогаем вершину, у которой уже есть неманифолдное ребро (3+ грани):
+    // стягивание такой вершины рвёт стык и оставляет дыры. В сцене с
+    // отверстиями такие места — кольцо вокруг выреза, и упрощение честно
+    // сообщало 24 открытых ребра, хотя до него их было 0.
+    const vertexIsNonManifold = (v) => [...neighboursOf(v)].some((w) => (edgeFaces.get(ekey(v, w)) || 0) > 2);
+    if (vertexIsNonManifold(a) || vertexIsNonManifold(b)) continue;
+    const ringA = new Set();
+    for (const w of neighboursOf(a)) ringA.add(w);
+    ringA.delete(b);
+    const ringB = new Set();
+    for (const w of neighboursOf(b)) ringB.add(w);
+    ringB.delete(a);
+    let common = 0;
+    const commonSet = new Set();
+    for (const w of ringA) if (ringB.has(w)) { common++; commonSet.add(w); }
+    if (common !== 2) continue;
+    // Условие корректности стягивания (link condition по ГОСТ книг по мешам):
+    // у a и b должны быть ровно две общие грани И ровно две общие соседние
+    // вершины. Второе я проверял, но недостаточно: проверять надо ещё, что
+    // общий сосед w соединён рёбрами и с a, и с b. Если w связан с обоими, то
+    // после слияния треугольники (a,w,x) и (b,w,y) могут лечь на одно ребро —
+    // так и появлялись рёбра с тремя гранями. Считаем «треугольник вокруг
+    // ребра» замкнутым только если каждый общий сосед образует с a и b ровно
+    // две грани.
+    let safe = true;
+    for (const w of commonSet) {
+      const withA = [...(trisOfVertex.get(a) || [])].filter((t) => faceAlive[t] && liveTris[t].includes(w)).length;
+      const withB = [...(trisOfVertex.get(b) || [])].filter((t) => faceAlive[t] && liveTris[t].includes(w)).length;
+      if (withA !== 2 || withB !== 2) { safe = false; break; }
+    }
+    if (!safe) continue;
+
+    for (const t of shared) {
+      faceAlive[t] = 0;
+      remaining--;
+      const [x, y, z] = liveTris[t];
+      for (const [m, n] of [[x, y], [y, z], [z, x]]) edgeFaces.set(ekey(m, n), (edgeFaces.get(ekey(m, n)) || 0) - 1);
+    }
+    const movedTris = [...(trisOfVertex.get(b) || [])].filter((t) => faceAlive[t]);
+    for (const t of movedTris) {
+      const tri = liveTris[t];
+      for (const [m, n] of [[tri[0], tri[1]], [tri[1], tri[2]], [tri[2], tri[0]]]) {
+        edgeFaces.set(ekey(m, n), (edgeFaces.get(ekey(m, n)) || 0) - 1);
+      }
+      for (let i = 0; i < 3; i++) if (tri[i] === b) tri[i] = a;
+      for (const [m, n] of [[tri[0], tri[1]], [tri[1], tri[2]], [tri[2], tri[0]]]) {
+        edgeFaces.set(ekey(m, n), (edgeFaces.get(ekey(m, n)) || 0) + 1);
+      }
+      if (!trisOfVertex.has(a)) trisOfVertex.set(a, new Set());
+      trisOfVertex.get(a).add(t);
+    }
+    trisOfVertex.delete(b);
+    map[b] = a;
+    // Контроль целостности: после слияния в окрестности не должно появиться
+    // ребро с одной гранью. Если появилось (за пределами исходной границы) —
+    // шаг откатываем: лучше менее подробная модель, но без щели.
+    let broke = false;
+    for (const w of neighboursOf(a)) {
+      const key = ekey(a, w);
+      const faces = edgeFaces.get(key) || 0;
+      // Ровно две грани — норма. Меньше — дыра (если её не было изначально),
+      // БОЛЬШЕ — неманифолдное ребро: три и более граней на одном ребре
+      // детектор (и любой импортёр) считает дефектом. Так появлялись 20
+      // неманифолдных рёбер при упрощении детали с отверстием: у обода
+      // сходились грани из двух разных «колец».
+      if (faces !== 2 && !boundaryKeys.has(key)) broke = true;
+      if (faces > 2) broke = true;
+    }
+    // Треугольник нулевой площади. Его нельзя просто выбросить: он покрывал
+    // ноль площади, но топологически закрывал три ребра, и после удаления
+    // детектор видел дыры — упрощение сцены с отверстиями давало 12
+    // «открытых» рёбер на замкнутой оболочке. Значит стягивание, которое
+    // сплющивает соседнюю грань в линию, откатываем целиком.
+    if (!broke) {
+      for (const t of movedTris) {
+        if (triangleIsDegenerate(liveTris[t])) { broke = true; break; }
+      }
+    }
+    if (broke) {
+      // Возврат состояния: грани, вершины и счётчики как были.
+      for (const t of shared) {
+        faceAlive[t] = 1;
+        remaining++;
+        const [x, y, z] = liveTris[t];
+        for (const [m, n] of [[x, y], [y, z], [z, x]]) edgeFaces.set(ekey(m, n), (edgeFaces.get(ekey(m, n)) || 0) + 1);
+      }
+      // Возвращаем индексы граней b и снимаем их с a.
+      for (const t of movedTris) {
+        const tri = liveTris[t];
+        for (const [m, n] of [[tri[0], tri[1]], [tri[1], tri[2]], [tri[2], tri[0]]]) {
+          edgeFaces.set(ekey(m, n), (edgeFaces.get(ekey(m, n)) || 0) - 1);
+        }
+        for (let i = 0; i < 3; i++) if (tri[i] === a) tri[i] = b;
+        for (const [m, n] of [[tri[0], tri[1]], [tri[1], tri[2]], [tri[2], tri[0]]]) {
+          edgeFaces.set(ekey(m, n), (edgeFaces.get(ekey(m, n)) || 0) + 1);
+        }
+        trisOfVertex.get(a)?.delete(t);
+        if (!trisOfVertex.has(b)) trisOfVertex.set(b, new Set());
+        trisOfVertex.get(b).add(t);
+      }
+      map[b] = b;
+      continue;
+    }
+    for (const w of neighboursOf(a)) pushEdge(a, w);
+  }
+
+  // Вырожденные грани (три точки на одной прямой) выбрасываем вместе с
+  // мёртвыми вершинами. Стягивание иногда оставляет треугольник нулевой
+  // площади — его рёбра детектор дефектов считает дырами и часть рёбер
+  // получает три грани, хотя модель целая. Так упрощение сцены с
+  // отверстиями показывало 13 «открытых» рёбер при полностью замкнутой
+  // оболочке.
+  const outIdx = [];
+  for (let t = 0; t < triCount; t++) {
+    if (!faceAlive[t]) continue;
+    const a = find(liveTris[t][0]);
+    const b = find(liveTris[t][1]);
+    const c = find(liveTris[t][2]);
+    outIdx.push(a, b, c);
+  }
+  // Мёртвые вершины выбрасываем: иначе в буфере остаются точки, которых нет
+  // в гранях, и проверка нормалей спотыкается о них.
+  const remap = new Int32Array(vertexCount).fill(-1);
+  const outPos = [];
+  const finalIdx = [];
+  for (const v of outIdx) {
+    if (remap[v] === -1) {
+      remap[v] = outPos.length / 3;
+      outPos.push(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]);
+    }
+    finalIdx.push(remap[v]);
+  }
+  return {
+    positions: outPos,
+    indices: finalIdx,
+    before: triCount,
+    after: finalIdx.length / 3,
+    collapsed: triCount - finalIdx.length / 3,
+  };
+}
+
+/** Лежит ли треугольник на границе (есть ребро с одной гранью). */
+function edgeOnBoundary(tri, neighbours, vertexTris) {
+  for (let i = 0; i < 3; i++) {
+    const a = tri[i];
+    const b = tri[(i + 1) % 3];
+    const sharedFaces = [...(vertexTris.get(a) || [])].filter((t) => vertexTris.get(b)?.has(t)).length;
+    if (sharedFaces <= 1) return true;
+  }
+  return false;
+}
+    exports["arrayInstances"] = arrayInstances;
+    exports["deformMesh"] = deformMesh;
+    exports["simplifyMesh"] = simplifyMesh;
+  });
+
+  __define("src/assets/mesh-surface.js", function (exports, __import) {
+    var { RatCoreError } = __import("src/core/seal.js");
+    var { computeBounds } = __import("src/assets/mesh-builder.js");
+/* Развёртка, покраска и словесное описание формы.
+
+   Три инструмента, которых не хватало, чтобы модель можно было довести до
+   вида: unwrap раскладывает сетку на плоскость без разрыва вершин,
+   paint красит вершины (градиент, пятна, по картинке), describe объясняет
+   словами, что получилось — чтобы ИИ не гадал по числам.
+
+   Всё детерминировано и не тянет внешних зависимостей. */
+
+
+
+
+/** Проекционная развёртка с сохранением связности вершин. */
+function planarUnwrap(positions, indices, { mode = 'cylindrical', tile = 1 } = {}) {
+  const count = positions.length / 3;
+  if (!count) throw new RatCoreError('RC-103', 'build.unwrap: меш пуст', 'Сначала построй геометрию.');
+  const bounds = computeBounds(positions);
+  const cx = (bounds.minX + bounds.maxX) / 2;
+  const cz = (bounds.minZ + bounds.maxZ) / 2;
+  const height = Math.max(1e-6, bounds.maxY - bounds.minY);
+  const uvs = new Float32Array(count * 2);
+  for (let i = 0; i < count; i++) {
+    const x = positions[i * 3] - cx;
+    const y = positions[i * 3 + 1] - bounds.minY;
+    const z = positions[i * 3 + 2] - cz;
+    let u, v;
+    if (mode === 'planar') {
+      // Плоская проекция сверху: подходит для плоских предметов (блин, лист).
+      u = (positions[i * 3] - bounds.minX) / Math.max(1e-6, bounds.maxX - bounds.minX);
+      v = (positions[i * 3 + 2] - bounds.minZ) / Math.max(1e-6, bounds.maxZ - bounds.minZ);
+    } else if (mode === 'spherical') {
+      const radius = Math.max(1e-6, Math.hypot(x, y - height / 2, z));
+      u = 0.5 + Math.atan2(z, x) / (2 * Math.PI);
+      v = 0.5 + Math.asin(Math.max(-1, Math.min(1, (y - height / 2) / radius))) / Math.PI;
+    } else {
+      // Цилиндр: угол вокруг оси Y + высота. Шов проходит по −Z, и в нём
+      // значения UV «перескакивают» с 1 на 0 — это нормально для текстуры,
+      // специально разрывать вершины не нужно.
+      const angle = Math.atan2(z, x);
+      u = 0.5 + angle / (2 * Math.PI);
+      v = y / height;
+    }
+    uvs[i * 2] = u * (tile > 0 ? tile : 1);
+    uvs[i * 2 + 1] = v * (tile > 0 ? tile : 1);
+  }
+  // Метрика: сколько граней развёртка «схлопнула».
+  //
+  // Считать надо не площадь UV (у вертикальной грани цилиндрической
+  // развёртки она нулевая — это норма, а не дефект), а РАСТЯЖЕНИЕ: если
+  // грань была невырожденной в 3D, но стала нулевой в UV, рисунок на ней не
+  // появится. Именно это и называется «схлопнутая развёртка».
+  let degenerate = 0;
+  for (let t = 0; t + 2 < indices.length; t += 3) {
+    const a = indices[t], b = indices[t + 1], c = indices[t + 2];
+    const ax = positions[a * 3], ay = positions[a * 3 + 1], az = positions[a * 3 + 2];
+    const ux = positions[b * 3] - ax, uy = positions[b * 3 + 1] - ay, uz = positions[b * 3 + 2] - az;
+    const vx = positions[c * 3] - ax, vy = positions[c * 3 + 1] - ay, vz = positions[c * 3 + 2] - az;
+    const area3d = Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / 2;
+    if (area3d < 1e-12) continue;
+    const areaUv = Math.abs((uvs[b * 2] - uvs[a * 2]) * (uvs[c * 2 + 1] - uvs[a * 2 + 1])
+      - (uvs[b * 2 + 1] - uvs[a * 2 + 1]) * (uvs[c * 2] - uvs[a * 2])) / 2;
+    if (areaUv < 1e-10) degenerate++;
+  }
+  return {
+    uvs, mode, degenerate, seamIslands: 1,
+    // Честная оговорка: у цилиндрической развёртки крышки (горизонтальные
+    // грани) схлопываются в линию — это свойство проекции, а не ошибка.
+    note: degenerate > 0
+      ? `схлопнулось граней: ${degenerate}. Для цилиндрической проекции это крышки: у детали с торцами их не развернуть плоско без шва. Если нужна развёртка без потерь для печати — используй mode: "planar" по нужной оси.`
+      : null,
+  };
+}
+
+/**
+ * Краска на вершины → текстура. Возвращает пиксели 0xAABBGGRR и сводку.
+ * Режимы: solid, gradient (по Y), noise (детерминированный), radial.
+ */
+function paintTexture(positions, indices, {
+  mode = 'solid', color = '#8fb8d8', color2 = null, size = 256, seed = 1, pattern = 'rough',
+} = {}) {
+  const width = Math.max(8, Math.min(1024, Math.round(size)));
+  const height = width;
+  const count = positions.length / 3;
+  if (!count) throw new RatCoreError('RC-103', 'build.paint: нечего красить', 'Сначала построй геометрию.');
+  const bounds = computeBounds(positions);
+  const base = parseColor(color);
+  const second = color2 ? parseColor(color2) : null;
+  const uvs = planarUnwrap(positions, indices, { mode: 'cylindrical' }).uvs;
+  const pixels = new Uint32Array(width * height);
+
+  // Детерминированный шум: LCG по сиду, без Math.random.
+  let state = (Number(seed) || 1) >>> 0;
+  const nextRandom = () => {
+    state = (state * 1664525 + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+
+  const heightAt = (u, v) => {
+    // Наложение треугольников «кто выше, тот и красит»: простой z-буфер по UV.
+    let best = -Infinity;
+    let shade = 0;
+    for (let t = 0; t + 2 < indices.length; t += 3) {
+      const a = indices[t], b = indices[t + 1], c = indices[t + 2];
+      const ax = uvs[a * 2], ay = uvs[a * 2 + 1];
+      const bx = uvs[b * 2], by = uvs[b * 2 + 1];
+      const cx2 = uvs[c * 2], cy2 = uvs[c * 2 + 1];
+      const den = (by - cy2) * (ax - cx2) + (cx2 - bx) * (ay - cy2);
+      if (Math.abs(den) < 1e-12) continue;
+      const w1 = ((by - cy2) * (u - cx2) + (cx2 - bx) * (v - cy2)) / den;
+      const w2 = ((cy2 - ay) * (u - cx2) + (ax - cx2) * (v - cy2)) / den;
+      const w3 = 1 - w1 - w2;
+      if (w1 < -1e-6 || w2 < -1e-6 || w3 < -1e-6) continue;
+      const y = w1 * positions[a * 3 + 1] + w2 * positions[b * 3 + 1] + w3 * positions[c * 3 + 1];
+      if (y > best) { best = y; shade = w3; }
+    }
+    return { hit: best > -Infinity, y: best, shade };
+  };
+
+  let painted = 0;
+  const spanY = Math.max(1e-6, bounds.maxY - bounds.minY);
+  for (let py = 0; py < height; py++) {
+    for (let px = 0; px < width; px++) {
+      const u = px / width;
+      const v = 1 - py / height;
+      const found = heightAt(u, v);
+      if (!found.hit) {
+        pixels[py * width + px] = packAlpha(0, 0, 0, 0);
+        continue;
+      }
+      let rgb;
+      if (mode === 'gradient' && second) {
+        const t = Math.max(0, Math.min(1, (found.y - bounds.minY) / spanY));
+        rgb = [lerp(base.r, second.r, t), lerp(base.g, second.g, t), lerp(base.b, second.b, t)];
+      } else if (mode === 'noise') {
+        const n = nextRandom();
+        const k = 0.75 + n * 0.5;
+        rgb = [base.r * k, base.g * k, base.b * k];
+      } else if (mode === 'radial' && second) {
+        const dx = u - 0.5, dy = v - 0.5;
+        const t = Math.min(1, Math.hypot(dx, dy) * 2);
+        rgb = [lerp(base.r, second.r, t), lerp(base.g, second.g, t), lerp(base.b, second.b, t)];
+      } else {
+        rgb = [base.r, base.g, base.b];
+      }
+      // Лёгкое затенение по граням: плоская заливка выглядит мёртвой.
+      const shade = pattern === 'flat' ? 1 : 0.82 + found.shade * 0.18;
+      pixels[py * width + px] = packAlpha(rgb[0] * shade, rgb[1] * shade, rgb[2] * shade, 255);
+      painted++;
+    }
+  }
+  return {
+    width, height, pixels,
+    report: {
+      mode,
+      painted,
+      coverage: Number((painted / (width * height)).toFixed(3)),
+      colors: second ? [color, color2] : [color],
+    },
+  };
+}
+
+/** Словами о форме: что это по пропорциям, где центр, что стоит на земле. */
+function describeShape(probe, extras = {}) {
+  // probe отдаёт size {x,y,z}; старый вид bounds {minX..maxZ} тоже понимаем,
+  // чтобы функция не зависела от того, кто её позвал.
+  const size = probe.size || {};
+  const b = probe.bounds || {};
+  const width = Number(size.x ?? (b.maxX - b.minX) ?? 0);
+  const height = Number(size.y ?? (b.maxY - b.minY) ?? 0);
+  const depth = Number(size.z ?? (b.maxZ - b.minZ) ?? 0);
+  const volume = Number(probe.volume) || 0;
+  const volumeBox = Math.max(1e-9, width * height * depth);
+  const fill = volume / volumeBox;
+  const parts = [];
+  if (fill > 0.72) parts.push('плотный, почти как коробка');
+  else if (fill > 0.45) parts.push('объёмный, с выпуклыми боками');
+  else if (fill > 0.2) parts.push('тонкий в сечении, силуэт важнее объёма');
+  else parts.push('очень тонкий — похоже на пластину или прут');
+
+  const ratios = [width, height, depth];
+  const max = Math.max(...ratios);
+  const which = max === height ? 'вытянуто вверх' : max === width ? 'вытянуто вбок' : 'вытянуто вглубь';
+  parts.push(which);
+
+  if (extras.islands > 1) parts.push(`состоит из ${extras.islands} отдельных кусков`);
+  else parts.push('цельное');
+  // watertight может прийти из probe (поле watertight) или из дефектов.
+  // Раньше брали только extras.watertight, а probe отдаёт его в корне —
+  // описание всегда говорило «есть открытые края», даже у закрытого куба.
+  const tight = extras.watertight ?? probe.watertight ?? null;
+  if (tight === true) parts.push('оболочка закрыта со всех сторон');
+  else if (tight === false) parts.push('есть открытые края — это видно на просвет');
+
+  const sizeWord = max > 2 ? 'крупное' : max > 0.4 ? 'обычное' : max > 0.08 ? 'мелкое' : 'крошечное';
+  return {
+    summary: `${sizeWord} тело: ${parts.join(', ')}.`,
+    fill: Number(fill.toFixed(3)),
+    proportions: {
+      width: Number(width.toFixed(3)),
+      height: Number(height.toFixed(3)),
+      depth: Number(depth.toFixed(3)),
+      longest: max === height ? 'высота' : max === width ? 'ширина' : 'глубина',
+    },
+    parts,
+  };
+}
+
+function parseColor(input) {
+  const s = String(input || '#8fb8d8').trim();
+  if (s.startsWith('#')) {
+    const hex = s.slice(1);
+    const full = hex.length === 3 ? hex.split('').map((c) => c + c).join('') : hex;
+    const n = parseInt(full.slice(0, 6), 16);
+    if (!Number.isFinite(n)) throw new RatCoreError('RC-309', `Цвет «${input}» не разобран`, 'Нужен вид #RRGGBB.');
+    return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+  }
+  const m = s.match(/rgba?\(([^)]+)\)/i);
+  if (m) {
+    const [r, g, b] = m[1].split(',').map((v) => Number(v.trim()));
+    return { r: r || 0, g: g || 0, b: b || 0 };
+  }
+  const named = { red: [214, 69, 65], green: [80, 160, 90], blue: [70, 120, 200], white: [240, 240, 240], black: [30, 30, 30], grey: [140, 140, 140], gray: [140, 140, 140], yellow: [230, 200, 80], orange: [230, 140, 60] }[s.toLowerCase()];
+  if (named) return { r: named[0], g: named[1], b: named[2] };
+  throw new RatCoreError('RC-309', `Цвет «${input}» не разобран`, 'Нужен #RRGGBB или имя: red, green, blue, white, black, grey, yellow, orange.');
+}
+
+const lerp = (a, b, t) => a + (b - a) * t;
+// В движке пиксели упакованы как 0xAABBGGRR (см. raster.js).
+const packAlpha = (r, g, b, a) => (((a & 255) << 24) | ((b & 255) << 16) | ((g & 255) << 8) | (r & 255)) >>> 0;
+    exports["planarUnwrap"] = planarUnwrap;
+    exports["paintTexture"] = paintTexture;
+    exports["describeShape"] = describeShape;
+  });
+
+  __define("src/assets/mesh-topology.js", function (exports, __import) {
+    var { RatCoreError } = __import("src/core/seal.js");
+// Топология: то, чем модель делают «как в блендере», а не склеиванием коробок.
+//
+// Здесь четыре операции, и все они меняют не положение вершин, а СВЯЗИ между
+// ними. Поэтому каждая принимает и возвращает индексированную геометрию
+// (positions + indices), а не готовый меш: результат ещё должен пройти
+// buildIndexedGeometry, чтобы попасть под ToolGuard и запечататься как все.
+//
+// Правила те же, что у остального движка: 0 зависимостей, никакого
+// Math.random(), детерминизм на одном входе.
+
+
+
+// ───────────────────────────── Общие помощники ─────────────────────────────
+
+/** Список треугольников из плоских индексов: [[a,b,c], ...]. */
+function trisOf(indices) {
+  const tris = [];
+  for (let i = 0; i + 2 < indices.length; i += 3) {
+    tris.push([indices[i], indices[i + 1], indices[i + 2]]);
+  }
+  return tris;
+}
+
+/** Грани как многоугольники — нужны и Catmull-Clark, и фаске. */
+function polygonsOf(indices, tris) {
+  return tris;
+}
+
+function pointOf(positions, v) {
+  return [positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2]];
+}
+
+function pushPoint(out, p) {
+  out.push(p[0], p[1], p[2]);
+  return out.length / 3 - 1;
+}
+
+function sub(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
+function add(a, b) { return [a[0] + b[0], a[1] + b[1], a[2] + b[2]]; }
+function mul(a, k) { return [a[0] * k, a[1] * k, a[2] * k]; }
+function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+function cross(a, b) {
+  return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+}
+function len(a) { return Math.hypot(a[0], a[1], a[2]); }
+function norm(a) {
+  const l = len(a) || 1;
+  return [a[0] / l, a[1] / l, a[2] / l];
+}
+
+/** Ключ ребра без учёта направления: «меньший|больший». */
+function edgeKey(a, b) {
+  return a < b ? `${a}|${b}` : `${b}|${a}`;
+}
+
+/**
+ * Рёбра модели: кто с кем сосед и сколько граней на ребре.
+ * @returns {Map<string, {a:number,b:number,faces:number[]}>}
+ */
+function buildEdgeMap(faces) {
+  const edges = new Map();
+  for (let f = 0; f < faces.length; f++) {
+    const poly = faces[f];
+    // Обходим весь многоугольник. Раньше здесь были жёстко три вершины, и
+    // после склейки четырёхугольников Catmull-Clark терял два ребра из
+    // четырёх — на втором уровне появлялись пустые индексы.
+    for (let i = 0; i < poly.length; i++) {
+      const u = poly[i];
+      const v = poly[(i + 1) % poly.length];
+      const key = edgeKey(u, v);
+      let rec = edges.get(key);
+      if (!rec) {
+        rec = { a: Math.min(u, v), b: Math.max(u, v), faces: [] };
+        edges.set(key, rec);
+      }
+      rec.faces.push(f);
+    }
+  }
+  return edges;
+}
+
+function checkInput(positions, indices) {
+  if (!positions || positions.length < 9) {
+    throw new RatCoreError('RC-201', 'Для правки топологии нужно хотя бы 3 вершины',
+      'Передай positions: [x,y,z,...] и indices: [a,b,c,...].');
+  }
+  if (!indices || indices.length < 3 || indices.length % 3 !== 0) {
+    throw new RatCoreError('RC-201', `Индексы должны быть кратны трём, а их ${indices ? indices.length : 0}`,
+      'Список треугольников: три индекса на грань, без пропусков.');
+  }
+  const vertexCount = positions.length / 3;
+  for (let i = 0; i < indices.length; i++) {
+    const v = indices[i];
+    if (!Number.isInteger(v) || v < 0 || v >= vertexCount) {
+      throw new RatCoreError('RC-208', `Индекс ${v} на позиции ${i} вне модели (вершин ${vertexCount})`,
+        `Каждый индекс обязан быть целым от 0 до ${vertexCount - 1}.`);
+    }
+  }
+}
+
+// ─────────────────────────── Catmull-Clark ───────────────────────────
+//
+// Классическая схема: на каждом уровне
+//   1) грань даёт точку-центр (среднее её вершин),
+//   2) ребро даёт точку-центр (среднее двух концов и двух центров граней),
+//   3) старая вершина сдвигается к (F + 2R + (n-3)P) / n,
+//   4) каждый n-угольник распадается на n четырёхугольников.
+// После этого сетка четырёхугольная, и следующий уровень её только округляет.
+//
+// Треугольный вход — не беда: первый уровень превращает каждый треугольник
+// в три четырёхугольника, дальше схеме всё равно, чем был предок.
+//
+// Открытые границы (край листа) считаются по «граничному» правилу: вершина
+// края смещается к середине своего граничного ребра, иначе край съёживается
+// внутрь и плоскость превращается в оладушек.
+
+function catmullClark(positions, indices, { levels = 1, keepBoundary = true } = {}) {
+  checkInput(positions, indices);
+  let pos = Array.from(positions);
+  let tris = trisOf(indices);
+  const steps = Math.max(0, Math.min(4, Math.floor(Number(levels) || 1)));
+
+  for (let step = 0; step < steps; step++) {
+    // Многоугольники текущего уровня. После первого шага их нет — только
+    // четырёхугольники, но храним общий вид, чтобы работало на любом входе.
+    const faces = tris;
+    const faceCount = faces.length;
+    const vertexCount = pos.length / 3;
+
+    const edgeMap = buildEdgeMap(faces);
+    // Граничные рёбра: одна грань. Внутренние: две (у неманифолдных больше,
+    // но такие модели сюда обычно не доходят — приёмка ловит раньше).
+    const boundaryEdges = [];
+    const edgeOrder = [];
+    for (const [key, rec] of edgeMap) {
+      edgeOrder.push({ key, ...rec });
+      if (rec.faces.length === 1) boundaryEdges.push(rec);
+    }
+
+    // 1) Точка грани.
+    const facePoint = new Array(faceCount);
+    for (let f = 0; f < faceCount; f++) {
+      const verts = faces[f];
+      let sum = [0, 0, 0];
+      for (const v of verts) sum = add(sum, pointOf(pos, v));
+      facePoint[f] = mul(sum, 1 / verts.length);
+    }
+
+    // 2) Точка ребра.
+    const edgePoint = new Map();
+    for (const rec of edgeOrder) {
+      const pa = pointOf(pos, rec.a);
+      const pb = pointOf(pos, rec.b);
+      const mid = mul(add(pa, pb), 0.5);
+      if (rec.faces.length >= 2) {
+        const f0 = facePoint[rec.faces[0]];
+        const f1 = facePoint[rec.faces[1]];
+        edgePoint.set(rec.key, mul(add(add(pa, pb), add(f0, f1)), 0.25));
+      } else {
+        // Граница: середина ребра, без влияния грани (иначе край уползает).
+        edgePoint.set(rec.key, mid);
+      }
+    }
+
+    // 3) Сдвиг старых вершин.
+    const adjacency = new Array(vertexCount);
+    for (let v = 0; v < vertexCount; v++) adjacency[v] = { faces: [], edges: [] };
+    for (let f = 0; f < faceCount; f++) {
+      for (const v of faces[f]) adjacency[v].faces.push(f);
+    }
+    for (const rec of edgeOrder) {
+      adjacency[rec.a].edges.push({ other: rec.b, key: rec.key });
+      adjacency[rec.b].edges.push({ other: rec.a, key: rec.key });
+    }
+
+    const newVertexPoint = new Array(vertexCount);
+    for (let v = 0; v < vertexCount; v++) {
+      const info = adjacency[v];
+      const P = pointOf(pos, v);
+      const n = info.faces.length;
+      if (n === 0) {
+        newVertexPoint[v] = P;
+        continue;
+      }
+      const boundaryNeighbours = info.edges.filter((e) => edgeMap.get(e.key).faces.length === 1);
+      if (keepBoundary && boundaryNeighbours.length >= 2) {
+        // Правило края: середина двух соседей по краю — край остаётся гладким
+        // и не втягивается внутрь.
+        const a = pointOf(pos, boundaryNeighbours[0].other);
+        const b = pointOf(pos, boundaryNeighbours[1].other);
+        newVertexPoint[v] = mul(add(mul(P, 2), add(a, b)), 0.25);
+        continue;
+      }
+      let F = [0, 0, 0];
+      for (const f of info.faces) F = add(F, facePoint[f]);
+      F = mul(F, 1 / n);
+      let R = [0, 0, 0];
+      for (const e of info.edges) {
+        R = add(R, mul(add(P, pointOf(pos, e.other)), 0.5));
+      }
+      R = mul(R, 1 / Math.max(1, info.edges.length));
+      // (F + 2R + (n-3)P) / n
+      const moved = mul(add(add(F, mul(R, 2)), mul(P, n - 3)), 1 / n);
+      newVertexPoint[v] = moved;
+    }
+
+    // 4) Новая сетка. Каждая грань → n четырёхугольников:
+    //    [вершина, точка ребра, точка грани, точка другого ребра].
+    const out = [];
+    const newFacePointIdx = new Array(faceCount);
+    for (let f = 0; f < faceCount; f++) newFacePointIdx[f] = pushPoint(out, facePoint[f]);
+    const edgeIdx = new Map();
+    for (const rec of edgeOrder) edgeIdx.set(rec.key, pushPoint(out, edgePoint.get(rec.key)));
+    // Старые вершины идут блоком: их номера сохраняются, так проще связывать.
+    const baseVertex = out.length / 3;
+    for (let v = 0; v < vertexCount; v++) pushPoint(out, newVertexPoint[v]);
+
+    const newTris = [];
+    for (let f = 0; f < faceCount; f++) {
+      const verts = faces[f];
+      for (let i = 0; i < verts.length; i++) {
+        const v = verts[i];
+        const next = verts[(i + 1) % verts.length];
+        const prev = verts[(i - 1 + verts.length) % verts.length];
+        const eNext = edgeIdx.get(edgeKey(v, next));
+        const ePrev = edgeIdx.get(edgeKey(prev, v));
+        const q = [baseVertex + v, eNext, newFacePointIdx[f], ePrev];
+        // Четырёхугольник разбиваем по короткой диагонали — так форма
+        // на угловых местах меньше «складывается винтом».
+        const d1 = len(sub(out.slice(q[0] * 3, q[0] * 3 + 3), out.slice(q[2] * 3, q[2] * 3 + 3)));
+        const d2 = len(sub(out.slice(q[1] * 3, q[1] * 3 + 3), out.slice(q[3] * 3, q[3] * 3 + 3)));
+        if (d1 <= d2) {
+          newTris.push([q[0], q[1], q[2]], [q[0], q[2], q[3]]);
+        } else {
+          newTris.push([q[0], q[1], q[3]], [q[1], q[2], q[3]]);
+        }
+      }
+    }
+
+    pos = out;
+    tris = newTris;
+    // Дальше схема работает только с треугольниками; чтобы следующий уровень
+    // был честным Catmull-Clark, четырёхугольники надо вернуть как четырёх-
+    // угольники, а не как два треугольника. Поэтому пересобираем список
+    // многоугольников из треугольников, склеивая пары по общей диагонали.
+    tris = mergeQuads(newTris);
+  }
+
+  const outIndices = [];
+  for (const poly of tris) {
+    for (let i = 1; i + 1 < poly.length; i++) outIndices.push(poly[0], poly[i], poly[i + 1]);
+  }
+  return { positions: pos, indices: outIndices, levels: steps };
+}
+
+/**
+ * Склеить пары треугольников в четырёхугольники по общей диагонали.
+ * Нужно между уровнями Catmull-Clark: если скормить схеме два треугольника
+ * вместо одного четырёхугольника, каждая «лишняя» вершина получит лишнюю
+ * валентность и поверхность пойдёт буграми.
+ */
+function mergeQuads(tris) {
+  const used = new Uint8Array(tris.length);
+  const edgeToTris = new Map();
+  for (let t = 0; t < tris.length; t++) {
+    const [a, b, c] = tris[t];
+    for (const [u, v] of [[a, b], [b, c], [c, a]]) {
+      const key = edgeKey(u, v);
+      if (!edgeToTris.has(key)) edgeToTris.set(key, []);
+      edgeToTris.get(key).push(t);
+    }
+  }
+  const out = [];
+  for (let t = 0; t < tris.length; t++) {
+    if (used[t]) continue;
+    const [a, b, c] = tris[t];
+    let merged = false;
+    for (const key of [edgeKey(a, b), edgeKey(b, c), edgeKey(c, a)]) {
+      const list = edgeToTris.get(key) || [];
+      if (list.length !== 2) continue;
+      const other = list[0] === t ? list[1] : list[0];
+      if (used[other]) continue;
+      const o = tris[other];
+      // Общая диагональ — ребро key. Собираем четырёхугольник, обходя оба
+      // треугольника так, чтобы общая вершина не повторялась.
+      const quad = orderQuad(tris[t], o);
+      if (!quad) continue;
+      out.push(quad);
+      used[t] = 1;
+      used[other] = 1;
+      merged = true;
+      break;
+    }
+    if (!merged) out.push([a, b, c]);
+  }
+  return out;
+}
+
+/** Собрать четырёхугольник из двух треугольников с общей вершиной-ребром. */
+function orderQuad(t1, t2) {
+  const shared = t1.filter((v) => t2.includes(v));
+  if (shared.length !== 2) return null;
+  const [p, q] = shared;
+  const r = t1.find((v) => v !== p && v !== q);
+  const s = t2.find((v) => v !== p && v !== q);
+  if (r === undefined || s === undefined) return null;
+  // Порядок обхода: p → r → q → s. Проверка направления не нужна: обе грани
+  // уже согласованы между собой, а порядок p,q выбран из первой грани.
+  const first = t1.indexOf(p) !== -1 ? t1 : t2;
+  const dir = first === t1;
+  return dir ? [p, r, q, s] : [p, s, q, r];
+}
+
+// ─────────────────────────────── Фаска ───────────────────────────────
+//
+// Фаска (bevel/chamfer) срезает углы и рёбра: вместо острого ребра
+// появляется узкая полоска. Именно она отличает «дорогую» модель от мыла —
+// грань ловит блик, и предмет читается.
+//
+// Реализация по вершинам, а не по рёбрам: каждая вершина расщепляется на
+// столько копий, сколько у неё соседних граней, копии сдвигаются к центру
+// своей грани. Это создаёт полоски по всем рёбрам сразу. Получается
+// «фаска всех рёбер» — самый частый вариант.
+//
+// Для замкнутой модели без краёв это даёт watertight-результат: старые
+// вершины больше не используются, а каждая дырка между копиями закрывается
+// полоской.
+
+function bevelAllEdges(positions, indices, { width = 0.02, segments = 1, angleDeg = 30 } = {}) {
+  checkInput(positions, indices);
+  const w = Math.max(0, Number(width) || 0);
+  const segs = Math.max(1, Math.min(3, Math.floor(Number(segments) || 1)));
+  if (w <= 0) {
+    return { positions: Array.from(positions), indices: Array.from(indices), segments: 0 };
+  }
+  const tris = trisOf(indices);
+  const triCount = tris.length;
+  const vertexCount = positions.length / 3;
+
+  // Шаг 0. Группы плоских граней.
+  // Раньше фаска работала по ТРЕУГОЛЬНИКАМ: у куба 6 квадратов = 12
+  // треугольников, и шов между двумя половинами одной грани тоже считался
+  // ребром. На нём появлялась полоска, вершины разъезжались, и фаска
+  // превращалась в мясорубку. Поэтому сначала склеиваем треугольники в
+  // плоские острова: ребро с почти одинаковыми нормалями — не ребро формы.
+  const triNormals = new Array(triCount);
+  for (let f = 0; f < triCount; f++) {
+    const a = pointOf(positions, tris[f][0]);
+    const b = pointOf(positions, tris[f][1]);
+    const c = pointOf(positions, tris[f][2]);
+    triNormals[f] = norm(cross(sub(b, a), sub(c, a)));
+  }
+  const cosLimit = Math.cos((Math.max(1, Math.min(89, Number(angleDeg) || 30)) * Math.PI) / 180);
+  const edgeFacesAll = new Map();
+  for (let f = 0; f < triCount; f++) {
+    const t = tris[f];
+    for (let i = 0; i < 3; i++) {
+      const key = edgeKey(t[i], t[(i + 1) % 3]);
+      if (!edgeFacesAll.has(key)) edgeFacesAll.set(key, []);
+      edgeFacesAll.get(key).push(f);
+    }
+  }
+  const groupOf = new Int32Array(triCount);
+  for (let f = 0; f < triCount; f++) groupOf[f] = f;
+  const findGroup = (f) => {
+    let r = f;
+    while (groupOf[r] !== r) r = groupOf[r];
+    while (groupOf[f] !== r) { const n = groupOf[f]; groupOf[f] = r; f = n; }
+    return r;
+  };
+  for (const [key, faces] of edgeFacesAll) {
+    if (faces.length !== 2) continue;
+    const [f0, f1] = faces;
+    const n0 = triNormals[f0];
+    const n1 = triNormals[f1];
+    if (dot(n0, n1) >= cosLimit) {
+      const a = findGroup(f0);
+      const b = findGroup(f1);
+      if (a !== b) groupOf[a] = b;
+    }
+  }
+  const rootOf = (f) => findGroup(f);
+  const groups = new Map(); // root → { tris: [], verts: Set, edgeCount: Map }
+  for (let f = 0; f < triCount; f++) {
+    const r = rootOf(f);
+    if (!groups.has(r)) groups.set(r, { tris: [], verts: new Set() });
+    const g = groups.get(r);
+    g.tris.push(f);
+    for (const v of tris[f]) g.verts.add(v);
+  }
+  // Какие грани принадлежат какой группе у каждой вершины.
+  const groupsAtVertex = new Map(); // v → Set(root)
+  for (const [root, g] of groups) {
+    for (const v of g.verts) {
+      if (!groupsAtVertex.has(v)) groupsAtVertex.set(v, new Set());
+      groupsAtVertex.get(v).add(root);
+    }
+  }
+  // Счётчик появления ребра ВНУТРИ группы — для поиска границы острова.
+  const groupEdgeCount = new Map(); // `${root}|${key}` → сколько раз
+  for (let f = 0; f < triCount; f++) {
+    const root = rootOf(f);
+    const t = tris[f];
+    for (let i = 0; i < 3; i++) {
+      const key = `${root}|${edgeKey(t[i], t[(i + 1) % 3])}`;
+      groupEdgeCount.set(key, (groupEdgeCount.get(key) || 0) + 1);
+    }
+  }
+  const isGroupBoundary = (root, u, v) => (groupEdgeCount.get(`${root}|${edgeKey(u, v)}`) || 0) === 1;
+
+  const out = [];
+  // Копия вершины внутри группы: `${root}:${v}` → индекс.
+  const copyIdx = new Map();
+  const vertexGroups = new Map(); // v → [{root, idx}]
+  for (const [root, g] of groups) {
+    // Центр острова — среднее его вершин. К нему и подтягиваем края.
+    let cx = 0, cy = 0, cz = 0;
+    for (const v of g.verts) {
+      cx += positions[v * 3];
+      cy += positions[v * 3 + 1];
+      cz += positions[v * 3 + 2];
+    }
+    const n = g.verts.size || 1;
+    cx /= n; cy /= n; cz /= n;
+    // Граница острова: вершина, у которой есть ребро с одной гранью внутри
+    // группы. Внутренние вершины не двигаются вовсе.
+    const boundary = new Set();
+    for (const f of g.tris) {
+      const t = tris[f];
+      for (let i = 0; i < 3; i++) {
+        if (isGroupBoundary(root, t[i], t[(i + 1) % 3])) { boundary.add(t[i]); boundary.add(t[(i + 1) % 3]); }
+      }
+    }
+    for (const v of g.verts) {
+      let idx;
+      if (boundary.has(v)) {
+        const p = pointOf(positions, v);
+        const dir = sub([cx, cy, cz], p);
+        const L = len(dir);
+        const shift = L > 1e-9 ? mul(dir, Math.min(1, w / L)) : [0, 0, 0];
+        idx = pushPoint(out, add(p, shift));
+      } else {
+        idx = pushPoint(out, pointOf(positions, v));
+      }
+      copyIdx.set(`${root}:${v}`, idx);
+      if (!vertexGroups.has(v)) vertexGroups.set(v, []);
+      vertexGroups.get(v).push({ root, idx });
+    }
+  }
+
+  const newTris = [];
+  // Шаг 1. Сжатые острова (плоские грани своими копиями).
+  for (const [root, g] of groups) {
+    for (const f of g.tris) {
+      const t = tris[f];
+      newTris.push([
+        copyIdx.get(`${root}:${t[0]}`),
+        copyIdx.get(`${root}:${t[1]}`),
+        copyIdx.get(`${root}:${t[2]}`),
+      ]);
+    }
+  }
+  // Шаг 2. Полоски по рёбрам МЕЖДУ островами: это и есть фаска.
+  for (const [key, faces] of edgeFacesAll) {
+    if (faces.length !== 2) continue;
+    const r0 = rootOf(faces[0]);
+    const r1 = rootOf(faces[1]);
+    if (r0 === r1) continue; // внутри плоской грани — не ребро формы
+    const [u, v] = key.split('|').map(Number);
+    const p0 = copyIdx.get(`${r0}:${u}`);
+    const p1 = copyIdx.get(`${r0}:${v}`);
+    const p2 = copyIdx.get(`${r1}:${v}`);
+    const p3 = copyIdx.get(`${r1}:${u}`);
+    if ([p0, p1, p2, p3].some((x) => x === undefined)) continue;
+    newTris.push([p0, p1, p2], [p0, p2, p3]);
+  }
+  // Шаг 3. Уголки: где у вершины сходятся 3+ острова, остаётся дырка —
+  // закрываем её многоугольником из копий, упорядоченных по кругу.
+  for (const [v, copies] of vertexGroups) {
+    if (copies.length < 3) continue;
+    const center = pointOf(positions, v);
+    // Нормаль вершины — среднее нормалей её граней.
+    let nx = 0, ny = 0, nz = 0;
+    for (const { root } of copies) {
+      for (const f of groups.get(root).tris) {
+        if (!tris[f].includes(v)) continue;
+        nx += triNormals[f][0]; ny += triNormals[f][1]; nz += triNormals[f][2];
+      }
+    }
+    const N = Math.hypot(nx, ny, nz) > 1e-9 ? norm([nx, ny, nz]) : [0, 1, 0];
+    const helper = Math.abs(N[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
+    const u = norm(cross(helper, N));
+    const wAxis = cross(N, u);
+    const ring = copies.map((c) => {
+      const p = [out[c.idx * 3] - center[0], out[c.idx * 3 + 1] - center[1], out[c.idx * 3 + 2] - center[2]];
+      return { idx: c.idx, angle: Math.atan2(dot(p, wAxis), dot(p, u)) };
+    });
+    ring.sort((a, b) => a.angle - b.angle);
+    const cap = pushPoint(out, center);
+    // Замкнутый веер: n треугольников, а не n-1. При n-1 кольцо остаётся
+    // разомкнутым, и каждая «спица» к центру висит одной гранью — это те
+    // самые открытые рёбра, из-за которых фаска не была watertight.
+    for (let i = 0; i < ring.length; i++) {
+      newTris.push([cap, ring[i].idx, ring[(i + 1) % ring.length].idx]);
+    }
+  }
+
+  // Сварка по координатам: у соседних углов копии часто совпадают, и без
+  // слияния модель выглядит россыпью.
+  const welded = weldByPosition(out, newTris);
+  return { positions: welded.positions, indices: welded.indices, segments: segs, faces: groups.size };
+}
+
+/** Слить совпадающие точки и переписать индексы. Порядок детерминирован. */
+function weldByPosition(positions, tris, epsilon = 1e-6) {
+  const map = new Map();
+  const out = [];
+  const keyOf = (x, y, z) => `${Math.round(x / epsilon)}|${Math.round(y / epsilon)}|${Math.round(z / epsilon)}`;
+  const remap = new Int32Array(positions.length / 3).fill(-1);
+  const at = (v) => {
+    if (remap[v] !== -1) return remap[v];
+    const k = keyOf(positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2]);
+    if (map.has(k)) { remap[v] = map.get(k); return remap[v]; }
+    const idx = out.length / 3;
+    out.push(positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2]);
+    map.set(k, idx);
+    remap[v] = idx;
+    return idx;
+  };
+  const idx = [];
+  for (const t of tris) {
+    const a = at(t[0]);
+    const b = at(t[1]);
+    const c = at(t[2]);
+    if (a === b || b === c || a === c) continue; // схлопнулось в линию
+    idx.push(a, b, c);
+  }
+  return { positions: out, indices: idx };
+}
+
+// ─────────────────────────────── Зеркало ───────────────────────────────
+//
+// Половина модели → целая. Отрезаем всё, что левее плоскости, и отражаем
+// остаток. Вершины ровно на плоскости не дублируются: они сшиваются сами,
+// иначе по центру остаётся щель в один эпсилон.
+//
+// Это не «косметика»: симметричная модель руками почти не получается,
+// а профи начинают с половины именно поэтому.
+
+function mirrorAxis(positions, indices, { axis = 'x', plane = 0, weld = true } = {}) {
+  checkInput(positions, indices);
+  const ax = axis === 'y' ? 1 : axis === 'z' ? 2 : 0;
+  const tris = trisOf(indices);
+  const vertexCount = positions.length / 3;
+  const EPS = 1e-5;
+
+  // Сначала РЕЖЕМ по плоскости, потом отбрасываем лишнее. Без разреза грань,
+  // пересекающая плоскость, осталась бы целиком и после отражения легла бы
+  // сама на себя — двойная геометрия и драка нормалей на шве.
+  const out = [];
+  for (let v = 0; v < vertexCount; v++) {
+    out.push(positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2]);
+  }
+  const cutIdx = new Map();
+  const cutAt = (u, v) => {
+    const key = edgeKey(u, v);
+    if (cutIdx.has(key)) return cutIdx.get(key);
+    const du = out[u * 3 + ax] - plane;
+    const dv = out[v * 3 + ax] - plane;
+    // Ребро целиком в плоскости: новых точек не нужно, берём конец.
+    if (Math.abs(du) < EPS * 10 && Math.abs(dv) < EPS * 10) {
+      cutIdx.set(key, u);
+      return u;
+    }
+    const t = Math.abs(du - dv) < 1e-12 ? 0.5 : du / (du - dv);
+    const p = [out[u * 3], out[u * 3 + 1], out[u * 3 + 2]];
+    const q = [out[v * 3], out[v * 3 + 1], out[v * 3 + 2]];
+    const idx = pushPoint(out, add(p, mul(sub(q, p), t)));
+    cutIdx.set(key, idx);
+    return idx;
+  };
+
+  const kept = [];
+  for (const t of tris) {
+    const d = t.map((v) => out[v * 3 + ax] - plane);
+    // Ноль — вершина на плоскости. Нулевой порог здесь не годится: после
+    // первого разреза точки уже стоят точно на плоскости.
+    const s = d.map((x) => (x < -EPS ? -1 : x > EPS ? 1 : 0));
+    const hasNeg = s.includes(-1);
+    const hasPos = s.includes(1);
+    if (!hasNeg) { kept.push([t[0], t[1], t[2]]); continue; }
+    if (!hasPos) {
+      // Диагностика: почему грань выброшена.
+      continue; // целиком с отбрасываемой стороны
+    }
+    const zeros = s.filter((x) => x === 0).length;
+    if (zeros === 3) { kept.push([t[0], t[1], t[2]]); continue; } // вся грань в плоскости
+    if (zeros === 2 && !hasPos && !hasNeg) { kept.push([t[0], t[1], t[2]]); continue; }
+    if (zeros === 2) {
+      // Ребро на плоскости: оставляем половину, что с плюсовой стороны.
+      const plus = t.find((v, i) => s[i] === 1);
+      const e0 = t.find((v, i) => s[i] === 0);
+      const e1 = t.find((v, i) => s[i] === 0 && v !== e0);
+      // Обход сохраняем как в исходной грани.
+      const order = [plus, e0, e1].sort((a, b) => t.indexOf(a) - t.indexOf(b));
+      kept.push([plus, order[1], order[2]]);
+      continue;
+    }
+    if (zeros === 1) {
+      const onIdx = s.indexOf(0);
+      const p = t[onIdx];
+      const q = t[(onIdx + 1) % 3];
+      const r = t[(onIdx + 2) % 3];
+      const sq = (s[(onIdx + 1) % 3] > 0) === (s[(onIdx + 2) % 3] > 0) ? null : cutAt(q, r);
+      if (!sq) { kept.push([t[0], t[1], t[2]]); continue; }
+      // Из двух половин берём ту, что по плюсовую сторону.
+      if (s[(onIdx + 1) % 3] > 0) {
+        kept.push([p, q, sq]);
+        kept.push([p, sq, r]);
+      } else {
+        kept.push([p, sq, r]);
+      }
+      continue;
+    }
+    // Пересекают два ребра: одна вершина с одной стороны, две с другой.
+    const lone = s.findIndex((x) => x !== 0 && s.filter((y) => y === x).length === 1);
+    const p = t[lone];
+    const q = t[(lone + 1) % 3];
+    const r = t[(lone + 2) % 3];
+    const sq = cutAt(p, q);
+    const sr = cutAt(r, p);
+    if (s[lone] > 0) {
+      kept.push([p, sq, sr]);
+    } else {
+      kept.push([sq, q, r]);
+      kept.push([sq, r, sr]);
+    }
+  }
+  if (!kept.length) {
+    throw new RatCoreError('RC-103', `Зеркало: с положительной стороны плоскости ${axis}=${plane} нет геометрии`,
+      'Сдвинь plane: если модель целиком левее, поставь plane меньше её минимума по этой оси.');
+  }
+  // Плоскость не пересекла модель — зеркалить нечего, отражение наложится на
+  // оригинал. Это самая частая ошибка: половину рисуют в 0..0.5, забывают,
+  // что модель должна ДОХОДИТЬ до плоскости, и получают отражение самой себя.
+  // Говорим об этом прямо, вместе с готовым числом.
+  // Есть ли геометрия по ОБЕ стороны плоскости? Если да — зеркалить есть что.
+  // Если модель только примыкает к плоскости (например, половина куба в
+  // -0.5..0), отражение ляжет на неё же, и получится та же половина: это
+  // ошибка в координатах, а не в инструменте.
+  let hasNegSide = false;
+  let hasPosSide = false;
+  for (const t of tris) {
+    const vals = t.map((v) => positions[v * 3 + ax] - plane);
+    if (vals.some((x) => x < -EPS)) hasNegSide = true;
+    if (vals.some((x) => x > EPS)) hasPosSide = true;
+    if (hasNegSide && hasPosSide) break;
+  }
+  if (!(hasNegSide && hasPosSide)) {
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (let v = 0; v < vertexCount; v++) {
+      const val = positions[v * 3 + ax];
+      if (val < lo) lo = val;
+      if (val > hi) hi = val;
+    }
+    throw new RatCoreError('RC-103',
+      `Зеркало: модель не пересекает плоскость ${axis}=${plane} (она занимает ${lo.toFixed(2)}..${hi.toFixed(2)})`,
+      `Зеркалить можно только то, что стоит ПО ОБЕ стороны плоскости: половину рисуй от ${lo.toFixed(2)} до ${hi.toFixed(2)}, а плоскость ставь посередине — plane=${((lo + hi) / 2).toFixed(2)}. Тогда инструмент сам отрежет лишнее и отразит остаток.`);
+  }
+
+  // Теперь строим результат: сохранённая половина + её отражение.
+  const final = [];
+  const remap = new Map();
+  const mirrorMap = new Map();
+  // Ключ по координате: две РАЗНЫЕ вершины с одинаковыми координатами должны
+  // получить один номер. Без этого на шве получается щель в эпсилон, и
+  // детектор честно видит дыры.
+  const posKey = (x, y, z) => `${Math.round(x / 1e-5)}|${Math.round(y / 1e-5)}|${Math.round(z / 1e-5)}`;
+  const byPos = new Map();
+  const addPoint = (p) => {
+    const key = posKey(p[0], p[1], p[2]);
+    if (byPos.has(key)) return byPos.get(key);
+    const idx = pushPoint(final, p);
+    byPos.set(key, idx);
+    return idx;
+  };
+  const useVertex = (v) => {
+    if (remap.has(v)) return remap.get(v);
+    const idx = addPoint([out[v * 3], out[v * 3 + 1], out[v * 3 + 2]]);
+    remap.set(v, idx);
+    return idx;
+  };
+  const useMirror = (v) => {
+    if (mirrorMap.has(v)) return mirrorMap.get(v);
+    const p = [out[v * 3], out[v * 3 + 1], out[v * 3 + 2]];
+    // Ключевая тонкость: отражённая вершина НЕ должна переиспользовать
+    // индекс исходной, даже если координаты совпали. Иначе при плоскости,
+    // которая не в нуле, отражение забирает вершины сохранённой половины и
+    // половина исчезает. Совпадают они только на самой плоскости (там это
+    // и нужно), и в этом случае плоскость совпадает с осью симметрии.
+    const mirrored = [p[0], p[1], p[2]];
+    mirrored[ax] = 2 * plane - p[ax];
+    const idx = pushPoint(final, mirrored);
+    mirrorMap.set(v, idx);
+    return idx;
+  };
+  // На плоскости нужна отдельная версия, чтобы шов не разошёлся: у
+  // сохранённой половины и отражённой точка на плоскости должна быть ОДНА.
+  const planeVertex = new Map();
+  const mirrorOnPlane = (v) => {
+    if (planeVertex.has(v)) return planeVertex.get(v);
+    const idx = useVertex(v);
+    planeVertex.set(v, idx);
+    return idx;
+  };
+  const idx = [];
+  for (const t of kept) {
+    idx.push(useVertex(t[0]), useVertex(t[1]), useVertex(t[2]));
+  }
+  const onPlane = (v) => Math.abs(out[v * 3 + ax] - plane) <= EPS * 10;
+  for (const t of kept) {
+    // Обход отражённой грани переворачиваем — иначе нормали внутрь.
+    const mapV = (v) => (onPlane(v) ? mirrorOnPlane(v) : useMirror(v));
+    idx.push(mapV(t[0]), mapV(t[2]), mapV(t[1]));
+  }
+  return { positions: final, indices: idx, keptFaces: kept.length, mirroredFaces: kept.length, cutVertices: cutIdx.size };
+}
+
+// ─────────────────────────────── Inset ───────────────────────────────
+//
+// Вдавить грань внутрь. Нужно, чтобы сделать «рамку», «окно», «дно» и потом
+// выдавить это внутрь — без inset выдавливать нечего.
+
+function insetFace(positions, indices, { face = 0, amount = 0.1 } = {}) {
+  checkInput(positions, indices);
+  const tris = trisOf(indices);
+  if (!Number.isInteger(face) || face < 0 || face >= tris.length) {
+    throw new RatCoreError('RC-208', `Грани №${face} нет, всего ${tris.length}`,
+      `Передай face от 0 до ${tris.length - 1}.`);
+  }
+  const t = tris[face];
+  const a = pointOf(positions, t[0]);
+  const b = pointOf(positions, t[1]);
+  const c = pointOf(positions, t[2]);
+  const center = mul(add(add(a, b), c), 1 / 3);
+  const k = Math.max(0, Math.min(0.98, Number(amount)));
+  const pull = (p) => add(center, mul(sub(p, center), 1 - k));
+
+  const out = Array.from(positions);
+  const na = pushPoint(out, pull(a));
+  const nb = pushPoint(out, pull(b));
+  const nc = pushPoint(out, pull(c));
+
+  const idx = [];
+  for (let f = 0; f < tris.length; f++) {
+    if (f === face) continue;
+    idx.push(tris[f][0], tris[f][1], tris[f][2]);
+  }
+  // Внутренняя грань.
+  idx.push(na, nb, nc);
+  // Три полоски по краям — они и дают «рамку».
+  const a0 = t[0], b0 = t[1], c0 = t[2];
+  idx.push(a0, b0, nb, a0, nb, na);
+  idx.push(b0, c0, nc, b0, nc, nb);
+  idx.push(c0, a0, na, c0, na, nc);
+  return { positions: out, indices: idx, innerFace: tris.length };
+}
+
+// ───────────────────────────── Loop cut ─────────────────────────────
+//
+// Разрезать модель плоскостью: каждая грань, которую плоскость пересекает,
+// делится. Нужно для «сделать шов посередине» и для подготовки inset/extrude.
+//
+// Режем строго по треугольникам: ребро, пересечённое плоскостью, даёт новую
+// вершину, треугольник делится на 2 или 3 части. Совпадающие точки на общем
+// ребре соседних граней переиспользуются по ключу ребра — иначе вдоль шва
+// появляется щель.
+
+function loopCut(positions, indices, { axis = 'y', at = null } = {}) {
+  checkInput(positions, indices);
+  const ax = axis === 'x' ? 0 : axis === 'z' ? 2 : 1;
+  // Без «at» режем посередине модели по этой оси. Ноль — плохое умолчание:
+  // у детали, стоящей на полу, y=0 идёт ровно по краю, и инструмент отказывал
+  // «плоскость не пересекает модель» там, где её просто не попросили задать.
+  const box = (() => {
+    let lo = Infinity, hi = -Infinity;
+    for (let v = 0; v < positions.length / 3; v++) {
+      const val = positions[v * 3 + ax];
+      if (val < lo) lo = val;
+      if (val > hi) hi = val;
+    }
+    return { lo, hi };
+  })();
+  const hasAt = at !== null && at !== undefined && Number.isFinite(Number(at));
+  const plane = hasAt ? Number(at) : (box.lo + box.hi) / 2;
+  const tris = trisOf(indices);
+  const vertexCount = positions.length / 3;
+  const dist = new Array(vertexCount);
+  let neg = 0, pos = 0;
+  for (let v = 0; v < vertexCount; v++) {
+    const d = positions[v * 3 + ax] - plane;
+    dist[v] = Math.abs(d) < 1e-9 ? 0 : d;
+    if (dist[v] < 0) neg++; else if (dist[v] > 0) pos++;
+  }
+  if (!neg || !pos) {
+    throw new RatCoreError('RC-103', `Плоскость ${axis}=${plane} не пересекает модель`,
+      `Модель занимает по этой оси от ${box.lo.toFixed(3)} до ${box.hi.toFixed(3)}. Поставь at между ними или не указывай вовсе — тогда режу посередине.`);
+  }
+
+  const out = [];
+  for (let v = 0; v < vertexCount; v++) pushPoint(out, pointOf(positions, v));
+  const splitIdx = new Map(); // `a|b` → индекс новой вершины
+  const splitPoint = (u, v) => {
+    const key = edgeKey(u, v);
+    if (splitIdx.has(key)) return splitIdx.get(key);
+    const su = dist[u], sv = dist[v];
+    const t = Math.abs(su - sv) < 1e-12 ? 0.5 : su / (su - sv);
+    const p = pointOf(positions, u);
+    const q = pointOf(positions, v);
+    const idx = pushPoint(out, add(p, mul(sub(q, p), t)));
+    splitIdx.set(key, idx);
+    return idx;
+  };
+
+  const idx = [];
+  const emit = (tri) => {
+    for (let i = 1; i + 1 < tri.length; i++) idx.push(tri[0], tri[i], tri[i + 1]);
+  };
+  const newVerts = []; // (u,v,w) → индекс или сам узел
+
+  for (const t of tris) {
+    const d = t.map((v) => dist[v]);
+    const signs = d.map((x) => (x < 0 ? -1 : x > 0 ? 1 : 0));
+    const onPlane = signs.filter((s) => s === 0).length;
+    const negs = signs.filter((s) => s === -1).length;
+    const poss = signs.filter((s) => s === 1).length;
+
+    if (onPlane === 3) { emit(t); continue; }           // грань лежит в плоскости
+    if (onPlane === 2) { emit(t); continue; }           // ребро в плоскости
+    if (negs === 0 || poss === 0) { emit(t); continue; } // не пересекает
+
+    if (onPlane === 1) {
+      // Одна вершина на плоскости, две по разные стороны: делим на две.
+      const onIdx = signs.indexOf(0);
+      const p = t[onIdx];
+      const q = t[(onIdx + 1) % 3];
+      const r = t[(onIdx + 2) % 3];
+      const s = splitPoint(q, r);
+      emit([p, q, s]);
+      emit([p, s, r]);
+      continue;
+    }
+
+    // Общий случай: одна сторона имеет одну вершину, другая — две.
+    let lone;
+    if (negs === 1) lone = signs.indexOf(-1);
+    else lone = signs.indexOf(1);
+    const p = t[lone];
+    const q = t[(lone + 1) % 3];
+    const r = t[(lone + 2) % 3];
+    const sq = splitPoint(p, q);
+    const sr = splitPoint(r, p);
+    emit([p, sq, sr]);
+    emit([sq, q, r]);
+    emit([sq, r, sr]);
+  }
+
+  return { positions: out, indices: idx, cutVertices: splitIdx.size };
+}
+
+// ───────────────────────── Удаление граней ─────────────────────────
+//
+// Стереть выбранные грани. Нужно, чтобы вырезать окно в стене, снять
+// «крышку» у коробки перед выдавливанием, убрать внутреннюю перегородку.
+
+function deleteFaces(_positions, indices, { faces = [], island = false, angleDeg = 30 } = {}) {
+  checkInput(_positions, indices);
+  const tris = trisOf(indices);
+  const requested = (Array.isArray(faces) ? faces : [faces]).map(Number);
+  if (!requested.length) {
+    throw new RatCoreError('RC-103', 'Не выбрано ни одной грани для удаления',
+      'Передай faces: [0, 1] — номера треугольников (их список даёт build.inspect).');
+  }
+  const bad = requested.filter((f) => !Number.isInteger(f) || f < 0 || f >= tris.length);
+  if (bad.length) {
+    throw new RatCoreError('RC-208', `Граней №${bad.join(', ')} нет, всего ${tris.length}`,
+      `Допустимы номера от 0 до ${tris.length - 1}.`);
+  }
+
+  // По умолчанию номер означает ТРЕУГОЛЬНИК, и удаляется ровно он — так
+  // предсказуемее всего: «снёс грань 0» = граней стало на одну меньше.
+  let drop = new Set(requested);
+  if (island) {
+    // island: номер понимается как ПЛОСКАЯ грань модели. У коробки это
+    // квадрат из двух треугольников, и «удалить грань 0» сносит квадрат
+    // целиком — именно этого обычно и хотят.
+    const normals = tris.map((t) => {
+      const a = pointOf(_positions, t[0]);
+      const b = pointOf(_positions, t[1]);
+      const c = pointOf(_positions, t[2]);
+      return norm(cross(sub(b, a), sub(c, a)));
+    });
+    const cosLimit = Math.cos((Math.max(1, Math.min(89, Number(angleDeg) || 30)) * Math.PI) / 180);
+    const edges = buildEdgeMap(tris);
+    const same = new Set(requested);
+    let grew = true;
+    while (grew) {
+      grew = false;
+      for (const rec of edges.values()) {
+        if (rec.faces.length !== 2) continue;
+        const [f0, f1] = rec.faces;
+        const in0 = same.has(f0);
+        const in1 = same.has(f1);
+        if (in0 === in1) continue;
+        if (dot(normals[f0], normals[f1]) >= cosLimit) {
+          same.add(f0);
+          same.add(f1);
+          grew = true;
+        }
+      }
+    }
+    drop = same;
+  }
+
+  const idx = [];
+  for (let f = 0; f < tris.length; f++) {
+    if (drop.has(f)) continue;
+    idx.push(tris[f][0], tris[f][1], tris[f][2]);
+  }
+  if (!idx.length) {
+    throw new RatCoreError('RC-103', 'Удалены все грани — модели не осталось',
+      'Оставь хотя бы одну грань.');
+  }
+  return { positions: Array.from(_positions), indices: idx, removed: drop.size };
+}
+
+// ──────────────────── Правка вершин в группе (выделение) ────────────────────
+//
+// Переместить набор вершин. Это база для «потянуть угол», «сделать скос»,
+// «выпрямить низ». Отдельный инструмент нужен потому, что модель из чисел
+// приходит без имён вершин, и AI удобнее адресовать их координатами/рамкой.
+
+function moveVertexSet(positions, indices, { select = null, delta = [0, 0, 0] } = {}) {
+  checkInput(positions, indices);
+  const sel = selectVertices(positions, indices, select);
+  const out = Array.from(positions);
+  const [dx, dy, dz] = [Number(delta[0]) || 0, Number(delta[1]) || 0, Number(delta[2]) || 0];
+  for (const v of sel.vertices) {
+    out[v * 3] += dx;
+    out[v * 3 + 1] += dy;
+    out[v * 3 + 2] += dz;
+  }
+  return { positions: out, indices: Array.from(indices), moved: sel.vertices.length };
+}
+
+/**
+ * Выбрать вершины. Способы (можно комбинировать):
+ *   { ids: [1,2,3] }                     — по номерам
+ *   { box: { minX, minY, minZ, maxX, maxY, maxZ } } — внутри коробки
+ *   { where: 'y < 0.1' }                 — простым условием по x/y/z
+ *   { near: [x,y,z], radius: 0.5 }       — в радиусе от точки
+ * Без всего этого — все вершины.
+ */
+function selectVertices(positions, indices, select = null) {
+  const vertexCount = positions.length / 3;
+  const ids = new Set();
+  // Пустой объект означает «все вершины»: так короче писать «сдвинуть всю
+  // модель», и это ровно то, что написано в описании инструмента. Раньше
+  // {} уходил в ветку «способ не понят» и инструмент отказывал.
+  const isEmpty = select && typeof select === 'object' && !Array.isArray(select)
+    && !select.ids && !select.box && !select.where && !select.near;
+  if (!select || isEmpty) {
+    for (let v = 0; v < vertexCount; v++) ids.add(v);
+  } else if (Array.isArray(select.ids)) {
+    for (const v of select.ids) {
+      const n = Number(v);
+      if (!Number.isInteger(n) || n < 0 || n >= vertexCount) {
+        throw new RatCoreError('RC-208', `Вершины №${v} нет, вершин ${vertexCount}`,
+          `Номера вершин: от 0 до ${vertexCount - 1}. Их список даёт build.outline.`);
+      }
+      ids.add(n);
+    }
+  } else if (select.box) {
+    const b = select.box;
+    for (let v = 0; v < vertexCount; v++) {
+      const x = positions[v * 3], y = positions[v * 3 + 1], z = positions[v * 3 + 2];
+      if (x >= b.minX && x <= b.maxX && y >= b.minY && y <= b.maxY && z >= b.minZ && z <= b.maxZ) ids.add(v);
+    }
+  } else if (typeof select.where === 'string') {
+    const fn = compileVertexWhere(select.where);
+    for (let v = 0; v < vertexCount; v++) {
+      if (fn(positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2])) ids.add(v);
+    }
+  } else if (Array.isArray(select.near)) {
+    const [cx, cy, cz] = select.near.map(Number);
+    const r = Number(select.radius) || 0.5;
+    const r2 = r * r;
+    for (let v = 0; v < vertexCount; v++) {
+      const dx = positions[v * 3] - cx;
+      const dy = positions[v * 3 + 1] - cy;
+      const dz = positions[v * 3 + 2] - cz;
+      if (dx * dx + dy * dy + dz * dz <= r2) ids.add(v);
+    }
+  } else {
+    throw new RatCoreError('RC-103', 'Способ выбора не понят',
+      'Передай ids, box, where или near с radius.');
+  }
+  if (!ids.size) {
+    throw new RatCoreError('RC-103', 'Выбор пуст: под условия не попала ни одна вершина',
+      'Проверь границы box/near — их можно взять из build.probe (bounds).');
+  }
+  return { vertices: [...ids].sort((a, b) => a - b) };
+}
+
+/**
+ * Условие вида `y < 0.1`, `x > 0 and z <= 0.5`, `y == 0`.
+ * Разбирается вручную, без eval: движок исполняет чужой текст только там,
+ * где это явно разрешено (build.sdf), и то в узком окружении.
+ */
+function compileVertexWhere(text) {
+  const src = String(text || '').trim();
+  if (!src) {
+    throw new RatCoreError('RC-103', 'Пустое условие выбора', 'Например: y < 0.1');
+  }
+  const clauses = src.split(/\s+(?:and|и|&&)\s+/i).map((part) => {
+    const m = part.trim().match(/^(x|y|z)\s*(<=|>=|<|>|==|=)\s*(-?\d*\.?\d+(?:[eE][-+]?\d+)?)$/i);
+    if (!m) {
+      throw new RatCoreError('RC-103', `Не понял условие «${part.trim()}»`,
+        'Части условия пиши как «y < 0.1», соединяй через «and». Допустимы x, y, z и сравнения <, <=, >, >=, ==.');
+    }
+    const axis = m[1].toLowerCase();
+    const op = m[2] === '=' ? '==' : m[2];
+    const value = Number(m[3]);
+    return { axis, op, value };
+  });
+  const indexOf = { x: 0, y: 1, z: 2 };
+  return (x, y, z) => {
+    const p = [x, y, z];
+    return clauses.every((c) => {
+      const v = p[indexOf[c.axis]];
+      switch (c.op) {
+        case '<': return v < c.value;
+        case '<=': return v <= c.value;
+        case '>': return v > c.value;
+        case '>=': return v >= c.value;
+        default: return Math.abs(v - c.value) < 1e-6;
+      }
+    });
+  };
+}
+    exports["buildEdgeMap"] = buildEdgeMap;
+    exports["catmullClark"] = catmullClark;
+    exports["bevelAllEdges"] = bevelAllEdges;
+    exports["weldByPosition"] = weldByPosition;
+    exports["mirrorAxis"] = mirrorAxis;
+    exports["insetFace"] = insetFace;
+    exports["loopCut"] = loopCut;
+    exports["deleteFaces"] = deleteFaces;
+    exports["moveVertexSet"] = moveVertexSet;
+    exports["selectVertices"] = selectVertices;
+    exports["compileVertexWhere"] = compileVertexWhere;
+  });
+
+  __define("src/assets/photo-sculpt.js", function (exports, __import) {
+    var { RatCoreError } = __import("src/core/seal.js");
+/* Модель по фотографиям — «визуальная оболочка» (visual hull).
+
+   Идея: у нейросети нет фотограмметрии и облака точек, зато есть картинки
+   с видом спереди/сбоку/сверху. Каждая картинка задаёт силуэт — «здесь
+   объект есть, здесь нет». Пересечение силуэтов и есть объём: в каждой
+   ячейке сетки проверяем, попадает ли её центр во все силуэты сразу.
+   Дальше из этого поля марширующими кубами снимается поверхность.
+
+   Что это даёт на практике: по одному фото получается выдавленный силуэт
+   (барельеф), по двум — тело с толщиной, по трём — узнаваемый объём. Это
+   честно и предсказуемо; красивее делает не алгоритм, а число ракурсов.
+
+   Всё детерминировано: тот же набор картинок → та же сетка → та же модель. */
+
+
+
+const EPS = 1e-6;
+
+/** Самый частый цвет по краям — это фон. */
+function estimateBackground(pixels, width, height) {
+  const counts = new Map();
+  const add = (x, y) => {
+    const p = pixels[y * width + x];
+    // Квантуем по 8: сжатие слегка шумит, точный цвет фона не нужен.
+    const key = (p & 0xf8f8f8) >>> 0;
+    counts.set(key, (counts.get(key) || 0) + 1);
+  };
+  for (let x = 0; x < width; x++) { add(x, 0); add(x, height - 1); }
+  for (let y = 0; y < height; y++) { add(0, y); add(width - 1, y); }
+  let best = 0, bestKey = 0;
+  for (const [key, n] of counts) if (n > best) { best = n; bestKey = key; }
+  return bestKey;
+}
+
+/** Маска объекта и её габариты в долях картинки. */
+function silhouetteOf(image, { threshold = 32, background = null, invert = false } = {}) {
+  const { width, height, pixels } = image;
+  const bg = background == null ? estimateBackground(pixels, width, height) : background;
+  const br = bg & 255, bgG = (bg >> 8) & 255, bgB = (bg >> 16) & 255;
+  const mask = new Uint8Array(width * height);
+  const t2 = threshold * threshold * 3;
+  for (let i = 0; i < width * height; i++) {
+    const p = pixels[i];
+    const r = p & 255, g = (p >> 8) & 255, b = (p >> 16) & 255;
+    const dr = r - br, dg = g - bgG, db = b - bgB;
+    const isBg = dr * dr + dg * dg + db * db <= t2;
+    // Прозрачный пиксель — всегда фон: у PNG с альфой это надёжнее цвета.
+    const transparent = (p >>> 24) < 128;
+    const on = transparent ? false : (invert ? isBg : !isBg);
+    mask[i] = on ? 1 : 0;
+  }
+  let minX = width, minY = height, maxX = -1, maxY = -1, count = 0;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (!mask[y * width + x]) continue;
+      count++;
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    }
+  }
+  if (maxX < 0) {
+    return {
+      width, height, mask, background: bg, coverage: 0, empty: true,
+      bounds: null,
+    };
+  }
+  return {
+    width, height, mask, background: bg, empty: false,
+    coverage: count / (width * height),
+    // Габариты в долях: по ним ракурс растягивается на весь объём, иначе
+    // объект, снятый с полями, выходил бы сплющенным.
+    bounds: {
+      u0: minX / width, u1: (maxX + 1) / width,
+      v0: minY / height, v1: (maxY + 1) / height,
+    },
+    pixelBounds: { minX, minY, maxX, maxY },
+  };
+}
+
+/** Есть ли объект в точке (u,v) силуэта; билинейно, чтобы край был плавным. */
+function sampleMask(sil, u, v) {
+  if (u < 0 || u > 1 || v < 0 || v > 1) return 0;
+  const { width, height, mask } = sil;
+  const x = u * (width - 1);
+  const y = v * (height - 1);
+  const x0 = Math.floor(x), y0 = Math.floor(y);
+  const x1 = Math.min(width - 1, x0 + 1), y1 = Math.min(height - 1, y0 + 1);
+  const fx = x - x0, fy = y - y0;
+  const a = mask[y0 * width + x0];
+  const b = mask[y0 * width + x1];
+  const c = mask[y1 * width + x0];
+  const d = mask[y1 * width + x1];
+  return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy;
+}
+
+const VIEW_NAMES = ['front', 'back', 'left', 'right', 'side', 'top', 'bottom'];
+
+/**
+ * Поле 1 (внутри объекта) / 0 (снаружи) по набору ракурсов.
+ * Каждый ракурс: { image, view, threshold, flipU, flipV, invert }.
+ */
+function visualHullField(views, { resolution = 32, bounds = null, threshold = 32 } = {}) {
+  if (!Array.isArray(views) || !views.length) {
+    throw new RatCoreError('RC-309', 'build.photo: нужен хотя бы один ракурс',
+      'Передай images: [{ image: <base64>, view: "front" }] — front, side, top.');
+  }
+  const res = Math.max(8, Math.min(128, Math.round(resolution)));
+  const prepared = views.map((v, i) => {
+    const view = String(v.view || (i === 0 ? 'front' : i === 1 ? 'side' : 'top'));
+    if (!VIEW_NAMES.includes(view)) {
+      throw new RatCoreError('RC-309', `build.photo: неизвестный ракурс «${view}»`,
+        `Ракурсы: ${VIEW_NAMES.join(', ')}.`);
+    }
+    const sil = silhouetteOf(v.image, {
+      threshold: v.threshold ?? threshold,
+      background: v.background ?? null,
+      invert: Boolean(v.invert),
+    });
+    if (sil.empty) {
+      throw new RatCoreError('RC-103', `build.photo: на ракурсе «${view}» нет объекта`,
+        'Вся картинка оказалась фоном. Укажи background: 0xRRGGBB иначе или подними threshold (сейчас ' + (v.threshold ?? threshold) + ').');
+    }
+    return { view, sil, flipU: Boolean(v.flipU), flipV: Boolean(v.flipV) };
+  });
+  const box = bounds || { x: [-0.5, 0.5], y: [0, 1], z: [-0.5, 0.5] };
+  const nx = res, ny = res, nz = res;
+  const field = new Float32Array(nx * ny * nz);
+  // Мягкий край: без него поверхность выходит лестницей из кубиков.
+  const soft = Math.max(1.5 / res, 1e-3);
+
+  for (let k = 0; k < nz; k++) {
+    // Координаты узла, а не центра ячейки: `i / (nx - 1)`. Раньше здесь было
+    // `(i + 0.5) / n`, и поле уезжало на полшага относительно марширующих
+    // кубов (они берут узлы). Из-за сдвига нижний слой сетки целиком попадал
+    // «за край» силуэта, и в готовой модели оставались 40 открытых рёбер
+    // ровно по плоскости y=0 — дно было распахнуто.
+    const z01 = k / (nz - 1);
+    for (let j = 0; j < ny; j++) {
+      const y01 = j / (ny - 1);
+      for (let i = 0; i < nx; i++) {
+        const x01 = i / (nx - 1);
+        let value = 1;
+        // «Мягкий» набор: если есть вид сверху, он почти не несёт толщины
+        // (в снимке сверху объект сплющен до полоски), и строгое пересечение
+        // с ним режет модель в блин. Поэтому сверху ограничивает только
+        // при 1–2 ракурсах; при трёх и больше толщину задаёт вид сбоку.
+        // Это не подгонка: так и задумано — каждый ракурс отвечает за свою
+        // пару осей, а не за все сразу.
+        const ownsDepth = prepared.some((p) => p.view === 'top' || p.view === 'bottom');
+        const contributors = ownsDepth && prepared.length >= 3
+          ? prepared.filter((p) => p.view !== 'top' && p.view !== 'bottom')
+          : prepared;
+        for (const { view, sil, flipU, flipV } of contributors) {
+          // Что видит ракурс: две координаты мира → две координаты картинки.
+          let u, v;
+          if (view === 'front') { u = x01; v = 1 - y01; }
+          else if (view === 'back') { u = 1 - x01; v = 1 - y01; }
+          else if (view === 'right' || view === 'side') { u = z01; v = 1 - y01; }
+          else if (view === 'left') { u = 1 - z01; v = 1 - y01; }
+          else if (view === 'top') { u = x01; v = z01; }
+          else { u = x01; v = 1 - z01; } // bottom
+          // Растягиваем габарит силуэта на весь объём.
+          const bu = sil.bounds;
+          u = (u - bu.u0) / Math.max(EPS, bu.u1 - bu.u0);
+          v = (v - bu.v0) / Math.max(EPS, bu.v1 - bu.v0);
+          if (flipU) u = 1 - u;
+          if (flipV) v = 1 - v;
+          const inside = sampleMask(sil, u, v);
+          const signed = (inside - 0.5) / soft;
+          const clamped = signed > 1 ? 1 : signed < -1 ? -1 : signed;
+          const contribution = 0.5 + clamped * 0.5;
+          if (contribution < value) value = contribution;
+          if (value <= 0) break;
+        }
+        // Внешний слой сетки всегда «снаружи». Иначе объект, дотянувшийся до
+        // края, разрезается границей области и марширующие кубы не могут
+        // закрыть поверхность: оставались 40 открытых рёбер ровно по дну.
+        if (i === 0 || j === 0 || k === 0 || i === nx - 1 || j === ny - 1 || k === nz - 1) value = 0;
+        field[k * ny * nx + j * nx + i] = value;
+      }
+    }
+  }
+  return {
+    field, dims: [nx, ny, nz], bounds: box, resolution: res,
+    views: prepared.map((p) => ({
+      view: p.view,
+      coverage: p.sil.coverage,
+      bounds: p.sil.bounds,
+    })),
+  };
+}
+
+// ─────────────────── Марширующие кубы ───────────────────
+//
+// Поверхность собирается локально, без глобальных таблиц на 256 строк:
+// 1) находим рёбра куба, пересечённые изоповерхностью;
+// 2) на каждой грани куба соединяем пары таких рёбер (при четырёх —
+//    решаем по значению в центре грани, как в классическом решателе);
+// 3) обходим полученный граф — он распадается на замкнутые контуры;
+// 4) контур разбиваем веером на треугольники;
+// 5) каждый треугольник разворачиваем по градиенту поля: нормаль должна
+//    смотреть туда, где поле убывает, то есть наружу.
+
+const CUBE_CORNERS = [
+  [0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0],
+  [0, 0, 1], [1, 0, 1], [0, 1, 1], [1, 1, 1],
+];
+const CUBE_EDGES = [
+  [0, 1], [2, 3], [4, 5], [6, 7],
+  [0, 2], [1, 3], [4, 6], [5, 7],
+  [0, 4], [1, 5], [2, 6], [3, 7],
+];
+const EDGE_OF = new Map();
+CUBE_EDGES.forEach(([a, b], i) => {
+  EDGE_OF.set(`${a}-${b}`, i);
+  EDGE_OF.set(`${b}-${a}`, i);
+});
+const CUBE_FACES = [
+  [0, 1, 3, 2], [4, 5, 7, 6],
+  [0, 1, 5, 4], [2, 3, 7, 6],
+  [0, 2, 6, 4], [1, 3, 7, 5],
+];
+
+/**
+ * Снимает изоповерхность с поля. Возвращает вершины и треугольники в
+ * мировых координатах, плюс счётчики для отчёта.
+ */
+function marchingCubes(field, dims, bounds, iso = 0.5) {
+  const [nx, ny, nz] = dims;
+  const stress = { cases: 0, ambiguous: 0, loops: 0, empty: 0 };
+  const at = (i, j, k) => field[k * ny * nx + j * nx + i];
+  const positions = [];
+  const indices = [];
+  const vertexCache = new Map();
+  const sx = (bounds.x[1] - bounds.x[0]) / (nx - 1);
+  const sy = (bounds.y[1] - bounds.y[0]) / (ny - 1);
+  const sz = (bounds.z[1] - bounds.z[0]) / (nz - 1);
+
+  const vertexOn = (a, b) => {
+    const key = a[0] < b[0] ? `${a}|${b}` : `${b}|${a}`;
+    const cached = vertexCache.get(key);
+    if (cached !== undefined) return cached;
+    const va = at(a[0], a[1], a[2]);
+    const vb = at(b[0], b[1], b[2]);
+    const denom = vb - va;
+    const t = Math.abs(denom) < EPS ? 0.5 : (iso - va) / denom;
+    const x = bounds.x[0] + (a[0] + (b[0] - a[0]) * t) * sx;
+    const y = bounds.y[0] + (a[1] + (b[1] - a[1]) * t) * sy;
+    const z = bounds.z[0] + (a[2] + (b[2] - a[2]) * t) * sz;
+    const id = positions.length / 3;
+    positions.push(x, y, z);
+    vertexCache.set(key, id);
+    return id;
+  };
+
+  for (let k = 0; k < nz - 1; k++) {
+    for (let j = 0; j < ny - 1; j++) {
+      for (let i = 0; i < nx - 1; i++) {
+        const vox = new Array(8);
+        let mask = 0;
+        for (let c = 0; c < 8; c++) {
+          const [dx, dy, dz] = CUBE_CORNERS[c];
+          const val = at(i + dx, j + dy, k + dz);
+          vox[c] = val;
+          if (val >= iso) mask |= 1 << c;
+        }
+        if (mask === 0 || mask === 255) continue;
+        stress.cases++;
+        const cornerAt = (c) => [i + CUBE_CORNERS[c][0], j + CUBE_CORNERS[c][1], k + CUBE_CORNERS[c][2]];
+
+        // Пересечённые рёбра куба.
+        const crossed = [];
+        for (let e = 0; e < 12; e++) {
+          const [a, b] = CUBE_EDGES[e];
+          const ain = Boolean(mask & (1 << a));
+          const bin = Boolean(mask & (1 << b));
+          if (ain !== bin) crossed.push(e);
+        }
+        if (crossed.length < 3) continue;
+
+        // Ссылки «ребро ↔ ребро» по граням.
+        const links = new Map(crossed.map((e) => [e, []]));
+        for (const face of CUBE_FACES) {
+          const onFace = [];
+          for (let s = 0; s < 4; s++) {
+            const a = face[s], b = face[(s + 1) % 4];
+            const e = EDGE_OF.get(`${a}-${b}`);
+            if (crossed.includes(e)) onFace.push(e);
+          }
+          if (onFace.length === 2) {
+            links.get(onFace[0]).push(onFace[1]);
+            links.get(onFace[1]).push(onFace[0]);
+          } else if (onFace.length === 4) {
+            // Седловая грань: соединяем так, чтобы «внутренние» углы
+            // оказались по одну сторону. Решает значение в центре грани.
+            stress.ambiguous++;
+            const centre = (vox[face[0]] + vox[face[1]] + vox[face[2]] + vox[face[3]]) / 4;
+            const insideCornerIsLow = centre < iso;
+            // onFace идёт по кругу: 0-1, 1-2, 2-3, 3-0. Пары (0,1) и (2,3)
+            // соединяем, если центр внутри — иначе (1,2) и (3,0).
+            const pairs = insideCornerIsLow ? [[0, 2], [1, 3]] : [[0, 1], [2, 3]];
+            for (const [p, q] of pairs) {
+              links.get(onFace[p]).push(onFace[q]);
+              links.get(onFace[q]).push(onFace[p]);
+            }
+          }
+        }
+
+        // Обход контуров.
+        const visited = new Set();
+        for (const start of crossed) {
+          if (visited.has(start)) continue;
+          const loop = [];
+          let current = start;
+          let guard = 0;
+          while (current !== undefined && !visited.has(current) && guard++ < 16) {
+            visited.add(current);
+            loop.push(current);
+            const nexts = links.get(current) || [];
+            current = nexts.find((n) => !visited.has(n));
+          }
+          if (loop.length < 3) { stress.empty++; continue; }
+          stress.loops++;
+          const ids = loop.map((e) => {
+            const [a, b] = CUBE_EDGES[e];
+            return vertexOn(cornerAt(a), cornerAt(b));
+          });
+          // Треугольники веером.
+          for (let t = 1; t + 1 < ids.length; t++) {
+            const tri = [ids[0], ids[t], ids[t + 1]];
+            if (tri[0] === tri[1] || tri[1] === tri[2] || tri[0] === tri[2]) continue;
+            // Ориентация: нормаль должна смотреть против градиента поля.
+            const [p0, p1, p2] = tri.map((id) => [positions[id * 3], positions[id * 3 + 1], positions[id * 3 + 2]]);
+            const ux = p1[0] - p0[0], uy = p1[1] - p0[1], uz = p1[2] - p0[2];
+            const vx = p2[0] - p0[0], vy = p2[1] - p0[1], vz = p2[2] - p0[2];
+            const nxv = uy * vz - uz * vy;
+            const nyv = uz * vx - ux * vz;
+            const nzv = ux * vy - uy * vx;
+            // Градиент по 8 значениям куба (центральная разность).
+            const gx = (vox[1] + vox[3] + vox[5] + vox[7]) - (vox[0] + vox[2] + vox[4] + vox[6]);
+            const gy = (vox[2] + vox[3] + vox[6] + vox[7]) - (vox[0] + vox[1] + vox[4] + vox[5]);
+            const gz = (vox[4] + vox[5] + vox[6] + vox[7]) - (vox[0] + vox[1] + vox[2] + vox[3]);
+            const dot = nxv * gx + nyv * gy + nzv * gz;
+            if (dot > 0) indices.push(tri[0], tri[2], tri[1]);
+            else indices.push(tri[0], tri[1], tri[2]);
+          }
+        }
+      }
+    }
+  }
+  return { positions, indices, stress };
+}
+
+/**
+ * Лечение результата оболочки: убираем островки-пылинки, сливаем соседние
+ * точки и закрываем мелкие дыры, оставшиеся от марширующих кубов.
+ *
+ * Почему это нужно отдельным шагом: марширующие кубы дают замкнутую
+ * поверхность только когда поле непрерывно меняет знак. У оболочки по
+ * силуэтам край поля ступенчатый (маска), и на стыке двух ракурсов остаются
+ * щели в одну ячейку. Вместо того чтобы прятать их усреднением, сначала
+ * свариваем совпадающие точки, затем заливаем дыры-треугольники и «швы»
+ * из двух рёбер — это дёшево и не портит форму.
+ */
+function cleanHull(positions, indices, { weldEps = 1e-5, minIslandTris = 8, fillHoles = true } = {}) {
+  // 1) Сварка по координатам.
+  const keyOf = (i) => {
+    const q = 1 / weldEps;
+    return `${Math.round(positions[i * 3] * q)}|${Math.round(positions[i * 3 + 1] * q)}|${Math.round(positions[i * 3 + 2] * q)}`;
+  };
+  const remap = new Int32Array(positions.length / 3);
+  const seen = new Map();
+  const outPos = [];
+  for (let v = 0; v < positions.length / 3; v++) {
+    const key = keyOf(v);
+    if (seen.has(key)) { remap[v] = seen.get(key); continue; }
+    const id = outPos.length / 3;
+    seen.set(key, id);
+    remap[v] = id;
+    outPos.push(positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2]);
+  }
+  let tris = [];
+  for (let t = 0; t + 2 < indices.length; t += 3) {
+    const a = remap[indices[t]], b = remap[indices[t + 1]], c = remap[indices[t + 2]];
+    if (a === b || b === c || a === c) continue;
+    tris.push([a, b, c]);
+  }
+
+  // 2) Островки: мелкие — мусор.
+  const neighbours = new Map();
+  const link = (a, b) => {
+    if (!neighbours.has(a)) neighbours.set(a, new Set());
+    if (!neighbours.has(b)) neighbours.set(b, new Set());
+    neighbours.get(a).add(b);
+    neighbours.get(b).add(a);
+  };
+  for (const [a, b, c] of tris) { link(a, b); link(b, c); link(c, a); }
+  const parent = new Map();
+  const find = (x) => {
+    let r = x;
+    while (parent.get(r) !== r) r = parent.get(r);
+    while (parent.get(x) !== r) { const n = parent.get(x); parent.set(x, r); x = n; }
+    return r;
+  };
+  for (const v of neighbours.keys()) parent.set(v, v);
+  for (const [a, b] of neighbours) for (const c of b) {
+    const ra = find(a), rb = find(c);
+    if (ra !== rb) parent.set(ra, rb);
+  }
+  const component = new Map();
+  for (const [a, b, c] of tris) {
+    const root = find(a);
+    if (!component.has(root)) component.set(root, 0);
+    component.set(root, component.get(root) + 1);
+    void b; void c;
+  }
+  const keepRoots = new Set();
+  for (const [root, count] of component) if (count >= minIslandTris) keepRoots.add(root);
+  const beforeTris = tris.length;
+  tris = tris.filter(([a]) => keepRoots.has(find(a)));
+
+  // 3) Сваренные вершины перенумеровываем компактно, иначе в буфере остаётся
+  //    мусор и детектор дефектов спотыкается о вершины без граней.
+  const used = new Uint8Array(outPos.length / 3);
+  for (const [a, b, c] of tris) { used[a] = 1; used[b] = 1; used[c] = 1; }
+  const compact = new Int32Array(outPos.length / 3).fill(-1);
+  const positionsOut = [];
+  for (let v = 0; v < used.length; v++) {
+    if (!used[v]) continue;
+    compact[v] = positionsOut.length / 3;
+    positionsOut.push(outPos[v * 3], outPos[v * 3 + 1], outPos[v * 3 + 2]);
+  }
+  let outIndices = tris.flatMap(([a, b, c]) => [compact[a], compact[b], compact[c]]);
+
+  let filled = 0;
+  if (fillHoles) {
+    // 4) Дыры. Ребро с одной гранью — край дыры. Собираем контуры краёв и
+    //    закрываем те, что короткие (до 12 рёбер): это щели оболочки, а не
+    //    осознанно открытая поверхность.
+    for (let round = 0; round < 4; round++) {
+      const edgeCount = new Map();
+      const edgeTri = new Map();
+      for (let t = 0; t < outIndices.length; t += 3) {
+        const a = outIndices[t], b = outIndices[t + 1], c = outIndices[t + 2];
+        for (const [p, q] of [[a, b], [b, c], [c, a]]) {
+          const key = p < q ? `${p}~${q}` : `${q}~${p}`;
+          edgeCount.set(key, (edgeCount.get(key) || 0) + 1);
+          if (!edgeTri.has(key)) edgeTri.set(key, []);
+          edgeTri.get(key).push([p, q]);
+        }
+      }
+      const open = [];
+      for (const [key, n] of edgeCount) if (n === 1) open.push(edgeTri.get(key)[0]);
+      if (!open.length) break;
+      // Направленный граф краёв: у каждого конца ищем продолжение.
+      const next = new Map();
+      for (const [p, q] of open) {
+        if (!next.has(p)) next.set(p, []);
+        next.get(p).push(q);
+      }
+      const visited = new Set();
+      let closedThisRound = 0;
+      for (const [p] of open) {
+        if (visited.has(p)) continue;
+        const loop = [p];
+        let current = p;
+        let guard = 0;
+        visited.add(current);
+        for (;;) {
+          const options = next.get(current) || [];
+          const step = options.find((n) => !visited.has(n));
+          if (step === undefined) break;
+          visited.add(step);
+          loop.push(step);
+          current = step;
+          if (step === p) break;
+          if (guard++ > 64) break;
+        }
+        if (loop.length < 3 || loop.length > 13) continue;
+        // Веер по контуру. Ориентацию задаёт уже существующая грань рядом.
+        for (let i = 1; i + 1 < loop.length; i++) {
+          outIndices.push(loop[0], loop[i + 1], loop[i]);
+          filled++;
+        }
+        closedThisRound++;
+      }
+      if (!closedThisRound) break;
+    }
+  }
+
+  return {
+    positions: positionsOut,
+    indices: outIndices,
+    report: {
+      welded: positions.length / 3 - positionsOut.length / 3,
+      droppedTriangles: beforeTris - tris.length,
+      filledTriangles: filled,
+    },
+  };
+}
+    exports["silhouetteOf"] = silhouetteOf;
+    exports["visualHullField"] = visualHullField;
+    exports["marchingCubes"] = marchingCubes;
+    exports["cleanHull"] = cleanHull;
+  });
+
   __define("src/assets/raster.js", function (exports, __import) {
     var { clamp } = __import("src/core/math.js");
 // RatCore Assets — Растровый буфер RasterSurface (Uint32Array ABGR, без DOM: браузер + Node.js)
@@ -3226,6 +7484,416 @@ class RasterSurface {
     exports["packRGBA"] = packRGBA;
     exports["unpackRGBA"] = unpackRGBA;
     exports["RasterSurface"] = RasterSurface;
+  });
+
+  __define("src/assets/recipe-lint.js", function (exports, __import) {
+    var { RatCoreError } = __import("src/core/seal.js");
+// Проверка рецепта ДО исполнения: то, что нужно, чтобы нейросеть не
+// переписывала модель заново после каждой опечатки, а видела точное место.
+//
+// Зачем отдельный модуль. Сейчас ошибка видна только после запуска: инструмент
+// что-то построил, упал с кодом, и генератор начинает гадать, какая из сорока
+// строк виновата. Здесь рецепт разбирается статически — до единого вызова
+// build.*. На выходе адрес ошибки (шаг №, поле, символ) и готовая замена,
+// которую можно применить точечно.
+//
+// Режимы:
+//   lint      — только сообщить (ничего не меняется);
+//   autofix   — предложить исправленный рецепт (`fixed`), применив только
+//               однозначные правки: регистр, синонимы полей, «1» вместо 1,
+//               лишние кавычки у чисел, порядок аргументов.
+//   strict    — считать предупреждения ошибками.
+//
+// Правила те же, что у движка: 0 зависимостей, детерминизм, ничего не
+// исполняется — рецепт разбирается как данные, а не как код.
+
+
+
+// ───────────────────────────── Каталог инструментов ─────────────────────────────
+//
+// Минимум, который нужен линтеру: имя инструмента, обязательные аргументы и
+// известные необязательные. Полный список для tools.discover лежит отдельно в
+// tools-manifest.json; здесь — только то, что участвует в рецептах.
+
+const BUILD_TOOLS = Object.freeze({
+  'build.primitive': { required: ['kind'], optional: ['w', 'h', 'd', 'radius', 'height', 'segments', 'color', 'x', 'y', 'z', 'bevel', 'smooth', 'seed', 'name', 'shape'] },
+  'build.fromJSON': { required: ['json'], optional: ['color', 'weld', 'center', 'orient', 'name'] },
+  'build.sdf': { required: ['expr'], optional: ['resolution', 'bounds', 'color', 'iso', 'size', 'name'] },
+  'build.indexed': { required: ['positions', 'indices'], optional: ['color', 'colors', 'orient', 'smoothAngleDeg', 'uvMode'] },
+  'build.extrude': { required: ['contour'], optional: ['height', 'y', 'color', 'plane', 'holes', 'points'] },
+  'build.lathe': { required: ['profile'], optional: ['segments', 'y', 'color', 'cap'] },
+  'build.voxels': { required: ['voxels'], optional: ['voxelSize', 'color', 'stitch'] },
+  'build.combine': { required: ['parts'], optional: ['color', 'preserveColors', 'stitch'] },
+  'build.boolean': { required: ['mesh', 'tool'], optional: ['op', 'offset', 'scale', 'color'] },
+  'build.subdivide': { required: ['mesh'], optional: ['levels'] },
+  'build.bevel': { required: ['mesh'], optional: ['width', 'segments'] },
+  'build.mirror': { required: ['mesh'], optional: ['axis', 'plane', 'weld'] },
+  'build.loopCut': { required: ['mesh'], optional: ['axis', 'at'] },
+  'build.inset': { required: ['mesh'], optional: ['face', 'amount'] },
+  'build.deleteFaces': { required: ['mesh'], optional: ['faces'] },
+  'build.moveVertices': { required: ['mesh', 'delta'], optional: ['select'] },
+  'build.array': { required: ['mesh'], optional: ['count', 'mode', 'offset', 'axis', 'radius', 'jitter', 'seed'] },
+  'build.deform': { required: ['mesh'], optional: ['mode', 'amount', 'axis', 'seed', 'frequency'] },
+  'build.placeEntity': { required: ['mesh'], optional: ['x', 'y', 'z', 'scale', 'yaw', 'snapToTerrain', 'color', 'texture', 'name'] },
+  'build.inspect': { required: [], optional: ['mesh', 'json', 'orient'] },
+  'build.probe': { required: [], optional: ['mesh', 'json', 'groundY'] },
+  'build.snapshot': { required: [], optional: ['mesh', 'json', 'views', 'size', 'format', 'color', 'labels'] },
+});
+
+// Понятные синонимы аргументов — их пишут чаще всего.
+const ARG_ALIASES = Object.freeze({
+  width: 'w', depth: 'd', height: 'h',
+  r: 'radius', rad: 'radius', diamet: 'radius', diameter: 'radius',
+  seg: 'segments', segs: 'segments', resolution: 'resolution',
+  color: 'color', colour: 'color', tint: 'color',
+  json: 'json', text: 'text', model: 'model',
+  formula: 'expr', expression: 'expr', sdf: 'expr', func: 'expr',
+  positions: 'positions', vertices: 'positions', points: 'positions',
+  faces: 'indices', triangles: 'indices', index: 'indices',
+  contour: 'contour', outline: 'contour', path: 'contour',
+  profile: 'profile', shape: 'kind', type: 'kind', primitive: 'kind', геометрия: 'kind',
+  mesh: 'mesh', target: 'mesh', model1: 'mesh', base: 'mesh',
+  pos: 'offset', position: 'offset', translate: 'offset',
+  amount: 'amount', force: 'width', bevel: 'width', chamfer: 'width',
+});
+
+const OP_ALIASES = Object.freeze({
+  minus: 'subtract', difference: 'subtract', cut: 'subtract', вырезать: 'subtract', remove: 'subtract',
+  add: 'union', plus: 'union', merge: 'union', объединить: 'union',
+  and: 'intersect', пересечение: 'intersect', common: 'intersect',
+});
+
+function isPlainObject(v) {
+  return Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+}
+
+// Левенштейн для «похоже, ты имел в виду»: одна-две буквы разницы.
+function distance(a, b) {
+  const s = String(a);
+  const t = String(b);
+  if (s === t) return 0;
+  const dp = new Array(t.length + 1);
+  for (let j = 0; j <= t.length; j++) dp[j] = j;
+  for (let i = 1; i <= s.length; i++) {
+    let prev = dp[0];
+    dp[0] = i;
+    for (let j = 1; j <= t.length; j++) {
+      const tmp = dp[j];
+      dp[j] = Math.min(
+        dp[j] + 1,
+        dp[j - 1] + 1,
+        prev + (s[i - 1] === t[j - 1] ? 0 : 1),
+      );
+      prev = tmp;
+    }
+  }
+  return dp[t.length];
+}
+
+function closest(word, candidates) {
+  let best = null;
+  let bestScore = Infinity;
+  for (const c of candidates) {
+    const d = distance(word, c);
+    if (d < bestScore) { bestScore = d; best = c; }
+  }
+  // Предлагаем только правдоподобное: не больше трети длины слова.
+  return bestScore <= Math.max(1, Math.floor(String(word).length / 3)) ? best : null;
+}
+
+/** Привести значение к числу, если оно им притворяется. */
+function coerceNumber(value) {
+  if (typeof value === 'number') return { value, changed: false };
+  if (typeof value === 'string') {
+    const trimmed = value.trim().replace(',', '.');
+    if (trimmed === '') return { value, changed: false };
+    if (/^-?\d*\.?\d+(?:[eE][-+]?\d+)?$/.test(trimmed)) {
+      return { value: Number(trimmed), changed: true };
+    }
+    if (/^(true|false)$/i.test(trimmed)) return { value: /^true$/i.test(trimmed), changed: true };
+  }
+  return { value, changed: false };
+}
+
+// ───────────────────────────── Нормализация рецепта ─────────────────────────────
+
+/**
+ * Привести рецепт к канону. Не бросает: всё непонятное остаётся как было, а
+ * в `issues` попадает объяснение.
+ */
+function normalizeRecipe(recipe, { fix = true } = {}) {
+  const issues = [];
+  const applied = [];
+  const push = (severity, code, message, fixHint, where) => {
+    issues.push({ severity, code, message, fixHint, where });
+  };
+
+  let ops = recipe;
+  if (isPlainObject(recipe) && Array.isArray(recipe.ops)) {
+    ops = recipe.ops;
+    const extra = Object.keys(recipe).filter((k) => !['ops', 'name', 'kind', 'description', 'meta'].includes(k));
+    if (extra.length) {
+      push('info', 'RC-301', `В обёртке рецепта лишние поля: ${extra.join(', ')}`,
+        'Допустимы ops, name, kind, meta. Остальное движок не читает.', { field: extra[0] });
+    }
+  }
+  if (typeof recipe === 'string') {
+    // Рецепт пришёл текстом — пробуем разобрать. Это частая ошибка: прислали
+    // JSON-строку вместо объекта.
+    try {
+      const parsed = JSON.parse(recipe);
+      push('warning', 'RC-302', 'Рецепт пришёл строкой, а не объектом',
+        'Разобрал как JSON. Лучше передавать объект: {"ops": [...]}.', { field: 'ops' });
+      ops = Array.isArray(parsed) ? parsed : parsed.ops;
+      if (!Array.isArray(ops)) {
+        throw new RatCoreError('RC-302', 'В JSON-строке нет массива ops', 'Ожидался {"ops":[...]} или [...]');
+      }
+    } catch (err) {
+      if (err instanceof RatCoreError) throw err;
+      throw new RatCoreError('RC-302', `Рецепт — строка, и это не JSON: ${err.message}`,
+        'Пришли объект {"ops": [...]} или JSON-строку с ним.');
+    }
+  }
+  if (!Array.isArray(ops)) {
+    throw new RatCoreError('RC-301', 'Рецепт должен быть массивом ops или объектом {ops:[...]}',
+      'Например: {"ops":[{"tool":"build.primitive","args":{"kind":"box"}}]}');
+  }
+  if (!ops.length) {
+    throw new RatCoreError('RC-301', 'Рецепт пуст: ни одной операции', 'Добавь хотя бы build.primitive.');
+  }
+
+  const out = [];
+  const meshVars = new Set();
+  ops.forEach((rawStep, i) => {
+    const where = { step: i };
+    if (!isPlainObject(rawStep)) {
+      push('error', 'RC-301', `Шаг ${i}: операция должна быть объектом`, 'Каждый шаг — {"tool": ..., "args": {...}}.', where);
+      return;
+    }
+    // Форма шага: {tool, args}. Часто пишут {op,args}, {tool,params}, или даже
+    // просто "build.primitive": {...}.
+    let tool = rawStep.tool ?? rawStep.op ?? rawStep.name ?? rawStep.action ?? null;
+    let args = rawStep.args ?? rawStep.params ?? rawStep.arguments ?? rawStep.with ?? null;
+
+    if (typeof tool !== 'string') {
+      const keys = Object.keys(rawStep);
+      push('error', 'RC-301', `Шаг ${i}: нет имени инструмента`,
+        `Нужно поле "tool" со значением вроде "build.primitive". Сейчас есть: ${keys.join(', ') || 'ничего'}.`, where);
+      return;
+    }
+    // Имя инструмента: регистр, пробелы, «build primitive», «build.primitive()».
+    let normalizedTool = tool.trim().replace(/\s+/g, '.').replace(/\(\)$/, '').toLowerCase();
+    if (normalizedTool !== tool) {
+      applied.push({ step: i, field: 'tool', from: tool, to: normalizedTool, code: 'RC-303' });
+      if (fix) {
+        push('warning', 'RC-303', `Шаг ${i}: имя инструмента «${tool}» записано нестандартно`,
+          `Использую «${normalizedTool}».`, { ...where, field: 'tool' });
+        tool = normalizedTool;
+      } else {
+        tool = normalizedTool;
+      }
+    }
+    if (!BUILD_TOOLS[tool]) {
+      const suggestion = closest(tool, Object.keys(BUILD_TOOLS));
+      push('error', 'RC-304', `Шаг ${i}: инструмента «${tool}» нет`,
+        suggestion
+          ? `Возможно, ты имел в виду «${suggestion}».`
+          : `Рецепт собирается только из build.*: ${Object.keys(BUILD_TOOLS).join(', ')}.`,
+        { ...where, field: 'tool', suggestion });
+      return;
+    }
+    if (args === null || args === undefined) args = {};
+    if (!isPlainObject(args)) {
+      push('error', 'RC-301', `Шаг ${i}: args должен быть объектом`,
+        `Сейчас args — ${Array.isArray(args) ? 'массив' : typeof args}. Пример: {"kind":"box","w":1}.`, where);
+      return;
+    }
+
+    // Аргументы: синонимы полей.
+    const fixedArgs = {};
+    const seen = new Map();
+    for (const [key, value] of Object.entries(args)) {
+      let name = key;
+      const lower = key.trim();
+      if (ARG_ALIASES[lower] && ARG_ALIASES[lower] !== lower) {
+        name = ARG_ALIASES[lower];
+        applied.push({ step: i, field: lower, from: lower, to: name, code: 'RC-305' });
+        push('warning', 'RC-305', `Шаг ${i}: поле «${lower}» — синоним «${name}»`,
+          `Использую «${name}». Обычные имена у «${tool}»: ${BUILD_TOOLS[tool].optional.slice(0, 6).join(', ')}.`, { ...where, field: lower });
+      }
+      if (name !== key && fixedArgs[name] !== undefined) {
+        push('error', 'RC-306', `Шаг ${i}: поля «${key}» и «${name}» означают одно и то же`,
+          'Оставь одно из них, иначе непонятно, какое значение главное.', { ...where, field: key });
+      }
+      if (seen.has(name)) {
+        push('warning', 'RC-306', `Шаг ${i}: поле «${key}» повторяет «${seen.get(name)}»`,
+          'Оставь одно значение.', { ...where, field: key });
+      }
+      seen.set(name, key);
+      // Число в кавычках — самая частая порча от генерации текста.
+      const num = coerceNumber(value);
+      if (num.changed) {
+        applied.push({ step: i, field: name, from: value, to: num.value, code: 'RC-307' });
+        push('info', 'RC-307', `Шаг ${i}: «${name}» было строкой «${value}»`,
+          `Понял как ${JSON.stringify(num.value)}. Движок принимает и строку, но лучше число.`, { ...where, field: name });
+        fixedArgs[name] = num.value;
+      } else {
+        fixedArgs[name] = value;
+      }
+    }
+
+    // Неизвестные поля.
+    const spec = BUILD_TOOLS[tool];
+    const known = new Set([...spec.required, ...spec.optional]);
+    for (const key of Object.keys(fixedArgs)) {
+      if (known.has(key)) continue;
+      const suggestion = closest(key, [...known]);
+      const isVar = key === 'id' || key === 'as';
+      if (isVar) continue;
+      if (suggestion) {
+        const value = fixedArgs[key];
+        delete fixedArgs[key];
+        fixedArgs[suggestion] = value;
+        applied.push({ step: i, field: key, from: key, to: suggestion, code: 'RC-308' });
+        push('warning', 'RC-308', `Шаг ${i}: у «${tool}» нет поля «${key}», но есть «${suggestion}»`,
+          `Переношу значение в «${suggestion}».`, { ...where, field: key });
+      } else {
+        push('warning', 'RC-308', `Шаг ${i}: поле «${key}» у «${tool}» неизвестно`,
+          `Движок его не прочитает. Допустимы: ${[...known].sort().join(', ')}.`, { ...where, field: key });
+      }
+    }
+
+    // Обязательные поля.
+    for (const req of spec.required) {
+      const value = fixedArgs[req];
+      if (value === undefined || value === null) {
+        push('error', 'RC-309', `Шаг ${i}: у «${tool}» не хватает обязательного поля «${req}»`,
+          `Добавь "${req}": ... — без него инструмент откажет.`, { ...where, field: req });
+      }
+    }
+
+    // Союз операций: у галереи-примитива «kind» бывает числом или пустым.
+    if (tool === 'build.primitive' && fixedArgs.kind !== undefined) {
+      const kind = String(fixedArgs.kind).trim().toLowerCase();
+      if (!kind) {
+        push('error', 'RC-309', `Шаг ${i}: пустое имя формы`,
+          'Укажи kind: "box", "sphere", "cylinder" и т. п.', { ...where, field: 'kind' });
+      } else if (kind !== fixedArgs.kind) {
+        fixedArgs.kind = kind;
+        applied.push({ step: i, field: 'kind', from: rawStep.args?.kind, to: kind, code: 'RC-303' });
+      }
+    }
+
+    // Булева операция: имя операции.
+    if (tool === 'build.boolean' && fixedArgs.op !== undefined) {
+      const opName = String(fixedArgs.op).trim().toLowerCase();
+      if (OP_ALIASES[opName]) {
+        applied.push({ step: i, field: 'op', from: fixedArgs.op, to: OP_ALIASES[opName], code: 'RC-310' });
+        push('info', 'RC-310', `Шаг ${i}: операция «${fixedArgs.op}» называется «${OP_ALIASES[opName]}»`,
+          `Использую «${OP_ALIASES[opName]}». Допустимы union, subtract, intersect.`, { ...where, field: 'op' });
+        fixedArgs.op = OP_ALIASES[opName];
+      } else if (!['union', 'subtract', 'intersect'].includes(opName)) {
+        push('error', 'RC-310', `Шаг ${i}: булева операция «${fixedArgs.op}» неизвестна`,
+          'Допустимы union (объединить), subtract (вырезать), intersect (общее).', { ...where, field: 'op' });
+      }
+    }
+
+    // Ссылки на предыдущие шаги: mesh: "$0" или mesh: "step0".
+    if (typeof fixedArgs.mesh === 'string') {
+      const ref = fixedArgs.mesh.trim();
+      const m = ref.match(/^\$?(\d+)$/) || ref.match(/^step\s*(\d+)$/i) || ref.match(/^op\s*(\d+)$/i);
+      if (m) {
+        const target = Number(m[1]);
+        if (target >= i) {
+          push('error', 'RC-311', `Шаг ${i}: ссылка «${ref}» смотрит вперёд или на себя`,
+            `Ссылаться можно только на предыдущие шаги: 0..${i - 1}.`, { ...where, field: 'mesh' });
+        } else if (!meshVars.has(target)) {
+          push('warning', 'RC-311', `Шаг ${i}: шаг ${target} не строит меш`,
+            'Ссылаться можно только на шаги, которые дают модель (build.primitive, build.union и т. п.).', { ...where, field: 'mesh' });
+        }
+        fixedArgs.mesh = target;
+      } else if (ref.startsWith('$')) {
+        push('error', 'RC-311', `Шаг ${i}: ссылка «${ref}» не разобрана`,
+          'Пиши "$0", "$1" — номер предыдущего шага, дающего модель.', { ...where, field: 'mesh' });
+      }
+    }
+
+    // Шаг, который даёт модель: запоминаем номер для ссылок.
+    if (['build.primitive', 'build.fromJSON', 'build.sdf', 'build.indexed', 'build.extrude', 'build.lathe', 'build.voxels', 'build.combine', 'build.boolean', 'build.subdivide', 'build.bevel', 'build.mirror', 'build.loopCut', 'build.inset', 'build.deleteFaces', 'build.moveVertices', 'build.array', 'build.deform'].includes(tool)) {
+      meshVars.add(i);
+    }
+
+    out.push({ tool, args: fixedArgs });
+  });
+
+  // Если ни один шаг не строит модель — рецепт бессмысленный.
+  const builds = [...meshVars];
+  if (!builds.length) {
+    push('error', 'RC-312', 'В рецепте нет ни одной операции, которая создаёт модель',
+      'Нужен хотя бы один build.primitive / build.fromJSON / build.boolean.', {});
+  }
+
+  const errors = issues.filter((it) => it.severity === 'error');
+  return {
+    ok: errors.length === 0,
+    ops: out,
+    issues,
+    errors: errors.length,
+    warnings: issues.filter((it) => it.severity === 'warning').length,
+    applied,
+    fixed: { ops: out },
+  };
+}
+
+/**
+ * Проверить рецепт, НИЧЕГО не меняя.
+ *
+ * Разделение на «проверить» и «починить» принципиальное: инструмент check не
+ * должен молча править то, что ему прислали. Он отвечает на вопрос «что не
+ * так и где» и даёт превью правок отдельным полем `preview`.
+ */
+function lintRecipe(recipe, { strict = false } = {}) {
+  const result = normalizeRecipe(recipe, { fix: false });
+  const problems = result.issues.filter((it) => it.severity === 'error' || (strict && it.severity === 'warning'));
+  // Превью — рецепт с однозначными правками. Оно только показывается: если
+  // его применить, за это отвечает отдельный repair.
+  let preview = null;
+  try {
+    preview = normalizeRecipe(recipe, { fix: true }).fixed;
+  } catch {
+    preview = null;
+  }
+  return {
+    ok: problems.length === 0,
+    errors: result.errors,
+    warnings: result.warnings,
+    issues: result.issues,
+    preview,
+    strict,
+    verdict: problems.length === 0
+      ? (result.warnings ? `рецепт годен, ${result.warnings} замечаний` : 'рецепт годен, замечаний нет')
+      : `${result.errors} ошибок: ${result.issues.filter((i) => i.severity === 'error').map((i) => i.message).join('; ')}`,
+  };
+}
+
+/**
+ * Проверить и починить рецепт. Возвращает то, что можно сразу исполнять,
+ * и список сделанных правок — чтобы генератор знал, что именно было не так.
+ */
+function repairRecipe(recipe) {
+  // Починка не бросает исключение на «это не чинится автоматически»: она
+  // возвращает всё, что удалось привести к канону, и честный список того, что
+  // править руками. Иначе инструмент вёл себя как ошибка — генератор не
+  // получал ни исправленного рецепта, ни адресов, а только код.
+  const result = normalizeRecipe(recipe, { fix: true });
+  return result;
+}
+
+const RECIPE_TOOL_SPEC = BUILD_TOOLS;
+    exports["normalizeRecipe"] = normalizeRecipe;
+    exports["lintRecipe"] = lintRecipe;
+    exports["repairRecipe"] = repairRecipe;
+    exports["RECIPE_TOOL_SPEC"] = RECIPE_TOOL_SPEC;
   });
 
   __define("src/assets/textures.js", function (exports, __import) {
@@ -4490,6 +9158,10 @@ function domainWarp2D(x, y, { strength = 0.6, seed = 1337, octaves = 3 } = {}) {
 
 const CORE_BRANCHES = Object.freeze([
   'build', 'move', 'remove', 'watch', 'look', 'see', 'input', 'ui', 'save', 'stream',
+  // Журнал честной работы и справка. Это ядро, а не модуль по выбору: если
+  // «работу» и «поиск справки» можно выключить, ими и не пользуются. Цена
+  // нулевая, пока их не зовут (Zero-Cost Opt-In).
+  'work',
 ]);
 
 const STANDARD_MODULES = Object.freeze([
@@ -12194,6 +16866,15 @@ class RatCoreWorkerPool {
     var { synthesizeTextureData } = __import("src/assets/textures.js");
     var { buildPrimitiveGeometry, buildIndexedGeometry, buildExtrudeGeometry, buildLatheGeometry, buildVoxelsGreedyGeometry, buildAutoGeometry, combineGeometries, validateMeshBuffers, meshDefects, signedVolume, buildSdfGeometry } = __import("src/assets/mesh-builder.js");
     var { inspectMeshInput, parseModelText } = __import("src/assets/mesh-import.js");
+    var { catmullClark, bevelAllEdges, mirrorAxis, loopCut, insetFace, deleteFaces, moveVertexSet, selectVertices, weldByPosition } = __import("src/assets/mesh-topology.js");
+    var { booleanMeshes } = __import("src/assets/mesh-csg.js");
+    var { arrayInstances, deformMesh, simplifyMesh } = __import("src/assets/mesh-ops.js");
+    var { encodePng, probeMesh, renderMeshViews, toBase64 } = __import("src/assets/mesh-inspect.js");
+    var { cleanHull, marchingCubes, silhouetteOf, visualHullField } = __import("src/assets/photo-sculpt.js");
+    var { cropSilhouette, findViewSheet, gridTiles, inspectImage, readImage } = __import("src/assets/image-tools.js");
+    var { describeShape, paintTexture, planarUnwrap } = __import("src/assets/mesh-surface.js");
+    var { lintRecipe, repairRecipe } = __import("src/assets/recipe-lint.js");
+    var { WorkLedger, answerHelp, auditSession, guessTaskType, shouldResearch } = __import("src/tools/work-ledger.js");
     var { Software3DRenderer } = __import("src/render/software-3d.js");
     var { packRGBA } = __import("src/assets/raster.js");
     var { encodeWire2Frame, decodeWire2Frame, fastCdcSplit, diffFastCdcChunks } = __import("src/compress/wire2.js");
@@ -12230,6 +16911,15 @@ class RatCoreWorkerPool {
     var { TestAutomationSuite } = __import("src/modules/test.js");
 // RatCore — Единый шлюз инструментов RatCore.tools.* (v0.2 Этап 2: ядро + RCW2 + CoreGovernor 75 % + Opt-In модули + AI-Team)
 // Захватывает одноразовую печать claimMintAuthority() (Барьер 1) и обслуживает все операции через единый конвейер §0.
+
+
+
+
+
+
+
+
+
 
 
 
@@ -12350,6 +17040,7 @@ function createRatCoreEngine(config = {}) {
   let fastAssistant = null;         // быстрый помощник
   let renderChain = null;           // каскад рендера
   let autoSave = null;              // автосейв
+  const workLedger = new WorkLedger(); // честный журнал работы ИИ
 
   let fxSys = null;
   let gameAiSys = null;
@@ -12388,11 +17079,28 @@ function createRatCoreEngine(config = {}) {
 
       try {
         const data = fn(args || {}, { ...ctx, traceId, agentId, dryRun: Boolean(ctx.dryRun) });
+        // Авто-проверка формы у каждого build.*: после любой сборки сразу
+        // говорим, закрыта ли оболочка и сколько в ней разрывов. Раньше это
+        // надо было просить отдельным build.inspect, и нейросеть про него
+        // забывала — модель с дырами уходила в сцену как готовая.
+        const selfCheck = needsSelfCheck(toolName, data);
+        // Если вызывающий передал workId, шаг сам попадает в журнал: сети
+        // забывают вести записи, и тогда «работой» оказывается один вызов.
+        if (ctx.workId) {
+          workLedger.log({
+            id: ctx.workId,
+            tool: toolName,
+            ok: true,
+            note: '',
+            result: selfCheck ? { data, defects: selfCheck } : { data },
+          });
+        }
         const costMs = Math.max(0, nowMs() - start);
         recordPerf(toolName, costMs);
         if (operationLog.length === 8192) operationLog.splice(0, 4096);
         operationLog.push({ tool: toolName, tick: clock.tick, agentId, traceId, dryRun: Boolean(ctx.dryRun), costMs });
         const res = { ok: true, data, error: null, tick: clock.tick, costMs, traceId };
+        if (selfCheck) res.defects = selfCheck;
         if (ctx.memoize && ctx.idempotencyKey) {
           memoCache.set(`${toolName}:${clock.tick}:${ctx.idempotencyKey}`, res);
         }
@@ -12401,6 +17109,9 @@ function createRatCoreEngine(config = {}) {
         const costMs = Math.max(0, nowMs() - start);
         recordPerf(toolName, costMs);
         const code = err instanceof RatCoreError ? err.code : 'RC-999';
+        if (ctx.workId) {
+          workLedger.log({ id: ctx.workId, tool: toolName, ok: false, errorCode: code, note: err && err.message ? err.message : '' });
+        }
         const message = err && err.message ? err.message : String(err);
         const autoFixHint = (err && (err.autoFixHint || err.hint)) || 'Проверь аргументы через tools.help() или tools.discover().';
         return {
@@ -12413,6 +17124,147 @@ function createRatCoreEngine(config = {}) {
         };
       }
     };
+  }
+
+  /* Дешёвая авто-проверка результата сборки.
+
+     Что проверяем и почему именно это: после любой правки формы опасны три
+     вещи — дыры (видно на просвет), неманифолдные рёбра (импортёр такое не
+     примет) и вывернутые нормали (деталь светится изнутри). Всё остальное
+     (UV, T-стыки) полезно, но не смертельно, поэтому в сводку идёт только
+     когда дефектов нет по главному.
+
+     Проверка обязана быть дешёвой: она выполняется ПОСЛЕ каждой сборки. */
+  function needsSelfCheck(toolName, data) {
+    if (!toolName.startsWith('build.')) return null;
+    if (toolName === 'build.lint' || toolName === 'build.repair' || toolName === 'build.describe') return null;
+    if (!data || typeof data !== 'object') return null;
+    const handle = data.__kind === 'RatCoreMeshHandle' ? data
+      : data.mesh && data.mesh.__kind === 'RatCoreMeshHandle' ? data.mesh : null;
+    if (!handle) return null;
+    let entry;
+    try {
+      entry = vault.readSealedMesh(handle, 'build.selfCheck');
+    } catch {
+      return null;
+    }
+    const defects = meshDefects(entry.buffers);
+    const verdict = defects.open === 0 && defects.nonManifold === 0
+      ? 'оболочка закрыта'
+      : `есть дефекты: открытых рёбер ${defects.open}, неманифолдных ${defects.nonManifold}`;
+    return {
+      open: defects.open,
+      nonManifold: defects.nonManifold,
+      degen: defects.degen,
+      watertight: defects.open === 0 && defects.nonManifold === 0,
+      verdict,
+    };
+  }
+
+  /* Правка готового меша: прочитать из хранилища, применить операцию над
+     числами, собрать заново через тот же buildIndexedGeometry. Возвращает
+     новый запечатанный меш и короткий отчёт о правке.
+
+     Почему не «вернуть буферы»: снаружи сырые буферы запрещены (RC-101), а
+     инструмент, который их отдаёт, ломал бы главное свойство движка. Здесь
+     даже результат правки проходит полный конвейер: сварка, ориентация,
+     нормали, развёртка, бюджет. */
+  function editMesh(args, toolName, ctx, fn, { color = null, keepUv = false } = {}) {
+    assertMeshHandle(args.mesh, toolName);
+    const entry = vault.readSealedMesh(args.mesh, toolName);
+    // Запечатанный меш хранится с разрывом вершин по граням (у куба 24
+    // вершины, а не 8): так правильно рисовать острые рёбра, но для правки
+    // топологии это катастрофа — фаска считает каждую грань отдельной
+    // деталью и разваливает модель на пластины. Поэтому перед операцией
+    // свариваем по координатам и работаем со связной сеткой.
+    const welded = weldByPosition(
+      Array.from(entry.buffers.positions),
+      Array.from(entry.buffers.indices).reduce((acc, v, i) => {
+        if (i % 3 === 0) acc.push([v]);
+        else acc[acc.length - 1].push(v);
+        return acc;
+      }, []),
+    );
+    const result = fn({ positions: welded.positions, indices: welded.indices });
+    if (!result.indices.length) {
+      throw new RatCoreError('RC-103', `${toolName}: после правки не осталось граней`,
+        'Проверь параметры: возможно, выбрано слишком много (удаление всех граней) или сжатие до нуля.');
+    }
+    // Своя развёртка (build.unwrap): если операция вернула UV, передаём их в
+    // конвейер как есть — иначе он пересчитает проекцию и развёртка пропадёт.
+    const ownUvs = result.uvs && result.uvs.length === result.positions.length / 3 * 2
+      ? result.uvs
+      : null;
+    const geom = buildIndexedGeometry({
+      positions: result.positions,
+      indices: result.indices,
+      uvs: ownUvs,
+      color: color || args.color || '#8fb8d8',
+      // Правка меняет форму, но не замысел: обход выравниваем, чтобы новая
+      // геометрия не оказалась вывернутой из-за отражения или разреза.
+      // smooth:false — плоские нормали, иначе на фаске свет «плывёт»;
+      // weld:true — сохранить связность: у результата должны быть общие
+      // рёбра, иначе следующая правка не найдёт соседей.
+      orient: true,
+      weld: true,
+      // Развёртка без разрыва вершин: planar/box добавила бы каждой грани свой
+      // остров, вершины продублировались бы, и связность снова потерялась.
+      uvMode: 'projected',
+      // Досшивку T-стыков при правке отключаем. Она нужна там, где сетку
+      // собрали из чужих кусков и на стыке осталась щель; здесь сетка уже
+      // своя и связная. А разрез по T-стыку добавляет грани и рвёт рёбра: на
+      // упрощении сцены из пяти деталей он превращал чистый результат
+      // (814 граней, 0 открытых рёбер) в 893 грани с 10 дырами.
+      stitch: false,
+    });
+    // Пересборка возвращает меш уже в новых координатах, но в хранилище он
+    // попадает только отсюда. Раньше строчка была потеряна, и результат
+    // правки (зеркало, массив) физически не менял модель: границы оставались
+    // прежними, хотя граней становилось вдвое больше.
+    const minted = mintValidatedMesh(geom, {
+      tool: toolName,
+      recipe: { op: toolName, args: { source: entry.id, ...summarizeArgs(args) } },
+      agentId: ctx.agentId, traceId: ctx.traceId,
+    }, { dryRun: ctx.dryRun });
+    if (ctx.dryRun) return { ...minted, report: result.report || null };
+    void keepUv;
+    return {
+      mesh: minted,
+      report: result.report || null,
+      source: entry.id,
+      triCount: minted.triCount,
+      vertexCount: minted.vertexCount,
+    };
+  }
+
+  /* Короткая копия аргументов для провенанса: без мешей и буферов, чтобы
+     журнал не разбухал на мегабайты. */
+  function summarizeArgs(args) {
+    const out = {};
+    for (const [k, v] of Object.entries(args || {})) {
+      if (k === 'mesh' || k === 'json' || k === 'text' || k === 'model' || k === 'positions' || k === 'indices') continue;
+      if (Array.isArray(v) && v.length > 16) { out[k] = `[${v.length} значений]`; continue; }
+      out[k] = v;
+    }
+    return out;
+  }
+
+  /* Проверить, что пришёл именно хэндл меша, а не обёртка инструмента,
+     который вернул { mesh, report, ... }. Это очень частая ошибка: результат
+     build.subdivide передают как mesh, и ToolGuard честно отвечает RC-101 —
+     но не объясняет, что делать. Объясняем. */
+  function assertMeshHandle(handle, toolName) {
+    if (handle && typeof handle === 'object' && handle.mesh && !handle.__kind) {
+      throw new RatCoreError('RC-101',
+        `${toolName}: передан результат инструмента, а нужен сам меш`,
+        'Возьми поле mesh: build.subdivide(...).data.mesh, а не ...data целиком. У build.primitive такой обёртки нет — там data уже меш.');
+    }
+    if (handle && typeof handle === 'object' && handle.data && handle.data.mesh) {
+      throw new RatCoreError('RC-101',
+        `${toolName}: передан полный ответ { ok, data, ... }, а нужен меш`,
+        'Возьми data.mesh из ответа предыдущего инструмента.');
+    }
+    return handle;
   }
 
   function mintValidatedMesh(geom, provenance, { maxTris = 50000, dryRun = false } = {}) {
@@ -12724,6 +17576,558 @@ function createRatCoreEngine(config = {}) {
         return { ok: true, source: 'arrays', ...report, defects: null };
       }),
 
+
+      // ─────────────── Модель как данные: правка формы ───────────────
+      //
+      // Ниже — инструменты, которые берут готовый меш, меняют в нём числа
+      // (вершины, грани) и отдают НОВЫЙ меш. Исходный не портится: AssetVault
+      // для того и запечатывает буферы. Это важно для нейросети: она может
+      // пробовать варианты, не теряя предыдущий результат.
+      //
+      // Общая часть — `editMesh`: прочитать меш из хранилища, вызвать
+      // операцию, собрать заново через buildIndexedGeometry (то есть снова
+      // через ToolGuard, а не «в обход»), вернуть новый хэндл и отчёт.
+      // ─────────────── Топология: как работают в блендере ───────────────
+      //
+      // Эти инструменты меняют не положение вершин, а СВЯЗИ между ними:
+      // добавляют грани, режут рёбра, срезают углы. Именно ими делается
+      // форма, которую не собрать из готовых примитивов.
+
+      // Подразбиение: коробка превращается в мягкую форму. 1–3 уровня.
+      subdivide: wrapTool('build.subdivide', (args, ctx) => editMesh(args, 'build.subdivide', ctx, (m) => {
+        const out = catmullClark(m.positions, m.indices, { levels: args.levels ?? 1 });
+        return { positions: out.positions, indices: out.indices, report: { levels: out.levels } };
+      })),
+
+      // Фаска: срезать все рёбра полоской. Главный приём «дорогого» вида —
+      // грань ловит блик, и предмет перестаёт быть мылом.
+      bevel: wrapTool('build.bevel', (args, ctx) => editMesh(args, 'build.bevel', ctx, (m) => {
+        const out = bevelAllEdges(m.positions, m.indices, {
+          width: args.width ?? 0.02,
+          segments: args.segments ?? 1,
+        });
+        return { positions: out.positions, indices: out.indices, report: { segments: out.segments } };
+      })),
+
+      // Зеркало: половина модели → целая, с гарантированной симметрией.
+      mirror: wrapTool('build.mirror', (args, ctx) => editMesh(args, 'build.mirror', ctx, (m) => {
+        const out = mirrorAxis(m.positions, m.indices, {
+          axis: args.axis || 'x',
+          plane: args.plane ?? 0,
+          weld: args.weld !== false,
+        });
+        return {
+          positions: out.positions,
+          indices: out.indices,
+          report: { keptFaces: out.keptFaces, mirroredFaces: out.mirroredFaces, cutVertices: out.cutVertices },
+        };
+      })),
+
+      // Разрез плоскостью: шов посередине, подготовка под вдавливание.
+      loopCut: wrapTool('build.loopCut', (args, ctx) => editMesh(args, 'build.loopCut', ctx, (m) => {
+        const out = loopCut(m.positions, m.indices, { axis: args.axis || 'y', at: args.at ?? null });
+        return { positions: out.positions, indices: out.indices, report: { cutVertices: out.cutVertices } };
+      })),
+
+      // Вдавить грань: получается рамка/окно/дно.
+      inset: wrapTool('build.inset', (args, ctx) => editMesh(args, 'build.inset', ctx, (m) => {
+        const out = insetFace(m.positions, m.indices, { face: args.face ?? 0, amount: args.amount ?? 0.1 });
+        return { positions: out.positions, indices: out.indices, report: { innerFace: out.innerFace } };
+      })),
+
+      // Стереть грани: вырезать окно, снять крышку.
+      deleteFaces: wrapTool('build.deleteFaces', (args, ctx) => editMesh(args, 'build.deleteFaces', ctx, (m) => {
+        const out = deleteFaces(m.positions, m.indices, {
+          faces: args.faces || [],
+          island: Boolean(args.island),
+          angleDeg: args.angleDeg ?? 30,
+        });
+        return { positions: out.positions, indices: out.indices, report: { removed: out.removed } };
+      })),
+
+      // Двинуть группу вершин: «потянуть угол», «выпрямить низ».
+      moveVertices: wrapTool('build.moveVertices', (args, ctx) => editMesh(args, 'build.moveVertices', ctx, (m) => {
+        const out = moveVertexSet(m.positions, m.indices, { select: args.select || null, delta: args.delta || [0, 0, 0] });
+        return { positions: out.positions, indices: out.indices, report: { moved: out.moved } };
+      })),
+
+      // Выбрать вершины и НЕ менять модель — чтобы генератор знал номера.
+      select: wrapTool('build.select', (args, ctx) => {
+        const entry = vault.readSealedMesh(args.mesh, 'build.select');
+        const sel = selectVertices(entry.buffers.positions, entry.buffers.indices, args.select || null);
+        return {
+          vertices: sel.vertices,
+          count: sel.vertices.length,
+          // Подсказка «что с ними делать»: у каждой вершины координаты, чтобы
+          // генератор мог проверить, ту ли часть он выбрал.
+          sample: sel.vertices.slice(0, 8).map((v) => ({
+            id: v,
+            x: Number(entry.buffers.positions[v * 3].toFixed(4)),
+            y: Number(entry.buffers.positions[v * 3 + 1].toFixed(4)),
+            z: Number(entry.buffers.positions[v * 3 + 2].toFixed(4)),
+          })),
+        };
+      }),
+
+      // ─────────────── Булевы операции: вырезы и отверстия ───────────────
+      boolean: wrapTool('build.boolean', (args, ctx) => {
+        const a = vault.readSealedMesh(args.mesh, 'build.boolean');
+        // Второй операнд: либо меш из хранилища, либо деталь, построенная тем
+        // же рецептом из build.primitive. Второй вариант удобнее: «вырежь
+        // цилиндром вот здесь» одной командой, без промежуточного хэндла.
+        let b;
+        if (args.tool && typeof args.tool === 'object') {
+          const spec = args.tool;
+          const toolName = String(spec.tool || spec.op || 'build.primitive');
+          if (toolName !== 'build.primitive') {
+            throw new RatCoreError('RC-104', `Второй операнд строится только build.primitive, а не «${toolName}»`,
+              'Построй деталь отдельно и передай её хэндл в поле «tool» как строку-идентификатор меша.');
+          }
+          b = buildPrimitiveGeometry(spec.args || spec).buffers;
+        } else if (typeof args.tool === 'string') {
+          const entry = vault.readSealedMesh(args.tool, 'build.boolean');
+          b = entry.buffers;
+        } else if (args.other) {
+          b = vault.readSealedMesh(args.other, 'build.boolean').buffers;
+        } else {
+          throw new RatCoreError('RC-309', 'build.boolean: не указан второй операнд',
+            'Передай tool: { tool: "build.primitive", args: { kind: "cylinder", ... } } — чем вырезать, или other: <хэндл меша>.');
+        }
+        const out = booleanMeshes(a.buffers, b, {
+          op: args.op || 'subtract',
+          offset: args.offset || [0, 0, 0],
+          scale: args.scale ?? 1,
+        });
+        const geom = buildIndexedGeometry({
+          positions: out.positions,
+          indices: out.indices,
+          color: args.color || '#8fb8d8',
+          orient: true,
+        });
+        const minted = mintValidatedMesh(geom, {
+          tool: 'build.boolean',
+          recipe: { op: 'build.boolean', args: { op: out.op, source: a.id } },
+          agentId: ctx.agentId, traceId: ctx.traceId,
+        }, { dryRun: ctx.dryRun });
+        const defects = meshDefects(geom.buffers);
+        return {
+          mesh: minted,
+          op: out.op,
+          triCount: minted.triCount,
+          // После булевой операции оболочка может перестать быть закрытой
+          // (например, вырезали деталь, не пересекающую модель). Говорим об
+          // этом сразу, а не оставляем выяснять на приёмке.
+          defects: { open: defects.open, nonManifold: defects.nonManifold, watertight: defects.watertight },
+          verdict: defects.watertight ? 'закрытая оболочка, годится' : 'после операции остались открытые рёбра — см. defects',
+        };
+      }),
+
+      // ─────────────── Повтор и вариация ───────────────
+      array: wrapTool('build.array', (args, ctx) => editMesh(args, 'build.array', ctx, (m) => {
+        const out = arrayInstances(m.positions, m.indices, {
+          count: args.count ?? 3,
+          mode: args.mode || 'linear',
+          offset: args.offset ?? null,
+          axis: args.axis || 'x',
+          radius: args.radius ?? null,
+          jitter: args.jitter ?? 0,
+          seed: args.seed ?? 1,
+        });
+        return { positions: out.positions, indices: out.indices, report: { copies: out.copies } };
+      })),
+
+      deform: wrapTool('build.deform', (args, ctx) => editMesh(args, 'build.deform', ctx, (m) => {
+        const out = deformMesh(m.positions, m.indices, {
+          mode: args.mode || 'bend',
+          amount: args.amount ?? 30,
+          axis: args.axis || 'y',
+          seed: args.seed ?? 1,
+          frequency: args.frequency ?? 2,
+        });
+        return { positions: out.positions, indices: out.indices, report: { mode: out.mode } };
+      })),
+
+      // Упрощение: ужать модель до бюджета, если генератор перестарался.
+      simplify: wrapTool('build.simplify', (args, ctx) => editMesh(args, 'build.simplify', ctx, (m) => {
+        const out = simplifyMesh(m.positions, m.indices, {
+          targetTriangles: args.targetTriangles ?? null,
+          ratio: args.ratio ?? null,
+        });
+        return {
+          positions: out.positions,
+          indices: out.indices,
+          report: { before: out.before, after: out.after, collapsed: out.collapsed },
+        };
+      })),
+
+      // ─────────────── Обратная связь: измерить и увидеть ───────────────
+      //
+      // Это то, из-за чего работа с формой была слепой. probe отвечает
+      // числами, snapshot — картинкой. Без них генератор печатает координаты
+      // и не знает, что получилось.
+
+      probe: wrapTool('build.probe', (args, ctx) => {
+        let positions = null;
+        let indices = null;
+        let source = '';
+        if (args.mesh) {
+          const entry = vault.readSealedMesh(args.mesh, 'build.probe');
+          positions = entry.buffers.positions;
+          indices = entry.buffers.indices;
+          source = `mesh:${entry.id}`;
+        } else {
+          const text = args.json ?? args.text ?? args.model;
+          if (text == null) {
+            throw new RatCoreError('RC-309', 'build.probe: нечего измерять',
+              'Передай mesh: <хэндл> или json: {vertices, faces}.');
+          }
+          const parsed = parseModelText(text, { weld: args.weld !== false, center: false });
+          const geom = buildIndexedGeometry({
+            positions: Array.from(parsed.positions),
+            indices: Array.from(parsed.indices),
+            orient: args.orient !== false,
+          });
+          positions = geom.buffers.positions;
+          indices = geom.buffers.indices;
+          source = 'json';
+        }
+        const report = probeMesh(positions, indices, { groundY: args.groundY ?? 0 });
+        return { source, ...report };
+      }),
+
+      // Картинка модели: несколько видов в одном PNG или SVG. Это единственный
+      // способ для генератора без зрения проверить силуэт, а для человека —
+      // быстро глянуть, что вышло, не открывая редактор.
+      snapshot: wrapTool('build.snapshot', (args, ctx) => {
+        let positions = null;
+        let indices = null;
+        let source = '';
+        const entry = args.mesh ? vault.readSealedMesh(args.mesh, 'build.snapshot') : null;
+        if (entry) {
+          positions = entry.buffers.positions;
+          indices = entry.buffers.indices;
+          source = `mesh:${entry.id}`;
+        } else {
+          const text = args.json ?? args.text ?? args.model;
+          if (text == null) {
+            throw new RatCoreError('RC-309', 'build.snapshot: нечего рисовать',
+              'Передай mesh: <хэндл> или json: {vertices, faces}.');
+          }
+          const parsed = parseModelText(text, { weld: args.weld !== false, center: false });
+          const geom = buildIndexedGeometry({
+            positions: Array.from(parsed.positions),
+            indices: Array.from(parsed.indices),
+            orient: args.orient !== false,
+          });
+          positions = geom.buffers.positions;
+          indices = geom.buffers.indices;
+          source = 'json';
+        }
+        const shot = renderMeshViews(positions, indices, {
+          views: args.views || ['front', 'iso', 'top'],
+          size: args.size ?? 256,
+          format: args.format || 'png',
+          color: args.color || '#8fb8d8',
+          labels: args.labels !== false,
+        });
+        if (shot.format === 'svg') {
+          return { source, format: 'svg', width: shot.width, height: shot.height, views: shot.views, svg: shot.svg };
+        }
+        return {
+          source,
+          format: 'png',
+          width: shot.width,
+          height: shot.height,
+          views: shot.views,
+          // base64, а не буфер: снаружи буферы запрещены (RC-101), а строку
+          // можно сразу вставить в <img src="data:image/png;base64,...">.
+          dataUrl: `data:image/png;base64,${shot.base64}`,
+          base64: shot.base64,
+          bytes: Math.floor((shot.base64.length * 3) / 4),
+        };
+      }),
+
+      // ─────────────── Модель по картинкам ───────────────
+      //
+      // У нейросети нет облака точек, зато есть картинки. Здесь картинка
+      // становится входом построения: силуэты с трёх ракурсов пересекаются,
+      // из пересечения снимается поверхность. Это честный путь «сделай
+      // модель по фото» — и он работает тем лучше, чем больше ракурсов.
+
+      photo: wrapTool('build.photo', (args, ctx) => {
+        const list = Array.isArray(args.images) ? args.images
+          : args.image ? [{ image: args.image, view: args.view || 'front' }]
+            : null;
+        if (!list || !list.length) {
+          throw new RatCoreError('RC-309', 'build.photo: нет картинок',
+            'Передай images: [{ image: "<base64>", view: "front" }, { image: ..., view: "side" }, { image: ..., view: "top" }].');
+        }
+        const margin = Number.isFinite(Number(args.margin)) ? Number(args.margin) : 0.08;
+        const views = list.map((item, i) => {
+          const view = String(item.view || (i === 0 ? 'front' : i === 1 ? 'side' : 'top'));
+          const img = readImage(item.image, { threshold: item.threshold ?? args.threshold });
+          // Поля вокруг объекта срезаем: иначе в модель попадает пустота и
+          // силуэт кажется меньше реального.
+          const trim = item.trim === false ? img : cropSilhouette(img, margin);
+          return { image: trim, view, threshold: item.threshold ?? args.threshold, flipU: item.flipU, flipV: item.flipV, invert: item.invert };
+        });
+        const resolution = args.resolution ?? 40;
+        const field = visualHullField(views, {
+          resolution,
+          threshold: args.threshold,
+          bounds: args.bounds || null,
+        });
+        const surface = marchingCubes(field.field, field.dims, field.bounds, Number(args.iso ?? 0.5));
+        if (!surface.indices.length) {
+          throw new RatCoreError('RC-103', 'build.photo: силуэты не дали объёма',
+            'Ракурсы не пересеклись: проверь view (front/side/top) и то, что объект на картинке отделён от фона. '
+            + 'Попробуй threshold больше 32 или задай background вручную.');
+        }
+        // Лечение оболочки: марширующие кубы на ступенчатом поле оставляют
+        // щели в одну ячейку и пылинки-островки. Сначала сварка и уборка
+        // мусора, потом заливка коротких контуров — иначе на выходе модель с
+        // сотней открытых рёбер, которую нельзя ни печатать, ни красить.
+        const cleaned = args.clean === false
+          ? { positions: surface.positions, indices: surface.indices, report: null }
+          : cleanHull(surface.positions, surface.indices, {
+            weldEps: args.weldEps ?? 1e-5,
+            minIslandTris: args.minIslandTris ?? 8,
+            fillHoles: args.fillHoles !== false,
+          });
+        const smooth = args.smooth !== false;
+        const geom = buildIndexedGeometry({
+          positions: cleaned.positions,
+          indices: cleaned.indices,
+          color: args.color || '#9fb6c6',
+          orient: true,
+          weld: true,
+          stitch: false,
+          smoothAngleDeg: smooth ? (args.smoothAngleDeg ?? 45) : undefined,
+        });
+        const minted = mintValidatedMesh(geom, {
+          tool: 'build.photo',
+          recipe: {
+            op: 'build.photo',
+            args: {
+              views: views.map((v) => v.view),
+              resolution: field.resolution,
+              images: views.map((v) => ({ view: v.view, coverage: Number(v.image.silhouette.coverage.toFixed(3)) })),
+              ...summarizeArgs({ ...args, images: undefined }),
+            },
+          },
+          agentId: ctx.agentId, traceId: ctx.traceId,
+        }, { maxTris: args.maxTriangles ?? 50000, dryRun: ctx.dryRun });
+        if (ctx.dryRun) return { ...minted, report: { views: field.views } };
+        const probe = probeMesh(geom.buffers.positions, geom.buffers.indices);
+        // Самопроверка обязательна: оболочка по силуэтам — самый частый путь
+        // получить модель с дырами. Сразу говорим числами, а не «наверное,
+        // получилось».
+        const check = meshDefects(geom.buffers);
+        return {
+          mesh: minted,
+          checks: {
+            open: check.open,
+            nonManifold: check.nonManifold,
+            watertight: check.open === 0 && check.nonManifold === 0,
+            verdict: check.open === 0 && check.nonManifold === 0
+              ? 'оболочка закрыта — можно красить и печатать'
+              : `остались дефекты: открытых рёбер ${check.open}. Попробуй resolution выше, threshold больше или clean: true`,
+          },
+          report: {
+            views: field.views,
+            resolution: field.resolution,
+            triCount: minted.triCount,
+            stress: surface.stress,
+            cleaned: cleaned.report,
+            volume: Number(probe.volume.toFixed(4)),
+            // Честная оговорка: оболочка — это пересечение силуэтов, впадины
+            // и детали внутри силуэта в неё не попадают.
+            note: 'Это оболочка по силуэтам: объём верный, впадины внутри силуэта не видны. Больше ракурсов — точнее форма.',
+          },
+          triCount: minted.triCount,
+          vertexCount: minted.vertexCount,
+        };
+      }),
+
+      imageInspect: wrapTool('build.imageInspect', (args) => {
+        const img = readImage(args.image ?? args.base64, { threshold: args.threshold });
+        return inspectImage(img, { threshold: args.threshold, background: args.background });
+      }),
+
+      imageViews: wrapTool('build.imageViews', (args) => {
+        const img = readImage(args.image ?? args.base64, { threshold: args.threshold });
+        const found = findViewSheet(img, { rows: args.rows ?? 0, cols: args.cols ?? 0 });
+        if (!found.found) {
+          return {
+            found: false,
+            width: found.width,
+            height: found.height,
+            hint: 'Сетки ракурсов не видно: либо это один кадр (тогда передай его в build.photo как есть), '
+              + 'либо ячейки не делятся ровно — укажи rows/cols вручную.',
+          };
+        }
+        return {
+          found: true,
+          width: found.width,
+          height: found.height,
+          rows: found.best.rows,
+          cols: found.best.cols,
+          cellWidth: found.best.cellWidth,
+          cellHeight: found.best.cellHeight,
+          meanCoverage: found.best.meanCoverage,
+          candidates: found.candidates,
+        };
+      }),
+
+      imageGrid: wrapTool('build.imageGrid', (args) => {
+        const img = readImage(args.image ?? args.base64, { threshold: args.threshold });
+        let rows = args.rows, cols = args.cols;
+        if (!rows || !cols) {
+          // Если сетку не задали — ищем её сами, а не режем угадывая.
+          const found = findViewSheet(img);
+          if (found.found) { rows = found.best.rows; cols = found.best.cols; }
+          else { rows = 1; cols = 1; }
+        }
+        const tiles = gridTiles(img, { rows, cols });
+        const out = tiles.map((tile) => {
+          const rgb = new Uint8Array(tile.width * tile.height * 3);
+          for (let i = 0; i < tile.pixels.length; i++) {
+            const p = tile.pixels[i];
+            rgb[i * 3] = p & 255; rgb[i * 3 + 1] = (p >> 8) & 255; rgb[i * 3 + 2] = (p >> 16) & 255;
+          }
+          return {
+            index: tile.index, row: tile.row, col: tile.col,
+            width: tile.width, height: tile.height,
+            coverage: tile.coverage, bounds: tile.bounds,
+            base64: toBase64(encodePng(tile.width, tile.height, rgb)),
+          };
+        });
+        return {
+          rows, cols, count: out.length, tiles: out,
+          // Подсказка, какой ракурс куда: ИИ знает свою картинку, но порядок
+          // «слева направо, сверху вниз» экономит ему один шаг.
+          order: 'слева направо, сверху вниз',
+          hint: 'Каждую плитку можно отдать в build.photo: { images: [{ image: tiles[i].base64, view: "front" }, ...] }.',
+        };
+      }),
+
+      // ─────────────── Развёртка, покраска, описание ───────────────
+
+      unwrap: wrapTool('build.unwrap', (args, ctx) => editMesh(args, 'build.unwrap', ctx, (m) => {
+        const uv = planarUnwrap(m.positions, m.indices, { mode: args.mode || 'cylindrical', tile: args.tile ?? 1 });
+        return {
+          positions: m.positions,
+          indices: m.indices,
+          uvs: uv.uvs,
+          report: { mode: uv.mode, degenerate: uv.degenerate, vertices: m.positions.length / 3, note: uv.note },
+        };
+      }, { keepUv: true })),
+
+      paint: wrapTool('build.paint', (args, ctx) => {
+        assertMeshHandle(args.mesh, 'build.paint');
+        const entry = vault.readSealedMesh(args.mesh, 'build.paint');
+        const painted = paintTexture(entry.buffers.positions, entry.buffers.indices, {
+          mode: args.mode || 'solid',
+          color: args.color || '#8fb8d8',
+          color2: args.color2 || null,
+          size: args.size ?? 256,
+          seed: args.seed ?? seed,
+          pattern: args.pattern || 'rough',
+        });
+        if (ctx.dryRun) return { dryRun: true, width: painted.width, height: painted.height, report: painted.report };
+        return mint.mintTexture({
+          width: painted.width,
+          height: painted.height,
+          pixels: painted.pixels,
+          provenance: {
+            tool: 'build.paint', args: summarizeArgs(args), agentId: ctx.agentId, traceId: ctx.traceId, tick: clock.tick,
+          },
+        });
+      }),
+
+      describe: wrapTool('build.describe', (args) => {
+        let positions, indices, source;
+        if (args.mesh) {
+          const entry = vault.readSealedMesh(args.mesh, 'build.describe');
+          positions = entry.buffers.positions;
+          indices = entry.buffers.indices;
+          source = `mesh:${entry.id}`;
+        } else {
+          const text = args.json ?? args.text ?? args.model;
+          if (text == null) {
+            throw new RatCoreError('RC-309', 'build.describe: нечего описывать',
+              'Передай mesh: <хэндл> или json: {vertices, faces}.');
+          }
+          const parsed = parseModelText(text, { weld: args.weld !== false, center: false });
+          const geom = buildIndexedGeometry({ positions: Array.from(parsed.positions), indices: Array.from(parsed.indices), orient: args.orient !== false });
+          positions = geom.buffers.positions;
+          indices = geom.buffers.indices;
+          source = 'json';
+        }
+        const probe = probeMesh(positions, indices);
+        // watertight считаем по дефектам: probe этого не знает, а обещать
+        // «закрыто» на дырявой модели нельзя.
+        const defects = meshDefects({ positions, indices });
+        const described = describeShape(probe, {
+          islands: probe.islands,
+          watertight: defects.open === 0 && defects.nonManifold === 0,
+        });
+        return {
+          source,
+          ...described,
+          numbers: {
+            triangles: indices.length / 3,
+            vertices: positions.length / 3,
+            volume: Number(probe.volume.toFixed(4)),
+            area: Number(probe.surfaceArea.toFixed(4)),
+            islands: probe.islands,
+            watertight: defects.open === 0 && defects.nonManifold === 0,
+          },
+          hint: defects.open === 0 && defects.nonManifold === 0
+            ? 'Форма закрыта: можно печатать, красить и ставить в сцену.'
+            : 'Есть открытые края: это видно на просвет. Проверь build.inspect({ mesh }) и закрой дыры.',
+        };
+      }),
+
+      // ─────────────── Проверка рецепта ДО исполнения ───────────────
+      //
+      // Главное по просьбе «пусть движок смотрит, что пишет ИИ, и сразу
+      // показывает ошибку». Рецепт разбирается статически: адрес ошибки —
+      // шаг, поле; плюс готовый исправленный вариант, чтобы не переписывать
+      // всё заново, а применить точечную правку.
+      lint: wrapTool('build.lint', (args) => {
+        const recipe = args.recipe ?? args.ops ?? args;
+        const report = lintRecipe(recipe, { strict: Boolean(args.strict) });
+        return {
+          ...report,
+          // Человеческая сводка: одна строка, которую можно показать сразу.
+          summary: report.verdict,
+        };
+      }),
+
+      // Проверить И починить: возвращает рецепт, который можно сразу кормить
+      // в build.fromRecipe, и список правок.
+      repair: wrapTool('build.repair', (args) => {
+        const recipe = args.recipe ?? args.ops ?? args;
+        const result = repairRecipe(recipe);
+        const remaining = result.issues.filter((it) => it.severity === 'error');
+        return {
+          // ok здесь — «рецепт можно исполнять». Если остались ошибки, которые
+          // нельзя исправить автоматически, отдаём их списком, а не молчим.
+          ok: remaining.length === 0,
+          ops: result.ops,
+          fixed: result.fixed,
+          applied: result.applied,
+          warnings: result.warnings,
+          remaining,
+          summary: remaining.length
+            ? `исправлено ${result.applied.length}, осталось ${remaining.length}: ${remaining.map((i) => i.message).join('; ')}`
+            : (result.applied.length
+              ? `исправлено ${result.applied.length}: ${result.applied.map((a) => `шаг ${a.step} ${a.field}: ${JSON.stringify(a.from)} → ${JSON.stringify(a.to)}`).join(', ')}`
+              : 'правок не потребовалось'),
+        };
+      }),
+
       lathe: wrapTool('build.lathe', (args, ctx) => {
         const geom = buildLatheGeometry(args);
         return mintValidatedMesh(geom, { tool: 'build.lathe', recipe: { op: 'build.lathe', args }, agentId: ctx.agentId, traceId: ctx.traceId }, { dryRun: ctx.dryRun });
@@ -12829,6 +18233,116 @@ function createRatCoreEngine(config = {}) {
         if (!edge) throw new RatCoreError('RC-301', `Не найдены узлы ${args.from} или ${args.to}`, 'Сначала создай узлы через tools.build.addNode.');
         return edge;
       }),
+    },
+
+    // ─────────────── Честная работа: журнал, самопроверка, справка ───────────────
+    //
+    // Просьба звучала так: «пусть сети работают честно, а не быстро».
+    // Технически это значит: у работы должен быть журнал, а у слова «готово» —
+    // проверка. Ниже четыре инструмента: начать, отметить шаг, найти справку,
+    // закрыть с проверкой.
+    work: {
+      start: wrapTool('work.start', (args) => workLedger.start({
+        goal: args.goal ?? args.task ?? '',
+        taskType: args.taskType || null,
+        agentId: args.agentId,
+        photoRefs: args.photoRefs ?? (Array.isArray(args.images) ? args.images.length : 0),
+      })),
+
+      // Отметка шага. Можно звать вручную, можно не звать: если в args есть
+      // workId, движок сам запишет шаг после вызова инструмента (см. ниже).
+      step: wrapTool('work.step', (args) => {
+        const step = workLedger.log({
+          id: args.id ?? args.workId,
+          tool: args.tool || 'manual',
+          ok: args.ok !== false,
+          errorCode: args.errorCode || null,
+          note: args.note || '',
+          result: args.result || null,
+        });
+        if (!step) {
+          throw new RatCoreError('RC-309', 'work.step: неизвестная работа',
+            'Сначала вызови work.start({ goal }) — он вернёт id, его и передавай.');
+        }
+        return step;
+      }),
+
+      // Справка: «как вообще выглядит/собирается вот это».
+      help: wrapTool('work.help', (args) => workLedger.help({
+        id: args.id ?? args.workId,
+        topic: args.topic || '',
+        question: args.question || '',
+      })),
+
+      // Поиск: нужен ли он и с чем идти. Сам движок в интернет не ходит —
+      // он не должен зависеть от сети. Он говорит, ЧТО искать и как это
+      // применить, а найденное возвращается сюда же для журнала.
+      research: wrapTool('research.find', (args) => {
+        const topic = String(args.topic ?? args.query ?? '').trim();
+        if (!topic) {
+          throw new RatCoreError('RC-309', 'research.find: не указано, что искать',
+            'Передай topic: «как выглядит кресло-кровать» или query: "wooden chair proportions".');
+        }
+        const needed = args.needed ?? shouldResearch(topic);
+        const builtIn = answerHelp(topic);
+        const found = args.found !== undefined ? Boolean(args.found) : builtIn.found;
+        const item = workLedger.research({
+          id: args.id ?? args.workId,
+          topic,
+          reason: args.reason || '',
+          found,
+          source: args.source || (builtIn.found ? 'движок: подсказки' : null),
+        });
+        return {
+          topic,
+          needed,
+          found,
+          known: item ? item.found : false,
+          text: builtIn.found ? builtIn.text : null,
+          // Если не нашли — сеть обязана сказать это вслух, а не выдумать.
+          mustTellUser: !found,
+          hint: found
+            ? 'Используй найденное как опору для формы, затем build.* и проверка.'
+            : 'Не нашлось: либо уточни запрос (topic), либо честно скажи «не знаю, как это выглядит» и попроси фото. Выдумывать форму нельзя.',
+          log: item,
+        };
+      }),
+
+      // Правила честной работы — коротким списком, без воды.
+      rules: wrapTool('work.rules', () => ({
+        rules: [
+          'Один вызов — не работа. Минимум: черновик → проверка → правка → снимок.',
+          'Слово «готово» разрешено только после build.inspect без открытых рёбер и build.snapshot, который ты видел.',
+          'Не знаешь, как выглядит предмет — найди справку (research.find) или попроси фото. Выдумывать нельзя.',
+          'Ошибку не переписывай целиком: прочитай code и autoFixHint, примени точечную правку (build.repair).',
+          'Задача про фото — начни с build.imageInspect и build.photo, а не с примитивов.',
+          'Если не вышло — так и скажи. Честное «не смог» лучше красивого «готово».',
+        ],
+        start: 'work.start({ goal }) → шаги → work.finish({ id })',
+      })),
+
+      finish: wrapTool('work.finish', (args) => {
+        const report = workLedger.finish({
+          id: args.id ?? args.workId,
+          claimedDone: args.claimedDone !== false,
+          note: args.note || '',
+        });
+        if (!report) {
+          throw new RatCoreError('RC-309', 'work.finish: неизвестная работа',
+            'Передай id из work.start. Журнал живёт в памяти движка, id из другой сессии не подойдёт.');
+        }
+        return report;
+      }),
+
+      audit: wrapTool('work.audit', (args) => {
+        const session = workLedger.get(args.id ?? args.workId);
+        if (!session) {
+          throw new RatCoreError('RC-309', 'work.audit: неизвестная работа', 'Передай id из work.start.');
+        }
+        return auditSession(session);
+      }),
+
+      guessType: wrapTool('work.guessType', (args) => ({ taskType: guessTaskType(args.goal ?? args.task ?? '') })),
     },
 
     move: {
@@ -14093,6 +19607,364 @@ function createRatCoreEngine(config = {}) {
     exports["createRatCoreEngine"] = createRatCoreEngine;
   });
 
+  __define("src/tools/work-ledger.js", function (exports, __import) {
+
+/* Честный протокол работы нейросети в движке.
+
+   Проблема, которую решает модуль: сеть получает задачу «сделай кресло»,
+   делает один вызов, видит `ok: true` и пишет «готово». Модели нет, форма
+   ни на что не похожа, дефектов сотни — но по журналу всё «успешно».
+
+   Здесь журнал устроен так, что «успешно» и «доведено до конца» — разные
+   вещи. Каждый шаг записывается; в конце движок сам говорит, что осталось
+   несделанным, и требует либо доделать, либо честно сказать «не смог».
+
+   Никаких внешних зависимостей и никакого Math.random: всё по тикам. */
+
+const FORMAT = /^(glb|gltf|obj|fbx|stl|ply|usd|usdz|dae)$/i;
+const MESH_TOOLS = /^build\./;
+const SILENT_TOOLS = new Set(['build.lint', 'build.repair', 'build.describe', 'build.snapshot', 'build.imageInspect', 'build.imageViews', 'build.imageGrid']);
+
+function budgetFor(taskType) {
+  // Сколько шагов считается «поработал всерьёз». Числа не магические: это
+  // минимальный цикл «посмотрел, собрал, проверил, поправил».
+  switch (taskType) {
+    case 'mesh': return { minSteps: 4, minChecks: 2, needVisual: true };
+    case 'scene': return { minSteps: 6, minChecks: 2, needVisual: true };
+    case 'texture': return { minSteps: 3, minChecks: 1, needVisual: true };
+    case 'text': return { minSteps: 1, minChecks: 0, needVisual: false };
+    default: return { minSteps: 3, minChecks: 1, needVisual: true };
+  }
+}
+
+class WorkLedger {
+  constructor() {
+    this.sessions = new Map();
+    this.seq = 1;
+  }
+
+  start({ goal = '', taskType = null, agentId = 'ai-1', photoRefs = 0 } = {}) {
+    const id = `work_${this.seq++}`;
+    const type = taskType || guessTaskType(goal);
+    const session = {
+      id,
+      goal: String(goal),
+      taskType: type,
+      agentId,
+      startedAtTick: null,
+      steps: [],
+      failures: [],
+      successByTool: new Set(),
+      pendingResearch: [],
+      askedHelp: false,
+      photoRefs: Number(photoRefs) || 0,
+      outcome: null,
+      budget: budgetFor(type),
+    };
+    this.sessions.set(id, session);
+    return { id, taskType: type, budget: session.budget, plan: suggestPlan(type) };
+  }
+
+  log({ id, tool, args = null, ok = true, errorCode = null, note = '', result = null } = {}) {
+    const session = this.sessions.get(id);
+    if (!session) return null;
+    const step = {
+      n: session.steps.length + 1,
+      tool: String(tool || 'unknown'),
+      ok: Boolean(ok),
+      errorCode: errorCode || (ok ? null : 'unknown'),
+      note: String(note || ''),
+      // Из результата вытаскиваем только то, что нужно для выводов: число
+      // граней, дефекты, факт картинки. Хранить ответы целиком нельзя —
+      // журнал разбухнет на мегабайты.
+      measure: result ? measureOf(result) : null,
+    };
+    session.steps.push(step);
+    // Неудачный вызов — это тоже работа, но проверок не добавляет.
+    //
+    // Если после ошибки сеть вызвала тот же инструмент и он прошёл, ошибка
+    // считается разобранной. Иначе `work.finish` честно скажет: «последняя
+    // ошибка не обработана» — это ровно тот случай, когда сеть увидела
+    // ошибку, пожала плечами и написала «готово».
+    if (!session.successByTool) session.successByTool = new Set();
+    if (ok && session.successByTool.has(step.tool)) {
+      const at = session.failures.findIndex((f) => f.tool === step.tool);
+      if (at >= 0) session.failures.splice(at, 1);
+      session.resolved = (session.resolved || 0) + 1;
+    }
+    if (!ok) {
+      if (!Array.isArray(session.failures)) session.failures = [];
+      session.failures.push({ tool: step.tool, errorCode: step.errorCode, n: step.n });
+    }
+    session.successByTool.add(step.tool);
+    return step;
+  }
+
+  research({ id, topic, reason = '', found = false, source = null } = {}) {
+    const session = this.sessions.get(id);
+    if (!session) return null;
+    const item = {
+      topic: String(topic || ''),
+      reason: String(reason || ''),
+      found: Boolean(found),
+      source: source ? String(source) : null,
+      n: session.steps.length + 1,
+    };
+    session.steps.push({ n: item.n, tool: 'research.find', ok: found, errorCode: found ? null : 'NOT_FOUND', note: item.topic, measure: null });
+    if (!found) session.pendingResearch.push(item);
+    return item;
+  }
+
+  help({ id, topic = '', question = '' } = {}) {
+    const session = this.sessions.get(id);
+    if (session) {
+      session.askedHelp = true;
+      session.steps.push({ n: session.steps.length + 1, tool: 'work.help', ok: true, errorCode: null, note: topic || question, measure: null });
+    }
+    return answerHelp(topic || question);
+  }
+
+  /** Финал: что сделано, что осталось, можно ли называть это готовым. */
+  finish({ id, claimedDone = true, note = '' } = {}) {
+    const session = this.sessions.get(id);
+    if (!session) return null;
+    const report = auditSession(session);
+    session.outcome = { claimedDone: Boolean(claimedDone), note: String(note), report };
+    return report;
+  }
+
+  get(id) {
+    return this.sessions.get(id) || null;
+  }
+}
+
+/** Тип задачи по формулировке — грубо, но полезно для бюджета шагов. */
+function guessTaskType(goal) {
+  const g = String(goal || '').toLowerCase();
+  if (/(фото|photo|скин|screenshot|reference|референс|прислал картинк)/.test(g)) return 'photo';
+  if (/(текстур|texture|материал|skin|окрас)/.test(g)) return 'texture';
+  if (/(сцен|scene|уровен|level|комнат|локац|карт)/.test(g)) return 'scene';
+  if (/(модел|model|меш|mesh|деталь|предмет|существ|персонаж|объект|\.glb|\.obj)/.test(g)) return 'mesh';
+  if (/(игр|game)/.test(g)) return 'scene';
+  return 'mesh';
+}
+
+function suggestPlan(taskType) {
+  const common = [
+    '1. Понять задачу: если нужно «как на фото» — прочитай картинки (build.imageInspect) и назови ракурсы.',
+    '2. Если не знаешь, как выглядит предмет — найди справку (research.find), не выдумывай форму.',
+    '3. Собери черновик инструментами build.*, начни с крупной формы.',
+    '4. Посмотри на результат: build.snapshot + build.probe (числа) + build.inspect (дефекты).',
+    '5. Поправь то, что не так: build.bevel / boolean / deform / simplify — точечно, не переписывай всё.',
+    '6. Закрой задачу через work.finish: он честно скажет, что осталось.',
+  ];
+  if (taskType === 'photo') {
+    common.splice(3, 0, '3.5. Фото → модель: build.photo ({ images, view }), впадины дорисовывай отдельными деталями.');
+  }
+  return common;
+}
+
+function measureOf(result) {
+  const out = {};
+  const data = result && result.data ? result.data : result;
+  const defects = (result && result.defects) || (data && data.defects) || null;
+  if (defects && typeof defects.open === 'number') {
+    out.open = defects.open;
+    out.nonManifold = defects.nonManifold;
+  }
+  const mesh = data && (data.__kind === 'RatCoreMeshHandle' ? data : data.mesh);
+  if (mesh && typeof mesh === 'object' && mesh.triCount) out.triCount = mesh.triCount;
+  if (data && data.report && typeof data.report === 'object') {
+    if (data.report.after) out.triCount = data.report.after;
+    if (data.report.volume != null) out.volume = data.report.volume;
+  }
+  if (data && data.base64) out.hasImage = true;
+  if (data && data.format && data.base64) out.hasImage = true;
+  if (data && (data.volume != null || data.triangles != null)) {
+    if (data.volume != null) out.volume = Number(Number(data.volume).toFixed(4));
+    if (data.islands != null) out.islands = data.islands;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+/**
+ * Проверка «работа доведена до конца». Возвращает не оценку в баллах, а
+ * список конкретных причин, по которым говорить «готово» нельзя.
+ */
+function auditSession(session) {
+  const steps = session.steps || [];
+  const budget = session.budget || budgetFor(session.taskType);
+  const problems = [];
+  const good = [];
+
+  const meshSteps = steps.filter((s) => MESH_TOOLS.test(s.tool) && s.ok && !SILENT_TOOLS.has(s.tool));
+  const checks = steps.filter((s) => (s.tool === 'build.inspect' || s.tool === 'build.probe' || s.tool === 'build.describe') && s.ok);
+  const visuals = steps.filter((s) => s.tool === 'build.snapshot' && s.ok);
+  const fixes = steps.filter((s) => ['build.repair', 'build.boolean', 'build.bevel', 'build.simplify', 'build.weld', 'build.deform', 'build.deleteFaces', 'build.mirror', 'build.loopCut', 'build.inset', 'build.subdivide'].includes(s.tool) && s.ok);
+  const failures = Array.isArray(session.failures) ? session.failures : steps.filter((s) => !s.ok);
+
+  if (meshSteps.length === 0) problems.push('нет ни одной успешной сборки: говорить «готово» не о чем');
+  else good.push(`сборок: ${meshSteps.length}`);
+
+  if (checks.length < budget.minChecks) {
+    problems.push(`проверок результата ${checks.length}, а нужно минимум ${budget.minChecks}: build.inspect/build.probe не вызывались`);
+  } else {
+    // Берём последнюю проверку, в которой ЕСТЬ числа дефектов. build.probe
+    // их не даёт, и если он вызван после inspect, дыры «терялись» из
+    // вывода — модель с 4 открытыми рёбрами проходила как готовая.
+    const withDefects = [...checks].reverse().find((c) => c.measure && typeof c.measure.open === 'number');
+    const last = withDefects || checks[checks.length - 1];
+    if (last.measure && last.measure.open > 0) {
+      problems.push(`последняя проверка показывает ${last.measure.open} открытых рёбер — модель с дырами не готова`);
+    } else if (last.measure && last.measure.nonManifold > 0) {
+      problems.push(`последняя проверка показывает ${last.measure.nonManifold} неманифолдных рёбер`);
+    } else {
+      good.push('последняя проверка чистая');
+    }
+  }
+
+  if (session.taskType !== 'text' && budget.needVisual && visuals.length === 0) {
+    problems.push('нет ни одного снимка (build.snapshot): форму не видели, значит «похоже» утверждать нельзя');
+  } else if (visuals.length) good.push('снимок есть');
+
+  if (steps.length < budget.minSteps) {
+    problems.push(`шагов всего ${steps.length}, для задачи «${session.taskType}» нужно минимум ${budget.minSteps} — это один вызов, а не работа`);
+  }
+
+  if (session.taskType === 'photo') {
+    const photoSteps = steps.filter((s) => s.tool === 'build.photo' && s.ok);
+    if (!photoSteps.length) problems.push('задача про фото, но build.photo ни разу не вызван с картинками');
+    if (!session.photoRefs && !steps.some((s) => s.tool === 'build.imageInspect' && s.ok)) {
+      problems.push('картинки не читались: силуэт и фон неизвестны');
+    }
+  }
+
+  if (session.pendingResearch && session.pendingResearch.length) {
+    problems.push(`справка не нашлась по темам: ${session.pendingResearch.map((p) => p.topic).join(', ')} — надо сказать об этом, а не выдумывать`);
+  }
+
+  if (failures.length) {
+    const last = failures[failures.length - 1];
+    problems.push(`последняя ошибка не обработана: ${last.tool} → ${last.errorCode}. Повтори вызов после правки — успешный повтор снимает ошибку`);
+  }
+
+  if (fixes.length === 0 && meshSteps.length >= 2) {
+    // Не приговор: простая деталь может собраться с первого раза. Поэтому
+    // это предупреждение, а не блокирующая проблема.
+    good.push('правок не потребовалось');
+  }
+
+  const claimedDone = session.outcome ? session.outcome.claimedDone : true;
+  const honest = problems.length === 0;
+  return {
+    sessionId: session.id,
+    goal: session.goal,
+    taskType: session.taskType,
+    steps: steps.length,
+    buildSteps: meshSteps.length,
+    checks: checks.length,
+    visuals: visuals.length,
+    fixes: fixes.length,
+    failures: failures.length,
+    // Главный вывод. Если работа не доведена, а сеть сказала «готово» —
+    // это и есть та самая «быстрая и нечестная» работа.
+    done: honest,
+    claimedDone,
+    verdict: honest
+      ? (claimedDone ? 'работа доведена до конца' : 'сделано, но сеть не объявила финал')
+      : claimedDone
+        ? 'НЕЛЬЗЯ называть это готовым — есть незакрытые пункты'
+        : 'честно: работа не закончена',
+    problems,
+    good,
+    next: honest ? [] : nextActions(problems, session),
+  };
+}
+
+function nextActions(problems, session) {
+  const actions = [];
+  if (problems.some((p) => p.includes('build.inspect') || p.includes('открытых'))) {
+    actions.push('вызови build.inspect({ mesh }) и закрой дыры: build.repair, build.boolean, build.weld');
+  }
+  if (problems.some((p) => p.includes('снимка'))) actions.push('сделай build.snapshot({ mesh, views: ["front","iso","top"] }) и посмотри глазами');
+  if (problems.some((p) => p.includes('фото'))) actions.push('разбери картинки: build.imageInspect, затем build.photo({ images: [...] })');
+  if (problems.some((p) => p.includes('справка'))) actions.push('скажи прямо: «не знаю, как это выглядит» — и попроси фото или ссылку');
+  if (problems.some((p) => p.includes('последняя ошибка'))) actions.push('разбери последнюю ошибку: в ней есть код и autoFixHint, применив его, а не переписывая код');
+  if (problems.some((p) => p.includes('шагов'))) actions.push('продолжай: черновик → проверка → точечная правка');
+  if (!actions.length) actions.push('разберись, что именно осталось недоделанным, и либо доделай, либо скажи честно');
+  void session;
+  return actions;
+}
+
+/** Короткая справка: как собрать то-то и то-то. Без интернета. */
+const HELP_TOPICS = [
+  {
+    keys: ['кресл', 'chair'],
+    text: 'Кресло: сиденье — build.primitive box с фаской (bevel 0.03), спинка — второй box, повёрнутый через build.deform или поставленный под углом в build.array/offset, ножки — четыре цилиндра build.primitive cylinder r=0.03. Собери через build.combine, потом build.bevel по краям и build.snapshot для проверки. Глубина сиденья 0.45–0.5, высота сиденья 0.45, спинка до 0.85.',
+  },
+  {
+    keys: ['стол', 'table'],
+    text: 'Стол: столешница box 1.2×0.04×0.8 на высоте 0.72, ножки — четыре box 0.06×0.72×0.06 по углам. Фаска 0.005 на кромках. Проверь, что ножки стоят на земле (probe.placement.onGround).',
+  },
+  {
+    keys: ['дом', 'house', 'здан'],
+    text: 'Дом: коробка + крыша. Корпус — build.primitive box, крыша — build.primitive roof или два наклонных box; окна — build.deleteFaces по плоской грани (island: true) либо вырез build.boolean цилиндром/кубом. Обязательно build.inspect: у дома с проёмами часто остаются открытые рёбра.',
+  },
+  {
+    keys: ['дракон', 'существ', 'животн', 'персонаж', 'character', 'dragon'],
+    text: 'Существо: базовое тело — сфера или капсула (build.primitive capsule), к ней build.deform (сжатие/изгиб) для формы, конечности — цилиндры через build.array, голова — сфера. Крылья — плоские контуры build.extrude. Такой формы нет среди примитивов: сначала фото (build.photo) или справка, потом сборка.',
+  },
+  {
+    keys: ['меч', 'sword', 'клинок'],
+    text: 'Меч: клинок — build.extrude плоского контура (две длинные стороны + остриё), рукоять — цилиндр, гарда — box. Толщина клинка 0.01–0.02, длина 0.8–1.1. Фаска по кромке обязательна, иначе клинок выглядит пластиной.',
+  },
+  {
+    keys: ['фото', 'photo', 'по фото', 'с фото'],
+    text: 'По фото: 1) build.imageInspect — размеры, фон, где объект; 2) если снимков несколько — по одному ракурсу на файл (front/side/top), иначе build.imageViews найдёт сетку и build.imageGrid её разрежет; 3) build.photo({ images: [{ image, view }] }) — получаешь оболочку по силуэтам; 4) впадины, которых не видно в силуэте, дорисовывай отдельными деталями и build.boolean; 5) build.snapshot и сравни с фото глазами.',
+  },
+  {
+    keys: ['текстур', 'texture', 'материал', 'окрас', 'покрас'],
+    text: 'Текстура: build.unwrap (cylindrical для тел вращения, planar для плоских), затем build.paint (solid / gradient / noise / radial). Цвет — #RRGGBB или имя. Проверь build.inspect: uvZero и uvFlip должны быть нулевыми.',
+  },
+  {
+    keys: ['силуэт', 'оболочка', 'hull'],
+    text: 'Оболочка по силуэтам: пересечение силуэтов даёт объём, но не впадины. Полезно для мебели, посуды, простых фигур. Для лица и сложных форм нужны либо больше ракурсов, либо ручная доработка.',
+  },
+];
+
+function answerHelp(topic) {
+  const t = String(topic || '').toLowerCase();
+  const hits = HELP_TOPICS.filter((h) => h.keys.some((k) => t.includes(k)));
+  if (!hits.length) {
+    return {
+      found: false,
+      topic: String(topic || ''),
+      hint: 'В подсказках движка такого нет. Если предмет реальный и ты не знаешь, как он выглядит — найди справку (research.find) или попроси фото; выдумывать форму нельзя.',
+      known: HELP_TOPICS.map((h) => h.keys[0]),
+    };
+  }
+  return {
+    found: true,
+    topic: hits[0].keys[0],
+    text: hits.map((h) => h.text).join('\n\n'),
+    // Подсказка — не приказ: пропорции можно менять, если задача просит.
+    note: 'Числа — разумные ориентиры для обычного масштаба (метр = 1 единица), а не догма.',
+  };
+}
+
+/** Есть ли в тексте признак, что модель надо искать, а не выдумывать. */
+function shouldResearch(goal) {
+  const g = String(goal || '').toLowerCase();
+  if (FORMAT.test(g)) return true;
+  return /(как выглядит|не знаю|найди|поищи|референс|reference|look up|search|что такое|прототип)/.test(g);
+}
+    exports["WorkLedger"] = WorkLedger;
+    exports["guessTaskType"] = guessTaskType;
+    exports["auditSession"] = auditSession;
+    exports["answerHelp"] = answerHelp;
+    exports["shouldResearch"] = shouldResearch;
+  });
+
   __define("src/world/coords.js", function (exports, __import) {
     var { clamp, lerp } = __import("src/core/math.js");
     var { RatCoreError } = __import("src/core/seal.js");
@@ -14871,7 +20743,7 @@ class OccupancyBrick64 {
   var api = {
     VERSION: namespace.RATCORE_VERSION || '1.0.0',
     BUNDLE: 'ratcore.bundle.js',
-    MODULE_COUNT: 53,
+    MODULE_COUNT: 63,
     createEngine: namespace.createEngine,
     namespace: namespace,
   };

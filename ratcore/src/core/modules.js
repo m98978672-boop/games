@@ -2,6 +2,10 @@
 
 export const CORE_BRANCHES = Object.freeze([
   'build', 'move', 'remove', 'watch', 'look', 'see', 'input', 'ui', 'save', 'stream',
+  // Журнал честной работы и справка. Это ядро, а не модуль по выбору: если
+  // «работу» и «поиск справки» можно выключить, ими и не пользуются. Цена
+  // нулевая, пока их не зовут (Zero-Cost Opt-In).
+  'work',
 ]);
 
 export const STANDARD_MODULES = Object.freeze([
