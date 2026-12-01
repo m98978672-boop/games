@@ -18,7 +18,7 @@ export function carPose(car) {
   return { x: car.alongY ? car.lane : s, y: car.alongY ? s : car.lane,
     yawDeg: car.alongY ? (car.direction === 1 ? 0 : 180) : -car.direction * 90 };
 }
-export function stepTraffic(cars, time, dt, obstacle) {
+export function stepTraffic(cars, time, dt, obstacle, crossers=[]) {
   const phase = signal(time);
   const steps = cars.map(car => {
     let distance = dt * 8.4;
@@ -34,6 +34,12 @@ export function stepTraffic(cars, time, dt, obstacle) {
       const alignment=Math.abs(car.alongY ? Math.cos(obstacle.yaw) : Math.sin(obstacle.yaw));
       if (across < 2.65-alignment*.9 && along*car.direction>=0)
         distance=Math.min(distance, Math.max(0,along*car.direction-3.7));
+    }
+    for (const person of crossers) {
+      const p=carPose(car);
+      const ahead=(car.alongY?person.y-p.y:person.x-p.x)*car.direction;
+      const across=Math.abs(car.alongY?person.x-p.x:person.y-p.y);
+      if (ahead>=0 && across<1.18) distance=Math.min(distance,Math.max(0,ahead-2.45));
     }
     for (const other of cars) {
       if (other === car || other.lane !== car.lane || other.alongY !== car.alongY) continue;

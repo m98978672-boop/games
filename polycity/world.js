@@ -1,3 +1,4 @@
+import { createResident, hitResident, stepResident, residentAnimation } from './street-life.js';
 import { VAN_START, DELIVERY, GARAGE, createDelivery } from './delivery.js';
 import { floorSurface } from './floor-surface.js';
 import { RING } from './sparring.js';
@@ -25,6 +26,7 @@ export function checked(result) {
 }
 
 export function createCity(T, rng) {
+  const residents = [];
   const cars = [], chunks = [], actors = [], map = [], interiors = [], entries = [], floorCache = new Map(), cells = new Map();
   const box = (w, h, d, color) => ({ shape: 'box', w, h, d, color });
   const round = (shape, radius, h, color, segments = 8) => ({ shape, radius, h, color, segments });
@@ -377,19 +379,25 @@ export function createCity(T, rng) {
     add(shoe, box(.173, .466, .193, '#555b64'), 0, 0, -.466);
     add(shoe, box(.177, .078, .27, '#454747'), 0, .035, -.544);
     const base = 1.25;
+    const state = createResident();
+    const animation = t => residentAnimation(state,t,stride(t-state.delay));
     const body = t => {
-      const gait = stride(t);
-      return { ...motion(t), h: base + Math.abs(gait) * .021 };
+      const {gait,lean,drop=0}=animation(t);
+      return { ...motion(t-state.delay), h: base + Math.abs(gait) * .021 - drop, pitchDeg:lean };
     };
+    if (id!=='sparring-partner') residents.push({id,pose:body,hit:t=>hitResident(state,t),
+      step:(t,dt,occupied)=>stepResident(state,motion,t,dt,occupied)});
     actor(`${id}:body`, torso, x, y, base, body);
     for (const side of [-1, 1]) for (const [name, ops, lateral, pivot, angle] of [
       ['arm', arm, .279, 1.095, 23], ['leg', shoe, .111, .545, -19],
     ]) {
       actor(`${id}:${name}:${side}`, ops, x, y, base + pivot, t => {
         const p = body(t), yaw = p.yawDeg * Math.PI / 180;
-        return { ...p, x: p.x + Math.cos(yaw) * side * lateral,
-          y: p.y - Math.sin(yaw) * side * lateral, h: p.h + pivot,
-          pitchDeg: stride(t) * side * angle };
+        const anim=animation(t), lean=p.pitchDeg*Math.PI/180;
+        const lift=name==='leg'?(anim.drop||0)*.8:0;
+        return { ...p, x: p.x + Math.cos(yaw) * side * lateral + Math.sin(yaw)*Math.sin(lean)*pivot,
+          y: p.y - Math.sin(yaw) * side * lateral + Math.cos(yaw)*Math.sin(lean)*pivot, h: p.h + Math.cos(lean)*pivot + lift,
+          pitchDeg: anim.gait * side * angle + (name==='arm'?(side<0?anim.left:anim.right):0) + p.pitchDeg };
       });
     }
   }
@@ -575,7 +583,7 @@ export function createCity(T, rng) {
     floorCache.set(entry.id,floor);
     return floor;
   }
-  return { chunks, actors, map, interiors, entries, getFloor, floorCache, cells, extras, cars, sparPose, van, people: actors.filter(a=>/^(walk-|cross:).*:body$/.test(a.id)) };
+  return { chunks, actors, map, interiors, entries, getFloor, floorCache, cells, extras, cars, sparPose, van, people: residents };
 }
 
 export function blocked(city, x, y, radius = .33) {

@@ -1,3 +1,4 @@
+import { PEOPLE_CLEARANCE, pickResident, movingCarImpact } from './street-life.js';
 import { GARAGE, deliveryAction, deliveryTarget, drive, nearGarage, service, vehicleBlocks } from './delivery.js';
 import { RING, createSparring, startSparring, playerPunch, stepSparring } from './sparring.js';
 import { FLOOR_SPAWN, furnitureBlocked, floorElevation, dayLighting } from './floors.js';
@@ -95,7 +96,7 @@ el('sound-toggle').onclick = () => {
   if (!muted && playing) prepareAudio();
 };
 const sparring = createSparring();
-let nextHeal = 0, guardTouch = false;
+let nextHeal = 0, guardTouch = false, streetPunchAt = -Infinity, roadHitAt = -Infinity;
 const nearRing = () => playing && !floorRoom && !aboard && Math.hypot(player.x-RING.x,player.y-RING.y) < 2.7;
 function sparAction() {
   if (sparring.active) { sparring.active = false; sparring.strikeAt = 0; nextHeal = sceneTime + 2; return; }
@@ -105,6 +106,19 @@ function sparAction() {
   notify('Спарринг: F — удар, удерживай G — блок');
 }
 function punch() {
+  if (!playing || guide.open || floorDialog.open) return;
+  if (!sparring.active) {
+    if (city.van.driving || aboard || floorRoom || sceneTime-streetPunchAt<.50 || sceneTime-roadHitAt<.7) return;
+    const resident=pickResident(city.people,player,sceneTime);
+    if (!resident) return;
+    const p=resident.pose(sceneTime);
+    // An intervening solid partition still blocks an interaction.
+    for (const f of [.25,.5,.75]) if (blocked(city,player.x+(p.x-player.x)*f,player.y+(p.y-player.y)*f,.10)) return;
+    streetPunchAt=sceneTime;
+    const reaction=resident.hit(sceneTime);
+    notify(reaction==='stunned'?'Прохожий присел и прикрылся руками.':'Прохожий отшатнулся и прикрылся руками.');
+    return;
+  }
   const result = playerPunch(sparring, player, sceneTime);
   if (!result) return;
   const hands = el('spar-hands');
@@ -114,6 +128,7 @@ function punch() {
 }
 el('spar-action').onclick = sparAction;
 el('spar-punch').onclick = punch;
+el('street-punch').onclick = punch;
 const guardButton = el('spar-guard');
 guardButton.onpointerdown = e => { guardButton.setPointerCapture(e.pointerId); guardTouch = true; };
 for (const event of ['pointerup','pointercancel','lostpointercapture']) guardButton.addEventListener(event, () => { guardTouch = false; });
@@ -394,7 +409,7 @@ function trafficBlocks(x,y,r) {
 }
 function pedestrianBlocks(x,y,r,t) {
   if (Math.hypot(x-RING.x,y-RING.opponentY)<r+.34) return true;
-  return city.people.some(actor=>{const p=actor.pose(t);return Math.hypot(x-p.x,y-p.y)<r+.33;});
+  return city.people.some(actor=>{const p=actor.pose(t);return Math.hypot(x-p.x,y-p.y)<r+(PEOPLE_CLEARANCE-.33);});
 }
 function useVan() {
   if (!canUseVan() || guide.open || floorDialog.open) return;
@@ -405,9 +420,37 @@ function useVan() {
   if (message) notify(message);
 }
 el('van-action').onclick=useVan;
+function applyRoadImpact(hit,t) {
+  roadHitAt=t; nextHeal=t+4;
+  sparring.hp=Math.max(0,sparring.hp-hit.damage);
+  const side=hit.alongY?Math.sign(player.x-hit.x)||1:Math.sign(player.y-hit.y)||1;
+  for (const direction of [side,-side]) {
+    const x=hit.alongY?hit.x+direction*1.49:player.x;
+    const y=hit.alongY?player.y:hit.y+direction*1.49;
+    if (!blocked(city,x,y) && !trafficBlocks(x,y,.33) && !vehicleBlocks(city.van,x,y) && !pedestrianBlocks(x,y,.33,t)) {
+      player.x=x;player.y=y;break;
+    }
+  }
+  if (!sparring.hp) {
+    Object.assign(player,{...SPAWN,pitch:0,bob:0,stride:0});
+    notify('Машина сбила тебя. Ты снова на бульваре; HP восстановится.');
+  } else notify(`Машина задела тебя: −${hit.damage} HP`);
+}
 function tick(dt, t) {
   sceneTime = t;
-  stepTraffic(city.cars, t, dt, city.van);
+  const exposed=playing && !city.van.driving && !floorRoom && !aboard && !guide.open && !floorDialog.open;
+  const vulnerable=exposed && t-roadHitAt>=1.5;
+  const before=vulnerable?city.cars.map(carPose):null;
+  const crossers=playing?city.people.filter(p=>p.id.startsWith('cross:')).map(p=>p.pose(t-dt)):undefined;
+  stepTraffic(city.cars, t, dt, city.van, crossers);
+  if (before) for (let i=0;i<before.length;i++) {
+    const hit=movingCarImpact(before[i],carPose(city.cars[i]),player,dt);
+    if (hit) { applyRoadImpact(hit,t);break; }
+  }
+  if (playing) for (const person of city.people) {
+    person.step(t,dt,(x,y)=>(exposed && Math.hypot(x-player.x,y-player.y)<PEOPLE_CLEARANCE) ||
+      vehicleBlocks(city.van,x,y,.43) || (person.id.startsWith('cross:') && trafficBlocks(x,y,.43)));
+  }
   if (aboard) {
     const ferry = ferryState(t);
     if (exitAtDock && ferry.ramp > .8) leaveFerry(ferry);
@@ -446,7 +489,7 @@ function tick(dt, t) {
   const s = Number(keys.has('KeyD')) - Number(keys.has('KeyA'));
   const len = Math.hypot(f, s);
   let targetBob = 0;
-  if (len > 0) {
+  if (len > 0 && (!exposed || t-roadHitAt>.60)) {
     const running = keys.has('ShiftLeft') || keys.has('ShiftRight');
     const dist = dt * (sparring.active ? (guarding ? 2.4 : 4.2) : running ? 10 : 5.8) / len;
     const x = player.x + (f * Math.sin(player.yaw) + s * Math.cos(player.yaw)) * dist;
@@ -515,7 +558,11 @@ function drawMap() {
   el('spar-action').hidden = !(nearRing() || sparring.active);
   el('spar-action').textContent = sparring.active ? 'Выйти из спарринга · E' : 'Начать спарринг · E';
   el('spar-controls').hidden = !sparring.active;
-  el('spar-hands').hidden = !playing || !sparring.active;
+  const streetJab=playing && sceneTime-streetPunchAt<.27 && !city.van.driving && !floorRoom && !aboard;
+  el('spar-hands').hidden = !playing || !(sparring.active || streetJab);
+  el('spar-hands').classList.toggle('street-jab',streetJab);
+  el('road-hit').hidden = !playing || sceneTime-roadHitAt>.30;
+  el('street-punch').hidden = !playing || !!floorRoom || aboard || city.van.driving || sparring.active || !pickResident(city.people,player,sceneTime);
   el('spar-hands').classList.toggle('guarding', keys.has('KeyG') || guardTouch);
   el('spar-opponent').value = sparring.opponent;
   el('spar-guard').setAttribute('aria-pressed', String(keys.has('KeyG') || guardTouch));
