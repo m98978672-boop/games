@@ -772,6 +772,94 @@ export function triangleColors(engine, item, texture) {
   return out;
 }
 
+/* ---------- выгрузка в OBJ ----------
+
+   Раньше «Экспорт OBJ» писал в файл .obj одни комментарии с рецептом —
+   ни один просмотрщик такой файл не откроет. Теперь, когда мост отдаёт
+   UV, собираем настоящий OBJ: мировые вершины, текстурные координаты,
+   нормали и грани. Масштаб и поворот запекаются в координаты, чтобы файл
+   открывался там же, где модель стояла в редакторе. */
+
+/* Число в формате OBJ: без экспоненты, без хвостовых нулей, с точкой. */
+function num(x, digits = 6) {
+  if (!Number.isFinite(x)) return '0';
+  const v = Math.abs(x) < 1e-12 ? 0 : x;
+  return v.toFixed(digits).replace(/\.?0+$/, '') || '0';
+}
+
+/* Нормаль грани из мировых координат — считаем сами: так OBJ не зависит
+   от того, положил ли движок нормали в буфер. */
+function faceNormal(a, b, c) {
+  const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+  const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+  const n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+  const len = Math.hypot(n[0], n[1], n[2]);
+  return len < 1e-12 ? [0, 1, 0] : [n[0] / len, n[1] / len, n[2] / len];
+}
+
+export function exportOBJ(engine, scene, { name = 'mesh-studio-scene' } = {}) {
+  const lines = [
+    '# MESH STUDIO — настоящий OBJ (вершины, UV, нормали, грани)',
+    `# моделей: ${scene.length}`,
+    `o ${name}`,
+  ];
+  // Индексы в OBJ сквозные по всему файлу и начинаются с единицы.
+  let vBase = 1;
+  let vtBase = 1;
+  let vnBase = 1;
+  let tris = 0;
+  let withUV = 0;
+
+  for (const item of scene) {
+    const arrays = meshData(engine, item.mesh);
+    const uvs = meshUVs(engine, item.mesh);
+    const world = worldVertices(item, arrays);
+    lines.push(`g ${String(item.name || 'model').replace(/\s+/g, '_')}`);
+    for (const w of world) lines.push(`v ${num(w[0])} ${num(w[1])} ${num(w[2])}`);
+
+    const vertCount = world.length;
+    if (uvs && uvs.length >= vertCount * 2) {
+      for (let i = 0; i < vertCount; i++) lines.push(`vt ${num(uvs[i * 2])} ${num(uvs[i * 2 + 1])}`);
+      withUV++;
+    }
+
+    // По нормали на грань: у куба грань плоская, у цилиндра — тоже честно.
+    const triCount = Math.floor(arrays.indices.length / 3);
+    const normals = [];
+    for (let t = 0; t < triCount; t++) {
+      const i0 = arrays.indices[t * 3];
+      const i1 = arrays.indices[t * 3 + 1];
+      const i2 = arrays.indices[t * 3 + 2];
+      normals.push(faceNormal(world[i0], world[i1], world[i2]));
+    }
+    for (const n of normals) lines.push(`vn ${num(n[0])} ${num(n[1])} ${num(n[2])}`);
+
+    const hasUV = uvs && uvs.length >= vertCount * 2;
+    for (let t = 0; t < triCount; t++) {
+      const parts = [];
+      for (let k = 0; k < 3; k++) {
+        const v = vBase + arrays.indices[t * 3 + k];
+        const vn = vnBase + t;
+        parts.push(hasUV ? `${v}/${vtBase + arrays.indices[t * 3 + k]}/${vn}` : `${v}//${vn}`);
+      }
+      lines.push(`f ${parts.join(' ')}`);
+      tris++;
+    }
+
+    vBase += vertCount;
+    if (hasUV) vtBase += vertCount;
+    vnBase += triCount;
+  }
+
+  return {
+    text: `${lines.join('\n')}\n`,
+    models: scene.length,
+    vertices: vBase - 1,
+    tris,
+    textured: withUV,
+  };
+}
+
 /* Обратная операция: луч из камеры через пиксель. Нужен, чтобы понять,
    какую грань человек ткнул мышью. */
 export function rayFromPixel(camera, px, py, size) {
@@ -803,5 +891,5 @@ export default {
   worldVertices, worldBounds, boundsSize, gapBetween, touchSides,
   snapTogether, snapAll, closeGaps,
   TEXTURES, generateTexture, sampleTexture, triangleColor, meshUVs,
-  packColor, bakeTexture, applyTexture, triangleColors,
+  packColor, bakeTexture, applyTexture, triangleColors, exportOBJ,
 };

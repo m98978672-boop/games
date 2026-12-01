@@ -442,7 +442,16 @@ export function createRatCoreEngine(config = {}) {
         numericIdToEntityId.set(numericId, id);
         spatial.insert(id, x, y, ent.radius);
         undoStack.push({ type: 'remove-entity', id });
-        return { id, numericId, x, y, h, meshId: args.mesh.id };
+        // 19: yaw и scale — часть позы модели, а не украшение. Раньше они
+        // терялись в ответе, и тот, кто ставит модель (редактор, игра),
+        // считал её не повёрнутой и не масштабированной: габарит в мире
+        // расходился с картинкой, отсюда и «щель» между моделями вплотную.
+        return {
+          id, numericId, x, y, h,
+          yaw: ent.yaw,
+          scale: ent.scale,
+          meshId: args.mesh.id,
+        };
       }),
 
       addNode: wrapTool('build.addNode', (args, ctx) => {
@@ -487,7 +496,11 @@ export function createRatCoreEngine(config = {}) {
         if (args.scale !== undefined) ent.scale = Number(args.scale);
         spatial.insert(ent.id, ent.x, ent.y, ent.radius);
         undoStack.push({ type: 'restore-pos', id: ent.id, prev });
-        return { id: ent.id, x: ent.x, y: ent.y, h: ent.h, yaw: ent.yaw, texture: ent.texture || null };
+        return {
+          id: ent.id, x: ent.x, y: ent.y, h: ent.h,
+          yaw: ent.yaw, scale: ent.scale,
+          texture: ent.texture || null,
+        };
       }),
 
       node: wrapTool('move.node', (args, ctx) => {

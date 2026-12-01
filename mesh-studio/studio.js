@@ -10,13 +10,13 @@
 import {
   nextName, addItem, removeItem, replaceItem, duplicateItem,
   createHistory, sceneStats, sceneQuality, sceneBounds, sceneGaps, gapSummary,
-  worldBoundsOf, parsePoints, parseLayer, toRecipe, fileName,
+  worldBoundsOf, parsePoints, parseLayer, fileName,
 } from './core.js';
 import {
   SHAPES, createShape, createAuto, measureQuality, createLathe, createExtrude, createLayer,
   moveItem, recolorItem, removeItem as engineRemove, capture, exportScene,
   meshData, replaceMesh, placeItem, projectPoint, rayFromPixel,
-  TEXTURES, generateTexture, applyTexture, bakeTexture,
+  TEXTURES, generateTexture, applyTexture, bakeTexture, exportOBJ,
   snapTogether, snapAll, closeGaps, gapBetween, touchSides,
 } from './engine-adapter.js';
 import {
@@ -1147,16 +1147,17 @@ function exportJson() {
 }
 
 function exportObj() {
-  // OBJ собираем из рецепта: движок буферы наружу не отдаёт, поэтому
-  // честнее выгрузить описание сцены, чем подделывать геометрию.
+  // Настоящий OBJ: вершины в мировых координатах, UV, нормали, грани.
+  // Мост отдаёт буферы официальным путём (bridge.exportMesh), так что
+  // выгружаем ту же геометрию, что видно в редакторе, а не её описание.
   if (!state.scene.length) return;
   try {
-    const lines = ['# MESH STUDIO — сцена в описании движка RatCore'];
-    for (const m of toRecipe(state.scene)) {
-      lines.push(`# ${m.name}: ${m.op} ${JSON.stringify(m.args)} @ ${m.position.join(',')}`);
-    }
-    download(lines.join('\n'), fileName('mesh-studio-scene', 'obj'), 'text/plain');
-    say('Описание сцены выгружено', 'ok');
+    const obj = exportOBJ(state.engine, state.scene);
+    download(obj.text, fileName('mesh-studio-scene', 'obj'), 'text/plain');
+    $('#export-note').textContent =
+      `OBJ: ${obj.models} моделей, ${obj.vertices} вершин, ${obj.tris} граней` +
+      (obj.textured ? `, у ${obj.textured} есть UV под текстуру.` : '.');
+    say('OBJ с геометрией выгружен', 'ok');
   } catch (err) {
     fail(err);
   }
