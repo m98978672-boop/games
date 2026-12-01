@@ -11,6 +11,9 @@ def summarize(info, trace):
     stream = next(s for s in info['streams'] if s['codec_type'] == 'video')
     return {'seconds': info['format']['duration'], 'bytes': info['format']['size'],
             'width': stream['width'], 'height': stream['height'], 'fps': stream['avg_frame_rate'],
+            # Container FPS metadata alone does not prove distinct gameplay
+            # frames or stable rendering; require a separate verified benchmark.
+            'real_gameplay_fps_50_verified': False,
             'model_actions': [x['action'] for x in trace['actions']],
             'ocr_menus': [[item['label'] for item in x.get('ocr_menu', [])] for x in trace['actions']],
             'frame_feedback': [x.get('frame_feedback', {}).get('assessment') for x in trace['actions']],

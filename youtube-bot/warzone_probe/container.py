@@ -44,7 +44,7 @@ def serve():
         (OUT / 'window.json').write_text(json.dumps({'window': window, 'pid': game.pid}))
         desktop()  # Verify dimensions, position and PID before any model action.
         (OUT / 'record-start-monotonic').write_text(str(time.monotonic()))
-        rec = subprocess.Popen(['ffmpeg', '-y', '-loglevel', 'warning', '-thread_queue_size', '512', '-f', 'x11grab', '-video_size', '800x600', '-framerate', '20', '-i', ':93.0', '-thread_queue_size', '512', '-f', 'pulse', '-i', 'warzone_probe.monitor', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', str(OUT / 'capture.mp4')], stdin=subprocess.PIPE)
+        rec = subprocess.Popen(['ffmpeg', '-y', '-loglevel', 'warning', '-thread_queue_size', '512', '-f', 'x11grab', '-video_size', '800x600', '-framerate', '50', '-i', ':93.0', '-thread_queue_size', '512', '-f', 'pulse', '-i', 'warzone_probe.monitor', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', str(OUT / 'capture.mp4')], stdin=subprocess.PIPE)
         time.sleep(3)
         if rec.poll() is not None:
             raise RuntimeError('Recording could not start')

@@ -108,7 +108,33 @@ class ReviewBatchTests(unittest.TestCase):
                 patch('publish_to_supabase.read_queue', return_value=[]), \
                 patch('review_batch.served_slot', return_value=datetime(2026, 11, 25, 5, tzinfo=timezone.utc)), \
                 contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(scheduled_plan(), ['2026-11-25 08:00'])
+            self.assertEqual(scheduled_plan(now=datetime(2026, 11, 25, 2, tzinfo=timezone.utc)), ['2026-11-25 08:00'])
+
+    def test_late_scheduled_run_chooses_next_free_regular_slot(self):
+        now = datetime(2026, 12, 1, 6, 30, tzinfo=timezone.utc)  # 09:30 Moscow
+        with patch.dict(os.environ, {'REVIEW_SCHEDULE': '0 2 * * *', 'VIDEO_FORMAT': 'short'}, clear=True), \
+                patch('publish_to_supabase.read_queue', return_value=[]), \
+                patch('review_batch.served_slot', return_value=datetime(2026, 12, 1, 5, tzinfo=timezone.utc)), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(scheduled_plan(now=now), ['2026-12-01 12:00'])
+
+    def test_late_run_refuses_uncertain_future_slot(self):
+        now = datetime(2026, 12, 1, 6, 30, tzinfo=timezone.utc)
+        jobs = [{'publish_at': '2026-12-01T09:00:00Z', 'status': 'processing', 'video_id': None}]
+        with patch.dict(os.environ, {'REVIEW_SCHEDULE': '0 2 * * *', 'VIDEO_FORMAT': 'short'}, clear=True), \
+                patch('publish_to_supabase.read_queue', return_value=jobs), \
+                patch('review_batch.served_slot', return_value=datetime(2026, 12, 1, 5, tzinfo=timezone.utc)):
+            with self.assertRaisesRegex(ValueError, 'unresolved reservation'):
+                scheduled_plan(now=now)
+
+    def test_late_run_skips_confirmed_future_slot_without_reupload(self):
+        now = datetime(2026, 12, 1, 6, 30, tzinfo=timezone.utc)
+        jobs = [{'publish_at': '2026-12-01T09:00:00Z', 'status': 'scheduled', 'video_id': 'existing'}]
+        with patch.dict(os.environ, {'REVIEW_SCHEDULE': '0 2 * * *', 'VIDEO_FORMAT': 'short'}, clear=True), \
+                patch('publish_to_supabase.read_queue', return_value=jobs), \
+                patch('review_batch.served_slot', return_value=datetime(2026, 12, 1, 5, tzinfo=timezone.utc)), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(scheduled_plan(now=now), ['2026-12-02 08:00'])
 
     def test_unreadable_queue_stops_a_scheduled_run_before_rendering(self):
         with patch.dict(os.environ, {'GITHUB_EVENT_NAME': 'schedule', 'REVIEW_SCHEDULE': '0 1,5 * * *',

@@ -10,6 +10,7 @@ class WarzoneAudioCaptureTests(unittest.TestCase):
         dockerfile = (ROOT / 'warzone_probe' / 'Dockerfile').read_text()
         self.assertIn('module-null-sink', script)
         self.assertIn('warzone_probe.monitor', script)
+        self.assertIn("'-framerate', '50'", script)
         self.assertIn("'--sound'", script)
         self.assertNotIn("'--nosound'", script)
         self.assertIn('pulseaudio', dockerfile)
@@ -31,3 +32,4 @@ class WarzoneInspectionTests(unittest.TestCase):
         self.assertTrue(result['game_audio_stream_present'])
         self.assertFalse(result['commentary_present'])
         self.assertFalse(result['victory_verified'])
+        self.assertFalse(result['real_gameplay_fps_50_verified'])

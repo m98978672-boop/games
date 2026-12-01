@@ -18,7 +18,7 @@ import os
 import subprocess
 import sys
 import time
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from schedule_policy import CHANNEL_TZ, manual_publish_time, next_publish_slot, served_slot, slot_sequence
@@ -203,7 +203,7 @@ def validate_inputs() -> tuple[str, list[str]]:
         raise
 
 
-def scheduled_plan() -> list[str]:
+def scheduled_plan(*, now=None) -> list[str]:
     """The single slot a scheduled run serves, or [] when it already has a video.
 
     A scheduled run is daily maintenance, not a batch: it serves exactly the
@@ -221,6 +221,25 @@ def scheduled_plan() -> list[str]:
         print(f"Scheduled slot {slot.astimezone(CHANNEL_TZ):%Y-%m-%d %H:%M} Moscow already has "
               "a video; nothing to render. No upload was started.", flush=True)
         return []
+    from schedule_policy import SCHEDULE_LEAD
+    current = now or datetime.now(timezone.utc)
+    if current.tzinfo is None:
+        raise ValueError("now must include a timezone")
+    if slot < current.astimezone(timezone.utc) + SCHEDULE_LEAD:
+        video_format = parse_format(os.environ.get("VIDEO_FORMAT"))
+        candidate = next_publish_slot(current, video_format=video_format, min_lead=SCHEDULE_LEAD)
+        # A stale slot is not an instruction to duplicate an existing video.
+        # Check each future regular slot against the same validated queue. Any
+        # ambiguous reservation aborts rather than silently bypassing it.
+        for _ in range(16):
+            missing_next, _ = assess([candidate], jobs)
+            if missing_next:
+                print(f"::warning::Missed {slot.astimezone(CHANNEL_TZ):%Y-%m-%d %H:%M} Moscow; "
+                      f"using next checked regular slot {candidate.astimezone(CHANNEL_TZ):%Y-%m-%d %H:%M}. "
+                      "The missed slot was not filled; a later atomic reservation is still required.", flush=True)
+                return [candidate.astimezone(CHANNEL_TZ).strftime("%Y-%m-%d %H:%M")]
+            candidate = next_publish_slot(candidate, video_format=video_format, min_lead=timedelta(seconds=1))
+        raise RuntimeError("No available regular slot in the checked horizon")
     print(f"Scheduled slot {slot.astimezone(CHANNEL_TZ):%Y-%m-%d %H:%M} Moscow has no video yet; "
           f"rendering one review. Queue rows read: {len(jobs)}.", flush=True)
     return [slot.astimezone(CHANNEL_TZ).strftime("%Y-%m-%d %H:%M")]
