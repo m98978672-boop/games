@@ -203,7 +203,7 @@ def validate_inputs() -> tuple[str, list[str]]:
         raise
 
 
-def scheduled_plan(*, now=None) -> list[str]:
+def scheduled_plan(*, now=None, video_format=None) -> list[str]:
     """The single slot a scheduled run serves, or [] when it already has a video.
 
     A scheduled run is daily maintenance, not a batch: it serves exactly the
@@ -226,7 +226,7 @@ def scheduled_plan(*, now=None) -> list[str]:
     if current.tzinfo is None:
         raise ValueError("now must include a timezone")
     if slot < current.astimezone(timezone.utc) + SCHEDULE_LEAD:
-        video_format = parse_format(os.environ.get("VIDEO_FORMAT"))
+        video_format = parse_format(video_format or os.environ.get("VIDEO_FORMAT"))
         candidate = next_publish_slot(current, video_format=video_format, min_lead=SCHEDULE_LEAD)
         # A stale slot is not an instruction to duplicate an existing video.
         # Check each future regular slot against the same validated queue. Any

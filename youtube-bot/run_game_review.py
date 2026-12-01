@@ -64,8 +64,17 @@ def run(output: Path, *, video_format: str = "short", preview: bool = False) -> 
         if cron not in CRON_SLOTS or slot_format(CRON_SLOTS[cron][1]) != video_format:
             raise ValueError("Scheduled format does not match its trusted cron slot")
         requested = served_slot(cron)
-        if requested < datetime.now(timezone.utc) + timedelta(minutes=45):
-            raise ValueError("Scheduled slot is too close or has passed; refusing to shift or upload")
+        # A late scheduled run may target only the next verified regular slot,
+        # never an arbitrary manual time. Recalculate the plan from the live
+        # queue instead of trusting an environment variable or stale preflight.
+        if manual_time or requested < datetime.now(timezone.utc) + timedelta(hours=2):
+            from review_batch import scheduled_plan
+            planned = scheduled_plan(video_format=video_format)
+            if len(planned) != 1:
+                raise OccupiedReviewSlot("Scheduled slot already has a video; no review was rendered.")
+            if manual_time and manual_time != planned[0]:
+                raise ValueError("Scheduled publication time does not match the verified queue plan")
+            requested = manual_publish_time(planned[0])
     else:
         requested = manual_publish_time(manual_time) if manual_time and not preview else None
     reserved = None
