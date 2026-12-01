@@ -154,6 +154,7 @@ export function placeMesh(engine, mesh, position, opts = {}) {
     x, y, h,
     yaw: opts.yaw || 0,
     scale: opts.scale || 1,
+    texture: opts.texture || undefined,
     allowUnderground: true,
     allowWater: true,
     snapToTerrain: false,
@@ -400,6 +401,371 @@ export function projectPoint(camera, point, size) {
   };
 }
 
+/* ---------- зазор между моделями ----------
+
+   Жалоба «между одной моделью и другой появляется зазор» — на самом деле
+   не про отрисовку. Движок ставит геометрию точно, но редактор мерил её
+   ЛОКАЛЬНЫМ габаритом меша. Стоило модели дать масштаб или поворот — и
+   «поставить вплотную» ставило её по прежнему, немасштабированному
+   размеру. Отсюда щель, растущая вместе с масштабом.
+
+   Поэтому все расстояния ниже считаются по МИРОВЫМ габаритам: вершина
+   умножена на масштаб, повёрнута на yaw и сдвинута в позицию модели.
+   Габарит по осям X/Y/Z мира, а не по осям меша. */
+
+/* Мировые вершины модели — ровно так, как их видит рендерер движка
+   (software-3d.js): сначала масштаб, потом поворот, потом позиция. */
+export function worldVertices(item, arrays = null) {
+  if (!item) return [];
+  const positions = arrays ? arrays.positions : item.arraysSlice && item.arraysSlice.positions;
+  if (!positions) return [];
+  const s = item.scale || 1;
+  const yaw = ((item.yaw || 0) * Math.PI) / 180;
+  const cosY = Math.cos(yaw);
+  const sinY = Math.sin(yaw);
+  const [x, y, h] = item.position || [0, 0, 0];
+  const out = new Array(positions.length / 3);
+  for (let i = 0; i < positions.length / 3; i++) {
+    const lx = positions[i * 3] * s;
+    const ly = positions[i * 3 + 1] * s;
+    const lz = positions[i * 3 + 2] * s;
+    out[i] = [x + lx * cosY - lz * sinY, y + ly, h + lx * sinY + lz * cosY];
+  }
+  return out;
+}
+
+/* Мировой габарит по массивам вершин (или по локальному габариту, если
+   массивов под рукой нет — тогда масштаб и поворот учитываются по
+   восьми углам габарита, этого достаточно для коробки). */
+export function worldBounds(item, arrays = null) {
+  const verts = arrays ? worldVertices(item, arrays) : null;
+  if (verts && verts.length) {
+    let minX = Infinity, minY = Infinity, minZ = Infinity;
+    let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+    for (const [x, y, z] of verts) {
+      if (x < minX) minX = x; if (x > maxX) maxX = x;
+      if (y < minY) minY = y; if (y > maxY) maxY = y;
+      if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+    }
+    return { minX, minY, minZ, maxX, maxY, maxZ };
+  }
+  const b = item.bounds || { minX: 0, minY: 0, minZ: 0, maxX: 0, maxY: 0, maxZ: 0 };
+  const s = item.scale || 1;
+  const yaw = ((item.yaw || 0) * Math.PI) / 180;
+  const cosY = Math.cos(yaw);
+  const sinY = Math.sin(yaw);
+  const [px, py, ph] = item.position || [0, 0, 0];
+  let minX = Infinity, minY = Infinity, minZ = Infinity;
+  let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+  for (const cx of [b.minX, b.maxX]) {
+    for (const cy of [b.minY, b.maxY]) {
+      for (const cz of [b.minZ, b.maxZ]) {
+        const lx = cx * s, ly = cy * s, lz = cz * s;
+        const wx = px + lx * cosY - lz * sinY;
+        const wz = ph + lx * sinY + lz * cosY;
+        const wy = py + ly;
+        if (wx < minX) minX = wx; if (wx > maxX) maxX = wx;
+        if (wy < minY) minY = wy; if (wy > maxY) maxY = wy;
+        if (wz < minZ) minZ = wz; if (wz > maxZ) maxZ = wz;
+      }
+    }
+  }
+  return { minX, minY, minZ, maxX, maxY, maxZ };
+}
+
+export function boundsSize(bounds) {
+  if (!bounds) return { x: 0, y: 0, z: 0 };
+  return {
+    x: bounds.maxX - bounds.minX,
+    y: bounds.maxY - bounds.minY,
+    z: bounds.maxZ - bounds.minZ,
+  };
+}
+
+/* Зазор между двумя моделями вдоль оси 'x' (мировое X) или 'y' (мировое Z —
+   в редакторе ось «в глубину» называется y). Отрицательное число означает
+   наложение: модели стоят друг в друге. */
+export function gapBetween(a, b, axis = 'x', arraysA = null, arraysB = null) {
+  const A = worldBounds(a, arraysA);
+  const B = worldBounds(b, arraysB);
+  if (axis === 'y') {
+    // Кто левее по глубине — тот и берётся первым; знак не важен для зазора.
+    return Math.max(B.minZ - A.maxZ, A.minZ - B.maxZ);
+  }
+  return Math.max(B.minX - A.maxX, A.minX - B.maxX);
+}
+
+/* Какими сторонами две модели смотрят друг на друга. Нужно, чтобы понимать,
+   куда двигать при прилипании, и чтобы показать человеку «стык здесь». */
+export function touchSides(a, b) {
+  const A = worldBounds(a);
+  const B = worldBounds(b);
+  const dx = (B.minX + B.maxX) / 2 - (A.minX + A.maxX) / 2;
+  const dz = (B.minZ + B.maxZ) / 2 - (A.minZ + A.maxZ) / 2;
+  if (Math.abs(dx) >= Math.abs(dz)) {
+    return dx >= 0 ? { axis: 'x', a: 'maxX', b: 'minX' } : { axis: 'x', a: 'minX', b: 'maxX' };
+  }
+  return dz >= 0 ? { axis: 'y', a: 'maxZ', b: 'minZ' } : { axis: 'y', a: 'minZ', b: 'maxZ' };
+}
+
+/* Движение модели в сцене движка: позиция плюс поворот и масштаб.
+   Используется и прилипанием, и обычным перетаскиванием. */
+function moveTo(engine, item, position) {
+  if (!engine || !engine.tools || !engine.tools.move) {
+    return { ...item, position };
+  }
+  const res = engine.tools.move.entity({
+    id: item.entityId,
+    x: position[0], y: position[1], h: position[2],
+    yaw: item.yaw || 0,
+    scale: item.scale || 1,
+    allowUnderground: true,
+    allowWater: true,
+  });
+  if (!res || res.ok === false) {
+    // Сцена движка может не знать про модель (например, после отмены) —
+    // тогда позиция всё равно обновляется, иначе прилипание «не сработает».
+    return { ...item, position };
+  }
+  return item;
+}
+
+/* Поставить вторую модель вплотную к первой по выбранной оси.
+   Первая не двигается: человек выбрал её как опору, и дёргать её —
+   значит потерять всю сцену из-за одного щелчка. */
+export function snapTogether(engine, a, b, axis = 'x') {
+  const A = worldBounds(a);
+  const B = worldBounds(b);
+  const pos = (b.position || [0, 0, 0]).slice();
+  if (axis === 'y') {
+    const toRight = (B.minZ + B.maxZ) / 2 >= (A.minZ + A.maxZ) / 2;
+    const shift = toRight ? A.maxZ - B.minZ : A.minZ - B.maxZ;
+    pos[2] += shift;
+  } else {
+    const toRight = (B.minX + B.maxX) / 2 >= (A.minX + A.maxX) / 2;
+    const shift = toRight ? A.maxX - B.minX : A.minX - B.maxX;
+    pos[0] += shift;
+  }
+  const moved = moveTo(engine, b, pos);
+  return { a, b: { ...moved, position: pos } };
+}
+
+/* Прилипание цепочкой: каждая следующая деталь ставится вплотную к
+   предыдущей. Порядок сохраняется — детали не перепрыгивают друг друга. */
+export function snapAll(engine, items, axis = 'x') {
+  const out = items.slice();
+  for (let i = 1; i < out.length; i++) {
+    const pair = snapTogether(engine, out[i - 1], out[i], axis);
+    out[i - 1] = pair.a;
+    out[i] = pair.b;
+  }
+  return out;
+}
+
+/* Убрать щель между деталями сборки: если модели стоят почти вплотную
+   (щель меньше tolerance), они притягиваются. Большие расстояния не
+   трогаются — иначе «прилипание» склеит всю сцену в одну точку. */
+export function closeGaps(engine, items, { axis = 'x', tolerance = 0.25 } = {}) {
+  const out = items.slice();
+  for (let i = 1; i < out.length; i++) {
+    const gap = gapBetween(out[i - 1], out[i], axis);
+    if (gap > 0 && gap <= tolerance) {
+      const pair = snapTogether(engine, out[i - 1], out[i], axis);
+      out[i - 1] = pair.a;
+      out[i] = pair.b;
+    }
+  }
+  return out;
+}
+
+/* ---------- текстуры ----------
+
+   Движок умеет генерировать процедурные текстуры (build.texGenerate) и
+   отдавать их наружу копией (bridge.exportTexture), но рендерер редактора
+   рисовал плоским цветом модели. Здесь текстура превращается в цвет
+   КАЖДОГО треугольника по его UV — это и есть «текстура на модели» без
+   WebGL: та же математика, что у движка, только в пикселях редактора. */
+
+/* Готовая палитра: вид рисунка и два цвета. Названия — по-русски, потому
+   что выбирать их будет человек, а не программа. */
+export const TEXTURES = [
+  { id: 'bricks', label: 'Кирпич', base: '#9a5b45', accent: '#d8c3a5' },
+  { id: 'panels', label: 'Панели', base: '#6f7d8c', accent: '#c3ccd6' },
+  { id: 'wood', label: 'Дерево', base: '#8a5f38', accent: '#c99a63' },
+  { id: 'metal', label: 'Металл', base: '#7f8b96', accent: '#b9c4cf' },
+  { id: 'grass', label: 'Трава', base: '#4d6b3a', accent: '#7fa05a' },
+  { id: 'asphalt', label: 'Асфальт', base: '#3f4247', accent: '#6b7076' },
+  { id: 'water', label: 'Вода', base: '#2f6f8f', accent: '#6fb6d0' },
+  { id: 'noise', label: 'Шум', base: '#5a666f', accent: '#a8b4bd' },
+];
+
+/* Сгенерировать текстуру движком и вернуть её в удобном для редактора
+   виде. Движок держит текстуру в своём хранилище, а наружу отдаёт копию —
+   поэтому дальше работаем с копией пикселей, а не с хэндлом. */
+export function generateTexture(engine, { kind = 'bricks', size = 32, seed = 1337 } = {}) {
+  const preset = TEXTURES.find((t) => t.id === kind) || TEXTURES[0];
+  const build = engine.tools.build;
+  if (!build.texGenerate) throw new Error('Движок не умеет текстуры: нет build.texGenerate');
+  const made = unwrap(build.texGenerate({
+    kind,
+    width: size,
+    height: size,
+    baseColor: preset.base,
+    accentColor: preset.accent,
+    seed,
+  }), 'Текстура');
+  const copy = unwrap(engine.tools.bridge.exportTexture({ texture: made }), 'Копия текстуры');
+  return {
+    id: preset.id,
+    label: preset.label,
+    width: copy.width,
+    height: copy.height,
+    // Пиксели в RGBA плоским массивом — ровно то, что нужно для выборки по UV.
+    pixels: copy.pixels,
+    textureId: made.id,
+    // Запечатанный хэндл: по нему рендерер движка сам возьмёт пиксели
+    // текстуры и наложит рисунок. Наружу он не «сырой» — это печать.
+    handle: made,
+  };
+}
+
+/* Выборка цвета текстуры по UV. UV движок кладёт в 0..1; повторяем
+   рисунок за краем, чтобы швы не давали чёрных полос. */
+export function sampleTexture(tex, u, v) {
+  if (!tex || !tex.pixels) return null;
+  const w = tex.width;
+  const h = tex.height;
+  let x = Math.floor((u - Math.floor(u)) * w);
+  let y = Math.floor((v - Math.floor(v)) * h);
+  if (x < 0) x += w;
+  if (y < 0) y += h;
+  const at = (Math.min(h - 1, y) * w + Math.min(w - 1, x)) * 4;
+  return [tex.pixels[at], tex.pixels[at + 1], tex.pixels[at + 2]];
+}
+
+/* UV треугольника: движок отдаёт их на вершину, а нам нужен цвет грани.
+   Берём среднюю точку треугольника — так на грани видно не «один пиксель
+   текстуры», а её характер (кирпич остаётся кирпичом, доска — доской). */
+export function triangleColor(tex, uvs, indices, tri, fallback = [143, 184, 216]) {
+  if (!uvs || !tex) return fallback;
+  const t = tri * 3;
+  const i0 = indices[t], i1 = indices[t + 1], i2 = indices[t + 2];
+  const u = (uvs[i0 * 2] + uvs[i1 * 2] + uvs[i2 * 2]) / 3;
+  const v = (uvs[i0 * 2 + 1] + uvs[i1 * 2 + 1] + uvs[i2 * 2 + 1]) / 3;
+  return sampleTexture(tex, u, v) || fallback;
+}
+
+/* UV модели — тем же официальным путём, что и геометрия: через мост,
+   потому что буферы меша закрыты (RC-101). */
+export function meshUVs(engine, mesh) {
+  if (!engine || !engine.tools || !engine.tools.bridge || !engine.tools.bridge.exportMesh) return null;
+  try {
+    const data = unwrap(engine.tools.bridge.exportMesh({ mesh, format: 'threejs' }), 'UV модели');
+    const uvs = data.payload && data.payload.uvs;
+    return uvs ? Float32Array.from(uvs) : null;
+  } catch {
+    return null;
+  }
+}
+
+/* Упаковать цвет в то же 32-битное число, что ждёт движок:
+   ABGR (альфа в старшем байте). Разбирать обратно умеет unpackRGBA. */
+export function packColor([r, g, b], a = 255) {
+  return (((a & 255) << 24) | ((b & 255) << 16) | ((g & 255) << 8) | (r & 255)) >>> 0;
+}
+
+/* Запечь текстуру в модель: каждому треугольнику — цвет из текстуры по его
+   UV. Дальше геометрия возвращается в движок через build.indexed с цветами
+   вершин, поэтому текстуру видит и рендерер движка, и предпросмотр редактора,
+   и экспорт. Хранить «материал рядом с мешем» не нужно — модель остаётся
+   самодостаточной.
+
+   Сглаживание: на границе двух граней берётся средний цвет, иначе на
+   модели видна мозаика из кусочков текстуры. */
+export function bakeTexture(engine, item, texture, { arrays = null, soften = true } = {}) {
+  const meshArrays = arrays || meshData(engine, item.mesh);
+  const uvs = meshUVs(engine, item.mesh);
+  if (!uvs) throw new Error('У меша нет UV: текстуру не к чему привязать');
+  const { positions, indices } = meshArrays;
+  const vertCount = positions.length / 3;
+  const triCount = Math.floor(indices.length / 3);
+  const colors = new Uint32Array(vertCount);
+  const triColors = new Array(triCount);
+  for (let t = 0; t < triCount; t++) {
+    triColors[t] = triangleColor(texture, uvs, indices, t);
+  }
+  // Собираем цвет вершины из граней, которые её делят.
+  const sum = new Float64Array(vertCount * 3);
+  const hits = new Uint32Array(vertCount);
+  for (let t = 0; t < triCount; t++) {
+    const c = triColors[t];
+    for (let k = 0; k < 3; k++) {
+      const v = indices[t * 3 + k];
+      sum[v * 3] += c[0];
+      sum[v * 3 + 1] += c[1];
+      sum[v * 3 + 2] += c[2];
+      hits[v] += 1;
+    }
+  }
+  for (let v = 0; v < vertCount; v++) {
+    const n = hits[v] || 1;
+    let rgb = [sum[v * 3] / n, sum[v * 3 + 1] / n, sum[v * 3 + 2] / n];
+    if (!soften) {
+      // Без сглаживания: цвет грани целиком, гранёный вид.
+      rgb = hits[v] ? triColors[0] : rgb;
+    }
+    colors[v] = packColor(rgb.map((x) => Math.max(0, Math.min(255, Math.round(x)))));
+  }
+  const bake = unwrap(engine.tools.build.indexed({
+    positions: Array.from(positions),
+    indices: Array.from(indices),
+    colors: Array.from(colors),
+    color: item.color,
+  }), 'Запекание текстуры');
+  const mesh = meshOf(bake);
+  if (!mesh) throw new Error('Запекание текстуры: движок не вернул меш');
+  return { mesh, colors, triColors, texture };
+}
+
+/* Заменить геометрию модели запечённой текстурой, сохранив место в сцене. */
+export function applyTexture(engine, item, texture, { arrays = null, soften = true } = {}) {
+  const baked = bakeTexture(engine, item, texture, { arrays, soften });
+  removeItem(engine, item);
+  // Текстуру привязываем к сущности: движок нарисует рисунок сам, по UV.
+  // Запечённые цвета вершин остаются запасным путём для предпросмотра и
+  // экспорта — модель самодостаточна и без текстуры.
+  const placed = placeMesh(engine, baked.mesh, item.position, {
+    ...item,
+    texture: texture.handle || null,
+  });
+  return {
+    ...item,
+    mesh: baked.mesh,
+    entityId: placed.id,
+    position: [placed.x, placed.y, placed.h],
+    triCount: baked.mesh.triCount,
+    bounds: baked.mesh.bounds,
+    texture: { id: texture.id, label: texture.label, width: texture.width, height: texture.height },
+    colors: baked.colors,
+    op: 'texture',
+    args: { ...(item.args || {}), texture: texture.id, soften },
+    quality: measureQuality(engine, baked.mesh),
+  };
+}
+
+/* Цвет каждого треугольника модели — для предпросмотра и для миниатюры
+   текстуры в палитре. Один и тот же путь, что и у запекания. */
+export function triangleColors(engine, item, texture) {
+  const arrays = meshData(engine, item.mesh);
+  const uvs = meshUVs(engine, item.mesh);
+  const triCount = Math.floor(arrays.indices.length / 3);
+  const out = new Array(triCount);
+  for (let t = 0; t < triCount; t++) {
+    out[t] = triangleColor(texture, uvs, arrays.indices, t);
+  }
+  return out;
+}
+
 /* Обратная операция: луч из камеры через пиксель. Нужен, чтобы понять,
    какую грань человек ткнул мышью. */
 export function rayFromPixel(camera, px, py, size) {
@@ -428,4 +794,8 @@ export default {
   SHAPES, createShape, createAuto, measureQuality, createLathe, createExtrude, createLayer,
   placeMesh, moveItem, recolorItem, removeItem, capture, exportScene,
   meshData, meshFromArrays, replaceMesh, placeItem, projectPoint, rayFromPixel,
+  worldVertices, worldBounds, boundsSize, gapBetween, touchSides,
+  snapTogether, snapAll, closeGaps,
+  TEXTURES, generateTexture, sampleTexture, triangleColor, meshUVs,
+  packColor, bakeTexture, applyTexture, triangleColors,
 };

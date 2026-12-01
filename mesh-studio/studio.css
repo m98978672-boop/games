@@ -416,3 +416,24 @@ body { overflow: hidden; }
 .viewport .edit-overlay #edit-count{color:#9fd8b6;font-weight:500}
 .viewport.edit-mode{cursor:crosshair}
 .viewport.edit-mode canvas{cursor:crosshair}
+
+/* ---------- текстуры: плитки, выбор, статус ---------- */
+
+.texture-block .texture-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:10px 0}
+.texture-block .texture-tile{position:relative;border:1px solid #2a3a4a;background:#141c26;color:#cfdae6;border-radius:6px;padding:8px 8px 8px 30px;font-size:12px;line-height:1.2;text-align:left;cursor:pointer;transition:background .15s,border-color .15s}
+.texture-block .texture-tile::before{content:"";position:absolute;left:8px;top:50%;transform:translateY(-50%);width:16px;height:16px;border-radius:3px;border:1px solid #3a4a5a;background:linear-gradient(135deg,#5a7ea8,#2a3a4a)}
+.texture-block .texture-tile:hover{background:#1b2634}
+.texture-block .texture-tile[aria-pressed="true"]{background:#22344a;border-color:#6aa8e0;color:#eaf4ff}
+.texture-block .texture-tile[aria-pressed="true"]::before{border-color:#6aa8e0;box-shadow:0 0 0 2px #6aa8e033}
+.texture-block [data-texture="bricks"]::before{background:repeating-linear-gradient(0deg,#9a5b45 0 3px,#d8c3a5 3px 4px),repeating-linear-gradient(90deg,#9a5b45 0 5px,#d8c3a5 5px 6px)}
+.texture-block [data-texture="panels"]::before{background:linear-gradient(135deg,#8794a3,#5a6773),repeating-linear-gradient(90deg,transparent 0 4px,#2a3a4a 4px 5px)}
+.texture-block [data-texture="wood"]::before{background:repeating-linear-gradient(90deg,#8a5f38 0 3px,#c99a63 3px 5px)}
+.texture-block [data-texture="metal"]::before{background:repeating-linear-gradient(45deg,#7f8b96 0 2px,#b9c4cf 2px 4px)}
+.texture-block [data-texture="grass"]::before{background:repeating-conic-gradient(#4d6b3a 0 25%,#7fa05a 0 50%) 0/6px 6px}
+.texture-block [data-texture="asphalt"]::before{background:repeating-linear-gradient(0deg,#3f4247 0 2px,#6b7076 2px 3px)}
+.texture-block [data-texture="water"]::before{background:repeating-linear-gradient(0deg,#2f6f8f 0 3px,#6fb6d0 3px 4px)}
+.texture-block [data-texture="noise"]::before{background:repeating-conic-gradient(#5a666f 0 25%,#a8b4bd 0 50%) 0/5px 5px}
+.texture-block[hidden]{display:none}
+
+/* ---------- стык моделей: кнопки и статус ---------- */
+.gap-block [hidden]{display:none}

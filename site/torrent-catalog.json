@@ -7,7 +7,7 @@
     "storefront": 20,
     "collection": 216,
     "files": 2190,
-    "totalBytes": 54452898,
+    "totalBytes": 54506367,
     "chunks": 406,
     "blockedFiles": 5
   },
@@ -5839,16 +5839,16 @@
       "play": "mesh-studio/index.html",
       "cover": "site/assets/truck-showroom.webp",
       "dir": "mesh-studio",
-      "infoHash": "290499dbb056345eb77768410904221d887c5c9a00efdf7d08ee22528308eaff",
-      "totalSize": 198169,
+      "infoHash": "54a48f7078381e5982bae33dbdc6b6cca4190db766f22b52efa4023c4e1d6289",
+      "totalSize": 251638,
       "chunkSize": 262144,
       "chunkCount": 1,
       "fileCount": 9,
       "files": [
         {
           "path": "core.js",
-          "size": 10296,
-          "sha256": "c0b87df85dd57f685e6ddf4eddc03a67b5dcdfbf67da7d2736ad7eb20fc64da1"
+          "size": 14113,
+          "sha256": "6b7552bb17775e51d5a6a79b3d50c0d7d96d752c82b7228e8b3c374f04445723"
         },
         {
           "path": "edit.js",
@@ -5857,13 +5857,13 @@
         },
         {
           "path": "engine-adapter.js",
-          "size": 21490,
-          "sha256": "f3cb9ff58403c6409666ab6bcb1057e7b8604e2c23b5f8833e3f993a48cbc7e0"
+          "size": 40218,
+          "sha256": "03f76866ee2bb1b343a6e573de3459c17ff1f8967e795fd29a78e8a8004aa05e"
         },
         {
           "path": "index.html",
-          "size": 10986,
-          "sha256": "af6f570d6edb5af3a0640251350fac3ba62b7444e97e0ac32445221b5ba31a73"
+          "size": 13538,
+          "sha256": "9829ff8f67af50c1ccf0bf3edee0a75ffc0b86510e79dea9c203f19977ac8308"
         },
         {
           "path": "package.json",
@@ -5877,18 +5877,18 @@
         },
         {
           "path": "studio.bundle.js",
-          "size": 57949,
-          "sha256": "4a58de27b1b3caf9b649d4e69d168423dc69f4529a049be9d1c23735a9d194ca"
+          "size": 73557,
+          "sha256": "f7cd627f3615cf7f34fa7bb44afaa5d9a5ab30eff6d16042c7a49afe2e7510b5"
         },
         {
           "path": "studio.css",
-          "size": 11494,
-          "sha256": "1978edb7963ee378c358a59d1ce58ee96f329e04e1771227c7d8dd418b57fa40"
+          "size": 13678,
+          "sha256": "444bc7fae92608e53ce6e170300be4e7a66733733e412e845546b6b6ab880530"
         },
         {
           "path": "studio.js",
-          "size": 50142,
-          "sha256": "47da83d74be8105f5bb2bfe08172707db6e509e73677668c613781e9a806b76c"
+          "size": 60722,
+          "sha256": "07fe71504a06dfe158e7be0021b91c1fc24ddfa733f3e955c90950bdff391cf5"
         }
       ],
       "blocked": [],

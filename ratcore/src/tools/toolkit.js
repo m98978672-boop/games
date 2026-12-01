@@ -308,6 +308,32 @@ export function createRatCoreEngine(config = {}) {
       // ToolGuard и становится обычным запечатанным мешем, а не «сырым».
       indexed: wrapTool('build.indexed', (args, ctx) => {
         const geom = buildIndexedGeometry(args);
+        // Запечённая текстура: цвет на вершину. Это не «материал снаружи»,
+        // а обычный буфер палитры — он проходит те же проверки, что и цвет
+        // модели, но позволяет держать на одной модели несколько цветов.
+        if (Array.isArray(args.colors) || args.colors instanceof Uint32Array) {
+          const src = args.colors instanceof Uint32Array ? args.colors : Uint32Array.from(args.colors);
+          const srcCount = args.positions.length / 3;
+          if (src.length !== srcCount) {
+            throw new RatCoreError('RC-201', 'Цветов должно быть по одному на вершину',
+              'Передай colors длиной ровно vertexCount (по 32-битному числу на вершину).');
+          }
+          // Развёртка может разорвать вершину на стыке плоскостей (у куба
+          // 8 вершин становятся 24). Цвет переносим по совпадению позиции:
+          // дубликат стоит ровно там же, значит и цвет у него тот же.
+          const byPos = new Map();
+          for (let v = 0; v < srcCount; v++) {
+            const key = `${args.positions[v * 3].toFixed(5)},${args.positions[v * 3 + 1].toFixed(5)},${args.positions[v * 3 + 2].toFixed(5)}`;
+            if (!byPos.has(key)) byPos.set(key, src[v]);
+          }
+          const outPositions = geom.buffers.positions;
+          const outColors = new Uint32Array(outPositions.length / 3);
+          for (let v = 0; v < outColors.length; v++) {
+            const key = `${outPositions[v * 3].toFixed(5)},${outPositions[v * 3 + 1].toFixed(5)},${outPositions[v * 3 + 2].toFixed(5)}`;
+            outColors[v] = byPos.get(key) ?? src[Math.min(src.length - 1, v)];
+          }
+          geom.buffers.colors = outColors;
+        }
         return mintValidatedMesh(geom, { tool: 'build.indexed', recipe: { op: 'build.indexed', args: { color: args.color } }, agentId: ctx.agentId, traceId: ctx.traceId }, { dryRun: ctx.dryRun });
       }),
 
@@ -439,7 +465,17 @@ export function createRatCoreEngine(config = {}) {
       entity: wrapTool('move.entity', (args, ctx) => {
         const ent = entities.get(args.id);
         if (!ent) throw new RatCoreError('RC-301', `Сущность "${args.id}" не найдена`, 'Проверь id сущности.');
-        const prev = { x: ent.x, y: ent.y, h: ent.h, yaw: ent.yaw, scale: ent.scale };
+        const prev = { x: ent.x, y: ent.y, h: ent.h, yaw: ent.yaw, scale: ent.scale, texture: ent.texture || null };
+        // Текстура — запечатанный хэндл. Принять его можно только через
+        // AssetVault: сырые пиксели снаружи по-прежнему отклоняются (RC-102).
+        if (args.texture !== undefined) {
+          if (args.texture === null) {
+            ent.texture = null;
+          } else {
+            vault.readSealedTexture(args.texture, 'move.entity');
+            ent.texture = args.texture;
+          }
+        }
         const x = args.x !== undefined ? Number(args.x) : ent.x;
         const y = args.y !== undefined ? Number(args.y) : ent.y;
         const groundH = heightField.sampleHeight(x, y);
@@ -451,7 +487,7 @@ export function createRatCoreEngine(config = {}) {
         if (args.scale !== undefined) ent.scale = Number(args.scale);
         spatial.insert(ent.id, ent.x, ent.y, ent.radius);
         undoStack.push({ type: 'restore-pos', id: ent.id, prev });
-        return { id: ent.id, x: ent.x, y: ent.y, h: ent.h, yaw: ent.yaw };
+        return { id: ent.id, x: ent.x, y: ent.y, h: ent.h, yaw: ent.yaw, texture: ent.texture || null };
       }),
 
       node: wrapTool('move.node', (args, ctx) => {

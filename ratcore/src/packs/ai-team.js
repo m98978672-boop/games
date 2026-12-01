@@ -214,6 +214,10 @@ export class AiTeamSuite {
     const normals = entry.buffers.normals;
     const colors = entry.buffers.colors;
     const indices = entry.buffers.indices;
+    // UV нужны не только рендереру движка: редактор по ним кладёт текстуру
+    // на модель. Это копия, как и всё остальное в мосте, — буферы остаются
+    // запечатанными (RC-101).
+    const uvs = entry.buffers.uvs;
 
     if (format === 'rat-recipe') {
       return {
@@ -259,6 +263,7 @@ export class AiTeamSuite {
         positions: pos,
         normals: nrm,
         colors: col,
+        uvs: uvs ? Array.from(uvs) : null,
         index: Array.from(indices),
       },
       provenance: { ...entry.provenance, format: format === 'godot4' ? 'godot4' : 'threejs' },

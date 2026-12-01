@@ -717,9 +717,21 @@ function finalizeGeometry(posArr, idxArr, uvArr = null, colorHex = '#88b4d8', op
     normals = newNormals;
     uvs = box.uvs;
   } else {
-    uvs = computeProjectedUVs(outPos, outIdx, normals, {
+    const projected = computeProjectedUVs(outPos, outIdx, normals, {
       uTile: opts.uTile ?? 1, vTile: opts.vTile ?? 1, mode: opts.uvMode || 'box',
     });
+    if (projected && !ArrayBuffer.isView(projected) && !Array.isArray(projected)) {
+      // Блочная развёртка возвращает новые буферы: на стыке плоскостей
+      // вершина дублируется, поэтому позиции, индексы и нормали тоже новые.
+      // Раньше этот объект молча превращался в пустые UV, и текстура
+      // схлопывалась в одну точку.
+      outPos = projected.positions;
+      outIdx = projected.indices;
+      normals = projected.normals;
+      uvs = projected.uvs;
+    } else {
+      uvs = projected;
+    }
   }
   const col = colorToU32(colorHex);
   const colors = new Uint32Array(outPos.length / 3);
@@ -6210,6 +6222,10 @@ class AiTeamSuite {
     const normals = entry.buffers.normals;
     const colors = entry.buffers.colors;
     const indices = entry.buffers.indices;
+    // UV нужны не только рендереру движка: редактор по ним кладёт текстуру
+    // на модель. Это копия, как и всё остальное в мосте, — буферы остаются
+    // запечатанными (RC-101).
+    const uvs = entry.buffers.uvs;
 
     if (format === 'rat-recipe') {
       return {
@@ -6255,6 +6271,7 @@ class AiTeamSuite {
         positions: pos,
         normals: nrm,
         colors: col,
+        uvs: uvs ? Array.from(uvs) : null,
         index: Array.from(indices),
       },
       provenance: { ...entry.provenance, format: format === 'godot4' ? 'godot4' : 'threejs' },
@@ -10105,8 +10122,20 @@ class Software3DRenderer {
       if (!ent || !ent.mesh) continue;
       // Жёсткая проверка ToolGuard — сырой меш мгновенно выбросит RC-101!
       const meshEntry = vault.readSealedMesh(ent.mesh, 'Software3DRenderer');
-      const { positions, indices, colors, normals } = meshEntry.buffers;
+      const { positions, indices, colors, normals, uvs } = meshEntry.buffers;
       const objNumericId = ent.numericId || (eIdx + 1);
+      // Текстура сущности: запечатанный хэндл из AssetVault. Читаем копию
+      // пикселей через тот же замок, что и меш, — сырые пиксели снаружи
+      // по-прежнему отклоняются (RC-102).
+      let texture = null;
+      if (ent.texture) {
+        try {
+          const texEntry = vault.readSealedTexture(ent.texture, 'Software3DRenderer');
+          texture = { pixels: texEntry.pixels, width: texEntry.width, height: texEntry.height };
+        } catch {
+          texture = null;
+        }
+      }
       const [ox, oy, oz] = worldToScene(ent.x || 0, ent.y || 0, ent.h || 0);
       const scale = ent.scale || 1;
       const yawRad = ((ent.yaw || 0) * Math.PI) / 180;
@@ -10155,7 +10184,23 @@ class Software3DRenderer {
         const [br, bg, bb] = unpackRGBA(baseCol);
         const shaded = packRGBA((br * shade) | 0, (bg * shade) | 0, (bb * shade) | 0, 255);
 
-        this._rasterTri(p0, p1, p2, shaded, objNumericId, vertexShade && [br,bg,bb,vertexShade[i0],vertexShade[i1],vertexShade[i2]]);
+        // Цвета вершин могут отличаться — это запечённая текстура (её кладёт
+        // build.indexed). Тогда цвет интерполируется по грани, и на модели
+        // видно рисунок, а не одну заливку на треугольник.
+        let vertexColors = null;
+        if (colors && i0 < colors.length && i1 < colors.length && i2 < colors.length) {
+          const c0 = unpackRGBA(colors[i0]);
+          const c1 = unpackRGBA(colors[i1]);
+          const c2 = unpackRGBA(colors[i2]);
+          if (c0[0] !== c1[0] || c1[0] !== c2[0] || c0[1] !== c1[1] || c0[2] !== c2[2]) {
+            vertexColors = new Float32Array([c0[0], c0[1], c0[2], c1[0], c1[1], c1[2], c2[0], c2[1], c2[2]]);
+          }
+        }
+        const uvTri = uvs ? [uvs[i0 * 2], uvs[i0 * 2 + 1], uvs[i1 * 2], uvs[i1 * 2 + 1], uvs[i2 * 2], uvs[i2 * 2 + 1]] : null;
+
+        this._rasterTri(p0, p1, p2, shaded, objNumericId,
+          vertexShade && [br, bg, bb, vertexShade[i0], vertexShade[i1], vertexShade[i2]],
+          vertexColors, uvTri, texture ? texture.pixels : null, texture ? [texture.width, texture.height] : null);
         drawnTris++;
       }
     }
@@ -10171,7 +10216,7 @@ class Software3DRenderer {
     };
   }
 
-  _rasterTri(p0, p1, p2, color, objectId, lighting) {
+  _rasterTri(p0, p1, p2, color, objectId, lighting, vertexColors = null, uvTri = null, texPixels = null, texSize = null) {
     const minX = Math.max(0, Math.floor(Math.min(p0[0], p1[0], p2[0])));
     const maxX = Math.min(this.width - 1, Math.ceil(Math.max(p0[0], p1[0], p2[0])));
     const minY = Math.max(0, Math.floor(Math.min(p0[1], p1[1], p2[1])));
@@ -10195,7 +10240,27 @@ class Software3DRenderer {
         if (z < this.zBuffer[idx]) {
           this.zBuffer[idx] = z;
           const shade = lighting && (w0*lighting[3]+w1*lighting[4]+w2*lighting[5]);
-          this.surface.pixels[idx] = lighting ? packRGBA(lighting[0]*shade,lighting[1]*shade,lighting[2]*shade,255) : color;
+          if (texPixels && uvTri) {
+            // Текстура: UV интерполируются по грани, рисунок читается из
+            // пикселей текстуры. Так на модели видно кирпич, а не заливку.
+            const u = w0 * uvTri[0] + w1 * uvTri[2] + w2 * uvTri[4];
+            const v = w0 * uvTri[1] + w1 * uvTri[3] + w2 * uvTri[5];
+            const tw = texSize[0], th = texSize[1];
+            const tx = Math.min(tw - 1, Math.max(0, Math.floor((u - Math.floor(u)) * tw)));
+            const ty = Math.min(th - 1, Math.max(0, Math.floor((v - Math.floor(v)) * th)));
+            const packed = texPixels[ty * tw + tx] >>> 0;
+            const s2 = shade != null ? shade : 1;
+            this.surface.pixels[idx] = packRGBA(
+              (packed & 255) * s2, ((packed >> 8) & 255) * s2, ((packed >> 16) & 255) * s2, 255);
+          } else if (vertexColors) {
+            const s2 = shade != null ? shade : 1;
+            this.surface.pixels[idx] = packRGBA(
+              (w0 * vertexColors[0] + w1 * vertexColors[3] + w2 * vertexColors[6]) * s2,
+              (w0 * vertexColors[1] + w1 * vertexColors[4] + w2 * vertexColors[7]) * s2,
+              (w0 * vertexColors[2] + w1 * vertexColors[5] + w2 * vertexColors[8]) * s2, 255);
+          } else {
+            this.surface.pixels[idx] = lighting ? packRGBA(lighting[0]*shade,lighting[1]*shade,lighting[2]*shade,255) : color;
+          }
           this.objectIdBuffer[idx] = objectId;
         }
       }
@@ -11909,6 +11974,32 @@ function createRatCoreEngine(config = {}) {
       // ToolGuard и становится обычным запечатанным мешем, а не «сырым».
       indexed: wrapTool('build.indexed', (args, ctx) => {
         const geom = buildIndexedGeometry(args);
+        // Запечённая текстура: цвет на вершину. Это не «материал снаружи»,
+        // а обычный буфер палитры — он проходит те же проверки, что и цвет
+        // модели, но позволяет держать на одной модели несколько цветов.
+        if (Array.isArray(args.colors) || args.colors instanceof Uint32Array) {
+          const src = args.colors instanceof Uint32Array ? args.colors : Uint32Array.from(args.colors);
+          const srcCount = args.positions.length / 3;
+          if (src.length !== srcCount) {
+            throw new RatCoreError('RC-201', 'Цветов должно быть по одному на вершину',
+              'Передай colors длиной ровно vertexCount (по 32-битному числу на вершину).');
+          }
+          // Развёртка может разорвать вершину на стыке плоскостей (у куба
+          // 8 вершин становятся 24). Цвет переносим по совпадению позиции:
+          // дубликат стоит ровно там же, значит и цвет у него тот же.
+          const byPos = new Map();
+          for (let v = 0; v < srcCount; v++) {
+            const key = `${args.positions[v * 3].toFixed(5)},${args.positions[v * 3 + 1].toFixed(5)},${args.positions[v * 3 + 2].toFixed(5)}`;
+            if (!byPos.has(key)) byPos.set(key, src[v]);
+          }
+          const outPositions = geom.buffers.positions;
+          const outColors = new Uint32Array(outPositions.length / 3);
+          for (let v = 0; v < outColors.length; v++) {
+            const key = `${outPositions[v * 3].toFixed(5)},${outPositions[v * 3 + 1].toFixed(5)},${outPositions[v * 3 + 2].toFixed(5)}`;
+            outColors[v] = byPos.get(key) ?? src[Math.min(src.length - 1, v)];
+          }
+          geom.buffers.colors = outColors;
+        }
         return mintValidatedMesh(geom, { tool: 'build.indexed', recipe: { op: 'build.indexed', args: { color: args.color } }, agentId: ctx.agentId, traceId: ctx.traceId }, { dryRun: ctx.dryRun });
       }),
 
@@ -12040,7 +12131,17 @@ function createRatCoreEngine(config = {}) {
       entity: wrapTool('move.entity', (args, ctx) => {
         const ent = entities.get(args.id);
         if (!ent) throw new RatCoreError('RC-301', `Сущность "${args.id}" не найдена`, 'Проверь id сущности.');
-        const prev = { x: ent.x, y: ent.y, h: ent.h, yaw: ent.yaw, scale: ent.scale };
+        const prev = { x: ent.x, y: ent.y, h: ent.h, yaw: ent.yaw, scale: ent.scale, texture: ent.texture || null };
+        // Текстура — запечатанный хэндл. Принять его можно только через
+        // AssetVault: сырые пиксели снаружи по-прежнему отклоняются (RC-102).
+        if (args.texture !== undefined) {
+          if (args.texture === null) {
+            ent.texture = null;
+          } else {
+            vault.readSealedTexture(args.texture, 'move.entity');
+            ent.texture = args.texture;
+          }
+        }
         const x = args.x !== undefined ? Number(args.x) : ent.x;
         const y = args.y !== undefined ? Number(args.y) : ent.y;
         const groundH = heightField.sampleHeight(x, y);
@@ -12052,7 +12153,7 @@ function createRatCoreEngine(config = {}) {
         if (args.scale !== undefined) ent.scale = Number(args.scale);
         spatial.insert(ent.id, ent.x, ent.y, ent.radius);
         undoStack.push({ type: 'restore-pos', id: ent.id, prev });
-        return { id: ent.id, x: ent.x, y: ent.y, h: ent.h, yaw: ent.yaw };
+        return { id: ent.id, x: ent.x, y: ent.y, h: ent.h, yaw: ent.yaw, texture: ent.texture || null };
       }),
 
       node: wrapTool('move.node', (args, ctx) => {

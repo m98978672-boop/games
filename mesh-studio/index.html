@@ -24,6 +24,7 @@
       <span class="chip" id="stat-meshes">0 моделей</span>
       <span class="chip" id="stat-tris">0 треугольников</span>
       <span class="chip" id="stat-scene-tris">0 в сцене</span>
+      <span class="chip" id="stat-gap" title="Наименьший зазор между соседними моделями сцены">зазор: —</span>
       <span class="chip" id="stat-quality" title="Дефекты меша: дырки, неманифолдные рёбра, вырожденные треугольники и UV, нормали, T-стыки">чёткость: —</span>
     </div>
   </header>
@@ -121,6 +122,49 @@
           <span>Свой цвет</span>
           <input id="color-custom" type="color" value="#8fb8d8">
         </label>
+      </section>
+
+      <section class="block texture-block">
+        <h2>Текстура</h2>
+        <p class="hint">Рисунок делает движок и запекает его в модель: цвет каждой грани берётся из текстуры по UV. Модель остаётся одним мешем, и её можно править дальше.</p>
+        <div class="texture-grid" id="texture-list" role="group" aria-label="Текстура модели"></div>
+        <div class="row">
+          <label class="field compact">
+            <span>Зерно</span>
+            <input id="texture-seed" type="number" min="1" max="9999" step="1" value="1337">
+          </label>
+          <label class="field compact">
+            <span>Размер</span>
+            <select id="texture-size" aria-label="Размер текстуры">
+              <option value="16">16</option>
+              <option value="32" selected>32</option>
+              <option value="64">64</option>
+              <option value="128">128</option>
+            </select>
+          </label>
+        </div>
+        <div class="row">
+          <button class="btn" id="btn-texture-apply" disabled>Наложить</button>
+          <button class="btn" id="btn-texture-clear" disabled>Снять</button>
+        </div>
+        <p class="hint" id="texture-status">Выберите модель и нажмите на рисунок.</p>
+      </section>
+
+      <section class="block">
+        <h2>Стык моделей</h2>
+        <p class="hint">Зазор считается по мировым габаритам: масштаб и поворот учитываются, поэтому модели встают вплотную, а не «почти».</p>
+        <label class="field compact">
+          <span>Допуск, м</span>
+          <input id="gap-tolerance" type="number" min="0" max="2" step="0.01" value="0.25">
+        </label>
+        <div class="row">
+          <button class="btn" id="btn-snap-x" disabled>Вплотную по X</button>
+          <button class="btn" id="btn-snap-y" disabled>Вплотную по Y</button>
+        </div>
+        <div class="row">
+          <button class="btn" id="btn-close-gaps" disabled>Убрать щели</button>
+        </div>
+        <p class="hint" id="gap-status">Между моделями: —</p>
       </section>
     </aside>
 

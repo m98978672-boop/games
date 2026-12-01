@@ -133,6 +133,87 @@ export function sceneQuality(scene) {
   }, zero);
 }
 
+/* ---------- зазор между моделями ---------- */
+
+/* Мировой габарит модели: локальный габарит меша, умноженный на масштаб,
+   повёрнутый на yaw и сдвинутый в позицию. Именно расчёт по ЛОКАЛЬНОМУ
+   габариту давал щель: модель в масштабе 2 считалась прежней ширины, и
+   «вплотную» оставляло пустоту ровно в прирост масштаба. */
+export function worldBoundsOf(item) {
+  const b = (item && item.bounds) || { minX: 0, minY: 0, minZ: 0, maxX: 0, maxY: 0, maxZ: 0 };
+  const s = item && item.scale ? item.scale : 1;
+  const yaw = (((item && item.yaw) || 0) * Math.PI) / 180;
+  const cosY = Math.cos(yaw);
+  const sinY = Math.sin(yaw);
+  const [px, py, ph] = (item && item.position) || [0, 0, 0];
+  let minX = Infinity, minY = Infinity, minZ = Infinity;
+  let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+  for (const cx of [b.minX, b.maxX]) {
+    for (const cy of [b.minY, b.maxY]) {
+      for (const cz of [b.minZ, b.maxZ]) {
+        const lx = cx * s, ly = cy * s, lz = cz * s;
+        const wx = px + lx * cosY - lz * sinY;
+        const wz = ph + lx * sinY + lz * cosY;
+        const wy = py + ly;
+        if (wx < minX) minX = wx; if (wx > maxX) maxX = wx;
+        if (wy < minY) minY = wy; if (wy > maxY) maxY = wy;
+        if (wz < minZ) minZ = wz; if (wz > maxZ) maxZ = wz;
+      }
+    }
+  }
+  return { minX, minY, minZ, maxX, maxY, maxZ };
+}
+
+/* Ближайшие соседи в сцене: для каждой модели — самая маленькая щель до
+   любой другой. Отрицательная щель означает наложение. direction — куда
+   двигать, чтобы закрыть: { axis: 'x'|'y', sign: +1|-1 }. */
+export function sceneGaps(scene) {
+  const bounds = scene.map((m) => ({ item: m, box: worldBoundsOf(m) }));
+  const out = [];
+  for (let i = 0; i < bounds.length; i++) {
+    let best = null;
+    for (let j = 0; j < bounds.length; j++) {
+      if (i === j) continue;
+      const A = bounds[i].box;
+      const B = bounds[j].box;
+      // Щель по каждой оси отдельно, затем минимальная: если модели
+      // перекрываются по X, но далеки по Y — они не соседи.
+      const gapX = Math.max(B.minX - A.maxX, A.minX - B.maxX);
+      const gapY = Math.max(B.minZ - A.maxZ, A.minZ - B.maxZ);
+      const gap = Math.max(gapX, gapY, 0);
+      const axis = gapX <= gapY ? 'x' : 'y';
+      const sign = axis === 'x'
+        ? ((B.minX + B.maxX) / 2 >= (A.minX + A.maxX) / 2 ? 1 : -1)
+        : ((B.minZ + B.maxZ) / 2 >= (A.minZ + A.maxZ) / 2 ? 1 : -1);
+      if (!best || gap < best.gap) best = { other: bounds[j].item, gap, axis, sign, overlapX: gapX, overlapY: gapY };
+    }
+    out.push({ item: bounds[i].item, nearest: best });
+  }
+  return out;
+}
+
+/* Сводка для бейджа: наименьшая щель по сцене и сколько моделей стоят
+   вплотную. «идеально» — когда все щели нулевые, то есть сборка без дыр. */
+export function gapSummary(scene, tolerance = 0.02) {
+  if (scene.length < 2) return { min: null, tight: 0, loose: 0, total: scene.length };
+  const gaps = sceneGaps(scene);
+  let min = Infinity;
+  let tight = 0;
+  let loose = 0;
+  for (const g of gaps) {
+    if (!g.nearest) continue;
+    min = Math.min(min, g.nearest.gap);
+    if (g.nearest.gap <= tolerance) tight++;
+    else loose++;
+  }
+  return {
+    min: Number.isFinite(min) ? min : null,
+    tight,
+    loose,
+    total: scene.length,
+  };
+}
+
 /* ---------- габариты для кадрирования камеры ---------- */
 
 /* Берём общий bounding box всех моделей с учётом смещения, чтобы камера
