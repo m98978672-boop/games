@@ -1,4 +1,4 @@
-import { VAN_START, DELIVERY, createDelivery, deliveryAction, deliveryTarget, drive } from '../delivery.js';
+import { VAN_START, DELIVERY, GARAGE, createDelivery, deliveryAction, deliveryTarget, drive, service, vehicleBlocks } from '../delivery.js';
 import { RING, createSparring, startSparring, playerPunch, stepSparring } from '../sparring.js';
 import { floorCount, floorElevation, floorBlocked, dayLighting, buildingInterior, furnitureBlocked } from '../floors.js';
 import { pixelStrokes } from '../lettering.js';
@@ -45,7 +45,7 @@ test('пять зданий имеют проход с улицы, но стен
 test('анимации меняются со временем и не выходят за допустимые координаты', () => {
   for (const actor of city.actors) {
     const before = actor.pose(0, 0), after = actor.pose(1.412, 1);
-    if (!/^(door-|car-|signal:|cross|ferry|sparring)/.test(actor.id)) assert.notDeepEqual(before, after, actor.id);
+    if (!/^(door-|car-|signal:|cross|ferry|sparring|van-)/.test(actor.id)) assert.notDeepEqual(before, after, actor.id);
     for (const state of [before, after]) {
       if (!state) continue;
       assert.ok(Object.values(state).every(Number.isFinite), actor.id);
@@ -151,7 +151,7 @@ test('маршруты пешеходов обходят фасады, фона�
     const poses = people.map(person => person.pose(t));
     for (let i = 0; i < poses.length; i++) {
       const p = poses[i];
-      assert.equal(blocked(city, p.x, p.y, .37), false, `${people[i].id} at ${t}`);
+      assert.equal(blocked(city, p.x, p.y, .37), false, `${people[i].id} at ${t} (${p.x}, ${p.y})`);
       for (let j = i + 1; j < poses.length; j++) {
         const q = poses[j];
         assert.ok(Math.hypot(p.x - q.x, p.y - q.y) >= .74, `${people[i].id} / ${people[j].id} at ${t}`);
@@ -332,4 +332,44 @@ test('курьерский маршрут проходим, останавлив
   const trafficCar={alongY:true,direction:1,lane:van.x,progress:156.3};
   stepTraffic([trafficCar],0,1/60,van);
   assert.equal(trafficCar.progress,156.3);
+});
+
+
+test('ручник, ущерб, ремонт и эвакуация сохраняют груз', () => {
+  const free=()=>false, wall=()=>true, van=createDelivery();
+  Object.assign(van,{speed:14,driving:true,phase:2});
+  drive(van,1/60,1,0,free,true);
+  assert.ok(van.speed<13);
+  assert.equal(van.braking,true);
+  const damage=drive(van,1/60,1,0,wall);
+  assert.ok(damage>20);
+  assert.equal(van.condition,100-damage);
+  assert.equal(van.speed,0);
+  drive(van,1/60,1,0,wall);
+  assert.equal(van.condition,100-damage,'касание на малой скорости не повреждает кузов');
+  assert.equal(service(van),'');
+  van.condition=0;
+  drive(van,1/60,1,0,free);
+  assert.equal(van.speed,0);
+  assert.equal(service(van,wall),'busy');
+  assert.equal(service(van,free),'tow');
+  assert.equal(van.condition,100);
+  assert.equal(van.phase,2);
+  assert.equal(van.y,GARAGE.y);
+  van.condition=65;
+  assert.equal(service(van),'repair');
+  van.yaw=Math.PI/2;
+  assert.ok(vehicleBlocks(van,van.x+1.72,van.y));
+  assert.equal(vehicleBlocks(van,van.x,van.y+1.6),false);
+});
+
+test('новые парковые объекты блокируют свои габариты, центральная дорожка открыта', () => {
+  const parks=city.map.filter(b=>b.isPark);
+  assert.ok(parks.length>=12);
+  for(const {x,y} of parks){
+    assert.ok(blocked(city,x-5,y-5));
+    assert.ok(blocked(city,x+5.7,y-5));
+    assert.ok(blocked(city,x+4.2,y+6));
+    assert.equal(blocked(city,x,y-5),false);
+  }
 });
