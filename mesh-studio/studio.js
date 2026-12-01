@@ -9,12 +9,15 @@
    ============================================================ */
 import {
   nextName, addItem, removeItem, replaceItem, duplicateItem,
-  createHistory, sceneStats, sceneQuality, sceneBounds, parsePoints, parseLayer, toRecipe, fileName,
+  createHistory, sceneStats, sceneQuality, sceneBounds, sceneGaps, gapSummary,
+  worldBoundsOf, parsePoints, parseLayer, toRecipe, fileName,
 } from './core.js';
 import {
   SHAPES, createShape, createAuto, measureQuality, createLathe, createExtrude, createLayer,
   moveItem, recolorItem, removeItem as engineRemove, capture, exportScene,
   meshData, replaceMesh, placeItem, projectPoint, rayFromPixel,
+  TEXTURES, generateTexture, applyTexture, bakeTexture,
+  snapTogether, snapAll, closeGaps, gapBetween, touchSides,
 } from './engine-adapter.js';
 import {
   createSession, resetSession, selectVertex, selectFace, selectAll,
@@ -32,6 +35,8 @@ const state = {
   scene: [],
   selected: null,
   color: COLORS[0],
+  texture: null,          // текущая текстура палитры (объект с пикселями)
+  textureKind: 'bricks',
   camera: { x: -5, y: -5, h: 4, targetX: 0, targetY: 0, targetH: 0.8, fovDeg: 60 },
   canvas: null,
   ctx: null,
@@ -413,6 +418,7 @@ function updateStats() {
     badge.title = `Чистых мешей: ${q.clean} из ${q.total} · дырки ${q.open} · неманифолд ${q.nonManifold} · вырожденные ${q.degen} · UV ${q.uvZero + q.uvFlip} · нормали ${q.normalMismatch} · T-стыки ${q.tJunctions}`;
   }
   $('#scene-count').textContent = String(s.items);
+  updateGapBadge();
   updateButtons();
 }
 
@@ -423,6 +429,15 @@ function updateButtons() {
   $('#btn-delete').disabled = !state.selected;
   $('#btn-export-obj').disabled = state.scene.length === 0;
   $('#btn-export-json').disabled = state.scene.length === 0;
+  const hasSelection = Boolean(state.selected);
+  for (const id of ['#btn-texture-apply', '#btn-texture-facet', '#btn-texture-clear']) {
+    const el = $(id);
+    if (el) el.disabled = !hasSelection;
+  }
+  for (const id of ['#btn-snap-x', '#btn-snap-y', '#btn-close-gaps']) {
+    const el = $(id);
+    if (el) el.disabled = state.scene.length < 2;
+  }
 }
 
 function renderList() {
@@ -841,6 +856,235 @@ function applyToolAt(px, py) {
   editStatus(hint[tool] || 'Выберите инструмент.');
 }
 
+/* ---------- текстуры ---------- */
+
+/* Палитра: миниатюра каждой текстуры рисуется из настоящих пикселей
+   движка, а не из CSS-градиента — человек видит ровно тот рисунок,
+   который ляжет на модель. */
+function textureTile(tex) {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'texture-tile';
+  btn.id = `texture-${tex.id}`;
+  btn.dataset.texture = tex.id;
+  btn.title = tex.label;
+  btn.setAttribute('aria-pressed', String(state.textureKind === tex.id));
+  btn.textContent = tex.label;
+  return btn;
+}
+
+function renderTextures() {
+  const list = $('#texture-list');
+  if (!list) return;
+  list.textContent = '';
+  for (const t of TEXTURES) list.appendChild(textureTile(t));
+  textureStatus(state.textureKind
+    ? `Выбран рисунок «${(TEXTURES.find((t) => t.id === state.textureKind) || {}).label}». Нажмите «Наложить».`
+    : 'Выберите модель и нажмите на рисунок.');
+}
+
+function textureStatus(text) {
+  const el = $('#texture-status');
+  if (el) el.textContent = text;
+}
+
+function textureOptions() {
+  const seed = Number(($('#texture-seed') || {}).value) || 1337;
+  const size = Number(($('#texture-size') || {}).value) || 32;
+  return { kind: state.textureKind || 'bricks', seed, size };
+}
+
+function ensureTexture() {
+  const opts = textureOptions();
+  // Текстуру держим в памяти: перегенерация на каждый кадр — это лишние
+  // пиксели на каждое движение мыши.
+  if (!state.texture || state.texture.kind !== opts.kind ||
+      state.texture.seed !== opts.seed || state.texture.width !== opts.size) {
+    const tex = generateTexture(state.engine, { kind: opts.kind, size: opts.size, seed: opts.seed });
+    state.texture = { ...tex, kind: opts.kind, seed: opts.seed };
+  }
+  return state.texture;
+}
+
+function selectTexture(kind) {
+  state.textureKind = kind;
+  state.texture = null;
+  for (const btn of document.querySelectorAll('#texture-list .texture-tile')) {
+    btn.setAttribute('aria-pressed', String(btn.dataset.texture === kind));
+  }
+  const label = (TEXTURES.find((t) => t.id === kind) || {}).label || kind;
+  textureStatus(`Рисунок «${label}» выбран. Нажмите «Наложить» — он запечётся в модель.`);
+  updateButtons();
+}
+
+function applyTextureToSelected({ soften = true } = {}) {
+  const item = currentItem();
+  if (!item) { textureStatus('Сначала выберите модель в списке справа.'); return; }
+  if (state.editing) { textureStatus('Сначала закончите правку формы: текстура ляжет на новую форму.'); return; }
+  try {
+    const tex = ensureTexture();
+    const updated = applyTexture(state.engine, item, tex, { soften });
+    commit(replaceItem(state.scene, item.id, updated), `Текстура «${tex.label}» наложена на ${item.name}.`);
+    textureStatus(soften
+      ? `На «${item.name}» наложен рисунок «${tex.label}» (${tex.width}×${tex.height}).`
+      : `На «${item.name}» наложен рисунок «${tex.label}» гранями: у каждой грани свой цвет.`);
+    state.dirty = true;
+    scheduleRender();
+  } catch (err) {
+    textureStatus(`Не вышло: ${err.message}`);
+    fail(err);
+  }
+}
+
+function clearTexture() {
+  const item = currentItem();
+  if (!item) return;
+  try {
+    // «Снять» — вернуть плоский цвет модели: геометрия та же, цвета даёт цвет.
+    const arrays = meshData(state.engine, item.mesh);
+    const flat = new Uint32Array(arrays.positions.length / 3);
+    const hex = String(item.color || '#8fb8d8').replace('#', '');
+    const r = parseInt(hex.slice(0, 2), 16) || 143;
+    const g = parseInt(hex.slice(2, 4), 16) || 184;
+    const b = parseInt(hex.slice(4, 6), 16) || 216;
+    const packed = (((255 << 24) | (b << 16) | (g << 8) | r) >>> 0);
+    flat.fill(packed);
+    const updated = replaceMesh(state.engine, item, arrays, { color: item.color });
+    commit(replaceItem(state.scene, item.id, { ...updated, colors: flat, texture: null }),
+      `Текстура снята с ${item.name}.`);
+    textureStatus(`С ${item.name} текстура снята.`);
+    state.dirty = true;
+    scheduleRender();
+  } catch (err) {
+    textureStatus(`Не вышло: ${err.message}`);
+    fail(err);
+  }
+}
+
+function bindTextureUI() {
+  const list = $('#texture-list');
+  if (list) {
+    list.addEventListener('click', (e) => {
+      const btn = e.target && e.target.closest ? e.target.closest('.texture-tile') : null;
+      if (!btn) return;
+      selectTexture(btn.dataset.texture);
+    });
+  }
+  const apply = $('#btn-texture-apply');
+  if (apply) apply.addEventListener('click', () => applyTextureToSelected({ soften: true }));
+  const facet = $('#btn-texture-facet');
+  if (facet) facet.addEventListener('click', () => applyTextureToSelected({ soften: false }));
+  const clear = $('#btn-texture-clear');
+  if (clear) clear.addEventListener('click', clearTexture);
+  for (const id of ['#texture-seed', '#texture-size']) {
+    const el = $(id);
+    if (el) el.addEventListener('change', () => { state.texture = null; });
+  }
+  renderTextures();
+}
+
+/* ---------- стык моделей: зазор и прилипание ---------- */
+
+/* Зазор показываем числом, а не «на глаз». Считается по мировым габаритам:
+   масштаб и поворот учтены, иначе щель и появлялась. */
+function updateGapBadge() {
+  const badge = $('#stat-gap');
+  const status = $('#gap-status');
+  const summary = gapSummary(state.scene, 0.02);
+  if (badge) {
+    if (summary.min == null) {
+      badge.innerHTML = 'зазор: <strong>одна модель</strong>';
+      badge.classList.remove('warn');
+    } else if (summary.min <= 0.02) {
+      badge.innerHTML = 'зазор: <strong>вплотную</strong>';
+      badge.classList.remove('warn');
+    } else {
+      badge.innerHTML = `зазор: <strong>${summary.min.toFixed(2)}</strong> м`;
+      badge.classList.toggle('warn', summary.min > 0.25);
+    }
+    badge.title = `Вплотную: ${summary.tight} · с щелью: ${summary.loose} · всего: ${summary.total}`;
+  }
+  if (status) {
+    if (summary.min == null) status.textContent = 'Между моделями: нужна вторая модель.';
+    else if (summary.min <= 0.02) status.textContent = 'Между моделями: вплотную, щели нет.';
+    else if (summary.min <= 0.25) status.textContent = `Между моделями: щель ${summary.min.toFixed(2)} м — можно закрыть кнопкой «Убрать щели».`;
+    else status.textContent = `Между моделями: ${summary.min.toFixed(2)} м. Это расстояние, а не ошибка.`;
+  }
+}
+
+/* Сосед для прилипания: либо выделенная модель и её ближайшая соседка,
+   либо две последние модели сцены. */
+function snapPair() {
+  if (state.scene.length < 2) return null;
+  const gaps = sceneGaps(state.scene);
+  const selected = gaps.find((g) => g.item.id === state.selected);
+  if (selected && selected.nearest) return { ref: selected.item, moving: selected.nearest.other };
+  const last = state.scene[state.scene.length - 1];
+  const prev = state.scene[state.scene.length - 2];
+  return { ref: prev, moving: last };
+}
+
+function doSnap(axis) {
+  const pair = snapPair();
+  if (!pair) { say('Нужны две модели, чтобы их состыковать.', 'warn'); return; }
+  try {
+    const res = snapTogether(state.engine, pair.ref, pair.moving, axis);
+    let scene = replaceItem(state.scene, pair.ref.id, res.a);
+    scene = replaceItem(scene, pair.moving.id, res.b);
+    const gap = gapBetween(res.a, res.b, axis);
+    commit(scene, `Состыковано по ${axis.toUpperCase()}: зазор ${gap.toFixed(3)} м.`);
+    noteGap(`Зазор после стыка: ${gap.toFixed(3)} м.`);
+    state.dirty = true;
+    scheduleRender();
+  } catch (err) {
+    noteGap(`Не вышло: ${err.message}`);
+    fail(err);
+  }
+}
+
+function doCloseGaps() {
+  if (state.scene.length < 2) { say('Нужны две модели, чтобы убирать щели.', 'warn'); return; }
+  try {
+    const tolEl = $('#gap-tolerance');
+    const tolerance = Math.max(0, Math.min(2, Number(tolEl && tolEl.value) || 0.25));
+    // По каждой оси отдельно: щель может быть и вбок, и в глубину.
+    let scene = state.scene;
+    for (const axis of ['x', 'y']) {
+      const closed = closeGaps(state.engine, scene, { axis, tolerance });
+      scene = closed;
+    }
+    let closedCount = 0;
+    for (let i = 1; i < scene.length; i++) {
+      if (Math.abs(scene[i].position[0] - state.scene[i].position[0]) > 1e-6 ||
+          Math.abs(scene[i].position[2] - state.scene[i].position[2]) > 1e-6) closedCount++;
+    }
+    commit(scene, closedCount
+      ? `Закрыто щелей: ${closedCount} (допуск ${tolerance} м).`
+      : `Щелей в пределах ${tolerance} м нет — ничего не тронуто.`);
+    noteGap(closedCount ? `Моделей подвинуто: ${closedCount}.` : 'Все щели больше допуска — оставлены как есть.');
+    state.dirty = true;
+    scheduleRender();
+  } catch (err) {
+    noteGap(`Не вышло: ${err.message}`);
+    fail(err);
+  }
+}
+
+function noteGap(text) {
+  const el = $('#gap-status');
+  if (el) el.textContent = text;
+  updateGapBadge();
+}
+
+function bindGapUI() {
+  const sx = $('#btn-snap-x');
+  if (sx) sx.addEventListener('click', () => doSnap('x'));
+  const sy = $('#btn-snap-y');
+  if (sy) sy.addEventListener('click', () => doSnap('y'));
+  const close = $('#btn-close-gaps');
+  if (close) close.addEventListener('click', doCloseGaps);
+}
+
 function bindEditUI() {
   const on = $('#btn-edit-on');
   if (on) on.addEventListener('click', () => {
@@ -1202,6 +1446,8 @@ function boot() {
   buildShapeButtons();
   buildSwatches();
   bindButtons();
+  bindTextureUI();
+  bindGapUI();
   bindEditUI();
   bindPointer();
   bindKeys();

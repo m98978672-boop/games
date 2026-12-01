@@ -560,9 +560,21 @@ function finalizeGeometry(posArr, idxArr, uvArr = null, colorHex = '#88b4d8', op
     normals = newNormals;
     uvs = box.uvs;
   } else {
-    uvs = computeProjectedUVs(outPos, outIdx, normals, {
+    const projected = computeProjectedUVs(outPos, outIdx, normals, {
       uTile: opts.uTile ?? 1, vTile: opts.vTile ?? 1, mode: opts.uvMode || 'box',
     });
+    if (projected && !ArrayBuffer.isView(projected) && !Array.isArray(projected)) {
+      // Блочная развёртка возвращает новые буферы: на стыке плоскостей
+      // вершина дублируется, поэтому позиции, индексы и нормали тоже новые.
+      // Раньше этот объект молча превращался в пустые UV, и текстура
+      // схлопывалась в одну точку.
+      outPos = projected.positions;
+      outIdx = projected.indices;
+      normals = projected.normals;
+      uvs = projected.uvs;
+    } else {
+      uvs = projected;
+    }
   }
   const col = colorToU32(colorHex);
   const colors = new Uint32Array(outPos.length / 3);

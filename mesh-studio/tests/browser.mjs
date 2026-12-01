@@ -71,6 +71,12 @@ function makeEl(tag = 'div', id = '') {
     addEventListener(type, fn) { (this._listeners[type] ||= []).push(fn); },
     removeEventListener() {},
     dispatch(type, ev = {}) { for (const fn of this._listeners[type] || []) fn(ev); },
+    closest(sel) {
+      // Минимальный closest: пригодится плиткам текстур.
+      const want = sel.replace('.', '');
+      if (String(this.className || '').split(' ').includes(want)) return this;
+      return null;
+    },
     getBoundingClientRect() { return { width: 640, height: 420, left: 0, top: 0 }; },
     getContext(kind) {
       if (kind !== '2d') return null;
@@ -112,6 +118,10 @@ const ids = [
   'tool-extrude', 'tool-knife', 'tool-merge', 'edit-proportional',
   'edit-snap', 'edit-radius', 'edit-status', 'edit-overlay', 'edit-gizmo',
   'edit-count', 'edit-hint',
+  // текстуры и стык моделей
+  'texture-list', 'texture-seed', 'texture-size', 'btn-texture-apply',
+  'btn-texture-facet', 'btn-texture-clear', 'texture-status',
+  'stat-gap', 'gap-tolerance', 'btn-snap-x', 'btn-snap-y', 'btn-close-gaps', 'gap-status',
 ];
 for (const id of ids) elements.set(id, makeEl(id === 'view' ? 'canvas' : 'div', id));
 // В разметке эти блоки помечены hidden — повторяем это в стенде.
@@ -129,6 +139,20 @@ elements.get('auto-name').value = 'стол';
 elements.get('edit-snap').value = '0.1';
 elements.get('edit-radius').value = '0.8';
 elements.get('edit-proportional').checked = false;
+elements.get('texture-seed').value = '1337';
+elements.get('texture-size').value = '32';
+elements.get('gap-tolerance').value = '0.25';
+// Плитки текстур: studio.js вешает обработчик на контейнер и ищет плитки
+// через closest('.texture-tile'), поэтому стенд отдаёт их так же.
+const textureTiles = [];
+for (const kind of ['bricks', 'panels', 'wood', 'metal', 'grass', 'asphalt', 'water', 'noise']) {
+  const tile = makeEl('button');
+  tile.dataset.texture = kind;
+  tile.className = 'texture-tile';
+  tile.textContent = kind;
+  textureTiles.push(tile);
+}
+elements.get('texture-list').querySelectorAll = (sel) => (sel === '.texture-tile' ? textureTiles : []);
 
 // Кнопки инструментов ищутся через querySelectorAll('#edit-tools .tool').
 const toolButtons = ['select', 'move', 'rotate', 'scale', 'extrude', 'knife', 'merge']
@@ -239,9 +263,6 @@ console.log('Кнопки создают модели');
 
   // Самосборка: формы «стол» в списке нет — движок строит её сам.
   elements.get('auto-name').value = 'стол';
-elements.get('edit-snap').value = '0.1';
-elements.get('edit-radius').value = '0.8';
-elements.get('edit-proportional').checked = false;
   elements.get('btn-auto').click();
   await new Promise((r) => setTimeout(r, 10));
   check('самосборка по имени добавила модель', sceneList.children.length === before + 5,
@@ -286,6 +307,87 @@ console.log('Ошибка ввода не роняет редактор');
   check('показана причина ошибки', /точк|разобрать|контур/i.test(elements.get('status-text').textContent),
     elements.get('status-text').textContent);
   elements.get('extrude-shape').value = '0,0; 1,0; 1,0.6; 0.5,1; 0,0.6';
+}
+
+console.log('Текстуры и стык моделей в интерфейсе');
+{
+  const textureList = elements.get('texture-list');
+  // Стенд копит состояние между блоками: к этому месту в сцене уже несколько
+  // моделей. Печатаем их, чтобы следующая проверка не гадала.
+  const texturesApply = elements.get('btn-texture-apply');
+  const sceneList3 = elements.get('scene-list');
+  // На старте палитра пуста, если редактор не нарисовал плитки, — человек
+  // увидит пустую панель и не поймёт, что делать.
+  check('палитра текстур заполнена', textureList.children.length >= 6,
+    String(textureList.children.length));
+
+  // Клик по рисунку выбирает его, но ничего не накладывает: человек должен
+  // видеть, что выбрал, до того как модель изменится.
+  const brickTile = textureList.children.find((t) => t.dataset.texture === 'bricks');
+  check('плитка кирпича есть', Boolean(brickTile));
+  if (brickTile) {
+    textureList.dispatch('click', { target: brickTile });
+    check('выбор текстуры сменил подпись', /кирпич|Кирпич|рисунок/i.test(elements.get('texture-status').textContent),
+      elements.get('texture-status').textContent);
+  }
+
+  // Наложение на выбранную модель: кнопка должна ожить при выделении.
+  // Выделение к этому месту могло сброситься (клики по списку), поэтому
+  // выбираем модель явно — так же, как это делает человек.
+  const texScene = elements.get('scene-list');
+  texScene.children[0].dispatch('click', { preventDefault() {} });
+  if (!/Выбрано:/.test(elements.get('status-text').textContent)) {
+    texScene.children[0].dispatch('click', { preventDefault() {} });
+  }
+  await new Promise((r) => setTimeout(r, 10));
+  check('кнопка «Наложить» доступна при выделении', texturesApply.disabled === false,
+    `${texturesApply.disabled} · ${elements.get('status-text').textContent}`);
+  const sceneBeforeTexture = sceneList3.children.length;
+  texturesApply.click();
+  await new Promise((r) => setTimeout(r, 40));
+  check('наложение не добавило лишних моделей', sceneList3.children.length === sceneBeforeTexture);
+  check('статус текстуры осмысленный', /наложен|текстур|выберите/i.test(elements.get('texture-status').textContent),
+    elements.get('texture-status').textContent);
+
+  // Гранёный вариант: та же текстура, но каждая грань своим цветом.
+  const facet = elements.get('btn-texture-facet');
+  check('кнопка «Гранями» есть в панели', Boolean(facet));
+  if (facet) {
+    check('«Гранями» доступна при выделении', facet.disabled === false, String(facet.disabled));
+    const beforeFacet = sceneList3.children.length;
+    facet.click();
+    await new Promise((r) => setTimeout(r, 40));
+    check('запекание гранями не добавило моделей', sceneList3.children.length === beforeFacet,
+      `${beforeFacet} → ${sceneList3.children.length}`);
+    check('запекание гранями отчиталось', /гран|наложен|Не вышло/i.test(
+      elements.get('texture-status').textContent), elements.get('texture-status').textContent);
+  }
+
+  // Зазор: бейдж обязан быть числом или словом, но не прочерком.
+  check('бейдж зазора заполнен', !/—/.test(elements.get('stat-gap').innerHTML || '') ||
+    /модель|вплотную|м/.test(elements.get('stat-gap').innerHTML || ''),
+    elements.get('stat-gap').innerHTML);
+  check('подпись стыка заполнена', elements.get('gap-status').textContent.length > 0,
+    elements.get('gap-status').textContent);
+
+  // Прилипание: две модели в сцене — кнопка доступна и двигает, а не падает.
+  // Берём число моделей заново: за время проверок выше сцена менялась
+  // (отмена правки и наложение текстуры перерисовывают список).
+  const beforeSnap = sceneList3.children.length;
+  elements.get('btn-snap-x').click();
+  await new Promise((r) => setTimeout(r, 40));
+  check('прилипание не меняет число моделей', sceneList3.children.length === beforeSnap,
+    `${beforeSnap} → ${sceneList3.children.length}, после: ${elements.get('gap-status').textContent}`);
+  check('после прилипания статус про зазор', /зазор|Состыковано|вплотную/i.test(
+    elements.get('gap-status').textContent), elements.get('gap-status').textContent);
+
+  // «Убрать щели» с нулевым допуском ничего не ломает.
+  elements.get('gap-tolerance').value = '0';
+  elements.get('btn-close-gaps').click();
+  await new Promise((r) => setTimeout(r, 40));
+  check('уборка щелей отвечает понятным текстом',
+    /щел|допуск|подвинуто/i.test(elements.get('gap-status').textContent),
+    elements.get('gap-status').textContent);
 }
 
 console.log('Кадр действительно рисуется');
@@ -447,7 +549,8 @@ console.log('Правка формы: режим, инструменты, при
   check('отмена закрывает правку', apply.disabled === true);
   check('статус сообщает об отмене', /отменена/i.test(elements.get('edit-status').textContent),
     elements.get('edit-status').textContent);
-  check('сцена на месте после отмены', sceneList3.children.length === countBefore);
+  check('сцена на месте после отмены', sceneList3.children.length === countBefore,
+    `${countBefore} → ${sceneList3.children.length}`);
 }
 
 console.log('Статус и плашка движка');

@@ -118,6 +118,12 @@ jobs:
           # потому что весь слой правки — это числа, а не DOM.
           node mesh-studio/tests/edit.mjs
           node mesh-studio/tests/engine.mjs
+          # Стык моделей: две детали вплотную обязаны соприкасаться, а не
+          # оставлять щель. Проверяется числом (габарит с учётом масштаба и
+          # поворота) и кадром (между силуэтами не просвечивает фон).
+          node mesh-studio/tests/gap.mjs
+          # Текстуры: развёртка, выборка, наложение на модель, цвет в кадре.
+          node mesh-studio/tests/texture.mjs
           node mesh-studio/tests/browser.mjs
       - name: Test bridges between RatCore and other engines (route-engine, «Переплёт»)
         run: |
