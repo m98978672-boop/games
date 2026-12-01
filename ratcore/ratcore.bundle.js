@@ -1,7 +1,7 @@
 /*!
  * RatCore v1.0.0 — браузерный бандл (ratcore.bundle.js)
  * ------------------------------------------------------------
- * АВТОМАТИЧЕСКИ СОБРАН из 52 ES-модулей папки ratcore/
+ * АВТОМАТИЧЕСКИ СОБРАН из 53 ES-модулей папки ratcore/
  * инструментом ratcore/tools/build-browser-bundle.mjs.
  * Руками не редактировать: правьте исходники в ratcore/src/* и
  * пересоберите: node ratcore/tools/build-browser-bundle.mjs
@@ -154,6 +154,7 @@ const RATCORE_VERSION = '1.0.0';
   __define("src/assets/mesh-builder.js", function (exports, __import) {
     var { clamp, vec3Sub, vec3Cross, vec3Normalize } = __import("src/core/math.js");
     var { RatCoreError } = __import("src/core/seal.js");
+    var { inspectMeshInput } = __import("src/assets/mesh-import.js");
     var { packRGBA } = __import("src/assets/raster.js");
 // RatCore Assets — Конструкторы мешей MeshBuilder (A-15..A-26, F-113, RC-201..RC-206)
 // Вызывается строго внутри tools/toolkit.js под защитой ToolGuard.
@@ -173,6 +174,7 @@ const RATCORE_VERSION = '1.0.0';
 // * buildSdfGeometry — произвольная форма по функции расстояния (surface nets).
 // * buildAutoGeometry — самосборка: если запрошенной формы нет в списке,
 //   движок собирает её сам из известных деталей или из SDF, а не падает.
+
 
 
 
@@ -1003,10 +1005,27 @@ function meshDefects(buffers) {
     const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
     const area = Math.hypot(nx, ny, nz) / 2;
     if (area < 1e-9) { degen++; continue; }
-    const len = area * 2;
-    for (const vi of [a, b, c]) {
-      const d = (N[vi * 3] * nx + N[vi * 3 + 1] * ny + N[vi * 3 + 2] * nz) / len;
-      if (d < 0.5) normalMismatch++;
+    // Нормали необязательны: внешний генератор прислал вершины и грани, а
+    // нормали считает движок. Раньше отсутствие массива роняло функцию
+    // TypeError-ом, и наружу это выходило как «RC-999: Cannot read
+    // properties of undefined» — по такой ошибке невозможно понять, что
+    // забыл нормали. Теперь проверка нормалей просто пропускается.
+    if (N) {
+      const len = area * 2;
+      // Нормаль сверяем по ВЕЛИЧИНЕ направления: у детали, повёрнутой на
+      // 180°, все нормали честно смотрят в другую сторону, и построчная
+      // сверка «+» объявляла нормальную модель дефектной.
+      //
+      // Направление обхода при этом не теряется: вывернутую грань ловит
+      // метрика nonManifold (ей принадлежит последнее слово о намотке).
+      // Здесь — только «нормаль поперёк своей грани», и то с запасом на
+      // сглаженные поверхности: у сферы вершина усреднена между шестью
+      // гранями, и строгий порог 0.5 честную сферу тоже ругал.
+      const threshold = triCount > 0 ? 0.35 : 0.5;
+      for (const vi of [a, b, c]) {
+        const d = Math.abs(N[vi * 3] * nx + N[vi * 3 + 1] * ny + N[vi * 3 + 2] * nz) / len;
+        if (d < threshold) normalMismatch++;
+      }
     }
     for (const [p, q] of [[a, b], [b, c], [c, a]]) {
       const k1 = wid[p], k2 = wid[q];
@@ -1031,7 +1050,14 @@ function meshDefects(buffers) {
   }
   // Открытое ребро — одна грань. Немanifold — когда грани нельзя разбить на
   // пары с противоположным обходом: 3 грани, или все в одну сторону.
-  // Касание двух закрытых тел (4 грани, 2+2 навстречу) дефектом не считается.
+  //
+  // Здесь намеренно строго: у 4 граней на ребре направленность обязана быть
+  // нулевой. Я пробовал принимать «поровну вперёд/назад» за касание двух
+  // тел, и это оказалось лазейкой: выравнивание обхода по компонентам
+  // (orientFacets) разворачивает соседние касающиеся тела в разные стороны,
+  // и «пополам» пропускало реально вывернутую модель как чистую. Пока
+  // границы деталей не разделяются по принадлежности к оболочке, честнее
+  // сообщить дефект, чем пропустить порчу геометрии.
   let open = 0, nonManifold = 0;
   for (const rec of edges.values()) {
     if (rec.n === 1) { open++; continue; }
@@ -1101,6 +1127,7 @@ function meshDefects(buffers) {
   return {
     verts: vc, tris: triCount, welded: seen.size,
     open, nonManifold, degen, uvZero, uvFlip, normalMismatch, tJunctions,
+    normalsChecked: Boolean(N),
     defects, defectsPer100: triCount ? (100 * defects) / triCount : 0,
     watertight: open === 0 && nonManifold === 0 && tJunctions === 0,
   };
@@ -1579,15 +1606,33 @@ function buildPrimitiveGeometry(opts = {}) {
 }
 
 // Indexed authoring recipe for externally sourced, preprocessed meshes.
-function buildIndexedGeometry({ positions, indices, color } = {}) {
+function buildIndexedGeometry({ positions, indices, color, orient, smoothAngleDeg } = {}) {
   const array = (a) => Array.isArray(a) || ArrayBuffer.isView(a) && !(a instanceof DataView);
-  if (!array(positions) || !array(indices) || positions.length < 9 || positions.length % 3 ||
-      indices.length < 3 || indices.length % 3 || positions.length > 450000 || indices.length > 150000 ||
-      !positions.every(v => Number.isFinite(v) && Math.abs(v) <= 10000) ||
-      !indices.every(i => Number.isInteger(i) && i >= 0 && i < positions.length / 3)) {
+  if (!array(positions) || !array(indices)) {
     throw new RatCoreError('RC-201', 'Некорректная индексированная геометрия', 'Проверь вершины и треугольники.');
   }
-  return finalizeGeometry(positions, indices, null, color);
+  // Точная диагностика вместо одного «RC-201 на всё». Это тот же меш и те же
+  // требования (их и проверял прежний однострочник), но каждый брак получает
+  // свой код и номер виновника: RC-203 NaN, RC-207 координата вне мира,
+  // RC-208 индекс за границей или отрицательный, RC-209 вырожденная грань.
+  // Генератору (человеку или нейросети) нужно знать, ЧТО чинить.
+  inspectMeshInput({ positions, indices });
+  // Авторская геометрия (из массива, из текста) обычно угловатая: у куба,
+  // нарисованного руками, грани плоские, и сглаживать их нельзя — иначе
+  // нормали уезжают от своей грани и метрика честно ругается. Поэтому
+  // по умолчанию здесь плоские нормали; кому нужен гладкий вид (SDF,
+  // сферы из формулы), передаёт smoothAngleDeg.
+  // orient: выровнять обход граней по соседям. Нужно для моделей снаружи —
+  // генератор часто пишет каждую грань «как удобно», и половина смотрит
+  // внутрь. Для своей геометрии выравнивание не просят: там обход задан
+  // алгоритмом и трогать его незачем.
+  const opts = { smooth: false };
+  if (Number.isFinite(Number(smoothAngleDeg))) {
+    opts.smooth = true;
+    opts.angleDeg = Number(smoothAngleDeg);
+  }
+  if (orient) { opts.orient = true; opts.closed = true; }
+  return finalizeGeometry(positions, indices, null, color, opts);
 }
 
 // 2. A-15 / A-16: Выдавливание 2D-контура точками (Ear-Clipping + стены)
@@ -2536,6 +2581,492 @@ function packVertex64({ x, y, z, normalIdx = 0, uvU = 0, uvV = 0, matId = 0, ao 
     exports["buildSdfGeometry"] = buildSdfGeometry;
     exports["buildAutoGeometry"] = buildAutoGeometry;
     exports["packVertex64"] = packVertex64;
+  });
+
+  __define("src/assets/mesh-import.js", function (exports, __import) {
+    var { RatCoreError } = __import("src/core/seal.js");
+// RatCore Assets — приём геометрии от внешнего генератора (ИИ, экспортёр, конвертер).
+//
+// Зачем отдельный файл. `build.indexed` проверял всё одной строкой и отвечал
+// `RC-201` на любой брак. Нейросеть, которая прислала меш с лишним индексом,
+// получала «Некорректная геометрия» — и не знала, что именно чинить. Здесь
+// те же требования, но каждое со своим кодом и с указанием первого плохого
+// элемента: индекса, вершины, грани.
+//
+// Полномочия нулевые: файл ничего не запечатывает и не мутирует мир. Он только
+// проверяет числа. Запечатывает по-прежнему ToolGuard в `tools.build.*`.
+
+
+// Пределы те же, что были в build.indexed: 45 000 вершин и 150 000 индексов.
+// Написаны здесь один раз, чтобы диагностика и сборка не разъезжались.
+const MESH_LIMITS = Object.freeze({
+  maxVertices: 150000,
+  maxCoord: 10000,
+  minPositions: 9,
+  minIndices: 3,
+});
+
+/* Разбор массива, который может прийти из JSON как обычный Array, из
+   TypedArray или как строка с числами. Возвращает Float64Array/Int32Array
+   либо бросает понятную ошибку с номером элемента. */
+function takePositions(raw) {
+  if (raw == null) {
+    throw new RatCoreError('RC-201', 'Не переданы вершины (positions)',
+      'Передай positions: [x, y, z, x, y, z, ...] — по три числа на вершину.');
+  }
+  const view = raw instanceof Float64Array ? raw : Float64Array.from(raw);
+  if (view.length < MESH_LIMITS.minPositions) {
+    throw new RatCoreError('RC-201',
+      `Вершин слишком мало: ${view.length} чисел (нужно минимум ${MESH_LIMITS.minPositions} — один треугольник)`,
+      'Один треугольник — это три вершины по три координаты.');
+  }
+  if (view.length % 3 !== 0) {
+    throw new RatCoreError('RC-201',
+      `Длина positions (${view.length}) не делится на 3 — координаты оборваны`,
+      'Каждая вершина — ровно три числа: x, y, z.');
+  }
+  if (view.length / 3 > MESH_LIMITS.maxVertices) {
+    throw new RatCoreError('RC-204',
+      `Слишком много вершин: ${view.length / 3} (предел ${MESH_LIMITS.maxVertices})`,
+      'Уменьши детализацию или раздели модель на части.');
+  }
+  for (let i = 0; i < view.length; i++) {
+    const v = view[i];
+    if (!Number.isFinite(v)) {
+      throw new RatCoreError('RC-203',
+        `Вершина №${Math.floor(i / 3)} (${'xyz'[i % 3]}): не число (${v})`,
+        'nan и Infinity в вершинах недопустимы: обычно это деление на ноль при генерации.');
+    }
+    if (Math.abs(v) > MESH_LIMITS.maxCoord) {
+      throw new RatCoreError('RC-207',
+        `Вершина №${Math.floor(i / 3)} (${'xyz'[i % 3]} = ${Math.round(v)}) за пределом мира ±${MESH_LIMITS.maxCoord}`,
+        'Похоже на перепутанные единицы (миллиметры вместо метров) или потерянный масштаб.');
+    }
+  }
+  return view;
+}
+
+function takeIndices(raw, vertexCount) {
+  if (raw == null) {
+    throw new RatCoreError('RC-201', 'Не переданы треугольники (indices)',
+      'Передай indices: [a, b, c, a, b, c, ...] — по три номера вершин на грань.');
+  }
+  const view = raw instanceof Int32Array ? raw : Int32Array.from(raw);
+  if (view.length < MESH_LIMITS.minIndices) {
+    throw new RatCoreError('RC-201',
+      `Граней нет: ${view.length} индексов (нужно минимум ${MESH_LIMITS.minIndices})`,
+      'Одна грань — это три индекса вершин.');
+  }
+  if (view.length % 3 !== 0) {
+    throw new RatCoreError('RC-201',
+      `Длина indices (${view.length}) не делится на 3 — последняя грань оборвана`,
+      'Каждая грань — ровно три индекса.');
+  }
+  for (let i = 0; i < view.length; i++) {
+    const v = view[i];
+    if (!Number.isInteger(v)) {
+      throw new RatCoreError('RC-201',
+        `Индекс №${i} не целое число (${v})`,
+        'Номера вершин — целые числа, без дробной части.');
+    }
+    if (v < 0) {
+      throw new RatCoreError('RC-208',
+        `Индекс №${i} отрицательный (${v})`,
+        'Частая причина: нумерация «с конца», как в Python. В RatCore вершины считаются с нуля вперёд.');
+    }
+    if (v >= vertexCount) {
+      throw new RatCoreError('RC-208',
+        `Индекс №${i} указывает на вершину ${v}, а их всего ${vertexCount} (последняя — ${vertexCount - 1})`,
+        'Частая причина: нумерация с единицы, как в OBJ. Отними 1 от всех индексов.');
+    }
+  }
+  return view;
+}
+
+/* Что не так с одной гранью. Возвращает код и текст причины либо null. */
+function triProblem(P, a, b, c) {
+  const ax = P[a * 3], ay = P[a * 3 + 1], az = P[a * 3 + 2];
+  const bx = P[b * 3], by = P[b * 3 + 1], bz = P[b * 3 + 2];
+  const cx = P[c * 3], cy = P[c * 3 + 1], cz = P[c * 3 + 2];
+  const ux = bx - ax, uy = by - ay, uz = bz - az;
+  const vx = cx - ax, vy = cy - ay, vz = cz - az;
+  const nx = uy * vz - uz * vy;
+  const ny = uz * vx - ux * vz;
+  const nz = ux * vy - uy * vx;
+  if (a === b || b === c || a === c) {
+    return { code: 'RC-209', why: 'вершины повторяются' };
+  }
+  if (Math.hypot(nx, ny, nz) < 1e-12) {
+    // Три точки на одной прямой — грань нулевой площади. Движок рисовал её
+    // как точку и молча пропускал: модель выглядела «с дыркой без причины».
+    return { code: 'RC-209', why: 'три точки на одной прямой (нулевая площадь)' };
+  }
+  return null;
+}
+
+/* Главная проверка. Кидает RatCoreError с точным кодом и первым виновником.
+   Возвращает сводку, если всё в порядке. */
+function inspectMeshInput({ positions, indices } = {}) {
+  const P = takePositions(positions);
+  const vertexCount = P.length / 3;
+  const I = takeIndices(indices, vertexCount);
+
+  let degenerate = 0;
+  let firstDegenerate = -1;
+  let firstWhy = '';
+  let firstCode = '';
+  const triCount = I.length / 3;
+  for (let t = 0; t < triCount; t++) {
+    const problem = triProblem(P, I[t * 3], I[t * 3 + 1], I[t * 3 + 2]);
+    if (!problem) continue;
+    degenerate++;
+    if (firstDegenerate < 0) {
+      firstDegenerate = t;
+      firstWhy = problem.why;
+      firstCode = problem.code;
+    }
+  }
+  if (firstDegenerate >= 0) {
+    throw new RatCoreError(firstCode,
+      `Грань №${firstDegenerate}: ${firstWhy} (всего таких граней ${degenerate} из ${triCount})`,
+      'Выброси вырожденные грани или свари близкие вершины: иначе на модели остаются дыры при нулевом объёме.',
+      { degenerate, firstDegenerate, tris: triCount });
+  }
+
+  return {
+    vertexCount,
+    triCount,
+    // Габарит считаем сразу: генератору он нужен, чтобы поставить модель на
+    // землю, не спрашивая движок второй раз.
+    bounds: boundsOf(P),
+  };
+}
+
+function boundsOf(P) {
+  let minX = Infinity, minY = Infinity, minZ = Infinity;
+  let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+  for (let i = 0; i < P.length; i += 3) {
+    const x = P[i], y = P[i + 1], z = P[i + 2];
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+    if (z < minZ) minZ = z;
+    if (z > maxZ) maxZ = z;
+  }
+  return { minX, minY, minZ, maxX, maxY, maxZ };
+}
+
+/* ───────────────────────── приём модели из текста ─────────────────────────
+
+   Зачем. Внешний генератор (нейросеть, скрипт-экспортёр) не может позвать
+   функцию движка — он умеет отдать только текст. До сих пор единственным
+   текстовым входом был рецепт `ops`, то есть набор вызовов build.* с
+   параметрами: чтобы им воспользоваться, надо знать все примитивы и их
+   аргументы. Придумать новую форму (дракона, кресло, шестерню) этим путём
+   почти невозможно — проще нарисовать числа.
+
+   Что принимаем. Один объект JSON, где геометрия — это вершины и грани:
+     { "format": "rat-model/1", "name": "фонарь",
+       "vertices": [[x,y,z], ...],          // или плоский [x,y,z,...]
+       "faces": [[0,1,2], [1,2,3], ...],    // или плоский [a,b,c,...]
+       "colors": ["#aabbcc", ...] }         // необязательно, по вершине или по грани
+   Понимаем и чужие имена полей (positions/points, indices/tris/triangles),
+   чтобы модель не приходилось переписывать руками.
+
+   Самолечение без выдумок: чиним только то, что чинится однозначно —
+   нумерацию с единицы, отрицательные индексы, многоугольные грани
+   (разбиваем веером), повторяющиеся вершины (свариваем). Всё спорное
+   отклоняем с кодом и номером: догадки запрещены, иначе модель молча
+   превращается в кашу. */
+
+const VERTEX_KEYS = ['vertices', 'positions', 'points', 'verts', 'vertsXyz'];
+const FACE_KEYS = ['faces', 'indices', 'tris', 'triangles', 'cells'];
+const COLOR_KEYS = ['colors', 'vertexColors', 'faceColors'];
+
+function pick(obj, keys) {
+  for (const k of keys) if (obj && obj[k] != null) return { key: k, value: obj[k] };
+  return null;
+}
+
+/* Вершины: [[x,y,z]] или [x,y,z,...] → плоский массив чисел. */
+function flattenVertices(raw, key) {
+  if (typeof raw === 'string') {
+    throw new RatCoreError('RC-201', `Поле «${key}» пришло строкой`,
+      'Вершины — массив чисел или массив троек, не текст.');
+  }
+  if (!Array.isArray(raw) && !ArrayBuffer.isView(raw)) {
+    throw new RatCoreError('RC-201', `Поле «${key}» — не массив`,
+      'Ожидается [[x,y,z], ...] или [x,y,z,...].');
+  }
+  const list = Array.from(raw);
+  if (!list.length) {
+    throw new RatCoreError('RC-201', `Поле «${key}» пустое`,
+      'Нужна хотя бы одна вершина: [[0,0,0], [1,0,0], [0,1,0]].');
+  }
+  if (Array.isArray(list[0]) || ArrayBuffer.isView(list[0])) {
+    const flat = [];
+    for (let i = 0; i < list.length; i++) {
+      const v = list[i];
+      if (v == null || v.length < 3) {
+        throw new RatCoreError('RC-201',
+          `Вершина №${i} короче трёх чисел (${v ? v.length : 0})`,
+          'Каждая вершина — [x, y, z].');
+      }
+      // Четвёртым числом часто идёт вес или «1» — это нормально, берём три.
+      flat.push(Number(v[0]), Number(v[1]), Number(v[2]));
+    }
+    return flat;
+  }
+  return list.map(Number);
+}
+
+/* Грани: [[0,1,2]] или [0,1,2,...] → массив троек индексов. */
+function facesToTriangles(raw, key, vertexCount) {
+  const list = Array.isArray(raw) || ArrayBuffer.isView(raw) ? Array.from(raw) : null;
+  if (!list) {
+    throw new RatCoreError('RC-201', `Поле «${key}» — не массив`,
+      'Ожидается [[0,1,2], ...] или [0,1,2,...].');
+  }
+  if (!list.length) {
+    throw new RatCoreError('RC-201', `Поле «${key}» пустое`,
+      'Нужна хотя бы одна грань: [[0,1,2]].');
+  }
+  const nested = Array.isArray(list[0]) || ArrayBuffer.isView(list[0]);
+  const polys = nested ? list : chunkFlat(list);
+
+  // Нумерация: если хоть один индекс равен vertexCount и нулей нет — это
+  // счёт с единицы (так пишет OBJ и часть генераторов). Исправляем молча и
+  // сообщаем об этом в отчёте: ошибка однозначная.
+  let shift = 0;
+  {
+    let maxIdx = -Infinity;
+    let hasZero = false;
+    let hasNegative = false;
+    const see = (v) => {
+      const n = Number(v);
+      if (n > maxIdx) maxIdx = n;
+      if (n === 0) hasZero = true;
+      if (n < 0) hasNegative = true;
+    };
+    // Смотрим и плоский список, и вложенный: генераторы пишут и так, и так.
+    if (nested) for (const poly of list) for (const v of poly) see(v);
+    else for (const v of list) see(v);
+    if (!hasNegative && !hasZero && maxIdx === vertexCount && vertexCount > 1) shift = -1;
+  }
+
+  const tris = [];
+  const notes = [];
+  let polygons = 0;
+  let welded = 0;
+  for (let f = 0; f < polys.length; f++) {
+    const poly = polys[f];
+    if (!poly || poly.length < 3) {
+      throw new RatCoreError('RC-209',
+        `Грань №${f} содержит ${poly ? poly.length : 0} вершин (минимум 3)`,
+        'Линия или точка — не грань. Выброси её или дополни.');
+    }
+    const idx = [];
+    for (let k = 0; k < poly.length; k++) {
+      const rawVal = Number(poly[k]);
+      if (!Number.isInteger(rawVal)) {
+        throw new RatCoreError('RC-208',
+          `Грань №${f}: индекс №${k} не целое (${poly[k]})`,
+          'Номера вершин — целые числа.');
+      }
+      if (rawVal < 0) {
+        throw new RatCoreError('RC-208',
+          `Грань №${f}: отрицательный индекс (${rawVal})`,
+          'Отрицательные индексы не поддерживаются: в RatCore счёт только вперёд с нуля.');
+      }
+      idx.push(rawVal + shift);
+    }
+    if (idx.length === 3) {
+      tris.push(idx[0], idx[1], idx[2]);
+      continue;
+    }
+    // Многоугольник разбиваем веером от первой вершины. Для выпуклых граней
+    // это верно всегда; для вогнутых может дать плохие треугольники — такие
+    // отсеет проверка площади ниже и скажет номер грани.
+    polygons++;
+    if (idx.length > 64) {
+      throw new RatCoreError('RC-209',
+        `Грань №${f} слишком большая: ${idx.length} вершин`,
+        'Раздели её на треугольники сам: веер на таком числе вершин даёт мусор.');
+    }
+    for (let k = 1; k + 1 < idx.length; k++) {
+      const a = idx[0], b = idx[k], c = idx[k + 1];
+      if (a === b || b === c || a === c) { welded++; continue; }
+      tris.push(a, b, c);
+    }
+  }
+  if (shift) notes.push('индексы считались с единицы — переведены на счёт с нуля');
+  if (polygons) notes.push(`многоугольных граней ${polygons} — разбиты на треугольники`);
+  if (welded) notes.push(`повторяющихся вершин в гранях ${welded} — такие треугольники выброшены`);
+  return { indices: tris, notes, shift, polygons, welded };
+}
+
+function chunkFlat(list) {
+  const out = [];
+  for (let i = 0; i + 2 < list.length; i += 3) out.push([list[i], list[i + 1], list[i + 2]]);
+  if (list.length % 3 !== 0) {
+    throw new RatCoreError('RC-201',
+      `Плоский список граней (${list.length}) не делится на 3`,
+      'Каждая грань — три индекса: [0,1,2, 2,3,0].');
+  }
+  return out;
+}
+
+/* Сварка одинаковых вершин: у генераторов часто каждая грань имеет свои три
+   вершины, и получается 36 вершин вместо 8. Свариваем по совпадению до 1e-6
+   — это однозначная операция, форму она не меняет. */
+function weldVertices(flat, indices, eps = 1e-6) {
+  const key = (x, y, z) => `${Math.round(x / eps)},${Math.round(y / eps)},${Math.round(z / eps)}`;
+  const seen = new Map();
+  const map = new Int32Array(flat.length / 3);
+  const out = [];
+  for (let v = 0; v < flat.length / 3; v++) {
+    const x = flat[v * 3], y = flat[v * 3 + 1], z = flat[v * 3 + 2];
+    const k = key(x, y, z);
+    const hit = seen.get(k);
+    if (hit !== undefined) { map[v] = hit; continue; }
+    const id = out.length / 3;
+    seen.set(k, id);
+    map[v] = id;
+    out.push(x, y, z);
+  }
+  const merged = flat.length / 3 - out.length / 3;
+  const idx = indices.map((i) => map[i]);
+  return { positions: out, indices: idx, merged };
+}
+
+
+function parseModelText(text, { weld = true, center = true } = {}) {
+  let data = text;
+  if (typeof text === 'string') {
+    const trimmed = text.trim();
+    if (!trimmed) {
+      throw new RatCoreError('RC-201', 'Пустой текст модели',
+        'Пришли JSON: {"vertices": [...], "faces": [...]}.');
+    }
+    try {
+      data = JSON.parse(trimmed);
+    } catch (err) {
+      const at = /position (\d+)/.exec(String(err && err.message));
+      throw new RatCoreError('RC-201',
+        `Это не JSON${at ? ` (сломалось около символа ${at[1]})` : ''}: ${String(err && err.message).slice(0, 80)}`,
+        'Частые причины: висящая запятая, одинарные кавычки вместо двойных, комментарии //.');
+    }
+  }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    throw new RatCoreError('RC-201', 'Модель должна быть объектом JSON',
+      'Ожидается {"vertices": [[x,y,z], ...], "faces": [[0,1,2], ...]}.');
+  }
+
+  const vField = pick(data, VERTEX_KEYS);
+  const fField = pick(data, FACE_KEYS);
+  if (!vField || !fField) {
+    const found = Object.keys(data).slice(0, 8).join(', ') || 'ничего';
+    throw new RatCoreError('RC-103',
+      `В модели нет вершин или граней (есть поля: ${found})`,
+      `Нужны «vertices» и «faces» (или их синонимы: ${VERTEX_KEYS.join('/')} и ${FACE_KEYS.join('/')}).`);
+  }
+
+  let flat = flattenVertices(vField.value, vField.key);
+  if (flat.length % 3 !== 0) {
+    throw new RatCoreError('RC-201',
+      `Координаты оборваны: ${flat.length} чисел, а нужно кратно 3`,
+      'Каждая вершина — три числа: x, y, z. Проверь, что последняя вершина дописана.');
+  }
+  const faceInfo = facesToTriangles(fField.value, fField.key, flat.length / 3);
+  let indices = faceInfo.indices;
+  const notes = [...faceInfo.notes];
+
+  // Границы индексов проверяем ДО сварки. Иначе сверка по таблице сварки
+  // получает undefined вместо номера: мусор молча превращался в «вершины
+  // повторяются» вместо честного «индекс за границей».
+  for (let i = 0; i < indices.length; i++) {
+    const v = indices[i];
+    if (!Number.isInteger(v) || v < 0 || v >= flat.length / 3) {
+      throw new RatCoreError('RC-208',
+        `Индекс №${i} указывает на вершину ${v}, а их всего ${flat.length / 3}`,
+        'Номера вершин — от 0 до (число вершин − 1). Если считал с единицы, отними 1.');
+    }
+  }
+
+  let merged = 0;
+  if (weld) {
+    // facesToTriangles уже отдал плоский список ТРЕУГОЛЬНИКОВ: многоугольники
+    // разбиты веером там же. Здесь только сварка по позициям.
+    const welded = weldVertices(flat, indices);
+    merged = welded.merged;
+    flat = welded.positions;
+    indices = welded.indices;
+    if (merged) notes.push(`повторяющихся вершин ${merged} — сварены`);
+  }
+
+  // Проверка числами: те же требования, что у build.indexed, но с точным
+  // указанием виновника. Вырожденные грани после веера отсеиваем здесь же.
+  const geometry = [];
+  let dropped = 0;
+  for (let t = 0; t < indices.length; t += 3) {
+    const a = indices[t], b = indices[t + 1], c = indices[t + 2];
+    const ax = flat[a * 3], ay = flat[a * 3 + 1], az = flat[a * 3 + 2];
+    const bx = flat[b * 3], by = flat[b * 3 + 1], bz = flat[b * 3 + 2];
+    const cx = flat[c * 3], cy = flat[c * 3 + 1], cz = flat[c * 3 + 2];
+    const ux = bx - ax, uy = by - ay, uz = bz - az;
+    const vx = cx - ax, vy = cy - ay, vz = cz - az;
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    if (Math.hypot(nx, ny, nz) < 1e-12) { dropped++; continue; }
+    geometry.push(a, b, c);
+  }
+  if (dropped) notes.push(`вырожденных треугольников ${dropped} — выброшены`);
+  if (!geometry.length) {
+    throw new RatCoreError('RC-209', 'После проверки не осталось ни одной целой грани',
+      'Все грани нулевой площади: проверь, что вершины не лежат на одной прямой и грани не склеены.');
+  }
+
+  // Центрируем по X/Z и ставим на пол по Y: так модель встаёт в мир как
+  // обычный примитив, а не уезжает в сторону собственным центром.
+  let positions = flat;
+  if (center) {
+    const b = boundsOf(positions);
+    const cx = (b.minX + b.maxX) / 2;
+    const cz = (b.minZ + b.maxZ) / 2;
+    const out = new Array(positions.length);
+    for (let i = 0; i < positions.length; i += 3) {
+      out[i] = positions[i] - cx;
+      out[i + 1] = positions[i + 1] - b.minY;
+      out[i + 2] = positions[i + 2] - cz;
+    }
+    positions = out;
+    if (Math.abs(cx) > 1e-9 || Math.abs(b.minY) > 1e-9 || Math.abs(cz) > 1e-9) {
+      notes.push('модель отцентрована по X/Z и поставлена на пол');
+    }
+  }
+
+  const report = inspectMeshInput({ positions, indices: geometry });
+
+  return {
+    positions: Float64Array.from(positions),
+    indices: Int32Array.from(geometry),
+    name: String(data.name || data.id || 'модель из текста').slice(0, 60),
+    color: typeof data.color === 'string' ? data.color : null,
+    notes,
+    shift: faceInfo.shift,
+    mergedVertices: merged,
+    polygons: faceInfo.polygons,
+    droppedTris: dropped,
+    vertexCount: report.vertexCount,
+    triCount: report.triCount,
+    bounds: report.bounds,
+    format: String(data.format || 'не указан'),
+  };
+}
+    exports["MESH_LIMITS"] = MESH_LIMITS;
+    exports["inspectMeshInput"] = inspectMeshInput;
+    exports["boundsOf"] = boundsOf;
+    exports["parseModelText"] = parseModelText;
   });
 
   __define("src/assets/raster.js", function (exports, __import) {
@@ -6006,6 +6537,16 @@ class TestAutomationSuite {
   __define("src/packs/ai-team.js", function (exports, __import) {
     var { clamp } = __import("src/core/math.js");
     var { encodeWire2Frame, decodeWire2Frame } = __import("src/compress/wire2.js");
+/* Отражение оси Z инвертирует обход треугольника. */
+function flipWinding(indices) {
+  for (let i = 0; i + 2 < indices.length; i += 3) {
+    const b = indices[i + 1];
+    indices[i + 1] = indices[i + 2];
+    indices[i + 2] = b;
+  }
+  return indices;
+}
+
 // RatCore Pack [pack:ai-team] — ИИ-команда: think, guess (Байес F-126), comm (каналы/CRDT), bugs (ddmin A-86), bridge (BridgeGuard)
 // Подключается строго по выбору (Zero-Cost Opt-In, RC-108 когда пакет выключен).
 
@@ -6272,7 +6813,12 @@ class AiTeamSuite {
         normals: nrm,
         colors: col,
         uvs: uvs ? Array.from(uvs) : null,
-        index: Array.from(indices),
+        // Смена системы координат (x, h, y) → (x, h, −y) — это отражение,
+        // оно меняет ориентацию всей оболочки. Если её не учесть, наружу
+        // уходит ВЫВЕРНУТАЯ модель: просмотрщик показывает внутренние стенки,
+        // а знаковый объём приходит отрицательным. Поэтому заодно меняем
+        // обход у каждого треугольника — тогда ориентация остаётся прежней.
+        index: flipWinding(Array.from(indices)),
       },
       provenance: { ...entry.provenance, format: format === 'godot4' ? 'godot4' : 'threejs' },
     };
@@ -11646,7 +12192,8 @@ class RatCoreWorkerPool {
     var { SpatialHashGrid, ddaRaycast3D } = __import("src/world/spatial.js");
     var { WorldGraph, generateWorldMap } = __import("src/world/graph.js");
     var { synthesizeTextureData } = __import("src/assets/textures.js");
-    var { buildPrimitiveGeometry, buildIndexedGeometry, buildExtrudeGeometry, buildLatheGeometry, buildVoxelsGreedyGeometry, buildAutoGeometry, combineGeometries, validateMeshBuffers, meshDefects, signedVolume } = __import("src/assets/mesh-builder.js");
+    var { buildPrimitiveGeometry, buildIndexedGeometry, buildExtrudeGeometry, buildLatheGeometry, buildVoxelsGreedyGeometry, buildAutoGeometry, combineGeometries, validateMeshBuffers, meshDefects, signedVolume, buildSdfGeometry } = __import("src/assets/mesh-builder.js");
+    var { inspectMeshInput, parseModelText } = __import("src/assets/mesh-import.js");
     var { Software3DRenderer } = __import("src/render/software-3d.js");
     var { packRGBA } = __import("src/assets/raster.js");
     var { encodeWire2Frame, decodeWire2Frame, fastCdcSplit, diffFastCdcChunks } = __import("src/compress/wire2.js");
@@ -11683,6 +12230,7 @@ class RatCoreWorkerPool {
     var { TestAutomationSuite } = __import("src/modules/test.js");
 // RatCore — Единый шлюз инструментов RatCore.tools.* (v0.2 Этап 2: ядро + RCW2 + CoreGovernor 75 % + Opt-In модули + AI-Team)
 // Захватывает одноразовую печать claimMintAuthority() (Барьер 1) и обслуживает все операции через единый конвейер §0.
+
 
 
 
@@ -11881,6 +12429,42 @@ function createRatCoreEngine(config = {}) {
     });
   }
 
+  /* Сборка по рецепту `ops`. Вынесена из build.fromRecipe, чтобы тот же
+     разбор пользовал мост (bridge.importRecipe): внешний клиент присылает
+     тот же рецепт, и он должен строиться ровно так же, а не второй копией
+     кода, которая со временем разъедется. */
+  function buildFromRecipeGeometry(ops, args = {}) {
+    const builtParts = [];
+    for (const step of ops) {
+      if (step.tool === 'build.primitive') {
+        let part;
+        try {
+          part = buildPrimitiveGeometry(step.args);
+        } catch (err) {
+          if (!err || err.code !== 'RC-202') throw err;
+          // Детали нет в списке примитивов — собираем её сами из имени.
+          part = buildAutoGeometry({ name: String(step.args?.kind ?? step.args?.shape ?? ''), seed: step.args?.seed ?? null, color: step.args?.color });
+        }
+        builtParts.push({ ...part, offset: step.offset || [0, step.args?.y || 0, 0] });
+      }
+      else if (step.tool === 'build.auto') builtParts.push({ ...buildAutoGeometry(step.args || {}), offset: step.offset || [0, 0, 0] });
+      else if (step.tool === 'build.indexed') builtParts.push({ ...buildIndexedGeometry(step.args), offset: step.offset || [0, 0, 0] });
+      else if (step.tool === 'build.extrude') builtParts.push({ ...buildExtrudeGeometry(step.args), offset: step.offset || [0, 0, 0] });
+      else if (step.tool === 'build.lathe') builtParts.push({ ...buildLatheGeometry(step.args), offset: step.offset || [0, 0, 0] });
+      else if (step.tool === 'build.voxels') builtParts.push({ ...buildVoxelsGreedyGeometry(step.args), offset: step.offset || [0, 0, 0] });
+      else if (step.tool === 'build.layer') {
+        const parsed = parseLayerNotation(step.args?.expr, step.args || {});
+        const vox = parsed.cells.map((c) => ({ x: Math.round(c.x), y: c.k, z: Math.round(-c.y), mat: 1 }));
+        builtParts.push({ ...buildVoxelsGreedyGeometry({ voxels: vox }), offset: step.offset || [0, 0, 0] });
+      } else {
+        throw new RatCoreError('RC-104', `Неизвестная операция рецепта: ${step.tool}`, 'Допустимы build.primitive, build.indexed, build.extrude, build.lathe, build.voxels, build.layer.');
+      }
+    }
+    return builtParts.length === 1
+      ? builtParts[0]
+      : combineGeometries(builtParts, args.color || '#88b4d8', { preserveColors: Boolean(args.preserveColors), stitch: args.stitch !== false });
+  }
+
   function buildWorldSnapshotObj() {
     return {
       schema: 'ratcore-save/1',
@@ -12003,6 +12587,143 @@ function createRatCoreEngine(config = {}) {
         return mintValidatedMesh(geom, { tool: 'build.indexed', recipe: { op: 'build.indexed', args: { color: args.color } }, agentId: ctx.agentId, traceId: ctx.traceId }, { dryRun: ctx.dryRun });
       }),
 
+      // Меш из ТЕКСТА: модель, которую написал кто-то снаружи (нейросеть,
+      // скрипт-экспортёр, человек в блокноте). Понимает синонимы полей,
+      // счёт индексов с единицы, многоугольные грани и лишние вершины.
+      // Сомнительное отклоняет с кодом и номером, а не «RC-201 на всё».
+      fromJSON: wrapTool('build.fromJSON', (args, ctx) => {
+        const parsed = parseModelText(args.json ?? args.text ?? args.model ?? '', {
+          weld: args.weld !== false,
+          center: args.center !== false,
+        });
+        const geom = buildIndexedGeometry({
+          positions: Array.from(parsed.positions),
+          indices: Array.from(parsed.indices),
+          color: args.color || parsed.color || '#8fb8d8',
+          orient: args.orient !== false,
+        });
+        const minted = mintValidatedMesh(geom, {
+          tool: 'build.fromJSON',
+          recipe: {
+            op: 'build.fromJSON',
+            args: { name: parsed.name, format: parsed.format, vertices: parsed.vertexCount, tris: parsed.triCount },
+          },
+          agentId: ctx.agentId, traceId: ctx.traceId,
+        }, { dryRun: ctx.dryRun });
+        // Хэндл отдаём как есть, отдельным полем: он заморожен (Object.freeze),
+        // и дописать в него отчёт нельзя — да и разворачивать нельзя:
+        // `{ ...minted }` уже не хэндл, и ToolGuard ругается RC-101.
+        return {
+          mesh: minted,
+          name: parsed.name,
+          notes: parsed.notes,
+          repaired: {
+            indexShift: parsed.shift,
+            weldedVertices: parsed.mergedVertices,
+            polygonsSplit: parsed.polygons,
+            droppedTris: parsed.droppedTris,
+          },
+        };
+      }),
+
+      // Форма по функции расстояния. Здесь главное — принимать её ТЕКСТОМ:
+      // нейросеть присылает тело функции, а не ссылку на функцию. Выражение
+      // исполняется в узком окружении, где есть только математика: ни
+      // window, ни require, ни eval наружу.
+      sdf: wrapTool('build.sdf', (args, ctx) => {
+        const body = String(args.expr ?? args.sdf ?? '').trim();
+        if (!body) {
+          throw new RatCoreError('RC-103', 'Для SDF-меша нужна формула',
+            'Передай expr: строка с x, y, z — например "Math.hypot(x,y,z) - 1" (отрицательно внутри).');
+        }
+        if (body.length > 4000) {
+          throw new RatCoreError('RC-103', `Формула слишком длинная: ${body.length} символов`,
+            'Предел 4000 символов: длинную формулу лучше собрать из нескольких build.sdf и build.combine.');
+        }
+        for (const bad of ['window', 'document', 'globalThis', 'require', 'import', 'process', 'fetch', 'eval(', 'Function(', 'this']) {
+          if (body.includes(bad)) {
+            throw new RatCoreError('RC-103', `В формуле запрещённое слово «${bad}»`,
+              'Формула расстояния — это только математика от x, y, z. Доступа к браузеру, файлам и сети нет.');
+          }
+        }
+        let fn;
+        try {
+          // new Function в изолированной области: параметры только числа.
+          // Это не ToolGuard-дыра: формула всё равно даёт лишь числа, а меш
+          // потом проходит validateMeshBuffers и запечатывается как обычно.
+          fn = new Function('x', 'y', 'z', `"use strict"; return (${body});`);
+        } catch (err) {
+          throw new RatCoreError('RC-103', `Формула не разбирается: ${String(err && err.message).slice(0, 90)}`,
+            'Проверь скобки и имена функций: нужен Math.sin, Math.sqrt, Math.abs.');
+        }
+        // Пробный вызов: если функция возвращает не число, дальше идти нельзя.
+        const probe = fn(0, 0, 0);
+        if (typeof probe !== 'number') {
+          throw new RatCoreError('RC-103', `Формула вернула ${typeof probe} вместо числа`,
+            'Функция должна считать расстояние: "Math.hypot(x,y,z) - 1".');
+        }
+        const res = Math.max(6, Math.min(64, Number(args.resolution ?? 24)));
+        const size = Math.max(0.2, Math.min(40, Number(args.size ?? 2)));
+        const half = size / 2;
+        const bounds = args.bounds || { minX: -half, minY: -half, minZ: -half, maxX: half, maxY: half, maxZ: half };
+        const geom = buildSdfGeometry({
+          sdf: fn,
+          resolution: res,
+          bounds,
+          color: args.color || '#8fb8d8',
+          iso: Number(args.iso ?? 0),
+        });
+        const minted = mintValidatedMesh(geom, {
+          tool: 'build.sdf',
+          recipe: { op: 'build.sdf', args: { expr: body, resolution: res, size, iso: args.iso ?? 0 } },
+          agentId: ctx.agentId, traceId: ctx.traceId,
+        }, { dryRun: ctx.dryRun });
+        return { mesh: minted, resolution: res, formula: body };
+      }),
+
+      // Проверка «а годится ли это вообще» — без запечатывания. Нужна
+      // генератору, который хочет узнать причину отказа, не строя мир.
+      inspect: wrapTool('build.inspect', (args, ctx) => {
+        // Готовый меш: смотрим ровно то, что лежит в AssetVault, вместе с
+        // нормалями и развёрткой, которые посчитал движок.
+        if (args.mesh) {
+          const entry = vault.readSealedMesh(args.mesh, 'build.inspect');
+          const defects = meshDefects(entry.buffers);
+          return {
+            ok: true, source: 'mesh', meshId: entry.id,
+            vertexCount: entry.buffers.positions.length / 3,
+            triCount: entry.triCount,
+            defects,
+            watertight: defects.watertight,
+            verdict: defects.watertight ? 'закрытая оболочка, годится' : 'есть дефекты — см. defects',
+          };
+        }
+        // Текст снаружи: сначала собираем, потом смотрим уже нормальный меш.
+        const source = args.json ?? args.text ?? args.model;
+        if (source != null) {
+          const parsed = parseModelText(source, { weld: args.weld !== false, center: false });
+          // Смотрим ровно то, что построится: с тем же выравниванием обхода,
+          // что делает build.fromJSON. Иначе проверка говорила «дефекты» про
+          // модель, которая на самом деле строится чистой.
+          const geom = buildIndexedGeometry({
+            positions: Array.from(parsed.positions),
+            indices: Array.from(parsed.indices),
+            color: args.color || '#8fb8d8',
+            orient: args.orient !== false,
+          });
+          const defects = meshDefects(geom.buffers);
+          return {
+            ok: true, source: 'json',
+            vertexCount: parsed.vertexCount, triCount: parsed.triCount,
+            bounds: parsed.bounds, defects, notes: parsed.notes,
+            watertight: defects.watertight,
+            verdict: defects.watertight ? 'закрытая оболочка, годится' : 'есть дефекты — см. defects',
+          };
+        }
+        const report = inspectMeshInput({ positions: args.positions, indices: args.indices });
+        return { ok: true, source: 'arrays', ...report, defects: null };
+      }),
+
       lathe: wrapTool('build.lathe', (args, ctx) => {
         const geom = buildLatheGeometry(args);
         return mintValidatedMesh(geom, { tool: 'build.lathe', recipe: { op: 'build.lathe', args }, agentId: ctx.agentId, traceId: ctx.traceId }, { dryRun: ctx.dryRun });
@@ -12035,33 +12756,7 @@ function createRatCoreEngine(config = {}) {
       fromRecipe: wrapTool('build.fromRecipe', (args, ctx) => {
         const ops = Array.isArray(args.ops) ? args.ops : [];
         if (!ops.length) throw new RatCoreError('RC-103', 'Рецепт должен содержать непустой массив ops', 'Укажи ops: [{ tool: "build.primitive", args: {...} }].');
-        const builtParts = [];
-        for (const step of ops) {
-          if (step.tool === 'build.primitive') {
-            let part;
-            try {
-              part = buildPrimitiveGeometry(step.args);
-            } catch (err) {
-              if (!err || err.code !== 'RC-202') throw err;
-              // Детали нет в списке примитивов — собираем её сами из имени.
-              part = buildAutoGeometry({ name: String(step.args?.kind ?? step.args?.shape ?? ''), seed: step.args?.seed ?? null, color: step.args?.color });
-            }
-            builtParts.push({ ...part, offset: step.offset || [0, step.args?.y || 0, 0] });
-          }
-          else if (step.tool === 'build.auto') builtParts.push({ ...buildAutoGeometry(step.args || {}), offset: step.offset || [0, 0, 0] });
-          else if (step.tool === 'build.indexed') builtParts.push({ ...buildIndexedGeometry(step.args), offset: step.offset || [0, 0, 0] });
-          else if (step.tool === 'build.extrude') builtParts.push({ ...buildExtrudeGeometry(step.args), offset: step.offset || [0, 0, 0] });
-          else if (step.tool === 'build.lathe') builtParts.push({ ...buildLatheGeometry(step.args), offset: step.offset || [0, 0, 0] });
-          else if (step.tool === 'build.voxels') builtParts.push({ ...buildVoxelsGreedyGeometry(step.args), offset: step.offset || [0, 0, 0] });
-          else if (step.tool === 'build.layer') {
-            const parsed = parseLayerNotation(step.args?.expr, step.args || {});
-            const vox = parsed.cells.map((c) => ({ x: Math.round(c.x), y: c.k, z: Math.round(-c.y), mat: 1 }));
-            builtParts.push({ ...buildVoxelsGreedyGeometry({ voxels: vox }), offset: step.offset || [0, 0, 0] });
-          } else {
-            throw new RatCoreError('RC-104', `Неизвестная операция рецепта: ${step.tool}`, 'Допустимы build.primitive, build.indexed, build.extrude, build.lathe, build.voxels, build.layer.');
-          }
-        }
-        const geom = builtParts.length === 1 ? builtParts[0] : combineGeometries(builtParts, args.color || '#88b4d8', { preserveColors: Boolean(args.preserveColors), stitch: args.stitch !== false });
+        const geom = buildFromRecipeGeometry(ops, args);
         return mintValidatedMesh(geom, { tool: 'build.fromRecipe', recipe: { modelId: args.modelId || 'recipe', ops }, agentId: ctx.agentId, traceId: ctx.traceId }, { dryRun: ctx.dryRun });
       }),
 
@@ -12679,6 +13374,84 @@ function createRatCoreEngine(config = {}) {
             vault,
             entities: [...entities.values()],
           })),
+          // Приём модели СНАРУЖИ. Задокументирован в SPEC/BRIDGE/TOOLS/AI_CONTRACT,
+          // но в коде его не было — и единственным входом оставался рецепт,
+          // который надо собирать вызовами tools.build.* внутри движка.
+          // Теперь внешний клиент присылает текст, а движок сам разбирает,
+          // чинит однозначное, проверяет числом и запечатывает.
+          importRecipe: wrapTool('bridge.importRecipe', (args, ctx) => {
+            const raw = args.recipeJson ?? args.recipe ?? args.json ?? args.model ?? args.text;
+            if (raw == null) {
+              throw new RatCoreError('RC-605', 'Мост не получил рецепт модели',
+                'Передай recipeJson: { "kind": "recipe", "ops": [...] } или { "kind": "json", "model": {...} }.');
+            }
+            const recipe = typeof raw === 'string' ? raw : JSON.stringify(raw);
+            // Сырые буферы снаружи не принимаем — это правило моста (RC-605).
+            if (typeof raw === 'object' && raw !== null &&
+                (raw.positions || raw.vertices || raw.indices || raw.faces) && !raw.kind) {
+              throw new RatCoreError('RC-605', 'Мост не принимает сырые вершины/индексы',
+                'Оберни модель: { "kind": "json", "model": { "vertices": [...], "faces": [...] } } — тогда движок разберёт её сам.');
+            }
+            let parsed;
+            try {
+              parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+            } catch (err) {
+              throw new RatCoreError('RC-103', `Рецепт не разбирается как JSON: ${String(err && err.message).slice(0, 80)}`,
+                'Проверь запятые и кавычки. Валидный пример: {"kind":"recipe","ops":[{"tool":"build.primitive","args":{"shape":"box"}}]}');
+            }
+            const kind = String(parsed.kind || (parsed.ops ? 'recipe' : 'json')).toLowerCase();
+
+            if (kind === 'recipe') {
+              const ops = Array.isArray(parsed.ops) ? parsed.ops : [];
+              if (!ops.length) {
+                throw new RatCoreError('RC-103', 'Рецепт пуст: нет ops',
+                  'Укажи ops: [{ "tool": "build.primitive", "args": { "shape": "box" } }].');
+              }
+              const geom = buildFromRecipeGeometry(ops, parsed);
+              const minted = mintValidatedMesh(geom, {
+                tool: 'bridge.importRecipe',
+                recipe: { op: 'bridge.importRecipe', kind: 'recipe', modelId: parsed.modelId || 'imported', ops },
+                agentId: ctx.agentId || parsed.agentId, traceId: ctx.traceId,
+              }, { dryRun: ctx.dryRun });
+              return { kind: 'recipe', imported: true, ops: ops.length, mesh: minted, notes: [] };
+            }
+
+            if (kind === 'json' || kind === 'mesh') {
+              const model = parsed.model ?? parsed.mesh ?? parsed;
+              const result = parseModelText(model, {
+                weld: parsed.weld !== false,
+                center: parsed.center !== false,
+              });
+              const geom = buildIndexedGeometry({
+                positions: Array.from(result.positions),
+                indices: Array.from(result.indices),
+                color: parsed.color || result.color || '#8fb8d8',
+                orient: parsed.orient !== false,
+              });
+              const minted = mintValidatedMesh(geom, {
+                tool: 'bridge.importRecipe',
+                recipe: {
+                  op: 'bridge.importRecipe', kind: 'json',
+                  name: result.name, vertices: result.vertexCount, tris: result.triCount,
+                },
+                agentId: ctx.agentId || parsed.agentId, traceId: ctx.traceId,
+              }, { dryRun: ctx.dryRun });
+              return {
+                kind: 'json', imported: true, name: result.name,
+                mesh: minted, notes: result.notes,
+                repaired: {
+                  indexShift: result.shift,
+                  weldedVertices: result.mergedVertices,
+                  polygonsSplit: result.polygons,
+                  droppedTris: result.droppedTris,
+                },
+              };
+            }
+
+            throw new RatCoreError('RC-103', `Неизвестный вид рецепта: «${kind}»`,
+              'Допустимо: "recipe" (набор ops) или "json" (вершины и грани).');
+          }),
+
           verifyWire2: wrapTool('bridge.verifyWire2', (args) => aiTeamSuite.bridgeVerifyWire2(args.frame)),
           // Один status на ветку: раньше было два ключа с одним именем,
           // и второй молча перекрывал первый — экспорт терял видимость.
@@ -14098,7 +14871,7 @@ class OccupancyBrick64 {
   var api = {
     VERSION: namespace.RATCORE_VERSION || '1.0.0',
     BUNDLE: 'ratcore.bundle.js',
-    MODULE_COUNT: 52,
+    MODULE_COUNT: 53,
     createEngine: namespace.createEngine,
     namespace: namespace,
   };

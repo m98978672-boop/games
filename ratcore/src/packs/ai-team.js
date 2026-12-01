@@ -1,3 +1,13 @@
+/* Отражение оси Z инвертирует обход треугольника. */
+function flipWinding(indices) {
+  for (let i = 0; i + 2 < indices.length; i += 3) {
+    const b = indices[i + 1];
+    indices[i + 1] = indices[i + 2];
+    indices[i + 2] = b;
+  }
+  return indices;
+}
+
 // RatCore Pack [pack:ai-team] — ИИ-команда: think, guess (Байес F-126), comm (каналы/CRDT), bugs (ddmin A-86), bridge (BridgeGuard)
 // Подключается строго по выбору (Zero-Cost Opt-In, RC-108 когда пакет выключен).
 
@@ -264,7 +274,12 @@ export class AiTeamSuite {
         normals: nrm,
         colors: col,
         uvs: uvs ? Array.from(uvs) : null,
-        index: Array.from(indices),
+        // Смена системы координат (x, h, y) → (x, h, −y) — это отражение,
+        // оно меняет ориентацию всей оболочки. Если её не учесть, наружу
+        // уходит ВЫВЕРНУТАЯ модель: просмотрщик показывает внутренние стенки,
+        // а знаковый объём приходит отрицательным. Поэтому заодно меняем
+        // обход у каждого треугольника — тогда ориентация остаётся прежней.
+        index: flipWinding(Array.from(indices)),
       },
       provenance: { ...entry.provenance, format: format === 'godot4' ? 'godot4' : 'threejs' },
     };
