@@ -86,6 +86,9 @@
 ### 1.1. Модели и меши (`tools.build.*`)
 | Инструмент | Основные аргументы | Алгоритм / Формула | Результат |
 |---|---|---|---|
+| `build.fromJSON` | `{ json: string \| object, color?, weld?, center?, orient? }` | Разбор модели из текста: `vertices`/`faces` (и синонимы `positions`/`indices`/`triangles`), счёт индексов с единицы, многоугольные грани веером, сварка повторов, центрирование и постановка на пол. Возвращает `{ mesh, name, notes, repaired }` — что именно поправили | `MeshHandle` |
+| `build.sdf` | `{ expr: string, resolution?, size?, bounds?, iso?, color? }` | Формула расстояния от `x, y, z` → surface nets. В формуле только математика: без `window`, `require`, `import`, `eval` | `MeshHandle` |
+| `build.inspect` | `{ mesh }` или `{ json }` | Аудит до постройки: дыры (`open`), неманифолдные рёбра, вырожденные грани, T-стыки, `watertight`, вердикт словами | `{ defects, watertight, verdict }` |
 | `build.extrude` | `{ contour: [[x,y],...], height, bevel?, bevelSteps?, capTop?, capBottom?, texId?, yOffset? }` | `A-12` (Ear Clipping), `A-13` (Extrude+Bevel), `F-25` | `MeshHandle` (с `recipe`, `hash`, `stats`) |
 | `build.loft` | `{ sections: Array<{ y, points: [[x,z],...] }>, closed?, capEnds?, texId? }` | `A-14` (Loft по сечениям), `F-25` | `MeshHandle` |
 | `build.lathe` | `{ profile: [[r,y],...], segments, arcDeg?, texId? }` | `A-15` (Тело вращения), `F-25` | `MeshHandle` |
@@ -266,7 +269,7 @@
 | `bridge.list` | — | Список всех активных соединений и их статуса (пинг, переданные пакеты, ошибки). | `{ links[] }` |
 | `bridge.exportMesh` | `{ mesh: MeshHandle, format: 'threejs'|'godot4'|'obj'|'rat-recipe' }` | Безопасный read-only экспорт геометрии из `AssetVault` в формат целевого движка (с конвертацией осей `F-04`/`F-45`). | `{ format, payload, provenance }` |
 | `bridge.exportMap` | `{ bounds?, format: 'heightmap-f32'|'raster-rgba'|'godot4-json'|'canvas2d-imagedata', layers? }` | Экспорт слоёв карты, высот `H(X,Y)`, графа дорог и городов во внешний движок. | `{ format, payload, meta }` |
-| `bridge.importRecipe` | `{ linkId, recipeJson, agentId }` | Принимает модель из другого движка **строго в виде рецепта `ops`** и пересобирает её через `ToolGuard` (сырые вершины отклоняются `RC-101`!). | `{ mesh: MeshHandle }` |
+| `bridge.importRecipe` | `{ recipeJson }` | Принимает модель снаружи двумя видами: `{ "kind": "recipe", "ops": [...] }` или `{ "kind": "json", "model": { "vertices": [...], "faces": [...] } }`. Сырые `positions`/`indices` без обёртки отклоняются `RC-605`. | `{ kind, mesh: MeshHandle, notes, repaired }` |
 | `bridge.syncTick` | `{ linkId, mode: 'push-delta'|'pull-delta'|'lockstep' }` | Синхронизирует изменения сущностей/граней/часов с другим инстансом `RatCore` или движком (`A-35`). | `{ syncedTick, sentOps, recvOps }` |
 | `bridge.rpcCall` | `{ linkId, tool, args }` | Удалённый вызов инструмента на подключённом `RatCore`/агенте по единому RPC-конверту (`A-36`). | Стандартный ответ инструмента |
 | `bridge.serveRpc` | `{ linkId, allowGroups?: string[] }` | Разрешает подключённому движку или внешней нейросети вызывать разрешённые ветки `RatCore.tools.*`. | `{ serving: true, allowGroups }` |

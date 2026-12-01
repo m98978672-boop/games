@@ -28,7 +28,9 @@ import {
   validateMeshBuffers,
   meshDefects,
   signedVolume,
+  buildSdfGeometry,
 } from '../assets/mesh-builder.js';
+import { inspectMeshInput, parseModelText } from '../assets/mesh-import.js';
 import { Software3DRenderer } from '../render/software-3d.js';
 import { packRGBA } from '../assets/raster.js';
 import { encodeWire2Frame, decodeWire2Frame, fastCdcSplit, diffFastCdcChunks } from '../compress/wire2.js';
@@ -215,6 +217,42 @@ export function createRatCoreEngine(config = {}) {
     });
   }
 
+  /* Сборка по рецепту `ops`. Вынесена из build.fromRecipe, чтобы тот же
+     разбор пользовал мост (bridge.importRecipe): внешний клиент присылает
+     тот же рецепт, и он должен строиться ровно так же, а не второй копией
+     кода, которая со временем разъедется. */
+  function buildFromRecipeGeometry(ops, args = {}) {
+    const builtParts = [];
+    for (const step of ops) {
+      if (step.tool === 'build.primitive') {
+        let part;
+        try {
+          part = buildPrimitiveGeometry(step.args);
+        } catch (err) {
+          if (!err || err.code !== 'RC-202') throw err;
+          // Детали нет в списке примитивов — собираем её сами из имени.
+          part = buildAutoGeometry({ name: String(step.args?.kind ?? step.args?.shape ?? ''), seed: step.args?.seed ?? null, color: step.args?.color });
+        }
+        builtParts.push({ ...part, offset: step.offset || [0, step.args?.y || 0, 0] });
+      }
+      else if (step.tool === 'build.auto') builtParts.push({ ...buildAutoGeometry(step.args || {}), offset: step.offset || [0, 0, 0] });
+      else if (step.tool === 'build.indexed') builtParts.push({ ...buildIndexedGeometry(step.args), offset: step.offset || [0, 0, 0] });
+      else if (step.tool === 'build.extrude') builtParts.push({ ...buildExtrudeGeometry(step.args), offset: step.offset || [0, 0, 0] });
+      else if (step.tool === 'build.lathe') builtParts.push({ ...buildLatheGeometry(step.args), offset: step.offset || [0, 0, 0] });
+      else if (step.tool === 'build.voxels') builtParts.push({ ...buildVoxelsGreedyGeometry(step.args), offset: step.offset || [0, 0, 0] });
+      else if (step.tool === 'build.layer') {
+        const parsed = parseLayerNotation(step.args?.expr, step.args || {});
+        const vox = parsed.cells.map((c) => ({ x: Math.round(c.x), y: c.k, z: Math.round(-c.y), mat: 1 }));
+        builtParts.push({ ...buildVoxelsGreedyGeometry({ voxels: vox }), offset: step.offset || [0, 0, 0] });
+      } else {
+        throw new RatCoreError('RC-104', `Неизвестная операция рецепта: ${step.tool}`, 'Допустимы build.primitive, build.indexed, build.extrude, build.lathe, build.voxels, build.layer.');
+      }
+    }
+    return builtParts.length === 1
+      ? builtParts[0]
+      : combineGeometries(builtParts, args.color || '#88b4d8', { preserveColors: Boolean(args.preserveColors), stitch: args.stitch !== false });
+  }
+
   function buildWorldSnapshotObj() {
     return {
       schema: 'ratcore-save/1',
@@ -337,6 +375,143 @@ export function createRatCoreEngine(config = {}) {
         return mintValidatedMesh(geom, { tool: 'build.indexed', recipe: { op: 'build.indexed', args: { color: args.color } }, agentId: ctx.agentId, traceId: ctx.traceId }, { dryRun: ctx.dryRun });
       }),
 
+      // Меш из ТЕКСТА: модель, которую написал кто-то снаружи (нейросеть,
+      // скрипт-экспортёр, человек в блокноте). Понимает синонимы полей,
+      // счёт индексов с единицы, многоугольные грани и лишние вершины.
+      // Сомнительное отклоняет с кодом и номером, а не «RC-201 на всё».
+      fromJSON: wrapTool('build.fromJSON', (args, ctx) => {
+        const parsed = parseModelText(args.json ?? args.text ?? args.model ?? '', {
+          weld: args.weld !== false,
+          center: args.center !== false,
+        });
+        const geom = buildIndexedGeometry({
+          positions: Array.from(parsed.positions),
+          indices: Array.from(parsed.indices),
+          color: args.color || parsed.color || '#8fb8d8',
+          orient: args.orient !== false,
+        });
+        const minted = mintValidatedMesh(geom, {
+          tool: 'build.fromJSON',
+          recipe: {
+            op: 'build.fromJSON',
+            args: { name: parsed.name, format: parsed.format, vertices: parsed.vertexCount, tris: parsed.triCount },
+          },
+          agentId: ctx.agentId, traceId: ctx.traceId,
+        }, { dryRun: ctx.dryRun });
+        // Хэндл отдаём как есть, отдельным полем: он заморожен (Object.freeze),
+        // и дописать в него отчёт нельзя — да и разворачивать нельзя:
+        // `{ ...minted }` уже не хэндл, и ToolGuard ругается RC-101.
+        return {
+          mesh: minted,
+          name: parsed.name,
+          notes: parsed.notes,
+          repaired: {
+            indexShift: parsed.shift,
+            weldedVertices: parsed.mergedVertices,
+            polygonsSplit: parsed.polygons,
+            droppedTris: parsed.droppedTris,
+          },
+        };
+      }),
+
+      // Форма по функции расстояния. Здесь главное — принимать её ТЕКСТОМ:
+      // нейросеть присылает тело функции, а не ссылку на функцию. Выражение
+      // исполняется в узком окружении, где есть только математика: ни
+      // window, ни require, ни eval наружу.
+      sdf: wrapTool('build.sdf', (args, ctx) => {
+        const body = String(args.expr ?? args.sdf ?? '').trim();
+        if (!body) {
+          throw new RatCoreError('RC-103', 'Для SDF-меша нужна формула',
+            'Передай expr: строка с x, y, z — например "Math.hypot(x,y,z) - 1" (отрицательно внутри).');
+        }
+        if (body.length > 4000) {
+          throw new RatCoreError('RC-103', `Формула слишком длинная: ${body.length} символов`,
+            'Предел 4000 символов: длинную формулу лучше собрать из нескольких build.sdf и build.combine.');
+        }
+        for (const bad of ['window', 'document', 'globalThis', 'require', 'import', 'process', 'fetch', 'eval(', 'Function(', 'this']) {
+          if (body.includes(bad)) {
+            throw new RatCoreError('RC-103', `В формуле запрещённое слово «${bad}»`,
+              'Формула расстояния — это только математика от x, y, z. Доступа к браузеру, файлам и сети нет.');
+          }
+        }
+        let fn;
+        try {
+          // new Function в изолированной области: параметры только числа.
+          // Это не ToolGuard-дыра: формула всё равно даёт лишь числа, а меш
+          // потом проходит validateMeshBuffers и запечатывается как обычно.
+          fn = new Function('x', 'y', 'z', `"use strict"; return (${body});`);
+        } catch (err) {
+          throw new RatCoreError('RC-103', `Формула не разбирается: ${String(err && err.message).slice(0, 90)}`,
+            'Проверь скобки и имена функций: нужен Math.sin, Math.sqrt, Math.abs.');
+        }
+        // Пробный вызов: если функция возвращает не число, дальше идти нельзя.
+        const probe = fn(0, 0, 0);
+        if (typeof probe !== 'number') {
+          throw new RatCoreError('RC-103', `Формула вернула ${typeof probe} вместо числа`,
+            'Функция должна считать расстояние: "Math.hypot(x,y,z) - 1".');
+        }
+        const res = Math.max(6, Math.min(64, Number(args.resolution ?? 24)));
+        const size = Math.max(0.2, Math.min(40, Number(args.size ?? 2)));
+        const half = size / 2;
+        const bounds = args.bounds || { minX: -half, minY: -half, minZ: -half, maxX: half, maxY: half, maxZ: half };
+        const geom = buildSdfGeometry({
+          sdf: fn,
+          resolution: res,
+          bounds,
+          color: args.color || '#8fb8d8',
+          iso: Number(args.iso ?? 0),
+        });
+        const minted = mintValidatedMesh(geom, {
+          tool: 'build.sdf',
+          recipe: { op: 'build.sdf', args: { expr: body, resolution: res, size, iso: args.iso ?? 0 } },
+          agentId: ctx.agentId, traceId: ctx.traceId,
+        }, { dryRun: ctx.dryRun });
+        return { mesh: minted, resolution: res, formula: body };
+      }),
+
+      // Проверка «а годится ли это вообще» — без запечатывания. Нужна
+      // генератору, который хочет узнать причину отказа, не строя мир.
+      inspect: wrapTool('build.inspect', (args, ctx) => {
+        // Готовый меш: смотрим ровно то, что лежит в AssetVault, вместе с
+        // нормалями и развёрткой, которые посчитал движок.
+        if (args.mesh) {
+          const entry = vault.readSealedMesh(args.mesh, 'build.inspect');
+          const defects = meshDefects(entry.buffers);
+          return {
+            ok: true, source: 'mesh', meshId: entry.id,
+            vertexCount: entry.buffers.positions.length / 3,
+            triCount: entry.triCount,
+            defects,
+            watertight: defects.watertight,
+            verdict: defects.watertight ? 'закрытая оболочка, годится' : 'есть дефекты — см. defects',
+          };
+        }
+        // Текст снаружи: сначала собираем, потом смотрим уже нормальный меш.
+        const source = args.json ?? args.text ?? args.model;
+        if (source != null) {
+          const parsed = parseModelText(source, { weld: args.weld !== false, center: false });
+          // Смотрим ровно то, что построится: с тем же выравниванием обхода,
+          // что делает build.fromJSON. Иначе проверка говорила «дефекты» про
+          // модель, которая на самом деле строится чистой.
+          const geom = buildIndexedGeometry({
+            positions: Array.from(parsed.positions),
+            indices: Array.from(parsed.indices),
+            color: args.color || '#8fb8d8',
+            orient: args.orient !== false,
+          });
+          const defects = meshDefects(geom.buffers);
+          return {
+            ok: true, source: 'json',
+            vertexCount: parsed.vertexCount, triCount: parsed.triCount,
+            bounds: parsed.bounds, defects, notes: parsed.notes,
+            watertight: defects.watertight,
+            verdict: defects.watertight ? 'закрытая оболочка, годится' : 'есть дефекты — см. defects',
+          };
+        }
+        const report = inspectMeshInput({ positions: args.positions, indices: args.indices });
+        return { ok: true, source: 'arrays', ...report, defects: null };
+      }),
+
       lathe: wrapTool('build.lathe', (args, ctx) => {
         const geom = buildLatheGeometry(args);
         return mintValidatedMesh(geom, { tool: 'build.lathe', recipe: { op: 'build.lathe', args }, agentId: ctx.agentId, traceId: ctx.traceId }, { dryRun: ctx.dryRun });
@@ -369,33 +544,7 @@ export function createRatCoreEngine(config = {}) {
       fromRecipe: wrapTool('build.fromRecipe', (args, ctx) => {
         const ops = Array.isArray(args.ops) ? args.ops : [];
         if (!ops.length) throw new RatCoreError('RC-103', 'Рецепт должен содержать непустой массив ops', 'Укажи ops: [{ tool: "build.primitive", args: {...} }].');
-        const builtParts = [];
-        for (const step of ops) {
-          if (step.tool === 'build.primitive') {
-            let part;
-            try {
-              part = buildPrimitiveGeometry(step.args);
-            } catch (err) {
-              if (!err || err.code !== 'RC-202') throw err;
-              // Детали нет в списке примитивов — собираем её сами из имени.
-              part = buildAutoGeometry({ name: String(step.args?.kind ?? step.args?.shape ?? ''), seed: step.args?.seed ?? null, color: step.args?.color });
-            }
-            builtParts.push({ ...part, offset: step.offset || [0, step.args?.y || 0, 0] });
-          }
-          else if (step.tool === 'build.auto') builtParts.push({ ...buildAutoGeometry(step.args || {}), offset: step.offset || [0, 0, 0] });
-          else if (step.tool === 'build.indexed') builtParts.push({ ...buildIndexedGeometry(step.args), offset: step.offset || [0, 0, 0] });
-          else if (step.tool === 'build.extrude') builtParts.push({ ...buildExtrudeGeometry(step.args), offset: step.offset || [0, 0, 0] });
-          else if (step.tool === 'build.lathe') builtParts.push({ ...buildLatheGeometry(step.args), offset: step.offset || [0, 0, 0] });
-          else if (step.tool === 'build.voxels') builtParts.push({ ...buildVoxelsGreedyGeometry(step.args), offset: step.offset || [0, 0, 0] });
-          else if (step.tool === 'build.layer') {
-            const parsed = parseLayerNotation(step.args?.expr, step.args || {});
-            const vox = parsed.cells.map((c) => ({ x: Math.round(c.x), y: c.k, z: Math.round(-c.y), mat: 1 }));
-            builtParts.push({ ...buildVoxelsGreedyGeometry({ voxels: vox }), offset: step.offset || [0, 0, 0] });
-          } else {
-            throw new RatCoreError('RC-104', `Неизвестная операция рецепта: ${step.tool}`, 'Допустимы build.primitive, build.indexed, build.extrude, build.lathe, build.voxels, build.layer.');
-          }
-        }
-        const geom = builtParts.length === 1 ? builtParts[0] : combineGeometries(builtParts, args.color || '#88b4d8', { preserveColors: Boolean(args.preserveColors), stitch: args.stitch !== false });
+        const geom = buildFromRecipeGeometry(ops, args);
         return mintValidatedMesh(geom, { tool: 'build.fromRecipe', recipe: { modelId: args.modelId || 'recipe', ops }, agentId: ctx.agentId, traceId: ctx.traceId }, { dryRun: ctx.dryRun });
       }),
 
@@ -1013,6 +1162,84 @@ export function createRatCoreEngine(config = {}) {
             vault,
             entities: [...entities.values()],
           })),
+          // Приём модели СНАРУЖИ. Задокументирован в SPEC/BRIDGE/TOOLS/AI_CONTRACT,
+          // но в коде его не было — и единственным входом оставался рецепт,
+          // который надо собирать вызовами tools.build.* внутри движка.
+          // Теперь внешний клиент присылает текст, а движок сам разбирает,
+          // чинит однозначное, проверяет числом и запечатывает.
+          importRecipe: wrapTool('bridge.importRecipe', (args, ctx) => {
+            const raw = args.recipeJson ?? args.recipe ?? args.json ?? args.model ?? args.text;
+            if (raw == null) {
+              throw new RatCoreError('RC-605', 'Мост не получил рецепт модели',
+                'Передай recipeJson: { "kind": "recipe", "ops": [...] } или { "kind": "json", "model": {...} }.');
+            }
+            const recipe = typeof raw === 'string' ? raw : JSON.stringify(raw);
+            // Сырые буферы снаружи не принимаем — это правило моста (RC-605).
+            if (typeof raw === 'object' && raw !== null &&
+                (raw.positions || raw.vertices || raw.indices || raw.faces) && !raw.kind) {
+              throw new RatCoreError('RC-605', 'Мост не принимает сырые вершины/индексы',
+                'Оберни модель: { "kind": "json", "model": { "vertices": [...], "faces": [...] } } — тогда движок разберёт её сам.');
+            }
+            let parsed;
+            try {
+              parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+            } catch (err) {
+              throw new RatCoreError('RC-103', `Рецепт не разбирается как JSON: ${String(err && err.message).slice(0, 80)}`,
+                'Проверь запятые и кавычки. Валидный пример: {"kind":"recipe","ops":[{"tool":"build.primitive","args":{"shape":"box"}}]}');
+            }
+            const kind = String(parsed.kind || (parsed.ops ? 'recipe' : 'json')).toLowerCase();
+
+            if (kind === 'recipe') {
+              const ops = Array.isArray(parsed.ops) ? parsed.ops : [];
+              if (!ops.length) {
+                throw new RatCoreError('RC-103', 'Рецепт пуст: нет ops',
+                  'Укажи ops: [{ "tool": "build.primitive", "args": { "shape": "box" } }].');
+              }
+              const geom = buildFromRecipeGeometry(ops, parsed);
+              const minted = mintValidatedMesh(geom, {
+                tool: 'bridge.importRecipe',
+                recipe: { op: 'bridge.importRecipe', kind: 'recipe', modelId: parsed.modelId || 'imported', ops },
+                agentId: ctx.agentId || parsed.agentId, traceId: ctx.traceId,
+              }, { dryRun: ctx.dryRun });
+              return { kind: 'recipe', imported: true, ops: ops.length, mesh: minted, notes: [] };
+            }
+
+            if (kind === 'json' || kind === 'mesh') {
+              const model = parsed.model ?? parsed.mesh ?? parsed;
+              const result = parseModelText(model, {
+                weld: parsed.weld !== false,
+                center: parsed.center !== false,
+              });
+              const geom = buildIndexedGeometry({
+                positions: Array.from(result.positions),
+                indices: Array.from(result.indices),
+                color: parsed.color || result.color || '#8fb8d8',
+                orient: parsed.orient !== false,
+              });
+              const minted = mintValidatedMesh(geom, {
+                tool: 'bridge.importRecipe',
+                recipe: {
+                  op: 'bridge.importRecipe', kind: 'json',
+                  name: result.name, vertices: result.vertexCount, tris: result.triCount,
+                },
+                agentId: ctx.agentId || parsed.agentId, traceId: ctx.traceId,
+              }, { dryRun: ctx.dryRun });
+              return {
+                kind: 'json', imported: true, name: result.name,
+                mesh: minted, notes: result.notes,
+                repaired: {
+                  indexShift: result.shift,
+                  weldedVertices: result.mergedVertices,
+                  polygonsSplit: result.polygons,
+                  droppedTris: result.droppedTris,
+                },
+              };
+            }
+
+            throw new RatCoreError('RC-103', `Неизвестный вид рецепта: «${kind}»`,
+              'Допустимо: "recipe" (набор ops) или "json" (вершины и грани).');
+          }),
+
           verifyWire2: wrapTool('bridge.verifyWire2', (args) => aiTeamSuite.bridgeVerifyWire2(args.frame)),
           // Один status на ветку: раньше было два ключа с одним именем,
           // и второй молча перекрывал первый — экспорт терял видимость.

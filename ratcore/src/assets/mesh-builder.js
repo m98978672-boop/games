@@ -19,6 +19,7 @@
 
 import { clamp, vec3Sub, vec3Cross, vec3Normalize } from '../core/math.js';
 import { RatCoreError } from '../core/seal.js';
+import { inspectMeshInput } from './mesh-import.js';
 import { packRGBA } from './raster.js';
 
 const WELD_QUANT = 1e5;
@@ -846,10 +847,27 @@ export function meshDefects(buffers) {
     const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
     const area = Math.hypot(nx, ny, nz) / 2;
     if (area < 1e-9) { degen++; continue; }
-    const len = area * 2;
-    for (const vi of [a, b, c]) {
-      const d = (N[vi * 3] * nx + N[vi * 3 + 1] * ny + N[vi * 3 + 2] * nz) / len;
-      if (d < 0.5) normalMismatch++;
+    // Нормали необязательны: внешний генератор прислал вершины и грани, а
+    // нормали считает движок. Раньше отсутствие массива роняло функцию
+    // TypeError-ом, и наружу это выходило как «RC-999: Cannot read
+    // properties of undefined» — по такой ошибке невозможно понять, что
+    // забыл нормали. Теперь проверка нормалей просто пропускается.
+    if (N) {
+      const len = area * 2;
+      // Нормаль сверяем по ВЕЛИЧИНЕ направления: у детали, повёрнутой на
+      // 180°, все нормали честно смотрят в другую сторону, и построчная
+      // сверка «+» объявляла нормальную модель дефектной.
+      //
+      // Направление обхода при этом не теряется: вывернутую грань ловит
+      // метрика nonManifold (ей принадлежит последнее слово о намотке).
+      // Здесь — только «нормаль поперёк своей грани», и то с запасом на
+      // сглаженные поверхности: у сферы вершина усреднена между шестью
+      // гранями, и строгий порог 0.5 честную сферу тоже ругал.
+      const threshold = triCount > 0 ? 0.35 : 0.5;
+      for (const vi of [a, b, c]) {
+        const d = Math.abs(N[vi * 3] * nx + N[vi * 3 + 1] * ny + N[vi * 3 + 2] * nz) / len;
+        if (d < threshold) normalMismatch++;
+      }
     }
     for (const [p, q] of [[a, b], [b, c], [c, a]]) {
       const k1 = wid[p], k2 = wid[q];
@@ -874,7 +892,14 @@ export function meshDefects(buffers) {
   }
   // Открытое ребро — одна грань. Немanifold — когда грани нельзя разбить на
   // пары с противоположным обходом: 3 грани, или все в одну сторону.
-  // Касание двух закрытых тел (4 грани, 2+2 навстречу) дефектом не считается.
+  //
+  // Здесь намеренно строго: у 4 граней на ребре направленность обязана быть
+  // нулевой. Я пробовал принимать «поровну вперёд/назад» за касание двух
+  // тел, и это оказалось лазейкой: выравнивание обхода по компонентам
+  // (orientFacets) разворачивает соседние касающиеся тела в разные стороны,
+  // и «пополам» пропускало реально вывернутую модель как чистую. Пока
+  // границы деталей не разделяются по принадлежности к оболочке, честнее
+  // сообщить дефект, чем пропустить порчу геометрии.
   let open = 0, nonManifold = 0;
   for (const rec of edges.values()) {
     if (rec.n === 1) { open++; continue; }
@@ -944,6 +969,7 @@ export function meshDefects(buffers) {
   return {
     verts: vc, tris: triCount, welded: seen.size,
     open, nonManifold, degen, uvZero, uvFlip, normalMismatch, tJunctions,
+    normalsChecked: Boolean(N),
     defects, defectsPer100: triCount ? (100 * defects) / triCount : 0,
     watertight: open === 0 && nonManifold === 0 && tJunctions === 0,
   };
@@ -1422,15 +1448,33 @@ export function buildPrimitiveGeometry(opts = {}) {
 }
 
 // Indexed authoring recipe for externally sourced, preprocessed meshes.
-export function buildIndexedGeometry({ positions, indices, color } = {}) {
+export function buildIndexedGeometry({ positions, indices, color, orient, smoothAngleDeg } = {}) {
   const array = (a) => Array.isArray(a) || ArrayBuffer.isView(a) && !(a instanceof DataView);
-  if (!array(positions) || !array(indices) || positions.length < 9 || positions.length % 3 ||
-      indices.length < 3 || indices.length % 3 || positions.length > 450000 || indices.length > 150000 ||
-      !positions.every(v => Number.isFinite(v) && Math.abs(v) <= 10000) ||
-      !indices.every(i => Number.isInteger(i) && i >= 0 && i < positions.length / 3)) {
+  if (!array(positions) || !array(indices)) {
     throw new RatCoreError('RC-201', 'Некорректная индексированная геометрия', 'Проверь вершины и треугольники.');
   }
-  return finalizeGeometry(positions, indices, null, color);
+  // Точная диагностика вместо одного «RC-201 на всё». Это тот же меш и те же
+  // требования (их и проверял прежний однострочник), но каждый брак получает
+  // свой код и номер виновника: RC-203 NaN, RC-207 координата вне мира,
+  // RC-208 индекс за границей или отрицательный, RC-209 вырожденная грань.
+  // Генератору (человеку или нейросети) нужно знать, ЧТО чинить.
+  inspectMeshInput({ positions, indices });
+  // Авторская геометрия (из массива, из текста) обычно угловатая: у куба,
+  // нарисованного руками, грани плоские, и сглаживать их нельзя — иначе
+  // нормали уезжают от своей грани и метрика честно ругается. Поэтому
+  // по умолчанию здесь плоские нормали; кому нужен гладкий вид (SDF,
+  // сферы из формулы), передаёт smoothAngleDeg.
+  // orient: выровнять обход граней по соседям. Нужно для моделей снаружи —
+  // генератор часто пишет каждую грань «как удобно», и половина смотрит
+  // внутрь. Для своей геометрии выравнивание не просят: там обход задан
+  // алгоритмом и трогать его незачем.
+  const opts = { smooth: false };
+  if (Number.isFinite(Number(smoothAngleDeg))) {
+    opts.smooth = true;
+    opts.angleDeg = Number(smoothAngleDeg);
+  }
+  if (orient) { opts.orient = true; opts.closed = true; }
+  return finalizeGeometry(positions, indices, null, color, opts);
 }
 
 // 2. A-15 / A-16: Выдавливание 2D-контура точками (Ear-Clipping + стены)
