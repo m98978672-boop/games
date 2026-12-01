@@ -6,8 +6,8 @@
     "games": 236,
     "storefront": 20,
     "collection": 216,
-    "files": 2190,
-    "totalBytes": 54508051,
+    "files": 2191,
+    "totalBytes": 54509918,
     "chunks": 406,
     "blockedFiles": 5
   },
@@ -21,11 +21,11 @@
       "play": "polycity/index.html",
       "cover": "polycity/cover.svg",
       "dir": "polycity",
-      "infoHash": "7ff3e1d96468447a07718293dafdb719e9567eba0891384a3b2adc8572bda7b0",
-      "totalSize": 98301,
+      "infoHash": "93e177fd942d6c96edcb9d70d8b84375e4695647f29f162afd433ca00add90fd",
+      "totalSize": 100168,
       "chunkSize": 262144,
       "chunkCount": 1,
-      "fileCount": 11,
+      "fileCount": 12,
       "files": [
         {
           "path": "cover.svg",
@@ -36,6 +36,11 @@
           "path": "ferry.js",
           "size": 1880,
           "sha256": "6bbbe77ef90bcd00cdfaa22ce6cf96fdca45fce8007ff67be7980d3ebd9b4e21"
+        },
+        {
+          "path": "floor-surface.js",
+          "size": 1594,
+          "sha256": "cfa4d29b27e6aa818af73c8941560cad8a6e40f4478d4e6e04abb7ef0d60ca53"
         },
         {
           "path": "floors.js",
@@ -59,8 +64,8 @@
         },
         {
           "path": "main.js",
-          "size": 33345,
-          "sha256": "dd3cd1ab93fdec01f2789d5429264b0a2b8d0f31b0fd7630dfb13f2bb35514d0"
+          "size": 33404,
+          "sha256": "42db3ab3862cf475b9aa8e0ef847a3f5fba3be4351d138564f5df13a2ad09167"
         },
         {
           "path": "sparring.js",
@@ -79,8 +84,8 @@
         },
         {
           "path": "world.js",
-          "size": 27968,
-          "sha256": "dadb65c7b227a5c43cc01243c93e83e3fbd0be9741090fb0c94f8d6c8e177b48"
+          "size": 28182,
+          "sha256": "6535b3dd814d8fcb2e55c253a56b1d068eba2b49987f72e905747777663d3220"
         }
       ],
       "blocked": [],
