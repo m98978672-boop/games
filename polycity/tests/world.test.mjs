@@ -1,3 +1,4 @@
+import { PEOPLE_CLEARANCE, pickResident, createResident, hitResident, stepResident, residentAnimation, movingCarImpact } from '../street-life.js';
 import { VAN_START, DELIVERY, GARAGE, createDelivery, deliveryAction, deliveryTarget, drive, service, vehicleBlocks } from '../delivery.js';
 import { RING, createSparring, startSparring, playerPunch, stepSparring } from '../sparring.js';
 import { floorCount, floorElevation, floorBlocked, dayLighting, buildingInterior, furnitureBlocked } from '../floors.js';
@@ -372,4 +373,43 @@ test('новые парковые объекты блокируют свои г�
     assert.ok(blocked(city,x+4.2,y+6));
     assert.equal(blocked(city,x,y-5),false);
   }
+});
+
+
+test('прохожий останавливается у игрока, а удар меняет анимацию и ненадолго останавливает маршрут',()=>{
+  const state=createResident(), motion=t=>({x:0,y:t}), player={x:0,y:1,yaw:0};
+  stepResident(state,motion,.4,.1,(x,y)=>Math.hypot(x-player.x,y-player.y)<PEOPLE_CLEARANCE);
+  assert.equal(state.delay,.1);
+  assert.equal(residentAnimation(state,.4,1).gait,0);
+  state.hitAt=.4;
+  const hurt=residentAnimation(state,.7,1);
+  assert.ok(hurt.lean<0 && hurt.left<-35);
+  stepResident(state,motion,.7,.1,()=>false);
+  assert.equal(state.delay,.2);
+  assert.equal(residentAnimation(state,1.5,1).gait,1);
+  const nearby={pose:()=>({x:0,y:2})}, behind={pose:()=>({x:0,y:.2})};
+  assert.equal(pickResident([behind,nearby],player,0),nearby);
+  const repeated=createResident();
+  assert.equal(hitResident(repeated,1),'flinch');
+  assert.equal(hitResident(repeated,1.5),'flinch');
+  assert.equal(hitResident(repeated,2),'stunned');
+  assert.ok(residentAnimation(repeated,3,1).drop>.3);
+  assert.equal(residentAnimation(repeated,5,1).gait,1);
+  const person=city.people[0], before=person.pose(1.4).y;
+  person.hit(1);
+  assert.ok(person.pose(1.4).pitchDeg<0);
+  person.step(1.4,.016,()=>false);
+  assert.notEqual(person.pose(1.4).y,before);
+});
+
+test('движущийся автомобиль наносит урон, стоящий и перенос по кольцу — нет',()=>{
+  const p={x:2.15,y:0}, dt=1/60;
+  const from={x:2.15,y:-2.1,yawDeg:0}, to={...from,y:-1.96};
+  assert.ok(movingCarImpact(from,to,p,dt).damage>=30);
+  assert.equal(movingCarImpact(from,to,{...p,x:4},dt),null);
+  assert.equal(movingCarImpact(to,to,p,dt),null);
+  assert.equal(movingCarImpact({...from,y:159.9},{...to,y:-159.9},p,dt),null);
+  const car={alongY:true,direction:1,lane:2.15,progress:157.55};
+  stepTraffic([car],1,dt,null,[p]);
+  assert.equal(car.progress,157.55);
 });

@@ -315,7 +315,7 @@ jobs:
           # четыре секунды. Теперь есть экран «Город изучен»; тест проверяет
           # и условие конца, и кнопки экрана.
           node polycity/tests/finale.mjs
-          node --test polycity/tests/assets.test.mjs
+          node --test polycity/tests/assets.test.mjs polycity/tests/world.test.mjs
       - name: Test country-atlas (карта, реки, дороги, ИИ, старт) — 33 набора
         run: |
           # Раньше этот раздел не проверялся в CI вовсе, и `npm test` падал с
