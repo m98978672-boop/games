@@ -7,7 +7,7 @@
     "storefront": 20,
     "collection": 216,
     "files": 2195,
-    "totalBytes": 54529919,
+    "totalBytes": 54577306,
     "chunks": 406,
     "blockedFiles": 5
   },
@@ -122,8 +122,8 @@
       "play": "bot-gladiators/index.html",
       "cover": "bot-gladiators/cover.svg",
       "dir": "bot-gladiators",
-      "infoHash": "85a2801e698cf60840aba34d5f4a2b3270ca7cd0f2d92ee0612170aaa0ca6951",
-      "totalSize": 987876,
+      "infoHash": "546d11ab13a9d824a99b84c0db2541ccf420539ab4de009882398958433b357b",
+      "totalSize": 1035263,
       "chunkSize": 262144,
       "chunkCount": 4,
       "fileCount": 16,
@@ -140,8 +140,8 @@
         },
         {
           "path": "index.html",
-          "size": 23914,
-          "sha256": "a2ccb4101cc079eaa2bf9d897821bd66dd1203ce1166fcac05f4cf1105e70cee"
+          "size": 24836,
+          "sha256": "90e3309a5c88aeef8031e34087484a497213a7dbf6f4c26edeba70ce14ce1a94"
         },
         {
           "path": "package.json",
@@ -150,13 +150,13 @@
         },
         {
           "path": "publish.html",
-          "size": 11293,
-          "sha256": "f07200704e1854d25271f816e396b62e89a47874bb2fa90132e0d2264b424e3b"
+          "size": 11384,
+          "sha256": "5c15c228e85d50a974b6c705b43a616e95a12f30eee1c4b3d6416b8b65adf404"
         },
         {
           "path": "src/arena-sim.js",
-          "size": 67668,
-          "sha256": "f6a3b473433c10cc1b18efc3cea426202ff0bb4e3ee990f0589e0bad5c246024"
+          "size": 70774,
+          "sha256": "3b8f80de63af21459a930898d385a44dfe0f7446b4d6498158235ea3f8769f6f"
         },
         {
           "path": "src/brain.js",
@@ -170,8 +170,8 @@
         },
         {
           "path": "src/main.js",
-          "size": 78456,
-          "sha256": "0490da92f7ce60b7777633bef76dfe6b09223ffb059449960179197f61005c80"
+          "size": 86432,
+          "sha256": "0a09e9b32ee29aea48a0535298c067ea29bd4d65de1f8ccf42db72e773f1ff35"
         },
         {
           "path": "src/parts.js",
@@ -185,8 +185,8 @@
         },
         {
           "path": "src/publisher-hub.js",
-          "size": 16431,
-          "sha256": "dab597aeeb3f12e8622fa2a74b54e9402eabb0eb5102329a2c6873fd5f5a4e36"
+          "size": 16599,
+          "sha256": "85606c56be585d2b1411887dbbcca366af33fcf5c37d9c1cf7ded64b3d17b103"
         },
         {
           "path": "src/rope-board-ui.js",
@@ -195,18 +195,18 @@
         },
         {
           "path": "src/stage3d-entry.mjs",
-          "size": 92835,
-          "sha256": "a1f2a9d021e2a654165273e31c17c6eaaa3415afc8a498a6842604b7755235d1"
+          "size": 112251,
+          "sha256": "ab8d6fced4595a87702844f595edbc67fd29edac41cdb8f520ef3a5eee674ad0"
         },
         {
           "path": "src/stage3d.bundle.js",
-          "size": 586501,
-          "sha256": "f67d62eac792b6da380493eaafc62c42976eff64a62da924e98dc5d6fada4266"
+          "size": 600466,
+          "sha256": "523820e59cbcbd7e92ff2c59ba346d9f4346d33cc4edd677b0430e906b1b5215"
         },
         {
           "path": "style.css",
-          "size": 23749,
-          "sha256": "ecbd2b8dcca256a84c2b695d2a80fe39253078794bac6f0bf7ce7ed1856f0bb1"
+          "size": 25492,
+          "sha256": "b4d20cc326c3819c5a75c31bb2db933f690446779e3b189a98ff09feedc0c737"
         }
       ],
       "blocked": [],

@@ -74,6 +74,15 @@ check('main.js не блокирует рендер боя при blur окна/
   !mainCode.includes('app.tabHidden || app.visibilityMuted') &&
   stageCode.includes('activateSoftwareFallback') &&
   stageCode.includes('readPixels'));
+check('боевой HUD показывает ленту событий, а экран результата — статистику боя',
+  html.includes('id="kill-feed"') && html.includes('id="res-stats"') &&
+  mainCode.includes('renderKillFeed') && mainCode.includes('updateResultStats') &&
+  css.includes('.bg-kill-feed') && css.includes('.bg-res-stats'));
+check('рендер толпы и лавовой пыли использует instancing, а камера гасит FOV-импульс от базового значения',
+  stageCode.includes('new THREE.InstancedMesh') && stageCode.includes('camState.baseFov'));
+const publisherCode = readFileSync(join(dir, 'src/publisher-hub.js'), 'utf8');
+check('экспорт публикации встраивает CSS и JS даже с cache-bust query-параметрами',
+  publisherCode.includes('style\\.css(?:\\?') && publisherCode.includes('stage3d\\.bundle\\.js(?:\\?'));
 check('index.html содержит кнопку качества 3D, паузу, реванш, 3 слота сборок и авто-порядок верёвочек',
   html.includes('id="btn-quality"') &&
   html.includes('id="btn-pause"') &&

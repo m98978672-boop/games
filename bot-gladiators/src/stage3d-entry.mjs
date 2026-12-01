@@ -581,6 +581,8 @@ function buildRobot3D(loadout, paintHex = '#0ea5e9', isBoss = false) {
     body,
     sig,
     mainMat,
+    neonMat,
+    smokeAccum: 0,
     wheels,
     steerPivots,
     trackPadsL,
@@ -720,12 +722,82 @@ export function createBattleStage3D(canvas) {
   renderer.shadowMap.type = THREE.PCFShadowMap;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#101d35');
-  scene.fog = new THREE.FogExp2('#101d35', 0.0068);
+  scene.background = new THREE.Color('#0a1428');
+  scene.fog = new THREE.FogExp2('#0d1a30', 0.0058);
 
-  const camera = new THREE.PerspectiveCamera(44, 16 / 9, 0.2, 220);
+  const camera = new THREE.PerspectiveCamera(44, 16 / 9, 0.2, 260);
   camera.position.set(0, 13.5, -18.5);
   camera.lookAt(0, 0.8, 0);
+
+  // ===== КИНЕМАТОГРАФИЧНОЕ НЕБО: градиентный купол + звёзды + луна + облака (процедурно, 0 текстур!) =====
+  const skyGroup = new THREE.Group();
+  scene.add(skyGroup);
+  {
+    // Градиентный купол неба (вертикальный градиент через вершинные цвета)
+    const skyGeo = new THREE.SphereGeometry(120, 24, 16);
+    const skyPos = skyGeo.attributes.position;
+    const skyCols = [];
+    const cTop = new THREE.Color('#0b1e3f');
+    const cMid = new THREE.Color('#1e3a5f');
+    const cHor = new THREE.Color('#7c3f1d');
+    for (let i = 0; i < skyPos.count; i++) {
+      const y = skyPos.getY(i) / 120;
+      let c;
+      if (y > 0.25) c = cTop.clone().lerp(cMid, Math.max(0, 1 - (y - 0.25) * 2.2));
+      else c = cMid.clone().lerp(cHor, Math.max(0, 0.35 - y) * 1.6);
+      skyCols.push(c.r, c.g, c.b);
+    }
+    skyGeo.setAttribute('color', new THREE.Float32BufferAttribute(skyCols, 3));
+    const skyMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false });
+    skyMat.userData.shared = true;
+    const skyDome = new THREE.Mesh(skyGeo, skyMat);
+    skyDome.renderOrder = -10;
+    skyGroup.add(skyDome);
+
+    // Звёзды (точки, мерцающие через opacity)
+    const starCount = isSmallScreen ? 220 : 420;
+    const starPos = new Float32Array(starCount * 3);
+    const starRng = createPrng(777);
+    for (let i = 0; i < starCount; i++) {
+      const th = starRng() * Math.PI * 2;
+      const ph = Math.acos(1 - starRng() * 0.92);
+      const rr = 112;
+      starPos[i * 3] = Math.sin(ph) * Math.cos(th) * rr;
+      starPos[i * 3 + 1] = Math.cos(ph) * rr * 0.9 + 6;
+      starPos[i * 3 + 2] = Math.sin(ph) * Math.sin(th) * rr;
+    }
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+    const starMat = new THREE.PointsMaterial({ color: '#e0f2fe', size: 0.55, sizeAttenuation: true, transparent: true, opacity: 0.85, fog: false, depthWrite: false });
+    starMat.userData.shared = true;
+    const stars = new THREE.Points(starGeo, starMat);
+    stars.renderOrder = -9;
+    skyGroup.add(stars);
+    skyGroup.userData.stars = stars;
+
+    // Луна с ореолом
+    const moon = new THREE.Mesh(new THREE.SphereGeometry(4.2, 16, 16), new THREE.MeshBasicMaterial({ color: '#fef9c3', fog: false }));
+    moon.position.set(-52, 48, -78);
+    skyGroup.add(moon);
+    const moonHalo = new THREE.Mesh(new THREE.SphereGeometry(6.4, 16, 16), new THREE.MeshBasicMaterial({ color: '#fef08a', transparent: true, opacity: 0.16, fog: false, depthWrite: false }));
+    moonHalo.position.copy(moon.position);
+    skyGroup.add(moonHalo);
+    skyGroup.userData.moonHalo = moonHalo;
+
+    // Дрейфующие облака (плоские тёмные диски с мягкой прозрачностью)
+    const cloudMat = new THREE.MeshBasicMaterial({ color: '#1e293b', transparent: true, opacity: 0.55, fog: false, depthWrite: false });
+    cloudMat.userData.shared = true;
+    const clouds = [];
+    const cloudRng = createPrng(4242);
+    for (let i = 0; i < (isSmallScreen ? 5 : 9); i++) {
+      const cl = new THREE.Mesh(new THREE.SphereGeometry(6 + cloudRng() * 9, 10, 8), cloudMat);
+      cl.scale.y = 0.28;
+      cl.position.set((cloudRng() - 0.5) * 150, 34 + cloudRng() * 22, (cloudRng() - 0.5) * 150);
+      skyGroup.add(cl);
+      clouds.push({ mesh: cl, speed: 0.35 + cloudRng() * 0.5 });
+    }
+    skyGroup.userData.clouds = clouds;
+  }
 
   // Яркое трёхточечное освещение Колизея (без медленного PMREM-шейдера и без чёрных теней на металле!)
   const ambient = new THREE.AmbientLight(0xdbeafe, 1.05);
@@ -755,6 +827,56 @@ export function createBattleStage3D(canvas) {
   const lavaGlow = new THREE.PointLight(0xf97316, 3.2, 44);
   lavaGlow.position.set(0, -1.8, 0);
   scene.add(lavaGlow);
+
+  // ===== КИНЕМАТОГРАФИЧНЫЙ СВЕТ ВЗРЫВОВ И ДУЛЬНЫХ ВСПЫШЕК (динамические вспышки без аллокаций!) =====
+  const flashLight = new THREE.PointLight(0xffffff, 0, 26);
+  flashLight.position.set(0, 2.5, 0);
+  scene.add(flashLight);
+  const flashState = { intensity: 0, decay: 9, color: new THREE.Color('#ffffff') };
+  function triggerFlash(x, y, z, colorHex, intensity) {
+    flashLight.position.set(x, y, z);
+    flashLight.color.set(colorHex);
+    flashLight.intensity = intensity;
+    flashState.intensity = intensity;
+  }
+
+  // ===== ПЫЛЬ И ИСКРЫ ЛАВЫ В ВОЗДУХЕ (постоянный атмосферный слой) =====
+  const dustGroup = new THREE.Group();
+  scene.add(dustGroup);
+  const dustMotes = [];
+  const dustDummy = new THREE.Object3D();
+  let dustMesh = null;
+  {
+    const dustCount = isSmallScreen ? 60 : 130;
+    const dustGeo = new THREE.BoxGeometry(0.09, 0.09, 0.09);
+    const dustMat = new THREE.MeshBasicMaterial({ color: '#fdba74', transparent: true, opacity: 0.55, depthWrite: false });
+    dustMat.userData.shared = true;
+    dustMesh = new THREE.InstancedMesh(dustGeo, dustMat, dustCount);
+    dustMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    dustMesh.frustumCulled = false;
+    const dustRng = createPrng(2026);
+    for (let i = 0; i < dustCount; i++) {
+      const a = dustRng() * Math.PI * 2;
+      const rr = 3 + dustRng() * 15;
+      const mote = {
+        x: Math.cos(a) * rr,
+        baseY: 0.3 + dustRng() * 5.5,
+        z: Math.sin(a) * rr,
+        phase: dustRng() * Math.PI * 2,
+        speed: 0.4 + dustRng() * 0.9,
+        drift: (dustRng() - 0.5) * 0.5,
+        rotX: dustRng() * Math.PI,
+        rotY: dustRng() * Math.PI
+      };
+      dustMotes.push(mote);
+      dustDummy.position.set(mote.x, mote.baseY, mote.z);
+      dustDummy.rotation.set(mote.rotX, mote.rotY, 0);
+      dustDummy.scale.set(1, 1, 1);
+      dustDummy.updateMatrix();
+      dustMesh.setMatrixAt(i, dustDummy.matrix);
+    }
+    dustGroup.add(dustMesh);
+  }
 
   function applyQualityTier(tier) {
     if (tier === activeTier) return;
@@ -853,6 +975,97 @@ export function createBattleStage3D(canvas) {
     searchBeams.push({ pivot: lampPivot, baseA: a, phase: i * 0.9 });
   }
 
+  // ===== ТРИБУНЫ С АНИМИРОВАННОЙ ТОЛПОЙ + ЗНАМЁНА КОЛИЗЕЯ (живая атмосфера стадиона!) =====
+  const crowdGroup = new THREE.Group();
+  scene.add(crowdGroup);
+  const crowdFans = [];
+  const crowdFanDummy = new THREE.Object3D();
+  let crowdFanMesh = null;
+  const bannerCloths = [];
+  {
+    // Кольцевые ярусы трибун
+    const tierMat = new THREE.MeshPhongMaterial({ color: '#334155', map: stadiumArmorTex, emissive: '#0f1c33', emissiveIntensity: 0.35, shininess: 30 });
+    tierMat.userData.shared = true;
+    for (let tier = 0; tier < 3; tier++) {
+      const tr = new THREE.Mesh(
+        new THREE.CylinderGeometry(30 + tier * 3.2, 28.5 + tier * 3.2, 1.6, 28, 1, true),
+        tierMat
+      );
+      tr.position.set(0, 4.2 + tier * 2.1, 0);
+      crowdGroup.add(tr);
+    }
+    // Толпа: инстансированные силуэты фанатов, прыгающие в такт бою
+    const fanCount = isSmallScreen ? 140 : 260;
+    const fanGeo = new THREE.BoxGeometry(0.55, 1.05, 0.4);
+    const fanPalette = ['#f59e0b', '#38bdf8', '#ef4444', '#10b981', '#a855f7', '#f8fafc', '#fde047'];
+    const fanRng = createPrng(31337);
+    const fanMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+    fanMat.userData.shared = true;
+    crowdFanMesh = new THREE.InstancedMesh(fanGeo, fanMat, fanCount);
+    crowdFanMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    crowdFanMesh.frustumCulled = false;
+    const fanColor = new THREE.Color();
+    for (let i = 0; i < fanCount; i++) {
+      const tier = Math.floor(fanRng() * 3);
+      const a = fanRng() * Math.PI * 2;
+      const rr = 29.2 + tier * 3.2 + fanRng() * 1.2;
+      const fan = {
+        x: Math.cos(a) * rr,
+        z: Math.sin(a) * rr,
+        baseY: 5.4 + tier * 2.1,
+        phase: fanRng() * Math.PI * 2,
+        speed: 2.2 + fanRng() * 2.4,
+        amp: 0.14 + fanRng() * 0.22,
+        yaw: a + Math.PI
+      };
+      crowdFans.push(fan);
+      fanColor.set(fanPalette[Math.floor(fanRng() * fanPalette.length)]);
+      crowdFanMesh.setColorAt(i, fanColor);
+      crowdFanDummy.position.set(fan.x, fan.baseY, fan.z);
+      crowdFanDummy.rotation.set(0, fan.yaw, 0);
+      crowdFanDummy.scale.set(1, 1, 1);
+      crowdFanDummy.updateMatrix();
+      crowdFanMesh.setMatrixAt(i, crowdFanDummy.matrix);
+    }
+    if (crowdFanMesh.instanceColor) crowdFanMesh.instanceColor.needsUpdate = true;
+    crowdGroup.add(crowdFanMesh);
+    // Развевающиеся знамёна Колизея (плоскости с волной вершин)
+    const bannerPalette = ['#dc2626', '#f59e0b', '#2563eb', '#7c3aed'];
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 7.5, 8), towerSteel);
+      pole.position.set(Math.sin(a) * 24.5, 5.2, Math.cos(a) * 24.5);
+      crowdGroup.add(pole);
+      const bGeo = new THREE.PlaneGeometry(2.6, 1.7, 8, 4);
+      const bMat = new THREE.MeshPhongMaterial({ color: bannerPalette[i % bannerPalette.length], emissive: bannerPalette[i % bannerPalette.length], emissiveIntensity: 0.25, side: THREE.DoubleSide, shininess: 20 });
+      bMat.userData.shared = true;
+      const cloth = new THREE.Mesh(bGeo, bMat);
+      cloth.position.set(Math.sin(a) * 24.5 + Math.cos(a) * 1.3, 7.6, Math.cos(a) * 24.5 - Math.sin(a) * 1.3);
+      cloth.rotation.y = a + Math.PI / 2;
+      cloth.userData = { basePos: cloth.position.clone(), phase: i * 0.8, geo: bGeo };
+      crowdGroup.add(cloth);
+      bannerCloths.push(cloth);
+    }
+  }
+
+  // ===== ПУЗЫРИ ЛАВЫ: кипящие купола на море магмы =====
+  const lavaBubbles = [];
+  {
+    const bubbleMat = new THREE.MeshPhongMaterial({ color: '#f97316', emissive: '#ea580c', emissiveIntensity: 1.6, shininess: 60 });
+    bubbleMat.userData.shared = true;
+    const bubbleRng = createPrng(999);
+    for (let i = 0; i < (isSmallScreen ? 8 : 16); i++) {
+      const b = new THREE.Mesh(new THREE.SphereGeometry(0.7 + bubbleRng() * 1.1, 10, 8), bubbleMat);
+      const a = bubbleRng() * Math.PI * 2;
+      const rr = 16 + bubbleRng() * 22;
+      b.position.set(Math.cos(a) * rr, -2.85, Math.sin(a) * rr);
+      b.scale.y = 0.35;
+      b.userData = { phase: bubbleRng() * Math.PI * 2, speed: 0.7 + bubbleRng() * 1.1 };
+      scene.add(b);
+      lavaBubbles.push(b);
+    }
+  }
+
   let currentArenaKey = '';
   let arenaFloorMesh = null;
   let arenaWallRing = null;
@@ -916,7 +1129,30 @@ export function createBattleStage3D(canvas) {
     arenaWallRing.rotation.x = Math.PI / 2;
     arenaWallRing.position.set(0, arenaSpec.openCliff ? 0.04 : 0.36, 0);
     arenaWallRing.castShadow = !arenaSpec.openCliff;
+    arenaWallRing.userData.baseEmissive = arenaSpec.openCliff ? 1.15 : 0.45;
     arenaGroup.add(arenaWallRing);
+
+    // Неоновое кольцо-маркер центра арены (пульсирует в такт бою!)
+    const centerRingMat = new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.55, depthWrite: false });
+    centerRingMat.userData.shared = true;
+    const centerRing = new THREE.Mesh(new THREE.RingGeometry(r * 0.30, r * 0.30 + 0.22, 40), centerRingMat);
+    centerRing.rotation.x = -Math.PI / 2;
+    centerRing.position.set(0, 0.02, 0);
+    centerRing.userData.isCenterRing = true;
+    arenaGroup.add(centerRing);
+
+    // Гарь и масляные пятна от прошлых боёв (тёмные диски на настиле)
+    const scorchMat = new THREE.MeshBasicMaterial({ color: '#0f172a', transparent: true, opacity: 0.38, depthWrite: false });
+    scorchMat.userData.shared = true;
+    const scorchRng = createPrng(555 + (arenaSpec.id || 0) * 100);
+    for (let i = 0; i < 7; i++) {
+      const sa = scorchRng() * Math.PI * 2;
+      const sr = 2.5 + scorchRng() * (r - 4);
+      const sc = new THREE.Mesh(new THREE.CircleGeometry(0.7 + scorchRng() * 1.3, 12), scorchMat);
+      sc.rotation.x = -Math.PI / 2;
+      sc.position.set(Math.cos(sa) * sr, 0.015, Math.sin(sa) * sr);
+      arenaGroup.add(sc);
+    }
 
     // Напольные вращающиеся 3D циркулярные пилы!
     const bladeMat = new THREE.MeshPhongMaterial({ color: '#e2e8f0', specular: '#ffffff', shininess: 120 });
@@ -987,9 +1223,13 @@ export function createBattleStage3D(canvas) {
   const chunkPool = [];
   const ringPool = [];
   const beamPool = [];
+  const trailPool = [];
+  const smokePool = [];
   const debrisList = []; // Активные искры/осколки из пула
   const beamList = [];   // Активные 3D-лучи из пула
   const ringList = [];   // Активные ударные волны из пула
+  const trailList = [];  // Шлейфы снарядов (затухающие призраки)
+  const smokeList = [];  // Дым повреждений при низком ХП
 
   const sparkGeo = new THREE.BoxGeometry(0.14, 0.14, 0.14);
   const armorChunkGeo = new THREE.BoxGeometry(0.42, 0.12, 0.34);
@@ -1022,7 +1262,7 @@ export function createBattleStage3D(canvas) {
 
   function spawnSparks3D(x, y, z, colorHex = '#fde047', count = 14, isArmorBreak = false) {
     const cap = activeTier === 'low' ? Math.max(3, Math.ceil(count * 0.45)) : (activeTier === 'med' ? Math.ceil(count * 0.75) : count);
-    if (debrisList.length > 110) return;
+    if (debrisList.length > 150) return;
     const mat = getSparkMat(colorHex);
     for (let i = 0; i < cap; i++) {
       const isChunk = isArmorBreak && i < 4;
@@ -1041,6 +1281,46 @@ export function createBattleStage3D(canvas) {
         ttl: isArmorBreak ? 1.35 : (0.35 + rng() * 0.35)
       });
     }
+    // Вспышка света на крупных попаданиях и взрывах!
+    if (count >= 14 || isArmorBreak) {
+      triggerFlash(x, y + 0.6, z, colorHex, isArmorBreak ? 14 : 9);
+    }
+  }
+
+  function spawnTrail3D(x, y, z, colorHex, scale) {
+    if (trailList.length > 60) return;
+    let entry = trailPool.pop();
+    if (!entry) {
+      const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.5, depthWrite: false });
+      const mesh = new THREE.Mesh(projSharedGeo, mat);
+      fxGroup.add(mesh);
+      entry = { mesh, mat, ttl: 0.28, maxTtl: 0.28 };
+    }
+    entry.mat.color.set(colorHex);
+    entry.mat.opacity = 0.5;
+    entry.mesh.position.set(x, y, z);
+    entry.mesh.scale.setScalar(scale || 0.7);
+    entry.mesh.visible = true;
+    entry.ttl = 0.28;
+    entry.maxTtl = 0.28;
+    trailList.push(entry);
+  }
+
+  function spawnSmoke3D(x, y, z) {
+    if (smokeList.length > 40) return;
+    let entry = smokePool.pop();
+    if (!entry) {
+      const mat = new THREE.MeshBasicMaterial({ color: '#475569', transparent: true, opacity: 0.45, depthWrite: false });
+      const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 8), mat);
+      fxGroup.add(mesh);
+      entry = { mesh, mat, ttl: 1.1, maxTtl: 1.1, vy: 1.6 };
+    }
+    entry.mesh.position.set(x + (rng() - 0.5) * 0.6, y, z + (rng() - 0.5) * 0.6);
+    entry.mesh.scale.setScalar(0.7 + rng() * 0.5);
+    entry.mesh.visible = true;
+    entry.ttl = 1.1;
+    entry.maxTtl = 1.1;
+    smokeList.push(entry);
   }
 
   function spawnShockwave3D(x, z, colorHex = '#38bdf8', maxScale = 4.2) {
@@ -1090,6 +1370,8 @@ export function createBattleStage3D(canvas) {
   // Состояние камеры: автомасштаб под телефон/ПК, учёт свободной зоны экрана, щипок 2 пальцами и 3 ракурса
   const camState = {
     mode: 'broadcast', // 'broadcast' | 'chase' | 'top'
+    baseFov: 44,
+    fovKick: 0,
     userYawOffset: 0.32,
     userPitch: 0.58,
     userDistMul: 1.0,
@@ -1121,6 +1403,7 @@ export function createBattleStage3D(canvas) {
     } else {
       camera.fov = 43;
     }
+    camState.baseFov = camera.fov;
     camState.aspectDistMul = aspect < 1.0 ? (1.10 + (1.0 - Math.max(0.42, aspect)) * 0.42) : 1.0;
 
     // Смещаем оптический центр 3D-камеры ровно в свободную область между верхней шапкой и нижним пультом!
@@ -1525,11 +1808,31 @@ export function createBattleStage3D(canvas) {
 
     if (botState.loadout.armor === 'dome_shield' && botState.shield > 1) {
       rig.shieldBubble.visible = true;
-      rig.shieldMat.opacity = 0.13 + 0.22 * (botState.shield / Math.max(1, botState.maxShield));
+      rig.shieldMat.opacity = 0.13 + 0.22 * (botState.shield / Math.max(1, botState.maxShield)) + Math.sin(rig.animClock * 6) * 0.04;
       rig.shieldBubble.rotation.y += dt * 1.2;
       rig.shieldBubble.rotation.x += dt * 0.45;
+      const shPulse = 1 + Math.sin(rig.animClock * 5.2) * 0.05;
+      rig.shieldBubble.scale.setScalar(shPulse);
     } else {
       rig.shieldBubble.visible = false;
+    }
+
+    // Дым и искры повреждений при низком ХП (робот «горит»!)
+    const hpRatio = botState.maxHp ? Math.max(0, botState.hp / botState.maxHp) : 1;
+    if (hpRatio < 0.32 && !botState.fellOut && activeTier !== 'low') {
+      rig.smokeAccum = (rig.smokeAccum || 0) + dt;
+      if (rig.smokeAccum > 0.22) {
+        rig.smokeAccum = 0;
+        spawnSmoke3D(botState.x, 1.15, botState.z);
+        if (hpRatio < 0.18 && rng() > 0.5) {
+          spawnSparks3D(botState.x, 0.9, botState.z, '#fb923c', 2, false);
+        }
+      }
+    }
+    // Пульс неоновой окантовки при форсаже
+    if (rig.neonMat) {
+      const boostingGlow = (botState.overdriveSec || 0) > 0;
+      rig.neonMat.emissiveIntensity = boostingGlow ? 2.2 + Math.sin(rig.animClock * 18) * 0.6 : 1.45;
     }
 
     const heatRatio = Math.min(1, (botState.heat || 0) / 100);
@@ -1568,6 +1871,7 @@ export function createBattleStage3D(canvas) {
     for (const sfx of (events.sfx || [])) {
       if (sfx === 'explosion') {
         camState.shake = Math.min(0.55, camState.shake + 0.34);
+        camState.fovKick = 1.0;
       }
       if (bout && (sfx === 'flipper' || sfx === 'hammer')) {
         if (botRigA && bout.botA.loadout.melee === sfx && bout.botA.meleeCd > 0.25) botRigA.swingTimer = 1.0;
@@ -1608,6 +1912,10 @@ export function createBattleStage3D(canvas) {
         projPool[i].visible = true;
         projPool[i].position.set(projs[i].x, 0.88, projs[i].z);
         projPool[i].material.color.set(projs[i].color || '#38bdf8');
+        // Светящийся шлейф за снарядом (призраки затухают за 0.28с)
+        if (activeTier !== 'low' && projs[i].ttl > 0.05) {
+          spawnTrail3D(projs[i].x, 0.88, projs[i].z, projs[i].color || '#38bdf8', 0.65);
+        }
       } else {
         projPool[i].visible = false;
       }
@@ -1641,6 +1949,78 @@ export function createBattleStage3D(canvas) {
     // Дышащее море лавы + живое качание прожекторов Колизея!
     lavaSea.position.y = -3.1 + Math.sin(arenaClock * 2.1) * 0.14;
     lavaGlow.intensity = 3.9 + Math.sin(arenaClock * 4.3) * 0.7;
+
+    // ===== КИНЕМАТОГРАФИЧНАЯ АТМОСФЕРА: небо, толпа, знамёна, пузыри, пыль, вспышки =====
+    if (skyGroup.userData.stars) {
+      skyGroup.userData.stars.material.opacity = 0.65 + Math.sin(arenaClock * 1.7) * 0.2;
+    }
+    if (skyGroup.userData.moonHalo) {
+      skyGroup.userData.moonHalo.material.opacity = 0.13 + Math.sin(arenaClock * 0.9) * 0.04;
+    }
+    if (skyGroup.userData.clouds) {
+      for (const cl of skyGroup.userData.clouds) {
+        cl.mesh.position.x += dt * cl.speed;
+        if (cl.mesh.position.x > 95) cl.mesh.position.x = -95;
+      }
+    }
+    if (crowdFanMesh) {
+      for (let fi = 0; fi < crowdFans.length; fi++) {
+        const fan = crowdFans[fi];
+        crowdFanDummy.position.set(fan.x, fan.baseY + Math.abs(Math.sin(arenaClock * fan.speed + fan.phase)) * fan.amp, fan.z);
+        crowdFanDummy.rotation.set(0, fan.yaw, 0);
+        crowdFanDummy.scale.set(1, 1, 1);
+        crowdFanDummy.updateMatrix();
+        crowdFanMesh.setMatrixAt(fi, crowdFanDummy.matrix);
+      }
+      crowdFanMesh.instanceMatrix.needsUpdate = true;
+    }
+    for (const cloth of bannerCloths) {
+      const pos = cloth.geometry.attributes.position;
+      const t = arenaClock * 3.2 + cloth.userData.phase;
+      for (let vi = 0; vi < pos.count; vi++) {
+        const vx = pos.getX(vi);
+        const k = (vx + 1.3) / 2.6;
+        pos.setZ(vi, Math.sin(t + vx * 2.2) * 0.22 * k);
+      }
+      pos.needsUpdate = true;
+      cloth.geometry.computeVertexNormals();
+    }
+    for (const b of lavaBubbles) {
+      const s = 1 + Math.sin(arenaClock * b.userData.speed + b.userData.phase) * 0.45;
+      b.scale.set(s, 0.35 * s, s);
+      b.position.y = -2.85 + Math.sin(arenaClock * b.userData.speed * 1.3 + b.userData.phase) * 0.18;
+    }
+    for (let di = 0; di < dustMotes.length; di++) {
+      const mote = dustMotes[di];
+      dustDummy.position.set(
+        mote.x + Math.sin(arenaClock * 0.4 + mote.phase) * mote.drift * 1.8,
+        mote.baseY + Math.sin(arenaClock * mote.speed + mote.phase) * 0.7,
+        mote.z
+      );
+      dustDummy.rotation.set(mote.rotX + arenaClock * 0.5, mote.rotY + arenaClock * 0.8, 0);
+      dustDummy.scale.set(1, 1, 1);
+      dustDummy.updateMatrix();
+      dustMesh.setMatrixAt(di, dustDummy.matrix);
+    }
+    if (dustMesh) dustMesh.instanceMatrix.needsUpdate = true;
+    // Затухание вспышки взрыва
+    if (flashState.intensity > 0.01) {
+      flashState.intensity = Math.max(0, flashState.intensity - dt * flashState.decay * 8);
+      flashLight.intensity = flashState.intensity;
+    } else {
+      flashLight.intensity = 0;
+    }
+    // Пульс неонового кольца арены и кромки обрыва
+    if (arenaWallRing) {
+      const base = arenaWallRing.userData.baseEmissive || 0.45;
+      arenaWallRing.material.emissiveIntensity = base + Math.sin(arenaClock * 3.4) * 0.28;
+    }
+    for (const ch of arenaGroup.children) {
+      if (ch.userData && ch.userData.isCenterRing) {
+        ch.material.opacity = 0.42 + Math.sin(arenaClock * 2.6) * 0.18;
+        ch.rotation.z += dt * 0.25;
+      }
+    }
 
     for (const sb of searchBeams) {
       const tx = Math.sin(arenaClock * 0.85 + sb.phase) * 7.5;
@@ -1714,6 +2094,30 @@ export function createBattleStage3D(canvas) {
         continue;
       }
       b.mat.opacity = b.ttl / b.maxTtl;
+    }
+    for (let i = trailList.length - 1; i >= 0; i--) {
+      const t = trailList[i];
+      t.ttl -= dt;
+      if (t.ttl <= 0) {
+        t.mesh.visible = false;
+        trailPool.push(t);
+        trailList.splice(i, 1);
+        continue;
+      }
+      t.mat.opacity = (t.ttl / t.maxTtl) * 0.5;
+    }
+    for (let i = smokeList.length - 1; i >= 0; i--) {
+      const s = smokeList[i];
+      s.ttl -= dt;
+      if (s.ttl <= 0) {
+        s.mesh.visible = false;
+        smokePool.push(s);
+        smokeList.splice(i, 1);
+        continue;
+      }
+      s.mesh.position.y += s.vy * dt;
+      s.mesh.scale.setScalar(s.mesh.scale.x + dt * 0.9);
+      s.mat.opacity = (s.ttl / s.maxTtl) * 0.45;
     }
     if (aimReticle.visible) {
       aimReticle.rotation.y += dt * 3.0;
@@ -1791,8 +2195,18 @@ export function createBattleStage3D(canvas) {
       const midZ = (minZ + maxZ) * 0.5;
       const sep = Math.hypot(maxX - minX, maxZ - minZ);
       const effZoom = camState.userDistMul * camState.aspectDistMul;
+      const isKO = Boolean(bout.finished && (bout.botA.hp <= 0 || bout.botB.hp <= 0));
+      const koWinner = bout.botA.hp > 0 ? bout.botA : bout.botB;
 
-      if (camState.mode === 'chase' && !bout.isShowMatch) {
+      if (isKO && camState.mode === 'broadcast' && !bout.isShowMatch) {
+        const closeDist = 8.5 * effZoom;
+        tmpTargetPos.set(
+          koWinner.x + Math.sin(camState.userYawOffset) * closeDist,
+          4.8,
+          koWinner.z - Math.cos(camState.userYawOffset) * closeDist
+        );
+        tmpTargetLook.set(koWinner.x, 1.05, koWinner.z);
+      } else if (camState.mode === 'chase' && !bout.isShowMatch) {
         const backDist = 6.8 * effZoom;
         tmpTargetPos.set(
           bout.botA.x - Math.sin(bout.botA.yaw) * backDist,
@@ -1857,6 +2271,14 @@ export function createBattleStage3D(canvas) {
 
     stepFx(dt);
 
+    // Кинематографичная камера: FOV-удар при взрывах + наезд при нокауте
+    camState.fovKick = Math.max(0, (camState.fovKick || 0) - dt * 14);
+    const baseFov = camState.baseFov || camera.fov;
+    const targetFov = baseFov + camState.fovKick * 6;
+    if (Math.abs(targetFov - camera.fov) > 0.05) {
+      camera.fov = targetFov;
+      camera.updateProjectionMatrix();
+    }
     if (camState.shake > 0.001) {
       camState.shake = Math.max(0, camState.shake - dt * 1.8);
       camera.position.set(

@@ -107,6 +107,15 @@
   ];
 
   // ==================== СОСТОЯНИЕ БОЙЦА И РАСЧЁТ ДАТЧИКОВ 16D ====================
+  function seedFighterCritRng(id, loadout, x, z) {
+    var key = String(id) + '|' + Math.round(x * 100) + '|' + Math.round(z * 100) + '|' + (loadout.melee || '');
+    var hash = 2166136261;
+    for (var i = 0; i < key.length; i++) {
+      hash = Math.imul(hash ^ key.charCodeAt(i), 16777619) >>> 0;
+    }
+    return hash || 1;
+  }
+
   function createFighterState(id, loadout, x, z, yaw, isBoss) {
     var st = PartsMod.computeRobotStats(loadout);
     var bossHpMul = isBoss ? 1.22 : 1.0;
@@ -145,7 +154,14 @@
       dodgesCount: 0,
       activeNodeIds: [],
       activeRopeIds: [],
-      winningRule: ''
+      winningRule: '',
+      // ===== КОМБО-СИСТЕМА И СТАТИСТИКА БОЯ =====
+      combo: 0,
+      comboTimer: 0,
+      maxCombo: 0,
+      crits: 0,
+      hitsLanded: 0,
+      critRngState: seedFighterCritRng(id, loadout, x, z)
     };
   }
 
@@ -226,6 +242,14 @@
     return obs;
   }
 
+  // Детерминированный ГПСЧ для критов: отдельный поток на бойца, повторяемый и без Math.random.
+  function nextCritRoll(attacker) {
+    var state = (attacker.critRngState >>> 0) || 1;
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    attacker.critRngState = state || 1;
+    return state / 4294967296;
+  }
+
   function inflictDamage(attacker, victim, rawDmg, hitDirX, hitDirZ, pierceShield, events) {
     var dmg = rawDmg;
     // Учитываем угол попадания (в лоб или в борт) и целостность навесной брони!
@@ -247,17 +271,64 @@
       dmg -= absorbed;
     }
 
+    // ===== КРИТ: 12% шанс на ×1.6 урона (с бонусом от сенсора!) =====
+    var isCrit = false;
+    if (attacker && dmg > 4) {
+      var critChance = 0.12 + (attacker.stats.sensor.critBonus || 0) * 0.5;
+      if (nextCritRoll(attacker) < critChance) {
+        dmg *= 1.6;
+        isCrit = true;
+        attacker.crits = (attacker.crits || 0) + 1;
+      }
+    }
+
+    // ===== КОМБО: серия попаданий в окне 2.2с растит множитель до ×1.5 =====
+    var comboMul = 1.0;
+    if (attacker && dmg > 3) {
+      if ((attacker.comboTimer || 0) > 0) {
+        attacker.combo = (attacker.combo || 0) + 1;
+      } else {
+        attacker.combo = 1;
+      }
+      attacker.comboTimer = 2.2;
+      attacker.maxCombo = Math.max(attacker.maxCombo || 0, attacker.combo);
+      attacker.hitsLanded = (attacker.hitsLanded || 0) + 1;
+      comboMul = 1 + Math.min(0.5, (attacker.combo - 1) * 0.07);
+      dmg *= comboMul;
+    }
+
     victim.hp = Math.max(0, victim.hp - dmg);
     victim.outOfCombatSec = 0;
     victim.damageTaken += dmg;
     if (attacker) attacker.damageDealt += dmg;
     if (events && dmg >= 8) {
+      var combo = attacker ? (attacker.combo || 0) : 0;
+      var popText = '-' + Math.round(dmg);
+      var popColor = dmg >= 28 ? '#fb7185' : '#fde047';
+      if (isCrit) {
+        popText = 'КРИТ ' + popText + '!';
+        popColor = '#fde047';
+      } else if (combo >= 4) {
+        popText = popText + ' ×' + combo;
+        popColor = '#fb923c';
+      } else if (combo >= 2) {
+        popText = popText + ' ×' + combo;
+        popColor = '#fbbf24';
+      }
       events.pops.push({
         x: victim.x,
         z: victim.z,
-        text: '-' + Math.round(dmg),
-        color: dmg >= 28 ? '#fb7185' : '#fde047'
+        text: popText,
+        color: popColor,
+        crit: isCrit,
+        combo: combo,
+        attackerId: attacker ? attacker.id : null,
+        victimId: victim ? victim.id : null
       });
+      // Хит-стоп на тяжёлых попаданиях (молот, клин, крит) — главный клиент заморозит кадр на 40мс!
+      if (isCrit || rawDmg >= 34) {
+        events.sfx.push('hitstop');
+      }
     }
 
     // Срыв навесной бронеплиты при накоплении 45% урона!
@@ -308,6 +379,11 @@
       me.utilCd = Math.max(0, me.utilCd - dt);
       me.overdriveSec = Math.max(0, me.overdriveSec - dt);
       me.stunSec = Math.max(0, me.stunSec - dt);
+      // Комбо гаснет, если 2.2с без попаданий
+      if ((me.comboTimer || 0) > 0) {
+        me.comboTimer -= dt;
+        if (me.comboTimer <= 0) me.combo = 0;
+      }
 
       // Честная вертикальная 3D-физика полёта в воздухе от пневмо-подброса, взрыва мины и удара молота!
       if (me.airY > 0 || me.airVy > 0) {
@@ -678,6 +754,10 @@
         ex.meleeCd = Math.max(0, ex.meleeCd - dt);
         ex.rangedCd = Math.max(0, ex.rangedCd - dt);
         ex.stunSec = Math.max(0, ex.stunSec - dt);
+        if ((ex.comboTimer || 0) > 0) {
+          ex.comboTimer = Math.max(0, ex.comboTimer - dt);
+          if (ex.comboTimer <= 0) ex.combo = 0;
+        }
         ex.heat = Math.max(0, ex.heat - ex.stats.coolingRate * dt);
         if (ex.stunSec <= 0) {
           ex.yaw = wrapAngle(ex.yaw + clamp(Number(cmdEx.turn) || 0, -1, 1) * ex.stats.turnRate * dt);

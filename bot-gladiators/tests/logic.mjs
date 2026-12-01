@@ -87,6 +87,25 @@ game.campaign.controlMode = 'manual';
 game.step(0.04, { throttle: 1, turn: 0, strafe: 0, fireMelee: true, fireRanged: false, useUtility: false });
 check('Пневмо-клин подбрасывает врага вверх по оси Y в 3D (airY > 0)',
   duelBout.botB.airVy > 0 && duelBout.botB.airY > 0, `airY=${duelBout.botB.airY}`);
+check('попадание начисляет серию комбо и сохраняет индивидуальный сид критов бойца',
+  duelBout.botA.hitsLanded >= 1 && duelBout.botA.maxCombo >= 1 && Number.isFinite(duelBout.botA.critRngState));
+
+function playCritReplay() {
+  const replayGame = Arena.createBotGladiatorsGame({ seed: 6062026, viewport: { width: 160, height: 90 } });
+  replayGame.applyBlueprint('toreador');
+  replayGame.campaign.controlMode = 'manual';
+  const bout = replayGame.startQuickDuel('ripper');
+  bout.botA.x = 0; bout.botA.z = 0; bout.botA.yaw = 0;
+  bout.botB.x = 0; bout.botB.z = 2.2; bout.botB.yaw = Math.PI;
+  for (let i = 0; i < 26 && replayGame.campaign.status === 'fighting'; i++) {
+    replayGame.step(0.04, { throttle: 0, turn: 0, strafe: 0, fireMelee: true, fireRanged: true, useUtility: false });
+  }
+  return [bout.botA.hitsLanded, bout.botA.crits, bout.botA.maxCombo, Math.round(bout.botA.damageDealt * 1000)];
+}
+const replayOne = playCritReplay();
+const replayTwo = playCritReplay();
+check('криты и комбо воспроизводятся детерминированно в двух идентичных боях',
+  replayOne.join(',') === replayTwo.join(','), `${replayOne} vs ${replayTwo}`);
 
 // 6. Чистота журнала ToolGuard
 const audit = game.engine.tools.watch.auditLog();
