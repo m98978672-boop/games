@@ -13,7 +13,7 @@ const engine = createEngine({ modules: ['anim'], heightField: { width: 43, heigh
 const T = engine.tools;
 const rng = createRng(7742);
 const inspected = new Map();
-const city = createCity({ build: { placeEntity: T.build.placeEntity, fromRecipe: args => {
+const city = createCity({ build: { indexed: T.build.indexed, placeEntity: T.build.placeEntity, fromRecipe: args => {
   if (['near:-1,0', 'far:-1,0', 'base:1,1', 'ground'].includes(args.modelId)) inspected.set(args.modelId, args.ops);
   return T.build.fromRecipe(args);
 }}, anim: T.anim }, () => rng.next());
@@ -287,4 +287,21 @@ test('спарринг: замах, блок, HP, победа и выход з�
   for (let i=0;i<6;i++) { stepSparring(state,p,11+i*2,false); stepSparring(state,p,12+i*2,false); }
   assert.equal(state.result,'loss');
   assert.equal(state.hp,0);
+});
+
+
+test('новый RatCore загружает раскраску плиты и рисует её без отдельной накладки', () => {
+  const { surface } = city.getFloor(city.entries.find(e => !e.walkIn));
+  const gl = createHeadlessWebGL2Context();
+  const uploads = [];
+  const upload = gl.bufferData;
+  gl.bufferData = (...args) => { uploads.push(args[1]); upload(...args); };
+  checked(T.look.setBackend({ backend: 'webgl2', gl }));
+  checked(T.look.at({ x: 0, y: -5, h: 2, targetX: 0, targetY: 0, targetH: 1 }));
+  const frame = checked(T.look.renderWebGL2({ ids: [surface], width: 320, height: 180, twoSided: true }));
+  assert.equal(frame.drawCalls, 1);
+  const data = uploads.find(a => a instanceof Float32Array);
+  const colors = new Set();
+  for (let i = 6; i < data.length; i += 10) colors.add([...data.slice(i,i+3)].join(','));
+  assert.ok(colors.size >= 4);
 });

@@ -561,8 +561,9 @@ function render(now) {
   }
   checked(T.look.at(cam));
   if (playing && floorRoom) {
-    const id = floorRoom.interior.id;
-    checked(T.look.renderWebGL2({ ids: [id], poses: { [id]: { h: 1 + floorElevation(floorRoom.floor) } }, width, height, bgRgb: [.41,.45,.43], sunDir: [.38,.76,.39],
+    const { id, surface } = floorRoom.interior;
+    const pose = { h: 1 + floorElevation(floorRoom.floor) };
+    checked(T.look.renderWebGL2({ ids: [id, surface], poses: { [id]: pose, [surface]: pose }, width, height, bgRgb: [.41,.45,.43], sunDir: [.38,.76,.39],
       lightTint: [1.0,.98,.92], twoSided: true }));
   } else {
   const ids = [...city.extras], poses = Object.create(null);
