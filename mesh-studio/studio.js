@@ -430,7 +430,7 @@ function updateButtons() {
   $('#btn-export-obj').disabled = state.scene.length === 0;
   $('#btn-export-json').disabled = state.scene.length === 0;
   const hasSelection = Boolean(state.selected);
-  for (const id of ['#btn-texture-apply', '#btn-texture-clear']) {
+  for (const id of ['#btn-texture-apply', '#btn-texture-facet', '#btn-texture-clear']) {
     const el = $(id);
     if (el) el.disabled = !hasSelection;
   }
@@ -917,15 +917,17 @@ function selectTexture(kind) {
   updateButtons();
 }
 
-function applyTextureToSelected() {
+function applyTextureToSelected({ soften = true } = {}) {
   const item = currentItem();
   if (!item) { textureStatus('Сначала выберите модель в списке справа.'); return; }
   if (state.editing) { textureStatus('Сначала закончите правку формы: текстура ляжет на новую форму.'); return; }
   try {
     const tex = ensureTexture();
-    const updated = applyTexture(state.engine, item, tex, { soften: true });
+    const updated = applyTexture(state.engine, item, tex, { soften });
     commit(replaceItem(state.scene, item.id, updated), `Текстура «${tex.label}» наложена на ${item.name}.`);
-    textureStatus(`На «${item.name}» наложен рисунок «${tex.label}» (${tex.width}×${tex.height}).`);
+    textureStatus(soften
+      ? `На «${item.name}» наложен рисунок «${tex.label}» (${tex.width}×${tex.height}).`
+      : `На «${item.name}» наложен рисунок «${tex.label}» гранями: у каждой грани свой цвет.`);
     state.dirty = true;
     scheduleRender();
   } catch (err) {
@@ -969,7 +971,9 @@ function bindTextureUI() {
     });
   }
   const apply = $('#btn-texture-apply');
-  if (apply) apply.addEventListener('click', applyTextureToSelected);
+  if (apply) apply.addEventListener('click', () => applyTextureToSelected({ soften: true }));
+  const facet = $('#btn-texture-facet');
+  if (facet) facet.addEventListener('click', () => applyTextureToSelected({ soften: false }));
   const clear = $('#btn-texture-clear');
   if (clear) clear.addEventListener('click', clearTexture);
   for (const id of ['#texture-seed', '#texture-size']) {

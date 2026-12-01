@@ -120,7 +120,7 @@ const ids = [
   'edit-count', 'edit-hint',
   // текстуры и стык моделей
   'texture-list', 'texture-seed', 'texture-size', 'btn-texture-apply',
-  'btn-texture-clear', 'texture-status',
+  'btn-texture-facet', 'btn-texture-clear', 'texture-status',
   'stat-gap', 'gap-tolerance', 'btn-snap-x', 'btn-snap-y', 'btn-close-gaps', 'gap-status',
 ];
 for (const id of ids) elements.set(id, makeEl(id === 'view' ? 'canvas' : 'div', id));
@@ -348,6 +348,20 @@ console.log('Текстуры и стык моделей в интерфейсе
   check('наложение не добавило лишних моделей', sceneList3.children.length === sceneBeforeTexture);
   check('статус текстуры осмысленный', /наложен|текстур|выберите/i.test(elements.get('texture-status').textContent),
     elements.get('texture-status').textContent);
+
+  // Гранёный вариант: та же текстура, но каждая грань своим цветом.
+  const facet = elements.get('btn-texture-facet');
+  check('кнопка «Гранями» есть в панели', Boolean(facet));
+  if (facet) {
+    check('«Гранями» доступна при выделении', facet.disabled === false, String(facet.disabled));
+    const beforeFacet = sceneList3.children.length;
+    facet.click();
+    await new Promise((r) => setTimeout(r, 40));
+    check('запекание гранями не добавило моделей', sceneList3.children.length === beforeFacet,
+      `${beforeFacet} → ${sceneList3.children.length}`);
+    check('запекание гранями отчиталось', /гран|наложен|Не вышло/i.test(
+      elements.get('texture-status').textContent), elements.get('texture-status').textContent);
+  }
 
   // Зазор: бейдж обязан быть числом или словом, но не прочерком.
   check('бейдж зазора заполнен', !/—/.test(elements.get('stat-gap').innerHTML || '') ||

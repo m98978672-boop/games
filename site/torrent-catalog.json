@@ -7,7 +7,7 @@
     "storefront": 20,
     "collection": 216,
     "files": 2190,
-    "totalBytes": 54506367,
+    "totalBytes": 54508051,
     "chunks": 406,
     "blockedFiles": 5
   },
@@ -5839,8 +5839,8 @@
       "play": "mesh-studio/index.html",
       "cover": "site/assets/truck-showroom.webp",
       "dir": "mesh-studio",
-      "infoHash": "54a48f7078381e5982bae33dbdc6b6cca4190db766f22b52efa4023c4e1d6289",
-      "totalSize": 251638,
+      "infoHash": "251b1018104e2d2dac70cbf24eeec4d969e992f7d1aa261d521f5f36fcd465ee",
+      "totalSize": 253322,
       "chunkSize": 262144,
       "chunkCount": 1,
       "fileCount": 9,
@@ -5857,13 +5857,13 @@
         },
         {
           "path": "engine-adapter.js",
-          "size": 40218,
-          "sha256": "03f76866ee2bb1b343a6e573de3459c17ff1f8967e795fd29a78e8a8004aa05e"
+          "size": 40821,
+          "sha256": "acdefe4b8faaab3c0bd9455ce459eefd25f1d3922705321171602ab69f664201"
         },
         {
           "path": "index.html",
-          "size": 13538,
-          "sha256": "9829ff8f67af50c1ccf0bf3edee0a75ffc0b86510e79dea9c203f19977ac8308"
+          "size": 13769,
+          "sha256": "22fa9dfa75a38bef800e69f21d9e842875b125fdf718a56bc4cabd2700d3ff60"
         },
         {
           "path": "package.json",
@@ -5877,8 +5877,8 @@
         },
         {
           "path": "studio.bundle.js",
-          "size": 73557,
-          "sha256": "f7cd627f3615cf7f34fa7bb44afaa5d9a5ab30eff6d16042c7a49afe2e7510b5"
+          "size": 74053,
+          "sha256": "8e1b629f5ab752db4423275cd5853b627c1ad5971086619c35bcece6bf58011c"
         },
         {
           "path": "studio.css",
@@ -5887,8 +5887,8 @@
         },
         {
           "path": "studio.js",
-          "size": 60722,
-          "sha256": "07fe71504a06dfe158e7be0021b91c1fc24ddfa733f3e955c90950bdff391cf5"
+          "size": 61076,
+          "sha256": "cd8eb27af810614813ad0e38b73e11b336b0e512658b14a4b3f376d68000052c"
         }
       ],
       "blocked": [],

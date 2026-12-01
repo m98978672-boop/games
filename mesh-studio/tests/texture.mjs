@@ -193,6 +193,54 @@ console.log('\nUV выживают после build.indexed');
   }
 }
 
+/* ---------- 7в. Гранёный режим: у каждой грани свой цвет ----------
+
+   Здесь тоже была поломка: при soften:false всем вершинам ставился цвет
+   ПЕРВОГО треугольника (triColors[0]), поэтому «мозаика» выходила ровным
+   тоном — на глаз не отличить от заливки одним цветом. */
+
+console.log('\nЗапекание гранями: цвет своей грани, а не первой');
+
+{
+  const model = createShape(engine, 'box', { position: [0, 0, 0] });
+  const tex = generateTexture(engine, { kind: 'bricks', size: 64, seed: 4242 });
+  const smooth = bakeTexture(engine, model, tex, { soften: true });
+  const facet = bakeTexture(engine, model, tex, { soften: false });
+
+  const uniq = (arr) => new Set(Array.from(arr)).size;
+  const smoothCount = uniq(smooth.colors);
+  const facetCount = uniq(facet.colors);
+
+  check('гранёный режим даёт больше одного цвета', facetCount > 1, `${facetCount} цветов`);
+  check('гранёный режим не повторяет первую грань', facetCount > 2,
+    `${facetCount} цветов при ${facet.triColors.length} гранях`);
+  check('сглаженный режим тоже не однотонный', smoothCount > 1, `${smoothCount} цветов`);
+
+  // Вершину могут делить несколько граней (у куба вершина на стыке — две),
+  // поэтому цвет вершины обязан совпадать с цветом хотя бы одной из них,
+  // но не обязан — со всеми.
+  const uvs = meshUVs(engine, model.mesh);
+  const arrays = meshData(engine, model.mesh);
+  const pack = (c) => packColor(c.map((x) => Math.max(0, Math.min(255, Math.round(x)))));
+  const perVertex = new Map();
+  for (let t = 0; t < facet.triColors.length; t++) {
+    const c = pack(facet.triColors[t]);
+    for (let k = 0; k < 3; k++) {
+      const v = arrays.indices[t * 3 + k];
+      if (!perVertex.has(v)) perVertex.set(v, new Set());
+      perVertex.get(v).add(c);
+    }
+  }
+  let wrong = 0;
+  for (const [v, allowed] of perVertex) if (!allowed.has(facet.colors[v])) wrong++;
+  check('каждая вершина несёт цвет одной из своих граней', wrong === 0,
+    `${wrong} из ${perVertex.size} вершин с чужим цветом`);
+  check('цвет вершины не прибит к первой грани',
+    new Set(Array.from(facet.colors)).size > 1,
+    `${new Set(Array.from(facet.colors)).size} цвет(ов)`);
+  check('UV у меша на месте', Boolean(uvs && uvs.length > 0));
+}
+
 /* ---------- 8. Упаковка цвета ---------- */
 
 console.log('\nЦвет: та же упаковка, что у движка');

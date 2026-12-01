@@ -697,10 +697,14 @@ export function bakeTexture(engine, item, texture, { arrays = null, soften = tru
   // Собираем цвет вершины из граней, которые её делят.
   const sum = new Float64Array(vertCount * 3);
   const hits = new Uint32Array(vertCount);
+  // Первая грань, которой принадлежит вершина: нужна для гранёного вида,
+  // когда каждая вершина красится цветом своей грани, а не общей средней.
+  const firstTri = new Int32Array(vertCount).fill(-1);
   for (let t = 0; t < triCount; t++) {
     const c = triColors[t];
     for (let k = 0; k < 3; k++) {
       const v = indices[t * 3 + k];
+      if (firstTri[v] < 0) firstTri[v] = t;
       sum[v * 3] += c[0];
       sum[v * 3 + 1] += c[1];
       sum[v * 3 + 2] += c[2];
@@ -710,9 +714,11 @@ export function bakeTexture(engine, item, texture, { arrays = null, soften = tru
   for (let v = 0; v < vertCount; v++) {
     const n = hits[v] || 1;
     let rgb = [sum[v * 3] / n, sum[v * 3 + 1] / n, sum[v * 3 + 2] / n];
-    if (!soften) {
-      // Без сглаживания: цвет грани целиком, гранёный вид.
-      rgb = hits[v] ? triColors[0] : rgb;
+    if (!soften && firstTri[v] >= 0) {
+      // Без сглаживания: цвет своей грани, гранёный вид. Раньше здесь
+      // брался triColors[0], то есть вся модель красилась цветом первой
+      // грани — вместо мозаики получался ровный тон.
+      rgb = triColors[firstTri[v]];
     }
     colors[v] = packColor(rgb.map((x) => Math.max(0, Math.min(255, Math.round(x)))));
   }
