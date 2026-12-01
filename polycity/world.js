@@ -1,4 +1,4 @@
-import { VAN_START, DELIVERY, createDelivery } from './delivery.js';
+import { VAN_START, DELIVERY, GARAGE, createDelivery } from './delivery.js';
 import { floorSurface } from './floor-surface.js';
 import { RING } from './sparring.js';
 import { floorCount, FLOOR_WALLS, buildingInterior } from './floors.js';
@@ -44,7 +44,7 @@ export function createCity(T, rng) {
     return id;
   }
   function actor(id, ops, x, y, h, pose) {
-    model(id, ops, x, y, h, 0, id.startsWith('car-') ? 'vehicle-material' : undefined);
+    model(id, ops, x, y, h, 0, id.startsWith('car-') ? 'vehicle-material' : id.startsWith('van-') ? 'vehicle-lamps' : undefined);
     actors.push({ id, pose });
   }
   function tree(ops, walls, x, y, scale = 1, broadleaf = false) {
@@ -165,7 +165,7 @@ export function createCity(T, rng) {
     for (const s of [-1, 1]) {
       wall(6, 5.7, .46, PALE, s * 5, -7.5, .25, true);
       deco(4.5, 2, .12, '#628895', s * 5, -7.76, 2.05);
-      deco(.23, 5.4, .62, color, s * 2, -7.78, .25);
+      deco(.23, 5.4, .62, color, s * 2, -7.78, .25, true);
       deco(2.8, .64, 1.6, place.kind === 'КАФЕ' ? '#b78b68' : '#6d8587', s * 4.6, 2.7, .25, true);
       deco(1.7, .09, 1.3, color, s * 4.6, 2.7, .89);
       deco(4.8, .09, 1.1, '#b1c4b9', s * 4.5, -2, 5.52);
@@ -177,7 +177,7 @@ export function createCity(T, rng) {
     deco(3.5, .027, 14.7, '#b6c7bc', 0, -.1, .39);
     deco(2.8, 1.1, 1.4, '#718491', 0, 5.95, .25, true);
     for (const side of [-1, 1]) {
-      deco(.26, 3.2, .55, color, side * 2.3, -9.3, .25);
+      deco(.26, 3.2, .55, color, side * 2.3, -9.3, .25, true);
       deco(.72, .2, .62, color, side * 2.3, -9.3, 3.43);
     }
     deco(5.2, .22, 1.7, color, 0, -9, 3.46);
@@ -237,9 +237,22 @@ export function createCity(T, rng) {
     add(base, box(23, .13, 23, WALK), 0, 0, .12);
     const place = PLACES.find(p => p.x === x && p.y === y);
     const isPark = !place && ((i === -1 && j === -1) || i === -5 || (i * 3 + j * 5) % 13 === 0);
-    if (isPark && Math.abs(i) < 2 && Math.abs(j) < 2) walls.push({ x: 0, y: 0, w: 6, d: 6 });
+    if (isPark && Math.abs(i) < 2 && Math.abs(j) < 2) walls.push({ x: 0, y: 0, w: 6.6, d: 6.6, radius: 3.3 });
     if (place) landmark(near, far, walls, footprints, place);
-    else if (isPark) park(base, walls, x, y, Math.abs(i) < 2 && Math.abs(j) < 2);
+    else if (isPark) {
+      park(base, walls, x, y, Math.abs(i) < 2 && Math.abs(j) < 2);
+      const solid = (w,h,d, color, px,py,z) => {
+        add(near,box(w,h,d,color),px,py,z);
+        walls.push({x:px,y:py,w,d});
+      };
+      // Actual furniture footprints, not one invisible rectangle over the whole park.
+      solid(1.17,.94,.7,'#826346',-5,-5,.27);
+      add(near,box(1.25,.09,.77,'#aa845c'),-5,-5,1.21);
+      solid(.48,.87,.52,'#576b63',5.7,-5,.27);
+      add(near,box(.54,.09,.56,'#414e48'),5.7,-5,1.14);
+      for(const side of [-1,1]) solid(.17,2.15,.17,'#576b63',5+side*.8,6,.27);
+      add(near,box(2.16,.16,1.05,'#87624e'),5,6,2.42);
+    }
     else {
       const height = 7 + 15 * rng() + Math.max(0, 4 - Math.hypot(i, j)) * 4.9;
       tower(near, far, walls, footprints, -4.9, 2.4, 10.3, 13, height, BUILDINGS[Math.floor(rng() * BUILDINGS.length)], i - j, x, y);
@@ -258,8 +271,9 @@ export function createCity(T, rng) {
       add(near, box(1.48, .14, 3.45, '#607f8a'), 10.16, -5.6, 2.55);
       add(near, box(.49, .46, 2.4, '#aa8766'), 9.85, -5.6, .25);
       walls.push({ x: 9.75, y: -5.6, w: .55, d: 3.25 });
-      add(near, box(.14, 2.45, .14, '#50696d'), 10.82, -7.55, .25);
-      add(near, box(.26, .45, .31, '#82bcc5'), 10.82, -7.55, 2.7);
+      walls.push({ x: 9.85, y: -7.55, w: .14, d: .14 });
+      add(near, box(.14, 2.45, .14, '#50696d'), 9.85, -7.55, .25);
+      add(near, box(.26, .45, .31, '#82bcc5'), 9.85, -7.55, 2.7);
     }
     // Utility furniture on a subset of sidewalks, outside through paths.
     if ((i + j) % 3 === 0) {
@@ -311,7 +325,14 @@ export function createCity(T, rng) {
     add(vanMesh,box(.19,.17,.07,'#a74939'),side*.59,-1.76,.65);
   }
   sign(vanMesh,'РАДИО',0,-1.666,1.24,.047,'#ded4b3');
-  actor('car-delivery',vanMesh,VAN_START.x,VAN_START.y,1.14,()=>({x:van.x,y:van.y,yawDeg:-van.yaw*180/Math.PI}));
+  const vanPose=()=>({x:van.x,y:van.y,yawDeg:-van.yaw*180/Math.PI});
+  actor('car-delivery',vanMesh,VAN_START.x,VAN_START.y,1.14,vanPose);
+  for (const front of [true,false]) {
+    const bulbs=[];
+    for (const side of [-1,1]) add(bulbs,box(front?.23:.15,.12,.025,front?'#fff3b9':'#ff6d48'),side*(front?.51:.59),front?1.805:-1.805,.68);
+    actor(`van-${front?'head':'stop'}-lights`,bulbs,VAN_START.x,VAN_START.y,1.14,()=>
+      (front?van.lights:van.braking||van.lights)?vanPose():null);
+  }
   for (let i = 0; i < 38; i++) {
     const car = [], vehicle = makeCar(i);
     cars.push(vehicle);
@@ -464,7 +485,17 @@ export function createCity(T, rng) {
       if (end > start) cells.get(`-5,${j}`).push({ x, y: (end + start) / 2, w: .14, d: end - start });
     }
   }
+  const addCollider=(x,y,w,d)=>cells.get(`${Math.floor(x/CELL)},${Math.floor(y/CELL)}`).push({x,y,w,d});
+  const serviceMesh=[];
+  add(serviceMesh,box(1.12,1.65,1.75,'#576b63'),0,0,.25);
+  add(serviceMesh,box(1.20,.14,1.82,'#826346'),0,0,1.9);
+  add(serviceMesh,box(.76,.74,.08,'#414e48'),0,-.874,.63);
+  sign(serviceMesh,'СЕРВИС',0,-.865,1.51,.028,'#eadcb0');
+  extras.push(model('garage',serviceMesh,-6.35,GARAGE.y,1,0,'building-material'));
+  addCollider(-6.35,GARAGE.y,1.12,1.75);
   for (const stop of FERRY_STOPS) {
+    addCollider(-152.52,stop.y-1.91,.16,.13);
+    addCollider(-153.45,stop.y-3.15,.15,.15);
     sign(docks, 'ПРИЧАЛ', 4.48, stop.y - 1.91, 1.94, .08, '#e8eed5');
     add(docks, box(.16, 1.70, .13, '#596c6d'), 4.48, stop.y - 1.91, .24);
     // Paving and pier fittings make the boarding point readable from the park.
@@ -544,7 +575,7 @@ export function createCity(T, rng) {
     floorCache.set(entry.id,floor);
     return floor;
   }
-  return { chunks, actors, map, interiors, entries, getFloor, floorCache, cells, extras, cars, sparPose, van };
+  return { chunks, actors, map, interiors, entries, getFloor, floorCache, cells, extras, cars, sparPose, van, people: actors.filter(a=>/^(walk-|cross:).*:body$/.test(a.id)) };
 }
 
 export function blocked(city, x, y, radius = .33) {
@@ -552,6 +583,10 @@ export function blocked(city, x, y, radius = .33) {
   for (let j = Math.floor((y - radius) / CELL); j <= Math.floor((y + radius) / CELL); j++) {
     for (let i = Math.floor((x - radius) / CELL); i <= Math.floor((x + radius) / CELL); i++) {
       for (const w of city.cells.get(`${i},${j}`) || []) {
+        if (w.radius) {
+          if (Math.hypot(x-w.x,y-w.y)<w.radius+radius) return true;
+          continue;
+        }
         if (Math.abs(x - w.x) < w.w / 2 + radius && Math.abs(y - w.y) < w.d / 2 + radius) return true;
       }
     }

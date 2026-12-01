@@ -1,4 +1,4 @@
-import { deliveryAction, deliveryTarget, drive } from './delivery.js';
+import { GARAGE, deliveryAction, deliveryTarget, drive, nearGarage, service, vehicleBlocks } from './delivery.js';
 import { RING, createSparring, startSparring, playerPunch, stepSparring } from './sparring.js';
 import { FLOOR_SPAWN, furnitureBlocked, floorElevation, dayLighting } from './floors.js';
 import { FERRY_STOPS, FERRY_X, ferryState, nearStop, canBoard, arrivalEstimate } from './ferry.js';
@@ -299,9 +299,12 @@ window.addEventListener('keydown', e => {
   if (e.code === 'KeyM' && !e.repeat) mapToggle();
   if (!playing) return;
   const key = speedKeys[e.code] || e.code;
-  if (['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight','KeyG'].includes(key)) {
+  if (['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight','KeyG','Space'].includes(key) && (key!=='Space'||city.van.driving)) {
     e.preventDefault(); keys.add(key);
   }
+  if (e.code === 'KeyL' && !e.repeat) toggleLights();
+  if (e.code === 'KeyH' && !e.repeat) useHorn();
+  if (e.code === 'KeyT' && !e.repeat) serviceVan();
   if (e.code === 'KeyF' && !e.repeat) punch();
   if (e.code === 'KeyE' && !e.repeat) {
     if (floorRoom) leaveFloor();
@@ -318,7 +321,7 @@ window.addEventListener('keydown', e => {
     if (sparring.active) sparAction();
     leaveFloor();
     aboard = exitAtDock = false;
-    city.van.driving = false; city.van.speed = 0;
+    city.van.driving = false; city.van.speed = 0; city.van.braking = false;
     Object.assign(player, SPAWN, { pitch: 0, bob: 0, stride: 0 });
   }
 });
@@ -358,11 +361,47 @@ for (const b of el('touch').querySelectorAll('button')) {
 }
 const vanNearby = () => city && Math.hypot(player.x-city.van.x,player.y-city.van.y)<3.1;
 const canUseVan = () => playing && !floorRoom && !aboard && !sparring.active && (city.van.driving || vanNearby());
+function toggleLights() {
+  if (city?.van.driving) city.van.lights=!city.van.lights;
+}
+let lastHorn=-Infinity;
+function useHorn() {
+  if (!city?.van.driving || muted || audio?.state!=='running' || audio.currentTime-lastHorn<.35) return;
+  lastHorn=audio.currentTime;
+  const oscillator=audio.createOscillator(), envelope=audio.createGain(), t=audio.currentTime;
+  oscillator.type='triangle';oscillator.frequency.value=298;
+  envelope.gain.setValueAtTime(.13,t);envelope.gain.exponentialRampToValueAtTime(.001,t+.26);
+  oscillator.connect(envelope);envelope.connect(audio.destination);oscillator.start();oscillator.stop(t+.27);
+}
+function serviceVan() {
+  if (!playing || !city?.van.driving || guide.open || floorDialog.open) return;
+  const result=service(city.van,(x,y,r)=>blocked(city,x,y,r)||trafficBlocks(x,y,r)||pedestrianBlocks(x,y,r,sceneTime));
+  if (result==='tow') Object.assign(player,{x:city.van.x,y:city.van.y,yaw:city.van.yaw,pitch:0,bob:0});
+  if (result) notify({tow:'Фургон отбуксирован и отремонтирован. Груз на месте.',repair:'Фургон отремонтирован.',busy:'Место у сервиса занято. Повтори вызов через несколько секунд.'}[result]);
+}
+el('van-lights').onclick=toggleLights;
+el('van-horn').onclick=useHorn;
+el('van-service').onclick=serviceVan;
+const brakeButton=el('van-brake');
+brakeButton.onpointerdown=e=>{brakeButton.setPointerCapture(e.pointerId);keys.add('Space');};
+for (const event of ['pointerup','pointercancel','lostpointercapture']) brakeButton.addEventListener(event,()=>keys.delete('Space'));
+function trafficBlocks(x,y,r) {
+  for(const car of city.cars) {
+    const p=carPose(car);
+    if(Math.abs(x-p.x)<(car.alongY?.85:1.68)+r && Math.abs(y-p.y)<(car.alongY?1.68:.85)+r) return true;
+  }
+  return false;
+}
+function pedestrianBlocks(x,y,r,t) {
+  if (Math.hypot(x-RING.x,y-RING.opponentY)<r+.34) return true;
+  return city.people.some(actor=>{const p=actor.pose(t);return Math.hypot(x-p.x,y-p.y)<r+.33;});
+}
 function useVan() {
   if (!canUseVan() || guide.open || floorDialog.open) return;
-  const result = deliveryAction(city.van,player,(x,y)=>blocked(city,x,y));
+  const result = deliveryAction(city.van,player,(x,y)=>blocked(city,x,y)||trafficBlocks(x,y,.33)||pedestrianBlocks(x,y,.33,sceneTime));
   if (city.van.driving) { Object.assign(player,{x:city.van.x,y:city.van.y,yaw:city.van.yaw,pitch:0,bob:0}); currentPlace=null; }
   const message = { start:'Редактор: ночной паром хотят отменить. На складе лежит запись разговора с докерами. Забери её.', pickup:'Диспетчер: запись здесь. Докеры объяснили, кто останется без переправы. Вези её на радио.', finish:'Редактор: запись в эфире. Теперь жители узнают, почему закрывают переправу.', moving:'Сбавь скорость, прежде чем выходить.', noExit:'С обеих сторон нет места для выхода.' }[result];
+  if (result==='exit') { city.van.braking=false; keys.delete('Space'); }
   if (message) notify(message);
 }
 el('van-action').onclick=useVan;
@@ -382,17 +421,15 @@ function tick(dt, t) {
   if (!playing || guide.open || floorDialog.open) return;
   if (city.van.driving) {
     const axis=(a,b)=>Number(keys.has(a))-Number(keys.has(b));
-    const traffic=city.cars.map(carPose);
-    drive(city.van,dt,axis('KeyW','KeyS'),axis('KeyD','KeyA'),(x,y,r)=>blocked(city,x,y,r) || traffic.some(p=>{
-      const alongY = Math.abs(p.yawDeg)%180===0;
-      return Math.abs(x-p.x)<(alongY?.85:1.68)+r && Math.abs(y-p.y)<(alongY?1.68:.85)+r;
-    }));
+    const damage=drive(city.van,dt,axis('KeyW','KeyS'),axis('KeyD','KeyA'),
+      (x,y,r)=>blocked(city,x,y,r)||trafficBlocks(x,y,r)||pedestrianBlocks(x,y,r,t),keys.has('Space'));
+    if (damage) notify(city.van.condition ? `Удар: −${damage}% состояния фургона` : 'Фургон не едет. T — вызвать ремонт и эвакуацию.');
     Object.assign(player,{x:city.van.x,y:city.van.y,yaw:city.van.yaw,bob:0});
     currentPlace=null;
     return;
   }
   const blockedNow = floorRoom ? (x,y) => furnitureBlocked(floorRoom.interior.style,x,y)
-    : (x,y) => blocked(city,x,y) || Math.hypot(x-RING.x,y-RING.opponentY) < .68;
+    : (x,y) => blocked(city,x,y) || vehicleBlocks(city.van,x,y) || trafficBlocks(x,y,.33) || pedestrianBlocks(x,y,.33,t);
   const guarding = keys.has('KeyG') || guardTouch;
   const result = stepSparring(sparring, player, t, guarding);
   if (result) {
@@ -435,11 +472,11 @@ function tick(dt, t) {
 const u = x => (x + HALF) * map.width / SIZE;
 const v = y => (HALF - y) * map.height / SIZE;
 function buildMap() {
-  for (const place of [...city.interiors, ...FERRY_STOPS]) {
+  for (const place of [...city.interiors, ...FERRY_STOPS, GARAGE]) {
     const isDock = FERRY_STOPS.includes(place);
     const item = document.createElement('li');
     const dot = document.createElement('i');
-    dot.style.background = isDock ? '#8cd2df' : place.color;
+    dot.style.background = place === GARAGE ? '#efac70' : isDock ? '#8cd2df' : place.color;
     const button = document.createElement('button');
     button.type = 'button';
     button.append(dot, place.name);
@@ -488,6 +525,15 @@ function drawMap() {
   el('van-action').textContent = van.driving ? (target && Math.hypot(target.x-van.x,target.y-van.y)<4.4 ? 'Передать груз · E' : 'Выйти из фургона · E') : 'Сесть в фургон · E';
   el('delivery-hud').hidden = !playing || !!floorRoom || sparring.active;
   el('delivery-step').textContent = ['Сядь в фургон редакции','Забери запись со склада','Отвези запись на радио','Запись в эфире · задание выполнено'][van.phase];
+  const vanTools=el('van-tools');
+  vanTools.hidden=!van.driving || !playing;
+  el('van-condition').value=van.condition;
+  el('van-condition-text').textContent=`Кузов ${van.condition}%`;
+  el('van-lights').setAttribute('aria-pressed',String(van.lights));
+  brakeButton.setAttribute('aria-pressed',String(van.braking));
+  el('van-service').hidden=!van.driving || van.condition===100 || !(nearGarage(van)||van.condition===0);
+  el('van-service').disabled=Math.abs(van.speed)>1.4;
+  el('van-service').textContent=van.condition===0&&!nearGarage(van)?'Эвакуатор · T':'Ремонт · T';
   el('van-speed').textContent = van.driving ? `${Math.round(Math.abs(van.speed)*3.6)} км/ч` : '';
   const floorButton = el('floor-action'), exitButton = el('floor-exit');
   const entrance = playing && !van.driving && entranceNear();
@@ -534,7 +580,8 @@ function drawMap() {
   ctx.fillStyle = '#8cd2df';
   for (const stop of FERRY_STOPS) ctx.fillRect(u(stop.x) - 3, v(stop.y) - 4, 8, 8);
   ctx.fillStyle = '#fcdd96'; ctx.fillRect(u(-157.3), v(ferry.y) - 3, 7, 6);
-  const navTarget = destination ?? target;
+  ctx.fillStyle='#efac70';ctx.fillRect(u(GARAGE.x)-3,v(GARAGE.y)-3,6,6);
+  const navTarget = destination ?? (van.driving && van.condition<45 && van.condition>0 ? GARAGE : target);
   if (target) {
     ctx.fillStyle='#ffe295';ctx.strokeStyle='#263039';ctx.lineWidth=2;
     ctx.beginPath();ctx.arc(u(target.x),v(target.y),6,0,Math.PI*2);ctx.fill();ctx.stroke();
@@ -637,7 +684,7 @@ function render(now) {
     if (actor.id.startsWith('leg') && Math.hypot(p.x - cam.x, p.y - cam.y) > 48) continue;
     ids.push(actor.id); poses[actor.id] = p;
   }
-  const roadShadows = city.cars.map(car => ({ ...carPose(car), alongY: car.alongY }))
+  const roadShadows = [...city.cars.map(car => ({ ...carPose(car), alongY: car.alongY })), { ...city.van, alongY: Math.abs(Math.cos(city.van.yaw))>.707 }]
     .map(p => ({ ...p, distance: (p.x - cam.x) ** 2 + (p.y - cam.y) ** 2 }))
     .filter(p => p.distance < (playing ? 54 : 85) ** 2 && visible(p.x, p.y, 8))
     .sort((a, b) => a.distance - b.distance).slice(0, 8)

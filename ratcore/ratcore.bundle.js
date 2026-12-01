@@ -10917,7 +10917,9 @@ void main() {
     base *= 1.0 + grain(p, 0.22) * 0.06;
   }
   vec3 emission = vec3(0.0);
-  if (u_structure == 3) {
+  if (u_structure == 4) {
+    emission = base * 0.72;
+  } else if (u_structure == 3) {
     highp vec2 detail = abs(normal.x) > 0.6 ? v_local.zy : v_local.xy;
     float paint = grain(detail,0.10) * 0.07;
     float rim = pow(max(normal.y,0.0),3.0) * 0.07;
@@ -10945,7 +10947,19 @@ void main() {
         float masonry = brick ? -mortar*.22 + grain(vec2(brickUV.x,row+.1),1.0)*.19
                               : -(course < 0.06 ? fade * 0.065 : 0.0);
         float stains = material * (grain(vec2(wall.x*.38, wall.y*.10),.49)*.22 + grain(wall,1.37)*.12);
-        base *= 1.0 + stains + grain(wall, 0.19) * 0.095 + masonry;
+        bool oiledWood = distance(base, vec3(130.0,99.0,70.0)/255.0)<0.006;
+        bool paintedSteel = distance(base, vec3(87.0,107.0,99.0)/255.0)<0.006;
+        float grainFinish = 0.0;
+        if (oiledWood) {
+          grainFinish = grain(wall*vec2(.43,6.0),.21)*.24 + grain(wall*vec2(.32,2.6),.33)*.12;
+          masonry = 0.0;
+        } else if (paintedSteel) {
+          highp float chips = grain(wall,.079);
+          grainFinish = grain(wall,.28)*.13;
+          if (chips > .30) base = mix(base, vec3(.52,.43,.31),smoothstep(.30,.50,chips)*.7);
+          masonry = 0.0;
+        }
+        base *= 1.0 + stains + grain(wall, 0.19) * 0.095 + masonry + grainFinish;
         base *= mix(0.82, 1.0, smoothstep(0.14,0.70,v_local.y));
       }
     }
@@ -11328,7 +11342,7 @@ class WebGL2Renderer {
         const oid = ent.objectId || 1;
         gl.uniform3f(progObj.uniforms.u_objectIdRgb, ((oid & 255) / 255), (((oid >> 8) & 255) / 255), (((oid >> 16) & 255) / 255));
       } else {
-        const structure = ent.tag === 'building-material' ? 1 : ent.tag === 'floor-material' ? 2 : ent.tag === 'vehicle-material' ? 3 : 0;
+        const structure = ent.tag === 'building-material' ? 1 : ent.tag === 'floor-material' ? 2 : ent.tag === 'vehicle-material' ? 3 : ent.tag === 'vehicle-lamps' ? 4 : 0;
         if (structure !== structureActive) {
           structureActive = structure;
           gl.uniform1i(progObj.uniforms.u_structure, structure);
