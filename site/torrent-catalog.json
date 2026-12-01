@@ -6,8 +6,8 @@
     "games": 236,
     "storefront": 20,
     "collection": 216,
-    "files": 2191,
-    "totalBytes": 54515160,
+    "files": 2195,
+    "totalBytes": 54529919,
     "chunks": 406,
     "blockedFiles": 5
   },
@@ -21,12 +21,32 @@
       "play": "polycity/index.html",
       "cover": "polycity/cover.svg",
       "dir": "polycity",
-      "infoHash": "93e177fd942d6c96edcb9d70d8b84375e4695647f29f162afd433ca00add90fd",
-      "totalSize": 100168,
+      "infoHash": "78a1fcb1efed3dea6c64b2ca082b17b0d598bc4de24fcd38985f8f9c02240aea",
+      "totalSize": 114927,
       "chunkSize": 262144,
       "chunkCount": 1,
-      "fileCount": 12,
+      "fileCount": 16,
       "files": [
+        {
+          "path": "assets.js",
+          "size": 6775,
+          "sha256": "9ee11cb2e3c7908e76aae4c4a58478f1eb9d5eb3f231288995e4ad5c3bc0ed52"
+        },
+        {
+          "path": "catalog.css",
+          "size": 1464,
+          "sha256": "aae9e529695ad7f8d1e425c8aeae03af198fde62d851f9e2dcab2496fefb265f"
+        },
+        {
+          "path": "catalog.html",
+          "size": 1817,
+          "sha256": "26ab4dccb5d10f218cbae35977094dc1a770b36e31b4a9f53316cb24b4a2bd2c"
+        },
+        {
+          "path": "catalog.js",
+          "size": 4535,
+          "sha256": "4eb4af950f75f40e5ea2978dad3f4b5152bbb1e66a0086e1a0644dfc757ac6f9"
+        },
         {
           "path": "cover.svg",
           "size": 1699,
@@ -49,8 +69,8 @@
         },
         {
           "path": "index.html",
-          "size": 9048,
-          "sha256": "2b97dc54d15409276b33773afba8ed12f51e024c7cdcf6d75b4423e229d81de6"
+          "size": 9159,
+          "sha256": "c9dda3fe36881700ecfbcec21aaad384c32f95375e24311625869ae5052ccfe4"
         },
         {
           "path": "joints.js",
@@ -74,8 +94,8 @@
         },
         {
           "path": "style.css",
-          "size": 13770,
-          "sha256": "bdb053c78811f93a97cb132f0fa6b9e9e2e6fb6181f04ec96453af56d3d1d8f6"
+          "size": 13827,
+          "sha256": "0ad94c6ca01d2e75cc5818d7e8eb34ab25a351701510de3a36d24f4a38f86530"
         },
         {
           "path": "traffic.js",
