@@ -1,3 +1,4 @@
+import { modelReferences, materialReferences } from './asset-references.js';
 import { ratTexSide } from './ratcore-assets.js';
 import { modelFamilies, materialFamilies, sides, assetName, modelRecipe, materialRecipe } from './assets.js';
 import { clipBoxJoints } from './joints.js';
@@ -42,6 +43,7 @@ function draw() {
 }
 function refresh() {
   const texture=isTexture(), id=selected();
+  $('reference').textContent=`Реальный аналог: ${(texture?materialReferences:modelReferences)[id>>6]}.`;
   $('name').textContent=`${assetName(id,texture)} · ${String(id+1).padStart(4,'0')}`;
   $('variant-field').hidden=$('generator-field').hidden=$('texture').hidden=!texture;
   $('model').hidden=texture;

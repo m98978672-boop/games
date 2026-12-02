@@ -14,7 +14,7 @@ export function assetName(id, materials = false) {
   return `${(materials ? materialFamilies : modelFamilies)[family]} · ${profile+1}.${grade+1}`;
 }
 export function modelRecipe(id) {
-  const [family,p,g] = decode(id,MODEL_COUNT), w=1.15+p*.18, h=1.05+p*.11, d=.82+(7-p)*.09;
+  const [family,p,g] = decode(id,MODEL_COUNT), w=1.15+p*.18+g*.011, h=1.05+p*.11, d=.82+(7-p)*.09;
   const ops=[], body=['#526e73','#53534c','#65544d','#54634f'][p%4],
     trim=['#b8916c','#ac9e80','#8b9b94','#9f7163'][g%4], detail='#dddbad';
   const add=(shape,args,x,y,z,color)=>ops.push({tool:'build.primitive',args:{shape,...args,color},offset:[x,y,z]});
@@ -75,17 +75,35 @@ export function modelRecipe(id) {
       b(w*.34,.14,d*.32,0,h*.65+.13,d*.04,trim);
       b(w*.09,.09,d*.26,0,h*.65+.14,d*.28,detail);break;
   }
-  // Eight different attachment layouts, visible as front hardware or roof/edge fittings.
-  const cols=1+(g&3), rows=1+(g>>2);
-  const roof=ops.reduce((a,c)=>c.offset[1]+c.args.h>a.offset[1]+a.args.h?c:a);
-  const [rx,ry,rz]=roof.offset, r=roof.args.radius;
-  // A sphere has no flat top; place fittings on the planter rim instead.
-  const top=family===8?.45:ry+roof.args.h;
-  const spanX=family===8?d*.34:(roof.args.w??r)*.78;
-  const spanZ=family===8?d*.34:(roof.args.d??r)*.78;
-  for(let j=0;j<rows;j++)for(let i=0;i<cols;i++) {
-    const a=spanX/cols, e=spanZ/rows;
-    b(a*.63,.04+g*.006,e*.63,rx+(i-(cols-1)/2)*a,top,rz+(j-(rows-1)/2)*e,detail);
+  // Functional details in place of the same decorative studs on every item.
+  const q=.028+g*.006, dark='#414844', steel='#899089';
+  const front=(width,height,depth,x,y,z,color=steel)=>b(width,height,depth,x,y,z+depth/2,color);
+  switch(family){
+    case 0: for(const x of [-w*.43,w*.43]) {b(q,.18,d*.69,x,.62,0,dark);b(q,.11,.08,x,.51,d*.28,dark);}break;
+    case 1: cylinder(.078,.22+q,0,.15,0,steel);front(.067,.15,q,0,.32,.048,dark);break;
+    case 2: for(const x of [-w*.46,w*.46]) for(const z of [-d*.42,d*.42]) b(.15,.035+q,.15,x,0,z,steel);break;
+    case 3: for(const x of [-w*.44,w*.44]) front(.065,.13,q,x,.16,d/2,dark);break;
+    case 4: front(w*.43,h*.60,.035,0,h*.19,d*.35,trim);front(q,.17,.022,w*.145,h*.44,d*.35+.035,dark);break;
+    case 5: front(w*.57,.20,.04,0,h-.21,d*.38,trim);b(w*.58,.06,d*.57,0,h-.275,0,steel);break;
+    case 6: b(w*.91,q,.10,0,.07,-d*.22,steel);break;
+    case 7: front(w*.39,.08,q,0,.19,d*.38,detail);break;
+    case 8: cylinder(d*.397,.047+q,0,.40,0,body);break;
+    case 9: front(w*.54,.12,q,0,h+.21,.045,trim);break;
+    case 10: for(const x of [-w*.44,w*.44])b(q,.045,d,x,.37,0,dark);break;
+    case 11: for(let k=0;k<2+(g%4);k++) b(q,h*.65,.05,(k/(1+(g%4))-.5)*w*.87,h*.30,0,trim);break;
+    case 12: for(const z of [-d*.39,d*.39]) b(w*.86,.09+q,.05,0,h*.57-.09-q,z,dark);break;
+    case 13: for(const x of [-w*.045,w*.045]) front(q,.135,.04,x,h*.47,d/2+.065,dark);break;
+    case 14: front(q,.14,.026,w*.34,h*.31,d/2,dark);break;
+    case 15: for(const x of [-w*.39,-w*.29]) b(q,h*.73,.045,x,0,d*.42,steel);
+      for(let k=1;k<=4;k++) b(w*.10,.033,.05,-w*.34,h*k*.14,d*.42,steel);break;
+    case 16: front(w*.70,.11,q,0,h*.87,d/2,trim);break;
+    case 17: front(w*.10,q,.02,0,h*.77+.06,d*.13,dark);break;
+    case 18: for(const x of [-.25,.25]) b(q,.096,.12,x,.11+h*.348,0,dark);break;
+    case 19: cylinder(d*.138,q,0,.10+h*.44,0,detail);break;
+    case 20: front(w*.46,.09,q,0,h*.55,d*.255,steel);break;
+    case 21: for(const x of [-w*.32,0,w*.32]) b(.13,q,.13,x,0,d*.31,steel);break;
+    case 22: for(const z of [-d*.42,d*.42]) b(w+.21,q,.087,0,h-.06,z,trim);break;
+    case 23: front(.11,q,.08,0,h*.65+.16,d*.39,steel);break;
   }
   return ops;
 }
