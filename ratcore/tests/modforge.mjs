@@ -9,7 +9,7 @@
 // ложное обвинение в безопасности так же вредно, как пропуск.
 
 import { createEngine } from '../ratcore.js';
-import { scanPackage, scanCode, inspectPng, quarantine, SEVERITY } from '../src/assets/mod-antivirus.js';
+import { scanPackage, scanCode, inspectCode, inspectPng, quarantine, SEVERITY } from '../src/assets/mod-antivirus.js';
 import { textureFromPattern, blockModelFromBoxes, buildModBundle, installPlan, soundBytesFromSamples, fileSize } from '../src/assets/mod-build.js';
 import { decodePng } from '../src/assets/image-decode.js';
 import { encodePng } from '../src/assets/mesh-inspect.js';
@@ -147,6 +147,22 @@ console.log('\n7. Нормальное не бракуется');
   check('слово в тексте — не вызов', !text.rules.includes('net_connect'), text.rules.join(','));
 }
 
+console.log('\n7a. Код, спрятанный в «данных»');
+{
+  // Исполняемое содержимое внутри картинки/JSON — путь мимо проверки файлов.
+  const html = scanPackage({ manifest: { id: 'h' }, files: [{ path: 'a.json', content: '{"x":"data:text/html;base64,PHNjcmlwdD4="}' }] });
+  check('страница в data: поймана', html.rules.includes('embedded_page'), html.rules.join(','));
+  const js = scanPackage({ manifest: { id: 'j' }, files: [{ path: 'a.json', content: '{"href":"javascript:alert(1)"}' }] });
+  check('javascript: в ссылке поймана', js.rules.includes('embedded_page'));
+  const svg = scanPackage({ manifest: { id: 's' }, files: [{ path: 'icon.svg', content: '<svg><script>fetch("https://x")</script></svg>' }] });
+  check('script в SVG пойман', svg.rules.includes('embedded_page'), svg.rules.join(','));
+  // А вот документация — не исполняемый файл: пример кода в README не обвинение.
+  const readme = scanPackage({ manifest: { id: 'r' }, files: [{ path: 'README.md', content: 'Пример: <script>alert(1)</script> — не запускай.' }] });
+  check('пример <script> в README не обвиняется', readme.allowed === true, readme.rules.join(','));
+  const png = scanPackage({ manifest: { id: 'i' }, files: [{ path: 'a.json', content: '{"img":"data:image/png;base64,iVBORw0KGgo="}' }] });
+  check('картинка в data: не считается страницей', png.allowed === true);
+}
+
 console.log('\n8. PNG проверяется по контрольным суммам');
 {
   const good = encodePng(4, 4, new Uint8Array(4 * 4 * 3).fill(90));
@@ -180,6 +196,15 @@ console.log('\n10. Уровни и предсказуемость вердикт
   const empty = scanPackage({ manifest: { id: 'e' } });
   check('пустой пакет — честный ответ', empty.findings.some((f) => f.rule === 'empty'));
   check('предел честно описан', /не обещание поймать всё/.test(empty.limits), empty.limits.slice(0, 60));
+}
+
+console.log('\n10a. Чего защита не скрывает');
+{
+  // Упоминание опасного вызова даже в комментарии — находка, и это сказано.
+  const com = inspectCode('// require("fs") в комментарии', { file: 'a.js' });
+  check('вызов в комментарии тоже находка', com.some((f) => f.rule === 'fs_access'));
+  const st = scanPackage({ manifest: { id: 'e' } });
+  check('и это прямо написано в пределах', /Комментарии не вырезаются/.test(st.limits), st.limits.slice(0, 60));
 }
 
 console.log('\n11. Живые инструменты');

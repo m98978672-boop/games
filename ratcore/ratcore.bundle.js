@@ -8249,6 +8249,7 @@ const RULES = Object.freeze({
   bad_png: { severity: 'medium', what: 'битый PNG: контрольная сумма или размеры не сходятся', why: 'повреждённая картинка роняет декодер; иногда так прячут данные' },
   permission_lie: { severity: 'critical', what: 'манифест просит меньше, чем делает код', why: 'ложная заявка — первый признак вредоносного мода' },
   undeclared_file: { severity: 'medium', what: 'файл, не указанный в манифесте', why: 'скрытый файл обходит проверку того, что мод приносит' },
+  embedded_page: { severity: 'high', what: 'страница или скрипт внутри данных: data:text/html, javascript:, SVG с <script>', why: 'картинка или JSON с исполняемым содержимым — способ занести код мимо проверки файлов' },
 });
 
 const MAX_FILE_BYTES = 8 * 1024 * 1024;
@@ -8260,6 +8261,14 @@ const PATTERNS = [
   [/child_process|execSync|\bexec\s*\(|\bspawn\s*\(/i, 'process_access'],
   [/\beval\s*\(|new\s+Function\s*\(/i, 'eval_like'],
   [/import\s*\(\s*[^'"`]/i, 'dynamic_import'],
+];
+
+// Код, спрятанный внутри «данных»: страница в data:, javascript: в ссылке,
+// <script> в SVG. Сам по себе текст безобиден — опасен его запуск.
+const EMBEDDED = [
+  [/data:text\/html/i, 'страница data:text/html'],
+  [/javascript\s*:/i, 'ссылка javascript:'],
+  [/<script[\s>]/i, 'тег <script> в данных'],
 ];
 
 const HIDDEN_UNICODE = /[\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF]/;
@@ -8295,6 +8304,15 @@ function inspectCode(code, { file = 'script' } = {}) {
   const b64 = /[A-Za-z0-9+/]{200,}={0,2}/.exec(text);
   if (b64) {
     findings.push({ rule: 'long_base64', file, severity: RULES.long_base64.severity, what: `длинная строка base64 (${b64[0].length} символов)`, why: RULES.long_base64.why, at: locate(text, b64.index, '') });
+  }
+  // В документации и обычном тексте код не исполняется — там <script>
+  // в примере это просто буквы, и обвинять за них нельзя.
+  const isDoc = /\.(md|txt|log)$/i.test(file) || /readme/i.test(file);
+  if (!isDoc) {
+    for (const [re, what] of EMBEDDED) {
+      const m = re.exec(text);
+      if (m) findings.push({ rule: 'embedded_page', file, severity: RULES.embedded_page.severity, what, why: RULES.embedded_page.why, at: locate(text, m.index, '') });
+    }
   }
   const escapes = (text.match(/\\x[0-9a-f]{2}/gi) || []).length;
   if (escapes > 40) {
@@ -8476,7 +8494,7 @@ function result(findings, stats) {
       ? `${list.length} находок, худшая — ${verdictByWorst}: ${rules.join(', ')}`
       : `чисто: ни одного признака опасного поведения (проверено файлов ${stats.files}, скриптов ${stats.scripts})`,
     // Предел честно: это фильтр по возможностям, а не гарантия.
-    limits: 'Это оборонительный фильтр по возможностям кода и данным, а не обещание поймать всё. Настоящий антивирус ищет сигнатуры известных злоумышленников; здесь важно другое — опасное не запускается. Удалять чужой код и «дописывать пропавшее» движок не будет: непонятный мод отправляется в карантин без прав, и игра продолжается.',
+    limits: 'Комментарии не вырезаются перед проверкой намеренно: спрятать вызов в комментарии и «оживить» его сборкой — известный приём, поэтому упоминание require(\"fs\") в комментарии тоже считается находкой. Это оборонительный фильтр по возможностям кода и данным, а не обещание поймать всё. Настоящий антивирус ищет сигнатуры известных злоумышленников; здесь важно другое — опасное не запускается. Удалять чужой код и «дописывать пропавшее» движок не будет: непонятный мод отправляется в карантин без прав, и игра продолжается.',
   };
 }
 
