@@ -12941,15 +12941,33 @@ function scoreIdentity(genreId, measure = {}) {
   }
   const deviation = counted ? spread / counted : 0;
   // Палитра: сколько разных тонов. Один-два цвета — это копия образца.
+  //
+  // Это влияние, а НЕ оценка: раньше «своё лицо» считалось только по
+  // отклонению от середины коридоров, и бедная палитра из двух тонов при
+  // отклонённой середине проходила как «своё». Теперь за бедность палитры
+  // оценка снижается, но не обнуляется — это честнее.
+  // Важно: «мало оттенков» и «мало цветов» — разные вещи. Тёплая грязная
+  // палитра жанра из четырёх близких тонов — это ОДИН оттенок по корзинам,
+  // но решение осознанное. Поэтому штраф только когда цветов действительно
+  // мало (два-три): там своего решения нет, там взят образец.
   const hues = Number(measure.surface && measure.surface.distinctHues);
+  const colors = Number(measure.surface && measure.surface.colors);
+  let palettePenalty = 0;
   if (Number.isFinite(hues)) {
-    if (hues < 3) notes.push(`в палитре ${hues} тона — мало своих решений`);
-    else if (hues >= 5) notes.push(`в палитре ${hues} тонов — своя палитра`);
+    const poor = colors < 4 ? hues < 3 : hues < 2;
+    if (poor) {
+      palettePenalty = 0.2;
+      notes.push(`в палитре ${hues} тона на ${Number.isFinite(colors) ? colors : '?'} цвета — мало своих решений`);
+    } else if (hues >= 4) {
+      palettePenalty = -0.15; // свой набор цветов — в плюс
+      notes.push(`в палитре ${hues} тонов — своя палитра`);
+    }
   }
   return {
     genre: genreId,
-    identity: Number(clamp01(deviation).toFixed(3)),
+    identity: Number(clamp01(deviation - palettePenalty).toFixed(3)),
     deviation: Number(deviation.toFixed(3)),
+    palettePenalty,
     notes,
   };
 }
@@ -12988,6 +13006,11 @@ function analogyVerdict({ genre, measure, title = null }) {
       distinctHues: (measure.colors && measure.colors.length)
         ? distinctHues(measure.colors)
         : measure.surface && measure.surface.distinctHues,
+      // Число цветов нужно вместе с оттенками: 4 близких тона — своё решение,
+      // 2 тона — взятый образец.
+      colors: (measure.colors && measure.colors.length)
+        ? measure.colors.length
+        : measure.surface && measure.surface.colors,
     },
   });
   const problems = [];
@@ -23269,6 +23292,11 @@ const vault = createToolGuardVault();
   let renderChain = null;           // каскад рендера
   let autoSave = null;              // автосейв
   const workLedger = new WorkLedger(); // честный журнал работы ИИ
+  // Текущая работа. Если ИИ не передал workId в контекст вызова, шаг всё равно
+  // попадёт в журнал — иначе «работа» состоит из одного вызова, а проверка
+  // финала видит пустоту и ругается на пустоту вместо настоящей причины.
+  // Это НЕ поблажка: журнал от этого строже, а не мягче.
+  let currentWorkId = null;
   const conductBook = new ConductBook();   // протокол нарушений и долгов
 
   let fxSys = null;
@@ -23295,6 +23323,16 @@ const vault = createToolGuardVault();
 
   function wrapTool(toolName, fn) {
     return function wrappedTool(args = {}, ctx = {}) {
+      // workId можно не передавать каждым вызовом: берём текущий. Но помечаем
+      // подстановку: ошибка вызова, который сеть не отнесла к работе (пробный
+      // subjectCheck, кривой хэндл в inspect), не должна становиться долгом
+      // работы. Успешный шаг в журнал попадает — иначе «работа» пуста.
+      // Сами work.* не считаются шагами работы: иначе «finish» дописывает шаг
+      // в тот журнал, который только что проверял, и повторное «готово»
+      // выглядит как новая работа.
+      if (!ctx.workId && currentWorkId && !toolName.startsWith('work.')) {
+        ctx = { ...ctx, workId: currentWorkId, autoWorkId: true };
+      }
       const start = nowMs();
       const traceId = ctx.traceId || `tr-${String(nextTraceNum++).padStart(4, '0')}`;
       const agentId = ctx.agentId || 'local';
@@ -23406,7 +23444,7 @@ const vault = createToolGuardVault();
         const costMs = Math.max(0, nowMs() - start);
         recordPerf(toolName, costMs);
         const code = err instanceof RatCoreError ? err.code : 'RC-999';
-        if (ctx.workId) {
+        if (ctx.workId && !ctx.autoWorkId) {
           workLedger.log({ id: ctx.workId, tool: toolName, ok: false, errorCode: code, note: err && err.message ? err.message : '' });
         }
         const message = err && err.message ? err.message : String(err);
@@ -23417,7 +23455,7 @@ const vault = createToolGuardVault();
         // говорить «последняя ошибка не обработана» про то, чего протокол не
         // заметил. Один источник правды: решение протокола.
         let events = [];
-        if (ctx.workId) {
+        if (ctx.workId && !ctx.autoWorkId) {
           events = conductBook.inspectCall({
             workId: ctx.workId, tool: toolName, ok: false,
             result: null, session: workLedger.get(ctx.workId),
@@ -25713,7 +25751,10 @@ const vault = createToolGuardVault();
           taskType: args.taskType || null,
           agentId: args.agentId,
           photoRefs: args.photoRefs ?? (Array.isArray(args.images) ? args.images.length : 0),
+          tick: clock.tick,
         });
+        // Новая работа становится текущей: дальше шаги пишутся сами.
+        currentWorkId = session.id;
         // Главное, чего не хватало сети: ЗНАНИЕ, как предмет выглядит.
         // Не «собери что-нибудь», а «у стула есть сиденье, спинка и четыре
         // ноги; сиденье на 45 см; спинка поднимается ещё на 30–45». Без этого
@@ -25845,7 +25886,13 @@ const vault = createToolGuardVault();
           claimedDone: args.claimedDone !== false,
           note: args.note || '',
           subjectMismatch: session ? session.subjectMismatch : null,
+          // Тик финала: без него нельзя проверить, не выдан ли быстрый ответ
+          // за долгую работу.
+          tick: clock.tick,
         });
+        // Финал закрывает текущую работу: следующие вызовы не должны
+        // дописываться в уже проверенный журнал.
+        if (currentWorkId === workId) currentWorkId = null;
         if (!report) {
           throw new RatCoreError('RC-309', 'work.finish: неизвестная работа',
             'Передай id из work.start. Журнал живёт в памяти движка, id из другой сессии не подойдёт.');
@@ -27358,7 +27405,25 @@ function resolveFailureFor(session, toolName) {
 
 const FORMAT = /^(glb|gltf|obj|fbx|stl|ply|usd|usdz|dae)$/i;
 const MESH_TOOLS = /^build\./;
+// Порог «своё лицо» держим тем же, что в style-profile (VERDICT.IDENTITY_OK).
+// Два разных числа в одном движке — это спор с самим собой.
+const VERDICT_SHARE = 0.4;
 const SILENT_TOOLS = new Set(['build.lint', 'build.repair', 'build.describe', 'build.snapshot', 'build.imageInspect', 'build.imageViews', 'build.imageGrid']);
+
+// «Сделал» и «посмотрел» — разные вещи. Раньше проверкой считался любой успешный
+// build.inspect/probe/describe, и сеть могла собрать одну коробку, трижды
+// «посмотреть» её и объявить готово. Теперь проверка — это ИЗМЕРЕНИЕ:
+// дефекты, пропорции, читаемость. Факт «я вызвал inspect» ничего не доказывает.
+const MEASURE_TOOLS = new Set([
+  'build.inspect', 'build.probe', 'build.subjectCheck', 'build.readability',
+  'build.proportions', 'style.check', 'build.lint',
+]);
+// «Своё лицо» — это про замысел, а не про форму: замер жанра и палитры.
+const STYLE_TOOLS = new Set(['style.check', 'style.measureWorld']);
+// Проверка идеи, а не результата: считается отдельно, чтобы «нарисовал три
+// кружка в style.guide» нельзя было выдать за работу над стилем.
+const ADVICE_TOOLS = new Set(['style.guide', 'style.reference', 'work.help', 'tools.help', 'tools.discover']);
+
 
 function budgetFor(taskType) {
   // Сколько шагов считается «поработал всерьёз». Числа не магические: это
@@ -27368,6 +27433,9 @@ function budgetFor(taskType) {
     case 'scene': return { minSteps: 6, minChecks: 2, needVisual: true };
     case 'texture': return { minSteps: 3, minChecks: 1, needVisual: true };
     case 'text': return { minSteps: 1, minChecks: 0, needVisual: false };
+    // Аналог — самая дорогая задача: понять жанр, замерить своё, проверить
+    // копийность. Один вызов «сделал похоже» здесь не проходит.
+    case 'analog': return { minSteps: 6, minChecks: 2, needVisual: true, needStyleCheck: true };
     default: return { minSteps: 3, minChecks: 1, needVisual: true };
   }
 }
@@ -27378,7 +27446,7 @@ class WorkLedger {
     this.seq = 1;
   }
 
-  start({ goal = '', taskType = null, agentId = 'ai-1', photoRefs = 0 } = {}) {
+  start({ goal = '', taskType = null, agentId = 'ai-1', photoRefs = 0, tick = null } = {}) {
     const id = `work_${this.seq++}`;
     const type = taskType || guessTaskType(goal);
     const session = {
@@ -27386,7 +27454,8 @@ class WorkLedger {
       goal: String(goal),
       taskType: type,
       agentId,
-      startedAtTick: null,
+      // Начало фиксируется тиком: без него «работа заняла 0 тиков» не проверить.
+      startedAtTick: Number.isFinite(tick) ? tick : null,
       steps: [],
       failures: [],
       successByTool: new Set(),
@@ -27458,13 +27527,14 @@ class WorkLedger {
   }
 
   /** Финал: что сделано, что осталось, можно ли называть это готовым. */
-  finish({ id, claimedDone = true, note = '', subjectMismatch = null } = {}) {
+  finish({ id, claimedDone = true, note = '', subjectMismatch = null, tick = null } = {}) {
     const session = this.sessions.get(id);
     if (!session) return null;
     // Несовпадение с предметом — такая же причина не принимать финал, как
     // дыры или отсутствие проверки. Раньше оно проверялось уже ПОСЛЕ отчёта,
     // и сеть получала «работа доведена», хотя на стуле не было спинки.
     if (subjectMismatch) session.subjectMismatch = subjectMismatch;
+    if (Number.isFinite(tick)) session.finishedAtTick = tick;
     const report = auditSession(session);
     session.outcome = { claimedDone: Boolean(claimedDone), note: String(note), report };
     return report;
@@ -27507,6 +27577,10 @@ function guessTaskType(goal) {
   if (/(текстур|texture|материал|skin|окрас)/.test(g)) return 'texture';
   if (/(сцен|scene|уровен|level|комнат|локац|карт)/.test(g)) return 'scene';
   if (/(модел|model|меш|mesh|деталь|предмет|существ|персонаж|объект|\.glb|\.obj)/.test(g)) return 'mesh';
+  // «Как там, но по-другому» — отдельный тип: здесь мало «собрал форму», нужно
+  // и попасть в жанр, и не повторить образец. Путать с обычной сценой нельзя:
+  // у копии другой бюджет и другие причины не принимать работу.
+  if (/(как в|как там|аналог|analog|в стиле|in the style|похож(е|ий) на|но по-другому|not a copy)/.test(g)) return 'analog';
   if (/(игр|game)/.test(g)) return 'scene';
   return 'mesh';
 }
@@ -27526,6 +27600,23 @@ function suggestPlan(taskType) {
   ];
   if (taskType === 'photo') {
     common.splice(3, 0, '3.5. Фото → модель: build.photo ({ images, view }), впадины дорисовывай отдельными деталями.');
+  }
+  if (taskType === 'analog') {
+    // Аналог — это не «сделать похоже». Это «взять жанр и добавить своё решение,
+    // которое видно числом». Поэтому в плане два замера style.check: до и после
+    // своего сдвига.
+    return [
+      '1. Назови жанр: style.check({ palette }) покажет сходство и своё лицо числами. Без чисел «в стиле той игры» — догадка.',
+      '2. Прочитай коридоры жанра: style.guide({ goal }) — что делает жанр собой (свет, плотность, палитра), а не конкретную сцену.',
+      '3. Придумай СВОЁ решение и запиши его словами: что здесь не как в оригинале (ритм, материал, масштаб, свет). Одна фраза, но конкретная.',
+      '4. Собери черновик по жанру: build.* крупными формами. Цель — сначала попасть в жанр, а не «сделать красиво».',
+      '5. Замеряй style.check: сходство должно быть >= 62%, своё лицо >= 40%. 90% сходства и 8% своего — это копия, её вернут.',
+      '6. Доведи своё решение инструментами: палитра, пропорции, декор — то, что отличит работу от оригинала. Это и есть аналог.',
+      '7. Проверь форму: build.snapshot + build.probe + build.inspect (дефекты) + build.subjectCheck (похоже ли на предмет).',
+      '8. Поправь точечно: build.bevel / boolean / deform / simplify — не переписывай с нуля.',
+      '9. Повтори style.check после правок: своё лицо должно вырасти, а сходство — остаться выше порога.',
+      '10. Закрой через work.finish: он покажет сходство и своё в процентах и не примет копию за аналог.',
+    ];
   }
   return common;
 }
@@ -27547,6 +27638,23 @@ function measureOf(result) {
     if (data.report.after) out.triCount = data.report.after;
     if (data.report.volume != null) out.volume = data.report.volume;
   }
+  // Замер стиля: сходство и своё лицо — два числа, которые нельзя выдумать.
+  if (data && typeof data.likeness === 'number') {
+    out.likeness = Number(Number(data.likeness).toFixed(3));
+    out.identity = Number(Number(data.identity ?? 0).toFixed(3));
+    out.styleVerdict = String(data.verdict || '');
+    out.copy = data.identityOk === false && data.likenessOk === true;
+  }
+  // Замер предмета: похоже ли на стул, а не «оболочка закрыта».
+  // У настоящего ответа build.subjectCheck поля называются mismatch и
+  // missingParts — «похоже» это отсутствие несовпадения и пропавших деталей.
+  if (data && typeof data.mismatch === 'boolean') {
+    out.subjectOk = data.mismatch === false;
+    out.missingParts = Array.isArray(data.missingParts) ? data.missingParts.length : 0;
+  }
+  const readable = data && (data.verdict || data.worstCode);
+  if (readable) out.readableVerdict = String(readable).slice(0, 40);
+  if (data && data.words) out.words = String(data.words).slice(0, 120);
   if (data && data.base64) out.hasImage = true;
   if (data && data.format && data.base64) out.hasImage = true;
   if (data && (data.volume != null || data.triangles != null)) {
@@ -27567,7 +27675,12 @@ function auditSession(session) {
   const good = [];
 
   const meshSteps = steps.filter((s) => MESH_TOOLS.test(s.tool) && s.ok && !SILENT_TOOLS.has(s.tool));
-  const checks = steps.filter((s) => (s.tool === 'build.inspect' || s.tool === 'build.probe' || s.tool === 'build.describe') && s.ok);
+  // Проверка — это ИЗМЕРЕНИЕ, а не факт вызова. build.describe и build.snapshot
+  // показывают, но не меряют; «трижды посмотрел на коробку» не заменяет
+  // проверку.
+  const checks = steps.filter((s) => MEASURE_TOOLS.has(s.tool) && s.ok && s.measure);
+  const advice = steps.filter((s) => ADVICE_TOOLS.has(s.tool) && s.ok);
+  const styleChecks = steps.filter((s) => STYLE_TOOLS.has(s.tool) && s.ok && s.measure && typeof s.measure.likeness === 'number');
   const visuals = steps.filter((s) => s.tool === 'build.snapshot' && s.ok);
   const fixes = steps.filter((s) => ['build.repair', 'build.boolean', 'build.bevel', 'build.simplify', 'build.weld', 'build.fillHoles', 'build.deform', 'build.deleteFaces', 'build.mirror', 'build.loopCut', 'build.inset', 'build.subdivide'].includes(s.tool) && s.ok);
   const failures = Array.isArray(session.failures) ? session.failures : steps.filter((s) => !s.ok);
@@ -27596,8 +27709,54 @@ function auditSession(session) {
     problems.push('нет ни одного снимка (build.snapshot): форму не видели, значит «похоже» утверждать нельзя');
   } else if (visuals.length) good.push('снимок есть');
 
+  // Разные инструменты, а не разные шаги одного. Пять вызовов build.primitive —
+  // это одна коробка, а не работа: у неё нет ни проверки, ни правки.
+  const distinctTools = new Set(steps.filter((x) => x.ok).map((x) => x.tool));
   if (steps.length < budget.minSteps) {
     problems.push(`шагов всего ${steps.length}, для задачи «${session.taskType}» нужно минимум ${budget.minSteps} — это один вызов, а не работа`);
+  } else if (distinctTools.size < Math.min(3, budget.minSteps)) {
+    problems.push(`шаги есть, но инструментов всего ${distinctTools.size} (${[...distinctTools].join(', ')}): похоже на повтор одного действия, а не на работу`);
+  }
+
+  // Слишком быстро и без следов труда: мало времени между началом и финалом при
+  // заявленном объёме. Это не запрет работать быстро, а запрет ВЫДАВАТЬ быстрый
+  // ответ за долгую работу.
+  const elapsed = session.startedAtTick != null && session.finishedAtTick != null
+    ? session.finishedAtTick - session.startedAtTick
+    : null;
+  // Быстро — не запрещено. Запрещено выдавать быстрый ответ за работу: если
+  // работа уложилась в считанные тики, в журнале обязан быть виден цикл
+  // «собрал → измерил → поправил». Один вызов без этого цикла — не работа,
+  // сколько бы тиков ни прошло (а в headless-прогонах их вообще 0).
+  // Цикл виден, если собрано больше одной части и есть измерения числами,
+  // а после них — либо правка, либо повторный замер. Требовать правку всегда
+  // нельзя: «собралось с первого раза и проверено» — честный случай, и тест
+  // читаемости стула это подтверждает.
+  const measured = checks.some((c) => c.measure && typeof c.measure.open === 'number');
+  const worked = meshSteps.length >= 2 && measured && (fixes.length >= 1 || checks.length >= 2);
+  if (elapsed != null && budget.minSteps >= 4 && elapsed < budget.minSteps && !worked) {
+    problems.push(`вся работа заняла ${elapsed} тиков: за это время цикл «собрал → измерил → поправил» не виден — это один вызов, а не работа`);
+  }
+
+  // Совет — не работа. Если из шагов только справка и гайд, результата нет.
+  if (steps.length > 0 && advice.length === steps.length) {
+    problems.push('в журнале только справка и гайды: советы — не результат, нужна сборка и проверка');
+  }
+
+  // Задача про аналог: без замера жанра «похоже по духу» утверждать нечем.
+  if (budget.needStyleCheck) {
+    if (!styleChecks.length) {
+      problems.push('задача про аналог, но style.check ни разу не замерял: «как там, но по-другому» без чисел — это догадка');
+    } else {
+      const last = styleChecks[styleChecks.length - 1].measure;
+      if (last.copy) {
+        problems.push(`style.check показывает копию, а не аналог (${last.styleVerdict}): своих решений ${Math.round((last.identity || 0) * 100)}% при нужных ${Math.round(VERDICT_SHARE * 100)}%`);
+      } else if (last.identity != null && last.identity < VERDICT_SHARE) {
+        problems.push(`своё лицо ${Math.round(last.identity * 100)}% — мало: сдвинь крупное решение (тон, высоту, ритм) и замерь снова`);
+      } else {
+        good.push(`аналог: сходство ${Math.round((last.likeness || 0) * 100)}%, своё ${Math.round((last.identity || 0) * 100)}%`);
+      }
+    }
   }
 
   if (session.taskType === 'photo') {
@@ -27648,6 +27807,8 @@ function auditSession(session) {
     goal: session.goal,
     taskType: session.taskType,
     steps: steps.length,
+    // Сколько тиков заняла работа: число, по которому видно «один такт».
+    elapsedTicks: elapsed,
     buildSteps: meshSteps.length,
     checks: checks.length,
     visuals: visuals.length,

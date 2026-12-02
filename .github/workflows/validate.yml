@@ -164,6 +164,10 @@ jobs:
           # подключение. И рядом попытки протащить сеть/диск/eval и сырые
           # байты в обход ToolGuard: автопуть не должен быть слабее ручного.
           node ratcore/tests/add-mod.mjs
+          # Работа по доказательствам, а не по факту вызова: финал после одного
+          # вызова отклоняется, `describe` не считается проверкой, а копия
+          # стиля возвращается с процентами. Настоящий аналог при этом проходит.
+          node ratcore/tests/work-proof.mjs
       - name: Self-test the bug-hunting bot
         run: node tools/bughunt/tests/selftest.mjs
       - name: Check the bug-code table covers 000–999

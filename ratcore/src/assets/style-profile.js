@@ -349,15 +349,33 @@ export function scoreIdentity(genreId, measure = {}) {
   }
   const deviation = counted ? spread / counted : 0;
   // Палитра: сколько разных тонов. Один-два цвета — это копия образца.
+  //
+  // Это влияние, а НЕ оценка: раньше «своё лицо» считалось только по
+  // отклонению от середины коридоров, и бедная палитра из двух тонов при
+  // отклонённой середине проходила как «своё». Теперь за бедность палитры
+  // оценка снижается, но не обнуляется — это честнее.
+  // Важно: «мало оттенков» и «мало цветов» — разные вещи. Тёплая грязная
+  // палитра жанра из четырёх близких тонов — это ОДИН оттенок по корзинам,
+  // но решение осознанное. Поэтому штраф только когда цветов действительно
+  // мало (два-три): там своего решения нет, там взят образец.
   const hues = Number(measure.surface && measure.surface.distinctHues);
+  const colors = Number(measure.surface && measure.surface.colors);
+  let palettePenalty = 0;
   if (Number.isFinite(hues)) {
-    if (hues < 3) notes.push(`в палитре ${hues} тона — мало своих решений`);
-    else if (hues >= 5) notes.push(`в палитре ${hues} тонов — своя палитра`);
+    const poor = colors < 4 ? hues < 3 : hues < 2;
+    if (poor) {
+      palettePenalty = 0.2;
+      notes.push(`в палитре ${hues} тона на ${Number.isFinite(colors) ? colors : '?'} цвета — мало своих решений`);
+    } else if (hues >= 4) {
+      palettePenalty = -0.15; // свой набор цветов — в плюс
+      notes.push(`в палитре ${hues} тонов — своя палитра`);
+    }
   }
   return {
     genre: genreId,
-    identity: Number(clamp01(deviation).toFixed(3)),
+    identity: Number(clamp01(deviation - palettePenalty).toFixed(3)),
     deviation: Number(deviation.toFixed(3)),
+    palettePenalty,
     notes,
   };
 }
@@ -396,6 +414,11 @@ export function analogyVerdict({ genre, measure, title = null }) {
       distinctHues: (measure.colors && measure.colors.length)
         ? distinctHues(measure.colors)
         : measure.surface && measure.surface.distinctHues,
+      // Число цветов нужно вместе с оттенками: 4 близких тона — своё решение,
+      // 2 тона — взятый образец.
+      colors: (measure.colors && measure.colors.length)
+        ? measure.colors.length
+        : measure.surface && measure.surface.colors,
     },
   });
   const problems = [];
