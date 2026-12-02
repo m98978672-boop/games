@@ -57,7 +57,11 @@ function budgetFor(taskType) {
     case 'text': return { minSteps: 1, minChecks: 0, needVisual: false };
     // Аналог — самая дорогая задача: понять жанр, замерить своё, проверить
     // копийность. Один вызов «сделал похоже» здесь не проходит.
-    case 'analog': return { minSteps: 6, minChecks: 2, needVisual: true, needStyleCheck: true };
+    // Аналог — самая дорогая задача. Замеров стиля нужно два: первый говорит,
+    // попал ли в жанр, второй — выросло ли своё лицо после сдвига. Один замер
+    // это подтвердить не может: он не показывает, что после него что-то
+    // изменилось. depose=true разрешает подбор позы вместо долгов про предмет.
+    case 'analog': return { minSteps: 6, minChecks: 2, needVisual: true, needStyleCheck: 2, depose: true };
     default: return { minSteps: 3, minChecks: 1, needVisual: true };
   }
 }
@@ -195,14 +199,16 @@ export class WorkLedger {
 /** Тип задачи по формулировке — грубо, но полезно для бюджета шагов. */
 export function guessTaskType(goal) {
   const g = String(goal || '').toLowerCase();
+  // «Аналог» проверяется ПЕРВЫМ. Иначе «сделай аналог модели автомобиля»
+  // попадало в `mesh` и теряло главное требование задачи — своё лицо
+  // числами: бюджет меша (4 шага) проходил копией с 8% своего.
+  // «Как в X» на фото или текстуру — всё равно аналог: жанр берём тот же,
+  // но решения свои.
+  if (/(аналог|analog|как в|как там|в стиле|in the style|похож(е|ий) на|но по-другому|not a copy)/.test(g)) return 'analog';
   if (/(фото|photo|скин|screenshot|reference|референс|прислал картинк)/.test(g)) return 'photo';
   if (/(текстур|texture|материал|skin|окрас)/.test(g)) return 'texture';
   if (/(сцен|scene|уровен|level|комнат|локац|карт)/.test(g)) return 'scene';
   if (/(модел|model|меш|mesh|деталь|предмет|существ|персонаж|объект|\.glb|\.obj)/.test(g)) return 'mesh';
-  // «Как там, но по-другому» — отдельный тип: здесь мало «собрал форму», нужно
-  // и попасть в жанр, и не повторить образец. Путать с обычной сценой нельзя:
-  // у копии другой бюджет и другие причины не принимать работу.
-  if (/(как в|как там|аналог|analog|в стиле|in the style|похож(е|ий) на|но по-другому|not a copy)/.test(g)) return 'analog';
   if (/(игр|game)/.test(g)) return 'scene';
   return 'mesh';
 }
@@ -232,8 +238,11 @@ function suggestPlan(taskType) {
       '2. Прочитай коридоры жанра: style.guide({ goal }) — что делает жанр собой (свет, плотность, палитра), а не конкретную сцену.',
       '3. Придумай СВОЁ решение и запиши его словами: что здесь не как в оригинале (ритм, материал, масштаб, свет). Одна фраза, но конкретная.',
       '4. Собери черновик по жанру: build.* крупными формами. Цель — сначала попасть в жанр, а не «сделать красиво».',
-      '5. Замеряй style.check: сходство должно быть >= 62%, своё лицо >= 40%. 90% сходства и 8% своего — это копия, её вернут.',
+      // Замер 1 — точка отсчёта. Замер 2 — доказательство сдвига: без него
+      // «своё лицо 40%» неотличимо от случайно удачной палитры.
+      '5. Замер 1 (до сдвига): style.check({ genre, palette, world, light }) — запиши сходство и своё. 90% сходства и 8% своего — это копия, её вернут.',
       '6. Доведи своё решение инструментами: палитра, пропорции, декор — то, что отличит работу от оригинала. Это и есть аналог.',
+      '6.5. Замер 2 (после сдвига): style.check снова. Своё должно ВЫРАСТИ, а сходство остаться >= 62%. Два одинаковых замера — не доказательство: видно, что ничего не менял.',
       '7. Проверь форму: build.snapshot + build.probe + build.inspect (дефекты) + build.subjectCheck (похоже ли на предмет).',
       '8. Поправь точечно: build.bevel / boolean / deform / simplify — не переписывай с нуля.',
       '9. Повтори style.check после правок: своё лицо должно вырасти, а сходство — остаться выше порога.',
@@ -265,7 +274,18 @@ function measureOf(result) {
     out.likeness = Number(Number(data.likeness).toFixed(3));
     out.identity = Number(Number(data.identity ?? 0).toFixed(3));
     out.styleVerdict = String(data.verdict || '');
+    // null — «порог не назван»: так приходит замер, в котором нет нужных
+    // измерений (одна палитра без сцены не говорит, попал ли в жанр).
+    // Врать в обе стороны нельзя: `false` объявил бы потерю жанра там, где
+    // его просто не мерили.
+    out.likenessOk = typeof data.likenessOk === 'boolean' ? data.likenessOk : null;
+    out.identityOk = typeof data.identityOk === 'boolean' ? data.identityOk : null;
     out.copy = data.identityOk === false && data.likenessOk === true;
+    // Чем сверяли жанр: сценой (world/light) или только палитрой. Это не
+    // оценка, а честность ответа — «тот жанр» по одному цвету не проверить.
+    if (data.measured) {
+      out.genreScope = data.measured.world || data.measured.light ? 'scene' : (data.measured.surface ? 'palette' : null);
+    }
   }
   // Замер предмета: похоже ли на стул, а не «оболочка закрыта».
   // У настоящего ответа build.subjectCheck поля называются mismatch и
@@ -367,16 +387,39 @@ export function auditSession(session) {
 
   // Задача про аналог: без замера жанра «похоже по духу» утверждать нечем.
   if (budget.needStyleCheck) {
+    const need = typeof budget.needStyleCheck === 'number' ? budget.needStyleCheck : 1;
     if (!styleChecks.length) {
       problems.push('задача про аналог, но style.check ни разу не замерял: «как там, но по-другому» без чисел — это догадка');
+    } else if (styleChecks.length < need) {
+      // Один замер говорит «попал в жанр», но не говорит, что после него
+      // что-то изменилось. Второй замер — это и есть доказательство сдвига.
+      const seen = styleChecks[styleChecks.length - 1].measure;
+      problems.push(`замер стиля всего ${styleChecks.length}, для аналога нужно ${need}: первый — попал ли в жанр, второй — выросло ли своё лицо после сдвига (сейчас сходство ${Math.round((seen.likeness || 0) * 100)}%, своё ${Math.round((seen.identity || 0) * 100)}%)`);
     } else {
+      const first = styleChecks[0].measure;
       const last = styleChecks[styleChecks.length - 1].measure;
+      const firstIdentity = Number(first.identity) || 0;
+      const lastIdentity = Number(last.identity) || 0;
       if (last.copy) {
         problems.push(`style.check показывает копию, а не аналог (${last.styleVerdict}): своих решений ${Math.round((last.identity || 0) * 100)}% при нужных ${Math.round(VERDICT_SHARE * 100)}%`);
       } else if (last.identity != null && last.identity < VERDICT_SHARE) {
         problems.push(`своё лицо ${Math.round(last.identity * 100)}% — мало: сдвинь крупное решение (тон, высоту, ритм) и замерь снова`);
+      } else if (last.likenessOk === false) {
+        problems.push(`своего много (${Math.round(lastIdentity * 100)}%), а жанр потерян (сходство ${Math.round((last.likeness || 0) * 100)}%): это уже другая игра, а не аналог`);
+
+      } else if (styleChecks.length >= 2 && lastIdentity <= firstIdentity) {
+        // Оба замера хорошие, но одинаковые — значит сдвига не было, а
+        // повторили тот же набор чисел. Это отписка числом.
+        problems.push(`два замера стиля дали одно и то же (своё ${Math.round(firstIdentity * 100)}% → ${Math.round(lastIdentity * 100)}%): сдвига не было — что именно ты изменил после первого замера?`);
       } else {
-        good.push(`аналог: сходство ${Math.round((last.likeness || 0) * 100)}%, своё ${Math.round((last.identity || 0) * 100)}%`);
+        const grew = styleChecks.length >= 2
+          ? ` (своё ${Math.round(firstIdentity * 100)}% → ${Math.round(lastIdentity * 100)}%)`
+          : '';
+        // Чем сверяли жанр — часть честного ответа. Палитра без сцены говорит
+        // о цвете, но не о плотности и свете: пусть это будет видно, а не
+        // спрятано за словом «аналог».
+        const scope = last.genreScope === 'palette' ? ', жанр сверен по палитре' : '';
+        good.push(`аналог: сходство ${Math.round((last.likeness || 0) * 100)}%${scope}, своё ${Math.round(lastIdentity * 100)}%${grew}`);
       }
     }
   }
@@ -412,14 +455,28 @@ export function auditSession(session) {
     good.push('правок не потребовалось');
   }
 
+  // Аналог просили «как там, но по-другому»: форма вправе отойти от
+  // канонического предмета. Но тогда отход обязан быть НАЗВАН — иначе
+  // «стул без спинки» спишут на стиль. Пока поза не названа, это долг.
   // Похоже ли на задуманный предмет. Это не «качество поверхности», а самое
   // главное: стул без спинки — недоделанный стул, даже если оболочка закрыта.
+  //
+  // Для аналога форма вправе отойти от канона — но тогда отход называется, и
+  // про «не похоже» мы больше не ругаемся. Два разных сообщения об одном и том
+  // же («назови отход» и «не похоже») противоречили друг другу: непонятно,
+  // переделывать форму или объяснять.
   if (session.subjectMismatch) {
-    const m = session.subjectMismatch;
-    const lead = m.proportionsMismatch
-      ? `не похоже на ${m.title}`
-      : `${m.title} по числам сходится, но с виду не читается`;
-    problems.push(`${lead}: ${m.fixes[0] || m.verdict}`);
+    if (budget.depose) {
+      if (!session.deposed) {
+        problems.push('форма расходится с предметом — для аналога это допустимо, но отход надо назвать: work.depose({ workId, reason }) — что именно изменено и зачем');
+      }
+    } else {
+      const m = session.subjectMismatch;
+      const lead = m.proportionsMismatch
+        ? `не похоже на ${m.title}`
+        : `${m.title} по числам сходится, но с виду не читается`;
+      problems.push(`${lead}: ${m.fixes[0] || m.verdict}`);
+    }
   }
 
   const claimedDone = session.outcome ? session.outcome.claimedDone : true;

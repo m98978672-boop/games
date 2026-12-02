@@ -2864,6 +2864,42 @@ const vault = createToolGuardVault();
         return auditSession(session);
       }),
 
+      // Отход от канонической формы — названный, а не списанный на «стиль».
+      // Для аналога форма вправе быть другой, но человек должен услышать
+      // ЧТО изменено и ЗАЧЕМ. Молчаливое расхождение — это недоделка,
+      // замаскированная словом «аналог», и она остаётся долгом.
+      depose: wrapTool('work.depose', (args) => {
+        const id = args.id ?? args.workId;
+        const session = workLedger.get(id);
+        if (!session) {
+          throw new RatCoreError('RC-309', 'work.depose: неизвестная работа', 'Передай id из work.start.');
+        }
+        const reason = String(args.reason ?? args.what ?? '').trim();
+        // Пустое объяснение — не объяснение: «так задумано» без деталей
+        // закрывало бы любую недоделку. Мало букв или мало слов — отписка.
+        const words = reason.split(/\s+/).filter(Boolean);
+        if (reason.length < 20 || words.length < 4) {
+          throw new RatCoreError('RC-309', 'work.depose: нужен конкретный отход',
+            'Скажи, ЧТО именно изменено и ЗАЧЕМ, минимум четырьмя словами: work.depose({ reason: "спинка заменена на низкий подголовник — силуэт компактнее, как в жанре" }).');
+        }
+        session.deposed = { reason, tick: clock.tick };
+        session.steps.push({
+          n: session.steps.length + 1, tool: 'work.depose', ok: true,
+          errorCode: null, note: reason, measure: null,
+        });
+        const budget = session.budget || {};
+        return {
+          accepted: true,
+          reason,
+          subject: session.subject || null,
+          // Отход — не индульгенция: числа предмета всё равно нужны.
+          stillNeeded: budget.depose
+            ? ['build.subjectCheck: назвать числа расхождения — это и есть своё решение']
+            : [],
+          note: 'Отход назван. Теперь докажи, что это решение, а не пропущенная деталь: shape должна читаться.',
+        };
+      }),
+
       guessType: wrapTool('work.guessType', (args) => ({ taskType: guessTaskType(args.goal ?? args.task ?? '') })),
     },
 
