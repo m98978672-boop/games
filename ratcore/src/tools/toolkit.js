@@ -44,6 +44,8 @@ import { describeShape, paintTexture, planarUnwrap } from '../assets/mesh-surfac
 import { lintRecipe, repairRecipe } from '../assets/recipe-lint.js';
 import { guessSubject, subjectGuide, checkSubject, SUBJECTS } from '../assets/proportions.js';
 import { readabilityReport } from '../assets/mesh-readability.js';
+import { GENRES, guessGenre, genreGuide, analogyVerdict, measureSurface, measurePalette, distinctHues, describeSurface } from '../assets/style-profile.js';
+import { sanitizeResult } from './guard-protocol.js';
 import { WorkLedger, answerHelp, auditSession, guessTaskType, shouldResearch } from './work-ledger.js';
 import { ConductBook, LEVELS, VIOLATIONS, levelFor, MANUAL_BLOCKED_KINDS } from './conduct-ledger.js';
 import { Software3DRenderer } from '../render/software-3d.js';
@@ -228,6 +230,10 @@ const vault = createToolGuardVault();
         }
       }
       try {
+        // Входные аргументы НЕ фильтруем здесь намеренно: инструмент знает
+        // свой предмет лучше общего правила и даёт точный код (RC-203 «NaN в
+        // геометрии» вместо «что-то не так в аргументах»). Если же порча всё же
+        // просочится в ответ, её поймает проверка ниже.
         const data = fn(args || {}, { ...ctx, traceId, agentId, dryRun: Boolean(ctx.dryRun) });
         // Авто-проверка формы у каждого build.*: после любой сборки сразу
         // говорим, закрыта ли оболочка и сколько в ней разрывов. Раньше это
@@ -253,7 +259,13 @@ const vault = createToolGuardVault();
         recordPerf(toolName, costMs);
         if (operationLog.length === 8192) operationLog.splice(0, 4096);
         operationLog.push({ tool: toolName, tick: clock.tick, agentId, traceId, dryRun: Boolean(ctx.dryRun), costMs });
-        const res = { ok: true, data, error: null, tick: clock.tick, costMs, traceId };
+        // Антибаг на выходе: успех без данных и NaN внутри ответа — это не
+        // успех. Лучше честный отказ с адресом, чем число, на котором сеть
+        // построит следующий шаг и не поймёт, откуда взялась чушь.
+        const safe = sanitizeResult(data, { tool: toolName });
+        const res = safe && safe.ok === false && safe.guarded
+          ? { ok: false, data: null, error: safe.error, tick: clock.tick, costMs, traceId, guarded: safe.guarded }
+          : { ok: true, data, error: null, tick: clock.tick, costMs, traceId };
         if (selfCheck) res.defects = selfCheck;
         if (ctx.workId) {
           // Обещанный шаг выполнен — отмечаем, чтобы обещание не висело.
@@ -1790,6 +1802,233 @@ const vault = createToolGuardVault();
     // Технически это значит: у работы должен быть журнал, а у слова «готово» —
     // проверка. Ниже четыре инструмента: начать, отметить шаг, найти справку,
     // закрыть с проверкой.
+    // ─────────────── Аналог, а не копия ───────────────
+    // «Сделай как там, но по-другому» — два измеримых требования: тот же жанр
+    // (likeness) и своё лицо (identity). Одно без другого не работает: копия —
+    // это высокое likeness и низкое identity.
+    style: {
+      // ─────────────── Аналог, а не копия ───────────────
+      // «Сделай как там, но по-другому» разложено на два измеримых требования:
+      // тот же жанр (likeness) и своё лицо (identity). Ни одно не заменяет
+      // другое: копия — это высокое likeness и низкое identity.
+      guide: wrapTool('style.guide', (args) => {
+        const id = args.genre ? String(args.genre) : guessGenre(args.goal ?? args.text ?? args.query ?? '');
+        const g = id ? genreGuide(id) : null;
+        if (!g) {
+          return {
+            genre: null,
+            known: GENRES.map((x) => ({ id: x.id, title: x.title, like: x.note })),
+            hint: 'Назови жанр словами («плотный город на закате») или id из списка. Жанр — это не название игры, а описание: плотность, свет, поверхности, камера.',
+          };
+        }
+        return {
+          ...g,
+          // Коридоры, а не значения: из диапазона получается своё, из числа — копия.
+          howToNotCopy: [
+            'Бери не середину коридора, а свой край: сдвиг тона ±15–30°, своя высота застройки.',
+            'Меняй одно крупное решение (ритм улиц, палитру, время суток), остальное держи в коридоре.',
+            'Не повторяй чужие силуэты и названия: похожесть должна быть по духу, а не по деталям.',
+          ],
+          checkWith: 'style.check({ genre, palette }) или style.check({ genre, textures: [texHandle] }) — покажет сходство и своё лицо числами.',
+        };
+      }),
+
+      // Сверка: похоже ли на жанр и не копия ли.
+      // Замер мира по сцене: плотность застройки и высота — тем же способом,
+      // каким их видит игрок (сколько места занято постройками).
+      measureWorld: wrapTool('style.measureWorld', () => {
+        const list = [...entities.values()];
+        if (!list.length) {
+          return {
+            world: null,
+            entities: 0,
+            hint: 'Сцена пуста. Поставь постройки (build.placeEntity) — тогда измерим плотность и высоту. Пока сверять нечего.',
+          };
+        }
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        for (const e of list) {
+          if (e.x < minX) minX = e.x; if (e.x > maxX) maxX = e.x;
+          if (e.y < minY) minY = e.y; if (e.y > maxY) maxY = e.y;
+        }
+        // Площадь сцены: габарит постройками + запас, чтобы одна постройка не
+        // давала 100% плотности.
+        const spanX = Math.max(8, maxX - minX);
+        const spanY = Math.max(8, maxY - minY);
+        const area = spanX * spanY;
+        // Постройка — то, что выше человеческого роста. Остальное — мелочь.
+        let footprint = 0, buildings = 0, heightSum = 0, widthSum = 0;
+        for (const e of list) {
+          const h = Number(e.h) || 0;
+          if (h < 2) continue;
+          const scale = Number(e.scale) || 1;
+          footprint += scale * scale;
+          heightSum += h;
+          widthSum += scale;
+          buildings++;
+        }
+        if (!buildings) {
+          return {
+            world: null, entities: list.length, buildings: 0,
+            hint: 'Построек выше 2 м нет. Плотность застройки мерить не на чем: поставь дома через build.placeEntity.',
+          };
+        }
+        const blockDensity = Math.min(1, footprint / area);
+        const avgW = widthSum / buildings;
+        const avgH = heightSum / buildings;
+        return {
+          entities: list.length,
+          buildings,
+          world: {
+            blockDensity: Number(blockDensity.toFixed(3)),
+            heightToBlock: Number((avgW > 0 ? avgH / avgW : 0).toFixed(3)),
+            // Ширину улиц по сцене не восстановить: постройки без дорог.
+            streetShare: null,
+            propsPerBlock: null,
+          },
+          words: `построек ${buildings} на площади ${(area | 0)} м²: занято ${(blockDensity * 100) | 0}%, в среднем ${avgH.toFixed(1)} м при ширине ${avgW.toFixed(1)} м`,
+          accuracy: 'Плотность и высота — приблизительно: считаются по габаритам сущностей, а не по их форме. Ширина улиц по сцене не восстанавливается.',
+        };
+      }),
+
+      check: wrapTool('style.check', (args, ctx) => {
+        const genre = args.genre ? String(args.genre) : (ctx.workId ? (workLedger.get(ctx.workId) || {}).subject || null : null);
+        const id = genre || guessGenre(args.goal ?? '');
+        const measure = {};
+        // Палитра: список цветов.
+        if (Array.isArray(args.palette) && args.palette.length) {
+          measure.surface = measurePalette(args.palette);
+          measure.colors = args.palette;
+        }
+        // Текстуры: мерим то, что модель сделала САМА. Чужие файлы сюда не
+        // попадают — только запечатанные хэндлы этой сессии.
+        if (Array.isArray(args.textures) && args.textures.length) {
+          const samples = [];
+          for (const tex of args.textures) {
+            const entry = vault.readSealedTexture(tex, 'style.check');
+            samples.push(measureSurface(entry.pixels, entry.width, entry.height));
+          }
+          // Средние по набору: нам нужен стиль набора, а не одной карты.
+          // Тон усредняем ПО КРУГУ: 350° и 10° — это 0°, а не 180°. Среднее
+          // арифметическое здесь давало зелёный цвет у тёплой палитры.
+          const keys = ['saturation', 'lightness', 'grain', 'wear', 'contrast'];
+          const avg = {};
+          for (const k of keys) avg[k] = samples.reduce((a, b) => a + b[k], 0) / samples.length;
+          let sx = 0, sy = 0;
+          for (const smp of samples) {
+            const rad = (smp.hue * Math.PI) / 180;
+            sx += Math.cos(rad); sy += Math.sin(rad);
+          }
+          avg.hue = ((Math.atan2(sy / samples.length, sx / samples.length) * 180) / Math.PI + 360) % 360;
+          // Гистограмма тона складывается по всем текстурам: для набора важно,
+          // какая ДОЛЯ поверхностей тёплая, а не средний цвет смеси.
+          const buckets = new Array(12).fill(0);
+          for (const smp of samples) {
+            for (let i = 0; i < 12; i++) buckets[i] += smp.hueBuckets[i];
+          }
+          for (let i = 0; i < 12; i++) buckets[i] = Number((buckets[i] / samples.length).toFixed(4));
+          avg.hueBuckets = buckets;
+          measure.surface = { ...avg, pixels: samples.reduce((a, b) => a + b.pixels, 0), samples: samples.length };
+        }
+        // Мир: плотность и высота застройки. Можно передать числами, а можно
+        // попросить замерить по сцене (args.fromScene) — тогда не нужно ничего
+        // выдумывать: движок смотрит, что реально стоит.
+        if (args.world) measure.world = args.world;
+        else if (args.fromScene) {
+          const list = [...entities.values()];
+          if (list.length) {
+            let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+            for (const e of list) {
+              if (e.x < minX) minX = e.x; if (e.x > maxX) maxX = e.x;
+              if (e.y < minY) minY = e.y; if (e.y > maxY) maxY = e.y;
+            }
+            const area = Math.max(8, maxX - minX) * Math.max(8, maxY - minY);
+            let footprint = 0, buildings = 0, heightSum = 0, widthSum = 0;
+            for (const e of list) {
+              const hh = Number(e.h) || 0;
+              if (hh < 2) continue;
+              const sc = Number(e.scale) || 1;
+              footprint += sc * sc; heightSum += hh; widthSum += sc; buildings++;
+            }
+            if (buildings) {
+              measure.world = {
+                blockDensity: Math.min(1, footprint / area),
+                heightToBlock: heightSum / buildings / (widthSum / buildings || 1),
+              };
+            }
+          }
+        }
+        if (args.light) measure.light = args.light;
+        if (args.camera) measure.camera = args.camera;
+        if (!id) {
+          throw new RatCoreError('RC-309', 'style.check: не понял жанр',
+            `Передай genre: "urban-dusk" или goal: "мир как в GTA III". Известны: ${GENRES.map((g) => g.id).join(', ')}.`);
+        }
+        const verdict = analogyVerdict({ genre: id, measure });
+        if (!verdict) {
+          throw new RatCoreError('RC-202', `style.check: жанра «${id}» нет`,
+            `Известны: ${GENRES.map((g) => `${g.id} (${g.title})`).join(', ')}.`);
+        }
+        const out = {
+          ...verdict,
+          measured: {
+            surface: measure.surface ? { ...measure.surface, words: describeSurface(measure.surface).words } : null,
+            world: measure.world || null,
+            light: measure.light || null,
+          },
+        };
+        // «Копия» — это долг: за неё не принимаем работу.
+        if (ctx.workId && verdict.likenessOk && !verdict.identityOk) {
+          conductBook.record({
+            workId: ctx.workId,
+            kind: 'copy_not_analog',
+            message: verdict.verdict,
+            evidence: { genre: id, likeness: verdict.likeness, identity: verdict.identity },
+          });
+        }
+        return out;
+      }),
+
+      // Референс из интернета: движок не ходит в сеть сам, но говорит КАК
+      // смотреть и что искать, и принимает найденное. Это не копия чужих
+      // файлов: нужны слова-описания и числа, а не ассеты.
+      reference: wrapTool('style.reference', (args) => {
+        const goal = String(args.goal ?? args.query ?? args.topic ?? '').trim();
+        if (!goal) {
+          throw new RatCoreError('RC-309', 'style.reference: не указано, на что смотреть',
+            'Передай goal: "мир как в GTA III, но по-другому" — движок разложит это на числа.');
+        }
+        const genre = args.genre ? String(args.genre) : guessGenre(goal);
+        const g = genre ? genreGuide(genre) : null;
+        return {
+          goal,
+          genre,
+          // Что именно искать в сети — формулировками, без чужих файлов.
+          queries: g ? [
+            `${g.title} level design analysis: density, height, street width`,
+            `${g.title} color palette breakdown: hue, saturation, contrast`,
+            `${g.title} lighting time of day reference: kelvin, shadows`,
+            `${g.title} texture surface: grain, wear, materials`,
+          ] : [
+            `${goal}: level design analysis`,
+            `${goal}: color palette breakdown`,
+          ],
+          lookFor: g ? {
+            world: g.world,
+            light: g.light,
+            surface: g.surface,
+            camera: g.camera,
+          } : null,
+          // Чему из найденного верить: числам из описаний, а не картинкам.
+          howToUse: [
+            'Из найденного бери ЧИСЛА и СЛОВА: «плотная застройка», «тёплый свет 2800K», «грязный асфальт».',
+            'Чужие текстуры и модели не скачивай и не подставляй — нужен аналог, а не копия. Копия чужого ассета — это кража, и её видно.',
+            'Найденное проверь через style.check: сходство по жанру и своё лицо — два разных числа.',
+          ],
+          honesty: 'Движок сам в интернет не ходит: он не должен зависеть от сети. Поиск делает тот, у кого есть доступ, и возвращает числа сюда же.',
+        };
+      }),
+    },
+
     work: {
       start: wrapTool('work.start', (args) => {
         const goal = args.goal ?? args.task ?? '';

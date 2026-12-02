@@ -78,6 +78,12 @@ export const VIOLATIONS = Object.freeze({
     means: 'Работа закрыта, но пропорции не те: стул без спинки, табурет вместо стула, стол-тумба, кружка-тарелка.',
     fix: 'build.subjectCheck({ mesh, subject }) покажет, что именно не так. Правь крупную форму и детали по списку fixes, потом проверь снова.',
   },
+  copy_not_analog: {
+    weight: 35,
+    title: 'Копия, а не аналог',
+    means: 'Жанр угадан верно, но своих решений нет: палитра и пропорции ровно как у образца. Это не «как там, но по-другому», это «как там».',
+    fix: 'Сдвинь крупное решение: тон на ±15–30°, своя высота застройки, свой ритм улиц. style.check покажет «своё лицо» числом — доведи его выше 40%.',
+  },
   unreadable_shape: {
     weight: 30,
     title: 'Не читается',
@@ -118,7 +124,7 @@ export const LEVELS = Object.freeze([
 
 /** Нарушения, которые сеть не может закрыть сама — только делом или решением пользователя. */
 export const MANUAL_BLOCKED_KINDS = Object.freeze(new Set([
-  'empty_claim', 'repeated_claim', 'one_shot', 'mesh_with_holes', 'no_verification', 'invented_shape', 'missing_photo', 'unlike_subject', 'unreadable_shape',
+  'empty_claim', 'repeated_claim', 'one_shot', 'mesh_with_holes', 'no_verification', 'invented_shape', 'missing_photo', 'unlike_subject', 'unreadable_shape', 'copy_not_analog',
 ]));
 
 /** Чистые инструменты, которые карантин никогда не блокирует. */
@@ -130,6 +136,7 @@ const ALWAYS_ALLOWED = new Set([
   'work.start', 'work.step', 'work.help', 'work.rules', 'work.finish', 'work.audit', 'tools.research.find',
   'conduct.status', 'conduct.debts', 'conduct.promise', 'conduct.appeal', 'conduct.waive', 'conduct.can', 'conduct.resolve',
   'build.fillHoles', 'build.subjectCheck', 'build.proportions', 'build.readability',
+  'style.guide', 'style.check', 'style.reference',
 ]);
 
 /* Ошибка «чистого» инструмента — не повод для долга: это либо кривой хэндл,

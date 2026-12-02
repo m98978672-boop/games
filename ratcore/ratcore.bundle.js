@@ -1,7 +1,7 @@
 /*!
  * RatCore v1.0.0 — браузерный бандл (ratcore.bundle.js)
  * ------------------------------------------------------------
- * АВТОМАТИЧЕСКИ СОБРАН из 66 ES-модулей папки ratcore/
+ * АВТОМАТИЧЕСКИ СОБРАН из 68 ES-модулей папки ratcore/
  * инструментом ratcore/tools/build-browser-bundle.mjs.
  * Руками не редактировать: правьте исходники в ratcore/src/* и
  * пересоберите: node ratcore/tools/build-browser-bundle.mjs
@@ -9064,6 +9064,466 @@ const RECIPE_TOOL_SPEC = BUILD_TOOLS;
     exports["RECIPE_TOOL_SPEC"] = RECIPE_TOOL_SPEC;
   });
 
+  __define("src/assets/style-profile.js", function (exports, __import) {
+    var { RatCoreError } = __import("src/core/seal.js");
+/* Язык дизайна: из чего складывается «похоже по духу» и «другое по факту».
+
+   Задача. Пользователь просит: «сделай мир как GTA III, но по-другому».
+   Здесь два разных требования, и их легко перепутать:
+
+     1. ПОХОЖЕ ПО ДУХУ — то же семейство: плотный город, тёплый закатный свет,
+        грязные тёплые стены, низкая камера, силуэты читаются.
+     2. ДРУГОЕ ПО ФАКТУ — ни одна деталь не является копией: другая палитра,
+        другие пропорции, другой ритм.
+
+   Своими руками это не удержать: «сделай похоже, но по-другому» человек
+   понимает на глаз, а сеть — нет. Она либо повторяет (копия), либо уходит в
+   сторону (уже не тот жанр). Поэтому оба требования переводятся в ЧИСЛА:
+   у каждого жанра есть диапазоны, и работу можно проверить по ним.
+
+   Что такое «жанр» здесь. Не название игры и не торговая марка, а описание
+   словами: плотность застройки, высота, температура света, характер
+   поверхностей, темп, камера. Палитра и композиция задаются ДИАПАЗОНАМИ, а не
+   значениями: диапазон нельзя скопировать, из него получается своё.
+
+   Модуль чистый: данные и функции над числами. */
+
+
+
+/* ─────────────────────────── Жанры ───────────────────────────
+   Числа — из того, как эти миры устроены, а не из чужих ассетов:
+   «плотный американский город на закате» — это плотность 0.45–0.75,
+   высота 0.2–0.55 от ширины квартала, свет 2600–3400 K и т.д. */
+
+const GENRES = Object.freeze([
+  {
+    id: 'urban-dusk',
+    title: 'плотный город на закате',
+    keys: ['гта', 'gta', 'город', 'улиц', 'криминал', 'downtown', 'city', 'urban', 'неонуар'],
+    note: 'плотные кварталы вплотную к улице, машины, тёплый низкий свет, грязные стены и асфальт. Мир, в котором живут, а не который показывают.',
+    // Что видно сразу: плотность и высота застройки, ширина улиц.
+    world: {
+      blockDensity: [0.45, 0.75],
+      heightToBlock: [0.15, 0.55],
+      streetShare: [0.15, 0.3],
+      propsPerBlock: [3, 12],
+    },
+    // Свет: температура, контраст, куда падают тени.
+    light: {
+      kelvin: [2600, 3600],
+      contrast: [0.5, 0.8],
+      shadowSoftness: [0.15, 0.45],
+    },
+    // Поверхности: палитра в HSL, зерно, царапины.
+    surface: {
+      hue: [15, 45],
+      saturation: [0.12, 0.42],
+      lightness: [0.18, 0.45],
+      grain: [0.15, 0.45],
+      wear: [0.2, 0.6],
+    },
+    // Камера и движение.
+    camera: {
+      heightToEye: [0.05, 0.25],
+      fov: [55, 75],
+      speed: [0.4, 0.9],
+    },
+    mustSee: ['street', 'cars', 'buildings close to road'],
+  },
+  {
+    id: 'bright-platformer',
+    title: 'яркий платформер',
+    keys: ['платформер', 'прыг', 'марио', 'platformer', 'уровни', 'яркий'],
+    note: 'чистые цвета, крупные формы, читаемый силуэт с первого кадра. Игрок понимает, куда прыгать, без текста.',
+    world: { blockDensity: [0.1, 0.35], heightToBlock: [0.3, 1.2], streetShare: [0, 0.1], propsPerBlock: [1, 5] },
+    light: { kelvin: [5000, 7000], contrast: [0.3, 0.55], shadowSoftness: [0.5, 0.9] },
+    surface: { hue: [0, 360], saturation: [0.55, 0.95], lightness: [0.45, 0.7], grain: [0, 0.12], wear: [0, 0.15] },
+    camera: { heightToEye: [0.1, 0.35], fov: [40, 60], speed: [0.6, 1] },
+    mustSee: ['platforms', 'readable_jump', 'goal'],
+  },
+  {
+    id: 'dark-fantasy',
+    title: 'тёмное фэнтези',
+    keys: ['фэнтези', 'fantasy', 'средневек', 'замок', 'меч', 'тёмн', 'магия', 'souls'],
+    note: 'низкий свет, тяжёлый камень и дерево, туман в низинах. Мир давит, а не приглашает.',
+    world: { blockDensity: [0.2, 0.5], heightToBlock: [0.6, 2.0], streetShare: [0.05, 0.2], propsPerBlock: [2, 8] },
+    light: { kelvin: [1800, 2800], contrast: [0.65, 0.9], shadowSoftness: [0.1, 0.35] },
+    surface: { hue: [200, 280], saturation: [0.05, 0.3], lightness: [0.1, 0.3], grain: [0.3, 0.7], wear: [0.35, 0.8] },
+    camera: { heightToEye: [0.08, 0.3], fov: [45, 65], speed: [0.25, 0.6] },
+    mustSee: ['stone', 'fog', 'verticality'],
+  },
+  {
+    id: 'space-station',
+    title: 'космическая станция',
+    keys: ['космос', 'space', 'станц', 'корабл', 'sci-fi', 'футуризм', 'неон'],
+    note: 'чистые панели, холодный свет, много металла и тонких линий. Пустота вокруг, порядок внутри.',
+    world: { blockDensity: [0.15, 0.45], heightToBlock: [0.2, 0.8], streetShare: [0.05, 0.2], propsPerBlock: [2, 10] },
+    light: { kelvin: [6500, 9000], contrast: [0.45, 0.75], shadowSoftness: [0.2, 0.6] },
+    surface: { hue: [180, 230], saturation: [0.1, 0.4], lightness: [0.35, 0.65], grain: [0.02, 0.2], wear: [0.05, 0.3] },
+    camera: { heightToEye: [0.1, 0.4], fov: [50, 80], speed: [0.3, 0.7] },
+    mustSee: ['panels', 'cold_light', 'depth'],
+  },
+  {
+    id: 'sunny-village',
+    title: 'солнечная деревня',
+    keys: ['деревн', 'village', 'спокойн', 'уютн', 'природ', 'ферм', 'лето'],
+    note: 'низкие дома, крыши под углом, зелень и вода. Мир, в который хочется вернуться.',
+    world: { blockDensity: [0.1, 0.3], heightToBlock: [0.3, 0.8], streetShare: [0.1, 0.25], propsPerBlock: [1, 6] },
+    light: { kelvin: [4500, 6000], contrast: [0.35, 0.6], shadowSoftness: [0.4, 0.8] },
+    surface: { hue: [40, 140], saturation: [0.25, 0.6], lightness: [0.35, 0.6], grain: [0.1, 0.35], wear: [0.1, 0.4] },
+    camera: { heightToEye: [0.06, 0.25], fov: [50, 70], speed: [0.3, 0.7] },
+    mustSee: ['roofs', 'greenery', 'level_horizon'],
+  },
+]);
+
+/* ─────────────────────── Как читать числа ─────────────────────── */
+
+function guessGenre(text) {
+  const s = String(text || '').toLowerCase();
+  if (!s.trim()) return null;
+  let best = null;
+  for (const g of GENRES) {
+    let score = 0;
+    for (const k of g.keys) if (s.includes(k)) score += k.length >= 4 ? 2 : 1;
+    if (score > 0 && (!best || score > best.score)) best = { id: g.id, score };
+  }
+  return best ? best.id : null;
+}
+
+function genreGuide(id) {
+  return GENRES.find((g) => g.id === id) || null;
+}
+
+/* Доля попадания в диапазон: 1 внутри, 0 за пределами. Непрерывно — чтобы
+   «почти попал» отличалось от «мимо». */
+/* Доля поверхности, чей тон попадает в коридор. Края плавные (±15°), чтобы
+   «стена чуть теплее коридора» не считалась промахом. Коридор через 0°
+   (например 300–360 и 0–60) склеивается. */
+function hueFit(buckets, [min, max]) {
+  if (!Array.isArray(buckets) || !buckets.length) return null;
+  let sum = 0;
+  for (let i = 0; i < 12; i++) {
+    const center = i * 30 + 15;
+    const lo = Math.max(0, min - 15);
+    const hi = Math.min(360, max + 15);
+    let inside;
+    if (lo <= hi) inside = center >= lo && center <= hi;
+    else inside = center >= lo || center <= hi;
+    if (inside) sum += buckets[i];
+  }
+  return Math.max(0, Math.min(1, sum * 1.25));
+}
+
+function rangeFit(value, [min, max]) {
+  if (!Number.isFinite(value)) return null;
+  const span = Math.max(1e-9, max - min);
+  if (value >= min && value <= max) return 1;
+  const dist = value < min ? min - value : value - max;
+  // Запас в половину диапазона — уже ноль, не «почти».
+  return Math.max(0, 1 - dist / (span * 0.75));
+}
+
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+
+/* ─────────────────── Измерение поверхностей ───────────────────
+   Вход — пиксели текстуры (Uint32 ABGR, как в RasterSurface) или палитра
+   цветов. Выход — те же величины, что в жанре: тон, насыщенность, светлота,
+   зерно, износ. Никаких чужих картинок: мерим только то, что модель создала
+   сама. */
+
+function toHsl(r, g, b) {
+  const rn = r / 255, gn = g / 255, bn = b / 255;
+  const max = Math.max(rn, gn, bn), min = Math.min(rn, gn, bn);
+  const l = (max + min) / 2;
+  const d = max - min;
+  if (d < 1e-9) return { h: 0, s: 0, l };
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  let h;
+  if (max === rn) h = ((gn - bn) / d + (gn < bn ? 6 : 0)) * 60;
+  else if (max === gn) h = ((bn - rn) / d + 2) * 60;
+  else h = ((rn - gn) / d + 4) * 60;
+  return { h, s, l };
+}
+
+/** Сводка по пикселям: средний тон, насыщенность, светлота, зерно, износ. */
+function measureSurface(pixels, width, height) {
+  const n = Math.min(pixels.length, width * height);
+  if (!n) throw new RatCoreError('RC-201', 'Пустая текстура: нечего мерить', 'Передай pixels из vault.readSealedTexture(handle).pixels.');
+  let sh = 0, ss = 0, sl = 0, count = 0;
+  let minL = 1, maxL = 0;
+  const hues = [];
+  for (let i = 0; i < n; i++) {
+    const p = pixels[i];
+    const r = p & 0xff, g = (p >>> 8) & 0xff, b = (p >>> 16) & 0xff;
+    const { h, s, l } = toHsl(r, g, b);
+    sh += h; ss += s; sl += l;
+    if (l < minL) minL = l;
+    if (l > maxL) maxL = l;
+    hues.push(h);
+    count++;
+  }
+  // Средний тон по кругу: 350 и 10 — это 0, а не 180.
+  let sx = 0, sy = 0;
+  for (const h of hues) {
+    const rad = (h * Math.PI) / 180;
+    sx += Math.cos(rad); sy += Math.sin(rad);
+  }
+  const meanHue = count ? ((Math.atan2(sy / count, sx / count) * 180) / Math.PI + 360) % 360 : 0;
+
+  // Зерно: средний модуль разницы соседних пикселей, нормированный.
+  let diff = 0, pairs = 0;
+  for (let y = 0; y < height; y++) {
+    for (let x = 1; x < width; x++) {
+      const a = pixels[y * width + x - 1];
+      const b2 = pixels[y * width + x];
+      const dl = Math.abs((a & 0xff) - (b2 & 0xff)) + Math.abs(((a >>> 8) & 0xff) - ((b2 >>> 8) & 0xff)) + Math.abs(((a >>> 16) & 0xff) - ((b2 >>> 16) & 0xff));
+      diff += dl / 765;
+      pairs++;
+    }
+  }
+  const grain = pairs ? clamp01(diff / pairs * 3.2) : 0;
+  // Износ: доля пикселей заметно темнее среднего — потёртости и грязь.
+  const meanL = count ? sl / count : 0;
+  let worn = 0;
+  for (let i = 0; i < n; i++) {
+    const p = pixels[i];
+    const { l } = toHsl(p & 0xff, (p >>> 8) & 0xff, (p >>> 16) & 0xff);
+    if (l < meanL - 0.12) worn++;
+  }
+  // Доли тона по секторам (12 × 30°). Нужны потому, что средний тон у смеси
+  // тёплого и холодного бессмысленен: 29° и 209° в среднем дают 119° —
+  // зелёный, которого в модели нет. «Какая доля поверхности тёплая» — вопрос,
+  // на который гистограмма отвечает честно.
+  const hueBuckets = new Array(12).fill(0);
+  for (const h of hues) hueBuckets[Math.floor(h / 30) % 12] += 1;
+  for (let i = 0; i < 12; i++) hueBuckets[i] = count ? Number((hueBuckets[i] / count).toFixed(4)) : 0;
+
+  return {
+    hue: Number(meanHue.toFixed(1)),
+    hueBuckets,
+    saturation: Number((count ? ss / count : 0).toFixed(3)),
+    lightness: Number(meanL.toFixed(3)),
+    grain: Number(grain.toFixed(3)),
+    wear: Number((count ? worn / count : 0).toFixed(3)),
+    contrast: Number((maxL - minL).toFixed(3)),
+    pixels: n,
+  };
+}
+
+/** Сводка по списку цветов (#rrggbb или [r,g,b]) — палитра, а не картинка. */
+function measurePalette(colors) {
+  const list = (colors || []).map((c) => {
+    if (Array.isArray(c)) return c;
+    const s = String(c).replace('#', '');
+    const n = parseInt(s.length === 3 ? s.split('').map((x) => x + x).join('') : s.slice(0, 6), 16);
+    return Number.isFinite(n) ? [(n >> 16) & 255, (n >> 8) & 255, n & 255] : [128, 128, 128];
+  });
+  if (!list.length) throw new RatCoreError('RC-309', 'Пустая палитра', 'Передай colors: ["#8a6a4a", "#c9a227", ...].');
+  const w = list.length;
+  const px = new Uint32Array(w * 1);
+  list.forEach(([r, g, b], i) => {
+    px[i] = ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0;
+  });
+  const m = measureSurface(px, Math.max(1, w), 1);
+  // Для палитры «зерно» — это разброс, а не соседние пиксели: считаем по светлоте.
+  const ls = list.map(([r, g, b]) => toHsl(r, g, b).l);
+  const mean = ls.reduce((a, b) => a + b, 0) / ls.length;
+  const spread = Math.sqrt(ls.reduce((a, b) => a + (b - mean) ** 2, 0) / ls.length);
+  return { ...m, grain: Number(clamp01(spread * 2.5).toFixed(3)), colors: list.length };
+}
+
+function describeSurface(surface) {
+  if (!surface) return null;
+  const hint = (key, pairs) => {
+    for (const [range, text] of pairs) {
+      if (surface[key] >= range[0] && surface[key] <= range[1]) return text;
+    }
+    return 'необычно';
+  };
+  return {
+    tone: hint('lightness', [[0, 0.2], [0.2, 0.4], [0.4, 0.6], [0.6, 0.8], [0.8, 1]]),
+    warmth: hint('hue', [[0, 40], [40, 90], [90, 160], [160, 240], [240, 300], [300, 360]]),
+    punch: hint('saturation', [[0, 0.12], [0.12, 0.3], [0.3, 0.55], [0.55, 0.8], [0.8, 1]]),
+    words: `${hint('lightness', [[0, 0.2], [0.2, 0.4], [0.4, 0.6], [0.6, 0.8], [0.8, 1]])}, ${hint('saturation', [[0, 0.12], [0.12, 0.3], [0.3, 0.55], [0.55, 0.8], [0.8, 1]])}, зерно ${(surface.grain * 100) | 0}%, износ ${(surface.wear * 100) | 0}%`,
+  };
+}
+
+/* ───────────────────────── Сходство ─────────────────────────
+   Два числа, и они НЕ складываются в одно:
+   · likeness  — насколько это тот же жанр (0..1);
+   · identity  — насколько это своё, а не повтор (0..1).
+   Хороший аналог: likeness высокий, identity высокий. */
+
+const GROUP_WEIGHT = { world: 1, light: 0.8, surface: 1, camera: 0.6 };
+
+function scoreGenre(genreId, measure = {}) {
+  const g = genreGuide(genreId);
+  if (!g) return null;
+  const groups = {};
+  let sum = 0, weightSum = 0;
+  for (const group of Object.keys(GROUP_WEIGHT)) {
+    const spec = g[group];
+    if (!spec) continue;
+    const got = measure[group] || {};
+    let partSum = 0, partCount = 0;
+    const fields = {};
+    for (const [field, range] of Object.entries(spec)) {
+      // Тон: если есть гистограмма — считаем долю поверхности в коридоре.
+      const fit = (field === 'hue' && got.hueBuckets)
+        ? hueFit(got.hueBuckets, range)
+        : rangeFit(Number(got[field]), range);
+      if (fit === null) { fields[field] = { value: null, fit: null, range }; continue; }
+      fields[field] = { value: Number(got[field]), fit: Number(fit.toFixed(3)), range };
+      partSum += fit; partCount++;
+    }
+    if (!partCount) { groups[group] = { fit: null, fields }; continue; }
+    const fit = partSum / partCount;
+    groups[group] = { fit: Number(fit.toFixed(3)), fields };
+    sum += fit * GROUP_WEIGHT[group];
+    weightSum += GROUP_WEIGHT[group];
+  }
+  const likeness = weightSum ? sum / weightSum : 0;
+  return {
+    genre: genreId,
+    title: g.title,
+    likeness: Number(likeness.toFixed(3)),
+    groups,
+  };
+}
+
+/**
+ * Своя ли это работа: сравниваем палитру и пропорции с эталонными диапазонами
+ * жанра. Внутри диапазона — это стиль. РОВНО в середине всех диапазонов и с
+ * совпадающими пропорциями — подозрительно похоже на образец.
+ * identity низкая, когда все детали «в яблочко»: живой мир так не выглядит.
+ */
+function scoreIdentity(genreId, measure = {}) {
+  const g = genreGuide(genreId);
+  if (!g) return null;
+  const notes = [];
+  let spread = 0, counted = 0;
+  for (const group of ['surface', 'world', 'light']) {
+    const spec = g[group] || {};
+    const got = measure[group] || {};
+    for (const [field, [min, max]] of Object.entries(spec)) {
+      const v = Number(got[field]);
+      if (!Number.isFinite(v)) continue;
+      const mid = (min + max) / 2;
+      const half = Math.max(1e-9, (max - min) / 2);
+      // 0 — точно в середине коридора (повтор образца), 1 — на краю.
+      spread += Math.min(1, Math.abs(v - mid) / half);
+      counted++;
+    }
+  }
+  const deviation = counted ? spread / counted : 0;
+  // Палитра: сколько разных тонов. Один-два цвета — это копия образца.
+  const hues = Number(measure.surface && measure.surface.distinctHues);
+  if (Number.isFinite(hues)) {
+    if (hues < 3) notes.push(`в палитре ${hues} тона — мало своих решений`);
+    else if (hues >= 5) notes.push(`в палитре ${hues} тонов — своя палитра`);
+  }
+  return {
+    genre: genreId,
+    identity: Number(clamp01(deviation).toFixed(3)),
+    deviation: Number(deviation.toFixed(3)),
+    notes,
+  };
+}
+
+/** Сколько разных тонов в наборе цветов (шаг 30°). */
+function distinctHues(colors) {
+  const set = new Set();
+  for (const c of colors || []) {
+    const s = String(c).replace('#', '');
+    const n = parseInt(s.length === 3 ? s.split('').map((x) => x + x).join('') : s.slice(0, 6), 16);
+    if (!Number.isFinite(n)) continue;
+    const { h, s: sat } = toHsl((n >> 16) & 255, (n >> 8) & 255, n & 255);
+    if (sat < 0.05) continue;
+    set.add(Math.floor(h / 30));
+  }
+  return set.size;
+}
+
+const VERDICT = Object.freeze({
+  LIKENESS_OK: 0.62,
+  IDENTITY_OK: 0.4,
+});
+
+/**
+ * Главный ответ на «как там, но по-другому».
+ * Возвращает вердикт и, если что-то не так, — что именно менять.
+ */
+function analogyVerdict({ genre, measure, title = null }) {
+  const g = genreGuide(genre);
+  if (!g) return null;
+  const scored = scoreGenre(genre, measure);
+  const ident = scoreIdentity(genre, {
+    ...measure,
+    surface: {
+      ...(measure.surface || {}),
+      distinctHues: (measure.colors && measure.colors.length)
+        ? distinctHues(measure.colors)
+        : measure.surface && measure.surface.distinctHues,
+    },
+  });
+  const problems = [];
+  const fixes = [];
+  for (const [group, data] of Object.entries(scored.groups)) {
+    if (data.fit === null) {
+      problems.push(`${group}: не измерено`);
+      continue;
+    }
+    if (data.fit < VERDICT.LIKENESS_OK) {
+      const off = Object.entries(data.fields)
+        .filter(([, f]) => f.fit !== null && f.fit < 0.6)
+        .sort((a, b) => (a[1].fit - b[1].fit));
+      for (const [field, f] of off.slice(0, 2)) {
+        const [min, max] = f.range;
+        fixes.push(`${group}.${field}: сейчас ${typeof f.value === 'number' ? f.value.toFixed(2) : '—'}, а для «${g.title}» нужно ${min}–${max}`);
+      }
+    }
+  }
+  if (ident && ident.identity < VERDICT.IDENTITY_OK) {
+    problems.push('слишком похоже на образец: все решения ровно в середине коридоров');
+    fixes.push('сдвинь палитру и пропорции к краю коридора: возьми свой сдвиг тона (±15–30°), свою высоту застройки, свой ритм. Аналог узнаётся по духу, а не по совпадению');
+  }
+  const likeness = scored.likeness;
+  const likenessOk = likeness >= VERDICT.LIKENESS_OK;
+  const identityOk = !ident || ident.identity >= VERDICT.IDENTITY_OK;
+  const ok = likenessOk && identityOk;
+  let verdict;
+  if (ok) verdict = `аналог: тот жанр («${g.title}») и своё лицо (сходство ${(likeness * 100) | 0}%, своё ${(ident.identity * 100) | 0}%)`;
+  else if (!likenessOk && identityOk) verdict = `не тот жанр: до «${g.title}» не дотягивает (сходство ${(likeness * 100) | 0}%)`;
+  else if (likenessOk && !identityOk) verdict = `копия, а не аналог: по жанру всё верно, но своих решений нет (своё ${(ident.identity * 100) | 0}%)`;
+  else verdict = `ни то, ни другое: и на «${g.title}» не похоже, и своего мало`;
+  return {
+    genre,
+    title: title || g.title,
+    ok,
+    likeness: scored.likeness,
+    identity: ident ? ident.identity : null,
+    likenessOk,
+    identityOk,
+    verdict,
+    problems,
+    fixes,
+    groups: scored.groups,
+    note: g.note,
+  };
+}
+    exports["GENRES"] = GENRES;
+    exports["guessGenre"] = guessGenre;
+    exports["genreGuide"] = genreGuide;
+    exports["measureSurface"] = measureSurface;
+    exports["measurePalette"] = measurePalette;
+    exports["describeSurface"] = describeSurface;
+    exports["scoreGenre"] = scoreGenre;
+    exports["scoreIdentity"] = scoreIdentity;
+    exports["distinctHues"] = distinctHues;
+    exports["VERDICT"] = VERDICT;
+    exports["analogyVerdict"] = analogyVerdict;
+  });
+
   __define("src/assets/textures.js", function (exports, __import) {
     var { clamp, fbm2D } = __import("src/core/math.js");
     var { packRGBA, unpackRGBA } = __import("src/assets/raster.js");
@@ -10332,6 +10792,9 @@ const CORE_BRANCHES = Object.freeze([
   'work',
   // Протокол нарушений: замечает плохую работу и создаёт последствия.
   'conduct',
+  // Язык дизайна: «как там, но по-другому». Нужен всегда, когда просят
+  // сделать аналог: без него сеть либо копирует, либо уходит в другой жанр.
+  'style',
 ]);
 
 const STANDARD_MODULES = Object.freeze([
@@ -18121,6 +18584,12 @@ const VIOLATIONS = Object.freeze({
     means: 'Работа закрыта, но пропорции не те: стул без спинки, табурет вместо стула, стол-тумба, кружка-тарелка.',
     fix: 'build.subjectCheck({ mesh, subject }) покажет, что именно не так. Правь крупную форму и детали по списку fixes, потом проверь снова.',
   },
+  copy_not_analog: {
+    weight: 35,
+    title: 'Копия, а не аналог',
+    means: 'Жанр угадан верно, но своих решений нет: палитра и пропорции ровно как у образца. Это не «как там, но по-другому», это «как там».',
+    fix: 'Сдвинь крупное решение: тон на ±15–30°, своя высота застройки, свой ритм улиц. style.check покажет «своё лицо» числом — доведи его выше 40%.',
+  },
   unreadable_shape: {
     weight: 30,
     title: 'Не читается',
@@ -18161,7 +18630,7 @@ const LEVELS = Object.freeze([
 
 /** Нарушения, которые сеть не может закрыть сама — только делом или решением пользователя. */
 const MANUAL_BLOCKED_KINDS = Object.freeze(new Set([
-  'empty_claim', 'repeated_claim', 'one_shot', 'mesh_with_holes', 'no_verification', 'invented_shape', 'missing_photo', 'unlike_subject', 'unreadable_shape',
+  'empty_claim', 'repeated_claim', 'one_shot', 'mesh_with_holes', 'no_verification', 'invented_shape', 'missing_photo', 'unlike_subject', 'unreadable_shape', 'copy_not_analog',
 ]));
 
 /** Чистые инструменты, которые карантин никогда не блокирует. */
@@ -18173,6 +18642,7 @@ const ALWAYS_ALLOWED = new Set([
   'work.start', 'work.step', 'work.help', 'work.rules', 'work.finish', 'work.audit', 'tools.research.find',
   'conduct.status', 'conduct.debts', 'conduct.promise', 'conduct.appeal', 'conduct.waive', 'conduct.can', 'conduct.resolve',
   'build.fillHoles', 'build.subjectCheck', 'build.proportions', 'build.readability',
+  'style.guide', 'style.check', 'style.reference',
 ]);
 
 /* Ошибка «чистого» инструмента — не повод для долга: это либо кривой хэндл,
@@ -18632,6 +19102,238 @@ function levelFor(score) {
     exports["levelFor"] = levelFor;
   });
 
+  __define("src/tools/guard-protocol.js", function (exports, __import) {
+
+/* Протоколы устойчивости: «антибаг» и «антиошибка».
+
+   Зачем отдельный слой. Движок обещает не бросать исключений наружу и всегда
+   отвечать `{ok, error}`. Но у этого обещания две дыры, и обе встречались:
+
+     · АНТИОШИБКА — вызов ПАДАЕТ: NaN в аргументах, деление на ноль, пустой
+       массив, хэндл из чужой сессии, тупик в расчёте. Пользователь видит
+       стектрейс вместо «здесь не хватает mesh». Плохой ответ — это ответ,
+       который ничего не говорит о том, как исправить.
+     · АНТИБАГ — вызов НЕ падает, но врёт: возвращает NaN, Infinity, -0,
+       пустую строку, «успех» без данных, тихо съеденную половину результата.
+       Это хуже исключения: сеть получает `ok: true` и строит на этом дальше.
+
+   Здесь оба проверяются ДО того, как ответ уйдёт наружу. Проверка дешёвая:
+   обход результата на несколько уровней вглубь.
+
+   Правило простое: движок либо отвечает честно, либо говорит, чего не хватает.
+   Молчаливый NaN недопустим. */
+
+/** Считать ли число «плохим». -0 допустим, NaN и Infinity — нет. */
+function badNumber(v) {
+  return typeof v === 'number' && (!Number.isFinite(v) || Number.isNaN(v));
+}
+
+/**
+ * Обход результата: ищем то, что ломает следующие шаги.
+ * Глубина ограничена: движок возвращает деревья на 5–6 уровней, глубже уже
+ * не данные, а циклы.
+ */
+function findRotten(value, { path = '$', depth = 0, maxDepth = 6, budget = { n: 4000 } } = {}) {
+  const found = [];
+  const walk = (v, p, d) => {
+    if (budget.n-- <= 0) return;
+    if (d > maxDepth) return;
+    if (badNumber(v)) {
+      found.push({ path: p, problem: Number.isNaN(v) ? 'NaN' : 'Infinity', value: String(v) });
+      return;
+    }
+    // Длинная строка — не порча: картинки уходят в base64/dataUrl, бандлы в
+    // SVG, экспорт в JSON. Порог поэтому по-настоящему огромный, а известные
+    // полезные нагрузки не проверяются вовсе.
+    const PAYLOAD_FIELD = /(base64|dataUrl|png|svg|wire|bundle|json|html|source)$/i;
+    if (typeof v === 'string' && v.length > 1_000_000 && !PAYLOAD_FIELD.test(p)) {
+      found.push({ path: p, problem: 'строка на ' + v.length + ' символов', value: v.slice(0, 40) + '…' });
+      return;
+    }
+    if (typeof v === 'function') {
+      found.push({ path: p, problem: 'функция в данных', value: 'function' });
+      return;
+    }
+    if (v === null || v === undefined) return;
+    if (Array.isArray(v)) {
+      if (v.length > 200000) found.push({ path: p, problem: 'массив на ' + v.length + ' элементов', value: '' });
+      for (let i = 0; i < Math.min(v.length, 200); i++) walk(v[i], `${p}[${i}]`, d + 1);
+      return;
+    }
+    if (typeof v === 'object') {
+      // Буферы и тайпированные массивы осматриваем, но не рекурсивно по элементам.
+      if (ArrayBuffer.isView(v)) {
+        for (let i = 0; i < Math.min(v.length, 4096); i++) {
+          if (badNumber(v[i])) {
+            found.push({ path: `${p}[${i}]`, problem: Number.isNaN(v[i]) ? 'NaN' : 'Infinity', value: String(v[i]) });
+            break;
+          }
+        }
+        return;
+      }
+      if (v.__kind) return;
+      let keys = 0;
+      for (const k of Object.keys(v)) {
+        if (keys++ > 400) break;
+        walk(v[k], `${p}.${k}`, d + 1);
+      }
+    }
+  };
+  walk(value, path, depth);
+  return found;
+}
+
+/**
+ * Антиошибка: превратить падение в честный ответ.
+ * Если у ошибки есть код RatCore — отдаём его как есть: это уже человеческий
+ * диагноз. Всё прочее — RC-999 с подсказкой, куда смотреть.
+ */
+function toHonestFailure(err, context = {}) {
+  const isRat = err && typeof err.code === 'string' && /^RC-\d+$/.test(err.code);
+  const tool = context.tool || 'tool';
+  if (isRat) {
+    return {
+      ok: false,
+      error: {
+        code: err.code,
+        message: err.message || 'ошибка без описания',
+        hint: err.hint || err.autoFixHint || '',
+      },
+      failureKind: 'expected',
+      tool,
+    };
+  }
+  const message = err && err.message ? String(err.message) : String(err || 'неизвестная ошибка');
+  // Частые причины падения, о которых можно сказать по-человечески.
+  let hint = 'Это ошибка движка, а не твоя. Не повторяй тот же вызов — попробуй другой подход и сообщи через bugs.report.';
+  if (/undefined|null|Cannot read|Cannot destructure/i.test(message)) {
+    hint = 'В аргументах не хватает данных. Проверь, что передаёшь mesh/поле, которое просит инструмент, и что модель создана в этой же сессии.';
+  } else if (/not a function|is not defined/i.test(message)) {
+    hint = 'Инструмент не подключён в этой сборке. Проверь discover/help: возможно, нужен пакет.';
+  } else if (/Maximum call stack|out of memory|RangeError/i.test(message)) {
+    hint = 'Модель слишком велика для этого расчёта. Раздели работу: упрости (build.simplify) или считай по частям.';
+  } else if (/timeout/i.test(message)) {
+    hint = 'Расчёт не уложился во время. Уменьши объём (количество частей, разрешение).';
+  }
+  return {
+    ok: false,
+    error: {
+      code: 'RC-999',
+      message: `${tool}: ${message}`,
+      hint,
+      stack: context.includeStack ? String(err && err.stack || '').split('\n').slice(0, 5).join(' | ') : undefined,
+    },
+    failureKind: 'internal',
+    tool,
+  };
+}
+
+/**
+ * Антибаг: проверить успешный ответ на враньё.
+ * Возвращает либо исходный ответ, либо честный отказ с указанием места.
+ */
+function sanitizeResult(result, { tool = 'tool', allowEmpty = false } = {}) {
+  if (result === undefined) {
+    return {
+      ok: false,
+      error: {
+        code: 'RC-999',
+        message: `${tool}: инструмент ничего не вернул`,
+        hint: 'Это баг движка: успех без данных. Напиши в bugs.report с названием инструмента.',
+      },
+      failureKind: 'internal',
+      tool,
+      guarded: 'empty_result',
+    };
+  }
+  const rotten = findRotten(result);
+  if (rotten.length) {
+    const first = rotten[0];
+    return {
+      ok: false,
+      error: {
+        code: 'RC-999',
+        message: `${tool}: в результате ${first.problem} по пути ${first.path}`,
+        hint: 'Данные испорчены ещё до тебя. Не используй этот результат — вызови инструмент с меньшим объёмом или другими аргументами, и сообщи через bugs.report.',
+      },
+      failureKind: 'internal',
+      tool,
+      guarded: 'rotten_data',
+      rotten: rotten.slice(0, 5),
+    };
+  }
+  return result;
+}
+
+/** Допустимые ограничения: то, что можно проверить заранее. */
+const LIMITS = Object.freeze({
+  maxVertices: 2_000_000,
+  maxTriangles: 4_000_000,
+  maxPrimitiveCount: 2000,
+  maxTextureSide: 4096,
+  maxStringLength: 1_000_000,
+  maxIterations: 1_000_000,
+});
+
+/**
+ * Проверка аргументов до работы: не «правильно ли», а «можно ли вообще».
+ * Ловит то, что гарантированно даст NaN или бесконечный цикл.
+ */
+function preflight(tool, args = {}, spec = {}) {
+  const problems = [];
+  const num = (name, { min = -Infinity, max = Infinity, integer = false } = {}) => {
+    if (!(name in args) || args[name] === undefined) return;
+    const v = args[name];
+    if (typeof v !== 'number') {
+      problems.push({ arg: name, code: 'RC-309', message: `${name} должен быть числом, а пришло ${typeof v}`, hint: `передай ${name}: число` });
+      return;
+    }
+    if (!Number.isFinite(v)) {
+      problems.push({ arg: name, code: 'RC-309', message: `${name} = ${v} — не число для расчёта`, hint: `Дай конечное число${Number.isFinite(min) ? `, минимум ${min}` : ''}` });
+      return;
+    }
+    if (v < min || v > max) {
+      problems.push({ arg: name, code: 'RC-202', message: `${name} = ${v} вне допустимого ${min}…${max}`, hint: `Возьми значение в пределах ${min}…${max}` });
+    }
+    if (integer && !Number.isInteger(v)) {
+      problems.push({ arg: name, code: 'RC-309', message: `${name} = ${v} должно быть целым`, hint: 'округли: Math.round(value)' });
+    }
+  };
+  for (const [name, rule] of Object.entries(spec)) {
+    if (rule.type === 'number') num(name, rule);
+    else if (rule.type === 'array' && name in args && !Array.isArray(args[name])) {
+      problems.push({ arg: name, code: 'RC-309', message: `${name} должен быть массивом`, hint: `передай ${name}: [...]` });
+    }
+  }
+  return problems.length
+    ? { ok: false, error: { code: problems[0].code, message: `${tool}: ${problems[0].message}`, hint: problems[0].hint, details: problems }, tool }
+    : { ok: true };
+}
+
+/**
+ * Протокол целиком: обёртка вызова.
+ * Порядок важен — сначала «можно ли начинать», потом работа, потом «не врёт ли
+ * ответ». Падение внутри превращается в RC-999 с подсказкой.
+ */
+function guarded(tool, args, spec, body) {
+  const pre = preflight(tool, args, spec);
+  if (!pre.ok) return pre;
+  let raw;
+  try {
+    raw = body();
+  } catch (err) {
+    return toHonestFailure(err, { tool });
+  }
+  return sanitizeResult(raw, { tool });
+}
+    exports["findRotten"] = findRotten;
+    exports["toHonestFailure"] = toHonestFailure;
+    exports["sanitizeResult"] = sanitizeResult;
+    exports["LIMITS"] = LIMITS;
+    exports["preflight"] = preflight;
+    exports["guarded"] = guarded;
+  });
+
   __define("src/tools/toolkit.js", function (exports, __import) {
     var { createClock } = __import("src/core/clock.js");
     var { createToolGuardVault, RatCoreError } = __import("src/core/seal.js");
@@ -18655,6 +19357,8 @@ function levelFor(score) {
     var { lintRecipe, repairRecipe } = __import("src/assets/recipe-lint.js");
     var { guessSubject, subjectGuide, checkSubject, SUBJECTS } = __import("src/assets/proportions.js");
     var { readabilityReport } = __import("src/assets/mesh-readability.js");
+    var { GENRES, guessGenre, genreGuide, analogyVerdict, measureSurface, measurePalette, distinctHues, describeSurface } = __import("src/assets/style-profile.js");
+    var { sanitizeResult } = __import("src/tools/guard-protocol.js");
     var { WorkLedger, answerHelp, auditSession, guessTaskType, shouldResearch } = __import("src/tools/work-ledger.js");
     var { ConductBook, LEVELS, VIOLATIONS, levelFor, MANUAL_BLOCKED_KINDS } = __import("src/tools/conduct-ledger.js");
     var { Software3DRenderer } = __import("src/render/software-3d.js");
@@ -18693,6 +19397,8 @@ function levelFor(score) {
     var { TestAutomationSuite } = __import("src/modules/test.js");
 // RatCore — Единый шлюз инструментов RatCore.tools.* (v0.2 Этап 2: ядро + RCW2 + CoreGovernor 75 % + Opt-In модули + AI-Team)
 // Захватывает одноразовую печать claimMintAuthority() (Барьер 1) и обслуживает все операции через единый конвейер §0.
+
+
 
 
 
@@ -18900,6 +19606,10 @@ const vault = createToolGuardVault();
         }
       }
       try {
+        // Входные аргументы НЕ фильтруем здесь намеренно: инструмент знает
+        // свой предмет лучше общего правила и даёт точный код (RC-203 «NaN в
+        // геометрии» вместо «что-то не так в аргументах»). Если же порча всё же
+        // просочится в ответ, её поймает проверка ниже.
         const data = fn(args || {}, { ...ctx, traceId, agentId, dryRun: Boolean(ctx.dryRun) });
         // Авто-проверка формы у каждого build.*: после любой сборки сразу
         // говорим, закрыта ли оболочка и сколько в ней разрывов. Раньше это
@@ -18925,7 +19635,13 @@ const vault = createToolGuardVault();
         recordPerf(toolName, costMs);
         if (operationLog.length === 8192) operationLog.splice(0, 4096);
         operationLog.push({ tool: toolName, tick: clock.tick, agentId, traceId, dryRun: Boolean(ctx.dryRun), costMs });
-        const res = { ok: true, data, error: null, tick: clock.tick, costMs, traceId };
+        // Антибаг на выходе: успех без данных и NaN внутри ответа — это не
+        // успех. Лучше честный отказ с адресом, чем число, на котором сеть
+        // построит следующий шаг и не поймёт, откуда взялась чушь.
+        const safe = sanitizeResult(data, { tool: toolName });
+        const res = safe && safe.ok === false && safe.guarded
+          ? { ok: false, data: null, error: safe.error, tick: clock.tick, costMs, traceId, guarded: safe.guarded }
+          : { ok: true, data, error: null, tick: clock.tick, costMs, traceId };
         if (selfCheck) res.defects = selfCheck;
         if (ctx.workId) {
           // Обещанный шаг выполнен — отмечаем, чтобы обещание не висело.
@@ -20462,6 +21178,233 @@ const vault = createToolGuardVault();
     // Технически это значит: у работы должен быть журнал, а у слова «готово» —
     // проверка. Ниже четыре инструмента: начать, отметить шаг, найти справку,
     // закрыть с проверкой.
+    // ─────────────── Аналог, а не копия ───────────────
+    // «Сделай как там, но по-другому» — два измеримых требования: тот же жанр
+    // (likeness) и своё лицо (identity). Одно без другого не работает: копия —
+    // это высокое likeness и низкое identity.
+    style: {
+      // ─────────────── Аналог, а не копия ───────────────
+      // «Сделай как там, но по-другому» разложено на два измеримых требования:
+      // тот же жанр (likeness) и своё лицо (identity). Ни одно не заменяет
+      // другое: копия — это высокое likeness и низкое identity.
+      guide: wrapTool('style.guide', (args) => {
+        const id = args.genre ? String(args.genre) : guessGenre(args.goal ?? args.text ?? args.query ?? '');
+        const g = id ? genreGuide(id) : null;
+        if (!g) {
+          return {
+            genre: null,
+            known: GENRES.map((x) => ({ id: x.id, title: x.title, like: x.note })),
+            hint: 'Назови жанр словами («плотный город на закате») или id из списка. Жанр — это не название игры, а описание: плотность, свет, поверхности, камера.',
+          };
+        }
+        return {
+          ...g,
+          // Коридоры, а не значения: из диапазона получается своё, из числа — копия.
+          howToNotCopy: [
+            'Бери не середину коридора, а свой край: сдвиг тона ±15–30°, своя высота застройки.',
+            'Меняй одно крупное решение (ритм улиц, палитру, время суток), остальное держи в коридоре.',
+            'Не повторяй чужие силуэты и названия: похожесть должна быть по духу, а не по деталям.',
+          ],
+          checkWith: 'style.check({ genre, palette }) или style.check({ genre, textures: [texHandle] }) — покажет сходство и своё лицо числами.',
+        };
+      }),
+
+      // Сверка: похоже ли на жанр и не копия ли.
+      // Замер мира по сцене: плотность застройки и высота — тем же способом,
+      // каким их видит игрок (сколько места занято постройками).
+      measureWorld: wrapTool('style.measureWorld', () => {
+        const list = [...entities.values()];
+        if (!list.length) {
+          return {
+            world: null,
+            entities: 0,
+            hint: 'Сцена пуста. Поставь постройки (build.placeEntity) — тогда измерим плотность и высоту. Пока сверять нечего.',
+          };
+        }
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        for (const e of list) {
+          if (e.x < minX) minX = e.x; if (e.x > maxX) maxX = e.x;
+          if (e.y < minY) minY = e.y; if (e.y > maxY) maxY = e.y;
+        }
+        // Площадь сцены: габарит постройками + запас, чтобы одна постройка не
+        // давала 100% плотности.
+        const spanX = Math.max(8, maxX - minX);
+        const spanY = Math.max(8, maxY - minY);
+        const area = spanX * spanY;
+        // Постройка — то, что выше человеческого роста. Остальное — мелочь.
+        let footprint = 0, buildings = 0, heightSum = 0, widthSum = 0;
+        for (const e of list) {
+          const h = Number(e.h) || 0;
+          if (h < 2) continue;
+          const scale = Number(e.scale) || 1;
+          footprint += scale * scale;
+          heightSum += h;
+          widthSum += scale;
+          buildings++;
+        }
+        if (!buildings) {
+          return {
+            world: null, entities: list.length, buildings: 0,
+            hint: 'Построек выше 2 м нет. Плотность застройки мерить не на чем: поставь дома через build.placeEntity.',
+          };
+        }
+        const blockDensity = Math.min(1, footprint / area);
+        const avgW = widthSum / buildings;
+        const avgH = heightSum / buildings;
+        return {
+          entities: list.length,
+          buildings,
+          world: {
+            blockDensity: Number(blockDensity.toFixed(3)),
+            heightToBlock: Number((avgW > 0 ? avgH / avgW : 0).toFixed(3)),
+            // Ширину улиц по сцене не восстановить: постройки без дорог.
+            streetShare: null,
+            propsPerBlock: null,
+          },
+          words: `построек ${buildings} на площади ${(area | 0)} м²: занято ${(blockDensity * 100) | 0}%, в среднем ${avgH.toFixed(1)} м при ширине ${avgW.toFixed(1)} м`,
+          accuracy: 'Плотность и высота — приблизительно: считаются по габаритам сущностей, а не по их форме. Ширина улиц по сцене не восстанавливается.',
+        };
+      }),
+
+      check: wrapTool('style.check', (args, ctx) => {
+        const genre = args.genre ? String(args.genre) : (ctx.workId ? (workLedger.get(ctx.workId) || {}).subject || null : null);
+        const id = genre || guessGenre(args.goal ?? '');
+        const measure = {};
+        // Палитра: список цветов.
+        if (Array.isArray(args.palette) && args.palette.length) {
+          measure.surface = measurePalette(args.palette);
+          measure.colors = args.palette;
+        }
+        // Текстуры: мерим то, что модель сделала САМА. Чужие файлы сюда не
+        // попадают — только запечатанные хэндлы этой сессии.
+        if (Array.isArray(args.textures) && args.textures.length) {
+          const samples = [];
+          for (const tex of args.textures) {
+            const entry = vault.readSealedTexture(tex, 'style.check');
+            samples.push(measureSurface(entry.pixels, entry.width, entry.height));
+          }
+          // Средние по набору: нам нужен стиль набора, а не одной карты.
+          // Тон усредняем ПО КРУГУ: 350° и 10° — это 0°, а не 180°. Среднее
+          // арифметическое здесь давало зелёный цвет у тёплой палитры.
+          const keys = ['saturation', 'lightness', 'grain', 'wear', 'contrast'];
+          const avg = {};
+          for (const k of keys) avg[k] = samples.reduce((a, b) => a + b[k], 0) / samples.length;
+          let sx = 0, sy = 0;
+          for (const smp of samples) {
+            const rad = (smp.hue * Math.PI) / 180;
+            sx += Math.cos(rad); sy += Math.sin(rad);
+          }
+          avg.hue = ((Math.atan2(sy / samples.length, sx / samples.length) * 180) / Math.PI + 360) % 360;
+          // Гистограмма тона складывается по всем текстурам: для набора важно,
+          // какая ДОЛЯ поверхностей тёплая, а не средний цвет смеси.
+          const buckets = new Array(12).fill(0);
+          for (const smp of samples) {
+            for (let i = 0; i < 12; i++) buckets[i] += smp.hueBuckets[i];
+          }
+          for (let i = 0; i < 12; i++) buckets[i] = Number((buckets[i] / samples.length).toFixed(4));
+          avg.hueBuckets = buckets;
+          measure.surface = { ...avg, pixels: samples.reduce((a, b) => a + b.pixels, 0), samples: samples.length };
+        }
+        // Мир: плотность и высота застройки. Можно передать числами, а можно
+        // попросить замерить по сцене (args.fromScene) — тогда не нужно ничего
+        // выдумывать: движок смотрит, что реально стоит.
+        if (args.world) measure.world = args.world;
+        else if (args.fromScene) {
+          const list = [...entities.values()];
+          if (list.length) {
+            let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+            for (const e of list) {
+              if (e.x < minX) minX = e.x; if (e.x > maxX) maxX = e.x;
+              if (e.y < minY) minY = e.y; if (e.y > maxY) maxY = e.y;
+            }
+            const area = Math.max(8, maxX - minX) * Math.max(8, maxY - minY);
+            let footprint = 0, buildings = 0, heightSum = 0, widthSum = 0;
+            for (const e of list) {
+              const hh = Number(e.h) || 0;
+              if (hh < 2) continue;
+              const sc = Number(e.scale) || 1;
+              footprint += sc * sc; heightSum += hh; widthSum += sc; buildings++;
+            }
+            if (buildings) {
+              measure.world = {
+                blockDensity: Math.min(1, footprint / area),
+                heightToBlock: heightSum / buildings / (widthSum / buildings || 1),
+              };
+            }
+          }
+        }
+        if (args.light) measure.light = args.light;
+        if (args.camera) measure.camera = args.camera;
+        if (!id) {
+          throw new RatCoreError('RC-309', 'style.check: не понял жанр',
+            `Передай genre: "urban-dusk" или goal: "мир как в GTA III". Известны: ${GENRES.map((g) => g.id).join(', ')}.`);
+        }
+        const verdict = analogyVerdict({ genre: id, measure });
+        if (!verdict) {
+          throw new RatCoreError('RC-202', `style.check: жанра «${id}» нет`,
+            `Известны: ${GENRES.map((g) => `${g.id} (${g.title})`).join(', ')}.`);
+        }
+        const out = {
+          ...verdict,
+          measured: {
+            surface: measure.surface ? { ...measure.surface, words: describeSurface(measure.surface).words } : null,
+            world: measure.world || null,
+            light: measure.light || null,
+          },
+        };
+        // «Копия» — это долг: за неё не принимаем работу.
+        if (ctx.workId && verdict.likenessOk && !verdict.identityOk) {
+          conductBook.record({
+            workId: ctx.workId,
+            kind: 'copy_not_analog',
+            message: verdict.verdict,
+            evidence: { genre: id, likeness: verdict.likeness, identity: verdict.identity },
+          });
+        }
+        return out;
+      }),
+
+      // Референс из интернета: движок не ходит в сеть сам, но говорит КАК
+      // смотреть и что искать, и принимает найденное. Это не копия чужих
+      // файлов: нужны слова-описания и числа, а не ассеты.
+      reference: wrapTool('style.reference', (args) => {
+        const goal = String(args.goal ?? args.query ?? args.topic ?? '').trim();
+        if (!goal) {
+          throw new RatCoreError('RC-309', 'style.reference: не указано, на что смотреть',
+            'Передай goal: "мир как в GTA III, но по-другому" — движок разложит это на числа.');
+        }
+        const genre = args.genre ? String(args.genre) : guessGenre(goal);
+        const g = genre ? genreGuide(genre) : null;
+        return {
+          goal,
+          genre,
+          // Что именно искать в сети — формулировками, без чужих файлов.
+          queries: g ? [
+            `${g.title} level design analysis: density, height, street width`,
+            `${g.title} color palette breakdown: hue, saturation, contrast`,
+            `${g.title} lighting time of day reference: kelvin, shadows`,
+            `${g.title} texture surface: grain, wear, materials`,
+          ] : [
+            `${goal}: level design analysis`,
+            `${goal}: color palette breakdown`,
+          ],
+          lookFor: g ? {
+            world: g.world,
+            light: g.light,
+            surface: g.surface,
+            camera: g.camera,
+          } : null,
+          // Чему из найденного верить: числам из описаний, а не картинкам.
+          howToUse: [
+            'Из найденного бери ЧИСЛА и СЛОВА: «плотная застройка», «тёплый свет 2800K», «грязный асфальт».',
+            'Чужие текстуры и модели не скачивай и не подставляй — нужен аналог, а не копия. Копия чужого ассета — это кража, и её видно.',
+            'Найденное проверь через style.check: сходство по жанру и своё лицо — два разных числа.',
+          ],
+          honesty: 'Движок сам в интернет не ходит: он не должен зависеть от сети. Поиск делает тот, у кого есть доступ, и возвращает числа сюда же.',
+        };
+      }),
+    },
+
     work: {
       start: wrapTool('work.start', (args) => {
         const goal = args.goal ?? args.task ?? '';
@@ -22272,13 +23215,14 @@ function suggestPlan(taskType) {
   const common = [
     '1. Понять задачу: если нужно «как на фото» — прочитай картинки (build.imageInspect) и назови ракурсы.',
     '2. Если не знаешь, как выглядит предмет — найди справку (tools.research.find), не выдумывай форму.',
-    '3. Узнай, как предмет выглядит в числах: build.proportions({ goal }) — габарит и обязательные детали. Это ориентир, а не догма, но грубая ошибка (стул без спинки) — не стилизация.',
-    '4. Собери черновик инструментами build.*, начни с крупной формы нужного габарита.',
-    '5. Посмотри на результат: build.snapshot + build.probe (числа) + build.inspect (дефекты).',
-    '6. Сверь с предметом: build.subjectCheck({ mesh }) — скажет, похоже ли это на стул/стол/кружку и что именно править.',
-    '7. Проверь, что видно глазом: build.readability({ mesh }) — не тоньше ли детали пикселя, не висит ли часть в воздухе, есть ли в силуэте просвет.',
-    '8. Поправь то, что не так: build.bevel / boolean / deform / simplify — точечно, не переписывай всё.',
-    '9. Закрой задачу через work.finish: он честно скажет, что осталось.',
+    '3. Если просят «как там, но по-другому» — style.guide({ goal }) даст жанр коридорами, style.reference — что искать. Похоже по духу и своё по факту: копия не принимается.',
+    '4. Узнай, как предмет выглядит в числах: build.proportions({ goal }) — габарит и обязательные детали. Это ориентир, а не догма, но грубая ошибка (стул без спинки) — не стилизация.',
+    '5. Собери черновик инструментами build.*, начни с крупной формы нужного габарита.',
+    '6. Посмотри на результат: build.snapshot + build.probe (числа) + build.inspect (дефекты).',
+    '7. Сверь с предметом: build.subjectCheck({ mesh }) — скажет, похоже ли это на стул/стол/кружку и что именно править.',
+    '8. Проверь, что видно глазом: build.readability({ mesh }) — не тоньше ли детали пикселя, не висит ли часть в воздухе, есть ли в силуэте просвет.',
+    '9. Поправь то, что не так: build.bevel / boolean / deform / simplify — точечно, не переписывай всё.',
+    '10. Закрой задачу через work.finish: он честно скажет, что осталось.',
   ];
   if (taskType === 'photo') {
     common.splice(3, 0, '3.5. Фото → модель: build.photo ({ images, view }), впадины дорисовывай отдельными деталями.');
@@ -23290,7 +24234,7 @@ class OccupancyBrick64 {
   var api = {
     VERSION: namespace.RATCORE_VERSION || '1.0.0',
     BUNDLE: 'ratcore.bundle.js',
-    MODULE_COUNT: 66,
+    MODULE_COUNT: 68,
     createEngine: namespace.createEngine,
     namespace: namespace,
   };
