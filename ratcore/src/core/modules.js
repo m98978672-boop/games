@@ -13,7 +13,7 @@ export const CORE_BRANCHES = Object.freeze([
   'style',
   // Воксельный мост и профилировка. Нужны, когда мир собирают из блоков или
   // спрашивают «почему тормозит»: без чисел ответить нельзя.
-  'voxel', 'perf',
+  'voxel', 'perf', 'modforge', 'guard',
 ]);
 
 export const STANDARD_MODULES = Object.freeze([

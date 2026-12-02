@@ -2530,6 +2530,120 @@
         "постройка"
       ],
       "tier": "asset"
+    },
+    {
+      "branch": "modforge",
+      "id": "modforge.texture",
+      "summary": "Текстура: узор из символов в настоящий PNG, с палитрой",
+      "tags": [
+        "майнкрафт",
+        "мод",
+        "текстура",
+        "png"
+      ],
+      "tier": "asset"
+    },
+    {
+      "branch": "modforge",
+      "id": "modforge.blockModel",
+      "summary": "Модель блока: кубики в формат игры (elements/from/to)",
+      "tags": [
+        "майнкрафт",
+        "мод",
+        "модель",
+        "блок"
+      ],
+      "tier": "asset"
+    },
+    {
+      "branch": "modforge",
+      "id": "modforge.sound",
+      "summary": "Звук: тон в WAV 16-bit, честно про OGG",
+      "tags": [
+        "майнкрафт",
+        "мод",
+        "звук",
+        "wav"
+      ],
+      "tier": "asset"
+    },
+    {
+      "branch": "modforge",
+      "id": "modforge.resourcepack",
+      "summary": "Ресурспак целиком: pack.mcmeta, текстуры, модели",
+      "tags": [
+        "майнкрафт",
+        "мод",
+        "ресурспак"
+      ],
+      "tier": "asset"
+    },
+    {
+      "branch": "modforge",
+      "id": "modforge.build",
+      "summary": "Мод своими руками: ресурспак + датапак одним набором",
+      "tags": [
+        "майнкрафт",
+        "мод",
+        "сборка",
+        "датапак"
+      ],
+      "tier": "asset"
+    },
+    {
+      "branch": "modforge",
+      "id": "modforge.install",
+      "summary": "План установки: куда класть файлы и как снять мод",
+      "tags": [
+        "майнкрафт",
+        "мод",
+        "установка"
+      ],
+      "tier": "asset"
+    },
+    {
+      "branch": "modforge",
+      "id": "modforge.which",
+      "summary": "Какие моды движок собирает, а какие требуют Java",
+      "tags": [
+        "майнкрафт",
+        "мод",
+        "границы"
+      ],
+      "tier": "asset"
+    },
+    {
+      "branch": "guard",
+      "id": "guard.scan",
+      "summary": "Проверка чужого мода до запуска: вердикт и карантин",
+      "tags": [
+        "безопасность",
+        "антивирус",
+        "мод"
+      ],
+      "tier": "module"
+    },
+    {
+      "branch": "guard",
+      "id": "guard.scanCode",
+      "summary": "Проверка кода: сеть, диск, процессы, eval, невидимые символы",
+      "tags": [
+        "безопасность",
+        "антивирус",
+        "код"
+      ],
+      "tier": "module"
+    },
+    {
+      "branch": "guard",
+      "id": "guard.status",
+      "summary": "Состояние защиты и что она не обещает",
+      "tags": [
+        "безопасность",
+        "антивирус",
+        "границы"
+      ],
+      "tier": "module"
     }
   ]
 }

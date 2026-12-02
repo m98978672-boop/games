@@ -151,6 +151,10 @@ jobs:
           # неманифолдные рёбра, вырожденные треугольники и UV, нормали,
           # T-стыки) и положительный объём; самосборка строит форму по имени.
           node ratcore/tests/mesh-quality.mjs
+          # Моды своими руками (ресурспак, модель, текстура, установка) и
+          # антивирус для чужих модов: опасное — в карантин без прав, игра
+          # продолжается, а нормальный ресурспак и датапак не бракуются.
+          node ratcore/tests/modforge.mjs
       - name: Self-test the bug-hunting bot
         run: node tools/bughunt/tests/selftest.mjs
       - name: Check the bug-code table covers 000–999

@@ -48,6 +48,8 @@ import { GENRES, guessGenre, genreGuide, analogyVerdict, measureSurface, measure
 import { sanitizeResult } from './guard-protocol.js';
 import { voxelSurfaceReport, packScene, unpackScene, minecraftModelToMesh, meshToVoxelHints } from '../assets/minecraft-bridge.js';
 import { buildStructure, buildSchematic, buildDatapack, functionFile, simpleHouse } from '../assets/minecraft-datapack.js';
+import { scanPackage, scanCode, quarantine } from '../assets/mod-antivirus.js';
+import { textureFromPattern, blockModelFromBoxes, buildResourcePack, buildModBundle, installPlan, soundBytesFromSamples } from '../assets/mod-build.js';
 import { profileCalls, parallelReport, frameBudget } from './perf-profile.js';
 import { WorkLedger, answerHelp, auditSession, guessTaskType, shouldResearch } from './work-ledger.js';
 import { ConductBook, LEVELS, VIOLATIONS, levelFor, MANUAL_BLOCKED_KINDS } from './conduct-ledger.js';
@@ -1805,6 +1807,41 @@ const vault = createToolGuardVault();
     // Технически это значит: у работы должен быть журнал, а у слова «готово» —
     // проверка. Ниже четыре инструмента: начать, отметить шаг, найти справку,
     // закрыть с проверкой.
+    // ─────────────── Антивирус для чужих модов ───────────────
+    // Обычный антивирус ищет сигнатуры известных вирусов. Здесь задача другая:
+    // ДО запуска не дать опасному сработать. Проверяется, что мод МОЖЕТ (сеть,
+    // диск, процессы, eval), а не как он назван.
+    guard: {
+      // Проверка пакета: манифест + файлы + код.
+      scan: wrapTool('guard.scan', (args) => {
+        const pkg = args.package || args.pkg || args;
+        const scan = scanPackage({
+          manifest: pkg.manifest || args.manifest || {},
+          files: pkg.files || args.files || [],
+          scripts: pkg.scripts || args.scripts || [],
+        });
+        // Опасное не запускается, но и не теряется: карантин + понятный отчёт.
+        const q = scan.blocked ? quarantine(String((pkg.manifest || args.manifest || {}).id || 'unknown'), scan) : null;
+        return {
+          ...scan,
+          quarantine: q,
+          action: scan.allowed
+            ? 'можно ставить: опасного поведения не нашлось'
+            : 'НЕ ставить: мод в карантине, права не выданы, игра продолжается без него',
+        };
+      }),
+
+      // Быстрая проверка кода без пакета.
+      scanCode: wrapTool('guard.scanCode', (args) => scanCode(args.code ?? args.text ?? '')),
+
+      status: wrapTool('guard.status', () => ({
+        branch: 'guard',
+        enabled: true,
+        rules: ['net_connect', 'fs_access', 'process_access', 'eval_like', 'dynamic_import', 'hidden_unicode', 'long_base64', 'obfuscated', 'path_traversal', 'oversized', 'bad_png', 'permission_lie', 'undeclared_file'],
+        honesty: 'Фильтр по возможностям, а не гарантия. Мод не лечится и код не дописывается: непонятное отправляется в карантин без прав, игра продолжается.',
+      })),
+    },
+
     // ─────────────── Где тормозит ───────────────
     // «Ультра-оптимизировать» — это не флаг, а измерение. Человек видит лаг,
     // сеть видит «работает». Разница — числа: какие вызовы съедают время.
@@ -1837,6 +1874,110 @@ const vault = createToolGuardVault();
         enabled: true,
         callsLogged: operationLog.length,
         perfSamples: perfCounters.size,
+      })),
+    },
+
+    // ─────────────── Моды: собрать и проверить ───────────────
+    // Свой мод — это данные и код, которые читает игра. Их можно собрать
+    // целиком здесь. Чужой мод из интернета сначала проверяется: опасное не
+    // запускается, а игра продолжается.
+    modforge: {
+      // Текстура из палитры: настоящий PNG, который Minecraft читает как есть.
+      texture: wrapTool('modforge.texture', (args) => {
+        const tex = textureFromPattern(args.pattern ?? args.rows, { palette: args.palette || {} });
+        return {
+          width: tex.width,
+          height: tex.height,
+          bytes: tex.bytes.length,
+          base64: tex.base64,
+          words: `текстура ${tex.width}×${tex.height}, ${tex.bytes.length} байт PNG`,
+          path: 'assets/<namespace>/textures/block/<имя>.png',
+        };
+      }),
+
+      // JSON-модель блока из кубиков — формат игры, а не наш.
+      blockModel: wrapTool('modforge.blockModel', (args) => blockModelFromBoxes(args.boxes || args.blocks || [], {
+        texture: args.texture || 'all',
+        parent: args.parent || null,
+      })),
+
+      // Звук из синтеза: WAV (не OGG — про это честно сказано).
+      sound: wrapTool('modforge.sound', (args) => {
+        let samples = args.samples;
+        if (!samples) {
+          // Если сэмплов нет — синтезируем простой тон: этого хватает для
+          // шага, удара, щелчка.
+          const freq = Number(args.freq ?? 440);
+          const seconds = Math.max(0.02, Math.min(5, Number(args.seconds ?? 0.2)));
+          const rate = Math.max(8000, Math.min(48000, Number(args.sampleRate ?? 22050)));
+          const n = Math.floor(seconds * rate);
+          const out = new Float32Array(n);
+          const wave = String(args.wave || 'sine');
+          for (let i = 0; i < n; i++) {
+            const t = i / rate;
+            const phase = 2 * Math.PI * freq * t;
+            const base = wave === 'square' ? Math.sign(Math.sin(phase)) * 0.6
+              : wave === 'noise' ? (Math.random() * 2 - 1) * 0.5
+                : Math.sin(phase) * 0.7;
+            // Затухание: без него конец звука щёлкает.
+            out[i] = base * Math.exp(-3 * t / seconds);
+          }
+          samples = out;
+        }
+        const snd = soundBytesFromSamples(samples, { sampleRate: args.sampleRate ?? 22050 });
+        return {
+          format: snd.format,
+          bytes: snd.bytes.length,
+          durationMs: snd.durationMs,
+          words: snd.words,
+          honesty: 'Это WAV. Minecraft ждёт OGG: сконвертировать можно любым конвертером, а декодера Ogg в движке нет — обещать его нечестно.',
+          note: 'WAV подходит как есть для большинства других движков и для прослушивания.',
+        };
+      }),
+
+      // Ресурспак целиком.
+      resourcepack: wrapTool('modforge.resourcepack', (args) => {
+        const textures = [];
+        if (args.texturePattern) {
+          const tex = textureFromPattern(args.texturePattern, { palette: args.palette || {} });
+          textures.push({ name: args.name || 'ratcore', png: tex.bytes });
+        }
+        const models = [];
+        if (Array.isArray(args.boxes) && args.boxes.length) {
+          models.push({ name: args.name || 'ratcore', model: blockModelFromBoxes(args.boxes).model });
+        }
+        return buildResourcePack({
+          name: args.name || 'ratcore',
+          description: args.description || 'RatCore',
+          textureSize: args.textureSize ?? 16,
+          textures,
+          models,
+        });
+      }),
+
+      // Полный набор «мода» без Java: ресурспак + датапак, ставится рядом.
+      build: wrapTool('modforge.build', (args) => buildModBundle({
+        name: args.name || 'ratcore',
+        description: args.description || 'RatCore',
+        texturePattern: args.texturePattern || null,
+        palette: args.palette || null,
+        blocks: Array.isArray(args.blocks) ? args.blocks : [],
+        functions: Array.isArray(args.functions) ? args.functions : [],
+      })),
+
+      // План установки: какие файлы куда. На диск пишет хост, не движок.
+      install: wrapTool('modforge.install', (args) => installPlan(args.bundle, { minecraftDir: args.minecraftDir || '.minecraft' })),
+
+      // Своя упаковка движка — уже существующая ветка mod.*, здесь только подсказка.
+      which: wrapTool('modforge.which', () => ({
+        kinds: [
+          { kind: 'resourcepack', what: 'картинки и звуки', needsJava: false, tools: ['modforge.texture', 'modforge.blockModel', 'modforge.resourcepack'] },
+          { kind: 'datapack', what: 'команды, постройки, рецепты', needsJava: false, tools: ['voxel.datapack', 'voxel.structure'] },
+          { kind: 'neo-mod', what: 'ресурспак + датапак одной установкой', needsJava: false, tools: ['modforge.build', 'modforge.install'] },
+          { kind: 'ratmod', what: 'свой контент внутри RatCore', needsJava: false, tools: ['mod.pack', 'mod.validate', 'mod.mount'] },
+          { kind: 'java-mod', what: 'новые блоки и предметы с поведением', needsJava: true, tools: [] },
+        ],
+        honesty: 'Java-мод движок не собирает: для него нужен компилятор Java и среда игры. Всё, что не требует Java, собирается полностью.',
       })),
     },
 

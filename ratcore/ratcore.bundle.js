@@ -1,7 +1,7 @@
 /*!
  * RatCore v1.0.0 — браузерный бандл (ratcore.bundle.js)
  * ------------------------------------------------------------
- * АВТОМАТИЧЕСКИ СОБРАН из 71 ES-модулей папки ratcore/
+ * АВТОМАТИЧЕСКИ СОБРАН из 73 ES-модулей папки ratcore/
  * инструментом ratcore/tools/build-browser-bundle.mjs.
  * Руками не редактировать: правьте исходники в ratcore/src/* и
  * пересоберите: node ratcore/tools/build-browser-bundle.mjs
@@ -8197,6 +8197,646 @@ function simpleHouse({ width = 9, depth = 9, height = 4, wall = 'minecraft:oak_p
     exports["simpleHouse"] = simpleHouse;
   });
 
+  __define("src/assets/mod-antivirus.js", function (exports, __import) {
+    var { RatCoreError } = __import("src/core/seal.js");
+    var { inflateRaw } = __import("src/assets/image-decode.js");
+/* Антивирус для того, что приходит снаружи.
+
+   Зачем это нужно именно здесь. Мод — это код и данные от чужого человека.
+   Обычный антивирус ищет сигнатуры известных вирусов. Здесь другая задача:
+   ДО запуска не дать опасному сработать. Поэтому проверка идёт по тому, что
+   мод МОЖЕТ, а не по тому, как он назван.
+
+   Что проверяется:
+     1. КОД. Сеть, файлы, процессы, eval, скрытые данные. Мод, который лезет в
+        интернет или пишет файлы, — не «мод», а чужая программа.
+     2. ДАННЫЕ. Пути с `..`, абсолютные пути, слишком большие файлы, битые
+        картинки, PNG с неверной контрольной суммой.
+     3. МАНИФЕСТ. Куда мод просит доступ и совпадает ли это с тем, что в коде.
+        Просить «чтение» и делать запись — это ложь в заявке.
+     4. СКРЫТОЕ. Невидимые символы, подмена букв (hоmе с русской «о»), длинные
+        base64-строки — обычные приёмы маскировки.
+
+   Чего этот антивирус НЕ делает и не будет, хотя очень просят:
+     · не «удаляет вирусы и дописывает удалённый код». Если код удалён, он
+       неизвестен; дописать можно что угодно, но это уже другой мод, и
+       запускать его — значит доверять тому, кто дописал. Вместо этого мод
+       отправляется в карантин БЕЗ ПРАВ ПО ЗАПИСИ, и игра продолжается;
+     · не «лечит» заражённый мод: лечить чужой код — значит взять за него
+       ответственность. Правильный ответ — не запускать;
+     · не обещает поймать всё: это оборонительный фильтр по возможностям, а не
+       гарантия. Так честнее, и это написано в каждом отчёте.
+
+   Модуль чистый: вход — пакет (манифест + файлы + код), выход — вердикт. */
+
+
+
+
+const SEVERITY = Object.freeze({ clean: 0, low: 1, medium: 2, high: 3, critical: 4 });
+
+const RULES = Object.freeze({
+  // Код, который явно лезет наружу. Не «подозрительно», а прямо.
+  net_connect: { severity: 'critical', what: 'сеть: fetch, XMLHttpRequest, WebSocket, http-запросы', why: 'мод не должен ходить в интернет: это уже не мод, а чужая программа на твоей машине' },
+  fs_access: { severity: 'critical', what: 'файлы: require("fs"), чтение и запись на диск', why: 'мод играет внутри движка; доступ к диску позволяет украсть или испортить что угодно' },
+  process_access: { severity: 'critical', what: 'процессы и оболочка: child_process, exec, spawn', why: 'запуск чужих программ обходит любые ограничения движка' },
+  eval_like: { severity: 'critical', what: 'исполнение строки как кода: eval, new Function', why: 'так прячут код от проверки: то, что не видно в тексте, исполняется в рантайме' },
+  dynamic_import: { severity: 'high', what: 'подгрузка кода извне: import() по строке, script src', why: 'код приезжает после проверки и уже никем не проверен' },
+  hidden_unicode: { severity: 'high', what: 'невидимые или подменяющие символы в тексте (zero-width, кириллица в латинском слове)', why: 'ими маскируют имена и обходят сравнение строк' },
+  long_base64: { severity: 'medium', what: 'длинная строка base64/hex внутри кода', why: 'так прячут второе тело кода или содержимое файла' },
+  obfuscated: { severity: 'medium', what: 'плотная обфускация: много коротких имён и \u005cx-эскейпов подряд', why: 'в обфусцированном коде невозможно понять, что он делает' },
+  path_traversal: { severity: 'critical', what: 'путь с ".." или абсолютный путь', why: 'так выходят за пределы папки мода и пишут в чужие файлы' },
+  oversized: { severity: 'high', what: 'файл больше допустимого', why: 'огромный файл — способ переполнить память и уронить игру' },
+  bad_png: { severity: 'medium', what: 'битый PNG: контрольная сумма или размеры не сходятся', why: 'повреждённая картинка роняет декодер; иногда так прячут данные' },
+  permission_lie: { severity: 'critical', what: 'манифест просит меньше, чем делает код', why: 'ложная заявка — первый признак вредоносного мода' },
+  undeclared_file: { severity: 'medium', what: 'файл, не указанный в манифесте', why: 'скрытый файл обходит проверку того, что мод приносит' },
+});
+
+const MAX_FILE_BYTES = 8 * 1024 * 1024;
+const MAX_FILES = 512;
+
+const PATTERNS = [
+  [/fetch\s*\(|XMLHttpRequest|WebSocket\s*\(|https?:\/\/[^\s'"`]+/i, 'net_connect'],
+  [/require\s*\(\s*['"]fs['"]\s*\)|from\s+['"]fs['"]|readFileSync|writeFileSync|node:fs/i, 'fs_access'],
+  [/child_process|execSync|\bexec\s*\(|\bspawn\s*\(/i, 'process_access'],
+  [/\beval\s*\(|new\s+Function\s*\(/i, 'eval_like'],
+  [/import\s*\(\s*[^'"`]/i, 'dynamic_import'],
+];
+
+const HIDDEN_UNICODE = /[\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF]/;
+const CONFUSABLE = /[а-яё]/i;
+
+/** Найти в тексте кода то, по чему видно его возможности. */
+function inspectCode(code, { file = 'script' } = {}) {
+  const text = String(code || '');
+  const findings = [];
+  for (const [re, rule] of PATTERNS) {
+    const m = re.exec(text);
+    if (m) {
+      findings.push({
+        rule,
+        file,
+        severity: RULES[rule].severity,
+        what: RULES[rule].what,
+        why: RULES[rule].why,
+        // Показываем место, а не «где-то есть»: без адреса нельзя проверить.
+        at: locate(text, m.index, m[0]),
+      });
+    }
+  }
+  if (HIDDEN_UNICODE.test(text)) {
+    const idx = text.search(HIDDEN_UNICODE);
+    findings.push({ rule: 'hidden_unicode', file, severity: RULES.hidden_unicode.severity, what: RULES.hidden_unicode.what, why: RULES.hidden_unicode.why, at: locate(text, idx, '') });
+  }
+  // Кириллица внутри латинского идентификатора — подмена буквы.
+  const mixed = /\b[а-яё]+[a-z]+[а-яё]*\b/i.exec(text) || /\b[a-z]+[а-яё]+[a-z]*\b/i.exec(text);
+  if (mixed && CONFUSABLE.test(mixed[0]) && /[a-z]/i.test(mixed[0])) {
+    findings.push({ rule: 'hidden_unicode', file, severity: RULES.hidden_unicode.severity, what: `подмена букв в имени: «${mixed[0]}»`, why: RULES.hidden_unicode.why, at: locate(text, mixed.index, mixed[0]) });
+  }
+  const b64 = /[A-Za-z0-9+/]{200,}={0,2}/.exec(text);
+  if (b64) {
+    findings.push({ rule: 'long_base64', file, severity: RULES.long_base64.severity, what: `длинная строка base64 (${b64[0].length} символов)`, why: RULES.long_base64.why, at: locate(text, b64.index, '') });
+  }
+  const escapes = (text.match(/\\x[0-9a-f]{2}/gi) || []).length;
+  if (escapes > 40) {
+    findings.push({ rule: 'obfuscated', file, severity: RULES.obfuscated.severity, what: `${escapes} \u005cx-эскейпов в одном файле`, why: RULES.obfuscated.why, at: null });
+  }
+  return findings;
+}
+
+/** Строка и столбец — чтобы можно было открыть и посмотреть. */
+function locate(text, index, needle) {
+  if (!Number.isFinite(index) || index < 0) return null;
+  const before = text.slice(0, index);
+  const line = before.split('\n').length;
+  const col = index - before.lastIndexOf('\n');
+  return { line, column: col, snippet: String(needle || '').slice(0, 60) };
+}
+
+/** Проверка пути: выход наружу, абсолютные пути, слишком длинные имена. */
+function inspectPath(path) {
+  const p = String(path || '');
+  const out = [];
+  if (!p) out.push({ rule: 'path_traversal', severity: 'critical', what: 'пустой путь', why: 'файл без имени нельзя проверить' });
+  if (p.includes('..')) out.push({ rule: 'path_traversal', severity: 'critical', what: `путь наружу: «${p}»`, why: RULES.path_traversal.why });
+  if (/^([a-zA-Z]:[\\/]|\/)/.test(p)) out.push({ rule: 'path_traversal', severity: 'critical', what: `абсолютный путь: «${p}»`, why: RULES.path_traversal.why });
+  if (/[\u0000-\u001f]/.test(p)) out.push({ rule: 'path_traversal', severity: 'critical', what: 'управляющие символы в пути', why: 'так обходят проверки имён файлов' });
+  if (p.length > 240) out.push({ rule: 'oversized', severity: 'high', what: `путь из ${p.length} символов`, why: 'длинные пути ломают распаковку и обходят фильтры' });
+  return out;
+}
+
+/** Проверка PNG: сигнатура, размеры, CRC каждого блока. */
+function inspectPng(bytes) {
+  const d = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  const sig = [137, 80, 78, 71, 13, 10, 26, 10];
+  for (let i = 0; i < 8; i++) if (d[i] !== sig[i]) return [{ rule: 'bad_png', severity: 'medium', what: 'это не PNG', why: 'сигнатура файла не совпала' }];
+  let at = 8;
+  let width = 0;
+  let height = 0;
+  const problems = [];
+  let sawEnd = false;
+  while (at + 12 <= d.length) {
+    const len = (d[at] << 24 | d[at + 1] << 16 | d[at + 2] << 8 | d[at + 3]) >>> 0;
+    const type = String.fromCharCode(d[at + 4], d[at + 5], d[at + 6], d[at + 7]);
+    if (len > d.length - at - 12) {
+      problems.push({ rule: 'bad_png', severity: 'medium', what: `блок ${type} длиннее файла`, why: 'файл обрезан: так прячут данные за концом картинки' });
+      break;
+    }
+    const data = d.subarray(at + 8, at + 8 + len);
+    const crcGiven = ((d[at + 8 + len] << 24 | d[at + 9 + len] << 16 | d[at + 10 + len] << 8 | d[at + 11 + len]) >>> 0);
+    if (crc32(type, data) !== crcGiven) {
+      problems.push({ rule: 'bad_png', severity: 'medium', what: `контрольная сумма блока ${type} не сходится`, why: RULES.bad_png.why });
+    }
+    if (type === 'IHDR' && len >= 8) {
+      width = (data[0] << 24 | data[1] << 16 | data[2] << 8 | data[3]) >>> 0;
+      height = (data[4] << 24 | data[5] << 16 | data[6] << 8 | data[7]) >>> 0;
+      if (!width || !height || width > 8192 || height > 8192) {
+        problems.push({ rule: 'oversized', severity: 'high', what: `картинка ${width}×${height}`, why: 'такой размер не рисуется, но съедает память' });
+      }
+    }
+    at += 12 + len;
+    if (type === 'IEND') { sawEnd = true; break; }
+  }
+  // Данные после IEND — классический способ спрятать файл в картинке.
+  // Допуска нет: любой лишний байт после конца картинки подозрителен.
+  if (sawEnd && at < d.length) {
+    problems.push({ rule: 'bad_png', severity: 'high', what: `${d.length - at} байт после конца PNG`, why: 'в хвосте картинки прячут посторонние данные' });
+  }
+  // Картинка без IEND обрезана: часть данных потеряна или дописана снизу.
+  if (!sawEnd) problems.push({ rule: 'bad_png', severity: 'medium', what: 'PNG без блока IEND', why: 'файл обрезан или собран с ошибкой' });
+  return problems;
+}
+
+const CRC_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+    table[n] = c >>> 0;
+  }
+  return table;
+})();
+
+function crc32(type, data) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < type.length; i++) c = CRC_TABLE[(c ^ type.charCodeAt(i)) & 0xff] ^ (c >>> 8);
+  for (let i = 0; i < data.length; i++) c = CRC_TABLE[(c ^ data[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+
+/**
+ * Главный вход: проверка пакета до запуска.
+ * package: { manifest, files: [{ path, content | bytes }], scripts: [string] }
+ */
+function scanPackage(pkg, { maxFiles = MAX_FILES, maxFileBytes = MAX_FILE_BYTES } = {}) {
+  const files = Array.isArray(pkg && pkg.files) ? pkg.files : [];
+  const scripts = Array.isArray(pkg && pkg.scripts) ? pkg.scripts.map(String) : [];
+  const manifest = (pkg && pkg.manifest) || {};
+  const findings = [];
+  const declared = new Set([
+    ...(Array.isArray(manifest.files) ? manifest.files.map(String) : []),
+    ...(Array.isArray(manifest.assets) ? manifest.assets.map(String) : []),
+  ]);
+
+  if (!files.length && !scripts.length) {
+    return result([{ rule: 'empty', severity: 'low', what: 'пакет пуст: ни файлов, ни кода', why: 'проверять нечего — вероятно, это ошибка сборки' }], { files: 0, scripts: 0 });
+  }
+  if (files.length > maxFiles) {
+    findings.push({ rule: 'oversized', severity: 'high', what: `файлов ${files.length}, а допустимо ${maxFiles}`, why: RULES.oversized.why });
+  }
+
+  for (const f of files) {
+    const path = String(f.path || '');
+    findings.push(...inspectPath(path));
+    const bytes = f.bytes || f.content;
+    const size = typeof bytes === 'string' ? new TextEncoder().encode(bytes).length : (bytes && bytes.length) || 0;
+    if (size > maxFileBytes) {
+      findings.push({ rule: 'oversized', severity: 'high', what: `«${path}» ${(size / 1048576).toFixed(1)} МБ`, why: RULES.oversized.why, file: path });
+    }
+    // Код внутри файлов проверяем так же, как scripts.
+    if (/\.(m?js|mcfunction|json|sh|bat|py)$/i.test(path) || typeof bytes === 'string') {
+      const text = typeof bytes === 'string' ? bytes : '';
+      if (text) findings.push(...inspectCode(text, { file: path }));
+    }
+    if (/\.png$/i.test(path) && bytes && typeof bytes !== 'string') {
+      findings.push(...inspectPng(bytes).map((p) => ({ ...p, file: path })));
+    }
+    // Скрытый файл: он есть, но в манифесте его нет.
+    if (declared.size && path && !declared.has(path)) {
+      findings.push({ rule: 'undeclared_file', severity: 'medium', what: `«${path}» не указан в манифесте`, why: RULES.undeclared_file.why, file: path });
+    }
+  }
+  for (const script of scripts) findings.push(...inspectCode(script, { file: 'scripts[]' }));
+
+  // Ложь в заявке: код умеет больше, чем просит манифест.
+  const perms = Array.isArray(manifest.permissions) ? manifest.permissions.map(String) : [];
+  const wants = new Set(perms);
+  const needs = {
+    net_connect: ['network', 'net', 'http'],
+    fs_access: ['files', 'fs', 'storage'],
+    process_access: ['process', 'exec'],
+    eval_like: ['eval', 'code'],
+  };
+  for (const f of findings) {
+    const allows = needs[f.rule];
+    if (!allows) continue;
+    if (!allows.some((a) => wants.has(a))) {
+      findings.push({
+        rule: 'permission_lie',
+        severity: 'critical',
+        what: `код требует «${f.rule}», а манифест этого не просит`,
+        why: RULES.permission_lie.why,
+        file: f.file,
+      });
+    }
+  }
+
+  return result(findings, { files: files.length, scripts: scripts.length, permissions: perms });
+}
+
+function result(findings, stats) {
+  // Одинаковые находки схлопываем: 20 раз «сеть» — это одна проблема.
+  const seen = new Map();
+  for (const f of findings) {
+    const key = `${f.rule}|${f.file || ''}|${f.what}`;
+    if (!seen.has(key)) seen.set(key, f);
+  }
+  const list = [...seen.values()];
+  const worst = list.reduce((acc, f) => Math.max(acc, SEVERITY[f.severity] ?? 0), 0);
+  const verdictByWorst = ['clean', 'low', 'medium', 'high', 'critical'][worst];
+  const rules = [...new Set(list.map((f) => f.rule))];
+  return {
+    verdict: verdictByWorst,
+    // Запускать можно только чистое и мелочи. Всё остальное — в карантин.
+    allowed: worst <= SEVERITY.low,
+    blocked: worst > SEVERITY.low,
+    findings: list,
+    rules,
+    stats,
+    summary: list.length
+      ? `${list.length} находок, худшая — ${verdictByWorst}: ${rules.join(', ')}`
+      : `чисто: ни одного признака опасного поведения (проверено файлов ${stats.files}, скриптов ${stats.scripts})`,
+    // Предел честно: это фильтр по возможностям, а не гарантия.
+    limits: 'Это оборонительный фильтр по возможностям кода и данным, а не обещание поймать всё. Настоящий антивирус ищет сигнатуры известных злоумышленников; здесь важно другое — опасное не запускается. Удалять чужой код и «дописывать пропавшее» движок не будет: непонятный мод отправляется в карантин без прав, и игра продолжается.',
+  };
+}
+
+/**
+ * Карантин: мод не запускается, но и не теряется.
+ * Файлы остаются на месте с правами «только чтение» (в модели движка: без
+ * монтирования), а в отчёте — что именно нашлось и что с этим делать.
+ */
+function quarantine(modId, scan, { reason = '' } = {}) {
+  const critical = scan.findings.filter((f) => f.severity === 'critical');
+  const fixes = [];
+  if (critical.some((f) => f.rule === 'net_connect')) fixes.push('замени сетевой вызов на данные внутри мода: мод не должен ходить в интернет');
+  if (critical.some((f) => f.rule === 'fs_access' || f.rule === 'process_access')) fixes.push('убери доступ к файлам и процессам: движок даёт свои инструменты (build.*, save.*) — их и используй');
+  if (critical.some((f) => f.rule === 'eval_like')) fixes.push('замени eval на обычные функции: код должен быть виден и проверяем');
+  if (critical.some((f) => f.rule === 'permission_lie')) fixes.push('укажи в манифесте настоящие разрешения — или убери из кода то, чего не заявил');
+  if (!fixes.length) fixes.push('попроси автора мода исправить находки или не запускай его: игра продолжится без него');
+  return {
+    modId,
+    status: 'quarantined',
+    reason: reason || scan.summary,
+    mounted: false,
+    writable: false,
+    // Важно: игра не падает и не ждёт. Мод просто не участвует.
+    gameContinues: true,
+    fixes,
+    findings: scan.findings,
+    honesty: 'Мод не «вылечен» и код не «дописан»: понять, что было удалено, невозможно, а дописанный код — это уже другой мод, которому нельзя доверять. Правильное действие — не запускать и играть дальше.',
+  };
+}
+
+/** Быстрая проверка одиночного кода (для инструментов и тестов). */
+function scanCode(code) {
+  if (typeof code !== 'string' || !code.trim()) {
+    throw new RatCoreError('RC-309', 'Нечего проверять', 'Передай code: строку кода мода.');
+  }
+  const findings = inspectCode(code, { file: 'code' });
+  return result(findings, { files: 0, scripts: 1 });
+}
+    exports["SEVERITY"] = SEVERITY;
+    exports["inspectCode"] = inspectCode;
+    exports["inspectPath"] = inspectPath;
+    exports["inspectPng"] = inspectPng;
+    exports["scanPackage"] = scanPackage;
+    exports["quarantine"] = quarantine;
+    exports["scanCode"] = scanCode;
+  });
+
+  __define("src/assets/mod-build.js", function (exports, __import) {
+    var { RatCoreError } = __import("src/core/seal.js");
+    var { encodePng } = __import("src/assets/mesh-inspect.js");
+    var { buildDatapack, functionFile, buildStructure, checkNamespace } = __import("src/assets/minecraft-datapack.js");
+    var { packRGBA } = __import("src/assets/raster.js");
+/* Сборка модов своими руками: из описания — в установочные файлы.
+
+   Две породы «модов», и их полезно не путать:
+
+     1. ДОПОЛНЕНИЕ К MINECRAFT без Java. Ресурспак (текстуры, модели блоков и
+        предметов, звуки) и датапак (функции, структуры, рецепты, таблицы).
+        Игра читает их сама, моды не нужны. Это то, что делают люди для людей
+        каждый день: текстуры, постройки, мини-игры командами.
+     2. ПАКЕТ ДВИЖКА (.ratmod) — свой контент внутри RatCore: рецепты, правила,
+        ассеты. Здесь уже есть mod.pack/mod.mount.
+
+   Мод с новыми БЛОКАМИ или предметами в Minecraft требует Java-кода в JVM.
+   Такой мод движок не собирает и не обещает: написать компилируемый Java-мод
+   без запуска Java-компилятора нельзя, а «примерно такой файл» игра не примет.
+
+   Поэтому здесь — полный путь для ресурспака и датапака, с настоящими PNG и
+   настоящими JSON-моделями, которые Minecraft читает как есть. */
+
+
+
+
+
+
+const MAX_PNG_PIXELS = 1024 * 1024;
+
+/* Размер файла: у бинарных он в bytes, у текстовых — в content. Раньше считали
+   только текст, и на наборе с картинками получалось «NaN КБ». */
+function fileSize(file) {
+  if (!file) return 0;
+  if (file.bytes && typeof file.bytes.length === 'number') return file.bytes.length;
+  if (typeof file.content === 'string') return new TextEncoder().encode(file.content).length;
+  if (typeof file.text === 'string') return new TextEncoder().encode(file.text).length;
+  return 0;
+}
+
+/** Текстура из палитры и функции высоты: 16×16 или свой размер. */
+function textureFromPattern(pattern, options = {}) {
+  const rows = Array.isArray(pattern) ? pattern : String(pattern || '').split('\n').filter((l) => l.length);
+  if (!rows.length) {
+    throw new RatCoreError('RC-201', 'Пустая текстура',
+      'Передай pattern: массив строк, где каждая буква — цвет из palette. Пример: ["AAAA", "ABBA"] и palette: { A: "#8899aa" }.');
+  }
+  const height = rows.length;
+  const width = Math.max(...rows.map((r) => r.length));
+  if (width * height > MAX_PNG_PIXELS) {
+    throw new RatCoreError('RC-202', `Текстура ${width}×${height} слишком велика`,
+      `Предел — ${MAX_PNG_PIXELS} пикселей. Текстуры блоков в Minecraft — 16×16.`);
+  }
+  const palette = options.palette || {};
+  const rgb = new Uint8Array(width * height * 3);
+  const unknown = new Set();
+  for (let y = 0; y < height; y++) {
+    const row = rows[y];
+    for (let x = 0; x < width; x++) {
+      const ch = row[x] || ' ';
+      const hex = palette[ch] || (ch === '.' || ch === ' ' ? '#00000000' : null);
+      if (!hex) { unknown.add(ch); continue; }
+      const [r, g, b, a] = hexToRgba(hex);
+      const i = (y * width + x) * 3;
+      // Прозрачные пиксели заливаем «средним» непрозрачным цветом: PNG без
+      // альфы иначе превратит их в чёрные дыры на модели.
+      rgb[i] = r; rgb[i + 1] = g; rgb[i + 2] = b;
+      if (a === 0) { rgb[i] = 0; rgb[i + 1] = 0; rgb[i + 2] = 0; }
+    }
+  }
+  if (unknown.size) {
+    throw new RatCoreError('RC-309', `В палитре нет символов: ${[...unknown].join(', ')}`,
+      'Каждый символ из pattern должен быть описан в palette. Проверь, что буквы совпадают.');
+  }
+  const png = encodePng(width, height, rgb);
+  return { width, height, bytes: png, base64: toBase64Local(png) };
+}
+
+function hexToRgba(hex) {
+  const s = String(hex).replace('#', '');
+  const full = s.length === 3 ? s.split('').map((c) => c + c).join('') : s;
+  const n = parseInt(full.slice(0, 6), 16);
+  if (!Number.isFinite(n)) throw new RatCoreError('RC-309', `Не цвет: «${hex}»`, 'Цвет — "#rrggbb" или "#rrggbbaa".');
+  const a = full.length >= 8 ? parseInt(full.slice(6, 8), 16) : 255;
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255, a];
+}
+
+function toBase64Local(bytes) {
+  if (typeof Buffer !== 'undefined') return Buffer.from(bytes).toString('base64');
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+/**
+ * JSON-модель блока из кубиков. Это формат Minecraft, а не наш: файлы кладутся
+ * в ресурспак, и игра сама их рисует.
+ */
+function blockModelFromBoxes(boxes, { texture = 'all', parent = null, textureRef = 'texture' } = {}) {
+  const options = { textureRef };
+  const list = Array.isArray(boxes) ? boxes : [];
+  if (!list.length) {
+    throw new RatCoreError('RC-201', 'Нет кубиков для модели',
+      'Передай boxes: [{ from: [0,0,0], to: [16,16,16], texture: "#all" }]. Координаты — в пикселях, 0..16.');
+  }
+  const elements = [];
+  const problems = [];
+  list.forEach((b, i) => {
+    const from = (b.from || []).map(Number);
+    const to = (b.to || []).map(Number);
+    if (from.length !== 3 || to.length !== 3 || [...from, ...to].some((v) => !Number.isFinite(v))) {
+      problems.push(`кубик №${i}: from и to должны быть по три числа`);
+      return;
+    }
+    // Формат Minecraft требует -16..32: за этими пределами игра ругается.
+    for (const v of [...from, ...to]) {
+      if (v < -16 || v > 32) problems.push(`кубик №${i}: координата ${v} вне -16..32`);
+    }
+    if (from.some((v, k) => to[k] <= v)) problems.push(`кубик №${i}: to должен быть больше from`);
+    // Если имя текстуры не задано — подставляем имя будущего файла, а не
+    // заглушку: иначе в готовом моде остаётся «PLACEHOLDER» и игра ищет
+    // несуществующую картинку.
+    const tex = b.texture || (texture === 'all' ? `#${options.textureRef || 'all'}` : texture);
+    elements.push({
+      from, to,
+      faces: {
+        north: { texture: tex }, south: { texture: tex },
+        east: { texture: tex }, west: { texture: tex },
+        up: { texture: tex }, down: { texture: tex },
+      },
+    });
+  });
+  if (problems.length) {
+    throw new RatCoreError('RC-202', `Модель не соберётся: ${problems.slice(0, 3).join('; ')}`,
+      'Модели Minecraft: from/to в пикселях (0..16 обычно), to больше from по каждой оси.');
+  }
+  const model = { credit: 'RatCore', textures: { [textureRef]: `${textureRef}` }, elements };
+  if (parent) model.parent = parent;
+  return {
+    model,
+    // Текстуру надо заменить на настоящую: имя файла знает сборщик.
+    elements: elements.length,
+    note: 'textures.all указывает на "block/<имя>": сборщик подставит настоящий путь.',
+  };
+}
+
+/**
+ * Ресурспак: набор файлов, который игра читает без модов.
+ * pack: { name, description, textures: [{ name, png }], models: [{ name, model }] }
+ */
+function buildResourcePack({ name = 'ratcore', description = 'RatCore', textureSize = 16, textures = [], models = [], sounds = [] } = {}) {
+  const ns = checkNamespace(name);
+  const files = [];
+  files.push({
+    path: 'pack.mcmeta',
+    content: JSON.stringify({ pack: { pack_format: 34, description: `${description} (${textureSize}px)` } }, null, 2),
+  });
+  files.push({ path: 'pack.png', bytes: textures.length ? textures[0].png : textureFromPattern(['..', '..'], { palette: { '.': '#8fb8d8' } }).bytes, binary: true });
+  for (const t of textures) {
+    const safe = String(t.name).toLowerCase().replace(/[^a-z0-9_.-]/g, '_');
+    files.push({
+      path: `assets/${ns}/textures/block/${safe}.png`,
+      bytes: t.png,
+      binary: true,
+    });
+    files.push({
+      path: `assets/${ns}/textures/item/${safe}.png`,
+      bytes: t.png,
+      binary: true,
+    });
+  }
+  for (const m of models) {
+    const safe = String(m.name).toLowerCase().replace(/[^a-z0-9_.-]/g, '_');
+    const model = JSON.parse(JSON.stringify(m.model));
+    // Подставляем настоящий путь: имя файла текстуры совпадает с именем модели.
+    for (const key of Object.keys(model.textures || {})) {
+      const v = model.textures[key];
+      if (v === key || v === 'block/PLACEHOLDER') model.textures[key] = `${ns}:block/${safe}`;
+    }
+    files.push({ path: `assets/${ns}/models/block/${safe}.json`, content: JSON.stringify(model, null, 2) });
+  }
+  for (const s of sounds) {
+    const safe = String(s.name).toLowerCase().replace(/[^a-z0-9_.-]/g, '_');
+    files.push({ path: `assets/${ns}/sounds/${safe}.ogg`, bytes: s.bytes, binary: true });
+  }
+  const total = files.reduce((sum, f) => sum + fileSize(f), 0);
+  return {
+    kind: 'resourcepack',
+    name: ns,
+    files,
+    totalBytes: total,
+    install: 'resourcepacks/',
+    steps: [
+      'Сохрани файлы по их путям в папку с именем набора.',
+      'Заархивируй папку в ZIP (внутри архива должна лежать папка набора).',
+      'Положи ZIP в .minecraft/resourcepacks/',
+      'В игре: Настройки → Наборы ресурсов → включить.',
+    ],
+    words: `ресурспак «${ns}»: ${files.length} файлов, ${total} байт, текстуры ${textureSize}px`,
+    honest: 'Ресурспак меняет картинки и звуки существующих блоков. Новый БЛОК со своим поведением так не добавить: для этого нужен Java-мод.',
+  };
+}
+
+/**
+ * Полный «мод» без Java: ресурспак + датапак, который ставится рядом.
+ */
+function buildModBundle({ name = 'ratcore', description = 'RatCore', texturePattern = null, palette = null, blocks = [], functions = [] } = {}) {
+  const ns = checkNamespace(name);
+  const textures = [];
+  if (texturePattern) {
+    const tex = textureFromPattern(texturePattern, { palette: palette || {} });
+    textures.push({ name: ns, png: tex.bytes });
+  }
+  const models = [];
+  if (blocks.length) {
+    models.push({ name: ns, model: blockModelFromBoxes(blocks).model });
+  }
+  const rp = buildResourcePack({ name: ns, description, textures, models });
+  const dpFiles = [];
+  for (const f of functions) dpFiles.push(functionFile(ns, f.name, f.commands || []));
+  if (blocks.length) {
+    const st = buildStructure(blocks, { name: ns });
+    dpFiles.push({ path: `data/${ns}/structures/${ns}.json`, content: JSON.stringify(st.structure, null, 2) });
+  }
+  const dp = dpFiles.length ? buildDatapack(dpFiles, { name: ns, description }) : null;
+  return {
+    kind: 'minecraft-neo-mod',
+    name: ns,
+    resourcepack: rp,
+    datapack: dp,
+    // Один список файлов: хост запишет и то, и другое в свои папки.
+    files: [
+      ...rp.files.map((f) => ({ ...f, target: `resourcepacks/${ns}/${f.path}` })),
+      ...(dp ? dp.entries.map((f) => ({ ...f, target: `world/datapacks/${ns}/${f.path}` })) : []),
+    ],
+    words: `набор «${ns}»: ресурспак ${rp.files.length} файлов${dp ? ` + датапак ${dp.entries.length} файлов` : ''}`,
+    honest: 'Новых блоков с поведением здесь нет: только картинки, постройки и команды. Мод с новыми блоками — это Java, и его делает человек с компилятором.',
+  };
+}
+
+/** Звук в OGG не собираем: честно говорим, что умеем только WAV из синтеза. */
+function soundBytesFromSamples(samples, { sampleRate = 22050 } = {}) {
+  const data = samples instanceof Float32Array ? samples : Float32Array.from(samples || []);
+  if (!data.length) throw new RatCoreError('RC-201', 'Пустой звук', 'Передай samples: массив от -1 до 1 (audio.synthesize его и отдаёт).');
+  const buffer = new Uint8Array(44 + data.length * 2);
+  const view = new DataView(buffer.buffer);
+  const writeStr = (at, s) => { for (let i = 0; i < s.length; i++) buffer[at + i] = s.charCodeAt(i); };
+  writeStr(0, 'RIFF');
+  view.setUint32(4, 36 + data.length * 2, true);
+  writeStr(8, 'WAVEfmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true); // PCM
+  view.setUint16(22, 1, true); // mono
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, 'data');
+  view.setUint32(40, data.length * 2, true);
+  for (let i = 0; i < data.length; i++) {
+    const v = Math.max(-1, Math.min(1, data[i]));
+    view.setInt16(44 + i * 2, Math.round(v * 32767), true);
+  }
+  // Три знака после запятой съедали короткие звуки: 4 сэмпла — это 0.0002 с,
+  // и в отчёте появлялся «0с». Показываем точнее, а миллисекунды — рядом.
+  const seconds = data.length / sampleRate;
+  return {
+    bytes: buffer,
+    format: 'wav',
+    sampleRate,
+    durationSec: Number(seconds.toFixed(5)),
+    durationMs: Number((seconds * 1000).toFixed(2)),
+    words: `${(seconds * 1000).toFixed(0)} мс, ${data.length} сэмплов, ${sampleRate} Гц`,
+  };
+}
+
+/**
+ * Установка: план раскладки файлов по папкам игры.
+ * Сам движок на диск не пишет — он отдаёт список, хост записывает.
+ */
+function installPlan(bundle, { minecraftDir = '.minecraft' } = {}) {
+  const files = bundle.files || [];
+  if (!files.length) throw new RatCoreError('RC-201', 'Нечего устанавливать', 'Передай bundle из buildModBundle/buildResourcePack.');
+  const byTarget = files.map((f) => ({
+    path: `${minecraftDir}/${f.target}`,
+    bytes: fileSize(f),
+    binary: Boolean(f.binary),
+  }));
+  const total = byTarget.reduce((s, f) => s + f.bytes, 0);
+  return {
+    minecraftDir,
+    files: byTarget,
+    totalBytes: total,
+    // Что сделать, чтобы это заработало: без /reload датапак не увидится.
+    steps: [
+      `Записать ${byTarget.length} файлов в ${minecraftDir}/ (пути уже готовы).`,
+      'Перезапустить игру или выполнить /reload — для датапака обязательно.',
+      'Ресурспак включить в Настройки → Наборы ресурсов.',
+      'Проверить: /datapack list и /function <namespace>:<имя>.',
+    ],
+    undo: 'Удалить папки resourcepacks/<имя> и world/datapacks/<имя> — мод снимется целиком.',
+    words: `${byTarget.length} файлов, ${(total / 1024).toFixed(1)} КБ`,
+  };
+}
+    exports["fileSize"] = fileSize;
+    exports["textureFromPattern"] = textureFromPattern;
+    exports["blockModelFromBoxes"] = blockModelFromBoxes;
+    exports["buildResourcePack"] = buildResourcePack;
+    exports["buildModBundle"] = buildModBundle;
+    exports["soundBytesFromSamples"] = soundBytesFromSamples;
+    exports["installPlan"] = installPlan;
+  });
+
   __define("src/assets/photo-sculpt.js", function (exports, __import) {
     var { RatCoreError } = __import("src/core/seal.js");
 /* Модель по фотографиям — «визуальная оболочка» (visual hull).
@@ -11582,7 +12222,7 @@ const CORE_BRANCHES = Object.freeze([
   'style',
   // Воксельный мост и профилировка. Нужны, когда мир собирают из блоков или
   // спрашивают «почему тормозит»: без чисел ответить нельзя.
-  'voxel', 'perf',
+  'voxel', 'perf', 'modforge', 'guard',
 ]);
 
 const STANDARD_MODULES = Object.freeze([
@@ -20329,6 +20969,8 @@ function frameBudget(totalMs, { fps = 60 } = {}) {
     var { sanitizeResult } = __import("src/tools/guard-protocol.js");
     var { voxelSurfaceReport, packScene, unpackScene, minecraftModelToMesh, meshToVoxelHints } = __import("src/assets/minecraft-bridge.js");
     var { buildStructure, buildSchematic, buildDatapack, functionFile, simpleHouse } = __import("src/assets/minecraft-datapack.js");
+    var { scanPackage, scanCode, quarantine } = __import("src/assets/mod-antivirus.js");
+    var { textureFromPattern, blockModelFromBoxes, buildResourcePack, buildModBundle, installPlan, soundBytesFromSamples } = __import("src/assets/mod-build.js");
     var { profileCalls, parallelReport, frameBudget } = __import("src/tools/perf-profile.js");
     var { WorkLedger, answerHelp, auditSession, guessTaskType, shouldResearch } = __import("src/tools/work-ledger.js");
     var { ConductBook, LEVELS, VIOLATIONS, levelFor, MANUAL_BLOCKED_KINDS } = __import("src/tools/conduct-ledger.js");
@@ -20368,6 +21010,8 @@ function frameBudget(totalMs, { fps = 60 } = {}) {
     var { TestAutomationSuite } = __import("src/modules/test.js");
 // RatCore — Единый шлюз инструментов RatCore.tools.* (v0.2 Этап 2: ядро + RCW2 + CoreGovernor 75 % + Opt-In модули + AI-Team)
 // Захватывает одноразовую печать claimMintAuthority() (Барьер 1) и обслуживает все операции через единый конвейер §0.
+
+
 
 
 
@@ -22152,6 +22796,41 @@ const vault = createToolGuardVault();
     // Технически это значит: у работы должен быть журнал, а у слова «готово» —
     // проверка. Ниже четыре инструмента: начать, отметить шаг, найти справку,
     // закрыть с проверкой.
+    // ─────────────── Антивирус для чужих модов ───────────────
+    // Обычный антивирус ищет сигнатуры известных вирусов. Здесь задача другая:
+    // ДО запуска не дать опасному сработать. Проверяется, что мод МОЖЕТ (сеть,
+    // диск, процессы, eval), а не как он назван.
+    guard: {
+      // Проверка пакета: манифест + файлы + код.
+      scan: wrapTool('guard.scan', (args) => {
+        const pkg = args.package || args.pkg || args;
+        const scan = scanPackage({
+          manifest: pkg.manifest || args.manifest || {},
+          files: pkg.files || args.files || [],
+          scripts: pkg.scripts || args.scripts || [],
+        });
+        // Опасное не запускается, но и не теряется: карантин + понятный отчёт.
+        const q = scan.blocked ? quarantine(String((pkg.manifest || args.manifest || {}).id || 'unknown'), scan) : null;
+        return {
+          ...scan,
+          quarantine: q,
+          action: scan.allowed
+            ? 'можно ставить: опасного поведения не нашлось'
+            : 'НЕ ставить: мод в карантине, права не выданы, игра продолжается без него',
+        };
+      }),
+
+      // Быстрая проверка кода без пакета.
+      scanCode: wrapTool('guard.scanCode', (args) => scanCode(args.code ?? args.text ?? '')),
+
+      status: wrapTool('guard.status', () => ({
+        branch: 'guard',
+        enabled: true,
+        rules: ['net_connect', 'fs_access', 'process_access', 'eval_like', 'dynamic_import', 'hidden_unicode', 'long_base64', 'obfuscated', 'path_traversal', 'oversized', 'bad_png', 'permission_lie', 'undeclared_file'],
+        honesty: 'Фильтр по возможностям, а не гарантия. Мод не лечится и код не дописывается: непонятное отправляется в карантин без прав, игра продолжается.',
+      })),
+    },
+
     // ─────────────── Где тормозит ───────────────
     // «Ультра-оптимизировать» — это не флаг, а измерение. Человек видит лаг,
     // сеть видит «работает». Разница — числа: какие вызовы съедают время.
@@ -22184,6 +22863,110 @@ const vault = createToolGuardVault();
         enabled: true,
         callsLogged: operationLog.length,
         perfSamples: perfCounters.size,
+      })),
+    },
+
+    // ─────────────── Моды: собрать и проверить ───────────────
+    // Свой мод — это данные и код, которые читает игра. Их можно собрать
+    // целиком здесь. Чужой мод из интернета сначала проверяется: опасное не
+    // запускается, а игра продолжается.
+    modforge: {
+      // Текстура из палитры: настоящий PNG, который Minecraft читает как есть.
+      texture: wrapTool('modforge.texture', (args) => {
+        const tex = textureFromPattern(args.pattern ?? args.rows, { palette: args.palette || {} });
+        return {
+          width: tex.width,
+          height: tex.height,
+          bytes: tex.bytes.length,
+          base64: tex.base64,
+          words: `текстура ${tex.width}×${tex.height}, ${tex.bytes.length} байт PNG`,
+          path: 'assets/<namespace>/textures/block/<имя>.png',
+        };
+      }),
+
+      // JSON-модель блока из кубиков — формат игры, а не наш.
+      blockModel: wrapTool('modforge.blockModel', (args) => blockModelFromBoxes(args.boxes || args.blocks || [], {
+        texture: args.texture || 'all',
+        parent: args.parent || null,
+      })),
+
+      // Звук из синтеза: WAV (не OGG — про это честно сказано).
+      sound: wrapTool('modforge.sound', (args) => {
+        let samples = args.samples;
+        if (!samples) {
+          // Если сэмплов нет — синтезируем простой тон: этого хватает для
+          // шага, удара, щелчка.
+          const freq = Number(args.freq ?? 440);
+          const seconds = Math.max(0.02, Math.min(5, Number(args.seconds ?? 0.2)));
+          const rate = Math.max(8000, Math.min(48000, Number(args.sampleRate ?? 22050)));
+          const n = Math.floor(seconds * rate);
+          const out = new Float32Array(n);
+          const wave = String(args.wave || 'sine');
+          for (let i = 0; i < n; i++) {
+            const t = i / rate;
+            const phase = 2 * Math.PI * freq * t;
+            const base = wave === 'square' ? Math.sign(Math.sin(phase)) * 0.6
+              : wave === 'noise' ? (Math.random() * 2 - 1) * 0.5
+                : Math.sin(phase) * 0.7;
+            // Затухание: без него конец звука щёлкает.
+            out[i] = base * Math.exp(-3 * t / seconds);
+          }
+          samples = out;
+        }
+        const snd = soundBytesFromSamples(samples, { sampleRate: args.sampleRate ?? 22050 });
+        return {
+          format: snd.format,
+          bytes: snd.bytes.length,
+          durationMs: snd.durationMs,
+          words: snd.words,
+          honesty: 'Это WAV. Minecraft ждёт OGG: сконвертировать можно любым конвертером, а декодера Ogg в движке нет — обещать его нечестно.',
+          note: 'WAV подходит как есть для большинства других движков и для прослушивания.',
+        };
+      }),
+
+      // Ресурспак целиком.
+      resourcepack: wrapTool('modforge.resourcepack', (args) => {
+        const textures = [];
+        if (args.texturePattern) {
+          const tex = textureFromPattern(args.texturePattern, { palette: args.palette || {} });
+          textures.push({ name: args.name || 'ratcore', png: tex.bytes });
+        }
+        const models = [];
+        if (Array.isArray(args.boxes) && args.boxes.length) {
+          models.push({ name: args.name || 'ratcore', model: blockModelFromBoxes(args.boxes).model });
+        }
+        return buildResourcePack({
+          name: args.name || 'ratcore',
+          description: args.description || 'RatCore',
+          textureSize: args.textureSize ?? 16,
+          textures,
+          models,
+        });
+      }),
+
+      // Полный набор «мода» без Java: ресурспак + датапак, ставится рядом.
+      build: wrapTool('modforge.build', (args) => buildModBundle({
+        name: args.name || 'ratcore',
+        description: args.description || 'RatCore',
+        texturePattern: args.texturePattern || null,
+        palette: args.palette || null,
+        blocks: Array.isArray(args.blocks) ? args.blocks : [],
+        functions: Array.isArray(args.functions) ? args.functions : [],
+      })),
+
+      // План установки: какие файлы куда. На диск пишет хост, не движок.
+      install: wrapTool('modforge.install', (args) => installPlan(args.bundle, { minecraftDir: args.minecraftDir || '.minecraft' })),
+
+      // Своя упаковка движка — уже существующая ветка mod.*, здесь только подсказка.
+      which: wrapTool('modforge.which', () => ({
+        kinds: [
+          { kind: 'resourcepack', what: 'картинки и звуки', needsJava: false, tools: ['modforge.texture', 'modforge.blockModel', 'modforge.resourcepack'] },
+          { kind: 'datapack', what: 'команды, постройки, рецепты', needsJava: false, tools: ['voxel.datapack', 'voxel.structure'] },
+          { kind: 'neo-mod', what: 'ресурспак + датапак одной установкой', needsJava: false, tools: ['modforge.build', 'modforge.install'] },
+          { kind: 'ratmod', what: 'свой контент внутри RatCore', needsJava: false, tools: ['mod.pack', 'mod.validate', 'mod.mount'] },
+          { kind: 'java-mod', what: 'новые блоки и предметы с поведением', needsJava: true, tools: [] },
+        ],
+        honesty: 'Java-мод движок не собирает: для него нужен компилятор Java и среда игры. Всё, что не требует Java, собирается полностью.',
       })),
     },
 
@@ -25422,7 +26205,7 @@ class OccupancyBrick64 {
   var api = {
     VERSION: namespace.RATCORE_VERSION || '1.0.0',
     BUNDLE: 'ratcore.bundle.js',
-    MODULE_COUNT: 71,
+    MODULE_COUNT: 73,
     createEngine: namespace.createEngine,
     namespace: namespace,
   };
