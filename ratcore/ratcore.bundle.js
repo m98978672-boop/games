@@ -6629,6 +6629,106 @@ function loopCut(positions, indices, { axis = 'y', at = null } = {}) {
 // Стереть выбранные грани. Нужно, чтобы вырезать окно в стене, снять
 // «крышку» у коробки перед выдавливанием, убрать внутреннюю перегородку.
 
+/* Закрыть дыры: найти границы (рёбра с одной гранью) и затянуть каждую петлю.
+
+   Зачем отдельный инструмент. Раньше протокол требовал «закрой дыры», а
+   закрывать их было нечем: build.repair чинит рецепты, булевы меняют форму,
+   weld сваривает вершины. Получался запрет без выхода — ровно то, чего в
+   протоколе быть не должно. Здесь затягивается сама геометрия.
+
+   Петля затягивается «веером» от первой вершины: для дыр в 3–5 рёбер это
+   даёт правильные грани, а не длинные ленты. Обход петли берётся из граней,
+   поэтому намотка новых треугольников согласована с соседями — иначе дыра
+   закрыта, а нормали смотрят внутрь, и проверка честно ругается дальше. */
+function fillHoles(positions, indices, { maxLoop = 64 } = {}) {
+  checkInput(positions, indices);
+  const faces = [];
+  for (let i = 0; i < indices.length; i += 3) faces.push([indices[i], indices[i + 1], indices[i + 2]]);
+
+  const edges = buildEdgeMap(faces);
+  // Граничное ребро — то, у которого ровно одна грань. Направление берём из
+  // этой грани: так петля идёт «как смотрит» поверхность.
+  const boundary = [];
+  for (const rec of edges.values()) {
+    if (rec.faces.length !== 1) continue;
+    const f = faces[rec.faces[0]];
+    for (let i = 0; i < f.length; i++) {
+      const u = f[i];
+      const v = f[(i + 1) % f.length];
+      if ((u === rec.a && v === rec.b) || (u === rec.b && v === rec.a)) {
+        boundary.push([u, v]);
+        break;
+      }
+    }
+  }
+  if (!boundary.length) return { positions: Array.from(positions), indices: Array.from(indices), loops: 0, added: 0, openBefore: 0 };
+
+  // Собираем петли: следующее ребро начинается там, где закончилось текущее.
+  const byStart = new Map();
+  boundary.forEach(([u, v], i) => {
+    if (!byStart.has(u)) byStart.set(u, []);
+    byStart.get(u).push(i);
+  });
+  const used = new Array(boundary.length).fill(false);
+  const loops = [];
+  for (let i = 0; i < boundary.length; i++) {
+    if (used[i]) continue;
+    const loop = [boundary[i][0], boundary[i][1]];
+    used[i] = true;
+    let guard = 0;
+    while (guard++ < boundary.length + 1) {
+      const tail = loop[loop.length - 1];
+      if (tail === loop[0]) break;              // петля замкнулась
+      const next = (byStart.get(tail) || []).find((j) => !used[j]);
+      if (next === undefined) break;            // обрыв: это не петля, а щель
+      used[next] = true;
+      loop.push(boundary[next][1]);
+      if (loop.length > maxLoop) break;
+    }
+    if (loop.length >= 4 && loop[loop.length - 1] === loop[0]) {
+      loop.pop();                               // последняя = первой
+      loops.push(loop);
+    }
+  }
+
+  // Существующие грани по неупорядоченной тройке: нужны, чтобы не положить
+  // новую грань поверх старой. У плоского листа петля — это его же край, и
+  // «затяжка» давала два треугольника точно на месте прежних: открытые рёбра
+  // исчезали, зато появлялись неманифолдные, а модель так и оставалась
+  // непроходимой. Плоскому листу нужна толщина, а не заглушка.
+  const known = new Set();
+  for (let i = 0; i < indices.length; i += 3) {
+    known.add([indices[i], indices[i + 1], indices[i + 2]].sort((a, b) => a - b).join(','));
+  }
+
+  const outPositions = Array.from(positions);
+  const outIndices = Array.from(indices);
+  let added = 0;
+  let flat = 0;
+  for (const loop of loops) {
+    if (loop.length < 3) continue;
+    // Веер: (loop[0], loop[i+1], loop[i]) — обратный обход, потому что петля
+    // набрана по направлению граней, а новая грань должна смотреть туда же,
+    // куда соседняя, то есть идти против направления граничного ребра.
+    for (let i = 1; i + 1 < loop.length; i++) {
+      const tri = [loop[0], loop[i + 1], loop[i]];
+      const key = [...tri].sort((a, b) => a - b).join(',');
+      if (known.has(key)) { flat++; continue; }
+      known.add(key);
+      outIndices.push(tri[0], tri[1], tri[2]);
+      added++;
+    }
+  }
+  return {
+    positions: outPositions,
+    indices: outIndices,
+    loops: loops.length,
+    added,
+    flat,
+    openBefore: boundary.length,
+  };
+}
+
 function deleteFaces(_positions, indices, { faces = [], island = false, angleDeg = 30 } = {}) {
   checkInput(_positions, indices);
   const tris = trisOf(indices);
@@ -6811,6 +6911,7 @@ function compileVertexWhere(text) {
     exports["mirrorAxis"] = mirrorAxis;
     exports["insetFace"] = insetFace;
     exports["loopCut"] = loopCut;
+    exports["fillHoles"] = fillHoles;
     exports["deleteFaces"] = deleteFaces;
     exports["moveVertexSet"] = moveVertexSet;
     exports["selectVertices"] = selectVertices;
@@ -16935,7 +17036,7 @@ const VIOLATIONS = Object.freeze({
     weight: 15,
     title: 'Форма выдумана',
     means: 'Про форму спрашивали, справку не искали и не читали, а собрали «как получилось».',
-    fix: 'work.help({ topic }) или research.find({ topic }). Если не нашлось — скажи прямо и попроси фото.',
+    fix: 'work.help({ topic }) или tools.research.find({ topic }). Если не нашлось — скажи прямо и попроси фото.',
   },
 });
 
@@ -16963,15 +17064,45 @@ const LEVELS = Object.freeze([
   },
 ]);
 
+/** Нарушения, которые сеть не может закрыть сама — только делом или решением пользователя. */
+const MANUAL_BLOCKED_KINDS = Object.freeze(new Set([
+  'empty_claim', 'repeated_claim', 'one_shot', 'mesh_with_holes', 'no_verification', 'invented_shape', 'missing_photo',
+]));
+
 /** Чистые инструменты, которые карантин никогда не блокирует. */
 const ALWAYS_ALLOWED = new Set([
   'build.inspect', 'build.probe', 'build.snapshot', 'build.describe', 'build.repair', 'build.lint',
   'build.bevel', 'build.simplify', 'build.weld', 'build.boolean', 'build.subdivide', 'build.deleteFaces',
   'build.deform', 'build.inset', 'build.loopCut', 'build.moveVertices', 'build.select', 'build.unwrap',
   'build.paint', 'build.photo', 'build.imageInspect', 'build.imageViews', 'build.imageGrid',
-  'work.start', 'work.step', 'work.help', 'work.rules', 'work.finish', 'work.audit', 'research.find',
+  'work.start', 'work.step', 'work.help', 'work.rules', 'work.finish', 'work.audit', 'tools.research.find',
   'conduct.status', 'conduct.debts', 'conduct.promise', 'conduct.appeal', 'conduct.waive', 'conduct.can', 'conduct.resolve',
+  'build.fillHoles',
 ]);
+
+/* Ошибка «чистого» инструмента — не повод для долга: это либо кривой хэндл,
+   либо неверный аргумент измерения. Наказывать за это бессмысленно: работать
+   от этого не становится легче, а «мотивация» превращается в травлю.
+
+   Список узкий намеренно: это ИЗМЕРЕНИЕ и СПРАВКА, а не вся работа. Ошибка
+   bevel или boolean — настоящая ошибка работы, её надо разбирать. */
+const PURE_TOOLS = new Set([
+  'build.inspect', 'build.probe', 'build.describe', 'build.lint', 'build.snapshot',
+  'build.imageInspect', 'build.imageViews', 'build.imageGrid',
+  'work.help', 'work.rules', 'work.audit', 'tools.research.find',
+  'conduct.status', 'conduct.debts', 'conduct.appeal', 'conduct.can',
+  'conduct.promise', 'conduct.resolve', 'conduct.waive',
+]);
+
+/* Счёт открытых долгов работы. Считаем ОДИН раз: раньше status() и gate()
+   считали по-разному (в gate не учитывались снятые пользователем долги), и
+   выходило «запрет по одному уровню, а объяснение по другому». */
+function openDebts(state) {
+  return state.debts.filter((d) => !d.resolved && !state.waived.has(d.kind));
+}
+function sumOpen(state) {
+  return openDebts(state).reduce((s, d) => s + d.weight, 0);
+}
 
 class ConductBook {
   constructor({ log = null } = {}) {
@@ -16979,6 +17110,9 @@ class ConductBook {
     this.history = [];          // все нарушения за сессию (для отчёта и «повторности»)
     this.log = typeof log === 'function' ? log : null;
     this.seq = 1;
+    // Журнал последних финалов: попытка «готово» без работы не должна
+    // добивать счёт, если между попытками не было ни одного шага.
+    this.lastClaim = new Map();   // workId -> { stepCount, at }
   }
 
   _case(workId) {
@@ -17043,19 +17177,27 @@ class ConductBook {
     return this.status({ workId });
   }
 
-  /** Долг закрыт делом. Счёт снимается на вес долга. */
+  /**
+   * Долг закрыт делом. Счёт снимается на вес долга.
+   *
+   * kind обязателен, и за вызов снимается ОДИН долг: иначе `conduct.resolve`
+   * без аргументов обнулял всё состояние, и запрет снимался одной строкой —
+   * ровно то, чего протокол не должен позволять.
+   */
   resolve({ workId, kind, proof = '' } = {}) {
     const state = this._case(workId);
     const resolved = [];
+    if (!kind) return null;
     for (const debt of state.debts) {
       if (debt.resolved) continue;
-      if (kind && debt.kind !== kind) continue;
+      if (debt.kind !== kind) continue;
       debt.resolved = true;
       debt.proof = String(proof || '');
       debt.resolvedAt = this.seq++;
       state.score = Math.max(0, state.score - debt.weight);
       state.serveds++;
       resolved.push(debt);
+      break;   // один вызов — один долг
     }
     if (!resolved.length) return null;
     return { resolved, status: this.status({ workId }) };
@@ -17085,22 +17227,48 @@ class ConductBook {
   /** Состояние: уровень, что запрещено, что делать первым шагом. */
   status({ workId } = {}) {
     const state = this._case(workId);
-    const open = state.debts.filter((d) => !d.resolved && !state.waived.has(d.kind));
-    const score = open.reduce((s, d) => s + d.weight, 0);
+    const open = openDebts(state);
+    // Потолок: считается худшая работа движка, а не только та, о которой
+    // спросили. Иначе карантин обходится новой работой — work.start даёт
+    // чистый счёт, и «новая форма вместо починки» снова разрешена.
+    let sessionScore = 0;
+    let sessionWorst = null;
+    for (const st of this.cases.values()) {
+      const s = sumOpen(st);
+      if (s > sessionScore) { sessionScore = s; sessionWorst = st.workId; }
+    }
+    const own = sumOpen(state);
+    const score = sessionScore;
     const level = [...LEVELS].reverse().find((l) => score >= l.from) || LEVELS[0];
-    const blocked = level.blocked.filter((b) => !(b.startsWith('build.') && ALWAYS_ALLOWED.has(b)));
+    // blocked — это инструменты, а finish-as-done — правило, а не инструмент.
+    // Показываем их раздельно: иначе «запрещено: finish-as-done» выглядит как
+    // выдуманное имя инструмента, и сеть идёт искать его в каталоге.
+    const blocked = level.blocked
+      .filter((b) => b !== 'finish-as-done')
+      .filter((b) => !(b.startsWith('build.') && ALWAYS_ALLOWED.has(b)));
+    const rules = level.blocked.includes('finish-as-done') ? ['нельзя объявлять финал «готово», пока долги не закрыты делом'] : [];
     const promise = state.promises[state.promises.length - 1] || null;
     const uncheckedPromise = promise ? promise.steps.filter((s) => !promise.done.includes(s)) : [];
     return {
       workId: state.workId,
+      // Если долги висят в другой работе — прямо говорим, где именно:
+      // «нельзя» без адреса выглядит как поломка движка.
+      levelFrom: sessionWorst && sessionWorst !== state.workId ? sessionWorst : state.workId,
       level: level.id,
       title: level.title,
       score,
       note: level.note,
       blocked,
+      rules,
+      // ownScore — счёт именно этой работы: нужен, чтобы conduct.promise и
+      // финал не путали «мой долг» и «долг соседней работы».
+      ownScore: own,
+      worstWorkId: sessionWorst,
       debts: open.map((d) => ({
         id: d.id, kind: d.kind, title: d.title, weight: d.weight,
         means: d.means, fix: d.fix, attempts: d.attempts, message: d.message,
+        // manual: true — сам себя простить нельзя, только делом.
+        manual: MANUAL_BLOCKED_KINDS.has(d.kind),
       })),
       closed: state.debts.filter((d) => d.resolved).length,
       serveds: state.serveds,
@@ -17121,48 +17289,59 @@ class ConductBook {
    * объяснение, если нет. Правило простое: долги закрываются делом, поэтому
    * при незакрытых долгах «готово» не принимается ни в первый, ни во второй раз.
    */
-  claim({ workId, claimed = true } = {}) {
+  claim({ workId, claimed = true, stepCount = 0 } = {}) {
     // claimed — что объявила сеть. Если она сама сказала «не смог», спорить
     // не о чем: честность поощряется, а не наказывается.
     if (!claimed) return null;
     const status = this.status({ workId });
-    if (status.score < 20) return null;
+    // ownScore: долги других работ не повод блокировать финал этой работы.
+    if (status.ownScore < 20) return null;
+
     const state = this._case(workId);
     const prev = state.claims || 0;
-    state.claims = prev + 1;
-    // Первая попытка — empty_claim. Каждая следующая БЕЗ новых шагов —
-    // repeated_claim со своим весом: иначе «ещё раз готово» ничего не стоит.
-    let debt;
-    if (prev === 0) {
-      debt = this.record({
-        workId, kind: 'empty_claim',
-        message: `попытка объявить готово при ${status.debts.length} незакрытых долг(ах)`,
-      });
-    } else {
-      debt = this.record({
-        workId, kind: 'repeated_claim',
-        message: `попытка №${prev + 1} при ${status.debts.length} незакрытых долг(ах)`,
-      });
-      // Запись могла не создаться (долг уже висит) — тогда создаём новую
-      // вручную, но с меньшим весом и явной пометкой «повтор».
-      if (debt && debt.repeated) {
-        debt = {
-          kind: 'repeated_claim',
-          title: VIOLATIONS.repeated_claim.title,
-          weight: Math.max(5, Math.round(VIOLATIONS.repeated_claim.weight / (prev + 1))),
-          attempts: debt.attempts,
-        };
-      }
+    const last = this.lastClaim.get(workId);
+
+    // «Готово» без единого нового шага — то же самое нарушение, а не новое.
+    // Раньше пять нажатий подряд давали 125 очков и три записи об одном и том
+    // же: это не мотивация, а счётчик нажатий. Отвечаем отказом с той же
+    // причиной, счёт не трогаем.
+    if (prev > 0 && last && last.stepCount === stepCount) {
+      return {
+        accepted: false,
+        attempt: prev + 1,
+        unchanged: true,
+        debt: { kind: 'repeated_claim', weight: 0, title: VIOLATIONS.repeated_claim.title },
+        level: status.level,
+        firstStep: status.firstStep,
+        answer: 'НЕ ПРИНЯТО: с прошлой попытки не сделано ни одного шага, поэтому и ответ тот же. Начни с firstStep — счёт сдвинется только от работы.',
+      };
     }
+
+    // Новые шаги были — считаем это новой попыткой. Первая попытка —
+    // empty_claim, каждая следующая — repeated_claim с падающим весом.
+    state.claims = prev + 1;
+    this.lastClaim.set(workId, { stepCount, at: this.seq });
+    const kind = prev === 0 ? 'empty_claim' : 'repeated_claim';
+    const debt = this.record({
+      workId, kind,
+      message: `попытка №${prev + 1} при ${status.debts.length} незакрытых долг(ах)`,
+    });
+    // repeated в ответе — это «долг уже висел ДО этой попытки». Запись того же
+    // пустого финала в аудите — ещё не повтор, и говорить иначе нельзя.
+    const debtView = debt
+      ? { kind: debt.kind, weight: debt.weight, title: debt.title, repeated: Boolean(debt.repeated && prev > 0) }
+      : null;
     return {
       accepted: false,
       attempt: prev + 1,
-      debt: debt ? { kind: debt.kind, weight: debt.weight, title: debt.title } : null,
+      debt: debtView,
       level: this.status({ workId }).level,
       firstStep: this.status({ workId }).firstStep,
       answer: prev === 0
         ? 'НЕ ПРИНЯТО: сначала закрой долги делом.'
-        : 'НЕ ПРИНЯТО повторно: слова не заменяют шаги. Начни с firstStep.',
+        : (debtView && debtView.repeated
+          ? 'НЕ ПРИНЯТО: этот долг уже записан, счёт за него больше не растёт — но и «готово» не станет, пока он висит.'
+          : 'НЕ ПРИНЯТО повторно: слова не заменяют шаги. Начни с firstStep.'),
     };
   }
 
@@ -17196,19 +17375,26 @@ class ConductBook {
 
   /** Проверка перед вызовом: не заблокирован ли инструмент. */
   gate({ workId, tool } = {}) {
+    const status = this.status({ workId });
     const state = this._case(workId);
-    const open = state.debts.filter((d) => !d.resolved && !state.waived.has(d.kind));
-    const score = open.reduce((s, d) => s + d.weight, 0);
-    const level = [...LEVELS].reverse().find((l) => score >= l.from) || LEVELS[0];
+    const open = openDebts(state);
+    const score = status.score;
+    const level = LEVELS.find((l) => l.id === status.level) || LEVELS[0];
     if (ALWAYS_ALLOWED.has(tool)) return { allowed: true, level: level.id };
     if (!level.blocked.includes(tool)) return { allowed: true, level: level.id };
     const worst = [...open].sort((a, b) => b.weight - a.weight)[0];
+    // Если запрет пришёл от другой работы — говорим, от какой: иначе
+    // «нельзя» без адреса выглядит как поломка движка.
+    const origin = status.levelFrom && status.levelFrom !== state.workId
+      ? ` Долги висят в работе ${status.levelFrom} — сначала доведи её.`
+      : '';
     return {
       allowed: false,
       level: level.id,
       title: level.title,
       tool,
-      reason: worst ? worst.means : level.note,
+      originWorkId: status.levelFrom || null,
+      reason: (worst ? worst.means : level.note) + origin,
       fix: worst ? worst.fix : level.note,
       // Легальный выход из карантина: не «подожди», а конкретное действие.
       unlock: 'build.inspect по текущей модели, затем починка дефектов, затем build.snapshot',
@@ -17216,11 +17402,35 @@ class ConductBook {
   }
 
   /** Снять долг без починки — только по явному решению пользователя. */
+  /**
+   * Снять запрет без починки — только по решению пользователя. Причина
+   * обязательна: без неё это не решение, а лазейка, и `conduct.waive` без
+   * reason был ровно таким обходом протокола одной строкой.
+   */
   waive({ workId, kind, reason = '' } = {}) {
+    const why = String(reason || '').trim();
+    if (why.length < 3) {
+      return { waived: [], reason: '', error: 'нужна причина', status: this.status({ workId }) };
+    }
     const state = this._case(workId);
-    const kinds = kind ? [kind] : [...new Set(state.debts.map((d) => d.kind))];
+    // Снимаем один вид долга, если назван, иначе все — но только у ЭТОЙ
+    // работы. Раньше waived добавлялся без учёта state, и «снятие» для одной
+    // работы снимало запрет и у всех остальных: одна строка обходила протокол
+    // для всей сессии.
+    const kinds = kind ? [kind] : [...new Set(openDebts(state).map((d) => d.kind))];
     for (const k of kinds) state.waived.add(k);
-    return { waived: kinds, reason: String(reason || ''), status: this.status({ workId }) };
+    // И отмечаем сами долги снятыми: иначе status() продолжал считать их
+    // вес и показывал карантин сразу после «запретов нет».
+    for (const d of state.debts) {
+      if (!d.resolved && kinds.includes(d.kind)) {
+        d.resolved = true;
+        d.proof = `снято пользователем: ${why}`;
+        d.waived = true;
+        d.resolvedAt = this.seq++;
+        state.score = Math.max(0, state.score - d.weight);
+      }
+    }
+    return { waived: kinds, reason: why, status: this.status({ workId }) };
   }
 
   /**
@@ -17236,7 +17446,7 @@ class ConductBook {
 
     // 1. Ошибка, которую не разобрали: пока висит, повторный успешный вызов
     //    того же инструмента её снимет (см. view step 6 в work-ledger).
-    if (!ok && tool !== 'conduct.status') {
+    if (!ok && !PURE_TOOLS.has(tool)) {
       const debt = this.record({
         workId, kind: 'ignored_error',
         message: `${tool} вернул ошибку`,
@@ -17285,15 +17495,31 @@ class ConductBook {
         const closed = this.resolve({ workId, kind: 'one_shot', proof: `шагов ${session.steps.length} из ${budget.minSteps}` });
         if (closed) found.push({ resolved: true, ...closed.resolved[0] });
       }
+      // 4b. Измерение сняло «сборка без проверки». Своё снятие нужно здесь же:
+      //     иначе долг висел до самого финала, честная доводка получала
+      //     empty_claim и финал блокировался — то есть мотивация работала
+      //     против того, кто всё исправил.
+      if (['build.inspect', 'build.probe', 'build.describe'].includes(tool)) {
+        const closed = this.resolve({ workId, kind: 'no_verification', proof: `${tool} выполнен` });
+        if (closed) found.push({ resolved: true, ...closed.resolved[0] });
+      }
+      // 4c. Свежая сборка после снятия «один вызов вместо работы» — блока не
+      //     будет, но напоминание остаётся в статусе. Здесь только учёт.
     }
 
     // 5. Ошибка разобрана: повторный успешный вызов того же инструмента.
-    if (ok && tool !== 'conduct.status') {
+    if (ok && !PURE_TOOLS.has(tool)) {
       const debt = state.debts.find((d) => d.kind === 'ignored_error' && !d.resolved && d.evidence && d.evidence.tool === tool);
       if (debt) {
-        const closed = this.resolve({ workId, kind: 'ignored_error', proof: `${tool} прошёл после правки` });
-        // Снимаем только конкретный инструмент, остальные ошибки остаются.
-        if (closed) found.push({ resolved: true, ...closed.resolved[0] });
+        // Снимаем именно ЭТОТ долг: у каждой ошибки свой инструмент, поэтому
+        // ищем по id. Раньше resolve снимал первый попавшийся ignored_error —
+        // успех в одном инструменте прощал неразобранную ошибку в другом.
+        debt.resolved = true;
+        debt.proof = `${tool} прошёл после правки`;
+        debt.resolvedAt = this.seq++;
+        state.score = Math.max(0, state.score - debt.weight);
+        state.serveds++;
+        found.push({ resolved: true, ...debt });
       }
     }
     return found;
@@ -17306,6 +17532,7 @@ function levelFor(score) {
 }
     exports["VIOLATIONS"] = VIOLATIONS;
     exports["LEVELS"] = LEVELS;
+    exports["MANUAL_BLOCKED_KINDS"] = MANUAL_BLOCKED_KINDS;
     exports["ConductBook"] = ConductBook;
     exports["levelFor"] = levelFor;
   });
@@ -17323,7 +17550,7 @@ function levelFor(score) {
     var { synthesizeTextureData } = __import("src/assets/textures.js");
     var { buildPrimitiveGeometry, buildIndexedGeometry, buildExtrudeGeometry, buildLatheGeometry, buildVoxelsGreedyGeometry, buildAutoGeometry, combineGeometries, validateMeshBuffers, meshDefects, signedVolume, buildSdfGeometry } = __import("src/assets/mesh-builder.js");
     var { inspectMeshInput, parseModelText } = __import("src/assets/mesh-import.js");
-    var { catmullClark, bevelAllEdges, mirrorAxis, loopCut, insetFace, deleteFaces, moveVertexSet, selectVertices, weldByPosition } = __import("src/assets/mesh-topology.js");
+    var { catmullClark, bevelAllEdges, mirrorAxis, loopCut, insetFace, deleteFaces, moveVertexSet, selectVertices, weldByPosition, fillHoles } = __import("src/assets/mesh-topology.js");
     var { booleanMeshes } = __import("src/assets/mesh-csg.js");
     var { arrayInstances, deformMesh, simplifyMesh } = __import("src/assets/mesh-ops.js");
     var { encodePng, probeMesh, renderMeshViews, toBase64 } = __import("src/assets/mesh-inspect.js");
@@ -17332,7 +17559,7 @@ function levelFor(score) {
     var { describeShape, paintTexture, planarUnwrap } = __import("src/assets/mesh-surface.js");
     var { lintRecipe, repairRecipe } = __import("src/assets/recipe-lint.js");
     var { WorkLedger, answerHelp, auditSession, guessTaskType, shouldResearch } = __import("src/tools/work-ledger.js");
-    var { ConductBook, LEVELS, VIOLATIONS, levelFor } = __import("src/tools/conduct-ledger.js");
+    var { ConductBook, LEVELS, VIOLATIONS, levelFor, MANUAL_BLOCKED_KINDS } = __import("src/tools/conduct-ledger.js");
     var { Software3DRenderer } = __import("src/render/software-3d.js");
     var { packRGBA } = __import("src/assets/raster.js");
     var { encodeWire2Frame, decodeWire2Frame, fastCdcSplit, diffFastCdcChunks } = __import("src/compress/wire2.js");
@@ -17544,6 +17771,10 @@ function createRatCoreEngine(config = {}) {
       if (ctx.workId) {
         const gate = conductBook.gate({ workId: ctx.workId, tool: toolName });
         if (!gate.allowed) {
+          // Отказ протокола — не шаг работы и не ошибка инструмента. Раньше он
+          // попадал в журнал, «съедал» бюджет шагов и вдобавок записывался как
+          // ignored_error: сеть получала наказание за то, что движок её сам же
+          // остановил.
           return {
             ok: false,
             data: null,
@@ -17555,7 +17786,9 @@ function createRatCoreEngine(config = {}) {
                 level: gate.level,
                 blockedTool: toolName,
                 unlock: gate.unlock,
+                // Что именно разрешено сейчас — чтобы не перебирать на ощупь.
                 conduct: conductBook.status({ workId: ctx.workId }),
+                can: (typeof canDo === 'function' ? canDo(ctx.workId) : null),
               },
             },
             tick: clock.tick,
@@ -17622,19 +17855,26 @@ function createRatCoreEngine(config = {}) {
         }
         const message = err && err.message ? err.message : String(err);
         const autoFixHint = (err && (err.autoFixHint || err.hint)) || 'Проверь аргументы через tools.help() или tools.discover().';
+        // Сначала протокол: он решает, считается ли эта ошибка нарушением.
+        // Ошибка «чистого» инструмента (кривой хэндл в inspect, неверный
+        // аргумент probe) нарушением не является — и журнал не должен потом
+        // говорить «последняя ошибка не обработана» про то, чего протокол не
+        // заметил. Один источник правды: решение протокола.
+        let events = [];
         if (ctx.workId) {
-          workLedger.log({ id: ctx.workId, tool: toolName, ok: false, errorCode: code, note: message });
-        }
-        let extra = (err && err.extra) || null;
-        if (ctx.workId) {
-          // Ошибка — тоже нарушение, пока её не разберут делом.
-          const events = conductBook.inspectCall({
+          events = conductBook.inspectCall({
             workId: ctx.workId, tool: toolName, ok: false,
             result: null, session: workLedger.get(ctx.workId),
+          }) || [];
+          const counted = events.some((e) => e && !e.resolved);
+          workLedger.log({
+            id: ctx.workId, tool: toolName, ok: false, errorCode: code, note: message,
+            trackFailure: counted,
           });
-          if (events && events.length) {
-            extra = { ...(extra || {}), conduct: conductBook.status({ workId: ctx.workId }), violations: events.map(violationView) };
-          }
+        }
+        let extra = (err && err.extra) || null;
+        if (events.length) {
+          extra = { ...(extra || {}), conduct: conductBook.status({ workId: ctx.workId }), violations: events.map(violationView) };
         }
         return {
           ok: false,
@@ -17648,6 +17888,20 @@ function createRatCoreEngine(config = {}) {
     };
   }
 
+  /* Что сейчас разрешено и что нет — коротким списком для RC-313.
+     Запрет без карты разрешённого заставляет перебирать на ощупь. */
+  function canDo(workId) {
+    const status = conductBook.status({ workId });
+    const level = LEVELS.find((l) => l.id === status.level) || LEVELS[0];
+    const blockedTools = level.blocked.filter((t) => t !== 'finish-as-done');
+    return {
+      allowed: ['build.inspect', 'build.probe', 'build.snapshot', 'build.describe', 'build.fillHoles', 'build.weld', 'build.bevel', 'build.boolean', 'build.repair', 'build.deleteFaces', 'build.simplify', 'build.moveVertices', 'build.select', 'build.deform', 'build.photo', 'build.imageInspect', 'work.finish', 'work.audit', 'work.help'],
+      allowedLists: 'починка, измерения, снимки, фото, справка и сама ветка conduct.*',
+      blocked: blockedTools,
+      rule: 'Запрет снимается делом, а не словами: статус conduct.status({ id }) показывает, какие долги висят и какой шаг первый.',
+    };
+  }
+
   /* Перевести незакрытые пункты вердикта в нарушения протокола.
 
      Почему по тексту, а не по коду: вердикт пишет человеку, и формулировки
@@ -17656,15 +17910,26 @@ function createRatCoreEngine(config = {}) {
   function fileViolationsFromAudit(session, claimedDone) {
     const report = auditSession(session);
     const workId = session.id;
-    const add = (kind, message, evidence = null) => conductBook.record({ workId, kind, message, evidence });
+    const known = new Set(conductBook.status({ workId }).debts.map((d) => d.kind));
+    const add = (kind, message, evidence = null) => {
+      // Протокол уже записал этот долг по ходу работы (например, дыры нашлись
+      // авто-проверкой build.*). Второй такой же долг — это двойной штраф за
+      // одну ошибку, и он же ломает «повторность».
+      if (known.has(kind)) return null;
+      known.add(kind);
+      return conductBook.record({ workId, kind, message, evidence });
+    };
     // Повторность: если такое нарушение уже было в этой работе — вес растёт.
     const repeatOf = (kind) => session.steps.filter((s) => s.violationKind === kind).length;
     for (const p of report.problems) {
-      const kind = /проверк/i.test(p) ? 'no_verification'
-        : /открытых рёбер|неманифолд/i.test(p) ? 'mesh_with_holes'
-          : /снимк/i.test(p) ? 'blind_build'
-            : /шагов/i.test(p) ? 'one_shot'
-              : /фото|картинк/i.test(p) ? 'missing_photo'
+      // Порядок важен: сначала узкие признаки. Раньше /проверк/ стоял первым,
+      // и текст «последняя проверка показывает 4 открытых рёбер» попадал в
+      // no_verification вместо mesh_with_holes — движок ругал не за то.
+      const kind = /открытых рёбер|неманифолд/i.test(p) ? 'mesh_with_holes'
+        : /снимк/i.test(p) ? 'blind_build'
+          : /фото|картинк/i.test(p) ? 'missing_photo'
+            : /шагов всего|один вызов, а не работа/i.test(p) ? 'one_shot'
+              : /проверок результата/i.test(p) ? 'no_verification'
                 : /справк/i.test(p) ? 'invented_shape'
                   : /не обработана/i.test(p) ? 'ignored_error'
                     : null;
@@ -17675,6 +17940,9 @@ function createRatCoreEngine(config = {}) {
         if (repeat > 0) debt.weight += Math.round(VIOLATIONS[kind].weight * 0.5 * Math.min(2, repeat));
       }
     }
+    // empty_claim заводим только если его ещё нет: повторные попытки «готово»
+    // разбирает claim() своим repeated_claim с падающим весом. Иначе за одну
+    // и ту же попытку начислялось 45 + 45 и счёт улетал в космос.
     if (claimedDone && !report.done) add('empty_claim', report.verdict);
     return report;
   }
@@ -17729,7 +17997,7 @@ function createRatCoreEngine(config = {}) {
     if (!handle) return null;
     let entry;
     try {
-      entry = vault.readSealedMesh(handle, 'build.selfCheck');
+      entry = vault.readSealedMesh(handle, 'build.inspect');
     } catch {
       return null;
     }
@@ -18230,6 +18498,99 @@ function createRatCoreEngine(config = {}) {
         return { positions: out.positions, indices: out.indices, report: { removed: out.removed } };
       })),
 
+      // Сварить вершины по координатам: у внешних моделей (OBJ/STL без
+      // индексов) каждая грань приходит со своими вершинами, и оболочка
+      // «рвётся» на каждом стыке. Протокол раньше советовал build.weld —
+      // а такого инструмента не было. Теперь есть.
+      // Сварить вершины по координатам: у внешних моделей (OBJ/STL без
+      // индексов) каждая грань приходит со своими вершинами, и оболочка
+      // «рвётся» на каждом стыке. Протокол раньше советовал build.weld —
+      // а такого инструмента не было.
+      //
+      // Важно: НЕ через editMesh. editMesh сваривает вершины сам, до вызова
+      // операции, поэтому «сварка» внутри него всегда сообщала welded: 0 —
+      // инструмент был пустышкой и врал отчётом. Здесь сварка честная: берём
+      // сырые буферы модели и меряем, сколько вершин реально совпало.
+      // Сварить вершины по координатам: у внешних моделей (OBJ/STL) каждая
+      // грань часто приходит со своими вершинами, и оболочка «рвётся» на
+      // стыках. Протокол раньше советовал build.weld — а такого инструмента
+      // не было.
+      //
+      // НЕ через editMesh: editMesh сваривает вершины сам, до вызова операции,
+      // поэтому «сварка» внутри него всегда сообщала welded: 0 — инструмент был
+      // пустышкой и врал отчётом. Здесь сварка честная, и отчёт говорит числом,
+      // что стало с моделью.
+      weld: wrapTool('build.weld', (args, ctx) => {
+        assertMeshHandle(args.mesh, 'build.weld');
+        const entry = vault.readSealedMesh(args.mesh, 'build.weld');
+        const eps = args.epsilon ?? 1e-5;
+        const rawVerts = entry.buffers.positions.length / 3;
+        const tris = [];
+        for (let i = 0; i < entry.buffers.indices.length; i += 3) {
+          tris.push([entry.buffers.indices[i], entry.buffers.indices[i + 1], entry.buffers.indices[i + 2]]);
+        }
+        const defectsBefore = meshDefects(entry.buffers);
+        const out = weldByPosition(Array.from(entry.buffers.positions), tris, eps);
+        const geom = buildIndexedGeometry({
+          positions: out.positions,
+          indices: out.indices,
+          color: args.color || '#8fb8d8',
+          orient: true,
+          uvMode: 'projected',
+          stitch: false,
+        });
+        const minted = mintValidatedMesh(geom, {
+          tool: 'build.weld',
+          recipe: { op: 'build.weld', args: { source: entry.id, epsilon: eps } },
+          agentId: ctx.agentId, traceId: ctx.traceId,
+        }, { dryRun: ctx.dryRun });
+        const afterEntry = vault.readSealedMesh(minted, 'build.weld');
+        const defectsAfter = meshDefects(afterEntry.buffers);
+        const unique = out.positions.length / 3;
+        const merged = Math.max(0, rawVerts - unique);
+        return {
+          mesh: minted,
+          report: {
+            // raw — сколько номеров вершин пришло, unique — сколько разных
+            // точек на самом деле. Разница и есть дубли, которые слились.
+            raw: rawVerts,
+            unique,
+            merged,
+            openBefore: defectsBefore.open,
+            openAfter: defectsAfter.open,
+            note: defectsAfter.open < defectsBefore.open
+              ? `сварка закрыла ${defectsBefore.open - defectsAfter.open} открытых рёбер: щели на швах стали общими вершинами`
+              : (merged > 0
+                ? `слито ${merged} дублей вершин; открытых рёбер было ${defectsBefore.open}, стало ${defectsAfter.open}`
+                : 'сваривать нечего: у модели уже нет совпадающих вершин'),
+          },
+        };
+      }),
+
+      // Закрыть дыры: затянуть граничные петли. Это тот самый «путь наружу»
+      // для долга mesh_with_holes — без него требование «закрой дыры» было
+      // выполнить нечем.
+      fillHoles: wrapTool('build.fillHoles', (args, ctx) => editMesh(args, 'build.fillHoles', ctx, (m) => {
+        const out = fillHoles(m.positions, m.indices, { maxLoop: args.maxLoop ?? 64 });
+        return {
+          positions: out.positions,
+          indices: out.indices,
+          report: {
+            loops: out.loops,
+            added: out.added,
+            flat: out.flat,
+            openBefore: out.openBefore,
+            // Прямо говорим, когда затяжка невозможна: плоскому листу нужна
+            // толщина, иначе «закрой дыры» превращается в бесконечный цикл.
+            note: out.added
+              ? `затянуто петель: ${out.loops}, добавлено граней: ${out.added}`
+              : (out.flat
+                ? 'петля лежит на самой модели: это плоский лист, а не дыра. Дай толщину — build.extrude или build.boolean, — иначе оболочки не будет'
+                : 'граничных петель не найдено: закрывать нечего'),
+          },
+        };
+      })),
+
       // Двинуть группу вершин: «потянуть угол», «выпрямить низ».
       moveVertices: wrapTool('build.moveVertices', (args, ctx) => editMesh(args, 'build.moveVertices', ctx, (m) => {
         const out = moveVertexSet(m.positions, m.indices, { select: args.select || null, delta: args.delta || [0, 0, 0] });
@@ -18693,7 +19054,15 @@ function createRatCoreEngine(config = {}) {
       // Проверить И починить: возвращает рецепт, который можно сразу кормить
       // в build.fromRecipe, и список правок.
       repair: wrapTool('build.repair', (args) => {
+        // Явная развилка: этот инструмент чинит РЕЦЕПТЫ, а не геометрию.
+        // Раньше протокол отправлял сюда за дырами, а сеть получала
+        // «RC-301: рецепт должен быть массивом ops» и не понимала, что делать.
         const recipe = args.recipe ?? args.ops ?? args;
+        const meshLike = args.mesh || (args.recipe && args.recipe.mesh) || (recipe && recipe.mesh);
+        if (meshLike) {
+          throw new RatCoreError('RC-301', 'build.repair чинит рецепты, а не готовую геометрию',
+            'Дыры в готовом меше закрывает build.fillHoles({ mesh }). Прочие правки формы — build.bevel / build.weld / build.boolean. build.repair нужен только для исправления рецепта (списка ops).');
+        }
         const result = repairRecipe(recipe);
         const remaining = result.issues.filter((it) => it.severity === 'error');
         return {
@@ -18922,7 +19291,6 @@ function createRatCoreEngine(config = {}) {
           throw new RatCoreError('RC-309', 'work.finish: неизвестная работа',
             'Передай id из work.start. Журнал живёт в памяти движка, id из другой сессии не подойдёт.');
         }
-        const conduct = conductBook.status({ workId });
         // Главное: слово «готово» проверяется протоколом. Пока висят долги,
         // финал не засчитывается — и каждая новая попытка без работы
         // добавляет нарушение, а не просто «второй отказ».
@@ -18932,11 +19300,21 @@ function createRatCoreEngine(config = {}) {
         // получается абсурд: сеть исправилась, а «готово» всё равно
         // заблокировано старым долгом.
         if (report.done) conductBook.creditProgress({ workId });
-        const claim = conductBook.claim({ workId, claimed: args.claimedDone !== false });
+        // Статус читаем ПОСЛЕ снятия долгов: иначе в ответе «принято» с
+        // устаревшим счётом, и сеть видит запрет, которого уже нет.
+        const conduct = conductBook.status({ workId });
+        const claim = conductBook.claim({
+          workId,
+          claimed: args.claimedDone !== false,
+          // Сколько шагов сделано к моменту попытки: если с прошлого раза ни
+          // одного, это то же самое нарушение, а не новое.
+          stepCount: session ? session.steps.length : 0,
+        });
         if (claim && !claim.accepted) {
           return {
             ...report,
             conduct: conductBook.status({ workId }),
+            unchanged: Boolean(claim.unchanged),
             accepted: false,
             attempt: claim.attempt,
             violation: claim.debt,
@@ -18983,9 +19361,12 @@ function createRatCoreEngine(config = {}) {
     // новую форму вместо починки старой. Выход всегда один и он конкретный.
     conduct: {
       status: wrapTool('conduct.status', (args) => {
-        const status = conductBook.status({ workId: args.id ?? args.workId });
+        const workId = args.id ?? args.workId;
+        const status = conductBook.status({ workId });
         return {
           ...status,
+          can: canDo(workId),
+          honest: 'Долги за неделание закрываются делом, за качество — только настоящей починкой. Снять запрет без работы может только пользователь: conduct.waive({ id, kind, reason }).',
           levels: LEVELS.map((l) => ({ id: l.id, title: l.title, from: l.from, to: Number.isFinite(l.to) ? l.to : '∞', blocked: l.blocked.length })),
           // Все виды нарушений с весами: сеть должна знать правила заранее,
           // а не узнавать о них по факту наказания.
@@ -19011,11 +19392,18 @@ function createRatCoreEngine(config = {}) {
       // отписка — work.finish сверяет обещанное с журналом.
       promise: wrapTool('conduct.promise', (args) => {
         const workId = args.id ?? args.workId;
-        const entry = conductBook.promise({
-          workId,
-          steps: args.steps,
-          reason: args.reason || '',
-        });
+        // Сначала проверка, потом запись: раньше пустое обещание успевало
+        // попасть в журнал и «выполнялось» само собой.
+        const asked = (Array.isArray(args.steps) ? args.steps : []).map((x) => String(x).trim()).filter(Boolean);
+        if (!asked.length) {
+          throw new RatCoreError('RC-309', 'conduct.promise: не указано, что обещаешь',
+            'Передай steps: ["build.inspect", "починить дыры", "build.snapshot"] — конкретные шаги, а не «постараюсь».');
+        }
+        if (!workLedger.get(workId)) {
+          throw new RatCoreError('RC-309', 'conduct.promise: неизвестная работа',
+            'Сначала work.start({ goal }) — он вернёт id, его и передавай. Обещание без работы проверить не по чему.');
+        }
+        const entry = conductBook.promise({ workId, steps: asked, reason: args.reason || '' });
         // Дублируем в журнал работы: вердикт work.finish сверяет обещание с
         // реальными шагами, иначе «постараюсь» ничем не отличается от плана.
         const session = workLedger.get(workId);
@@ -19023,25 +19411,33 @@ function createRatCoreEngine(config = {}) {
           if (!Array.isArray(session.promises)) session.promises = [];
           session.promises.push({ steps: entry.steps, done: entry.done });
         }
-        if (!entry) {
-          throw new RatCoreError('RC-309', 'conduct.promise: не указано, что обещаешь',
-            'Передай steps: ["build.inspect", "починить дыры", "build.snapshot"] — конкретные шаги, а не «постараюсь».');
-        }
         return {
           ...entry,
           note: 'Обещание проверяется по журналу шагов при work.finish. Невыполненное — отдельное нарушение.',
         };
       }),
 
-      // Снять долг после починки (обычно это делается автоматически).
+      // Снять долг после починки. Только по одному и только с доказательством:
+      // иначе это кнопка «простить себя», а протокол существует ровно против неё.
       resolve: wrapTool('conduct.resolve', (args) => {
-        const result = conductBook.resolve({
-          workId: args.id ?? args.workId,
-          kind: args.kind || null,
-          proof: args.proof || '',
-        });
+        const workId = args.id ?? args.workId;
+        const kind = args.kind || null;
+        const proof = String(args.proof || '').trim();
+        if (!kind) {
+          throw new RatCoreError('RC-103', 'conduct.resolve: не указано, какой долг закрывается',
+            'Назови kind из conduct.debts({ id }) — и по одному. Снять всё разом нельзя: это и есть обход протокола.');
+        }
+        if (MANUAL_BLOCKED_KINDS.has(kind)) {
+          throw new RatCoreError('RC-313', `conduct.resolve: долг ${kind} сам себя не прощает`,
+            `Этот долг снимается только делом: ${VIOLATIONS[kind].fix} Решение пользователя оформляется отдельно — conduct.waive({ id, kind, reason }).`);
+        }
+        if (proof.length < 3) {
+          throw new RatCoreError('RC-103', 'conduct.resolve: нет доказательства',
+            'Передай proof: что именно сделано — «build.fillHoles: 0 открытых рёбер», «build.snapshot выполнен».');
+        }
+        const result = conductBook.resolve({ workId, kind, proof });
         if (!result) {
-          throw new RatCoreError('RC-103', 'conduct.resolve: нечего закрывать',
+          throw new RatCoreError('RC-103', 'conduct.resolve: такого долга нет',
             'Список долгов: conduct.debts({ id }). Долг закрывается делом: чистая проверка, снимок, повторный успешный вызов.');
         }
         return {
@@ -19051,11 +19447,23 @@ function createRatCoreEngine(config = {}) {
       }),
 
       // Снять запрет без починки — только по решению пользователя.
-      waive: wrapTool('conduct.waive', (args) => conductBook.waive({
-        workId: args.id ?? args.workId,
-        kind: args.kind || null,
-        reason: args.reason || '',
-      })),
+      // Снять запрет без починки может только решение пользователя, и оно
+      // записывается с причиной. Без причины это не решение.
+      waive: wrapTool('conduct.waive', (args) => {
+        const result = conductBook.waive({
+          workId: args.id ?? args.workId,
+          kind: args.kind || null,
+          reason: args.reason || '',
+        });
+        if (result.error) {
+          throw new RatCoreError('RC-103', 'conduct.waive: нужна причина',
+            'Это исключение для пользователя, а не для сети: укажи reason: «пользователь попросил оставить как есть». Без причины запрет не снимается.');
+        }
+        return {
+          ...result,
+          note: 'Снятие записано с причиной и действует только для этой работы. Оно не отменяет долг у других работ.',
+        };
+      }),
 
       // Объяснение: почему запрещено и что делать. Тот же текст, что в RC-313.
       appeal: wrapTool('conduct.appeal', (args) => {
@@ -20411,7 +20819,7 @@ class WorkLedger {
     return { id, taskType: type, budget: session.budget, plan: suggestPlan(type) };
   }
 
-  log({ id, tool, args = null, ok = true, errorCode = null, note = '', result = null } = {}) {
+  log({ id, tool, args = null, ok = true, errorCode = null, note = '', result = null, trackFailure = true } = {}) {
     const session = this.sessions.get(id);
     if (!session) return null;
     const step = {
@@ -20436,7 +20844,7 @@ class WorkLedger {
     if (ok && resolveFailureFor(session, step.tool)) {
       session.resolved = (session.resolved || 0) + 1;
     }
-    if (!ok) {
+    if (!ok && trackFailure) {
       if (!Array.isArray(session.failures)) session.failures = [];
       session.failures.push({ tool: step.tool, errorCode: step.errorCode, n: step.n });
     }
@@ -20507,7 +20915,7 @@ function guessTaskType(goal) {
 function suggestPlan(taskType) {
   const common = [
     '1. Понять задачу: если нужно «как на фото» — прочитай картинки (build.imageInspect) и назови ракурсы.',
-    '2. Если не знаешь, как выглядит предмет — найди справку (research.find), не выдумывай форму.',
+    '2. Если не знаешь, как выглядит предмет — найди справку (tools.research.find), не выдумывай форму.',
     '3. Собери черновик инструментами build.*, начни с крупной формы.',
     '4. Посмотри на результат: build.snapshot + build.probe (числа) + build.inspect (дефекты).',
     '5. Поправь то, что не так: build.bevel / boolean / deform / simplify — точечно, не переписывай всё.',
@@ -20555,7 +20963,7 @@ function auditSession(session) {
   const meshSteps = steps.filter((s) => MESH_TOOLS.test(s.tool) && s.ok && !SILENT_TOOLS.has(s.tool));
   const checks = steps.filter((s) => (s.tool === 'build.inspect' || s.tool === 'build.probe' || s.tool === 'build.describe') && s.ok);
   const visuals = steps.filter((s) => s.tool === 'build.snapshot' && s.ok);
-  const fixes = steps.filter((s) => ['build.repair', 'build.boolean', 'build.bevel', 'build.simplify', 'build.weld', 'build.deform', 'build.deleteFaces', 'build.mirror', 'build.loopCut', 'build.inset', 'build.subdivide'].includes(s.tool) && s.ok);
+  const fixes = steps.filter((s) => ['build.repair', 'build.boolean', 'build.bevel', 'build.simplify', 'build.weld', 'build.fillHoles', 'build.deform', 'build.deleteFaces', 'build.mirror', 'build.loopCut', 'build.inset', 'build.subdivide'].includes(s.tool) && s.ok);
   const failures = Array.isArray(session.failures) ? session.failures : steps.filter((s) => !s.ok);
 
   if (meshSteps.length === 0) problems.push('нет ни одной успешной сборки: говорить «готово» не о чем');
@@ -20647,7 +21055,7 @@ function auditSession(session) {
 function nextActions(problems, session) {
   const actions = [];
   if (problems.some((p) => p.includes('build.inspect') || p.includes('открытых'))) {
-    actions.push('вызови build.inspect({ mesh }) и закрой дыры: build.repair, build.boolean, build.weld');
+    actions.push('вызови build.inspect({ mesh }) и закрой дыры: build.fillHoles (затянуть петли) или build.weld (щели по швам)');
   }
   if (problems.some((p) => p.includes('снимка'))) actions.push('сделай build.snapshot({ mesh, views: ["front","iso","top"] }) и посмотри глазами');
   if (problems.some((p) => p.includes('фото'))) actions.push('разбери картинки: build.imageInspect, затем build.photo({ images: [...] })');
@@ -20702,7 +21110,7 @@ function answerHelp(topic) {
     return {
       found: false,
       topic: String(topic || ''),
-      hint: 'В подсказках движка такого нет. Если предмет реальный и ты не знаешь, как он выглядит — найди справку (research.find) или попроси фото; выдумывать форму нельзя.',
+      hint: 'В подсказках движка такого нет. Если предмет реальный и ты не знаешь, как он выглядит — найди справку (tools.research.find) или попроси фото; выдумывать форму нельзя.',
       known: HELP_TOPICS.map((h) => h.keys[0]),
     };
   }

@@ -69,7 +69,7 @@ export class WorkLedger {
     return { id, taskType: type, budget: session.budget, plan: suggestPlan(type) };
   }
 
-  log({ id, tool, args = null, ok = true, errorCode = null, note = '', result = null } = {}) {
+  log({ id, tool, args = null, ok = true, errorCode = null, note = '', result = null, trackFailure = true } = {}) {
     const session = this.sessions.get(id);
     if (!session) return null;
     const step = {
@@ -94,7 +94,7 @@ export class WorkLedger {
     if (ok && resolveFailureFor(session, step.tool)) {
       session.resolved = (session.resolved || 0) + 1;
     }
-    if (!ok) {
+    if (!ok && trackFailure) {
       if (!Array.isArray(session.failures)) session.failures = [];
       session.failures.push({ tool: step.tool, errorCode: step.errorCode, n: step.n });
     }
@@ -165,7 +165,7 @@ export function guessTaskType(goal) {
 function suggestPlan(taskType) {
   const common = [
     '1. Понять задачу: если нужно «как на фото» — прочитай картинки (build.imageInspect) и назови ракурсы.',
-    '2. Если не знаешь, как выглядит предмет — найди справку (research.find), не выдумывай форму.',
+    '2. Если не знаешь, как выглядит предмет — найди справку (tools.research.find), не выдумывай форму.',
     '3. Собери черновик инструментами build.*, начни с крупной формы.',
     '4. Посмотри на результат: build.snapshot + build.probe (числа) + build.inspect (дефекты).',
     '5. Поправь то, что не так: build.bevel / boolean / deform / simplify — точечно, не переписывай всё.',
@@ -213,7 +213,7 @@ export function auditSession(session) {
   const meshSteps = steps.filter((s) => MESH_TOOLS.test(s.tool) && s.ok && !SILENT_TOOLS.has(s.tool));
   const checks = steps.filter((s) => (s.tool === 'build.inspect' || s.tool === 'build.probe' || s.tool === 'build.describe') && s.ok);
   const visuals = steps.filter((s) => s.tool === 'build.snapshot' && s.ok);
-  const fixes = steps.filter((s) => ['build.repair', 'build.boolean', 'build.bevel', 'build.simplify', 'build.weld', 'build.deform', 'build.deleteFaces', 'build.mirror', 'build.loopCut', 'build.inset', 'build.subdivide'].includes(s.tool) && s.ok);
+  const fixes = steps.filter((s) => ['build.repair', 'build.boolean', 'build.bevel', 'build.simplify', 'build.weld', 'build.fillHoles', 'build.deform', 'build.deleteFaces', 'build.mirror', 'build.loopCut', 'build.inset', 'build.subdivide'].includes(s.tool) && s.ok);
   const failures = Array.isArray(session.failures) ? session.failures : steps.filter((s) => !s.ok);
 
   if (meshSteps.length === 0) problems.push('нет ни одной успешной сборки: говорить «готово» не о чем');
@@ -305,7 +305,7 @@ export function auditSession(session) {
 function nextActions(problems, session) {
   const actions = [];
   if (problems.some((p) => p.includes('build.inspect') || p.includes('открытых'))) {
-    actions.push('вызови build.inspect({ mesh }) и закрой дыры: build.repair, build.boolean, build.weld');
+    actions.push('вызови build.inspect({ mesh }) и закрой дыры: build.fillHoles (затянуть петли) или build.weld (щели по швам)');
   }
   if (problems.some((p) => p.includes('снимка'))) actions.push('сделай build.snapshot({ mesh, views: ["front","iso","top"] }) и посмотри глазами');
   if (problems.some((p) => p.includes('фото'))) actions.push('разбери картинки: build.imageInspect, затем build.photo({ images: [...] })');
@@ -360,7 +360,7 @@ export function answerHelp(topic) {
     return {
       found: false,
       topic: String(topic || ''),
-      hint: 'В подсказках движка такого нет. Если предмет реальный и ты не знаешь, как он выглядит — найди справку (research.find) или попроси фото; выдумывать форму нельзя.',
+      hint: 'В подсказках движка такого нет. Если предмет реальный и ты не знаешь, как он выглядит — найди справку (tools.research.find) или попроси фото; выдумывать форму нельзя.',
       known: HELP_TOPICS.map((h) => h.keys[0]),
     };
   }

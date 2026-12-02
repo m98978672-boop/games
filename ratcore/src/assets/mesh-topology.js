@@ -874,6 +874,106 @@ export function loopCut(positions, indices, { axis = 'y', at = null } = {}) {
 // Стереть выбранные грани. Нужно, чтобы вырезать окно в стене, снять
 // «крышку» у коробки перед выдавливанием, убрать внутреннюю перегородку.
 
+/* Закрыть дыры: найти границы (рёбра с одной гранью) и затянуть каждую петлю.
+
+   Зачем отдельный инструмент. Раньше протокол требовал «закрой дыры», а
+   закрывать их было нечем: build.repair чинит рецепты, булевы меняют форму,
+   weld сваривает вершины. Получался запрет без выхода — ровно то, чего в
+   протоколе быть не должно. Здесь затягивается сама геометрия.
+
+   Петля затягивается «веером» от первой вершины: для дыр в 3–5 рёбер это
+   даёт правильные грани, а не длинные ленты. Обход петли берётся из граней,
+   поэтому намотка новых треугольников согласована с соседями — иначе дыра
+   закрыта, а нормали смотрят внутрь, и проверка честно ругается дальше. */
+export function fillHoles(positions, indices, { maxLoop = 64 } = {}) {
+  checkInput(positions, indices);
+  const faces = [];
+  for (let i = 0; i < indices.length; i += 3) faces.push([indices[i], indices[i + 1], indices[i + 2]]);
+
+  const edges = buildEdgeMap(faces);
+  // Граничное ребро — то, у которого ровно одна грань. Направление берём из
+  // этой грани: так петля идёт «как смотрит» поверхность.
+  const boundary = [];
+  for (const rec of edges.values()) {
+    if (rec.faces.length !== 1) continue;
+    const f = faces[rec.faces[0]];
+    for (let i = 0; i < f.length; i++) {
+      const u = f[i];
+      const v = f[(i + 1) % f.length];
+      if ((u === rec.a && v === rec.b) || (u === rec.b && v === rec.a)) {
+        boundary.push([u, v]);
+        break;
+      }
+    }
+  }
+  if (!boundary.length) return { positions: Array.from(positions), indices: Array.from(indices), loops: 0, added: 0, openBefore: 0 };
+
+  // Собираем петли: следующее ребро начинается там, где закончилось текущее.
+  const byStart = new Map();
+  boundary.forEach(([u, v], i) => {
+    if (!byStart.has(u)) byStart.set(u, []);
+    byStart.get(u).push(i);
+  });
+  const used = new Array(boundary.length).fill(false);
+  const loops = [];
+  for (let i = 0; i < boundary.length; i++) {
+    if (used[i]) continue;
+    const loop = [boundary[i][0], boundary[i][1]];
+    used[i] = true;
+    let guard = 0;
+    while (guard++ < boundary.length + 1) {
+      const tail = loop[loop.length - 1];
+      if (tail === loop[0]) break;              // петля замкнулась
+      const next = (byStart.get(tail) || []).find((j) => !used[j]);
+      if (next === undefined) break;            // обрыв: это не петля, а щель
+      used[next] = true;
+      loop.push(boundary[next][1]);
+      if (loop.length > maxLoop) break;
+    }
+    if (loop.length >= 4 && loop[loop.length - 1] === loop[0]) {
+      loop.pop();                               // последняя = первой
+      loops.push(loop);
+    }
+  }
+
+  // Существующие грани по неупорядоченной тройке: нужны, чтобы не положить
+  // новую грань поверх старой. У плоского листа петля — это его же край, и
+  // «затяжка» давала два треугольника точно на месте прежних: открытые рёбра
+  // исчезали, зато появлялись неманифолдные, а модель так и оставалась
+  // непроходимой. Плоскому листу нужна толщина, а не заглушка.
+  const known = new Set();
+  for (let i = 0; i < indices.length; i += 3) {
+    known.add([indices[i], indices[i + 1], indices[i + 2]].sort((a, b) => a - b).join(','));
+  }
+
+  const outPositions = Array.from(positions);
+  const outIndices = Array.from(indices);
+  let added = 0;
+  let flat = 0;
+  for (const loop of loops) {
+    if (loop.length < 3) continue;
+    // Веер: (loop[0], loop[i+1], loop[i]) — обратный обход, потому что петля
+    // набрана по направлению граней, а новая грань должна смотреть туда же,
+    // куда соседняя, то есть идти против направления граничного ребра.
+    for (let i = 1; i + 1 < loop.length; i++) {
+      const tri = [loop[0], loop[i + 1], loop[i]];
+      const key = [...tri].sort((a, b) => a - b).join(',');
+      if (known.has(key)) { flat++; continue; }
+      known.add(key);
+      outIndices.push(tri[0], tri[1], tri[2]);
+      added++;
+    }
+  }
+  return {
+    positions: outPositions,
+    indices: outIndices,
+    loops: loops.length,
+    added,
+    flat,
+    openBefore: boundary.length,
+  };
+}
+
 export function deleteFaces(_positions, indices, { faces = [], island = false, angleDeg = 30 } = {}) {
   checkInput(_positions, indices);
   const tris = trisOf(indices);

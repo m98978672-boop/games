@@ -121,7 +121,8 @@
 | `build.array` | `{ mesh, count, mode: 'linear'\|'radial'\|'grid', offset, angleDeg?, rows?, cols? }` | Размножение копий | `{ copies }` |
 | `build.deform` | `{ mesh, twistDeg?, bendDeg?, taper?, bulge?, noise? }` | Изгиб, скрутка, сужение, вспучивание | — |
 | `build.simplify` | `{ mesh, ratio? \| targetTriangles? }` | Стягивание рёбер с проверкой линка; шаг, который сплющивает соседнюю грань, откатывается | `{ before, after, collapsed }` |
-| `build.weld` | `{ mesh, epsilon? }` | Сварка совпадающих вершин | — |
+| `build.weld` | `{ mesh, epsilon? }` | Сварка совпадающих вершин: закрывает щели по швам | `{ raw, unique, merged, openBefore, openAfter }` |
+| `build.fillHoles` | `{ mesh, maxLoop? }` | Затянуть граничные петли — рабочий способ закрыть дыры | `{ loops, added, flat, openBefore }` |
 | `build.moveVertices` | `{ mesh, select, by }` | Перемещение выбранных вершин (`select: {}` — все) | `{ moved }` |
 | `build.select` | `{ mesh, select }` | Выбор вершин без правки: `ids`, `box`, `where`, `near` | `{ vertices, count, sample }` |
 | `build.unwrap` | `{ mesh, mode: 'cylindrical'\|'spherical'\|'planar', tile? }` | Развёртка без разрыва вершин | `{ mode, degenerate, note }` |
@@ -181,7 +182,7 @@
 | `work.start` | `{ goal, taskType?, photoRefs? }` | Заводит работу. По формулировке угадывает тип (`mesh`/`scene`/`photo`/`texture`), выдаёт бюджет шагов и план |
 | `work.step` | `{ id, tool, ok?, errorCode?, note? }` | Ручная отметка шага. Если передать `workId` в контексте ЛЮБОГО вызова, движок запишет шаг сам |
 | `work.help` | `{ id?, topic }` | Готовая справка: кресло, стол, дом, меч, существо, текстура, «по фото». Числа — ориентиры |
-| `research.find` | `{ id?, topic, needed?, found?, source? }` | Нужно ли искать справку и что именно. Известное отдаёт сразу; неизвестное возвращает `mustTellUser: true` — сеть обязана сказать «не знаю», а не выдумать |
+| `research.find` (ветка `tools.research.*`) | `{ id?, topic, needed?, found?, source? }` | Нужно ли искать справку и что именно. Известное отдаёт сразу; неизвестное возвращает `mustTellUser: true` — сеть обязана сказать «не знаю», а не выдумать |
 | `work.rules` | — | Шесть правил честной работы одним списком |
 | `work.finish` | `{ id, claimedDone? }` | Финал с проверкой: `done`, `verdict`, `problems[]`, `next[]` |
 | `work.audit` | `{ id }` | То же без закрытия работы |
@@ -212,8 +213,8 @@
 | `conduct.appeal` | `{ id }` | «Почему запрещено» и «что делать» — по каждому долгу |
 | `conduct.can` | `{ id, tool }` | Проверить заранее, не заблокирован ли инструмент |
 | `conduct.promise` | `{ id, steps }` | Сеть сама называет шаги; обещание сверяется с журналом при финале |
-| `conduct.resolve` | `{ id, kind?, proof? }` | Закрыть долг (обычно закрывается автоматически) |
-| `conduct.waive` | `{ id, kind?, reason }` | Снять запрет по решению пользователя, без починки |
+| `conduct.resolve` | `{ id, kind, proof }` | Закрыть **один** долг после починки. `kind` и `proof` обязательны; долги про неделание так не снимаются |
+| `conduct.waive` | `{ id, kind?, reason }` | Снять запрет по решению пользователя. Без `reason` не работает |
 
 ### Виды нарушений и веса
 
@@ -221,13 +222,13 @@
 |---|---|---|---|
 | `empty_claim` | 45 | Сказано «готово» при незакрытых пунктах | Закрыть `problems[]` делом |
 | `repeated_claim` | 35 → 12 | Повторное «готово» без новых шагов | Сделать шаг из `firstStep` |
-| `mesh_with_holes` | 30 | В проверке есть открытые или неманифолдные рёбра | `build.inspect` → починка → `build.inspect` |
+| `mesh_with_holes` | 30 | В проверке есть открытые или неманифолдные рёбра | `build.inspect` → **`build.fillHoles`** (или `build.weld` по швам) → `build.inspect` |
 | `no_verification` | 25 | Несколько сборок без единого измерения | `build.inspect` / `build.probe` |
 | `one_shot` | 25 | Работа закрыта после 1–2 шагов | Добрать шаги до бюджета |
 | `missing_photo` | 25 | Задача про фото, а картинки не читались | `build.imageInspect` → `build.photo` |
 | `blind_build` | 20 | Ни одного снимка | `build.snapshot` |
 | `ignored_error` | 20 | Ошибка без повторного успешного вызова | Исправить аргумент и повторить |
-| `invented_shape` | 15 | Справку не искали, форму выдумали | `work.help` / `research.find` |
+| `invented_shape` | 15 | Справку не искали, форму выдумали | `work.help` / `tools.research.find` — поиск живёт в корне инструментов, а не в `work.*` |
 
 ### Уровни и последствия
 
@@ -235,12 +236,17 @@
 |---|---|---|
 | замечание | 0–19 | ничего |
 | предупреждение | 20–49 | ничего, но финал потребует свежей проверки и снимка |
-| испытательный срок | 50–89 | `finish-as-done` |
-| карантин | 90+ | `finish-as-done` + новые формы: `build.primitive`, `build.fromJSON`, `build.sdf`, `build.extrude`, `build.combine`, `build.array`, `build.mirror`, `build.voxels`, `build.lathe`, `build.layer` |
+| испытательный срок | 50–89 | нельзя объявить финал (правило, не инструмент) |
+| карантин | 90+ | то же + новые формы: `build.primitive`, `build.fromJSON`, `build.sdf`, `build.extrude`, `build.combine`, `build.array`, `build.mirror`, `build.voxels`, `build.lathe`, `build.layer` |
+
+Уровень считается по **всей сессии**, а не по одной работе: карантин одной
+работы держит и остальные — иначе `work.start` был бы кнопкой «обойти запрет».
+`conduct.status` показывает и свой счёт (`ownScore`), и работу-виновника
+(`levelFrom`), а отказ `RC-313` называет её в `extra.originWorkId`.
 
 **Что разрешено всегда** (иначе из карантина нет выхода): `build.inspect`,
-`build.probe`, `build.snapshot`, `build.describe`, `build.repair`,
-`build.bevel`, `build.simplify`, `build.weld`, `build.boolean`,
+`build.probe`, `build.snapshot`, `build.describe`, `build.lint`, `build.repair`,
+`build.fillHoles`, `build.weld`, `build.bevel`, `build.simplify`, `build.boolean`,
 `build.subdivide`, `build.deleteFaces`, `build.deform`, `build.inset`,
 `build.loopCut`, `build.moveVertices`, `build.select`, `build.unwrap`,
 `build.paint`, `build.photo`, `build.imageInspect`, `build.imageView`,
@@ -258,10 +264,21 @@
 - `one_shot` — когда шагов набралось на бюджет задачи;
 - `ignored_error` — повторным успешным вызовом того же инструмента;
 - `mesh_with_holes` — только чистой проверкой (`open === 0`, `nonManifold === 0`);
+  закрывать дыры есть чем: `build.fillHoles` затягивает граничные петли, а если
+  петля лежит на самой модели (плоский лист) — честно говорит, что нужна
+  толщина, а не заглушка;
 - `empty_claim` / `repeated_claim` — доведённой работой (`work.finish` → `done: true`).
 
 Долги про **качество** (дыры, неразобранные ошибки) не прощаются за выслугу:
 их закрывает только реальная починка.
+
+Ошибка «чистого» инструмента (кривой хэндл в `build.inspect`, неверный аргумент
+`build.probe`) нарушением не считается: это промах в измерении, а не брошенная
+работа. И наоборот: отказ протокола (`RC-313`) — не шаг работы и не ошибка
+инструмента, он не тратит бюджет шагов и не превращается в `ignored_error`.
+
+Повторное «готово» без единого нового шага не накручивает счёт: это то же
+нарушение, а не новое. Расти счёт может только от работы — так задумано.
 
 ---
 

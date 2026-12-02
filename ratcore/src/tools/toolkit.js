@@ -33,7 +33,7 @@ import {
 import { inspectMeshInput, parseModelText } from '../assets/mesh-import.js';
 import {
   catmullClark, bevelAllEdges, mirrorAxis, loopCut, insetFace, deleteFaces,
-  moveVertexSet, selectVertices, weldByPosition,
+  moveVertexSet, selectVertices, weldByPosition, fillHoles,
 } from '../assets/mesh-topology.js';
 import { booleanMeshes } from '../assets/mesh-csg.js';
 import { arrayInstances, deformMesh, simplifyMesh } from '../assets/mesh-ops.js';
@@ -43,7 +43,7 @@ import { cropSilhouette, findViewSheet, gridTiles, inspectImage, readImage } fro
 import { describeShape, paintTexture, planarUnwrap } from '../assets/mesh-surface.js';
 import { lintRecipe, repairRecipe } from '../assets/recipe-lint.js';
 import { WorkLedger, answerHelp, auditSession, guessTaskType, shouldResearch } from './work-ledger.js';
-import { ConductBook, LEVELS, VIOLATIONS, levelFor } from './conduct-ledger.js';
+import { ConductBook, LEVELS, VIOLATIONS, levelFor, MANUAL_BLOCKED_KINDS } from './conduct-ledger.js';
 import { Software3DRenderer } from '../render/software-3d.js';
 import { packRGBA } from '../assets/raster.js';
 import { encodeWire2Frame, decodeWire2Frame, fastCdcSplit, diffFastCdcChunks } from '../compress/wire2.js';
@@ -196,6 +196,10 @@ export function createRatCoreEngine(config = {}) {
       if (ctx.workId) {
         const gate = conductBook.gate({ workId: ctx.workId, tool: toolName });
         if (!gate.allowed) {
+          // Отказ протокола — не шаг работы и не ошибка инструмента. Раньше он
+          // попадал в журнал, «съедал» бюджет шагов и вдобавок записывался как
+          // ignored_error: сеть получала наказание за то, что движок её сам же
+          // остановил.
           return {
             ok: false,
             data: null,
@@ -207,7 +211,9 @@ export function createRatCoreEngine(config = {}) {
                 level: gate.level,
                 blockedTool: toolName,
                 unlock: gate.unlock,
+                // Что именно разрешено сейчас — чтобы не перебирать на ощупь.
                 conduct: conductBook.status({ workId: ctx.workId }),
+                can: (typeof canDo === 'function' ? canDo(ctx.workId) : null),
               },
             },
             tick: clock.tick,
@@ -274,19 +280,26 @@ export function createRatCoreEngine(config = {}) {
         }
         const message = err && err.message ? err.message : String(err);
         const autoFixHint = (err && (err.autoFixHint || err.hint)) || 'Проверь аргументы через tools.help() или tools.discover().';
+        // Сначала протокол: он решает, считается ли эта ошибка нарушением.
+        // Ошибка «чистого» инструмента (кривой хэндл в inspect, неверный
+        // аргумент probe) нарушением не является — и журнал не должен потом
+        // говорить «последняя ошибка не обработана» про то, чего протокол не
+        // заметил. Один источник правды: решение протокола.
+        let events = [];
         if (ctx.workId) {
-          workLedger.log({ id: ctx.workId, tool: toolName, ok: false, errorCode: code, note: message });
-        }
-        let extra = (err && err.extra) || null;
-        if (ctx.workId) {
-          // Ошибка — тоже нарушение, пока её не разберут делом.
-          const events = conductBook.inspectCall({
+          events = conductBook.inspectCall({
             workId: ctx.workId, tool: toolName, ok: false,
             result: null, session: workLedger.get(ctx.workId),
+          }) || [];
+          const counted = events.some((e) => e && !e.resolved);
+          workLedger.log({
+            id: ctx.workId, tool: toolName, ok: false, errorCode: code, note: message,
+            trackFailure: counted,
           });
-          if (events && events.length) {
-            extra = { ...(extra || {}), conduct: conductBook.status({ workId: ctx.workId }), violations: events.map(violationView) };
-          }
+        }
+        let extra = (err && err.extra) || null;
+        if (events.length) {
+          extra = { ...(extra || {}), conduct: conductBook.status({ workId: ctx.workId }), violations: events.map(violationView) };
         }
         return {
           ok: false,
@@ -300,6 +313,20 @@ export function createRatCoreEngine(config = {}) {
     };
   }
 
+  /* Что сейчас разрешено и что нет — коротким списком для RC-313.
+     Запрет без карты разрешённого заставляет перебирать на ощупь. */
+  function canDo(workId) {
+    const status = conductBook.status({ workId });
+    const level = LEVELS.find((l) => l.id === status.level) || LEVELS[0];
+    const blockedTools = level.blocked.filter((t) => t !== 'finish-as-done');
+    return {
+      allowed: ['build.inspect', 'build.probe', 'build.snapshot', 'build.describe', 'build.fillHoles', 'build.weld', 'build.bevel', 'build.boolean', 'build.repair', 'build.deleteFaces', 'build.simplify', 'build.moveVertices', 'build.select', 'build.deform', 'build.photo', 'build.imageInspect', 'work.finish', 'work.audit', 'work.help'],
+      allowedLists: 'починка, измерения, снимки, фото, справка и сама ветка conduct.*',
+      blocked: blockedTools,
+      rule: 'Запрет снимается делом, а не словами: статус conduct.status({ id }) показывает, какие долги висят и какой шаг первый.',
+    };
+  }
+
   /* Перевести незакрытые пункты вердикта в нарушения протокола.
 
      Почему по тексту, а не по коду: вердикт пишет человеку, и формулировки
@@ -308,15 +335,26 @@ export function createRatCoreEngine(config = {}) {
   function fileViolationsFromAudit(session, claimedDone) {
     const report = auditSession(session);
     const workId = session.id;
-    const add = (kind, message, evidence = null) => conductBook.record({ workId, kind, message, evidence });
+    const known = new Set(conductBook.status({ workId }).debts.map((d) => d.kind));
+    const add = (kind, message, evidence = null) => {
+      // Протокол уже записал этот долг по ходу работы (например, дыры нашлись
+      // авто-проверкой build.*). Второй такой же долг — это двойной штраф за
+      // одну ошибку, и он же ломает «повторность».
+      if (known.has(kind)) return null;
+      known.add(kind);
+      return conductBook.record({ workId, kind, message, evidence });
+    };
     // Повторность: если такое нарушение уже было в этой работе — вес растёт.
     const repeatOf = (kind) => session.steps.filter((s) => s.violationKind === kind).length;
     for (const p of report.problems) {
-      const kind = /проверк/i.test(p) ? 'no_verification'
-        : /открытых рёбер|неманифолд/i.test(p) ? 'mesh_with_holes'
-          : /снимк/i.test(p) ? 'blind_build'
-            : /шагов/i.test(p) ? 'one_shot'
-              : /фото|картинк/i.test(p) ? 'missing_photo'
+      // Порядок важен: сначала узкие признаки. Раньше /проверк/ стоял первым,
+      // и текст «последняя проверка показывает 4 открытых рёбер» попадал в
+      // no_verification вместо mesh_with_holes — движок ругал не за то.
+      const kind = /открытых рёбер|неманифолд/i.test(p) ? 'mesh_with_holes'
+        : /снимк/i.test(p) ? 'blind_build'
+          : /фото|картинк/i.test(p) ? 'missing_photo'
+            : /шагов всего|один вызов, а не работа/i.test(p) ? 'one_shot'
+              : /проверок результата/i.test(p) ? 'no_verification'
                 : /справк/i.test(p) ? 'invented_shape'
                   : /не обработана/i.test(p) ? 'ignored_error'
                     : null;
@@ -327,6 +365,9 @@ export function createRatCoreEngine(config = {}) {
         if (repeat > 0) debt.weight += Math.round(VIOLATIONS[kind].weight * 0.5 * Math.min(2, repeat));
       }
     }
+    // empty_claim заводим только если его ещё нет: повторные попытки «готово»
+    // разбирает claim() своим repeated_claim с падающим весом. Иначе за одну
+    // и ту же попытку начислялось 45 + 45 и счёт улетал в космос.
     if (claimedDone && !report.done) add('empty_claim', report.verdict);
     return report;
   }
@@ -381,7 +422,7 @@ export function createRatCoreEngine(config = {}) {
     if (!handle) return null;
     let entry;
     try {
-      entry = vault.readSealedMesh(handle, 'build.selfCheck');
+      entry = vault.readSealedMesh(handle, 'build.inspect');
     } catch {
       return null;
     }
@@ -882,6 +923,99 @@ export function createRatCoreEngine(config = {}) {
         return { positions: out.positions, indices: out.indices, report: { removed: out.removed } };
       })),
 
+      // Сварить вершины по координатам: у внешних моделей (OBJ/STL без
+      // индексов) каждая грань приходит со своими вершинами, и оболочка
+      // «рвётся» на каждом стыке. Протокол раньше советовал build.weld —
+      // а такого инструмента не было. Теперь есть.
+      // Сварить вершины по координатам: у внешних моделей (OBJ/STL без
+      // индексов) каждая грань приходит со своими вершинами, и оболочка
+      // «рвётся» на каждом стыке. Протокол раньше советовал build.weld —
+      // а такого инструмента не было.
+      //
+      // Важно: НЕ через editMesh. editMesh сваривает вершины сам, до вызова
+      // операции, поэтому «сварка» внутри него всегда сообщала welded: 0 —
+      // инструмент был пустышкой и врал отчётом. Здесь сварка честная: берём
+      // сырые буферы модели и меряем, сколько вершин реально совпало.
+      // Сварить вершины по координатам: у внешних моделей (OBJ/STL) каждая
+      // грань часто приходит со своими вершинами, и оболочка «рвётся» на
+      // стыках. Протокол раньше советовал build.weld — а такого инструмента
+      // не было.
+      //
+      // НЕ через editMesh: editMesh сваривает вершины сам, до вызова операции,
+      // поэтому «сварка» внутри него всегда сообщала welded: 0 — инструмент был
+      // пустышкой и врал отчётом. Здесь сварка честная, и отчёт говорит числом,
+      // что стало с моделью.
+      weld: wrapTool('build.weld', (args, ctx) => {
+        assertMeshHandle(args.mesh, 'build.weld');
+        const entry = vault.readSealedMesh(args.mesh, 'build.weld');
+        const eps = args.epsilon ?? 1e-5;
+        const rawVerts = entry.buffers.positions.length / 3;
+        const tris = [];
+        for (let i = 0; i < entry.buffers.indices.length; i += 3) {
+          tris.push([entry.buffers.indices[i], entry.buffers.indices[i + 1], entry.buffers.indices[i + 2]]);
+        }
+        const defectsBefore = meshDefects(entry.buffers);
+        const out = weldByPosition(Array.from(entry.buffers.positions), tris, eps);
+        const geom = buildIndexedGeometry({
+          positions: out.positions,
+          indices: out.indices,
+          color: args.color || '#8fb8d8',
+          orient: true,
+          uvMode: 'projected',
+          stitch: false,
+        });
+        const minted = mintValidatedMesh(geom, {
+          tool: 'build.weld',
+          recipe: { op: 'build.weld', args: { source: entry.id, epsilon: eps } },
+          agentId: ctx.agentId, traceId: ctx.traceId,
+        }, { dryRun: ctx.dryRun });
+        const afterEntry = vault.readSealedMesh(minted, 'build.weld');
+        const defectsAfter = meshDefects(afterEntry.buffers);
+        const unique = out.positions.length / 3;
+        const merged = Math.max(0, rawVerts - unique);
+        return {
+          mesh: minted,
+          report: {
+            // raw — сколько номеров вершин пришло, unique — сколько разных
+            // точек на самом деле. Разница и есть дубли, которые слились.
+            raw: rawVerts,
+            unique,
+            merged,
+            openBefore: defectsBefore.open,
+            openAfter: defectsAfter.open,
+            note: defectsAfter.open < defectsBefore.open
+              ? `сварка закрыла ${defectsBefore.open - defectsAfter.open} открытых рёбер: щели на швах стали общими вершинами`
+              : (merged > 0
+                ? `слито ${merged} дублей вершин; открытых рёбер было ${defectsBefore.open}, стало ${defectsAfter.open}`
+                : 'сваривать нечего: у модели уже нет совпадающих вершин'),
+          },
+        };
+      }),
+
+      // Закрыть дыры: затянуть граничные петли. Это тот самый «путь наружу»
+      // для долга mesh_with_holes — без него требование «закрой дыры» было
+      // выполнить нечем.
+      fillHoles: wrapTool('build.fillHoles', (args, ctx) => editMesh(args, 'build.fillHoles', ctx, (m) => {
+        const out = fillHoles(m.positions, m.indices, { maxLoop: args.maxLoop ?? 64 });
+        return {
+          positions: out.positions,
+          indices: out.indices,
+          report: {
+            loops: out.loops,
+            added: out.added,
+            flat: out.flat,
+            openBefore: out.openBefore,
+            // Прямо говорим, когда затяжка невозможна: плоскому листу нужна
+            // толщина, иначе «закрой дыры» превращается в бесконечный цикл.
+            note: out.added
+              ? `затянуто петель: ${out.loops}, добавлено граней: ${out.added}`
+              : (out.flat
+                ? 'петля лежит на самой модели: это плоский лист, а не дыра. Дай толщину — build.extrude или build.boolean, — иначе оболочки не будет'
+                : 'граничных петель не найдено: закрывать нечего'),
+          },
+        };
+      })),
+
       // Двинуть группу вершин: «потянуть угол», «выпрямить низ».
       moveVertices: wrapTool('build.moveVertices', (args, ctx) => editMesh(args, 'build.moveVertices', ctx, (m) => {
         const out = moveVertexSet(m.positions, m.indices, { select: args.select || null, delta: args.delta || [0, 0, 0] });
@@ -1345,7 +1479,15 @@ export function createRatCoreEngine(config = {}) {
       // Проверить И починить: возвращает рецепт, который можно сразу кормить
       // в build.fromRecipe, и список правок.
       repair: wrapTool('build.repair', (args) => {
+        // Явная развилка: этот инструмент чинит РЕЦЕПТЫ, а не геометрию.
+        // Раньше протокол отправлял сюда за дырами, а сеть получала
+        // «RC-301: рецепт должен быть массивом ops» и не понимала, что делать.
         const recipe = args.recipe ?? args.ops ?? args;
+        const meshLike = args.mesh || (args.recipe && args.recipe.mesh) || (recipe && recipe.mesh);
+        if (meshLike) {
+          throw new RatCoreError('RC-301', 'build.repair чинит рецепты, а не готовую геометрию',
+            'Дыры в готовом меше закрывает build.fillHoles({ mesh }). Прочие правки формы — build.bevel / build.weld / build.boolean. build.repair нужен только для исправления рецепта (списка ops).');
+        }
         const result = repairRecipe(recipe);
         const remaining = result.issues.filter((it) => it.severity === 'error');
         return {
@@ -1574,7 +1716,6 @@ export function createRatCoreEngine(config = {}) {
           throw new RatCoreError('RC-309', 'work.finish: неизвестная работа',
             'Передай id из work.start. Журнал живёт в памяти движка, id из другой сессии не подойдёт.');
         }
-        const conduct = conductBook.status({ workId });
         // Главное: слово «готово» проверяется протоколом. Пока висят долги,
         // финал не засчитывается — и каждая новая попытка без работы
         // добавляет нарушение, а не просто «второй отказ».
@@ -1584,11 +1725,21 @@ export function createRatCoreEngine(config = {}) {
         // получается абсурд: сеть исправилась, а «готово» всё равно
         // заблокировано старым долгом.
         if (report.done) conductBook.creditProgress({ workId });
-        const claim = conductBook.claim({ workId, claimed: args.claimedDone !== false });
+        // Статус читаем ПОСЛЕ снятия долгов: иначе в ответе «принято» с
+        // устаревшим счётом, и сеть видит запрет, которого уже нет.
+        const conduct = conductBook.status({ workId });
+        const claim = conductBook.claim({
+          workId,
+          claimed: args.claimedDone !== false,
+          // Сколько шагов сделано к моменту попытки: если с прошлого раза ни
+          // одного, это то же самое нарушение, а не новое.
+          stepCount: session ? session.steps.length : 0,
+        });
         if (claim && !claim.accepted) {
           return {
             ...report,
             conduct: conductBook.status({ workId }),
+            unchanged: Boolean(claim.unchanged),
             accepted: false,
             attempt: claim.attempt,
             violation: claim.debt,
@@ -1635,9 +1786,12 @@ export function createRatCoreEngine(config = {}) {
     // новую форму вместо починки старой. Выход всегда один и он конкретный.
     conduct: {
       status: wrapTool('conduct.status', (args) => {
-        const status = conductBook.status({ workId: args.id ?? args.workId });
+        const workId = args.id ?? args.workId;
+        const status = conductBook.status({ workId });
         return {
           ...status,
+          can: canDo(workId),
+          honest: 'Долги за неделание закрываются делом, за качество — только настоящей починкой. Снять запрет без работы может только пользователь: conduct.waive({ id, kind, reason }).',
           levels: LEVELS.map((l) => ({ id: l.id, title: l.title, from: l.from, to: Number.isFinite(l.to) ? l.to : '∞', blocked: l.blocked.length })),
           // Все виды нарушений с весами: сеть должна знать правила заранее,
           // а не узнавать о них по факту наказания.
@@ -1663,11 +1817,18 @@ export function createRatCoreEngine(config = {}) {
       // отписка — work.finish сверяет обещанное с журналом.
       promise: wrapTool('conduct.promise', (args) => {
         const workId = args.id ?? args.workId;
-        const entry = conductBook.promise({
-          workId,
-          steps: args.steps,
-          reason: args.reason || '',
-        });
+        // Сначала проверка, потом запись: раньше пустое обещание успевало
+        // попасть в журнал и «выполнялось» само собой.
+        const asked = (Array.isArray(args.steps) ? args.steps : []).map((x) => String(x).trim()).filter(Boolean);
+        if (!asked.length) {
+          throw new RatCoreError('RC-309', 'conduct.promise: не указано, что обещаешь',
+            'Передай steps: ["build.inspect", "починить дыры", "build.snapshot"] — конкретные шаги, а не «постараюсь».');
+        }
+        if (!workLedger.get(workId)) {
+          throw new RatCoreError('RC-309', 'conduct.promise: неизвестная работа',
+            'Сначала work.start({ goal }) — он вернёт id, его и передавай. Обещание без работы проверить не по чему.');
+        }
+        const entry = conductBook.promise({ workId, steps: asked, reason: args.reason || '' });
         // Дублируем в журнал работы: вердикт work.finish сверяет обещание с
         // реальными шагами, иначе «постараюсь» ничем не отличается от плана.
         const session = workLedger.get(workId);
@@ -1675,25 +1836,33 @@ export function createRatCoreEngine(config = {}) {
           if (!Array.isArray(session.promises)) session.promises = [];
           session.promises.push({ steps: entry.steps, done: entry.done });
         }
-        if (!entry) {
-          throw new RatCoreError('RC-309', 'conduct.promise: не указано, что обещаешь',
-            'Передай steps: ["build.inspect", "починить дыры", "build.snapshot"] — конкретные шаги, а не «постараюсь».');
-        }
         return {
           ...entry,
           note: 'Обещание проверяется по журналу шагов при work.finish. Невыполненное — отдельное нарушение.',
         };
       }),
 
-      // Снять долг после починки (обычно это делается автоматически).
+      // Снять долг после починки. Только по одному и только с доказательством:
+      // иначе это кнопка «простить себя», а протокол существует ровно против неё.
       resolve: wrapTool('conduct.resolve', (args) => {
-        const result = conductBook.resolve({
-          workId: args.id ?? args.workId,
-          kind: args.kind || null,
-          proof: args.proof || '',
-        });
+        const workId = args.id ?? args.workId;
+        const kind = args.kind || null;
+        const proof = String(args.proof || '').trim();
+        if (!kind) {
+          throw new RatCoreError('RC-103', 'conduct.resolve: не указано, какой долг закрывается',
+            'Назови kind из conduct.debts({ id }) — и по одному. Снять всё разом нельзя: это и есть обход протокола.');
+        }
+        if (MANUAL_BLOCKED_KINDS.has(kind)) {
+          throw new RatCoreError('RC-313', `conduct.resolve: долг ${kind} сам себя не прощает`,
+            `Этот долг снимается только делом: ${VIOLATIONS[kind].fix} Решение пользователя оформляется отдельно — conduct.waive({ id, kind, reason }).`);
+        }
+        if (proof.length < 3) {
+          throw new RatCoreError('RC-103', 'conduct.resolve: нет доказательства',
+            'Передай proof: что именно сделано — «build.fillHoles: 0 открытых рёбер», «build.snapshot выполнен».');
+        }
+        const result = conductBook.resolve({ workId, kind, proof });
         if (!result) {
-          throw new RatCoreError('RC-103', 'conduct.resolve: нечего закрывать',
+          throw new RatCoreError('RC-103', 'conduct.resolve: такого долга нет',
             'Список долгов: conduct.debts({ id }). Долг закрывается делом: чистая проверка, снимок, повторный успешный вызов.');
         }
         return {
@@ -1703,11 +1872,23 @@ export function createRatCoreEngine(config = {}) {
       }),
 
       // Снять запрет без починки — только по решению пользователя.
-      waive: wrapTool('conduct.waive', (args) => conductBook.waive({
-        workId: args.id ?? args.workId,
-        kind: args.kind || null,
-        reason: args.reason || '',
-      })),
+      // Снять запрет без починки может только решение пользователя, и оно
+      // записывается с причиной. Без причины это не решение.
+      waive: wrapTool('conduct.waive', (args) => {
+        const result = conductBook.waive({
+          workId: args.id ?? args.workId,
+          kind: args.kind || null,
+          reason: args.reason || '',
+        });
+        if (result.error) {
+          throw new RatCoreError('RC-103', 'conduct.waive: нужна причина',
+            'Это исключение для пользователя, а не для сети: укажи reason: «пользователь попросил оставить как есть». Без причины запрет не снимается.');
+        }
+        return {
+          ...result,
+          note: 'Снятие записано с причиной и действует только для этой работы. Оно не отменяет долг у других работ.',
+        };
+      }),
 
       // Объяснение: почему запрещено и что делать. Тот же текст, что в RC-313.
       appeal: wrapTool('conduct.appeal', (args) => {

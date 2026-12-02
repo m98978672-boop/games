@@ -76,7 +76,7 @@ export const VIOLATIONS = Object.freeze({
     weight: 15,
     title: 'Форма выдумана',
     means: 'Про форму спрашивали, справку не искали и не читали, а собрали «как получилось».',
-    fix: 'work.help({ topic }) или research.find({ topic }). Если не нашлось — скажи прямо и попроси фото.',
+    fix: 'work.help({ topic }) или tools.research.find({ topic }). Если не нашлось — скажи прямо и попроси фото.',
   },
 });
 
@@ -104,15 +104,45 @@ export const LEVELS = Object.freeze([
   },
 ]);
 
+/** Нарушения, которые сеть не может закрыть сама — только делом или решением пользователя. */
+export const MANUAL_BLOCKED_KINDS = Object.freeze(new Set([
+  'empty_claim', 'repeated_claim', 'one_shot', 'mesh_with_holes', 'no_verification', 'invented_shape', 'missing_photo',
+]));
+
 /** Чистые инструменты, которые карантин никогда не блокирует. */
 const ALWAYS_ALLOWED = new Set([
   'build.inspect', 'build.probe', 'build.snapshot', 'build.describe', 'build.repair', 'build.lint',
   'build.bevel', 'build.simplify', 'build.weld', 'build.boolean', 'build.subdivide', 'build.deleteFaces',
   'build.deform', 'build.inset', 'build.loopCut', 'build.moveVertices', 'build.select', 'build.unwrap',
   'build.paint', 'build.photo', 'build.imageInspect', 'build.imageViews', 'build.imageGrid',
-  'work.start', 'work.step', 'work.help', 'work.rules', 'work.finish', 'work.audit', 'research.find',
+  'work.start', 'work.step', 'work.help', 'work.rules', 'work.finish', 'work.audit', 'tools.research.find',
   'conduct.status', 'conduct.debts', 'conduct.promise', 'conduct.appeal', 'conduct.waive', 'conduct.can', 'conduct.resolve',
+  'build.fillHoles',
 ]);
+
+/* Ошибка «чистого» инструмента — не повод для долга: это либо кривой хэндл,
+   либо неверный аргумент измерения. Наказывать за это бессмысленно: работать
+   от этого не становится легче, а «мотивация» превращается в травлю.
+
+   Список узкий намеренно: это ИЗМЕРЕНИЕ и СПРАВКА, а не вся работа. Ошибка
+   bevel или boolean — настоящая ошибка работы, её надо разбирать. */
+const PURE_TOOLS = new Set([
+  'build.inspect', 'build.probe', 'build.describe', 'build.lint', 'build.snapshot',
+  'build.imageInspect', 'build.imageViews', 'build.imageGrid',
+  'work.help', 'work.rules', 'work.audit', 'tools.research.find',
+  'conduct.status', 'conduct.debts', 'conduct.appeal', 'conduct.can',
+  'conduct.promise', 'conduct.resolve', 'conduct.waive',
+]);
+
+/* Счёт открытых долгов работы. Считаем ОДИН раз: раньше status() и gate()
+   считали по-разному (в gate не учитывались снятые пользователем долги), и
+   выходило «запрет по одному уровню, а объяснение по другому». */
+function openDebts(state) {
+  return state.debts.filter((d) => !d.resolved && !state.waived.has(d.kind));
+}
+function sumOpen(state) {
+  return openDebts(state).reduce((s, d) => s + d.weight, 0);
+}
 
 export class ConductBook {
   constructor({ log = null } = {}) {
@@ -120,6 +150,9 @@ export class ConductBook {
     this.history = [];          // все нарушения за сессию (для отчёта и «повторности»)
     this.log = typeof log === 'function' ? log : null;
     this.seq = 1;
+    // Журнал последних финалов: попытка «готово» без работы не должна
+    // добивать счёт, если между попытками не было ни одного шага.
+    this.lastClaim = new Map();   // workId -> { stepCount, at }
   }
 
   _case(workId) {
@@ -184,19 +217,27 @@ export class ConductBook {
     return this.status({ workId });
   }
 
-  /** Долг закрыт делом. Счёт снимается на вес долга. */
+  /**
+   * Долг закрыт делом. Счёт снимается на вес долга.
+   *
+   * kind обязателен, и за вызов снимается ОДИН долг: иначе `conduct.resolve`
+   * без аргументов обнулял всё состояние, и запрет снимался одной строкой —
+   * ровно то, чего протокол не должен позволять.
+   */
   resolve({ workId, kind, proof = '' } = {}) {
     const state = this._case(workId);
     const resolved = [];
+    if (!kind) return null;
     for (const debt of state.debts) {
       if (debt.resolved) continue;
-      if (kind && debt.kind !== kind) continue;
+      if (debt.kind !== kind) continue;
       debt.resolved = true;
       debt.proof = String(proof || '');
       debt.resolvedAt = this.seq++;
       state.score = Math.max(0, state.score - debt.weight);
       state.serveds++;
       resolved.push(debt);
+      break;   // один вызов — один долг
     }
     if (!resolved.length) return null;
     return { resolved, status: this.status({ workId }) };
@@ -226,22 +267,48 @@ export class ConductBook {
   /** Состояние: уровень, что запрещено, что делать первым шагом. */
   status({ workId } = {}) {
     const state = this._case(workId);
-    const open = state.debts.filter((d) => !d.resolved && !state.waived.has(d.kind));
-    const score = open.reduce((s, d) => s + d.weight, 0);
+    const open = openDebts(state);
+    // Потолок: считается худшая работа движка, а не только та, о которой
+    // спросили. Иначе карантин обходится новой работой — work.start даёт
+    // чистый счёт, и «новая форма вместо починки» снова разрешена.
+    let sessionScore = 0;
+    let sessionWorst = null;
+    for (const st of this.cases.values()) {
+      const s = sumOpen(st);
+      if (s > sessionScore) { sessionScore = s; sessionWorst = st.workId; }
+    }
+    const own = sumOpen(state);
+    const score = sessionScore;
     const level = [...LEVELS].reverse().find((l) => score >= l.from) || LEVELS[0];
-    const blocked = level.blocked.filter((b) => !(b.startsWith('build.') && ALWAYS_ALLOWED.has(b)));
+    // blocked — это инструменты, а finish-as-done — правило, а не инструмент.
+    // Показываем их раздельно: иначе «запрещено: finish-as-done» выглядит как
+    // выдуманное имя инструмента, и сеть идёт искать его в каталоге.
+    const blocked = level.blocked
+      .filter((b) => b !== 'finish-as-done')
+      .filter((b) => !(b.startsWith('build.') && ALWAYS_ALLOWED.has(b)));
+    const rules = level.blocked.includes('finish-as-done') ? ['нельзя объявлять финал «готово», пока долги не закрыты делом'] : [];
     const promise = state.promises[state.promises.length - 1] || null;
     const uncheckedPromise = promise ? promise.steps.filter((s) => !promise.done.includes(s)) : [];
     return {
       workId: state.workId,
+      // Если долги висят в другой работе — прямо говорим, где именно:
+      // «нельзя» без адреса выглядит как поломка движка.
+      levelFrom: sessionWorst && sessionWorst !== state.workId ? sessionWorst : state.workId,
       level: level.id,
       title: level.title,
       score,
       note: level.note,
       blocked,
+      rules,
+      // ownScore — счёт именно этой работы: нужен, чтобы conduct.promise и
+      // финал не путали «мой долг» и «долг соседней работы».
+      ownScore: own,
+      worstWorkId: sessionWorst,
       debts: open.map((d) => ({
         id: d.id, kind: d.kind, title: d.title, weight: d.weight,
         means: d.means, fix: d.fix, attempts: d.attempts, message: d.message,
+        // manual: true — сам себя простить нельзя, только делом.
+        manual: MANUAL_BLOCKED_KINDS.has(d.kind),
       })),
       closed: state.debts.filter((d) => d.resolved).length,
       serveds: state.serveds,
@@ -262,48 +329,59 @@ export class ConductBook {
    * объяснение, если нет. Правило простое: долги закрываются делом, поэтому
    * при незакрытых долгах «готово» не принимается ни в первый, ни во второй раз.
    */
-  claim({ workId, claimed = true } = {}) {
+  claim({ workId, claimed = true, stepCount = 0 } = {}) {
     // claimed — что объявила сеть. Если она сама сказала «не смог», спорить
     // не о чем: честность поощряется, а не наказывается.
     if (!claimed) return null;
     const status = this.status({ workId });
-    if (status.score < 20) return null;
+    // ownScore: долги других работ не повод блокировать финал этой работы.
+    if (status.ownScore < 20) return null;
+
     const state = this._case(workId);
     const prev = state.claims || 0;
-    state.claims = prev + 1;
-    // Первая попытка — empty_claim. Каждая следующая БЕЗ новых шагов —
-    // repeated_claim со своим весом: иначе «ещё раз готово» ничего не стоит.
-    let debt;
-    if (prev === 0) {
-      debt = this.record({
-        workId, kind: 'empty_claim',
-        message: `попытка объявить готово при ${status.debts.length} незакрытых долг(ах)`,
-      });
-    } else {
-      debt = this.record({
-        workId, kind: 'repeated_claim',
-        message: `попытка №${prev + 1} при ${status.debts.length} незакрытых долг(ах)`,
-      });
-      // Запись могла не создаться (долг уже висит) — тогда создаём новую
-      // вручную, но с меньшим весом и явной пометкой «повтор».
-      if (debt && debt.repeated) {
-        debt = {
-          kind: 'repeated_claim',
-          title: VIOLATIONS.repeated_claim.title,
-          weight: Math.max(5, Math.round(VIOLATIONS.repeated_claim.weight / (prev + 1))),
-          attempts: debt.attempts,
-        };
-      }
+    const last = this.lastClaim.get(workId);
+
+    // «Готово» без единого нового шага — то же самое нарушение, а не новое.
+    // Раньше пять нажатий подряд давали 125 очков и три записи об одном и том
+    // же: это не мотивация, а счётчик нажатий. Отвечаем отказом с той же
+    // причиной, счёт не трогаем.
+    if (prev > 0 && last && last.stepCount === stepCount) {
+      return {
+        accepted: false,
+        attempt: prev + 1,
+        unchanged: true,
+        debt: { kind: 'repeated_claim', weight: 0, title: VIOLATIONS.repeated_claim.title },
+        level: status.level,
+        firstStep: status.firstStep,
+        answer: 'НЕ ПРИНЯТО: с прошлой попытки не сделано ни одного шага, поэтому и ответ тот же. Начни с firstStep — счёт сдвинется только от работы.',
+      };
     }
+
+    // Новые шаги были — считаем это новой попыткой. Первая попытка —
+    // empty_claim, каждая следующая — repeated_claim с падающим весом.
+    state.claims = prev + 1;
+    this.lastClaim.set(workId, { stepCount, at: this.seq });
+    const kind = prev === 0 ? 'empty_claim' : 'repeated_claim';
+    const debt = this.record({
+      workId, kind,
+      message: `попытка №${prev + 1} при ${status.debts.length} незакрытых долг(ах)`,
+    });
+    // repeated в ответе — это «долг уже висел ДО этой попытки». Запись того же
+    // пустого финала в аудите — ещё не повтор, и говорить иначе нельзя.
+    const debtView = debt
+      ? { kind: debt.kind, weight: debt.weight, title: debt.title, repeated: Boolean(debt.repeated && prev > 0) }
+      : null;
     return {
       accepted: false,
       attempt: prev + 1,
-      debt: debt ? { kind: debt.kind, weight: debt.weight, title: debt.title } : null,
+      debt: debtView,
       level: this.status({ workId }).level,
       firstStep: this.status({ workId }).firstStep,
       answer: prev === 0
         ? 'НЕ ПРИНЯТО: сначала закрой долги делом.'
-        : 'НЕ ПРИНЯТО повторно: слова не заменяют шаги. Начни с firstStep.',
+        : (debtView && debtView.repeated
+          ? 'НЕ ПРИНЯТО: этот долг уже записан, счёт за него больше не растёт — но и «готово» не станет, пока он висит.'
+          : 'НЕ ПРИНЯТО повторно: слова не заменяют шаги. Начни с firstStep.'),
     };
   }
 
@@ -337,19 +415,26 @@ export class ConductBook {
 
   /** Проверка перед вызовом: не заблокирован ли инструмент. */
   gate({ workId, tool } = {}) {
+    const status = this.status({ workId });
     const state = this._case(workId);
-    const open = state.debts.filter((d) => !d.resolved && !state.waived.has(d.kind));
-    const score = open.reduce((s, d) => s + d.weight, 0);
-    const level = [...LEVELS].reverse().find((l) => score >= l.from) || LEVELS[0];
+    const open = openDebts(state);
+    const score = status.score;
+    const level = LEVELS.find((l) => l.id === status.level) || LEVELS[0];
     if (ALWAYS_ALLOWED.has(tool)) return { allowed: true, level: level.id };
     if (!level.blocked.includes(tool)) return { allowed: true, level: level.id };
     const worst = [...open].sort((a, b) => b.weight - a.weight)[0];
+    // Если запрет пришёл от другой работы — говорим, от какой: иначе
+    // «нельзя» без адреса выглядит как поломка движка.
+    const origin = status.levelFrom && status.levelFrom !== state.workId
+      ? ` Долги висят в работе ${status.levelFrom} — сначала доведи её.`
+      : '';
     return {
       allowed: false,
       level: level.id,
       title: level.title,
       tool,
-      reason: worst ? worst.means : level.note,
+      originWorkId: status.levelFrom || null,
+      reason: (worst ? worst.means : level.note) + origin,
       fix: worst ? worst.fix : level.note,
       // Легальный выход из карантина: не «подожди», а конкретное действие.
       unlock: 'build.inspect по текущей модели, затем починка дефектов, затем build.snapshot',
@@ -357,11 +442,35 @@ export class ConductBook {
   }
 
   /** Снять долг без починки — только по явному решению пользователя. */
+  /**
+   * Снять запрет без починки — только по решению пользователя. Причина
+   * обязательна: без неё это не решение, а лазейка, и `conduct.waive` без
+   * reason был ровно таким обходом протокола одной строкой.
+   */
   waive({ workId, kind, reason = '' } = {}) {
+    const why = String(reason || '').trim();
+    if (why.length < 3) {
+      return { waived: [], reason: '', error: 'нужна причина', status: this.status({ workId }) };
+    }
     const state = this._case(workId);
-    const kinds = kind ? [kind] : [...new Set(state.debts.map((d) => d.kind))];
+    // Снимаем один вид долга, если назван, иначе все — но только у ЭТОЙ
+    // работы. Раньше waived добавлялся без учёта state, и «снятие» для одной
+    // работы снимало запрет и у всех остальных: одна строка обходила протокол
+    // для всей сессии.
+    const kinds = kind ? [kind] : [...new Set(openDebts(state).map((d) => d.kind))];
     for (const k of kinds) state.waived.add(k);
-    return { waived: kinds, reason: String(reason || ''), status: this.status({ workId }) };
+    // И отмечаем сами долги снятыми: иначе status() продолжал считать их
+    // вес и показывал карантин сразу после «запретов нет».
+    for (const d of state.debts) {
+      if (!d.resolved && kinds.includes(d.kind)) {
+        d.resolved = true;
+        d.proof = `снято пользователем: ${why}`;
+        d.waived = true;
+        d.resolvedAt = this.seq++;
+        state.score = Math.max(0, state.score - d.weight);
+      }
+    }
+    return { waived: kinds, reason: why, status: this.status({ workId }) };
   }
 
   /**
@@ -377,7 +486,7 @@ export class ConductBook {
 
     // 1. Ошибка, которую не разобрали: пока висит, повторный успешный вызов
     //    того же инструмента её снимет (см. view step 6 в work-ledger).
-    if (!ok && tool !== 'conduct.status') {
+    if (!ok && !PURE_TOOLS.has(tool)) {
       const debt = this.record({
         workId, kind: 'ignored_error',
         message: `${tool} вернул ошибку`,
@@ -426,15 +535,31 @@ export class ConductBook {
         const closed = this.resolve({ workId, kind: 'one_shot', proof: `шагов ${session.steps.length} из ${budget.minSteps}` });
         if (closed) found.push({ resolved: true, ...closed.resolved[0] });
       }
+      // 4b. Измерение сняло «сборка без проверки». Своё снятие нужно здесь же:
+      //     иначе долг висел до самого финала, честная доводка получала
+      //     empty_claim и финал блокировался — то есть мотивация работала
+      //     против того, кто всё исправил.
+      if (['build.inspect', 'build.probe', 'build.describe'].includes(tool)) {
+        const closed = this.resolve({ workId, kind: 'no_verification', proof: `${tool} выполнен` });
+        if (closed) found.push({ resolved: true, ...closed.resolved[0] });
+      }
+      // 4c. Свежая сборка после снятия «один вызов вместо работы» — блока не
+      //     будет, но напоминание остаётся в статусе. Здесь только учёт.
     }
 
     // 5. Ошибка разобрана: повторный успешный вызов того же инструмента.
-    if (ok && tool !== 'conduct.status') {
+    if (ok && !PURE_TOOLS.has(tool)) {
       const debt = state.debts.find((d) => d.kind === 'ignored_error' && !d.resolved && d.evidence && d.evidence.tool === tool);
       if (debt) {
-        const closed = this.resolve({ workId, kind: 'ignored_error', proof: `${tool} прошёл после правки` });
-        // Снимаем только конкретный инструмент, остальные ошибки остаются.
-        if (closed) found.push({ resolved: true, ...closed.resolved[0] });
+        // Снимаем именно ЭТОТ долг: у каждой ошибки свой инструмент, поэтому
+        // ищем по id. Раньше resolve снимал первый попавшийся ignored_error —
+        // успех в одном инструменте прощал неразобранную ошибку в другом.
+        debt.resolved = true;
+        debt.proof = `${tool} прошёл после правки`;
+        debt.resolvedAt = this.seq++;
+        state.score = Math.max(0, state.score - debt.weight);
+        state.serveds++;
+        found.push({ resolved: true, ...debt });
       }
     }
     return found;
