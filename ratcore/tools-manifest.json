@@ -2441,6 +2441,50 @@
         "статус"
       ],
       "tier": "asset"
+    },
+    {
+      "branch": "voxel",
+      "id": "voxel.importModel",
+      "summary": "Приём модели в формате Minecraft (JSON elements) в обычную геометрию",
+      "tags": [
+        "майнкрафт",
+        "модель",
+        "импорт",
+        "json"
+      ],
+      "tier": "asset"
+    },
+    {
+      "branch": "voxel",
+      "id": "voxel.toBlocks",
+      "summary": "Геометрия → сколько блоков нужно и где будет лестница",
+      "tags": [
+        "майнкрафт",
+        "блоки",
+        "воксели"
+      ],
+      "tier": "asset"
+    },
+    {
+      "branch": "voxel",
+      "id": "voxel.minecraftFit",
+      "summary": "Честный отчёт: что движок умеет с ассетами Minecraft, а что нет",
+      "tags": [
+        "майнкрафт",
+        "совместимость",
+        "отчёт"
+      ],
+      "tier": "asset"
+    },
+    {
+      "branch": "voxel",
+      "id": "voxel.minecraftFitStatus",
+      "summary": "Состояние проверки совместимости",
+      "tags": [
+        "майнкрафт",
+        "статус"
+      ],
+      "tier": "asset"
     }
   ]
 }

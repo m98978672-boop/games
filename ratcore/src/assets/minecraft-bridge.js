@@ -234,3 +234,135 @@ export function unpackScene(packed) {
   }
   return out;
 }
+
+/* ─────────────── Модели в формате Minecraft ───────────────
+   Вопрос «в Майне легче строить модельки?» — справедливый, и ответ зависит от
+   того, ЧТО строится.
+
+   Легче: блочные вещи. Дом, мебель, машина из коробок, ландшафт, пиксель-арт
+   текстуры. Здесь блок — единица, и «сложить из кубов» действительно быстрее,
+   чем вести вершины.
+
+   Не легче: органическое. Круглая чашка, лицо, плащ с тканями, дерево с
+   ветвями. Это десятки тысяч треугольников, и на блоках получается лестница.
+
+   Поэтому движку нужны ОБА пути. Второй — здесь: приём модели в формате
+   minecraft:model (тот самый JSON с elements/from/to). Он переводится в
+   обычную геометрию, и дальше работают все проверки движка: пропорции,
+   читаемость силуэта, стиль.
+
+   Единицы: в Minecraft 16 пикселей = 1 блок, а координаты модели идут от -16
+   до 32. Переводим в метры: 1 блок = 1 м, то есть 16 px = 1. */
+
+const MC_PX_PER_BLOCK = 16;
+// Формат модели: координаты в пикселях, -16..32. Делим на 16 → блоки (=метры).
+const mcToMeters = (v) => Number(v) / MC_PX_PER_BLOCK;
+
+/**
+ * Разобрать JSON-модель Minecraft в обычную геометрию.
+ * Каждый element — это коробка (cuboid); faces нам не нужны, геометрия от них
+ * не зависит, а материал сохраняем отдельно.
+ */
+export function minecraftModelToMesh(model) {
+  const data = typeof model === 'string' ? parseModelJson(model) : model;
+  if (!data || typeof data !== 'object') {
+    throw new RatCoreError('RC-201', 'Это не модель Minecraft',
+      'Ожидается JSON вида {"elements":[{"from":[0,0,0],"to":[16,8,16]}]}.');
+  }
+  const elements = data.elements;
+  if (!Array.isArray(elements) || !elements.length) {
+    // Часто присылают не модель, а список текстур или blockstate — говорим, что именно.
+    const fields = Object.keys(data).slice(0, 6).join(', ') || 'ничего';
+    throw new RatCoreError('RC-103', 'В модели Minecraft нет элементов (elements)',
+      `Есть поля: ${fields}. Похоже, это не модель: нужен файл из assets/<мод>/models/block/*.json с массивом "elements" (from/to).`);
+  }
+
+  const positions = [];
+  const indices = [];
+  const mats = [];
+  let skipped = 0;
+  let degenerate = 0;
+  for (const el of elements) {
+    const from = el && el.from;
+    const to = el && el.to;
+    if (!Array.isArray(from) || !Array.isArray(to) || from.length < 3 || to.length < 3) {
+      skipped++;
+      continue;
+    }
+    // Порядок может быть обратным (to < from) — это законно, приводим.
+    const x0 = mcToMeters(Math.min(from[0], to[0])), x1 = mcToMeters(Math.max(from[0], to[0]));
+    const y0 = mcToMeters(Math.min(from[1], to[1])), y1 = mcToMeters(Math.max(from[1], to[1]));
+    const z0 = mcToMeters(Math.min(from[2], to[2])), z1 = mcToMeters(Math.max(from[2], to[2]));
+    if (x1 - x0 <= 0 || y1 - y0 <= 0 || z1 - z0 <= 0) { degenerate++; continue; }
+    const base = positions.length / 3;
+    // Восемь углов коробки.
+    for (const [x, y, z] of [
+      [x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0],
+      [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1],
+    ]) positions.push(x, y, z);
+    // Двенадцать треугольников, наружу.
+    const faces = [
+      [0, 1, 2], [0, 2, 3], // -z
+      [5, 4, 7], [5, 7, 6], // +z
+      [4, 0, 3], [4, 3, 7], // -x
+      [1, 5, 6], [1, 6, 2], // +x
+      [3, 2, 6], [3, 6, 7], // +y
+      [4, 5, 1], [4, 1, 0], // -y
+    ];
+    for (const [a, b, c] of faces) indices.push(base + a, base + b, base + c);
+    mats.push(el.name || el.__comment || `element_${mats.length}`);
+  }
+  if (!indices.length) {
+    throw new RatCoreError('RC-201', 'Модель Minecraft не дала ни одной коробки',
+      `Элементов ${elements.length}, из них без from/to ${skipped}, пустых ${degenerate}. Проверь, что from и to — три числа и не совпадают.`);
+  }
+  const notes = [];
+  if (skipped) notes.push(`элементов без from/to пропущено: ${skipped}`);
+  if (degenerate) notes.push(`элементов нулевой толщины пропущено: ${degenerate}`);
+  notes.push(`координаты переведены из пикселей в метры: 16 px = 1 блок = 1 м`);
+  return {
+    positions,
+    indices,
+    elements: indices.length / 36,
+    materials: mats,
+    notes,
+    // Честно про границы формата: вращение и родительские связи не разворачиваем.
+    unsupported: [
+      hasField(data, 'elements', 'rotation') ? 'rotation у элементов: не разворачивается, берётся осевая коробка' : null,
+      data.parent ? `parent: "${data.parent}" — наследование модели не подставляется` : null,
+      data.textures ? 'textures: ссылки на картинки не разрешаются — они принадлежат чужому набору ресурсов' : null,
+    ].filter(Boolean),
+  };
+}
+
+function hasField(data, listKey, field) {
+  const list = Array.isArray(data && data[listKey]) ? data[listKey] : [];
+  return list.some((e) => e && (field in e));
+}
+
+function parseModelJson(text) {
+  try {
+    return JSON.parse(String(text));
+  } catch (err) {
+    const at = /position (\d+)/.exec(String(err && err.message));
+    throw new RatCoreError('RC-201',
+      `Это не JSON${at ? ` (сломалось около символа ${at[1]})` : ''}`,
+      'Файлы моделей Minecraft — строгий JSON: комментарии // и висячие запятые в нём незаконны.');
+  }
+}
+
+/** Собрать обратно: геометрия → блоки, если она на них похожа. */
+export function meshToVoxelHints(size, { resolution = 16 } = {}) {
+  const s = size || {};
+  const span = Math.max(Number(s.x) || 0, Number(s.y) || 0, Number(s.z) || 0);
+  if (!span) throw new RatCoreError('RC-201', 'Нулевой габарит', 'Мерить нечего: у модели нет размера.');
+  // Сколько блоков по каждой оси при такой детализации.
+  const along = (v) => Math.max(1, Math.round((Number(v) || 0) / (span / resolution)));
+  return {
+    resolution,
+    blocks: { x: along(s.x), y: along(s.y), z: along(s.z) },
+    blockMeters: Number((span / resolution).toFixed(4)),
+    // Ниже этой детализации круглая форма станет лестницей.
+    curveWarning: `при ${resolution} блоков по длинной стороне один блок = ${(span / resolution * 100).toFixed(1)} см: скругления и фаски превратятся в ступеньки`,
+  };
+}

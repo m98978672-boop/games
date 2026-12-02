@@ -158,3 +158,44 @@ console.log('\n9. Мост честен про границы');
 
 console.log(`\nВОКСЕЛИ И ПРОИЗВОДИТЕЛЬНОСТЬ: ${passed} пройдено, ${failed} провалено`);
 if (failed > 0) process.exitCode = 1;
+
+console.log('\n10. Модели в формате Minecraft');
+{
+  const T = mk();
+  const model = { elements: [
+    { from: [0, 0, 0], to: [16, 4, 16] },
+    { from: [2, 4, 2], to: [4, 20, 4] },
+  ] };
+  const r = T.voxel.importModel({ model });
+  check('модель принята', r.ok === true, r.error && r.error.message);
+  check('коробки посчитаны', r.data.elements === 2, String(r.data.elements));
+  check('выдан обычный хэндл движка', Boolean(r.data.mesh && r.data.mesh.__kind === 'RatCoreMeshHandle'));
+  const p = T.build.probe({ mesh: r.data.mesh }).data;
+  check('16 px = 1 м: габарит 1×1.25', Math.abs(p.size.x - 1) < 1e-6 && Math.abs(p.size.y - 1.25) < 1e-6, JSON.stringify(p.size));
+  // Геометрия закрыта: иначе проверки формы дадут мусор.
+  const d = T.build.inspect({ mesh: r.data.mesh }).data;
+  check('геометрия закрыта (watertight)', d.watertight === true, JSON.stringify(d.defects));
+
+  const bad = T.voxel.importModel({ model: { textures: { a: 'x' } } });
+  check('не модель — сказано, что именно не так', bad.ok === false && /elements/.test(bad.error.message), bad.error && bad.error.message);
+  const broken = T.voxel.importModel({ model: '{ "elements": [ }' });
+  check('сломанный JSON объяснён по-человечески', broken.ok === false && /JSON/.test(broken.error.message));
+  const empty = T.voxel.importModel({ model: { elements: [{ from: [0, 0, 0], to: [0, 0, 0] }] } });
+  check('нулевая коробка не проходит молча', empty.ok === false && /ни одной коробки/.test(empty.error.message), empty.error && empty.error.message);
+
+  const inherited = T.voxel.importModel({ model: { parent: 'block/block', textures: { a: 'x' }, elements: [{ from: [0, 0, 0], to: [8, 8, 8] }] } });
+  check('наследование и текстуры честно названы неподдержанными', inherited.data.unsupported.length === 2, JSON.stringify(inherited.data.unsupported));
+
+  const blocks = T.voxel.toBlocks({ mesh: r.data.mesh, resolution: 16 }).data;
+  check('обратный путь считает блоки', blocks.blocks.y === 16, JSON.stringify(blocks.blocks));
+  check('и предупреждает про лестницу', /лестниц/.test(blocks.advice), blocks.advice);
+
+  const fit = T.voxel.minecraftFit({}).data;
+  check('отчёт о совместимости честен: есть и «умеет», и «не умеет»', fit.works.length > 0 && fit.doesNot.length > 0);
+  check('чужие ассеты названы прямо', fit.doesNot.some((x) => /чуж/i.test(x.what)));
+  check('и про JVM сказано', fit.doesNot.some((x) => /JVM/.test(x.what)));
+  check('про «легче ли в Майне» есть ответ по существу', /Блочное — да/.test(fit.easierInMinecraft), fit.easierInMinecraft);
+}
+
+console.log(`\nВОКСЕЛИ И ПРОИЗВОДИТЕЛЬНОСТЬ (с моделями): ${passed} пройдено, ${failed} провалено`);
+if (failed > 0) process.exitCode = 1;

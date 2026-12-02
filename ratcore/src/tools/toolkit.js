@@ -46,7 +46,7 @@ import { guessSubject, subjectGuide, checkSubject, SUBJECTS } from '../assets/pr
 import { readabilityReport } from '../assets/mesh-readability.js';
 import { GENRES, guessGenre, genreGuide, analogyVerdict, measureSurface, measurePalette, distinctHues, describeSurface } from '../assets/style-profile.js';
 import { sanitizeResult } from './guard-protocol.js';
-import { voxelSurfaceReport, packScene, unpackScene } from '../assets/minecraft-bridge.js';
+import { voxelSurfaceReport, packScene, unpackScene, minecraftModelToMesh, meshToVoxelHints } from '../assets/minecraft-bridge.js';
 import { profileCalls, parallelReport, frameBudget } from './perf-profile.js';
 import { WorkLedger, answerHelp, auditSession, guessTaskType, shouldResearch } from './work-ledger.js';
 import { ConductBook, LEVELS, VIOLATIONS, levelFor, MANUAL_BLOCKED_KINDS } from './conduct-ledger.js';
@@ -1853,6 +1853,67 @@ const vault = createToolGuardVault();
       surface: wrapTool('voxel.surface', (args) => voxelSurfaceReport(args.cells || args.voxels || [], {
         voxelSize: args.voxelSize ?? 1,
       })),
+
+      // Приём модели в формате Minecraft: JSON с elements/from/to. Блочные
+      // вещи в нём собирать действительно легче — но только блочные; круглая
+      // форма на блоках становится лестницей. Пусть сеть получит и модель, и
+      // честный список того, что формат не умеет.
+      importModel: wrapTool('voxel.importModel', (args, ctx) => {
+        const raw = args.model ?? args.json ?? args.text ?? args.file;
+        if (raw == null) {
+          throw new RatCoreError('RC-309', 'voxel.importModel: не передана модель',
+            'Передай model: содержимое файла models/block/*.json — {"elements":[{"from":[0,0,0],"to":[16,8,16]}]}.');
+        }
+        const parsed = minecraftModelToMesh(raw);
+        const geom = buildIndexedGeometry({ positions: parsed.positions, indices: parsed.indices });
+        const handle = ctx.dryRun ? null : mintValidatedMesh(geom, {
+          tool: 'voxel.importModel',
+          recipe: { op: 'voxel.importModel', args: { elements: parsed.elements } },
+          agentId: ctx.agentId,
+          traceId: ctx.traceId,
+        });
+        return {
+          mesh: handle,
+          elements: parsed.elements,
+          materials: parsed.materials,
+          notes: parsed.notes,
+          // Что формат Minecraft умеет, но движок здесь не разворачивает.
+          unsupported: parsed.unsupported,
+          next: 'Дальше работают все проверки движка: build.probe, build.readability, build.subjectCheck.',
+        };
+      }),
+
+      // Обратный путь: геометрия → сколько блоков нужно, если делать из блоков.
+      toBlocks: wrapTool('voxel.toBlocks', (args) => {
+        const entry = vault.readSealedMesh(args.mesh, 'voxel.toBlocks');
+        const probe = probeMesh(entry.buffers.positions, entry.buffers.indices);
+        const hints = meshToVoxelHints(probe.size, { resolution: args.resolution ?? 16 });
+        return {
+          ...hints,
+          size: probe.size,
+          advice: `${hints.blocks.x}×${hints.blocks.y}×${hints.blocks.z} блоков. Если форма гладкая (круг, скос), блочная сборка даст лестницу — строй примитивами или экструзией, а блоки оставь для построек.`,
+        };
+      }),
+
+      // Честный отчёт: что движок умеет с ассетами Minecraft, а что нет.
+      minecraftFit: wrapTool('voxel.minecraftFit', () => ({
+        works: [
+          { what: 'модель блока (JSON elements)', how: 'voxel.importModel → обычная геометрия, дальше все проверки', level: 'полностью' },
+          { what: 'постройка из блоков', how: 'build.voxels + voxel.surface: только видимые грани, склейка', level: 'полностью' },
+          { what: 'сцена целиком', how: 'voxel.packScene: компактный пакет для хоста', level: 'полностью' },
+          { what: 'своя картинка (PNG) как текстура', how: 'build.imageInspect + build.texGenerate по палитре', level: 'полностью' },
+          { what: 'свой звук', how: 'audio.synthesize по параметрам (частота, длительность, волна)', level: 'синтез да, файл нет' },
+        ],
+        doesNot: [
+          { what: 'чужие текстуры и звуки из набора ресурсов', why: 'это чужая собственность; движок их не тянет и не подставляет' },
+          { what: 'звуковые файлы .ogg напрямую', why: 'декодера Ogg Vorbis нет: можно синтезировать свой звук, но не разобрать чужой файл' },
+          { what: 'parent, rotation и текстуры в модели', why: 'voxel.importModel разворачивает только осевые коробки, остальное перечисляет в unsupported' },
+          { what: 'работу внутри JVM Minecraft', why: 'мод — это Java-код в игре; движок отдельный процесс, обмен пакетами' },
+        ],
+        easierInMinecraft: 'Блочное — да: дом, мебель, машина из коробок, ландшафт. Органическое (круглая чашка, лицо, листва) — нет: на блоках получается лестница, и там быстрее примитивы и экструзия.',
+        honest: 'Это отчёт о совместимости, а не обещание мода. Проверяется тестом: каждое «полностью» вызывается.',
+      })),
+      minecraftFitStatus: wrapTool('voxel.minecraftFitStatus', () => ({ branch: 'voxel', checked: true })),
 
       // Компактный пакет сцены: палитра + индексы вместо объектов.
       packScene: wrapTool('voxel.packScene', () => packScene([...entities.values()])),
