@@ -261,9 +261,10 @@ export function createCity(T, rng) {
       const family=16+((i*3+j)%8+8)%8;
       for(const op of modelRecipe(family*64+8+((i+j)%8+8)%8)) {
         const [px,h,pz]=op.offset, ax=px-4.8, ay=5.1-pz;
-        add(near,op.args,ax,ay,h+.27);
+        near.push({...op,offset:[ax,h+.27,-ay]});
         if(h>=1.55) continue;
-        const {w,d,radius}=op.args;
+        const {w,d}=op.args;
+        const radius=op.args.radius ?? (op.args.profile && Math.max(...op.args.profile.map(([r])=>r)));
         walls.push(radius ? {x:ax,y:ay,w:radius*2,d:radius*2,radius} : {x:ax,y:ay,w,d});
       }
       solid(.48,.87,.52,'#576b63',5.7,-5,.27);

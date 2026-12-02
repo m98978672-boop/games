@@ -20,6 +20,7 @@ export function modelRecipe(id) {
   const add=(shape,args,x,y,z,color)=>ops.push({tool:'build.primitive',args:{shape,...args,color},offset:[x,y,z]});
   const b=(a,c,e,x,y,z,col=body)=>add('box',{w:a,h:c,d:e},x,y,z,col);
   const cylinder=(r,height,x,y,z,col=body)=>add('cylinder',{radius:r,h:height,segments:12},x,y,z,col);
+  const lathe=(profile,x,y,z,color=body)=>ops.push({tool:'build.lathe',args:{profile,segments:20+2*p,color},offset:[x,y,z]});
   const posts=(n,height,z=0,start=0) => { for(let i=0;i<n;i++) b(.08,height,.08,(i/(n-1)-.5)*(w-.12),start,z); };
   const shelves=(n,start=.18,end=h)=>{for(let i=0;i<n;i++) b(w,.08,d,0,start+(end-start)*i/(n-1),0,trim);};
   const legs=(height)=>{posts(2,height,-d*.42);posts(2,height,d*.42);};
@@ -32,7 +33,7 @@ export function modelRecipe(id) {
     case 5: b(w,h*.5,d,0,0,0);legs(h);b(w+.14,.09,d+.18,0,h,0,trim);b(w*.9,.08,d+.1,0,h*.5,0,detail);break;
     case 6: b(w,.07,d*.62,0,0,0);posts(3+g%4,.52,-d*.22,.07); b(w,.08,.08,0,.59,-d*.22,trim);break;
     case 7: b(w,.16,d,0,0,0);b(w*.8,.14,d*.76,0,.16,0,trim);b(w*.58,.15,d*.5,0,.3,0);break;
-    case 8: cylinder(d*.38,.45,0,0,0,trim);cylinder(.07,h*.48,0,.45,0);add('sphere',{radius:w*.28,h:w*.56,segments:10},0,.45+h*.48,0,'#648c69');break;
+    case 8: lathe([[d*.27,0],[d*.31,.035],[d*.37,.34],[d*.39,.39],[d*.40,.42],[d*.39,.45],[d*.31,.45],[d*.30,.38]],0,0,0,trim);cylinder(.07,h*.48,0,.45,0);add('sphere',{radius:w*.28,h:w*.56,segments:10},0,.45+h*.48,0,'#648c69');break;
     case 9: cylinder(.21,.12,0,0,0);cylinder(.07,h,0,.12,0);b(w*.82,.31,.09,0,h+.12,0,detail);break;
     case 10: b(w,.12,d,0,.25,0,trim);legs(.25); for(const z of [-d*.46,d*.46]){posts(2+g%4,.42,z,.37);b(w,.07,.07,0,.79,z);}break;
     case 11: posts(2+g%4,h,0);b(w,.07,.09,0,h,0);b(w,.07,.09,0,h*.3,0,trim);break;
@@ -49,11 +50,12 @@ export function modelRecipe(id) {
       cylinder(.18,.09,0,0,0); cylinder(.055,h*.77,0,.09,0);
       b(w*.22,.33,d*.26,0,h*.77,0,trim); b(w*.15,.125,.028,0,h*.77+.145,d*.13,'#414c49');break;
     case 18:
-      cylinder(.23,.11,0,0,0); cylinder(.16,h*.58,0,.11,0,'#9c5944');
-      cylinder(.19,.11,0,.11+h*.58,0,'#b97654');
+      const cap=.11+h*.58;
+      lathe([[.23,0],[.24,.035],[.24,.075],[.21,.10],[.16,.125],[.15,cap-.11],[.158,cap-.048],[.19,cap-.02],[.192,cap+.018],[.171,cap+.057],[.139,cap+.083],[.087,cap+.102],[.062,cap+.11]],0,0,0,'#9c5944');
       for(const x of [-.19,.19]) b(.13,.16,.19,x,.11+h*.32,0,'#b97654');break;
     case 19:
-      cylinder(d*.19,.10,0,0,0); cylinder(d*.135,h*.77,0,.10,0);
+      const r=d*.135, top=.10+h*.77;
+      lathe([[r*1.43,0],[r*1.44,.025],[r*1.42,.065],[r*1.17,.096],[r,.13],[r,.10+h*.52],[r,top-.09],[r*.96,top-.044],[r*.81,top-.015],[r*.60,top]],0,0,0);
       cylinder(d*.137,.13,0,.10+h*.60,0,detail);break;
     case 20:
       posts(2,h*.42); b(w*.68,h*.47,d*.51,0,h*.42,0,'#526e76');
@@ -87,7 +89,7 @@ export function modelRecipe(id) {
     case 5: front(w*.57,.20,.04,0,h-.21,d*.38,trim);b(w*.58,.06,d*.57,0,h-.275,0,steel);break;
     case 6: b(w*.91,q,.10,0,.07,-d*.22,steel);break;
     case 7: front(w*.39,.08,q,0,.19,d*.38,detail);break;
-    case 8: cylinder(d*.397,.047+q,0,.40,0,body);break;
+    case 8: cylinder(d*.30,.018+q*.15,0,.371,0,'#574737');break;
     case 9: front(w*.54,.12,q,0,h+.21,.045,trim);break;
     case 10: for(const x of [-w*.44,w*.44])b(q,.045,d,x,.37,0,dark);break;
     case 11: for(let k=0;k<2+(g%4);k++) b(q,h*.65,.05,(k/(1+(g%4))-.5)*w*.87,h*.30,0,trim);break;

@@ -2,27 +2,27 @@
   "totals": {
     "Город": {
       "meshes": 843,
-      "triangles": 1859740,
-      "watertight": 317,
+      "triangles": 1860940,
+      "watertight": 318,
       "open": 0,
       "nonManifold": 0,
       "degen": 0,
       "uvZero": 0,
       "uvFlip": 0,
       "normalMismatch": 0,
-      "tJunctions": 753032
+      "tJunctions": 752912
     },
     "Каталог": {
       "meshes": 1536,
-      "triangles": 330128,
-      "watertight": 232,
+      "triangles": 418832,
+      "watertight": 296,
       "open": 0,
       "nonManifold": 0,
       "degen": 0,
       "uvZero": 0,
       "uvFlip": 0,
       "normalMismatch": 0,
-      "tJunctions": 125460
+      "tJunctions": 119892
     }
   },
   "groups": {
@@ -40,15 +40,15 @@
     },
     "Город / near": {
       "meshes": 100,
-      "triangles": 836092,
-      "watertight": 0,
+      "triangles": 837292,
+      "watertight": 1,
       "open": 0,
       "nonManifold": 0,
       "degen": 0,
       "uvZero": 0,
       "uvFlip": 0,
       "normalMismatch": 0,
-      "tJunctions": 364932
+      "tJunctions": 364812
     },
     "Город / far": {
       "meshes": 85,
@@ -388,7 +388,7 @@
     },
     "Каталог / Вазон": {
       "meshes": 64,
-      "triangles": 14336,
+      "triangles": 38912,
       "watertight": 0,
       "open": 0,
       "nonManifold": 0,
@@ -396,7 +396,7 @@
       "uvZero": 0,
       "uvFlip": 0,
       "normalMismatch": 0,
-      "tJunctions": 1536
+      "tJunctions": 576
     },
     "Каталог / Стойка указателя": {
       "meshes": 64,
@@ -508,7 +508,7 @@
     },
     "Каталог / Гидрант": {
       "meshes": 64,
-      "triangles": 18432,
+      "triangles": 54144,
       "watertight": 0,
       "open": 0,
       "nonManifold": 0,
@@ -516,19 +516,19 @@
       "uvZero": 0,
       "uvFlip": 0,
       "normalMismatch": 0,
-      "tJunctions": 7168
+      "tJunctions": 4096
     },
     "Каталог / Боллард": {
       "meshes": 64,
-      "triangles": 12288,
-      "watertight": 0,
+      "triangles": 40704,
+      "watertight": 64,
       "open": 0,
       "nonManifold": 0,
       "degen": 0,
       "uvZero": 0,
       "uvFlip": 0,
       "normalMismatch": 0,
-      "tJunctions": 1536
+      "tJunctions": 0
     },
     "Каталог / Почтовый ящик": {
       "meshes": 64,

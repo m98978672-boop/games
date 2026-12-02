@@ -59,3 +59,15 @@ test('кабины проходят приёмку RatCore, RatTex выдаёт 
     assert.equal(hashes.size,24);
   }
 });
+
+test('вазоны, гидранты и болларды имеют многорядный профиль и минимум 240 треугольников в корпусе',()=>{
+  const {build}=createEngine({}).tools;
+  for(const family of [8,18,19]) for(const profile of [0,7]) {
+    const op=modelRecipe(family*64+profile*8).find(o=>o.tool==='build.lathe');
+    assert.ok(op.args.profile.length>=8);
+    const mesh=build.fromRecipe({ops:[op],stitch:false});
+    assert.ok(mesh.ok,JSON.stringify(mesh.error));
+    const report=build.inspect({mesh:mesh.data});
+    assert.ok(report.ok && report.data.triCount>=240 && report.data.watertight);
+  }
+});
