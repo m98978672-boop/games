@@ -1,7 +1,7 @@
 /*!
  * RatCore v1.0.0 — браузерный бандл (ratcore.bundle.js)
  * ------------------------------------------------------------
- * АВТОМАТИЧЕСКИ СОБРАН из 65 ES-модулей папки ratcore/
+ * АВТОМАТИЧЕСКИ СОБРАН из 66 ES-модулей папки ratcore/
  * инструментом ratcore/tools/build-browser-bundle.mjs.
  * Руками не редактировать: правьте исходники в ratcore/src/* и
  * пересоберите: node ratcore/tools/build-browser-bundle.mjs
@@ -5616,6 +5616,396 @@ function edgeOnBoundary(tri, neighbours, vertexTris) {
     exports["arrayInstances"] = arrayInstances;
     exports["deformMesh"] = deformMesh;
     exports["simplifyMesh"] = simplifyMesh;
+  });
+
+  __define("src/assets/mesh-readability.js", function (exports, __import) {
+    var { RatCoreError } = __import("src/core/seal.js");
+    var { meshIslands } = __import("src/assets/mesh-inspect.js");
+/* Читаемость силуэта: видно ли, ЧТО это, с одного взгляда.
+
+   Зачем это отдельно от пропорций. Пропорции отвечают на вопрос «стул ли
+   это по числам»: сиденье 45 см, спинка 40. Но модель может пройти все
+   числа и всё равно выглядеть плохо: ножки толщиной 8 мм (в кадре их нет),
+   деталь, висящая в воздухе, силуэт, слившийся в один блок — сбоку такой
+   стул читается как тумба.
+
+   Человек судит по силуэту, а не по числам. Здесь силуэт и меряется:
+   заливка против выпуклой оболочки (сплошной блок или форма с просветами),
+   толщина самых мелких частей относительно целого, части, не касающиеся
+   остального.
+
+   Это не «вкус». Вкус — «спинка слишком прямая», «цвет не тот». Здесь только
+   то, что можно посчитать и что объективно ломает восприятие: невидимые
+   детали, висящие в воздухе куски, силуэт без единого просвета у предмета,
+   который без просветов не бывает.
+
+   Модуль чистый: вход — буферы модели, выход — числа и человеческий вывод. */
+
+
+
+
+// Виды: те же оси, что у рендера, но здесь нужен только силуэт.
+const VIEWS = {
+  front: { right: [1, 0, 0], up: [0, 1, 0], name: 'спереди' },
+  side: { right: [0, 0, 1], up: [0, 1, 0], name: 'сбоку' },
+  top: { right: [1, 0, 0], up: [0, 0, 1], name: 'сверху' },
+};
+
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+/**
+ * Заливка силуэта: какие пиксели закрыты моделью.
+ * Без z-буфера и света — для силуэта нужен сам факт перекрытия.
+ */
+function silhouetteMask(positions, indices, viewKey = 'front', { size = 96 } = {}) {
+  const view = VIEWS[viewKey];
+  if (!view) throw new RatCoreError('RC-103', `Неизвестный вид силуэта: ${viewKey}`, `Допустимы: ${Object.keys(VIEWS).join(', ')}.`);
+  const n = Math.max(32, Math.min(256, Math.floor(size) || 96));
+  const mask = new Uint8Array(n * n);
+  const verts = positions.length / 3;
+  if (!verts) return { mask, size: n, filled: 0, view: viewKey };
+
+  // Проекция вершин и границы в плоскости вида.
+  const pu = new Float64Array(verts);
+  const pv = new Float64Array(verts);
+  let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity;
+  for (let v = 0; v < verts; v++) {
+    const x = positions[v * 3], y = positions[v * 3 + 1], z = positions[v * 3 + 2];
+    const u = dot([x, y, z], view.right);
+    const w = dot([x, y, z], view.up);
+    pu[v] = u; pv[v] = w;
+    if (u < minU) minU = u; if (u > maxU) maxU = u;
+    if (w < minV) minV = w; if (w > maxV) maxV = w;
+  }
+  const spanU = Math.max(1e-9, maxU - minU);
+  const spanV = Math.max(1e-9, maxV - minV);
+  const scale = (n - 1) / Math.max(spanU, spanV);
+  const offU = (n - spanU * scale) / 2;
+  const offV = (n - spanV * scale) / 2;
+  // Y экрана вниз, Y модели вверх.
+  const sx = (u) => offU + (u - minU) * scale;
+  const sy = (w) => n - 1 - (offV + (w - minV) * scale);
+
+  let filled = 0;
+  const triCount = Math.floor(indices.length / 3);
+  for (let t = 0; t < triCount; t++) {
+    const a = indices[t * 3], b = indices[t * 3 + 1], c = indices[t * 3 + 2];
+    const ax = sx(pu[a]), ay = sy(pv[a]);
+    const bx = sx(pu[b]), by = sy(pv[b]);
+    const cx = sx(pu[c]), cy = sy(pv[c]);
+    const area2 = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+    if (Math.abs(area2) < 1e-9) continue;
+    const lo = Math.max(0, Math.floor(Math.min(ax, bx, cx)));
+    const hi = Math.min(n - 1, Math.ceil(Math.max(ax, bx, cx)));
+    const lo2 = Math.max(0, Math.floor(Math.min(ay, by, cy)));
+    const hi2 = Math.min(n - 1, Math.ceil(Math.max(ay, by, cy)));
+    for (let py = lo2; py <= hi2; py++) {
+      const y = py + 0.5;
+      for (let px = lo; px <= hi; px++) {
+        const x = px + 0.5;
+        // Барицентрика со знаком: точка внутри, если все три одного знака.
+        const w0 = ((bx - x) * (cy - y) - (by - y) * (cx - x)) / area2;
+        const w1 = ((cx - x) * (ay - y) - (cy - y) * (ax - x)) / area2;
+        const w2 = 1 - w0 - w1;
+        if (w0 < -0.001 || w1 < -0.001 || w2 < -0.001) continue;
+        const idx = py * n + px;
+        if (!mask[idx]) { mask[idx] = 1; filled++; }
+      }
+    }
+  }
+  return { mask, size: n, filled, view: viewKey };
+}
+
+/** Выпуклая оболочка точек (монотонная цепочка). */
+function hullPoints(points) {
+  if (points.length < 3) return 0;
+  const pts = points.slice().sort((p, q) => (p[0] - q[0]) || (p[1] - q[1]));
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lower = [];
+  for (const p of pts) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop();
+    lower.push(p);
+  }
+  const upper = [];
+  for (let i = pts.length - 1; i >= 0; i--) {
+    const p = pts[i];
+    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop();
+    upper.push(p);
+  }
+  return lower.slice(0, -1).concat(upper.slice(0, -1));
+}
+
+/* Оболочка, закрашенная ТЕМ ЖЕ правилом (центр пикселя внутри), что и силуэт.
+   Иначе сравнивать нельзя: площадь многоугольника по центрам пикселей меньше
+   числа закрашенных пикселей, и «сплошность» выходила 100% у любой формы. */
+function rasterizeHull(hull, n) {
+  const mask = new Uint8Array(n * n);
+  if (hull.length < 3) return { mask, filled: 0 };
+  const { points } = hull;
+  let filled = 0;
+  for (let i = 1; i + 1 < points.length; i++) {
+    const a = points[0], b = points[i], c = points[i + 1];
+    const area2 = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    if (Math.abs(area2) < 1e-9) continue;
+    const lo = Math.max(0, Math.floor(Math.min(a[0], b[0], c[0])));
+    const hi = Math.min(n - 1, Math.ceil(Math.max(a[0], b[0], c[0])));
+    const lo2 = Math.max(0, Math.floor(Math.min(a[1], b[1], c[1])));
+    const hi2 = Math.min(n - 1, Math.ceil(Math.max(a[1], b[1], c[1])));
+    for (let py = lo2; py <= hi2; py++) {
+      for (let px = lo; px <= hi; px++) {
+        const x = px + 0.5, y = py + 0.5;
+        const w0 = ((b[0] - x) * (c[1] - y) - (b[1] - y) * (c[0] - x)) / area2;
+        const w1 = ((c[0] - x) * (a[1] - y) - (c[1] - y) * (a[0] - x)) / area2;
+        const w2 = 1 - w0 - w1;
+        if (w0 < -0.001 || w1 < -0.001 || w2 < -0.001) continue;
+        const idx = py * n + px;
+        if (!mask[idx]) { mask[idx] = 1; filled++; }
+      }
+    }
+  }
+  return { mask, filled };
+}
+
+/**
+ * Заливка против выпуклой оболочки — «сплошной ли это блок».
+ * 1.0 — силуэт выпуклый (кирпич), 0.6 — с большими просветами (стул сбоку).
+ */
+function silhouetteSolidity(maskInfo) {
+  const { mask, size: n } = maskInfo;
+  if (!maskInfo.filled) return null;
+  const points = [];
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      if (mask[y * n + x]) points.push([x + 0.5, y + 0.5]);
+    }
+  }
+  const hull = rasterizeHull({ points: hullPoints(points) }, n);
+  if (!hull.filled) return null;
+  return Math.min(1, maskInfo.filled / hull.filled);
+}
+
+/**
+ * Самый крупный просвет внутри силуэта, в долях габарита вида.
+ * Считается по строкам: самая длинная непрерывная дырка, окружённая
+ * материалом слева и справа — то, что человек видит как «просвет».
+ */
+function widestGap(maskInfo) {
+  const { mask, size: n } = maskInfo;
+  let best = 0;
+  for (let y = 0; y < n; y++) {
+    let x = 0;
+    while (x < n) {
+      if (mask[y * n + x]) { x++; continue; }
+      let x2 = x;
+      while (x2 < n && !mask[y * n + x2]) x2++;
+      // Дырка должна быть между материалом, а не с краю кадра.
+      const leftSolid = x > 0 && mask[y * n + x - 1];
+      const rightSolid = x2 < n && mask[y * n + x2];
+      if (leftSolid && rightSolid) best = Math.max(best, x2 - x);
+      x = x2;
+    }
+  }
+  return best / n;
+}
+
+/** Части модели, которые не касаются остальных: висят в воздухе. */
+function floatingIslands(positions, indices, { tolerance = 0.004 } = {}) {
+  const islands = meshIslands(positions, indices);
+  if (islands.length < 2) return { islands: islands.length, floating: [] };
+  const boxes = islands.map((r) => r.bounds);
+  const touch = (a, b, tol) => (
+    a.minX - tol <= b.maxX && b.minX - tol <= a.maxX
+    && a.minY - tol <= b.maxY && b.minY - tol <= a.maxY
+    && a.minZ - tol <= b.maxZ && b.minZ - tol <= a.maxZ
+  );
+  const floating = [];
+  for (let i = 0; i < boxes.length; i++) {
+    let touches = false;
+    for (let j = 0; j < boxes.length; j++) {
+      if (i === j) continue;
+      if (touch(boxes[i], boxes[j], tolerance)) { touches = true; break; }
+    }
+    if (!touches) {
+      const b = boxes[i];
+      floating.push({
+        size: {
+          x: Number((b.maxX - b.minX).toFixed(4)),
+          y: Number((b.maxY - b.minY).toFixed(4)),
+          z: Number((b.maxZ - b.minZ).toFixed(4)),
+        },
+        y: Number(b.minY.toFixed(4)),
+      });
+    }
+  }
+  return { islands: islands.length, floating };
+}
+
+/**
+ * Толщина самых мелких частей относительно целого.
+ * Деталь тоньше 1.5% габарита в кадре исчезает: на стуле высотой 85 см это
+ * 13 мм — как раз «ножки из проволоки», которые на рендере не видно.
+ */
+function thinnestPart(positions, indices, size) {
+  const islands = meshIslands(positions, indices);
+  const maxDim = Math.max(size.x, size.y, size.z) || 0;
+  if (!maxDim) return null;
+  let thinnest = null;
+  for (const r of islands) {
+    const dims = [r.bounds.maxX - r.bounds.minX, r.bounds.maxY - r.bounds.minY, r.bounds.maxZ - r.bounds.minZ];
+    const t = Math.min(...dims);
+    if (!(t > 0)) continue;
+    const share = t / maxDim;
+    if (!thinnest || share < thinnest.share) {
+      thinnest = { thickness: t, share, dims: dims.map((v) => Number(v.toFixed(4))) };
+    }
+  }
+  if (!thinnest) return null;
+  return {
+    thickness: Number(thinnest.thickness.toFixed(4)),
+    share: Number(thinnest.share.toFixed(4)),
+    // Часть, у которой самая мелкая сторона — обычно ножка, ручка, обод.
+    part: thinnest.dims,
+  };
+}
+
+/* Сколько просвета в силуэте считается нормой. Предметы с ножками и
+   подвесами обязаны им давать: иначе силуэт = блок. Сплошные предметы
+   (меч, бутылка, дом) проверяются только на вменяемость. */
+/* Самая мелкая сторона детали в долях габарита. Меч и бутылка законно тонкие
+   (клинок, горлышко), а ножка стула тоньше 2% габарита — это проволока.
+   Числа из реальных размеров: у стула 85 см это 1.7 см (настоящие ножки
+   2–3 см), у лампы 1.6 м — 1.3 см (стойки бывают такие). */
+const MIN_PART_SHARE = {
+  chair: 0.02,
+  armchair: 0.02,
+  table: 0.02,
+  house: 0.02,
+  car: 0.01,
+  mug: 0.01,
+  bottle: 0.008,
+  sword: 0.005,
+  lamp: 0.008,
+};
+const DEFAULT_MIN_PART_SHARE = 0.015;
+
+/* Оценка «видно ли это на картинке»: рендер по умолчанию 256 px на вид. */
+const RENDER_PX = 240;
+
+const SOLIDITY_LIMIT = {
+  chair: 0.82,
+  armchair: 0.86,
+  table: 0.82,
+  lamp: 0.86,
+  mug: 0.94,
+  sword: 0.97,
+  house: 0.97,
+  car: 0.94,
+  bottle: 0.96,
+};
+
+/**
+ * Полный отчёт о читаемости. Ошибки — в терминах того, что видно глазами.
+ */
+function readabilityReport(positions, indices, { subject = null, size = null } = {}) {
+  if (!positions || !indices || indices.length < 3) {
+    throw new RatCoreError('RC-201', 'Нечего измерять: нет граней', 'Передай mesh: хэндл модели.');
+  }
+  const s = size || { x: 1, y: 1, z: 1 };
+  const views = {};
+  for (const key of Object.keys(VIEWS)) {
+    const info = silhouetteMask(positions, indices, key, { size: 96 });
+    views[key] = {
+      view: key,
+      name: VIEWS[key].name,
+      filled: Number((info.filled / (info.size * info.size)).toFixed(4)),
+      solidity: (() => { const v = silhouetteSolidity(info); return v === null ? null : Number(v.toFixed(3)); })(),
+      widestGap: Number(widestGap(info).toFixed(3)),
+    };
+  }
+  const floating = floatingIslands(positions, indices);
+  const thin = thinnestPart(positions, indices, s);
+  const maxDim = Math.max(s.x || 0, s.y || 0, s.z || 0) || 1;
+
+  const issues = [];
+  // 1. Висящие в воздухе части: с любой стороны это видно сразу.
+  if (floating.floating.length) {
+    const f = floating.floating[0];
+    issues.push({
+      code: 'floating_part',
+      what: 'деталь висит в воздухе и не касается остальной модели',
+      got: floating.floating.length,
+      fix: `сдвинь её к остальному или убери: между ней и моделью зазор (на высоте ${(f.y * 100).toFixed(0)} см). Ближайшая деталь должна касаться или соединяться перемычкой`,
+    });
+  }
+  // 2. Детали, которых не видно. Порог зависит от предмета: клинок меча тонкий
+  // законно, ножка стула из проволоки — нет. Плюс переводим в пиксели рендера:
+  // «2 пикселя в кадре 256» — это то, что человек реально не увидит.
+  const minShare = subject ? (MIN_PART_SHARE[subject] ?? DEFAULT_MIN_PART_SHARE) : DEFAULT_MIN_PART_SHARE;
+  if (thin && thin.share < minShare) {
+    const px = (thin.thickness / maxDim) * RENDER_PX;
+    issues.push({
+      code: 'invisible_detail',
+      what: `самая тонкая часть — ${(thin.thickness * 100).toFixed(1)} см, это ${px.toFixed(1)} пикселя в кадре: её не видно`,
+      got: Number((thin.thickness * 100).toFixed(1)),
+      fix: `при габарите ${(maxDim * 100).toFixed(0)} см деталь должна быть не тоньше ${(maxDim * minShare * 100).toFixed(1)} см — тогда это ${(minShare * RENDER_PX).toFixed(0)}+ пикселя и читается`,
+    });
+  }
+  // 3. Силуэт-блок. Считаем НЕ «самый сплошной вид», а самый удачный: у стула
+  // сверху сплошное сиденье — это правильно. Блок — когда просвета нет НИ В
+  // ОДНОМ виде, то есть модель с любой стороны выглядит кирпичом.
+  const limit = subject ? SOLIDITY_LIMIT[subject] : null;
+  if (limit !== null && limit !== undefined) {
+    const gapBest = Math.max(...Object.values(views).map((v) => v.widestGap));
+    const best = Object.values(views)
+      .filter((v) => v.solidity !== null)
+      .sort((a, b) => a.solidity - b.solidity)[0];
+    // Плита (столешница, сиденье как деталь) просвета не даёт законно: она
+    // выпуклая во всех видах. За блок её не считаем.
+    const thinSlab = (s.y || 0) > 0 && (s.y || 0) <= 0.18 && (s.y || 0) < (s.x || 0) * 0.4;
+    if (best && gapBest < 0.05 && !thinSlab) {
+      issues.push({
+        code: 'blocky_silhouette',
+        what: `силуэт читается как сплошной блок: просвета между деталями нет ни с одной стороны (лучший вид — ${best.name}, заливка ${(best.solidity * 100).toFixed(0)}%)`,
+        got: Number(best.solidity.toFixed(3)),
+        fix: `просвет в лучшем случае ${(gapBest * 100).toFixed(0)}% габарита. Разнеси ноги, оторви сиденье от пола, оставь воздух между деталями`,
+      });
+    }
+  }
+  // 4. Совсем пустой кадр с одной стороны: модель плоская, как открытка.
+  const emptyView = Object.values(views).find((v) => v.filled < 0.004);
+  if (emptyView) {
+    issues.push({
+      code: 'flat_silhouette',
+      what: `в виде ${emptyView.name} модель почти не занимает кадр — она плоская`,
+      got: emptyView.filled,
+      fix: 'у модели нет толщины по этой оси: вытяни её (build.scale по нужной оси) или это ошибка сборки',
+    });
+  }
+
+  const worstCode = issues[0] ? issues[0].code : null;
+  const verdict = issues.length
+    ? `с виду не читается: ${issues.map((i) => i.what).join('; ')}`
+    : 'силуэт читается: детали видны, части соединены, у формы есть просветы';
+
+  return {
+    subject,
+    views,
+    islands: floating.islands,
+    floatingParts: floating.floating,
+    thinnest: thin,
+    issues,
+    verdict,
+    worstCode,
+    ok: issues.length === 0,
+    honest: 'Оценка по силуэту: видимость деталей, связность, просветы. Вкус, посадка и стиль здесь не оцениваются — это не «правильный ответ», а проверка на то, что модель не разваливается на глаз.',
+  };
+}
+    exports["silhouetteMask"] = silhouetteMask;
+    exports["silhouetteSolidity"] = silhouetteSolidity;
+    exports["widestGap"] = widestGap;
+    exports["floatingIslands"] = floatingIslands;
+    exports["thinnestPart"] = thinnestPart;
+    exports["readabilityReport"] = readabilityReport;
   });
 
   __define("src/assets/mesh-surface.js", function (exports, __import) {
@@ -17731,6 +18121,12 @@ const VIOLATIONS = Object.freeze({
     means: 'Работа закрыта, но пропорции не те: стул без спинки, табурет вместо стула, стол-тумба, кружка-тарелка.',
     fix: 'build.subjectCheck({ mesh, subject }) покажет, что именно не так. Правь крупную форму и детали по списку fixes, потом проверь снова.',
   },
+  unreadable_shape: {
+    weight: 30,
+    title: 'Не читается',
+    means: 'Пропорции верные, а на картинке не разобрать: детали тоньше пикселя, часть висит в воздухе, силуэт без единого просвета.',
+    fix: 'build.readability({ mesh }) назовёт виновника по-человечески: «ножка 8 мм — это 2 пикселя в кадре», «деталь висит в воздухе на 90 см», «просвета нет ни с одной стороны».',
+  },
   invented_shape: {
     weight: 15,
     title: 'Форма выдумана',
@@ -17765,7 +18161,7 @@ const LEVELS = Object.freeze([
 
 /** Нарушения, которые сеть не может закрыть сама — только делом или решением пользователя. */
 const MANUAL_BLOCKED_KINDS = Object.freeze(new Set([
-  'empty_claim', 'repeated_claim', 'one_shot', 'mesh_with_holes', 'no_verification', 'invented_shape', 'missing_photo', 'unlike_subject',
+  'empty_claim', 'repeated_claim', 'one_shot', 'mesh_with_holes', 'no_verification', 'invented_shape', 'missing_photo', 'unlike_subject', 'unreadable_shape',
 ]));
 
 /** Чистые инструменты, которые карантин никогда не блокирует. */
@@ -17776,7 +18172,7 @@ const ALWAYS_ALLOWED = new Set([
   'build.paint', 'build.photo', 'build.imageInspect', 'build.imageViews', 'build.imageGrid',
   'work.start', 'work.step', 'work.help', 'work.rules', 'work.finish', 'work.audit', 'tools.research.find',
   'conduct.status', 'conduct.debts', 'conduct.promise', 'conduct.appeal', 'conduct.waive', 'conduct.can', 'conduct.resolve',
-  'build.fillHoles', 'build.subjectCheck', 'build.proportions',
+  'build.fillHoles', 'build.subjectCheck', 'build.proportions', 'build.readability',
 ]);
 
 /* Ошибка «чистого» инструмента — не повод для долга: это либо кривой хэндл,
@@ -18258,6 +18654,7 @@ function levelFor(score) {
     var { describeShape, paintTexture, planarUnwrap } = __import("src/assets/mesh-surface.js");
     var { lintRecipe, repairRecipe } = __import("src/assets/recipe-lint.js");
     var { guessSubject, subjectGuide, checkSubject, SUBJECTS } = __import("src/assets/proportions.js");
+    var { readabilityReport } = __import("src/assets/mesh-readability.js");
     var { WorkLedger, answerHelp, auditSession, guessTaskType, shouldResearch } = __import("src/tools/work-ledger.js");
     var { ConductBook, LEVELS, VIOLATIONS, levelFor, MANUAL_BLOCKED_KINDS } = __import("src/tools/conduct-ledger.js");
     var { Software3DRenderer } = __import("src/render/software-3d.js");
@@ -18355,6 +18752,7 @@ function levelFor(score) {
 
 
 
+
 const ALL_BRANCH_NAMES = [
   ...CORE_BRANCHES,
   ...STANDARD_MODULES,
@@ -18370,7 +18768,10 @@ function nowMs() {
 function createRatCoreEngine(config = {}) {
   const seed = Number(config.seed ?? 1337) | 0;
   const profile = resolveModuleProfile(config);
-  const vault = createToolGuardVault();
+  // Русские названия для сообщений: в долг протокола идёт «стул», а не «chair».
+const SUBJECT_TITLES = Object.fromEntries(SUBJECTS.map((x) => [x.id, x.title]));
+
+const vault = createToolGuardVault();
   // Барьер 1: одноразовый захват печати исключительно официальным toolkit
   const mint = vault.claimMintAuthority('ratcore-toolkit');
   const clock = createClock(config.clock || {});
@@ -18631,13 +19032,31 @@ function createRatCoreEngine(config = {}) {
       };
     }
     let probe;
+    let read;
     try {
       const entry = vault.readSealedMeshById(handle, 'work.finish');
       probe = probeMesh(entry.buffers.positions, entry.buffers.indices);
+      read = readabilityReport(entry.buffers.positions, entry.buffers.indices, { subject, size: probe.size });
     } catch {
       return null;
     }
-    return checkSubject(subject, probe);
+    const result = checkSubject(subject, probe);
+    if (!result) return null;
+    // Пропорции отвечают «стул ли это», читаемость — «видно ли, что это стул».
+    // Одно без другого не работает: модель с верными числами и ножками из
+    // проволоки проходит по высотам и всё равно выглядит плохо.
+    return {
+      ...result,
+      readability: read,
+      // Две разные беды, и лечить их надо по-разному:
+      //   proportionsMismatch — «это не стул» (высоты, детали, монолит);
+      //   readability         — «стул, но на картинке не разобрать» (толщина,
+      //                         висящие части, силуэт без просвета).
+      proportionsMismatch: Boolean(result.mismatch),
+      mismatch: Boolean(result.mismatch || (read && !read.ok)),
+      verdict: [result.verdict, read && !read.ok ? read.verdict : ''].filter(Boolean).join('. '),
+      fixes: [...(result.fixes || []), ...((read && read.issues) || []).map((i) => i.fix)],
+    };
   }
 
   /* Что сейчас разрешено и что нет — коротким списком для RC-313.
@@ -19490,14 +19909,57 @@ function createRatCoreEngine(config = {}) {
             evidence: { subject, checks: result.checks },
           });
         }
+        // Сверка предмета — это «то ли это». Сразу за ней отвечаем и на второй
+        // вопрос: «видно ли это». Одно без другого бесполезно: у модели с
+        // проволочными ножками числа верные, и сеть уйдёт довольная.
+        const read = readabilityReport(entry.buffers.positions, entry.buffers.indices, {
+          subject, size: probe.size,
+        });
+        // Вторая беда — отдельный долг: числа верные, а картинка не читается.
+        if (ctx.workId && !read.ok) {
+          conductBook.record({
+            workId: ctx.workId,
+            kind: 'unreadable_shape',
+            message: `${guide.title}: ${read.verdict}`,
+            evidence: { issues: read.issues.map((i) => i.code) },
+          });
+        }
         return {
           ...result,
+          proportionsMismatch: Boolean(result.mismatch),
+          readability: read,
+          mismatch: Boolean(result.mismatch || !read.ok),
+          fixes: [...(result.fixes || []), ...read.issues.map((i) => i.fix)],
+          verdict: [result.verdict, read.ok ? '' : read.verdict].filter(Boolean).join('. '),
           guide: {
             asPersonSeesIt: guide.asPersonSeesIt,
             mustHave: guide.mustHave,
             size: guide.size,
           },
         };
+      }),
+
+      // Читаемость силуэта: видно ли, ЧТО это, с одного взгляда. Пропорции
+      // отвечают «стул ли это по числам», а здесь — «видно ли, что это стул»:
+      // не исчезают ли ножки, не висит ли деталь в воздухе, не слился ли
+      // силуэт в блок.
+      readability: wrapTool('build.readability', (args, ctx) => {
+        const entry = vault.readSealedMesh(args.mesh, 'build.readability');
+        const probe = probeMesh(entry.buffers.positions, entry.buffers.indices);
+        const subject = args.subject ? String(args.subject) : (ctx.workId ? (workLedger.get(ctx.workId) || {}).subject || null : null);
+        const report = readabilityReport(entry.buffers.positions, entry.buffers.indices, {
+          subject,
+          size: probe.size,
+        });
+        if (ctx.workId && !report.ok) {
+          conductBook.record({
+            workId: ctx.workId,
+            kind: 'unreadable_shape',
+            message: `${SUBJECT_TITLES[subject] || 'модель'}: ${report.verdict}`,
+            evidence: { issues: report.issues.map((i) => i.code) },
+          });
+        }
+        return report;
       }),
 
       // Ориентиры предмета без модели: «как это выглядит и каким должно быть».
@@ -20127,6 +20589,12 @@ function createRatCoreEngine(config = {}) {
             title: subjectCheck.title,
             verdict: subjectCheck.verdict,
             fixes: subjectCheck.fixes,
+            // Пропорции и читаемость — разные разговоры: «не похоже на стул»
+            // и «похоже, но на картинке не разобрать». Смешивать нельзя,
+            // иначе совет «поправь высоту» даётся там, где высота верная.
+            proportionsMismatch: Boolean(subjectCheck.proportionsMismatch),
+            proportionsVerdict: subjectCheck.verdict,
+            readability: subjectCheck.readability || null,
           };
         }
         const report = workLedger.finish({
@@ -21808,8 +22276,9 @@ function suggestPlan(taskType) {
     '4. Собери черновик инструментами build.*, начни с крупной формы нужного габарита.',
     '5. Посмотри на результат: build.snapshot + build.probe (числа) + build.inspect (дефекты).',
     '6. Сверь с предметом: build.subjectCheck({ mesh }) — скажет, похоже ли это на стул/стол/кружку и что именно править.',
-    '7. Поправь то, что не так: build.bevel / boolean / deform / simplify — точечно, не переписывай всё.',
-    '8. Закрой задачу через work.finish: он честно скажет, что осталось.',
+    '7. Проверь, что видно глазом: build.readability({ mesh }) — не тоньше ли детали пикселя, не висит ли часть в воздухе, есть ли в силуэте просвет.',
+    '8. Поправь то, что не так: build.bevel / boolean / deform / simplify — точечно, не переписывай всё.',
+    '9. Закрой задачу через work.finish: он честно скажет, что осталось.',
   ];
   if (taskType === 'photo') {
     common.splice(3, 0, '3.5. Фото → модель: build.photo ({ images, view }), впадины дорисовывай отдельными деталями.');
@@ -21921,7 +22390,11 @@ function auditSession(session) {
   // Похоже ли на задуманный предмет. Это не «качество поверхности», а самое
   // главное: стул без спинки — недоделанный стул, даже если оболочка закрыта.
   if (session.subjectMismatch) {
-    problems.push(`не похоже на ${session.subjectMismatch.title}: ${session.subjectMismatch.fixes[0] || session.subjectMismatch.verdict}`);
+    const m = session.subjectMismatch;
+    const lead = m.proportionsMismatch
+      ? `не похоже на ${m.title}`
+      : `${m.title} по числам сходится, но с виду не читается`;
+    problems.push(`${lead}: ${m.fixes[0] || m.verdict}`);
   }
 
   const claimedDone = session.outcome ? session.outcome.claimedDone : true;
@@ -22817,7 +23290,7 @@ class OccupancyBrick64 {
   var api = {
     VERSION: namespace.RATCORE_VERSION || '1.0.0',
     BUNDLE: 'ratcore.bundle.js',
-    MODULE_COUNT: 65,
+    MODULE_COUNT: 66,
     createEngine: namespace.createEngine,
     namespace: namespace,
   };

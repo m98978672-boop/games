@@ -43,6 +43,7 @@ import { cropSilhouette, findViewSheet, gridTiles, inspectImage, readImage } fro
 import { describeShape, paintTexture, planarUnwrap } from '../assets/mesh-surface.js';
 import { lintRecipe, repairRecipe } from '../assets/recipe-lint.js';
 import { guessSubject, subjectGuide, checkSubject, SUBJECTS } from '../assets/proportions.js';
+import { readabilityReport } from '../assets/mesh-readability.js';
 import { WorkLedger, answerHelp, auditSession, guessTaskType, shouldResearch } from './work-ledger.js';
 import { ConductBook, LEVELS, VIOLATIONS, levelFor, MANUAL_BLOCKED_KINDS } from './conduct-ledger.js';
 import { Software3DRenderer } from '../render/software-3d.js';
@@ -95,7 +96,10 @@ function nowMs() {
 export function createRatCoreEngine(config = {}) {
   const seed = Number(config.seed ?? 1337) | 0;
   const profile = resolveModuleProfile(config);
-  const vault = createToolGuardVault();
+  // Русские названия для сообщений: в долг протокола идёт «стул», а не «chair».
+const SUBJECT_TITLES = Object.fromEntries(SUBJECTS.map((x) => [x.id, x.title]));
+
+const vault = createToolGuardVault();
   // Барьер 1: одноразовый захват печати исключительно официальным toolkit
   const mint = vault.claimMintAuthority('ratcore-toolkit');
   const clock = createClock(config.clock || {});
@@ -356,13 +360,31 @@ export function createRatCoreEngine(config = {}) {
       };
     }
     let probe;
+    let read;
     try {
       const entry = vault.readSealedMeshById(handle, 'work.finish');
       probe = probeMesh(entry.buffers.positions, entry.buffers.indices);
+      read = readabilityReport(entry.buffers.positions, entry.buffers.indices, { subject, size: probe.size });
     } catch {
       return null;
     }
-    return checkSubject(subject, probe);
+    const result = checkSubject(subject, probe);
+    if (!result) return null;
+    // Пропорции отвечают «стул ли это», читаемость — «видно ли, что это стул».
+    // Одно без другого не работает: модель с верными числами и ножками из
+    // проволоки проходит по высотам и всё равно выглядит плохо.
+    return {
+      ...result,
+      readability: read,
+      // Две разные беды, и лечить их надо по-разному:
+      //   proportionsMismatch — «это не стул» (высоты, детали, монолит);
+      //   readability         — «стул, но на картинке не разобрать» (толщина,
+      //                         висящие части, силуэт без просвета).
+      proportionsMismatch: Boolean(result.mismatch),
+      mismatch: Boolean(result.mismatch || (read && !read.ok)),
+      verdict: [result.verdict, read && !read.ok ? read.verdict : ''].filter(Boolean).join('. '),
+      fixes: [...(result.fixes || []), ...((read && read.issues) || []).map((i) => i.fix)],
+    };
   }
 
   /* Что сейчас разрешено и что нет — коротким списком для RC-313.
@@ -1215,14 +1237,57 @@ export function createRatCoreEngine(config = {}) {
             evidence: { subject, checks: result.checks },
           });
         }
+        // Сверка предмета — это «то ли это». Сразу за ней отвечаем и на второй
+        // вопрос: «видно ли это». Одно без другого бесполезно: у модели с
+        // проволочными ножками числа верные, и сеть уйдёт довольная.
+        const read = readabilityReport(entry.buffers.positions, entry.buffers.indices, {
+          subject, size: probe.size,
+        });
+        // Вторая беда — отдельный долг: числа верные, а картинка не читается.
+        if (ctx.workId && !read.ok) {
+          conductBook.record({
+            workId: ctx.workId,
+            kind: 'unreadable_shape',
+            message: `${guide.title}: ${read.verdict}`,
+            evidence: { issues: read.issues.map((i) => i.code) },
+          });
+        }
         return {
           ...result,
+          proportionsMismatch: Boolean(result.mismatch),
+          readability: read,
+          mismatch: Boolean(result.mismatch || !read.ok),
+          fixes: [...(result.fixes || []), ...read.issues.map((i) => i.fix)],
+          verdict: [result.verdict, read.ok ? '' : read.verdict].filter(Boolean).join('. '),
           guide: {
             asPersonSeesIt: guide.asPersonSeesIt,
             mustHave: guide.mustHave,
             size: guide.size,
           },
         };
+      }),
+
+      // Читаемость силуэта: видно ли, ЧТО это, с одного взгляда. Пропорции
+      // отвечают «стул ли это по числам», а здесь — «видно ли, что это стул»:
+      // не исчезают ли ножки, не висит ли деталь в воздухе, не слился ли
+      // силуэт в блок.
+      readability: wrapTool('build.readability', (args, ctx) => {
+        const entry = vault.readSealedMesh(args.mesh, 'build.readability');
+        const probe = probeMesh(entry.buffers.positions, entry.buffers.indices);
+        const subject = args.subject ? String(args.subject) : (ctx.workId ? (workLedger.get(ctx.workId) || {}).subject || null : null);
+        const report = readabilityReport(entry.buffers.positions, entry.buffers.indices, {
+          subject,
+          size: probe.size,
+        });
+        if (ctx.workId && !report.ok) {
+          conductBook.record({
+            workId: ctx.workId,
+            kind: 'unreadable_shape',
+            message: `${SUBJECT_TITLES[subject] || 'модель'}: ${report.verdict}`,
+            evidence: { issues: report.issues.map((i) => i.code) },
+          });
+        }
+        return report;
       }),
 
       // Ориентиры предмета без модели: «как это выглядит и каким должно быть».
@@ -1852,6 +1917,12 @@ export function createRatCoreEngine(config = {}) {
             title: subjectCheck.title,
             verdict: subjectCheck.verdict,
             fixes: subjectCheck.fixes,
+            // Пропорции и читаемость — разные разговоры: «не похоже на стул»
+            // и «похоже, но на картинке не разобрать». Смешивать нельзя,
+            // иначе совет «поправь высоту» даётся там, где высота верная.
+            proportionsMismatch: Boolean(subjectCheck.proportionsMismatch),
+            proportionsVerdict: subjectCheck.verdict,
+            readability: subjectCheck.readability || null,
           };
         }
         const report = workLedger.finish({

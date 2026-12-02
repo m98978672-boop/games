@@ -188,8 +188,9 @@ function suggestPlan(taskType) {
     '4. Собери черновик инструментами build.*, начни с крупной формы нужного габарита.',
     '5. Посмотри на результат: build.snapshot + build.probe (числа) + build.inspect (дефекты).',
     '6. Сверь с предметом: build.subjectCheck({ mesh }) — скажет, похоже ли это на стул/стол/кружку и что именно править.',
-    '7. Поправь то, что не так: build.bevel / boolean / deform / simplify — точечно, не переписывай всё.',
-    '8. Закрой задачу через work.finish: он честно скажет, что осталось.',
+    '7. Проверь, что видно глазом: build.readability({ mesh }) — не тоньше ли детали пикселя, не висит ли часть в воздухе, есть ли в силуэте просвет.',
+    '8. Поправь то, что не так: build.bevel / boolean / deform / simplify — точечно, не переписывай всё.',
+    '9. Закрой задачу через work.finish: он честно скажет, что осталось.',
   ];
   if (taskType === 'photo') {
     common.splice(3, 0, '3.5. Фото → модель: build.photo ({ images, view }), впадины дорисовывай отдельными деталями.');
@@ -301,7 +302,11 @@ export function auditSession(session) {
   // Похоже ли на задуманный предмет. Это не «качество поверхности», а самое
   // главное: стул без спинки — недоделанный стул, даже если оболочка закрыта.
   if (session.subjectMismatch) {
-    problems.push(`не похоже на ${session.subjectMismatch.title}: ${session.subjectMismatch.fixes[0] || session.subjectMismatch.verdict}`);
+    const m = session.subjectMismatch;
+    const lead = m.proportionsMismatch
+      ? `не похоже на ${m.title}`
+      : `${m.title} по числам сходится, но с виду не читается`;
+    problems.push(`${lead}: ${m.fixes[0] || m.verdict}`);
   }
 
   const claimedDone = session.outcome ? session.outcome.claimedDone : true;
