@@ -6,6 +6,8 @@ export const CORE_BRANCHES = Object.freeze([
   // «работу» и «поиск справки» можно выключить, ими и не пользуются. Цена
   // нулевая, пока их не зовут (Zero-Cost Opt-In).
   'work',
+  // Протокол нарушений: замечает плохую работу и создаёт последствия.
+  'conduct',
 ]);
 
 export const STANDARD_MODULES = Object.freeze([

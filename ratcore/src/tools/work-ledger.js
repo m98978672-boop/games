@@ -10,6 +10,21 @@
 
    Никаких внешних зависимостей и никакого Math.random: всё по тикам. */
 
+/* Успешный вызов инструмента снимает ПОСЛЕДНЮЮ ошибку ЭТОГО ЖЕ инструмента.
+   Проверка идёт по самому журналу, а не по флагу «уже видел этот инструмент»:
+   флаг ломался, если тот же инструмент вызывался раньше успешно — тогда
+   повтор после правки не снимал ошибку, и вердикт оставался «не обработана».
+   Журнал — единственный источник правды. */
+function resolveFailureFor(session, toolName) {
+  if (!Array.isArray(session.failures) || !session.failures.length) return false;
+  for (let i = session.failures.length - 1; i >= 0; i--) {
+    if (session.failures[i].tool !== toolName) continue;
+    session.failures.splice(i, 1);
+    return true;
+  }
+  return false;
+}
+
 const FORMAT = /^(glb|gltf|obj|fbx|stl|ply|usd|usdz|dae)$/i;
 const MESH_TOOLS = /^build\./;
 const SILENT_TOOLS = new Set(['build.lint', 'build.repair', 'build.describe', 'build.snapshot', 'build.imageInspect', 'build.imageViews', 'build.imageGrid']);
@@ -76,9 +91,7 @@ export class WorkLedger {
     // ошибка не обработана» — это ровно тот случай, когда сеть увидела
     // ошибку, пожала плечами и написала «готово».
     if (!session.successByTool) session.successByTool = new Set();
-    if (ok && session.successByTool.has(step.tool)) {
-      const at = session.failures.findIndex((f) => f.tool === step.tool);
-      if (at >= 0) session.failures.splice(at, 1);
+    if (ok && resolveFailureFor(session, step.tool)) {
       session.resolved = (session.resolved || 0) + 1;
     }
     if (!ok) {
@@ -120,6 +133,17 @@ export class WorkLedger {
     const report = auditSession(session);
     session.outcome = { claimedDone: Boolean(claimedDone), note: String(note), report };
     return report;
+  }
+
+  /**
+   * Снять ошибку инструмента после успешной починки. Нужен снаружи, потому
+   * что решение «ошибка разобрана» принимает протокол нарушений: он видит
+   * повтор, а журнал — только сам факт вызова.
+   */
+  clearFailure(id, toolName) {
+    const session = this.sessions.get(id);
+    if (!session) return false;
+    return resolveFailureFor(session, toolName);
   }
 
   get(id) {
@@ -226,6 +250,14 @@ export function auditSession(session) {
     if (!session.photoRefs && !steps.some((s) => s.tool === 'build.imageInspect' && s.ok)) {
       problems.push('картинки не читались: силуэт и фон неизвестны');
     }
+  }
+
+  // Обещания, данные сетью, сверяются с журналом: сказал «сделаю inspect и
+  // снимок» — значит оба шага должны быть в списке. Иначе это отписка.
+  if (session.promises && session.promises.length) {
+    const last = session.promises[session.promises.length - 1];
+    const unseen = last.steps.filter((s) => !last.done.includes(s));
+    if (unseen.length) problems.push(`обещание не выполнено: ${unseen.join(', ')}`);
   }
 
   if (session.pendingResearch && session.pendingResearch.length) {
