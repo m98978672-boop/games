@@ -47,6 +47,7 @@ import { readabilityReport } from '../assets/mesh-readability.js';
 import { GENRES, guessGenre, genreGuide, analogyVerdict, measureSurface, measurePalette, distinctHues, describeSurface } from '../assets/style-profile.js';
 import { sanitizeResult } from './guard-protocol.js';
 import { voxelSurfaceReport, packScene, unpackScene, minecraftModelToMesh, meshToVoxelHints } from '../assets/minecraft-bridge.js';
+import { buildStructure, buildSchematic, buildDatapack, functionFile, simpleHouse } from '../assets/minecraft-datapack.js';
 import { profileCalls, parallelReport, frameBudget } from './perf-profile.js';
 import { WorkLedger, answerHelp, auditSession, guessTaskType, shouldResearch } from './work-ledger.js';
 import { ConductBook, LEVELS, VIOLATIONS, levelFor, MANUAL_BLOCKED_KINDS } from './conduct-ledger.js';
@@ -1892,6 +1893,64 @@ const vault = createToolGuardVault();
           ...hints,
           size: probe.size,
           advice: `${hints.blocks.x}×${hints.blocks.y}×${hints.blocks.z} блоков. Если форма гладкая (круг, скос), блочная сборка даст лестницу — строй примитивами или экструзией, а блоки оставь для построек.`,
+        };
+      }),
+
+      // ─────────── Работа дополнением к основа (без модов) ───────────
+      // Датапак и .schem — штатные способы, которыми Minecraft принимает чужой
+      // контент сам, без модов. Это и есть «доп к основе»: игра остаётся собой.
+      structure: wrapTool('voxel.structure', (args) => buildStructure(args.blocks || [], { name: args.name || 'build' })),
+
+      schematic: wrapTool('voxel.schematic', (args) => buildSchematic(args.blocks || [], { name: args.name || 'build' })),
+
+      // Готовая маленькая постройка: пол, стены, крыша, дверной проём.
+      house: wrapTool('voxel.house', (args) => {
+        const blocks = simpleHouse(args);
+        return {
+          blocks: blocks.length,
+          sample: blocks.slice(0, 3),
+          structure: buildStructure(blocks, { name: args.name || 'house' }),
+          hint: 'Дальше: voxel.structure для датапака или voxel.schematic для WorldEdit.',
+        };
+      }),
+
+      datapack: wrapTool('voxel.datapack', (args) => {
+        const ns = args.name || 'ratcore';
+        const files = [];
+        // Функции: либо готовые, либо простые команды.
+        if (Array.isArray(args.functions)) {
+          for (const f of args.functions) files.push(functionFile(ns, f.name, f.commands || []));
+        }
+        if (Array.isArray(args.commands) && args.commands.length) {
+          files.push(functionFile(ns, args.functionName || 'main', args.commands));
+        }
+        // Постройка внутрь набора: структура — отдельным файлом.
+        if (Array.isArray(args.blocks) && args.blocks.length) {
+          const st = buildStructure(args.blocks, { name: args.structureName || 'build' });
+          files.push({
+            path: `data/${ns}/structures/${args.structureName || 'build'}.json`,
+            content: JSON.stringify(st.structure, null, 2),
+          });
+        }
+        if (!files.length) {
+          throw new RatCoreError('RC-309', 'voxel.datapack: нечего положить',
+            'Передай commands: ["say раз"], functions: [{ name, commands }] или blocks: [...] для постройки.');
+        }
+        const pack = buildDatapack(files, {
+          name: ns,
+          packFormat: args.packFormat ?? 48,
+          description: args.description || 'RatCore',
+        });
+        return {
+          ...pack,
+          // Как положить на диск: хост запишет entries как есть.
+          install: `world/datapacks/${pack.name}/`,
+          steps: [
+            'Сохрани каждый entry по его path внутри папки набора.',
+            'В игре: /reload',
+            'Проверь: /datapack list — набор должен быть в списке.',
+            'Вызови: /function <namespace>:<имя> или /place structure <namespace>:<имя>',
+          ],
         };
       }),
 

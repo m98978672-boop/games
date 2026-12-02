@@ -2485,6 +2485,51 @@
         "статус"
       ],
       "tier": "asset"
+    },
+    {
+      "branch": "voxel",
+      "id": "voxel.datapack",
+      "summary": "Датапак: функции, структуры и pack.mcmeta — игра читает без модов",
+      "tags": [
+        "майнкрафт",
+        "датапак",
+        "дополнение",
+        "структура"
+      ],
+      "tier": "asset"
+    },
+    {
+      "branch": "voxel",
+      "id": "voxel.structure",
+      "summary": "Постройка → структура Minecraft (формат игры, /place structure)",
+      "tags": [
+        "майнкрафт",
+        "постройка",
+        "структура"
+      ],
+      "tier": "asset"
+    },
+    {
+      "branch": "voxel",
+      "id": "voxel.schematic",
+      "summary": "Постройка → .schem для WorldEdit (gzip + NBT, //paste)",
+      "tags": [
+        "майнкрафт",
+        "worldedit",
+        "schem"
+      ],
+      "tier": "asset"
+    },
+    {
+      "branch": "voxel",
+      "id": "voxel.house",
+      "summary": "Готовая маленькая постройка: пол, стены, крыша, дверной проём",
+      "tags": [
+        "майнкрафт",
+        "дом",
+        "постройка"
+      ],
+      "tier": "asset"
     }
   ]
 }
