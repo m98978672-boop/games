@@ -1,0 +1,420 @@
+/* Честный протокол работы нейросети в движке.
+
+   Проблема, которую решает модуль: сеть получает задачу «сделай кресло»,
+   делает один вызов, видит `ok: true` и пишет «готово». Модели нет, форма
+   ни на что не похожа, дефектов сотни — но по журналу всё «успешно».
+
+   Здесь журнал устроен так, что «успешно» и «доведено до конца» — разные
+   вещи. Каждый шаг записывается; в конце движок сам говорит, что осталось
+   несделанным, и требует либо доделать, либо честно сказать «не смог».
+
+   Никаких внешних зависимостей и никакого Math.random: всё по тикам. */
+
+/* Успешный вызов инструмента снимает ПОСЛЕДНЮЮ ошибку ЭТОГО ЖЕ инструмента.
+   Проверка идёт по самому журналу, а не по флагу «уже видел этот инструмент»:
+   флаг ломался, если тот же инструмент вызывался раньше успешно — тогда
+   повтор после правки не снимал ошибку, и вердикт оставался «не обработана».
+   Журнал — единственный источник правды. */
+function resolveFailureFor(session, toolName) {
+  if (!Array.isArray(session.failures) || !session.failures.length) return false;
+  for (let i = session.failures.length - 1; i >= 0; i--) {
+    if (session.failures[i].tool !== toolName) continue;
+    session.failures.splice(i, 1);
+    return true;
+  }
+  return false;
+}
+
+const FORMAT = /^(glb|gltf|obj|fbx|stl|ply|usd|usdz|dae)$/i;
+const MESH_TOOLS = /^build\./;
+const SILENT_TOOLS = new Set(['build.lint', 'build.repair', 'build.describe', 'build.snapshot', 'build.imageInspect', 'build.imageViews', 'build.imageGrid']);
+
+function budgetFor(taskType) {
+  // Сколько шагов считается «поработал всерьёз». Числа не магические: это
+  // минимальный цикл «посмотрел, собрал, проверил, поправил».
+  switch (taskType) {
+    case 'mesh': return { minSteps: 4, minChecks: 2, needVisual: true };
+    case 'scene': return { minSteps: 6, minChecks: 2, needVisual: true };
+    case 'texture': return { minSteps: 3, minChecks: 1, needVisual: true };
+    case 'text': return { minSteps: 1, minChecks: 0, needVisual: false };
+    default: return { minSteps: 3, minChecks: 1, needVisual: true };
+  }
+}
+
+export class WorkLedger {
+  constructor() {
+    this.sessions = new Map();
+    this.seq = 1;
+  }
+
+  start({ goal = '', taskType = null, agentId = 'ai-1', photoRefs = 0 } = {}) {
+    const id = `work_${this.seq++}`;
+    const type = taskType || guessTaskType(goal);
+    const session = {
+      id,
+      goal: String(goal),
+      taskType: type,
+      agentId,
+      startedAtTick: null,
+      steps: [],
+      failures: [],
+      successByTool: new Set(),
+      pendingResearch: [],
+      askedHelp: false,
+      photoRefs: Number(photoRefs) || 0,
+      outcome: null,
+      budget: budgetFor(type),
+    };
+    this.sessions.set(id, session);
+    return { id, taskType: type, budget: session.budget, plan: suggestPlan(type) };
+  }
+
+  log({ id, tool, args = null, ok = true, errorCode = null, note = '', result = null, trackFailure = true } = {}) {
+    const session = this.sessions.get(id);
+    if (!session) return null;
+    const step = {
+      n: session.steps.length + 1,
+      tool: String(tool || 'unknown'),
+      ok: Boolean(ok),
+      errorCode: errorCode || (ok ? null : 'unknown'),
+      note: String(note || ''),
+      // Из результата вытаскиваем только то, что нужно для выводов: число
+      // граней, дефекты, факт картинки. Хранить ответы целиком нельзя —
+      // журнал разбухнет на мегабайты.
+      measure: result ? measureOf(result) : null,
+    };
+    session.steps.push(step);
+    // Неудачный вызов — это тоже работа, но проверок не добавляет.
+    //
+    // Если после ошибки сеть вызвала тот же инструмент и он прошёл, ошибка
+    // считается разобранной. Иначе `work.finish` честно скажет: «последняя
+    // ошибка не обработана» — это ровно тот случай, когда сеть увидела
+    // ошибку, пожала плечами и написала «готово».
+    if (!session.successByTool) session.successByTool = new Set();
+    if (ok && resolveFailureFor(session, step.tool)) {
+      session.resolved = (session.resolved || 0) + 1;
+    }
+    if (!ok && trackFailure) {
+      if (!Array.isArray(session.failures)) session.failures = [];
+      session.failures.push({ tool: step.tool, errorCode: step.errorCode, n: step.n });
+    }
+    session.successByTool.add(step.tool);
+    return step;
+  }
+
+  research({ id, topic, reason = '', found = false, source = null } = {}) {
+    const session = this.sessions.get(id);
+    if (!session) return null;
+    const item = {
+      topic: String(topic || ''),
+      reason: String(reason || ''),
+      found: Boolean(found),
+      source: source ? String(source) : null,
+      n: session.steps.length + 1,
+    };
+    session.steps.push({ n: item.n, tool: 'research.find', ok: found, errorCode: found ? null : 'NOT_FOUND', note: item.topic, measure: null });
+    if (!found) session.pendingResearch.push(item);
+    return item;
+  }
+
+  help({ id, topic = '', question = '' } = {}) {
+    const session = this.sessions.get(id);
+    if (session) {
+      session.askedHelp = true;
+      session.steps.push({ n: session.steps.length + 1, tool: 'work.help', ok: true, errorCode: null, note: topic || question, measure: null });
+    }
+    return answerHelp(topic || question);
+  }
+
+  /** Финал: что сделано, что осталось, можно ли называть это готовым. */
+  finish({ id, claimedDone = true, note = '', subjectMismatch = null } = {}) {
+    const session = this.sessions.get(id);
+    if (!session) return null;
+    // Несовпадение с предметом — такая же причина не принимать финал, как
+    // дыры или отсутствие проверки. Раньше оно проверялось уже ПОСЛЕ отчёта,
+    // и сеть получала «работа доведена», хотя на стуле не было спинки.
+    if (subjectMismatch) session.subjectMismatch = subjectMismatch;
+    const report = auditSession(session);
+    session.outcome = { claimedDone: Boolean(claimedDone), note: String(note), report };
+    return report;
+  }
+
+  /**
+   * Снять ошибку инструмента после успешной починки. Нужен снаружи, потому
+   * что решение «ошибка разобрана» принимает протокол нарушений: он видит
+   * повтор, а журнал — только сам факт вызова.
+   */
+  clearFailure(id, toolName) {
+    const session = this.sessions.get(id);
+    if (!session) return false;
+    return resolveFailureFor(session, toolName);
+  }
+
+  get(id) {
+    return this.sessions.get(id) || null;
+  }
+
+  /* Запомнить модель, которую оставила работа. Нужен снаружи: хэндл знает
+     только движок (в журнале хранится лишь triCount, чтобы он не разбухал).
+     При финале по этому хэндлу проверяются пропорции предмета. */
+  rememberMesh(id, handle) {
+    const session = this.sessions.get(id);
+    if (!session || !handle) return false;
+    // Храним ID, а не сам хэндл. Хэндл — замороженный объект, и как ключ в
+    // Map он живёт только пока жива ссылка; журнал же должен пережить шаг.
+    // Имя поля оставлено для совместимости с чтением в checkWorkSubject.
+    session.lastMeshId = handle.id || null;
+    session.lastMesh = handle.id || null;
+    return true;
+  }
+}
+
+/** Тип задачи по формулировке — грубо, но полезно для бюджета шагов. */
+export function guessTaskType(goal) {
+  const g = String(goal || '').toLowerCase();
+  if (/(фото|photo|скин|screenshot|reference|референс|прислал картинк)/.test(g)) return 'photo';
+  if (/(текстур|texture|материал|skin|окрас)/.test(g)) return 'texture';
+  if (/(сцен|scene|уровен|level|комнат|локац|карт)/.test(g)) return 'scene';
+  if (/(модел|model|меш|mesh|деталь|предмет|существ|персонаж|объект|\.glb|\.obj)/.test(g)) return 'mesh';
+  if (/(игр|game)/.test(g)) return 'scene';
+  return 'mesh';
+}
+
+function suggestPlan(taskType) {
+  const common = [
+    '1. Понять задачу: если нужно «как на фото» — прочитай картинки (build.imageInspect) и назови ракурсы.',
+    '2. Если не знаешь, как выглядит предмет — найди справку (tools.research.find), не выдумывай форму.',
+    '3. Если просят «как там, но по-другому» — style.guide({ goal }) даст жанр коридорами, style.reference — что искать. Похоже по духу и своё по факту: копия не принимается.',
+    '4. Узнай, как предмет выглядит в числах: build.proportions({ goal }) — габарит и обязательные детали. Это ориентир, а не догма, но грубая ошибка (стул без спинки) — не стилизация.',
+    '5. Собери черновик инструментами build.*, начни с крупной формы нужного габарита.',
+    '6. Посмотри на результат: build.snapshot + build.probe (числа) + build.inspect (дефекты).',
+    '7. Сверь с предметом: build.subjectCheck({ mesh }) — скажет, похоже ли это на стул/стол/кружку и что именно править.',
+    '8. Проверь, что видно глазом: build.readability({ mesh }) — не тоньше ли детали пикселя, не висит ли часть в воздухе, есть ли в силуэте просвет.',
+    '9. Поправь то, что не так: build.bevel / boolean / deform / simplify — точечно, не переписывай всё.',
+    '10. Закрой задачу через work.finish: он честно скажет, что осталось.',
+  ];
+  if (taskType === 'photo') {
+    common.splice(3, 0, '3.5. Фото → модель: build.photo ({ images, view }), впадины дорисовывай отдельными деталями.');
+  }
+  return common;
+}
+
+function measureOf(result) {
+  const out = {};
+  const data = result && result.data ? result.data : result;
+  const defects = (result && result.defects) || (data && data.defects) || null;
+  if (defects && typeof defects.open === 'number') {
+    out.open = defects.open;
+    out.nonManifold = defects.nonManifold;
+  }
+  const mesh = data && (data.__kind === 'RatCoreMeshHandle' ? data : data.mesh);
+  if (mesh && typeof mesh === 'object' && mesh.triCount) out.triCount = mesh.triCount;
+  // Хэндл последней модели: нужен, чтобы при финале проверить пропорции
+  // именно того, что осталось, а не того, что было в середине работы.
+  if (mesh && typeof mesh === 'object' && mesh.id) out.meshId = mesh.id;
+  if (data && data.report && typeof data.report === 'object') {
+    if (data.report.after) out.triCount = data.report.after;
+    if (data.report.volume != null) out.volume = data.report.volume;
+  }
+  if (data && data.base64) out.hasImage = true;
+  if (data && data.format && data.base64) out.hasImage = true;
+  if (data && (data.volume != null || data.triangles != null)) {
+    if (data.volume != null) out.volume = Number(Number(data.volume).toFixed(4));
+    if (data.islands != null) out.islands = data.islands;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+/**
+ * Проверка «работа доведена до конца». Возвращает не оценку в баллах, а
+ * список конкретных причин, по которым говорить «готово» нельзя.
+ */
+export function auditSession(session) {
+  const steps = session.steps || [];
+  const budget = session.budget || budgetFor(session.taskType);
+  const problems = [];
+  const good = [];
+
+  const meshSteps = steps.filter((s) => MESH_TOOLS.test(s.tool) && s.ok && !SILENT_TOOLS.has(s.tool));
+  const checks = steps.filter((s) => (s.tool === 'build.inspect' || s.tool === 'build.probe' || s.tool === 'build.describe') && s.ok);
+  const visuals = steps.filter((s) => s.tool === 'build.snapshot' && s.ok);
+  const fixes = steps.filter((s) => ['build.repair', 'build.boolean', 'build.bevel', 'build.simplify', 'build.weld', 'build.fillHoles', 'build.deform', 'build.deleteFaces', 'build.mirror', 'build.loopCut', 'build.inset', 'build.subdivide'].includes(s.tool) && s.ok);
+  const failures = Array.isArray(session.failures) ? session.failures : steps.filter((s) => !s.ok);
+
+  if (meshSteps.length === 0) problems.push('нет ни одной успешной сборки: говорить «готово» не о чем');
+  else good.push(`сборок: ${meshSteps.length}`);
+
+  if (checks.length < budget.minChecks) {
+    problems.push(`проверок результата ${checks.length}, а нужно минимум ${budget.minChecks}: build.inspect/build.probe не вызывались`);
+  } else {
+    // Берём последнюю проверку, в которой ЕСТЬ числа дефектов. build.probe
+    // их не даёт, и если он вызван после inspect, дыры «терялись» из
+    // вывода — модель с 4 открытыми рёбрами проходила как готовая.
+    const withDefects = [...checks].reverse().find((c) => c.measure && typeof c.measure.open === 'number');
+    const last = withDefects || checks[checks.length - 1];
+    if (last.measure && last.measure.open > 0) {
+      problems.push(`последняя проверка показывает ${last.measure.open} открытых рёбер — модель с дырами не готова`);
+    } else if (last.measure && last.measure.nonManifold > 0) {
+      problems.push(`последняя проверка показывает ${last.measure.nonManifold} неманифолдных рёбер`);
+    } else {
+      good.push('последняя проверка чистая');
+    }
+  }
+
+  if (session.taskType !== 'text' && budget.needVisual && visuals.length === 0) {
+    problems.push('нет ни одного снимка (build.snapshot): форму не видели, значит «похоже» утверждать нельзя');
+  } else if (visuals.length) good.push('снимок есть');
+
+  if (steps.length < budget.minSteps) {
+    problems.push(`шагов всего ${steps.length}, для задачи «${session.taskType}» нужно минимум ${budget.minSteps} — это один вызов, а не работа`);
+  }
+
+  if (session.taskType === 'photo') {
+    const photoSteps = steps.filter((s) => s.tool === 'build.photo' && s.ok);
+    if (!photoSteps.length) problems.push('задача про фото, но build.photo ни разу не вызван с картинками');
+    if (!session.photoRefs && !steps.some((s) => s.tool === 'build.imageInspect' && s.ok)) {
+      problems.push('картинки не читались: силуэт и фон неизвестны');
+    }
+  }
+
+  // Обещания, данные сетью, сверяются с журналом: сказал «сделаю inspect и
+  // снимок» — значит оба шага должны быть в списке. Иначе это отписка.
+  if (session.promises && session.promises.length) {
+    const last = session.promises[session.promises.length - 1];
+    const unseen = last.steps.filter((s) => !last.done.includes(s));
+    if (unseen.length) problems.push(`обещание не выполнено: ${unseen.join(', ')}`);
+  }
+
+  if (session.pendingResearch && session.pendingResearch.length) {
+    problems.push(`справка не нашлась по темам: ${session.pendingResearch.map((p) => p.topic).join(', ')} — надо сказать об этом, а не выдумывать`);
+  }
+
+  if (failures.length) {
+    const last = failures[failures.length - 1];
+    problems.push(`последняя ошибка не обработана: ${last.tool} → ${last.errorCode}. Повтори вызов после правки — успешный повтор снимает ошибку`);
+  }
+
+  if (fixes.length === 0 && meshSteps.length >= 2) {
+    // Не приговор: простая деталь может собраться с первого раза. Поэтому
+    // это предупреждение, а не блокирующая проблема.
+    good.push('правок не потребовалось');
+  }
+
+  // Похоже ли на задуманный предмет. Это не «качество поверхности», а самое
+  // главное: стул без спинки — недоделанный стул, даже если оболочка закрыта.
+  if (session.subjectMismatch) {
+    const m = session.subjectMismatch;
+    const lead = m.proportionsMismatch
+      ? `не похоже на ${m.title}`
+      : `${m.title} по числам сходится, но с виду не читается`;
+    problems.push(`${lead}: ${m.fixes[0] || m.verdict}`);
+  }
+
+  const claimedDone = session.outcome ? session.outcome.claimedDone : true;
+  const honest = problems.length === 0;
+  return {
+    sessionId: session.id,
+    goal: session.goal,
+    taskType: session.taskType,
+    steps: steps.length,
+    buildSteps: meshSteps.length,
+    checks: checks.length,
+    visuals: visuals.length,
+    fixes: fixes.length,
+    failures: failures.length,
+    // Главный вывод. Если работа не доведена, а сеть сказала «готово» —
+    // это и есть та самая «быстрая и нечестная» работа.
+    done: honest,
+    claimedDone,
+    verdict: honest
+      ? (claimedDone ? 'работа доведена до конца' : 'сделано, но сеть не объявила финал')
+      : claimedDone
+        ? 'НЕЛЬЗЯ называть это готовым — есть незакрытые пункты'
+        : 'честно: работа не закончена',
+    problems,
+    good,
+    next: honest ? [] : nextActions(problems, session),
+  };
+}
+
+function nextActions(problems, session) {
+  const actions = [];
+  if (problems.some((p) => p.includes('build.inspect') || p.includes('открытых'))) {
+    actions.push('вызови build.inspect({ mesh }) и закрой дыры: build.fillHoles (затянуть петли) или build.weld (щели по швам)');
+  }
+  if (problems.some((p) => p.includes('снимка'))) actions.push('сделай build.snapshot({ mesh, views: ["front","iso","top"] }) и посмотри глазами');
+  if (problems.some((p) => p.includes('фото'))) actions.push('разбери картинки: build.imageInspect, затем build.photo({ images: [...] })');
+  if (problems.some((p) => p.includes('справка'))) actions.push('скажи прямо: «не знаю, как это выглядит» — и попроси фото или ссылку');
+  if (problems.some((p) => p.includes('последняя ошибка'))) actions.push('разбери последнюю ошибку: в ней есть код и autoFixHint, применив его, а не переписывая код');
+  if (problems.some((p) => p.includes('шагов'))) actions.push('продолжай: черновик → проверка → точечная правка');
+  if (!actions.length) actions.push('разберись, что именно осталось недоделанным, и либо доделай, либо скажи честно');
+  void session;
+  return actions;
+}
+
+/** Короткая справка: как собрать то-то и то-то. Без интернета. */
+const HELP_TOPICS = [
+  {
+    keys: ['пропорц', 'пропорции', 'как выглядит', 'каким должен', 'norm', 'scale'],
+    text: 'Ориентиры предмета: build.proportions({ goal: "сделай стул" }) или subject: "chair". Движок знает стул, кресло, стол, кружку, меч, дом, машину, бутылку и лампу: габарит, обязательные детали и коридоры по высоте. Проверка готовой модели — build.subjectCheck({ mesh }). Числа — не догма: стилизация допустима, грубая ошибка (нет спинки у стула) — нет.',
+  },
+  {
+    keys: ['кресл', 'chair'],
+    text: 'Кресло: сиденье — build.primitive box с фаской (bevel 0.03), спинка — второй box, повёрнутый через build.deform или поставленный под углом в build.array/offset, ножки — четыре цилиндра build.primitive cylinder r=0.03. Собери через build.combine, потом build.bevel по краям и build.snapshot для проверки. Глубина сиденья 0.45–0.5, высота сиденья 0.45, спинка до 0.85.',
+  },
+  {
+    keys: ['стол', 'table'],
+    text: 'Стол: столешница box 1.2×0.04×0.8 на высоте 0.72, ножки — четыре box 0.06×0.72×0.06 по углам. Фаска 0.005 на кромках. Проверь, что ножки стоят на земле (probe.placement.onGround).',
+  },
+  {
+    keys: ['дом', 'house', 'здан'],
+    text: 'Дом: коробка + крыша. Корпус — build.primitive box, крыша — build.primitive roof или два наклонных box; окна — build.deleteFaces по плоской грани (island: true) либо вырез build.boolean цилиндром/кубом. Обязательно build.inspect: у дома с проёмами часто остаются открытые рёбра.',
+  },
+  {
+    keys: ['дракон', 'существ', 'животн', 'персонаж', 'character', 'dragon'],
+    text: 'Существо: базовое тело — сфера или капсула (build.primitive capsule), к ней build.deform (сжатие/изгиб) для формы, конечности — цилиндры через build.array, голова — сфера. Крылья — плоские контуры build.extrude. Такой формы нет среди примитивов: сначала фото (build.photo) или справка, потом сборка.',
+  },
+  {
+    keys: ['меч', 'sword', 'клинок'],
+    text: 'Меч: клинок — build.extrude плоского контура (две длинные стороны + остриё), рукоять — цилиндр, гарда — box. Толщина клинка 0.01–0.02, длина 0.8–1.1. Фаска по кромке обязательна, иначе клинок выглядит пластиной.',
+  },
+  {
+    keys: ['фото', 'photo', 'по фото', 'с фото'],
+    text: 'По фото: 1) build.imageInspect — размеры, фон, где объект; 2) если снимков несколько — по одному ракурсу на файл (front/side/top), иначе build.imageViews найдёт сетку и build.imageGrid её разрежет; 3) build.photo({ images: [{ image, view }] }) — получаешь оболочку по силуэтам; 4) впадины, которых не видно в силуэте, дорисовывай отдельными деталями и build.boolean; 5) build.snapshot и сравни с фото глазами.',
+  },
+  {
+    keys: ['текстур', 'texture', 'материал', 'окрас', 'покрас'],
+    text: 'Текстура: build.unwrap (cylindrical для тел вращения, planar для плоских), затем build.paint (solid / gradient / noise / radial). Цвет — #RRGGBB или имя. Проверь build.inspect: uvZero и uvFlip должны быть нулевыми.',
+  },
+  {
+    keys: ['силуэт', 'оболочка', 'hull'],
+    text: 'Оболочка по силуэтам: пересечение силуэтов даёт объём, но не впадины. Полезно для мебели, посуды, простых фигур. Для лица и сложных форм нужны либо больше ракурсов, либо ручная доработка.',
+  },
+];
+
+export function answerHelp(topic) {
+  const t = String(topic || '').toLowerCase();
+  const hits = HELP_TOPICS.filter((h) => h.keys.some((k) => t.includes(k)));
+  if (!hits.length) {
+    return {
+      found: false,
+      topic: String(topic || ''),
+      hint: 'В подсказках движка такого нет. Если предмет реальный и ты не знаешь, как он выглядит — найди справку (tools.research.find) или попроси фото; выдумывать форму нельзя.',
+      known: HELP_TOPICS.map((h) => h.keys[0]),
+    };
+  }
+  return {
+    found: true,
+    topic: hits[0].keys[0],
+    text: hits.map((h) => h.text).join('\n\n'),
+    // Подсказка — не приказ: пропорции можно менять, если задача просит.
+    note: 'Числа — разумные ориентиры для обычного масштаба (метр = 1 единица), а не догма.',
+  };
+}
+
+/** Есть ли в тексте признак, что модель надо искать, а не выдумывать. */
+export function shouldResearch(goal) {
+  const g = String(goal || '').toLowerCase();
+  if (FORMAT.test(g)) return true;
+  return /(как выглядит|не знаю|найди|поищи|референс|reference|look up|search|что такое|прототип)/.test(g);
+}

@@ -28,7 +28,7 @@ function weldKeyAt(x, y, z) {
   return `${Math.round(x * WELD_QUANT)}|${Math.round(y * WELD_QUANT)}|${Math.round(z * WELD_QUANT)}`;
 }
 
-function computeBounds(positions) {
+export function computeBounds(positions) {
   let minX = Infinity, minY = Infinity, minZ = Infinity;
   let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
   for (let i = 0; i < positions.length; i += 3) {
@@ -515,7 +515,11 @@ function finalizeGeometry(posArr, idxArr, uvArr = null, colorHex = '#88b4d8', op
       if (compactUV) uvsIn = compactUV;
     }
   }
-  const smooth = opts.smooth !== false;
+  // keepWeld: правка формы. Плоские нормали тут НЕ разрывают вершины — иначе
+  // связность теряется, а вместе с ней работают упрощение и следующие правки.
+  // Считаем нормали по углу: ребро 90° жёстче порога, поэтому грань остаётся
+  // плоской на вид, а сетка — связной.
+  const smooth = opts.smooth !== false || opts.keepWeld === true;
   let outPos = positions;
   let outIdx = indices;
   let outUV = uvsIn;
@@ -1024,6 +1028,38 @@ function resolveKind(raw) {
 //    capsule, bevelBox, tube, wedge, pyramid, stairs, disc, icosphere,
 //    ngon, ring, corner, arch, frame, ibeam.
 export function buildPrimitiveGeometry(opts = {}) {
+  const geom = buildPrimitiveGeometryRaw(opts);
+  // Сдвиг по x/y/z. Раньше примитивы молча игнорировали эти поля и всегда
+  // вставали в центр в начале координат: нейросеть писала x: 3, получала
+  // деталь в нуле и не понимала, почему сцена собралась не так. Сдвиг
+  // применяется ко всем видам в одном месте, чтобы не повторять его в
+  // двадцати ветках.
+  const ox = Number(opts.x ?? opts.offset?.[0]);
+  const oy = Number(opts.y ?? opts.offset?.[1]);
+  const oz = Number(opts.z ?? opts.offset?.[2]);
+  const hasShift = Number.isFinite(ox) && ox !== 0 || Number.isFinite(oy) && oy !== 0 || Number.isFinite(oz) && oz !== 0;
+  if (!hasShift) return geom;
+  const dx = Number.isFinite(ox) ? ox : 0;
+  const dy = Number.isFinite(oy) ? oy : 0;
+  const dz = Number.isFinite(oz) ? oz : 0;
+  const moved = new Float32Array(geom.buffers.positions.length);
+  for (let i = 0; i < geom.buffers.positions.length; i += 3) {
+    moved[i] = geom.buffers.positions[i] + dx;
+    moved[i + 1] = geom.buffers.positions[i + 1] + dy;
+    moved[i + 2] = geom.buffers.positions[i + 2] + dz;
+  }
+  const bounds = {
+    minX: geom.bounds.minX + dx, minY: geom.bounds.minY + dy, minZ: geom.bounds.minZ + dz,
+    maxX: geom.bounds.maxX + dx, maxY: geom.bounds.maxY + dy, maxZ: geom.bounds.maxZ + dz,
+  };
+  return {
+    buffers: { ...geom.buffers, positions: moved },
+    bounds,
+    triCount: geom.triCount,
+  };
+}
+
+function buildPrimitiveGeometryRaw(opts = {}) {
   const kind = resolveKind(opts.kind || opts.shape || 'box');
   const sx = Math.max(0, Number(opts.sx ?? opts.w ?? opts.width ?? 1));
   const sy = Math.max(0, Number(opts.sy ?? opts.h ?? opts.height ?? 1));
@@ -1463,7 +1499,7 @@ export function buildPrimitiveGeometry(opts = {}) {
 }
 
 // Indexed authoring recipe for externally sourced, preprocessed meshes.
-export function buildIndexedGeometry({ positions, indices, color, orient, smoothAngleDeg } = {}) {
+export function buildIndexedGeometry({ positions, indices, color, orient, smoothAngleDeg, weld = false, stitch: argsStitch = true, uvs: argsUvs = null } = {}) {
   const array = (a) => Array.isArray(a) || ArrayBuffer.isView(a) && !(a instanceof DataView);
   if (!array(positions) || !array(indices)) {
     throw new RatCoreError('RC-201', 'Некорректная индексированная геометрия', 'Проверь вершины и треугольники.');
@@ -1489,7 +1525,30 @@ export function buildIndexedGeometry({ positions, indices, color, orient, smooth
     opts.angleDeg = Number(smoothAngleDeg);
   }
   if (orient) { opts.orient = true; opts.closed = true; }
-  return finalizeGeometry(positions, indices, null, color, opts);
+  // weld: сварить совпадающие точки и сохранить СВЯЗНОСТЬ. Нужно после правки
+  // топологии (фаска, inset, разрез): там вершины уже разложены правильно, а
+  // разрыв по плоским граням превращает модель в россыпь отдельных граней —
+  // упрощение и повторные правки после этого не работают, потому что у граней
+  // нет общих рёбер.
+  // stitch:false — не разрезать T-стыки. Нужно при правке готовой сетки:
+  // разрез добавляет грани, и на результат правки (упрощение) он наложился
+  // сверху, добавив 79 граней и разорвав рёбра. Раньше опция принималась в
+  // finalizeGeometry, но не передавалась отсюда — и молча не работала.
+  if (argsStitch === false) opts.stitch = false;
+  if (weld) {
+    opts.smooth = false;
+    opts.keepWeld = true;
+    opts.angleDeg = 30;
+    // Развёртка без разрыва вершин. По умолчанию здесь 'box', а блочная
+    // проекция дублирует вершину на каждую грань — связность теряется вместе
+    // с возможностью упрощать и править модель повторно.
+    opts.uvMode = 'projected';
+  }
+  // uvs: готовая развёртка (build.unwrap). Если её дали — не пересчитываем:
+  // своя развёртка ценнее автоматической проекции, ради неё инструмент и
+  // вызывали.
+  const uvInput = argsUvs && argsUvs.length === positions.length / 3 * 2 ? argsUvs : null;
+  return finalizeGeometry(positions, indices, uvInput, color, opts);
 }
 
 // 2. A-15 / A-16: Выдавливание 2D-контура точками (Ear-Clipping + стены)

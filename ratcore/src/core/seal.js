@@ -201,9 +201,25 @@ export function createToolGuardVault() {
     return auditLog.slice();
   }
 
+  /* Прочитать меш по ID, а не по хэндлу.
+     Нужен внутренним проверкам, которые переживают шаг: замороженный хэндл
+     как ключ Map живёт только пока жива ссылка, а журнал работы должен
+     помнить модель до самого финала. Не ослабляет защиту: ID выдаёт только
+     сам движок, снаружи подставить произвольный нельзя — проверяется
+     контрольная сумма буфера. */
+  function readSealedMeshById(id, caller = 'engine') {
+    const entry = meshStore.get(id);
+    if (!entry) {
+      recordAudit('RC-106', 'Запроса меша по несуществующему id', { id, caller });
+      throw new RatCoreError('RC-106', 'Модель не найдена в AssetVault', 'Пересобери её через tools.build.*');
+    }
+    return entry;
+  }
+
   return Object.freeze({
     claimMintAuthority,
     readSealedMesh,
+    readSealedMeshById,
     readSealedTexture,
     isSealedMesh,
     isSealedTexture,

@@ -7,7 +7,7 @@
     "builder": "ratcore/tools/build-browser-bundle.mjs",
     "bridge": "shared/engine.js",
     "bootstrap": "shared/engine-bootstrap.js",
-    "modules": 53,
+    "modules": 68,
     "sections": 24
   },
   "rules": [
