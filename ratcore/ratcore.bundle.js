@@ -1,7 +1,7 @@
 /*!
  * RatCore v1.0.0 — браузерный бандл (ratcore.bundle.js)
  * ------------------------------------------------------------
- * АВТОМАТИЧЕСКИ СОБРАН из 73 ES-модулей папки ratcore/
+ * АВТОМАТИЧЕСКИ СОБРАН из 75 ES-модулей папки ratcore/
  * инструментом ratcore/tools/build-browser-bundle.mjs.
  * Руками не редактировать: правьте исходники в ratcore/src/* и
  * пересоберите: node ratcore/tools/build-browser-bundle.mjs
@@ -7791,6 +7791,7 @@ function meshToVoxelHints(size, { resolution = 16 } = {}) {
 
   __define("src/assets/minecraft-datapack.js", function (exports, __import) {
     var { RatCoreError } = __import("src/core/seal.js");
+    var { inflateRaw } = __import("src/assets/image-decode.js");
 /* Выгрузка в то, что Minecraft ест САМ, без модов.
 
    «Работать дополнением к основе» — это не мод и не второй движок. У Minecraft
@@ -7815,6 +7816,7 @@ function meshToVoxelHints(size, { resolution = 16 } = {}) {
    новые формы блоков — нет.
 
    Модуль чистый: на вход данные, на выход текст/байты. */
+
 
 
 
@@ -8187,6 +8189,531 @@ function simpleHouse({ width = 9, depth = 9, height = 4, wall = 'minecraft:oak_p
   for (let x = -1; x <= w; x++) for (let z = -1; z <= d; z++) blocks.push({ x, y: h + 1, z, id: roof });
   return blocks;
 }
+
+// ─────────────── Язык блоков → нормальные команды игры ───────────────
+
+// Названия, которые люди говорят и пишут. Игра ждёт полный id, поэтому
+// короткое имя дополняется, а неизвестное — не выдумывается, а называется.
+const BLOCK_ALIASES = Object.freeze({
+  stone: 'minecraft:stone',
+  dirt: 'minecraft:dirt',
+  grass: 'minecraft:grass_block',
+  grass_block: 'minecraft:grass_block',
+  sand: 'minecraft:sand',
+  gravel: 'minecraft:gravel',
+  cobble: 'minecraft:cobblestone',
+  cobblestone: 'minecraft:cobblestone',
+  wood: 'minecraft:oak_planks',
+  planks: 'minecraft:oak_planks',
+  oak_planks: 'minecraft:oak_planks',
+  log: 'minecraft:oak_log',
+  oak_log: 'minecraft:oak_log',
+  glass: 'minecraft:glass',
+  brick: 'minecraft:bricks',
+  bricks: 'minecraft:bricks',
+  snow: 'minecraft:snow_block',
+  ice: 'minecraft:ice',
+  water: 'minecraft:water',
+  lava: 'minecraft:lava',
+  air: 'minecraft:air',
+  wool: 'minecraft:white_wool',
+  torch: 'minecraft:torch',
+  lantern: 'minecraft:lantern',
+  stairs: 'minecraft:oak_stairs',
+  fence: 'minecraft:oak_fence',
+  door: 'minecraft:oak_door',
+  bed: 'minecraft:red_bed',
+  bookshelf: 'minecraft:bookshelf',
+  coal_ore: 'minecraft:coal_ore',
+  iron_ore: 'minecraft:iron_ore',
+  gold_ore: 'minecraft:gold_ore',
+  diamond_ore: 'minecraft:diamond_ore',
+  obsidian: 'minecraft:obsidian',
+  bedrock: 'minecraft:bedrock',
+});
+
+/**
+ * Проверить имя блока по правилам игры. Возвращает полный id или бросает
+ * ошибку с подсказкой — а не пишет «stonee» в команду молча.
+ */
+function checkBlockId(id) {
+  const raw = String(id || '').trim().toLowerCase();
+  if (!raw) throw new RatCoreError('RC-309', 'Пустое имя блока', 'Нужно имя: stone, minecraft:stone, oak_planks.');
+  const aliased = BLOCK_ALIASES[raw] || (raw.includes(':') ? raw : null);
+  if (!aliased) {
+    // Есть ли похожее? Тогда подсказываем, а не гадаем.
+    const near = Object.keys(BLOCK_ALIASES).filter((k) => k.startsWith(raw.slice(0, 3))).slice(0, 4);
+    throw new RatCoreError('RC-309',
+      `Неизвестный блок «${id}»`,
+      near.length
+        ? `Может быть, имелось в виду: ${near.join(', ')}? Или полный id вида minecraft:${raw.replace(/[^a-z0-9_]/g, '_')}.`
+        : `Движок не выдумывает блоки: назови известное имя (stone, oak_planks, glass) или полный id вида minecraft:${raw.replace(/[^a-z0-9_]/g, '_')}.`);
+  }
+  if (!/^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(aliased)) {
+    throw new RatCoreError('RC-309', `Недопустимый id блока «${aliased}»`,
+      'В Minecraft: namespace:name, только строчные латинские буквы, цифры и _. Например minecraft:oak_planks.');
+  }
+  return aliased;
+}
+
+/**
+ * Команды для постройки из блоков. Одинаковые блоки идут одним `fill`, а не
+ * тысячей `setblock`: у команд игры есть лимит в 32 767 символов на функцию,
+ * и «по одному блоку» он упирается уже на маленьком доме.
+ */
+function blocksToCommands(blocks, { origin = { x: 0, y: 0, z: 0 }, mode = 'replace' } = {}) {
+  const list = Array.isArray(blocks) ? blocks : [];
+  if (!list.length) throw new RatCoreError('RC-203', 'Нет блоков', 'Передай массив { x, y, z, id }.');
+  const ox = Math.floor(Number(origin.x) || 0);
+  const oy = Math.floor(Number(origin.y) || 0);
+  const oz = Math.floor(Number(origin.z) || 0);
+  // Группируем по материалу: каждый материал — свой список клеток.
+  const byBlock = new Map();
+  for (const b of list) {
+    const id = checkBlockId(b && b.id);
+    const x = Math.round(Number(b.x));
+    const y = Math.round(Number(b.y));
+    const z = Math.round(Number(b.z));
+    if (![x, y, z].every(Number.isFinite)) {
+      throw new RatCoreError('RC-203', `Блок без координат: ${JSON.stringify(b).slice(0, 60)}`,
+        'Каждому блоку нужны числа x, y, z (целые) и id.');
+    }
+    if (y < -64 || y > 319) {
+      throw new RatCoreError('RC-309', `Блок на высоте ${y} за пределами мира`,
+        'Мир Minecraft: от −64 до 319. Проверь координату y.');
+    }
+    if (!byBlock.has(id)) byBlock.set(id, []);
+    byBlock.get(id).push([x + ox, y + oy, z + oz]);
+  }
+  const commands = [];
+  let setblocks = 0;
+  let filled = 0;
+  for (const [id, cells] of byBlock) {
+    // Жадное слияние в кубоиды: берём клетку, растягиваем по x, затем по z
+    // (только если весь слой на месте), затем по y (только если весь кубоид
+    // на месте). Один `fill` на кубоид — иначе дом в 5×5 давал сотню команд и
+    // упирался в лимит функции.
+    const left = new Set(cells.map((c) => c.join(',')));
+    const has = (x, y, z) => left.has(`${x},${y},${z}`);
+    for (const cell of cells) {
+      const key = cell.join(',');
+      if (!left.has(key)) continue;
+      let [x0, y0, z0] = cell;
+      let x1 = x0;
+      let z1 = z0;
+      let y1 = y0;
+      while (has(x1 + 1, y0, z0)) x1++;
+      const rowOk = (zz, yy) => {
+        for (let x = x0; x <= x1; x++) if (!has(x, yy, zz)) return false;
+        return true;
+      };
+      while (rowOk(z1 + 1, y0)) z1++;
+      const slabOk = (yy) => {
+        for (let z = z0; z <= z1; z++) if (!rowOk(z, yy)) return false;
+        return true;
+      };
+      while (slabOk(y1 + 1)) y1++;
+      if (x1 === x0 && y1 === y0 && z1 === z0) {
+        commands.push(`setblock ${x0} ${y0} ${z0} ${id} ${mode}`);
+        setblocks++;
+      } else {
+        commands.push(`fill ${x0} ${y0} ${z0} ${x1} ${y1} ${z1} ${id} ${mode}`);
+        filled++;
+      }
+      for (let y = y0; y <= y1; y++) {
+        for (let z = z0; z <= z1; z++) {
+          for (let x = x0; x <= x1; x++) left.delete(`${x},${y},${z}`);
+        }
+      }
+    }
+  }
+  const content = commands.join('\n') + '\n';
+  const bytes = new TextEncoder().encode(content).length;
+  if (bytes > 32000) {
+    throw new RatCoreError('RC-210',
+      `Функция получится ${bytes} байт — больше лимита игры в 32 767`,
+      'Разбей постройку на части: раздай blocksToCommands куски и сделай отдельные функции.');
+  }
+  return {
+    commands,
+    content,
+    bytes,
+    setblocks,
+    filled,
+    words: `команд: ${commands.length} (${filled} fill, ${setblocks} setblock), ${bytes} байт`,
+  };
+}
+
+// ─────────────── Таблица версий: какой pack_format нужен ───────────────
+
+/**
+ * pack_format — это не «чем больше, тем лучше»: игра проверяет число и либо
+ * грузит набор, либо пишет «несовместим». Поэтому версия выбирается явно.
+ */
+const PACK_FORMATS = Object.freeze([
+  { version: '1.16.2–1.16.5', datapack: 6, resourcepack: 6 },
+  { version: '1.17', datapack: 7, resourcepack: 7 },
+  { version: '1.18', datapack: 8, resourcepack: 8 },
+  { version: '1.19–1.19.2', datapack: 10, resourcepack: 9 },
+  { version: '1.19.3', datapack: 12, resourcepack: 12 },
+  { version: '1.19.4', datapack: 12, resourcepack: 13 },
+  { version: '1.20–1.20.1', datapack: 15, resourcepack: 15 },
+  { version: '1.20.2', datapack: 18, resourcepack: 18 },
+  { version: '1.20.3–1.20.4', datapack: 26, resourcepack: 22 },
+  { version: '1.20.5–1.20.6', datapack: 41, resourcepack: 32 },
+  { version: '1.21–1.21.1', datapack: 48, resourcepack: 34 },
+  { version: '1.21.2–1.21.3', datapack: 57, resourcepack: 42 },
+  { version: '1.21.4', datapack: 61, resourcepack: 46 },
+]);
+
+/** Подобрать pack_format по версии игры. Не знаем — говорим, а не угадываем. */
+function packFormatFor(version, { kind = 'datapack' } = {}) {
+  const v = String(version || '').trim().replace(/^v/i, '');
+  const found = PACK_FORMATS.find((r) => r.version.split('–').some((part) => {
+    const edge = part.trim();
+    if (v === edge) return true;
+    const range = /^(\d+\.\d+(?:\.\d+)?)\s*$/.test(edge);
+    void range;
+    return false;
+  }));
+  if (!found) {
+    return {
+      known: false,
+      version: v,
+      table: PACK_FORMATS.map((r) => `${r.version}: ${kind === 'datapack' ? r.datapack : r.resourcepack}`),
+      words: `Версия «${version}» в таблице не найдена. Возьмите число из списка ниже: неверный pack_format игра считает несовместимым набором.`,
+    };
+  }
+  return { known: true, version: v, range: found.version, format: kind === 'datapack' ? found.datapack : found.resourcepack, words: `${found.version}: pack_format ${kind === 'datapack' ? found.datapack : found.resourcepack}` };
+}
+
+// ─────────────── Сохранение без потерь ───────────────
+
+/**
+ * Определить тип файла по содержимому — для выбора способа упаковки.
+ * Сжатие хранится, а не выбирается «на глаз»: PNG/JPEG уже сжаты, и повторный
+ * deflate только тратит время.
+ */
+function contentTypeOf(bytes) {
+  const d = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
+  if (d[0] === 0x89 && d[1] === 0x50) return 'png';
+  if (d[0] === 0xff && d[1] === 0xd8) return 'jpeg';
+  if (d[0] === 0x50 && d[1] === 0x4b) return 'zip';
+  if (d.length >= 2 && d[0] === 0x1f && d[1] === 0x8b) return 'gzip';
+  const head = String.fromCharCode(...d.subarray(0, 64)).trimStart();
+  if (head.startsWith('{') || head.startsWith('[')) return 'json';
+  if (head.startsWith('<')) return 'xml';
+  // Похоже на текст: не более 2% «непечатных».
+  let weird = 0;
+  for (let i = 0; i < Math.min(d.length, 2048); i++) {
+    const b = d[i];
+    if (b === 9 || b === 10 || b === 13) continue;
+    if (b < 32 || b === 127) weird++;
+  }
+  return weird <= Math.min(d.length, 2048) * 0.02 ? 'text' : 'binary';
+}
+
+// ─────────────── .zip без внешних библиотек ───────────────
+//
+// Игра принимает датапак/ресурспак и папкой, и .zip — но папку игрок должен
+// собрать руками, а .zip достаточно перетащить. Сжатие: stored (0) или
+// deflate (8, raw). Контрольные суммы CRC32 считаем сами: битый архив игра
+// просто не откроет, и лучше, чтобы он не открывался у нас, чем у игрока.
+
+const ZIP_CRC_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+    table[n] = c >>> 0;
+  }
+  return table;
+})();
+
+function crc32(bytes) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < bytes.length; i++) c = ZIP_CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+
+// ─────────────── Deflate по-настоящему (LZ77 + Хаффман) ───────────────
+// Свой компрессор нужен не для красоты: JSON и .mcfunction сжимаются в 3–8 раз,
+// а «stored» даёт архив ровно того же размера, что и папка. Формат — RFC 1951
+// с фиксированными кодами: он прост настолько, что его можно проверить тестом
+// обратным разбором.
+
+const LEN_BASE = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258];
+const LEN_EXTRA = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0];
+const DIST_BASE = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577];
+const DIST_EXTRA = [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13];
+
+function reverseBits(value, count) {
+  let out = 0;
+  for (let i = 0; i < count; i++) {
+    out = (out << 1) | (value & 1);
+    value >>= 1;
+  }
+  return out;
+}
+
+class BitWriter {
+  constructor(size = 1 << 16) {
+    this.buf = new Uint8Array(size);
+    this.at = 0;
+    this.bit = 0;
+  }
+
+  write(value, count) {
+    for (let i = 0; i < count; i++) {
+      if (this.at >= this.buf.length) {
+        const next = new Uint8Array(this.buf.length * 2);
+        next.set(this.buf);
+        this.buf = next;
+      }
+      if ((value >> i) & 1) this.buf[this.at] |= 1 << this.bit;
+      this.bit++;
+      if (this.bit === 8) { this.bit = 0; this.at++; }
+    }
+  }
+
+  finish() {
+    const out = new Uint8Array(this.at + (this.bit ? 1 : 0));
+    out.set(this.buf.subarray(0, out.length));
+    return out;
+  }
+}
+
+/** Deflate с фиксированными кодами Хаффмана: LZ77-совпадения + литералы. */
+function deflateFixed(data) {
+  const bytes = data instanceof Uint8Array ? data : new Uint8Array(data || []);
+  const w = new BitWriter(Math.max(64, bytes.length));
+  w.write(1, 1); // BFINAL
+  w.write(1, 2); // BTYPE = 01: фиксированные коды Хаффмана
+  // Хеш трёх байт → позиция; prev — цепочка предыдущих вхождений. Состояние
+  // строго локальное: сжимаем много файлов подряд, общая карта «протекает»
+  // между вызовами и даёт ссылки в чужой файл.
+  const head = new Map();
+  const prev = new Int32Array(bytes.length).fill(-1);
+  const remember = (pos) => {
+    if (pos + 2 >= bytes.length) return;
+    const key = bytes[pos] | (bytes[pos + 1] << 8) | (bytes[pos + 2] << 16);
+    const was = head.get(key);
+    prev[pos] = was === undefined ? -1 : was;
+    head.set(key, pos);
+  };
+  let i = 0;
+  while (i < bytes.length) {
+    let bestLen = 0;
+    let bestDist = 0;
+    if (i + 2 < bytes.length) {
+      const key = bytes[i] | (bytes[i + 1] << 8) | (bytes[i + 2] << 16);
+      let candidate = head.get(key);
+      let chain = 0;
+      const limit = Math.min(258, bytes.length - i);
+      // Кандидат обязан быть СТРОГО раньше текущей позиции: хеш заполняется
+      // и внутри совпадения, и ссылка «вперёд» давала отрицательное
+      // расстояние — zlib на таком потоке падал с «invalid distance».
+      while (candidate !== undefined && candidate >= 0 && candidate < i
+        && i - candidate <= 32768 && chain < 32) {
+        let len = 0;
+        while (len < limit && bytes[candidate + len] === bytes[i + len]) len++;
+        if (len > bestLen) {
+          bestLen = len;
+          bestDist = i - candidate;
+          if (len === limit) break;
+        }
+        chain++;
+        candidate = prev[candidate];
+      }
+    }
+    if (bestLen >= 3) {
+      let li = LEN_BASE.length - 1;
+      while (li > 0 && LEN_BASE[li] > bestLen) li--;
+      // Коды длин в фиксированной таблице: 257..279 — семь бит (symbol − 256),
+      // 280..285 — восемь бит (symbol − 88). Длины от 115 байт попадают во
+      // вторую группу: записать их семью битами значит сдвинуть весь поток.
+      const sym = li + 257;
+      if (sym <= 279) w.write(reverseBits(sym - 256, 7), 7);
+      else w.write(reverseBits(sym - 88, 8), 8);
+      if (LEN_EXTRA[li]) w.write(bestLen - LEN_BASE[li], LEN_EXTRA[li]);
+      let di = DIST_BASE.length - 1;
+      while (di > 0 && DIST_BASE[di] > bestDist) di--;
+      w.write(reverseBits(di, 5), 5);
+      if (DIST_EXTRA[di]) w.write(bestDist - DIST_BASE[di], DIST_EXTRA[di]);
+      for (let k = 0; k < bestLen; k++) remember(i + k);
+      i += bestLen;
+    } else {
+      const b = bytes[i];
+      if (b < 144) w.write(reverseBits(0x30 + b, 8), 8);
+      else w.write(reverseBits(0x190 + (b - 144), 9), 9);
+      remember(i);
+      i++;
+    }
+  }
+  w.write(0, 7); // конец блока: код 256 — семь нулевых бит
+  return w.finish();
+}
+
+/**
+ * Собрать .zip из файлов. Никаких внешних библиотек: только то, что нужно,
+ * чтобы игра открыла архив. Каждый файл: имя → байты. Способ выбирается по
+ * содержимому: уже сжатое (png/jpeg/zip) кладётся как есть, текст и JSON
+ * сжимаются — иначе .zip ресурспака весит столько же, сколько папка.
+ *
+ * @param {Array<{path: string, content?: string, bytes?: Uint8Array}>} files
+ */
+function buildZip(files, { compress = true } = {}) {
+  const list = Array.isArray(files) ? files : [];
+  if (!list.length) throw new RatCoreError('RC-203', 'Нечего упаковывать', 'Передай хотя бы один файл: { path, content }.');
+
+  const entries = [];
+  let offset = 0;
+  for (const f of list) {
+    const path = String(f.path || '').replace(/^\/+/, '');
+    if (!path) throw new RatCoreError('RC-309', 'Файл без пути', 'У каждого файла должен быть path.');
+    if (path.includes('..')) throw new RatCoreError('RC-309', `Путь наружу: «${path}»`, 'В архив попадают только файлы внутри набора.');
+    // В архиве игры имена всегда через прямой слэш, даже если собрали на Windows.
+    const name = path.replace(/\\/g, '/');
+    const data = typeof f.content === 'string'
+      ? new TextEncoder().encode(f.content)
+      : (f.bytes instanceof Uint8Array ? f.bytes : new Uint8Array(f.bytes || []));
+    const type = contentTypeOf(data);
+    const alreadyCompressed = type === 'png' || type === 'jpeg' || type === 'zip' || type === 'gzip';
+    const useDeflate = compress && !alreadyCompressed && data.length > 256;
+    const body = useDeflate ? deflateFixed(data) : data;
+    // Deflate может «сжать» в плюс: тогда кладём без сжатия.
+    const method = useDeflate && body.length < data.length ? 8 : 0;
+    const stored = method === 0 ? data : body;
+    entries.push({ name, crc: crc32(data), size: data.length, stored, method, offset, type });
+    offset += 30 + name.length + stored.length;
+  }
+
+  const cdStart = offset;
+  let cdSize = 0;
+  for (const e of entries) cdSize += 46 + e.name.length;
+  const out = new Uint8Array(cdStart + cdSize + 22);
+  const view = new DataView(out.buffer);
+  let at = 0;
+  const u16 = (v) => { view.setUint16(at, v, true); at += 2; };
+  const u32 = (v) => { view.setUint32(at, v >>> 0, true); at += 4; };
+
+  for (const e of entries) {
+    u32(0x04034b50); // локальный заголовок
+    u16(20); // версия для распаковки
+    u16(0); // флаги
+    u16(e.method);
+    u16(0); u16(0); // время и дата: ноль = «без даты», детерминированный архив
+    u32(e.crc);
+    u32(e.stored.length);
+    u32(e.size);
+    u16(e.name.length);
+    u16(0); // extra
+    for (let i = 0; i < e.name.length; i++) out[at++] = e.name.charCodeAt(i) & 0xFF;
+    out.set(e.stored, at);
+    at += e.stored.length;
+  }
+
+  const cdOffset = at;
+  for (const e of entries) {
+    u32(0x02014b50); // центральный заголовок
+    u16(20); u16(20);
+    u16(0); u16(e.method);
+    u16(0); u16(0);
+    u32(e.crc);
+    u32(e.stored.length);
+    u32(e.size);
+    u16(e.name.length);
+    u16(0); u16(0); // extra, comment
+    u16(0); // номер диска
+    u16(0); // внутренние атрибуты
+    u32(0); // внешние атрибуты
+    u32(e.offset);
+    for (let i = 0; i < e.name.length; i++) out[at++] = e.name.charCodeAt(i) & 0xFF;
+  }
+  const cdBytes = at - cdOffset;
+  u32(0x06054b50); // конец центрального каталога
+  u16(0); u16(0);
+  u16(entries.length); u16(entries.length);
+  u32(cdBytes);
+  u32(cdOffset);
+  u16(0);
+
+  const total = entries.reduce((s, e) => s + e.size, 0);
+  const packed = entries.reduce((s, e) => s + e.stored.length, 0);
+  return {
+    bytes: out.subarray(0, at),
+    entries: entries.map((e) => ({ path: e.name, bytes: e.size, stored: e.stored.length, method: e.method === 8 ? 'deflate' : 'stored', type: e.type })),
+    totalBytes: total,
+    packedBytes: packed,
+    ratio: total ? Number((packed / total).toFixed(3)) : 0,
+    words: `архив .zip: ${entries.length} файлов, ${total} Б → ${packed} Б (${total ? Math.round((1 - packed / total) * 100) : 0}% экономии)`,
+  };
+}
+
+/**
+ * Проверить .zip своим разбором: заголовки, CRC каждого файла, совпадение
+ * размеров. Архив, который игра не откроет, лучше не отдавать вовсе.
+ */
+function inspectZip(bytes) {
+  const d = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
+  if (d.length < 22) return { ok: false, reason: 'файл короче конца центрального каталога' };
+  const view = new DataView(d.buffer, d.byteOffset, d.byteLength);
+  // Конец каталога ищем с хвоста: там может быть комментарий архива.
+  let eocd = -1;
+  for (let i = d.length - 22; i >= 0 && i >= d.length - 65558; i--) {
+    if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) return { ok: false, reason: 'не найден конец центрального каталога: это не zip' };
+  const count = view.getUint16(eocd + 10, true);
+  const cdOffset = view.getUint32(eocd + 16, true);
+  const files = [];
+  let at = cdOffset;
+  for (let i = 0; i < count; i++) {
+    if (view.getUint32(at, true) !== 0x02014b50) return { ok: false, reason: `центральный заголовок ${i + 1} повреждён` };
+    const method = view.getUint16(at + 10, true);
+    const crc = view.getUint32(at + 16, true);
+    const packedSize = view.getUint32(at + 20, true);
+    const size = view.getUint32(at + 24, true);
+    const nameLen = view.getUint16(at + 28, true);
+    const extraLen = view.getUint16(at + 30, true);
+    const commentLen = view.getUint16(at + 32, true);
+    const localOffset = view.getUint32(at + 42, true);
+    const name = String.fromCharCode(...d.subarray(at + 46, at + 46 + nameLen));
+    // Данные берём по локальному заголовку: там своя длина имени и extra.
+    if (view.getUint32(localOffset, true) !== 0x04034b50) return { ok: false, reason: `локальный заголовок «${name}» повреждён` };
+    const lNameLen = view.getUint16(localOffset + 26, true);
+    const lExtraLen = view.getUint16(localOffset + 28, true);
+    const start = localOffset + 30 + lNameLen + lExtraLen;
+    const stored = d.subarray(start, start + packedSize);
+    let data = stored;
+    let note = null;
+    if (method === 8) {
+      try {
+        // Свой inflate: он проверен обратным разбором на настоящих потоках, и
+        // работает одинаково в браузере и в Node — без ветки «а тут require».
+        data = inflateRaw(stored);
+      } catch (err) {
+        return { ok: false, reason: `«${name}» не распаковывается: ${err.message}` };
+      }
+    } else if (method !== 0) {
+      return { ok: false, reason: `«${name}»: способ сжатия ${method} не поддерживается` };
+    }
+    const crcOk = crc32(data) === crc;
+    if (!crcOk) note = 'контрольная сумма не сходится';
+    const sizeOk = data.length === size;
+    files.push({ path: name, bytes: data.length, crcOk, sizeOk, note, content: data });
+    at += 46 + nameLen + extraLen + commentLen;
+  }
+  const bad = files.filter((f) => !f.crcOk || !f.sizeOk);
+  return {
+    ok: bad.length === 0 && files.length === count,
+    count,
+    files,
+    words: bad.length
+      ? `архив битый: ${bad.length} файлов с ошибками`
+      : `архив проверен: ${files.length} файлов, все CRC сходятся`,
+  };
+}
     exports["checkNamespace"] = checkNamespace;
     exports["buildStructure"] = buildStructure;
     exports["buildSchematic"] = buildSchematic;
@@ -8195,6 +8722,15 @@ function simpleHouse({ width = 9, depth = 9, height = 4, wall = 'minecraft:oak_p
     exports["buildDatapack"] = buildDatapack;
     exports["functionFile"] = functionFile;
     exports["simpleHouse"] = simpleHouse;
+    exports["checkBlockId"] = checkBlockId;
+    exports["blocksToCommands"] = blocksToCommands;
+    exports["PACK_FORMATS"] = PACK_FORMATS;
+    exports["packFormatFor"] = packFormatFor;
+    exports["contentTypeOf"] = contentTypeOf;
+    exports["crc32"] = crc32;
+    exports["deflateFixed"] = deflateFixed;
+    exports["buildZip"] = buildZip;
+    exports["inspectZip"] = inspectZip;
   });
 
   __define("src/assets/mod-antivirus.js", function (exports, __import) {
@@ -8853,6 +9389,1195 @@ function installPlan(bundle, { minecraftDir = '.minecraft' } = {}) {
     exports["buildModBundle"] = buildModBundle;
     exports["soundBytesFromSamples"] = soundBytesFromSamples;
     exports["installPlan"] = installPlan;
+  });
+
+  __define("src/assets/mod-market.js", function (exports, __import) {
+    var { RatCoreError } = __import("src/core/seal.js");
+    var { decodeImage } = __import("src/assets/image-decode.js");
+    var { renderMeshViews } = __import("src/assets/mesh-inspect.js");
+    var { parseModelText } = __import("src/assets/mesh-import.js");
+    var { sanitizeFile, sanitizePath } = __import("src/assets/mod-sanitize.js");
+    var { scanPackage } = __import("src/assets/mod-antivirus.js");
+// Витрина чужого контента: ИИ приносит ссылку, человек подтверждает, движок
+// проверяет и готовит файлы к установке.
+//
+// Порядок здесь — не формальность, а защита:
+//   1. ПРЕДЛОЖЕНИЕ. ИИ даёт ссылку и что это. Движок её РАЗБИРАЕТ и проверяет
+//      по правилам: https, без сокращателей, без опасных расширений, без
+//      адреса-обманки. Загрузку он НЕ делает — в сеть ходит хост.
+//   2. ПРОВЕРКА. Хост приносит байты; движок сверяет размер и хеш (если хеш
+//      обещан), чистит (mod-sanitize) и прогоняет антивирус (mod-antivirus).
+//      Хеш сверяется с тем, что было в предложении: подмена по дороге видна.
+//   3. ПОДТВЕРЖДЕНИЕ. Ставить можно только после явного решения человека, и
+//      токен подтверждения привязан к хешу. Подменили файл — токен не подойдёт.
+//   4. УСТАНОВКА. План: куда что класть. Движок ничего не пишет на диск.
+//
+// Что принимается как «3D-модель»: Minecraft Java-модель (elements), наша
+// геометрия (vertices/faces), glTF (.gltf/.glb) и OBJ. Что не принимается и
+// почему — сказано прямо, а не «не удалось».
+
+
+
+
+
+
+
+
+// ─────────────────────────── Правила ссылок ───────────────────────────
+
+/** Русское число с существительным: 1 коробка, 2 коробки, 5 коробок. */
+function plural(n, [one, few, many]) {
+  const a = Math.abs(n) % 100;
+  const b = a % 10;
+  if (a > 10 && a < 20) return `${n} ${many}`;
+  if (b === 1) return `${n} ${one}`;
+  if (b >= 2 && b <= 4) return `${n} ${few}`;
+  return `${n} ${many}`;
+}
+
+const SHORTENERS = ['bit.ly', 'tinyurl.com', 't.co', 'goo.gl', 'ow.ly', 'is.gd', 'buff.ly', 'cutt.ly', 'rb.gy', 'clck.ru', 'vk.cc', 'shorturl.at', 'tiny.cc', 'rebrand.ly', 'adf.ly', 'bc.vc', 'ouo.io'];
+const DANGEROUS_EXT = /\.(exe|msi|scr|bat|cmd|ps1|vbs|jar|dll|sys|com|pif|hta|lnk|iso|img|sh|apk|dmg|pkg|deb|rpm)(\?|#|$)/i;
+const MODEL_EXT = /\.(json|gltf|glb|obj)$/i;
+const TEXTURE_EXT = /\.(png|jpe?g|bmp)$/i;
+
+/**
+ * Разобрать и проверить ссылку. Ничего не скачивает: только правила.
+ * @param {string} url
+ * @param {{kind?: 'model'|'texture'}} options
+ */
+function inspectLink(url, { kind = 'model' } = {}) {
+  const raw = String(url || '').trim();
+  const problems = [];
+  const warnings = [];
+  if (!raw) {
+    throw new RatCoreError('RC-103', 'Ссылка пустая', 'Нужен полный адрес файла: https://…/model.json');
+  }
+  let parsed;
+  try {
+    if (typeof URL !== 'function') {
+      throw new RatCoreError('RC-103', 'В этой среде нет разборщика ссылок (URL)',
+        'Браузер и Node его имеют; в урезанной песочнице передайте готовые поля: { url, host, file, ext }.');
+    }
+    parsed = new URL(raw);
+  } catch (err) {
+    if (err && err.code) throw err; // своя ошибка: не подменяем её «это не ссылка»
+    throw new RatCoreError('RC-201', `Это не ссылка: «${raw.slice(0, 60)}»`,
+      'Нужен адрес вида https://site.example/path/model.json. Локальный путь или «file://» не принимаются: чужой файл должен быть по ссылке.');
+  }
+  if (parsed.protocol !== 'https:') {
+    problems.push(`протокол ${parsed.protocol.replace(':', '')}: нужен https, иначе файл можно подменить по дороге`);
+  }
+  const host = parsed.hostname.toLowerCase();
+  if (SHORTENERS.includes(host)) {
+    problems.push(`сокращатель ссылок ${host}: за ним не видно настоящий адрес`);
+  }
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(host)) {
+    warnings.push('адрес по IP без домена: не видно, чей это сайт');
+  }
+  if (/xn--/i.test(host)) {
+    problems.push('домен в punycode: так маскируют похожие буквы в имени сайта');
+  }
+  const file = decodeURIComponent(parsed.pathname.split('/').pop() || '');
+  const ext = (file.match(/\.[a-z0-9]+$/i) || [''])[0].toLowerCase();
+  if (DANGEROUS_EXT.test(parsed.pathname)) {
+    problems.push(`расширение ${ext} — это программа, а не модель: такие файлы движок не ставит`);
+  }
+  if (!ext) {
+    warnings.push('в адресе нет расширения: тип файла станет известен только после загрузки');
+  }
+  const expected = kind === 'texture' ? TEXTURE_EXT : MODEL_EXT;
+  if (ext && !expected.test(ext) && !DANGEROUS_EXT.test(parsed.pathname)) {
+    warnings.push(`расширение ${ext} не похоже на ${kind === 'texture' ? 'картинку' : 'модель'}: проверим содержимое, но, скорее всего, это не то`);
+  }
+  if (parsed.search) warnings.push('в ссылке есть параметры: иногда так подсовывают другой файл, чем в пути');
+  return {
+    ok: problems.length === 0,
+    url: parsed.href,
+    host,
+    file: file || '(без имени)',
+    ext,
+    kind,
+    problems,
+    warnings,
+    // Хеш не обязателен, но если ИИ его принёс — он будет сверен.
+    needsHumanApproval: true,
+    honesty: 'Проверены только адрес и расширение. Содержимое станет известно после загрузки, поэтому окончательный вердикт даёт проверка байтов.',
+  };
+}
+
+/** Расширение → что за формат и что с ним можно сделать. */
+function sniffFormat(bytes) {
+  const d = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
+  if (d.length < 4) return { format: 'unknown', why: 'меньше четырёх байт' };
+  if (d[0] === 0x89 && d[1] === 0x50 && d[2] === 0x4e && d[3] === 0x47) return { format: 'png', kind: 'texture' };
+  if (d[0] === 0xff && d[1] === 0xd8) return { format: 'jpeg', kind: 'texture' };
+  if (d[0] === 0x42 && d[1] === 0x4d) return { format: 'bmp', kind: 'texture' };
+  if (d[0] === 0x67 && d[1] === 0x6c && d[2] === 0x54 && d[3] === 0x46) return { format: 'glb', kind: 'model' };
+  if (d[0] === 0x50 && d[1] === 0x4b) return { format: 'zip', kind: 'archive', why: 'это архив (или .jar/.zip): внутрь движок не лезет без разбора' };
+  // Текст: JSON, OBJ, glTF, Minecraft-модель.
+  const head = String.fromCharCode(...d.subarray(0, 512)).trimStart();
+  if (head.startsWith('{') || head.startsWith('[')) return { format: 'json', kind: 'model' };
+  if (/^#|^v\s|^mtllib|^o\s/m.test(head)) return { format: 'obj', kind: 'model' };
+  if (head.startsWith('<')) return { format: 'xml-or-svg', kind: 'texture', why: 'SVG/XML: это картинка-описание, читать надо осторожно' };
+  return { format: 'unknown', why: 'сигнатура не совпала ни с одним известным форматом' };
+}
+
+// ─────────────────────────── Разбор моделей ───────────────────────────
+
+/**
+ * Minecraft-модель (JSON с elements) → коробки, которые движок понимает.
+ * Формат игры: from/to в пикселях 0..16 (бывает −16..32), origin для поворота.
+ */
+function minecraftModelBoxes(json) {
+  const model = typeof json === 'string' ? JSON.parse(json) : json;
+  const elements = Array.isArray(model && model.elements) ? model.elements : null;
+  if (!elements) {
+    throw new RatCoreError('RC-103', 'В JSON нет поля elements — это не модель Minecraft',
+      'Модель блока в игре: { "elements": [ { "from": [...], "to": [...] } ] }. Похоже на что-то другое.');
+  }
+  const boxes = [];
+  const notes = [];
+  elements.forEach((el, i) => {
+    const from = el && el.from;
+    const to = el && el.to;
+    if (!Array.isArray(from) || !Array.isArray(to) || from.length !== 3 || to.length !== 3) {
+      notes.push(`элемент ${i + 1} пропущен: нет from/to из трёх чисел`);
+      return;
+    }
+    const box = { from: from.map(Number), to: to.map(Number), faces: Object.keys(el.faces || {}) };
+    if (el.rotation) {
+      box.rotation = { origin: el.rotation.origin || [8, 8, 8], axis: el.rotation.axis || 'y', angle: Number(el.rotation.angle) || 0 };
+      notes.push(`элемент ${i + 1} повёрнут на ${box.rotation.angle}° вокруг ${box.rotation.axis}: угол сохранён, но движок рисует его как отдельную коробку`);
+    }
+    const bad = [...box.from, ...box.to].find((v) => !Number.isFinite(v) || v < -16 || v > 32);
+    if (bad !== undefined) notes.push(`элемент ${i + 1}: координата ${bad} вне −16…32 — игра такую модель не примет`);
+    if (box.from.some((v, k) => box.to[k] <= v)) notes.push(`элемент ${i + 1}: to не больше from — коробка нулевая`);
+    boxes.push(box);
+  });
+  return {
+    kind: 'minecraft-model',
+    boxes,
+    textures: model.textures || {},
+    notes,
+    words: `модель Minecraft: ${plural(boxes.length, ['коробка', 'коробки', 'коробок'])}${notes.length ? `, замечаний ${notes.length}` : ''}`,
+  };
+}
+
+/** glTF/GLB → треугольники. Понимаем позиции и индексы, остальное честно пропускаем. */
+function parseGltf(bytes) {
+  const d = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
+  let json;
+  let bin = null;
+  if (d[0] === 0x67 && d[1] === 0x6c && d[2] === 0x54 && d[3] === 0x46) {
+    const view = new DataView(d.buffer, d.byteOffset, d.byteLength);
+    const total = view.getUint32(8, true);
+    let at = 12;
+    while (at + 8 <= Math.min(total, d.length)) {
+      const len = view.getUint32(at, true);
+      const type = view.getUint32(at + 4, true); // 0x4E4F534A = JSON, 0x004E4942 = BIN
+      const chunk = d.subarray(at + 8, at + 8 + len);
+      if (type === 0x4E4F534A) json = JSON.parse(new TextDecoder().decode(chunk));
+      else if (type === 0x004E4942) bin = chunk;
+      at += 8 + len;
+    }
+  } else {
+    json = JSON.parse(new TextDecoder().decode(d));
+  }
+  if (!json) throw new RatCoreError('RC-201', 'В glTF нет JSON-части', 'Файл повреждён или это не glTF.');
+  const accessors = json.accessors || [];
+  const bufferViews = json.bufferViews || [];
+  const positions = [];
+  const indices = [];
+  const notes = [];
+  const meshes = json.meshes || [];
+  let primitiveCount = 0;
+  const readAccessor = (index) => {
+    const acc = accessors[index];
+    if (!acc) return null;
+    const bv = bufferViews[acc.bufferView];
+    if (!bv) return null;
+    const comps = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 }[acc.type] || 1;
+    const size = { 5126: 4, 5125: 4, 5123: 2, 5121: 1, 5122: 2, 5120: 1 }[acc.componentType] || 4;
+    const buffer = bin || (json.buffers && json.buffers[bv.buffer] && json.buffers[bv.buffer].uri ? null : null);
+    if (!buffer) return null;
+    const stride = bv.byteStride || comps * size;
+    const start = (bv.byteOffset || 0) + (acc.byteOffset || 0);
+    const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    const out = [];
+    for (let i = 0; i < acc.count; i++) {
+      for (let c = 0; c < comps; c++) {
+        const o = start + i * stride + c * size;
+        if (o + size > buffer.length) break;
+        out.push(acc.componentType === 5126 ? view.getFloat32(o, true) : (size === 2 ? view.getUint16(o, true) : view.getUint32(o, true)));
+      }
+    }
+    return out;
+  };
+  for (const mesh of meshes) {
+    for (const prim of mesh.primitives || []) {
+      primitiveCount++;
+      const pos = readAccessor(prim.attributes && prim.attributes.POSITION);
+      const idx = prim.indices != null ? readAccessor(prim.indices) : null;
+      if (!pos) { notes.push('примитив пропущен: позиции лежат во внешнем .bin или в сжатом виде — такого не читаем'); continue; }
+      const base = positions.length / 3;
+      for (const v of pos) positions.push(v);
+      if (idx) for (const i of idx) indices.push(base + i);
+      else for (let i = 0; i < pos.length / 3; i++) indices.push(base + i);
+    }
+  }
+  if (!positions.length) {
+    throw new RatCoreError('RC-103', 'В glTF не нашлось геометрии',
+      notes.join(' ') || 'Понимаем только встроенные (не сжатые) позиции: сохрани модель как .glb с вложенным буфером.');
+  }
+  if (primitiveCount > 1) notes.push(`примитивов ${primitiveCount}: собраны в один меш без материалов`);
+  notes.push('материалы, скелет и анимация не переносятся: движок берёт форму, а не арт');
+  return { kind: 'gltf', positions, indices, notes, words: `glTF: ${positions.length / 3} вершин, ${indices.length / 3} треугольников` };
+}
+
+/** OBJ → треугольники. Поддержаны v и f (включая f a/b/c и отрицательные индексы). */
+function parseObj(text) {
+  const positions = [];
+  const indices = [];
+  const notes = [];
+  const lines = String(text).split(/\r?\n/);
+  let skipped = 0;
+  for (const line of lines) {
+    const t = line.trim();
+    if (!t || t.startsWith('#')) continue;
+    if (t.startsWith('v ')) {
+      const parts = t.split(/\s+/).slice(1, 4).map(Number);
+      if (parts.length === 3 && parts.every(Number.isFinite)) positions.push(...parts);
+      else skipped++;
+    } else if (t.startsWith('f ')) {
+      const verts = t.split(/\s+/).slice(1).map((tok) => {
+        const n = Number(tok.split('/')[0]);
+        return n < 0 ? positions.length / 3 + n : n - 1;
+      });
+      for (let i = 1; i + 1 < verts.length; i++) indices.push(verts[0], verts[i], verts[i + 1]);
+    }
+  }
+  if (!positions.length) throw new RatCoreError('RC-103', 'В OBJ нет вершин', 'Нужны строки «v x y z» и грани «f 1 2 3».');
+  if (indices.length % 3) notes.push('лишние индексы в конце отброшены');
+  notes.push('материалы (mtllib/usemtl) и текстурные координаты не переносятся');
+  return { kind: 'obj', positions, indices: indices.slice(0, indices.length - (indices.length % 3)), notes, words: `OBJ: ${positions.length / 3} вершин, ${Math.floor(indices.length / 3)} треугольников` };
+}
+
+/** Наша геометрия: возвращает разобранную модель или кидает понятную ошибку. */
+function parseAnyModel(bytes, { format } = {}) {
+  const sniff = format ? { format } : sniffFormat(bytes);
+  if (sniff.format === 'glb' || (format || '').startsWith('gltf')) return parseGltf(bytes);
+  if (sniff.format === 'obj') return parseObj(new TextDecoder().decode(bytes));
+  if (sniff.format === 'json') {
+    const text = new TextDecoder().decode(bytes);
+    let json;
+    try {
+      json = JSON.parse(text);
+    } catch (err) {
+      throw new RatCoreError('RC-201', `JSON не разбирается: ${String(err.message).slice(0, 80)}`, 'Частая причина — висящая запятая или комментарии.');
+    }
+    if (Array.isArray(json.elements)) return minecraftModelBoxes(json);
+    // Наша геометрия (vertices/faces) — отдаём существующему разбору.
+    const parsed = parseModelText(text);
+    return { kind: 'ratcore-geometry', positions: parsed.positions, indices: parsed.indices, notes: parsed.notes || [], words: `геометрия движка: ${parsed.positions.length / 3} вершин` };
+  }
+  throw new RatCoreError('RC-202', `Формат не понят: ${sniff.format}`,
+    sniff.why || 'Принимаются .json (модель Minecraft или наша геометрия), .gltf/.glb и .obj.');
+}
+
+// ─────────────────────────── Загрузка и подготовка ───────────────────────────
+
+function sha256Hex(bytes) {
+  // Маленькая реализация SHA-256: не тянем зависимостей в браузер.
+  const K = [
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+  ];
+  const d = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
+  const h = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+  const len = d.length;
+  const padded = new Uint8Array(Math.ceil((len + 9) / 64) * 64);
+  padded.set(d);
+  padded[len] = 0x80;
+  const view = new DataView(padded.buffer);
+  view.setUint32(padded.length - 8, Math.floor(len / 0x20000000), false);
+  view.setUint32(padded.length - 4, (len << 3) >>> 0, false);
+  const w = new Uint32Array(64);
+  for (let off = 0; off < padded.length; off += 64) {
+    for (let i = 0; i < 16; i++) w[i] = view.getUint32(off + i * 4, false);
+    for (let i = 16; i < 64; i++) {
+      const s0 = (w[i - 15] >>> 7 | w[i - 15] << 25) ^ (w[i - 15] >>> 18 | w[i - 15] << 14) ^ (w[i - 15] >>> 3);
+      const s1 = (w[i - 2] >>> 17 | w[i - 2] << 15) ^ (w[i - 2] >>> 19 | w[i - 2] << 13) ^ (w[i - 2] >>> 10);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+    }
+    let [a, b, c, dd, e, f, g, hh] = h;
+    for (let i = 0; i < 64; i++) {
+      const S1 = (e >>> 6 | e << 26) ^ (e >>> 11 | e << 21) ^ (e >>> 25 | e << 7);
+      const ch = (e & f) ^ (~e & g);
+      const t1 = (hh + S1 + ch + K[i] + w[i]) >>> 0;
+      const S0 = (a >>> 2 | a << 30) ^ (a >>> 13 | a << 19) ^ (a >>> 22 | a << 10);
+      const maj = (a & b) ^ (a & c) ^ (b & c);
+      const t2 = (S0 + maj) >>> 0;
+      hh = g; g = f; f = e; e = (dd + t1) >>> 0; dd = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    h[0] = (h[0] + a) >>> 0; h[1] = (h[1] + b) >>> 0; h[2] = (h[2] + c) >>> 0; h[3] = (h[3] + dd) >>> 0;
+    h[4] = (h[4] + e) >>> 0; h[5] = (h[5] + f) >>> 0; h[6] = (h[6] + g) >>> 0; h[7] = (h[7] + hh) >>> 0;
+  }
+  return h.map((x) => x.toString(16).padStart(8, '0')).join('');
+}
+
+
+/**
+ * Проверить принесённые хостом байты и подготовить их к установке.
+ *
+ * @param {{bytes: Uint8Array, url?: string, kind?: 'model'|'texture', name?: string, sha256?: string}} input
+ */
+function prepareAsset(input) {
+  const bytes = input && (input.bytes instanceof Uint8Array ? input.bytes : new Uint8Array(input.bytes || []));
+  if (!bytes.length) throw new RatCoreError('RC-103', 'Файл пустой', 'Пришли bytes из загруженного файла.');
+  const kind = input.kind === 'texture' ? 'texture' : 'model';
+  const hash = sha256Hex(bytes);
+  const hashOk = input.sha256 ? String(input.sha256).toLowerCase() === hash : null;
+  if (hashOk === false) {
+    throw new RatCoreError('RC-204', 'Хеш не совпал: файл по дороге подменили',
+      `Обещали ${String(input.sha256).slice(0, 16)}…, а пришёл ${hash.slice(0, 16)}…. Ставить нельзя.`);
+  }
+  const sniff = sniffFormat(bytes);
+  const safeName = sanitizePath(input.name || decodeURIComponent(String(input.url || '').split('/').pop() || 'asset')).path;
+  const cleaned = sanitizeFile({ path: safeName, bytes, allowCode: false });
+  const report = {
+    kind,
+    format: sniff.format,
+    bytes: bytes.length,
+    sha256: hash,
+    hashChecked: hashOk,
+    sniffer: sniff,
+    cleaned: cleaned.actions,
+  };
+
+  if (kind === 'texture') {
+    const img = decodeImage(cleaned.bytes || bytes); // бросает понятную ошибку, если не картинка
+    // Мир Minecraft: 16×16 (или степень двойки, кратная 16). Иначе игра
+    // растянет картинку — об этом надо сказать, а не молчать.
+    const note = [];
+    if (img.width % 16 !== 0 || img.height % 16 !== 0) note.push(`${img.width}×${img.height} не кратно 16: игра растянет текстуру`);
+    if (img.width > 1024 || img.height > 1024) note.push('больше 1024 px: это съест память на телефоне');
+    return {
+      ok: true,
+      ...report,
+      bytesCleaned: cleaned.bytes || bytes,
+      image: { width: img.width, height: img.height, format: img.format || sniff.format },
+      install: {
+        target: `resourcepacks/<имя>/assets/<namespace>/textures/block/${safeName.replace(/\.[a-z0-9]+$/i, '.png')}`,
+        note: note.length ? note : ['размер подходит для блока 16×16'],
+      },
+      words: `текстура ${img.width}×${img.height} (${sniff.format}), ${bytes.length} Б${cleaned.actions.length ? `; очистка: ${cleaned.actions.length}` : ''}`,
+      honesty: 'Проверены сигнатура, разбор картинки, CRC и хвост после конца PNG. Чужие права на картинку движок проверить не может — это решение человека.',
+    };
+  }
+
+  const model = parseAnyModel(cleaned.bytes || bytes, { format: sniff.format === 'json' ? 'json' : undefined });
+  const report2 = { ...report, model: { kind: model.kind, notes: model.notes, words: model.words } };
+  // Предпросмотр: несколько ракурсов в PNG, чтобы человек видел, что ставит.
+  if (model.positions) {
+    const sheet = renderMeshViews(model.positions, model.indices, { views: ['front', 'iso', 'top'], size: 160 });
+    report2.preview = { format: 'png', width: sheet.width, height: sheet.height, base64: sheet.base64, views: sheet.views };
+  } else if (model.boxes) {
+    report2.boxes = model.boxes.slice(0, 64);
+    report2.words2 = `коробок: ${model.boxes.length}`;
+  }
+  return {
+    ok: true,
+    ...report2,
+    bytesCleaned: cleaned.bytes || bytes,
+    install: {
+      target: 'resourcepacks/<имя>/assets/<namespace>/models/block/<имя>.json',
+      note: model.kind === 'minecraft-model'
+        ? ['это готовая модель игры — кладётся как есть, имя файла = имя модели']
+        : ['форма перенесена в геометрию движка; материалам нужен свой цвет — арт не копируется'],
+    },
+    words: `модель: ${model.words}`,
+    honesty: 'Форма разобрана и проверена. Права на чужую модель движок проверить не может: «скачал» не значит «можно ставить в свою игру».',
+  };
+}
+
+// ─────────────────────────── Очередь предложений ───────────────────────────
+
+/**
+ * Очередь предложений: ИИ кладёт ссылку, человек решает.
+ * Состояния: proposed → approved → installed | rejected | failed.
+ * Токен подтверждения — хеш содержимого: подмена файла аннулирует разрешение.
+ */
+function createProposalQueue({ now = () => Date.now() } = {}) {
+  const items = new Map();
+  let counter = 0;
+
+  const api = {
+    /** ИИ предлагает ссылку. Ничего не скачивает. */
+    propose({ url, kind = 'model', reason = '', proposedBy = 'ai' } = {}) {
+      const info = inspectLink(url, { kind });
+      counter += 1;
+      const id = `p${counter}`;
+      const item = {
+        id,
+        url: info.url,
+        host: info.host,
+        file: info.file,
+        kind: info.kind,
+        reason,
+        proposedBy,
+        status: 'proposed',
+        createdAt: now(),
+        linkProblems: info.problems,
+        linkWarnings: info.warnings,
+        approvalToken: null,
+      };
+      items.set(id, item);
+      return {
+        ...item,
+        needsHumanApproval: true,
+        question: `Разрешить скачать ${info.kind === 'texture' ? 'текстуру' : 'модель'} «${info.file}» с ${info.host}?`,
+        words: info.problems.length
+          ? `предложение ${id}: есть проблемы (${info.problems.join('; ')}) — качать не стоит`
+          : `предложение ${id}: ${info.file} с ${info.host}, ждёт вашего решения`,
+      };
+    },
+
+    /**
+     * Хост принёс байты. Проверяем, чистим, готовим. Статус → ready,
+     * если нет проблем, иначе → blocked.
+     */
+    receive(id, { bytes, sha256 } = {}) {
+      const item = items.get(id);
+      if (!item) throw new RatCoreError('RC-103', `Нет предложения ${id}`, 'Список предложений: queue.list().');
+      if (item.status === 'rejected') throw new RatCoreError('RC-107', 'Человек отказался от этого файла', 'Предложение отклонено: ставить нельзя.');
+      let prepared;
+      try {
+        prepared = prepareAsset({ bytes, url: item.url, kind: item.kind, name: item.file, sha256: sha256 || item.sha256 });
+      } catch (err) {
+        item.status = 'blocked';
+        item.error = err.message;
+        // Два состояния различаются явно: «файл проверить не удалось» — это не
+        // успех. ИИ и страница не должны решать, что всё хорошо, по одному
+        // лишь отсутствию исключения.
+        return {
+          id,
+          accepted: false,
+          blocked: true,
+          status: 'blocked',
+          error: err.message,
+          hint: err.hint || '',
+          words: `файл не принят: ${err.message}`,
+        };
+      }
+      // Проверяем то, что реально пойдёт в игру, — уже очищенный файл.
+      const scan = scanPackage({
+        manifest: { id: item.file },
+        files: [{ path: item.file, bytes: prepared.bytesCleaned || bytes }],
+      });
+      delete prepared.bytesCleaned;
+      item.prepared = prepared;
+      item.scan = { verdict: scan.verdict, allowed: scan.allowed, rules: scan.rules };
+      item.sha256 = prepared.sha256;
+      item.approvalToken = prepared.sha256; // разрешение привязано к содержимому
+      item.status = scan.allowed ? 'ready' : 'blocked';
+      return {
+        id,
+        accepted: scan.allowed,
+        blocked: !scan.allowed,
+        status: item.status,
+        prepared,
+        scan: item.scan,
+        approvalToken: item.approvalToken,
+        words: scan.allowed
+          ? `файл проверен: ${prepared.words}. Нужно подтверждение человека (токен ${item.approvalToken.slice(0, 12)}…)`
+          : `файл не прошёл проверку: ${scan.rules.join(', ')}`,
+      };
+    },
+
+    /** Человек подтверждает. Без токена и без готового файла — отказ. */
+    approve(id, { token } = {}) {
+      const item = items.get(id);
+      if (!item) throw new RatCoreError('RC-103', `Нет предложения ${id}`, 'Список: queue.list().');
+      if (item.status !== 'ready') {
+        throw new RatCoreError('RC-107', `Нельзя подтвердить: статус «${item.status}»`,
+          item.status === 'blocked' ? 'Файл не прошёл проверку. Можно отклонить (queue.reject) и поискать другой.' : 'Сначала нужен загруженный файл: queue.receive(id, { bytes }).');
+      }
+      if (!token || String(token) !== item.approvalToken) {
+        throw new RatCoreError('RC-105', 'Токен подтверждения не подходит',
+          'Токен выдаётся вместе с результатом проверки и привязан к хешу файла. Подмена файла аннулирует разрешение.');
+      }
+      item.status = 'approved';
+      item.approvedAt = now();
+      return { id, status: 'approved', install: item.prepared.install, words: `подтверждено человеком: ${item.file}` };
+    },
+
+    reject(id, { why = '' } = {}) {
+      const item = items.get(id);
+      if (!item) throw new RatCoreError('RC-103', `Нет предложения ${id}`, 'Список: queue.list().');
+      item.status = 'rejected';
+      item.rejectedWhy = why;
+      return { id, status: 'rejected', words: `отклонено: ${item.file}${why ? ` (${why})` : ''}` };
+    },
+
+    /** Итоговая установка: только для подтверждённых. */
+    install(id) {
+      const item = items.get(id);
+      if (!item) throw new RatCoreError('RC-103', `Нет предложения ${id}`, 'Список: queue.list().');
+      if (item.status !== 'approved') {
+        throw new RatCoreError('RC-107', `Установка запрещена: статус «${item.status}»`,
+          'Установка идёт только после approve — человек должен был сказать «да».');
+      }
+      item.status = 'installed';
+      return { id, status: 'installed', install: item.prepared.install, words: `к установке: ${item.prepared.install.target}` };
+    },
+
+    list({ status } = {}) {
+      const all = [...items.values()].map((x) => ({
+        id: x.id, url: x.url, file: x.file, kind: x.kind, status: x.status,
+        host: x.host, createdAt: x.createdAt, words: x.prepared ? x.prepared.words : null,
+      }));
+      const filtered = status ? all.filter((x) => x.status === status) : all;
+      return {
+        items: filtered,
+        counts: all.reduce((acc, x) => ({ ...acc, [x.status]: (acc[x.status] || 0) + 1 }), {}),
+        words: filtered.length ? `предложений: ${filtered.length}` : 'предложений нет',
+      };
+    },
+
+    get(id) {
+      const item = items.get(id);
+      return item ? { ...item } : null;
+    },
+  };
+  return api;
+}
+
+/** Правила витрины одним списком: чтобы ИИ не угадывал, а знал. */
+function marketRules() {
+  return {
+    flow: ['propose', 'receive', 'approve', 'install'],
+    whoDecides: 'ставки не бывает без человека: approve требует токен, который выдаётся только после проверки',
+    engineNever: ['не ходит в сеть сам', 'не пишет на диск', 'не ставит файл без approve', 'не принимает http, сокращатели и исполняемые расширения'],
+    accepted: { models: ['.json (Minecraft или наша геометрия)', '.gltf/.glb', '.obj'], textures: ['.png', '.jpeg', '.bmp'] },
+    honesty: 'Проверка говорит, что файл не опасен для запуска и что он действительно того формата. Права автора она не проверяет: это решение человека.',
+  };
+}
+    exports["plural"] = plural;
+    exports["inspectLink"] = inspectLink;
+    exports["sniffFormat"] = sniffFormat;
+    exports["minecraftModelBoxes"] = minecraftModelBoxes;
+    exports["parseGltf"] = parseGltf;
+    exports["parseObj"] = parseObj;
+    exports["parseAnyModel"] = parseAnyModel;
+    exports["sha256Hex"] = sha256Hex;
+    exports["prepareAsset"] = prepareAsset;
+    exports["createProposalQueue"] = createProposalQueue;
+    exports["marketRules"] = marketRules;
+  });
+
+  __define("src/assets/mod-sanitize.js", function (exports, __import) {
+    var { RatCoreError } = __import("src/core/seal.js");
+    var { inspectCode, inspectPath, inspectPng, scanPackage } = __import("src/assets/mod-antivirus.js");
+    var { decodePng } = __import("src/assets/image-decode.js");
+    var { encodePng } = __import("src/assets/mesh-inspect.js");
+// Очистка чужого мода БЕЗ потери самого мода.
+//
+// Задача звучит так: «не уничтожая файл, раскодировать его, найти вирусные
+// символы, убрать их и отдать файл». Разбираем её на то, что действительно
+// можно сделать, и на то, что сделало бы хуже.
+//
+// МОЖНО и делается здесь:
+//   - снять невидимые/подменяющие символы (zero-width, bidi, гомоглифы);
+//   - снять хвост после конца PNG (там прячут второе тело) и собрать PNG заново,
+//     сохранив картинку до последнего пикселя;
+//   - вырезать внешние ссылки (http/https) из JSON/текста, заменив их меткой;
+//   - убрать исполняемое из данных (data:text/html, <script> в SVG);
+//   - закрыть путь наружу («..», абсолютный путь) в именах файлов;
+//   - заново вычислить CRC у PNG, если правились метаданные.
+//
+// НЕЛЬЗЯ, и это не скромность, а физика:
+//   - заменить опасный вызов на «безопасный аналог». Если мод звал сеть, а мы
+//     вырезали вызов, мод сломается или станет делать не то. Код с найденной
+//     возможностью (сеть/диск/процессы/eval) НЕ переписывается: он либо
+//     запускается как есть с явного разрешения человека, либо не запускается.
+//
+// Каждая правка проверяется повторным разбором: очистка, которая не сошлась,
+// откатывается. Файл на выходе — новый; входной не меняется никогда.
+//
+// Кодировка проверяется, а не угадывается: UTF-8 → UTF-16 (BOM и без) →
+// Windows-1251 → Latin-1. Что получилось и с какой уверенностью — в отчёте.
+
+
+
+
+
+
+const MAX_DEPTH = 6;
+
+// ─────────────────────────── Кодировка ───────────────────────────
+
+const utf8Strict = new TextDecoder('utf-8', { fatal: true });
+
+/** Windows-1251: таблица для байтов 0x80..0xBF (дальше идёт кириллица подряд). */
+const CP1251_HIGH = [
+  0x0402, 0x0403, 0x201A, 0x0453, 0x201E, 0x2026, 0x2020, 0x2021,
+  0x20AC, 0x2030, 0x0409, 0x2039, 0x040A, 0x040C, 0x040B, 0x040F,
+  0x0452, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014,
+  0x0098, 0x2122, 0x0459, 0x203A, 0x045A, 0x045C, 0x045B, 0x045F,
+  0x00A0, 0x040E, 0x045E, 0x0408, 0x00A4, 0x0490, 0x00A6, 0x00A7,
+  0x0401, 0x00A9, 0x0404, 0x00AB, 0x00AC, 0x00AD, 0x00AE, 0x0407,
+  0x00B0, 0x00B1, 0x0406, 0x0456, 0x0491, 0x00B5, 0x00B6, 0x00B7,
+  0x0451, 0x2116, 0x0454, 0x00BB, 0x0458, 0x0405, 0x0455, 0x0457,
+];
+
+function cp1251Byte(code) {
+  if (code < 0x80) return code;
+  if (code >= 0x0410 && code <= 0x044F) return code - 0x0410 + 0xC0; // А-я
+  const idx = CP1251_HIGH.indexOf(code);
+  return idx >= 0 ? 0x80 + idx : null;
+}
+
+/** Декодировать байты в текст: честно перечисляя кодировки и уверенность. */
+function decodeText(bytes) {
+  const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
+  if (b.length >= 3 && b[0] === 0xEF && b[1] === 0xBB && b[2] === 0xBF) {
+    return { text: new TextDecoder('utf-8').decode(b.subarray(3)), encoding: 'utf-8', bom: true, confidence: 1 };
+  }
+  if (b.length >= 2 && b[0] === 0xFF && b[1] === 0xFE) {
+    return { text: new TextDecoder('utf-16le').decode(b.subarray(2)), encoding: 'utf-16le', bom: true, confidence: 1 };
+  }
+  if (b.length >= 2 && b[0] === 0xFE && b[1] === 0xFF) {
+    return { text: new TextDecoder('utf-16be').decode(b.subarray(2)), encoding: 'utf-16be', bom: true, confidence: 1 };
+  }
+  try {
+    return { text: utf8Strict.decode(b), encoding: 'utf-8', bom: false, confidence: 1 };
+  } catch (err) {
+    void err;
+    // Не UTF-8. Если половина байтов — нули, это UTF-16 без BOM (так пишет
+    // часть старых редакторов): пробуем оба порядка и берём тот, где текст
+    // читаемее.
+    const zeros = b.filter((x) => x === 0).length;
+    if (zeros > b.length / 4) {
+      for (const [enc, ok] of [['utf-16le', (i) => i % 2 === 1], ['utf-16be', (i) => i % 2 === 0]]) {
+        const even = b.filter((x, i) => ok(i) && x === 0).length;
+        if (even > b.length / 4) {
+          return { text: new TextDecoder(enc).decode(b), encoding: enc, bom: false, confidence: 0.8, guessed: true };
+        }
+      }
+    }
+    // Кириллица в Windows-1251 — самый частый случай для старых файлов.
+    let cyr = 0;
+    let other = 0;
+    for (let i = 0; i < b.length; i++) {
+      if (b[i] >= 0xC0 && b[i] <= 0xFF) cyr++;
+      else if (b[i] >= 0x80 && b[i] < 0xC0) other++;
+    }
+    if (cyr > 0 && cyr >= other) {
+      let out = '';
+      for (let i = 0; i < b.length; i++) {
+        const code = b[i];
+        const mapped = code >= 0xC0 ? code + 0x350 : (cp1251Byte(code) ?? code);
+        out += String.fromCharCode(mapped);
+      }
+      return { text: out, encoding: 'windows-1251', bom: false, confidence: 0.7, guessed: true };
+    }
+    // Последний шанс: Latin-1 (байт = код). Никогда не бросаем — файл нужен.
+    let out = '';
+    for (let i = 0; i < b.length; i++) out += String.fromCharCode(b[i]);
+    return { text: out, encoding: 'latin1', bom: false, confidence: 0.4, guessed: true };
+  }
+}
+
+/** Закодировать обратно в ту же кодировку (с BOM, если он был). */
+function encodeText(text, { encoding = 'utf-8', bom = false } = {}) {
+  const body = String(text);
+  if (encoding === 'utf-16le' || encoding === 'utf-16be') {
+    const le = encoding === 'utf-16le';
+    const out = new Uint8Array(2 + body.length * 2);
+    let at = 0;
+    if (bom) { out[at++] = le ? 0xFF : 0xFE; out[at++] = le ? 0xFE : 0xFF; }
+    for (let i = 0; i < body.length; i++) {
+      const code = body.charCodeAt(i);
+      out[at++] = le ? code & 0xFF : code >> 8;
+      out[at++] = le ? code >> 8 : code & 0xFF;
+    }
+    return out.subarray(0, at);
+  }
+  if (encoding === 'windows-1251' || encoding === 'latin1') {
+    const bytes = [];
+    for (const ch of body) {
+      const code = ch.codePointAt(0);
+      if (encoding === 'latin1') bytes.push(code & 0xFF);
+      else {
+        const mapped = cp1251Byte(code);
+        // Символ, которого нет в 1251, не выбрасываем молча: пишем '?'.
+        bytes.push(mapped === null ? 0x3F : mapped);
+      }
+    }
+    return new Uint8Array(bytes);
+  }
+  const utf8 = new TextEncoder().encode(body);
+  if (!bom) return utf8;
+  const out = new Uint8Array(utf8.length + 3);
+  out.set([0xEF, 0xBB, 0xBF], 0);
+  out.set(utf8, 3);
+  return out;
+}
+
+// ─────────────────────────── Правки текста ───────────────────────────
+
+const HIDDEN_RE = /[\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF\u00AD\u180E]/g;
+const ZERO_WIDTH_WORDS = { 'браузер': 'browser', 'сервер': 'server', 'играть': 'play' };
+
+/**
+ * Убрать невидимые символы. НЕ трогаем обычные, невидимые глазу, но законные
+ * пробелы (nbsp, тонкий пробел) — они часть вёрстки, а не маскировка.
+ */
+function stripHiddenChars(text) {
+  const before = String(text);
+  const removed = (before.match(HIDDEN_RE) || []).length;
+  let cleaned = before.replace(HIDDEN_RE, '');
+  // Слово, склеенное из латиницы и кириллицы, — частая подмена буквы в
+  // «одинаковых» командах. Заменяем ТОЛЬКО известные слова: гадать вслепую
+  // нельзя, иначе сломается нормальный русский текст в моде.
+  const confusables = [];
+  cleaned = cleaned.replace(/\b[a-zа-яё]{3,}\b/gi, (word) => {
+    const hasLatin = /[a-z]/i.test(word);
+    const hasCyr = /[а-яё]/i.test(word);
+    if (!hasLatin || !hasCyr) return word;
+    const lower = word.toLowerCase();
+    const latinOnly = lower.replace(/[а-яё]/g, (ch) => ({ а: 'a', е: 'e', о: 'o', р: 'p', с: 'c', х: 'x', у: 'y', к: 'k', м: 'm', т: 't', в: 'b', н: 'h', і: 'i' }[ch] || ch));
+    const cyrOnly = lower.replace(/[a-z]/g, (ch) => ({ a: 'а', e: 'е', o: 'о', p: 'р', c: 'с', x: 'х', y: 'у', k: 'к', m: 'м', t: 'т', b: 'в', h: 'н' }[ch] || ch));
+    // Оба прочтения должны дать одно и то же слово — тогда это маскировка.
+    if (latinOnly === cyrOnly || ZERO_WIDTH_WORDS[lower]) {
+      const fixed = ZERO_WIDTH_WORDS[lower] || latinOnly;
+      confusables.push({ from: word, to: fixed });
+      return fixed;
+    }
+    return word;
+  });
+  return { text: cleaned, removedHidden: removed, confusables, changed: removed > 0 || confusables.length > 0 };
+}
+
+/**
+ * Внешние ссылки в данных мода. Картинка может лежать на чужом сервере — и
+ * тогда чужой сервер видит каждого игрока. Ссылку не «вычищаем в пустоту»,
+ * а помечаем: мод остаётся читаемым, а человек видит, что тут было.
+ */
+function stripRemoteLinks(text, { placeholder = 'about:blank#removed-remote-link' } = {}) {
+  const list = [];
+  const kept = [];
+  const cleaned = String(text).replace(/https?:\/\/[^\s"'`<>\\)]+/gi, (url) => {
+    // Пространство имён — это не загрузка файла. `xmlns="http://www.w3.org/…"`
+    // никаких запросов не делает, и вырезать его значило бы ломать нормальный
+    // SVG. Такие адреса оставляем как есть, но перечисляем в отчёте.
+    if (/^https?:\/\/(www\.)?w3\.org\//i.test(url) || /schemas?\./i.test(url) && /\.(xsd|dtd)$/i.test(url)) {
+      kept.push(url);
+      return url;
+    }
+    list.push(url);
+    return placeholder;
+  });
+  return { text: cleaned, removed: list, keptNamespaces: kept, changed: list.length > 0 };
+}
+
+/** Убрать исполняемое из данных: страницу в data:, javascript:-ссылку, script в SVG. */
+function stripEmbeddedCode(text, { file = 'file' } = {}) {
+  let out = String(text);
+  const removed = [];
+  if (/^svg$/i.test(file) || /<svg[\s>]/i.test(out)) {
+    const next = out.replace(/<script[\s\S]*?<\/script\s*>/gi, '').replace(/\son\w+\s*=\s*"[^"]*"/gi, '').replace(/\son\w+\s*=\s*'[^']*'/gi, '');
+    if (next !== out) removed.push('скрипт или обработчик внутри SVG');
+    out = next;
+  }
+  if (/data:text\/html/i.test(out)) {
+    removed.push('страница data:text/html');
+    out = out.replace(/data:text\/html[^\s"'`)<]*/gi, 'about:blank');
+  }
+  if (/javascript\s*:/i.test(out)) {
+    removed.push('ссылка javascript:');
+    out = out.replace(/javascript\s*:[^\s"'`)<]*/gi, 'about:blank');
+  }
+  return { text: out, removed, changed: out !== String(text) };
+}
+
+// ─────────────────────────── PNG ───────────────────────────
+
+function crc32(bytes) {
+  const table = crcTable();
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < bytes.length; i++) c = table[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+
+let crcTableCache = null;
+function crcTable() {
+  if (crcTableCache) return crcTableCache;
+  const table = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+    table[n] = c >>> 0;
+  }
+  crcTableCache = table;
+  return table;
+}
+
+/**
+ * Разобрать PNG на блоки. Хвост после IEND отбрасывается — это не часть
+ * картинки, там и прячут второе тело файла.
+ */
+function splitPng(bytes) {
+  const d = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
+  const sig = [137, 80, 78, 71, 13, 10, 26, 10];
+  if (d.length < 16) return { ok: false, reason: 'файл короче заголовка PNG' };
+  for (let i = 0; i < 8; i++) if (d[i] !== sig[i]) return { ok: false, reason: 'это не PNG: сигнатура не совпала' };
+  const chunks = [];
+  let at = 8;
+  let sawEnd = false;
+  while (at + 12 <= d.length) {
+    const len = ((d[at] << 24) | (d[at + 1] << 16) | (d[at + 2] << 8) | d[at + 3]) >>> 0;
+    const type = String.fromCharCode(d[at + 4], d[at + 5], d[at + 6], d[at + 7]);
+    if (len > d.length - at - 12) return { ok: false, reason: `блок ${type} длиннее файла — файл обрезан` };
+    const data = d.subarray(at + 8, at + 8 + len);
+    const crcGiven = ((d[at + 8 + len] << 24) | (d[at + 9 + len] << 16) | (d[at + 10 + len] << 8) | (d[at + 11 + len])) >>> 0;
+    chunks.push({ type, data, crcGiven, crcOk: crc32(concatTypeData(type, data)) === crcGiven });
+    at += 12 + len;
+    if (type === 'IEND') { sawEnd = true; break; }
+  }
+  return { ok: true, chunks, tail: sawEnd ? d.subarray(at) : new Uint8Array(0), truncated: !sawEnd };
+}
+
+function concatTypeData(type, data) {
+  const out = new Uint8Array(4 + data.length);
+  for (let i = 0; i < 4; i++) out[i] = type.charCodeAt(i);
+  out.set(data, 4);
+  return out;
+}
+
+/**
+ * Собрать PNG из блоков. CRC пересчитывается ТОЛЬКО у блоков, которые мы сами
+ * изменили или добавили. Если блок пришёл с неверной CRC, подставить «правильную»
+ * значило бы замаскировать повреждение: картинка осталась бы битой, а проверка
+ * сказала бы «чисто». Поэтому такой файл мы не «чиним», а не отдаём.
+ */
+function joinPng(chunks) {
+  let size = 8;
+  for (const c of chunks) size += 12 + c.data.length;
+  const out = new Uint8Array(size);
+  out.set([137, 80, 78, 71, 13, 10, 26, 10], 0);
+  let at = 8;
+  for (const c of chunks) {
+    const len = c.data.length;
+    out[at] = (len >>> 24) & 0xFF; out[at + 1] = (len >>> 16) & 0xFF;
+    out[at + 2] = (len >>> 8) & 0xFF; out[at + 3] = len & 0xFF;
+    for (let i = 0; i < 4; i++) out[at + 4 + i] = c.type.charCodeAt(i);
+    out.set(c.data, at + 8);
+    const crc = c.keepCrc === true ? c.crcGiven : crc32(concatTypeData(c.type, c.data));
+    out[at + 8 + len] = (crc >>> 24) & 0xFF; out[at + 9 + len] = (crc >>> 16) & 0xFF;
+    out[at + 10 + len] = (crc >>> 8) & 0xFF; out[at + 11 + len] = crc & 0xFF;
+    at += 12 + len;
+  }
+  return out;
+}
+
+/**
+ * Очистить PNG, не тронув картинку:
+ *   1. отбросить хвост после IEND;
+ *   2. отбросить посторонние блоки (tEXt/zTXt/iTXt с текстом) — их используют
+ *      для «подписи» вредоносного мода, картинке они не нужны;
+ *   3. пересчитать CRC у всех блоков — правка не должна оставлять битый файл.
+ * Затем ОБЯЗАТЕЛЬНО разбираем картинку декодером: если пиксели не читаются,
+ * очистка считается неудачной и файл не отдаётся.
+ */
+function sanitizePng(bytes) {
+  const parts = splitPng(bytes);
+  if (!parts.ok) {
+    return { ok: false, reason: parts.reason, png: null };
+  }
+  // Повреждённые данные не «лечим пересчётом CRC»: картинка осталась бы битой,
+  // а отчёт сказал бы «чисто». Такой файл лучше не отдавать вовсе.
+  const corrupted = parts.chunks.filter((c) => !c.crcOk).map((c) => c.type);
+  if (corrupted.length) {
+    return {
+      ok: false,
+      reason: `у блока ${[...new Set(corrupted)].join(', ')} не сходится контрольная сумма: файл повреждён. Подставить правильную CRC значило бы выдать битую картинку за целую — так не делаем. Пересохраните PNG или возьмите другой файл.`,
+      png: null,
+    };
+  }
+  const kept = [];
+  const removed = [];
+  for (const c of parts.chunks) {
+    if (c.type === 'tEXt' || c.type === 'zTXt' || c.type === 'iTXt') {
+      const head = String.fromCharCode(...c.data.subarray(0, 32)).replace(/[^\x20-\x7E]/g, '');
+      removed.push(`текстовый блок ${c.type}${head ? ` «${head.slice(0, 24)}»` : ''}`);
+      continue;
+    }
+    // CRC сходится — сохраняем его как есть, чтобы файл не «менялся» без нужды.
+    kept.push({ type: c.type, data: c.data, keepCrc: true, crcGiven: c.crcGiven });
+  }
+  if (!kept.some((c) => c.type === 'IEND')) kept.push({ type: 'IEND', data: new Uint8Array(0) });
+  const before = inspectPng(bytes);
+  const png = joinPng(kept);
+  // Обязательная проверка результата: очистка, после которой картинка не
+  // читается, — это потеря мода, а не защита.
+  let pixels = null;
+  try {
+    const img = decodePng(png);
+    pixels = { width: img.width, height: img.height };
+  } catch (err) {
+    return { ok: false, reason: `после очистки PNG не читается: ${err.message}`, png: null };
+  }
+  return {
+    ok: true,
+    png,
+    pixels,
+    removed,
+    tailBytes: parts.tail.length,
+    problemsBefore: before,
+    problemsAfter: inspectPng(png),
+  };
+}
+
+// ─────────────────────────── Имена файлов ───────────────────────────
+
+/** Безопасное имя: без «..», без абсолютного пути, без управляющих символов. */
+function sanitizePath(path) {
+  const original = String(path || '');
+  let p = original.replace(/\\/g, '/');
+  const notes = [];
+  if (/^([a-zA-Z]:|\/)/.test(p)) {
+    p = p.replace(/^([a-zA-Z]:)?[\/]+/, '');
+    notes.push('убран абсолютный путь');
+  }
+  if (/(^|\/)\.\.(\/|$)/.test(p)) {
+    notes.push('убраны шаги «..» наружу');
+    p = p.split('/').filter((seg) => seg !== '..' && seg !== '.').join('/');
+  }
+  p = p.replace(/[\u0000-\u001F\u007F]/g, '');
+  if (!p || p.endsWith('/')) p = `${p}file`.replace(/^\//, '');
+  return { path: p, notes, changed: p !== original, blocked: !p };
+}
+
+// ─────────────────────────── Верхний уровень ───────────────────────────
+
+const TEXT_EXT = /\.(mcfunction|json|txt|md|js|mjs|css|html|svg|lang|properties|yml|yaml|csv|xml|toml|cfg|ini)$/i;
+
+/** Текст — всегда байты: в браузере это удобнее для Blob/DataURL. */
+function asBytes(value) {
+  if (value == null) return null;
+  if (typeof value === 'string') return new TextEncoder().encode(value);
+  if (value instanceof Uint8Array) return value;
+  if (value instanceof ArrayBuffer) return new Uint8Array(value);
+  if (ArrayBuffer.isView(value)) return new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
+  if (Array.isArray(value)) return new Uint8Array(value);
+  return null;
+}
+
+/**
+ * Очистить один файл. Возвращает НОВЫЙ файл и полный отчёт: что нашли, что
+ * убрали, что оставили и почему. Входной файл не меняется.
+ *
+ * @param {{path: string, content?: string, bytes?: Uint8Array}} file
+ * @param {{allowCode?: boolean, placeholder?: string, depth?: number}} options
+ */
+function sanitizeFile(file, { allowCode = false } = {}) {
+  const originalPath = String((file && file.path) || 'file');
+  const fixedPath = sanitizePath(originalPath);
+  const raw = asBytes(file && (file.bytes != null ? file.bytes : file.content));
+  if (!raw) {
+    return { path: fixedPath.path, ok: false, reason: 'у файла нет содержимого', actions: fixedPath.notes, kept: false };
+  }
+  if (raw.length > 8 * 1024 * 1024) {
+    return { path: fixedPath.path, ok: false, reason: `файл ${(raw.length / 1048576).toFixed(1)} МБ — больше 8 МБ, разбирать в браузере небезопасно`, actions: fixedPath.notes, kept: false };
+  }
+
+  const ext = (fixedPath.path.match(/\.[a-z0-9]+$/i) || [''])[0].toLowerCase();
+  const actions = [...fixedPath.notes];
+  let bytes = raw;
+  let encoding = null;
+  let findings = [];
+  let kept = true;
+  let why = '';
+
+  // PNG: единственный бинарный формат, который чистим по-настоящему.
+  if (ext === '.png') {
+    findings = inspectPng(raw);
+    const cleaned = sanitizePng(raw);
+    if (!cleaned.ok) {
+      return { path: fixedPath.path, ok: false, reason: cleaned.reason, findings, actions, kept: false };
+    }
+    bytes = cleaned.png;
+    if (cleaned.tailBytes) actions.push(`снят хвост ${cleaned.tailBytes} Б после конца PNG`);
+    for (const r of cleaned.removed) actions.push(`убран ${r}`);
+    if (cleaned.problemsBefore.length !== cleaned.problemsAfter.length) {
+      actions.push(`исправлено проблем PNG: ${cleaned.problemsBefore.length - cleaned.problemsAfter.length}`);
+    }
+    if (!actions.length) actions.push('PNG чистый: CRC сходится, хвоста нет');
+    return {
+      path: fixedPath.path,
+      ok: true,
+      kept,
+      bytes,
+      encoding: 'png',
+      findings,
+      actions,
+      verified: { pixels: cleaned.pixels, problemsLeft: cleaned.problemsAfter },
+      why: cleaned.problemsAfter.length
+        ? `осталось ${cleaned.problemsAfter.length} замечаний: ${cleaned.problemsAfter.map((p) => p.what).join('; ')}`
+        : 'картинка разбирается декодером после очистки',
+    };
+  }
+
+  // Бинарник, который мы не умеем разбирать: не «чистим вслепую», а говорим.
+  if (!TEXT_EXT.test(fixedPath.path)) {
+    return {
+      path: fixedPath.path,
+      ok: true,
+      kept: true,
+      bytes: raw,
+      actions,
+      findings: [],
+      verified: null,
+      why: 'двоичный файл неизвестного формата: не разбираем и не меняем; проверка идёт по правилам пакета, а не по содержимому',
+    };
+  }
+
+  // Текст: кодировка → невидимые символы → внешние ссылки → исполняемое.
+  const decoded = decodeText(raw);
+  encoding = decoded.encoding;
+  let text = decoded.text;
+  if (decoded.guessed) actions.push(`кодировка определена как ${decoded.encoding} (уверенность ${Math.round(decoded.confidence * 100)}%)`);
+
+  const hidden = stripHiddenChars(text);
+  if (hidden.removedHidden) actions.push(`убрано невидимых символов: ${hidden.removedHidden}`);
+  for (const c of hidden.confusables) actions.push(`подмена букв «${c.from}» → «${c.to}»`);
+  text = hidden.text;
+
+  const links = stripRemoteLinks(text);
+  for (const url of links.removed) actions.push(`внешняя ссылка заменена на метку: ${url.slice(0, 70)}`);
+  if (links.keptNamespaces && links.keptNamespaces.length) {
+    actions.push(`оставлены адреса пространств имён (это не загрузка, а имя формата): ${[...new Set(links.keptNamespaces)].join(', ').slice(0, 120)}`);
+  }
+  text = links.text;
+
+  const embedded = stripEmbeddedCode(text, { file: ext.slice(1) });
+  for (const r of embedded.removed) actions.push(`убрано исполняемое из данных: ${r}`);
+  text = embedded.text;
+
+  // Опасные ВОЗМОЖНОСТИ кода — это не «символы». Их нельзя вырезать, не сломав
+  // мод, поэтому файл помечается, а решение остаётся за человеком.
+  const codeFindings = inspectCode(text, { file: fixedPath.path }).filter((f) => f.rule !== 'embedded_page' && f.rule !== 'hidden_unicode');
+  const dangerous = codeFindings.filter((f) => f.severity === 'critical' || f.severity === 'high');
+  if (dangerous.length && !allowCode) {
+    kept = false;
+    why = `в файле остаётся ${dangerous.length} опасных возможностей кода (${[...new Set(dangerous.map((f) => f.rule))].join(', ')}). Вырезать их — значит сломать мод или сделать вид, что он безопасен: файл отдаётся человеку на решение, а не запускается сам.`;
+  }
+  findings = [...inspectPath(fixedPath.path), ...codeFindings];
+
+  const out = encodeText(text, { encoding: decoded.encoding, bom: decoded.bom });
+  const changed = out.length !== raw.length || out.some((v, i) => v !== raw[i]);
+  if (!actions.length) actions.push(changed ? 'файл перекодирован без правок' : 'правок не требуется');
+  return {
+    path: fixedPath.path,
+    ok: true,
+    kept,
+    bytes: out,
+    encoding: decoded.encoding,
+    findings,
+    actions,
+    verified: { roundTrip: decodeText(out).text === text },
+    dangerous: dangerous.map((f) => f.rule),
+    why: why || (changed ? 'файл очищен; текст читается после очистки' : 'файл чистый'),
+  };
+}
+
+/**
+ * Очистить целый пакет мода: пройти по всем файлам, отдать новые файлы и
+ * отчёт. Пакет не «лечится» целиком: файлы с опасным кодом остаются
+ * неразрешёнными, пока человек не решит.
+ */
+function sanitizePackage(pkg, { allowCode = false, maxFiles = 512 } = {}) {
+  const manifest = (pkg && pkg.manifest) || {};
+  const files = Array.isArray(pkg && pkg.files) ? pkg.files.slice(0, maxFiles) : [];
+  const scripts = Array.isArray(pkg && pkg.scripts) ? pkg.scripts.slice(0, maxFiles) : [];
+  const out = [];
+  const actions = [];
+  const unresolved = [];
+
+  for (const f of files) {
+    let r;
+    try {
+      r = sanitizeFile(f, { allowCode });
+    } catch (err) {
+      // Один странный файл не должен ронять весь пакет.
+      r = { path: String((f && f.path) || 'file'), ok: false, kept: false, reason: `разбор упал: ${err.message}`, actions: [] };
+    }
+    for (const a of r.actions) actions.push(`${r.path}: ${a}`);
+    if (!r.ok || !r.kept) unresolved.push({ path: r.path, why: r.why || r.reason, rules: r.dangerous || [] });
+    out.push({ path: r.path, bytes: r.bytes, ok: r.ok, kept: r.kept, encoding: r.encoding, verified: r.verified, why: r.why });
+  }
+  for (let i = 0; i < scripts.length; i++) {
+    const code = String(scripts[i]);
+    const r = sanitizeFile({ path: `scripts[${i}].js`, content: code }, { allowCode });
+    for (const a of r.actions) actions.push(`${r.path}: ${a}`);
+    if (!r.kept) unresolved.push({ path: r.path, why: r.why, rules: r.dangerous || [] });
+    out.push({ path: r.path, bytes: r.bytes, ok: r.ok, kept: r.kept, encoding: r.encoding, verified: r.verified, why: r.why });
+  }
+
+  // Повторная проверка: очищенный пакет прогоняем тем же антивирусом.
+  const rescan = scanPackage({
+    manifest,
+    files: out.map((f) => ({ path: f.path, bytes: f.bytes })),
+    scripts: out.filter((f) => /^scripts\[/.test(f.path)).map((f) => new TextDecoder().decode(f.bytes)),
+  });
+
+  const ready = rescan.allowed && unresolved.length === 0;
+  return {
+    ok: unresolved.length === 0,
+    readyToRun: ready,
+    files: out,
+    actions,
+    unresolved,
+    before: { verdict: (pkg && pkg.scan && pkg.scan.verdict) || null },
+    after: { verdict: rescan.verdict, allowed: rescan.allowed, rules: rescan.rules },
+    words: `очищено файлов: ${out.length}; правок: ${actions.length}; осталось вопросов: ${unresolved.length}; вердикт после очистки: ${rescan.verdict}`,
+    honesty: 'Очистка убирает невидимое и спрятанное (символы, хвосты, ссылки, исполняемое в данных) и НЕ переписывает опасный код: если мод звал сеть или диск, он либо идёт с явного разрешения, либо не идёт вовсе. Восстановить удалённое невозможно — и не нужно: очищенный файл всегда новый, входной не меняется.',
+    limits: [
+      'Невидимые символы убираются полностью; подмена латиницы кириллицей — только для известных слов, иначе пострадает нормальный русский текст.',
+      'Внешние ссылки заменяются меткой, а не удаляются молча: видно, что тут было.',
+      'Двоичные форматы кроме PNG не разбираются и не меняются.',
+      'Опасный код не «лечится»: вырезать вызов — сломать мод. Решение за человеком.',
+    ],
+  };
+}
+
+/** Кинуть понятную ошибку, если очистка вообще невозможна (для инструментов). */
+function requireSanitizable(bytes) {
+  if (!asBytes(bytes)) {
+    throw new RatCoreError('RC-103', 'Нечего очищать: нет содержимого файла',
+      'Передайте bytes (Uint8Array) или content (строка).');
+  }
+  return true;
+}
+    exports["decodeText"] = decodeText;
+    exports["encodeText"] = encodeText;
+    exports["stripHiddenChars"] = stripHiddenChars;
+    exports["stripRemoteLinks"] = stripRemoteLinks;
+    exports["stripEmbeddedCode"] = stripEmbeddedCode;
+    exports["splitPng"] = splitPng;
+    exports["joinPng"] = joinPng;
+    exports["sanitizePng"] = sanitizePng;
+    exports["sanitizePath"] = sanitizePath;
+    exports["sanitizeFile"] = sanitizeFile;
+    exports["sanitizePackage"] = sanitizePackage;
+    exports["requireSanitizable"] = requireSanitizable;
   });
 
   __define("src/assets/photo-sculpt.js", function (exports, __import) {
@@ -12241,6 +13966,9 @@ const CORE_BRANCHES = Object.freeze([
   // Воксельный мост и профилировка. Нужны, когда мир собирают из блоков или
   // спрашивают «почему тормозит»: без чисел ответить нельзя.
   'voxel', 'perf', 'modforge', 'guard',
+  // Очистка чужого файла и витрина ссылок. Без них «поставь мод из интернета»
+  // означает «поверь на слово»: проверка и подтверждение должны быть в ядре.
+  'clean', 'market',
 ]);
 
 const STANDARD_MODULES = Object.freeze([
@@ -20986,7 +22714,9 @@ function frameBudget(totalMs, { fps = 60 } = {}) {
     var { GENRES, guessGenre, genreGuide, analogyVerdict, measureSurface, measurePalette, distinctHues, describeSurface } = __import("src/assets/style-profile.js");
     var { sanitizeResult } = __import("src/tools/guard-protocol.js");
     var { voxelSurfaceReport, packScene, unpackScene, minecraftModelToMesh, meshToVoxelHints } = __import("src/assets/minecraft-bridge.js");
-    var { buildStructure, buildSchematic, buildDatapack, functionFile, simpleHouse } = __import("src/assets/minecraft-datapack.js");
+    var { buildStructure, buildSchematic, buildDatapack, functionFile, simpleHouse, blocksToCommands, packFormatFor, PACK_FORMATS, buildZip, inspectZip, checkBlockId } = __import("src/assets/minecraft-datapack.js");
+    var { sanitizeFile, sanitizePackage, decodeText, stripHiddenChars } = __import("src/assets/mod-sanitize.js");
+    var { inspectLink, prepareAsset, createProposalQueue, marketRules, minecraftModelBoxes, parseAnyModel, sniffFormat, sha256Hex, plural } = __import("src/assets/mod-market.js");
     var { scanPackage, scanCode, quarantine } = __import("src/assets/mod-antivirus.js");
     var { textureFromPattern, blockModelFromBoxes, buildResourcePack, buildModBundle, installPlan, soundBytesFromSamples } = __import("src/assets/mod-build.js");
     var { profileCalls, parallelReport, frameBudget } = __import("src/tools/perf-profile.js");
@@ -21095,6 +22825,8 @@ function frameBudget(totalMs, { fps = 60 } = {}) {
 
 
 
+
+
 const ALL_BRANCH_NAMES = [
   ...CORE_BRANCHES,
   ...STANDARD_MODULES,
@@ -21136,6 +22868,10 @@ const vault = createToolGuardVault();
   const snapshots = new Map();
   const operationLog = [];
   const undoStack = [];
+  // Одна очередь предложений на движок: ИИ кладёт ссылку, человек решает.
+  // Держим её здесь, а не внутри инструмента, иначе состояние теряется между
+  // вызовами и «подтверждение» подтверждает пустоту.
+  const marketQueue = createProposalQueue();
   const memoCache = new Map();
   const perfCounters = new Map();
   const knownWireCdcHashes = new Set();
@@ -22844,9 +24580,148 @@ const vault = createToolGuardVault();
       status: wrapTool('guard.status', () => ({
         branch: 'guard',
         enabled: true,
-        rules: ['net_connect', 'fs_access', 'process_access', 'eval_like', 'dynamic_import', 'hidden_unicode', 'long_base64', 'obfuscated', 'path_traversal', 'oversized', 'bad_png', 'permission_lie', 'undeclared_file'],
-        honesty: 'Фильтр по возможностям, а не гарантия. Мод не лечится и код не дописывается: непонятное отправляется в карантин без прав, игра продолжается.',
+        rules: ['net_connect', 'fs_access', 'process_access', 'eval_like', 'dynamic_import', 'hidden_unicode', 'long_base64', 'obfuscated', 'path_traversal', 'oversized', 'bad_png', 'permission_lie', 'undeclared_file', 'embedded_page'],
+        honesty: 'Фильтр по возможностям, а не гарантия. Непонятное отправляется в карантин без прав, игра продолжается. Очистка — отдельно: clean.*',
       })),
+    },
+
+    // ─────────────── Очистка чужого файла ───────────────
+    // «Найти вирусные символы, убрать и отдать файл» — да, но с границей:
+    // убираем невидимое и спрятанное, а опасный КОД не переписываем. Вырезать
+    // вызов — сломать мод или соврать, что он безопасен.
+    clean: {
+      // Один файл: содержимое → новый файл + отчёт «что убрали».
+      file: wrapTool('clean.file', (args) => {
+        const input = {
+          path: args.path || args.name || 'file',
+          content: args.content,
+          bytes: args.bytes,
+        };
+        const r = sanitizeFile(input, { allowCode: Boolean(args.allowCode) });
+        return {
+          path: r.path,
+          ok: r.ok,
+          canRun: Boolean(r.kept && r.ok),
+          encoding: r.encoding,
+          actions: r.actions,
+          findings: (r.findings || []).map((f) => ({ rule: f.rule, severity: f.severity, what: f.what })),
+          dangerous: r.dangerous || [],
+          bytes: r.bytes ? r.bytes.length : 0,
+          base64: r.bytes ? toBase64(r.bytes) : null,
+          verified: r.verified,
+          why: r.why || r.reason,
+          honesty: 'Файл на выходе — новый; входной не меняется. Невидимое убрано, опасный код не переписан: он либо идёт с явного разрешения, либо не идёт.',
+        };
+      }),
+
+      // Кусок текста без имени файла — быстрая проверка символов.
+      text: wrapTool('clean.text', (args) => {
+        const r = stripHiddenChars(String(args.text ?? args.content ?? ''));
+        return {
+          text: r.text,
+          removedHidden: r.removedHidden,
+          confusables: r.confusables,
+          changed: r.changed,
+          words: r.changed ? `убрано невидимых: ${r.removedHidden}${r.confusables.length ? `, подмен: ${r.confusables.length}` : ''}` : 'скрытых символов нет',
+        };
+      }),
+
+      // Целый пакет: файлы + повторная проверка после очистки.
+      pack: wrapTool('clean.pack', (args) => {
+        const pkg = args.package || args.pkg || args;
+        const result = sanitizePackage({
+          manifest: pkg.manifest || {},
+          files: pkg.files || [],
+          scripts: pkg.scripts || [],
+          scan: pkg.scan || null,
+        }, { allowCode: Boolean(args.allowCode) });
+        return {
+          readyToRun: result.readyToRun,
+          words: result.words,
+          actions: result.actions,
+          unresolved: result.unresolved,
+          after: result.after,
+          files: result.files.map((f) => ({
+            path: f.path,
+            bytes: f.bytes ? f.bytes.length : 0,
+            encoding: f.encoding,
+            kept: f.kept,
+            base64: f.bytes ? toBase64(f.bytes) : null,
+            what: f.why,
+          })),
+          honesty: result.honesty,
+          limits: result.limits,
+        };
+      }),
+
+      // Кодировку видно, а не угадывается молча.
+      decode: wrapTool('clean.decode', (args) => {
+        const bytes = args.bytes || new TextEncoder().encode(String(args.text ?? ''));
+        const d = decodeText(bytes);
+        return {
+          text: d.text.slice(0, 4000),
+          encoding: d.encoding,
+          bom: d.bom,
+          confidence: d.confidence,
+          guessed: Boolean(d.guessed),
+          words: `кодировка ${d.encoding}${d.bom ? ' (с BOM)' : ''}, уверенность ${Math.round(d.confidence * 100)}%`,
+        };
+      }),
+    },
+
+    // ─────────────── Витрина: ссылки из интернета ───────────────
+    // ИИ приносит ссылку → движок проверяет адрес → хост скачивает →
+    // движок чистит и проверяет → ЧЕЛОВЕК подтверждает → установка.
+    // Без подтверждения установки нет, и токен привязан к хешу содержимого.
+    market: {
+      // Проверка адреса ДО загрузки. Ничего не скачивает.
+      check: wrapTool('market.check', (args) => inspectLink(args.url, { kind: args.kind || 'model' })),
+
+      // Разобрать принесённые хостом байты: формат, очистка, предпросмотр.
+      prepare: wrapTool('market.prepare', (args) => {
+        const r = prepareAsset({
+          bytes: args.bytes,
+          url: args.url,
+          kind: args.kind || 'model',
+          name: args.name,
+          sha256: args.sha256,
+        });
+        return {
+          kind: r.kind,
+          format: r.format,
+          bytes: r.bytes,
+          sha256: r.sha256,
+          hashChecked: r.hashChecked,
+          image: r.image || null,
+          model: r.model || null,
+          boxes: r.boxes || null,
+          preview: r.preview || null,
+          cleaned: r.cleaned,
+          install: r.install,
+          words: r.words,
+          honesty: r.honesty,
+        };
+      }),
+
+      // Очередь предложений: ИИ кладёт, человек решает.
+      propose: wrapTool('market.propose', (args) => marketQueue.propose({
+        url: args.url,
+        kind: args.kind || 'model',
+        reason: args.reason || '',
+        proposedBy: args.proposedBy || 'ai',
+      })),
+
+      receive: wrapTool('market.receive', (args) => marketQueue.receive(args.id, { bytes: args.bytes, sha256: args.sha256 })),
+
+      approve: wrapTool('market.approve', (args) => marketQueue.approve(args.id, { token: args.token })),
+
+      reject: wrapTool('market.reject', (args) => marketQueue.reject(args.id, { why: args.why || '' })),
+
+      install: wrapTool('market.install', (args) => marketQueue.install(args.id)),
+
+      list: wrapTool('market.list', (args) => marketQueue.list({ status: args.status })),
+
+      rules: wrapTool('market.rules', () => marketRules()),
     },
 
     // ─────────────── Где тормозит ───────────────
@@ -23052,6 +24927,53 @@ const vault = createToolGuardVault();
       schematic: wrapTool('voxel.schematic', (args) => buildSchematic(args.blocks || [], { name: args.name || 'build' })),
 
       // Готовая маленькая постройка: пол, стены, крыша, дверной проём.
+      // Блоки → команды игры. Одинаковые блоки сливаются в fill: дом 5×5
+      // даёт 7 команд вместо 118, и функция не упирается в лимит игры.
+      build: wrapTool('voxel.commands', (args) => {
+        const blocks = Array.isArray(args.blocks) ? args.blocks : simpleHouse({
+          width: args.width ?? 9,
+          depth: args.depth ?? 9,
+          height: args.height ?? 4,
+          wall: args.wall || 'minecraft:oak_planks',
+          floor: args.floor || 'minecraft:stone',
+          roof: args.roof || 'minecraft:oak_stairs',
+        });
+        return blocksToCommands(blocks, { origin: args.origin || { x: 0, y: 64, z: 0 }, mode: args.mode || 'replace' });
+      }),
+
+      // Какой pack_format нужен для версии игры. Не «на глаз»: неверное число
+      // игра считает несовместимым набором.
+      packFormat: wrapTool('voxel.packFormat', (args) => {
+        if (!args.version) {
+          return {
+            versions: PACK_FORMATS.map((r) => `${r.version}: датапак ${r.datapack}, ресурспак ${r.resourcepack}`),
+            words: 'Укажите version, например 1.21.4 — верну точные числа.',
+          };
+        }
+        return packFormatFor(args.version, { kind: args.kind || 'datapack' });
+      }),
+
+      // Готовый .zip: перетащил в папку — игра увидела набор.
+      zip: wrapTool('voxel.zip', (args) => {
+        const list = Array.isArray(args.files) ? args.files : (args.bundle && args.bundle.files) || [];
+        if (!list.length) {
+          throw new RatCoreError('RC-203', 'Нечего упаковывать',
+            'Передайте files: [{ path, content }] — например entries из voxel.datapack или modforge.build.');
+        }
+        const zip = buildZip(list, { compress: args.compress !== false });
+        const check = inspectZip(zip.bytes);
+        return {
+          bytes: zip.bytes.length,
+          base64: toBase64(zip.bytes),
+          entries: zip.entries,
+          ratio: zip.ratio,
+          verified: check.ok,
+          words: zip.words,
+          checks: check.words,
+          honesty: 'Архив проверяется своим разбором: заголовки, CRC каждого файла и размеры. Не сошлось — не отдаём.',
+        };
+      }),
+
       house: wrapTool('voxel.house', (args) => {
         const blocks = simpleHouse(args);
         return {
@@ -23065,6 +24987,18 @@ const vault = createToolGuardVault();
       datapack: wrapTool('voxel.datapack', (args) => {
         const ns = args.name || 'ratcore';
         const files = [];
+        // Готовые файлы тоже принимаем: их приносит voxel.commands и
+        // modforge.build, и «положи это в набор» — обычная просьба.
+        if (Array.isArray(args.files)) {
+          for (const f of args.files) {
+            const path = String(f && f.path || '');
+            if (!path) throw new RatCoreError('RC-309', 'voxel.datapack: файл без пути', 'У каждого файла нужен path.');
+            const content = typeof f.content === 'string'
+              ? f.content
+              : (f.bytes instanceof Uint8Array ? new TextDecoder().decode(f.bytes) : String(f.content ?? ''));
+            files.push({ path, content });
+          }
+        }
         // Функции: либо готовые, либо простые команды.
         if (Array.isArray(args.functions)) {
           for (const f of args.functions) files.push(functionFile(ns, f.name, f.commands || []));
@@ -26223,7 +28157,7 @@ class OccupancyBrick64 {
   var api = {
     VERSION: namespace.RATCORE_VERSION || '1.0.0',
     BUNDLE: 'ratcore.bundle.js',
-    MODULE_COUNT: 73,
+    MODULE_COUNT: 75,
     createEngine: namespace.createEngine,
     namespace: namespace,
   };

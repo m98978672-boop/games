@@ -155,6 +155,11 @@ jobs:
           # антивирус для чужих модов: опасное — в карантин без прав, игра
           # продолжается, а нормальный ресурспак и датапак не бракуются.
           node ratcore/tests/modforge.mjs
+          # Очистка чужого файла без потери мода (невидимые символы, хвосты PNG,
+          # ссылки, кодировки) и витрина ссылок: предложение → проверка →
+          # подтверждение человека → установка. Архив .zip проверяется обратным
+          # разбором, компрессор сверяется с системным zlib.
+          node ratcore/tests/cleaning-market.mjs
       - name: Self-test the bug-hunting bot
         run: node tools/bughunt/tests/selftest.mjs
       - name: Check the bug-code table covers 000–999

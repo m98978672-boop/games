@@ -47,7 +47,15 @@ import { readabilityReport } from '../assets/mesh-readability.js';
 import { GENRES, guessGenre, genreGuide, analogyVerdict, measureSurface, measurePalette, distinctHues, describeSurface } from '../assets/style-profile.js';
 import { sanitizeResult } from './guard-protocol.js';
 import { voxelSurfaceReport, packScene, unpackScene, minecraftModelToMesh, meshToVoxelHints } from '../assets/minecraft-bridge.js';
-import { buildStructure, buildSchematic, buildDatapack, functionFile, simpleHouse } from '../assets/minecraft-datapack.js';
+import {
+  buildStructure, buildSchematic, buildDatapack, functionFile, simpleHouse,
+  blocksToCommands, packFormatFor, PACK_FORMATS, buildZip, inspectZip, checkBlockId,
+} from '../assets/minecraft-datapack.js';
+import { sanitizeFile, sanitizePackage, decodeText, stripHiddenChars } from '../assets/mod-sanitize.js';
+import {
+  inspectLink, prepareAsset, createProposalQueue, marketRules, minecraftModelBoxes,
+  parseAnyModel, sniffFormat, sha256Hex, plural,
+} from '../assets/mod-market.js';
 import { scanPackage, scanCode, quarantine } from '../assets/mod-antivirus.js';
 import { textureFromPattern, blockModelFromBoxes, buildResourcePack, buildModBundle, installPlan, soundBytesFromSamples } from '../assets/mod-build.js';
 import { profileCalls, parallelReport, frameBudget } from './perf-profile.js';
@@ -129,6 +137,10 @@ const vault = createToolGuardVault();
   const snapshots = new Map();
   const operationLog = [];
   const undoStack = [];
+  // Одна очередь предложений на движок: ИИ кладёт ссылку, человек решает.
+  // Держим её здесь, а не внутри инструмента, иначе состояние теряется между
+  // вызовами и «подтверждение» подтверждает пустоту.
+  const marketQueue = createProposalQueue();
   const memoCache = new Map();
   const perfCounters = new Map();
   const knownWireCdcHashes = new Set();
@@ -1837,9 +1849,148 @@ const vault = createToolGuardVault();
       status: wrapTool('guard.status', () => ({
         branch: 'guard',
         enabled: true,
-        rules: ['net_connect', 'fs_access', 'process_access', 'eval_like', 'dynamic_import', 'hidden_unicode', 'long_base64', 'obfuscated', 'path_traversal', 'oversized', 'bad_png', 'permission_lie', 'undeclared_file'],
-        honesty: 'Фильтр по возможностям, а не гарантия. Мод не лечится и код не дописывается: непонятное отправляется в карантин без прав, игра продолжается.',
+        rules: ['net_connect', 'fs_access', 'process_access', 'eval_like', 'dynamic_import', 'hidden_unicode', 'long_base64', 'obfuscated', 'path_traversal', 'oversized', 'bad_png', 'permission_lie', 'undeclared_file', 'embedded_page'],
+        honesty: 'Фильтр по возможностям, а не гарантия. Непонятное отправляется в карантин без прав, игра продолжается. Очистка — отдельно: clean.*',
       })),
+    },
+
+    // ─────────────── Очистка чужого файла ───────────────
+    // «Найти вирусные символы, убрать и отдать файл» — да, но с границей:
+    // убираем невидимое и спрятанное, а опасный КОД не переписываем. Вырезать
+    // вызов — сломать мод или соврать, что он безопасен.
+    clean: {
+      // Один файл: содержимое → новый файл + отчёт «что убрали».
+      file: wrapTool('clean.file', (args) => {
+        const input = {
+          path: args.path || args.name || 'file',
+          content: args.content,
+          bytes: args.bytes,
+        };
+        const r = sanitizeFile(input, { allowCode: Boolean(args.allowCode) });
+        return {
+          path: r.path,
+          ok: r.ok,
+          canRun: Boolean(r.kept && r.ok),
+          encoding: r.encoding,
+          actions: r.actions,
+          findings: (r.findings || []).map((f) => ({ rule: f.rule, severity: f.severity, what: f.what })),
+          dangerous: r.dangerous || [],
+          bytes: r.bytes ? r.bytes.length : 0,
+          base64: r.bytes ? toBase64(r.bytes) : null,
+          verified: r.verified,
+          why: r.why || r.reason,
+          honesty: 'Файл на выходе — новый; входной не меняется. Невидимое убрано, опасный код не переписан: он либо идёт с явного разрешения, либо не идёт.',
+        };
+      }),
+
+      // Кусок текста без имени файла — быстрая проверка символов.
+      text: wrapTool('clean.text', (args) => {
+        const r = stripHiddenChars(String(args.text ?? args.content ?? ''));
+        return {
+          text: r.text,
+          removedHidden: r.removedHidden,
+          confusables: r.confusables,
+          changed: r.changed,
+          words: r.changed ? `убрано невидимых: ${r.removedHidden}${r.confusables.length ? `, подмен: ${r.confusables.length}` : ''}` : 'скрытых символов нет',
+        };
+      }),
+
+      // Целый пакет: файлы + повторная проверка после очистки.
+      pack: wrapTool('clean.pack', (args) => {
+        const pkg = args.package || args.pkg || args;
+        const result = sanitizePackage({
+          manifest: pkg.manifest || {},
+          files: pkg.files || [],
+          scripts: pkg.scripts || [],
+          scan: pkg.scan || null,
+        }, { allowCode: Boolean(args.allowCode) });
+        return {
+          readyToRun: result.readyToRun,
+          words: result.words,
+          actions: result.actions,
+          unresolved: result.unresolved,
+          after: result.after,
+          files: result.files.map((f) => ({
+            path: f.path,
+            bytes: f.bytes ? f.bytes.length : 0,
+            encoding: f.encoding,
+            kept: f.kept,
+            base64: f.bytes ? toBase64(f.bytes) : null,
+            what: f.why,
+          })),
+          honesty: result.honesty,
+          limits: result.limits,
+        };
+      }),
+
+      // Кодировку видно, а не угадывается молча.
+      decode: wrapTool('clean.decode', (args) => {
+        const bytes = args.bytes || new TextEncoder().encode(String(args.text ?? ''));
+        const d = decodeText(bytes);
+        return {
+          text: d.text.slice(0, 4000),
+          encoding: d.encoding,
+          bom: d.bom,
+          confidence: d.confidence,
+          guessed: Boolean(d.guessed),
+          words: `кодировка ${d.encoding}${d.bom ? ' (с BOM)' : ''}, уверенность ${Math.round(d.confidence * 100)}%`,
+        };
+      }),
+    },
+
+    // ─────────────── Витрина: ссылки из интернета ───────────────
+    // ИИ приносит ссылку → движок проверяет адрес → хост скачивает →
+    // движок чистит и проверяет → ЧЕЛОВЕК подтверждает → установка.
+    // Без подтверждения установки нет, и токен привязан к хешу содержимого.
+    market: {
+      // Проверка адреса ДО загрузки. Ничего не скачивает.
+      check: wrapTool('market.check', (args) => inspectLink(args.url, { kind: args.kind || 'model' })),
+
+      // Разобрать принесённые хостом байты: формат, очистка, предпросмотр.
+      prepare: wrapTool('market.prepare', (args) => {
+        const r = prepareAsset({
+          bytes: args.bytes,
+          url: args.url,
+          kind: args.kind || 'model',
+          name: args.name,
+          sha256: args.sha256,
+        });
+        return {
+          kind: r.kind,
+          format: r.format,
+          bytes: r.bytes,
+          sha256: r.sha256,
+          hashChecked: r.hashChecked,
+          image: r.image || null,
+          model: r.model || null,
+          boxes: r.boxes || null,
+          preview: r.preview || null,
+          cleaned: r.cleaned,
+          install: r.install,
+          words: r.words,
+          honesty: r.honesty,
+        };
+      }),
+
+      // Очередь предложений: ИИ кладёт, человек решает.
+      propose: wrapTool('market.propose', (args) => marketQueue.propose({
+        url: args.url,
+        kind: args.kind || 'model',
+        reason: args.reason || '',
+        proposedBy: args.proposedBy || 'ai',
+      })),
+
+      receive: wrapTool('market.receive', (args) => marketQueue.receive(args.id, { bytes: args.bytes, sha256: args.sha256 })),
+
+      approve: wrapTool('market.approve', (args) => marketQueue.approve(args.id, { token: args.token })),
+
+      reject: wrapTool('market.reject', (args) => marketQueue.reject(args.id, { why: args.why || '' })),
+
+      install: wrapTool('market.install', (args) => marketQueue.install(args.id)),
+
+      list: wrapTool('market.list', (args) => marketQueue.list({ status: args.status })),
+
+      rules: wrapTool('market.rules', () => marketRules()),
     },
 
     // ─────────────── Где тормозит ───────────────
@@ -2045,6 +2196,53 @@ const vault = createToolGuardVault();
       schematic: wrapTool('voxel.schematic', (args) => buildSchematic(args.blocks || [], { name: args.name || 'build' })),
 
       // Готовая маленькая постройка: пол, стены, крыша, дверной проём.
+      // Блоки → команды игры. Одинаковые блоки сливаются в fill: дом 5×5
+      // даёт 7 команд вместо 118, и функция не упирается в лимит игры.
+      build: wrapTool('voxel.commands', (args) => {
+        const blocks = Array.isArray(args.blocks) ? args.blocks : simpleHouse({
+          width: args.width ?? 9,
+          depth: args.depth ?? 9,
+          height: args.height ?? 4,
+          wall: args.wall || 'minecraft:oak_planks',
+          floor: args.floor || 'minecraft:stone',
+          roof: args.roof || 'minecraft:oak_stairs',
+        });
+        return blocksToCommands(blocks, { origin: args.origin || { x: 0, y: 64, z: 0 }, mode: args.mode || 'replace' });
+      }),
+
+      // Какой pack_format нужен для версии игры. Не «на глаз»: неверное число
+      // игра считает несовместимым набором.
+      packFormat: wrapTool('voxel.packFormat', (args) => {
+        if (!args.version) {
+          return {
+            versions: PACK_FORMATS.map((r) => `${r.version}: датапак ${r.datapack}, ресурспак ${r.resourcepack}`),
+            words: 'Укажите version, например 1.21.4 — верну точные числа.',
+          };
+        }
+        return packFormatFor(args.version, { kind: args.kind || 'datapack' });
+      }),
+
+      // Готовый .zip: перетащил в папку — игра увидела набор.
+      zip: wrapTool('voxel.zip', (args) => {
+        const list = Array.isArray(args.files) ? args.files : (args.bundle && args.bundle.files) || [];
+        if (!list.length) {
+          throw new RatCoreError('RC-203', 'Нечего упаковывать',
+            'Передайте files: [{ path, content }] — например entries из voxel.datapack или modforge.build.');
+        }
+        const zip = buildZip(list, { compress: args.compress !== false });
+        const check = inspectZip(zip.bytes);
+        return {
+          bytes: zip.bytes.length,
+          base64: toBase64(zip.bytes),
+          entries: zip.entries,
+          ratio: zip.ratio,
+          verified: check.ok,
+          words: zip.words,
+          checks: check.words,
+          honesty: 'Архив проверяется своим разбором: заголовки, CRC каждого файла и размеры. Не сошлось — не отдаём.',
+        };
+      }),
+
       house: wrapTool('voxel.house', (args) => {
         const blocks = simpleHouse(args);
         return {
@@ -2058,6 +2256,18 @@ const vault = createToolGuardVault();
       datapack: wrapTool('voxel.datapack', (args) => {
         const ns = args.name || 'ratcore';
         const files = [];
+        // Готовые файлы тоже принимаем: их приносит voxel.commands и
+        // modforge.build, и «положи это в набор» — обычная просьба.
+        if (Array.isArray(args.files)) {
+          for (const f of args.files) {
+            const path = String(f && f.path || '');
+            if (!path) throw new RatCoreError('RC-309', 'voxel.datapack: файл без пути', 'У каждого файла нужен path.');
+            const content = typeof f.content === 'string'
+              ? f.content
+              : (f.bytes instanceof Uint8Array ? new TextDecoder().decode(f.bytes) : String(f.content ?? ''));
+            files.push({ path, content });
+          }
+        }
         // Функции: либо готовые, либо простые команды.
         if (Array.isArray(args.functions)) {
           for (const f of args.functions) files.push(functionFile(ns, f.name, f.commands || []));

@@ -24,6 +24,7 @@
    Модуль чистый: на вход данные, на выход текст/байты. */
 
 import { RatCoreError } from '../core/seal.js';
+import { inflateRaw } from './image-decode.js';
 
 const NAMESPACE_OK = /^[a-z0-9_.-]+$/;
 
@@ -393,4 +394,529 @@ export function simpleHouse({ width = 9, depth = 9, height = 4, wall = 'minecraf
   // Крыша плоская, немного шире — так её видно
   for (let x = -1; x <= w; x++) for (let z = -1; z <= d; z++) blocks.push({ x, y: h + 1, z, id: roof });
   return blocks;
+}
+
+// ─────────────── Язык блоков → нормальные команды игры ───────────────
+
+// Названия, которые люди говорят и пишут. Игра ждёт полный id, поэтому
+// короткое имя дополняется, а неизвестное — не выдумывается, а называется.
+const BLOCK_ALIASES = Object.freeze({
+  stone: 'minecraft:stone',
+  dirt: 'minecraft:dirt',
+  grass: 'minecraft:grass_block',
+  grass_block: 'minecraft:grass_block',
+  sand: 'minecraft:sand',
+  gravel: 'minecraft:gravel',
+  cobble: 'minecraft:cobblestone',
+  cobblestone: 'minecraft:cobblestone',
+  wood: 'minecraft:oak_planks',
+  planks: 'minecraft:oak_planks',
+  oak_planks: 'minecraft:oak_planks',
+  log: 'minecraft:oak_log',
+  oak_log: 'minecraft:oak_log',
+  glass: 'minecraft:glass',
+  brick: 'minecraft:bricks',
+  bricks: 'minecraft:bricks',
+  snow: 'minecraft:snow_block',
+  ice: 'minecraft:ice',
+  water: 'minecraft:water',
+  lava: 'minecraft:lava',
+  air: 'minecraft:air',
+  wool: 'minecraft:white_wool',
+  torch: 'minecraft:torch',
+  lantern: 'minecraft:lantern',
+  stairs: 'minecraft:oak_stairs',
+  fence: 'minecraft:oak_fence',
+  door: 'minecraft:oak_door',
+  bed: 'minecraft:red_bed',
+  bookshelf: 'minecraft:bookshelf',
+  coal_ore: 'minecraft:coal_ore',
+  iron_ore: 'minecraft:iron_ore',
+  gold_ore: 'minecraft:gold_ore',
+  diamond_ore: 'minecraft:diamond_ore',
+  obsidian: 'minecraft:obsidian',
+  bedrock: 'minecraft:bedrock',
+});
+
+/**
+ * Проверить имя блока по правилам игры. Возвращает полный id или бросает
+ * ошибку с подсказкой — а не пишет «stonee» в команду молча.
+ */
+export function checkBlockId(id) {
+  const raw = String(id || '').trim().toLowerCase();
+  if (!raw) throw new RatCoreError('RC-309', 'Пустое имя блока', 'Нужно имя: stone, minecraft:stone, oak_planks.');
+  const aliased = BLOCK_ALIASES[raw] || (raw.includes(':') ? raw : null);
+  if (!aliased) {
+    // Есть ли похожее? Тогда подсказываем, а не гадаем.
+    const near = Object.keys(BLOCK_ALIASES).filter((k) => k.startsWith(raw.slice(0, 3))).slice(0, 4);
+    throw new RatCoreError('RC-309',
+      `Неизвестный блок «${id}»`,
+      near.length
+        ? `Может быть, имелось в виду: ${near.join(', ')}? Или полный id вида minecraft:${raw.replace(/[^a-z0-9_]/g, '_')}.`
+        : `Движок не выдумывает блоки: назови известное имя (stone, oak_planks, glass) или полный id вида minecraft:${raw.replace(/[^a-z0-9_]/g, '_')}.`);
+  }
+  if (!/^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(aliased)) {
+    throw new RatCoreError('RC-309', `Недопустимый id блока «${aliased}»`,
+      'В Minecraft: namespace:name, только строчные латинские буквы, цифры и _. Например minecraft:oak_planks.');
+  }
+  return aliased;
+}
+
+/**
+ * Команды для постройки из блоков. Одинаковые блоки идут одним `fill`, а не
+ * тысячей `setblock`: у команд игры есть лимит в 32 767 символов на функцию,
+ * и «по одному блоку» он упирается уже на маленьком доме.
+ */
+export function blocksToCommands(blocks, { origin = { x: 0, y: 0, z: 0 }, mode = 'replace' } = {}) {
+  const list = Array.isArray(blocks) ? blocks : [];
+  if (!list.length) throw new RatCoreError('RC-203', 'Нет блоков', 'Передай массив { x, y, z, id }.');
+  const ox = Math.floor(Number(origin.x) || 0);
+  const oy = Math.floor(Number(origin.y) || 0);
+  const oz = Math.floor(Number(origin.z) || 0);
+  // Группируем по материалу: каждый материал — свой список клеток.
+  const byBlock = new Map();
+  for (const b of list) {
+    const id = checkBlockId(b && b.id);
+    const x = Math.round(Number(b.x));
+    const y = Math.round(Number(b.y));
+    const z = Math.round(Number(b.z));
+    if (![x, y, z].every(Number.isFinite)) {
+      throw new RatCoreError('RC-203', `Блок без координат: ${JSON.stringify(b).slice(0, 60)}`,
+        'Каждому блоку нужны числа x, y, z (целые) и id.');
+    }
+    if (y < -64 || y > 319) {
+      throw new RatCoreError('RC-309', `Блок на высоте ${y} за пределами мира`,
+        'Мир Minecraft: от −64 до 319. Проверь координату y.');
+    }
+    if (!byBlock.has(id)) byBlock.set(id, []);
+    byBlock.get(id).push([x + ox, y + oy, z + oz]);
+  }
+  const commands = [];
+  let setblocks = 0;
+  let filled = 0;
+  for (const [id, cells] of byBlock) {
+    // Жадное слияние в кубоиды: берём клетку, растягиваем по x, затем по z
+    // (только если весь слой на месте), затем по y (только если весь кубоид
+    // на месте). Один `fill` на кубоид — иначе дом в 5×5 давал сотню команд и
+    // упирался в лимит функции.
+    const left = new Set(cells.map((c) => c.join(',')));
+    const has = (x, y, z) => left.has(`${x},${y},${z}`);
+    for (const cell of cells) {
+      const key = cell.join(',');
+      if (!left.has(key)) continue;
+      let [x0, y0, z0] = cell;
+      let x1 = x0;
+      let z1 = z0;
+      let y1 = y0;
+      while (has(x1 + 1, y0, z0)) x1++;
+      const rowOk = (zz, yy) => {
+        for (let x = x0; x <= x1; x++) if (!has(x, yy, zz)) return false;
+        return true;
+      };
+      while (rowOk(z1 + 1, y0)) z1++;
+      const slabOk = (yy) => {
+        for (let z = z0; z <= z1; z++) if (!rowOk(z, yy)) return false;
+        return true;
+      };
+      while (slabOk(y1 + 1)) y1++;
+      if (x1 === x0 && y1 === y0 && z1 === z0) {
+        commands.push(`setblock ${x0} ${y0} ${z0} ${id} ${mode}`);
+        setblocks++;
+      } else {
+        commands.push(`fill ${x0} ${y0} ${z0} ${x1} ${y1} ${z1} ${id} ${mode}`);
+        filled++;
+      }
+      for (let y = y0; y <= y1; y++) {
+        for (let z = z0; z <= z1; z++) {
+          for (let x = x0; x <= x1; x++) left.delete(`${x},${y},${z}`);
+        }
+      }
+    }
+  }
+  const content = commands.join('\n') + '\n';
+  const bytes = new TextEncoder().encode(content).length;
+  if (bytes > 32000) {
+    throw new RatCoreError('RC-210',
+      `Функция получится ${bytes} байт — больше лимита игры в 32 767`,
+      'Разбей постройку на части: раздай blocksToCommands куски и сделай отдельные функции.');
+  }
+  return {
+    commands,
+    content,
+    bytes,
+    setblocks,
+    filled,
+    words: `команд: ${commands.length} (${filled} fill, ${setblocks} setblock), ${bytes} байт`,
+  };
+}
+
+// ─────────────── Таблица версий: какой pack_format нужен ───────────────
+
+/**
+ * pack_format — это не «чем больше, тем лучше»: игра проверяет число и либо
+ * грузит набор, либо пишет «несовместим». Поэтому версия выбирается явно.
+ */
+export const PACK_FORMATS = Object.freeze([
+  { version: '1.16.2–1.16.5', datapack: 6, resourcepack: 6 },
+  { version: '1.17', datapack: 7, resourcepack: 7 },
+  { version: '1.18', datapack: 8, resourcepack: 8 },
+  { version: '1.19–1.19.2', datapack: 10, resourcepack: 9 },
+  { version: '1.19.3', datapack: 12, resourcepack: 12 },
+  { version: '1.19.4', datapack: 12, resourcepack: 13 },
+  { version: '1.20–1.20.1', datapack: 15, resourcepack: 15 },
+  { version: '1.20.2', datapack: 18, resourcepack: 18 },
+  { version: '1.20.3–1.20.4', datapack: 26, resourcepack: 22 },
+  { version: '1.20.5–1.20.6', datapack: 41, resourcepack: 32 },
+  { version: '1.21–1.21.1', datapack: 48, resourcepack: 34 },
+  { version: '1.21.2–1.21.3', datapack: 57, resourcepack: 42 },
+  { version: '1.21.4', datapack: 61, resourcepack: 46 },
+]);
+
+/** Подобрать pack_format по версии игры. Не знаем — говорим, а не угадываем. */
+export function packFormatFor(version, { kind = 'datapack' } = {}) {
+  const v = String(version || '').trim().replace(/^v/i, '');
+  const found = PACK_FORMATS.find((r) => r.version.split('–').some((part) => {
+    const edge = part.trim();
+    if (v === edge) return true;
+    const range = /^(\d+\.\d+(?:\.\d+)?)\s*$/.test(edge);
+    void range;
+    return false;
+  }));
+  if (!found) {
+    return {
+      known: false,
+      version: v,
+      table: PACK_FORMATS.map((r) => `${r.version}: ${kind === 'datapack' ? r.datapack : r.resourcepack}`),
+      words: `Версия «${version}» в таблице не найдена. Возьмите число из списка ниже: неверный pack_format игра считает несовместимым набором.`,
+    };
+  }
+  return { known: true, version: v, range: found.version, format: kind === 'datapack' ? found.datapack : found.resourcepack, words: `${found.version}: pack_format ${kind === 'datapack' ? found.datapack : found.resourcepack}` };
+}
+
+// ─────────────── Сохранение без потерь ───────────────
+
+/**
+ * Определить тип файла по содержимому — для выбора способа упаковки.
+ * Сжатие хранится, а не выбирается «на глаз»: PNG/JPEG уже сжаты, и повторный
+ * deflate только тратит время.
+ */
+export function contentTypeOf(bytes) {
+  const d = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
+  if (d[0] === 0x89 && d[1] === 0x50) return 'png';
+  if (d[0] === 0xff && d[1] === 0xd8) return 'jpeg';
+  if (d[0] === 0x50 && d[1] === 0x4b) return 'zip';
+  if (d.length >= 2 && d[0] === 0x1f && d[1] === 0x8b) return 'gzip';
+  const head = String.fromCharCode(...d.subarray(0, 64)).trimStart();
+  if (head.startsWith('{') || head.startsWith('[')) return 'json';
+  if (head.startsWith('<')) return 'xml';
+  // Похоже на текст: не более 2% «непечатных».
+  let weird = 0;
+  for (let i = 0; i < Math.min(d.length, 2048); i++) {
+    const b = d[i];
+    if (b === 9 || b === 10 || b === 13) continue;
+    if (b < 32 || b === 127) weird++;
+  }
+  return weird <= Math.min(d.length, 2048) * 0.02 ? 'text' : 'binary';
+}
+
+// ─────────────── .zip без внешних библиотек ───────────────
+//
+// Игра принимает датапак/ресурспак и папкой, и .zip — но папку игрок должен
+// собрать руками, а .zip достаточно перетащить. Сжатие: stored (0) или
+// deflate (8, raw). Контрольные суммы CRC32 считаем сами: битый архив игра
+// просто не откроет, и лучше, чтобы он не открывался у нас, чем у игрока.
+
+const ZIP_CRC_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+    table[n] = c >>> 0;
+  }
+  return table;
+})();
+
+export function crc32(bytes) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < bytes.length; i++) c = ZIP_CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+
+// ─────────────── Deflate по-настоящему (LZ77 + Хаффман) ───────────────
+// Свой компрессор нужен не для красоты: JSON и .mcfunction сжимаются в 3–8 раз,
+// а «stored» даёт архив ровно того же размера, что и папка. Формат — RFC 1951
+// с фиксированными кодами: он прост настолько, что его можно проверить тестом
+// обратным разбором.
+
+const LEN_BASE = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258];
+const LEN_EXTRA = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0];
+const DIST_BASE = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577];
+const DIST_EXTRA = [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13];
+
+function reverseBits(value, count) {
+  let out = 0;
+  for (let i = 0; i < count; i++) {
+    out = (out << 1) | (value & 1);
+    value >>= 1;
+  }
+  return out;
+}
+
+class BitWriter {
+  constructor(size = 1 << 16) {
+    this.buf = new Uint8Array(size);
+    this.at = 0;
+    this.bit = 0;
+  }
+
+  write(value, count) {
+    for (let i = 0; i < count; i++) {
+      if (this.at >= this.buf.length) {
+        const next = new Uint8Array(this.buf.length * 2);
+        next.set(this.buf);
+        this.buf = next;
+      }
+      if ((value >> i) & 1) this.buf[this.at] |= 1 << this.bit;
+      this.bit++;
+      if (this.bit === 8) { this.bit = 0; this.at++; }
+    }
+  }
+
+  finish() {
+    const out = new Uint8Array(this.at + (this.bit ? 1 : 0));
+    out.set(this.buf.subarray(0, out.length));
+    return out;
+  }
+}
+
+/** Deflate с фиксированными кодами Хаффмана: LZ77-совпадения + литералы. */
+export function deflateFixed(data) {
+  const bytes = data instanceof Uint8Array ? data : new Uint8Array(data || []);
+  const w = new BitWriter(Math.max(64, bytes.length));
+  w.write(1, 1); // BFINAL
+  w.write(1, 2); // BTYPE = 01: фиксированные коды Хаффмана
+  // Хеш трёх байт → позиция; prev — цепочка предыдущих вхождений. Состояние
+  // строго локальное: сжимаем много файлов подряд, общая карта «протекает»
+  // между вызовами и даёт ссылки в чужой файл.
+  const head = new Map();
+  const prev = new Int32Array(bytes.length).fill(-1);
+  const remember = (pos) => {
+    if (pos + 2 >= bytes.length) return;
+    const key = bytes[pos] | (bytes[pos + 1] << 8) | (bytes[pos + 2] << 16);
+    const was = head.get(key);
+    prev[pos] = was === undefined ? -1 : was;
+    head.set(key, pos);
+  };
+  let i = 0;
+  while (i < bytes.length) {
+    let bestLen = 0;
+    let bestDist = 0;
+    if (i + 2 < bytes.length) {
+      const key = bytes[i] | (bytes[i + 1] << 8) | (bytes[i + 2] << 16);
+      let candidate = head.get(key);
+      let chain = 0;
+      const limit = Math.min(258, bytes.length - i);
+      // Кандидат обязан быть СТРОГО раньше текущей позиции: хеш заполняется
+      // и внутри совпадения, и ссылка «вперёд» давала отрицательное
+      // расстояние — zlib на таком потоке падал с «invalid distance».
+      while (candidate !== undefined && candidate >= 0 && candidate < i
+        && i - candidate <= 32768 && chain < 32) {
+        let len = 0;
+        while (len < limit && bytes[candidate + len] === bytes[i + len]) len++;
+        if (len > bestLen) {
+          bestLen = len;
+          bestDist = i - candidate;
+          if (len === limit) break;
+        }
+        chain++;
+        candidate = prev[candidate];
+      }
+    }
+    if (bestLen >= 3) {
+      let li = LEN_BASE.length - 1;
+      while (li > 0 && LEN_BASE[li] > bestLen) li--;
+      // Коды длин в фиксированной таблице: 257..279 — семь бит (symbol − 256),
+      // 280..285 — восемь бит (symbol − 88). Длины от 115 байт попадают во
+      // вторую группу: записать их семью битами значит сдвинуть весь поток.
+      const sym = li + 257;
+      if (sym <= 279) w.write(reverseBits(sym - 256, 7), 7);
+      else w.write(reverseBits(sym - 88, 8), 8);
+      if (LEN_EXTRA[li]) w.write(bestLen - LEN_BASE[li], LEN_EXTRA[li]);
+      let di = DIST_BASE.length - 1;
+      while (di > 0 && DIST_BASE[di] > bestDist) di--;
+      w.write(reverseBits(di, 5), 5);
+      if (DIST_EXTRA[di]) w.write(bestDist - DIST_BASE[di], DIST_EXTRA[di]);
+      for (let k = 0; k < bestLen; k++) remember(i + k);
+      i += bestLen;
+    } else {
+      const b = bytes[i];
+      if (b < 144) w.write(reverseBits(0x30 + b, 8), 8);
+      else w.write(reverseBits(0x190 + (b - 144), 9), 9);
+      remember(i);
+      i++;
+    }
+  }
+  w.write(0, 7); // конец блока: код 256 — семь нулевых бит
+  return w.finish();
+}
+
+/**
+ * Собрать .zip из файлов. Никаких внешних библиотек: только то, что нужно,
+ * чтобы игра открыла архив. Каждый файл: имя → байты. Способ выбирается по
+ * содержимому: уже сжатое (png/jpeg/zip) кладётся как есть, текст и JSON
+ * сжимаются — иначе .zip ресурспака весит столько же, сколько папка.
+ *
+ * @param {Array<{path: string, content?: string, bytes?: Uint8Array}>} files
+ */
+export function buildZip(files, { compress = true } = {}) {
+  const list = Array.isArray(files) ? files : [];
+  if (!list.length) throw new RatCoreError('RC-203', 'Нечего упаковывать', 'Передай хотя бы один файл: { path, content }.');
+
+  const entries = [];
+  let offset = 0;
+  for (const f of list) {
+    const path = String(f.path || '').replace(/^\/+/, '');
+    if (!path) throw new RatCoreError('RC-309', 'Файл без пути', 'У каждого файла должен быть path.');
+    if (path.includes('..')) throw new RatCoreError('RC-309', `Путь наружу: «${path}»`, 'В архив попадают только файлы внутри набора.');
+    // В архиве игры имена всегда через прямой слэш, даже если собрали на Windows.
+    const name = path.replace(/\\/g, '/');
+    const data = typeof f.content === 'string'
+      ? new TextEncoder().encode(f.content)
+      : (f.bytes instanceof Uint8Array ? f.bytes : new Uint8Array(f.bytes || []));
+    const type = contentTypeOf(data);
+    const alreadyCompressed = type === 'png' || type === 'jpeg' || type === 'zip' || type === 'gzip';
+    const useDeflate = compress && !alreadyCompressed && data.length > 256;
+    const body = useDeflate ? deflateFixed(data) : data;
+    // Deflate может «сжать» в плюс: тогда кладём без сжатия.
+    const method = useDeflate && body.length < data.length ? 8 : 0;
+    const stored = method === 0 ? data : body;
+    entries.push({ name, crc: crc32(data), size: data.length, stored, method, offset, type });
+    offset += 30 + name.length + stored.length;
+  }
+
+  const cdStart = offset;
+  let cdSize = 0;
+  for (const e of entries) cdSize += 46 + e.name.length;
+  const out = new Uint8Array(cdStart + cdSize + 22);
+  const view = new DataView(out.buffer);
+  let at = 0;
+  const u16 = (v) => { view.setUint16(at, v, true); at += 2; };
+  const u32 = (v) => { view.setUint32(at, v >>> 0, true); at += 4; };
+
+  for (const e of entries) {
+    u32(0x04034b50); // локальный заголовок
+    u16(20); // версия для распаковки
+    u16(0); // флаги
+    u16(e.method);
+    u16(0); u16(0); // время и дата: ноль = «без даты», детерминированный архив
+    u32(e.crc);
+    u32(e.stored.length);
+    u32(e.size);
+    u16(e.name.length);
+    u16(0); // extra
+    for (let i = 0; i < e.name.length; i++) out[at++] = e.name.charCodeAt(i) & 0xFF;
+    out.set(e.stored, at);
+    at += e.stored.length;
+  }
+
+  const cdOffset = at;
+  for (const e of entries) {
+    u32(0x02014b50); // центральный заголовок
+    u16(20); u16(20);
+    u16(0); u16(e.method);
+    u16(0); u16(0);
+    u32(e.crc);
+    u32(e.stored.length);
+    u32(e.size);
+    u16(e.name.length);
+    u16(0); u16(0); // extra, comment
+    u16(0); // номер диска
+    u16(0); // внутренние атрибуты
+    u32(0); // внешние атрибуты
+    u32(e.offset);
+    for (let i = 0; i < e.name.length; i++) out[at++] = e.name.charCodeAt(i) & 0xFF;
+  }
+  const cdBytes = at - cdOffset;
+  u32(0x06054b50); // конец центрального каталога
+  u16(0); u16(0);
+  u16(entries.length); u16(entries.length);
+  u32(cdBytes);
+  u32(cdOffset);
+  u16(0);
+
+  const total = entries.reduce((s, e) => s + e.size, 0);
+  const packed = entries.reduce((s, e) => s + e.stored.length, 0);
+  return {
+    bytes: out.subarray(0, at),
+    entries: entries.map((e) => ({ path: e.name, bytes: e.size, stored: e.stored.length, method: e.method === 8 ? 'deflate' : 'stored', type: e.type })),
+    totalBytes: total,
+    packedBytes: packed,
+    ratio: total ? Number((packed / total).toFixed(3)) : 0,
+    words: `архив .zip: ${entries.length} файлов, ${total} Б → ${packed} Б (${total ? Math.round((1 - packed / total) * 100) : 0}% экономии)`,
+  };
+}
+
+/**
+ * Проверить .zip своим разбором: заголовки, CRC каждого файла, совпадение
+ * размеров. Архив, который игра не откроет, лучше не отдавать вовсе.
+ */
+export function inspectZip(bytes) {
+  const d = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
+  if (d.length < 22) return { ok: false, reason: 'файл короче конца центрального каталога' };
+  const view = new DataView(d.buffer, d.byteOffset, d.byteLength);
+  // Конец каталога ищем с хвоста: там может быть комментарий архива.
+  let eocd = -1;
+  for (let i = d.length - 22; i >= 0 && i >= d.length - 65558; i--) {
+    if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) return { ok: false, reason: 'не найден конец центрального каталога: это не zip' };
+  const count = view.getUint16(eocd + 10, true);
+  const cdOffset = view.getUint32(eocd + 16, true);
+  const files = [];
+  let at = cdOffset;
+  for (let i = 0; i < count; i++) {
+    if (view.getUint32(at, true) !== 0x02014b50) return { ok: false, reason: `центральный заголовок ${i + 1} повреждён` };
+    const method = view.getUint16(at + 10, true);
+    const crc = view.getUint32(at + 16, true);
+    const packedSize = view.getUint32(at + 20, true);
+    const size = view.getUint32(at + 24, true);
+    const nameLen = view.getUint16(at + 28, true);
+    const extraLen = view.getUint16(at + 30, true);
+    const commentLen = view.getUint16(at + 32, true);
+    const localOffset = view.getUint32(at + 42, true);
+    const name = String.fromCharCode(...d.subarray(at + 46, at + 46 + nameLen));
+    // Данные берём по локальному заголовку: там своя длина имени и extra.
+    if (view.getUint32(localOffset, true) !== 0x04034b50) return { ok: false, reason: `локальный заголовок «${name}» повреждён` };
+    const lNameLen = view.getUint16(localOffset + 26, true);
+    const lExtraLen = view.getUint16(localOffset + 28, true);
+    const start = localOffset + 30 + lNameLen + lExtraLen;
+    const stored = d.subarray(start, start + packedSize);
+    let data = stored;
+    let note = null;
+    if (method === 8) {
+      try {
+        // Свой inflate: он проверен обратным разбором на настоящих потоках, и
+        // работает одинаково в браузере и в Node — без ветки «а тут require».
+        data = inflateRaw(stored);
+      } catch (err) {
+        return { ok: false, reason: `«${name}» не распаковывается: ${err.message}` };
+      }
+    } else if (method !== 0) {
+      return { ok: false, reason: `«${name}»: способ сжатия ${method} не поддерживается` };
+    }
+    const crcOk = crc32(data) === crc;
+    if (!crcOk) note = 'контрольная сумма не сходится';
+    const sizeOk = data.length === size;
+    files.push({ path: name, bytes: data.length, crcOk, sizeOk, note, content: data });
+    at += 46 + nameLen + extraLen + commentLen;
+  }
+  const bad = files.filter((f) => !f.crcOk || !f.sizeOk);
+  return {
+    ok: bad.length === 0 && files.length === count,
+    count,
+    files,
+    words: bad.length
+      ? `архив битый: ${bad.length} файлов с ошибками`
+      : `архив проверен: ${files.length} файлов, все CRC сходятся`,
+  };
 }
