@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Библиотека ресурсов — Полис / 32</title>
 <link rel="icon" href="cover.svg"><link rel="stylesheet" href="catalog.css">
-<script src="../shared/engine.js"></script><script type="module" src="catalog.js"></script>
+<script src="../shared/engine.js"></script><script src="../shared/engine-bootstrap.js" defer></script><script type="module" src="catalog.js"></script>
 </head>
 <body>
 <header><a href="./">← Полис / 32</a><span>БИБЛИОТЕКА РЕСУРСОВ</span></header>
@@ -17,6 +17,7 @@
 <label>Семейство <select id="family"></select></label>
 <label>Ресурс <select id="item"></select></label>
 <label id="variant-field" hidden>Вариант текстуры <select id="variant"><option value="0">1</option><option value="1">2</option><option value="2">3</option><option value="3">4</option></select></label>
+<label id="generator-field" hidden>Генератор <select id="generator"><option value="city">Рисунки Полиса</option><option value="rattex">RatTex · материалы движка</option></select></label>
 <button id="download" type="button">Скачать</button>
 <p class="note" id="format"></p>
 </section>

@@ -28,3 +28,24 @@ test('каждая текстура имеет четыре варианта и 
   assert.deepEqual(texturePixels(987,3,5),texturePixels(987,3,5));
   assert.throws(()=>texturePixels(0,4,0),RangeError);
 });
+
+test('кабины проходят приёмку RatCore, RatTex выдаёт разные стороны и варианты', async()=>{
+  const { buildCabin,ratTexSide }=await import('../ratcore-assets.js');
+  const tools=createEngine({packs:['pack:ai-team']}).tools;
+  const checked=r=>{assert.ok(r.ok,JSON.stringify(r.error));return r.data;};
+  for(let profile=0;profile<3;profile++){
+    const mesh=buildCabin(tools.build,profile,checked);
+    const report=checked(tools.build.inspect({mesh}));
+    assert.equal(report.watertight,true);
+    assert.equal(report.triCount,12);
+  }
+  for (const id of [0,1023]) {
+    const hashes=new Set();
+    for(let variant=0;variant<4;variant++) for(let side=0;side<6;side++) {
+      const texture=ratTexSide(tools,id,variant,side,checked);
+      assert.equal(texture.width,64);assert.equal(texture.height,64);
+      hashes.add(createHash('sha256').update(texture.pixels).digest('hex'));
+    }
+    assert.equal(hashes.size,24);
+  }
+});

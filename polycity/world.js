@@ -1,3 +1,4 @@
+import { buildCabin } from './ratcore-assets.js';
 import { createResident, hitResident, stepResident, residentAnimation } from './street-life.js';
 import { VAN_START, DELIVERY, GARAGE, createDelivery } from './delivery.js';
 import { floorSurface } from './floor-surface.js';
@@ -335,19 +336,18 @@ export function createCity(T, rng) {
     actor(`van-${front?'head':'stop'}-lights`,bulbs,VAN_START.x,VAN_START.y,1.14,()=>
       (front?van.lights:van.braking||van.lights)?vanPose():null);
   }
+  const cabins = [0,1,2].map(profile=>buildCabin(T.build,profile,checked));
   for (let i = 0; i < 38; i++) {
     const car = [], vehicle = makeCar(i);
     cars.push(vehicle);
     const col = ['#e8b25f', '#f17f63', '#8dd8cd', '#dadbd8'][i % 4];
     add(car, box(1.7, .65, 3.35, col), 0, 0, .25);
     const cabin = i % 3;
-    const a = cabin === 2 ? .98 : .85, b = cabin === 1 ? .65 : .55;
+    const b = cabin === 1 ? .65 : .55;
     const top = cabin === 2 ? 1.49 : 1.30;
-    car.push({tool:'build.indexed',offset:[0,0,0],args:{
-      positions:[-.71,.90,-a, .71,.90,-a, .71,.90,a, -.71,.90,a,
-        -.59,top,-b, .59,top,-b, .59,top,b, -.59,top,b],
-      indices:[0,1,2,0,2,3,4,7,6,4,6,5,0,4,5,0,5,1,1,5,6,1,6,2,2,6,7,2,7,3,3,7,4,3,4,0],color:'#485658',
-    }});
+    const glass=`car-cabin-${i}`;
+    checked(T.build.placeEntity({id:glass,mesh:cabins[cabin],x:0,y:0,h:1.14,tag:'vehicle-material'}));
+    actors.push({id:glass,pose:()=>carPose(vehicle)});
     add(car, box(1.18, .075, b*2, col), 0, 0, top);
     for(const end of [-1,1]) add(car, box(1.63,.13,.075,'#484942'),0,end*1.703,.36);
     for (const side of [-1, 1]) {

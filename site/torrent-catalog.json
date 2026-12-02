@@ -6,8 +6,8 @@
     "games": 236,
     "storefront": 20,
     "collection": 216,
-    "files": 2197,
-    "totalBytes": 54553457,
+    "files": 2198,
+    "totalBytes": 54556013,
     "chunks": 406,
     "blockedFiles": 5
   },
@@ -21,11 +21,11 @@
       "play": "polycity/index.html",
       "cover": "polycity/cover.svg",
       "dir": "polycity",
-      "infoHash": "ae5f5812dbfccee73bb964ad3df0cf2becead4ac2f1fa67e1ba03a2bd29e7dce",
-      "totalSize": 138465,
+      "infoHash": "0309f8bc762200ff09df74cfdb9df771386351a4ecd2fde396c881a2ac6cacc3",
+      "totalSize": 141021,
       "chunkSize": 262144,
       "chunkCount": 1,
-      "fileCount": 18,
+      "fileCount": 19,
       "files": [
         {
           "path": "assets.js",
@@ -39,13 +39,13 @@
         },
         {
           "path": "catalog.html",
-          "size": 1817,
-          "sha256": "26ab4dccb5d10f218cbae35977094dc1a770b36e31b4a9f53316cb24b4a2bd2c"
+          "size": 2101,
+          "sha256": "2d1674c2e83d4110de47daf1bd44c4ccea5f83c2bf5302376f52a4d660d4c8a1"
         },
         {
           "path": "catalog.js",
-          "size": 4535,
-          "sha256": "4eb4af950f75f40e5ea2978dad3f4b5152bbb1e66a0086e1a0644dfc757ac6f9"
+          "size": 5406,
+          "sha256": "48b77f9ed5e055d1bf80a2d8c985e86d64c1f9cb118382fea4ea9013219c0361"
         },
         {
           "path": "cover.svg",
@@ -93,6 +93,11 @@
           "sha256": "7455e660026587ba7e80184eb7e2ea305014fcfe65fcf58187e73456ab66c812"
         },
         {
+          "path": "ratcore-assets.js",
+          "size": 1405,
+          "sha256": "2a1f0f8199cb858c7bba09ccf113211dac3e15f3a1b67631cb73548c6747ca6d"
+        },
+        {
           "path": "sparring.js",
           "size": 1658,
           "sha256": "4083685b24b2be9608705ee863d97ec5c5c92a47d18176c4b5fccc76b81bde8f"
@@ -114,8 +119,8 @@
         },
         {
           "path": "world.js",
-          "size": 33366,
-          "sha256": "ece3545b251827a48123c55ec5232c790ba4dda68ae10a7a3d6eaa27bab6c5d3"
+          "size": 33362,
+          "sha256": "7654f71073b6ed992ddc240fda39539faacb92e8c4922a5972ca820cd6d9705d"
         }
       ],
       "blocked": [],
