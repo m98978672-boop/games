@@ -138,7 +138,11 @@ export function createCity(T, rng) {
           add(shell, box(.12, .70, d * .68, '#839a9d'), x + sign * (w / 2 + .06), y, z);
         }
         for (const column of [-1, 0, 1]) {
-          add(detail, box(w * .22, .83, .11, glass), x + column * w * .26, y + sign * (d / 2 + .055), z);
+          const fx=x+column*w*.26, face=y+sign*(d/2+.055);
+          add(detail, box(w*.22,.83,.11,glass),fx,face,z);
+          // The mullion replaces the glass at the same facade plane.
+          add(detail, box(.055,.83,.025,'#4f5651'),fx,face+sign*.0425,z);
+          if (z<10) add(detail,box(w*.225,.076,.15,'#b5aa93'),fx,face,z-.076);
         }
         add(detail, box(.11, .83, d * .72, '#829a9d'), x + sign * (w / 2 + .055), y, z);
         if (z < 10) add(detail, box(w * .78, .09, .24, PALE), x, y + sign * (d / 2 + .12), z - .12);

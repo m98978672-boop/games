@@ -718,3 +718,7 @@ const city = createEngine({
 | **Симулятор жизни / текстовые и сюжетные игры** *(1 ИЗ 8 МЛРД)* | `minimal-2d` + `sim`, `ai`, `audio` | `+ pack:narrative`, `+ pack:voice`, `+ pack:assist` |
 | **Мультиплеер / песочница с модами и публикацией** | `multiplayer-sandbox` | `+ pack:destruction`, `+ pack:cinema`, `+ pack:studio` (dev) |
 | **Команда из нескольких нейросетей** | `ai-dev-full` | `pack:ai-team` + `pack:studio` + нужные игровые пакеты |
+
+### Материал RatTex `urban`
+
+`build.texGenerate({ kind: 'urban', width: 64, height: 64, seed: 42, urban: { family: 0, palette: 0, grade: 0, variant: 0, side: 0 } })` генерирует запечатанную текстуру из декларативного рецепта. Диапазоны (включительно): `family` 0–15, `palette` и `grade` 0–7, `variant` 0–3, `side` 0–5. Стороны: перед, зад, лево, право, верх, низ. Карта нормалей и повреждённый вариант поддерживаются общими параметрами `withNormals` и `withDamaged`. Для PNG-превью используй копию RGBA через `bridge.exportTexture`, не внутренний буфер.
