@@ -15,7 +15,7 @@ const engine = createEngine({ modules: ['anim'], heightField: { width: 43, heigh
 const T = engine.tools;
 const rng = createRng(7742);
 const inspected = new Map();
-const city = createCity({ build: { indexed: T.build.indexed, placeEntity: T.build.placeEntity, fromRecipe: args => {
+const city = createCity({ build: { ...T.build, placeEntity: T.build.placeEntity, fromRecipe: args => {
   if (['near:-1,0', 'far:-1,0', 'base:1,1', 'ground'].includes(args.modelId)) inspected.set(args.modelId, args.ops);
   return T.build.fromRecipe(args);
 }}, anim: T.anim }, () => rng.next());

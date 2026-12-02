@@ -1,7 +1,8 @@
+import { ratTexSide } from './ratcore-assets.js';
 import { modelFamilies, materialFamilies, sides, assetName, modelRecipe, texturePixels } from './assets.js';
 import { clipBoxJoints } from './joints.js';
 const $=id=>document.getElementById(id);
-const kind=$('kind'), family=$('family'), item=$('item'), variant=$('variant');
+const kind=$('kind'), family=$('family'), item=$('item'), variant=$('variant'), generator=$('generator');
 const canvas=$('mesh'), status=$('model-status');
 const gl=canvas.getContext('webgl2',{antialias:true});
 const tiles=sides.map(label=>{
@@ -13,7 +14,7 @@ const options=(field,labels)=>field.replaceChildren(...labels.map((label,i)=>new
 const isTexture=()=>kind.value==='texture';
 const selected=()=>Number(family.value)*64+Number(item.value);
 const checked=r=>{ if(!r.ok) throw new Error(r.error.message); return r.data; };
-let T, loadedId, currentEntity, engine;
+let T, loadedId, currentEntity, engine, textureEngine, texturesReady=false;
 function draw() {
   if (!T||isTexture()) return;
   try {
@@ -42,24 +43,40 @@ function draw() {
 function refresh() {
   const texture=isTexture(), id=selected();
   $('name').textContent=`${assetName(id,texture)} · ${String(id+1).padStart(4,'0')}`;
-  $('variant-field').hidden=$('texture').hidden=!texture;
+  $('variant-field').hidden=$('generator-field').hidden=$('texture').hidden=!texture;
   $('model').hidden=texture;
   $('download').textContent=texture?'Скачать PNG · 6 сторон':'Скачать рецепт RatCore · JSON';
   $('format').textContent=texture?'Атлас 192 × 128. Сверху: перед, зад, лево. Снизу: право, верх, низ.':'Параметры примитивов для build.fromRecipe, с подрезанными стыками коробок.';
-  if(texture) tiles.forEach((tile,i)=>tile.getContext('2d').putImageData(new ImageData(texturePixels(id,Number(variant.value),i),64,64),0,0));
-  else draw();
+  texturesReady=false;
+  if(texture) {
+    try {
+      const rattex=generator.value==='rattex';
+      if (rattex && !textureEngine) throw new Error('RatTex пока недоступен');
+      const tools=rattex?textureEngine().tools:null;
+      tiles.forEach((tile,i)=>{
+        const v=Number(variant.value);
+        const pixels=tools?ratTexSide(tools,id,v,i,checked).pixels:texturePixels(id,v,i);
+        tile.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(pixels),64,64),0,0);
+      });
+      texturesReady=true;
+    } catch(error) {
+      tiles.forEach(tile=>tile.getContext('2d').clearRect(0,0,64,64));
+      $('format').textContent=error.message;
+    }
+  } else draw();
+  $('download').disabled=texture&&!texturesReady;
 }
 function setupItems(){ options(item,Array.from({length:64},(_,i)=>assetName(Number(family.value)*64+i,isTexture())));refresh(); }
 kind.onchange=()=>{options(family,isTexture()?materialFamilies:modelFamilies);setupItems();};
 family.onchange=setupItems;
-item.onchange=variant.onchange=refresh;
+item.onchange=variant.onchange=generator.onchange=refresh;
 $('angle').oninput=draw;
 $('download').onclick=()=>{
-  const id=selected(), variantNumber=Number(variant.value)+1;
+  const id=selected(), variantNumber=Number(variant.value)+1, source=generator.value==='rattex'?'-rattex':'';
   const download=(blob,ext)=>{
     if(!blob) return;
     const url=URL.createObjectURL(blob), link=document.createElement('a');
-    link.href=url;link.download=`polis-${ext==='png'?`texture-${id+1}-v${variantNumber}`:`model-${id+1}`}.${ext}`;link.click();
+    link.href=url;link.download=`polis-${ext==='png'?`texture-${id+1}-v${variantNumber}${source}`:`model-${id+1}`}.${ext}`;link.click();
     setTimeout(()=>URL.revokeObjectURL(url),1000);
   };
   if(isTexture()){
@@ -69,4 +86,4 @@ $('download').onclick=()=>{
 };
 kind.onchange();
 status.textContent=gl?'Загрузка RatCore…':'WebGL 2 недоступен. Рецепт всё равно можно скачать.';
-if(gl) GamesEngine.ready().then(rc=>{engine=()=>rc.createEngine({});T=engine().tools;draw();}).catch(error=>{status.textContent=`RatCore не загрузился: ${error.message}`;});
+GamesEngine.ready().then(rc=>{textureEngine=()=>rc.createEngine({packs:['pack:ai-team']});if(gl){engine=()=>rc.createEngine({});T=engine().tools;}refresh();}).catch(error=>{status.textContent=`RatCore не загрузился: ${error.message}`;});
