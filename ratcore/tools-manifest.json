@@ -2815,6 +2815,61 @@
         "zip"
       ],
       "tier": "asset"
+    },
+    {
+      "branch": "addmod",
+      "id": "addmod.add",
+      "summary": "ИИ добавляет мод сам: собрать, проверить песочницей, подключить",
+      "tags": [
+        "мод",
+        "ии",
+        "авто",
+        "песочница"
+      ],
+      "tier": "module"
+    },
+    {
+      "branch": "addmod",
+      "id": "addmod.plan",
+      "summary": "Просьба словами → план сборки (имя, текстуры, модели)",
+      "tags": [
+        "мод",
+        "план",
+        "ии"
+      ],
+      "tier": "module"
+    },
+    {
+      "branch": "addmod",
+      "id": "addmod.build",
+      "summary": "Собрать свой мод движка (.ratmod) без подключения",
+      "tags": [
+        "мод",
+        "сборка"
+      ],
+      "tier": "module"
+    },
+    {
+      "branch": "addmod",
+      "id": "addmod.minecraft",
+      "summary": "Собрать мод для Minecraft: ресурспак, датапак, .zip, план",
+      "tags": [
+        "майнкрафт",
+        "мод",
+        "архив"
+      ],
+      "tier": "module"
+    },
+    {
+      "branch": "addmod",
+      "id": "addmod.capabilities",
+      "summary": "Что ИИ умеет с модами и чего не умеет",
+      "tags": [
+        "мод",
+        "границы",
+        "ии"
+      ],
+      "tier": "module"
     }
   ]
 }

@@ -1,7 +1,7 @@
 /*!
  * RatCore v1.0.0 — браузерный бандл (ratcore.bundle.js)
  * ------------------------------------------------------------
- * АВТОМАТИЧЕСКИ СОБРАН из 75 ES-модулей папки ratcore/
+ * АВТОМАТИЧЕСКИ СОБРАН из 76 ES-модулей папки ratcore/
  * инструментом ratcore/tools/build-browser-bundle.mjs.
  * Руками не редактировать: правьте исходники в ratcore/src/* и
  * пересоберите: node ratcore/tools/build-browser-bundle.mjs
@@ -9080,7 +9080,7 @@ function scanCode(code) {
 
   __define("src/assets/mod-build.js", function (exports, __import) {
     var { RatCoreError } = __import("src/core/seal.js");
-    var { encodePng } = __import("src/assets/mesh-inspect.js");
+    var { encodePng, toBase64 } = __import("src/assets/mesh-inspect.js");
     var { buildDatapack, functionFile, buildStructure, checkNamespace } = __import("src/assets/minecraft-datapack.js");
     var { packRGBA } = __import("src/assets/raster.js");
 /* Сборка модов своими руками: из описания — в установочные файлы.
@@ -9153,7 +9153,7 @@ function textureFromPattern(pattern, options = {}) {
       'Каждый символ из pattern должен быть описан в palette. Проверь, что буквы совпадают.');
   }
   const png = encodePng(width, height, rgb);
-  return { width, height, bytes: png, base64: toBase64Local(png) };
+  return { width, height, bytes: png, base64: toBase64(png) };
 }
 
 function hexToRgba(hex) {
@@ -9163,13 +9163,6 @@ function hexToRgba(hex) {
   if (!Number.isFinite(n)) throw new RatCoreError('RC-309', `Не цвет: «${hex}»`, 'Цвет — "#rrggbb" или "#rrggbbaa".');
   const a = full.length >= 8 ? parseInt(full.slice(6, 8), 16) : 255;
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255, a];
-}
-
-function toBase64Local(bytes) {
-  if (typeof Buffer !== 'undefined') return Buffer.from(bytes).toString('base64');
-  let s = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-  return btoa(s);
 }
 
 /**
@@ -9228,12 +9221,16 @@ function blockModelFromBoxes(boxes, { texture = 'all', parent = null, textureRef
  * Ресурспак: набор файлов, который игра читает без модов.
  * pack: { name, description, textures: [{ name, png }], models: [{ name, model }] }
  */
-function buildResourcePack({ name = 'ratcore', description = 'RatCore', textureSize = 16, textures = [], models = [], sounds = [] } = {}) {
+function buildResourcePack({ name = 'ratcore', description = 'RatCore', textureSize = 16, textures = [], models = [], sounds = [], packFormat = 34, version = null } = {}) {
   const ns = checkNamespace(name);
   const files = [];
+  // pack_format — это не «чем больше, тем лучше»: игра сверяет число и при
+  // неверном пишет «несовместимый набор». Версию передаёт voxel.packFormat.
   files.push({
     path: 'pack.mcmeta',
-    content: JSON.stringify({ pack: { pack_format: 34, description: `${description} (${textureSize}px)` } }, null, 2),
+    content: JSON.stringify({
+      pack: { pack_format: Number(packFormat) || 34, description: `${description} (${textureSize}px)${version ? ` · ${version}` : ''}` },
+    }, null, 2),
   });
   files.push({ path: 'pack.png', bytes: textures.length ? textures[0].png : textureFromPattern(['..', '..'], { palette: { '.': '#8fb8d8' } }).bytes, binary: true });
   for (const t of textures) {
@@ -9259,9 +9256,19 @@ function buildResourcePack({ name = 'ratcore', description = 'RatCore', textureS
     }
     files.push({ path: `assets/${ns}/models/block/${safe}.json`, content: JSON.stringify(model, null, 2) });
   }
-  for (const s of sounds) {
-    const safe = String(s.name).toLowerCase().replace(/[^a-z0-9_.-]/g, '_');
-    files.push({ path: `assets/${ns}/sounds/${safe}.ogg`, bytes: s.bytes, binary: true });
+  if (sounds.length) {
+    // Звук в игре работает только через sounds.json: файл сам по себе не
+    // «включается». Формат оставляем честный — WAV, а не переименованный в .ogg.
+    const defs = {};
+    for (const s of sounds) {
+      const safe = String(s.name).toLowerCase().replace(/[^a-z0-9_.-]/g, '_');
+      files.push({ path: `assets/${ns}/sounds/${safe}.wav`, bytes: s.bytes, binary: true });
+      defs[`${ns}.${safe}`] = {
+        category: s.category || 'block',
+        sounds: [`${ns}:${safe}`],
+      };
+    }
+    files.push({ path: `assets/${ns}/sounds.json`, content: JSON.stringify(defs, null, 2) });
   }
   const total = files.reduce((sum, f) => sum + fileSize(f), 0);
   return {
@@ -9979,6 +9986,355 @@ function marketRules() {
     exports["prepareAsset"] = prepareAsset;
     exports["createProposalQueue"] = createProposalQueue;
     exports["marketRules"] = marketRules;
+  });
+
+  __define("src/assets/mod-pipeline.js", function (exports, __import) {
+    var { RatCoreError } = __import("src/core/seal.js");
+    var { textureFromPattern, blockModelFromBoxes, buildResourcePack, buildModBundle, installPlan, fileSize } = __import("src/assets/mod-build.js");
+    var { scanPackage, scanCode } = __import("src/assets/mod-antivirus.js");
+    var { buildZip, inspectZip, packFormatFor, blocksToCommands } = __import("src/assets/minecraft-datapack.js");
+    var { minecraftModelBoxes, prepareAsset, sniffFormat } = __import("src/assets/mod-market.js");
+    var { toBase64 } = __import("src/assets/mesh-inspect.js");
+    var { sha256Hex } = __import("src/assets/mod-market.js");
+// ИИ добавляет мод сам: от просьбы словами до подключённого мода.
+//
+// Здесь два пути, и оба важны:
+//
+//   1. СВОЙ мод внутри движка (.ratmod). ИИ описывает, что нужно (рецепты,
+//      правила, пофайловые ассеты), движок собирает пакет, ПРОВЕРЯЕТ его
+//      песочницей и квотой — и, если чисто, подключает сам. Опасное не
+//      подключается никогда: мод с сетью, диском, процессами или eval
+//      отбивается до запуска.
+//
+//   2. Мод ДЛЯ MINECRAFT (ресурспак + датапак). Собирается целиком и без Java,
+//      но ставится файлами в папку игры. Здесь движок на диск не пишет, поэтому
+//      «сам» означает: собрал, проверил, отдал готовый .zip и точный план
+//      раскладки. Записать эти файлы — работа хоста, а не движка.
+//
+// Одна честная граница: «ИИ сам добавляет» не значит «ИИ обходит проверку».
+// Автопуть использует ровно ту же песочницу, что и ручной: если мод опасен,
+// он не подключится ни автоматически, ни вручную.
+
+
+
+
+
+
+
+
+
+/** Безопасное имя мода: то же правило, что у Minecraft и у .ratmod. */
+function checkModName(name) {
+  const id = String(name || '').trim().toLowerCase();
+  if (!/^[a-z0-9._-]{2,64}$/.test(id)) {
+    throw new RatCoreError('RC-104', `Недопустимое имя мода «${name}»`,
+      'Только строчные латинские буквы, цифры, точка, подчёркивание и дефис: 2..64 символа. Например my_town.');
+  }
+  return id;
+}
+
+const safeFile = (name) => String(name || '').toLowerCase().replace(/[^a-z0-9_.-]/g, '_');
+
+/**
+ * Разобрать просьбу на детали сборки. Это не «понимание речи», а честное
+ * извлечение того, что ИИ и так знает: имя, текстуры, блоки, команды.
+ *
+ * Если чего-то не хватает — не выдумываем, а говорим, что именно нужно.
+ */
+function planFromRequest(request = {}) {
+  const text = String(request.prompt || request.text || '').trim();
+  const notes = [];
+  let name = request.name ? checkModName(request.name) : null;
+  if (!name) {
+    // Имя из просьбы — только латиница, иначе Minecraft его не примет.
+    const latin = (text.match(/[a-zA-Z][a-zA-Z0-9_-]{2,31}/) || [])[0];
+    name = latin ? latin.toLowerCase() : 'ratcore_mod';
+    if (!request.name) notes.push(`имя не задано — взял «${name}»; своё имя передайте полем name`);
+  }
+
+  // Числа берём простым правилом, без «понимания речи»: если ИИ знает, что
+  // нужно, он передаёт поля; если пишет словами — читаем очевидное.
+  const pickNumber = (re, fallback) => {
+    const m = re.exec(text);
+    return m ? Number(m[1]) : fallback;
+  };
+  const textures = request.textures != null
+    ? Number(request.textures)
+    : pickNumber(/(\d+)\s*(?:шт\.?\s*)?(?:текстур|texture)/i, 1);
+  const blocks = request.blocks != null ? Number(request.blocks) : pickNumber(/(\d+)\s*(?:модел|блок)/i, 0);
+  const commands = request.commands != null ? Number(request.commands) : pickNumber(/(\d+)\s*команд/i, 0);
+  const wants = [];
+  if (textures > 0) wants.push(`текстур: ${textures}`);
+  if (blocks > 0) wants.push(`моделей блоков: ${blocks}`);
+  if (commands > 0) wants.push(`команд: ${commands}`);
+  if (request.functions && request.functions.length) wants.push(`функций: ${request.functions.length}`);
+
+  return {
+    name,
+    textures: Math.max(0, Math.min(64, Math.floor(textures))),
+    blocks: Math.max(0, Math.min(64, Math.floor(blocks))),
+    commands: Math.max(0, Math.min(2000, Math.floor(commands))),
+    notes,
+    words: wants.length ? `соберу «${name}»: ${wants.join(', ')}` : `соберу «${name}»: только паспорт набора, без файлов`,
+  };
+}
+
+/**
+ * Собрать СВОЙ мод для движка (.ratmod): пакет, проверка, и — по желанию —
+ * подключение. Возвращает то, что можно сразу отдать mod.pack/mod.mount.
+ */
+function buildEngineMod({
+  id, name, version = '1.0.0', author = 'ai', requires = [],
+  recipes = [], rules = [], assets = [], scripts = [],
+  texturePattern = null, palette = null, blocks = [], functions = [],
+} = {}) {
+  const modId = checkModName(id || name || 'ratcore_mod');
+  const manifest = {
+    id: modId,
+    name: String(name || modId),
+    version: String(version),
+    author: String(author),
+    requires: (Array.isArray(requires) ? requires : []).map(String),
+  };
+
+  // Ресурсы мода — только процедурные: текстура из палитры и модель из
+  // кубиков. Сырых пикселей и вершин здесь быть не может, иначе это обход
+  // ToolGuard (RC-101), и такой мод не пройдёт проверку.
+  const modAssets = (Array.isArray(assets) ? assets : []).slice();
+  if (texturePattern) {
+    const tex = textureFromPattern(texturePattern, { palette: palette || {} });
+    modAssets.push({
+      id: `${modId}_texture`,
+      kind: 'texture',
+      recipe: { type: 'pattern', pattern: texturePattern, palette: palette || {} },
+      width: tex.width,
+      height: tex.height,
+      sha256: sha256Hex(tex.bytes),
+      // Байты не кладём: их соберёт движок по рецепту — так пакет остаётся
+      // маленьким, а проверка видит рецепт, а не «готовый блоб».
+    });
+  }
+  const modRecipes = (Array.isArray(recipes) ? recipes : []).slice();
+  for (const b of (Array.isArray(blocks) ? blocks : [])) {
+    // Коробка в формате игры: from/to. Нет координат — куб по умолчанию.
+    const box = {
+      from: Array.isArray(b.from) ? b.from : [0, 0, 0],
+      to: Array.isArray(b.to) ? b.to : [16, 16, 16],
+    };
+    const model = blockModelFromBoxes([box]);
+    modRecipes.push({
+      id: `${modId}_${safeFile(b.name || 'block')}`,
+      kind: 'block',
+      boxes: [box],
+      model: model.model,
+    });
+  }
+
+  const payload = {
+    manifest,
+    recipes: modRecipes,
+    rules: (Array.isArray(rules) ? rules : []).map(String),
+    assets: modAssets,
+    scripts: (Array.isArray(scripts) ? scripts : []).map(String),
+  };
+
+  // Проверка ДО упаковки: то же, чем проверяют чужие моды.
+  const findings = [];
+  for (const src of payload.scripts) {
+    const scan = scanCode(src);
+    if (!scan.allowed) findings.push({ where: 'scripts', rules: scan.rules, verdict: scan.verdict });
+  }
+  for (const rule of payload.rules) {
+    const scan = scanCode(rule);
+    if (!scan.allowed) findings.push({ where: 'rules', rules: scan.rules, verdict: scan.verdict });
+  }
+
+  return {
+    modId,
+    manifest,
+    payload,
+    findings,
+    allowed: findings.length === 0,
+    words: findings.length
+      ? `мод «${modId}» собран, но в нём есть опасное (${[...new Set(findings.flatMap((f) => f.rules))].join(', ')}) — подключать нельзя`
+      : `мод «${modId}» собран: рецептов ${payload.recipes.length}, ассетов ${payload.assets.length}, правил ${payload.rules.length}`,
+    honesty: 'Скрипты и правила проверяются тем же фильтром, что и чужие моды. Ресурсы описаны рецептами (палитра, кубики), а не сырыми байтами — иначе это обход ToolGuard.',
+  };
+}
+
+/**
+ * Собрать мод ДЛЯ MINECRAFT: ресурспак + датапак, версия под игру, готовый
+ * .zip и план раскладки. Всё, что игра принимает файлами.
+ */
+function buildMinecraftMod({
+  name, description = 'RatCore', version = '1.21.4',
+  textures = [], models = [], sounds = [], blocks = [], functions = [],
+  compress = true,
+} = {}) {
+  const ns = checkModName(name || 'ratcore');
+  const fmt = packFormatFor(version, { kind: 'resourcepack' });
+  if (!fmt.known) {
+    throw new RatCoreError('RC-309', `Версия игры «${version}» неизвестна`,
+      `${fmt.words} Известно: ${fmt.table.slice(-4).join('; ')}`);
+  }
+  const dpFmt = packFormatFor(version, { kind: 'datapack' });
+
+  // Для движка: набор файлов + план. Для хоста: .zip, который игра видит сразу.
+  const bundle = buildModBundle({
+    name: ns,
+    description,
+    texturePattern: textures[0] && textures[0].pattern ? textures[0].pattern : null,
+    palette: textures[0] && textures[0].palette ? textures[0].palette : null,
+    blocks,
+    functions,
+  });
+
+  const zip = buildZip(bundle.files.map((f) => ({ path: f.path, content: f.content, bytes: f.bytes })), { compress });
+  const check = inspectZip(zip.bytes);
+  const plan = installPlan(bundle);
+
+  return {
+    kind: 'minecraft-neo-mod',
+    name: ns,
+    version,
+    packFormat: { resourcepack: fmt.format, datapack: dpFmt.format },
+    bundle,
+    zip: {
+      bytes: zip.bytes.length,
+      base64: toBase64(zip.bytes),
+      words: zip.words,
+      verified: check.ok,
+      checks: check.words,
+    },
+    plan,
+    words: `мод для Minecraft «${ns}»: ${bundle.words}, архив ${zip.packedBytes} Б, pack_format ${fmt.format}/${dpFmt.format}`,
+    honesty: bundle.honest,
+    limits: [
+      'Новых блоков с поведением здесь нет: это Java-мод, и без компилятора Java его не собрать.',
+      'Звук — WAV. Minecraft ждёт OGG: файл WAV в наборе игра не проиграет, пока его не переконвертируют.',
+      'Движок не пишет на диск: .zip и пути отдаются хосту, записывает их он.',
+    ],
+  };
+}
+
+function addMod(request = {}, host = {}) {
+  const target = String(request.target || (request.minecraft || request.game === 'minecraft' ? 'minecraft' : 'engine'));
+  const plan = planFromRequest(request);
+
+  if (target === 'minecraft') {
+    const built = buildMinecraftMod({
+      name: request.name || plan.name,
+      description: request.description || request.prompt || 'RatCore',
+      version: request.version || request.gameVersion || '1.21.4',
+      textures: request.textures || [],
+      models: request.models || [],
+      sounds: request.sounds || [],
+      blocks: request.blocksList || request.blockModels || [],
+      functions: request.functions || [],
+    });
+    return {
+      target,
+      added: false,
+      ready: true,
+      // «Добавлено» для игры — это файлы. Движок их не пишет, поэтому честно:
+      built,
+      words: `собрал ${built.words}. Осталось положить архив в папку игры: ${built.plan.files.length} файлов, ${built.plan.words}.`,
+      next: built.plan.steps,
+      approval: 'minecraft-файлы не запускаются в движке: их ставит человек в свою игру, и это его решение',
+    };
+  }
+
+  const built = buildEngineMod({
+    id: request.id || request.name || plan.name,
+    name: request.name || plan.name,
+    version: request.version,
+    author: request.author,
+    requires: request.requires,
+    recipes: request.recipes,
+    rules: request.rules,
+    assets: request.assets,
+    scripts: request.scripts,
+    texturePattern: request.texturePattern,
+    palette: request.palette,
+    blocks: request.blockModels || [],
+    functions: request.functions,
+  });
+
+  if (!built.allowed) {
+    return {
+      target,
+      added: false,
+      ready: false,
+      built,
+      words: built.words,
+      why: 'мод с опасными возможностями не подключается ни автоматически, ни вручную',
+    };
+  }
+
+  const modManager = host.modManager;
+  if (!modManager) {
+    return {
+      target,
+      added: false,
+      ready: true,
+      built,
+      words: `мод «${built.modId}» собран и проверен, но подключать некому: хост не передал modManager.`,
+      next: ['передайте host.modManager (движок создаёт его сам при pack:mods)', 'вызовите mod.pack({ manifest, recipes, rules, assets, scripts }) → mod.mount'],
+    };
+  }
+
+  // Упаковка и подключение — ровно те же вызовы, что делает человек руками.
+  const packed = modManager.pack(built.payload);
+  const validation = modManager.validate({ packageBytes: packed.packageBytes, quotaPct: request.quotaPct ?? 10 });
+  if (!validation.valid) {
+    return {
+      target,
+      added: false,
+      ready: false,
+      built,
+      packed: { modId: packed.modId, fileName: packed.fileName, bytes: Number(packed.packedBytes), rawBytes: packed.rawBytes, packageBytes: packed.packageBytes.length },
+      words: `мод «${built.modId}» не прошёл проверку песочницы: ${validation.errors.join('; ')}`,
+      why: 'отклонён валидацией — это защита, а не ошибка сборки',
+    };
+  }
+  const mounted = modManager.mount({ packageBytes: packed.packageBytes, quotaPct: request.quotaPct ?? 10 });
+  return {
+    target,
+    added: true,
+    ready: true,
+    built,
+    packed: { modId: packed.modId, fileName: packed.fileName, bytes: Number(packed.packedBytes), rawBytes: packed.rawBytes, packageBytes: packed.packageBytes.length, codecId: packed.codecId },
+    mounted,
+    words: `мод «${built.modId}» добавлен и подключён: пакет ${Number(packed.packedBytes)} Б (сырых ${packed.rawBytes} Б), квота ${mounted.quotaPct}%`,
+    honesty: 'Мод подключён в песочнице с квотой CPU. При перерасходе движок поставит его на паузу, а не уронит игру.',
+  };
+}
+
+/** Что ИИ умеет с модами — одним списком, чтобы не угадывал. */
+function modCapabilities() {
+  return {
+    can: [
+      'собрать свой мод движка (.ratmod): рецепты, правила, пофайловые ассеты — и подключить его',
+      'собрать мод для Minecraft: ресурспак + датапак, .zip и план раскладки',
+      'сделать текстуру (PNG из палитры), модель блока (кубики), звук (WAV)',
+      'проверить чужой мод и файл: антивирус по возможностям + очистка',
+      'принять ссылку из интернета: проверить адрес, разобрать файл, подготовить установку',
+    ],
+    cannot: [
+      'обойти проверку: автопуть использует ту же песочницу, что и ручной',
+      'собрать Java-мод с новыми блоками: нужен компилятор Java',
+      'записать файлы на диск: план и .zip отдаются хосту',
+      'поставить чужой файл без подтверждения человека',
+    ],
+    words: 'Свой мод — собираю и подключаю сам, если он чистый. Мод для Minecraft — собираю и отдаю архив с путями. Чужое — только с подтверждением человека.',
+  };
+}
+    exports["checkModName"] = checkModName;
+    exports["planFromRequest"] = planFromRequest;
+    exports["buildEngineMod"] = buildEngineMod;
+    exports["buildMinecraftMod"] = buildMinecraftMod;
+    exports["addMod"] = addMod;
+    exports["modCapabilities"] = modCapabilities;
   });
 
   __define("src/assets/mod-sanitize.js", function (exports, __import) {
@@ -13969,6 +14325,9 @@ const CORE_BRANCHES = Object.freeze([
   // Очистка чужого файла и витрина ссылок. Без них «поставь мод из интернета»
   // означает «поверь на слово»: проверка и подтверждение должны быть в ядре.
   'clean', 'market',
+  // «Добавь мод» одним вызовом: собрать, проверить, подключить. ИИ зовёт это
+  // вместо семи шагов вручную — но песочница и квота те же.
+  'addmod',
 ]);
 
 const STANDARD_MODULES = Object.freeze([
@@ -18374,7 +18733,8 @@ class ModSandboxManager {
         author: String(manifest.author || 'anonymous'),
         requires: Array.isArray(manifest.requires) ? manifest.requires.map(String) : [],
       },
-      recipes: Array.isArray(recipes) ? recipes : [],
+      // Рецепты копируем как есть: сборщик мода не должен мутировать вход.
+    recipes: Array.isArray(recipes) ? recipes.map((r) => ({ ...r })) : [],
       rules: Array.isArray(rules) ? rules : [],
       assets: Array.isArray(assets) ? assets : [],
       scripts: Array.isArray(scripts) ? scripts.map(String) : [],
@@ -22716,6 +23076,7 @@ function frameBudget(totalMs, { fps = 60 } = {}) {
     var { voxelSurfaceReport, packScene, unpackScene, minecraftModelToMesh, meshToVoxelHints } = __import("src/assets/minecraft-bridge.js");
     var { buildStructure, buildSchematic, buildDatapack, functionFile, simpleHouse, blocksToCommands, packFormatFor, PACK_FORMATS, buildZip, inspectZip, checkBlockId } = __import("src/assets/minecraft-datapack.js");
     var { sanitizeFile, sanitizePackage, decodeText, stripHiddenChars } = __import("src/assets/mod-sanitize.js");
+    var { addMod, buildEngineMod, buildMinecraftMod, planFromRequest, modCapabilities, checkModName } = __import("src/assets/mod-pipeline.js");
     var { inspectLink, prepareAsset, createProposalQueue, marketRules, minecraftModelBoxes, parseAnyModel, sniffFormat, sha256Hex, plural } = __import("src/assets/mod-market.js");
     var { scanPackage, scanCode, quarantine } = __import("src/assets/mod-antivirus.js");
     var { textureFromPattern, blockModelFromBoxes, buildResourcePack, buildModBundle, installPlan, soundBytesFromSamples } = __import("src/assets/mod-build.js");
@@ -22758,6 +23119,7 @@ function frameBudget(totalMs, { fps = 60 } = {}) {
     var { TestAutomationSuite } = __import("src/modules/test.js");
 // RatCore — Единый шлюз инструментов RatCore.tools.* (v0.2 Этап 2: ядро + RCW2 + CoreGovernor 75 % + Opt-In модули + AI-Team)
 // Захватывает одноразовую печать claimMintAuthority() (Барьер 1) и обслуживает все операции через единый конвейер §0.
+
 
 
 
@@ -24583,6 +24945,21 @@ const vault = createToolGuardVault();
         rules: ['net_connect', 'fs_access', 'process_access', 'eval_like', 'dynamic_import', 'hidden_unicode', 'long_base64', 'obfuscated', 'path_traversal', 'oversized', 'bad_png', 'permission_lie', 'undeclared_file', 'embedded_page'],
         honesty: 'Фильтр по возможностям, а не гарантия. Непонятное отправляется в карантин без прав, игра продолжается. Очистка — отдельно: clean.*',
       })),
+    },
+
+    // ─────────────── «Добавь мод» одним вызовом ───────────────
+    // ИИ не должен собирать мод из семи шагов, если просят «добавь мод».
+    // Но и обходить проверку он не должен: автопуть идёт через ту же
+    // песочницу и ту же квоту, что и ручной.
+    addmod: {
+      add: wrapTool('addmod.add', (args) => {
+        if (!modManager) modManager = new ModSandboxManager();
+        return addMod(args, { modManager });
+      }),
+      plan: wrapTool('addmod.plan', (args) => planFromRequest(args)),
+      build: wrapTool('addmod.build', (args) => buildEngineMod(args)),
+      minecraft: wrapTool('addmod.minecraft', (args) => buildMinecraftMod(args)),
+      capabilities: wrapTool('addmod.capabilities', () => modCapabilities()),
     },
 
     // ─────────────── Очистка чужого файла ───────────────
@@ -28157,7 +28534,7 @@ class OccupancyBrick64 {
   var api = {
     VERSION: namespace.RATCORE_VERSION || '1.0.0',
     BUNDLE: 'ratcore.bundle.js',
-    MODULE_COUNT: 75,
+    MODULE_COUNT: 76,
     createEngine: namespace.createEngine,
     namespace: namespace,
   };

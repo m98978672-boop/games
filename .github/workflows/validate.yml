@@ -160,6 +160,10 @@ jobs:
           # подтверждение человека → установка. Архив .zip проверяется обратным
           # разбором, компрессор сверяется с системным zlib.
           node ratcore/tests/cleaning-market.mjs
+          # ИИ добавляет мод САМ: один вызов — сборка, проверка песочницей и
+          # подключение. И рядом попытки протащить сеть/диск/eval и сырые
+          # байты в обход ToolGuard: автопуть не должен быть слабее ручного.
+          node ratcore/tests/add-mod.mjs
       - name: Self-test the bug-hunting bot
         run: node tools/bughunt/tests/selftest.mjs
       - name: Check the bug-code table covers 000–999

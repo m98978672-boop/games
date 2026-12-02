@@ -52,6 +52,7 @@ import {
   blocksToCommands, packFormatFor, PACK_FORMATS, buildZip, inspectZip, checkBlockId,
 } from '../assets/minecraft-datapack.js';
 import { sanitizeFile, sanitizePackage, decodeText, stripHiddenChars } from '../assets/mod-sanitize.js';
+import { addMod, buildEngineMod, buildMinecraftMod, planFromRequest, modCapabilities, checkModName } from '../assets/mod-pipeline.js';
 import {
   inspectLink, prepareAsset, createProposalQueue, marketRules, minecraftModelBoxes,
   parseAnyModel, sniffFormat, sha256Hex, plural,
@@ -1852,6 +1853,21 @@ const vault = createToolGuardVault();
         rules: ['net_connect', 'fs_access', 'process_access', 'eval_like', 'dynamic_import', 'hidden_unicode', 'long_base64', 'obfuscated', 'path_traversal', 'oversized', 'bad_png', 'permission_lie', 'undeclared_file', 'embedded_page'],
         honesty: 'Фильтр по возможностям, а не гарантия. Непонятное отправляется в карантин без прав, игра продолжается. Очистка — отдельно: clean.*',
       })),
+    },
+
+    // ─────────────── «Добавь мод» одним вызовом ───────────────
+    // ИИ не должен собирать мод из семи шагов, если просят «добавь мод».
+    // Но и обходить проверку он не должен: автопуть идёт через ту же
+    // песочницу и ту же квоту, что и ручной.
+    addmod: {
+      add: wrapTool('addmod.add', (args) => {
+        if (!modManager) modManager = new ModSandboxManager();
+        return addMod(args, { modManager });
+      }),
+      plan: wrapTool('addmod.plan', (args) => planFromRequest(args)),
+      build: wrapTool('addmod.build', (args) => buildEngineMod(args)),
+      minecraft: wrapTool('addmod.minecraft', (args) => buildMinecraftMod(args)),
+      capabilities: wrapTool('addmod.capabilities', () => modCapabilities()),
     },
 
     // ─────────────── Очистка чужого файла ───────────────
