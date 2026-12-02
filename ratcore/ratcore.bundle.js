@@ -1108,14 +1108,29 @@ function meshDefects(buffers) {
   // T-стыки: вершина стоит на чужом ребре.
   const byWeld = new Map();
   for (let v = 0; v < vc; v++) byWeld.set(wid[v], v);
+  // Index welded vertices on each axis. Search only the interval covered by
+  // the most selective axis of the edge, then keep the original exact test.
+  const sortedAxes = [0,1,2].map(axis => [...byWeld.values()].sort((u,v)=>P[u*3+axis]-P[v*3+axis]));
   for (const [p, q] of edgeList) {
     const a = [P[p * 3], P[p * 3 + 1], P[p * 3 + 2]];
     const b = [P[q * 3], P[q * 3 + 1], P[q * 3 + 2]];
     const abx = b[0] - a[0], aby = b[1] - a[1], abz = b[2] - a[2];
     const len2 = abx * abx + aby * aby + abz * abz;
     if (len2 < 1e-12) continue;
-    for (const [, v] of byWeld) {
-      if (v === p || v === q) continue;
+    const low=a.map((v,k)=>Math.min(v,b[k])-1e-6), high=a.map((v,k)=>Math.max(v,b[k])+1e-6);
+    let ordered, start=0, end=Infinity;
+    for(let axis=0;axis<3;axis++) {
+      const vertices=sortedAxes[axis];
+      let l=0,r=vertices.length;
+      while(l<r) {const m=(l+r)>>>1;if(P[vertices[m]*3+axis]<low[axis])l=m+1;else r=m;}
+      const first=l;
+      r=vertices.length;
+      while(l<r) {const m=(l+r)>>>1;if(P[vertices[m]*3+axis]<=high[axis])l=m+1;else r=m;}
+      if(l-first<end-start){ordered=vertices;start=first;end=l;}
+    }
+    for(let i=start;i<end;i++) {
+      const v=ordered[i], j=v*3;
+      if(v===p||v===q||P[j]<low[0]||P[j]>high[0]||P[j+1]<low[1]||P[j+1]>high[1]||P[j+2]<low[2]||P[j+2]>high[2]) continue;
       const px = P[v * 3] - a[0], py = P[v * 3 + 1] - a[1], pz = P[v * 3 + 2] - a[2];
       const tt = (px * abx + py * aby + pz * abz) / len2;
       if (tt <= 1e-6 || tt >= 1 - 1e-6) continue;
