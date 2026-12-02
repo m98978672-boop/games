@@ -2,20 +2,20 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createEngine } from '../../ratcore/ratcore.js';
-import { COUNT, VARIANTS, sides, assetName, modelRecipe, materialRecipe } from '../assets.js';
+import { COUNT, MODEL_COUNT, VARIANTS, sides, assetName, modelRecipe, materialRecipe } from '../assets.js';
 import { clipBoxJoints } from '../joints.js';
 
-test('1024 модели различаются геометрией; все семейства собираются в RatCore', () => {
+test('1536 моделей различаются геометрией; все семейства собираются в RatCore', () => {
   const unique=new Set();
-  assert.ok(COUNT>1000);
-  for(let id=0;id<COUNT;id++){
+  assert.equal(MODEL_COUNT,1536);
+  for(let id=0;id<MODEL_COUNT;id++){
     const ops=clipBoxJoints(modelRecipe(id));
     unique.add(JSON.stringify(ops.map(({args:{color,...shape},offset})=>[shape,offset])));
     assert.ok(ops.every(op=>op.offset.every(Number.isFinite)));
     const result=createEngine({}).tools.build.fromRecipe({ops,preserveColors:true,stitch:false});
     assert.ok(result.ok,`${assetName(id)}: ${JSON.stringify(result.error)}`);
   }
-  assert.equal(unique.size,COUNT);
+  assert.equal(unique.size,MODEL_COUNT);
 });
 test('каждая текстура имеет четыре варианта и шесть уникальных сторон', () => {
   const unique=new Set();

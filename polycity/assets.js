@@ -1,19 +1,20 @@
 // Stable, zero-padded IDs: family × 8 profiles/palettes × 8 configurations.
-export const modelFamilies = ['Скамья','Фонарь','Навес','Стеллаж','Тумба','Киоск','Велостойка','Подиум','Вазон','Стойка указателя','Мостик','Ограда','Стол','Шкаф','Будка','Водонапорная башня'];
+export const modelFamilies = ['Скамья','Фонарь','Навес','Стеллаж','Тумба','Киоск','Велостойка','Подиум','Вазон','Стойка указателя','Мостик','Ограда','Стол','Шкаф','Будка','Водонапорная башня','Газетный киоск','Паркомат','Гидрант','Боллард','Почтовый ящик','Велокоррал','Павильон уличного кафе','Уличная колонка'];
 export const materialFamilies = ['Кирпич','Паркет','Терраццо','Сланец','Керамика','Бетон','Гранит','Ткань','Медь','Плитка','Гравий','Штукатурка','Кровля','Мозаика','Рифлёная сталь','Пробка'];
 export const sides = ['Перед','Зад','Лево','Право','Верх','Низ'];
 export const VARIANTS = 4;
-export const COUNT = 16 * 8 * 8;
-function decode(id) {
-  if (!Number.isInteger(id) || id < 0 || id >= COUNT) throw new RangeError('ID ресурса вне каталога');
+export const COUNT = materialFamilies.length * 64;
+export const MODEL_COUNT = modelFamilies.length * 64;
+function decode(id, limit=COUNT) {
+  if (!Number.isInteger(id) || id < 0 || id >= limit) throw new RangeError('ID ресурса вне каталога');
   return [id >> 6, (id >> 3) & 7, id & 7];
 }
 export function assetName(id, materials = false) {
-  const [family, profile, grade] = decode(id);
+  const [family, profile, grade] = decode(id,materials?COUNT:MODEL_COUNT);
   return `${(materials ? materialFamilies : modelFamilies)[family]} · ${profile+1}.${grade+1}`;
 }
 export function modelRecipe(id) {
-  const [family,p,g] = decode(id), w=1.15+p*.18, h=1.05+p*.11, d=.82+(7-p)*.09;
+  const [family,p,g] = decode(id,MODEL_COUNT), w=1.15+p*.18, h=1.05+p*.11, d=.82+(7-p)*.09;
   const ops=[], body=['#526e73','#53534c','#65544d','#54634f'][p%4],
     trim=['#b8916c','#ac9e80','#8b9b94','#9f7163'][g%4], detail='#dddbad';
   const add=(shape,args,x,y,z,color)=>ops.push({tool:'build.primitive',args:{shape,...args,color},offset:[x,y,z]});
@@ -39,6 +40,39 @@ export function modelRecipe(id) {
     case 13: b(w,h,d,0,0,0);for(const x of [-w*.24,w*.24])b(w*.46,h*.92,.065,x,.04,d/2+.033,trim);break;
     case 14: b(w,h,d,0,0,0);b(w+.15,.08,d+.15,0,h,0,trim);b(w*.55,h*.45,.06,0,h*.43,d/2+.03,'#47595c');b(.055,h*.45,.025,0,h*.43,d/2+.072,trim);b(w*.62,.08,.14,0,h*.38,d/2+.04,trim);break;
     case 15: legs(h*.68);b(w,.08,d,0,h*.68,0);cylinder(w*.34,h*.48,0,h*.68+.08,0,trim);cylinder(w*.36,.06,0,h*1.16+.08,0,detail);break;
+    case 16:
+      b(w,h,d,0,0,0); b(w+.22,.10,d+.25,0,h,0,trim);
+      b(w*.82,h*.33,.07,0,h*.49,d/2+.025,'#465957');
+      for(const x of [-w*.23,0,w*.23]) b(.043,h*.33,.09,x,h*.49,d/2+.026,trim);
+      b(w*.9,.10,.32,0,h*.40,d/2+.07,trim);break;
+    case 17:
+      cylinder(.18,.09,0,0,0); cylinder(.055,h*.77,0,.09,0);
+      b(w*.22,.33,d*.26,0,h*.77,0,trim); b(w*.15,.125,.028,0,h*.77+.145,d*.13,'#414c49');break;
+    case 18:
+      cylinder(.23,.11,0,0,0); cylinder(.16,h*.58,0,.11,0,'#9c5944');
+      cylinder(.19,.11,0,.11+h*.58,0,'#b97654');
+      for(const x of [-.19,.19]) b(.13,.16,.19,x,.11+h*.32,0,'#b97654');break;
+    case 19:
+      cylinder(d*.19,.10,0,0,0); cylinder(d*.135,h*.77,0,.10,0);
+      cylinder(d*.137,.13,0,.10+h*.60,0,detail);break;
+    case 20:
+      posts(2,h*.42); b(w*.68,h*.47,d*.51,0,h*.42,0,'#526e76');
+      b(w*.56,.095,.035,0,h*.73,d*.258,'#343d3a');break;
+    case 21:
+      for(let k=0;k<3;k++) {
+        const x=(k-1)*w*.32;
+        for(const z of [-d*.31,d*.31]) b(.064,h*.62,.064,x,0,z);
+        b(.064,.068,d*.68,x,h*.62,0,trim);
+      }
+      b(w,.075,.10,0,0,-d*.31);break;
+    case 22:
+      legs(h); b(w+.21,.10,d+.21,0,h,0,'#81765c');
+      for(const x of [-1,1]) b(.10,.14,d+.21,x*w*.46,h-.14,0,trim);
+      b(w*.64,.095,d*.48,0,h*.49,0,trim);break;
+    case 23:
+      cylinder(d*.24,.13,0,0,0); cylinder(d*.12,h*.65,0,.13,0);
+      b(w*.34,.14,d*.32,0,h*.65+.13,d*.04,trim);
+      b(w*.09,.09,d*.26,0,h*.65+.14,d*.28,detail);break;
   }
   // Eight different attachment layouts, visible as front hardware or roof/edge fittings.
   const cols=1+(g&3), rows=1+(g>>2);
