@@ -1,3 +1,4 @@
+import { modelRecipe } from './assets.js';
 import { buildCabin } from './ratcore-assets.js';
 import { createResident, hitResident, stepResident, residentAnimation } from './street-life.js';
 import { VAN_START, DELIVERY, GARAGE, createDelivery } from './delivery.js';
@@ -255,6 +256,16 @@ export function createCity(T, rng) {
       // Actual furniture footprints, not one invisible rectangle over the whole park.
       solid(1.17,.94,.7,'#826346',-5,-5,.27);
       add(near,box(1.25,.09,.77,'#aa845c'),-5,-5,1.21);
+      // A catalogue prop per park, away from the through paths. Ground-level
+      // solid parts supply their own colliders; roof overhangs stay walkable.
+      const family=16+((i*3+j)%8+8)%8;
+      for(const op of modelRecipe(family*64+8+((i+j)%8+8)%8)) {
+        const [px,h,pz]=op.offset, ax=px-4.8, ay=5.1-pz;
+        add(near,op.args,ax,ay,h+.27);
+        if(h>=1.55) continue;
+        const {w,d,radius}=op.args;
+        walls.push(radius ? {x:ax,y:ay,w:radius*2,d:radius*2,radius} : {x:ax,y:ay,w,d});
+      }
       solid(.48,.87,.52,'#576b63',5.7,-5,.27);
       add(near,box(.54,.09,.56,'#414e48'),5.7,-5,1.14);
       for(const side of [-1,1]) solid(.17,2.15,.17,'#576b63',5+side*.8,6,.27);
