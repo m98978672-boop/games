@@ -68,6 +68,7 @@ export function modelRecipe(id) {
     case 22:
       legs(h); b(w+.21,.10,d+.21,0,h,0,'#81765c');
       for(const x of [-1,1]) b(.10,.14,d+.21,x*w*.46,h-.14,0,trim);
+      cylinder(d*.16,.072,0,0,0); cylinder(.055,h*.49-.072,0,.072,0);
       b(w*.64,.095,d*.48,0,h*.49,0,trim);break;
     case 23:
       cylinder(d*.24,.13,0,0,0); cylinder(d*.12,h*.65,0,.13,0);
