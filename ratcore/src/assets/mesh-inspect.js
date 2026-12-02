@@ -129,6 +129,104 @@ function volumeAndArea(positions, indices) {
 }
 
 /**
+ * Профиль поверхности по высоте: сколько «покрытия» и сколько «стенок»
+ * приходится на каждый слой модели.
+ *
+ * Зачем. Все «это не стул» и «это не стол» сводятся к одному: где масса по
+ * высоте. У стула внизу ножки, на 45 см сиденье, выше спинка. У стола почти
+ * весь горизонтальный материал наверху и пусто под ним. По габариту и общему
+ * объёму это не различить: глухая коробка 0.45×0.85×0.45 и настоящий стул
+ * дают одинаковые числа.
+ *
+ * Почему два профиля, а не один. Горизонтальная площадка (сиденье, столешница,
+ * дно) лежит в ОДНОМ слое — это и есть метка высоты. Вертикальная стенка
+ * тянется через много слоёв — она рассказывает, есть ли над сиденьем спинка.
+ * Если смешать их в один профиль, стенка спинки «закрашивает» сиденье и
+ * высота сиденья выходит неверной (проверено: стул давал 0.855 вместо 0.50).
+ *
+ *   flat — площадь горизонтальных граней (вид сверху), по слоям;
+ *   side — площадь вертикальных граней, растянутая на перекрытые слои.
+ *
+ * Оба нормированы на свой максимум: нам нужны не абсолютные числа, а форма.
+ */
+export function heightProfile(positions, indices, { bands = 16 } = {}) {
+  const b = Math.max(2, Math.min(64, bands | 0));
+  const flat = new Float64Array(b);
+  const side = new Float64Array(b);
+  let minY = Infinity, maxY = -Infinity;
+  for (let i = 1; i < positions.length; i += 3) {
+    const y = positions[i];
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+  }
+  const h = maxY - minY;
+  if (!Number.isFinite(h) || h <= 1e-9) {
+    return { flat: new Array(b).fill(0), side: new Array(b).fill(0), minY: 0, maxY: 0, height: 0 };
+  }
+  // Крупные горизонтальные площадки — с ТОЧНОЙ высотой, а не в слоях.
+  // Сиденье толщиной 4 см занимает полслоя, и по слоям его верх уезжает на
+  // 3–5 см (проверено: настоящий стул показывал сиденье на 53 вместо 49).
+  // Площадка — это конкретная грань на конкретной высоте, и её видно точно.
+  const platforms = [];
+  const triCount = Math.floor(indices.length / 3);
+  for (let t = 0; t < triCount; t++) {
+    const a = indices[t * 3] * 3, bb = indices[t * 3 + 1] * 3, c = indices[t * 3 + 2] * 3;
+    const ax = positions[a], ay = positions[a + 1], az = positions[a + 2];
+    const bx = positions[bb], by = positions[bb + 1], bz = positions[bb + 2];
+    const cx = positions[c], cy = positions[c + 1], cz = positions[c + 2];
+    const ux = bx - ax, uy = by - ay, uz = bz - az;
+    const vx = cx - ax, vy = cy - ay, vz = cz - az;
+    const nx = uy * vz - uz * vy;
+    const ny = uz * vx - ux * vz;
+    const nz = ux * vy - uy * vx;
+    const len = Math.hypot(nx, ny, nz);
+    if (len <= 1e-12) continue;
+    const area = len * 0.5;
+    const flatness = Math.abs(ny) / len;          // 1 — строго горизонтальная
+    const yc = (ay + by + cy) / 3;
+    if (flatness > 0.9) platforms.push({ y: Number(yc.toFixed(4)), area: Number(area.toFixed(6)) });
+    const idx = Math.max(0, Math.min(b - 1, Math.floor((yc - minY) / h * b)));
+    flat[idx] += area * flatness;
+    const sideArea = area * (1 - flatness);
+    if (sideArea > 0) {
+      const y0 = Math.min(ay, by, cy);
+      const y1 = Math.max(ay, by, cy);
+      const i0 = Math.max(0, Math.floor((y0 - minY) / h * b));
+      const i1 = Math.min(b - 1, Math.floor((y1 - minY) / h * b));
+      const span = Math.max(1, i1 - i0 + 1);
+      for (let i = i0; i <= i1; i++) side[i] += sideArea / span;
+    }
+  }
+  const norm = (arr) => {
+    let max = 0;
+    for (let i = 0; i < b; i++) if (arr[i] > max) max = arr[i];
+    return max > 0 ? Array.from(arr, (v) => Number((v / max).toFixed(4))) : Array.from(arr, () => 0);
+  };
+  // Собираем площадки, лежащие на одной высоте (у коробки это сотни
+  // треугольников одной грани), и оставляем восемь самых крупных.
+  const byY = new Map();
+  for (const p of platforms) {
+    const k = p.y.toFixed(3);
+    const prev = byY.get(k);
+    if (prev) prev.area += p.area;
+    else byY.set(k, { y: p.y, area: p.area });
+  }
+  const top = [...byY.values()]
+    .sort((u, v) => v.area - u.area)
+    .slice(0, 8)
+    .map((p) => ({ y: Number(p.y.toFixed(4)), area: Number(p.area.toFixed(5)) }))
+    .sort((u, v) => u.y - v.y);
+  return {
+    flat: norm(flat),
+    side: norm(side),
+    platforms: top,
+    minY: Number(minY.toFixed(4)),
+    maxY: Number(maxY.toFixed(4)),
+    height: Number(h.toFixed(4)),
+  };
+}
+
+/**
  * Симметрия: доля вершин, у которых есть зеркальный двойник.
  * Считается по квантованным координатам, допуск задаётся.
  */
@@ -170,6 +268,7 @@ export function probeMesh(positions, indices, { groundY = 0 } = {}) {
   const size = { x: bounds.maxX - bounds.minX, y: bounds.maxY - bounds.minY, z: bounds.maxZ - bounds.minZ };
   const vol = volumeAndArea(positions, indices);
   const islands = meshIslands(positions, indices);
+  const profile = heightProfile(positions, indices);
 
   // Длины рёбер: по ним видно «мыло» (тысячи микроскопических граней) и
   // «прорехи» (огромные грани среди мелких).
@@ -242,6 +341,10 @@ export function probeMesh(positions, indices, { groundY = 0 } = {}) {
         }).length / edgeSet.size).toFixed(4))
         : 0,
     },
+    // Профили по высоте — по ним видно, где сиденье, где столешница и есть ли
+    // спинка. Без них проверка пропорций слепа (см. assets/proportions.js).
+    profile: { flat: profile.flat, side: profile.side, platforms: profile.platforms },
+    profileHeight: profile.height,
     placement: {
       onGround,
       belowGround,

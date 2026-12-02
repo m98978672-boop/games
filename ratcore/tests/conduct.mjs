@@ -116,13 +116,15 @@ console.log('\n3. Последствия: новую форму делать н�
 console.log('\n4. Старание засчитывается: долги закрываются делом');
 {
   const T = mk();
-  const id = T.work.start({ goal: 'сделай столешницу' }).data.id;
+  const id = T.work.start({ goal: 'сделай деталь' }).data.id;
   T.build.primitive({ kind: 'box', w: 0.5, h: 0.5, d: 0.5 }, { workId: id });
   T.work.finish({ id, claimedDone: true });
   const before = T.conduct.status({ id });
   check('до работы был карантин', before.data.level === 'quarantine', before.data.level);
 
-  const mesh = boxMesh(T);
+  // Своя модель: голый куб объёмом 1×1×1 движок справедливо считает монолитом
+  // («это не стол и не стул»), а здесь проверяется закрытие долгов делом.
+  const mesh = T.build.primitive({ kind: 'box', w: 1, h: 0.5, d: 1 }).data;
   T.build.bevel({ mesh, width: 0.01 }, { workId: id });
   T.build.inspect({ mesh }, { workId: id });
   T.build.probe({ mesh }, { workId: id });
@@ -355,7 +357,9 @@ console.log('\n12. Карантин одной работы держит и ос
 console.log('\n13. Честная работа не получает ложных долгов');
 {
   const T = mk();
-  const id = T.work.start({ goal: 'сделай кресло' }).data.id;
+  // Не «кресло»: кресло требует подлокотников и спинки, а здесь проверяется
+  // совсем другое — что честная работа не получает ложных долгов.
+  const id = T.work.start({ goal: 'сделай деталь' }).data.id;
   const m = T.build.primitive({ kind: 'box', w: 1, h: 0.5, d: 1 }, { workId: id }).data;
   T.build.inspect({ mesh: m }, { workId: id });
   T.build.probe({ mesh: m }, { workId: id });

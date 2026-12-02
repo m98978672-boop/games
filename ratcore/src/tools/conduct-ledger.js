@@ -72,6 +72,12 @@ export const VIOLATIONS = Object.freeze({
     means: 'Инструмент вернул ошибку, а повторного успешного вызова не было.',
     fix: 'Прочитай code и autoFixHint, исправь аргумент, вызови тот же инструмент снова. Успешный повтор снимает нарушение.',
   },
+  unlike_subject: {
+    weight: 40,
+    title: 'Не тот предмет',
+    means: 'Работа закрыта, но пропорции не те: стул без спинки, табурет вместо стула, стол-тумба, кружка-тарелка.',
+    fix: 'build.subjectCheck({ mesh, subject }) покажет, что именно не так. Правь крупную форму и детали по списку fixes, потом проверь снова.',
+  },
   invented_shape: {
     weight: 15,
     title: 'Форма выдумана',
@@ -106,7 +112,7 @@ export const LEVELS = Object.freeze([
 
 /** Нарушения, которые сеть не может закрыть сама — только делом или решением пользователя. */
 export const MANUAL_BLOCKED_KINDS = Object.freeze(new Set([
-  'empty_claim', 'repeated_claim', 'one_shot', 'mesh_with_holes', 'no_verification', 'invented_shape', 'missing_photo',
+  'empty_claim', 'repeated_claim', 'one_shot', 'mesh_with_holes', 'no_verification', 'invented_shape', 'missing_photo', 'unlike_subject',
 ]));
 
 /** Чистые инструменты, которые карантин никогда не блокирует. */
@@ -117,7 +123,7 @@ const ALWAYS_ALLOWED = new Set([
   'build.paint', 'build.photo', 'build.imageInspect', 'build.imageViews', 'build.imageGrid',
   'work.start', 'work.step', 'work.help', 'work.rules', 'work.finish', 'work.audit', 'tools.research.find',
   'conduct.status', 'conduct.debts', 'conduct.promise', 'conduct.appeal', 'conduct.waive', 'conduct.can', 'conduct.resolve',
-  'build.fillHoles',
+  'build.fillHoles', 'build.subjectCheck', 'build.proportions',
 ]);
 
 /* Ошибка «чистого» инструмента — не повод для долга: это либо кривой хэндл,

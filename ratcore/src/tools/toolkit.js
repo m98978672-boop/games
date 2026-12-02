@@ -42,6 +42,7 @@ import { cleanHull, marchingCubes, silhouetteOf, visualHullField } from '../asse
 import { cropSilhouette, findViewSheet, gridTiles, inspectImage, readImage } from '../assets/image-tools.js';
 import { describeShape, paintTexture, planarUnwrap } from '../assets/mesh-surface.js';
 import { lintRecipe, repairRecipe } from '../assets/recipe-lint.js';
+import { guessSubject, subjectGuide, checkSubject, SUBJECTS } from '../assets/proportions.js';
 import { WorkLedger, answerHelp, auditSession, guessTaskType, shouldResearch } from './work-ledger.js';
 import { ConductBook, LEVELS, VIOLATIONS, levelFor, MANUAL_BLOCKED_KINDS } from './conduct-ledger.js';
 import { Software3DRenderer } from '../render/software-3d.js';
@@ -239,6 +240,10 @@ export function createRatCoreEngine(config = {}) {
             note: '',
             result: selfCheck ? { data, defects: selfCheck } : { data },
           });
+          // Запоминаем модель, которую оставила работа: при финале проверяем
+          // пропорции именно её, а не того, что было в середине.
+          const built = data && (data.__kind === 'RatCoreMeshHandle' ? data : (data.mesh && data.mesh.__kind === 'RatCoreMeshHandle' ? data.mesh : null));
+          if (built) workLedger.rememberMesh(ctx.workId, built);
         }
         const costMs = Math.max(0, nowMs() - start);
         recordPerf(toolName, costMs);
@@ -311,6 +316,53 @@ export function createRatCoreEngine(config = {}) {
         };
       }
     };
+  }
+
+  /* Похожа ли сделанная модель на задуманный предмет.
+
+     Зачем. Всё, что ниже, — числа: габарит, объём, площадки, профиль. Ни
+     один из них не отвечает на вопрос «это стул или табурет», хотя человек
+     отвечает мгновенно. Ответ даёт сверка с ориентирами предмета
+     (assets/proportions.js): ищем сиденье, меряем, сколько поднимается над
+     ним, смотрим, пусто ли под столешницей.
+
+     Смотрим ПОСЛЕДНЮЮ модель работы: если сеть собирала стул и в конце
+     пересобрала крупную форму, проверять надо то, что осталось. */
+  function checkWorkSubject(session) {
+    if (!session) return null;
+    const subject = session.subject || guessSubject(session.goal || '');
+    if (!subject) return null;
+    // Последний успешный шаг, который дал меш.
+    const steps = Array.isArray(session.steps) ? session.steps : [];
+    let lastMesh = null;
+    for (const st of steps) {
+      if (!st.ok || !st.measure) continue;
+      if (st.measure.meshId) lastMesh = st.measure.meshId;
+    }
+    // Запасной путь: measureOf может не увидеть хэндл, если инструмент вернул
+    // его не в поле data.mesh. Тогда смотрим на модель, которую движок
+    // запомнил последней успешной сборкой (session.lastMesh обновляет wrapTool).
+    const handle = lastMesh || session.lastMesh || null;
+    if (!handle) {
+      return {
+        subject,
+        title: (subjectGuide(subject) || {}).title || subject,
+        mismatch: true,
+        verdict: 'нечего проверять: ни одной сборки, которая оставила модель',
+        checks: [],
+        missingParts: [],
+        fixes: ['собери модель: build.primitive / build.combine, потом build.probe и build.inspect'],
+        measured: null,
+      };
+    }
+    let probe;
+    try {
+      const entry = vault.readSealedMeshById(handle, 'work.finish');
+      probe = probeMesh(entry.buffers.positions, entry.buffers.indices);
+    } catch {
+      return null;
+    }
+    return checkSubject(subject, probe);
   }
 
   /* Что сейчас разрешено и что нет — коротким списком для RC-313.
@@ -1137,6 +1189,59 @@ export function createRatCoreEngine(config = {}) {
       // числами, snapshot — картинкой. Без них генератор печатает координаты
       // и не знает, что получилось.
 
+      // Сверить модель с предметом — ЧИСЛАМИ. Это то, чего не умела ни одна
+      // нейросеть: «на картинке не стул» превращается в список правок.
+      subjectCheck: wrapTool('build.subjectCheck', (args, ctx) => {
+        const subject = args.subject ? String(args.subject) : guessSubject(args.goal ?? args.description ?? '');
+        if (!subject) {
+          throw new RatCoreError('RC-309', 'build.subjectCheck: не понял, что это за предмет',
+            `Скажи прямо: subject: "${SUBJECTS[0].id}" — или передай goal: "сделай стул". Известны: ${SUBJECTS.map((x) => x.id).join(', ')}.`);
+        }
+        const guide = subjectGuide(subject);
+        if (!guide) {
+          throw new RatCoreError('RC-202', `build.subjectCheck: предмет «${subject}» неизвестен`,
+            `Известны: ${SUBJECTS.map((x) => `${x.id} (${x.title})`).join(', ')}. Пропорций для остального в движке нет — не выдумывай их.`);
+        }
+        const entry = vault.readSealedMesh(args.mesh, 'build.subjectCheck');
+        const probe = probeMesh(entry.buffers.positions, entry.buffers.indices);
+        const result = checkSubject(subject, probe);
+        // Найденное несовпадение — долг протокола, а не просто текст: иначе
+        // его пролистают и закроют работу «как есть».
+        if (ctx.workId && result.mismatch) {
+          conductBook.record({
+            workId: ctx.workId,
+            kind: 'unlike_subject',
+            message: `${guide.title}: ${result.verdict}`,
+            evidence: { subject, checks: result.checks },
+          });
+        }
+        return {
+          ...result,
+          guide: {
+            asPersonSeesIt: guide.asPersonSeesIt,
+            mustHave: guide.mustHave,
+            size: guide.size,
+          },
+        };
+      }),
+
+      // Ориентиры предмета без модели: «как это выглядит и каким должно быть».
+      proportions: wrapTool('build.proportions', (args) => {
+        const subject = args.subject ? String(args.subject) : guessSubject(args.goal ?? args.description ?? '');
+        const guide = subject ? subjectGuide(subject) : null;
+        if (!guide) {
+          return {
+            subject: null,
+            known: SUBJECTS.map((x) => ({ id: x.id, title: x.title, size: x.size })),
+            hint: 'Назови предмет: build.proportions({ subject: "chair" }) или передай goal текстом задачи.',
+          };
+        }
+        return {
+          ...guide,
+          hint: `Это ориентир, а не догма: стилизованные и детские предметы могут выходить за коридор. Но грубая ошибка (${guide.title} без ${guide.mustHave[0]}) — не стилизация.`,
+        };
+      }),
+
       probe: wrapTool('build.probe', (args, ctx) => {
         let positions = null;
         let indices = null;
@@ -1621,12 +1726,41 @@ export function createRatCoreEngine(config = {}) {
     // проверка. Ниже четыре инструмента: начать, отметить шаг, найти справку,
     // закрыть с проверкой.
     work: {
-      start: wrapTool('work.start', (args) => workLedger.start({
-        goal: args.goal ?? args.task ?? '',
-        taskType: args.taskType || null,
-        agentId: args.agentId,
-        photoRefs: args.photoRefs ?? (Array.isArray(args.images) ? args.images.length : 0),
-      })),
+      start: wrapTool('work.start', (args) => {
+        const goal = args.goal ?? args.task ?? '';
+        const session = workLedger.start({
+          goal,
+          taskType: args.taskType || null,
+          agentId: args.agentId,
+          photoRefs: args.photoRefs ?? (Array.isArray(args.images) ? args.images.length : 0),
+        });
+        // Главное, чего не хватало сети: ЗНАНИЕ, как предмет выглядит.
+        // Не «собери что-нибудь», а «у стула есть сиденье, спинка и четыре
+        // ноги; сиденье на 45 см; спинка поднимается ещё на 30–45». Без этого
+        // модель делает коробку и считает задачу выполненной.
+        const subject = guessSubject(goal);
+        const guide = subject ? subjectGuide(subject) : null;
+        if (guide) {
+          session.subject = subject;
+          return {
+            ...session,
+            subject: guide,
+            // Ориентир для первой сборки: не догма, а точка отсчёта.
+            startWith: {
+              size: guide.size,
+              hint: `Габарит «${guide.title}» примерно ${guide.size.w}×${guide.size.h}×${guide.size.d} м. Начни с крупной формы такого размера, потом детали.`,
+            },
+            whatMatters: guide.checks.map((c) => `${c.what}: ${c.range[0]}–${c.range[1]}`),
+            note: `Как ${guide.title} видит человек: ${guide.asPersonSeesIt}`,
+          };
+        }
+        return {
+          ...session,
+          subject: null,
+          note: 'Предмет не опознан: ориентиров по пропорциям нет. Если не знаешь, как он выглядит — build.imageInspect по фото или tools.research.find, а не догадка.',
+          knownSubjects: SUBJECTS.map((x) => x.title),
+        };
+      }),
 
       // Отметка шага. Можно звать вручную, можно не звать: если в args есть
       // workId, движок сам запишет шаг после вызова инструмента (см. ниже).
@@ -1707,10 +1841,24 @@ export function createRatCoreEngine(config = {}) {
         // Так «проблемы» перестают быть текстом, который можно пролистать.
         if (session) fileViolationsFromAudit(session, args.claimedDone !== false);
 
+        // Проверка «похоже ли это на задуманный предмет» — по числам модели,
+        // а не по уверенности сети. Стул без спинки, стол-тумба, кружка-тарелка
+        // ловятся здесь. Считаем ДО отчёта: иначе работа «доведена», а форма
+        // не та, и сеть видит только «принято».
+        const subjectCheck = checkWorkSubject(session);
+        if (subjectCheck && subjectCheck.mismatch && session) {
+          session.subjectMismatch = {
+            subject: subjectCheck.subject,
+            title: subjectCheck.title,
+            verdict: subjectCheck.verdict,
+            fixes: subjectCheck.fixes,
+          };
+        }
         const report = workLedger.finish({
           id: workId,
           claimedDone: args.claimedDone !== false,
           note: args.note || '',
+          subjectMismatch: session ? session.subjectMismatch : null,
         });
         if (!report) {
           throw new RatCoreError('RC-309', 'work.finish: неизвестная работа',
@@ -1738,6 +1886,7 @@ export function createRatCoreEngine(config = {}) {
         if (claim && !claim.accepted) {
           return {
             ...report,
+            ...(subjectCheck ? { subject: subjectCheck } : {}),
             conduct: conductBook.status({ workId }),
             unchanged: Boolean(claim.unchanged),
             accepted: false,
@@ -1753,13 +1902,34 @@ export function createRatCoreEngine(config = {}) {
         if (!report.done && report.claimedDone) {
           return {
             ...report,
+            ...(subjectCheck ? { subject: subjectCheck } : {}),
             conduct,
             accepted: false,
             answer: 'НЕ ПРИНЯТО. Закрой пункты из problems[] или скажи честно: work.finish({ claimedDone: false }).',
           };
         }
+        // Не похоже на предмет — это не «принято». Работа может быть
+        // технически чистой и всё равно не тем, что просили.
+        if (subjectCheck && subjectCheck.mismatch && report.done) {
+          const debt = conductBook.record({
+            workId,
+            kind: 'invented_shape',
+            message: `не похоже на ${subjectCheck.title}: ${subjectCheck.verdict}`,
+            evidence: { subject: subjectCheck.subject, checks: subjectCheck.checks },
+          });
+          return {
+            ...report,
+            subject: subjectCheck,
+            conduct: conductBook.status({ workId }),
+            accepted: false,
+            violation: debt ? { kind: debt.kind, weight: debt.weight, title: debt.title } : null,
+            answer: `НЕ ПРИНЯТО: работа закрыта, но на ${subjectCheck.title} не похожа. ${subjectCheck.fixes[0] || subjectCheck.verdict}`,
+            firstStep: subjectCheck.fixes[0] || 'сверь пропорции и пересобери крупную форму',
+          };
+        }
         return {
           ...report,
+          ...(subjectCheck ? { subject: subjectCheck } : {}),
           conduct,
           accepted: true,
           answer: report.done

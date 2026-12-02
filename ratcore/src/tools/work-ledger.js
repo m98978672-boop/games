@@ -127,9 +127,13 @@ export class WorkLedger {
   }
 
   /** Финал: что сделано, что осталось, можно ли называть это готовым. */
-  finish({ id, claimedDone = true, note = '' } = {}) {
+  finish({ id, claimedDone = true, note = '', subjectMismatch = null } = {}) {
     const session = this.sessions.get(id);
     if (!session) return null;
+    // Несовпадение с предметом — такая же причина не принимать финал, как
+    // дыры или отсутствие проверки. Раньше оно проверялось уже ПОСЛЕ отчёта,
+    // и сеть получала «работа доведена», хотя на стуле не было спинки.
+    if (subjectMismatch) session.subjectMismatch = subjectMismatch;
     const report = auditSession(session);
     session.outcome = { claimedDone: Boolean(claimedDone), note: String(note), report };
     return report;
@@ -149,6 +153,20 @@ export class WorkLedger {
   get(id) {
     return this.sessions.get(id) || null;
   }
+
+  /* Запомнить модель, которую оставила работа. Нужен снаружи: хэндл знает
+     только движок (в журнале хранится лишь triCount, чтобы он не разбухал).
+     При финале по этому хэндлу проверяются пропорции предмета. */
+  rememberMesh(id, handle) {
+    const session = this.sessions.get(id);
+    if (!session || !handle) return false;
+    // Храним ID, а не сам хэндл. Хэндл — замороженный объект, и как ключ в
+    // Map он живёт только пока жива ссылка; журнал же должен пережить шаг.
+    // Имя поля оставлено для совместимости с чтением в checkWorkSubject.
+    session.lastMeshId = handle.id || null;
+    session.lastMesh = handle.id || null;
+    return true;
+  }
 }
 
 /** Тип задачи по формулировке — грубо, но полезно для бюджета шагов. */
@@ -166,10 +184,12 @@ function suggestPlan(taskType) {
   const common = [
     '1. Понять задачу: если нужно «как на фото» — прочитай картинки (build.imageInspect) и назови ракурсы.',
     '2. Если не знаешь, как выглядит предмет — найди справку (tools.research.find), не выдумывай форму.',
-    '3. Собери черновик инструментами build.*, начни с крупной формы.',
-    '4. Посмотри на результат: build.snapshot + build.probe (числа) + build.inspect (дефекты).',
-    '5. Поправь то, что не так: build.bevel / boolean / deform / simplify — точечно, не переписывай всё.',
-    '6. Закрой задачу через work.finish: он честно скажет, что осталось.',
+    '3. Узнай, как предмет выглядит в числах: build.proportions({ goal }) — габарит и обязательные детали. Это ориентир, а не догма, но грубая ошибка (стул без спинки) — не стилизация.',
+    '4. Собери черновик инструментами build.*, начни с крупной формы нужного габарита.',
+    '5. Посмотри на результат: build.snapshot + build.probe (числа) + build.inspect (дефекты).',
+    '6. Сверь с предметом: build.subjectCheck({ mesh }) — скажет, похоже ли это на стул/стол/кружку и что именно править.',
+    '7. Поправь то, что не так: build.bevel / boolean / deform / simplify — точечно, не переписывай всё.',
+    '8. Закрой задачу через work.finish: он честно скажет, что осталось.',
   ];
   if (taskType === 'photo') {
     common.splice(3, 0, '3.5. Фото → модель: build.photo ({ images, view }), впадины дорисовывай отдельными деталями.');
@@ -187,6 +207,9 @@ function measureOf(result) {
   }
   const mesh = data && (data.__kind === 'RatCoreMeshHandle' ? data : data.mesh);
   if (mesh && typeof mesh === 'object' && mesh.triCount) out.triCount = mesh.triCount;
+  // Хэндл последней модели: нужен, чтобы при финале проверить пропорции
+  // именно того, что осталось, а не того, что было в середине работы.
+  if (mesh && typeof mesh === 'object' && mesh.id) out.meshId = mesh.id;
   if (data && data.report && typeof data.report === 'object') {
     if (data.report.after) out.triCount = data.report.after;
     if (data.report.volume != null) out.volume = data.report.volume;
@@ -275,6 +298,12 @@ export function auditSession(session) {
     good.push('правок не потребовалось');
   }
 
+  // Похоже ли на задуманный предмет. Это не «качество поверхности», а самое
+  // главное: стул без спинки — недоделанный стул, даже если оболочка закрыта.
+  if (session.subjectMismatch) {
+    problems.push(`не похоже на ${session.subjectMismatch.title}: ${session.subjectMismatch.fixes[0] || session.subjectMismatch.verdict}`);
+  }
+
   const claimedDone = session.outcome ? session.outcome.claimedDone : true;
   const honest = problems.length === 0;
   return {
@@ -319,6 +348,10 @@ function nextActions(problems, session) {
 
 /** Короткая справка: как собрать то-то и то-то. Без интернета. */
 const HELP_TOPICS = [
+  {
+    keys: ['пропорц', 'пропорции', 'как выглядит', 'каким должен', 'norm', 'scale'],
+    text: 'Ориентиры предмета: build.proportions({ goal: "сделай стул" }) или subject: "chair". Движок знает стул, кресло, стол, кружку, меч, дом, машину, бутылку и лампу: габарит, обязательные детали и коридоры по высоте. Проверка готовой модели — build.subjectCheck({ mesh }). Числа — не догма: стилизация допустима, грубая ошибка (нет спинки у стула) — нет.',
+  },
   {
     keys: ['кресл', 'chair'],
     text: 'Кресло: сиденье — build.primitive box с фаской (bevel 0.03), спинка — второй box, повёрнутый через build.deform или поставленный под углом в build.array/offset, ножки — четыре цилиндра build.primitive cylinder r=0.03. Собери через build.combine, потом build.bevel по краям и build.snapshot для проверки. Глубина сиденья 0.45–0.5, высота сиденья 0.45, спинка до 0.85.',
