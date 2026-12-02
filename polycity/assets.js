@@ -107,6 +107,50 @@ export function modelRecipe(id) {
     case 22: for(const z of [-d*.42,d*.42]) b(w+.21,q,.087,0,h-.06,z,trim);break;
     case 23: front(.11,q,.08,0,h*.65+.16,d*.39,steel);break;
   }
+  // Select the visible structural parts for each family. Panel contacts,
+  // inlays and tiny fasteners keep their original square mating faces.
+  const primary = [
+    o=>o.offset[1]===.43 || o.offset[1]>=.64, // seat/back slats
+    o=>o.offset[1]>=h+.03,                    // lamp head
+    o=>o.offset[1]===h,                        // shelter canopy
+    o=>o.args.w===w && o.args.d===d,          // shelves
+    o=>o.args.h===h || o.offset[1]===h,         // service cabinet
+    o=>o.args.w>=w*.9,                        // kiosk counter and canopy
+    o=>o.args.w>=w*.9,                        // bike rack rails
+    o=>o.args.w>=w*.58,                       // plinth steps
+    ()=>false,                               // lathed planter
+    o=>o.args.w>=w*.82,                       // sign board
+    o=>o.args.w===w,                          // bridge deck and handrails
+    o=>o.args.w>=w*.87,                       // fence rails
+    o=>o.offset[1]===h*.57,                   // table edge
+    o=>o.args.w===w,                          // cupboard carcass
+    o=>o.offset[1]===h,                       // booth roof
+    o=>o.args.w===w,                          // tank service platform
+    o=>o.offset[1]===h || o.args.d===.32,     // newsstand roof and ledge
+    o=>o.args.h===.33,                        // parking terminal head
+    ()=>false,                               // lathed hydrant
+    ()=>false,                               // lathed bollard
+    o=>o.args.h===h*.47,                      // mailbox envelope
+    o=>o.args.h===.068,                       // corral upper rails
+    o=>o.offset[1]===h || o.args.h===.095,     // café canopy and table edge
+    o=>o.args.h===.14,                        // fountain spout housing
+  ][family];
+  for (const op of ops) {
+    const a=op.args;
+    if (a.shape==='box' && primary(op)) {
+      a.shape='bevelBox';
+      a.bevel=Math.min(a.w,a.d)*(.075+p*.007);
+    }
+  }
+  // The taper of these turned parts is modeled rather than painted on.
+  for (const op of ops) {
+    const a=op.args;
+    if (a.shape!=='cylinder' || ![1,9,15,17,23].includes(family) || a.h<.105) continue;
+    const r=a.radius,t=a.h,e=Math.min(t*.19,r*.23);
+    op.tool='build.lathe';
+    op.args={profile:[[r*.85,0],[r*.95,e*.35],[r,e],[r,t-e],[r*.95,t-e*.35],[r*.85,t]],
+      segments:20+2*p,color:a.color};
+  }
   return ops;
 }
 export function materialRecipe(id, variant, side, size=64) {

@@ -10,6 +10,7 @@ test('1536 моделей различаются геометрией; все с
   assert.equal(MODEL_COUNT,1536);
   for(let id=0;id<MODEL_COUNT;id++){
     const ops=clipBoxJoints(modelRecipe(id));
+    assert.ok(ops.some(op=>op.tool==='build.lathe'||op.args.shape==='bevelBox'),assetName(id));
     unique.add(JSON.stringify(ops.map(({args:{color,...shape},offset})=>[shape,offset])));
     assert.ok(ops.every(op=>op.offset.every(Number.isFinite)));
     const result=createEngine({}).tools.build.fromRecipe({ops,preserveColors:true,stitch:false});
