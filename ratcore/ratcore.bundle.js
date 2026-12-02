@@ -1,7 +1,7 @@
 /*!
  * RatCore v1.0.0 — браузерный бандл (ratcore.bundle.js)
  * ------------------------------------------------------------
- * АВТОМАТИЧЕСКИ СОБРАН из 68 ES-модулей папки ratcore/
+ * АВТОМАТИЧЕСКИ СОБРАН из 70 ES-модулей папки ratcore/
  * инструментом ratcore/tools/build-browser-bundle.mjs.
  * Руками не редактировать: правьте исходники в ratcore/src/* и
  * пересоберите: node ratcore/tools/build-browser-bundle.mjs
@@ -7412,6 +7412,249 @@ function compileVertexWhere(text) {
     exports["compileVertexWhere"] = compileVertexWhere;
   });
 
+  __define("src/assets/minecraft-bridge.js", function (exports, __import) {
+    var { RatCoreError } = __import("src/core/seal.js");
+/* Мост к воксельному миру: то, что реально нужно «движку внутри Minecraft».
+
+   Честно о границе. Настоящий мод для Minecraft — это Java-код, который
+   выполняется в JVM самой игры. Это не «второй движок, который перестраивает
+   Minecraft»: переписать чужую игру своим движком нельзя, и обещать это было
+   бы враньём. Что можно и что здесь сделано — три вещи, которые приносят
+   пользу и не врут:
+
+     1. ВОКСЕЛЬНЫЙ МЕШ. Мир Minecraft — это блоки. `build.voxels` уже собирает
+        такие миры. Здесь — шаг от вокселей к тому, что игра может показать:
+        грани только там, где есть сосед-воздух, склейка одинаковых граней
+        (жадное слияние), отсечение невидимых блоков внутри массива.
+     2. СНАПШОТ МИРА. Движок может отдать сцему компактным пакетом (палитра +
+        индексы, а не объекты), чтобы хост — мод, сервер, плагин — собрал её
+        у себя. Пакет маленький и воспроизводимый.
+     3. ПОРЯДОК И СТАБИЛЬНОСТЬ. Детерминированный порядок обхода: одинаковый
+        вход даёт побайтно одинаковый выход. Без этого «ультра-оптимизация»
+        превращается в мерцающие дыры.
+
+   Модуль чистый: ни движка, ни состояния. */
+
+
+
+const FACES = [
+  // dir: [dx, dy, dz], corner order: counter-clockwise, outward normal
+  { name: '+x', dir: [1, 0, 0], corners: [[1, 0, 0], [1, 1, 0], [1, 1, 1], [1, 0, 1]] },
+  { name: '-x', dir: [-1, 0, 0], corners: [[0, 0, 1], [0, 1, 1], [0, 1, 0], [0, 0, 0]] },
+  { name: '+y', dir: [0, 1, 0], corners: [[0, 1, 0], [0, 1, 1], [1, 1, 1], [1, 1, 0]] },
+  { name: '-y', dir: [0, -1, 0], corners: [[0, 0, 1], [0, 0, 0], [1, 0, 0], [1, 0, 1]] },
+  { name: '+z', dir: [0, 0, 1], corners: [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]] },
+  { name: '-z', dir: [0, 0, -1], corners: [[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 0, 0]] },
+];
+
+const key3 = (x, y, z) => `${x},${y},${z}`;
+
+/**
+ * Отпечаток видимых граней: какие грани каждого блока смотрят в воздух.
+ * Блок с шестью соседями внутри массива не виден вовсе — его выбрасываем.
+ */
+function visibleFaces(cells) {
+  const map = new Map();
+  for (const c of cells) map.set(key3(c.x, c.y, c.z), c);
+  const out = [];
+  for (const c of cells) {
+    const faces = [];
+    for (const f of FACES) {
+      const [dx, dy, dz] = f.dir;
+      if (!map.has(key3(c.x + dx, c.y + dy, c.z + dz))) faces.push(f.name);
+    }
+    if (faces.length) out.push({ ...c, faces });
+  }
+  return { visible: out, hidden: cells.length - out.length };
+}
+
+/**
+ * Жадное слияние граней в прямоугольники. Это то, что делает воксельный
+ * рендер быстрым: стена 32×32 — это один прямоугольник, а не 1024 квадрата.
+ * Слияние идёт в плоскости по осям u/v, только для граней с одинаковым
+ * материалом и одинаковым направлением.
+ */
+function greedyRectangles(visible) {
+  const byFace = new Map();
+  for (const c of visible) {
+    for (const face of c.faces) {
+      const axis = face[1] === 'x' ? 'x' : face[1] === 'y' ? 'y' : 'z';
+      const sign = face[0] === '+' ? 1 : -1;
+      // Плоскость грани: по оси, перпендикулярной грани, координата = c[axis] (+1 для +)
+      const level = axis === 'x' ? (sign > 0 ? c.x + 1 : c.x)
+        : axis === 'y' ? (sign > 0 ? c.y + 1 : c.y)
+          : (sign > 0 ? c.z + 1 : c.z);
+      const k = `${axis}${sign}:${level}:${c.mat ?? 0}`;
+      let list = byFace.get(k);
+      if (!list) { list = []; byFace.set(k, list); }
+      list.push(c);
+    }
+  }
+  const rects = [];
+  for (const [k, list] of byFace) {
+    const [head] = k.split(':');
+    const axis = head[0];
+    const sign = Number(head.slice(1));
+    const level = Number(k.split(':')[1]);
+    const mat = Number(k.split(':')[2]);
+    // Разворачиваем плоскость в 2D: u/v — две другие оси.
+    const uAxis = axis === 'x' ? 'y' : 'x';
+    const vAxis = axis === 'z' ? 'y' : 'z';
+    const cells = new Map();
+    let minU = Infinity, minV = Infinity, maxU = -Infinity, maxV = -Infinity;
+    for (const c of list) {
+      const u = c[uAxis], v = c[vAxis];
+      cells.set(`${u},${v}`, true);
+      if (u < minU) minU = u; if (u > maxU) maxU = u;
+      if (v < minV) minV = v; if (v > maxV) maxV = v;
+    }
+    const used = new Set();
+    for (let v = minV; v <= maxV; v++) {
+      for (let u = minU; u <= maxU; u++) {
+        const key = `${u},${v}`;
+        if (!cells.has(key) || used.has(key)) continue;
+        // Расширяем по u, потом по v — так прямоугольники выходят крупными.
+        let w = 1;
+        while (cells.has(`${u + w},${v}`) && !used.has(`${u + w},${v}`)) w++;
+        let h = 1;
+        let grow = true;
+        while (grow) {
+          for (let i = 0; i < w; i++) {
+            if (!cells.has(`${u + i},${v + h}`) || used.has(`${u + i},${v + h}`)) { grow = false; break; }
+          }
+          if (grow) h++;
+        }
+        for (let dv = 0; dv < h; dv++) for (let du = 0; du < w; du++) used.add(`${u + du},${v + dv}`);
+        rects.push({ axis, sign, level, mat, u, v, w, h });
+      }
+    }
+  }
+  return rects;
+}
+
+/**
+ * Главный вход: воксели → видимые грани → слитые прямоугольники.
+ * Возвращает статистику, по которой видно выигрыш: сколько граней было бы
+ * без слияния и сколько стало.
+ */
+function voxelSurfaceReport(cells, { voxelSize = 1 } = {}) {
+  if (!Array.isArray(cells) || !cells.length) {
+    throw new RatCoreError('RC-201', 'Пустой воксельный массив',
+      'Передай cells: [{ x, y, z, mat }]. Без блоков мерить нечего.');
+  }
+  // Детерминированный порядок: одинаковый вход — побайтно одинаковый выход.
+  const sorted = cells
+    .map((c) => ({ x: Math.round(c.x), y: Math.round(c.y), z: Math.round(c.z), mat: c.mat ?? 0 }))
+    .sort((a, b) => (a.y - b.y) || (a.z - b.z) || (a.x - b.x) || (a.mat - b.mat));
+
+  const { visible, hidden } = visibleFaces(sorted);
+  // Сколько было бы граней без отсечения внутренних и без слияния.
+  const naiveFaces = cells.length * 6;
+  const culledFaces = visible.reduce((s, c) => s + c.faces.length, 0);
+  const rects = greedyRectangles(visible);
+  const mergedQuads = rects.length;
+
+  // Теоретический минимум граней для закрытого объёма: 2·(площадь проекций).
+  const xs = new Set(), ys = new Set(), zs = new Set();
+  for (const c of sorted) { xs.add(c.x); ys.add(c.y); zs.add(c.z); }
+  const bbox = { x: xs.size, y: ys.size, z: zs.size };
+
+  const savedByCull = naiveFaces ? (naiveFaces - culledFaces) / naiveFaces : 0;
+  const savedByMerge = culledFaces ? (culledFaces - mergedQuads) / culledFaces : 0;
+
+  return {
+    blocks: sorted.length,
+    hiddenBlocks: hidden,
+    visibleBlocks: visible.length,
+    faces: {
+      naive: naiveFaces,
+      afterCull: culledFaces,
+      afterMerge: mergedQuads,
+      // Итоговая экономия — то, что видит GPU. Считаем в «во сколько раз
+      // меньше»: процент 99.95 округляется до 100 и звучит как «ничего не
+      // осталось», хотя грани есть.
+      totalSaved: naiveFaces ? Number((1 - mergedQuads / naiveFaces).toFixed(6)) : 0,
+      timesFewer: mergedQuads ? Number((naiveFaces / mergedQuads).toFixed(1)) : null,
+      byCulling: Number(savedByCull.toFixed(4)),
+      byMerging: Number(savedByMerge.toFixed(4)),
+    },
+    quads: rects,
+    bbox,
+    voxelSize,
+    words: mergedQuads
+      ? `из ${naiveFaces} граней осталось ${mergedQuads} (в ${(naiveFaces / mergedQuads).toFixed(0)} раз меньше): ${hidden} блоков спрятаны внутри массива, одинаковые грани склеены в прямоугольники`
+      : 'граней не осталось: все блоки внутри массива',
+    honest: 'Это подготовка геометрии, а не мод: настоящий мод для Minecraft — Java-код внутри JVM игры. Здесь движок делает то, что от него зависит: правильную и компактную поверхность из блоков.',
+  };
+}
+
+/**
+ * Компактный пакет сцены для хоста: палитра + индексы вместо объектов.
+ * Объект на сущность — это мегабайты на большой город; палитра с индексами —
+ * десятки килобайт. Формат безверсионный и читаемый глазами (JSON).
+ */
+function packScene(entities, { palette: extraPalette = [] } = {}) {
+  const list = Array.isArray(entities) ? entities : [];
+  const palette = [...extraPalette];
+  const indexOf = (v) => {
+    const i = palette.indexOf(v);
+    if (i >= 0) return i;
+    palette.push(v);
+    return palette.length - 1;
+  };
+  const quant = (v) => Math.round(Number(v) * 1000) / 1000;
+  const rows = all(list, (e) => [
+    indexOf(e.kind || e.type || 'entity'),
+    quant(e.x), quant(e.h ?? e.y ?? 0), quant(e.y ?? 0),
+    quant(e.scale ?? 1),
+    indexOf(String(e.meshId || (e.mesh && e.mesh.id) || '')),
+  ]);
+  return {
+    format: 'ratcore.scene/1',
+    // rows — ПЛОСКИЙ массив (6 чисел на сущность). Раньше count считал элементы
+    // массива, то есть числа, и врал в шесть раз.
+    count: rows.length / 6,
+    stride: 6,
+    palette,
+    // Плоский массив чисел: разбирается быстрее, чем объекты, и меньше весит.
+    fields: ['kind', 'x', 'h', 'y', 'scale', 'mesh'],
+    rows,
+    bytes: JSON.stringify(rows).length,
+    words: `${rows.length / 6} сущностей в ${rows.length} числах, палитра ${palette.length} значений`,
+  };
+}
+
+function all(list, fn) {
+  const out = [];
+  for (const item of list) out.push(...fn(item));
+  return out;
+}
+
+/** Разбор пакета обратно — для тестов и для хоста. */
+function unpackScene(packed) {
+  if (!packed || packed.format !== 'ratcore.scene/1') {
+    throw new RatCoreError('RC-309', 'Не пакет сцены', 'Ожидается результат bridge.packScene ({format:"ratcore.scene/1"}).');
+  }
+  const out = [];
+  const stride = Number(packed.stride) || 6;
+  for (let i = 0; i + stride <= packed.rows.length; i += stride) {
+    const r = packed.rows.slice(i, i + stride);
+    out.push({
+      kind: packed.palette[r[0]],
+      x: r[1],
+      h: r[2],
+      y: r[3],
+      scale: r[4],
+      mesh: packed.palette[r[5]] || null,
+    });
+  }
+  return out;
+}
+    exports["voxelSurfaceReport"] = voxelSurfaceReport;
+    exports["packScene"] = packScene;
+    exports["unpackScene"] = unpackScene;
+  });
+
   __define("src/assets/photo-sculpt.js", function (exports, __import) {
     var { RatCoreError } = __import("src/core/seal.js");
 /* Модель по фотографиям — «визуальная оболочка» (visual hull).
@@ -10795,6 +11038,9 @@ const CORE_BRANCHES = Object.freeze([
   // Язык дизайна: «как там, но по-другому». Нужен всегда, когда просят
   // сделать аналог: без него сеть либо копирует, либо уходит в другой жанр.
   'style',
+  // Воксельный мост и профилировка. Нужны, когда мир собирают из блоков или
+  // спрашивают «почему тормозит»: без чисел ответить нельзя.
+  'voxel', 'perf',
 ]);
 
 const STANDARD_MODULES = Object.freeze([
@@ -19334,6 +19580,186 @@ function guarded(tool, args, spec, body) {
     exports["guarded"] = guarded;
   });
 
+  __define("src/tools/perf-profile.js", function (exports, __import) {
+    var { RatCoreError } = __import("src/core/seal.js");
+/* Профилировщик: где движок тормозит и что с этим делать.
+
+   Почему отдельный модуль. «Ультра-оптимизировать» — это не флаг, а измерение.
+   Человек видит «лаг»; сеть видит «работает». Разница между ними — числа:
+   какие инструменты вызываются чаще всех, сколько миллисекунд съедают, что
+   даёт 90% времени.
+
+   Здесь три вещи, которые не угадываются:
+
+     1. ГОРЯЧИЕ ТОЧКИ. 90% времени обычно в 2–3 инструментах. Показываем те,
+        что вместе дают 80% времени, а не список всех подряд.
+     2. ЦЕНА ОДНОГО ВЫЗОВА. Инструмент, который зовут 400 раз по 0.05 мс, не
+        проблема; инструмент, который зовут 3 раза по 200 мс, — проблема.
+     3. ЧТО СДЕЛАТЬ. Не «оптимизируйте», а конкретно: «build.combine 2.1 с на
+        400 деталей — объединяй части заранее или уменьши число».
+
+   Числа честные: это замеренные вызовы, а не оценки «на глаз». */
+
+
+
+/** Процентиль по отсортированному массиву (без мутации входа). */
+function percentile(values, p) {
+  if (!values.length) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const idx = Math.min(sorted.length - 1, Math.max(0, Math.ceil((p / 100) * sorted.length) - 1));
+  return sorted[idx];
+}
+
+/**
+ * Разбор журнала вызовов: [{tool, costMs, tick}].
+ * Возвращает картину по инструментам и горячие точки.
+ */
+function profileCalls(log, { top = 8 } = {}) {
+  const list = Array.isArray(log) ? log : [];
+  if (!list.length) {
+    return {
+      calls: 0,
+      tools: [],
+      hot: [],
+      verdict: 'журнал пуст: профилировать нечего. Сделай работу — потом смотри, что заняло время.',
+    };
+  }
+  const byTool = new Map();
+  let total = 0;
+  for (const rec of list) {
+    const ms = Number(rec.costMs) || 0;
+    total += ms;
+    const name = String(rec.tool || 'unknown');
+    let t = byTool.get(name);
+    if (!t) {
+      t = { tool: name, calls: 0, totalMs: 0, maxMs: 0, costs: [] };
+      byTool.set(name, t);
+    }
+    t.calls++;
+    t.totalMs += ms;
+    if (ms > t.maxMs) t.maxMs = ms;
+    if (t.costs.length < 2000) t.costs.push(ms);
+  }
+  const tools = [...byTool.values()]
+    .map((t) => ({
+      tool: t.tool,
+      calls: t.calls,
+      totalMs: Number(t.totalMs.toFixed(3)),
+      avgMs: Number((t.totalMs / t.calls).toFixed(3)),
+      maxMs: Number(t.maxMs.toFixed(3)),
+      p95Ms: percentile(t.costs, 95) === null ? null : Number(percentile(t.costs, 95).toFixed(3)),
+      share: total > 0 ? Number((t.totalMs / total).toFixed(4)) : 0,
+    }))
+    .sort((a, b) => b.totalMs - a.totalMs);
+
+  // Горячие точки: те, что вместе дают 80% времени. Их обычно 2–3.
+  const hot = [];
+  let acc = 0;
+  for (const t of tools) {
+    hot.push(t.tool);
+    acc += t.share;
+    if (acc >= 0.8 || hot.length >= top) break;
+  }
+
+  // Дорогой одиночный вызов: важнее частоты. 50 мс на вызов — это 3 кадра.
+  const expensive = tools
+    .filter((t) => t.avgMs >= 16 || t.maxMs >= 100)
+    .sort((a, b) => b.maxMs - a.maxMs);
+
+  const fixes = [];
+  for (const t of expensive.slice(0, 3)) {
+    if (/build\.combine|build\.fromRecipe/.test(t.tool)) {
+      fixes.push(`${t.tool}: до ${t.maxMs.toFixed(0)} мс на вызов. Собирай меньше деталей за раз или объединяй части заранее — это самая дорогая операция.`);
+    } else if (/snapshot|render|look\.capture/.test(t.tool)) {
+      fixes.push(`${t.tool}: до ${t.maxMs.toFixed(0)} мс — это растр. Уменьши size, сними меньше видов, делай снимок реже, а не после каждого шага.`);
+    } else if (/style\.check|readability|subjectCheck|probe/.test(t.tool)) {
+      fixes.push(`${t.tool}: до ${t.maxMs.toFixed(0)} мс — проверка. Не проверяй после каждой мелочи: собери всё, потом проверь один раз.`);
+    } else if (/genTerrain|mapGenerate|voxels/.test(t.tool)) {
+      fixes.push(`${t.tool}: до ${t.maxMs.toFixed(0)} мс — генерация. Считай меньшими кусками и кэшируй: местность не меняется между шагами.`);
+    } else {
+      fixes.push(`${t.tool}: до ${t.maxMs.toFixed(0)} мс на вызов, всего ${t.totalMs.toFixed(0)} мс. Раздели работу на шаги поменьше.`);
+    }
+  }
+  if (!fixes.length) {
+    // «Нет дорогих вызовов» и «влезает в кадр» — разные вещи: сумма мелочи
+    // может не влезть, хотя каждый вызов дешёвый. Раньше совет противоречил
+    // вердикту про кадр — это сбивало с толку.
+    const fits = total <= 16.7;
+    fixes.push(fits
+      ? 'дорогих вызовов нет и сумма влезает в кадр: дальше оптимизировать нечего — работай.'
+      : `ни один вызов не дорогой, но вместе они дают ${total.toFixed(0)} мс — больше кадра. Дело не в одном инструменте: не зови проверки и снимки после каждого шага, собери работу и проверь один раз.`);
+  }
+
+  return {
+    calls: list.length,
+    totalMs: Number(total.toFixed(3)),
+    tools,
+    hot,
+    expensive,
+    fixes,
+    verdict: tools.length
+      ? `всего ${total.toFixed(0)} мс на ${list.length} вызовов; 80% времени дают: ${hot.join(', ')}`
+      : 'пусто',
+  };
+}
+
+/**
+ * Многоядерность: сколько потоков реально доступно и что можно распараллелить.
+ * Не обещаем «много ядер», а показываем, есть ли они и где польза.
+ */
+function parallelReport({ poolStats = null, governor = null, calls = [] } = {}) {
+  const stats = poolStats || {};
+  const gov = governor || {};
+  const workers = Number(stats.workers ?? stats.workersAlive ?? 0);
+  const target = Number(gov.targetWorkers ?? stats.targetWorkers ?? 0);
+  const runtime = stats.runtime || 'неизвестно';
+  const bigJobs = (Array.isArray(calls) ? calls : [])
+    .filter((r) => (Number(r.costMs) || 0) >= 8)
+    .length;
+  const notes = [];
+  if (workers === 0) {
+    notes.push('потоков сейчас 0: governor их выключил (скрытая вкладка или экономия). Работа идёт на главном потоке.');
+  } else {
+    notes.push(`потоков ${workers} из цели ${target} (${runtime}).`);
+  }
+  notes.push(bigJobs
+    ? `дорогих шагов ${bigJobs}: их стоит резать на куски и отдавать в пул, а не считать подряд.`
+    : 'дорогих шагов нет: распараллеливать нечего — накладные расходы на поток съедят выигрыш.');
+  return {
+    workers,
+    target,
+    runtime,
+    bigJobs,
+    notes,
+    // Честно про предел: больше потоков, чем ядер, — это не скорость.
+    limit: typeof navigator !== 'undefined' && navigator.hardwareConcurrency
+      ? navigator.hardwareConcurrency
+      : null,
+    hint: 'Пуск рабочих потоков живёт в stream.* (workerPoolStats, dispatchWorkerTask). Здесь — ответ на вопрос «даст ли это что-то».',
+  };
+}
+
+/** Простейшая проверка бюджета кадра: 60 fps — это 16.7 мс на всё. */
+function frameBudget(totalMs, { fps = 60 } = {}) {
+  const limit = 1000 / Math.max(1, fps);
+  const share = limit > 0 ? totalMs / limit : 0;
+  return {
+    fps,
+    budgetMs: Number(limit.toFixed(2)),
+    spentMs: Number(totalMs.toFixed(2)),
+    share: Number(share.toFixed(2)),
+    fits: totalMs <= limit,
+    verdict: totalMs <= limit
+      ? `укладывается в кадр ${fps} fps: ${totalMs.toFixed(1)} из ${limit.toFixed(1)} мс`
+      : `не укладывается в кадр ${fps} fps: ${totalMs.toFixed(1)} мс при бюджете ${limit.toFixed(1)} — теряется ${(share - 1 > 0 ? ((totalMs - limit) / limit * 100).toFixed(0) : 0)}% кадра`,
+  };
+}
+    exports["percentile"] = percentile;
+    exports["profileCalls"] = profileCalls;
+    exports["parallelReport"] = parallelReport;
+    exports["frameBudget"] = frameBudget;
+  });
+
   __define("src/tools/toolkit.js", function (exports, __import) {
     var { createClock } = __import("src/core/clock.js");
     var { createToolGuardVault, RatCoreError } = __import("src/core/seal.js");
@@ -19359,6 +19785,8 @@ function guarded(tool, args, spec, body) {
     var { readabilityReport } = __import("src/assets/mesh-readability.js");
     var { GENRES, guessGenre, genreGuide, analogyVerdict, measureSurface, measurePalette, distinctHues, describeSurface } = __import("src/assets/style-profile.js");
     var { sanitizeResult } = __import("src/tools/guard-protocol.js");
+    var { voxelSurfaceReport, packScene, unpackScene } = __import("src/assets/minecraft-bridge.js");
+    var { profileCalls, parallelReport, frameBudget } = __import("src/tools/perf-profile.js");
     var { WorkLedger, answerHelp, auditSession, guessTaskType, shouldResearch } = __import("src/tools/work-ledger.js");
     var { ConductBook, LEVELS, VIOLATIONS, levelFor, MANUAL_BLOCKED_KINDS } = __import("src/tools/conduct-ledger.js");
     var { Software3DRenderer } = __import("src/render/software-3d.js");
@@ -19397,6 +19825,8 @@ function guarded(tool, args, spec, body) {
     var { TestAutomationSuite } = __import("src/modules/test.js");
 // RatCore — Единый шлюз инструментов RatCore.tools.* (v0.2 Этап 2: ядро + RCW2 + CoreGovernor 75 % + Opt-In модули + AI-Team)
 // Захватывает одноразовую печать claimMintAuthority() (Барьер 1) и обслуживает все операции через единый конвейер §0.
+
+
 
 
 
@@ -21178,6 +21608,101 @@ const vault = createToolGuardVault();
     // Технически это значит: у работы должен быть журнал, а у слова «готово» —
     // проверка. Ниже четыре инструмента: начать, отметить шаг, найти справку,
     // закрыть с проверкой.
+    // ─────────────── Где тормозит ───────────────
+    // «Ультра-оптимизировать» — это не флаг, а измерение. Человек видит лаг,
+    // сеть видит «работает». Разница — числа: какие вызовы съедают время.
+    perf: {
+      profile: wrapTool('perf.profile', (args) => {
+        const log = operationLog.length ? operationLog : (args.log || []);
+        const report = profileCalls(log, { top: args.top ?? 8 });
+        return { ...report, frame: frameBudget(report.totalMs, { fps: args.fps ?? 60 }) };
+      }),
+
+      // Многоядерность: есть ли потоки и даст ли распараллеливание пользу.
+      parallel: wrapTool('perf.parallel', (args) => parallelReport({
+        poolStats: workerPool.getStats(),
+        governor: governor.getStats ? governor.getStats() : {},
+        calls: args.calls || operationLog.slice(-200),
+      })),
+
+      // Бюджет кадра: укладывается ли работа в 16.7 мс.
+      budget: wrapTool('perf.budget', (args) => frameBudget(Number(args.ms ?? 0), { fps: args.fps ?? 60 })),
+
+      // Чистый сброс журнала: после большой работы старый мусор мешает видеть.
+      reset: wrapTool('perf.reset', () => {
+        const before = operationLog.length;
+        operationLog.length = 0;
+        return { cleared: before, hint: 'журнал очищен: следующий perf.profile покажет только новую работу.' };
+      }),
+
+      status: wrapTool('perf.status', () => ({
+        branch: 'perf',
+        enabled: true,
+        callsLogged: operationLog.length,
+        perfSamples: perfCounters.size,
+      })),
+    },
+
+    // ─────────────── Воксельный мир и хост ───────────────
+    // Честно о границе: настоящий мод для Minecraft — Java-код внутри JVM
+    // игры, и «переписать Minecraft своим движком» невозможно. Здесь то, что
+    // действительно зависит от движка: правильная и КОМПАКТНАЯ поверхность из
+    // блоков (только видимые грани, склейка одинаковых), компактный пакет
+    // сцены для хоста и детерминированный порядок.
+    voxel: {
+      // Воксели → видимые грани → слитые прямоугольники. Это то, из-за чего
+      // воксельный мир быстрый: стена 32×32 — один прямоугольник, а не 1024.
+      // Ветка называется voxel, а не bridge: bridge уже занят экспортом и
+      // импортом моделей, и перекрывать его было бы поломкой.
+      surface: wrapTool('voxel.surface', (args) => voxelSurfaceReport(args.cells || args.voxels || [], {
+        voxelSize: args.voxelSize ?? 1,
+      })),
+
+      // Компактный пакет сцены: палитра + индексы вместо объектов.
+      packScene: wrapTool('voxel.packScene', () => packScene([...entities.values()])),
+
+      // Разбор пакета обратно: для хоста и для проверки, что ничего не потеряли.
+      unpackScene: wrapTool('voxel.unpackScene', (args) => {
+        const list = unpackScene(args.pack || args.scene);
+        return { entities: list, count: list.length };
+      }),
+
+      // Что можно собрать из блоков прямо сейчас — с числами экономии.
+      solids: wrapTool('voxel.solids', (args) => {
+        const size = Math.max(1, Math.min(64, Number(args.size ?? 8)));
+        const cells = [];
+        for (let x = 0; x < size; x++) {
+          for (let y = 0; y < size; y++) {
+            for (let z = 0; z < size; z++) {
+              if (x === 0 || y === 0 || z === 0 || x === size - 1 || y === size - 1 || z === size - 1) {
+                cells.push({ x, y, z, mat: 1 });
+              }
+            }
+          }
+        }
+        const report = voxelSurfaceReport(cells);
+        // Для полого куба важна не склейка граней, а то, СКОЛЬКО блоков внутри
+        // не нужно вовсе. Считаем полный объём против оболочки: это и есть
+        // выигрыш воксельного мира.
+        const total = size * size * size;
+        return {
+          ...report,
+          hollow: true,
+          cellsAlways: total,
+          cellsSaved: total - cells.length,
+          words: `оболочка ${size}³: ${cells.length} блоков вместо ${total} — ${total - cells.length} внутренних не нужны вовсе (их не видно). Граней ${report.faces.naive} → ${report.faces.afterMerge}.`,
+          note: 'полый куб: внутри пусто. Так строят воксельные миры — рисуется только поверхность.',
+        };
+      }),
+
+      status: wrapTool('voxel.status', () => ({
+        branch: 'voxel',
+        enabled: true,
+        voxelReady: true,
+        honest: 'Мост готовит данные для воксельного хоста (мод, сервер, рендер). Движок не запускается внутри JVM Minecraft: это отдельный процесс, с которым хост обменивается пакетами.',
+      })),
+    },
+
     // ─────────────── Аналог, а не копия ───────────────
     // «Сделай как там, но по-другому» — два измеримых требования: тот же жанр
     // (likeness) и своё лицо (identity). Одно без другого не работает: копия —
@@ -24234,7 +24759,7 @@ class OccupancyBrick64 {
   var api = {
     VERSION: namespace.RATCORE_VERSION || '1.0.0',
     BUNDLE: 'ratcore.bundle.js',
-    MODULE_COUNT: 68,
+    MODULE_COUNT: 70,
     createEngine: namespace.createEngine,
     namespace: namespace,
   };
