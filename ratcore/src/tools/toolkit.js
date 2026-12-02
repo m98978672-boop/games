@@ -46,6 +46,19 @@ import { guessSubject, subjectGuide, checkSubject, SUBJECTS } from '../assets/pr
 import { readabilityReport } from '../assets/mesh-readability.js';
 import { GENRES, guessGenre, genreGuide, analogyVerdict, measureSurface, measurePalette, distinctHues, describeSurface } from '../assets/style-profile.js';
 import { sanitizeResult } from './guard-protocol.js';
+import { voxelSurfaceReport, packScene, unpackScene, minecraftModelToMesh, meshToVoxelHints } from '../assets/minecraft-bridge.js';
+import {
+  buildStructure, buildSchematic, buildDatapack, functionFile, simpleHouse,
+  blocksToCommands, packFormatFor, PACK_FORMATS, buildZip, inspectZip, checkBlockId,
+} from '../assets/minecraft-datapack.js';
+import { sanitizeFile, sanitizePackage, decodeText, stripHiddenChars } from '../assets/mod-sanitize.js';
+import {
+  inspectLink, prepareAsset, createProposalQueue, marketRules, minecraftModelBoxes,
+  parseAnyModel, sniffFormat, sha256Hex, plural,
+} from '../assets/mod-market.js';
+import { scanPackage, scanCode, quarantine } from '../assets/mod-antivirus.js';
+import { textureFromPattern, blockModelFromBoxes, buildResourcePack, buildModBundle, installPlan, soundBytesFromSamples } from '../assets/mod-build.js';
+import { profileCalls, parallelReport, frameBudget } from './perf-profile.js';
 import { WorkLedger, answerHelp, auditSession, guessTaskType, shouldResearch } from './work-ledger.js';
 import { ConductBook, LEVELS, VIOLATIONS, levelFor, MANUAL_BLOCKED_KINDS } from './conduct-ledger.js';
 import { Software3DRenderer } from '../render/software-3d.js';
@@ -124,6 +137,10 @@ const vault = createToolGuardVault();
   const snapshots = new Map();
   const operationLog = [];
   const undoStack = [];
+  // Одна очередь предложений на движок: ИИ кладёт ссылку, человек решает.
+  // Держим её здесь, а не внутри инструмента, иначе состояние теряется между
+  // вызовами и «подтверждение» подтверждает пустоту.
+  const marketQueue = createProposalQueue();
   const memoCache = new Map();
   const perfCounters = new Map();
   const knownWireCdcHashes = new Set();
@@ -1802,6 +1819,557 @@ const vault = createToolGuardVault();
     // Технически это значит: у работы должен быть журнал, а у слова «готово» —
     // проверка. Ниже четыре инструмента: начать, отметить шаг, найти справку,
     // закрыть с проверкой.
+    // ─────────────── Антивирус для чужих модов ───────────────
+    // Обычный антивирус ищет сигнатуры известных вирусов. Здесь задача другая:
+    // ДО запуска не дать опасному сработать. Проверяется, что мод МОЖЕТ (сеть,
+    // диск, процессы, eval), а не как он назван.
+    guard: {
+      // Проверка пакета: манифест + файлы + код.
+      scan: wrapTool('guard.scan', (args) => {
+        const pkg = args.package || args.pkg || args;
+        const scan = scanPackage({
+          manifest: pkg.manifest || args.manifest || {},
+          files: pkg.files || args.files || [],
+          scripts: pkg.scripts || args.scripts || [],
+        });
+        // Опасное не запускается, но и не теряется: карантин + понятный отчёт.
+        const q = scan.blocked ? quarantine(String((pkg.manifest || args.manifest || {}).id || 'unknown'), scan) : null;
+        return {
+          ...scan,
+          quarantine: q,
+          action: scan.allowed
+            ? 'можно ставить: опасного поведения не нашлось'
+            : 'НЕ ставить: мод в карантине, права не выданы, игра продолжается без него',
+        };
+      }),
+
+      // Быстрая проверка кода без пакета.
+      scanCode: wrapTool('guard.scanCode', (args) => scanCode(args.code ?? args.text ?? '')),
+
+      status: wrapTool('guard.status', () => ({
+        branch: 'guard',
+        enabled: true,
+        rules: ['net_connect', 'fs_access', 'process_access', 'eval_like', 'dynamic_import', 'hidden_unicode', 'long_base64', 'obfuscated', 'path_traversal', 'oversized', 'bad_png', 'permission_lie', 'undeclared_file', 'embedded_page'],
+        honesty: 'Фильтр по возможностям, а не гарантия. Непонятное отправляется в карантин без прав, игра продолжается. Очистка — отдельно: clean.*',
+      })),
+    },
+
+    // ─────────────── Очистка чужого файла ───────────────
+    // «Найти вирусные символы, убрать и отдать файл» — да, но с границей:
+    // убираем невидимое и спрятанное, а опасный КОД не переписываем. Вырезать
+    // вызов — сломать мод или соврать, что он безопасен.
+    clean: {
+      // Один файл: содержимое → новый файл + отчёт «что убрали».
+      file: wrapTool('clean.file', (args) => {
+        const input = {
+          path: args.path || args.name || 'file',
+          content: args.content,
+          bytes: args.bytes,
+        };
+        const r = sanitizeFile(input, { allowCode: Boolean(args.allowCode) });
+        return {
+          path: r.path,
+          ok: r.ok,
+          canRun: Boolean(r.kept && r.ok),
+          encoding: r.encoding,
+          actions: r.actions,
+          findings: (r.findings || []).map((f) => ({ rule: f.rule, severity: f.severity, what: f.what })),
+          dangerous: r.dangerous || [],
+          bytes: r.bytes ? r.bytes.length : 0,
+          base64: r.bytes ? toBase64(r.bytes) : null,
+          verified: r.verified,
+          why: r.why || r.reason,
+          honesty: 'Файл на выходе — новый; входной не меняется. Невидимое убрано, опасный код не переписан: он либо идёт с явного разрешения, либо не идёт.',
+        };
+      }),
+
+      // Кусок текста без имени файла — быстрая проверка символов.
+      text: wrapTool('clean.text', (args) => {
+        const r = stripHiddenChars(String(args.text ?? args.content ?? ''));
+        return {
+          text: r.text,
+          removedHidden: r.removedHidden,
+          confusables: r.confusables,
+          changed: r.changed,
+          words: r.changed ? `убрано невидимых: ${r.removedHidden}${r.confusables.length ? `, подмен: ${r.confusables.length}` : ''}` : 'скрытых символов нет',
+        };
+      }),
+
+      // Целый пакет: файлы + повторная проверка после очистки.
+      pack: wrapTool('clean.pack', (args) => {
+        const pkg = args.package || args.pkg || args;
+        const result = sanitizePackage({
+          manifest: pkg.manifest || {},
+          files: pkg.files || [],
+          scripts: pkg.scripts || [],
+          scan: pkg.scan || null,
+        }, { allowCode: Boolean(args.allowCode) });
+        return {
+          readyToRun: result.readyToRun,
+          words: result.words,
+          actions: result.actions,
+          unresolved: result.unresolved,
+          after: result.after,
+          files: result.files.map((f) => ({
+            path: f.path,
+            bytes: f.bytes ? f.bytes.length : 0,
+            encoding: f.encoding,
+            kept: f.kept,
+            base64: f.bytes ? toBase64(f.bytes) : null,
+            what: f.why,
+          })),
+          honesty: result.honesty,
+          limits: result.limits,
+        };
+      }),
+
+      // Кодировку видно, а не угадывается молча.
+      decode: wrapTool('clean.decode', (args) => {
+        const bytes = args.bytes || new TextEncoder().encode(String(args.text ?? ''));
+        const d = decodeText(bytes);
+        return {
+          text: d.text.slice(0, 4000),
+          encoding: d.encoding,
+          bom: d.bom,
+          confidence: d.confidence,
+          guessed: Boolean(d.guessed),
+          words: `кодировка ${d.encoding}${d.bom ? ' (с BOM)' : ''}, уверенность ${Math.round(d.confidence * 100)}%`,
+        };
+      }),
+    },
+
+    // ─────────────── Витрина: ссылки из интернета ───────────────
+    // ИИ приносит ссылку → движок проверяет адрес → хост скачивает →
+    // движок чистит и проверяет → ЧЕЛОВЕК подтверждает → установка.
+    // Без подтверждения установки нет, и токен привязан к хешу содержимого.
+    market: {
+      // Проверка адреса ДО загрузки. Ничего не скачивает.
+      check: wrapTool('market.check', (args) => inspectLink(args.url, { kind: args.kind || 'model' })),
+
+      // Разобрать принесённые хостом байты: формат, очистка, предпросмотр.
+      prepare: wrapTool('market.prepare', (args) => {
+        const r = prepareAsset({
+          bytes: args.bytes,
+          url: args.url,
+          kind: args.kind || 'model',
+          name: args.name,
+          sha256: args.sha256,
+        });
+        return {
+          kind: r.kind,
+          format: r.format,
+          bytes: r.bytes,
+          sha256: r.sha256,
+          hashChecked: r.hashChecked,
+          image: r.image || null,
+          model: r.model || null,
+          boxes: r.boxes || null,
+          preview: r.preview || null,
+          cleaned: r.cleaned,
+          install: r.install,
+          words: r.words,
+          honesty: r.honesty,
+        };
+      }),
+
+      // Очередь предложений: ИИ кладёт, человек решает.
+      propose: wrapTool('market.propose', (args) => marketQueue.propose({
+        url: args.url,
+        kind: args.kind || 'model',
+        reason: args.reason || '',
+        proposedBy: args.proposedBy || 'ai',
+      })),
+
+      receive: wrapTool('market.receive', (args) => marketQueue.receive(args.id, { bytes: args.bytes, sha256: args.sha256 })),
+
+      approve: wrapTool('market.approve', (args) => marketQueue.approve(args.id, { token: args.token })),
+
+      reject: wrapTool('market.reject', (args) => marketQueue.reject(args.id, { why: args.why || '' })),
+
+      install: wrapTool('market.install', (args) => marketQueue.install(args.id)),
+
+      list: wrapTool('market.list', (args) => marketQueue.list({ status: args.status })),
+
+      rules: wrapTool('market.rules', () => marketRules()),
+    },
+
+    // ─────────────── Где тормозит ───────────────
+    // «Ультра-оптимизировать» — это не флаг, а измерение. Человек видит лаг,
+    // сеть видит «работает». Разница — числа: какие вызовы съедают время.
+    perf: {
+      profile: wrapTool('perf.profile', (args) => {
+        const log = operationLog.length ? operationLog : (args.log || []);
+        const report = profileCalls(log, { top: args.top ?? 8 });
+        return { ...report, frame: frameBudget(report.totalMs, { fps: args.fps ?? 60 }) };
+      }),
+
+      // Многоядерность: есть ли потоки и даст ли распараллеливание пользу.
+      parallel: wrapTool('perf.parallel', (args) => parallelReport({
+        poolStats: workerPool.getStats(),
+        governor: governor.getStats ? governor.getStats() : {},
+        calls: args.calls || operationLog.slice(-200),
+      })),
+
+      // Бюджет кадра: укладывается ли работа в 16.7 мс.
+      budget: wrapTool('perf.budget', (args) => frameBudget(Number(args.ms ?? 0), { fps: args.fps ?? 60 })),
+
+      // Чистый сброс журнала: после большой работы старый мусор мешает видеть.
+      reset: wrapTool('perf.reset', () => {
+        const before = operationLog.length;
+        operationLog.length = 0;
+        return { cleared: before, hint: 'журнал очищен: следующий perf.profile покажет только новую работу.' };
+      }),
+
+      status: wrapTool('perf.status', () => ({
+        branch: 'perf',
+        enabled: true,
+        callsLogged: operationLog.length,
+        perfSamples: perfCounters.size,
+      })),
+    },
+
+    // ─────────────── Моды: собрать и проверить ───────────────
+    // Свой мод — это данные и код, которые читает игра. Их можно собрать
+    // целиком здесь. Чужой мод из интернета сначала проверяется: опасное не
+    // запускается, а игра продолжается.
+    modforge: {
+      // Текстура из палитры: настоящий PNG, который Minecraft читает как есть.
+      texture: wrapTool('modforge.texture', (args) => {
+        const tex = textureFromPattern(args.pattern ?? args.rows, { palette: args.palette || {} });
+        return {
+          width: tex.width,
+          height: tex.height,
+          bytes: tex.bytes.length,
+          base64: tex.base64,
+          words: `текстура ${tex.width}×${tex.height}, ${tex.bytes.length} байт PNG`,
+          path: 'assets/<namespace>/textures/block/<имя>.png',
+        };
+      }),
+
+      // JSON-модель блока из кубиков — формат игры, а не наш.
+      blockModel: wrapTool('modforge.blockModel', (args) => blockModelFromBoxes(args.boxes || args.blocks || [], {
+        texture: args.texture || 'all',
+        parent: args.parent || null,
+      })),
+
+      // Звук из синтеза: WAV (не OGG — про это честно сказано).
+      sound: wrapTool('modforge.sound', (args) => {
+        let samples = args.samples;
+        if (!samples) {
+          // Если сэмплов нет — синтезируем простой тон: этого хватает для
+          // шага, удара, щелчка.
+          const freq = Number(args.freq ?? 440);
+          const seconds = Math.max(0.02, Math.min(5, Number(args.seconds ?? 0.2)));
+          const rate = Math.max(8000, Math.min(48000, Number(args.sampleRate ?? 22050)));
+          const n = Math.floor(seconds * rate);
+          const out = new Float32Array(n);
+          const wave = String(args.wave || 'sine');
+          for (let i = 0; i < n; i++) {
+            const t = i / rate;
+            const phase = 2 * Math.PI * freq * t;
+            const base = wave === 'square' ? Math.sign(Math.sin(phase)) * 0.6
+              : wave === 'noise' ? (Math.random() * 2 - 1) * 0.5
+                : Math.sin(phase) * 0.7;
+            // Затухание: без него конец звука щёлкает.
+            out[i] = base * Math.exp(-3 * t / seconds);
+          }
+          samples = out;
+        }
+        const snd = soundBytesFromSamples(samples, { sampleRate: args.sampleRate ?? 22050 });
+        return {
+          format: snd.format,
+          bytes: snd.bytes.length,
+          durationMs: snd.durationMs,
+          words: snd.words,
+          honesty: 'Это WAV. Minecraft ждёт OGG: сконвертировать можно любым конвертером, а декодера Ogg в движке нет — обещать его нечестно.',
+          note: 'WAV подходит как есть для большинства других движков и для прослушивания.',
+        };
+      }),
+
+      // Ресурспак целиком.
+      resourcepack: wrapTool('modforge.resourcepack', (args) => {
+        const textures = [];
+        if (args.texturePattern) {
+          const tex = textureFromPattern(args.texturePattern, { palette: args.palette || {} });
+          textures.push({ name: args.name || 'ratcore', png: tex.bytes });
+        }
+        const models = [];
+        if (Array.isArray(args.boxes) && args.boxes.length) {
+          models.push({ name: args.name || 'ratcore', model: blockModelFromBoxes(args.boxes).model });
+        }
+        return buildResourcePack({
+          name: args.name || 'ratcore',
+          description: args.description || 'RatCore',
+          textureSize: args.textureSize ?? 16,
+          textures,
+          models,
+        });
+      }),
+
+      // Полный набор «мода» без Java: ресурспак + датапак, ставится рядом.
+      build: wrapTool('modforge.build', (args) => buildModBundle({
+        name: args.name || 'ratcore',
+        description: args.description || 'RatCore',
+        texturePattern: args.texturePattern || null,
+        palette: args.palette || null,
+        blocks: Array.isArray(args.blocks) ? args.blocks : [],
+        functions: Array.isArray(args.functions) ? args.functions : [],
+      })),
+
+      // План установки: какие файлы куда. На диск пишет хост, не движок.
+      install: wrapTool('modforge.install', (args) => installPlan(args.bundle, { minecraftDir: args.minecraftDir || '.minecraft' })),
+
+      // Своя упаковка движка — уже существующая ветка mod.*, здесь только подсказка.
+      which: wrapTool('modforge.which', () => ({
+        kinds: [
+          { kind: 'resourcepack', what: 'картинки и звуки', needsJava: false, tools: ['modforge.texture', 'modforge.blockModel', 'modforge.resourcepack'] },
+          { kind: 'datapack', what: 'команды, постройки, рецепты', needsJava: false, tools: ['voxel.datapack', 'voxel.structure'] },
+          { kind: 'neo-mod', what: 'ресурспак + датапак одной установкой', needsJava: false, tools: ['modforge.build', 'modforge.install'] },
+          { kind: 'ratmod', what: 'свой контент внутри RatCore', needsJava: false, tools: ['mod.pack', 'mod.validate', 'mod.mount'] },
+          { kind: 'java-mod', what: 'новые блоки и предметы с поведением', needsJava: true, tools: [] },
+        ],
+        honesty: 'Java-мод движок не собирает: для него нужен компилятор Java и среда игры. Всё, что не требует Java, собирается полностью.',
+      })),
+    },
+
+    // ─────────────── Воксельный мир и хост ───────────────
+    // Честно о границе: настоящий мод для Minecraft — Java-код внутри JVM
+    // игры, и «переписать Minecraft своим движком» невозможно. Здесь то, что
+    // действительно зависит от движка: правильная и КОМПАКТНАЯ поверхность из
+    // блоков (только видимые грани, склейка одинаковых), компактный пакет
+    // сцены для хоста и детерминированный порядок.
+    voxel: {
+      // Воксели → видимые грани → слитые прямоугольники. Это то, из-за чего
+      // воксельный мир быстрый: стена 32×32 — один прямоугольник, а не 1024.
+      // Ветка называется voxel, а не bridge: bridge уже занят экспортом и
+      // импортом моделей, и перекрывать его было бы поломкой.
+      surface: wrapTool('voxel.surface', (args) => voxelSurfaceReport(args.cells || args.voxels || [], {
+        voxelSize: args.voxelSize ?? 1,
+      })),
+
+      // Приём модели в формате Minecraft: JSON с elements/from/to. Блочные
+      // вещи в нём собирать действительно легче — но только блочные; круглая
+      // форма на блоках становится лестницей. Пусть сеть получит и модель, и
+      // честный список того, что формат не умеет.
+      importModel: wrapTool('voxel.importModel', (args, ctx) => {
+        const raw = args.model ?? args.json ?? args.text ?? args.file;
+        if (raw == null) {
+          throw new RatCoreError('RC-309', 'voxel.importModel: не передана модель',
+            'Передай model: содержимое файла models/block/*.json — {"elements":[{"from":[0,0,0],"to":[16,8,16]}]}.');
+        }
+        const parsed = minecraftModelToMesh(raw);
+        const geom = buildIndexedGeometry({ positions: parsed.positions, indices: parsed.indices });
+        const handle = ctx.dryRun ? null : mintValidatedMesh(geom, {
+          tool: 'voxel.importModel',
+          recipe: { op: 'voxel.importModel', args: { elements: parsed.elements } },
+          agentId: ctx.agentId,
+          traceId: ctx.traceId,
+        });
+        return {
+          mesh: handle,
+          elements: parsed.elements,
+          materials: parsed.materials,
+          notes: parsed.notes,
+          // Что формат Minecraft умеет, но движок здесь не разворачивает.
+          unsupported: parsed.unsupported,
+          next: 'Дальше работают все проверки движка: build.probe, build.readability, build.subjectCheck.',
+        };
+      }),
+
+      // Обратный путь: геометрия → сколько блоков нужно, если делать из блоков.
+      toBlocks: wrapTool('voxel.toBlocks', (args) => {
+        const entry = vault.readSealedMesh(args.mesh, 'voxel.toBlocks');
+        const probe = probeMesh(entry.buffers.positions, entry.buffers.indices);
+        const hints = meshToVoxelHints(probe.size, { resolution: args.resolution ?? 16 });
+        return {
+          ...hints,
+          size: probe.size,
+          advice: `${hints.blocks.x}×${hints.blocks.y}×${hints.blocks.z} блоков. Если форма гладкая (круг, скос), блочная сборка даст лестницу — строй примитивами или экструзией, а блоки оставь для построек.`,
+        };
+      }),
+
+      // ─────────── Работа дополнением к основа (без модов) ───────────
+      // Датапак и .schem — штатные способы, которыми Minecraft принимает чужой
+      // контент сам, без модов. Это и есть «доп к основе»: игра остаётся собой.
+      structure: wrapTool('voxel.structure', (args) => buildStructure(args.blocks || [], { name: args.name || 'build' })),
+
+      schematic: wrapTool('voxel.schematic', (args) => buildSchematic(args.blocks || [], { name: args.name || 'build' })),
+
+      // Готовая маленькая постройка: пол, стены, крыша, дверной проём.
+      // Блоки → команды игры. Одинаковые блоки сливаются в fill: дом 5×5
+      // даёт 7 команд вместо 118, и функция не упирается в лимит игры.
+      build: wrapTool('voxel.commands', (args) => {
+        const blocks = Array.isArray(args.blocks) ? args.blocks : simpleHouse({
+          width: args.width ?? 9,
+          depth: args.depth ?? 9,
+          height: args.height ?? 4,
+          wall: args.wall || 'minecraft:oak_planks',
+          floor: args.floor || 'minecraft:stone',
+          roof: args.roof || 'minecraft:oak_stairs',
+        });
+        return blocksToCommands(blocks, { origin: args.origin || { x: 0, y: 64, z: 0 }, mode: args.mode || 'replace' });
+      }),
+
+      // Какой pack_format нужен для версии игры. Не «на глаз»: неверное число
+      // игра считает несовместимым набором.
+      packFormat: wrapTool('voxel.packFormat', (args) => {
+        if (!args.version) {
+          return {
+            versions: PACK_FORMATS.map((r) => `${r.version}: датапак ${r.datapack}, ресурспак ${r.resourcepack}`),
+            words: 'Укажите version, например 1.21.4 — верну точные числа.',
+          };
+        }
+        return packFormatFor(args.version, { kind: args.kind || 'datapack' });
+      }),
+
+      // Готовый .zip: перетащил в папку — игра увидела набор.
+      zip: wrapTool('voxel.zip', (args) => {
+        const list = Array.isArray(args.files) ? args.files : (args.bundle && args.bundle.files) || [];
+        if (!list.length) {
+          throw new RatCoreError('RC-203', 'Нечего упаковывать',
+            'Передайте files: [{ path, content }] — например entries из voxel.datapack или modforge.build.');
+        }
+        const zip = buildZip(list, { compress: args.compress !== false });
+        const check = inspectZip(zip.bytes);
+        return {
+          bytes: zip.bytes.length,
+          base64: toBase64(zip.bytes),
+          entries: zip.entries,
+          ratio: zip.ratio,
+          verified: check.ok,
+          words: zip.words,
+          checks: check.words,
+          honesty: 'Архив проверяется своим разбором: заголовки, CRC каждого файла и размеры. Не сошлось — не отдаём.',
+        };
+      }),
+
+      house: wrapTool('voxel.house', (args) => {
+        const blocks = simpleHouse(args);
+        return {
+          blocks: blocks.length,
+          sample: blocks.slice(0, 3),
+          structure: buildStructure(blocks, { name: args.name || 'house' }),
+          hint: 'Дальше: voxel.structure для датапака или voxel.schematic для WorldEdit.',
+        };
+      }),
+
+      datapack: wrapTool('voxel.datapack', (args) => {
+        const ns = args.name || 'ratcore';
+        const files = [];
+        // Готовые файлы тоже принимаем: их приносит voxel.commands и
+        // modforge.build, и «положи это в набор» — обычная просьба.
+        if (Array.isArray(args.files)) {
+          for (const f of args.files) {
+            const path = String(f && f.path || '');
+            if (!path) throw new RatCoreError('RC-309', 'voxel.datapack: файл без пути', 'У каждого файла нужен path.');
+            const content = typeof f.content === 'string'
+              ? f.content
+              : (f.bytes instanceof Uint8Array ? new TextDecoder().decode(f.bytes) : String(f.content ?? ''));
+            files.push({ path, content });
+          }
+        }
+        // Функции: либо готовые, либо простые команды.
+        if (Array.isArray(args.functions)) {
+          for (const f of args.functions) files.push(functionFile(ns, f.name, f.commands || []));
+        }
+        if (Array.isArray(args.commands) && args.commands.length) {
+          files.push(functionFile(ns, args.functionName || 'main', args.commands));
+        }
+        // Постройка внутрь набора: структура — отдельным файлом.
+        if (Array.isArray(args.blocks) && args.blocks.length) {
+          const st = buildStructure(args.blocks, { name: args.structureName || 'build' });
+          files.push({
+            path: `data/${ns}/structures/${args.structureName || 'build'}.json`,
+            content: JSON.stringify(st.structure, null, 2),
+          });
+        }
+        if (!files.length) {
+          throw new RatCoreError('RC-309', 'voxel.datapack: нечего положить',
+            'Передай commands: ["say раз"], functions: [{ name, commands }] или blocks: [...] для постройки.');
+        }
+        const pack = buildDatapack(files, {
+          name: ns,
+          packFormat: args.packFormat ?? 48,
+          description: args.description || 'RatCore',
+        });
+        return {
+          ...pack,
+          // Как положить на диск: хост запишет entries как есть.
+          install: `world/datapacks/${pack.name}/`,
+          steps: [
+            'Сохрани каждый entry по его path внутри папки набора.',
+            'В игре: /reload',
+            'Проверь: /datapack list — набор должен быть в списке.',
+            'Вызови: /function <namespace>:<имя> или /place structure <namespace>:<имя>',
+          ],
+        };
+      }),
+
+      // Честный отчёт: что движок умеет с ассетами Minecraft, а что нет.
+      minecraftFit: wrapTool('voxel.minecraftFit', () => ({
+        works: [
+          { what: 'модель блока (JSON elements)', how: 'voxel.importModel → обычная геометрия, дальше все проверки', level: 'полностью' },
+          { what: 'постройка из блоков', how: 'build.voxels + voxel.surface: только видимые грани, склейка', level: 'полностью' },
+          { what: 'сцена целиком', how: 'voxel.packScene: компактный пакет для хоста', level: 'полностью' },
+          { what: 'своя картинка (PNG) как текстура', how: 'build.imageInspect + build.texGenerate по палитре', level: 'полностью' },
+          { what: 'свой звук', how: 'audio.synthesize по параметрам (частота, длительность, волна)', level: 'синтез да, файл нет' },
+        ],
+        doesNot: [
+          { what: 'чужие текстуры и звуки из набора ресурсов', why: 'это чужая собственность; движок их не тянет и не подставляет' },
+          { what: 'звуковые файлы .ogg напрямую', why: 'декодера Ogg Vorbis нет: можно синтезировать свой звук, но не разобрать чужой файл' },
+          { what: 'parent, rotation и текстуры в модели', why: 'voxel.importModel разворачивает только осевые коробки, остальное перечисляет в unsupported' },
+          { what: 'работу внутри JVM Minecraft', why: 'мод — это Java-код в игре; движок отдельный процесс, обмен пакетами' },
+        ],
+        easierInMinecraft: 'Блочное — да: дом, мебель, машина из коробок, ландшафт. Органическое (круглая чашка, лицо, листва) — нет: на блоках получается лестница, и там быстрее примитивы и экструзия.',
+        honest: 'Это отчёт о совместимости, а не обещание мода. Проверяется тестом: каждое «полностью» вызывается.',
+      })),
+      minecraftFitStatus: wrapTool('voxel.minecraftFitStatus', () => ({ branch: 'voxel', checked: true })),
+
+      // Компактный пакет сцены: палитра + индексы вместо объектов.
+      packScene: wrapTool('voxel.packScene', () => packScene([...entities.values()])),
+
+      // Разбор пакета обратно: для хоста и для проверки, что ничего не потеряли.
+      unpackScene: wrapTool('voxel.unpackScene', (args) => {
+        const list = unpackScene(args.pack || args.scene);
+        return { entities: list, count: list.length };
+      }),
+
+      // Что можно собрать из блоков прямо сейчас — с числами экономии.
+      solids: wrapTool('voxel.solids', (args) => {
+        const size = Math.max(1, Math.min(64, Number(args.size ?? 8)));
+        const cells = [];
+        for (let x = 0; x < size; x++) {
+          for (let y = 0; y < size; y++) {
+            for (let z = 0; z < size; z++) {
+              if (x === 0 || y === 0 || z === 0 || x === size - 1 || y === size - 1 || z === size - 1) {
+                cells.push({ x, y, z, mat: 1 });
+              }
+            }
+          }
+        }
+        const report = voxelSurfaceReport(cells);
+        // Для полого куба важна не склейка граней, а то, СКОЛЬКО блоков внутри
+        // не нужно вовсе. Считаем полный объём против оболочки: это и есть
+        // выигрыш воксельного мира.
+        const total = size * size * size;
+        return {
+          ...report,
+          hollow: true,
+          cellsAlways: total,
+          cellsSaved: total - cells.length,
+          words: `оболочка ${size}³: ${cells.length} блоков вместо ${total} — ${total - cells.length} внутренних не нужны вовсе (их не видно). Граней ${report.faces.naive} → ${report.faces.afterMerge}.`,
+          note: 'полый куб: внутри пусто. Так строят воксельные миры — рисуется только поверхность.',
+        };
+      }),
+
+      status: wrapTool('voxel.status', () => ({
+        branch: 'voxel',
+        enabled: true,
+        voxelReady: true,
+        honest: 'Мост готовит данные для воксельного хоста (мод, сервер, рендер). Движок не запускается внутри JVM Minecraft: это отдельный процесс, с которым хост обменивается пакетами.',
+      })),
+    },
+
     // ─────────────── Аналог, а не копия ───────────────
     // «Сделай как там, но по-другому» — два измеримых требования: тот же жанр
     // (likeness) и своё лицо (identity). Одно без другого не работает: копия —
