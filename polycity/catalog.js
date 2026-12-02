@@ -1,5 +1,5 @@
 import { ratTexSide } from './ratcore-assets.js';
-import { modelFamilies, materialFamilies, sides, assetName, modelRecipe, texturePixels } from './assets.js';
+import { modelFamilies, materialFamilies, sides, assetName, modelRecipe, materialRecipe } from './assets.js';
 import { clipBoxJoints } from './joints.js';
 const $=id=>document.getElementById(id);
 const kind=$('kind'), family=$('family'), item=$('item'), variant=$('variant'), generator=$('generator');
@@ -51,11 +51,12 @@ function refresh() {
   if(texture) {
     try {
       const rattex=generator.value==='rattex';
-      if (rattex && !textureEngine) throw new Error('RatTex пока недоступен');
-      const tools=rattex?textureEngine().tools:null;
+      if (!textureEngine) throw new Error('RatTex пока недоступен');
+      const tools=textureEngine().tools;
       tiles.forEach((tile,i)=>{
         const v=Number(variant.value);
-        const pixels=tools?ratTexSide(tools,id,v,i,checked).pixels:texturePixels(id,v,i);
+        const pixels=rattex?ratTexSide(tools,id,v,i,checked).pixels:
+          checked(tools.bridge.exportTexture({texture:checked(tools.build.texGenerate(materialRecipe(id,v,i)))})).pixels;
         tile.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(pixels),64,64),0,0);
       });
       texturesReady=true;

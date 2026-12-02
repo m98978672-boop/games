@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createEngine } from '../../ratcore/ratcore.js';
-import { COUNT, VARIANTS, sides, assetName, modelRecipe, texturePixels } from '../assets.js';
+import { COUNT, VARIANTS, sides, assetName, modelRecipe, materialRecipe } from '../assets.js';
 import { clipBoxJoints } from '../joints.js';
 
 test('1024 модели различаются геометрией; все семейства собираются в RatCore', () => {
@@ -19,7 +19,17 @@ test('1024 модели различаются геометрией; все се
 });
 test('каждая текстура имеет четыре варианта и шесть уникальных сторон', () => {
   const unique=new Set();
+  const build=()=>createEngine({packs:['pack:ai-team']}).tools;
+  let tools;
+  function texturePixels(id,v,s,size) {
+    const texture=tools.build.texGenerate(materialRecipe(id,v,s,size));
+    assert.ok(texture.ok,JSON.stringify(texture.error));
+    const result=tools.bridge.exportTexture({texture:texture.data});
+    assert.ok(result.ok);
+    return result.data.pixels;
+  }
   for(let id=0;id<COUNT;id++) for(let v=0;v<VARIANTS;v++) for(let s=0;s<sides.length;s++){
+    if(v===0&&s===0&&id%16===0) tools=build();
     const data=texturePixels(id,v,s,16);
     unique.add(createHash('sha256').update(data).digest('hex'));
     assert.equal(data.length,16*16*4);

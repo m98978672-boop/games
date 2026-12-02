@@ -71,7 +71,8 @@ void main() {
     highp vec2 world = vec2(v_local.x, -v_local.z);
     highp float roughRepair = grain(world, 2.4) * 0.17 + grain(world, 0.38) * 0.13;
     highp float shoulder = smoothstep(w - 0.85, w, min(abs(p.x), abs(p.y)));
-    base *= 1.0 + roughRepair - shoulder * 0.11;
+    highp float ruts = 1.0 - smoothstep(.18,.55,abs(min(abs(p.x),abs(p.y))-2.12));
+    base *= 1.0 + roughRepair - shoulder * 0.11 - ruts*.065;
     if (zebra) base = vec3(0.73, 0.75, 0.72);
     else if (line) base = vec3(0.79, 0.72, 0.50);
     float shade = 0.0;
@@ -101,6 +102,8 @@ void main() {
     highp vec2 detail = abs(normal.x) > 0.6 ? v_local.zy : v_local.xy;
     float paint = grain(detail,0.10) * 0.07;
     float rim = pow(max(normal.y,0.0),3.0) * 0.07;
+    highp float grime = 1.0-smoothstep(.19,.69,v_local.y);
+    paint -= grime*(.10 + grain(detail,.38)*.10);
     base *= 1.0 + paint + rim;
   } else if (u_structure > 0) {
     highp vec2 wall = abs(normal.x) > 0.6 ? v_local.zy : v_local.xy;

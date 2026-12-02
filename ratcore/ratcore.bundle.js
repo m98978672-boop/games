@@ -3297,6 +3297,56 @@ function buildDamagedPixels(pixels, width, height, seed = 101) {
   return out;
 }
 
+const palette = [[179,111,85],[148,155,147],[111,146,151],[191,163,115],[149,119,153],[111,147,113],[98,109,129],[200,188,164]];
+function hash(x,y,seed) {
+  let n=Math.imul(x+1,374761393)^Math.imul(y+1,668265263)^Math.imul(seed+1,1274126177);
+  n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967296;
+}
+const mod=(x,n)=>((x%n)+n)%n;
+function pattern(kind,x,y,n,seed) {
+  const a=hash(x,y,seed)-.5, row=Math.floor(y/n), col=Math.floor(x/n);
+  switch(kind) {
+    case 0: return mod(y,n)<1 || mod(x+(row%2)*n,n*2)<1 ? -29 : 13*hash(Math.floor((x+(row%2)*n)/(n*2)),row,seed)+a*8;
+    case 1: return mod(y,n)<1 || mod(x+row*n,n*4)<1 ? -27 : 12*Math.sin(x*.3+Math.sin(y*.8)*2)+17*(hash(0,row,seed)-.5);
+    case 2: return a>.31 ? 44 : a<-.33 ? -32 : a*7;
+    case 3: return 20*Math.sin(y*.42+2*Math.sin(x*.13))+a*10;
+    case 4: return mod(y,n)<1 || mod(x,n)<1 ? -24 : 14*(1-mod(y,n)/n)+a*3;
+    case 5: return a*18 + 13*(hash(col,row,seed)-.5);
+    case 6: return a*56 + Math.sin((x+y)*.19)*11;
+    case 7: return ((x%2===y%2)?12:-12) + a*8;
+    case 8: return Math.sin(x*.11+y*.15)*22+a*8;
+    case 9: return ((col+row)%2?18:-14)+a*5;
+    case 10:return 42*(hash(x>>1,y>>1,seed)-.5)+a*28;
+    case 11:return 16*(hash(x>>2,y>>2,seed)-.5)+a*10;
+    case 12:return mod(y,n)<2?-31:mod(x+(row%2)*n/2,n)<1?-18:13*(1-mod(y,n)/n)+a*13;
+    case 13:return mod(y,n)<1||mod(x,n)<1?-34:48*(hash(col,row,seed)-.5);
+    case 14:return mod(x+y,n)<2?24:-6+a*7;
+    case 15:return a*27+(hash(x>>2,y>>1,seed)>.82?-26:8);
+  }
+}
+// Authored urban finishes: recesses, face-specific wear and staggered motifs.
+function urbanPixels(w,h,seed,options) {
+  const {family,palette:color,grade,variant,side}=options;
+  for(const [v,max] of [[family,15],[color,7],[grade,7],[variant,3],[side,5]]) {
+    if(!Number.isInteger(v)||v<0||v>max) throw new RangeError('Invalid urban material recipe');
+  }
+  const pixels=new Uint32Array(w*h);
+  const tone=[0,-4,-2,3,12,-13][side];
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+    const u=Math.floor(i*64/w),v=Math.floor(j*64/h);
+    const x=(side%2?v:u)+variant*7, y=(side%2?u:v)+side*3;
+    const broad=hash(u>>3,v>>3,seed)-.5;
+    const dirt=(hash(u>>2,v>>4,seed+9)-.5)*Math.max(0,v-37)*.38;
+    const edge=Math.min(u,v,63-u,63-v);
+    const wear=variant===3 && hash(u,v,seed+17)>.97 ? 22 : 0;
+    const value=pattern(family,x,y,4+grade,seed)*(.90+variant*.11)+variant*4+(grade-3)*2
+      +broad*9+dirt+wear+tone+(edge<2?(side===4?9:-8):0);
+    const [r,g,b]=palette[color].map((c,k)=>clamp(Math.round(c+value+(k===0?dirt*.45:0)),0,255));
+    pixels[j*w+i]=packRGBA(r,g,b,255);
+  }
+  return pixels;
+}
+
 function synthesizeTextureData({
   kind = 'noise',
   width = 32,
@@ -3304,16 +3354,17 @@ function synthesizeTextureData({
   baseColor = '#6688aa',
   accentColor = '#33485c',
   seed = 1337,
+  urban = {},
   withNormals = true,
   withDamaged = true,
 } = {}) {
   const w = clamp(width | 0, 4, 256);
   const h = clamp(height | 0, 4, 256);
-  const pixels = new Uint32Array(w * h);
+  const pixels = kind === 'urban' ? urbanPixels(w,h,seed,urban) : new Uint32Array(w * h);
   const base = parseHexRGB(baseColor, [102, 136, 170]);
   const accent = parseHexRGB(accentColor, [51, 72, 92]);
 
-  for (let y = 0; y < h; y++) {
+  for (let y = 0; kind !== 'urban' && y < h; y++) {
     for (let x = 0; x < w; x++) {
       let t = 0;
       const n = fbm2D((x / w) * 6, (y / h) * 6, { octaves: 3, seed }) * 0.5 + 0.5;
@@ -10893,7 +10944,8 @@ void main() {
     highp vec2 world = vec2(v_local.x, -v_local.z);
     highp float roughRepair = grain(world, 2.4) * 0.17 + grain(world, 0.38) * 0.13;
     highp float shoulder = smoothstep(w - 0.85, w, min(abs(p.x), abs(p.y)));
-    base *= 1.0 + roughRepair - shoulder * 0.11;
+    highp float ruts = 1.0 - smoothstep(.18,.55,abs(min(abs(p.x),abs(p.y))-2.12));
+    base *= 1.0 + roughRepair - shoulder * 0.11 - ruts*.065;
     if (zebra) base = vec3(0.73, 0.75, 0.72);
     else if (line) base = vec3(0.79, 0.72, 0.50);
     float shade = 0.0;
@@ -10923,6 +10975,8 @@ void main() {
     highp vec2 detail = abs(normal.x) > 0.6 ? v_local.zy : v_local.xy;
     float paint = grain(detail,0.10) * 0.07;
     float rim = pow(max(normal.y,0.0),3.0) * 0.07;
+    highp float grime = 1.0-smoothstep(.19,.69,v_local.y);
+    paint -= grime*(.10 + grain(detail,.38)*.10);
     base *= 1.0 + paint + rim;
   } else if (u_structure > 0) {
     highp vec2 wall = abs(normal.x) > 0.6 ? v_local.zy : v_local.xy;
