@@ -1,0 +1,10 @@
+{
+ "updated": "2026-12-03T10:00:00+03:00",
+ "count": 3,
+ "source": "fixture",
+ "proxies": [
+  {"server": "alpha.example-fixture.org", "port": 8443, "secret": "ee7809adb838f02953d8f53df91d2e4b35706574726f766963682e7275", "status": "up", "ours": true},
+  {"server": "alpha.example-fixture.org", "port": 443, "secret": "ee1111111111111111111111111111111111111111111111111111111111111111", "status": "up", "ours": true},
+  {"server": "beta.example-fixture.org", "port": 443, "secret": "00000000000000000000000000000000", "status": "down", "ours": false}
+ ]
+}

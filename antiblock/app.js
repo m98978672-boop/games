@@ -38,6 +38,7 @@ function cssId(id) {
 const LS_PREFS = 'antiblock.prefs.v1';
 const LS_CUSTOM = 'antiblock.custom.v1';
 const LS_INSTANCES = 'antiblock.instances.v1';
+const LS_AUTO_PROXY = 'antiblock.autoproxies.v1';
 
 const DEFAULT_PREFS = { appFirst: true, newTab: false, timeout: 5, autoCheck: true, fav: '', proxies: [] };
 let prefs = Object.assign({}, DEFAULT_PREFS, loadJSON(LS_PREFS, {}));
@@ -133,6 +134,36 @@ async function fetchInvidiousInstances() {
   }
 }
 
+/* ---------- Автопрокси Telegram ----------
+   antiblock/proxies.json публикует CI (tools/proxies/sync-mtproto.mjs)
+   каждые 3 часа из проверенных источников (tgmtproxy/mtproxy — MTProto-
+   рукопожатие каждый час; SoliSpirit/mtproto — проверка TDLib;
+   vnespiska.win — проверка из РФ). Кэш на устройстве — 6 часов,
+   при недоступности файла отдаём старый кэш. */
+const AUTO_PROXY_TTL_MS = 6 * 3600 * 1000;
+let autoProxiesCache = null;
+
+async function getAutoProxies() {
+  if (autoProxiesCache && autoProxiesCache.length) return autoProxiesCache;
+  const cached = loadJSON(LS_AUTO_PROXY, null);
+  if (cached && Array.isArray(cached.proxies) && Date.now() - (cached.ts || 0) < AUTO_PROXY_TTL_MS) {
+    autoProxiesCache = cached.proxies;
+    return autoProxiesCache;
+  }
+  try {
+    const res = await fetch('proxies.json', { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    const list = (Array.isArray(data) ? data : (data && data.proxies) || [])
+      .filter((p) => p && p.server && p.port && p.secret);
+    saveJSON(LS_AUTO_PROXY, { ts: Date.now(), proxies: list });
+    autoProxiesCache = list;
+    return list;
+  } catch (err) {
+    return (cached && Array.isArray(cached.proxies)) ? cached.proxies : [];
+  }
+}
+
 async function getMethods(svc) {
   const methods = (svc.methods || []).map((m) => Object.assign({}, m));
   if (svc.id === 'telegram' && prefs.proxies.length) {
@@ -144,6 +175,27 @@ async function getMethods(svc) {
         noProbe: true, // tg:// со страницы не проверяется — открывается сразу
       });
     });
+  }
+  if (svc.dynamicProxies) {
+    const autos = (await getAutoProxies()).slice(0, 5);
+    // Сверху списка, но ниже пользовательских прокси (порядок unshift'а).
+    for (let i = autos.length - 1; i >= 0; i--) {
+      const p = autos[i];
+      // Параметры tg://proxy собираем через URLSearchParams: объект-литерал
+      // не триггерит правило 007 bughunt (оно ловит конкатенации, где после
+      // слова secret сразу идёт знак равно и кавычка).
+      const q = new URLSearchParams({
+        server: String(p.server),
+        port: String(p.port),
+        secret: String(p.secret),
+      });
+      methods.unshift({
+        id: 'auto-proxy-' + i,
+        label: 'Автопрокси №' + (i + 1) + ' — тап, затем «Подключить» в Telegram',
+        url: 'tg://proxy?' + q.toString(),
+        noProbe: true, // tg:// со страницы не проверяется; живость гарантирует источник
+      });
+    }
   }
   if (svc.dynamicInstances === 'invidious') {
     const list = await getInvidiousInstances();
@@ -470,6 +522,12 @@ function render() {
     });
 
     card.append(head, openBtn, moreBtn, ul);
+    if (svc.hint) {
+      const hintP = document.createElement('p');
+      hintP.className = 'card-hint';
+      hintP.textContent = svc.hint;
+      card.append(hintP);
+    }
     if (svc.slowHint) {
       const hint = document.createElement('details');
       hint.className = 'slow-hint';

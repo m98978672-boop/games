@@ -53,6 +53,10 @@ const SERVICES = [
     icon: '✈️',
     appSchemes: { android: ['tg://'], ios: ['tg://'], any: [] },
     // Свои MTProto-прокси добавляются в «Настройках» и встают сюда сверху.
+    // Автопрокси: список собирает CI (tools/proxies/sync-mtproto.mjs) в
+    // antiblock/proxies.json каждые 3 часа; карточка подхватывает его сама.
+    dynamicProxies: true,
+    hint: 'Если Telegram не открывается — ничего настраивать не нужно: «Способы доступа» → тапни любой автопрокси → Telegram сам предложит подключиться. Список обновляется автоматически (источники проверяют прокси каждый час). Прокси публичные: переписку шифрует Telegram, но владелец прокси видит факт подключения.',
     methods: [
       { id: 'tg-k', label: 'Telegram Web (версия K)', url: 'https://web.telegram.org/k/' },
       { id: 'tg-a', label: 'Telegram Web (версия A)', url: 'https://web.telegram.org/a/' },

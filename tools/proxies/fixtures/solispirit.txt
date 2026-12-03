@@ -1,0 +1,5 @@
+# fixture: проверенные TDLib-ссылки
+https://t.me/proxy?server=ss1.example-fixture.io&port=443&secret=eef0eeb0bd9adc4fd4a93994ee3b2a216b63646e2e79656b74616e65742e636f6d
+https://t.me/proxy?server=ss2.example-fixture.io&port=2020&secret=00000000000000000000000000000000
+мусорная-строка-для-проверки
+ss3.example-fixture.io:443:ee4444444444444444444444444444444444444444444444444444444444444444
