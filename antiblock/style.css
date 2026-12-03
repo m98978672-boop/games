@@ -376,6 +376,12 @@ body {
 
 .dns-guide { margin-top: 10px; }
 .dns-guide summary { cursor: pointer; font-size: 14px; color: var(--accent-2); }
+
+/* ---------- Подсказка «открывается, но медленно» (троттлинг YouTube) ---------- */
+.slow-hint { margin-top: 10px; font-size: 13px; }
+.slow-hint summary { cursor: pointer; color: var(--accent-2); font-size: 13px; }
+.slow-hint div { margin-top: 6px; line-height: 1.55; }
+.slow-hint a { color: var(--accent); }
 .dns-guide code {
   background: var(--bg-soft);
   border: 1px solid var(--line);

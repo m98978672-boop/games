@@ -470,6 +470,17 @@ function render() {
     });
 
     card.append(head, openBtn, moreBtn, ul);
+    if (svc.slowHint) {
+      const hint = document.createElement('details');
+      hint.className = 'slow-hint';
+      hint.setAttribute('data-slow-hint', '');
+      const sum = document.createElement('summary');
+      sum.textContent = '🐢 Открывается, но медленно?';
+      const body = document.createElement('div');
+      body.innerHTML = svc.slowHint;
+      hint.append(sum, body);
+      card.append(hint);
+    }
     wrap.appendChild(card);
   }
 }
@@ -680,7 +691,7 @@ async function runDiagnostics() {
     text = 'Устройство офлайн — проверь Wi-Fi/мобильные данные и повтори диагностику.';
     cls = 'warn-box diag-bad-border';
   } else if (anyDirect) {
-    text = '✅ Прямо сейчас часть ключевых адресов доступна напрямую — «Антиблок» откроет рабочий способ сам. Если какой-то сервис не открывается, нажми «Открыть автоматически»: неподходящие способы будут пропущены.';
+    text = '✅ Прямо сейчас часть ключевых адресов доступна напрямую — «Антиблок» откроет рабочий способ сам. Если какой-то сервис не открывается, нажми «Открыть автоматически»: неподходящие способы будут пропущены. Если сервис (особенно YouTube) открывается, но работает медленно — это плановое замедление провайдером (ТСПУ): веб-способы скорость не чинят, поставь 1.1.1.1 (WARP) или свой VPN (раздел «Свой VPN»); подробности — по подсказке «🐢 Открывается, но медленно?» на карточке.';
     cls = 'warn-box diag-ok-border';
   } else if (anyDoh && !anyDirect) {
     text = '⚠️ Прямые подключения не работают, а шифрованный DNS отвечает — очень похоже на подмену/блокировку DNS или доменов. Что делает это чаще всего: провайдер режет адреса. Free-решения: (1) сменить DNS (инструкция ниже), (2) приложение 1.1.1.1 (Cloudflare WARP), (3) свой VPN — раздел «Свой VPN».' + relayHint;

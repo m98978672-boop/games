@@ -345,3 +345,5 @@ ul.steps-list b, .panel b { color: var(--ink); }
   .cmd { flex-direction: column; align-items: stretch; }
   .cmd .btn { align-self: flex-start; }
 }
+/* Подсказка в панели «медленный YouTube» */
+.panel p.note { color: var(--ink-dim); font-size: 13.5px; margin-top: 10px; }
