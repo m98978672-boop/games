@@ -1,0 +1,566 @@
+/* ============================================================
+   Антиблок — автоматический выбор рабочего способа доступа.
+
+   Всё выполняется в браузере пользователя: страница сама
+   проверяет способы (обычные запросы к адресам, без сервера и
+   без прокси-посредников) и открывает первый живой. На телефоне
+   сначала пробуется установленное приложение.
+
+   «Всё автоматически»:
+     • один клик по карточке — и откроется первый рабочий способ;
+     • ссылка вида …/antiblock/#youtube открывает YouTube сама;
+     • при первом открытии за сессию способы проверяются заранее.
+
+   Правило репозитория: shared/engine.js подключается ДО наших
+   скриптов, shared/engine-bootstrap.js — после (см. index.html).
+   ============================================================ */
+'use strict';
+
+/* ---------- Короткие helpers ---------- */
+const $ = (sel, root) => (root || document).querySelector(sel);
+
+function loadJSON(key, def) {
+  try {
+    const v = JSON.parse(localStorage.getItem(key));
+    return v === null || v === undefined ? def : v;
+  } catch (err) {
+    return def;
+  }
+}
+function saveJSON(key, val) {
+  try { localStorage.setItem(key, JSON.stringify(val)); } catch (err) { /* приватный режим — настройки не сохранятся */ }
+}
+function cssId(id) {
+  return (window.CSS && window.CSS.escape) ? window.CSS.escape(id) : String(id).replace(/["\\]/g, '\\$&');
+}
+
+/* ---------- Настройки ---------- */
+const LS_PREFS = 'antiblock.prefs.v1';
+const LS_CUSTOM = 'antiblock.custom.v1';
+const LS_INSTANCES = 'antiblock.instances.v1';
+
+const DEFAULT_PREFS = { appFirst: true, newTab: false, timeout: 5, autoCheck: true, fav: '', proxies: [] };
+let prefs = Object.assign({}, DEFAULT_PREFS, loadJSON(LS_PREFS, {}));
+let customServices = loadJSON(LS_CUSTOM, []);
+if (!Array.isArray(prefs.proxies)) prefs.proxies = [];
+if (!Array.isArray(customServices)) customServices = [];
+
+function savePrefs() { saveJSON(LS_PREFS, prefs); }
+
+/* ---------- Состояние проверок ---------- */
+const probeCache = Object.create(null); // url -> { ok, ts }
+let invidiousCache = null;
+
+/* ---------- Устройство ---------- */
+function isMobile() {
+  const ua = navigator.userAgent || '';
+  if (/Android|iPhone|iPad|iPod|Windows Phone|IEMobile|Opera Mini/i.test(ua)) return true;
+  return /Macintosh/.test(ua) && typeof navigator.maxTouchPoints === 'number' && navigator.maxTouchPoints > 1;
+}
+function platformKey() {
+  const ua = navigator.userAgent || '';
+  if (/Android/i.test(ua)) return 'android';
+  if (/iPhone|iPad|iPod/i.test(ua)) return 'ios';
+  return 'other';
+}
+
+/* ---------- Сервисы и способы ---------- */
+function allServices() { return SERVICES.concat(customServices); }
+function findService(id) { return allServices().find((s) => s.id === id); }
+
+/* Живые инстансы Invidious (альтернативные клиенты YouTube).
+   Список тянется с публичного API и кэшируется на 12 часов. */
+const INVIDIOUS_FALLBACK = ['https://yewtu.be', 'https://inv.nadeko.net', 'https://invidious.f5.si'];
+
+async function getInvidiousInstances() {
+  if (invidiousCache && invidiousCache.length) return invidiousCache;
+  const cached = loadJSON(LS_INSTANCES, null);
+  if (cached && Array.isArray(cached.urls) && cached.urls.length && Date.now() - cached.ts < 12 * 3600 * 1000) {
+    invidiousCache = cached.urls;
+    return invidiousCache;
+  }
+  invidiousCache = await fetchInvidiousInstances();
+  saveJSON(LS_INSTANCES, { urls: invidiousCache, ts: Date.now() });
+  return invidiousCache;
+}
+
+async function fetchInvidiousInstances() {
+  try {
+    const res = await fetch('https://api.invidious.io/instances.json?pretty=0', { cache: 'no-store', referrerPolicy: 'no-referrer' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    let metas = [];
+    if (Array.isArray(data)) metas = data.map((x) => (Array.isArray(x) ? x[1] : x));
+    else if (data && typeof data === 'object') metas = Object.values(data);
+    const seen = new Set();
+    const urls = [];
+    for (const m of metas) {
+      if (!m || typeof m !== 'object') continue;
+      if (m.api) continue;
+      if (m.type && m.type !== 'https') continue;
+      let u = m.url || m.address;
+      if (!u) continue;
+      u = String(u).trim().replace(/\/+$/, '');
+      if (!/^https:\/\//i.test(u)) continue;
+      let host;
+      try { host = new URL(u).host; } catch (err) { host = u; }
+      if (seen.has(host)) continue;
+      seen.add(host);
+      urls.push(u);
+      if (urls.length >= 6) break;
+    }
+    return urls.length ? urls : INVIDIOUS_FALLBACK;
+  } catch (err) {
+    return INVIDIOUS_FALLBACK;
+  }
+}
+
+async function getMethods(svc) {
+  const methods = (svc.methods || []).map((m) => Object.assign({}, m));
+  if (svc.id === 'telegram' && prefs.proxies.length) {
+    prefs.proxies.filter(Boolean).forEach((p, i) => {
+      methods.unshift({
+        id: 'proxy-' + i,
+        label: 'MTProto-прокси ' + (i + 1) + ' (откроется в приложении)',
+        url: String(p).trim(),
+        noProbe: true, // tg:// со страницы не проверяется — открывается сразу
+      });
+    });
+  }
+  if (svc.dynamicInstances === 'invidious') {
+    const list = await getInvidiousInstances();
+    list.slice(0, 4).forEach((u, i) => {
+      methods.push({ id: 'inv-' + i, label: 'Альтернативный клиент YouTube №' + (i + 1), url: u });
+    });
+  }
+  return methods;
+}
+
+/* ---------- Проверка адреса ----------
+   no-cors-запрос с таймаутом: Promise fulfilled — адрес жив,
+   reject/timeout — не ответили (блокировка, RST, чёрная дыра).
+   Результат кэшируется на 30 секунд. */
+function probeUrl(url, timeoutMs) {
+  const cached = probeCache[url];
+  if (cached && Date.now() - cached.ts < 30000) return Promise.resolve(cached.ok);
+  const limit = timeoutMs || Math.min(15, Math.max(2, prefs.timeout || 5)) * 1000;
+  return new Promise((resolve) => {
+    let target = url;
+    try {
+      const u = new URL(url);
+      u.searchParams.set('_p', Math.random().toString(36).slice(2, 10));
+      target = u.toString();
+    } catch (err) { /* оставляем как есть */ }
+    const ctrl = new AbortController();
+    let settled = false;
+    function finish(ok) {
+      if (settled) return;
+      settled = true;
+      clearTimeout(killer);
+      probeCache[url] = { ok: ok, ts: Date.now() };
+      resolve(ok);
+    }
+    const killer = setTimeout(() => {
+      try { ctrl.abort(); } catch (err) { /* уже отменён */ }
+      finish(false);
+    }, limit);
+    fetch(target, { mode: 'no-cors', cache: 'no-store', referrerPolicy: 'no-referrer', signal: ctrl.signal })
+      .then(() => finish(true))
+      .catch(() => finish(false));
+  });
+}
+function probeAll(urls) { return Promise.all(urls.map((u) => probeUrl(u))); }
+
+/* ---------- Запуск приложения (телефон) ----------
+   Кликаем по схеме (youtube://, tg://). Если страница ушла в фон
+   или потеряла фокус — приложение открылось, веб-фолбэк не нужен. */
+function launchApp(schemes, waitMs) {
+  const ms = waitMs || 1800;
+  return new Promise((resolve) => {
+    let settled = false;
+    function finish(v) { if (settled) return; settled = true; cleanup(); resolve(v); }
+    function onVis() { if (document.hidden) finish('app'); }
+    function onBlur() { if (!document.hasFocus()) finish('app'); }
+    function cleanup() {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('blur', onBlur);
+    }
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('blur', onBlur);
+    const timer = setTimeout(() => finish('fallback'), ms);
+    const list = (schemes || []).filter(Boolean);
+    let i = 0;
+    (function next() {
+      if (settled) return;
+      if (i >= list.length) { finish('fallback'); return; }
+      const href = list[i++];
+      try {
+        const a = document.createElement('a');
+        a.href = href;
+        a.style.display = 'none';
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => a.remove(), 300);
+      } catch (err) { /* браузер не знает схему — идём дальше */ }
+      setTimeout(next, 600);
+    })();
+  });
+}
+function schemesFor(appSchemes) {
+  if (!appSchemes) return [];
+  const list = [];
+  (appSchemes[platformKey()] || []).forEach((s) => list.push(s));
+  (appSchemes.any || []).forEach((s) => list.push(s));
+  return list;
+}
+
+/* ---------- Тост ---------- */
+let toastTimer = null;
+function toast(msg, isErr) {
+  const t = $('#ab-toast');
+  if (!t) return;
+  t.textContent = msg;
+  t.classList.toggle('is-err', Boolean(isErr));
+  t.removeAttribute('hidden');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.setAttribute('hidden', ''), 4200);
+}
+
+/* ---------- Переход ---------- */
+function go(url) {
+  if (prefs.newTab) {
+    const w = window.open(url, '_blank', 'noopener');
+    if (w) return;
+  }
+  window.location.href = url;
+}
+
+/* ---------- «Открыть автоматически» ---------- */
+let openingId = null;
+async function openService(svc) {
+  if (!svc || openingId) return;
+  openingId = svc.id;
+  const btn = document.querySelector('[data-open="' + svc.id + '"]');
+  const original = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = 'Проверяю способы…'; }
+  // Popup-блокеры разрешают новую вкладку только во время прямого клика,
+  // поэтому при режиме «в новой вкладке» открываем её заранее.
+  let preWin = null;
+  if (prefs.newTab) {
+    try { preWin = window.open('about:blank', '_blank'); } catch (err) { preWin = null; }
+  }
+  let handedOff = false;
+  function navigateTo(url) {
+    if (preWin && !preWin.closed) {
+      try { preWin.location.href = url; handedOff = true; return; } catch (err) { /* падаем в обычный переход */ }
+    }
+    window.location.href = url;
+  }
+  try {
+    const methods = await getMethods(svc);
+    const probeables = methods.filter((m) => !m.noProbe);
+
+    // 1) На телефоне сначала пробуем установленное приложение.
+    if (prefs.appFirst && isMobile() && svc.appSchemes) {
+      const schemes = schemesFor(svc.appSchemes);
+      if (schemes.length) {
+        if (btn) btn.textContent = 'Пробую приложение…';
+        const res = await launchApp(schemes, 1800);
+        if (res === 'app') {
+          toast('Открываю приложение ' + svc.name + '…');
+          if (preWin && !preWin.closed) preWin.close();
+          return;
+        }
+      }
+    }
+
+    // 2) Веб-способы: проверяем все параллельно и открываем
+    //    первый рабочий по приоритету (протокол не работает — берём следующий).
+    if (probeables.length) {
+      if (btn) btn.textContent = 'Проверяю способы…';
+      const results = await probeAll(probeables.map((m) => m.url));
+      renderBadgeFor(svc, probeables, results);
+      refreshMethodsList(svc);
+      const idx = results.findIndex(Boolean);
+      if (idx >= 0) {
+        toast('Открываю: ' + probeables[idx].label);
+        navigateTo(probeables[idx].url);
+        return;
+      }
+    }
+    toast('Ни один способ не сработал для ' + svc.name + '. Добавьте прокси в настройках или включите VPN.', true);
+  } finally {
+    if (preWin && !handedOff && !preWin.closed) { try { preWin.close(); } catch (err) { /* уже закрыта */ } }
+    openingId = null;
+    if (btn) { btn.disabled = false; btn.textContent = original; }
+  }
+}
+
+/* ---------- «Проверить все» ---------- */
+async function checkAll(quiet) {
+  const btn = $('#ab-check-all');
+  if (btn && btn.disabled) return;
+  const oldLabel = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = 'Проверяю…'; }
+  try {
+    await Promise.all(allServices().map(async (svc) => {
+      const methods = await getMethods(svc);
+      const probeables = methods.filter((m) => !m.noProbe);
+      if (!probeables.length) return;
+      const results = await probeAll(probeables.map((m) => m.url));
+      renderBadgeFor(svc, probeables, results);
+      refreshMethodsList(svc);
+    }));
+    if (!quiet) toast('Проверка завершена: зелёный — доступно, жёлтый — через резерв, красный — ничего не сработало.');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = oldLabel; }
+  }
+}
+
+/* ---------- Отрисовка ---------- */
+function renderBadgeFor(svc, probeables, results) {
+  const badge = document.querySelector('#card-' + cssId(svc.id) + ' [data-badge]');
+  if (!badge) return;
+  const first = results.findIndex(Boolean);
+  badge.classList.remove('b-ok', 'b-warn', 'b-bad');
+  if (first === -1) { badge.classList.add('b-bad'); badge.textContent = 'Нет рабочего способа'; }
+  else if (first === 0) { badge.classList.add('b-ok'); badge.textContent = 'Доступно'; }
+  else { badge.classList.add('b-warn'); badge.textContent = 'Работает через резерв'; }
+}
+
+function refreshMethodsList(svc) {
+  const ul = document.querySelector('#card-' + cssId(svc.id) + ' [data-methods]');
+  if (ul && !ul.hasAttribute('hidden')) renderMethods(svc);
+}
+
+async function renderMethods(svc) {
+  const ul = document.querySelector('#card-' + cssId(svc.id) + ' [data-methods]');
+  if (!ul) return;
+  const methods = await getMethods(svc);
+  ul.textContent = '';
+  for (const m of methods) {
+    const li = document.createElement('li');
+    li.className = 'method';
+
+    const dot = document.createElement('span');
+    dot.className = 'dot';
+    if (m.noProbe) {
+      dot.classList.add('d-na');
+      dot.title = 'Открывается приложением напрямую, проверке не подлежит';
+    } else {
+      const cached = probeCache[m.url];
+      dot.classList.add(cached ? (cached.ok ? 'd-ok' : 'd-bad') : 'd-unknown');
+    }
+
+    const label = document.createElement('span');
+    label.className = 'mlabel';
+    label.textContent = m.label;
+
+    const openBtn = document.createElement('button');
+    openBtn.type = 'button';
+    openBtn.className = 'mini';
+    openBtn.textContent = 'открыть';
+    openBtn.addEventListener('click', () => go(m.url));
+
+    li.append(dot, label, openBtn);
+    ul.appendChild(li);
+  }
+}
+
+function render() {
+  const wrap = $('#ab-cards');
+  if (!wrap) return;
+  wrap.textContent = '';
+  for (const svc of allServices()) {
+    const card = document.createElement('article');
+    card.className = 'card';
+    card.id = 'card-' + svc.id;
+
+    const head = document.createElement('div');
+    head.className = 'card-head';
+    const icon = document.createElement('span');
+    icon.className = 'icon';
+    icon.setAttribute('aria-hidden', 'true');
+    icon.textContent = svc.icon || '🌐';
+    const titles = document.createElement('div');
+    titles.className = 'head-text';
+    const h3 = document.createElement('h3');
+    h3.textContent = svc.name;
+    const badge = document.createElement('span');
+    badge.className = 'badge';
+    badge.setAttribute('data-badge', '');
+    badge.textContent = 'не проверено';
+    titles.append(h3, badge);
+    head.append(icon, titles);
+    if (svc.custom) {
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'del';
+      del.textContent = '✕';
+      del.title = 'Удалить сервис';
+      del.addEventListener('click', () => {
+        customServices = customServices.filter((s) => s.id !== svc.id);
+        saveJSON(LS_CUSTOM, customServices);
+        if (prefs.fav === svc.id) { prefs.fav = ''; savePrefs(); }
+        render();
+        updateFavButton();
+        toast('Сервис «' + svc.name + '» удалён');
+      });
+      head.appendChild(del);
+    }
+
+    const openBtn = document.createElement('button');
+    openBtn.type = 'button';
+    openBtn.className = 'btn primary block';
+    openBtn.setAttribute('data-open', svc.id);
+    openBtn.textContent = 'Открыть автоматически';
+    openBtn.addEventListener('click', () => openService(svc));
+
+    const moreBtn = document.createElement('button');
+    moreBtn.type = 'button';
+    moreBtn.className = 'btn ghost block';
+    moreBtn.setAttribute('data-more', svc.id);
+    moreBtn.setAttribute('aria-expanded', 'false');
+    moreBtn.textContent = 'Способы доступа ▾';
+
+    const ul = document.createElement('ul');
+    ul.className = 'methods';
+    ul.setAttribute('data-methods', '');
+    ul.setAttribute('hidden', '');
+
+    moreBtn.addEventListener('click', async () => {
+      const willHide = !ul.hasAttribute('hidden');
+      if (willHide) ul.setAttribute('hidden', '');
+      else { ul.removeAttribute('hidden'); await renderMethods(svc); }
+      moreBtn.setAttribute('aria-expanded', String(!willHide));
+      moreBtn.textContent = willHide ? 'Способы доступа ▾' : 'Способы доступа ▴';
+    });
+
+    card.append(head, openBtn, moreBtn, ul);
+    wrap.appendChild(card);
+  }
+}
+
+/* ---------- Настройки: UI ---------- */
+function updateFavButton() {
+  const btn = $('#ab-fav-open');
+  if (!btn) return;
+  const svc = findService(prefs.fav);
+  if (!svc) { btn.setAttribute('hidden', ''); return; }
+  btn.removeAttribute('hidden');
+  btn.textContent = 'Открыть ' + svc.name + ' автоматически';
+  btn.onclick = () => openService(svc);
+}
+
+function addCustomService() {
+  const name = $('#st-cust-name').value.trim();
+  const icon = $('#st-cust-icon').value.trim() || '🌐';
+  const raw = $('#st-cust-urls').value.trim();
+  if (!name || !raw) { toast('Укажите название и хотя бы один адрес', true); return; }
+  const urls = raw.split(/[\s,;]+/).map((u) => u.trim()).filter((u) => /^https?:\/\//i.test(u));
+  if (!urls.length) { toast('Не нашлось валидных адресов (http/https)', true); return; }
+  const id = 'custom-' + Date.now().toString(36);
+  customServices.push({
+    id: id,
+    name: name,
+    icon: icon,
+    custom: true,
+    methods: urls.map((u, i) => ({
+      id: id + '-' + i,
+      label: u.replace(/^https?:\/\//i, '').split('/')[0],
+      url: u,
+    })),
+  });
+  saveJSON(LS_CUSTOM, customServices);
+  $('#st-cust-name').value = '';
+  $('#st-cust-icon').value = '';
+  $('#st-cust-urls').value = '';
+  render();
+  updateFavButton();
+  toast('Сервис «' + name + '» добавлен');
+}
+
+function initSettings() {
+  $('#st-appfirst').checked = Boolean(prefs.appFirst);
+  $('#st-newtab').checked = Boolean(prefs.newTab);
+  $('#st-autocheck').checked = Boolean(prefs.autoCheck);
+  $('#st-timeout').value = String(Math.min(15, Math.max(2, prefs.timeout || 5)));
+  $('#st-proxies').value = (prefs.proxies || []).join('\n');
+
+  const favSel = $('#st-fav');
+  favSel.textContent = '';
+  const empty = document.createElement('option');
+  empty.value = '';
+  empty.textContent = '— не выбран —';
+  favSel.appendChild(empty);
+  for (const svc of allServices()) {
+    const opt = document.createElement('option');
+    opt.value = svc.id;
+    opt.textContent = svc.name;
+    favSel.appendChild(opt);
+  }
+  favSel.value = prefs.fav || '';
+
+  $('#st-appfirst').addEventListener('change', (e) => { prefs.appFirst = e.target.checked; savePrefs(); });
+  $('#st-newtab').addEventListener('change', (e) => { prefs.newTab = e.target.checked; savePrefs(); });
+  $('#st-autocheck').addEventListener('change', (e) => { prefs.autoCheck = e.target.checked; savePrefs(); });
+  $('#st-timeout').addEventListener('change', (e) => {
+    const v = parseInt(e.target.value, 10);
+    prefs.timeout = Math.min(15, Math.max(2, isNaN(v) ? 5 : v));
+    e.target.value = String(prefs.timeout);
+    savePrefs();
+  });
+  $('#st-proxies').addEventListener('change', (e) => {
+    prefs.proxies = e.target.value.split('\n').map((s) => s.trim()).filter(Boolean);
+    savePrefs();
+    toast(prefs.proxies.length ? 'Прокси сохранено: ' + prefs.proxies.length : 'Список прокси очищен');
+  });
+  favSel.addEventListener('change', (e) => { prefs.fav = e.target.value; savePrefs(); updateFavButton(); });
+
+  $('#ab-cust-add').addEventListener('click', addCustomService);
+  $('#ab-reset').addEventListener('click', () => {
+    if (!window.confirm('Сбросить все настройки и свои сервисы?')) return;
+    [LS_PREFS, LS_CUSTOM, LS_INSTANCES].forEach((k) => { try { localStorage.removeItem(k); } catch (err) { /* noop */ } });
+    try { sessionStorage.removeItem('antiblock.checked'); } catch (err) { /* noop */ }
+    window.location.reload();
+  });
+}
+
+/* ---------- Старт ---------- */
+function init() {
+  render();
+  initSettings();
+  updateFavButton();
+
+  $('#ab-check-all').addEventListener('click', () => checkAll(false));
+  $('#ab-settings-toggle').addEventListener('click', () => {
+    const panel = $('#ab-settings');
+    const willHide = !panel.hasAttribute('hidden');
+    if (willHide) panel.setAttribute('hidden', '');
+    else panel.removeAttribute('hidden');
+    $('#ab-settings-toggle').setAttribute('aria-expanded', String(!willHide));
+  });
+  $('#ab-settings-close').addEventListener('click', () => {
+    $('#ab-settings').setAttribute('hidden', '');
+    $('#ab-settings-toggle').setAttribute('aria-expanded', 'false');
+  });
+
+  // Всё автоматически: ссылка …/antiblock/#telegram открывает сервис сама.
+  const hash = decodeURIComponent((window.location.hash || '').replace(/^#/, '')).trim();
+  if (hash) {
+    const svc = findService(hash);
+    if (svc) setTimeout(() => openService(svc), 350);
+  } else if (prefs.autoCheck) {
+    // При первом открытии за сессию способы проверяются заранее.
+    let checked = false;
+    try {
+      checked = Boolean(sessionStorage.getItem('antiblock.checked'));
+      sessionStorage.setItem('antiblock.checked', '1');
+    } catch (err) { /* приватный режим — проверим без метки */ }
+    if (!checked) setTimeout(() => checkAll(true), 600);
+  }
+}
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+else init();

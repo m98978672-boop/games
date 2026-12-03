@@ -240,6 +240,14 @@
       "engine": "../shared/engine.js",
       "badge": "topbar",
       "note": "ГЛАДИАТОРЫ: ЖЕЛЕЗО И РАЗУМ 3D — 3D-конструктор боевых роботов, доска алгоритмов «Таблички на верёвочках» и обучаемая нейросеть на RatCore v1.0.0 + Пульт публикации (publish.html)"
+    },
+    {
+      "id": "antiblock",
+      "path": "antiblock/index.html",
+      "kind": "department",
+      "engine": "../shared/engine.js",
+      "badge": "topbar",
+      "note": "Антиблок: автоматический выбор рабочего способа доступа к YouTube, Telegram и другим сервисам (проверка из браузера пользователя, без сервера)"
     }
   ],
   "excluded": [

@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0d0c">
+  <meta name="robots" content="index, follow">
+  <title>Антиблок — автооткрытие YouTube, Telegram и других сервисов</title>
+  <meta name="description" content="Бесплатный хаб: сам проверяет с вашего устройства, какие способы доступа к YouTube, Telegram и другим сервисам работают прямо сейчас, и открывает первый рабочий. Без сервера, без установки, всё автоматически.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Games — Библиотека игр (Библ Игры)">
+  <meta property="og:title" content="Антиблок — автоматический выбор рабочего способа доступа">
+  <meta property="og:description" content="Один клик — и страница сама найдёт рабочий путь в YouTube, Telegram и другие сервисы: приложение, сайт или резервный клиент.">
+  <link rel="canonical" href="https://m98978672-boop.github.io/games/antiblock/">
+  <link rel="icon" href="../site/assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="top-row">
+      <a class="brand" href="../index.html" aria-label="Games — на главную">
+        <span class="brand-icon" aria-hidden="true">G</span>
+        <span><strong>АНТИБЛОК</strong><small>раздел витрины Games</small></span>
+      </a>
+      <div class="engine-hud-slot" data-engine-badge aria-label="Движок"></div>
+    </div>
+    <h1>Доступ к сервисам — <em>автоматически</em></h1>
+    <p class="lede">
+      Страница сама проверяет с вашего устройства, какие пути в YouTube, Telegram и другие
+      сервисы живы прямо сейчас, и открывает первый рабочий: установленное приложение на
+      телефоне, сайт или резервный клиент. Протокол не работает — берётся следующий.
+    </p>
+    <div class="toolbar">
+      <button type="button" class="btn primary" id="ab-fav-open" hidden>Открыть автоматически</button>
+      <button type="button" class="btn" id="ab-check-all">Проверить все способы</button>
+      <button type="button" class="btn ghost" id="ab-settings-toggle" aria-expanded="false" aria-controls="ab-settings">⚙ Настройки</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="ab-cards" class="cards" aria-label="Сервисы"></section>
+
+    <section id="ab-settings" class="panel" hidden aria-label="Настройки">
+      <div class="panel-head">
+        <h2>Настройки</h2>
+        <button type="button" class="del" id="ab-settings-close" aria-label="Закрыть настройки">✕</button>
+      </div>
+
+      <label class="row"><input type="checkbox" id="st-appfirst"> Сначала пробовать приложение (на телефоне)</label>
+      <label class="row"><input type="checkbox" id="st-newtab"> Открывать в новой вкладке</label>
+      <label class="row"><input type="checkbox" id="st-autocheck"> Проверять способы автоматически при открытии страницы</label>
+      <label class="row">Таймаут проверки способа:
+        <input type="number" id="st-timeout" min="2" max="15" step="1"> сек
+      </label>
+      <label class="row">Любимый сервис (кнопка в шапке; по ссылке с #якорем откроется сам)
+        <select id="st-fav"></select>
+      </label>
+
+      <h3>MTProto-прокси для Telegram</h3>
+      <p class="hint">По одной ссылке в строке, формат: tg://proxy?server=…&amp;port=…&amp;secret=… . Появятся в списке способов Telegram сверху и открываются приложением в обход блокировки.</p>
+      <textarea id="st-proxies" rows="3" spellcheck="false" placeholder="tg://proxy?server=example.org&amp;port=443&amp;secret=..."></textarea>
+
+      <h3>Свой сервис</h3>
+      <div class="cust-form">
+        <input type="text" id="st-cust-name" placeholder="Название" maxlength="40">
+        <input type="text" id="st-cust-icon" placeholder="Иконка (эмодзи)" maxlength="4">
+        <textarea id="st-cust-urls" rows="2" spellcheck="false" placeholder="Адреса через запятую или пробел: https://… , https://…"></textarea>
+        <button type="button" class="btn" id="ab-cust-add">Добавить сервис</button>
+      </div>
+
+      <button type="button" class="btn danger" id="ab-reset">Сбросить все настройки</button>
+    </section>
+
+    <section class="info">
+      <details>
+        <summary>Как это работает и честные ограничения</summary>
+        <div class="info-body">
+          <h3>Как это работает</h3>
+          <ul>
+            <li>Проверка идёт прямо из вашего браузера: обычные запросы к адресам. Сервера-посредника нет, данные никуда не отправляются.</li>
+            <li>У каждого сервиса несколько способов входа (версии сайта, приложение, резервные клиенты). Открывается первый рабочий по списку приоритета — если протокол не работает, автоматически берётся следующий.</li>
+            <li>Для YouTube дополнительно подгружаются живые инстансы Invidious — альтернативные клиенты с официальным API YouTube.</li>
+            <li>Сделайте страницу домашней и добавьте в адрес #youtube или #telegram (или #google, #whatsapp, #x, #discord) — сервис откроется сам, без единого клика.</li>
+          </ul>
+          <h3>Чего это не делает</h3>
+          <ul>
+            <li>Это не VPN и не прокси: трафик не шифруется и не перенаправляется через чужие серверы.</li>
+            <li>Если провайдер блокирует весь домен или режет соединение на уровне сети (DPI/SNI), ни один веб-адрес не поможет — тогда нужен VPN или прокси. Для Telegram можно добавить свой MTProto-прокси в настройках выше.</li>
+            <li>Полностью бесплатных и безлимитных сервисов «убрать все блокировки» почти не бывает — относитесь скептически к обещаниям «одной кнопки».</li>
+            <li>Результат проверки — снимок доступности из вашей сети в этот момент; иногда страница-заглушка провайдера выглядит как «рабочий» сайт.</li>
+          </ul>
+        </div>
+      </details>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p>Антиблок — статичная страница витрины Games. Все проверки идут из вашего браузера, настройки хранятся только на вашем устройстве. Движок: <span data-engine-version="short"></span></p>
+  </footer>
+
+  <div id="ab-toast" class="toast" hidden role="status" aria-live="polite"></div>
+
+  <!-- Правило репозитория: движок — до скриптов раздела, bootstrap — после. -->
+  <script src="../shared/engine.js"></script>
+  <script src="services.js"></script>
+  <script src="app.js"></script>
+  <script src="../shared/engine-bootstrap.js" defer></script>
+</body>
+</html>
