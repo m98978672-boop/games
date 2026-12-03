@@ -413,3 +413,13 @@ test('движущийся автомобиль наносит урон, сто�
   stepTraffic([car],1,dt,null,[p]);
   assert.equal(car.progress,157.55);
 });
+
+test('модели из трёх ракурсов размещены в 15 парках и блокируют проход через корпус',()=>{
+  const parks=city.chunks.filter(c=>c.nearProps.length);
+  assert.equal(parks.length,15);
+  for(const p of parks) {
+    const px=p.x===-16&&p.y===-16?4.8:-4.8;
+    assert.ok(blocked(city,p.x+px,p.y+5.1));
+    assert.equal(p.nearProps.length,1);
+  }
+});

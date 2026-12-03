@@ -723,6 +723,7 @@ function render(now) {
     else if (distance > cutoff + 8) detailed.delete(c.near);
     const shape = detailed.has(c.near) ? c.near : c.far;
     if (shape) ids.push(shape);
+    if (distance<42) ids.push(...c.nearProps);
   }
   const pulse = checked(T.anim.sampleClip({ id: 'beacon-hover', timeSec: t })).value;
   for (const actor of city.actors) {
