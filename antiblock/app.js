@@ -47,6 +47,24 @@ if (!Array.isArray(customServices)) customServices = [];
 
 function savePrefs() { saveJSON(LS_PREFS, prefs); }
 
+/* ---------- Ретранслятор (Supabase Edge Function) ----------
+   Последний слой защиты: когда провайдер режет сам сайт, но supabase.co
+   доступен, страница открывается через ретранслятор в твоём проекте
+   Supabase. Исходник и тесты: supabase/functions/antiblock-relay/ в репозитории.
+   Токен отсекает случайных ботов; репозиторий публичный — настоящей
+   секретностью он не является. */
+const RELAY_KEY = 'b54721ba6e27ef22a92d966d57746ade';
+const DEFAULT_RELAY_BASE = 'https://cuhfnzgytndyntpbnbda.supabase.co/functions/v1/antiblock-relay';
+
+function relayBase() {
+  if (typeof prefs.relay !== 'string') return DEFAULT_RELAY_BASE;
+  return prefs.relay.trim().replace(/\?.*$/, '').replace(/\/+$/, '');
+}
+function relayEnabled() { return relayBase() !== ''; }
+function relayWrap(target) {
+  return relayBase() + '?key=' + encodeURIComponent(RELAY_KEY) + '&url=' + encodeURIComponent(target);
+}
+
 /* ---------- Состояние проверок ---------- */
 const probeCache = Object.create(null); // url -> { ok, ts }
 let invidiousCache = null;
@@ -132,6 +150,19 @@ async function getMethods(svc) {
     list.slice(0, 4).forEach((u, i) => {
       methods.push({ id: 'inv-' + i, label: 'Альтернативный клиент YouTube №' + (i + 1), url: u });
     });
+  }
+  // Ретранслятор — всегда последний: пробуем, когда всё прямое не сработало.
+  // Точка у него означает «ретранслятор жив», а не «цель доступна через него».
+  if (svc.relay !== false && relayEnabled()) {
+    const firstWeb = methods.find((m) => !m.noProbe);
+    if (firstWeb) {
+      methods.push({
+        id: 'relay',
+        label: 'Ретранслятор (Supabase) — крайний случай',
+        url: relayWrap(firstWeb.url),
+        probeUrl: relayBase(),
+      });
+    }
   }
   return methods;
 }
@@ -280,7 +311,7 @@ async function openService(svc) {
     //    первый рабочий по приоритету (протокол не работает — берём следующий).
     if (probeables.length) {
       if (btn) btn.textContent = 'Проверяю способы…';
-      const results = await probeAll(probeables.map((m) => m.url));
+      const results = await probeAll(probeables.map((m) => m.probeUrl || m.url));
       renderBadgeFor(svc, probeables, results);
       refreshMethodsList(svc);
       const idx = results.findIndex(Boolean);
@@ -309,7 +340,7 @@ async function checkAll(quiet) {
       const methods = await getMethods(svc);
       const probeables = methods.filter((m) => !m.noProbe);
       if (!probeables.length) return;
-      const results = await probeAll(probeables.map((m) => m.url));
+      const results = await probeAll(probeables.map((m) => m.probeUrl || m.url));
       renderBadgeFor(svc, probeables, results);
       refreshMethodsList(svc);
     }));
@@ -350,7 +381,7 @@ async function renderMethods(svc) {
       dot.classList.add('d-na');
       dot.title = 'Открывается приложением напрямую, проверке не подлежит';
     } else {
-      const cached = probeCache[m.url];
+      const cached = probeCache[m.probeUrl || m.url];
       dot.classList.add(cached ? (cached.ok ? 'd-ok' : 'd-bad') : 'd-unknown');
     }
 
@@ -488,6 +519,7 @@ function initSettings() {
   $('#st-autocheck').checked = Boolean(prefs.autoCheck);
   $('#st-timeout').value = String(Math.min(15, Math.max(2, prefs.timeout || 5)));
   $('#st-proxies').value = (prefs.proxies || []).join('\n');
+  $('#st-relay').value = (typeof prefs.relay === 'string') ? prefs.relay : DEFAULT_RELAY_BASE;
 
   const favSel = $('#st-fav');
   favSel.textContent = '';
@@ -516,6 +548,13 @@ function initSettings() {
     prefs.proxies = e.target.value.split('\n').map((s) => s.trim()).filter(Boolean);
     savePrefs();
     toast(prefs.proxies.length ? 'Прокси сохранено: ' + prefs.proxies.length : 'Список прокси очищен');
+  });
+  $('#st-relay').addEventListener('change', (e) => {
+    prefs.relay = e.target.value.trim();
+    savePrefs();
+    toast(relayEnabled() ? 'Ретранслятор сохранён — учитывается как крайний способ' : 'Ретранслятор отключён');
+    render();
+    updateFavButton();
   });
   favSel.addEventListener('change', (e) => { prefs.fav = e.target.value; savePrefs(); updateFavButton(); });
 
@@ -602,7 +641,17 @@ async function runDiagnostics() {
   });
   const anyDirect = directResults.some(Boolean);
 
-  // 2) DoH-резвинг (параллельно по провайдерам и доменам)
+  // 2) Ретранслятор (если настроен) — доступен ли крайний слой
+  let relayOk = null;
+  if (relayEnabled()) {
+    relayOk = await probeUrl(relayBase(), 6000);
+    diagLine(
+      (relayOk ? '🟢 ' : '🔴 ') + 'ретранслятор (Supabase): ' + (relayOk ? 'доступен' : 'недоступен'),
+      relayOk ? 'diag-ok' : 'diag-bad',
+    );
+  }
+
+  // 3) DoH-резвинг (параллельно по провайдерам и доменам)
   const dohPairs = [];
   for (const provider of DOH_PROVIDERS) {
     for (const name of DOH_TEST_DOMAINS) dohPairs.push({ provider, name });
@@ -621,7 +670,10 @@ async function runDiagnostics() {
   const firstIp = dohResults.find(Boolean);
   if (firstIp) diagLine('пример ответа DoH: ' + DOH_TEST_DOMAINS[0] + ' → ' + firstIp);
 
-  // 3) Вывод
+  // 4) Вывод
+  const relayHint = relayOk
+    ? ' Ретранслятор (Supabase) доступен — «Антиблок» попробует открыть через него автоматически.'
+    : '';
   let text;
   let cls = 'warn-box';
   if (!navigator.onLine) {
@@ -631,10 +683,10 @@ async function runDiagnostics() {
     text = '✅ Прямо сейчас часть ключевых адресов доступна напрямую — «Антиблок» откроет рабочий способ сам. Если какой-то сервис не открывается, нажми «Открыть автоматически»: неподходящие способы будут пропущены.';
     cls = 'warn-box diag-ok-border';
   } else if (anyDoh && !anyDirect) {
-    text = '⚠️ Прямые подключения не работают, а шифрованный DNS отвечает — очень похоже на подмену/блокировку DNS или доменов. Что делает это чаще всего: провайдер режет адреса. Free-решения: (1) сменить DNS (инструкция ниже), (2) приложение 1.1.1.1 (Cloudflare WARP), (3) свой VPN — раздел «Свой VPN».';
+    text = '⚠️ Прямые подключения не работают, а шифрованный DNS отвечает — очень похоже на подмену/блокировку DNS или доменов. Что делает это чаще всего: провайдер режет адреса. Free-решения: (1) сменить DNS (инструкция ниже), (2) приложение 1.1.1.1 (Cloudflare WARP), (3) свой VPN — раздел «Свой VPN».' + relayHint;
     cls = 'warn-box diag-warn-border';
   } else {
-    text = '❌ И прямые подключения, и шифрованный DNS недоступны — сеть сильно ограничена или лежит. Попробуй мобильный интернет (иногда он идёт в обход), приложение 1.1.1.1 или Tor Browser (см. панель «Инструменты»).';
+    text = '❌ И прямые подключения, и шифрованный DNS недоступны — сеть сильно ограничена или лежит. Попробуй мобильный интернет (иногда он идёт в обход), приложение 1.1.1.1 или Tor Browser (см. панель «Инструменты»).' + relayHint;
     cls = 'warn-box diag-bad-border';
   }
   if (verdict) {
