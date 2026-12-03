@@ -1,3 +1,4 @@
+import { modelReferences, materialReferences } from './asset-references.js';
 import { ratTexSide } from './ratcore-assets.js';
 import { modelFamilies, materialFamilies, sides, assetName, modelRecipe, materialRecipe } from './assets.js';
 import { clipBoxJoints } from './joints.js';
@@ -12,13 +13,16 @@ const tiles=sides.map(label=>{
 });
 const options=(field,labels)=>field.replaceChildren(...labels.map((label,i)=>new Option(label,String(i))));
 const isTexture=()=>kind.value==='texture';
+const creating=()=>kind.value==='create';
+const subject=$('subject');
+const autoRecipe=()=>[{tool:'build.auto',args:{name:subject.value,seed:32}}];
 const selected=()=>Number(family.value)*64+Number(item.value);
 const checked=r=>{ if(!r.ok) throw new Error(r.error.message); return r.data; };
 let T, loadedId, currentEntity, engine, textureEngine, texturesReady=false;
 function draw() {
   if (!T||isTexture()) return;
   try {
-    const id=selected();
+    const id=creating()?`auto:${subject.value}`:selected();
     if (id!==loadedId) {
       // Replace the preview session to keep the geometry vault and GPU cache bounded.
       if (loadedId !== undefined) {
@@ -28,10 +32,13 @@ function draw() {
       }
       loadedId=undefined;
       checked(T.look.setBackend({backend:'webgl2',gl}));
-      const ops=clipBoxJoints(modelRecipe(id));
+      const ops=creating()?autoRecipe():clipBoxJoints(modelRecipe(id));
       const mesh=checked(T.build.fromRecipe({ops,preserveColors:true,stitch:false}));
       currentEntity='preview';
       checked(T.build.placeEntity({id:currentEntity,mesh,x:0,y:0,h:1}));
+      const inspection=checked(T.build.inspect({mesh}));
+      const silhouette=checked(T.build.readability({mesh,subject:creating()?subject.value:undefined}));
+      $('mesh-report').textContent=`${inspection.triCount} треугольников · ${silhouette.verdict}`;
       loadedId=id;
     }
     const angle=Number($('angle').value)*Math.PI/180;
@@ -42,7 +49,16 @@ function draw() {
 }
 function refresh() {
   const texture=isTexture(), id=selected();
+  $('reference').textContent=`Реальный аналог: ${(texture?materialReferences:modelReferences)[id>>6]}.`;
   $('name').textContent=`${assetName(id,texture)} · ${String(id+1).padStart(4,'0')}`;
+  $('quick').hidden=texture||creating();
+  family.parentElement.hidden=item.parentElement.hidden=creating();
+  $('create-fields').hidden=!creating();
+  if(creating()){
+    $('name').textContent=subject.selectedOptions[0].textContent;
+    $('reference').textContent='Оригинальная модель собирается инструментом RatCore build.auto.';
+    $('subject-guide').textContent=T?checked(T.build.proportions({subject:subject.value})).asPersonSeesIt??'Готовая форма из библиотеки движка.':'Загрузка движка…';
+  }
   $('variant-field').hidden=$('generator-field').hidden=$('texture').hidden=!texture;
   $('model').hidden=texture;
   $('download').textContent=texture?'Скачать PNG · 6 сторон':'Скачать рецепт RatCore · JSON';
@@ -70,20 +86,22 @@ function refresh() {
 function setupItems(){ options(item,Array.from({length:64},(_,i)=>assetName(Number(family.value)*64+i,isTexture())));refresh(); }
 kind.onchange=()=>{options(family,isTexture()?materialFamilies:modelFamilies);setupItems();};
 family.onchange=setupItems;
-item.onchange=variant.onchange=generator.onchange=refresh;
+item.onchange=variant.onchange=generator.onchange=subject.onchange=refresh;
+for(const button of $('quick').querySelectorAll('button')) button.onclick=()=>{family.value=button.dataset.family;setupItems();};
 $('angle').oninput=draw;
+for(const button of $('view-presets').querySelectorAll('button')) button.onclick=()=>{$('angle').value=button.dataset.angle;draw();};
 $('download').onclick=()=>{
   const id=selected(), variantNumber=Number(variant.value)+1, source=generator.value==='rattex'?'-rattex':'';
   const download=(blob,ext)=>{
     if(!blob) return;
     const url=URL.createObjectURL(blob), link=document.createElement('a');
-    link.href=url;link.download=`polis-${ext==='png'?`texture-${id+1}-v${variantNumber}${source}`:`model-${id+1}`}.${ext}`;link.click();
+    link.href=url;link.download=`polis-${ext==='png'?`texture-${id+1}-v${variantNumber}${source}`:creating()?`auto-${subject.value}`:`model-${id+1}`}.${ext}`;link.click();
     setTimeout(()=>URL.revokeObjectURL(url),1000);
   };
   if(isTexture()){
     const atlas=document.createElement('canvas');atlas.width=192;atlas.height=128;
     const ctx=atlas.getContext('2d');tiles.forEach((tile,i)=>ctx.drawImage(tile,(i%3)*64,Math.floor(i/3)*64));atlas.toBlob(blob=>download(blob,'png'));
-  } else download(new Blob([JSON.stringify({modelId:`polis-${id+1}`,ops:clipBoxJoints(modelRecipe(id)),preserveColors:true,stitch:false},null,2)],{type:'application/json'}),'json');
+  } else download(new Blob([JSON.stringify({modelId:`polis-${id+1}`,ops:creating()?autoRecipe():clipBoxJoints(modelRecipe(id)),preserveColors:true,stitch:false},null,2)],{type:'application/json'}),'json');
 };
 kind.onchange();
 status.textContent=gl?'Загрузка RatCore…':'WebGL 2 недоступен. Рецепт всё равно можно скачать.';

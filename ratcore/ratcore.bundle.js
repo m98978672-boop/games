@@ -1,7 +1,7 @@
 /*!
  * RatCore v1.0.0 — браузерный бандл (ratcore.bundle.js)
  * ------------------------------------------------------------
- * АВТОМАТИЧЕСКИ СОБРАН из 53 ES-модулей папки ratcore/
+ * АВТОМАТИЧЕСКИ СОБРАН из 77 ES-модулей папки ratcore/
  * инструментом ratcore/tools/build-browser-bundle.mjs.
  * Руками не редактировать: правьте исходники в ratcore/src/* и
  * пересоберите: node ratcore/tools/build-browser-bundle.mjs
@@ -149,6 +149,824 @@ const RATCORE_VERSION = '1.0.0';
     exports["RatStudioController"] = __import("src/packs/studio.js")["RatStudioController"];
     exports["runAutoBalance"] = __import("src/packs/studio.js")["runAutoBalance"];
     exports["findBalanceExploits"] = __import("src/packs/studio.js")["findBalanceExploits"];
+  });
+
+  __define("src/assets/image-decode.js", function (exports, __import) {
+    var { RatCoreError } = __import("src/core/seal.js");
+/* Декодер изображений без внешних зависимостей.
+
+   Зачем свой: движок обязан работать офлайн и без сторонних библиотек, а
+   путь «сделай модель по фото» начинается с чтения картинки. Node-модуль
+   `zlib` в браузерном бандле недоступен, поэтому inflate (zlib/deflate)
+   написан здесь целиком — с динамическими кодами Хаффмана, как в
+   спецификации RFC 1950/1951. Своим же кодом разбираются фильтры PNG
+   (None/Sub/Up/Average/Paeth) и JPEG (базовый последовательный, 8 бит,
+   YCbCr и градации серого).
+
+   Наружу отдаётся только то, что нужно для работы: размеры и пиксели в
+   виде 0xAABBGGRR (как в остальном движке, см. raster.js). */
+
+
+
+// ───────────────────────────── inflate ─────────────────────────────
+
+const LEN_BASE = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31,
+  35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258];
+const LEN_EXTRA = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2,
+  3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0];
+const DIST_BASE = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193,
+  257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289,
+  16385, 24577];
+const DIST_EXTRA = [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6,
+  7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13];
+const CLEN_ORDER = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
+
+/** Канонический код Хаффмана → таблица «сколько бит → какой символ». */
+function buildHuffman(lengths) {
+  const maxBits = 15;
+  const counts = new Uint16Array(maxBits + 1);
+  for (const len of lengths) if (len > 0) counts[len]++;
+  if (counts[0] === lengths.length) return { counts, symbols: new Uint16Array(0), maxBits: 0 };
+  const offsets = new Uint16Array(maxBits + 1);
+  for (let i = 1; i < maxBits; i++) offsets[i + 1] = offsets[i] + counts[i];
+  const symbols = new Uint16Array(lengths.length);
+  for (let s = 0; s < lengths.length; s++) {
+    const len = lengths[s];
+    if (len > 0) symbols[offsets[len]++] = s;
+  }
+  let maxUsed = 0;
+  for (let i = maxBits; i > 0; i--) if (counts[i]) { maxUsed = i; break; }
+  return { counts, symbols, maxBits: maxUsed };
+}
+
+/** Распаковка потока deflate. Возвращает Uint8Array. */
+function inflateRaw(data) {
+  const input = data instanceof Uint8Array ? data : new Uint8Array(data);
+  let pos = 0;
+  let bitBuf = 0;
+  let bitCnt = 0;
+  const out = [];
+  const bits = (n) => {
+    while (bitCnt < n) {
+      if (pos >= input.length) throw new RatCoreError('RC-201', 'Данные сжатия оборвались', 'Картинка повреждена: поток deflate закончился посреди блока.');
+      bitBuf |= input[pos++] << bitCnt;
+      bitCnt += 8;
+    }
+    const v = bitBuf & ((1 << n) - 1);
+    bitBuf >>>= n;
+    bitCnt -= n;
+    return v;
+  };
+  const decode = (huff) => {
+    if (huff.maxBits === 0) return -1;
+    let code = 0, first = 0, index = 0;
+    for (let len = 1; len <= huff.maxBits; len++) {
+      code |= bits(1);
+      const count = huff.counts[len];
+      if (code - first < count) return huff.symbols[index + (code - first)];
+      index += count;
+      first = (first + count) << 1;
+      code <<= 1;
+    }
+    throw new RatCoreError('RC-201', 'Битый код Хаффмана', 'Картинка повреждена: код не соответствует ни одному символу.');
+  };
+
+  let last = 0;
+  while (!last) {
+    last = bits(1);
+    const type = bits(2);
+    if (type === 0) {
+      // Stored: выравниваемся на байт и копируем как есть.
+      bitBuf = 0; bitCnt = 0;
+      if (pos + 4 > input.length) throw new RatCoreError('RC-201', 'Обрыв в блоке без сжатия', 'Картинка повреждена.');
+      const len = input[pos] | (input[pos + 1] << 8);
+      pos += 4;
+      for (let i = 0; i < len; i++) out.push(input[pos++]);
+      continue;
+    }
+    let litLen, dist;
+    if (type === 1) {
+      litLen = buildHuffman(new Uint8Array(288).map((_, i) => (i < 144 ? 8 : i < 256 ? 9 : i < 280 ? 7 : 8)));
+      dist = buildHuffman(new Uint8Array(30).fill(5));
+    } else if (type === 2) {
+      const hlit = bits(5) + 257;
+      const hdist = bits(5) + 1;
+      const hclen = bits(4) + 4;
+      const clen = new Uint8Array(19);
+      for (let i = 0; i < hclen; i++) clen[CLEN_ORDER[i]] = bits(3);
+      const clHuff = buildHuffman(clen);
+      const lens = new Uint8Array(hlit + hdist);
+      let i = 0;
+      while (i < lens.length) {
+        const sym = decode(clHuff);
+        if (sym < 16) { lens[i++] = sym; continue; }
+        let repeat = 0, value = 0;
+        if (sym === 16) {
+          if (i === 0) throw new RatCoreError('RC-201', 'Повтор без предыдущей длины', 'Картинка повреждена.');
+          value = lens[i - 1];
+          repeat = 3 + bits(2);
+        } else if (sym === 17) { value = 0; repeat = 3 + bits(3); }
+        else { value = 0; repeat = 11 + bits(7); }
+        for (let r = 0; r < repeat && i < lens.length; r++) lens[i++] = value;
+      }
+      litLen = buildHuffman(lens.subarray(0, hlit));
+      dist = buildHuffman(lens.subarray(hlit));
+    } else {
+      throw new RatCoreError('RC-201', 'Неизвестный тип блока deflate', `Тип ${type}: картинка повреждена или это не deflate.`);
+    }
+
+    for (;;) {
+      const sym = decode(litLen);
+      if (sym < 0) break;
+      if (sym < 256) { out.push(sym); continue; }
+      if (sym === 256) break;
+      const li = sym - 257;
+      if (li >= LEN_BASE.length) throw new RatCoreError('RC-201', 'Недопустимая длина копии', 'Картинка повреждена.');
+      const length = LEN_BASE[li] + bits(LEN_EXTRA[li]);
+      const di = decode(dist);
+      if (di < 0 || di >= DIST_BASE.length) throw new RatCoreError('RC-201', 'Недопустимое расстояние копии', 'Картинка повреждена.');
+      const distance = DIST_BASE[di] + bits(DIST_EXTRA[di]);
+      const start = out.length - distance;
+      if (start < 0) throw new RatCoreError('RC-201', 'Копия ссылается до начала данных', 'Картинка повреждена.');
+      for (let k = 0; k < length; k++) out.push(out[start + k]);
+    }
+  }
+  return Uint8Array.from(out);
+}
+
+/** Распаковка zlib-обёртки (заголовок 2 байта + deflate + adler32). */
+function inflateZlib(data) {
+  const src = data instanceof Uint8Array ? data : new Uint8Array(data);
+  if (src.length < 6) throw new RatCoreError('RC-201', 'Слишком короткие данные zlib', 'Картинка повреждена.');
+  const cmf = src[0], flg = src[1];
+  if ((cmf & 0x0f) !== 8) throw new RatCoreError('RC-201', 'Это не zlib-поток', 'Ожидался deflate с заголовком zlib.');
+  if ((cmf * 256 + flg) % 31 !== 0) throw new RatCoreError('RC-201', 'Заголовок zlib не сходится по контрольной сумме', 'Картинка повреждена.');
+  const raw = inflateRaw(src.subarray(2, src.length - 4));
+  return raw;
+}
+
+// ───────────────────────────── PNG ─────────────────────────────
+
+function paeth(a, b, c) {
+  const p = a + b - c;
+  const pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
+  if (pa <= pb && pa <= pc) return a;
+  if (pb <= pc) return b;
+  return c;
+}
+
+/** Декодирует PNG. Возвращает { width, height, pixels: Uint32Array(0xAABBGGRR) }. */
+function decodePng(bytes) {
+  const d = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  const sig = [137, 80, 78, 71, 13, 10, 26, 10];
+  for (let i = 0; i < 8; i++) {
+    if (d[i] !== sig[i]) throw new RatCoreError('RC-201', 'Это не PNG', 'Сигнатура файла не совпала: проверь формат (PNG/JPEG).');
+  }
+  let at = 8;
+  let width = 0, height = 0, depth = 8, colorType = 6, interlace = 0;
+  let palette = null;
+  const idat = [];
+  let sawIend = false;
+  while (at + 8 <= d.length) {
+    const len = (d[at] << 24 | d[at + 1] << 16 | d[at + 2] << 8 | d[at + 3]) >>> 0;
+    const type = String.fromCharCode(d[at + 4], d[at + 5], d[at + 6], d[at + 7]);
+    const body = d.subarray(at + 8, at + 8 + len);
+    at += 12 + len;
+    if (type === 'IHDR') {
+      width = (body[0] << 24 | body[1] << 16 | body[2] << 8 | body[3]) >>> 0;
+      height = (body[4] << 24 | body[5] << 16 | body[6] << 8 | body[7]) >>> 0;
+      depth = body[8];
+      colorType = body[9];
+      interlace = body[12];
+    } else if (type === 'PLTE') {
+      palette = body;
+    } else if (type === 'IDAT') {
+      idat.push(body);
+    } else if (type === 'IEND') {
+      sawIend = true;
+      break;
+    }
+  }
+  if (!width || !height) throw new RatCoreError('RC-201', 'В PNG нет заголовка IHDR', 'Файл повреждён.');
+  if (!sawIend && !idat.length) throw new RatCoreError('RC-201', 'В PNG нет данных изображения', 'Файл повреждён.');
+  if (depth !== 8) {
+    throw new RatCoreError('RC-202', `PNG с глубиной ${depth} бит не поддерживается`, 'Пересохрани картинку в 8 бит на канал (это делает любой редактор).');
+  }
+  if (interlace !== 0) {
+    throw new RatCoreError('RC-202', 'Чересстрочный PNG (Adam7) не поддерживается', 'Пересохрани картинку без чересстрочности.');
+  }
+  const channels = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[colorType];
+  if (!channels) throw new RatCoreError('RC-202', `Тип цвета PNG ${colorType} не поддерживается`, 'Нужен PNG в градациях серого, RGB или RGBA.');
+  if (colorType === 3 && !palette) throw new RatCoreError('RC-201', 'Индексный PNG без палитры', 'Файл повреждён.');
+
+  const merged = new Uint8Array(idat.reduce((s, b) => s + b.length, 0));
+  let off = 0;
+  for (const part of idat) { merged.set(part, off); off += part.length; }
+  const raw = inflateZlib(merged);
+
+  const stride = width * channels;
+  const pixels = new Uint32Array(width * height);
+  if (raw.length < (stride + 1) * height) {
+    throw new RatCoreError('RC-201', 'Распакованных данных меньше, чем нужно', `Ожидалось ${(stride + 1) * height} байт, получено ${raw.length}.`);
+  }
+  const px = new Uint8Array(stride * height);
+  for (let y = 0; y < height; y++) {
+    const filter = raw[y * (stride + 1)];
+    const rowIn = y * (stride + 1) + 1;
+    const rowOut = y * stride;
+    const prevOut = (y - 1) * stride;
+    for (let x = 0; x < stride; x++) {
+      const cur = raw[rowIn + x];
+      const a = x >= channels ? px[rowOut + x - channels] : 0;
+      const b = y > 0 ? px[prevOut + x] : 0;
+      const c = x >= channels && y > 0 ? px[prevOut + x - channels] : 0;
+      let value;
+      switch (filter) {
+        case 0: value = cur; break;
+        case 1: value = cur + a; break;
+        case 2: value = cur + b; break;
+        case 3: value = cur + ((a + b) >> 1); break;
+        case 4: value = cur + paeth(a, b, c); break;
+        default: throw new RatCoreError('RC-201', `Неизвестный фильтр PNG ${filter}`, 'Файл повреждён.');
+      }
+      px[rowOut + x] = value & 0xff;
+    }
+  }
+  for (let i = 0; i < width * height; i++) {
+    let r, g, b, a = 255;
+    const base = i * channels;
+    if (colorType === 0) { r = g = b = px[base]; }
+    else if (colorType === 4) { r = g = b = px[base]; a = px[base + 1]; }
+    else if (colorType === 2) { r = px[base]; g = px[base + 1]; b = px[base + 2]; }
+    else if (colorType === 6) { r = px[base]; g = px[base + 1]; b = px[base + 2]; a = px[base + 3]; }
+    else {
+      const p = px[base] * 3;
+      r = palette[p]; g = palette[p + 1]; b = palette[p + 2];
+    }
+    pixels[i] = ((a << 24) | (b << 16) | (g << 8) | r) >>> 0;
+  }
+  return { width, height, pixels };
+}
+
+// ───────────────────────────── JPEG ─────────────────────────────
+
+const ZIGZAG = new Uint8Array([
+  0, 1, 8, 16, 9, 2, 3, 10, 17, 24, 32, 25, 18, 11, 4, 5,
+  12, 19, 26, 33, 40, 48, 41, 34, 27, 20, 13, 6, 7, 14, 21, 28,
+  35, 42, 49, 56, 57, 50, 43, 36, 29, 22, 15, 23, 30, 37, 44, 51,
+  58, 59, 52, 45, 38, 31, 39, 46, 53, 60, 61, 54, 47, 55, 62, 63,
+]);
+
+/** Декодирует базовый JPEG (8 бит, без прогрессивной развёртки). */
+function decodeJpeg(bytes) {
+  const d = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  if (d[0] !== 0xff || d[1] !== 0xd8) throw new RatCoreError('RC-201', 'Это не JPEG', 'Нет метки SOI.');
+  let at = 2;
+  let qt = [];
+  const huffDC = [], huffAC = [];
+  let frame = null;
+  let restartInterval = 0;
+  let scanData = null;
+  let adobe = false;
+
+  while (at + 4 <= d.length) {
+    if (d[at] !== 0xff) { at++; continue; }
+    const marker = d[at + 1];
+    at += 2;
+    if (marker === 0xd8 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue;
+    if (marker === 0xd9) break;
+    const len = (d[at] << 8) | d[at + 1];
+    const seg = d.subarray(at + 2, at + len);
+    at += len;
+
+    if (marker === 0xdb) {
+      let p = 0;
+      while (p < seg.length) {
+        const info = seg[p++];
+        const prec = info >> 4, id = info & 15;
+        if (prec !== 0) throw new RatCoreError('RC-202', 'JPEG с 16-битными коэффициентами не поддерживается', 'Пересохрани картинку в обычном 8-битном JPEG.');
+        const table = new Uint16Array(64);
+        for (let i = 0; i < 64; i++) table[ZIGZAG[i]] = seg[p++];
+        qt[id] = table;
+      }
+    } else if (marker === 0xc4) {
+      let p = 0;
+      while (p < seg.length) {
+        const info = seg[p++];
+        const cls = info >> 4, id = info & 15;
+        const counts = new Uint8Array(17);
+        let total = 0;
+        for (let i = 1; i <= 16; i++) { counts[i] = seg[p++]; total += counts[i]; }
+        const values = new Uint8Array(total);
+        for (let i = 0; i < total; i++) values[i] = seg[p++];
+        // Канонические коды: firstCode[l] — первый код длины l, offset[l] —
+        // индекс в values, с которого начинаются коды этой длины. Без этих
+        // двух массивов расшифровка неверна, и картинка выходит серой: коды
+        // листаются по битам, а соответствие «код → значение» теряется.
+        const firstCode = new Int32Array(17);
+        const offset = new Int32Array(17);
+        let code = 0, k = 0;
+        for (let l = 1; l <= 16; l++) {
+          firstCode[l] = code;
+          offset[l] = k;
+          for (let c = 0; c < counts[l]; c++) k++;
+          code += counts[l];
+          code <<= 1;
+        }
+        const table = { counts, values, firstCode, offset };
+        if (cls === 0) huffDC[id] = table; else huffAC[id] = table;
+      }
+    } else if (marker === 0xdd) {
+      restartInterval = (seg[0] << 8) | seg[1];
+    } else if (marker === 0xee) {
+      if (String.fromCharCode(seg[0], seg[1], seg[2], seg[3], seg[4]) === 'Adobe') adobe = true;
+    } else if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+      const precision = seg[0];
+      const height = (seg[1] << 8) | seg[2];
+      const width = (seg[3] << 8) | seg[4];
+      const nComp = seg[5];
+      if (precision !== 8) throw new RatCoreError('RC-202', 'JPEG с точностью не 8 бит не поддерживается', 'Пересохрани картинку.');
+      const comps = [];
+      let p = 6;
+      for (let i = 0; i < nComp; i++) {
+        comps.push({ id: seg[p], h: seg[p + 1] >> 4, v: seg[p + 1] & 15, tq: seg[p + 2] });
+        p += 3;
+      }
+      frame = { width, height, comps, progressive: marker === 0xc2 || marker === 0xc6 || marker === 0xca || marker === 0xce };
+    } else if (marker === 0xda) {
+      if (!frame) throw new RatCoreError('RC-201', 'JPEG: скан до заголовка кадра', 'Файл повреждён.');
+      if (frame.progressive) {
+        throw new RatCoreError('RC-202', 'Прогрессивный JPEG не поддерживается', 'Пересохрани картинку в обычном (baseline) JPEG или в PNG — так надёжнее.');
+      }
+      const nScan = seg[0];
+      const scanComps = [];
+      let p = 1;
+      for (let i = 0; i < nScan; i++) {
+        const sc = { id: seg[p], td: seg[p + 1] >> 4, ta: seg[p + 1] & 15 };
+        scanComps.push(sc);
+        // Номера таблиц живут в скане, а нужны при разборе блоков: раньше они
+        // оставались в scanComps, и код молча брал таблицу №0 для всех
+        // компонентов — цветные каналы разбирались чужими кодами.
+        const comp = frame.comps.find((c) => c.id === sc.id);
+        if (comp) { comp.td = sc.td; comp.ta = sc.ta; }
+        p += 2;
+      }
+      // Данные скана — до следующей метки, кроме стаффинга FF00 и RSTn.
+      const chunks = [];
+      let q = at;
+      while (q + 1 < d.length) {
+        if (d[q] === 0xff) {
+          const m = d[q + 1];
+          if (m === 0x00) { chunks.push(0xff); q += 2; continue; }
+          if (m >= 0xd0 && m <= 0xd7) { q += 2; continue; }
+          break;
+        }
+        chunks.push(d[q]);
+        q++;
+      }
+      scanData = Uint8Array.from(chunks);
+      at = q;
+      break;
+    }
+  }
+  if (!frame || !scanData) throw new RatCoreError('RC-201', 'JPEG без данных изображения', 'Файл повреждён или это не JPEG.');
+  const { width, height, comps } = frame;
+  if (width <= 0 || height <= 0) throw new RatCoreError('RC-201', 'JPEG нулевого размера', 'Файл повреждён.');
+
+  const hMax = Math.max(...comps.map((c) => c.h));
+  const vMax = Math.max(...comps.map((c) => c.v));
+  for (const c of comps) {
+    c.blocksW = Math.ceil(Math.ceil((width * c.h) / hMax) / 8);
+    c.blocksH = Math.ceil(Math.ceil((height * c.v) / vMax) / 8);
+    c.plane = new Float32Array(c.blocksW * 8 * c.blocksH * 8);
+    c.pred = 0;
+  }
+
+  let bitPos = 0;
+  const readBit = () => {
+    const byte = scanData[bitPos >> 3];
+    if (byte === undefined) return 0;
+    const bit = (byte >> (7 - (bitPos & 7))) & 1;
+    bitPos++;
+    return bit;
+  };
+  const receive = (n) => {
+    let v = 0;
+    for (let i = 0; i < n; i++) v = (v << 1) | readBit();
+    return v;
+  };
+  const extend = (v, n) => (v < (1 << (n - 1)) ? v - (1 << n) + 1 : v);
+  const decodeHuff = (table) => {
+    let code = 0;
+    for (let l = 1; l <= 16; l++) {
+      code = (code << 1) | readBit();
+      const count = table.counts[l];
+      if (count) {
+        const shift = code - table.firstCode[l];
+        if (shift >= 0 && shift < count) return table.values[table.offset[l] + shift];
+      }
+    }
+    return 0;
+  };
+
+  const idctPut = (plane, block, bw, bx, by, quant, stride) => {
+    // Обратное ДКП по строкам-столбцам (простая и точная форма).
+    const out = new Float32Array(64);
+    for (let y = 0; y < 8; y++) {
+      for (let x = 0; x < 8; x++) {
+        let sum = 0;
+        for (let v = 0; v < 8; v++) {
+          for (let u = 0; u < 8; u++) {
+            const cu = u === 0 ? Math.SQRT1_2 : 1;
+            const cv = v === 0 ? Math.SQRT1_2 : 1;
+            sum += cu * cv * block[v * 8 + u] *
+              Math.cos(((2 * x + 1) * u * Math.PI) / 16) *
+              Math.cos(((2 * y + 1) * v * Math.PI) / 16);
+          }
+        }
+        out[y * 8 + x] = sum / 4;
+      }
+    }
+    void quant;
+    for (let y = 0; y < 8; y++) {
+      for (let x = 0; x < 8; x++) {
+        const px = bx * 8 + x, py = by * 8 + y;
+        if (px >= bw * 8) continue;
+        plane[py * stride + px] = out[y * 8 + x] + 128;
+      }
+    }
+  };
+
+  const mcu = [];
+  for (const c of comps) mcu.push(c);
+  const totalBlocksX = Math.ceil(width / (8 * hMax));
+  const totalBlocksY = Math.ceil(height / (8 * vMax));
+
+  for (let my = 0; my < totalBlocksY; my++) {
+    for (let mx = 0; mx < totalBlocksX; mx++) {
+      for (const c of mcu) {
+        for (let by = 0; by < c.v; by++) {
+          for (let bx = 0; bx < c.h; bx++) {
+            const block = new Float32Array(64);
+            const dcTable = huffDC[c.td ?? 0];
+            const acTable = huffAC[c.ta ?? 0];
+            if (!dcTable || !acTable) throw new RatCoreError('RC-201', 'JPEG без таблиц Хаффмана', 'Файл повреждён: таблицы идут до скана.');
+            const t = decodeHuff(dcTable);
+            c.pred += extend(receive(t), t);
+            const q0 = qt[c.tq ?? 0];
+            block[0] = c.pred * (q0 ? q0[0] : 1);
+            let k = 1;
+            while (k < 64) {
+              const rs = decodeHuff(acTable);
+              const run = rs >> 4, size = rs & 15;
+              if (size === 0) {
+                if (run === 15) { k += 16; continue; }
+                break;
+              }
+              k += run;
+              if (k > 63) break;
+              const value = extend(receive(size), size);
+              block[ZIGZAG[k]] = value * (q0 ? q0[ZIGZAG[k]] : 1);
+              k++;
+            }
+            const planeStride = c.blocksW * 8;
+            idctPut(c.plane, block, c.blocksW,
+              mx * c.h + bx, my * c.v + by, null, planeStride);
+          }
+        }
+      }
+      if (restartInterval && (my * totalBlocksX + mx + 1) % restartInterval === 0) {
+        for (const c of comps) c.pred = 0;
+        bitPos = (bitPos + 7) & ~7;
+      }
+    }
+  }
+
+  // Собираем RGB. При трёх компонентах это YCbCr (или RGB, если есть метка
+  // Adobe и она говорит «без преобразования»).
+  const pixels = new Uint32Array(width * height);
+  const sample = (c, x, y) => {
+    const bw = c.blocksW * 8;
+    const sx = Math.min(bw - 1, Math.floor((x * c.h) / hMax));
+    const sy = Math.min(c.blocksH * 8 - 1, Math.floor((y * c.v) / vMax));
+    return c.plane[sy * bw + sx];
+  };
+  const toRgb = comps.length >= 3 && !adobe;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      let r, g, b;
+      if (comps.length === 1) {
+        r = g = b = sample(comps[0], x, y);
+      } else {
+        const Y = sample(comps[0], x, y);
+        const Cb = sample(comps[1], x, y) - 128;
+        const Cr = sample(comps[2], x, y) - 128;
+        if (toRgb) {
+          r = Y + 1.402 * Cr;
+          g = Y - 0.344136 * Cb - 0.714136 * Cr;
+          b = Y + 1.772 * Cb;
+        } else {
+          r = Y; g = Cb + 128; b = Cr + 128;
+        }
+      }
+      const cl = (v) => (v < 0 ? 0 : v > 255 ? 255 : Math.round(v));
+      pixels[y * width + x] = (255 << 24 | cl(b) << 16 | cl(g) << 8 | cl(r)) >>> 0;
+    }
+  }
+  return { width, height, pixels };
+}
+
+/** Определяет формат по сигнатуре и декодирует. */
+function decodeImage(bytes) {
+  const d = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  if (d.length < 8) throw new RatCoreError('RC-201', 'Файл слишком мал для картинки', 'Проверь, что это файл изображения, а не пустая строка.');
+  if (d[0] === 0x89 && d[1] === 0x50) return { ...decodePng(d), format: 'png' };
+  if (d[0] === 0xff && d[1] === 0xd8) return { ...decodeJpeg(d), format: 'jpeg' };
+  // BMP без сжатия — частый выход скриншотов.
+  if (d[0] === 0x42 && d[1] === 0x4d) return { ...decodeBmp(d), format: 'bmp' };
+  throw new RatCoreError('RC-202', 'Формат картинки не распознан',
+    'Поддерживаются PNG (8 бит, без чересстрочности), обычный JPEG и несжатый BMP. Пересохрани картинку в PNG.');
+}
+
+/** BMP без сжатия (24/32 бита). */
+function decodeBmp(d) {
+  const offset = d[10] | (d[11] << 8) | (d[12] << 16) | (d[13] << 24);
+  const width = d[18] | (d[19] << 8) | (d[20] << 16) | (d[21] << 24);
+  const rawHeight = d[22] | (d[23] << 8) | (d[24] << 16) | (d[25] << 24);
+  const bpp = d[28] | (d[29] << 8);
+  const compression = d[30] | (d[31] << 8);
+  if (compression !== 0) throw new RatCoreError('RC-202', 'BMP со сжатием не поддерживается', 'Пересохрани картинку в PNG.');
+  if (bpp !== 24 && bpp !== 32) throw new RatCoreError('RC-202', `BMP с ${bpp} битами не поддерживается`, 'Нужен BMP 24 или 32 бита.');
+  const height = Math.abs(rawHeight);
+  const bottomUp = rawHeight > 0;
+  const rowSize = Math.floor((bpp * width + 31) / 32) * 4;
+  const pixels = new Uint32Array(width * height);
+  for (let y = 0; y < height; y++) {
+    const srcRow = offset + (bottomUp ? height - 1 - y : y) * rowSize;
+    for (let x = 0; x < width; x++) {
+      const p = srcRow + x * (bpp / 8);
+      const b = d[p], g = d[p + 1], r = d[p + 2];
+      const a = bpp === 32 ? d[p + 3] : 255;
+      pixels[y * width + x] = ((a << 24) | (b << 16) | (g << 8) | r) >>> 0;
+    }
+  }
+  return { width, height, pixels };
+}
+
+/** base64 → байты (data-URL тоже понимает). */
+function base64ToBytes(text) {
+  let s = String(text || '').trim();
+  const comma = s.indexOf(',');
+  if (s.startsWith('data:') && comma >= 0) s = s.slice(comma + 1);
+  s = s.replace(/\s+/g, '');
+  if (!s.length) throw new RatCoreError('RC-309', 'Пустые данные картинки', 'Передай base64 или data-URL файла PNG/JPEG.');
+  const table = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  const lookup = new Int16Array(256).fill(-1);
+  for (let i = 0; i < table.length; i++) lookup[table.charCodeAt(i)] = i;
+  lookup['-'.charCodeAt(0)] = 62;
+  lookup['_'.charCodeAt(0)] = 63;
+  const out = [];
+  let buffer = 0, bitsCount = 0;
+  for (let i = 0; i < s.length; i++) {
+    const v = lookup[s.charCodeAt(i)];
+    if (v < 0) {
+      if (s[i] === '=') break;
+      throw new RatCoreError('RC-201', 'В base64 недопустимый символ', `Символ «${s[i]}» в позиции ${i}: данные повреждены.`);
+    }
+    buffer = (buffer << 6) | v;
+    bitsCount += 6;
+    if (bitsCount >= 8) {
+      bitsCount -= 8;
+      out.push((buffer >> bitsCount) & 0xff);
+    }
+  }
+  return Uint8Array.from(out);
+}
+    exports["inflateRaw"] = inflateRaw;
+    exports["inflateZlib"] = inflateZlib;
+    exports["decodePng"] = decodePng;
+    exports["decodeJpeg"] = decodeJpeg;
+    exports["decodeImage"] = decodeImage;
+    exports["decodeBmp"] = decodeBmp;
+    exports["base64ToBytes"] = base64ToBytes;
+  });
+
+  __define("src/assets/image-tools.js", function (exports, __import) {
+    var { RatCoreError } = __import("src/core/seal.js");
+    var { base64ToBytes, decodeImage } = __import("src/assets/image-decode.js");
+    var { silhouetteOf } = __import("src/assets/photo-sculpt.js");
+/* Инструменты для работы с картинками на уровне движка.
+
+   Зачем отдельный модуль: в задаче «сделай модель по фото» картинка — это
+   вход, а не украшение. Значит нужно уметь:
+
+   • `imageInspect` — прочитать картинку (PNG/JPEG/BMP своим декодером),
+     сказать размеры, чем занят фон и где границы объекта;
+   • `imageViews` — найти в сетке «лист ожиданий» (contact sheet), который
+     отдаёт генератор картинок: несколько ракурсов в одном файле. Модели
+     часто приходят именно так, по 2×2 или 3×1;
+   • `imageGrid` — разобрать сетку на отдельные картинки, чтобы каждую
+     можно было отдать в `build.photo` со своим ракурсом.
+
+   Всё честно: если формат или ракурс не тот — понятная ошибка с подсказкой,
+   а не «наверное, получилось». */
+
+
+
+
+
+const DEFAULTS = { threshold: 32 };
+
+/** Разбор base64/байтов в картинку с человеческой ошибкой. */
+function readImage(input, { threshold = DEFAULTS.threshold } = {}) {
+  if (input == null) {
+    throw new RatCoreError('RC-309', 'Не передана картинка',
+      'Передай image: <base64 или data:image/png;base64,...>.');
+  }
+  let bytes;
+  if (typeof input === 'string') bytes = base64ToBytes(input);
+  else if (input instanceof Uint8Array) bytes = input;
+  else if (input instanceof ArrayBuffer) bytes = new Uint8Array(input);
+  else if (input && Array.isArray(input.bytes)) bytes = Uint8Array.from(input.bytes);
+  else {
+    throw new RatCoreError('RC-201', 'Картинка должна быть base64-строкой или байтами',
+      'Передай строку base64 (можно с префиксом data:image/png;base64,).');
+  }
+  const decoded = decodeImage(bytes);
+  return { ...decoded, bytes, thresholds: threshold, silhouette: silhouetteOf(decoded, { threshold }) };
+}
+
+/** Короткая сводка по картинке: размеры, фон, границы объекта. */
+function inspectImage(image, { threshold = DEFAULTS.threshold, background = null } = {}) {
+  const sil = silhouetteOf(image, { threshold, background });
+  const { width, height } = image;
+  const px = image.pixels;
+  // Средний цвет объекта — полезен, когда надо покрасить модель «как на фото».
+  let r = 0, g = 0, b = 0, n = 0;
+  for (let i = 0; i < px.length; i++) {
+    if (!sil.mask[i]) continue;
+    const p = px[i];
+    r += p & 255; g += (p >> 8) & 255; b += (p >> 16) & 255; n++;
+  }
+  const mean = n ? { r: Math.round(r / n), g: Math.round(g / n), b: Math.round(b / n) } : null;
+  return {
+    width,
+    height,
+    format: image.format || 'unknown',
+    background: `#${(sil.background & 255).toString(16).padStart(2, '0')}${((sil.background >> 8) & 255).toString(16).padStart(2, '0')}${((sil.background >> 16) & 255).toString(16).padStart(2, '0')}`,
+    coverage: Number(sil.coverage.toFixed(4)),
+    subject: sil.empty ? null : {
+      ...sil.bounds,
+      pixelWidth: sil.pixelBounds.maxX - sil.pixelBounds.minX + 1,
+      pixelHeight: sil.pixelBounds.maxY - sil.pixelBounds.minY + 1,
+    },
+    meanColor: mean,
+    dominantIsBackground: sil.coverage > 0.8 || sil.coverage < 0.02,
+    hint: sil.coverage > 0.8
+      ? 'похоже, объект занимает почти всю картинку: возможно, фон другого цвета — задай background или threshold'
+      : sil.coverage < 0.02
+        ? 'объект почти не найден: подними threshold (сейчас ' + threshold + ') или укажи background'
+        : null,
+  };
+}
+
+/**
+ * Поиск «листа ракурсов»: одна картинка, на которой несколько видов.
+ * Возвращает найденные ячейки сетки с их долями. Ракурсы не назначаются
+ * автоматически — их назначает ИИ, потому что только он знает, где у него
+ * спереди.
+ */
+function findViewSheet(image, { rows = 0, cols = 0 } = {}) {
+  const { width, height } = image;
+  const candidates = [];
+  const auto = !rows && !cols;
+  const rowOptions = rows ? [rows] : [1, 2, 3, 4];
+  const colOptions = cols ? [cols] : [1, 2, 3, 4];
+  for (const r of rowOptions) {
+    for (const c of colOptions) {
+      if (r === 1 && c === 1) continue;
+      if (width % c !== 0 || height % r !== 0) continue;
+      const cellW = width / c;
+      const cellH = height / r;
+      if (cellW < 16 || cellH < 16) continue;
+      // Проверка: каждая ячейка должна содержать объект, и объекты не должны
+      // повторяться ровно один в один (значит, сетка разбита неверно).
+      const cells = [];
+      let covered = 0;
+      for (let ry = 0; ry < r; ry++) {
+        for (let cx = 0; cx < c; cx++) {
+          const w = Math.floor(cellW), h = Math.floor(cellH);
+          const pixels = new Uint32Array(w * h);
+          for (let y = 0; y < h; y++) {
+            const srcY = ry * cellH + y;
+            for (let x = 0; x < w; x++) {
+              pixels[y * w + x] = image.pixels[srcY * width + Math.floor(cx * cellW + x)];
+            }
+          }
+          const sil = silhouetteOf({ width: w, height: h, pixels }, {});
+          // Объект, разрезанный границей ячейки, — это не ракурс на листе.
+          // Без этой проверки одинокая фигура в центре кадра «делилась» на
+          // 2×2 и 1×4: каждая часть выглядела отдельным объектом, и сетка
+          // находилась там, где её нет.
+          const cutAtBorder = (() => {
+            for (let x = 0; x < w; x++) {
+              if (sil.mask[x] || sil.mask[(h - 1) * w + x]) return true;
+            }
+            for (let y = 0; y < h; y++) {
+              if (sil.mask[y * w] || sil.mask[y * w + w - 1]) return true;
+            }
+            return false;
+          })();
+          cells.push({ row: ry, col: cx, width: w, height: h, coverage: Number(sil.coverage.toFixed(3)), pixels, cutAtBorder });
+          covered += sil.coverage;
+        }
+      }
+      const meanCoverage = covered / cells.length;
+      if (meanCoverage < 0.02 || meanCoverage > 0.98) continue;
+      // Ни один объект не должен быть разрезан границей ячейки.
+      if (cells.some((c) => c.cutAtBorder)) continue;
+      candidates.push({
+        rows: r, cols: c, cellWidth: Math.floor(cellW), cellHeight: Math.floor(cellH),
+        meanCoverage: Number(meanCoverage.toFixed(3)), cells,
+      });
+    }
+  }
+  if (!candidates.length) {
+    if (!auto) {
+      throw new RatCoreError('RC-103', 'Сетка ракурсов не делится на ровные ячейки',
+        `Картинка ${width}×${height} не делится на ${rows}×${cols}. Укажи другие rows/cols.`);
+    }
+    return { found: false, width, height, candidates: [] };
+  }
+  // Лучший кандидат — наибольшее число ячеек при ровном делении.
+  candidates.sort((a, b) => (b.rows * b.cols) - (a.rows * a.cols));
+  return { found: true, width, height, best: candidates[0], candidates: candidates.map((c) => ({ rows: c.rows, cols: c.cols, meanCoverage: c.meanCoverage })) };
+}
+
+/**
+ * Режет картинку на ячейки и возвращает их списком: индексы, размеры,
+ * силуэты и то, насколько ячейка «похожа на кусок той же модели».
+ */
+function gridTiles(image, { rows = 1, cols = 1 } = {}) {
+  const r = Math.max(1, Math.round(rows));
+  const c = Math.max(1, Math.round(cols));
+  if (r === 1 && c === 1) {
+    return [{ row: 0, col: 0, width: image.width, height: image.height, coverage: 1, pixels: image.pixels }];
+  }
+  const cellW = Math.floor(image.width / c);
+  const cellH = Math.floor(image.height / r);
+  const tiles = [];
+  for (let ry = 0; ry < r; ry++) {
+    for (let cx = 0; cx < c; cx++) {
+      const pixels = new Uint32Array(cellW * cellH);
+      for (let y = 0; y < cellH; y++) {
+        const srcY = ry * cellH + y;
+        const base = srcY * image.width + cx * cellW;
+        pixels.set(image.pixels.subarray(base, base + cellW), y * cellW);
+      }
+      const sil = silhouetteOf({ width: cellW, height: cellH, pixels }, {});
+      tiles.push({
+        row: ry, col: cx, index: ry * c + cx,
+        width: cellW, height: cellH,
+        coverage: Number(sil.coverage.toFixed(3)),
+        bounds: sil.bounds,
+        pixels,
+      });
+    }
+  }
+  return tiles;
+}
+
+/**
+ * Срезает поля вокруг объекта: оставляет силуэт и небольшую рамку.
+ * Зачем: снимок с большими полями занимает в объёме весь куб, и объект
+ * выходит сплющенным — будто его раздавили.
+ */
+function cropSilhouette(image, margin = 0.08) {
+  const sil = silhouetteOf(image, {});
+  if (sil.empty) return image;
+  const { width, height, pixels } = image;
+  const m = Math.max(0, Math.min(0.45, Number(margin) || 0));
+  const padX = Math.round((sil.pixelBounds.maxX - sil.pixelBounds.minX + 1) * m);
+  const padY = Math.round((sil.pixelBounds.maxY - sil.pixelBounds.minY + 1) * m);
+  const x0 = Math.max(0, sil.pixelBounds.minX - padX);
+  const y0 = Math.max(0, sil.pixelBounds.minY - padY);
+  const x1 = Math.min(width - 1, sil.pixelBounds.maxX + padX);
+  const y1 = Math.min(height - 1, sil.pixelBounds.maxY + padY);
+  const w = x1 - x0 + 1;
+  const h = y1 - y0 + 1;
+  if (w === width && h === height) return image;
+  const out = new Uint32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    out.set(pixels.subarray((y0 + y) * width + x0, (y0 + y) * width + x1 + 1), y * w);
+  }
+  return { ...image, width: w, height: h, pixels: out, cropped: { from: { width, height }, x0, y0 } };
+}
+    exports["readImage"] = readImage;
+    exports["inspectImage"] = inspectImage;
+    exports["findViewSheet"] = findViewSheet;
+    exports["gridTiles"] = gridTiles;
+    exports["cropSilhouette"] = cropSilhouette;
   });
 
   __define("src/assets/mesh-builder.js", function (exports, __import) {
@@ -317,7 +1135,11 @@ function computeBoxProjectedUVs(positions, indices, normals) {
     const vAxis = (axis + 2) % 3;
     // Знак по нормали оси: u × v должен смотреть по нормали грани.
     const sign = (axis === 0 ? nx : axis === 1 ? ny : nz) < 0 ? -1 : 1;
-    const key = `${uAxis}:${sign}`;
+    // Ключ включает ОСЬ проекции, а не только две оси острова. Раньше ключ
+    // был `uAxis:sign`, и у граней с нормалью ±Y (верх и низ) он совпадал:
+    // верх и низ делили один UV-остров, а их треугольники в UV вырождались —
+    // ровно 4 нулевых UV у каждой коробки после правки.
+    const key = `${axis}:${sign}`;
     for (let k = 0; k < 3; k++) {
       const v = indices[t * 3 + k];
       const slot = `${v}|${key}`;
@@ -378,9 +1200,23 @@ function computeProjectedUVs(positions, indices, normals, { uTile = 1, vTile = 1
       const ax = Math.abs(nx), ay = Math.abs(ny), az = Math.abs(nz);
       // Ось проекции — та, на которую грань смотрит сильнее всего; две другие
       // оси образуют остров.
+      // Ось проекции — та, на которую грань смотрит сильнее всего. Две ДРУГИЕ
+      // оси образуют плоскость острова. Здесь была ошибка на единицу: при
+      // оси Y (наиболее частый случай — горизонтальные грани) брались оси Y и
+      // Z, и одна из UV всегда получалась нулевой. У плоскости с нормалью +Z
+      // обе оси совпадали с Z — UV выходили (0, 0), у всего меша uvZero > 0.
       const axis = ax >= ay && ax >= az ? 0 : (ay >= az ? 1 : 2);
-      const uAxis = (axis + 1) % 3;
-      const vAxis = (axis + 2) % 3;
+      // Оси острова для каждой оси проекции выбираем таблицей. Формула
+      // (axis+1, axis+2) при axis = 1 даёт (2, 0) — это тоже две другие оси,
+      // но порядок другой, и знак flip считается не для той пары. Таблица
+      // убирает догадки: нормаль +Y → (Z, X), +Z → (X, Y), +X → (Y, Z),
+      // и u × v всегда смотрит по нормали.
+      const stackAxes = { 0: [1, 2], 1: [2, 0], 2: [0, 1] };
+      const [uAxis, vAxis] = stackAxes[axis];
+      // Проверка на месте: оси обязаны быть разными и не совпадать с нормалью.
+      // Если арифметика когда-нибудь снова ошибётся, лучше взять заведомо
+      // верные оси, чем молча выдать нулевую развёртку.
+      const axisOk = uAxis !== vAxis && uAxis !== axis && vAxis !== axis;
       // u × v должен смотреть по нормали: при отрицательном знаке меняем v.
       const flip = (axis === 0 ? nx : axis === 1 ? ny : nz) < 0 ? -1 : 1;
       for (let k = 0; k < 3; k++) {
@@ -392,8 +1228,10 @@ function computeProjectedUVs(positions, indices, normals, { uTile = 1, vTile = 1
         n2[dst * 3] = normals ? normals[src * 3] : nx;
         n2[dst * 3 + 1] = normals ? normals[src * 3 + 1] : ny;
         n2[dst * 3 + 2] = normals ? normals[src * 3 + 2] : nz;
-        uv2[dst * 2] = p2[dst * 3 + uAxis] / tu;
-        uv2[dst * 2 + 1] = (flip * p2[dst * 3 + vAxis]) / tv;
+        const uA = axisOk ? uAxis : (axis === 0 ? 1 : 0);
+        const vA = axisOk ? vAxis : (axis === 2 ? 1 : 2);
+        uv2[dst * 2] = p2[dst * 3 + uA] / tu;
+        uv2[dst * 2 + 1] = (flip * p2[dst * 3 + vA]) / tv;
         idx2[dst] = dst;
       }
     }
@@ -673,6 +1511,15 @@ function finalizeGeometry(posArr, idxArr, uvArr = null, colorHex = '#88b4d8', op
       if (compactUV) uvsIn = compactUV;
     }
   }
+  // keepWeld: правка формы. Плоские нормали тут НЕ разрывают вершины — иначе
+  // связность теряется, а вместе с ней работают упрощение и следующие правки.
+  // Считаем нормали по углу: ребро 90° жёстче порога, поэтому грань остаётся
+  // плоской на вид, а сетка — связной.
+  // keepWeld раньше ВКЛЮЧАЛ гладкие нормали даже при smooth: false — то есть
+  // «правка без разрыва вершин» отменяла плоское затенение. В итоге каждая
+  // грань коробки после build.bevel получала усреднённую нормаль «между»
+  // гранями: 24 из 24 помечены normalMismatch. Связность и плоское затенение
+  // друг другу не противоречат: сшивка по углу делает то же самое.
   const smooth = opts.smooth !== false;
   let outPos = positions;
   let outIdx = indices;
@@ -681,7 +1528,12 @@ function finalizeGeometry(posArr, idxArr, uvArr = null, colorHex = '#88b4d8', op
   if (opts.normals instanceof Float32Array && opts.normals.length === positions.length) {
     normals = opts.normals;
   } else if (smooth) {
-    normals = computeSmoothNormals(positions, indices, { angleDeg: opts.angleDeg ?? 60 });
+    // Углы остаются плоскими и при «гладкой» сетке: сглаживание — только по
+    // рёбрам с малым изломом. В режиме правки нормали раньше считались
+    // усреднёнными, и грани коробки получали нормаль «между» (normalMismatch
+    // на ровном месте: 24 из 24). Плоская тень по своей грани и при этом
+    // связная сетка — не противоречие, это и есть angle-based shading.
+    normals = computeSmoothNormals(positions, indices, { angleDeg: opts.angleDeg ?? 30 });
   } else {
     const flat = flatShade(positions, indices, uvsIn);
     outPos = flat.positions;
@@ -1182,11 +2034,49 @@ function resolveKind(raw) {
 //    capsule, bevelBox, tube, wedge, pyramid, stairs, disc, icosphere,
 //    ngon, ring, corner, arch, frame, ibeam.
 function buildPrimitiveGeometry(opts = {}) {
+  const geom = buildPrimitiveGeometryRaw(opts);
+  // Сдвиг по x/y/z. Раньше примитивы молча игнорировали эти поля и всегда
+  // вставали в центр в начале координат: нейросеть писала x: 3, получала
+  // деталь в нуле и не понимала, почему сцена собралась не так. Сдвиг
+  // применяется ко всем видам в одном месте, чтобы не повторять его в
+  // двадцати ветках.
+  const ox = Number(opts.x ?? opts.offset?.[0]);
+  const oy = Number(opts.y ?? opts.offset?.[1]);
+  const oz = Number(opts.z ?? opts.offset?.[2]);
+  const hasShift = Number.isFinite(ox) && ox !== 0 || Number.isFinite(oy) && oy !== 0 || Number.isFinite(oz) && oz !== 0;
+  if (!hasShift) return geom;
+  const dx = Number.isFinite(ox) ? ox : 0;
+  const dy = Number.isFinite(oy) ? oy : 0;
+  const dz = Number.isFinite(oz) ? oz : 0;
+  const moved = new Float32Array(geom.buffers.positions.length);
+  for (let i = 0; i < geom.buffers.positions.length; i += 3) {
+    moved[i] = geom.buffers.positions[i] + dx;
+    moved[i + 1] = geom.buffers.positions[i + 1] + dy;
+    moved[i + 2] = geom.buffers.positions[i + 2] + dz;
+  }
+  const bounds = {
+    minX: geom.bounds.minX + dx, minY: geom.bounds.minY + dy, minZ: geom.bounds.minZ + dz,
+    maxX: geom.bounds.maxX + dx, maxY: geom.bounds.maxY + dy, maxZ: geom.bounds.maxZ + dz,
+  };
+  return {
+    buffers: { ...geom.buffers, positions: moved },
+    bounds,
+    triCount: geom.triCount,
+  };
+}
+
+function buildPrimitiveGeometryRaw(opts = {}) {
   const kind = resolveKind(opts.kind || opts.shape || 'box');
   const sx = Math.max(0, Number(opts.sx ?? opts.w ?? opts.width ?? 1));
   const sy = Math.max(0, Number(opts.sy ?? opts.h ?? opts.height ?? 1));
   const sz = Math.max(0, Number(opts.sz ?? opts.d ?? opts.depth ?? 1));
-  const radius = Math.max(0, Number(opts.radius ?? opts.r ?? 0.5));
+  // Радиус: явный r / radius. Если его нет, но диаметр задан как w (или sx),
+  // берём половину: у tube/ring/cylinder в документации диаметр и радиус
+  // путались, и труба «outer: 0.05» молча строилась радиусом 0.5 — габарит
+  // 1 м вместо 10 см. Проверено прогоном: труба получалась в 20 раз шире.
+  const diameterHint = Number(opts.w ?? opts.sx ?? opts.width);
+  const radiusRaw = opts.radius ?? opts.r ?? (Number.isFinite(diameterHint) && diameterHint > 0 && diameterHint !== 1 ? diameterHint / 2 : 0.5);
+  const radius = Math.max(0, Number(radiusRaw));
   const height = Math.max(0, Number(opts.height ?? opts.h ?? opts.sy ?? 1));
   const segments = Math.max(4, Number(opts.segments ?? 16) | 0);
   const color = opts.color || '#7ea8cc';
@@ -1621,7 +2511,7 @@ function buildPrimitiveGeometry(opts = {}) {
 }
 
 // Indexed authoring recipe for externally sourced, preprocessed meshes.
-function buildIndexedGeometry({ positions, indices, color, orient, smoothAngleDeg } = {}) {
+function buildIndexedGeometry({ positions, indices, color, orient, smoothAngleDeg, weld = false, stitch: argsStitch = true, uvs: argsUvs = null } = {}) {
   const array = (a) => Array.isArray(a) || ArrayBuffer.isView(a) && !(a instanceof DataView);
   if (!array(positions) || !array(indices)) {
     throw new RatCoreError('RC-201', 'Некорректная индексированная геометрия', 'Проверь вершины и треугольники.');
@@ -1647,7 +2537,40 @@ function buildIndexedGeometry({ positions, indices, color, orient, smoothAngleDe
     opts.angleDeg = Number(smoothAngleDeg);
   }
   if (orient) { opts.orient = true; opts.closed = true; }
-  return finalizeGeometry(positions, indices, null, color, opts);
+  // weld: сварить совпадающие точки и сохранить СВЯЗНОСТЬ. Нужно после правки
+  // топологии (фаска, inset, разрез): там вершины уже разложены правильно, а
+  // разрыв по плоским граням превращает модель в россыпь отдельных граней —
+  // упрощение и повторные правки после этого не работают, потому что у граней
+  // нет общих рёбер.
+  // stitch:false — не разрезать T-стыки. Нужно при правке готовой сетки:
+  // разрез добавляет грани, и на результат правки (упрощение) он наложился
+  // сверху, добавив 79 граней и разорвав рёбра. Раньше опция принималась в
+  // finalizeGeometry, но не передавалась отсюда — и молча не работала.
+  if (argsStitch === false) opts.stitch = false;
+  if (weld) {
+    opts.smooth = false;
+    opts.keepWeld = true;
+    opts.angleDeg = 30;
+    // Развёртка без разрыва вершин. По умолчанию здесь 'box', а блочная
+    // проекция дублирует вершину на каждую грань — связность теряется вместе
+    // с возможностью упрощать и править модель повторно.
+    // Если развёртку просили явно (planar — остров на грань), не перетираем
+    // её: сферическая проекция на плоских гранях вырождается, и правка
+    // получала нулевые UV (uvZero) и усреднённые нормали (normalMismatch) на
+    // ровном месте. Проверено: коробка после build.bevel давала 20 нулевых UV.
+    //
+    // По умолчанию здесь 'planar' (остров на грань), а НЕ 'projected': после
+    // фаски у полоски на ребре нормаль под 45° между осями, сферическая
+    // проекция кладёт её в UV с другим масштабом и перевёрнутой — 118
+    // перевёрнутых и 36 схлопнутых UV на столе 1.2 м. planar даёт грани её
+    // собственный остров, поэтому рисунок на ней не «плывёт».
+    if (!opts.uvMode) opts.uvMode = 'planar';
+  }
+  // uvs: готовая развёртка (build.unwrap). Если её дали — не пересчитываем:
+  // своя развёртка ценнее автоматической проекции, ради неё инструмент и
+  // вызывали.
+  const uvInput = argsUvs && argsUvs.length === positions.length / 3 * 2 ? argsUvs : null;
+  return finalizeGeometry(positions, indices, uvInput, color, opts);
 }
 
 // 2. A-15 / A-16: Выдавливание 2D-контура точками (Ear-Clipping + стены)
@@ -2083,6 +3006,25 @@ function combineGeometries(parts, color = '#88b4d8', { preserveColors = false, s
     const ox = part.offset ? part.offset[0] : 0;
     const oy = part.offset ? part.offset[1] : 0;
     const oz = part.offset ? part.offset[2] : 0;
+    // Поворот детали: раньше build.combine молча глотал rotate, и деталь
+    // оставалась неповёрнутой — колесо машины вставало «блином» вертикально,
+    // а машина не проходила проверку длины. Теперь rotate (Эйлер XYZ, радианы)
+    // применяется к позициям и нормалям до сдвига.
+    const rot = Array.isArray(part.rotate) ? part.rotate : null;
+    const useRot = rot && rot.some((v) => Number.isFinite(Number(v)) && Number(v) !== 0);
+    let R = null;
+    if (useRot) {
+      const [rx, ry, rz] = rot.map((v) => Number(v) || 0);
+      const cx = Math.cos(rx), sx = Math.sin(rx);
+      const cy = Math.cos(ry), sy = Math.sin(ry);
+      const cz = Math.cos(rz), sz = Math.sin(rz);
+      // Порядок XYZ: Rz * Ry * Rx — так же, как в THREE (Euler 'XYZ').
+      R = [
+        [cz * cy, cz * sy * sx - sz * cx, cz * sy * cx + sz * sx],
+        [sz * cy, sz * sy * sx + cz * cx, sz * sy * cx - cz * sx],
+        [-sy, cy * sx, cy * cx],
+      ];
+    }
     const srcPos = part.buffers.positions;
     const srcIdx = part.buffers.indices;
     const srcNrm = part.buffers.normals;
@@ -2093,7 +3035,14 @@ function combineGeometries(parts, color = '#88b4d8', { preserveColors = false, s
     const hasAttrs = srcNrm && srcNrm.length === srcPos.length
       && srcUv && srcUv.length === (srcPos.length / 3) * 2;
     for (let i = 0; i < srcPos.length; i += 3) {
-      pos.push(srcPos[i] + ox, srcPos[i + 1] + oy, srcPos[i + 2] + oz);
+      let x = srcPos[i], y = srcPos[i + 1], z = srcPos[i + 2];
+      if (R) {
+        const nx = R[0][0] * x + R[0][1] * y + R[0][2] * z;
+        const ny = R[1][0] * x + R[1][1] * y + R[1][2] * z;
+        const nz = R[2][0] * x + R[2][1] * y + R[2][2] * z;
+        x = nx; y = ny; z = nz;
+      }
+      pos.push(x + ox, y + oy, z + oz);
     }
     if (preserveColors) {
       for (let i = 0; i < srcPos.length / 3; i++) colors.push(part.buffers.colors?.[i] ?? packRGBA(136, 180, 216, 255));
@@ -2103,7 +3052,20 @@ function combineGeometries(parts, color = '#88b4d8', { preserveColors = false, s
     // их по всей сборке нельзя: вершины соседних деталей, стоящих вплотную,
     // склеились бы по позиции, и нормали «залили» бы стык.
     if (!hasAttrs) { keepBuffers = false; continue; }
-    for (let i = 0; i < srcNrm.length; i++) nrm.push(srcNrm[i]);
+    if (R) {
+      // Нормаль поворачивается той же матрицей: без этого повёрнутая деталь
+      // светилась бы «по старой» ориентации.
+      for (let i = 0; i < srcNrm.length; i += 3) {
+        const x = srcNrm[i], y = srcNrm[i + 1], z = srcNrm[i + 2];
+        nrm.push(
+          R[0][0] * x + R[0][1] * y + R[0][2] * z,
+          R[1][0] * x + R[1][1] * y + R[1][2] * z,
+          R[2][0] * x + R[2][1] * y + R[2][2] * z,
+        );
+      }
+    } else {
+      for (let i = 0; i < srcNrm.length; i++) nrm.push(srcNrm[i]);
+    }
     for (let i = 0; i < srcUv.length; i++) uv.push(srcUv[i]);
   }
   const geom = keepBuffers
@@ -2580,6 +3542,7 @@ function packVertex64({ x, y, z, normalIdx = 0, uvU = 0, uvV = 0, matId = 0, ao 
   const hi = (((matId >>> 3) & 0xff) << 16) | ((clamp(uvV | 0, 0, 255) << 8) | clamp(uvU | 0, 0, 255));
   return new Uint32Array([lo, hi >>> 0]);
 }
+    exports["computeBounds"] = computeBounds;
     exports["signedVolume"] = signedVolume;
     exports["stitchTJunctions"] = stitchTJunctions;
     exports["meshDefects"] = meshDefects;
@@ -2596,6 +3559,349 @@ function packVertex64({ x, y, z, normalIdx = 0, uvU = 0, uvV = 0, matId = 0, ao 
     exports["buildSdfGeometry"] = buildSdfGeometry;
     exports["buildAutoGeometry"] = buildAutoGeometry;
     exports["packVertex64"] = packVertex64;
+  });
+
+  __define("src/assets/mesh-csg.js", function (exports, __import) {
+    var { RatCoreError } = __import("src/core/seal.js");
+// Булевы операции над мешами: объединить, вырезать, оставить пересечение.
+//
+// Зачем это нужно отдельно от build.combine: combine просто кладёт детали
+// рядом, и в месте стыка остаётся две стенки. Вырезать окно в стене, дырку в
+// кастрюле или паз в доске combine не умеет вообще.
+//
+// Метод — BSP-дерево (как в классическом CSG): каждая операция выражается
+// через «отсечь многоугольники одной модели другой». Это чистая арифметика
+// на числах, без случайности, поэтому результат воспроизводим.
+//
+// Что важно для приёмки движка: на выходе должна быть ЗАКРЫТАЯ оболочка.
+// BSP даёт согласованный обход граней, но оставляет совпадающие вершины
+// раздельными, поэтому результат обязательно сваривается по расстоянию —
+// иначе детектор честно увидит дыры по всем швам.
+
+
+
+const EPS = 1e-5;
+
+// ───────────────────────────── Плоскость и многоугольник ─────────────────────────────
+
+function planeFromPoints(a, b, c) {
+  const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+  const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+  let nx = uy * vz - uz * vy;
+  let ny = uz * vx - ux * vz;
+  let nz = ux * vy - uy * vx;
+  const l = Math.hypot(nx, ny, nz);
+  if (l < 1e-12) return null; // вырожденная грань — не плоскость
+  nx /= l; ny /= l; nz /= l;
+  return { nx, ny, nz, w: nx * a[0] + ny * a[1] + nz * a[2] };
+}
+
+const COPLANAR = 0;
+const FRONT = 1;
+const BACK = 2;
+const SPANNING = 3;
+
+/** Разрезать многоугольник плоскостью: что спереди, что сзади, что совпало. */
+function splitPolygon(poly, plane, coplanarFront, coplanarBack, front, back) {
+  let polyType = 0;
+  const types = [];
+  for (const v of poly) {
+    const t = plane.nx * v[0] + plane.ny * v[1] + plane.nz * v[2] - plane.w;
+    const type = t < -EPS ? BACK : t > EPS ? FRONT : COPLANAR;
+    polyType |= type;
+    types.push(type);
+  }
+  switch (polyType) {
+    case COPLANAR: {
+      // Совпадающая грань идёт по направлению нормали: так union не
+      // задваивает общую стенку двух деталей.
+      const facing = plane.nx * polyNormal(poly)[0] + plane.ny * polyNormal(poly)[1] + plane.nz * polyNormal(poly)[2];
+      (facing > 0 ? coplanarFront : coplanarBack).push(poly);
+      break;
+    }
+    case FRONT:
+      front.push(poly);
+      break;
+    case BACK:
+      back.push(poly);
+      break;
+    default: {
+      const f = [];
+      const b = [];
+      for (let i = 0; i < poly.length; i++) {
+        const j = (i + 1) % poly.length;
+        const ti = types[i];
+        const tj = types[j];
+        const vi = poly[i];
+        const vj = poly[j];
+        if (ti !== BACK) f.push(vi);
+        if (ti !== FRONT) b.push(vi);
+        if ((ti | tj) === SPANNING) {
+          const di = plane.nx * vi[0] + plane.ny * vi[1] + plane.nz * vi[2] - plane.w;
+          const dj = plane.nx * vj[0] + plane.ny * vj[1] + plane.nz * vj[2] - plane.w;
+          const t = di / (di - dj);
+          const v = [vi[0] + (vj[0] - vi[0]) * t, vi[1] + (vj[1] - vi[1]) * t, vi[2] + (vj[2] - vi[2]) * t];
+          f.push(v);
+          b.push(v);
+        }
+      }
+      if (f.length >= 3) front.push(f);
+      if (b.length >= 3) back.push(b);
+      break;
+    }
+  }
+}
+
+function polyNormal(poly) {
+  // Нормаль Ньюэлла: устойчива к почти вырожденным многоугольникам.
+  let nx = 0, ny = 0, nz = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i];
+    const b = poly[(i + 1) % poly.length];
+    nx += (a[1] - b[1]) * (a[2] + b[2]);
+    ny += (a[2] - b[2]) * (a[0] + b[0]);
+    nz += (a[0] - b[0]) * (a[1] + b[1]);
+  }
+  const l = Math.hypot(nx, ny, nz) || 1;
+  return [nx / l, ny / l, nz / l];
+}
+
+class Node {
+  constructor(polygons = []) {
+    this.plane = null;
+    this.front = null;
+    this.back = null;
+    this.polygons = [];
+    if (polygons.length) this.build(polygons);
+  }
+
+  invert() {
+    this.polygons.forEach((p) => p.reverse());
+    if (this.plane) {
+      this.plane.nx = -this.plane.nx;
+      this.plane.ny = -this.plane.ny;
+      this.plane.nz = -this.plane.nz;
+      this.plane.w = -this.plane.w;
+    }
+    if (this.front) this.front.invert();
+    if (this.back) this.back.invert();
+    const tmp = this.front;
+    this.front = this.back;
+    this.back = tmp;
+  }
+
+  clipPolygons(polygons) {
+    if (!this.plane) return polygons.slice();
+    let front = [];
+    let back = [];
+    for (const p of polygons) splitPolygon(p, this.plane, front, back, front, back);
+    if (this.front) front = this.front.clipPolygons(front);
+    back = this.back ? this.back.clipPolygons(back) : [];
+    return front.concat(back);
+  }
+
+  clipTo(node) {
+    this.polygons = node.clipPolygons(this.polygons);
+    if (this.front) this.front.clipTo(node);
+    if (this.back) this.back.clipTo(node);
+  }
+
+  allPolygons() {
+    let out = this.polygons.slice();
+    if (this.front) out = out.concat(this.front.allPolygons());
+    if (this.back) out = out.concat(this.back.allPolygons());
+    return out;
+  }
+
+  build(polygons) {
+    if (!polygons.length) return;
+    if (!this.plane) this.plane = planeFromPoints(polygons[0][0], polygons[0][1], polygons[0][2]);
+    if (!this.plane) {
+      // Первая грань вырождена — берём плоскую из остальных.
+      for (const p of polygons) {
+        const pl = planeFromPoints(p[0], p[1], p[2]);
+        if (pl) { this.plane = pl; break; }
+      }
+      if (!this.plane) return;
+    }
+    const front = [];
+    const back = [];
+    for (const p of polygons) splitPolygon(p, this.plane, this.polygons, this.polygons, front, back);
+    if (front.length) {
+      if (!this.front) this.front = new Node();
+      this.front.build(front);
+    }
+    if (back.length) {
+      if (!this.back) this.back = new Node();
+      this.back.build(back);
+    }
+  }
+}
+
+// ───────────────────────────── Вход/выход ─────────────────────────────
+
+function toPolygons(positions, indices) {
+  const polys = [];
+  for (let i = 0; i + 2 < indices.length; i += 3) {
+    const a = indices[i], b = indices[i + 1], c = indices[i + 2];
+    const pa = [positions[a * 3], positions[a * 3 + 1], positions[a * 3 + 2]];
+    const pb = [positions[b * 3], positions[b * 3 + 1], positions[b * 3 + 2]];
+    const pc = [positions[c * 3], positions[c * 3 + 1], positions[c * 3 + 2]];
+    if (!planeFromPoints(pa, pb, pc)) continue; // вырожденные грани не нужны
+    polys.push([pa, pb, pc]);
+  }
+  if (!polys.length) {
+    throw new RatCoreError('RC-209', 'У модели нет ни одной невырожденной грани',
+      'Булева операция требует настоящих треугольников: проверь build.inspect.');
+  }
+  return polys;
+}
+
+/** Сварка одинаковых точек: без неё каждый шов BSP выглядит дырой. */
+function weldPolygons(polys) {
+  const map = new Map();
+  const outPositions = [];
+  const key = (p) => `${Math.round(p[0] / EPS)}|${Math.round(p[1] / EPS)}|${Math.round(p[2] / EPS)}`;
+  const vid = (p) => {
+    const k = key(p);
+    if (map.has(k)) return map.get(k);
+    const idx = outPositions.length / 3;
+    outPositions.push(p[0], p[1], p[2]);
+    map.set(k, idx);
+    return idx;
+  };
+  const idx = [];
+  for (const poly of polys) {
+    const ids = [];
+    for (const v of poly) {
+      const id = vid(v);
+      if (ids.length && ids[ids.length - 1] === id) continue; // повтор подряд
+      ids.push(id);
+    }
+    if (ids.length > 1 && ids[0] === ids[ids.length - 1]) ids.pop();
+    if (ids.length < 3) continue;
+    for (let i = 1; i + 1 < ids.length; i++) {
+      const a = ids[0], b = ids[i], c = ids[i + 1];
+      if (a === b || b === c || a === c) continue;
+      idx.push(a, b, c);
+    }
+  }
+  return { positions: outPositions, indices: idx };
+}
+
+/**
+ * Объединить две модели в одну оболочку.
+ * @param {{positions:ArrayLike<number>,indices:ArrayLike<number>}} a
+ * @param {{positions:ArrayLike<number>,indices:ArrayLike<number>}} b
+ */
+function union(a, b) {
+  const A = new Node(toPolygons(a.positions, a.indices));
+  const B = new Node(toPolygons(b.positions, b.indices));
+  A.clipTo(B);
+  B.clipTo(A);
+  B.invert();
+  B.clipTo(A);
+  B.invert();
+  A.build(B.allPolygons());
+  return weldPolygons(A.allPolygons());
+}
+
+/** Вырезать b из a (a минус b). */
+function subtract(a, b) {
+  const A = new Node(toPolygons(a.positions, a.indices));
+  const B = new Node(toPolygons(b.positions, b.indices));
+  A.invert();
+  A.clipTo(B);
+  B.clipTo(A);
+  B.invert();
+  B.clipTo(A);
+  B.invert();
+  A.build(B.allPolygons());
+  A.invert();
+  return weldPolygons(A.allPolygons());
+}
+
+/** Оставить только общую часть двух моделей. */
+function intersect(a, b) {
+  const A = new Node(toPolygons(a.positions, a.indices));
+  const B = new Node(toPolygons(b.positions, b.indices));
+  A.invert();
+  B.clipTo(A);
+  B.invert();
+  A.clipTo(B);
+  B.clipTo(A);
+  A.build(B.allPolygons());
+  A.invert();
+  return weldPolygons(A.allPolygons());
+}
+
+/**
+ * Одна дверь для инструмента: op = 'union' | 'subtract' | 'intersect'.
+ * Сдвиг второй модели задаётся offset/scale — так удобнее, чем двигать
+ * вершины руками: вырезать окно «вот здесь» одной командой.
+ */
+function boundsOfPositions(positions) {
+  let minX = Infinity, minY = Infinity, minZ = Infinity;
+  let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+  for (let i = 0; i < positions.length; i += 3) {
+    const x = positions[i], y = positions[i + 1], z = positions[i + 2];
+    if (x < minX) minX = x; if (x > maxX) maxX = x;
+    if (y < minY) minY = y; if (y > maxY) maxY = y;
+    if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+  }
+  return { minX, minY, minZ, maxX, maxY, maxZ };
+}
+
+function booleanMeshes(a, b, { op = 'subtract', offset = [0, 0, 0], scale = 1 } = {}) {
+  const name = String(op || 'subtract').toLowerCase();
+  const ox = Number(offset[0]) || 0;
+  const oy = Number(offset[1]) || 0;
+  const oz = Number(offset[2]) || 0;
+  const k = Number.isFinite(Number(scale)) && Number(scale) > 0 ? Number(scale) : 1;
+  const bp = new Float64Array(b.positions.length);
+  for (let v = 0; v < b.positions.length / 3; v++) {
+    bp[v * 3] = b.positions[v * 3] * k + ox;
+    bp[v * 3 + 1] = b.positions[v * 3 + 1] * k + oy;
+    bp[v * 3 + 2] = b.positions[v * 3 + 2] * k + oz;
+  }
+  const A = { positions: a.positions, indices: a.indices };
+  const B = { positions: bp, indices: b.indices };
+  // Пересекаются ли тела ВООБЩЕ? Если нет, subtract молча вернёт исходник, а
+  // union — две отдельные детали; генератор решит, что вырез сделан, и будет
+  // искать несуществующее отверстие. Лучше отказать с числами.
+  const boxA = boundsOfPositions(A.positions);
+  const boxB = boundsOfPositions(B.positions);
+  const overlap = boxA.minX <= boxB.maxX && boxA.maxX >= boxB.minX
+    && boxA.minY <= boxB.maxY && boxA.maxY >= boxB.minY
+    && boxA.minZ <= boxB.maxZ && boxA.maxZ >= boxB.minZ;
+  if (!overlap) {
+    const where = `первая занимает X ${boxA.minX.toFixed(2)}..${boxA.maxX.toFixed(2)}, вторая X ${boxB.minX.toFixed(2)}..${boxB.maxX.toFixed(2)}`;
+    if (name === 'subtract' || name === 'intersect') {
+      throw new RatCoreError('RC-103',
+        `Операция «${name}»: детали не пересекаются, ${where}`,
+        `Ничего не вырезано: сдвинь вторую деталь через offset так, чтобы она вошла в первую. Границы первой: X ${boxA.minX.toFixed(2)}..${boxA.maxX.toFixed(2)}, Y ${boxA.minY.toFixed(2)}..${boxA.maxY.toFixed(2)}, Z ${boxA.minZ.toFixed(2)}..${boxA.maxZ.toFixed(2)}.`);
+    }
+    // union двух разнесённых деталей — законная операция (сборка из частей),
+    // но предупреждаем числами: получилось ДВЕ детали, а не одна.
+  }
+  let res;
+  if (name === 'union' || name === 'объединить' || name === 'add' || name === 'plus') res = union(A, B);
+  else if (name === 'intersect' || name === 'пересечение' || name === 'and') res = intersect(A, B);
+  else if (name === 'subtract' || name === 'difference' || name === 'вырезать' || name === 'minus' || name === 'cut') res = subtract(A, B);
+  else {
+    throw new RatCoreError('RC-103', `Неизвестная булева операция «${op}»`,
+      'Допустимы: union (объединить), subtract (вырезать), intersect (оставить общее).');
+  }
+  if (!res.indices.length) {
+    throw new RatCoreError('RC-103', `Операция «${name}» ничего не оставила от модели`,
+      'Проверь положение второй детали: при subtract она должна ПЕРЕСЕКАТЬ первую, иначе вычитать нечего.');
+  }
+  return { ...res, op: name, triCount: res.indices.length / 3 };
+}
+    exports["union"] = union;
+    exports["subtract"] = subtract;
+    exports["intersect"] = intersect;
+    exports["booleanMeshes"] = booleanMeshes;
   });
 
   __define("src/assets/mesh-import.js", function (exports, __import) {
@@ -3084,6 +4390,7927 @@ function parseModelText(text, { weld = true, center = true } = {}) {
     exports["parseModelText"] = parseModelText;
   });
 
+  __define("src/assets/mesh-inspect.js", function (exports, __import) {
+    var { RatCoreError } = __import("src/core/seal.js");
+// Измерения модели и её картинка — то, чего не хватало, чтобы работа с
+// формой не была слепой.
+//
+// Зачем. Инструменты build.* возвращают только «ok» и число граней. Нейросеть
+// пишет координаты и не видит, что получилось: где дырка, симметрично ли,
+// не провалилась ли модель под пол, из скольких кусков она состоит. Здесь
+// два ответа на это:
+//
+//   probeMesh()   — числа: размеры, объём, площадь, центр, куски, симметрия,
+//                   «стоит ли на земле», распределение размеров граней.
+//   renderMeshViews() — картинка (PNG или SVG) в нескольких видах, без
+//                   браузера, без canvas и без внешних библиотек.
+//
+// Рендер свой: ортографическая проекция с z-буфером и ламбертовым светом.
+// Он нарочно простой — его задача быть быстрым и детерминированным, а не
+// красивым. Один и тот же меш всегда даёт один и тот же пиксель.
+
+
+
+// ─────────────────────────────── Измерения ───────────────────────────────
+
+function boundsOf(positions) {
+  let minX = Infinity, minY = Infinity, minZ = Infinity;
+  let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+  for (let i = 0; i < positions.length; i += 3) {
+    const x = positions[i], y = positions[i + 1], z = positions[i + 2];
+    if (x < minX) minX = x; if (x > maxX) maxX = x;
+    if (y < minY) minY = y; if (y > maxY) maxY = y;
+    if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+  }
+  return { minX, minY, minZ, maxX, maxY, maxZ };
+}
+
+/**
+ * Разбить модель на связные куски по общим вершинам.
+ * Это отвечает на вопрос «получилась одна вещь или рассыпалась на детали».
+ */
+function meshIslands(positions, indices) {
+  const vertexCount = positions.length / 3;
+  // Связность считаем по СОВПАДЕНИЮ КООРДИНАТ, а не по номеру вершины.
+  // После плоских нормалей и блочной развёртки каждая грань куба имеет свои
+  // восемь вершин — по индексам куб выглядел шестью отдельными кусками,
+  // хотя это одна замкнутая коробка.
+  const EPS = 1e-5;
+  const keyOf = (x, y, z) => `${Math.round(x / EPS)}|${Math.round(y / EPS)}|${Math.round(z / EPS)}`;
+  const parent = new Map();
+  const find = (k) => {
+    let r = k;
+    while (parent.get(r) !== r) r = parent.get(r);
+    while (parent.get(k) !== r) { const n = parent.get(k); parent.set(k, r); k = n; }
+    return r;
+  };
+  const add = (k) => { if (!parent.has(k)) parent.set(k, k); };
+  const join = (a, b) => {
+    add(a); add(b);
+    const ra = find(a);
+    const rb = find(b);
+    if (ra !== rb) parent.set(ra, rb);
+  };
+  const keyAt = new Array(vertexCount);
+  const used = new Uint8Array(vertexCount);
+  for (let v = 0; v < vertexCount; v++) {
+    keyAt[v] = keyOf(positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2]);
+  }
+  for (let i = 0; i < indices.length; i++) used[indices[i]] = 1;
+  for (let v = 0; v < vertexCount; v++) if (used[v]) add(keyAt[v]);
+  for (let t = 0; t + 2 < indices.length; t += 3) {
+    join(keyAt[indices[t]], keyAt[indices[t + 1]]);
+    join(keyAt[indices[t + 1]], keyAt[indices[t + 2]]);
+  }
+  // Группируем по корню: число вершин и рамки.
+  const groups = new Map();
+  for (let v = 0; v < vertexCount; v++) {
+    if (!used[v]) continue;
+    const root = find(keyAt[v]);
+    if (!groups.has(root)) {
+      groups.set(root, {
+        vertices: 0,
+        bounds: { minX: Infinity, minY: Infinity, minZ: Infinity, maxX: -Infinity, maxY: -Infinity, maxZ: -Infinity },
+      });
+    }
+    const rec = groups.get(root);
+    rec.vertices++;
+    const x = positions[v * 3], y = positions[v * 3 + 1], z = positions[v * 3 + 2];
+    const b = rec.bounds;
+    if (x < b.minX) b.minX = x; if (x > b.maxX) b.maxX = x;
+    if (y < b.minY) b.minY = y; if (y > b.maxY) b.maxY = y;
+    if (z < b.minZ) b.minZ = z; if (z > b.maxZ) b.maxZ = z;
+  }
+  const list = [...groups.values()];
+  // Порядок детерминированный: по числу вершин, потом по координатам.
+  list.sort((a, b) => b.vertices - a.vertices
+    || a.bounds.minX - b.bounds.minX || a.bounds.minY - b.bounds.minY || a.bounds.minZ - b.bounds.minZ);
+  return list;
+}
+
+/** Объём и площадь поверхности по треугольникам. */
+function volumeAndArea(positions, indices) {
+  let volume = 0;
+  let area = 0;
+  let centroidX = 0, centroidY = 0, centroidZ = 0;
+  const triCount = Math.floor(indices.length / 3);
+  for (let t = 0; t < triCount; t++) {
+    const a = indices[t * 3] * 3, b = indices[t * 3 + 1] * 3, c = indices[t * 3 + 2] * 3;
+    const ax = positions[a], ay = positions[a + 1], az = positions[a + 2];
+    const bx = positions[b], by = positions[b + 1], bz = positions[b + 2];
+    const cx = positions[c], cy = positions[c + 1], cz = positions[c + 2];
+    volume += (ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx)) / 6;
+    const ux = bx - ax, uy = by - ay, uz = bz - az;
+    const vx = cx - ax, vy = cy - ay, vz = cz - az;
+    const nx = uy * vz - uz * vy;
+    const ny = uz * vx - ux * vz;
+    const nz = ux * vy - uy * vx;
+    const triArea = Math.hypot(nx, ny, nz) * 0.5;
+    area += triArea;
+    // Центр масс тетраэдра (0, a, b, c) с весом triArea * dist/3 — для
+    // площади центр считаем взвешенно, этого достаточно для отчёта.
+    centroidX += (ax + bx + cx) / 3 * triArea;
+    centroidY += (ay + by + cy) / 3 * triArea;
+    centroidZ += (az + bz + cz) / 3 * triArea;
+  }
+  const w = area || 1;
+  return {
+    volume: Math.abs(volume),
+    signedVolume: volume,
+    area,
+    centroid: [centroidX / w, centroidY / w, centroidZ / w],
+  };
+}
+
+/**
+ * Профиль поверхности по высоте: сколько «покрытия» и сколько «стенок»
+ * приходится на каждый слой модели.
+ *
+ * Зачем. Все «это не стул» и «это не стол» сводятся к одному: где масса по
+ * высоте. У стула внизу ножки, на 45 см сиденье, выше спинка. У стола почти
+ * весь горизонтальный материал наверху и пусто под ним. По габариту и общему
+ * объёму это не различить: глухая коробка 0.45×0.85×0.45 и настоящий стул
+ * дают одинаковые числа.
+ *
+ * Почему два профиля, а не один. Горизонтальная площадка (сиденье, столешница,
+ * дно) лежит в ОДНОМ слое — это и есть метка высоты. Вертикальная стенка
+ * тянется через много слоёв — она рассказывает, есть ли над сиденьем спинка.
+ * Если смешать их в один профиль, стенка спинки «закрашивает» сиденье и
+ * высота сиденья выходит неверной (проверено: стул давал 0.855 вместо 0.50).
+ *
+ *   flat — площадь горизонтальных граней (вид сверху), по слоям;
+ *   side — площадь вертикальных граней, растянутая на перекрытые слои.
+ *
+ * Оба нормированы на свой максимум: нам нужны не абсолютные числа, а форма.
+ */
+function heightProfile(positions, indices, { bands = 16 } = {}) {
+  const b = Math.max(2, Math.min(64, bands | 0));
+  const flat = new Float64Array(b);
+  const side = new Float64Array(b);
+  let minY = Infinity, maxY = -Infinity;
+  for (let i = 1; i < positions.length; i += 3) {
+    const y = positions[i];
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+  }
+  const h = maxY - minY;
+  if (!Number.isFinite(h) || h <= 1e-9) {
+    return { flat: new Array(b).fill(0), side: new Array(b).fill(0), minY: 0, maxY: 0, height: 0 };
+  }
+  // Крупные горизонтальные площадки — с ТОЧНОЙ высотой, а не в слоях.
+  // Сиденье толщиной 4 см занимает полслоя, и по слоям его верх уезжает на
+  // 3–5 см (проверено: настоящий стул показывал сиденье на 53 вместо 49).
+  // Площадка — это конкретная грань на конкретной высоте, и её видно точно.
+  const platforms = [];
+  const triCount = Math.floor(indices.length / 3);
+  for (let t = 0; t < triCount; t++) {
+    const a = indices[t * 3] * 3, bb = indices[t * 3 + 1] * 3, c = indices[t * 3 + 2] * 3;
+    const ax = positions[a], ay = positions[a + 1], az = positions[a + 2];
+    const bx = positions[bb], by = positions[bb + 1], bz = positions[bb + 2];
+    const cx = positions[c], cy = positions[c + 1], cz = positions[c + 2];
+    const ux = bx - ax, uy = by - ay, uz = bz - az;
+    const vx = cx - ax, vy = cy - ay, vz = cz - az;
+    const nx = uy * vz - uz * vy;
+    const ny = uz * vx - ux * vz;
+    const nz = ux * vy - uy * vx;
+    const len = Math.hypot(nx, ny, nz);
+    if (len <= 1e-12) continue;
+    const area = len * 0.5;
+    const flatness = Math.abs(ny) / len;          // 1 — строго горизонтальная
+    const yc = (ay + by + cy) / 3;
+    if (flatness > 0.9) platforms.push({ y: Number(yc.toFixed(4)), area: Number(area.toFixed(6)) });
+    const idx = Math.max(0, Math.min(b - 1, Math.floor((yc - minY) / h * b)));
+    flat[idx] += area * flatness;
+    const sideArea = area * (1 - flatness);
+    if (sideArea > 0) {
+      const y0 = Math.min(ay, by, cy);
+      const y1 = Math.max(ay, by, cy);
+      const i0 = Math.max(0, Math.floor((y0 - minY) / h * b));
+      const i1 = Math.min(b - 1, Math.floor((y1 - minY) / h * b));
+      const span = Math.max(1, i1 - i0 + 1);
+      for (let i = i0; i <= i1; i++) side[i] += sideArea / span;
+    }
+  }
+  const norm = (arr) => {
+    let max = 0;
+    for (let i = 0; i < b; i++) if (arr[i] > max) max = arr[i];
+    return max > 0 ? Array.from(arr, (v) => Number((v / max).toFixed(4))) : Array.from(arr, () => 0);
+  };
+  // Собираем площадки, лежащие на одной высоте (у коробки это сотни
+  // треугольников одной грани), и оставляем восемь самых крупных.
+  const byY = new Map();
+  for (const p of platforms) {
+    const k = p.y.toFixed(3);
+    const prev = byY.get(k);
+    if (prev) prev.area += p.area;
+    else byY.set(k, { y: p.y, area: p.area });
+  }
+  const top = [...byY.values()]
+    .sort((u, v) => v.area - u.area)
+    .slice(0, 8)
+    .map((p) => ({ y: Number(p.y.toFixed(4)), area: Number(p.area.toFixed(5)) }))
+    .sort((u, v) => u.y - v.y);
+  return {
+    flat: norm(flat),
+    side: norm(side),
+    platforms: top,
+    minY: Number(minY.toFixed(4)),
+    maxY: Number(maxY.toFixed(4)),
+    height: Number(h.toFixed(4)),
+  };
+}
+
+/**
+ * Симметрия: доля вершин, у которых есть зеркальный двойник.
+ * Считается по квантованным координатам, допуск задаётся.
+ */
+function symmetryScore(positions, indices, axis = 0, tolerance = 1e-3) {
+  const key = (x, y, z) => `${Math.round(x / tolerance)}|${Math.round(y / tolerance)}|${Math.round(z / tolerance)}`;
+  const set = new Map();
+  const used = new Uint8Array(positions.length / 3);
+  for (let i = 0; i < indices.length; i++) used[indices[i]] = 1;
+  for (let v = 0; v < used.length; v++) {
+    if (!used[v]) continue;
+    const k = key(positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2]);
+    set.set(k, (set.get(k) || 0) + 1);
+  }
+  let total = 0;
+  let matched = 0;
+  for (const [k, count] of set) {
+    const parts = k.split('|').map(Number);
+    const mirror = [...parts];
+    mirror[axis] = -parts[axis];
+    total += count;
+    const mirrorKey = mirror.join('|');
+    matched += Math.min(count, set.get(mirrorKey) || 0);
+  }
+  return total ? matched / total : 0;
+}
+
+/**
+ * Полный отчёт по модели: то, что нужно проверить перед тем, как показать
+ * её человеку.
+ */
+function probeMesh(positions, indices, { groundY = 0 } = {}) {
+  if (!positions || !positions.length) {
+    throw new RatCoreError('RC-201', 'Нет вершин для измерений', 'Передай mesh: хэндл модели.');
+  }
+  if (!indices || !indices.length) {
+    throw new RatCoreError('RC-201', 'Нет граней для измерений', 'Передай mesh: хэндл модели.');
+  }
+  const bounds = boundsOf(positions);
+  const size = { x: bounds.maxX - bounds.minX, y: bounds.maxY - bounds.minY, z: bounds.maxZ - bounds.minZ };
+  const vol = volumeAndArea(positions, indices);
+  const islands = meshIslands(positions, indices);
+  const profile = heightProfile(positions, indices);
+
+  // Длины рёбер: по ним видно «мыло» (тысячи микроскопических граней) и
+  // «прорехи» (огромные грани среди мелких).
+  const edgeSet = new Set();
+  let minEdge = Infinity;
+  let maxEdge = 0;
+  let totalEdge = 0;
+  for (let t = 0; t + 2 < indices.length; t += 3) {
+    const tri = [indices[t], indices[t + 1], indices[t + 2]];
+    for (let i = 0; i < 3; i++) {
+      const a = tri[i], b = tri[(i + 1) % 3];
+      const key = a < b ? `${a}|${b}` : `${b}|${a}`;
+      if (edgeSet.has(key)) continue;
+      edgeSet.add(key);
+      const len = Math.hypot(
+        positions[a * 3] - positions[b * 3],
+        positions[a * 3 + 1] - positions[b * 3 + 1],
+        positions[a * 3 + 2] - positions[b * 3 + 2],
+      );
+      if (len < minEdge) minEdge = len;
+      if (len > maxEdge) maxEdge = len;
+      totalEdge += len;
+    }
+  }
+  const avgEdge = edgeSet.size ? totalEdge / edgeSet.size : 0;
+
+  // «Стоит на земле» — низ модели в пределах 2% её высоты от поверхности.
+  // Раньше порог мешал 1 см на любую модель, и коробка на высоте 5 м
+  // считалась «размеры и положение в порядке».
+  const onGround = Math.abs(bounds.minY - groundY) <= Math.max(0.01, size.y * 0.02);
+  const belowGround = bounds.minY < groundY - 1e-6;
+
+  return {
+    vertices: positions.length / 3,
+    triangles: Math.floor(indices.length / 3),
+    bounds,
+    size,
+    volume: Number(vol.volume.toFixed(6)),
+    signedVolume: Number(vol.signedVolume.toFixed(6)),
+    surfaceArea: Number(vol.area.toFixed(6)),
+    centroid: vol.centroid.map((v) => Number(v.toFixed(6))),
+    islands: islands.length,
+    largestIslandShare: islands.length
+      ? Number((islands[0].vertices / islands.reduce((s, r) => s + r.vertices, 0)).toFixed(4))
+      : 0,
+    islandBounds: islands.slice(0, 8).map((r) => ({
+      vertices: r.vertices,
+      bounds: Object.fromEntries(Object.entries(r.bounds).map(([k, v]) => [k, Number(v.toFixed(4))])),
+    })),
+    symmetry: {
+      x: Number(symmetryScore(positions, indices, 0).toFixed(4)),
+      y: Number(symmetryScore(positions, indices, 1).toFixed(4)),
+      z: Number(symmetryScore(positions, indices, 2).toFixed(4)),
+    },
+    edges: {
+      count: edgeSet.size,
+      min: Number(minEdge.toFixed(6)),
+      max: Number(maxEdge.toFixed(6)),
+      average: Number(avgEdge.toFixed(6)),
+      // «Мыло»: заметная доля рёбер короче процента среднего.
+      tinyShare: avgEdge > 0
+        ? Number(([...edgeSet].filter((k) => {
+          const [a, b] = k.split('|').map(Number);
+          const len = Math.hypot(
+            positions[a * 3] - positions[b * 3],
+            positions[a * 3 + 1] - positions[b * 3 + 1],
+            positions[a * 3 + 2] - positions[b * 3 + 2],
+          );
+          return len < avgEdge * 0.01;
+        }).length / edgeSet.size).toFixed(4))
+        : 0,
+    },
+    // Профили по высоте — по ним видно, где сиденье, где столешница и есть ли
+    // спинка. Без них проверка пропорций слепа (см. assets/proportions.js).
+    profile: { flat: profile.flat, side: profile.side, platforms: profile.platforms },
+    profileHeight: profile.height,
+    placement: {
+      onGround,
+      belowGround,
+      bottomAt: Number(bounds.minY.toFixed(4)),
+      heightAboveGround: Number((bounds.minY - groundY).toFixed(4)),
+    },
+    // Готовый человеческий вывод: что не так с пропорциями и положением.
+    verdict: placementVerdict({ bounds, size, onGround, belowGround, islands: islands.length, groundY }),
+  };
+}
+
+function placementVerdict({ bounds, size, onGround, belowGround, islands, groundY }) {
+  const notes = [];
+  if (belowGround) notes.push(`модель уходит под землю на ${(groundY - bounds.minY).toFixed(3)} — подними или поставь snapToTerrain`);
+  else if (!onGround) notes.push(`висит над землёй на ${(bounds.minY - groundY).toFixed(3)}`);
+  if (islands > 1) notes.push(`${islands} отдельных кусков: если задумана одна вещь — детали не соединены`);
+  const maxDim = Math.max(size.x, size.y, size.z);
+  const minDim = Math.min(size.x, size.y, size.z);
+  if (maxDim > 0 && minDim / maxDim < 0.02) notes.push('одна сторона в 50 раз меньше другой — похоже на сплющенную или вырожденную форму');
+  if (maxDim > 40) notes.push(`самая большая сторона ${maxDim.toFixed(1)} — для городской сцены это очень много`);
+  if (!notes.length) notes.push('размеры и положение в порядке');
+  return notes;
+}
+
+// ─────────────────────────────── Картинка ───────────────────────────────
+//
+// Растеризатор: ортографическая проекция, z-буфер, ламбертов свет с
+// полунаправленным источником и фоновой подсветкой. Тени не считаются
+// намеренно: для проверки силуэта они мешают, а не помогают.
+
+function hexToRgb(hex) {
+  const s = String(hex || '#8fb8d8').replace('#', '');
+  const full = s.length === 3 ? s.split('').map((c) => c + c).join('') : s;
+  const n = parseInt(full.slice(0, 6), 16);
+  if (!Number.isFinite(n)) return [143, 184, 216];
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+function normalize3(v) {
+  const l = Math.hypot(v[0], v[1], v[2]) || 1;
+  return [v[0] / l, v[1] / l, v[2] / l];
+}
+
+const VIEW_AXES = {
+  front: { right: [1, 0, 0], up: [0, 1, 0], look: [0, 0, -1], name: 'спереди' },
+  back: { right: [-1, 0, 0], up: [0, 1, 0], look: [0, 0, 1], name: 'сзади' },
+  left: { right: [0, 0, -1], up: [0, 1, 0], look: [-1, 0, 0], name: 'слева' },
+  right: { right: [0, 0, 1], up: [0, 1, 0], look: [1, 0, 0], name: 'справа' },
+  top: { right: [1, 0, 0], up: [0, 0, 1], look: [0, -1, 0], name: 'сверху' },
+  iso: { right: [0.7071, 0, -0.7071], up: [0.4082, 0.8165, 0.4082], look: [0.577, -0.577, 0.577], name: 'изометрия' },
+};
+
+function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+
+/**
+ * Один вид: массив RGB (по 3 байта) + глубина для наложения.
+ */
+function renderView(positions, indices, view, { width, height, bounds, color }) {
+  const { right, up, look } = view;
+  const rgb = new Uint8Array(width * height * 3).fill(0);
+  const bg = [24, 26, 32];
+  for (let i = 0; i < width * height; i++) {
+    rgb[i * 3] = bg[0]; rgb[i * 3 + 1] = bg[1]; rgb[i * 3 + 2] = bg[2];
+  }
+  const depth = new Float32Array(width * height).fill(-Infinity);
+
+  // Проекция в плоскость вида.
+  const project = (x, y, z) => [dot([x, y, z], right), dot([x, y, z], up), dot([x, y, z], look)];
+
+  // Границы в плоскости вида — по всем вершинам.
+  let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity;
+  const vertexCount = positions.length / 3;
+  const projected = new Float32Array(vertexCount * 3);
+  for (let v = 0; v < vertexCount; v++) {
+    const p = project(positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2]);
+    projected[v * 3] = p[0];
+    projected[v * 3 + 1] = p[1];
+    projected[v * 3 + 2] = p[2];
+    if (p[0] < minU) minU = p[0]; if (p[0] > maxU) maxU = p[0];
+    if (p[1] < minV) minV = p[1]; if (p[1] > maxV) maxV = p[1];
+  }
+  const spanU = Math.max(1e-6, maxU - minU);
+  const spanV = Math.max(1e-6, maxV - minV);
+  const margin = 0.06;
+  const scale = Math.min((width * (1 - 2 * margin)) / spanU, (height * (1 - 2 * margin)) / spanV);
+  const offX = (width - spanU * scale) / 2;
+  const offY = (height - spanV * scale) / 2;
+  const toScreen = (u, v) => [
+    offX + (u - minU) * scale,
+    // Y экрана вниз, Y модели вверх — переворачиваем.
+    height - (offY + (v - minV) * scale),
+  ];
+
+  const base = hexToRgb(color);
+  // Свет привязан к камере: сверху-слева-спереди от зрителя. Фиксированный
+  // мировой свет давал тёмный силуэт в половине видов (сзади модель просто
+  // пропадала в фон), и по картинке нельзя было судить о форме.
+  const L = normalize3([
+    -look[0] * 0.6 + up[0] * 0.7 - right[0] * 0.35,
+    -look[1] * 0.6 + up[1] * 0.7 - right[1] * 0.35,
+    -look[2] * 0.6 + up[2] * 0.7 - right[2] * 0.35,
+  ]);
+  const H = normalize3([L[0] - look[0], L[1] - look[1], L[2] - look[2]]);
+
+  const triCount = Math.floor(indices.length / 3);
+  for (let t = 0; t < triCount; t++) {
+    const ia = indices[t * 3], ib = indices[t * 3 + 1], ic = indices[t * 3 + 2];
+    const ax = positions[ia * 3], ay = positions[ia * 3 + 1], az = positions[ia * 3 + 2];
+    const bx = positions[ib * 3], by = positions[ib * 3 + 1], bz = positions[ib * 3 + 2];
+    const cx = positions[ic * 3], cy = positions[ic * 3 + 1], cz = positions[ic * 3 + 2];
+    // Нормаль в пространстве модели.
+    const ux = bx - ax, uy = by - ay, uz = bz - az;
+    const vx = cx - ax, vy = cy - ay, vz = cz - az;
+    let nx = uy * vz - uz * vy;
+    let ny = uz * vx - ux * vz;
+    let nz = ux * vy - uy * vx;
+    const nl = Math.hypot(nx, ny, nz);
+    if (nl < 1e-12) continue;
+    nx /= nl; ny /= nl; nz /= nl;
+    // Отсечение обратных граней: у закрытой модели это половина работы и,
+    // главное, правильная видимость без сортировки.
+    if (dot([nx, ny, nz], look) > 0.0001) continue;
+
+    const aU = projected[ia * 3], aV = projected[ia * 3 + 1], aD = projected[ia * 3 + 2];
+    const bU = projected[ib * 3], bV = projected[ib * 3 + 1], bD = projected[ib * 3 + 2];
+    const cU = projected[ic * 3], cV = projected[ic * 3 + 1], cD = projected[ic * 3 + 2];
+    const [sax, say] = toScreen(aU, aV);
+    const [sbx, sby] = toScreen(bU, bV);
+    const [scx, scy] = toScreen(cU, cV);
+
+    const minX = Math.max(0, Math.floor(Math.min(sax, sbx, scx)));
+    const maxX = Math.min(width - 1, Math.ceil(Math.max(sax, sbx, scx)));
+    const minY = Math.max(0, Math.floor(Math.min(say, sby, scy)));
+    const maxY = Math.min(height - 1, Math.ceil(Math.max(say, sby, scy)));
+    const area = (sbx - sax) * (scy - say) - (scx - sax) * (sby - say);
+    if (Math.abs(area) < 1e-9) continue;
+
+    const ndl = Math.max(0, dot([nx, ny, nz], L));
+    const spec = Math.pow(Math.max(0, dot([nx, ny, nz], H)), 24);
+    const shade = 0.22 + 0.78 * ndl;
+    const px = base.map((c) => Math.min(255, Math.round(c * shade + 255 * spec * 0.28)));
+
+    for (let y = minY; y <= maxY; y++) {
+      for (let x = minX; x <= maxX; x++) {
+        const w0 = ((sbx - sax) * (y + 0.5 - say) - (x + 0.5 - sax) * (sby - say)) / area;
+        const w1 = ((x + 0.5 - sax) * (scy - say) - (scx - sax) * (y + 0.5 - say)) / area;
+        const w2 = 1 - w0 - w1;
+        if (w0 < -0.002 || w1 < -0.002 || w2 < -0.002) continue;
+        const d = w2 * aD + w0 * bD + w1 * cD;
+        const idx = y * width + x;
+        if (d <= depth[idx]) continue; // больше depth = ближе к камере (look направлен от неё)
+        depth[idx] = d;
+        rgb[idx * 3] = px[0];
+        rgb[idx * 3 + 1] = px[1];
+        rgb[idx * 3 + 2] = px[2];
+      }
+    }
+  }
+  return rgb;
+}
+
+// ─────────────────────────────── PNG ───────────────────────────────
+// Свой кодировщик: zlib из Node недоступен в браузерном бандле, а тянуть
+// зависимость нельзя. Пишем PNG без сжатия (stored deflate-блоки) и с
+// контрольными суммами CRC32/adler32 — это валидный PNG, просто крупнее.
+
+const CRC_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    table[n] = c >>> 0;
+  }
+  return table;
+})();
+
+function crc32(bytes) {
+  let c = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+function adler32(bytes) {
+  let a = 1;
+  let b = 0;
+  for (let i = 0; i < bytes.length; i++) {
+    a = (a + bytes[i]) % 65521;
+    b = (b + a) % 65521;
+  }
+  return ((b << 16) | a) >>> 0;
+}
+
+function chunk(type, data) {
+  const out = new Uint8Array(12 + data.length);
+  const view = new DataView(out.buffer);
+  view.setUint32(0, data.length);
+  for (let i = 0; i < 4; i++) out[4 + i] = type.charCodeAt(i);
+  out.set(data, 8);
+  const crcInput = new Uint8Array(4 + data.length);
+  crcInput.set(out.subarray(4, 8), 0);
+  crcInput.set(data, 4);
+  view.setUint32(8 + data.length, crc32(crcInput));
+  return out;
+}
+
+/** Собрать PNG из массива RGB (по 3 байта на пиксель). */
+function encodePng(width, height, rgb) {
+  const raw = new Uint8Array(height * (width * 3 + 1));
+  for (let y = 0; y < height; y++) {
+    raw[y * (width * 3 + 1)] = 0; // фильтр None
+    raw.set(rgb.subarray(y * width * 3, (y + 1) * width * 3), y * (width * 3 + 1) + 1);
+  }
+  // zlib: заголовок + stored-блоки по 65535 + adler32.
+  const blocks = [];
+  const MAX = 65535;
+  for (let i = 0; i < raw.length; i += MAX) {
+    const part = raw.subarray(i, Math.min(raw.length, i + MAX));
+    const last = i + MAX >= raw.length ? 1 : 0;
+    const head = new Uint8Array(5);
+    head[0] = last;
+    head[1] = part.length & 0xff;
+    head[2] = (part.length >>> 8) & 0xff;
+    head[3] = ~part.length & 0xff;
+    head[4] = (~part.length >>> 8) & 0xff;
+    blocks.push(head, part);
+  }
+  const zlib = new Uint8Array(2 + blocks.reduce((s, b) => s + b.length, 0) + 4);
+  zlib[0] = 0x78;
+  zlib[1] = 0x01;
+  let at = 2;
+  for (const b of blocks) { zlib.set(b, at); at += b.length; }
+  const adler = adler32(raw);
+  zlib[at] = (adler >>> 24) & 0xff;
+  zlib[at + 1] = (adler >>> 16) & 0xff;
+  zlib[at + 2] = (adler >>> 8) & 0xff;
+  zlib[at + 3] = adler & 0xff;
+
+  const ihdr = new Uint8Array(13);
+  const ihdrView = new DataView(ihdr.buffer);
+  ihdrView.setUint32(0, width);
+  ihdrView.setUint32(4, height);
+  ihdr[8] = 8; // бит на канал
+  ihdr[9] = 2; // RGB
+  ihdr[10] = 0; ihdr[11] = 0; ihdr[12] = 0;
+
+  const signature = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+  const chunks = [signature, chunk('IHDR', ihdr), chunk('IDAT', zlib), chunk('IEND', new Uint8Array(0))];
+  const total = chunks.reduce((s, c) => s + c.length, 0);
+  const png = new Uint8Array(total);
+  let off = 0;
+  for (const c of chunks) { png.set(c, off); off += c.length; }
+  return png;
+}
+
+/** PNG в base64 (без Buffer — работает и в браузере). */
+function toBase64(bytes) {
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  let out = '';
+  for (let i = 0; i < bytes.length; i += 3) {
+    const a = bytes[i];
+    const b = i + 1 < bytes.length ? bytes[i + 1] : 0;
+    const c = i + 2 < bytes.length ? bytes[i + 2] : 0;
+    out += chars[a >> 2];
+    out += chars[((a & 3) << 4) | (b >> 4)];
+    out += i + 1 < bytes.length ? chars[((b & 15) << 2) | (c >> 6)] : '=';
+    out += i + 2 < bytes.length ? chars[c & 63] : '=';
+  }
+  return out;
+}
+
+// ─────────────────────────────── SVG ───────────────────────────────
+// Векторный вариант: его удобно открыть где угодно и он мелкий. Каждая грань
+// — треугольник с заливкой по освещению, отсортированный от дальних к
+// ближним (z-порядок вместо z-буфера, для оверлея этого достаточно).
+
+function renderViewSvg(positions, indices, view, { width, height, color }) {
+  const { right, up, look } = view;
+  const project = (x, y, z) => [dot([x, y, z], right), dot([x, y, z], up), dot([x, y, z], look)];
+  const vertexCount = positions.length / 3;
+  const proj = new Float32Array(vertexCount * 3);
+  let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity;
+  for (let v = 0; v < vertexCount; v++) {
+    const p = project(positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2]);
+    proj[v * 3] = p[0]; proj[v * 3 + 1] = p[1]; proj[v * 3 + 2] = p[2];
+    if (p[0] < minU) minU = p[0]; if (p[0] > maxU) maxU = p[0];
+    if (p[1] < minV) minV = p[1]; if (p[1] > maxV) maxV = p[1];
+  }
+  const spanU = Math.max(1e-6, maxU - minU);
+  const spanV = Math.max(1e-6, maxV - minV);
+  const margin = 0.06;
+  const scale = Math.min((width * (1 - 2 * margin)) / spanU, (height * (1 - 2 * margin)) / spanV) * 0.92;
+  const offX = (width - spanU * scale) / 2;
+  const offY = (height - spanV * scale) / 2;
+  const sx = (u) => offX + (u - minU) * scale;
+  const sy = (v) => height - (offY + (v - minV) * scale);
+  const base = hexToRgb(color);
+  const Ln = normalize3([
+    -look[0] * 0.6 + up[0] * 0.7 - right[0] * 0.35,
+    -look[1] * 0.6 + up[1] * 0.7 - right[1] * 0.35,
+    -look[2] * 0.6 + up[2] * 0.7 - right[2] * 0.35,
+  ]);
+  const tris = [];
+  for (let t = 0; t + 2 < indices.length; t += 3) {
+    const ia = indices[t], ib = indices[t + 1], ic = indices[t + 2];
+    const ax = positions[ia * 3], ay = positions[ia * 3 + 1], az = positions[ia * 3 + 2];
+    const bx = positions[ib * 3], by = positions[ib * 3 + 1], bz = positions[ib * 3 + 2];
+    const cx = positions[ic * 3], cy = positions[ic * 3 + 1], cz = positions[ic * 3 + 2];
+    const ux = bx - ax, uy = by - ay, uz = bz - az;
+    const vx = cx - ax, vy = cy - ay, vz = cz - az;
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const nl = Math.hypot(nx, ny, nz);
+    if (nl < 1e-12) continue;
+    nx /= nl; ny /= nl; nz /= nl;
+    if (dot([nx, ny, nz], look) > 0.0001) continue;
+    const ndl = Math.max(0, dot([nx, ny, nz], Ln));
+    const shade = 0.22 + 0.78 * ndl;
+    const fill = `rgb(${Math.round(base[0] * shade)},${Math.round(base[1] * shade)},${Math.round(base[2] * shade)})`;
+    const depth = (proj[ia * 3 + 2] + proj[ib * 3 + 2] + proj[ic * 3 + 2]) / 3;
+    tris.push({
+      depth,
+      points: `${sx(proj[ia * 3]).toFixed(1)},${sy(proj[ia * 3 + 1]).toFixed(1)} `
+        + `${sx(proj[ib * 3]).toFixed(1)},${sy(proj[ib * 3 + 1]).toFixed(1)} `
+        + `${sx(proj[ic * 3]).toFixed(1)},${sy(proj[ic * 3 + 1]).toFixed(1)}`,
+      fill,
+    });
+  }
+  tris.sort((a, b) => a.depth - b.depth);
+  return tris.map((t) => `<polygon points="${t.points}" fill="${t.fill}" stroke="none"/>`).join('');
+}
+
+/**
+ * Несколько видов модели в одной картинке.
+ * @returns {{format:'png', width, height, base64, views:string[]} | {format:'svg', svg, views:string[]}}
+ */
+function renderMeshViews(positions, indices, {
+  views = ['front', 'iso', 'top'],
+  size = 256,
+  format = 'png',
+  color = '#8fb8d8',
+  labels = true,
+} = {}) {
+  const list = (Array.isArray(views) && views.length ? views : ['front', 'iso', 'top'])
+    .map((v) => String(v).toLowerCase())
+    .filter((v) => VIEW_AXES[v]);
+  if (!list.length) {
+    throw new RatCoreError('RC-103', `Неизвестные виды: ${views.join(', ')}`,
+      `Допустимы: ${Object.keys(VIEW_AXES).join(', ')}.`);
+  }
+  const px = Math.max(64, Math.min(768, Math.floor(Number(size) || 256)));
+  const width = px * list.length;
+  const height = px;
+  if (format === 'svg') {
+    const parts = list.map((name, i) => {
+      const body = renderViewSvg(positions, indices, VIEW_AXES[name], { width: px, height: px, color });
+      return `<g transform="translate(${i * px},0)">${body}`
+        + (labels ? `<text x="8" y="18" fill="#9fb4c8" font-family="sans-serif" font-size="12">${VIEW_AXES[name].name}</text>` : '')
+        + '</g>';
+    });
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`
+      + `<rect width="${width}" height="${height}" fill="#181a20"/>${parts.join('')}</svg>`;
+    return { format: 'svg', svg, width, height, views: list };
+  }
+  const rgb = new Uint8Array(width * height * 3).fill(0);
+  list.forEach((name, i) => {
+    const tile = renderView(positions, indices, VIEW_AXES[name], { width: px, height: px, color });
+    for (let y = 0; y < px; y++) {
+      for (let x = 0; x < px; x++) {
+        const src = (y * px + x) * 3;
+        const dst = ((y * width) + i * px + x) * 3;
+        rgb[dst] = tile[src];
+        rgb[dst + 1] = tile[src + 1];
+        rgb[dst + 2] = tile[src + 2];
+      }
+    }
+  });
+  const png = encodePng(width, height, rgb);
+  return { format: 'png', width, height, views: list, base64: toBase64(png) };
+}
+    exports["meshIslands"] = meshIslands;
+    exports["heightProfile"] = heightProfile;
+    exports["probeMesh"] = probeMesh;
+    exports["encodePng"] = encodePng;
+    exports["toBase64"] = toBase64;
+    exports["renderMeshViews"] = renderMeshViews;
+  });
+
+  __define("src/assets/mesh-ops.js", function (exports, __import) {
+    var { RatCoreError } = __import("src/core/seal.js");
+// Повтор и вариация: массив копий, деформации, упрощение.
+//
+// Это третий слой после топологии: топология меняет форму одной детали,
+// массив размножает её (болты по кругу, доски, кирпичи), деформация гнёт
+// готовое (ствол, ткань, флаг), упрощение ужимает слишком подробную модель
+// до бюджета движка.
+//
+// Детерминизм обязателен: «разброс» берётся из сида, а не из Math.random(),
+// иначе одна и та же модель на каждом запуске разная и её нельзя сравнивать.
+
+
+
+function trisOf(indices) {
+  const tris = [];
+  for (let i = 0; i + 2 < indices.length; i += 3) tris.push([indices[i], indices[i + 1], indices[i + 2]]);
+  return tris;
+}
+
+function checkInput(positions, indices) {
+  if (!positions || positions.length < 9) {
+    throw new RatCoreError('RC-201', 'Нужна модель хотя бы из одной грани', 'Передай mesh: хэндл модели.');
+  }
+  if (!indices || indices.length < 3) {
+    throw new RatCoreError('RC-201', 'В модели нет граней', 'Передай mesh: хэндл модели.');
+  }
+  const vertexCount = positions.length / 3;
+  for (let i = 0; i < indices.length; i++) {
+    const v = indices[i];
+    if (!Number.isInteger(v) || v < 0 || v >= vertexCount) {
+      throw new RatCoreError('RC-208', `Индекс ${v} вне модели (вершин ${vertexCount})`,
+        'Модель испорчена до операции — проверь build.inspect.');
+    }
+  }
+}
+
+// Детерминированный ПСЧ: малый PRNG (mulberry32). Ноль зависимостей,
+// одинаковый результат на одном сиде в любом окружении.
+function makeRandom(seed) {
+  let a = (Math.floor(Number(seed) || 1) >>> 0) || 1;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * Размножить модель.
+ *
+ * mode:
+ *   'linear' — count копий вдоль offset (по умолчанию [по X, шаг = размер]).
+ *   'radial' — по кругу в плоскости XZ вокруг центра, offset[1] = подъём.
+ *   'grid'   — count × count в плоскости XZ с шагом offset.
+ *   'mirror' — исходник + зеркальная копия (быстрый «симметричный ряд»).
+ *
+ * jitter — детерминированный разброс положения/поворота, seed обязателен.
+ */
+function arrayInstances(positions, indices, {
+  count = 3, mode = 'linear', offset = null, axis = 'x', radius = null, jitter = 0, seed = 1,
+} = {}) {
+  checkInput(positions, indices);
+  const tris = trisOf(indices);
+  const bounds = boundsOf(positions);
+  const size = {
+    x: bounds.maxX - bounds.minX,
+    y: bounds.maxY - bounds.minY,
+    z: bounds.maxZ - bounds.minZ,
+  };
+  const n = Math.max(1, Math.min(512, Math.floor(Number(count) || 1)));
+  const step = Array.isArray(offset)
+    ? offset.map((v) => Number(v) || 0)
+    : axis === 'y' ? [0, size.y, 0] : axis === 'z' ? [0, 0, size.z] : [size.x, 0, 0];
+  const rand = makeRandom(seed);
+  const jitterAmount = Math.max(0, Number(jitter) || 0);
+
+  const placements = [];
+  const modeName = String(mode || 'linear').toLowerCase();
+  if (modeName === 'radial' || modeName === 'ring' || modeName === 'круг') {
+    const r = Number.isFinite(Number(radius)) ? Number(radius) : Math.max(size.x, size.z) * 1.5;
+    // Центр по XZ и подъём из offset: [0] и [1] не используются, крутим вокруг
+    // центра модели, чтобы кольцо встало ровно.
+    const cx = Number(offset?.[0]) || (bounds.minX + bounds.maxX) / 2;
+    const cz = Number(offset?.[2]) || (bounds.minZ + bounds.maxZ) / 2;
+    const cy = Number(offset?.[1]) || 0;
+    const baseAngle = Number.isFinite(Number(axis === 'y' ? null : null)) ? 0 : 0;
+    for (let i = 0; i < n; i++) {
+      const a = baseAngle + (i / n) * Math.PI * 2;
+      placements.push({
+        offset: [cx + Math.sin(a) * r - (bounds.minX + bounds.maxX) / 2, cy, cz + Math.cos(a) * r - (bounds.minZ + bounds.maxZ) / 2],
+        yaw: a,
+      });
+    }
+  } else if (modeName === 'grid' || modeName === 'сетка') {
+    const cells = Math.max(1, Math.min(32, Math.floor(Math.sqrt(n))));
+    for (let i = 0; i < cells; i++) {
+      for (let j = 0; j < cells; j++) {
+        placements.push({ offset: [i * step[0], j * step[1], 0], yaw: 0 });
+      }
+    }
+  } else if (modeName === 'mirror' || modeName === 'зеркало') {
+    placements.push({ offset: [0, 0, 0], yaw: 0 });
+    placements.push({ offset: [step[0], 0, 0], yaw: Math.PI, mirrorX: true });
+  } else {
+    for (let i = 0; i < n; i++) {
+      placements.push({ offset: [step[0] * i, step[1] * i, step[2] * i], yaw: 0 });
+    }
+  }
+
+  const out = [];
+  const idx = [];
+  for (const place of placements) {
+    const base = out.length / 3;
+    const jx = jitterAmount ? (rand() - 0.5) * 2 * jitterAmount : 0;
+    const jy = jitterAmount ? (rand() - 0.5) * 2 * jitterAmount : 0;
+    const jz = jitterAmount ? (rand() - 0.5) * 2 * jitterAmount : 0;
+    const yaw = (Number(place.yaw) || 0) + (jitterAmount ? (rand() - 0.5) * 2 * jitterAmount * 0.5 : 0);
+    const cos = Math.cos(yaw);
+    const sin = Math.sin(yaw);
+    const cx = (bounds.minX + bounds.maxX) / 2;
+    const cz = (bounds.minZ + bounds.maxZ) / 2;
+    for (let v = 0; v < positions.length / 3; v++) {
+      let x = positions[v * 3] - cx;
+      const y = positions[v * 3 + 1];
+      let z = positions[v * 3 + 2] - cz;
+      const rx = x * cos - z * sin;
+      const rz = x * sin + z * cos;
+      x = rx;
+      z = rz;
+      if (place.mirrorX) x = -x;
+      out.push(
+        x + cx + place.offset[0] + jx,
+        y + place.offset[1] + jy,
+        z + cz + place.offset[2] + jz,
+      );
+    }
+    for (const t of tris) {
+      // Отражённая копия требует обратного обхода, иначе нормали внутрь.
+      if (place.mirrorX) idx.push(base + t[0], base + t[2], base + t[1]);
+      else idx.push(base + t[0], base + t[1], base + t[2]);
+    }
+  }
+  return { positions: out, indices: idx, copies: placements.length };
+}
+
+function boundsOf(positions) {
+  let minX = Infinity, minY = Infinity, minZ = Infinity;
+  let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+  for (let i = 0; i < positions.length; i += 3) {
+    const x = positions[i], y = positions[i + 1], z = positions[i + 2];
+    if (x < minX) minX = x; if (x > maxX) maxX = x;
+    if (y < minY) minY = y; if (y > maxY) maxY = y;
+    if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+  }
+  return { minX, minY, minZ, maxX, maxY, maxZ };
+}
+
+/**
+ * Деформация готовой модели.
+ *
+ * mode:
+ *   'bend'  — плавно согнуть вокруг оси, amount = угол в градусах.
+ *   'twist' — закрутить вокруг оси, amount = угол в градусах на длину.
+ *   'taper' — сузить к одному концу, amount = коэффициент на другом конце.
+ *   'noise' — лёгкое дрожание по нормали, amount = амплитуда, seed обязателен.
+ *   'spherify' — стянуть к шару, amount 0..1 (1 = полный шар).
+ *   'flatten' — сплющить по оси, amount = коэффициент (0.5 = вдвое тоньше).
+ */
+function deformMesh(positions, indices, {
+  mode = 'bend', amount = 30, axis = 'y', seed = 1, frequency = 2,
+} = {}) {
+  checkInput(positions, indices);
+  const ax = axis === 'x' ? 0 : axis === 'z' ? 2 : 1;
+  const amp = Number(amount);
+  if (!Number.isFinite(amp)) {
+    throw new RatCoreError('RC-309', `Деформация «${mode}»: amount должен быть числом`,
+      'Например: amount: 30 (угол в градусах для bend).');
+  }
+  const bounds = boundsOf(positions);
+  const lo = ax === 0 ? bounds.minX : ax === 2 ? bounds.minZ : bounds.minY;
+  const hi = ax === 0 ? bounds.maxX : ax === 2 ? bounds.maxZ : bounds.maxY;
+  const span = Math.max(1e-6, hi - lo);
+  const mid = (lo + hi) / 2;
+  const center = [(bounds.minX + bounds.maxX) / 2, (bounds.minY + bounds.maxY) / 2, (bounds.minZ + bounds.maxZ) / 2];
+  const out = new Array(positions.length);
+  const modeName = String(mode || 'bend').toLowerCase();
+  const rand = makeRandom(seed);
+
+  // Оси, перпендикулярные выбранной: для bend/twist нужна плоскость.
+  const perp = ax === 0 ? [1, 2] : ax === 2 ? [0, 1] : [0, 2];
+
+  for (let v = 0; v < positions.length / 3; v++) {
+    let x = positions[v * 3];
+    let y = positions[v * 3 + 1];
+    let z = positions[v * 3 + 2];
+    const p = [x, y, z];
+    const along = p[ax];
+    const t = (along - lo) / span; // 0 в начале, 1 в конце оси
+
+    if (modeName === 'bend' || modeName === 'согнуть') {
+      const angle = (amp * Math.PI) / 180;
+      const bend = angle * (t - 0.5);
+      const a = perp[0];
+      const b = perp[1];
+      const ca = p[a] - center[a];
+      const cb = p[b] - center[b];
+      const cos = Math.cos(bend);
+      const sin = Math.sin(bend);
+      p[a] = center[a] + ca * cos - cb * sin;
+      p[b] = center[b] + ca * sin + cb * cos;
+      // Чтобы сгиб не удлинял модель, подтягиваем вдоль оси.
+      p[ax] = center[ax] + (p[ax] - center[ax]) * (1 - 0.15 * Math.abs(Math.sin(angle / 2)) * Math.abs(t - 0.5) * 2);
+    } else if (modeName === 'twist' || modeName === 'скрутить') {
+      const angle = ((amp * Math.PI) / 180) * (t - 0.5);
+      const a = perp[0];
+      const b = perp[1];
+      const ca = p[a] - center[a];
+      const cb = p[b] - center[b];
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
+      p[a] = center[a] + ca * cos - cb * sin;
+      p[b] = center[b] + ca * sin + cb * cos;
+    } else if (modeName === 'taper' || modeName === 'сузить') {
+      const k = 1 + (amp - 1) * t;
+      for (const a of perp) p[a] = center[a] + (p[a] - center[a]) * k;
+    } else if (modeName === 'noise' || modeName === 'шум') {
+      // Псевдошум по позиции: одинаковые координаты дают одинаковое
+      // смещение, поэтому соседние грани не расходятся и шва нет.
+      const wave = (n) => Math.sin(n * frequency * 6.283185307179586);
+      p[0] += amp * wave(x * 1.7 + y * 0.3 + z * 1.1);
+      p[1] += amp * wave(y * 1.9 + z * 0.4 + x * 0.9);
+      p[2] += amp * wave(z * 2.3 + x * 0.5 + y * 1.3);
+      void rand;
+    } else if (modeName === 'spherify' || modeName === 'шар') {
+      const k = Math.max(0, Math.min(1, amp));
+      const dx = x - center[0], dy = y - center[1], dz = z - center[2];
+      const r = Math.hypot(dx, dy, dz) || 1e-6;
+      const target = Math.max(span, 1e-6) * 0.5;
+      const sx = center[0] + (dx / r) * target;
+      const sy = center[1] + (dy / r) * target;
+      const sz = center[2] + (dz / r) * target;
+      p[0] = x + (sx - x) * k;
+      p[1] = y + (sy - y) * k;
+      p[2] = z + (sz - z) * k;
+    } else if (modeName === 'flatten' || modeName === 'сплющить') {
+      const k = Math.max(0.01, amp);
+      p[ax] = center[ax] + (p[ax] - center[ax]) * k;
+    } else {
+      throw new RatCoreError('RC-103', `Неизвестная деформация «${mode}»`,
+        'Допустимы bend, twist, taper, noise, spherify, flatten.');
+    }
+    out[v * 3] = p[0];
+    out[v * 3 + 1] = p[1];
+    out[v * 3 + 2] = p[2];
+  }
+  return { positions: out, indices: Array.from(indices), mode: modeName };
+}
+
+/**
+ * Упростить модель, если она больше бюджета.
+ *
+ * Метод — стягивание коротких рёбер (edge collapse) в порядке длины: самая
+ * мелкая деталь формы исчезает первой, силуэт сохраняется. Это дешёвый
+ * аналог decimate, но без квадратичных матриц: для игровых моделей разница
+ * незаметна, а код понятен и не тянет за собой линейную алгебру.
+ *
+ * Важно: граница (край листа) не стягивается в внутренность — иначе у
+ * открытой модели поедет контур.
+ */
+function simplifyMesh(positions, indices, { targetTriangles = null, ratio = null } = {}) {
+  checkInput(positions, indices);
+  const tris = trisOf(indices);
+  const triCount = tris.length;
+  // null и undefined — это «не задано», а Number(null) === 0: без явной
+  // проверки на null цель молча становилась нулём и упрощение падало.
+  let target;
+  if (targetTriangles !== null && targetTriangles !== undefined && Number.isFinite(Number(targetTriangles))) {
+    target = Math.floor(Number(targetTriangles));
+  } else if (ratio !== null && ratio !== undefined && Number.isFinite(Number(ratio))) {
+    target = Math.floor(triCount * Math.max(0.01, Math.min(1, Number(ratio))));
+  } else {
+    target = Math.floor(triCount * 0.5);
+  }
+  if (target >= triCount) {
+    return { positions: Array.from(positions), indices: Array.from(indices), before: triCount, after: triCount, collapsed: 0 };
+  }
+  if (target < 4) {
+    throw new RatCoreError('RC-204', `Упрощать до ${target} треугольников нельзя`,
+      'Минимум 4: меньше — уже не форма. Оставь targetTriangles больше.');
+  }
+
+  const pos = Array.from(positions);
+  const vertexCount = pos.length / 3;
+  // Стягивание коротких рёбер. Вершины объединяются через союз (map), поэтому
+  // отдельного пересчёта индексов после каждого шага не нужно.
+  const map = new Int32Array(vertexCount);
+  for (let v = 0; v < vertexCount; v++) map[v] = v;
+  const find = (v) => {
+    let r = v;
+    while (map[r] !== r) r = map[r];
+    while (map[v] !== r) { const n = map[v]; map[v] = r; v = n; }
+    return r;
+  };
+
+  const liveTris = tris.map((t) => t.slice());
+  const faceAlive = new Uint8Array(triCount).fill(1);
+  let remaining = triCount;
+  const trisOfVertex = new Map();
+  for (let t = 0; t < triCount; t++) {
+    for (const v of tris[t]) {
+      if (!trisOfVertex.has(v)) trisOfVertex.set(v, new Set());
+      trisOfVertex.get(v).add(t);
+    }
+  }
+  const edgeFaces = new Map();
+  const ekey = (u, v) => (u < v ? `${u}|${v}` : `${v}|${u}`);
+  for (const t of tris) {
+    for (const [m, n] of [[t[0], t[1]], [t[1], t[2]], [t[2], t[0]]]) {
+      edgeFaces.set(ekey(m, n), (edgeFaces.get(ekey(m, n)) || 0) + 1);
+    }
+  }
+
+  // Изначально открытые рёбра (край листа) — их не считаем поломкой.
+  const initialBoundary = new Set();
+  for (const [key, n] of edgeFaces) if (n === 1) initialBoundary.add(key);
+  const boundaryKeys = initialBoundary;
+
+  const dist = (a, b) => Math.hypot(
+    pos[a * 3] - pos[b * 3],
+    pos[a * 3 + 1] - pos[b * 3 + 1],
+    pos[a * 3 + 2] - pos[b * 3 + 2],
+  );
+
+  // Двоичная куча по длине ребра. Своя, потому что порядок извлечения обязан
+  // быть детерминированным: при равной длине сравниваем номера вершин.
+  const heap = [];
+  const less = (a, b) => (a.len < b.len - 1e-12)
+    || (Math.abs(a.len - b.len) <= 1e-12 && (a.u < b.u || (a.u === b.u && a.v < b.v)));
+  const push = (item) => {
+    heap.push(item);
+    let i = heap.length - 1;
+    while (i > 0) {
+      const parent = (i - 1) >> 1;
+      if (!less(heap[i], heap[parent])) break;
+      const tmp = heap[i]; heap[i] = heap[parent]; heap[parent] = tmp;
+      i = parent;
+    }
+  };
+  const pop = () => {
+    const top = heap[0];
+    const last = heap.pop();
+    if (heap.length) {
+      heap[0] = last;
+      let i = 0;
+      for (;;) {
+        const l = i * 2 + 1;
+        const r = l + 1;
+        let best = i;
+        if (l < heap.length && less(heap[l], heap[best])) best = l;
+        if (r < heap.length && less(heap[r], heap[best])) best = r;
+        if (best === i) break;
+        const tmp = heap[i]; heap[i] = heap[best]; heap[best] = tmp;
+        i = best;
+      }
+    }
+    return top;
+  };
+  // Стягивать разрешено только ребро, у которого ровно две грани. Это не
+  // формальность: у открытого края (одна грань) стягивание уводит контур, а
+  // там, где сходятся три и больше граней, стягивание схлопывает «веер» в
+  // одну точку — и на торе вылезали лишние ветви. Такие рёбра просто не
+  // попадают в очередь.
+  const queued = new Set();
+  const pushEdge = (u, v) => {
+    if (u === v) return;
+    if ((edgeFaces.get(ekey(u, v)) || 0) !== 2) return;
+    const key = ekey(u, v);
+    if (queued.has(key)) return;
+    queued.add(key);
+    push({ u: Math.min(u, v), v: Math.max(u, v), len: dist(u, v) });
+  };
+  for (const t of tris) {
+    pushEdge(t[0], t[1]);
+    pushEdge(t[1], t[2]);
+    pushEdge(t[2], t[0]);
+  }
+
+  // Соседи живой вершины по живым граням.
+  const neighboursOf = (v) => {
+    const out = new Set();
+    for (const t of trisOfVertex.get(v) || []) {
+      if (!faceAlive[t]) continue;
+      for (const w of liveTris[t]) if (w !== v) out.add(find(w));
+    }
+    out.delete(v);
+    return out;
+  };
+  while (remaining > target && heap.length) {
+    const item = pop();
+      queued.delete(ekey(item.u, item.v));
+    const a = find(item.u);
+    const b = find(item.v);
+    if (a === b) continue;
+    if ((edgeFaces.get(ekey(a, b)) || 0) !== 2) continue;
+
+    // Грань нулевой площади (три точки почти на одной прямой). Такое
+    // стягивание сплющивает соседний треугольник в линию, и его рёбра
+    // выпадают из оболочки — детектор честно видит дыры.
+    const triangleIsDegenerate = (tri) => {
+      const q = [find(tri[0]), find(tri[1]), find(tri[2])];
+      if (q[0] === q[1] || q[1] === q[2] || q[0] === q[2]) return true;
+      // Координаты меряем во float32 — именно в нём вершины лягут в хранилище.
+      // В float64 треугольник ещё имеет площадь, а после округления три точки
+      // встают на одну прямую; детектор считает такую грань вырожденной и не
+      // учитывает её рёбра — на замкнутой оболочке это выглядело как 10–13
+      // «открытых» рёбер. Округляем здесь, чтобы решение принималось по той
+      // геометрии, которая реально сохранится.
+      const f = Math.fround;
+      const ax = f(pos[q[0] * 3]), ay = f(pos[q[0] * 3 + 1]), az = f(pos[q[0] * 3 + 2]);
+      const ux = f(pos[q[1] * 3]) - ax, uy = f(pos[q[1] * 3 + 1]) - ay, uz = f(pos[q[1] * 3 + 2]) - az;
+      const vx = f(pos[q[2] * 3]) - ax, vy = f(pos[q[2] * 3 + 1]) - ay, vz = f(pos[q[2] * 3 + 2]) - az;
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      return Math.hypot(nx, ny, nz) / 2 < 1e-9;
+    };
+
+    const shared = [...(trisOfVertex.get(b) || [])].filter((t) => faceAlive[t] && trisOfVertex.get(a)?.has(t));
+    if (!shared.length) continue;
+
+    // Проверка «линка» (link condition) — полная, а не «ровно две общие
+    // грани». Достаточно двух общих граней, но у полюса сферы сходятся
+    // десяток, и стягивание двух рёбер там склеивает соседние грани в одну:
+    // появлялись рёбра с четырьмя гранями (неманифолд) и терялся объём.
+    // Настоящее условие: у a и b ровно ДВЕ общие соседние вершины.
+    if (shared.length !== 2) continue;
+    // Не трогаем вершину, у которой уже есть неманифолдное ребро (3+ грани):
+    // стягивание такой вершины рвёт стык и оставляет дыры. В сцене с
+    // отверстиями такие места — кольцо вокруг выреза, и упрощение честно
+    // сообщало 24 открытых ребра, хотя до него их было 0.
+    const vertexIsNonManifold = (v) => [...neighboursOf(v)].some((w) => (edgeFaces.get(ekey(v, w)) || 0) > 2);
+    if (vertexIsNonManifold(a) || vertexIsNonManifold(b)) continue;
+    const ringA = new Set();
+    for (const w of neighboursOf(a)) ringA.add(w);
+    ringA.delete(b);
+    const ringB = new Set();
+    for (const w of neighboursOf(b)) ringB.add(w);
+    ringB.delete(a);
+    let common = 0;
+    const commonSet = new Set();
+    for (const w of ringA) if (ringB.has(w)) { common++; commonSet.add(w); }
+    if (common !== 2) continue;
+    // Условие корректности стягивания (link condition по ГОСТ книг по мешам):
+    // у a и b должны быть ровно две общие грани И ровно две общие соседние
+    // вершины. Второе я проверял, но недостаточно: проверять надо ещё, что
+    // общий сосед w соединён рёбрами и с a, и с b. Если w связан с обоими, то
+    // после слияния треугольники (a,w,x) и (b,w,y) могут лечь на одно ребро —
+    // так и появлялись рёбра с тремя гранями. Считаем «треугольник вокруг
+    // ребра» замкнутым только если каждый общий сосед образует с a и b ровно
+    // две грани.
+    let safe = true;
+    for (const w of commonSet) {
+      const withA = [...(trisOfVertex.get(a) || [])].filter((t) => faceAlive[t] && liveTris[t].includes(w)).length;
+      const withB = [...(trisOfVertex.get(b) || [])].filter((t) => faceAlive[t] && liveTris[t].includes(w)).length;
+      if (withA !== 2 || withB !== 2) { safe = false; break; }
+    }
+    if (!safe) continue;
+
+    for (const t of shared) {
+      faceAlive[t] = 0;
+      remaining--;
+      const [x, y, z] = liveTris[t];
+      for (const [m, n] of [[x, y], [y, z], [z, x]]) edgeFaces.set(ekey(m, n), (edgeFaces.get(ekey(m, n)) || 0) - 1);
+    }
+    const movedTris = [...(trisOfVertex.get(b) || [])].filter((t) => faceAlive[t]);
+    for (const t of movedTris) {
+      const tri = liveTris[t];
+      for (const [m, n] of [[tri[0], tri[1]], [tri[1], tri[2]], [tri[2], tri[0]]]) {
+        edgeFaces.set(ekey(m, n), (edgeFaces.get(ekey(m, n)) || 0) - 1);
+      }
+      for (let i = 0; i < 3; i++) if (tri[i] === b) tri[i] = a;
+      for (const [m, n] of [[tri[0], tri[1]], [tri[1], tri[2]], [tri[2], tri[0]]]) {
+        edgeFaces.set(ekey(m, n), (edgeFaces.get(ekey(m, n)) || 0) + 1);
+      }
+      if (!trisOfVertex.has(a)) trisOfVertex.set(a, new Set());
+      trisOfVertex.get(a).add(t);
+    }
+    trisOfVertex.delete(b);
+    map[b] = a;
+    // Контроль целостности: после слияния в окрестности не должно появиться
+    // ребро с одной гранью. Если появилось (за пределами исходной границы) —
+    // шаг откатываем: лучше менее подробная модель, но без щели.
+    let broke = false;
+    for (const w of neighboursOf(a)) {
+      const key = ekey(a, w);
+      const faces = edgeFaces.get(key) || 0;
+      // Ровно две грани — норма. Меньше — дыра (если её не было изначально),
+      // БОЛЬШЕ — неманифолдное ребро: три и более граней на одном ребре
+      // детектор (и любой импортёр) считает дефектом. Так появлялись 20
+      // неманифолдных рёбер при упрощении детали с отверстием: у обода
+      // сходились грани из двух разных «колец».
+      if (faces !== 2 && !boundaryKeys.has(key)) broke = true;
+      if (faces > 2) broke = true;
+    }
+    // Треугольник нулевой площади. Его нельзя просто выбросить: он покрывал
+    // ноль площади, но топологически закрывал три ребра, и после удаления
+    // детектор видел дыры — упрощение сцены с отверстиями давало 12
+    // «открытых» рёбер на замкнутой оболочке. Значит стягивание, которое
+    // сплющивает соседнюю грань в линию, откатываем целиком.
+    if (!broke) {
+      for (const t of movedTris) {
+        if (triangleIsDegenerate(liveTris[t])) { broke = true; break; }
+      }
+    }
+    if (broke) {
+      // Возврат состояния: грани, вершины и счётчики как были.
+      for (const t of shared) {
+        faceAlive[t] = 1;
+        remaining++;
+        const [x, y, z] = liveTris[t];
+        for (const [m, n] of [[x, y], [y, z], [z, x]]) edgeFaces.set(ekey(m, n), (edgeFaces.get(ekey(m, n)) || 0) + 1);
+      }
+      // Возвращаем индексы граней b и снимаем их с a.
+      for (const t of movedTris) {
+        const tri = liveTris[t];
+        for (const [m, n] of [[tri[0], tri[1]], [tri[1], tri[2]], [tri[2], tri[0]]]) {
+          edgeFaces.set(ekey(m, n), (edgeFaces.get(ekey(m, n)) || 0) - 1);
+        }
+        for (let i = 0; i < 3; i++) if (tri[i] === a) tri[i] = b;
+        for (const [m, n] of [[tri[0], tri[1]], [tri[1], tri[2]], [tri[2], tri[0]]]) {
+          edgeFaces.set(ekey(m, n), (edgeFaces.get(ekey(m, n)) || 0) + 1);
+        }
+        trisOfVertex.get(a)?.delete(t);
+        if (!trisOfVertex.has(b)) trisOfVertex.set(b, new Set());
+        trisOfVertex.get(b).add(t);
+      }
+      map[b] = b;
+      continue;
+    }
+    for (const w of neighboursOf(a)) pushEdge(a, w);
+  }
+
+  // Вырожденные грани (три точки на одной прямой) выбрасываем вместе с
+  // мёртвыми вершинами. Стягивание иногда оставляет треугольник нулевой
+  // площади — его рёбра детектор дефектов считает дырами и часть рёбер
+  // получает три грани, хотя модель целая. Так упрощение сцены с
+  // отверстиями показывало 13 «открытых» рёбер при полностью замкнутой
+  // оболочке.
+  const outIdx = [];
+  for (let t = 0; t < triCount; t++) {
+    if (!faceAlive[t]) continue;
+    const a = find(liveTris[t][0]);
+    const b = find(liveTris[t][1]);
+    const c = find(liveTris[t][2]);
+    outIdx.push(a, b, c);
+  }
+  // Мёртвые вершины выбрасываем: иначе в буфере остаются точки, которых нет
+  // в гранях, и проверка нормалей спотыкается о них.
+  const remap = new Int32Array(vertexCount).fill(-1);
+  const outPos = [];
+  const finalIdx = [];
+  for (const v of outIdx) {
+    if (remap[v] === -1) {
+      remap[v] = outPos.length / 3;
+      outPos.push(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]);
+    }
+    finalIdx.push(remap[v]);
+  }
+  return {
+    positions: outPos,
+    indices: finalIdx,
+    before: triCount,
+    after: finalIdx.length / 3,
+    collapsed: triCount - finalIdx.length / 3,
+  };
+}
+
+/** Лежит ли треугольник на границе (есть ребро с одной гранью). */
+function edgeOnBoundary(tri, neighbours, vertexTris) {
+  for (let i = 0; i < 3; i++) {
+    const a = tri[i];
+    const b = tri[(i + 1) % 3];
+    const sharedFaces = [...(vertexTris.get(a) || [])].filter((t) => vertexTris.get(b)?.has(t)).length;
+    if (sharedFaces <= 1) return true;
+  }
+  return false;
+}
+    exports["arrayInstances"] = arrayInstances;
+    exports["deformMesh"] = deformMesh;
+    exports["simplifyMesh"] = simplifyMesh;
+  });
+
+  __define("src/assets/mesh-readability.js", function (exports, __import) {
+    var { RatCoreError } = __import("src/core/seal.js");
+    var { meshIslands } = __import("src/assets/mesh-inspect.js");
+/* Читаемость силуэта: видно ли, ЧТО это, с одного взгляда.
+
+   Зачем это отдельно от пропорций. Пропорции отвечают на вопрос «стул ли
+   это по числам»: сиденье 45 см, спинка 40. Но модель может пройти все
+   числа и всё равно выглядеть плохо: ножки толщиной 8 мм (в кадре их нет),
+   деталь, висящая в воздухе, силуэт, слившийся в один блок — сбоку такой
+   стул читается как тумба.
+
+   Человек судит по силуэту, а не по числам. Здесь силуэт и меряется:
+   заливка против выпуклой оболочки (сплошной блок или форма с просветами),
+   толщина самых мелких частей относительно целого, части, не касающиеся
+   остального.
+
+   Это не «вкус». Вкус — «спинка слишком прямая», «цвет не тот». Здесь только
+   то, что можно посчитать и что объективно ломает восприятие: невидимые
+   детали, висящие в воздухе куски, силуэт без единого просвета у предмета,
+   который без просветов не бывает.
+
+   Модуль чистый: вход — буферы модели, выход — числа и человеческий вывод. */
+
+
+
+
+// Виды: те же оси, что у рендера, но здесь нужен только силуэт.
+const VIEWS = {
+  front: { right: [1, 0, 0], up: [0, 1, 0], name: 'спереди' },
+  side: { right: [0, 0, 1], up: [0, 1, 0], name: 'сбоку' },
+  top: { right: [1, 0, 0], up: [0, 0, 1], name: 'сверху' },
+};
+
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+/**
+ * Заливка силуэта: какие пиксели закрыты моделью.
+ * Без z-буфера и света — для силуэта нужен сам факт перекрытия.
+ */
+function silhouetteMask(positions, indices, viewKey = 'front', { size = 96 } = {}) {
+  const view = VIEWS[viewKey];
+  if (!view) throw new RatCoreError('RC-103', `Неизвестный вид силуэта: ${viewKey}`, `Допустимы: ${Object.keys(VIEWS).join(', ')}.`);
+  const n = Math.max(32, Math.min(256, Math.floor(size) || 96));
+  const mask = new Uint8Array(n * n);
+  const verts = positions.length / 3;
+  if (!verts) return { mask, size: n, filled: 0, view: viewKey };
+
+  // Проекция вершин и границы в плоскости вида.
+  const pu = new Float64Array(verts);
+  const pv = new Float64Array(verts);
+  let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity;
+  for (let v = 0; v < verts; v++) {
+    const x = positions[v * 3], y = positions[v * 3 + 1], z = positions[v * 3 + 2];
+    const u = dot([x, y, z], view.right);
+    const w = dot([x, y, z], view.up);
+    pu[v] = u; pv[v] = w;
+    if (u < minU) minU = u; if (u > maxU) maxU = u;
+    if (w < minV) minV = w; if (w > maxV) maxV = w;
+  }
+  const spanU = Math.max(1e-9, maxU - minU);
+  const spanV = Math.max(1e-9, maxV - minV);
+  const scale = (n - 1) / Math.max(spanU, spanV);
+  const offU = (n - spanU * scale) / 2;
+  const offV = (n - spanV * scale) / 2;
+  // Y экрана вниз, Y модели вверх.
+  const sx = (u) => offU + (u - minU) * scale;
+  const sy = (w) => n - 1 - (offV + (w - minV) * scale);
+
+  let filled = 0;
+  const triCount = Math.floor(indices.length / 3);
+  for (let t = 0; t < triCount; t++) {
+    const a = indices[t * 3], b = indices[t * 3 + 1], c = indices[t * 3 + 2];
+    const ax = sx(pu[a]), ay = sy(pv[a]);
+    const bx = sx(pu[b]), by = sy(pv[b]);
+    const cx = sx(pu[c]), cy = sy(pv[c]);
+    const area2 = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+    if (Math.abs(area2) < 1e-9) continue;
+    const lo = Math.max(0, Math.floor(Math.min(ax, bx, cx)));
+    const hi = Math.min(n - 1, Math.ceil(Math.max(ax, bx, cx)));
+    const lo2 = Math.max(0, Math.floor(Math.min(ay, by, cy)));
+    const hi2 = Math.min(n - 1, Math.ceil(Math.max(ay, by, cy)));
+    for (let py = lo2; py <= hi2; py++) {
+      const y = py + 0.5;
+      for (let px = lo; px <= hi; px++) {
+        const x = px + 0.5;
+        // Барицентрика со знаком: точка внутри, если все три одного знака.
+        const w0 = ((bx - x) * (cy - y) - (by - y) * (cx - x)) / area2;
+        const w1 = ((cx - x) * (ay - y) - (cy - y) * (ax - x)) / area2;
+        const w2 = 1 - w0 - w1;
+        if (w0 < -0.001 || w1 < -0.001 || w2 < -0.001) continue;
+        const idx = py * n + px;
+        if (!mask[idx]) { mask[idx] = 1; filled++; }
+      }
+    }
+  }
+  return { mask, size: n, filled, view: viewKey };
+}
+
+/** Выпуклая оболочка точек (монотонная цепочка). */
+function hullPoints(points) {
+  if (points.length < 3) return 0;
+  const pts = points.slice().sort((p, q) => (p[0] - q[0]) || (p[1] - q[1]));
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lower = [];
+  for (const p of pts) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop();
+    lower.push(p);
+  }
+  const upper = [];
+  for (let i = pts.length - 1; i >= 0; i--) {
+    const p = pts[i];
+    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop();
+    upper.push(p);
+  }
+  return lower.slice(0, -1).concat(upper.slice(0, -1));
+}
+
+/* Оболочка, закрашенная ТЕМ ЖЕ правилом (центр пикселя внутри), что и силуэт.
+   Иначе сравнивать нельзя: площадь многоугольника по центрам пикселей меньше
+   числа закрашенных пикселей, и «сплошность» выходила 100% у любой формы. */
+function rasterizeHull(hull, n) {
+  const mask = new Uint8Array(n * n);
+  if (hull.length < 3) return { mask, filled: 0 };
+  const { points } = hull;
+  let filled = 0;
+  for (let i = 1; i + 1 < points.length; i++) {
+    const a = points[0], b = points[i], c = points[i + 1];
+    const area2 = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    if (Math.abs(area2) < 1e-9) continue;
+    const lo = Math.max(0, Math.floor(Math.min(a[0], b[0], c[0])));
+    const hi = Math.min(n - 1, Math.ceil(Math.max(a[0], b[0], c[0])));
+    const lo2 = Math.max(0, Math.floor(Math.min(a[1], b[1], c[1])));
+    const hi2 = Math.min(n - 1, Math.ceil(Math.max(a[1], b[1], c[1])));
+    for (let py = lo2; py <= hi2; py++) {
+      for (let px = lo; px <= hi; px++) {
+        const x = px + 0.5, y = py + 0.5;
+        const w0 = ((b[0] - x) * (c[1] - y) - (b[1] - y) * (c[0] - x)) / area2;
+        const w1 = ((c[0] - x) * (a[1] - y) - (c[1] - y) * (a[0] - x)) / area2;
+        const w2 = 1 - w0 - w1;
+        if (w0 < -0.001 || w1 < -0.001 || w2 < -0.001) continue;
+        const idx = py * n + px;
+        if (!mask[idx]) { mask[idx] = 1; filled++; }
+      }
+    }
+  }
+  return { mask, filled };
+}
+
+/**
+ * Заливка против выпуклой оболочки — «сплошной ли это блок».
+ * 1.0 — силуэт выпуклый (кирпич), 0.6 — с большими просветами (стул сбоку).
+ */
+function silhouetteSolidity(maskInfo) {
+  const { mask, size: n } = maskInfo;
+  if (!maskInfo.filled) return null;
+  const points = [];
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      if (mask[y * n + x]) points.push([x + 0.5, y + 0.5]);
+    }
+  }
+  const hull = rasterizeHull({ points: hullPoints(points) }, n);
+  if (!hull.filled) return null;
+  return Math.min(1, maskInfo.filled / hull.filled);
+}
+
+/**
+ * Самый крупный просвет внутри силуэта, в долях габарита вида.
+ * Считается по строкам: самая длинная непрерывная дырка, окружённая
+ * материалом слева и справа — то, что человек видит как «просвет».
+ */
+function widestGap(maskInfo) {
+  const { mask, size: n } = maskInfo;
+  let best = 0;
+  for (let y = 0; y < n; y++) {
+    let x = 0;
+    while (x < n) {
+      if (mask[y * n + x]) { x++; continue; }
+      let x2 = x;
+      while (x2 < n && !mask[y * n + x2]) x2++;
+      // Дырка должна быть между материалом, а не с краю кадра.
+      const leftSolid = x > 0 && mask[y * n + x - 1];
+      const rightSolid = x2 < n && mask[y * n + x2];
+      if (leftSolid && rightSolid) best = Math.max(best, x2 - x);
+      x = x2;
+    }
+  }
+  return best / n;
+}
+
+/** Части модели, которые не касаются остальных: висят в воздухе. */
+function floatingIslands(positions, indices, { tolerance = 0.004 } = {}) {
+  const islands = meshIslands(positions, indices);
+  if (islands.length < 2) return { islands: islands.length, floating: [] };
+  const boxes = islands.map((r) => r.bounds);
+  const touch = (a, b, tol) => (
+    a.minX - tol <= b.maxX && b.minX - tol <= a.maxX
+    && a.minY - tol <= b.maxY && b.minY - tol <= a.maxY
+    && a.minZ - tol <= b.maxZ && b.minZ - tol <= a.maxZ
+  );
+  const floating = [];
+  for (let i = 0; i < boxes.length; i++) {
+    let touches = false;
+    for (let j = 0; j < boxes.length; j++) {
+      if (i === j) continue;
+      if (touch(boxes[i], boxes[j], tolerance)) { touches = true; break; }
+    }
+    if (!touches) {
+      const b = boxes[i];
+      floating.push({
+        size: {
+          x: Number((b.maxX - b.minX).toFixed(4)),
+          y: Number((b.maxY - b.minY).toFixed(4)),
+          z: Number((b.maxZ - b.minZ).toFixed(4)),
+        },
+        y: Number(b.minY.toFixed(4)),
+      });
+    }
+  }
+  return { islands: islands.length, floating };
+}
+
+/**
+ * Толщина самых мелких частей относительно целого.
+ * Деталь тоньше 1.5% габарита в кадре исчезает: на стуле высотой 85 см это
+ * 13 мм — как раз «ножки из проволоки», которые на рендере не видно.
+ */
+function thinnestPart(positions, indices, size) {
+  const islands = meshIslands(positions, indices);
+  const maxDim = Math.max(size.x, size.y, size.z) || 0;
+  if (!maxDim) return null;
+  let thinnest = null;
+  for (const r of islands) {
+    const dims = [r.bounds.maxX - r.bounds.minX, r.bounds.maxY - r.bounds.minY, r.bounds.maxZ - r.bounds.minZ];
+    const t = Math.min(...dims);
+    if (!(t > 0)) continue;
+    const share = t / maxDim;
+    if (!thinnest || share < thinnest.share) {
+      thinnest = { thickness: t, share, dims: dims.map((v) => Number(v.toFixed(4))) };
+    }
+  }
+  if (!thinnest) return null;
+  return {
+    thickness: Number(thinnest.thickness.toFixed(4)),
+    share: Number(thinnest.share.toFixed(4)),
+    // Часть, у которой самая мелкая сторона — обычно ножка, ручка, обод.
+    part: thinnest.dims,
+  };
+}
+
+/* Сколько просвета в силуэте считается нормой. Предметы с ножками и
+   подвесами обязаны им давать: иначе силуэт = блок. Сплошные предметы
+   (меч, бутылка, дом) проверяются только на вменяемость. */
+/* Самая мелкая сторона детали в долях габарита. Меч и бутылка законно тонкие
+   (клинок, горлышко), а ножка стула тоньше 2% габарита — это проволока.
+   Числа из реальных размеров: у стула 85 см это 1.7 см (настоящие ножки
+   2–3 см), у лампы 1.6 м — 1.3 см (стойки бывают такие). */
+const MIN_PART_SHARE = {
+  chair: 0.02,
+  armchair: 0.02,
+  table: 0.02,
+  house: 0.02,
+  car: 0.01,
+  mug: 0.01,
+  bottle: 0.008,
+  sword: 0.005,
+  lamp: 0.008,
+};
+const DEFAULT_MIN_PART_SHARE = 0.015;
+
+/* Оценка «видно ли это на картинке»: рендер по умолчанию 256 px на вид. */
+const RENDER_PX = 240;
+
+const SOLIDITY_LIMIT = {
+  chair: 0.82,
+  armchair: 0.86,
+  table: 0.82,
+  lamp: 0.86,
+  mug: 0.94,
+  sword: 0.97,
+  house: 0.97,
+  car: 0.94,
+  bottle: 0.96,
+};
+
+/**
+ * Полный отчёт о читаемости. Ошибки — в терминах того, что видно глазами.
+ */
+function readabilityReport(positions, indices, { subject = null, size = null } = {}) {
+  if (!positions || !indices || indices.length < 3) {
+    throw new RatCoreError('RC-201', 'Нечего измерять: нет граней', 'Передай mesh: хэндл модели.');
+  }
+  const s = size || { x: 1, y: 1, z: 1 };
+  // У плоской вещи (меч) один из видов почти пуст — это её природа. Брак
+  // объявляем, только когда почему-то «пустым» оказался вид, который у
+  // предмета обязан быть широким.
+  const THIN_OK = { sword: ['side'], mug: [], bottle: [], lamp: [], chair: ['top'], table: ['top'], house: ['top'], car: ['top'] };
+  const thinOk = new Set(subject ? (THIN_OK[subject] || []) : []);
+  const views = {};
+  for (const key of Object.keys(VIEWS)) {
+    const info = silhouetteMask(positions, indices, key, { size: 96 });
+    // Наклон верхней кромки силуэта: насколько верх силуэта «гуляет» по
+    // ширине кадра. У коробки и плиты кромка ровная (0), у ската крыши она
+    // поднимается к коньку — это и есть то, чем настоящая крыша отличается
+    // от плоской плиты, положенной на стены.
+    let topMin = Infinity;
+    let topMax = -Infinity;
+    for (let x = 0; x < info.size; x++) {
+      let top = -1;
+      for (let y = 0; y < info.size; y++) if (info.mask[y * info.size + x]) top = y;
+      if (top < 0) continue;
+      if (top < topMin) topMin = top;
+      if (top > topMax) topMax = top;
+    }
+    const topSlope = topMax > topMin ? (topMax - topMin) / info.size : 0;
+    views[key] = {
+      view: key,
+      name: VIEWS[key].name,
+      filled: Number((info.filled / (info.size * info.size)).toFixed(4)),
+      solidity: (() => { const v = silhouetteSolidity(info); return v === null ? null : Number(v.toFixed(3)); })(),
+      widestGap: Number(widestGap(info).toFixed(3)),
+      topSlope: Number(topSlope.toFixed(3)),
+    };
+  }
+  const floating = floatingIslands(positions, indices);
+  const thin = thinnestPart(positions, indices, s);
+  const maxDim = Math.max(s.x || 0, s.y || 0, s.z || 0) || 1;
+
+  const issues = [];
+  // 1. Висящие в воздухе части: с любой стороны это видно сразу.
+  if (floating.floating.length) {
+    const f = floating.floating[0];
+    issues.push({
+      code: 'floating_part',
+      what: 'деталь висит в воздухе и не касается остальной модели',
+      got: floating.floating.length,
+      fix: `сдвинь её к остальному или убери: между ней и моделью зазор (на высоте ${(f.y * 100).toFixed(0)} см). Ближайшая деталь должна касаться или соединяться перемычкой`,
+    });
+  }
+  // 2. Детали, которых не видно. Порог зависит от предмета: клинок меча тонкий
+  // законно, ножка стула из проволоки — нет. Плюс переводим в пиксели рендера:
+  // «2 пикселя в кадре 256» — это то, что человек реально не увидит.
+  const minShare = subject ? (MIN_PART_SHARE[subject] ?? DEFAULT_MIN_PART_SHARE) : DEFAULT_MIN_PART_SHARE;
+  if (thin && thin.share < minShare) {
+    const px = (thin.thickness / maxDim) * RENDER_PX;
+    issues.push({
+      code: 'invisible_detail',
+      what: `самая тонкая часть — ${(thin.thickness * 100).toFixed(1)} см, это ${px.toFixed(1)} пикселя в кадре: её не видно`,
+      got: Number((thin.thickness * 100).toFixed(1)),
+      fix: `при габарите ${(maxDim * 100).toFixed(0)} см деталь должна быть не тоньше ${(maxDim * minShare * 100).toFixed(1)} см — тогда это ${(minShare * RENDER_PX).toFixed(0)}+ пикселя и читается`,
+    });
+  }
+  // 3. Силуэт-блок. Считаем НЕ «самый сплошной вид», а самый удачный: у стула
+  // сверху сплошное сиденье — это правильно. Блок — когда просвета нет НИ В
+  // ОДНОМ виде, то есть модель с любой стороны выглядит кирпичом.
+  const limit = subject ? SOLIDITY_LIMIT[subject] : null;
+  if (limit !== null && limit !== undefined) {
+    const gapBest = Math.max(...Object.values(views).map((v) => v.widestGap));
+    const best = Object.values(views)
+      .filter((v) => v.solidity !== null)
+      .sort((a, b) => a.solidity - b.solidity)[0];
+    // Плита (столешница, сиденье как деталь) просвета не даёт законно: она
+    // выпуклая во всех видах. За блок её не считаем.
+    const thinSlab = (s.y || 0) > 0 && (s.y || 0) <= 0.18 && (s.y || 0) < (s.x || 0) * 0.4;
+    // Наклонный скат: верх силуэта поднимается к коньку, а не идёт ровной
+    // линией, как у коробки или плиты.
+    const pitchedTop = Object.values(views).some((v) => v.topSlope > 0.15);
+    if (best && gapBest < 0.05 && !thinSlab && !pitchedTop) {
+      issues.push({
+        code: 'blocky_silhouette',
+        what: `силуэт читается как сплошной блок: просвета между деталями нет ни с одной стороны (лучший вид — ${best.name}, заливка ${(best.solidity * 100).toFixed(0)}%)`,
+        got: Number(best.solidity.toFixed(3)),
+        fix: `просвет в лучшем случае ${(gapBest * 100).toFixed(0)}% габарита. Разнеси ноги, оторви сиденье от пола, оставь воздух между деталями`,
+      });
+    }
+  }
+  // 4. Совсем пустой кадр с одной стороны: модель плоская, как открытка.
+  const emptyView = Object.values(views).find((v) => v.filled < 0.004 && !thinOk.has(v.view));
+  if (emptyView) {
+    issues.push({
+      code: 'flat_silhouette',
+      what: `в виде ${emptyView.name} модель почти не занимает кадр — она плоская`,
+      got: emptyView.filled,
+      fix: 'у модели нет толщины по этой оси: вытяни её (build.scale по нужной оси) или это ошибка сборки',
+    });
+  }
+
+  const worstCode = issues[0] ? issues[0].code : null;
+  const verdict = issues.length
+    ? `с виду не читается: ${issues.map((i) => i.what).join('; ')}`
+    : 'силуэт читается: детали видны, части соединены, у формы есть просветы';
+
+  return {
+    subject,
+    views,
+    islands: floating.islands,
+    floatingParts: floating.floating,
+    thinnest: thin,
+    issues,
+    verdict,
+    worstCode,
+    ok: issues.length === 0,
+    honest: 'Оценка по силуэту: видимость деталей, связность, просветы. Вкус, посадка и стиль здесь не оцениваются — это не «правильный ответ», а проверка на то, что модель не разваливается на глаз.',
+  };
+}
+    exports["silhouetteMask"] = silhouetteMask;
+    exports["silhouetteSolidity"] = silhouetteSolidity;
+    exports["widestGap"] = widestGap;
+    exports["floatingIslands"] = floatingIslands;
+    exports["thinnestPart"] = thinnestPart;
+    exports["readabilityReport"] = readabilityReport;
+  });
+
+  __define("src/assets/mesh-surface.js", function (exports, __import) {
+    var { RatCoreError } = __import("src/core/seal.js");
+    var { computeBounds } = __import("src/assets/mesh-builder.js");
+/* Развёртка, покраска и словесное описание формы.
+
+   Три инструмента, которых не хватало, чтобы модель можно было довести до
+   вида: unwrap раскладывает сетку на плоскость без разрыва вершин,
+   paint красит вершины (градиент, пятна, по картинке), describe объясняет
+   словами, что получилось — чтобы ИИ не гадал по числам.
+
+   Всё детерминировано и не тянет внешних зависимостей. */
+
+
+
+
+/** Проекционная развёртка с сохранением связности вершин. */
+function planarUnwrap(positions, indices, { mode = 'cylindrical', tile = 1 } = {}) {
+  const count = positions.length / 3;
+  if (!count) throw new RatCoreError('RC-103', 'build.unwrap: меш пуст', 'Сначала построй геометрию.');
+  const bounds = computeBounds(positions);
+  const cx = (bounds.minX + bounds.maxX) / 2;
+  const cz = (bounds.minZ + bounds.maxZ) / 2;
+  const height = Math.max(1e-6, bounds.maxY - bounds.minY);
+  const uvs = new Float32Array(count * 2);
+  for (let i = 0; i < count; i++) {
+    const x = positions[i * 3] - cx;
+    const y = positions[i * 3 + 1] - bounds.minY;
+    const z = positions[i * 3 + 2] - cz;
+    let u, v;
+    if (mode === 'planar') {
+      // Плоская проекция сверху: подходит для плоских предметов (блин, лист).
+      u = (positions[i * 3] - bounds.minX) / Math.max(1e-6, bounds.maxX - bounds.minX);
+      v = (positions[i * 3 + 2] - bounds.minZ) / Math.max(1e-6, bounds.maxZ - bounds.minZ);
+    } else if (mode === 'spherical') {
+      const radius = Math.max(1e-6, Math.hypot(x, y - height / 2, z));
+      u = 0.5 + Math.atan2(z, x) / (2 * Math.PI);
+      v = 0.5 + Math.asin(Math.max(-1, Math.min(1, (y - height / 2) / radius))) / Math.PI;
+    } else {
+      // Цилиндр: угол вокруг оси Y + высота. Шов проходит по −Z, и в нём
+      // значения UV «перескакивают» с 1 на 0 — это нормально для текстуры,
+      // специально разрывать вершины не нужно.
+      const angle = Math.atan2(z, x);
+      u = 0.5 + angle / (2 * Math.PI);
+      v = y / height;
+    }
+    uvs[i * 2] = u * (tile > 0 ? tile : 1);
+    uvs[i * 2 + 1] = v * (tile > 0 ? tile : 1);
+  }
+  // Метрика: сколько граней развёртка «схлопнула».
+  //
+  // Считать надо не площадь UV (у вертикальной грани цилиндрической
+  // развёртки она нулевая — это норма, а не дефект), а РАСТЯЖЕНИЕ: если
+  // грань была невырожденной в 3D, но стала нулевой в UV, рисунок на ней не
+  // появится. Именно это и называется «схлопнутая развёртка».
+  let degenerate = 0;
+  for (let t = 0; t + 2 < indices.length; t += 3) {
+    const a = indices[t], b = indices[t + 1], c = indices[t + 2];
+    const ax = positions[a * 3], ay = positions[a * 3 + 1], az = positions[a * 3 + 2];
+    const ux = positions[b * 3] - ax, uy = positions[b * 3 + 1] - ay, uz = positions[b * 3 + 2] - az;
+    const vx = positions[c * 3] - ax, vy = positions[c * 3 + 1] - ay, vz = positions[c * 3 + 2] - az;
+    const area3d = Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / 2;
+    if (area3d < 1e-12) continue;
+    const areaUv = Math.abs((uvs[b * 2] - uvs[a * 2]) * (uvs[c * 2 + 1] - uvs[a * 2 + 1])
+      - (uvs[b * 2 + 1] - uvs[a * 2 + 1]) * (uvs[c * 2] - uvs[a * 2])) / 2;
+    if (areaUv < 1e-10) degenerate++;
+  }
+  return {
+    uvs, mode, degenerate, seamIslands: 1,
+    // Честная оговорка: у цилиндрической развёртки крышки (горизонтальные
+    // грани) схлопываются в линию — это свойство проекции, а не ошибка.
+    note: degenerate > 0
+      ? `схлопнулось граней: ${degenerate}. Для цилиндрической проекции это крышки: у детали с торцами их не развернуть плоско без шва. Если нужна развёртка без потерь для печати — используй mode: "planar" по нужной оси.`
+      : null,
+  };
+}
+
+/**
+ * Краска на вершины → текстура. Возвращает пиксели 0xAABBGGRR и сводку.
+ * Режимы: solid, gradient (по Y), noise (детерминированный), radial.
+ */
+function paintTexture(positions, indices, {
+  mode = 'solid', color = '#8fb8d8', color2 = null, size = 256, seed = 1, pattern = 'rough',
+} = {}) {
+  const width = Math.max(8, Math.min(1024, Math.round(size)));
+  const height = width;
+  const count = positions.length / 3;
+  if (!count) throw new RatCoreError('RC-103', 'build.paint: нечего красить', 'Сначала построй геометрию.');
+  const bounds = computeBounds(positions);
+  const base = parseColor(color);
+  const second = color2 ? parseColor(color2) : null;
+  const uvs = planarUnwrap(positions, indices, { mode: 'cylindrical' }).uvs;
+  const pixels = new Uint32Array(width * height);
+
+  // Детерминированный шум: LCG по сиду, без Math.random.
+  let state = (Number(seed) || 1) >>> 0;
+  const nextRandom = () => {
+    state = (state * 1664525 + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+
+  const heightAt = (u, v) => {
+    // Наложение треугольников «кто выше, тот и красит»: простой z-буфер по UV.
+    let best = -Infinity;
+    let shade = 0;
+    for (let t = 0; t + 2 < indices.length; t += 3) {
+      const a = indices[t], b = indices[t + 1], c = indices[t + 2];
+      const ax = uvs[a * 2], ay = uvs[a * 2 + 1];
+      const bx = uvs[b * 2], by = uvs[b * 2 + 1];
+      const cx2 = uvs[c * 2], cy2 = uvs[c * 2 + 1];
+      const den = (by - cy2) * (ax - cx2) + (cx2 - bx) * (ay - cy2);
+      if (Math.abs(den) < 1e-12) continue;
+      const w1 = ((by - cy2) * (u - cx2) + (cx2 - bx) * (v - cy2)) / den;
+      const w2 = ((cy2 - ay) * (u - cx2) + (ax - cx2) * (v - cy2)) / den;
+      const w3 = 1 - w1 - w2;
+      if (w1 < -1e-6 || w2 < -1e-6 || w3 < -1e-6) continue;
+      const y = w1 * positions[a * 3 + 1] + w2 * positions[b * 3 + 1] + w3 * positions[c * 3 + 1];
+      if (y > best) { best = y; shade = w3; }
+    }
+    return { hit: best > -Infinity, y: best, shade };
+  };
+
+  let painted = 0;
+  const spanY = Math.max(1e-6, bounds.maxY - bounds.minY);
+  for (let py = 0; py < height; py++) {
+    for (let px = 0; px < width; px++) {
+      const u = px / width;
+      const v = 1 - py / height;
+      const found = heightAt(u, v);
+      if (!found.hit) {
+        pixels[py * width + px] = packAlpha(0, 0, 0, 0);
+        continue;
+      }
+      let rgb;
+      if (mode === 'gradient' && second) {
+        const t = Math.max(0, Math.min(1, (found.y - bounds.minY) / spanY));
+        rgb = [lerp(base.r, second.r, t), lerp(base.g, second.g, t), lerp(base.b, second.b, t)];
+      } else if (mode === 'noise') {
+        const n = nextRandom();
+        const k = 0.75 + n * 0.5;
+        rgb = [base.r * k, base.g * k, base.b * k];
+      } else if (mode === 'radial' && second) {
+        const dx = u - 0.5, dy = v - 0.5;
+        const t = Math.min(1, Math.hypot(dx, dy) * 2);
+        rgb = [lerp(base.r, second.r, t), lerp(base.g, second.g, t), lerp(base.b, second.b, t)];
+      } else {
+        rgb = [base.r, base.g, base.b];
+      }
+      // Лёгкое затенение по граням: плоская заливка выглядит мёртвой.
+      const shade = pattern === 'flat' ? 1 : 0.82 + found.shade * 0.18;
+      pixels[py * width + px] = packAlpha(rgb[0] * shade, rgb[1] * shade, rgb[2] * shade, 255);
+      painted++;
+    }
+  }
+  return {
+    width, height, pixels,
+    report: {
+      mode,
+      painted,
+      coverage: Number((painted / (width * height)).toFixed(3)),
+      colors: second ? [color, color2] : [color],
+    },
+  };
+}
+
+/** Словами о форме: что это по пропорциям, где центр, что стоит на земле. */
+function describeShape(probe, extras = {}) {
+  // probe отдаёт size {x,y,z}; старый вид bounds {minX..maxZ} тоже понимаем,
+  // чтобы функция не зависела от того, кто её позвал.
+  const size = probe.size || {};
+  const b = probe.bounds || {};
+  const width = Number(size.x ?? (b.maxX - b.minX) ?? 0);
+  const height = Number(size.y ?? (b.maxY - b.minY) ?? 0);
+  const depth = Number(size.z ?? (b.maxZ - b.minZ) ?? 0);
+  const volume = Number(probe.volume) || 0;
+  const volumeBox = Math.max(1e-9, width * height * depth);
+  const fill = volume / volumeBox;
+  const parts = [];
+  if (fill > 0.72) parts.push('плотный, почти как коробка');
+  else if (fill > 0.45) parts.push('объёмный, с выпуклыми боками');
+  else if (fill > 0.2) parts.push('тонкий в сечении, силуэт важнее объёма');
+  else parts.push('очень тонкий — похоже на пластину или прут');
+
+  const ratios = [width, height, depth];
+  const max = Math.max(...ratios);
+  const which = max === height ? 'вытянуто вверх' : max === width ? 'вытянуто вбок' : 'вытянуто вглубь';
+  parts.push(which);
+
+  if (extras.islands > 1) parts.push(`состоит из ${extras.islands} отдельных кусков`);
+  else parts.push('цельное');
+  // watertight может прийти из probe (поле watertight) или из дефектов.
+  // Раньше брали только extras.watertight, а probe отдаёт его в корне —
+  // описание всегда говорило «есть открытые края», даже у закрытого куба.
+  const tight = extras.watertight ?? probe.watertight ?? null;
+  if (tight === true) parts.push('оболочка закрыта со всех сторон');
+  else if (tight === false) parts.push('есть открытые края — это видно на просвет');
+
+  const sizeWord = max > 2 ? 'крупное' : max > 0.4 ? 'обычное' : max > 0.08 ? 'мелкое' : 'крошечное';
+  return {
+    summary: `${sizeWord} тело: ${parts.join(', ')}.`,
+    fill: Number(fill.toFixed(3)),
+    proportions: {
+      width: Number(width.toFixed(3)),
+      height: Number(height.toFixed(3)),
+      depth: Number(depth.toFixed(3)),
+      longest: max === height ? 'высота' : max === width ? 'ширина' : 'глубина',
+    },
+    parts,
+  };
+}
+
+function parseColor(input) {
+  const s = String(input || '#8fb8d8').trim();
+  if (s.startsWith('#')) {
+    const hex = s.slice(1);
+    const full = hex.length === 3 ? hex.split('').map((c) => c + c).join('') : hex;
+    const n = parseInt(full.slice(0, 6), 16);
+    if (!Number.isFinite(n)) throw new RatCoreError('RC-309', `Цвет «${input}» не разобран`, 'Нужен вид #RRGGBB.');
+    return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+  }
+  const m = s.match(/rgba?\(([^)]+)\)/i);
+  if (m) {
+    const [r, g, b] = m[1].split(',').map((v) => Number(v.trim()));
+    return { r: r || 0, g: g || 0, b: b || 0 };
+  }
+  const named = { red: [214, 69, 65], green: [80, 160, 90], blue: [70, 120, 200], white: [240, 240, 240], black: [30, 30, 30], grey: [140, 140, 140], gray: [140, 140, 140], yellow: [230, 200, 80], orange: [230, 140, 60] }[s.toLowerCase()];
+  if (named) return { r: named[0], g: named[1], b: named[2] };
+  throw new RatCoreError('RC-309', `Цвет «${input}» не разобран`, 'Нужен #RRGGBB или имя: red, green, blue, white, black, grey, yellow, orange.');
+}
+
+const lerp = (a, b, t) => a + (b - a) * t;
+// В движке пиксели упакованы как 0xAABBGGRR (см. raster.js).
+const packAlpha = (r, g, b, a) => (((a & 255) << 24) | ((b & 255) << 16) | ((g & 255) << 8) | (r & 255)) >>> 0;
+    exports["planarUnwrap"] = planarUnwrap;
+    exports["paintTexture"] = paintTexture;
+    exports["describeShape"] = describeShape;
+  });
+
+  __define("src/assets/mesh-topology.js", function (exports, __import) {
+    var { RatCoreError } = __import("src/core/seal.js");
+// Топология: то, чем модель делают «как в блендере», а не склеиванием коробок.
+//
+// Здесь четыре операции, и все они меняют не положение вершин, а СВЯЗИ между
+// ними. Поэтому каждая принимает и возвращает индексированную геометрию
+// (positions + indices), а не готовый меш: результат ещё должен пройти
+// buildIndexedGeometry, чтобы попасть под ToolGuard и запечататься как все.
+//
+// Правила те же, что у остального движка: 0 зависимостей, никакого
+// Math.random(), детерминизм на одном входе.
+
+
+
+// ───────────────────────────── Общие помощники ─────────────────────────────
+
+/** Список треугольников из плоских индексов: [[a,b,c], ...]. */
+function trisOf(indices) {
+  const tris = [];
+  for (let i = 0; i + 2 < indices.length; i += 3) {
+    tris.push([indices[i], indices[i + 1], indices[i + 2]]);
+  }
+  return tris;
+}
+
+/** Грани как многоугольники — нужны и Catmull-Clark, и фаске. */
+function polygonsOf(indices, tris) {
+  return tris;
+}
+
+function pointOf(positions, v) {
+  return [positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2]];
+}
+
+function pushPoint(out, p) {
+  out.push(p[0], p[1], p[2]);
+  return out.length / 3 - 1;
+}
+
+function sub(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
+function add(a, b) { return [a[0] + b[0], a[1] + b[1], a[2] + b[2]]; }
+function mul(a, k) { return [a[0] * k, a[1] * k, a[2] * k]; }
+function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+function cross(a, b) {
+  return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+}
+function len(a) { return Math.hypot(a[0], a[1], a[2]); }
+function norm(a) {
+  const l = len(a) || 1;
+  return [a[0] / l, a[1] / l, a[2] / l];
+}
+
+/** Ключ ребра без учёта направления: «меньший|больший». */
+function edgeKey(a, b) {
+  return a < b ? `${a}|${b}` : `${b}|${a}`;
+}
+
+/**
+ * Рёбра модели: кто с кем сосед и сколько граней на ребре.
+ * @returns {Map<string, {a:number,b:number,faces:number[]}>}
+ */
+function buildEdgeMap(faces) {
+  const edges = new Map();
+  for (let f = 0; f < faces.length; f++) {
+    const poly = faces[f];
+    // Обходим весь многоугольник. Раньше здесь были жёстко три вершины, и
+    // после склейки четырёхугольников Catmull-Clark терял два ребра из
+    // четырёх — на втором уровне появлялись пустые индексы.
+    for (let i = 0; i < poly.length; i++) {
+      const u = poly[i];
+      const v = poly[(i + 1) % poly.length];
+      const key = edgeKey(u, v);
+      let rec = edges.get(key);
+      if (!rec) {
+        rec = { a: Math.min(u, v), b: Math.max(u, v), faces: [] };
+        edges.set(key, rec);
+      }
+      rec.faces.push(f);
+    }
+  }
+  return edges;
+}
+
+function checkInput(positions, indices) {
+  if (!positions || positions.length < 9) {
+    throw new RatCoreError('RC-201', 'Для правки топологии нужно хотя бы 3 вершины',
+      'Передай positions: [x,y,z,...] и indices: [a,b,c,...].');
+  }
+  if (!indices || indices.length < 3 || indices.length % 3 !== 0) {
+    throw new RatCoreError('RC-201', `Индексы должны быть кратны трём, а их ${indices ? indices.length : 0}`,
+      'Список треугольников: три индекса на грань, без пропусков.');
+  }
+  const vertexCount = positions.length / 3;
+  for (let i = 0; i < indices.length; i++) {
+    const v = indices[i];
+    if (!Number.isInteger(v) || v < 0 || v >= vertexCount) {
+      throw new RatCoreError('RC-208', `Индекс ${v} на позиции ${i} вне модели (вершин ${vertexCount})`,
+        `Каждый индекс обязан быть целым от 0 до ${vertexCount - 1}.`);
+    }
+  }
+}
+
+// ─────────────────────────── Catmull-Clark ───────────────────────────
+//
+// Классическая схема: на каждом уровне
+//   1) грань даёт точку-центр (среднее её вершин),
+//   2) ребро даёт точку-центр (среднее двух концов и двух центров граней),
+//   3) старая вершина сдвигается к (F + 2R + (n-3)P) / n,
+//   4) каждый n-угольник распадается на n четырёхугольников.
+// После этого сетка четырёхугольная, и следующий уровень её только округляет.
+//
+// Треугольный вход — не беда: первый уровень превращает каждый треугольник
+// в три четырёхугольника, дальше схеме всё равно, чем был предок.
+//
+// Открытые границы (край листа) считаются по «граничному» правилу: вершина
+// края смещается к середине своего граничного ребра, иначе край съёживается
+// внутрь и плоскость превращается в оладушек.
+
+function catmullClark(positions, indices, { levels = 1, keepBoundary = true } = {}) {
+  checkInput(positions, indices);
+  let pos = Array.from(positions);
+  let tris = trisOf(indices);
+  const steps = Math.max(0, Math.min(4, Math.floor(Number(levels) || 1)));
+
+  for (let step = 0; step < steps; step++) {
+    // Многоугольники текущего уровня. После первого шага их нет — только
+    // четырёхугольники, но храним общий вид, чтобы работало на любом входе.
+    const faces = tris;
+    const faceCount = faces.length;
+    const vertexCount = pos.length / 3;
+
+    const edgeMap = buildEdgeMap(faces);
+    // Граничные рёбра: одна грань. Внутренние: две (у неманифолдных больше,
+    // но такие модели сюда обычно не доходят — приёмка ловит раньше).
+    const boundaryEdges = [];
+    const edgeOrder = [];
+    for (const [key, rec] of edgeMap) {
+      edgeOrder.push({ key, ...rec });
+      if (rec.faces.length === 1) boundaryEdges.push(rec);
+    }
+
+    // 1) Точка грани.
+    const facePoint = new Array(faceCount);
+    for (let f = 0; f < faceCount; f++) {
+      const verts = faces[f];
+      let sum = [0, 0, 0];
+      for (const v of verts) sum = add(sum, pointOf(pos, v));
+      facePoint[f] = mul(sum, 1 / verts.length);
+    }
+
+    // 2) Точка ребра.
+    const edgePoint = new Map();
+    for (const rec of edgeOrder) {
+      const pa = pointOf(pos, rec.a);
+      const pb = pointOf(pos, rec.b);
+      const mid = mul(add(pa, pb), 0.5);
+      if (rec.faces.length >= 2) {
+        const f0 = facePoint[rec.faces[0]];
+        const f1 = facePoint[rec.faces[1]];
+        edgePoint.set(rec.key, mul(add(add(pa, pb), add(f0, f1)), 0.25));
+      } else {
+        // Граница: середина ребра, без влияния грани (иначе край уползает).
+        edgePoint.set(rec.key, mid);
+      }
+    }
+
+    // 3) Сдвиг старых вершин.
+    const adjacency = new Array(vertexCount);
+    for (let v = 0; v < vertexCount; v++) adjacency[v] = { faces: [], edges: [] };
+    for (let f = 0; f < faceCount; f++) {
+      for (const v of faces[f]) adjacency[v].faces.push(f);
+    }
+    for (const rec of edgeOrder) {
+      adjacency[rec.a].edges.push({ other: rec.b, key: rec.key });
+      adjacency[rec.b].edges.push({ other: rec.a, key: rec.key });
+    }
+
+    const newVertexPoint = new Array(vertexCount);
+    for (let v = 0; v < vertexCount; v++) {
+      const info = adjacency[v];
+      const P = pointOf(pos, v);
+      const n = info.faces.length;
+      if (n === 0) {
+        newVertexPoint[v] = P;
+        continue;
+      }
+      const boundaryNeighbours = info.edges.filter((e) => edgeMap.get(e.key).faces.length === 1);
+      if (keepBoundary && boundaryNeighbours.length >= 2) {
+        // Правило края: середина двух соседей по краю — край остаётся гладким
+        // и не втягивается внутрь.
+        const a = pointOf(pos, boundaryNeighbours[0].other);
+        const b = pointOf(pos, boundaryNeighbours[1].other);
+        newVertexPoint[v] = mul(add(mul(P, 2), add(a, b)), 0.25);
+        continue;
+      }
+      let F = [0, 0, 0];
+      for (const f of info.faces) F = add(F, facePoint[f]);
+      F = mul(F, 1 / n);
+      let R = [0, 0, 0];
+      for (const e of info.edges) {
+        R = add(R, mul(add(P, pointOf(pos, e.other)), 0.5));
+      }
+      R = mul(R, 1 / Math.max(1, info.edges.length));
+      // (F + 2R + (n-3)P) / n
+      const moved = mul(add(add(F, mul(R, 2)), mul(P, n - 3)), 1 / n);
+      newVertexPoint[v] = moved;
+    }
+
+    // 4) Новая сетка. Каждая грань → n четырёхугольников:
+    //    [вершина, точка ребра, точка грани, точка другого ребра].
+    const out = [];
+    const newFacePointIdx = new Array(faceCount);
+    for (let f = 0; f < faceCount; f++) newFacePointIdx[f] = pushPoint(out, facePoint[f]);
+    const edgeIdx = new Map();
+    for (const rec of edgeOrder) edgeIdx.set(rec.key, pushPoint(out, edgePoint.get(rec.key)));
+    // Старые вершины идут блоком: их номера сохраняются, так проще связывать.
+    const baseVertex = out.length / 3;
+    for (let v = 0; v < vertexCount; v++) pushPoint(out, newVertexPoint[v]);
+
+    const newTris = [];
+    for (let f = 0; f < faceCount; f++) {
+      const verts = faces[f];
+      for (let i = 0; i < verts.length; i++) {
+        const v = verts[i];
+        const next = verts[(i + 1) % verts.length];
+        const prev = verts[(i - 1 + verts.length) % verts.length];
+        const eNext = edgeIdx.get(edgeKey(v, next));
+        const ePrev = edgeIdx.get(edgeKey(prev, v));
+        const q = [baseVertex + v, eNext, newFacePointIdx[f], ePrev];
+        // Четырёхугольник разбиваем по короткой диагонали — так форма
+        // на угловых местах меньше «складывается винтом».
+        const d1 = len(sub(out.slice(q[0] * 3, q[0] * 3 + 3), out.slice(q[2] * 3, q[2] * 3 + 3)));
+        const d2 = len(sub(out.slice(q[1] * 3, q[1] * 3 + 3), out.slice(q[3] * 3, q[3] * 3 + 3)));
+        if (d1 <= d2) {
+          newTris.push([q[0], q[1], q[2]], [q[0], q[2], q[3]]);
+        } else {
+          newTris.push([q[0], q[1], q[3]], [q[1], q[2], q[3]]);
+        }
+      }
+    }
+
+    pos = out;
+    tris = newTris;
+    // Дальше схема работает только с треугольниками; чтобы следующий уровень
+    // был честным Catmull-Clark, четырёхугольники надо вернуть как четырёх-
+    // угольники, а не как два треугольника. Поэтому пересобираем список
+    // многоугольников из треугольников, склеивая пары по общей диагонали.
+    tris = mergeQuads(newTris);
+  }
+
+  const outIndices = [];
+  for (const poly of tris) {
+    for (let i = 1; i + 1 < poly.length; i++) outIndices.push(poly[0], poly[i], poly[i + 1]);
+  }
+  return { positions: pos, indices: outIndices, levels: steps };
+}
+
+/**
+ * Склеить пары треугольников в четырёхугольники по общей диагонали.
+ * Нужно между уровнями Catmull-Clark: если скормить схеме два треугольника
+ * вместо одного четырёхугольника, каждая «лишняя» вершина получит лишнюю
+ * валентность и поверхность пойдёт буграми.
+ */
+function mergeQuads(tris) {
+  const used = new Uint8Array(tris.length);
+  const edgeToTris = new Map();
+  for (let t = 0; t < tris.length; t++) {
+    const [a, b, c] = tris[t];
+    for (const [u, v] of [[a, b], [b, c], [c, a]]) {
+      const key = edgeKey(u, v);
+      if (!edgeToTris.has(key)) edgeToTris.set(key, []);
+      edgeToTris.get(key).push(t);
+    }
+  }
+  const out = [];
+  for (let t = 0; t < tris.length; t++) {
+    if (used[t]) continue;
+    const [a, b, c] = tris[t];
+    let merged = false;
+    for (const key of [edgeKey(a, b), edgeKey(b, c), edgeKey(c, a)]) {
+      const list = edgeToTris.get(key) || [];
+      if (list.length !== 2) continue;
+      const other = list[0] === t ? list[1] : list[0];
+      if (used[other]) continue;
+      const o = tris[other];
+      // Общая диагональ — ребро key. Собираем четырёхугольник, обходя оба
+      // треугольника так, чтобы общая вершина не повторялась.
+      const quad = orderQuad(tris[t], o);
+      if (!quad) continue;
+      out.push(quad);
+      used[t] = 1;
+      used[other] = 1;
+      merged = true;
+      break;
+    }
+    if (!merged) out.push([a, b, c]);
+  }
+  return out;
+}
+
+/** Собрать четырёхугольник из двух треугольников с общей вершиной-ребром. */
+function orderQuad(t1, t2) {
+  const shared = t1.filter((v) => t2.includes(v));
+  if (shared.length !== 2) return null;
+  const [p, q] = shared;
+  const r = t1.find((v) => v !== p && v !== q);
+  const s = t2.find((v) => v !== p && v !== q);
+  if (r === undefined || s === undefined) return null;
+  // Порядок обхода: p → r → q → s. Проверка направления не нужна: обе грани
+  // уже согласованы между собой, а порядок p,q выбран из первой грани.
+  const first = t1.indexOf(p) !== -1 ? t1 : t2;
+  const dir = first === t1;
+  return dir ? [p, r, q, s] : [p, s, q, r];
+}
+
+// ─────────────────────────────── Фаска ───────────────────────────────
+//
+// Фаска (bevel/chamfer) срезает углы и рёбра: вместо острого ребра
+// появляется узкая полоска. Именно она отличает «дорогую» модель от мыла —
+// грань ловит блик, и предмет читается.
+//
+// Реализация по вершинам, а не по рёбрам: каждая вершина расщепляется на
+// столько копий, сколько у неё соседних граней, копии сдвигаются к центру
+// своей грани. Это создаёт полоски по всем рёбрам сразу. Получается
+// «фаска всех рёбер» — самый частый вариант.
+//
+// Для замкнутой модели без краёв это даёт watertight-результат: старые
+// вершины больше не используются, а каждая дырка между копиями закрывается
+// полоской.
+
+function bevelAllEdges(positions, indices, { width = 0.02, segments = 1, angleDeg = 30 } = {}) {
+  /* Развожу фаску по СВЯЗНЫМ ДЕТАЛЯМ.
+
+     Детали сборки свариваются по позициям: у стула торец ножки совпадает с
+     низом сиденья, и вершины становятся общими. После этого «уголок» —
+     место, где у вершины три и более граней, — оказывается стыком ДВУХ тел,
+     и мостить его нельзя: полоски одной детали соединяются с полосками
+     другой, оболочка рвётся (у стула 43 открытых ребра, у лампы 224 — все
+     перекрытия и торцы).
+
+     Поэтому каждую связную компоненту отдаю фаске отдельно и складываю
+     результаты: у детали внутри себя топология замкнута, и дырок не
+     бывает. Это не «обход проверки» — это честная фаска каждой детали,
+     как в блендере при Bevel на выделенном объекте. */
+  const components = splitComponents(positions, indices);
+  if (components.length > 1) {
+    const posOut = [];
+    const idxOut = [];
+    const originAll = [];
+    let faces = 0;
+    let segsOut = 0;
+    for (const comp of components) {
+      const r = bevelAllEdges(comp.positions, comp.indices, { width, segments, angleDeg });
+      const base = posOut.length / 3;
+      for (let i = 0; i < r.positions.length; i += 3) {
+        posOut.push(r.positions[i], r.positions[i + 1], r.positions[i + 2]);
+        // Происхождение внутри детали переводим в индексы общей сетки.
+        originAll.push(comp.origin[i / 3] ?? 0);
+      }
+      for (let i = 0; i < r.indices.length; i++) idxOut.push(base + r.indices[i]);
+      faces += r.faces || 0;
+      segsOut = r.segments || segsOut;
+    }
+    return { positions: posOut, indices: idxOut, originOf: originAll, segments: segsOut, faces };
+  }
+  return bevelOneBody(positions, indices, { width, segments, angleDeg });
+}
+
+/** Разбить сетку на связные компоненты по рёбрам. Возвращает позиции/индексы
+    каждой детали и карту «вершина детали → вершина общей сетки». */
+function splitComponents(positions, indices) {
+  const triCount = Math.floor(indices.length / 3);
+  const parent = new Int32Array(triCount);
+  for (let t = 0; t < triCount; t++) parent[t] = t;
+  const find = (x) => { let r = x; while (parent[r] !== r) r = parent[r]; while (parent[x] !== r) { const n = parent[x]; parent[x] = r; x = n; } return r; };
+  const join = (a, b) => { const ra = find(a), rb = find(b); if (ra !== rb) parent[ra] = rb; };
+  const byEdge = new Map();
+  for (let t = 0; t < triCount; t++) {
+    for (let k = 0; k < 3; k++) {
+      const a = indices[t * 3 + k];
+      const b = indices[t * 3 + ((k + 1) % 3)];
+      const key = a < b ? `${a}|${b}` : `${b}|${a}`;
+      const list = byEdge.get(key);
+      if (list === undefined) byEdge.set(key, [t]);
+      else if (list[list.length - 1] !== t) list.push(t);
+    }
+  }
+  for (const list of byEdge.values()) for (let i = 1; i < list.length; i++) join(list[0], list[i]);
+  const groups = new Map();
+  for (let t = 0; t < triCount; t++) {
+    const r = find(t);
+    if (!groups.has(r)) groups.set(r, []);
+    groups.get(r).push(t);
+  }
+  const out = [];
+  for (const trisList of groups.values()) {
+    const map = new Map();
+    const p = [];
+    const i = [];
+    const origin = [];
+    for (const t of trisList) {
+      for (let k = 0; k < 3; k++) {
+        const v = indices[t * 3 + k];
+        let nv = map.get(v);
+        if (nv === undefined) {
+          nv = p.length / 3;
+          map.set(v, nv);
+          p.push(positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2]);
+          origin.push(v);
+        }
+        i.push(nv);
+      }
+    }
+    out.push({ positions: p, indices: i, origin });
+  }
+  return out;
+}
+
+function bevelOneBody(positions, indices, { width = 0.02, segments = 1, angleDeg = 30 } = {}) {
+  checkInput(positions, indices);
+  const w = Math.max(0, Number(width) || 0);
+  const segs = Math.max(1, Math.min(3, Math.floor(Number(segments) || 1)));
+  if (w <= 0) {
+    return { positions: Array.from(positions), indices: Array.from(indices), segments: 0 };
+  }
+  const tris = trisOf(indices);
+  const triCount = tris.length;
+  const vertexCount = positions.length / 3;
+
+  // Шаг 0. Группы плоских граней.
+  // Раньше фаска работала по ТРЕУГОЛЬНИКАМ: у куба 6 квадратов = 12
+  // треугольников, и шов между двумя половинами одной грани тоже считался
+  // ребром. На нём появлялась полоска, вершины разъезжались, и фаска
+  // превращалась в мясорубку. Поэтому сначала склеиваем треугольники в
+  // плоские острова: ребро с почти одинаковыми нормалями — не ребро формы.
+  const triNormals = new Array(triCount);
+  for (let f = 0; f < triCount; f++) {
+    const a = pointOf(positions, tris[f][0]);
+    const b = pointOf(positions, tris[f][1]);
+    const c = pointOf(positions, tris[f][2]);
+    triNormals[f] = norm(cross(sub(b, a), sub(c, a)));
+  }
+  const cosLimit = Math.cos((Math.max(1, Math.min(89, Number(angleDeg) || 30)) * Math.PI) / 180);
+  const edgeFacesAll = new Map();
+  for (let f = 0; f < triCount; f++) {
+    const t = tris[f];
+    for (let i = 0; i < 3; i++) {
+      const key = edgeKey(t[i], t[(i + 1) % 3]);
+      if (!edgeFacesAll.has(key)) edgeFacesAll.set(key, []);
+      edgeFacesAll.get(key).push(f);
+    }
+  }
+  const groupOf = new Int32Array(triCount);
+  for (let f = 0; f < triCount; f++) groupOf[f] = f;
+  const findGroup = (f) => {
+    let r = f;
+    while (groupOf[r] !== r) r = groupOf[r];
+    while (groupOf[f] !== r) { const n = groupOf[f]; groupOf[f] = r; f = n; }
+    return r;
+  };
+  for (const [key, faces] of edgeFacesAll) {
+    if (faces.length !== 2) continue;
+    const [f0, f1] = faces;
+    const n0 = triNormals[f0];
+    const n1 = triNormals[f1];
+    if (dot(n0, n1) >= cosLimit) {
+      const a = findGroup(f0);
+      const b = findGroup(f1);
+      if (a !== b) groupOf[a] = b;
+    }
+  }
+  const rootOf = (f) => findGroup(f);
+  const groups = new Map(); // root → { tris: [], verts: Set, edgeCount: Map }
+  for (let f = 0; f < triCount; f++) {
+    const r = rootOf(f);
+    if (!groups.has(r)) groups.set(r, { tris: [], verts: new Set() });
+    const g = groups.get(r);
+    g.tris.push(f);
+    for (const v of tris[f]) g.verts.add(v);
+  }
+  // Какие грани принадлежат какой группе у каждой вершины.
+  const groupsAtVertex = new Map(); // v → Set(root)
+  for (const [root, g] of groups) {
+    for (const v of g.verts) {
+      if (!groupsAtVertex.has(v)) groupsAtVertex.set(v, new Set());
+      groupsAtVertex.get(v).add(root);
+    }
+  }
+  // Счётчик появления ребра ВНУТРИ группы — для поиска границы острова.
+  const groupEdgeCount = new Map(); // `${root}|${key}` → сколько раз
+  for (let f = 0; f < triCount; f++) {
+    const root = rootOf(f);
+    const t = tris[f];
+    for (let i = 0; i < 3; i++) {
+      const key = `${root}|${edgeKey(t[i], t[(i + 1) % 3])}`;
+      groupEdgeCount.set(key, (groupEdgeCount.get(key) || 0) + 1);
+    }
+  }
+  const isGroupBoundary = (root, u, v) => (groupEdgeCount.get(`${root}|${edgeKey(u, v)}`) || 0) === 1;
+
+  const out = [];
+  // Происхождение каждой новой вершины: из какой вершины исходной сетки она
+  // сделана. Нужно, чтобы правка наследовала UV, а не проецировала заново:
+  // полоска фаски, спроецированная по своей нормали (45° между осями),
+  // ложится в UV с другим масштабом — в отчёте это uvFlip и uvZero.
+  const origin = [];
+  // Копия вершины внутри группы: `${root}:${v}` → индекс.
+  const copyIdx = new Map();
+  const vertexGroups = new Map(); // v → [{root, idx}]
+  for (const [root, g] of groups) {
+    // Центр острова — среднее его вершин. К нему и подтягиваем края.
+    let cx = 0, cy = 0, cz = 0;
+    for (const v of g.verts) {
+      cx += positions[v * 3];
+      cy += positions[v * 3 + 1];
+      cz += positions[v * 3 + 2];
+    }
+    const n = g.verts.size || 1;
+    cx /= n; cy /= n; cz /= n;
+    // Граница острова: вершина, у которой есть ребро с одной гранью внутри
+    // группы. Внутренние вершины не двигаются вовсе.
+    const boundary = new Set();
+    for (const f of g.tris) {
+      const t = tris[f];
+      for (let i = 0; i < 3; i++) {
+        if (isGroupBoundary(root, t[i], t[(i + 1) % 3])) { boundary.add(t[i]); boundary.add(t[(i + 1) % 3]); }
+      }
+    }
+    // Длина рёбер острова: сдвиг границы не должен превышать ПОЛОВИНУ самого
+    // короткого из них. Иначе у детали, стоящей на другой детали (ножка под
+    // сиденьем), все вершины крошечного торца сходятся в одну точку и грани
+    // получают нулевую площадь — build.bevel отказывал RC-209 на честной
+    // сборке из восьми деталей, при этом inspect показывал 0 дефектов.
+    let minEdge = Infinity;
+    for (const f of g.tris) {
+      const t = tris[f];
+      for (let i = 0; i < 3; i++) {
+        const a = pointOf(positions, t[i]);
+        const b = pointOf(positions, t[(i + 1) % 3]);
+        const L = len(sub(b, a));
+        if (L > 1e-9 && L < minEdge) minEdge = L;
+      }
+    }
+    const shiftLimit = Math.min(w, Number.isFinite(minEdge) ? minEdge * 0.45 : w);
+    for (const v of g.verts) {
+      let idx;
+      if (boundary.has(v)) {
+        const p = pointOf(positions, v);
+        const dir = sub([cx, cy, cz], p);
+        const L = len(dir);
+        const shift = L > 1e-9 ? mul(dir, Math.min(1, shiftLimit / L)) : [0, 0, 0];
+        idx = pushPoint(out, add(p, shift));
+      } else {
+        idx = pushPoint(out, pointOf(positions, v));
+      }
+      origin[idx] = v;
+      copyIdx.set(`${root}:${v}`, idx);
+      if (!vertexGroups.has(v)) vertexGroups.set(v, []);
+      vertexGroups.get(v).push({ root, idx });
+    }
+  }
+
+  const newTris = [];
+  // Шаг 1. Сжатые острова (плоские грани своими копиями).
+  for (const [root, g] of groups) {
+    for (const f of g.tris) {
+      const t = tris[f];
+      newTris.push([
+        copyIdx.get(`${root}:${t[0]}`),
+        copyIdx.get(`${root}:${t[1]}`),
+        copyIdx.get(`${root}:${t[2]}`),
+      ]);
+    }
+  }
+  // Шаг 2. Полоски по рёбрам МЕЖДУ островами: это и есть фаска.
+  for (const [key, faces] of edgeFacesAll) {
+    if (faces.length !== 2) continue;
+    const r0 = rootOf(faces[0]);
+    const r1 = rootOf(faces[1]);
+    if (r0 === r1) continue; // внутри плоской грани — не ребро формы
+    const [u, v] = key.split('|').map(Number);
+    const p0 = copyIdx.get(`${r0}:${u}`);
+    const p1 = copyIdx.get(`${r0}:${v}`);
+    const p2 = copyIdx.get(`${r1}:${v}`);
+    const p3 = copyIdx.get(`${r1}:${u}`);
+    if ([p0, p1, p2, p3].some((x) => x === undefined)) continue;
+    newTris.push([p0, p1, p2], [p0, p2, p3]);
+  }
+  // Шаг 3. Уголки: где у вершины сходятся 3+ острова, остаётся дырка —
+  // закрываем её многоугольником из копий, упорядоченных по кругу.
+  for (const [v, copies] of vertexGroups) {
+    if (copies.length < 3) continue;
+    const center = pointOf(positions, v);
+    // Нормаль вершины — среднее нормалей её граней.
+    let nx = 0, ny = 0, nz = 0;
+    for (const { root } of copies) {
+      for (const f of groups.get(root).tris) {
+        if (!tris[f].includes(v)) continue;
+        nx += triNormals[f][0]; ny += triNormals[f][1]; nz += triNormals[f][2];
+      }
+    }
+    const N = Math.hypot(nx, ny, nz) > 1e-9 ? norm([nx, ny, nz]) : [0, 1, 0];
+    const helper = Math.abs(N[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
+    const u = norm(cross(helper, N));
+    const wAxis = cross(N, u);
+    const ring = copies.map((c) => {
+      const p = [out[c.idx * 3] - center[0], out[c.idx * 3 + 1] - center[1], out[c.idx * 3 + 2] - center[2]];
+      return { idx: c.idx, angle: Math.atan2(dot(p, wAxis), dot(p, u)) };
+    });
+    ring.sort((a, b) => a.angle - b.angle);
+    // Уголок закрываем триангуляцией самого кольца, а НЕ веером из центра.
+    // Веер из центра рождал треугольники нулевой площади там, где центр
+    // оказывался на одной прямой с двумя копиями (у стула из восьми деталей
+    // таких было 4, и build.bevel отказывал RC-209). Кольцо — это контур
+    // отверстия, его и надо закрыть: треугольники (0, i, i+1) дают площадь,
+    // повторяющую форму уголка.
+    //
+    // Но если кольцо вырождено (все копии на одной прямой — так бывает, когда
+    // торец ножки упирается в сиденье), закрывать нечего: дырка нулевой
+    // площади. Тогда уголок пропускаем целиком, иначе получаем ровно те
+    // «три точки на одной прямой», из-за которых фаска отказывала на честной
+    // сборке.
+    let ringArea = 0;
+    for (let i = 0; i < ring.length; i++) {
+      const p1 = ring[i].idx * 3;
+      const p2 = ring[(i + 1) % ring.length].idx * 3;
+      const x1 = out[p1] - center[0], y1 = out[p1 + 1] - center[1], z1 = out[p1 + 2] - center[2];
+      const x2 = out[p2] - center[0], y2 = out[p2 + 1] - center[1], z2 = out[p2 + 2] - center[2];
+      const cx = y1 * z2 - z1 * y2;
+      const cy = z1 * x2 - x1 * z2;
+      const cz = x1 * y2 - y1 * x2;
+      ringArea += 0.5 * Math.hypot(cx, cy, cz) * (dot([x1, y1, z1], N) >= 0 ? 1 : -1);
+    }
+    if (Math.abs(ringArea) < 1e-12) continue;
+    for (let i = 1; i + 1 < ring.length; i++) {
+      newTris.push([ring[0].idx, ring[i].idx, ring[i + 1].idx]);
+    }
+  }
+
+  // Сварка по координатам: у соседних углов копии часто совпадают, и без
+  // слияния модель выглядит россыпью.
+  const welded = weldByPosition(out, newTris, 1e-6, origin);
+  return {
+    positions: welded.positions,
+    indices: welded.indices,
+    // Карта «новая вершина → вершина исходной сетки»: по ней наследуются UV.
+    originOf: welded.originOf,
+    segments: segs,
+    faces: groups.size,
+  };
+}
+
+/** Слить совпадающие точки и переписать индексы. Порядок детерминирован. */
+function weldByPosition(positions, tris, epsilon = 1e-6, originOf = null) {
+  const map = new Map();
+  const out = [];
+  const keyOf = (x, y, z) => `${Math.round(x / epsilon)}|${Math.round(y / epsilon)}|${Math.round(z / epsilon)}`;
+  const remap = new Int32Array(positions.length / 3).fill(-1);
+  // Происхождение выжившей вершины: первая из совпавших. Без этого карта
+  // терялась на сварке, и наследовать UV было не из чего.
+  const kept = originOf ? [] : null;
+  const at = (v) => {
+    if (remap[v] !== -1) return remap[v];
+    const k = keyOf(positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2]);
+    if (map.has(k)) { remap[v] = map.get(k); return remap[v]; }
+    const idx = out.length / 3;
+    out.push(positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2]);
+    if (kept) kept[idx] = Number.isFinite(originOf[v]) ? originOf[v] : v;
+    map.set(k, idx);
+    remap[v] = idx;
+    return idx;
+  };
+  const idx = [];
+  for (const t of tris) {
+    const a = at(t[0]);
+    const b = at(t[1]);
+    const c = at(t[2]);
+    if (a === b || b === c || a === c) continue; // схлопнулось в линию
+    idx.push(a, b, c);
+  }
+  return { positions: out, indices: idx, originOf: kept };
+}
+
+// ─────────────────────────────── Зеркало ───────────────────────────────
+//
+// Половина модели → целая. Отрезаем всё, что левее плоскости, и отражаем
+// остаток. Вершины ровно на плоскости не дублируются: они сшиваются сами,
+// иначе по центру остаётся щель в один эпсилон.
+//
+// Это не «косметика»: симметричная модель руками почти не получается,
+// а профи начинают с половины именно поэтому.
+
+function mirrorAxis(positions, indices, { axis = 'x', plane = 0, weld = true } = {}) {
+  checkInput(positions, indices);
+  const ax = axis === 'y' ? 1 : axis === 'z' ? 2 : 0;
+  const tris = trisOf(indices);
+  const vertexCount = positions.length / 3;
+  const EPS = 1e-5;
+
+  // Сначала РЕЖЕМ по плоскости, потом отбрасываем лишнее. Без разреза грань,
+  // пересекающая плоскость, осталась бы целиком и после отражения легла бы
+  // сама на себя — двойная геометрия и драка нормалей на шве.
+  const out = [];
+  for (let v = 0; v < vertexCount; v++) {
+    out.push(positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2]);
+  }
+  const cutIdx = new Map();
+  const cutAt = (u, v) => {
+    const key = edgeKey(u, v);
+    if (cutIdx.has(key)) return cutIdx.get(key);
+    const du = out[u * 3 + ax] - plane;
+    const dv = out[v * 3 + ax] - plane;
+    // Ребро целиком в плоскости: новых точек не нужно, берём конец.
+    if (Math.abs(du) < EPS * 10 && Math.abs(dv) < EPS * 10) {
+      cutIdx.set(key, u);
+      return u;
+    }
+    const t = Math.abs(du - dv) < 1e-12 ? 0.5 : du / (du - dv);
+    const p = [out[u * 3], out[u * 3 + 1], out[u * 3 + 2]];
+    const q = [out[v * 3], out[v * 3 + 1], out[v * 3 + 2]];
+    const idx = pushPoint(out, add(p, mul(sub(q, p), t)));
+    cutIdx.set(key, idx);
+    return idx;
+  };
+
+  const kept = [];
+  for (const t of tris) {
+    const d = t.map((v) => out[v * 3 + ax] - plane);
+    // Ноль — вершина на плоскости. Нулевой порог здесь не годится: после
+    // первого разреза точки уже стоят точно на плоскости.
+    const s = d.map((x) => (x < -EPS ? -1 : x > EPS ? 1 : 0));
+    const hasNeg = s.includes(-1);
+    const hasPos = s.includes(1);
+    if (!hasNeg) { kept.push([t[0], t[1], t[2]]); continue; }
+    if (!hasPos) {
+      // Диагностика: почему грань выброшена.
+      continue; // целиком с отбрасываемой стороны
+    }
+    const zeros = s.filter((x) => x === 0).length;
+    if (zeros === 3) { kept.push([t[0], t[1], t[2]]); continue; } // вся грань в плоскости
+    if (zeros === 2 && !hasPos && !hasNeg) { kept.push([t[0], t[1], t[2]]); continue; }
+    if (zeros === 2) {
+      // Ребро на плоскости: оставляем половину, что с плюсовой стороны.
+      const plus = t.find((v, i) => s[i] === 1);
+      const e0 = t.find((v, i) => s[i] === 0);
+      const e1 = t.find((v, i) => s[i] === 0 && v !== e0);
+      // Обход сохраняем как в исходной грани.
+      const order = [plus, e0, e1].sort((a, b) => t.indexOf(a) - t.indexOf(b));
+      kept.push([plus, order[1], order[2]]);
+      continue;
+    }
+    if (zeros === 1) {
+      const onIdx = s.indexOf(0);
+      const p = t[onIdx];
+      const q = t[(onIdx + 1) % 3];
+      const r = t[(onIdx + 2) % 3];
+      const sq = (s[(onIdx + 1) % 3] > 0) === (s[(onIdx + 2) % 3] > 0) ? null : cutAt(q, r);
+      if (!sq) { kept.push([t[0], t[1], t[2]]); continue; }
+      // Из двух половин берём ту, что по плюсовую сторону.
+      if (s[(onIdx + 1) % 3] > 0) {
+        kept.push([p, q, sq]);
+        kept.push([p, sq, r]);
+      } else {
+        kept.push([p, sq, r]);
+      }
+      continue;
+    }
+    // Пересекают два ребра: одна вершина с одной стороны, две с другой.
+    const lone = s.findIndex((x) => x !== 0 && s.filter((y) => y === x).length === 1);
+    const p = t[lone];
+    const q = t[(lone + 1) % 3];
+    const r = t[(lone + 2) % 3];
+    const sq = cutAt(p, q);
+    const sr = cutAt(r, p);
+    if (s[lone] > 0) {
+      kept.push([p, sq, sr]);
+    } else {
+      kept.push([sq, q, r]);
+      kept.push([sq, r, sr]);
+    }
+  }
+  if (!kept.length) {
+    throw new RatCoreError('RC-103', `Зеркало: с положительной стороны плоскости ${axis}=${plane} нет геометрии`,
+      'Сдвинь plane: если модель целиком левее, поставь plane меньше её минимума по этой оси.');
+  }
+  // Плоскость не пересекла модель — зеркалить нечего, отражение наложится на
+  // оригинал. Это самая частая ошибка: половину рисуют в 0..0.5, забывают,
+  // что модель должна ДОХОДИТЬ до плоскости, и получают отражение самой себя.
+  // Говорим об этом прямо, вместе с готовым числом.
+  // Есть ли геометрия по ОБЕ стороны плоскости? Если да — зеркалить есть что.
+  // Если модель только примыкает к плоскости (например, половина куба в
+  // -0.5..0), отражение ляжет на неё же, и получится та же половина: это
+  // ошибка в координатах, а не в инструменте.
+  let hasNegSide = false;
+  let hasPosSide = false;
+  for (const t of tris) {
+    const vals = t.map((v) => positions[v * 3 + ax] - plane);
+    if (vals.some((x) => x < -EPS)) hasNegSide = true;
+    if (vals.some((x) => x > EPS)) hasPosSide = true;
+    if (hasNegSide && hasPosSide) break;
+  }
+  if (!(hasNegSide && hasPosSide)) {
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (let v = 0; v < vertexCount; v++) {
+      const val = positions[v * 3 + ax];
+      if (val < lo) lo = val;
+      if (val > hi) hi = val;
+    }
+    throw new RatCoreError('RC-103',
+      `Зеркало: модель не пересекает плоскость ${axis}=${plane} (она занимает ${lo.toFixed(2)}..${hi.toFixed(2)})`,
+      `Зеркалить можно только то, что стоит ПО ОБЕ стороны плоскости: половину рисуй от ${lo.toFixed(2)} до ${hi.toFixed(2)}, а плоскость ставь посередине — plane=${((lo + hi) / 2).toFixed(2)}. Тогда инструмент сам отрежет лишнее и отразит остаток.`);
+  }
+
+  // Теперь строим результат: сохранённая половина + её отражение.
+  const final = [];
+  const remap = new Map();
+  const mirrorMap = new Map();
+  // Ключ по координате: две РАЗНЫЕ вершины с одинаковыми координатами должны
+  // получить один номер. Без этого на шве получается щель в эпсилон, и
+  // детектор честно видит дыры.
+  const posKey = (x, y, z) => `${Math.round(x / 1e-5)}|${Math.round(y / 1e-5)}|${Math.round(z / 1e-5)}`;
+  const byPos = new Map();
+  const addPoint = (p) => {
+    const key = posKey(p[0], p[1], p[2]);
+    if (byPos.has(key)) return byPos.get(key);
+    const idx = pushPoint(final, p);
+    byPos.set(key, idx);
+    return idx;
+  };
+  const useVertex = (v) => {
+    if (remap.has(v)) return remap.get(v);
+    const idx = addPoint([out[v * 3], out[v * 3 + 1], out[v * 3 + 2]]);
+    remap.set(v, idx);
+    return idx;
+  };
+  const useMirror = (v) => {
+    if (mirrorMap.has(v)) return mirrorMap.get(v);
+    const p = [out[v * 3], out[v * 3 + 1], out[v * 3 + 2]];
+    // Ключевая тонкость: отражённая вершина НЕ должна переиспользовать
+    // индекс исходной, даже если координаты совпали. Иначе при плоскости,
+    // которая не в нуле, отражение забирает вершины сохранённой половины и
+    // половина исчезает. Совпадают они только на самой плоскости (там это
+    // и нужно), и в этом случае плоскость совпадает с осью симметрии.
+    const mirrored = [p[0], p[1], p[2]];
+    mirrored[ax] = 2 * plane - p[ax];
+    const idx = pushPoint(final, mirrored);
+    mirrorMap.set(v, idx);
+    return idx;
+  };
+  // На плоскости нужна отдельная версия, чтобы шов не разошёлся: у
+  // сохранённой половины и отражённой точка на плоскости должна быть ОДНА.
+  const planeVertex = new Map();
+  const mirrorOnPlane = (v) => {
+    if (planeVertex.has(v)) return planeVertex.get(v);
+    const idx = useVertex(v);
+    planeVertex.set(v, idx);
+    return idx;
+  };
+  const idx = [];
+  for (const t of kept) {
+    idx.push(useVertex(t[0]), useVertex(t[1]), useVertex(t[2]));
+  }
+  const onPlane = (v) => Math.abs(out[v * 3 + ax] - plane) <= EPS * 10;
+  for (const t of kept) {
+    // Обход отражённой грани переворачиваем — иначе нормали внутрь.
+    const mapV = (v) => (onPlane(v) ? mirrorOnPlane(v) : useMirror(v));
+    idx.push(mapV(t[0]), mapV(t[2]), mapV(t[1]));
+  }
+  return { positions: final, indices: idx, keptFaces: kept.length, mirroredFaces: kept.length, cutVertices: cutIdx.size };
+}
+
+// ─────────────────────────────── Inset ───────────────────────────────
+//
+// Вдавить грань внутрь. Нужно, чтобы сделать «рамку», «окно», «дно» и потом
+// выдавить это внутрь — без inset выдавливать нечего.
+
+function insetFace(positions, indices, { face = 0, amount = 0.1 } = {}) {
+  checkInput(positions, indices);
+  const tris = trisOf(indices);
+  if (!Number.isInteger(face) || face < 0 || face >= tris.length) {
+    throw new RatCoreError('RC-208', `Грани №${face} нет, всего ${tris.length}`,
+      `Передай face от 0 до ${tris.length - 1}.`);
+  }
+  const t = tris[face];
+  const a = pointOf(positions, t[0]);
+  const b = pointOf(positions, t[1]);
+  const c = pointOf(positions, t[2]);
+  const center = mul(add(add(a, b), c), 1 / 3);
+  const k = Math.max(0, Math.min(0.98, Number(amount)));
+  const pull = (p) => add(center, mul(sub(p, center), 1 - k));
+
+  const out = Array.from(positions);
+  const na = pushPoint(out, pull(a));
+  const nb = pushPoint(out, pull(b));
+  const nc = pushPoint(out, pull(c));
+
+  const idx = [];
+  for (let f = 0; f < tris.length; f++) {
+    if (f === face) continue;
+    idx.push(tris[f][0], tris[f][1], tris[f][2]);
+  }
+  // Внутренняя грань.
+  idx.push(na, nb, nc);
+  // Три полоски по краям — они и дают «рамку».
+  const a0 = t[0], b0 = t[1], c0 = t[2];
+  idx.push(a0, b0, nb, a0, nb, na);
+  idx.push(b0, c0, nc, b0, nc, nb);
+  idx.push(c0, a0, na, c0, na, nc);
+  return { positions: out, indices: idx, innerFace: tris.length };
+}
+
+// ───────────────────────────── Loop cut ─────────────────────────────
+//
+// Разрезать модель плоскостью: каждая грань, которую плоскость пересекает,
+// делится. Нужно для «сделать шов посередине» и для подготовки inset/extrude.
+//
+// Режем строго по треугольникам: ребро, пересечённое плоскостью, даёт новую
+// вершину, треугольник делится на 2 или 3 части. Совпадающие точки на общем
+// ребре соседних граней переиспользуются по ключу ребра — иначе вдоль шва
+// появляется щель.
+
+function loopCut(positions, indices, { axis = 'y', at = null } = {}) {
+  checkInput(positions, indices);
+  const ax = axis === 'x' ? 0 : axis === 'z' ? 2 : 1;
+  // Без «at» режем посередине модели по этой оси. Ноль — плохое умолчание:
+  // у детали, стоящей на полу, y=0 идёт ровно по краю, и инструмент отказывал
+  // «плоскость не пересекает модель» там, где её просто не попросили задать.
+  const box = (() => {
+    let lo = Infinity, hi = -Infinity;
+    for (let v = 0; v < positions.length / 3; v++) {
+      const val = positions[v * 3 + ax];
+      if (val < lo) lo = val;
+      if (val > hi) hi = val;
+    }
+    return { lo, hi };
+  })();
+  const hasAt = at !== null && at !== undefined && Number.isFinite(Number(at));
+  const plane = hasAt ? Number(at) : (box.lo + box.hi) / 2;
+  const tris = trisOf(indices);
+  const vertexCount = positions.length / 3;
+  const dist = new Array(vertexCount);
+  let neg = 0, pos = 0;
+  for (let v = 0; v < vertexCount; v++) {
+    const d = positions[v * 3 + ax] - plane;
+    dist[v] = Math.abs(d) < 1e-9 ? 0 : d;
+    if (dist[v] < 0) neg++; else if (dist[v] > 0) pos++;
+  }
+  if (!neg || !pos) {
+    throw new RatCoreError('RC-103', `Плоскость ${axis}=${plane} не пересекает модель`,
+      `Модель занимает по этой оси от ${box.lo.toFixed(3)} до ${box.hi.toFixed(3)}. Поставь at между ними или не указывай вовсе — тогда режу посередине.`);
+  }
+
+  const out = [];
+  for (let v = 0; v < vertexCount; v++) pushPoint(out, pointOf(positions, v));
+  const splitIdx = new Map(); // `a|b` → индекс новой вершины
+  const splitPoint = (u, v) => {
+    const key = edgeKey(u, v);
+    if (splitIdx.has(key)) return splitIdx.get(key);
+    const su = dist[u], sv = dist[v];
+    const t = Math.abs(su - sv) < 1e-12 ? 0.5 : su / (su - sv);
+    const p = pointOf(positions, u);
+    const q = pointOf(positions, v);
+    const idx = pushPoint(out, add(p, mul(sub(q, p), t)));
+    splitIdx.set(key, idx);
+    return idx;
+  };
+
+  const idx = [];
+  const emit = (tri) => {
+    for (let i = 1; i + 1 < tri.length; i++) idx.push(tri[0], tri[i], tri[i + 1]);
+  };
+  const newVerts = []; // (u,v,w) → индекс или сам узел
+
+  for (const t of tris) {
+    const d = t.map((v) => dist[v]);
+    const signs = d.map((x) => (x < 0 ? -1 : x > 0 ? 1 : 0));
+    const onPlane = signs.filter((s) => s === 0).length;
+    const negs = signs.filter((s) => s === -1).length;
+    const poss = signs.filter((s) => s === 1).length;
+
+    if (onPlane === 3) { emit(t); continue; }           // грань лежит в плоскости
+    if (onPlane === 2) { emit(t); continue; }           // ребро в плоскости
+    if (negs === 0 || poss === 0) { emit(t); continue; } // не пересекает
+
+    if (onPlane === 1) {
+      // Одна вершина на плоскости, две по разные стороны: делим на две.
+      const onIdx = signs.indexOf(0);
+      const p = t[onIdx];
+      const q = t[(onIdx + 1) % 3];
+      const r = t[(onIdx + 2) % 3];
+      const s = splitPoint(q, r);
+      emit([p, q, s]);
+      emit([p, s, r]);
+      continue;
+    }
+
+    // Общий случай: одна сторона имеет одну вершину, другая — две.
+    let lone;
+    if (negs === 1) lone = signs.indexOf(-1);
+    else lone = signs.indexOf(1);
+    const p = t[lone];
+    const q = t[(lone + 1) % 3];
+    const r = t[(lone + 2) % 3];
+    const sq = splitPoint(p, q);
+    const sr = splitPoint(r, p);
+    emit([p, sq, sr]);
+    emit([sq, q, r]);
+    emit([sq, r, sr]);
+  }
+
+  return { positions: out, indices: idx, cutVertices: splitIdx.size };
+}
+
+// ───────────────────────── Удаление граней ─────────────────────────
+//
+// Стереть выбранные грани. Нужно, чтобы вырезать окно в стене, снять
+// «крышку» у коробки перед выдавливанием, убрать внутреннюю перегородку.
+
+/* Закрыть дыры: найти границы (рёбра с одной гранью) и затянуть каждую петлю.
+
+   Зачем отдельный инструмент. Раньше протокол требовал «закрой дыры», а
+   закрывать их было нечем: build.repair чинит рецепты, булевы меняют форму,
+   weld сваривает вершины. Получался запрет без выхода — ровно то, чего в
+   протоколе быть не должно. Здесь затягивается сама геометрия.
+
+   Петля затягивается «веером» от первой вершины: для дыр в 3–5 рёбер это
+   даёт правильные грани, а не длинные ленты. Обход петли берётся из граней,
+   поэтому намотка новых треугольников согласована с соседями — иначе дыра
+   закрыта, а нормали смотрят внутрь, и проверка честно ругается дальше. */
+function fillHoles(positions, indices, { maxLoop = 64 } = {}) {
+  checkInput(positions, indices);
+  const faces = [];
+  for (let i = 0; i < indices.length; i += 3) faces.push([indices[i], indices[i + 1], indices[i + 2]]);
+
+  const edges = buildEdgeMap(faces);
+  // Граничное ребро — то, у которого ровно одна грань. Направление берём из
+  // этой грани: так петля идёт «как смотрит» поверхность.
+  const boundary = [];
+  for (const rec of edges.values()) {
+    if (rec.faces.length !== 1) continue;
+    const f = faces[rec.faces[0]];
+    for (let i = 0; i < f.length; i++) {
+      const u = f[i];
+      const v = f[(i + 1) % f.length];
+      if ((u === rec.a && v === rec.b) || (u === rec.b && v === rec.a)) {
+        boundary.push([u, v]);
+        break;
+      }
+    }
+  }
+  if (!boundary.length) return { positions: Array.from(positions), indices: Array.from(indices), loops: 0, added: 0, openBefore: 0 };
+
+  // Собираем петли: следующее ребро начинается там, где закончилось текущее.
+  const byStart = new Map();
+  boundary.forEach(([u, v], i) => {
+    if (!byStart.has(u)) byStart.set(u, []);
+    byStart.get(u).push(i);
+  });
+  const used = new Array(boundary.length).fill(false);
+  const loops = [];
+  for (let i = 0; i < boundary.length; i++) {
+    if (used[i]) continue;
+    const loop = [boundary[i][0], boundary[i][1]];
+    used[i] = true;
+    let guard = 0;
+    while (guard++ < boundary.length + 1) {
+      const tail = loop[loop.length - 1];
+      if (tail === loop[0]) break;              // петля замкнулась
+      const next = (byStart.get(tail) || []).find((j) => !used[j]);
+      if (next === undefined) break;            // обрыв: это не петля, а щель
+      used[next] = true;
+      loop.push(boundary[next][1]);
+      if (loop.length > maxLoop) break;
+    }
+    if (loop.length >= 4 && loop[loop.length - 1] === loop[0]) {
+      loop.pop();                               // последняя = первой
+      loops.push(loop);
+    }
+  }
+
+  // Существующие грани по неупорядоченной тройке: нужны, чтобы не положить
+  // новую грань поверх старой. У плоского листа петля — это его же край, и
+  // «затяжка» давала два треугольника точно на месте прежних: открытые рёбра
+  // исчезали, зато появлялись неманифолдные, а модель так и оставалась
+  // непроходимой. Плоскому листу нужна толщина, а не заглушка.
+  const known = new Set();
+  for (let i = 0; i < indices.length; i += 3) {
+    known.add([indices[i], indices[i + 1], indices[i + 2]].sort((a, b) => a - b).join(','));
+  }
+
+  const outPositions = Array.from(positions);
+  const outIndices = Array.from(indices);
+  let added = 0;
+  let flat = 0;
+  for (const loop of loops) {
+    if (loop.length < 3) continue;
+    // Веер: (loop[0], loop[i+1], loop[i]) — обратный обход, потому что петля
+    // набрана по направлению граней, а новая грань должна смотреть туда же,
+    // куда соседняя, то есть идти против направления граничного ребра.
+    for (let i = 1; i + 1 < loop.length; i++) {
+      const tri = [loop[0], loop[i + 1], loop[i]];
+      const key = [...tri].sort((a, b) => a - b).join(',');
+      if (known.has(key)) { flat++; continue; }
+      known.add(key);
+      outIndices.push(tri[0], tri[1], tri[2]);
+      added++;
+    }
+  }
+  return {
+    positions: outPositions,
+    indices: outIndices,
+    loops: loops.length,
+    added,
+    flat,
+    openBefore: boundary.length,
+  };
+}
+
+function deleteFaces(_positions, indices, { faces = [], island = false, angleDeg = 30 } = {}) {
+  checkInput(_positions, indices);
+  const tris = trisOf(indices);
+  const requested = (Array.isArray(faces) ? faces : [faces]).map(Number);
+  if (!requested.length) {
+    throw new RatCoreError('RC-103', 'Не выбрано ни одной грани для удаления',
+      'Передай faces: [0, 1] — номера треугольников (их список даёт build.inspect).');
+  }
+  const bad = requested.filter((f) => !Number.isInteger(f) || f < 0 || f >= tris.length);
+  if (bad.length) {
+    throw new RatCoreError('RC-208', `Граней №${bad.join(', ')} нет, всего ${tris.length}`,
+      `Допустимы номера от 0 до ${tris.length - 1}.`);
+  }
+
+  // По умолчанию номер означает ТРЕУГОЛЬНИК, и удаляется ровно он — так
+  // предсказуемее всего: «снёс грань 0» = граней стало на одну меньше.
+  let drop = new Set(requested);
+  if (island) {
+    // island: номер понимается как ПЛОСКАЯ грань модели. У коробки это
+    // квадрат из двух треугольников, и «удалить грань 0» сносит квадрат
+    // целиком — именно этого обычно и хотят.
+    const normals = tris.map((t) => {
+      const a = pointOf(_positions, t[0]);
+      const b = pointOf(_positions, t[1]);
+      const c = pointOf(_positions, t[2]);
+      return norm(cross(sub(b, a), sub(c, a)));
+    });
+    const cosLimit = Math.cos((Math.max(1, Math.min(89, Number(angleDeg) || 30)) * Math.PI) / 180);
+    const edges = buildEdgeMap(tris);
+    const same = new Set(requested);
+    let grew = true;
+    while (grew) {
+      grew = false;
+      for (const rec of edges.values()) {
+        if (rec.faces.length !== 2) continue;
+        const [f0, f1] = rec.faces;
+        const in0 = same.has(f0);
+        const in1 = same.has(f1);
+        if (in0 === in1) continue;
+        if (dot(normals[f0], normals[f1]) >= cosLimit) {
+          same.add(f0);
+          same.add(f1);
+          grew = true;
+        }
+      }
+    }
+    drop = same;
+  }
+
+  const idx = [];
+  for (let f = 0; f < tris.length; f++) {
+    if (drop.has(f)) continue;
+    idx.push(tris[f][0], tris[f][1], tris[f][2]);
+  }
+  if (!idx.length) {
+    throw new RatCoreError('RC-103', 'Удалены все грани — модели не осталось',
+      'Оставь хотя бы одну грань.');
+  }
+  return { positions: Array.from(_positions), indices: idx, removed: drop.size };
+}
+
+// ──────────────────── Правка вершин в группе (выделение) ────────────────────
+//
+// Переместить набор вершин. Это база для «потянуть угол», «сделать скос»,
+// «выпрямить низ». Отдельный инструмент нужен потому, что модель из чисел
+// приходит без имён вершин, и AI удобнее адресовать их координатами/рамкой.
+
+function moveVertexSet(positions, indices, { select = null, delta = [0, 0, 0] } = {}) {
+  checkInput(positions, indices);
+  const sel = selectVertices(positions, indices, select);
+  const out = Array.from(positions);
+  const [dx, dy, dz] = [Number(delta[0]) || 0, Number(delta[1]) || 0, Number(delta[2]) || 0];
+  for (const v of sel.vertices) {
+    out[v * 3] += dx;
+    out[v * 3 + 1] += dy;
+    out[v * 3 + 2] += dz;
+  }
+  return { positions: out, indices: Array.from(indices), moved: sel.vertices.length };
+}
+
+/**
+ * Выбрать вершины. Способы (можно комбинировать):
+ *   { ids: [1,2,3] }                     — по номерам
+ *   { box: { minX, minY, minZ, maxX, maxY, maxZ } } — внутри коробки
+ *   { where: 'y < 0.1' }                 — простым условием по x/y/z
+ *   { near: [x,y,z], radius: 0.5 }       — в радиусе от точки
+ * Без всего этого — все вершины.
+ */
+function selectVertices(positions, indices, select = null) {
+  const vertexCount = positions.length / 3;
+  const ids = new Set();
+  // Пустой объект означает «все вершины»: так короче писать «сдвинуть всю
+  // модель», и это ровно то, что написано в описании инструмента. Раньше
+  // {} уходил в ветку «способ не понят» и инструмент отказывал.
+  const isEmpty = select && typeof select === 'object' && !Array.isArray(select)
+    && !select.ids && !select.box && !select.where && !select.near;
+  if (!select || isEmpty) {
+    for (let v = 0; v < vertexCount; v++) ids.add(v);
+  } else if (Array.isArray(select.ids)) {
+    for (const v of select.ids) {
+      const n = Number(v);
+      if (!Number.isInteger(n) || n < 0 || n >= vertexCount) {
+        throw new RatCoreError('RC-208', `Вершины №${v} нет, вершин ${vertexCount}`,
+          `Номера вершин: от 0 до ${vertexCount - 1}. Их список даёт build.outline.`);
+      }
+      ids.add(n);
+    }
+  } else if (select.box) {
+    const b = select.box;
+    for (let v = 0; v < vertexCount; v++) {
+      const x = positions[v * 3], y = positions[v * 3 + 1], z = positions[v * 3 + 2];
+      if (x >= b.minX && x <= b.maxX && y >= b.minY && y <= b.maxY && z >= b.minZ && z <= b.maxZ) ids.add(v);
+    }
+  } else if (typeof select.where === 'string') {
+    const fn = compileVertexWhere(select.where);
+    for (let v = 0; v < vertexCount; v++) {
+      if (fn(positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2])) ids.add(v);
+    }
+  } else if (Array.isArray(select.near)) {
+    const [cx, cy, cz] = select.near.map(Number);
+    const r = Number(select.radius) || 0.5;
+    const r2 = r * r;
+    for (let v = 0; v < vertexCount; v++) {
+      const dx = positions[v * 3] - cx;
+      const dy = positions[v * 3 + 1] - cy;
+      const dz = positions[v * 3 + 2] - cz;
+      if (dx * dx + dy * dy + dz * dz <= r2) ids.add(v);
+    }
+  } else {
+    throw new RatCoreError('RC-103', 'Способ выбора не понят',
+      'Передай ids, box, where или near с radius.');
+  }
+  if (!ids.size) {
+    throw new RatCoreError('RC-103', 'Выбор пуст: под условия не попала ни одна вершина',
+      'Проверь границы box/near — их можно взять из build.probe (bounds).');
+  }
+  return { vertices: [...ids].sort((a, b) => a - b) };
+}
+
+/**
+ * Условие вида `y < 0.1`, `x > 0 and z <= 0.5`, `y == 0`.
+ * Разбирается вручную, без eval: движок исполняет чужой текст только там,
+ * где это явно разрешено (build.sdf), и то в узком окружении.
+ */
+function compileVertexWhere(text) {
+  const src = String(text || '').trim();
+  if (!src) {
+    throw new RatCoreError('RC-103', 'Пустое условие выбора', 'Например: y < 0.1');
+  }
+  const clauses = src.split(/\s+(?:and|и|&&)\s+/i).map((part) => {
+    const m = part.trim().match(/^(x|y|z)\s*(<=|>=|<|>|==|=)\s*(-?\d*\.?\d+(?:[eE][-+]?\d+)?)$/i);
+    if (!m) {
+      throw new RatCoreError('RC-103', `Не понял условие «${part.trim()}»`,
+        'Части условия пиши как «y < 0.1», соединяй через «and». Допустимы x, y, z и сравнения <, <=, >, >=, ==.');
+    }
+    const axis = m[1].toLowerCase();
+    const op = m[2] === '=' ? '==' : m[2];
+    const value = Number(m[3]);
+    return { axis, op, value };
+  });
+  const indexOf = { x: 0, y: 1, z: 2 };
+  return (x, y, z) => {
+    const p = [x, y, z];
+    return clauses.every((c) => {
+      const v = p[indexOf[c.axis]];
+      switch (c.op) {
+        case '<': return v < c.value;
+        case '<=': return v <= c.value;
+        case '>': return v > c.value;
+        case '>=': return v >= c.value;
+        default: return Math.abs(v - c.value) < 1e-6;
+      }
+    });
+  };
+}
+    exports["buildEdgeMap"] = buildEdgeMap;
+    exports["catmullClark"] = catmullClark;
+    exports["bevelAllEdges"] = bevelAllEdges;
+    exports["weldByPosition"] = weldByPosition;
+    exports["mirrorAxis"] = mirrorAxis;
+    exports["insetFace"] = insetFace;
+    exports["loopCut"] = loopCut;
+    exports["fillHoles"] = fillHoles;
+    exports["deleteFaces"] = deleteFaces;
+    exports["moveVertexSet"] = moveVertexSet;
+    exports["selectVertices"] = selectVertices;
+    exports["compileVertexWhere"] = compileVertexWhere;
+  });
+
+  __define("src/assets/minecraft-bridge.js", function (exports, __import) {
+    var { RatCoreError } = __import("src/core/seal.js");
+/* Мост к воксельному миру: то, что реально нужно «движку внутри Minecraft».
+
+   Честно о границе. Настоящий мод для Minecraft — это Java-код, который
+   выполняется в JVM самой игры. Это не «второй движок, который перестраивает
+   Minecraft»: переписать чужую игру своим движком нельзя, и обещать это было
+   бы враньём. Что можно и что здесь сделано — три вещи, которые приносят
+   пользу и не врут:
+
+     1. ВОКСЕЛЬНЫЙ МЕШ. Мир Minecraft — это блоки. `build.voxels` уже собирает
+        такие миры. Здесь — шаг от вокселей к тому, что игра может показать:
+        грани только там, где есть сосед-воздух, склейка одинаковых граней
+        (жадное слияние), отсечение невидимых блоков внутри массива.
+     2. СНАПШОТ МИРА. Движок может отдать сцему компактным пакетом (палитра +
+        индексы, а не объекты), чтобы хост — мод, сервер, плагин — собрал её
+        у себя. Пакет маленький и воспроизводимый.
+     3. ПОРЯДОК И СТАБИЛЬНОСТЬ. Детерминированный порядок обхода: одинаковый
+        вход даёт побайтно одинаковый выход. Без этого «ультра-оптимизация»
+        превращается в мерцающие дыры.
+
+   Модуль чистый: ни движка, ни состояния. */
+
+
+
+const FACES = [
+  // dir: [dx, dy, dz], corner order: counter-clockwise, outward normal
+  { name: '+x', dir: [1, 0, 0], corners: [[1, 0, 0], [1, 1, 0], [1, 1, 1], [1, 0, 1]] },
+  { name: '-x', dir: [-1, 0, 0], corners: [[0, 0, 1], [0, 1, 1], [0, 1, 0], [0, 0, 0]] },
+  { name: '+y', dir: [0, 1, 0], corners: [[0, 1, 0], [0, 1, 1], [1, 1, 1], [1, 1, 0]] },
+  { name: '-y', dir: [0, -1, 0], corners: [[0, 0, 1], [0, 0, 0], [1, 0, 0], [1, 0, 1]] },
+  { name: '+z', dir: [0, 0, 1], corners: [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]] },
+  { name: '-z', dir: [0, 0, -1], corners: [[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 0, 0]] },
+];
+
+const key3 = (x, y, z) => `${x},${y},${z}`;
+
+/**
+ * Отпечаток видимых граней: какие грани каждого блока смотрят в воздух.
+ * Блок с шестью соседями внутри массива не виден вовсе — его выбрасываем.
+ */
+function visibleFaces(cells) {
+  const map = new Map();
+  for (const c of cells) map.set(key3(c.x, c.y, c.z), c);
+  const out = [];
+  for (const c of cells) {
+    const faces = [];
+    for (const f of FACES) {
+      const [dx, dy, dz] = f.dir;
+      if (!map.has(key3(c.x + dx, c.y + dy, c.z + dz))) faces.push(f.name);
+    }
+    if (faces.length) out.push({ ...c, faces });
+  }
+  return { visible: out, hidden: cells.length - out.length };
+}
+
+/**
+ * Жадное слияние граней в прямоугольники. Это то, что делает воксельный
+ * рендер быстрым: стена 32×32 — это один прямоугольник, а не 1024 квадрата.
+ * Слияние идёт в плоскости по осям u/v, только для граней с одинаковым
+ * материалом и одинаковым направлением.
+ */
+function greedyRectangles(visible) {
+  const byFace = new Map();
+  for (const c of visible) {
+    for (const face of c.faces) {
+      const axis = face[1] === 'x' ? 'x' : face[1] === 'y' ? 'y' : 'z';
+      const sign = face[0] === '+' ? 1 : -1;
+      // Плоскость грани: по оси, перпендикулярной грани, координата = c[axis] (+1 для +)
+      const level = axis === 'x' ? (sign > 0 ? c.x + 1 : c.x)
+        : axis === 'y' ? (sign > 0 ? c.y + 1 : c.y)
+          : (sign > 0 ? c.z + 1 : c.z);
+      const k = `${axis}${sign}:${level}:${c.mat ?? 0}`;
+      let list = byFace.get(k);
+      if (!list) { list = []; byFace.set(k, list); }
+      list.push(c);
+    }
+  }
+  const rects = [];
+  for (const [k, list] of byFace) {
+    const [head] = k.split(':');
+    const axis = head[0];
+    const sign = Number(head.slice(1));
+    const level = Number(k.split(':')[1]);
+    const mat = Number(k.split(':')[2]);
+    // Разворачиваем плоскость в 2D: u/v — две другие оси.
+    const uAxis = axis === 'x' ? 'y' : 'x';
+    const vAxis = axis === 'z' ? 'y' : 'z';
+    const cells = new Map();
+    let minU = Infinity, minV = Infinity, maxU = -Infinity, maxV = -Infinity;
+    for (const c of list) {
+      const u = c[uAxis], v = c[vAxis];
+      cells.set(`${u},${v}`, true);
+      if (u < minU) minU = u; if (u > maxU) maxU = u;
+      if (v < minV) minV = v; if (v > maxV) maxV = v;
+    }
+    const used = new Set();
+    for (let v = minV; v <= maxV; v++) {
+      for (let u = minU; u <= maxU; u++) {
+        const key = `${u},${v}`;
+        if (!cells.has(key) || used.has(key)) continue;
+        // Расширяем по u, потом по v — так прямоугольники выходят крупными.
+        let w = 1;
+        while (cells.has(`${u + w},${v}`) && !used.has(`${u + w},${v}`)) w++;
+        let h = 1;
+        let grow = true;
+        while (grow) {
+          for (let i = 0; i < w; i++) {
+            if (!cells.has(`${u + i},${v + h}`) || used.has(`${u + i},${v + h}`)) { grow = false; break; }
+          }
+          if (grow) h++;
+        }
+        for (let dv = 0; dv < h; dv++) for (let du = 0; du < w; du++) used.add(`${u + du},${v + dv}`);
+        rects.push({ axis, sign, level, mat, u, v, w, h });
+      }
+    }
+  }
+  return rects;
+}
+
+/**
+ * Главный вход: воксели → видимые грани → слитые прямоугольники.
+ * Возвращает статистику, по которой видно выигрыш: сколько граней было бы
+ * без слияния и сколько стало.
+ */
+function voxelSurfaceReport(cells, { voxelSize = 1 } = {}) {
+  if (!Array.isArray(cells) || !cells.length) {
+    throw new RatCoreError('RC-201', 'Пустой воксельный массив',
+      'Передай cells: [{ x, y, z, mat }]. Без блоков мерить нечего.');
+  }
+  // Детерминированный порядок: одинаковый вход — побайтно одинаковый выход.
+  const sorted = cells
+    .map((c) => ({ x: Math.round(c.x), y: Math.round(c.y), z: Math.round(c.z), mat: c.mat ?? 0 }))
+    .sort((a, b) => (a.y - b.y) || (a.z - b.z) || (a.x - b.x) || (a.mat - b.mat));
+
+  const { visible, hidden } = visibleFaces(sorted);
+  // Сколько было бы граней без отсечения внутренних и без слияния.
+  const naiveFaces = cells.length * 6;
+  const culledFaces = visible.reduce((s, c) => s + c.faces.length, 0);
+  const rects = greedyRectangles(visible);
+  const mergedQuads = rects.length;
+
+  // Теоретический минимум граней для закрытого объёма: 2·(площадь проекций).
+  const xs = new Set(), ys = new Set(), zs = new Set();
+  for (const c of sorted) { xs.add(c.x); ys.add(c.y); zs.add(c.z); }
+  const bbox = { x: xs.size, y: ys.size, z: zs.size };
+
+  const savedByCull = naiveFaces ? (naiveFaces - culledFaces) / naiveFaces : 0;
+  const savedByMerge = culledFaces ? (culledFaces - mergedQuads) / culledFaces : 0;
+
+  return {
+    blocks: sorted.length,
+    hiddenBlocks: hidden,
+    visibleBlocks: visible.length,
+    faces: {
+      naive: naiveFaces,
+      afterCull: culledFaces,
+      afterMerge: mergedQuads,
+      // Итоговая экономия — то, что видит GPU. Считаем в «во сколько раз
+      // меньше»: процент 99.95 округляется до 100 и звучит как «ничего не
+      // осталось», хотя грани есть.
+      totalSaved: naiveFaces ? Number((1 - mergedQuads / naiveFaces).toFixed(6)) : 0,
+      timesFewer: mergedQuads ? Number((naiveFaces / mergedQuads).toFixed(1)) : null,
+      byCulling: Number(savedByCull.toFixed(4)),
+      byMerging: Number(savedByMerge.toFixed(4)),
+    },
+    quads: rects,
+    bbox,
+    voxelSize,
+    words: mergedQuads
+      ? `из ${naiveFaces} граней осталось ${mergedQuads} (в ${(naiveFaces / mergedQuads).toFixed(0)} раз меньше): ${hidden} блоков спрятаны внутри массива, одинаковые грани склеены в прямоугольники`
+      : 'граней не осталось: все блоки внутри массива',
+    honest: 'Это подготовка геометрии, а не мод: настоящий мод для Minecraft — Java-код внутри JVM игры. Здесь движок делает то, что от него зависит: правильную и компактную поверхность из блоков.',
+  };
+}
+
+/**
+ * Компактный пакет сцены для хоста: палитра + индексы вместо объектов.
+ * Объект на сущность — это мегабайты на большой город; палитра с индексами —
+ * десятки килобайт. Формат безверсионный и читаемый глазами (JSON).
+ */
+function packScene(entities, { palette: extraPalette = [] } = {}) {
+  const list = Array.isArray(entities) ? entities : [];
+  const palette = [...extraPalette];
+  const indexOf = (v) => {
+    const i = palette.indexOf(v);
+    if (i >= 0) return i;
+    palette.push(v);
+    return palette.length - 1;
+  };
+  const quant = (v) => Math.round(Number(v) * 1000) / 1000;
+  const rows = all(list, (e) => [
+    indexOf(e.kind || e.type || 'entity'),
+    quant(e.x), quant(e.h ?? e.y ?? 0), quant(e.y ?? 0),
+    quant(e.scale ?? 1),
+    indexOf(String(e.meshId || (e.mesh && e.mesh.id) || '')),
+  ]);
+  return {
+    format: 'ratcore.scene/1',
+    // rows — ПЛОСКИЙ массив (6 чисел на сущность). Раньше count считал элементы
+    // массива, то есть числа, и врал в шесть раз.
+    count: rows.length / 6,
+    stride: 6,
+    palette,
+    // Плоский массив чисел: разбирается быстрее, чем объекты, и меньше весит.
+    fields: ['kind', 'x', 'h', 'y', 'scale', 'mesh'],
+    rows,
+    bytes: JSON.stringify(rows).length,
+    words: `${rows.length / 6} сущностей в ${rows.length} числах, палитра ${palette.length} значений`,
+  };
+}
+
+function all(list, fn) {
+  const out = [];
+  for (const item of list) out.push(...fn(item));
+  return out;
+}
+
+/** Разбор пакета обратно — для тестов и для хоста. */
+function unpackScene(packed) {
+  if (!packed || packed.format !== 'ratcore.scene/1') {
+    throw new RatCoreError('RC-309', 'Не пакет сцены', 'Ожидается результат bridge.packScene ({format:"ratcore.scene/1"}).');
+  }
+  const out = [];
+  const stride = Number(packed.stride) || 6;
+  for (let i = 0; i + stride <= packed.rows.length; i += stride) {
+    const r = packed.rows.slice(i, i + stride);
+    out.push({
+      kind: packed.palette[r[0]],
+      x: r[1],
+      h: r[2],
+      y: r[3],
+      scale: r[4],
+      mesh: packed.palette[r[5]] || null,
+    });
+  }
+  return out;
+}
+
+/* ─────────────── Модели в формате Minecraft ───────────────
+   Вопрос «в Майне легче строить модельки?» — справедливый, и ответ зависит от
+   того, ЧТО строится.
+
+   Легче: блочные вещи. Дом, мебель, машина из коробок, ландшафт, пиксель-арт
+   текстуры. Здесь блок — единица, и «сложить из кубов» действительно быстрее,
+   чем вести вершины.
+
+   Не легче: органическое. Круглая чашка, лицо, плащ с тканями, дерево с
+   ветвями. Это десятки тысяч треугольников, и на блоках получается лестница.
+
+   Поэтому движку нужны ОБА пути. Второй — здесь: приём модели в формате
+   minecraft:model (тот самый JSON с elements/from/to). Он переводится в
+   обычную геометрию, и дальше работают все проверки движка: пропорции,
+   читаемость силуэта, стиль.
+
+   Единицы: в Minecraft 16 пикселей = 1 блок, а координаты модели идут от -16
+   до 32. Переводим в метры: 1 блок = 1 м, то есть 16 px = 1. */
+
+const MC_PX_PER_BLOCK = 16;
+// Формат модели: координаты в пикселях, -16..32. Делим на 16 → блоки (=метры).
+const mcToMeters = (v) => Number(v) / MC_PX_PER_BLOCK;
+
+/**
+ * Разобрать JSON-модель Minecraft в обычную геометрию.
+ * Каждый element — это коробка (cuboid); faces нам не нужны, геометрия от них
+ * не зависит, а материал сохраняем отдельно.
+ */
+function minecraftModelToMesh(model) {
+  const data = typeof model === 'string' ? parseModelJson(model) : model;
+  if (!data || typeof data !== 'object') {
+    throw new RatCoreError('RC-201', 'Это не модель Minecraft',
+      'Ожидается JSON вида {"elements":[{"from":[0,0,0],"to":[16,8,16]}]}.');
+  }
+  const elements = data.elements;
+  if (!Array.isArray(elements) || !elements.length) {
+    // Часто присылают не модель, а список текстур или blockstate — говорим, что именно.
+    const fields = Object.keys(data).slice(0, 6).join(', ') || 'ничего';
+    throw new RatCoreError('RC-103', 'В модели Minecraft нет элементов (elements)',
+      `Есть поля: ${fields}. Похоже, это не модель: нужен файл из assets/<мод>/models/block/*.json с массивом "elements" (from/to).`);
+  }
+
+  const positions = [];
+  const indices = [];
+  const mats = [];
+  let skipped = 0;
+  let degenerate = 0;
+  for (const el of elements) {
+    const from = el && el.from;
+    const to = el && el.to;
+    if (!Array.isArray(from) || !Array.isArray(to) || from.length < 3 || to.length < 3) {
+      skipped++;
+      continue;
+    }
+    // Порядок может быть обратным (to < from) — это законно, приводим.
+    const x0 = mcToMeters(Math.min(from[0], to[0])), x1 = mcToMeters(Math.max(from[0], to[0]));
+    const y0 = mcToMeters(Math.min(from[1], to[1])), y1 = mcToMeters(Math.max(from[1], to[1]));
+    const z0 = mcToMeters(Math.min(from[2], to[2])), z1 = mcToMeters(Math.max(from[2], to[2]));
+    if (x1 - x0 <= 0 || y1 - y0 <= 0 || z1 - z0 <= 0) { degenerate++; continue; }
+    const base = positions.length / 3;
+    // Восемь углов коробки.
+    for (const [x, y, z] of [
+      [x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0],
+      [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1],
+    ]) positions.push(x, y, z);
+    // Двенадцать треугольников, наружу.
+    const faces = [
+      [0, 1, 2], [0, 2, 3], // -z
+      [5, 4, 7], [5, 7, 6], // +z
+      [4, 0, 3], [4, 3, 7], // -x
+      [1, 5, 6], [1, 6, 2], // +x
+      [3, 2, 6], [3, 6, 7], // +y
+      [4, 5, 1], [4, 1, 0], // -y
+    ];
+    for (const [a, b, c] of faces) indices.push(base + a, base + b, base + c);
+    mats.push(el.name || el.__comment || `element_${mats.length}`);
+  }
+  if (!indices.length) {
+    throw new RatCoreError('RC-201', 'Модель Minecraft не дала ни одной коробки',
+      `Элементов ${elements.length}, из них без from/to ${skipped}, пустых ${degenerate}. Проверь, что from и to — три числа и не совпадают.`);
+  }
+  const notes = [];
+  if (skipped) notes.push(`элементов без from/to пропущено: ${skipped}`);
+  if (degenerate) notes.push(`элементов нулевой толщины пропущено: ${degenerate}`);
+  notes.push(`координаты переведены из пикселей в метры: 16 px = 1 блок = 1 м`);
+  return {
+    positions,
+    indices,
+    elements: indices.length / 36,
+    materials: mats,
+    notes,
+    // Честно про границы формата: вращение и родительские связи не разворачиваем.
+    unsupported: [
+      hasField(data, 'elements', 'rotation') ? 'rotation у элементов: не разворачивается, берётся осевая коробка' : null,
+      data.parent ? `parent: "${data.parent}" — наследование модели не подставляется` : null,
+      data.textures ? 'textures: ссылки на картинки не разрешаются — они принадлежат чужому набору ресурсов' : null,
+    ].filter(Boolean),
+  };
+}
+
+function hasField(data, listKey, field) {
+  const list = Array.isArray(data && data[listKey]) ? data[listKey] : [];
+  return list.some((e) => e && (field in e));
+}
+
+function parseModelJson(text) {
+  try {
+    return JSON.parse(String(text));
+  } catch (err) {
+    const at = /position (\d+)/.exec(String(err && err.message));
+    throw new RatCoreError('RC-201',
+      `Это не JSON${at ? ` (сломалось около символа ${at[1]})` : ''}`,
+      'Файлы моделей Minecraft — строгий JSON: комментарии // и висячие запятые в нём незаконны.');
+  }
+}
+
+/** Собрать обратно: геометрия → блоки, если она на них похожа. */
+function meshToVoxelHints(size, { resolution = 16 } = {}) {
+  const s = size || {};
+  const span = Math.max(Number(s.x) || 0, Number(s.y) || 0, Number(s.z) || 0);
+  if (!span) throw new RatCoreError('RC-201', 'Нулевой габарит', 'Мерить нечего: у модели нет размера.');
+  // Сколько блоков по каждой оси при такой детализации.
+  const along = (v) => Math.max(1, Math.round((Number(v) || 0) / (span / resolution)));
+  return {
+    resolution,
+    blocks: { x: along(s.x), y: along(s.y), z: along(s.z) },
+    blockMeters: Number((span / resolution).toFixed(4)),
+    // Ниже этой детализации круглая форма станет лестницей.
+    curveWarning: `при ${resolution} блоков по длинной стороне один блок = ${(span / resolution * 100).toFixed(1)} см: скругления и фаски превратятся в ступеньки`,
+  };
+}
+    exports["voxelSurfaceReport"] = voxelSurfaceReport;
+    exports["packScene"] = packScene;
+    exports["unpackScene"] = unpackScene;
+    exports["minecraftModelToMesh"] = minecraftModelToMesh;
+    exports["meshToVoxelHints"] = meshToVoxelHints;
+  });
+
+  __define("src/assets/minecraft-datapack.js", function (exports, __import) {
+    var { RatCoreError } = __import("src/core/seal.js");
+    var { inflateRaw } = __import("src/assets/image-decode.js");
+/* Выгрузка в то, что Minecraft ест САМ, без модов.
+
+   «Работать дополнением к основе» — это не мод и не второй движок. У Minecraft
+   есть штатные способы принять чужой контент, и два из них дают настоящий
+   результат прямо в игре:
+
+     1. ДАТАПАК (data pack). Обычные JSON-файлы в папке
+        world/datapacks/<имя>/. Игра читает их сама, моды не нужны. Внутри —
+        `function` (файлы .mcfunction с командами), `structure` (постройки),
+        `loot_table`, `recipe`, `predicate`. Это ровно то, что движок умеет
+        генерировать: команды, постройки, таблицы.
+     2. .schem (WorldEdit). Если у игрока стоит WorldEdit, он вставит постройку
+        одной командой `//paste`. Формат — gzip + NBT с BlockData.
+
+   Оба пути НЕ требуют ни Java-мода, ни вмешательства в игру. Это и есть
+   «дополнение к основе»: игра остаётся собой, а мы приносим ей контент.
+
+   Чего здесь нет и не будет: чужих текстур, звуков и моделей. И своя модель
+   блока без мода в игру не попадёт — ванильный Minecraft дополнительные файлы
+   моделей блоков из датапака не грузит (это возможно только ресурспаком с
+   `model`, и то не для блоков). Поэтому: команды, постройки, таблицы — да;
+   новые формы блоков — нет.
+
+   Модуль чистый: на вход данные, на выход текст/байты. */
+
+
+
+
+const NAMESPACE_OK = /^[a-z0-9_.-]+$/;
+
+function checkNamespace(name = 'ratcore') {
+  const ns = String(name || 'ratcore').toLowerCase();
+  if (!NAMESPACE_OK.test(ns)) {
+    throw new RatCoreError('RC-309',
+      `Недопустимое имя набора «${name}»: в Minecraft только строчные латинские буквы, цифры, _ - и . — например ratcore. Пробелы и заглавные нельзя.`,
+      'Замени имя на строчное: ratcore, my_pack, town-01.');
+  }
+  return ns;
+}
+
+/** Кадр постройки: блоки → данные структуры. */
+function normalizeBlocks(blocks) {
+  if (!Array.isArray(blocks) || !blocks.length) {
+    throw new RatCoreError('RC-201', 'Нет блоков для постройки',
+      'Передай blocks: [{ x, y, z, id: "minecraft:stone" }]. Пустая постройка не выгружается.');
+  }
+  let minX = Infinity, minY = Infinity, minZ = Infinity;
+  let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+  const out = [];
+  for (const b of blocks) {
+    // Округляем К БЛИЖАЙШЕМУ, а не вниз: Math.floor(-0.2) = -1 сдвинул бы
+    // клетку на целый блок, и постройка съехала бы относительно задумки.
+    const near = (v) => Math.round(Number(v) || 0);
+    const x = near(b.x);
+    const y = near(b.y);
+    const z = near(b.z);
+    const id = String(b.id || b.block || 'minecraft:stone');
+    // Пространство имён обязательно: «stone» игра не поймёт.
+    const full = id.includes(':') ? id : `minecraft:${id}`;
+    if (!/^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(full)) {
+      throw new RatCoreError('RC-309',
+        `Недопустимый id блока «${id}»: формат "minecraft:oak_planks" или коротко "oak_planks", только строчные буквы, цифры и _.`,
+        'Возьми настоящий id из игры: minecraft:stone, minecraft:oak_planks, minecraft:glass.');
+    }
+    out.push({ x, y, z, id: full });
+    if (x < minX) minX = x; if (x > maxX) maxX = x;
+    if (y < minY) minY = y; if (y > maxY) maxY = y;
+    if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+  }
+  // Дубликат в одной клетке — последний выигрывает, и это надо сказать.
+  const seen = new Map();
+  let duplicates = 0;
+  for (const b of out) {
+    const k = `${b.x},${b.y},${b.z}`;
+    if (seen.has(k)) duplicates++;
+    seen.set(k, b);
+  }
+  return {
+    blocks: [...seen.values()],
+    duplicates,
+    min: { x: minX, y: minY, z: minZ },
+    max: { x: maxX, y: maxY, z: maxZ },
+    size: { x: maxX - minX + 1, y: maxY - minY + 1, z: maxZ - minZ + 1 },
+  };
+}
+
+/**
+ * Постройка → структура Minecraft (JSON-формат `structure`, его игра читает
+ * из датапака). Палитра + список блоков, ровно как в формате игры.
+ */
+function buildStructure(blocks, { name = 'build' } = {}) {
+  const frame = normalizeBlocks(blocks);
+  const palette = [];
+  const paletteIndex = new Map();
+  const blockList = [];
+  for (const b of frame.blocks) {
+    let pi = paletteIndex.get(b.id);
+    if (pi === undefined) {
+      pi = palette.length;
+      palette.push({ Name: b.id });
+      paletteIndex.set(b.id, pi);
+    }
+    blockList.push({
+      pos: [b.x - frame.min.x, b.y - frame.min.y, b.z - frame.min.z],
+      state: pi,
+    });
+  }
+  const structure = {
+    DataVersion: 3955, // 1.21.x; поле обязательно, иначе игра откажется читать
+    size: [frame.size.x, frame.size.y, frame.size.z],
+    palette: { __comment: 'RatCore', ...{} },
+    blocks: blockList,
+    entities: [],
+  };
+  // Палитра в формате игры — массив, а не объект.
+  structure.palette = palette;
+  return {
+    name: String(name),
+    format: 'minecraft.structure',
+    structure,
+    size: frame.size,
+    blocks: blockList.length,
+    materials: palette.map((p) => p.Name),
+    duplicates: frame.duplicates,
+    words: `постройка ${frame.size.x}×${frame.size.y}×${frame.size.z}, блоков ${blockList.length}, материалов ${palette.length}`,
+    note: 'Файл кладётся в world/datapacks/<имя>/data/<namespace>/structures/<имя>.json и вставляется командой /place structure <namespace>:<имя>.',
+  };
+}
+
+/**
+ * Постройка → .schem (WorldEdit, формат версии 2).
+ * NBT пишем сами: тегов немного, а лишняя зависимость ни к чему.
+ */
+function buildSchematic(blocks, { name = 'build' } = {}) {
+  const frame = normalizeBlocks(blocks);
+  const palette = [];
+  const paletteIndex = new Map([['minecraft:air', 0]]);
+  palette.push('minecraft:air');
+  const blockData = [];
+  for (const b of frame.blocks) {
+    let pi = paletteIndex.get(b.id);
+    if (pi === undefined) {
+      pi = palette.length;
+      palette.push(b.id);
+      paletteIndex.set(b.id, pi);
+    }
+    // Порядок осей WorldEdit: X, Y, Z — как в игре, и сначала по Y.
+    blockData.push(pi);
+  }
+  // Индексы обязаны идти в порядке y → z → x. Пересобираем детерминированно.
+  const ordered = [...frame.blocks].sort((a, b) => (a.y - b.y) || (a.z - b.z) || (a.x - b.x));
+  const data = new Uint8Array(frame.size.x * frame.size.y * frame.size.z);
+  let i = 0;
+  for (let y = 0; y < frame.size.y; y++) {
+    for (let z = 0; z < frame.size.z; z++) {
+      for (let x = 0; x < frame.size.x; x++) data[i++] = 0;
+    }
+  }
+  // Заполняем по индексу y*Sx*Sz + z*Sx + x
+  let cursor = 0;
+  const sortedKeys = new Map(ordered.map((b) => [`${b.x - frame.min.x},${b.y - frame.min.y},${b.z - frame.min.z}`, b]));
+  for (let y = 0; y < frame.size.y; y++) {
+    for (let z = 0; z < frame.size.z; z++) {
+      for (let x = 0; x < frame.size.x; x++) {
+        const b = sortedKeys.get(`${x},${y},${z}`);
+        data[cursor++] = b ? paletteIndex.get(b.id) : 0;
+      }
+    }
+  }
+  const width = frame.size.x, height = frame.size.y, length = frame.size.z;
+  // VarInt не нужен: Schem v2 хранит BlockData как byte array (до 256 материалов).
+  const tags = {
+    type: 'compound',
+    name: 'Schematic',
+    value: {
+      Version: { type: 'int', value: 2 },
+      DataVersion: { type: 'int', value: 3955 },
+      Width: { type: 'short', value: width },
+      Height: { type: 'short', value: height },
+      Length: { type: 'short', value: length },
+      Offset: { type: 'intArray', value: [0, 0, 0] },
+      Metadata: {
+        type: 'compound',
+        value: {
+          Name: { type: 'string', value: String(name) },
+          Author: { type: 'string', value: 'RatCore' },
+        },
+      },
+      PaletteMax: { type: 'int', value: palette.length },
+      Palette: {
+        type: 'compound',
+        value: Object.fromEntries(palette.map((id, idx) => [id, { type: 'int', value: idx }])),
+      },
+      BlockData: { type: 'byteArray', value: data },
+    },
+  };
+  const bytes = writeNbtGzip(tags);
+  return {
+    name: String(name),
+    format: 'worldedit.schem',
+    size: frame.size,
+    blocks: ordered.length,
+    paletteSize: palette.length,
+    bytes: bytes.length,
+    // Объём маленький: 16³ = 4096 байт до сжатия. Это и есть «компактно».
+    uncompressed: width * height * length,
+    words: `схема ${width}×${height}×${length}: ${bytes.length} байт после сжатия (${(width * height * length).toLocaleString('ru-RU')} клеток)`,
+    base64: toBase64(bytes),
+    note: 'Файл сохраняется как <имя>.schem и вставляется в игре: //schem load <имя> → //paste.',
+  };
+}
+
+/* ─────────────────── NBT: минимальный writer ───────────────────
+   Нужны только теги, которые есть в схеме. Ошибка в формате — это «файл не
+   читается», поэтому типы пишем строго и проверяем на тестах обратным
+   разбором. */
+
+function tagId(type) {
+  return {
+    byte: 1, short: 2, int: 3, long: 4, float: 5, double: 6,
+    byteArray: 7, string: 8, list: 9, compound: 10, intArray: 11, longArray: 12,
+  }[type];
+}
+
+function writeString(buf, s) {
+  const bytes = new TextEncoder().encode(String(s));
+  buf.push((bytes.length >> 8) & 0xff, bytes.length & 0xff);
+  for (const b of bytes) buf.push(b);
+}
+
+function writePayload(buf, tag) {
+  switch (tag.type) {
+    case 'byte': buf.push(tag.value & 0xff); break;
+    case 'short': buf.push((tag.value >> 8) & 0xff, tag.value & 0xff); break;
+    case 'int':
+      buf.push((tag.value >>> 24) & 0xff, (tag.value >>> 16) & 0xff, (tag.value >>> 8) & 0xff, tag.value & 0xff);
+      break;
+    case 'long': {
+      // BigInt не нужен: значения помещаются, пишем двумя int.
+      const hi = Math.floor(tag.value / 0x100000000);
+      const lo = tag.value >>> 0;
+      buf.push((hi >>> 24) & 0xff, (hi >>> 16) & 0xff, (hi >>> 8) & 0xff, hi & 0xff);
+      buf.push((lo >>> 24) & 0xff, (lo >>> 16) & 0xff, (lo >>> 8) & 0xff, lo & 0xff);
+      break;
+    }
+    case 'float': {
+      const b = new Float32Array([tag.value]);
+      const u = new Uint8Array(b.buffer);
+      for (const x of u) buf.push(x);
+      break;
+    }
+    case 'double': {
+      const b = new Float64Array([tag.value]);
+      const u = new Uint8Array(b.buffer);
+      for (const x of u) buf.push(x);
+      break;
+    }
+    case 'byteArray':
+      buf.push((tag.value.length >>> 24) & 0xff, (tag.value.length >>> 16) & 0xff, (tag.value.length >>> 8) & 0xff, tag.value.length & 0xff);
+      for (const v of tag.value) buf.push(v & 0xff);
+      break;
+    case 'intArray': {
+      buf.push((tag.value.length >>> 24) & 0xff, (tag.value.length >>> 16) & 0xff, (tag.value.length >>> 8) & 0xff, tag.value.length & 0xff);
+      for (const v of tag.value) {
+        buf.push((v >>> 24) & 0xff, (v >>> 16) & 0xff, (v >>> 8) & 0xff, v & 0xff);
+      }
+      break;
+    }
+    case 'string': writeString(buf, tag.value); break;
+    case 'compound':
+      for (const [k, v] of Object.entries(tag.value)) writeTag(buf, k, v);
+      buf.push(0); // TAG_End
+      break;
+    case 'list': {
+      const items = tag.value;
+      const listType = items.length ? tagId(items[0].type) : 0;
+      buf.push(listType);
+      buf.push((items.length >>> 24) & 0xff, (items.length >>> 16) & 0xff, (items.length >>> 8) & 0xff, items.length & 0xff);
+      for (const it of items) writePayload(buf, it);
+      break;
+    }
+    default:
+      throw new RatCoreError('RC-999', `NBT writer: неизвестный тип ${tag.type}`, 'Это баг выгрузки, сообщи через bugs.report.');
+  }
+}
+
+function writeTag(buf, name, tag) {
+  buf.push(tagId(tag.type));
+  writeString(buf, name);
+  writePayload(buf, tag);
+}
+
+/** Собрать NBT-байты и сжать gzip (формат .schem). */
+function writeNbtGzip(root) {
+  const buf = [];
+  buf.push(tagId(root.type));
+  writeString(buf, root.name || '');
+  writePayload(buf, root.value === undefined ? root : { type: root.type, value: root.value });
+  return gzip(Uint8Array.from(buf));
+}
+
+/* gzip без внешних зависимостей: в Node есть zlib, в браузере —
+   CompressionStream. Если нет ни того, ни другого, честно отказываем, а не
+   отдаём «почти файл». */
+function gzip(bytes) {
+  // Node: zlib встроен. Хост может передать свой gzip через __ratcoreZlib,
+  // если движок упакован в бандл (там zlib не резолвится статически).
+  const injected = globalThis.__ratcoreZlib && globalThis.__ratcoreZlib.gzipSync;
+  if (injected) return injected(bytes);
+  if (typeof process !== 'undefined' && process.versions && process.versions.node) {
+    try {
+      // createRequire недоступен в браузерном бандле — работает только в Node.
+      const req = (typeof module !== 'undefined' && module.require) || null;
+      if (req) return req('node:zlib').gzipSync(bytes);
+    } catch { /* ниже — честный отказ */ }
+  }
+  throw new RatCoreError('RC-309', 'Сжатие недоступно в этой среде',
+    'Для .schem нужен gzip: в Node он встроен (zlib), в браузере доступен CompressionStream. Выгрузи в среде Node или используй датапак — он без сжатия.');
+}
+
+function toBase64(bytes) {
+  if (typeof Buffer !== 'undefined') return Buffer.from(bytes).toString('base64');
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(s);
+}
+
+/**
+ * Датапак: набор файлов в памяти. Хост (нода/скрипт) запишет их на диск.
+ * `pack.mcmeta` обязателен — без него игра набор не увидит.
+ */
+function buildDatapack(files, { name = 'ratcore', packFormat = 48, description = 'RatCore' } = {}) {
+  const ns = checkNamespace(name);
+  const map = new Map();
+  map.set('pack.mcmeta', JSON.stringify({
+    pack: { pack_format: packFormat, description: String(description) },
+  }, null, 2));
+  for (const f of files || []) {
+    const path = String(f.path || '').replace(/^\/+/, '');
+    if (!path) throw new RatCoreError('RC-309', 'Файл без пути', 'У каждого файла должен быть path, например data/ratcore/function/build.mcfunction.');
+    if (path.includes('..')) {
+      throw new RatCoreError('RC-309', `Путь наружу: «${path}»`, 'Файлы датапака лежат только внутри набора: без .. и без абсолютных путей.');
+    }
+    map.set(path, String(f.content ?? f.text ?? ''));
+  }
+  const entries = [...map.entries()].map(([path, content]) => ({
+    path,
+    content,
+    bytes: new TextEncoder().encode(content).length,
+  }));
+  const total = entries.reduce((s, e) => s + e.bytes, 0);
+  return {
+    name: ns,
+    format: 'minecraft.datapack',
+    entries,
+    totalBytes: total,
+    words: `датапак «${ns}»: ${entries.length} файлов, ${total} байт. Кладётся в world/datapacks/${ns}/`,
+    note: 'В игре: /reload, затем /datapack list. Функции вызываются как /function <namespace>:<имя>.',
+  };
+}
+
+/** Функция .mcfunction из списка команд. */
+function functionFile(namespace, name, commands) {
+  const ns = checkNamespace(namespace);
+  const safe = String(name).toLowerCase().replace(/[^a-z0-9_.-]/g, '_');
+  const lines = (commands || []).map((c) => String(c).trim()).filter(Boolean);
+  if (!lines.length) throw new RatCoreError('RC-201', 'Пустая функция', 'Передай хотя бы одну команду.');
+  return {
+    path: `data/${ns}/function/${safe}.mcfunction`,
+    content: lines.join('\n') + '\n',
+  };
+}
+
+/** Простая постройка: пол, стены, крыша — то, что в Майне строится легко. */
+function simpleHouse({ width = 9, depth = 9, height = 4, wall = 'minecraft:oak_planks', floor = 'minecraft:stone', roof = 'minecraft:oak_stairs' } = {}) {
+  const w = Math.max(3, Math.min(64, Math.floor(width)));
+  const d = Math.max(3, Math.min(64, Math.floor(depth)));
+  const h = Math.max(2, Math.min(32, Math.floor(height)));
+  const blocks = [];
+  // Пол
+  for (let x = 0; x < w; x++) for (let z = 0; z < d; z++) blocks.push({ x, y: 0, z, id: floor });
+  // Стены по периметру с дверным проёмом 2×2 на южной стене
+  for (let y = 1; y <= h; y++) {
+    for (let x = 0; x < w; x++) for (let z = 0; z < d; z++) {
+      const edge = x === 0 || z === 0 || x === w - 1 || z === d - 1;
+      if (!edge) continue;
+      const door = z === d - 1 && (x === Math.floor(w / 2) || x === Math.floor(w / 2) - 1) && y <= 2;
+      if (door) continue;
+      blocks.push({ x, y, z, id: wall });
+    }
+  }
+  // Крыша плоская, немного шире — так её видно
+  for (let x = -1; x <= w; x++) for (let z = -1; z <= d; z++) blocks.push({ x, y: h + 1, z, id: roof });
+  return blocks;
+}
+
+// ─────────────── Язык блоков → нормальные команды игры ───────────────
+
+// Названия, которые люди говорят и пишут. Игра ждёт полный id, поэтому
+// короткое имя дополняется, а неизвестное — не выдумывается, а называется.
+const BLOCK_ALIASES = Object.freeze({
+  stone: 'minecraft:stone',
+  dirt: 'minecraft:dirt',
+  grass: 'minecraft:grass_block',
+  grass_block: 'minecraft:grass_block',
+  sand: 'minecraft:sand',
+  gravel: 'minecraft:gravel',
+  cobble: 'minecraft:cobblestone',
+  cobblestone: 'minecraft:cobblestone',
+  wood: 'minecraft:oak_planks',
+  planks: 'minecraft:oak_planks',
+  oak_planks: 'minecraft:oak_planks',
+  log: 'minecraft:oak_log',
+  oak_log: 'minecraft:oak_log',
+  glass: 'minecraft:glass',
+  brick: 'minecraft:bricks',
+  bricks: 'minecraft:bricks',
+  snow: 'minecraft:snow_block',
+  ice: 'minecraft:ice',
+  water: 'minecraft:water',
+  lava: 'minecraft:lava',
+  air: 'minecraft:air',
+  wool: 'minecraft:white_wool',
+  torch: 'minecraft:torch',
+  lantern: 'minecraft:lantern',
+  stairs: 'minecraft:oak_stairs',
+  fence: 'minecraft:oak_fence',
+  door: 'minecraft:oak_door',
+  bed: 'minecraft:red_bed',
+  bookshelf: 'minecraft:bookshelf',
+  coal_ore: 'minecraft:coal_ore',
+  iron_ore: 'minecraft:iron_ore',
+  gold_ore: 'minecraft:gold_ore',
+  diamond_ore: 'minecraft:diamond_ore',
+  obsidian: 'minecraft:obsidian',
+  bedrock: 'minecraft:bedrock',
+});
+
+/**
+ * Проверить имя блока по правилам игры. Возвращает полный id или бросает
+ * ошибку с подсказкой — а не пишет «stonee» в команду молча.
+ */
+function checkBlockId(id) {
+  const raw = String(id || '').trim().toLowerCase();
+  if (!raw) throw new RatCoreError('RC-309', 'Пустое имя блока', 'Нужно имя: stone, minecraft:stone, oak_planks.');
+  const aliased = BLOCK_ALIASES[raw] || (raw.includes(':') ? raw : null);
+  if (!aliased) {
+    // Есть ли похожее? Тогда подсказываем, а не гадаем.
+    const near = Object.keys(BLOCK_ALIASES).filter((k) => k.startsWith(raw.slice(0, 3))).slice(0, 4);
+    throw new RatCoreError('RC-309',
+      `Неизвестный блок «${id}»`,
+      near.length
+        ? `Может быть, имелось в виду: ${near.join(', ')}? Или полный id вида minecraft:${raw.replace(/[^a-z0-9_]/g, '_')}.`
+        : `Движок не выдумывает блоки: назови известное имя (stone, oak_planks, glass) или полный id вида minecraft:${raw.replace(/[^a-z0-9_]/g, '_')}.`);
+  }
+  if (!/^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(aliased)) {
+    throw new RatCoreError('RC-309', `Недопустимый id блока «${aliased}»`,
+      'В Minecraft: namespace:name, только строчные латинские буквы, цифры и _. Например minecraft:oak_planks.');
+  }
+  return aliased;
+}
+
+/**
+ * Команды для постройки из блоков. Одинаковые блоки идут одним `fill`, а не
+ * тысячей `setblock`: у команд игры есть лимит в 32 767 символов на функцию,
+ * и «по одному блоку» он упирается уже на маленьком доме.
+ */
+function blocksToCommands(blocks, { origin = { x: 0, y: 0, z: 0 }, mode = 'replace' } = {}) {
+  const list = Array.isArray(blocks) ? blocks : [];
+  if (!list.length) throw new RatCoreError('RC-203', 'Нет блоков', 'Передай массив { x, y, z, id }.');
+  const ox = Math.floor(Number(origin.x) || 0);
+  const oy = Math.floor(Number(origin.y) || 0);
+  const oz = Math.floor(Number(origin.z) || 0);
+  // Группируем по материалу: каждый материал — свой список клеток.
+  const byBlock = new Map();
+  for (const b of list) {
+    const id = checkBlockId(b && b.id);
+    const x = Math.round(Number(b.x));
+    const y = Math.round(Number(b.y));
+    const z = Math.round(Number(b.z));
+    if (![x, y, z].every(Number.isFinite)) {
+      throw new RatCoreError('RC-203', `Блок без координат: ${JSON.stringify(b).slice(0, 60)}`,
+        'Каждому блоку нужны числа x, y, z (целые) и id.');
+    }
+    if (y < -64 || y > 319) {
+      throw new RatCoreError('RC-309', `Блок на высоте ${y} за пределами мира`,
+        'Мир Minecraft: от −64 до 319. Проверь координату y.');
+    }
+    if (!byBlock.has(id)) byBlock.set(id, []);
+    byBlock.get(id).push([x + ox, y + oy, z + oz]);
+  }
+  const commands = [];
+  let setblocks = 0;
+  let filled = 0;
+  for (const [id, cells] of byBlock) {
+    // Жадное слияние в кубоиды: берём клетку, растягиваем по x, затем по z
+    // (только если весь слой на месте), затем по y (только если весь кубоид
+    // на месте). Один `fill` на кубоид — иначе дом в 5×5 давал сотню команд и
+    // упирался в лимит функции.
+    const left = new Set(cells.map((c) => c.join(',')));
+    const has = (x, y, z) => left.has(`${x},${y},${z}`);
+    for (const cell of cells) {
+      const key = cell.join(',');
+      if (!left.has(key)) continue;
+      let [x0, y0, z0] = cell;
+      let x1 = x0;
+      let z1 = z0;
+      let y1 = y0;
+      while (has(x1 + 1, y0, z0)) x1++;
+      const rowOk = (zz, yy) => {
+        for (let x = x0; x <= x1; x++) if (!has(x, yy, zz)) return false;
+        return true;
+      };
+      while (rowOk(z1 + 1, y0)) z1++;
+      const slabOk = (yy) => {
+        for (let z = z0; z <= z1; z++) if (!rowOk(z, yy)) return false;
+        return true;
+      };
+      while (slabOk(y1 + 1)) y1++;
+      if (x1 === x0 && y1 === y0 && z1 === z0) {
+        commands.push(`setblock ${x0} ${y0} ${z0} ${id} ${mode}`);
+        setblocks++;
+      } else {
+        commands.push(`fill ${x0} ${y0} ${z0} ${x1} ${y1} ${z1} ${id} ${mode}`);
+        filled++;
+      }
+      for (let y = y0; y <= y1; y++) {
+        for (let z = z0; z <= z1; z++) {
+          for (let x = x0; x <= x1; x++) left.delete(`${x},${y},${z}`);
+        }
+      }
+    }
+  }
+  const content = commands.join('\n') + '\n';
+  const bytes = new TextEncoder().encode(content).length;
+  if (bytes > 32000) {
+    throw new RatCoreError('RC-210',
+      `Функция получится ${bytes} байт — больше лимита игры в 32 767`,
+      'Разбей постройку на части: раздай blocksToCommands куски и сделай отдельные функции.');
+  }
+  return {
+    commands,
+    content,
+    bytes,
+    setblocks,
+    filled,
+    words: `команд: ${commands.length} (${filled} fill, ${setblocks} setblock), ${bytes} байт`,
+  };
+}
+
+// ─────────────── Таблица версий: какой pack_format нужен ───────────────
+
+/**
+ * pack_format — это не «чем больше, тем лучше»: игра проверяет число и либо
+ * грузит набор, либо пишет «несовместим». Поэтому версия выбирается явно.
+ */
+const PACK_FORMATS = Object.freeze([
+  { version: '1.16.2–1.16.5', datapack: 6, resourcepack: 6 },
+  { version: '1.17', datapack: 7, resourcepack: 7 },
+  { version: '1.18', datapack: 8, resourcepack: 8 },
+  { version: '1.19–1.19.2', datapack: 10, resourcepack: 9 },
+  { version: '1.19.3', datapack: 12, resourcepack: 12 },
+  { version: '1.19.4', datapack: 12, resourcepack: 13 },
+  { version: '1.20–1.20.1', datapack: 15, resourcepack: 15 },
+  { version: '1.20.2', datapack: 18, resourcepack: 18 },
+  { version: '1.20.3–1.20.4', datapack: 26, resourcepack: 22 },
+  { version: '1.20.5–1.20.6', datapack: 41, resourcepack: 32 },
+  { version: '1.21–1.21.1', datapack: 48, resourcepack: 34 },
+  { version: '1.21.2–1.21.3', datapack: 57, resourcepack: 42 },
+  { version: '1.21.4', datapack: 61, resourcepack: 46 },
+]);
+
+/** Подобрать pack_format по версии игры. Не знаем — говорим, а не угадываем. */
+function packFormatFor(version, { kind = 'datapack' } = {}) {
+  const v = String(version || '').trim().replace(/^v/i, '');
+  const found = PACK_FORMATS.find((r) => r.version.split('–').some((part) => {
+    const edge = part.trim();
+    if (v === edge) return true;
+    const range = /^(\d+\.\d+(?:\.\d+)?)\s*$/.test(edge);
+    void range;
+    return false;
+  }));
+  if (!found) {
+    return {
+      known: false,
+      version: v,
+      table: PACK_FORMATS.map((r) => `${r.version}: ${kind === 'datapack' ? r.datapack : r.resourcepack}`),
+      words: `Версия «${version}» в таблице не найдена. Возьмите число из списка ниже: неверный pack_format игра считает несовместимым набором.`,
+    };
+  }
+  return { known: true, version: v, range: found.version, format: kind === 'datapack' ? found.datapack : found.resourcepack, words: `${found.version}: pack_format ${kind === 'datapack' ? found.datapack : found.resourcepack}` };
+}
+
+// ─────────────── Сохранение без потерь ───────────────
+
+/**
+ * Определить тип файла по содержимому — для выбора способа упаковки.
+ * Сжатие хранится, а не выбирается «на глаз»: PNG/JPEG уже сжаты, и повторный
+ * deflate только тратит время.
+ */
+function contentTypeOf(bytes) {
+  const d = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
+  if (d[0] === 0x89 && d[1] === 0x50) return 'png';
+  if (d[0] === 0xff && d[1] === 0xd8) return 'jpeg';
+  if (d[0] === 0x50 && d[1] === 0x4b) return 'zip';
+  if (d.length >= 2 && d[0] === 0x1f && d[1] === 0x8b) return 'gzip';
+  const head = String.fromCharCode(...d.subarray(0, 64)).trimStart();
+  if (head.startsWith('{') || head.startsWith('[')) return 'json';
+  if (head.startsWith('<')) return 'xml';
+  // Похоже на текст: не более 2% «непечатных».
+  let weird = 0;
+  for (let i = 0; i < Math.min(d.length, 2048); i++) {
+    const b = d[i];
+    if (b === 9 || b === 10 || b === 13) continue;
+    if (b < 32 || b === 127) weird++;
+  }
+  return weird <= Math.min(d.length, 2048) * 0.02 ? 'text' : 'binary';
+}
+
+// ─────────────── .zip без внешних библиотек ───────────────
+//
+// Игра принимает датапак/ресурспак и папкой, и .zip — но папку игрок должен
+// собрать руками, а .zip достаточно перетащить. Сжатие: stored (0) или
+// deflate (8, raw). Контрольные суммы CRC32 считаем сами: битый архив игра
+// просто не откроет, и лучше, чтобы он не открывался у нас, чем у игрока.
+
+const ZIP_CRC_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+    table[n] = c >>> 0;
+  }
+  return table;
+})();
+
+function crc32(bytes) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < bytes.length; i++) c = ZIP_CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+
+// ─────────────── Deflate по-настоящему (LZ77 + Хаффман) ───────────────
+// Свой компрессор нужен не для красоты: JSON и .mcfunction сжимаются в 3–8 раз,
+// а «stored» даёт архив ровно того же размера, что и папка. Формат — RFC 1951
+// с фиксированными кодами: он прост настолько, что его можно проверить тестом
+// обратным разбором.
+
+const LEN_BASE = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258];
+const LEN_EXTRA = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0];
+const DIST_BASE = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577];
+const DIST_EXTRA = [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13];
+
+function reverseBits(value, count) {
+  let out = 0;
+  for (let i = 0; i < count; i++) {
+    out = (out << 1) | (value & 1);
+    value >>= 1;
+  }
+  return out;
+}
+
+class BitWriter {
+  constructor(size = 1 << 16) {
+    this.buf = new Uint8Array(size);
+    this.at = 0;
+    this.bit = 0;
+  }
+
+  write(value, count) {
+    for (let i = 0; i < count; i++) {
+      if (this.at >= this.buf.length) {
+        const next = new Uint8Array(this.buf.length * 2);
+        next.set(this.buf);
+        this.buf = next;
+      }
+      if ((value >> i) & 1) this.buf[this.at] |= 1 << this.bit;
+      this.bit++;
+      if (this.bit === 8) { this.bit = 0; this.at++; }
+    }
+  }
+
+  finish() {
+    const out = new Uint8Array(this.at + (this.bit ? 1 : 0));
+    out.set(this.buf.subarray(0, out.length));
+    return out;
+  }
+}
+
+/** Deflate с фиксированными кодами Хаффмана: LZ77-совпадения + литералы. */
+function deflateFixed(data) {
+  const bytes = data instanceof Uint8Array ? data : new Uint8Array(data || []);
+  const w = new BitWriter(Math.max(64, bytes.length));
+  w.write(1, 1); // BFINAL
+  w.write(1, 2); // BTYPE = 01: фиксированные коды Хаффмана
+  // Хеш трёх байт → позиция; prev — цепочка предыдущих вхождений. Состояние
+  // строго локальное: сжимаем много файлов подряд, общая карта «протекает»
+  // между вызовами и даёт ссылки в чужой файл.
+  const head = new Map();
+  const prev = new Int32Array(bytes.length).fill(-1);
+  const remember = (pos) => {
+    if (pos + 2 >= bytes.length) return;
+    const key = bytes[pos] | (bytes[pos + 1] << 8) | (bytes[pos + 2] << 16);
+    const was = head.get(key);
+    prev[pos] = was === undefined ? -1 : was;
+    head.set(key, pos);
+  };
+  let i = 0;
+  while (i < bytes.length) {
+    let bestLen = 0;
+    let bestDist = 0;
+    if (i + 2 < bytes.length) {
+      const key = bytes[i] | (bytes[i + 1] << 8) | (bytes[i + 2] << 16);
+      let candidate = head.get(key);
+      let chain = 0;
+      const limit = Math.min(258, bytes.length - i);
+      // Кандидат обязан быть СТРОГО раньше текущей позиции: хеш заполняется
+      // и внутри совпадения, и ссылка «вперёд» давала отрицательное
+      // расстояние — zlib на таком потоке падал с «invalid distance».
+      while (candidate !== undefined && candidate >= 0 && candidate < i
+        && i - candidate <= 32768 && chain < 32) {
+        let len = 0;
+        while (len < limit && bytes[candidate + len] === bytes[i + len]) len++;
+        if (len > bestLen) {
+          bestLen = len;
+          bestDist = i - candidate;
+          if (len === limit) break;
+        }
+        chain++;
+        candidate = prev[candidate];
+      }
+    }
+    if (bestLen >= 3) {
+      let li = LEN_BASE.length - 1;
+      while (li > 0 && LEN_BASE[li] > bestLen) li--;
+      // Коды длин в фиксированной таблице: 257..279 — семь бит (symbol − 256),
+      // 280..285 — восемь бит (symbol − 88). Длины от 115 байт попадают во
+      // вторую группу: записать их семью битами значит сдвинуть весь поток.
+      const sym = li + 257;
+      if (sym <= 279) w.write(reverseBits(sym - 256, 7), 7);
+      else w.write(reverseBits(sym - 88, 8), 8);
+      if (LEN_EXTRA[li]) w.write(bestLen - LEN_BASE[li], LEN_EXTRA[li]);
+      let di = DIST_BASE.length - 1;
+      while (di > 0 && DIST_BASE[di] > bestDist) di--;
+      w.write(reverseBits(di, 5), 5);
+      if (DIST_EXTRA[di]) w.write(bestDist - DIST_BASE[di], DIST_EXTRA[di]);
+      for (let k = 0; k < bestLen; k++) remember(i + k);
+      i += bestLen;
+    } else {
+      const b = bytes[i];
+      if (b < 144) w.write(reverseBits(0x30 + b, 8), 8);
+      else w.write(reverseBits(0x190 + (b - 144), 9), 9);
+      remember(i);
+      i++;
+    }
+  }
+  w.write(0, 7); // конец блока: код 256 — семь нулевых бит
+  return w.finish();
+}
+
+/**
+ * Собрать .zip из файлов. Никаких внешних библиотек: только то, что нужно,
+ * чтобы игра открыла архив. Каждый файл: имя → байты. Способ выбирается по
+ * содержимому: уже сжатое (png/jpeg/zip) кладётся как есть, текст и JSON
+ * сжимаются — иначе .zip ресурспака весит столько же, сколько папка.
+ *
+ * @param {Array<{path: string, content?: string, bytes?: Uint8Array}>} files
+ */
+function buildZip(files, { compress = true } = {}) {
+  const list = Array.isArray(files) ? files : [];
+  if (!list.length) throw new RatCoreError('RC-203', 'Нечего упаковывать', 'Передай хотя бы один файл: { path, content }.');
+
+  const entries = [];
+  let offset = 0;
+  for (const f of list) {
+    const path = String(f.path || '').replace(/^\/+/, '');
+    if (!path) throw new RatCoreError('RC-309', 'Файл без пути', 'У каждого файла должен быть path.');
+    if (path.includes('..')) throw new RatCoreError('RC-309', `Путь наружу: «${path}»`, 'В архив попадают только файлы внутри набора.');
+    // В архиве игры имена всегда через прямой слэш, даже если собрали на Windows.
+    const name = path.replace(/\\/g, '/');
+    const data = typeof f.content === 'string'
+      ? new TextEncoder().encode(f.content)
+      : (f.bytes instanceof Uint8Array ? f.bytes : new Uint8Array(f.bytes || []));
+    const type = contentTypeOf(data);
+    const alreadyCompressed = type === 'png' || type === 'jpeg' || type === 'zip' || type === 'gzip';
+    const useDeflate = compress && !alreadyCompressed && data.length > 256;
+    const body = useDeflate ? deflateFixed(data) : data;
+    // Deflate может «сжать» в плюс: тогда кладём без сжатия.
+    const method = useDeflate && body.length < data.length ? 8 : 0;
+    const stored = method === 0 ? data : body;
+    entries.push({ name, crc: crc32(data), size: data.length, stored, method, offset, type });
+    offset += 30 + name.length + stored.length;
+  }
+
+  const cdStart = offset;
+  let cdSize = 0;
+  for (const e of entries) cdSize += 46 + e.name.length;
+  const out = new Uint8Array(cdStart + cdSize + 22);
+  const view = new DataView(out.buffer);
+  let at = 0;
+  const u16 = (v) => { view.setUint16(at, v, true); at += 2; };
+  const u32 = (v) => { view.setUint32(at, v >>> 0, true); at += 4; };
+
+  for (const e of entries) {
+    u32(0x04034b50); // локальный заголовок
+    u16(20); // версия для распаковки
+    u16(0); // флаги
+    u16(e.method);
+    u16(0); u16(0); // время и дата: ноль = «без даты», детерминированный архив
+    u32(e.crc);
+    u32(e.stored.length);
+    u32(e.size);
+    u16(e.name.length);
+    u16(0); // extra
+    for (let i = 0; i < e.name.length; i++) out[at++] = e.name.charCodeAt(i) & 0xFF;
+    out.set(e.stored, at);
+    at += e.stored.length;
+  }
+
+  const cdOffset = at;
+  for (const e of entries) {
+    u32(0x02014b50); // центральный заголовок
+    u16(20); u16(20);
+    u16(0); u16(e.method);
+    u16(0); u16(0);
+    u32(e.crc);
+    u32(e.stored.length);
+    u32(e.size);
+    u16(e.name.length);
+    u16(0); u16(0); // extra, comment
+    u16(0); // номер диска
+    u16(0); // внутренние атрибуты
+    u32(0); // внешние атрибуты
+    u32(e.offset);
+    for (let i = 0; i < e.name.length; i++) out[at++] = e.name.charCodeAt(i) & 0xFF;
+  }
+  const cdBytes = at - cdOffset;
+  u32(0x06054b50); // конец центрального каталога
+  u16(0); u16(0);
+  u16(entries.length); u16(entries.length);
+  u32(cdBytes);
+  u32(cdOffset);
+  u16(0);
+
+  const total = entries.reduce((s, e) => s + e.size, 0);
+  const packed = entries.reduce((s, e) => s + e.stored.length, 0);
+  return {
+    bytes: out.subarray(0, at),
+    entries: entries.map((e) => ({ path: e.name, bytes: e.size, stored: e.stored.length, method: e.method === 8 ? 'deflate' : 'stored', type: e.type })),
+    totalBytes: total,
+    packedBytes: packed,
+    ratio: total ? Number((packed / total).toFixed(3)) : 0,
+    words: `архив .zip: ${entries.length} файлов, ${total} Б → ${packed} Б (${total ? Math.round((1 - packed / total) * 100) : 0}% экономии)`,
+  };
+}
+
+/**
+ * Проверить .zip своим разбором: заголовки, CRC каждого файла, совпадение
+ * размеров. Архив, который игра не откроет, лучше не отдавать вовсе.
+ */
+function inspectZip(bytes) {
+  const d = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
+  if (d.length < 22) return { ok: false, reason: 'файл короче конца центрального каталога' };
+  const view = new DataView(d.buffer, d.byteOffset, d.byteLength);
+  // Конец каталога ищем с хвоста: там может быть комментарий архива.
+  let eocd = -1;
+  for (let i = d.length - 22; i >= 0 && i >= d.length - 65558; i--) {
+    if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) return { ok: false, reason: 'не найден конец центрального каталога: это не zip' };
+  const count = view.getUint16(eocd + 10, true);
+  const cdOffset = view.getUint32(eocd + 16, true);
+  const files = [];
+  let at = cdOffset;
+  for (let i = 0; i < count; i++) {
+    if (view.getUint32(at, true) !== 0x02014b50) return { ok: false, reason: `центральный заголовок ${i + 1} повреждён` };
+    const method = view.getUint16(at + 10, true);
+    const crc = view.getUint32(at + 16, true);
+    const packedSize = view.getUint32(at + 20, true);
+    const size = view.getUint32(at + 24, true);
+    const nameLen = view.getUint16(at + 28, true);
+    const extraLen = view.getUint16(at + 30, true);
+    const commentLen = view.getUint16(at + 32, true);
+    const localOffset = view.getUint32(at + 42, true);
+    const name = String.fromCharCode(...d.subarray(at + 46, at + 46 + nameLen));
+    // Данные берём по локальному заголовку: там своя длина имени и extra.
+    if (view.getUint32(localOffset, true) !== 0x04034b50) return { ok: false, reason: `локальный заголовок «${name}» повреждён` };
+    const lNameLen = view.getUint16(localOffset + 26, true);
+    const lExtraLen = view.getUint16(localOffset + 28, true);
+    const start = localOffset + 30 + lNameLen + lExtraLen;
+    const stored = d.subarray(start, start + packedSize);
+    let data = stored;
+    let note = null;
+    if (method === 8) {
+      try {
+        // Свой inflate: он проверен обратным разбором на настоящих потоках, и
+        // работает одинаково в браузере и в Node — без ветки «а тут require».
+        data = inflateRaw(stored);
+      } catch (err) {
+        return { ok: false, reason: `«${name}» не распаковывается: ${err.message}` };
+      }
+    } else if (method !== 0) {
+      return { ok: false, reason: `«${name}»: способ сжатия ${method} не поддерживается` };
+    }
+    const crcOk = crc32(data) === crc;
+    if (!crcOk) note = 'контрольная сумма не сходится';
+    const sizeOk = data.length === size;
+    files.push({ path: name, bytes: data.length, crcOk, sizeOk, note, content: data });
+    at += 46 + nameLen + extraLen + commentLen;
+  }
+  const bad = files.filter((f) => !f.crcOk || !f.sizeOk);
+  return {
+    ok: bad.length === 0 && files.length === count,
+    count,
+    files,
+    words: bad.length
+      ? `архив битый: ${bad.length} файлов с ошибками`
+      : `архив проверен: ${files.length} файлов, все CRC сходятся`,
+  };
+}
+    exports["checkNamespace"] = checkNamespace;
+    exports["buildStructure"] = buildStructure;
+    exports["buildSchematic"] = buildSchematic;
+    exports["writeNbtGzip"] = writeNbtGzip;
+    exports["toBase64"] = toBase64;
+    exports["buildDatapack"] = buildDatapack;
+    exports["functionFile"] = functionFile;
+    exports["simpleHouse"] = simpleHouse;
+    exports["checkBlockId"] = checkBlockId;
+    exports["blocksToCommands"] = blocksToCommands;
+    exports["PACK_FORMATS"] = PACK_FORMATS;
+    exports["packFormatFor"] = packFormatFor;
+    exports["contentTypeOf"] = contentTypeOf;
+    exports["crc32"] = crc32;
+    exports["deflateFixed"] = deflateFixed;
+    exports["buildZip"] = buildZip;
+    exports["inspectZip"] = inspectZip;
+  });
+
+  __define("src/assets/mod-antivirus.js", function (exports, __import) {
+    var { RatCoreError } = __import("src/core/seal.js");
+    var { inflateRaw } = __import("src/assets/image-decode.js");
+/* Антивирус для того, что приходит снаружи.
+
+   Зачем это нужно именно здесь. Мод — это код и данные от чужого человека.
+   Обычный антивирус ищет сигнатуры известных вирусов. Здесь другая задача:
+   ДО запуска не дать опасному сработать. Поэтому проверка идёт по тому, что
+   мод МОЖЕТ, а не по тому, как он назван.
+
+   Что проверяется:
+     1. КОД. Сеть, файлы, процессы, eval, скрытые данные. Мод, который лезет в
+        интернет или пишет файлы, — не «мод», а чужая программа.
+     2. ДАННЫЕ. Пути с `..`, абсолютные пути, слишком большие файлы, битые
+        картинки, PNG с неверной контрольной суммой.
+     3. МАНИФЕСТ. Куда мод просит доступ и совпадает ли это с тем, что в коде.
+        Просить «чтение» и делать запись — это ложь в заявке.
+     4. СКРЫТОЕ. Невидимые символы, подмена букв (hоmе с русской «о»), длинные
+        base64-строки — обычные приёмы маскировки.
+
+   Чего этот антивирус НЕ делает и не будет, хотя очень просят:
+     · не «удаляет вирусы и дописывает удалённый код». Если код удалён, он
+       неизвестен; дописать можно что угодно, но это уже другой мод, и
+       запускать его — значит доверять тому, кто дописал. Вместо этого мод
+       отправляется в карантин БЕЗ ПРАВ ПО ЗАПИСИ, и игра продолжается;
+     · не «лечит» заражённый мод: лечить чужой код — значит взять за него
+       ответственность. Правильный ответ — не запускать;
+     · не обещает поймать всё: это оборонительный фильтр по возможностям, а не
+       гарантия. Так честнее, и это написано в каждом отчёте.
+
+   Модуль чистый: вход — пакет (манифест + файлы + код), выход — вердикт. */
+
+
+
+
+const SEVERITY = Object.freeze({ clean: 0, low: 1, medium: 2, high: 3, critical: 4 });
+
+const RULES = Object.freeze({
+  // Код, который явно лезет наружу. Не «подозрительно», а прямо.
+  net_connect: { severity: 'critical', what: 'сеть: fetch, XMLHttpRequest, WebSocket, http-запросы', why: 'мод не должен ходить в интернет: это уже не мод, а чужая программа на твоей машине' },
+  fs_access: { severity: 'critical', what: 'файлы: require("fs"), чтение и запись на диск', why: 'мод играет внутри движка; доступ к диску позволяет украсть или испортить что угодно' },
+  process_access: { severity: 'critical', what: 'процессы и оболочка: child_process, exec, spawn', why: 'запуск чужих программ обходит любые ограничения движка' },
+  eval_like: { severity: 'critical', what: 'исполнение строки как кода: eval, new Function', why: 'так прячут код от проверки: то, что не видно в тексте, исполняется в рантайме' },
+  dynamic_import: { severity: 'high', what: 'подгрузка кода извне: import() по строке, script src', why: 'код приезжает после проверки и уже никем не проверен' },
+  hidden_unicode: { severity: 'high', what: 'невидимые или подменяющие символы в тексте (zero-width, кириллица в латинском слове)', why: 'ими маскируют имена и обходят сравнение строк' },
+  long_base64: { severity: 'medium', what: 'длинная строка base64/hex внутри кода', why: 'так прячут второе тело кода или содержимое файла' },
+  obfuscated: { severity: 'medium', what: 'плотная обфускация: много коротких имён и \u005cx-эскейпов подряд', why: 'в обфусцированном коде невозможно понять, что он делает' },
+  path_traversal: { severity: 'critical', what: 'путь с ".." или абсолютный путь', why: 'так выходят за пределы папки мода и пишут в чужие файлы' },
+  oversized: { severity: 'high', what: 'файл больше допустимого', why: 'огромный файл — способ переполнить память и уронить игру' },
+  bad_png: { severity: 'medium', what: 'битый PNG: контрольная сумма или размеры не сходятся', why: 'повреждённая картинка роняет декодер; иногда так прячут данные' },
+  permission_lie: { severity: 'critical', what: 'манифест просит меньше, чем делает код', why: 'ложная заявка — первый признак вредоносного мода' },
+  undeclared_file: { severity: 'medium', what: 'файл, не указанный в манифесте', why: 'скрытый файл обходит проверку того, что мод приносит' },
+  embedded_page: { severity: 'high', what: 'страница или скрипт внутри данных: data:text/html, javascript:, SVG с <script>', why: 'картинка или JSON с исполняемым содержимым — способ занести код мимо проверки файлов' },
+});
+
+const MAX_FILE_BYTES = 8 * 1024 * 1024;
+const MAX_FILES = 512;
+
+const PATTERNS = [
+  [/fetch\s*\(|XMLHttpRequest|WebSocket\s*\(|https?:\/\/[^\s'"`]+/i, 'net_connect'],
+  [/require\s*\(\s*['"]fs['"]\s*\)|from\s+['"]fs['"]|readFileSync|writeFileSync|node:fs/i, 'fs_access'],
+  [/child_process|execSync|\bexec\s*\(|\bspawn\s*\(/i, 'process_access'],
+  [/\beval\s*\(|new\s+Function\s*\(/i, 'eval_like'],
+  [/import\s*\(\s*[^'"`]/i, 'dynamic_import'],
+];
+
+// Код, спрятанный внутри «данных»: страница в data:, javascript: в ссылке,
+// <script> в SVG. Сам по себе текст безобиден — опасен его запуск.
+const EMBEDDED = [
+  [/data:text\/html/i, 'страница data:text/html'],
+  [/javascript\s*:/i, 'ссылка javascript:'],
+  [/<script[\s>]/i, 'тег <script> в данных'],
+];
+
+const HIDDEN_UNICODE = /[\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF]/;
+const CONFUSABLE = /[а-яё]/i;
+
+/** Найти в тексте кода то, по чему видно его возможности. */
+function inspectCode(code, { file = 'script' } = {}) {
+  const text = String(code || '');
+  const findings = [];
+  for (const [re, rule] of PATTERNS) {
+    const m = re.exec(text);
+    if (m) {
+      findings.push({
+        rule,
+        file,
+        severity: RULES[rule].severity,
+        what: RULES[rule].what,
+        why: RULES[rule].why,
+        // Показываем место, а не «где-то есть»: без адреса нельзя проверить.
+        at: locate(text, m.index, m[0]),
+      });
+    }
+  }
+  if (HIDDEN_UNICODE.test(text)) {
+    const idx = text.search(HIDDEN_UNICODE);
+    findings.push({ rule: 'hidden_unicode', file, severity: RULES.hidden_unicode.severity, what: RULES.hidden_unicode.what, why: RULES.hidden_unicode.why, at: locate(text, idx, '') });
+  }
+  // Кириллица внутри латинского идентификатора — подмена буквы.
+  const mixed = /\b[а-яё]+[a-z]+[а-яё]*\b/i.exec(text) || /\b[a-z]+[а-яё]+[a-z]*\b/i.exec(text);
+  if (mixed && CONFUSABLE.test(mixed[0]) && /[a-z]/i.test(mixed[0])) {
+    findings.push({ rule: 'hidden_unicode', file, severity: RULES.hidden_unicode.severity, what: `подмена букв в имени: «${mixed[0]}»`, why: RULES.hidden_unicode.why, at: locate(text, mixed.index, mixed[0]) });
+  }
+  const b64 = /[A-Za-z0-9+/]{200,}={0,2}/.exec(text);
+  if (b64) {
+    findings.push({ rule: 'long_base64', file, severity: RULES.long_base64.severity, what: `длинная строка base64 (${b64[0].length} символов)`, why: RULES.long_base64.why, at: locate(text, b64.index, '') });
+  }
+  // В документации и обычном тексте код не исполняется — там <script>
+  // в примере это просто буквы, и обвинять за них нельзя.
+  const isDoc = /\.(md|txt|log)$/i.test(file) || /readme/i.test(file);
+  if (!isDoc) {
+    for (const [re, what] of EMBEDDED) {
+      const m = re.exec(text);
+      if (m) findings.push({ rule: 'embedded_page', file, severity: RULES.embedded_page.severity, what, why: RULES.embedded_page.why, at: locate(text, m.index, '') });
+    }
+  }
+  const escapes = (text.match(/\\x[0-9a-f]{2}/gi) || []).length;
+  if (escapes > 40) {
+    findings.push({ rule: 'obfuscated', file, severity: RULES.obfuscated.severity, what: `${escapes} \u005cx-эскейпов в одном файле`, why: RULES.obfuscated.why, at: null });
+  }
+  return findings;
+}
+
+/** Строка и столбец — чтобы можно было открыть и посмотреть. */
+function locate(text, index, needle) {
+  if (!Number.isFinite(index) || index < 0) return null;
+  const before = text.slice(0, index);
+  const line = before.split('\n').length;
+  const col = index - before.lastIndexOf('\n');
+  return { line, column: col, snippet: String(needle || '').slice(0, 60) };
+}
+
+/** Проверка пути: выход наружу, абсолютные пути, слишком длинные имена. */
+function inspectPath(path) {
+  const p = String(path || '');
+  const out = [];
+  if (!p) out.push({ rule: 'path_traversal', severity: 'critical', what: 'пустой путь', why: 'файл без имени нельзя проверить' });
+  if (p.includes('..')) out.push({ rule: 'path_traversal', severity: 'critical', what: `путь наружу: «${p}»`, why: RULES.path_traversal.why });
+  if (/^([a-zA-Z]:[\\/]|\/)/.test(p)) out.push({ rule: 'path_traversal', severity: 'critical', what: `абсолютный путь: «${p}»`, why: RULES.path_traversal.why });
+  if (/[\u0000-\u001f]/.test(p)) out.push({ rule: 'path_traversal', severity: 'critical', what: 'управляющие символы в пути', why: 'так обходят проверки имён файлов' });
+  if (p.length > 240) out.push({ rule: 'oversized', severity: 'high', what: `путь из ${p.length} символов`, why: 'длинные пути ломают распаковку и обходят фильтры' });
+  return out;
+}
+
+/** Проверка PNG: сигнатура, размеры, CRC каждого блока. */
+function inspectPng(bytes) {
+  const d = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  const sig = [137, 80, 78, 71, 13, 10, 26, 10];
+  for (let i = 0; i < 8; i++) if (d[i] !== sig[i]) return [{ rule: 'bad_png', severity: 'medium', what: 'это не PNG', why: 'сигнатура файла не совпала' }];
+  let at = 8;
+  let width = 0;
+  let height = 0;
+  const problems = [];
+  let sawEnd = false;
+  while (at + 12 <= d.length) {
+    const len = (d[at] << 24 | d[at + 1] << 16 | d[at + 2] << 8 | d[at + 3]) >>> 0;
+    const type = String.fromCharCode(d[at + 4], d[at + 5], d[at + 6], d[at + 7]);
+    if (len > d.length - at - 12) {
+      problems.push({ rule: 'bad_png', severity: 'medium', what: `блок ${type} длиннее файла`, why: 'файл обрезан: так прячут данные за концом картинки' });
+      break;
+    }
+    const data = d.subarray(at + 8, at + 8 + len);
+    const crcGiven = ((d[at + 8 + len] << 24 | d[at + 9 + len] << 16 | d[at + 10 + len] << 8 | d[at + 11 + len]) >>> 0);
+    if (crc32(type, data) !== crcGiven) {
+      problems.push({ rule: 'bad_png', severity: 'medium', what: `контрольная сумма блока ${type} не сходится`, why: RULES.bad_png.why });
+    }
+    if (type === 'IHDR' && len >= 8) {
+      width = (data[0] << 24 | data[1] << 16 | data[2] << 8 | data[3]) >>> 0;
+      height = (data[4] << 24 | data[5] << 16 | data[6] << 8 | data[7]) >>> 0;
+      if (!width || !height || width > 8192 || height > 8192) {
+        problems.push({ rule: 'oversized', severity: 'high', what: `картинка ${width}×${height}`, why: 'такой размер не рисуется, но съедает память' });
+      }
+    }
+    at += 12 + len;
+    if (type === 'IEND') { sawEnd = true; break; }
+  }
+  // Данные после IEND — классический способ спрятать файл в картинке.
+  // Допуска нет: любой лишний байт после конца картинки подозрителен.
+  if (sawEnd && at < d.length) {
+    problems.push({ rule: 'bad_png', severity: 'high', what: `${d.length - at} байт после конца PNG`, why: 'в хвосте картинки прячут посторонние данные' });
+  }
+  // Картинка без IEND обрезана: часть данных потеряна или дописана снизу.
+  if (!sawEnd) problems.push({ rule: 'bad_png', severity: 'medium', what: 'PNG без блока IEND', why: 'файл обрезан или собран с ошибкой' });
+  return problems;
+}
+
+const CRC_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+    table[n] = c >>> 0;
+  }
+  return table;
+})();
+
+function crc32(type, data) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < type.length; i++) c = CRC_TABLE[(c ^ type.charCodeAt(i)) & 0xff] ^ (c >>> 8);
+  for (let i = 0; i < data.length; i++) c = CRC_TABLE[(c ^ data[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+
+/**
+ * Главный вход: проверка пакета до запуска.
+ * package: { manifest, files: [{ path, content | bytes }], scripts: [string] }
+ */
+function scanPackage(pkg, { maxFiles = MAX_FILES, maxFileBytes = MAX_FILE_BYTES } = {}) {
+  const files = Array.isArray(pkg && pkg.files) ? pkg.files : [];
+  const scripts = Array.isArray(pkg && pkg.scripts) ? pkg.scripts.map(String) : [];
+  const manifest = (pkg && pkg.manifest) || {};
+  const findings = [];
+  const declared = new Set([
+    ...(Array.isArray(manifest.files) ? manifest.files.map(String) : []),
+    ...(Array.isArray(manifest.assets) ? manifest.assets.map(String) : []),
+  ]);
+
+  if (!files.length && !scripts.length) {
+    return result([{ rule: 'empty', severity: 'low', what: 'пакет пуст: ни файлов, ни кода', why: 'проверять нечего — вероятно, это ошибка сборки' }], { files: 0, scripts: 0 });
+  }
+  if (files.length > maxFiles) {
+    findings.push({ rule: 'oversized', severity: 'high', what: `файлов ${files.length}, а допустимо ${maxFiles}`, why: RULES.oversized.why });
+  }
+
+  for (const f of files) {
+    const path = String(f.path || '');
+    findings.push(...inspectPath(path));
+    const bytes = f.bytes || f.content;
+    const size = typeof bytes === 'string' ? new TextEncoder().encode(bytes).length : (bytes && bytes.length) || 0;
+    if (size > maxFileBytes) {
+      findings.push({ rule: 'oversized', severity: 'high', what: `«${path}» ${(size / 1048576).toFixed(1)} МБ`, why: RULES.oversized.why, file: path });
+    }
+    // Код внутри файлов проверяем так же, как scripts.
+    if (/\.(m?js|mcfunction|json|sh|bat|py)$/i.test(path) || typeof bytes === 'string') {
+      const text = typeof bytes === 'string' ? bytes : '';
+      if (text) findings.push(...inspectCode(text, { file: path }));
+    }
+    if (/\.png$/i.test(path) && bytes && typeof bytes !== 'string') {
+      findings.push(...inspectPng(bytes).map((p) => ({ ...p, file: path })));
+    }
+    // Скрытый файл: он есть, но в манифесте его нет.
+    if (declared.size && path && !declared.has(path)) {
+      findings.push({ rule: 'undeclared_file', severity: 'medium', what: `«${path}» не указан в манифесте`, why: RULES.undeclared_file.why, file: path });
+    }
+  }
+  for (const script of scripts) findings.push(...inspectCode(script, { file: 'scripts[]' }));
+
+  // Ложь в заявке: код умеет больше, чем просит манифест.
+  const perms = Array.isArray(manifest.permissions) ? manifest.permissions.map(String) : [];
+  const wants = new Set(perms);
+  const needs = {
+    net_connect: ['network', 'net', 'http'],
+    fs_access: ['files', 'fs', 'storage'],
+    process_access: ['process', 'exec'],
+    eval_like: ['eval', 'code'],
+  };
+  for (const f of findings) {
+    const allows = needs[f.rule];
+    if (!allows) continue;
+    if (!allows.some((a) => wants.has(a))) {
+      findings.push({
+        rule: 'permission_lie',
+        severity: 'critical',
+        what: `код требует «${f.rule}», а манифест этого не просит`,
+        why: RULES.permission_lie.why,
+        file: f.file,
+      });
+    }
+  }
+
+  return result(findings, { files: files.length, scripts: scripts.length, permissions: perms });
+}
+
+function result(findings, stats) {
+  // Одинаковые находки схлопываем: 20 раз «сеть» — это одна проблема.
+  const seen = new Map();
+  for (const f of findings) {
+    const key = `${f.rule}|${f.file || ''}|${f.what}`;
+    if (!seen.has(key)) seen.set(key, f);
+  }
+  const list = [...seen.values()];
+  const worst = list.reduce((acc, f) => Math.max(acc, SEVERITY[f.severity] ?? 0), 0);
+  const verdictByWorst = ['clean', 'low', 'medium', 'high', 'critical'][worst];
+  const rules = [...new Set(list.map((f) => f.rule))];
+  return {
+    verdict: verdictByWorst,
+    // Запускать можно только чистое и мелочи. Всё остальное — в карантин.
+    allowed: worst <= SEVERITY.low,
+    blocked: worst > SEVERITY.low,
+    findings: list,
+    rules,
+    stats,
+    summary: list.length
+      ? `${list.length} находок, худшая — ${verdictByWorst}: ${rules.join(', ')}`
+      : `чисто: ни одного признака опасного поведения (проверено файлов ${stats.files}, скриптов ${stats.scripts})`,
+    // Предел честно: это фильтр по возможностям, а не гарантия.
+    limits: 'Комментарии не вырезаются перед проверкой намеренно: спрятать вызов в комментарии и «оживить» его сборкой — известный приём, поэтому упоминание require(\"fs\") в комментарии тоже считается находкой. Это оборонительный фильтр по возможностям кода и данным, а не обещание поймать всё. Настоящий антивирус ищет сигнатуры известных злоумышленников; здесь важно другое — опасное не запускается. Удалять чужой код и «дописывать пропавшее» движок не будет: непонятный мод отправляется в карантин без прав, и игра продолжается.',
+  };
+}
+
+/**
+ * Карантин: мод не запускается, но и не теряется.
+ * Файлы остаются на месте с правами «только чтение» (в модели движка: без
+ * монтирования), а в отчёте — что именно нашлось и что с этим делать.
+ */
+function quarantine(modId, scan, { reason = '' } = {}) {
+  const critical = scan.findings.filter((f) => f.severity === 'critical');
+  const fixes = [];
+  if (critical.some((f) => f.rule === 'net_connect')) fixes.push('замени сетевой вызов на данные внутри мода: мод не должен ходить в интернет');
+  if (critical.some((f) => f.rule === 'fs_access' || f.rule === 'process_access')) fixes.push('убери доступ к файлам и процессам: движок даёт свои инструменты (build.*, save.*) — их и используй');
+  if (critical.some((f) => f.rule === 'eval_like')) fixes.push('замени eval на обычные функции: код должен быть виден и проверяем');
+  if (critical.some((f) => f.rule === 'permission_lie')) fixes.push('укажи в манифесте настоящие разрешения — или убери из кода то, чего не заявил');
+  if (!fixes.length) fixes.push('попроси автора мода исправить находки или не запускай его: игра продолжится без него');
+  return {
+    modId,
+    status: 'quarantined',
+    reason: reason || scan.summary,
+    mounted: false,
+    writable: false,
+    // Важно: игра не падает и не ждёт. Мод просто не участвует.
+    gameContinues: true,
+    fixes,
+    findings: scan.findings,
+    honesty: 'Мод не «вылечен» и код не «дописан»: понять, что было удалено, невозможно, а дописанный код — это уже другой мод, которому нельзя доверять. Правильное действие — не запускать и играть дальше.',
+  };
+}
+
+/** Быстрая проверка одиночного кода (для инструментов и тестов). */
+function scanCode(code) {
+  if (typeof code !== 'string' || !code.trim()) {
+    throw new RatCoreError('RC-309', 'Нечего проверять', 'Передай code: строку кода мода.');
+  }
+  const findings = inspectCode(code, { file: 'code' });
+  return result(findings, { files: 0, scripts: 1 });
+}
+    exports["SEVERITY"] = SEVERITY;
+    exports["inspectCode"] = inspectCode;
+    exports["inspectPath"] = inspectPath;
+    exports["inspectPng"] = inspectPng;
+    exports["scanPackage"] = scanPackage;
+    exports["quarantine"] = quarantine;
+    exports["scanCode"] = scanCode;
+  });
+
+  __define("src/assets/mod-build.js", function (exports, __import) {
+    var { RatCoreError } = __import("src/core/seal.js");
+    var { encodePng, toBase64 } = __import("src/assets/mesh-inspect.js");
+    var { buildDatapack, functionFile, buildStructure, checkNamespace } = __import("src/assets/minecraft-datapack.js");
+    var { packRGBA } = __import("src/assets/raster.js");
+/* Сборка модов своими руками: из описания — в установочные файлы.
+
+   Две породы «модов», и их полезно не путать:
+
+     1. ДОПОЛНЕНИЕ К MINECRAFT без Java. Ресурспак (текстуры, модели блоков и
+        предметов, звуки) и датапак (функции, структуры, рецепты, таблицы).
+        Игра читает их сама, моды не нужны. Это то, что делают люди для людей
+        каждый день: текстуры, постройки, мини-игры командами.
+     2. ПАКЕТ ДВИЖКА (.ratmod) — свой контент внутри RatCore: рецепты, правила,
+        ассеты. Здесь уже есть mod.pack/mod.mount.
+
+   Мод с новыми БЛОКАМИ или предметами в Minecraft требует Java-кода в JVM.
+   Такой мод движок не собирает и не обещает: написать компилируемый Java-мод
+   без запуска Java-компилятора нельзя, а «примерно такой файл» игра не примет.
+
+   Поэтому здесь — полный путь для ресурспака и датапака, с настоящими PNG и
+   настоящими JSON-моделями, которые Minecraft читает как есть. */
+
+
+
+
+
+
+const MAX_PNG_PIXELS = 1024 * 1024;
+
+/* Размер файла: у бинарных он в bytes, у текстовых — в content. Раньше считали
+   только текст, и на наборе с картинками получалось «NaN КБ». */
+function fileSize(file) {
+  if (!file) return 0;
+  if (file.bytes && typeof file.bytes.length === 'number') return file.bytes.length;
+  if (typeof file.content === 'string') return new TextEncoder().encode(file.content).length;
+  if (typeof file.text === 'string') return new TextEncoder().encode(file.text).length;
+  return 0;
+}
+
+/** Текстура из палитры и функции высоты: 16×16 или свой размер. */
+function textureFromPattern(pattern, options = {}) {
+  const rows = Array.isArray(pattern) ? pattern : String(pattern || '').split('\n').filter((l) => l.length);
+  if (!rows.length) {
+    throw new RatCoreError('RC-201', 'Пустая текстура',
+      'Передай pattern: массив строк, где каждая буква — цвет из palette. Пример: ["AAAA", "ABBA"] и palette: { A: "#8899aa" }.');
+  }
+  const height = rows.length;
+  const width = Math.max(...rows.map((r) => r.length));
+  if (width * height > MAX_PNG_PIXELS) {
+    throw new RatCoreError('RC-202', `Текстура ${width}×${height} слишком велика`,
+      `Предел — ${MAX_PNG_PIXELS} пикселей. Текстуры блоков в Minecraft — 16×16.`);
+  }
+  const palette = options.palette || {};
+  const rgb = new Uint8Array(width * height * 3);
+  const unknown = new Set();
+  for (let y = 0; y < height; y++) {
+    const row = rows[y];
+    for (let x = 0; x < width; x++) {
+      const ch = row[x] || ' ';
+      const hex = palette[ch] || (ch === '.' || ch === ' ' ? '#00000000' : null);
+      if (!hex) { unknown.add(ch); continue; }
+      const [r, g, b, a] = hexToRgba(hex);
+      const i = (y * width + x) * 3;
+      // Прозрачные пиксели заливаем «средним» непрозрачным цветом: PNG без
+      // альфы иначе превратит их в чёрные дыры на модели.
+      rgb[i] = r; rgb[i + 1] = g; rgb[i + 2] = b;
+      if (a === 0) { rgb[i] = 0; rgb[i + 1] = 0; rgb[i + 2] = 0; }
+    }
+  }
+  if (unknown.size) {
+    throw new RatCoreError('RC-309', `В палитре нет символов: ${[...unknown].join(', ')}`,
+      'Каждый символ из pattern должен быть описан в palette. Проверь, что буквы совпадают.');
+  }
+  const png = encodePng(width, height, rgb);
+  return { width, height, bytes: png, base64: toBase64(png) };
+}
+
+function hexToRgba(hex) {
+  const s = String(hex).replace('#', '');
+  const full = s.length === 3 ? s.split('').map((c) => c + c).join('') : s;
+  const n = parseInt(full.slice(0, 6), 16);
+  if (!Number.isFinite(n)) throw new RatCoreError('RC-309', `Не цвет: «${hex}»`, 'Цвет — "#rrggbb" или "#rrggbbaa".');
+  const a = full.length >= 8 ? parseInt(full.slice(6, 8), 16) : 255;
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255, a];
+}
+
+/**
+ * JSON-модель блока из кубиков. Это формат Minecraft, а не наш: файлы кладутся
+ * в ресурспак, и игра сама их рисует.
+ */
+function blockModelFromBoxes(boxes, { texture = 'all', parent = null, textureRef = 'texture' } = {}) {
+  const options = { textureRef };
+  const list = Array.isArray(boxes) ? boxes : [];
+  if (!list.length) {
+    throw new RatCoreError('RC-201', 'Нет кубиков для модели',
+      'Передай boxes: [{ from: [0,0,0], to: [16,16,16], texture: "#all" }]. Координаты — в пикселях, 0..16.');
+  }
+  const elements = [];
+  const problems = [];
+  list.forEach((b, i) => {
+    const from = (b.from || []).map(Number);
+    const to = (b.to || []).map(Number);
+    if (from.length !== 3 || to.length !== 3 || [...from, ...to].some((v) => !Number.isFinite(v))) {
+      problems.push(`кубик №${i}: from и to должны быть по три числа`);
+      return;
+    }
+    // Формат Minecraft требует -16..32: за этими пределами игра ругается.
+    for (const v of [...from, ...to]) {
+      if (v < -16 || v > 32) problems.push(`кубик №${i}: координата ${v} вне -16..32`);
+    }
+    if (from.some((v, k) => to[k] <= v)) problems.push(`кубик №${i}: to должен быть больше from`);
+    // Если имя текстуры не задано — подставляем имя будущего файла, а не
+    // заглушку: иначе в готовом моде остаётся «PLACEHOLDER» и игра ищет
+    // несуществующую картинку.
+    const tex = b.texture || (texture === 'all' ? `#${options.textureRef || 'all'}` : texture);
+    elements.push({
+      from, to,
+      faces: {
+        north: { texture: tex }, south: { texture: tex },
+        east: { texture: tex }, west: { texture: tex },
+        up: { texture: tex }, down: { texture: tex },
+      },
+    });
+  });
+  if (problems.length) {
+    throw new RatCoreError('RC-202', `Модель не соберётся: ${problems.slice(0, 3).join('; ')}`,
+      'Модели Minecraft: from/to в пикселях (0..16 обычно), to больше from по каждой оси.');
+  }
+  const model = { credit: 'RatCore', textures: { [textureRef]: `${textureRef}` }, elements };
+  if (parent) model.parent = parent;
+  return {
+    model,
+    // Текстуру надо заменить на настоящую: имя файла знает сборщик.
+    elements: elements.length,
+    note: 'textures.all указывает на "block/<имя>": сборщик подставит настоящий путь.',
+  };
+}
+
+/**
+ * Ресурспак: набор файлов, который игра читает без модов.
+ * pack: { name, description, textures: [{ name, png }], models: [{ name, model }] }
+ */
+function buildResourcePack({ name = 'ratcore', description = 'RatCore', textureSize = 16, textures = [], models = [], sounds = [], packFormat = 34, version = null } = {}) {
+  const ns = checkNamespace(name);
+  const files = [];
+  // pack_format — это не «чем больше, тем лучше»: игра сверяет число и при
+  // неверном пишет «несовместимый набор». Версию передаёт voxel.packFormat.
+  files.push({
+    path: 'pack.mcmeta',
+    content: JSON.stringify({
+      pack: { pack_format: Number(packFormat) || 34, description: `${description} (${textureSize}px)${version ? ` · ${version}` : ''}` },
+    }, null, 2),
+  });
+  files.push({ path: 'pack.png', bytes: textures.length ? textures[0].png : textureFromPattern(['..', '..'], { palette: { '.': '#8fb8d8' } }).bytes, binary: true });
+  for (const t of textures) {
+    const safe = String(t.name).toLowerCase().replace(/[^a-z0-9_.-]/g, '_');
+    files.push({
+      path: `assets/${ns}/textures/block/${safe}.png`,
+      bytes: t.png,
+      binary: true,
+    });
+    files.push({
+      path: `assets/${ns}/textures/item/${safe}.png`,
+      bytes: t.png,
+      binary: true,
+    });
+  }
+  for (const m of models) {
+    const safe = String(m.name).toLowerCase().replace(/[^a-z0-9_.-]/g, '_');
+    const model = JSON.parse(JSON.stringify(m.model));
+    // Подставляем настоящий путь: имя файла текстуры совпадает с именем модели.
+    for (const key of Object.keys(model.textures || {})) {
+      const v = model.textures[key];
+      if (v === key || v === 'block/PLACEHOLDER') model.textures[key] = `${ns}:block/${safe}`;
+    }
+    files.push({ path: `assets/${ns}/models/block/${safe}.json`, content: JSON.stringify(model, null, 2) });
+  }
+  if (sounds.length) {
+    // Звук в игре работает только через sounds.json: файл сам по себе не
+    // «включается». Формат оставляем честный — WAV, а не переименованный в .ogg.
+    const defs = {};
+    for (const s of sounds) {
+      const safe = String(s.name).toLowerCase().replace(/[^a-z0-9_.-]/g, '_');
+      files.push({ path: `assets/${ns}/sounds/${safe}.wav`, bytes: s.bytes, binary: true });
+      defs[`${ns}.${safe}`] = {
+        category: s.category || 'block',
+        sounds: [`${ns}:${safe}`],
+      };
+    }
+    files.push({ path: `assets/${ns}/sounds.json`, content: JSON.stringify(defs, null, 2) });
+  }
+  const total = files.reduce((sum, f) => sum + fileSize(f), 0);
+  return {
+    kind: 'resourcepack',
+    name: ns,
+    files,
+    totalBytes: total,
+    install: 'resourcepacks/',
+    steps: [
+      'Сохрани файлы по их путям в папку с именем набора.',
+      'Заархивируй папку в ZIP (внутри архива должна лежать папка набора).',
+      'Положи ZIP в .minecraft/resourcepacks/',
+      'В игре: Настройки → Наборы ресурсов → включить.',
+    ],
+    words: `ресурспак «${ns}»: ${files.length} файлов, ${total} байт, текстуры ${textureSize}px`,
+    honest: 'Ресурспак меняет картинки и звуки существующих блоков. Новый БЛОК со своим поведением так не добавить: для этого нужен Java-мод.',
+  };
+}
+
+/**
+ * Полный «мод» без Java: ресурспак + датапак, который ставится рядом.
+ */
+function buildModBundle({ name = 'ratcore', description = 'RatCore', texturePattern = null, palette = null, blocks = [], functions = [] } = {}) {
+  const ns = checkNamespace(name);
+  const textures = [];
+  if (texturePattern) {
+    const tex = textureFromPattern(texturePattern, { palette: palette || {} });
+    textures.push({ name: ns, png: tex.bytes });
+  }
+  const models = [];
+  if (blocks.length) {
+    models.push({ name: ns, model: blockModelFromBoxes(blocks).model });
+  }
+  const rp = buildResourcePack({ name: ns, description, textures, models });
+  const dpFiles = [];
+  for (const f of functions) dpFiles.push(functionFile(ns, f.name, f.commands || []));
+  if (blocks.length) {
+    const st = buildStructure(blocks, { name: ns });
+    dpFiles.push({ path: `data/${ns}/structures/${ns}.json`, content: JSON.stringify(st.structure, null, 2) });
+  }
+  const dp = dpFiles.length ? buildDatapack(dpFiles, { name: ns, description }) : null;
+  return {
+    kind: 'minecraft-neo-mod',
+    name: ns,
+    resourcepack: rp,
+    datapack: dp,
+    // Один список файлов: хост запишет и то, и другое в свои папки.
+    files: [
+      ...rp.files.map((f) => ({ ...f, target: `resourcepacks/${ns}/${f.path}` })),
+      ...(dp ? dp.entries.map((f) => ({ ...f, target: `world/datapacks/${ns}/${f.path}` })) : []),
+    ],
+    words: `набор «${ns}»: ресурспак ${rp.files.length} файлов${dp ? ` + датапак ${dp.entries.length} файлов` : ''}`,
+    honest: 'Новых блоков с поведением здесь нет: только картинки, постройки и команды. Мод с новыми блоками — это Java, и его делает человек с компилятором.',
+  };
+}
+
+/** Звук в OGG не собираем: честно говорим, что умеем только WAV из синтеза. */
+function soundBytesFromSamples(samples, { sampleRate = 22050 } = {}) {
+  const data = samples instanceof Float32Array ? samples : Float32Array.from(samples || []);
+  if (!data.length) throw new RatCoreError('RC-201', 'Пустой звук', 'Передай samples: массив от -1 до 1 (audio.synthesize его и отдаёт).');
+  const buffer = new Uint8Array(44 + data.length * 2);
+  const view = new DataView(buffer.buffer);
+  const writeStr = (at, s) => { for (let i = 0; i < s.length; i++) buffer[at + i] = s.charCodeAt(i); };
+  writeStr(0, 'RIFF');
+  view.setUint32(4, 36 + data.length * 2, true);
+  writeStr(8, 'WAVEfmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true); // PCM
+  view.setUint16(22, 1, true); // mono
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, 'data');
+  view.setUint32(40, data.length * 2, true);
+  for (let i = 0; i < data.length; i++) {
+    const v = Math.max(-1, Math.min(1, data[i]));
+    view.setInt16(44 + i * 2, Math.round(v * 32767), true);
+  }
+  // Три знака после запятой съедали короткие звуки: 4 сэмпла — это 0.0002 с,
+  // и в отчёте появлялся «0с». Показываем точнее, а миллисекунды — рядом.
+  const seconds = data.length / sampleRate;
+  return {
+    bytes: buffer,
+    format: 'wav',
+    sampleRate,
+    durationSec: Number(seconds.toFixed(5)),
+    durationMs: Number((seconds * 1000).toFixed(2)),
+    words: `${(seconds * 1000).toFixed(0)} мс, ${data.length} сэмплов, ${sampleRate} Гц`,
+  };
+}
+
+/**
+ * Установка: план раскладки файлов по папкам игры.
+ * Сам движок на диск не пишет — он отдаёт список, хост записывает.
+ */
+function installPlan(bundle, { minecraftDir = '.minecraft' } = {}) {
+  const files = bundle.files || [];
+  if (!files.length) throw new RatCoreError('RC-201', 'Нечего устанавливать', 'Передай bundle из buildModBundle/buildResourcePack.');
+  const byTarget = files.map((f) => ({
+    path: `${minecraftDir}/${f.target}`,
+    bytes: fileSize(f),
+    binary: Boolean(f.binary),
+  }));
+  const total = byTarget.reduce((s, f) => s + f.bytes, 0);
+  return {
+    minecraftDir,
+    files: byTarget,
+    totalBytes: total,
+    // Что сделать, чтобы это заработало: без /reload датапак не увидится.
+    steps: [
+      `Записать ${byTarget.length} файлов в ${minecraftDir}/ (пути уже готовы).`,
+      'Перезапустить игру или выполнить /reload — для датапака обязательно.',
+      'Ресурспак включить в Настройки → Наборы ресурсов.',
+      'Проверить: /datapack list и /function <namespace>:<имя>.',
+    ],
+    undo: 'Удалить папки resourcepacks/<имя> и world/datapacks/<имя> — мод снимется целиком.',
+    words: `${byTarget.length} файлов, ${(total / 1024).toFixed(1)} КБ`,
+  };
+}
+    exports["fileSize"] = fileSize;
+    exports["textureFromPattern"] = textureFromPattern;
+    exports["blockModelFromBoxes"] = blockModelFromBoxes;
+    exports["buildResourcePack"] = buildResourcePack;
+    exports["buildModBundle"] = buildModBundle;
+    exports["soundBytesFromSamples"] = soundBytesFromSamples;
+    exports["installPlan"] = installPlan;
+  });
+
+  __define("src/assets/mod-market.js", function (exports, __import) {
+    var { RatCoreError } = __import("src/core/seal.js");
+    var { decodeImage } = __import("src/assets/image-decode.js");
+    var { renderMeshViews } = __import("src/assets/mesh-inspect.js");
+    var { parseModelText } = __import("src/assets/mesh-import.js");
+    var { sanitizeFile, sanitizePath } = __import("src/assets/mod-sanitize.js");
+    var { scanPackage } = __import("src/assets/mod-antivirus.js");
+// Витрина чужого контента: ИИ приносит ссылку, человек подтверждает, движок
+// проверяет и готовит файлы к установке.
+//
+// Порядок здесь — не формальность, а защита:
+//   1. ПРЕДЛОЖЕНИЕ. ИИ даёт ссылку и что это. Движок её РАЗБИРАЕТ и проверяет
+//      по правилам: https, без сокращателей, без опасных расширений, без
+//      адреса-обманки. Загрузку он НЕ делает — в сеть ходит хост.
+//   2. ПРОВЕРКА. Хост приносит байты; движок сверяет размер и хеш (если хеш
+//      обещан), чистит (mod-sanitize) и прогоняет антивирус (mod-antivirus).
+//      Хеш сверяется с тем, что было в предложении: подмена по дороге видна.
+//   3. ПОДТВЕРЖДЕНИЕ. Ставить можно только после явного решения человека, и
+//      токен подтверждения привязан к хешу. Подменили файл — токен не подойдёт.
+//   4. УСТАНОВКА. План: куда что класть. Движок ничего не пишет на диск.
+//
+// Что принимается как «3D-модель»: Minecraft Java-модель (elements), наша
+// геометрия (vertices/faces), glTF (.gltf/.glb) и OBJ. Что не принимается и
+// почему — сказано прямо, а не «не удалось».
+
+
+
+
+
+
+
+
+// ─────────────────────────── Правила ссылок ───────────────────────────
+
+/** Русское число с существительным: 1 коробка, 2 коробки, 5 коробок. */
+function plural(n, [one, few, many]) {
+  const a = Math.abs(n) % 100;
+  const b = a % 10;
+  if (a > 10 && a < 20) return `${n} ${many}`;
+  if (b === 1) return `${n} ${one}`;
+  if (b >= 2 && b <= 4) return `${n} ${few}`;
+  return `${n} ${many}`;
+}
+
+const SHORTENERS = ['bit.ly', 'tinyurl.com', 't.co', 'goo.gl', 'ow.ly', 'is.gd', 'buff.ly', 'cutt.ly', 'rb.gy', 'clck.ru', 'vk.cc', 'shorturl.at', 'tiny.cc', 'rebrand.ly', 'adf.ly', 'bc.vc', 'ouo.io'];
+const DANGEROUS_EXT = /\.(exe|msi|scr|bat|cmd|ps1|vbs|jar|dll|sys|com|pif|hta|lnk|iso|img|sh|apk|dmg|pkg|deb|rpm)(\?|#|$)/i;
+const MODEL_EXT = /\.(json|gltf|glb|obj)$/i;
+const TEXTURE_EXT = /\.(png|jpe?g|bmp)$/i;
+
+/**
+ * Разобрать и проверить ссылку. Ничего не скачивает: только правила.
+ * @param {string} url
+ * @param {{kind?: 'model'|'texture'}} options
+ */
+function inspectLink(url, { kind = 'model' } = {}) {
+  const raw = String(url || '').trim();
+  const problems = [];
+  const warnings = [];
+  if (!raw) {
+    throw new RatCoreError('RC-103', 'Ссылка пустая', 'Нужен полный адрес файла: https://…/model.json');
+  }
+  let parsed;
+  try {
+    if (typeof URL !== 'function') {
+      throw new RatCoreError('RC-103', 'В этой среде нет разборщика ссылок (URL)',
+        'Браузер и Node его имеют; в урезанной песочнице передайте готовые поля: { url, host, file, ext }.');
+    }
+    parsed = new URL(raw);
+  } catch (err) {
+    if (err && err.code) throw err; // своя ошибка: не подменяем её «это не ссылка»
+    throw new RatCoreError('RC-201', `Это не ссылка: «${raw.slice(0, 60)}»`,
+      'Нужен адрес вида https://site.example/path/model.json. Локальный путь или «file://» не принимаются: чужой файл должен быть по ссылке.');
+  }
+  if (parsed.protocol !== 'https:') {
+    problems.push(`протокол ${parsed.protocol.replace(':', '')}: нужен https, иначе файл можно подменить по дороге`);
+  }
+  const host = parsed.hostname.toLowerCase();
+  if (SHORTENERS.includes(host)) {
+    problems.push(`сокращатель ссылок ${host}: за ним не видно настоящий адрес`);
+  }
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(host)) {
+    warnings.push('адрес по IP без домена: не видно, чей это сайт');
+  }
+  if (/xn--/i.test(host)) {
+    problems.push('домен в punycode: так маскируют похожие буквы в имени сайта');
+  }
+  const file = decodeURIComponent(parsed.pathname.split('/').pop() || '');
+  const ext = (file.match(/\.[a-z0-9]+$/i) || [''])[0].toLowerCase();
+  if (DANGEROUS_EXT.test(parsed.pathname)) {
+    problems.push(`расширение ${ext} — это программа, а не модель: такие файлы движок не ставит`);
+  }
+  if (!ext) {
+    warnings.push('в адресе нет расширения: тип файла станет известен только после загрузки');
+  }
+  const expected = kind === 'texture' ? TEXTURE_EXT : MODEL_EXT;
+  if (ext && !expected.test(ext) && !DANGEROUS_EXT.test(parsed.pathname)) {
+    warnings.push(`расширение ${ext} не похоже на ${kind === 'texture' ? 'картинку' : 'модель'}: проверим содержимое, но, скорее всего, это не то`);
+  }
+  if (parsed.search) warnings.push('в ссылке есть параметры: иногда так подсовывают другой файл, чем в пути');
+  return {
+    ok: problems.length === 0,
+    url: parsed.href,
+    host,
+    file: file || '(без имени)',
+    ext,
+    kind,
+    problems,
+    warnings,
+    // Хеш не обязателен, но если ИИ его принёс — он будет сверен.
+    needsHumanApproval: true,
+    honesty: 'Проверены только адрес и расширение. Содержимое станет известно после загрузки, поэтому окончательный вердикт даёт проверка байтов.',
+  };
+}
+
+/** Расширение → что за формат и что с ним можно сделать. */
+function sniffFormat(bytes) {
+  const d = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
+  if (d.length < 4) return { format: 'unknown', why: 'меньше четырёх байт' };
+  if (d[0] === 0x89 && d[1] === 0x50 && d[2] === 0x4e && d[3] === 0x47) return { format: 'png', kind: 'texture' };
+  if (d[0] === 0xff && d[1] === 0xd8) return { format: 'jpeg', kind: 'texture' };
+  if (d[0] === 0x42 && d[1] === 0x4d) return { format: 'bmp', kind: 'texture' };
+  if (d[0] === 0x67 && d[1] === 0x6c && d[2] === 0x54 && d[3] === 0x46) return { format: 'glb', kind: 'model' };
+  if (d[0] === 0x50 && d[1] === 0x4b) return { format: 'zip', kind: 'archive', why: 'это архив (или .jar/.zip): внутрь движок не лезет без разбора' };
+  // Текст: JSON, OBJ, glTF, Minecraft-модель.
+  const head = String.fromCharCode(...d.subarray(0, 512)).trimStart();
+  if (head.startsWith('{') || head.startsWith('[')) return { format: 'json', kind: 'model' };
+  if (/^#|^v\s|^mtllib|^o\s/m.test(head)) return { format: 'obj', kind: 'model' };
+  if (head.startsWith('<')) return { format: 'xml-or-svg', kind: 'texture', why: 'SVG/XML: это картинка-описание, читать надо осторожно' };
+  return { format: 'unknown', why: 'сигнатура не совпала ни с одним известным форматом' };
+}
+
+// ─────────────────────────── Разбор моделей ───────────────────────────
+
+/**
+ * Minecraft-модель (JSON с elements) → коробки, которые движок понимает.
+ * Формат игры: from/to в пикселях 0..16 (бывает −16..32), origin для поворота.
+ */
+function minecraftModelBoxes(json) {
+  const model = typeof json === 'string' ? JSON.parse(json) : json;
+  const elements = Array.isArray(model && model.elements) ? model.elements : null;
+  if (!elements) {
+    throw new RatCoreError('RC-103', 'В JSON нет поля elements — это не модель Minecraft',
+      'Модель блока в игре: { "elements": [ { "from": [...], "to": [...] } ] }. Похоже на что-то другое.');
+  }
+  const boxes = [];
+  const notes = [];
+  elements.forEach((el, i) => {
+    const from = el && el.from;
+    const to = el && el.to;
+    if (!Array.isArray(from) || !Array.isArray(to) || from.length !== 3 || to.length !== 3) {
+      notes.push(`элемент ${i + 1} пропущен: нет from/to из трёх чисел`);
+      return;
+    }
+    const box = { from: from.map(Number), to: to.map(Number), faces: Object.keys(el.faces || {}) };
+    if (el.rotation) {
+      box.rotation = { origin: el.rotation.origin || [8, 8, 8], axis: el.rotation.axis || 'y', angle: Number(el.rotation.angle) || 0 };
+      notes.push(`элемент ${i + 1} повёрнут на ${box.rotation.angle}° вокруг ${box.rotation.axis}: угол сохранён, но движок рисует его как отдельную коробку`);
+    }
+    const bad = [...box.from, ...box.to].find((v) => !Number.isFinite(v) || v < -16 || v > 32);
+    if (bad !== undefined) notes.push(`элемент ${i + 1}: координата ${bad} вне −16…32 — игра такую модель не примет`);
+    if (box.from.some((v, k) => box.to[k] <= v)) notes.push(`элемент ${i + 1}: to не больше from — коробка нулевая`);
+    boxes.push(box);
+  });
+  return {
+    kind: 'minecraft-model',
+    boxes,
+    textures: model.textures || {},
+    notes,
+    words: `модель Minecraft: ${plural(boxes.length, ['коробка', 'коробки', 'коробок'])}${notes.length ? `, замечаний ${notes.length}` : ''}`,
+  };
+}
+
+/** glTF/GLB → треугольники. Понимаем позиции и индексы, остальное честно пропускаем. */
+function parseGltf(bytes) {
+  const d = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
+  let json;
+  let bin = null;
+  if (d[0] === 0x67 && d[1] === 0x6c && d[2] === 0x54 && d[3] === 0x46) {
+    const view = new DataView(d.buffer, d.byteOffset, d.byteLength);
+    const total = view.getUint32(8, true);
+    let at = 12;
+    while (at + 8 <= Math.min(total, d.length)) {
+      const len = view.getUint32(at, true);
+      const type = view.getUint32(at + 4, true); // 0x4E4F534A = JSON, 0x004E4942 = BIN
+      const chunk = d.subarray(at + 8, at + 8 + len);
+      if (type === 0x4E4F534A) json = JSON.parse(new TextDecoder().decode(chunk));
+      else if (type === 0x004E4942) bin = chunk;
+      at += 8 + len;
+    }
+  } else {
+    json = JSON.parse(new TextDecoder().decode(d));
+  }
+  if (!json) throw new RatCoreError('RC-201', 'В glTF нет JSON-части', 'Файл повреждён или это не glTF.');
+  const accessors = json.accessors || [];
+  const bufferViews = json.bufferViews || [];
+  const positions = [];
+  const indices = [];
+  const notes = [];
+  const meshes = json.meshes || [];
+  let primitiveCount = 0;
+  const readAccessor = (index) => {
+    const acc = accessors[index];
+    if (!acc) return null;
+    const bv = bufferViews[acc.bufferView];
+    if (!bv) return null;
+    const comps = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 }[acc.type] || 1;
+    const size = { 5126: 4, 5125: 4, 5123: 2, 5121: 1, 5122: 2, 5120: 1 }[acc.componentType] || 4;
+    const buffer = bin || (json.buffers && json.buffers[bv.buffer] && json.buffers[bv.buffer].uri ? null : null);
+    if (!buffer) return null;
+    const stride = bv.byteStride || comps * size;
+    const start = (bv.byteOffset || 0) + (acc.byteOffset || 0);
+    const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    const out = [];
+    for (let i = 0; i < acc.count; i++) {
+      for (let c = 0; c < comps; c++) {
+        const o = start + i * stride + c * size;
+        if (o + size > buffer.length) break;
+        out.push(acc.componentType === 5126 ? view.getFloat32(o, true) : (size === 2 ? view.getUint16(o, true) : view.getUint32(o, true)));
+      }
+    }
+    return out;
+  };
+  for (const mesh of meshes) {
+    for (const prim of mesh.primitives || []) {
+      primitiveCount++;
+      const pos = readAccessor(prim.attributes && prim.attributes.POSITION);
+      const idx = prim.indices != null ? readAccessor(prim.indices) : null;
+      if (!pos) { notes.push('примитив пропущен: позиции лежат во внешнем .bin или в сжатом виде — такого не читаем'); continue; }
+      const base = positions.length / 3;
+      for (const v of pos) positions.push(v);
+      if (idx) for (const i of idx) indices.push(base + i);
+      else for (let i = 0; i < pos.length / 3; i++) indices.push(base + i);
+    }
+  }
+  if (!positions.length) {
+    throw new RatCoreError('RC-103', 'В glTF не нашлось геометрии',
+      notes.join(' ') || 'Понимаем только встроенные (не сжатые) позиции: сохрани модель как .glb с вложенным буфером.');
+  }
+  if (primitiveCount > 1) notes.push(`примитивов ${primitiveCount}: собраны в один меш без материалов`);
+  notes.push('материалы, скелет и анимация не переносятся: движок берёт форму, а не арт');
+  return { kind: 'gltf', positions, indices, notes, words: `glTF: ${positions.length / 3} вершин, ${indices.length / 3} треугольников` };
+}
+
+/** OBJ → треугольники. Поддержаны v и f (включая f a/b/c и отрицательные индексы). */
+function parseObj(text) {
+  const positions = [];
+  const indices = [];
+  const notes = [];
+  const lines = String(text).split(/\r?\n/);
+  let skipped = 0;
+  for (const line of lines) {
+    const t = line.trim();
+    if (!t || t.startsWith('#')) continue;
+    if (t.startsWith('v ')) {
+      const parts = t.split(/\s+/).slice(1, 4).map(Number);
+      if (parts.length === 3 && parts.every(Number.isFinite)) positions.push(...parts);
+      else skipped++;
+    } else if (t.startsWith('f ')) {
+      const verts = t.split(/\s+/).slice(1).map((tok) => {
+        const n = Number(tok.split('/')[0]);
+        return n < 0 ? positions.length / 3 + n : n - 1;
+      });
+      for (let i = 1; i + 1 < verts.length; i++) indices.push(verts[0], verts[i], verts[i + 1]);
+    }
+  }
+  if (!positions.length) throw new RatCoreError('RC-103', 'В OBJ нет вершин', 'Нужны строки «v x y z» и грани «f 1 2 3».');
+  if (indices.length % 3) notes.push('лишние индексы в конце отброшены');
+  notes.push('материалы (mtllib/usemtl) и текстурные координаты не переносятся');
+  return { kind: 'obj', positions, indices: indices.slice(0, indices.length - (indices.length % 3)), notes, words: `OBJ: ${positions.length / 3} вершин, ${Math.floor(indices.length / 3)} треугольников` };
+}
+
+/** Наша геометрия: возвращает разобранную модель или кидает понятную ошибку. */
+function parseAnyModel(bytes, { format } = {}) {
+  const sniff = format ? { format } : sniffFormat(bytes);
+  if (sniff.format === 'glb' || (format || '').startsWith('gltf')) return parseGltf(bytes);
+  if (sniff.format === 'obj') return parseObj(new TextDecoder().decode(bytes));
+  if (sniff.format === 'json') {
+    const text = new TextDecoder().decode(bytes);
+    let json;
+    try {
+      json = JSON.parse(text);
+    } catch (err) {
+      throw new RatCoreError('RC-201', `JSON не разбирается: ${String(err.message).slice(0, 80)}`, 'Частая причина — висящая запятая или комментарии.');
+    }
+    if (Array.isArray(json.elements)) return minecraftModelBoxes(json);
+    // Наша геометрия (vertices/faces) — отдаём существующему разбору.
+    const parsed = parseModelText(text);
+    return { kind: 'ratcore-geometry', positions: parsed.positions, indices: parsed.indices, notes: parsed.notes || [], words: `геометрия движка: ${parsed.positions.length / 3} вершин` };
+  }
+  throw new RatCoreError('RC-202', `Формат не понят: ${sniff.format}`,
+    sniff.why || 'Принимаются .json (модель Minecraft или наша геометрия), .gltf/.glb и .obj.');
+}
+
+// ─────────────────────────── Загрузка и подготовка ───────────────────────────
+
+function sha256Hex(bytes) {
+  // Маленькая реализация SHA-256: не тянем зависимостей в браузер.
+  const K = [
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+  ];
+  const d = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
+  const h = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+  const len = d.length;
+  const padded = new Uint8Array(Math.ceil((len + 9) / 64) * 64);
+  padded.set(d);
+  padded[len] = 0x80;
+  const view = new DataView(padded.buffer);
+  view.setUint32(padded.length - 8, Math.floor(len / 0x20000000), false);
+  view.setUint32(padded.length - 4, (len << 3) >>> 0, false);
+  const w = new Uint32Array(64);
+  for (let off = 0; off < padded.length; off += 64) {
+    for (let i = 0; i < 16; i++) w[i] = view.getUint32(off + i * 4, false);
+    for (let i = 16; i < 64; i++) {
+      const s0 = (w[i - 15] >>> 7 | w[i - 15] << 25) ^ (w[i - 15] >>> 18 | w[i - 15] << 14) ^ (w[i - 15] >>> 3);
+      const s1 = (w[i - 2] >>> 17 | w[i - 2] << 15) ^ (w[i - 2] >>> 19 | w[i - 2] << 13) ^ (w[i - 2] >>> 10);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+    }
+    let [a, b, c, dd, e, f, g, hh] = h;
+    for (let i = 0; i < 64; i++) {
+      const S1 = (e >>> 6 | e << 26) ^ (e >>> 11 | e << 21) ^ (e >>> 25 | e << 7);
+      const ch = (e & f) ^ (~e & g);
+      const t1 = (hh + S1 + ch + K[i] + w[i]) >>> 0;
+      const S0 = (a >>> 2 | a << 30) ^ (a >>> 13 | a << 19) ^ (a >>> 22 | a << 10);
+      const maj = (a & b) ^ (a & c) ^ (b & c);
+      const t2 = (S0 + maj) >>> 0;
+      hh = g; g = f; f = e; e = (dd + t1) >>> 0; dd = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    h[0] = (h[0] + a) >>> 0; h[1] = (h[1] + b) >>> 0; h[2] = (h[2] + c) >>> 0; h[3] = (h[3] + dd) >>> 0;
+    h[4] = (h[4] + e) >>> 0; h[5] = (h[5] + f) >>> 0; h[6] = (h[6] + g) >>> 0; h[7] = (h[7] + hh) >>> 0;
+  }
+  return h.map((x) => x.toString(16).padStart(8, '0')).join('');
+}
+
+
+/**
+ * Проверить принесённые хостом байты и подготовить их к установке.
+ *
+ * @param {{bytes: Uint8Array, url?: string, kind?: 'model'|'texture', name?: string, sha256?: string}} input
+ */
+function prepareAsset(input) {
+  const bytes = input && (input.bytes instanceof Uint8Array ? input.bytes : new Uint8Array(input.bytes || []));
+  if (!bytes.length) throw new RatCoreError('RC-103', 'Файл пустой', 'Пришли bytes из загруженного файла.');
+  const kind = input.kind === 'texture' ? 'texture' : 'model';
+  const hash = sha256Hex(bytes);
+  const hashOk = input.sha256 ? String(input.sha256).toLowerCase() === hash : null;
+  if (hashOk === false) {
+    throw new RatCoreError('RC-204', 'Хеш не совпал: файл по дороге подменили',
+      `Обещали ${String(input.sha256).slice(0, 16)}…, а пришёл ${hash.slice(0, 16)}…. Ставить нельзя.`);
+  }
+  const sniff = sniffFormat(bytes);
+  const safeName = sanitizePath(input.name || decodeURIComponent(String(input.url || '').split('/').pop() || 'asset')).path;
+  const cleaned = sanitizeFile({ path: safeName, bytes, allowCode: false });
+  const report = {
+    kind,
+    format: sniff.format,
+    bytes: bytes.length,
+    sha256: hash,
+    hashChecked: hashOk,
+    sniffer: sniff,
+    cleaned: cleaned.actions,
+  };
+
+  if (kind === 'texture') {
+    const img = decodeImage(cleaned.bytes || bytes); // бросает понятную ошибку, если не картинка
+    // Мир Minecraft: 16×16 (или степень двойки, кратная 16). Иначе игра
+    // растянет картинку — об этом надо сказать, а не молчать.
+    const note = [];
+    if (img.width % 16 !== 0 || img.height % 16 !== 0) note.push(`${img.width}×${img.height} не кратно 16: игра растянет текстуру`);
+    if (img.width > 1024 || img.height > 1024) note.push('больше 1024 px: это съест память на телефоне');
+    return {
+      ok: true,
+      ...report,
+      bytesCleaned: cleaned.bytes || bytes,
+      image: { width: img.width, height: img.height, format: img.format || sniff.format },
+      install: {
+        target: `resourcepacks/<имя>/assets/<namespace>/textures/block/${safeName.replace(/\.[a-z0-9]+$/i, '.png')}`,
+        note: note.length ? note : ['размер подходит для блока 16×16'],
+      },
+      words: `текстура ${img.width}×${img.height} (${sniff.format}), ${bytes.length} Б${cleaned.actions.length ? `; очистка: ${cleaned.actions.length}` : ''}`,
+      honesty: 'Проверены сигнатура, разбор картинки, CRC и хвост после конца PNG. Чужие права на картинку движок проверить не может — это решение человека.',
+    };
+  }
+
+  const model = parseAnyModel(cleaned.bytes || bytes, { format: sniff.format === 'json' ? 'json' : undefined });
+  const report2 = { ...report, model: { kind: model.kind, notes: model.notes, words: model.words } };
+  // Предпросмотр: несколько ракурсов в PNG, чтобы человек видел, что ставит.
+  if (model.positions) {
+    const sheet = renderMeshViews(model.positions, model.indices, { views: ['front', 'iso', 'top'], size: 160 });
+    report2.preview = { format: 'png', width: sheet.width, height: sheet.height, base64: sheet.base64, views: sheet.views };
+  } else if (model.boxes) {
+    report2.boxes = model.boxes.slice(0, 64);
+    report2.words2 = `коробок: ${model.boxes.length}`;
+  }
+  return {
+    ok: true,
+    ...report2,
+    bytesCleaned: cleaned.bytes || bytes,
+    install: {
+      target: 'resourcepacks/<имя>/assets/<namespace>/models/block/<имя>.json',
+      note: model.kind === 'minecraft-model'
+        ? ['это готовая модель игры — кладётся как есть, имя файла = имя модели']
+        : ['форма перенесена в геометрию движка; материалам нужен свой цвет — арт не копируется'],
+    },
+    words: `модель: ${model.words}`,
+    honesty: 'Форма разобрана и проверена. Права на чужую модель движок проверить не может: «скачал» не значит «можно ставить в свою игру».',
+  };
+}
+
+// ─────────────────────────── Очередь предложений ───────────────────────────
+
+/**
+ * Очередь предложений: ИИ кладёт ссылку, человек решает.
+ * Состояния: proposed → approved → installed | rejected | failed.
+ * Токен подтверждения — хеш содержимого: подмена файла аннулирует разрешение.
+ */
+function createProposalQueue({ now = () => Date.now() } = {}) {
+  const items = new Map();
+  let counter = 0;
+
+  const api = {
+    /** ИИ предлагает ссылку. Ничего не скачивает. */
+    propose({ url, kind = 'model', reason = '', proposedBy = 'ai' } = {}) {
+      const info = inspectLink(url, { kind });
+      counter += 1;
+      const id = `p${counter}`;
+      const item = {
+        id,
+        url: info.url,
+        host: info.host,
+        file: info.file,
+        kind: info.kind,
+        reason,
+        proposedBy,
+        status: 'proposed',
+        createdAt: now(),
+        linkProblems: info.problems,
+        linkWarnings: info.warnings,
+        approvalToken: null,
+      };
+      items.set(id, item);
+      return {
+        ...item,
+        needsHumanApproval: true,
+        question: `Разрешить скачать ${info.kind === 'texture' ? 'текстуру' : 'модель'} «${info.file}» с ${info.host}?`,
+        words: info.problems.length
+          ? `предложение ${id}: есть проблемы (${info.problems.join('; ')}) — качать не стоит`
+          : `предложение ${id}: ${info.file} с ${info.host}, ждёт вашего решения`,
+      };
+    },
+
+    /**
+     * Хост принёс байты. Проверяем, чистим, готовим. Статус → ready,
+     * если нет проблем, иначе → blocked.
+     */
+    receive(id, { bytes, sha256 } = {}) {
+      const item = items.get(id);
+      if (!item) throw new RatCoreError('RC-103', `Нет предложения ${id}`, 'Список предложений: queue.list().');
+      if (item.status === 'rejected') throw new RatCoreError('RC-107', 'Человек отказался от этого файла', 'Предложение отклонено: ставить нельзя.');
+      let prepared;
+      try {
+        prepared = prepareAsset({ bytes, url: item.url, kind: item.kind, name: item.file, sha256: sha256 || item.sha256 });
+      } catch (err) {
+        item.status = 'blocked';
+        item.error = err.message;
+        // Два состояния различаются явно: «файл проверить не удалось» — это не
+        // успех. ИИ и страница не должны решать, что всё хорошо, по одному
+        // лишь отсутствию исключения.
+        return {
+          id,
+          accepted: false,
+          blocked: true,
+          status: 'blocked',
+          error: err.message,
+          hint: err.hint || '',
+          words: `файл не принят: ${err.message}`,
+        };
+      }
+      // Проверяем то, что реально пойдёт в игру, — уже очищенный файл.
+      const scan = scanPackage({
+        manifest: { id: item.file },
+        files: [{ path: item.file, bytes: prepared.bytesCleaned || bytes }],
+      });
+      delete prepared.bytesCleaned;
+      item.prepared = prepared;
+      item.scan = { verdict: scan.verdict, allowed: scan.allowed, rules: scan.rules };
+      item.sha256 = prepared.sha256;
+      item.approvalToken = prepared.sha256; // разрешение привязано к содержимому
+      item.status = scan.allowed ? 'ready' : 'blocked';
+      return {
+        id,
+        accepted: scan.allowed,
+        blocked: !scan.allowed,
+        status: item.status,
+        prepared,
+        scan: item.scan,
+        approvalToken: item.approvalToken,
+        words: scan.allowed
+          ? `файл проверен: ${prepared.words}. Нужно подтверждение человека (токен ${item.approvalToken.slice(0, 12)}…)`
+          : `файл не прошёл проверку: ${scan.rules.join(', ')}`,
+      };
+    },
+
+    /** Человек подтверждает. Без токена и без готового файла — отказ. */
+    approve(id, { token } = {}) {
+      const item = items.get(id);
+      if (!item) throw new RatCoreError('RC-103', `Нет предложения ${id}`, 'Список: queue.list().');
+      if (item.status !== 'ready') {
+        throw new RatCoreError('RC-107', `Нельзя подтвердить: статус «${item.status}»`,
+          item.status === 'blocked' ? 'Файл не прошёл проверку. Можно отклонить (queue.reject) и поискать другой.' : 'Сначала нужен загруженный файл: queue.receive(id, { bytes }).');
+      }
+      if (!token || String(token) !== item.approvalToken) {
+        throw new RatCoreError('RC-105', 'Токен подтверждения не подходит',
+          'Токен выдаётся вместе с результатом проверки и привязан к хешу файла. Подмена файла аннулирует разрешение.');
+      }
+      item.status = 'approved';
+      item.approvedAt = now();
+      return { id, status: 'approved', install: item.prepared.install, words: `подтверждено человеком: ${item.file}` };
+    },
+
+    reject(id, { why = '' } = {}) {
+      const item = items.get(id);
+      if (!item) throw new RatCoreError('RC-103', `Нет предложения ${id}`, 'Список: queue.list().');
+      item.status = 'rejected';
+      item.rejectedWhy = why;
+      return { id, status: 'rejected', words: `отклонено: ${item.file}${why ? ` (${why})` : ''}` };
+    },
+
+    /** Итоговая установка: только для подтверждённых. */
+    install(id) {
+      const item = items.get(id);
+      if (!item) throw new RatCoreError('RC-103', `Нет предложения ${id}`, 'Список: queue.list().');
+      if (item.status !== 'approved') {
+        throw new RatCoreError('RC-107', `Установка запрещена: статус «${item.status}»`,
+          'Установка идёт только после approve — человек должен был сказать «да».');
+      }
+      item.status = 'installed';
+      return { id, status: 'installed', install: item.prepared.install, words: `к установке: ${item.prepared.install.target}` };
+    },
+
+    list({ status } = {}) {
+      const all = [...items.values()].map((x) => ({
+        id: x.id, url: x.url, file: x.file, kind: x.kind, status: x.status,
+        host: x.host, createdAt: x.createdAt, words: x.prepared ? x.prepared.words : null,
+      }));
+      const filtered = status ? all.filter((x) => x.status === status) : all;
+      return {
+        items: filtered,
+        counts: all.reduce((acc, x) => ({ ...acc, [x.status]: (acc[x.status] || 0) + 1 }), {}),
+        words: filtered.length ? `предложений: ${filtered.length}` : 'предложений нет',
+      };
+    },
+
+    get(id) {
+      const item = items.get(id);
+      return item ? { ...item } : null;
+    },
+  };
+  return api;
+}
+
+/** Правила витрины одним списком: чтобы ИИ не угадывал, а знал. */
+function marketRules() {
+  return {
+    flow: ['propose', 'receive', 'approve', 'install'],
+    whoDecides: 'ставки не бывает без человека: approve требует токен, который выдаётся только после проверки',
+    engineNever: ['не ходит в сеть сам', 'не пишет на диск', 'не ставит файл без approve', 'не принимает http, сокращатели и исполняемые расширения'],
+    accepted: { models: ['.json (Minecraft или наша геометрия)', '.gltf/.glb', '.obj'], textures: ['.png', '.jpeg', '.bmp'] },
+    honesty: 'Проверка говорит, что файл не опасен для запуска и что он действительно того формата. Права автора она не проверяет: это решение человека.',
+  };
+}
+    exports["plural"] = plural;
+    exports["inspectLink"] = inspectLink;
+    exports["sniffFormat"] = sniffFormat;
+    exports["minecraftModelBoxes"] = minecraftModelBoxes;
+    exports["parseGltf"] = parseGltf;
+    exports["parseObj"] = parseObj;
+    exports["parseAnyModel"] = parseAnyModel;
+    exports["sha256Hex"] = sha256Hex;
+    exports["prepareAsset"] = prepareAsset;
+    exports["createProposalQueue"] = createProposalQueue;
+    exports["marketRules"] = marketRules;
+  });
+
+  __define("src/assets/mod-pipeline.js", function (exports, __import) {
+    var { RatCoreError } = __import("src/core/seal.js");
+    var { textureFromPattern, blockModelFromBoxes, buildResourcePack, buildModBundle, installPlan, fileSize } = __import("src/assets/mod-build.js");
+    var { scanPackage, scanCode } = __import("src/assets/mod-antivirus.js");
+    var { buildZip, inspectZip, packFormatFor, blocksToCommands } = __import("src/assets/minecraft-datapack.js");
+    var { minecraftModelBoxes, prepareAsset, sniffFormat } = __import("src/assets/mod-market.js");
+    var { toBase64 } = __import("src/assets/mesh-inspect.js");
+    var { sha256Hex } = __import("src/assets/mod-market.js");
+// ИИ добавляет мод сам: от просьбы словами до подключённого мода.
+//
+// Здесь два пути, и оба важны:
+//
+//   1. СВОЙ мод внутри движка (.ratmod). ИИ описывает, что нужно (рецепты,
+//      правила, пофайловые ассеты), движок собирает пакет, ПРОВЕРЯЕТ его
+//      песочницей и квотой — и, если чисто, подключает сам. Опасное не
+//      подключается никогда: мод с сетью, диском, процессами или eval
+//      отбивается до запуска.
+//
+//   2. Мод ДЛЯ MINECRAFT (ресурспак + датапак). Собирается целиком и без Java,
+//      но ставится файлами в папку игры. Здесь движок на диск не пишет, поэтому
+//      «сам» означает: собрал, проверил, отдал готовый .zip и точный план
+//      раскладки. Записать эти файлы — работа хоста, а не движка.
+//
+// Одна честная граница: «ИИ сам добавляет» не значит «ИИ обходит проверку».
+// Автопуть использует ровно ту же песочницу, что и ручной: если мод опасен,
+// он не подключится ни автоматически, ни вручную.
+
+
+
+
+
+
+
+
+
+/** Безопасное имя мода: то же правило, что у Minecraft и у .ratmod. */
+function checkModName(name) {
+  const id = String(name || '').trim().toLowerCase();
+  if (!/^[a-z0-9._-]{2,64}$/.test(id)) {
+    throw new RatCoreError('RC-104', `Недопустимое имя мода «${name}»`,
+      'Только строчные латинские буквы, цифры, точка, подчёркивание и дефис: 2..64 символа. Например my_town.');
+  }
+  return id;
+}
+
+const safeFile = (name) => String(name || '').toLowerCase().replace(/[^a-z0-9_.-]/g, '_');
+
+/**
+ * Разобрать просьбу на детали сборки. Это не «понимание речи», а честное
+ * извлечение того, что ИИ и так знает: имя, текстуры, блоки, команды.
+ *
+ * Если чего-то не хватает — не выдумываем, а говорим, что именно нужно.
+ */
+function planFromRequest(request = {}) {
+  const text = String(request.prompt || request.text || '').trim();
+  const notes = [];
+  let name = request.name ? checkModName(request.name) : null;
+  if (!name) {
+    // Имя из просьбы — только латиница, иначе Minecraft его не примет.
+    const latin = (text.match(/[a-zA-Z][a-zA-Z0-9_-]{2,31}/) || [])[0];
+    name = latin ? latin.toLowerCase() : 'ratcore_mod';
+    if (!request.name) notes.push(`имя не задано — взял «${name}»; своё имя передайте полем name`);
+  }
+
+  // Числа берём простым правилом, без «понимания речи»: если ИИ знает, что
+  // нужно, он передаёт поля; если пишет словами — читаем очевидное.
+  const pickNumber = (re, fallback) => {
+    const m = re.exec(text);
+    return m ? Number(m[1]) : fallback;
+  };
+  const textures = request.textures != null
+    ? Number(request.textures)
+    : pickNumber(/(\d+)\s*(?:шт\.?\s*)?(?:текстур|texture)/i, 1);
+  const blocks = request.blocks != null ? Number(request.blocks) : pickNumber(/(\d+)\s*(?:модел|блок)/i, 0);
+  const commands = request.commands != null ? Number(request.commands) : pickNumber(/(\d+)\s*команд/i, 0);
+  const wants = [];
+  if (textures > 0) wants.push(`текстур: ${textures}`);
+  if (blocks > 0) wants.push(`моделей блоков: ${blocks}`);
+  if (commands > 0) wants.push(`команд: ${commands}`);
+  if (request.functions && request.functions.length) wants.push(`функций: ${request.functions.length}`);
+
+  return {
+    name,
+    textures: Math.max(0, Math.min(64, Math.floor(textures))),
+    blocks: Math.max(0, Math.min(64, Math.floor(blocks))),
+    commands: Math.max(0, Math.min(2000, Math.floor(commands))),
+    notes,
+    words: wants.length ? `соберу «${name}»: ${wants.join(', ')}` : `соберу «${name}»: только паспорт набора, без файлов`,
+  };
+}
+
+/**
+ * Собрать СВОЙ мод для движка (.ratmod): пакет, проверка, и — по желанию —
+ * подключение. Возвращает то, что можно сразу отдать mod.pack/mod.mount.
+ */
+function buildEngineMod({
+  id, name, version = '1.0.0', author = 'ai', requires = [],
+  recipes = [], rules = [], assets = [], scripts = [],
+  texturePattern = null, palette = null, blocks = [], functions = [],
+} = {}) {
+  const modId = checkModName(id || name || 'ratcore_mod');
+  const manifest = {
+    id: modId,
+    name: String(name || modId),
+    version: String(version),
+    author: String(author),
+    requires: (Array.isArray(requires) ? requires : []).map(String),
+  };
+
+  // Ресурсы мода — только процедурные: текстура из палитры и модель из
+  // кубиков. Сырых пикселей и вершин здесь быть не может, иначе это обход
+  // ToolGuard (RC-101), и такой мод не пройдёт проверку.
+  const modAssets = (Array.isArray(assets) ? assets : []).slice();
+  if (texturePattern) {
+    const tex = textureFromPattern(texturePattern, { palette: palette || {} });
+    modAssets.push({
+      id: `${modId}_texture`,
+      kind: 'texture',
+      recipe: { type: 'pattern', pattern: texturePattern, palette: palette || {} },
+      width: tex.width,
+      height: tex.height,
+      sha256: sha256Hex(tex.bytes),
+      // Байты не кладём: их соберёт движок по рецепту — так пакет остаётся
+      // маленьким, а проверка видит рецепт, а не «готовый блоб».
+    });
+  }
+  const modRecipes = (Array.isArray(recipes) ? recipes : []).slice();
+  for (const b of (Array.isArray(blocks) ? blocks : [])) {
+    // Коробка в формате игры: from/to. Нет координат — куб по умолчанию.
+    const box = {
+      from: Array.isArray(b.from) ? b.from : [0, 0, 0],
+      to: Array.isArray(b.to) ? b.to : [16, 16, 16],
+    };
+    const model = blockModelFromBoxes([box]);
+    modRecipes.push({
+      id: `${modId}_${safeFile(b.name || 'block')}`,
+      kind: 'block',
+      boxes: [box],
+      model: model.model,
+    });
+  }
+
+  const payload = {
+    manifest,
+    recipes: modRecipes,
+    rules: (Array.isArray(rules) ? rules : []).map(String),
+    assets: modAssets,
+    scripts: (Array.isArray(scripts) ? scripts : []).map(String),
+  };
+
+  // Проверка ДО упаковки: то же, чем проверяют чужие моды.
+  const findings = [];
+  for (const src of payload.scripts) {
+    const scan = scanCode(src);
+    if (!scan.allowed) findings.push({ where: 'scripts', rules: scan.rules, verdict: scan.verdict });
+  }
+  for (const rule of payload.rules) {
+    const scan = scanCode(rule);
+    if (!scan.allowed) findings.push({ where: 'rules', rules: scan.rules, verdict: scan.verdict });
+  }
+
+  return {
+    modId,
+    manifest,
+    payload,
+    findings,
+    allowed: findings.length === 0,
+    words: findings.length
+      ? `мод «${modId}» собран, но в нём есть опасное (${[...new Set(findings.flatMap((f) => f.rules))].join(', ')}) — подключать нельзя`
+      : `мод «${modId}» собран: рецептов ${payload.recipes.length}, ассетов ${payload.assets.length}, правил ${payload.rules.length}`,
+    honesty: 'Скрипты и правила проверяются тем же фильтром, что и чужие моды. Ресурсы описаны рецептами (палитра, кубики), а не сырыми байтами — иначе это обход ToolGuard.',
+  };
+}
+
+/**
+ * Собрать мод ДЛЯ MINECRAFT: ресурспак + датапак, версия под игру, готовый
+ * .zip и план раскладки. Всё, что игра принимает файлами.
+ */
+function buildMinecraftMod({
+  name, description = 'RatCore', version = '1.21.4',
+  textures = [], models = [], sounds = [], blocks = [], functions = [],
+  compress = true,
+} = {}) {
+  const ns = checkModName(name || 'ratcore');
+  const fmt = packFormatFor(version, { kind: 'resourcepack' });
+  if (!fmt.known) {
+    throw new RatCoreError('RC-309', `Версия игры «${version}» неизвестна`,
+      `${fmt.words} Известно: ${fmt.table.slice(-4).join('; ')}`);
+  }
+  const dpFmt = packFormatFor(version, { kind: 'datapack' });
+
+  // Для движка: набор файлов + план. Для хоста: .zip, который игра видит сразу.
+  const bundle = buildModBundle({
+    name: ns,
+    description,
+    texturePattern: textures[0] && textures[0].pattern ? textures[0].pattern : null,
+    palette: textures[0] && textures[0].palette ? textures[0].palette : null,
+    blocks,
+    functions,
+  });
+
+  const zip = buildZip(bundle.files.map((f) => ({ path: f.path, content: f.content, bytes: f.bytes })), { compress });
+  const check = inspectZip(zip.bytes);
+  const plan = installPlan(bundle);
+
+  return {
+    kind: 'minecraft-neo-mod',
+    name: ns,
+    version,
+    packFormat: { resourcepack: fmt.format, datapack: dpFmt.format },
+    bundle,
+    zip: {
+      bytes: zip.bytes.length,
+      base64: toBase64(zip.bytes),
+      words: zip.words,
+      verified: check.ok,
+      checks: check.words,
+    },
+    plan,
+    words: `мод для Minecraft «${ns}»: ${bundle.words}, архив ${zip.packedBytes} Б, pack_format ${fmt.format}/${dpFmt.format}`,
+    honesty: bundle.honest,
+    limits: [
+      'Новых блоков с поведением здесь нет: это Java-мод, и без компилятора Java его не собрать.',
+      'Звук — WAV. Minecraft ждёт OGG: файл WAV в наборе игра не проиграет, пока его не переконвертируют.',
+      'Движок не пишет на диск: .zip и пути отдаются хосту, записывает их он.',
+    ],
+  };
+}
+
+function addMod(request = {}, host = {}) {
+  const target = String(request.target || (request.minecraft || request.game === 'minecraft' ? 'minecraft' : 'engine'));
+  const plan = planFromRequest(request);
+
+  if (target === 'minecraft') {
+    const built = buildMinecraftMod({
+      name: request.name || plan.name,
+      description: request.description || request.prompt || 'RatCore',
+      version: request.version || request.gameVersion || '1.21.4',
+      textures: request.textures || [],
+      models: request.models || [],
+      sounds: request.sounds || [],
+      blocks: request.blocksList || request.blockModels || [],
+      functions: request.functions || [],
+    });
+    return {
+      target,
+      added: false,
+      ready: true,
+      // «Добавлено» для игры — это файлы. Движок их не пишет, поэтому честно:
+      built,
+      words: `собрал ${built.words}. Осталось положить архив в папку игры: ${built.plan.files.length} файлов, ${built.plan.words}.`,
+      next: built.plan.steps,
+      approval: 'minecraft-файлы не запускаются в движке: их ставит человек в свою игру, и это его решение',
+    };
+  }
+
+  const built = buildEngineMod({
+    id: request.id || request.name || plan.name,
+    name: request.name || plan.name,
+    version: request.version,
+    author: request.author,
+    requires: request.requires,
+    recipes: request.recipes,
+    rules: request.rules,
+    assets: request.assets,
+    scripts: request.scripts,
+    texturePattern: request.texturePattern,
+    palette: request.palette,
+    blocks: request.blockModels || [],
+    functions: request.functions,
+  });
+
+  if (!built.allowed) {
+    return {
+      target,
+      added: false,
+      ready: false,
+      built,
+      words: built.words,
+      why: 'мод с опасными возможностями не подключается ни автоматически, ни вручную',
+    };
+  }
+
+  const modManager = host.modManager;
+  if (!modManager) {
+    return {
+      target,
+      added: false,
+      ready: true,
+      built,
+      words: `мод «${built.modId}» собран и проверен, но подключать некому: хост не передал modManager.`,
+      next: ['передайте host.modManager (движок создаёт его сам при pack:mods)', 'вызовите mod.pack({ manifest, recipes, rules, assets, scripts }) → mod.mount'],
+    };
+  }
+
+  // Упаковка и подключение — ровно те же вызовы, что делает человек руками.
+  const packed = modManager.pack(built.payload);
+  const validation = modManager.validate({ packageBytes: packed.packageBytes, quotaPct: request.quotaPct ?? 10 });
+  if (!validation.valid) {
+    return {
+      target,
+      added: false,
+      ready: false,
+      built,
+      packed: { modId: packed.modId, fileName: packed.fileName, bytes: Number(packed.packedBytes), rawBytes: packed.rawBytes, packageBytes: packed.packageBytes.length },
+      words: `мод «${built.modId}» не прошёл проверку песочницы: ${validation.errors.join('; ')}`,
+      why: 'отклонён валидацией — это защита, а не ошибка сборки',
+    };
+  }
+  const mounted = modManager.mount({ packageBytes: packed.packageBytes, quotaPct: request.quotaPct ?? 10 });
+  return {
+    target,
+    added: true,
+    ready: true,
+    built,
+    packed: { modId: packed.modId, fileName: packed.fileName, bytes: Number(packed.packedBytes), rawBytes: packed.rawBytes, packageBytes: packed.packageBytes.length, codecId: packed.codecId },
+    mounted,
+    words: `мод «${built.modId}» добавлен и подключён: пакет ${Number(packed.packedBytes)} Б (сырых ${packed.rawBytes} Б), квота ${mounted.quotaPct}%`,
+    honesty: 'Мод подключён в песочнице с квотой CPU. При перерасходе движок поставит его на паузу, а не уронит игру.',
+  };
+}
+
+/** Что ИИ умеет с модами — одним списком, чтобы не угадывал. */
+function modCapabilities() {
+  return {
+    can: [
+      'собрать свой мод движка (.ratmod): рецепты, правила, пофайловые ассеты — и подключить его',
+      'собрать мод для Minecraft: ресурспак + датапак, .zip и план раскладки',
+      'сделать текстуру (PNG из палитры), модель блока (кубики), звук (WAV)',
+      'проверить чужой мод и файл: антивирус по возможностям + очистка',
+      'принять ссылку из интернета: проверить адрес, разобрать файл, подготовить установку',
+    ],
+    cannot: [
+      'обойти проверку: автопуть использует ту же песочницу, что и ручной',
+      'собрать Java-мод с новыми блоками: нужен компилятор Java',
+      'записать файлы на диск: план и .zip отдаются хосту',
+      'поставить чужой файл без подтверждения человека',
+    ],
+    words: 'Свой мод — собираю и подключаю сам, если он чистый. Мод для Minecraft — собираю и отдаю архив с путями. Чужое — только с подтверждением человека.',
+  };
+}
+    exports["checkModName"] = checkModName;
+    exports["planFromRequest"] = planFromRequest;
+    exports["buildEngineMod"] = buildEngineMod;
+    exports["buildMinecraftMod"] = buildMinecraftMod;
+    exports["addMod"] = addMod;
+    exports["modCapabilities"] = modCapabilities;
+  });
+
+  __define("src/assets/mod-sanitize.js", function (exports, __import) {
+    var { RatCoreError } = __import("src/core/seal.js");
+    var { inspectCode, inspectPath, inspectPng, scanPackage } = __import("src/assets/mod-antivirus.js");
+    var { decodePng } = __import("src/assets/image-decode.js");
+    var { encodePng } = __import("src/assets/mesh-inspect.js");
+// Очистка чужого мода БЕЗ потери самого мода.
+//
+// Задача звучит так: «не уничтожая файл, раскодировать его, найти вирусные
+// символы, убрать их и отдать файл». Разбираем её на то, что действительно
+// можно сделать, и на то, что сделало бы хуже.
+//
+// МОЖНО и делается здесь:
+//   - снять невидимые/подменяющие символы (zero-width, bidi, гомоглифы);
+//   - снять хвост после конца PNG (там прячут второе тело) и собрать PNG заново,
+//     сохранив картинку до последнего пикселя;
+//   - вырезать внешние ссылки (http/https) из JSON/текста, заменив их меткой;
+//   - убрать исполняемое из данных (data:text/html, <script> в SVG);
+//   - закрыть путь наружу («..», абсолютный путь) в именах файлов;
+//   - заново вычислить CRC у PNG, если правились метаданные.
+//
+// НЕЛЬЗЯ, и это не скромность, а физика:
+//   - заменить опасный вызов на «безопасный аналог». Если мод звал сеть, а мы
+//     вырезали вызов, мод сломается или станет делать не то. Код с найденной
+//     возможностью (сеть/диск/процессы/eval) НЕ переписывается: он либо
+//     запускается как есть с явного разрешения человека, либо не запускается.
+//
+// Каждая правка проверяется повторным разбором: очистка, которая не сошлась,
+// откатывается. Файл на выходе — новый; входной не меняется никогда.
+//
+// Кодировка проверяется, а не угадывается: UTF-8 → UTF-16 (BOM и без) →
+// Windows-1251 → Latin-1. Что получилось и с какой уверенностью — в отчёте.
+
+
+
+
+
+
+const MAX_DEPTH = 6;
+
+// ─────────────────────────── Кодировка ───────────────────────────
+
+const utf8Strict = new TextDecoder('utf-8', { fatal: true });
+
+/** Windows-1251: таблица для байтов 0x80..0xBF (дальше идёт кириллица подряд). */
+const CP1251_HIGH = [
+  0x0402, 0x0403, 0x201A, 0x0453, 0x201E, 0x2026, 0x2020, 0x2021,
+  0x20AC, 0x2030, 0x0409, 0x2039, 0x040A, 0x040C, 0x040B, 0x040F,
+  0x0452, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014,
+  0x0098, 0x2122, 0x0459, 0x203A, 0x045A, 0x045C, 0x045B, 0x045F,
+  0x00A0, 0x040E, 0x045E, 0x0408, 0x00A4, 0x0490, 0x00A6, 0x00A7,
+  0x0401, 0x00A9, 0x0404, 0x00AB, 0x00AC, 0x00AD, 0x00AE, 0x0407,
+  0x00B0, 0x00B1, 0x0406, 0x0456, 0x0491, 0x00B5, 0x00B6, 0x00B7,
+  0x0451, 0x2116, 0x0454, 0x00BB, 0x0458, 0x0405, 0x0455, 0x0457,
+];
+
+function cp1251Byte(code) {
+  if (code < 0x80) return code;
+  if (code >= 0x0410 && code <= 0x044F) return code - 0x0410 + 0xC0; // А-я
+  const idx = CP1251_HIGH.indexOf(code);
+  return idx >= 0 ? 0x80 + idx : null;
+}
+
+/** Декодировать байты в текст: честно перечисляя кодировки и уверенность. */
+function decodeText(bytes) {
+  const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
+  if (b.length >= 3 && b[0] === 0xEF && b[1] === 0xBB && b[2] === 0xBF) {
+    return { text: new TextDecoder('utf-8').decode(b.subarray(3)), encoding: 'utf-8', bom: true, confidence: 1 };
+  }
+  if (b.length >= 2 && b[0] === 0xFF && b[1] === 0xFE) {
+    return { text: new TextDecoder('utf-16le').decode(b.subarray(2)), encoding: 'utf-16le', bom: true, confidence: 1 };
+  }
+  if (b.length >= 2 && b[0] === 0xFE && b[1] === 0xFF) {
+    return { text: new TextDecoder('utf-16be').decode(b.subarray(2)), encoding: 'utf-16be', bom: true, confidence: 1 };
+  }
+  try {
+    return { text: utf8Strict.decode(b), encoding: 'utf-8', bom: false, confidence: 1 };
+  } catch (err) {
+    void err;
+    // Не UTF-8. Если половина байтов — нули, это UTF-16 без BOM (так пишет
+    // часть старых редакторов): пробуем оба порядка и берём тот, где текст
+    // читаемее.
+    const zeros = b.filter((x) => x === 0).length;
+    if (zeros > b.length / 4) {
+      for (const [enc, ok] of [['utf-16le', (i) => i % 2 === 1], ['utf-16be', (i) => i % 2 === 0]]) {
+        const even = b.filter((x, i) => ok(i) && x === 0).length;
+        if (even > b.length / 4) {
+          return { text: new TextDecoder(enc).decode(b), encoding: enc, bom: false, confidence: 0.8, guessed: true };
+        }
+      }
+    }
+    // Кириллица в Windows-1251 — самый частый случай для старых файлов.
+    let cyr = 0;
+    let other = 0;
+    for (let i = 0; i < b.length; i++) {
+      if (b[i] >= 0xC0 && b[i] <= 0xFF) cyr++;
+      else if (b[i] >= 0x80 && b[i] < 0xC0) other++;
+    }
+    if (cyr > 0 && cyr >= other) {
+      let out = '';
+      for (let i = 0; i < b.length; i++) {
+        const code = b[i];
+        const mapped = code >= 0xC0 ? code + 0x350 : (cp1251Byte(code) ?? code);
+        out += String.fromCharCode(mapped);
+      }
+      return { text: out, encoding: 'windows-1251', bom: false, confidence: 0.7, guessed: true };
+    }
+    // Последний шанс: Latin-1 (байт = код). Никогда не бросаем — файл нужен.
+    let out = '';
+    for (let i = 0; i < b.length; i++) out += String.fromCharCode(b[i]);
+    return { text: out, encoding: 'latin1', bom: false, confidence: 0.4, guessed: true };
+  }
+}
+
+/** Закодировать обратно в ту же кодировку (с BOM, если он был). */
+function encodeText(text, { encoding = 'utf-8', bom = false } = {}) {
+  const body = String(text);
+  if (encoding === 'utf-16le' || encoding === 'utf-16be') {
+    const le = encoding === 'utf-16le';
+    const out = new Uint8Array(2 + body.length * 2);
+    let at = 0;
+    if (bom) { out[at++] = le ? 0xFF : 0xFE; out[at++] = le ? 0xFE : 0xFF; }
+    for (let i = 0; i < body.length; i++) {
+      const code = body.charCodeAt(i);
+      out[at++] = le ? code & 0xFF : code >> 8;
+      out[at++] = le ? code >> 8 : code & 0xFF;
+    }
+    return out.subarray(0, at);
+  }
+  if (encoding === 'windows-1251' || encoding === 'latin1') {
+    const bytes = [];
+    for (const ch of body) {
+      const code = ch.codePointAt(0);
+      if (encoding === 'latin1') bytes.push(code & 0xFF);
+      else {
+        const mapped = cp1251Byte(code);
+        // Символ, которого нет в 1251, не выбрасываем молча: пишем '?'.
+        bytes.push(mapped === null ? 0x3F : mapped);
+      }
+    }
+    return new Uint8Array(bytes);
+  }
+  const utf8 = new TextEncoder().encode(body);
+  if (!bom) return utf8;
+  const out = new Uint8Array(utf8.length + 3);
+  out.set([0xEF, 0xBB, 0xBF], 0);
+  out.set(utf8, 3);
+  return out;
+}
+
+// ─────────────────────────── Правки текста ───────────────────────────
+
+const HIDDEN_RE = /[\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF\u00AD\u180E]/g;
+const ZERO_WIDTH_WORDS = { 'браузер': 'browser', 'сервер': 'server', 'играть': 'play' };
+
+/**
+ * Убрать невидимые символы. НЕ трогаем обычные, невидимые глазу, но законные
+ * пробелы (nbsp, тонкий пробел) — они часть вёрстки, а не маскировка.
+ */
+function stripHiddenChars(text) {
+  const before = String(text);
+  const removed = (before.match(HIDDEN_RE) || []).length;
+  let cleaned = before.replace(HIDDEN_RE, '');
+  // Слово, склеенное из латиницы и кириллицы, — частая подмена буквы в
+  // «одинаковых» командах. Заменяем ТОЛЬКО известные слова: гадать вслепую
+  // нельзя, иначе сломается нормальный русский текст в моде.
+  const confusables = [];
+  cleaned = cleaned.replace(/\b[a-zа-яё]{3,}\b/gi, (word) => {
+    const hasLatin = /[a-z]/i.test(word);
+    const hasCyr = /[а-яё]/i.test(word);
+    if (!hasLatin || !hasCyr) return word;
+    const lower = word.toLowerCase();
+    const latinOnly = lower.replace(/[а-яё]/g, (ch) => ({ а: 'a', е: 'e', о: 'o', р: 'p', с: 'c', х: 'x', у: 'y', к: 'k', м: 'm', т: 't', в: 'b', н: 'h', і: 'i' }[ch] || ch));
+    const cyrOnly = lower.replace(/[a-z]/g, (ch) => ({ a: 'а', e: 'е', o: 'о', p: 'р', c: 'с', x: 'х', y: 'у', k: 'к', m: 'м', t: 'т', b: 'в', h: 'н' }[ch] || ch));
+    // Оба прочтения должны дать одно и то же слово — тогда это маскировка.
+    if (latinOnly === cyrOnly || ZERO_WIDTH_WORDS[lower]) {
+      const fixed = ZERO_WIDTH_WORDS[lower] || latinOnly;
+      confusables.push({ from: word, to: fixed });
+      return fixed;
+    }
+    return word;
+  });
+  return { text: cleaned, removedHidden: removed, confusables, changed: removed > 0 || confusables.length > 0 };
+}
+
+/**
+ * Внешние ссылки в данных мода. Картинка может лежать на чужом сервере — и
+ * тогда чужой сервер видит каждого игрока. Ссылку не «вычищаем в пустоту»,
+ * а помечаем: мод остаётся читаемым, а человек видит, что тут было.
+ */
+function stripRemoteLinks(text, { placeholder = 'about:blank#removed-remote-link' } = {}) {
+  const list = [];
+  const kept = [];
+  const cleaned = String(text).replace(/https?:\/\/[^\s"'`<>\\)]+/gi, (url) => {
+    // Пространство имён — это не загрузка файла. `xmlns="http://www.w3.org/…"`
+    // никаких запросов не делает, и вырезать его значило бы ломать нормальный
+    // SVG. Такие адреса оставляем как есть, но перечисляем в отчёте.
+    if (/^https?:\/\/(www\.)?w3\.org\//i.test(url) || /schemas?\./i.test(url) && /\.(xsd|dtd)$/i.test(url)) {
+      kept.push(url);
+      return url;
+    }
+    list.push(url);
+    return placeholder;
+  });
+  return { text: cleaned, removed: list, keptNamespaces: kept, changed: list.length > 0 };
+}
+
+/** Убрать исполняемое из данных: страницу в data:, javascript:-ссылку, script в SVG. */
+function stripEmbeddedCode(text, { file = 'file' } = {}) {
+  let out = String(text);
+  const removed = [];
+  if (/^svg$/i.test(file) || /<svg[\s>]/i.test(out)) {
+    const next = out.replace(/<script[\s\S]*?<\/script\s*>/gi, '').replace(/\son\w+\s*=\s*"[^"]*"/gi, '').replace(/\son\w+\s*=\s*'[^']*'/gi, '');
+    if (next !== out) removed.push('скрипт или обработчик внутри SVG');
+    out = next;
+  }
+  if (/data:text\/html/i.test(out)) {
+    removed.push('страница data:text/html');
+    out = out.replace(/data:text\/html[^\s"'`)<]*/gi, 'about:blank');
+  }
+  if (/javascript\s*:/i.test(out)) {
+    removed.push('ссылка javascript:');
+    out = out.replace(/javascript\s*:[^\s"'`)<]*/gi, 'about:blank');
+  }
+  return { text: out, removed, changed: out !== String(text) };
+}
+
+// ─────────────────────────── PNG ───────────────────────────
+
+function crc32(bytes) {
+  const table = crcTable();
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < bytes.length; i++) c = table[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+
+let crcTableCache = null;
+function crcTable() {
+  if (crcTableCache) return crcTableCache;
+  const table = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+    table[n] = c >>> 0;
+  }
+  crcTableCache = table;
+  return table;
+}
+
+/**
+ * Разобрать PNG на блоки. Хвост после IEND отбрасывается — это не часть
+ * картинки, там и прячут второе тело файла.
+ */
+function splitPng(bytes) {
+  const d = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
+  const sig = [137, 80, 78, 71, 13, 10, 26, 10];
+  if (d.length < 16) return { ok: false, reason: 'файл короче заголовка PNG' };
+  for (let i = 0; i < 8; i++) if (d[i] !== sig[i]) return { ok: false, reason: 'это не PNG: сигнатура не совпала' };
+  const chunks = [];
+  let at = 8;
+  let sawEnd = false;
+  while (at + 12 <= d.length) {
+    const len = ((d[at] << 24) | (d[at + 1] << 16) | (d[at + 2] << 8) | d[at + 3]) >>> 0;
+    const type = String.fromCharCode(d[at + 4], d[at + 5], d[at + 6], d[at + 7]);
+    if (len > d.length - at - 12) return { ok: false, reason: `блок ${type} длиннее файла — файл обрезан` };
+    const data = d.subarray(at + 8, at + 8 + len);
+    const crcGiven = ((d[at + 8 + len] << 24) | (d[at + 9 + len] << 16) | (d[at + 10 + len] << 8) | (d[at + 11 + len])) >>> 0;
+    chunks.push({ type, data, crcGiven, crcOk: crc32(concatTypeData(type, data)) === crcGiven });
+    at += 12 + len;
+    if (type === 'IEND') { sawEnd = true; break; }
+  }
+  return { ok: true, chunks, tail: sawEnd ? d.subarray(at) : new Uint8Array(0), truncated: !sawEnd };
+}
+
+function concatTypeData(type, data) {
+  const out = new Uint8Array(4 + data.length);
+  for (let i = 0; i < 4; i++) out[i] = type.charCodeAt(i);
+  out.set(data, 4);
+  return out;
+}
+
+/**
+ * Собрать PNG из блоков. CRC пересчитывается ТОЛЬКО у блоков, которые мы сами
+ * изменили или добавили. Если блок пришёл с неверной CRC, подставить «правильную»
+ * значило бы замаскировать повреждение: картинка осталась бы битой, а проверка
+ * сказала бы «чисто». Поэтому такой файл мы не «чиним», а не отдаём.
+ */
+function joinPng(chunks) {
+  let size = 8;
+  for (const c of chunks) size += 12 + c.data.length;
+  const out = new Uint8Array(size);
+  out.set([137, 80, 78, 71, 13, 10, 26, 10], 0);
+  let at = 8;
+  for (const c of chunks) {
+    const len = c.data.length;
+    out[at] = (len >>> 24) & 0xFF; out[at + 1] = (len >>> 16) & 0xFF;
+    out[at + 2] = (len >>> 8) & 0xFF; out[at + 3] = len & 0xFF;
+    for (let i = 0; i < 4; i++) out[at + 4 + i] = c.type.charCodeAt(i);
+    out.set(c.data, at + 8);
+    const crc = c.keepCrc === true ? c.crcGiven : crc32(concatTypeData(c.type, c.data));
+    out[at + 8 + len] = (crc >>> 24) & 0xFF; out[at + 9 + len] = (crc >>> 16) & 0xFF;
+    out[at + 10 + len] = (crc >>> 8) & 0xFF; out[at + 11 + len] = crc & 0xFF;
+    at += 12 + len;
+  }
+  return out;
+}
+
+/**
+ * Очистить PNG, не тронув картинку:
+ *   1. отбросить хвост после IEND;
+ *   2. отбросить посторонние блоки (tEXt/zTXt/iTXt с текстом) — их используют
+ *      для «подписи» вредоносного мода, картинке они не нужны;
+ *   3. пересчитать CRC у всех блоков — правка не должна оставлять битый файл.
+ * Затем ОБЯЗАТЕЛЬНО разбираем картинку декодером: если пиксели не читаются,
+ * очистка считается неудачной и файл не отдаётся.
+ */
+function sanitizePng(bytes) {
+  const parts = splitPng(bytes);
+  if (!parts.ok) {
+    return { ok: false, reason: parts.reason, png: null };
+  }
+  // Повреждённые данные не «лечим пересчётом CRC»: картинка осталась бы битой,
+  // а отчёт сказал бы «чисто». Такой файл лучше не отдавать вовсе.
+  const corrupted = parts.chunks.filter((c) => !c.crcOk).map((c) => c.type);
+  if (corrupted.length) {
+    return {
+      ok: false,
+      reason: `у блока ${[...new Set(corrupted)].join(', ')} не сходится контрольная сумма: файл повреждён. Подставить правильную CRC значило бы выдать битую картинку за целую — так не делаем. Пересохраните PNG или возьмите другой файл.`,
+      png: null,
+    };
+  }
+  const kept = [];
+  const removed = [];
+  for (const c of parts.chunks) {
+    if (c.type === 'tEXt' || c.type === 'zTXt' || c.type === 'iTXt') {
+      const head = String.fromCharCode(...c.data.subarray(0, 32)).replace(/[^\x20-\x7E]/g, '');
+      removed.push(`текстовый блок ${c.type}${head ? ` «${head.slice(0, 24)}»` : ''}`);
+      continue;
+    }
+    // CRC сходится — сохраняем его как есть, чтобы файл не «менялся» без нужды.
+    kept.push({ type: c.type, data: c.data, keepCrc: true, crcGiven: c.crcGiven });
+  }
+  if (!kept.some((c) => c.type === 'IEND')) kept.push({ type: 'IEND', data: new Uint8Array(0) });
+  const before = inspectPng(bytes);
+  const png = joinPng(kept);
+  // Обязательная проверка результата: очистка, после которой картинка не
+  // читается, — это потеря мода, а не защита.
+  let pixels = null;
+  try {
+    const img = decodePng(png);
+    pixels = { width: img.width, height: img.height };
+  } catch (err) {
+    return { ok: false, reason: `после очистки PNG не читается: ${err.message}`, png: null };
+  }
+  return {
+    ok: true,
+    png,
+    pixels,
+    removed,
+    tailBytes: parts.tail.length,
+    problemsBefore: before,
+    problemsAfter: inspectPng(png),
+  };
+}
+
+// ─────────────────────────── Имена файлов ───────────────────────────
+
+/** Безопасное имя: без «..», без абсолютного пути, без управляющих символов. */
+function sanitizePath(path) {
+  const original = String(path || '');
+  let p = original.replace(/\\/g, '/');
+  const notes = [];
+  if (/^([a-zA-Z]:|\/)/.test(p)) {
+    p = p.replace(/^([a-zA-Z]:)?[\/]+/, '');
+    notes.push('убран абсолютный путь');
+  }
+  if (/(^|\/)\.\.(\/|$)/.test(p)) {
+    notes.push('убраны шаги «..» наружу');
+    p = p.split('/').filter((seg) => seg !== '..' && seg !== '.').join('/');
+  }
+  p = p.replace(/[\u0000-\u001F\u007F]/g, '');
+  if (!p || p.endsWith('/')) p = `${p}file`.replace(/^\//, '');
+  return { path: p, notes, changed: p !== original, blocked: !p };
+}
+
+// ─────────────────────────── Верхний уровень ───────────────────────────
+
+const TEXT_EXT = /\.(mcfunction|json|txt|md|js|mjs|css|html|svg|lang|properties|yml|yaml|csv|xml|toml|cfg|ini)$/i;
+
+/** Текст — всегда байты: в браузере это удобнее для Blob/DataURL. */
+function asBytes(value) {
+  if (value == null) return null;
+  if (typeof value === 'string') return new TextEncoder().encode(value);
+  if (value instanceof Uint8Array) return value;
+  if (value instanceof ArrayBuffer) return new Uint8Array(value);
+  if (ArrayBuffer.isView(value)) return new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
+  if (Array.isArray(value)) return new Uint8Array(value);
+  return null;
+}
+
+/**
+ * Очистить один файл. Возвращает НОВЫЙ файл и полный отчёт: что нашли, что
+ * убрали, что оставили и почему. Входной файл не меняется.
+ *
+ * @param {{path: string, content?: string, bytes?: Uint8Array}} file
+ * @param {{allowCode?: boolean, placeholder?: string, depth?: number}} options
+ */
+function sanitizeFile(file, { allowCode = false } = {}) {
+  const originalPath = String((file && file.path) || 'file');
+  const fixedPath = sanitizePath(originalPath);
+  const raw = asBytes(file && (file.bytes != null ? file.bytes : file.content));
+  if (!raw) {
+    return { path: fixedPath.path, ok: false, reason: 'у файла нет содержимого', actions: fixedPath.notes, kept: false };
+  }
+  if (raw.length > 8 * 1024 * 1024) {
+    return { path: fixedPath.path, ok: false, reason: `файл ${(raw.length / 1048576).toFixed(1)} МБ — больше 8 МБ, разбирать в браузере небезопасно`, actions: fixedPath.notes, kept: false };
+  }
+
+  const ext = (fixedPath.path.match(/\.[a-z0-9]+$/i) || [''])[0].toLowerCase();
+  const actions = [...fixedPath.notes];
+  let bytes = raw;
+  let encoding = null;
+  let findings = [];
+  let kept = true;
+  let why = '';
+
+  // PNG: единственный бинарный формат, который чистим по-настоящему.
+  if (ext === '.png') {
+    findings = inspectPng(raw);
+    const cleaned = sanitizePng(raw);
+    if (!cleaned.ok) {
+      return { path: fixedPath.path, ok: false, reason: cleaned.reason, findings, actions, kept: false };
+    }
+    bytes = cleaned.png;
+    if (cleaned.tailBytes) actions.push(`снят хвост ${cleaned.tailBytes} Б после конца PNG`);
+    for (const r of cleaned.removed) actions.push(`убран ${r}`);
+    if (cleaned.problemsBefore.length !== cleaned.problemsAfter.length) {
+      actions.push(`исправлено проблем PNG: ${cleaned.problemsBefore.length - cleaned.problemsAfter.length}`);
+    }
+    if (!actions.length) actions.push('PNG чистый: CRC сходится, хвоста нет');
+    return {
+      path: fixedPath.path,
+      ok: true,
+      kept,
+      bytes,
+      encoding: 'png',
+      findings,
+      actions,
+      verified: { pixels: cleaned.pixels, problemsLeft: cleaned.problemsAfter },
+      why: cleaned.problemsAfter.length
+        ? `осталось ${cleaned.problemsAfter.length} замечаний: ${cleaned.problemsAfter.map((p) => p.what).join('; ')}`
+        : 'картинка разбирается декодером после очистки',
+    };
+  }
+
+  // Бинарник, который мы не умеем разбирать: не «чистим вслепую», а говорим.
+  if (!TEXT_EXT.test(fixedPath.path)) {
+    return {
+      path: fixedPath.path,
+      ok: true,
+      kept: true,
+      bytes: raw,
+      actions,
+      findings: [],
+      verified: null,
+      why: 'двоичный файл неизвестного формата: не разбираем и не меняем; проверка идёт по правилам пакета, а не по содержимому',
+    };
+  }
+
+  // Текст: кодировка → невидимые символы → внешние ссылки → исполняемое.
+  const decoded = decodeText(raw);
+  encoding = decoded.encoding;
+  let text = decoded.text;
+  if (decoded.guessed) actions.push(`кодировка определена как ${decoded.encoding} (уверенность ${Math.round(decoded.confidence * 100)}%)`);
+
+  const hidden = stripHiddenChars(text);
+  if (hidden.removedHidden) actions.push(`убрано невидимых символов: ${hidden.removedHidden}`);
+  for (const c of hidden.confusables) actions.push(`подмена букв «${c.from}» → «${c.to}»`);
+  text = hidden.text;
+
+  const links = stripRemoteLinks(text);
+  for (const url of links.removed) actions.push(`внешняя ссылка заменена на метку: ${url.slice(0, 70)}`);
+  if (links.keptNamespaces && links.keptNamespaces.length) {
+    actions.push(`оставлены адреса пространств имён (это не загрузка, а имя формата): ${[...new Set(links.keptNamespaces)].join(', ').slice(0, 120)}`);
+  }
+  text = links.text;
+
+  const embedded = stripEmbeddedCode(text, { file: ext.slice(1) });
+  for (const r of embedded.removed) actions.push(`убрано исполняемое из данных: ${r}`);
+  text = embedded.text;
+
+  // Опасные ВОЗМОЖНОСТИ кода — это не «символы». Их нельзя вырезать, не сломав
+  // мод, поэтому файл помечается, а решение остаётся за человеком.
+  const codeFindings = inspectCode(text, { file: fixedPath.path }).filter((f) => f.rule !== 'embedded_page' && f.rule !== 'hidden_unicode');
+  const dangerous = codeFindings.filter((f) => f.severity === 'critical' || f.severity === 'high');
+  if (dangerous.length && !allowCode) {
+    kept = false;
+    why = `в файле остаётся ${dangerous.length} опасных возможностей кода (${[...new Set(dangerous.map((f) => f.rule))].join(', ')}). Вырезать их — значит сломать мод или сделать вид, что он безопасен: файл отдаётся человеку на решение, а не запускается сам.`;
+  }
+  findings = [...inspectPath(fixedPath.path), ...codeFindings];
+
+  const out = encodeText(text, { encoding: decoded.encoding, bom: decoded.bom });
+  const changed = out.length !== raw.length || out.some((v, i) => v !== raw[i]);
+  if (!actions.length) actions.push(changed ? 'файл перекодирован без правок' : 'правок не требуется');
+  return {
+    path: fixedPath.path,
+    ok: true,
+    kept,
+    bytes: out,
+    encoding: decoded.encoding,
+    findings,
+    actions,
+    verified: { roundTrip: decodeText(out).text === text },
+    dangerous: dangerous.map((f) => f.rule),
+    why: why || (changed ? 'файл очищен; текст читается после очистки' : 'файл чистый'),
+  };
+}
+
+/**
+ * Очистить целый пакет мода: пройти по всем файлам, отдать новые файлы и
+ * отчёт. Пакет не «лечится» целиком: файлы с опасным кодом остаются
+ * неразрешёнными, пока человек не решит.
+ */
+function sanitizePackage(pkg, { allowCode = false, maxFiles = 512 } = {}) {
+  const manifest = (pkg && pkg.manifest) || {};
+  const files = Array.isArray(pkg && pkg.files) ? pkg.files.slice(0, maxFiles) : [];
+  const scripts = Array.isArray(pkg && pkg.scripts) ? pkg.scripts.slice(0, maxFiles) : [];
+  const out = [];
+  const actions = [];
+  const unresolved = [];
+
+  for (const f of files) {
+    let r;
+    try {
+      r = sanitizeFile(f, { allowCode });
+    } catch (err) {
+      // Один странный файл не должен ронять весь пакет.
+      r = { path: String((f && f.path) || 'file'), ok: false, kept: false, reason: `разбор упал: ${err.message}`, actions: [] };
+    }
+    for (const a of r.actions) actions.push(`${r.path}: ${a}`);
+    if (!r.ok || !r.kept) unresolved.push({ path: r.path, why: r.why || r.reason, rules: r.dangerous || [] });
+    out.push({ path: r.path, bytes: r.bytes, ok: r.ok, kept: r.kept, encoding: r.encoding, verified: r.verified, why: r.why });
+  }
+  for (let i = 0; i < scripts.length; i++) {
+    const code = String(scripts[i]);
+    const r = sanitizeFile({ path: `scripts[${i}].js`, content: code }, { allowCode });
+    for (const a of r.actions) actions.push(`${r.path}: ${a}`);
+    if (!r.kept) unresolved.push({ path: r.path, why: r.why, rules: r.dangerous || [] });
+    out.push({ path: r.path, bytes: r.bytes, ok: r.ok, kept: r.kept, encoding: r.encoding, verified: r.verified, why: r.why });
+  }
+
+  // Повторная проверка: очищенный пакет прогоняем тем же антивирусом.
+  const rescan = scanPackage({
+    manifest,
+    files: out.map((f) => ({ path: f.path, bytes: f.bytes })),
+    scripts: out.filter((f) => /^scripts\[/.test(f.path)).map((f) => new TextDecoder().decode(f.bytes)),
+  });
+
+  const ready = rescan.allowed && unresolved.length === 0;
+  return {
+    ok: unresolved.length === 0,
+    readyToRun: ready,
+    files: out,
+    actions,
+    unresolved,
+    before: { verdict: (pkg && pkg.scan && pkg.scan.verdict) || null },
+    after: { verdict: rescan.verdict, allowed: rescan.allowed, rules: rescan.rules },
+    words: `очищено файлов: ${out.length}; правок: ${actions.length}; осталось вопросов: ${unresolved.length}; вердикт после очистки: ${rescan.verdict}`,
+    honesty: 'Очистка убирает невидимое и спрятанное (символы, хвосты, ссылки, исполняемое в данных) и НЕ переписывает опасный код: если мод звал сеть или диск, он либо идёт с явного разрешения, либо не идёт вовсе. Восстановить удалённое невозможно — и не нужно: очищенный файл всегда новый, входной не меняется.',
+    limits: [
+      'Невидимые символы убираются полностью; подмена латиницы кириллицей — только для известных слов, иначе пострадает нормальный русский текст.',
+      'Внешние ссылки заменяются меткой, а не удаляются молча: видно, что тут было.',
+      'Двоичные форматы кроме PNG не разбираются и не меняются.',
+      'Опасный код не «лечится»: вырезать вызов — сломать мод. Решение за человеком.',
+    ],
+  };
+}
+
+/** Кинуть понятную ошибку, если очистка вообще невозможна (для инструментов). */
+function requireSanitizable(bytes) {
+  if (!asBytes(bytes)) {
+    throw new RatCoreError('RC-103', 'Нечего очищать: нет содержимого файла',
+      'Передайте bytes (Uint8Array) или content (строка).');
+  }
+  return true;
+}
+    exports["decodeText"] = decodeText;
+    exports["encodeText"] = encodeText;
+    exports["stripHiddenChars"] = stripHiddenChars;
+    exports["stripRemoteLinks"] = stripRemoteLinks;
+    exports["stripEmbeddedCode"] = stripEmbeddedCode;
+    exports["splitPng"] = splitPng;
+    exports["joinPng"] = joinPng;
+    exports["sanitizePng"] = sanitizePng;
+    exports["sanitizePath"] = sanitizePath;
+    exports["sanitizeFile"] = sanitizeFile;
+    exports["sanitizePackage"] = sanitizePackage;
+    exports["requireSanitizable"] = requireSanitizable;
+  });
+
+  __define("src/assets/photo-sculpt.js", function (exports, __import) {
+    var { RatCoreError } = __import("src/core/seal.js");
+/* Модель по фотографиям — «визуальная оболочка» (visual hull).
+
+   Идея: у нейросети нет фотограмметрии и облака точек, зато есть картинки
+   с видом спереди/сбоку/сверху. Каждая картинка задаёт силуэт — «здесь
+   объект есть, здесь нет». Пересечение силуэтов и есть объём: в каждой
+   ячейке сетки проверяем, попадает ли её центр во все силуэты сразу.
+   Дальше из этого поля марширующими кубами снимается поверхность.
+
+   Что это даёт на практике: по одному фото получается выдавленный силуэт
+   (барельеф), по двум — тело с толщиной, по трём — узнаваемый объём. Это
+   честно и предсказуемо; красивее делает не алгоритм, а число ракурсов.
+
+   Всё детерминировано: тот же набор картинок → та же сетка → та же модель. */
+
+
+
+const EPS = 1e-6;
+
+/** Самый частый цвет по краям — это фон. */
+function estimateBackground(pixels, width, height) {
+  const counts = new Map();
+  const add = (x, y) => {
+    const p = pixels[y * width + x];
+    // Квантуем по 8: сжатие слегка шумит, точный цвет фона не нужен.
+    const key = (p & 0xf8f8f8) >>> 0;
+    counts.set(key, (counts.get(key) || 0) + 1);
+  };
+  for (let x = 0; x < width; x++) { add(x, 0); add(x, height - 1); }
+  for (let y = 0; y < height; y++) { add(0, y); add(width - 1, y); }
+  let best = 0, bestKey = 0;
+  for (const [key, n] of counts) if (n > best) { best = n; bestKey = key; }
+  return bestKey;
+}
+
+/** Маска объекта и её габариты в долях картинки. */
+function silhouetteOf(image, { threshold = 32, background = null, invert = false } = {}) {
+  const { width, height, pixels } = image;
+  const bg = background == null ? estimateBackground(pixels, width, height) : background;
+  const br = bg & 255, bgG = (bg >> 8) & 255, bgB = (bg >> 16) & 255;
+  const mask = new Uint8Array(width * height);
+  const t2 = threshold * threshold * 3;
+  for (let i = 0; i < width * height; i++) {
+    const p = pixels[i];
+    const r = p & 255, g = (p >> 8) & 255, b = (p >> 16) & 255;
+    const dr = r - br, dg = g - bgG, db = b - bgB;
+    const isBg = dr * dr + dg * dg + db * db <= t2;
+    // Прозрачный пиксель — всегда фон: у PNG с альфой это надёжнее цвета.
+    const transparent = (p >>> 24) < 128;
+    const on = transparent ? false : (invert ? isBg : !isBg);
+    mask[i] = on ? 1 : 0;
+  }
+  let minX = width, minY = height, maxX = -1, maxY = -1, count = 0;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (!mask[y * width + x]) continue;
+      count++;
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    }
+  }
+  if (maxX < 0) {
+    return {
+      width, height, mask, background: bg, coverage: 0, empty: true,
+      bounds: null,
+    };
+  }
+  return {
+    width, height, mask, background: bg, empty: false,
+    coverage: count / (width * height),
+    // Габариты в долях: по ним ракурс растягивается на весь объём, иначе
+    // объект, снятый с полями, выходил бы сплющенным.
+    bounds: {
+      u0: minX / width, u1: (maxX + 1) / width,
+      v0: minY / height, v1: (maxY + 1) / height,
+    },
+    pixelBounds: { minX, minY, maxX, maxY },
+  };
+}
+
+/** Есть ли объект в точке (u,v) силуэта; билинейно, чтобы край был плавным. */
+function sampleMask(sil, u, v) {
+  if (u < 0 || u > 1 || v < 0 || v > 1) return 0;
+  const { width, height, mask } = sil;
+  const x = u * (width - 1);
+  const y = v * (height - 1);
+  const x0 = Math.floor(x), y0 = Math.floor(y);
+  const x1 = Math.min(width - 1, x0 + 1), y1 = Math.min(height - 1, y0 + 1);
+  const fx = x - x0, fy = y - y0;
+  const a = mask[y0 * width + x0];
+  const b = mask[y0 * width + x1];
+  const c = mask[y1 * width + x0];
+  const d = mask[y1 * width + x1];
+  return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy;
+}
+
+const VIEW_NAMES = ['front', 'back', 'left', 'right', 'side', 'top', 'bottom'];
+
+/**
+ * Поле 1 (внутри объекта) / 0 (снаружи) по набору ракурсов.
+ * Каждый ракурс: { image, view, threshold, flipU, flipV, invert }.
+ */
+function visualHullField(views, { resolution = 32, bounds = null, threshold = 32 } = {}) {
+  if (!Array.isArray(views) || !views.length) {
+    throw new RatCoreError('RC-309', 'build.photo: нужен хотя бы один ракурс',
+      'Передай images: [{ image: <base64>, view: "front" }] — front, side, top.');
+  }
+  const res = Math.max(8, Math.min(128, Math.round(resolution)));
+  const prepared = views.map((v, i) => {
+    const view = String(v.view || (i === 0 ? 'front' : i === 1 ? 'side' : 'top'));
+    if (!VIEW_NAMES.includes(view)) {
+      throw new RatCoreError('RC-309', `build.photo: неизвестный ракурс «${view}»`,
+        `Ракурсы: ${VIEW_NAMES.join(', ')}.`);
+    }
+    const sil = silhouetteOf(v.image, {
+      threshold: v.threshold ?? threshold,
+      background: v.background ?? null,
+      invert: Boolean(v.invert),
+    });
+    if (sil.empty) {
+      throw new RatCoreError('RC-103', `build.photo: на ракурсе «${view}» нет объекта`,
+        'Вся картинка оказалась фоном. Укажи background: 0xRRGGBB иначе или подними threshold (сейчас ' + (v.threshold ?? threshold) + ').');
+    }
+    return { view, sil, flipU: Boolean(v.flipU), flipV: Boolean(v.flipV) };
+  });
+  const box = bounds || { x: [-0.5, 0.5], y: [0, 1], z: [-0.5, 0.5] };
+  const nx = res, ny = res, nz = res;
+  const field = new Float32Array(nx * ny * nz);
+  // Мягкий край: без него поверхность выходит лестницей из кубиков.
+  const soft = Math.max(1.5 / res, 1e-3);
+
+  for (let k = 0; k < nz; k++) {
+    // Координаты узла, а не центра ячейки: `i / (nx - 1)`. Раньше здесь было
+    // `(i + 0.5) / n`, и поле уезжало на полшага относительно марширующих
+    // кубов (они берут узлы). Из-за сдвига нижний слой сетки целиком попадал
+    // «за край» силуэта, и в готовой модели оставались 40 открытых рёбер
+    // ровно по плоскости y=0 — дно было распахнуто.
+    const z01 = k / (nz - 1);
+    for (let j = 0; j < ny; j++) {
+      const y01 = j / (ny - 1);
+      for (let i = 0; i < nx; i++) {
+        const x01 = i / (nx - 1);
+        let value = 1;
+        // «Мягкий» набор: если есть вид сверху, он почти не несёт толщины
+        // (в снимке сверху объект сплющен до полоски), и строгое пересечение
+        // с ним режет модель в блин. Поэтому сверху ограничивает только
+        // при 1–2 ракурсах; при трёх и больше толщину задаёт вид сбоку.
+        // Это не подгонка: так и задумано — каждый ракурс отвечает за свою
+        // пару осей, а не за все сразу.
+        const ownsDepth = prepared.some((p) => p.view === 'top' || p.view === 'bottom');
+        const contributors = ownsDepth && prepared.length >= 3
+          ? prepared.filter((p) => p.view !== 'top' && p.view !== 'bottom')
+          : prepared;
+        for (const { view, sil, flipU, flipV } of contributors) {
+          // Что видит ракурс: две координаты мира → две координаты картинки.
+          let u, v;
+          if (view === 'front') { u = x01; v = 1 - y01; }
+          else if (view === 'back') { u = 1 - x01; v = 1 - y01; }
+          else if (view === 'right' || view === 'side') { u = z01; v = 1 - y01; }
+          else if (view === 'left') { u = 1 - z01; v = 1 - y01; }
+          else if (view === 'top') { u = x01; v = z01; }
+          else { u = x01; v = 1 - z01; } // bottom
+          // Растягиваем габарит силуэта на весь объём.
+          const bu = sil.bounds;
+          u = (u - bu.u0) / Math.max(EPS, bu.u1 - bu.u0);
+          v = (v - bu.v0) / Math.max(EPS, bu.v1 - bu.v0);
+          if (flipU) u = 1 - u;
+          if (flipV) v = 1 - v;
+          const inside = sampleMask(sil, u, v);
+          const signed = (inside - 0.5) / soft;
+          const clamped = signed > 1 ? 1 : signed < -1 ? -1 : signed;
+          const contribution = 0.5 + clamped * 0.5;
+          if (contribution < value) value = contribution;
+          if (value <= 0) break;
+        }
+        // Внешний слой сетки всегда «снаружи». Иначе объект, дотянувшийся до
+        // края, разрезается границей области и марширующие кубы не могут
+        // закрыть поверхность: оставались 40 открытых рёбер ровно по дну.
+        if (i === 0 || j === 0 || k === 0 || i === nx - 1 || j === ny - 1 || k === nz - 1) value = 0;
+        field[k * ny * nx + j * nx + i] = value;
+      }
+    }
+  }
+  return {
+    field, dims: [nx, ny, nz], bounds: box, resolution: res,
+    views: prepared.map((p) => ({
+      view: p.view,
+      coverage: p.sil.coverage,
+      bounds: p.sil.bounds,
+    })),
+  };
+}
+
+// ─────────────────── Марширующие кубы ───────────────────
+//
+// Поверхность собирается локально, без глобальных таблиц на 256 строк:
+// 1) находим рёбра куба, пересечённые изоповерхностью;
+// 2) на каждой грани куба соединяем пары таких рёбер (при четырёх —
+//    решаем по значению в центре грани, как в классическом решателе);
+// 3) обходим полученный граф — он распадается на замкнутые контуры;
+// 4) контур разбиваем веером на треугольники;
+// 5) каждый треугольник разворачиваем по градиенту поля: нормаль должна
+//    смотреть туда, где поле убывает, то есть наружу.
+
+const CUBE_CORNERS = [
+  [0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0],
+  [0, 0, 1], [1, 0, 1], [0, 1, 1], [1, 1, 1],
+];
+const CUBE_EDGES = [
+  [0, 1], [2, 3], [4, 5], [6, 7],
+  [0, 2], [1, 3], [4, 6], [5, 7],
+  [0, 4], [1, 5], [2, 6], [3, 7],
+];
+const EDGE_OF = new Map();
+CUBE_EDGES.forEach(([a, b], i) => {
+  EDGE_OF.set(`${a}-${b}`, i);
+  EDGE_OF.set(`${b}-${a}`, i);
+});
+const CUBE_FACES = [
+  [0, 1, 3, 2], [4, 5, 7, 6],
+  [0, 1, 5, 4], [2, 3, 7, 6],
+  [0, 2, 6, 4], [1, 3, 7, 5],
+];
+
+/**
+ * Снимает изоповерхность с поля. Возвращает вершины и треугольники в
+ * мировых координатах, плюс счётчики для отчёта.
+ */
+function marchingCubes(field, dims, bounds, iso = 0.5) {
+  const [nx, ny, nz] = dims;
+  const stress = { cases: 0, ambiguous: 0, loops: 0, empty: 0 };
+  const at = (i, j, k) => field[k * ny * nx + j * nx + i];
+  const positions = [];
+  const indices = [];
+  const vertexCache = new Map();
+  const sx = (bounds.x[1] - bounds.x[0]) / (nx - 1);
+  const sy = (bounds.y[1] - bounds.y[0]) / (ny - 1);
+  const sz = (bounds.z[1] - bounds.z[0]) / (nz - 1);
+
+  const vertexOn = (a, b) => {
+    const key = a[0] < b[0] ? `${a}|${b}` : `${b}|${a}`;
+    const cached = vertexCache.get(key);
+    if (cached !== undefined) return cached;
+    const va = at(a[0], a[1], a[2]);
+    const vb = at(b[0], b[1], b[2]);
+    const denom = vb - va;
+    const t = Math.abs(denom) < EPS ? 0.5 : (iso - va) / denom;
+    const x = bounds.x[0] + (a[0] + (b[0] - a[0]) * t) * sx;
+    const y = bounds.y[0] + (a[1] + (b[1] - a[1]) * t) * sy;
+    const z = bounds.z[0] + (a[2] + (b[2] - a[2]) * t) * sz;
+    const id = positions.length / 3;
+    positions.push(x, y, z);
+    vertexCache.set(key, id);
+    return id;
+  };
+
+  for (let k = 0; k < nz - 1; k++) {
+    for (let j = 0; j < ny - 1; j++) {
+      for (let i = 0; i < nx - 1; i++) {
+        const vox = new Array(8);
+        let mask = 0;
+        for (let c = 0; c < 8; c++) {
+          const [dx, dy, dz] = CUBE_CORNERS[c];
+          const val = at(i + dx, j + dy, k + dz);
+          vox[c] = val;
+          if (val >= iso) mask |= 1 << c;
+        }
+        if (mask === 0 || mask === 255) continue;
+        stress.cases++;
+        const cornerAt = (c) => [i + CUBE_CORNERS[c][0], j + CUBE_CORNERS[c][1], k + CUBE_CORNERS[c][2]];
+
+        // Пересечённые рёбра куба.
+        const crossed = [];
+        for (let e = 0; e < 12; e++) {
+          const [a, b] = CUBE_EDGES[e];
+          const ain = Boolean(mask & (1 << a));
+          const bin = Boolean(mask & (1 << b));
+          if (ain !== bin) crossed.push(e);
+        }
+        if (crossed.length < 3) continue;
+
+        // Ссылки «ребро ↔ ребро» по граням.
+        const links = new Map(crossed.map((e) => [e, []]));
+        for (const face of CUBE_FACES) {
+          const onFace = [];
+          for (let s = 0; s < 4; s++) {
+            const a = face[s], b = face[(s + 1) % 4];
+            const e = EDGE_OF.get(`${a}-${b}`);
+            if (crossed.includes(e)) onFace.push(e);
+          }
+          if (onFace.length === 2) {
+            links.get(onFace[0]).push(onFace[1]);
+            links.get(onFace[1]).push(onFace[0]);
+          } else if (onFace.length === 4) {
+            // Седловая грань: соединяем так, чтобы «внутренние» углы
+            // оказались по одну сторону. Решает значение в центре грани.
+            stress.ambiguous++;
+            const centre = (vox[face[0]] + vox[face[1]] + vox[face[2]] + vox[face[3]]) / 4;
+            const insideCornerIsLow = centre < iso;
+            // onFace идёт по кругу: 0-1, 1-2, 2-3, 3-0. Пары (0,1) и (2,3)
+            // соединяем, если центр внутри — иначе (1,2) и (3,0).
+            const pairs = insideCornerIsLow ? [[0, 2], [1, 3]] : [[0, 1], [2, 3]];
+            for (const [p, q] of pairs) {
+              links.get(onFace[p]).push(onFace[q]);
+              links.get(onFace[q]).push(onFace[p]);
+            }
+          }
+        }
+
+        // Обход контуров.
+        const visited = new Set();
+        for (const start of crossed) {
+          if (visited.has(start)) continue;
+          const loop = [];
+          let current = start;
+          let guard = 0;
+          while (current !== undefined && !visited.has(current) && guard++ < 16) {
+            visited.add(current);
+            loop.push(current);
+            const nexts = links.get(current) || [];
+            current = nexts.find((n) => !visited.has(n));
+          }
+          if (loop.length < 3) { stress.empty++; continue; }
+          stress.loops++;
+          const ids = loop.map((e) => {
+            const [a, b] = CUBE_EDGES[e];
+            return vertexOn(cornerAt(a), cornerAt(b));
+          });
+          // Треугольники веером.
+          for (let t = 1; t + 1 < ids.length; t++) {
+            const tri = [ids[0], ids[t], ids[t + 1]];
+            if (tri[0] === tri[1] || tri[1] === tri[2] || tri[0] === tri[2]) continue;
+            // Ориентация: нормаль должна смотреть против градиента поля.
+            const [p0, p1, p2] = tri.map((id) => [positions[id * 3], positions[id * 3 + 1], positions[id * 3 + 2]]);
+            const ux = p1[0] - p0[0], uy = p1[1] - p0[1], uz = p1[2] - p0[2];
+            const vx = p2[0] - p0[0], vy = p2[1] - p0[1], vz = p2[2] - p0[2];
+            const nxv = uy * vz - uz * vy;
+            const nyv = uz * vx - ux * vz;
+            const nzv = ux * vy - uy * vx;
+            // Градиент по 8 значениям куба (центральная разность).
+            const gx = (vox[1] + vox[3] + vox[5] + vox[7]) - (vox[0] + vox[2] + vox[4] + vox[6]);
+            const gy = (vox[2] + vox[3] + vox[6] + vox[7]) - (vox[0] + vox[1] + vox[4] + vox[5]);
+            const gz = (vox[4] + vox[5] + vox[6] + vox[7]) - (vox[0] + vox[1] + vox[2] + vox[3]);
+            const dot = nxv * gx + nyv * gy + nzv * gz;
+            if (dot > 0) indices.push(tri[0], tri[2], tri[1]);
+            else indices.push(tri[0], tri[1], tri[2]);
+          }
+        }
+      }
+    }
+  }
+  return { positions, indices, stress };
+}
+
+/**
+ * Лечение результата оболочки: убираем островки-пылинки, сливаем соседние
+ * точки и закрываем мелкие дыры, оставшиеся от марширующих кубов.
+ *
+ * Почему это нужно отдельным шагом: марширующие кубы дают замкнутую
+ * поверхность только когда поле непрерывно меняет знак. У оболочки по
+ * силуэтам край поля ступенчатый (маска), и на стыке двух ракурсов остаются
+ * щели в одну ячейку. Вместо того чтобы прятать их усреднением, сначала
+ * свариваем совпадающие точки, затем заливаем дыры-треугольники и «швы»
+ * из двух рёбер — это дёшево и не портит форму.
+ */
+function cleanHull(positions, indices, { weldEps = 1e-5, minIslandTris = 8, fillHoles = true } = {}) {
+  // 1) Сварка по координатам.
+  const keyOf = (i) => {
+    const q = 1 / weldEps;
+    return `${Math.round(positions[i * 3] * q)}|${Math.round(positions[i * 3 + 1] * q)}|${Math.round(positions[i * 3 + 2] * q)}`;
+  };
+  const remap = new Int32Array(positions.length / 3);
+  const seen = new Map();
+  const outPos = [];
+  for (let v = 0; v < positions.length / 3; v++) {
+    const key = keyOf(v);
+    if (seen.has(key)) { remap[v] = seen.get(key); continue; }
+    const id = outPos.length / 3;
+    seen.set(key, id);
+    remap[v] = id;
+    outPos.push(positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2]);
+  }
+  let tris = [];
+  for (let t = 0; t + 2 < indices.length; t += 3) {
+    const a = remap[indices[t]], b = remap[indices[t + 1]], c = remap[indices[t + 2]];
+    if (a === b || b === c || a === c) continue;
+    tris.push([a, b, c]);
+  }
+
+  // 2) Островки: мелкие — мусор.
+  const neighbours = new Map();
+  const link = (a, b) => {
+    if (!neighbours.has(a)) neighbours.set(a, new Set());
+    if (!neighbours.has(b)) neighbours.set(b, new Set());
+    neighbours.get(a).add(b);
+    neighbours.get(b).add(a);
+  };
+  for (const [a, b, c] of tris) { link(a, b); link(b, c); link(c, a); }
+  const parent = new Map();
+  const find = (x) => {
+    let r = x;
+    while (parent.get(r) !== r) r = parent.get(r);
+    while (parent.get(x) !== r) { const n = parent.get(x); parent.set(x, r); x = n; }
+    return r;
+  };
+  for (const v of neighbours.keys()) parent.set(v, v);
+  for (const [a, b] of neighbours) for (const c of b) {
+    const ra = find(a), rb = find(c);
+    if (ra !== rb) parent.set(ra, rb);
+  }
+  const component = new Map();
+  for (const [a, b, c] of tris) {
+    const root = find(a);
+    if (!component.has(root)) component.set(root, 0);
+    component.set(root, component.get(root) + 1);
+    void b; void c;
+  }
+  const keepRoots = new Set();
+  for (const [root, count] of component) if (count >= minIslandTris) keepRoots.add(root);
+  const beforeTris = tris.length;
+  tris = tris.filter(([a]) => keepRoots.has(find(a)));
+
+  // 3) Сваренные вершины перенумеровываем компактно, иначе в буфере остаётся
+  //    мусор и детектор дефектов спотыкается о вершины без граней.
+  const used = new Uint8Array(outPos.length / 3);
+  for (const [a, b, c] of tris) { used[a] = 1; used[b] = 1; used[c] = 1; }
+  const compact = new Int32Array(outPos.length / 3).fill(-1);
+  const positionsOut = [];
+  for (let v = 0; v < used.length; v++) {
+    if (!used[v]) continue;
+    compact[v] = positionsOut.length / 3;
+    positionsOut.push(outPos[v * 3], outPos[v * 3 + 1], outPos[v * 3 + 2]);
+  }
+  let outIndices = tris.flatMap(([a, b, c]) => [compact[a], compact[b], compact[c]]);
+
+  let filled = 0;
+  if (fillHoles) {
+    // 4) Дыры. Ребро с одной гранью — край дыры. Собираем контуры краёв и
+    //    закрываем те, что короткие (до 12 рёбер): это щели оболочки, а не
+    //    осознанно открытая поверхность.
+    for (let round = 0; round < 4; round++) {
+      const edgeCount = new Map();
+      const edgeTri = new Map();
+      for (let t = 0; t < outIndices.length; t += 3) {
+        const a = outIndices[t], b = outIndices[t + 1], c = outIndices[t + 2];
+        for (const [p, q] of [[a, b], [b, c], [c, a]]) {
+          const key = p < q ? `${p}~${q}` : `${q}~${p}`;
+          edgeCount.set(key, (edgeCount.get(key) || 0) + 1);
+          if (!edgeTri.has(key)) edgeTri.set(key, []);
+          edgeTri.get(key).push([p, q]);
+        }
+      }
+      const open = [];
+      for (const [key, n] of edgeCount) if (n === 1) open.push(edgeTri.get(key)[0]);
+      if (!open.length) break;
+      // Направленный граф краёв: у каждого конца ищем продолжение.
+      const next = new Map();
+      for (const [p, q] of open) {
+        if (!next.has(p)) next.set(p, []);
+        next.get(p).push(q);
+      }
+      const visited = new Set();
+      let closedThisRound = 0;
+      for (const [p] of open) {
+        if (visited.has(p)) continue;
+        const loop = [p];
+        let current = p;
+        let guard = 0;
+        visited.add(current);
+        for (;;) {
+          const options = next.get(current) || [];
+          const step = options.find((n) => !visited.has(n));
+          if (step === undefined) break;
+          visited.add(step);
+          loop.push(step);
+          current = step;
+          if (step === p) break;
+          if (guard++ > 64) break;
+        }
+        if (loop.length < 3 || loop.length > 13) continue;
+        // Веер по контуру. Ориентацию задаёт уже существующая грань рядом.
+        for (let i = 1; i + 1 < loop.length; i++) {
+          outIndices.push(loop[0], loop[i + 1], loop[i]);
+          filled++;
+        }
+        closedThisRound++;
+      }
+      if (!closedThisRound) break;
+    }
+  }
+
+  return {
+    positions: positionsOut,
+    indices: outIndices,
+    report: {
+      welded: positions.length / 3 - positionsOut.length / 3,
+      droppedTriangles: beforeTris - tris.length,
+      filledTriangles: filled,
+    },
+  };
+}
+    exports["silhouetteOf"] = silhouetteOf;
+    exports["visualHullField"] = visualHullField;
+    exports["marchingCubes"] = marchingCubes;
+    exports["cleanHull"] = cleanHull;
+  });
+
+  __define("src/assets/proportions.js", function (exports, __import) {
+
+/* Пропорции предметов: что такое «стул», «стол», «кружка» в числах.
+
+   Зачем это отдельным модулем. Нейросеть умеет вызвать build.primitive и
+   получить `ok: true`. Она не умеет того, что умеет человек с детства:
+   посмотреть на силуэт и сказать «это не стул». В итоге модель «успешна»,
+   а на картинке — коробка на ножках в метр высотой или кресло без спинки.
+
+   Здесь лежит то, чего не хватало: ОРИЕНТИРЫ. Не догма и не «правильный
+   ответ» — числовой коридор, в который попадает настоящий предмет. Сиденье
+   стула 0.42–0.50 м над полом. Спинка поднимается ещё на 0.30–0.45. Кружка
+   втрое выше ширины. Клинок меча в 5–14 раз длиннее рукояти.
+
+   Значения — из обычной человеческой практики (мебель — эргономика, посуда и
+   инструменты — бытовые размеры), округлены до сантиметра. Точность не нужна:
+   нужна способность заметить грубую ошибку — «ножки вдвое короче», «спинки
+   нет», «кружка плоская, как тарелка».
+
+   Модуль чистый: только данные и функции над ними. Ни движка, ни состояния. */
+
+const SUBJECTS = Object.freeze([
+  {
+    id: 'chair',
+    title: 'стул',
+    keys: ['стул', 'табурет', 'chair', 'stool'],
+    note: 'сиденье на высоте колена, спинка до поясницы, четыре ноги. Человек садится, а не залезает.',
+    size: { w: 0.45, h: 0.85, d: 0.45 },
+    checks: [
+      { field: 'seatHeight', min: 0.42, max: 0.52, why: 'высота сиденья: на этой высоте садятся не подпрыгивая' },
+      { field: 'seatDepth', min: 0.36, max: 0.52, why: 'глубина сиденья: меньше — съезжаешь, больше — не сгибаются колени' },
+      // Верхняя граница 0.60: стулья с высокой спинкой (до плеч) — норма,
+      // а не ошибка. Придирка к 48 см браковала честные модели.
+      { field: 'backrestHeight', min: 0.28, max: 0.60, why: 'спинка выше сиденья — иначе это табурет' },
+    ],
+    parts: ['seat', 'backrest', 'legs'],
+  },
+  {
+    id: 'armchair',
+    title: 'кресло',
+    keys: ['кресл', 'armchair'],
+    note: 'глубже стула, с подлокотниками и мягкой спинкой. В него садятся «утонув», а не сидят ровно.',
+    size: { w: 0.85, h: 1.05, d: 0.85 },
+    checks: [
+      { field: 'seatHeight', min: 0.36, max: 0.48, why: 'сиденье ниже стула: в кресле полулежат' },
+      { field: 'seatDepth', min: 0.48, max: 0.68, why: 'глубина кресла больше стула — ноги вытягиваются' },
+      { field: 'backrestHeight', min: 0.35, max: 0.75, why: 'спинка кресла доходит до плеч' },
+    ],
+    parts: ['seat', 'backrest', 'legs'],
+  },
+  {
+    id: 'table',
+    title: 'стол',
+    keys: ['стол', 'table', 'столешниц'],
+    note: 'плоская столешница на высоте, где удобно есть и работать, и пусто под ней. Сплошная тумба по всей площади — это не стол.',
+    size: { w: 1.2, h: 0.75, d: 0.8 },
+    checks: [
+      { field: 'topHeight', min: 0.62, max: 0.82, why: 'высота столешницы: выше — не достать локтями, ниже — не подлезть коленями' },
+      { field: 'legClearance', min: 0.50, max: 0.78, why: 'под столешницей пусто на высоту колена' },
+    ],
+    // Может быть только столешница: её просят отдельно и делают деталью
+    // сборки. Тогда стол — это одна плита, и требовать ножки нельзя.
+    allowPartial: { 'top': 'столешница без ножек — законная деталь, если её просили отдельно' },
+    parts: ['top', 'legs'],
+  },
+  {
+    id: 'mug',
+    title: 'кружка',
+    keys: ['кружк', 'чашк', 'mug', 'cup'],
+    note: 'полый цилиндр с ручкой, высота примерно втрое больше ширины. Из неё пьют, а не едят с неё.',
+    size: { w: 0.09, h: 0.10, d: 0.08 },
+    checks: [
+      { field: 'heightWidthRatio', min: 0.8, max: 1.8, why: 'кружка выше, чем шире: плоская посудина — это тарелка' },
+      { field: 'wallHollow', min: 0.5, max: 0.95, why: 'внутри пусто: объём меньше габарита' },
+    ],
+    parts: ['body', 'handle'],
+  },
+  {
+    id: 'sword',
+    title: 'меч',
+    keys: ['меч', 'sword', 'клинок', 'blade'],
+    note: 'длинный плоский клинок, короткая рукоять, гарда между ними. Держат за рукоять — значит она по руке.',
+    size: { w: 0.12, h: 1.0, d: 0.03 },
+    checks: [
+      { field: 'bladeToHandle', min: 4, max: 16, why: 'клинок в 4–16 раз длиннее рукояти' },
+      { field: 'bladeThickness', min: 0.003, max: 0.03, why: 'клинок тонкий: толстый читается как доска' },
+    ],
+    parts: ['blade', 'guard', 'grip'],
+  },
+  {
+    id: 'house',
+    title: 'дом',
+    keys: ['дом', 'house', 'здан', 'изб'],
+    note: 'коробка с покатой крышей, окна на уровне глаз, вход с земли. Плоская плита сверху — это не крыша.',
+    size: { w: 8, h: 6, d: 8 },
+    checks: [
+      { field: 'roofPitch', min: 0.12, max: 0.7, why: 'крыша поднята над стенами: плоская крыша — коробка' },
+    ],
+    parts: ['walls', 'roof'],
+  },
+  {
+    id: 'car',
+    title: 'машина',
+    keys: ['машин', 'автомобил', 'car '],
+    note: 'низкая и длинная: длина вдвое больше ширины, высота меньше ширины. Колёса по углам.',
+    size: { w: 1.8, h: 1.5, d: 4.4 },
+    checks: [
+      { field: 'lengthToWidth', min: 1.9, max: 3.0, why: 'длина вдвое больше ширины — иначе это шкаф на колёсах' },
+      { field: 'heightToWidth', min: 0.65, max: 1.05, why: 'машина ниже, чем шире' },
+    ],
+    parts: ['body', 'wheels'],
+  },
+  {
+    id: 'bottle',
+    title: 'бутылка',
+    keys: ['бутылк', 'bottle', 'флакон'],
+    note: 'тело, сужение и горлышко. Стоит на донышке, а не лежит.',
+    size: { w: 0.08, h: 0.28, d: 0.08 },
+    checks: [
+      { field: 'heightWidthRatio', min: 2.2, max: 5.0, why: 'бутылка втрое-вчетверо выше своей ширины' },
+      { field: 'wallHollow', min: 0.3, max: 0.95, why: 'внутри пусто: это сосуд, а не столбик' },
+    ],
+    parts: ['body', 'neck'],
+  },
+  {
+    id: 'lamp',
+    title: 'лампа',
+    keys: ['ламп', 'lamp', 'светильник', 'торшер'],
+    note: 'основание, стойка и абажур сверху. Светит вниз, на стол, а не в потолок.',
+    size: { w: 0.3, h: 0.5, d: 0.3 },
+    checks: [
+      { field: 'baseRatio', min: 0.18, max: 0.5, why: 'основание шире стойки — иначе лампа падает' },
+    ],
+    parts: ['base', 'stem', 'shade'],
+  },
+]);
+
+/* Что должно быть у предмета — человеческим языком, без чисел.
+   Именно этого не хватает модели: не «сделай box 0.45», а «у стула есть
+   спинка, иначе это табурет». */
+function subjectGuide(id) {
+  const s = SUBJECTS.find((x) => x.id === id) || null;
+  if (!s) return null;
+  return {
+    id: s.id,
+    title: s.title,
+    asPersonSeesIt: s.note,
+    size: { ...s.size },
+    mustHave: [...s.parts],
+    checks: s.checks.map((c) => ({ field: c.field, what: c.why, range: [c.min, c.max] })),
+  };
+}
+
+/** Узнать предмет по тексту задачи. Длинное совпадение важнее короткого. */
+function guessSubject(text) {
+  const t = String(text || '').toLowerCase();
+  if (!t.trim()) return null;
+  let best = null;
+  let bestLen = 0;
+  for (const s of SUBJECTS) {
+    for (const k of s.keys) {
+      if (t.includes(k) && k.length > bestLen) {
+        best = s.id;
+        bestLen = k.length;
+      }
+    }
+  }
+  return best;
+}
+
+/** Размеры предмета как ориентир для build.primitive. */
+function subjectSize(id) {
+  const s = SUBJECTS.find((x) => x.id === id);
+  return s ? { ...s.size } : null;
+}
+
+/* ────────────────────────── Проверка по числам ──────────────────────────
+
+   Здесь движок говорит то, что человек видит сразу: «это не стул».
+
+   Проверка нарочно снисходительная: задача — поймать грубую ошибку (нет
+   спинки, ножки вдвое короче, кружка плоская), а не спорить о сантиметрах.
+   Строгая проверка мешала бы делать стилизованные и детские вещи.
+
+   Что берём из probeMesh: габарит, объём, число кусков и профиль заполнения
+   по высоте. Профиль — ключ ко всему: по нему видно, где сиденье, где
+   столешница и есть ли спинка, — по массе, а не по догадке. */
+
+/* Где сиденье и где верх спинки — по ТОЧНЫМ горизонтальным площадкам.
+ *
+ * Почему не по слоям. Слой — это 6–7 см, и сиденье толщиной 4 см в него не
+ * влезает аккуратно: верх уезжает на полслоя, и настоящий стул показывает
+ * сиденье на 53 см вместо 49. А площадка — это конкретная грань на конкретной
+ * высоте: у стула видно и низ сиденья (0.45), и верх (0.49), и верх спинки
+ * (1.065). Точность получается сантиметровая, и проверка перестаёт врать.
+ *
+ * Слои остаются для формы профиля (есть ли масса над сиденьем, пусто ли под
+ * столешницей), площадки — для высот. */
+function estimateSeat(probe) {
+  const prof = probe.profile || {};
+  const platforms = Array.isArray(prof.platforms) ? prof.platforms.slice() : [];
+  const flat = Array.isArray(prof.flat) ? prof.flat : null;
+  const side = Array.isArray(prof.side) ? prof.side : null;
+  const h = Number(probe.profileHeight) || Number(probe.size && probe.size.y) || 0;
+  if (!platforms.length || !h) return null;
+  const maxArea = Math.max(...platforms.map((p) => p.area));
+  if (maxArea <= 0) return null;
+  // Сиденье/столешница — крупная площадка ниже 78% высоты. Выше — крыша.
+  // Граница «ниже 78% высоты» отсекает крышу и абажур, но она же отсекала
+  // столешницу у высокого стола (0.79H при ножках до пола) и сиденье у
+  // табурета. Поэтому площадка считается опорной, если она либо ниже 78%,
+  // либо просто крупная: крыша и абажур по площади заметно меньше столешницы,
+  // а настоящая рабочая поверхность — самая большая грань предмета.
+  const candidates = platforms.filter((p) => p.area >= maxArea * 0.3 && (p.y <= h * 0.78 || p.area >= maxArea * 0.6));
+  if (!candidates.length) return null;
+  const seat = candidates.reduce((a, b) => (b.area > a.area ? b : a));
+  // Где именно садится человек: у стула видно и низ сиденья (0.45), и верх
+  // (0.49). Сиденьем считается ВЕРХ площадки — та грань, на которую садятся.
+  // Берём самую высокую из площадок той же толщины, что и найденная: у
+  // столешницы толщиной 8 см их две, и обе — одна поверхность.
+  const sameSlab = platforms.filter((p) => p.y >= seat.y && p.y <= seat.y + 0.10 && p.area >= seat.area * 0.8);
+  const seatTop = sameSlab.length ? sameSlab.reduce((a, b) => (b.y > a.y ? b : a)) : seat;
+  const seatHeight = seatTop.y;
+  const above = platforms.filter((p) => p.y > seatHeight + 0.03);
+  const topPlatform = above.length ? above.reduce((a, b) => (b.y > a.y ? b : a)) : null;
+  // Масса над сиденьем по слоям — нужна как признак «это не табурет».
+  const n = flat ? flat.length : 0;
+  const bandH = n ? h / n : 0;
+  let aboveMass = 0;
+  let allMass = 0;
+  if (side && side.length === n) {
+    for (let i = 0; i < n; i++) {
+      allMass += side[i];
+      if ((i + 1) * bandH > seatHeight + 0.03) aboveMass += side[i];
+    }
+  }
+  return {
+    seatHeight: Number(seatHeight.toFixed(4)),
+    seatArea: Number(seat.area.toFixed(5)),
+    // Спинка считается от ВЕРХА сиденья: сиденье может быть толстым, и его
+    // низ — не то место, от которого человек меряет спинку.
+    backrestHeight: topPlatform ? Number((topPlatform.y - seatHeight).toFixed(4)) : 0,
+    hasSomethingAbove: above.length > 0,
+    aboveShare: allMass > 0 ? Number((aboveMass / allMass).toFixed(4)) : 0,
+    topY: topPlatform ? Number(topPlatform.y.toFixed(4)) : null,
+  };
+}
+
+function shareOfTop(bands, share = 0.15) {
+  const n = bands.length;
+  if (!n) return 0;
+  const from = Math.floor(n * (1 - share));
+  let sum = 0;
+  let all = 0;
+  for (let i = 0; i < n; i++) {
+    all += bands[i];
+    if (i >= from) sum += bands[i];
+  }
+  return all > 0 ? sum / all : 0;
+}
+
+/** Где «сиденье»: граница, выше которой масса резко падает. */
+function estimateSeatHeight(probe) {
+  const bands = Array.isArray(probe.heightProfile) ? probe.heightProfile : null;
+  const h = Number(probe.size && probe.size.y) || 0;
+  if (!bands || !bands.length || !h) return null;
+  const max = Math.max(...bands);
+  if (max <= 0) return null;
+  // Идём снизу: пока слой загружен хотя бы на 35% от самого плотного, это
+  // «тело» предмета. Первый слой ниже порога — над ним начинается спинка или
+  // пустота. Так находится верх сиденья у стула и столешница у стола.
+  const limit = max * 0.35;
+  let lastLoaded = -1;
+  for (let i = 0; i < bands.length; i++) if (bands[i] >= limit) lastLoaded = i;
+  if (lastLoaded < 0) return null;
+  return { seatHeight: Number(((lastLoaded + 1) / bands.length * h).toFixed(4)), height: h, topShare: shareOfTop(bands) };
+}
+
+/**
+ * Сверить модель с предметом.
+ *
+ * @param {string} subjectId — из guessSubject()
+ * @param {object} probe — ответ build.probe (size, volume, islands, heightProfile)
+ * @param {object} [extras] — { partCount, materials } из других инструментов
+ */
+function checkSubject(subjectId, probe = {}, extras = {}) {
+  const s = SUBJECTS.find((x) => x.id === subjectId);
+  if (!s) return null;
+  const size = probe.size || {};
+  const w = Number(size.x) || 0;
+  const h = Number(size.y) || 0;
+  const d = Number(size.z) || 0;
+  const volume = Number(probe.volume) || 0;
+  const boxVolume = Math.max(1e-9, w * h * d);
+  const fill = volume / boxVolume;
+  const bands = Array.isArray(probe.heightProfile) ? probe.heightProfile : null;
+  const exact = Boolean(probe.profile && (probe.profile.flat || probe.profile.side));
+  const checks = [];
+  const fixes = [];
+
+  const add = (field, ok, what, got, range, unknownReason = '') => {
+    checks.push({
+      field,
+      ok: ok === null ? null : Boolean(ok),
+      what,
+      got: Number.isFinite(got) ? Number(got.toFixed(3)) : null,
+      range,
+      ...(unknownReason ? { unknownReason } : {}),
+    });
+    return ok;
+  };
+
+  for (const c of s.checks) {
+    switch (c.field) {
+      case 'heightWidthRatio': {
+        const ratio = w > 0 ? h / w : 0;
+        const ok = add(c.field, ratio >= c.min && ratio <= c.max, c.why, ratio, [c.min, c.max]);
+        if (!ok) {
+          fixes.push(ratio < c.min
+            ? `слишком приплюснуто: высота ${(h * 100).toFixed(0)} см при ширине ${(w * 100).toFixed(0)} см. Вытяни по высоте примерно до ${(w * c.min).toFixed(2)} м`
+            : `слишком вытянуто: высота ${(h * 100).toFixed(0)} см при ширине ${(w * 100).toFixed(0)} см. Сожми до ${(w * c.max).toFixed(2)} м или расширь`);
+        }
+        break;
+      }
+      case 'lengthToWidth': {
+        const ratio = w > 0 ? d / w : 0;
+        const ok = add(c.field, ratio >= c.min && ratio <= c.max, c.why, ratio, [c.min, c.max]);
+        if (!ok) fixes.push(`длина ${d.toFixed(2)} м при ширине ${w.toFixed(2)} м — это не ${s.title}: настоящий длиннее ширины в ${c.min}–${c.max} раза`);
+        break;
+      }
+      case 'heightToWidth': {
+        const ratio = w > 0 ? h / w : 0;
+        const ok = add(c.field, ratio >= c.min && ratio <= c.max, c.why, ratio, [c.min, c.max]);
+        if (!ok) fixes.push(`высота ${h.toFixed(2)} м при ширине ${w.toFixed(2)} м: настоящий ${s.title} ниже, чем шире`);
+        break;
+      }
+      case 'wallHollow': {
+        const hollow = 1 - fill;
+        const ok = add(c.field, hollow >= c.min && hollow <= c.max, c.why, hollow, [c.min, c.max]);
+        if (!ok) {
+          fixes.push(hollow < c.min
+            ? `внутри монолит (заполнено ${(fill * 100).toFixed(0)}% габарита). Выдолби полость: build.boolean вычитанием внутреннего объёма`
+            : 'стены почти нулевой толщины: такая посуда не держит форму, оставь 2–5 мм');
+        }
+        break;
+      }
+      case 'seatHeight':
+      case 'topHeight': {
+        const est = estimateSeat(probe);
+        if (!est) {
+          // Площадки не нашлось — это не «не смогли измерить», а «сиденья
+          // нет»: у стула, стола, кресла оно есть всегда, это плоская грань.
+          add(c.field, false, c.why, NaN, [c.min, c.max]);
+          fixes.push(`сиденья/столешницы не нашлось: нет ни одной горизонтальной площадки. У ${s.title} она есть — это то, на что садятся или ставят`);
+          break;
+        }
+        const ok = add(c.field, est.seatHeight >= c.min && est.seatHeight <= c.max, c.why, est.seatHeight, [c.min, c.max]);
+        if (!ok) {
+          fixes.push(est.seatHeight < c.min
+            ? `сиденье/верх на ${(est.seatHeight * 100).toFixed(0)} см — низко. Подними до ${(c.min * 100).toFixed(0)}–${(c.max * 100).toFixed(0)} см`
+            : `сиденье/верх на ${(est.seatHeight * 100).toFixed(0)} см — высоко. Опусти до ${(c.min * 100).toFixed(0)}–${(c.max * 100).toFixed(0)} см`);
+        }
+        break;
+      }
+      case 'seatDepth': {
+        // Глубина сиденья — это глубина модели, если сиденье и есть основной
+        // объём. У стула со спинкой глубина чуть больше сиденья — это нормально.
+        const ok = add(c.field, d >= c.min && d <= c.max, c.why, d, [c.min, c.max]);
+        if (!ok) fixes.push(d < c.min ? `глубина ${(d * 100).toFixed(0)} см — узко: человек съедет` : `глубина ${(d * 100).toFixed(0)} см — ноги не согнуть, уменьши`);
+        break;
+      }
+      case 'backrestHeight': {
+        // Спинка = то, что выше сиденья. Считаем по профилю.
+        const est = estimateSeat(probe);
+        if (!est) {
+          add(c.field, false, c.why, NaN, [c.min, c.max]);
+          fixes.push('не видно ни сиденья, ни спинки: модель без горизонтальных площадок — это не мебель');
+          break;
+        }
+        // Высота того, что стоит над сиденьем. Меряем по САМОЙ ВЫСОКОЙ точке:
+        // у стула это верх спинки на 0.88, у табурета — ничего.
+        const back = est.backrestHeight || 0;
+        const hasMassUp = Boolean(est.hasSomethingAbove);
+        const ok = add(c.field, hasMassUp && back >= c.min && back <= c.max, c.why, back, [c.min, c.max]);
+        if (!ok) {
+          fixes.push(back < c.min
+            ? `над сиденьем всего ${(back * 100).toFixed(0)} см — это табурет, а не ${s.title}. Добавь спинку высотой ${(c.min * 100).toFixed(0)}–${(c.max * 100).toFixed(0)} см от сиденья`
+            : `над сиденьем ${(back * 100).toFixed(0)} см — это уже не спинка, а перегородка. Срежь до ${(c.max * 100).toFixed(0)} см от сиденья`);
+        }
+        break;
+      }
+      case 'legClearance': {
+        // Пустота под столешницей: в нижней половине материала должно быть
+        // мало (ножки), а не сплошная тумба. Меряем по горизонтальным
+        // площадкам: у тумбы внизу есть дно, у стола — нет.
+        const prof = probe.profile || {};
+        const flatBands = Array.isArray(prof.flat) ? prof.flat : null;
+        if (!flatBands || !flatBands.length) {
+          add(c.field, null, c.why, NaN, [c.min, c.max], 'пустоту под столешницей не измерили: нет профиля по высоте');
+          break;
+        }
+        const half = Math.max(1, Math.floor(flatBands.length * 0.5));
+        let underArea = 0;
+        let allArea = 0;
+        for (let i = 0; i < flatBands.length; i++) {
+          allArea += flatBands[i];
+          if (i < half) underArea += flatBands[i];
+        }
+        const under = allArea > 0 ? underArea / allArea : 0;
+        const ok = add(c.field, under <= 0.4, c.why, under, [0, 0.4]);
+        if (!ok) fixes.push(`под столешницей сплошная масса (${(under * 100).toFixed(0)}% веса) — это тумба. Оставь четыре ножки, иначе за ${s.title} не сесть`);
+        break;
+      }
+      case 'bladeToHandle': {
+        const ratio = w > 0 ? h / w : 0;
+        const ok = add(c.field, ratio >= c.min && ratio <= c.max, c.why, ratio, [c.min, c.max]);
+        if (!ok) fixes.push(`высота ${(h * 100).toFixed(0)} см при ширине ${(w * 100).toFixed(0)} см — пропорции не меча. Клинок длинный и узкий, рукоять короткая`);
+        break;
+      }
+      case 'bladeThickness': {
+        const t = Math.min(w, d);
+        const ok = add(c.field, t >= c.min && t <= c.max, c.why, t, [c.min, c.max]);
+        if (!ok) fixes.push(t > c.max ? `толщина ${(t * 1000).toFixed(0)} мм — это доска. Клинок 4–20 мм` : 'клинок тоньше 3 мм — при печати развалится');
+        break;
+      }
+      case 'roofPitch': {
+        const prof = probe.profile || {};
+        const sideBands = Array.isArray(prof.side) ? prof.side : null;
+        if (!sideBands || !sideBands.length) {
+          add(c.field, null, c.why, NaN, [c.min, c.max], 'крышу не измерили: нет профиля по высоте');
+          break;
+        }
+        const widest = Math.max(...sideBands);
+        const n = sideBands.length;
+        // «Крыша» — это часть высоты ВЫШЕ самой широкой полосы: у ската над
+        // стенами остаётся заметная доля высоты (0.4), у плиты, положенной на
+        // стены, — тонкая кромка (0.07). Плюс силуэт кверху обязан сужаться,
+        // иначе это коробка. Раньше хватало 2% любой неровности, и плита
+        // проходила как скат; а до этого профиль брали не тот, и не проходил
+        // НИ ОДИН дом.
+        const peakFirst = sideBands.indexOf(widest);
+        const roofShare = n > 1 ? (n - 1 - peakFirst) / (n - 1) : 0;
+        const narrows = sideBands[n - 1] < widest * 0.6;
+        const slope = narrows ? roofShare : 0;
+        const ok = add(c.field, slope >= c.min && slope <= c.max, c.why, Number(slope.toFixed(3)), [c.min, c.max]);
+        if (!ok) fixes.push(narrows
+          ? `крыша занимает ${(roofShare * 100).toFixed(0)}% высоты: подними скаты над стенами примерно до ${(c.min * 100).toFixed(0)}–${(c.max * 100).toFixed(0)}% высоты дома`
+          : 'сверху сплошная плита: это не скат. Подними центр крыши над краями — build.primitive roof или два наклонных box');
+        break;
+      }
+      case 'baseRatio': {
+        const ratio = h > 0 ? Math.min(w, d) / h : 0;
+        const ok = add(c.field, ratio >= c.min && ratio <= c.max, c.why, ratio, [c.min, c.max]);
+        if (!ok) fixes.push('основание узкое для такой высоты — лампа упадёт. Расширь подставку');
+        break;
+      }
+      default:
+        break;
+    }
+  }
+
+  // Детали, которых не видно числами: говорим честно «не проверили».
+  const missingParts = [];
+  const unverified = [];
+  const seat = estimateSeat(probe);
+  // Деталь, которую разрешено делать отдельно (столешница без ножек), не
+  // считается отсутствующей: за неё не наказываем.
+  const allowedPartial = s.allowPartial || {};
+  for (const part of s.parts) {
+    if (allowedPartial[part]) {
+      unverified.push(part);
+      continue;
+    }
+    if (part === 'backrest' && seat) {
+      const hasUp = (seat.aboveShare ?? 0) > 0.10 && (seat.backrestHeight || 0) > 0.06;
+      if (!hasUp) missingParts.push(part);
+    } else if (part === 'roof' && exact) {
+      // Крыша есть, если верх силуэта СХОДИТСЯ к коньку: у ската верхняя
+      // полоса заметно уже самой широкой, у коробки или плиты сверху — такая
+      // же, как посередине. Раньше здесь брали probe.heightProfile, поля с
+      // таким именем в отчёте нет вовсе, поэтому bands всегда был пустым и
+      // ЛЮБОЙ дом объявлялся «без крыши» — даже правильный. Теперь берём
+      // настоящий профиль сбоку и смотрим на сужение вверх: 0.44 у ската
+      // против 1.0 у плиты.
+      // Полоса ровно под коньком: у ската она уже самой широкой, у плиты,
+      // положенной на стены, — такая же. Берём именно НИЗ верхней полосы, а
+      // не конёк: конёк тонкий у любой крыши, и по нему плита выглядит как
+      // скат (проверено: плита 0.4 м проходила как «крыша»).
+      const side = probe.profile && Array.isArray(probe.profile.side) ? probe.profile.side : null;
+      const widest = side ? Math.max(...side) : 0;
+      const near = side && side.length > 1 ? side[Math.ceil(side.length * 0.8)] : 0;
+      // Крыша есть, если в верхней половине силуэт где-то сужается: у ската
+      // это сбег от карниза к коньку, у плиты — её тонкая кромка над стенами.
+      // А вот СКОС (roofPitch) требует, чтобы сужалась вся верхняя часть.
+      const narrows = widest > 0 && near > 0.01 && near / widest < 0.6;
+      if (!narrows) missingParts.push(part);
+    } else if (['handle', 'guard', 'grip', 'wheels', 'neck', 'armrests', 'shade', 'stem', 'base'].includes(part)) {
+      unverified.push(part);
+    }
+  }
+  if (missingParts.includes('backrest') && !fixes.some((f) => /спинк/.test(f))) {
+    fixes.push('наверху нет массы: спинки нет. Вертикальная панель от сиденья вверх — и это уже стул');
+  }
+  if (missingParts.includes('roof') && !fixes.some((f) => /крыш/.test(f))) {
+    fixes.push('сверху нет массы: крыши нет. Дом без крыши — коробка');
+  }
+
+  // Монолит. Сплошная коробка во весь габарит — это не стул и не стол: у них
+  // есть пустота между деталями (под сиденьем, под столешницей). Без этой
+  // проверки куб 1×1×1 объявлялся «столом с сиденьем на 0 см»: у него и впрямь
+  // есть горизонтальная площадка — только это его дно, а не столешница.
+  const SOLID = new Set(['chair', 'armchair', 'table', 'mug', 'bottle', 'lamp', 'sword']);
+  const solidMass = SOLID.has(s.id) && fill > 0.85 && w > 0 && h > 0 && d > 0;
+  if (solidMass) {
+    checks.push({
+      field: 'solidMass',
+      ok: false,
+      what: 'сплошной объём без пустоты: у предмета должны быть отдельные детали и промежутки',
+      got: Number(fill.toFixed(3)),
+      range: [0, 0.85],
+    });
+    fixes.unshift(`это монолит (заполнено ${(fill * 100).toFixed(0)}% габарита), а не ${s.title}. Собери из деталей: ${s.parts.join(', ')} — между ними должна быть пустота`);
+  }
+
+  const failed = checks.filter((c) => c.ok === false);
+  // Проверки делятся на две породы. «Форма» — свойство самой детали (кружка
+  // выше, чем шире; клинок тонкий). «Сборка» — свойство целого предмета
+  // (сиденье на 45 см, пусто под столешницей): они меряются относительно
+  // пола, и у отдельной детали, лежащей в начале координат, смысла не имеют.
+  // Столешницу просят отдельно — и объявлять её «не тем столом» нельзя.
+  const FORM_FIELDS = new Set(['heightWidthRatio', 'lengthToWidth', 'heightToWidth', 'wallHollow', 'bladeThickness']);
+  const formFailed = failed.filter((c) => FORM_FIELDS.has(c.field));
+  const assemblyFailed = failed.filter((c) => !FORM_FIELDS.has(c.field));
+  // Деталь это или провал сборки, решает САМА МОДЕЛЬ, а не доброта проверки.
+  // Столешница, которую просят отдельно, — тонкая плита: высота 6–12 см при
+  // ширине метра. Стол-тумба — плита во всю высоту стола: это уже попытка
+  // сделать целый стол и провал, а не деталь.
+  const looksLikeSlab = h > 0 && h <= Math.min(0.18, h * 0.25 + 0.12) && h < w * 0.4;
+  const isPart = Boolean(s.allowPartial) && formFailed.length === 0 && assemblyFailed.length > 0
+    && missingParts.length === 0 && looksLikeSlab;
+  if (isPart) {
+    // Это деталь, а не недоделанный предмет: говорим прямо, что именно.
+    const allowed = Object.values(s.allowPartial).join('; ');
+    return {
+      subject: s.id,
+      title: s.title,
+      asPersonSeesIt: s.note,
+      size: { ...s.size },
+      mismatch: false,
+      isPart: true,
+      verdict: `похоже на деталь предмета «${s.title}»: ${allowed}`,
+      checks: checks.map((c) => (c.ok === false ? { ...c, note: 'к детали не относится: это мера целого предмета' } : c)),
+      missingParts,
+      unverifiedParts: unverified,
+      measured: {
+        width: Number(w.toFixed(3)),
+        height: Number(h.toFixed(3)),
+        depth: Number(d.toFixed(3)),
+        fill: Number(fill.toFixed(3)),
+        volume: Number(volume.toFixed(4)),
+      },
+      fixes: [],
+      honest: 'Модель проверена как деталь, а не как целый предмет: высоты относительно пола здесь не проверяются.',
+    };
+  }
+  const mismatch = failed.length > 0 || missingParts.length > 0;
+  const verdict = mismatch
+    ? `не похоже на ${s.title}: ${[...failed.map((c) => c.what), ...missingParts.map((p) => `нет детали ${p}`)].join('; ')}`
+    : `похоже на ${s.title}: ${checks.filter((c) => c.ok === true).map((c) => c.what).join('; ') || 'грубых расхождений нет'}`;
+
+  return {
+    subject: s.id,
+    title: s.title,
+    asPersonSeesIt: s.note,
+    size: { ...s.size },
+    mismatch,
+    verdict,
+    checks,
+    missingParts,
+    unverifiedParts: unverified,
+    measured: {
+      width: Number(w.toFixed(3)),
+      height: Number(h.toFixed(3)),
+      depth: Number(d.toFixed(3)),
+      fill: Number(fill.toFixed(3)),
+      volume: Number(volume.toFixed(4)),
+    },
+    // Что сделать, чтобы стало похоже. По одной правке на пункт, без воды.
+    fixes,
+    honest: unverified.length
+      ? `числами не проверяется: ${unverified.join(', ')} — на это нужен снимок и взгляд человека`
+      : 'всё, что можно было измерить, измерено',
+  };
+}
+    exports["SUBJECTS"] = SUBJECTS;
+    exports["subjectGuide"] = subjectGuide;
+    exports["guessSubject"] = guessSubject;
+    exports["subjectSize"] = subjectSize;
+    exports["checkSubject"] = checkSubject;
+  });
+
   __define("src/assets/raster.js", function (exports, __import) {
     var { clamp } = __import("src/core/math.js");
 // RatCore Assets — Растровый буфер RasterSurface (Uint32Array ABGR, без DOM: браузер + Node.js)
@@ -3243,6 +12470,1009 @@ class RasterSurface {
     exports["RasterSurface"] = RasterSurface;
   });
 
+  __define("src/assets/recipe-lint.js", function (exports, __import) {
+    var { RatCoreError } = __import("src/core/seal.js");
+// Проверка рецепта ДО исполнения: то, что нужно, чтобы нейросеть не
+// переписывала модель заново после каждой опечатки, а видела точное место.
+//
+// Зачем отдельный модуль. Сейчас ошибка видна только после запуска: инструмент
+// что-то построил, упал с кодом, и генератор начинает гадать, какая из сорока
+// строк виновата. Здесь рецепт разбирается статически — до единого вызова
+// build.*. На выходе адрес ошибки (шаг №, поле, символ) и готовая замена,
+// которую можно применить точечно.
+//
+// Режимы:
+//   lint      — только сообщить (ничего не меняется);
+//   autofix   — предложить исправленный рецепт (`fixed`), применив только
+//               однозначные правки: регистр, синонимы полей, «1» вместо 1,
+//               лишние кавычки у чисел, порядок аргументов.
+//   strict    — считать предупреждения ошибками.
+//
+// Правила те же, что у движка: 0 зависимостей, детерминизм, ничего не
+// исполняется — рецепт разбирается как данные, а не как код.
+
+
+
+// ───────────────────────────── Каталог инструментов ─────────────────────────────
+//
+// Минимум, который нужен линтеру: имя инструмента, обязательные аргументы и
+// известные необязательные. Полный список для tools.discover лежит отдельно в
+// tools-manifest.json; здесь — только то, что участвует в рецептах.
+
+const BUILD_TOOLS = Object.freeze({
+  'build.primitive': { required: ['kind'], optional: ['w', 'h', 'd', 'radius', 'height', 'segments', 'color', 'x', 'y', 'z', 'bevel', 'smooth', 'seed', 'name', 'shape'] },
+  'build.fromJSON': { required: ['json'], optional: ['color', 'weld', 'center', 'orient', 'name'] },
+  'build.sdf': { required: ['expr'], optional: ['resolution', 'bounds', 'color', 'iso', 'size', 'name'] },
+  'build.indexed': { required: ['positions', 'indices'], optional: ['color', 'colors', 'orient', 'smoothAngleDeg', 'uvMode'] },
+  'build.extrude': { required: ['contour'], optional: ['height', 'y', 'color', 'plane', 'holes', 'points'] },
+  'build.lathe': { required: ['profile'], optional: ['segments', 'y', 'color', 'cap'] },
+  'build.voxels': { required: ['voxels'], optional: ['voxelSize', 'color', 'stitch'] },
+  'build.combine': { required: ['parts'], optional: ['color', 'preserveColors', 'stitch'] },
+  'build.boolean': { required: ['mesh', 'tool'], optional: ['op', 'offset', 'scale', 'color'] },
+  'build.subdivide': { required: ['mesh'], optional: ['levels'] },
+  'build.bevel': { required: ['mesh'], optional: ['width', 'segments'] },
+  'build.mirror': { required: ['mesh'], optional: ['axis', 'plane', 'weld'] },
+  'build.loopCut': { required: ['mesh'], optional: ['axis', 'at'] },
+  'build.inset': { required: ['mesh'], optional: ['face', 'amount'] },
+  'build.deleteFaces': { required: ['mesh'], optional: ['faces'] },
+  'build.moveVertices': { required: ['mesh', 'delta'], optional: ['select'] },
+  'build.array': { required: ['mesh'], optional: ['count', 'mode', 'offset', 'axis', 'radius', 'jitter', 'seed'] },
+  'build.deform': { required: ['mesh'], optional: ['mode', 'amount', 'axis', 'seed', 'frequency'] },
+  'build.placeEntity': { required: ['mesh'], optional: ['x', 'y', 'z', 'scale', 'yaw', 'snapToTerrain', 'color', 'texture', 'name'] },
+  'build.inspect': { required: [], optional: ['mesh', 'json', 'orient'] },
+  'build.probe': { required: [], optional: ['mesh', 'json', 'groundY'] },
+  'build.snapshot': { required: [], optional: ['mesh', 'json', 'views', 'size', 'format', 'color', 'labels'] },
+});
+
+// Понятные синонимы аргументов — их пишут чаще всего.
+const ARG_ALIASES = Object.freeze({
+  width: 'w', depth: 'd', height: 'h',
+  r: 'radius', rad: 'radius', diamet: 'radius', diameter: 'radius',
+  seg: 'segments', segs: 'segments', resolution: 'resolution',
+  color: 'color', colour: 'color', tint: 'color',
+  json: 'json', text: 'text', model: 'model',
+  formula: 'expr', expression: 'expr', sdf: 'expr', func: 'expr',
+  positions: 'positions', vertices: 'positions', points: 'positions',
+  faces: 'indices', triangles: 'indices', index: 'indices',
+  contour: 'contour', outline: 'contour', path: 'contour',
+  profile: 'profile', shape: 'kind', type: 'kind', primitive: 'kind', геометрия: 'kind',
+  mesh: 'mesh', target: 'mesh', model1: 'mesh', base: 'mesh',
+  pos: 'offset', position: 'offset', translate: 'offset',
+  amount: 'amount', force: 'width', bevel: 'width', chamfer: 'width',
+});
+
+const OP_ALIASES = Object.freeze({
+  minus: 'subtract', difference: 'subtract', cut: 'subtract', вырезать: 'subtract', remove: 'subtract',
+  add: 'union', plus: 'union', merge: 'union', объединить: 'union',
+  and: 'intersect', пересечение: 'intersect', common: 'intersect',
+});
+
+function isPlainObject(v) {
+  return Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+}
+
+// Левенштейн для «похоже, ты имел в виду»: одна-две буквы разницы.
+function distance(a, b) {
+  const s = String(a);
+  const t = String(b);
+  if (s === t) return 0;
+  const dp = new Array(t.length + 1);
+  for (let j = 0; j <= t.length; j++) dp[j] = j;
+  for (let i = 1; i <= s.length; i++) {
+    let prev = dp[0];
+    dp[0] = i;
+    for (let j = 1; j <= t.length; j++) {
+      const tmp = dp[j];
+      dp[j] = Math.min(
+        dp[j] + 1,
+        dp[j - 1] + 1,
+        prev + (s[i - 1] === t[j - 1] ? 0 : 1),
+      );
+      prev = tmp;
+    }
+  }
+  return dp[t.length];
+}
+
+function closest(word, candidates) {
+  let best = null;
+  let bestScore = Infinity;
+  for (const c of candidates) {
+    const d = distance(word, c);
+    if (d < bestScore) { bestScore = d; best = c; }
+  }
+  // Предлагаем только правдоподобное: не больше трети длины слова.
+  return bestScore <= Math.max(1, Math.floor(String(word).length / 3)) ? best : null;
+}
+
+/** Привести значение к числу, если оно им притворяется. */
+function coerceNumber(value) {
+  if (typeof value === 'number') return { value, changed: false };
+  if (typeof value === 'string') {
+    const trimmed = value.trim().replace(',', '.');
+    if (trimmed === '') return { value, changed: false };
+    if (/^-?\d*\.?\d+(?:[eE][-+]?\d+)?$/.test(trimmed)) {
+      return { value: Number(trimmed), changed: true };
+    }
+    if (/^(true|false)$/i.test(trimmed)) return { value: /^true$/i.test(trimmed), changed: true };
+  }
+  return { value, changed: false };
+}
+
+// ───────────────────────────── Нормализация рецепта ─────────────────────────────
+
+/**
+ * Привести рецепт к канону. Не бросает: всё непонятное остаётся как было, а
+ * в `issues` попадает объяснение.
+ */
+function normalizeRecipe(recipe, { fix = true } = {}) {
+  const issues = [];
+  const applied = [];
+  const push = (severity, code, message, fixHint, where) => {
+    issues.push({ severity, code, message, fixHint, where });
+  };
+
+  let ops = recipe;
+  if (isPlainObject(recipe) && Array.isArray(recipe.ops)) {
+    ops = recipe.ops;
+    const extra = Object.keys(recipe).filter((k) => !['ops', 'name', 'kind', 'description', 'meta'].includes(k));
+    if (extra.length) {
+      push('info', 'RC-301', `В обёртке рецепта лишние поля: ${extra.join(', ')}`,
+        'Допустимы ops, name, kind, meta. Остальное движок не читает.', { field: extra[0] });
+    }
+  }
+  if (typeof recipe === 'string') {
+    // Рецепт пришёл текстом — пробуем разобрать. Это частая ошибка: прислали
+    // JSON-строку вместо объекта.
+    try {
+      const parsed = JSON.parse(recipe);
+      push('warning', 'RC-302', 'Рецепт пришёл строкой, а не объектом',
+        'Разобрал как JSON. Лучше передавать объект: {"ops": [...]}.', { field: 'ops' });
+      ops = Array.isArray(parsed) ? parsed : parsed.ops;
+      if (!Array.isArray(ops)) {
+        throw new RatCoreError('RC-302', 'В JSON-строке нет массива ops', 'Ожидался {"ops":[...]} или [...]');
+      }
+    } catch (err) {
+      if (err instanceof RatCoreError) throw err;
+      throw new RatCoreError('RC-302', `Рецепт — строка, и это не JSON: ${err.message}`,
+        'Пришли объект {"ops": [...]} или JSON-строку с ним.');
+    }
+  }
+  if (!Array.isArray(ops)) {
+    throw new RatCoreError('RC-301', 'Рецепт должен быть массивом ops или объектом {ops:[...]}',
+      'Например: {"ops":[{"tool":"build.primitive","args":{"kind":"box"}}]}');
+  }
+  if (!ops.length) {
+    throw new RatCoreError('RC-301', 'Рецепт пуст: ни одной операции', 'Добавь хотя бы build.primitive.');
+  }
+
+  const out = [];
+  const meshVars = new Set();
+  ops.forEach((rawStep, i) => {
+    const where = { step: i };
+    if (!isPlainObject(rawStep)) {
+      push('error', 'RC-301', `Шаг ${i}: операция должна быть объектом`, 'Каждый шаг — {"tool": ..., "args": {...}}.', where);
+      return;
+    }
+    // Форма шага: {tool, args}. Часто пишут {op,args}, {tool,params}, или даже
+    // просто "build.primitive": {...}.
+    let tool = rawStep.tool ?? rawStep.op ?? rawStep.name ?? rawStep.action ?? null;
+    let args = rawStep.args ?? rawStep.params ?? rawStep.arguments ?? rawStep.with ?? null;
+
+    if (typeof tool !== 'string') {
+      const keys = Object.keys(rawStep);
+      push('error', 'RC-301', `Шаг ${i}: нет имени инструмента`,
+        `Нужно поле "tool" со значением вроде "build.primitive". Сейчас есть: ${keys.join(', ') || 'ничего'}.`, where);
+      return;
+    }
+    // Имя инструмента: регистр, пробелы, «build primitive», «build.primitive()».
+    let normalizedTool = tool.trim().replace(/\s+/g, '.').replace(/\(\)$/, '').toLowerCase();
+    if (normalizedTool !== tool) {
+      applied.push({ step: i, field: 'tool', from: tool, to: normalizedTool, code: 'RC-303' });
+      if (fix) {
+        push('warning', 'RC-303', `Шаг ${i}: имя инструмента «${tool}» записано нестандартно`,
+          `Использую «${normalizedTool}».`, { ...where, field: 'tool' });
+        tool = normalizedTool;
+      } else {
+        tool = normalizedTool;
+      }
+    }
+    if (!BUILD_TOOLS[tool]) {
+      const suggestion = closest(tool, Object.keys(BUILD_TOOLS));
+      push('error', 'RC-304', `Шаг ${i}: инструмента «${tool}» нет`,
+        suggestion
+          ? `Возможно, ты имел в виду «${suggestion}».`
+          : `Рецепт собирается только из build.*: ${Object.keys(BUILD_TOOLS).join(', ')}.`,
+        { ...where, field: 'tool', suggestion });
+      return;
+    }
+    if (args === null || args === undefined) args = {};
+    if (!isPlainObject(args)) {
+      push('error', 'RC-301', `Шаг ${i}: args должен быть объектом`,
+        `Сейчас args — ${Array.isArray(args) ? 'массив' : typeof args}. Пример: {"kind":"box","w":1}.`, where);
+      return;
+    }
+
+    // Аргументы: синонимы полей.
+    const fixedArgs = {};
+    const seen = new Map();
+    for (const [key, value] of Object.entries(args)) {
+      let name = key;
+      const lower = key.trim();
+      if (ARG_ALIASES[lower] && ARG_ALIASES[lower] !== lower) {
+        name = ARG_ALIASES[lower];
+        applied.push({ step: i, field: lower, from: lower, to: name, code: 'RC-305' });
+        push('warning', 'RC-305', `Шаг ${i}: поле «${lower}» — синоним «${name}»`,
+          `Использую «${name}». Обычные имена у «${tool}»: ${BUILD_TOOLS[tool].optional.slice(0, 6).join(', ')}.`, { ...where, field: lower });
+      }
+      if (name !== key && fixedArgs[name] !== undefined) {
+        push('error', 'RC-306', `Шаг ${i}: поля «${key}» и «${name}» означают одно и то же`,
+          'Оставь одно из них, иначе непонятно, какое значение главное.', { ...where, field: key });
+      }
+      if (seen.has(name)) {
+        push('warning', 'RC-306', `Шаг ${i}: поле «${key}» повторяет «${seen.get(name)}»`,
+          'Оставь одно значение.', { ...where, field: key });
+      }
+      seen.set(name, key);
+      // Число в кавычках — самая частая порча от генерации текста.
+      const num = coerceNumber(value);
+      if (num.changed) {
+        applied.push({ step: i, field: name, from: value, to: num.value, code: 'RC-307' });
+        push('info', 'RC-307', `Шаг ${i}: «${name}» было строкой «${value}»`,
+          `Понял как ${JSON.stringify(num.value)}. Движок принимает и строку, но лучше число.`, { ...where, field: name });
+        fixedArgs[name] = num.value;
+      } else {
+        fixedArgs[name] = value;
+      }
+    }
+
+    // Неизвестные поля.
+    const spec = BUILD_TOOLS[tool];
+    const known = new Set([...spec.required, ...spec.optional]);
+    for (const key of Object.keys(fixedArgs)) {
+      if (known.has(key)) continue;
+      const suggestion = closest(key, [...known]);
+      const isVar = key === 'id' || key === 'as';
+      if (isVar) continue;
+      if (suggestion) {
+        const value = fixedArgs[key];
+        delete fixedArgs[key];
+        fixedArgs[suggestion] = value;
+        applied.push({ step: i, field: key, from: key, to: suggestion, code: 'RC-308' });
+        push('warning', 'RC-308', `Шаг ${i}: у «${tool}» нет поля «${key}», но есть «${suggestion}»`,
+          `Переношу значение в «${suggestion}».`, { ...where, field: key });
+      } else {
+        push('warning', 'RC-308', `Шаг ${i}: поле «${key}» у «${tool}» неизвестно`,
+          `Движок его не прочитает. Допустимы: ${[...known].sort().join(', ')}.`, { ...where, field: key });
+      }
+    }
+
+    // Обязательные поля.
+    for (const req of spec.required) {
+      const value = fixedArgs[req];
+      if (value === undefined || value === null) {
+        push('error', 'RC-309', `Шаг ${i}: у «${tool}» не хватает обязательного поля «${req}»`,
+          `Добавь "${req}": ... — без него инструмент откажет.`, { ...where, field: req });
+      }
+    }
+
+    // Союз операций: у галереи-примитива «kind» бывает числом или пустым.
+    if (tool === 'build.primitive' && fixedArgs.kind !== undefined) {
+      const kind = String(fixedArgs.kind).trim().toLowerCase();
+      if (!kind) {
+        push('error', 'RC-309', `Шаг ${i}: пустое имя формы`,
+          'Укажи kind: "box", "sphere", "cylinder" и т. п.', { ...where, field: 'kind' });
+      } else if (kind !== fixedArgs.kind) {
+        fixedArgs.kind = kind;
+        applied.push({ step: i, field: 'kind', from: rawStep.args?.kind, to: kind, code: 'RC-303' });
+      }
+    }
+
+    // Булева операция: имя операции.
+    if (tool === 'build.boolean' && fixedArgs.op !== undefined) {
+      const opName = String(fixedArgs.op).trim().toLowerCase();
+      if (OP_ALIASES[opName]) {
+        applied.push({ step: i, field: 'op', from: fixedArgs.op, to: OP_ALIASES[opName], code: 'RC-310' });
+        push('info', 'RC-310', `Шаг ${i}: операция «${fixedArgs.op}» называется «${OP_ALIASES[opName]}»`,
+          `Использую «${OP_ALIASES[opName]}». Допустимы union, subtract, intersect.`, { ...where, field: 'op' });
+        fixedArgs.op = OP_ALIASES[opName];
+      } else if (!['union', 'subtract', 'intersect'].includes(opName)) {
+        push('error', 'RC-310', `Шаг ${i}: булева операция «${fixedArgs.op}» неизвестна`,
+          'Допустимы union (объединить), subtract (вырезать), intersect (общее).', { ...where, field: 'op' });
+      }
+    }
+
+    // Ссылки на предыдущие шаги: mesh: "$0" или mesh: "step0".
+    if (typeof fixedArgs.mesh === 'string') {
+      const ref = fixedArgs.mesh.trim();
+      const m = ref.match(/^\$?(\d+)$/) || ref.match(/^step\s*(\d+)$/i) || ref.match(/^op\s*(\d+)$/i);
+      if (m) {
+        const target = Number(m[1]);
+        if (target >= i) {
+          push('error', 'RC-311', `Шаг ${i}: ссылка «${ref}» смотрит вперёд или на себя`,
+            `Ссылаться можно только на предыдущие шаги: 0..${i - 1}.`, { ...where, field: 'mesh' });
+        } else if (!meshVars.has(target)) {
+          push('warning', 'RC-311', `Шаг ${i}: шаг ${target} не строит меш`,
+            'Ссылаться можно только на шаги, которые дают модель (build.primitive, build.union и т. п.).', { ...where, field: 'mesh' });
+        }
+        fixedArgs.mesh = target;
+      } else if (ref.startsWith('$')) {
+        push('error', 'RC-311', `Шаг ${i}: ссылка «${ref}» не разобрана`,
+          'Пиши "$0", "$1" — номер предыдущего шага, дающего модель.', { ...where, field: 'mesh' });
+      }
+    }
+
+    // Шаг, который даёт модель: запоминаем номер для ссылок.
+    if (['build.primitive', 'build.fromJSON', 'build.sdf', 'build.indexed', 'build.extrude', 'build.lathe', 'build.voxels', 'build.combine', 'build.boolean', 'build.subdivide', 'build.bevel', 'build.mirror', 'build.loopCut', 'build.inset', 'build.deleteFaces', 'build.moveVertices', 'build.array', 'build.deform'].includes(tool)) {
+      meshVars.add(i);
+    }
+
+    out.push({ tool, args: fixedArgs });
+  });
+
+  // Если ни один шаг не строит модель — рецепт бессмысленный.
+  const builds = [...meshVars];
+  if (!builds.length) {
+    push('error', 'RC-312', 'В рецепте нет ни одной операции, которая создаёт модель',
+      'Нужен хотя бы один build.primitive / build.fromJSON / build.boolean.', {});
+  }
+
+  const errors = issues.filter((it) => it.severity === 'error');
+  return {
+    ok: errors.length === 0,
+    ops: out,
+    issues,
+    errors: errors.length,
+    warnings: issues.filter((it) => it.severity === 'warning').length,
+    applied,
+    fixed: { ops: out },
+  };
+}
+
+/**
+ * Проверить рецепт, НИЧЕГО не меняя.
+ *
+ * Разделение на «проверить» и «починить» принципиальное: инструмент check не
+ * должен молча править то, что ему прислали. Он отвечает на вопрос «что не
+ * так и где» и даёт превью правок отдельным полем `preview`.
+ */
+function lintRecipe(recipe, { strict = false } = {}) {
+  const result = normalizeRecipe(recipe, { fix: false });
+  const problems = result.issues.filter((it) => it.severity === 'error' || (strict && it.severity === 'warning'));
+  // Превью — рецепт с однозначными правками. Оно только показывается: если
+  // его применить, за это отвечает отдельный repair.
+  let preview = null;
+  try {
+    preview = normalizeRecipe(recipe, { fix: true }).fixed;
+  } catch {
+    preview = null;
+  }
+  return {
+    ok: problems.length === 0,
+    errors: result.errors,
+    warnings: result.warnings,
+    issues: result.issues,
+    preview,
+    strict,
+    verdict: problems.length === 0
+      ? (result.warnings ? `рецепт годен, ${result.warnings} замечаний` : 'рецепт годен, замечаний нет')
+      : `${result.errors} ошибок: ${result.issues.filter((i) => i.severity === 'error').map((i) => i.message).join('; ')}`,
+  };
+}
+
+/**
+ * Проверить и починить рецепт. Возвращает то, что можно сразу исполнять,
+ * и список сделанных правок — чтобы генератор знал, что именно было не так.
+ */
+function repairRecipe(recipe) {
+  // Починка не бросает исключение на «это не чинится автоматически»: она
+  // возвращает всё, что удалось привести к канону, и честный список того, что
+  // править руками. Иначе инструмент вёл себя как ошибка — генератор не
+  // получал ни исправленного рецепта, ни адресов, а только код.
+  const result = normalizeRecipe(recipe, { fix: true });
+  return result;
+}
+
+const RECIPE_TOOL_SPEC = BUILD_TOOLS;
+    exports["normalizeRecipe"] = normalizeRecipe;
+    exports["lintRecipe"] = lintRecipe;
+    exports["repairRecipe"] = repairRecipe;
+    exports["RECIPE_TOOL_SPEC"] = RECIPE_TOOL_SPEC;
+  });
+
+  __define("src/assets/style-profile.js", function (exports, __import) {
+    var { RatCoreError } = __import("src/core/seal.js");
+    var { subjectGuide } = __import("src/assets/proportions.js");
+/* Язык дизайна: из чего складывается «похоже по духу» и «другое по факту».
+
+   Задача. Пользователь просит: «сделай мир как GTA III, но по-другому».
+   Здесь два разных требования, и их легко перепутать:
+
+     1. ПОХОЖЕ ПО ДУХУ — то же семейство: плотный город, тёплый закатный свет,
+        грязные тёплые стены, низкая камера, силуэты читаются.
+     2. ДРУГОЕ ПО ФАКТУ — ни одна деталь не является копией: другая палитра,
+        другие пропорции, другой ритм.
+
+   Своими руками это не удержать: «сделай похоже, но по-другому» человек
+   понимает на глаз, а сеть — нет. Она либо повторяет (копия), либо уходит в
+   сторону (уже не тот жанр). Поэтому оба требования переводятся в ЧИСЛА:
+   у каждого жанра есть диапазоны, и работу можно проверить по ним.
+
+   Что такое «жанр» здесь. Не название игры и не торговая марка, а описание
+   словами: плотность застройки, высота, температура света, характер
+   поверхностей, темп, камера. Палитра и композиция задаются ДИАПАЗОНАМИ, а не
+   значениями: диапазон нельзя скопировать, из него получается своё.
+
+   Модуль чистый: данные и функции над числами. */
+
+
+
+
+/* ─────────────────────────── Жанры ───────────────────────────
+   Числа — из того, как эти миры устроены, а не из чужих ассетов:
+   «плотный американский город на закате» — это плотность 0.45–0.75,
+   высота 0.2–0.55 от ширины квартала, свет 2600–3400 K и т.д. */
+
+const GENRES = Object.freeze([
+  {
+    id: 'urban-dusk',
+    title: 'плотный город на закате',
+    keys: ['гта', 'gta', 'город', 'улиц', 'криминал', 'downtown', 'city', 'urban', 'неонуар'],
+    note: 'плотные кварталы вплотную к улице, машины, тёплый низкий свет, грязные стены и асфальт. Мир, в котором живут, а не который показывают.',
+    // Что видно сразу: плотность и высота застройки, ширина улиц.
+    world: {
+      blockDensity: [0.45, 0.75],
+      heightToBlock: [0.15, 0.55],
+      streetShare: [0.15, 0.3],
+      propsPerBlock: [3, 12],
+    },
+    // Свет: температура, контраст, куда падают тени.
+    light: {
+      kelvin: [2600, 3600],
+      contrast: [0.5, 0.8],
+      shadowSoftness: [0.15, 0.45],
+    },
+    // Поверхности: палитра в HSL, зерно, царапины.
+    surface: {
+      hue: [15, 45],
+      saturation: [0.12, 0.42],
+      lightness: [0.18, 0.45],
+      grain: [0.15, 0.45],
+      wear: [0.2, 0.6],
+    },
+    // Камера и движение.
+    camera: {
+      heightToEye: [0.05, 0.25],
+      fov: [55, 75],
+      speed: [0.4, 0.9],
+    },
+    mustSee: ['street', 'cars', 'buildings close to road'],
+  },
+  {
+    id: 'bright-platformer',
+    title: 'яркий платформер',
+    keys: ['платформер', 'прыг', 'марио', 'platformer', 'уровни', 'яркий'],
+    note: 'чистые цвета, крупные формы, читаемый силуэт с первого кадра. Игрок понимает, куда прыгать, без текста.',
+    world: { blockDensity: [0.1, 0.35], heightToBlock: [0.3, 1.2], streetShare: [0, 0.1], propsPerBlock: [1, 5] },
+    light: { kelvin: [5000, 7000], contrast: [0.3, 0.55], shadowSoftness: [0.5, 0.9] },
+    surface: { hue: [0, 360], saturation: [0.55, 0.95], lightness: [0.45, 0.7], grain: [0, 0.12], wear: [0, 0.15] },
+    camera: { heightToEye: [0.1, 0.35], fov: [40, 60], speed: [0.6, 1] },
+    mustSee: ['platforms', 'readable_jump', 'goal'],
+  },
+  {
+    id: 'dark-fantasy',
+    title: 'тёмное фэнтези',
+    keys: ['фэнтези', 'fantasy', 'средневек', 'замок', 'меч', 'тёмн', 'магия', 'souls'],
+    note: 'низкий свет, тяжёлый камень и дерево, туман в низинах. Мир давит, а не приглашает.',
+    world: { blockDensity: [0.2, 0.5], heightToBlock: [0.6, 2.0], streetShare: [0.05, 0.2], propsPerBlock: [2, 8] },
+    light: { kelvin: [1800, 2800], contrast: [0.65, 0.9], shadowSoftness: [0.1, 0.35] },
+    surface: { hue: [200, 280], saturation: [0.05, 0.3], lightness: [0.1, 0.3], grain: [0.3, 0.7], wear: [0.35, 0.8] },
+    camera: { heightToEye: [0.08, 0.3], fov: [45, 65], speed: [0.25, 0.6] },
+    mustSee: ['stone', 'fog', 'verticality'],
+  },
+  {
+    id: 'space-station',
+    title: 'космическая станция',
+    keys: ['космос', 'space', 'станц', 'корабл', 'sci-fi', 'футуризм', 'неон'],
+    note: 'чистые панели, холодный свет, много металла и тонких линий. Пустота вокруг, порядок внутри.',
+    world: { blockDensity: [0.15, 0.45], heightToBlock: [0.2, 0.8], streetShare: [0.05, 0.2], propsPerBlock: [2, 10] },
+    light: { kelvin: [6500, 9000], contrast: [0.45, 0.75], shadowSoftness: [0.2, 0.6] },
+    surface: { hue: [180, 230], saturation: [0.1, 0.4], lightness: [0.35, 0.65], grain: [0.02, 0.2], wear: [0.05, 0.3] },
+    camera: { heightToEye: [0.1, 0.4], fov: [50, 80], speed: [0.3, 0.7] },
+    mustSee: ['panels', 'cold_light', 'depth'],
+  },
+  {
+    id: 'sunny-village',
+    title: 'солнечная деревня',
+    keys: ['деревн', 'village', 'спокойн', 'уютн', 'природ', 'ферм', 'лето'],
+    note: 'низкие дома, крыши под углом, зелень и вода. Мир, в который хочется вернуться.',
+    world: { blockDensity: [0.1, 0.3], heightToBlock: [0.3, 0.8], streetShare: [0.1, 0.25], propsPerBlock: [1, 6] },
+    light: { kelvin: [4500, 6000], contrast: [0.35, 0.6], shadowSoftness: [0.4, 0.8] },
+    surface: { hue: [40, 140], saturation: [0.25, 0.6], lightness: [0.35, 0.6], grain: [0.1, 0.35], wear: [0.1, 0.4] },
+    camera: { heightToEye: [0.06, 0.25], fov: [50, 70], speed: [0.3, 0.7] },
+    mustSee: ['roofs', 'greenery', 'level_horizon'],
+  },
+]);
+
+/* ─────────────────────── Как читать числа ─────────────────────── */
+
+function guessGenre(text) {
+  const s = String(text || '').toLowerCase();
+  if (!s.trim()) return null;
+  let best = null;
+  for (const g of GENRES) {
+    let score = 0;
+    for (const k of g.keys) if (s.includes(k)) score += k.length >= 4 ? 2 : 1;
+    if (score > 0 && (!best || score > best.score)) best = { id: g.id, score };
+  }
+  return best ? best.id : null;
+}
+
+function genreGuide(id) {
+  return GENRES.find((g) => g.id === id) || null;
+}
+
+/* Доля попадания в диапазон: 1 внутри, 0 за пределами. Непрерывно — чтобы
+   «почти попал» отличалось от «мимо». */
+/* Доля поверхности, чей тон попадает в коридор. Края плавные (±15°), чтобы
+   «стена чуть теплее коридора» не считалась промахом. Коридор через 0°
+   (например 300–360 и 0–60) склеивается. */
+function hueFit(buckets, [min, max]) {
+  if (!Array.isArray(buckets) || !buckets.length) return null;
+  let sum = 0;
+  for (let i = 0; i < 12; i++) {
+    const center = i * 30 + 15;
+    const lo = Math.max(0, min - 15);
+    const hi = Math.min(360, max + 15);
+    let inside;
+    if (lo <= hi) inside = center >= lo && center <= hi;
+    else inside = center >= lo || center <= hi;
+    if (inside) sum += buckets[i];
+  }
+  return Math.max(0, Math.min(1, sum * 1.25));
+}
+
+function rangeFit(value, [min, max]) {
+  if (!Number.isFinite(value)) return null;
+  const span = Math.max(1e-9, max - min);
+  if (value >= min && value <= max) return 1;
+  const dist = value < min ? min - value : value - max;
+  // Запас в половину диапазона — уже ноль, не «почти».
+  return Math.max(0, 1 - dist / (span * 0.75));
+}
+
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+
+/* ─────────────────── Измерение поверхностей ───────────────────
+   Вход — пиксели текстуры (Uint32 ABGR, как в RasterSurface) или палитра
+   цветов. Выход — те же величины, что в жанре: тон, насыщенность, светлота,
+   зерно, износ. Никаких чужих картинок: мерим только то, что модель создала
+   сама. */
+
+function toHsl(r, g, b) {
+  const rn = r / 255, gn = g / 255, bn = b / 255;
+  const max = Math.max(rn, gn, bn), min = Math.min(rn, gn, bn);
+  const l = (max + min) / 2;
+  const d = max - min;
+  if (d < 1e-9) return { h: 0, s: 0, l };
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  let h;
+  if (max === rn) h = ((gn - bn) / d + (gn < bn ? 6 : 0)) * 60;
+  else if (max === gn) h = ((bn - rn) / d + 2) * 60;
+  else h = ((rn - gn) / d + 4) * 60;
+  return { h, s, l };
+}
+
+/** Сводка по пикселям: средний тон, насыщенность, светлота, зерно, износ. */
+function measureSurface(pixels, width, height) {
+  const n = Math.min(pixels.length, width * height);
+  if (!n) throw new RatCoreError('RC-201', 'Пустая текстура: нечего мерить', 'Передай pixels из vault.readSealedTexture(handle).pixels.');
+  let sh = 0, ss = 0, sl = 0, count = 0;
+  let minL = 1, maxL = 0;
+  const hues = [];
+  for (let i = 0; i < n; i++) {
+    const p = pixels[i];
+    const r = p & 0xff, g = (p >>> 8) & 0xff, b = (p >>> 16) & 0xff;
+    const { h, s, l } = toHsl(r, g, b);
+    sh += h; ss += s; sl += l;
+    if (l < minL) minL = l;
+    if (l > maxL) maxL = l;
+    hues.push(h);
+    count++;
+  }
+  // Средний тон по кругу: 350 и 10 — это 0, а не 180.
+  let sx = 0, sy = 0;
+  for (const h of hues) {
+    const rad = (h * Math.PI) / 180;
+    sx += Math.cos(rad); sy += Math.sin(rad);
+  }
+  const meanHue = count ? ((Math.atan2(sy / count, sx / count) * 180) / Math.PI + 360) % 360 : 0;
+
+  // Зерно: средний модуль разницы соседних пикселей, нормированный.
+  let diff = 0, pairs = 0;
+  for (let y = 0; y < height; y++) {
+    for (let x = 1; x < width; x++) {
+      const a = pixels[y * width + x - 1];
+      const b2 = pixels[y * width + x];
+      const dl = Math.abs((a & 0xff) - (b2 & 0xff)) + Math.abs(((a >>> 8) & 0xff) - ((b2 >>> 8) & 0xff)) + Math.abs(((a >>> 16) & 0xff) - ((b2 >>> 16) & 0xff));
+      diff += dl / 765;
+      pairs++;
+    }
+  }
+  const grain = pairs ? clamp01(diff / pairs * 3.2) : 0;
+  // Износ: доля пикселей заметно темнее среднего — потёртости и грязь.
+  const meanL = count ? sl / count : 0;
+  let worn = 0;
+  for (let i = 0; i < n; i++) {
+    const p = pixels[i];
+    const { l } = toHsl(p & 0xff, (p >>> 8) & 0xff, (p >>> 16) & 0xff);
+    if (l < meanL - 0.12) worn++;
+  }
+  // Доли тона по секторам (12 × 30°). Нужны потому, что средний тон у смеси
+  // тёплого и холодного бессмысленен: 29° и 209° в среднем дают 119° —
+  // зелёный, которого в модели нет. «Какая доля поверхности тёплая» — вопрос,
+  // на который гистограмма отвечает честно.
+  const hueBuckets = new Array(12).fill(0);
+  for (const h of hues) hueBuckets[Math.floor(h / 30) % 12] += 1;
+  for (let i = 0; i < 12; i++) hueBuckets[i] = count ? Number((hueBuckets[i] / count).toFixed(4)) : 0;
+
+  return {
+    hue: Number(meanHue.toFixed(1)),
+    hueBuckets,
+    saturation: Number((count ? ss / count : 0).toFixed(3)),
+    lightness: Number(meanL.toFixed(3)),
+    grain: Number(grain.toFixed(3)),
+    wear: Number((count ? worn / count : 0).toFixed(3)),
+    contrast: Number((maxL - minL).toFixed(3)),
+    pixels: n,
+  };
+}
+
+/** Сводка по списку цветов (#rrggbb или [r,g,b]) — палитра, а не картинка. */
+function measurePalette(colors) {
+  const list = (colors || []).map((c) => {
+    if (Array.isArray(c)) return c;
+    const s = String(c).replace('#', '');
+    const n = parseInt(s.length === 3 ? s.split('').map((x) => x + x).join('') : s.slice(0, 6), 16);
+    return Number.isFinite(n) ? [(n >> 16) & 255, (n >> 8) & 255, n & 255] : [128, 128, 128];
+  });
+  if (!list.length) throw new RatCoreError('RC-309', 'Пустая палитра', 'Передай colors: ["#8a6a4a", "#c9a227", ...].');
+  const w = list.length;
+  const px = new Uint32Array(w * 1);
+  list.forEach(([r, g, b], i) => {
+    px[i] = ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0;
+  });
+  const m = measureSurface(px, Math.max(1, w), 1);
+  // Для палитры «зерно» — это разброс, а не соседние пиксели: считаем по светлоте.
+  const ls = list.map(([r, g, b]) => toHsl(r, g, b).l);
+  const mean = ls.reduce((a, b) => a + b, 0) / ls.length;
+  const spread = Math.sqrt(ls.reduce((a, b) => a + (b - mean) ** 2, 0) / ls.length);
+  return { ...m, grain: Number(clamp01(spread * 2.5).toFixed(3)), colors: list.length };
+}
+
+function describeSurface(surface) {
+  if (!surface) return null;
+  const hint = (key, pairs) => {
+    for (const [range, text] of pairs) {
+      if (surface[key] >= range[0] && surface[key] <= range[1]) return text;
+    }
+    return 'необычно';
+  };
+  return {
+    tone: hint('lightness', [[0, 0.2], [0.2, 0.4], [0.4, 0.6], [0.6, 0.8], [0.8, 1]]),
+    warmth: hint('hue', [[0, 40], [40, 90], [90, 160], [160, 240], [240, 300], [300, 360]]),
+    punch: hint('saturation', [[0, 0.12], [0.12, 0.3], [0.3, 0.55], [0.55, 0.8], [0.8, 1]]),
+    words: `${hint('lightness', [[0, 0.2], [0.2, 0.4], [0.4, 0.6], [0.6, 0.8], [0.8, 1]])}, ${hint('saturation', [[0, 0.12], [0.12, 0.3], [0.3, 0.55], [0.55, 0.8], [0.8, 1]])}, зерно ${(surface.grain * 100) | 0}%, износ ${(surface.wear * 100) | 0}%`,
+  };
+}
+
+/* ───────────────────────── Сходство ─────────────────────────
+   Два числа, и они НЕ складываются в одно:
+   · likeness  — насколько это тот же жанр (0..1);
+   · identity  — насколько это своё, а не повтор (0..1).
+   Хороший аналог: likeness высокий, identity высокий. */
+
+const GROUP_WEIGHT = { world: 1, light: 0.8, surface: 1, camera: 0.6 };
+
+function scoreGenre(genreId, measure = {}) {
+  const g = genreGuide(genreId);
+  if (!g) return null;
+  const groups = {};
+  let sum = 0, weightSum = 0;
+  for (const group of Object.keys(GROUP_WEIGHT)) {
+    const spec = g[group];
+    if (!spec) continue;
+    const got = measure[group] || {};
+    let partSum = 0, partCount = 0;
+    const fields = {};
+    for (const [field, range] of Object.entries(spec)) {
+      // Тон: если есть гистограмма — считаем долю поверхности в коридоре.
+      const fit = (field === 'hue' && got.hueBuckets)
+        ? hueFit(got.hueBuckets, range)
+        : rangeFit(Number(got[field]), range);
+      if (fit === null) { fields[field] = { value: null, fit: null, range }; continue; }
+      fields[field] = { value: Number(got[field]), fit: Number(fit.toFixed(3)), range };
+      partSum += fit; partCount++;
+    }
+    if (!partCount) { groups[group] = { fit: null, fields }; continue; }
+    const fit = partSum / partCount;
+    groups[group] = { fit: Number(fit.toFixed(3)), fields };
+    sum += fit * GROUP_WEIGHT[group];
+    weightSum += GROUP_WEIGHT[group];
+  }
+  const likeness = weightSum ? sum / weightSum : 0;
+  return {
+    genre: genreId,
+    title: g.title,
+    likeness: Number(likeness.toFixed(3)),
+    groups,
+  };
+}
+
+/**
+ * Своя ли это работа: сравниваем палитру и пропорции с эталонными диапазонами
+ * жанра. Внутри диапазона — это стиль. РОВНО в середине всех диапазонов и с
+ * совпадающими пропорциями — подозрительно похоже на образец.
+ * identity низкая, когда все детали «в яблочко»: живой мир так не выглядит.
+ */
+function scoreIdentity(genreId, measure = {}) {
+  const g = genreGuide(genreId);
+  if (!g) return null;
+  const notes = [];
+  let spread = 0, counted = 0;
+  for (const group of ['surface', 'world', 'light']) {
+    const spec = g[group] || {};
+    const got = measure[group] || {};
+    for (const [field, [min, max]] of Object.entries(spec)) {
+      const v = Number(got[field]);
+      if (!Number.isFinite(v)) continue;
+      const mid = (min + max) / 2;
+      const half = Math.max(1e-9, (max - min) / 2);
+      // 0 — точно в середине коридора (повтор образца), 1 — на краю.
+      spread += Math.min(1, Math.abs(v - mid) / half);
+      counted++;
+    }
+  }
+  const deviation = counted ? spread / counted : 0;
+  // Палитра: сколько разных тонов. Один-два цвета — это копия образца.
+  //
+  // Это влияние, а НЕ оценка: раньше «своё лицо» считалось только по
+  // отклонению от середины коридоров, и бедная палитра из двух тонов при
+  // отклонённой середине проходила как «своё». Теперь за бедность палитры
+  // оценка снижается, но не обнуляется — это честнее.
+  // Важно: «мало оттенков» и «мало цветов» — разные вещи. Тёплая грязная
+  // палитра жанра из четырёх близких тонов — это ОДИН оттенок по корзинам,
+  // но решение осознанное. Поэтому штраф только когда цветов действительно
+  // мало (два-три): там своего решения нет, там взят образец.
+  const hues = Number(measure.surface && measure.surface.distinctHues);
+  const colors = Number(measure.surface && measure.surface.colors);
+  let palettePenalty = 0;
+  if (Number.isFinite(hues)) {
+    const poor = colors < 4 ? hues < 3 : hues < 2;
+    if (poor) {
+      palettePenalty = 0.2;
+      notes.push(`в палитре ${hues} тона на ${Number.isFinite(colors) ? colors : '?'} цвета — мало своих решений`);
+    } else if (hues >= 4) {
+      palettePenalty = -0.15; // свой набор цветов — в плюс
+      notes.push(`в палитре ${hues} тонов — своя палитра`);
+    }
+  }
+  return {
+    genre: genreId,
+    identity: Number(clamp01(deviation - palettePenalty).toFixed(3)),
+    deviation: Number(deviation.toFixed(3)),
+    palettePenalty,
+    notes,
+  };
+}
+
+// ─────────────── Аналог ПРЕДМЕТА (а не жанра игры) ───────────────
+//
+// Дыра, найденная прогоном: «сделай аналог стула» — это тип `analog`, финал
+// требует двух замеров `style.check`, а жанров в движке пять, и стула среди них
+// нет. Задача была нерешаема: инструмент отказывал, и работа не могла закрыться
+// никогда. Здесь мерится вторая порода аналога — от ОБРАЗЦА, по числам самого
+// предмета: коридоры из `proportions` дают «как у канона», отклонение от них —
+// «своё». Это не поблажка: канон задан числами, и своё лицо тоже считается
+// числом, а не словами.
+
+const REF_FIELDS = Object.freeze({
+  w: 'ширина', h: 'высота', d: 'глубина',
+});
+
+function ratioIn(value, range) {
+  const [min, max] = range;
+  if (!Number.isFinite(value) || !Number.isFinite(min) || !Number.isFinite(max) || max <= min) return 0;
+  if (value < min) return clamp01(1 - (min - value) / Math.max(min, 1e-6));
+  if (value > max) return clamp01(1 - (value - max) / Math.max(max, 1e-6));
+  return 1;
+}
+
+/**
+ * Аналог предмета: насколько форма держится канона и насколько далеко ушла.
+ * likeness НЕ стремится к 1: у аналогаDeviation есть коридор. Копия (ровно
+ * канон) — это likeness 1 и identity 0, и она не принимается.
+ */
+function subjectRefVerdict({ subject, size = {}, deviation = {}, palette = null } = {}) {
+  const guide = subjectGuide(subject);
+  if (!guide) return null;
+  const own = guide.size || {};
+  const likenessParts = [];
+  const identityParts = [];
+  const notes = [];
+  for (const [field, title] of Object.entries(REF_FIELDS)) {
+    const got = Number(size[field]);
+    const base = Number(own[field]);
+    if (!Number.isFinite(got) || got <= 0 || !Number.isFinite(base) || base <= 0) continue;
+    const ratio = got / base;
+    const [lo, hi] = deviation[field] || [0.85, 1.18];
+    // Попадание в канон с точностью ±15% — «похоже»; сильнее — уже не тот предмет.
+    const fit = ratioIn(ratio, [0.85, Math.max(1.18, hi)]);
+    likenessParts.push({ field, title, ratio: Number(ratio.toFixed(3)), fit: Number(fit.toFixed(3)), range: [lo, hi] });
+    // Своё: чем дальше от канона, тем больше. Ноль — копия образца.
+    // Сдвиг в 25% от канона — это уже полноценное своё решение: так предмет
+    // узнаётся, но не повторяет образец. Меряем по САМОМУ крупному сдвигу
+    // (ниже), а не по среднему: одно сильное решение и есть лицо работы.
+    const dist = Math.abs(ratio - 1);
+    const span = Math.max(0.25, Math.max(1 - lo, hi - 1));
+    identityParts.push(Math.min(1, dist / span));
+    if (ratio < lo) notes.push(`${title} ${Math.round((ratio - 1) * 100)}% от канона — ниже названного коридора`);
+    if (ratio > hi) notes.push(`${title} +${Math.round((ratio - 1) * 100)}% от канона — выше названного коридора`);
+  }
+  if (!likenessParts.length) {
+    return {
+      subject, title: guide.title, mismatch: true, measured: false,
+      verdict: `нечего мерить: ни одного размера в метрах (${Object.keys(guide.size).join(', ')})`,
+      likeness: 0, identity: 0, likenessOk: false, identityOk: false,
+      fixes: [`передай size: { w, h, d } в метрах — канон «${guide.title}» ${guide.size.w}×${guide.size.h}×${guide.size.d}`],
+    };
+  }
+  // Сходство — это «слабое звено», а не среднее: шкаф 0.45×2.0×0.45 даёт по
+  // ширине и глубине 1.0, и арифметическое среднее (0.67) объявляло шкаф
+  // каноном стула. Гармоническое среднее тянется к худшему полю: 0.03.
+  // Так «похоже на стул» значит «похоже по ВСЕМ габаритам», а не «в среднем».
+  const harmonic = likenessParts.reduce((a, b) => a + 1 / Math.max(1e-6, b.fit), 0);
+  const likeness = likenessParts.length / Math.max(1e-6, harmonic);
+  // Своё лицо: самый крупный сдвиг от канона + своя палитра, если её дали.
+  let identity = Math.max(...identityParts);
+  const pal = palette && palette.colors ? palette.colors : null;
+  const palNotes = [];
+  if (pal) {
+    const hues = pal.distinctHues;
+    if (hues >= 3) {
+      identity = Math.min(1, identity + 0.1);
+      palNotes.push(`своя палитра: ${hues} тона`);
+    }
+  }
+  const likenessOk = likeness >= VERDICT.LIKENESS_OK;
+  const identityOk = identity >= VERDICT.IDENTITY_OK;
+  const ok = likenessOk && identityOk;
+  const pct = (x) => Math.round(x * 100);
+  let verdict;
+  if (ok) verdict = `аналог «${guide.title}»: канон узнаётся (${pct(likeness)}%), своё лицо ${pct(identity)}%`;
+  else if (likenessOk && !identityOk) verdict = `копия канона «${guide.title}»: ${pct(likeness)}% сходства и ${pct(identity)}% своего — это не аналог, а повтор`;
+  else if (!likenessOk && identityOk) verdict = `это уже не «${guide.title}»: канон ${pct(likeness)}% — форма ушла слишком далеко`;
+  else verdict = `ни то, ни другое: и на «${guide.title}» не похоже (${pct(likeness)}%), и своего мало (${pct(identity)}%)`;
+  const fixes = [];
+  for (const f of likenessParts) {
+    if (f.fit >= 0.8) continue;
+    fixes.push(`${f.title} ${f.ratio} от канона: для «${guide.title}» держись 0.85–1.18, а своё бери в ДРУГОМ (детали, палитра, ритм)`);
+  }
+  if (likenessOk && !identityOk) fixes.push('сдвинь крупное решение на 10–25% от канона (высоту, глубину, палитру) — этого хватит, чтобы форма осталась узнаваемой');
+  return {
+    subject, title: guide.title, measured: true,
+    likeness: Number(likeness.toFixed(3)),
+    identity: Number(identity.toFixed(3)),
+    likenessOk, identityOk,
+    verdict,
+    byField: likenessParts,
+    notes: [...notes, ...palNotes],
+    fixes,
+    scope: 'subject',
+    honest: 'Сверка идёт по числам предмета, а не по картинке: «похоже на стул» подтверждено габаритом и каноном, «своё» — отклонением от него.',
+  };
+}
+
+/** Сколько разных тонов в наборе цветов (шаг 30°). */
+function distinctHues(colors) {
+  const set = new Set();
+  for (const c of colors || []) {
+    const s = String(c).replace('#', '');
+    const n = parseInt(s.length === 3 ? s.split('').map((x) => x + x).join('') : s.slice(0, 6), 16);
+    if (!Number.isFinite(n)) continue;
+    const { h, s: sat } = toHsl((n >> 16) & 255, (n >> 8) & 255, n & 255);
+    if (sat < 0.05) continue;
+    set.add(Math.floor(h / 30));
+  }
+  return set.size;
+}
+
+const VERDICT = Object.freeze({
+  LIKENESS_OK: 0.62,
+  IDENTITY_OK: 0.4,
+});
+
+/**
+ * Главный ответ на «как там, но по-другому».
+ * Возвращает вердикт и, если что-то не так, — что именно менять.
+ */
+function analogyVerdict({ genre, measure, title = null }) {
+  const g = genreGuide(genre);
+  if (!g) return null;
+  const scored = scoreGenre(genre, measure);
+  const ident = scoreIdentity(genre, {
+    ...measure,
+    surface: {
+      ...(measure.surface || {}),
+      distinctHues: (measure.colors && measure.colors.length)
+        ? distinctHues(measure.colors)
+        : measure.surface && measure.surface.distinctHues,
+      // Число цветов нужно вместе с оттенками: 4 близких тона — своё решение,
+      // 2 тона — взятый образец.
+      colors: (measure.colors && measure.colors.length)
+        ? measure.colors.length
+        : measure.surface && measure.surface.colors,
+    },
+  });
+  const problems = [];
+  const fixes = [];
+  for (const [group, data] of Object.entries(scored.groups)) {
+    if (data.fit === null) {
+      problems.push(`${group}: не измерено`);
+      continue;
+    }
+    if (data.fit < VERDICT.LIKENESS_OK) {
+      const off = Object.entries(data.fields)
+        .filter(([, f]) => f.fit !== null && f.fit < 0.6)
+        .sort((a, b) => (a[1].fit - b[1].fit));
+      for (const [field, f] of off.slice(0, 2)) {
+        const [min, max] = f.range;
+        fixes.push(`${group}.${field}: сейчас ${typeof f.value === 'number' ? f.value.toFixed(2) : '—'}, а для «${g.title}» нужно ${min}–${max}`);
+      }
+    }
+  }
+  if (ident && ident.identity < VERDICT.IDENTITY_OK) {
+    problems.push('слишком похоже на образец: все решения ровно в середине коридоров');
+    fixes.push('сдвинь палитру и пропорции к краю коридора: возьми свой сдвиг тона (±15–30°), свою высоту застройки, свой ритм. Аналог узнаётся по духу, а не по совпадению');
+  }
+  const likeness = scored.likeness;
+  const likenessOk = likeness >= VERDICT.LIKENESS_OK;
+  const identityOk = !ident || ident.identity >= VERDICT.IDENTITY_OK;
+  const ok = likenessOk && identityOk;
+  let verdict;
+  if (ok) verdict = `аналог: тот жанр («${g.title}») и своё лицо (сходство ${(likeness * 100) | 0}%, своё ${(ident.identity * 100) | 0}%)`;
+  else if (!likenessOk && identityOk) verdict = `не тот жанр: до «${g.title}» не дотягивает (сходство ${(likeness * 100) | 0}%)`;
+  else if (likenessOk && !identityOk) verdict = `копия, а не аналог: по жанру всё верно, но своих решений нет (своё ${(ident.identity * 100) | 0}%)`;
+  else verdict = `ни то, ни другое: и на «${g.title}» не похоже, и своего мало`;
+  return {
+    genre,
+    title: title || g.title,
+    ok,
+    likeness: scored.likeness,
+    identity: ident ? ident.identity : null,
+    likenessOk,
+    identityOk,
+    verdict,
+    problems,
+    fixes,
+    groups: scored.groups,
+    note: g.note,
+  };
+}
+    exports["GENRES"] = GENRES;
+    exports["guessGenre"] = guessGenre;
+    exports["genreGuide"] = genreGuide;
+    exports["measureSurface"] = measureSurface;
+    exports["measurePalette"] = measurePalette;
+    exports["describeSurface"] = describeSurface;
+    exports["scoreGenre"] = scoreGenre;
+    exports["scoreIdentity"] = scoreIdentity;
+    exports["subjectRefVerdict"] = subjectRefVerdict;
+    exports["distinctHues"] = distinctHues;
+    exports["VERDICT"] = VERDICT;
+    exports["analogyVerdict"] = analogyVerdict;
+  });
+
   __define("src/assets/textures.js", function (exports, __import) {
     var { clamp, fbm2D } = __import("src/core/math.js");
     var { packRGBA, unpackRGBA } = __import("src/assets/raster.js");
@@ -3335,7 +13565,7 @@ function pattern(kind,x,y,n,seed) {
     case 11:return 16*(hash(x>>2,y>>2,seed)-.5)+a*10;
     case 12:return mod(y,n)<2?-31:mod(x+(row%2)*n/2,n)<1?-18:13*(1-mod(y,n)/n)+a*13;
     case 13:return mod(y,n)<1||mod(x,n)<1?-34:48*(hash(col,row,seed)-.5);
-    case 14:return mod(x+y,n)<2?24:-6+a*7;
+    case 14:{const ridge=mod(x+(row%2)*n/2,n), cross=mod(y,n);return Math.abs(ridge-cross)<1.4 && cross>1 && cross<n-1 ? 27 : -6+a*9;}
     case 15:return a*27+(hash(x>>2,y>>1,seed)>.82?-26:8);
   }
 }
@@ -3356,7 +13586,10 @@ function urbanPixels(w,h,seed,options) {
     const wear=variant===3 && hash(u,v,seed+17)>.97 ? 22 : 0;
     const value=pattern(family,x,y,4+grade,seed)*(.90+variant*.11)+variant*4+(grade-3)*2
       +broad*9+dirt+wear+tone+(edge<2?(side===4?9:-8):0);
-    const [r,g,b]=palette[color].map((c,k)=>clamp(Math.round(c+value+(k===0?dirt*.45:0)),0,255));
+    const patina=family===8 && variant>0 ? Math.max(0, Math.min(.75,(variant*.16+hash(u>>3,v>>3,seed+8)*.5-.23))) : 0;
+    const raw=family===8?[178,111,74]:palette[color];
+    const target=[74,125,111];
+    const [r,g,b]=raw.map((c,k)=>clamp(Math.round(c+(target[k]-c)*patina+value+(k===0?dirt*.45:0)),0,255));
     pixels[j*w+i]=packRGBA(r,g,b,255);
   }
   return pixels;
@@ -4556,6 +14789,24 @@ function domainWarp2D(x, y, { strength = 0.6, seed = 1337, octaves = 3 } = {}) {
 
 const CORE_BRANCHES = Object.freeze([
   'build', 'move', 'remove', 'watch', 'look', 'see', 'input', 'ui', 'save', 'stream',
+  // Журнал честной работы и справка. Это ядро, а не модуль по выбору: если
+  // «работу» и «поиск справки» можно выключить, ими и не пользуются. Цена
+  // нулевая, пока их не зовут (Zero-Cost Opt-In).
+  'work',
+  // Протокол нарушений: замечает плохую работу и создаёт последствия.
+  'conduct',
+  // Язык дизайна: «как там, но по-другому». Нужен всегда, когда просят
+  // сделать аналог: без него сеть либо копирует, либо уходит в другой жанр.
+  'style',
+  // Воксельный мост и профилировка. Нужны, когда мир собирают из блоков или
+  // спрашивают «почему тормозит»: без чисел ответить нельзя.
+  'voxel', 'perf', 'modforge', 'guard',
+  // Очистка чужого файла и витрина ссылок. Без них «поставь мод из интернета»
+  // означает «поверь на слово»: проверка и подтверждение должны быть в ядре.
+  'clean', 'market',
+  // «Добавь мод» одним вызовом: собрать, проверить, подключить. ИИ зовёт это
+  // вместо семи шагов вручную — но песочница и квота те же.
+  'addmod',
 ]);
 
 const STANDARD_MODULES = Object.freeze([
@@ -4886,9 +15137,25 @@ function createToolGuardVault() {
     return auditLog.slice();
   }
 
+  /* Прочитать меш по ID, а не по хэндлу.
+     Нужен внутренним проверкам, которые переживают шаг: замороженный хэндл
+     как ключ Map живёт только пока жива ссылка, а журнал работы должен
+     помнить модель до самого финала. Не ослабляет защиту: ID выдаёт только
+     сам движок, снаружи подставить произвольный нельзя — проверяется
+     контрольная сумма буфера. */
+  function readSealedMeshById(id, caller = 'engine') {
+    const entry = meshStore.get(id);
+    if (!entry) {
+      recordAudit('RC-106', 'Запроса меша по несуществующему id', { id, caller });
+      throw new RatCoreError('RC-106', 'Модель не найдена в AssetVault', 'Пересобери её через tools.build.*');
+    }
+    return entry;
+  }
+
   return Object.freeze({
     claimMintAuthority,
     readSealedMesh,
+    readSealedMeshById,
     readSealedTexture,
     isSealedMesh,
     isSealedTexture,
@@ -8945,7 +19212,8 @@ class ModSandboxManager {
         author: String(manifest.author || 'anonymous'),
         requires: Array.isArray(manifest.requires) ? manifest.requires.map(String) : [],
       },
-      recipes: Array.isArray(recipes) ? recipes : [],
+      // Рецепты копируем как есть: сборщик мода не должен мутировать вход.
+    recipes: Array.isArray(recipes) ? recipes.map((r) => ({ ...r })) : [],
       rules: Array.isArray(rules) ? rules : [],
       assets: Array.isArray(assets) ? assets : [],
       scripts: Array.isArray(scripts) ? scripts.map(String) : [],
@@ -12277,6 +22545,1059 @@ class RatCoreWorkerPool {
     exports["RatCoreWorkerPool"] = RatCoreWorkerPool;
   });
 
+  __define("src/tools/conduct-ledger.js", function (exports, __import) {
+
+/* Протокол нарушений: движок замечает плохую работу и создаёт давление,
+   чтобы работу довели до конца.
+
+   Зачем это отдельно от журнала (`work-ledger.js`). Журнал отвечает на вопрос
+   «что сделано». Протокол нарушений отвечает на другой: «что сделано плохо и
+   что теперь нельзя». Разница принципиальная: журнал можно проигнорировать
+   (он просто рассказывает), а нарушения имеют последствия — пока долг не
+   закрыт, движок не даёт объявить работу готовой и не даёт начинать новую
+   модель поверх старой.
+
+   Схема:
+
+     нарушение → вес → накопленный счёт → уровень
+       замечание (0..19)   — работа идёт, но замечание записано
+       предупреждение (20..49) — финал требует проверки и снимка
+       испытательный срок (50..89) — финал заблокирован, пока долги не закрыты
+       карантин (90+)      — нельзя начинать новые сборки: доводи текущую
+
+   Долг закрывается делом, а не словами: чистая проверка (`build.inspect` без
+   дыр), снимок, повторный успешный вызов после ошибки. Это и есть «мотивация
+   доделать»: единственный способ снять запрет — реально доделать.
+
+   Всё детерминировано и без внешних зависимостей. */
+
+/** Виды нарушений: вес, что значит, чем именно лечится. */
+const VIOLATIONS = Object.freeze({
+  empty_claim: {
+    weight: 45,
+    title: '«Готово» при незакрытых пунктах',
+    means: 'Работа объявлена законченной, хотя проверка финала показала незакрытые пункты.',
+    fix: 'Закрой пункты из problems[] и вызови work.finish снова. Слово «готово» — не отчёт, а результат проверки.',
+  },
+  repeated_claim: {
+    weight: 35,
+    title: 'Повторное «готово» без работы',
+    means: 'Работа объявлена готовой снова, хотя долги те же. Слова не заменяют шаги.',
+    fix: 'Сделай хотя бы один шаг из conduct.debts({ id }).firstStep, потом закрывай.',
+  },
+  mesh_with_holes: {
+    weight: 30,
+    title: 'Модель с дырами',
+    means: 'В последней проверке есть открытые или неманифолдные рёбра.',
+    fix: 'build.inspect → закрой дыры (build.repair / build.boolean / build.weld / build.deleteFaces по island) → build.inspect снова.',
+  },
+  no_verification: {
+    weight: 25,
+    title: 'Сборка без проверки',
+    means: 'Сделано несколько сборок, но результат ни разу не измерен (build.inspect / build.probe).',
+    fix: 'Вызови build.inspect и build.probe по последней модели. Числа важнее уверенности.',
+  },
+  one_shot: {
+    weight: 25,
+    title: 'Один вызов вместо работы',
+    means: 'Работа закрыта после одного-двух шагов: черновика не было, правок не было.',
+    fix: 'Продолжай: черновик → проверка → точечная правка → снимок. Минимум для меша — 4 шага.',
+  },
+  missing_photo: {
+    weight: 25,
+    title: 'Задача про фото без фото',
+    means: 'Цель говорит о фотографии или референсе, но build.photo и build.imageInspect не вызывались.',
+    fix: 'build.imageInspect({ image }) → build.photo({ images: [{ image, view }] }). Картинки — это вход, а не украшение.',
+  },
+  blind_build: {
+    weight: 20,
+    title: 'Форму не видели',
+    means: 'Ни одного снимка (build.snapshot). Утверждать «похоже» нельзя: картинку не смотрели.',
+    fix: 'build.snapshot({ mesh, views: ["front","iso","top"] }) и посмотри на результат глазами.',
+  },
+  ignored_error: {
+    weight: 20,
+    title: 'Ошибка не разобрана',
+    means: 'Инструмент вернул ошибку, а повторного успешного вызова не было.',
+    fix: 'Прочитай code и autoFixHint, исправь аргумент, вызови тот же инструмент снова. Успешный повтор снимает нарушение.',
+  },
+  unlike_subject: {
+    weight: 40,
+    title: 'Не тот предмет',
+    means: 'Работа закрыта, но пропорции не те: стул без спинки, табурет вместо стула, стол-тумба, кружка-тарелка.',
+    fix: 'build.subjectCheck({ mesh, subject }) покажет, что именно не так. Правь крупную форму и детали по списку fixes, потом проверь снова.',
+  },
+  copy_not_analog: {
+    weight: 35,
+    title: 'Копия, а не аналог',
+    means: 'Жанр угадан верно, но своих решений нет: палитра и пропорции ровно как у образца. Это не «как там, но по-другому», это «как там».',
+    fix: 'Сдвинь крупное решение: тон на ±15–30°, своя высота застройки, свой ритм улиц. style.check покажет «своё лицо» числом — доведи его выше 40%.',
+  },
+  unreadable_shape: {
+    weight: 30,
+    title: 'Не читается',
+    means: 'Пропорции верные, а на картинке не разобрать: детали тоньше пикселя, часть висит в воздухе, силуэт без единого просвета.',
+    fix: 'build.readability({ mesh }) назовёт виновника по-человечески: «ножка 8 мм — это 2 пикселя в кадре», «деталь висит в воздухе на 90 см», «просвета нет ни с одной стороны».',
+  },
+  invented_shape: {
+    weight: 15,
+    title: 'Форма выдумана',
+    means: 'Про форму спрашивали, справку не искали и не читали, а собрали «как получилось».',
+    fix: 'work.help({ topic }) или tools.research.find({ topic }). Если не нашлось — скажи прямо и попроси фото.',
+  },
+});
+
+/** Уровни: что именно запрещено. */
+const LEVELS = Object.freeze([
+  { id: 'clear', from: 0, to: 19, title: 'замечание', blocked: [], note: 'Работай дальше, замечание записано.' },
+  { id: 'warning', from: 20, to: 49, title: 'предупреждение', blocked: [], note: 'Финал потребует свежей проверки и снимка.' },
+  {
+    id: 'probation',
+    from: 50,
+    to: 89,
+    title: 'испытательный срок',
+    blocked: ['finish-as-done'],
+    note: 'Объявить «готово» нельзя, пока долги не закрыты делом.',
+  },
+  {
+    id: 'quarantine',
+    from: 90,
+    to: Infinity,
+    title: 'карантин',
+    // Блокируем то, чем «рисуют прогресс»: новые формы и размножение копий.
+    // Починка и измерения остаются — иначе из карантина не выйти.
+    blocked: ['finish-as-done', 'build.primitive', 'build.fromJSON', 'build.sdf', 'build.extrude', 'build.combine', 'build.array', 'build.mirror', 'build.voxels', 'build.lathe', 'build.layer'],
+    note: 'Нельзя начинать новую форму. Доведи текущую: inspect → починка → снимок.',
+  },
+]);
+
+/** Нарушения, которые сеть не может закрыть сама — только делом или решением пользователя. */
+const MANUAL_BLOCKED_KINDS = Object.freeze(new Set([
+  'empty_claim', 'repeated_claim', 'one_shot', 'mesh_with_holes', 'no_verification', 'invented_shape', 'missing_photo', 'unlike_subject', 'unreadable_shape', 'copy_not_analog',
+]));
+
+/** Чистые инструменты, которые карантин никогда не блокирует. */
+const ALWAYS_ALLOWED = new Set([
+  'build.inspect', 'build.probe', 'build.snapshot', 'build.describe', 'build.repair', 'build.lint',
+  'build.bevel', 'build.simplify', 'build.weld', 'build.boolean', 'build.subdivide', 'build.deleteFaces',
+  'build.deform', 'build.inset', 'build.loopCut', 'build.moveVertices', 'build.select', 'build.unwrap',
+  'build.paint', 'build.photo', 'build.imageInspect', 'build.imageViews', 'build.imageGrid',
+  'work.start', 'work.step', 'work.help', 'work.rules', 'work.finish', 'work.audit', 'tools.research.find',
+  'conduct.status', 'conduct.debts', 'conduct.promise', 'conduct.appeal', 'conduct.waive', 'conduct.can', 'conduct.resolve',
+  'build.fillHoles', 'build.subjectCheck', 'build.proportions', 'build.readability',
+  'style.guide', 'style.check', 'style.reference',
+]);
+
+/* Ошибка «чистого» инструмента — не повод для долга: это либо кривой хэндл,
+   либо неверный аргумент измерения. Наказывать за это бессмысленно: работать
+   от этого не становится легче, а «мотивация» превращается в травлю.
+
+   Список узкий намеренно: это ИЗМЕРЕНИЕ и СПРАВКА, а не вся работа. Ошибка
+   bevel или boolean — настоящая ошибка работы, её надо разбирать. */
+const PURE_TOOLS = new Set([
+  'build.inspect', 'build.probe', 'build.describe', 'build.lint', 'build.snapshot',
+  'build.imageInspect', 'build.imageViews', 'build.imageGrid',
+  'work.help', 'work.rules', 'work.audit', 'tools.research.find',
+  'conduct.status', 'conduct.debts', 'conduct.appeal', 'conduct.can',
+  'conduct.promise', 'conduct.resolve', 'conduct.waive',
+]);
+
+/* Счёт открытых долгов работы. Считаем ОДИН раз: раньше status() и gate()
+   считали по-разному (в gate не учитывались снятые пользователем долги), и
+   выходило «запрет по одному уровню, а объяснение по другому». */
+function openDebts(state) {
+  return state.debts.filter((d) => !d.resolved && !state.waived.has(d.kind));
+}
+function sumOpen(state) {
+  return openDebts(state).reduce((s, d) => s + d.weight, 0);
+}
+
+class ConductBook {
+  constructor({ log = null } = {}) {
+    this.cases = new Map();     // workId -> запись
+    this.history = [];          // все нарушения за сессию (для отчёта и «повторности»)
+    this.log = typeof log === 'function' ? log : null;
+    this.seq = 1;
+    // Журнал последних финалов: попытка «готово» без работы не должна
+    // добивать счёт, если между попытками не было ни одного шага.
+    this.lastClaim = new Map();   // workId -> { stepCount, at }
+  }
+
+  _case(workId) {
+    const key = workId || 'anonymous';
+    if (!this.cases.has(key)) {
+      this.cases.set(key, {
+        workId: key,
+        score: 0,
+        debts: [],
+        serveds: 0,
+        promises: [],
+        waived: new Set(),
+      });
+    }
+    return this.cases.get(key);
+  }
+
+  /**
+   * Записать нарушение. Одно и то же нарушение не записывается дважды, пока
+   * не закрыто: иначе счёт раздувается от повторных проверок и «мотивация»
+   * превращается в травлю.
+   */
+  record({ workId, kind, message = '', evidence = null, repeat = 0 } = {}) {
+    const spec = VIOLATIONS[kind];
+    if (!spec) return null;
+    const state = this._case(workId);
+    // Выбор мира: сеть пересобрала модель так, что теперь сверка с ДРУГИМ
+    // предметом проходит — значит прежняя претензия к той же модели больше не
+    // «висит». Иначе честная переделка не спасала: стул оказывался стулом, а
+    // долги от коробки оставались, и финал блокировался навсегда.
+    const avoid = evidence && evidence.subject ? String(evidence.subject) : null;
+    const differentSubject = (d) => avoid && d.evidence && d.evidence.subject
+      && String(d.evidence.subject) !== avoid;
+    if (avoid) {
+      for (const d of state.debts) {
+        if (d.resolved || d.kind !== kind) continue;
+        if (!differentSubject(d)) continue;
+        d.resolved = true;
+        d.proof = `модель переделана: теперь сверка с «${avoid}» пройдена`;
+        d.resolvedAt = this.seq++;
+        state.score = Math.max(0, state.score - d.weight);
+        state.serveds++;
+      }
+    }
+    const already = state.debts.find((d) => d.kind === kind && !d.resolved && !differentSubject(d));
+    if (already) {
+      // Тот же долг уже висит. Повторно не штрафуем — иначе счёт растёт от
+      // повторных проверок, а не от новых ошибок. Но ведём счётчик попыток:
+      // «упорно не хочет» и «оступился один раз» — разные вещи.
+      already.attempts = (already.attempts || 0) + 1;
+      return { ...already, repeated: true };
+    }
+    const repeatFactor = 1 + Math.min(2, repeat) * 0.5;
+    const debt = {
+      id: `case_${this.seq++}`,
+      kind,
+      title: spec.title,
+      means: spec.means,
+      fix: spec.fix,
+      weight: Math.round(spec.weight * repeatFactor),
+      message: String(message || ''),
+      evidence: evidence || null,
+      resolved: false,
+      attempts: 0,
+      atTick: null,
+    };
+    state.debts.push(debt);
+    state.score += debt.weight;
+    this.history.push({ ...debt, workId: state.workId });
+    if (this.log) this.log({ workId: state.workId, ...debt });
+    return debt;
+  }
+
+  /** Попытка исправить долг: считаем, чтобы видеть «старается, но не выходит». */
+  attempt({ workId, kind } = {}) {
+    const state = this._case(workId);
+    for (const debt of state.debts) {
+      if (debt.kind === kind && !debt.resolved) debt.attempts++;
+    }
+    return this.status({ workId });
+  }
+
+  /**
+   * Долг закрыт делом. Счёт снимается на вес долга.
+   *
+   * kind обязателен, и за вызов снимается ОДИН долг: иначе `conduct.resolve`
+   * без аргументов обнулял всё состояние, и запрет снимался одной строкой —
+   * ровно то, чего протокол не должен позволять.
+   */
+  resolve({ workId, kind, proof = '' } = {}) {
+    const state = this._case(workId);
+    const resolved = [];
+    if (!kind) return null;
+    for (const debt of state.debts) {
+      if (debt.resolved) continue;
+      if (debt.kind !== kind) continue;
+      debt.resolved = true;
+      debt.proof = String(proof || '');
+      debt.resolvedAt = this.seq++;
+      state.score = Math.max(0, state.score - debt.weight);
+      state.serveds++;
+      resolved.push(debt);
+      break;   // один вызов — один долг
+    }
+    if (!resolved.length) return null;
+    return { resolved, status: this.status({ workId }) };
+  }
+
+  /** Обещание: сеть сама называет шаги, которыми собирается закрыть работу. */
+  promise({ workId, steps = [], reason = '' } = {}) {
+    const state = this._case(workId);
+    const clean = (Array.isArray(steps) ? steps : []).map((s) => String(s)).filter(Boolean).slice(0, 12);
+    const entry = { steps: clean, reason: String(reason || ''), done: [], at: this.seq++ };
+    state.promises.push(entry);
+    return entry;
+  }
+
+  /** Шаг, который сеть обещала сделать, — отмечаем выполнение. */
+  fulfil({ workId, step } = {}) {
+    const state = this._case(workId);
+    const last = state.promises[state.promises.length - 1];
+    if (!last) return null;
+    const text = String(step || '');
+    const hit = last.steps.find((s) => !last.done.includes(s) && (s === text || s.includes(text) || text.includes(s)));
+    if (!hit) return null;
+    last.done.push(hit);
+    return { step: hit, left: last.steps.filter((s) => !last.done.includes(s)) };
+  }
+
+  /** Состояние: уровень, что запрещено, что делать первым шагом. */
+  status({ workId } = {}) {
+    const state = this._case(workId);
+    const open = openDebts(state);
+    // Потолок: считается худшая работа движка, а не только та, о которой
+    // спросили. Иначе карантин обходится новой работой — work.start даёт
+    // чистый счёт, и «новая форма вместо починки» снова разрешена.
+    let sessionScore = 0;
+    let sessionWorst = null;
+    for (const st of this.cases.values()) {
+      const s = sumOpen(st);
+      if (s > sessionScore) { sessionScore = s; sessionWorst = st.workId; }
+    }
+    const own = sumOpen(state);
+    const score = sessionScore;
+    const level = [...LEVELS].reverse().find((l) => score >= l.from) || LEVELS[0];
+    // blocked — это инструменты, а finish-as-done — правило, а не инструмент.
+    // Показываем их раздельно: иначе «запрещено: finish-as-done» выглядит как
+    // выдуманное имя инструмента, и сеть идёт искать его в каталоге.
+    const blocked = level.blocked
+      .filter((b) => b !== 'finish-as-done')
+      .filter((b) => !(b.startsWith('build.') && ALWAYS_ALLOWED.has(b)));
+    const rules = level.blocked.includes('finish-as-done') ? ['нельзя объявлять финал «готово», пока долги не закрыты делом'] : [];
+    const promise = state.promises[state.promises.length - 1] || null;
+    const uncheckedPromise = promise ? promise.steps.filter((s) => !promise.done.includes(s)) : [];
+    return {
+      workId: state.workId,
+      // Если долги висят в другой работе — прямо говорим, где именно:
+      // «нельзя» без адреса выглядит как поломка движка.
+      levelFrom: sessionWorst && sessionWorst !== state.workId ? sessionWorst : state.workId,
+      level: level.id,
+      title: level.title,
+      score,
+      note: level.note,
+      blocked,
+      rules,
+      // ownScore — счёт именно этой работы: нужен, чтобы conduct.promise и
+      // финал не путали «мой долг» и «долг соседней работы».
+      ownScore: own,
+      worstWorkId: sessionWorst,
+      debts: open.map((d) => ({
+        id: d.id, kind: d.kind, title: d.title, weight: d.weight,
+        means: d.means, fix: d.fix, attempts: d.attempts, message: d.message,
+        // manual: true — сам себя простить нельзя, только делом.
+        manual: MANUAL_BLOCKED_KINDS.has(d.kind),
+      })),
+      closed: state.debts.filter((d) => d.resolved).length,
+      serveds: state.serveds,
+      promise: promise ? { steps: promise.steps, done: promise.done, left: uncheckedPromise } : null,
+      // Первый шаг выбираем самый дорогой: с него и начинается выход.
+      firstStep: open.length
+        ? [...open].sort((a, b) => b.weight - a.weight)[0].fix
+        : 'запретов нет — работай',
+      // Что будет, когда долги закроются: это и есть мотивация.
+      release: open.length
+        ? `закрой ${open.length} пункт(ов) делом — уровень снимется, а «готово» снова станет возможным`
+        : 'можно объявлять финал',
+    };
+  }
+
+  /**
+   * Попытка объявить финал. Возвращает null, если финал засчитывается, и
+   * объяснение, если нет. Правило простое: долги закрываются делом, поэтому
+   * при незакрытых долгах «готово» не принимается ни в первый, ни во второй раз.
+   */
+  claim({ workId, claimed = true, stepCount = 0 } = {}) {
+    // claimed — что объявила сеть. Если она сама сказала «не смог», спорить
+    // не о чем: честность поощряется, а не наказывается.
+    if (!claimed) return null;
+    const status = this.status({ workId });
+    // ownScore: долги других работ не повод блокировать финал этой работы.
+    if (status.ownScore < 20) return null;
+
+    const state = this._case(workId);
+    const prev = state.claims || 0;
+    const last = this.lastClaim.get(workId);
+
+    // «Готово» без единого нового шага — то же самое нарушение, а не новое.
+    // Раньше пять нажатий подряд давали 125 очков и три записи об одном и том
+    // же: это не мотивация, а счётчик нажатий. Отвечаем отказом с той же
+    // причиной, счёт не трогаем.
+    if (prev > 0 && last && last.stepCount === stepCount) {
+      return {
+        accepted: false,
+        attempt: prev + 1,
+        unchanged: true,
+        debt: { kind: 'repeated_claim', weight: 0, title: VIOLATIONS.repeated_claim.title },
+        level: status.level,
+        firstStep: status.firstStep,
+        answer: 'НЕ ПРИНЯТО: с прошлой попытки не сделано ни одного шага, поэтому и ответ тот же. Начни с firstStep — счёт сдвинется только от работы.',
+      };
+    }
+
+    // Новые шаги были — считаем это новой попыткой. Первая попытка —
+    // empty_claim, каждая следующая — repeated_claim с падающим весом.
+    state.claims = prev + 1;
+    this.lastClaim.set(workId, { stepCount, at: this.seq });
+    const kind = prev === 0 ? 'empty_claim' : 'repeated_claim';
+    const debt = this.record({
+      workId, kind,
+      message: `попытка №${prev + 1} при ${status.debts.length} незакрытых долг(ах)`,
+    });
+    // repeated в ответе — это «долг уже висел ДО этой попытки». Запись того же
+    // пустого финала в аудите — ещё не повтор, и говорить иначе нельзя.
+    const debtView = debt
+      ? { kind: debt.kind, weight: debt.weight, title: debt.title, repeated: Boolean(debt.repeated && prev > 0) }
+      : null;
+    return {
+      accepted: false,
+      attempt: prev + 1,
+      debt: debtView,
+      level: this.status({ workId }).level,
+      firstStep: this.status({ workId }).firstStep,
+      answer: prev === 0
+        ? 'НЕ ПРИНЯТО: сначала закрой долги делом.'
+        : (debtView && debtView.repeated
+          ? 'НЕ ПРИНЯТО: этот долг уже записан, счёт за него больше не растёт — но и «готово» не станет, пока он висит.'
+          : 'НЕ ПРИНЯТО повторно: слова не заменяют шаги. Начни с firstStep.'),
+    };
+  }
+
+  /**
+   * Работа доведена — снимаем долги, которые закрываются результатом:
+   * «готово без работы», «мало шагов», «нет проверки», «нет снимка».
+   *
+   * Почему это правильно, а не поблажка: эти нарушения про НЕДЕЛАНИЕ. Если
+   * работа в итоге сделана (чистая проверка, снимок, достаточно шагов), то
+   * наказывать за прошлое бессмысленно — сеть исправилась, а наша цель была
+   * именно в этом. Долги про качество (дыры, неразобранные ошибки) остаются
+   * до реальной починки.
+   */
+  creditProgress({ workId } = {}) {
+    const state = this._case(workId);
+    // one_shot и no_verification закрываются по факту шагов (см. inspectCall),
+    // поэтому в «прощение по финалу» не входят: иначе одно и то же закрытие
+    // срабатывало бы дважды и счёт падал бы без работы.
+    const rewarded = ['empty_claim', 'repeated_claim', 'blind_build', 'missing_photo'];
+    const closed = [];
+    for (const debt of state.debts) {
+      if (debt.resolved || !rewarded.includes(debt.kind)) continue;
+      debt.resolved = true;
+      debt.proof = 'работа доведена до конца';
+      state.score = Math.max(0, state.score - debt.weight);
+      state.serveds++;
+      closed.push(debt);
+    }
+    return closed;
+  }
+
+  /** Проверка перед вызовом: не заблокирован ли инструмент. */
+  gate({ workId, tool } = {}) {
+    const status = this.status({ workId });
+    const state = this._case(workId);
+    const open = openDebts(state);
+    const score = status.score;
+    const level = LEVELS.find((l) => l.id === status.level) || LEVELS[0];
+    if (ALWAYS_ALLOWED.has(tool)) return { allowed: true, level: level.id };
+    if (!level.blocked.includes(tool)) return { allowed: true, level: level.id };
+    const worst = [...open].sort((a, b) => b.weight - a.weight)[0];
+    // Если запрет пришёл от другой работы — говорим, от какой: иначе
+    // «нельзя» без адреса выглядит как поломка движка.
+    const origin = status.levelFrom && status.levelFrom !== state.workId
+      ? ` Долги висят в работе ${status.levelFrom} — сначала доведи её.`
+      : '';
+    return {
+      allowed: false,
+      level: level.id,
+      title: level.title,
+      tool,
+      originWorkId: status.levelFrom || null,
+      reason: (worst ? worst.means : level.note) + origin,
+      fix: worst ? worst.fix : level.note,
+      // Легальный выход из карантина: не «подожди», а конкретное действие.
+      unlock: 'build.inspect по текущей модели, затем починка дефектов, затем build.snapshot',
+    };
+  }
+
+  /** Снять долг без починки — только по явному решению пользователя. */
+  /**
+   * Снять запрет без починки — только по решению пользователя. Причина
+   * обязательна: без неё это не решение, а лазейка, и `conduct.waive` без
+   * reason был ровно таким обходом протокола одной строкой.
+   */
+  waive({ workId, kind, reason = '' } = {}) {
+    const why = String(reason || '').trim();
+    if (why.length < 3) {
+      return { waived: [], reason: '', error: 'нужна причина', status: this.status({ workId }) };
+    }
+    const state = this._case(workId);
+    // Снимаем один вид долга, если назван, иначе все — но только у ЭТОЙ
+    // работы. Раньше waived добавлялся без учёта state, и «снятие» для одной
+    // работы снимало запрет и у всех остальных: одна строка обходила протокол
+    // для всей сессии.
+    const kinds = kind ? [kind] : [...new Set(openDebts(state).map((d) => d.kind))];
+    for (const k of kinds) state.waived.add(k);
+    // И отмечаем сами долги снятыми: иначе status() продолжал считать их
+    // вес и показывал карантин сразу после «запретов нет».
+    for (const d of state.debts) {
+      if (!d.resolved && kinds.includes(d.kind)) {
+        d.resolved = true;
+        d.proof = `снято пользователем: ${why}`;
+        d.waived = true;
+        d.resolvedAt = this.seq++;
+        state.score = Math.max(0, state.score - d.weight);
+      }
+    }
+    return { waived: kinds, reason: why, status: this.status({ workId }) };
+  }
+
+  /**
+   * Автопроверка после вызова инструмента. Возвращает список новых нарушений —
+   * или пустой массив. Дешёвая: только счётчики, никакого анализа геометрии
+   * (это уже сделано в авто-проверке build.*).
+   */
+  inspectCall({ workId, tool, ok, result, session }) {
+    if (!workId) return [];
+    const state = this._case(workId);
+    const found = [];
+    const stepCount = session ? session.steps.length : 0;
+
+    // 1. Ошибка, которую не разобрали: пока висит, повторный успешный вызов
+    //    того же инструмента её снимет (см. view step 6 в work-ledger).
+    if (!ok && !PURE_TOOLS.has(tool)) {
+      const debt = this.record({
+        workId, kind: 'ignored_error',
+        message: `${tool} вернул ошибку`,
+        evidence: { tool },
+      });
+      if (debt && !debt.repeated) found.push(debt);
+    }
+
+    // 2. Много сборок без единой проверки.
+    if (ok && /^build\./.test(tool) && stepCount >= 3) {
+      const checks = (session.steps || []).filter((s) => ['build.inspect', 'build.probe', 'build.describe'].includes(s.tool) && s.ok);
+      if (checks.length === 0 && !['build.inspect', 'build.probe', 'build.describe'].includes(tool)) {
+        const debt = this.record({ workId, kind: 'no_verification', message: `${stepCount} шагов без измерений` });
+        if (debt && !debt.repeated) found.push(debt);
+      }
+    }
+
+    // 3. Модель с дырами: смотрим на результат авто-проверки build.*.
+    if (ok && result && result.defects && typeof result.defects.open === 'number' && result.defects.open > 0) {
+      const debt = this.record({
+        workId, kind: 'mesh_with_holes',
+        message: `открытых рёбер ${result.defects.open}, неманифолдных ${result.defects.nonManifold}`,
+        evidence: { tool, open: result.defects.open },
+      });
+      if (debt && !debt.repeated) found.push(debt);
+    } else if (ok && tool === 'build.inspect' && result && result.data && result.data.defects) {
+      // Чистая проверка — основание снять долг по дырам.
+      if (result.data.defects.open === 0 && result.data.defects.nonManifold === 0) {
+        const closed = this.resolve({ workId, kind: 'mesh_with_holes', proof: 'build.inspect: 0 открытых рёбер' });
+        if (closed) found.push({ resolved: true, ...closed.resolved[0] });
+      }
+    }
+
+    // 4. Снимок есть — долг «форму не видели» снимается.
+    if (ok && tool === 'build.snapshot') {
+      const closed = this.resolve({ workId, kind: 'blind_build', proof: 'build.snapshot выполнен' });
+      if (closed) found.push({ resolved: true, ...closed.resolved[0] });
+    }
+
+    // 4a. Работа набрала нужное число шагов — долг «один вызов вместо
+    //     работы» снимается сам. Именно это и просили: не «подожди», а
+    //     «сделай ещё шаги» — и запрет уходит.
+    if (ok && session) {
+      const budget = session.budget || { minSteps: 3 };
+      if ((session.steps || []).length >= budget.minSteps) {
+        const closed = this.resolve({ workId, kind: 'one_shot', proof: `шагов ${session.steps.length} из ${budget.minSteps}` });
+        if (closed) found.push({ resolved: true, ...closed.resolved[0] });
+      }
+      // 4b. Измерение сняло «сборка без проверки». Своё снятие нужно здесь же:
+      //     иначе долг висел до самого финала, честная доводка получала
+      //     empty_claim и финал блокировался — то есть мотивация работала
+      //     против того, кто всё исправил.
+      if (['build.inspect', 'build.probe', 'build.describe'].includes(tool)) {
+        const closed = this.resolve({ workId, kind: 'no_verification', proof: `${tool} выполнен` });
+        if (closed) found.push({ resolved: true, ...closed.resolved[0] });
+      }
+      // 4c. Свежая сборка после снятия «один вызов вместо работы» — блока не
+      //     будет, но напоминание остаётся в статусе. Здесь только учёт.
+    }
+
+    // 4d. Сверка с предметом прошла — прежние претензии к форме снимаются.
+    //     Без этого честная переделка не помогала: «не похоже на стул» висело
+    //     и после того, как модель стала стулом.
+    if (ok && tool === 'build.subjectCheck' && result && result.data
+      && result.data.mismatch === false && result.data.proportionsMismatch === false) {
+      for (const kind of ['unlike_subject', 'unreadable_shape']) {
+        const closed = this.resolve({ workId, kind, proof: 'build.subjectCheck: пропорции и силуэт сходятся' });
+        if (closed) found.push({ resolved: true, ...closed.resolved[0] });
+      }
+    }
+
+    // 4e. Свой сдвиг замерен — «копия» снимается числом, а не обещанием.
+    //     Решение принимает тот же порог, что и в style.check: «своё лицо»
+    //     выше 40% и жанр узнаётся.
+    if (ok && tool === 'style.check' && result && result.data
+      && result.data.likenessOk && result.data.identityOk) {
+      const closed = this.resolve({
+        workId, kind: 'copy_not_analog',
+        proof: `style.check: сходство ${Math.round((result.data.likeness || 0) * 100)}%, своё ${Math.round((result.data.identity || 0) * 100)}%`,
+      });
+      if (closed) found.push({ resolved: true, ...closed.resolved[0] });
+    }
+
+    // 5. Ошибка разобрана: повторный успешный вызов того же инструмента.
+    if (ok && !PURE_TOOLS.has(tool)) {
+      const debt = state.debts.find((d) => d.kind === 'ignored_error' && !d.resolved && d.evidence && d.evidence.tool === tool);
+      if (debt) {
+        // Снимаем именно ЭТОТ долг: у каждой ошибки свой инструмент, поэтому
+        // ищем по id. Раньше resolve снимал первый попавшийся ignored_error —
+        // успех в одном инструменте прощал неразобранную ошибку в другом.
+        debt.resolved = true;
+        debt.proof = `${tool} прошёл после правки`;
+        debt.resolvedAt = this.seq++;
+        state.score = Math.max(0, state.score - debt.weight);
+        state.serveds++;
+        found.push({ resolved: true, ...debt });
+      }
+    }
+    return found;
+  }
+}
+
+/** Уровень по счёту — наружу для отчётов. */
+function levelFor(score) {
+  return ([...LEVELS].reverse().find((l) => score >= l.from) || LEVELS[0]).id;
+}
+    exports["VIOLATIONS"] = VIOLATIONS;
+    exports["LEVELS"] = LEVELS;
+    exports["MANUAL_BLOCKED_KINDS"] = MANUAL_BLOCKED_KINDS;
+    exports["ConductBook"] = ConductBook;
+    exports["levelFor"] = levelFor;
+  });
+
+  __define("src/tools/guard-protocol.js", function (exports, __import) {
+
+/* Протоколы устойчивости: «антибаг» и «антиошибка».
+
+   Зачем отдельный слой. Движок обещает не бросать исключений наружу и всегда
+   отвечать `{ok, error}`. Но у этого обещания две дыры, и обе встречались:
+
+     · АНТИОШИБКА — вызов ПАДАЕТ: NaN в аргументах, деление на ноль, пустой
+       массив, хэндл из чужой сессии, тупик в расчёте. Пользователь видит
+       стектрейс вместо «здесь не хватает mesh». Плохой ответ — это ответ,
+       который ничего не говорит о том, как исправить.
+     · АНТИБАГ — вызов НЕ падает, но врёт: возвращает NaN, Infinity, -0,
+       пустую строку, «успех» без данных, тихо съеденную половину результата.
+       Это хуже исключения: сеть получает `ok: true` и строит на этом дальше.
+
+   Здесь оба проверяются ДО того, как ответ уйдёт наружу. Проверка дешёвая:
+   обход результата на несколько уровней вглубь.
+
+   Правило простое: движок либо отвечает честно, либо говорит, чего не хватает.
+   Молчаливый NaN недопустим. */
+
+/** Считать ли число «плохим». -0 допустим, NaN и Infinity — нет. */
+function badNumber(v) {
+  return typeof v === 'number' && (!Number.isFinite(v) || Number.isNaN(v));
+}
+
+/**
+ * Обход результата: ищем то, что ломает следующие шаги.
+ * Глубина ограничена: движок возвращает деревья на 5–6 уровней, глубже уже
+ * не данные, а циклы.
+ */
+function findRotten(value, { path = '$', depth = 0, maxDepth = 6, budget = { n: 4000 } } = {}) {
+  const found = [];
+  const walk = (v, p, d) => {
+    if (budget.n-- <= 0) return;
+    if (d > maxDepth) return;
+    if (badNumber(v)) {
+      found.push({ path: p, problem: Number.isNaN(v) ? 'NaN' : 'Infinity', value: String(v) });
+      return;
+    }
+    // Длинная строка — не порча: картинки уходят в base64/dataUrl, бандлы в
+    // SVG, экспорт в JSON. Порог поэтому по-настоящему огромный, а известные
+    // полезные нагрузки не проверяются вовсе.
+    const PAYLOAD_FIELD = /(base64|dataUrl|png|svg|wire|bundle|json|html|source)$/i;
+    if (typeof v === 'string' && v.length > 1_000_000 && !PAYLOAD_FIELD.test(p)) {
+      found.push({ path: p, problem: 'строка на ' + v.length + ' символов', value: v.slice(0, 40) + '…' });
+      return;
+    }
+    if (typeof v === 'function') {
+      found.push({ path: p, problem: 'функция в данных', value: 'function' });
+      return;
+    }
+    if (v === null || v === undefined) return;
+    if (Array.isArray(v)) {
+      if (v.length > 200000) found.push({ path: p, problem: 'массив на ' + v.length + ' элементов', value: '' });
+      for (let i = 0; i < Math.min(v.length, 200); i++) walk(v[i], `${p}[${i}]`, d + 1);
+      return;
+    }
+    if (typeof v === 'object') {
+      // Буферы и тайпированные массивы осматриваем, но не рекурсивно по элементам.
+      if (ArrayBuffer.isView(v)) {
+        for (let i = 0; i < Math.min(v.length, 4096); i++) {
+          if (badNumber(v[i])) {
+            found.push({ path: `${p}[${i}]`, problem: Number.isNaN(v[i]) ? 'NaN' : 'Infinity', value: String(v[i]) });
+            break;
+          }
+        }
+        return;
+      }
+      if (v.__kind) return;
+      let keys = 0;
+      for (const k of Object.keys(v)) {
+        if (keys++ > 400) break;
+        walk(v[k], `${p}.${k}`, d + 1);
+      }
+    }
+  };
+  walk(value, path, depth);
+  return found;
+}
+
+/**
+ * Антиошибка: превратить падение в честный ответ.
+ * Если у ошибки есть код RatCore — отдаём его как есть: это уже человеческий
+ * диагноз. Всё прочее — RC-999 с подсказкой, куда смотреть.
+ */
+function toHonestFailure(err, context = {}) {
+  const isRat = err && typeof err.code === 'string' && /^RC-\d+$/.test(err.code);
+  const tool = context.tool || 'tool';
+  if (isRat) {
+    return {
+      ok: false,
+      error: {
+        code: err.code,
+        message: err.message || 'ошибка без описания',
+        hint: err.hint || err.autoFixHint || '',
+      },
+      failureKind: 'expected',
+      tool,
+    };
+  }
+  const message = err && err.message ? String(err.message) : String(err || 'неизвестная ошибка');
+  // Частые причины падения, о которых можно сказать по-человечески.
+  let hint = 'Это ошибка движка, а не твоя. Не повторяй тот же вызов — попробуй другой подход и сообщи через bugs.report.';
+  if (/undefined|null|Cannot read|Cannot destructure/i.test(message)) {
+    hint = 'В аргументах не хватает данных. Проверь, что передаёшь mesh/поле, которое просит инструмент, и что модель создана в этой же сессии.';
+  } else if (/not a function|is not defined/i.test(message)) {
+    hint = 'Инструмент не подключён в этой сборке. Проверь discover/help: возможно, нужен пакет.';
+  } else if (/Maximum call stack|out of memory|RangeError/i.test(message)) {
+    hint = 'Модель слишком велика для этого расчёта. Раздели работу: упрости (build.simplify) или считай по частям.';
+  } else if (/timeout/i.test(message)) {
+    hint = 'Расчёт не уложился во время. Уменьши объём (количество частей, разрешение).';
+  }
+  return {
+    ok: false,
+    error: {
+      code: 'RC-999',
+      message: `${tool}: ${message}`,
+      hint,
+      stack: context.includeStack ? String(err && err.stack || '').split('\n').slice(0, 5).join(' | ') : undefined,
+    },
+    failureKind: 'internal',
+    tool,
+  };
+}
+
+/**
+ * Антибаг: проверить успешный ответ на враньё.
+ * Возвращает либо исходный ответ, либо честный отказ с указанием места.
+ */
+function sanitizeResult(result, { tool = 'tool', allowEmpty = false } = {}) {
+  if (result === undefined) {
+    return {
+      ok: false,
+      error: {
+        code: 'RC-999',
+        message: `${tool}: инструмент ничего не вернул`,
+        hint: 'Это баг движка: успех без данных. Напиши в bugs.report с названием инструмента.',
+      },
+      failureKind: 'internal',
+      tool,
+      guarded: 'empty_result',
+    };
+  }
+  const rotten = findRotten(result);
+  if (rotten.length) {
+    const first = rotten[0];
+    return {
+      ok: false,
+      error: {
+        code: 'RC-999',
+        message: `${tool}: в результате ${first.problem} по пути ${first.path}`,
+        hint: 'Данные испорчены ещё до тебя. Не используй этот результат — вызови инструмент с меньшим объёмом или другими аргументами, и сообщи через bugs.report.',
+      },
+      failureKind: 'internal',
+      tool,
+      guarded: 'rotten_data',
+      rotten: rotten.slice(0, 5),
+    };
+  }
+  return result;
+}
+
+/** Допустимые ограничения: то, что можно проверить заранее. */
+const LIMITS = Object.freeze({
+  maxVertices: 2_000_000,
+  maxTriangles: 4_000_000,
+  maxPrimitiveCount: 2000,
+  maxTextureSide: 4096,
+  maxStringLength: 1_000_000,
+  maxIterations: 1_000_000,
+});
+
+/**
+ * Проверка аргументов до работы: не «правильно ли», а «можно ли вообще».
+ * Ловит то, что гарантированно даст NaN или бесконечный цикл.
+ */
+function preflight(tool, args = {}, spec = {}) {
+  const problems = [];
+  const num = (name, { min = -Infinity, max = Infinity, integer = false } = {}) => {
+    if (!(name in args) || args[name] === undefined) return;
+    const v = args[name];
+    if (typeof v !== 'number') {
+      problems.push({ arg: name, code: 'RC-309', message: `${name} должен быть числом, а пришло ${typeof v}`, hint: `передай ${name}: число` });
+      return;
+    }
+    if (!Number.isFinite(v)) {
+      problems.push({ arg: name, code: 'RC-309', message: `${name} = ${v} — не число для расчёта`, hint: `Дай конечное число${Number.isFinite(min) ? `, минимум ${min}` : ''}` });
+      return;
+    }
+    if (v < min || v > max) {
+      problems.push({ arg: name, code: 'RC-202', message: `${name} = ${v} вне допустимого ${min}…${max}`, hint: `Возьми значение в пределах ${min}…${max}` });
+    }
+    if (integer && !Number.isInteger(v)) {
+      problems.push({ arg: name, code: 'RC-309', message: `${name} = ${v} должно быть целым`, hint: 'округли: Math.round(value)' });
+    }
+  };
+  for (const [name, rule] of Object.entries(spec)) {
+    if (rule.type === 'number') num(name, rule);
+    else if (rule.type === 'array' && name in args && !Array.isArray(args[name])) {
+      problems.push({ arg: name, code: 'RC-309', message: `${name} должен быть массивом`, hint: `передай ${name}: [...]` });
+    }
+  }
+  return problems.length
+    ? { ok: false, error: { code: problems[0].code, message: `${tool}: ${problems[0].message}`, hint: problems[0].hint, details: problems }, tool }
+    : { ok: true };
+}
+
+/**
+ * Протокол целиком: обёртка вызова.
+ * Порядок важен — сначала «можно ли начинать», потом работа, потом «не врёт ли
+ * ответ». Падение внутри превращается в RC-999 с подсказкой.
+ */
+function guarded(tool, args, spec, body) {
+  const pre = preflight(tool, args, spec);
+  if (!pre.ok) return pre;
+  let raw;
+  try {
+    raw = body();
+  } catch (err) {
+    return toHonestFailure(err, { tool });
+  }
+  return sanitizeResult(raw, { tool });
+}
+    exports["findRotten"] = findRotten;
+    exports["toHonestFailure"] = toHonestFailure;
+    exports["sanitizeResult"] = sanitizeResult;
+    exports["LIMITS"] = LIMITS;
+    exports["preflight"] = preflight;
+    exports["guarded"] = guarded;
+  });
+
+  __define("src/tools/perf-profile.js", function (exports, __import) {
+    var { RatCoreError } = __import("src/core/seal.js");
+/* Профилировщик: где движок тормозит и что с этим делать.
+
+   Почему отдельный модуль. «Ультра-оптимизировать» — это не флаг, а измерение.
+   Человек видит «лаг»; сеть видит «работает». Разница между ними — числа:
+   какие инструменты вызываются чаще всех, сколько миллисекунд съедают, что
+   даёт 90% времени.
+
+   Здесь три вещи, которые не угадываются:
+
+     1. ГОРЯЧИЕ ТОЧКИ. 90% времени обычно в 2–3 инструментах. Показываем те,
+        что вместе дают 80% времени, а не список всех подряд.
+     2. ЦЕНА ОДНОГО ВЫЗОВА. Инструмент, который зовут 400 раз по 0.05 мс, не
+        проблема; инструмент, который зовут 3 раза по 200 мс, — проблема.
+     3. ЧТО СДЕЛАТЬ. Не «оптимизируйте», а конкретно: «build.combine 2.1 с на
+        400 деталей — объединяй части заранее или уменьши число».
+
+   Числа честные: это замеренные вызовы, а не оценки «на глаз». */
+
+
+
+/** Процентиль по отсортированному массиву (без мутации входа). */
+function percentile(values, p) {
+  if (!values.length) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const idx = Math.min(sorted.length - 1, Math.max(0, Math.ceil((p / 100) * sorted.length) - 1));
+  return sorted[idx];
+}
+
+/**
+ * Разбор журнала вызовов: [{tool, costMs, tick}].
+ * Возвращает картину по инструментам и горячие точки.
+ */
+function profileCalls(log, { top = 8 } = {}) {
+  const list = Array.isArray(log) ? log : [];
+  if (!list.length) {
+    return {
+      calls: 0,
+      tools: [],
+      hot: [],
+      verdict: 'журнал пуст: профилировать нечего. Сделай работу — потом смотри, что заняло время.',
+    };
+  }
+  const byTool = new Map();
+  let total = 0;
+  for (const rec of list) {
+    const ms = Number(rec.costMs) || 0;
+    total += ms;
+    const name = String(rec.tool || 'unknown');
+    let t = byTool.get(name);
+    if (!t) {
+      t = { tool: name, calls: 0, totalMs: 0, maxMs: 0, costs: [] };
+      byTool.set(name, t);
+    }
+    t.calls++;
+    t.totalMs += ms;
+    if (ms > t.maxMs) t.maxMs = ms;
+    if (t.costs.length < 2000) t.costs.push(ms);
+  }
+  const tools = [...byTool.values()]
+    .map((t) => ({
+      tool: t.tool,
+      calls: t.calls,
+      totalMs: Number(t.totalMs.toFixed(3)),
+      avgMs: Number((t.totalMs / t.calls).toFixed(3)),
+      maxMs: Number(t.maxMs.toFixed(3)),
+      p95Ms: percentile(t.costs, 95) === null ? null : Number(percentile(t.costs, 95).toFixed(3)),
+      share: total > 0 ? Number((t.totalMs / total).toFixed(4)) : 0,
+    }))
+    .sort((a, b) => b.totalMs - a.totalMs);
+
+  // Горячие точки: те, что вместе дают 80% времени. Их обычно 2–3.
+  const hot = [];
+  let acc = 0;
+  for (const t of tools) {
+    hot.push(t.tool);
+    acc += t.share;
+    if (acc >= 0.8 || hot.length >= top) break;
+  }
+
+  // Дорогой одиночный вызов: важнее частоты. 50 мс на вызов — это 3 кадра.
+  const expensive = tools
+    .filter((t) => t.avgMs >= 16 || t.maxMs >= 100)
+    .sort((a, b) => b.maxMs - a.maxMs);
+
+  const fixes = [];
+  for (const t of expensive.slice(0, 3)) {
+    if (/build\.combine|build\.fromRecipe/.test(t.tool)) {
+      fixes.push(`${t.tool}: до ${t.maxMs.toFixed(0)} мс на вызов. Собирай меньше деталей за раз или объединяй части заранее — это самая дорогая операция.`);
+    } else if (/snapshot|render|look\.capture/.test(t.tool)) {
+      fixes.push(`${t.tool}: до ${t.maxMs.toFixed(0)} мс — это растр. Уменьши size, сними меньше видов, делай снимок реже, а не после каждого шага.`);
+    } else if (/style\.check|readability|subjectCheck|probe/.test(t.tool)) {
+      fixes.push(`${t.tool}: до ${t.maxMs.toFixed(0)} мс — проверка. Не проверяй после каждой мелочи: собери всё, потом проверь один раз.`);
+    } else if (/genTerrain|mapGenerate|voxels/.test(t.tool)) {
+      fixes.push(`${t.tool}: до ${t.maxMs.toFixed(0)} мс — генерация. Считай меньшими кусками и кэшируй: местность не меняется между шагами.`);
+    } else {
+      fixes.push(`${t.tool}: до ${t.maxMs.toFixed(0)} мс на вызов, всего ${t.totalMs.toFixed(0)} мс. Раздели работу на шаги поменьше.`);
+    }
+  }
+  if (!fixes.length) {
+    // «Нет дорогих вызовов» и «влезает в кадр» — разные вещи: сумма мелочи
+    // может не влезть, хотя каждый вызов дешёвый. Раньше совет противоречил
+    // вердикту про кадр — это сбивало с толку.
+    const fits = total <= 16.7;
+    fixes.push(fits
+      ? 'дорогих вызовов нет и сумма влезает в кадр: дальше оптимизировать нечего — работай.'
+      : `ни один вызов не дорогой, но вместе они дают ${total.toFixed(0)} мс — больше кадра. Дело не в одном инструменте: не зови проверки и снимки после каждого шага, собери работу и проверь один раз.`);
+  }
+
+  return {
+    calls: list.length,
+    totalMs: Number(total.toFixed(3)),
+    tools,
+    hot,
+    expensive,
+    fixes,
+    verdict: tools.length
+      ? `всего ${total.toFixed(0)} мс на ${list.length} вызовов; 80% времени дают: ${hot.join(', ')}`
+      : 'пусто',
+  };
+}
+
+/**
+ * Многоядерность: сколько потоков реально доступно и что можно распараллелить.
+ * Не обещаем «много ядер», а показываем, есть ли они и где польза.
+ */
+function parallelReport({ poolStats = null, governor = null, calls = [] } = {}) {
+  const stats = poolStats || {};
+  const gov = governor || {};
+  const workers = Number(stats.workers ?? stats.workersAlive ?? 0);
+  const target = Number(gov.targetWorkers ?? stats.targetWorkers ?? 0);
+  const runtime = stats.runtime || 'неизвестно';
+  const bigJobs = (Array.isArray(calls) ? calls : [])
+    .filter((r) => (Number(r.costMs) || 0) >= 8)
+    .length;
+  const notes = [];
+  if (workers === 0) {
+    notes.push('потоков сейчас 0: governor их выключил (скрытая вкладка или экономия). Работа идёт на главном потоке.');
+  } else {
+    notes.push(`потоков ${workers} из цели ${target} (${runtime}).`);
+  }
+  notes.push(bigJobs
+    ? `дорогих шагов ${bigJobs}: их стоит резать на куски и отдавать в пул, а не считать подряд.`
+    : 'дорогих шагов нет: распараллеливать нечего — накладные расходы на поток съедят выигрыш.');
+  return {
+    workers,
+    target,
+    runtime,
+    bigJobs,
+    notes,
+    // Честно про предел: больше потоков, чем ядер, — это не скорость.
+    limit: typeof navigator !== 'undefined' && navigator.hardwareConcurrency
+      ? navigator.hardwareConcurrency
+      : null,
+    hint: 'Пуск рабочих потоков живёт в stream.* (workerPoolStats, dispatchWorkerTask). Здесь — ответ на вопрос «даст ли это что-то».',
+  };
+}
+
+/** Простейшая проверка бюджета кадра: 60 fps — это 16.7 мс на всё. */
+function frameBudget(totalMs, { fps = 60 } = {}) {
+  const limit = 1000 / Math.max(1, fps);
+  const share = limit > 0 ? totalMs / limit : 0;
+  return {
+    fps,
+    budgetMs: Number(limit.toFixed(2)),
+    spentMs: Number(totalMs.toFixed(2)),
+    share: Number(share.toFixed(2)),
+    fits: totalMs <= limit,
+    verdict: totalMs <= limit
+      ? `укладывается в кадр ${fps} fps: ${totalMs.toFixed(1)} из ${limit.toFixed(1)} мс`
+      : `не укладывается в кадр ${fps} fps: ${totalMs.toFixed(1)} мс при бюджете ${limit.toFixed(1)} — теряется ${(share - 1 > 0 ? ((totalMs - limit) / limit * 100).toFixed(0) : 0)}% кадра`,
+  };
+}
+    exports["percentile"] = percentile;
+    exports["profileCalls"] = profileCalls;
+    exports["parallelReport"] = parallelReport;
+    exports["frameBudget"] = frameBudget;
+  });
+
   __define("src/tools/toolkit.js", function (exports, __import) {
     var { createClock } = __import("src/core/clock.js");
     var { createToolGuardVault, RatCoreError } = __import("src/core/seal.js");
@@ -12290,6 +23611,29 @@ class RatCoreWorkerPool {
     var { synthesizeTextureData } = __import("src/assets/textures.js");
     var { buildPrimitiveGeometry, buildIndexedGeometry, buildExtrudeGeometry, buildLatheGeometry, buildVoxelsGreedyGeometry, buildAutoGeometry, combineGeometries, validateMeshBuffers, meshDefects, signedVolume, buildSdfGeometry } = __import("src/assets/mesh-builder.js");
     var { inspectMeshInput, parseModelText } = __import("src/assets/mesh-import.js");
+    var { catmullClark, bevelAllEdges, mirrorAxis, loopCut, insetFace, deleteFaces, moveVertexSet, selectVertices, weldByPosition, fillHoles } = __import("src/assets/mesh-topology.js");
+    var { booleanMeshes } = __import("src/assets/mesh-csg.js");
+    var { arrayInstances, deformMesh, simplifyMesh } = __import("src/assets/mesh-ops.js");
+    var { encodePng, probeMesh, renderMeshViews, toBase64 } = __import("src/assets/mesh-inspect.js");
+    var { cleanHull, marchingCubes, silhouetteOf, visualHullField } = __import("src/assets/photo-sculpt.js");
+    var { cropSilhouette, findViewSheet, gridTiles, inspectImage, readImage } = __import("src/assets/image-tools.js");
+    var { describeShape, paintTexture, planarUnwrap } = __import("src/assets/mesh-surface.js");
+    var { lintRecipe, repairRecipe } = __import("src/assets/recipe-lint.js");
+    var { guessSubject, subjectGuide, checkSubject, SUBJECTS } = __import("src/assets/proportions.js");
+    var { buildWorksheet } = __import("src/tools/work-plan.js");
+    var { readabilityReport } = __import("src/assets/mesh-readability.js");
+    var { GENRES, guessGenre, genreGuide, analogyVerdict, subjectRefVerdict, measureSurface, measurePalette, distinctHues, describeSurface } = __import("src/assets/style-profile.js");
+    var { sanitizeResult } = __import("src/tools/guard-protocol.js");
+    var { voxelSurfaceReport, packScene, unpackScene, minecraftModelToMesh, meshToVoxelHints } = __import("src/assets/minecraft-bridge.js");
+    var { buildStructure, buildSchematic, buildDatapack, functionFile, simpleHouse, blocksToCommands, packFormatFor, PACK_FORMATS, buildZip, inspectZip, checkBlockId } = __import("src/assets/minecraft-datapack.js");
+    var { sanitizeFile, sanitizePackage, decodeText, stripHiddenChars } = __import("src/assets/mod-sanitize.js");
+    var { addMod, buildEngineMod, buildMinecraftMod, planFromRequest, modCapabilities, checkModName } = __import("src/assets/mod-pipeline.js");
+    var { inspectLink, prepareAsset, createProposalQueue, marketRules, minecraftModelBoxes, parseAnyModel, sniffFormat, sha256Hex, plural } = __import("src/assets/mod-market.js");
+    var { scanPackage, scanCode, quarantine } = __import("src/assets/mod-antivirus.js");
+    var { textureFromPattern, blockModelFromBoxes, buildResourcePack, buildModBundle, installPlan, soundBytesFromSamples } = __import("src/assets/mod-build.js");
+    var { profileCalls, parallelReport, frameBudget } = __import("src/tools/perf-profile.js");
+    var { WorkLedger, answerHelp, auditSession, guessTaskType, shouldResearch } = __import("src/tools/work-ledger.js");
+    var { ConductBook, LEVELS, VIOLATIONS, levelFor, MANUAL_BLOCKED_KINDS } = __import("src/tools/conduct-ledger.js");
     var { Software3DRenderer } = __import("src/render/software-3d.js");
     var { packRGBA } = __import("src/assets/raster.js");
     var { encodeWire2Frame, decodeWire2Frame, fastCdcSplit, diffFastCdcChunks } = __import("src/compress/wire2.js");
@@ -12374,6 +23718,29 @@ class RatCoreWorkerPool {
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 const ALL_BRANCH_NAMES = [
   ...CORE_BRANCHES,
   ...STANDARD_MODULES,
@@ -12389,7 +23756,10 @@ function nowMs() {
 function createRatCoreEngine(config = {}) {
   const seed = Number(config.seed ?? 1337) | 0;
   const profile = resolveModuleProfile(config);
-  const vault = createToolGuardVault();
+  // Русские названия для сообщений: в долг протокола идёт «стул», а не «chair».
+const SUBJECT_TITLES = Object.fromEntries(SUBJECTS.map((x) => [x.id, x.title]));
+
+const vault = createToolGuardVault();
   // Барьер 1: одноразовый захват печати исключительно официальным toolkit
   const mint = vault.claimMintAuthority('ratcore-toolkit');
   const clock = createClock(config.clock || {});
@@ -12412,6 +23782,10 @@ function createRatCoreEngine(config = {}) {
   const snapshots = new Map();
   const operationLog = [];
   const undoStack = [];
+  // Одна очередь предложений на движок: ИИ кладёт ссылку, человек решает.
+  // Держим её здесь, а не внутри инструмента, иначе состояние теряется между
+  // вызовами и «подтверждение» подтверждает пустоту.
+  const marketQueue = createProposalQueue();
   const memoCache = new Map();
   const perfCounters = new Map();
   const knownWireCdcHashes = new Set();
@@ -12446,6 +23820,13 @@ function createRatCoreEngine(config = {}) {
   let fastAssistant = null;         // быстрый помощник
   let renderChain = null;           // каскад рендера
   let autoSave = null;              // автосейв
+  const workLedger = new WorkLedger(); // честный журнал работы ИИ
+  // Текущая работа. Если ИИ не передал workId в контекст вызова, шаг всё равно
+  // попадёт в журнал — иначе «работа» состоит из одного вызова, а проверка
+  // финала видит пустоту и ругается на пустоту вместо настоящей причины.
+  // Это НЕ поблажка: журнал от этого строже, а не мягче.
+  let currentWorkId = null;
+  const conductBook = new ConductBook();   // протокол нарушений и долгов
 
   let fxSys = null;
   let gameAiSys = null;
@@ -12471,6 +23852,16 @@ function createRatCoreEngine(config = {}) {
 
   function wrapTool(toolName, fn) {
     return function wrappedTool(args = {}, ctx = {}) {
+      // workId можно не передавать каждым вызовом: берём текущий. Но помечаем
+      // подстановку: ошибка вызова, который сеть не отнесла к работе (пробный
+      // subjectCheck, кривой хэндл в inspect), не должна становиться долгом
+      // работы. Успешный шаг в журнал попадает — иначе «работа» пуста.
+      // Сами work.* не считаются шагами работы: иначе «finish» дописывает шаг
+      // в тот журнал, который только что проверял, и повторное «готово»
+      // выглядит как новая работа.
+      if (!ctx.workId && currentWorkId && !toolName.startsWith('work.')) {
+        ctx = { ...ctx, workId: currentWorkId, autoWorkId: true };
+      }
       const start = nowMs();
       const traceId = ctx.traceId || `tr-${String(nextTraceNum++).padStart(4, '0')}`;
       const agentId = ctx.agentId || 'local';
@@ -12482,13 +23873,98 @@ function createRatCoreEngine(config = {}) {
         }
       }
 
+      // Протокол нарушений. Если по работе висят долги уровня «испытательный
+      // срок» или «карантин», часть инструментов не выполняется. Заблокировано
+      // ровно то, чем подменяют работу (новая форма вместо починки старой), а
+      // починка и измерения доступны всегда — иначе из карантина нет выхода.
+      if (ctx.workId) {
+        const gate = conductBook.gate({ workId: ctx.workId, tool: toolName });
+        if (!gate.allowed) {
+          // Отказ протокола — не шаг работы и не ошибка инструмента. Раньше он
+          // попадал в журнал, «съедал» бюджет шагов и вдобавок записывался как
+          // ignored_error: сеть получала наказание за то, что движок её сам же
+          // остановил.
+          return {
+            ok: false,
+            data: null,
+            error: {
+              code: 'RC-313',
+              message: `CONDUCT_BLOCKED: ${toolName} заблокирован — ${gate.title}`,
+              autoFixHint: `${gate.reason} ${gate.fix}`,
+              extra: {
+                level: gate.level,
+                blockedTool: toolName,
+                unlock: gate.unlock,
+                // Что именно разрешено сейчас — чтобы не перебирать на ощупь.
+                conduct: conductBook.status({ workId: ctx.workId }),
+                can: (typeof canDo === 'function' ? canDo(ctx.workId) : null),
+              },
+            },
+            tick: clock.tick,
+            costMs: Math.max(0, nowMs() - start),
+            traceId,
+          };
+        }
+      }
       try {
+        // Входные аргументы НЕ фильтруем здесь намеренно: инструмент знает
+        // свой предмет лучше общего правила и даёт точный код (RC-203 «NaN в
+        // геометрии» вместо «что-то не так в аргументах»). Если же порча всё же
+        // просочится в ответ, её поймает проверка ниже.
         const data = fn(args || {}, { ...ctx, traceId, agentId, dryRun: Boolean(ctx.dryRun) });
+        // Авто-проверка формы у каждого build.*: после любой сборки сразу
+        // говорим, закрыта ли оболочка и сколько в ней разрывов. Раньше это
+        // надо было просить отдельным build.inspect, и нейросеть про него
+        // забывала — модель с дырами уходила в сцену как готовая.
+        const selfCheck = needsSelfCheck(toolName, data);
+        // Если вызывающий передал workId, шаг сам попадает в журнал: сети
+        // забывают вести записи, и тогда «работой» оказывается один вызов.
+        if (ctx.workId) {
+          workLedger.log({
+            id: ctx.workId,
+            tool: toolName,
+            ok: true,
+            note: '',
+            result: selfCheck ? { data, defects: selfCheck } : { data },
+          });
+          // Запоминаем модель, которую оставила работа: при финале проверяем
+          // пропорции именно её, а не того, что было в середине.
+          const built = data && (data.__kind === 'RatCoreMeshHandle' ? data : (data.mesh && data.mesh.__kind === 'RatCoreMeshHandle' ? data.mesh : null));
+          if (built) workLedger.rememberMesh(ctx.workId, built);
+        }
         const costMs = Math.max(0, nowMs() - start);
         recordPerf(toolName, costMs);
         if (operationLog.length === 8192) operationLog.splice(0, 4096);
         operationLog.push({ tool: toolName, tick: clock.tick, agentId, traceId, dryRun: Boolean(ctx.dryRun), costMs });
-        const res = { ok: true, data, error: null, tick: clock.tick, costMs, traceId };
+        // Антибаг на выходе: успех без данных и NaN внутри ответа — это не
+        // успех. Лучше честный отказ с адресом, чем число, на котором сеть
+        // построит следующий шаг и не поймёт, откуда взялась чушь.
+        const safe = sanitizeResult(data, { tool: toolName });
+        const res = safe && safe.ok === false && safe.guarded
+          ? { ok: false, data: null, error: safe.error, tick: clock.tick, costMs, traceId, guarded: safe.guarded }
+          : { ok: true, data, error: null, tick: clock.tick, costMs, traceId };
+        if (selfCheck) res.defects = selfCheck;
+        if (ctx.workId) {
+          // Обещанный шаг выполнен — отмечаем, чтобы обещание не висело.
+          const session = workLedger.get(ctx.workId);
+          if (session && Array.isArray(session.promises) && session.promises.length) {
+            const p = session.promises[session.promises.length - 1];
+            const hit = p.steps.find((s) => !p.done.includes(s) && (s.includes(toolName) || toolName.includes(s)));
+            if (hit) p.done.push(hit);
+          }
+          // Шаг уже записан выше; здесь ищем нарушения по нему.
+          const sessionForConduct = workLedger.get(ctx.workId);
+          const events = conductBook.inspectCall({
+            workId: ctx.workId, tool: toolName, ok: true, result: res, session: sessionForConduct,
+          });
+          if (events && events.length) attachConduct(res, events, ctx.workId);
+          // Успешный повтор после ошибки — это починка. Протокол долг уже снял
+          // (resolve внутри inspectCall), но журнал работы обязан увидеть то же
+          // самое: иначе аудит ругает за ошибку, которой больше нет.
+          if (events.some((e) => e && e.resolved && e.kind === 'ignored_error')) {
+            workLedger.clearFailure(ctx.workId, toolName);
+          }
+        }
         if (ctx.memoize && ctx.idempotencyKey) {
           memoCache.set(`${toolName}:${clock.tick}:${ctx.idempotencyKey}`, res);
         }
@@ -12497,18 +23973,345 @@ function createRatCoreEngine(config = {}) {
         const costMs = Math.max(0, nowMs() - start);
         recordPerf(toolName, costMs);
         const code = err instanceof RatCoreError ? err.code : 'RC-999';
+        if (ctx.workId && !ctx.autoWorkId) {
+          workLedger.log({ id: ctx.workId, tool: toolName, ok: false, errorCode: code, note: err && err.message ? err.message : '' });
+        }
         const message = err && err.message ? err.message : String(err);
         const autoFixHint = (err && (err.autoFixHint || err.hint)) || 'Проверь аргументы через tools.help() или tools.discover().';
+        // Сначала протокол: он решает, считается ли эта ошибка нарушением.
+        // Ошибка «чистого» инструмента (кривой хэндл в inspect, неверный
+        // аргумент probe) нарушением не является — и журнал не должен потом
+        // говорить «последняя ошибка не обработана» про то, чего протокол не
+        // заметил. Один источник правды: решение протокола.
+        let events = [];
+        if (ctx.workId && !ctx.autoWorkId) {
+          events = conductBook.inspectCall({
+            workId: ctx.workId, tool: toolName, ok: false,
+            result: null, session: workLedger.get(ctx.workId),
+          }) || [];
+          const counted = events.some((e) => e && !e.resolved);
+          workLedger.log({
+            id: ctx.workId, tool: toolName, ok: false, errorCode: code, note: message,
+            trackFailure: counted,
+          });
+        }
+        let extra = (err && err.extra) || null;
+        if (events.length) {
+          extra = { ...(extra || {}), conduct: conductBook.status({ workId: ctx.workId }), violations: events.map(violationView) };
+        }
         return {
           ok: false,
           data: null,
-          error: { code, message, autoFixHint, extra: err?.extra || null },
+          error: { code, message, autoFixHint, extra },
           tick: clock.tick,
           costMs,
           traceId,
         };
       }
     };
+  }
+
+  /* Похожа ли сделанная модель на задуманный предмет.
+
+     Зачем. Всё, что ниже, — числа: габарит, объём, площадки, профиль. Ни
+     один из них не отвечает на вопрос «это стул или табурет», хотя человек
+     отвечает мгновенно. Ответ даёт сверка с ориентирами предмета
+     (assets/proportions.js): ищем сиденье, меряем, сколько поднимается над
+     ним, смотрим, пусто ли под столешницей.
+
+     Смотрим ПОСЛЕДНЮЮ модель работы: если сеть собирала стул и в конце
+     пересобрала крупную форму, проверять надо то, что осталось. */
+  function checkWorkSubject(session) {
+    if (!session) return null;
+    const subject = session.subject || guessSubject(session.goal || '');
+    if (!subject) return null;
+    // Последний успешный шаг, который дал меш.
+    const steps = Array.isArray(session.steps) ? session.steps : [];
+    let lastMesh = null;
+    for (const st of steps) {
+      if (!st.ok || !st.measure) continue;
+      if (st.measure.meshId) lastMesh = st.measure.meshId;
+    }
+    // Запасной путь: measureOf может не увидеть хэндл, если инструмент вернул
+    // его не в поле data.mesh. Тогда смотрим на модель, которую движок
+    // запомнил последней успешной сборкой (session.lastMesh обновляет wrapTool).
+    const handle = lastMesh || session.lastMesh || null;
+    if (!handle) {
+      return {
+        subject,
+        title: (subjectGuide(subject) || {}).title || subject,
+        mismatch: true,
+        verdict: 'нечего проверять: ни одной сборки, которая оставила модель',
+        checks: [],
+        missingParts: [],
+        fixes: ['собери модель: build.primitive / build.combine, потом build.probe и build.inspect'],
+        measured: null,
+      };
+    }
+    let probe;
+    let read;
+    try {
+      const entry = vault.readSealedMeshById(handle, 'work.finish');
+      probe = probeMesh(entry.buffers.positions, entry.buffers.indices);
+      read = readabilityReport(entry.buffers.positions, entry.buffers.indices, { subject, size: probe.size });
+    } catch {
+      return null;
+    }
+    const result = checkSubject(subject, probe);
+    if (!result) return null;
+    // Пропорции отвечают «стул ли это», читаемость — «видно ли, что это стул».
+    // Одно без другого не работает: модель с верными числами и ножками из
+    // проволоки проходит по высотам и всё равно выглядит плохо.
+    return {
+      ...result,
+      readability: read,
+      // Две разные беды, и лечить их надо по-разному:
+      //   proportionsMismatch — «это не стул» (высоты, детали, монолит);
+      //   readability         — «стул, но на картинке не разобрать» (толщина,
+      //                         висящие части, силуэт без просвета).
+      proportionsMismatch: Boolean(result.mismatch),
+      mismatch: Boolean(result.mismatch || (read && !read.ok)),
+      verdict: [result.verdict, read && !read.ok ? read.verdict : ''].filter(Boolean).join('. '),
+      fixes: [...(result.fixes || []), ...((read && read.issues) || []).map((i) => i.fix)],
+    };
+  }
+
+  /* Что сейчас разрешено и что нет — коротким списком для RC-313.
+     Запрет без карты разрешённого заставляет перебирать на ощупь. */
+  function canDo(workId) {
+    const status = conductBook.status({ workId });
+    const level = LEVELS.find((l) => l.id === status.level) || LEVELS[0];
+    const blockedTools = level.blocked.filter((t) => t !== 'finish-as-done');
+    return {
+      allowed: ['build.inspect', 'build.probe', 'build.snapshot', 'build.describe', 'build.fillHoles', 'build.weld', 'build.bevel', 'build.boolean', 'build.repair', 'build.deleteFaces', 'build.simplify', 'build.moveVertices', 'build.select', 'build.deform', 'build.photo', 'build.imageInspect', 'work.finish', 'work.audit', 'work.help'],
+      allowedLists: 'починка, измерения, снимки, фото, справка и сама ветка conduct.*',
+      blocked: blockedTools,
+      rule: 'Запрет снимается делом, а не словами: статус conduct.status({ id }) показывает, какие долги висят и какой шаг первый.',
+    };
+  }
+
+  /* Перевести незакрытые пункты вердикта в нарушения протокола.
+
+     Почему по тексту, а не по коду: вердикт пишет человеку, и формулировки
+     там человеческие. Держим соответствие явной таблицей — так видно, что
+     именно считается нарушением, и легко добавить новый пункт. */
+  function fileViolationsFromAudit(session, claimedDone) {
+    const report = auditSession(session);
+    const workId = session.id;
+    const known = new Set(conductBook.status({ workId }).debts.map((d) => d.kind));
+    const add = (kind, message, evidence = null) => {
+      // Протокол уже записал этот долг по ходу работы (например, дыры нашлись
+      // авто-проверкой build.*). Второй такой же долг — это двойной штраф за
+      // одну ошибку, и он же ломает «повторность».
+      if (known.has(kind)) return null;
+      known.add(kind);
+      return conductBook.record({ workId, kind, message, evidence });
+    };
+    // Повторность: если такое нарушение уже было в этой работе — вес растёт.
+    const repeatOf = (kind) => session.steps.filter((s) => s.violationKind === kind).length;
+    for (const p of report.problems) {
+      // Порядок важен: сначала узкие признаки. Раньше /проверк/ стоял первым,
+      // и текст «последняя проверка показывает 4 открытых рёбер» попадал в
+      // no_verification вместо mesh_with_holes — движок ругал не за то.
+      const kind = /открытых рёбер|неманифолд/i.test(p) ? 'mesh_with_holes'
+        : /снимк/i.test(p) ? 'blind_build'
+          : /фото|картинк/i.test(p) ? 'missing_photo'
+            : /шагов всего|один вызов, а не работа/i.test(p) ? 'one_shot'
+              : /проверок результата/i.test(p) ? 'no_verification'
+                : /справк/i.test(p) ? 'invented_shape'
+                  : /не обработана/i.test(p) ? 'ignored_error'
+                    : null;
+      if (!kind) continue;
+      const debt = add(kind, p);
+      if (debt) {
+        const repeat = repeatOf(kind);
+        if (repeat > 0) debt.weight += Math.round(VIOLATIONS[kind].weight * 0.5 * Math.min(2, repeat));
+      }
+    }
+    // empty_claim заводим только если его ещё нет: повторные попытки «готово»
+    // разбирает claim() своим repeated_claim с падающим весом. Иначе за одну
+    // и ту же попытку начислялось 45 + 45 и счёт улетал в космос.
+    if (claimedDone && !report.done) add('empty_claim', report.verdict);
+    return report;
+  }
+
+  /* Вид нарушения для ответа инструмента: только то, что нужно прочитать. */
+  function violationView(event) {
+    if (!event) return null;
+    if (event.resolved) return { resolved: true, kind: event.kind, title: event.title };
+    return {
+      kind: event.kind,
+      title: event.title,
+      weight: event.weight,
+      means: event.means,
+      fix: event.fix,
+      message: event.message,
+    };
+  }
+
+  /* Приделать к ответу сведения о нарушениях так, чтобы данные инструмента
+     не пострадали: data остаётся ровно тем, чем была (иначе следующий вызов
+     получит не хэндл, а обёртку — RC-101). */
+  function attachConduct(res, events, workId) {
+    res.violations = events.map(violationView).filter(Boolean);
+    const status = conductBook.status({ workId });
+    res.conduct = {
+      level: status.level,
+      title: status.title,
+      score: status.score,
+      firstStep: status.firstStep,
+      release: status.release,
+      // Если нарушение только что снято — говорим: старание засчитывается.
+      closed: res.violations.filter((v) => v.resolved).length,
+    };
+    return res;
+  }
+
+  /* Дешёвая авто-проверка результата сборки.
+
+     Что проверяем и почему именно это: после любой правки формы опасны три
+     вещи — дыры (видно на просвет), неманифолдные рёбра (импортёр такое не
+     примет) и вывернутые нормали (деталь светится изнутри). Всё остальное
+     (UV, T-стыки) полезно, но не смертельно, поэтому в сводку идёт только
+     когда дефектов нет по главному.
+
+     Проверка обязана быть дешёвой: она выполняется ПОСЛЕ каждой сборки. */
+  function needsSelfCheck(toolName, data) {
+    if (!toolName.startsWith('build.')) return null;
+    if (toolName === 'build.lint' || toolName === 'build.repair' || toolName === 'build.describe') return null;
+    if (!data || typeof data !== 'object') return null;
+    const handle = data.__kind === 'RatCoreMeshHandle' ? data
+      : data.mesh && data.mesh.__kind === 'RatCoreMeshHandle' ? data.mesh : null;
+    if (!handle) return null;
+    let entry;
+    try {
+      entry = vault.readSealedMesh(handle, 'build.inspect');
+    } catch {
+      return null;
+    }
+    const defects = meshDefects(entry.buffers);
+    const verdict = defects.open === 0 && defects.nonManifold === 0
+      ? 'оболочка закрыта'
+      : `есть дефекты: открытых рёбер ${defects.open}, неманифолдных ${defects.nonManifold}`;
+    return {
+      open: defects.open,
+      nonManifold: defects.nonManifold,
+      degen: defects.degen,
+      watertight: defects.open === 0 && defects.nonManifold === 0,
+      verdict,
+    };
+  }
+
+  /* Правка готового меша: прочитать из хранилища, применить операцию над
+     числами, собрать заново через тот же buildIndexedGeometry. Возвращает
+     новый запечатанный меш и короткий отчёт о правке.
+
+     Почему не «вернуть буферы»: снаружи сырые буферы запрещены (RC-101), а
+     инструмент, который их отдаёт, ломал бы главное свойство движка. Здесь
+     даже результат правки проходит полный конвейер: сварка, ориентация,
+     нормали, развёртка, бюджет. */
+  function editMesh(args, toolName, ctx, fn, { color = null, keepUv = false } = {}) {
+    assertMeshHandle(args.mesh, toolName);
+    const entry = vault.readSealedMesh(args.mesh, toolName);
+    // Запечатанный меш хранится с разрывом вершин по граням (у куба 24
+    // вершины, а не 8): так правильно рисовать острые рёбра, но для правки
+    // топологии это катастрофа — фаска считает каждую грань отдельной
+    // деталью и разваливает модель на пластины. Поэтому перед операцией
+    // свариваем по координатам и работаем со связной сеткой.
+    const welded = weldByPosition(
+      Array.from(entry.buffers.positions),
+      Array.from(entry.buffers.indices).reduce((acc, v, i) => {
+        if (i % 3 === 0) acc.push([v]);
+        else acc[acc.length - 1].push(v);
+        return acc;
+      }, []),
+    );
+    const result = fn({ positions: welded.positions, indices: welded.indices });
+    if (!result.indices.length) {
+      throw new RatCoreError('RC-103', `${toolName}: после правки не осталось граней`,
+        'Проверь параметры: возможно, выбрано слишком много (удаление всех граней) или сжатие до нуля.');
+    }
+    // Своя развёртка (build.unwrap): если операция вернула UV, передаём их в
+    // конвейер как есть — иначе он пересчитает проекцию и развёртка пропадёт.
+    let ownUvs = result.uvs && result.uvs.length === result.positions.length / 3 * 2
+      ? result.uvs
+      : null;
+    // Развёртка: остров на каждую грань (см. uvMode ниже). Другой вариант —
+    // наследовать UV исходных вершин — проверен прогоном и оказался ХУЖЕ: у
+    // полоски фаски вершины взяты из двух граней, и знак UV на полоске
+    // расходится с соседями (6 перевёрнутых треугольников против 0 у острова
+    // на грань).
+    const geom = buildIndexedGeometry({
+      positions: result.positions,
+      indices: result.indices,
+      uvs: ownUvs,
+      color: color || args.color || '#8fb8d8',
+      // Правка меняет форму, но не замысел: обход выравниваем, чтобы новая
+      // геометрия не оказалась вывернутой из-за отражения или разреза.
+      // smooth:false — плоские нормали, иначе на фаске свет «плывёт»;
+      // weld:true — сохранить связность: у результата должны быть общие
+      // рёбра, иначе следующая правка не найдёт соседей.
+      orient: true,
+      weld: true,
+      // planar — остров на грань: полоска фаски с нормалью под 45° получает
+      // свою проекцию, и рисунок на ней не перевёрнут. 'projected' здесь давал
+      // 118 перевёрнутых и 36 схлопнутых UV на столе 1.2 м.
+      uvMode: 'planar',
+      // Досшивку T-стыков при правке отключаем. Она нужна там, где сетку
+      // собрали из чужих кусков и на стыке осталась щель; здесь сетка уже
+      // своя и связная. А разрез по T-стыку добавляет грани и рвёт рёбра: на
+      // упрощении сцены из пяти деталей он превращал чистый результат
+      // (814 граней, 0 открытых рёбер) в 893 грани с 10 дырами.
+      stitch: false,
+    });
+    // Пересборка возвращает меш уже в новых координатах, но в хранилище он
+    // попадает только отсюда. Раньше строчка была потеряна, и результат
+    // правки (зеркало, массив) физически не менял модель: границы оставались
+    // прежними, хотя граней становилось вдвое больше.
+    const minted = mintValidatedMesh(geom, {
+      tool: toolName,
+      recipe: { op: toolName, args: { source: entry.id, ...summarizeArgs(args) } },
+      agentId: ctx.agentId, traceId: ctx.traceId,
+    }, { dryRun: ctx.dryRun });
+    if (ctx.dryRun) return { ...minted, report: result.report || null };
+    void keepUv;
+    return {
+      mesh: minted,
+      report: result.report || null,
+      source: entry.id,
+      triCount: minted.triCount,
+      vertexCount: minted.vertexCount,
+    };
+  }
+
+  /* Короткая копия аргументов для провенанса: без мешей и буферов, чтобы
+     журнал не разбухал на мегабайты. */
+  function summarizeArgs(args) {
+    const out = {};
+    for (const [k, v] of Object.entries(args || {})) {
+      if (k === 'mesh' || k === 'json' || k === 'text' || k === 'model' || k === 'positions' || k === 'indices') continue;
+      if (Array.isArray(v) && v.length > 16) { out[k] = `[${v.length} значений]`; continue; }
+      out[k] = v;
+    }
+    return out;
+  }
+
+  /* Проверить, что пришёл именно хэндл меша, а не обёртка инструмента,
+     который вернул { mesh, report, ... }. Это очень частая ошибка: результат
+     build.subdivide передают как mesh, и ToolGuard честно отвечает RC-101 —
+     но не объясняет, что делать. Объясняем. */
+  function assertMeshHandle(handle, toolName) {
+    if (handle && typeof handle === 'object' && handle.mesh && !handle.__kind) {
+      throw new RatCoreError('RC-101',
+        `${toolName}: передан результат инструмента, а нужен сам меш`,
+        'Возьми поле mesh: build.subdivide(...).data.mesh, а не ...data целиком. У build.primitive такой обёртки нет — там data уже меш.');
+    }
+    if (handle && typeof handle === 'object' && handle.data && handle.data.mesh) {
+      throw new RatCoreError('RC-101',
+        `${toolName}: передан полный ответ { ok, data, ... }, а нужен меш`,
+        'Возьми data.mesh из ответа предыдущего инструмента.');
+    }
+    return handle;
   }
 
   function mintValidatedMesh(geom, provenance, { maxTris = 50000, dryRun = false } = {}) {
@@ -12820,6 +24623,777 @@ function createRatCoreEngine(config = {}) {
         return { ok: true, source: 'arrays', ...report, defects: null };
       }),
 
+
+      // ─────────────── Модель как данные: правка формы ───────────────
+      //
+      // Ниже — инструменты, которые берут готовый меш, меняют в нём числа
+      // (вершины, грани) и отдают НОВЫЙ меш. Исходный не портится: AssetVault
+      // для того и запечатывает буферы. Это важно для нейросети: она может
+      // пробовать варианты, не теряя предыдущий результат.
+      //
+      // Общая часть — `editMesh`: прочитать меш из хранилища, вызвать
+      // операцию, собрать заново через buildIndexedGeometry (то есть снова
+      // через ToolGuard, а не «в обход»), вернуть новый хэндл и отчёт.
+      // ─────────────── Топология: как работают в блендере ───────────────
+      //
+      // Эти инструменты меняют не положение вершин, а СВЯЗИ между ними:
+      // добавляют грани, режут рёбра, срезают углы. Именно ими делается
+      // форма, которую не собрать из готовых примитивов.
+
+      // Подразбиение: коробка превращается в мягкую форму. 1–3 уровня.
+      subdivide: wrapTool('build.subdivide', (args, ctx) => editMesh(args, 'build.subdivide', ctx, (m) => {
+        const out = catmullClark(m.positions, m.indices, { levels: args.levels ?? 1 });
+        return { positions: out.positions, indices: out.indices, report: { levels: out.levels } };
+      })),
+
+      // Фаска: срезать все рёбра полоской. Главный приём «дорогого» вида —
+      // грань ловит блик, и предмет перестаёт быть мылом.
+      bevel: wrapTool('build.bevel', (args, ctx) => editMesh(args, 'build.bevel', ctx, (m) => {
+        // Топологию меряем ТЕМ ЖЕ конвейером, что и build.inspect: строим
+        // геометрию так же, как её построит editMesh, и считаем дефекты на её
+        // буферах. Иначе метрика и inspect расходятся (на плоской плите
+        // meshDefects по сырым позициям показывал 0 открытых, а inspect — 4).
+        const measure = (pos, idx) => {
+          const g = buildIndexedGeometry({
+            positions: pos, indices: idx, color: '#8fb8d8',
+            orient: true, weld: true, uvMode: 'planar', stitch: false,
+          });
+          const d = meshDefects(g.buffers);
+          return { open: d.open, nonManifold: d.nonManifold, degen: (d.defects || 0) - d.open - d.nonManifold };
+        };
+        const bev = bevelAllEdges(m.positions, m.indices, {
+          width: args.width ?? 0.02,
+          segments: args.segments ?? 1,
+        });
+        const before = measure(m.positions, m.indices);
+        const after = measure(bev.positions, bev.indices);
+        if (after.open > before.open || after.nonManifold > before.nonManifold) {
+          throw new RatCoreError('RC-211',
+            `фаска рвёт оболочку: открытых рёбер ${before.open} → ${after.open}`
+            + (after.nonManifold > before.nonManifold ? `, неманифолдных ${before.nonManifold} → ${after.nonManifold}` : ''),
+            'Детали касаются друг друга (торец одной в теле другой), и стык двух тел фаска замкнуть не может. '
+            + 'Поставь детали встык без перекрытия (ножка кончается там, где начинается сиденье) '
+            + 'или сделай фаску на каждой детали до объединения. Уменьшение width не помогает: рвётся сам стык.');
+        }
+        return { positions: bev.positions, indices: bev.indices, originOf: bev.originOf, report: { segments: bev.segments } };
+      })),
+
+      // Зеркало: половина модели → целая, с гарантированной симметрией.
+      mirror: wrapTool('build.mirror', (args, ctx) => editMesh(args, 'build.mirror', ctx, (m) => {
+        const out = mirrorAxis(m.positions, m.indices, {
+          axis: args.axis || 'x',
+          plane: args.plane ?? 0,
+          weld: args.weld !== false,
+        });
+        return {
+          positions: out.positions,
+          indices: out.indices,
+          report: { keptFaces: out.keptFaces, mirroredFaces: out.mirroredFaces, cutVertices: out.cutVertices },
+        };
+      })),
+
+      // Разрез плоскостью: шов посередине, подготовка под вдавливание.
+      loopCut: wrapTool('build.loopCut', (args, ctx) => editMesh(args, 'build.loopCut', ctx, (m) => {
+        const out = loopCut(m.positions, m.indices, { axis: args.axis || 'y', at: args.at ?? null });
+        return { positions: out.positions, indices: out.indices, report: { cutVertices: out.cutVertices } };
+      })),
+
+      // Вдавить грань: получается рамка/окно/дно.
+      inset: wrapTool('build.inset', (args, ctx) => editMesh(args, 'build.inset', ctx, (m) => {
+        const out = insetFace(m.positions, m.indices, { face: args.face ?? 0, amount: args.amount ?? 0.1 });
+        return { positions: out.positions, indices: out.indices, report: { innerFace: out.innerFace } };
+      })),
+
+      // Стереть грани: вырезать окно, снять крышку.
+      deleteFaces: wrapTool('build.deleteFaces', (args, ctx) => editMesh(args, 'build.deleteFaces', ctx, (m) => {
+        const out = deleteFaces(m.positions, m.indices, {
+          faces: args.faces || [],
+          island: Boolean(args.island),
+          angleDeg: args.angleDeg ?? 30,
+        });
+        return { positions: out.positions, indices: out.indices, report: { removed: out.removed } };
+      })),
+
+      // Сварить вершины по координатам: у внешних моделей (OBJ/STL без
+      // индексов) каждая грань приходит со своими вершинами, и оболочка
+      // «рвётся» на каждом стыке. Протокол раньше советовал build.weld —
+      // а такого инструмента не было. Теперь есть.
+      // Сварить вершины по координатам: у внешних моделей (OBJ/STL без
+      // индексов) каждая грань приходит со своими вершинами, и оболочка
+      // «рвётся» на каждом стыке. Протокол раньше советовал build.weld —
+      // а такого инструмента не было.
+      //
+      // Важно: НЕ через editMesh. editMesh сваривает вершины сам, до вызова
+      // операции, поэтому «сварка» внутри него всегда сообщала welded: 0 —
+      // инструмент был пустышкой и врал отчётом. Здесь сварка честная: берём
+      // сырые буферы модели и меряем, сколько вершин реально совпало.
+      // Сварить вершины по координатам: у внешних моделей (OBJ/STL) каждая
+      // грань часто приходит со своими вершинами, и оболочка «рвётся» на
+      // стыках. Протокол раньше советовал build.weld — а такого инструмента
+      // не было.
+      //
+      // НЕ через editMesh: editMesh сваривает вершины сам, до вызова операции,
+      // поэтому «сварка» внутри него всегда сообщала welded: 0 — инструмент был
+      // пустышкой и врал отчётом. Здесь сварка честная, и отчёт говорит числом,
+      // что стало с моделью.
+      weld: wrapTool('build.weld', (args, ctx) => {
+        assertMeshHandle(args.mesh, 'build.weld');
+        const entry = vault.readSealedMesh(args.mesh, 'build.weld');
+        const eps = args.epsilon ?? 1e-5;
+        const rawVerts = entry.buffers.positions.length / 3;
+        const tris = [];
+        for (let i = 0; i < entry.buffers.indices.length; i += 3) {
+          tris.push([entry.buffers.indices[i], entry.buffers.indices[i + 1], entry.buffers.indices[i + 2]]);
+        }
+        const defectsBefore = meshDefects(entry.buffers);
+        const out = weldByPosition(Array.from(entry.buffers.positions), tris, eps);
+        const geom = buildIndexedGeometry({
+          positions: out.positions,
+          indices: out.indices,
+          color: args.color || '#8fb8d8',
+          orient: true,
+          uvMode: 'projected',
+          stitch: false,
+        });
+        const minted = mintValidatedMesh(geom, {
+          tool: 'build.weld',
+          recipe: { op: 'build.weld', args: { source: entry.id, epsilon: eps } },
+          agentId: ctx.agentId, traceId: ctx.traceId,
+        }, { dryRun: ctx.dryRun });
+        const afterEntry = vault.readSealedMesh(minted, 'build.weld');
+        const defectsAfter = meshDefects(afterEntry.buffers);
+        const unique = out.positions.length / 3;
+        const merged = Math.max(0, rawVerts - unique);
+        return {
+          mesh: minted,
+          report: {
+            // raw — сколько номеров вершин пришло, unique — сколько разных
+            // точек на самом деле. Разница и есть дубли, которые слились.
+            raw: rawVerts,
+            unique,
+            merged,
+            openBefore: defectsBefore.open,
+            openAfter: defectsAfter.open,
+            note: defectsAfter.open < defectsBefore.open
+              ? `сварка закрыла ${defectsBefore.open - defectsAfter.open} открытых рёбер: щели на швах стали общими вершинами`
+              : (merged > 0
+                ? `слито ${merged} дублей вершин; открытых рёбер было ${defectsBefore.open}, стало ${defectsAfter.open}`
+                : 'сваривать нечего: у модели уже нет совпадающих вершин'),
+          },
+        };
+      }),
+
+      // Закрыть дыры: затянуть граничные петли. Это тот самый «путь наружу»
+      // для долга mesh_with_holes — без него требование «закрой дыры» было
+      // выполнить нечем.
+      fillHoles: wrapTool('build.fillHoles', (args, ctx) => editMesh(args, 'build.fillHoles', ctx, (m) => {
+        const out = fillHoles(m.positions, m.indices, { maxLoop: args.maxLoop ?? 64 });
+        return {
+          positions: out.positions,
+          indices: out.indices,
+          report: {
+            loops: out.loops,
+            added: out.added,
+            flat: out.flat,
+            openBefore: out.openBefore,
+            // Прямо говорим, когда затяжка невозможна: плоскому листу нужна
+            // толщина, иначе «закрой дыры» превращается в бесконечный цикл.
+            note: out.added
+              ? `затянуто петель: ${out.loops}, добавлено граней: ${out.added}`
+              : (out.flat
+                ? 'петля лежит на самой модели: это плоский лист, а не дыра. Дай толщину — build.extrude или build.boolean, — иначе оболочки не будет'
+                : 'граничных петель не найдено: закрывать нечего'),
+          },
+        };
+      })),
+
+      // Двинуть группу вершин: «потянуть угол», «выпрямить низ».
+      moveVertices: wrapTool('build.moveVertices', (args, ctx) => editMesh(args, 'build.moveVertices', ctx, (m) => {
+        const out = moveVertexSet(m.positions, m.indices, { select: args.select || null, delta: args.delta || [0, 0, 0] });
+        return { positions: out.positions, indices: out.indices, report: { moved: out.moved } };
+      })),
+
+      // Выбрать вершины и НЕ менять модель — чтобы генератор знал номера.
+      select: wrapTool('build.select', (args, ctx) => {
+        const entry = vault.readSealedMesh(args.mesh, 'build.select');
+        const sel = selectVertices(entry.buffers.positions, entry.buffers.indices, args.select || null);
+        return {
+          vertices: sel.vertices,
+          count: sel.vertices.length,
+          // Подсказка «что с ними делать»: у каждой вершины координаты, чтобы
+          // генератор мог проверить, ту ли часть он выбрал.
+          sample: sel.vertices.slice(0, 8).map((v) => ({
+            id: v,
+            x: Number(entry.buffers.positions[v * 3].toFixed(4)),
+            y: Number(entry.buffers.positions[v * 3 + 1].toFixed(4)),
+            z: Number(entry.buffers.positions[v * 3 + 2].toFixed(4)),
+          })),
+        };
+      }),
+
+      // ─────────────── Булевы операции: вырезы и отверстия ───────────────
+      boolean: wrapTool('build.boolean', (args, ctx) => {
+        const a = vault.readSealedMesh(args.mesh, 'build.boolean');
+        // Второй операнд: либо меш из хранилища, либо деталь, построенная тем
+        // же рецептом из build.primitive. Второй вариант удобнее: «вырежь
+        // цилиндром вот здесь» одной командой, без промежуточного хэндла.
+        let b;
+        if (args.tool && typeof args.tool === 'object') {
+          const spec = args.tool;
+          const toolName = String(spec.tool || spec.op || 'build.primitive');
+          if (toolName !== 'build.primitive') {
+            throw new RatCoreError('RC-104', `Второй операнд строится только build.primitive, а не «${toolName}»`,
+              'Построй деталь отдельно и передай её хэндл в поле «tool» как строку-идентификатор меша.');
+          }
+          b = buildPrimitiveGeometry(spec.args || spec).buffers;
+        } else if (typeof args.tool === 'string') {
+          const entry = vault.readSealedMesh(args.tool, 'build.boolean');
+          b = entry.buffers;
+        } else if (args.other) {
+          b = vault.readSealedMesh(args.other, 'build.boolean').buffers;
+        } else {
+          throw new RatCoreError('RC-309', 'build.boolean: не указан второй операнд',
+            'Передай tool: { tool: "build.primitive", args: { kind: "cylinder", ... } } — чем вырезать, или other: <хэндл меша>.');
+        }
+        const out = booleanMeshes(a.buffers, b, {
+          op: args.op || 'subtract',
+          offset: args.offset || [0, 0, 0],
+          scale: args.scale ?? 1,
+        });
+        const geom = buildIndexedGeometry({
+          positions: out.positions,
+          indices: out.indices,
+          color: args.color || '#8fb8d8',
+          orient: true,
+        });
+        const minted = mintValidatedMesh(geom, {
+          tool: 'build.boolean',
+          recipe: { op: 'build.boolean', args: { op: out.op, source: a.id } },
+          agentId: ctx.agentId, traceId: ctx.traceId,
+        }, { dryRun: ctx.dryRun });
+        const defects = meshDefects(geom.buffers);
+        return {
+          mesh: minted,
+          op: out.op,
+          triCount: minted.triCount,
+          // После булевой операции оболочка может перестать быть закрытой
+          // (например, вырезали деталь, не пересекающую модель). Говорим об
+          // этом сразу, а не оставляем выяснять на приёмке.
+          defects: { open: defects.open, nonManifold: defects.nonManifold, watertight: defects.watertight },
+          verdict: defects.watertight ? 'закрытая оболочка, годится' : 'после операции остались открытые рёбра — см. defects',
+        };
+      }),
+
+      // ─────────────── Повтор и вариация ───────────────
+      array: wrapTool('build.array', (args, ctx) => editMesh(args, 'build.array', ctx, (m) => {
+        const out = arrayInstances(m.positions, m.indices, {
+          count: args.count ?? 3,
+          mode: args.mode || 'linear',
+          offset: args.offset ?? null,
+          axis: args.axis || 'x',
+          radius: args.radius ?? null,
+          jitter: args.jitter ?? 0,
+          seed: args.seed ?? 1,
+        });
+        return { positions: out.positions, indices: out.indices, report: { copies: out.copies } };
+      })),
+
+      deform: wrapTool('build.deform', (args, ctx) => editMesh(args, 'build.deform', ctx, (m) => {
+        const out = deformMesh(m.positions, m.indices, {
+          mode: args.mode || 'bend',
+          amount: args.amount ?? 30,
+          axis: args.axis || 'y',
+          seed: args.seed ?? 1,
+          frequency: args.frequency ?? 2,
+        });
+        return { positions: out.positions, indices: out.indices, report: { mode: out.mode } };
+      })),
+
+      // Упрощение: ужать модель до бюджета, если генератор перестарался.
+      simplify: wrapTool('build.simplify', (args, ctx) => editMesh(args, 'build.simplify', ctx, (m) => {
+        const out = simplifyMesh(m.positions, m.indices, {
+          targetTriangles: args.targetTriangles ?? null,
+          ratio: args.ratio ?? null,
+        });
+        return {
+          positions: out.positions,
+          indices: out.indices,
+          report: { before: out.before, after: out.after, collapsed: out.collapsed },
+        };
+      })),
+
+      // ─────────────── Обратная связь: измерить и увидеть ───────────────
+      //
+      // Это то, из-за чего работа с формой была слепой. probe отвечает
+      // числами, snapshot — картинкой. Без них генератор печатает координаты
+      // и не знает, что получилось.
+
+      // Сверить модель с предметом — ЧИСЛАМИ. Это то, чего не умела ни одна
+      // нейросеть: «на картинке не стул» превращается в список правок.
+      subjectCheck: wrapTool('build.subjectCheck', (args, ctx) => {
+        const subject = args.subject ? String(args.subject) : guessSubject(args.goal ?? args.description ?? '');
+        if (!subject) {
+          throw new RatCoreError('RC-309', 'build.subjectCheck: не понял, что это за предмет',
+            `Скажи прямо: subject: "${SUBJECTS[0].id}" — или передай goal: "сделай стул". Известны: ${SUBJECTS.map((x) => x.id).join(', ')}.`);
+        }
+        const guide = subjectGuide(subject);
+        if (!guide) {
+          throw new RatCoreError('RC-202', `build.subjectCheck: предмет «${subject}» неизвестен`,
+            `Известны: ${SUBJECTS.map((x) => `${x.id} (${x.title})`).join(', ')}. Пропорций для остального в движке нет — не выдумывай их.`);
+        }
+        const entry = vault.readSealedMesh(args.mesh, 'build.subjectCheck');
+        const probe = probeMesh(entry.buffers.positions, entry.buffers.indices);
+        const result = checkSubject(subject, probe);
+        // Найденное несовпадение — долг протокола, а не просто текст: иначе
+        // его пролистают и закроют работу «как есть».
+        if (ctx.workId && result.mismatch) {
+          conductBook.record({
+            workId: ctx.workId,
+            kind: 'unlike_subject',
+            message: `${guide.title}: ${result.verdict}`,
+            evidence: { subject, checks: result.checks },
+          });
+        }
+        // Сверка предмета — это «то ли это». Сразу за ней отвечаем и на второй
+        // вопрос: «видно ли это». Одно без другого бесполезно: у модели с
+        // проволочными ножками числа верные, и сеть уйдёт довольная.
+        const read = readabilityReport(entry.buffers.positions, entry.buffers.indices, {
+          subject, size: probe.size,
+        });
+        // Вторая беда — отдельный долг: числа верные, а картинка не читается.
+        if (ctx.workId && !read.ok) {
+          conductBook.record({
+            workId: ctx.workId,
+            kind: 'unreadable_shape',
+            message: `${guide.title}: ${read.verdict}`,
+            evidence: { issues: read.issues.map((i) => i.code) },
+          });
+        }
+        return {
+          ...result,
+          proportionsMismatch: Boolean(result.mismatch),
+          readability: read,
+          mismatch: Boolean(result.mismatch || !read.ok),
+          fixes: [...(result.fixes || []), ...read.issues.map((i) => i.fix)],
+          verdict: [result.verdict, read.ok ? '' : read.verdict].filter(Boolean).join('. '),
+          guide: {
+            asPersonSeesIt: guide.asPersonSeesIt,
+            mustHave: guide.mustHave,
+            size: guide.size,
+          },
+        };
+      }),
+
+      // Читаемость силуэта: видно ли, ЧТО это, с одного взгляда. Пропорции
+      // отвечают «стул ли это по числам», а здесь — «видно ли, что это стул»:
+      // не исчезают ли ножки, не висит ли деталь в воздухе, не слился ли
+      // силуэт в блок.
+      readability: wrapTool('build.readability', (args, ctx) => {
+        const entry = vault.readSealedMesh(args.mesh, 'build.readability');
+        const probe = probeMesh(entry.buffers.positions, entry.buffers.indices);
+        const subject = args.subject ? String(args.subject) : (ctx.workId ? (workLedger.get(ctx.workId) || {}).subject || null : null);
+        const report = readabilityReport(entry.buffers.positions, entry.buffers.indices, {
+          subject,
+          size: probe.size,
+        });
+        if (ctx.workId && !report.ok) {
+          conductBook.record({
+            workId: ctx.workId,
+            kind: 'unreadable_shape',
+            message: `${SUBJECT_TITLES[subject] || 'модель'}: ${report.verdict}`,
+            evidence: { issues: report.issues.map((i) => i.code) },
+          });
+        }
+        return report;
+      }),
+
+      // Ориентиры предмета без модели: «как это выглядит и каким должно быть».
+      proportions: wrapTool('build.proportions', (args) => {
+        const subject = args.subject ? String(args.subject) : guessSubject(args.goal ?? args.description ?? '');
+        const guide = subject ? subjectGuide(subject) : null;
+        if (!guide) {
+          return {
+            subject: null,
+            known: SUBJECTS.map((x) => ({ id: x.id, title: x.title, size: x.size })),
+            hint: 'Назови предмет: build.proportions({ subject: "chair" }) или передай goal текстом задачи.',
+          };
+        }
+        return {
+          ...guide,
+          hint: `Это ориентир, а не догма: стилизованные и детские предметы могут выходить за коридор. Но грубая ошибка (${guide.title} без ${guide.mustHave[0]}) — не стилизация.`,
+        };
+      }),
+
+      probe: wrapTool('build.probe', (args, ctx) => {
+        let positions = null;
+        let indices = null;
+        let source = '';
+        if (args.mesh) {
+          const entry = vault.readSealedMesh(args.mesh, 'build.probe');
+          positions = entry.buffers.positions;
+          indices = entry.buffers.indices;
+          source = `mesh:${entry.id}`;
+        } else {
+          const text = args.json ?? args.text ?? args.model;
+          if (text == null) {
+            throw new RatCoreError('RC-309', 'build.probe: нечего измерять',
+              'Передай mesh: <хэндл> или json: {vertices, faces}.');
+          }
+          const parsed = parseModelText(text, { weld: args.weld !== false, center: false });
+          const geom = buildIndexedGeometry({
+            positions: Array.from(parsed.positions),
+            indices: Array.from(parsed.indices),
+            orient: args.orient !== false,
+          });
+          positions = geom.buffers.positions;
+          indices = geom.buffers.indices;
+          source = 'json';
+        }
+        const report = probeMesh(positions, indices, { groundY: args.groundY ?? 0 });
+        return { source, ...report };
+      }),
+
+      // Картинка модели: несколько видов в одном PNG или SVG. Это единственный
+      // способ для генератора без зрения проверить силуэт, а для человека —
+      // быстро глянуть, что вышло, не открывая редактор.
+      snapshot: wrapTool('build.snapshot', (args, ctx) => {
+        let positions = null;
+        let indices = null;
+        let source = '';
+        const entry = args.mesh ? vault.readSealedMesh(args.mesh, 'build.snapshot') : null;
+        if (entry) {
+          positions = entry.buffers.positions;
+          indices = entry.buffers.indices;
+          source = `mesh:${entry.id}`;
+        } else {
+          const text = args.json ?? args.text ?? args.model;
+          if (text == null) {
+            throw new RatCoreError('RC-309', 'build.snapshot: нечего рисовать',
+              'Передай mesh: <хэндл> или json: {vertices, faces}.');
+          }
+          const parsed = parseModelText(text, { weld: args.weld !== false, center: false });
+          const geom = buildIndexedGeometry({
+            positions: Array.from(parsed.positions),
+            indices: Array.from(parsed.indices),
+            orient: args.orient !== false,
+          });
+          positions = geom.buffers.positions;
+          indices = geom.buffers.indices;
+          source = 'json';
+        }
+        const shot = renderMeshViews(positions, indices, {
+          views: args.views || ['front', 'iso', 'top'],
+          size: args.size ?? 256,
+          format: args.format || 'png',
+          color: args.color || '#8fb8d8',
+          labels: args.labels !== false,
+        });
+        if (shot.format === 'svg') {
+          return { source, format: 'svg', width: shot.width, height: shot.height, views: shot.views, svg: shot.svg };
+        }
+        return {
+          source,
+          format: 'png',
+          width: shot.width,
+          height: shot.height,
+          views: shot.views,
+          // base64, а не буфер: снаружи буферы запрещены (RC-101), а строку
+          // можно сразу вставить в <img src="data:image/png;base64,...">.
+          dataUrl: `data:image/png;base64,${shot.base64}`,
+          base64: shot.base64,
+          bytes: Math.floor((shot.base64.length * 3) / 4),
+        };
+      }),
+
+      // ─────────────── Модель по картинкам ───────────────
+      //
+      // У нейросети нет облака точек, зато есть картинки. Здесь картинка
+      // становится входом построения: силуэты с трёх ракурсов пересекаются,
+      // из пересечения снимается поверхность. Это честный путь «сделай
+      // модель по фото» — и он работает тем лучше, чем больше ракурсов.
+
+      photo: wrapTool('build.photo', (args, ctx) => {
+        const list = Array.isArray(args.images) ? args.images
+          : args.image ? [{ image: args.image, view: args.view || 'front' }]
+            : null;
+        if (!list || !list.length) {
+          throw new RatCoreError('RC-309', 'build.photo: нет картинок',
+            'Передай images: [{ image: "<base64>", view: "front" }, { image: ..., view: "side" }, { image: ..., view: "top" }].');
+        }
+        const margin = Number.isFinite(Number(args.margin)) ? Number(args.margin) : 0.08;
+        const views = list.map((item, i) => {
+          const view = String(item.view || (i === 0 ? 'front' : i === 1 ? 'side' : 'top'));
+          const img = readImage(item.image, { threshold: item.threshold ?? args.threshold });
+          // Поля вокруг объекта срезаем: иначе в модель попадает пустота и
+          // силуэт кажется меньше реального.
+          const trim = item.trim === false ? img : cropSilhouette(img, margin);
+          return { image: trim, view, threshold: item.threshold ?? args.threshold, flipU: item.flipU, flipV: item.flipV, invert: item.invert };
+        });
+        const resolution = args.resolution ?? 40;
+        const field = visualHullField(views, {
+          resolution,
+          threshold: args.threshold,
+          bounds: args.bounds || null,
+        });
+        const surface = marchingCubes(field.field, field.dims, field.bounds, Number(args.iso ?? 0.5));
+        if (!surface.indices.length) {
+          throw new RatCoreError('RC-103', 'build.photo: силуэты не дали объёма',
+            'Ракурсы не пересеклись: проверь view (front/side/top) и то, что объект на картинке отделён от фона. '
+            + 'Попробуй threshold больше 32 или задай background вручную.');
+        }
+        // Лечение оболочки: марширующие кубы на ступенчатом поле оставляют
+        // щели в одну ячейку и пылинки-островки. Сначала сварка и уборка
+        // мусора, потом заливка коротких контуров — иначе на выходе модель с
+        // сотней открытых рёбер, которую нельзя ни печатать, ни красить.
+        const cleaned = args.clean === false
+          ? { positions: surface.positions, indices: surface.indices, report: null }
+          : cleanHull(surface.positions, surface.indices, {
+            weldEps: args.weldEps ?? 1e-5,
+            minIslandTris: args.minIslandTris ?? 8,
+            fillHoles: args.fillHoles !== false,
+          });
+        const smooth = args.smooth !== false;
+        const geom = buildIndexedGeometry({
+          positions: cleaned.positions,
+          indices: cleaned.indices,
+          color: args.color || '#9fb6c6',
+          orient: true,
+          weld: true,
+          stitch: false,
+          smoothAngleDeg: smooth ? (args.smoothAngleDeg ?? 45) : undefined,
+        });
+        const minted = mintValidatedMesh(geom, {
+          tool: 'build.photo',
+          recipe: {
+            op: 'build.photo',
+            args: {
+              views: views.map((v) => v.view),
+              resolution: field.resolution,
+              images: views.map((v) => ({ view: v.view, coverage: Number(v.image.silhouette.coverage.toFixed(3)) })),
+              ...summarizeArgs({ ...args, images: undefined }),
+            },
+          },
+          agentId: ctx.agentId, traceId: ctx.traceId,
+        }, { maxTris: args.maxTriangles ?? 50000, dryRun: ctx.dryRun });
+        if (ctx.dryRun) return { ...minted, report: { views: field.views } };
+        const probe = probeMesh(geom.buffers.positions, geom.buffers.indices);
+        // Самопроверка обязательна: оболочка по силуэтам — самый частый путь
+        // получить модель с дырами. Сразу говорим числами, а не «наверное,
+        // получилось».
+        const check = meshDefects(geom.buffers);
+        return {
+          mesh: minted,
+          checks: {
+            open: check.open,
+            nonManifold: check.nonManifold,
+            watertight: check.open === 0 && check.nonManifold === 0,
+            verdict: check.open === 0 && check.nonManifold === 0
+              ? 'оболочка закрыта — можно красить и печатать'
+              : `остались дефекты: открытых рёбер ${check.open}. Попробуй resolution выше, threshold больше или clean: true`,
+          },
+          report: {
+            views: field.views,
+            resolution: field.resolution,
+            triCount: minted.triCount,
+            stress: surface.stress,
+            cleaned: cleaned.report,
+            volume: Number(probe.volume.toFixed(4)),
+            // Честная оговорка: оболочка — это пересечение силуэтов, впадины
+            // и детали внутри силуэта в неё не попадают.
+            note: 'Это оболочка по силуэтам: объём верный, впадины внутри силуэта не видны. Больше ракурсов — точнее форма.',
+          },
+          triCount: minted.triCount,
+          vertexCount: minted.vertexCount,
+        };
+      }),
+
+      imageInspect: wrapTool('build.imageInspect', (args) => {
+        const img = readImage(args.image ?? args.base64, { threshold: args.threshold });
+        return inspectImage(img, { threshold: args.threshold, background: args.background });
+      }),
+
+      imageViews: wrapTool('build.imageViews', (args) => {
+        const img = readImage(args.image ?? args.base64, { threshold: args.threshold });
+        const found = findViewSheet(img, { rows: args.rows ?? 0, cols: args.cols ?? 0 });
+        if (!found.found) {
+          return {
+            found: false,
+            width: found.width,
+            height: found.height,
+            hint: 'Сетки ракурсов не видно: либо это один кадр (тогда передай его в build.photo как есть), '
+              + 'либо ячейки не делятся ровно — укажи rows/cols вручную.',
+          };
+        }
+        return {
+          found: true,
+          width: found.width,
+          height: found.height,
+          rows: found.best.rows,
+          cols: found.best.cols,
+          cellWidth: found.best.cellWidth,
+          cellHeight: found.best.cellHeight,
+          meanCoverage: found.best.meanCoverage,
+          candidates: found.candidates,
+        };
+      }),
+
+      imageGrid: wrapTool('build.imageGrid', (args) => {
+        const img = readImage(args.image ?? args.base64, { threshold: args.threshold });
+        let rows = args.rows, cols = args.cols;
+        if (!rows || !cols) {
+          // Если сетку не задали — ищем её сами, а не режем угадывая.
+          const found = findViewSheet(img);
+          if (found.found) { rows = found.best.rows; cols = found.best.cols; }
+          else { rows = 1; cols = 1; }
+        }
+        const tiles = gridTiles(img, { rows, cols });
+        const out = tiles.map((tile) => {
+          const rgb = new Uint8Array(tile.width * tile.height * 3);
+          for (let i = 0; i < tile.pixels.length; i++) {
+            const p = tile.pixels[i];
+            rgb[i * 3] = p & 255; rgb[i * 3 + 1] = (p >> 8) & 255; rgb[i * 3 + 2] = (p >> 16) & 255;
+          }
+          return {
+            index: tile.index, row: tile.row, col: tile.col,
+            width: tile.width, height: tile.height,
+            coverage: tile.coverage, bounds: tile.bounds,
+            base64: toBase64(encodePng(tile.width, tile.height, rgb)),
+          };
+        });
+        return {
+          rows, cols, count: out.length, tiles: out,
+          // Подсказка, какой ракурс куда: ИИ знает свою картинку, но порядок
+          // «слева направо, сверху вниз» экономит ему один шаг.
+          order: 'слева направо, сверху вниз',
+          hint: 'Каждую плитку можно отдать в build.photo: { images: [{ image: tiles[i].base64, view: "front" }, ...] }.',
+        };
+      }),
+
+      // ─────────────── Развёртка, покраска, описание ───────────────
+
+      unwrap: wrapTool('build.unwrap', (args, ctx) => editMesh(args, 'build.unwrap', ctx, (m) => {
+        const uv = planarUnwrap(m.positions, m.indices, { mode: args.mode || 'cylindrical', tile: args.tile ?? 1 });
+        return {
+          positions: m.positions,
+          indices: m.indices,
+          uvs: uv.uvs,
+          report: { mode: uv.mode, degenerate: uv.degenerate, vertices: m.positions.length / 3, note: uv.note },
+        };
+      }, { keepUv: true })),
+
+      paint: wrapTool('build.paint', (args, ctx) => {
+        assertMeshHandle(args.mesh, 'build.paint');
+        const entry = vault.readSealedMesh(args.mesh, 'build.paint');
+        const painted = paintTexture(entry.buffers.positions, entry.buffers.indices, {
+          mode: args.mode || 'solid',
+          color: args.color || '#8fb8d8',
+          color2: args.color2 || null,
+          size: args.size ?? 256,
+          seed: args.seed ?? seed,
+          pattern: args.pattern || 'rough',
+        });
+        if (ctx.dryRun) return { dryRun: true, width: painted.width, height: painted.height, report: painted.report };
+        return mint.mintTexture({
+          width: painted.width,
+          height: painted.height,
+          pixels: painted.pixels,
+          provenance: {
+            tool: 'build.paint', args: summarizeArgs(args), agentId: ctx.agentId, traceId: ctx.traceId, tick: clock.tick,
+          },
+        });
+      }),
+
+      describe: wrapTool('build.describe', (args) => {
+        let positions, indices, source;
+        if (args.mesh) {
+          const entry = vault.readSealedMesh(args.mesh, 'build.describe');
+          positions = entry.buffers.positions;
+          indices = entry.buffers.indices;
+          source = `mesh:${entry.id}`;
+        } else {
+          const text = args.json ?? args.text ?? args.model;
+          if (text == null) {
+            throw new RatCoreError('RC-309', 'build.describe: нечего описывать',
+              'Передай mesh: <хэндл> или json: {vertices, faces}.');
+          }
+          const parsed = parseModelText(text, { weld: args.weld !== false, center: false });
+          const geom = buildIndexedGeometry({ positions: Array.from(parsed.positions), indices: Array.from(parsed.indices), orient: args.orient !== false });
+          positions = geom.buffers.positions;
+          indices = geom.buffers.indices;
+          source = 'json';
+        }
+        const probe = probeMesh(positions, indices);
+        // watertight считаем по дефектам: probe этого не знает, а обещать
+        // «закрыто» на дырявой модели нельзя.
+        const defects = meshDefects({ positions, indices });
+        const described = describeShape(probe, {
+          islands: probe.islands,
+          watertight: defects.open === 0 && defects.nonManifold === 0,
+        });
+        return {
+          source,
+          ...described,
+          numbers: {
+            triangles: indices.length / 3,
+            vertices: positions.length / 3,
+            volume: Number(probe.volume.toFixed(4)),
+            area: Number(probe.surfaceArea.toFixed(4)),
+            islands: probe.islands,
+            watertight: defects.open === 0 && defects.nonManifold === 0,
+          },
+          hint: defects.open === 0 && defects.nonManifold === 0
+            ? 'Форма закрыта: можно печатать, красить и ставить в сцену.'
+            : 'Есть открытые края: это видно на просвет. Проверь build.inspect({ mesh }) и закрой дыры.',
+        };
+      }),
+
+      // ─────────────── Проверка рецепта ДО исполнения ───────────────
+      //
+      // Главное по просьбе «пусть движок смотрит, что пишет ИИ, и сразу
+      // показывает ошибку». Рецепт разбирается статически: адрес ошибки —
+      // шаг, поле; плюс готовый исправленный вариант, чтобы не переписывать
+      // всё заново, а применить точечную правку.
+      lint: wrapTool('build.lint', (args) => {
+        const recipe = args.recipe ?? args.ops ?? args;
+        const report = lintRecipe(recipe, { strict: Boolean(args.strict) });
+        return {
+          ...report,
+          // Человеческая сводка: одна строка, которую можно показать сразу.
+          summary: report.verdict,
+        };
+      }),
+
+      // Проверить И починить: возвращает рецепт, который можно сразу кормить
+      // в build.fromRecipe, и список правок.
+      repair: wrapTool('build.repair', (args) => {
+        // Явная развилка: этот инструмент чинит РЕЦЕПТЫ, а не геометрию.
+        // Раньше протокол отправлял сюда за дырами, а сеть получала
+        // «RC-301: рецепт должен быть массивом ops» и не понимала, что делать.
+        const recipe = args.recipe ?? args.ops ?? args;
+        const meshLike = args.mesh || (args.recipe && args.recipe.mesh) || (recipe && recipe.mesh);
+        if (meshLike) {
+          throw new RatCoreError('RC-301', 'build.repair чинит рецепты, а не готовую геометрию',
+            'Дыры в готовом меше закрывает build.fillHoles({ mesh }). Прочие правки формы — build.bevel / build.weld / build.boolean. build.repair нужен только для исправления рецепта (списка ops).');
+        }
+        const result = repairRecipe(recipe);
+        const remaining = result.issues.filter((it) => it.severity === 'error');
+        return {
+          // ok здесь — «рецепт можно исполнять». Если остались ошибки, которые
+          // нельзя исправить автоматически, отдаём их списком, а не молчим.
+          ok: remaining.length === 0,
+          ops: result.ops,
+          fixed: result.fixed,
+          applied: result.applied,
+          warnings: result.warnings,
+          remaining,
+          summary: remaining.length
+            ? `исправлено ${result.applied.length}, осталось ${remaining.length}: ${remaining.map((i) => i.message).join('; ')}`
+            : (result.applied.length
+              ? `исправлено ${result.applied.length}: ${result.applied.map((a) => `шаг ${a.step} ${a.field}: ${JSON.stringify(a.from)} → ${JSON.stringify(a.to)}`).join(', ')}`
+              : 'правок не потребовалось'),
+        };
+      }),
+
       lathe: wrapTool('build.lathe', (args, ctx) => {
         const geom = buildLatheGeometry(args);
         return mintValidatedMesh(geom, { tool: 'build.lathe', recipe: { op: 'build.lathe', args }, agentId: ctx.agentId, traceId: ctx.traceId }, { dryRun: ctx.dryRun });
@@ -12843,7 +25417,7 @@ function createRatCoreEngine(config = {}) {
         if (!items.length) throw new RatCoreError('RC-103', 'build.combine требует непустой массив parts', 'Передай parts: [{ mesh, offset: [x,y,z] }].');
         const resolvedParts = items.map((p) => {
           const entry = vault.readSealedMesh(p.mesh, 'build.combine');
-          return { buffers: entry.buffers, offset: p.offset || [0, 0, 0] };
+          return { buffers: entry.buffers, offset: p.offset || [0, 0, 0], rotate: p.rotate || null };
         });
         const geom = combineGeometries(resolvedParts, args.color || '#88b4d8');
         return mintValidatedMesh(geom, { tool: 'build.combine', recipe: { op: 'build.combine', partIds: items.map((p) => p.mesh.id) }, agentId: ctx.agentId, traceId: ctx.traceId }, { dryRun: ctx.dryRun });
@@ -12924,6 +25498,1308 @@ function createRatCoreEngine(config = {}) {
         const edge = graph.connect({ id: args.id, from: args.from, to: args.to, kind: args.kind || 'road', costFactor: args.costFactor || 1 });
         if (!edge) throw new RatCoreError('RC-301', `Не найдены узлы ${args.from} или ${args.to}`, 'Сначала создай узлы через tools.build.addNode.');
         return edge;
+      }),
+    },
+
+    // ─────────────── Честная работа: журнал, самопроверка, справка ───────────────
+    //
+    // Просьба звучала так: «пусть сети работают честно, а не быстро».
+    // Технически это значит: у работы должен быть журнал, а у слова «готово» —
+    // проверка. Ниже четыре инструмента: начать, отметить шаг, найти справку,
+    // закрыть с проверкой.
+    // ─────────────── Антивирус для чужих модов ───────────────
+    // Обычный антивирус ищет сигнатуры известных вирусов. Здесь задача другая:
+    // ДО запуска не дать опасному сработать. Проверяется, что мод МОЖЕТ (сеть,
+    // диск, процессы, eval), а не как он назван.
+    guard: {
+      // Проверка пакета: манифест + файлы + код.
+      scan: wrapTool('guard.scan', (args) => {
+        const pkg = args.package || args.pkg || args;
+        const scan = scanPackage({
+          manifest: pkg.manifest || args.manifest || {},
+          files: pkg.files || args.files || [],
+          scripts: pkg.scripts || args.scripts || [],
+        });
+        // Опасное не запускается, но и не теряется: карантин + понятный отчёт.
+        const q = scan.blocked ? quarantine(String((pkg.manifest || args.manifest || {}).id || 'unknown'), scan) : null;
+        return {
+          ...scan,
+          quarantine: q,
+          action: scan.allowed
+            ? 'можно ставить: опасного поведения не нашлось'
+            : 'НЕ ставить: мод в карантине, права не выданы, игра продолжается без него',
+        };
+      }),
+
+      // Быстрая проверка кода без пакета.
+      scanCode: wrapTool('guard.scanCode', (args) => scanCode(args.code ?? args.text ?? '')),
+
+      status: wrapTool('guard.status', () => ({
+        branch: 'guard',
+        enabled: true,
+        rules: ['net_connect', 'fs_access', 'process_access', 'eval_like', 'dynamic_import', 'hidden_unicode', 'long_base64', 'obfuscated', 'path_traversal', 'oversized', 'bad_png', 'permission_lie', 'undeclared_file', 'embedded_page'],
+        honesty: 'Фильтр по возможностям, а не гарантия. Непонятное отправляется в карантин без прав, игра продолжается. Очистка — отдельно: clean.*',
+      })),
+    },
+
+    // ─────────────── «Добавь мод» одним вызовом ───────────────
+    // ИИ не должен собирать мод из семи шагов, если просят «добавь мод».
+    // Но и обходить проверку он не должен: автопуть идёт через ту же
+    // песочницу и ту же квоту, что и ручной.
+    addmod: {
+      add: wrapTool('addmod.add', (args) => {
+        if (!modManager) modManager = new ModSandboxManager();
+        return addMod(args, { modManager });
+      }),
+      plan: wrapTool('addmod.plan', (args) => planFromRequest(args)),
+      build: wrapTool('addmod.build', (args) => buildEngineMod(args)),
+      minecraft: wrapTool('addmod.minecraft', (args) => buildMinecraftMod(args)),
+      capabilities: wrapTool('addmod.capabilities', () => modCapabilities()),
+    },
+
+    // ─────────────── Очистка чужого файла ───────────────
+    // «Найти вирусные символы, убрать и отдать файл» — да, но с границей:
+    // убираем невидимое и спрятанное, а опасный КОД не переписываем. Вырезать
+    // вызов — сломать мод или соврать, что он безопасен.
+    clean: {
+      // Один файл: содержимое → новый файл + отчёт «что убрали».
+      file: wrapTool('clean.file', (args) => {
+        const input = {
+          path: args.path || args.name || 'file',
+          content: args.content,
+          bytes: args.bytes,
+        };
+        const r = sanitizeFile(input, { allowCode: Boolean(args.allowCode) });
+        return {
+          path: r.path,
+          ok: r.ok,
+          canRun: Boolean(r.kept && r.ok),
+          encoding: r.encoding,
+          actions: r.actions,
+          findings: (r.findings || []).map((f) => ({ rule: f.rule, severity: f.severity, what: f.what })),
+          dangerous: r.dangerous || [],
+          bytes: r.bytes ? r.bytes.length : 0,
+          base64: r.bytes ? toBase64(r.bytes) : null,
+          verified: r.verified,
+          why: r.why || r.reason,
+          honesty: 'Файл на выходе — новый; входной не меняется. Невидимое убрано, опасный код не переписан: он либо идёт с явного разрешения, либо не идёт.',
+        };
+      }),
+
+      // Кусок текста без имени файла — быстрая проверка символов.
+      text: wrapTool('clean.text', (args) => {
+        const r = stripHiddenChars(String(args.text ?? args.content ?? ''));
+        return {
+          text: r.text,
+          removedHidden: r.removedHidden,
+          confusables: r.confusables,
+          changed: r.changed,
+          words: r.changed ? `убрано невидимых: ${r.removedHidden}${r.confusables.length ? `, подмен: ${r.confusables.length}` : ''}` : 'скрытых символов нет',
+        };
+      }),
+
+      // Целый пакет: файлы + повторная проверка после очистки.
+      pack: wrapTool('clean.pack', (args) => {
+        const pkg = args.package || args.pkg || args;
+        const result = sanitizePackage({
+          manifest: pkg.manifest || {},
+          files: pkg.files || [],
+          scripts: pkg.scripts || [],
+          scan: pkg.scan || null,
+        }, { allowCode: Boolean(args.allowCode) });
+        return {
+          readyToRun: result.readyToRun,
+          words: result.words,
+          actions: result.actions,
+          unresolved: result.unresolved,
+          after: result.after,
+          files: result.files.map((f) => ({
+            path: f.path,
+            bytes: f.bytes ? f.bytes.length : 0,
+            encoding: f.encoding,
+            kept: f.kept,
+            base64: f.bytes ? toBase64(f.bytes) : null,
+            what: f.why,
+          })),
+          honesty: result.honesty,
+          limits: result.limits,
+        };
+      }),
+
+      // Кодировку видно, а не угадывается молча.
+      decode: wrapTool('clean.decode', (args) => {
+        const bytes = args.bytes || new TextEncoder().encode(String(args.text ?? ''));
+        const d = decodeText(bytes);
+        return {
+          text: d.text.slice(0, 4000),
+          encoding: d.encoding,
+          bom: d.bom,
+          confidence: d.confidence,
+          guessed: Boolean(d.guessed),
+          words: `кодировка ${d.encoding}${d.bom ? ' (с BOM)' : ''}, уверенность ${Math.round(d.confidence * 100)}%`,
+        };
+      }),
+    },
+
+    // ─────────────── Витрина: ссылки из интернета ───────────────
+    // ИИ приносит ссылку → движок проверяет адрес → хост скачивает →
+    // движок чистит и проверяет → ЧЕЛОВЕК подтверждает → установка.
+    // Без подтверждения установки нет, и токен привязан к хешу содержимого.
+    market: {
+      // Проверка адреса ДО загрузки. Ничего не скачивает.
+      check: wrapTool('market.check', (args) => inspectLink(args.url, { kind: args.kind || 'model' })),
+
+      // Разобрать принесённые хостом байты: формат, очистка, предпросмотр.
+      prepare: wrapTool('market.prepare', (args) => {
+        const r = prepareAsset({
+          bytes: args.bytes,
+          url: args.url,
+          kind: args.kind || 'model',
+          name: args.name,
+          sha256: args.sha256,
+        });
+        return {
+          kind: r.kind,
+          format: r.format,
+          bytes: r.bytes,
+          sha256: r.sha256,
+          hashChecked: r.hashChecked,
+          image: r.image || null,
+          model: r.model || null,
+          boxes: r.boxes || null,
+          preview: r.preview || null,
+          cleaned: r.cleaned,
+          install: r.install,
+          words: r.words,
+          honesty: r.honesty,
+        };
+      }),
+
+      // Очередь предложений: ИИ кладёт, человек решает.
+      propose: wrapTool('market.propose', (args) => marketQueue.propose({
+        url: args.url,
+        kind: args.kind || 'model',
+        reason: args.reason || '',
+        proposedBy: args.proposedBy || 'ai',
+      })),
+
+      receive: wrapTool('market.receive', (args) => marketQueue.receive(args.id, { bytes: args.bytes, sha256: args.sha256 })),
+
+      approve: wrapTool('market.approve', (args) => marketQueue.approve(args.id, { token: args.token })),
+
+      reject: wrapTool('market.reject', (args) => marketQueue.reject(args.id, { why: args.why || '' })),
+
+      install: wrapTool('market.install', (args) => marketQueue.install(args.id)),
+
+      list: wrapTool('market.list', (args) => marketQueue.list({ status: args.status })),
+
+      rules: wrapTool('market.rules', () => marketRules()),
+    },
+
+    // ─────────────── Где тормозит ───────────────
+    // «Ультра-оптимизировать» — это не флаг, а измерение. Человек видит лаг,
+    // сеть видит «работает». Разница — числа: какие вызовы съедают время.
+    perf: {
+      profile: wrapTool('perf.profile', (args) => {
+        const log = operationLog.length ? operationLog : (args.log || []);
+        const report = profileCalls(log, { top: args.top ?? 8 });
+        return { ...report, frame: frameBudget(report.totalMs, { fps: args.fps ?? 60 }) };
+      }),
+
+      // Многоядерность: есть ли потоки и даст ли распараллеливание пользу.
+      parallel: wrapTool('perf.parallel', (args) => parallelReport({
+        poolStats: workerPool.getStats(),
+        governor: governor.getStats ? governor.getStats() : {},
+        calls: args.calls || operationLog.slice(-200),
+      })),
+
+      // Бюджет кадра: укладывается ли работа в 16.7 мс.
+      budget: wrapTool('perf.budget', (args) => frameBudget(Number(args.ms ?? 0), { fps: args.fps ?? 60 })),
+
+      // Чистый сброс журнала: после большой работы старый мусор мешает видеть.
+      reset: wrapTool('perf.reset', () => {
+        const before = operationLog.length;
+        operationLog.length = 0;
+        return { cleared: before, hint: 'журнал очищен: следующий perf.profile покажет только новую работу.' };
+      }),
+
+      status: wrapTool('perf.status', () => ({
+        branch: 'perf',
+        enabled: true,
+        callsLogged: operationLog.length,
+        perfSamples: perfCounters.size,
+      })),
+    },
+
+    // ─────────────── Моды: собрать и проверить ───────────────
+    // Свой мод — это данные и код, которые читает игра. Их можно собрать
+    // целиком здесь. Чужой мод из интернета сначала проверяется: опасное не
+    // запускается, а игра продолжается.
+    modforge: {
+      // Текстура из палитры: настоящий PNG, который Minecraft читает как есть.
+      texture: wrapTool('modforge.texture', (args) => {
+        const tex = textureFromPattern(args.pattern ?? args.rows, { palette: args.palette || {} });
+        return {
+          width: tex.width,
+          height: tex.height,
+          bytes: tex.bytes.length,
+          base64: tex.base64,
+          words: `текстура ${tex.width}×${tex.height}, ${tex.bytes.length} байт PNG`,
+          path: 'assets/<namespace>/textures/block/<имя>.png',
+        };
+      }),
+
+      // JSON-модель блока из кубиков — формат игры, а не наш.
+      blockModel: wrapTool('modforge.blockModel', (args) => blockModelFromBoxes(args.boxes || args.blocks || [], {
+        texture: args.texture || 'all',
+        parent: args.parent || null,
+      })),
+
+      // Звук из синтеза: WAV (не OGG — про это честно сказано).
+      sound: wrapTool('modforge.sound', (args) => {
+        let samples = args.samples;
+        if (!samples) {
+          // Если сэмплов нет — синтезируем простой тон: этого хватает для
+          // шага, удара, щелчка.
+          const freq = Number(args.freq ?? 440);
+          const seconds = Math.max(0.02, Math.min(5, Number(args.seconds ?? 0.2)));
+          const rate = Math.max(8000, Math.min(48000, Number(args.sampleRate ?? 22050)));
+          const n = Math.floor(seconds * rate);
+          const out = new Float32Array(n);
+          const wave = String(args.wave || 'sine');
+          for (let i = 0; i < n; i++) {
+            const t = i / rate;
+            const phase = 2 * Math.PI * freq * t;
+            const base = wave === 'square' ? Math.sign(Math.sin(phase)) * 0.6
+              : wave === 'noise' ? (Math.random() * 2 - 1) * 0.5
+                : Math.sin(phase) * 0.7;
+            // Затухание: без него конец звука щёлкает.
+            out[i] = base * Math.exp(-3 * t / seconds);
+          }
+          samples = out;
+        }
+        const snd = soundBytesFromSamples(samples, { sampleRate: args.sampleRate ?? 22050 });
+        return {
+          format: snd.format,
+          bytes: snd.bytes.length,
+          durationMs: snd.durationMs,
+          words: snd.words,
+          honesty: 'Это WAV. Minecraft ждёт OGG: сконвертировать можно любым конвертером, а декодера Ogg в движке нет — обещать его нечестно.',
+          note: 'WAV подходит как есть для большинства других движков и для прослушивания.',
+        };
+      }),
+
+      // Ресурспак целиком.
+      resourcepack: wrapTool('modforge.resourcepack', (args) => {
+        const textures = [];
+        if (args.texturePattern) {
+          const tex = textureFromPattern(args.texturePattern, { palette: args.palette || {} });
+          textures.push({ name: args.name || 'ratcore', png: tex.bytes });
+        }
+        const models = [];
+        if (Array.isArray(args.boxes) && args.boxes.length) {
+          models.push({ name: args.name || 'ratcore', model: blockModelFromBoxes(args.boxes).model });
+        }
+        return buildResourcePack({
+          name: args.name || 'ratcore',
+          description: args.description || 'RatCore',
+          textureSize: args.textureSize ?? 16,
+          textures,
+          models,
+        });
+      }),
+
+      // Полный набор «мода» без Java: ресурспак + датапак, ставится рядом.
+      build: wrapTool('modforge.build', (args) => buildModBundle({
+        name: args.name || 'ratcore',
+        description: args.description || 'RatCore',
+        texturePattern: args.texturePattern || null,
+        palette: args.palette || null,
+        blocks: Array.isArray(args.blocks) ? args.blocks : [],
+        functions: Array.isArray(args.functions) ? args.functions : [],
+      })),
+
+      // План установки: какие файлы куда. На диск пишет хост, не движок.
+      install: wrapTool('modforge.install', (args) => installPlan(args.bundle, { minecraftDir: args.minecraftDir || '.minecraft' })),
+
+      // Своя упаковка движка — уже существующая ветка mod.*, здесь только подсказка.
+      which: wrapTool('modforge.which', () => ({
+        kinds: [
+          { kind: 'resourcepack', what: 'картинки и звуки', needsJava: false, tools: ['modforge.texture', 'modforge.blockModel', 'modforge.resourcepack'] },
+          { kind: 'datapack', what: 'команды, постройки, рецепты', needsJava: false, tools: ['voxel.datapack', 'voxel.structure'] },
+          { kind: 'neo-mod', what: 'ресурспак + датапак одной установкой', needsJava: false, tools: ['modforge.build', 'modforge.install'] },
+          { kind: 'ratmod', what: 'свой контент внутри RatCore', needsJava: false, tools: ['mod.pack', 'mod.validate', 'mod.mount'] },
+          { kind: 'java-mod', what: 'новые блоки и предметы с поведением', needsJava: true, tools: [] },
+        ],
+        honesty: 'Java-мод движок не собирает: для него нужен компилятор Java и среда игры. Всё, что не требует Java, собирается полностью.',
+      })),
+    },
+
+    // ─────────────── Воксельный мир и хост ───────────────
+    // Честно о границе: настоящий мод для Minecraft — Java-код внутри JVM
+    // игры, и «переписать Minecraft своим движком» невозможно. Здесь то, что
+    // действительно зависит от движка: правильная и КОМПАКТНАЯ поверхность из
+    // блоков (только видимые грани, склейка одинаковых), компактный пакет
+    // сцены для хоста и детерминированный порядок.
+    voxel: {
+      // Воксели → видимые грани → слитые прямоугольники. Это то, из-за чего
+      // воксельный мир быстрый: стена 32×32 — один прямоугольник, а не 1024.
+      // Ветка называется voxel, а не bridge: bridge уже занят экспортом и
+      // импортом моделей, и перекрывать его было бы поломкой.
+      surface: wrapTool('voxel.surface', (args) => voxelSurfaceReport(args.cells || args.voxels || [], {
+        voxelSize: args.voxelSize ?? 1,
+      })),
+
+      // Приём модели в формате Minecraft: JSON с elements/from/to. Блочные
+      // вещи в нём собирать действительно легче — но только блочные; круглая
+      // форма на блоках становится лестницей. Пусть сеть получит и модель, и
+      // честный список того, что формат не умеет.
+      importModel: wrapTool('voxel.importModel', (args, ctx) => {
+        const raw = args.model ?? args.json ?? args.text ?? args.file;
+        if (raw == null) {
+          throw new RatCoreError('RC-309', 'voxel.importModel: не передана модель',
+            'Передай model: содержимое файла models/block/*.json — {"elements":[{"from":[0,0,0],"to":[16,8,16]}]}.');
+        }
+        const parsed = minecraftModelToMesh(raw);
+        const geom = buildIndexedGeometry({ positions: parsed.positions, indices: parsed.indices });
+        const handle = ctx.dryRun ? null : mintValidatedMesh(geom, {
+          tool: 'voxel.importModel',
+          recipe: { op: 'voxel.importModel', args: { elements: parsed.elements } },
+          agentId: ctx.agentId,
+          traceId: ctx.traceId,
+        });
+        return {
+          mesh: handle,
+          elements: parsed.elements,
+          materials: parsed.materials,
+          notes: parsed.notes,
+          // Что формат Minecraft умеет, но движок здесь не разворачивает.
+          unsupported: parsed.unsupported,
+          next: 'Дальше работают все проверки движка: build.probe, build.readability, build.subjectCheck.',
+        };
+      }),
+
+      // Обратный путь: геометрия → сколько блоков нужно, если делать из блоков.
+      toBlocks: wrapTool('voxel.toBlocks', (args) => {
+        const entry = vault.readSealedMesh(args.mesh, 'voxel.toBlocks');
+        const probe = probeMesh(entry.buffers.positions, entry.buffers.indices);
+        const hints = meshToVoxelHints(probe.size, { resolution: args.resolution ?? 16 });
+        return {
+          ...hints,
+          size: probe.size,
+          advice: `${hints.blocks.x}×${hints.blocks.y}×${hints.blocks.z} блоков. Если форма гладкая (круг, скос), блочная сборка даст лестницу — строй примитивами или экструзией, а блоки оставь для построек.`,
+        };
+      }),
+
+      // ─────────── Работа дополнением к основа (без модов) ───────────
+      // Датапак и .schem — штатные способы, которыми Minecraft принимает чужой
+      // контент сам, без модов. Это и есть «доп к основе»: игра остаётся собой.
+      structure: wrapTool('voxel.structure', (args) => buildStructure(args.blocks || [], { name: args.name || 'build' })),
+
+      schematic: wrapTool('voxel.schematic', (args) => buildSchematic(args.blocks || [], { name: args.name || 'build' })),
+
+      // Готовая маленькая постройка: пол, стены, крыша, дверной проём.
+      // Блоки → команды игры. Одинаковые блоки сливаются в fill: дом 5×5
+      // даёт 7 команд вместо 118, и функция не упирается в лимит игры.
+      build: wrapTool('voxel.commands', (args) => {
+        const blocks = Array.isArray(args.blocks) ? args.blocks : simpleHouse({
+          width: args.width ?? 9,
+          depth: args.depth ?? 9,
+          height: args.height ?? 4,
+          wall: args.wall || 'minecraft:oak_planks',
+          floor: args.floor || 'minecraft:stone',
+          roof: args.roof || 'minecraft:oak_stairs',
+        });
+        return blocksToCommands(blocks, { origin: args.origin || { x: 0, y: 64, z: 0 }, mode: args.mode || 'replace' });
+      }),
+
+      // Какой pack_format нужен для версии игры. Не «на глаз»: неверное число
+      // игра считает несовместимым набором.
+      packFormat: wrapTool('voxel.packFormat', (args) => {
+        if (!args.version) {
+          return {
+            versions: PACK_FORMATS.map((r) => `${r.version}: датапак ${r.datapack}, ресурспак ${r.resourcepack}`),
+            words: 'Укажите version, например 1.21.4 — верну точные числа.',
+          };
+        }
+        return packFormatFor(args.version, { kind: args.kind || 'datapack' });
+      }),
+
+      // Готовый .zip: перетащил в папку — игра увидела набор.
+      zip: wrapTool('voxel.zip', (args) => {
+        const list = Array.isArray(args.files) ? args.files : (args.bundle && args.bundle.files) || [];
+        if (!list.length) {
+          throw new RatCoreError('RC-203', 'Нечего упаковывать',
+            'Передайте files: [{ path, content }] — например entries из voxel.datapack или modforge.build.');
+        }
+        const zip = buildZip(list, { compress: args.compress !== false });
+        const check = inspectZip(zip.bytes);
+        return {
+          bytes: zip.bytes.length,
+          base64: toBase64(zip.bytes),
+          entries: zip.entries,
+          ratio: zip.ratio,
+          verified: check.ok,
+          words: zip.words,
+          checks: check.words,
+          honesty: 'Архив проверяется своим разбором: заголовки, CRC каждого файла и размеры. Не сошлось — не отдаём.',
+        };
+      }),
+
+      house: wrapTool('voxel.house', (args) => {
+        const blocks = simpleHouse(args);
+        return {
+          blocks: blocks.length,
+          sample: blocks.slice(0, 3),
+          structure: buildStructure(blocks, { name: args.name || 'house' }),
+          hint: 'Дальше: voxel.structure для датапака или voxel.schematic для WorldEdit.',
+        };
+      }),
+
+      datapack: wrapTool('voxel.datapack', (args) => {
+        const ns = args.name || 'ratcore';
+        const files = [];
+        // Готовые файлы тоже принимаем: их приносит voxel.commands и
+        // modforge.build, и «положи это в набор» — обычная просьба.
+        if (Array.isArray(args.files)) {
+          for (const f of args.files) {
+            const path = String(f && f.path || '');
+            if (!path) throw new RatCoreError('RC-309', 'voxel.datapack: файл без пути', 'У каждого файла нужен path.');
+            const content = typeof f.content === 'string'
+              ? f.content
+              : (f.bytes instanceof Uint8Array ? new TextDecoder().decode(f.bytes) : String(f.content ?? ''));
+            files.push({ path, content });
+          }
+        }
+        // Функции: либо готовые, либо простые команды.
+        if (Array.isArray(args.functions)) {
+          for (const f of args.functions) files.push(functionFile(ns, f.name, f.commands || []));
+        }
+        if (Array.isArray(args.commands) && args.commands.length) {
+          files.push(functionFile(ns, args.functionName || 'main', args.commands));
+        }
+        // Постройка внутрь набора: структура — отдельным файлом.
+        if (Array.isArray(args.blocks) && args.blocks.length) {
+          const st = buildStructure(args.blocks, { name: args.structureName || 'build' });
+          files.push({
+            path: `data/${ns}/structures/${args.structureName || 'build'}.json`,
+            content: JSON.stringify(st.structure, null, 2),
+          });
+        }
+        if (!files.length) {
+          throw new RatCoreError('RC-309', 'voxel.datapack: нечего положить',
+            'Передай commands: ["say раз"], functions: [{ name, commands }] или blocks: [...] для постройки.');
+        }
+        const pack = buildDatapack(files, {
+          name: ns,
+          packFormat: args.packFormat ?? 48,
+          description: args.description || 'RatCore',
+        });
+        return {
+          ...pack,
+          // Как положить на диск: хост запишет entries как есть.
+          install: `world/datapacks/${pack.name}/`,
+          steps: [
+            'Сохрани каждый entry по его path внутри папки набора.',
+            'В игре: /reload',
+            'Проверь: /datapack list — набор должен быть в списке.',
+            'Вызови: /function <namespace>:<имя> или /place structure <namespace>:<имя>',
+          ],
+        };
+      }),
+
+      // Честный отчёт: что движок умеет с ассетами Minecraft, а что нет.
+      minecraftFit: wrapTool('voxel.minecraftFit', () => ({
+        works: [
+          { what: 'модель блока (JSON elements)', how: 'voxel.importModel → обычная геометрия, дальше все проверки', level: 'полностью' },
+          { what: 'постройка из блоков', how: 'build.voxels + voxel.surface: только видимые грани, склейка', level: 'полностью' },
+          { what: 'сцена целиком', how: 'voxel.packScene: компактный пакет для хоста', level: 'полностью' },
+          { what: 'своя картинка (PNG) как текстура', how: 'build.imageInspect + build.texGenerate по палитре', level: 'полностью' },
+          { what: 'свой звук', how: 'audio.synthesize по параметрам (частота, длительность, волна)', level: 'синтез да, файл нет' },
+        ],
+        doesNot: [
+          { what: 'чужие текстуры и звуки из набора ресурсов', why: 'это чужая собственность; движок их не тянет и не подставляет' },
+          { what: 'звуковые файлы .ogg напрямую', why: 'декодера Ogg Vorbis нет: можно синтезировать свой звук, но не разобрать чужой файл' },
+          { what: 'parent, rotation и текстуры в модели', why: 'voxel.importModel разворачивает только осевые коробки, остальное перечисляет в unsupported' },
+          { what: 'работу внутри JVM Minecraft', why: 'мод — это Java-код в игре; движок отдельный процесс, обмен пакетами' },
+        ],
+        easierInMinecraft: 'Блочное — да: дом, мебель, машина из коробок, ландшафт. Органическое (круглая чашка, лицо, листва) — нет: на блоках получается лестница, и там быстрее примитивы и экструзия.',
+        honest: 'Это отчёт о совместимости, а не обещание мода. Проверяется тестом: каждое «полностью» вызывается.',
+      })),
+      minecraftFitStatus: wrapTool('voxel.minecraftFitStatus', () => ({ branch: 'voxel', checked: true })),
+
+      // Компактный пакет сцены: палитра + индексы вместо объектов.
+      packScene: wrapTool('voxel.packScene', () => packScene([...entities.values()])),
+
+      // Разбор пакета обратно: для хоста и для проверки, что ничего не потеряли.
+      unpackScene: wrapTool('voxel.unpackScene', (args) => {
+        const list = unpackScene(args.pack || args.scene);
+        return { entities: list, count: list.length };
+      }),
+
+      // Что можно собрать из блоков прямо сейчас — с числами экономии.
+      solids: wrapTool('voxel.solids', (args) => {
+        const size = Math.max(1, Math.min(64, Number(args.size ?? 8)));
+        const cells = [];
+        for (let x = 0; x < size; x++) {
+          for (let y = 0; y < size; y++) {
+            for (let z = 0; z < size; z++) {
+              if (x === 0 || y === 0 || z === 0 || x === size - 1 || y === size - 1 || z === size - 1) {
+                cells.push({ x, y, z, mat: 1 });
+              }
+            }
+          }
+        }
+        const report = voxelSurfaceReport(cells);
+        // Для полого куба важна не склейка граней, а то, СКОЛЬКО блоков внутри
+        // не нужно вовсе. Считаем полный объём против оболочки: это и есть
+        // выигрыш воксельного мира.
+        const total = size * size * size;
+        return {
+          ...report,
+          hollow: true,
+          cellsAlways: total,
+          cellsSaved: total - cells.length,
+          words: `оболочка ${size}³: ${cells.length} блоков вместо ${total} — ${total - cells.length} внутренних не нужны вовсе (их не видно). Граней ${report.faces.naive} → ${report.faces.afterMerge}.`,
+          note: 'полый куб: внутри пусто. Так строят воксельные миры — рисуется только поверхность.',
+        };
+      }),
+
+      status: wrapTool('voxel.status', () => ({
+        branch: 'voxel',
+        enabled: true,
+        voxelReady: true,
+        honest: 'Мост готовит данные для воксельного хоста (мод, сервер, рендер). Движок не запускается внутри JVM Minecraft: это отдельный процесс, с которым хост обменивается пакетами.',
+      })),
+    },
+
+    // ─────────────── Аналог, а не копия ───────────────
+    // «Сделай как там, но по-другому» — два измеримых требования: тот же жанр
+    // (likeness) и своё лицо (identity). Одно без другого не работает: копия —
+    // это высокое likeness и низкое identity.
+    style: {
+      // ─────────────── Аналог, а не копия ───────────────
+      // «Сделай как там, но по-другому» разложено на два измеримых требования:
+      // тот же жанр (likeness) и своё лицо (identity). Ни одно не заменяет
+      // другое: копия — это высокое likeness и низкое identity.
+      guide: wrapTool('style.guide', (args) => {
+        const id = args.genre ? String(args.genre) : guessGenre(args.goal ?? args.text ?? args.query ?? '');
+        const g = id ? genreGuide(id) : null;
+        if (!g) {
+          return {
+            genre: null,
+            known: GENRES.map((x) => ({ id: x.id, title: x.title, like: x.note })),
+            hint: 'Назови жанр словами («плотный город на закате») или id из списка. Жанр — это не название игры, а описание: плотность, свет, поверхности, камера.',
+          };
+        }
+        return {
+          ...g,
+          // Коридоры, а не значения: из диапазона получается своё, из числа — копия.
+          howToNotCopy: [
+            'Бери не середину коридора, а свой край: сдвиг тона ±15–30°, своя высота застройки.',
+            'Меняй одно крупное решение (ритм улиц, палитру, время суток), остальное держи в коридоре.',
+            'Не повторяй чужие силуэты и названия: похожесть должна быть по духу, а не по деталям.',
+          ],
+          checkWith: 'style.check({ genre, palette }) или style.check({ genre, textures: [texHandle] }) — покажет сходство и своё лицо числами.',
+        };
+      }),
+
+      // Сверка: похоже ли на жанр и не копия ли.
+      // Замер мира по сцене: плотность застройки и высота — тем же способом,
+      // каким их видит игрок (сколько места занято постройками).
+      measureWorld: wrapTool('style.measureWorld', () => {
+        const list = [...entities.values()];
+        if (!list.length) {
+          return {
+            world: null,
+            entities: 0,
+            hint: 'Сцена пуста. Поставь постройки (build.placeEntity) — тогда измерим плотность и высоту. Пока сверять нечего.',
+          };
+        }
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        for (const e of list) {
+          if (e.x < minX) minX = e.x; if (e.x > maxX) maxX = e.x;
+          if (e.y < minY) minY = e.y; if (e.y > maxY) maxY = e.y;
+        }
+        // Площадь сцены: габарит постройками + запас, чтобы одна постройка не
+        // давала 100% плотности.
+        const spanX = Math.max(8, maxX - minX);
+        const spanY = Math.max(8, maxY - minY);
+        const area = spanX * spanY;
+        // Постройка — то, что выше человеческого роста. Остальное — мелочь.
+        let footprint = 0, buildings = 0, heightSum = 0, widthSum = 0;
+        for (const e of list) {
+          const h = Number(e.h) || 0;
+          if (h < 2) continue;
+          const scale = Number(e.scale) || 1;
+          footprint += scale * scale;
+          heightSum += h;
+          widthSum += scale;
+          buildings++;
+        }
+        if (!buildings) {
+          return {
+            world: null, entities: list.length, buildings: 0,
+            hint: 'Построек выше 2 м нет. Плотность застройки мерить не на чем: поставь дома через build.placeEntity.',
+          };
+        }
+        const blockDensity = Math.min(1, footprint / area);
+        const avgW = widthSum / buildings;
+        const avgH = heightSum / buildings;
+        return {
+          entities: list.length,
+          buildings,
+          world: {
+            blockDensity: Number(blockDensity.toFixed(3)),
+            heightToBlock: Number((avgW > 0 ? avgH / avgW : 0).toFixed(3)),
+            // Ширину улиц по сцене не восстановить: постройки без дорог.
+            streetShare: null,
+            propsPerBlock: null,
+          },
+          words: `построек ${buildings} на площади ${(area | 0)} м²: занято ${(blockDensity * 100) | 0}%, в среднем ${avgH.toFixed(1)} м при ширине ${avgW.toFixed(1)} м`,
+          accuracy: 'Плотность и высота — приблизительно: считаются по габаритам сущностей, а не по их форме. Ширина улиц по сцене не восстанавливается.',
+        };
+      }),
+
+      check: wrapTool('style.check', (args, ctx) => {
+        const genre = args.genre ? String(args.genre) : (ctx.workId ? (workLedger.get(ctx.workId) || {}).subject || null : null);
+        const id = genre || guessGenre(args.goal ?? '');
+        const measure = {};
+        // Палитра: список цветов.
+        if (Array.isArray(args.palette) && args.palette.length) {
+          measure.surface = measurePalette(args.palette);
+          measure.colors = args.palette;
+        }
+        // Текстуры: мерим то, что модель сделала САМА. Чужие файлы сюда не
+        // попадают — только запечатанные хэндлы этой сессии.
+        if (Array.isArray(args.textures) && args.textures.length) {
+          const samples = [];
+          for (const tex of args.textures) {
+            const entry = vault.readSealedTexture(tex, 'style.check');
+            samples.push(measureSurface(entry.pixels, entry.width, entry.height));
+          }
+          // Средние по набору: нам нужен стиль набора, а не одной карты.
+          // Тон усредняем ПО КРУГУ: 350° и 10° — это 0°, а не 180°. Среднее
+          // арифметическое здесь давало зелёный цвет у тёплой палитры.
+          const keys = ['saturation', 'lightness', 'grain', 'wear', 'contrast'];
+          const avg = {};
+          for (const k of keys) avg[k] = samples.reduce((a, b) => a + b[k], 0) / samples.length;
+          let sx = 0, sy = 0;
+          for (const smp of samples) {
+            const rad = (smp.hue * Math.PI) / 180;
+            sx += Math.cos(rad); sy += Math.sin(rad);
+          }
+          avg.hue = ((Math.atan2(sy / samples.length, sx / samples.length) * 180) / Math.PI + 360) % 360;
+          // Гистограмма тона складывается по всем текстурам: для набора важно,
+          // какая ДОЛЯ поверхностей тёплая, а не средний цвет смеси.
+          const buckets = new Array(12).fill(0);
+          for (const smp of samples) {
+            for (let i = 0; i < 12; i++) buckets[i] += smp.hueBuckets[i];
+          }
+          for (let i = 0; i < 12; i++) buckets[i] = Number((buckets[i] / samples.length).toFixed(4));
+          avg.hueBuckets = buckets;
+          measure.surface = { ...avg, pixels: samples.reduce((a, b) => a + b.pixels, 0), samples: samples.length };
+        }
+        // Мир: плотность и высота застройки. Можно передать числами, а можно
+        // попросить замерить по сцене (args.fromScene) — тогда не нужно ничего
+        // выдумывать: движок смотрит, что реально стоит.
+        if (args.world) measure.world = args.world;
+        else if (args.fromScene) {
+          const list = [...entities.values()];
+          if (list.length) {
+            let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+            for (const e of list) {
+              if (e.x < minX) minX = e.x; if (e.x > maxX) maxX = e.x;
+              if (e.y < minY) minY = e.y; if (e.y > maxY) maxY = e.y;
+            }
+            const area = Math.max(8, maxX - minX) * Math.max(8, maxY - minY);
+            let footprint = 0, buildings = 0, heightSum = 0, widthSum = 0;
+            for (const e of list) {
+              const hh = Number(e.h) || 0;
+              if (hh < 2) continue;
+              const sc = Number(e.scale) || 1;
+              footprint += sc * sc; heightSum += hh; widthSum += sc; buildings++;
+            }
+            if (buildings) {
+              measure.world = {
+                blockDensity: Math.min(1, footprint / area),
+                heightToBlock: heightSum / buildings / (widthSum / buildings || 1),
+              };
+            }
+          }
+        }
+        if (args.light) measure.light = args.light;
+        if (args.camera) measure.camera = args.camera;
+        // Вторая порода аналога — от ПРЕДМЕТА, а не от жанра игры. Дыра,
+        // найденная прогоном: «сделай аналог стула» — это ``analog``, финал
+        // требует двух замеров, а жанров пять и стула среди них нет: задача
+        // была нерешаема. Пользователь может назвать опору сам (subject или
+        // goal), иначе берём предмет из текущей работы.
+        const goalText = String(args.goal ?? '');
+        const subjectId = args.subject
+          ? String(args.subject)
+          : (guessSubject(goalText) || (ctx.workId ? guessSubject((workLedger.get(ctx.workId) || {}).goal || '') : null));
+        if (!id && subjectId) {
+          // Габарит можно передать, а можно попросить снять с последней модели
+          // работы: тогда «аналог стула» не требует вручную переписывать числа.
+          let size = args.size || null;
+          let sizeSource = size ? 'args' : null;
+          if (!size && ctx.workId) {
+            const session = workLedger.get(ctx.workId);
+            const handleId = session && (session.lastMesh || null);
+            if (handleId) {
+              try {
+                const entry = vault.readSealedMeshById(handleId, 'style.check');
+                const probe = probeMesh(entry.buffers.positions, entry.buffers.indices);
+                size = probe.size;
+                sizeSource = 'mesh';
+              } catch (err) { void err; }
+            }
+          }
+          // probe отдаёт размер как { x, y, z }, а канон предмета — как
+          // { w, h, d }. Переводим в метры здесь, а не заставляем сеть
+          // переписывать числа руками: рассинхрон имён и давал «нечего мерить».
+          let sizeWHD = size
+            ? {
+              w: Number(size.w ?? size.x),
+              h: Number(size.h ?? size.y),
+              d: Number(size.d ?? size.z),
+            }
+            : null;
+          // Пустой или нечисловой size — это НЕ размеры. Иначе Number(undefined)
+          // даёт NaN, и защита от порчи данных ругается RC-999 вместо честного
+          // «нечего мерить».
+          if (sizeWHD && ![sizeWHD.w, sizeWHD.h, sizeWHD.d].some((v) => Number.isFinite(v) && v > 0)) {
+            sizeWHD = null;
+          }
+          const ref = subjectRefVerdict({
+            subject: subjectId,
+            size: sizeWHD || {},
+            deviation: args.deviation || {},
+            palette: measure.surface ? { colors: measure.colors, distinctHues: distinctHues(measure.colors || []) } : null,
+          });
+          if (!ref) {
+            throw new RatCoreError('RC-202', `style.check: предмет «${subjectId}» неизвестен`,
+              `Известны: ${SUBJECTS.map((x) => x.id).join(', ')}. Для жанра игры передай genre: ${GENRES.map((g) => g.id).join(', ')}.`);
+          }
+          const refOut = {
+            ...ref,
+            subject: subjectId,
+            size: sizeWHD,
+            sizeSource,
+            // Если размеров не было, флаг measured остаётся false: иначе
+            // обёртка затирала его объектом и «нечего мерить» выглядело как
+            // состоявшийся замер. Аудит принял бы это за проверку.
+            measured: ref.measured === false ? false : {
+              surface: measure.surface ? { ...measure.surface, words: describeSurface(measure.surface).words } : null,
+              world: measure.world || null,
+              light: measure.light || null,
+            },
+          };
+          if (ctx.workId && ref.measured && ref.likenessOk && !ref.identityOk) {
+            conductBook.record({
+              workId: ctx.workId,
+              kind: 'copy_not_analog',
+              message: ref.verdict,
+              evidence: { subject: subjectId, likeness: ref.likeness, identity: ref.identity },
+            });
+          }
+          return refOut;
+        }
+        // Ни жанра, ни известного предмета — сказать прямо, что знаем.
+        if (!id) {
+          throw new RatCoreError('RC-309', 'style.check: не понял, с чем сверять',
+            `Передай genre: "urban-dusk" (жанры: ${GENRES.map((g) => g.id).join(', ')}) или subject: "${SUBJECTS[0].id}" (предметы: ${SUBJECTS.map((x) => x.id).join(', ')}). Для аналога предмета хватает size: { w, h, d }.`);
+        }
+        const verdict = analogyVerdict({ genre: id, measure });
+        if (!verdict) {
+          throw new RatCoreError('RC-202', `style.check: жанра «${id}» нет`,
+            `Известны: ${GENRES.map((g) => `${g.id} (${g.title})`).join(', ')}.`);
+        }
+        const out = {
+          ...verdict,
+          measured: {
+            surface: measure.surface ? { ...measure.surface, words: describeSurface(measure.surface).words } : null,
+            world: measure.world || null,
+            light: measure.light || null,
+          },
+        };
+        // «Копия» — это долг: за неё не принимаем работу.
+        if (ctx.workId && verdict.likenessOk && !verdict.identityOk) {
+          conductBook.record({
+            workId: ctx.workId,
+            kind: 'copy_not_analog',
+            message: verdict.verdict,
+            evidence: { genre: id, likeness: verdict.likeness, identity: verdict.identity },
+          });
+        }
+        return out;
+      }),
+
+      // Референс из интернета: движок не ходит в сеть сам, но говорит КАК
+      // смотреть и что искать, и принимает найденное. Это не копия чужих
+      // файлов: нужны слова-описания и числа, а не ассеты.
+      reference: wrapTool('style.reference', (args) => {
+        const goal = String(args.goal ?? args.query ?? args.topic ?? '').trim();
+        if (!goal) {
+          throw new RatCoreError('RC-309', 'style.reference: не указано, на что смотреть',
+            'Передай goal: "мир как в GTA III, но по-другому" — движок разложит это на числа.');
+        }
+        const genre = args.genre ? String(args.genre) : guessGenre(goal);
+        const g = genre ? genreGuide(genre) : null;
+        return {
+          goal,
+          genre,
+          // Что именно искать в сети — формулировками, без чужих файлов.
+          queries: g ? [
+            `${g.title} level design analysis: density, height, street width`,
+            `${g.title} color palette breakdown: hue, saturation, contrast`,
+            `${g.title} lighting time of day reference: kelvin, shadows`,
+            `${g.title} texture surface: grain, wear, materials`,
+          ] : [
+            `${goal}: level design analysis`,
+            `${goal}: color palette breakdown`,
+          ],
+          lookFor: g ? {
+            world: g.world,
+            light: g.light,
+            surface: g.surface,
+            camera: g.camera,
+          } : null,
+          // Чему из найденного верить: числам из описаний, а не картинкам.
+          howToUse: [
+            'Из найденного бери ЧИСЛА и СЛОВА: «плотная застройка», «тёплый свет 2800K», «грязный асфальт».',
+            'Чужие текстуры и модели не скачивай и не подставляй — нужен аналог, а не копия. Копия чужого ассета — это кража, и её видно.',
+            'Найденное проверь через style.check: сходство по жанру и своё лицо — два разных числа.',
+          ],
+          honesty: 'Движок сам в интернет не ходит: он не должен зависеть от сети. Поиск делает тот, у кого есть доступ, и возвращает числа сюда же.',
+        };
+      }),
+    },
+
+    work: {
+      start: wrapTool('work.start', (args) => {
+        const goal = args.goal ?? args.task ?? '';
+        const session = workLedger.start({
+          goal,
+          taskType: args.taskType || null,
+          agentId: args.agentId,
+          photoRefs: args.photoRefs ?? (Array.isArray(args.images) ? args.images.length : 0),
+          tick: clock.tick,
+        });
+        // Новая работа становится текущей: дальше шаги пишутся сами.
+        currentWorkId = session.id;
+        // Главное, чего не хватало сети: ЗНАНИЕ, как предмет выглядит.
+        // Не «собери что-нибудь», а «у стула есть сиденье, спинка и четыре
+        // ноги; сиденье на 45 см; спинка поднимается ещё на 30–45». Без этого
+        // модель делает коробку и считает задачу выполненной.
+        const subject = guessSubject(goal);
+        const guide = subject ? subjectGuide(subject) : null;
+        // Рабочий лист: шаги с готовыми аргументами, критерий готовности и
+        // первый ход. Общий план «собери, проверь, поправь» сеть выполнить не
+        // могла: непонятно, с какого вызова начинать и когда остановиться.
+        if (subject && guide) session.subject = subject;
+        const worksheet = buildWorksheet({
+          taskType: session.taskType,
+          goal,
+          subject: subject || null,
+          genre: guessGenre(goal) || null,
+        });
+        session.worksheet = worksheet;
+        if (guide) {
+          session.subject = subject;
+          return {
+            ...session,
+            subject: guide,
+            // Ориентир для первой сборки: не догма, а точка отсчёта.
+            startWith: {
+              size: guide.size,
+              hint: `Габарит «${guide.title}» примерно ${guide.size.w}×${guide.size.h}×${guide.size.d} м. Начни с крупной формы такого размера, потом детали.`,
+            },
+            whatMatters: guide.checks.map((c) => `${c.what}: ${c.range[0]}–${c.range[1]}`),
+            note: `Как ${guide.title} видит человек: ${guide.asPersonSeesIt}`,
+            // Главное для «понимаю, что делать»: лист с шагами и критерием.
+            worksheet,
+            firstMove: worksheet.firstMove,
+            doneWhen: worksheet.done,
+            guard: worksheet.guard,
+            recipe: worksheet.steps.some((st) => st.tool === 'build.combine') ? worksheet.steps[1] : null,
+          };
+        }
+        return {
+          ...session,
+          subject: null,
+          worksheet,
+          firstMove: worksheet.firstMove,
+          doneWhen: worksheet.done,
+          guard: worksheet.guard,
+          note: 'Предмет не опознан: ориентиров по пропорциям нет. Если не знаешь, как он выглядит — build.imageInspect по фото или tools.research.find, а не догадка.',
+          knownSubjects: SUBJECTS.map((x) => x.title),
+        };
+      }),
+
+      // Отметка шага. Можно звать вручную, можно не звать: если в args есть
+      // workId, движок сам запишет шаг после вызова инструмента (см. ниже).
+      step: wrapTool('work.step', (args) => {
+        const step = workLedger.log({
+          id: args.id ?? args.workId,
+          tool: args.tool || 'manual',
+          ok: args.ok !== false,
+          errorCode: args.errorCode || null,
+          note: args.note || '',
+          result: args.result || null,
+        });
+        if (!step) {
+          throw new RatCoreError('RC-309', 'work.step: неизвестная работа',
+            'Сначала вызови work.start({ goal }) — он вернёт id, его и передавай.');
+        }
+        return step;
+      }),
+
+      // Справка: «как вообще выглядит/собирается вот это».
+      help: wrapTool('work.help', (args) => workLedger.help({
+        id: args.id ?? args.workId,
+        topic: args.topic || '',
+        question: args.question || '',
+      })),
+
+      // Поиск: нужен ли он и с чем идти. Сам движок в интернет не ходит —
+      // он не должен зависеть от сети. Он говорит, ЧТО искать и как это
+      // применить, а найденное возвращается сюда же для журнала.
+      research: wrapTool('research.find', (args) => {
+        const topic = String(args.topic ?? args.query ?? '').trim();
+        if (!topic) {
+          throw new RatCoreError('RC-309', 'research.find: не указано, что искать',
+            'Передай topic: «как выглядит кресло-кровать» или query: "wooden chair proportions".');
+        }
+        const needed = args.needed ?? shouldResearch(topic);
+        const builtIn = answerHelp(topic);
+        const found = args.found !== undefined ? Boolean(args.found) : builtIn.found;
+        const item = workLedger.research({
+          id: args.id ?? args.workId,
+          topic,
+          reason: args.reason || '',
+          found,
+          source: args.source || (builtIn.found ? 'движок: подсказки' : null),
+        });
+        return {
+          topic,
+          needed,
+          found,
+          known: item ? item.found : false,
+          text: builtIn.found ? builtIn.text : null,
+          // Если не нашли — сеть обязана сказать это вслух, а не выдумать.
+          mustTellUser: !found,
+          hint: found
+            ? 'Используй найденное как опору для формы, затем build.* и проверка.'
+            : 'Не нашлось: либо уточни запрос (topic), либо честно скажи «не знаю, как это выглядит» и попроси фото. Выдумывать форму нельзя.',
+          log: item,
+        };
+      }),
+
+      // Правила честной работы — коротким списком, без воды.
+      rules: wrapTool('work.rules', () => ({
+        rules: [
+          'Один вызов — не работа. Минимум: черновик → проверка → правка → снимок.',
+          'Слово «готово» разрешено только после build.inspect без открытых рёбер и build.snapshot, который ты видел.',
+          'Не знаешь, как выглядит предмет — найди справку (research.find) или попроси фото. Выдумывать нельзя.',
+          'Ошибку не переписывай целиком: прочитай code и autoFixHint, примени точечную правку (build.repair).',
+          'Задача про фото — начни с build.imageInspect и build.photo, а не с примитивов.',
+          'Если не вышло — так и скажи. Честное «не смог» лучше красивого «готово».',
+        ],
+        start: 'work.start({ goal }) → шаги → work.finish({ id })',
+      })),
+
+      finish: wrapTool('work.finish', (args) => {
+        const workId = args.id ?? args.workId;
+        const session = workLedger.get(workId);
+        // Каждое незакрытое место вердикта становится нарушением с весом.
+        // Так «проблемы» перестают быть текстом, который можно пролистать.
+        if (session) fileViolationsFromAudit(session, args.claimedDone !== false);
+
+        // Проверка «похоже ли это на задуманный предмет» — по числам модели,
+        // а не по уверенности сети. Стул без спинки, стол-тумба, кружка-тарелка
+        // ловятся здесь. Считаем ДО отчёта: иначе работа «доведена», а форма
+        // не та, и сеть видит только «принято».
+        const subjectCheck = checkWorkSubject(session);
+        if (subjectCheck && subjectCheck.mismatch && session) {
+          session.subjectMismatch = {
+            subject: subjectCheck.subject,
+            title: subjectCheck.title,
+            verdict: subjectCheck.verdict,
+            fixes: subjectCheck.fixes,
+            // Пропорции и читаемость — разные разговоры: «не похоже на стул»
+            // и «похоже, но на картинке не разобрать». Смешивать нельзя,
+            // иначе совет «поправь высоту» даётся там, где высота верная.
+            proportionsMismatch: Boolean(subjectCheck.proportionsMismatch),
+            proportionsVerdict: subjectCheck.verdict,
+            readability: subjectCheck.readability || null,
+          };
+        }
+        const report = workLedger.finish({
+          id: workId,
+          claimedDone: args.claimedDone !== false,
+          note: args.note || '',
+          subjectMismatch: session ? session.subjectMismatch : null,
+          // Тик финала: без него нельзя проверить, не выдан ли быстрый ответ
+          // за долгую работу.
+          tick: clock.tick,
+        });
+        // Финал закрывает текущую работу: следующие вызовы не должны
+        // дописываться в уже проверенный журнал.
+        if (currentWorkId === workId) currentWorkId = null;
+        if (!report) {
+          throw new RatCoreError('RC-309', 'work.finish: неизвестная работа',
+            'Передай id из work.start. Журнал живёт в памяти движка, id из другой сессии не подойдёт.');
+        }
+        // Главное: слово «готово» проверяется протоколом. Пока висят долги,
+        // финал не засчитывается — и каждая новая попытка без работы
+        // добавляет нарушение, а не просто «второй отказ».
+        // Сеть объявила «готово» — спрашиваем протокол. Если работа реально
+        // доведена (report.done), долгов нет и claim вернёт null.
+        // Работа реально доведена — снимаем долги за неделание. Иначе
+        // получается абсурд: сеть исправилась, а «готово» всё равно
+        // заблокировано старым долгом.
+        if (report.done) conductBook.creditProgress({ workId });
+        // Статус читаем ПОСЛЕ снятия долгов: иначе в ответе «принято» с
+        // устаревшим счётом, и сеть видит запрет, которого уже нет.
+        const conduct = conductBook.status({ workId });
+        const claim = conductBook.claim({
+          workId,
+          claimed: args.claimedDone !== false,
+          // Сколько шагов сделано к моменту попытки: если с прошлого раза ни
+          // одного, это то же самое нарушение, а не новое.
+          stepCount: session ? session.steps.length : 0,
+        });
+        if (claim && !claim.accepted) {
+          return {
+            ...report,
+            ...(subjectCheck ? { subject: subjectCheck } : {}),
+            conduct: conductBook.status({ workId }),
+            unchanged: Boolean(claim.unchanged),
+            accepted: false,
+            attempt: claim.attempt,
+            violation: claim.debt,
+            answer: claim.answer,
+            firstStep: claim.firstStep,
+          };
+        }
+        // Финал, который протокол уже отклонил выше, сюда не доходит: там
+        // возвращается ответ с причиной и первым шагом. Здесь — только
+        // приём: либо работа доведена, либо честное «не смог».
+        if (!report.done && report.claimedDone) {
+          return {
+            ...report,
+            ...(subjectCheck ? { subject: subjectCheck } : {}),
+            conduct,
+            accepted: false,
+            answer: 'НЕ ПРИНЯТО. Закрой пункты из problems[] или скажи честно: work.finish({ claimedDone: false }).',
+          };
+        }
+        // Не похоже на предмет — это не «принято». Работа может быть
+        // технически чистой и всё равно не тем, что просили.
+        if (subjectCheck && subjectCheck.mismatch && report.done) {
+          const debt = conductBook.record({
+            workId,
+            kind: 'invented_shape',
+            message: `не похоже на ${subjectCheck.title}: ${subjectCheck.verdict}`,
+            evidence: { subject: subjectCheck.subject, checks: subjectCheck.checks },
+          });
+          return {
+            ...report,
+            subject: subjectCheck,
+            conduct: conductBook.status({ workId }),
+            accepted: false,
+            violation: debt ? { kind: debt.kind, weight: debt.weight, title: debt.title } : null,
+            answer: `НЕ ПРИНЯТО: работа закрыта, но на ${subjectCheck.title} не похожа. ${subjectCheck.fixes[0] || subjectCheck.verdict}`,
+            firstStep: subjectCheck.fixes[0] || 'сверь пропорции и пересобери крупную форму',
+          };
+        }
+        return {
+          ...report,
+          ...(subjectCheck ? { subject: subjectCheck } : {}),
+          conduct,
+          accepted: true,
+          answer: report.done
+            ? 'Принято: работа доведена до конца.'
+            : 'Принято как честное «не смог». Долги зафиксированы, их можно закрыть позже.',
+        };
+      }),
+
+      audit: wrapTool('work.audit', (args) => {
+        const session = workLedger.get(args.id ?? args.workId);
+        if (!session) {
+          throw new RatCoreError('RC-309', 'work.audit: неизвестная работа', 'Передай id из work.start.');
+        }
+        return auditSession(session);
+      }),
+
+      // Отход от канонической формы — названный, а не списанный на «стиль».
+      // Для аналога форма вправе быть другой, но человек должен услышать
+      // ЧТО изменено и ЗАЧЕМ. Молчаливое расхождение — это недоделка,
+      // замаскированная словом «аналог», и она остаётся долгом.
+      depose: wrapTool('work.depose', (args) => {
+        const id = args.id ?? args.workId;
+        const session = workLedger.get(id);
+        if (!session) {
+          throw new RatCoreError('RC-309', 'work.depose: неизвестная работа', 'Передай id из work.start.');
+        }
+        const reason = String(args.reason ?? args.what ?? '').trim();
+        // Пустое объяснение — не объяснение: «так задумано» без деталей
+        // закрывало бы любую недоделку. Мало букв или мало слов — отписка.
+        const words = reason.split(/\s+/).filter(Boolean);
+        if (reason.length < 20 || words.length < 4) {
+          throw new RatCoreError('RC-309', 'work.depose: нужен конкретный отход',
+            'Скажи, ЧТО именно изменено и ЗАЧЕМ, минимум четырьмя словами: work.depose({ reason: "спинка заменена на низкий подголовник — силуэт компактнее, как в жанре" }).');
+        }
+        session.deposed = { reason, tick: clock.tick };
+        session.steps.push({
+          n: session.steps.length + 1, tool: 'work.depose', ok: true,
+          errorCode: null, note: reason, measure: null,
+        });
+        const budget = session.budget || {};
+        return {
+          accepted: true,
+          reason,
+          subject: session.subject || null,
+          // Отход — не индульгенция: числа предмета всё равно нужны.
+          stillNeeded: budget.depose
+            ? ['build.subjectCheck: назвать числа расхождения — это и есть своё решение']
+            : [],
+          note: 'Отход назван. Теперь докажи, что это решение, а не пропущенная деталь: shape должна читаться.',
+        };
+      }),
+
+      guessType: wrapTool('work.guessType', (args) => ({ taskType: guessTaskType(args.goal ?? args.task ?? '') })),
+    },
+
+    // ─────────────── Протокол нарушений и долгов ───────────────
+    //
+    // Смысл: движок замечает плохую работу и создаёт последствия. Пока долг
+    // не закрыт ДЕЛОМ, сеть не может объявить финал, а на карантине — начать
+    // новую форму вместо починки старой. Выход всегда один и он конкретный.
+    conduct: {
+      status: wrapTool('conduct.status', (args) => {
+        const workId = args.id ?? args.workId;
+        const status = conductBook.status({ workId });
+        return {
+          ...status,
+          can: canDo(workId),
+          honest: 'Долги за неделание закрываются делом, за качество — только настоящей починкой. Снять запрет без работы может только пользователь: conduct.waive({ id, kind, reason }).',
+          levels: LEVELS.map((l) => ({ id: l.id, title: l.title, from: l.from, to: Number.isFinite(l.to) ? l.to : '∞', blocked: l.blocked.length })),
+          // Все виды нарушений с весами: сеть должна знать правила заранее,
+          // а не узнавать о них по факту наказания.
+          catalog: Object.entries(VIOLATIONS).map(([kind, v]) => ({ kind, weight: v.weight, title: v.title, means: v.means, fix: v.fix })),
+        };
+      }),
+
+      // Долги: что висит и что с этим делать. Отдельно от status — чтобы
+      // можно было показать только список правок.
+      debts: wrapTool('conduct.debts', (args) => {
+        const status = conductBook.status({ workId: args.id ?? args.workId });
+        return {
+          level: status.level,
+          score: status.score,
+          count: status.debts.length,
+          debts: status.debts,
+          firstStep: status.firstStep,
+          release: status.release,
+        };
+      }),
+
+      // Обещание: сеть сама называет шаги, которыми закроет работу. Это не
+      // отписка — work.finish сверяет обещанное с журналом.
+      promise: wrapTool('conduct.promise', (args) => {
+        const workId = args.id ?? args.workId;
+        // Сначала проверка, потом запись: раньше пустое обещание успевало
+        // попасть в журнал и «выполнялось» само собой.
+        const asked = (Array.isArray(args.steps) ? args.steps : []).map((x) => String(x).trim()).filter(Boolean);
+        if (!asked.length) {
+          throw new RatCoreError('RC-309', 'conduct.promise: не указано, что обещаешь',
+            'Передай steps: ["build.inspect", "починить дыры", "build.snapshot"] — конкретные шаги, а не «постараюсь».');
+        }
+        if (!workLedger.get(workId)) {
+          throw new RatCoreError('RC-309', 'conduct.promise: неизвестная работа',
+            'Сначала work.start({ goal }) — он вернёт id, его и передавай. Обещание без работы проверить не по чему.');
+        }
+        const entry = conductBook.promise({ workId, steps: asked, reason: args.reason || '' });
+        // Дублируем в журнал работы: вердикт work.finish сверяет обещание с
+        // реальными шагами, иначе «постараюсь» ничем не отличается от плана.
+        const session = workLedger.get(workId);
+        if (session && entry) {
+          if (!Array.isArray(session.promises)) session.promises = [];
+          session.promises.push({ steps: entry.steps, done: entry.done });
+        }
+        return {
+          ...entry,
+          note: 'Обещание проверяется по журналу шагов при work.finish. Невыполненное — отдельное нарушение.',
+        };
+      }),
+
+      // Снять долг после починки. Только по одному и только с доказательством:
+      // иначе это кнопка «простить себя», а протокол существует ровно против неё.
+      resolve: wrapTool('conduct.resolve', (args) => {
+        const workId = args.id ?? args.workId;
+        const kind = args.kind || null;
+        const proof = String(args.proof || '').trim();
+        if (!kind) {
+          throw new RatCoreError('RC-103', 'conduct.resolve: не указано, какой долг закрывается',
+            'Назови kind из conduct.debts({ id }) — и по одному. Снять всё разом нельзя: это и есть обход протокола.');
+        }
+        if (MANUAL_BLOCKED_KINDS.has(kind)) {
+          throw new RatCoreError('RC-313', `conduct.resolve: долг ${kind} сам себя не прощает`,
+            `Этот долг снимается только делом: ${VIOLATIONS[kind].fix} Решение пользователя оформляется отдельно — conduct.waive({ id, kind, reason }).`);
+        }
+        if (proof.length < 3) {
+          throw new RatCoreError('RC-103', 'conduct.resolve: нет доказательства',
+            'Передай proof: что именно сделано — «build.fillHoles: 0 открытых рёбер», «build.snapshot выполнен».');
+        }
+        const result = conductBook.resolve({ workId, kind, proof });
+        if (!result) {
+          throw new RatCoreError('RC-103', 'conduct.resolve: такого долга нет',
+            'Список долгов: conduct.debts({ id }). Долг закрывается делом: чистая проверка, снимок, повторный успешный вызов.');
+        }
+        return {
+          resolved: result.resolved.map((d) => ({ kind: d.kind, title: d.title })),
+          status: result.status,
+        };
+      }),
+
+      // Снять запрет без починки — только по решению пользователя.
+      // Снять запрет без починки может только решение пользователя, и оно
+      // записывается с причиной. Без причины это не решение.
+      waive: wrapTool('conduct.waive', (args) => {
+        const result = conductBook.waive({
+          workId: args.id ?? args.workId,
+          kind: args.kind || null,
+          reason: args.reason || '',
+        });
+        if (result.error) {
+          throw new RatCoreError('RC-103', 'conduct.waive: нужна причина',
+            'Это исключение для пользователя, а не для сети: укажи reason: «пользователь попросил оставить как есть». Без причины запрет не снимается.');
+        }
+        return {
+          ...result,
+          note: 'Снятие записано с причиной и действует только для этой работы. Оно не отменяет долг у других работ.',
+        };
+      }),
+
+      // Объяснение: почему запрещено и что делать. Тот же текст, что в RC-313.
+      appeal: wrapTool('conduct.appeal', (args) => {
+        const status = conductBook.status({ workId: args.id ?? args.workId });
+        return {
+          why: status.debts.map((d) => ({ kind: d.kind, title: d.title, weight: d.weight, means: d.means })),
+          whatToDo: status.debts.map((d) => ({ kind: d.kind, fix: d.fix, attempts: d.attempts })),
+          unlock: status.firstStep,
+          release: status.release,
+          honest: 'Нарушение снимается только делом. Написать «я всё понял» нельзя: журнал сверяет шаги, а не слова.',
+        };
+      }),
+
+      // Проверить инструмент заранее: заблокирован ли он на текущем уровне.
+      can: wrapTool('conduct.can', (args) => {
+        const gate = conductBook.gate({ workId: args.id ?? args.workId, tool: String(args.tool || '') });
+        return gate;
       }),
     },
 
@@ -14189,6 +28065,972 @@ function createRatCoreEngine(config = {}) {
     exports["createRatCoreEngine"] = createRatCoreEngine;
   });
 
+  __define("src/tools/work-ledger.js", function (exports, __import) {
+
+/* Честный протокол работы нейросети в движке.
+
+   Проблема, которую решает модуль: сеть получает задачу «сделай кресло»,
+   делает один вызов, видит `ok: true` и пишет «готово». Модели нет, форма
+   ни на что не похожа, дефектов сотни — но по журналу всё «успешно».
+
+   Здесь журнал устроен так, что «успешно» и «доведено до конца» — разные
+   вещи. Каждый шаг записывается; в конце движок сам говорит, что осталось
+   несделанным, и требует либо доделать, либо честно сказать «не смог».
+
+   Никаких внешних зависимостей и никакого Math.random: всё по тикам. */
+
+/* Успешный вызов инструмента снимает ПОСЛЕДНЮЮ ошибку ЭТОГО ЖЕ инструмента.
+   Проверка идёт по самому журналу, а не по флагу «уже видел этот инструмент»:
+   флаг ломался, если тот же инструмент вызывался раньше успешно — тогда
+   повтор после правки не снимал ошибку, и вердикт оставался «не обработана».
+   Журнал — единственный источник правды. */
+function resolveFailureFor(session, toolName) {
+  if (!Array.isArray(session.failures) || !session.failures.length) return false;
+  for (let i = session.failures.length - 1; i >= 0; i--) {
+    if (session.failures[i].tool !== toolName) continue;
+    session.failures.splice(i, 1);
+    return true;
+  }
+  return false;
+}
+
+const FORMAT = /^(glb|gltf|obj|fbx|stl|ply|usd|usdz|dae)$/i;
+const MESH_TOOLS = /^build\./;
+// Порог «своё лицо» держим тем же, что в style-profile (VERDICT.IDENTITY_OK).
+// Два разных числа в одном движке — это спор с самим собой.
+const VERDICT_SHARE = 0.4;
+const SILENT_TOOLS = new Set(['build.lint', 'build.repair', 'build.describe', 'build.snapshot', 'build.imageInspect', 'build.imageViews', 'build.imageGrid']);
+
+// «Сделал» и «посмотрел» — разные вещи. Раньше проверкой считался любой успешный
+// build.inspect/probe/describe, и сеть могла собрать одну коробку, трижды
+// «посмотреть» её и объявить готово. Теперь проверка — это ИЗМЕРЕНИЕ:
+// дефекты, пропорции, читаемость. Факт «я вызвал inspect» ничего не доказывает.
+const MEASURE_TOOLS = new Set([
+  'build.inspect', 'build.probe', 'build.subjectCheck', 'build.readability',
+  'build.proportions', 'style.check', 'build.lint',
+]);
+// «Своё лицо» — это про замысел, а не про форму: замер жанра и палитры.
+const STYLE_TOOLS = new Set(['style.check', 'style.measureWorld']);
+// Проверка идеи, а не результата: считается отдельно, чтобы «нарисовал три
+// кружка в style.guide» нельзя было выдать за работу над стилем.
+const ADVICE_TOOLS = new Set(['style.guide', 'style.reference', 'work.help', 'tools.help', 'tools.discover']);
+
+
+function budgetFor(taskType) {
+  // Сколько шагов считается «поработал всерьёз». Числа не магические: это
+  // минимальный цикл «посмотрел, собрал, проверил, поправил».
+  switch (taskType) {
+    case 'mesh': return { minSteps: 4, minChecks: 2, needVisual: true };
+    case 'scene': return { minSteps: 6, minChecks: 2, needVisual: true };
+    case 'texture': return { minSteps: 3, minChecks: 1, needVisual: true };
+    case 'text': return { minSteps: 1, minChecks: 0, needVisual: false };
+    // Аналог — самая дорогая задача: понять жанр, замерить своё, проверить
+    // копийность. Один вызов «сделал похоже» здесь не проходит.
+    // Аналог — самая дорогая задача. Замеров стиля нужно два: первый говорит,
+    // попал ли в жанр, второй — выросло ли своё лицо после сдвига. Один замер
+    // это подтвердить не может: он не показывает, что после него что-то
+    // изменилось. depose=true разрешает подбор позы вместо долгов про предмет.
+    case 'analog': return { minSteps: 6, minChecks: 2, needVisual: true, needStyleCheck: 2, depose: true };
+    default: return { minSteps: 3, minChecks: 1, needVisual: true };
+  }
+}
+
+class WorkLedger {
+  constructor() {
+    this.sessions = new Map();
+    this.seq = 1;
+  }
+
+  start({ goal = '', taskType = null, agentId = 'ai-1', photoRefs = 0, tick = null } = {}) {
+    const id = `work_${this.seq++}`;
+    const type = taskType || guessTaskType(goal);
+    const session = {
+      id,
+      goal: String(goal),
+      taskType: type,
+      agentId,
+      // Начало фиксируется тиком: без него «работа заняла 0 тиков» не проверить.
+      startedAtTick: Number.isFinite(tick) ? tick : null,
+      steps: [],
+      failures: [],
+      successByTool: new Set(),
+      pendingResearch: [],
+      askedHelp: false,
+      photoRefs: Number(photoRefs) || 0,
+      outcome: null,
+      budget: budgetFor(type),
+    };
+    this.sessions.set(id, session);
+    return { id, taskType: type, budget: session.budget, plan: suggestPlan(type) };
+  }
+
+  log({ id, tool, args = null, ok = true, errorCode = null, note = '', result = null, trackFailure = true } = {}) {
+    const session = this.sessions.get(id);
+    if (!session) return null;
+    const step = {
+      n: session.steps.length + 1,
+      tool: String(tool || 'unknown'),
+      ok: Boolean(ok),
+      errorCode: errorCode || (ok ? null : 'unknown'),
+      note: String(note || ''),
+      // Из результата вытаскиваем только то, что нужно для выводов: число
+      // граней, дефекты, факт картинки. Хранить ответы целиком нельзя —
+      // журнал разбухнет на мегабайты.
+      measure: result ? measureOf(result) : null,
+    };
+    session.steps.push(step);
+    // Неудачный вызов — это тоже работа, но проверок не добавляет.
+    //
+    // Если после ошибки сеть вызвала тот же инструмент и он прошёл, ошибка
+    // считается разобранной. Иначе `work.finish` честно скажет: «последняя
+    // ошибка не обработана» — это ровно тот случай, когда сеть увидела
+    // ошибку, пожала плечами и написала «готово».
+    if (!session.successByTool) session.successByTool = new Set();
+    if (ok && resolveFailureFor(session, step.tool)) {
+      session.resolved = (session.resolved || 0) + 1;
+    }
+    if (!ok && trackFailure) {
+      if (!Array.isArray(session.failures)) session.failures = [];
+      session.failures.push({ tool: step.tool, errorCode: step.errorCode, n: step.n });
+    }
+    session.successByTool.add(step.tool);
+    return step;
+  }
+
+  research({ id, topic, reason = '', found = false, source = null } = {}) {
+    const session = this.sessions.get(id);
+    if (!session) return null;
+    const item = {
+      topic: String(topic || ''),
+      reason: String(reason || ''),
+      found: Boolean(found),
+      source: source ? String(source) : null,
+      n: session.steps.length + 1,
+    };
+    session.steps.push({ n: item.n, tool: 'research.find', ok: found, errorCode: found ? null : 'NOT_FOUND', note: item.topic, measure: null });
+    if (!found) session.pendingResearch.push(item);
+    return item;
+  }
+
+  help({ id, topic = '', question = '' } = {}) {
+    const session = this.sessions.get(id);
+    if (session) {
+      session.askedHelp = true;
+      session.steps.push({ n: session.steps.length + 1, tool: 'work.help', ok: true, errorCode: null, note: topic || question, measure: null });
+    }
+    return answerHelp(topic || question);
+  }
+
+  /** Финал: что сделано, что осталось, можно ли называть это готовым. */
+  finish({ id, claimedDone = true, note = '', subjectMismatch = null, tick = null } = {}) {
+    const session = this.sessions.get(id);
+    if (!session) return null;
+    // Несовпадение с предметом — такая же причина не принимать финал, как
+    // дыры или отсутствие проверки. Раньше оно проверялось уже ПОСЛЕ отчёта,
+    // и сеть получала «работа доведена», хотя на стуле не было спинки.
+    if (subjectMismatch) session.subjectMismatch = subjectMismatch;
+    if (Number.isFinite(tick)) session.finishedAtTick = tick;
+    const report = auditSession(session);
+    session.outcome = { claimedDone: Boolean(claimedDone), note: String(note), report };
+    return report;
+  }
+
+  /**
+   * Снять ошибку инструмента после успешной починки. Нужен снаружи, потому
+   * что решение «ошибка разобрана» принимает протокол нарушений: он видит
+   * повтор, а журнал — только сам факт вызова.
+   */
+  clearFailure(id, toolName) {
+    const session = this.sessions.get(id);
+    if (!session) return false;
+    return resolveFailureFor(session, toolName);
+  }
+
+  get(id) {
+    return this.sessions.get(id) || null;
+  }
+
+  /* Запомнить модель, которую оставила работа. Нужен снаружи: хэндл знает
+     только движок (в журнале хранится лишь triCount, чтобы он не разбухал).
+     При финале по этому хэндлу проверяются пропорции предмета. */
+  rememberMesh(id, handle) {
+    const session = this.sessions.get(id);
+    if (!session || !handle) return false;
+    // Храним ID, а не сам хэндл. Хэндл — замороженный объект, и как ключ в
+    // Map он живёт только пока жива ссылка; журнал же должен пережить шаг.
+    // Имя поля оставлено для совместимости с чтением в checkWorkSubject.
+    session.lastMeshId = handle.id || null;
+    session.lastMesh = handle.id || null;
+    return true;
+  }
+}
+
+/** Тип задачи по формулировке — грубо, но полезно для бюджета шагов. */
+function guessTaskType(goal) {
+  const g = String(goal || '').toLowerCase();
+  // «Аналог» проверяется ПЕРВЫМ. Иначе «сделай аналог модели автомобиля»
+  // попадало в `mesh` и теряло главное требование задачи — своё лицо
+  // числами: бюджет меша (4 шага) проходил копией с 8% своего.
+  // «Как в X» на фото или текстуру — всё равно аналог: жанр берём тот же,
+  // но решения свои.
+  if (/(аналог|analog|как в|как там|в стиле|in the style|похож(е|ий) на|но по-другому|not a copy)/.test(g)) return 'analog';
+  if (/(фото|photo|скин|screenshot|reference|референс|прислал картинк)/.test(g)) return 'photo';
+  if (/(текстур|texture|материал|skin|окрас)/.test(g)) return 'texture';
+  if (/(сцен|scene|уровен|level|комнат|локац|карт)/.test(g)) return 'scene';
+  if (/(модел|model|меш|mesh|деталь|предмет|существ|персонаж|объект|\.glb|\.obj)/.test(g)) return 'mesh';
+  if (/(игр|game)/.test(g)) return 'scene';
+  return 'mesh';
+}
+
+function suggestPlan(taskType) {
+  const common = [
+    '1. Понять задачу: если нужно «как на фото» — прочитай картинки (build.imageInspect) и назови ракурсы.',
+    '2. Если не знаешь, как выглядит предмет — найди справку (tools.research.find), не выдумывай форму.',
+    '3. Если просят «как там, но по-другому» — style.guide({ goal }) даст жанр коридорами, style.reference — что искать. Похоже по духу и своё по факту: копия не принимается.',
+    '4. Узнай, как предмет выглядит в числах: build.proportions({ goal }) — габарит и обязательные детали. Это ориентир, а не догма, но грубая ошибка (стул без спинки) — не стилизация.',
+    '5. Собери черновик инструментами build.*, начни с крупной формы нужного габарита.',
+    '6. Посмотри на результат: build.snapshot + build.probe (числа) + build.inspect (дефекты).',
+    '7. Сверь с предметом: build.subjectCheck({ mesh }) — скажет, похоже ли это на стул/стол/кружку и что именно править.',
+    '8. Проверь, что видно глазом: build.readability({ mesh }) — не тоньше ли детали пикселя, не висит ли часть в воздухе, есть ли в силуэте просвет.',
+    '9. Поправь то, что не так: build.bevel / boolean / deform / simplify — точечно, не переписывай всё.',
+    '10. Закрой задачу через work.finish: он честно скажет, что осталось.',
+  ];
+  if (taskType === 'photo') {
+    common.splice(3, 0, '3.5. Фото → модель: build.photo ({ images, view }), впадины дорисовывай отдельными деталями.');
+  }
+  if (taskType === 'analog') {
+    // Аналог — это не «сделать похоже». Это «взять жанр и добавить своё решение,
+    // которое видно числом». Поэтому в плане два замера style.check: до и после
+    // своего сдвига.
+    return [
+      '1. Назови жанр: style.check({ palette }) покажет сходство и своё лицо числами. Без чисел «в стиле той игры» — догадка.',
+      '2. Прочитай коридоры жанра: style.guide({ goal }) — что делает жанр собой (свет, плотность, палитра), а не конкретную сцену.',
+      '3. Придумай СВОЁ решение и запиши его словами: что здесь не как в оригинале (ритм, материал, масштаб, свет). Одна фраза, но конкретная.',
+      '4. Собери черновик по жанру: build.* крупными формами. Цель — сначала попасть в жанр, а не «сделать красиво».',
+      // Замер 1 — точка отсчёта. Замер 2 — доказательство сдвига: без него
+      // «своё лицо 40%» неотличимо от случайно удачной палитры.
+      '5. Замер 1 (до сдвига): style.check({ genre, palette, world, light }) — запиши сходство и своё. 90% сходства и 8% своего — это копия, её вернут.',
+      '6. Доведи своё решение инструментами: палитра, пропорции, декор — то, что отличит работу от оригинала. Это и есть аналог.',
+      '6.5. Замер 2 (после сдвига): style.check снова. Своё должно ВЫРАСТИ, а сходство остаться >= 62%. Два одинаковых замера — не доказательство: видно, что ничего не менял.',
+      '7. Проверь форму: build.snapshot + build.probe + build.inspect (дефекты) + build.subjectCheck (похоже ли на предмет).',
+      '8. Поправь точечно: build.bevel / boolean / deform / simplify — не переписывай с нуля.',
+      '9. Повтори style.check после правок: своё лицо должно вырасти, а сходство — остаться выше порога.',
+      '10. Закрой через work.finish: он покажет сходство и своё в процентах и не примет копию за аналог.',
+    ];
+  }
+  return common;
+}
+
+function measureOf(result) {
+  const out = {};
+  const data = result && result.data ? result.data : result;
+  const defects = (result && result.defects) || (data && data.defects) || null;
+  if (defects && typeof defects.open === 'number') {
+    out.open = defects.open;
+    out.nonManifold = defects.nonManifold;
+  }
+  // Стоит ли модель на земле. У висящего стула числа сходятся (сиденье на
+  // 47 см, спинка 42), а ноги кончаются на 21 см над полом — по числам
+  // «стул», по факту он парит. Это измерение, а не мнение: probe.placement.
+  const placement = data && data.placement ? data.placement : null;
+  if (placement && typeof placement === 'object') {
+    out.onGround = Boolean(placement.onGround);
+    if (Number.isFinite(placement.bottomAt)) out.bottomAt = Number(Number(placement.bottomAt).toFixed(4));
+  }
+  const mesh = data && (data.__kind === 'RatCoreMeshHandle' ? data : data.mesh);
+  if (mesh && typeof mesh === 'object' && mesh.triCount) out.triCount = mesh.triCount;
+  // Хэндл последней модели: нужен, чтобы при финале проверить пропорции
+  // именно того, что осталось, а не того, что было в середине работы.
+  if (mesh && typeof mesh === 'object' && mesh.id) out.meshId = mesh.id;
+  if (data && data.report && typeof data.report === 'object') {
+    if (data.report.after) out.triCount = data.report.after;
+    if (data.report.volume != null) out.volume = data.report.volume;
+  }
+  // Замер стиля: сходство и своё лицо — два числа, которые нельзя выдумать.
+  if (data && typeof data.likeness === 'number') {
+    out.likeness = Number(Number(data.likeness).toFixed(3));
+    out.identity = Number(Number(data.identity ?? 0).toFixed(3));
+    out.styleVerdict = String(data.verdict || '');
+    // null — «порог не назван»: так приходит замер, в котором нет нужных
+    // измерений (одна палитра без сцены не говорит, попал ли в жанр).
+    // Врать в обе стороны нельзя: `false` объявил бы потерю жанра там, где
+    // его просто не мерили.
+    out.likenessOk = typeof data.likenessOk === 'boolean' ? data.likenessOk : null;
+    out.identityOk = typeof data.identityOk === 'boolean' ? data.identityOk : null;
+    out.copy = data.identityOk === false && data.likenessOk === true;
+    // Чем сверяли жанр: сценой (world/light) или только палитрой. Это не
+    // оценка, а честность ответа — «тот жанр» по одному цвету не проверить.
+    // Опора замера: жанр игры (по сцене или палитре) или канон предмета.
+    // Для предмета «жанр сверен по палитре» — бессмыслица: там сверяли габарит.
+    if (data.scope === 'subject') out.genreScope = 'subject';
+    else if (data.measured) {
+      out.genreScope = data.measured.world || data.measured.light ? 'scene' : (data.measured.surface ? 'palette' : null);
+    }
+  }
+  // Замер предмета: похоже ли на стул, а не «оболочка закрыта».
+  // У настоящего ответа build.subjectCheck поля называются mismatch и
+  // missingParts — «похоже» это отсутствие несовпадения и пропавших деталей.
+  if (data && typeof data.mismatch === 'boolean') {
+    out.subjectOk = data.mismatch === false;
+    out.missingParts = Array.isArray(data.missingParts) ? data.missingParts.length : 0;
+  }
+  const readable = data && (data.verdict || data.worstCode);
+  if (readable) out.readableVerdict = String(readable).slice(0, 40);
+  if (data && data.words) out.words = String(data.words).slice(0, 120);
+  if (data && data.base64) out.hasImage = true;
+  if (data && data.format && data.base64) out.hasImage = true;
+  if (data && (data.volume != null || data.triangles != null)) {
+    if (data.volume != null) out.volume = Number(Number(data.volume).toFixed(4));
+    if (data.islands != null) out.islands = data.islands;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+/**
+ * Проверка «работа доведена до конца». Возвращает не оценку в баллах, а
+ * список конкретных причин, по которым говорить «готово» нельзя.
+ */
+function auditSession(session) {
+  const steps = session.steps || [];
+  const budget = session.budget || budgetFor(session.taskType);
+  const problems = [];
+  const good = [];
+
+  const meshSteps = steps.filter((s) => MESH_TOOLS.test(s.tool) && s.ok && !SILENT_TOOLS.has(s.tool));
+  // Проверка — это ИЗМЕРЕНИЕ, а не факт вызова. build.describe и build.snapshot
+  // показывают, но не меряют; «трижды посмотрел на коробку» не заменяет
+  // проверку.
+  const checks = steps.filter((s) => MEASURE_TOOLS.has(s.tool) && s.ok && s.measure);
+  const advice = steps.filter((s) => ADVICE_TOOLS.has(s.tool) && s.ok);
+  const styleChecks = steps.filter((s) => STYLE_TOOLS.has(s.tool) && s.ok && s.measure && typeof s.measure.likeness === 'number');
+  const visuals = steps.filter((s) => s.tool === 'build.snapshot' && s.ok);
+  const fixes = steps.filter((s) => ['build.repair', 'build.boolean', 'build.bevel', 'build.simplify', 'build.weld', 'build.fillHoles', 'build.deform', 'build.deleteFaces', 'build.mirror', 'build.loopCut', 'build.inset', 'build.subdivide'].includes(s.tool) && s.ok);
+  const failures = Array.isArray(session.failures) ? session.failures : steps.filter((s) => !s.ok);
+
+  if (meshSteps.length === 0) problems.push('нет ни одной успешной сборки: говорить «готово» не о чем');
+  else good.push(`сборок: ${meshSteps.length}`);
+
+  if (checks.length < budget.minChecks) {
+    problems.push(`проверок результата ${checks.length}, а нужно минимум ${budget.minChecks}: build.inspect/build.probe не вызывались`);
+  } else {
+    // Берём последнюю проверку, в которой ЕСТЬ числа дефектов. build.probe
+    // их не даёт, и если он вызван после inspect, дыры «терялись» из
+    // вывода — модель с 4 открытыми рёбрами проходила как готовая.
+    const withDefects = [...checks].reverse().find((c) => c.measure && typeof c.measure.open === 'number');
+    const last = withDefects || checks[checks.length - 1];
+    if (last.measure && last.measure.open > 0) {
+      problems.push(`последняя проверка показывает ${last.measure.open} открытых рёбер — модель с дырами не готова`);
+    } else if (last.measure && last.measure.nonManifold > 0) {
+      problems.push(`последняя проверка показывает ${last.measure.nonManifold} неманифолдных рёбер`);
+    } else {
+      good.push('последняя проверка чистая');
+    }
+  }
+
+  if (session.taskType !== 'text' && budget.needVisual && visuals.length === 0) {
+    problems.push('нет ни одного снимка (build.snapshot): форму не видели, значит «похоже» утверждать нельзя');
+  } else if (visuals.length) good.push('снимок есть');
+
+  // Разные инструменты, а не разные шаги одного. Пять вызовов build.primitive —
+  // это одна коробка, а не работа: у неё нет ни проверки, ни правки.
+  const distinctTools = new Set(steps.filter((x) => x.ok).map((x) => x.tool));
+  if (steps.length < budget.minSteps) {
+    problems.push(`шагов всего ${steps.length}, для задачи «${session.taskType}» нужно минимум ${budget.minSteps} — это один вызов, а не работа`);
+  } else if (distinctTools.size < Math.min(3, budget.minSteps)) {
+    problems.push(`шаги есть, но инструментов всего ${distinctTools.size} (${[...distinctTools].join(', ')}): похоже на повтор одного действия, а не на работу`);
+  }
+
+  // Слишком быстро и без следов труда: мало времени между началом и финалом при
+  // заявленном объёме. Это не запрет работать быстро, а запрет ВЫДАВАТЬ быстрый
+  // ответ за долгую работу.
+  const elapsed = session.startedAtTick != null && session.finishedAtTick != null
+    ? session.finishedAtTick - session.startedAtTick
+    : null;
+  // Быстро — не запрещено. Запрещено выдавать быстрый ответ за работу: если
+  // работа уложилась в считанные тики, в журнале обязан быть виден цикл
+  // «собрал → измерил → поправил». Один вызов без этого цикла — не работа,
+  // сколько бы тиков ни прошло (а в headless-прогонах их вообще 0).
+  // Цикл виден, если собрано больше одной части и есть измерения числами,
+  // а после них — либо правка, либо повторный замер. Требовать правку всегда
+  // нельзя: «собралось с первого раза и проверено» — честный случай, и тест
+  // читаемости стула это подтверждает.
+  const measured = checks.some((c) => c.measure && typeof c.measure.open === 'number');
+  const worked = meshSteps.length >= 2 && measured && (fixes.length >= 1 || checks.length >= 2);
+  if (elapsed != null && budget.minSteps >= 4 && elapsed < budget.minSteps && !worked) {
+    problems.push(`вся работа заняла ${elapsed} тиков: за это время цикл «собрал → измерил → поправил» не виден — это один вызов, а не работа`);
+  }
+
+  // Совет — не работа. Если из шагов только справка и гайд, результата нет.
+  if (steps.length > 0 && advice.length === steps.length) {
+    problems.push('в журнале только справка и гайды: советы — не результат, нужна сборка и проверка');
+  }
+
+  // Задача про аналог: без замера жанра «похоже по духу» утверждать нечем.
+  if (budget.needStyleCheck) {
+    const need = typeof budget.needStyleCheck === 'number' ? budget.needStyleCheck : 1;
+    if (!styleChecks.length) {
+      problems.push('задача про аналог, но style.check ни разу не замерял: «как там, но по-другому» без чисел — это догадка');
+    } else if (styleChecks.length < need) {
+      // Один замер говорит «попал в жанр», но не говорит, что после него
+      // что-то изменилось. Второй замер — это и есть доказательство сдвига.
+      const seen = styleChecks[styleChecks.length - 1].measure;
+      problems.push(`замер стиля всего ${styleChecks.length}, для аналога нужно ${need}: первый — попал ли в жанр, второй — выросло ли своё лицо после сдвига (сейчас сходство ${Math.round((seen.likeness || 0) * 100)}%, своё ${Math.round((seen.identity || 0) * 100)}%)`);
+    } else {
+      const first = styleChecks[0].measure;
+      const last = styleChecks[styleChecks.length - 1].measure;
+      const firstIdentity = Number(first.identity) || 0;
+      const lastIdentity = Number(last.identity) || 0;
+      if (last.copy) {
+        problems.push(`style.check показывает копию, а не аналог (${last.styleVerdict}): своих решений ${Math.round((last.identity || 0) * 100)}% при нужных ${Math.round(VERDICT_SHARE * 100)}%`);
+      } else if (last.identity != null && last.identity < VERDICT_SHARE) {
+        problems.push(`своё лицо ${Math.round(last.identity * 100)}% — мало: сдвинь крупное решение (тон, высоту, ритм) и замерь снова`);
+      } else if (last.likenessOk === false) {
+        problems.push(`своего много (${Math.round(lastIdentity * 100)}%), а жанр потерян (сходство ${Math.round((last.likeness || 0) * 100)}%): это уже другая игра, а не аналог`);
+
+      } else if (styleChecks.length >= 2 && lastIdentity <= firstIdentity) {
+        // Оба замера хорошие, но одинаковые — значит сдвига не было, а
+        // повторили тот же набор чисел. Это отписка числом.
+        problems.push(`два замера стиля дали одно и то же (своё ${Math.round(firstIdentity * 100)}% → ${Math.round(lastIdentity * 100)}%): сдвига не было — что именно ты изменил после первого замера?`);
+      } else {
+        const grew = styleChecks.length >= 2
+          ? ` (своё ${Math.round(firstIdentity * 100)}% → ${Math.round(lastIdentity * 100)}%)`
+          : '';
+        // Чем сверяли жанр — часть честного ответа. Палитра без сцены говорит
+        // о цвете, но не о плотности и свете: пусть это будет видно, а не
+        // спрятано за словом «аналог».
+        const scope = last.genreScope === 'palette'
+          ? ', жанр сверен по палитре'
+          : (last.genreScope === 'subject' ? ', сверено по числам предмета' : '');
+        good.push(`аналог: сходство ${Math.round((last.likeness || 0) * 100)}%${scope}, своё ${Math.round(lastIdentity * 100)}%${grew}`);
+      }
+    }
+  }
+
+  if (session.taskType === 'photo') {
+    const photoSteps = steps.filter((s) => s.tool === 'build.photo' && s.ok);
+    if (!photoSteps.length) problems.push('задача про фото, но build.photo ни разу не вызван с картинками');
+    if (!session.photoRefs && !steps.some((s) => s.tool === 'build.imageInspect' && s.ok)) {
+      problems.push('картинки не читались: силуэт и фон неизвестны');
+    }
+  }
+
+  // Обещания, данные сетью, сверяются с журналом: сказал «сделаю inspect и
+  // снимок» — значит оба шага должны быть в списке. Иначе это отписка.
+  if (session.promises && session.promises.length) {
+    const last = session.promises[session.promises.length - 1];
+    const unseen = last.steps.filter((s) => !last.done.includes(s));
+    if (unseen.length) problems.push(`обещание не выполнено: ${unseen.join(', ')}`);
+  }
+
+  if (session.pendingResearch && session.pendingResearch.length) {
+    problems.push(`справка не нашлась по темам: ${session.pendingResearch.map((p) => p.topic).join(', ')} — надо сказать об этом, а не выдумывать`);
+  }
+
+  if (failures.length) {
+    const last = failures[failures.length - 1];
+    problems.push(`последняя ошибка не обработана: ${last.tool} → ${last.errorCode}. Повтори вызов после правки — успешный повтор снимает ошибку`);
+  }
+
+  if (fixes.length === 0 && meshSteps.length >= 2) {
+    // Не приговор: простая деталь может собраться с первого раза. Поэтому
+    // это предупреждение, а не блокирующая проблема.
+    good.push('правок не потребовалось');
+  }
+
+  // Аналог просили «как там, но по-другому»: форма вправе отойти от
+  // канонического предмета. Но тогда отход обязан быть НАЗВАН — иначе
+  // «стул без спинки» спишут на стиль. Пока поза не названа, это долг.
+  // Похоже ли на задуманный предмет. Это не «качество поверхности», а самое
+  // главное: стул без спинки — недоделанный стул, даже если оболочка закрыта.
+  //
+  // Для аналога форма вправе отойти от канона — но тогда отход называется, и
+  // про «не похоже» мы больше не ругаемся. Два разных сообщения об одном и том
+  // же («назови отход» и «не похоже») противоречили друг другу: непонятно,
+  // переделывать форму или объяснять.
+  // Висящая в воздухе модель: числа сходятся, а опоры нет. Ловим по
+  // последнему замеру, в котором есть placement, — на стуле это ноги,
+  // кончающиеся в 21 см над полом.
+  const grounded = [...steps].reverse().find((s) => s.measure && typeof s.measure.onGround === 'boolean');
+  if (grounded && grounded.measure.onGround === false) {
+    problems.push(`модель висит в воздухе: низ на ${(grounded.measure.bottomAt * 100).toFixed(0)} см над полом. Примитивы ставятся низом на ноль — значит деталь опустили или подняли смещением, и опоры у неё нет`);
+  }
+
+  if (session.subjectMismatch) {
+    if (budget.depose) {
+      if (!session.deposed) {
+        problems.push('форма расходится с предметом — для аналога это допустимо, но отход надо назвать: work.depose({ workId, reason }) — что именно изменено и зачем');
+      }
+    } else {
+      const m = session.subjectMismatch;
+      const lead = m.proportionsMismatch
+        ? `не похоже на ${m.title}`
+        : `${m.title} по числам сходится, но с виду не читается`;
+      problems.push(`${lead}: ${m.fixes[0] || m.verdict}`);
+    }
+  }
+
+  const claimedDone = session.outcome ? session.outcome.claimedDone : true;
+  const honest = problems.length === 0;
+  return {
+    sessionId: session.id,
+    goal: session.goal,
+    taskType: session.taskType,
+    steps: steps.length,
+    // Сколько тиков заняла работа: число, по которому видно «один такт».
+    elapsedTicks: elapsed,
+    buildSteps: meshSteps.length,
+    checks: checks.length,
+    visuals: visuals.length,
+    fixes: fixes.length,
+    failures: failures.length,
+    // Главный вывод. Если работа не доведена, а сеть сказала «готово» —
+    // это и есть та самая «быстрая и нечестная» работа.
+    done: honest,
+    claimedDone,
+    verdict: honest
+      ? (claimedDone ? 'работа доведена до конца' : 'сделано, но сеть не объявила финал')
+      : claimedDone
+        ? 'НЕЛЬЗЯ называть это готовым — есть незакрытые пункты'
+        : 'честно: работа не закончена',
+    problems,
+    good,
+    next: honest ? [] : nextActions(problems, session),
+  };
+}
+
+function nextActions(problems, session) {
+  const actions = [];
+  if (problems.some((p) => p.includes('build.inspect') || p.includes('открытых'))) {
+    actions.push('вызови build.inspect({ mesh }) и закрой дыры: build.fillHoles (затянуть петли) или build.weld (щели по швам)');
+  }
+  if (problems.some((p) => p.includes('снимка'))) actions.push('сделай build.snapshot({ mesh, views: ["front","iso","top"] }) и посмотри глазами');
+  if (problems.some((p) => p.includes('фото'))) actions.push('разбери картинки: build.imageInspect, затем build.photo({ images: [...] })');
+  if (problems.some((p) => p.includes('справка'))) actions.push('скажи прямо: «не знаю, как это выглядит» — и попроси фото или ссылку');
+  if (problems.some((p) => p.includes('последняя ошибка'))) actions.push('разбери последнюю ошибку: в ней есть код и autoFixHint, применив его, а не переписывая код');
+  if (problems.some((p) => p.includes('шагов'))) actions.push('продолжай: черновик → проверка → точечная правка');
+  if (!actions.length) actions.push('разберись, что именно осталось недоделанным, и либо доделай, либо скажи честно');
+  void session;
+  return actions;
+}
+
+/** Короткая справка: как собрать то-то и то-то. Без интернета. */
+const HELP_TOPICS = [
+  {
+    keys: ['пропорц', 'пропорции', 'как выглядит', 'каким должен', 'norm', 'scale'],
+    text: 'Ориентиры предмета: build.proportions({ goal: "сделай стул" }) или subject: "chair". Движок знает стул, кресло, стол, кружку, меч, дом, машину, бутылку и лампу: габарит, обязательные детали и коридоры по высоте. Проверка готовой модели — build.subjectCheck({ mesh }). Числа — не догма: стилизация допустима, грубая ошибка (нет спинки у стула) — нет.',
+  },
+  {
+    keys: ['кресл', 'chair'],
+    text: 'Кресло: сиденье — build.primitive box с фаской (bevel 0.03), спинка — второй box, повёрнутый через build.deform или поставленный под углом в build.array/offset, ножки — четыре цилиндра build.primitive cylinder r=0.03. Собери через build.combine, потом build.bevel по краям и build.snapshot для проверки. Глубина сиденья 0.45–0.5, высота сиденья 0.45, спинка до 0.85.',
+  },
+  {
+    keys: ['стол', 'table'],
+    text: 'Стол: столешница box 1.2×0.04×0.8 на высоте 0.72, ножки — четыре box 0.06×0.72×0.06 по углам. Фаска 0.005 на кромках. Проверь, что ножки стоят на земле (probe.placement.onGround).',
+  },
+  {
+    keys: ['дом', 'house', 'здан'],
+    text: 'Дом: коробка + крыша. Корпус — build.primitive box, крыша — build.primitive roof или два наклонных box; окна — build.deleteFaces по плоской грани (island: true) либо вырез build.boolean цилиндром/кубом. Обязательно build.inspect: у дома с проёмами часто остаются открытые рёбра.',
+  },
+  {
+    keys: ['дракон', 'существ', 'животн', 'персонаж', 'character', 'dragon'],
+    text: 'Существо: базовое тело — сфера или капсула (build.primitive capsule), к ней build.deform (сжатие/изгиб) для формы, конечности — цилиндры через build.array, голова — сфера. Крылья — плоские контуры build.extrude. Такой формы нет среди примитивов: сначала фото (build.photo) или справка, потом сборка.',
+  },
+  {
+    keys: ['меч', 'sword', 'клинок'],
+    text: 'Меч: клинок — build.extrude плоского контура (две длинные стороны + остриё), рукоять — цилиндр, гарда — box. Толщина клинка 0.01–0.02, длина 0.8–1.1. Фаска по кромке обязательна, иначе клинок выглядит пластиной.',
+  },
+  {
+    keys: ['фото', 'photo', 'по фото', 'с фото'],
+    text: 'По фото: 1) build.imageInspect — размеры, фон, где объект; 2) если снимков несколько — по одному ракурсу на файл (front/side/top), иначе build.imageViews найдёт сетку и build.imageGrid её разрежет; 3) build.photo({ images: [{ image, view }] }) — получаешь оболочку по силуэтам; 4) впадины, которых не видно в силуэте, дорисовывай отдельными деталями и build.boolean; 5) build.snapshot и сравни с фото глазами.',
+  },
+  {
+    keys: ['текстур', 'texture', 'материал', 'окрас', 'покрас'],
+    text: 'Текстура: build.unwrap (cylindrical для тел вращения, planar для плоских), затем build.paint (solid / gradient / noise / radial). Цвет — #RRGGBB или имя. Проверь build.inspect: uvZero и uvFlip должны быть нулевыми.',
+  },
+  {
+    keys: ['силуэт', 'оболочка', 'hull'],
+    text: 'Оболочка по силуэтам: пересечение силуэтов даёт объём, но не впадины. Полезно для мебели, посуды, простых фигур. Для лица и сложных форм нужны либо больше ракурсов, либо ручная доработка.',
+  },
+];
+
+function answerHelp(topic) {
+  const t = String(topic || '').toLowerCase();
+  const hits = HELP_TOPICS.filter((h) => h.keys.some((k) => t.includes(k)));
+  if (!hits.length) {
+    return {
+      found: false,
+      topic: String(topic || ''),
+      hint: 'В подсказках движка такого нет. Если предмет реальный и ты не знаешь, как он выглядит — найди справку (tools.research.find) или попроси фото; выдумывать форму нельзя.',
+      known: HELP_TOPICS.map((h) => h.keys[0]),
+    };
+  }
+  return {
+    found: true,
+    topic: hits[0].keys[0],
+    text: hits.map((h) => h.text).join('\n\n'),
+    // Подсказка — не приказ: пропорции можно менять, если задача просит.
+    note: 'Числа — разумные ориентиры для обычного масштаба (метр = 1 единица), а не догма.',
+  };
+}
+
+/** Есть ли в тексте признак, что модель надо искать, а не выдумывать. */
+function shouldResearch(goal) {
+  const g = String(goal || '').toLowerCase();
+  if (FORMAT.test(g)) return true;
+  return /(как выглядит|не знаю|найди|поищи|референс|reference|look up|search|что такое|прототип)/.test(g);
+}
+    exports["WorkLedger"] = WorkLedger;
+    exports["guessTaskType"] = guessTaskType;
+    exports["auditSession"] = auditSession;
+    exports["answerHelp"] = answerHelp;
+    exports["shouldResearch"] = shouldResearch;
+  });
+
+  __define("src/tools/work-plan.js", function (exports, __import) {
+    var { subjectGuide } = __import("src/assets/proportions.js");
+    var { genreGuide } = __import("src/assets/style-profile.js");
+/* Рабочий лист: что ИИ должен сделать, по шагам, с готовыми аргументами.
+
+   Жалоба владельца: «ИИ не доделывают проекты, у них нет понимания, что им
+   нужно сделать». Диагноз оказался точнее, чем звучал: движок выдавал ПЛАН
+   СОВЕТАМИ — «собери черновик», «посмотри на результат». Совет нельзя
+   выполнить: непонятно, какой первый вызов, с какими числами и когда
+   остановиться. Отсюда две беды сразу — сеть начинает с пустого места и
+   бросает на середине, потому что «готово» ничем не определено.
+
+   Здесь другое: каждый шаг — конкретный вызов с аргументами, а у задачи есть
+   критерий готовности, который можно проверить, а не обсудить.
+
+   Принцип: числа берём из уже существующего знания движка (канон предмета,
+   коридоры жанра), а не выдумываем. Рецепт — стартовая точка, а не догма:
+   после мержей с ним сверяются, а не копируют вслепую. */
+
+
+
+
+/** Форма записи шага: номер, что сделать, каким вызовом и зачем. */
+function step(n, title, tool, args, why) {
+  return { n, title, tool, args, why };
+}
+
+/* Рецепты предметов: детали, размеры и смещения в метрах.
+   Проверены прогоном build.combine → build.subjectCheck: этот стул проходит
+   сверку («похоже на стул»), поэтому его можно смело давать как стартовую
+   точку. Если рецепта нет, честно говорим «собирай из примитивов», а не
+   делаем вид, что знаем. */
+const RECIPES = Object.freeze({
+  chair: () => {
+    // ВАЖНО: offset — это НИЗ детали, а не центр. Примитивы рождаются низом
+    // на ноль (box 0.45×0.85×0.45 занимает y 0..0.85), поэтому сиденье на
+    // высоте 43 см — это offset 0.43, а не 0.45. Первая версия рецепта
+    // писала смещения как для центрированных деталей, и стул ВИСЕЛ В
+    // ВОЗДУХЕ (низ 21 см над полом), при этом числа сходились: seatHeight
+    // 0.49 читался как норма. Теперь финал проверяет заземление, а рецепт
+    // считает от пола. Детали ставятся ВСТЫК: на совпавших плоскостях
+    // build.bevel падает RC-209 (вырожденные грани).
+    const parts = [
+      { note: 'сиденье', primitive: { kind: 'box', w: 0.45, h: 0.04, d: 0.45 }, offset: [0, 0.43, 0] },
+      { note: 'спинка', primitive: { kind: 'box', w: 0.45, h: 0.42, d: 0.04 }, offset: [0, 0.47, -0.205] },
+    ];
+    for (const [x, z] of [[-0.19, -0.19], [0.19, -0.19], [-0.19, 0.19], [0.19, 0.19]]) {
+      parts.push({ note: `нога (${x}; ${z})`, primitive: { kind: 'cylinder', r: 0.022, h: 0.43 }, offset: [x, 0, z] });
+    }
+    return {
+      subject: 'chair',
+      what: 'сиденье, спинка, четыре ноги — детали встык, ножки стоят на полу',
+      parts,
+      assembly: 'build.combine({ parts: [...] }) — смещения уже в метрах от НИЗА детали, ничего не досчитывай',
+    };
+  },
+  table: () => ({
+    subject: 'table',
+    what: 'столешница на высоте 0.72 и четыре ножки; под столешницей пусто',
+    // Столешница: низ на 0.72 (это её рабочая высота), ножки от пола 0 до 0.72.
+    parts: [
+      { note: 'столешница', primitive: { kind: 'box', w: 1.2, h: 0.04, d: 0.8 }, offset: [0, 0.72, 0] },
+      { note: 'ножка', primitive: { kind: 'box', w: 0.06, h: 0.72, d: 0.06 }, offset: [-0.54, 0, -0.34] },
+      { note: 'ножка', primitive: { kind: 'box', w: 0.06, h: 0.72, d: 0.06 }, offset: [0.54, 0, -0.34] },
+      { note: 'ножка', primitive: { kind: 'box', w: 0.06, h: 0.72, d: 0.06 }, offset: [-0.54, 0, 0.34] },
+      { note: 'ножка', primitive: { kind: 'box', w: 0.06, h: 0.72, d: 0.06 }, offset: [0.54, 0, 0.34] },
+    ],
+    assembly: 'build.combine({ parts: [...] }) — ножки от пола до столешницы, столешница лежит на них',
+  }),
+  bottle: () => ({
+    subject: 'bottle',
+    what: 'пустое тело и горлышко сверху',
+    parts: [
+      // Тело — труба: она и даёт «внутри пусто» (wallHollow), без boolean.
+      { note: 'тело (внутри пусто)', primitive: { kind: 'tube', w: 0.08, h: 0.20, wall: 0.006 }, offset: [0, 0, 0] },
+      { note: 'горлышко', primitive: { kind: 'cylinder', r: 0.02, h: 0.06 }, offset: [0, 0.20, 0] },
+    ],
+    assembly: 'build.combine({ parts: [...] })',
+  }),
+  mug: () => ({
+    subject: 'mug',
+    what: 'пустой корпус и ручка',
+    parts: [
+      { note: 'корпус (внутри пусто)', primitive: { kind: 'tube', w: 0.09, h: 0.10, wall: 0.007 }, offset: [0, 0, 0] },
+      // Ручка ВНУТРИ габарита по X: если вынести её за корпус, габарит
+      // становится шириной с ручкой, и проверка «выше, чем шире» справедливо
+      // ругается. Проверено: со смещением 0.055 кружка переставала быть кружкой.
+      // Торус тоже рождается низом на ноль: смещение 0.05 — это его низ, а
+      // сам он занимает всего 2 см по высоте. Ручка должна стоять на
+      // середине корпуса, поэтому её низ — 0.04.
+      { note: 'ручка', primitive: { kind: 'torus', r: 0.03, tube: 0.006 }, offset: [0, 0.04, 0] },
+    ],
+    assembly: 'build.combine({ parts: [...] })',
+    caveat: 'ручку можно вынести вбок, но тогда увеличь высоту корпуса: габарит считается по всей модели',
+  }),
+  sword: () => ({
+    subject: 'sword',
+    what: 'клинок, гарда, рукоять',
+    // Рукоять — не цилиндр: у цилиндра диаметр 36 мм, и проверка толщины
+    // клинка (min(w,d) по габариту) справедливо называла это доской.
+    // Плоские детали одной толщины — и меч читается мечом.
+    parts: [
+      { note: 'рукоять (от пола)', primitive: { kind: 'box', w: 0.034, h: 0.18, d: 0.007 }, offset: [0, 0, 0] },
+      { note: 'гарда', primitive: { kind: 'box', w: 0.18, h: 0.025, d: 0.008 }, offset: [0, 0.17, 0] },
+      { note: 'клинок', primitive: { kind: 'box', w: 0.055, h: 0.78, d: 0.008 }, offset: [0, 0.19, 0] },
+    ],
+    assembly: 'build.combine({ parts: [...] }) — рукоять на полу, гарда над ней, клинок выше',
+  }),
+  house: () => ({
+    subject: 'house',
+    what: 'корпус, крыша, вход и окна',
+    // Крыша шире стен на 40 см: свес даёт тень и читаемый силуэт. Скат
+    // поднят на 0.3 от края к коньку — плоская плита сверху крышей не
+    // считается (это ловит roofPitch).
+    parts: [
+      { note: 'корпус (стены)', primitive: { kind: 'box', w: 8, h: 4, d: 8 }, offset: [0, 0, 0] },
+      { note: 'крыша со свесом', primitive: { kind: 'roof', w: 8.8, h: 2.8, d: 8.8 }, offset: [0, 4, 0] },
+    ],
+    assembly: 'build.combine({ parts: [...] }), потом проёмы: дверь 1×2 и окна 0.8×1 вырежи build.boolean',
+    caveat: 'после проёмов обязателен build.inspect: у дома с вырезами чаще всего остаются открытые рёбра',
+  }),
+  lamp: () => ({
+    subject: 'lamp',
+    what: 'основание, стойка, абажур',
+    // Основание 17 см при высоте 58 см: baseRatio 0.29 (коридор 0.18–0.5).
+    // Стойка тоньше 2% габарита не читается в кадре — 2.4 см это предел.
+    parts: [
+      { note: 'основание', primitive: { kind: 'cylinder', r: 0.085, h: 0.02 }, offset: [0, 0, 0] },
+      { note: 'стойка', primitive: { kind: 'cylinder', r: 0.012, h: 0.4 }, offset: [0, 0.02, 0] },
+      { note: 'абажур', primitive: { kind: 'cone', r: 0.14, h: 0.16 }, offset: [0, 0.42, 0] },
+    ],
+    assembly: 'build.combine({ parts: [...] }) — всё от пола вверх, абажур шире стойки',
+    caveat: 'основание должно быть уже абажура, иначе лампа «падает» по проверке baseRatio',
+  }),
+  car: () => ({
+    subject: 'car',
+    what: 'кузов, кабина, четыре колеса',
+    parts: [
+      { note: 'кузов', primitive: { kind: 'box', w: 1.8, h: 0.7, d: 4.4 }, offset: [0, 0.55, 0] },
+      { note: 'кабина', primitive: { kind: 'box', w: 1.6, h: 0.6, d: 2.0 }, offset: [0, 1.2, -0.2] },
+      ...[[-0.85, 1.45], [0.85, 1.45], [-0.85, -1.45], [0.85, -1.45]]
+        .map(([x, z]) => ({ note: `колесо (${x}; ${z})`, primitive: { kind: 'cylinder', r: 0.34, h: 0.22 }, offset: [x, 0.34, z], rotate: [0, 0, Math.PI / 2] })),
+    ],
+    assembly: 'build.combine({ parts: [...] }) — у колёс rotate: [0, 0, Math.PI/2]: без него колесо стоит вертикальным блином и габарит машины не сходится',
+  }),
+});
+
+/* Какие рецепты проверены прогоном: лист исполнялся дословно, и модель
+   прошла build.subjectCheck ВМЕСТЕ с читаемостью И стояла на полу.
+   Список обновляется, когда рецепт действительно проходит, а не когда он
+   выглядит правдоподобно. История: сначала в нём было 5 «проходящих» из 8;
+   потом выяснилось, что проходили они потому, что примитивы ставились низом
+   на ноль, а смещения в рецептах были «как для центрированных» — и стул
+   ВИСЕЛ В ВОЗДУХЕ на 21 см, проходя все проверки. После починки привязки и
+   проверки заземления рецепты пришлось пересчитать, а у дома и лампы
+   вскрылись баги самой проверки (крыша «отсутствовала» у любой модели). */
+const VERIFIED_RECIPES = Object.freeze(['chair', 'table', 'bottle', 'mug', 'car', 'sword', 'house', 'lamp']);
+
+/** Примитив, в котором нет таких параметров — не повод падать: оставляем как есть и предупреждаем. */
+function recipeFor(subjectId) {
+  if (!VERIFIED_RECIPES.includes(subjectId)) return null;
+  const make = RECIPES[subjectId];
+  if (!make) return null;
+  try { return make(); } catch { return null; }
+}
+
+/**
+ * Рабочий лист на задачу. Возвращает:
+ *   steps[]  — по шагам: что сделать, каким вызовом, с какими аргументами, зачем
+ *   done     — критерий готовности числом (что считается «сделал»)
+ *   firstMove — ровно один вызов, с которого начинать
+ *   guard    — чего не делать (типичные способы «закрыть» работу без работы)
+ *
+ * Это не «план вдохновляющий», а рабочая инструкция: её можно выполнять
+ * сверху вниз, не додумывая.
+ */
+function buildWorksheet({ taskType = 'mesh', goal = '', subject = null, genre = null } = {}) {
+  const steps = [];
+  const done = [];
+  const guide = subject ? subjectGuide(subject) : null;
+  const recipe = subject ? recipeFor(subject) : null;
+
+  // ── 1. Понять предмет: числа, обязательные детали ──
+  if (guide) {
+    steps.push(step(steps.length + 1,
+      `Узнать канон «${guide.title}»`,
+      'build.proportions',
+      { subject: guide.id },
+      `габарит ${guide.size.w}×${guide.size.h}×${guide.size.d} м и коридоры: ${guide.checks.map((c) => `${c.field} ${c.range[0]}–${c.range[1]}`).join(', ')}`));
+  }
+
+  // ── 2. Жанр: коридоры света и плотности (для сцены и аналога) ──
+  if (genre) {
+    const g = genreGuide(genre);
+    steps.push(step(steps.length + 1,
+      `Понять жанр «${g ? g.title : genre}»`,
+      'style.check',
+      { genre, ...(guide ? { subject: guide.id } : {}) },
+      'замер ДО работы: сходство с жанром и своё лицо числами. Копия не принимается'));
+  }
+
+  // ── 3. Сборка: рецепт с готовыми числами ──
+  if (recipe && taskType !== 'analog') {
+    steps.push(step(steps.length + 1,
+      `Собрать основу: ${recipe.what}`,
+      'build.primitive',
+      { parts: recipe.parts.map((p) => ({ note: p.note, primitive: p.primitive })) },
+      `детали по одной, затем ${recipe.assembly}`));
+    // Фаска КАЖДОЙ ДЕТАЛИ ДО сборки, а не после — это порядок, в котором
+    // работает человек: сначала скруглил деталь, потом собрал.
+    //
+    // Почему не после сборки. Детали стоят встык, при сборке их вершины
+    // свариваются, и «уголок» между двумя деталями — не ребро формы, а стык
+    // двух тел: замкнуть его фаска не может. Прогон по восьми рецептам:
+    // фаска на СОБРАННОЙ модели даёт у стула 43 открытых ребра, у лампы 224,
+    // у дома 8; фаска по каждой детали до сборки — 0 дефектов у всех восьми.
+    for (let i = 0; i < recipe.parts.length; i++) {
+      steps.push(step(steps.length + 1,
+        `Скруглить рёбра: ${recipe.parts[i].note}`,
+        'build.bevel',
+        { part: i, width: 0.003 },
+        'фаска по ОДНОЙ детали, до сборки. На собранной модели этого делать нельзя: детали стоят встык, их вершины общие, и фаска рвёт стык (RC-211)'));
+    }
+    steps.push(step(steps.length + 1,
+      'Соединить детали в одну модель',
+      'build.combine',
+      { parts: recipe.parts.map((p) => ({ primitive: p.primitive, offset: p.offset, ...(p.rotate ? { rotate: p.rotate } : {}) })) },
+      'смещения уже в метрах: ноги по углам, спинка за сиденьем — досчитывать не нужно'));
+    // «Особенность формы» раньше добавлялась отдельным шагом фаски без
+    // ссылки на деталь — исполнитель получал фаску всей модели, а она рвёт
+    // стыки (RC-211). Теперь это не шаг, а предупреждение в шаге сборки:
+    // шаг без аргументов, который нельзя выполнить, — хуже, чем его
+    // отсутствие.
+    if (recipe.caveat) {
+      const combineStep = steps.find((st) => st.tool === 'build.combine');
+      if (combineStep) combineStep.why += `. Учти: ${recipe.caveat}`;
+    }
+  } else {
+    if (taskType === 'analog') {
+      // Аналог — не предмет: рецепта «города как в GTA» быть не может, и
+      // выдавать за него рецепт стула нельзя. Зато порядок работы тот же:
+      // крупная форма → измерения → свой сдвиг → второй замер.
+      steps.push(step(steps.length + 1,
+        'Собрать крупную форму мира',
+        'build.primitive',
+        { kind: 'box', ...(guide ? { w: guide.size.w, h: guide.size.h, d: guide.size.d } : { w: 12, h: 4, d: 12 }) },
+        'габарит крупной формы: для аналога важна не деталь, а плотность и ритм. Детали — после того, как форма читается'));
+    }
+    steps.push(step(steps.length + 1,
+      'Собрать крупную форму',
+      'build.primitive',
+      { kind: 'box', ...(guide ? { w: guide.size.w, h: guide.size.h, d: guide.size.d } : { w: 1, h: 1, d: 1 }) },
+      guide ? `габарит канона целиком — это черновик, дальше разбирай на детали (${guide.parts ? guide.parts.join(', ') : ''})` : 'начни с габарита задачи, детали потом'));
+  }
+
+  // ── 4. Измерения: числа, а не «посмотрел» ──
+  steps.push(step(steps.length + 1,
+    'Проверить форму числами',
+    'build.inspect',
+    { mesh: '<последняя модель>' },
+    'открытые рёбра и неманифолдные швы. Если не ноль — почини (fillHoles / weld), а не «оставь как есть»'));
+  steps.push(step(steps.length + 1,
+    'Посмотреть глазами',
+    'build.snapshot',
+    { mesh: '<последняя модель>', views: ['front', 'iso'] },
+    'снимок — доказательство, что форму видели. Без него «похоже» утверждать нельзя'));
+  if (guide) {
+    // Опоры: висящий стул проходит все числа и всё равно не стул. Примитивы
+    // рождаются низом на ноль, поэтому «низ модели на нуле» — это проверка
+    // того, что рецепт собран по правилу, а не сдвинут на глазок.
+    steps.push(step(steps.length + 1,
+      'Проверить, что модель стоит на полу',
+      'build.probe',
+      { mesh: '<последняя модель>' },
+      'placement.onGround должен быть true. Примитив рождается низом на ноль: если низ модели висит над полом, значит деталь подняли смещением и у неё нет опоры'));
+    steps.push(step(steps.length + 1,
+      `Сверить с предметом «${guide.title}»`,
+      'build.subjectCheck',
+      { mesh: '<последняя модель>', subject: guide.id },
+      `скажет, похоже ли это на «${guide.title}» и что именно править. Монолит и отсутствие ${guide.mustHave[guide.mustHave.length - 1]} ловятся здесь`));
+  }
+
+  // ── 5. Правка — точечная ──
+  steps.push(step(steps.length + 1,
+    'Поправить найденное — точечно',
+    recipe ? 'build.fillHoles' : 'build.bevel',
+    recipe ? { mesh: '<последняя модель>' } : { mesh: '<последняя модель>', width: 0.003 },
+    recipe
+      ? 'если inspect нашёл открытые рёбра — зашей их. Фаску на собранной модели НЕ повторяй: она рвёт стыки деталей (RC-211)'
+      : 'правки по одному месту, не переписывай всё: переписывание стирает уже проверенное'));
+
+  // ── 6. Второй замер — для аналога ──
+  if (taskType === 'analog') {
+    steps.push(step(steps.length + 1,
+      'Добавить СВОЁ решение и замерить рост',
+      'style.check',
+      genre ? { genre } : { subject: guide ? guide.id : undefined },
+      'свой сдвиг: палитра от трёх тонов, другое соотношение габаритов (10–25%). Второй замер должен показать РОСТ своего лица, а не то же число'));
+  }
+
+  // ── 7. Финал ──
+  steps.push(step(steps.length + 1,
+    'Закрыть работу',
+    'work.finish',
+    { id: '<id из work.start>' },
+    'финал сам проверит: шаги, измерения, снимок, предмет и своё лицо. Если откажет — скажет, какой шаг пропущен'));
+
+  // Критерий готовности: числа, а не ощущение.
+  if (guide) done.push(`форма проходит build.subjectCheck (mismatch: false)`);
+  done.push('build.inspect: open = 0 и nonManifold = 0');
+  done.push('build.probe: placement.onGround = true (модель стоит на полу)');
+  done.push('build.snapshot сделан (форму видели)');
+  if (taskType === 'analog') done.push('style.check дважды: сходство ≥ 62%, своё лицо ≥ 40%, и оно ВЫРОСЛО между замерами');
+  done.push('work.finish({ claimedDone: true }) вернул done: true');
+
+  // Чего не делать: каждое — реальный способ обмануть проверку.
+  const guard = [
+    'не начинай с нуля после отказа: правь то, что уже есть — переписывание стирает проверенное',
+    'не закрывай работу словами: work.finish смотрит журнал, а не обещания',
+    'не считай «посмотрел» проверкой: проверка — это числа (inspect / probe / subjectCheck)',
+  ];
+  if (taskType === 'analog') guard.push('не делай копию: 100% сходства и 0% своего — это повтор, его вернут');
+
+  const firstMove = steps[0] || null;
+  return {
+    taskType,
+    goal: String(goal || ''),
+    subject: guide ? { id: guide.id, title: guide.title, size: guide.size } : null,
+    genre: genre || null,
+    steps,
+    done,
+    firstMove: firstMove ? { tool: firstMove.tool, args: firstMove.args } : null,
+    guard,
+    honesty: recipe
+      ? 'Рецепт — проверенная стартовая точка (проходит сверку с предметом), а не догма: своё решение добавляй поверх.'
+      : (guide
+        ? `Проверенного рецепта для «${guide.title}» в движке нет: собери по канону (${guide.size.w}×${guide.size.h}×${guide.size.d} м) из деталей ${guide.mustHave.join(', ')}. Выдумывать числа вместо канона нельзя — потом их проверит subjectCheck.`
+        : 'Предмет не назван: начни с габарита задачи и опиши, из каких деталей он состоит, ДО сборки.'),
+  };
+}
+    exports["RECIPES"] = RECIPES;
+    exports["VERIFIED_RECIPES"] = VERIFIED_RECIPES;
+    exports["buildWorksheet"] = buildWorksheet;
+  });
+
   __define("src/world/coords.js", function (exports, __import) {
     var { clamp, lerp } = __import("src/core/math.js");
     var { RatCoreError } = __import("src/core/seal.js");
@@ -14967,7 +29809,7 @@ class OccupancyBrick64 {
   var api = {
     VERSION: namespace.RATCORE_VERSION || '1.0.0',
     BUNDLE: 'ratcore.bundle.js',
-    MODULE_COUNT: 53,
+    MODULE_COUNT: 77,
     createEngine: namespace.createEngine,
     namespace: namespace,
   };

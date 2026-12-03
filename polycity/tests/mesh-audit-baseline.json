@@ -2,27 +2,27 @@
   "totals": {
     "Город": {
       "meshes": 843,
-      "triangles": 1859788,
-      "watertight": 317,
+      "triangles": 1862440,
+      "watertight": 320,
       "open": 0,
       "nonManifold": 0,
       "degen": 0,
       "uvZero": 0,
       "uvFlip": 0,
       "normalMismatch": 0,
-      "tJunctions": 752544
+      "tJunctions": 752688
     },
     "Каталог": {
-      "meshes": 1536,
-      "triangles": 289760,
-      "watertight": 442,
+      "meshes": 1792,
+      "triangles": 633768,
+      "watertight": 486,
       "open": 0,
       "nonManifold": 0,
       "degen": 0,
       "uvZero": 0,
       "uvFlip": 0,
       "normalMismatch": 0,
-      "tJunctions": 63456
+      "tJunctions": 94298
     }
   },
   "groups": {
@@ -40,15 +40,15 @@
     },
     "Город / near": {
       "meshes": 100,
-      "triangles": 836140,
-      "watertight": 0,
+      "triangles": 838792,
+      "watertight": 3,
       "open": 0,
       "nonManifold": 0,
       "degen": 0,
       "uvZero": 0,
       "uvFlip": 0,
       "normalMismatch": 0,
-      "tJunctions": 364444
+      "tJunctions": 364588
     },
     "Город / far": {
       "meshes": 85,
@@ -292,19 +292,7 @@
     },
     "Каталог / Скамья": {
       "meshes": 64,
-      "triangles": 15168,
-      "watertight": 48,
-      "open": 0,
-      "nonManifold": 0,
-      "degen": 0,
-      "uvZero": 0,
-      "uvFlip": 0,
-      "normalMismatch": 0,
-      "tJunctions": 96
-    },
-    "Каталог / Фонарь": {
-      "meshes": 64,
-      "triangles": 11328,
+      "triangles": 14848,
       "watertight": 0,
       "open": 0,
       "nonManifold": 0,
@@ -312,23 +300,47 @@
       "uvZero": 0,
       "uvFlip": 0,
       "normalMismatch": 0,
-      "tJunctions": 1760
+      "tJunctions": 1024
     },
-    "Каталог / Навес": {
+    "Каталог / Фонарь": {
       "meshes": 64,
-      "triangles": 8256,
-      "watertight": 48,
+      "triangles": 68352,
+      "watertight": 0,
       "open": 0,
       "nonManifold": 0,
       "degen": 0,
       "uvZero": 0,
       "uvFlip": 0,
       "normalMismatch": 0,
-      "tJunctions": 96
+      "tJunctions": 10496
+    },
+    "Каталог / Навес": {
+      "meshes": 64,
+      "triangles": 9856,
+      "watertight": 56,
+      "open": 0,
+      "nonManifold": 0,
+      "degen": 0,
+      "uvZero": 0,
+      "uvFlip": 0,
+      "normalMismatch": 0,
+      "tJunctions": 384
     },
     "Каталог / Стеллаж": {
       "meshes": 64,
-      "triangles": 16320,
+      "triangles": 10880,
+      "watertight": 0,
+      "open": 0,
+      "nonManifold": 0,
+      "degen": 0,
+      "uvZero": 0,
+      "uvFlip": 0,
+      "normalMismatch": 0,
+      "tJunctions": 512
+    },
+    "Каталог / Тумба": {
+      "meshes": 64,
+      "triangles": 5120,
       "watertight": 64,
       "open": 0,
       "nonManifold": 0,
@@ -338,33 +350,21 @@
       "normalMismatch": 0,
       "tJunctions": 0
     },
-    "Каталог / Тумба": {
-      "meshes": 64,
-      "triangles": 4416,
-      "watertight": 48,
-      "open": 0,
-      "nonManifold": 0,
-      "degen": 0,
-      "uvZero": 0,
-      "uvFlip": 0,
-      "normalMismatch": 0,
-      "tJunctions": 96
-    },
     "Каталог / Киоск": {
       "meshes": 64,
-      "triangles": 18240,
-      "watertight": 0,
+      "triangles": 9984,
+      "watertight": 64,
       "open": 0,
       "nonManifold": 0,
       "degen": 0,
       "uvZero": 0,
       "uvFlip": 0,
       "normalMismatch": 0,
-      "tJunctions": 9440
+      "tJunctions": 0
     },
     "Каталог / Велостойка": {
       "meshes": 64,
-      "triangles": 7872,
+      "triangles": 8832,
       "watertight": 0,
       "open": 0,
       "nonManifold": 0,
@@ -372,23 +372,23 @@
       "uvZero": 0,
       "uvFlip": 0,
       "normalMismatch": 0,
-      "tJunctions": 2400
+      "tJunctions": 2304
     },
     "Каталог / Подиум": {
       "meshes": 64,
-      "triangles": 5184,
-      "watertight": 48,
+      "triangles": 6144,
+      "watertight": 64,
       "open": 0,
       "nonManifold": 0,
       "degen": 0,
       "uvZero": 0,
       "uvFlip": 0,
       "normalMismatch": 0,
-      "tJunctions": 96
+      "tJunctions": 0
     },
     "Каталог / Вазон": {
       "meshes": 64,
-      "triangles": 14144,
+      "triangles": 38912,
       "watertight": 0,
       "open": 0,
       "nonManifold": 0,
@@ -396,107 +396,11 @@
       "uvZero": 0,
       "uvFlip": 0,
       "normalMismatch": 0,
-      "tJunctions": 1568
+      "tJunctions": 576
     },
     "Каталог / Стойка указателя": {
       "meshes": 64,
-      "triangles": 9792,
-      "watertight": 0,
-      "open": 0,
-      "nonManifold": 0,
-      "degen": 0,
-      "uvZero": 0,
-      "uvFlip": 0,
-      "normalMismatch": 0,
-      "tJunctions": 1760
-    },
-    "Каталог / Мостик": {
-      "meshes": 64,
-      "triangles": 13632,
-      "watertight": 42,
-      "open": 0,
-      "nonManifold": 0,
-      "degen": 0,
-      "uvZero": 0,
-      "uvFlip": 0,
-      "normalMismatch": 0,
-      "tJunctions": 320
-    },
-    "Каталог / Ограда": {
-      "meshes": 64,
-      "triangles": 9792,
-      "watertight": 48,
-      "open": 0,
-      "nonManifold": 0,
-      "degen": 0,
-      "uvZero": 0,
-      "uvFlip": 0,
-      "normalMismatch": 0,
-      "tJunctions": 96
-    },
-    "Каталог / Стол": {
-      "meshes": 64,
-      "triangles": 6720,
-      "watertight": 48,
-      "open": 0,
-      "nonManifold": 0,
-      "degen": 0,
-      "uvZero": 0,
-      "uvFlip": 0,
-      "normalMismatch": 0,
-      "tJunctions": 96
-    },
-    "Каталог / Шкаф": {
-      "meshes": 64,
-      "triangles": 5184,
-      "watertight": 48,
-      "open": 0,
-      "nonManifold": 0,
-      "degen": 0,
-      "uvZero": 0,
-      "uvFlip": 0,
-      "normalMismatch": 0,
-      "tJunctions": 96
-    },
-    "Каталог / Будка": {
-      "meshes": 64,
-      "triangles": 11328,
-      "watertight": 0,
-      "open": 0,
-      "nonManifold": 0,
-      "degen": 0,
-      "uvZero": 0,
-      "uvFlip": 0,
-      "normalMismatch": 0,
-      "tJunctions": 3552
-    },
-    "Каталог / Водонапорная башня": {
-      "meshes": 64,
-      "triangles": 12864,
-      "watertight": 0,
-      "open": 0,
-      "nonManifold": 0,
-      "degen": 0,
-      "uvZero": 0,
-      "uvFlip": 0,
-      "normalMismatch": 0,
-      "tJunctions": 1696
-    },
-    "Каталог / Газетный киоск": {
-      "meshes": 64,
-      "triangles": 29856,
-      "watertight": 0,
-      "open": 0,
-      "nonManifold": 0,
-      "degen": 0,
-      "uvZero": 0,
-      "uvFlip": 0,
-      "normalMismatch": 0,
-      "tJunctions": 18400
-    },
-    "Каталог / Паркомат": {
-      "meshes": 64,
-      "triangles": 13632,
+      "triangles": 44032,
       "watertight": 0,
       "open": 0,
       "nonManifold": 0,
@@ -506,9 +410,9 @@
       "normalMismatch": 0,
       "tJunctions": 3584
     },
-    "Каталог / Гидрант": {
+    "Каталог / Мостик": {
       "meshes": 64,
-      "triangles": 13632,
+      "triangles": 17808,
       "watertight": 0,
       "open": 0,
       "nonManifold": 0,
@@ -516,11 +420,131 @@
       "uvZero": 0,
       "uvFlip": 0,
       "normalMismatch": 0,
-      "tJunctions": 3104
+      "tJunctions": 3376
+    },
+    "Каталог / Ограда": {
+      "meshes": 64,
+      "triangles": 17672,
+      "watertight": 7,
+      "open": 0,
+      "nonManifold": 0,
+      "degen": 0,
+      "uvZero": 0,
+      "uvFlip": 0,
+      "normalMismatch": 0,
+      "tJunctions": 5424
+    },
+    "Каталог / Стол": {
+      "meshes": 64,
+      "triangles": 7936,
+      "watertight": 47,
+      "open": 0,
+      "nonManifold": 0,
+      "degen": 0,
+      "uvZero": 0,
+      "uvFlip": 0,
+      "normalMismatch": 0,
+      "tJunctions": 1154
+    },
+    "Каталог / Шкаф": {
+      "meshes": 64,
+      "triangles": 11008,
+      "watertight": 0,
+      "open": 0,
+      "nonManifold": 0,
+      "degen": 0,
+      "uvZero": 0,
+      "uvFlip": 0,
+      "normalMismatch": 0,
+      "tJunctions": 4096
+    },
+    "Каталог / Будка": {
+      "meshes": 64,
+      "triangles": 10240,
+      "watertight": 0,
+      "open": 0,
+      "nonManifold": 0,
+      "degen": 0,
+      "uvZero": 0,
+      "uvFlip": 0,
+      "normalMismatch": 0,
+      "tJunctions": 3456
+    },
+    "Каталог / Водонапорная башня": {
+      "meshes": 64,
+      "triangles": 40984,
+      "watertight": 0,
+      "open": 0,
+      "nonManifold": 0,
+      "degen": 0,
+      "uvZero": 0,
+      "uvFlip": 0,
+      "normalMismatch": 0,
+      "tJunctions": 8928
+    },
+    "Каталог / Газетный киоск": {
+      "meshes": 64,
+      "triangles": 27392,
+      "watertight": 0,
+      "open": 0,
+      "nonManifold": 0,
+      "degen": 0,
+      "uvZero": 0,
+      "uvFlip": 0,
+      "normalMismatch": 0,
+      "tJunctions": 15912
+    },
+    "Каталог / Паркомат": {
+      "meshes": 64,
+      "triangles": 27136,
+      "watertight": 0,
+      "open": 0,
+      "nonManifold": 0,
+      "degen": 0,
+      "uvZero": 0,
+      "uvFlip": 0,
+      "normalMismatch": 0,
+      "tJunctions": 576
+    },
+    "Каталог / Гидрант": {
+      "meshes": 64,
+      "triangles": 54144,
+      "watertight": 0,
+      "open": 0,
+      "nonManifold": 0,
+      "degen": 0,
+      "uvZero": 0,
+      "uvFlip": 0,
+      "normalMismatch": 0,
+      "tJunctions": 4096
     },
     "Каталог / Боллард": {
       "meshes": 64,
-      "triangles": 12096,
+      "triangles": 40704,
+      "watertight": 64,
+      "open": 0,
+      "nonManifold": 0,
+      "degen": 0,
+      "uvZero": 0,
+      "uvFlip": 0,
+      "normalMismatch": 0,
+      "tJunctions": 0
+    },
+    "Каталог / Почтовый ящик": {
+      "meshes": 64,
+      "triangles": 4864,
+      "watertight": 64,
+      "open": 0,
+      "nonManifold": 0,
+      "degen": 0,
+      "uvZero": 0,
+      "uvFlip": 0,
+      "normalMismatch": 0,
+      "tJunctions": 0
+    },
+    "Каталог / Велокоррал": {
+      "meshes": 64,
+      "triangles": 13056,
       "watertight": 0,
       "open": 0,
       "nonManifold": 0,
@@ -528,11 +552,35 @@
       "uvZero": 0,
       "uvFlip": 0,
       "normalMismatch": 0,
-      "tJunctions": 1568
+      "tJunctions": 3840
     },
-    "Каталог / Почтовый ящик": {
+    "Каталог / Павильон уличного кафе": {
       "meshes": 64,
-      "triangles": 9024,
+      "triangles": 25088,
+      "watertight": 0,
+      "open": 0,
+      "nonManifold": 0,
+      "degen": 0,
+      "uvZero": 0,
+      "uvFlip": 0,
+      "normalMismatch": 0,
+      "tJunctions": 12832
+    },
+    "Каталог / Уличная колонка": {
+      "meshes": 64,
+      "triangles": 47608,
+      "watertight": 0,
+      "open": 0,
+      "nonManifold": 0,
+      "degen": 0,
+      "uvZero": 0,
+      "uvFlip": 0,
+      "normalMismatch": 0,
+      "tJunctions": 5328
+    },
+    "Каталог / Мусорный контейнер": {
+      "meshes": 64,
+      "triangles": 20992,
       "watertight": 0,
       "open": 0,
       "nonManifold": 0,
@@ -542,9 +590,9 @@
       "normalMismatch": 0,
       "tJunctions": 2048
     },
-    "Каталог / Велокоррал": {
+    "Каталог / Ретро-телефон": {
       "meshes": 64,
-      "triangles": 10560,
+      "triangles": 18688,
       "watertight": 0,
       "open": 0,
       "nonManifold": 0,
@@ -552,23 +600,23 @@
       "uvZero": 0,
       "uvFlip": 0,
       "normalMismatch": 0,
-      "tJunctions": 3168
+      "tJunctions": 1664
     },
-    "Каталог / Павильон уличного кафе": {
+    "Каталог / Погрузочная тележка": {
       "meshes": 64,
-      "triangles": 17088,
-      "watertight": 0,
+      "triangles": 16384,
+      "watertight": 56,
       "open": 0,
       "nonManifold": 0,
       "degen": 0,
       "uvZero": 0,
       "uvFlip": 0,
       "normalMismatch": 0,
-      "tJunctions": 4704
+      "tJunctions": 128
     },
-    "Каталог / Уличная колонка": {
+    "Каталог / Пожарная лестница": {
       "meshes": 64,
-      "triangles": 13632,
+      "triangles": 15104,
       "watertight": 0,
       "open": 0,
       "nonManifold": 0,
@@ -576,7 +624,7 @@
       "uvZero": 0,
       "uvFlip": 0,
       "normalMismatch": 0,
-      "tJunctions": 3712
+      "tJunctions": 2560
     }
   }
 }

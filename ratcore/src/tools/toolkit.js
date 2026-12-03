@@ -31,6 +31,38 @@ import {
   buildSdfGeometry,
 } from '../assets/mesh-builder.js';
 import { inspectMeshInput, parseModelText } from '../assets/mesh-import.js';
+import {
+  catmullClark, bevelAllEdges, mirrorAxis, loopCut, insetFace, deleteFaces,
+  moveVertexSet, selectVertices, weldByPosition, fillHoles,
+} from '../assets/mesh-topology.js';
+import { booleanMeshes } from '../assets/mesh-csg.js';
+import { arrayInstances, deformMesh, simplifyMesh } from '../assets/mesh-ops.js';
+import { encodePng, probeMesh, renderMeshViews, toBase64 } from '../assets/mesh-inspect.js';
+import { cleanHull, marchingCubes, silhouetteOf, visualHullField } from '../assets/photo-sculpt.js';
+import { cropSilhouette, findViewSheet, gridTiles, inspectImage, readImage } from '../assets/image-tools.js';
+import { describeShape, paintTexture, planarUnwrap } from '../assets/mesh-surface.js';
+import { lintRecipe, repairRecipe } from '../assets/recipe-lint.js';
+import { guessSubject, subjectGuide, checkSubject, SUBJECTS } from '../assets/proportions.js';
+import { buildWorksheet } from './work-plan.js';
+import { readabilityReport } from '../assets/mesh-readability.js';
+import { GENRES, guessGenre, genreGuide, analogyVerdict, subjectRefVerdict, measureSurface, measurePalette, distinctHues, describeSurface } from '../assets/style-profile.js';
+import { sanitizeResult } from './guard-protocol.js';
+import { voxelSurfaceReport, packScene, unpackScene, minecraftModelToMesh, meshToVoxelHints } from '../assets/minecraft-bridge.js';
+import {
+  buildStructure, buildSchematic, buildDatapack, functionFile, simpleHouse,
+  blocksToCommands, packFormatFor, PACK_FORMATS, buildZip, inspectZip, checkBlockId,
+} from '../assets/minecraft-datapack.js';
+import { sanitizeFile, sanitizePackage, decodeText, stripHiddenChars } from '../assets/mod-sanitize.js';
+import { addMod, buildEngineMod, buildMinecraftMod, planFromRequest, modCapabilities, checkModName } from '../assets/mod-pipeline.js';
+import {
+  inspectLink, prepareAsset, createProposalQueue, marketRules, minecraftModelBoxes,
+  parseAnyModel, sniffFormat, sha256Hex, plural,
+} from '../assets/mod-market.js';
+import { scanPackage, scanCode, quarantine } from '../assets/mod-antivirus.js';
+import { textureFromPattern, blockModelFromBoxes, buildResourcePack, buildModBundle, installPlan, soundBytesFromSamples } from '../assets/mod-build.js';
+import { profileCalls, parallelReport, frameBudget } from './perf-profile.js';
+import { WorkLedger, answerHelp, auditSession, guessTaskType, shouldResearch } from './work-ledger.js';
+import { ConductBook, LEVELS, VIOLATIONS, levelFor, MANUAL_BLOCKED_KINDS } from './conduct-ledger.js';
 import { Software3DRenderer } from '../render/software-3d.js';
 import { packRGBA } from '../assets/raster.js';
 import { encodeWire2Frame, decodeWire2Frame, fastCdcSplit, diffFastCdcChunks } from '../compress/wire2.js';
@@ -81,7 +113,10 @@ function nowMs() {
 export function createRatCoreEngine(config = {}) {
   const seed = Number(config.seed ?? 1337) | 0;
   const profile = resolveModuleProfile(config);
-  const vault = createToolGuardVault();
+  // Русские названия для сообщений: в долг протокола идёт «стул», а не «chair».
+const SUBJECT_TITLES = Object.fromEntries(SUBJECTS.map((x) => [x.id, x.title]));
+
+const vault = createToolGuardVault();
   // Барьер 1: одноразовый захват печати исключительно официальным toolkit
   const mint = vault.claimMintAuthority('ratcore-toolkit');
   const clock = createClock(config.clock || {});
@@ -104,6 +139,10 @@ export function createRatCoreEngine(config = {}) {
   const snapshots = new Map();
   const operationLog = [];
   const undoStack = [];
+  // Одна очередь предложений на движок: ИИ кладёт ссылку, человек решает.
+  // Держим её здесь, а не внутри инструмента, иначе состояние теряется между
+  // вызовами и «подтверждение» подтверждает пустоту.
+  const marketQueue = createProposalQueue();
   const memoCache = new Map();
   const perfCounters = new Map();
   const knownWireCdcHashes = new Set();
@@ -138,6 +177,13 @@ export function createRatCoreEngine(config = {}) {
   let fastAssistant = null;         // быстрый помощник
   let renderChain = null;           // каскад рендера
   let autoSave = null;              // автосейв
+  const workLedger = new WorkLedger(); // честный журнал работы ИИ
+  // Текущая работа. Если ИИ не передал workId в контекст вызова, шаг всё равно
+  // попадёт в журнал — иначе «работа» состоит из одного вызова, а проверка
+  // финала видит пустоту и ругается на пустоту вместо настоящей причины.
+  // Это НЕ поблажка: журнал от этого строже, а не мягче.
+  let currentWorkId = null;
+  const conductBook = new ConductBook();   // протокол нарушений и долгов
 
   let fxSys = null;
   let gameAiSys = null;
@@ -163,6 +209,16 @@ export function createRatCoreEngine(config = {}) {
 
   function wrapTool(toolName, fn) {
     return function wrappedTool(args = {}, ctx = {}) {
+      // workId можно не передавать каждым вызовом: берём текущий. Но помечаем
+      // подстановку: ошибка вызова, который сеть не отнесла к работе (пробный
+      // subjectCheck, кривой хэндл в inspect), не должна становиться долгом
+      // работы. Успешный шаг в журнал попадает — иначе «работа» пуста.
+      // Сами work.* не считаются шагами работы: иначе «finish» дописывает шаг
+      // в тот журнал, который только что проверял, и повторное «готово»
+      // выглядит как новая работа.
+      if (!ctx.workId && currentWorkId && !toolName.startsWith('work.')) {
+        ctx = { ...ctx, workId: currentWorkId, autoWorkId: true };
+      }
       const start = nowMs();
       const traceId = ctx.traceId || `tr-${String(nextTraceNum++).padStart(4, '0')}`;
       const agentId = ctx.agentId || 'local';
@@ -174,13 +230,98 @@ export function createRatCoreEngine(config = {}) {
         }
       }
 
+      // Протокол нарушений. Если по работе висят долги уровня «испытательный
+      // срок» или «карантин», часть инструментов не выполняется. Заблокировано
+      // ровно то, чем подменяют работу (новая форма вместо починки старой), а
+      // починка и измерения доступны всегда — иначе из карантина нет выхода.
+      if (ctx.workId) {
+        const gate = conductBook.gate({ workId: ctx.workId, tool: toolName });
+        if (!gate.allowed) {
+          // Отказ протокола — не шаг работы и не ошибка инструмента. Раньше он
+          // попадал в журнал, «съедал» бюджет шагов и вдобавок записывался как
+          // ignored_error: сеть получала наказание за то, что движок её сам же
+          // остановил.
+          return {
+            ok: false,
+            data: null,
+            error: {
+              code: 'RC-313',
+              message: `CONDUCT_BLOCKED: ${toolName} заблокирован — ${gate.title}`,
+              autoFixHint: `${gate.reason} ${gate.fix}`,
+              extra: {
+                level: gate.level,
+                blockedTool: toolName,
+                unlock: gate.unlock,
+                // Что именно разрешено сейчас — чтобы не перебирать на ощупь.
+                conduct: conductBook.status({ workId: ctx.workId }),
+                can: (typeof canDo === 'function' ? canDo(ctx.workId) : null),
+              },
+            },
+            tick: clock.tick,
+            costMs: Math.max(0, nowMs() - start),
+            traceId,
+          };
+        }
+      }
       try {
+        // Входные аргументы НЕ фильтруем здесь намеренно: инструмент знает
+        // свой предмет лучше общего правила и даёт точный код (RC-203 «NaN в
+        // геометрии» вместо «что-то не так в аргументах»). Если же порча всё же
+        // просочится в ответ, её поймает проверка ниже.
         const data = fn(args || {}, { ...ctx, traceId, agentId, dryRun: Boolean(ctx.dryRun) });
+        // Авто-проверка формы у каждого build.*: после любой сборки сразу
+        // говорим, закрыта ли оболочка и сколько в ней разрывов. Раньше это
+        // надо было просить отдельным build.inspect, и нейросеть про него
+        // забывала — модель с дырами уходила в сцену как готовая.
+        const selfCheck = needsSelfCheck(toolName, data);
+        // Если вызывающий передал workId, шаг сам попадает в журнал: сети
+        // забывают вести записи, и тогда «работой» оказывается один вызов.
+        if (ctx.workId) {
+          workLedger.log({
+            id: ctx.workId,
+            tool: toolName,
+            ok: true,
+            note: '',
+            result: selfCheck ? { data, defects: selfCheck } : { data },
+          });
+          // Запоминаем модель, которую оставила работа: при финале проверяем
+          // пропорции именно её, а не того, что было в середине.
+          const built = data && (data.__kind === 'RatCoreMeshHandle' ? data : (data.mesh && data.mesh.__kind === 'RatCoreMeshHandle' ? data.mesh : null));
+          if (built) workLedger.rememberMesh(ctx.workId, built);
+        }
         const costMs = Math.max(0, nowMs() - start);
         recordPerf(toolName, costMs);
         if (operationLog.length === 8192) operationLog.splice(0, 4096);
         operationLog.push({ tool: toolName, tick: clock.tick, agentId, traceId, dryRun: Boolean(ctx.dryRun), costMs });
-        const res = { ok: true, data, error: null, tick: clock.tick, costMs, traceId };
+        // Антибаг на выходе: успех без данных и NaN внутри ответа — это не
+        // успех. Лучше честный отказ с адресом, чем число, на котором сеть
+        // построит следующий шаг и не поймёт, откуда взялась чушь.
+        const safe = sanitizeResult(data, { tool: toolName });
+        const res = safe && safe.ok === false && safe.guarded
+          ? { ok: false, data: null, error: safe.error, tick: clock.tick, costMs, traceId, guarded: safe.guarded }
+          : { ok: true, data, error: null, tick: clock.tick, costMs, traceId };
+        if (selfCheck) res.defects = selfCheck;
+        if (ctx.workId) {
+          // Обещанный шаг выполнен — отмечаем, чтобы обещание не висело.
+          const session = workLedger.get(ctx.workId);
+          if (session && Array.isArray(session.promises) && session.promises.length) {
+            const p = session.promises[session.promises.length - 1];
+            const hit = p.steps.find((s) => !p.done.includes(s) && (s.includes(toolName) || toolName.includes(s)));
+            if (hit) p.done.push(hit);
+          }
+          // Шаг уже записан выше; здесь ищем нарушения по нему.
+          const sessionForConduct = workLedger.get(ctx.workId);
+          const events = conductBook.inspectCall({
+            workId: ctx.workId, tool: toolName, ok: true, result: res, session: sessionForConduct,
+          });
+          if (events && events.length) attachConduct(res, events, ctx.workId);
+          // Успешный повтор после ошибки — это починка. Протокол долг уже снял
+          // (resolve внутри inspectCall), но журнал работы обязан увидеть то же
+          // самое: иначе аудит ругает за ошибку, которой больше нет.
+          if (events.some((e) => e && e.resolved && e.kind === 'ignored_error')) {
+            workLedger.clearFailure(ctx.workId, toolName);
+          }
+        }
         if (ctx.memoize && ctx.idempotencyKey) {
           memoCache.set(`${toolName}:${clock.tick}:${ctx.idempotencyKey}`, res);
         }
@@ -189,18 +330,345 @@ export function createRatCoreEngine(config = {}) {
         const costMs = Math.max(0, nowMs() - start);
         recordPerf(toolName, costMs);
         const code = err instanceof RatCoreError ? err.code : 'RC-999';
+        if (ctx.workId && !ctx.autoWorkId) {
+          workLedger.log({ id: ctx.workId, tool: toolName, ok: false, errorCode: code, note: err && err.message ? err.message : '' });
+        }
         const message = err && err.message ? err.message : String(err);
         const autoFixHint = (err && (err.autoFixHint || err.hint)) || 'Проверь аргументы через tools.help() или tools.discover().';
+        // Сначала протокол: он решает, считается ли эта ошибка нарушением.
+        // Ошибка «чистого» инструмента (кривой хэндл в inspect, неверный
+        // аргумент probe) нарушением не является — и журнал не должен потом
+        // говорить «последняя ошибка не обработана» про то, чего протокол не
+        // заметил. Один источник правды: решение протокола.
+        let events = [];
+        if (ctx.workId && !ctx.autoWorkId) {
+          events = conductBook.inspectCall({
+            workId: ctx.workId, tool: toolName, ok: false,
+            result: null, session: workLedger.get(ctx.workId),
+          }) || [];
+          const counted = events.some((e) => e && !e.resolved);
+          workLedger.log({
+            id: ctx.workId, tool: toolName, ok: false, errorCode: code, note: message,
+            trackFailure: counted,
+          });
+        }
+        let extra = (err && err.extra) || null;
+        if (events.length) {
+          extra = { ...(extra || {}), conduct: conductBook.status({ workId: ctx.workId }), violations: events.map(violationView) };
+        }
         return {
           ok: false,
           data: null,
-          error: { code, message, autoFixHint, extra: err?.extra || null },
+          error: { code, message, autoFixHint, extra },
           tick: clock.tick,
           costMs,
           traceId,
         };
       }
     };
+  }
+
+  /* Похожа ли сделанная модель на задуманный предмет.
+
+     Зачем. Всё, что ниже, — числа: габарит, объём, площадки, профиль. Ни
+     один из них не отвечает на вопрос «это стул или табурет», хотя человек
+     отвечает мгновенно. Ответ даёт сверка с ориентирами предмета
+     (assets/proportions.js): ищем сиденье, меряем, сколько поднимается над
+     ним, смотрим, пусто ли под столешницей.
+
+     Смотрим ПОСЛЕДНЮЮ модель работы: если сеть собирала стул и в конце
+     пересобрала крупную форму, проверять надо то, что осталось. */
+  function checkWorkSubject(session) {
+    if (!session) return null;
+    const subject = session.subject || guessSubject(session.goal || '');
+    if (!subject) return null;
+    // Последний успешный шаг, который дал меш.
+    const steps = Array.isArray(session.steps) ? session.steps : [];
+    let lastMesh = null;
+    for (const st of steps) {
+      if (!st.ok || !st.measure) continue;
+      if (st.measure.meshId) lastMesh = st.measure.meshId;
+    }
+    // Запасной путь: measureOf может не увидеть хэндл, если инструмент вернул
+    // его не в поле data.mesh. Тогда смотрим на модель, которую движок
+    // запомнил последней успешной сборкой (session.lastMesh обновляет wrapTool).
+    const handle = lastMesh || session.lastMesh || null;
+    if (!handle) {
+      return {
+        subject,
+        title: (subjectGuide(subject) || {}).title || subject,
+        mismatch: true,
+        verdict: 'нечего проверять: ни одной сборки, которая оставила модель',
+        checks: [],
+        missingParts: [],
+        fixes: ['собери модель: build.primitive / build.combine, потом build.probe и build.inspect'],
+        measured: null,
+      };
+    }
+    let probe;
+    let read;
+    try {
+      const entry = vault.readSealedMeshById(handle, 'work.finish');
+      probe = probeMesh(entry.buffers.positions, entry.buffers.indices);
+      read = readabilityReport(entry.buffers.positions, entry.buffers.indices, { subject, size: probe.size });
+    } catch {
+      return null;
+    }
+    const result = checkSubject(subject, probe);
+    if (!result) return null;
+    // Пропорции отвечают «стул ли это», читаемость — «видно ли, что это стул».
+    // Одно без другого не работает: модель с верными числами и ножками из
+    // проволоки проходит по высотам и всё равно выглядит плохо.
+    return {
+      ...result,
+      readability: read,
+      // Две разные беды, и лечить их надо по-разному:
+      //   proportionsMismatch — «это не стул» (высоты, детали, монолит);
+      //   readability         — «стул, но на картинке не разобрать» (толщина,
+      //                         висящие части, силуэт без просвета).
+      proportionsMismatch: Boolean(result.mismatch),
+      mismatch: Boolean(result.mismatch || (read && !read.ok)),
+      verdict: [result.verdict, read && !read.ok ? read.verdict : ''].filter(Boolean).join('. '),
+      fixes: [...(result.fixes || []), ...((read && read.issues) || []).map((i) => i.fix)],
+    };
+  }
+
+  /* Что сейчас разрешено и что нет — коротким списком для RC-313.
+     Запрет без карты разрешённого заставляет перебирать на ощупь. */
+  function canDo(workId) {
+    const status = conductBook.status({ workId });
+    const level = LEVELS.find((l) => l.id === status.level) || LEVELS[0];
+    const blockedTools = level.blocked.filter((t) => t !== 'finish-as-done');
+    return {
+      allowed: ['build.inspect', 'build.probe', 'build.snapshot', 'build.describe', 'build.fillHoles', 'build.weld', 'build.bevel', 'build.boolean', 'build.repair', 'build.deleteFaces', 'build.simplify', 'build.moveVertices', 'build.select', 'build.deform', 'build.photo', 'build.imageInspect', 'work.finish', 'work.audit', 'work.help'],
+      allowedLists: 'починка, измерения, снимки, фото, справка и сама ветка conduct.*',
+      blocked: blockedTools,
+      rule: 'Запрет снимается делом, а не словами: статус conduct.status({ id }) показывает, какие долги висят и какой шаг первый.',
+    };
+  }
+
+  /* Перевести незакрытые пункты вердикта в нарушения протокола.
+
+     Почему по тексту, а не по коду: вердикт пишет человеку, и формулировки
+     там человеческие. Держим соответствие явной таблицей — так видно, что
+     именно считается нарушением, и легко добавить новый пункт. */
+  function fileViolationsFromAudit(session, claimedDone) {
+    const report = auditSession(session);
+    const workId = session.id;
+    const known = new Set(conductBook.status({ workId }).debts.map((d) => d.kind));
+    const add = (kind, message, evidence = null) => {
+      // Протокол уже записал этот долг по ходу работы (например, дыры нашлись
+      // авто-проверкой build.*). Второй такой же долг — это двойной штраф за
+      // одну ошибку, и он же ломает «повторность».
+      if (known.has(kind)) return null;
+      known.add(kind);
+      return conductBook.record({ workId, kind, message, evidence });
+    };
+    // Повторность: если такое нарушение уже было в этой работе — вес растёт.
+    const repeatOf = (kind) => session.steps.filter((s) => s.violationKind === kind).length;
+    for (const p of report.problems) {
+      // Порядок важен: сначала узкие признаки. Раньше /проверк/ стоял первым,
+      // и текст «последняя проверка показывает 4 открытых рёбер» попадал в
+      // no_verification вместо mesh_with_holes — движок ругал не за то.
+      const kind = /открытых рёбер|неманифолд/i.test(p) ? 'mesh_with_holes'
+        : /снимк/i.test(p) ? 'blind_build'
+          : /фото|картинк/i.test(p) ? 'missing_photo'
+            : /шагов всего|один вызов, а не работа/i.test(p) ? 'one_shot'
+              : /проверок результата/i.test(p) ? 'no_verification'
+                : /справк/i.test(p) ? 'invented_shape'
+                  : /не обработана/i.test(p) ? 'ignored_error'
+                    : null;
+      if (!kind) continue;
+      const debt = add(kind, p);
+      if (debt) {
+        const repeat = repeatOf(kind);
+        if (repeat > 0) debt.weight += Math.round(VIOLATIONS[kind].weight * 0.5 * Math.min(2, repeat));
+      }
+    }
+    // empty_claim заводим только если его ещё нет: повторные попытки «готово»
+    // разбирает claim() своим repeated_claim с падающим весом. Иначе за одну
+    // и ту же попытку начислялось 45 + 45 и счёт улетал в космос.
+    if (claimedDone && !report.done) add('empty_claim', report.verdict);
+    return report;
+  }
+
+  /* Вид нарушения для ответа инструмента: только то, что нужно прочитать. */
+  function violationView(event) {
+    if (!event) return null;
+    if (event.resolved) return { resolved: true, kind: event.kind, title: event.title };
+    return {
+      kind: event.kind,
+      title: event.title,
+      weight: event.weight,
+      means: event.means,
+      fix: event.fix,
+      message: event.message,
+    };
+  }
+
+  /* Приделать к ответу сведения о нарушениях так, чтобы данные инструмента
+     не пострадали: data остаётся ровно тем, чем была (иначе следующий вызов
+     получит не хэндл, а обёртку — RC-101). */
+  function attachConduct(res, events, workId) {
+    res.violations = events.map(violationView).filter(Boolean);
+    const status = conductBook.status({ workId });
+    res.conduct = {
+      level: status.level,
+      title: status.title,
+      score: status.score,
+      firstStep: status.firstStep,
+      release: status.release,
+      // Если нарушение только что снято — говорим: старание засчитывается.
+      closed: res.violations.filter((v) => v.resolved).length,
+    };
+    return res;
+  }
+
+  /* Дешёвая авто-проверка результата сборки.
+
+     Что проверяем и почему именно это: после любой правки формы опасны три
+     вещи — дыры (видно на просвет), неманифолдные рёбра (импортёр такое не
+     примет) и вывернутые нормали (деталь светится изнутри). Всё остальное
+     (UV, T-стыки) полезно, но не смертельно, поэтому в сводку идёт только
+     когда дефектов нет по главному.
+
+     Проверка обязана быть дешёвой: она выполняется ПОСЛЕ каждой сборки. */
+  function needsSelfCheck(toolName, data) {
+    if (!toolName.startsWith('build.')) return null;
+    if (toolName === 'build.lint' || toolName === 'build.repair' || toolName === 'build.describe') return null;
+    if (!data || typeof data !== 'object') return null;
+    const handle = data.__kind === 'RatCoreMeshHandle' ? data
+      : data.mesh && data.mesh.__kind === 'RatCoreMeshHandle' ? data.mesh : null;
+    if (!handle) return null;
+    let entry;
+    try {
+      entry = vault.readSealedMesh(handle, 'build.inspect');
+    } catch {
+      return null;
+    }
+    const defects = meshDefects(entry.buffers);
+    const verdict = defects.open === 0 && defects.nonManifold === 0
+      ? 'оболочка закрыта'
+      : `есть дефекты: открытых рёбер ${defects.open}, неманифолдных ${defects.nonManifold}`;
+    return {
+      open: defects.open,
+      nonManifold: defects.nonManifold,
+      degen: defects.degen,
+      watertight: defects.open === 0 && defects.nonManifold === 0,
+      verdict,
+    };
+  }
+
+  /* Правка готового меша: прочитать из хранилища, применить операцию над
+     числами, собрать заново через тот же buildIndexedGeometry. Возвращает
+     новый запечатанный меш и короткий отчёт о правке.
+
+     Почему не «вернуть буферы»: снаружи сырые буферы запрещены (RC-101), а
+     инструмент, который их отдаёт, ломал бы главное свойство движка. Здесь
+     даже результат правки проходит полный конвейер: сварка, ориентация,
+     нормали, развёртка, бюджет. */
+  function editMesh(args, toolName, ctx, fn, { color = null, keepUv = false } = {}) {
+    assertMeshHandle(args.mesh, toolName);
+    const entry = vault.readSealedMesh(args.mesh, toolName);
+    // Запечатанный меш хранится с разрывом вершин по граням (у куба 24
+    // вершины, а не 8): так правильно рисовать острые рёбра, но для правки
+    // топологии это катастрофа — фаска считает каждую грань отдельной
+    // деталью и разваливает модель на пластины. Поэтому перед операцией
+    // свариваем по координатам и работаем со связной сеткой.
+    const welded = weldByPosition(
+      Array.from(entry.buffers.positions),
+      Array.from(entry.buffers.indices).reduce((acc, v, i) => {
+        if (i % 3 === 0) acc.push([v]);
+        else acc[acc.length - 1].push(v);
+        return acc;
+      }, []),
+    );
+    const result = fn({ positions: welded.positions, indices: welded.indices });
+    if (!result.indices.length) {
+      throw new RatCoreError('RC-103', `${toolName}: после правки не осталось граней`,
+        'Проверь параметры: возможно, выбрано слишком много (удаление всех граней) или сжатие до нуля.');
+    }
+    // Своя развёртка (build.unwrap): если операция вернула UV, передаём их в
+    // конвейер как есть — иначе он пересчитает проекцию и развёртка пропадёт.
+    let ownUvs = result.uvs && result.uvs.length === result.positions.length / 3 * 2
+      ? result.uvs
+      : null;
+    // Развёртка: остров на каждую грань (см. uvMode ниже). Другой вариант —
+    // наследовать UV исходных вершин — проверен прогоном и оказался ХУЖЕ: у
+    // полоски фаски вершины взяты из двух граней, и знак UV на полоске
+    // расходится с соседями (6 перевёрнутых треугольников против 0 у острова
+    // на грань).
+    const geom = buildIndexedGeometry({
+      positions: result.positions,
+      indices: result.indices,
+      uvs: ownUvs,
+      color: color || args.color || '#8fb8d8',
+      // Правка меняет форму, но не замысел: обход выравниваем, чтобы новая
+      // геометрия не оказалась вывернутой из-за отражения или разреза.
+      // smooth:false — плоские нормали, иначе на фаске свет «плывёт»;
+      // weld:true — сохранить связность: у результата должны быть общие
+      // рёбра, иначе следующая правка не найдёт соседей.
+      orient: true,
+      weld: true,
+      // planar — остров на грань: полоска фаски с нормалью под 45° получает
+      // свою проекцию, и рисунок на ней не перевёрнут. 'projected' здесь давал
+      // 118 перевёрнутых и 36 схлопнутых UV на столе 1.2 м.
+      uvMode: 'planar',
+      // Досшивку T-стыков при правке отключаем. Она нужна там, где сетку
+      // собрали из чужих кусков и на стыке осталась щель; здесь сетка уже
+      // своя и связная. А разрез по T-стыку добавляет грани и рвёт рёбра: на
+      // упрощении сцены из пяти деталей он превращал чистый результат
+      // (814 граней, 0 открытых рёбер) в 893 грани с 10 дырами.
+      stitch: false,
+    });
+    // Пересборка возвращает меш уже в новых координатах, но в хранилище он
+    // попадает только отсюда. Раньше строчка была потеряна, и результат
+    // правки (зеркало, массив) физически не менял модель: границы оставались
+    // прежними, хотя граней становилось вдвое больше.
+    const minted = mintValidatedMesh(geom, {
+      tool: toolName,
+      recipe: { op: toolName, args: { source: entry.id, ...summarizeArgs(args) } },
+      agentId: ctx.agentId, traceId: ctx.traceId,
+    }, { dryRun: ctx.dryRun });
+    if (ctx.dryRun) return { ...minted, report: result.report || null };
+    void keepUv;
+    return {
+      mesh: minted,
+      report: result.report || null,
+      source: entry.id,
+      triCount: minted.triCount,
+      vertexCount: minted.vertexCount,
+    };
+  }
+
+  /* Короткая копия аргументов для провенанса: без мешей и буферов, чтобы
+     журнал не разбухал на мегабайты. */
+  function summarizeArgs(args) {
+    const out = {};
+    for (const [k, v] of Object.entries(args || {})) {
+      if (k === 'mesh' || k === 'json' || k === 'text' || k === 'model' || k === 'positions' || k === 'indices') continue;
+      if (Array.isArray(v) && v.length > 16) { out[k] = `[${v.length} значений]`; continue; }
+      out[k] = v;
+    }
+    return out;
+  }
+
+  /* Проверить, что пришёл именно хэндл меша, а не обёртка инструмента,
+     который вернул { mesh, report, ... }. Это очень частая ошибка: результат
+     build.subdivide передают как mesh, и ToolGuard честно отвечает RC-101 —
+     но не объясняет, что делать. Объясняем. */
+  function assertMeshHandle(handle, toolName) {
+    if (handle && typeof handle === 'object' && handle.mesh && !handle.__kind) {
+      throw new RatCoreError('RC-101',
+        `${toolName}: передан результат инструмента, а нужен сам меш`,
+        'Возьми поле mesh: build.subdivide(...).data.mesh, а не ...data целиком. У build.primitive такой обёртки нет — там data уже меш.');
+    }
+    if (handle && typeof handle === 'object' && handle.data && handle.data.mesh) {
+      throw new RatCoreError('RC-101',
+        `${toolName}: передан полный ответ { ok, data, ... }, а нужен меш`,
+        'Возьми data.mesh из ответа предыдущего инструмента.');
+    }
+    return handle;
   }
 
   function mintValidatedMesh(geom, provenance, { maxTris = 50000, dryRun = false } = {}) {
@@ -512,6 +980,777 @@ export function createRatCoreEngine(config = {}) {
         return { ok: true, source: 'arrays', ...report, defects: null };
       }),
 
+
+      // ─────────────── Модель как данные: правка формы ───────────────
+      //
+      // Ниже — инструменты, которые берут готовый меш, меняют в нём числа
+      // (вершины, грани) и отдают НОВЫЙ меш. Исходный не портится: AssetVault
+      // для того и запечатывает буферы. Это важно для нейросети: она может
+      // пробовать варианты, не теряя предыдущий результат.
+      //
+      // Общая часть — `editMesh`: прочитать меш из хранилища, вызвать
+      // операцию, собрать заново через buildIndexedGeometry (то есть снова
+      // через ToolGuard, а не «в обход»), вернуть новый хэндл и отчёт.
+      // ─────────────── Топология: как работают в блендере ───────────────
+      //
+      // Эти инструменты меняют не положение вершин, а СВЯЗИ между ними:
+      // добавляют грани, режут рёбра, срезают углы. Именно ими делается
+      // форма, которую не собрать из готовых примитивов.
+
+      // Подразбиение: коробка превращается в мягкую форму. 1–3 уровня.
+      subdivide: wrapTool('build.subdivide', (args, ctx) => editMesh(args, 'build.subdivide', ctx, (m) => {
+        const out = catmullClark(m.positions, m.indices, { levels: args.levels ?? 1 });
+        return { positions: out.positions, indices: out.indices, report: { levels: out.levels } };
+      })),
+
+      // Фаска: срезать все рёбра полоской. Главный приём «дорогого» вида —
+      // грань ловит блик, и предмет перестаёт быть мылом.
+      bevel: wrapTool('build.bevel', (args, ctx) => editMesh(args, 'build.bevel', ctx, (m) => {
+        // Топологию меряем ТЕМ ЖЕ конвейером, что и build.inspect: строим
+        // геометрию так же, как её построит editMesh, и считаем дефекты на её
+        // буферах. Иначе метрика и inspect расходятся (на плоской плите
+        // meshDefects по сырым позициям показывал 0 открытых, а inspect — 4).
+        const measure = (pos, idx) => {
+          const g = buildIndexedGeometry({
+            positions: pos, indices: idx, color: '#8fb8d8',
+            orient: true, weld: true, uvMode: 'planar', stitch: false,
+          });
+          const d = meshDefects(g.buffers);
+          return { open: d.open, nonManifold: d.nonManifold, degen: (d.defects || 0) - d.open - d.nonManifold };
+        };
+        const bev = bevelAllEdges(m.positions, m.indices, {
+          width: args.width ?? 0.02,
+          segments: args.segments ?? 1,
+        });
+        const before = measure(m.positions, m.indices);
+        const after = measure(bev.positions, bev.indices);
+        if (after.open > before.open || after.nonManifold > before.nonManifold) {
+          throw new RatCoreError('RC-211',
+            `фаска рвёт оболочку: открытых рёбер ${before.open} → ${after.open}`
+            + (after.nonManifold > before.nonManifold ? `, неманифолдных ${before.nonManifold} → ${after.nonManifold}` : ''),
+            'Детали касаются друг друга (торец одной в теле другой), и стык двух тел фаска замкнуть не может. '
+            + 'Поставь детали встык без перекрытия (ножка кончается там, где начинается сиденье) '
+            + 'или сделай фаску на каждой детали до объединения. Уменьшение width не помогает: рвётся сам стык.');
+        }
+        return { positions: bev.positions, indices: bev.indices, originOf: bev.originOf, report: { segments: bev.segments } };
+      })),
+
+      // Зеркало: половина модели → целая, с гарантированной симметрией.
+      mirror: wrapTool('build.mirror', (args, ctx) => editMesh(args, 'build.mirror', ctx, (m) => {
+        const out = mirrorAxis(m.positions, m.indices, {
+          axis: args.axis || 'x',
+          plane: args.plane ?? 0,
+          weld: args.weld !== false,
+        });
+        return {
+          positions: out.positions,
+          indices: out.indices,
+          report: { keptFaces: out.keptFaces, mirroredFaces: out.mirroredFaces, cutVertices: out.cutVertices },
+        };
+      })),
+
+      // Разрез плоскостью: шов посередине, подготовка под вдавливание.
+      loopCut: wrapTool('build.loopCut', (args, ctx) => editMesh(args, 'build.loopCut', ctx, (m) => {
+        const out = loopCut(m.positions, m.indices, { axis: args.axis || 'y', at: args.at ?? null });
+        return { positions: out.positions, indices: out.indices, report: { cutVertices: out.cutVertices } };
+      })),
+
+      // Вдавить грань: получается рамка/окно/дно.
+      inset: wrapTool('build.inset', (args, ctx) => editMesh(args, 'build.inset', ctx, (m) => {
+        const out = insetFace(m.positions, m.indices, { face: args.face ?? 0, amount: args.amount ?? 0.1 });
+        return { positions: out.positions, indices: out.indices, report: { innerFace: out.innerFace } };
+      })),
+
+      // Стереть грани: вырезать окно, снять крышку.
+      deleteFaces: wrapTool('build.deleteFaces', (args, ctx) => editMesh(args, 'build.deleteFaces', ctx, (m) => {
+        const out = deleteFaces(m.positions, m.indices, {
+          faces: args.faces || [],
+          island: Boolean(args.island),
+          angleDeg: args.angleDeg ?? 30,
+        });
+        return { positions: out.positions, indices: out.indices, report: { removed: out.removed } };
+      })),
+
+      // Сварить вершины по координатам: у внешних моделей (OBJ/STL без
+      // индексов) каждая грань приходит со своими вершинами, и оболочка
+      // «рвётся» на каждом стыке. Протокол раньше советовал build.weld —
+      // а такого инструмента не было. Теперь есть.
+      // Сварить вершины по координатам: у внешних моделей (OBJ/STL без
+      // индексов) каждая грань приходит со своими вершинами, и оболочка
+      // «рвётся» на каждом стыке. Протокол раньше советовал build.weld —
+      // а такого инструмента не было.
+      //
+      // Важно: НЕ через editMesh. editMesh сваривает вершины сам, до вызова
+      // операции, поэтому «сварка» внутри него всегда сообщала welded: 0 —
+      // инструмент был пустышкой и врал отчётом. Здесь сварка честная: берём
+      // сырые буферы модели и меряем, сколько вершин реально совпало.
+      // Сварить вершины по координатам: у внешних моделей (OBJ/STL) каждая
+      // грань часто приходит со своими вершинами, и оболочка «рвётся» на
+      // стыках. Протокол раньше советовал build.weld — а такого инструмента
+      // не было.
+      //
+      // НЕ через editMesh: editMesh сваривает вершины сам, до вызова операции,
+      // поэтому «сварка» внутри него всегда сообщала welded: 0 — инструмент был
+      // пустышкой и врал отчётом. Здесь сварка честная, и отчёт говорит числом,
+      // что стало с моделью.
+      weld: wrapTool('build.weld', (args, ctx) => {
+        assertMeshHandle(args.mesh, 'build.weld');
+        const entry = vault.readSealedMesh(args.mesh, 'build.weld');
+        const eps = args.epsilon ?? 1e-5;
+        const rawVerts = entry.buffers.positions.length / 3;
+        const tris = [];
+        for (let i = 0; i < entry.buffers.indices.length; i += 3) {
+          tris.push([entry.buffers.indices[i], entry.buffers.indices[i + 1], entry.buffers.indices[i + 2]]);
+        }
+        const defectsBefore = meshDefects(entry.buffers);
+        const out = weldByPosition(Array.from(entry.buffers.positions), tris, eps);
+        const geom = buildIndexedGeometry({
+          positions: out.positions,
+          indices: out.indices,
+          color: args.color || '#8fb8d8',
+          orient: true,
+          uvMode: 'projected',
+          stitch: false,
+        });
+        const minted = mintValidatedMesh(geom, {
+          tool: 'build.weld',
+          recipe: { op: 'build.weld', args: { source: entry.id, epsilon: eps } },
+          agentId: ctx.agentId, traceId: ctx.traceId,
+        }, { dryRun: ctx.dryRun });
+        const afterEntry = vault.readSealedMesh(minted, 'build.weld');
+        const defectsAfter = meshDefects(afterEntry.buffers);
+        const unique = out.positions.length / 3;
+        const merged = Math.max(0, rawVerts - unique);
+        return {
+          mesh: minted,
+          report: {
+            // raw — сколько номеров вершин пришло, unique — сколько разных
+            // точек на самом деле. Разница и есть дубли, которые слились.
+            raw: rawVerts,
+            unique,
+            merged,
+            openBefore: defectsBefore.open,
+            openAfter: defectsAfter.open,
+            note: defectsAfter.open < defectsBefore.open
+              ? `сварка закрыла ${defectsBefore.open - defectsAfter.open} открытых рёбер: щели на швах стали общими вершинами`
+              : (merged > 0
+                ? `слито ${merged} дублей вершин; открытых рёбер было ${defectsBefore.open}, стало ${defectsAfter.open}`
+                : 'сваривать нечего: у модели уже нет совпадающих вершин'),
+          },
+        };
+      }),
+
+      // Закрыть дыры: затянуть граничные петли. Это тот самый «путь наружу»
+      // для долга mesh_with_holes — без него требование «закрой дыры» было
+      // выполнить нечем.
+      fillHoles: wrapTool('build.fillHoles', (args, ctx) => editMesh(args, 'build.fillHoles', ctx, (m) => {
+        const out = fillHoles(m.positions, m.indices, { maxLoop: args.maxLoop ?? 64 });
+        return {
+          positions: out.positions,
+          indices: out.indices,
+          report: {
+            loops: out.loops,
+            added: out.added,
+            flat: out.flat,
+            openBefore: out.openBefore,
+            // Прямо говорим, когда затяжка невозможна: плоскому листу нужна
+            // толщина, иначе «закрой дыры» превращается в бесконечный цикл.
+            note: out.added
+              ? `затянуто петель: ${out.loops}, добавлено граней: ${out.added}`
+              : (out.flat
+                ? 'петля лежит на самой модели: это плоский лист, а не дыра. Дай толщину — build.extrude или build.boolean, — иначе оболочки не будет'
+                : 'граничных петель не найдено: закрывать нечего'),
+          },
+        };
+      })),
+
+      // Двинуть группу вершин: «потянуть угол», «выпрямить низ».
+      moveVertices: wrapTool('build.moveVertices', (args, ctx) => editMesh(args, 'build.moveVertices', ctx, (m) => {
+        const out = moveVertexSet(m.positions, m.indices, { select: args.select || null, delta: args.delta || [0, 0, 0] });
+        return { positions: out.positions, indices: out.indices, report: { moved: out.moved } };
+      })),
+
+      // Выбрать вершины и НЕ менять модель — чтобы генератор знал номера.
+      select: wrapTool('build.select', (args, ctx) => {
+        const entry = vault.readSealedMesh(args.mesh, 'build.select');
+        const sel = selectVertices(entry.buffers.positions, entry.buffers.indices, args.select || null);
+        return {
+          vertices: sel.vertices,
+          count: sel.vertices.length,
+          // Подсказка «что с ними делать»: у каждой вершины координаты, чтобы
+          // генератор мог проверить, ту ли часть он выбрал.
+          sample: sel.vertices.slice(0, 8).map((v) => ({
+            id: v,
+            x: Number(entry.buffers.positions[v * 3].toFixed(4)),
+            y: Number(entry.buffers.positions[v * 3 + 1].toFixed(4)),
+            z: Number(entry.buffers.positions[v * 3 + 2].toFixed(4)),
+          })),
+        };
+      }),
+
+      // ─────────────── Булевы операции: вырезы и отверстия ───────────────
+      boolean: wrapTool('build.boolean', (args, ctx) => {
+        const a = vault.readSealedMesh(args.mesh, 'build.boolean');
+        // Второй операнд: либо меш из хранилища, либо деталь, построенная тем
+        // же рецептом из build.primitive. Второй вариант удобнее: «вырежь
+        // цилиндром вот здесь» одной командой, без промежуточного хэндла.
+        let b;
+        if (args.tool && typeof args.tool === 'object') {
+          const spec = args.tool;
+          const toolName = String(spec.tool || spec.op || 'build.primitive');
+          if (toolName !== 'build.primitive') {
+            throw new RatCoreError('RC-104', `Второй операнд строится только build.primitive, а не «${toolName}»`,
+              'Построй деталь отдельно и передай её хэндл в поле «tool» как строку-идентификатор меша.');
+          }
+          b = buildPrimitiveGeometry(spec.args || spec).buffers;
+        } else if (typeof args.tool === 'string') {
+          const entry = vault.readSealedMesh(args.tool, 'build.boolean');
+          b = entry.buffers;
+        } else if (args.other) {
+          b = vault.readSealedMesh(args.other, 'build.boolean').buffers;
+        } else {
+          throw new RatCoreError('RC-309', 'build.boolean: не указан второй операнд',
+            'Передай tool: { tool: "build.primitive", args: { kind: "cylinder", ... } } — чем вырезать, или other: <хэндл меша>.');
+        }
+        const out = booleanMeshes(a.buffers, b, {
+          op: args.op || 'subtract',
+          offset: args.offset || [0, 0, 0],
+          scale: args.scale ?? 1,
+        });
+        const geom = buildIndexedGeometry({
+          positions: out.positions,
+          indices: out.indices,
+          color: args.color || '#8fb8d8',
+          orient: true,
+        });
+        const minted = mintValidatedMesh(geom, {
+          tool: 'build.boolean',
+          recipe: { op: 'build.boolean', args: { op: out.op, source: a.id } },
+          agentId: ctx.agentId, traceId: ctx.traceId,
+        }, { dryRun: ctx.dryRun });
+        const defects = meshDefects(geom.buffers);
+        return {
+          mesh: minted,
+          op: out.op,
+          triCount: minted.triCount,
+          // После булевой операции оболочка может перестать быть закрытой
+          // (например, вырезали деталь, не пересекающую модель). Говорим об
+          // этом сразу, а не оставляем выяснять на приёмке.
+          defects: { open: defects.open, nonManifold: defects.nonManifold, watertight: defects.watertight },
+          verdict: defects.watertight ? 'закрытая оболочка, годится' : 'после операции остались открытые рёбра — см. defects',
+        };
+      }),
+
+      // ─────────────── Повтор и вариация ───────────────
+      array: wrapTool('build.array', (args, ctx) => editMesh(args, 'build.array', ctx, (m) => {
+        const out = arrayInstances(m.positions, m.indices, {
+          count: args.count ?? 3,
+          mode: args.mode || 'linear',
+          offset: args.offset ?? null,
+          axis: args.axis || 'x',
+          radius: args.radius ?? null,
+          jitter: args.jitter ?? 0,
+          seed: args.seed ?? 1,
+        });
+        return { positions: out.positions, indices: out.indices, report: { copies: out.copies } };
+      })),
+
+      deform: wrapTool('build.deform', (args, ctx) => editMesh(args, 'build.deform', ctx, (m) => {
+        const out = deformMesh(m.positions, m.indices, {
+          mode: args.mode || 'bend',
+          amount: args.amount ?? 30,
+          axis: args.axis || 'y',
+          seed: args.seed ?? 1,
+          frequency: args.frequency ?? 2,
+        });
+        return { positions: out.positions, indices: out.indices, report: { mode: out.mode } };
+      })),
+
+      // Упрощение: ужать модель до бюджета, если генератор перестарался.
+      simplify: wrapTool('build.simplify', (args, ctx) => editMesh(args, 'build.simplify', ctx, (m) => {
+        const out = simplifyMesh(m.positions, m.indices, {
+          targetTriangles: args.targetTriangles ?? null,
+          ratio: args.ratio ?? null,
+        });
+        return {
+          positions: out.positions,
+          indices: out.indices,
+          report: { before: out.before, after: out.after, collapsed: out.collapsed },
+        };
+      })),
+
+      // ─────────────── Обратная связь: измерить и увидеть ───────────────
+      //
+      // Это то, из-за чего работа с формой была слепой. probe отвечает
+      // числами, snapshot — картинкой. Без них генератор печатает координаты
+      // и не знает, что получилось.
+
+      // Сверить модель с предметом — ЧИСЛАМИ. Это то, чего не умела ни одна
+      // нейросеть: «на картинке не стул» превращается в список правок.
+      subjectCheck: wrapTool('build.subjectCheck', (args, ctx) => {
+        const subject = args.subject ? String(args.subject) : guessSubject(args.goal ?? args.description ?? '');
+        if (!subject) {
+          throw new RatCoreError('RC-309', 'build.subjectCheck: не понял, что это за предмет',
+            `Скажи прямо: subject: "${SUBJECTS[0].id}" — или передай goal: "сделай стул". Известны: ${SUBJECTS.map((x) => x.id).join(', ')}.`);
+        }
+        const guide = subjectGuide(subject);
+        if (!guide) {
+          throw new RatCoreError('RC-202', `build.subjectCheck: предмет «${subject}» неизвестен`,
+            `Известны: ${SUBJECTS.map((x) => `${x.id} (${x.title})`).join(', ')}. Пропорций для остального в движке нет — не выдумывай их.`);
+        }
+        const entry = vault.readSealedMesh(args.mesh, 'build.subjectCheck');
+        const probe = probeMesh(entry.buffers.positions, entry.buffers.indices);
+        const result = checkSubject(subject, probe);
+        // Найденное несовпадение — долг протокола, а не просто текст: иначе
+        // его пролистают и закроют работу «как есть».
+        if (ctx.workId && result.mismatch) {
+          conductBook.record({
+            workId: ctx.workId,
+            kind: 'unlike_subject',
+            message: `${guide.title}: ${result.verdict}`,
+            evidence: { subject, checks: result.checks },
+          });
+        }
+        // Сверка предмета — это «то ли это». Сразу за ней отвечаем и на второй
+        // вопрос: «видно ли это». Одно без другого бесполезно: у модели с
+        // проволочными ножками числа верные, и сеть уйдёт довольная.
+        const read = readabilityReport(entry.buffers.positions, entry.buffers.indices, {
+          subject, size: probe.size,
+        });
+        // Вторая беда — отдельный долг: числа верные, а картинка не читается.
+        if (ctx.workId && !read.ok) {
+          conductBook.record({
+            workId: ctx.workId,
+            kind: 'unreadable_shape',
+            message: `${guide.title}: ${read.verdict}`,
+            evidence: { issues: read.issues.map((i) => i.code) },
+          });
+        }
+        return {
+          ...result,
+          proportionsMismatch: Boolean(result.mismatch),
+          readability: read,
+          mismatch: Boolean(result.mismatch || !read.ok),
+          fixes: [...(result.fixes || []), ...read.issues.map((i) => i.fix)],
+          verdict: [result.verdict, read.ok ? '' : read.verdict].filter(Boolean).join('. '),
+          guide: {
+            asPersonSeesIt: guide.asPersonSeesIt,
+            mustHave: guide.mustHave,
+            size: guide.size,
+          },
+        };
+      }),
+
+      // Читаемость силуэта: видно ли, ЧТО это, с одного взгляда. Пропорции
+      // отвечают «стул ли это по числам», а здесь — «видно ли, что это стул»:
+      // не исчезают ли ножки, не висит ли деталь в воздухе, не слился ли
+      // силуэт в блок.
+      readability: wrapTool('build.readability', (args, ctx) => {
+        const entry = vault.readSealedMesh(args.mesh, 'build.readability');
+        const probe = probeMesh(entry.buffers.positions, entry.buffers.indices);
+        const subject = args.subject ? String(args.subject) : (ctx.workId ? (workLedger.get(ctx.workId) || {}).subject || null : null);
+        const report = readabilityReport(entry.buffers.positions, entry.buffers.indices, {
+          subject,
+          size: probe.size,
+        });
+        if (ctx.workId && !report.ok) {
+          conductBook.record({
+            workId: ctx.workId,
+            kind: 'unreadable_shape',
+            message: `${SUBJECT_TITLES[subject] || 'модель'}: ${report.verdict}`,
+            evidence: { issues: report.issues.map((i) => i.code) },
+          });
+        }
+        return report;
+      }),
+
+      // Ориентиры предмета без модели: «как это выглядит и каким должно быть».
+      proportions: wrapTool('build.proportions', (args) => {
+        const subject = args.subject ? String(args.subject) : guessSubject(args.goal ?? args.description ?? '');
+        const guide = subject ? subjectGuide(subject) : null;
+        if (!guide) {
+          return {
+            subject: null,
+            known: SUBJECTS.map((x) => ({ id: x.id, title: x.title, size: x.size })),
+            hint: 'Назови предмет: build.proportions({ subject: "chair" }) или передай goal текстом задачи.',
+          };
+        }
+        return {
+          ...guide,
+          hint: `Это ориентир, а не догма: стилизованные и детские предметы могут выходить за коридор. Но грубая ошибка (${guide.title} без ${guide.mustHave[0]}) — не стилизация.`,
+        };
+      }),
+
+      probe: wrapTool('build.probe', (args, ctx) => {
+        let positions = null;
+        let indices = null;
+        let source = '';
+        if (args.mesh) {
+          const entry = vault.readSealedMesh(args.mesh, 'build.probe');
+          positions = entry.buffers.positions;
+          indices = entry.buffers.indices;
+          source = `mesh:${entry.id}`;
+        } else {
+          const text = args.json ?? args.text ?? args.model;
+          if (text == null) {
+            throw new RatCoreError('RC-309', 'build.probe: нечего измерять',
+              'Передай mesh: <хэндл> или json: {vertices, faces}.');
+          }
+          const parsed = parseModelText(text, { weld: args.weld !== false, center: false });
+          const geom = buildIndexedGeometry({
+            positions: Array.from(parsed.positions),
+            indices: Array.from(parsed.indices),
+            orient: args.orient !== false,
+          });
+          positions = geom.buffers.positions;
+          indices = geom.buffers.indices;
+          source = 'json';
+        }
+        const report = probeMesh(positions, indices, { groundY: args.groundY ?? 0 });
+        return { source, ...report };
+      }),
+
+      // Картинка модели: несколько видов в одном PNG или SVG. Это единственный
+      // способ для генератора без зрения проверить силуэт, а для человека —
+      // быстро глянуть, что вышло, не открывая редактор.
+      snapshot: wrapTool('build.snapshot', (args, ctx) => {
+        let positions = null;
+        let indices = null;
+        let source = '';
+        const entry = args.mesh ? vault.readSealedMesh(args.mesh, 'build.snapshot') : null;
+        if (entry) {
+          positions = entry.buffers.positions;
+          indices = entry.buffers.indices;
+          source = `mesh:${entry.id}`;
+        } else {
+          const text = args.json ?? args.text ?? args.model;
+          if (text == null) {
+            throw new RatCoreError('RC-309', 'build.snapshot: нечего рисовать',
+              'Передай mesh: <хэндл> или json: {vertices, faces}.');
+          }
+          const parsed = parseModelText(text, { weld: args.weld !== false, center: false });
+          const geom = buildIndexedGeometry({
+            positions: Array.from(parsed.positions),
+            indices: Array.from(parsed.indices),
+            orient: args.orient !== false,
+          });
+          positions = geom.buffers.positions;
+          indices = geom.buffers.indices;
+          source = 'json';
+        }
+        const shot = renderMeshViews(positions, indices, {
+          views: args.views || ['front', 'iso', 'top'],
+          size: args.size ?? 256,
+          format: args.format || 'png',
+          color: args.color || '#8fb8d8',
+          labels: args.labels !== false,
+        });
+        if (shot.format === 'svg') {
+          return { source, format: 'svg', width: shot.width, height: shot.height, views: shot.views, svg: shot.svg };
+        }
+        return {
+          source,
+          format: 'png',
+          width: shot.width,
+          height: shot.height,
+          views: shot.views,
+          // base64, а не буфер: снаружи буферы запрещены (RC-101), а строку
+          // можно сразу вставить в <img src="data:image/png;base64,...">.
+          dataUrl: `data:image/png;base64,${shot.base64}`,
+          base64: shot.base64,
+          bytes: Math.floor((shot.base64.length * 3) / 4),
+        };
+      }),
+
+      // ─────────────── Модель по картинкам ───────────────
+      //
+      // У нейросети нет облака точек, зато есть картинки. Здесь картинка
+      // становится входом построения: силуэты с трёх ракурсов пересекаются,
+      // из пересечения снимается поверхность. Это честный путь «сделай
+      // модель по фото» — и он работает тем лучше, чем больше ракурсов.
+
+      photo: wrapTool('build.photo', (args, ctx) => {
+        const list = Array.isArray(args.images) ? args.images
+          : args.image ? [{ image: args.image, view: args.view || 'front' }]
+            : null;
+        if (!list || !list.length) {
+          throw new RatCoreError('RC-309', 'build.photo: нет картинок',
+            'Передай images: [{ image: "<base64>", view: "front" }, { image: ..., view: "side" }, { image: ..., view: "top" }].');
+        }
+        const margin = Number.isFinite(Number(args.margin)) ? Number(args.margin) : 0.08;
+        const views = list.map((item, i) => {
+          const view = String(item.view || (i === 0 ? 'front' : i === 1 ? 'side' : 'top'));
+          const img = readImage(item.image, { threshold: item.threshold ?? args.threshold });
+          // Поля вокруг объекта срезаем: иначе в модель попадает пустота и
+          // силуэт кажется меньше реального.
+          const trim = item.trim === false ? img : cropSilhouette(img, margin);
+          return { image: trim, view, threshold: item.threshold ?? args.threshold, flipU: item.flipU, flipV: item.flipV, invert: item.invert };
+        });
+        const resolution = args.resolution ?? 40;
+        const field = visualHullField(views, {
+          resolution,
+          threshold: args.threshold,
+          bounds: args.bounds || null,
+        });
+        const surface = marchingCubes(field.field, field.dims, field.bounds, Number(args.iso ?? 0.5));
+        if (!surface.indices.length) {
+          throw new RatCoreError('RC-103', 'build.photo: силуэты не дали объёма',
+            'Ракурсы не пересеклись: проверь view (front/side/top) и то, что объект на картинке отделён от фона. '
+            + 'Попробуй threshold больше 32 или задай background вручную.');
+        }
+        // Лечение оболочки: марширующие кубы на ступенчатом поле оставляют
+        // щели в одну ячейку и пылинки-островки. Сначала сварка и уборка
+        // мусора, потом заливка коротких контуров — иначе на выходе модель с
+        // сотней открытых рёбер, которую нельзя ни печатать, ни красить.
+        const cleaned = args.clean === false
+          ? { positions: surface.positions, indices: surface.indices, report: null }
+          : cleanHull(surface.positions, surface.indices, {
+            weldEps: args.weldEps ?? 1e-5,
+            minIslandTris: args.minIslandTris ?? 8,
+            fillHoles: args.fillHoles !== false,
+          });
+        const smooth = args.smooth !== false;
+        const geom = buildIndexedGeometry({
+          positions: cleaned.positions,
+          indices: cleaned.indices,
+          color: args.color || '#9fb6c6',
+          orient: true,
+          weld: true,
+          stitch: false,
+          smoothAngleDeg: smooth ? (args.smoothAngleDeg ?? 45) : undefined,
+        });
+        const minted = mintValidatedMesh(geom, {
+          tool: 'build.photo',
+          recipe: {
+            op: 'build.photo',
+            args: {
+              views: views.map((v) => v.view),
+              resolution: field.resolution,
+              images: views.map((v) => ({ view: v.view, coverage: Number(v.image.silhouette.coverage.toFixed(3)) })),
+              ...summarizeArgs({ ...args, images: undefined }),
+            },
+          },
+          agentId: ctx.agentId, traceId: ctx.traceId,
+        }, { maxTris: args.maxTriangles ?? 50000, dryRun: ctx.dryRun });
+        if (ctx.dryRun) return { ...minted, report: { views: field.views } };
+        const probe = probeMesh(geom.buffers.positions, geom.buffers.indices);
+        // Самопроверка обязательна: оболочка по силуэтам — самый частый путь
+        // получить модель с дырами. Сразу говорим числами, а не «наверное,
+        // получилось».
+        const check = meshDefects(geom.buffers);
+        return {
+          mesh: minted,
+          checks: {
+            open: check.open,
+            nonManifold: check.nonManifold,
+            watertight: check.open === 0 && check.nonManifold === 0,
+            verdict: check.open === 0 && check.nonManifold === 0
+              ? 'оболочка закрыта — можно красить и печатать'
+              : `остались дефекты: открытых рёбер ${check.open}. Попробуй resolution выше, threshold больше или clean: true`,
+          },
+          report: {
+            views: field.views,
+            resolution: field.resolution,
+            triCount: minted.triCount,
+            stress: surface.stress,
+            cleaned: cleaned.report,
+            volume: Number(probe.volume.toFixed(4)),
+            // Честная оговорка: оболочка — это пересечение силуэтов, впадины
+            // и детали внутри силуэта в неё не попадают.
+            note: 'Это оболочка по силуэтам: объём верный, впадины внутри силуэта не видны. Больше ракурсов — точнее форма.',
+          },
+          triCount: minted.triCount,
+          vertexCount: minted.vertexCount,
+        };
+      }),
+
+      imageInspect: wrapTool('build.imageInspect', (args) => {
+        const img = readImage(args.image ?? args.base64, { threshold: args.threshold });
+        return inspectImage(img, { threshold: args.threshold, background: args.background });
+      }),
+
+      imageViews: wrapTool('build.imageViews', (args) => {
+        const img = readImage(args.image ?? args.base64, { threshold: args.threshold });
+        const found = findViewSheet(img, { rows: args.rows ?? 0, cols: args.cols ?? 0 });
+        if (!found.found) {
+          return {
+            found: false,
+            width: found.width,
+            height: found.height,
+            hint: 'Сетки ракурсов не видно: либо это один кадр (тогда передай его в build.photo как есть), '
+              + 'либо ячейки не делятся ровно — укажи rows/cols вручную.',
+          };
+        }
+        return {
+          found: true,
+          width: found.width,
+          height: found.height,
+          rows: found.best.rows,
+          cols: found.best.cols,
+          cellWidth: found.best.cellWidth,
+          cellHeight: found.best.cellHeight,
+          meanCoverage: found.best.meanCoverage,
+          candidates: found.candidates,
+        };
+      }),
+
+      imageGrid: wrapTool('build.imageGrid', (args) => {
+        const img = readImage(args.image ?? args.base64, { threshold: args.threshold });
+        let rows = args.rows, cols = args.cols;
+        if (!rows || !cols) {
+          // Если сетку не задали — ищем её сами, а не режем угадывая.
+          const found = findViewSheet(img);
+          if (found.found) { rows = found.best.rows; cols = found.best.cols; }
+          else { rows = 1; cols = 1; }
+        }
+        const tiles = gridTiles(img, { rows, cols });
+        const out = tiles.map((tile) => {
+          const rgb = new Uint8Array(tile.width * tile.height * 3);
+          for (let i = 0; i < tile.pixels.length; i++) {
+            const p = tile.pixels[i];
+            rgb[i * 3] = p & 255; rgb[i * 3 + 1] = (p >> 8) & 255; rgb[i * 3 + 2] = (p >> 16) & 255;
+          }
+          return {
+            index: tile.index, row: tile.row, col: tile.col,
+            width: tile.width, height: tile.height,
+            coverage: tile.coverage, bounds: tile.bounds,
+            base64: toBase64(encodePng(tile.width, tile.height, rgb)),
+          };
+        });
+        return {
+          rows, cols, count: out.length, tiles: out,
+          // Подсказка, какой ракурс куда: ИИ знает свою картинку, но порядок
+          // «слева направо, сверху вниз» экономит ему один шаг.
+          order: 'слева направо, сверху вниз',
+          hint: 'Каждую плитку можно отдать в build.photo: { images: [{ image: tiles[i].base64, view: "front" }, ...] }.',
+        };
+      }),
+
+      // ─────────────── Развёртка, покраска, описание ───────────────
+
+      unwrap: wrapTool('build.unwrap', (args, ctx) => editMesh(args, 'build.unwrap', ctx, (m) => {
+        const uv = planarUnwrap(m.positions, m.indices, { mode: args.mode || 'cylindrical', tile: args.tile ?? 1 });
+        return {
+          positions: m.positions,
+          indices: m.indices,
+          uvs: uv.uvs,
+          report: { mode: uv.mode, degenerate: uv.degenerate, vertices: m.positions.length / 3, note: uv.note },
+        };
+      }, { keepUv: true })),
+
+      paint: wrapTool('build.paint', (args, ctx) => {
+        assertMeshHandle(args.mesh, 'build.paint');
+        const entry = vault.readSealedMesh(args.mesh, 'build.paint');
+        const painted = paintTexture(entry.buffers.positions, entry.buffers.indices, {
+          mode: args.mode || 'solid',
+          color: args.color || '#8fb8d8',
+          color2: args.color2 || null,
+          size: args.size ?? 256,
+          seed: args.seed ?? seed,
+          pattern: args.pattern || 'rough',
+        });
+        if (ctx.dryRun) return { dryRun: true, width: painted.width, height: painted.height, report: painted.report };
+        return mint.mintTexture({
+          width: painted.width,
+          height: painted.height,
+          pixels: painted.pixels,
+          provenance: {
+            tool: 'build.paint', args: summarizeArgs(args), agentId: ctx.agentId, traceId: ctx.traceId, tick: clock.tick,
+          },
+        });
+      }),
+
+      describe: wrapTool('build.describe', (args) => {
+        let positions, indices, source;
+        if (args.mesh) {
+          const entry = vault.readSealedMesh(args.mesh, 'build.describe');
+          positions = entry.buffers.positions;
+          indices = entry.buffers.indices;
+          source = `mesh:${entry.id}`;
+        } else {
+          const text = args.json ?? args.text ?? args.model;
+          if (text == null) {
+            throw new RatCoreError('RC-309', 'build.describe: нечего описывать',
+              'Передай mesh: <хэндл> или json: {vertices, faces}.');
+          }
+          const parsed = parseModelText(text, { weld: args.weld !== false, center: false });
+          const geom = buildIndexedGeometry({ positions: Array.from(parsed.positions), indices: Array.from(parsed.indices), orient: args.orient !== false });
+          positions = geom.buffers.positions;
+          indices = geom.buffers.indices;
+          source = 'json';
+        }
+        const probe = probeMesh(positions, indices);
+        // watertight считаем по дефектам: probe этого не знает, а обещать
+        // «закрыто» на дырявой модели нельзя.
+        const defects = meshDefects({ positions, indices });
+        const described = describeShape(probe, {
+          islands: probe.islands,
+          watertight: defects.open === 0 && defects.nonManifold === 0,
+        });
+        return {
+          source,
+          ...described,
+          numbers: {
+            triangles: indices.length / 3,
+            vertices: positions.length / 3,
+            volume: Number(probe.volume.toFixed(4)),
+            area: Number(probe.surfaceArea.toFixed(4)),
+            islands: probe.islands,
+            watertight: defects.open === 0 && defects.nonManifold === 0,
+          },
+          hint: defects.open === 0 && defects.nonManifold === 0
+            ? 'Форма закрыта: можно печатать, красить и ставить в сцену.'
+            : 'Есть открытые края: это видно на просвет. Проверь build.inspect({ mesh }) и закрой дыры.',
+        };
+      }),
+
+      // ─────────────── Проверка рецепта ДО исполнения ───────────────
+      //
+      // Главное по просьбе «пусть движок смотрит, что пишет ИИ, и сразу
+      // показывает ошибку». Рецепт разбирается статически: адрес ошибки —
+      // шаг, поле; плюс готовый исправленный вариант, чтобы не переписывать
+      // всё заново, а применить точечную правку.
+      lint: wrapTool('build.lint', (args) => {
+        const recipe = args.recipe ?? args.ops ?? args;
+        const report = lintRecipe(recipe, { strict: Boolean(args.strict) });
+        return {
+          ...report,
+          // Человеческая сводка: одна строка, которую можно показать сразу.
+          summary: report.verdict,
+        };
+      }),
+
+      // Проверить И починить: возвращает рецепт, который можно сразу кормить
+      // в build.fromRecipe, и список правок.
+      repair: wrapTool('build.repair', (args) => {
+        // Явная развилка: этот инструмент чинит РЕЦЕПТЫ, а не геометрию.
+        // Раньше протокол отправлял сюда за дырами, а сеть получала
+        // «RC-301: рецепт должен быть массивом ops» и не понимала, что делать.
+        const recipe = args.recipe ?? args.ops ?? args;
+        const meshLike = args.mesh || (args.recipe && args.recipe.mesh) || (recipe && recipe.mesh);
+        if (meshLike) {
+          throw new RatCoreError('RC-301', 'build.repair чинит рецепты, а не готовую геометрию',
+            'Дыры в готовом меше закрывает build.fillHoles({ mesh }). Прочие правки формы — build.bevel / build.weld / build.boolean. build.repair нужен только для исправления рецепта (списка ops).');
+        }
+        const result = repairRecipe(recipe);
+        const remaining = result.issues.filter((it) => it.severity === 'error');
+        return {
+          // ok здесь — «рецепт можно исполнять». Если остались ошибки, которые
+          // нельзя исправить автоматически, отдаём их списком, а не молчим.
+          ok: remaining.length === 0,
+          ops: result.ops,
+          fixed: result.fixed,
+          applied: result.applied,
+          warnings: result.warnings,
+          remaining,
+          summary: remaining.length
+            ? `исправлено ${result.applied.length}, осталось ${remaining.length}: ${remaining.map((i) => i.message).join('; ')}`
+            : (result.applied.length
+              ? `исправлено ${result.applied.length}: ${result.applied.map((a) => `шаг ${a.step} ${a.field}: ${JSON.stringify(a.from)} → ${JSON.stringify(a.to)}`).join(', ')}`
+              : 'правок не потребовалось'),
+        };
+      }),
+
       lathe: wrapTool('build.lathe', (args, ctx) => {
         const geom = buildLatheGeometry(args);
         return mintValidatedMesh(geom, { tool: 'build.lathe', recipe: { op: 'build.lathe', args }, agentId: ctx.agentId, traceId: ctx.traceId }, { dryRun: ctx.dryRun });
@@ -535,7 +1774,7 @@ export function createRatCoreEngine(config = {}) {
         if (!items.length) throw new RatCoreError('RC-103', 'build.combine требует непустой массив parts', 'Передай parts: [{ mesh, offset: [x,y,z] }].');
         const resolvedParts = items.map((p) => {
           const entry = vault.readSealedMesh(p.mesh, 'build.combine');
-          return { buffers: entry.buffers, offset: p.offset || [0, 0, 0] };
+          return { buffers: entry.buffers, offset: p.offset || [0, 0, 0], rotate: p.rotate || null };
         });
         const geom = combineGeometries(resolvedParts, args.color || '#88b4d8');
         return mintValidatedMesh(geom, { tool: 'build.combine', recipe: { op: 'build.combine', partIds: items.map((p) => p.mesh.id) }, agentId: ctx.agentId, traceId: ctx.traceId }, { dryRun: ctx.dryRun });
@@ -616,6 +1855,1308 @@ export function createRatCoreEngine(config = {}) {
         const edge = graph.connect({ id: args.id, from: args.from, to: args.to, kind: args.kind || 'road', costFactor: args.costFactor || 1 });
         if (!edge) throw new RatCoreError('RC-301', `Не найдены узлы ${args.from} или ${args.to}`, 'Сначала создай узлы через tools.build.addNode.');
         return edge;
+      }),
+    },
+
+    // ─────────────── Честная работа: журнал, самопроверка, справка ───────────────
+    //
+    // Просьба звучала так: «пусть сети работают честно, а не быстро».
+    // Технически это значит: у работы должен быть журнал, а у слова «готово» —
+    // проверка. Ниже четыре инструмента: начать, отметить шаг, найти справку,
+    // закрыть с проверкой.
+    // ─────────────── Антивирус для чужих модов ───────────────
+    // Обычный антивирус ищет сигнатуры известных вирусов. Здесь задача другая:
+    // ДО запуска не дать опасному сработать. Проверяется, что мод МОЖЕТ (сеть,
+    // диск, процессы, eval), а не как он назван.
+    guard: {
+      // Проверка пакета: манифест + файлы + код.
+      scan: wrapTool('guard.scan', (args) => {
+        const pkg = args.package || args.pkg || args;
+        const scan = scanPackage({
+          manifest: pkg.manifest || args.manifest || {},
+          files: pkg.files || args.files || [],
+          scripts: pkg.scripts || args.scripts || [],
+        });
+        // Опасное не запускается, но и не теряется: карантин + понятный отчёт.
+        const q = scan.blocked ? quarantine(String((pkg.manifest || args.manifest || {}).id || 'unknown'), scan) : null;
+        return {
+          ...scan,
+          quarantine: q,
+          action: scan.allowed
+            ? 'можно ставить: опасного поведения не нашлось'
+            : 'НЕ ставить: мод в карантине, права не выданы, игра продолжается без него',
+        };
+      }),
+
+      // Быстрая проверка кода без пакета.
+      scanCode: wrapTool('guard.scanCode', (args) => scanCode(args.code ?? args.text ?? '')),
+
+      status: wrapTool('guard.status', () => ({
+        branch: 'guard',
+        enabled: true,
+        rules: ['net_connect', 'fs_access', 'process_access', 'eval_like', 'dynamic_import', 'hidden_unicode', 'long_base64', 'obfuscated', 'path_traversal', 'oversized', 'bad_png', 'permission_lie', 'undeclared_file', 'embedded_page'],
+        honesty: 'Фильтр по возможностям, а не гарантия. Непонятное отправляется в карантин без прав, игра продолжается. Очистка — отдельно: clean.*',
+      })),
+    },
+
+    // ─────────────── «Добавь мод» одним вызовом ───────────────
+    // ИИ не должен собирать мод из семи шагов, если просят «добавь мод».
+    // Но и обходить проверку он не должен: автопуть идёт через ту же
+    // песочницу и ту же квоту, что и ручной.
+    addmod: {
+      add: wrapTool('addmod.add', (args) => {
+        if (!modManager) modManager = new ModSandboxManager();
+        return addMod(args, { modManager });
+      }),
+      plan: wrapTool('addmod.plan', (args) => planFromRequest(args)),
+      build: wrapTool('addmod.build', (args) => buildEngineMod(args)),
+      minecraft: wrapTool('addmod.minecraft', (args) => buildMinecraftMod(args)),
+      capabilities: wrapTool('addmod.capabilities', () => modCapabilities()),
+    },
+
+    // ─────────────── Очистка чужого файла ───────────────
+    // «Найти вирусные символы, убрать и отдать файл» — да, но с границей:
+    // убираем невидимое и спрятанное, а опасный КОД не переписываем. Вырезать
+    // вызов — сломать мод или соврать, что он безопасен.
+    clean: {
+      // Один файл: содержимое → новый файл + отчёт «что убрали».
+      file: wrapTool('clean.file', (args) => {
+        const input = {
+          path: args.path || args.name || 'file',
+          content: args.content,
+          bytes: args.bytes,
+        };
+        const r = sanitizeFile(input, { allowCode: Boolean(args.allowCode) });
+        return {
+          path: r.path,
+          ok: r.ok,
+          canRun: Boolean(r.kept && r.ok),
+          encoding: r.encoding,
+          actions: r.actions,
+          findings: (r.findings || []).map((f) => ({ rule: f.rule, severity: f.severity, what: f.what })),
+          dangerous: r.dangerous || [],
+          bytes: r.bytes ? r.bytes.length : 0,
+          base64: r.bytes ? toBase64(r.bytes) : null,
+          verified: r.verified,
+          why: r.why || r.reason,
+          honesty: 'Файл на выходе — новый; входной не меняется. Невидимое убрано, опасный код не переписан: он либо идёт с явного разрешения, либо не идёт.',
+        };
+      }),
+
+      // Кусок текста без имени файла — быстрая проверка символов.
+      text: wrapTool('clean.text', (args) => {
+        const r = stripHiddenChars(String(args.text ?? args.content ?? ''));
+        return {
+          text: r.text,
+          removedHidden: r.removedHidden,
+          confusables: r.confusables,
+          changed: r.changed,
+          words: r.changed ? `убрано невидимых: ${r.removedHidden}${r.confusables.length ? `, подмен: ${r.confusables.length}` : ''}` : 'скрытых символов нет',
+        };
+      }),
+
+      // Целый пакет: файлы + повторная проверка после очистки.
+      pack: wrapTool('clean.pack', (args) => {
+        const pkg = args.package || args.pkg || args;
+        const result = sanitizePackage({
+          manifest: pkg.manifest || {},
+          files: pkg.files || [],
+          scripts: pkg.scripts || [],
+          scan: pkg.scan || null,
+        }, { allowCode: Boolean(args.allowCode) });
+        return {
+          readyToRun: result.readyToRun,
+          words: result.words,
+          actions: result.actions,
+          unresolved: result.unresolved,
+          after: result.after,
+          files: result.files.map((f) => ({
+            path: f.path,
+            bytes: f.bytes ? f.bytes.length : 0,
+            encoding: f.encoding,
+            kept: f.kept,
+            base64: f.bytes ? toBase64(f.bytes) : null,
+            what: f.why,
+          })),
+          honesty: result.honesty,
+          limits: result.limits,
+        };
+      }),
+
+      // Кодировку видно, а не угадывается молча.
+      decode: wrapTool('clean.decode', (args) => {
+        const bytes = args.bytes || new TextEncoder().encode(String(args.text ?? ''));
+        const d = decodeText(bytes);
+        return {
+          text: d.text.slice(0, 4000),
+          encoding: d.encoding,
+          bom: d.bom,
+          confidence: d.confidence,
+          guessed: Boolean(d.guessed),
+          words: `кодировка ${d.encoding}${d.bom ? ' (с BOM)' : ''}, уверенность ${Math.round(d.confidence * 100)}%`,
+        };
+      }),
+    },
+
+    // ─────────────── Витрина: ссылки из интернета ───────────────
+    // ИИ приносит ссылку → движок проверяет адрес → хост скачивает →
+    // движок чистит и проверяет → ЧЕЛОВЕК подтверждает → установка.
+    // Без подтверждения установки нет, и токен привязан к хешу содержимого.
+    market: {
+      // Проверка адреса ДО загрузки. Ничего не скачивает.
+      check: wrapTool('market.check', (args) => inspectLink(args.url, { kind: args.kind || 'model' })),
+
+      // Разобрать принесённые хостом байты: формат, очистка, предпросмотр.
+      prepare: wrapTool('market.prepare', (args) => {
+        const r = prepareAsset({
+          bytes: args.bytes,
+          url: args.url,
+          kind: args.kind || 'model',
+          name: args.name,
+          sha256: args.sha256,
+        });
+        return {
+          kind: r.kind,
+          format: r.format,
+          bytes: r.bytes,
+          sha256: r.sha256,
+          hashChecked: r.hashChecked,
+          image: r.image || null,
+          model: r.model || null,
+          boxes: r.boxes || null,
+          preview: r.preview || null,
+          cleaned: r.cleaned,
+          install: r.install,
+          words: r.words,
+          honesty: r.honesty,
+        };
+      }),
+
+      // Очередь предложений: ИИ кладёт, человек решает.
+      propose: wrapTool('market.propose', (args) => marketQueue.propose({
+        url: args.url,
+        kind: args.kind || 'model',
+        reason: args.reason || '',
+        proposedBy: args.proposedBy || 'ai',
+      })),
+
+      receive: wrapTool('market.receive', (args) => marketQueue.receive(args.id, { bytes: args.bytes, sha256: args.sha256 })),
+
+      approve: wrapTool('market.approve', (args) => marketQueue.approve(args.id, { token: args.token })),
+
+      reject: wrapTool('market.reject', (args) => marketQueue.reject(args.id, { why: args.why || '' })),
+
+      install: wrapTool('market.install', (args) => marketQueue.install(args.id)),
+
+      list: wrapTool('market.list', (args) => marketQueue.list({ status: args.status })),
+
+      rules: wrapTool('market.rules', () => marketRules()),
+    },
+
+    // ─────────────── Где тормозит ───────────────
+    // «Ультра-оптимизировать» — это не флаг, а измерение. Человек видит лаг,
+    // сеть видит «работает». Разница — числа: какие вызовы съедают время.
+    perf: {
+      profile: wrapTool('perf.profile', (args) => {
+        const log = operationLog.length ? operationLog : (args.log || []);
+        const report = profileCalls(log, { top: args.top ?? 8 });
+        return { ...report, frame: frameBudget(report.totalMs, { fps: args.fps ?? 60 }) };
+      }),
+
+      // Многоядерность: есть ли потоки и даст ли распараллеливание пользу.
+      parallel: wrapTool('perf.parallel', (args) => parallelReport({
+        poolStats: workerPool.getStats(),
+        governor: governor.getStats ? governor.getStats() : {},
+        calls: args.calls || operationLog.slice(-200),
+      })),
+
+      // Бюджет кадра: укладывается ли работа в 16.7 мс.
+      budget: wrapTool('perf.budget', (args) => frameBudget(Number(args.ms ?? 0), { fps: args.fps ?? 60 })),
+
+      // Чистый сброс журнала: после большой работы старый мусор мешает видеть.
+      reset: wrapTool('perf.reset', () => {
+        const before = operationLog.length;
+        operationLog.length = 0;
+        return { cleared: before, hint: 'журнал очищен: следующий perf.profile покажет только новую работу.' };
+      }),
+
+      status: wrapTool('perf.status', () => ({
+        branch: 'perf',
+        enabled: true,
+        callsLogged: operationLog.length,
+        perfSamples: perfCounters.size,
+      })),
+    },
+
+    // ─────────────── Моды: собрать и проверить ───────────────
+    // Свой мод — это данные и код, которые читает игра. Их можно собрать
+    // целиком здесь. Чужой мод из интернета сначала проверяется: опасное не
+    // запускается, а игра продолжается.
+    modforge: {
+      // Текстура из палитры: настоящий PNG, который Minecraft читает как есть.
+      texture: wrapTool('modforge.texture', (args) => {
+        const tex = textureFromPattern(args.pattern ?? args.rows, { palette: args.palette || {} });
+        return {
+          width: tex.width,
+          height: tex.height,
+          bytes: tex.bytes.length,
+          base64: tex.base64,
+          words: `текстура ${tex.width}×${tex.height}, ${tex.bytes.length} байт PNG`,
+          path: 'assets/<namespace>/textures/block/<имя>.png',
+        };
+      }),
+
+      // JSON-модель блока из кубиков — формат игры, а не наш.
+      blockModel: wrapTool('modforge.blockModel', (args) => blockModelFromBoxes(args.boxes || args.blocks || [], {
+        texture: args.texture || 'all',
+        parent: args.parent || null,
+      })),
+
+      // Звук из синтеза: WAV (не OGG — про это честно сказано).
+      sound: wrapTool('modforge.sound', (args) => {
+        let samples = args.samples;
+        if (!samples) {
+          // Если сэмплов нет — синтезируем простой тон: этого хватает для
+          // шага, удара, щелчка.
+          const freq = Number(args.freq ?? 440);
+          const seconds = Math.max(0.02, Math.min(5, Number(args.seconds ?? 0.2)));
+          const rate = Math.max(8000, Math.min(48000, Number(args.sampleRate ?? 22050)));
+          const n = Math.floor(seconds * rate);
+          const out = new Float32Array(n);
+          const wave = String(args.wave || 'sine');
+          for (let i = 0; i < n; i++) {
+            const t = i / rate;
+            const phase = 2 * Math.PI * freq * t;
+            const base = wave === 'square' ? Math.sign(Math.sin(phase)) * 0.6
+              : wave === 'noise' ? (Math.random() * 2 - 1) * 0.5
+                : Math.sin(phase) * 0.7;
+            // Затухание: без него конец звука щёлкает.
+            out[i] = base * Math.exp(-3 * t / seconds);
+          }
+          samples = out;
+        }
+        const snd = soundBytesFromSamples(samples, { sampleRate: args.sampleRate ?? 22050 });
+        return {
+          format: snd.format,
+          bytes: snd.bytes.length,
+          durationMs: snd.durationMs,
+          words: snd.words,
+          honesty: 'Это WAV. Minecraft ждёт OGG: сконвертировать можно любым конвертером, а декодера Ogg в движке нет — обещать его нечестно.',
+          note: 'WAV подходит как есть для большинства других движков и для прослушивания.',
+        };
+      }),
+
+      // Ресурспак целиком.
+      resourcepack: wrapTool('modforge.resourcepack', (args) => {
+        const textures = [];
+        if (args.texturePattern) {
+          const tex = textureFromPattern(args.texturePattern, { palette: args.palette || {} });
+          textures.push({ name: args.name || 'ratcore', png: tex.bytes });
+        }
+        const models = [];
+        if (Array.isArray(args.boxes) && args.boxes.length) {
+          models.push({ name: args.name || 'ratcore', model: blockModelFromBoxes(args.boxes).model });
+        }
+        return buildResourcePack({
+          name: args.name || 'ratcore',
+          description: args.description || 'RatCore',
+          textureSize: args.textureSize ?? 16,
+          textures,
+          models,
+        });
+      }),
+
+      // Полный набор «мода» без Java: ресурспак + датапак, ставится рядом.
+      build: wrapTool('modforge.build', (args) => buildModBundle({
+        name: args.name || 'ratcore',
+        description: args.description || 'RatCore',
+        texturePattern: args.texturePattern || null,
+        palette: args.palette || null,
+        blocks: Array.isArray(args.blocks) ? args.blocks : [],
+        functions: Array.isArray(args.functions) ? args.functions : [],
+      })),
+
+      // План установки: какие файлы куда. На диск пишет хост, не движок.
+      install: wrapTool('modforge.install', (args) => installPlan(args.bundle, { minecraftDir: args.minecraftDir || '.minecraft' })),
+
+      // Своя упаковка движка — уже существующая ветка mod.*, здесь только подсказка.
+      which: wrapTool('modforge.which', () => ({
+        kinds: [
+          { kind: 'resourcepack', what: 'картинки и звуки', needsJava: false, tools: ['modforge.texture', 'modforge.blockModel', 'modforge.resourcepack'] },
+          { kind: 'datapack', what: 'команды, постройки, рецепты', needsJava: false, tools: ['voxel.datapack', 'voxel.structure'] },
+          { kind: 'neo-mod', what: 'ресурспак + датапак одной установкой', needsJava: false, tools: ['modforge.build', 'modforge.install'] },
+          { kind: 'ratmod', what: 'свой контент внутри RatCore', needsJava: false, tools: ['mod.pack', 'mod.validate', 'mod.mount'] },
+          { kind: 'java-mod', what: 'новые блоки и предметы с поведением', needsJava: true, tools: [] },
+        ],
+        honesty: 'Java-мод движок не собирает: для него нужен компилятор Java и среда игры. Всё, что не требует Java, собирается полностью.',
+      })),
+    },
+
+    // ─────────────── Воксельный мир и хост ───────────────
+    // Честно о границе: настоящий мод для Minecraft — Java-код внутри JVM
+    // игры, и «переписать Minecraft своим движком» невозможно. Здесь то, что
+    // действительно зависит от движка: правильная и КОМПАКТНАЯ поверхность из
+    // блоков (только видимые грани, склейка одинаковых), компактный пакет
+    // сцены для хоста и детерминированный порядок.
+    voxel: {
+      // Воксели → видимые грани → слитые прямоугольники. Это то, из-за чего
+      // воксельный мир быстрый: стена 32×32 — один прямоугольник, а не 1024.
+      // Ветка называется voxel, а не bridge: bridge уже занят экспортом и
+      // импортом моделей, и перекрывать его было бы поломкой.
+      surface: wrapTool('voxel.surface', (args) => voxelSurfaceReport(args.cells || args.voxels || [], {
+        voxelSize: args.voxelSize ?? 1,
+      })),
+
+      // Приём модели в формате Minecraft: JSON с elements/from/to. Блочные
+      // вещи в нём собирать действительно легче — но только блочные; круглая
+      // форма на блоках становится лестницей. Пусть сеть получит и модель, и
+      // честный список того, что формат не умеет.
+      importModel: wrapTool('voxel.importModel', (args, ctx) => {
+        const raw = args.model ?? args.json ?? args.text ?? args.file;
+        if (raw == null) {
+          throw new RatCoreError('RC-309', 'voxel.importModel: не передана модель',
+            'Передай model: содержимое файла models/block/*.json — {"elements":[{"from":[0,0,0],"to":[16,8,16]}]}.');
+        }
+        const parsed = minecraftModelToMesh(raw);
+        const geom = buildIndexedGeometry({ positions: parsed.positions, indices: parsed.indices });
+        const handle = ctx.dryRun ? null : mintValidatedMesh(geom, {
+          tool: 'voxel.importModel',
+          recipe: { op: 'voxel.importModel', args: { elements: parsed.elements } },
+          agentId: ctx.agentId,
+          traceId: ctx.traceId,
+        });
+        return {
+          mesh: handle,
+          elements: parsed.elements,
+          materials: parsed.materials,
+          notes: parsed.notes,
+          // Что формат Minecraft умеет, но движок здесь не разворачивает.
+          unsupported: parsed.unsupported,
+          next: 'Дальше работают все проверки движка: build.probe, build.readability, build.subjectCheck.',
+        };
+      }),
+
+      // Обратный путь: геометрия → сколько блоков нужно, если делать из блоков.
+      toBlocks: wrapTool('voxel.toBlocks', (args) => {
+        const entry = vault.readSealedMesh(args.mesh, 'voxel.toBlocks');
+        const probe = probeMesh(entry.buffers.positions, entry.buffers.indices);
+        const hints = meshToVoxelHints(probe.size, { resolution: args.resolution ?? 16 });
+        return {
+          ...hints,
+          size: probe.size,
+          advice: `${hints.blocks.x}×${hints.blocks.y}×${hints.blocks.z} блоков. Если форма гладкая (круг, скос), блочная сборка даст лестницу — строй примитивами или экструзией, а блоки оставь для построек.`,
+        };
+      }),
+
+      // ─────────── Работа дополнением к основа (без модов) ───────────
+      // Датапак и .schem — штатные способы, которыми Minecraft принимает чужой
+      // контент сам, без модов. Это и есть «доп к основе»: игра остаётся собой.
+      structure: wrapTool('voxel.structure', (args) => buildStructure(args.blocks || [], { name: args.name || 'build' })),
+
+      schematic: wrapTool('voxel.schematic', (args) => buildSchematic(args.blocks || [], { name: args.name || 'build' })),
+
+      // Готовая маленькая постройка: пол, стены, крыша, дверной проём.
+      // Блоки → команды игры. Одинаковые блоки сливаются в fill: дом 5×5
+      // даёт 7 команд вместо 118, и функция не упирается в лимит игры.
+      build: wrapTool('voxel.commands', (args) => {
+        const blocks = Array.isArray(args.blocks) ? args.blocks : simpleHouse({
+          width: args.width ?? 9,
+          depth: args.depth ?? 9,
+          height: args.height ?? 4,
+          wall: args.wall || 'minecraft:oak_planks',
+          floor: args.floor || 'minecraft:stone',
+          roof: args.roof || 'minecraft:oak_stairs',
+        });
+        return blocksToCommands(blocks, { origin: args.origin || { x: 0, y: 64, z: 0 }, mode: args.mode || 'replace' });
+      }),
+
+      // Какой pack_format нужен для версии игры. Не «на глаз»: неверное число
+      // игра считает несовместимым набором.
+      packFormat: wrapTool('voxel.packFormat', (args) => {
+        if (!args.version) {
+          return {
+            versions: PACK_FORMATS.map((r) => `${r.version}: датапак ${r.datapack}, ресурспак ${r.resourcepack}`),
+            words: 'Укажите version, например 1.21.4 — верну точные числа.',
+          };
+        }
+        return packFormatFor(args.version, { kind: args.kind || 'datapack' });
+      }),
+
+      // Готовый .zip: перетащил в папку — игра увидела набор.
+      zip: wrapTool('voxel.zip', (args) => {
+        const list = Array.isArray(args.files) ? args.files : (args.bundle && args.bundle.files) || [];
+        if (!list.length) {
+          throw new RatCoreError('RC-203', 'Нечего упаковывать',
+            'Передайте files: [{ path, content }] — например entries из voxel.datapack или modforge.build.');
+        }
+        const zip = buildZip(list, { compress: args.compress !== false });
+        const check = inspectZip(zip.bytes);
+        return {
+          bytes: zip.bytes.length,
+          base64: toBase64(zip.bytes),
+          entries: zip.entries,
+          ratio: zip.ratio,
+          verified: check.ok,
+          words: zip.words,
+          checks: check.words,
+          honesty: 'Архив проверяется своим разбором: заголовки, CRC каждого файла и размеры. Не сошлось — не отдаём.',
+        };
+      }),
+
+      house: wrapTool('voxel.house', (args) => {
+        const blocks = simpleHouse(args);
+        return {
+          blocks: blocks.length,
+          sample: blocks.slice(0, 3),
+          structure: buildStructure(blocks, { name: args.name || 'house' }),
+          hint: 'Дальше: voxel.structure для датапака или voxel.schematic для WorldEdit.',
+        };
+      }),
+
+      datapack: wrapTool('voxel.datapack', (args) => {
+        const ns = args.name || 'ratcore';
+        const files = [];
+        // Готовые файлы тоже принимаем: их приносит voxel.commands и
+        // modforge.build, и «положи это в набор» — обычная просьба.
+        if (Array.isArray(args.files)) {
+          for (const f of args.files) {
+            const path = String(f && f.path || '');
+            if (!path) throw new RatCoreError('RC-309', 'voxel.datapack: файл без пути', 'У каждого файла нужен path.');
+            const content = typeof f.content === 'string'
+              ? f.content
+              : (f.bytes instanceof Uint8Array ? new TextDecoder().decode(f.bytes) : String(f.content ?? ''));
+            files.push({ path, content });
+          }
+        }
+        // Функции: либо готовые, либо простые команды.
+        if (Array.isArray(args.functions)) {
+          for (const f of args.functions) files.push(functionFile(ns, f.name, f.commands || []));
+        }
+        if (Array.isArray(args.commands) && args.commands.length) {
+          files.push(functionFile(ns, args.functionName || 'main', args.commands));
+        }
+        // Постройка внутрь набора: структура — отдельным файлом.
+        if (Array.isArray(args.blocks) && args.blocks.length) {
+          const st = buildStructure(args.blocks, { name: args.structureName || 'build' });
+          files.push({
+            path: `data/${ns}/structures/${args.structureName || 'build'}.json`,
+            content: JSON.stringify(st.structure, null, 2),
+          });
+        }
+        if (!files.length) {
+          throw new RatCoreError('RC-309', 'voxel.datapack: нечего положить',
+            'Передай commands: ["say раз"], functions: [{ name, commands }] или blocks: [...] для постройки.');
+        }
+        const pack = buildDatapack(files, {
+          name: ns,
+          packFormat: args.packFormat ?? 48,
+          description: args.description || 'RatCore',
+        });
+        return {
+          ...pack,
+          // Как положить на диск: хост запишет entries как есть.
+          install: `world/datapacks/${pack.name}/`,
+          steps: [
+            'Сохрани каждый entry по его path внутри папки набора.',
+            'В игре: /reload',
+            'Проверь: /datapack list — набор должен быть в списке.',
+            'Вызови: /function <namespace>:<имя> или /place structure <namespace>:<имя>',
+          ],
+        };
+      }),
+
+      // Честный отчёт: что движок умеет с ассетами Minecraft, а что нет.
+      minecraftFit: wrapTool('voxel.minecraftFit', () => ({
+        works: [
+          { what: 'модель блока (JSON elements)', how: 'voxel.importModel → обычная геометрия, дальше все проверки', level: 'полностью' },
+          { what: 'постройка из блоков', how: 'build.voxels + voxel.surface: только видимые грани, склейка', level: 'полностью' },
+          { what: 'сцена целиком', how: 'voxel.packScene: компактный пакет для хоста', level: 'полностью' },
+          { what: 'своя картинка (PNG) как текстура', how: 'build.imageInspect + build.texGenerate по палитре', level: 'полностью' },
+          { what: 'свой звук', how: 'audio.synthesize по параметрам (частота, длительность, волна)', level: 'синтез да, файл нет' },
+        ],
+        doesNot: [
+          { what: 'чужие текстуры и звуки из набора ресурсов', why: 'это чужая собственность; движок их не тянет и не подставляет' },
+          { what: 'звуковые файлы .ogg напрямую', why: 'декодера Ogg Vorbis нет: можно синтезировать свой звук, но не разобрать чужой файл' },
+          { what: 'parent, rotation и текстуры в модели', why: 'voxel.importModel разворачивает только осевые коробки, остальное перечисляет в unsupported' },
+          { what: 'работу внутри JVM Minecraft', why: 'мод — это Java-код в игре; движок отдельный процесс, обмен пакетами' },
+        ],
+        easierInMinecraft: 'Блочное — да: дом, мебель, машина из коробок, ландшафт. Органическое (круглая чашка, лицо, листва) — нет: на блоках получается лестница, и там быстрее примитивы и экструзия.',
+        honest: 'Это отчёт о совместимости, а не обещание мода. Проверяется тестом: каждое «полностью» вызывается.',
+      })),
+      minecraftFitStatus: wrapTool('voxel.minecraftFitStatus', () => ({ branch: 'voxel', checked: true })),
+
+      // Компактный пакет сцены: палитра + индексы вместо объектов.
+      packScene: wrapTool('voxel.packScene', () => packScene([...entities.values()])),
+
+      // Разбор пакета обратно: для хоста и для проверки, что ничего не потеряли.
+      unpackScene: wrapTool('voxel.unpackScene', (args) => {
+        const list = unpackScene(args.pack || args.scene);
+        return { entities: list, count: list.length };
+      }),
+
+      // Что можно собрать из блоков прямо сейчас — с числами экономии.
+      solids: wrapTool('voxel.solids', (args) => {
+        const size = Math.max(1, Math.min(64, Number(args.size ?? 8)));
+        const cells = [];
+        for (let x = 0; x < size; x++) {
+          for (let y = 0; y < size; y++) {
+            for (let z = 0; z < size; z++) {
+              if (x === 0 || y === 0 || z === 0 || x === size - 1 || y === size - 1 || z === size - 1) {
+                cells.push({ x, y, z, mat: 1 });
+              }
+            }
+          }
+        }
+        const report = voxelSurfaceReport(cells);
+        // Для полого куба важна не склейка граней, а то, СКОЛЬКО блоков внутри
+        // не нужно вовсе. Считаем полный объём против оболочки: это и есть
+        // выигрыш воксельного мира.
+        const total = size * size * size;
+        return {
+          ...report,
+          hollow: true,
+          cellsAlways: total,
+          cellsSaved: total - cells.length,
+          words: `оболочка ${size}³: ${cells.length} блоков вместо ${total} — ${total - cells.length} внутренних не нужны вовсе (их не видно). Граней ${report.faces.naive} → ${report.faces.afterMerge}.`,
+          note: 'полый куб: внутри пусто. Так строят воксельные миры — рисуется только поверхность.',
+        };
+      }),
+
+      status: wrapTool('voxel.status', () => ({
+        branch: 'voxel',
+        enabled: true,
+        voxelReady: true,
+        honest: 'Мост готовит данные для воксельного хоста (мод, сервер, рендер). Движок не запускается внутри JVM Minecraft: это отдельный процесс, с которым хост обменивается пакетами.',
+      })),
+    },
+
+    // ─────────────── Аналог, а не копия ───────────────
+    // «Сделай как там, но по-другому» — два измеримых требования: тот же жанр
+    // (likeness) и своё лицо (identity). Одно без другого не работает: копия —
+    // это высокое likeness и низкое identity.
+    style: {
+      // ─────────────── Аналог, а не копия ───────────────
+      // «Сделай как там, но по-другому» разложено на два измеримых требования:
+      // тот же жанр (likeness) и своё лицо (identity). Ни одно не заменяет
+      // другое: копия — это высокое likeness и низкое identity.
+      guide: wrapTool('style.guide', (args) => {
+        const id = args.genre ? String(args.genre) : guessGenre(args.goal ?? args.text ?? args.query ?? '');
+        const g = id ? genreGuide(id) : null;
+        if (!g) {
+          return {
+            genre: null,
+            known: GENRES.map((x) => ({ id: x.id, title: x.title, like: x.note })),
+            hint: 'Назови жанр словами («плотный город на закате») или id из списка. Жанр — это не название игры, а описание: плотность, свет, поверхности, камера.',
+          };
+        }
+        return {
+          ...g,
+          // Коридоры, а не значения: из диапазона получается своё, из числа — копия.
+          howToNotCopy: [
+            'Бери не середину коридора, а свой край: сдвиг тона ±15–30°, своя высота застройки.',
+            'Меняй одно крупное решение (ритм улиц, палитру, время суток), остальное держи в коридоре.',
+            'Не повторяй чужие силуэты и названия: похожесть должна быть по духу, а не по деталям.',
+          ],
+          checkWith: 'style.check({ genre, palette }) или style.check({ genre, textures: [texHandle] }) — покажет сходство и своё лицо числами.',
+        };
+      }),
+
+      // Сверка: похоже ли на жанр и не копия ли.
+      // Замер мира по сцене: плотность застройки и высота — тем же способом,
+      // каким их видит игрок (сколько места занято постройками).
+      measureWorld: wrapTool('style.measureWorld', () => {
+        const list = [...entities.values()];
+        if (!list.length) {
+          return {
+            world: null,
+            entities: 0,
+            hint: 'Сцена пуста. Поставь постройки (build.placeEntity) — тогда измерим плотность и высоту. Пока сверять нечего.',
+          };
+        }
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        for (const e of list) {
+          if (e.x < minX) minX = e.x; if (e.x > maxX) maxX = e.x;
+          if (e.y < minY) minY = e.y; if (e.y > maxY) maxY = e.y;
+        }
+        // Площадь сцены: габарит постройками + запас, чтобы одна постройка не
+        // давала 100% плотности.
+        const spanX = Math.max(8, maxX - minX);
+        const spanY = Math.max(8, maxY - minY);
+        const area = spanX * spanY;
+        // Постройка — то, что выше человеческого роста. Остальное — мелочь.
+        let footprint = 0, buildings = 0, heightSum = 0, widthSum = 0;
+        for (const e of list) {
+          const h = Number(e.h) || 0;
+          if (h < 2) continue;
+          const scale = Number(e.scale) || 1;
+          footprint += scale * scale;
+          heightSum += h;
+          widthSum += scale;
+          buildings++;
+        }
+        if (!buildings) {
+          return {
+            world: null, entities: list.length, buildings: 0,
+            hint: 'Построек выше 2 м нет. Плотность застройки мерить не на чем: поставь дома через build.placeEntity.',
+          };
+        }
+        const blockDensity = Math.min(1, footprint / area);
+        const avgW = widthSum / buildings;
+        const avgH = heightSum / buildings;
+        return {
+          entities: list.length,
+          buildings,
+          world: {
+            blockDensity: Number(blockDensity.toFixed(3)),
+            heightToBlock: Number((avgW > 0 ? avgH / avgW : 0).toFixed(3)),
+            // Ширину улиц по сцене не восстановить: постройки без дорог.
+            streetShare: null,
+            propsPerBlock: null,
+          },
+          words: `построек ${buildings} на площади ${(area | 0)} м²: занято ${(blockDensity * 100) | 0}%, в среднем ${avgH.toFixed(1)} м при ширине ${avgW.toFixed(1)} м`,
+          accuracy: 'Плотность и высота — приблизительно: считаются по габаритам сущностей, а не по их форме. Ширина улиц по сцене не восстанавливается.',
+        };
+      }),
+
+      check: wrapTool('style.check', (args, ctx) => {
+        const genre = args.genre ? String(args.genre) : (ctx.workId ? (workLedger.get(ctx.workId) || {}).subject || null : null);
+        const id = genre || guessGenre(args.goal ?? '');
+        const measure = {};
+        // Палитра: список цветов.
+        if (Array.isArray(args.palette) && args.palette.length) {
+          measure.surface = measurePalette(args.palette);
+          measure.colors = args.palette;
+        }
+        // Текстуры: мерим то, что модель сделала САМА. Чужие файлы сюда не
+        // попадают — только запечатанные хэндлы этой сессии.
+        if (Array.isArray(args.textures) && args.textures.length) {
+          const samples = [];
+          for (const tex of args.textures) {
+            const entry = vault.readSealedTexture(tex, 'style.check');
+            samples.push(measureSurface(entry.pixels, entry.width, entry.height));
+          }
+          // Средние по набору: нам нужен стиль набора, а не одной карты.
+          // Тон усредняем ПО КРУГУ: 350° и 10° — это 0°, а не 180°. Среднее
+          // арифметическое здесь давало зелёный цвет у тёплой палитры.
+          const keys = ['saturation', 'lightness', 'grain', 'wear', 'contrast'];
+          const avg = {};
+          for (const k of keys) avg[k] = samples.reduce((a, b) => a + b[k], 0) / samples.length;
+          let sx = 0, sy = 0;
+          for (const smp of samples) {
+            const rad = (smp.hue * Math.PI) / 180;
+            sx += Math.cos(rad); sy += Math.sin(rad);
+          }
+          avg.hue = ((Math.atan2(sy / samples.length, sx / samples.length) * 180) / Math.PI + 360) % 360;
+          // Гистограмма тона складывается по всем текстурам: для набора важно,
+          // какая ДОЛЯ поверхностей тёплая, а не средний цвет смеси.
+          const buckets = new Array(12).fill(0);
+          for (const smp of samples) {
+            for (let i = 0; i < 12; i++) buckets[i] += smp.hueBuckets[i];
+          }
+          for (let i = 0; i < 12; i++) buckets[i] = Number((buckets[i] / samples.length).toFixed(4));
+          avg.hueBuckets = buckets;
+          measure.surface = { ...avg, pixels: samples.reduce((a, b) => a + b.pixels, 0), samples: samples.length };
+        }
+        // Мир: плотность и высота застройки. Можно передать числами, а можно
+        // попросить замерить по сцене (args.fromScene) — тогда не нужно ничего
+        // выдумывать: движок смотрит, что реально стоит.
+        if (args.world) measure.world = args.world;
+        else if (args.fromScene) {
+          const list = [...entities.values()];
+          if (list.length) {
+            let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+            for (const e of list) {
+              if (e.x < minX) minX = e.x; if (e.x > maxX) maxX = e.x;
+              if (e.y < minY) minY = e.y; if (e.y > maxY) maxY = e.y;
+            }
+            const area = Math.max(8, maxX - minX) * Math.max(8, maxY - minY);
+            let footprint = 0, buildings = 0, heightSum = 0, widthSum = 0;
+            for (const e of list) {
+              const hh = Number(e.h) || 0;
+              if (hh < 2) continue;
+              const sc = Number(e.scale) || 1;
+              footprint += sc * sc; heightSum += hh; widthSum += sc; buildings++;
+            }
+            if (buildings) {
+              measure.world = {
+                blockDensity: Math.min(1, footprint / area),
+                heightToBlock: heightSum / buildings / (widthSum / buildings || 1),
+              };
+            }
+          }
+        }
+        if (args.light) measure.light = args.light;
+        if (args.camera) measure.camera = args.camera;
+        // Вторая порода аналога — от ПРЕДМЕТА, а не от жанра игры. Дыра,
+        // найденная прогоном: «сделай аналог стула» — это ``analog``, финал
+        // требует двух замеров, а жанров пять и стула среди них нет: задача
+        // была нерешаема. Пользователь может назвать опору сам (subject или
+        // goal), иначе берём предмет из текущей работы.
+        const goalText = String(args.goal ?? '');
+        const subjectId = args.subject
+          ? String(args.subject)
+          : (guessSubject(goalText) || (ctx.workId ? guessSubject((workLedger.get(ctx.workId) || {}).goal || '') : null));
+        if (!id && subjectId) {
+          // Габарит можно передать, а можно попросить снять с последней модели
+          // работы: тогда «аналог стула» не требует вручную переписывать числа.
+          let size = args.size || null;
+          let sizeSource = size ? 'args' : null;
+          if (!size && ctx.workId) {
+            const session = workLedger.get(ctx.workId);
+            const handleId = session && (session.lastMesh || null);
+            if (handleId) {
+              try {
+                const entry = vault.readSealedMeshById(handleId, 'style.check');
+                const probe = probeMesh(entry.buffers.positions, entry.buffers.indices);
+                size = probe.size;
+                sizeSource = 'mesh';
+              } catch (err) { void err; }
+            }
+          }
+          // probe отдаёт размер как { x, y, z }, а канон предмета — как
+          // { w, h, d }. Переводим в метры здесь, а не заставляем сеть
+          // переписывать числа руками: рассинхрон имён и давал «нечего мерить».
+          let sizeWHD = size
+            ? {
+              w: Number(size.w ?? size.x),
+              h: Number(size.h ?? size.y),
+              d: Number(size.d ?? size.z),
+            }
+            : null;
+          // Пустой или нечисловой size — это НЕ размеры. Иначе Number(undefined)
+          // даёт NaN, и защита от порчи данных ругается RC-999 вместо честного
+          // «нечего мерить».
+          if (sizeWHD && ![sizeWHD.w, sizeWHD.h, sizeWHD.d].some((v) => Number.isFinite(v) && v > 0)) {
+            sizeWHD = null;
+          }
+          const ref = subjectRefVerdict({
+            subject: subjectId,
+            size: sizeWHD || {},
+            deviation: args.deviation || {},
+            palette: measure.surface ? { colors: measure.colors, distinctHues: distinctHues(measure.colors || []) } : null,
+          });
+          if (!ref) {
+            throw new RatCoreError('RC-202', `style.check: предмет «${subjectId}» неизвестен`,
+              `Известны: ${SUBJECTS.map((x) => x.id).join(', ')}. Для жанра игры передай genre: ${GENRES.map((g) => g.id).join(', ')}.`);
+          }
+          const refOut = {
+            ...ref,
+            subject: subjectId,
+            size: sizeWHD,
+            sizeSource,
+            // Если размеров не было, флаг measured остаётся false: иначе
+            // обёртка затирала его объектом и «нечего мерить» выглядело как
+            // состоявшийся замер. Аудит принял бы это за проверку.
+            measured: ref.measured === false ? false : {
+              surface: measure.surface ? { ...measure.surface, words: describeSurface(measure.surface).words } : null,
+              world: measure.world || null,
+              light: measure.light || null,
+            },
+          };
+          if (ctx.workId && ref.measured && ref.likenessOk && !ref.identityOk) {
+            conductBook.record({
+              workId: ctx.workId,
+              kind: 'copy_not_analog',
+              message: ref.verdict,
+              evidence: { subject: subjectId, likeness: ref.likeness, identity: ref.identity },
+            });
+          }
+          return refOut;
+        }
+        // Ни жанра, ни известного предмета — сказать прямо, что знаем.
+        if (!id) {
+          throw new RatCoreError('RC-309', 'style.check: не понял, с чем сверять',
+            `Передай genre: "urban-dusk" (жанры: ${GENRES.map((g) => g.id).join(', ')}) или subject: "${SUBJECTS[0].id}" (предметы: ${SUBJECTS.map((x) => x.id).join(', ')}). Для аналога предмета хватает size: { w, h, d }.`);
+        }
+        const verdict = analogyVerdict({ genre: id, measure });
+        if (!verdict) {
+          throw new RatCoreError('RC-202', `style.check: жанра «${id}» нет`,
+            `Известны: ${GENRES.map((g) => `${g.id} (${g.title})`).join(', ')}.`);
+        }
+        const out = {
+          ...verdict,
+          measured: {
+            surface: measure.surface ? { ...measure.surface, words: describeSurface(measure.surface).words } : null,
+            world: measure.world || null,
+            light: measure.light || null,
+          },
+        };
+        // «Копия» — это долг: за неё не принимаем работу.
+        if (ctx.workId && verdict.likenessOk && !verdict.identityOk) {
+          conductBook.record({
+            workId: ctx.workId,
+            kind: 'copy_not_analog',
+            message: verdict.verdict,
+            evidence: { genre: id, likeness: verdict.likeness, identity: verdict.identity },
+          });
+        }
+        return out;
+      }),
+
+      // Референс из интернета: движок не ходит в сеть сам, но говорит КАК
+      // смотреть и что искать, и принимает найденное. Это не копия чужих
+      // файлов: нужны слова-описания и числа, а не ассеты.
+      reference: wrapTool('style.reference', (args) => {
+        const goal = String(args.goal ?? args.query ?? args.topic ?? '').trim();
+        if (!goal) {
+          throw new RatCoreError('RC-309', 'style.reference: не указано, на что смотреть',
+            'Передай goal: "мир как в GTA III, но по-другому" — движок разложит это на числа.');
+        }
+        const genre = args.genre ? String(args.genre) : guessGenre(goal);
+        const g = genre ? genreGuide(genre) : null;
+        return {
+          goal,
+          genre,
+          // Что именно искать в сети — формулировками, без чужих файлов.
+          queries: g ? [
+            `${g.title} level design analysis: density, height, street width`,
+            `${g.title} color palette breakdown: hue, saturation, contrast`,
+            `${g.title} lighting time of day reference: kelvin, shadows`,
+            `${g.title} texture surface: grain, wear, materials`,
+          ] : [
+            `${goal}: level design analysis`,
+            `${goal}: color palette breakdown`,
+          ],
+          lookFor: g ? {
+            world: g.world,
+            light: g.light,
+            surface: g.surface,
+            camera: g.camera,
+          } : null,
+          // Чему из найденного верить: числам из описаний, а не картинкам.
+          howToUse: [
+            'Из найденного бери ЧИСЛА и СЛОВА: «плотная застройка», «тёплый свет 2800K», «грязный асфальт».',
+            'Чужие текстуры и модели не скачивай и не подставляй — нужен аналог, а не копия. Копия чужого ассета — это кража, и её видно.',
+            'Найденное проверь через style.check: сходство по жанру и своё лицо — два разных числа.',
+          ],
+          honesty: 'Движок сам в интернет не ходит: он не должен зависеть от сети. Поиск делает тот, у кого есть доступ, и возвращает числа сюда же.',
+        };
+      }),
+    },
+
+    work: {
+      start: wrapTool('work.start', (args) => {
+        const goal = args.goal ?? args.task ?? '';
+        const session = workLedger.start({
+          goal,
+          taskType: args.taskType || null,
+          agentId: args.agentId,
+          photoRefs: args.photoRefs ?? (Array.isArray(args.images) ? args.images.length : 0),
+          tick: clock.tick,
+        });
+        // Новая работа становится текущей: дальше шаги пишутся сами.
+        currentWorkId = session.id;
+        // Главное, чего не хватало сети: ЗНАНИЕ, как предмет выглядит.
+        // Не «собери что-нибудь», а «у стула есть сиденье, спинка и четыре
+        // ноги; сиденье на 45 см; спинка поднимается ещё на 30–45». Без этого
+        // модель делает коробку и считает задачу выполненной.
+        const subject = guessSubject(goal);
+        const guide = subject ? subjectGuide(subject) : null;
+        // Рабочий лист: шаги с готовыми аргументами, критерий готовности и
+        // первый ход. Общий план «собери, проверь, поправь» сеть выполнить не
+        // могла: непонятно, с какого вызова начинать и когда остановиться.
+        if (subject && guide) session.subject = subject;
+        const worksheet = buildWorksheet({
+          taskType: session.taskType,
+          goal,
+          subject: subject || null,
+          genre: guessGenre(goal) || null,
+        });
+        session.worksheet = worksheet;
+        if (guide) {
+          session.subject = subject;
+          return {
+            ...session,
+            subject: guide,
+            // Ориентир для первой сборки: не догма, а точка отсчёта.
+            startWith: {
+              size: guide.size,
+              hint: `Габарит «${guide.title}» примерно ${guide.size.w}×${guide.size.h}×${guide.size.d} м. Начни с крупной формы такого размера, потом детали.`,
+            },
+            whatMatters: guide.checks.map((c) => `${c.what}: ${c.range[0]}–${c.range[1]}`),
+            note: `Как ${guide.title} видит человек: ${guide.asPersonSeesIt}`,
+            // Главное для «понимаю, что делать»: лист с шагами и критерием.
+            worksheet,
+            firstMove: worksheet.firstMove,
+            doneWhen: worksheet.done,
+            guard: worksheet.guard,
+            recipe: worksheet.steps.some((st) => st.tool === 'build.combine') ? worksheet.steps[1] : null,
+          };
+        }
+        return {
+          ...session,
+          subject: null,
+          worksheet,
+          firstMove: worksheet.firstMove,
+          doneWhen: worksheet.done,
+          guard: worksheet.guard,
+          note: 'Предмет не опознан: ориентиров по пропорциям нет. Если не знаешь, как он выглядит — build.imageInspect по фото или tools.research.find, а не догадка.',
+          knownSubjects: SUBJECTS.map((x) => x.title),
+        };
+      }),
+
+      // Отметка шага. Можно звать вручную, можно не звать: если в args есть
+      // workId, движок сам запишет шаг после вызова инструмента (см. ниже).
+      step: wrapTool('work.step', (args) => {
+        const step = workLedger.log({
+          id: args.id ?? args.workId,
+          tool: args.tool || 'manual',
+          ok: args.ok !== false,
+          errorCode: args.errorCode || null,
+          note: args.note || '',
+          result: args.result || null,
+        });
+        if (!step) {
+          throw new RatCoreError('RC-309', 'work.step: неизвестная работа',
+            'Сначала вызови work.start({ goal }) — он вернёт id, его и передавай.');
+        }
+        return step;
+      }),
+
+      // Справка: «как вообще выглядит/собирается вот это».
+      help: wrapTool('work.help', (args) => workLedger.help({
+        id: args.id ?? args.workId,
+        topic: args.topic || '',
+        question: args.question || '',
+      })),
+
+      // Поиск: нужен ли он и с чем идти. Сам движок в интернет не ходит —
+      // он не должен зависеть от сети. Он говорит, ЧТО искать и как это
+      // применить, а найденное возвращается сюда же для журнала.
+      research: wrapTool('research.find', (args) => {
+        const topic = String(args.topic ?? args.query ?? '').trim();
+        if (!topic) {
+          throw new RatCoreError('RC-309', 'research.find: не указано, что искать',
+            'Передай topic: «как выглядит кресло-кровать» или query: "wooden chair proportions".');
+        }
+        const needed = args.needed ?? shouldResearch(topic);
+        const builtIn = answerHelp(topic);
+        const found = args.found !== undefined ? Boolean(args.found) : builtIn.found;
+        const item = workLedger.research({
+          id: args.id ?? args.workId,
+          topic,
+          reason: args.reason || '',
+          found,
+          source: args.source || (builtIn.found ? 'движок: подсказки' : null),
+        });
+        return {
+          topic,
+          needed,
+          found,
+          known: item ? item.found : false,
+          text: builtIn.found ? builtIn.text : null,
+          // Если не нашли — сеть обязана сказать это вслух, а не выдумать.
+          mustTellUser: !found,
+          hint: found
+            ? 'Используй найденное как опору для формы, затем build.* и проверка.'
+            : 'Не нашлось: либо уточни запрос (topic), либо честно скажи «не знаю, как это выглядит» и попроси фото. Выдумывать форму нельзя.',
+          log: item,
+        };
+      }),
+
+      // Правила честной работы — коротким списком, без воды.
+      rules: wrapTool('work.rules', () => ({
+        rules: [
+          'Один вызов — не работа. Минимум: черновик → проверка → правка → снимок.',
+          'Слово «готово» разрешено только после build.inspect без открытых рёбер и build.snapshot, который ты видел.',
+          'Не знаешь, как выглядит предмет — найди справку (research.find) или попроси фото. Выдумывать нельзя.',
+          'Ошибку не переписывай целиком: прочитай code и autoFixHint, примени точечную правку (build.repair).',
+          'Задача про фото — начни с build.imageInspect и build.photo, а не с примитивов.',
+          'Если не вышло — так и скажи. Честное «не смог» лучше красивого «готово».',
+        ],
+        start: 'work.start({ goal }) → шаги → work.finish({ id })',
+      })),
+
+      finish: wrapTool('work.finish', (args) => {
+        const workId = args.id ?? args.workId;
+        const session = workLedger.get(workId);
+        // Каждое незакрытое место вердикта становится нарушением с весом.
+        // Так «проблемы» перестают быть текстом, который можно пролистать.
+        if (session) fileViolationsFromAudit(session, args.claimedDone !== false);
+
+        // Проверка «похоже ли это на задуманный предмет» — по числам модели,
+        // а не по уверенности сети. Стул без спинки, стол-тумба, кружка-тарелка
+        // ловятся здесь. Считаем ДО отчёта: иначе работа «доведена», а форма
+        // не та, и сеть видит только «принято».
+        const subjectCheck = checkWorkSubject(session);
+        if (subjectCheck && subjectCheck.mismatch && session) {
+          session.subjectMismatch = {
+            subject: subjectCheck.subject,
+            title: subjectCheck.title,
+            verdict: subjectCheck.verdict,
+            fixes: subjectCheck.fixes,
+            // Пропорции и читаемость — разные разговоры: «не похоже на стул»
+            // и «похоже, но на картинке не разобрать». Смешивать нельзя,
+            // иначе совет «поправь высоту» даётся там, где высота верная.
+            proportionsMismatch: Boolean(subjectCheck.proportionsMismatch),
+            proportionsVerdict: subjectCheck.verdict,
+            readability: subjectCheck.readability || null,
+          };
+        }
+        const report = workLedger.finish({
+          id: workId,
+          claimedDone: args.claimedDone !== false,
+          note: args.note || '',
+          subjectMismatch: session ? session.subjectMismatch : null,
+          // Тик финала: без него нельзя проверить, не выдан ли быстрый ответ
+          // за долгую работу.
+          tick: clock.tick,
+        });
+        // Финал закрывает текущую работу: следующие вызовы не должны
+        // дописываться в уже проверенный журнал.
+        if (currentWorkId === workId) currentWorkId = null;
+        if (!report) {
+          throw new RatCoreError('RC-309', 'work.finish: неизвестная работа',
+            'Передай id из work.start. Журнал живёт в памяти движка, id из другой сессии не подойдёт.');
+        }
+        // Главное: слово «готово» проверяется протоколом. Пока висят долги,
+        // финал не засчитывается — и каждая новая попытка без работы
+        // добавляет нарушение, а не просто «второй отказ».
+        // Сеть объявила «готово» — спрашиваем протокол. Если работа реально
+        // доведена (report.done), долгов нет и claim вернёт null.
+        // Работа реально доведена — снимаем долги за неделание. Иначе
+        // получается абсурд: сеть исправилась, а «готово» всё равно
+        // заблокировано старым долгом.
+        if (report.done) conductBook.creditProgress({ workId });
+        // Статус читаем ПОСЛЕ снятия долгов: иначе в ответе «принято» с
+        // устаревшим счётом, и сеть видит запрет, которого уже нет.
+        const conduct = conductBook.status({ workId });
+        const claim = conductBook.claim({
+          workId,
+          claimed: args.claimedDone !== false,
+          // Сколько шагов сделано к моменту попытки: если с прошлого раза ни
+          // одного, это то же самое нарушение, а не новое.
+          stepCount: session ? session.steps.length : 0,
+        });
+        if (claim && !claim.accepted) {
+          return {
+            ...report,
+            ...(subjectCheck ? { subject: subjectCheck } : {}),
+            conduct: conductBook.status({ workId }),
+            unchanged: Boolean(claim.unchanged),
+            accepted: false,
+            attempt: claim.attempt,
+            violation: claim.debt,
+            answer: claim.answer,
+            firstStep: claim.firstStep,
+          };
+        }
+        // Финал, который протокол уже отклонил выше, сюда не доходит: там
+        // возвращается ответ с причиной и первым шагом. Здесь — только
+        // приём: либо работа доведена, либо честное «не смог».
+        if (!report.done && report.claimedDone) {
+          return {
+            ...report,
+            ...(subjectCheck ? { subject: subjectCheck } : {}),
+            conduct,
+            accepted: false,
+            answer: 'НЕ ПРИНЯТО. Закрой пункты из problems[] или скажи честно: work.finish({ claimedDone: false }).',
+          };
+        }
+        // Не похоже на предмет — это не «принято». Работа может быть
+        // технически чистой и всё равно не тем, что просили.
+        if (subjectCheck && subjectCheck.mismatch && report.done) {
+          const debt = conductBook.record({
+            workId,
+            kind: 'invented_shape',
+            message: `не похоже на ${subjectCheck.title}: ${subjectCheck.verdict}`,
+            evidence: { subject: subjectCheck.subject, checks: subjectCheck.checks },
+          });
+          return {
+            ...report,
+            subject: subjectCheck,
+            conduct: conductBook.status({ workId }),
+            accepted: false,
+            violation: debt ? { kind: debt.kind, weight: debt.weight, title: debt.title } : null,
+            answer: `НЕ ПРИНЯТО: работа закрыта, но на ${subjectCheck.title} не похожа. ${subjectCheck.fixes[0] || subjectCheck.verdict}`,
+            firstStep: subjectCheck.fixes[0] || 'сверь пропорции и пересобери крупную форму',
+          };
+        }
+        return {
+          ...report,
+          ...(subjectCheck ? { subject: subjectCheck } : {}),
+          conduct,
+          accepted: true,
+          answer: report.done
+            ? 'Принято: работа доведена до конца.'
+            : 'Принято как честное «не смог». Долги зафиксированы, их можно закрыть позже.',
+        };
+      }),
+
+      audit: wrapTool('work.audit', (args) => {
+        const session = workLedger.get(args.id ?? args.workId);
+        if (!session) {
+          throw new RatCoreError('RC-309', 'work.audit: неизвестная работа', 'Передай id из work.start.');
+        }
+        return auditSession(session);
+      }),
+
+      // Отход от канонической формы — названный, а не списанный на «стиль».
+      // Для аналога форма вправе быть другой, но человек должен услышать
+      // ЧТО изменено и ЗАЧЕМ. Молчаливое расхождение — это недоделка,
+      // замаскированная словом «аналог», и она остаётся долгом.
+      depose: wrapTool('work.depose', (args) => {
+        const id = args.id ?? args.workId;
+        const session = workLedger.get(id);
+        if (!session) {
+          throw new RatCoreError('RC-309', 'work.depose: неизвестная работа', 'Передай id из work.start.');
+        }
+        const reason = String(args.reason ?? args.what ?? '').trim();
+        // Пустое объяснение — не объяснение: «так задумано» без деталей
+        // закрывало бы любую недоделку. Мало букв или мало слов — отписка.
+        const words = reason.split(/\s+/).filter(Boolean);
+        if (reason.length < 20 || words.length < 4) {
+          throw new RatCoreError('RC-309', 'work.depose: нужен конкретный отход',
+            'Скажи, ЧТО именно изменено и ЗАЧЕМ, минимум четырьмя словами: work.depose({ reason: "спинка заменена на низкий подголовник — силуэт компактнее, как в жанре" }).');
+        }
+        session.deposed = { reason, tick: clock.tick };
+        session.steps.push({
+          n: session.steps.length + 1, tool: 'work.depose', ok: true,
+          errorCode: null, note: reason, measure: null,
+        });
+        const budget = session.budget || {};
+        return {
+          accepted: true,
+          reason,
+          subject: session.subject || null,
+          // Отход — не индульгенция: числа предмета всё равно нужны.
+          stillNeeded: budget.depose
+            ? ['build.subjectCheck: назвать числа расхождения — это и есть своё решение']
+            : [],
+          note: 'Отход назван. Теперь докажи, что это решение, а не пропущенная деталь: shape должна читаться.',
+        };
+      }),
+
+      guessType: wrapTool('work.guessType', (args) => ({ taskType: guessTaskType(args.goal ?? args.task ?? '') })),
+    },
+
+    // ─────────────── Протокол нарушений и долгов ───────────────
+    //
+    // Смысл: движок замечает плохую работу и создаёт последствия. Пока долг
+    // не закрыт ДЕЛОМ, сеть не может объявить финал, а на карантине — начать
+    // новую форму вместо починки старой. Выход всегда один и он конкретный.
+    conduct: {
+      status: wrapTool('conduct.status', (args) => {
+        const workId = args.id ?? args.workId;
+        const status = conductBook.status({ workId });
+        return {
+          ...status,
+          can: canDo(workId),
+          honest: 'Долги за неделание закрываются делом, за качество — только настоящей починкой. Снять запрет без работы может только пользователь: conduct.waive({ id, kind, reason }).',
+          levels: LEVELS.map((l) => ({ id: l.id, title: l.title, from: l.from, to: Number.isFinite(l.to) ? l.to : '∞', blocked: l.blocked.length })),
+          // Все виды нарушений с весами: сеть должна знать правила заранее,
+          // а не узнавать о них по факту наказания.
+          catalog: Object.entries(VIOLATIONS).map(([kind, v]) => ({ kind, weight: v.weight, title: v.title, means: v.means, fix: v.fix })),
+        };
+      }),
+
+      // Долги: что висит и что с этим делать. Отдельно от status — чтобы
+      // можно было показать только список правок.
+      debts: wrapTool('conduct.debts', (args) => {
+        const status = conductBook.status({ workId: args.id ?? args.workId });
+        return {
+          level: status.level,
+          score: status.score,
+          count: status.debts.length,
+          debts: status.debts,
+          firstStep: status.firstStep,
+          release: status.release,
+        };
+      }),
+
+      // Обещание: сеть сама называет шаги, которыми закроет работу. Это не
+      // отписка — work.finish сверяет обещанное с журналом.
+      promise: wrapTool('conduct.promise', (args) => {
+        const workId = args.id ?? args.workId;
+        // Сначала проверка, потом запись: раньше пустое обещание успевало
+        // попасть в журнал и «выполнялось» само собой.
+        const asked = (Array.isArray(args.steps) ? args.steps : []).map((x) => String(x).trim()).filter(Boolean);
+        if (!asked.length) {
+          throw new RatCoreError('RC-309', 'conduct.promise: не указано, что обещаешь',
+            'Передай steps: ["build.inspect", "починить дыры", "build.snapshot"] — конкретные шаги, а не «постараюсь».');
+        }
+        if (!workLedger.get(workId)) {
+          throw new RatCoreError('RC-309', 'conduct.promise: неизвестная работа',
+            'Сначала work.start({ goal }) — он вернёт id, его и передавай. Обещание без работы проверить не по чему.');
+        }
+        const entry = conductBook.promise({ workId, steps: asked, reason: args.reason || '' });
+        // Дублируем в журнал работы: вердикт work.finish сверяет обещание с
+        // реальными шагами, иначе «постараюсь» ничем не отличается от плана.
+        const session = workLedger.get(workId);
+        if (session && entry) {
+          if (!Array.isArray(session.promises)) session.promises = [];
+          session.promises.push({ steps: entry.steps, done: entry.done });
+        }
+        return {
+          ...entry,
+          note: 'Обещание проверяется по журналу шагов при work.finish. Невыполненное — отдельное нарушение.',
+        };
+      }),
+
+      // Снять долг после починки. Только по одному и только с доказательством:
+      // иначе это кнопка «простить себя», а протокол существует ровно против неё.
+      resolve: wrapTool('conduct.resolve', (args) => {
+        const workId = args.id ?? args.workId;
+        const kind = args.kind || null;
+        const proof = String(args.proof || '').trim();
+        if (!kind) {
+          throw new RatCoreError('RC-103', 'conduct.resolve: не указано, какой долг закрывается',
+            'Назови kind из conduct.debts({ id }) — и по одному. Снять всё разом нельзя: это и есть обход протокола.');
+        }
+        if (MANUAL_BLOCKED_KINDS.has(kind)) {
+          throw new RatCoreError('RC-313', `conduct.resolve: долг ${kind} сам себя не прощает`,
+            `Этот долг снимается только делом: ${VIOLATIONS[kind].fix} Решение пользователя оформляется отдельно — conduct.waive({ id, kind, reason }).`);
+        }
+        if (proof.length < 3) {
+          throw new RatCoreError('RC-103', 'conduct.resolve: нет доказательства',
+            'Передай proof: что именно сделано — «build.fillHoles: 0 открытых рёбер», «build.snapshot выполнен».');
+        }
+        const result = conductBook.resolve({ workId, kind, proof });
+        if (!result) {
+          throw new RatCoreError('RC-103', 'conduct.resolve: такого долга нет',
+            'Список долгов: conduct.debts({ id }). Долг закрывается делом: чистая проверка, снимок, повторный успешный вызов.');
+        }
+        return {
+          resolved: result.resolved.map((d) => ({ kind: d.kind, title: d.title })),
+          status: result.status,
+        };
+      }),
+
+      // Снять запрет без починки — только по решению пользователя.
+      // Снять запрет без починки может только решение пользователя, и оно
+      // записывается с причиной. Без причины это не решение.
+      waive: wrapTool('conduct.waive', (args) => {
+        const result = conductBook.waive({
+          workId: args.id ?? args.workId,
+          kind: args.kind || null,
+          reason: args.reason || '',
+        });
+        if (result.error) {
+          throw new RatCoreError('RC-103', 'conduct.waive: нужна причина',
+            'Это исключение для пользователя, а не для сети: укажи reason: «пользователь попросил оставить как есть». Без причины запрет не снимается.');
+        }
+        return {
+          ...result,
+          note: 'Снятие записано с причиной и действует только для этой работы. Оно не отменяет долг у других работ.',
+        };
+      }),
+
+      // Объяснение: почему запрещено и что делать. Тот же текст, что в RC-313.
+      appeal: wrapTool('conduct.appeal', (args) => {
+        const status = conductBook.status({ workId: args.id ?? args.workId });
+        return {
+          why: status.debts.map((d) => ({ kind: d.kind, title: d.title, weight: d.weight, means: d.means })),
+          whatToDo: status.debts.map((d) => ({ kind: d.kind, fix: d.fix, attempts: d.attempts })),
+          unlock: status.firstStep,
+          release: status.release,
+          honest: 'Нарушение снимается только делом. Написать «я всё понял» нельзя: журнал сверяет шаги, а не слова.',
+        };
+      }),
+
+      // Проверить инструмент заранее: заблокирован ли он на текущем уровне.
+      can: wrapTool('conduct.can', (args) => {
+        const gate = conductBook.gate({ workId: args.id ?? args.workId, tool: String(args.tool || '') });
+        return gate;
       }),
     },
 

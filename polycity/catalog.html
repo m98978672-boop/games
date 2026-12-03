@@ -10,20 +10,23 @@
 <header><a href="./">← Полис / 32</a><span>БИБЛИОТЕКА РЕСУРСОВ</span></header>
 <main>
 <h1>Модели и материалы</h1>
-<p>1536 моделей и 1024 текстуры. У каждой текстуры — четыре варианта и шесть сторон.</p>
+<p>1792 моделей и 1024 текстуры. У каждой текстуры — четыре варианта и шесть сторон.</p>
 <div class="layout">
 <section aria-label="Выбор ресурса" class="panel controls">
-<label>Раздел <select id="kind"><option value="model">Модели</option><option value="texture">Текстуры</option></select></label>
+<label>Раздел <select id="kind"><option value="model">Модели</option><option value="texture">Текстуры</option><option value="create">Создать предмет в RatCore</option></select></label>
+<div id="quick"><p class="note">Начни со знакомого предмета:</p><button type="button" data-family="0">Скамейка</button><button type="button" data-family="1">Фонарь</button><button type="button" data-family="12">Стол</button><button type="button" data-family="18">Гидрант</button></div>
 <label>Семейство <select id="family"></select></label>
 <label>Ресурс <select id="item"></select></label>
 <label id="variant-field" hidden>Вариант текстуры <select id="variant"><option value="0">1</option><option value="1">2</option><option value="2">3</option><option value="3">4</option></select></label>
 <label id="generator-field" hidden>Генератор <select id="generator"><option value="city">Рисунки Полиса</option><option value="rattex">RatTex · материалы движка</option></select></label>
+<div id="create-fields" hidden><label>Что собрать? <select id="subject"><option value="chair">Стул</option><option value="table">Стол</option><option value="car">Машина</option><option value="barrel">Бочка</option></select></label><p id="subject-guide" class="note"></p></div>
 <button id="download" type="button">Скачать</button>
 <p class="note" id="format"></p>
 </section>
 <section class="panel preview" aria-labelledby="name">
 <h2 id="name" aria-live="polite"></h2>
-<div id="model"><canvas id="mesh" width="640" height="420" aria-label="Предпросмотр модели"></canvas><label>Поворот модели <input id="angle" type="range" min="0" max="360" value="35"></label><p id="model-status" class="note" role="status"></p></div>
+<p class="note" id="reference"></p>
+<div id="model"><canvas id="mesh" width="640" height="420" aria-label="Предпросмотр модели"></canvas><label>Поворот модели <input id="angle" type="range" min="0" max="360" value="35"></label><div id="view-presets"><button data-angle="180">Спереди</button><button data-angle="90">Сбоку</button><button data-angle="35">¾</button></div><p id="mesh-report" class="note"></p><p id="model-status" class="note" role="status"></p></div>
 <div id="texture" hidden></div>
 </section>
 </div>

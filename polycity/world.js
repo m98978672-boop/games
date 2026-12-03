@@ -239,6 +239,7 @@ export function createCity(T, rng) {
       (t, pulse) => ({ x, y, h: 8.7 + pulse * .6, yawDeg: t * 46 }));
     interiors.push(place); footprints.push({ x: 0, y: 0, w: 16.4, d: 15.5, color });
   }
+  let parkPropIndex = 0;
   for (let j = -5; j < 5; j++) for (let i = -5; i < 5; i++) {
     const x = i * CELL + CELL / 2, y = j * CELL + CELL / 2, key = `${i},${j}`;
     const base = [], near = [], far = [], walls = [], footprints = [];
@@ -258,12 +259,13 @@ export function createCity(T, rng) {
       add(near,box(1.25,.09,.77,'#aa845c'),-5,-5,1.21);
       // A catalogue prop per park, away from the through paths. Ground-level
       // solid parts supply their own colliders; roof overhangs stay walkable.
-      const family=16+((i*3+j)%8+8)%8;
+      const family=16+parkPropIndex++%12;
       for(const op of modelRecipe(family*64+8+((i+j)%8+8)%8)) {
         const [px,h,pz]=op.offset, ax=px-4.8, ay=5.1-pz;
-        add(near,op.args,ax,ay,h+.27);
+        near.push({...op,offset:[ax,h+.27,-ay]});
         if(h>=1.55) continue;
-        const {w,d,radius}=op.args;
+        const {w,d}=op.args;
+        const radius=op.args.radius ?? (op.args.profile && Math.max(...op.args.profile.map(([r])=>r)));
         walls.push(radius ? {x:ax,y:ay,w:radius*2,d:radius*2,radius} : {x:ax,y:ay,w,d});
       }
       solid(.48,.87,.52,'#576b63',5.7,-5,.27);

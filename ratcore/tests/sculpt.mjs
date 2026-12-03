@@ -1,0 +1,506 @@
+// Тест: правка формы как в блендере + проверка рецепта до исполнения.
+//
+// Что здесь проверяется и почему именно так:
+//
+// 1. КАЖДАЯ операция топологии возвращает ЗАКРЫТУЮ связную модель. Это
+//    главное свойство: если фаска рассыпает куб на шесть пластин, то никакая
+//    другая проверка не важна. Поэтому после каждой операции смотрим
+//    open/nonManifold/islands, а не только «ok».
+//
+// 2. Инструменты ОТКАЗЫВАЮТ с понятным кодом и адресом, а не молча портят
+//    модель: индекс за границей — RC-208 с номером, пустой выбор — RC-103,
+//    неизвестный инструмент в рецепте — RC-304 с подсказкой.
+//
+// 3. Линтер рецептов находит ошибку ДО запуска и предлагает точечную правку.
+//    Это то, о чём просил пользователь: «чтобы код не переписывался, а только
+//    чинился».
+//
+// 4. Картинка и измерения действительно что-то возвращают: PNG начинается с
+//    сигнатуры, у куба объём 0.48, один кусок, симметрия по X = 1.
+
+import { createEngine } from '../ratcore.js';
+import { encodePng, probeMesh, renderMeshViews } from '../src/assets/mesh-inspect.js';
+
+let passed = 0;
+let failed = 0;
+
+function check(name, condition, detail = '') {
+  if (condition) {
+    passed++;
+    console.log(`  ✓ ${name}`);
+  } else {
+    failed++;
+    console.log(`  ✗ ${name}${detail ? ` — ${detail}` : ''}`);
+  }
+}
+
+const okCode = (r) => (r.ok ? '' : `${r.error.code}: ${r.error.message}`);
+
+const engine = createEngine({ packs: ['pack:ai-team'] });
+const T = engine.tools;
+
+// Вспомогательное: отчёт о меше одним вызовом.
+function report(mesh) {
+  const insp = T.build.inspect({ mesh });
+  const probe = T.build.probe({ mesh });
+  return {
+    open: insp.ok ? insp.data.defects.open : null,
+    nonManifold: insp.ok ? insp.data.defects.nonManifold : null,
+    watertight: insp.ok ? insp.data.watertight : null,
+    islands: probe.ok ? probe.data.islands : null,
+    tris: insp.ok ? insp.data.triCount : null,
+    volume: probe.ok ? probe.data.volume : null,
+    symmetry: probe.ok ? probe.data.symmetry : null,
+  };
+}
+
+// ─────────────────────── 1. Подразбиение ───────────────────────
+console.log('\n1. Подразбиение: коробка становится мягкой формой');
+{
+  const box = T.build.primitive({ kind: 'box', w: 1, h: 0.6, d: 0.8 });
+  check('исходная коробка построена', box.ok, okCode(box));
+
+  const sub = T.build.subdivide({ mesh: box.data, levels: 2 });
+  check('подразбиение прошло', sub.ok, okCode(sub));
+  if (sub.ok) {
+    const r = report(sub.data.mesh);
+    check('после подразбиения нет дыр', r.open === 0, String(r.open));
+    check('после подразбиения нет неманифолдных рёбер', r.nonManifold === 0, String(r.nonManifold));
+    check('модель осталась одной деталью', r.islands === 1, String(r.islands));
+    check('граней стало больше 100', r.tris > 100, String(r.tris));
+    // Катмулл-Кларк сжимает форму: объём обязан уменьшиться, но не исчезнуть.
+    check('объём сохранился разумно (0.05..0.49)', r.volume > 0.05 && r.volume < 0.49, `объём ${r.volume}`);
+  }
+
+  const one = T.build.subdivide({ mesh: box.data, levels: 1 });
+  check('один уровень даёт меньше граней, чем два',
+    one.ok && sub.ok && one.data.triCount < sub.data.triCount,
+    `${one.ok ? one.data.triCount : '—'} против ${sub.ok ? sub.data.triCount : '—'}`);
+}
+
+// ─────────────────────── 2. Фаска ───────────────────────
+console.log('\n2. Фаска: срезать рёбра и остаться целой');
+{
+  const box = T.build.primitive({ kind: 'box', w: 1, h: 0.6, d: 0.8 });
+  const bev = T.build.bevel({ mesh: box.data, width: 0.08 });
+  check('фаска прошла', bev.ok, okCode(bev));
+  if (bev.ok) {
+    const r = report(bev.data.mesh);
+    check('фаска не рассыпала модель на пластины', r.islands === 1, `кусков ${r.islands}`);
+    check('после фаски нет дыр', r.open === 0, String(r.open));
+    check('после фаски оболочка закрытая', r.watertight === true, String(r.watertight));
+    check('фаска добавила граней', r.tris > box.data.triCount, `${r.tris} против ${box.data.triCount}`);
+  }
+
+  const zero = T.build.bevel({ mesh: box.data, width: 0 });
+  check('нулевая фаска возвращает модель без изменений',
+    zero.ok && zero.data.triCount === box.data.triCount,
+    zero.ok ? String(zero.data.triCount) : okCode(zero));
+}
+
+// ─────────────────────── 3. Зеркало ───────────────────────
+console.log('\n3. Зеркало: половина становится целой и симметричной');
+{
+  // Зеркалу нужна деталь, которая СТОИТ по обе стороны плоскости: тогда он
+  // сам отрежет лишнее и отразит остаток. Рисуем куб 1×0.6×1 целиком, а
+  // плоскость ставим в 0: от неё остаётся правая половина и её отражение, в
+  // сумме — снова целый куб объёмом 0.6.
+  const half = {
+    vertices: [
+      [-0.5, 0, -0.5], [0.5, 0, -0.5], [0.5, 0, 0.5], [-0.5, 0, 0.5],
+      [-0.5, 0.6, -0.5], [0.5, 0.6, -0.5], [0.5, 0.6, 0.5], [-0.5, 0.6, 0.5],
+    ],
+    faces: [
+      [4, 7, 6], [4, 6, 5], [0, 1, 2], [0, 2, 3],
+      [0, 4, 5], [0, 5, 1], [3, 6, 7], [3, 2, 6],
+      [1, 5, 6], [1, 6, 2], [0, 3, 7], [0, 7, 4],
+    ],
+  };
+  // center:false — иначе build.fromJSON отцентрирует модель и «съест»
+  // координаты, на которых держится половина.
+  const made = T.build.fromJSON({ json: half, center: false });
+  check('половина собрана без центрирования', made.ok, okCode(made));
+  if (made.ok) {
+    check('координаты половины сохранены', Math.abs(made.data.mesh.bounds.minX + 0.5) < 1e-4
+      && Math.abs(made.data.mesh.bounds.maxX - 0.5) < 1e-4, JSON.stringify(made.data.mesh.bounds));
+
+    const mir = T.build.mirror({ mesh: made.data.mesh, axis: 'x', plane: 0 });
+    check('зеркало прошло', mir.ok, okCode(mir));
+    if (mir.ok) {
+      const r = report(mir.data.mesh);
+      check('зеркало дало закрытую оболочку', r.watertight === true, String(r.open));
+      check('зеркало дало одну деталь', r.islands === 1, String(r.islands));
+      check('симметрия по X равна 1', r.symmetry.x === 1, String(r.symmetry.x));
+      // Отражение половины 1×0.6×1 даёт полный куб: объём 0.6.
+      check('объём стал объёмом целого куба 0.6', Math.abs(r.volume - 0.6) < 0.03, String(r.volume));
+    }
+  }
+
+  // Самая частая ошибка: половина только ПРИМЫКАЕТ к плоскости. Отражение
+  // легло бы на неё же, поэтому инструмент обязан отказать с объяснением.
+  const touching = T.build.fromJSON({
+    json: {
+      vertices: [
+        [-0.5, 0, -0.5], [0, 0, -0.5], [0, 0, 0.5], [-0.5, 0, 0.5],
+        [-0.5, 0.6, -0.5], [0, 0.6, -0.5], [0, 0.6, 0.5], [-0.5, 0.6, 0.5],
+      ],
+      faces: [
+        [4, 7, 6], [4, 6, 5], [0, 1, 2], [0, 2, 3], [0, 4, 5], [0, 5, 1],
+        [3, 6, 7], [3, 2, 6], [1, 5, 6], [1, 6, 2], [0, 3, 7], [0, 7, 4],
+      ],
+    },
+    center: false,
+  });
+  const bad = T.build.mirror({ mesh: touching.ok ? touching.data.mesh : null, axis: 'x', plane: 0 });
+  check('половина, которая только примыкает к плоскости, отклонена',
+    !bad.ok && bad.error.code === 'RC-103', okCode(bad));
+  check('отказ называет правильную плоскость', !bad.ok && /plane=-?0\.25/.test(bad.error.autoFixHint),
+    bad.ok ? '' : bad.error.autoFixHint);
+}
+
+// ─────────────────────── 4. Разрез и вдавливание ───────────────────────
+console.log('\n4. Разрез, вдавливание, удаление граней, движение вершин');
+{
+  const box = T.build.primitive({ kind: 'box', w: 1, h: 0.6, d: 0.8 });
+  const cut = T.build.loopCut({ mesh: box.data, axis: 'y' });
+  check('разрез без указания плоскости режет посередине', cut.ok, okCode(cut));
+  if (cut.ok) {
+    const r = report(cut.data.mesh);
+    check('после разреза модель целая', r.watertight === true, `дыр ${r.open}`);
+    check('разрез добавил граней', r.tris > box.data.triCount, String(r.tris));
+  }
+  const badCut = T.build.loopCut({ mesh: box.data, axis: 'y', at: 50 });
+  check('разрез вне модели отказывает с RC-103', !badCut.ok && badCut.error.code === 'RC-103', okCode(badCut));
+
+  const inset = T.build.inset({ mesh: box.data, face: 0, amount: 0.2 });
+  check('вдавливание грани прошло', inset.ok, okCode(inset));
+  const badInset = T.build.inset({ mesh: box.data, face: 999, amount: 0.2 });
+  check('вдавливание несуществующей грани — RC-208', !badInset.ok && badInset.error.code === 'RC-208', okCode(badInset));
+
+  const del = T.build.deleteFaces({ mesh: box.data, faces: [0] });
+  check('удаление треугольника прошло', del.ok, okCode(del));
+  if (del.ok) check('номер грани = треугольник: снялся ровно один',
+    del.data.triCount === box.data.triCount - 1, String(del.data.triCount));
+  const delIsland = T.build.deleteFaces({ mesh: box.data, faces: [0], island: true });
+  check('island:true снимает плоскую грань целиком (два треугольника)',
+    delIsland.ok && delIsland.data.triCount === box.data.triCount - 2,
+    delIsland.ok ? String(delIsland.data.triCount) : okCode(delIsland));
+
+  const mov = T.build.moveVertices({ mesh: box.data, select: { where: 'y > 0.3' }, delta: [0, 0.4, 0] });
+  check('сдвиг верхних вершин прошёл', mov.ok, okCode(mov));
+  if (mov.ok) {
+    const probe = T.build.probe({ mesh: mov.data.mesh });
+    check('после сдвига модель стала выше', probe.ok && probe.data.size.y > 0.9, probe.ok ? String(probe.data.size.y) : '');
+  }
+
+  const sel = T.build.select({ mesh: box.data, select: { where: 'y > 0.3' } });
+  check('выбор вершин работает и назван словами', sel.ok && sel.data.count > 0, okCode(sel));
+  const badWhere = T.build.select({ mesh: box.data, select: { where: 'q > 5' } });
+  check('непонятное условие выбора — RC-103', !badWhere.ok && badWhere.error.code === 'RC-103', okCode(badWhere));
+  const badIds = T.build.select({ mesh: box.data, select: { ids: [9999] } });
+  check('несуществующая вершина — RC-208', !badIds.ok && badIds.error.code === 'RC-208', okCode(badIds));
+}
+
+// ─────────────────────── 5. Булевы операции ───────────────────────
+console.log('\n5. Булевы операции: вырез остаётся закрытой оболочкой');
+{
+  const box = T.build.primitive({ kind: 'box', w: 1, h: 0.6, d: 0.8 });
+  const cut = T.build.boolean({
+    mesh: box.data,
+    tool: { tool: 'build.primitive', args: { kind: 'cylinder', radius: 0.2, height: 3, segments: 16 } },
+    op: 'subtract',
+  });
+  check('вырез цилиндром прошёл', cut.ok, okCode(cut));
+  if (cut.ok) {
+    const r = report(cut.data.mesh);
+    check('после выреза нет дыр', r.open === 0, String(r.open));
+    check('после выреза оболочка закрытая', r.watertight === true, String(r.watertight));
+    check('вырез добавил граней со стенками отверстия', r.tris > box.data.triCount, String(r.tris));
+    check('вердикт говорит «годится»', /годится/.test(cut.data.verdict), cut.data.verdict);
+  }
+
+  const union = T.build.boolean({
+    mesh: box.data,
+    tool: { tool: 'build.primitive', args: { kind: 'sphere', radius: 0.35, segments: 12 } },
+    op: 'union',
+    offset: [0.4, 0.3, 0],
+  });
+  check('объединение прошло', union.ok, okCode(union));
+  if (union.ok) {
+    const r = report(union.data.mesh);
+    check('объединение дало закрытую оболочку', r.watertight === true, String(r.open));
+    check('объединение дало ОДНУ деталь, а не две рядом', r.islands === 1, String(r.islands));
+  }
+
+  const badOp = T.build.boolean({
+    mesh: box.data,
+    tool: { tool: 'build.primitive', args: { kind: 'cylinder', radius: 0.2, height: 2 } },
+    op: 'xor',
+  });
+  check('неизвестная операция — RC-103 с перечнем допустимых',
+    !badOp.ok && badOp.error.code === 'RC-103' && /union/.test(badOp.error.autoFixHint), okCode(badOp));
+
+  const noTool = T.build.boolean({ mesh: box.data, op: 'subtract' });
+  check('без второго операнда — RC-309', !noTool.ok && noTool.error.code === 'RC-309', okCode(noTool));
+
+  // Вырезать сферой, которая НЕ касается коробки — это не «ничего не делать»,
+  // а ошибка в координатах: результат совпал бы с исходником, и генератор
+  // решил бы, что отверстие сделано.
+  const miss = T.build.boolean({
+    mesh: box.data,
+    tool: { tool: 'build.primitive', args: { kind: 'sphere', radius: 0.1, segments: 8 } },
+    op: 'subtract',
+    offset: [20, 0, 0],
+  });
+  check('вырез мимо модели отказывает с объяснением',
+    !miss.ok && miss.error.code === 'RC-103', okCode(miss));
+}
+
+// ─────────────────────── 6. Массив и деформации ───────────────────────
+console.log('\n6. Массив и деформации: повтор и вариация');
+{
+  const box = T.build.primitive({ kind: 'box', w: 0.3, h: 0.3, d: 0.3 });
+  const arr = T.build.array({ mesh: box.data, count: 4, mode: 'linear', offset: [1, 0, 0] });
+  check('массив из 4 копий прошёл', arr.ok, okCode(arr));
+  if (arr.ok) {
+    check('копий ровно 4', arr.data.report.copies === 4, String(arr.data.report.copies));
+    check('граней вчетверо больше', arr.data.triCount === box.data.triCount * 4, String(arr.data.triCount));
+    const r = report(arr.data.mesh);
+    check('массив из разнесённых копий — 4 отдельных детали', r.islands === 4, String(r.islands));
+  }
+  const ring = T.build.array({ mesh: box.data, count: 6, mode: 'radial', radius: 2 });
+  check('массив по кругу прошёл', ring.ok, okCode(ring));
+
+  // Детерминизм: тот же сид — тот же результат.
+  const n1 = T.build.array({ mesh: box.data, count: 3, jitter: 0.2, seed: 42 });
+  const n2 = T.build.array({ mesh: box.data, count: 3, jitter: 0.2, seed: 42 });
+  const snap1 = T.build.snapshot({ mesh: n1.ok ? n1.data.mesh : box.data, views: ['iso'], size: 64, format: 'svg' });
+  const snap2 = T.build.snapshot({ mesh: n2.ok ? n2.data.mesh : box.data, views: ['iso'], size: 64, format: 'svg' });
+  check('разброс детерминирован: один сид — одна картинка',
+    snap1.ok && snap2.ok && snap1.data.svg === snap2.data.svg);
+
+  const bend = T.build.deform({ mesh: box.data, mode: 'bend', amount: 45 });
+  check('сгиб прошёл', bend.ok, okCode(bend));
+  if (bend.ok) {
+    const r = report(bend.data.mesh);
+    check('после сгиба модель целая', r.watertight === true, `дыр ${r.open}`);
+  }
+  for (const mode of ['twist', 'taper', 'noise', 'spherify', 'flatten']) {
+    const d = T.build.deform({ mesh: box.data, mode, amount: mode === 'flatten' ? 0.5 : 30 });
+    check(`деформация «${mode}» прошла`, d.ok, okCode(d));
+  }
+  const badMode = T.build.deform({ mesh: box.data, mode: 'взрыв' });
+  check('неизвестная деформация — RC-103', !badMode.ok && badMode.error.code === 'RC-103', okCode(badMode));
+}
+
+// ─────────────────────── 7. Упрощение ───────────────────────
+console.log('\n7. Упрощение: ужать, не порвав оболочку');
+{
+  const sphere = T.build.primitive({ kind: 'sphere', radius: 0.5, segments: 20 });
+  const less = T.build.simplify({ mesh: sphere.data, ratio: 0.3 });
+  check('упрощение прошло', less.ok, okCode(less));
+  if (less.ok) {
+    check('граней стало меньше', less.data.report.after < less.data.report.before,
+      `${less.data.report.before} → ${less.data.report.after}`);
+    const r = report(less.data.mesh);
+    check('упрощённая сфера без дыр', r.open === 0, String(r.open));
+    check('упрощённая сфера закрытая', r.watertight === true, String(r.watertight));
+    // Стягивание коротких рёбер — не «сохранение объёма»: сфера из 360
+    // треугольников при сжатии до 108 теряет около 40% объёма, и это
+    // ожидаемо. Проверяем, что форма не схлопнулась в плоскость.
+    check('объём не схлопнулся (0.1..0.55)', r.volume > 0.1 && r.volume < 0.55, String(r.volume));
+  }
+  const tooFar = T.build.simplify({ mesh: sphere.data, targetTriangles: 1 });
+  check('упрощение до 1 треугольника отказывает', !tooFar.ok && tooFar.error.code === 'RC-204', okCode(tooFar));
+  const same = T.build.simplify({ mesh: sphere.data, ratio: 1 });
+  check('ratio 1 не меняет модель', same.ok && same.data.triCount === sphere.data.triCount,
+    same.ok ? String(same.data.triCount) : okCode(same));
+}
+
+// ─────────────────────── 8. Измерения ───────────────────────
+console.log('\n8. Измерения: числа, по которым видно, что получилось');
+{
+  const box = T.build.primitive({ kind: 'box', w: 1, h: 0.6, d: 0.8 });
+  const p = T.build.probe({ mesh: box.data });
+  check('измерения прошли', p.ok, okCode(p));
+  if (p.ok) {
+    check('объём коробки 0.48', Math.abs(p.data.volume - 0.48) < 0.01, String(p.data.volume));
+    check('один кусок, а не шесть', p.data.islands === 1, String(p.data.islands));
+    check('симметрия по X равна 1', p.data.symmetry.x === 1, String(p.data.symmetry.x));
+    check('модель стоит на земле', p.data.placement.onGround === true, String(p.data.placement.bottomAt));
+    check('вердикт человеческим языком', Array.isArray(p.data.verdict) && p.data.verdict.length > 0, JSON.stringify(p.data.verdict));
+    check('площадь поверхности 2*(1*0.6+1*0.8+0.6*0.8)', Math.abs(p.data.surfaceArea - 3.76) < 0.1, String(p.data.surfaceArea));
+  }
+  // build.primitive ставит модель на пол и «y» в нём не поднимает — поднимаем
+  // сдвигом вершин, чтобы проверить саму проверку положения.
+  const lifted = T.build.moveVertices({ mesh: box.data, select: {}, delta: [0, 5, 0] });
+  const ph = lifted.ok ? T.build.probe({ mesh: lifted.data.mesh }) : lifted;
+  check('модель в воздухе отмечена словами',
+    ph.ok && ph.data.verdict.some((v) => /висит|под земл/i.test(v)), ph.ok ? JSON.stringify(ph.data.verdict) : okCode(ph));
+  const noMesh = T.build.probe({});
+  check('без модели измерения отказывают с RC-309', !noMesh.ok && noMesh.error.code === 'RC-309', okCode(noMesh));
+}
+
+// ─────────────────────── 9. Картинка ───────────────────────
+console.log('\n9. Картинка: PNG и SVG без браузера');
+{
+  const box = T.build.primitive({ kind: 'box', w: 1, h: 0.6, d: 0.8 });
+  const shot = T.build.snapshot({ mesh: box.data, views: ['front', 'iso', 'top'], size: 96 });
+  check('снимок в PNG прошёл', shot.ok, okCode(shot));
+  if (shot.ok) {
+    check('три вида дают ширину 3×96', shot.data.width === 288 && shot.data.height === 96,
+      `${shot.data.width}×${shot.data.height}`);
+    check('в данных есть dataUrl для <img>', String(shot.data.dataUrl).startsWith('data:image/png;base64,'),
+      String(shot.data.dataUrl).slice(0, 30));
+    // Проверяем настоящую сигнатуру PNG: без неё картинка не откроется.
+    const bytes = Buffer.from(shot.data.base64, 'base64');
+    const signature = [137, 80, 78, 71, 13, 10, 26, 10];
+    check('файл начинается с сигнатуры PNG', signature.every((b, i) => bytes[i] === b),
+      [...bytes.slice(0, 8)].join(','));
+    check('картинка не пустая (больше 1 КБ)', bytes.length > 1024, `${bytes.length} байт`);
+  }
+  const svg = T.build.snapshot({ mesh: box.data, views: ['iso'], size: 64, format: 'svg' });
+  check('снимок в SVG прошёл', svg.ok && /<svg/.test(svg.data.svg), okCode(svg));
+  const badView = T.build.snapshot({ mesh: box.data, views: ['сзади-слева'] });
+  check('неизвестный вид — RC-103 с перечнем', !badView.ok && badView.error.code === 'RC-103', okCode(badView));
+
+  // Прямая проверка кодировщика: он не должен зависеть от Buffer.
+  const rgb = new Uint8Array(4 * 4 * 3).fill(128);
+  const png = encodePng(4, 4, rgb);
+  check('кодировщик PNG даёт сигнатуру', png[0] === 137 && png[1] === 80, String(png[0]));
+  check('в PNG есть блок IHDR', String.fromCharCode(png[12], png[13], png[14], png[15]) === 'IHDR',
+    String.fromCharCode(png[12], png[13], png[14], png[15]));
+}
+
+// ─────────────────────── 10. Проверка рецепта до запуска ───────────────────────
+console.log('\n10. Линтер рецепта: ошибка видна до исполнения');
+{
+  // Все типичные ошибки генерации в одном рецепте.
+  const bad = {
+    ops: [
+      { tool: 'build.primitive', args: { shape: 'box', width: '2', height: 1, depth: 0.5 } },
+      { tool: 'build.primitive', args: { kind: 'sphere', r: '0.3', offset: [1, 0, 0] } },
+      { tool: 'build.booleen', args: { mesh: '$0', tool: '$1', op: 'minus' } },
+    ],
+  };
+  const lint = T.build.lint({ recipe: bad });
+  check('линтер нашёл ошибки', lint.ok && lint.data.errors > 0, String(lint.ok && lint.data.errors));
+  const codes = (lint.ok ? lint.data.issues : []).map((i) => i.code);
+  check('у каждой находки есть код', codes.length > 0, String(codes.length));
+  check('опечатка в имени инструмента — RC-304', codes.includes('RC-304'), codes.join(','));
+  check('синоним поля — RC-305', codes.includes('RC-305'), codes.join(','));
+  check('число строкой — RC-307', codes.includes('RC-307'), codes.join(','));
+  const typo = (lint.ok ? lint.data.issues : []).find((i) => i.code === 'RC-304');
+  check('подсказка про опечатку называет верное имя',
+    typo && /build\.boolean/.test(typo.fixHint), typo ? typo.fixHint : '');
+  check('у находки есть адрес: номер шага',
+    (lint.ok ? lint.data.issues : []).every((i) => i.severity === 'info' || i.where),
+    'нет where');
+  check('линтер не исполняет рецепт (нет меша в ответе)', lint.ok && lint.data.issues !== undefined);
+
+  const repaired = T.build.repair({ recipe: bad });
+  check('починка рецепта вернула исправленный вариант', repaired.ok, okCode(repaired));
+  if (repaired.ok) {
+    const fixedOps = repaired.data.ops;
+    check('поля приведены к канону', fixedOps[0].args.kind === 'box' && fixedOps[0].args.w === 2,
+      JSON.stringify(fixedOps[0].args));
+    check('список правок не пуст', repaired.data.applied.length >= 3, String(repaired.data.applied.length));
+    check('у каждой правки есть «было → стало»',
+      repaired.data.applied.every((a) => a.from !== undefined && a.to !== undefined));
+  }
+
+  const good = { ops: [{ tool: 'build.primitive', args: { kind: 'box', w: 1, h: 1, d: 1 } }] };
+  const clean = T.build.lint({ recipe: good });
+  check('хороший рецепт проходит без ошибок', clean.ok && clean.data.errors === 0, okCode(clean));
+
+  // Ссылка вперёд — отдельная ошибка с объяснением.
+  const forward = { ops: [{ tool: 'build.deform', args: { mesh: '$1', mode: 'twist' } }, { tool: 'build.primitive', args: { kind: 'box' } }] };
+  const fwd = T.build.lint({ recipe: forward });
+  check('ссылка на будущий шаг — ошибка RC-311',
+    fwd.ok && fwd.data.issues.some((i) => i.code === 'RC-311'), okCode(fwd));
+
+  const noBuild = { ops: [{ tool: 'build.inspect', args: {} }] };
+  const nb = T.build.lint({ recipe: noBuild });
+  check('рецепт без построения модели — ошибка RC-312',
+    nb.ok && nb.data.issues.some((i) => i.code === 'RC-312'), okCode(nb));
+}
+
+// ─────────────────────── 11. Понятные подсказки ───────────────────────
+console.log('\n11. Ошибки объясняют, что делать');
+{
+  const box = T.build.primitive({ kind: 'box' });
+  const sub = T.build.subdivide({ mesh: box.data, levels: 1 });
+  // Самая частая ошибка: передать результат целиком вместо .mesh.
+  const wrong = T.build.bevel({ mesh: sub.ok ? sub.data : null, width: 0.02 });
+  check('результат вместо .mesh — RC-101 с подсказкой',
+    !wrong.ok && wrong.error.code === 'RC-101' && /\.mesh/.test(wrong.error.autoFixHint),
+    okCode(wrong));
+  check('подсказка называет правильное поле',
+    !wrong.ok && /data\.mesh/.test(wrong.error.autoFixHint), wrong.ok ? '' : wrong.error.autoFixHint);
+
+  const missArgs = T.build.array({ mesh: box.data, mode: 'нечто' });
+  check('неизвестный режим массива не роняет движок', missArgs.ok || missArgs.error.code === 'RC-103',
+    okCode(missArgs));
+}
+
+// ─────────────────────── 12. Сквозной сценарий ───────────────────────
+console.log('\n12. Сквозной сценарий: коробка → фаска → вырез → массив → картинка');
+{
+  const box = T.build.primitive({ kind: 'box', w: 0.4, h: 0.4, d: 0.4 });
+  const bev = T.build.bevel({ mesh: box.data, width: 0.03 });
+  const hole = bev.ok
+    ? T.build.boolean({
+      mesh: bev.data.mesh,
+      tool: { tool: 'build.primitive', args: { kind: 'cylinder', radius: 0.12, height: 2, segments: 12 } },
+      op: 'subtract',
+    })
+    : bev;
+  check('цепочка «коробка → фаска → отверстие» прошла', hole.ok, okCode(hole));
+  if (hole.ok) {
+    const r = report(hole.data.mesh);
+    check('результат цепочки — закрытая деталь', r.watertight === true && r.islands === 1,
+      `watertight=${r.watertight}, кусков=${r.islands}`);
+    const arr = T.build.array({ mesh: hole.data.mesh, count: 5, mode: 'linear', offset: [0.5, 0, 0] });
+    check('деталь размножилась в ряд', arr.ok && arr.data.report.copies === 5, okCode(arr));
+    if (arr.ok) {
+      const shot = T.build.snapshot({ mesh: arr.data.mesh, views: ['iso', 'top'], size: 128 });
+      check('вся сцена рисуется', shot.ok && shot.data.width === 256, okCode(shot));
+      const probe = T.build.probe({ mesh: arr.data.mesh });
+      check('пять отдельных деталей в сцене', probe.ok && probe.data.islands === 5,
+        probe.ok ? String(probe.data.islands) : '');
+      // И упрощение не должно рвать такие детали.
+      const less = T.build.simplify({ mesh: arr.data.mesh, ratio: 0.5 });
+      check('упрощение сцены из пяти деталей прошло', less.ok, okCode(less));
+      if (less.ok) {
+        const after = report(less.data.mesh);
+        // У модели с вырезами при сильном сжатии часть граней вокруг отверстия
+        // становится ребром; главное — упрощение не рвёт оболочку целиком и
+        // не разваливает детали на куски.
+        check('упрощение не развалило пять деталей', after.islands === 5, String(after.islands));
+        check('упрощение не добавило неманифолдных рёбер', after.nonManifold === 0, String(after.nonManifold));
+      }
+    }
+  }
+}
+
+// ─────────────────────── Прямые проверки модулей ───────────────────────
+console.log('\n13. Модули напрямую: без обвязки движка');
+{
+  // probeMesh и renderMeshViews — чистые функции, их можно звать извне.
+  const positions = [
+    -0.5, 0, -0.5, 0.5, 0, -0.5, 0.5, 0, 0.5, -0.5, 0, 0.5,
+    -0.5, 1, -0.5, 0.5, 1, -0.5, 0.5, 1, 0.5, -0.5, 1, 0.5,
+  ];
+  const indices = [
+    4, 7, 6, 4, 6, 5, 0, 1, 2, 0, 2, 3, 0, 4, 5, 0, 5, 1,
+    3, 6, 7, 3, 2, 6, 1, 5, 6, 1, 6, 2, 0, 3, 7, 0, 7, 4,
+  ];
+  const p = probeMesh(positions, indices);
+  check('probeMesh считает объём куба 1×1×1', Math.abs(p.volume - 1) < 1e-6, String(p.volume));
+  check('probeMesh видит один кусок', p.islands === 1, String(p.islands));
+  const shot = renderMeshViews(positions, indices, { views: ['iso'], size: 64 });
+  check('renderMeshViews отдаёт base64', typeof shot.base64 === 'string' && shot.base64.length > 100);
+}
+
+console.log(`\nПРАВКА ФОРМЫ КАК В БЛЕНДЕРЕ: ${passed} пройдено, ${failed} провалено`);
+process.exit(failed === 0 ? 0 : 1);
