@@ -63,5 +63,17 @@ jobs:
             *) warn "1.1.1.1 — HTTP $c"; fail=1;;
           esac
 
+          echo '### 6. VLESS/Reality-подписки (jsDelivr, авто-сбор каждые несколько часов)'
+          for f in vless.txt reality.txt by-country/RU.txt mobile.txt; do
+            u="https://cdn.jsdelivr.net/gh/indelingDanil/MyAppVPN-subs@output/$f"
+            n=$(curl -s --max-time 40 "$u" | grep -c 'vless://' || true)
+            if [ "${n:-0}" -gt 0 ]; then note "подписка $f — $n узлов"; else warn "подписка $f — 0 узлов (сторонний источник, не критично)"; fi
+          done
+          hid=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 -A 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36' 'https://github.com/hiddify/hiddify-app/releases/latest')
+          case "$hid" in
+            2*|3*) note "Hiddify (клиент для подписок) — релизы живы: HTTP $hid";;
+            *) warn "Hiddify releases — HTTP $hid";;
+          esac
+
           echo "### Итог: fail=$fail"
           exit "$fail"

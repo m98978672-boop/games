@@ -417,6 +417,96 @@ function toast(msg, isErr) {
   toastTimer = setTimeout(() => t.setAttribute('hidden', ''), 4200);
 }
 
+/* ---------- UX: живая строка статуса, навигация, копирование, онбординг ---------- */
+let warpState = '?';
+
+function updateStatusStrip() {
+  const el = document.getElementById('ab-status-strip');
+  if (!el) return;
+  const badges = Array.from(document.querySelectorAll('#ab-cards [data-badge]'));
+  if (!badges.length) { el.textContent = ''; return; }
+  const ok = badges.filter((b) => b.classList.contains('b-ok')).length;
+  const warn = badges.filter((b) => b.classList.contains('b-warn')).length;
+  const bad = badges.filter((b) => b.classList.contains('b-bad')).length;
+  const neutral = badges.length - ok - warn - bad;
+  const parts = [];
+  if (ok) parts.push('🟢 ' + ok + '/' + badges.length + ' доступно');
+  if (warn) parts.push('🟡 ' + warn + ' через резерв');
+  if (bad) parts.push('🔴 ' + bad + ' — нужен прокси или VPN');
+  if (neutral) parts.push('⚪ ' + neutral + ' ещё не проверялись');
+  parts.push('🛡 WARP: ' + warpState);
+  el.textContent = parts.join(' · ');
+}
+
+async function copyText(text) {
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch (err) { /* фолбэк ниже (старые браузеры, без фокуса) */ }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    return Boolean(ok);
+  } catch (err) {
+    return false;
+  }
+}
+
+function initCopyButtons() {
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-copy]');
+    if (!btn) return;
+    const text = btn.getAttribute('data-copy') || '';
+    copyText(text).then((ok) => {
+      if (ok) toast('Скопировано ✓ — вставь в клиент как подписку');
+      else toast('Не удалось скопировать автоматически — скопируй ссылку вручную', true);
+    });
+  });
+}
+
+function initNav() {
+  const cfg = document.getElementById('ab-nav-settings');
+  if (cfg) cfg.addEventListener('click', () => {
+    const panel = document.getElementById('ab-settings');
+    if (!panel) return;
+    panel.removeAttribute('hidden');
+    const toggle = document.getElementById('ab-settings-toggle');
+    if (toggle) toggle.setAttribute('aria-expanded', 'true');
+    panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+}
+
+/* Онбординг виден только при первом визите: после первого реального действия
+   (клик по сервису или кнопке VPN) сворачивается и больше не мешает. */
+function initOnboarding() {
+  const ob = document.getElementById('ab-onboard');
+  if (!ob) return;
+  function hide() {
+    ob.removeAttribute('open');
+    ob.setAttribute('hidden', '');
+  }
+  let seen = false;
+  try { seen = sessionStorage.getItem('antiblock.onboarded') === '1'; } catch (err) { seen = false; }
+  if (seen) { hide(); return; }
+  function onFirst(e) {
+    if (!e.target || !e.target.closest) return;
+    if (!e.target.closest('[data-open], [data-more], #ab-vpn-go')) return;
+    try { sessionStorage.setItem('antiblock.onboarded', '1'); } catch (err) { /* noop */ }
+    hide();
+    document.removeEventListener('click', onFirst, true);
+  }
+  document.addEventListener('click', onFirst, true);
+}
+
 /* ---------- Переход ---------- */
 function go(url) {
   if (prefs.newTab) {
@@ -527,6 +617,7 @@ async function checkAll(quiet) {
       renderBadgeFor(svc, probeables, results);
       refreshMethodsList(svc);
     }));
+    updateStatusStrip();
     if (!quiet) toast('Проверка завершена: зелёный — доступно, жёлтый — через резерв, красный — ничего не сработало.');
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = oldLabel; }
@@ -839,13 +930,17 @@ function renderWarp(text) {
     if (i > 0) fields[line.slice(0, i).trim()] = line.slice(i + 1).trim();
   });
   if (fields.warp === 'on') {
+    warpState = 'вкл (' + (fields.loc || '?') + ')';
     el.textContent = '🛡 WARP уже включён (' + (fields.loc || 'страна не определена') +
       ', IP ' + (fields.ip || '?') + ') — настоящий VPN работает, настраивать ничего не нужно.';
   } else if (fields.warp === 'off') {
+    warpState = 'выкл';
     el.textContent = '⚪ WARP пока выключен: нажми «Включить в один тап» выше — установка один раз, дальше одна большая кнопка.';
   } else {
+    warpState = '?';
     el.textContent = '🔒 Статус WARP не определён (trace без поля warp) — проверь в приложении 1.1.1.1.';
   }
+  updateStatusStrip();
 }
 
 async function checkWarp() {
@@ -867,7 +962,9 @@ async function checkWarp() {
     renderWarp(text);
     return text;
   } catch (err) {
+    warpState = 'неизвестно';
     el.textContent = '🔒 Статус WARP с этой страницы не увидеть (Cloudflare не разрешает чтение из чужого сайта) — нажми кнопку выше: в приложении всё видно одной кнопкой.';
+    updateStatusStrip();
     return null;
   }
 }
@@ -1015,6 +1112,10 @@ async function init() {
   render();
   initSettings();
   updateFavButton();
+  initCopyButtons();
+  initNav();
+  initOnboarding();
+  updateStatusStrip();
   checkWarp(); // тихая проверка: включён ли уже настоящий VPN (WARP)
 
   $('#ab-check-all').addEventListener('click', () => checkAll(false));
