@@ -314,6 +314,19 @@ export function createCity(T, rng) {
         }
       }
     }
+    if (!isPark) {
+      const index=place ? 0 : ((i+2*j)%5===0 ? 1 : 2), recipe=STREET_MODELS[index];
+      const w=recipe.bounds.x[1]-recipe.bounds.x[0], d=recipe.bounds.z[1]-recipe.bounds.z[0];
+      // Use the furniture strip inside the block, never the pedestrian lane.
+      const candidates=place ? [[-8.7,-9.7],[8.7,-9.7]] : [[-4.8,-9.1],[4.8,9.3],[-3,-10.2]];
+      const point=candidates.find(([px,py])=>!walls.some(o=>Math.abs(px-o.x)<(w+o.w)/2+.24 && Math.abs(py-o.y)<(d+o.d)/2+.24));
+      if(point) {
+        const [px,py]=point, id=`street-photo:${key}`;
+        checked(T.build.placeEntity({id,mesh:streetMeshes[index],x:x+px,y:y+py,h:1.25}));
+        walls.push({x:px,y:py,w,d});
+        nearProps.push(id);
+      }
+    }
     const names = { base: model(`base:${key}`, base, x, y, 1, 0, 'pixel-paving'), near: model(`near:${key}`, near, x, y, 1, 0, 'building-material'), far: far.length ? model(`far:${key}`, far, x, y, 1, 0, 'building-material') : null };
     chunks.push({ x, y, ...names, nearProps });
     cells.set(key, walls.map(w => ({ ...w, x: w.x + x, y: w.y + y })));

@@ -101,7 +101,7 @@ const VIEW_NAMES = ['front', 'back', 'left', 'right', 'side', 'top', 'bottom'];
  * Поле 1 (внутри объекта) / 0 (снаружи) по набору ракурсов.
  * Каждый ракурс: { image, view, threshold, flipU, flipV, invert }.
  */
-export function visualHullField(views, { resolution = 32, bounds = null, threshold = 32 } = {}) {
+export function visualHullField(views, { resolution = 32, bounds = null, threshold = 32, strictViews = false } = {}) {
   if (!Array.isArray(views) || !views.length) {
     throw new RatCoreError('RC-309', 'build.photo: нужен хотя бы один ракурс',
       'Передай images: [{ image: <base64>, view: "front" }] — front, side, top.');
@@ -149,7 +149,7 @@ export function visualHullField(views, { resolution = 32, bounds = null, thresho
         // Это не подгонка: так и задумано — каждый ракурс отвечает за свою
         // пару осей, а не за все сразу.
         const ownsDepth = prepared.some((p) => p.view === 'top' || p.view === 'bottom');
-        const contributors = ownsDepth && prepared.length >= 3
+        const contributors = !strictViews && ownsDepth && prepared.length >= 3
           ? prepared.filter((p) => p.view !== 'top' && p.view !== 'bottom')
           : prepared;
         for (const { view, sil, flipU, flipV } of contributors) {
@@ -499,4 +499,30 @@ export function cleanHull(positions, indices, { weldEps = 1e-5, minIslandTris = 
       filledTriangles: filled,
     },
   };
+}
+
+
+// Bake orthographic color into the sealed mesh, not onto a second surface.
+export function projectPhotoColors(buffers, views, bounds) {
+  const {positions,normals,colors}=buffers;
+  const sources=['front','side','top'].map(view=>views.find(v=>v.view===view));
+  const masks=sources.map(v=>v?silhouetteOf(v.image,{threshold:v.threshold,invert:Boolean(v.invert)}):null);
+  for(let i=0;i<colors.length;i++){
+    const j=i*3;
+    const [x,y,z]=['x','y','z'].map((axis,k)=>(positions[j+k]-bounds[axis][0])/(bounds[axis][1]-bounds[axis][0]));
+    const weights=[Math.abs(normals[j+2]),Math.abs(normals[j]),Math.abs(normals[j+1])];
+    const uv=[[x,1-y],[z,1-y],[x,z]];
+    for(const k of [0,1,2].sort((a,b)=>weights[b]-weights[a])) {
+      const source=sources[k]; if(!source) continue;
+      const im=source.image, sil=masks[k]; if(sil.empty) continue;
+      let [u,v]=uv[k];
+      u=(u-sil.bounds.u0)/Math.max(EPS,sil.bounds.u1-sil.bounds.u0);
+      v=(v-sil.bounds.v0)/Math.max(EPS,sil.bounds.v1-sil.bounds.v0);
+      if(source.flipU) u=1-u;
+      if(source.flipV) v=1-v;
+      const px=Math.max(0,Math.min(im.width-1,Math.round(u*(im.width-1)))), py=Math.max(0,Math.min(im.height-1,Math.round(v*(im.height-1))));
+      const at=py*im.width+px;
+      if(masks[k].mask[at]) {colors[i]=im.pixels[at];break;}
+    }
+  }
 }

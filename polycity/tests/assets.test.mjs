@@ -72,3 +72,14 @@ test('вазоны, гидранты и болларды имеют многор
     assert.ok(report.ok && report.data.triCount>=240 && report.data.watertight);
   }
 });
+
+test('реконструкция игрового таксофона запекает цвета входных ракурсов',async()=>{
+  const {STREET_MODELS,buildStreetModel}=await import('../street-models.js');
+  const T=createEngine({packs:['pack:ai-team']}).tools;
+  const checked=r=>{assert.ok(r.ok,JSON.stringify(r.error));return r.data;};
+  const mesh=buildStreetModel(T.build,STREET_MODELS[0],checked);
+  const {colors}=checked(T.bridge.exportMesh({mesh})).payload;
+  const palette=new Set();
+  for(let i=0;i<colors.length;i+=4)palette.add(`${colors[i]},${colors[i+1]},${colors[i+2]}`);
+  assert.ok(palette.size>=3,'должны попасть цвета ракурсов, а не только цвет по умолчанию');
+});

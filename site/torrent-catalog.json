@@ -7,7 +7,7 @@
     "storefront": 20,
     "collection": 216,
     "files": 2202,
-    "totalBytes": 54578095,
+    "totalBytes": 54584786,
     "chunks": 406,
     "blockedFiles": 5
   },
@@ -21,8 +21,8 @@
       "play": "polycity/index.html",
       "cover": "polycity/cover.svg",
       "dir": "polycity",
-      "infoHash": "99927d8b7d206ed0647d59b8a9796f9df60b25c9a5e2451529e9837bd269dabc",
-      "totalSize": 163103,
+      "infoHash": "eb20b451bac0e734c7eed817b9f4d73d54fda4715f769ea405b53c00787d3fe5",
+      "totalSize": 169794,
       "chunkSize": 262144,
       "chunkCount": 1,
       "fileCount": 23,
@@ -124,8 +124,8 @@
         },
         {
           "path": "street-models.js",
-          "size": 3383,
-          "sha256": "2aa56f038640863e85771444c4728284693e6fd0566d36493a165704577b439e"
+          "size": 9335,
+          "sha256": "770d3bb54feec219d88713b22b37aed399fb3fdd9811219ed26fc295cd9ea1a6"
         },
         {
           "path": "style.css",
@@ -139,8 +139,8 @@
         },
         {
           "path": "world.js",
-          "size": 34231,
-          "sha256": "8887ddb0e6573266bd894f9bf0de882e372f3f7a0f2e5f595495a55bbbe31cdf"
+          "size": 34970,
+          "sha256": "75dbb23aee6f461a2dd2a243d940ff267ced64d5d01c3826e892515138f16f77"
         }
       ],
       "blocked": [],

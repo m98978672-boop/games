@@ -1,16 +1,16 @@
 {
   "totals": {
     "Город": {
-      "meshes": 843,
-      "triangles": 1862440,
-      "watertight": 320,
+      "meshes": 846,
+      "triangles": 1864564,
+      "watertight": 334,
       "open": 0,
       "nonManifold": 0,
       "degen": 0,
       "uvZero": 0,
       "uvFlip": 0,
       "normalMismatch": 0,
-      "tJunctions": 752688
+      "tJunctions": 751628
     },
     "Каталог": {
       "meshes": 1792,
@@ -26,6 +26,18 @@
     }
   },
   "groups": {
+    "Город / park": {
+      "meshes": 1,
+      "triangles": 2828,
+      "watertight": 1,
+      "open": 0,
+      "nonManifold": 0,
+      "degen": 0,
+      "uvZero": 0,
+      "uvFlip": 0,
+      "normalMismatch": 0,
+      "tJunctions": 0
+    },
     "Город / base": {
       "meshes": 100,
       "triangles": 21748,
@@ -40,15 +52,27 @@
     },
     "Город / near": {
       "meshes": 100,
-      "triangles": 838792,
-      "watertight": 3,
+      "triangles": 832840,
+      "watertight": 14,
       "open": 0,
       "nonManifold": 0,
       "degen": 0,
       "uvZero": 0,
       "uvFlip": 0,
       "normalMismatch": 0,
-      "tJunctions": 364588
+      "tJunctions": 363528
+    },
+    "Город / street": {
+      "meshes": 2,
+      "triangles": 5248,
+      "watertight": 2,
+      "open": 0,
+      "nonManifold": 0,
+      "degen": 0,
+      "uvZero": 0,
+      "uvFlip": 0,
+      "normalMismatch": 0,
+      "tJunctions": 0
     },
     "Город / far": {
       "meshes": 85,

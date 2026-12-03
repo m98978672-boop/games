@@ -415,7 +415,7 @@ test('движущийся автомобиль наносит урон, сто�
 });
 
 test('модели из трёх ракурсов размещены в 15 парках и блокируют проход через корпус',()=>{
-  const parks=city.chunks.filter(c=>c.nearProps.length);
+  const parks=city.chunks.filter(c=>c.nearProps.some(id=>id.startsWith('park-photo')));
   assert.equal(parks.length,15);
   for(const p of parks) {
     const px=p.x===-16&&p.y===-16?4.8:-4.8;
@@ -423,3 +423,5 @@ test('модели из трёх ракурсов размещены в 15 па�
     assert.equal(p.nearProps.length,1);
   }
 });
+
+test('каждый квартал получил реконструированный объект',()=>assert.equal(city.chunks.filter(c=>c.nearProps.length===1).length,100));
