@@ -36,12 +36,21 @@ const PER_HOST = 2;        // не больше 2 прокси с одного �
 const LIMITS = { ru: 8, tgmtproxy: 12, solispirit: 4 };
 
 async function fetchText(url) {
-  const res = await fetch(url, {
-    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    headers: { 'user-agent': 'games-antiblock-proxy-sync/1.0' },
-  });
-  if (!res.ok) throw new Error('HTTP ' + res.status);
-  return res.text();
+  let lastErr = null;
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      const res = await fetch(url, {
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+        headers: { 'user-agent': 'games-antiblock-proxy-sync/1.0' },
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return await res.text();
+    } catch (err) {
+      lastErr = err;
+      if (attempt === 1) await new Promise((r) => setTimeout(r, 3000)); // одна пауза и повтор
+    }
+  }
+  throw lastErr;
 }
 
 function loadFixture(name) {
@@ -258,27 +267,32 @@ async function main() {
   }
 
   // 4) Порядок «самые быстрые первыми»: измеряем TCP-задержку до каждого
-  //    выбранного прокси и сортируем. В fixture-режиме сеть не трогаем.
+  //    выбранного прокси. ВАЖНО: из дата-центра видны не все прокси (многие
+  //    режут облачные подсети), поэтому «не измерили» ≠ «медленный». Оценка:
+  //    измеренная задержка — сама по себе; не измеренные — по надёжности
+  //    источника (проверенные из РФ > WEB с живым TLS > прочие). В
+  //    fixture-режиме сеть не трогаем.
   if (!FIXTURES && chosen.length) {
     const timed = await Promise.all(chosen.map(async (p) => {
       const ms = await tcpLatency(p.server, p.port, 4000);
       if (ms !== null) p.ms = ms;
-      return { p: p, ms: ms };
+      return p;
     }));
-    timed.sort((a, b) => {
-      if (a.ms === null && b.ms === null) return 0;
-      if (a.ms === null) return 1;
-      if (b.ms === null) return -1;
-      return a.ms - b.ms;
-    });
+    const effMs = (p) => {
+      if (p.ms !== undefined && p.ms !== null) return p.ms;
+      if (p.src === 'ru-verified') return 1000;
+      if (p.type === 'web') return 1200;
+      return 2000;
+    };
+    timed.sort((a, b) => effMs(a) - effMs(b));
     chosen.length = 0;
-    for (const t of timed) chosen.push(t.p);
-    const withMs = timed.filter((t) => t.ms !== null);
+    for (const p of timed) chosen.push(p);
+    const withMs = chosen.filter((p) => p.ms !== undefined && p.ms !== null);
     if (withMs.length) {
       console.log('⚡ Задержка измерена у ' + withMs.length + '/' + chosen.length +
-        ', самый быстрый: ' + withMs[0].ms + ' мс (' + withMs[0].p.server + ')');
+        ', самый быстрый: ' + withMs[0].ms + ' мс (' + withMs[0].server + ')');
     } else {
-      console.warn('⚠ Ни один прокси не измерил задержку — порядок исходный');
+      console.warn('⚠ Ни один прокси не измерил задержку — порядок по надёжности источника');
     }
   }
 
