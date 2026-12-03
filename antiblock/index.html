@@ -150,6 +150,7 @@
       <label class="row"><input type="checkbox" id="st-appfirst"> Сначала пробовать приложение (на телефоне)</label>
       <label class="row"><input type="checkbox" id="st-newtab"> Открывать в новой вкладке</label>
       <label class="row"><input type="checkbox" id="st-autocheck"> Проверять способы автоматически при открытии страницы</label>
+      <p class="hint" id="st-crypto">🔒 Статус шифрования данных определяется…</p>
       <label class="row">Таймаут проверки способа:
         <input type="number" id="st-timeout" min="2" max="15" step="1"> сек
       </label>
@@ -212,6 +213,7 @@
 
   <!-- Правило репозитория: движок — до скриптов раздела, bootstrap — после. -->
   <script src="../shared/engine.js"></script>
+  <script src="crypto.js"></script>
   <script src="services.js"></script>
   <script src="app.js"></script>
   <script src="../shared/engine-bootstrap.js" defer></script>

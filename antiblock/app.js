@@ -19,7 +19,16 @@
 /* ---------- Короткие helpers ---------- */
 const $ = (sel, root) => (root || document).querySelector(sel);
 
+/* ---------- Хранилище с шифрованием (см. crypto.js) ----------
+   После bootSecure() значения живут в памяти (memStore), а на диск уходят
+   зашифрованными (AES-GCM-256, ключ неизвлекаемый). До инициализации и там,
+   где WebCrypto недоступен, работаем как раньше: открытый текст, но только
+   на устройстве пользователя — ничего никуда не отправляется. */
+const memStore = Object.create(null);
+let secureReady = false;
+
 function loadJSON(key, def) {
+  if (key in memStore) return memStore[key];
   try {
     const v = JSON.parse(localStorage.getItem(key));
     return v === null || v === undefined ? def : v;
@@ -28,7 +37,61 @@ function loadJSON(key, def) {
   }
 }
 function saveJSON(key, val) {
-  try { localStorage.setItem(key, JSON.stringify(val)); } catch (err) { /* приватный режим — настройки не сохранятся */ }
+  memStore[key] = val;
+  const raw = JSON.stringify(val);
+  const SS = window.SecureStore;
+  if (secureReady && SS && typeof SS.encryptText === 'function') {
+    SS.encryptText(raw).then((enc) => {
+      try { localStorage.setItem(key, enc); } catch (err) { /* приватный режим */ }
+    }).catch(() => { /* ключ пропал — пишем открыто, как раньше */
+      try { localStorage.setItem(key, raw); } catch (err2) { /* noop */ }
+    });
+    return;
+  }
+  try { localStorage.setItem(key, raw); } catch (err) { /* приватный режим — настройки не сохранятся */ }
+}
+
+async function bootSecure() {
+  const SS = window.SecureStore;
+  if (!SS || typeof SS.init !== 'function') return;
+  const ok = await SS.init();
+  if (!ok) { updateCryptoStatus(); return; }
+  for (const k of SECURE_KEYS) {
+    let raw = null;
+    try { raw = localStorage.getItem(k); } catch (err) { /* приватный режим */ }
+    if (raw === null || raw === undefined) continue;
+    if (SS.isEncrypted(raw)) {
+      try {
+        memStore[k] = JSON.parse(await SS.decryptText(raw));
+      } catch (err) {
+        // Не расшифровалось (битый шифртекст или другой ключ) — считаем пустым.
+        try { localStorage.removeItem(k); } catch (err2) { /* noop */ }
+      }
+    } else {
+      // Миграция: старые открытые данные — шифруем и заменяем на месте.
+      try { memStore[k] = JSON.parse(raw); } catch (err) { continue; }
+      try { localStorage.setItem(k, await SS.encryptText(raw)); } catch (err) { /* noop */ }
+    }
+  }
+  secureReady = true;
+  // Перепривязка: prefs/customServices были прочитаны до расшифровки.
+  prefs = Object.assign({}, DEFAULT_PREFS, memStore[LS_PREFS] || {});
+  if (!Array.isArray(prefs.proxies)) prefs.proxies = [];
+  customServices = Array.isArray(memStore[LS_CUSTOM]) ? memStore[LS_CUSTOM] : [];
+  updateCryptoStatus();
+}
+
+function updateCryptoStatus() {
+  const el = document.getElementById('st-crypto');
+  if (!el) return;
+  const SS = window.SecureStore;
+  if (SS && SS.isAvailable && SS.isAvailable()) {
+    el.textContent = '🔒 Ваши данные (настройки, прокси-ссылки, список сервисов) зашифрованы AES-GCM-256 прямо в браузере: ключ неизвлекаемый, лежит только на этом устройстве и никуда не отправляется.';
+    el.classList.remove('diag-bad');
+  } else {
+    el.textContent = '⚠️ Этот браузер не даёт WebCrypto/IndexedDB (часто в приватном режиме) — настройки хранятся открытым текстом, но только на вашем устройстве. На обычной странице шифрование включится само.';
+    el.classList.add('diag-bad');
+  }
 }
 function cssId(id) {
   return (window.CSS && window.CSS.escape) ? window.CSS.escape(id) : String(id).replace(/["\\]/g, '\\$&');
@@ -39,6 +102,8 @@ const LS_PREFS = 'antiblock.prefs.v1';
 const LS_CUSTOM = 'antiblock.custom.v1';
 const LS_INSTANCES = 'antiblock.instances.v1';
 const LS_AUTO_PROXY = 'antiblock.autoproxies.v1';
+// Все ключи, содержимое чего шифруется на диске (см. bootSecure выше).
+const SECURE_KEYS = [LS_PREFS, LS_CUSTOM, LS_INSTANCES, LS_AUTO_PROXY];
 
 const DEFAULT_PREFS = { appFirst: true, newTab: false, timeout: 5, autoCheck: true, fav: '', proxies: [] };
 let prefs = Object.assign({}, DEFAULT_PREFS, loadJSON(LS_PREFS, {}));
@@ -185,11 +250,13 @@ async function getMethods(svc) {
       const q = isWeb
         ? new URLSearchParams({ server: String(p.server), secret: String(p.secret) })
         : new URLSearchParams({ server: String(p.server), port: String(p.port), secret: String(p.secret) });
+      // CI ранжирует прокси по измеренной задержке TCP — показываем её.
+      const msSuffix = p.ms ? ' (≈' + p.ms + ' мс)' : '';
       methods.unshift({
         id: 'auto-proxy-' + i,
         label: isWeb
           ? 'WEB-proxy — трафик как у обычного HTTPS-сайта (экспериментально)'
-          : 'Автопрокси №' + item.n + ' — тап, затем «Подключить» в Telegram',
+          : 'Автопрокси №' + item.n + ' — тап, затем «Подключить» в Telegram' + msSuffix,
         url: 'tg://' + (isWeb ? 'webproxy?' : 'proxy?') + q.toString(),
         noProbe: true, // tg:// со страницы не проверяется; живость гарантирует источник
       });
@@ -262,6 +329,37 @@ function probeUrl(url, timeoutMs) {
   });
 }
 function probeAll(urls) { return Promise.all(urls.map((u) => probeUrl(u))); }
+
+/* Проверка с замером времени отклика (мс) — для выбора самого быстрого
+   рабочего способа. Кэш не используется: нужен свежий замер на каждый клик. */
+function probeTimed(url, timeoutMs) {
+  if (typeof fetch !== 'function') return Promise.resolve({ ok: false, ms: null });
+  const limit = timeoutMs || Math.min(15, Math.max(2, prefs.timeout || 5)) * 1000;
+  return new Promise((resolve) => {
+    let target = url;
+    try {
+      const u = new URL(url);
+      u.searchParams.set('_t', Math.random().toString(36).slice(2, 10));
+      target = u.toString();
+    } catch (err) { /* оставляем как есть */ }
+    const ctrl = new AbortController();
+    let settled = false;
+    const t0 = performance.now();
+    function finish(ok) {
+      if (settled) return;
+      settled = true;
+      clearTimeout(killer);
+      resolve({ ok: ok, ms: ok ? performance.now() - t0 : null });
+    }
+    const killer = setTimeout(() => {
+      try { ctrl.abort(); } catch (err) { /* уже отменён */ }
+      finish(false);
+    }, limit);
+    fetch(target, { mode: 'no-cors', cache: 'no-store', referrerPolicy: 'no-referrer', signal: ctrl.signal })
+      .then(() => finish(true))
+      .catch(() => finish(false));
+  });
+}
 
 /* ---------- Запуск приложения (телефон) ----------
    Кликаем по схеме (youtube://, tg://). Если страница ушла в фон
@@ -352,6 +450,13 @@ async function openService(svc) {
   try {
     const methods = await getMethods(svc);
     const probeables = methods.filter((m) => !m.noProbe);
+    // Запомненный в прошлый раз самый быстрый способ получает приоритет
+    // (кэш 12 часов): при равной скорости он победит случайное зеркало.
+    const fastest = prefs.fastest && typeof prefs.fastest === 'object' ? prefs.fastest[svc.id] : null;
+    if (fastest && fastest.url && Date.now() - (fastest.ts || 0) < 12 * 3600 * 1000) {
+      const fi = probeables.findIndex((m) => m.url === fastest.url);
+      if (fi > 0) probeables.unshift(probeables.splice(fi, 1)[0]);
+    }
 
     // 1) На телефоне сначала пробуем установленное приложение.
     if (prefs.appFirst && isMobile() && svc.appSchemes) {
@@ -367,17 +472,35 @@ async function openService(svc) {
       }
     }
 
-    // 2) Веб-способы: проверяем все параллельно и открываем
-    //    первый рабочий по приоритету (протокол не работает — берём следующий).
+    // 2) Веб-способы: проверяем все параллельно С ЗАМЕРОМ времени и
+    //    открываем самый быстрый рабочий. Разница меньше 250 мс считается
+    //    несущественной — тогда побеждает приоритетный (официальный) способ,
+    //    чтобы не отправлять пользователя на случайное зеркало ради мгновений.
+    //    Победитель запоминается на 12 часов и в следующий раз получает
+    //    приоритет при равной скорости — «что не работает, то заменяется
+    //    самым быстрым» без лишнего тревела между зеркалами.
     if (probeables.length) {
-      if (btn) btn.textContent = 'Проверяю способы…';
-      const results = await probeAll(probeables.map((m) => m.probeUrl || m.url));
-      renderBadgeFor(svc, probeables, results);
+      if (btn) btn.textContent = 'Ищу самый быстрый способ…';
+      const timed = await Promise.all(probeables.map(async (m) => {
+        const r = await probeTimed(m.probeUrl || m.url);
+        return { m: m, ok: r.ok, ms: r.ms };
+      }));
+      renderBadgeFor(svc, probeables, timed.map((t) => t.ok));
       refreshMethodsList(svc);
-      const idx = results.findIndex(Boolean);
-      if (idx >= 0) {
-        toast('Открываю: ' + probeables[idx].label);
-        navigateTo(probeables[idx].url);
+      const alive = timed.filter((t) => t.ok);
+      if (alive.length) {
+        const sorted = alive.slice().sort((a, b) => (a.ms === null ? Infinity : a.ms) - (b.ms === null ? Infinity : b.ms));
+        const best = sorted[0].ms === null ? Infinity : sorted[0].ms;
+        const nearSet = new Set(alive.filter((t) => (t.ms === null ? Infinity : t.ms) <= best + 250).map((t) => t.m));
+        const win = probeables.map((m) => ({ m: m, t: timed.find((x) => x.m === m) })).find((x) => x.t && nearSet.has(x.t.m));
+        const winUrl = win ? win.t.m.url : sorted[0].m.url;
+        const winLabel = win ? win.t.m.label : sorted[0].m.label;
+        const winMs = win && win.t.ms !== null ? Math.round(win.t.ms) : null;
+        prefs.fastest = prefs.fastest && typeof prefs.fastest === 'object' ? prefs.fastest : {};
+        prefs.fastest[svc.id] = { url: winUrl, label: winLabel, ts: Date.now() };
+        savePrefs();
+        toast('Открываю самый быстрый: ' + winLabel + (winMs !== null ? ' (' + winMs + ' мс)' : ''));
+        navigateTo(winUrl);
         return;
       }
     }
@@ -638,7 +761,10 @@ function initSettings() {
   $('#ab-cust-add').addEventListener('click', addCustomService);
   $('#ab-reset').addEventListener('click', () => {
     if (!window.confirm('Сбросить все настройки и свои сервисы?')) return;
-    [LS_PREFS, LS_CUSTOM, LS_INSTANCES].forEach((k) => { try { localStorage.removeItem(k); } catch (err) { /* noop */ } });
+    SECURE_KEYS.forEach((k) => {
+      delete memStore[k];
+      try { localStorage.removeItem(k); } catch (err) { /* noop */ }
+    });
     try { sessionStorage.removeItem('antiblock.checked'); } catch (err) { /* noop */ }
     window.location.reload();
   });
@@ -826,7 +952,8 @@ async function runDiagnostics() {
 }
 
 /* ---------- Старт ---------- */
-function init() {
+async function init() {
+  await bootSecure(); // сначала расшифровать данные, потом рисовать
   render();
   initSettings();
   updateFavButton();
