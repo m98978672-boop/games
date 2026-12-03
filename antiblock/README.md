@@ -110,3 +110,8 @@ SSRF-защита: приватные IPv4/IPv6, localhost, `.local/.internal`, 
 
 Обновление функции: правка `index.ts` → прогнать `test.mjs` → пересоздать
 функцию через Supabase (MCP-коннектор или `supabase functions deploy`).
+
+Free-проект Supabase засыпает после 7 дней простоя — workflow
+`.github/workflows/antiblock-relay-keepalive.yml` каждые 3 дня дёргает
+usage-эндпоинт функции (и заодно проверяет, что она жива: не-200 → падение
+джобы и письмо). Ручной запуск: Actions → «Antiblock relay keep-alive».
