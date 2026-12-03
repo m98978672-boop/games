@@ -477,3 +477,75 @@ body {
   .info { padding: 0 14px; }
   .toolbar .btn { flex: 1 1 auto; }
 }
+/* «🚀 Настоящий VPN — в один тап»: акцентная рамка, чтобы главный путь
+   для того, кому нужен НАСТОЯЩИЙ VPN, бросался в глаза с первого взгляда. */
+.vpn-hero {
+  border-color: rgba(232, 180, 90, 0.55);
+  box-shadow: 0 0 0 1px rgba(232, 180, 90, 0.18), var(--shadow);
+}
+.vpn-hero .panel-head { flex-wrap: wrap; }
+#ab-vpn-status { font-weight: 600; }
+
+/* ─── Липкая навигация по разделам ─── */
+.ab-nav {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 8px 14px;
+  background: color-mix(in srgb, var(--bg) 86%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.ab-nav::-webkit-scrollbar { display: none; }
+.ab-nav a,
+.ab-nav-cfg {
+  flex: 0 0 auto;
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 13px;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ab-nav a:hover,
+.ab-nav-cfg:hover { border-color: var(--accent); color: var(--accent); }
+#ab-vpn, #vpn, #ab-cards, #subs, #ab-diag-sec, #ab-tools { scroll-margin-top: 64px; }
+
+/* ─── Живая строка статуса ─── */
+.status-strip {
+  max-width: 1000px;
+  margin: 10px auto 0;
+  padding: 0 14px;
+  color: var(--ink-dim);
+  font-size: 13.5px;
+  min-height: 1.2em;
+}
+.status-strip:not(:empty) { color: var(--ink); }
+
+/* ─── Панель VLESS/Reality-подписок ─── */
+.subs-panel { border-color: rgba(232, 180, 90, 0.35); }
+.subs-copy-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.subs-copy-row .btn { flex: 1 1 auto; min-width: 210px; }
+#ab-onboard summary {
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--accent);
+}
+#ab-onboard ol { margin: 10px 0 4px; padding-left: 20px; }
+#ab-onboard li { margin: 6px 0; }
+@media (max-width: 640px) {
+  .ab-nav { padding: 6px 10px; }
+  .ab-nav a, .ab-nav-cfg { padding: 8px 11px; font-size: 12.5px; }
+  .subs-copy-row .btn { min-width: 100%; }
+}

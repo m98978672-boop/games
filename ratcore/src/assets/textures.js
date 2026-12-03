@@ -87,7 +87,7 @@ function pattern(kind,x,y,n,seed) {
     case 11:return 16*(hash(x>>2,y>>2,seed)-.5)+a*10;
     case 12:return mod(y,n)<2?-31:mod(x+(row%2)*n/2,n)<1?-18:13*(1-mod(y,n)/n)+a*13;
     case 13:return mod(y,n)<1||mod(x,n)<1?-34:48*(hash(col,row,seed)-.5);
-    case 14:return mod(x+y,n)<2?24:-6+a*7;
+    case 14:{const ridge=mod(x+(row%2)*n/2,n), cross=mod(y,n);return Math.abs(ridge-cross)<1.4 && cross>1 && cross<n-1 ? 27 : -6+a*9;}
     case 15:return a*27+(hash(x>>2,y>>1,seed)>.82?-26:8);
   }
 }
@@ -108,7 +108,10 @@ function urbanPixels(w,h,seed,options) {
     const wear=variant===3 && hash(u,v,seed+17)>.97 ? 22 : 0;
     const value=pattern(family,x,y,4+grade,seed)*(.90+variant*.11)+variant*4+(grade-3)*2
       +broad*9+dirt+wear+tone+(edge<2?(side===4?9:-8):0);
-    const [r,g,b]=palette[color].map((c,k)=>clamp(Math.round(c+value+(k===0?dirt*.45:0)),0,255));
+    const patina=family===8 && variant>0 ? Math.max(0, Math.min(.75,(variant*.16+hash(u>>3,v>>3,seed+8)*.5-.23))) : 0;
+    const raw=family===8?[178,111,74]:palette[color];
+    const target=[74,125,111];
+    const [r,g,b]=raw.map((c,k)=>clamp(Math.round(c+(target[k]-c)*patina+value+(k===0?dirt*.45:0)),0,255));
     pixels[j*w+i]=packRGBA(r,g,b,255);
   }
   return pixels;

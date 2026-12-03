@@ -5,11 +5,12 @@ import { createEngine } from '../../ratcore/ratcore.js';
 import { COUNT, MODEL_COUNT, VARIANTS, sides, assetName, modelRecipe, materialRecipe } from '../assets.js';
 import { clipBoxJoints } from '../joints.js';
 
-test('1536 моделей различаются геометрией; все семейства собираются в RatCore', () => {
+test('1792 моделей различаются геометрией; все семейства собираются в RatCore', () => {
   const unique=new Set();
-  assert.equal(MODEL_COUNT,1536);
+  assert.equal(MODEL_COUNT,1792);
   for(let id=0;id<MODEL_COUNT;id++){
     const ops=clipBoxJoints(modelRecipe(id));
+    assert.ok(ops.some(op=>op.tool==='build.lathe'||op.args.shape==='bevelBox'),assetName(id));
     unique.add(JSON.stringify(ops.map(({args:{color,...shape},offset})=>[shape,offset])));
     assert.ok(ops.every(op=>op.offset.every(Number.isFinite)));
     const result=createEngine({}).tools.build.fromRecipe({ops,preserveColors:true,stitch:false});
@@ -58,4 +59,27 @@ test('кабины проходят приёмку RatCore, RatTex выдаёт 
     }
     assert.equal(hashes.size,24);
   }
+});
+
+test('вазоны, гидранты и болларды имеют многорядный профиль и минимум 240 треугольников в корпусе',()=>{
+  const {build}=createEngine({}).tools;
+  for(const family of [8,18,19]) for(const profile of [0,7]) {
+    const op=modelRecipe(family*64+profile*8).find(o=>o.tool==='build.lathe');
+    assert.ok(op.args.profile.length>=8);
+    const mesh=build.fromRecipe({ops:[op],stitch:false});
+    assert.ok(mesh.ok,JSON.stringify(mesh.error));
+    const report=build.inspect({mesh:mesh.data});
+    assert.ok(report.ok && report.data.triCount>=240 && report.data.watertight);
+  }
+});
+
+test('реконструкция игрового таксофона запекает цвета входных ракурсов',async()=>{
+  const {STREET_MODELS,buildStreetModel}=await import('../street-models.js');
+  const T=createEngine({packs:['pack:ai-team']}).tools;
+  const checked=r=>{assert.ok(r.ok,JSON.stringify(r.error));return r.data;};
+  const mesh=buildStreetModel(T.build,STREET_MODELS[0],checked);
+  const {colors}=checked(T.bridge.exportMesh({mesh})).payload;
+  const palette=new Set();
+  for(let i=0;i<colors.length;i+=4)palette.add(`${colors[i]},${colors[i+1]},${colors[i+2]}`);
+  assert.ok(palette.size>=3,'должны попасть цвета ракурсов, а не только цвет по умолчанию');
 });

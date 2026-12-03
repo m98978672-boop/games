@@ -11385,7 +11385,7 @@ const VIEW_NAMES = ['front', 'back', 'left', 'right', 'side', 'top', 'bottom'];
  * Поле 1 (внутри объекта) / 0 (снаружи) по набору ракурсов.
  * Каждый ракурс: { image, view, threshold, flipU, flipV, invert }.
  */
-function visualHullField(views, { resolution = 32, bounds = null, threshold = 32 } = {}) {
+function visualHullField(views, { resolution = 32, bounds = null, threshold = 32, strictViews = false } = {}) {
   if (!Array.isArray(views) || !views.length) {
     throw new RatCoreError('RC-309', 'build.photo: нужен хотя бы один ракурс',
       'Передай images: [{ image: <base64>, view: "front" }] — front, side, top.');
@@ -11433,7 +11433,7 @@ function visualHullField(views, { resolution = 32, bounds = null, threshold = 32
         // Это не подгонка: так и задумано — каждый ракурс отвечает за свою
         // пару осей, а не за все сразу.
         const ownsDepth = prepared.some((p) => p.view === 'top' || p.view === 'bottom');
-        const contributors = ownsDepth && prepared.length >= 3
+        const contributors = !strictViews && ownsDepth && prepared.length >= 3
           ? prepared.filter((p) => p.view !== 'top' && p.view !== 'bottom')
           : prepared;
         for (const { view, sil, flipU, flipV } of contributors) {
@@ -11784,10 +11784,37 @@ function cleanHull(positions, indices, { weldEps = 1e-5, minIslandTris = 8, fill
     },
   };
 }
+
+
+// Bake orthographic color into the sealed mesh, not onto a second surface.
+function projectPhotoColors(buffers, views, bounds) {
+  const {positions,normals,colors}=buffers;
+  const sources=['front','side','top'].map(view=>views.find(v=>v.view===view));
+  const masks=sources.map(v=>v?silhouetteOf(v.image,{threshold:v.threshold,invert:Boolean(v.invert)}):null);
+  for(let i=0;i<colors.length;i++){
+    const j=i*3;
+    const [x,y,z]=['x','y','z'].map((axis,k)=>(positions[j+k]-bounds[axis][0])/(bounds[axis][1]-bounds[axis][0]));
+    const weights=[Math.abs(normals[j+2]),Math.abs(normals[j]),Math.abs(normals[j+1])];
+    const uv=[[x,1-y],[z,1-y],[x,z]];
+    for(const k of [0,1,2].sort((a,b)=>weights[b]-weights[a])) {
+      const source=sources[k]; if(!source) continue;
+      const im=source.image, sil=masks[k]; if(sil.empty) continue;
+      let [u,v]=uv[k];
+      u=(u-sil.bounds.u0)/Math.max(EPS,sil.bounds.u1-sil.bounds.u0);
+      v=(v-sil.bounds.v0)/Math.max(EPS,sil.bounds.v1-sil.bounds.v0);
+      if(source.flipU) u=1-u;
+      if(source.flipV) v=1-v;
+      const px=Math.max(0,Math.min(im.width-1,Math.round(u*(im.width-1)))), py=Math.max(0,Math.min(im.height-1,Math.round(v*(im.height-1))));
+      const at=py*im.width+px;
+      if(masks[k].mask[at]) {colors[i]=im.pixels[at];break;}
+    }
+  }
+}
     exports["silhouetteOf"] = silhouetteOf;
     exports["visualHullField"] = visualHullField;
     exports["marchingCubes"] = marchingCubes;
     exports["cleanHull"] = cleanHull;
+    exports["projectPhotoColors"] = projectPhotoColors;
   });
 
   __define("src/assets/proportions.js", function (exports, __import) {
@@ -13645,7 +13672,7 @@ function pattern(kind,x,y,n,seed) {
     case 11:return 16*(hash(x>>2,y>>2,seed)-.5)+a*10;
     case 12:return mod(y,n)<2?-31:mod(x+(row%2)*n/2,n)<1?-18:13*(1-mod(y,n)/n)+a*13;
     case 13:return mod(y,n)<1||mod(x,n)<1?-34:48*(hash(col,row,seed)-.5);
-    case 14:return mod(x+y,n)<2?24:-6+a*7;
+    case 14:{const ridge=mod(x+(row%2)*n/2,n), cross=mod(y,n);return Math.abs(ridge-cross)<1.4 && cross>1 && cross<n-1 ? 27 : -6+a*9;}
     case 15:return a*27+(hash(x>>2,y>>1,seed)>.82?-26:8);
   }
 }
@@ -13666,7 +13693,10 @@ function urbanPixels(w,h,seed,options) {
     const wear=variant===3 && hash(u,v,seed+17)>.97 ? 22 : 0;
     const value=pattern(family,x,y,4+grade,seed)*(.90+variant*.11)+variant*4+(grade-3)*2
       +broad*9+dirt+wear+tone+(edge<2?(side===4?9:-8):0);
-    const [r,g,b]=palette[color].map((c,k)=>clamp(Math.round(c+value+(k===0?dirt*.45:0)),0,255));
+    const patina=family===8 && variant>0 ? Math.max(0, Math.min(.75,(variant*.16+hash(u>>3,v>>3,seed+8)*.5-.23))) : 0;
+    const raw=family===8?[178,111,74]:palette[color];
+    const target=[74,125,111];
+    const [r,g,b]=raw.map((c,k)=>clamp(Math.round(c+(target[k]-c)*patina+value+(k===0?dirt*.45:0)),0,255));
     pixels[j*w+i]=packRGBA(r,g,b,255);
   }
   return pixels;
@@ -23692,7 +23722,7 @@ function frameBudget(totalMs, { fps = 60 } = {}) {
     var { booleanMeshes } = __import("src/assets/mesh-csg.js");
     var { arrayInstances, deformMesh, simplifyMesh } = __import("src/assets/mesh-ops.js");
     var { encodePng, probeMesh, renderMeshViews, toBase64 } = __import("src/assets/mesh-inspect.js");
-    var { cleanHull, marchingCubes, silhouetteOf, visualHullField } = __import("src/assets/photo-sculpt.js");
+    var { projectPhotoColors, cleanHull, marchingCubes, silhouetteOf, visualHullField } = __import("src/assets/photo-sculpt.js");
     var { cropSilhouette, findViewSheet, gridTiles, inspectImage, readImage } = __import("src/assets/image-tools.js");
     var { describeShape, paintTexture, planarUnwrap } = __import("src/assets/mesh-surface.js");
     var { lintRecipe, repairRecipe } = __import("src/assets/recipe-lint.js");
@@ -25318,6 +25348,7 @@ const vault = createToolGuardVault();
           resolution,
           threshold: args.threshold,
           bounds: args.bounds || null,
+          strictViews: args.strictViews === true,
         });
         const surface = marchingCubes(field.field, field.dims, field.bounds, Number(args.iso ?? 0.5));
         if (!surface.indices.length) {
@@ -25346,6 +25377,7 @@ const vault = createToolGuardVault();
           stitch: false,
           smoothAngleDeg: smooth ? (args.smoothAngleDeg ?? 45) : undefined,
         });
+        if(args.projectColors) projectPhotoColors(geom.buffers,views,field.bounds);
         const minted = mintValidatedMesh(geom, {
           tool: 'build.photo',
           recipe: {

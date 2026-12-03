@@ -7,7 +7,7 @@
     "builder": "ratcore/tools/build-browser-bundle.mjs",
     "bridge": "shared/engine.js",
     "bootstrap": "shared/engine-bootstrap.js",
-    "modules": 53,
+    "modules": 77,
     "sections": 24
   },
   "rules": [
@@ -256,6 +256,14 @@
       "engine": "../shared/engine.js",
       "badge": "topbar",
       "note": "Свой VPN: бесплатный скрипт установки WireGuard на free-tier VPS, генератор конфигов в браузере и список бесплатных VPN-приложений"
+    },
+    {
+      "id": "afterdark",
+      "path": "afterdark/index.html",
+      "kind": "department",
+      "engine": "../shared/engine.js",
+      "badge": "auto",
+      "note": "AfterDark 18+ — быстрый видеокаталог: поиск, превью, плеер, localStorage-библиотека"
     }
   ],
   "excluded": [

@@ -38,7 +38,7 @@ import {
 import { booleanMeshes } from '../assets/mesh-csg.js';
 import { arrayInstances, deformMesh, simplifyMesh } from '../assets/mesh-ops.js';
 import { encodePng, probeMesh, renderMeshViews, toBase64 } from '../assets/mesh-inspect.js';
-import { cleanHull, marchingCubes, silhouetteOf, visualHullField } from '../assets/photo-sculpt.js';
+import { projectPhotoColors, cleanHull, marchingCubes, silhouetteOf, visualHullField } from '../assets/photo-sculpt.js';
 import { cropSilhouette, findViewSheet, gridTiles, inspectImage, readImage } from '../assets/image-tools.js';
 import { describeShape, paintTexture, planarUnwrap } from '../assets/mesh-surface.js';
 import { lintRecipe, repairRecipe } from '../assets/recipe-lint.js';
@@ -1598,6 +1598,7 @@ const vault = createToolGuardVault();
           resolution,
           threshold: args.threshold,
           bounds: args.bounds || null,
+          strictViews: args.strictViews === true,
         });
         const surface = marchingCubes(field.field, field.dims, field.bounds, Number(args.iso ?? 0.5));
         if (!surface.indices.length) {
@@ -1626,6 +1627,7 @@ const vault = createToolGuardVault();
           stitch: false,
           smoothAngleDeg: smooth ? (args.smoothAngleDeg ?? 45) : undefined,
         });
+        if(args.projectColors) projectPhotoColors(geom.buffers,views,field.bounds);
         const minted = mintValidatedMesh(geom, {
           tool: 'build.photo',
           recipe: {

@@ -1,4 +1,4 @@
-import { modelRecipe } from './assets.js';
+import { STREET_MODELS, buildStreetModel } from './street-models.js';
 import { buildCabin } from './ratcore-assets.js';
 import { createResident, hitResident, stepResident, residentAnimation } from './street-life.js';
 import { VAN_START, DELIVERY, GARAGE, createDelivery } from './delivery.js';
@@ -239,9 +239,11 @@ export function createCity(T, rng) {
       (t, pulse) => ({ x, y, h: 8.7 + pulse * .6, yawDeg: t * 46 }));
     interiors.push(place); footprints.push({ x: 0, y: 0, w: 16.4, d: 15.5, color });
   }
+  let parkPropIndex = 0;
+  const streetMeshes = STREET_MODELS.map(recipe=>buildStreetModel(T.build,recipe,checked));
   for (let j = -5; j < 5; j++) for (let i = -5; i < 5; i++) {
     const x = i * CELL + CELL / 2, y = j * CELL + CELL / 2, key = `${i},${j}`;
-    const base = [], near = [], far = [], walls = [], footprints = [];
+    const base = [], near = [], far = [], walls = [], footprints = [], nearProps = [];
     add(base, box(23, .13, 23, WALK), 0, 0, .12);
     const place = PLACES.find(p => p.x === x && p.y === y);
     const isPark = !place && ((i === -1 && j === -1) || i === -5 || (i * 3 + j * 5) % 13 === 0);
@@ -256,16 +258,12 @@ export function createCity(T, rng) {
       // Actual furniture footprints, not one invisible rectangle over the whole park.
       solid(1.17,.94,.7,'#826346',-5,-5,.27);
       add(near,box(1.25,.09,.77,'#aa845c'),-5,-5,1.21);
-      // A catalogue prop per park, away from the through paths. Ground-level
-      // solid parts supply their own colliders; roof overhangs stay walkable.
-      const family=16+((i*3+j)%8+8)%8;
-      for(const op of modelRecipe(family*64+8+((i+j)%8+8)%8)) {
-        const [px,h,pz]=op.offset, ax=px-4.8, ay=5.1-pz;
-        add(near,op.args,ax,ay,h+.27);
-        if(h>=1.55) continue;
-        const {w,d,radius}=op.args;
-        walls.push(radius ? {x:ax,y:ay,w:radius*2,d:radius*2,radius} : {x:ax,y:ay,w,d});
-      }
+      const index=i===-1&&j===-1?0:parkPropIndex++%STREET_MODELS.length;
+      const recipe=STREET_MODELS[index], px=i===-1&&j===-1?4.8:-4.8, py=5.1;
+      const prop=`park-photo:${key}`;
+      checked(T.build.placeEntity({id:prop,mesh:streetMeshes[index],x:x+px,y:y+py,h:1.27}));
+      nearProps.push(prop);
+      walls.push({x:px,y:py,w:recipe.bounds.x[1]-recipe.bounds.x[0],d:recipe.bounds.z[1]-recipe.bounds.z[0]});
       solid(.48,.87,.52,'#576b63',5.7,-5,.27);
       add(near,box(.54,.09,.56,'#414e48'),5.7,-5,1.14);
       for(const side of [-1,1]) solid(.17,2.15,.17,'#576b63',5+side*.8,6,.27);
@@ -316,8 +314,21 @@ export function createCity(T, rng) {
         }
       }
     }
+    if (!isPark) {
+      const index=place ? 0 : ((i+2*j)%5===0 ? 1 : 2), recipe=STREET_MODELS[index];
+      const w=recipe.bounds.x[1]-recipe.bounds.x[0], d=recipe.bounds.z[1]-recipe.bounds.z[0];
+      // Use the furniture strip inside the block, never the pedestrian lane.
+      const candidates=place ? [[-8.7,-9.7],[8.7,-9.7]] : [[-4.8,-9.1],[4.8,9.3],[-3,-10.2]];
+      const point=candidates.find(([px,py])=>!walls.some(o=>Math.abs(px-o.x)<(w+o.w)/2+.24 && Math.abs(py-o.y)<(d+o.d)/2+.24));
+      if(point) {
+        const [px,py]=point, id=`street-photo:${key}`;
+        checked(T.build.placeEntity({id,mesh:streetMeshes[index],x:x+px,y:y+py,h:1.25}));
+        walls.push({x:px,y:py,w,d});
+        nearProps.push(id);
+      }
+    }
     const names = { base: model(`base:${key}`, base, x, y, 1, 0, 'pixel-paving'), near: model(`near:${key}`, near, x, y, 1, 0, 'building-material'), far: far.length ? model(`far:${key}`, far, x, y, 1, 0, 'building-material') : null };
-    chunks.push({ x, y, ...names });
+    chunks.push({ x, y, ...names, nearProps });
     cells.set(key, walls.map(w => ({ ...w, x: w.x + x, y: w.y + y })));
     map.push({ x, y, isPark, footprints });
   }

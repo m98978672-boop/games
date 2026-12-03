@@ -35,12 +35,85 @@
       <button type="button" class="btn" id="ab-check-all">Проверить все способы</button>
       <button type="button" class="btn ghost" id="ab-settings-toggle" aria-expanded="false" aria-controls="ab-settings">⚙ Настройки</button>
     </div>
+    <p id="ab-status-strip" class="status-strip" aria-live="polite"></p>
   </header>
 
+  <nav id="ab-nav" class="ab-nav" aria-label="Разделы страницы">
+    <a href="#vpn">🚀 VPN</a>
+    <a href="#ab-cards">📱 Сервисы</a>
+    <a href="#subs">📡 Подписки</a>
+    <a href="#ab-diag-sec">🩺 Диагностика</a>
+    <a href="#ab-tools">🧰 Инструменты</a>
+    <button type="button" class="ab-nav-cfg" id="ab-nav-settings">⚙ Настройки</button>
+  </nav>
+
   <main>
+    <section id="vpn" class="panel vpn-hero" aria-label="Настоящий VPN — в один тап">
+      <div class="panel-head">
+        <h2>🚀 Настоящий VPN — без единой настройки</h2>
+        <a class="btn primary" href="https://1.1.1.1/" target="_blank" rel="noopener noreferrer" id="ab-vpn-go">Включить в один тап</a>
+      </div>
+      <p class="hint">
+        <b>Cloudflare 1.1.1.1 (WARP)</b> — это настоящий системный VPN: бесплатный и безлимитный,
+        без регистрации и без настроек. Ты один раз нажимаешь кнопку выше (установка), а дальше —
+        одна большая кнопка в приложении: весь трафик телефона/ПК под защитой, YouTube перестаёт
+        замедляться, Telegram перестаёт тормозить. Страница сама не может стать VPN (браузер не
+        умеет создавать системный туннель), но это максимум «ничего не настраивать»: после установки
+        настраивать нечего — всё решает одна кнопка.
+      </p>
+      <p class="hint" id="ab-vpn-status">🔍 Проверяю, включён ли уже WARP…</p>
+      <p class="hint">
+        Кнопка выше ведёт на официальный сайт <b>1.1.1.1</b> — он сам подберёт правильную
+        версию для Android, iPhone, Windows или Mac (никаких ссылок на магазины, которые
+        устаревают). Не хочешь ничего ставить — ниже карточки сервисов: автопрокси
+        Telegram в один тап и веб-версии.
+      </p>
+    </section>
+
     <section id="ab-cards" class="cards" aria-label="Сервисы"></section>
 
-    <section class="panel" aria-label="Диагностика сети">
+    <details id="ab-onboard" class="panel" open>
+      <summary>⚡ Как пользоваться — 30 секунд</summary>
+      <ol class="hint">
+        <li><b>Обычный день:</b> тапни «Открыть автоматически» у нужного сервиса — страница сама проверит все способы и откроет самый быстрый рабочий.</li>
+        <li><b>Ничего не открывается:</b> запустя «🩺 Диагностика» — она скажет где блокировка и что сделать; для Telegram есть автопрокси в один тап.</li>
+        <li><b>Нужна полная защита:</b> кнопка «🚀 Включить в один тап» наверху — настоящий VPN, одна установка, дальше одна кнопка.</li>
+      </ol>
+    </details>
+
+    <section id="subs" class="panel subs-panel" aria-label="Бесплатные VLESS/Reality-подписки">
+      <div class="panel-head">
+        <h2>📡 Другие технологии — VLESS/Reality-подписки</h2>
+      </div>
+      <p class="hint">
+        <b>VLESS + Reality / XHTTP</b> — протоколы нового поколения: для провайдера соединение
+        выглядит как заход на крупный сайт (даже не с своим сертификатом). Публичные серверы
+        собирает и проверяет бот каждые несколько часов, а твой клиент сам выбирает самый быстрый
+        узел и сам обновляет список — «что не работает, то заменяется самым быстрым» здесь
+        делает приложение.
+      </p>
+      <ol class="hint">
+        <li>Поставь клиент: <a href="https://github.com/hiddify/hiddify-app/releases" target="_blank" rel="noopener noreferrer">Hiddify</a> (Android/iPhone/Windows/Mac/Linux) — самый простой.</li>
+        <li>Скопируй подписку кнопкой ниже.</li>
+        <li>В клиенте: «Добавить профиль → из буфера/по ссылке» → клиент сам замерит задержки и подключит самый быстрый узел.</li>
+      </ol>
+      <p class="row subs-copy-row">
+        <button type="button" class="btn primary" data-copy="https://cdn.jsdelivr.net/gh/indelingDanil/MyAppVPN-subs@output/vless.txt">📋 Скопировать подписку (VLESS, все протоколы)</button>
+        <button type="button" class="btn" data-copy="https://cdn.jsdelivr.net/gh/indelingDanil/MyAppVPN-subs@output/mobile.txt">📋 Для телефона (компактный список)</button>
+        <button type="button" class="btn" data-copy="https://cdn.jsdelivr.net/gh/indelingDanil/MyAppVPN-subs@output/reality.txt">📋 Только Reality</button>
+        <button type="button" class="btn" data-copy="https://cdn.jsdelivr.net/gh/indelingDanil/MyAppVPN-subs@output/by-country/RU.txt">📋 Для «белых списков» (RU-исходящие)</button>
+      </p>
+      <div class="warn-box">
+        <b>Честно о бесплатных публичных серверах.</b> Ими пользуются тысячи людей: они могут
+        быть медленными, жить часами и исчезать — это нормально, подписка обновляется сама.
+        Владелец чужого сервера видит факт подключения, время и объём трафика. <b>Не вводи
+        через них пароли и банковские данные.</b> С февраля 2026 ТСПУ режет «голый» Reality по TCP —
+        в подписке есть XHTTP/TLS с русскими SNI (mail.ru, vk, яндекс) — они живучее. Если у тебя
+        «белые списки» — только WARP (кнопка наверху) или свой VPN.
+      </div>
+    </section>
+
+    <section id="ab-diag-sec" class="panel" aria-label="Диагностика сети">
       <div class="panel-head">
         <h2>🩺 Диагностика сети</h2>
         <button type="button" class="btn primary" id="ab-diag-run">Запустить диагностику</button>
@@ -69,7 +142,7 @@
       </details>
     </section>
 
-    <section class="panel" aria-label="Инструменты">
+    <section id="ab-tools" class="panel" aria-label="Инструменты">
       <h2>🧰 Инструменты: все бесплатные способы</h2>
       <p class="hint">Страница сама не может стать VPN — но эти инструменты бесплатны и закрывают свою часть задачи. Отмечено, что работает, даже когда провайдер режет целые домены.</p>
       <div class="alt-grid">
@@ -120,6 +193,32 @@
           «Антиблок» подхватит его в автопрокси автоматически.
         </div>
         <div class="alt-card">
+          <b>AmneziaVPN (AmneziaWG)</b>
+          Бесплатный WireGuard с маскировкой пакетов — один тап, без настроек;
+          переживает DPI, который режет обычный WireGuard:
+          <a href="https://github.com/amnezia-vpn/amnezia-client/releases" target="_blank" rel="noopener noreferrer">клиенты для всех систем</a>.
+        </div>
+        <div class="alt-card">
+          <b>Zapret — авто-разрез DPI для YouTube/Discord (Windows)</b>
+          Готовый пакет: скачал архив, запустил .bat — и YouTube/Discord летают без VPN
+          (★37k на GitHub, без установки):
+          <a href="https://github.com/Flowseal/zapret-discord-youtube/releases" target="_blank" rel="noopener noreferrer">релизы</a>.
+          Для Linux — <a href="https://github.com/bol-van/zapret" target="_blank" rel="noopener noreferrer">bol-van/zapret</a>.
+        </div>
+        <div class="alt-card">
+          <b>GoodbyeDPI</b>
+          Легендарный обходчик DPI для Windows — тонкая настройка, если Zapret не помог:
+          <a href="https://github.com/ValdikSS/GoodbyeDPI" target="_blank" rel="noopener noreferrer">ValdikSS/GoodbyeDPI</a>.
+        </div>
+        <div class="alt-card">
+          <b>Альтернативные клиенты YouTube</b>
+          Отдельное приложение вместо сайта: без трекеров Google, с фоном и скачиванием —
+          часто живёт дольше и быстрее веб-версий при замедлениях:
+          <a href="https://www.newpipe.net/" target="_blank" rel="noopener noreferrer">NewPipe</a>,
+          <a href="https://github.com/LibreTube/LibreTube" target="_blank" rel="noopener noreferrer">LibreTube</a> (Android),
+          <a href="https://freetubeapp.io/" target="_blank" rel="noopener noreferrer">FreeTube</a> (ПК).
+        </div>
+        <div class="alt-card">
           <b>ProtonVPN Free / Windscribe Free</b>
           Бесплатные тарифы известных провайдеров:
           <a href="https://protonvpn.com/" target="_blank" rel="noopener noreferrer">protonvpn.com</a>,
@@ -150,6 +249,7 @@
       <label class="row"><input type="checkbox" id="st-appfirst"> Сначала пробовать приложение (на телефоне)</label>
       <label class="row"><input type="checkbox" id="st-newtab"> Открывать в новой вкладке</label>
       <label class="row"><input type="checkbox" id="st-autocheck"> Проверять способы автоматически при открытии страницы</label>
+      <p class="hint" id="st-crypto">🔒 Статус шифрования данных определяется…</p>
       <label class="row">Таймаут проверки способа:
         <input type="number" id="st-timeout" min="2" max="15" step="1"> сек
       </label>
@@ -212,6 +312,7 @@
 
   <!-- Правило репозитория: движок — до скриптов раздела, bootstrap — после. -->
   <script src="../shared/engine.js"></script>
+  <script src="crypto.js"></script>
   <script src="services.js"></script>
   <script src="app.js"></script>
   <script src="../shared/engine-bootstrap.js" defer></script>

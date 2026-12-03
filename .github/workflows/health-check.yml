@@ -1,0 +1,86 @@
+name: health-check
+
+# «Проверяй всё»: каждые 6 часов и по запросу проверяются все слои решения —
+# ретранслятор Supabase, свежесть proxies.json, живые страницы, читаемость
+# статуса WARP (CORS у Cloudflare trace) и ссылки на магазины приложений.
+# Итог виден в аннотациях прогона; критичные отказы роняют прогон в красный.
+
+on:
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Проверка всех слоёв «Антиблока»
+        run: |
+          set -u
+          fail=0
+          note() { echo "::notice title=health::$1"; }
+          warn() { echo "::warning title=health::$1"; }
+
+          echo '### 1. Ретранслятор (Supabase)'
+          code=$(curl -s -o /tmp/relay.out -w '%{http_code}' --max-time 40 'https://cuhfnzgytndyntpbnbda.supabase.co/functions/v1/antiblock-relay?key=b54721ba6e27ef22a92d966d57746ade&url=https%3A%2F%2Fexample.com%2F')
+          if [ "$code" = "200" ]; then note "ретранслятор: HTTP 200 — жив"; else warn "ретранслятор: HTTP $code"; fail=1; fi
+
+          echo '### 2. antiblock/proxies.json — свежесть и размер'
+          pj=$(curl -s --max-time 30 https://m98978672-boop.github.io/games/antiblock/proxies.json)
+          cnt=$(echo "$pj" | jq -r '.count // 0')
+          upd=$(echo "$pj" | jq -r '.updated // ""')
+          if [ "${cnt:-0}" -gt 0 ]; then note "proxies.json: $cnt прокси, обновлён $upd"; else warn "proxies.json: пусто или не скачался"; fail=1; fi
+          if [ -n "$upd" ]; then
+            age=$(( $(date +%s) - $(date -d "$upd" +%s 2>/dev/null || echo 0) ))
+            if [ "$age" -gt 90000 ]; then warn "proxies.json устарел: $age с (>25 ч)"; fi
+          fi
+
+          echo '### 3. Живые страницы'
+          for u in https://m98978672-boop.github.io/games/antiblock/ https://m98978672-boop.github.io/games/vpn/; do
+            c=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "$u")
+            if [ "$c" = "200" ]; then note "страница $u — 200"; else warn "страница $u — HTTP $c"; fail=1; fi
+          done
+          c1=$(curl -s --max-time 30 https://m98978672-boop.github.io/games/antiblock/ | grep -c 'crypto.js' || true)
+          if [ "${c1:-0}" -ge 1 ]; then note "шифрование (crypto.js) подключено на странице"; else warn "crypto.js не найден на странице"; fi
+
+          echo '### 4. Cloudflare trace — виден ли статус WARP на странице'
+          hdr=$(curl -sI --max-time 20 https://1.1.1.1/cdn-cgi/trace || true)
+          if echo "$hdr" | grep -qi 'access-control-allow-origin'; then
+            note "CORS для cdn-cgi/trace разрешён — страница видит статус WARP"
+          else
+            warn "CORS для cdn-cgi/trace не разрешён — статус WARP на странице молча пропускается (не ошибка)"
+          fi
+          body=$(curl -s --max-time 20 https://1.1.1.1/cdn-cgi/trace | grep -E '^(warp|loc|ip)=' | tr '\n' ' ' || true)
+          note "trace из дата-центра: ${body:-нет ответа}"
+
+          echo '### 5. Официальный сайт 1.1.1.1 (единственная ссылка панели VPN)'
+          c=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 -A 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36' 'https://1.1.1.1/')
+          case "$c" in
+            2*|3*) note "1.1.1.1 — HTTP $c (панель VPN ведёт сюда; магазин определяется на месте)";;
+            *) warn "1.1.1.1 — HTTP $c"; fail=1;;
+          esac
+
+          echo '### 6. VLESS/Reality-подписки (jsDelivr, авто-сбор каждые несколько часов)'
+          # Одна сводная аннотация вместо четырёх — у прогона лимит аннотаций,
+          # и поздние записи теряются.
+          sub_summary=""
+          sub_zero=0
+          for f in vless.txt reality.txt by-country/RU.txt mobile.txt; do
+            u="https://cdn.jsdelivr.net/gh/indelingDanil/MyAppVPN-subs@output/$f"
+            n=$(curl -s --max-time 40 "$u" | grep -c 'vless://' || true)
+            n=${n:-0}
+            sub_summary="$sub_summary$f=$n; "
+            if [ "$n" -eq 0 ]; then sub_zero=$((sub_zero+1)); fi
+          done
+          hid=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 -A 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36' 'https://github.com/hiddify/hiddify-app/releases/latest')
+          if [ "$sub_zero" -eq 0 ] && { [ "${hid:0:1}" = "2" ] || [ "${hid:0:1}" = "3" ]; }; then
+            note "подписки: ${sub_summary}Hiddify-релизы: HTTP $hid"
+          else
+            warn "подписки: ${sub_summary}Hiddify-релизы: HTTP $hid (0 узлов у файла — сторонний источник, не критично)"
+          fi
+
+          echo "### Итог: fail=$fail"
+          exit "$fail"

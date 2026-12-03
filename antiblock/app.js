@@ -19,7 +19,16 @@
 /* ---------- Короткие helpers ---------- */
 const $ = (sel, root) => (root || document).querySelector(sel);
 
+/* ---------- Хранилище с шифрованием (см. crypto.js) ----------
+   После bootSecure() значения живут в памяти (memStore), а на диск уходят
+   зашифрованными (AES-GCM-256, ключ неизвлекаемый). До инициализации и там,
+   где WebCrypto недоступен, работаем как раньше: открытый текст, но только
+   на устройстве пользователя — ничего никуда не отправляется. */
+const memStore = Object.create(null);
+let secureReady = false;
+
 function loadJSON(key, def) {
+  if (key in memStore) return memStore[key];
   try {
     const v = JSON.parse(localStorage.getItem(key));
     return v === null || v === undefined ? def : v;
@@ -28,7 +37,61 @@ function loadJSON(key, def) {
   }
 }
 function saveJSON(key, val) {
-  try { localStorage.setItem(key, JSON.stringify(val)); } catch (err) { /* приватный режим — настройки не сохранятся */ }
+  memStore[key] = val;
+  const raw = JSON.stringify(val);
+  const SS = window.SecureStore;
+  if (secureReady && SS && typeof SS.encryptText === 'function') {
+    SS.encryptText(raw).then((enc) => {
+      try { localStorage.setItem(key, enc); } catch (err) { /* приватный режим */ }
+    }).catch(() => { /* ключ пропал — пишем открыто, как раньше */
+      try { localStorage.setItem(key, raw); } catch (err2) { /* noop */ }
+    });
+    return;
+  }
+  try { localStorage.setItem(key, raw); } catch (err) { /* приватный режим — настройки не сохранятся */ }
+}
+
+async function bootSecure() {
+  const SS = window.SecureStore;
+  if (!SS || typeof SS.init !== 'function') return;
+  const ok = await SS.init();
+  if (!ok) { updateCryptoStatus(); return; }
+  for (const k of SECURE_KEYS) {
+    let raw = null;
+    try { raw = localStorage.getItem(k); } catch (err) { /* приватный режим */ }
+    if (raw === null || raw === undefined) continue;
+    if (SS.isEncrypted(raw)) {
+      try {
+        memStore[k] = JSON.parse(await SS.decryptText(raw));
+      } catch (err) {
+        // Не расшифровалось (битый шифртекст или другой ключ) — считаем пустым.
+        try { localStorage.removeItem(k); } catch (err2) { /* noop */ }
+      }
+    } else {
+      // Миграция: старые открытые данные — шифруем и заменяем на месте.
+      try { memStore[k] = JSON.parse(raw); } catch (err) { continue; }
+      try { localStorage.setItem(k, await SS.encryptText(raw)); } catch (err) { /* noop */ }
+    }
+  }
+  secureReady = true;
+  // Перепривязка: prefs/customServices были прочитаны до расшифровки.
+  prefs = Object.assign({}, DEFAULT_PREFS, memStore[LS_PREFS] || {});
+  if (!Array.isArray(prefs.proxies)) prefs.proxies = [];
+  customServices = Array.isArray(memStore[LS_CUSTOM]) ? memStore[LS_CUSTOM] : [];
+  updateCryptoStatus();
+}
+
+function updateCryptoStatus() {
+  const el = document.getElementById('st-crypto');
+  if (!el) return;
+  const SS = window.SecureStore;
+  if (SS && SS.isAvailable && SS.isAvailable()) {
+    el.textContent = '🔒 Ваши данные (настройки, прокси-ссылки, список сервисов) зашифрованы AES-GCM-256 прямо в браузере: ключ неизвлекаемый, лежит только на этом устройстве и никуда не отправляется.';
+    el.classList.remove('diag-bad');
+  } else {
+    el.textContent = '⚠️ Этот браузер не даёт WebCrypto/IndexedDB (часто в приватном режиме) — настройки хранятся открытым текстом, но только на вашем устройстве. На обычной странице шифрование включится само.';
+    el.classList.add('diag-bad');
+  }
 }
 function cssId(id) {
   return (window.CSS && window.CSS.escape) ? window.CSS.escape(id) : String(id).replace(/["\\]/g, '\\$&');
@@ -39,6 +102,8 @@ const LS_PREFS = 'antiblock.prefs.v1';
 const LS_CUSTOM = 'antiblock.custom.v1';
 const LS_INSTANCES = 'antiblock.instances.v1';
 const LS_AUTO_PROXY = 'antiblock.autoproxies.v1';
+// Все ключи, содержимое чего шифруется на диске (см. bootSecure выше).
+const SECURE_KEYS = [LS_PREFS, LS_CUSTOM, LS_INSTANCES, LS_AUTO_PROXY];
 
 const DEFAULT_PREFS = { appFirst: true, newTab: false, timeout: 5, autoCheck: true, fav: '', proxies: [] };
 let prefs = Object.assign({}, DEFAULT_PREFS, loadJSON(LS_PREFS, {}));
@@ -185,11 +250,13 @@ async function getMethods(svc) {
       const q = isWeb
         ? new URLSearchParams({ server: String(p.server), secret: String(p.secret) })
         : new URLSearchParams({ server: String(p.server), port: String(p.port), secret: String(p.secret) });
+      // CI ранжирует прокси по измеренной задержке TCP — показываем её.
+      const msSuffix = p.ms ? ' (≈' + p.ms + ' мс)' : '';
       methods.unshift({
         id: 'auto-proxy-' + i,
         label: isWeb
           ? 'WEB-proxy — трафик как у обычного HTTPS-сайта (экспериментально)'
-          : 'Автопрокси №' + item.n + ' — тап, затем «Подключить» в Telegram',
+          : 'Автопрокси №' + item.n + ' — тап, затем «Подключить» в Telegram' + msSuffix,
         url: 'tg://' + (isWeb ? 'webproxy?' : 'proxy?') + q.toString(),
         noProbe: true, // tg:// со страницы не проверяется; живость гарантирует источник
       });
@@ -263,6 +330,37 @@ function probeUrl(url, timeoutMs) {
 }
 function probeAll(urls) { return Promise.all(urls.map((u) => probeUrl(u))); }
 
+/* Проверка с замером времени отклика (мс) — для выбора самого быстрого
+   рабочего способа. Кэш не используется: нужен свежий замер на каждый клик. */
+function probeTimed(url, timeoutMs) {
+  if (typeof fetch !== 'function') return Promise.resolve({ ok: false, ms: null });
+  const limit = timeoutMs || Math.min(15, Math.max(2, prefs.timeout || 5)) * 1000;
+  return new Promise((resolve) => {
+    let target = url;
+    try {
+      const u = new URL(url);
+      u.searchParams.set('_t', Math.random().toString(36).slice(2, 10));
+      target = u.toString();
+    } catch (err) { /* оставляем как есть */ }
+    const ctrl = new AbortController();
+    let settled = false;
+    const t0 = performance.now();
+    function finish(ok) {
+      if (settled) return;
+      settled = true;
+      clearTimeout(killer);
+      resolve({ ok: ok, ms: ok ? performance.now() - t0 : null });
+    }
+    const killer = setTimeout(() => {
+      try { ctrl.abort(); } catch (err) { /* уже отменён */ }
+      finish(false);
+    }, limit);
+    fetch(target, { mode: 'no-cors', cache: 'no-store', referrerPolicy: 'no-referrer', signal: ctrl.signal })
+      .then(() => finish(true))
+      .catch(() => finish(false));
+  });
+}
+
 /* ---------- Запуск приложения (телефон) ----------
    Кликаем по схеме (youtube://, tg://). Если страница ушла в фон
    или потеряла фокус — приложение открылось, веб-фолбэк не нужен. */
@@ -319,6 +417,96 @@ function toast(msg, isErr) {
   toastTimer = setTimeout(() => t.setAttribute('hidden', ''), 4200);
 }
 
+/* ---------- UX: живая строка статуса, навигация, копирование, онбординг ---------- */
+let warpState = '?';
+
+function updateStatusStrip() {
+  const el = document.getElementById('ab-status-strip');
+  if (!el) return;
+  const badges = Array.from(document.querySelectorAll('#ab-cards [data-badge]'));
+  if (!badges.length) { el.textContent = ''; return; }
+  const ok = badges.filter((b) => b.classList.contains('b-ok')).length;
+  const warn = badges.filter((b) => b.classList.contains('b-warn')).length;
+  const bad = badges.filter((b) => b.classList.contains('b-bad')).length;
+  const neutral = badges.length - ok - warn - bad;
+  const parts = [];
+  if (ok) parts.push('🟢 ' + ok + '/' + badges.length + ' доступно');
+  if (warn) parts.push('🟡 ' + warn + ' через резерв');
+  if (bad) parts.push('🔴 ' + bad + ' — нужен прокси или VPN');
+  if (neutral) parts.push('⚪ ' + neutral + ' ещё не проверялись');
+  parts.push('🛡 WARP: ' + warpState);
+  el.textContent = parts.join(' · ');
+}
+
+async function copyText(text) {
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch (err) { /* фолбэк ниже (старые браузеры, без фокуса) */ }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    return Boolean(ok);
+  } catch (err) {
+    return false;
+  }
+}
+
+function initCopyButtons() {
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-copy]');
+    if (!btn) return;
+    const text = btn.getAttribute('data-copy') || '';
+    copyText(text).then((ok) => {
+      if (ok) toast('Скопировано ✓ — вставь в клиент как подписку');
+      else toast('Не удалось скопировать автоматически — скопируй ссылку вручную', true);
+    });
+  });
+}
+
+function initNav() {
+  const cfg = document.getElementById('ab-nav-settings');
+  if (cfg) cfg.addEventListener('click', () => {
+    const panel = document.getElementById('ab-settings');
+    if (!panel) return;
+    panel.removeAttribute('hidden');
+    const toggle = document.getElementById('ab-settings-toggle');
+    if (toggle) toggle.setAttribute('aria-expanded', 'true');
+    panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+}
+
+/* Онбординг виден только при первом визите: после первого реального действия
+   (клик по сервису или кнопке VPN) сворачивается и больше не мешает. */
+function initOnboarding() {
+  const ob = document.getElementById('ab-onboard');
+  if (!ob) return;
+  function hide() {
+    ob.removeAttribute('open');
+    ob.setAttribute('hidden', '');
+  }
+  let seen = false;
+  try { seen = sessionStorage.getItem('antiblock.onboarded') === '1'; } catch (err) { seen = false; }
+  if (seen) { hide(); return; }
+  function onFirst(e) {
+    if (!e.target || !e.target.closest) return;
+    if (!e.target.closest('[data-open], [data-more], #ab-vpn-go')) return;
+    try { sessionStorage.setItem('antiblock.onboarded', '1'); } catch (err) { /* noop */ }
+    hide();
+    document.removeEventListener('click', onFirst, true);
+  }
+  document.addEventListener('click', onFirst, true);
+}
+
 /* ---------- Переход ---------- */
 function go(url) {
   if (prefs.newTab) {
@@ -352,6 +540,13 @@ async function openService(svc) {
   try {
     const methods = await getMethods(svc);
     const probeables = methods.filter((m) => !m.noProbe);
+    // Запомненный в прошлый раз самый быстрый способ получает приоритет
+    // (кэш 12 часов): при равной скорости он победит случайное зеркало.
+    const fastest = prefs.fastest && typeof prefs.fastest === 'object' ? prefs.fastest[svc.id] : null;
+    if (fastest && fastest.url && Date.now() - (fastest.ts || 0) < 12 * 3600 * 1000) {
+      const fi = probeables.findIndex((m) => m.url === fastest.url);
+      if (fi > 0) probeables.unshift(probeables.splice(fi, 1)[0]);
+    }
 
     // 1) На телефоне сначала пробуем установленное приложение.
     if (prefs.appFirst && isMobile() && svc.appSchemes) {
@@ -367,17 +562,35 @@ async function openService(svc) {
       }
     }
 
-    // 2) Веб-способы: проверяем все параллельно и открываем
-    //    первый рабочий по приоритету (протокол не работает — берём следующий).
+    // 2) Веб-способы: проверяем все параллельно С ЗАМЕРОМ времени и
+    //    открываем самый быстрый рабочий. Разница меньше 250 мс считается
+    //    несущественной — тогда побеждает приоритетный (официальный) способ,
+    //    чтобы не отправлять пользователя на случайное зеркало ради мгновений.
+    //    Победитель запоминается на 12 часов и в следующий раз получает
+    //    приоритет при равной скорости — «что не работает, то заменяется
+    //    самым быстрым» без лишнего тревела между зеркалами.
     if (probeables.length) {
-      if (btn) btn.textContent = 'Проверяю способы…';
-      const results = await probeAll(probeables.map((m) => m.probeUrl || m.url));
-      renderBadgeFor(svc, probeables, results);
+      if (btn) btn.textContent = 'Ищу самый быстрый способ…';
+      const timed = await Promise.all(probeables.map(async (m) => {
+        const r = await probeTimed(m.probeUrl || m.url);
+        return { m: m, ok: r.ok, ms: r.ms };
+      }));
+      renderBadgeFor(svc, probeables, timed.map((t) => t.ok));
       refreshMethodsList(svc);
-      const idx = results.findIndex(Boolean);
-      if (idx >= 0) {
-        toast('Открываю: ' + probeables[idx].label);
-        navigateTo(probeables[idx].url);
+      const alive = timed.filter((t) => t.ok);
+      if (alive.length) {
+        const sorted = alive.slice().sort((a, b) => (a.ms === null ? Infinity : a.ms) - (b.ms === null ? Infinity : b.ms));
+        const best = sorted[0].ms === null ? Infinity : sorted[0].ms;
+        const nearSet = new Set(alive.filter((t) => (t.ms === null ? Infinity : t.ms) <= best + 250).map((t) => t.m));
+        const win = probeables.map((m) => ({ m: m, t: timed.find((x) => x.m === m) })).find((x) => x.t && nearSet.has(x.t.m));
+        const winUrl = win ? win.t.m.url : sorted[0].m.url;
+        const winLabel = win ? win.t.m.label : sorted[0].m.label;
+        const winMs = win && win.t.ms !== null ? Math.round(win.t.ms) : null;
+        prefs.fastest = prefs.fastest && typeof prefs.fastest === 'object' ? prefs.fastest : {};
+        prefs.fastest[svc.id] = { url: winUrl, label: winLabel, ts: Date.now() };
+        savePrefs();
+        toast('Открываю самый быстрый: ' + winLabel + (winMs !== null ? ' (' + winMs + ' мс)' : ''));
+        navigateTo(winUrl);
         return;
       }
     }
@@ -404,6 +617,7 @@ async function checkAll(quiet) {
       renderBadgeFor(svc, probeables, results);
       refreshMethodsList(svc);
     }));
+    updateStatusStrip();
     if (!quiet) toast('Проверка завершена: зелёный — доступно, жёлтый — через резерв, красный — ничего не сработало.');
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = oldLabel; }
@@ -638,7 +852,10 @@ function initSettings() {
   $('#ab-cust-add').addEventListener('click', addCustomService);
   $('#ab-reset').addEventListener('click', () => {
     if (!window.confirm('Сбросить все настройки и свои сервисы?')) return;
-    [LS_PREFS, LS_CUSTOM, LS_INSTANCES].forEach((k) => { try { localStorage.removeItem(k); } catch (err) { /* noop */ } });
+    SECURE_KEYS.forEach((k) => {
+      delete memStore[k];
+      try { localStorage.removeItem(k); } catch (err) { /* noop */ }
+    });
     try { sessionStorage.removeItem('antiblock.checked'); } catch (err) { /* noop */ }
     window.location.reload();
   });
@@ -662,6 +879,7 @@ const DIRECT_TARGETS = [
   { label: 'youtube.com',        url: 'https://www.youtube.com' },
   { label: 'web.telegram.org',   url: 'https://web.telegram.org' },
   { label: 'google.com',         url: 'https://www.google.com' },
+  { label: 'tiktok.com',         url: 'https://www.tiktok.com' },
   { label: '1.1.1.1 (Cloudflare)', url: 'https://1.1.1.1' },
 ];
 const DOH_TEST_DOMAINS = ['www.youtube.com', 'web.telegram.org'];
@@ -697,6 +915,60 @@ function diagLine(text, cls) {
    (CDN YouTube) измеряемо. Пороги ориентировочные: <0.8 с — быстро,
    0.8–2.5 с — средне, >2.5 с — признаки планового замедления провайдером. */
 const YT_IMG_PROBE = 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg';
+
+/* ---------- 🛡 Статус настоящего VPN (WARP) ----------
+   https://1.1.1.1/cdn-cgi/trace отдаёт текстовые строки вида ip=…, warp=on/off,
+   loc=… — читать её с сайта можно только если Cloudflare разрешает CORS.
+   Если не разрешает — проверка молча пропускается (честный фолбэк-текст). */
+const WARP_CACHE_MS = 30 * 60 * 1000;
+
+function renderWarp(text) {
+  const el = document.getElementById('ab-vpn-status');
+  if (!el) return;
+  const fields = {};
+  text.split('\n').forEach((line) => {
+    const i = line.indexOf('=');
+    if (i > 0) fields[line.slice(0, i).trim()] = line.slice(i + 1).trim();
+  });
+  if (fields.warp === 'on') {
+    warpState = 'вкл (' + (fields.loc || '?') + ')';
+    el.textContent = '🛡 WARP уже включён (' + (fields.loc || 'страна не определена') +
+      ', IP ' + (fields.ip || '?') + ') — настоящий VPN работает, настраивать ничего не нужно.';
+  } else if (fields.warp === 'off') {
+    warpState = 'выкл';
+    el.textContent = '⚪ WARP пока выключен: нажми «Включить в один тап» выше — установка один раз, дальше одна большая кнопка.';
+  } else {
+    warpState = '?';
+    el.textContent = '🔒 Статус WARP не определён (trace без поля warp) — проверь в приложении 1.1.1.1.';
+  }
+  updateStatusStrip();
+}
+
+async function checkWarp() {
+  const el = document.getElementById('ab-vpn-status');
+  if (!el) return null;
+  try {
+    const cached = sessionStorage.getItem('antiblock.warp');
+    if (cached) {
+      const c = JSON.parse(cached);
+      if (c && c.text && Date.now() - (c.ts || 0) < WARP_CACHE_MS) { renderWarp(c.text); return c.text; }
+    }
+  } catch (err) { /* нет sessionStorage — просто пойдём в сеть */ }
+  try {
+    if (typeof fetch !== 'function') throw new Error('no fetch');
+    const res = await fetch('https://1.1.1.1/cdn-cgi/trace', { cache: 'no-store', referrerPolicy: 'no-referrer' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const text = await res.text();
+    try { sessionStorage.setItem('antiblock.warp', JSON.stringify({ ts: Date.now(), text: text })); } catch (err) { /* noop */ }
+    renderWarp(text);
+    return text;
+  } catch (err) {
+    warpState = 'неизвестно';
+    el.textContent = '🔒 Статус WARP с этой страницы не увидеть (Cloudflare не разрешает чтение из чужого сайта) — нажми кнопку выше: в приложении всё видно одной кнопкой.';
+    updateStatusStrip();
+    return null;
+  }
+}
 
 async function measureYtSpeed(samples) {
   const times = [];
@@ -777,6 +1049,16 @@ async function runDiagnostics() {
     diagLine('🐢 YouTube CDN (i.ytimg.com) недоступен — видео пойдёт через альтернативные клиенты (Piped/Invidious) или ретранслятор', 'diag-bad');
   }
 
+  // 2в) 🛡 Статус настоящего VPN (WARP) — если Cloudflare разрешает чтение trace
+  const warpText = await checkWarp();
+  if (warpText !== null) {
+    const warpOn = /(^|\n)warp=on/.test(warpText);
+    diagLine(
+      warpOn ? '🛡 WARP: включён — настоящий VPN работает' : '🛡 WARP: выключен — включается одной кнопкой в приложении 1.1.1.1',
+      warpOn ? 'diag-ok' : '',
+    );
+  }
+
   // 3) DoH-резвинг (параллельно по провайдерам и доменам)
   const dohPairs = [];
   for (const provider of DOH_PROVIDERS) {
@@ -826,10 +1108,16 @@ async function runDiagnostics() {
 }
 
 /* ---------- Старт ---------- */
-function init() {
+async function init() {
+  await bootSecure(); // сначала расшифровать данные, потом рисовать
   render();
   initSettings();
   updateFavButton();
+  initCopyButtons();
+  initNav();
+  initOnboarding();
+  updateStatusStrip();
+  checkWarp(); // тихая проверка: включён ли уже настоящий VPN (WARP)
 
   $('#ab-check-all').addEventListener('click', () => checkAll(false));
   const diagBtn = $('#ab-diag-run');

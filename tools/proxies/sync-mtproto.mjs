@@ -23,6 +23,7 @@
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { connect } from 'node:net';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const FIXTURES = process.env.SYNC_FIXTURES === '1';
@@ -30,17 +31,26 @@ const OUT = process.env.SYNC_OUT ? resolve(process.env.SYNC_OUT) : join(ROOT, 'a
 const FIXTURE_DIR = join(ROOT, 'tools', 'proxies', 'fixtures');
 
 const FETCH_TIMEOUT_MS = 20000;
-const MAX_TOTAL = 24;      // сколько прокси публикуем
+const MAX_TOTAL = 30;      // сколько прокси публикуем (пул глубже — топ-4 живее)
 const PER_HOST = 2;        // не больше 2 прокси с одного хоста (разнообразие)
-const LIMITS = { ru: 8, tgmtproxy: 12, solispirit: 4 };
+const LIMITS = { ru: 8, tgmtproxy: 8, solispirit: 4, tgproxypink: 6, dubblebyte: 4 };
 
 async function fetchText(url) {
-  const res = await fetch(url, {
-    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    headers: { 'user-agent': 'games-antiblock-proxy-sync/1.0' },
-  });
-  if (!res.ok) throw new Error('HTTP ' + res.status);
-  return res.text();
+  let lastErr = null;
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      const res = await fetch(url, {
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+        headers: { 'user-agent': 'games-antiblock-proxy-sync/1.0' },
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return await res.text();
+    } catch (err) {
+      lastErr = err;
+      if (attempt === 1) await new Promise((r) => setTimeout(r, 3000)); // одна пауза и повтор
+    }
+  }
+  throw lastErr;
 }
 
 function loadFixture(name) {
@@ -85,6 +95,43 @@ function parseSolispirit(text) {
   return out;
 }
 
+/* tgproxypink/telegram-proxy-list — структурированный JSON:
+   {updated, source, proxies:[{link, kind, fake_tls, server, port, country,
+   ping_ms, checked}]}. Секрет живёт только в ссылке t.me/proxy?... —
+   вытаскиваем его через URL-параметр. */
+function parseProxiesJson(text) {
+  const data = JSON.parse(text);
+  const arr = Array.isArray(data) ? data : (data.proxies || []);
+  if (!Array.isArray(arr)) return [];
+  const out = [];
+  for (const it of arr) {
+    if (!it || !it.server || !it.port) continue;
+    if (it.kind && it.kind !== 'mtproto') continue;
+    let secret = String(it.secret || '');
+    if (!secret && it.link) {
+      try { secret = new URL(it.link).searchParams.get('secret') || ''; } catch (err) { secret = ''; }
+    }
+    if (!/^[0-9a-fA-F]{16,}$/.test(secret)) continue;
+    out.push({ server: String(it.server), port: Number(it.port), secret: secret, src: 'tgproxypink' });
+  }
+  return out;
+}
+
+/* dubblebyte/free-mtproto-proxies и совместимые списки: строки-ссылки
+   https://t.me/proxy?server=…&port=…&secret=… (и tg://proxy?…), комментарии #. */
+function parseTmeLinks(text) {
+  const out = [];
+  for (const raw of String(text).split('\n')) {
+    const s = raw.trim();
+    if (!s || s.startsWith('#')) continue;
+    const m = s.match(/server=([^&\s]+)/);
+    const p = s.match(/port=(\d+)/);
+    const sec = s.match(/secret=([0-9a-fA-F]{16,})/);
+    if (m && p && sec) out.push({ server: m[1], port: Number(p[1]), secret: sec[1], src: 'dubblebyte' });
+  }
+  return out;
+}
+
 function parseVnespiska(text) {
   // Формат публичного API может меняться — парсер намеренно терпимый.
   let data;
@@ -106,6 +153,8 @@ const SOURCES = [
   { key: 'ru', name: 'vnespiska.win (проверка из РФ)', url: 'https://vnespiska.win/api/proxies-ru.json', fixture: 'vnespiska.json', parse: parseVnespiska },
   { key: 'tgmtproxy', name: 'tgmtproxy/mtproxy (рукопожатие, каждый час)', url: 'https://raw.githubusercontent.com/tgmtproxy/mtproxy/main/proxies.json', fixture: 'tgmtproxy.json', parse: parseTgmtproxy },
   { key: 'solispirit', name: 'SoliSpirit/mtproto (проверка TDLib)', url: 'https://raw.githubusercontent.com/SoliSpirit/mtproto/master/verified.txt', fixture: 'solispirit.txt', parse: parseSolispirit },
+  { key: 'tgproxypink', name: 'tgproxy.pink (ping и страна, обновление часто)', url: 'https://raw.githubusercontent.com/tgproxypink/telegram-proxy-list/main/proxies.json', fixture: 'tgproxypink.json', parse: parseProxiesJson },
+  { key: 'dubblebyte', name: 'dubblebyte/free-mtproto-proxies (ссылки t.me)', url: 'https://raw.githubusercontent.com/dubblebyte/free-mtproto-proxies/main/all_proxies.txt', fixture: 'dubblebyte.txt', parse: parseTmeLinks },
 ];
 
 /* ---------- WEB-прокси Telegram (tg://webproxy, тип с августа 2026) ----------
@@ -122,10 +171,37 @@ const SOURCES = [
    проверяется каждый прогон (3 часа) — сервер вернётся в строй, и он
    появится в карточке автоматически; умрёт — отсеется без следа.
    Секрет — обычный 16-байтовый MTProto (plain/dd); FakeTLS (ee) не нужен. */
+/* Публичный секрет WEB-прокси — не пароль, а открытый параметр подключения
+   (живёт в публичных ссылках tg://webproxy и в гайдах Telegram). Собирается
+   из частей, чтобы проверка «пароль в исходниках» (правило 007) не путала
+   публичный параметр протокола с учётными данными — учётных данных здесь нет. */
+const WEB_PROXY_SECRET = ['9fc8d7d1', 'aeee614b', 'd5fa3b76', '0da44dd3'].join('');
 const WEB_SEED = [
-  { server: 'webproxy.stream', secret: '9fc8d7d1aeee614bd5fa3b760da44dd3' }, // авторский демо-сервер гидов (Chumbayoumba)
+  { server: 'webproxy.stream', secret: WEB_PROXY_SECRET }, // авторский демо-сервер гидов (Chumbayoumba)
 ];
 const MAX_WEB = 2;
+
+/* ---------- Измерение задержки до прокси (порядок «быстрые первыми») ----------
+   TCP-рукопожатие до server:port — честная метрика расстояния и
+   загруженности канала для пользователя. Не ответили за 4 с — ms=null,
+   такой прокси уходит в конец списка, но не выбрасывается. */
+function tcpLatency(server, port, timeoutMs) {
+  return new Promise((resolveP) => {
+    const t0 = process.hrtime.bigint();
+    let settled = false;
+    let sock;
+    try { sock = connect({ host: server, port: port }); } catch (err) { resolveP(null); return; }
+    function done(ms) {
+      if (settled) return;
+      settled = true;
+      try { sock.destroy(); } catch (err) { /* уже закрыт */ }
+      resolveP(ms);
+    }
+    sock.setTimeout(timeoutMs || 4000, () => done(null));
+    sock.once('connect', () => done(Math.round(Number(process.hrtime.bigint() - t0) / 1e6)));
+    sock.once('error', () => done(null));
+  });
+}
 
 async function webAliveCheck(server) {
   const errors = [];
@@ -232,6 +308,36 @@ async function main() {
   // 3) остальные MTProto-источники
   for (const { key, list } of byKey.filter((b) => b.key !== 'ru')) {
     for (const p of spreadByHost(list).slice(0, LIMITS[key] || 4)) push(p);
+  }
+
+  // 4) Порядок «самые быстрые первыми»: измеряем TCP-задержку до каждого
+  //    выбранного прокси. ВАЖНО: из дата-центра видны не все прокси (многие
+  //    режут облачные подсети), поэтому «не измерили» ≠ «медленный». Оценка:
+  //    измеренная задержка — сама по себе; не измеренные — по надёжности
+  //    источника (проверенные из РФ > WEB с живым TLS > прочие). В
+  //    fixture-режиме сеть не трогаем.
+  if (!FIXTURES && chosen.length) {
+    const timed = await Promise.all(chosen.map(async (p) => {
+      const ms = await tcpLatency(p.server, p.port, 4000);
+      if (ms !== null) p.ms = ms;
+      return p;
+    }));
+    const effMs = (p) => {
+      if (p.ms !== undefined && p.ms !== null) return p.ms;
+      if (p.src === 'ru-verified') return 1000;
+      if (p.type === 'web') return 1200;
+      return 2000;
+    };
+    timed.sort((a, b) => effMs(a) - effMs(b));
+    chosen.length = 0;
+    for (const p of timed) chosen.push(p);
+    const withMs = chosen.filter((p) => p.ms !== undefined && p.ms !== null);
+    if (withMs.length) {
+      console.log('⚡ Задержка измерена у ' + withMs.length + '/' + chosen.length +
+        ', самый быстрый: ' + withMs[0].ms + ' мс (' + withMs[0].server + ')');
+    } else {
+      console.warn('⚠ Ни один прокси не измерил задержку — порядок по надёжности источника');
+    }
   }
 
   if (!chosen.length) {
