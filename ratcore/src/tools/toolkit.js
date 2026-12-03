@@ -44,7 +44,7 @@ import { describeShape, paintTexture, planarUnwrap } from '../assets/mesh-surfac
 import { lintRecipe, repairRecipe } from '../assets/recipe-lint.js';
 import { guessSubject, subjectGuide, checkSubject, SUBJECTS } from '../assets/proportions.js';
 import { readabilityReport } from '../assets/mesh-readability.js';
-import { GENRES, guessGenre, genreGuide, analogyVerdict, measureSurface, measurePalette, distinctHues, describeSurface } from '../assets/style-profile.js';
+import { GENRES, guessGenre, genreGuide, analogyVerdict, subjectRefVerdict, measureSurface, measurePalette, distinctHues, describeSurface } from '../assets/style-profile.js';
 import { sanitizeResult } from './guard-protocol.js';
 import { voxelSurfaceReport, packScene, unpackScene, minecraftModelToMesh, meshToVoxelHints } from '../assets/minecraft-bridge.js';
 import {
@@ -2558,9 +2558,86 @@ const vault = createToolGuardVault();
         }
         if (args.light) measure.light = args.light;
         if (args.camera) measure.camera = args.camera;
+        // Вторая порода аналога — от ПРЕДМЕТА, а не от жанра игры. Дыра,
+        // найденная прогоном: «сделай аналог стула» — это ``analog``, финал
+        // требует двух замеров, а жанров пять и стула среди них нет: задача
+        // была нерешаема. Пользователь может назвать опору сам (subject или
+        // goal), иначе берём предмет из текущей работы.
+        const goalText = String(args.goal ?? '');
+        const subjectId = args.subject
+          ? String(args.subject)
+          : (guessSubject(goalText) || (ctx.workId ? guessSubject((workLedger.get(ctx.workId) || {}).goal || '') : null));
+        if (!id && subjectId) {
+          // Габарит можно передать, а можно попросить снять с последней модели
+          // работы: тогда «аналог стула» не требует вручную переписывать числа.
+          let size = args.size || null;
+          let sizeSource = size ? 'args' : null;
+          if (!size && ctx.workId) {
+            const session = workLedger.get(ctx.workId);
+            const handleId = session && (session.lastMesh || null);
+            if (handleId) {
+              try {
+                const entry = vault.readSealedMeshById(handleId, 'style.check');
+                const probe = probeMesh(entry.buffers.positions, entry.buffers.indices);
+                size = probe.size;
+                sizeSource = 'mesh';
+              } catch (err) { void err; }
+            }
+          }
+          // probe отдаёт размер как { x, y, z }, а канон предмета — как
+          // { w, h, d }. Переводим в метры здесь, а не заставляем сеть
+          // переписывать числа руками: рассинхрон имён и давал «нечего мерить».
+          let sizeWHD = size
+            ? {
+              w: Number(size.w ?? size.x),
+              h: Number(size.h ?? size.y),
+              d: Number(size.d ?? size.z),
+            }
+            : null;
+          // Пустой или нечисловой size — это НЕ размеры. Иначе Number(undefined)
+          // даёт NaN, и защита от порчи данных ругается RC-999 вместо честного
+          // «нечего мерить».
+          if (sizeWHD && ![sizeWHD.w, sizeWHD.h, sizeWHD.d].some((v) => Number.isFinite(v) && v > 0)) {
+            sizeWHD = null;
+          }
+          const ref = subjectRefVerdict({
+            subject: subjectId,
+            size: sizeWHD || {},
+            deviation: args.deviation || {},
+            palette: measure.surface ? { colors: measure.colors, distinctHues: distinctHues(measure.colors || []) } : null,
+          });
+          if (!ref) {
+            throw new RatCoreError('RC-202', `style.check: предмет «${subjectId}» неизвестен`,
+              `Известны: ${SUBJECTS.map((x) => x.id).join(', ')}. Для жанра игры передай genre: ${GENRES.map((g) => g.id).join(', ')}.`);
+          }
+          const refOut = {
+            ...ref,
+            subject: subjectId,
+            size: sizeWHD,
+            sizeSource,
+            // Если размеров не было, флаг measured остаётся false: иначе
+            // обёртка затирала его объектом и «нечего мерить» выглядело как
+            // состоявшийся замер. Аудит принял бы это за проверку.
+            measured: ref.measured === false ? false : {
+              surface: measure.surface ? { ...measure.surface, words: describeSurface(measure.surface).words } : null,
+              world: measure.world || null,
+              light: measure.light || null,
+            },
+          };
+          if (ctx.workId && ref.measured && ref.likenessOk && !ref.identityOk) {
+            conductBook.record({
+              workId: ctx.workId,
+              kind: 'copy_not_analog',
+              message: ref.verdict,
+              evidence: { subject: subjectId, likeness: ref.likeness, identity: ref.identity },
+            });
+          }
+          return refOut;
+        }
+        // Ни жанра, ни известного предмета — сказать прямо, что знаем.
         if (!id) {
-          throw new RatCoreError('RC-309', 'style.check: не понял жанр',
-            `Передай genre: "urban-dusk" или goal: "мир как в GTA III". Известны: ${GENRES.map((g) => g.id).join(', ')}.`);
+          throw new RatCoreError('RC-309', 'style.check: не понял, с чем сверять',
+            `Передай genre: "urban-dusk" (жанры: ${GENRES.map((g) => g.id).join(', ')}) или subject: "${SUBJECTS[0].id}" (предметы: ${SUBJECTS.map((x) => x.id).join(', ')}). Для аналога предмета хватает size: { w, h, d }.`);
         }
         const verdict = analogyVerdict({ genre: id, measure });
         if (!verdict) {

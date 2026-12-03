@@ -283,7 +283,10 @@ function measureOf(result) {
     out.copy = data.identityOk === false && data.likenessOk === true;
     // Чем сверяли жанр: сценой (world/light) или только палитрой. Это не
     // оценка, а честность ответа — «тот жанр» по одному цвету не проверить.
-    if (data.measured) {
+    // Опора замера: жанр игры (по сцене или палитре) или канон предмета.
+    // Для предмета «жанр сверен по палитре» — бессмыслица: там сверяли габарит.
+    if (data.scope === 'subject') out.genreScope = 'subject';
+    else if (data.measured) {
       out.genreScope = data.measured.world || data.measured.light ? 'scene' : (data.measured.surface ? 'palette' : null);
     }
   }
@@ -418,7 +421,9 @@ export function auditSession(session) {
         // Чем сверяли жанр — часть честного ответа. Палитра без сцены говорит
         // о цвете, но не о плотности и свете: пусть это будет видно, а не
         // спрятано за словом «аналог».
-        const scope = last.genreScope === 'palette' ? ', жанр сверен по палитре' : '';
+        const scope = last.genreScope === 'palette'
+          ? ', жанр сверен по палитре'
+          : (last.genreScope === 'subject' ? ', сверено по числам предмета' : '');
         good.push(`аналог: сходство ${Math.round((last.likeness || 0) * 100)}%${scope}, своё ${Math.round(lastIdentity * 100)}%${grew}`);
       }
     }

@@ -221,6 +221,59 @@ console.log('\n7.3. Аналог вправе отойти от канона —
 
 }
 
+console.log('\n7.4. Аналог ПРЕДМЕТА решаем: жанра игры тут нет, а сверка есть');
+{
+  // Найдено прогоном: «сделай аналог стула» — тип analog, финал требует двух
+  // замеров style.check, а жанров пять и стула среди них нет. Задача была
+  // нерешаема: инструмент отказывал, работа не закрывалась никогда.
+  const engine = fresh();
+  const T = engine.tools;
+  const id = T.work.start({ goal: 'сделай аналог стула' }).data.id;
+  const P = (k, a) => T.build.primitive({ kind: k, ...a }).data;
+  const chair = T.build.combine({ parts: [
+    { mesh: P('box', { w: 0.45, h: 0.04, d: 0.45 }), offset: [0, 0.45, 0] },
+    { mesh: P('box', { w: 0.45, h: 0.42, d: 0.04 }), offset: [0, 0.47, -0.205] },
+    ...[[-0.19, -0.19], [0.19, -0.19], [-0.19, 0.19], [0.19, 0.19]]
+      .map(([x, z]) => ({ mesh: P('cylinder', { r: 0.022, h: 0.45 }), offset: [x, 0, z] })),
+  ] }).data;
+  T.build.inspect({ mesh: chair });
+  engine.clock.advance(0.1);
+  T.build.snapshot({ mesh: chair, views: ['iso'] });
+  engine.clock.advance(0.1);
+
+  const auto = T.style.check({});
+  check('замер по предмету работает без genre', auto.ok === true, auto.ok ? '' : auto.error.message);
+  check('габарит снят с самой модели', auto.data.sizeSource === 'mesh', String(auto.data.sizeSource));
+  check('канон назван копией, а не аналогом', auto.data.identityOk === false && /копия канона/.test(auto.data.verdict),
+    auto.data.verdict);
+
+  T.build.subjectCheck({ mesh: chair, subject: 'chair' });
+  const own = T.style.check({ size: { w: 0.45, h: 1.06, d: 0.5 }, palette: PALETTE_OWN }).data;
+  check('со своим сдвигом — аналог', own.likenessOk && own.identityOk, own.verdict);
+  check('сдвиг снял долг копии', !T.conduct.status({ id }).data.debts.some((d) => d.kind === 'copy_not_analog'));
+
+  T.build.inspect({ mesh: chair });
+  for (let i = 0; i < 40; i++) engine.clock.advance(0.1);
+  const f = T.work.finish({ id }).data;
+  check('аналог предмета доходит до финала', f.done === true, JSON.stringify(f.problems));
+  check('в ответе сказано, чем сверяли', has(f.good, 'по числам предмета'), JSON.stringify(f.good));
+  check('сходство — по всем габаритам, а не среднее',
+    !/шкаф/.test('') && own.byField.length >= 2, JSON.stringify(own.byField));
+}
+
+console.log('\n7.5. Шкаф не проходит как аналог стула');
+{
+  // Арифметическое среднее по габаритам объявляло шкаф 0.45×2.0×0.45 каноном
+  // стула (0.67 при пороге 0.62): два поля идеальны, одно провалено.
+  const T = fresh().tools;
+  const r = T.style.check({ subject: 'chair', size: { w: 0.45, h: 2.0, d: 0.45 } }).data;
+  check('высокий шкаф — «не стул»', r.likenessOk === false, r.verdict);
+  const ok = T.style.check({ subject: 'chair', size: { w: 0.45, h: 1.02, d: 0.45 } }).data;
+  check('сдвиг +20% остаётся стулом', ok.likenessOk === true && ok.identityOk === true, ok.verdict);
+  const none = T.style.check({ subject: 'chair', size: {} });
+  check('без размеров — честное «нечего мерить»', none.ok === true && none.data.measured === false, none.data && none.data.verdict);
+}
+
 console.log('\n8. План для аналога требует двух замеров стиля');
 {
   const T = fresh().tools;

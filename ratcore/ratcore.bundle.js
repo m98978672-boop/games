@@ -12590,6 +12590,7 @@ const RECIPE_TOOL_SPEC = BUILD_TOOLS;
 
   __define("src/assets/style-profile.js", function (exports, __import) {
     var { RatCoreError } = __import("src/core/seal.js");
+    var { subjectGuide } = __import("src/assets/proportions.js");
 /* Язык дизайна: из чего складывается «похоже по духу» и «другое по факту».
 
    Задача. Пользователь просит: «сделай мир как GTA III, но по-другому».
@@ -12611,6 +12612,7 @@ const RECIPE_TOOL_SPEC = BUILD_TOOLS;
    значениями: диапазон нельзя скопировать, из него получается своё.
 
    Модуль чистый: данные и функции над числами. */
+
 
 
 
@@ -12972,6 +12974,113 @@ function scoreIdentity(genreId, measure = {}) {
   };
 }
 
+// ─────────────── Аналог ПРЕДМЕТА (а не жанра игры) ───────────────
+//
+// Дыра, найденная прогоном: «сделай аналог стула» — это тип `analog`, финал
+// требует двух замеров `style.check`, а жанров в движке пять, и стула среди них
+// нет. Задача была нерешаема: инструмент отказывал, и работа не могла закрыться
+// никогда. Здесь мерится вторая порода аналога — от ОБРАЗЦА, по числам самого
+// предмета: коридоры из `proportions` дают «как у канона», отклонение от них —
+// «своё». Это не поблажка: канон задан числами, и своё лицо тоже считается
+// числом, а не словами.
+
+const REF_FIELDS = Object.freeze({
+  w: 'ширина', h: 'высота', d: 'глубина',
+});
+
+function ratioIn(value, range) {
+  const [min, max] = range;
+  if (!Number.isFinite(value) || !Number.isFinite(min) || !Number.isFinite(max) || max <= min) return 0;
+  if (value < min) return clamp01(1 - (min - value) / Math.max(min, 1e-6));
+  if (value > max) return clamp01(1 - (value - max) / Math.max(max, 1e-6));
+  return 1;
+}
+
+/**
+ * Аналог предмета: насколько форма держится канона и насколько далеко ушла.
+ * likeness НЕ стремится к 1: у аналогаDeviation есть коридор. Копия (ровно
+ * канон) — это likeness 1 и identity 0, и она не принимается.
+ */
+function subjectRefVerdict({ subject, size = {}, deviation = {}, palette = null } = {}) {
+  const guide = subjectGuide(subject);
+  if (!guide) return null;
+  const own = guide.size || {};
+  const likenessParts = [];
+  const identityParts = [];
+  const notes = [];
+  for (const [field, title] of Object.entries(REF_FIELDS)) {
+    const got = Number(size[field]);
+    const base = Number(own[field]);
+    if (!Number.isFinite(got) || got <= 0 || !Number.isFinite(base) || base <= 0) continue;
+    const ratio = got / base;
+    const [lo, hi] = deviation[field] || [0.85, 1.18];
+    // Попадание в канон с точностью ±15% — «похоже»; сильнее — уже не тот предмет.
+    const fit = ratioIn(ratio, [0.85, Math.max(1.18, hi)]);
+    likenessParts.push({ field, title, ratio: Number(ratio.toFixed(3)), fit: Number(fit.toFixed(3)), range: [lo, hi] });
+    // Своё: чем дальше от канона, тем больше. Ноль — копия образца.
+    // Сдвиг в 25% от канона — это уже полноценное своё решение: так предмет
+    // узнаётся, но не повторяет образец. Меряем по САМОМУ крупному сдвигу
+    // (ниже), а не по среднему: одно сильное решение и есть лицо работы.
+    const dist = Math.abs(ratio - 1);
+    const span = Math.max(0.25, Math.max(1 - lo, hi - 1));
+    identityParts.push(Math.min(1, dist / span));
+    if (ratio < lo) notes.push(`${title} ${Math.round((ratio - 1) * 100)}% от канона — ниже названного коридора`);
+    if (ratio > hi) notes.push(`${title} +${Math.round((ratio - 1) * 100)}% от канона — выше названного коридора`);
+  }
+  if (!likenessParts.length) {
+    return {
+      subject, title: guide.title, mismatch: true, measured: false,
+      verdict: `нечего мерить: ни одного размера в метрах (${Object.keys(guide.size).join(', ')})`,
+      likeness: 0, identity: 0, likenessOk: false, identityOk: false,
+      fixes: [`передай size: { w, h, d } в метрах — канон «${guide.title}» ${guide.size.w}×${guide.size.h}×${guide.size.d}`],
+    };
+  }
+  // Сходство — это «слабое звено», а не среднее: шкаф 0.45×2.0×0.45 даёт по
+  // ширине и глубине 1.0, и арифметическое среднее (0.67) объявляло шкаф
+  // каноном стула. Гармоническое среднее тянется к худшему полю: 0.03.
+  // Так «похоже на стул» значит «похоже по ВСЕМ габаритам», а не «в среднем».
+  const harmonic = likenessParts.reduce((a, b) => a + 1 / Math.max(1e-6, b.fit), 0);
+  const likeness = likenessParts.length / Math.max(1e-6, harmonic);
+  // Своё лицо: самый крупный сдвиг от канона + своя палитра, если её дали.
+  let identity = Math.max(...identityParts);
+  const pal = palette && palette.colors ? palette.colors : null;
+  const palNotes = [];
+  if (pal) {
+    const hues = pal.distinctHues;
+    if (hues >= 3) {
+      identity = Math.min(1, identity + 0.1);
+      palNotes.push(`своя палитра: ${hues} тона`);
+    }
+  }
+  const likenessOk = likeness >= VERDICT.LIKENESS_OK;
+  const identityOk = identity >= VERDICT.IDENTITY_OK;
+  const ok = likenessOk && identityOk;
+  const pct = (x) => Math.round(x * 100);
+  let verdict;
+  if (ok) verdict = `аналог «${guide.title}»: канон узнаётся (${pct(likeness)}%), своё лицо ${pct(identity)}%`;
+  else if (likenessOk && !identityOk) verdict = `копия канона «${guide.title}»: ${pct(likeness)}% сходства и ${pct(identity)}% своего — это не аналог, а повтор`;
+  else if (!likenessOk && identityOk) verdict = `это уже не «${guide.title}»: канон ${pct(likeness)}% — форма ушла слишком далеко`;
+  else verdict = `ни то, ни другое: и на «${guide.title}» не похоже (${pct(likeness)}%), и своего мало (${pct(identity)}%)`;
+  const fixes = [];
+  for (const f of likenessParts) {
+    if (f.fit >= 0.8) continue;
+    fixes.push(`${f.title} ${f.ratio} от канона: для «${guide.title}» держись 0.85–1.18, а своё бери в ДРУГОМ (детали, палитра, ритм)`);
+  }
+  if (likenessOk && !identityOk) fixes.push('сдвинь крупное решение на 10–25% от канона (высоту, глубину, палитру) — этого хватит, чтобы форма осталась узнаваемой');
+  return {
+    subject, title: guide.title, measured: true,
+    likeness: Number(likeness.toFixed(3)),
+    identity: Number(identity.toFixed(3)),
+    likenessOk, identityOk,
+    verdict,
+    byField: likenessParts,
+    notes: [...notes, ...palNotes],
+    fixes,
+    scope: 'subject',
+    honest: 'Сверка идёт по числам предмета, а не по картинке: «похоже на стул» подтверждено габаритом и каноном, «своё» — отклонением от него.',
+  };
+}
+
 /** Сколько разных тонов в наборе цветов (шаг 30°). */
 function distinctHues(colors) {
   const set = new Set();
@@ -13066,6 +13175,7 @@ function analogyVerdict({ genre, measure, title = null }) {
     exports["describeSurface"] = describeSurface;
     exports["scoreGenre"] = scoreGenre;
     exports["scoreIdentity"] = scoreIdentity;
+    exports["subjectRefVerdict"] = subjectRefVerdict;
     exports["distinctHues"] = distinctHues;
     exports["VERDICT"] = VERDICT;
     exports["analogyVerdict"] = analogyVerdict;
@@ -23135,7 +23245,7 @@ function frameBudget(totalMs, { fps = 60 } = {}) {
     var { lintRecipe, repairRecipe } = __import("src/assets/recipe-lint.js");
     var { guessSubject, subjectGuide, checkSubject, SUBJECTS } = __import("src/assets/proportions.js");
     var { readabilityReport } = __import("src/assets/mesh-readability.js");
-    var { GENRES, guessGenre, genreGuide, analogyVerdict, measureSurface, measurePalette, distinctHues, describeSurface } = __import("src/assets/style-profile.js");
+    var { GENRES, guessGenre, genreGuide, analogyVerdict, subjectRefVerdict, measureSurface, measurePalette, distinctHues, describeSurface } = __import("src/assets/style-profile.js");
     var { sanitizeResult } = __import("src/tools/guard-protocol.js");
     var { voxelSurfaceReport, packScene, unpackScene, minecraftModelToMesh, meshToVoxelHints } = __import("src/assets/minecraft-bridge.js");
     var { buildStructure, buildSchematic, buildDatapack, functionFile, simpleHouse, blocksToCommands, packFormatFor, PACK_FORMATS, buildZip, inspectZip, checkBlockId } = __import("src/assets/minecraft-datapack.js");
@@ -25714,9 +25824,86 @@ const vault = createToolGuardVault();
         }
         if (args.light) measure.light = args.light;
         if (args.camera) measure.camera = args.camera;
+        // Вторая порода аналога — от ПРЕДМЕТА, а не от жанра игры. Дыра,
+        // найденная прогоном: «сделай аналог стула» — это ``analog``, финал
+        // требует двух замеров, а жанров пять и стула среди них нет: задача
+        // была нерешаема. Пользователь может назвать опору сам (subject или
+        // goal), иначе берём предмет из текущей работы.
+        const goalText = String(args.goal ?? '');
+        const subjectId = args.subject
+          ? String(args.subject)
+          : (guessSubject(goalText) || (ctx.workId ? guessSubject((workLedger.get(ctx.workId) || {}).goal || '') : null));
+        if (!id && subjectId) {
+          // Габарит можно передать, а можно попросить снять с последней модели
+          // работы: тогда «аналог стула» не требует вручную переписывать числа.
+          let size = args.size || null;
+          let sizeSource = size ? 'args' : null;
+          if (!size && ctx.workId) {
+            const session = workLedger.get(ctx.workId);
+            const handleId = session && (session.lastMesh || null);
+            if (handleId) {
+              try {
+                const entry = vault.readSealedMeshById(handleId, 'style.check');
+                const probe = probeMesh(entry.buffers.positions, entry.buffers.indices);
+                size = probe.size;
+                sizeSource = 'mesh';
+              } catch (err) { void err; }
+            }
+          }
+          // probe отдаёт размер как { x, y, z }, а канон предмета — как
+          // { w, h, d }. Переводим в метры здесь, а не заставляем сеть
+          // переписывать числа руками: рассинхрон имён и давал «нечего мерить».
+          let sizeWHD = size
+            ? {
+              w: Number(size.w ?? size.x),
+              h: Number(size.h ?? size.y),
+              d: Number(size.d ?? size.z),
+            }
+            : null;
+          // Пустой или нечисловой size — это НЕ размеры. Иначе Number(undefined)
+          // даёт NaN, и защита от порчи данных ругается RC-999 вместо честного
+          // «нечего мерить».
+          if (sizeWHD && ![sizeWHD.w, sizeWHD.h, sizeWHD.d].some((v) => Number.isFinite(v) && v > 0)) {
+            sizeWHD = null;
+          }
+          const ref = subjectRefVerdict({
+            subject: subjectId,
+            size: sizeWHD || {},
+            deviation: args.deviation || {},
+            palette: measure.surface ? { colors: measure.colors, distinctHues: distinctHues(measure.colors || []) } : null,
+          });
+          if (!ref) {
+            throw new RatCoreError('RC-202', `style.check: предмет «${subjectId}» неизвестен`,
+              `Известны: ${SUBJECTS.map((x) => x.id).join(', ')}. Для жанра игры передай genre: ${GENRES.map((g) => g.id).join(', ')}.`);
+          }
+          const refOut = {
+            ...ref,
+            subject: subjectId,
+            size: sizeWHD,
+            sizeSource,
+            // Если размеров не было, флаг measured остаётся false: иначе
+            // обёртка затирала его объектом и «нечего мерить» выглядело как
+            // состоявшийся замер. Аудит принял бы это за проверку.
+            measured: ref.measured === false ? false : {
+              surface: measure.surface ? { ...measure.surface, words: describeSurface(measure.surface).words } : null,
+              world: measure.world || null,
+              light: measure.light || null,
+            },
+          };
+          if (ctx.workId && ref.measured && ref.likenessOk && !ref.identityOk) {
+            conductBook.record({
+              workId: ctx.workId,
+              kind: 'copy_not_analog',
+              message: ref.verdict,
+              evidence: { subject: subjectId, likeness: ref.likeness, identity: ref.identity },
+            });
+          }
+          return refOut;
+        }
+        // Ни жанра, ни известного предмета — сказать прямо, что знаем.
         if (!id) {
-          throw new RatCoreError('RC-309', 'style.check: не понял жанр',
-            `Передай genre: "urban-dusk" или goal: "мир как в GTA III". Известны: ${GENRES.map((g) => g.id).join(', ')}.`);
+          throw new RatCoreError('RC-309', 'style.check: не понял, с чем сверять',
+            `Передай genre: "urban-dusk" (жанры: ${GENRES.map((g) => g.id).join(', ')}) или subject: "${SUBJECTS[0].id}" (предметы: ${SUBJECTS.map((x) => x.id).join(', ')}). Для аналога предмета хватает size: { w, h, d }.`);
         }
         const verdict = analogyVerdict({ genre: id, measure });
         if (!verdict) {
@@ -27738,7 +27925,10 @@ function measureOf(result) {
     out.copy = data.identityOk === false && data.likenessOk === true;
     // Чем сверяли жанр: сценой (world/light) или только палитрой. Это не
     // оценка, а честность ответа — «тот жанр» по одному цвету не проверить.
-    if (data.measured) {
+    // Опора замера: жанр игры (по сцене или палитре) или канон предмета.
+    // Для предмета «жанр сверен по палитре» — бессмыслица: там сверяли габарит.
+    if (data.scope === 'subject') out.genreScope = 'subject';
+    else if (data.measured) {
       out.genreScope = data.measured.world || data.measured.light ? 'scene' : (data.measured.surface ? 'palette' : null);
     }
   }
@@ -27873,7 +28063,9 @@ function auditSession(session) {
         // Чем сверяли жанр — часть честного ответа. Палитра без сцены говорит
         // о цвете, но не о плотности и свете: пусть это будет видно, а не
         // спрятано за словом «аналог».
-        const scope = last.genreScope === 'palette' ? ', жанр сверен по палитре' : '';
+        const scope = last.genreScope === 'palette'
+          ? ', жанр сверен по палитре'
+          : (last.genreScope === 'subject' ? ', сверено по числам предмета' : '');
         good.push(`аналог: сходство ${Math.round((last.likeness || 0) * 100)}%${scope}, своё ${Math.round(lastIdentity * 100)}%${grew}`);
       }
     }

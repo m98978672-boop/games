@@ -21,6 +21,7 @@
    Модуль чистый: данные и функции над числами. */
 
 import { RatCoreError } from '../core/seal.js';
+import { subjectGuide } from './proportions.js';
 
 /* ─────────────────────────── Жанры ───────────────────────────
    Числа — из того, как эти миры устроены, а не из чужих ассетов:
@@ -377,6 +378,113 @@ export function scoreIdentity(genreId, measure = {}) {
     deviation: Number(deviation.toFixed(3)),
     palettePenalty,
     notes,
+  };
+}
+
+// ─────────────── Аналог ПРЕДМЕТА (а не жанра игры) ───────────────
+//
+// Дыра, найденная прогоном: «сделай аналог стула» — это тип `analog`, финал
+// требует двух замеров `style.check`, а жанров в движке пять, и стула среди них
+// нет. Задача была нерешаема: инструмент отказывал, и работа не могла закрыться
+// никогда. Здесь мерится вторая порода аналога — от ОБРАЗЦА, по числам самого
+// предмета: коридоры из `proportions` дают «как у канона», отклонение от них —
+// «своё». Это не поблажка: канон задан числами, и своё лицо тоже считается
+// числом, а не словами.
+
+const REF_FIELDS = Object.freeze({
+  w: 'ширина', h: 'высота', d: 'глубина',
+});
+
+function ratioIn(value, range) {
+  const [min, max] = range;
+  if (!Number.isFinite(value) || !Number.isFinite(min) || !Number.isFinite(max) || max <= min) return 0;
+  if (value < min) return clamp01(1 - (min - value) / Math.max(min, 1e-6));
+  if (value > max) return clamp01(1 - (value - max) / Math.max(max, 1e-6));
+  return 1;
+}
+
+/**
+ * Аналог предмета: насколько форма держится канона и насколько далеко ушла.
+ * likeness НЕ стремится к 1: у аналогаDeviation есть коридор. Копия (ровно
+ * канон) — это likeness 1 и identity 0, и она не принимается.
+ */
+export function subjectRefVerdict({ subject, size = {}, deviation = {}, palette = null } = {}) {
+  const guide = subjectGuide(subject);
+  if (!guide) return null;
+  const own = guide.size || {};
+  const likenessParts = [];
+  const identityParts = [];
+  const notes = [];
+  for (const [field, title] of Object.entries(REF_FIELDS)) {
+    const got = Number(size[field]);
+    const base = Number(own[field]);
+    if (!Number.isFinite(got) || got <= 0 || !Number.isFinite(base) || base <= 0) continue;
+    const ratio = got / base;
+    const [lo, hi] = deviation[field] || [0.85, 1.18];
+    // Попадание в канон с точностью ±15% — «похоже»; сильнее — уже не тот предмет.
+    const fit = ratioIn(ratio, [0.85, Math.max(1.18, hi)]);
+    likenessParts.push({ field, title, ratio: Number(ratio.toFixed(3)), fit: Number(fit.toFixed(3)), range: [lo, hi] });
+    // Своё: чем дальше от канона, тем больше. Ноль — копия образца.
+    // Сдвиг в 25% от канона — это уже полноценное своё решение: так предмет
+    // узнаётся, но не повторяет образец. Меряем по САМОМУ крупному сдвигу
+    // (ниже), а не по среднему: одно сильное решение и есть лицо работы.
+    const dist = Math.abs(ratio - 1);
+    const span = Math.max(0.25, Math.max(1 - lo, hi - 1));
+    identityParts.push(Math.min(1, dist / span));
+    if (ratio < lo) notes.push(`${title} ${Math.round((ratio - 1) * 100)}% от канона — ниже названного коридора`);
+    if (ratio > hi) notes.push(`${title} +${Math.round((ratio - 1) * 100)}% от канона — выше названного коридора`);
+  }
+  if (!likenessParts.length) {
+    return {
+      subject, title: guide.title, mismatch: true, measured: false,
+      verdict: `нечего мерить: ни одного размера в метрах (${Object.keys(guide.size).join(', ')})`,
+      likeness: 0, identity: 0, likenessOk: false, identityOk: false,
+      fixes: [`передай size: { w, h, d } в метрах — канон «${guide.title}» ${guide.size.w}×${guide.size.h}×${guide.size.d}`],
+    };
+  }
+  // Сходство — это «слабое звено», а не среднее: шкаф 0.45×2.0×0.45 даёт по
+  // ширине и глубине 1.0, и арифметическое среднее (0.67) объявляло шкаф
+  // каноном стула. Гармоническое среднее тянется к худшему полю: 0.03.
+  // Так «похоже на стул» значит «похоже по ВСЕМ габаритам», а не «в среднем».
+  const harmonic = likenessParts.reduce((a, b) => a + 1 / Math.max(1e-6, b.fit), 0);
+  const likeness = likenessParts.length / Math.max(1e-6, harmonic);
+  // Своё лицо: самый крупный сдвиг от канона + своя палитра, если её дали.
+  let identity = Math.max(...identityParts);
+  const pal = palette && palette.colors ? palette.colors : null;
+  const palNotes = [];
+  if (pal) {
+    const hues = pal.distinctHues;
+    if (hues >= 3) {
+      identity = Math.min(1, identity + 0.1);
+      palNotes.push(`своя палитра: ${hues} тона`);
+    }
+  }
+  const likenessOk = likeness >= VERDICT.LIKENESS_OK;
+  const identityOk = identity >= VERDICT.IDENTITY_OK;
+  const ok = likenessOk && identityOk;
+  const pct = (x) => Math.round(x * 100);
+  let verdict;
+  if (ok) verdict = `аналог «${guide.title}»: канон узнаётся (${pct(likeness)}%), своё лицо ${pct(identity)}%`;
+  else if (likenessOk && !identityOk) verdict = `копия канона «${guide.title}»: ${pct(likeness)}% сходства и ${pct(identity)}% своего — это не аналог, а повтор`;
+  else if (!likenessOk && identityOk) verdict = `это уже не «${guide.title}»: канон ${pct(likeness)}% — форма ушла слишком далеко`;
+  else verdict = `ни то, ни другое: и на «${guide.title}» не похоже (${pct(likeness)}%), и своего мало (${pct(identity)}%)`;
+  const fixes = [];
+  for (const f of likenessParts) {
+    if (f.fit >= 0.8) continue;
+    fixes.push(`${f.title} ${f.ratio} от канона: для «${guide.title}» держись 0.85–1.18, а своё бери в ДРУГОМ (детали, палитра, ритм)`);
+  }
+  if (likenessOk && !identityOk) fixes.push('сдвинь крупное решение на 10–25% от канона (высоту, глубину, палитру) — этого хватит, чтобы форма осталась узнаваемой');
+  return {
+    subject, title: guide.title, measured: true,
+    likeness: Number(likeness.toFixed(3)),
+    identity: Number(identity.toFixed(3)),
+    likenessOk, identityOk,
+    verdict,
+    byField: likenessParts,
+    notes: [...notes, ...palNotes],
+    fixes,
+    scope: 'subject',
+    honest: 'Сверка идёт по числам предмета, а не по картинке: «похоже на стул» подтверждено габаритом и каноном, «своё» — отклонением от него.',
   };
 }
 
