@@ -113,17 +113,17 @@ const SOURCES = [
    выглядит как посещение веб-сайта, замедлять выборочно труднее всего.
    Клиенты: Telegram Desktop 7.1+, Android 12.10.4+, iPhone 13.0+ (с
    8 октября 2026). Порт фиксирован 443, в ссылке не указывается.
-   Готовых публичных списков почти нет, поэтому — документированные
-   серверы из открытых источников; живость проверяем TLS-запросом из CI
-   (любой HTTP-ответ = сервер дышит; мёртвые отсеиваются автоматически).
+   Готовых публичных списков почти нет: 03.12.2026 все шесть кандидатов
+   (webproxy.stream, web2/web.zainet.tech, web.data-edge.fyi, my.lovely.lat,
+   internet-legal.site) проверены TLS-запросами из CI и мёртвы (unrecognized
+   SNI / internal error / connection refused / timeout) — оставлен единственный
+   канонический демо-сервер автора гидов, активно поддерживаемый (репозитории
+   обновляются ежедневно). Механизм самовосстанавливающийся: живость
+   проверяется каждый прогон (3 часа) — сервер вернётся в строй, и он
+   появится в карточке автоматически; умрёт — отсеется без следа.
    Секрет — обычный 16-байтовый MTProto (plain/dd); FakeTLS (ee) не нужен. */
 const WEB_SEED = [
-  { server: 'webproxy.stream', secret: '9fc8d7d1aeee614bd5fa3b760da44dd3' }, // публичный сервер из telegram-webproxy-guide
-  { server: 'web2.zainet.tech', secret: '9ed08be15ce91986b2ddb754d84bfd76' }, // публичные списки (4PDA)
-  { server: 'web.data-edge.fyi', secret: 'a7548ee33d26468bc4af314a255f63f3' },
-  { server: 'web.zainet.tech', secret: 'fa488bdb4af55a669012cfaff5bf2328' },
-  { server: 'my.lovely.lat', secret: '21cebfdc336c2872e91ba7f579bf23f1' },
-  { server: 'internet-legal.site', secret: '13d67b2f4163f5d8370a983b7e921fa6' },
+  { server: 'webproxy.stream', secret: '9fc8d7d1aeee614bd5fa3b760da44dd3' }, // авторский демо-сервер гидов (Chumbayoumba)
 ];
 const MAX_WEB = 2;
 
