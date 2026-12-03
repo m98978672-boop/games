@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="description" content="AfterDark — быстрый видеокаталог 18+: мгновенный поиск, превью при наведении, удобный плеер с перемоткой по кадрам и продолжением просмотра.">
+<title>AfterDark 18+ — видео быстро и удобно</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b0b10'/%3E%3Cpath d='M10 8l14 8-14 8z' fill='%23ff3d6e'/%3E%3C/svg%3E">
+<!-- Движок RatCore — до всех своих скриптов (правило репозитория) -->
+<script src="../shared/engine.js"></script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="locked">
+
+<!-- ======================= Возрастной барьер 18+ ======================= -->
+<div class="agegate" id="agegate" role="dialog" aria-modal="true" aria-labelledby="agegate-title">
+  <div class="agegate-card">
+    <div class="agegate-badge" aria-hidden="true">18+</div>
+    <h1 id="agegate-title">AfterDark</h1>
+    <p>Это видеокаталог для взрослых. Дальше — контент категории 18+: подтвердите, что вам уже исполнилось 18 лет и что такие материалы разрешены в вашей стране.</p>
+    <button class="btn btn-primary btn-lg" id="age-yes" type="button">Мне есть 18 — войти</button>
+    <a class="btn btn-ghost btn-lg" href="../index.html">Мне нет 18 — уйти</a>
+    <p class="agegate-fine">Подтверждение запоминается только в этом браузере (localStorage). Никаких аккаунтов, трекеров и отправки данных: всё хранится локально.</p>
+  </div>
+</div>
+
+<div id="app">
+  <!-- ======================= Шапка ======================= -->
+  <header class="topbar">
+    <a class="logo" href="#/" aria-label="AfterDark — на главную">
+      <span class="logo-mark" aria-hidden="true">▶</span>
+      <span class="logo-text">After<b>Dark</b></span>
+      <span class="logo-18" aria-hidden="true">18+</span>
+    </a>
+
+    <div class="search" role="search">
+      <span class="search-icon" aria-hidden="true">⌕</span>
+      <input id="search" type="search" inputmode="search" autocomplete="off" spellcheck="false"
+             placeholder="Поиск по названиям и тегам…  ( / )" aria-label="Поиск видео">
+      <button class="search-clear" id="search-clear" type="button" aria-label="Очистить поиск" hidden>×</button>
+    </div>
+
+    <nav class="topnav" aria-label="Разделы">
+      <button class="nav-btn is-active" type="button" data-nav="home">Главная</button>
+      <button class="nav-btn" type="button" data-nav="favorites">Избранное <span class="nav-count" id="fav-count" hidden>0</span></button>
+      <button class="nav-btn" type="button" data-nav="later">Позже <span class="nav-count" id="later-count" hidden>0</span></button>
+      <button class="btn btn-primary" id="add-open" type="button">＋ Добавить видео</button>
+    </nav>
+  </header>
+
+  <!-- ======================= Главная ======================= -->
+  <main id="view-home">
+    <section class="shelf" id="continue-shelf" hidden aria-labelledby="continue-title">
+      <div class="shelf-head">
+        <h2 id="continue-title">Продолжить просмотр</h2>
+        <button class="btn btn-ghost btn-sm" id="clear-history" type="button">Очистить историю</button>
+      </div>
+      <div class="rail" id="continue-rail"></div>
+    </section>
+
+    <section aria-labelledby="catalog-title">
+      <div class="controls">
+        <h2 id="catalog-title" class="sr-only">Каталог видео</h2>
+        <div class="chips" id="chips" role="group" aria-label="Категории"></div>
+        <div class="controls-right">
+          <label class="select-wrap">
+            <span class="sr-only">Формат</span>
+            <select id="filter-format" aria-label="Формат видео">
+              <option value="all">Все форматы</option>
+              <option value="landscape">16:9</option>
+              <option value="portrait">9:16 вертикаль</option>
+            </select>
+          </label>
+          <label class="select-wrap">
+            <span class="sr-only">Длительность</span>
+            <select id="filter-length" aria-label="Длительность">
+              <option value="all">Любая длина</option>
+              <option value="short">Короткие · до 15 с</option>
+              <option value="mid">Средние · 15–60 с</option>
+              <option value="long">Длинные · от 1 мин</option>
+            </select>
+          </label>
+          <label class="select-wrap">
+            <span class="sr-only">Сортировка</span>
+            <select id="sort" aria-label="Сортировка">
+              <option value="popular">Сначала популярные</option>
+              <option value="new">Сначала новые</option>
+              <option value="rating">По рейтингу</option>
+              <option value="long">Сначала длинные</option>
+              <option value="short">Сначала короткие</option>
+              <option value="az">По алфавиту</option>
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <p class="result-line" id="result-line" role="status"></p>
+      <div class="grid" id="grid"></div>
+      <div class="empty" id="empty" hidden>
+        <p class="empty-emoji" aria-hidden="true">🌙</p>
+        <p class="empty-title">Ничего не нашлось</p>
+        <p class="empty-text">Попробуйте другой запрос или сбросьте фильтры.</p>
+        <button class="btn btn-primary" id="reset-filters" type="button">Сбросить фильтры</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- ======================= Плеер ======================= -->
+  <main id="view-watch" hidden>
+    <button class="btn btn-ghost back-btn" id="back" type="button">← К каталогу</button>
+
+    <div class="watch-layout">
+      <div class="watch-main">
+        <div class="player" id="player">
+          <video id="video" playsinline preload="metadata"></video>
+
+          <button class="player-bigplay" id="bigplay" type="button" aria-label="Смотреть">
+            <span aria-hidden="true">▶</span>
+          </button>
+          <div class="player-flash" id="flash" aria-hidden="true"></div>
+          <div class="player-spinner" id="spinner" hidden aria-hidden="true"></div>
+
+          <div class="player-bar" id="player-bar">
+            <div class="seek" id="seek" role="slider" aria-label="Перемотка" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0">
+              <div class="seek-buffered" id="seek-buffered"></div>
+              <div class="seek-played" id="seek-played"></div>
+              <div class="seek-dot" id="seek-dot"></div>
+              <div class="seek-preview" id="seek-preview" hidden>
+                <div class="seek-preview-img" id="seek-preview-img"></div>
+                <span id="seek-preview-time">0:00</span>
+              </div>
+            </div>
+
+            <div class="player-controls">
+              <button class="pbtn" id="btn-play" type="button" aria-label="Пауза / смотреть">▶</button>
+              <button class="pbtn" id="btn-next" type="button" aria-label="Следующее видео">⏭</button>
+              <div class="vol">
+                <button class="pbtn" id="btn-mute" type="button" aria-label="Звук вкл/выкл">🔊</button>
+                <input id="volume" type="range" min="0" max="1" step="0.05" value="0.8" aria-label="Громкость">
+              </div>
+              <span class="time" id="time">0:00 / 0:00</span>
+
+              <span class="spacer"></span>
+
+              <label class="autoplay" title="Играть следующее видео автоматически">
+                <input type="checkbox" id="autoplay" checked> Автоплей
+              </label>
+              <div class="menu-wrap">
+                <button class="pbtn pbtn-text" id="btn-quality" type="button" aria-haspopup="true" aria-expanded="false">360p</button>
+                <div class="menu" id="menu-quality" hidden role="menu" aria-label="Качество"></div>
+              </div>
+              <div class="menu-wrap">
+                <button class="pbtn pbtn-text" id="btn-speed" type="button" aria-haspopup="true" aria-expanded="false">1×</button>
+                <div class="menu" id="menu-speed" hidden role="menu" aria-label="Скорость">
+                  <button type="button" data-speed="0.5">0.5×</button>
+                  <button type="button" data-speed="0.75">0.75×</button>
+                  <button type="button" data-speed="1" class="is-on">1×</button>
+                  <button type="button" data-speed="1.25">1.25×</button>
+                  <button type="button" data-speed="1.5">1.5×</button>
+                  <button type="button" data-speed="2">2×</button>
+                </div>
+              </div>
+              <button class="pbtn" id="btn-pip" type="button" aria-label="Картинка в картинке">▦</button>
+              <button class="pbtn" id="btn-fs" type="button" aria-label="Во весь экран">⛶</button>
+            </div>
+          </div>
+        </div>
+
+        <h1 class="watch-title" id="watch-title"></h1>
+        <div class="watch-meta">
+          <span id="watch-views"></span><span class="dot" aria-hidden="true">•</span>
+          <span id="watch-age"></span><span class="dot" aria-hidden="true">•</span>
+          <span id="watch-rating"></span>
+        </div>
+        <p class="watch-desc" id="watch-desc"></p>
+        <div class="watch-tags" id="watch-tags"></div>
+
+        <div class="watch-actions">
+          <button class="btn btn-chip" id="act-like" type="button" aria-pressed="false">♥ <span>Нравится</span> <b id="like-count"></b></button>
+          <button class="btn btn-chip" id="act-fav" type="button" aria-pressed="false">★ В избранное</button>
+          <button class="btn btn-chip" id="act-later" type="button" aria-pressed="false">◷ Смотреть позже</button>
+          <button class="btn btn-chip" id="act-share" type="button">⤴ Поделиться</button>
+          <button class="btn btn-chip danger" id="act-remove" type="button" hidden>🗑 Удалить из своих</button>
+        </div>
+        <p class="keys-hint">Горячие клавиши: <kbd>пробел</kbd> пауза · <kbd>←</kbd><kbd>→</kbd> ±5 с · <kbd>J</kbd>/<kbd>L</kbd> ±10 с · <kbd>↑</kbd><kbd>↓</kbd> громкость · <kbd>F</kbd> весь экран · <kbd>M</kbd> звук · <kbd>0–9</kbd> перемотка</p>
+      </div>
+
+      <aside class="watch-side" aria-labelledby="next-title">
+        <h2 id="next-title">Далее</h2>
+        <div class="side-list" id="side-list"></div>
+      </aside>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <p><b>AfterDark 18+</b> — демо-витрина: все ролики сгенерированы ffmpeg (градиенты, фракталы, визуализаторы) и не содержат материалов для взрослых. Свои видео добавляются кнопкой «Добавить видео» или правкой <code>catalog.js</code> — см. <code>afterdark/README.md</code>.</p>
+    <p class="footer-fine">Прогресс, избранное и настройки живут только в localStorage этого браузера. Постеры и превью — локальные WebP, видео грузится по требованию: страница не тянет ни одного мегабайта лишнего.</p>
+    <div class="engine-hud-slot" data-engine-badge></div>
+  </footer>
+</div>
+
+<!-- ======================= Добавить видео ======================= -->
+<dialog class="modal" id="add-dialog" aria-labelledby="add-title">
+  <form method="dialog" class="modal-card" id="add-form">
+    <h2 id="add-title">Добавить своё видео</h2>
+    <p class="modal-note">По ссылке или файлом с устройства. Запись сохранится в этом браузере и появится в категории «Моё».</p>
+    <label class="field">
+      <span>Название</span>
+      <input id="add-name" type="text" maxlength="90" placeholder="Например: Ночной город" required>
+    </label>
+    <label class="field">
+      <span>Ссылка на файл (mp4 / webm)</span>
+      <input id="add-url" type="url" placeholder="https://example.com/video.mp4">
+    </label>
+    <label class="field">
+      <span>…или файл с устройства</span>
+      <input id="add-file" type="file" accept="video/*">
+    </label>
+    <p class="modal-note" id="add-error" role="alert" hidden></p>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" type="button" id="add-cancel">Отмена</button>
+      <button class="btn btn-primary" type="submit">Добавить</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="catalog.js"></script>
+<script src="app.js"></script>
+<script src="../shared/engine-bootstrap.js" defer></script>
+</body>
+</html>
