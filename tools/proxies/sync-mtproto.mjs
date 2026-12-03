@@ -97,6 +97,7 @@ function parseVnespiska(text) {
       port: Number(p && p.port) || 0,
       secret: String((p && p.secret) || ''),
       src: 'ru-verified',
+      type: (p && (p.type === 'web' || p.kind === 'web')) ? 'web' : undefined,
     }))
     .filter((p) => p.server && p.port && /^[0-9a-fA-F]{16,}$/.test(p.secret));
 }
@@ -106,6 +107,40 @@ const SOURCES = [
   { key: 'tgmtproxy', name: 'tgmtproxy/mtproxy (рукопожатие, каждый час)', url: 'https://raw.githubusercontent.com/tgmtproxy/mtproxy/main/proxies.json', fixture: 'tgmtproxy.json', parse: parseTgmtproxy },
   { key: 'solispirit', name: 'SoliSpirit/mtproto (проверка TDLib)', url: 'https://raw.githubusercontent.com/SoliSpirit/mtproto/master/verified.txt', fixture: 'solispirit.txt', parse: parseSolispirit },
 ];
+
+/* ---------- WEB-прокси Telegram (tg://webproxy, тип с августа 2026) ----------
+   MTProto едет внутри обычного HTTPS/WebSocket к сайту — провайдеру он
+   выглядит как посещение веб-сайта, замедлять выборочно труднее всего.
+   Клиенты: Telegram Desktop 7.1+, Android 12.10.4+, iPhone 13.0+ (с
+   8 октября 2026). Порт фиксирован 443, в ссылке не указывается.
+   Готовых публичных списков почти нет, поэтому — документированные
+   серверы из открытых источников; живость проверяем TLS-запросом из CI
+   (любой HTTP-ответ = сервер дышит; мёртвые отсеиваются автоматически).
+   Секрет — обычный 16-байтовый MTProto (plain/dd); FakeTLS (ee) не нужен. */
+const WEB_SEED = [
+  { server: 'webproxy.stream', secret: '9fc8d7d1aeee614bd5fa3b760da44dd3' }, // публичный сервер из telegram-webproxy-guide
+  { server: 'web2.zainet.tech', secret: '9ed08be15ce91986b2ddb754d84bfd76' }, // публичные списки (4PDA)
+  { server: 'web.data-edge.fyi', secret: 'a7548ee33d26468bc4af314a255f63f3' },
+  { server: 'web.zainet.tech', secret: 'fa488bdb4af55a669012cfaff5bf2328' },
+  { server: 'my.lovely.lat', secret: '21cebfdc336c2872e91ba7f579bf23f1' },
+  { server: 'internet-legal.site', secret: '13d67b2f4163f5d8370a983b7e921fa6' },
+];
+const MAX_WEB = 2;
+
+async function webAliveCheck(server) {
+  try {
+    // Любой HTTP-ответ (хоть 404, хоть decoy-сайт) = TLS жив.
+    await fetch('https://' + server + '/', {
+      method: 'GET',
+      redirect: 'manual',
+      signal: AbortSignal.timeout(9000),
+      headers: { 'user-agent': 'games-antiblock-proxy-sync/1.0' },
+    });
+    return true;
+  } catch (err) {
+    return false;
+  }
+}
 
 /* ---------- Отбор ---------- */
 
@@ -151,14 +186,36 @@ async function main() {
 
   const chosen = [];
   const seen = new Set();
-  for (const { key, list } of byKey) {
-    for (const p of spreadByHost(list).slice(0, LIMITS[key] || 4)) {
-      if (chosen.length >= MAX_TOTAL) break;
-      const k = p.server + ':' + p.port + ':' + p.secret;
-      if (seen.has(k)) continue;
-      seen.add(k);
-      chosen.push({ server: p.server, port: p.port, secret: p.secret, src: p.src });
+  const push = (p) => {
+    if (chosen.length >= MAX_TOTAL) return;
+    const k = p.server + ':' + p.port + ':' + p.secret;
+    if (seen.has(k)) return;
+    seen.add(k);
+    const entry = { server: p.server, port: p.port, secret: p.secret, src: p.src };
+    if (p.type) entry.type = p.type;
+    chosen.push(entry);
+  };
+
+  // 1) РФ-проверенные MTProto
+  for (const { key, list } of byKey.filter((b) => b.key === 'ru')) {
+    for (const p of spreadByHost(list).slice(0, LIMITS.ru)) push(p);
+  }
+  // 2) WEB-прокси (живость проверяется TLS-запросом; в fixture-режиме — первый)
+  const webAlive = [];
+  for (let wi = 0; wi < WEB_SEED.length && webAlive.length < MAX_WEB; wi++) {
+    const w = WEB_SEED[wi];
+    const ok = FIXTURES ? wi === 0 : await webAliveCheck(w.server);
+    if (ok) {
+      webAlive.push({ server: w.server, port: 443, secret: w.secret, src: 'web-seed', type: 'web' });
+      push({ server: w.server, port: 443, secret: w.secret, src: 'web-seed', type: 'web' });
+    } else if (!FIXTURES) {
+      console.warn('⚠ WEB-прокси ' + w.server + ' — не ответил, исключён');
     }
+  }
+  if (webAlive.length) usedSources.push('web-seed (WEB-прокси, TLS-проверка): ' + webAlive.length);
+  // 3) остальные MTProto-источники
+  for (const { key, list } of byKey.filter((b) => b.key !== 'ru')) {
+    for (const p of spreadByHost(list).slice(0, LIMITS[key] || 4)) push(p);
   }
 
   if (!chosen.length) {

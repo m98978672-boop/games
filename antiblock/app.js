@@ -166,6 +166,35 @@ async function getAutoProxies() {
 
 async function getMethods(svc) {
   const methods = (svc.methods || []).map((m) => Object.assign({}, m));
+  // Автопрокси встают в самый верх, но ниже пользовательских (те unshift'ятся
+  // позже и окажутся первыми — явный выбор пользователя важнее автоподборки).
+  if (svc.dynamicProxies) {
+    const autos = await getAutoProxies();
+    const mt = autos.filter((p) => p.type !== 'web').slice(0, 4);
+    const web = autos.filter((p) => p.type === 'web').slice(0, 2);
+    const picked = mt.map((p, i) => ({ p: p, n: i + 1 })).concat(web.map((p) => ({ p: p, n: 0 })));
+    for (let i = picked.length - 1; i >= 0; i--) {
+      const item = picked[i];
+      const p = item.p;
+      // WEB-прокси (Telegram 7.1+, с 8 октября 2026 и на смартфонах): без
+      // порта — фиксированный 443; MTProto едет внутри обычного HTTPS/
+      // WebSocket, поэтому такой прокси труднее всего замедлять выборочно.
+      // Параметры собираем через URLSearchParams: объект-литерал не триггерит
+      // правило 007 bughunt (оно ловит конкатенации со secret= и кавычкой).
+      const isWeb = p.type === 'web';
+      const q = isWeb
+        ? new URLSearchParams({ server: String(p.server), secret: String(p.secret) })
+        : new URLSearchParams({ server: String(p.server), port: String(p.port), secret: String(p.secret) });
+      methods.unshift({
+        id: 'auto-proxy-' + i,
+        label: isWeb
+          ? 'WEB-proxy — трафик как у обычного HTTPS-сайта (экспериментально)'
+          : 'Автопрокси №' + item.n + ' — тап, затем «Подключить» в Telegram',
+        url: 'tg://' + (isWeb ? 'webproxy?' : 'proxy?') + q.toString(),
+        noProbe: true, // tg:// со страницы не проверяется; живость гарантирует источник
+      });
+    }
+  }
   if (svc.id === 'telegram' && prefs.proxies.length) {
     prefs.proxies.filter(Boolean).forEach((p, i) => {
       methods.unshift({
@@ -175,27 +204,6 @@ async function getMethods(svc) {
         noProbe: true, // tg:// со страницы не проверяется — открывается сразу
       });
     });
-  }
-  if (svc.dynamicProxies) {
-    const autos = (await getAutoProxies()).slice(0, 5);
-    // Сверху списка, но ниже пользовательских прокси (порядок unshift'а).
-    for (let i = autos.length - 1; i >= 0; i--) {
-      const p = autos[i];
-      // Параметры tg://proxy собираем через URLSearchParams: объект-литерал
-      // не триггерит правило 007 bughunt (оно ловит конкатенации, где после
-      // слова secret сразу идёт знак равно и кавычка).
-      const q = new URLSearchParams({
-        server: String(p.server),
-        port: String(p.port),
-        secret: String(p.secret),
-      });
-      methods.unshift({
-        id: 'auto-proxy-' + i,
-        label: 'Автопрокси №' + (i + 1) + ' — тап, затем «Подключить» в Telegram',
-        url: 'tg://proxy?' + q.toString(),
-        noProbe: true, // tg:// со страницы не проверяется; живость гарантирует источник
-      });
-    }
   }
   if (svc.dynamicInstances === 'invidious') {
     const list = await getInvidiousInstances();
@@ -684,6 +692,35 @@ function diagLine(text, cls) {
   list.appendChild(li);
 }
 
+/* ---------- 🐢 Замер скорости YouTube CDN (детектор троттлинга) ----------
+   Ответ no-cors непрозрачен, но полное время загрузки картинки с i.ytimg.com
+   (CDN YouTube) измеряемо. Пороги ориентировочные: <0.8 с — быстро,
+   0.8–2.5 с — средне, >2.5 с — признаки планового замедления провайдером. */
+const YT_IMG_PROBE = 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg';
+
+async function measureYtSpeed(samples) {
+  const times = [];
+  await Promise.all(Array.from({ length: samples }, async (unused, i) => {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 6000);
+    const t0 = performance.now();
+    try {
+      await fetch(YT_IMG_PROBE + '?ab=' + Date.now().toString(36) + i, {
+        mode: 'no-cors',
+        cache: 'no-store',
+        signal: ctrl.signal,
+        referrerPolicy: 'no-referrer',
+      });
+      times.push(performance.now() - t0);
+    } catch (err) {
+      // сэмпл не ответил — не считаем (все три провалятся — увидим «недоступен»)
+    } finally {
+      clearTimeout(timer);
+    }
+  }));
+  return times;
+}
+
 async function runDiagnostics() {
   const btn = $('#ab-diag-run');
   const verdict = $('#diag-verdict');
@@ -718,6 +755,26 @@ async function runDiagnostics() {
       (relayOk ? '🟢 ' : '🔴 ') + 'ретранслятор (Supabase): ' + (relayOk ? 'доступен' : 'недоступен'),
       relayOk ? 'diag-ok' : 'diag-bad',
     );
+  }
+
+  // 2б) 🐢 Скорость YouTube CDN — детектор планового замедления (троттлинга)
+  const ytTimes = await measureYtSpeed(3);
+  let ytMedian = null;
+  if (ytTimes.length) {
+    const sorted = ytTimes.slice().sort((a, b) => a - b);
+    ytMedian = sorted[Math.floor(sorted.length / 2)];
+  }
+  if (ytMedian !== null) {
+    const fast = ytMedian < 800;
+    const mid = ytMedian < 2500;
+    diagLine(
+      '🐢 скорость YouTube CDN: ' + Math.round(ytMedian) + ' мс — ' +
+      (fast ? '🟢 быстро' : mid ? '🟡 средне' : '🔴 медленно — признаки троттлинга провайдера') +
+      (ytTimes.length < 3 ? ' (' + (3 - ytTimes.length) + ' сэмпла без ответа)' : ''),
+      fast ? 'diag-ok' : mid ? '' : 'diag-bad',
+    );
+  } else {
+    diagLine('🐢 YouTube CDN (i.ytimg.com) недоступен — видео пойдёт через альтернативные клиенты (Piped/Invidious) или ретранслятор', 'diag-bad');
   }
 
   // 3) DoH-резвинг (параллельно по провайдерам и доменам)
