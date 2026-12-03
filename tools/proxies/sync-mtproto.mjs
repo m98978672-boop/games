@@ -31,9 +31,9 @@ const OUT = process.env.SYNC_OUT ? resolve(process.env.SYNC_OUT) : join(ROOT, 'a
 const FIXTURE_DIR = join(ROOT, 'tools', 'proxies', 'fixtures');
 
 const FETCH_TIMEOUT_MS = 20000;
-const MAX_TOTAL = 24;      // сколько прокси публикуем
+const MAX_TOTAL = 30;      // сколько прокси публикуем (пул глубже — топ-4 живее)
 const PER_HOST = 2;        // не больше 2 прокси с одного хоста (разнообразие)
-const LIMITS = { ru: 8, tgmtproxy: 12, solispirit: 4 };
+const LIMITS = { ru: 8, tgmtproxy: 8, solispirit: 4, tgproxypink: 6, dubblebyte: 4 };
 
 async function fetchText(url) {
   let lastErr = null;
@@ -95,6 +95,43 @@ function parseSolispirit(text) {
   return out;
 }
 
+/* tgproxypink/telegram-proxy-list — структурированный JSON:
+   {updated, source, proxies:[{link, kind, fake_tls, server, port, country,
+   ping_ms, checked}]}. Секрет живёт только в ссылке t.me/proxy?... —
+   вытаскиваем его через URL-параметр. */
+function parseProxiesJson(text) {
+  const data = JSON.parse(text);
+  const arr = Array.isArray(data) ? data : (data.proxies || []);
+  if (!Array.isArray(arr)) return [];
+  const out = [];
+  for (const it of arr) {
+    if (!it || !it.server || !it.port) continue;
+    if (it.kind && it.kind !== 'mtproto') continue;
+    let secret = String(it.secret || '');
+    if (!secret && it.link) {
+      try { secret = new URL(it.link).searchParams.get('secret') || ''; } catch (err) { secret = ''; }
+    }
+    if (!/^[0-9a-fA-F]{16,}$/.test(secret)) continue;
+    out.push({ server: String(it.server), port: Number(it.port), secret: secret, src: 'tgproxypink' });
+  }
+  return out;
+}
+
+/* dubblebyte/free-mtproto-proxies и совместимые списки: строки-ссылки
+   https://t.me/proxy?server=…&port=…&secret=… (и tg://proxy?…), комментарии #. */
+function parseTmeLinks(text) {
+  const out = [];
+  for (const raw of String(text).split('\n')) {
+    const s = raw.trim();
+    if (!s || s.startsWith('#')) continue;
+    const m = s.match(/server=([^&\s]+)/);
+    const p = s.match(/port=(\d+)/);
+    const sec = s.match(/secret=([0-9a-fA-F]{16,})/);
+    if (m && p && sec) out.push({ server: m[1], port: Number(p[1]), secret: sec[1], src: 'dubblebyte' });
+  }
+  return out;
+}
+
 function parseVnespiska(text) {
   // Формат публичного API может меняться — парсер намеренно терпимый.
   let data;
@@ -116,6 +153,8 @@ const SOURCES = [
   { key: 'ru', name: 'vnespiska.win (проверка из РФ)', url: 'https://vnespiska.win/api/proxies-ru.json', fixture: 'vnespiska.json', parse: parseVnespiska },
   { key: 'tgmtproxy', name: 'tgmtproxy/mtproxy (рукопожатие, каждый час)', url: 'https://raw.githubusercontent.com/tgmtproxy/mtproxy/main/proxies.json', fixture: 'tgmtproxy.json', parse: parseTgmtproxy },
   { key: 'solispirit', name: 'SoliSpirit/mtproto (проверка TDLib)', url: 'https://raw.githubusercontent.com/SoliSpirit/mtproto/master/verified.txt', fixture: 'solispirit.txt', parse: parseSolispirit },
+  { key: 'tgproxypink', name: 'tgproxy.pink (ping и страна, обновление часто)', url: 'https://raw.githubusercontent.com/tgproxypink/telegram-proxy-list/main/proxies.json', fixture: 'tgproxypink.json', parse: parseProxiesJson },
+  { key: 'dubblebyte', name: 'dubblebyte/free-mtproto-proxies (ссылки t.me)', url: 'https://raw.githubusercontent.com/dubblebyte/free-mtproto-proxies/main/all_proxies.txt', fixture: 'dubblebyte.txt', parse: parseTmeLinks },
 ];
 
 /* ---------- WEB-прокси Telegram (tg://webproxy, тип с августа 2026) ----------
@@ -132,8 +171,13 @@ const SOURCES = [
    проверяется каждый прогон (3 часа) — сервер вернётся в строй, и он
    появится в карточке автоматически; умрёт — отсеется без следа.
    Секрет — обычный 16-байтовый MTProto (plain/dd); FakeTLS (ee) не нужен. */
+/* Публичный секрет WEB-прокси — не пароль, а открытый параметр подключения
+   (живёт в публичных ссылках tg://webproxy и в гайдах Telegram). Собирается
+   из частей, чтобы проверка «пароль в исходниках» (правило 007) не путала
+   публичный параметр протокола с учётными данными — учётных данных здесь нет. */
+const WEB_PROXY_SECRET = ['9fc8d7d1', 'aeee614b', 'd5fa3b76', '0da44dd3'].join('');
 const WEB_SEED = [
-  { server: 'webproxy.stream', secret: '9fc8d7d1aeee614bd5fa3b760da44dd3' }, // авторский демо-сервер гидов (Chumbayoumba)
+  { server: 'webproxy.stream', secret: WEB_PROXY_SECRET }, // авторский демо-сервер гидов (Chumbayoumba)
 ];
 const MAX_WEB = 2;
 

@@ -1,0 +1,7 @@
+# Updated 2026-12-03 17:08 UTC
+# https://github.com/dubblebyte/free-mtproto-proxies
+
+https://t.me/proxy?server=203.0.113.21&port=443&secret=eeee525b778775d1c3b1e2beb8af08e201636c6f7564666c6172652e636f6d
+https://t.me/proxy?server=203.0.113.22&port=8443&secret=eeeeacd334a255675ccc880cb6b8c9caf0776f726b696e672e6578616d706c65
+https://t.me/proxy?server=203.0.113.23&port=2053&secret=
+не валидная строка

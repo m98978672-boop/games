@@ -879,6 +879,7 @@ const DIRECT_TARGETS = [
   { label: 'youtube.com',        url: 'https://www.youtube.com' },
   { label: 'web.telegram.org',   url: 'https://web.telegram.org' },
   { label: 'google.com',         url: 'https://www.google.com' },
+  { label: 'tiktok.com',         url: 'https://www.tiktok.com' },
   { label: '1.1.1.1 (Cloudflare)', url: 'https://1.1.1.1' },
 ];
 const DOH_TEST_DOMAINS = ['www.youtube.com', 'web.telegram.org'];
