@@ -56,7 +56,8 @@
             Если ARM-инстансов «нет мест» — бери AMD или подожди; для WireGuard хватает и 1 ГБ.</li>
         <li>Сохрани сгенерированный <b>SSH-ключ</b> и запиши <b>публичный IP</b> инстанса.</li>
         <li>Открой порт VPN в сети: в консоли OCI → твоя VCN → <b>Security List → Add Ingress Rules</b>:
-            протокол <b>UDP</b>, порт <b>51820</b>, source <b>0.0.0.0/0</b>.</li>
+            протокол <b>UDP</b>, порт <b>51820</b>, source <b>0.0.0.0/0</b>. Если будешь ставить ещё и
+            Shadowsocks (шаг 2b) — добавь правило <b>TCP 443</b>.</li>
         <li>Подключись по SSH: <code>ssh ubuntu@&lt;публичный-IP&gt;</code> (для AMD-образа пользователь <code>ubuntu</code>).</li>
       </ul>
       <div class="warn-box">
@@ -85,6 +86,70 @@
         <code>sudo WG_PORT=12345 bash wireguard-install.sh</code>.
         Запасной вариант скачивания (если первая команда не доступна):
         <a href="https://raw.githubusercontent.com/m98978672-boop/games/main/vpn/wireguard-install.sh" target="_blank" rel="noopener noreferrer">raw.githubusercontent.com</a>.</p>
+    </section>
+
+    <!-- Шаг 2b: Shadowsocks -->
+    <section class="panel" aria-labelledby="s2b">
+      <h2 id="s2b" class="step-head"><span class="step-num">2б</span> Альтернативный протокол: Shadowsocks (TCP 443)</h2>
+      <p class="lede">
+        Если UDP-туннель (WireGuard) режется или замедляется — поставь второй протокол рядом:
+        Shadowsocks по TCP-443 выглядит как обычный HTTPS-трафик и переживает такие блокировки
+        чаще. Клиенты бесплатные:
+        <a href="https://getoutline.org/" target="_blank" rel="noopener noreferrer">Outline</a>
+        (официальное приложение, импортирует ss://-ссылки) или любой Shadowsocks-клиент.
+        Скрипт сам сгенерирует пароль, поднимет сервис и напечатает ссылку + QR:
+      </p>
+      <div class="cmd">
+        <code id="cmd-ss-pages">curl -fsSL https://m98978672-boop.github.io/games/vpn/shadowsocks-install.sh -o shadowsocks-install.sh</code>
+        <button type="button" class="btn ghost" data-copy-target="cmd-ss-pages" aria-label="Скопировать команду">⧉</button>
+      </div>
+      <div class="cmd">
+        <code id="cmd-ss-run">sudo bash shadowsocks-install.sh</code>
+        <button type="button" class="btn ghost" data-copy-target="cmd-ss-run" aria-label="Скопировать команду">⧉</button>
+      </div>
+      <p class="gen-note">Свой порт/шифр: <code>sudo SS_PORT=8443 SS_METHOD=aes-256-gcm bash shadowsocks-install.sh</code>.
+        WireGuard и Shadowsocks могут работать на одном сервере одновременно.</p>
+
+      <h3>Какой протокол выбрать</h3>
+      <div class="cmp-wrap">
+        <table class="cmp">
+          <thead>
+            <tr><th>Протокол</th><th>Транспорт</th><th>Плюсы</th><th>Минусы</th><th>Установка</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><b>WireGuard</b></td>
+              <td>UDP 51820 (порт меняется)</td>
+              <td>Самый быстрый, встроен в ядро Linux, простой</td>
+              <td>UDP могут душить/блокировать</td>
+              <td>скрипт выше (шаг 2)</td>
+            </tr>
+            <tr>
+              <td><b>Shadowsocks (AEAD)</b></td>
+              <td>TCP 443</td>
+              <td>Похож на обычный HTTPS, живучий при DPI</td>
+              <td>Нужен отдельный клиент; один пароль на всех</td>
+              <td>скрипт выше (шаг 2б)</td>
+            </tr>
+            <tr>
+              <td><b>Tor</b></td>
+              <td>Маршрутизация через «луки», мосты-обходы</td>
+              <td>Труднее всего заблокировать</td>
+              <td>Медленный; не для всего</td>
+              <td><a href="https://www.torproject.org/" target="_blank" rel="noopener noreferrer">torproject.org</a></td>
+            </tr>
+            <tr>
+              <td><b>Cloudflare 1.1.1.1 (WARP)</b></td>
+              <td>приложение-VPN</td>
+              <td>Бесплатно и безлимитно, ноль настройки</td>
+              <td>Чужие серверы, локации не выбрать</td>
+              <td><a href="https://1.1.1.1/" target="_blank" rel="noopener noreferrer">1.1.1.1</a></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="gen-note">Честная рамка: браузерная страница сама по себе может только HTTP(S)/WebSocket/свои схемы —
+        «все протоколы интернета» внутри страницы не выполняются. Поэтому рабочий набор = эти скрипты + клиенты выше.</p>
     </section>
 
     <!-- Шаг 3 -->

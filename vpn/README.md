@@ -19,6 +19,10 @@
 | `app.js` | генератор `.conf` и кнопки «копировать» — всё в браузере пользователя, ключи никуда не уходят |
 | `style.css` | своя вёрстка на токенах `shared/tokens.css` (первая строка `@import`) |
 | `wireguard-install.sh` | установщик VPN для сервера (режимы: `install`, `add <имя>`, `remove`) |
+| `shadowsocks-install.sh` | альтернативный протокол Shadowsocks AEAD по TCP 443 (`install`/`remove`), ссылка `ss://` + QR |
+
+На странице также есть таблица сравнения протоколов (WireGuard / Shadowsocks / Tor /
+WARP): что быстрее, что живучее при DPI и где брать клиент.
 
 ## Скрипт `wireguard-install.sh`
 
@@ -39,6 +43,14 @@ sudo bash wireguard-install.sh remove     # полный снос
 Внешний IP определяется через api.ipify.org/ifconfig.me (с предупреждением,
 если получился локальный адрес за NAT). Скрипт неинтерактивен — годится для
 конвейеров. Проверка синтаксиса: `bash -n vpn/wireguard-install.sh`.
+
+Скрипт `shadowsocks-install.sh` — тот же принцип для второго протокола:
+`apt`-пакет `shadowsocks-libev`, AEAD-шифр `chacha20-ietf-poly1305`
+(или `aes-256-gcm` через `SS_METHOD`), TCP-порт 443 (через `SS_PORT`),
+пароль генерирует `openssl rand`, на выходе — SIP002-ссылка `ss://…`
+(base64url) и QR через `qrencode`; ссылка импортируется в Outline/Shadowsocks
+-клиенты. Режимы: `install`, `remove`. Проверка синтаксиса:
+`bash -n vpn/shadowsocks-install.sh`.
 
 ## Генератор конфига
 

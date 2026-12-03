@@ -345,6 +345,65 @@ body {
 
 .panel .danger { margin-top: 18px; }
 
+/* ---------- Диагностика и инструменты ---------- */
+.warn-box {
+  border: 1px solid rgba(232, 180, 90, 0.4);
+  background: rgba(232, 180, 90, 0.08);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  font-size: 13.5px;
+  color: var(--ink-dim);
+  margin: 12px 0 4px;
+}
+
+.warn-box.diag-ok-border { border-color: rgba(111, 191, 139, 0.5); background: rgba(111, 191, 139, 0.08); }
+.warn-box.diag-warn-border { border-color: rgba(232, 180, 90, 0.5); }
+.warn-box.diag-bad-border { border-color: rgba(226, 96, 79, 0.5); background: rgba(226, 96, 79, 0.08); }
+
+.diag-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13.5px;
+  color: var(--ink-dim);
+}
+
+.diag-list li.diag-ok { color: var(--green); }
+.diag-list li.diag-bad { color: var(--red); }
+
+.dns-guide { margin-top: 10px; }
+.dns-guide summary { cursor: pointer; font-size: 14px; color: var(--accent-2); }
+.dns-guide code {
+  background: var(--bg-soft);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 1px 6px;
+  font-size: 12.5px;
+}
+
+.alt-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.alt-card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.02);
+  padding: 13px 15px;
+  font-size: 13.5px;
+  color: var(--ink-dim);
+}
+
+.alt-card b { display: block; color: var(--ink); font-size: 14.5px; margin-bottom: 4px; }
+.alt-card a { color: var(--accent-2); text-decoration: none; }
+.alt-card a:hover { text-decoration: underline; }
+
 /* ---------- Инфо-блок ---------- */
 .info {
   max-width: 1000px;

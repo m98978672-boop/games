@@ -528,6 +528,125 @@ function initSettings() {
   });
 }
 
+/* ---------- Диагностика сети ----------
+   Отвечает на вопрос «а блокировка точно где?»:
+   1) прямые запросы к ключевым адресам (обычный DNS + TCP + TLS);
+   2) резвинг через шифрованный DNS (DoH) — в том числе напрямую по IP,
+      который не зависит от локального DNS;
+   3) тип соединения и online-статус.
+   Комбинация ответов показывает: всё доступно / DNS отравлен / сеть сильно ограничена. */
+
+const DOH_PROVIDERS = [
+  { label: 'Cloudflare DoH по IP (1.1.1.1)',        url: 'https://1.1.1.1/dns-query',       accept: true },
+  { label: 'Cloudflare DoH домен',                  url: 'https://cloudflare-dns.com/dns-query', accept: true },
+  { label: 'Google DoH по IP (8.8.8.8)',            url: 'https://8.8.8.8/resolve' },
+  { label: 'Google DoH домен (dns.google)',         url: 'https://dns.google/resolve' },
+];
+const DIRECT_TARGETS = [
+  { label: 'youtube.com',        url: 'https://www.youtube.com' },
+  { label: 'web.telegram.org',   url: 'https://web.telegram.org' },
+  { label: 'google.com',         url: 'https://www.google.com' },
+  { label: '1.1.1.1 (Cloudflare)', url: 'https://1.1.1.1' },
+];
+const DOH_TEST_DOMAINS = ['www.youtube.com', 'web.telegram.org'];
+
+function dohResolve(provider, name) {
+  const ctrl = new AbortController();
+  const killer = setTimeout(() => { try { ctrl.abort(); } catch (err) { /* noop */ } }, 6000);
+  const headers = provider.accept ? { accept: 'application/dns-json' } : {};
+  return fetch(provider.url + (provider.url.includes('?') ? '&' : '?') + 'name=' + encodeURIComponent(name) + '&type=A', {
+    headers: headers, cache: 'no-store', referrerPolicy: 'no-referrer', signal: ctrl.signal,
+  })
+    .then((res) => (res.ok ? res.json() : null))
+    .then((data) => {
+      if (!data || !Array.isArray(data.Answer)) return null;
+      const a = data.Answer.find((x) => x && x.type === 1);
+      return a && a.data ? String(a.data) : null;
+    })
+    .catch(() => null)
+    .finally(() => clearTimeout(killer));
+}
+
+function diagLine(text, cls) {
+  const list = $('#diag-results');
+  if (!list) return;
+  const li = document.createElement('li');
+  li.textContent = text;
+  if (cls) li.className = cls;
+  list.appendChild(li);
+}
+
+async function runDiagnostics() {
+  const btn = $('#ab-diag-run');
+  const verdict = $('#diag-verdict');
+  const list = $('#diag-results');
+  const net = $('#diag-net');
+  if (!btn || btn.disabled) return;
+  btn.disabled = true;
+  const oldLabel = btn.textContent;
+  btn.textContent = 'Диагностика…';
+  if (list) list.textContent = '';
+  if (verdict) verdict.setAttribute('hidden', '');
+
+  // Сетевая информация
+  const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  const netParts = [];
+  netParts.push('сеть: ' + (navigator.onLine ? 'есть' : 'НЕТ (offline)'));
+  if (conn && (conn.effectiveType || conn.type)) netParts.push('соединение: ' + (conn.effectiveType || conn.type));
+  if (net) net.textContent = netParts.join(' · ');
+
+  // 1) Прямые запросы
+  const directResults = await Promise.all(DIRECT_TARGETS.map((t) => probeUrl(t.url, 6000)));
+  DIRECT_TARGETS.forEach((t, i) => {
+    diagLine((directResults[i] ? '🟢 ' : '🔴 ') + 'напрямую: ' + t.label, directResults[i] ? 'diag-ok' : 'diag-bad');
+  });
+  const anyDirect = directResults.some(Boolean);
+
+  // 2) DoH-резвинг (параллельно по провайдерам и доменам)
+  const dohPairs = [];
+  for (const provider of DOH_PROVIDERS) {
+    for (const name of DOH_TEST_DOMAINS) dohPairs.push({ provider, name });
+  }
+  const dohResults = await Promise.all(dohPairs.map((p) => dohResolve(p.provider, p.name)));
+  const workingProviders = new Set();
+  dohPairs.forEach((p, i) => {
+    if (dohResults[i]) workingProviders.add(p.provider.label);
+  });
+  const anyDoh = dohResults.some(Boolean);
+  if (workingProviders.size) {
+    diagLine('🟢 шифрованный DNS (DoH) отвечает: ' + Array.from(workingProviders).join(', '), 'diag-ok');
+  } else {
+    diagLine('🔴 шифрованный DNS (DoH) не ответил ни один', 'diag-bad');
+  }
+  const firstIp = dohResults.find(Boolean);
+  if (firstIp) diagLine('пример ответа DoH: ' + DOH_TEST_DOMAINS[0] + ' → ' + firstIp);
+
+  // 3) Вывод
+  let text;
+  let cls = 'warn-box';
+  if (!navigator.onLine) {
+    text = 'Устройство офлайн — проверь Wi-Fi/мобильные данные и повтори диагностику.';
+    cls = 'warn-box diag-bad-border';
+  } else if (anyDirect) {
+    text = '✅ Прямо сейчас часть ключевых адресов доступна напрямую — «Антиблок» откроет рабочий способ сам. Если какой-то сервис не открывается, нажми «Открыть автоматически»: неподходящие способы будут пропущены.';
+    cls = 'warn-box diag-ok-border';
+  } else if (anyDoh && !anyDirect) {
+    text = '⚠️ Прямые подключения не работают, а шифрованный DNS отвечает — очень похоже на подмену/блокировку DNS или доменов. Что делает это чаще всего: провайдер режет адреса. Free-решения: (1) сменить DNS (инструкция ниже), (2) приложение 1.1.1.1 (Cloudflare WARP), (3) свой VPN — раздел «Свой VPN».';
+    cls = 'warn-box diag-warn-border';
+  } else {
+    text = '❌ И прямые подключения, и шифрованный DNS недоступны — сеть сильно ограничена или лежит. Попробуй мобильный интернет (иногда он идёт в обход), приложение 1.1.1.1 или Tor Browser (см. панель «Инструменты»).';
+    cls = 'warn-box diag-bad-border';
+  }
+  if (verdict) {
+    verdict.textContent = text;
+    verdict.className = cls;
+    verdict.removeAttribute('hidden');
+  }
+
+  btn.disabled = false;
+  btn.textContent = oldLabel;
+}
+
 /* ---------- Старт ---------- */
 function init() {
   render();
@@ -535,6 +654,8 @@ function init() {
   updateFavButton();
 
   $('#ab-check-all').addEventListener('click', () => checkAll(false));
+  const diagBtn = $('#ab-diag-run');
+  if (diagBtn) diagBtn.addEventListener('click', runDiagnostics);
   $('#ab-settings-toggle').addEventListener('click', () => {
     const panel = $('#ab-settings');
     const willHide = !panel.hasAttribute('hidden');

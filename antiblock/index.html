@@ -40,6 +40,88 @@
   <main>
     <section id="ab-cards" class="cards" aria-label="Сервисы"></section>
 
+    <section class="panel" aria-label="Диагностика сети">
+      <div class="panel-head">
+        <h2>🩺 Диагностика сети</h2>
+        <button type="button" class="btn primary" id="ab-diag-run">Запустить диагностику</button>
+      </div>
+      <p class="hint" id="diag-net">Диагностика проверяет прямой доступ к ключевым адресам и шифрованный DNS (DoH) — в том числе напрямую по IP — и говорит, где именно блокировка.</p>
+      <ul id="diag-results" class="diag-list"></ul>
+      <div id="diag-verdict" class="warn-box" hidden></div>
+      <details class="dns-guide">
+        <summary>Как бесплатно сменить DNS (инструкция)</summary>
+        <div class="info-body">
+          <h3>Android</h3>
+          <ul>
+            <li>Настройки → Сеть и интернет → <b>Частный DNS</b> (Private DNS) → вписать: <code>1dot1dot1dot1.cloudflare-dns.com</code> (Cloudflare) или <code>dns.google</code>.</li>
+          </ul>
+          <h3>iPhone / iPad</h3>
+          <ul>
+            <li>Официальное приложение <a href="https://1.1.1.1/" target="_blank" rel="noopener noreferrer">1.1.1.1</a> — тумблер включает шифрованный DNS в один клик.</li>
+          </ul>
+          <h3>Windows / macOS</h3>
+          <ul>
+            <li>Свойства сетевого адаптера → IPv4 → DNS: основной <code>1.1.1.1</code>, вспомогательный <code>8.8.8.8</code>.</li>
+            <li>Chrome/Edge: Настройки → Конфиденциальность и безопасность → <b>«Использовать безопасный DNS»</b> → Cloudflare (1.1.1.1).</li>
+          </ul>
+          <p class="hint">Смена DNS не скрывает трафик от провайдера, но защищает от подмены адресов — самой частой причины «Ютуб не открывается, а телега работает».</p>
+        </div>
+      </details>
+    </section>
+
+    <section class="panel" aria-label="Инструменты">
+      <h2>🧰 Инструменты: все бесплатные способы</h2>
+      <p class="hint">Страница сама не может стать VPN — но эти инструменты бесплатны и закрывают свою часть задачи. Отмечено, что работает, даже когда провайдер режет целые домены.</p>
+      <div class="alt-grid">
+        <div class="alt-card">
+          <b>Cloudflare 1.1.1.1 (WARP)</b>
+          Бесплатный и безлимитный: приложение-VPN + шифрованный DNS.
+          Самый простой старт: <a href="https://1.1.1.1/" target="_blank" rel="noopener noreferrer">1.1.1.1</a>.
+        </div>
+        <div class="alt-card">
+          <b>Tor Browser</b>
+          Труднее всего заблокировать (есть мосты-обходы):
+          <a href="https://www.torproject.org/" target="_blank" rel="noopener noreferrer">torproject.org</a>,
+          мосты — <a href="https://bridges.torproject.org/" target="_blank" rel="noopener noreferrer">bridges.torproject.org</a>.
+          Медленнее VPN, но работает почти всегда.
+        </div>
+        <div class="alt-card">
+          <b>Psiphon</b>
+          Бесплатный инструмент обхода с открытым кодом:
+          <a href="https://psiphon.ca/" target="_blank" rel="noopener noreferrer">psiphon.ca</a>.
+        </div>
+        <div class="alt-card">
+          <b>Свой WireGuard-VPN</b>
+          Свой и безлимитный, бесплатно на free-tier VPS — скрипт и руководство:
+          <a href="../vpn/">раздел «Свой VPN»</a>.
+        </div>
+        <div class="alt-card">
+          <b>Outline / Shadowsocks</b>
+          Протокол, похожий на обычный HTTPS-трафик (порт 443) — живучее WireGuard при DPI:
+          скрипт установки в разделе <a href="../vpn/">«Свой VPN»</a>, клиенты —
+          <a href="https://getoutline.org/" target="_blank" rel="noopener noreferrer">getoutline.org</a>.
+        </div>
+        <div class="alt-card">
+          <b>Telegram: MTProto-прокси</b>
+          Для Telegram отдельно от всего остального: каталог —
+          <a href="https://core.telegram.org/proxies" target="_blank" rel="noopener noreferrer">core.telegram.org/proxies</a>,
+          свои прокси — в «Настройках» этой страницы.
+        </div>
+        <div class="alt-card">
+          <b>ProtonVPN Free / Windscribe Free</b>
+          Бесплатные тарифы известных провайдеров:
+          <a href="https://protonvpn.com/" target="_blank" rel="noopener noreferrer">protonvpn.com</a>,
+          <a href="https://windscribe.com/" target="_blank" rel="noopener noreferrer">windscribe.com</a>.
+          Есть лимиты трафика.
+        </div>
+        <div class="alt-card">
+          <b>Смена DNS</b>
+          Если диагностика показала «подмену DNS» — начинай отсюда:
+          инструкция прямо в панели «Диагностика» выше.
+        </div>
+      </div>
+    </section>
+
     <section id="ab-settings" class="panel" hidden aria-label="Настройки">
       <div class="panel-head">
         <h2>Настройки</h2>

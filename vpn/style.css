@@ -210,6 +210,33 @@ ul.steps-list b, .panel b { color: var(--ink); }
 
 .cmd .btn { flex: none; }
 
+/* ---------- Таблица сравнения протоколов ---------- */
+.cmp-wrap { overflow-x: auto; margin: 8px 0; }
+
+.cmp {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  color: var(--ink-dim);
+}
+
+.cmp th, .cmp td {
+  border: 1px solid var(--line);
+  padding: 8px 10px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.cmp th {
+  color: var(--accent-2);
+  background: rgba(232, 180, 90, 0.06);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.cmp td b { color: var(--ink); }
+.cmp a { color: var(--accent-2); }
+
 /* ---------- Генератор ---------- */
 .gen-grid {
   display: grid;

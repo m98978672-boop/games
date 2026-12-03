@@ -26,6 +26,12 @@ const SERVICES = [
     methods: [
       { id: 'yt-m',   label: 'Мобильный сайт m.youtube.com',     url: 'https://m.youtube.com' },
       { id: 'yt-www', label: 'Классический сайт www.youtube.com', url: 'https://www.youtube.com' },
+      // Piped — второе семейство альтернативных клиентов (федерация инстансов).
+      // Список живой: https://github.com/TeamPiped/Piped/wiki/Instances
+      { id: 'yt-piped-1', label: 'Piped: piped.yt',              url: 'https://piped.yt' },
+      { id: 'yt-piped-2', label: 'Piped: piped.video',           url: 'https://piped.video' },
+      { id: 'yt-piped-3', label: 'Piped: projectsegfau.lt',      url: 'https://projectsegfau.lt' },
+      { id: 'yt-piped-4', label: 'Piped: privacydev.net',        url: 'https://privacydev.net' },
     ],
   },
   {
