@@ -35,6 +35,7 @@ function runWorksheet(engine, start, { secondStyle = null } = {}) {
   const T = engine.tools;
   let last = null; // последняя модель ИЛИ массив деталей
   let parts = null; // детали, созданные в шаге build.primitive с parts[]
+  let texture = null; // материал, сделанный шагом build.texGenerate
   let styleRuns = 0;
   const failedAt = [];
   for (const s of start.worksheet.steps) {
@@ -42,11 +43,28 @@ function runWorksheet(engine, start, { secondStyle = null } = {}) {
     try {
       if (s.tool === 'build.proportions') r = T.build.proportions(s.args);
       else if (s.tool === 'build.primitive' && s.args.parts) {
+        // Цвет детали ставится здесь же: build.paint запекает материал в
+        // текстуру и меш не перекрашивает.
         parts = s.args.parts.map((p) => T.build.primitive(p.primitive).data);
         last = parts;
         r = { ok: parts.every(Boolean) };
       } else if (s.tool === 'build.primitive') { r = T.build.primitive({ kind: 'box', ...s.args }); last = r.data; }
-      else if (s.tool === 'build.bevel' && Number.isInteger(s.args.part)) {
+      else if (s.tool === 'build.texGenerate') {
+        // Материал делает движок: лист даёт kind/цвета, а картинку рисует
+        // texGenerate. Пропускать этот шаг нельзя — именно он и есть ответ
+        // на «модель без текстуры = недоделка».
+        r = T.build.texGenerate(s.args);
+        texture = r.ok ? r.data : null;
+      } else if (s.tool === 'build.paint') {
+        // Красим КАЖДУЮ деталь до сборки: своя краска у детали, пока её
+        // вершины не сварены с соседями.
+        let painted = 0;
+        for (let i = 0; i < (parts ? parts.length : 0); i++) {
+          const pr = T.build.paint({ mesh: parts[i], color: s.args.color, color2: s.args.color2, size: 64, pattern: s.args.pattern, seed: 7 });
+          if (pr.ok) painted++;
+        }
+        r = { ok: painted > 0 && painted === (parts ? parts.length : 0), painted };
+      } else if (s.tool === 'build.bevel' && Number.isInteger(s.args.part)) {
         // Фаска ОДНОЙ детали до сборки: ссылка по номеру, как написано в листе.
         r = T.build.bevel({ mesh: parts[s.args.part], width: s.args.width });
         if (r.ok) parts[s.args.part] = r.data.mesh;
@@ -62,7 +80,7 @@ function runWorksheet(engine, start, { secondStyle = null } = {}) {
       } else if (s.tool === 'build.inspect') r = T.build.inspect({ mesh: last });
       else if (s.tool === 'build.probe') r = T.build.probe({ mesh: last });
       else if (s.tool === 'build.fillHoles') { r = T.build.fillHoles({ mesh: last }); if (r.ok) last = r.data.mesh; }
-      else if (s.tool === 'build.snapshot') r = T.build.snapshot({ mesh: last, views: s.args.views });
+      else if (s.tool === 'build.snapshot') r = T.build.snapshot({ mesh: last, views: s.args.views, ...(texture ? { texture } : {}) });
       else if (s.tool === 'build.subjectCheck') r = T.build.subjectCheck({ mesh: last, subject: s.args.subject });
       else if (s.tool === 'style.check') {
         styleRuns++;
@@ -79,7 +97,7 @@ function runWorksheet(engine, start, { secondStyle = null } = {}) {
       break;
     }
   }
-  return { failedAt, styleRuns };
+  return { failedAt, styleRuns, texture, last };
 }
 
 console.log('1. Лист отвечает на «что делать», а не «будь молодцом»');
@@ -195,6 +213,82 @@ console.log('\n6. Висящая модель не принимается, да�
   const fin = T.work.finish({ id }).data;
   check('финал не принят', fin.accepted === false, JSON.stringify(fin.problems));
   check('и сказано, что модель висит', has(fin.problems, 'висит в воздухе'), JSON.stringify(fin.problems));
+}
+
+console.log('\n7. Материал: модель без текстуры — недоделка, и это видно в картинке');
+{
+  const engine = createEngine({ packs: ['pack:ai-team'] });
+  const T = engine.tools;
+  const start = T.work.start({ goal: 'сделай стул' }).data;
+  const ws = start.worksheet;
+
+  // В листе есть шаг материала и шаг покраски — ДО сборки.
+  const texStep = ws.steps.find((s) => s.tool === 'build.texGenerate');
+  const combineIdx = ws.steps.findIndex((s) => s.tool === 'build.combine');
+  check('лист требует материал', Boolean(texStep), JSON.stringify(ws.steps.map((s) => s.tool)));
+  check('материал делается ДО сборки, а не после',
+    ws.steps.indexOf(texStep) < combineIdx,
+    `tex=${ws.steps.indexOf(texStep)} combine=${combineIdx}`);
+
+  // Цвет детали — часть примитива. Проверяем, что лист его РЕАЛЬНО передаёт:
+  // пока он этого не делал, «материал» существовал только в тексте шага, а
+  // модель оставалась залитой одним цветом (ровно та недоделка).
+  const partsStep = ws.steps.find((s) => s.tool === 'build.primitive' && s.args.parts);
+  const colorEverywhere = partsStep && partsStep.args.parts.every((p) => /^#[0-9a-f]{6}$/i.test(p.primitive.color || ''));
+  check('цвет задан у КАЖДОЙ детали', Boolean(colorEverywhere),
+    JSON.stringify(partsStep && partsStep.args.parts.map((p) => p.primitive.color)));
+  check('детали окрашены по-разному (не заливка)', partsStep
+    && new Set(partsStep.args.parts.map((p) => p.primitive.color)).size > 1,
+    JSON.stringify([...new Set(partsStep ? partsStep.args.parts.map((p) => p.primitive.color) : [])]));
+  check('цвета материала — числа, а не «красиво»',
+    /^#[0-9a-f]{6}$/i.test(texStep.args.baseColor) && /^#[0-9a-f]{6}$/i.test(texStep.args.accentColor),
+    JSON.stringify(texStep.args));
+  check('критерий готовности требует видимую текстуру',
+    has(ws.done, 'текстура'), JSON.stringify(ws.done));
+  check('и запрещает сдавать голую геометрию', has(ws.guard, 'голую геометрию'), JSON.stringify(ws.guard));
+
+  // Текстура реально попадает в картинку: считаем РАЗНЫЕ цвета на снимке.
+  T.work.start({ goal: 'сделай стул' });
+  const run = runWorksheet(engine, start);
+  check('лист прошёл дословно', run.failedAt.length === 0, JSON.stringify(run.failedAt));
+  check('материал создан', Boolean(run.texture));
+
+  const shotPlain = T.build.snapshot({ mesh: run.last, views: ['iso'], size: 64 });
+  const shotTex = T.build.snapshot({ mesh: run.last, views: ['iso'], size: 64, texture: run.texture });
+  const countColors = (base64) => {
+    const png = Buffer.from(base64, 'base64');
+    const set = new Set();
+    for (let i = 0; i < png.length; i += 7) set.add(png[i]);
+    return set.size;
+  };
+  const plain = countColors(shotPlain.data.base64);
+  const tex = countColors(shotTex.data.base64);
+  check('снимок с текстурой богаче однотонного', tex > plain + 2, `без: ${plain}, с текстурой: ${tex}`);
+  check('снимок не пустой', shotTex.data.bytes > 1000, String(shotTex.data.bytes));
+
+  // И главное: материал ВИДЕН в самом меше, а не только в шаге листа.
+  const mat = T.build.inspect({ mesh: run.last }).data.material;
+  check('после листа модель окрашена в несколько цветов', mat.painted === true && mat.colors > 1, JSON.stringify(mat));
+  check('и у неё есть развёртка под текстуру', mat.uvs === true && mat.uvSpan > 0.5, JSON.stringify(mat));
+}
+
+console.log('\n8. Материал измеряется числом, а не обещанием');
+{
+  const engine = createEngine({ packs: ['pack:ai-team'] });
+  const T = engine.tools;
+  const gray = T.build.combine({ parts: [
+    { mesh: T.build.primitive({ kind: 'box', w: 1, h: 1, d: 1 }).data, offset: [0, 0, 0] },
+  ] }).data;
+  const grayMat = T.build.inspect({ mesh: gray }).data.material;
+  check('голая модель: один материал', grayMat.colors === 1 && grayMat.painted === false, JSON.stringify(grayMat));
+
+  const two = T.build.combine({ parts: [
+    { mesh: T.build.primitive({ kind: 'box', w: 1, h: 0.1, d: 1, color: '#8a5a2b' }).data, offset: [0, 0.5, 0] },
+    { mesh: T.build.primitive({ kind: 'cylinder', r: 0.05, h: 0.5, color: '#3a2415' }).data, offset: [0.3, 0, 0.3] },
+  ] }).data;
+  const twoMat = T.build.inspect({ mesh: two }).data.material;
+  check('цвета деталей пережили сборку', twoMat.colors === 2 && twoMat.painted === true, JSON.stringify(twoMat));
+  check('развёртка есть у собранной модели', twoMat.uvs === true && twoMat.uvSpan > 0.5, JSON.stringify(twoMat));
 }
 
 console.log(`\n${failed === 0 ? '✓' : '✗'} Итог: ${passed} пройдено, ${failed} провалено`);

@@ -388,13 +388,29 @@ function normalize3(v) {
   return [v[0] / l, v[1] / l, v[2] / l];
 }
 
-const VIEW_AXES = {
+export const VIEW_AXES = {
   front: { right: [1, 0, 0], up: [0, 1, 0], look: [0, 0, -1], name: 'спереди' },
   back: { right: [-1, 0, 0], up: [0, 1, 0], look: [0, 0, 1], name: 'сзади' },
   left: { right: [0, 0, -1], up: [0, 1, 0], look: [-1, 0, 0], name: 'слева' },
   right: { right: [0, 0, 1], up: [0, 1, 0], look: [1, 0, 0], name: 'справа' },
   top: { right: [1, 0, 0], up: [0, 0, 1], look: [0, -1, 0], name: 'сверху' },
-  iso: { right: [0.7071, 0, -0.7071], up: [0.4082, 0.8165, 0.4082], look: [0.577, -0.577, 0.577], name: 'изометрия' },
+  /* Две изометрии, и обе нужны.
+
+     `iso` — камера СЗАДИ (look = (-0.577,-0.577,-0.577), up = (-0.4082, 0.8165,
+     -0.4082)): она показывает сиденье сверху и спинку за ним, то есть ровно
+     то, что делает стул стулом. Это исторически основная камера, и менять её
+     нельзя: с камеры «спереди» спинка закрывает сиденье, и стул на снимке
+     читается плохо.
+
+     `isoFront` — та же изометрия с ПЕРЕДНЕЙ стороны (look = (0.577,-0.577,
+     0.577)). Обе ортогональны (up·look = 0) — я это проверил замером, а не на
+     глаз: у старой камеры up·look тоже было 0, и мой первый вывод «камера
+     смотрит снизу» оказался неверным. Разница между ними — только сторона
+     обзора.
+
+     Обе оси — единичные и взаимно перпендикулярные; тест это держит. */
+  iso: { right: [0.7071, 0, -0.7071], up: [-0.4082, 0.8165, -0.4082], look: [-0.577, -0.577, -0.577], name: 'изометрия' },
+  isoFront: { right: [0.7071, 0, -0.7071], up: [0.4082, 0.8165, 0.4082], look: [0.577, -0.577, 0.577], name: 'изометрия спереди' },
 };
 
 function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
@@ -402,7 +418,24 @@ function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
 /**
  * Один вид: массив RGB (по 3 байта) + глубина для наложения.
  */
-function renderView(positions, indices, view, { width, height, bounds, color }) {
+/* Цвета элемента текстуры по UV: без этого снимок модели — однотонная
+   фигурка, а текстура, которую движок сгенерировал, нигде не видна. Раньше
+   build.snapshot вообще не знал про текстуры: в картинке стула было ДВА
+   цвета — фон и подпись ракурса. */
+function sampleTexture(texture, u, v) {
+  if (!texture || !texture.pixels || !texture.width) return null;
+  const w = texture.width;
+  const h = texture.height;
+  // Острова развёртки лежат в 0..1; за краем — повтор, как в игровом сэмплере.
+  let tu = Math.floor(((u % 1) + 1) % 1 * w);
+  let tv = Math.floor((1 - (((v % 1) + 1) % 1)) * h); // PNG-строка 0 сверху
+  if (tu < 0) tu = 0; if (tu >= w) tu = w - 1;
+  if (tv < 0) tv = 0; if (tv >= h) tv = h - 1;
+  const px = texture.pixels[tv * w + tu] >>> 0;
+  return [px & 0xff, (px >>> 8) & 0xff, (px >>> 16) & 0xff];
+}
+
+function renderView(positions, indices, view, { width, height, bounds, color, uvs = null, texture = null }) {
   const { right, up, look } = view;
   const rgb = new Uint8Array(width * height * 3).fill(0);
   const bg = [24, 26, 32];
@@ -485,7 +518,13 @@ function renderView(positions, indices, view, { width, height, bounds, color }) 
     const ndl = Math.max(0, dot([nx, ny, nz], L));
     const spec = Math.pow(Math.max(0, dot([nx, ny, nz], H)), 24);
     const shade = 0.22 + 0.78 * ndl;
-    const px = base.map((c) => Math.min(255, Math.round(c * shade + 255 * spec * 0.28)));
+    // Текстура сэмплится ПО ПИКСЕЛЮ: UV интерполируются теми же весами, что
+    // и глубина. Один образец на треугольник дал бы плоское пятно — то есть
+    // ровно ту «недоделку», из-за которой снимок и перестал быть доказательством.
+    const uvOk = Boolean(texture && uvs && uvs.length >= (indices[t * 3 + 2] + 1) * 2);
+    const su0 = uvs ? uvs[ia * 2] : 0, sv0 = uvs ? uvs[ia * 2 + 1] : 0;
+    const su1 = uvs ? uvs[ib * 2] : 0, sv1 = uvs ? uvs[ib * 2 + 1] : 0;
+    const su2 = uvs ? uvs[ic * 2] : 0, sv2 = uvs ? uvs[ic * 2 + 1] : 0;
 
     for (let y = minY; y <= maxY; y++) {
       for (let x = minX; x <= maxX; x++) {
@@ -497,9 +536,15 @@ function renderView(positions, indices, view, { width, height, bounds, color }) 
         const idx = y * width + x;
         if (d <= depth[idx]) continue; // больше depth = ближе к камере (look направлен от неё)
         depth[idx] = d;
-        rgb[idx * 3] = px[0];
-        rgb[idx * 3 + 1] = px[1];
-        rgb[idx * 3 + 2] = px[2];
+        let src = base;
+        if (uvOk) {
+          const u = su0 * w2 + su1 * w0 + su2 * w1;
+          const v = sv0 * w2 + sv1 * w0 + sv2 * w1;
+          src = sampleTexture(texture, u, v) || base;
+        }
+        rgb[idx * 3] = Math.min(255, Math.round(src[0] * shade + 255 * spec * 0.28));
+        rgb[idx * 3 + 1] = Math.min(255, Math.round(src[1] * shade + 255 * spec * 0.28));
+        rgb[idx * 3 + 2] = Math.min(255, Math.round(src[2] * shade + 255 * spec * 0.28));
       }
     }
   }
@@ -685,10 +730,21 @@ export function renderMeshViews(positions, indices, {
   format = 'png',
   color = '#8fb8d8',
   labels = true,
+  uvs = null,
+  texture = null,
 } = {}) {
+  // Регистр не должен ломать имя: 'isoFront' после toLowerCase превращался в
+  // 'isofront', которого в VIEW_AXES нет, и вид молча выбрасывался — список
+  // оставался пустым, а вызывающий получал RC-103 «неизвестные виды» на
+  // правильном имени.
   const list = (Array.isArray(views) && views.length ? views : ['front', 'iso', 'top'])
-    .map((v) => String(v).toLowerCase())
-    .filter((v) => VIEW_AXES[v]);
+    .map((v) => {
+      const key = String(v);
+      if (VIEW_AXES[key]) return key;
+      const lower = key.toLowerCase();
+      return Object.keys(VIEW_AXES).find((k) => k.toLowerCase() === lower) || null;
+    })
+    .filter(Boolean);
   if (!list.length) {
     throw new RatCoreError('RC-103', `Неизвестные виды: ${views.join(', ')}`,
       `Допустимы: ${Object.keys(VIEW_AXES).join(', ')}.`);
@@ -709,7 +765,7 @@ export function renderMeshViews(positions, indices, {
   }
   const rgb = new Uint8Array(width * height * 3).fill(0);
   list.forEach((name, i) => {
-    const tile = renderView(positions, indices, VIEW_AXES[name], { width: px, height: px, color });
+    const tile = renderView(positions, indices, VIEW_AXES[name], { width: px, height: px, color, uvs, texture });
     for (let y = 0; y < px; y++) {
       for (let x = 0; x < px; x++) {
         const src = (y * px + x) * 3;

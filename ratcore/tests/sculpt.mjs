@@ -18,8 +18,9 @@
 // 4. Картинка и измерения действительно что-то возвращают: PNG начинается с
 //    сигнатуры, у куба объём 0.48, один кусок, симметрия по X = 1.
 
+import zlib from 'node:zlib';
 import { createEngine } from '../ratcore.js';
-import { encodePng, probeMesh, renderMeshViews } from '../src/assets/mesh-inspect.js';
+import { encodePng, probeMesh, renderMeshViews, VIEW_AXES } from '../src/assets/mesh-inspect.js';
 
 let passed = 0;
 let failed = 0;
@@ -500,6 +501,113 @@ console.log('\n13. Модули напрямую: без обвязки движ
   check('probeMesh видит один кусок', p.islands === 1, String(p.islands));
   const shot = renderMeshViews(positions, indices, { views: ['iso'], size: 64 });
   check('renderMeshViews отдаёт base64', typeof shot.base64 === 'string' && shot.base64.length > 100);
+
+  /* Все камеры снимка обязаны быть ортогональными и единичными.
+     Регресс, ради которого это написано: я «починил» изометрию, решив по
+     картинке, что камера смотрит снизу. Замер показал обратное — у старой
+     камеры up·look = 0, то есть базис был в порядке; разница была только в
+     стороне обзора (сзади/спереди). Ошибка была не в камере, а в выводе.
+     Теперь проверяется то, что действительно должно выполняться всегда:
+     базис ортонормален, камера смотрит сверху (look.y < 0), «вверх» направлен
+     вверх (up.y > 0). */
+  const dotT = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const norm = (a) => Math.hypot(a[0], a[1], a[2]);
+  for (const [key, cam] of Object.entries(VIEW_AXES)) {
+    check(`${key}: базис ортонормален`,
+      Math.abs(dotT(cam.up, cam.look)) < 1e-3 && Math.abs(dotT(cam.up, cam.right)) < 1e-3
+      && Math.abs(dotT(cam.right, cam.look)) < 1e-3
+      && Math.abs(norm(cam.up) - 1) < 1e-3 && Math.abs(norm(cam.look) - 1) < 1e-3,
+      `up·look=${dotT(cam.up, cam.look).toFixed(4)}, up·right=${dotT(cam.up, cam.right).toFixed(4)}`);
+    // Горизонтальные виды смотрят ПАРАЛЛЕЛЬНО полу (look.y = 0) — это норма,
+    // а не признак «снизу». Сверху смотрит только вид top, и у него взгляд
+    // должен идти вниз. Для остальных важно одно: «вверх» не перевёрнут.
+    const looksDown = key === 'top' ? cam.look[1] < -0.5 : cam.look[1] <= 1e-6;
+    const notUpsideDown = key === 'top' ? true : cam.up[1] > 0.1;
+    check(`${key}: не смотрит снизу и не перевёрнут`, looksDown && notUpsideDown,
+      `look.y=${cam.look[1]}, up.y=${cam.up[1]}`);
+  }
+
+  /* И сама картинка не перевёрнута: куб 0.4×0.4 в основании и 2 м высотой.
+     Модель стоит на полу — значит её масса в кадре ниже середины. Это
+     проверка РЕНДЕРА, а не базиса: если в растеризаторе перепутать знак Y
+     экрана, базис останется красивым, а картинка станет вверх ногами. */
+  const tallPos = new Float32Array([
+    -0.2, 0, -0.2, 0.2, 0, -0.2, 0.2, 0, 0.2, -0.2, 0, 0.2,
+    -0.2, 2, -0.2, 0.2, 2, -0.2, 0.2, 2, 0.2, -0.2, 2, 0.2,
+  ]);
+  const tallIdx = new Uint32Array([
+    0, 1, 2, 0, 2, 3, 3, 2, 6, 3, 6, 7, 4, 5, 1, 4, 1, 0,
+    5, 6, 2, 5, 2, 1, 7, 4, 0, 7, 0, 3, 6, 5, 4, 6, 4, 7,
+  ]);
+  // Только наклонные и верхние виды: у вида «спереди» вертикальная ось
+  // совпадает с look, и высота проецируется по up — массу низа и верха там
+  // не различить, поэтому проверка касается именно изометрии.
+  for (const view of ['iso', 'isoFront']) {
+    const shot = renderMeshViews(tallPos, tallIdx, { views: [view], size: 96, labels: false, format: 'png' });
+    // Декодируем PNG по-настоящему: фильтры строк и zlib. Оценка по сырым
+    // байтам бессмысленна — они не в порядке пикселей, и на ней я уже
+    // получил ложный ноль с «равенством» верха и низа.
+    const rgba = decodePngRgb(Buffer.from(shot.base64, 'base64'));
+    let filledTop = 0; let filledBottom = 0;
+    for (let y = 0; y < rgba.height; y++) {
+      for (let x = 0; x < rgba.width; x++) {
+        const i = (y * rgba.width + x) * 3;
+        const isBg = rgba.rgb[i] === 24 && rgba.rgb[i + 1] === 26 && rgba.rgb[i + 2] === 32;
+        if (isBg) continue;
+        if (y < rgba.height / 2) filledTop++; else filledBottom++;
+      }
+    }
+    check(`${view}: модель стоит, а не перевёрнута`, filledBottom > filledTop,
+      `низ ${filledBottom} / верх ${filledTop}`);
+  }
+}
+
+/** Минимальный декодер PNG: 8 бит, RGB или RGBA, без интерлейса. */
+function decodePngRgb(buf) {
+  let off = 8; // сигнатура
+  let width = 0; let height = 0; let colorType = 6; const idat = [];
+  while (off < buf.length) {
+    const len = buf.readUInt32BE(off);
+    const type = buf.toString('ascii', off + 4, off + 8);
+    const body = buf.subarray(off + 8, off + 8 + len);
+    if (type === 'IHDR') {
+      width = body.readUInt32BE(0);
+      height = body.readUInt32BE(4);
+      colorType = body[9];
+    } else if (type === 'IDAT') idat.push(body);
+    else if (type === 'IEND') break;
+    off += 12 + len;
+  }
+  const raw = zlib.inflateSync(Buffer.concat(idat));
+  const bpp = colorType === 6 ? 4 : 3;
+  const stride = width * bpp;
+  const out = Buffer.alloc(height * stride);
+  let pos = 0;
+  for (let y = 0; y < height; y++) {
+    const filter = raw[pos++];
+    const row = raw.subarray(pos, pos + stride); pos += stride;
+    const cur = out.subarray(y * stride, (y + 1) * stride);
+    const prev = y > 0 ? out.subarray((y - 1) * stride, y * stride) : null;
+    for (let i = 0; i < stride; i++) {
+      const a = i >= bpp ? cur[i - bpp] : 0;
+      const b = prev ? prev[i] : 0;
+      const c = prev && i >= bpp ? prev[i - bpp] : 0;
+      let v = row[i];
+      if (filter === 1) v += a;
+      else if (filter === 2) v += b;
+      else if (filter === 3) v += (a + b) >> 1;
+      else if (filter === 4) {
+        const p = a + b - c; const pa = Math.abs(p - a); const pb = Math.abs(p - b); const pc = Math.abs(p - c);
+        v += (pa <= pb && pa <= pc) ? a : (pb <= pc ? b : c);
+      }
+      cur[i] = v & 0xff;
+    }
+  }
+  const rgb = new Uint8Array(width * height * 3);
+  for (let p2 = 0, q = 0; p2 < width * height; p2++, q += bpp) {
+    rgb[p2 * 3] = out[q]; rgb[p2 * 3 + 1] = out[q + 1]; rgb[p2 * 3 + 2] = out[q + 2];
+  }
+  return { width, height, rgb };
 }
 
 console.log(`\nПРАВКА ФОРМЫ КАК В БЛЕНДЕРЕ: ${passed} пройдено, ${failed} провалено`);

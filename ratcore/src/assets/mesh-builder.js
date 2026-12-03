@@ -2095,7 +2095,17 @@ export function combineGeometries(parts, color = '#88b4d8', { preserveColors = f
   const geom = keepBuffers
     ? finalizeGeometry(pos, idx, uv, color, { normals: new Float32Array(nrm), stitch })
     : finalizeGeometry(pos, idx, null, color, { stitch });
-  if (preserveColors) geom.buffers.colors = new Uint32Array(colors);
+  if (preserveColors) {
+    /* Длину выравниваем: finalizeGeometry может добавить вершины (разрез
+       T-стыков), а массив цветов собирался по старым. Раньше буфер оставался
+       коротким — 344 цвета на 350 вершин, — и любая следующая правка его
+       отбрасывала: у стула после build.fillHoles три цвета сходились в один.
+       Новая вершина наследует цвет последней добавленной: она появилась при
+       разрезе грани и принадлежит той же детали. */
+    const colorsOut = new Uint32Array(geom.buffers.positions.length / 3);
+    for (let i = 0; i < colorsOut.length; i++) colorsOut[i] = colors[i] !== undefined ? colors[i] : colors[colors.length - 1];
+    geom.buffers.colors = colorsOut;
+  }
   if (!stitch) return geom;
   const repaired = stitchTJunctions(geom.buffers);
   if (!repaired.splits) return geom;
@@ -2109,7 +2119,12 @@ export function combineGeometries(parts, color = '#88b4d8', { preserveColors = f
     color,
     geom.buffers.normals ? { normals: new Float32Array(geom.buffers.normals) } : {},
   );
-  if (preserveColors) out.buffers.colors = geom.buffers.colors;
+  if (preserveColors) {
+    const src = geom.buffers.colors;
+    const outC = new Uint32Array(out.buffers.positions.length / 3);
+    for (let i = 0; i < outC.length; i++) outC[i] = src[i] !== undefined ? src[i] : src[src.length - 1];
+    out.buffers.colors = outC;
+  }
   return out;
 }
 

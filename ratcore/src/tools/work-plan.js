@@ -153,6 +153,26 @@ export const RECIPES = Object.freeze({
    вскрылись баги самой проверки (крыша «отсутствовала» у любой модели). */
 export const VERIFIED_RECIPES = Object.freeze(['chair', 'table', 'bottle', 'mug', 'car', 'sword', 'house', 'lamp']);
 
+/* Материал: какая текстура и какой цвет — часть рецепта, а не «потом покрашу».
+   Раньше рецепт заканчивался сборкой, и работа сдавалась голой геометрией:
+   снимок стула содержал ДВА цвета — фон и подпись ракурса. Краски нет, значит
+   модель недоделана, и заказчик справедливо называл это недоделкой.
+
+   Значения подобраны под предмет, а не «по вкусу»: дерево для мебели, металл
+   для машины и меча, ткань для абажура. Это ДЕФОЛТ — своё решение поверх
+   приветствуется, поэтому шаг текстуры идёт с этими числами, но их можно
+   заменить. */
+export const MATERIALS = Object.freeze({
+  chair: { kind: 'wood', baseColor: '#8a5a2b', accentColor: '#5c3a18', pattern: 'grain', partColors: ['#8a5a2b', '#7a4f26', '#4a2e18'], why: 'дерево: сиденье и спинка из массива, ноги темнее' },
+  table: { kind: 'wood', baseColor: '#7d5233', accentColor: '#4d301c', pattern: 'grain', partColors: ['#7d5233', '#6d462b', '#4d301c'], why: 'дерево: столешница и ножки' },
+  bottle: { kind: 'panels', baseColor: '#9fd6c8', accentColor: '#4f8f84', pattern: 'glassy', partColors: ['#9fd6c8', '#7fc0b2', '#4f8f84'], why: 'стекло: зелёное, с бликом по граням' },
+  mug: { kind: 'noise', baseColor: '#d8d2c4', accentColor: '#a89f8e', pattern: 'ceramic', partColors: ['#d8d2c4', '#c9c2b2', '#a89f8e'], why: 'керамика: тёплый светлый тон' },
+  car: { kind: 'metal', baseColor: '#9c2f2f', accentColor: '#5d1a1a', pattern: 'paint', partColors: ['#9c2f2f', '#7e2424', '#2b2b2b'], why: 'краска по металлу' },
+  sword: { kind: 'metal', baseColor: '#b9c2cc', accentColor: '#5e6a76', pattern: 'steel', partColors: ['#b9c2cc', '#8d98a4', '#5e3a20'], why: 'сталь: клинок светлее рукояти' },
+  house: { kind: 'bricks', baseColor: '#b06a4a', accentColor: '#7d4630', pattern: 'masonry', partColors: ['#b06a4a', '#9a5a3e', '#5c4438'], why: 'кладка стен; крыша перекрашивается отдельно' },
+  lamp: { kind: 'noise', baseColor: '#e8d9a8', accentColor: '#b89b5e', pattern: 'fabric', partColors: ['#e8d9a8', '#c9b877', '#8a7a4a'], why: 'ткань абажура: тёплый свет' },
+});
+
 /** Примитив, в котором нет таких параметров — не повод падать: оставляем как есть и предупреждаем. */
 function recipeFor(subjectId) {
   if (!VERIFIED_RECIPES.includes(subjectId)) return null;
@@ -198,11 +218,18 @@ export function buildWorksheet({ taskType = 'mesh', goal = '', subject = null, g
 
   // ── 3. Сборка: рецепт с готовыми числами ──
   if (recipe && taskType !== 'analog') {
+    // Цвет — ЧАСТЬ детали, а не отдельная операция поверх. build.paint
+    // запекает материал детали в текстуру (и отдаёт текстуру), но сам меш не
+    // перекрашивает: цвет задаётся при создании примитива. Пока лист обещал
+    // «наложить материал» шагом paint, работа выглядела сделанной, а модель
+    // оставалась однотонной — ровно та недоделка, о которой шла речь.
+    const material = MATERIALS[guide ? guide.id : null] || null;
+    const partColor = (i) => (material ? material.partColors[Math.min(i, material.partColors.length - 1)] : undefined);
     steps.push(step(steps.length + 1,
       `Собрать основу: ${recipe.what}`,
       'build.primitive',
-      { parts: recipe.parts.map((p) => ({ note: p.note, primitive: p.primitive })) },
-      `детали по одной, затем ${recipe.assembly}`));
+      { parts: recipe.parts.map((p, i) => ({ note: p.note, primitive: { ...p.primitive, ...(partColor(i) ? { color: partColor(i) } : {}) } })) },
+      `детали по одной, затем ${recipe.assembly}. Цвет — в каждом примитиве: он переживёт сборку, потому что combine сохраняет цвета деталей`));
     // Фаска КАЖДОЙ ДЕТАЛИ ДО сборки, а не после — это порядок, в котором
     // работает человек: сначала скруглил деталь, потом собрал.
     //
@@ -217,6 +244,13 @@ export function buildWorksheet({ taskType = 'mesh', goal = '', subject = null, g
         'build.bevel',
         { part: i, width: 0.003 },
         'фаска по ОДНОЙ детали, до сборки. На собранной модели этого делать нельзя: детали стоят встык, их вершины общие, и фаска рвёт стык (RC-211)'));
+    }
+    if (material) {
+      steps.push(step(steps.length + 1,
+        `Сделать материал: ${material.why}`,
+        'build.texGenerate',
+        { kind: material.kind, width: 128, height: 128, baseColor: material.baseColor, accentColor: material.accentColor, seed: 7 },
+        'текстура генерируется движком из чисел и попадает в снимок: без неё картинка однотонная'));
     }
     steps.push(step(steps.length + 1,
       'Соединить детали в одну модель',
@@ -259,8 +293,8 @@ export function buildWorksheet({ taskType = 'mesh', goal = '', subject = null, g
   steps.push(step(steps.length + 1,
     'Посмотреть глазами',
     'build.snapshot',
-    { mesh: '<последняя модель>', views: ['front', 'iso'] },
-    'снимок — доказательство, что форму видели. Без него «похоже» утверждать нельзя'));
+    { mesh: '<последняя модель>', views: ['front', 'iso'], ...(guide && MATERIALS[guide.id] ? { texture: '<материал из шага texGenerate>' } : {}) },
+    'снимок — доказательство, что форму видели. Передай texture: без него картинка однотонная, и по ней не видно, наложен ли материал'));
   if (guide) {
     // Опоры: висящий стул проходит все числа и всё равно не стул. Примитивы
     // рождаются низом на ноль, поэтому «низ модели на нуле» — это проверка
@@ -306,7 +340,8 @@ export function buildWorksheet({ taskType = 'mesh', goal = '', subject = null, g
   if (guide) done.push(`форма проходит build.subjectCheck (mismatch: false)`);
   done.push('build.inspect: open = 0 и nonManifold = 0');
   done.push('build.probe: placement.onGround = true (модель стоит на полу)');
-  done.push('build.snapshot сделан (форму видели)');
+  done.push('build.snapshot сделан и на нём ВИДНА текстура (не один цвет)');
+  if (MATERIALS[guide ? guide.id : null]) done.push('материал создан build.texGenerate и наложен на детали до сборки');
   if (taskType === 'analog') done.push('style.check дважды: сходство ≥ 62%, своё лицо ≥ 40%, и оно ВЫРОСЛО между замерами');
   done.push('work.finish({ claimedDone: true }) вернул done: true');
 
@@ -317,6 +352,7 @@ export function buildWorksheet({ taskType = 'mesh', goal = '', subject = null, g
     'не считай «посмотрел» проверкой: проверка — это числа (inspect / probe / subjectCheck)',
   ];
   if (taskType === 'analog') guard.push('не делай копию: 100% сходства и 0% своего — это повтор, его вернут');
+  guard.push('не сдавай голую геометрию: модель без материала — недоделка, даже если все числа сошлись');
 
   const firstMove = steps[0] || null;
   return {

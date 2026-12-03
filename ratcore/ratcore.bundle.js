@@ -3071,7 +3071,17 @@ function combineGeometries(parts, color = '#88b4d8', { preserveColors = false, s
   const geom = keepBuffers
     ? finalizeGeometry(pos, idx, uv, color, { normals: new Float32Array(nrm), stitch })
     : finalizeGeometry(pos, idx, null, color, { stitch });
-  if (preserveColors) geom.buffers.colors = new Uint32Array(colors);
+  if (preserveColors) {
+    /* Длину выравниваем: finalizeGeometry может добавить вершины (разрез
+       T-стыков), а массив цветов собирался по старым. Раньше буфер оставался
+       коротким — 344 цвета на 350 вершин, — и любая следующая правка его
+       отбрасывала: у стула после build.fillHoles три цвета сходились в один.
+       Новая вершина наследует цвет последней добавленной: она появилась при
+       разрезе грани и принадлежит той же детали. */
+    const colorsOut = new Uint32Array(geom.buffers.positions.length / 3);
+    for (let i = 0; i < colorsOut.length; i++) colorsOut[i] = colors[i] !== undefined ? colors[i] : colors[colors.length - 1];
+    geom.buffers.colors = colorsOut;
+  }
   if (!stitch) return geom;
   const repaired = stitchTJunctions(geom.buffers);
   if (!repaired.splits) return geom;
@@ -3085,7 +3095,12 @@ function combineGeometries(parts, color = '#88b4d8', { preserveColors = false, s
     color,
     geom.buffers.normals ? { normals: new Float32Array(geom.buffers.normals) } : {},
   );
-  if (preserveColors) out.buffers.colors = geom.buffers.colors;
+  if (preserveColors) {
+    const src = geom.buffers.colors;
+    const outC = new Uint32Array(out.buffers.positions.length / 3);
+    for (let i = 0; i < outC.length; i++) outC[i] = src[i] !== undefined ? src[i] : src[src.length - 1];
+    out.buffers.colors = outC;
+  }
   return out;
 }
 
@@ -4788,7 +4803,23 @@ const VIEW_AXES = {
   left: { right: [0, 0, -1], up: [0, 1, 0], look: [-1, 0, 0], name: 'слева' },
   right: { right: [0, 0, 1], up: [0, 1, 0], look: [1, 0, 0], name: 'справа' },
   top: { right: [1, 0, 0], up: [0, 0, 1], look: [0, -1, 0], name: 'сверху' },
-  iso: { right: [0.7071, 0, -0.7071], up: [0.4082, 0.8165, 0.4082], look: [0.577, -0.577, 0.577], name: 'изометрия' },
+  /* Две изометрии, и обе нужны.
+
+     `iso` — камера СЗАДИ (look = (-0.577,-0.577,-0.577), up = (-0.4082, 0.8165,
+     -0.4082)): она показывает сиденье сверху и спинку за ним, то есть ровно
+     то, что делает стул стулом. Это исторически основная камера, и менять её
+     нельзя: с камеры «спереди» спинка закрывает сиденье, и стул на снимке
+     читается плохо.
+
+     `isoFront` — та же изометрия с ПЕРЕДНЕЙ стороны (look = (0.577,-0.577,
+     0.577)). Обе ортогональны (up·look = 0) — я это проверил замером, а не на
+     глаз: у старой камеры up·look тоже было 0, и мой первый вывод «камера
+     смотрит снизу» оказался неверным. Разница между ними — только сторона
+     обзора.
+
+     Обе оси — единичные и взаимно перпендикулярные; тест это держит. */
+  iso: { right: [0.7071, 0, -0.7071], up: [-0.4082, 0.8165, -0.4082], look: [-0.577, -0.577, -0.577], name: 'изометрия' },
+  isoFront: { right: [0.7071, 0, -0.7071], up: [0.4082, 0.8165, 0.4082], look: [0.577, -0.577, 0.577], name: 'изометрия спереди' },
 };
 
 function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
@@ -4796,7 +4827,24 @@ function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
 /**
  * Один вид: массив RGB (по 3 байта) + глубина для наложения.
  */
-function renderView(positions, indices, view, { width, height, bounds, color }) {
+/* Цвета элемента текстуры по UV: без этого снимок модели — однотонная
+   фигурка, а текстура, которую движок сгенерировал, нигде не видна. Раньше
+   build.snapshot вообще не знал про текстуры: в картинке стула было ДВА
+   цвета — фон и подпись ракурса. */
+function sampleTexture(texture, u, v) {
+  if (!texture || !texture.pixels || !texture.width) return null;
+  const w = texture.width;
+  const h = texture.height;
+  // Острова развёртки лежат в 0..1; за краем — повтор, как в игровом сэмплере.
+  let tu = Math.floor(((u % 1) + 1) % 1 * w);
+  let tv = Math.floor((1 - (((v % 1) + 1) % 1)) * h); // PNG-строка 0 сверху
+  if (tu < 0) tu = 0; if (tu >= w) tu = w - 1;
+  if (tv < 0) tv = 0; if (tv >= h) tv = h - 1;
+  const px = texture.pixels[tv * w + tu] >>> 0;
+  return [px & 0xff, (px >>> 8) & 0xff, (px >>> 16) & 0xff];
+}
+
+function renderView(positions, indices, view, { width, height, bounds, color, uvs = null, texture = null }) {
   const { right, up, look } = view;
   const rgb = new Uint8Array(width * height * 3).fill(0);
   const bg = [24, 26, 32];
@@ -4879,7 +4927,13 @@ function renderView(positions, indices, view, { width, height, bounds, color }) 
     const ndl = Math.max(0, dot([nx, ny, nz], L));
     const spec = Math.pow(Math.max(0, dot([nx, ny, nz], H)), 24);
     const shade = 0.22 + 0.78 * ndl;
-    const px = base.map((c) => Math.min(255, Math.round(c * shade + 255 * spec * 0.28)));
+    // Текстура сэмплится ПО ПИКСЕЛЮ: UV интерполируются теми же весами, что
+    // и глубина. Один образец на треугольник дал бы плоское пятно — то есть
+    // ровно ту «недоделку», из-за которой снимок и перестал быть доказательством.
+    const uvOk = Boolean(texture && uvs && uvs.length >= (indices[t * 3 + 2] + 1) * 2);
+    const su0 = uvs ? uvs[ia * 2] : 0, sv0 = uvs ? uvs[ia * 2 + 1] : 0;
+    const su1 = uvs ? uvs[ib * 2] : 0, sv1 = uvs ? uvs[ib * 2 + 1] : 0;
+    const su2 = uvs ? uvs[ic * 2] : 0, sv2 = uvs ? uvs[ic * 2 + 1] : 0;
 
     for (let y = minY; y <= maxY; y++) {
       for (let x = minX; x <= maxX; x++) {
@@ -4891,9 +4945,15 @@ function renderView(positions, indices, view, { width, height, bounds, color }) 
         const idx = y * width + x;
         if (d <= depth[idx]) continue; // больше depth = ближе к камере (look направлен от неё)
         depth[idx] = d;
-        rgb[idx * 3] = px[0];
-        rgb[idx * 3 + 1] = px[1];
-        rgb[idx * 3 + 2] = px[2];
+        let src = base;
+        if (uvOk) {
+          const u = su0 * w2 + su1 * w0 + su2 * w1;
+          const v = sv0 * w2 + sv1 * w0 + sv2 * w1;
+          src = sampleTexture(texture, u, v) || base;
+        }
+        rgb[idx * 3] = Math.min(255, Math.round(src[0] * shade + 255 * spec * 0.28));
+        rgb[idx * 3 + 1] = Math.min(255, Math.round(src[1] * shade + 255 * spec * 0.28));
+        rgb[idx * 3 + 2] = Math.min(255, Math.round(src[2] * shade + 255 * spec * 0.28));
       }
     }
   }
@@ -5079,10 +5139,21 @@ function renderMeshViews(positions, indices, {
   format = 'png',
   color = '#8fb8d8',
   labels = true,
+  uvs = null,
+  texture = null,
 } = {}) {
+  // Регистр не должен ломать имя: 'isoFront' после toLowerCase превращался в
+  // 'isofront', которого в VIEW_AXES нет, и вид молча выбрасывался — список
+  // оставался пустым, а вызывающий получал RC-103 «неизвестные виды» на
+  // правильном имени.
   const list = (Array.isArray(views) && views.length ? views : ['front', 'iso', 'top'])
-    .map((v) => String(v).toLowerCase())
-    .filter((v) => VIEW_AXES[v]);
+    .map((v) => {
+      const key = String(v);
+      if (VIEW_AXES[key]) return key;
+      const lower = key.toLowerCase();
+      return Object.keys(VIEW_AXES).find((k) => k.toLowerCase() === lower) || null;
+    })
+    .filter(Boolean);
   if (!list.length) {
     throw new RatCoreError('RC-103', `Неизвестные виды: ${views.join(', ')}`,
       `Допустимы: ${Object.keys(VIEW_AXES).join(', ')}.`);
@@ -5103,7 +5174,7 @@ function renderMeshViews(positions, indices, {
   }
   const rgb = new Uint8Array(width * height * 3).fill(0);
   list.forEach((name, i) => {
-    const tile = renderView(positions, indices, VIEW_AXES[name], { width: px, height: px, color });
+    const tile = renderView(positions, indices, VIEW_AXES[name], { width: px, height: px, color, uvs, texture });
     for (let y = 0; y < px; y++) {
       for (let x = 0; x < px; x++) {
         const src = (y * px + x) * 3;
@@ -5120,6 +5191,7 @@ function renderMeshViews(positions, indices, {
     exports["meshIslands"] = meshIslands;
     exports["heightProfile"] = heightProfile;
     exports["probeMesh"] = probeMesh;
+    exports["VIEW_AXES"] = VIEW_AXES;
     exports["encodePng"] = encodePng;
     exports["toBase64"] = toBase64;
     exports["renderMeshViews"] = renderMeshViews;
@@ -6213,6 +6285,7 @@ function planarUnwrap(positions, indices, { mode = 'cylindrical', tile = 1 } = {
  */
 function paintTexture(positions, indices, {
   mode = 'solid', color = '#8fb8d8', color2 = null, size = 256, seed = 1, pattern = 'rough',
+  uvs: ownUvs = null,
 } = {}) {
   const width = Math.max(8, Math.min(1024, Math.round(size)));
   const height = width;
@@ -6221,7 +6294,14 @@ function paintTexture(positions, indices, {
   const bounds = computeBounds(positions);
   const base = parseColor(color);
   const second = color2 ? parseColor(color2) : null;
-  const uvs = planarUnwrap(positions, indices, { mode: 'cylindrical' }).uvs;
+  /* Развёртка для запекания — ТА ЖЕ, по которой потом читают текстуру.
+     Раньше здесь всегда считалась цилиндрическая проекция, а снимок читал
+     текстуру по UV самого меша: две разные карты. Краска ложилась «примерно
+     туда», и проверить соответствие было нечем. Теперь, если у меша есть своя
+     развёртка (а у примитивов она есть всегда), запекаем ровно по ней. */
+  const uvs = ownUvs && ownUvs.length === (positions.length / 3) * 2
+    ? ownUvs
+    : planarUnwrap(positions, indices, { mode: 'cylindrical' }).uvs;
   const pixels = new Uint32Array(width * height);
 
   // Детерминированный шум: LCG по сиду, без Math.random.
@@ -24242,7 +24322,12 @@ const vault = createToolGuardVault();
       positions: result.positions,
       indices: result.indices,
       uvs: ownUvs,
-      color: color || args.color || '#8fb8d8',
+      // Цвет НАСЛЕДУЕТСЯ от исходного меша: правка формы не перекрашивает
+      // деталь. Раньше здесь стоял голубой '#8fb8d8' по умолчанию, и фаска
+      // стирала цвет каждой детали — рецепт красил сиденье и ноги, а после
+      // build.bevel всё становилось голубым, и материал «терялся» ровно там,
+      // где лист его обещал.
+      color: color || args.color || sourceColor(entry) || '#8fb8d8',
       // Правка меняет форму, но не замысел: обход выравниваем, чтобы новая
       // геометрия не оказалась вывернутой из-за отражения или разреза.
       // smooth:false — плоские нормали, иначе на фаске свет «плывёт»;
@@ -24261,6 +24346,16 @@ const vault = createToolGuardVault();
       // (814 граней, 0 открытых рёбер) в 893 грани с 10 дырами.
       stitch: false,
     });
+    // Цвета вершин переносим ПО ПОЗИЦИИ. buildIndexedGeometry всегда пишет
+    // один цвет на весь меш (finalizeGeometry заливает colors одним значением),
+    // поэтому любая правка — фаска, зашивание дыр, weld — стирала материал
+    // собранной модели: у стула 3 цвета превращались в 1 после fillHoles.
+    // Перенос по совпадению координат сохраняет «где чья краска», а новая
+    // геометрия (полоски фаски, заплатки дыр) получает цвет ближайшей вершины.
+    if (entry.buffers.colors && entry.buffers.colors.length === entry.buffers.positions.length / 3) {
+      const remap = colorByPosition(entry.buffers.positions, entry.buffers.colors, geom.buffers.positions);
+      if (remap) geom.buffers.colors = remap;
+    }
     // Пересборка возвращает меш уже в новых координатах, но в хранилище он
     // попадает только отсюда. Раньше строчка была потеряна, и результат
     // правки (зеркало, массив) физически не менял модель: границы оставались
@@ -24309,6 +24404,77 @@ const vault = createToolGuardVault();
         'Возьми data.mesh из ответа предыдущего инструмента.');
     }
     return handle;
+  }
+
+  /* Что можно сказать о материале модели по её буферам: раскрашена ли она,
+     сколько цветов, есть ли осмысленная развёртка. Нужно, чтобы «модель
+     готова» проверялось числом, а не обещанием. */
+  /* Перенос цветов вершин по совпадению координат.
+     Правка топологии добавляет вершины (кольца фаски, заплатки дыр) и иногда
+     удаляет мусорные. Индекс в индекс переносить нельзя, а позиция — общий
+     язык обеих сеток: у старой и новой вершины с одинаковой координатой цвет
+     обязан совпасть. Новая вершина берёт цвет ближайшей старой — иначе
+     заплатка оказалась бы «бесцветной» и выбивалась пятном. */
+  function colorByPosition(oldPositions, oldColors, newPositions) {
+    const n = newPositions.length / 3;
+    if (!n) return null;
+    const map = new Map();
+    const key = (x, y, z) => `${Math.round(x * 1e5)},${Math.round(y * 1e5)},${Math.round(z * 1e5)}`;
+    for (let i = 0; i < oldPositions.length / 3; i++) {
+      const k = key(oldPositions[i * 3], oldPositions[i * 3 + 1], oldPositions[i * 3 + 2]);
+      if (!map.has(k)) map.set(k, oldColors[i]);
+    }
+    const out = new Uint32Array(n);
+    let i = 0;
+    for (; i < n; i++) {
+      const x = newPositions[i * 3], y = newPositions[i * 3 + 1], z = newPositions[i * 3 + 2];
+      const exact = map.get(key(x, y, z));
+      if (exact !== undefined) { out[i] = exact; continue; }
+      // Ближайшая старая вершина: перебор по всем — правка формы не горячий
+      // путь (десятки тысяч вершин максимум), зато результат детерминирован.
+      let best = -1; let bestD = Infinity;
+      for (let j = 0; j < oldPositions.length / 3; j++) {
+        const dx = oldPositions[j * 3] - x;
+        const dy = oldPositions[j * 3 + 1] - y;
+        const dz = oldPositions[j * 3 + 2] - z;
+        const d = dx * dx + dy * dy + dz * dz;
+        if (d < bestD) { bestD = d; best = j; }
+      }
+      out[i] = best >= 0 ? oldColors[best] : 0xffffffff;
+    }
+    return out;
+  }
+
+  /* Цвет исходного меша одной строкой #rrggbb: первая вершина цвета.
+     Для правки формы этого достаточно — деталь залита одним тоном. */
+  function sourceColor(entry) {
+    const colors = entry && entry.buffers && entry.buffers.colors;
+    if (!colors || !colors.length) return null;
+    const v = colors[0] >>> 0;
+    const hex = (n) => n.toString(16).padStart(2, '0');
+    return `#${hex(v & 0xff)}${hex((v >>> 8) & 0xff)}${hex((v >>> 16) & 0xff)}`;
+  }
+
+  function measureMaterial(buffers) {
+    const colors = buffers.colors;
+    const uvs = buffers.uvs;
+    const distinct = new Set();
+    if (colors) for (let i = 0; i < colors.length; i++) distinct.add(colors[i] >>> 0);
+    let uvMin = Infinity; let uvMax = -Infinity;
+    if (uvs) for (let i = 0; i < uvs.length; i++) { if (uvs[i] < uvMin) uvMin = uvs[i]; if (uvs[i] > uvMax) uvMax = uvs[i]; }
+    const uvSpan = uvs && uvs.length ? Number((uvMax - uvMin).toFixed(3)) : 0;
+    const painted = distinct.size > 1;
+    return {
+      colors: distinct.size,
+      painted,
+      uvs: Boolean(uvs && uvs.length),
+      uvSpan,
+      // Один цвет на всю модель — это «залито краской», а не материал:
+      // именно так выглядела недоделка (голубая фигурка вместо стула).
+      verdict: !uvs || !uvs.length
+        ? 'развёртки нет: текстуру накладывать не на что'
+        : (painted ? `материалов ${distinct.size}, развёртка есть` : 'материал один: модель залита одним цветом'),
+    };
   }
 
   function mintValidatedMesh(geom, provenance, { maxTris = 50000, dryRun = false } = {}) {
@@ -24585,11 +24751,16 @@ const vault = createToolGuardVault();
         if (args.mesh) {
           const entry = vault.readSealedMesh(args.mesh, 'build.inspect');
           const defects = meshDefects(entry.buffers);
+          // Материал измеряется здесь же: «наложил текстуру» — это утверждение,
+          // и оно должно проверяться числом. Раньше inspect ничего не знал о
+          // краске, поэтому голую геометрию от окрашенной отличал только глаз.
+          const material = measureMaterial(entry.buffers);
           return {
             ok: true, source: 'mesh', meshId: entry.id,
             vertexCount: entry.buffers.positions.length / 3,
             triCount: entry.triCount,
             defects,
+            material,
             watertight: defects.watertight,
             verdict: defects.watertight ? 'закрытая оболочка, годится' : 'есть дефекты — см. defects',
           };
@@ -25078,12 +25249,28 @@ const vault = createToolGuardVault();
           indices = geom.buffers.indices;
           source = 'json';
         }
+        // Текстура по хэндлу: снимок должен показывать МАТЕРИАЛ, а не голую
+        // геометрию. Без этого «сделал модель» и «наложил текстуру» — два
+        // несвязанных утверждения, и проверить второе было нечем.
+        let texture = null;
+        let uvSource = null;
+        if (args.texture) {
+          const tex = vault.readSealedTexture(args.texture, 'build.snapshot');
+          texture = { width: tex.width, height: tex.height, pixels: tex.pixels };
+          // UV берём у меша. Если их нет — считаем острова на грань, иначе
+          // красить не по чему и текстура легла бы одной точкой.
+          uvSource = entry && entry.buffers.uvs && entry.buffers.uvs.length
+            ? entry.buffers.uvs
+            : planarUnwrap(positions, indices, { mode: 'planar', tile: 1 }).uvs;
+        }
         const shot = renderMeshViews(positions, indices, {
           views: args.views || ['front', 'iso', 'top'],
           size: args.size ?? 256,
           format: args.format || 'png',
           color: args.color || '#8fb8d8',
           labels: args.labels !== false,
+          uvs: uvSource,
+          texture,
         });
         if (shot.format === 'svg') {
           return { source, format: 'svg', width: shot.width, height: shot.height, views: shot.views, svg: shot.svg };
@@ -25288,6 +25475,9 @@ const vault = createToolGuardVault();
           size: args.size ?? 256,
           seed: args.seed ?? seed,
           pattern: args.pattern || 'rough',
+          // Запекаем по развёртке самой детали: иначе текстура и меш живут
+          // в разных UV-картах, и наложение проверяется только на глаз.
+          uvs: entry.buffers.uvs || null,
         });
         if (ctx.dryRun) return { dryRun: true, width: painted.width, height: painted.height, report: painted.report };
         return mint.mintTexture({
@@ -25416,7 +25606,13 @@ const vault = createToolGuardVault();
           const entry = vault.readSealedMesh(p.mesh, 'build.combine');
           return { buffers: entry.buffers, offset: p.offset || [0, 0, 0], rotate: p.rotate || null };
         });
-        const geom = combineGeometries(resolvedParts, args.color || '#88b4d8');
+        // Цвета деталей сохраняем: рецепт красит сиденье и ноги разным, и
+        // сборка обязана это донести. Без preserveColors каждая деталь
+        // заливалась одним общим тоном — именно так «покрашенный» стул
+        // снова становился голубой фигуркой после build.combine.
+        const preserveColors = args.preserveColors !== false
+          && resolvedParts.some((p) => p.buffers.colors && p.buffers.colors.length === p.buffers.positions.length / 3);
+        const geom = combineGeometries(resolvedParts, args.color || '#88b4d8', { preserveColors });
         return mintValidatedMesh(geom, { tool: 'build.combine', recipe: { op: 'build.combine', partIds: items.map((p) => p.mesh.id) }, agentId: ctx.agentId, traceId: ctx.traceId }, { dryRun: ctx.dryRun });
       }),
 
@@ -28841,6 +29037,26 @@ const RECIPES = Object.freeze({
    вскрылись баги самой проверки (крыша «отсутствовала» у любой модели). */
 const VERIFIED_RECIPES = Object.freeze(['chair', 'table', 'bottle', 'mug', 'car', 'sword', 'house', 'lamp']);
 
+/* Материал: какая текстура и какой цвет — часть рецепта, а не «потом покрашу».
+   Раньше рецепт заканчивался сборкой, и работа сдавалась голой геометрией:
+   снимок стула содержал ДВА цвета — фон и подпись ракурса. Краски нет, значит
+   модель недоделана, и заказчик справедливо называл это недоделкой.
+
+   Значения подобраны под предмет, а не «по вкусу»: дерево для мебели, металл
+   для машины и меча, ткань для абажура. Это ДЕФОЛТ — своё решение поверх
+   приветствуется, поэтому шаг текстуры идёт с этими числами, но их можно
+   заменить. */
+const MATERIALS = Object.freeze({
+  chair: { kind: 'wood', baseColor: '#8a5a2b', accentColor: '#5c3a18', pattern: 'grain', partColors: ['#8a5a2b', '#7a4f26', '#4a2e18'], why: 'дерево: сиденье и спинка из массива, ноги темнее' },
+  table: { kind: 'wood', baseColor: '#7d5233', accentColor: '#4d301c', pattern: 'grain', partColors: ['#7d5233', '#6d462b', '#4d301c'], why: 'дерево: столешница и ножки' },
+  bottle: { kind: 'panels', baseColor: '#9fd6c8', accentColor: '#4f8f84', pattern: 'glassy', partColors: ['#9fd6c8', '#7fc0b2', '#4f8f84'], why: 'стекло: зелёное, с бликом по граням' },
+  mug: { kind: 'noise', baseColor: '#d8d2c4', accentColor: '#a89f8e', pattern: 'ceramic', partColors: ['#d8d2c4', '#c9c2b2', '#a89f8e'], why: 'керамика: тёплый светлый тон' },
+  car: { kind: 'metal', baseColor: '#9c2f2f', accentColor: '#5d1a1a', pattern: 'paint', partColors: ['#9c2f2f', '#7e2424', '#2b2b2b'], why: 'краска по металлу' },
+  sword: { kind: 'metal', baseColor: '#b9c2cc', accentColor: '#5e6a76', pattern: 'steel', partColors: ['#b9c2cc', '#8d98a4', '#5e3a20'], why: 'сталь: клинок светлее рукояти' },
+  house: { kind: 'bricks', baseColor: '#b06a4a', accentColor: '#7d4630', pattern: 'masonry', partColors: ['#b06a4a', '#9a5a3e', '#5c4438'], why: 'кладка стен; крыша перекрашивается отдельно' },
+  lamp: { kind: 'noise', baseColor: '#e8d9a8', accentColor: '#b89b5e', pattern: 'fabric', partColors: ['#e8d9a8', '#c9b877', '#8a7a4a'], why: 'ткань абажура: тёплый свет' },
+});
+
 /** Примитив, в котором нет таких параметров — не повод падать: оставляем как есть и предупреждаем. */
 function recipeFor(subjectId) {
   if (!VERIFIED_RECIPES.includes(subjectId)) return null;
@@ -28886,11 +29102,18 @@ function buildWorksheet({ taskType = 'mesh', goal = '', subject = null, genre = 
 
   // ── 3. Сборка: рецепт с готовыми числами ──
   if (recipe && taskType !== 'analog') {
+    // Цвет — ЧАСТЬ детали, а не отдельная операция поверх. build.paint
+    // запекает материал детали в текстуру (и отдаёт текстуру), но сам меш не
+    // перекрашивает: цвет задаётся при создании примитива. Пока лист обещал
+    // «наложить материал» шагом paint, работа выглядела сделанной, а модель
+    // оставалась однотонной — ровно та недоделка, о которой шла речь.
+    const material = MATERIALS[guide ? guide.id : null] || null;
+    const partColor = (i) => (material ? material.partColors[Math.min(i, material.partColors.length - 1)] : undefined);
     steps.push(step(steps.length + 1,
       `Собрать основу: ${recipe.what}`,
       'build.primitive',
-      { parts: recipe.parts.map((p) => ({ note: p.note, primitive: p.primitive })) },
-      `детали по одной, затем ${recipe.assembly}`));
+      { parts: recipe.parts.map((p, i) => ({ note: p.note, primitive: { ...p.primitive, ...(partColor(i) ? { color: partColor(i) } : {}) } })) },
+      `детали по одной, затем ${recipe.assembly}. Цвет — в каждом примитиве: он переживёт сборку, потому что combine сохраняет цвета деталей`));
     // Фаска КАЖДОЙ ДЕТАЛИ ДО сборки, а не после — это порядок, в котором
     // работает человек: сначала скруглил деталь, потом собрал.
     //
@@ -28905,6 +29128,13 @@ function buildWorksheet({ taskType = 'mesh', goal = '', subject = null, genre = 
         'build.bevel',
         { part: i, width: 0.003 },
         'фаска по ОДНОЙ детали, до сборки. На собранной модели этого делать нельзя: детали стоят встык, их вершины общие, и фаска рвёт стык (RC-211)'));
+    }
+    if (material) {
+      steps.push(step(steps.length + 1,
+        `Сделать материал: ${material.why}`,
+        'build.texGenerate',
+        { kind: material.kind, width: 128, height: 128, baseColor: material.baseColor, accentColor: material.accentColor, seed: 7 },
+        'текстура генерируется движком из чисел и попадает в снимок: без неё картинка однотонная'));
     }
     steps.push(step(steps.length + 1,
       'Соединить детали в одну модель',
@@ -28947,8 +29177,8 @@ function buildWorksheet({ taskType = 'mesh', goal = '', subject = null, genre = 
   steps.push(step(steps.length + 1,
     'Посмотреть глазами',
     'build.snapshot',
-    { mesh: '<последняя модель>', views: ['front', 'iso'] },
-    'снимок — доказательство, что форму видели. Без него «похоже» утверждать нельзя'));
+    { mesh: '<последняя модель>', views: ['front', 'iso'], ...(guide && MATERIALS[guide.id] ? { texture: '<материал из шага texGenerate>' } : {}) },
+    'снимок — доказательство, что форму видели. Передай texture: без него картинка однотонная, и по ней не видно, наложен ли материал'));
   if (guide) {
     // Опоры: висящий стул проходит все числа и всё равно не стул. Примитивы
     // рождаются низом на ноль, поэтому «низ модели на нуле» — это проверка
@@ -28994,7 +29224,8 @@ function buildWorksheet({ taskType = 'mesh', goal = '', subject = null, genre = 
   if (guide) done.push(`форма проходит build.subjectCheck (mismatch: false)`);
   done.push('build.inspect: open = 0 и nonManifold = 0');
   done.push('build.probe: placement.onGround = true (модель стоит на полу)');
-  done.push('build.snapshot сделан (форму видели)');
+  done.push('build.snapshot сделан и на нём ВИДНА текстура (не один цвет)');
+  if (MATERIALS[guide ? guide.id : null]) done.push('материал создан build.texGenerate и наложен на детали до сборки');
   if (taskType === 'analog') done.push('style.check дважды: сходство ≥ 62%, своё лицо ≥ 40%, и оно ВЫРОСЛО между замерами');
   done.push('work.finish({ claimedDone: true }) вернул done: true');
 
@@ -29005,6 +29236,7 @@ function buildWorksheet({ taskType = 'mesh', goal = '', subject = null, genre = 
     'не считай «посмотрел» проверкой: проверка — это числа (inspect / probe / subjectCheck)',
   ];
   if (taskType === 'analog') guard.push('не делай копию: 100% сходства и 0% своего — это повтор, его вернут');
+  guard.push('не сдавай голую геометрию: модель без материала — недоделка, даже если все числа сошлись');
 
   const firstMove = steps[0] || null;
   return {
@@ -29025,6 +29257,7 @@ function buildWorksheet({ taskType = 'mesh', goal = '', subject = null, genre = 
 }
     exports["RECIPES"] = RECIPES;
     exports["VERIFIED_RECIPES"] = VERIFIED_RECIPES;
+    exports["MATERIALS"] = MATERIALS;
     exports["buildWorksheet"] = buildWorksheet;
   });
 
