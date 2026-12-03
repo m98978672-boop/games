@@ -23,6 +23,7 @@
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { connect } from 'node:net';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const FIXTURES = process.env.SYNC_FIXTURES === '1';
@@ -126,6 +127,28 @@ const WEB_SEED = [
   { server: 'webproxy.stream', secret: '9fc8d7d1aeee614bd5fa3b760da44dd3' }, // авторский демо-сервер гидов (Chumbayoumba)
 ];
 const MAX_WEB = 2;
+
+/* ---------- Измерение задержки до прокси (порядок «быстрые первыми») ----------
+   TCP-рукопожатие до server:port — честная метрика расстояния и
+   загруженности канала для пользователя. Не ответили за 4 с — ms=null,
+   такой прокси уходит в конец списка, но не выбрасывается. */
+function tcpLatency(server, port, timeoutMs) {
+  return new Promise((resolveP) => {
+    const t0 = process.hrtime.bigint();
+    let settled = false;
+    let sock;
+    try { sock = connect({ host: server, port: port }); } catch (err) { resolveP(null); return; }
+    function done(ms) {
+      if (settled) return;
+      settled = true;
+      try { sock.destroy(); } catch (err) { /* уже закрыт */ }
+      resolveP(ms);
+    }
+    sock.setTimeout(timeoutMs || 4000, () => done(null));
+    sock.once('connect', () => done(Math.round(Number(process.hrtime.bigint() - t0) / 1e6)));
+    sock.once('error', () => done(null));
+  });
+}
 
 async function webAliveCheck(server) {
   const errors = [];
@@ -232,6 +255,31 @@ async function main() {
   // 3) остальные MTProto-источники
   for (const { key, list } of byKey.filter((b) => b.key !== 'ru')) {
     for (const p of spreadByHost(list).slice(0, LIMITS[key] || 4)) push(p);
+  }
+
+  // 4) Порядок «самые быстрые первыми»: измеряем TCP-задержку до каждого
+  //    выбранного прокси и сортируем. В fixture-режиме сеть не трогаем.
+  if (!FIXTURES && chosen.length) {
+    const timed = await Promise.all(chosen.map(async (p) => {
+      const ms = await tcpLatency(p.server, p.port, 4000);
+      if (ms !== null) p.ms = ms;
+      return { p: p, ms: ms };
+    }));
+    timed.sort((a, b) => {
+      if (a.ms === null && b.ms === null) return 0;
+      if (a.ms === null) return 1;
+      if (b.ms === null) return -1;
+      return a.ms - b.ms;
+    });
+    chosen.length = 0;
+    for (const t of timed) chosen.push(t.p);
+    const withMs = timed.filter((t) => t.ms !== null);
+    if (withMs.length) {
+      console.log('⚡ Задержка измерена у ' + withMs.length + '/' + chosen.length +
+        ', самый быстрый: ' + withMs[0].ms + ' мс (' + withMs[0].p.server + ')');
+    } else {
+      console.warn('⚠ Ни один прокси не измерил задержку — порядок исходный');
+    }
   }
 
   if (!chosen.length) {
