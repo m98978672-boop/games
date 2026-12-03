@@ -248,6 +248,14 @@
       "engine": "../shared/engine.js",
       "badge": "topbar",
       "note": "Антиблок: автоматический выбор рабочего способа доступа к YouTube, Telegram и другим сервисам (проверка из браузера пользователя, без сервера)"
+    },
+    {
+      "id": "vpn",
+      "path": "vpn/index.html",
+      "kind": "department",
+      "engine": "../shared/engine.js",
+      "badge": "topbar",
+      "note": "Свой VPN: бесплатный скрипт установки WireGuard на free-tier VPS, генератор конфигов в браузере и список бесплатных VPN-приложений"
     }
   ],
   "excluded": [

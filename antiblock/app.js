@@ -143,6 +143,7 @@ async function getMethods(svc) {
 function probeUrl(url, timeoutMs) {
   const cached = probeCache[url];
   if (cached && Date.now() - cached.ts < 30000) return Promise.resolve(cached.ok);
+  if (typeof fetch !== 'function') return Promise.resolve(false); // нет fetch — считаем непроверяемым
   const limit = timeoutMs || Math.min(15, Math.max(2, prefs.timeout || 5)) * 1000;
   return new Promise((resolve) => {
     let target = url;

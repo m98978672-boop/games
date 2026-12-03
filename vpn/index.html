@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0d0c">
+  <meta name="robots" content="index, follow">
+  <title>Свой VPN бесплатно — WireGuard за 15 минут | Games</title>
+  <meta name="description" content="Честный бесплатный путь к своему VPN: серверный скрипт установки WireGuard, генератор конфига в браузере и список по-настоящему бесплатных VPN-приложений.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Games — Библиотека игр (Библ Игры)">
+  <meta property="og:title" content="Свой VPN бесплатно — WireGuard за 15 минут">
+  <meta property="og:description" content="Готовый скрипт установки, генератор конфигов и бесплатные VPN-приложения — всё в одном руководстве.">
+  <link rel="canonical" href="https://m98978672-boop.github.io/games/vpn/">
+  <link rel="icon" href="../site/assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="top-row">
+      <a class="brand" href="../index.html" aria-label="Games — на главную">
+        <span class="brand-icon" aria-hidden="true">G</span>
+        <span><strong>СВОЙ VPN</strong><small>раздел витрины Games</small></span>
+      </a>
+      <div class="engine-hud-slot" data-engine-badge aria-label="Движок"></div>
+    </div>
+    <h1>Свой VPN — <em>бесплатно</em>, за 15 минут</h1>
+    <p class="lede">
+      WireGuard — быстрый и бесплатный VPN-протокол из ядра Linux. Ниже — готовый скрипт,
+      который поднимет личный VPN-сервер на бесплатной облачной виртуалке, и генератор
+      конфигов, который работает прямо в твоём браузере.
+    </p>
+    <p class="nav-links">
+      <a href="../index.html">Витрина Games</a> · <a href="../antiblock/">Антиблок (автооткрытие YouTube/Telegram)</a>
+    </p>
+    <div class="warn-box">
+      <b>Честно о «бесплатных VPN».</b> Статичная страница не может быть VPN-сервером:
+      VPN — это машина в интернете, через которую идёт твой трафик. Поэтому тут два
+      настоящих пути: <b>(1)</b> свой сервер на бесплатном облаке — скрипт ниже делает всё
+      сам; <b>(2)</b> бесплатные VPN-приложения с оговорками (в конце страницы). Сторонних
+      серверов и ключей эта страница не касается: конфиги собираются только у тебя.
+    </div>
+  </header>
+
+  <main class="main">
+    <!-- Шаг 1 -->
+    <section class="panel" aria-labelledby="s1">
+      <h2 id="s1" class="step-head"><span class="step-num">1</span> Бесплатный сервер (5–10 минут)</h2>
+      <ul class="steps-list">
+        <li>Зарегистрируйся в <a href="https://www.oracle.com/cloud/free/" target="_blank" rel="noopener noreferrer">Oracle Cloud — Always Free</a>.
+            Это самый большой по-настоящему бесплатный и постоянный тариф: 2 AMD-виртуалки по 1 ГБ
+            (или ARM 2 ядра/12 ГБ) и <b>10 ТБ трафика в месяц</b> — для VPN хватает с запасом.
+            Карта нужна только для проверки, списаний на Always Free нет.</li>
+        <li>Создай VM: <b>Compute → Create instance</b>, образ <b>Canonical Ubuntu 24.04</b>,
+            shape <b>VM.Standard.A1.Flex</b> (2 OCPU / 12 ГБ) или <b>VM.Standard.E2.1.Micro</b> (бесплатная AMD).
+            Если ARM-инстансов «нет мест» — бери AMD или подожди; для WireGuard хватает и 1 ГБ.</li>
+        <li>Сохрани сгенерированный <b>SSH-ключ</b> и запиши <b>публичный IP</b> инстанса.</li>
+        <li>Открой порт VPN в сети: в консоли OCI → твоя VCN → <b>Security List → Add Ingress Rules</b>:
+            протокол <b>UDP</b>, порт <b>51820</b>, source <b>0.0.0.0/0</b>.</li>
+        <li>Подключись по SSH: <code>ssh ubuntu@&lt;публичный-IP&gt;</code> (для AMD-образа пользователь <code>ubuntu</code>).</li>
+      </ul>
+      <div class="warn-box">
+        <b>Важно знать:</b> Oracle может перевыбрать Always Free-инстанс, если он простоял без
+        нагрузки (CPU и сеть &lt; 20% неделю) — «спящий» домашний VPN под это подходит.
+        Держи резервную копию <code>/etc/wireguard</code>: переустановка займёт те же 5 минут.
+        Альтернатива: <a href="https://cloud.google.com/free" target="_blank" rel="noopener noreferrer">Google Cloud e2-micro</a>
+        (постоянный бесплатный тариф, только регионы США, 1 ГБ RAM).
+      </div>
+    </section>
+
+    <!-- Шаг 2 -->
+    <section class="panel" aria-labelledby="s2">
+      <h2 id="s2" class="step-head"><span class="step-num">2</span> Установка VPN одной командой (1 минута)</h2>
+      <p class="lede">На сервере (от root) скачай скрипт и запусти. Он поставит WireGuard, включит NAT
+        и форвардинг, поднимет интерфейс <code>wg0</code> и сразу создаст первого клиента:</p>
+      <div class="cmd">
+        <code id="cmd-pages">curl -fsSL https://m98978672-boop.github.io/games/vpn/wireguard-install.sh -o wireguard-install.sh</code>
+        <button type="button" class="btn ghost" data-copy-target="cmd-pages" aria-label="Скопировать команду">⧉</button>
+      </div>
+      <div class="cmd">
+        <code id="cmd-run">sudo bash wireguard-install.sh</code>
+        <button type="button" class="btn ghost" data-copy-target="cmd-run" aria-label="Скопировать команду">⧉</button>
+      </div>
+      <p class="gen-note">Скрипт работает на Ubuntu 22.04+/Debian 12. Свой порт:
+        <code>sudo WG_PORT=12345 bash wireguard-install.sh</code>.
+        Запасной вариант скачивания (если первая команда не доступна):
+        <a href="https://raw.githubusercontent.com/m98978672-boop/games/main/vpn/wireguard-install.sh" target="_blank" rel="noopener noreferrer">raw.githubusercontent.com</a>.</p>
+    </section>
+
+    <!-- Шаг 3 -->
+    <section class="panel" aria-labelledby="s3">
+      <h2 id="s3" class="step-head"><span class="step-num">3</span> Подключиться (2 минуты)</h2>
+      <ul class="steps-list">
+        <li><b>Телефон:</b> установи бесплатное приложение
+          <a href="https://play.google.com/store/apps/details?id=com.wireguard.android" target="_blank" rel="noopener noreferrer">WireGuard (Android)</a> /
+          <a href="https://apps.apple.com/app/wireguard/id1441195253" target="_blank" rel="noopener noreferrer">WireGuard (iOS)</a>
+          и отсканируй QR-код, который скрипт напечатал в терминале. Или передай себе файл
+          <code>/etc/wireguard/client.conf</code> и импортируй его.</li>
+        <li><b>Компьютер:</b> скачай клиент с
+          <a href="https://www.wireguard.com/" target="_blank" rel="noopener noreferrer">wireguard.com</a>,
+          нажми «Import tunnel(s) from file» и выбери свой <code>.conf</code>.</li>
+        <li><b>Включай туннель</b> кнопкой в приложении. Трафик пойдёт через твой сервер —
+          статус «Handshake: …» появится сразу после подключения.</li>
+        <li><b>Новые устройства:</b> <code>sudo bash wireguard-install.sh add phone2</code> —
+          скрипт напечатает ещё один конфиг и QR.</li>
+      </ul>
+    </section>
+
+    <!-- Шаг 4: генератор -->
+    <section class="panel" aria-labelledby="s4">
+      <h2 id="s4" class="step-head"><span class="step-num">4</span> Генератор конфига (опционально)</h2>
+      <p class="lede">
+        Если конфиг нужно собрать вручную (поменяй DNS, порт, список сетей) — заполни поля.
+        Ключи бери из вывода установочного скрипта. Всё считается <b>в твоём браузере</b>:
+        значения никуда не отправляются, ключи не «утекают» на чужой сервер.
+      </p>
+      <div class="gen-grid">
+        <label class="gen-field">IP или домен сервера (Endpoint)
+          <input type="text" id="gen-host" placeholder="203.0.113.10" autocomplete="off">
+        </label>
+        <label class="gen-field">Порт (UDP)
+          <input type="text" id="gen-port" value="51820" inputmode="numeric" autocomplete="off">
+        </label>
+        <label class="gen-field gen-wide">Публичный ключ сервера (PublicKey из вывода скрипта)
+          <input type="text" id="gen-server-pub" placeholder="napPqvGPH4Jq9Vz2oL4sYF0hV8Yy3xQm1bT6dKcNqU=" autocomplete="off">
+        </label>
+        <label class="gen-field gen-wide">Приватный ключ клиента (PrivateKey из вывода скрипта)
+          <input type="text" id="gen-client-priv" placeholder="yGzT7pL2mN4QwR8vJcX1sB6kH0dF9aE3uI5oPzYqVtW=" autocomplete="off">
+        </label>
+        <label class="gen-field">Адрес клиента (Address)
+          <input type="text" id="gen-client-addr" value="10.66.66.2/24" autocomplete="off">
+        </label>
+        <label class="gen-field">DNS
+          <select id="gen-dns">
+            <option value="1.1.1.1, 8.8.8.8" selected>1.1.1.1 + 8.8.8.8</option>
+            <option value="1.1.1.1">только 1.1.1.1</option>
+            <option value="8.8.8.8">только 8.8.8.8</option>
+            <option value="custom">свой…</option>
+          </select>
+        </label>
+        <label class="gen-field" id="gen-dns-custom-wrap" hidden>Свой DNS
+          <input type="text" id="gen-dns-custom" placeholder="9.9.9.9" autocomplete="off">
+        </label>
+        <label class="gen-field gen-wide">Какие сети пускать в туннель (AllowedIPs)
+          <input type="text" id="gen-allowed" value="0.0.0.0/0, ::/0" autocomplete="off">
+        </label>
+        <label class="gen-field gen-wide">Готовый конфиг
+          <textarea id="gen-preview" rows="12" readonly spellcheck="false"></textarea>
+        </label>
+      </div>
+      <div class="gen-actions">
+        <button type="button" class="btn primary" id="gen-download">⬇ Скачать .conf</button>
+        <button type="button" class="btn" id="gen-copy">⧉ Скопировать конфиг</button>
+      </div>
+      <p class="gen-note">Скачанный файл импортируется в приложение WireGuard («Import tunnel from file or QR code»).
+        Для телефона быстрее отсканировать QR, который печатает установочный скрипт.</p>
+    </section>
+
+    <!-- Без своего сервера -->
+    <section class="panel" aria-labelledby="s5">
+      <h2 id="s5">Не хочется свой сервер? По-настоящему бесплатные приложения</h2>
+      <div class="alt-grid">
+        <div class="alt-card">
+          <b>Cloudflare 1.1.1.1 (WARP)</b>
+          Полностью бесплатный и безлимитный VPN от Cloudflare: приложение
+          <a href="https://1.1.1.1/" target="_blank" rel="noopener noreferrer">1.1.1.1</a> (Android/iOS/ПК),
+          работает «включил и забыл». Минус: серверы не выбирать.
+        </div>
+        <div class="alt-card">
+          <b>ProtonVPN Free</b>
+          <a href="https://protonvpn.com/" target="_blank" rel="noopener noreferrer">protonvpn.com</a> —
+          бесплатный тариф без лимита по времени, но с лимитом трафика и мало стран.
+        </div>
+        <div class="alt-card">
+          <b>Windscribe Free</b>
+          <a href="https://windscribe.com/" target="_blank" rel="noopener noreferrer">windscribe.com</a> —
+          10 ГБ в месяц (с подтверждением почты), несколько локаций.
+        </div>
+        <div class="alt-card">
+          <b>Telegram без VPN</b>
+          У Telegram есть свои MTProto-прокси: <a href="https://core.telegram.org/proxies" target="_blank" rel="noopener noreferrer">core.telegram.org/proxies</a>.
+          Свои прокси можно добавить прямо в разделе
+          <a href="../antiblock/">«Антиблок»</a> — они появятся первыми в списке способов Telegram.
+        </div>
+      </div>
+      <div class="warn-box">
+        <b>Оговорка:</b> «безлимитных и полностью бесплатных» VPN-приложений с выбором серверов не бывает —
+        или ты платишь деньгами, или терпишь лимиты/рекламу. Свой сервер на WireGuard — единственный способ
+        получить по-настоящему свой и безлимитный, и он бесплатен, пока живёт на Always Free-тарифе.
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p>Страница-руководство витрины Games. Генератор конфигов работает офлайн в твоём браузере. Движок: <span data-engine-version="short"></span></p>
+  </footer>
+
+  <div id="vpn-toast" class="toast" hidden role="status" aria-live="polite"></div>
+
+  <!-- Правило репозитория: движок — до скриптов раздела, bootstrap — после. -->
+  <script src="../shared/engine.js"></script>
+  <script src="app.js"></script>
+  <script src="../shared/engine-bootstrap.js" defer></script>
+</body>
+</html>
