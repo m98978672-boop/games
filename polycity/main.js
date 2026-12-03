@@ -1,3 +1,5 @@
+import { PEOPLE_CLEARANCE, pickResident, movingCarImpact } from './street-life.js';
+import { GARAGE, deliveryAction, deliveryTarget, drive, nearGarage, service, vehicleBlocks } from './delivery.js';
 import { RING, createSparring, startSparring, playerPunch, stepSparring } from './sparring.js';
 import { FLOOR_SPAWN, furnitureBlocked, floorElevation, dayLighting } from './floors.js';
 import { FERRY_STOPS, FERRY_X, ferryState, nearStop, canBoard, arrivalEstimate } from './ferry.js';
@@ -30,7 +32,7 @@ el('calm-camera').onchange = e => {
   calmCamera = e.currentTarget.checked;
   try { localStorage.setItem('polycity.calmCamera', calmCamera ? 'on' : 'off'); } catch {}
 };
-const daylight = [0.62, 0.72, 0.71];
+const daylight = [0.60, 0.65, 0.65];
 let lightMode = 0, lighting = dayLighting(0), daylightAmount = lighting.sun;
 const blend = (a, b, f) => a.map((n, i) => n + (b[i] - n) * f);
 el('light-toggle').onclick = () => {
@@ -94,7 +96,7 @@ el('sound-toggle').onclick = () => {
   if (!muted && playing) prepareAudio();
 };
 const sparring = createSparring();
-let nextHeal = 0, guardTouch = false;
+let nextHeal = 0, guardTouch = false, streetPunchAt = -Infinity, roadHitAt = -Infinity;
 const nearRing = () => playing && !floorRoom && !aboard && Math.hypot(player.x-RING.x,player.y-RING.y) < 2.7;
 function sparAction() {
   if (sparring.active) { sparring.active = false; sparring.strikeAt = 0; nextHeal = sceneTime + 2; return; }
@@ -104,6 +106,19 @@ function sparAction() {
   notify('Спарринг: F — удар, удерживай G — блок');
 }
 function punch() {
+  if (!playing || guide.open || floorDialog.open) return;
+  if (!sparring.active) {
+    if (city.van.driving || aboard || floorRoom || sceneTime-streetPunchAt<.50 || sceneTime-roadHitAt<.7) return;
+    const resident=pickResident(city.people,player,sceneTime);
+    if (!resident) return;
+    const p=resident.pose(sceneTime);
+    // An intervening solid partition still blocks an interaction.
+    for (const f of [.25,.5,.75]) if (blocked(city,player.x+(p.x-player.x)*f,player.y+(p.y-player.y)*f,.10)) return;
+    streetPunchAt=sceneTime;
+    const reaction=resident.hit(sceneTime);
+    notify(reaction==='stunned'?'Прохожий присел и прикрылся руками.':'Прохожий отшатнулся и прикрылся руками.');
+    return;
+  }
   const result = playerPunch(sparring, player, sceneTime);
   if (!result) return;
   const hands = el('spar-hands');
@@ -113,6 +128,7 @@ function punch() {
 }
 el('spar-action').onclick = sparAction;
 el('spar-punch').onclick = punch;
+el('street-punch').onclick = punch;
 const guardButton = el('spar-guard');
 guardButton.onpointerdown = e => { guardButton.setPointerCapture(e.pointerId); guardTouch = true; };
 for (const event of ['pointerup','pointercancel','lostpointercapture']) guardButton.addEventListener(event, () => { guardTouch = false; });
@@ -146,6 +162,7 @@ start.addEventListener('click', () => {
 el('overview').onclick = () => {
   if (sparring.active) sparAction();
   leaveFloor();
+  if (city?.van.driving) city.van.speed = 0;
   playing = false;
   keys.clear();
   view.classList.remove('playing');
@@ -297,12 +314,16 @@ window.addEventListener('keydown', e => {
   if (e.code === 'KeyM' && !e.repeat) mapToggle();
   if (!playing) return;
   const key = speedKeys[e.code] || e.code;
-  if (['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight','KeyG'].includes(key)) {
+  if (['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight','KeyG','Space'].includes(key) && (key!=='Space'||city.van.driving)) {
     e.preventDefault(); keys.add(key);
   }
+  if (e.code === 'KeyL' && !e.repeat) toggleLights();
+  if (e.code === 'KeyH' && !e.repeat) useHorn();
+  if (e.code === 'KeyT' && !e.repeat) serviceVan();
   if (e.code === 'KeyF' && !e.repeat) punch();
   if (e.code === 'KeyE' && !e.repeat) {
     if (floorRoom) leaveFloor();
+    else if (canUseVan()) useVan();
     else if (sparring.active || nearRing()) sparAction();
     else if (aboard || canBoard(ferryState(sceneTime), player.x, player.y)) takeFerry();
     else {
@@ -315,6 +336,7 @@ window.addEventListener('keydown', e => {
     if (sparring.active) sparAction();
     leaveFloor();
     aboard = exitAtDock = false;
+    city.van.driving = false; city.van.speed = 0; city.van.braking = false;
     Object.assign(player, SPAWN, { pitch: 0, bob: 0, stride: 0 });
   }
 });
@@ -352,9 +374,83 @@ for (const b of el('touch').querySelectorAll('button')) {
   b.addEventListener('pointerdown', e => { b.setPointerCapture(e.pointerId); keys.add(b.dataset.key); });
   for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(event, () => keys.delete(b.dataset.key));
 }
+const vanNearby = () => city && Math.hypot(player.x-city.van.x,player.y-city.van.y)<3.1;
+const canUseVan = () => playing && !floorRoom && !aboard && !sparring.active && (city.van.driving || vanNearby());
+function toggleLights() {
+  if (city?.van.driving) city.van.lights=!city.van.lights;
+}
+let lastHorn=-Infinity;
+function useHorn() {
+  if (!city?.van.driving || muted || audio?.state!=='running' || audio.currentTime-lastHorn<.35) return;
+  lastHorn=audio.currentTime;
+  const oscillator=audio.createOscillator(), envelope=audio.createGain(), t=audio.currentTime;
+  oscillator.type='triangle';oscillator.frequency.value=298;
+  envelope.gain.setValueAtTime(.13,t);envelope.gain.exponentialRampToValueAtTime(.001,t+.26);
+  oscillator.connect(envelope);envelope.connect(audio.destination);oscillator.start();oscillator.stop(t+.27);
+}
+function serviceVan() {
+  if (!playing || !city?.van.driving || guide.open || floorDialog.open) return;
+  const result=service(city.van,(x,y,r)=>blocked(city,x,y,r)||trafficBlocks(x,y,r)||pedestrianBlocks(x,y,r,sceneTime));
+  if (result==='tow') Object.assign(player,{x:city.van.x,y:city.van.y,yaw:city.van.yaw,pitch:0,bob:0});
+  if (result) notify({tow:'Фургон отбуксирован и отремонтирован. Груз на месте.',repair:'Фургон отремонтирован.',busy:'Место у сервиса занято. Повтори вызов через несколько секунд.'}[result]);
+}
+el('van-lights').onclick=toggleLights;
+el('van-horn').onclick=useHorn;
+el('van-service').onclick=serviceVan;
+const brakeButton=el('van-brake');
+brakeButton.onpointerdown=e=>{brakeButton.setPointerCapture(e.pointerId);keys.add('Space');};
+for (const event of ['pointerup','pointercancel','lostpointercapture']) brakeButton.addEventListener(event,()=>keys.delete('Space'));
+function trafficBlocks(x,y,r) {
+  for(const car of city.cars) {
+    const p=carPose(car);
+    if(Math.abs(x-p.x)<(car.alongY?.85:1.68)+r && Math.abs(y-p.y)<(car.alongY?1.68:.85)+r) return true;
+  }
+  return false;
+}
+function pedestrianBlocks(x,y,r,t) {
+  if (Math.hypot(x-RING.x,y-RING.opponentY)<r+.34) return true;
+  return city.people.some(actor=>{const p=actor.pose(t);return Math.hypot(x-p.x,y-p.y)<r+(PEOPLE_CLEARANCE-.33);});
+}
+function useVan() {
+  if (!canUseVan() || guide.open || floorDialog.open) return;
+  const result = deliveryAction(city.van,player,(x,y)=>blocked(city,x,y)||trafficBlocks(x,y,.33)||pedestrianBlocks(x,y,.33,sceneTime));
+  if (city.van.driving) { Object.assign(player,{x:city.van.x,y:city.van.y,yaw:city.van.yaw,pitch:0,bob:0}); currentPlace=null; }
+  const message = { start:'Редактор: ночной паром хотят отменить. На складе лежит запись разговора с докерами. Забери её.', pickup:'Диспетчер: запись здесь. Докеры объяснили, кто останется без переправы. Вези её на радио.', finish:'Редактор: запись в эфире. Теперь жители узнают, почему закрывают переправу.', moving:'Сбавь скорость, прежде чем выходить.', noExit:'С обеих сторон нет места для выхода.' }[result];
+  if (result==='exit') { city.van.braking=false; keys.delete('Space'); }
+  if (message) notify(message);
+}
+el('van-action').onclick=useVan;
+function applyRoadImpact(hit,t) {
+  roadHitAt=t; nextHeal=t+4;
+  sparring.hp=Math.max(0,sparring.hp-hit.damage);
+  const side=hit.alongY?Math.sign(player.x-hit.x)||1:Math.sign(player.y-hit.y)||1;
+  for (const direction of [side,-side]) {
+    const x=hit.alongY?hit.x+direction*1.49:player.x;
+    const y=hit.alongY?player.y:hit.y+direction*1.49;
+    if (!blocked(city,x,y) && !trafficBlocks(x,y,.33) && !vehicleBlocks(city.van,x,y) && !pedestrianBlocks(x,y,.33,t)) {
+      player.x=x;player.y=y;break;
+    }
+  }
+  if (!sparring.hp) {
+    Object.assign(player,{...SPAWN,pitch:0,bob:0,stride:0});
+    notify('Машина сбила тебя. Ты снова на бульваре; HP восстановится.');
+  } else notify(`Машина задела тебя: −${hit.damage} HP`);
+}
 function tick(dt, t) {
   sceneTime = t;
-  stepTraffic(city.cars, t, dt);
+  const exposed=playing && !city.van.driving && !floorRoom && !aboard && !guide.open && !floorDialog.open;
+  const vulnerable=exposed && t-roadHitAt>=1.5;
+  const before=vulnerable?city.cars.map(carPose):null;
+  const crossers=playing?city.people.filter(p=>p.id.startsWith('cross:')).map(p=>p.pose(t-dt)):undefined;
+  stepTraffic(city.cars, t, dt, city.van, crossers);
+  if (before) for (let i=0;i<before.length;i++) {
+    const hit=movingCarImpact(before[i],carPose(city.cars[i]),player,dt);
+    if (hit) { applyRoadImpact(hit,t);break; }
+  }
+  if (playing) for (const person of city.people) {
+    person.step(t,dt,(x,y)=>(exposed && Math.hypot(x-player.x,y-player.y)<PEOPLE_CLEARANCE) ||
+      vehicleBlocks(city.van,x,y,.43) || (person.id.startsWith('cross:') && trafficBlocks(x,y,.43)));
+  }
   if (aboard) {
     const ferry = ferryState(t);
     if (exitAtDock && ferry.ramp > .8) leaveFerry(ferry);
@@ -366,8 +462,17 @@ function tick(dt, t) {
     }
   }
   if (!playing || guide.open || floorDialog.open) return;
+  if (city.van.driving) {
+    const axis=(a,b)=>Number(keys.has(a))-Number(keys.has(b));
+    const damage=drive(city.van,dt,axis('KeyW','KeyS'),axis('KeyD','KeyA'),
+      (x,y,r)=>blocked(city,x,y,r)||trafficBlocks(x,y,r)||pedestrianBlocks(x,y,r,t),keys.has('Space'));
+    if (damage) notify(city.van.condition ? `Удар: −${damage}% состояния фургона` : 'Фургон не едет. T — вызвать ремонт и эвакуацию.');
+    Object.assign(player,{x:city.van.x,y:city.van.y,yaw:city.van.yaw,bob:0});
+    currentPlace=null;
+    return;
+  }
   const blockedNow = floorRoom ? (x,y) => furnitureBlocked(floorRoom.interior.style,x,y)
-    : (x,y) => blocked(city,x,y) || Math.hypot(x-RING.x,y-RING.opponentY) < .68;
+    : (x,y) => blocked(city,x,y) || vehicleBlocks(city.van,x,y) || trafficBlocks(x,y,.33) || pedestrianBlocks(x,y,.33,t);
   const guarding = keys.has('KeyG') || guardTouch;
   const result = stepSparring(sparring, player, t, guarding);
   if (result) {
@@ -384,7 +489,7 @@ function tick(dt, t) {
   const s = Number(keys.has('KeyD')) - Number(keys.has('KeyA'));
   const len = Math.hypot(f, s);
   let targetBob = 0;
-  if (len > 0) {
+  if (len > 0 && (!exposed || t-roadHitAt>.60)) {
     const running = keys.has('ShiftLeft') || keys.has('ShiftRight');
     const dist = dt * (sparring.active ? (guarding ? 2.4 : 4.2) : running ? 10 : 5.8) / len;
     const x = player.x + (f * Math.sin(player.yaw) + s * Math.cos(player.yaw)) * dist;
@@ -410,11 +515,11 @@ function tick(dt, t) {
 const u = x => (x + HALF) * map.width / SIZE;
 const v = y => (HALF - y) * map.height / SIZE;
 function buildMap() {
-  for (const place of [...city.interiors, ...FERRY_STOPS]) {
+  for (const place of [...city.interiors, ...FERRY_STOPS, GARAGE]) {
     const isDock = FERRY_STOPS.includes(place);
     const item = document.createElement('li');
     const dot = document.createElement('i');
-    dot.style.background = isDock ? '#8cd2df' : place.color;
+    dot.style.background = place === GARAGE ? '#efac70' : isDock ? '#8cd2df' : place.color;
     const button = document.createElement('button');
     button.type = 'button';
     button.append(dot, place.name);
@@ -453,12 +558,32 @@ function drawMap() {
   el('spar-action').hidden = !(nearRing() || sparring.active);
   el('spar-action').textContent = sparring.active ? 'Выйти из спарринга · E' : 'Начать спарринг · E';
   el('spar-controls').hidden = !sparring.active;
-  el('spar-hands').hidden = !playing || !sparring.active;
+  const streetJab=playing && sceneTime-streetPunchAt<.27 && !city.van.driving && !floorRoom && !aboard;
+  el('spar-hands').hidden = !playing || !(sparring.active || streetJab);
+  el('spar-hands').classList.toggle('street-jab',streetJab);
+  el('road-hit').hidden = !playing || sceneTime-roadHitAt>.30;
+  el('street-punch').hidden = !playing || !!floorRoom || aboard || city.van.driving || sparring.active || !pickResident(city.people,player,sceneTime);
   el('spar-hands').classList.toggle('guarding', keys.has('KeyG') || guardTouch);
   el('spar-opponent').value = sparring.opponent;
   el('spar-guard').setAttribute('aria-pressed', String(keys.has('KeyG') || guardTouch));
+  const { van } = city;
+  const target = deliveryTarget(van);
+  el('van-action').hidden = !canUseVan();
+  el('van-action').textContent = van.driving ? (target && Math.hypot(target.x-van.x,target.y-van.y)<4.4 ? 'Передать груз · E' : 'Выйти из фургона · E') : 'Сесть в фургон · E';
+  el('delivery-hud').hidden = !playing || !!floorRoom || sparring.active;
+  el('delivery-step').textContent = ['Сядь в фургон редакции','Забери запись со склада','Отвези запись на радио','Запись в эфире · задание выполнено'][van.phase];
+  const vanTools=el('van-tools');
+  vanTools.hidden=!van.driving || !playing;
+  el('van-condition').value=van.condition;
+  el('van-condition-text').textContent=`Кузов ${van.condition}%`;
+  el('van-lights').setAttribute('aria-pressed',String(van.lights));
+  brakeButton.setAttribute('aria-pressed',String(van.braking));
+  el('van-service').hidden=!van.driving || van.condition===100 || !(nearGarage(van)||van.condition===0);
+  el('van-service').disabled=Math.abs(van.speed)>1.4;
+  el('van-service').textContent=van.condition===0&&!nearGarage(van)?'Эвакуатор · T':'Ремонт · T';
+  el('van-speed').textContent = van.driving ? `${Math.round(Math.abs(van.speed)*3.6)} км/ч` : '';
   const floorButton = el('floor-action'), exitButton = el('floor-exit');
-  const entrance = playing && entranceNear();
+  const entrance = playing && !van.driving && entranceNear();
   floorButton.hidden = !(entrance || (playing && floorRoom));
   floorButton.textContent = floorRoom ? 'Выбрать этаж' : 'Выбрать этаж · E';
   exitButton.hidden = !(playing && floorRoom);
@@ -502,16 +627,22 @@ function drawMap() {
   ctx.fillStyle = '#8cd2df';
   for (const stop of FERRY_STOPS) ctx.fillRect(u(stop.x) - 3, v(stop.y) - 4, 8, 8);
   ctx.fillStyle = '#fcdd96'; ctx.fillRect(u(-157.3), v(ferry.y) - 3, 7, 6);
-  const goalY = destination ? destination.y - (FERRY_STOPS.includes(destination) ? 0 : 8) : 0;
-  if (destination) {
-    ctx.beginPath(); ctx.moveTo(u(player.x), v(player.y)); ctx.lineTo(u(destination.x), v(goalY));
+  ctx.fillStyle='#efac70';ctx.fillRect(u(GARAGE.x)-3,v(GARAGE.y)-3,6,6);
+  const navTarget = destination ?? (van.driving && van.condition<45 && van.condition>0 ? GARAGE : target);
+  if (target) {
+    ctx.fillStyle='#ffe295';ctx.strokeStyle='#263039';ctx.lineWidth=2;
+    ctx.beginPath();ctx.arc(u(target.x),v(target.y),6,0,Math.PI*2);ctx.fill();ctx.stroke();
+  }
+  const goalY = navTarget ? navTarget.y - (navTarget.exact || FERRY_STOPS.includes(navTarget) ? 0 : 8) : 0;
+  if (navTarget) {
+    ctx.beginPath(); ctx.moveTo(u(player.x), v(player.y)); ctx.lineTo(u(navTarget.x), v(goalY));
     ctx.strokeStyle = '#d7f58a'; ctx.lineWidth = 2; ctx.setLineDash([4, 4]); ctx.stroke(); ctx.setLineDash([]);
   }
-  const dx = destination ? destination.x - player.x : 0, dy = destination ? goalY - player.y : 0;
-  el('waypoint').hidden = !playing || !destination;
-  if (destination) {
+  const dx = navTarget ? navTarget.x - player.x : 0, dy = navTarget ? goalY - player.y : 0;
+  el('waypoint').hidden = !playing || !navTarget;
+  if (navTarget) {
     el('waypoint-arrow').style.transform = `rotate(${Math.atan2(dx, dy) - player.yaw}rad)`;
-    el('waypoint-name').textContent = `${destination.name} · ${Math.round(Math.hypot(dx, dy))} м`;
+    el('waypoint-name').textContent = `${navTarget.name} · ${Math.round(Math.hypot(dx, dy))} м`;
   }
   ctx.save(); ctx.translate(u(Math.max(-157.2, player.x)), v(player.y)); ctx.rotate(player.yaw);
   ctx.beginPath(); ctx.moveTo(0, -15); ctx.lineTo(9, 8); ctx.lineTo(0, 4); ctx.lineTo(-9, 8); ctx.closePath();
@@ -546,7 +677,12 @@ function render(now) {
   const height = Math.max(1, Math.round(canvas.clientHeight * density * resolution));
   if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
   let cam;
-  if (playing) {
+  if (playing && city.van.driving) {
+    const {x,y,yaw}=city.van;
+    let distance=6;
+    while (distance>1 && blocked(city,x-Math.sin(yaw)*distance,y-Math.cos(yaw)*distance,.20)) distance-=.5;
+    cam={x:x-Math.sin(yaw)*distance,y:y-Math.cos(yaw)*distance,h:4.8,targetX:x+Math.sin(yaw)*3,targetY:y+Math.cos(yaw)*3,targetH:1.9,fovDeg:66};
+  } else if (playing) {
     const { x, y, yaw, pitch, bob } = player, h = (aboard ? 3.18 : 2.9) + (steady() ? 0 : aboard ? .035 * Math.sin(t * 3) : bob);
     cam = { x, y, h, targetX: x + Math.sin(yaw) * Math.cos(pitch) * 10,
       targetY: y + Math.cos(yaw) * Math.cos(pitch) * 10, targetH: h + Math.sin(pitch) * 10, fovDeg: 62 };
@@ -595,12 +731,12 @@ function render(now) {
     if (actor.id.startsWith('leg') && Math.hypot(p.x - cam.x, p.y - cam.y) > 48) continue;
     ids.push(actor.id); poses[actor.id] = p;
   }
-  const roadShadows = city.cars.map(car => ({ ...carPose(car), alongY: car.alongY }))
+  const roadShadows = [...city.cars.map(car => ({ ...carPose(car), alongY: car.alongY })), { ...city.van, alongY: Math.abs(Math.cos(city.van.yaw))>.707 }]
     .map(p => ({ ...p, distance: (p.x - cam.x) ** 2 + (p.y - cam.y) ** 2 }))
     .filter(p => p.distance < (playing ? 54 : 85) ** 2 && visible(p.x, p.y, 8))
     .sort((a, b) => a.distance - b.distance).slice(0, 8)
     .flatMap(p => [p.x - lighting.direction[0] * .43, p.y + lighting.direction[2] * .40, Number(p.alongY)]);
-  checked(T.look.renderWebGL2({ ids, poses, width, height, gridRoad: [CELL, 4.5, .12], roadShadows, bgRgb: blend([.12,.16,.27], daylight, daylightAmount), sunDir: lighting.direction, lightTint: blend([.56,.65,.85], [1,1,1], daylightAmount), night: 1 - daylightAmount, fog: playing ? [53, 130] : [88, 220], twoSided: true }));
+  checked(T.look.renderWebGL2({ ids, poses, width, height, gridRoad: [CELL, 4.5, .12], roadShadows, bgRgb: blend([.12,.16,.27], daylight, daylightAmount), sunDir: lighting.direction, lightTint: blend([.57,.64,.83], [1.04,.99,.91], daylightAmount), night: 1 - daylightAmount, fog: playing ? [53, 130] : [88, 220], twoSided: true }));
   }
   if (now - mapTimer > 100) { drawMap(); mapTimer = now; }
   frames++;

@@ -69,7 +69,10 @@ void main() {
     bool line = (abs(p.x) < 0.055 && abs(p.y) > w + 2.0 && dash.y < 1.3) ||
                 (abs(p.y) < 0.055 && abs(p.x) > w + 2.0 && dash.x < 1.3);
     highp vec2 world = vec2(v_local.x, -v_local.z);
-    base *= 1.0 + grain(world, 0.24) * 0.11;
+    highp float roughRepair = grain(world, 2.4) * 0.17 + grain(world, 0.38) * 0.13;
+    highp float shoulder = smoothstep(w - 0.85, w, min(abs(p.x), abs(p.y)));
+    highp float ruts = 1.0 - smoothstep(.18,.55,abs(min(abs(p.x),abs(p.y))-2.12));
+    base *= 1.0 + roughRepair - shoulder * 0.11 - ruts*.065;
     if (zebra) base = vec3(0.73, 0.75, 0.72);
     else if (line) base = vec3(0.79, 0.72, 0.50);
     float shade = 0.0;
@@ -93,10 +96,14 @@ void main() {
     base *= 1.0 + grain(p, 0.22) * 0.06;
   }
   vec3 emission = vec3(0.0);
-  if (u_structure == 3) {
+  if (u_structure == 4) {
+    emission = base * 0.72;
+  } else if (u_structure == 3) {
     highp vec2 detail = abs(normal.x) > 0.6 ? v_local.zy : v_local.xy;
     float paint = grain(detail,0.10) * 0.07;
     float rim = pow(max(normal.y,0.0),3.0) * 0.07;
+    highp float grime = 1.0-smoothstep(.19,.69,v_local.y);
+    paint -= grime*(.10 + grain(detail,.38)*.10);
     base *= 1.0 + paint + rim;
   } else if (u_structure > 0) {
     highp vec2 wall = abs(normal.x) > 0.6 ? v_local.zy : v_local.xy;
@@ -105,12 +112,35 @@ void main() {
       bool litWindow = distance(base, vec3(173.0,187.0,178.0) / 255.0) < 0.004;
       bool windowGlass = litWindow || distance(base, vec3(112.0,138.0,145.0) / 255.0) < 0.004;
       if (windowGlass) {
-        base *= 1.0 + grain(wall, 0.23) * 0.08;
+        highp float strip = smoothstep(0.32,0.67,fract(wall.x*0.53 + wall.y*.79));
+        base *= 0.84 + strip*.22 + grain(wall, 0.23) * 0.08;
         if (litWindow && u_structure == 1) emission = vec3(0.48,0.33,0.14) * u_materialLight.x;
       } else {
         highp float course = fract(wall.y * 2.0);
         highp float fade = 1.0 - smoothstep(0.02,0.20,fwidth(wall.y));
-        base *= 1.0 + grain(wall, 0.19) * 0.095 - (course < 0.06 ? fade * 0.065 : 0.0);
+        float material = u_structure == 1 ? 1.0 : 0.0;
+        bool brick = material > 0.0 && base.r > base.g * 1.24 && base.r > base.b * 1.22;
+        highp float row = floor(wall.y * 4.6);
+        highp vec2 brickUV = vec2(wall.x * 2.05 + mod(row, 2.0) * 0.5, wall.y * 4.6);
+        highp vec2 joint = fract(brickUV);
+        highp float aa = clamp(max(fwidth(brickUV.x),fwidth(brickUV.y)),0.014,0.30);
+        float mortar = 1.0 - smoothstep(0.018,0.018+aa,min(joint.x,joint.y));
+        float masonry = brick ? -mortar*.22 + grain(vec2(brickUV.x,row+.1),1.0)*.19
+                              : -(course < 0.06 ? fade * 0.065 : 0.0);
+        float stains = material * (grain(vec2(wall.x*.38, wall.y*.10),.49)*.22 + grain(wall,1.37)*.12);
+        bool oiledWood = distance(base, vec3(130.0,99.0,70.0)/255.0)<0.006;
+        bool paintedSteel = distance(base, vec3(87.0,107.0,99.0)/255.0)<0.006;
+        float grainFinish = 0.0;
+        if (oiledWood) {
+          grainFinish = grain(wall*vec2(.43,6.0),.21)*.24 + grain(wall*vec2(.32,2.6),.33)*.12;
+          masonry = 0.0;
+        } else if (paintedSteel) {
+          highp float chips = grain(wall,.079);
+          grainFinish = grain(wall,.28)*.13;
+          if (chips > .30) base = mix(base, vec3(.52,.43,.31),smoothstep(.30,.50,chips)*.7);
+          masonry = 0.0;
+        }
+        base *= 1.0 + stains + grain(wall, 0.19) * 0.095 + masonry + grainFinish;
         base *= mix(0.82, 1.0, smoothstep(0.14,0.70,v_local.y));
       }
     }
@@ -493,7 +523,7 @@ export class WebGL2Renderer {
         const oid = ent.objectId || 1;
         gl.uniform3f(progObj.uniforms.u_objectIdRgb, ((oid & 255) / 255), (((oid >> 8) & 255) / 255), (((oid >> 16) & 255) / 255));
       } else {
-        const structure = ent.tag === 'building-material' ? 1 : ent.tag === 'floor-material' ? 2 : ent.tag === 'vehicle-material' ? 3 : 0;
+        const structure = ent.tag === 'building-material' ? 1 : ent.tag === 'floor-material' ? 2 : ent.tag === 'vehicle-material' ? 3 : ent.tag === 'vehicle-lamps' ? 4 : 0;
         if (structure !== structureActive) {
           structureActive = structure;
           gl.uniform1i(progObj.uniforms.u_structure, structure);

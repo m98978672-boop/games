@@ -7,7 +7,7 @@
     "builder": "ratcore/tools/build-browser-bundle.mjs",
     "bridge": "shared/engine.js",
     "bootstrap": "shared/engine-bootstrap.js",
-    "modules": 52,
+    "modules": 53,
     "sections": 24
   },
   "rules": [
@@ -240,6 +240,22 @@
       "engine": "../shared/engine.js",
       "badge": "topbar",
       "note": "ГЛАДИАТОРЫ: ЖЕЛЕЗО И РАЗУМ 3D — 3D-конструктор боевых роботов, доска алгоритмов «Таблички на верёвочках» и обучаемая нейросеть на RatCore v1.0.0 + Пульт публикации (publish.html)"
+    },
+    {
+      "id": "antiblock",
+      "path": "antiblock/index.html",
+      "kind": "department",
+      "engine": "../shared/engine.js",
+      "badge": "topbar",
+      "note": "Антиблок: автоматический выбор рабочего способа доступа к YouTube, Telegram и другим сервисам (проверка из браузера пользователя, без сервера)"
+    },
+    {
+      "id": "vpn",
+      "path": "vpn/index.html",
+      "kind": "department",
+      "engine": "../shared/engine.js",
+      "badge": "topbar",
+      "note": "Свой VPN: бесплатный скрипт установки WireGuard на free-tier VPS, генератор конфигов в браузере и список бесплатных VPN-приложений"
     }
   ],
   "excluded": [

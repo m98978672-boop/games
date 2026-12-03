@@ -1,3 +1,7 @@
+import { modelRecipe } from './assets.js';
+import { buildCabin } from './ratcore-assets.js';
+import { createResident, hitResident, stepResident, residentAnimation } from './street-life.js';
+import { VAN_START, DELIVERY, GARAGE, createDelivery } from './delivery.js';
 import { floorSurface } from './floor-surface.js';
 import { RING } from './sparring.js';
 import { floorCount, FLOOR_WALLS, buildingInterior } from './floors.js';
@@ -17,13 +21,14 @@ export const PLACES = [
   { x: -48, y: 48, name: 'Музей полигона', kind: 'МУЗЕЙ', color: '#d4ee7c' },
 ];
 const STREET = '#69747a', WALK = '#b0b2a6', PARK = '#8caa88', PALE = '#d7d5c7';
-const BUILDINGS = ['#9faeb9', '#e3d5bc', '#7b929f', '#d59d84', '#809bb7', '#b6b2cf'];
+const BUILDINGS = ['#a4a090', '#c2ad8d', '#84918c', '#a66e52', '#809198', '#a3958e'];
 export function checked(result) {
   if (!result.ok) throw new Error(`${result.error.code}: ${result.error.message}`);
   return result.data;
 }
 
 export function createCity(T, rng) {
+  const residents = [];
   const cars = [], chunks = [], actors = [], map = [], interiors = [], entries = [], floorCache = new Map(), cells = new Map();
   const box = (w, h, d, color) => ({ shape: 'box', w, h, d, color });
   const round = (shape, radius, h, color, segments = 8) => ({ shape, radius, h, color, segments });
@@ -43,7 +48,7 @@ export function createCity(T, rng) {
     return id;
   }
   function actor(id, ops, x, y, h, pose) {
-    model(id, ops, x, y, h, 0, id.startsWith('car-') ? 'vehicle-material' : undefined);
+    model(id, ops, x, y, h, 0, id.startsWith('car-') ? 'vehicle-material' : id.startsWith('van-') ? 'vehicle-lamps' : undefined);
     actors.push({ id, pose });
   }
   function tree(ops, walls, x, y, scale = 1, broadleaf = false) {
@@ -112,7 +117,20 @@ export function createCity(T, rng) {
     walls.push({ x, y: y + recess / 2, w, d: d - recess });
     for (const side of [-1, 1]) walls.push({ x: x + side * (w + mouth) / 4, y: y - (d - recess) / 2, w: (w - mouth) / 2, d: recess });
     footprints.push({ x, y, w, d });
-    if (index % 4 === 0) add(detail, round('cylinder', .09, 4, '#e5ede3', 5), x, y, h * 1.11 + 1.43);
+    if (variant === 0) {
+      const top = h + .65 + Math.min(3.3, 1 + h * .10);
+      for (const side of [-1,1]) add(detail, box(.11,.25,.89,'#4a4940'), x+side*.24,y,top);
+      add(detail, round('cylinder', .52, .87, '#746457', 10), x,y,top+.25);
+      add(detail, round('cylinder', .57, .13, '#544e44', 10), x,y,top+1.12);
+    }
+    if (variant === 2) {
+      const trim = index % 2 ? '#667565' : '#9b634d';
+      for (const side of [-1,1]) {
+        const sx=x+side*(mouth/2+(w-mouth)/4), width=(w-mouth)/2-.24;
+        add(detail, box(width,.23,.66,trim),sx,y-d/2-.33,2.75);
+        add(detail, box(width,.12,.07,'#c8b28d'),sx,y-d/2-.625,2.63);
+      }
+    }
     for (let floor = 0, z = 1.4; z < h - .6; floor++, z += 2.35) {
       for (const sign of [-1, 1]) {
         const glass = floor % 5 === 2 ? '#adbbb2' : '#708a91';
@@ -121,7 +139,11 @@ export function createCity(T, rng) {
           add(shell, box(.12, .70, d * .68, '#839a9d'), x + sign * (w / 2 + .06), y, z);
         }
         for (const column of [-1, 0, 1]) {
-          add(detail, box(w * .22, .83, .11, glass), x + column * w * .26, y + sign * (d / 2 + .055), z);
+          const fx=x+column*w*.26, face=y+sign*(d/2+.055);
+          add(detail, box(w*.22,.83,.11,glass),fx,face,z);
+          // The mullion replaces the glass at the same facade plane.
+          add(detail, box(.055,.83,.025,'#4f5651'),fx,face+sign*.0425,z);
+          if (z<10) add(detail,box(w*.225,.076,.15,'#b5aa93'),fx,face,z-.076);
         }
         add(detail, box(.11, .83, d * .72, '#829a9d'), x + sign * (w / 2 + .055), y, z);
         if (z < 10) add(detail, box(w * .78, .09, .24, PALE), x, y + sign * (d / 2 + .12), z - .12);
@@ -151,7 +173,7 @@ export function createCity(T, rng) {
     for (const s of [-1, 1]) {
       wall(6, 5.7, .46, PALE, s * 5, -7.5, .25, true);
       deco(4.5, 2, .12, '#628895', s * 5, -7.76, 2.05);
-      deco(.23, 5.4, .62, color, s * 2, -7.78, .25);
+      deco(.23, 5.4, .62, color, s * 2, -7.78, .25, true);
       deco(2.8, .64, 1.6, place.kind === 'КАФЕ' ? '#b78b68' : '#6d8587', s * 4.6, 2.7, .25, true);
       deco(1.7, .09, 1.3, color, s * 4.6, 2.7, .89);
       deco(4.8, .09, 1.1, '#b1c4b9', s * 4.5, -2, 5.52);
@@ -163,7 +185,7 @@ export function createCity(T, rng) {
     deco(3.5, .027, 14.7, '#b6c7bc', 0, -.1, .39);
     deco(2.8, 1.1, 1.4, '#718491', 0, 5.95, .25, true);
     for (const side of [-1, 1]) {
-      deco(.26, 3.2, .55, color, side * 2.3, -9.3, .25);
+      deco(.26, 3.2, .55, color, side * 2.3, -9.3, .25, true);
       deco(.72, .2, .62, color, side * 2.3, -9.3, 3.43);
     }
     deco(5.2, .22, 1.7, color, 0, -9, 3.46);
@@ -223,9 +245,32 @@ export function createCity(T, rng) {
     add(base, box(23, .13, 23, WALK), 0, 0, .12);
     const place = PLACES.find(p => p.x === x && p.y === y);
     const isPark = !place && ((i === -1 && j === -1) || i === -5 || (i * 3 + j * 5) % 13 === 0);
-    if (isPark && Math.abs(i) < 2 && Math.abs(j) < 2) walls.push({ x: 0, y: 0, w: 6, d: 6 });
+    if (isPark && Math.abs(i) < 2 && Math.abs(j) < 2) walls.push({ x: 0, y: 0, w: 6.6, d: 6.6, radius: 3.3 });
     if (place) landmark(near, far, walls, footprints, place);
-    else if (isPark) park(base, walls, x, y, Math.abs(i) < 2 && Math.abs(j) < 2);
+    else if (isPark) {
+      park(base, walls, x, y, Math.abs(i) < 2 && Math.abs(j) < 2);
+      const solid = (w,h,d, color, px,py,z) => {
+        add(near,box(w,h,d,color),px,py,z);
+        walls.push({x:px,y:py,w,d});
+      };
+      // Actual furniture footprints, not one invisible rectangle over the whole park.
+      solid(1.17,.94,.7,'#826346',-5,-5,.27);
+      add(near,box(1.25,.09,.77,'#aa845c'),-5,-5,1.21);
+      // A catalogue prop per park, away from the through paths. Ground-level
+      // solid parts supply their own colliders; roof overhangs stay walkable.
+      const family=16+((i*3+j)%8+8)%8;
+      for(const op of modelRecipe(family*64+8+((i+j)%8+8)%8)) {
+        const [px,h,pz]=op.offset, ax=px-4.8, ay=5.1-pz;
+        add(near,op.args,ax,ay,h+.27);
+        if(h>=1.55) continue;
+        const {w,d,radius}=op.args;
+        walls.push(radius ? {x:ax,y:ay,w:radius*2,d:radius*2,radius} : {x:ax,y:ay,w,d});
+      }
+      solid(.48,.87,.52,'#576b63',5.7,-5,.27);
+      add(near,box(.54,.09,.56,'#414e48'),5.7,-5,1.14);
+      for(const side of [-1,1]) solid(.17,2.15,.17,'#576b63',5+side*.8,6,.27);
+      add(near,box(2.16,.16,1.05,'#87624e'),5,6,2.42);
+    }
     else {
       const height = 7 + 15 * rng() + Math.max(0, 4 - Math.hypot(i, j)) * 4.9;
       tower(near, far, walls, footprints, -4.9, 2.4, 10.3, 13, height, BUILDINGS[Math.floor(rng() * BUILDINGS.length)], i - j, x, y);
@@ -244,8 +289,9 @@ export function createCity(T, rng) {
       add(near, box(1.48, .14, 3.45, '#607f8a'), 10.16, -5.6, 2.55);
       add(near, box(.49, .46, 2.4, '#aa8766'), 9.85, -5.6, .25);
       walls.push({ x: 9.75, y: -5.6, w: .55, d: 3.25 });
-      add(near, box(.14, 2.45, .14, '#50696d'), 10.82, -7.55, .25);
-      add(near, box(.26, .45, .31, '#82bcc5'), 10.82, -7.55, 2.7);
+      walls.push({ x: 9.85, y: -7.55, w: .14, d: .14 });
+      add(near, box(.14, 2.45, .14, '#50696d'), 9.85, -7.55, .25);
+      add(near, box(.26, .45, .31, '#82bcc5'), 9.85, -7.55, 2.7);
     }
     // Utility furniture on a subset of sidewalks, outside through paths.
     if ((i + j) % 3 === 0) {
@@ -285,13 +331,40 @@ export function createCity(T, rng) {
     const x = -145 + k * 54, y = -105 + rng() * 220, h = 55 + rng() * 14;
     actor(`cloud-${k}`, cloud, x, y, h, t => ({ x: ((x + 170 + t * .75) % 340) - 170, y, h }));
   }
+  const van = createDelivery(), vanMesh = [];
+  add(vanMesh, box(1.75,.62,3.45,'#a68b5d'),0,0,.30);
+  add(vanMesh, box(1.67,.77,2.06,'#bbb095'),0,-.60,.92);
+  add(vanMesh, box(1.57,.49,.94,'#41565a'),0,.92,.92);
+  add(vanMesh, box(1.65,.19,1.02,'#a68b5d'),0,.92,1.41);
+  for (const side of [-1,1]) for (const end of [-1,1])
+    add(vanMesh,box(.24,.51,.61,'#343739'),side*.77,end*1.06,0);
+  for (const side of [-1,1]) {
+    add(vanMesh,box(.28,.18,.07,'#e8d8ae'),side*.51,1.76,.65);
+    add(vanMesh,box(.19,.17,.07,'#a74939'),side*.59,-1.76,.65);
+  }
+  sign(vanMesh,'РАДИО',0,-1.666,1.24,.047,'#ded4b3');
+  const vanPose=()=>({x:van.x,y:van.y,yawDeg:-van.yaw*180/Math.PI});
+  actor('car-delivery',vanMesh,VAN_START.x,VAN_START.y,1.14,vanPose);
+  for (const front of [true,false]) {
+    const bulbs=[];
+    for (const side of [-1,1]) add(bulbs,box(front?.23:.15,.12,.025,front?'#fff3b9':'#ff6d48'),side*(front?.51:.59),front?1.805:-1.805,.68);
+    actor(`van-${front?'head':'stop'}-lights`,bulbs,VAN_START.x,VAN_START.y,1.14,()=>
+      (front?van.lights:van.braking||van.lights)?vanPose():null);
+  }
+  const cabins = [0,1,2].map(profile=>buildCabin(T.build,profile,checked));
   for (let i = 0; i < 38; i++) {
     const car = [], vehicle = makeCar(i);
     cars.push(vehicle);
     const col = ['#e8b25f', '#f17f63', '#8dd8cd', '#dadbd8'][i % 4];
     add(car, box(1.7, .65, 3.35, col), 0, 0, .25);
-    add(car, box(1.4, .44, 1.63, '#43677a'), 0, -.03, .88);
-    add(car, box(1.23, .11, 1.33, col), 0, -.04, 1.32);
+    const cabin = i % 3;
+    const b = cabin === 1 ? .65 : .55;
+    const top = cabin === 2 ? 1.49 : 1.30;
+    const glass=`car-cabin-${i}`;
+    checked(T.build.placeEntity({id:glass,mesh:cabins[cabin],x:0,y:0,h:1.14,tag:'vehicle-material'}));
+    actors.push({id:glass,pose:()=>carPose(vehicle)});
+    add(car, box(1.18, .075, b*2, col), 0, 0, top);
+    for(const end of [-1,1]) add(car, box(1.63,.13,.075,'#484942'),0,end*1.703,.36);
     for (const side of [-1, 1]) {
       for (const end of [-1, 1]) add(car, box(.26, .47, .61, '#383e4a'), side * .77, end * 1.01, 0);
       add(car, box(.23, .14, .04, '#f8edce'), side * .52, 1.68, .61);
@@ -321,19 +394,25 @@ export function createCity(T, rng) {
     add(shoe, box(.173, .466, .193, '#555b64'), 0, 0, -.466);
     add(shoe, box(.177, .078, .27, '#454747'), 0, .035, -.544);
     const base = 1.25;
+    const state = createResident();
+    const animation = t => residentAnimation(state,t,stride(t-state.delay));
     const body = t => {
-      const gait = stride(t);
-      return { ...motion(t), h: base + Math.abs(gait) * .021 };
+      const {gait,lean,drop=0}=animation(t);
+      return { ...motion(t-state.delay), h: base + Math.abs(gait) * .021 - drop, pitchDeg:lean };
     };
+    if (id!=='sparring-partner') residents.push({id,pose:body,hit:t=>hitResident(state,t),
+      step:(t,dt,occupied)=>stepResident(state,motion,t,dt,occupied)});
     actor(`${id}:body`, torso, x, y, base, body);
     for (const side of [-1, 1]) for (const [name, ops, lateral, pivot, angle] of [
       ['arm', arm, .279, 1.095, 23], ['leg', shoe, .111, .545, -19],
     ]) {
       actor(`${id}:${name}:${side}`, ops, x, y, base + pivot, t => {
         const p = body(t), yaw = p.yawDeg * Math.PI / 180;
-        return { ...p, x: p.x + Math.cos(yaw) * side * lateral,
-          y: p.y - Math.sin(yaw) * side * lateral, h: p.h + pivot,
-          pitchDeg: stride(t) * side * angle };
+        const anim=animation(t), lean=p.pitchDeg*Math.PI/180;
+        const lift=name==='leg'?(anim.drop||0)*.8:0;
+        return { ...p, x: p.x + Math.cos(yaw) * side * lateral + Math.sin(yaw)*Math.sin(lean)*pivot,
+          y: p.y - Math.sin(yaw) * side * lateral + Math.cos(yaw)*Math.sin(lean)*pivot, h: p.h + Math.cos(lean)*pivot + lift,
+          pitchDeg: anim.gait * side * angle + (name==='arm'?(side<0?anim.left:anim.right):0) + p.pitchDeg };
       });
     }
   }
@@ -382,6 +461,24 @@ export function createCity(T, rng) {
   const ground = [];
   add(ground, box(SIZE, .12, SIZE, STREET), 0, 0, 0);
   const extras = [model('ground', ground, 0, 0, 1, 0, 'grid-road'), model('river', river, -159, 0)];
+  for (const [i,p] of DELIVERY.entries()) {
+    const ops=[], x=6.17, y=p.y+1.5;
+    const body=i?'#697666':'#907958';
+    add(ops,box(1.08,1.93,1.65,body),0,0,.15);
+    add(ops,box(1.16,.13,1.76,'#535650'),0,0,2.08);
+    sign(ops,i?'РАДИО':'СКЛАД',0,-.76,1.55,.032,'#f4dd9e');
+    if (i) {
+      add(ops,box(.58,.48,.08,'#708a91'),0,-.802,1.02);
+      add(ops,round('cylinder',.045,.96,'#4f5147',6),.24,.27,2.21);
+      add(ops,box(.66,.045,.045,'#4f5147'),.24,.27,3.17);
+    } else {
+      add(ops,box(.76,.74,.09,'#655547'),0,-.794,.28);
+      for(let slat=0;slat<5;slat++) add(ops,box(.74,.032,.04,'#b7a37d'),0,-.837,.36+slat*.13);
+    }
+    model(`delivery:${i}`,ops,x,y,1,0,'building-material');
+    cells.get(`${Math.floor(x/CELL)},${Math.floor(y/CELL)}`).push({x,y,w:1.16,d:1.76});
+    extras.push(`delivery:${i}`);
+  }
   const boat = [], foam = [], docks = [], ramp = [];
   add(boat, box(3.65, .45, 10, '#476374'), 0, 0, 0);
   add(boat, box(3.54, .16, 9.76, '#d9c6a5'), 0, 0, .45);
@@ -411,7 +508,17 @@ export function createCity(T, rng) {
       if (end > start) cells.get(`-5,${j}`).push({ x, y: (end + start) / 2, w: .14, d: end - start });
     }
   }
+  const addCollider=(x,y,w,d)=>cells.get(`${Math.floor(x/CELL)},${Math.floor(y/CELL)}`).push({x,y,w,d});
+  const serviceMesh=[];
+  add(serviceMesh,box(1.12,1.65,1.75,'#576b63'),0,0,.25);
+  add(serviceMesh,box(1.20,.14,1.82,'#826346'),0,0,1.9);
+  add(serviceMesh,box(.76,.74,.08,'#414e48'),0,-.874,.63);
+  sign(serviceMesh,'СЕРВИС',0,-.865,1.51,.028,'#eadcb0');
+  extras.push(model('garage',serviceMesh,-6.35,GARAGE.y,1,0,'building-material'));
+  addCollider(-6.35,GARAGE.y,1.12,1.75);
   for (const stop of FERRY_STOPS) {
+    addCollider(-152.52,stop.y-1.91,.16,.13);
+    addCollider(-153.45,stop.y-3.15,.15,.15);
     sign(docks, 'ПРИЧАЛ', 4.48, stop.y - 1.91, 1.94, .08, '#e8eed5');
     add(docks, box(.16, 1.70, .13, '#596c6d'), 4.48, stop.y - 1.91, .24);
     // Paving and pier fittings make the boarding point readable from the park.
@@ -491,7 +598,7 @@ export function createCity(T, rng) {
     floorCache.set(entry.id,floor);
     return floor;
   }
-  return { chunks, actors, map, interiors, entries, getFloor, floorCache, cells, extras, cars, sparPose };
+  return { chunks, actors, map, interiors, entries, getFloor, floorCache, cells, extras, cars, sparPose, van, people: residents };
 }
 
 export function blocked(city, x, y, radius = .33) {
@@ -499,6 +606,10 @@ export function blocked(city, x, y, radius = .33) {
   for (let j = Math.floor((y - radius) / CELL); j <= Math.floor((y + radius) / CELL); j++) {
     for (let i = Math.floor((x - radius) / CELL); i <= Math.floor((x + radius) / CELL); i++) {
       for (const w of city.cells.get(`${i},${j}`) || []) {
+        if (w.radius) {
+          if (Math.hypot(x-w.x,y-w.y)<w.radius+radius) return true;
+          continue;
+        }
         if (Math.abs(x - w.x) < w.w / 2 + radius && Math.abs(y - w.y) < w.d / 2 + radius) return true;
       }
     }

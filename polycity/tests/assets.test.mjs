@@ -2,24 +2,34 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createEngine } from '../../ratcore/ratcore.js';
-import { COUNT, VARIANTS, sides, assetName, modelRecipe, texturePixels } from '../assets.js';
+import { COUNT, MODEL_COUNT, VARIANTS, sides, assetName, modelRecipe, materialRecipe } from '../assets.js';
 import { clipBoxJoints } from '../joints.js';
 
-test('1024 модели различаются геометрией; все семейства собираются в RatCore', () => {
+test('1536 моделей различаются геометрией; все семейства собираются в RatCore', () => {
   const unique=new Set();
-  assert.ok(COUNT>1000);
-  for(let id=0;id<COUNT;id++){
+  assert.equal(MODEL_COUNT,1536);
+  for(let id=0;id<MODEL_COUNT;id++){
     const ops=clipBoxJoints(modelRecipe(id));
     unique.add(JSON.stringify(ops.map(({args:{color,...shape},offset})=>[shape,offset])));
     assert.ok(ops.every(op=>op.offset.every(Number.isFinite)));
     const result=createEngine({}).tools.build.fromRecipe({ops,preserveColors:true,stitch:false});
     assert.ok(result.ok,`${assetName(id)}: ${JSON.stringify(result.error)}`);
   }
-  assert.equal(unique.size,COUNT);
+  assert.equal(unique.size,MODEL_COUNT);
 });
 test('каждая текстура имеет четыре варианта и шесть уникальных сторон', () => {
   const unique=new Set();
+  const build=()=>createEngine({packs:['pack:ai-team']}).tools;
+  let tools;
+  function texturePixels(id,v,s,size) {
+    const texture=tools.build.texGenerate(materialRecipe(id,v,s,size));
+    assert.ok(texture.ok,JSON.stringify(texture.error));
+    const result=tools.bridge.exportTexture({texture:texture.data});
+    assert.ok(result.ok);
+    return result.data.pixels;
+  }
   for(let id=0;id<COUNT;id++) for(let v=0;v<VARIANTS;v++) for(let s=0;s<sides.length;s++){
+    if(v===0&&s===0&&id%16===0) tools=build();
     const data=texturePixels(id,v,s,16);
     unique.add(createHash('sha256').update(data).digest('hex'));
     assert.equal(data.length,16*16*4);
@@ -27,4 +37,25 @@ test('каждая текстура имеет четыре варианта и 
   assert.equal(unique.size,COUNT*4*6);
   assert.deepEqual(texturePixels(987,3,5),texturePixels(987,3,5));
   assert.throws(()=>texturePixels(0,4,0),RangeError);
+});
+
+test('кабины проходят приёмку RatCore, RatTex выдаёт разные стороны и варианты', async()=>{
+  const { buildCabin,ratTexSide }=await import('../ratcore-assets.js');
+  const tools=createEngine({packs:['pack:ai-team']}).tools;
+  const checked=r=>{assert.ok(r.ok,JSON.stringify(r.error));return r.data;};
+  for(let profile=0;profile<3;profile++){
+    const mesh=buildCabin(tools.build,profile,checked);
+    const report=checked(tools.build.inspect({mesh}));
+    assert.equal(report.watertight,true);
+    assert.equal(report.triCount,12);
+  }
+  for (const id of [0,1023]) {
+    const hashes=new Set();
+    for(let variant=0;variant<4;variant++) for(let side=0;side<6;side++) {
+      const texture=ratTexSide(tools,id,variant,side,checked);
+      assert.equal(texture.width,64);assert.equal(texture.height,64);
+      hashes.add(createHash('sha256').update(texture.pixels).digest('hex'));
+    }
+    assert.equal(hashes.size,24);
+  }
 });

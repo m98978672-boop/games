@@ -1,3 +1,5 @@
+import { PEOPLE_CLEARANCE, pickResident, createResident, hitResident, stepResident, residentAnimation, movingCarImpact } from '../street-life.js';
+import { VAN_START, DELIVERY, GARAGE, createDelivery, deliveryAction, deliveryTarget, drive, service, vehicleBlocks } from '../delivery.js';
 import { RING, createSparring, startSparring, playerPunch, stepSparring } from '../sparring.js';
 import { floorCount, floorElevation, floorBlocked, dayLighting, buildingInterior, furnitureBlocked } from '../floors.js';
 import { pixelStrokes } from '../lettering.js';
@@ -13,7 +15,7 @@ const engine = createEngine({ modules: ['anim'], heightField: { width: 43, heigh
 const T = engine.tools;
 const rng = createRng(7742);
 const inspected = new Map();
-const city = createCity({ build: { indexed: T.build.indexed, placeEntity: T.build.placeEntity, fromRecipe: args => {
+const city = createCity({ build: { ...T.build, placeEntity: T.build.placeEntity, fromRecipe: args => {
   if (['near:-1,0', 'far:-1,0', 'base:1,1', 'ground'].includes(args.modelId)) inspected.set(args.modelId, args.ops);
   return T.build.fromRecipe(args);
 }}, anim: T.anim }, () => rng.next());
@@ -44,7 +46,7 @@ test('пять зданий имеют проход с улицы, но стен
 test('анимации меняются со временем и не выходят за допустимые координаты', () => {
   for (const actor of city.actors) {
     const before = actor.pose(0, 0), after = actor.pose(1.412, 1);
-    if (!/^(door-|car-|signal:|cross|ferry|sparring)/.test(actor.id)) assert.notDeepEqual(before, after, actor.id);
+    if (!/^(door-|car-|signal:|cross|ferry|sparring|van-)/.test(actor.id)) assert.notDeepEqual(before, after, actor.id);
     for (const state of [before, after]) {
       if (!state) continue;
       assert.ok(Object.values(state).every(Number.isFinite), actor.id);
@@ -150,7 +152,7 @@ test('маршруты пешеходов обходят фасады, фона�
     const poses = people.map(person => person.pose(t));
     for (let i = 0; i < poses.length; i++) {
       const p = poses[i];
-      assert.equal(blocked(city, p.x, p.y, .37), false, `${people[i].id} at ${t}`);
+      assert.equal(blocked(city, p.x, p.y, .37), false, `${people[i].id} at ${t} (${p.x}, ${p.y})`);
       for (let j = i + 1; j < poses.length; j++) {
         const q = poses[j];
         assert.ok(Math.hypot(p.x - q.x, p.y - q.y) >= .74, `${people[i].id} / ${people[j].id} at ${t}`);
@@ -304,4 +306,110 @@ test('новый RatCore загружает раскраску плиты и р�
   const colors = new Set();
   for (let i = 6; i < data.length; i += 10) colors.add([...data.slice(i,i+3)].join(','));
   assert.ok(colors.size >= 4);
+});
+
+
+test('курьерский маршрут проходим, останавливает фургон у препятствия и требует двух передач', () => {
+  const van=createDelivery(), p={...SPAWN};
+  const collides=(x,y,r)=>blocked(city,x,y,r);
+  assert.equal(deliveryTarget(van).name,'Фургон редакции');
+  assert.equal(deliveryAction(van,p,collides),'start');
+  assert.equal(deliveryTarget(van),DELIVERY[0]);
+  for(let i=0;i<60;i++) drive(van,1/60,1,0,collides);
+  assert.ok(van.y>VAN_START.y+2);
+  assert.equal(deliveryAction(van,p,collides),'moving');
+  for(const [index,target] of DELIVERY.entries()) {
+    for(let i=0;i<500 && van.y<target.y-3;i++) drive(van,1/60,1,0,collides);
+    for(let i=0;i<120;i++) drive(van,1/60,0,0,collides);
+    assert.equal(deliveryAction(van,p,collides),index?'finish':'pickup');
+    assert.ok(blocked(city,6.17,target.y+1.5), 'стойка имеет коллизию');
+  }
+  assert.equal(deliveryAction(van,p,collides),'exit');
+  assert.equal(van.driving,false);
+  Object.assign(van,{x:0,y:0,yaw:0,speed:12});
+  drive(van,1/60,1,0,()=>true);
+  assert.equal(van.speed,0);
+  assert.equal(van.y,0);
+  const trafficCar={alongY:true,direction:1,lane:van.x,progress:156.3};
+  stepTraffic([trafficCar],0,1/60,van);
+  assert.equal(trafficCar.progress,156.3);
+});
+
+
+test('ручник, ущерб, ремонт и эвакуация сохраняют груз', () => {
+  const free=()=>false, wall=()=>true, van=createDelivery();
+  Object.assign(van,{speed:14,driving:true,phase:2});
+  drive(van,1/60,1,0,free,true);
+  assert.ok(van.speed<13);
+  assert.equal(van.braking,true);
+  const damage=drive(van,1/60,1,0,wall);
+  assert.ok(damage>20);
+  assert.equal(van.condition,100-damage);
+  assert.equal(van.speed,0);
+  drive(van,1/60,1,0,wall);
+  assert.equal(van.condition,100-damage,'касание на малой скорости не повреждает кузов');
+  assert.equal(service(van),'');
+  van.condition=0;
+  drive(van,1/60,1,0,free);
+  assert.equal(van.speed,0);
+  assert.equal(service(van,wall),'busy');
+  assert.equal(service(van,free),'tow');
+  assert.equal(van.condition,100);
+  assert.equal(van.phase,2);
+  assert.equal(van.y,GARAGE.y);
+  van.condition=65;
+  assert.equal(service(van),'repair');
+  van.yaw=Math.PI/2;
+  assert.ok(vehicleBlocks(van,van.x+1.72,van.y));
+  assert.equal(vehicleBlocks(van,van.x,van.y+1.6),false);
+});
+
+test('новые парковые объекты блокируют свои габариты, центральная дорожка открыта', () => {
+  const parks=city.map.filter(b=>b.isPark);
+  assert.ok(parks.length>=12);
+  for(const {x,y} of parks){
+    assert.ok(blocked(city,x-5,y-5));
+    assert.ok(blocked(city,x+5.7,y-5));
+    assert.ok(blocked(city,x+4.2,y+6));
+    assert.equal(blocked(city,x,y-5),false);
+  }
+});
+
+
+test('прохожий останавливается у игрока, а удар меняет анимацию и ненадолго останавливает маршрут',()=>{
+  const state=createResident(), motion=t=>({x:0,y:t}), player={x:0,y:1,yaw:0};
+  stepResident(state,motion,.4,.1,(x,y)=>Math.hypot(x-player.x,y-player.y)<PEOPLE_CLEARANCE);
+  assert.equal(state.delay,.1);
+  assert.equal(residentAnimation(state,.4,1).gait,0);
+  state.hitAt=.4;
+  const hurt=residentAnimation(state,.7,1);
+  assert.ok(hurt.lean<0 && hurt.left<-35);
+  stepResident(state,motion,.7,.1,()=>false);
+  assert.equal(state.delay,.2);
+  assert.equal(residentAnimation(state,1.5,1).gait,1);
+  const nearby={pose:()=>({x:0,y:2})}, behind={pose:()=>({x:0,y:.2})};
+  assert.equal(pickResident([behind,nearby],player,0),nearby);
+  const repeated=createResident();
+  assert.equal(hitResident(repeated,1),'flinch');
+  assert.equal(hitResident(repeated,1.5),'flinch');
+  assert.equal(hitResident(repeated,2),'stunned');
+  assert.ok(residentAnimation(repeated,3,1).drop>.3);
+  assert.equal(residentAnimation(repeated,5,1).gait,1);
+  const person=city.people[0], before=person.pose(1.4).y;
+  person.hit(1);
+  assert.ok(person.pose(1.4).pitchDeg<0);
+  person.step(1.4,.016,()=>false);
+  assert.notEqual(person.pose(1.4).y,before);
+});
+
+test('движущийся автомобиль наносит урон, стоящий и перенос по кольцу — нет',()=>{
+  const p={x:2.15,y:0}, dt=1/60;
+  const from={x:2.15,y:-2.1,yawDeg:0}, to={...from,y:-1.96};
+  assert.ok(movingCarImpact(from,to,p,dt).damage>=30);
+  assert.equal(movingCarImpact(from,to,{...p,x:4},dt),null);
+  assert.equal(movingCarImpact(to,to,p,dt),null);
+  assert.equal(movingCarImpact({...from,y:159.9},{...to,y:-159.9},p,dt),null);
+  const car={alongY:true,direction:1,lane:2.15,progress:157.55};
+  stepTraffic([car],1,dt,null,[p]);
+  assert.equal(car.progress,157.55);
 });
