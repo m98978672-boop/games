@@ -128,18 +128,26 @@ const WEB_SEED = [
 const MAX_WEB = 2;
 
 async function webAliveCheck(server) {
-  try {
-    // Любой HTTP-ответ (хоть 404, хоть decoy-сайт) = TLS жив.
-    await fetch('https://' + server + '/', {
-      method: 'GET',
-      redirect: 'manual',
-      signal: AbortSignal.timeout(9000),
-      headers: { 'user-agent': 'games-antiblock-proxy-sync/1.0' },
-    });
-    return true;
-  } catch (err) {
-    return false;
+  const errors = [];
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      // Любой HTTP-ответ (хоть 404, хоть decoy-сайт) = TLS жив.
+      await fetch('https://' + server + '/', {
+        method: 'GET',
+        redirect: 'manual',
+        signal: AbortSignal.timeout(15000),
+        headers: {
+          'user-agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36',
+          accept: 'text/html,application/xhtml+xml',
+        },
+      });
+      return { ok: true, why: '' };
+    } catch (err) {
+      const cause = err && err.cause ? err.cause : err;
+      errors.push('попытка ' + attempt + ': ' + ((cause && cause.message) || String(err)));
+    }
   }
+  return { ok: false, why: errors.join(' | ') };
 }
 
 /* ---------- Отбор ---------- */
@@ -204,12 +212,20 @@ async function main() {
   const webAlive = [];
   for (let wi = 0; wi < WEB_SEED.length && webAlive.length < MAX_WEB; wi++) {
     const w = WEB_SEED[wi];
-    const ok = FIXTURES ? wi === 0 : await webAliveCheck(w.server);
-    if (ok) {
+    if (FIXTURES) {
       webAlive.push({ server: w.server, port: 443, secret: w.secret, src: 'web-seed', type: 'web' });
       push({ server: w.server, port: 443, secret: w.secret, src: 'web-seed', type: 'web' });
-    } else if (!FIXTURES) {
-      console.warn('⚠ WEB-прокси ' + w.server + ' — не ответил, исключён');
+      continue;
+    }
+    const res = await webAliveCheck(w.server);
+    if (res.ok) {
+      webAlive.push({ server: w.server, port: 443, secret: w.secret, src: 'web-seed', type: 'web' });
+      push({ server: w.server, port: 443, secret: w.secret, src: 'web-seed', type: 'web' });
+      console.log('✓ WEB-прокси ' + w.server + ' — жив');
+    } else {
+      console.warn('⚠ WEB-прокси ' + w.server + ' — не ответил: ' + res.why);
+      // Диагностика видна в аннотациях прогона даже при недоступных логах.
+      console.log('::warning title=WEB-прокси не отвечает::' + w.server + ' — ' + res.why.replace(/[\r\n]+/g, ' '));
     }
   }
   if (webAlive.length) usedSources.push('web-seed (WEB-прокси, TLS-проверка): ' + webAlive.length);
