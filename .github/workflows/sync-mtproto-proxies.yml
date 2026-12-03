@@ -1,0 +1,49 @@
+name: Sync MTProto proxies
+
+# Автопрокси Telegram для «Антиблока» (antiblock/proxies.json).
+# Источники обновляются сами (каждый час / 12 часов); мы собираем
+# проверенные прокси каждые 3 часа и коммитим, только если список
+# реально изменился. Страница «Антиблок» подхватывает файл сама —
+# пользователю ничего настраивать не нужно.
+
+on:
+  schedule:
+    - cron: '41 */3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-mtproto-proxies
+  cancel-in-progress: true
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Collect verified MTProto proxies
+        run: node tools/proxies/sync-mtproto.mjs
+
+      - name: Commit only if the list actually changed
+        run: |
+          if [ -z "$(git status --porcelain -- antiblock/proxies.json)" ]; then
+            echo "Список прокси уже актуален — коммит не нужен."
+            exit 0
+          fi
+          git config user.name "arena-agent"
+          git config user.email "297053741+arena-agent@users.noreply.github.com"
+          COUNT=$(node -e "console.log(require('./antiblock/proxies.json').count)")
+          git add antiblock/proxies.json
+          git commit -m "Автопрокси Telegram: обновление списка ($COUNT шт.)"
+          git push origin main
