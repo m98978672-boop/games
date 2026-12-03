@@ -33,6 +33,9 @@ function draw() {
       const mesh=checked(T.build.fromRecipe({ops,preserveColors:true,stitch:false}));
       currentEntity='preview';
       checked(T.build.placeEntity({id:currentEntity,mesh,x:0,y:0,h:1}));
+      const inspection=checked(T.build.inspect({mesh}));
+      const silhouette=checked(T.build.readability({mesh}));
+      $('mesh-report').textContent=`${inspection.triCount} треугольников · ${silhouette.verdict}`;
       loadedId=id;
     }
     const angle=Number($('angle').value)*Math.PI/180;
@@ -74,6 +77,7 @@ kind.onchange=()=>{options(family,isTexture()?materialFamilies:modelFamilies);se
 family.onchange=setupItems;
 item.onchange=variant.onchange=generator.onchange=refresh;
 $('angle').oninput=draw;
+for(const button of $('view-presets').querySelectorAll('button')) button.onclick=()=>{$('angle').value=button.dataset.angle;draw();};
 $('download').onclick=()=>{
   const id=selected(), variantNumber=Number(variant.value)+1, source=generator.value==='rattex'?'-rattex':'';
   const download=(blob,ext)=>{

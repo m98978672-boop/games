@@ -5,9 +5,9 @@ import { createEngine } from '../../ratcore/ratcore.js';
 import { COUNT, MODEL_COUNT, VARIANTS, sides, assetName, modelRecipe, materialRecipe } from '../assets.js';
 import { clipBoxJoints } from '../joints.js';
 
-test('1536 моделей различаются геометрией; все семейства собираются в RatCore', () => {
+test('1792 моделей различаются геометрией; все семейства собираются в RatCore', () => {
   const unique=new Set();
-  assert.equal(MODEL_COUNT,1536);
+  assert.equal(MODEL_COUNT,1792);
   for(let id=0;id<MODEL_COUNT;id++){
     const ops=clipBoxJoints(modelRecipe(id));
     assert.ok(ops.some(op=>op.tool==='build.lathe'||op.args.shape==='bevelBox'),assetName(id));

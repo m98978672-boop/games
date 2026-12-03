@@ -2,7 +2,7 @@
   "totals": {
     "Город": {
       "meshes": 843,
-      "triangles": 1862020,
+      "triangles": 1862440,
       "watertight": 320,
       "open": 0,
       "nonManifold": 0,
@@ -10,19 +10,19 @@
       "uvZero": 0,
       "uvFlip": 0,
       "normalMismatch": 0,
-      "tJunctions": 752672
+      "tJunctions": 752688
     },
     "Каталог": {
-      "meshes": 1536,
-      "triangles": 562600,
-      "watertight": 430,
+      "meshes": 1792,
+      "triangles": 633768,
+      "watertight": 486,
       "open": 0,
       "nonManifold": 0,
       "degen": 0,
       "uvZero": 0,
       "uvFlip": 0,
       "normalMismatch": 0,
-      "tJunctions": 87898
+      "tJunctions": 94298
     }
   },
   "groups": {
@@ -40,7 +40,7 @@
     },
     "Город / near": {
       "meshes": 100,
-      "triangles": 838372,
+      "triangles": 838792,
       "watertight": 3,
       "open": 0,
       "nonManifold": 0,
@@ -48,7 +48,7 @@
       "uvZero": 0,
       "uvFlip": 0,
       "normalMismatch": 0,
-      "tJunctions": 364572
+      "tJunctions": 364588
     },
     "Город / far": {
       "meshes": 85,
@@ -577,6 +577,54 @@
       "uvFlip": 0,
       "normalMismatch": 0,
       "tJunctions": 5328
+    },
+    "Каталог / Мусорный контейнер": {
+      "meshes": 64,
+      "triangles": 20992,
+      "watertight": 0,
+      "open": 0,
+      "nonManifold": 0,
+      "degen": 0,
+      "uvZero": 0,
+      "uvFlip": 0,
+      "normalMismatch": 0,
+      "tJunctions": 2048
+    },
+    "Каталог / Ретро-телефон": {
+      "meshes": 64,
+      "triangles": 18688,
+      "watertight": 0,
+      "open": 0,
+      "nonManifold": 0,
+      "degen": 0,
+      "uvZero": 0,
+      "uvFlip": 0,
+      "normalMismatch": 0,
+      "tJunctions": 1664
+    },
+    "Каталог / Погрузочная тележка": {
+      "meshes": 64,
+      "triangles": 16384,
+      "watertight": 56,
+      "open": 0,
+      "nonManifold": 0,
+      "degen": 0,
+      "uvZero": 0,
+      "uvFlip": 0,
+      "normalMismatch": 0,
+      "tJunctions": 128
+    },
+    "Каталог / Пожарная лестница": {
+      "meshes": 64,
+      "triangles": 15104,
+      "watertight": 0,
+      "open": 0,
+      "nonManifold": 0,
+      "degen": 0,
+      "uvZero": 0,
+      "uvFlip": 0,
+      "normalMismatch": 0,
+      "tJunctions": 2560
     }
   }
 }

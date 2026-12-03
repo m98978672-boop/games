@@ -10,7 +10,7 @@
 <header><a href="./">← Полис / 32</a><span>БИБЛИОТЕКА РЕСУРСОВ</span></header>
 <main>
 <h1>Модели и материалы</h1>
-<p>1536 моделей и 1024 текстуры. У каждой текстуры — четыре варианта и шесть сторон.</p>
+<p>1792 моделей и 1024 текстуры. У каждой текстуры — четыре варианта и шесть сторон.</p>
 <div class="layout">
 <section aria-label="Выбор ресурса" class="panel controls">
 <label>Раздел <select id="kind"><option value="model">Модели</option><option value="texture">Текстуры</option></select></label>
@@ -24,7 +24,7 @@
 <section class="panel preview" aria-labelledby="name">
 <h2 id="name" aria-live="polite"></h2>
 <p class="note" id="reference"></p>
-<div id="model"><canvas id="mesh" width="640" height="420" aria-label="Предпросмотр модели"></canvas><label>Поворот модели <input id="angle" type="range" min="0" max="360" value="35"></label><p id="model-status" class="note" role="status"></p></div>
+<div id="model"><canvas id="mesh" width="640" height="420" aria-label="Предпросмотр модели"></canvas><label>Поворот модели <input id="angle" type="range" min="0" max="360" value="35"></label><div id="view-presets"><button data-angle="180">Спереди</button><button data-angle="90">Сбоку</button><button data-angle="35">¾</button></div><p id="mesh-report" class="note"></p><p id="model-status" class="note" role="status"></p></div>
 <div id="texture" hidden></div>
 </section>
 </div>

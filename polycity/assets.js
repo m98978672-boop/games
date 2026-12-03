@@ -1,5 +1,5 @@
 // Stable, zero-padded IDs: family × 8 profiles/palettes × 8 configurations.
-export const modelFamilies = ['Скамья','Фонарь','Навес','Стеллаж','Тумба','Киоск','Велостойка','Подиум','Вазон','Стойка указателя','Мостик','Ограда','Стол','Шкаф','Будка','Водонапорная башня','Газетный киоск','Паркомат','Гидрант','Боллард','Почтовый ящик','Велокоррал','Павильон уличного кафе','Уличная колонка'];
+export const modelFamilies = ['Скамья','Фонарь','Навес','Стеллаж','Тумба','Киоск','Велостойка','Подиум','Вазон','Стойка указателя','Мостик','Ограда','Стол','Шкаф','Будка','Водонапорная башня','Газетный киоск','Паркомат','Гидрант','Боллард','Почтовый ящик','Велокоррал','Павильон уличного кафе','Уличная колонка','Мусорный контейнер','Ретро-телефон','Погрузочная тележка','Пожарная лестница'];
 export const materialFamilies = ['Кирпич','Паркет','Терраццо','Сланец','Керамика','Бетон','Гранит','Ткань','Медь','Плитка','Гравий','Штукатурка','Кровля','Мозаика','Рифлёная сталь','Пробка'];
 export const sides = ['Перед','Зад','Лево','Право','Верх','Низ'];
 export const VARIANTS = 4;
@@ -76,6 +76,27 @@ export function modelRecipe(id) {
       cylinder(d*.24,.13,0,0,0); cylinder(d*.12,h*.65,0,.13,0);
       b(w*.34,.14,d*.32,0,h*.65+.13,d*.04,trim);
       b(w*.09,.09,d*.26,0,h*.65+.14,d*.28,detail);break;
+    case 24:
+      add('bevelBox',{w:w*.88,h:h*.59,d:d*.76,bevel:.08},0,.13,0,'#566652');
+      b(w*.91,.08,d*.80,0,h*.59+.13,0,'#363c38');
+      for (const x of [-w*.32,w*.32]) for(const z of [-d*.27,d*.27]) cylinder(.071,.13,x,0,z,'#343735');
+      for (const x of [-w*.24,0,w*.24]) b(.065,h*.45,.04,x,.19,d*.38,trim);
+      b(w*.58,.045,.09,0,h*.59+.16,d*.41,'#363c38');break;
+    case 25:
+      cylinder(.22,.09,0,0,0);cylinder(.065,h*.61,0,.09,0);
+      add('bevelBox',{w:w*.36,h:h*.32,d:d*.31,bevel:.055},0,h*.61+.09,0,'#5c6961');
+      b(.09,h*.21,.075,-w*.12,h*.65+.09,d*.178,'#343638');
+      for(let r=0;r<4;r++)for(let c=0;c<3;c++)b(.028,.023,.019,w*.055+(c-1)*.039,h*.68+r*.033,d*.162,detail);
+      b(.12,.055,.022,w*.055,h*.85,d*.157,'#394c48');break;
+    case 26:
+      add('bevelBox',{w:w*.78,h:.075,d:d*.70,bevel:.045},0,.16,0,trim);
+      for (const x of [-w*.28,w*.28]) for (const z of [-d*.26,d*.26]) cylinder(.09,.16,x,0,z,'#343735');
+      for(const x of [-w*.30,w*.30]) b(.064,h*.55,.064,x,.235,-d*.30,body);
+      b(w*.66,.065,.075,0,.235+h*.55,-d*.30,'#90968a');break;
+    case 27:
+      for (const x of [-w*.25,w*.25]) add('bevelBox',{w:.083,h:h*1.37,d:.11,bevel:.014},x,0,0,body);
+      for(let k=1;k<=6;k++) b(w*.50,.046,.09,0,h*k*.185,0,trim);
+      for(const x of [-w*.25,w*.25]) for(const y of [.16,h*1.13]) b(.13,.055,d*.24,x,y,-d*.12,body);break;
   }
   // Functional details in place of the same decorative studs on every item.
   const q=.028+g*.006, dark='#414844', steel='#899089';
@@ -134,7 +155,7 @@ export function modelRecipe(id) {
     o=>o.args.h===.068,                       // corral upper rails
     o=>o.offset[1]===h || o.args.h===.095,     // café canopy and table edge
     o=>o.args.h===.14,                        // fountain spout housing
-  ][family];
+  ][family] ?? (()=>false);
   for (const op of ops) {
     const a=op.args;
     if (a.shape==='box' && primary(op)) {
