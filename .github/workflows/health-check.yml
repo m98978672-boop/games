@@ -64,16 +64,23 @@ jobs:
           esac
 
           echo '### 6. VLESS/Reality-подписки (jsDelivr, авто-сбор каждые несколько часов)'
+          # Одна сводная аннотация вместо четырёх — у прогона лимит аннотаций,
+          # и поздние записи теряются.
+          sub_summary=""
+          sub_zero=0
           for f in vless.txt reality.txt by-country/RU.txt mobile.txt; do
             u="https://cdn.jsdelivr.net/gh/indelingDanil/MyAppVPN-subs@output/$f"
             n=$(curl -s --max-time 40 "$u" | grep -c 'vless://' || true)
-            if [ "${n:-0}" -gt 0 ]; then note "подписка $f — $n узлов"; else warn "подписка $f — 0 узлов (сторонний источник, не критично)"; fi
+            n=${n:-0}
+            sub_summary="$sub_summary$f=$n; "
+            if [ "$n" -eq 0 ]; then sub_zero=$((sub_zero+1)); fi
           done
           hid=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 -A 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36' 'https://github.com/hiddify/hiddify-app/releases/latest')
-          case "$hid" in
-            2*|3*) note "Hiddify (клиент для подписок) — релизы живы: HTTP $hid";;
-            *) warn "Hiddify releases — HTTP $hid";;
-          esac
+          if [ "$sub_zero" -eq 0 ] && { [ "${hid:0:1}" = "2" ] || [ "${hid:0:1}" = "3" ]; }; then
+            note "подписки: ${sub_summary}Hiddify-релизы: HTTP $hid"
+          else
+            warn "подписки: ${sub_summary}Hiddify-релизы: HTTP $hid (0 узлов у файла — сторонний источник, не критично)"
+          fi
 
           echo "### Итог: fail=$fail"
           exit "$fail"
