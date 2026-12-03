@@ -56,14 +56,12 @@ jobs:
           body=$(curl -s --max-time 20 https://1.1.1.1/cdn-cgi/trace | grep -E '^(warp|loc|ip)=' | tr '\n' ' ' || true)
           note "trace из дата-центра: ${body:-нет ответа}"
 
-          echo '### 5. Ссылки на магазины приложений 1.1.1.1'
-          for u in 'https://play.google.com/store/apps/details?id=com.cloudflare.dns1111' 'https://apps.apple.com/app/id1436953057'; do
-            c=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "$u")
-            case "$c" in
-              2*|3*) note "магазин $u — $c";;
-              *) warn "магазин $u — HTTP $c";;
-            esac
-          done
+          echo '### 5. Официальный сайт 1.1.1.1 (единственная ссылка панели VPN)'
+          c=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 -A 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36' 'https://1.1.1.1/')
+          case "$c" in
+            2*|3*) note "1.1.1.1 — HTTP $c (панель VPN ведёт сюда; магазин определяется на месте)";;
+            *) warn "1.1.1.1 — HTTP $c"; fail=1;;
+          esac
 
           echo "### Итог: fail=$fail"
           exit "$fail"
