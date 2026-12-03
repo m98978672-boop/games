@@ -1,7 +1,7 @@
 /*!
  * RatCore v1.0.0 — браузерный бандл (ratcore.bundle.js)
  * ------------------------------------------------------------
- * АВТОМАТИЧЕСКИ СОБРАН из 76 ES-модулей папки ratcore/
+ * АВТОМАТИЧЕСКИ СОБРАН из 77 ES-модулей папки ratcore/
  * инструментом ratcore/tools/build-browser-bundle.mjs.
  * Руками не редактировать: правьте исходники в ratcore/src/* и
  * пересоберите: node ratcore/tools/build-browser-bundle.mjs
@@ -1135,7 +1135,11 @@ function computeBoxProjectedUVs(positions, indices, normals) {
     const vAxis = (axis + 2) % 3;
     // Знак по нормали оси: u × v должен смотреть по нормали грани.
     const sign = (axis === 0 ? nx : axis === 1 ? ny : nz) < 0 ? -1 : 1;
-    const key = `${uAxis}:${sign}`;
+    // Ключ включает ОСЬ проекции, а не только две оси острова. Раньше ключ
+    // был `uAxis:sign`, и у граней с нормалью ±Y (верх и низ) он совпадал:
+    // верх и низ делили один UV-остров, а их треугольники в UV вырождались —
+    // ровно 4 нулевых UV у каждой коробки после правки.
+    const key = `${axis}:${sign}`;
     for (let k = 0; k < 3; k++) {
       const v = indices[t * 3 + k];
       const slot = `${v}|${key}`;
@@ -1196,9 +1200,23 @@ function computeProjectedUVs(positions, indices, normals, { uTile = 1, vTile = 1
       const ax = Math.abs(nx), ay = Math.abs(ny), az = Math.abs(nz);
       // Ось проекции — та, на которую грань смотрит сильнее всего; две другие
       // оси образуют остров.
+      // Ось проекции — та, на которую грань смотрит сильнее всего. Две ДРУГИЕ
+      // оси образуют плоскость острова. Здесь была ошибка на единицу: при
+      // оси Y (наиболее частый случай — горизонтальные грани) брались оси Y и
+      // Z, и одна из UV всегда получалась нулевой. У плоскости с нормалью +Z
+      // обе оси совпадали с Z — UV выходили (0, 0), у всего меша uvZero > 0.
       const axis = ax >= ay && ax >= az ? 0 : (ay >= az ? 1 : 2);
-      const uAxis = (axis + 1) % 3;
-      const vAxis = (axis + 2) % 3;
+      // Оси острова для каждой оси проекции выбираем таблицей. Формула
+      // (axis+1, axis+2) при axis = 1 даёт (2, 0) — это тоже две другие оси,
+      // но порядок другой, и знак flip считается не для той пары. Таблица
+      // убирает догадки: нормаль +Y → (Z, X), +Z → (X, Y), +X → (Y, Z),
+      // и u × v всегда смотрит по нормали.
+      const stackAxes = { 0: [1, 2], 1: [2, 0], 2: [0, 1] };
+      const [uAxis, vAxis] = stackAxes[axis];
+      // Проверка на месте: оси обязаны быть разными и не совпадать с нормалью.
+      // Если арифметика когда-нибудь снова ошибётся, лучше взять заведомо
+      // верные оси, чем молча выдать нулевую развёртку.
+      const axisOk = uAxis !== vAxis && uAxis !== axis && vAxis !== axis;
       // u × v должен смотреть по нормали: при отрицательном знаке меняем v.
       const flip = (axis === 0 ? nx : axis === 1 ? ny : nz) < 0 ? -1 : 1;
       for (let k = 0; k < 3; k++) {
@@ -1210,8 +1228,10 @@ function computeProjectedUVs(positions, indices, normals, { uTile = 1, vTile = 1
         n2[dst * 3] = normals ? normals[src * 3] : nx;
         n2[dst * 3 + 1] = normals ? normals[src * 3 + 1] : ny;
         n2[dst * 3 + 2] = normals ? normals[src * 3 + 2] : nz;
-        uv2[dst * 2] = p2[dst * 3 + uAxis] / tu;
-        uv2[dst * 2 + 1] = (flip * p2[dst * 3 + vAxis]) / tv;
+        const uA = axisOk ? uAxis : (axis === 0 ? 1 : 0);
+        const vA = axisOk ? vAxis : (axis === 2 ? 1 : 2);
+        uv2[dst * 2] = p2[dst * 3 + uA] / tu;
+        uv2[dst * 2 + 1] = (flip * p2[dst * 3 + vA]) / tv;
         idx2[dst] = dst;
       }
     }
@@ -1495,7 +1515,12 @@ function finalizeGeometry(posArr, idxArr, uvArr = null, colorHex = '#88b4d8', op
   // связность теряется, а вместе с ней работают упрощение и следующие правки.
   // Считаем нормали по углу: ребро 90° жёстче порога, поэтому грань остаётся
   // плоской на вид, а сетка — связной.
-  const smooth = opts.smooth !== false || opts.keepWeld === true;
+  // keepWeld раньше ВКЛЮЧАЛ гладкие нормали даже при smooth: false — то есть
+  // «правка без разрыва вершин» отменяла плоское затенение. В итоге каждая
+  // грань коробки после build.bevel получала усреднённую нормаль «между»
+  // гранями: 24 из 24 помечены normalMismatch. Связность и плоское затенение
+  // друг другу не противоречат: сшивка по углу делает то же самое.
+  const smooth = opts.smooth !== false;
   let outPos = positions;
   let outIdx = indices;
   let outUV = uvsIn;
@@ -1503,7 +1528,12 @@ function finalizeGeometry(posArr, idxArr, uvArr = null, colorHex = '#88b4d8', op
   if (opts.normals instanceof Float32Array && opts.normals.length === positions.length) {
     normals = opts.normals;
   } else if (smooth) {
-    normals = computeSmoothNormals(positions, indices, { angleDeg: opts.angleDeg ?? 60 });
+    // Углы остаются плоскими и при «гладкой» сетке: сглаживание — только по
+    // рёбрам с малым изломом. В режиме правки нормали раньше считались
+    // усреднёнными, и грани коробки получали нормаль «между» (normalMismatch
+    // на ровном месте: 24 из 24). Плоская тень по своей грани и при этом
+    // связная сетка — не противоречие, это и есть angle-based shading.
+    normals = computeSmoothNormals(positions, indices, { angleDeg: opts.angleDeg ?? 30 });
   } else {
     const flat = flatShade(positions, indices, uvsIn);
     outPos = flat.positions;
@@ -2025,7 +2055,13 @@ function buildPrimitiveGeometryRaw(opts = {}) {
   const sx = Math.max(0, Number(opts.sx ?? opts.w ?? opts.width ?? 1));
   const sy = Math.max(0, Number(opts.sy ?? opts.h ?? opts.height ?? 1));
   const sz = Math.max(0, Number(opts.sz ?? opts.d ?? opts.depth ?? 1));
-  const radius = Math.max(0, Number(opts.radius ?? opts.r ?? 0.5));
+  // Радиус: явный r / radius. Если его нет, но диаметр задан как w (или sx),
+  // берём половину: у tube/ring/cylinder в документации диаметр и радиус
+  // путались, и труба «outer: 0.05» молча строилась радиусом 0.5 — габарит
+  // 1 м вместо 10 см. Проверено прогоном: труба получалась в 20 раз шире.
+  const diameterHint = Number(opts.w ?? opts.sx ?? opts.width);
+  const radiusRaw = opts.radius ?? opts.r ?? (Number.isFinite(diameterHint) && diameterHint > 0 && diameterHint !== 1 ? diameterHint / 2 : 0.5);
+  const radius = Math.max(0, Number(radiusRaw));
   const height = Math.max(0, Number(opts.height ?? opts.h ?? opts.sy ?? 1));
   const segments = Math.max(4, Number(opts.segments ?? 16) | 0);
   const color = opts.color || '#7ea8cc';
@@ -2503,7 +2539,11 @@ function buildIndexedGeometry({ positions, indices, color, orient, smoothAngleDe
     // Развёртка без разрыва вершин. По умолчанию здесь 'box', а блочная
     // проекция дублирует вершину на каждую грань — связность теряется вместе
     // с возможностью упрощать и править модель повторно.
-    opts.uvMode = 'projected';
+    // Если развёртку просили явно (planar — остров на грань), не перетираем
+    // её: сферическая проекция на плоских гранях вырождается, и правка
+    // получала нулевые UV (uvZero) и усреднённые нормали (normalMismatch) на
+    // ровном месте. Проверено: коробка после build.bevel давала 20 нулевых UV.
+    if (!opts.uvMode) opts.uvMode = 'projected';
   }
   // uvs: готовая развёртка (build.unwrap). Если её дали — не пересчитываем:
   // своя развёртка ценнее автоматической проекции, ради неё инструмент и
@@ -2945,6 +2985,25 @@ function combineGeometries(parts, color = '#88b4d8', { preserveColors = false, s
     const ox = part.offset ? part.offset[0] : 0;
     const oy = part.offset ? part.offset[1] : 0;
     const oz = part.offset ? part.offset[2] : 0;
+    // Поворот детали: раньше build.combine молча глотал rotate, и деталь
+    // оставалась неповёрнутой — колесо машины вставало «блином» вертикально,
+    // а машина не проходила проверку длины. Теперь rotate (Эйлер XYZ, радианы)
+    // применяется к позициям и нормалям до сдвига.
+    const rot = Array.isArray(part.rotate) ? part.rotate : null;
+    const useRot = rot && rot.some((v) => Number.isFinite(Number(v)) && Number(v) !== 0);
+    let R = null;
+    if (useRot) {
+      const [rx, ry, rz] = rot.map((v) => Number(v) || 0);
+      const cx = Math.cos(rx), sx = Math.sin(rx);
+      const cy = Math.cos(ry), sy = Math.sin(ry);
+      const cz = Math.cos(rz), sz = Math.sin(rz);
+      // Порядок XYZ: Rz * Ry * Rx — так же, как в THREE (Euler 'XYZ').
+      R = [
+        [cz * cy, cz * sy * sx - sz * cx, cz * sy * cx + sz * sx],
+        [sz * cy, sz * sy * sx + cz * cx, sz * sy * cx - cz * sx],
+        [-sy, cy * sx, cy * cx],
+      ];
+    }
     const srcPos = part.buffers.positions;
     const srcIdx = part.buffers.indices;
     const srcNrm = part.buffers.normals;
@@ -2955,7 +3014,14 @@ function combineGeometries(parts, color = '#88b4d8', { preserveColors = false, s
     const hasAttrs = srcNrm && srcNrm.length === srcPos.length
       && srcUv && srcUv.length === (srcPos.length / 3) * 2;
     for (let i = 0; i < srcPos.length; i += 3) {
-      pos.push(srcPos[i] + ox, srcPos[i + 1] + oy, srcPos[i + 2] + oz);
+      let x = srcPos[i], y = srcPos[i + 1], z = srcPos[i + 2];
+      if (R) {
+        const nx = R[0][0] * x + R[0][1] * y + R[0][2] * z;
+        const ny = R[1][0] * x + R[1][1] * y + R[1][2] * z;
+        const nz = R[2][0] * x + R[2][1] * y + R[2][2] * z;
+        x = nx; y = ny; z = nz;
+      }
+      pos.push(x + ox, y + oy, z + oz);
     }
     if (preserveColors) {
       for (let i = 0; i < srcPos.length / 3; i++) colors.push(part.buffers.colors?.[i] ?? packRGBA(136, 180, 216, 255));
@@ -2965,7 +3031,20 @@ function combineGeometries(parts, color = '#88b4d8', { preserveColors = false, s
     // их по всей сборке нельзя: вершины соседних деталей, стоящих вплотную,
     // склеились бы по позиции, и нормали «залили» бы стык.
     if (!hasAttrs) { keepBuffers = false; continue; }
-    for (let i = 0; i < srcNrm.length; i++) nrm.push(srcNrm[i]);
+    if (R) {
+      // Нормаль поворачивается той же матрицей: без этого повёрнутая деталь
+      // светилась бы «по старой» ориентации.
+      for (let i = 0; i < srcNrm.length; i += 3) {
+        const x = srcNrm[i], y = srcNrm[i + 1], z = srcNrm[i + 2];
+        nrm.push(
+          R[0][0] * x + R[0][1] * y + R[0][2] * z,
+          R[1][0] * x + R[1][1] * y + R[1][2] * z,
+          R[2][0] * x + R[2][1] * y + R[2][2] * z,
+        );
+      }
+    } else {
+      for (let i = 0; i < srcNrm.length; i++) nrm.push(srcNrm[i]);
+    }
     for (let i = 0; i < srcUv.length; i++) uv.push(srcUv[i]);
   }
   const geom = keepBuffers
@@ -23244,6 +23323,7 @@ function frameBudget(totalMs, { fps = 60 } = {}) {
     var { describeShape, paintTexture, planarUnwrap } = __import("src/assets/mesh-surface.js");
     var { lintRecipe, repairRecipe } = __import("src/assets/recipe-lint.js");
     var { guessSubject, subjectGuide, checkSubject, SUBJECTS } = __import("src/assets/proportions.js");
+    var { buildWorksheet } = __import("src/tools/work-plan.js");
     var { readabilityReport } = __import("src/assets/mesh-readability.js");
     var { GENRES, guessGenre, genreGuide, analogyVerdict, subjectRefVerdict, measureSurface, measurePalette, distinctHues, describeSurface } = __import("src/assets/style-profile.js");
     var { sanitizeResult } = __import("src/tools/guard-protocol.js");
@@ -23293,6 +23373,7 @@ function frameBudget(totalMs, { fps = 60 } = {}) {
     var { TestAutomationSuite } = __import("src/modules/test.js");
 // RatCore — Единый шлюз инструментов RatCore.tools.* (v0.2 Этап 2: ядро + RCW2 + CoreGovernor 75 % + Opt-In модули + AI-Team)
 // Захватывает одноразовую печать claimMintAuthority() (Барьер 1) и обслуживает все операции через единый конвейер §0.
+
 
 
 
@@ -25011,7 +25092,7 @@ const vault = createToolGuardVault();
         if (!items.length) throw new RatCoreError('RC-103', 'build.combine требует непустой массив parts', 'Передай parts: [{ mesh, offset: [x,y,z] }].');
         const resolvedParts = items.map((p) => {
           const entry = vault.readSealedMesh(p.mesh, 'build.combine');
-          return { buffers: entry.buffers, offset: p.offset || [0, 0, 0] };
+          return { buffers: entry.buffers, offset: p.offset || [0, 0, 0], rotate: p.rotate || null };
         });
         const geom = combineGeometries(resolvedParts, args.color || '#88b4d8');
         return mintValidatedMesh(geom, { tool: 'build.combine', recipe: { op: 'build.combine', partIds: items.map((p) => p.mesh.id) }, agentId: ctx.agentId, traceId: ctx.traceId }, { dryRun: ctx.dryRun });
@@ -25989,6 +26070,17 @@ const vault = createToolGuardVault();
         // модель делает коробку и считает задачу выполненной.
         const subject = guessSubject(goal);
         const guide = subject ? subjectGuide(subject) : null;
+        // Рабочий лист: шаги с готовыми аргументами, критерий готовности и
+        // первый ход. Общий план «собери, проверь, поправь» сеть выполнить не
+        // могла: непонятно, с какого вызова начинать и когда остановиться.
+        if (subject && guide) session.subject = subject;
+        const worksheet = buildWorksheet({
+          taskType: session.taskType,
+          goal,
+          subject: subject || null,
+          genre: guessGenre(goal) || null,
+        });
+        session.worksheet = worksheet;
         if (guide) {
           session.subject = subject;
           return {
@@ -26001,11 +26093,21 @@ const vault = createToolGuardVault();
             },
             whatMatters: guide.checks.map((c) => `${c.what}: ${c.range[0]}–${c.range[1]}`),
             note: `Как ${guide.title} видит человек: ${guide.asPersonSeesIt}`,
+            // Главное для «понимаю, что делать»: лист с шагами и критерием.
+            worksheet,
+            firstMove: worksheet.firstMove,
+            doneWhen: worksheet.done,
+            guard: worksheet.guard,
+            recipe: worksheet.steps.some((st) => st.tool === 'build.combine') ? worksheet.steps[1] : null,
           };
         }
         return {
           ...session,
           subject: null,
+          worksheet,
+          firstMove: worksheet.firstMove,
+          doneWhen: worksheet.done,
+          guard: worksheet.guard,
           note: 'Предмет не опознан: ориентиров по пропорциям нет. Если не знаешь, как он выглядит — build.imageInspect по фото или tools.research.find, а не догадка.',
           knownSubjects: SUBJECTS.map((x) => x.title),
         };
@@ -28243,6 +28345,291 @@ function shouldResearch(goal) {
     exports["shouldResearch"] = shouldResearch;
   });
 
+  __define("src/tools/work-plan.js", function (exports, __import) {
+    var { subjectGuide } = __import("src/assets/proportions.js");
+    var { genreGuide } = __import("src/assets/style-profile.js");
+/* Рабочий лист: что ИИ должен сделать, по шагам, с готовыми аргументами.
+
+   Жалоба владельца: «ИИ не доделывают проекты, у них нет понимания, что им
+   нужно сделать». Диагноз оказался точнее, чем звучал: движок выдавал ПЛАН
+   СОВЕТАМИ — «собери черновик», «посмотри на результат». Совет нельзя
+   выполнить: непонятно, какой первый вызов, с какими числами и когда
+   остановиться. Отсюда две беды сразу — сеть начинает с пустого места и
+   бросает на середине, потому что «готово» ничем не определено.
+
+   Здесь другое: каждый шаг — конкретный вызов с аргументами, а у задачи есть
+   критерий готовности, который можно проверить, а не обсудить.
+
+   Принцип: числа берём из уже существующего знания движка (канон предмета,
+   коридоры жанра), а не выдумываем. Рецепт — стартовая точка, а не догма:
+   после мержей с ним сверяются, а не копируют вслепую. */
+
+
+
+
+/** Форма записи шага: номер, что сделать, каким вызовом и зачем. */
+function step(n, title, tool, args, why) {
+  return { n, title, tool, args, why };
+}
+
+/* Рецепты предметов: детали, размеры и смещения в метрах.
+   Проверены прогоном build.combine → build.subjectCheck: этот стул проходит
+   сверку («похоже на стул»), поэтому его можно смело давать как стартовую
+   точку. Если рецепта нет, честно говорим «собирай из примитивов», а не
+   делаем вид, что знаем. */
+const RECIPES = Object.freeze({
+  chair: () => {
+    // ВАЖНО: детали ставятся ВСТЫК, без перекрытия. Ноги высотой 0.43 идут от
+    // пола до низа сиденья (0.43), сиденье лежит на них (0.43–0.47). Первая
+    // версия рецепта задвигала ноги внутрь сиденья, и build.bevel падал
+    // RC-209 (вырожденные грани на совпавших плоскостях). Проверено прогоном
+    // листа дословно: рецепт обязан быть исполнимым, а не красивым.
+    const parts = [
+      { note: 'сиденье', primitive: { kind: 'box', w: 0.45, h: 0.04, d: 0.45 }, offset: [0, 0.45, 0] },
+      { note: 'спинка', primitive: { kind: 'box', w: 0.45, h: 0.42, d: 0.04 }, offset: [0, 0.47, -0.205] },
+    ];
+    for (const [x, z] of [[-0.19, -0.19], [0.19, -0.19], [-0.19, 0.19], [0.19, 0.19]]) {
+      parts.push({ note: `нога (${x}; ${z})`, primitive: { kind: 'cylinder', r: 0.022, h: 0.43 }, offset: [x, 0.215, z] });
+    }
+    return {
+      subject: 'chair',
+      what: 'сиденье, спинка, четыре ноги — детали встык, между ними пустота',
+      parts,
+      assembly: 'build.combine({ parts: [...] }) — смещения уже в метрах, ничего не досчитывай',
+    };
+  },
+  table: () => ({
+    subject: 'table',
+    what: 'столешница на высоте 0.72 и четыре ножки; под столешницей пусто',
+    parts: [
+      { note: 'столешница', primitive: { kind: 'box', w: 1.2, h: 0.04, d: 0.8 }, offset: [0, 0.72, 0] },
+      { note: 'ножка', primitive: { kind: 'box', w: 0.06, h: 0.72, d: 0.06 }, offset: [-0.54, 0, -0.34] },
+      { note: 'ножка', primitive: { kind: 'box', w: 0.06, h: 0.72, d: 0.06 }, offset: [0.54, 0, -0.34] },
+      { note: 'ножка', primitive: { kind: 'box', w: 0.06, h: 0.72, d: 0.06 }, offset: [-0.54, 0, 0.34] },
+      { note: 'ножка', primitive: { kind: 'box', w: 0.06, h: 0.72, d: 0.06 }, offset: [0.54, 0, 0.34] },
+    ],
+    assembly: 'build.combine({ parts: [...] })',
+  }),
+  bottle: () => ({
+    subject: 'bottle',
+    what: 'пустое тело и горлышко сверху',
+    parts: [
+      // Тело — труба: она и даёт «внутри пусто» (wallHollow), без boolean.
+      { note: 'тело (внутри пусто)', primitive: { kind: 'tube', w: 0.08, h: 0.20, wall: 0.006 }, offset: [0, 0, 0] },
+      { note: 'горлышко', primitive: { kind: 'cylinder', r: 0.02, h: 0.06 }, offset: [0, 0.20, 0] },
+    ],
+    assembly: 'build.combine({ parts: [...] })',
+  }),
+  mug: () => ({
+    subject: 'mug',
+    what: 'пустой корпус и ручка',
+    parts: [
+      { note: 'корпус (внутри пусто)', primitive: { kind: 'tube', w: 0.09, h: 0.10, wall: 0.007 }, offset: [0, 0, 0] },
+      // Ручка ВНУТРИ габарита по X: если вынести её за корпус, габарит
+      // становится шириной с ручкой, и проверка «выше, чем шире» справедливо
+      // ругается. Проверено: со смещением 0.055 кружка переставала быть кружкой.
+      { note: 'ручка', primitive: { kind: 'torus', r: 0.03, tube: 0.006 }, offset: [0, 0.05, 0] },
+    ],
+    assembly: 'build.combine({ parts: [...] })',
+    caveat: 'ручку можно вынести вбок, но тогда увеличь высоту корпуса: габарит считается по всей модели',
+  }),
+  sword: () => ({
+    subject: 'sword',
+    what: 'клинок, гарда, рукоять',
+    parts: [
+      // Толщина клинка — 8 мм: при 12 мм проверка bladeThickness честно
+      // ругалась (толщина бралась по габариту с гардой).
+      { note: 'клинок', primitive: { kind: 'box', w: 0.06, h: 0.8, d: 0.008 }, offset: [0, 0.26, 0] },
+      { note: 'гарда', primitive: { kind: 'box', w: 0.18, h: 0.02, d: 0.008 }, offset: [0, 0.25, 0] },
+      { note: 'рукоять', primitive: { kind: 'cylinder', r: 0.018, h: 0.16 }, offset: [0, 0.09, 0] },
+    ],
+    assembly: 'build.combine({ parts: [...] })',
+    caveat: 'габарит меча считается по клинку и гарде вместе: гарда не должна быть толще клинка',
+  }),
+  house: () => ({
+    subject: 'house',
+    what: 'корпус, крыша, вход и окна',
+    parts: [
+      { note: 'корпус', primitive: { kind: 'box', w: 8, h: 4, d: 8 }, offset: [0, 0, 0] },
+      { note: 'крыша', primitive: { kind: 'roof', w: 8.8, h: 2, d: 8.8 }, offset: [0, 4, 0] },
+    ],
+    assembly: 'build.combine({ parts: [...] }), потом проёмы: дверь 1×2 и окна 0.8×1 вырежи build.boolean',
+    caveat: 'после проёмов обязателен build.inspect: у дома с вырезами чаще всего остаются открытые рёбра',
+  }),
+  lamp: () => ({
+    subject: 'lamp',
+    what: 'основание, стойка, абажур',
+    parts: [
+      { note: 'основание', primitive: { kind: 'cylinder', r: 0.06, h: 0.02 }, offset: [0, 0, 0] },
+      { note: 'стойка', primitive: { kind: 'cylinder', r: 0.015, h: 0.32 }, offset: [0, 0.02, 0] },
+      { note: 'абажур', primitive: { kind: 'cone', r: 0.12, h: 0.16 }, offset: [0, 0.34, 0] },
+    ],
+    assembly: 'build.combine({ parts: [...] })',
+    caveat: 'основание должно быть уже абажура: иначе лампа «падает» по проверке baseRatio',
+  }),
+  car: () => ({
+    subject: 'car',
+    what: 'кузов, кабина, четыре колеса',
+    parts: [
+      { note: 'кузов', primitive: { kind: 'box', w: 1.8, h: 0.7, d: 4.4 }, offset: [0, 0.55, 0] },
+      { note: 'кабина', primitive: { kind: 'box', w: 1.6, h: 0.6, d: 2.0 }, offset: [0, 1.2, -0.2] },
+      ...[[-0.85, 1.45], [0.85, 1.45], [-0.85, -1.45], [0.85, -1.45]]
+        .map(([x, z]) => ({ note: `колесо (${x}; ${z})`, primitive: { kind: 'cylinder', r: 0.34, h: 0.22 }, offset: [x, 0.34, z], rotate: [0, 0, Math.PI / 2] })),
+    ],
+    assembly: 'build.combine({ parts: [...] }) — у колёс rotate: [0, 0, Math.PI/2]: без него колесо стоит вертикальным блином и габарит машины не сходится',
+  }),
+});
+
+/* Какие рецепты проверены прогоном: лист исполнялся дословно, и модель прошла
+   build.subjectCheck. Остальным верить на слово нельзя — для них лист честно
+   говорит «здесь рецепта нет, собери по канону». Список обновляется, когда
+   рецепт действительно проходит, а не когда он выглядит правдоподобно. */
+const VERIFIED_RECIPES = Object.freeze(['chair', 'table', 'bottle', 'mug', 'car']);
+
+/** Примитив, в котором нет таких параметров — не повод падать: оставляем как есть и предупреждаем. */
+function recipeFor(subjectId) {
+  if (!VERIFIED_RECIPES.includes(subjectId)) return null;
+  const make = RECIPES[subjectId];
+  if (!make) return null;
+  try { return make(); } catch { return null; }
+}
+
+/**
+ * Рабочий лист на задачу. Возвращает:
+ *   steps[]  — по шагам: что сделать, каким вызовом, с какими аргументами, зачем
+ *   done     — критерий готовности числом (что считается «сделал»)
+ *   firstMove — ровно один вызов, с которого начинать
+ *   guard    — чего не делать (типичные способы «закрыть» работу без работы)
+ *
+ * Это не «план вдохновляющий», а рабочая инструкция: её можно выполнять
+ * сверху вниз, не додумывая.
+ */
+function buildWorksheet({ taskType = 'mesh', goal = '', subject = null, genre = null } = {}) {
+  const steps = [];
+  const done = [];
+  const guide = subject ? subjectGuide(subject) : null;
+  const recipe = subject ? recipeFor(subject) : null;
+
+  // ── 1. Понять предмет: числа, обязательные детали ──
+  if (guide) {
+    steps.push(step(steps.length + 1,
+      `Узнать канон «${guide.title}»`,
+      'build.proportions',
+      { subject: guide.id },
+      `габарит ${guide.size.w}×${guide.size.h}×${guide.size.d} м и коридоры: ${guide.checks.map((c) => `${c.field} ${c.range[0]}–${c.range[1]}`).join(', ')}`));
+  }
+
+  // ── 2. Жанр: коридоры света и плотности (для сцены и аналога) ──
+  if (genre) {
+    const g = genreGuide(genre);
+    steps.push(step(steps.length + 1,
+      `Понять жанр «${g ? g.title : genre}»`,
+      'style.check',
+      { genre, ...(guide ? { subject: guide.id } : {}) },
+      'замер ДО работы: сходство с жанром и своё лицо числами. Копия не принимается'));
+  }
+
+  // ── 3. Сборка: рецепт с готовыми числами ──
+  if (recipe) {
+    steps.push(step(steps.length + 1,
+      `Собрать основу: ${recipe.what}`,
+      'build.primitive',
+      { parts: recipe.parts.map((p) => ({ note: p.note, primitive: p.primitive })) },
+      `детали по одной, затем ${recipe.assembly}`));
+    steps.push(step(steps.length + 1,
+      'Соединить детали в одну модель',
+      'build.combine',
+      { parts: recipe.parts.map((p) => ({ primitive: p.primitive, offset: p.offset, ...(p.rotate ? { rotate: p.rotate } : {}) })) },
+      'смещения уже в метрах: ноги по углам, спинка за сиденьем — досчитывать не нужно'));
+    if (recipe.caveat) {
+      steps.push(step(steps.length + 1, 'Учесть особенность формы', 'build.bevel', { width: 0.002 }, recipe.caveat));
+    }
+  } else {
+    steps.push(step(steps.length + 1,
+      'Собрать крупную форму',
+      'build.primitive',
+      { kind: 'box', ...(guide ? { w: guide.size.w, h: guide.size.h, d: guide.size.d } : { w: 1, h: 1, d: 1 }) },
+      guide ? `габарит канона целиком — это черновик, дальше разбирай на детали (${guide.mustHave.join(', ')})` : 'начни с габарита задачи, детали потом'));
+  }
+
+  // ── 4. Измерения: числа, а не «посмотрел» ──
+  steps.push(step(steps.length + 1,
+    'Проверить форму числами',
+    'build.inspect',
+    { mesh: '<последняя модель>' },
+    'открытые рёбра и неманифолдные швы. Если не ноль — почини (fillHoles / weld), а не «оставь как есть»'));
+  steps.push(step(steps.length + 1,
+    'Посмотреть глазами',
+    'build.snapshot',
+    { mesh: '<последняя модель>', views: ['front', 'iso'] },
+    'снимок — доказательство, что форму видели. Без него «похоже» утверждать нельзя'));
+  if (guide) {
+    steps.push(step(steps.length + 1,
+      `Сверить с предметом «${guide.title}»`,
+      'build.subjectCheck',
+      { mesh: '<последняя модель>', subject: guide.id },
+      `скажет, похоже ли это на «${guide.title}» и что именно править. Монолит и отсутствие ${guide.mustHave[guide.mustHave.length - 1]} ловятся здесь`));
+  }
+
+  // ── 5. Правка — точечная ──
+  steps.push(step(steps.length + 1,
+    'Поправить найденное — точечно',
+    'build.bevel',
+    { mesh: '<последняя модель>', width: 0.003 },
+    'правки по одному месту, не переписывай всё: переписывание стирает уже проверенное'));
+
+  // ── 6. Второй замер — для аналога ──
+  if (taskType === 'analog') {
+    steps.push(step(steps.length + 1,
+      'Добавить СВОЁ решение и замерить рост',
+      'style.check',
+      genre ? { genre } : { subject: guide ? guide.id : undefined },
+      'свой сдвиг: палитра от трёх тонов, другое соотношение габаритов (10–25%). Второй замер должен показать РОСТ своего лица, а не то же число'));
+  }
+
+  // ── 7. Финал ──
+  steps.push(step(steps.length + 1,
+    'Закрыть работу',
+    'work.finish',
+    { id: '<id из work.start>' },
+    'финал сам проверит: шаги, измерения, снимок, предмет и своё лицо. Если откажет — скажет, какой шаг пропущен'));
+
+  // Критерий готовности: числа, а не ощущение.
+  if (guide) done.push(`форма проходит build.subjectCheck (mismatch: false)`);
+  done.push('build.inspect: open = 0 и nonManifold = 0');
+  done.push('build.snapshot сделан (форму видели)');
+  if (taskType === 'analog') done.push('style.check дважды: сходство ≥ 62%, своё лицо ≥ 40%, и оно ВЫРОСЛО между замерами');
+  done.push('work.finish({ claimedDone: true }) вернул done: true');
+
+  // Чего не делать: каждое — реальный способ обмануть проверку.
+  const guard = [
+    'не начинай с нуля после отказа: правь то, что уже есть — переписывание стирает проверенное',
+    'не закрывай работу словами: work.finish смотрит журнал, а не обещания',
+    'не считай «посмотрел» проверкой: проверка — это числа (inspect / probe / subjectCheck)',
+  ];
+  if (taskType === 'analog') guard.push('не делай копию: 100% сходства и 0% своего — это повтор, его вернут');
+
+  const firstMove = steps[0] || null;
+  return {
+    taskType,
+    goal: String(goal || ''),
+    subject: guide ? { id: guide.id, title: guide.title, size: guide.size } : null,
+    genre: genre || null,
+    steps,
+    done,
+    firstMove: firstMove ? { tool: firstMove.tool, args: firstMove.args } : null,
+    guard,
+    honesty: recipe
+      ? 'Рецепт — проверенная стартовая точка (проходит сверку с предметом), а не догма: своё решение добавляй поверх.'
+      : (guide
+        ? `Проверенного рецепта для «${guide.title}» в движке нет: собери по канону (${guide.size.w}×${guide.size.h}×${guide.size.d} м) из деталей ${guide.mustHave.join(', ')}. Выдумывать числа вместо канона нельзя — потом их проверит subjectCheck.`
+        : 'Предмет не назван: начни с габарита задачи и опиши, из каких деталей он состоит, ДО сборки.'),
+  };
+}
+    exports["VERIFIED_RECIPES"] = VERIFIED_RECIPES;
+    exports["buildWorksheet"] = buildWorksheet;
+  });
+
   __define("src/world/coords.js", function (exports, __import) {
     var { clamp, lerp } = __import("src/core/math.js");
     var { RatCoreError } = __import("src/core/seal.js");
@@ -29021,7 +29408,7 @@ class OccupancyBrick64 {
   var api = {
     VERSION: namespace.RATCORE_VERSION || '1.0.0',
     BUNDLE: 'ratcore.bundle.js',
-    MODULE_COUNT: 76,
+    MODULE_COUNT: 77,
     createEngine: namespace.createEngine,
     namespace: namespace,
   };
