@@ -824,6 +824,54 @@ function diagLine(text, cls) {
    0.8–2.5 с — средне, >2.5 с — признаки планового замедления провайдером. */
 const YT_IMG_PROBE = 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg';
 
+/* ---------- 🛡 Статус настоящего VPN (WARP) ----------
+   https://1.1.1.1/cdn-cgi/trace отдаёт текстовые строки вида ip=…, warp=on/off,
+   loc=… — читать её с сайта можно только если Cloudflare разрешает CORS.
+   Если не разрешает — проверка молча пропускается (честный фолбэк-текст). */
+const WARP_CACHE_MS = 30 * 60 * 1000;
+
+function renderWarp(text) {
+  const el = document.getElementById('ab-vpn-status');
+  if (!el) return;
+  const fields = {};
+  text.split('\n').forEach((line) => {
+    const i = line.indexOf('=');
+    if (i > 0) fields[line.slice(0, i).trim()] = line.slice(i + 1).trim();
+  });
+  if (fields.warp === 'on') {
+    el.textContent = '🛡 WARP уже включён (' + (fields.loc || 'страна не определена') +
+      ', IP ' + (fields.ip || '?') + ') — настоящий VPN работает, настраивать ничего не нужно.';
+  } else if (fields.warp === 'off') {
+    el.textContent = '⚪ WARP пока выключен: нажми «Включить в один тап» выше — установка один раз, дальше одна большая кнопка.';
+  } else {
+    el.textContent = '🔒 Статус WARP не определён (trace без поля warp) — проверь в приложении 1.1.1.1.';
+  }
+}
+
+async function checkWarp() {
+  const el = document.getElementById('ab-vpn-status');
+  if (!el) return null;
+  try {
+    const cached = sessionStorage.getItem('antiblock.warp');
+    if (cached) {
+      const c = JSON.parse(cached);
+      if (c && c.text && Date.now() - (c.ts || 0) < WARP_CACHE_MS) { renderWarp(c.text); return c.text; }
+    }
+  } catch (err) { /* нет sessionStorage — просто пойдём в сеть */ }
+  try {
+    if (typeof fetch !== 'function') throw new Error('no fetch');
+    const res = await fetch('https://1.1.1.1/cdn-cgi/trace', { cache: 'no-store', referrerPolicy: 'no-referrer' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const text = await res.text();
+    try { sessionStorage.setItem('antiblock.warp', JSON.stringify({ ts: Date.now(), text: text })); } catch (err) { /* noop */ }
+    renderWarp(text);
+    return text;
+  } catch (err) {
+    el.textContent = '🔒 Статус WARP с этой страницы не увидеть (Cloudflare не разрешает чтение из чужого сайта) — нажми кнопку выше: в приложении всё видно одной кнопкой.';
+    return null;
+  }
+}
+
 async function measureYtSpeed(samples) {
   const times = [];
   await Promise.all(Array.from({ length: samples }, async (unused, i) => {
@@ -903,6 +951,16 @@ async function runDiagnostics() {
     diagLine('🐢 YouTube CDN (i.ytimg.com) недоступен — видео пойдёт через альтернативные клиенты (Piped/Invidious) или ретранслятор', 'diag-bad');
   }
 
+  // 2в) 🛡 Статус настоящего VPN (WARP) — если Cloudflare разрешает чтение trace
+  const warpText = await checkWarp();
+  if (warpText !== null) {
+    const warpOn = /(^|\n)warp=on/.test(warpText);
+    diagLine(
+      warpOn ? '🛡 WARP: включён — настоящий VPN работает' : '🛡 WARP: выключен — включается одной кнопкой в приложении 1.1.1.1',
+      warpOn ? 'diag-ok' : '',
+    );
+  }
+
   // 3) DoH-резвинг (параллельно по провайдерам и доменам)
   const dohPairs = [];
   for (const provider of DOH_PROVIDERS) {
@@ -957,6 +1015,7 @@ async function init() {
   render();
   initSettings();
   updateFavButton();
+  checkWarp(); // тихая проверка: включён ли уже настоящий VPN (WARP)
 
   $('#ab-check-all').addEventListener('click', () => checkAll(false));
   const diagBtn = $('#ab-diag-run');

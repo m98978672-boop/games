@@ -477,3 +477,11 @@ body {
   .info { padding: 0 14px; }
   .toolbar .btn { flex: 1 1 auto; }
 }
+/* «🚀 Настоящий VPN — в один тап»: акцентная рамка, чтобы главный путь
+   для того, кому нужен НАСТОЯЩИЙ VPN, бросался в глаза с первого взгляда. */
+.vpn-hero {
+  border-color: rgba(232, 180, 90, 0.55);
+  box-shadow: 0 0 0 1px rgba(232, 180, 90, 0.18), var(--shadow);
+}
+.vpn-hero .panel-head { flex-wrap: wrap; }
+#ab-vpn-status { font-weight: 600; }
