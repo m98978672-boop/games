@@ -1,0 +1,26 @@
+{
+  "updated": "2026-12-03T21:08:56+00:00",
+  "source": "https://tgproxy.pink/",
+  "proxies": [
+    {
+      "link": "https://t.me/proxy?server=198.51.100.11&port=8443&secret=ee8a22a2efc31d03cfe33e7dc2abb8096d6574726f2e70696e6b",
+      "kind": "mtproto",
+      "fake_tls": true,
+      "server": "198.51.100.11",
+      "port": 8443,
+      "country": "PL",
+      "ping_ms": 180,
+      "checked": "2026-12-03T21:00:00+00:00"
+    },
+    {
+      "link": "https://t.me/proxy?server=198.51.100.12&port=443&secret=ee112233445566778899aabbccddeeff68747470732e6578616d706c65",
+      "kind": "mtproto",
+      "fake_tls": true,
+      "server": "198.51.100.12",
+      "port": 443,
+      "country": "NL",
+      "ping_ms": 95,
+      "checked": "2026-12-03T21:00:00+00:00"
+    }
+  ]
+}

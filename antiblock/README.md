@@ -56,7 +56,8 @@
    MTProto-прокси: CI-сборщик (`tools/proxies/sync-mtproto.mjs`, GitHub Actions
    каждые 3 часа) тянет их из публичных источников (tgmtproxy/mtproxy — реальное
    MTProto-рукопожатие каждый час; SoliSpirit/mtproto — проверка TDLib;
-   vnespiska.win — проверка из РФ; плюс WEB-прокси с TLS-проверкой живости
+   vnespiska.win — проверка из РФ; tgproxy.pink — ping и страна;
+   dubblebyte — ссылки t.me; плюс WEB-прокси с TLS-проверкой живости
    из CI) и публикует `antiblock/proxies.json`. Тап по «Автопрокси №N»
    или «WEB-proxy» открывает Telegram и предлагает подключиться —
    ноль ручной настройки. Кэш на устройстве — 6 часов.
