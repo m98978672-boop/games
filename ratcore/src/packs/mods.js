@@ -36,7 +36,8 @@ export class ModSandboxManager {
         author: String(manifest.author || 'anonymous'),
         requires: Array.isArray(manifest.requires) ? manifest.requires.map(String) : [],
       },
-      recipes: Array.isArray(recipes) ? recipes : [],
+      // Рецепты копируем как есть: сборщик мода не должен мутировать вход.
+    recipes: Array.isArray(recipes) ? recipes.map((r) => ({ ...r })) : [],
       rules: Array.isArray(rules) ? rules : [],
       assets: Array.isArray(assets) ? assets : [],
       scripts: Array.isArray(scripts) ? scripts.map(String) : [],

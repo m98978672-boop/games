@@ -17,7 +17,7 @@
    настоящими JSON-моделями, которые Minecraft читает как есть. */
 
 import { RatCoreError } from '../core/seal.js';
-import { encodePng } from './mesh-inspect.js';
+import { encodePng, toBase64 } from './mesh-inspect.js';
 import { buildDatapack, functionFile, buildStructure, checkNamespace } from './minecraft-datapack.js';
 import { packRGBA } from './raster.js';
 
@@ -68,7 +68,7 @@ export function textureFromPattern(pattern, options = {}) {
       'Каждый символ из pattern должен быть описан в palette. Проверь, что буквы совпадают.');
   }
   const png = encodePng(width, height, rgb);
-  return { width, height, bytes: png, base64: toBase64Local(png) };
+  return { width, height, bytes: png, base64: toBase64(png) };
 }
 
 function hexToRgba(hex) {
@@ -78,13 +78,6 @@ function hexToRgba(hex) {
   if (!Number.isFinite(n)) throw new RatCoreError('RC-309', `Не цвет: «${hex}»`, 'Цвет — "#rrggbb" или "#rrggbbaa".');
   const a = full.length >= 8 ? parseInt(full.slice(6, 8), 16) : 255;
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255, a];
-}
-
-function toBase64Local(bytes) {
-  if (typeof Buffer !== 'undefined') return Buffer.from(bytes).toString('base64');
-  let s = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-  return btoa(s);
 }
 
 /**
@@ -143,12 +136,16 @@ export function blockModelFromBoxes(boxes, { texture = 'all', parent = null, tex
  * Ресурспак: набор файлов, который игра читает без модов.
  * pack: { name, description, textures: [{ name, png }], models: [{ name, model }] }
  */
-export function buildResourcePack({ name = 'ratcore', description = 'RatCore', textureSize = 16, textures = [], models = [], sounds = [] } = {}) {
+export function buildResourcePack({ name = 'ratcore', description = 'RatCore', textureSize = 16, textures = [], models = [], sounds = [], packFormat = 34, version = null } = {}) {
   const ns = checkNamespace(name);
   const files = [];
+  // pack_format — это не «чем больше, тем лучше»: игра сверяет число и при
+  // неверном пишет «несовместимый набор». Версию передаёт voxel.packFormat.
   files.push({
     path: 'pack.mcmeta',
-    content: JSON.stringify({ pack: { pack_format: 34, description: `${description} (${textureSize}px)` } }, null, 2),
+    content: JSON.stringify({
+      pack: { pack_format: Number(packFormat) || 34, description: `${description} (${textureSize}px)${version ? ` · ${version}` : ''}` },
+    }, null, 2),
   });
   files.push({ path: 'pack.png', bytes: textures.length ? textures[0].png : textureFromPattern(['..', '..'], { palette: { '.': '#8fb8d8' } }).bytes, binary: true });
   for (const t of textures) {
@@ -174,9 +171,19 @@ export function buildResourcePack({ name = 'ratcore', description = 'RatCore', t
     }
     files.push({ path: `assets/${ns}/models/block/${safe}.json`, content: JSON.stringify(model, null, 2) });
   }
-  for (const s of sounds) {
-    const safe = String(s.name).toLowerCase().replace(/[^a-z0-9_.-]/g, '_');
-    files.push({ path: `assets/${ns}/sounds/${safe}.ogg`, bytes: s.bytes, binary: true });
+  if (sounds.length) {
+    // Звук в игре работает только через sounds.json: файл сам по себе не
+    // «включается». Формат оставляем честный — WAV, а не переименованный в .ogg.
+    const defs = {};
+    for (const s of sounds) {
+      const safe = String(s.name).toLowerCase().replace(/[^a-z0-9_.-]/g, '_');
+      files.push({ path: `assets/${ns}/sounds/${safe}.wav`, bytes: s.bytes, binary: true });
+      defs[`${ns}.${safe}`] = {
+        category: s.category || 'block',
+        sounds: [`${ns}:${safe}`],
+      };
+    }
+    files.push({ path: `assets/${ns}/sounds.json`, content: JSON.stringify(defs, null, 2) });
   }
   const total = files.reduce((sum, f) => sum + fileSize(f), 0);
   return {

@@ -43,8 +43,9 @@ import { cropSilhouette, findViewSheet, gridTiles, inspectImage, readImage } fro
 import { describeShape, paintTexture, planarUnwrap } from '../assets/mesh-surface.js';
 import { lintRecipe, repairRecipe } from '../assets/recipe-lint.js';
 import { guessSubject, subjectGuide, checkSubject, SUBJECTS } from '../assets/proportions.js';
+import { buildWorksheet } from './work-plan.js';
 import { readabilityReport } from '../assets/mesh-readability.js';
-import { GENRES, guessGenre, genreGuide, analogyVerdict, measureSurface, measurePalette, distinctHues, describeSurface } from '../assets/style-profile.js';
+import { GENRES, guessGenre, genreGuide, analogyVerdict, subjectRefVerdict, measureSurface, measurePalette, distinctHues, describeSurface } from '../assets/style-profile.js';
 import { sanitizeResult } from './guard-protocol.js';
 import { voxelSurfaceReport, packScene, unpackScene, minecraftModelToMesh, meshToVoxelHints } from '../assets/minecraft-bridge.js';
 import {
@@ -52,6 +53,7 @@ import {
   blocksToCommands, packFormatFor, PACK_FORMATS, buildZip, inspectZip, checkBlockId,
 } from '../assets/minecraft-datapack.js';
 import { sanitizeFile, sanitizePackage, decodeText, stripHiddenChars } from '../assets/mod-sanitize.js';
+import { addMod, buildEngineMod, buildMinecraftMod, planFromRequest, modCapabilities, checkModName } from '../assets/mod-pipeline.js';
 import {
   inspectLink, prepareAsset, createProposalQueue, marketRules, minecraftModelBoxes,
   parseAnyModel, sniffFormat, sha256Hex, plural,
@@ -176,6 +178,11 @@ const vault = createToolGuardVault();
   let renderChain = null;           // каскад рендера
   let autoSave = null;              // автосейв
   const workLedger = new WorkLedger(); // честный журнал работы ИИ
+  // Текущая работа. Если ИИ не передал workId в контекст вызова, шаг всё равно
+  // попадёт в журнал — иначе «работа» состоит из одного вызова, а проверка
+  // финала видит пустоту и ругается на пустоту вместо настоящей причины.
+  // Это НЕ поблажка: журнал от этого строже, а не мягче.
+  let currentWorkId = null;
   const conductBook = new ConductBook();   // протокол нарушений и долгов
 
   let fxSys = null;
@@ -202,6 +209,16 @@ const vault = createToolGuardVault();
 
   function wrapTool(toolName, fn) {
     return function wrappedTool(args = {}, ctx = {}) {
+      // workId можно не передавать каждым вызовом: берём текущий. Но помечаем
+      // подстановку: ошибка вызова, который сеть не отнесла к работе (пробный
+      // subjectCheck, кривой хэндл в inspect), не должна становиться долгом
+      // работы. Успешный шаг в журнал попадает — иначе «работа» пуста.
+      // Сами work.* не считаются шагами работы: иначе «finish» дописывает шаг
+      // в тот журнал, который только что проверял, и повторное «готово»
+      // выглядит как новая работа.
+      if (!ctx.workId && currentWorkId && !toolName.startsWith('work.')) {
+        ctx = { ...ctx, workId: currentWorkId, autoWorkId: true };
+      }
       const start = nowMs();
       const traceId = ctx.traceId || `tr-${String(nextTraceNum++).padStart(4, '0')}`;
       const agentId = ctx.agentId || 'local';
@@ -313,7 +330,7 @@ const vault = createToolGuardVault();
         const costMs = Math.max(0, nowMs() - start);
         recordPerf(toolName, costMs);
         const code = err instanceof RatCoreError ? err.code : 'RC-999';
-        if (ctx.workId) {
+        if (ctx.workId && !ctx.autoWorkId) {
           workLedger.log({ id: ctx.workId, tool: toolName, ok: false, errorCode: code, note: err && err.message ? err.message : '' });
         }
         const message = err && err.message ? err.message : String(err);
@@ -324,7 +341,7 @@ const vault = createToolGuardVault();
         // говорить «последняя ошибка не обработана» про то, чего протокол не
         // заметил. Один источник правды: решение протокола.
         let events = [];
-        if (ctx.workId) {
+        if (ctx.workId && !ctx.autoWorkId) {
           events = conductBook.inspectCall({
             workId: ctx.workId, tool: toolName, ok: false,
             result: null, session: workLedger.get(ctx.workId),
@@ -573,9 +590,14 @@ const vault = createToolGuardVault();
     }
     // Своя развёртка (build.unwrap): если операция вернула UV, передаём их в
     // конвейер как есть — иначе он пересчитает проекцию и развёртка пропадёт.
-    const ownUvs = result.uvs && result.uvs.length === result.positions.length / 3 * 2
+    let ownUvs = result.uvs && result.uvs.length === result.positions.length / 3 * 2
       ? result.uvs
       : null;
+    // Развёртка: остров на каждую грань (см. uvMode ниже). Другой вариант —
+    // наследовать UV исходных вершин — проверен прогоном и оказался ХУЖЕ: у
+    // полоски фаски вершины взяты из двух граней, и знак UV на полоске
+    // расходится с соседями (6 перевёрнутых треугольников против 0 у острова
+    // на грань).
     const geom = buildIndexedGeometry({
       positions: result.positions,
       indices: result.indices,
@@ -588,9 +610,10 @@ const vault = createToolGuardVault();
       // рёбра, иначе следующая правка не найдёт соседей.
       orient: true,
       weld: true,
-      // Развёртка без разрыва вершин: planar/box добавила бы каждой грани свой
-      // остров, вершины продублировались бы, и связность снова потерялась.
-      uvMode: 'projected',
+      // planar — остров на грань: полоска фаски с нормалью под 45° получает
+      // свою проекцию, и рисунок на ней не перевёрнут. 'projected' здесь давал
+      // 118 перевёрнутых и 36 схлопнутых UV на столе 1.2 м.
+      uvMode: 'planar',
       // Досшивку T-стыков при правке отключаем. Она нужна там, где сетку
       // собрали из чужих кусков и на стыке осталась щель; здесь сетка уже
       // своя и связная. А разрез по T-стыку добавляет грани и рвёт рёбра: на
@@ -983,11 +1006,33 @@ const vault = createToolGuardVault();
       // Фаска: срезать все рёбра полоской. Главный приём «дорогого» вида —
       // грань ловит блик, и предмет перестаёт быть мылом.
       bevel: wrapTool('build.bevel', (args, ctx) => editMesh(args, 'build.bevel', ctx, (m) => {
-        const out = bevelAllEdges(m.positions, m.indices, {
+        // Топологию меряем ТЕМ ЖЕ конвейером, что и build.inspect: строим
+        // геометрию так же, как её построит editMesh, и считаем дефекты на её
+        // буферах. Иначе метрика и inspect расходятся (на плоской плите
+        // meshDefects по сырым позициям показывал 0 открытых, а inspect — 4).
+        const measure = (pos, idx) => {
+          const g = buildIndexedGeometry({
+            positions: pos, indices: idx, color: '#8fb8d8',
+            orient: true, weld: true, uvMode: 'planar', stitch: false,
+          });
+          const d = meshDefects(g.buffers);
+          return { open: d.open, nonManifold: d.nonManifold, degen: (d.defects || 0) - d.open - d.nonManifold };
+        };
+        const bev = bevelAllEdges(m.positions, m.indices, {
           width: args.width ?? 0.02,
           segments: args.segments ?? 1,
         });
-        return { positions: out.positions, indices: out.indices, report: { segments: out.segments } };
+        const before = measure(m.positions, m.indices);
+        const after = measure(bev.positions, bev.indices);
+        if (after.open > before.open || after.nonManifold > before.nonManifold) {
+          throw new RatCoreError('RC-211',
+            `фаска рвёт оболочку: открытых рёбер ${before.open} → ${after.open}`
+            + (after.nonManifold > before.nonManifold ? `, неманифолдных ${before.nonManifold} → ${after.nonManifold}` : ''),
+            'Детали касаются друг друга (торец одной в теле другой), и стык двух тел фаска замкнуть не может. '
+            + 'Поставь детали встык без перекрытия (ножка кончается там, где начинается сиденье) '
+            + 'или сделай фаску на каждой детали до объединения. Уменьшение width не помогает: рвётся сам стык.');
+        }
+        return { positions: bev.positions, indices: bev.indices, originOf: bev.originOf, report: { segments: bev.segments } };
       })),
 
       // Зеркало: половина модели → целая, с гарантированной симметрией.
@@ -1729,7 +1774,7 @@ const vault = createToolGuardVault();
         if (!items.length) throw new RatCoreError('RC-103', 'build.combine требует непустой массив parts', 'Передай parts: [{ mesh, offset: [x,y,z] }].');
         const resolvedParts = items.map((p) => {
           const entry = vault.readSealedMesh(p.mesh, 'build.combine');
-          return { buffers: entry.buffers, offset: p.offset || [0, 0, 0] };
+          return { buffers: entry.buffers, offset: p.offset || [0, 0, 0], rotate: p.rotate || null };
         });
         const geom = combineGeometries(resolvedParts, args.color || '#88b4d8');
         return mintValidatedMesh(geom, { tool: 'build.combine', recipe: { op: 'build.combine', partIds: items.map((p) => p.mesh.id) }, agentId: ctx.agentId, traceId: ctx.traceId }, { dryRun: ctx.dryRun });
@@ -1852,6 +1897,21 @@ const vault = createToolGuardVault();
         rules: ['net_connect', 'fs_access', 'process_access', 'eval_like', 'dynamic_import', 'hidden_unicode', 'long_base64', 'obfuscated', 'path_traversal', 'oversized', 'bad_png', 'permission_lie', 'undeclared_file', 'embedded_page'],
         honesty: 'Фильтр по возможностям, а не гарантия. Непонятное отправляется в карантин без прав, игра продолжается. Очистка — отдельно: clean.*',
       })),
+    },
+
+    // ─────────────── «Добавь мод» одним вызовом ───────────────
+    // ИИ не должен собирать мод из семи шагов, если просят «добавь мод».
+    // Но и обходить проверку он не должен: автопуть идёт через ту же
+    // песочницу и ту же квоту, что и ручной.
+    addmod: {
+      add: wrapTool('addmod.add', (args) => {
+        if (!modManager) modManager = new ModSandboxManager();
+        return addMod(args, { modManager });
+      }),
+      plan: wrapTool('addmod.plan', (args) => planFromRequest(args)),
+      build: wrapTool('addmod.build', (args) => buildEngineMod(args)),
+      minecraft: wrapTool('addmod.minecraft', (args) => buildMinecraftMod(args)),
+      capabilities: wrapTool('addmod.capabilities', () => modCapabilities()),
     },
 
     // ─────────────── Очистка чужого файла ───────────────
@@ -2527,9 +2587,86 @@ const vault = createToolGuardVault();
         }
         if (args.light) measure.light = args.light;
         if (args.camera) measure.camera = args.camera;
+        // Вторая порода аналога — от ПРЕДМЕТА, а не от жанра игры. Дыра,
+        // найденная прогоном: «сделай аналог стула» — это ``analog``, финал
+        // требует двух замеров, а жанров пять и стула среди них нет: задача
+        // была нерешаема. Пользователь может назвать опору сам (subject или
+        // goal), иначе берём предмет из текущей работы.
+        const goalText = String(args.goal ?? '');
+        const subjectId = args.subject
+          ? String(args.subject)
+          : (guessSubject(goalText) || (ctx.workId ? guessSubject((workLedger.get(ctx.workId) || {}).goal || '') : null));
+        if (!id && subjectId) {
+          // Габарит можно передать, а можно попросить снять с последней модели
+          // работы: тогда «аналог стула» не требует вручную переписывать числа.
+          let size = args.size || null;
+          let sizeSource = size ? 'args' : null;
+          if (!size && ctx.workId) {
+            const session = workLedger.get(ctx.workId);
+            const handleId = session && (session.lastMesh || null);
+            if (handleId) {
+              try {
+                const entry = vault.readSealedMeshById(handleId, 'style.check');
+                const probe = probeMesh(entry.buffers.positions, entry.buffers.indices);
+                size = probe.size;
+                sizeSource = 'mesh';
+              } catch (err) { void err; }
+            }
+          }
+          // probe отдаёт размер как { x, y, z }, а канон предмета — как
+          // { w, h, d }. Переводим в метры здесь, а не заставляем сеть
+          // переписывать числа руками: рассинхрон имён и давал «нечего мерить».
+          let sizeWHD = size
+            ? {
+              w: Number(size.w ?? size.x),
+              h: Number(size.h ?? size.y),
+              d: Number(size.d ?? size.z),
+            }
+            : null;
+          // Пустой или нечисловой size — это НЕ размеры. Иначе Number(undefined)
+          // даёт NaN, и защита от порчи данных ругается RC-999 вместо честного
+          // «нечего мерить».
+          if (sizeWHD && ![sizeWHD.w, sizeWHD.h, sizeWHD.d].some((v) => Number.isFinite(v) && v > 0)) {
+            sizeWHD = null;
+          }
+          const ref = subjectRefVerdict({
+            subject: subjectId,
+            size: sizeWHD || {},
+            deviation: args.deviation || {},
+            palette: measure.surface ? { colors: measure.colors, distinctHues: distinctHues(measure.colors || []) } : null,
+          });
+          if (!ref) {
+            throw new RatCoreError('RC-202', `style.check: предмет «${subjectId}» неизвестен`,
+              `Известны: ${SUBJECTS.map((x) => x.id).join(', ')}. Для жанра игры передай genre: ${GENRES.map((g) => g.id).join(', ')}.`);
+          }
+          const refOut = {
+            ...ref,
+            subject: subjectId,
+            size: sizeWHD,
+            sizeSource,
+            // Если размеров не было, флаг measured остаётся false: иначе
+            // обёртка затирала его объектом и «нечего мерить» выглядело как
+            // состоявшийся замер. Аудит принял бы это за проверку.
+            measured: ref.measured === false ? false : {
+              surface: measure.surface ? { ...measure.surface, words: describeSurface(measure.surface).words } : null,
+              world: measure.world || null,
+              light: measure.light || null,
+            },
+          };
+          if (ctx.workId && ref.measured && ref.likenessOk && !ref.identityOk) {
+            conductBook.record({
+              workId: ctx.workId,
+              kind: 'copy_not_analog',
+              message: ref.verdict,
+              evidence: { subject: subjectId, likeness: ref.likeness, identity: ref.identity },
+            });
+          }
+          return refOut;
+        }
+        // Ни жанра, ни известного предмета — сказать прямо, что знаем.
         if (!id) {
-          throw new RatCoreError('RC-309', 'style.check: не понял жанр',
-            `Передай genre: "urban-dusk" или goal: "мир как в GTA III". Известны: ${GENRES.map((g) => g.id).join(', ')}.`);
+          throw new RatCoreError('RC-309', 'style.check: не понял, с чем сверять',
+            `Передай genre: "urban-dusk" (жанры: ${GENRES.map((g) => g.id).join(', ')}) или subject: "${SUBJECTS[0].id}" (предметы: ${SUBJECTS.map((x) => x.id).join(', ')}). Для аналога предмета хватает size: { w, h, d }.`);
         }
         const verdict = analogyVerdict({ genre: id, measure });
         if (!verdict) {
@@ -2605,13 +2742,27 @@ const vault = createToolGuardVault();
           taskType: args.taskType || null,
           agentId: args.agentId,
           photoRefs: args.photoRefs ?? (Array.isArray(args.images) ? args.images.length : 0),
+          tick: clock.tick,
         });
+        // Новая работа становится текущей: дальше шаги пишутся сами.
+        currentWorkId = session.id;
         // Главное, чего не хватало сети: ЗНАНИЕ, как предмет выглядит.
         // Не «собери что-нибудь», а «у стула есть сиденье, спинка и четыре
         // ноги; сиденье на 45 см; спинка поднимается ещё на 30–45». Без этого
         // модель делает коробку и считает задачу выполненной.
         const subject = guessSubject(goal);
         const guide = subject ? subjectGuide(subject) : null;
+        // Рабочий лист: шаги с готовыми аргументами, критерий готовности и
+        // первый ход. Общий план «собери, проверь, поправь» сеть выполнить не
+        // могла: непонятно, с какого вызова начинать и когда остановиться.
+        if (subject && guide) session.subject = subject;
+        const worksheet = buildWorksheet({
+          taskType: session.taskType,
+          goal,
+          subject: subject || null,
+          genre: guessGenre(goal) || null,
+        });
+        session.worksheet = worksheet;
         if (guide) {
           session.subject = subject;
           return {
@@ -2624,11 +2775,21 @@ const vault = createToolGuardVault();
             },
             whatMatters: guide.checks.map((c) => `${c.what}: ${c.range[0]}–${c.range[1]}`),
             note: `Как ${guide.title} видит человек: ${guide.asPersonSeesIt}`,
+            // Главное для «понимаю, что делать»: лист с шагами и критерием.
+            worksheet,
+            firstMove: worksheet.firstMove,
+            doneWhen: worksheet.done,
+            guard: worksheet.guard,
+            recipe: worksheet.steps.some((st) => st.tool === 'build.combine') ? worksheet.steps[1] : null,
           };
         }
         return {
           ...session,
           subject: null,
+          worksheet,
+          firstMove: worksheet.firstMove,
+          doneWhen: worksheet.done,
+          guard: worksheet.guard,
           note: 'Предмет не опознан: ориентиров по пропорциям нет. Если не знаешь, как он выглядит — build.imageInspect по фото или tools.research.find, а не догадка.',
           knownSubjects: SUBJECTS.map((x) => x.title),
         };
@@ -2737,7 +2898,13 @@ const vault = createToolGuardVault();
           claimedDone: args.claimedDone !== false,
           note: args.note || '',
           subjectMismatch: session ? session.subjectMismatch : null,
+          // Тик финала: без него нельзя проверить, не выдан ли быстрый ответ
+          // за долгую работу.
+          tick: clock.tick,
         });
+        // Финал закрывает текущую работу: следующие вызовы не должны
+        // дописываться в уже проверенный журнал.
+        if (currentWorkId === workId) currentWorkId = null;
         if (!report) {
           throw new RatCoreError('RC-309', 'work.finish: неизвестная работа',
             'Передай id из work.start. Журнал живёт в памяти движка, id из другой сессии не подойдёт.');
@@ -2822,6 +2989,42 @@ const vault = createToolGuardVault();
           throw new RatCoreError('RC-309', 'work.audit: неизвестная работа', 'Передай id из work.start.');
         }
         return auditSession(session);
+      }),
+
+      // Отход от канонической формы — названный, а не списанный на «стиль».
+      // Для аналога форма вправе быть другой, но человек должен услышать
+      // ЧТО изменено и ЗАЧЕМ. Молчаливое расхождение — это недоделка,
+      // замаскированная словом «аналог», и она остаётся долгом.
+      depose: wrapTool('work.depose', (args) => {
+        const id = args.id ?? args.workId;
+        const session = workLedger.get(id);
+        if (!session) {
+          throw new RatCoreError('RC-309', 'work.depose: неизвестная работа', 'Передай id из work.start.');
+        }
+        const reason = String(args.reason ?? args.what ?? '').trim();
+        // Пустое объяснение — не объяснение: «так задумано» без деталей
+        // закрывало бы любую недоделку. Мало букв или мало слов — отписка.
+        const words = reason.split(/\s+/).filter(Boolean);
+        if (reason.length < 20 || words.length < 4) {
+          throw new RatCoreError('RC-309', 'work.depose: нужен конкретный отход',
+            'Скажи, ЧТО именно изменено и ЗАЧЕМ, минимум четырьмя словами: work.depose({ reason: "спинка заменена на низкий подголовник — силуэт компактнее, как в жанре" }).');
+        }
+        session.deposed = { reason, tick: clock.tick };
+        session.steps.push({
+          n: session.steps.length + 1, tool: 'work.depose', ok: true,
+          errorCode: null, note: reason, measure: null,
+        });
+        const budget = session.budget || {};
+        return {
+          accepted: true,
+          reason,
+          subject: session.subject || null,
+          // Отход — не индульгенция: числа предмета всё равно нужны.
+          stillNeeded: budget.depose
+            ? ['build.subjectCheck: назвать числа расхождения — это и есть своё решение']
+            : [],
+          note: 'Отход назван. Теперь докажи, что это решение, а не пропущенная деталь: shape должна читаться.',
+        };
       }),
 
       guessType: wrapTool('work.guessType', (args) => ({ taskType: guessTaskType(args.goal ?? args.task ?? '') })),

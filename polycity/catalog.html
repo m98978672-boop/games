@@ -13,11 +13,13 @@
 <p>1792 моделей и 1024 текстуры. У каждой текстуры — четыре варианта и шесть сторон.</p>
 <div class="layout">
 <section aria-label="Выбор ресурса" class="panel controls">
-<label>Раздел <select id="kind"><option value="model">Модели</option><option value="texture">Текстуры</option></select></label>
+<label>Раздел <select id="kind"><option value="model">Модели</option><option value="texture">Текстуры</option><option value="create">Создать предмет в RatCore</option></select></label>
+<div id="quick"><p class="note">Начни со знакомого предмета:</p><button type="button" data-family="0">Скамейка</button><button type="button" data-family="1">Фонарь</button><button type="button" data-family="12">Стол</button><button type="button" data-family="18">Гидрант</button></div>
 <label>Семейство <select id="family"></select></label>
 <label>Ресурс <select id="item"></select></label>
 <label id="variant-field" hidden>Вариант текстуры <select id="variant"><option value="0">1</option><option value="1">2</option><option value="2">3</option><option value="3">4</option></select></label>
 <label id="generator-field" hidden>Генератор <select id="generator"><option value="city">Рисунки Полиса</option><option value="rattex">RatTex · материалы движка</option></select></label>
+<div id="create-fields" hidden><label>Что собрать? <select id="subject"><option value="chair">Стул</option><option value="table">Стол</option><option value="car">Машина</option><option value="barrel">Бочка</option></select></label><p id="subject-guide" class="note"></p></div>
 <button id="download" type="button">Скачать</button>
 <p class="note" id="format"></p>
 </section>

@@ -266,3 +266,102 @@
 
   detectServer();
 })();
+
+/* ───────── ИИ добавляет свой мод сам ─────────
+   Тот же движок, что и в консоли: сборка → проверка песочницей → подключение.
+   Страница ничего не решает за движок и не «обходит» его проверку. */
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const engine = window.RatCore && window.RatCore.createEngine
+    ? window.RatCore.createEngine({ packs: ['pack:ai-team', 'pack:mods'] })
+    : null;
+  const T = engine ? engine.tools : null;
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const state = { zipBase64: null, zipName: 'mod.zip' };
+
+  function addButton() {
+    if (!T || !T.addmod) return;
+    $('aiAdd').addEventListener('click', () => {
+      const name = $('aiName').value.trim() || 'my_town';
+      const palette = $('aiPalette').value.trim() || '#8a5a2a';
+      const blockCount = Math.max(0, Math.min(16, Number($('aiBlocks').value) || 0));
+      const blocks = [];
+      for (let i = 0; i < blockCount; i++) blocks.push({ name: `block_${i}`, from: [0, 0, 0], to: [16, 16, 16] });
+      const box = $('aiReport');
+      box.className = 'card';
+      const r = T.addmod.add({
+        target: 'engine',
+        name,
+        texturePattern: ['AAAA', 'ABBA', 'ABBA', 'AAAA'],
+        palette: { A: palette, B: '#2b1c0e' },
+        blockModels: blocks,
+        rules: ['allow build', 'allow move'],
+      });
+      if (!r.ok) {
+        box.innerHTML = `<h3>Не добавлено</h3><div class="status err">${esc(r.error && r.error.message)}</div>`;
+        return;
+      }
+      const d = r.data;
+      const verdict = d.added
+        ? `<div class="status ok">${esc(d.words)}</div>`
+        : `<div class="status err">${esc(d.words)}</div>`;
+      box.innerHTML = `<h3>${d.added ? 'Мод подключён' : 'Мод собран, но не подключён'}</h3>
+        ${verdict}
+        <div class="kv">
+          <span>Имя</span><span>${esc(d.built ? d.built.modId : name)}</span>
+          <span>Файл</span><span><code>${esc(d.packed ? d.packed.fileName : '—')}</code></span>
+          <span>Размер</span><span>${d.packed ? d.packed.packageBytes + ' Б' : '—'}</span>
+          <span>Квота</span><span>${d.mounted ? d.mounted.quotaPct + '% CPU' : '—'}</span>
+        </div>
+        ${d.why ? `<div class="note">${esc(d.why)}</div>` : ''}
+        ${d.honesty ? `<div class="note">${esc(d.honesty)}</div>` : ''}`;
+    });
+
+    $('aiMc').addEventListener('click', () => {
+      const name = ($('aiName').value.trim() || 'my_town').toLowerCase().replace(/[^a-z0-9_.-]/g, '_');
+      const palette = $('aiPalette').value.trim() || '#8a5a2a';
+      const box = $('aiReport');
+      box.className = 'card';
+      const r = T.addmod.minecraft({
+        name,
+        version: '1.21.4',
+        textures: [{ pattern: ['AAAA', 'ABBA', 'ABBA', 'AAAA'], palette: { A: palette, B: '#2b1c0e' } }],
+        blocks: [{ from: [0, 0, 0], to: [16, 16, 16] }],
+        functions: [{ name: 'hello', commands: ['say привет from ' + name] }],
+      });
+      if (!r.ok) {
+        box.innerHTML = `<h3>Не собралось</h3><div class="status err">${esc(r.error && r.error.message)}</div>`;
+        return;
+      }
+      const d = r.data;
+      state.zipBase64 = d.zip.base64;
+      state.zipName = `${d.name}.zip`;
+      $('aiDownload').style.display = 'flex';
+      box.innerHTML = `<h3>Мод для Minecraft собран</h3>
+        <div class="status ${d.zip.verified ? 'ok' : 'err'}">${esc(d.zip.words)} · ${esc(d.zip.checks)}</div>
+        <div class="kv">
+          <span>Версия</span><span>${esc(d.version)} · pack_format ${d.packFormat.resourcepack} (ресурспак) / ${d.packFormat.datapack} (датапак)</span>
+          <span>Файлов</span><span>${d.plan.files.length} · ${esc(d.plan.words)}</span>
+        </div>
+        <div class="note">Куда класть (план раскладки):</div>
+        <ul class="list">${d.plan.files.slice(0, 8).map((f) => `<li><code>${esc(f.path)}</code></li>`).join('')}${d.plan.files.length > 8 ? '<li>…</li>' : ''}</ul>
+        <div class="note">${d.plan.steps.map(esc).join(' ')}</div>
+        <div class="note">${esc(d.honesty)}</div>`;
+    });
+
+    $('downloadZip').addEventListener('click', () => {
+      if (!state.zipBase64) return;
+      const bin = atob(state.zipBase64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/zip' }));
+      a.download = state.zipName;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    });
+  }
+
+  addButton();
+})();

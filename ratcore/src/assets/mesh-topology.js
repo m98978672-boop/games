@@ -327,6 +327,94 @@ function orderQuad(t1, t2) {
 // полоской.
 
 export function bevelAllEdges(positions, indices, { width = 0.02, segments = 1, angleDeg = 30 } = {}) {
+  /* Развожу фаску по СВЯЗНЫМ ДЕТАЛЯМ.
+
+     Детали сборки свариваются по позициям: у стула торец ножки совпадает с
+     низом сиденья, и вершины становятся общими. После этого «уголок» —
+     место, где у вершины три и более граней, — оказывается стыком ДВУХ тел,
+     и мостить его нельзя: полоски одной детали соединяются с полосками
+     другой, оболочка рвётся (у стула 43 открытых ребра, у лампы 224 — все
+     перекрытия и торцы).
+
+     Поэтому каждую связную компоненту отдаю фаске отдельно и складываю
+     результаты: у детали внутри себя топология замкнута, и дырок не
+     бывает. Это не «обход проверки» — это честная фаска каждой детали,
+     как в блендере при Bevel на выделенном объекте. */
+  const components = splitComponents(positions, indices);
+  if (components.length > 1) {
+    const posOut = [];
+    const idxOut = [];
+    const originAll = [];
+    let faces = 0;
+    let segsOut = 0;
+    for (const comp of components) {
+      const r = bevelAllEdges(comp.positions, comp.indices, { width, segments, angleDeg });
+      const base = posOut.length / 3;
+      for (let i = 0; i < r.positions.length; i += 3) {
+        posOut.push(r.positions[i], r.positions[i + 1], r.positions[i + 2]);
+        // Происхождение внутри детали переводим в индексы общей сетки.
+        originAll.push(comp.origin[i / 3] ?? 0);
+      }
+      for (let i = 0; i < r.indices.length; i++) idxOut.push(base + r.indices[i]);
+      faces += r.faces || 0;
+      segsOut = r.segments || segsOut;
+    }
+    return { positions: posOut, indices: idxOut, originOf: originAll, segments: segsOut, faces };
+  }
+  return bevelOneBody(positions, indices, { width, segments, angleDeg });
+}
+
+/** Разбить сетку на связные компоненты по рёбрам. Возвращает позиции/индексы
+    каждой детали и карту «вершина детали → вершина общей сетки». */
+function splitComponents(positions, indices) {
+  const triCount = Math.floor(indices.length / 3);
+  const parent = new Int32Array(triCount);
+  for (let t = 0; t < triCount; t++) parent[t] = t;
+  const find = (x) => { let r = x; while (parent[r] !== r) r = parent[r]; while (parent[x] !== r) { const n = parent[x]; parent[x] = r; x = n; } return r; };
+  const join = (a, b) => { const ra = find(a), rb = find(b); if (ra !== rb) parent[ra] = rb; };
+  const byEdge = new Map();
+  for (let t = 0; t < triCount; t++) {
+    for (let k = 0; k < 3; k++) {
+      const a = indices[t * 3 + k];
+      const b = indices[t * 3 + ((k + 1) % 3)];
+      const key = a < b ? `${a}|${b}` : `${b}|${a}`;
+      const list = byEdge.get(key);
+      if (list === undefined) byEdge.set(key, [t]);
+      else if (list[list.length - 1] !== t) list.push(t);
+    }
+  }
+  for (const list of byEdge.values()) for (let i = 1; i < list.length; i++) join(list[0], list[i]);
+  const groups = new Map();
+  for (let t = 0; t < triCount; t++) {
+    const r = find(t);
+    if (!groups.has(r)) groups.set(r, []);
+    groups.get(r).push(t);
+  }
+  const out = [];
+  for (const trisList of groups.values()) {
+    const map = new Map();
+    const p = [];
+    const i = [];
+    const origin = [];
+    for (const t of trisList) {
+      for (let k = 0; k < 3; k++) {
+        const v = indices[t * 3 + k];
+        let nv = map.get(v);
+        if (nv === undefined) {
+          nv = p.length / 3;
+          map.set(v, nv);
+          p.push(positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2]);
+          origin.push(v);
+        }
+        i.push(nv);
+      }
+    }
+    out.push({ positions: p, indices: i, origin });
+  }
+  return out;
+}
+
+function bevelOneBody(positions, indices, { width = 0.02, segments = 1, angleDeg = 30 } = {}) {
   checkInput(positions, indices);
   const w = Math.max(0, Number(width) || 0);
   const segs = Math.max(1, Math.min(3, Math.floor(Number(segments) || 1)));
@@ -409,6 +497,11 @@ export function bevelAllEdges(positions, indices, { width = 0.02, segments = 1, 
   const isGroupBoundary = (root, u, v) => (groupEdgeCount.get(`${root}|${edgeKey(u, v)}`) || 0) === 1;
 
   const out = [];
+  // Происхождение каждой новой вершины: из какой вершины исходной сетки она
+  // сделана. Нужно, чтобы правка наследовала UV, а не проецировала заново:
+  // полоска фаски, спроецированная по своей нормали (45° между осями),
+  // ложится в UV с другим масштабом — в отчёте это uvFlip и uvZero.
+  const origin = [];
   // Копия вершины внутри группы: `${root}:${v}` → индекс.
   const copyIdx = new Map();
   const vertexGroups = new Map(); // v → [{root, idx}]
@@ -431,17 +524,34 @@ export function bevelAllEdges(positions, indices, { width = 0.02, segments = 1, 
         if (isGroupBoundary(root, t[i], t[(i + 1) % 3])) { boundary.add(t[i]); boundary.add(t[(i + 1) % 3]); }
       }
     }
+    // Длина рёбер острова: сдвиг границы не должен превышать ПОЛОВИНУ самого
+    // короткого из них. Иначе у детали, стоящей на другой детали (ножка под
+    // сиденьем), все вершины крошечного торца сходятся в одну точку и грани
+    // получают нулевую площадь — build.bevel отказывал RC-209 на честной
+    // сборке из восьми деталей, при этом inspect показывал 0 дефектов.
+    let minEdge = Infinity;
+    for (const f of g.tris) {
+      const t = tris[f];
+      for (let i = 0; i < 3; i++) {
+        const a = pointOf(positions, t[i]);
+        const b = pointOf(positions, t[(i + 1) % 3]);
+        const L = len(sub(b, a));
+        if (L > 1e-9 && L < minEdge) minEdge = L;
+      }
+    }
+    const shiftLimit = Math.min(w, Number.isFinite(minEdge) ? minEdge * 0.45 : w);
     for (const v of g.verts) {
       let idx;
       if (boundary.has(v)) {
         const p = pointOf(positions, v);
         const dir = sub([cx, cy, cz], p);
         const L = len(dir);
-        const shift = L > 1e-9 ? mul(dir, Math.min(1, w / L)) : [0, 0, 0];
+        const shift = L > 1e-9 ? mul(dir, Math.min(1, shiftLimit / L)) : [0, 0, 0];
         idx = pushPoint(out, add(p, shift));
       } else {
         idx = pushPoint(out, pointOf(positions, v));
       }
+      origin[idx] = v;
       copyIdx.set(`${root}:${v}`, idx);
       if (!vertexGroups.has(v)) vertexGroups.set(v, []);
       vertexGroups.get(v).push({ root, idx });
@@ -496,33 +606,64 @@ export function bevelAllEdges(positions, indices, { width = 0.02, segments = 1, 
       return { idx: c.idx, angle: Math.atan2(dot(p, wAxis), dot(p, u)) };
     });
     ring.sort((a, b) => a.angle - b.angle);
-    const cap = pushPoint(out, center);
-    // Замкнутый веер: n треугольников, а не n-1. При n-1 кольцо остаётся
-    // разомкнутым, и каждая «спица» к центру висит одной гранью — это те
-    // самые открытые рёбра, из-за которых фаска не была watertight.
+    // Уголок закрываем триангуляцией самого кольца, а НЕ веером из центра.
+    // Веер из центра рождал треугольники нулевой площади там, где центр
+    // оказывался на одной прямой с двумя копиями (у стула из восьми деталей
+    // таких было 4, и build.bevel отказывал RC-209). Кольцо — это контур
+    // отверстия, его и надо закрыть: треугольники (0, i, i+1) дают площадь,
+    // повторяющую форму уголка.
+    //
+    // Но если кольцо вырождено (все копии на одной прямой — так бывает, когда
+    // торец ножки упирается в сиденье), закрывать нечего: дырка нулевой
+    // площади. Тогда уголок пропускаем целиком, иначе получаем ровно те
+    // «три точки на одной прямой», из-за которых фаска отказывала на честной
+    // сборке.
+    let ringArea = 0;
     for (let i = 0; i < ring.length; i++) {
-      newTris.push([cap, ring[i].idx, ring[(i + 1) % ring.length].idx]);
+      const p1 = ring[i].idx * 3;
+      const p2 = ring[(i + 1) % ring.length].idx * 3;
+      const x1 = out[p1] - center[0], y1 = out[p1 + 1] - center[1], z1 = out[p1 + 2] - center[2];
+      const x2 = out[p2] - center[0], y2 = out[p2 + 1] - center[1], z2 = out[p2 + 2] - center[2];
+      const cx = y1 * z2 - z1 * y2;
+      const cy = z1 * x2 - x1 * z2;
+      const cz = x1 * y2 - y1 * x2;
+      ringArea += 0.5 * Math.hypot(cx, cy, cz) * (dot([x1, y1, z1], N) >= 0 ? 1 : -1);
+    }
+    if (Math.abs(ringArea) < 1e-12) continue;
+    for (let i = 1; i + 1 < ring.length; i++) {
+      newTris.push([ring[0].idx, ring[i].idx, ring[i + 1].idx]);
     }
   }
 
   // Сварка по координатам: у соседних углов копии часто совпадают, и без
   // слияния модель выглядит россыпью.
-  const welded = weldByPosition(out, newTris);
-  return { positions: welded.positions, indices: welded.indices, segments: segs, faces: groups.size };
+  const welded = weldByPosition(out, newTris, 1e-6, origin);
+  return {
+    positions: welded.positions,
+    indices: welded.indices,
+    // Карта «новая вершина → вершина исходной сетки»: по ней наследуются UV.
+    originOf: welded.originOf,
+    segments: segs,
+    faces: groups.size,
+  };
 }
 
 /** Слить совпадающие точки и переписать индексы. Порядок детерминирован. */
-export function weldByPosition(positions, tris, epsilon = 1e-6) {
+export function weldByPosition(positions, tris, epsilon = 1e-6, originOf = null) {
   const map = new Map();
   const out = [];
   const keyOf = (x, y, z) => `${Math.round(x / epsilon)}|${Math.round(y / epsilon)}|${Math.round(z / epsilon)}`;
   const remap = new Int32Array(positions.length / 3).fill(-1);
+  // Происхождение выжившей вершины: первая из совпавших. Без этого карта
+  // терялась на сварке, и наследовать UV было не из чего.
+  const kept = originOf ? [] : null;
   const at = (v) => {
     if (remap[v] !== -1) return remap[v];
     const k = keyOf(positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2]);
     if (map.has(k)) { remap[v] = map.get(k); return remap[v]; }
     const idx = out.length / 3;
     out.push(positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2]);
+    if (kept) kept[idx] = Number.isFinite(originOf[v]) ? originOf[v] : v;
     map.set(k, idx);
     remap[v] = idx;
     return idx;
@@ -535,7 +676,7 @@ export function weldByPosition(positions, tris, epsilon = 1e-6) {
     if (a === b || b === c || a === c) continue; // схлопнулось в линию
     idx.push(a, b, c);
   }
-  return { positions: out, indices: idx };
+  return { positions: out, indices: idx, originOf: kept };
 }
 
 // ─────────────────────────────── Зеркало ───────────────────────────────

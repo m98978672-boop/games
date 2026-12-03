@@ -198,7 +198,25 @@ export class ConductBook {
     const spec = VIOLATIONS[kind];
     if (!spec) return null;
     const state = this._case(workId);
-    const already = state.debts.find((d) => d.kind === kind && !d.resolved);
+    // Выбор мира: сеть пересобрала модель так, что теперь сверка с ДРУГИМ
+    // предметом проходит — значит прежняя претензия к той же модели больше не
+    // «висит». Иначе честная переделка не спасала: стул оказывался стулом, а
+    // долги от коробки оставались, и финал блокировался навсегда.
+    const avoid = evidence && evidence.subject ? String(evidence.subject) : null;
+    const differentSubject = (d) => avoid && d.evidence && d.evidence.subject
+      && String(d.evidence.subject) !== avoid;
+    if (avoid) {
+      for (const d of state.debts) {
+        if (d.resolved || d.kind !== kind) continue;
+        if (!differentSubject(d)) continue;
+        d.resolved = true;
+        d.proof = `модель переделана: теперь сверка с «${avoid}» пройдена`;
+        d.resolvedAt = this.seq++;
+        state.score = Math.max(0, state.score - d.weight);
+        state.serveds++;
+      }
+    }
+    const already = state.debts.find((d) => d.kind === kind && !d.resolved && !differentSubject(d));
     if (already) {
       // Тот же долг уже висит. Повторно не штрафуем — иначе счёт растёт от
       // повторных проверок, а не от новых ошибок. Но ведём счётчик попыток:
@@ -564,6 +582,29 @@ export class ConductBook {
       }
       // 4c. Свежая сборка после снятия «один вызов вместо работы» — блока не
       //     будет, но напоминание остаётся в статусе. Здесь только учёт.
+    }
+
+    // 4d. Сверка с предметом прошла — прежние претензии к форме снимаются.
+    //     Без этого честная переделка не помогала: «не похоже на стул» висело
+    //     и после того, как модель стала стулом.
+    if (ok && tool === 'build.subjectCheck' && result && result.data
+      && result.data.mismatch === false && result.data.proportionsMismatch === false) {
+      for (const kind of ['unlike_subject', 'unreadable_shape']) {
+        const closed = this.resolve({ workId, kind, proof: 'build.subjectCheck: пропорции и силуэт сходятся' });
+        if (closed) found.push({ resolved: true, ...closed.resolved[0] });
+      }
+    }
+
+    // 4e. Свой сдвиг замерен — «копия» снимается числом, а не обещанием.
+    //     Решение принимает тот же порог, что и в style.check: «своё лицо»
+    //     выше 40% и жанр узнаётся.
+    if (ok && tool === 'style.check' && result && result.data
+      && result.data.likenessOk && result.data.identityOk) {
+      const closed = this.resolve({
+        workId, kind: 'copy_not_analog',
+        proof: `style.check: сходство ${Math.round((result.data.likeness || 0) * 100)}%, своё ${Math.round((result.data.identity || 0) * 100)}%`,
+      });
+      if (closed) found.push({ resolved: true, ...closed.resolved[0] });
     }
 
     // 5. Ошибка разобрана: повторный успешный вызов того же инструмента.

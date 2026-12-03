@@ -92,6 +92,36 @@
 
 <main>
   <section>
+    <h2><span class="step">0</span> ИИ добавляет свой мод сам</h2>
+    <div class="sub" style="margin-bottom:10px">
+      Это мод <b>внутри движка</b>: ИИ описывает, что нужно, движок собирает пакет, проверяет его
+      песочницей и квотой — и подключает. Опасное не подключится ни автоматически, ни вручную.
+    </div>
+    <div class="row">
+      <div style="flex:2 1 320px">
+        <label for="aiName">Имя мода</label>
+        <input id="aiName" type="text" value="my_town" autocomplete="off">
+      </div>
+      <div>
+        <label for="aiPalette">Цвет текстуры</label>
+        <input id="aiPalette" type="text" value="#8a5a2a">
+      </div>
+      <div>
+        <label for="aiBlocks">Модель блока (кубиков)</label>
+        <input id="aiBlocks" type="text" value="1">
+      </div>
+    </div>
+    <div class="actions">
+      <button id="aiAdd">ИИ: собрать и подключить мод</button>
+      <button id="aiMc" class="ghost">Собрать мод для Minecraft (.zip)</button>
+    </div>
+    <div id="aiReport" class="card hidden"></div>
+    <div id="aiDownload" class="actions" style="display:none">
+      <button id="downloadZip" class="ghost">Скачать .zip для игры</button>
+    </div>
+  </section>
+
+  <section>
     <h2><span class="step">1</span> Что принёс ИИ</h2>
     <div class="row">
       <div style="flex:2 1 380px">

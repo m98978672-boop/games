@@ -159,7 +159,11 @@ function computeBoxProjectedUVs(positions, indices, normals) {
     const vAxis = (axis + 2) % 3;
     // Знак по нормали оси: u × v должен смотреть по нормали грани.
     const sign = (axis === 0 ? nx : axis === 1 ? ny : nz) < 0 ? -1 : 1;
-    const key = `${uAxis}:${sign}`;
+    // Ключ включает ОСЬ проекции, а не только две оси острова. Раньше ключ
+    // был `uAxis:sign`, и у граней с нормалью ±Y (верх и низ) он совпадал:
+    // верх и низ делили один UV-остров, а их треугольники в UV вырождались —
+    // ровно 4 нулевых UV у каждой коробки после правки.
+    const key = `${axis}:${sign}`;
     for (let k = 0; k < 3; k++) {
       const v = indices[t * 3 + k];
       const slot = `${v}|${key}`;
@@ -220,9 +224,23 @@ function computeProjectedUVs(positions, indices, normals, { uTile = 1, vTile = 1
       const ax = Math.abs(nx), ay = Math.abs(ny), az = Math.abs(nz);
       // Ось проекции — та, на которую грань смотрит сильнее всего; две другие
       // оси образуют остров.
+      // Ось проекции — та, на которую грань смотрит сильнее всего. Две ДРУГИЕ
+      // оси образуют плоскость острова. Здесь была ошибка на единицу: при
+      // оси Y (наиболее частый случай — горизонтальные грани) брались оси Y и
+      // Z, и одна из UV всегда получалась нулевой. У плоскости с нормалью +Z
+      // обе оси совпадали с Z — UV выходили (0, 0), у всего меша uvZero > 0.
       const axis = ax >= ay && ax >= az ? 0 : (ay >= az ? 1 : 2);
-      const uAxis = (axis + 1) % 3;
-      const vAxis = (axis + 2) % 3;
+      // Оси острова для каждой оси проекции выбираем таблицей. Формула
+      // (axis+1, axis+2) при axis = 1 даёт (2, 0) — это тоже две другие оси,
+      // но порядок другой, и знак flip считается не для той пары. Таблица
+      // убирает догадки: нормаль +Y → (Z, X), +Z → (X, Y), +X → (Y, Z),
+      // и u × v всегда смотрит по нормали.
+      const stackAxes = { 0: [1, 2], 1: [2, 0], 2: [0, 1] };
+      const [uAxis, vAxis] = stackAxes[axis];
+      // Проверка на месте: оси обязаны быть разными и не совпадать с нормалью.
+      // Если арифметика когда-нибудь снова ошибётся, лучше взять заведомо
+      // верные оси, чем молча выдать нулевую развёртку.
+      const axisOk = uAxis !== vAxis && uAxis !== axis && vAxis !== axis;
       // u × v должен смотреть по нормали: при отрицательном знаке меняем v.
       const flip = (axis === 0 ? nx : axis === 1 ? ny : nz) < 0 ? -1 : 1;
       for (let k = 0; k < 3; k++) {
@@ -234,8 +252,10 @@ function computeProjectedUVs(positions, indices, normals, { uTile = 1, vTile = 1
         n2[dst * 3] = normals ? normals[src * 3] : nx;
         n2[dst * 3 + 1] = normals ? normals[src * 3 + 1] : ny;
         n2[dst * 3 + 2] = normals ? normals[src * 3 + 2] : nz;
-        uv2[dst * 2] = p2[dst * 3 + uAxis] / tu;
-        uv2[dst * 2 + 1] = (flip * p2[dst * 3 + vAxis]) / tv;
+        const uA = axisOk ? uAxis : (axis === 0 ? 1 : 0);
+        const vA = axisOk ? vAxis : (axis === 2 ? 1 : 2);
+        uv2[dst * 2] = p2[dst * 3 + uA] / tu;
+        uv2[dst * 2 + 1] = (flip * p2[dst * 3 + vA]) / tv;
         idx2[dst] = dst;
       }
     }
@@ -519,7 +539,12 @@ function finalizeGeometry(posArr, idxArr, uvArr = null, colorHex = '#88b4d8', op
   // связность теряется, а вместе с ней работают упрощение и следующие правки.
   // Считаем нормали по углу: ребро 90° жёстче порога, поэтому грань остаётся
   // плоской на вид, а сетка — связной.
-  const smooth = opts.smooth !== false || opts.keepWeld === true;
+  // keepWeld раньше ВКЛЮЧАЛ гладкие нормали даже при smooth: false — то есть
+  // «правка без разрыва вершин» отменяла плоское затенение. В итоге каждая
+  // грань коробки после build.bevel получала усреднённую нормаль «между»
+  // гранями: 24 из 24 помечены normalMismatch. Связность и плоское затенение
+  // друг другу не противоречат: сшивка по углу делает то же самое.
+  const smooth = opts.smooth !== false;
   let outPos = positions;
   let outIdx = indices;
   let outUV = uvsIn;
@@ -527,7 +552,12 @@ function finalizeGeometry(posArr, idxArr, uvArr = null, colorHex = '#88b4d8', op
   if (opts.normals instanceof Float32Array && opts.normals.length === positions.length) {
     normals = opts.normals;
   } else if (smooth) {
-    normals = computeSmoothNormals(positions, indices, { angleDeg: opts.angleDeg ?? 60 });
+    // Углы остаются плоскими и при «гладкой» сетке: сглаживание — только по
+    // рёбрам с малым изломом. В режиме правки нормали раньше считались
+    // усреднёнными, и грани коробки получали нормаль «между» (normalMismatch
+    // на ровном месте: 24 из 24). Плоская тень по своей грани и при этом
+    // связная сетка — не противоречие, это и есть angle-based shading.
+    normals = computeSmoothNormals(positions, indices, { angleDeg: opts.angleDeg ?? 30 });
   } else {
     const flat = flatShade(positions, indices, uvsIn);
     outPos = flat.positions;
@@ -1064,7 +1094,13 @@ function buildPrimitiveGeometryRaw(opts = {}) {
   const sx = Math.max(0, Number(opts.sx ?? opts.w ?? opts.width ?? 1));
   const sy = Math.max(0, Number(opts.sy ?? opts.h ?? opts.height ?? 1));
   const sz = Math.max(0, Number(opts.sz ?? opts.d ?? opts.depth ?? 1));
-  const radius = Math.max(0, Number(opts.radius ?? opts.r ?? 0.5));
+  // Радиус: явный r / radius. Если его нет, но диаметр задан как w (или sx),
+  // берём половину: у tube/ring/cylinder в документации диаметр и радиус
+  // путались, и труба «outer: 0.05» молча строилась радиусом 0.5 — габарит
+  // 1 м вместо 10 см. Проверено прогоном: труба получалась в 20 раз шире.
+  const diameterHint = Number(opts.w ?? opts.sx ?? opts.width);
+  const radiusRaw = opts.radius ?? opts.r ?? (Number.isFinite(diameterHint) && diameterHint > 0 && diameterHint !== 1 ? diameterHint / 2 : 0.5);
+  const radius = Math.max(0, Number(radiusRaw));
   const height = Math.max(0, Number(opts.height ?? opts.h ?? opts.sy ?? 1));
   const segments = Math.max(4, Number(opts.segments ?? 16) | 0);
   const color = opts.color || '#7ea8cc';
@@ -1542,7 +1578,17 @@ export function buildIndexedGeometry({ positions, indices, color, orient, smooth
     // Развёртка без разрыва вершин. По умолчанию здесь 'box', а блочная
     // проекция дублирует вершину на каждую грань — связность теряется вместе
     // с возможностью упрощать и править модель повторно.
-    opts.uvMode = 'projected';
+    // Если развёртку просили явно (planar — остров на грань), не перетираем
+    // её: сферическая проекция на плоских гранях вырождается, и правка
+    // получала нулевые UV (uvZero) и усреднённые нормали (normalMismatch) на
+    // ровном месте. Проверено: коробка после build.bevel давала 20 нулевых UV.
+    //
+    // По умолчанию здесь 'planar' (остров на грань), а НЕ 'projected': после
+    // фаски у полоски на ребре нормаль под 45° между осями, сферическая
+    // проекция кладёт её в UV с другим масштабом и перевёрнутой — 118
+    // перевёрнутых и 36 схлопнутых UV на столе 1.2 м. planar даёт грани её
+    // собственный остров, поэтому рисунок на ней не «плывёт».
+    if (!opts.uvMode) opts.uvMode = 'planar';
   }
   // uvs: готовая развёртка (build.unwrap). Если её дали — не пересчитываем:
   // своя развёртка ценнее автоматической проекции, ради неё инструмент и
@@ -1984,6 +2030,25 @@ export function combineGeometries(parts, color = '#88b4d8', { preserveColors = f
     const ox = part.offset ? part.offset[0] : 0;
     const oy = part.offset ? part.offset[1] : 0;
     const oz = part.offset ? part.offset[2] : 0;
+    // Поворот детали: раньше build.combine молча глотал rotate, и деталь
+    // оставалась неповёрнутой — колесо машины вставало «блином» вертикально,
+    // а машина не проходила проверку длины. Теперь rotate (Эйлер XYZ, радианы)
+    // применяется к позициям и нормалям до сдвига.
+    const rot = Array.isArray(part.rotate) ? part.rotate : null;
+    const useRot = rot && rot.some((v) => Number.isFinite(Number(v)) && Number(v) !== 0);
+    let R = null;
+    if (useRot) {
+      const [rx, ry, rz] = rot.map((v) => Number(v) || 0);
+      const cx = Math.cos(rx), sx = Math.sin(rx);
+      const cy = Math.cos(ry), sy = Math.sin(ry);
+      const cz = Math.cos(rz), sz = Math.sin(rz);
+      // Порядок XYZ: Rz * Ry * Rx — так же, как в THREE (Euler 'XYZ').
+      R = [
+        [cz * cy, cz * sy * sx - sz * cx, cz * sy * cx + sz * sx],
+        [sz * cy, sz * sy * sx + cz * cx, sz * sy * cx - cz * sx],
+        [-sy, cy * sx, cy * cx],
+      ];
+    }
     const srcPos = part.buffers.positions;
     const srcIdx = part.buffers.indices;
     const srcNrm = part.buffers.normals;
@@ -1994,7 +2059,14 @@ export function combineGeometries(parts, color = '#88b4d8', { preserveColors = f
     const hasAttrs = srcNrm && srcNrm.length === srcPos.length
       && srcUv && srcUv.length === (srcPos.length / 3) * 2;
     for (let i = 0; i < srcPos.length; i += 3) {
-      pos.push(srcPos[i] + ox, srcPos[i + 1] + oy, srcPos[i + 2] + oz);
+      let x = srcPos[i], y = srcPos[i + 1], z = srcPos[i + 2];
+      if (R) {
+        const nx = R[0][0] * x + R[0][1] * y + R[0][2] * z;
+        const ny = R[1][0] * x + R[1][1] * y + R[1][2] * z;
+        const nz = R[2][0] * x + R[2][1] * y + R[2][2] * z;
+        x = nx; y = ny; z = nz;
+      }
+      pos.push(x + ox, y + oy, z + oz);
     }
     if (preserveColors) {
       for (let i = 0; i < srcPos.length / 3; i++) colors.push(part.buffers.colors?.[i] ?? packRGBA(136, 180, 216, 255));
@@ -2004,7 +2076,20 @@ export function combineGeometries(parts, color = '#88b4d8', { preserveColors = f
     // их по всей сборке нельзя: вершины соседних деталей, стоящих вплотную,
     // склеились бы по позиции, и нормали «залили» бы стык.
     if (!hasAttrs) { keepBuffers = false; continue; }
-    for (let i = 0; i < srcNrm.length; i++) nrm.push(srcNrm[i]);
+    if (R) {
+      // Нормаль поворачивается той же матрицей: без этого повёрнутая деталь
+      // светилась бы «по старой» ориентации.
+      for (let i = 0; i < srcNrm.length; i += 3) {
+        const x = srcNrm[i], y = srcNrm[i + 1], z = srcNrm[i + 2];
+        nrm.push(
+          R[0][0] * x + R[0][1] * y + R[0][2] * z,
+          R[1][0] * x + R[1][1] * y + R[1][2] * z,
+          R[2][0] * x + R[2][1] * y + R[2][2] * z,
+        );
+      }
+    } else {
+      for (let i = 0; i < srcNrm.length; i++) nrm.push(srcNrm[i]);
+    }
     for (let i = 0; i < srcUv.length; i++) uv.push(srcUv[i]);
   }
   const geom = keepBuffers

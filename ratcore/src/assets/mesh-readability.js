@@ -288,15 +288,35 @@ export function readabilityReport(positions, indices, { subject = null, size = n
     throw new RatCoreError('RC-201', 'Нечего измерять: нет граней', 'Передай mesh: хэндл модели.');
   }
   const s = size || { x: 1, y: 1, z: 1 };
+  // У плоской вещи (меч) один из видов почти пуст — это её природа. Брак
+  // объявляем, только когда почему-то «пустым» оказался вид, который у
+  // предмета обязан быть широким.
+  const THIN_OK = { sword: ['side'], mug: [], bottle: [], lamp: [], chair: ['top'], table: ['top'], house: ['top'], car: ['top'] };
+  const thinOk = new Set(subject ? (THIN_OK[subject] || []) : []);
   const views = {};
   for (const key of Object.keys(VIEWS)) {
     const info = silhouetteMask(positions, indices, key, { size: 96 });
+    // Наклон верхней кромки силуэта: насколько верх силуэта «гуляет» по
+    // ширине кадра. У коробки и плиты кромка ровная (0), у ската крыши она
+    // поднимается к коньку — это и есть то, чем настоящая крыша отличается
+    // от плоской плиты, положенной на стены.
+    let topMin = Infinity;
+    let topMax = -Infinity;
+    for (let x = 0; x < info.size; x++) {
+      let top = -1;
+      for (let y = 0; y < info.size; y++) if (info.mask[y * info.size + x]) top = y;
+      if (top < 0) continue;
+      if (top < topMin) topMin = top;
+      if (top > topMax) topMax = top;
+    }
+    const topSlope = topMax > topMin ? (topMax - topMin) / info.size : 0;
     views[key] = {
       view: key,
       name: VIEWS[key].name,
       filled: Number((info.filled / (info.size * info.size)).toFixed(4)),
       solidity: (() => { const v = silhouetteSolidity(info); return v === null ? null : Number(v.toFixed(3)); })(),
       widestGap: Number(widestGap(info).toFixed(3)),
+      topSlope: Number(topSlope.toFixed(3)),
     };
   }
   const floating = floatingIslands(positions, indices);
@@ -339,7 +359,10 @@ export function readabilityReport(positions, indices, { subject = null, size = n
     // Плита (столешница, сиденье как деталь) просвета не даёт законно: она
     // выпуклая во всех видах. За блок её не считаем.
     const thinSlab = (s.y || 0) > 0 && (s.y || 0) <= 0.18 && (s.y || 0) < (s.x || 0) * 0.4;
-    if (best && gapBest < 0.05 && !thinSlab) {
+    // Наклонный скат: верх силуэта поднимается к коньку, а не идёт ровной
+    // линией, как у коробки или плиты.
+    const pitchedTop = Object.values(views).some((v) => v.topSlope > 0.15);
+    if (best && gapBest < 0.05 && !thinSlab && !pitchedTop) {
       issues.push({
         code: 'blocky_silhouette',
         what: `силуэт читается как сплошной блок: просвета между деталями нет ни с одной стороны (лучший вид — ${best.name}, заливка ${(best.solidity * 100).toFixed(0)}%)`,
@@ -349,7 +372,7 @@ export function readabilityReport(positions, indices, { subject = null, size = n
     }
   }
   // 4. Совсем пустой кадр с одной стороны: модель плоская, как открытка.
-  const emptyView = Object.values(views).find((v) => v.filled < 0.004);
+  const emptyView = Object.values(views).find((v) => v.filled < 0.004 && !thinOk.has(v.view));
   if (emptyView) {
     issues.push({
       code: 'flat_silhouette',
