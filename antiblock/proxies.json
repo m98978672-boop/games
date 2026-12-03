@@ -1,38 +1,94 @@
 {
- "updated": "2026-12-03T21:13:22.959Z",
- "count": 16,
+ "updated": "2026-12-03T21:15:07.765Z",
+ "count": 24,
  "sources": [
+  "vnespiska.win (проверка из РФ): 12",
   "tgmtproxy/mtproxy (рукопожатие, каждый час): 738",
   "SoliSpirit/mtproto (проверка TDLib): 73"
  ],
  "proxies": [
   {
+   "server": "51.158.187.113",
+   "port": 38443,
+   "secret": "ddca11911c0de0faffec7edbada55cab1e",
+   "src": "ru-verified",
+   "ms": 86
+  },
+  {
+   "server": "66.206.25.194",
+   "port": 443,
+   "secret": "ddc2100744c7c9f87ce4c23e061499cd04",
+   "src": "ru-verified",
+   "ms": 90
+  },
+  {
    "server": "87.248.144.70",
    "port": 2053,
    "secret": "79e344818749bd7ac519130220c25d09",
    "src": "solispirit",
-   "ms": 130
-  },
-  {
-   "server": "87.248.144.50",
-   "port": 2083,
-   "secret": "79e344818749bd7ac519130220c25d09",
-   "src": "solispirit",
-   "ms": 133
+   "ms": 90
   },
   {
    "server": "87.248.144.49",
    "port": 2096,
    "secret": "79e344818749bd7ac519130220c25d09",
    "src": "solispirit",
-   "ms": 1145
+   "ms": 91
+  },
+  {
+   "server": "87.248.144.50",
+   "port": 2083,
+   "secret": "79e344818749bd7ac519130220c25d09",
+   "src": "solispirit",
+   "ms": 91
+  },
+  {
+   "server": "212.47.236.50",
+   "port": 38443,
+   "secret": "ddca11911c0de0faffec7edbada55cab1e",
+   "src": "ru-verified",
+   "ms": 97
+  },
+  {
+   "server": "186.246.4.174",
+   "port": 8443,
+   "secret": "ddbd7949ea22934a3af773233bd1e6cd87",
+   "src": "ru-verified",
+   "ms": 131
+  },
+  {
+   "server": "ppl.vpnpplvpn.top",
+   "port": 8443,
+   "secret": "ddbd7949ea22934a3af773233bd1e6cd87",
+   "src": "ru-verified",
+   "ms": 146
+  },
+  {
+   "server": "mkima.davay.click",
+   "port": 443,
+   "secret": "ee39300be14c4d54704c92416d555fa7026d6b696d612e64617661792e636c69636b",
+   "src": "ru-verified",
+   "ms": 173
+  },
+  {
+   "server": "html.geo-cdn.ru",
+   "port": 443,
+   "secret": "ee79e344818749bd7ac519130220c25d09",
+   "src": "ru-verified",
+   "ms": 215
+  },
+  {
+   "server": "31.130.133.59",
+   "port": 443,
+   "secret": "ee79612e72754283dd67718731403044",
+   "src": "ru-verified"
   },
   {
    "server": "app.softplodabc.co.uk",
    "port": 2096,
    "secret": "79e344818749bd7ac519130220c25d09",
    "src": "solispirit",
-   "ms": 1565
+   "ms": 1167
   },
   {
    "server": "summit.tealbriar.xyz",
