@@ -260,6 +260,14 @@ function measureOf(result) {
     out.open = defects.open;
     out.nonManifold = defects.nonManifold;
   }
+  // Стоит ли модель на земле. У висящего стула числа сходятся (сиденье на
+  // 47 см, спинка 42), а ноги кончаются на 21 см над полом — по числам
+  // «стул», по факту он парит. Это измерение, а не мнение: probe.placement.
+  const placement = data && data.placement ? data.placement : null;
+  if (placement && typeof placement === 'object') {
+    out.onGround = Boolean(placement.onGround);
+    if (Number.isFinite(placement.bottomAt)) out.bottomAt = Number(Number(placement.bottomAt).toFixed(4));
+  }
   const mesh = data && (data.__kind === 'RatCoreMeshHandle' ? data : data.mesh);
   if (mesh && typeof mesh === 'object' && mesh.triCount) out.triCount = mesh.triCount;
   // Хэндл последней модели: нужен, чтобы при финале проверить пропорции
@@ -470,6 +478,14 @@ export function auditSession(session) {
   // про «не похоже» мы больше не ругаемся. Два разных сообщения об одном и том
   // же («назови отход» и «не похоже») противоречили друг другу: непонятно,
   // переделывать форму или объяснять.
+  // Висящая в воздухе модель: числа сходятся, а опоры нет. Ловим по
+  // последнему замеру, в котором есть placement, — на стуле это ноги,
+  // кончающиеся в 21 см над полом.
+  const grounded = [...steps].reverse().find((s) => s.measure && typeof s.measure.onGround === 'boolean');
+  if (grounded && grounded.measure.onGround === false) {
+    problems.push(`модель висит в воздухе: низ на ${(grounded.measure.bottomAt * 100).toFixed(0)} см над полом. Примитивы ставятся низом на ноль — значит деталь опустили или подняли смещением, и опоры у неё нет`);
+  }
+
   if (session.subjectMismatch) {
     if (budget.depose) {
       if (!session.deposed) {

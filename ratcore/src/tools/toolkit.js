@@ -590,9 +590,14 @@ const vault = createToolGuardVault();
     }
     // Своя развёртка (build.unwrap): если операция вернула UV, передаём их в
     // конвейер как есть — иначе он пересчитает проекцию и развёртка пропадёт.
-    const ownUvs = result.uvs && result.uvs.length === result.positions.length / 3 * 2
+    let ownUvs = result.uvs && result.uvs.length === result.positions.length / 3 * 2
       ? result.uvs
       : null;
+    // Развёртка: остров на каждую грань (см. uvMode ниже). Другой вариант —
+    // наследовать UV исходных вершин — проверен прогоном и оказался ХУЖЕ: у
+    // полоски фаски вершины взяты из двух граней, и знак UV на полоске
+    // расходится с соседями (6 перевёрнутых треугольников против 0 у острова
+    // на грань).
     const geom = buildIndexedGeometry({
       positions: result.positions,
       indices: result.indices,
@@ -605,9 +610,10 @@ const vault = createToolGuardVault();
       // рёбра, иначе следующая правка не найдёт соседей.
       orient: true,
       weld: true,
-      // Развёртка без разрыва вершин: planar/box добавила бы каждой грани свой
-      // остров, вершины продублировались бы, и связность снова потерялась.
-      uvMode: 'projected',
+      // planar — остров на грань: полоска фаски с нормалью под 45° получает
+      // свою проекцию, и рисунок на ней не перевёрнут. 'projected' здесь давал
+      // 118 перевёрнутых и 36 схлопнутых UV на столе 1.2 м.
+      uvMode: 'planar',
       // Досшивку T-стыков при правке отключаем. Она нужна там, где сетку
       // собрали из чужих кусков и на стыке осталась щель; здесь сетка уже
       // своя и связная. А разрез по T-стыку добавляет грани и рвёт рёбра: на
@@ -1000,11 +1006,33 @@ const vault = createToolGuardVault();
       // Фаска: срезать все рёбра полоской. Главный приём «дорогого» вида —
       // грань ловит блик, и предмет перестаёт быть мылом.
       bevel: wrapTool('build.bevel', (args, ctx) => editMesh(args, 'build.bevel', ctx, (m) => {
-        const out = bevelAllEdges(m.positions, m.indices, {
+        // Топологию меряем ТЕМ ЖЕ конвейером, что и build.inspect: строим
+        // геометрию так же, как её построит editMesh, и считаем дефекты на её
+        // буферах. Иначе метрика и inspect расходятся (на плоской плите
+        // meshDefects по сырым позициям показывал 0 открытых, а inspect — 4).
+        const measure = (pos, idx) => {
+          const g = buildIndexedGeometry({
+            positions: pos, indices: idx, color: '#8fb8d8',
+            orient: true, weld: true, uvMode: 'planar', stitch: false,
+          });
+          const d = meshDefects(g.buffers);
+          return { open: d.open, nonManifold: d.nonManifold, degen: (d.defects || 0) - d.open - d.nonManifold };
+        };
+        const bev = bevelAllEdges(m.positions, m.indices, {
           width: args.width ?? 0.02,
           segments: args.segments ?? 1,
         });
-        return { positions: out.positions, indices: out.indices, report: { segments: out.segments } };
+        const before = measure(m.positions, m.indices);
+        const after = measure(bev.positions, bev.indices);
+        if (after.open > before.open || after.nonManifold > before.nonManifold) {
+          throw new RatCoreError('RC-211',
+            `фаска рвёт оболочку: открытых рёбер ${before.open} → ${after.open}`
+            + (after.nonManifold > before.nonManifold ? `, неманифолдных ${before.nonManifold} → ${after.nonManifold}` : ''),
+            'Детали касаются друг друга (торец одной в теле другой), и стык двух тел фаска замкнуть не может. '
+            + 'Поставь детали встык без перекрытия (ножка кончается там, где начинается сиденье) '
+            + 'или сделай фаску на каждой детали до объединения. Уменьшение width не помогает: рвётся сам стык.');
+        }
+        return { positions: bev.positions, indices: bev.indices, originOf: bev.originOf, report: { segments: bev.segments } };
       })),
 
       // Зеркало: половина модели → целая, с гарантированной симметрией.

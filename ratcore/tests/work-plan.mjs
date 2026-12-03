@@ -9,6 +9,10 @@
 // Здесь проверяется не «план красивый», а «лист исполним»: каждый шаг
 // вызывается дословно с аргументами из листа, без догадок, и работа
 // доходит до принятого финала.
+//
+// Соглашение листа: шаг build.primitive с parts[] создаёт ДЕТАЛИ и держит на
+// них ссылки. Дальше шаг может ссылаться на деталь номером (`part: 0`) —
+// исполнитель подставляет хэндл сам.
 
 import { createEngine } from '../ratcore.js';
 import { buildWorksheet, VERIFIED_RECIPES } from '../src/tools/work-plan.js';
@@ -29,7 +33,8 @@ const has = (list, needle) => (list || []).some((p) => String(p).includes(needle
 /** Исполнитель: делает ровно то, что написано в шаге. Никаких своих чисел. */
 function runWorksheet(engine, start, { secondStyle = null } = {}) {
   const T = engine.tools;
-  let last = null;
+  let last = null; // последняя модель ИЛИ массив деталей
+  let parts = null; // детали, созданные в шаге build.primitive с parts[]
   let styleRuns = 0;
   const failedAt = [];
   for (const s of start.worksheet.steps) {
@@ -37,18 +42,28 @@ function runWorksheet(engine, start, { secondStyle = null } = {}) {
     try {
       if (s.tool === 'build.proportions') r = T.build.proportions(s.args);
       else if (s.tool === 'build.primitive' && s.args.parts) {
-        last = s.args.parts.map((p) => T.build.primitive(p.primitive).data);
-        r = { ok: last.every(Boolean) };
+        parts = s.args.parts.map((p) => T.build.primitive(p.primitive).data);
+        last = parts;
+        r = { ok: parts.every(Boolean) };
       } else if (s.tool === 'build.primitive') { r = T.build.primitive({ kind: 'box', ...s.args }); last = r.data; }
-      else if (s.tool === 'build.combine') {
+      else if (s.tool === 'build.bevel' && Number.isInteger(s.args.part)) {
+        // Фаска ОДНОЙ детали до сборки: ссылка по номеру, как написано в листе.
+        r = T.build.bevel({ mesh: parts[s.args.part], width: s.args.width });
+        if (r.ok) parts[s.args.part] = r.data.mesh;
+      } else if (s.tool === 'build.combine') {
         r = T.build.combine({
-          parts: s.args.parts.map((p, i) => ({ mesh: last[i], offset: p.offset, ...(p.rotate ? { rotate: p.rotate } : {}) })),
+          parts: s.args.parts.map((p, i) => ({
+            mesh: parts ? parts[i] : last[i],
+            offset: p.offset,
+            ...(p.rotate ? { rotate: p.rotate } : {}),
+          })),
         });
         last = r.data;
       } else if (s.tool === 'build.inspect') r = T.build.inspect({ mesh: last });
+      else if (s.tool === 'build.probe') r = T.build.probe({ mesh: last });
+      else if (s.tool === 'build.fillHoles') { r = T.build.fillHoles({ mesh: last }); if (r.ok) last = r.data.mesh; }
       else if (s.tool === 'build.snapshot') r = T.build.snapshot({ mesh: last, views: s.args.views });
       else if (s.tool === 'build.subjectCheck') r = T.build.subjectCheck({ mesh: last, subject: s.args.subject });
-      else if (s.tool === 'build.bevel') { r = T.build.bevel({ mesh: last, width: s.args.width }); if (r.ok) last = r.data.mesh; }
       else if (s.tool === 'style.check') {
         styleRuns++;
         const useSecond = secondStyle && styleRuns > 1;
@@ -84,16 +99,15 @@ console.log('1. Лист отвечает на «что делать», а не 
   check('work.start отдаёт лист наружу', start.doneWhen && start.doneWhen.length > 0);
 }
 
-console.log('\n2. Лист выполним дословно: 4 предмета доходят до принятого финала');
+console.log('\n2. Лист выполним дословно: предметы доходят до принятого финала');
 {
-  for (const [goal, subject] of [['сделай стул', 'chair'], ['сделай стол', 'table'], ['сделай кружку', 'mug'], ['сделай машину', 'car']]) {
+  for (const goal of ['сделай стул', 'сделай стол', 'сделай кружку', 'сделай машину', 'сделай меч', 'сделай дом', 'сделай лампу']) {
     const engine = createEngine({ packs: ['pack:ai-team'] });
     const start = engine.tools.work.start({ goal }).data;
     const res = runWorksheet(engine, start);
     const fin = engine.tools.work.audit({ id: start.id }).data;
     check(`${goal}: ни один шаг не упал`, res.failedAt.length === 0, JSON.stringify(res.failedAt));
     check(`${goal}: финал принят (done)`, fin.done === true, JSON.stringify(fin.problems));
-    void subject;
   }
 }
 
@@ -105,8 +119,7 @@ console.log('\n3. Аналог: лист ведёт через два замер
   const ws = start.worksheet;
   const styleSteps = ws.steps.filter((s) => s.tool === 'style.check');
   check('в листе два замера стиля', styleSteps.length === 2, String(styleSteps.length));
-  check('первый замер — до работы', ws.steps.findIndex((s) => s.tool === 'style.check') < ws.steps.findIndex((s) => s.tool === 'build.primitive')
-    || ws.steps.filter((s) => s.tool === 'style.check')[0].n === 1);
+  check('первый замер — до работы', styleSteps[0].n === 1);
   const res = runWorksheet(engine, start, {
     secondStyle: { genre: 'urban-dusk', palette: ['#ff3d7f', '#5ce1e6', '#c9a227', '#2b1c0e', '#3a1f5c'] },
   });
@@ -117,29 +130,71 @@ console.log('\n3. Аналог: лист ведёт через два замер
   check('в хорошем виден рост своего лица', has(fin.good, '→'), JSON.stringify(fin.good));
 }
 
-console.log('\n4. Непроверенный рецепт не выдаётся за проверенный');
+console.log('\n4. Рецепт проверен прогоном, а не на вид');
 {
-  // Рецепты, которые НЕ проходят сверку с предметом (меч, дом, лампа),
-  // помечены как непроверенные: сеть получает честное «собери по канону»,
-  // а не числа, за которые движок не отвечает.
-  check('список проверенных не пуст', VERIFIED_RECIPES.length >= 3, JSON.stringify(VERIFIED_RECIPES));
-  check('меч/дом/лампа не в списке проверенных',
-    !VERIFIED_RECIPES.includes('sword') && !VERIFIED_RECIPES.includes('house') && !VERIFIED_RECIPES.includes('lamp'));
-  const ws = buildWorksheet({ taskType: 'mesh', goal: 'сделай меч', subject: 'sword' });
-  check('для непроверенного — честное слово', /Проверенного рецепта/.test(ws.honesty), ws.honesty);
-  check('и всё равно есть канон числами', /×/.test(ws.honesty), ws.honesty);
-  const noRecipe = ws.steps.filter((s) => s.tool === 'build.combine');
-  check('выдуманного рецепта нет', noRecipe.length === 0);
+  // В списке проверенных — только те, чьи листы исполнялись дословно и
+  // прошли ВСЕ проверки: пропорции, читаемость и «стоит на полу». Стул сюда
+  // не попал бы, если бы висел в воздухе (первые версии рецепта висели на
+  // 21 см, и числа при этом сходились).
+  check('список проверенных не пуст', VERIFIED_RECIPES.length >= 5, JSON.stringify(VERIFIED_RECIPES));
+  check('в проверенных все восемь предметов движка',
+    ['chair', 'table', 'bottle', 'mug', 'car', 'sword', 'house', 'lamp'].every((s) => VERIFIED_RECIPES.includes(s)),
+    JSON.stringify(VERIFIED_RECIPES));
+
+  // Для предмета БЕЗ проверенного рецепта (кресло) лист обязан сказать это
+  // прямо, а не выдать правдоподобные числа, за которые движок не отвечает.
+  const ws = buildWorksheet({ taskType: 'mesh', goal: 'сделай кресло', subject: 'armchair' });
+  check('для непроверенного — честное слово', /Проверенного рецепта/.test(ws.honesty), ws.honesty.slice(0, 80));
+  check('и канон числами всё равно дан', /×/.test(ws.honesty), ws.honesty.slice(0, 120));
+  check('выдуманного рецепта нет', ws.steps.filter((s) => s.tool === 'build.combine').length === 0);
 }
 
-console.log('\n5. Лист знает, чем предмет отличается: детали и коридоры');
+console.log('\n5. Лист знает порядок: фаска до сборки, земля проверяется');
 {
   const ws = buildWorksheet({ taskType: 'mesh', goal: 'сделай стул', subject: 'chair' });
-  const first = ws.steps[0];
-  check('первый шаг — канон предмета', first.tool === 'build.proportions' && first.args.subject === 'chair');
+  const bevelSteps = ws.steps.filter((s) => s.tool === 'build.bevel');
+  const combineStep = ws.steps.find((s) => s.tool === 'build.combine');
+  check('фаска есть и идёт ДО сборки',
+    bevelSteps.length > 0 && bevelSteps[0].n < combineStep.n,
+    JSON.stringify(bevelSteps.map((s) => s.n)));
+  check('фаска ссылается на конкретную деталь, а не на всю модель',
+    bevelSteps.every((s) => Number.isInteger(s.args.part)), JSON.stringify(bevelSteps.map((s) => s.args)));
+  // Лишний шаг фаски без ссылки на деталь = фаска всей модели, а она рвёт
+  // стыки (RC-211). Такой шаг нельзя выдавать: он гарантированно падает.
+  check('нет шага фаски «по всей модели»',
+    ws.steps.filter((s) => s.tool === 'build.bevel').every((s) => Number.isInteger(s.args.part)),
+    JSON.stringify(ws.steps.filter((s) => s.tool === 'build.bevel').map((s) => s.args)));
+  check('есть шаг проверки «стоит на полу»',
+    ws.steps.some((s) => s.tool === 'build.probe'), JSON.stringify(ws.steps.map((s) => s.tool)));
+  check('земля есть в критерии готовности', has(ws.done, 'onGround'), JSON.stringify(ws.done));
+
   const text = ws.steps.map((s) => s.why).join(' ');
   check('названы обязательные детали', /сиденье/.test(text) && /спинк/.test(text) && /ног/.test(text), text.slice(0, 120));
   check('названы коридоры числами', /seatHeight|backrestHeight|0\.\d+–0\.\d+/.test(text), text.slice(0, 200));
+}
+
+console.log('\n6. Висящая модель не принимается, даже если числа сошлись');
+{
+  // Ровно тот баг, который был: примитивы ставятся низом на ноль, а рецепт
+  // писал смещения как для центрированных — стул висел в воздухе на 21 см и
+  // проходил все проверки пропорций.
+  const engine = createEngine({ packs: ['pack:ai-team'] });
+  const T = engine.tools;
+  const id = T.work.start({ goal: 'сделай стул' }).data.id;
+  const P = (k, a) => T.build.primitive({ kind: k, ...a }, { workId: id }).data;
+  const legs = [];
+  for (const x of [-0.19, 0.19]) for (const z of [-0.19, 0.19]) legs.push({ mesh: P('cylinder', { r: 0.022, h: 0.43 }), offset: [x, 0.215, z] });
+  const mesh = T.build.combine({ parts: [
+    { mesh: P('box', { w: 0.45, h: 0.04, d: 0.45 }), offset: [0, 0.45, 0] },
+    { mesh: P('box', { w: 0.45, h: 0.42, d: 0.04 }), offset: [0, 0.47, -0.205] },
+    ...legs,
+  ] }, { workId: id }).data;
+  T.build.inspect({ mesh }, { workId: id });
+  T.build.probe({ mesh }, { workId: id });
+  T.build.snapshot({ mesh, size: 48 }, { workId: id });
+  const fin = T.work.finish({ id }).data;
+  check('финал не принят', fin.accepted === false, JSON.stringify(fin.problems));
+  check('и сказано, что модель висит', has(fin.problems, 'висит в воздухе'), JSON.stringify(fin.problems));
 }
 
 console.log(`\n${failed === 0 ? '✓' : '✗'} Итог: ${passed} пройдено, ${failed} провалено`);

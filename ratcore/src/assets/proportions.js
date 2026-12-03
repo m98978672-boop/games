@@ -428,11 +428,22 @@ export function checkSubject(subjectId, probe = {}, extras = {}) {
           add(c.field, null, c.why, NaN, [c.min, c.max], 'крышу не измерили: нет профиля по высоте');
           break;
         }
-        const top = shareOfTop(sideBands, 0.25);
-        const ok = add(c.field, top > 0.02 && top < 0.6, c.why, top, [c.min, c.max]);
-        if (!ok) fixes.push(top <= 0.02
-          ? 'сверху пусто: крыши нет. Добавь скаты — два наклонных box или build.primitive roof'
-          : 'сверху сплошная плита: это не скат. Подними центр крыши над краями');
+        const widest = Math.max(...sideBands);
+        const n = sideBands.length;
+        // «Крыша» — это часть высоты ВЫШЕ самой широкой полосы: у ската над
+        // стенами остаётся заметная доля высоты (0.4), у плиты, положенной на
+        // стены, — тонкая кромка (0.07). Плюс силуэт кверху обязан сужаться,
+        // иначе это коробка. Раньше хватало 2% любой неровности, и плита
+        // проходила как скат; а до этого профиль брали не тот, и не проходил
+        // НИ ОДИН дом.
+        const peakFirst = sideBands.indexOf(widest);
+        const roofShare = n > 1 ? (n - 1 - peakFirst) / (n - 1) : 0;
+        const narrows = sideBands[n - 1] < widest * 0.6;
+        const slope = narrows ? roofShare : 0;
+        const ok = add(c.field, slope >= c.min && slope <= c.max, c.why, Number(slope.toFixed(3)), [c.min, c.max]);
+        if (!ok) fixes.push(narrows
+          ? `крыша занимает ${(roofShare * 100).toFixed(0)}% высоты: подними скаты над стенами примерно до ${(c.min * 100).toFixed(0)}–${(c.max * 100).toFixed(0)}% высоты дома`
+          : 'сверху сплошная плита: это не скат. Подними центр крыши над краями — build.primitive roof или два наклонных box');
         break;
       }
       case 'baseRatio': {
@@ -462,8 +473,25 @@ export function checkSubject(subjectId, probe = {}, extras = {}) {
       const hasUp = (seat.aboveShare ?? 0) > 0.10 && (seat.backrestHeight || 0) > 0.06;
       if (!hasUp) missingParts.push(part);
     } else if (part === 'roof' && exact) {
-      const top = shareOfTop(Array.isArray(bands) ? bands : []);
-      if (top < 0.01) missingParts.push(part);
+      // Крыша есть, если верх силуэта СХОДИТСЯ к коньку: у ската верхняя
+      // полоса заметно уже самой широкой, у коробки или плиты сверху — такая
+      // же, как посередине. Раньше здесь брали probe.heightProfile, поля с
+      // таким именем в отчёте нет вовсе, поэтому bands всегда был пустым и
+      // ЛЮБОЙ дом объявлялся «без крыши» — даже правильный. Теперь берём
+      // настоящий профиль сбоку и смотрим на сужение вверх: 0.44 у ската
+      // против 1.0 у плиты.
+      // Полоса ровно под коньком: у ската она уже самой широкой, у плиты,
+      // положенной на стены, — такая же. Берём именно НИЗ верхней полосы, а
+      // не конёк: конёк тонкий у любой крыши, и по нему плита выглядит как
+      // скат (проверено: плита 0.4 м проходила как «крыша»).
+      const side = probe.profile && Array.isArray(probe.profile.side) ? probe.profile.side : null;
+      const widest = side ? Math.max(...side) : 0;
+      const near = side && side.length > 1 ? side[Math.ceil(side.length * 0.8)] : 0;
+      // Крыша есть, если в верхней половине силуэт где-то сужается: у ската
+      // это сбег от карниза к коньку, у плиты — её тонкая кромка над стенами.
+      // А вот СКОС (roofPitch) требует, чтобы сужалась вся верхняя часть.
+      const narrows = widest > 0 && near > 0.01 && near / widest < 0.6;
+      if (!narrows) missingParts.push(part);
     } else if (['handle', 'guard', 'grip', 'wheels', 'neck', 'armrests', 'shade', 'stem', 'base'].includes(part)) {
       unverified.push(part);
     }

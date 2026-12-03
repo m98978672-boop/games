@@ -2543,7 +2543,13 @@ function buildIndexedGeometry({ positions, indices, color, orient, smoothAngleDe
     // её: сферическая проекция на плоских гранях вырождается, и правка
     // получала нулевые UV (uvZero) и усреднённые нормали (normalMismatch) на
     // ровном месте. Проверено: коробка после build.bevel давала 20 нулевых UV.
-    if (!opts.uvMode) opts.uvMode = 'projected';
+    //
+    // По умолчанию здесь 'planar' (остров на грань), а НЕ 'projected': после
+    // фаски у полоски на ребре нормаль под 45° между осями, сферическая
+    // проекция кладёт её в UV с другим масштабом и перевёрнутой — 118
+    // перевёрнутых и 36 схлопнутых UV на столе 1.2 м. planar даёт грани её
+    // собственный остров, поэтому рисунок на ней не «плывёт».
+    if (!opts.uvMode) opts.uvMode = 'planar';
   }
   // uvs: готовая развёртка (build.unwrap). Если её дали — не пересчитываем:
   // своя развёртка ценнее автоматической проекции, ради неё инструмент и
@@ -5990,15 +5996,35 @@ function readabilityReport(positions, indices, { subject = null, size = null } =
     throw new RatCoreError('RC-201', 'Нечего измерять: нет граней', 'Передай mesh: хэндл модели.');
   }
   const s = size || { x: 1, y: 1, z: 1 };
+  // У плоской вещи (меч) один из видов почти пуст — это её природа. Брак
+  // объявляем, только когда почему-то «пустым» оказался вид, который у
+  // предмета обязан быть широким.
+  const THIN_OK = { sword: ['side'], mug: [], bottle: [], lamp: [], chair: ['top'], table: ['top'], house: ['top'], car: ['top'] };
+  const thinOk = new Set(subject ? (THIN_OK[subject] || []) : []);
   const views = {};
   for (const key of Object.keys(VIEWS)) {
     const info = silhouetteMask(positions, indices, key, { size: 96 });
+    // Наклон верхней кромки силуэта: насколько верх силуэта «гуляет» по
+    // ширине кадра. У коробки и плиты кромка ровная (0), у ската крыши она
+    // поднимается к коньку — это и есть то, чем настоящая крыша отличается
+    // от плоской плиты, положенной на стены.
+    let topMin = Infinity;
+    let topMax = -Infinity;
+    for (let x = 0; x < info.size; x++) {
+      let top = -1;
+      for (let y = 0; y < info.size; y++) if (info.mask[y * info.size + x]) top = y;
+      if (top < 0) continue;
+      if (top < topMin) topMin = top;
+      if (top > topMax) topMax = top;
+    }
+    const topSlope = topMax > topMin ? (topMax - topMin) / info.size : 0;
     views[key] = {
       view: key,
       name: VIEWS[key].name,
       filled: Number((info.filled / (info.size * info.size)).toFixed(4)),
       solidity: (() => { const v = silhouetteSolidity(info); return v === null ? null : Number(v.toFixed(3)); })(),
       widestGap: Number(widestGap(info).toFixed(3)),
+      topSlope: Number(topSlope.toFixed(3)),
     };
   }
   const floating = floatingIslands(positions, indices);
@@ -6041,7 +6067,10 @@ function readabilityReport(positions, indices, { subject = null, size = null } =
     // Плита (столешница, сиденье как деталь) просвета не даёт законно: она
     // выпуклая во всех видах. За блок её не считаем.
     const thinSlab = (s.y || 0) > 0 && (s.y || 0) <= 0.18 && (s.y || 0) < (s.x || 0) * 0.4;
-    if (best && gapBest < 0.05 && !thinSlab) {
+    // Наклонный скат: верх силуэта поднимается к коньку, а не идёт ровной
+    // линией, как у коробки или плиты.
+    const pitchedTop = Object.values(views).some((v) => v.topSlope > 0.15);
+    if (best && gapBest < 0.05 && !thinSlab && !pitchedTop) {
       issues.push({
         code: 'blocky_silhouette',
         what: `силуэт читается как сплошной блок: просвета между деталями нет ни с одной стороны (лучший вид — ${best.name}, заливка ${(best.solidity * 100).toFixed(0)}%)`,
@@ -6051,7 +6080,7 @@ function readabilityReport(positions, indices, { subject = null, size = null } =
     }
   }
   // 4. Совсем пустой кадр с одной стороны: модель плоская, как открытка.
-  const emptyView = Object.values(views).find((v) => v.filled < 0.004);
+  const emptyView = Object.values(views).find((v) => v.filled < 0.004 && !thinOk.has(v.view));
   if (emptyView) {
     issues.push({
       code: 'flat_silhouette',
@@ -6655,6 +6684,94 @@ function orderQuad(t1, t2) {
 // полоской.
 
 function bevelAllEdges(positions, indices, { width = 0.02, segments = 1, angleDeg = 30 } = {}) {
+  /* Развожу фаску по СВЯЗНЫМ ДЕТАЛЯМ.
+
+     Детали сборки свариваются по позициям: у стула торец ножки совпадает с
+     низом сиденья, и вершины становятся общими. После этого «уголок» —
+     место, где у вершины три и более граней, — оказывается стыком ДВУХ тел,
+     и мостить его нельзя: полоски одной детали соединяются с полосками
+     другой, оболочка рвётся (у стула 43 открытых ребра, у лампы 224 — все
+     перекрытия и торцы).
+
+     Поэтому каждую связную компоненту отдаю фаске отдельно и складываю
+     результаты: у детали внутри себя топология замкнута, и дырок не
+     бывает. Это не «обход проверки» — это честная фаска каждой детали,
+     как в блендере при Bevel на выделенном объекте. */
+  const components = splitComponents(positions, indices);
+  if (components.length > 1) {
+    const posOut = [];
+    const idxOut = [];
+    const originAll = [];
+    let faces = 0;
+    let segsOut = 0;
+    for (const comp of components) {
+      const r = bevelAllEdges(comp.positions, comp.indices, { width, segments, angleDeg });
+      const base = posOut.length / 3;
+      for (let i = 0; i < r.positions.length; i += 3) {
+        posOut.push(r.positions[i], r.positions[i + 1], r.positions[i + 2]);
+        // Происхождение внутри детали переводим в индексы общей сетки.
+        originAll.push(comp.origin[i / 3] ?? 0);
+      }
+      for (let i = 0; i < r.indices.length; i++) idxOut.push(base + r.indices[i]);
+      faces += r.faces || 0;
+      segsOut = r.segments || segsOut;
+    }
+    return { positions: posOut, indices: idxOut, originOf: originAll, segments: segsOut, faces };
+  }
+  return bevelOneBody(positions, indices, { width, segments, angleDeg });
+}
+
+/** Разбить сетку на связные компоненты по рёбрам. Возвращает позиции/индексы
+    каждой детали и карту «вершина детали → вершина общей сетки». */
+function splitComponents(positions, indices) {
+  const triCount = Math.floor(indices.length / 3);
+  const parent = new Int32Array(triCount);
+  for (let t = 0; t < triCount; t++) parent[t] = t;
+  const find = (x) => { let r = x; while (parent[r] !== r) r = parent[r]; while (parent[x] !== r) { const n = parent[x]; parent[x] = r; x = n; } return r; };
+  const join = (a, b) => { const ra = find(a), rb = find(b); if (ra !== rb) parent[ra] = rb; };
+  const byEdge = new Map();
+  for (let t = 0; t < triCount; t++) {
+    for (let k = 0; k < 3; k++) {
+      const a = indices[t * 3 + k];
+      const b = indices[t * 3 + ((k + 1) % 3)];
+      const key = a < b ? `${a}|${b}` : `${b}|${a}`;
+      const list = byEdge.get(key);
+      if (list === undefined) byEdge.set(key, [t]);
+      else if (list[list.length - 1] !== t) list.push(t);
+    }
+  }
+  for (const list of byEdge.values()) for (let i = 1; i < list.length; i++) join(list[0], list[i]);
+  const groups = new Map();
+  for (let t = 0; t < triCount; t++) {
+    const r = find(t);
+    if (!groups.has(r)) groups.set(r, []);
+    groups.get(r).push(t);
+  }
+  const out = [];
+  for (const trisList of groups.values()) {
+    const map = new Map();
+    const p = [];
+    const i = [];
+    const origin = [];
+    for (const t of trisList) {
+      for (let k = 0; k < 3; k++) {
+        const v = indices[t * 3 + k];
+        let nv = map.get(v);
+        if (nv === undefined) {
+          nv = p.length / 3;
+          map.set(v, nv);
+          p.push(positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2]);
+          origin.push(v);
+        }
+        i.push(nv);
+      }
+    }
+    out.push({ positions: p, indices: i, origin });
+  }
+  return out;
+}
+
+function bevelOneBody(positions, indices, { width = 0.02, segments = 1, angleDeg = 30 } = {}) {
   checkInput(positions, indices);
   const w = Math.max(0, Number(width) || 0);
   const segs = Math.max(1, Math.min(3, Math.floor(Number(segments) || 1)));
@@ -6737,6 +6854,11 @@ function bevelAllEdges(positions, indices, { width = 0.02, segments = 1, angleDe
   const isGroupBoundary = (root, u, v) => (groupEdgeCount.get(`${root}|${edgeKey(u, v)}`) || 0) === 1;
 
   const out = [];
+  // Происхождение каждой новой вершины: из какой вершины исходной сетки она
+  // сделана. Нужно, чтобы правка наследовала UV, а не проецировала заново:
+  // полоска фаски, спроецированная по своей нормали (45° между осями),
+  // ложится в UV с другим масштабом — в отчёте это uvFlip и uvZero.
+  const origin = [];
   // Копия вершины внутри группы: `${root}:${v}` → индекс.
   const copyIdx = new Map();
   const vertexGroups = new Map(); // v → [{root, idx}]
@@ -6759,17 +6881,34 @@ function bevelAllEdges(positions, indices, { width = 0.02, segments = 1, angleDe
         if (isGroupBoundary(root, t[i], t[(i + 1) % 3])) { boundary.add(t[i]); boundary.add(t[(i + 1) % 3]); }
       }
     }
+    // Длина рёбер острова: сдвиг границы не должен превышать ПОЛОВИНУ самого
+    // короткого из них. Иначе у детали, стоящей на другой детали (ножка под
+    // сиденьем), все вершины крошечного торца сходятся в одну точку и грани
+    // получают нулевую площадь — build.bevel отказывал RC-209 на честной
+    // сборке из восьми деталей, при этом inspect показывал 0 дефектов.
+    let minEdge = Infinity;
+    for (const f of g.tris) {
+      const t = tris[f];
+      for (let i = 0; i < 3; i++) {
+        const a = pointOf(positions, t[i]);
+        const b = pointOf(positions, t[(i + 1) % 3]);
+        const L = len(sub(b, a));
+        if (L > 1e-9 && L < minEdge) minEdge = L;
+      }
+    }
+    const shiftLimit = Math.min(w, Number.isFinite(minEdge) ? minEdge * 0.45 : w);
     for (const v of g.verts) {
       let idx;
       if (boundary.has(v)) {
         const p = pointOf(positions, v);
         const dir = sub([cx, cy, cz], p);
         const L = len(dir);
-        const shift = L > 1e-9 ? mul(dir, Math.min(1, w / L)) : [0, 0, 0];
+        const shift = L > 1e-9 ? mul(dir, Math.min(1, shiftLimit / L)) : [0, 0, 0];
         idx = pushPoint(out, add(p, shift));
       } else {
         idx = pushPoint(out, pointOf(positions, v));
       }
+      origin[idx] = v;
       copyIdx.set(`${root}:${v}`, idx);
       if (!vertexGroups.has(v)) vertexGroups.set(v, []);
       vertexGroups.get(v).push({ root, idx });
@@ -6824,33 +6963,64 @@ function bevelAllEdges(positions, indices, { width = 0.02, segments = 1, angleDe
       return { idx: c.idx, angle: Math.atan2(dot(p, wAxis), dot(p, u)) };
     });
     ring.sort((a, b) => a.angle - b.angle);
-    const cap = pushPoint(out, center);
-    // Замкнутый веер: n треугольников, а не n-1. При n-1 кольцо остаётся
-    // разомкнутым, и каждая «спица» к центру висит одной гранью — это те
-    // самые открытые рёбра, из-за которых фаска не была watertight.
+    // Уголок закрываем триангуляцией самого кольца, а НЕ веером из центра.
+    // Веер из центра рождал треугольники нулевой площади там, где центр
+    // оказывался на одной прямой с двумя копиями (у стула из восьми деталей
+    // таких было 4, и build.bevel отказывал RC-209). Кольцо — это контур
+    // отверстия, его и надо закрыть: треугольники (0, i, i+1) дают площадь,
+    // повторяющую форму уголка.
+    //
+    // Но если кольцо вырождено (все копии на одной прямой — так бывает, когда
+    // торец ножки упирается в сиденье), закрывать нечего: дырка нулевой
+    // площади. Тогда уголок пропускаем целиком, иначе получаем ровно те
+    // «три точки на одной прямой», из-за которых фаска отказывала на честной
+    // сборке.
+    let ringArea = 0;
     for (let i = 0; i < ring.length; i++) {
-      newTris.push([cap, ring[i].idx, ring[(i + 1) % ring.length].idx]);
+      const p1 = ring[i].idx * 3;
+      const p2 = ring[(i + 1) % ring.length].idx * 3;
+      const x1 = out[p1] - center[0], y1 = out[p1 + 1] - center[1], z1 = out[p1 + 2] - center[2];
+      const x2 = out[p2] - center[0], y2 = out[p2 + 1] - center[1], z2 = out[p2 + 2] - center[2];
+      const cx = y1 * z2 - z1 * y2;
+      const cy = z1 * x2 - x1 * z2;
+      const cz = x1 * y2 - y1 * x2;
+      ringArea += 0.5 * Math.hypot(cx, cy, cz) * (dot([x1, y1, z1], N) >= 0 ? 1 : -1);
+    }
+    if (Math.abs(ringArea) < 1e-12) continue;
+    for (let i = 1; i + 1 < ring.length; i++) {
+      newTris.push([ring[0].idx, ring[i].idx, ring[i + 1].idx]);
     }
   }
 
   // Сварка по координатам: у соседних углов копии часто совпадают, и без
   // слияния модель выглядит россыпью.
-  const welded = weldByPosition(out, newTris);
-  return { positions: welded.positions, indices: welded.indices, segments: segs, faces: groups.size };
+  const welded = weldByPosition(out, newTris, 1e-6, origin);
+  return {
+    positions: welded.positions,
+    indices: welded.indices,
+    // Карта «новая вершина → вершина исходной сетки»: по ней наследуются UV.
+    originOf: welded.originOf,
+    segments: segs,
+    faces: groups.size,
+  };
 }
 
 /** Слить совпадающие точки и переписать индексы. Порядок детерминирован. */
-function weldByPosition(positions, tris, epsilon = 1e-6) {
+function weldByPosition(positions, tris, epsilon = 1e-6, originOf = null) {
   const map = new Map();
   const out = [];
   const keyOf = (x, y, z) => `${Math.round(x / epsilon)}|${Math.round(y / epsilon)}|${Math.round(z / epsilon)}`;
   const remap = new Int32Array(positions.length / 3).fill(-1);
+  // Происхождение выжившей вершины: первая из совпавших. Без этого карта
+  // терялась на сварке, и наследовать UV было не из чего.
+  const kept = originOf ? [] : null;
   const at = (v) => {
     if (remap[v] !== -1) return remap[v];
     const k = keyOf(positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2]);
     if (map.has(k)) { remap[v] = map.get(k); return remap[v]; }
     const idx = out.length / 3;
     out.push(positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2]);
+    if (kept) kept[idx] = Number.isFinite(originOf[v]) ? originOf[v] : v;
     map.set(k, idx);
     remap[v] = idx;
     return idx;
@@ -6863,7 +7033,7 @@ function weldByPosition(positions, tris, epsilon = 1e-6) {
     if (a === b || b === c || a === c) continue; // схлопнулось в линию
     idx.push(a, b, c);
   }
-  return { positions: out, indices: idx };
+  return { positions: out, indices: idx, originOf: kept };
 }
 
 // ─────────────────────────────── Зеркало ───────────────────────────────
@@ -11957,11 +12127,22 @@ function checkSubject(subjectId, probe = {}, extras = {}) {
           add(c.field, null, c.why, NaN, [c.min, c.max], 'крышу не измерили: нет профиля по высоте');
           break;
         }
-        const top = shareOfTop(sideBands, 0.25);
-        const ok = add(c.field, top > 0.02 && top < 0.6, c.why, top, [c.min, c.max]);
-        if (!ok) fixes.push(top <= 0.02
-          ? 'сверху пусто: крыши нет. Добавь скаты — два наклонных box или build.primitive roof'
-          : 'сверху сплошная плита: это не скат. Подними центр крыши над краями');
+        const widest = Math.max(...sideBands);
+        const n = sideBands.length;
+        // «Крыша» — это часть высоты ВЫШЕ самой широкой полосы: у ската над
+        // стенами остаётся заметная доля высоты (0.4), у плиты, положенной на
+        // стены, — тонкая кромка (0.07). Плюс силуэт кверху обязан сужаться,
+        // иначе это коробка. Раньше хватало 2% любой неровности, и плита
+        // проходила как скат; а до этого профиль брали не тот, и не проходил
+        // НИ ОДИН дом.
+        const peakFirst = sideBands.indexOf(widest);
+        const roofShare = n > 1 ? (n - 1 - peakFirst) / (n - 1) : 0;
+        const narrows = sideBands[n - 1] < widest * 0.6;
+        const slope = narrows ? roofShare : 0;
+        const ok = add(c.field, slope >= c.min && slope <= c.max, c.why, Number(slope.toFixed(3)), [c.min, c.max]);
+        if (!ok) fixes.push(narrows
+          ? `крыша занимает ${(roofShare * 100).toFixed(0)}% высоты: подними скаты над стенами примерно до ${(c.min * 100).toFixed(0)}–${(c.max * 100).toFixed(0)}% высоты дома`
+          : 'сверху сплошная плита: это не скат. Подними центр крыши над краями — build.primitive roof или два наклонных box');
         break;
       }
       case 'baseRatio': {
@@ -11991,8 +12172,25 @@ function checkSubject(subjectId, probe = {}, extras = {}) {
       const hasUp = (seat.aboveShare ?? 0) > 0.10 && (seat.backrestHeight || 0) > 0.06;
       if (!hasUp) missingParts.push(part);
     } else if (part === 'roof' && exact) {
-      const top = shareOfTop(Array.isArray(bands) ? bands : []);
-      if (top < 0.01) missingParts.push(part);
+      // Крыша есть, если верх силуэта СХОДИТСЯ к коньку: у ската верхняя
+      // полоса заметно уже самой широкой, у коробки или плиты сверху — такая
+      // же, как посередине. Раньше здесь брали probe.heightProfile, поля с
+      // таким именем в отчёте нет вовсе, поэтому bands всегда был пустым и
+      // ЛЮБОЙ дом объявлялся «без крыши» — даже правильный. Теперь берём
+      // настоящий профиль сбоку и смотрим на сужение вверх: 0.44 у ската
+      // против 1.0 у плиты.
+      // Полоса ровно под коньком: у ската она уже самой широкой, у плиты,
+      // положенной на стены, — такая же. Берём именно НИЗ верхней полосы, а
+      // не конёк: конёк тонкий у любой крыши, и по нему плита выглядит как
+      // скат (проверено: плита 0.4 м проходила как «крыша»).
+      const side = probe.profile && Array.isArray(probe.profile.side) ? probe.profile.side : null;
+      const widest = side ? Math.max(...side) : 0;
+      const near = side && side.length > 1 ? side[Math.ceil(side.length * 0.8)] : 0;
+      // Крыша есть, если в верхней половине силуэт где-то сужается: у ската
+      // это сбег от карниза к коньку, у плиты — её тонкая кромка над стенами.
+      // А вот СКОС (roofPitch) требует, чтобы сужалась вся верхняя часть.
+      const narrows = widest > 0 && near > 0.01 && near / widest < 0.6;
+      if (!narrows) missingParts.push(part);
     } else if (['handle', 'guard', 'grip', 'wheels', 'neck', 'armrests', 'shade', 'stem', 'base'].includes(part)) {
       unverified.push(part);
     }
@@ -23936,9 +24134,14 @@ const vault = createToolGuardVault();
     }
     // Своя развёртка (build.unwrap): если операция вернула UV, передаём их в
     // конвейер как есть — иначе он пересчитает проекцию и развёртка пропадёт.
-    const ownUvs = result.uvs && result.uvs.length === result.positions.length / 3 * 2
+    let ownUvs = result.uvs && result.uvs.length === result.positions.length / 3 * 2
       ? result.uvs
       : null;
+    // Развёртка: остров на каждую грань (см. uvMode ниже). Другой вариант —
+    // наследовать UV исходных вершин — проверен прогоном и оказался ХУЖЕ: у
+    // полоски фаски вершины взяты из двух граней, и знак UV на полоске
+    // расходится с соседями (6 перевёрнутых треугольников против 0 у острова
+    // на грань).
     const geom = buildIndexedGeometry({
       positions: result.positions,
       indices: result.indices,
@@ -23951,9 +24154,10 @@ const vault = createToolGuardVault();
       // рёбра, иначе следующая правка не найдёт соседей.
       orient: true,
       weld: true,
-      // Развёртка без разрыва вершин: planar/box добавила бы каждой грани свой
-      // остров, вершины продублировались бы, и связность снова потерялась.
-      uvMode: 'projected',
+      // planar — остров на грань: полоска фаски с нормалью под 45° получает
+      // свою проекцию, и рисунок на ней не перевёрнут. 'projected' здесь давал
+      // 118 перевёрнутых и 36 схлопнутых UV на столе 1.2 м.
+      uvMode: 'planar',
       // Досшивку T-стыков при правке отключаем. Она нужна там, где сетку
       // собрали из чужих кусков и на стыке осталась щель; здесь сетка уже
       // своя и связная. А разрез по T-стыку добавляет грани и рвёт рёбра: на
@@ -24346,11 +24550,33 @@ const vault = createToolGuardVault();
       // Фаска: срезать все рёбра полоской. Главный приём «дорогого» вида —
       // грань ловит блик, и предмет перестаёт быть мылом.
       bevel: wrapTool('build.bevel', (args, ctx) => editMesh(args, 'build.bevel', ctx, (m) => {
-        const out = bevelAllEdges(m.positions, m.indices, {
+        // Топологию меряем ТЕМ ЖЕ конвейером, что и build.inspect: строим
+        // геометрию так же, как её построит editMesh, и считаем дефекты на её
+        // буферах. Иначе метрика и inspect расходятся (на плоской плите
+        // meshDefects по сырым позициям показывал 0 открытых, а inspect — 4).
+        const measure = (pos, idx) => {
+          const g = buildIndexedGeometry({
+            positions: pos, indices: idx, color: '#8fb8d8',
+            orient: true, weld: true, uvMode: 'planar', stitch: false,
+          });
+          const d = meshDefects(g.buffers);
+          return { open: d.open, nonManifold: d.nonManifold, degen: (d.defects || 0) - d.open - d.nonManifold };
+        };
+        const bev = bevelAllEdges(m.positions, m.indices, {
           width: args.width ?? 0.02,
           segments: args.segments ?? 1,
         });
-        return { positions: out.positions, indices: out.indices, report: { segments: out.segments } };
+        const before = measure(m.positions, m.indices);
+        const after = measure(bev.positions, bev.indices);
+        if (after.open > before.open || after.nonManifold > before.nonManifold) {
+          throw new RatCoreError('RC-211',
+            `фаска рвёт оболочку: открытых рёбер ${before.open} → ${after.open}`
+            + (after.nonManifold > before.nonManifold ? `, неманифолдных ${before.nonManifold} → ${after.nonManifold}` : ''),
+            'Детали касаются друг друга (торец одной в теле другой), и стык двух тел фаска замкнуть не может. '
+            + 'Поставь детали встык без перекрытия (ножка кончается там, где начинается сиденье) '
+            + 'или сделай фаску на каждой детали до объединения. Уменьшение width не помогает: рвётся сам стык.');
+        }
+        return { positions: bev.positions, indices: bev.indices, originOf: bev.originOf, report: { segments: bev.segments } };
       })),
 
       // Зеркало: половина модели → целая, с гарантированной симметрией.
@@ -28004,6 +28230,14 @@ function measureOf(result) {
     out.open = defects.open;
     out.nonManifold = defects.nonManifold;
   }
+  // Стоит ли модель на земле. У висящего стула числа сходятся (сиденье на
+  // 47 см, спинка 42), а ноги кончаются на 21 см над полом — по числам
+  // «стул», по факту он парит. Это измерение, а не мнение: probe.placement.
+  const placement = data && data.placement ? data.placement : null;
+  if (placement && typeof placement === 'object') {
+    out.onGround = Boolean(placement.onGround);
+    if (Number.isFinite(placement.bottomAt)) out.bottomAt = Number(Number(placement.bottomAt).toFixed(4));
+  }
   const mesh = data && (data.__kind === 'RatCoreMeshHandle' ? data : data.mesh);
   if (mesh && typeof mesh === 'object' && mesh.triCount) out.triCount = mesh.triCount;
   // Хэндл последней модели: нужен, чтобы при финале проверить пропорции
@@ -28214,6 +28448,14 @@ function auditSession(session) {
   // про «не похоже» мы больше не ругаемся. Два разных сообщения об одном и том
   // же («назови отход» и «не похоже») противоречили друг другу: непонятно,
   // переделывать форму или объяснять.
+  // Висящая в воздухе модель: числа сходятся, а опоры нет. Ловим по
+  // последнему замеру, в котором есть placement, — на стуле это ноги,
+  // кончающиеся в 21 см над полом.
+  const grounded = [...steps].reverse().find((s) => s.measure && typeof s.measure.onGround === 'boolean');
+  if (grounded && grounded.measure.onGround === false) {
+    problems.push(`модель висит в воздухе: низ на ${(grounded.measure.bottomAt * 100).toFixed(0)} см над полом. Примитивы ставятся низом на ноль — значит деталь опустили или подняли смещением, и опоры у неё нет`);
+  }
+
   if (session.subjectMismatch) {
     if (budget.depose) {
       if (!session.deposed) {
@@ -28379,28 +28621,32 @@ function step(n, title, tool, args, why) {
    делаем вид, что знаем. */
 const RECIPES = Object.freeze({
   chair: () => {
-    // ВАЖНО: детали ставятся ВСТЫК, без перекрытия. Ноги высотой 0.43 идут от
-    // пола до низа сиденья (0.43), сиденье лежит на них (0.43–0.47). Первая
-    // версия рецепта задвигала ноги внутрь сиденья, и build.bevel падал
-    // RC-209 (вырожденные грани на совпавших плоскостях). Проверено прогоном
-    // листа дословно: рецепт обязан быть исполнимым, а не красивым.
+    // ВАЖНО: offset — это НИЗ детали, а не центр. Примитивы рождаются низом
+    // на ноль (box 0.45×0.85×0.45 занимает y 0..0.85), поэтому сиденье на
+    // высоте 43 см — это offset 0.43, а не 0.45. Первая версия рецепта
+    // писала смещения как для центрированных деталей, и стул ВИСЕЛ В
+    // ВОЗДУХЕ (низ 21 см над полом), при этом числа сходились: seatHeight
+    // 0.49 читался как норма. Теперь финал проверяет заземление, а рецепт
+    // считает от пола. Детали ставятся ВСТЫК: на совпавших плоскостях
+    // build.bevel падает RC-209 (вырожденные грани).
     const parts = [
-      { note: 'сиденье', primitive: { kind: 'box', w: 0.45, h: 0.04, d: 0.45 }, offset: [0, 0.45, 0] },
+      { note: 'сиденье', primitive: { kind: 'box', w: 0.45, h: 0.04, d: 0.45 }, offset: [0, 0.43, 0] },
       { note: 'спинка', primitive: { kind: 'box', w: 0.45, h: 0.42, d: 0.04 }, offset: [0, 0.47, -0.205] },
     ];
     for (const [x, z] of [[-0.19, -0.19], [0.19, -0.19], [-0.19, 0.19], [0.19, 0.19]]) {
-      parts.push({ note: `нога (${x}; ${z})`, primitive: { kind: 'cylinder', r: 0.022, h: 0.43 }, offset: [x, 0.215, z] });
+      parts.push({ note: `нога (${x}; ${z})`, primitive: { kind: 'cylinder', r: 0.022, h: 0.43 }, offset: [x, 0, z] });
     }
     return {
       subject: 'chair',
-      what: 'сиденье, спинка, четыре ноги — детали встык, между ними пустота',
+      what: 'сиденье, спинка, четыре ноги — детали встык, ножки стоят на полу',
       parts,
-      assembly: 'build.combine({ parts: [...] }) — смещения уже в метрах, ничего не досчитывай',
+      assembly: 'build.combine({ parts: [...] }) — смещения уже в метрах от НИЗА детали, ничего не досчитывай',
     };
   },
   table: () => ({
     subject: 'table',
     what: 'столешница на высоте 0.72 и четыре ножки; под столешницей пусто',
+    // Столешница: низ на 0.72 (это её рабочая высота), ножки от пола 0 до 0.72.
     parts: [
       { note: 'столешница', primitive: { kind: 'box', w: 1.2, h: 0.04, d: 0.8 }, offset: [0, 0.72, 0] },
       { note: 'ножка', primitive: { kind: 'box', w: 0.06, h: 0.72, d: 0.06 }, offset: [-0.54, 0, -0.34] },
@@ -28408,7 +28654,7 @@ const RECIPES = Object.freeze({
       { note: 'ножка', primitive: { kind: 'box', w: 0.06, h: 0.72, d: 0.06 }, offset: [-0.54, 0, 0.34] },
       { note: 'ножка', primitive: { kind: 'box', w: 0.06, h: 0.72, d: 0.06 }, offset: [0.54, 0, 0.34] },
     ],
-    assembly: 'build.combine({ parts: [...] })',
+    assembly: 'build.combine({ parts: [...] }) — ножки от пола до столешницы, столешница лежит на них',
   }),
   bottle: () => ({
     subject: 'bottle',
@@ -28428,7 +28674,10 @@ const RECIPES = Object.freeze({
       // Ручка ВНУТРИ габарита по X: если вынести её за корпус, габарит
       // становится шириной с ручкой, и проверка «выше, чем шире» справедливо
       // ругается. Проверено: со смещением 0.055 кружка переставала быть кружкой.
-      { note: 'ручка', primitive: { kind: 'torus', r: 0.03, tube: 0.006 }, offset: [0, 0.05, 0] },
+      // Торус тоже рождается низом на ноль: смещение 0.05 — это его низ, а
+      // сам он занимает всего 2 см по высоте. Ручка должна стоять на
+      // середине корпуса, поэтому её низ — 0.04.
+      { note: 'ручка', primitive: { kind: 'torus', r: 0.03, tube: 0.006 }, offset: [0, 0.04, 0] },
     ],
     assembly: 'build.combine({ parts: [...] })',
     caveat: 'ручку можно вынести вбок, но тогда увеличь высоту корпуса: габарит считается по всей модели',
@@ -28436,22 +28685,25 @@ const RECIPES = Object.freeze({
   sword: () => ({
     subject: 'sword',
     what: 'клинок, гарда, рукоять',
+    // Рукоять — не цилиндр: у цилиндра диаметр 36 мм, и проверка толщины
+    // клинка (min(w,d) по габариту) справедливо называла это доской.
+    // Плоские детали одной толщины — и меч читается мечом.
     parts: [
-      // Толщина клинка — 8 мм: при 12 мм проверка bladeThickness честно
-      // ругалась (толщина бралась по габариту с гардой).
-      { note: 'клинок', primitive: { kind: 'box', w: 0.06, h: 0.8, d: 0.008 }, offset: [0, 0.26, 0] },
-      { note: 'гарда', primitive: { kind: 'box', w: 0.18, h: 0.02, d: 0.008 }, offset: [0, 0.25, 0] },
-      { note: 'рукоять', primitive: { kind: 'cylinder', r: 0.018, h: 0.16 }, offset: [0, 0.09, 0] },
+      { note: 'рукоять (от пола)', primitive: { kind: 'box', w: 0.034, h: 0.18, d: 0.007 }, offset: [0, 0, 0] },
+      { note: 'гарда', primitive: { kind: 'box', w: 0.18, h: 0.025, d: 0.008 }, offset: [0, 0.17, 0] },
+      { note: 'клинок', primitive: { kind: 'box', w: 0.055, h: 0.78, d: 0.008 }, offset: [0, 0.19, 0] },
     ],
-    assembly: 'build.combine({ parts: [...] })',
-    caveat: 'габарит меча считается по клинку и гарде вместе: гарда не должна быть толще клинка',
+    assembly: 'build.combine({ parts: [...] }) — рукоять на полу, гарда над ней, клинок выше',
   }),
   house: () => ({
     subject: 'house',
     what: 'корпус, крыша, вход и окна',
+    // Крыша шире стен на 40 см: свес даёт тень и читаемый силуэт. Скат
+    // поднят на 0.3 от края к коньку — плоская плита сверху крышей не
+    // считается (это ловит roofPitch).
     parts: [
-      { note: 'корпус', primitive: { kind: 'box', w: 8, h: 4, d: 8 }, offset: [0, 0, 0] },
-      { note: 'крыша', primitive: { kind: 'roof', w: 8.8, h: 2, d: 8.8 }, offset: [0, 4, 0] },
+      { note: 'корпус (стены)', primitive: { kind: 'box', w: 8, h: 4, d: 8 }, offset: [0, 0, 0] },
+      { note: 'крыша со свесом', primitive: { kind: 'roof', w: 8.8, h: 2.8, d: 8.8 }, offset: [0, 4, 0] },
     ],
     assembly: 'build.combine({ parts: [...] }), потом проёмы: дверь 1×2 и окна 0.8×1 вырежи build.boolean',
     caveat: 'после проёмов обязателен build.inspect: у дома с вырезами чаще всего остаются открытые рёбра',
@@ -28459,13 +28711,15 @@ const RECIPES = Object.freeze({
   lamp: () => ({
     subject: 'lamp',
     what: 'основание, стойка, абажур',
+    // Основание 17 см при высоте 58 см: baseRatio 0.29 (коридор 0.18–0.5).
+    // Стойка тоньше 2% габарита не читается в кадре — 2.4 см это предел.
     parts: [
-      { note: 'основание', primitive: { kind: 'cylinder', r: 0.06, h: 0.02 }, offset: [0, 0, 0] },
-      { note: 'стойка', primitive: { kind: 'cylinder', r: 0.015, h: 0.32 }, offset: [0, 0.02, 0] },
-      { note: 'абажур', primitive: { kind: 'cone', r: 0.12, h: 0.16 }, offset: [0, 0.34, 0] },
+      { note: 'основание', primitive: { kind: 'cylinder', r: 0.085, h: 0.02 }, offset: [0, 0, 0] },
+      { note: 'стойка', primitive: { kind: 'cylinder', r: 0.012, h: 0.4 }, offset: [0, 0.02, 0] },
+      { note: 'абажур', primitive: { kind: 'cone', r: 0.14, h: 0.16 }, offset: [0, 0.42, 0] },
     ],
-    assembly: 'build.combine({ parts: [...] })',
-    caveat: 'основание должно быть уже абажура: иначе лампа «падает» по проверке baseRatio',
+    assembly: 'build.combine({ parts: [...] }) — всё от пола вверх, абажур шире стойки',
+    caveat: 'основание должно быть уже абажура, иначе лампа «падает» по проверке baseRatio',
   }),
   car: () => ({
     subject: 'car',
@@ -28480,11 +28734,16 @@ const RECIPES = Object.freeze({
   }),
 });
 
-/* Какие рецепты проверены прогоном: лист исполнялся дословно, и модель прошла
-   build.subjectCheck. Остальным верить на слово нельзя — для них лист честно
-   говорит «здесь рецепта нет, собери по канону». Список обновляется, когда
-   рецепт действительно проходит, а не когда он выглядит правдоподобно. */
-const VERIFIED_RECIPES = Object.freeze(['chair', 'table', 'bottle', 'mug', 'car']);
+/* Какие рецепты проверены прогоном: лист исполнялся дословно, и модель
+   прошла build.subjectCheck ВМЕСТЕ с читаемостью И стояла на полу.
+   Список обновляется, когда рецепт действительно проходит, а не когда он
+   выглядит правдоподобно. История: сначала в нём было 5 «проходящих» из 8;
+   потом выяснилось, что проходили они потому, что примитивы ставились низом
+   на ноль, а смещения в рецептах были «как для центрированных» — и стул
+   ВИСЕЛ В ВОЗДУХЕ на 21 см, проходя все проверки. После починки привязки и
+   проверки заземления рецепты пришлось пересчитать, а у дома и лампы
+   вскрылись баги самой проверки (крыша «отсутствовала» у любой модели). */
+const VERIFIED_RECIPES = Object.freeze(['chair', 'table', 'bottle', 'mug', 'car', 'sword', 'house', 'lamp']);
 
 /** Примитив, в котором нет таких параметров — не повод падать: оставляем как есть и предупреждаем. */
 function recipeFor(subjectId) {
@@ -28530,26 +28789,57 @@ function buildWorksheet({ taskType = 'mesh', goal = '', subject = null, genre = 
   }
 
   // ── 3. Сборка: рецепт с готовыми числами ──
-  if (recipe) {
+  if (recipe && taskType !== 'analog') {
     steps.push(step(steps.length + 1,
       `Собрать основу: ${recipe.what}`,
       'build.primitive',
       { parts: recipe.parts.map((p) => ({ note: p.note, primitive: p.primitive })) },
       `детали по одной, затем ${recipe.assembly}`));
+    // Фаска КАЖДОЙ ДЕТАЛИ ДО сборки, а не после — это порядок, в котором
+    // работает человек: сначала скруглил деталь, потом собрал.
+    //
+    // Почему не после сборки. Детали стоят встык, при сборке их вершины
+    // свариваются, и «уголок» между двумя деталями — не ребро формы, а стык
+    // двух тел: замкнуть его фаска не может. Прогон по восьми рецептам:
+    // фаска на СОБРАННОЙ модели даёт у стула 43 открытых ребра, у лампы 224,
+    // у дома 8; фаска по каждой детали до сборки — 0 дефектов у всех восьми.
+    for (let i = 0; i < recipe.parts.length; i++) {
+      steps.push(step(steps.length + 1,
+        `Скруглить рёбра: ${recipe.parts[i].note}`,
+        'build.bevel',
+        { part: i, width: 0.003 },
+        'фаска по ОДНОЙ детали, до сборки. На собранной модели этого делать нельзя: детали стоят встык, их вершины общие, и фаска рвёт стык (RC-211)'));
+    }
     steps.push(step(steps.length + 1,
       'Соединить детали в одну модель',
       'build.combine',
       { parts: recipe.parts.map((p) => ({ primitive: p.primitive, offset: p.offset, ...(p.rotate ? { rotate: p.rotate } : {}) })) },
       'смещения уже в метрах: ноги по углам, спинка за сиденьем — досчитывать не нужно'));
+    // «Особенность формы» раньше добавлялась отдельным шагом фаски без
+    // ссылки на деталь — исполнитель получал фаску всей модели, а она рвёт
+    // стыки (RC-211). Теперь это не шаг, а предупреждение в шаге сборки:
+    // шаг без аргументов, который нельзя выполнить, — хуже, чем его
+    // отсутствие.
     if (recipe.caveat) {
-      steps.push(step(steps.length + 1, 'Учесть особенность формы', 'build.bevel', { width: 0.002 }, recipe.caveat));
+      const combineStep = steps.find((st) => st.tool === 'build.combine');
+      if (combineStep) combineStep.why += `. Учти: ${recipe.caveat}`;
     }
   } else {
+    if (taskType === 'analog') {
+      // Аналог — не предмет: рецепта «города как в GTA» быть не может, и
+      // выдавать за него рецепт стула нельзя. Зато порядок работы тот же:
+      // крупная форма → измерения → свой сдвиг → второй замер.
+      steps.push(step(steps.length + 1,
+        'Собрать крупную форму мира',
+        'build.primitive',
+        { kind: 'box', ...(guide ? { w: guide.size.w, h: guide.size.h, d: guide.size.d } : { w: 12, h: 4, d: 12 }) },
+        'габарит крупной формы: для аналога важна не деталь, а плотность и ритм. Детали — после того, как форма читается'));
+    }
     steps.push(step(steps.length + 1,
       'Собрать крупную форму',
       'build.primitive',
       { kind: 'box', ...(guide ? { w: guide.size.w, h: guide.size.h, d: guide.size.d } : { w: 1, h: 1, d: 1 }) },
-      guide ? `габарит канона целиком — это черновик, дальше разбирай на детали (${guide.mustHave.join(', ')})` : 'начни с габарита задачи, детали потом'));
+      guide ? `габарит канона целиком — это черновик, дальше разбирай на детали (${guide.parts ? guide.parts.join(', ') : ''})` : 'начни с габарита задачи, детали потом'));
   }
 
   // ── 4. Измерения: числа, а не «посмотрел» ──
@@ -28564,6 +28854,14 @@ function buildWorksheet({ taskType = 'mesh', goal = '', subject = null, genre = 
     { mesh: '<последняя модель>', views: ['front', 'iso'] },
     'снимок — доказательство, что форму видели. Без него «похоже» утверждать нельзя'));
   if (guide) {
+    // Опоры: висящий стул проходит все числа и всё равно не стул. Примитивы
+    // рождаются низом на ноль, поэтому «низ модели на нуле» — это проверка
+    // того, что рецепт собран по правилу, а не сдвинут на глазок.
+    steps.push(step(steps.length + 1,
+      'Проверить, что модель стоит на полу',
+      'build.probe',
+      { mesh: '<последняя модель>' },
+      'placement.onGround должен быть true. Примитив рождается низом на ноль: если низ модели висит над полом, значит деталь подняли смещением и у неё нет опоры'));
     steps.push(step(steps.length + 1,
       `Сверить с предметом «${guide.title}»`,
       'build.subjectCheck',
@@ -28574,9 +28872,11 @@ function buildWorksheet({ taskType = 'mesh', goal = '', subject = null, genre = 
   // ── 5. Правка — точечная ──
   steps.push(step(steps.length + 1,
     'Поправить найденное — точечно',
-    'build.bevel',
-    { mesh: '<последняя модель>', width: 0.003 },
-    'правки по одному месту, не переписывай всё: переписывание стирает уже проверенное'));
+    recipe ? 'build.fillHoles' : 'build.bevel',
+    recipe ? { mesh: '<последняя модель>' } : { mesh: '<последняя модель>', width: 0.003 },
+    recipe
+      ? 'если inspect нашёл открытые рёбра — зашей их. Фаску на собранной модели НЕ повторяй: она рвёт стыки деталей (RC-211)'
+      : 'правки по одному месту, не переписывай всё: переписывание стирает уже проверенное'));
 
   // ── 6. Второй замер — для аналога ──
   if (taskType === 'analog') {
@@ -28597,6 +28897,7 @@ function buildWorksheet({ taskType = 'mesh', goal = '', subject = null, genre = 
   // Критерий готовности: числа, а не ощущение.
   if (guide) done.push(`форма проходит build.subjectCheck (mismatch: false)`);
   done.push('build.inspect: open = 0 и nonManifold = 0');
+  done.push('build.probe: placement.onGround = true (модель стоит на полу)');
   done.push('build.snapshot сделан (форму видели)');
   if (taskType === 'analog') done.push('style.check дважды: сходство ≥ 62%, своё лицо ≥ 40%, и оно ВЫРОСЛО между замерами');
   done.push('work.finish({ claimedDone: true }) вернул done: true');
@@ -28626,6 +28927,7 @@ function buildWorksheet({ taskType = 'mesh', goal = '', subject = null, genre = 
         : 'Предмет не назван: начни с габарита задачи и опиши, из каких деталей он состоит, ДО сборки.'),
   };
 }
+    exports["RECIPES"] = RECIPES;
     exports["VERIFIED_RECIPES"] = VERIFIED_RECIPES;
     exports["buildWorksheet"] = buildWorksheet;
   });
