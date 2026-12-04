@@ -132,14 +132,26 @@ jobs:
               *) echo "$u" >> /tmp/links-unknown.txt ;;
             esac
           done < /tmp/urls.txt
-          dead_n=$(wc -l < /tmp/links-dead.txt)
+          # Страница помечает только реальные ссылки разметки: отбрасываем
+          # «мёртвые» константы из JS-кода (базы CDN без пути к файлу и т.п.),
+          # чтобы status.json описывал страницу, а не исходники.
+          : > /tmp/links-dead-page.txt
+          while IFS= read -r u; do
+            [ -z "$u" ] && continue
+            enc=$(printf '%s' "$u" | sed 's/&/\&amp;/g')
+            if grep -qF "href=\"$u\"" antiblock/index.html || grep -qF "href=\"$enc\"" antiblock/index.html; then
+              echo "$u" >> /tmp/links-dead-page.txt
+            fi
+          done < /tmp/links-dead.txt
+          dead_n=$(wc -l < /tmp/links-dead-page.txt)
+          raw_dead_n=$(wc -l < /tmp/links-dead.txt)
           unknown_n=$(wc -l < /tmp/links-unknown.txt)
           echo "LINKS_CHECKED=$checked" >> /tmp/hc.env
           echo "LINKS_DEAD=$dead_n" >> /tmp/hc.env
           echo "LINKS_UNKNOWN=$unknown_n" >> /tmp/hc.env
-          note "патруль ссылок: проверено $checked, мёртвых $dead_n, неизвестных (бот-блок/таймаут) $unknown_n"
+          note "патруль ссылок: проверено $checked, мёртвых на странице $dead_n (в JS-коде ещё $((raw_dead_n - dead_n)) мёртвых констант), неизвестных (бот-блок/таймаут) $unknown_n"
           if [ "$dead_n" -gt 0 ]; then
-            warn "найдены мёртвые ссылки (404), они помечаются на странице: $(tr '\n' ' ' < /tmp/links-dead.txt)"
+            warn "найдены мёртвые ссылки (404), они помечаются на странице: $(tr '\n' ' ' < /tmp/links-dead-page.txt)"
           fi
 
           echo "### Итог: fail=$fail"
@@ -164,8 +176,8 @@ jobs:
               except ValueError:
                   return 0
           dead = []
-          if os.path.exists('/tmp/links-dead.txt'):
-              dead = [l.strip() for l in open('/tmp/links-dead.txt', encoding='utf-8') if l.strip()]
+          if os.path.exists('/tmp/links-dead-page.txt'):
+              dead = [l.strip() for l in open('/tmp/links-dead-page.txt', encoding='utf-8') if l.strip()]
           status = {
               'updated': datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='milliseconds').replace('+00:00', 'Z'),
               'relay': env.get('RELAY_OK') == '1',
