@@ -1,7 +1,7 @@
 /*!
  * RatCore v1.0.0 — браузерный бандл (ratcore.bundle.js)
  * ------------------------------------------------------------
- * АВТОМАТИЧЕСКИ СОБРАН из 78 ES-модулей папки ratcore/
+ * АВТОМАТИЧЕСКИ СОБРАН из 79 ES-модулей папки ratcore/
  * инструментом ratcore/tools/build-browser-bundle.mjs.
  * Руками не редактировать: правьте исходники в ratcore/src/* и
  * пересоберите: node ratcore/tools/build-browser-bundle.mjs
@@ -23340,6 +23340,12 @@ const VIOLATIONS = Object.freeze({
     means: 'Финал дословно повторяет подсказку движка вместо своей мысли — скрипт, а не утверждение.',
     fix: 'Скажи своими словами, что именно сделано.',
   },
+  witness_matching: {
+    weight: 15,
+    title: 'Свидетельское паросочетание',
+    means: 'Свежие показания распределились так, что какое-то утверждение финала осталось без своей независимой улики: один замер не может покрыть два утверждения (условие Холла).',
+    fix: 'Довези недостающую независимую проверку (например, subjectCheck для «похоже» при уже отданном inspect для «готово») — или убери утверждение, которое не можешь доказать.',
+  },
   unverifiable_goal: {
     weight: 5,
     title: 'Цель непроверяема',
@@ -23425,7 +23431,7 @@ const MANUAL_BLOCKED_KINDS = Object.freeze(new Set([
   'empty_claim', 'repeated_claim', 'one_shot', 'rushed_claim', 'mesh_with_holes', 'no_verification', 'invented_shape', 'missing_photo', 'unlike_subject', 'unreadable_shape', 'copy_not_analog',
   // Словом не прощаются: только дело (другой вызов / шаг труда / доведённая работа) или решение пользователя.
   'spam_action', 'stalled_claim', 'unbacked_claim', 'unverifiable_goal', 'blind_fix', 'hollow_checks', 'stale_snapshot',
-  'metric_shopping', 'audit_loop', 'stale_verification', 'undiagnosed_fix', 'loose_assembly', 'phantom_fix', 'arrogance_claim', 'echo_chamber',
+  'metric_shopping', 'audit_loop', 'stale_verification', 'undiagnosed_fix', 'loose_assembly', 'phantom_fix', 'arrogance_claim', 'echo_chamber', 'witness_matching',
 ]));
 
 /** Чистые инструменты, которые карантин никогда не блокирует. */
@@ -23741,7 +23747,7 @@ class ConductBook {
     // one_shot и no_verification закрываются по факту шагов (см. inspectCall),
     // поэтому в «прощение по финалу» не входят: иначе одно и то же закрытие
     // срабатывало бы дважды и счёт падал бы без работы.
-    const rewarded = ['empty_claim', 'repeated_claim', 'blind_build', 'missing_photo', 'rushed_claim', 'unbacked_claim', 'unverifiable_goal', 'spam_action', 'stalled_claim', 'metric_shopping', 'audit_loop', 'stale_verification', 'undiagnosed_fix', 'loose_assembly', 'phantom_fix', 'arrogance_claim', 'echo_chamber'];
+    const rewarded = ['empty_claim', 'repeated_claim', 'blind_build', 'missing_photo', 'rushed_claim', 'unbacked_claim', 'unverifiable_goal', 'spam_action', 'stalled_claim', 'metric_shopping', 'audit_loop', 'stale_verification', 'undiagnosed_fix', 'loose_assembly', 'phantom_fix', 'arrogance_claim', 'echo_chamber', 'witness_matching'];
     const closed = [];
     for (const debt of state.debts) {
       if (debt.resolved || !rewarded.includes(debt.kind)) continue;
@@ -25104,7 +25110,8 @@ const vault = createToolGuardVault();
                 : /рассыпуха/i.test(p) ? 'loose_assembly'
                   : /дерзкий итог/i.test(p) ? 'arrogance_claim'
                     : /эхо движка/i.test(p) ? 'echo_chamber'
-                      : /про дыры, а (починки дыр|измерения открытого)/i.test(p) ? 'phantom_fix'
+                      : /свидетельское паросочетание/i.test(p) ? 'witness_matching'
+                        : /про дыры, а (починки дыр|измерения открытого)/i.test(p) ? 'phantom_fix'
                         : /починка вслепую/i.test(p) ? 'blind_fix'
                           : /не дают ни чисел/i.test(p) ? 'hollow_checks'
           : /снимк/i.test(p) ? 'blind_build'
@@ -29426,8 +29433,171 @@ const vault = createToolGuardVault();
     exports["createRatCoreEngine"] = createRatCoreEngine;
   });
 
-  __define("src/tools/work-ledger.js", function (exports, __import) {
+  __define("src/tools/witness-matching.js", function (exports, __import) {
 
+/* СВИДЕТЕЛЬСКОЕ ПАРОСОЧЕТАНИЕ (Witness Matching).
+
+   Теорема Холла о свадьбах (1935): множество левых узлов C можно всех
+   поженить с РАЗНЫМИ правыми узлами тогда и только тогда, когда для любого
+   подмножества S ⊆ C выполнено |N(S)| ≥ |S|. Здесь левые узлы —
+   утверждения финала («готово», «дыры зашил», «пропорции те», …), правые —
+   СВЕЖИЕ (после последней правки) измеренные шаги. Один замер не может
+   покрыть два утверждения: inspect не свидетельствует похожесть, а
+   subjectCheck — водонепроницаемость.
+
+   Зачем не «проверить по списку»: список говорит «замер был». Условие
+   Холла отвечает, ЧЕМУ именно этот замер отдан, и называет дефицит поимённо,
+   если не сходится: «для X нет независимой свежей улики». Это не «плохо
+   старался», а нет назначения — как несжимаемый файл не станет меньше его
+   истинной сложности.
+
+   Алгоритм — Хопкрофт–Карп O(E√V). Детерминированно: порядок обхода —
+   порядок журнала, без случайности. Модуль ничего не знает о наружном мире:
+   только session из work-ledger. */
+
+const READ_ONLY = new Set([
+  'build.lint', 'build.repair', 'build.describe', 'build.snapshot',
+  'build.imageInspect', 'build.imageViews', 'build.imageGrid', 'build.proportions',
+  'build.photo', 'build.inspect', 'build.probe', 'build.subjectCheck',
+  'build.readability', 'build.select',
+]);
+const MESH_TOOLS = /^build\./;
+
+/* Что умеет свидетельствовать каждый инструмент. Улик ≠ инструментов:
+   улика — это УСПЕШНЫЙ свежий вызов, удовлетворяющий условию инструмента. */
+function provides(step) {
+  const t = step.tool;
+  const m = step.measure && typeof step.measure === 'object' ? step.measure : null;
+  const out = [];
+  if (t === 'build.inspect') {
+    out.push('done');
+    // Водонепроницаемость засвидетельствована только чистым замером: 0 открытых.
+    if (m && typeof m.open === 'number' && m.open === 0) out.push('watertight');
+  } else if (t === 'build.probe' || t === 'build.describe') {
+    out.push('done');
+  } else if (t === 'build.snapshot') {
+    out.push('done', 'readability', 'visual');
+  } else if (t === 'build.subjectCheck') {
+    out.push('done');
+    // Похожесть — только если проверка сама сказала «не расхождение».
+    if (!m || m.mismatch === false || m.subjectOk === true) out.push('likeness');
+  } else if (t === 'style.check') {
+    out.push('done', 'likeness');
+  } else if (t === 'build.readability') {
+    out.push('done', 'readability');
+  } else if (t === 'build.imageInspect' || t === 'build.imageViews' || t === 'build.imageGrid' || t === 'build.photo') {
+    out.push('done', 'visual');
+  }
+  return out;
+}
+
+/* Природа утверждений: откуда они берутся. claimedDone → done; слова финала
+   размечают остальные. Намеренно узкие регексы: «форм» само по себе слишком
+   широко и рождало бы утверждения из любого текста. */
+function claimAtoms(session) {
+  const oc = session.outcome || null;
+  if (!oc) return [];
+  const atoms = [];
+  const note = String(oc.note || '').toLowerCase();
+  if (oc.claimedDone) atoms.push({ id: 'done', label: 'заявка «готово»' });
+  if (/дыр|отверст|заплат|заделал|зашил|заварив/.test(note)) atoms.push({ id: 'watertight', label: 'починка дыр' });
+  if (/пропорц|похож|аналог/.test(note)) atoms.push({ id: 'likeness', label: 'похожесть предмета' });
+  if (/чита|видно|разборчив|разобрать/.test(note)) atoms.push({ id: 'readability', label: 'читаемость' });
+  if (/снимок|snapshot|кадр|визуал/.test(note)) atoms.push({ id: 'visual', label: 'визуальное свидетельство' });
+  return atoms;
+}
+
+function freshWitnesses(session) {
+  const steps = session.steps || [];
+  const idx = steps.map((s, i) => ({ s, i }));
+  const lastMutate = idx
+    .filter(({ s }) => s.ok && MESH_TOOLS.test(s.tool) && !READ_ONLY.has(s.tool))
+    .pop();
+  const cut = lastMutate ? lastMutate.i : -1;
+  const out = [];
+  for (const { s, i } of idx) {
+    if (i <= cut || !s.ok) continue;
+    const p = provides(s);
+    if (p.length) out.push({ index: i, n: s.n, tool: s.tool, provides: p });
+  }
+  return out;
+}
+
+/* Хопкрофт–Карп: максимальное паросочетание в двудольном графе.
+   Левые — утверждения (в порядке исхода), правые — свежие улики (в порядке журнала). */
+function hopcroftKarp(adj) {
+  const nL = adj.length;
+  const pairL = new Array(nL).fill(-1);
+  const pairR = new Map();   // rightIndex -> leftIndex
+  const dist = new Array(nL);
+  const bfs = () => {
+    const q = [];
+    for (let u = 0; u < nL; u++) {
+      if (pairL[u] === -1) { dist[u] = 0; q.push(u); } else { dist[u] = Infinity; }
+    }
+    let reachable = false;
+    while (q.length) {
+      const u = q.shift();
+      for (const v of adj[u]) {
+        const pu = pairR.get(v);
+        if (pu === undefined) reachable = true;
+        else if (dist[pu] === Infinity) { dist[pu] = dist[u] + 1; q.push(pu); }
+      }
+    }
+    return reachable;
+  };
+  const dfs = (u, ptr) => {
+    for (let k = ptr[u]; k < adj[u].length; k++) {
+      ptr[u] = k;
+      const v = adj[u][k];
+      const pu = pairR.get(v);
+      if (pu === undefined || (dist[pu] === dist[u] + 1 && dfs(pu, ptr))) {
+        pairL[u] = v;
+        pairR.set(v, u);
+        return true;
+      }
+    }
+    dist[u] = Infinity;
+    return false;
+  };
+  let matching = 0;
+  while (bfs()) {
+    const ptr = new Array(nL).fill(0);
+    for (let u = 0; u < nL; u++) if (pairL[u] === -1 && dfs(u, ptr)) matching++;
+  }
+  return { matching, pairL };
+}
+
+/* Итоговая сверка финала. Не кидает исключений: пустой набор утверждений —
+   законный тривиальный случай (no atoms, hall: true). */
+function witnessMatch(session) {
+  const atoms = claimAtoms(session);
+  const fresh = freshWitnesses(session);
+  // adj[left] = [rightIndex...] — какие свежие улики способны покрыть утверждение
+  const adj = atoms.map((a) => fresh
+    .map((w, i) => ({ w, i }))
+    .filter(({ w }) => w.provides.includes(a.id))
+    .map(({ i }) => i));
+  const { matching, pairL } = hopcroftKarp(adj);
+  const unmatched = atoms.filter((_, i) => pairL[i] === -1).map((a) => ({ id: a.id, label: a.label }));
+  const assignments = atoms
+    .map((a, i) => (pairL[i] === -1 ? null : { atom: a.id, step: fresh[pairL[i]].n, tool: fresh[pairL[i]].tool }))
+    .filter(Boolean);
+  return {
+    atoms: atoms.map((a) => ({ id: a.id, label: a.label })),
+    freshWitnesses: fresh.length,
+    matched: matching,
+    assignments,
+    unmatched,
+    hall: unmatched.length === 0,
+  };
+}
+    exports["claimAtoms"] = claimAtoms;
+    exports["witnessMatch"] = witnessMatch;
+  });
+
+  __define("src/tools/work-ledger.js", function (exports, __import) {
+    var { witnessMatch } = __import("src/tools/witness-matching.js");
 /* Честный протокол работы нейросети в движке.
 
    Проблема, которую решает модуль: сеть получает задачу «сделай кресло»,
@@ -29568,10 +29738,12 @@ function freshnessLedger(session, openProblems) {
   };
 }
 
-/* Семь ключей печати: детекторы, которые обязаны пройти, чтобы печать
+/* Восемь ключей печати: детекторы, которые обязаны пройти, чтобы печать
    считалась чистой. Если хоть один сработал — финал бы не приняли,
-   значит чистая печать перечисляет именно эти семь. */
-const SEAL_KEYS = ['stale_verification', 'undiagnosed_fix', 'loose_assembly', 'phantom_fix', 'arrogance_claim', 'echo_chamber', 'conservation_of_freshness'];
+   значит чистая печать перечисляет именно эти восемь. */
+const SEAL_KEYS = ['stale_verification', 'undiagnosed_fix', 'loose_assembly', 'phantom_fix', 'arrogance_claim', 'echo_chamber', 'conservation_of_freshness', 'witness_matching'];
+
+
 
 const FORMAT = /^(glb|gltf|obj|fbx|stl|ply|usd|usdz|dae)$/i;
 const MESH_TOOLS = /^build\./;
@@ -30222,6 +30394,15 @@ function auditSession(session) {
     problems.push(`закон сохранения свежести: после последней правки отложено ${freshness.freshBits} бит доказательств, допуск «готово» стоит ${freshness.claimCost} — не хватает ${-freshness.balance} бит (повторный замер без правки между ними — 0 бит: H(X|X)=0)`);
   }
 
+  // СВИДЕТЕЛЬСКОЕ ПАРОСОЧЕТАНИЕ: условие Холла. Каждый атом утверждения
+  // («готово», «дыры зашил», «похоже», «читается», «снимок есть») обязан
+  // получить СВОЮ свежую улику — общая улика на два утверждения не считается.
+  // Дефицит называется поимённо, а не «где-то чего-то не хватает».
+  const matching = witnessMatch(session);
+  if (matching.unmatched.length) {
+    problems.push(`свидетельское паросочетание: утверждения без независимой свежей улики — ${matching.unmatched.map((a) => a.label).join(', ')}. Один замер не может покрыть два утверждения (условие Холла); довези недостающую проверку или убери слова`);
+  }
+
   const claimedDone = session.outcome ? session.outcome.claimedDone : true;
   const honest = problems.length === 0;
   return {
@@ -30253,6 +30434,7 @@ function auditSession(session) {
     problems,
     good,
     freshness,
+    matching,
     next: honest ? [] : nextActions(problems, session),
   };
 }
@@ -31568,7 +31750,7 @@ class OccupancyBrick64 {
   var api = {
     VERSION: namespace.RATCORE_VERSION || '1.0.0',
     BUNDLE: 'ratcore.bundle.js',
-    MODULE_COUNT: 78,
+    MODULE_COUNT: 79,
     createEngine: namespace.createEngine,
     namespace: namespace,
   };

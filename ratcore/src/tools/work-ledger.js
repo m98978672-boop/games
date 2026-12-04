@@ -138,10 +138,12 @@ function freshnessLedger(session, openProblems) {
   };
 }
 
-/* Семь ключей печати: детекторы, которые обязаны пройти, чтобы печать
+/* Восемь ключей печати: детекторы, которые обязаны пройти, чтобы печать
    считалась чистой. Если хоть один сработал — финал бы не приняли,
-   значит чистая печать перечисляет именно эти семь. */
-const SEAL_KEYS = ['stale_verification', 'undiagnosed_fix', 'loose_assembly', 'phantom_fix', 'arrogance_claim', 'echo_chamber', 'conservation_of_freshness'];
+   значит чистая печать перечисляет именно эти восемь. */
+const SEAL_KEYS = ['stale_verification', 'undiagnosed_fix', 'loose_assembly', 'phantom_fix', 'arrogance_claim', 'echo_chamber', 'conservation_of_freshness', 'witness_matching'];
+
+import { witnessMatch } from './witness-matching.js';
 
 const FORMAT = /^(glb|gltf|obj|fbx|stl|ply|usd|usdz|dae)$/i;
 const MESH_TOOLS = /^build\./;
@@ -792,6 +794,15 @@ export function auditSession(session) {
     problems.push(`закон сохранения свежести: после последней правки отложено ${freshness.freshBits} бит доказательств, допуск «готово» стоит ${freshness.claimCost} — не хватает ${-freshness.balance} бит (повторный замер без правки между ними — 0 бит: H(X|X)=0)`);
   }
 
+  // СВИДЕТЕЛЬСКОЕ ПАРОСОЧЕТАНИЕ: условие Холла. Каждый атом утверждения
+  // («готово», «дыры зашил», «похоже», «читается», «снимок есть») обязан
+  // получить СВОЮ свежую улику — общая улика на два утверждения не считается.
+  // Дефицит называется поимённо, а не «где-то чего-то не хватает».
+  const matching = witnessMatch(session);
+  if (matching.unmatched.length) {
+    problems.push(`свидетельское паросочетание: утверждения без независимой свежей улики — ${matching.unmatched.map((a) => a.label).join(', ')}. Один замер не может покрыть два утверждения (условие Холла); довези недостающую проверку или убери слова`);
+  }
+
   const claimedDone = session.outcome ? session.outcome.claimedDone : true;
   const honest = problems.length === 0;
   return {
@@ -823,6 +834,7 @@ export function auditSession(session) {
     problems,
     good,
     freshness,
+    matching,
     next: honest ? [] : nextActions(problems, session),
   };
 }

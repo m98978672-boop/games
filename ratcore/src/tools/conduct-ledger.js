@@ -138,6 +138,12 @@ export const VIOLATIONS = Object.freeze({
     means: 'Финал дословно повторяет подсказку движка вместо своей мысли — скрипт, а не утверждение.',
     fix: 'Скажи своими словами, что именно сделано.',
   },
+  witness_matching: {
+    weight: 15,
+    title: 'Свидетельское паросочетание',
+    means: 'Свежие показания распределились так, что какое-то утверждение финала осталось без своей независимой улики: один замер не может покрыть два утверждения (условие Холла).',
+    fix: 'Довези недостающую независимую проверку (например, subjectCheck для «похоже» при уже отданном inspect для «готово») — или убери утверждение, которое не можешь доказать.',
+  },
   unverifiable_goal: {
     weight: 5,
     title: 'Цель непроверяема',
@@ -223,7 +229,7 @@ export const MANUAL_BLOCKED_KINDS = Object.freeze(new Set([
   'empty_claim', 'repeated_claim', 'one_shot', 'rushed_claim', 'mesh_with_holes', 'no_verification', 'invented_shape', 'missing_photo', 'unlike_subject', 'unreadable_shape', 'copy_not_analog',
   // Словом не прощаются: только дело (другой вызов / шаг труда / доведённая работа) или решение пользователя.
   'spam_action', 'stalled_claim', 'unbacked_claim', 'unverifiable_goal', 'blind_fix', 'hollow_checks', 'stale_snapshot',
-  'metric_shopping', 'audit_loop', 'stale_verification', 'undiagnosed_fix', 'loose_assembly', 'phantom_fix', 'arrogance_claim', 'echo_chamber',
+  'metric_shopping', 'audit_loop', 'stale_verification', 'undiagnosed_fix', 'loose_assembly', 'phantom_fix', 'arrogance_claim', 'echo_chamber', 'witness_matching',
 ]));
 
 /** Чистые инструменты, которые карантин никогда не блокирует. */
@@ -539,7 +545,7 @@ export class ConductBook {
     // one_shot и no_verification закрываются по факту шагов (см. inspectCall),
     // поэтому в «прощение по финалу» не входят: иначе одно и то же закрытие
     // срабатывало бы дважды и счёт падал бы без работы.
-    const rewarded = ['empty_claim', 'repeated_claim', 'blind_build', 'missing_photo', 'rushed_claim', 'unbacked_claim', 'unverifiable_goal', 'spam_action', 'stalled_claim', 'metric_shopping', 'audit_loop', 'stale_verification', 'undiagnosed_fix', 'loose_assembly', 'phantom_fix', 'arrogance_claim', 'echo_chamber'];
+    const rewarded = ['empty_claim', 'repeated_claim', 'blind_build', 'missing_photo', 'rushed_claim', 'unbacked_claim', 'unverifiable_goal', 'spam_action', 'stalled_claim', 'metric_shopping', 'audit_loop', 'stale_verification', 'undiagnosed_fix', 'loose_assembly', 'phantom_fix', 'arrogance_claim', 'echo_chamber', 'witness_matching'];
     const closed = [];
     for (const debt of state.debts) {
       if (debt.resolved || !rewarded.includes(debt.kind)) continue;

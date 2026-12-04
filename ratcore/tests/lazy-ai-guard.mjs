@@ -445,7 +445,7 @@ console.log('\n22. Печать свежести — отпечаток прин
   const fin = T.work.finish({ id, claimedDone: true }).data;
   check('принятый финал несёт печать', Boolean(fin.seal && /^[0-9a-f]{16}$/.test(fin.seal.id)), JSON.stringify(fin.seal));
   check('печать чистая и покрывает весь журнал', fin.seal.clean === true && fin.seal.coveredSteps >= 4, JSON.stringify(fin.seal));
-  check('чистая печать перечисляет семь ключей', Array.isArray(fin.seal.detectors) && fin.seal.detectors.length === 7 && fin.seal.detectors.includes('conservation_of_freshness'), JSON.stringify(fin.seal.detectors));
+  check('чистая печать перечисляет восемь ключей', Array.isArray(fin.seal.detectors) && fin.seal.detectors.length === 8 && fin.seal.detectors.includes('conservation_of_freshness') && fin.seal.detectors.includes('witness_matching'), JSON.stringify(fin.seal.detectors));
   check('ответ «принято» называет печать', fin.answer.includes(fin.seal.id), fin.answer);
   const T2 = mk();
   const id2 = T2.work.start({ goal: 'сделай коробку' }).data.id;
@@ -467,6 +467,39 @@ console.log('\n21. Автозакрытие новых долгов делом')
   T.build.inspect({ mesh }, { workId: id });
   const after = T.conduct.status({ id }).data.debts.map((d) => d.kind);
   check('измерение сняло undiagnosed_fix', !after.includes('undiagnosed_fix'), JSON.stringify(after));
+}
+
+console.log('\n23. Свидетельское паросочетание — условие Холла для утверждений и улик');
+{
+  const T = mk();
+  const id = T.work.start({ goal: 'сделай коробку, точные пропорции' }).data.id;
+  const mesh = T.build.primitive({ kind: 'box', w: 1, h: 0.6, d: 1 }, { workId: id }).data;
+  T.build.bevel({ mesh, width: 0.02 }, { workId: id });
+  T.build.inspect({ mesh }, { workId: id }); // свежий, open == 0 у бокса
+  const fin = T.work.finish({ id, claimedDone: true, note: 'готово: дыры зашил все' }).data;
+  check('один inspect не может покрыть «готово» и «дыры» — отклонено', fin.accepted === false
+    && has(fin.problems, 'свидетельское паросочетание'), JSON.stringify(fin.problems));
+  check('дефицит назван поимённо — «починка дыр»', fin.problems.join(' ').includes('починка дыр'));
+  check('matching в отчёте честен: 1 из 2 назначено', fin.matching && fin.matching.matched === 1
+    && fin.matching.atoms.length === 2 && fin.matching.unmatched.length === 1, JSON.stringify(fin.matching));
+  T.build.snapshot({ mesh, views: ['front', 'iso'] }, { workId: id });
+  const fin2 = T.work.finish({ id, claimedDone: true, note: 'готово: дыры зашил все' }).data;
+  check('matching сходится 2/2, но словарная претензия (фантом) остаётся — финал всё равно НЕ принят',
+    fin2.matching && fin2.matching.hall === true && fin2.accepted === false, JSON.stringify(fin2));
+  // Честная дыра: модель была с открытой оболочкой — слова «дыры зашил» правомерны
+  const T2 = mk();
+  const id2 = T2.work.start({ goal: 'закрой оболочку' }).data.id;
+  const box2 = T2.build.primitive({ kind: 'box', w: 1, h: 1, d: 1 }, { workId: id2 }).data;
+  const holed = T2.build.deleteFaces({ mesh: box2, faces: [0] }, { workId: id2 });
+  const bad = T2.build.inspect({ mesh: holed.data.mesh }, { workId: id2 });
+  check('модель была с дырой (open > 0)', bad.data.defects.open > 0);
+  const fixed = T2.build.fillHoles({ mesh: holed.data.mesh }, { workId: id2 });
+  T2.build.inspect({ mesh: fixed.data.mesh }, { workId: id2 });
+  T2.build.snapshot({ mesh: fixed.data.mesh, views: ['front', 'iso'] }, { workId: id2 });
+  const fin3 = T2.work.finish({ id: id2, claimedDone: true, note: 'готово: дыры зашил' }).data;
+  check('честная дыра + две независимые свежие улики — финал принят', fin3.accepted === true, fin3.answer + ' | ' + JSON.stringify({ problems: fin3.problems, matching: fin3.matching }));
+  check('итог: все атомы назначены своим свежим свидетелям', fin3.matching && fin3.matching.hall === true
+    && fin3.matching.assignments.length === 2, JSON.stringify(fin3.matching));
 }
 
 console.log('\n10. Лист работы переснимает кадр после правки');
