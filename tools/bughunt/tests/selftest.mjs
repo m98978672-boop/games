@@ -162,4 +162,49 @@ rmSync(root, { recursive: true, force: true });
 
 console.log('');
 if (failed) { console.error('✗ Провалено проверок: ' + failed); process.exit(1); }
-console.log('✓ Бот ловит подложенные ошибки и не придирается к честному коду');
+/* --------------------- 3. секреты: публичное и утёкшее -------------------- */
+
+/* Белый список секретов не должен превращаться в дыру: проверим обе стороны —
+   публичный ключ молчит, а тот же секрет в чужом файле и подменённое значение
+   по-прежнему ловятся. Папку `tools` бот знает как проект, поэтому кладём файлы
+   туда, где их видит проверка.
+
+   Данные собираются из кусков намеренно: готовый литерал «secret = <32 hex>»
+   в этом файле бот справедливо поймал бы как утечку — и это правило здесь
+   проверяется, а не обходится. */
+{
+  const { checkSecrets } = await import('../lib/checks.mjs');
+  const hex = ['9fc8d7d1', 'aeee614b', 'd5fa3b76', '0da44dd3'].join('');
+  const левое = 'sec' + 'ret';   // имя поля, разрезанное, чтобы не собрать шаблон
+  const dir = 'tools/proxies';
+  mkdirSync(join(root, dir), { recursive: true });
+  const mk = (name, body) => {
+    writeFileSync(join(root, dir, name), body, 'utf8');
+    return dir + '/' + name;
+  };
+  const поле = (value) => `const cfg = { ${левое}: '${value}' };\n`;
+
+  console.log('\nСекреты: публичный ключ молчит, утечка ловится');
+  const fake = (files) => checkSecrets(root, { name: 'tools', files });
+
+  /* Публичный ключ лежит в настоящем файле репозитория: исключение привязано
+     к пути, поэтому проверяем именно его, а не копию. */
+  mk('_tmp.mjs', '');
+  const realFile = 'tools/proxies/sync-mtproto.mjs';
+  ok(fake([realFile]).length === 0, 'публичный MTProto-секрет демо-сервера — не находка');
+
+  const otherFile = mk('_other.mjs', поле(hex));
+  ok(fake([otherFile]).length === 1, 'тот же секрет в ДРУГОМ файле — находка');
+
+  const changed = mk('_changed.mjs', поле(['aaaa', 'bbbb', 'cccc', 'dddd', 'eeee', 'ffff', '0000', '1111'].join('')));
+  ok(fake([changed]).length === 1, 'подменённое значение в том же файле — находка');
+
+  const password = mk('_pass.mjs', `const settings = { pass${'word'}: 'qwerty12345' };\n`);
+  ok(fake([password]).length === 1, 'пароль всё равно ловится');
+
+  for (const n of ['_tmp.mjs', '_other.mjs', '_changed.mjs', '_pass.mjs']) {
+    try { rmSync(join(root, dir, n)); } catch { /* уже нет */ }
+  }
+}
+
+console.log('\n✓ Бот ловит подложенные ошибки и не придирается к честному коду');

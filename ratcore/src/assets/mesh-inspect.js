@@ -388,13 +388,29 @@ function normalize3(v) {
   return [v[0] / l, v[1] / l, v[2] / l];
 }
 
-const VIEW_AXES = {
+export const VIEW_AXES = {
   front: { right: [1, 0, 0], up: [0, 1, 0], look: [0, 0, -1], name: 'спереди' },
   back: { right: [-1, 0, 0], up: [0, 1, 0], look: [0, 0, 1], name: 'сзади' },
   left: { right: [0, 0, -1], up: [0, 1, 0], look: [-1, 0, 0], name: 'слева' },
   right: { right: [0, 0, 1], up: [0, 1, 0], look: [1, 0, 0], name: 'справа' },
   top: { right: [1, 0, 0], up: [0, 0, 1], look: [0, -1, 0], name: 'сверху' },
-  iso: { right: [0.7071, 0, -0.7071], up: [0.4082, 0.8165, 0.4082], look: [0.577, -0.577, 0.577], name: 'изометрия' },
+  /* Две изометрии, и обе нужны.
+
+     `iso` — камера СЗАДИ (look = (-0.577,-0.577,-0.577), up = (-0.4082, 0.8165,
+     -0.4082)): она показывает сиденье сверху и спинку за ним, то есть ровно
+     то, что делает стул стулом. Это исторически основная камера, и менять её
+     нельзя: с камеры «спереди» спинка закрывает сиденье, и стул на снимке
+     читается плохо.
+
+     `isoFront` — та же изометрия с ПЕРЕДНЕЙ стороны (look = (0.577,-0.577,
+     0.577)). Обе ортогональны (up·look = 0) — я это проверил замером, а не на
+     глаз: у старой камеры up·look тоже было 0, и мой первый вывод «камера
+     смотрит снизу» оказался неверным. Разница между ними — только сторона
+     обзора.
+
+     Обе оси — единичные и взаимно перпендикулярные; тест это держит. */
+  iso: { right: [0.7071, 0, -0.7071], up: [-0.4082, 0.8165, -0.4082], look: [-0.577, -0.577, -0.577], name: 'изометрия' },
+  isoFront: { right: [0.7071, 0, -0.7071], up: [0.4082, 0.8165, 0.4082], look: [0.577, -0.577, 0.577], name: 'изометрия спереди' },
 };
 
 function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
@@ -402,14 +418,32 @@ function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
 /**
  * Один вид: массив RGB (по 3 байта) + глубина для наложения.
  */
-function renderView(positions, indices, view, { width, height, bounds, color }) {
+/* Цвета элемента текстуры по UV: без этого снимок модели — однотонная
+   фигурка, а текстура, которую движок сгенерировал, нигде не видна. Раньше
+   build.snapshot вообще не знал про текстуры: в картинке стула было ДВА
+   цвета — фон и подпись ракурса. */
+function sampleTexture(texture, u, v) {
+  if (!texture || !texture.pixels || !texture.width) return null;
+  const w = texture.width;
+  const h = texture.height;
+  // Острова развёртки лежат в 0..1; за краем — повтор, как в игровом сэмплере.
+  let tu = Math.floor(((u % 1) + 1) % 1 * w);
+  let tv = Math.floor((1 - (((v % 1) + 1) % 1)) * h); // PNG-строка 0 сверху
+  if (tu < 0) tu = 0; if (tu >= w) tu = w - 1;
+  if (tv < 0) tv = 0; if (tv >= h) tv = h - 1;
+  const px = texture.pixels[tv * w + tu] >>> 0;
+  return [px & 0xff, (px >>> 8) & 0xff, (px >>> 16) & 0xff];
+}
+
+function renderView(positions, indices, view, { width, height, bounds, color, uvs = null, texture = null, colors = null }) {
   const { right, up, look } = view;
   const rgb = new Uint8Array(width * height * 3).fill(0);
   const bg = [24, 26, 32];
   for (let i = 0; i < width * height; i++) {
     rgb[i * 3] = bg[0]; rgb[i * 3 + 1] = bg[1]; rgb[i * 3 + 2] = bg[2];
   }
-  const depth = new Float32Array(width * height).fill(-Infinity);
+  // look смотрит В СЦЕНУ: ближние грани — маленькие d. z-буфер стартует с +∞.
+  const depth = new Float32Array(width * height).fill(Infinity);
 
   // Проекция в плоскость вида.
   const project = (x, y, z) => [dot([x, y, z], right), dot([x, y, z], up), dot([x, y, z], look)];
@@ -439,6 +473,26 @@ function renderView(positions, indices, view, { width, height, bounds, color }) 
   ];
 
   const base = hexToRgb(color);
+  // Краска деталей (цвет вершин) живёт под текстурой: текстура несёт рельеф
+  // и фактуру, тон детали задаёт vertex color. Раньше при наложении текстуры
+  // цвет детали становился невидимым — крышу дома красили в тёмный, а на
+  // снимке она была той же кирпичной, что и стены.
+  let vcol = null;
+  let vcolAvg = null;
+  if (colors && colors.length >= vertexCount) {
+    let ar = 0, ag = 0, ab = 0;
+    vcol = new Float32Array(vertexCount * 3);
+    for (let i = 0; i < vertexCount; i++) {
+      const c = colors[i] >>> 0;
+      const r = c & 255, g = (c >>> 8) & 255, b = (c >>> 16) & 255;
+      vcol[i * 3] = r; vcol[i * 3 + 1] = g; vcol[i * 3 + 2] = b;
+      ar += r; ag += g; ab += b;
+    }
+    const inv = 1 / (vertexCount || 1);
+    ar *= inv; ag *= inv; ab *= inv;
+    // Средний тон слишком тёмный — нормализовать нечего, краску не трогаем.
+    if (ar < 2 || ag < 2 || ab < 2) { vcol = null; vcolAvg = null; } else { vcolAvg = [ar, ag, ab]; }
+  }
   // Свет привязан к камере: сверху-слева-спереди от зрителя. Фиксированный
   // мировой свет давал тёмный силуэт в половине видов (сзади модель просто
   // пропадала в фон), и по картинке нельзя было судить о форме.
@@ -468,12 +522,28 @@ function renderView(positions, indices, view, { width, height, bounds, color }) 
     // главное, правильная видимость без сортировки.
     if (dot([nx, ny, nz], look) > 0.0001) continue;
 
+    let bU = projected[ib * 3], bV = projected[ib * 3 + 1], bD = projected[ib * 3 + 2];
+    let cU = projected[ic * 3], cV = projected[ic * 3 + 1], cD = projected[ic * 3 + 2];
     const aU = projected[ia * 3], aV = projected[ia * 3 + 1], aD = projected[ia * 3 + 2];
-    const bU = projected[ib * 3], bV = projected[ib * 3 + 1], bD = projected[ib * 3 + 2];
-    const cU = projected[ic * 3], cV = projected[ic * 3 + 1], cD = projected[ic * 3 + 2];
-    const [sax, say] = toScreen(aU, aV);
-    const [sbx, sby] = toScreen(bU, bV);
-    const [scx, scy] = toScreen(cU, cV);
+    let [sax, say] = toScreen(aU, aV);
+    let [sbx, sby] = toScreen(bU, bV);
+    let [scx, scy] = toScreen(cU, cV);
+    // Ориентация в экранных осях плавает от ракурса к ракурсу: при Y вниз
+    // большинство граней даёт отрицательную площадь, но часть — положительную.
+    // Пиксельный тест отсечения рассчитан на отрицательную (иначе веса внутри
+    // отрицательны, и треугольник молча не рисуется: «спереди» терялись
+    // полската и фронтон, «слева» — полстены). Унифицируем ориентацию:
+    // положительную площадь превращаем в отрицательную перестановкой B↔C
+    // во ВСЕХ связанных данных — экранные точки, глубина, UV, краска.
+    // 3D-нормаль это не трогает (она нужна только для кэша освещения).
+    const preArea = (sbx - sax) * (scy - say) - (scx - sax) * (sby - say);
+    let swapBC = false;
+    if (preArea > 0) {
+      let tx;
+      tx = bU; bU = cU; cU = tx; tx = bV; bV = cV; cV = tx; tx = bD; bD = cD; cD = tx;
+      tx = sbx; sbx = scx; scx = tx; tx = sby; sby = scy; scy = tx;
+      swapBC = true;
+    }
 
     const minX = Math.max(0, Math.floor(Math.min(sax, sbx, scx)));
     const maxX = Math.min(width - 1, Math.ceil(Math.max(sax, sbx, scx)));
@@ -485,7 +555,39 @@ function renderView(positions, indices, view, { width, height, bounds, color }) 
     const ndl = Math.max(0, dot([nx, ny, nz], L));
     const spec = Math.pow(Math.max(0, dot([nx, ny, nz], H)), 24);
     const shade = 0.22 + 0.78 * ndl;
-    const px = base.map((c) => Math.min(255, Math.round(c * shade + 255 * spec * 0.28)));
+    // Текстура сэмплится ПО ПИКСЕЛЮ: UV интерполируются теми же весами, что
+    // и глубина. Один образец на треугольник дал бы плоское пятно — то есть
+    // ровно ту «недоделку», из-за которой снимок и перестал быть доказательством.
+    const uvOk = Boolean(texture && uvs && uvs.length >= (indices[t * 3 + 2] + 1) * 2);
+    const su0 = uvs ? uvs[ia * 2] : 0, sv0 = uvs ? uvs[ia * 2 + 1] : 0;
+    let su1 = uvs ? uvs[ib * 2] : 0, sv1 = uvs ? uvs[ib * 2 + 1] : 0;
+    let su2 = uvs ? uvs[ic * 2] : 0, sv2 = uvs ? uvs[ic * 2 + 1] : 0;
+    // Цвета трёх вершин треугольника для краски под текстурой.
+    const inTint = Boolean(vcol);
+    const crA = inTint ? vcol[ia * 3] : 255, cgA = inTint ? vcol[ia * 3 + 1] : 255, cbA = inTint ? vcol[ia * 3 + 2] : 255;
+    let crB = inTint ? vcol[ib * 3] : 255, cgB = inTint ? vcol[ib * 3 + 1] : 255, cbB = inTint ? vcol[ib * 3 + 2] : 255;
+    let crC = inTint ? vcol[ic * 3] : 255, cgC = inTint ? vcol[ic * 3 + 1] : 255, cbC = inTint ? vcol[ic * 3 + 2] : 255;
+    // Производные UV по экрану — для рельефного освещения: детали текстуры
+    // сами отбрасывают тень, иначе дерево/металл плоские при любой фактуре.
+    // Считаются один раз на треугольник (постоянны внутри него).
+    if (swapBC) {
+      let tu = su1; su1 = su2; su2 = tu; tu = sv1; sv1 = sv2; sv2 = tu;
+      const tr = crB; crB = crC; crC = tr;
+      const tg = cgB; cgB = cgC; cgC = tg;
+      const tb = cbB; cbB = cbC; cbC = tb;
+    }
+    const dudX = (su0 * (sby - scy) + su1 * (scy - say) + su2 * (say - sby)) / area;
+    const dudY = (su0 * (scx - sbx) + su1 * (sax - scx) + su2 * (sbx - sax)) / area;
+    const dvdX = (sv0 * (sby - scy) + sv1 * (scy - say) + sv2 * (say - sby)) / area;
+    const dvdY = (sv0 * (scx - sbx) + sv1 * (sax - scx) + sv2 * (sbx - sax)) / area;
+    // Направление света в экранных осях (x вправо, y ВНИЗ).
+    const Lx = dot(L, right), Ly = -dot(L, up);
+    const lLen = Math.hypot(Lx, Ly) || 1;
+    const ldx = Lx / lLen, ldy = Ly / lLen;
+    const uvSpanPx = Math.hypot(dudX, dvdX) + Math.abs(dudY) + Math.abs(dvdY);
+    const bumpOk = uvOk && uvSpanPx > 1e-5 && uvSpanPx < 0.6;
+    // Насколько сильный рельеф у этой текстуры (из generateTexture).
+    const relief = texture && Number.isFinite(texture.relief) ? texture.relief : 1;
 
     for (let y = minY; y <= maxY; y++) {
       for (let x = minX; x <= maxX; x++) {
@@ -493,13 +595,56 @@ function renderView(positions, indices, view, { width, height, bounds, color }) 
         const w1 = ((x + 0.5 - sax) * (scy - say) - (scx - sax) * (y + 0.5 - say)) / area;
         const w2 = 1 - w0 - w1;
         if (w0 < -0.002 || w1 < -0.002 || w2 < -0.002) continue;
-        const d = w2 * aD + w0 * bD + w1 * cD;
+        // Веса по Крамеру: s = w1 — это вес вершины B, t = w0 — вес вершины C,
+        // w2 = 1-s-t — вес вершины A. (Комментарий «w0 → b, w1 → c» был неверным:
+        // при нём глубина и UV интерполировались с переставленными B/C весами,
+        // и ближняя грань выигрывала у дальней только на линиях s=0/t=0.)
+        const d = w2 * aD + w1 * bD + w0 * cD;
         const idx = y * width + x;
-        if (d <= depth[idx]) continue; // больше depth = ближе к камере (look направлен от неё)
+        if (d >= depth[idx]) continue; // look смотрит В СЦЕНУ: больше d = дальше, храним БЛИЖНЮЮ грань
         depth[idx] = d;
-        rgb[idx * 3] = px[0];
-        rgb[idx * 3 + 1] = px[1];
-        rgb[idx * 3 + 2] = px[2];
+        let src = base;
+        let shadePx = shade;
+        if (uvOk) {
+          const u = su0 * w2 + su1 * w1 + su2 * w0;
+          const v = sv0 * w2 + sv1 * w1 + sv2 * w0;
+          src = sampleTexture(texture, u, v) || base;
+          if (inTint) {
+            // Тонировка под текстуру: цвет детали смещает тон, рельеф и
+            // светлота фактуры сохраняются. Веса: w2 → a, w1 → b, w0 → c.
+            const ir = crA * w2 + crB * w1 + crC * w0;
+            const ig = cgA * w2 + cgB * w1 + cgC * w0;
+            const ib = cbA * w2 + cbB * w1 + cbC * w0;
+            let tr = ir / vcolAvg[0], tg = ig / vcolAvg[1], tb = ib / vcolAvg[2];
+            tr = tr < 0.35 ? 0.35 : tr > 2.3 ? 2.3 : tr;
+            tg = tg < 0.35 ? 0.35 : tg > 2.3 ? 2.3 : tg;
+            tb = tb < 0.35 ? 0.35 : tb > 2.3 ? 2.3 : tb;
+            src = [
+              Math.min(255, Math.round(src[0] * tr)),
+              Math.min(255, Math.round(src[1] * tg)),
+              Math.min(255, Math.round(src[2] * tb)),
+            ];
+          }
+          if (bumpOk) {
+            // Рельеф: яркость тексли — высота. Градиент вдоль экранной
+            // проекции света поднимает или прижимает тон: волокна дерева,
+            // царапины металла и швы кладки читаются как рельеф, а не как
+            // плоская картинка.
+            const lumAt = (du, dv) => {
+              const p = sampleTexture(texture, u + du, v + dv);
+              return p ? (0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2]) / 255 : 0.5;
+            };
+            const gx = (lumAt(dudX, dvdX) - lumAt(-dudX, -dvdX)) * 0.5;
+            const gy = (lumAt(dudY, dvdY) - lumAt(-dudY, -dvdY)) * 0.5;
+            let bump = (gx * ldx + gy * ldy) * 1.15 * relief;
+            if (bump > 0.34) bump = 0.34; else if (bump < -0.34) bump = -0.34;
+            shadePx = shade + bump;
+            if (shadePx < 0.06) shadePx = 0.06; else if (shadePx > 1.3) shadePx = 1.3;
+          }
+        }
+        rgb[idx * 3] = Math.min(255, Math.round(src[0] * shadePx + 255 * spec * 0.28));
+        rgb[idx * 3 + 1] = Math.min(255, Math.round(src[1] * shadePx + 255 * spec * 0.28));
+        rgb[idx * 3 + 2] = Math.min(255, Math.round(src[2] * shadePx + 255 * spec * 0.28));
       }
     }
   }
@@ -671,7 +816,9 @@ function renderViewSvg(positions, indices, view, { width, height, color }) {
       fill,
     });
   }
-  tris.sort((a, b) => a.depth - b.depth);
+  // Художник: дальние грани рисуются первыми, ближняя перекрывает их.
+  // look смотрит В СЦЕНУ, поэтому дальние — это БОЛЬШИЕ depth.
+  tris.sort((a, b) => b.depth - a.depth);
   return tris.map((t) => `<polygon points="${t.points}" fill="${t.fill}" stroke="none"/>`).join('');
 }
 
@@ -685,10 +832,22 @@ export function renderMeshViews(positions, indices, {
   format = 'png',
   color = '#8fb8d8',
   labels = true,
+  uvs = null,
+  texture = null,
+  colors = null,
 } = {}) {
+  // Регистр не должен ломать имя: 'isoFront' после toLowerCase превращался в
+  // 'isofront', которого в VIEW_AXES нет, и вид молча выбрасывался — список
+  // оставался пустым, а вызывающий получал RC-103 «неизвестные виды» на
+  // правильном имени.
   const list = (Array.isArray(views) && views.length ? views : ['front', 'iso', 'top'])
-    .map((v) => String(v).toLowerCase())
-    .filter((v) => VIEW_AXES[v]);
+    .map((v) => {
+      const key = String(v);
+      if (VIEW_AXES[key]) return key;
+      const lower = key.toLowerCase();
+      return Object.keys(VIEW_AXES).find((k) => k.toLowerCase() === lower) || null;
+    })
+    .filter(Boolean);
   if (!list.length) {
     throw new RatCoreError('RC-103', `Неизвестные виды: ${views.join(', ')}`,
       `Допустимы: ${Object.keys(VIEW_AXES).join(', ')}.`);
@@ -709,7 +868,7 @@ export function renderMeshViews(positions, indices, {
   }
   const rgb = new Uint8Array(width * height * 3).fill(0);
   list.forEach((name, i) => {
-    const tile = renderView(positions, indices, VIEW_AXES[name], { width: px, height: px, color });
+    const tile = renderView(positions, indices, VIEW_AXES[name], { width: px, height: px, color, uvs, texture, colors });
     for (let y = 0; y < px; y++) {
       for (let x = 0; x < px; x++) {
         const src = (y * px + x) * 3;

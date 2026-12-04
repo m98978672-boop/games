@@ -64,7 +64,7 @@ export function createToolGuardVault() {
     mintClaimed = true;
 
     return Object.freeze({
-      mintMesh({ buffers, bounds, triCount, provenance, validated = false }) {
+      mintMesh({ buffers, bounds, triCount, provenance, validated = false, atlasTexture = null }) {
         const id = `mesh_${String(nextMeshId++).padStart(5, '0')}`;
         const copyBuffers = {
           positions: new Float32Array(buffers.positions),
@@ -83,6 +83,12 @@ export function createToolGuardVault() {
           contentHash,
           provenance: Object.freeze({ ...provenance }),
           validated: Boolean(validated),
+          // Атлас материалов (mesh-atlas.js): текстура, собранная из фактур
+          // деталей. Едет ВМЕСТЕ с мешем — build.snapshot берёт её, если
+          // вызывающий не передал texture явно. Не входит в контрольную
+          // сумму: это ссылка на другой запечатанный объект, он проверяется
+          // своей суммой при чтении.
+          atlasTexture: atlasTexture || null,
         };
         meshStore.set(id, entry);
 
@@ -106,7 +112,7 @@ export function createToolGuardVault() {
         return handle;
       },
 
-      mintTexture({ width, height, pixels, normals = null, damagedPixels = null, provenance }) {
+      mintTexture({ width, height, pixels, normals = null, damagedPixels = null, provenance, relief = 1 }) {
         const id = `tex_${String(nextTexId++).padStart(5, '0')}`;
         const copy = {
           width,
@@ -114,6 +120,10 @@ export function createToolGuardVault() {
           pixels: new Uint32Array(pixels),
           normals: normals ? new Uint32Array(normals) : null,
           damagedPixels: damagedPixels ? new Uint32Array(damagedPixels) : null,
+          // Насколько сильно детали стоят в рельефном свете (0..~1.5).
+          // Не входит в контрольную сумму (она по пикселям), это подсказка
+          // рендеру, а не часть изображения.
+          relief: Number.isFinite(Number(relief)) ? Number(relief) : 1,
         };
         const contentHash = hashTextureData(copy);
         const entry = {

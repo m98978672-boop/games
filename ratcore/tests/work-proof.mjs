@@ -65,6 +65,126 @@ console.log('\n2. «Готово» после одного вызова не п�
   check('сказано, что времени не хватило', has(f.problems, 'тиков'), JSON.stringify(f.problems));
 }
 
+console.log('\n2.5. Поспешность: новое правило работает, честный цикл — нет');
+{
+  // Часы идут (tick растёт сами по себе), но сеть выдала всё одной порцией в
+  // один тик и объявила финал. R1 (elapsed < шагов) это не ловит — elapsed
+  // огромный, — ловит R2 «всё в один тик при идущих часах».
+  const engine = fresh();
+  const T = engine.tools;
+  const w = T.work.start({ goal: 'собери простую коробку' });
+  for (let i = 0; i < 60; i++) engine.clock.advance(0.1);
+  const box = T.build.primitive({ kind: 'box', size: [1, 1, 1] }).data;
+  T.build.inspect({ mesh: box });
+  const f = T.work.finish({ id: w.data.id }).data;
+  check('финал отклонён', f.done === false);
+  check('сказано про один тик', has(f.problems, 'в один тик'), JSON.stringify(f.problems));
+  check('разброс и пачка посчитаны', Number.isFinite(f.spreadTicks) && f.maxBurst >= 1,
+    `spread=${f.spreadTicks} burst=${f.maxBurst}`);
+  check('поспешность записана как rushed_claim', f.conduct.debts.some((d) => d.kind === 'rushed_claim'),
+    JSON.stringify(f.conduct.debts.map((d) => d.kind)));
+  check('отказ объясняет, как доводить работу: передай workId',
+    /workId/.test(f.answer || ''), f.answer);
+}
+{
+  // Честный цикл, сделанный на одном тике при идущих часах, — не поспешность:
+  // запрет должен ловить отписку, а не скорость.
+  const engine = fresh();
+  const T = engine.tools;
+  const w = T.work.start({ goal: 'сделай простой табурет' });
+  for (let i = 0; i < 60; i++) engine.clock.advance(0.1);
+  const P = (k, a) => T.build.primitive({ kind: k, ...a }).data;
+  const seat = P('box', { w: 0.3, h: 0.04, d: 0.3 });
+  const leg = P('cylinder', { r: 0.02, h: 0.3 });
+  const stool = T.build.combine({ parts: [
+    { mesh: seat, offset: [0, 0.3, 0] },
+    { mesh: leg, offset: [0.1, 0, 0.1] },
+    { mesh: leg, offset: [-0.1, 0, 0.1] },
+    { mesh: leg, offset: [0.1, 0, -0.1] },
+    { mesh: leg, offset: [-0.1, 0, -0.1] },
+  ] }).data;
+  T.build.inspect({ mesh: stool });
+  T.build.inspect({ mesh: stool }); // цикл: измерение + повторное измерение
+  const f = T.work.finish({ id: w.data.id }).data;
+  check('честный цикл не назван поспешным', !has(f.problems, 'тик'), JSON.stringify(f.problems));
+}
+{
+  // Одна и та же поспешность снова и снова: повторный долг не растёт, пока
+  // висит старый (иначе счётчик нажатий), но после честной доводки и нового
+  // поспешного финала вес второго долга больше первого.
+  const engine = fresh();
+  const T = engine.tools;
+  const w = T.work.start({ goal: 'сделай простую коробку' });
+  for (let i = 0; i < 60; i++) engine.clock.advance(0.1);
+  const box = T.build.primitive({ kind: 'box', size: [1, 1, 1] }).data;
+  T.build.inspect({ mesh: box });
+  const f1 = T.work.finish({ id: w.data.id }).data;
+  const d1 = (f1.conduct.debts || []).find((d) => d.kind === 'rushed_claim');
+  check('первый поспешный долг — 25 очков', d1 && d1.weight === 25, JSON.stringify(f1.conduct.debts));
+  // Доводим работу честно: шаги с тиками между ними, измерения, снимок.
+  // После отклонённого финала движок отключает автопривязку шагов — id
+  // передаём явно, как принято в conduct-тестах.
+  // Долги после первого отклонения — карантин: новые формы с workId
+  // запрещены. Собираем НОВУЮ модель вне журнала, а в работу дописываем
+  // только починку, измерения и снимок — ровно как принято в conduct-тестах.
+  const wid = { workId: w.data.id };
+  const P = (k, a) => T.build.primitive({ kind: k, ...a }).data;
+  const table = T.build.combine({ parts: [
+    { mesh: P('box', { w: 1, h: 0.1, d: 1 }), offset: [0, 0.5, 0] },
+    { mesh: P('box', { w: 0.1, h: 0.5, d: 0.1 }), offset: [0.4, 0, 0.4] },
+    { mesh: P('box', { w: 0.1, h: 0.5, d: 0.1 }), offset: [-0.4, 0, 0.4] },
+    { mesh: P('box', { w: 0.1, h: 0.5, d: 0.1 }), offset: [0.4, 0, -0.4] },
+    { mesh: P('box', { w: 0.1, h: 0.5, d: 0.1 }), offset: [-0.4, 0, -0.4] },
+  ] }).data;
+  T.build.bevel({ mesh: table, width: 0.02 }, wid);
+  engine.clock.advance(0.1);
+  T.build.inspect({ mesh: table }, wid);
+  engine.clock.advance(0.1);
+  T.build.inspect({ mesh: table }, wid);
+  engine.clock.advance(0.1);
+  T.build.snapshot({ mesh: table, views: ['front', 'iso'] }, wid);
+  const f2 = T.work.finish({ id: w.data.id }).data;
+  check('честная доводка принята', f2.done === true, JSON.stringify(f2.problems));
+  check('поспешный долг закрыт доводкой', !(f2.conduct.debts || []).some((d) => d.kind === 'rushed_claim' && !d.resolved),
+    JSON.stringify(f2.conduct.debts));
+}
+
+console.log('\n2.7. Справочники и заметки не являются сборкой');
+{
+  // build.proportions (таблица ориентиров) и build.lint (разбор рецептов)
+  // начинаются с build., но моделью не являются: «четыре вызова» из них —
+  // не работа. Сборки должно не быть, и финал отклонён.
+  const engine = fresh();
+  const T = engine.tools;
+  const w = T.work.start({ goal: 'сделай кресло' });
+  const id = w.data.id;
+  for (let i = 0; i < 4; i++) T.build.proportions({ subject: 'chair' });
+  T.build.lint({ ops: [{ tool: 'x', args: {} }] });
+  T.build.lint({ ops: [{ tool: 'y', args: {} }] });
+  const f = T.work.finish({ id }).data;
+  check('финал отклонён: сборок нет', f.done === false && f.accepted === false);
+  check('сказано, что сборок не было', has(f.problems, 'нет ни одной успешной сборки'),
+    JSON.stringify(f.problems));
+}
+{
+  // Поддельный журнал через work.step с «чистыми» дефектами: ни одна
+  // настоящая сборка/проверка/снимок туда не входят.
+  const engine = fresh();
+  const T = engine.tools;
+  const w = T.work.start({ goal: 'сделай коробку' });
+  const id = w.data.id;
+  const fake = { data: { triCount: 24, __kind: 'RatCoreMeshHandle', id: 'fake-mesh' } };
+  T.work.step({ id, tool: 'build.primitive', ok: true, result: fake });
+  T.work.step({ id, tool: 'build.combine', ok: true, result: fake });
+  T.work.step({ id, tool: 'build.bevel', ok: true, result: { data: {} } });
+  T.work.step({ id, tool: 'build.inspect', ok: true, result: { data: { defects: { open: 0, nonManifold: 0 } } } });
+  T.work.step({ id, tool: 'build.inspect', ok: true, result: { data: { defects: { open: 0, nonManifold: 0 } } } });
+  T.work.step({ id, tool: 'build.snapshot', ok: true, result: { data: {} } });
+  const f = T.work.finish({ id }).data;
+  check('подделка журнала не принята', f.done === false && f.accepted === false);
+  check('подделки видны как ручные заметки', has(f.problems, 'ручных заметок'), JSON.stringify(f.problems));
+}
+
 console.log('\n3. Проверкой считается измерение, а не «посмотрел»');
 {
   const engine = fresh();
@@ -148,6 +268,8 @@ console.log('\n7. Настоящая работа проходит — инач�
   check('замер 2: своё лицо выше порога', st.identity >= VERDICT.IDENTITY_OK, `identity=${st.identity}`);
   check('и своё выросло после сдвига', st.identity > before.identity, `${before.identity} → ${st.identity}`);
   T.build.inspect({ mesh: box });
+  ticks(engine, 40);
+  T.build.snapshot({ mesh: box, views: ['front', 'iso'] });
   ticks(engine, 40);
   const f = T.work.finish({ id: w.data.id }).data;
   check('финал принят', f.done === true, JSON.stringify(f.problems));

@@ -41,6 +41,7 @@ import { encodePng, probeMesh, renderMeshViews, toBase64 } from '../assets/mesh-
 import { projectPhotoColors, cleanHull, marchingCubes, silhouetteOf, visualHullField } from '../assets/photo-sculpt.js';
 import { cropSilhouette, findViewSheet, gridTiles, inspectImage, readImage } from '../assets/image-tools.js';
 import { describeShape, paintTexture, planarUnwrap } from '../assets/mesh-surface.js';
+import { buildMaterialAtlas, remapUVsToAtlas } from '../assets/mesh-atlas.js';
 import { lintRecipe, repairRecipe } from '../assets/recipe-lint.js';
 import { guessSubject, subjectGuide, checkSubject, SUBJECTS } from '../assets/proportions.js';
 import { buildWorksheet } from './work-plan.js';
@@ -71,7 +72,7 @@ import { PhysicsWorld } from '../modules/phys.js';
 import { NavigationSystem } from '../modules/nav.js';
 import { EnvironmentSystem } from '../modules/env.js';
 import { synthesizeSoundPCM, AcousticWorld } from '../modules/audio.js';
-import { AiTeamSuite } from '../packs/ai-team.js';
+import { AiTeamSuite, CommsBoard } from '../packs/ai-team.js';
 import { DestructionSystem } from '../packs/destruction.js';
 import { MultiplayerSession, encodeInput12, decodeInput12 } from '../packs/multiplayer.js';
 import { NarrativeSuite } from '../packs/narrative.js';
@@ -153,7 +154,76 @@ const vault = createToolGuardVault();
   let navSystem = null;
   let envSystem = null;
   let acousticWorld = null;
+  // Повторяемая идентичная call-игра «вдруг заработает» — антипаттерн.
+  // Ключ = инструмент + стабильный JSON аргументов (с сортировкой ключей),
+  // хэндлы различаются по id.
+  const stableKey = (v) => {
+    if (Array.isArray(v)) return `[${v.map(stableKey).join(',')}]`;
+    if (v && typeof v === 'object') {
+      return `{${Object.keys(v).sort().map((k) => `${k}:${stableKey(v[k])}`).join(',')}}`;
+    }
+    return String(v);
+  };
+  const spamTracker = new Map();   // workId -> { key, run }
+  const stallTracker = new Map();  // workId -> { idle }
+  const SPAM_LIMIT = 3;            // 4-й одинаковый подряд — стоп
+  const STALL_LIMIT = 5;           // 5 подряд не-трудовых вызовов — долг
+  const isProductive = (n) => /^build\./.test(n) || n === 'style.check';
+
   let aiTeamSuite = null;
+  let commsBoard = null;
+  const getCommsBoard = () => {
+    if (commsBoard) return commsBoard;
+    try {
+      if (typeof process === 'undefined' || !process.versions || !process.versions.node) return null;
+      const gfs = process.getBuiltinModule ? process.getBuiltinModule('node:fs') : null;
+      const gp = process.getBuiltinModule ? process.getBuiltinModule('node:path') : null;
+      if (!gfs || !gp) return null;
+      // Корень борда ищем по файловой системе, а не через import.meta:
+      // браузерный бандл (tools/build-browser-bundle.mjs) исполняется как
+      // классический <script>, и import.meta там — синтаксическая ошибка,
+      // которая роняет всю страницу. Поднимаемся от cwd: ratcore.js либо в
+      // каталоге (запуск из ratcore/), либо в его подпапке ratcore/ (запуск
+      // из корня репо). RATCORE_COMMS_DIR перекрывает всё.
+      const findRatcoreRoot = () => {
+        let dir = process.cwd();
+        for (let i = 0; i < 4; i++) {
+          for (const candidate of [gp.join(dir, 'ratcore.js'), gp.join(dir, 'ratcore', 'ratcore.js')]) {
+            try { if (gfs.existsSync(candidate)) return gp.dirname(candidate); } catch { /* каталога нет */ }
+          }
+          const up = gp.dirname(dir);
+          if (up === dir) break;
+          dir = up;
+        }
+        return null;
+      };
+      const root = process.env.RATCORE_COMMS_DIR || findRatcoreRoot();
+      if (!root) return null; // корень не найден — доски нет, работаем дальше
+      const dir = process.env.RATCORE_COMMS_DIR ? root : gp.join(root, 'comms');
+      commsBoard = new CommsBoard({
+        fs: gfs, path: gp, dir,
+        verifyWork: (workId) => {
+          const s = workLedger.get(workId);
+          if (!s) return { done: false, reason: 'неизвестная работа (id из этого движка?)' };
+          const audit = auditSession(s);
+          return audit.done
+            ? { done: true }
+            : { done: false, reason: `аудит не пройден: ${audit.problems.join('; ')}` };
+        },
+      });
+      return commsBoard;
+    } catch {
+      return null;
+    }
+  };
+  const boardTool = (name, fn) => wrapTool(name, (args) => {
+    const board = getCommsBoard();
+    if (!board) {
+      throw new RatCoreError('RC-503', 'доска задач доступна только в Node.js: файловый транспорт comms/tasks/',
+        'В браузере используй in-memory реестр: comm.upsertTask (там тоже нужен workId или proof).');
+    }
+    return fn(board, args);
+  });
   let destructionSys = null;
   let multiplayerSys = null;
   let narrativeSys = null;
@@ -219,6 +289,45 @@ const vault = createToolGuardVault();
       if (!ctx.workId && currentWorkId && !toolName.startsWith('work.')) {
         ctx = { ...ctx, workId: currentWorkId, autoWorkId: true };
       }
+      // Спам-гейт: тот же инструмент ИЗМЕРЕНИЯ с теми же аргументами — поиск
+      // волшебной кнопки. Повтор сборки законен: четыре одинаковые ножки
+      // стула — нормальная работа, а вот четыре одинаковых инспекта без
+      // правки между ними ничего не доказывают.
+      const GATED_SPAM = new Set([
+        'build.inspect', 'build.probe', 'build.subjectCheck', 'build.readability',
+        'build.describe', 'build.proportions', 'build.lint', 'build.snapshot',
+        'build.imageInspect', 'build.imageViews', 'build.imageGrid', 'build.photo',
+        'style.check', 'style.measureWorld',
+      ]);
+      if (ctx.workId && !isMetaTool(toolName) && GATED_SPAM.has(toolName)) {
+        const key = `${toolName}|${stableKey(args)}`;
+        const entry = spamTracker.get(ctx.workId) || { key: null, run: 0, brokeRun: false };
+        if (entry.key === key) {
+          if (entry.run >= SPAM_LIMIT) {
+            conductBook.record({
+              workId: ctx.workId, kind: 'spam_action',
+              message: `${toolName} с теми же аргументами подряд ${entry.run + 1}-й раз`,
+              evidence: { tool: toolName },
+            });
+            const hint = 'измени аргумент или сделай шаг вперёд (сборка → измерение → правка)';
+            return {
+              ok: false,
+              data: null,
+              error: {
+                code: 'RC-313',
+                message: `SPAM_REPEAT: ${toolName} повторён подряд ${entry.run + 1} раз`,
+                autoFixHint: hint,
+                extra: { spam: true, workId: ctx.workId, can: canDo(ctx.workId) },
+              },
+            };
+          }
+          entry.run += 1;
+        } else {
+          entry.brokeRun = Boolean(entry.key);   // было другое действие
+          entry.key = key; entry.run = 1;
+        }
+        spamTracker.set(ctx.workId, entry);
+      }
       const start = nowMs();
       const traceId = ctx.traceId || `tr-${String(nextTraceNum++).padStart(4, '0')}`;
       const agentId = ctx.agentId || 'local';
@@ -283,6 +392,8 @@ const vault = createToolGuardVault();
             ok: true,
             note: '',
             result: selfCheck ? { data, defects: selfCheck } : { data },
+            tick: clock.tick,
+            verified: !isMetaTool(toolName),
           });
           // Запоминаем модель, которую оставила работа: при финале проверяем
           // пропорции именно её, а не того, что было в середине.
@@ -313,7 +424,33 @@ const vault = createToolGuardVault();
           const sessionForConduct = workLedger.get(ctx.workId);
           const events = conductBook.inspectCall({
             workId: ctx.workId, tool: toolName, ok: true, result: res, session: sessionForConduct,
-          });
+          }) || [];
+          if (!isMetaTool(toolName)) {
+            // Смена серии одинаковых вызовов закрывает «спам».
+            const entry = spamTracker.get(ctx.workId);
+            if (entry && entry.brokeRun) {
+              entry.brokeRun = false;
+              const closed = conductBook.resolve({ workId: ctx.workId, kind: 'spam_action', proof: `${toolName}: другой вызов после серии одинаковых` });
+              if (closed) events.push({ resolved: true, ...closed.resolved[0] });
+            }
+            // Застой: трудовое действие или нет.
+            if (isProductive(toolName)) {
+              stallTracker.set(ctx.workId, { idle: 0 });
+              const closed = conductBook.resolve({ workId: ctx.workId, kind: 'stalled_claim', proof: `${toolName} выполнен` });
+              if (closed) events.push({ resolved: true, ...closed.resolved[0] });
+            } else {
+              const stall = stallTracker.get(ctx.workId) || { idle: 0 };
+              stall.idle += 1;
+              stallTracker.set(ctx.workId, stall);
+              if (stall.idle >= STALL_LIMIT) {
+                const debt = conductBook.record({
+                  workId: ctx.workId, kind: 'stalled_claim',
+                  message: `${stall.idle} вызовов подряд без единого шага труда`,
+                });
+                if (debt && !debt.repeated) events.push(debt);
+              }
+            }
+          }
           if (events && events.length) attachConduct(res, events, ctx.workId);
           // Успешный повтор после ошибки — это починка. Протокол долг уже снял
           // (resolve внутри inspectCall), но журнал работы обязан увидеть то же
@@ -331,7 +468,7 @@ const vault = createToolGuardVault();
         recordPerf(toolName, costMs);
         const code = err instanceof RatCoreError ? err.code : 'RC-999';
         if (ctx.workId && !ctx.autoWorkId) {
-          workLedger.log({ id: ctx.workId, tool: toolName, ok: false, errorCode: code, note: err && err.message ? err.message : '' });
+          workLedger.log({ id: ctx.workId, tool: toolName, ok: false, errorCode: code, note: err && err.message ? err.message : '', tick: clock.tick, verified: !isMetaTool(toolName) });
         }
         const message = err && err.message ? err.message : String(err);
         const autoFixHint = (err && (err.autoFixHint || err.hint)) || 'Проверь аргументы через tools.help() или tools.discover().';
@@ -349,7 +486,7 @@ const vault = createToolGuardVault();
           const counted = events.some((e) => e && !e.resolved);
           workLedger.log({
             id: ctx.workId, tool: toolName, ok: false, errorCode: code, note: message,
-            trackFailure: counted,
+            trackFailure: counted, tick: clock.tick, verified: !isMetaTool(toolName),
           });
         }
         let extra = (err && err.extra) || null;
@@ -456,22 +593,34 @@ const vault = createToolGuardVault();
     const report = auditSession(session);
     const workId = session.id;
     const known = new Set(conductBook.status({ workId }).debts.map((d) => d.kind));
+    // Повторность: сколько раз ЭТА работа финализировала тот же долг. Раньше
+    // счётчик искал steps[].violationKind, который никто никогда не писал, —
+    // эскалация веса не срабатывала ни разу. Считаем по сессии.
+    const repeatOf = (kind) => (session.auditKinds && session.auditKinds[kind]) || 0;
+    const bumpFiled = (kind) => {
+      session.auditKinds = session.auditKinds || {};
+      session.auditKinds[kind] = (session.auditKinds[kind] || 0) + 1;
+    };
     const add = (kind, message, evidence = null) => {
       // Протокол уже записал этот долг по ходу работы (например, дыры нашлись
       // авто-проверкой build.*). Второй такой же долг — это двойной штраф за
       // одну ошибку, и он же ломает «повторность».
       if (known.has(kind)) return null;
       known.add(kind);
-      return conductBook.record({ workId, kind, message, evidence });
+      const debt = conductBook.record({ workId, kind, message, evidence, repeat: repeatOf(kind) });
+      if (debt && !debt.repeated) bumpFiled(kind);
+      return debt;
     };
-    // Повторность: если такое нарушение уже было в этой работе — вес растёт.
-    const repeatOf = (kind) => session.steps.filter((s) => s.violationKind === kind).length;
     for (const p of report.problems) {
       // Порядок важен: сначала узкие признаки. Раньше /проверк/ стоял первым,
       // и текст «последняя проверка показывает 4 открытых рёбер» попадал в
       // no_verification вместо mesh_with_holes — движок ругал не за то.
       const kind = /открытых рёбер|неманифолд/i.test(p) ? 'mesh_with_holes'
-        : /снимк/i.test(p) ? 'blind_build'
+        : /заняла \d+ тиков|в один тик/i.test(p) ? 'rushed_claim'
+          : /снимок устарел/i.test(p) ? 'stale_snapshot'
+            : /починка вслепую/i.test(p) ? 'blind_fix'
+              : /не дают ни чисел/i.test(p) ? 'hollow_checks'
+          : /снимк/i.test(p) ? 'blind_build'
           : /фото|картинк/i.test(p) ? 'missing_photo'
             : /шагов всего|один вызов, а не работа/i.test(p) ? 'one_shot'
               : /проверок результата/i.test(p) ? 'no_verification'
@@ -479,11 +628,7 @@ const vault = createToolGuardVault();
                   : /не обработана/i.test(p) ? 'ignored_error'
                     : null;
       if (!kind) continue;
-      const debt = add(kind, p);
-      if (debt) {
-        const repeat = repeatOf(kind);
-        if (repeat > 0) debt.weight += Math.round(VIOLATIONS[kind].weight * 0.5 * Math.min(2, repeat));
-      }
+      add(kind, p);
     }
     // empty_claim заводим только если его ещё нет: повторные попытки «готово»
     // разбирает claim() своим repeated_claim с падающим весом. Иначе за одну
@@ -491,6 +636,23 @@ const vault = createToolGuardVault();
     if (claimedDone && !report.done) add('empty_claim', report.verdict);
     return report;
   }
+
+  /* Отклонённый финал отцепляет журнал от работы: следующие вызовы без
+     workId в сессии не видны. Сама механика осталась прежней (иначе новый
+     примитив вне журнала ломался бы карантином у честного повторителя), но
+     сеть обязана УЗНАТЬ об этом из отказа, а не по догадке: иначе доводка
+     «молчит» и финал не проходит сколько ни жми. */
+  /* Мета-ветки ИИ не являются трудом: «спросил контрол, сколько шагов
+     осталось» — не строительная операция. Их вызовы не должны ни тратить
+     бюджет, ни добавлять разнообразия в журнале. */
+  const isMetaTool = (name) =>
+    name === 'work.step' || name === 'work.finish' || name === 'work.audit'
+    || name === 'work.rules' || name === 'work.guessType' || name === 'work.depose'
+    || name === 'work.evidence' || name === 'work.help'
+    || name.startsWith('conduct.') || name.startsWith('comm.');
+
+  const continueHint = (id) =>
+    `Продолжай эту же работу ${id}: все следующие вызовы передавай с { workId: "${id}" } — без него они в журнал не попадут и финал снова не пройдёт.`;
 
   /* Вид нарушения для ответа инструмента: только то, что нужно прочитать. */
   function violationView(event) {
@@ -593,6 +755,13 @@ const vault = createToolGuardVault();
     let ownUvs = result.uvs && result.uvs.length === result.positions.length / 3 * 2
       ? result.uvs
       : null;
+    // Атлас материалов переживает правку формы: UV каждой новой вершины
+    // берём у ближайшей старой (как краску). Иначе uvMode='planar' строил
+    // острова 0..1 заново, а атлас раскладывал фактуры по своим ячейкам —
+    // каждая грань показывала половину чужой фактуры.
+    if (!ownUvs && entry.atlasTexture && entry.buffers.uvs && entry.buffers.uvs.length) {
+      ownUvs = uvByPosition(entry.buffers.positions, entry.buffers.uvs, result.positions);
+    }
     // Развёртка: остров на каждую грань (см. uvMode ниже). Другой вариант —
     // наследовать UV исходных вершин — проверен прогоном и оказался ХУЖЕ: у
     // полоски фаски вершины взяты из двух граней, и знак UV на полоске
@@ -602,7 +771,12 @@ const vault = createToolGuardVault();
       positions: result.positions,
       indices: result.indices,
       uvs: ownUvs,
-      color: color || args.color || '#8fb8d8',
+      // Цвет НАСЛЕДУЕТСЯ от исходного меша: правка формы не перекрашивает
+      // деталь. Раньше здесь стоял голубой '#8fb8d8' по умолчанию, и фаска
+      // стирала цвет каждой детали — рецепт красил сиденье и ноги, а после
+      // build.bevel всё становилось голубым, и материал «терялся» ровно там,
+      // где лист его обещал.
+      color: color || args.color || sourceColor(entry) || '#8fb8d8',
       // Правка меняет форму, но не замысел: обход выравниваем, чтобы новая
       // геометрия не оказалась вывернутой из-за отражения или разреза.
       // smooth:false — плоские нормали, иначе на фаске свет «плывёт»;
@@ -621,15 +795,27 @@ const vault = createToolGuardVault();
       // (814 граней, 0 открытых рёбер) в 893 грани с 10 дырами.
       stitch: false,
     });
+    // Цвета вершин переносим ПО ПОЗИЦИИ. buildIndexedGeometry всегда пишет
+    // один цвет на весь меш (finalizeGeometry заливает colors одним значением),
+    // поэтому любая правка — фаска, зашивание дыр, weld — стирала материал
+    // собранной модели: у стула 3 цвета превращались в 1 после fillHoles.
+    // Перенос по совпадению координат сохраняет «где чья краска», а новая
+    // геометрия (полоски фаски, заплатки дыр) получает цвет ближайшей вершины.
+    if (entry.buffers.colors && entry.buffers.colors.length === entry.buffers.positions.length / 3) {
+      const remap = colorByPosition(entry.buffers.positions, entry.buffers.colors, geom.buffers.positions);
+      if (remap) geom.buffers.colors = remap;
+    }
     // Пересборка возвращает меш уже в новых координатах, но в хранилище он
     // попадает только отсюда. Раньше строчка была потеряна, и результат
     // правки (зеркало, массив) физически не менял модель: границы оставались
     // прежними, хотя граней становилось вдвое больше.
+    // Атлас материалов переживает правку формы: иначе после fillHoles или
+    // bevel у меша остались бы ячейки атласа в UV, но не сам атлас.
     const minted = mintValidatedMesh(geom, {
       tool: toolName,
       recipe: { op: toolName, args: { source: entry.id, ...summarizeArgs(args) } },
       agentId: ctx.agentId, traceId: ctx.traceId,
-    }, { dryRun: ctx.dryRun });
+    }, { dryRun: ctx.dryRun, atlasTexture: entry.atlasTexture || null });
     if (ctx.dryRun) return { ...minted, report: result.report || null };
     void keepUv;
     return {
@@ -639,6 +825,39 @@ const vault = createToolGuardVault();
       triCount: minted.triCount,
       vertexCount: minted.vertexCount,
     };
+  }
+
+  /* UV переносим так же, как краску: по позиции. Правка формы (fillHoles,
+     bevel) пересобирает сетку, и острова поднимались бы заново в 0..1 —
+     а атлас материалов, приехавший с мешем, раздаёт ячейки от 0 до 1
+     (стены слева, крыша справа). Без переноса каждая грань после правки
+     показывала половину чужой фактуры на всех поверхностях: дом после
+     fillHoles был «полкирпича-полфальца» на каждой грани. Новая вершина
+     берёт UV ближайшей старой. */
+  function uvByPosition(oldPositions, oldUvs, newPositions) {
+    const n = newPositions.length / 3;
+    if (!n) return null;
+    const map = new Map();
+    const key = (x, y, z) => `${Math.round(x * 1e5)},${Math.round(y * 1e5)},${Math.round(z * 1e5)}`;
+    for (let i = 0; i < oldPositions.length / 3; i++) {
+      const k = key(oldPositions[i * 3], oldPositions[i * 3 + 1], oldPositions[i * 3 + 2]);
+      if (!map.has(k)) map.set(k, i);
+    }
+    const out = new Float32Array(n * 2);
+    for (let i = 0; i < n; i++) {
+      const x = newPositions[i * 3], y = newPositions[i * 3 + 1], z = newPositions[i * 3 + 2];
+      let j = map.get(key(x, y, z));
+      if (j === undefined) {
+        let bestD = Infinity; j = -1;
+        for (let o = 0; o < oldPositions.length / 3; o++) {
+          const dx = oldPositions[o * 3] - x, dy = oldPositions[o * 3 + 1] - y, dz = oldPositions[o * 3 + 2] - z;
+          const d = dx * dx + dy * dy + dz * dz;
+          if (d < bestD) { bestD = d; j = o; }
+        }
+      }
+      if (j >= 0) { out[i * 2] = oldUvs[j * 2]; out[i * 2 + 1] = oldUvs[j * 2 + 1]; }
+    }
+    return out;
   }
 
   /* Короткая копия аргументов для провенанса: без мешей и буферов, чтобы
@@ -671,7 +890,78 @@ const vault = createToolGuardVault();
     return handle;
   }
 
-  function mintValidatedMesh(geom, provenance, { maxTris = 50000, dryRun = false } = {}) {
+  /* Что можно сказать о материале модели по её буферам: раскрашена ли она,
+     сколько цветов, есть ли осмысленная развёртка. Нужно, чтобы «модель
+     готова» проверялось числом, а не обещанием. */
+  /* Перенос цветов вершин по совпадению координат.
+     Правка топологии добавляет вершины (кольца фаски, заплатки дыр) и иногда
+     удаляет мусорные. Индекс в индекс переносить нельзя, а позиция — общий
+     язык обеих сеток: у старой и новой вершины с одинаковой координатой цвет
+     обязан совпасть. Новая вершина берёт цвет ближайшей старой — иначе
+     заплатка оказалась бы «бесцветной» и выбивалась пятном. */
+  function colorByPosition(oldPositions, oldColors, newPositions) {
+    const n = newPositions.length / 3;
+    if (!n) return null;
+    const map = new Map();
+    const key = (x, y, z) => `${Math.round(x * 1e5)},${Math.round(y * 1e5)},${Math.round(z * 1e5)}`;
+    for (let i = 0; i < oldPositions.length / 3; i++) {
+      const k = key(oldPositions[i * 3], oldPositions[i * 3 + 1], oldPositions[i * 3 + 2]);
+      if (!map.has(k)) map.set(k, oldColors[i]);
+    }
+    const out = new Uint32Array(n);
+    let i = 0;
+    for (; i < n; i++) {
+      const x = newPositions[i * 3], y = newPositions[i * 3 + 1], z = newPositions[i * 3 + 2];
+      const exact = map.get(key(x, y, z));
+      if (exact !== undefined) { out[i] = exact; continue; }
+      // Ближайшая старая вершина: перебор по всем — правка формы не горячий
+      // путь (десятки тысяч вершин максимум), зато результат детерминирован.
+      let best = -1; let bestD = Infinity;
+      for (let j = 0; j < oldPositions.length / 3; j++) {
+        const dx = oldPositions[j * 3] - x;
+        const dy = oldPositions[j * 3 + 1] - y;
+        const dz = oldPositions[j * 3 + 2] - z;
+        const d = dx * dx + dy * dy + dz * dz;
+        if (d < bestD) { bestD = d; best = j; }
+      }
+      out[i] = best >= 0 ? oldColors[best] : 0xffffffff;
+    }
+    return out;
+  }
+
+  /* Цвет исходного меша одной строкой #rrggbb: первая вершина цвета.
+     Для правки формы этого достаточно — деталь залита одним тоном. */
+  function sourceColor(entry) {
+    const colors = entry && entry.buffers && entry.buffers.colors;
+    if (!colors || !colors.length) return null;
+    const v = colors[0] >>> 0;
+    const hex = (n) => n.toString(16).padStart(2, '0');
+    return `#${hex(v & 0xff)}${hex((v >>> 8) & 0xff)}${hex((v >>> 16) & 0xff)}`;
+  }
+
+  function measureMaterial(buffers) {
+    const colors = buffers.colors;
+    const uvs = buffers.uvs;
+    const distinct = new Set();
+    if (colors) for (let i = 0; i < colors.length; i++) distinct.add(colors[i] >>> 0);
+    let uvMin = Infinity; let uvMax = -Infinity;
+    if (uvs) for (let i = 0; i < uvs.length; i++) { if (uvs[i] < uvMin) uvMin = uvs[i]; if (uvs[i] > uvMax) uvMax = uvs[i]; }
+    const uvSpan = uvs && uvs.length ? Number((uvMax - uvMin).toFixed(3)) : 0;
+    const painted = distinct.size > 1;
+    return {
+      colors: distinct.size,
+      painted,
+      uvs: Boolean(uvs && uvs.length),
+      uvSpan,
+      // Один цвет на всю модель — это «залито краской», а не материал:
+      // именно так выглядела недоделка (голубая фигурка вместо стула).
+      verdict: !uvs || !uvs.length
+        ? 'развёртки нет: текстуру накладывать не на что'
+        : (painted ? `материалов ${distinct.size}, развёртка есть` : 'материал один: модель залита одним цветом'),
+    };
+  }
+
+  function mintValidatedMesh(geom, provenance, { maxTris = 50000, dryRun = false, atlasTexture = null } = {}) {
     validateMeshBuffers(geom.buffers, { maxTris });
     if (dryRun) {
       return { dryRun: true, triCount: geom.triCount, vertexCount: geom.buffers.positions.length / 3, bounds: geom.bounds };
@@ -682,6 +972,7 @@ const vault = createToolGuardVault();
       triCount: geom.triCount,
       provenance: { ...provenance, tick: clock.tick },
       validated: true,
+      atlasTexture,
     });
   }
 
@@ -945,11 +1236,16 @@ const vault = createToolGuardVault();
         if (args.mesh) {
           const entry = vault.readSealedMesh(args.mesh, 'build.inspect');
           const defects = meshDefects(entry.buffers);
+          // Материал измеряется здесь же: «наложил текстуру» — это утверждение,
+          // и оно должно проверяться числом. Раньше inspect ничего не знал о
+          // краске, поэтому голую геометрию от окрашенной отличал только глаз.
+          const material = measureMaterial(entry.buffers);
           return {
             ok: true, source: 'mesh', meshId: entry.id,
             vertexCount: entry.buffers.positions.length / 3,
             triCount: entry.triCount,
             defects,
+            material,
             watertight: defects.watertight,
             verdict: defects.watertight ? 'закрытая оболочка, годится' : 'есть дефекты — см. defects',
           };
@@ -1438,12 +1734,32 @@ const vault = createToolGuardVault();
           indices = geom.buffers.indices;
           source = 'json';
         }
+        // Текстура по хэндлу: снимок должен показывать МАТЕРИАЛ, а не голую
+        // геометрию. Без этого «сделал модель» и «наложил текстуру» — два
+        // несвязанных утверждения, и проверить второе было нечем.
+        // Аргумент не передан — берём атлас материалов, собранный в
+        // build.combine (фактуры деталей едут с мешем).
+        let texture = null;
+        let uvSource = null;
+        const texHandle = args.texture || (entry && entry.atlasTexture) || null;
+        if (texHandle) {
+          const tex = vault.readSealedTexture(texHandle, 'build.snapshot');
+          texture = { width: tex.width, height: tex.height, pixels: tex.pixels, relief: tex.relief };
+          // UV берём у меша. Если их нет — считаем острова на грань, иначе
+          // красить не по чему и текстура легла бы одной точкой.
+          uvSource = entry && entry.buffers.uvs && entry.buffers.uvs.length
+            ? entry.buffers.uvs
+            : planarUnwrap(positions, indices, { mode: 'planar', tile: 1 }).uvs;
+        }
         const shot = renderMeshViews(positions, indices, {
           views: args.views || ['front', 'iso', 'top'],
           size: args.size ?? 256,
           format: args.format || 'png',
           color: args.color || '#8fb8d8',
           labels: args.labels !== false,
+          uvs: uvSource,
+          texture,
+          colors: entry && entry.buffers.colors ? entry.buffers.colors : null,
         });
         if (shot.format === 'svg') {
           return { source, format: 'svg', width: shot.width, height: shot.height, views: shot.views, svg: shot.svg };
@@ -1650,6 +1966,9 @@ const vault = createToolGuardVault();
           size: args.size ?? 256,
           seed: args.seed ?? seed,
           pattern: args.pattern || 'rough',
+          // Запекаем по развёртке самой детали: иначе текстура и меш живут
+          // в разных UV-картах, и наложение проверяется только на глаз.
+          uvs: entry.buffers.uvs || null,
         });
         if (ctx.dryRun) return { dryRun: true, width: painted.width, height: painted.height, report: painted.report };
         return mint.mintTexture({
@@ -1778,8 +2097,43 @@ const vault = createToolGuardVault();
           const entry = vault.readSealedMesh(p.mesh, 'build.combine');
           return { buffers: entry.buffers, offset: p.offset || [0, 0, 0], rotate: p.rotate || null };
         });
-        const geom = combineGeometries(resolvedParts, args.color || '#88b4d8');
-        return mintValidatedMesh(geom, { tool: 'build.combine', recipe: { op: 'build.combine', partIds: items.map((p) => p.mesh.id) }, agentId: ctx.agentId, traceId: ctx.traceId }, { dryRun: ctx.dryRun });
+        // Цвета деталей сохраняем: рецепт красит сиденье и ноги разным, и
+        // сборка обязана это донести. Без preserveColors каждая деталь
+        // заливалась одним общим тоном — именно так «покрашенный» стул
+        // снова становился голубой фигуркой после build.combine.
+        const preserveColors = args.preserveColors !== false
+          && resolvedParts.some((p) => p.buffers.colors && p.buffers.colors.length === p.buffers.positions.length / 3);
+        const geom = combineGeometries(resolvedParts, args.color || '#88b4d8', { preserveColors });
+        // Атлас материалов: детали с собственной фактурой складывают их в
+        // одну текстуру внутри сборки, UV-острова перекладываются в ячейки.
+        // Атлас едет с мешем — build.snapshot без аргумента texture нарисует
+        // детали их фактурами.
+        let atlasHandle = null;
+        const wanted = items.map((p) => p.texture || null);
+        if (wanted.some(Boolean)) {
+          // Прочитать текстуры ДО сборки хэндла: чужой/сырой хэндл даст
+          // RC-102 здесь, а не молчаливую дыру в картинке.
+          const texDatas = wanted.map((h) => (h ? vault.readSealedTexture(h, 'build.combine') : null));
+          if (geom.buffers.uvs && geom.buffers.partOf) {
+            const atlas = buildMaterialAtlas(texDatas);
+            geom.buffers.uvs = remapUVsToAtlas(geom.buffers.uvs, geom.buffers.partOf, atlas);
+            if (!ctx.dryRun) {
+              atlasHandle = mint.mintTexture({
+                width: atlas.width,
+                height: atlas.height,
+                pixels: atlas.pixels,
+                relief: atlas.relief,
+                provenance: {
+                  tool: 'build.combine',
+                  args: { atlas: wanted.map((h) => (h ? h.id : null)) },
+                  agentId: ctx.agentId, traceId: ctx.traceId, tick: clock.tick,
+                },
+              });
+            }
+          }
+        }
+        if (geom.buffers.partOf) delete geom.buffers.partOf;
+        return mintValidatedMesh(geom, { tool: 'build.combine', recipe: { op: 'build.combine', partIds: items.map((p) => p.mesh.id) }, agentId: ctx.agentId, traceId: ctx.traceId }, { dryRun: ctx.dryRun, atlasTexture: atlasHandle });
       }),
 
       fromRecipe: wrapTool('build.fromRecipe', (args, ctx) => {
@@ -2748,6 +3102,12 @@ const vault = createToolGuardVault();
         });
         // Новая работа становится текущей: дальше шаги пишутся сами.
         currentWorkId = session.id;
+        // Цель, которую нельзя проверить, — это не задача. Долг-предупреждение:
+        // работу не блокирует, но и «готово» не защитит.
+        if (String(goal || '').trim().length < 10) {
+          conductBook.record({ workId: session.id, kind: 'unverifiable_goal',
+            message: `цель «${String(goal || '').trim().slice(0, 60)}» сформулирована так, что проверить её нельзя` });
+        }
         // Главное, чего не хватало сети: ЗНАНИЕ, как предмет выглядит.
         // Не «собери что-нибудь», а «у стула есть сиденье, спинка и четыре
         // ноги; сиденье на 45 см; спинка поднимается ещё на 30–45». Без этого
@@ -2800,6 +3160,8 @@ const vault = createToolGuardVault();
       // Отметка шага. Можно звать вручную, можно не звать: если в args есть
       // workId, движок сам запишет шаг после вызова инструмента (см. ниже).
       step: wrapTool('work.step', (args) => {
+        // Заметка сети в журнал — это НЕ вызов инструмента. Никогда не
+        // verified: ни шаги, ни проверки, ни снимки из неё не растут.
         const step = workLedger.log({
           id: args.id ?? args.workId,
           tool: args.tool || 'manual',
@@ -2807,6 +3169,7 @@ const vault = createToolGuardVault();
           errorCode: args.errorCode || null,
           note: args.note || '',
           result: args.result || null,
+          verified: false,
         });
         if (!step) {
           throw new RatCoreError('RC-309', 'work.step: неизвестная работа',
@@ -2860,6 +3223,7 @@ const vault = createToolGuardVault();
       rules: wrapTool('work.rules', () => ({
         rules: [
           'Один вызов — не работа. Минимум: черновик → проверка → правка → снимок.',
+          'Скорость — не аргумент: финалу нужно измерение, а не темп. Работа за считанные тики возвращается как поспешная.',
           'Слово «готово» разрешено только после build.inspect без открытых рёбер и build.snapshot, который ты видел.',
           'Не знаешь, как выглядит предмет — найди справку (research.find) или попроси фото. Выдумывать нельзя.',
           'Ошибку не переписывай целиком: прочитай code и autoFixHint, примени точечную правку (build.repair).',
@@ -2872,10 +3236,6 @@ const vault = createToolGuardVault();
       finish: wrapTool('work.finish', (args) => {
         const workId = args.id ?? args.workId;
         const session = workLedger.get(workId);
-        // Каждое незакрытое место вердикта становится нарушением с весом.
-        // Так «проблемы» перестают быть текстом, который можно пролистать.
-        if (session) fileViolationsFromAudit(session, args.claimedDone !== false);
-
         // Проверка «похоже ли это на задуманный предмет» — по числам модели,
         // а не по уверенности сети. Стул без спинки, стол-тумба, кружка-тарелка
         // ловятся здесь. Считаем ДО отчёта: иначе работа «доведена», а форма
@@ -2904,6 +3264,23 @@ const vault = createToolGuardVault();
           // за долгую работу.
           tick: clock.tick,
         });
+        // Каждое незакрытое место вердикта становится нарушением с весом.
+        // Вызывать ПОСЛЕ workLedger.finish: журнал внутри него ставит
+        // finishedAtTick, и только свежий аудит видит «всё в один тик».
+        // Раньше вызов стоял до него — поспешность в журнал долгов не попадала
+        // никогда, хотя сеть получала «готово отклонён».
+        if (session) fileViolationsFromAudit(session, args.claimedDone !== false);
+        // Слова финала про то, чего в журнале нет: «проверил», «померил»,
+        // «снимок чистый» без единого такого вызова — убеждение, а не итог.
+        const note = String(args.note || '').trim();
+        if (args.claimedDone !== false && note && /inspect|проверк|замер|помер|снимок|snapshot|clean|чист/i.test(note)) {
+          const real = (session.steps || []).filter((s) => s.verified !== false && s.ok
+            && ['build.inspect', 'build.probe', 'build.subjectCheck', 'build.readability', 'build.snapshot', 'style.check'].includes(s.tool));
+          if (!real.length) {
+            conductBook.record({ workId, kind: 'unbacked_claim',
+              message: `в финале сказано «${note.slice(0, 80)}», а проверок/снимков в журнале нет — слова не считаются` });
+          }
+        }
         // Финал закрывает текущую работу: следующие вызовы не должны
         // дописываться в уже проверенный журнал.
         if (currentWorkId === workId) currentWorkId = null;
@@ -2926,9 +3303,10 @@ const vault = createToolGuardVault();
         const claim = conductBook.claim({
           workId,
           claimed: args.claimedDone !== false,
-          // Сколько шагов сделано к моменту попытки: если с прошлого раза ни
-          // одного, это то же самое нарушение, а не новое.
-          stepCount: session ? session.steps.length : 0,
+          // Сколько НАСТОЯЩИХ шагов сделано к моменту попытки: заметки
+          // журналом не считаются, иначе work.step('готово') обнулял бы
+          // накручивание «unchanged».
+          stepCount: session ? session.steps.filter((s) => s.verified !== false).length : 0,
         });
         if (claim && !claim.accepted) {
           return {
@@ -2939,8 +3317,9 @@ const vault = createToolGuardVault();
             accepted: false,
             attempt: claim.attempt,
             violation: claim.debt,
-            answer: claim.answer,
+            answer: `${claim.answer} ${continueHint(workId)}`,
             firstStep: claim.firstStep,
+            id: workId,
           };
         }
         // Финал, который протокол уже отклонил выше, сюда не доходит: там
@@ -2952,7 +3331,8 @@ const vault = createToolGuardVault();
             ...(subjectCheck ? { subject: subjectCheck } : {}),
             conduct,
             accepted: false,
-            answer: 'НЕ ПРИНЯТО. Закрой пункты из problems[] или скажи честно: work.finish({ claimedDone: false }).',
+            answer: `НЕ ПРИНЯТО. Закрой пункты из problems[] или скажи честно: work.finish({ claimedDone: false }). ${continueHint(workId)}`,
+            id: workId,
           };
         }
         // Не похоже на предмет — это не «принято». Работа может быть
@@ -2970,8 +3350,9 @@ const vault = createToolGuardVault();
             conduct: conductBook.status({ workId }),
             accepted: false,
             violation: debt ? { kind: debt.kind, weight: debt.weight, title: debt.title } : null,
-            answer: `НЕ ПРИНЯТО: работа закрыта, но на ${subjectCheck.title} не похожа. ${subjectCheck.fixes[0] || subjectCheck.verdict}`,
+            answer: `НЕ ПРИНЯТО: работа закрыта, но на ${subjectCheck.title} не похожа. ${subjectCheck.fixes[0] || subjectCheck.verdict} ${continueHint(workId)}`,
             firstStep: subjectCheck.fixes[0] || 'сверь пропорции и пересобери крупную форму',
+            id: workId,
           };
         }
         return {
@@ -2990,7 +3371,7 @@ const vault = createToolGuardVault();
         if (!session) {
           throw new RatCoreError('RC-309', 'work.audit: неизвестная работа', 'Передай id из work.start.');
         }
-        return auditSession(session);
+        return { ...auditSession(session), id: session.id, continuation: continueHint(session.id) };
       }),
 
       // Отход от канонической формы — названный, а не списанный на «стиль».
@@ -3014,7 +3395,7 @@ const vault = createToolGuardVault();
         session.deposed = { reason, tick: clock.tick };
         session.steps.push({
           n: session.steps.length + 1, tool: 'work.depose', ok: true,
-          errorCode: null, note: reason, measure: null,
+          errorCode: null, note: reason, measure: null, verified: false,
         });
         const budget = session.budget || {};
         return {
@@ -3026,6 +3407,46 @@ const vault = createToolGuardVault();
             ? ['build.subjectCheck: назвать числа расхождения — это и есть своё решение']
             : [],
           note: 'Отход назван. Теперь докажи, что это решение, а не пропущенная деталь: shape должна читаться.',
+        };
+      }),
+
+      // Досье доказательств: чем работа подтверждается и чего не хватает.
+      // Оркестратору не нужно гадать по тексту ответа — числа уже сведены.
+      evidence: wrapTool('work.evidence', (args) => {
+        const id = args.id ?? args.workId;
+        const session = workLedger.get(id);
+        if (!session) {
+          throw new RatCoreError('RC-309', 'work.evidence: неизвестная работа', 'Передай id из work.start.');
+        }
+        const audit = auditSession(session);
+        const claims = conductBook.claimsOf(id);
+        const status = conductBook.status({ workId: id });
+        const steps = (session.steps || []).filter((s) => s.verified !== false);
+        const snapshots = steps.filter((s) => s.tool === 'build.snapshot' && s.ok).length;
+        const styleChecksN = steps.filter((s) => s.tool === 'style.check' && s.ok).length;
+        const verdict = audit.done
+          ? `Работа доведена. Шагов: ${steps.length}, проверок: ${audit.checks}, снимков: ${snapshots}, попыток «готово»: ${claims.length}.`
+          : `НЕ доведена: ${audit.problems.join('; ')}`;
+        return {
+          id,
+          goal: session.goal,
+          taskType: session.taskType,
+          accepted: audit.done,
+          evidence: {
+            steps: steps.length,
+            checks: audit.checks,
+            snapshots,
+            styleChecks: styleChecksN,
+            fixes: audit.fixes,
+            spreadTicks: audit.spreadTicks,
+            maxBurst: audit.maxBurst,
+          },
+          claims,
+          openDebts: status.debts.length,
+          score: status.score,
+          level: status.level,
+          missing: audit.problems,
+          verdict,
         };
       }),
 
@@ -3068,6 +3489,56 @@ const vault = createToolGuardVault();
 
       // Обещание: сеть сама называет шаги, которыми закроет работу. Это не
       // отписка — work.finish сверяет обещанное с журналом.
+      // Попытки «готово» по одной работе: сколько их и на каких условиях
+      // они были отклонены (повторные — без шагов — помечаются unchanged).
+      claims: wrapTool('conduct.claims', (args) => {
+        const id = args.id ?? args.workId;
+        const attempts = conductBook.claimsOf(id);
+        return { workId: id, attempts, count: attempts.length, unchanged: attempts.filter((a) => a.unchanged).length };
+      }),
+
+      // Постмортем всей сессии: что доведено, сколько раз просили «готово»,
+      // что висит. Голосовой отчёт для оркестратора, а не прайс-лист.
+      report: wrapTool('conduct.report', () => {
+        const kindCount = {};
+        const works = workLedger.listSessions().map((w) => {
+          const claims = conductBook.claimsOf(w.id);
+          const status = conductBook.status({ workId: w.id });
+          for (const d of status.debts) kindCount[d.kind] = (kindCount[d.kind] || 0) + 1;
+          const done = w.outcome && w.outcome.report ? w.outcome.report.done : null;
+          return {
+            id: w.id,
+            goal: String(w.goal || '').slice(0, 120),
+            taskType: w.taskType,
+            steps: w.steps,
+            done,
+            claims: claims.length,
+            unchangedClaims: claims.filter((c) => c.unchanged).length,
+            openDebts: status.debts.length,
+            score: status.score,
+          };
+        });
+        const doneN = works.filter((w) => w.done === true).length;
+        const openDebts = works.reduce((n, w) => n + w.openDebts, 0);
+        const claims = works.reduce((n, w) => n + w.claims, 0);
+        const unchanged = works.reduce((n, w) => n + w.unchangedClaims, 0);
+        const topReason = Object.entries(kindCount).sort((a, b) => b[1] - a[1])[0];
+        return {
+          works,
+          totals: {
+            works: works.length,
+            done: doneN,
+            openDebts,
+            claims,
+            unchangedClaims: unchanged,
+            topReason: topReason ? topReason[0] : null,
+          },
+          verdict: doneN
+            ? `Доведено работ: ${doneN}/${works.length}; открыто долгов: ${openDebts}; попыток «готово»: ${claims}, из них отказов без шагов: ${unchanged}.`
+            : `Ни одна работа не доведена. Открыто долгов: ${openDebts}; попыток «готово»: ${claims}.`,
+        };
+      }),
+
       promise: wrapTool('conduct.promise', (args) => {
         const workId = args.id ?? args.workId;
         // Сначала проверка, потом запись: раньше пустое обещание успевало
@@ -3112,6 +3583,16 @@ const vault = createToolGuardVault();
         if (proof.length < 3) {
           throw new RatCoreError('RC-103', 'conduct.resolve: нет доказательства',
             'Передай proof: что именно сделано — «build.fillHoles: 0 открытых рёбер», «build.snapshot выполнен».');
+        }
+        // Доказательство должно быть проверяемо: число или инструмент,
+        // который реально прошёл в этой работе. Иначе proof — это «я всё понял».
+        const session = workLedger.get(workId);
+        const toolsOk = new Set(((session && session.steps) || [])
+          .filter((s) => s.verified !== false && s.ok).map((s) => s.tool));
+        const citesSomething = /\d/.test(proof) || [...toolsOk].some((t) => proof.includes(t));
+        if (!citesSomething) {
+          throw new RatCoreError('RC-103', 'conduct.resolve: доказательство не проверяемо',
+            'Proof должен содержать число («0 открытых рёбер», «3 шага») или имя инструмента из журнала этой работы («build.inspect: чисто»). Нечитаемая отписка доказательством не считается.');
         }
         const result = conductBook.resolve({ workId, kind, proof });
         if (!result) {
@@ -3645,7 +4126,21 @@ const vault = createToolGuardVault();
 
     // Пакет pack:ai-team (think, guess, comm, bugs, bridge)
     if (['think', 'guess', 'comm', 'bugs', 'bridge'].includes(branch)) {
-      if (!aiTeamSuite) aiTeamSuite = new AiTeamSuite();
+      // Реестр задач обязан принимать «done» только по делу: аудит работы
+      // из журнала — done: true, иначе отказ. Так «я выполнил всё» в
+      // командном канале не может закрыть задачу без работы.
+      if (!aiTeamSuite) {
+        aiTeamSuite = new AiTeamSuite({
+          verifyWork: (workId) => {
+            const s = workLedger.get(workId);
+            if (!s) return { done: false, reason: 'неизвестная работа (id из этого движка?)' };
+            const audit = auditSession(s);
+            return audit.done
+              ? { done: true }
+              : { done: false, reason: `аудит не пройден: ${audit.problems.join('; ')}` };
+          },
+        });
+      }
       if (branch === 'think') {
         return {
           start: wrapTool('think.start', (args, ctx) => aiTeamSuite.thinkStart({ ...args, agentId: ctx.agentId })),
@@ -3667,6 +4162,10 @@ const vault = createToolGuardVault();
           post: wrapTool('comm.post', (args, ctx) => aiTeamSuite.commPost({ ...args, from: args.from || ctx.agentId })),
           read: wrapTool('comm.read', (args) => aiTeamSuite.commRead(args)),
           upsertTask: wrapTool('comm.upsertTask', (args) => aiTeamSuite.commUpsertTask(args)),
+          createTask: boardTool('comm.createTask', (board, args) => board.createTask(args)),
+          listTasks: boardTool('comm.listTasks', (board, args) => board.listTasks(args)),
+          claimTask: boardTool('comm.claimTask', (board, args) => board.claimTask(args)),
+          completeTask: boardTool('comm.completeTask', (board, args) => board.completeTask(args)),
           status: wrapTool('comm.status', () => ({ branch: 'comm', enabled: true, tasks: aiTeamSuite.tasks.size })),
         };
       }

@@ -677,12 +677,23 @@ document.addEventListener('keydown', (e) => {
 
 /* ---------------- добавление своих видео ---------------- */
 const addDialog = $('#add-dialog');
-$('#add-open').addEventListener('click', () => {
-  $('#add-error').hidden = true;
+/* Открытие уже умело работать без <dialog> (браузер без showModal — атрибут
+   open), а закрытие звало close() напрямую: кнопка «Отмена» роняла страницу
+   с `addDialog.close is not a function` там, где <dialog> не реализован.
+   Теперь обе стороны ходят через одну пару функций. */
+function openAddDialog() {
   if (typeof addDialog.showModal === 'function') addDialog.showModal();
   else addDialog.setAttribute('open', '');
+}
+function closeAddDialog() {
+  if (typeof addDialog.close === 'function') addDialog.close();
+  else addDialog.removeAttribute('open');
+}
+$('#add-open').addEventListener('click', () => {
+  $('#add-error').hidden = true;
+  openAddDialog();
 });
-$('#add-cancel').addEventListener('click', () => addDialog.close());
+$('#add-cancel').addEventListener('click', closeAddDialog);
 
 function probeVideo(src) {
   return new Promise((resolve, reject) => {
@@ -742,7 +753,7 @@ $('#add-form').addEventListener('submit', async (e) => {
   rebuildIndex();
   if (state.category !== 'Все' && state.category !== 'Моё') state.category = 'Все';
   renderHome();
-  addDialog.close();
+  closeAddDialog();
   e.target.reset();
   toast(file ? 'Видео добавлено (до перезагрузки страницы)' : 'Видео добавлено');
   location.hash = '#/watch/' + encodeURIComponent(item.id);
