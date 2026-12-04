@@ -114,7 +114,7 @@ el('sound-toggle').onclick = () => {
   if (!muted && playing) prepareAudio();
 };
 const sparring = createSparring();
-let nextHeal = 0, guardTouch = false, streetPunchAt = -Infinity, roadHitAt = -Infinity;
+let nextHeal = 0, guardTouch = false, streetPunchAt = -Infinity, roadHitAt = -Infinity, painAt = -Infinity;
 const nearRing = () => playing && !activeFleet() && !city?.van.driving && !floorRoom && !aboard && Math.hypot(player.x-RING.x,player.y-RING.y) < 2.7;
 function sparAction() {
   if (sparring.active) { sparring.active = false; sparring.strikeAt = 0; nextHeal = sceneTime + 2; return; }
@@ -140,6 +140,7 @@ function punch() {
   }
   const result = playerPunch(sparring, player, sceneTime);
   if (!result) return;
+  if(result==='hit'||result==='win')city.sparPose.hitAt=sceneTime;
   const hands = el('spar-hands');
   hands.classList.remove('striking'); void hands.offsetWidth; hands.classList.add('striking');
   if (result === 'win') finishSparring();
@@ -164,9 +165,10 @@ el('spar-pulse').onclick=pulse;
 el('spar-action').onclick = sparAction;
 el('spar-punch').onclick = punch;
 el('street-punch').onclick = punch;
-const guardButton = el('spar-guard');
-guardButton.onpointerdown = e => { guardButton.setPointerCapture(e.pointerId); guardTouch = true; };
-for (const event of ['pointerup','pointercancel','lostpointercapture']) guardButton.addEventListener(event, () => { guardTouch = false; });
+for(const guardButton of [el('spar-guard'),el('street-guard')]){
+  guardButton.onpointerdown = e => { guardButton.setPointerCapture(e.pointerId); guardTouch = true; };
+  for (const event of ['pointerup','pointercancel','lostpointercapture']) guardButton.addEventListener(event, () => { guardTouch = false; });
+}
 let floorRoom = null, pendingEntry;
 let destination, aboard = false, exitAtDock = false, sceneTime = 0;
 let mapBase, positionLabel = '', currentPlace;
@@ -579,7 +581,7 @@ function useVan() {
 }
 el('van-action').onclick=useVan;
 function applyRoadImpact(hit,t) {
-  roadHitAt=t; nextHeal=t+4;
+  roadHitAt=t; painAt=t; nextHeal=t+4;
   sparring.hp=Math.max(0,sparring.hp-hit.damage);
   const side=hit.alongY?Math.sign(player.x-hit.x)||1:Math.sign(player.y-hit.y)||1;
   for (const direction of [side,-side]) {
@@ -625,8 +627,19 @@ function tick(dt, t) {
     if (hit) { applyRoadImpact(hit,t);break; }
   }
   if (playing) for (const person of city.people) {
-    person.step(t,dt,(x,y)=>(exposed && Math.hypot(x-player.x,y-player.y)<PEOPLE_CLEARANCE) ||
-      (vehicleBlocks(city.van,x,y,.43)||otherFleetBlocks(x,y,.43)) || (person.id.startsWith('cross:') && trafficBlocks(x,y,.43)));
+    const result=person.step(t,dt,(x,y)=>(exposed && Math.hypot(x-player.x,y-player.y)<PEOPLE_CLEARANCE) ||
+      (vehicleBlocks(city.van,x,y,.43)||otherFleetBlocks(x,y,.43)) || (person.id.startsWith('cross:') && trafficBlocks(x,y,.43)),{
+      player,available:exposed&&!sparring.active,
+      blocked:(x,y)=>blocked(city,x,y,.36)||vehicleBlocks(city.van,x,y,.36)||otherFleetBlocks(x,y,.36)||trafficBlocks(x,y,.36),
+      visible:(a,b)=>clearSegment(a,b,(x,y,r)=>blocked(city,x,y,r),.1)
+    });
+    if(result==='warn')notify('Прохожий замахивается! Отойди или удерживай G.');
+    if(result==='hit' && exposed && !sparring.active && t-roadHitAt>=.7){
+      const guarded=keys.has('KeyG')||guardTouch,damage=guarded?3:12;
+      sparring.hp=Math.max(0,sparring.hp-damage);painAt=t;roadHitAt=t;nextHeal=t+4;
+      if(!sparring.hp){Object.assign(player,{...SPAWN,pitch:0,bob:0,stride:0});notify('Ты потерял сознание и очнулся на бульваре.');}
+      else notify(guarded?`Блок: −${damage} HP`:`Прохожий ударил тебя: −${damage} HP`);
+    }
   }
   if (aboard) {
     const ferry = ferryState(t,city.ferrySchedule);
@@ -661,6 +674,7 @@ function tick(dt, t) {
   const guarding = keys.has('KeyG') || guardTouch;
   const result = stepSparring(sparring, player, t, guarding);
   if (result) {
+    if(result==='hurt'||result==='guard'||result==='loss')painAt=t;
     el('spar-status').textContent = ({ warn: 'Замах — поставь блок или отойди', guard: 'Блок: −4 HP', hurt: 'Получен удар: −19 HP', dodged: 'Удар мимо' })[result] || '';
     if (result === 'loss') {
       nextHeal = t + 3;
@@ -769,9 +783,15 @@ function drawMap() {
   el('spar-action').textContent = sparring.active ? 'Выйти из спарринга · E' : 'Начать спарринг · E';
   el('spar-controls').hidden = !sparring.active;
   const streetJab=playing && sceneTime-streetPunchAt<.27 && !city.van.driving && !activeFleet() && !floorRoom && !aboard;
-  el('spar-hands').hidden = !playing || !(sparring.active || streetJab);
+  const hurt=playing && sceneTime-painAt<.45;
+  const hostile=playing && !floorRoom && !aboard && !city.van.driving && !activeFleet() && !sparring.active && city.people.some(p=>p.isHostile?.() && Math.hypot(p.pose(sceneTime).x-player.x,p.pose(sceneTime).y-player.y)<8);
+  el('street-guard').hidden=!hostile;
+  el('street-guard').setAttribute('aria-pressed',String(guardTouch||keys.has('KeyG')));
+  el('spar-hands').hidden = !playing || !(sparring.active || streetJab || hurt || (hostile&&(guardTouch||keys.has('KeyG'))));
+  el('spar-hands').classList.toggle('hurt',hurt);
   el('spar-hands').classList.toggle('street-jab',streetJab);
-  el('road-hit').hidden = !playing || sceneTime-roadHitAt>.30;
+  el('road-hit').hidden = !playing || sceneTime-painAt>.36;
+  el('hit-marker').hidden=!playing || Math.min(sceneTime-streetPunchAt,sceneTime-city.sparPose.hitAt)>.22;
   el('street-punch').hidden = !playing || !!floorRoom || aboard || city.van.driving || activeFleet() || sparring.active || !pickResident(city.people,player,sceneTime);
   el('spar-hands').classList.toggle('guarding', keys.has('KeyG') || guardTouch);
   el('spar-opponent').value = sparring.opponent;
@@ -989,7 +1009,7 @@ function render(now) {
       (activeFleet() && actor.id===`car-owned:${activeFleet().id}`))) continue;
     const p = actor.pose(t, pulse);
     if (!p || !visible(p.x, p.y, actor.id.startsWith('cloud') ? 24 : 5)) continue;
-    if (actor.id.startsWith('leg') && Math.hypot(p.x - cam.x, p.y - cam.y) > 48) continue;
+    // Keep every part of a pedestrian together; do not cull only the legs.
     ids.push(actor.id); poses[actor.id] = p;
   }
   const roadShadows = [...city.cars.map(car => ({ ...carPose(car), alongY: car.alongY })), { ...city.van, alongY: Math.abs(Math.cos(city.van.yaw))>.707 }, ...city.fleet.map(car=>({...car,alongY:Math.abs(Math.cos(car.yaw))>.707}))]
