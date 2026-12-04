@@ -18,11 +18,11 @@ export const CELL = 32;
 export const HALF = SIZE / 2;
 export const SPAWN = { x: 5.55, y: -10.8, yaw: -0.29 };
 export const PLACES = [
-  { x: -16, y: 16, name: 'Галерея форм', kind: 'ГАЛЕРЕЯ', color: '#fa9f52' },
-  { x: 16, y: 16, name: 'Бюро «Спектр»', kind: 'АРХИВ', color: '#78dad0' },
-  { x: 16, y: -16, name: 'Кафе «Грань»', kind: 'КАФЕ', color: '#f4cb69' },
-  { x: -16, y: -48, name: 'Павильон света', kind: 'ПАВИЛЬОН', color: '#b8b0ff' },
-  { x: -48, y: 48, name: 'Музей полигона', kind: 'МУЗЕЙ', color: '#d4ee7c' },
+  { x: -16, y: 16, name: 'Почтовое отделение', legacyName: 'Галерея форм', kind: 'ПОЧТА', color: '#88766a' },
+  { x: 16, y: 16, name: 'Лавка «Спектр»', legacyName: 'Бюро «Спектр»', kind: 'КНИГИ', color: '#677a70' },
+  { x: 16, y: -16, name: 'Кафе «Грань»', kind: 'КАФЕ', color: '#9a7454' },
+  { x: -16, y: -48, name: 'Мастерская района', legacyName: 'Павильон света', kind: 'МАСТЕРСКАЯ', color: '#746a5e' },
+  { x: -48, y: 48, name: 'Городская лавка', legacyName: 'Музей полигона', kind: 'ЛАВКА', color: '#7a7765' },
 ];
 const STREET = '#69747a', WALK = '#b0b2a6', PARK = '#8caa88', PALE = '#d7d5c7';
 const BUILDINGS = ['#a4a090', '#c2ad8d', '#84918c', '#a66e52', '#809198', '#a3958e'];
@@ -156,7 +156,7 @@ export function createCity(T, rng) {
   }
   function landmark(near, far, walls, footprints, place) {
     const { x, y, color } = place;
-    const title = { 'АРХИВ': 'АРХИВ', 'КАФЕ': 'КАФЕ', 'ГАЛЕРЕЯ': 'ГАЛЕРЕЯ', 'ПАВИЛЬОН': 'СВЕТ', 'МУЗЕЙ': 'МУЗЕЙ' }[place.kind];
+    const title = { 'КНИГИ': 'КНИГИ', 'КАФЕ': 'КАФЕ', 'ПОЧТА': 'ПОЧТА', 'МАСТЕРСКАЯ': 'СЕРВИС', 'ЛАВКА': 'ЛАВКА' }[place.kind];
     sign(near, title, 0, -9.915, 3.63, .136, '#f6ebd0');
     // The light stripes replace part of the cloth instead of sitting on it.
     add(near, box(.78, 2.92, .094, color), -6.3, -7.93, 2.78);
@@ -193,12 +193,6 @@ export function createCity(T, rng) {
       deco(.72, .2, .62, color, side * 2.3, -9.3, 3.43);
     }
     deco(5.2, .22, 1.7, color, 0, -9, 3.46);
-    // Each destination has a different exhibit, visible through the portal.
-    const exhibit = place.kind === 'ГАЛЕРЕЯ' ? round('torus', 1.25, 1, color, 12)
-      : place.kind === 'АРХИВ' ? box(2.1, 1.5, 1, color)
-      : place.kind === 'КАФЕ' ? round('cylinder', .82, .64, color, 12)
-      : place.kind === 'ПАВИЛЬОН' ? round('sphere', .8, 1.3, color, 9)
-      : { ...box(2.6, 1.5, 2.1, color), shape: 'roof' };
     // Furnish each public building differently, keeping the central aisle open.
     if (place.kind === 'КАФЕ') {
       // Service counter, register, display ledge and individual pastries.
@@ -218,7 +212,7 @@ export function createCity(T, rng) {
           add(near, round('cylinder', .105, .17, '#efe4cb', 6), px + .43, py, 1.26);
         }
       }
-    } else if (place.kind === 'АРХИВ') {
+    } else if (place.kind === 'КНИГИ') {
       for (const side of [-1, 1]) {
         const px = side * 7.15;
         deco(.62, 2.25, 5.7, '#52666b', px, .1, .37, true);
@@ -228,27 +222,19 @@ export function createCity(T, rng) {
         }
       }
     } else {
+      // Counters and storage replace the former floating exhibits and plinths.
       for (const side of [-1, 1]) {
-        deco(1.1, .94, 1.1, '#677d7f', side * 4.45, -3.35, .37, true);
-        add(near, round(place.kind === 'МУЗЕЙ' ? 'cone' : 'sphere', .45, .71, color, 8), side * 4.45, -3.35, 1.33);
+        deco(2.35, .9, .78, '#76695b', side*5.0, -3.25, .37, true);
+        deco(2.42, .08, .84, '#a59981', side*5.0, -3.25, 1.27);
+        for(let k=0;k<3;k++) deco(.48,.34,.35,place.kind==='МАСТЕРСКАЯ'?'#545d5b':'#97866c',side*5.0+(k-1)*.59,-3.25,1.35);
       }
     }
     const entry = { ...place, floors: 1, walkIn: true, y: y - 8.5 };
     entries.push(entry);
-    const exhibitOps = [];
-    add(exhibitOps, exhibit, 0, 0, 0);
-    actor(`exhibit-${x}-${y}`, exhibitOps, x, y + 5.95, 2.54,
-      (t, pulse) => ({ x, y: y + 5.95, h: 2.54 + pulse * .35, yawDeg: t * 33 }));
     for (const side of [-1, 1]) for (const z of [-5.2, .4, 5]) {
       deco(.43, .63, .43, '#868a6e', side * 6.8, z, .26, true);
       add(near, round('cone', .37, .95, '#7ca186', 6), side * 6.8, z, .88);
     }
-    const beacon = [];
-    add(beacon, box(2.6, .24, .54, color), 0, 0, 0);
-    add(beacon, round('cylinder', .59, 1.35, color, 5), 0, 0, 0);
-    add(beacon, box(.54, .24, 2.6, color), 0, 0, .46);
-    actor(`beacon-${x}-${y}`, beacon, x, y, 8.7,
-      (t, pulse) => ({ x, y, h: 8.7 + pulse * .6, yawDeg: t * 46 }));
     interiors.push(place); footprints.push({ x: 0, y: 0, w: 16.4, d: 15.5, color });
   }
   const retailDisplays=[];
@@ -382,7 +368,7 @@ export function createCity(T, rng) {
       }
     }
     if (!isPark) {
-      const index=place ? (place.kind==='КАФЕ'?5:place.kind==='АРХИВ'?3:0) : ((i*7+j*11)%STREET_MODELS.length+STREET_MODELS.length)%STREET_MODELS.length;
+      const index=place ? (place.kind==='КАФЕ'?5:place.kind==='КНИГИ'?3:0) : ((i*7+j*11)%STREET_MODELS.length+STREET_MODELS.length)%STREET_MODELS.length;
       // Two furniture strips, kept away from entrances and the through lane.
       const candidates=place ? [[-8.7,-9.7],[8.7,-9.7]] : [[-4.8,-9.1],[4.8,9.3],[-3,-10.2]];
       for (const [slot,type] of [index, place?8:(index+3)%STREET_MODELS.length].entries()) {

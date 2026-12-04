@@ -508,3 +508,10 @@ test('персонаж скрывается от первого лица и ан
   assert.equal(left.pitchDeg,-24);assert.equal(right.pitchDeg,24);
   city.avatar.visible=false;
 });
+
+
+test('бывшие выставочные здания больше не содержат вращающихся экспонатов',()=>{
+  assert.ok(city.interiors.every(place=>!['ГАЛЕРЕЯ','АРХИВ','ПАВИЛЬОН','МУЗЕЙ'].includes(place.kind)));
+  assert.equal(city.actors.some(a=>a.id.startsWith('exhibit-')||a.id.startsWith('beacon-')),false);
+  for(const entry of city.interiors)assert.ok(city.entries.some(e=>e.walkIn && e.name===entry.name));
+});

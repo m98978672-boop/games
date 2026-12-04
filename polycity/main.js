@@ -40,11 +40,6 @@ el('calm-camera').onchange = e => {
   calmCamera = e.currentTarget.checked;
   try { localStorage.setItem('polycity.calmCamera', calmCamera ? 'on' : 'off'); } catch {}
 };
-let thirdPerson=true;
-try{thirdPerson=localStorage.getItem('polycity.thirdPerson')!=='off';}catch{}
-function setThirdPerson(value){thirdPerson=value;el('third-person').checked=value;try{localStorage.setItem('polycity.thirdPerson',value?'on':'off');}catch{}}
-setThirdPerson(thirdPerson);
-el('third-person').onchange=e=>setThirdPerson(e.currentTarget.checked);
 const daylight = [0.60, 0.65, 0.65];
 let lightMode = 0, lighting = dayLighting(0), daylightAmount = lighting.sun;
 const blend = (a, b, f) => a.map((n, i) => n + (b[i] - n) * f);
@@ -200,17 +195,15 @@ el('overview').onclick = () => {
   if (document.pointerLockElement === canvas) document.exitPointerLock();
   start.focus();
 };
-/* Финал: город пройден, когда открыты все здания и описаны все экспонаты.
-   Показывается один раз за прохождение — сам факт запоминается в прогрессе,
-   поэтому перезагрузка не возвращает экран и не отнимает его навсегда. */
+/* Финал истории появляется после восстановления паромного маршрута.
+   Завершённая стадия сохраняется и не показывает экран повторно. */
 let finaleShown = false;
 function showFinale() {
   if (finaleShown || !city) return;
   finaleShown = true;
   keys.clear();
   if (document.pointerLockElement === canvas) document.exitPointerLock();
-  el('finale-buildings').textContent = `${visited.size} / ${city.interiors.length}`;
-  el('finale-exhibits').textContent = `${examined.size} / ${city.interiors.length}`;
+  el('finale-jobs').textContent = `${jobsDone} грузовых рейсов · ${taxiDone} поездок такси`;
   el('finale').showModal();
 }
 el('finale-close').onclick = () => el('finale').close();
@@ -220,7 +213,7 @@ el('finale-walk').onclick = () => {
   notify('Бульвар впереди — город можно пройти заново.');
 };
 function checkFinale() {
-  if (city && visited.size === city.interiors.length && examined.size === city.interiors.length) showFinale();
+  if (city && story.stage === 3) showFinale();
 }
 function notify(message) {
   const toast = el('toast');
@@ -229,37 +222,28 @@ function notify(message) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { toast.hidden = true; }, 3900);
 }
-const notes = {
-  'ГАЛЕРЕЯ': 'Тор: кольцо, полученное вращением окружности.',
-  'АРХИВ': 'Параллелепипед: шесть прямоугольных граней.',
-  'КАФЕ': 'Цилиндр: два круглых основания и боковая поверхность.',
-  'ПАВИЛЬОН': 'Сфера: все точки поверхности равноудалены от центра.',
-  'МУЗЕЙ': 'Двускатная форма: профиль треугольника повторяется вдоль крыши.',
-};
-const nearbyExhibit = () => currentPlace && Math.hypot(currentPlace.x - player.x, currentPlace.y + 5.95 - player.y) < 3.1;
 const SAVE_KEY = 'polycity.progress.v1';
 function saveProgress() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify({ visited: [...visited], examined: [...examined] })); }
   catch { /* Storage is optional in private or embedded sessions. */ }
 }
 function updateProgress() {
-  el('progress').textContent = `Открыто ${visited.size} / ${city.interiors.length} зданий`;
-  el('journal').textContent = `Экспонаты: ${examined.size} / ${city.interiors.length}`;
+  el('progress').textContent = `Городских мест посещено: ${visited.size}`;
   for (const [name, item] of mapEntries) item.classList.toggle('visited', visited.has(name));
 }
 function loadProgress() {
   try {
     const data = JSON.parse(localStorage.getItem(SAVE_KEY));
     for (const place of city.interiors) {
-      if (Array.isArray(data?.visited) && data.visited.includes(place.name)) visited.add(place.name);
-      if (Array.isArray(data?.examined) && data.examined.includes(place.name)) examined.add(place.name);
+      if (Array.isArray(data?.visited) && (data.visited.includes(place.name) || data.visited.includes(place.legacyName))) visited.add(place.name);
+      if (Array.isArray(data?.examined) && (data.examined.includes(place.name) || data.examined.includes(place.legacyName))) examined.add(place.name);
     }
   } catch { /* Invalid saves do not block the game. */ }
-  finaleShown = visited.size === city.interiors.length && examined.size === city.interiors.length;
+  finaleShown = story.stage === 3;
   updateProgress();
 }
 el('reset-progress').onclick = () => {
-  if (!city || !confirm('Очистить посещения и коллекцию экспонатов?')) return;
+  if (!city || !confirm('Очистить журнал посещённых мест?')) return;
   visited.clear(); examined.clear(); saveProgress(); updateProgress();
 };
 const floorDialog = el('floor-dialog');
@@ -335,6 +319,7 @@ function leaveFerry(ferry) {
     restoreFerryService(city.ferrySchedule,sceneTime,ferry.index);
     economy.cash += reward; saveEconomy();
     notify(`Рейс подтверждён: расписание восстановлено, паром ходит чаще. +${reward} монет.`);
+    checkFinale();
   } else notify(`Остановка: ${stop.name}`);
 }
 el('ferry-action').onclick = takeFerry;
@@ -390,14 +375,6 @@ el('shop-use').onclick=()=>{
   if(!id||sparring.active||sparring.hp>=100)return;
   economy.owned[id]--;sparring.hp=Math.min(100,sparring.hp+({meal:38,bun:22,water:11}[id]));saveEconomy();notify(`${goods[id].name}: здоровье восстановлено.`);
 };
-function inspect() {
-  if (!playing || !nearbyExhibit()) return;
-  examined.add(currentPlace.name);
-  saveProgress(); updateProgress();
-  notify(`${notes[currentPlace.kind]}${examined.size === city.interiors.length ? ' Коллекция собрана!' : ''}`);
-  checkFinale();
-}
-el('inspect').onclick = inspect;
 window.addEventListener('keydown', e => {
   if (guide.open || floorDialog.open || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.code === 'KeyM' && !e.repeat) mapToggle();
@@ -406,7 +383,6 @@ window.addEventListener('keydown', e => {
   if (['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight','KeyG','Space'].includes(key) && (key!=='Space'||city.van.driving||activeFleet())) {
     e.preventDefault(); keys.add(key);
   }
-  if (e.code === 'KeyC' && !e.repeat) {setThirdPerson(!thirdPerson);notify(thirdPerson?'Камера от третьего лица':'Камера от первого лица');}
   if (e.code === 'KeyL' && !e.repeat) toggleLights();
   if (e.code === 'KeyH' && !e.repeat) useHorn();
   if (e.code === 'KeyT' && !e.repeat) serviceVan();
@@ -424,7 +400,6 @@ window.addEventListener('keydown', e => {
       if (shopAction()) return;
       const entry = entranceNear();
       if (entry) chooseFloor(entry);
-      else inspect();
     }
   }
   if (e.code === 'KeyR' && !e.repeat) {
@@ -697,8 +672,7 @@ function tick(dt, t) {
   if (currentPlace && !visited.has(currentPlace.name)) {
     visited.add(currentPlace.name);
     saveProgress(); updateProgress();
-    notify(visited.size === city.interiors.length ? '◆ Все пять зданий исследованы!' : `◆ Открыто: ${currentPlace.name}`);
-    checkFinale();
+    notify(`Место посещено: ${currentPlace.name}`);
   }
 }
 const u = x => (x + HALF) * map.width / SIZE;
@@ -821,7 +795,6 @@ function drawMap() {
   if (playing && floorRoom) {
     el('ferry-panel').hidden = true;
     el('waypoint').hidden = true;
-    el('inspect').hidden = true;
     const label = `${floorRoom.entry.name} · этаж ${floorRoom.floor}`;
     if (label !== positionLabel) el('location').textContent = positionLabel = label;
     return;
@@ -899,7 +872,6 @@ function drawMap() {
   const coord = n => (n < 0 ? '−' : '+') + String(Math.abs(Math.round(n))).padStart(3, '0');
   el('coords').textContent = `X ${coord(player.x)} / Y ${coord(player.y)}`;
   const nearby = city.interiors.find(p => Math.hypot(p.x - player.x, p.y - 7.5 - player.y) < 5);
-  el('inspect').hidden = !playing || !nearbyExhibit();
   const stopIndex = nearStop(player.x, player.y);
   const ferryPanel = el('ferry-panel'), action = el('ferry-action');
   ferryPanel.hidden = !playing || (!aboard && stopIndex === -1);
@@ -926,29 +898,16 @@ function render(now) {
   const height = Math.max(1, Math.round(canvas.clientHeight * density * resolution));
   if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
   let cam;
-  Object.assign(city.avatar,{visible:false,x:player.x,y:player.y,yaw:player.yaw,stride:player.stride,
-    walking:keys.has('KeyW')||keys.has('KeyA')||keys.has('KeyS')||keys.has('KeyD')});
+  city.avatar.visible=false;
   if (playing && (city.van.driving||activeFleet())) {
     const {x,y,yaw}=activeFleet()||city.van;
-    let distance=6;
-    while (distance>1 && blocked(city,x-Math.sin(yaw)*distance,y-Math.cos(yaw)*distance,.20)) distance-=.5;
-    cam={x:x-Math.sin(yaw)*distance,y:y-Math.cos(yaw)*distance,h:4.8,targetX:x+Math.sin(yaw)*3,targetY:y+Math.cos(yaw)*3,targetH:1.9,fovDeg:66};
+    // First-person driving: position just ahead of the opaque cabin geometry.
+    const cx=x+Math.sin(yaw)*1.8,cy=y+Math.cos(yaw)*1.8;
+    cam={x:cx,y:cy,h:2.85,targetX:cx+Math.sin(yaw)*10,targetY:cy+Math.cos(yaw)*10,targetH:2.8,fovDeg:72};
   } else if (playing) {
     const { x, y, yaw, pitch, bob } = player, h = (aboard ? 3.18 : 2.9) + (steady() ? 0 : aboard ? .035 * Math.sin(t * 3) : bob);
-    let distance=0;
-    if(thirdPerson && !floorRoom && !aboard && !sparring.active){
-      // Sweep from the player outwards; an endpoint-only check can put the
-      // camera behind a thin wall even if the endpoint itself is clear.
-      for(let d=.25;d<=3.75;d+=.25){
-        if(blocked(city,x-Math.sin(yaw)*d,y-Math.cos(yaw)*d,.22))break;
-        distance=d;
-      }
-    }
-    const behind=distance>=.75?distance:0;
-    const cx=x-Math.sin(yaw)*behind,cy=y-Math.cos(yaw)*behind;
-    cam = { x:cx, y:cy, h:h+(behind?1:0), targetX:x+Math.sin(yaw)*Math.cos(pitch)*10,
-      targetY:y+Math.cos(yaw)*Math.cos(pitch)*10,targetH:h+Math.sin(pitch)*10,fovDeg:62 };
-    city.avatar.visible=behind>0;
+    cam={x,y,h,targetX:x+Math.sin(yaw)*Math.cos(pitch)*10,
+      targetY:y+Math.cos(yaw)*Math.cos(pitch)*10,targetH:h+Math.sin(pitch)*10,fovDeg:62};
   } else {
     const drift = steady() ? 0 : Math.sin(t * .085);
     cam = { x: 61 + 5 * drift, y: -87 + 3 * drift, h: 52, targetX: width / height < 1 ? 14 : -22,
@@ -992,6 +951,9 @@ function render(now) {
   for(const r of city.retailDisplays) if(visible(r.x,r.y,2)) ids.push(...r.entities.slice(0,economy.stock[r.id]-(economy.basket[r.id]||0)));
   const pulse = checked(T.anim.sampleClip({ id: 'beacon-hover', timeSec: t })).value;
   for (const actor of city.actors) {
+    // Do not draw the opaque body around the first-person driver camera.
+    if (playing && ((city.van.driving && (actor.id==='car-delivery'||actor.id.startsWith('van-'))) ||
+      (activeFleet() && actor.id===`car-owned:${activeFleet().id}`))) continue;
     const p = actor.pose(t, pulse);
     if (!p || !visible(p.x, p.y, actor.id.startsWith('cloud') ? 24 : 5)) continue;
     if (actor.id.startsWith('leg') && Math.hypot(p.x - cam.x, p.y - cam.y) > 48) continue;
