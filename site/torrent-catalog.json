@@ -6,8 +6,8 @@
     "games": 236,
     "storefront": 20,
     "collection": 216,
-    "files": 2204,
-    "totalBytes": 54608308,
+    "files": 2205,
+    "totalBytes": 54609664,
     "chunks": 406,
     "blockedFiles": 5
   },
@@ -21,11 +21,11 @@
       "play": "polycity/index.html",
       "cover": "polycity/cover.svg",
       "dir": "polycity",
-      "infoHash": "2881d1d160a74ed076c7855cb4289e17a1946e450c3788c15add639acc19a384",
-      "totalSize": 193316,
+      "infoHash": "d3d7a5f2cc6364c88e1e98c6aeb1e063925de473783cd47ae2c4e878e6cee7fe",
+      "totalSize": 194672,
       "chunkSize": 262144,
       "chunkCount": 1,
-      "fileCount": 25,
+      "fileCount": 26,
       "files": [
         {
           "path": "asset-references.js",
@@ -99,8 +99,8 @@
         },
         {
           "path": "main.js",
-          "size": 48243,
-          "sha256": "7032a7140aa5ebccd3cdee28c49a73e631751c9065008315803135342a0b8618"
+          "size": 48803,
+          "sha256": "cb7a23a16011995a774af941f2a97c39d24ff021b1566bd0f09de062a433c1f1"
         },
         {
           "path": "photo.html",
@@ -116,6 +116,11 @@
           "path": "ratcore-assets.js",
           "size": 1405,
           "sha256": "2a1f0f8199cb858c7bba09ccf113211dac3e15f3a1b67631cb73548c6747ca6d"
+        },
+        {
+          "path": "side-activities.js",
+          "size": 519,
+          "sha256": "9b60ae97676d680210c9d9cb86d06955b8bfaffa41c1926d355b4fc5c315e95e"
         },
         {
           "path": "sparring.js",
@@ -149,8 +154,8 @@
         },
         {
           "path": "world.js",
-          "size": 39534,
-          "sha256": "fe6711e5b64db673770313b45ef547a41afe7fc79ba0a5430a08e55d9ff507fb"
+          "size": 39811,
+          "sha256": "8ed9af5d5377d1bd020c6efa119523fa9b49d50f7bc7a07d54fa9c2a23ab83af"
         }
       ],
       "blocked": [],
