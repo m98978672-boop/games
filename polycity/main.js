@@ -1,6 +1,6 @@
 import { PEOPLE_CLEARANCE, pickResident, movingCarImpact } from './street-life.js';
 import { GARAGE, deliveryAction, deliveryTarget, drive, nearGarage, service, vehicleBlocks } from './delivery.js';
-import { RING, createSparring, startSparring, playerPunch, stepSparring } from './sparring.js';
+import { RING, createSparring, startSparring, playerPunch, stepSparring, trainingPulse } from './sparring.js';
 import { FLOOR_SPAWN, furnitureBlocked, floorElevation, dayLighting } from './floors.js';
 import { FERRY_STOPS, FERRY_X, ferryState, nearStop, canBoard, arrivalEstimate } from './ferry.js';
 import { stepTraffic, carPose } from './traffic.js';
@@ -102,6 +102,7 @@ function sparAction() {
   if (sparring.active) { sparring.active = false; sparring.strikeAt = 0; nextHeal = sceneTime + 2; return; }
   if (!nearRing() || guide.open || floorDialog.open) return;
   startSparring(sparring, sceneTime);
+  city.sparPose.fallAt=-Infinity;
   Object.assign(player, { x: RING.x, y: RING.y, yaw: 0, pitch: 0, bob: 0 });
   notify('Спарринг: F — удар, удерживай G — блок');
 }
@@ -123,9 +124,25 @@ function punch() {
   if (!result) return;
   const hands = el('spar-hands');
   hands.classList.remove('striking'); void hands.offsetWidth; hands.classList.add('striking');
-  if (result === 'win') { nextHeal = sceneTime + 2; notify('Победа в спарринге!'); }
+  if (result === 'win') finishSparring();
   else if (result === 'miss') el('spar-status').textContent = 'Промах — подойди и повернись к сопернику';
 }
+function finishSparring() {
+  city.sparPose.fallAt=sceneTime;
+  nextHeal=sceneTime+2;
+  notify('Победа в спарринге! Партнёр поднимется через несколько секунд.');
+}
+function pulse() {
+  if(!playing || !sparring.active || guide.open || floorDialog.open) return;
+  const occluded=[.25,.5,.75].some(f=>blocked(city,player.x+(RING.x-player.x)*f,player.y+(RING.opponentY-player.y)*f,.07));
+  const result=trainingPulse(sparring,player,sceneTime,occluded);
+  if(!result) return;
+  const fx=el('pulse-fx');
+  fx.classList.remove('fire');void fx.offsetWidth;fx.classList.add('fire');
+  if (result==='win') finishSparring();
+  else el('spar-status').textContent=result==='hit'?'Импульс попал':'Импульс прошёл мимо';
+}
+el('spar-pulse').onclick=pulse;
 el('spar-action').onclick = sparAction;
 el('spar-punch').onclick = punch;
 el('street-punch').onclick = punch;
@@ -320,6 +337,7 @@ window.addEventListener('keydown', e => {
   if (e.code === 'KeyL' && !e.repeat) toggleLights();
   if (e.code === 'KeyH' && !e.repeat) useHorn();
   if (e.code === 'KeyT' && !e.repeat) serviceVan();
+  if (e.code === 'KeyQ' && !e.repeat) pulse();
   if (e.code === 'KeyF' && !e.repeat) punch();
   if (e.code === 'KeyE' && !e.repeat) {
     if (floorRoom) leaveFloor();

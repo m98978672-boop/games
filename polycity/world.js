@@ -197,6 +197,14 @@ export function createCity(T, rng) {
       : { ...box(2.6, 1.5, 2.1, color), shape: 'roof' };
     // Furnish each public building differently, keeping the central aisle open.
     if (place.kind === 'КАФЕ') {
+      // Service counter, register, display ledge and individual pastries.
+      deco(3.30,.91,.95,'#765b45',-5.05,5.25,.37,true);
+      deco(3.40,.10,1.03,'#baa483',-5.05,5.25,1.28);
+      deco(.37,.16,.30,'#454e4b',-6.14,5.20,1.38);
+      deco(.28,.19,.06,'#667f78',-6.14,5.28,1.54);
+      deco(1.83,.045,.61,'#aeb3a2',-4.52,5.2,1.38);
+      for(let n=0;n<5;n++) add(near,round('sphere',.113,.17,n%2?'#d7ac75':'#a96f46',8),-5.22+n*.32,5.18,1.425);
+
       for (const side of [-1, 1]) {
         for (const py of [-3.4, .4]) {
           const px = side * 4.65;
@@ -365,11 +373,12 @@ export function createCity(T, rng) {
       (front?van.lights:van.braking||van.lights)?vanPose():null);
   }
   const cabins = [0,1,2].map(profile=>buildCabin(T.build,profile,checked));
-  for (let i = 0; i < 38; i++) {
+  for (let i = 0; i < 56; i++) {
     const car = [], vehicle = makeCar(i);
     cars.push(vehicle);
     const col = ['#e8b25f', '#f17f63', '#8dd8cd', '#dadbd8'][i % 4];
-    add(car, box(1.7, .65, 3.35, col), 0, 0, .25);
+    add(car, {...box(1.7,.65,3.35,col),shape:'bevelBox',bevel:.14},0,0,.25);
+    add(car,box(.62,.13,.04,'#484942'),0,1.68,.53);
     const cabin = i % 3;
     const b = cabin === 1 ? .65 : .55;
     const top = cabin === 2 ? 1.49 : 1.30;
@@ -388,9 +397,10 @@ export function createCity(T, rng) {
   function pedestrian(id, x, y, motion, stride, palette) {
     const [coat, skin, hair] = palette;
     const torso = [], arm = [], shoe = [];
-    add(torso, box(.43, .59, .28, coat), 0, 0, .54);
+    const profile=(ops,rows,py,ph,color)=>ops.push({tool:'build.lathe',args:{profile:rows,segments:12,color},offset:[0,ph,-py]});
+    profile(torso,[[.157,0],[.18,.10],[.162,.22],[.19,.39],[.215,.50],[.17,.56],[.078,.59]],0,.54,coat);
     add(torso, box(.13, .075, .13, skin), 0, .018, 1.13);
-    add(torso, box(.31, .31, .28, skin), 0, .025, 1.205);
+    profile(torso,[[.085,0],[.125,.055],[.153,.129],[.151,.235],[.127,.295],[.09,.31]],.025,1.205,skin);
     add(torso, box(.32, .075, .306, hair), 0, .013, 1.49);
     add(torso, box(.309, .105, .055, hair), 0, -.102, 1.40);
     for (const side of [-1, 1]) {
@@ -401,16 +411,20 @@ export function createCity(T, rng) {
     add(torso, box(.041, .05, .042, skin), 0, .182, 1.324);
     add(torso, box(.071, .016, .013, '#774f47'), 0, .169, 1.272);
     add(torso, box(.055, .52, .018, '#a9ad9f'), 0, .145, .57);
-    add(arm, box(.129, .241, .166, coat), 0, 0, -.22);
+    profile(arm,[[.051,0],[.065,.045],[.071,.15],[.055,.24]],0,-.22,coat);
     add(arm, box(.106, .212, .133, skin), 0, 0, -.432);
     add(arm, box(.115, .098, .144, skin), 0, 0, -.53);
-    add(shoe, box(.173, .466, .193, '#555b64'), 0, 0, -.466);
+    profile(shoe,[[.067,0],[.078,.12],[.074,.23],[.091,.36],[.088,.466]],0,-.466,'#555b64');
     add(shoe, box(.177, .078, .27, '#454747'), 0, .035, -.544);
     const base = 1.25;
     const state = createResident();
     const animation = t => residentAnimation(state,t,stride(t-state.delay));
     const body = t => {
-      const {gait,lean,drop=0}=animation(t);
+      let {gait,lean,drop=0}=animation(t);
+      if(id==='sparring-partner' && t>=sparPose.fallAt && t<sparPose.fallAt+2.8) {
+        const age=t-sparPose.fallAt, f=Math.min(1,age/.55,(2.8-age)/.48);
+        gait=0;lean=-78*f;drop=.04*f;
+      }
       return { ...motion(t-state.delay), h: base + Math.abs(gait) * .021 - drop, pitchDeg:lean };
     };
     if (id!=='sparring-partner') residents.push({id,pose:body,hit:t=>hitResident(state,t),
@@ -439,7 +453,7 @@ export function createCity(T, rng) {
       return { x, y: mid - 8.5 + (period < 17 ? period : 34 - period), yawDeg: period < 17 ? 0 : 180 };
     }, t => Math.sin(t * 7 + i), [BUILDINGS[i % BUILDINGS.length], skins[i % 4], hairs[(i + 1) % 4]]);
   }
-  const sparPose = { swing: 0 };
+  const sparPose = { swing: 0, fallAt: -Infinity };
   pedestrian('sparring-partner', RING.x, RING.opponentY,
     () => ({ x: RING.x, y: RING.opponentY, yawDeg: 180 }), () => sparPose.swing,
     ['#ac695e','#c59678','#4b3b35']);
