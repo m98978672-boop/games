@@ -1,3 +1,4 @@
+import { STASHES, restoreStashes, collectStash } from './side-activities.js';
 import { SHOPS, shopEntrance, WAGE, goods, till, createEconomy, price, basketCost, takeItem, returnBasket, checkout, replenish, payDelivery } from './economy.js';
 import { PEOPLE_CLEARANCE, pickResident, movingCarImpact } from './street-life.js';
 import { GARAGE, deliveryAction, deliveryTarget, drive, nearGarage, service, vehicleBlocks } from './delivery.js';
@@ -322,8 +323,9 @@ el('ferry-action').onclick = takeFerry;
 const ECON_KEY='polycity.economy.v1';
 let savedEconomy;try{savedEconomy=JSON.parse(localStorage.getItem(ECON_KEY));}catch{}
 const economy=createEconomy(savedEconomy);
+const foundStashes=restoreStashes(savedEconomy?.stashes);
 let nextRestock=90;
-function saveEconomy(){try{localStorage.setItem(ECON_KEY,JSON.stringify(economy));}catch{}}
+function saveEconomy(){try{localStorage.setItem(ECON_KEY,JSON.stringify({...economy,stashes:[...foundStashes]}));}catch{}}
 function shopInteraction(){
   if(!playing||floorRoom||aboard||city.van.driving||sparring.active||guide.open||floorDialog.open) return null;
   const shop=SHOPS.find(s=>Math.abs(player.x-s.x)<7.5&&Math.abs(player.y-s.y)<7.1);
@@ -497,6 +499,10 @@ function tick(dt, t) {
   sceneTime = t;
   if(t>=nextRestock && !economy.shop){nextRestock=t+90;replenish(economy);saveEconomy();}
   const exposed=playing && !city.van.driving && !floorRoom && !aboard && !guide.open && !floorDialog.open;
+  if(exposed&&!sparring.active){
+    const reward=collectStash(foundStashes,player.x,player.y);
+    if(reward){economy.cash+=reward;saveEconomy();notify(`Тайник ${foundStashes.size}/${STASHES.length} · +${reward} монет`);}
+  }
   const vulnerable=exposed && t-roadHitAt>=1.5;
   const before=vulnerable?city.cars.map(carPose):null;
   const crossers=playing?city.people.filter(p=>p.id.startsWith('cross:')).map(p=>p.pose(t-dt)):undefined;
@@ -623,7 +629,7 @@ function drawMap() {
   updateStreetLabel();
   const interaction=shopInteraction();
   el('economy-panel').hidden=!playing;
-  el('wallet').textContent=`${economy.cash} монет`;
+  el('wallet').textContent=`${economy.cash} монет · Тайники ${foundStashes.size}/${STASHES.length}`;
   const basket=Object.entries(economy.basket).map(([id,n])=>`${goods[id].name} ×${n}`).join(', ');
   el('basket-summary').textContent=basket?`${basket} · ${basketCost(economy)} монет`:'';
   el('shop-return').hidden=!basket;
@@ -806,6 +812,7 @@ function render(now) {
     if (shape) ids.push(shape);
     if (distance<42) ids.push(...c.nearProps);
   }
+  for(const p of city.stashes)if(!foundStashes.has(p.id)&&visible(p.x,p.y,1))ids.push(p.entity);
   for(const r of city.retailDisplays) if(visible(r.x,r.y,2)) ids.push(...r.entities.slice(0,economy.stock[r.id]-(economy.basket[r.id]||0)));
   const pulse = checked(T.anim.sampleClip({ id: 'beacon-hover', timeSec: t })).value;
   for (const actor of city.actors) {

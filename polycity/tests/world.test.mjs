@@ -463,3 +463,13 @@ test('магазины направляют к тротуару и имеют с
   assert.ok(blocked(city,6.74,-20));
   assert.equal(blocked(city,5.14,-20,.38),false);
 });
+
+test('тайники достижимы, награда сохраняется и не выдаётся повторно',async()=>{
+  const {STASHES,restoreStashes,collectStash}=await import('../side-activities.js');
+  const found=restoreStashes([99,null]);
+  for(const [i,p] of STASHES.entries()){
+    assert.equal(blocked(city,p.x,p.y,.33),false,`stash ${i}`);
+    assert.equal(collectStash(found,p.x,p.y),i===STASHES.length-1?100:20);
+  }
+  assert.equal(collectStash(restoreStashes([...found]),STASHES[0].x,STASHES[0].y),0);
+});

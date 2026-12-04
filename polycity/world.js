@@ -1,3 +1,4 @@
+import { STASHES } from './side-activities.js';
 import { SHOPS, shelf, till, shopEntrance } from './economy.js';
 import { walkRoute } from './walk-route.js';
 import { STREET_MODELS, buildStreetModel } from './street-models.js';
@@ -691,7 +692,13 @@ export function createCity(T, rng) {
     floorCache.set(entry.id,floor);
     return floor;
   }
-  return { chunks, actors, map, interiors, entries, getFloor, floorCache, cells, extras, cars, sparPose, van, people: residents, streetLabels, retailDisplays };
+  const stashes=STASHES.map(p=>{
+    const ops=[];
+    add(ops,box(.42,.26,.29,'#edce81'),0,0,0);
+    add(ops,box(.09,.035,.29,'#827047'),0,0,.26);
+    return {...p,entity:model(`stash:${p.id}`,ops,p.x,p.y,1.25)};
+  });
+  return { chunks, actors, map, interiors, entries, getFloor, floorCache, cells, extras, cars, sparPose, van, people: residents, streetLabels, retailDisplays, stashes };
 }
 
 export function blocked(city, x, y, radius = .33) {
