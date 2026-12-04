@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-04T22:08:05.447Z",
+ "updated": "2026-12-04T22:21:04.285Z",
  "relay": true,
  "pages": {
   "antiblock": true,
@@ -19,10 +19,7 @@
  },
  "links": {
   "checked": 60,
-  "dead": [
-   "https://github.com/LibreTube/LibreTube",
-   "https://raw.githubusercontent.com/indelingDanil/MyAppVPN-subs/output/"
-  ],
+  "dead": [],
   "unknown": 9
  }
 }
