@@ -1,3 +1,4 @@
+import { SHOPS, shelf, till } from './economy.js';
 import { walkRoute } from './walk-route.js';
 import { STREET_MODELS, buildStreetModel } from './street-models.js';
 import { buildCabin } from './ratcore-assets.js';
@@ -248,6 +249,40 @@ export function createCity(T, rng) {
       (t, pulse) => ({ x, y, h: 8.7 + pulse * .6, yawDeg: t * 46 }));
     interiors.push(place); footprints.push({ x: 0, y: 0, w: 16.4, d: 15.5, color });
   }
+  const retailDisplays=[];
+  function retail(near,walls,shop) {
+    const counter=(x,y,w)=>{
+      add(near,box(w,.81,.72,'#755d47'),x,y,.25);
+      add(near,box(w+.08,.08,.78,'#b49e7a'),x,y,1.06);
+      walls.push({x,y,w:w+.08,d:.78});
+    };
+    const s=shelf(shop,1), k=till(shop);
+    counter(s.x-shop.x,s.y-shop.y,2.62);counter(k.x-shop.x,k.y-shop.y,.92);
+    add(near,box(.37,.14,.27,'#48534d'),k.x-shop.x,k.y-shop.y,1.14);
+    sign(near,'КАССА',k.x-shop.x,k.y-shop.y+.35,1.42,.033,'#efe3b7','#536249',1);
+    for (const [i,[id,name,,color]] of shop.items.entries()) {
+      const p=shelf(shop,i), entities=[];
+      for(let n=0;n<6;n++) {
+        const ops=[], z=0;
+        if(id==='bun') add(ops,round('sphere',.08,.12,color,10),z,0,0);
+        else if(id==='water'||id==='mug') {
+          add(ops,round('cylinder',.061,id==='water'?.21:.12,color,10),z,0,0);
+          if(id==='water') add(ops,round('cylinder',.028,.06,'#d7e5d6',8),z,0,.21);
+          else add(ops,box(.035,.055,.058,'#83a89a'),z+.068,0,.055);
+        } else if(id==='model') {
+          add(ops,box(.13,.025,.14,'#6a6956'),z,0,0);
+          add(ops,box(.073,.12,.069,color),z,0,.025);
+          add(ops,{...box(.09,.045,.089,'#867854'),shape:'roof'},z,0,.145);
+        } else {
+          const tall=['book','notebook','pencil','postcard'].includes(id);
+          add(ops,box(.13,tall?.18:.09,.08,color),z,0,0);
+          add(ops,box(.105,.018,.084,'#ded4b8'),z,0,tall?.15:.062);
+        }
+        entities.push(model(`retail:${id}:${n}`,ops,p.x+(n%3-1)*.18,p.y+(n<3?.13:-.07),2.14));
+      }
+      retailDisplays.push({id,entities,x:p.x,y:p.y,name});
+    }
+  }
   let parkPropIndex = 0;
   const streetMeshes = STREET_MODELS.map(recipe=>buildStreetModel(T.build,recipe,checked));
   for (let j = -5; j < 5; j++) for (let i = -5; i < 5; i++) {
@@ -257,7 +292,11 @@ export function createCity(T, rng) {
     const place = PLACES.find(p => p.x === x && p.y === y);
     const isPark = !place && ((i === -1 && j === -1) || i === -5 || (i * 3 + j * 5) % 13 === 0);
     if (isPark && Math.abs(i) < 2 && Math.abs(j) < 2) walls.push({ x: 0, y: 0, w: 6.6, d: 6.6, radius: 3.3 });
-    if (place) landmark(near, far, walls, footprints, place);
+    if (place) {
+      landmark(near, far, walls, footprints, place);
+      const shop=SHOPS.find(s=>s.x===x&&s.y===y);
+      if(shop) retail(near,walls,shop);
+    }
     else if (isPark) {
       park(base, walls, x, y, Math.abs(i) < 2 && Math.abs(j) < 2);
       const solid = (w,h,d, color, px,py,z) => {
@@ -635,7 +674,7 @@ export function createCity(T, rng) {
     floorCache.set(entry.id,floor);
     return floor;
   }
-  return { chunks, actors, map, interiors, entries, getFloor, floorCache, cells, extras, cars, sparPose, van, people: residents, streetLabels };
+  return { chunks, actors, map, interiors, entries, getFloor, floorCache, cells, extras, cars, sparPose, van, people: residents, streetLabels, retailDisplays };
 }
 
 export function blocked(city, x, y, radius = .33) {
