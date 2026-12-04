@@ -139,7 +139,7 @@ const el = {
   navBtns: $$('[data-nav]'), favCount: $('#fav-count'), laterCount: $('#later-count'), histCount: $('#hist-count'),
   continueShelf: $('#continue-shelf'), continueRail: $('#continue-rail'),
   viewHome: $('#view-home'), viewWatch: $('#view-watch'),
-  watchLayout: $('#watch-layout'), btnTheater: $('#btn-theater'), watchSourceLink: $('#watch-source-link'),
+  watchLayout: $('#watch-layout'), btnTheater: $('#btn-theater'), btnMirrorPlayer: $('#btn-mirror-player'), watchSourceLink: $('#watch-source-link'),
   embedWrap: $('#embed-wrap'), embedFrame: $('#embed-frame'),
   player: $('#player'), video: $('#video'), bigplay: $('#bigplay'), flash: $('#flash'), spinner: $('#spinner'),
   seek: $('#seek'), seekPlayed: $('#seek-played'), seekBuffered: $('#seek-buffered'), seekDot: $('#seek-dot'),
@@ -805,7 +805,7 @@ function renderAll(triggerWebSearch = false, syncHash = true) {
     ? `Поиск: «${state.query.trim()}»`
     : (state.category !== 'Все' ? `${state.category} — видео` : (NAV_TITLES[state.nav] || 'Главная'));
   el.resultLine.textContent = state.uncensored
-    ? 'Автопоиск без цензуры · Rutube · YouTube · Dailymotion · HD Клипы · Odysee · PeerTube · Reddit · Archive · Wikimedia'
+    ? 'Автопоиск без цензуры · YouTube · Dailymotion · HD Клипы · PeerTube · Odysee · Archive · Wikimedia · Rutube · Coub'
     : 'Безопасный автопоиск включён · переключить можно в шапке';
 
   renderChips();
@@ -992,6 +992,7 @@ $('#mnav-sources')?.addEventListener('click', () => openSourcesDialog());
 let searchTimer = 0;
 el.searchForm.addEventListener('submit', (e) => {
   e.preventDefault();
+  clearTimeout(searchTimer);
   el.searchSuggest.hidden = true;
   state.query = el.search.value.trim();
   if (playPastedUrl(state.query)) return;
@@ -1012,6 +1013,7 @@ el.search.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { el.searchSuggest.hidden = true; el.search.blur(); }
 });
 el.searchClear.addEventListener('click', () => {
+  clearTimeout(searchTimer);
   el.search.value = ''; state.query = ''; el.searchClear.hidden = true;
   el.searchSuggest.hidden = true;
   renderAll(true); el.search.focus();
@@ -1149,6 +1151,7 @@ function openWatch(id, startAtSec = null, autoplay = true) {
   el.viewWatch.hidden = false;
   document.title = `${v.title} — AfterDark Видео`;
 
+  let usingMirror = false;
   if (hasEmbed) {
     vid.pause();
     vid.removeAttribute('src');
@@ -1159,9 +1162,21 @@ function openWatch(id, startAtSec = null, autoplay = true) {
     el.embedFrame.src = v.embedUrl;
     el.actShareTime.hidden = true;
     el.keysHint.hidden = true;
+    if (el.btnMirrorPlayer) {
+      el.btnMirrorPlayer.hidden = !v.mirrorEmbedUrl;
+      el.btnMirrorPlayer.textContent = '🔁 Зеркало плеера';
+      el.btnMirrorPlayer.onclick = () => {
+        if (!v.mirrorEmbedUrl) return;
+        usingMirror = !usingMirror;
+        el.embedFrame.src = usingMirror ? v.mirrorEmbedUrl : v.embedUrl;
+        el.btnMirrorPlayer.textContent = usingMirror ? '🔁 Оригинал плеера' : '🔁 Зеркало плеера';
+        toast(usingMirror ? 'Включено зеркало плеера' : 'Включён основной плеер');
+      };
+    }
   } else {
-    el.embedFrame.src = 'about:blank';
+    el.embedFrame.removeAttribute('src');
     el.embedWrap.hidden = true;
+    if (el.btnMirrorPlayer) el.btnMirrorPlayer.hidden = true;
     el.player.hidden = false;
     el.player.classList.toggle('is-portrait', v.orientation === 'portrait');
     vid.poster = v.poster;
@@ -1215,7 +1230,8 @@ function closeWatch() {
   vid.pause();
   vid.removeAttribute('src');
   vid.load();
-  el.embedFrame.src = 'about:blank';
+  el.embedFrame.removeAttribute('src');
+  if (el.btnMirrorPlayer) el.btnMirrorPlayer.hidden = true;
   current = null;
   el.viewWatch.hidden = true;
   el.viewHome.hidden = false;
@@ -1526,8 +1542,11 @@ function probeVideo(src) {
           const scale = 480 / (probe.videoWidth || 480);
           canvas.width = 480;
           canvas.height = Math.max(2, Math.round((probe.videoHeight || 270) * scale));
-          canvas.getContext('2d').drawImage(probe, 0, 0, canvas.width, canvas.height);
-          info.poster = canvas.toDataURL('image/jpeg', 0.72);
+          const ctx2d = canvas.getContext('2d');
+          if (ctx2d) {
+            ctx2d.drawImage(probe, 0, 0, canvas.width, canvas.height);
+            info.poster = canvas.toDataURL('image/jpeg', 0.72);
+          }
         } catch { /* CORS */ }
         resolve(info);
       };
