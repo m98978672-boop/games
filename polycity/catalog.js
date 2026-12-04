@@ -1,6 +1,6 @@
 import { modelReferences, materialReferences } from './asset-references.js';
 import { ratTexSide } from './ratcore-assets.js';
-import { modelFamilies, materialFamilies, sides, assetName, modelRecipe, materialRecipe } from './assets.js';
+import { modelFamilies, materialFamilies, sides, assetName, modelRecipe, materialRecipe, BASE_MODEL_COUNT, BASE_MATERIAL_COUNT, SERIES } from './assets.js';
 import { clipBoxJoints } from './joints.js';
 const $=id=>document.getElementById(id);
 const kind=$('kind'), family=$('family'), item=$('item'), variant=$('variant'), generator=$('generator');
@@ -16,7 +16,8 @@ const isTexture=()=>kind.value==='texture';
 const creating=()=>kind.value==='create';
 const subject=$('subject');
 const autoRecipe=()=>[{tool:'build.auto',args:{name:subject.value,seed:32}}];
-const selected=()=>Number(family.value)*64+Number(item.value);
+const idFor=(fam,index,texture)=>Math.floor(index/64)*(texture?BASE_MATERIAL_COUNT:BASE_MODEL_COUNT)+fam*64+(index%64);
+const selected=()=>idFor(Number(family.value),Number(item.value),isTexture());
 const checked=r=>{ if(!r.ok) throw new Error(r.error.message); return r.data; };
 let T, loadedId, currentEntity, engine, textureEngine, texturesReady=false;
 function draw() {
@@ -49,7 +50,7 @@ function draw() {
 }
 function refresh() {
   const texture=isTexture(), id=selected();
-  $('reference').textContent=`Реальный аналог: ${(texture?materialReferences:modelReferences)[id>>6]}.`;
+  $('reference').textContent=`Реальный аналог: ${(texture?materialReferences:modelReferences)[(id%(texture?BASE_MATERIAL_COUNT:BASE_MODEL_COUNT))>>6]}.`;
   $('name').textContent=`${assetName(id,texture)} · ${String(id+1).padStart(4,'0')}`;
   $('quick').hidden=texture||creating();
   family.parentElement.hidden=item.parentElement.hidden=creating();
@@ -83,7 +84,7 @@ function refresh() {
   } else draw();
   $('download').disabled=texture&&!texturesReady;
 }
-function setupItems(){ options(item,Array.from({length:64},(_,i)=>assetName(Number(family.value)*64+i,isTexture())));refresh(); }
+function setupItems(){ options(item,Array.from({length:64*SERIES},(_,i)=>assetName(idFor(Number(family.value),i,isTexture()),isTexture())));refresh(); }
 kind.onchange=()=>{options(family,isTexture()?materialFamilies:modelFamilies);setupItems();};
 family.onchange=setupItems;
 item.onchange=variant.onchange=generator.onchange=subject.onchange=refresh;

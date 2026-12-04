@@ -36,3 +36,11 @@ export function checkout(e,shop){
 }
 export function replenish(e){for(const id of Object.keys(goods)) e.stock[id]=Math.min(6,e.stock[id]+1);}
 export function payDelivery(e){if(e.wages) return false;e.wages=1;e.cash+=WAGE;return true;}
+// Цена зависит от степени повреждения; эвакуация включает доставку в сервис.
+export function repairPrice(condition, towing=false) {
+  const c=Number.isFinite(condition)?Math.max(0,Math.min(100,condition)):100;
+  return Math.ceil((100-c)/10)*2+(towing?10:0);
+}
+export function restoreCondition(value) {
+  return Number.isFinite(value)&&value>=0&&value<=100 ? value : 100;
+}

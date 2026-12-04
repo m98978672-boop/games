@@ -27,11 +27,11 @@ export function stepTraffic(cars, time, dt, obstacle, crossers=[]) {
       const toLine = wrap(-STOP - car.progress + 1e-7, BLOCK);
       distance = Math.min(distance, Math.max(0, toLine - 1e-7));
     }
-    if (obstacle) {
+    for (const carObstacle of (Array.isArray(obstacle) ? obstacle : obstacle ? [obstacle] : [])) {
       const p = carPose(car);
-      const along = car.alongY ? obstacle.y-p.y : obstacle.x-p.x;
-      const across = Math.abs(car.alongY ? obstacle.x-p.x : obstacle.y-p.y);
-      const alignment=Math.abs(car.alongY ? Math.cos(obstacle.yaw) : Math.sin(obstacle.yaw));
+      const along = car.alongY ? carObstacle.y-p.y : carObstacle.x-p.x;
+      const across = Math.abs(car.alongY ? carObstacle.x-p.x : carObstacle.y-p.y);
+      const alignment=Math.abs(car.alongY ? Math.cos(carObstacle.yaw) : Math.sin(carObstacle.yaw));
       if (across < 2.65-alignment*.9 && along*car.direction>=0)
         distance=Math.min(distance, Math.max(0,along*car.direction-3.7));
     }
