@@ -31,9 +31,9 @@ const OUT = process.env.SYNC_OUT ? resolve(process.env.SYNC_OUT) : join(ROOT, 'a
 const FIXTURE_DIR = join(ROOT, 'tools', 'proxies', 'fixtures');
 
 const FETCH_TIMEOUT_MS = 20000;
-const MAX_TOTAL = 30;      // сколько прокси публикуем (пул глубже — топ-4 живее)
+const MAX_TOTAL = 36;      // сколько прокси публикуем (пул глубже — топ-4 живее)
 const PER_HOST = 2;        // не больше 2 прокси с одного хоста (разнообразие)
-const LIMITS = { ru: 8, tgmtproxy: 8, solispirit: 4, tgproxypink: 6, dubblebyte: 4 };
+const LIMITS = { ru: 8, tgmtproxy: 8, solispirit: 4, tgproxypink: 6, dubblebyte: 4, argh94: 4, radikar: 4 };
 
 async function fetchText(url) {
   let lastErr = null;
@@ -117,17 +117,24 @@ function parseProxiesJson(text) {
   return out;
 }
 
-/* dubblebyte/free-mtproto-proxies и совместимые списки: строки-ссылки
-   https://t.me/proxy?server=…&port=…&secret=… (и tg://proxy?…), комментарии #. */
-function parseTmeLinks(text) {
+/* Списки ссылок t.me/proxy?… и tg://proxy?… (dubblebyte, Argh94/Proxy-List,
+   0xRadikal/Free-Telegram-Proxy): параметры парсятся независимо от схемы,
+   комментарии # пропускаются. */
+function parseTmeLinks(text, src) {
   const out = [];
   for (const raw of String(text).split('\n')) {
     const s = raw.trim();
     if (!s || s.startsWith('#')) continue;
     const m = s.match(/server=([^&\s]+)/);
     const p = s.match(/port=(\d+)/);
-    const sec = s.match(/secret=([0-9a-fA-F]{16,})/);
-    if (m && p && sec) out.push({ server: m[1], port: Number(p[1]), secret: sec[1], src: 'dubblebyte' });
+    const sec = s.match(/secret=([0-9a-fA-F]{32,})/);
+    if (!m || !p || !sec) continue;
+    const secret = sec[1];
+    // Фильтр качества: мусорные записи списка (000…0, обрезанные TLS-
+    // заголовки) не должны доходить до пользователя — у них секрет либо
+    // «одинаковые символы», либо короче 32 hex.
+    if (/^(\w)\1*$/.test(secret)) continue;
+    out.push({ server: m[1], port: Number(p[1]), secret: secret, src: src || 'dubblebyte' });
   }
   return out;
 }
@@ -155,6 +162,8 @@ const SOURCES = [
   { key: 'solispirit', name: 'SoliSpirit/mtproto (проверка TDLib)', url: 'https://raw.githubusercontent.com/SoliSpirit/mtproto/master/verified.txt', fixture: 'solispirit.txt', parse: parseSolispirit },
   { key: 'tgproxypink', name: 'tgproxy.pink (ping и страна, обновление часто)', url: 'https://raw.githubusercontent.com/tgproxypink/telegram-proxy-list/main/proxies.json', fixture: 'tgproxypink.json', parse: parseProxiesJson },
   { key: 'dubblebyte', name: 'dubblebyte/free-mtproto-proxies (ссылки t.me)', url: 'https://raw.githubusercontent.com/dubblebyte/free-mtproto-proxies/main/all_proxies.txt', fixture: 'dubblebyte.txt', parse: parseTmeLinks },
+  { key: 'argh94', name: 'Argh94/Proxy-List (MTProto, обновление почти ежедневно)', url: 'https://raw.githubusercontent.com/Argh94/Proxy-List/main/MTProto.txt', fixture: 'argh94.txt', parse: (t) => parseTmeLinks(t, 'argh94') },
+  { key: 'radikar', name: '0xRadikal/Free-Telegram-Proxy (курируемый топ-100)', url: 'https://raw.githubusercontent.com/0xRadikal/Free-Telegram-Proxy/main/top100.txt', fixture: 'radikar.txt', parse: (t) => parseTmeLinks(t, 'radikar') },
 ];
 
 /* ---------- WEB-прокси Telegram (tg://webproxy, тип с августа 2026) ----------
@@ -265,6 +274,10 @@ async function main() {
       console.log('✓ ' + s.name + ' — ' + list.length);
     } catch (err) {
       console.warn('⚠ ' + s.name + ' — пропущен: ' + ((err && err.message) || err));
+      // Видимо в аннотациях прогона даже при недоступных логах — источник
+      // пропущен не молча, а с причиной (остальные источники работают).
+      console.log('::warning title=Прокси-источник пропущен::' + s.name + ' — ' +
+        String((err && err.message) || err).replace(/[\r\n]+/g, ' '));
     }
   }
 

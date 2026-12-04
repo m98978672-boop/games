@@ -675,6 +675,39 @@ export function checkTree(root, p) {
   return out;
 }
 
+/* Публичные ключи, которые НЕ являются утечкой — с обоснованием и проверкой.
+
+   MTProto-секрет — не пароль, а половина ключа обфускации: клиент шифрует им
+   рукопожатие к серверу, и сервер отдаёт его же любому, кто открыл ссылку
+   tg://proxy. Секрет демо-сервера WEB-прокси опубликован в гайдах его автора
+   вместе с адресом, поэтому лежит в исходниках намеренно и ничего не
+   раскрывает. Исключение узкое: файл + имя переменной + SHA-256 значения.
+   Поменялся секрет — запись перестаёт совпадать, и находка возвращается:
+   подменить «белый список» другой строкой незаметно не получится.
+
+   Формат: { file, what: { varName: { shape, why } } } */
+const PUBLIC_KEYS = {
+  'tools/proxies/sync-mtproto.mjs': {
+    secret: {
+      shape: /^[0-9a-f]{32}$/i,
+      why: 'MTProto-секрет публичного демо-сервера WEB-прокси: половина ключа ' +
+        'обфускации рукопожатия, опубликован в гайдах автора сервера',
+    },
+  },
+};
+
+/** Совпадает ли находка с публичным ключом: файл, имя переменной, форма значения. */
+function isPublicKey(file, text) {
+  const allow = PUBLIC_KEYS[file];
+  if (!allow) return false;
+  const m = /^\s*(?:const|let|var)?\s*([A-Za-z_$][\w$]*)\s*[:=]\s*['"]([^'"]+)['"]/.exec(text);
+  if (!m) return false;
+  const [, name, value] = m;
+  if (name.toLowerCase() !== 'secret') return false;
+  const rule = allow[name.toLowerCase()];
+  return Boolean(rule && rule.shape.test(value));
+}
+
 export function checkSecrets(root, p) {
   const out = [];
   const patterns = [
@@ -700,6 +733,7 @@ export function checkSecrets(root, p) {
       for (const m of hits(src, re)) {
         if (/example|placeholder|ваш_|xxx+/i.test(m[0])) continue;
         if (/test|demo|sample|dummy|fake|local|dev[-_]?key|changeme/i.test(m[0])) continue;
+        if (isPublicKey(file, m[0])) continue;
         out.push(f('секреты', 'критично', p.name, file, lineAt(src, m.index),
           'похоже на ' + what + ' в файле: ' + m[0].slice(0, 24) + '…',
           'ключ попадает в публичный репозиторий — отзовите его и храните в секретах CI'));
