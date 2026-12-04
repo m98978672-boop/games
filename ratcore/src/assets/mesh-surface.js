@@ -77,6 +77,7 @@ export function planarUnwrap(positions, indices, { mode = 'cylindrical', tile = 
  */
 export function paintTexture(positions, indices, {
   mode = 'solid', color = '#8fb8d8', color2 = null, size = 256, seed = 1, pattern = 'rough',
+  uvs: ownUvs = null,
 } = {}) {
   const width = Math.max(8, Math.min(1024, Math.round(size)));
   const height = width;
@@ -85,7 +86,14 @@ export function paintTexture(positions, indices, {
   const bounds = computeBounds(positions);
   const base = parseColor(color);
   const second = color2 ? parseColor(color2) : null;
-  const uvs = planarUnwrap(positions, indices, { mode: 'cylindrical' }).uvs;
+  /* Развёртка для запекания — ТА ЖЕ, по которой потом читают текстуру.
+     Раньше здесь всегда считалась цилиндрическая проекция, а снимок читал
+     текстуру по UV самого меша: две разные карты. Краска ложилась «примерно
+     туда», и проверить соответствие было нечем. Теперь, если у меша есть своя
+     развёртка (а у примитивов она есть всегда), запекаем ровно по ней. */
+  const uvs = ownUvs && ownUvs.length === (positions.length / 3) * 2
+    ? ownUvs
+    : planarUnwrap(positions, indices, { mode: 'cylindrical' }).uvs;
   const pixels = new Uint32Array(width * height);
 
   // Детерминированный шум: LCG по сиду, без Math.random.

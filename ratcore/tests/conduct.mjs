@@ -366,6 +366,7 @@ console.log('\n13. Честная работа не получает ложны�
   T.build.snapshot({ mesh: m, views: ['front', 'iso', 'top'] }, { workId: id });
   T.build.bevel({ mesh: m, width: 0.02 }, { workId: id });
   T.build.inspect({ mesh: m }, { workId: id });
+  T.build.snapshot({ mesh: m, views: ['front', 'iso'] }, { workId: id });
   const fin = T.work.finish({ id, claimedDone: true });
   check('сборки без проверки никто не приписал', !fin.data.conduct.debts.some((d) => d.kind === 'no_verification'),
     JSON.stringify(fin.data.conduct.debts.map((d) => d.kind)));

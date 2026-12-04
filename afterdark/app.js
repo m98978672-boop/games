@@ -1464,13 +1464,24 @@ document.addEventListener('keydown', (e) => {
 
 /* ---------------- добавление видео / встраивание любой ссылки ---------------- */
 const addDialog = $('#add-dialog');
-$('#add-open').addEventListener('click', () => {
-  $('#add-error').hidden = true;
+/* Открытие уже умело работать без <dialog> (браузер без showModal — атрибут
+   open), а закрытие звало close() напрямую: кнопка «Отмена» роняла страницу
+   с `addDialog.close is not a function` там, где <dialog> не реализован.
+   Теперь обе стороны ходят через одну пару функций. */
+function openAddDialog() {
   if (typeof addDialog.showModal === 'function') addDialog.showModal();
   else addDialog.setAttribute('open', '');
+}
+function closeAddDialog() {
+  if (typeof addDialog.close === 'function') addDialog.close();
+  else addDialog.removeAttribute('open');
+}
+$('#add-open').addEventListener('click', () => {
+  $('#add-error').hidden = true;
+  openAddDialog();
 });
-$('#add-cancel')?.addEventListener('click', () => addDialog.close());
-$('#add-cancel-btn')?.addEventListener('click', () => addDialog.close());
+$('#add-cancel')?.addEventListener('click', closeAddDialog);
+$('#add-cancel-btn')?.addEventListener('click', closeAddDialog);
 
 $('#add-url')?.addEventListener('input', () => {
   const url = $('#add-url').value.trim();
@@ -1562,7 +1573,7 @@ $('#add-form').addEventListener('submit', async (e) => {
   persist.custom();
   rebuildIndex();
   renderAll(false);
-  addDialog.close();
+  closeAddDialog();
   e.target.reset();
   toast(embed ? `Встроен плеер ${embed.platform}` : (looksLikeDirectVideo ? 'Видео добавлено' : 'Ссылка добавлена'));
   if (looksLikeDirectVideo || embed) location.hash = '#/watch/' + encodeURIComponent(item.id);
@@ -1622,8 +1633,13 @@ function openSourcesDialog() {
   else sourcesDialog.setAttribute('open', '');
 }
 
+function closeSourcesDialog() {
+  if (typeof sourcesDialog.close === 'function') sourcesDialog.close();
+  else sourcesDialog.removeAttribute('open');
+}
+
 $('#sources-open')?.addEventListener('click', openSourcesDialog);
-$('#sources-close')?.addEventListener('click', () => sourcesDialog.close());
+$('#sources-close')?.addEventListener('click', closeSourcesDialog);
 srcTypeEl?.addEventListener('change', () => { syncSourceFormType(); updateSourcePreview(); });
 srcUrlEl?.addEventListener('input', updateSourcePreview);
 srcUrlEl?.addEventListener('focus', () => { lastFocusedTemplateInput = srcUrlEl; });

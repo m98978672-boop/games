@@ -1,7 +1,7 @@
 /*!
  * RatCore v1.0.0 — браузерный бандл (ratcore.bundle.js)
  * ------------------------------------------------------------
- * АВТОМАТИЧЕСКИ СОБРАН из 77 ES-модулей папки ratcore/
+ * АВТОМАТИЧЕСКИ СОБРАН из 78 ES-модулей папки ratcore/
  * инструментом ratcore/tools/build-browser-bundle.mjs.
  * Руками не редактировать: правьте исходники в ratcore/src/* и
  * пересоберите: node ratcore/tools/build-browser-bundle.mjs
@@ -969,6 +969,100 @@ function cropSilhouette(image, margin = 0.08) {
     exports["cropSilhouette"] = cropSilhouette;
   });
 
+  __define("src/assets/mesh-atlas.js", function (exports, __import) {
+    var { packRGBA } = __import("src/assets/raster.js");
+// RatCore Assets — Атлас материалов при сборке (mesh-atlas).
+//
+// Зачем. Детали собираются в одну модель, а материалы у них разные: у дома
+// стены кирпичные, а крыша — тёмный фальц; у машины кузов красный, колёса
+// чёрные. Одна текстура на модель этого не умеет: либо всё одно, либо всё
+// другое. Движок складывает текстуры деталей в один атлас и перекладывает
+// UV-остров каждой детали в свою ячейку — фактур у модели становится
+// столько, сколько деталей, а текстура по-прежнему одна.
+//
+// Атлас едет ВМЕСТЕ с мешем (entry.atlasTexture), поэтому build.snapshot
+// без аргумента texture нарисует детали их собственными фактурами.
+
+
+
+const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+
+/**
+ * Сложить текстуры деталей в атлас.
+ * @param {Array<{width:number, height:number, pixels:Uint32Array, relief?:number}|null>} textures
+ *   по одной записи на деталь (в порядке деталей); null — у детали своей
+ *   текстуры нет, она получает белую ячейку (тон задаст краска вершин).
+ */
+function buildMaterialAtlas(textures) {
+  const n = Math.max(1, textures.length);
+  let cell = 64;
+  for (const t of textures) {
+    if (t) cell = Math.max(cell, t.width || 64, t.height || 64);
+  }
+  cell = Math.min(cell, 512);
+  const cols = Math.ceil(Math.sqrt(n));
+  const rows = Math.ceil(n / cols);
+  // Пока не влезем в 2048 — уменьшаем ячейку (атлас больше 2048 не нужен).
+  while (cell > 32 && (cell * cols > 2048 || cell * rows > 2048)) cell >>= 1;
+  const width = cell * cols, height = cell * rows;
+  const pixels = new Uint32Array(width * height);
+  let relief = 0;
+  for (let k = 0; k < textures.length; k++) {
+    const tx = k % cols, ty = Math.floor(k / cols);
+    const x0 = tx * cell, y0 = ty * cell;
+    const t = textures[k] || null;
+    if (t && Number.isFinite(t.relief)) relief = Math.max(relief, t.relief);
+    if (!t) {
+      // Белая ячейка-заглушка: краска вершины под ней видна как есть.
+      for (let y = 0; y < cell; y++) {
+        const row = (y0 + y) * width + x0;
+        for (let x = 0; x < cell; x++) pixels[row + x] = packRGBA(235, 235, 235, 255);
+      }
+      continue;
+    }
+    if (!t.pixels || !t.width || !t.height) continue; // повреждённая запись — белая ячейка
+    for (let y = 0; y < cell; y++) {
+      // PNG-строка 0 — верх; ячейка — такая же текстура, как любая другая,
+      // переворот v делает сэмплер рендера, не мы.
+      const sy = Math.min(t.height - 1, Math.floor((y * t.height) / cell));
+      const sRow = sy * t.width;
+      const dRow = (y0 + y) * width + x0;
+      for (let x = 0; x < cell; x++) {
+        const sx = Math.min(t.width - 1, Math.floor((x * t.width) / cell));
+        pixels[dRow + x] = t.pixels[sRow + sx];
+      }
+    }
+  }
+  if (relief === 0) relief = 1;
+  // Небольшой отступ внутрь ячейки — на границах острова линейная
+  // фильтрация не должна тянуть соседей через шов.
+  const inset = 0.5 / cell;
+  const du = 1 / cols, dv = 1 / rows;
+  const uvCell = (part) => {
+    const tx = part % cols, ty = Math.floor(part / cols);
+    return [tx * du + inset, ty * dv + inset, du - inset * 2, dv - inset * 2];
+  };
+  return { width, height, pixels, uvCell, relief, cols, rows, cell };
+}
+
+/**
+ * Переложить острова UV 0..1 каждой детали в её ячейку атласа.
+ * @param uvs Float32Array (2 на вершину)
+ * @param partOf Uint8Array (1 на вершину) — из combineGeometries
+ */
+function remapUVsToAtlas(uvs, partOf, atlas) {
+  const out = new Float32Array(uvs.length);
+  for (let i = 0; i < partOf.length; i++) {
+    const [u0, v0, du, dv] = atlas.uvCell(partOf[i]);
+    out[i * 2] = u0 + clamp01(uvs[i * 2]) * du;
+    out[i * 2 + 1] = v0 + clamp01(uvs[i * 2 + 1]) * dv;
+  }
+  return out;
+}
+    exports["buildMaterialAtlas"] = buildMaterialAtlas;
+    exports["remapUVsToAtlas"] = remapUVsToAtlas;
+  });
+
   __define("src/assets/mesh-builder.js", function (exports, __import) {
     var { clamp, vec3Sub, vec3Cross, vec3Normalize } = __import("src/core/math.js");
     var { RatCoreError } = __import("src/core/seal.js");
@@ -1374,6 +1468,16 @@ function orientFacets(positions, indices, { closed = true } = {}) {
     const k = keys[t];
     keys[t] = [k[0], k[2], k[1]];
   };
+  // Негеометрическое соседство: рёбра с больше чем двумя инцидентными
+  // треугольниками — это стык замкнутых тел, сваренных по общей диагонали
+  // (стены дома и нижняя грань крыши делят диагональ на y=2). Автоориентация,
+  // распространённая через такое ребро, переворачивает ВСЮ оболочку крыши —
+  // после fillHoles дом становился кашей из чужих фактур. Ориентация каждого
+  // тела уже согласована внутри себя (finalizeGeometry нормализует знак
+  // обхода по объёму), глобальный разворот ждёт финал — просто не
+  // проталкиваем согласование через негеометрические рёбра.
+  const nonManifold = new Set();
+  for (const [key, list] of byEdge) if (list.length > 2) nonManifold.add(key);
   const visited = new Uint8Array(triCount);
   let flips = 0;
   for (let root = 0; root < triCount; root++) {
@@ -1387,6 +1491,7 @@ function orientFacets(positions, indices, { closed = true } = {}) {
         const a = k[e], b = k[(e + 1) % 3];
         if (a === b) continue;
         const key = a < b ? `${a}~${b}` : `${b}~${a}`;
+        if (nonManifold.has(key)) continue;
         for (const other of byEdge.get(key) || []) {
           if (other === t) continue;
           if (visited[other]) continue;
@@ -1539,7 +1644,14 @@ function finalizeGeometry(posArr, idxArr, uvArr = null, colorHex = '#88b4d8', op
     outPos = flat.positions;
     outIdx = flat.indices;
     normals = flat.normals;
-    if (flat.uvs && !uvsIn) outUV = flat.uvs;
+    // flat.uvs — это ТЕ ЖЕ переданные UV, разложенные по разрезанным вершинам
+    // (keyOf = вершина + грань полной нормали). Раньше здесь стояло
+    // `flat.uvs && !uvsIn` — и переданная развёртка отбрасывалась: её оставляли
+    // прежней длины, а позиции разрезались 14 → 44, и у финального меша
+    // оказывалось 28 чисел UV на 44 вершины. Рендер по per-triangle uvOk
+    // (uvs.length >= (maxIndex+1)*2) честно отбрасывал текстуру на всех
+    // гранях с высокими индексами — крыша дома рендерилась базовым цветом.
+    if (flat.uvs) outUV = flat.uvs;
   }
   let uvs;
   if (outUV) {
@@ -3000,9 +3112,17 @@ function combineGeometries(parts, color = '#88b4d8', { preserveColors = false, s
   const nrm = [];
   const uv = [];
   const colors = [];
+  // Кто какой вершине владеет: части идут подряд, счётчик вершин у них
+  // последовательный. Нужно АТЛАСУ (mesh-atlas.js) — UV-остров каждой
+  // детали перекладывается в свою ячейку, и деталей без владельца быть не
+  // может. Рост массива при финализации вершины не добавляет (разрез
+  // T-стыков трогает только индексы), поэтому префикс всегда совпадает.
+  const partRanges = [];
   let keepBuffers = true;
   for (const part of parts) {
     const base = pos.length / 3;
+    const partStart = pos.length / 3;
+    partRanges.push({ part: partRanges.length, start: partStart, count: part.buffers.positions.length / 3 });
     const ox = part.offset ? part.offset[0] : 0;
     const oy = part.offset ? part.offset[1] : 0;
     const oz = part.offset ? part.offset[2] : 0;
@@ -3071,10 +3191,37 @@ function combineGeometries(parts, color = '#88b4d8', { preserveColors = false, s
   const geom = keepBuffers
     ? finalizeGeometry(pos, idx, uv, color, { normals: new Float32Array(nrm), stitch })
     : finalizeGeometry(pos, idx, null, color, { stitch });
-  if (preserveColors) geom.buffers.colors = new Uint32Array(colors);
-  if (!stitch) return geom;
+  if (preserveColors) {
+    /* Длину выравниваем: finalizeGeometry может добавить вершины (разрез
+       T-стыков), а массив цветов собирался по старым. Раньше буфер оставался
+       коротким — 344 цвета на 350 вершин, — и любая следующая правка его
+       отбрасывала: у стула после build.fillHoles три цвета сходились в один.
+       Новая вершина наследует цвет последней добавленной: она появилась при
+       разрезе грани и принадлежит той же детали. */
+    const colorsOut = new Uint32Array(geom.buffers.positions.length / 3);
+    for (let i = 0; i < colorsOut.length; i++) colorsOut[i] = colors[i] !== undefined ? colors[i] : colors[colors.length - 1];
+    geom.buffers.colors = colorsOut;
+  }
+  // Владение вершиной: часть → индекс части. Прикладываем к ИТОГОВОМУ мешу
+  // (каким бы он ни вышел), чтобы атлас перекладывал UV-острова правильно.
+  const withPartOf = (g) => {
+    const total = g.buffers.positions.length / 3;
+    const partOf = new Uint8Array(total);
+    let filled = 0;
+    for (const r of partRanges) {
+      const n = Math.min(r.count, total - r.start);
+      for (let i = 0; i < n; i++) partOf[r.start + i] = Math.min(r.part, 255);
+      filled = Math.max(filled, r.start + n);
+    }
+    // Вершин больше, чем в исходных деталях (теоретический остаток): добираем
+    // владельцем последней детали — разрез новых вершин не добавляет.
+    for (let i = filled; i < total; i++) partOf[i] = filled ? partOf[filled - 1] : 0;
+    g.buffers.partOf = partOf;
+    return g;
+  };
+  if (!stitch) return withPartOf(geom);
   const repaired = stitchTJunctions(geom.buffers);
-  if (!repaired.splits) return geom;
+  if (!repaired.splits) return withPartOf(geom);
   // Разрез T-стыков только добавляет индексы на существующие вершины, так что
   // нормали и UV остаются валидными. Пересчёт их «с нуля» ломал развёртку
   // каждой детали (дом: 8 перевёрнутых UV-островов).
@@ -3085,8 +3232,13 @@ function combineGeometries(parts, color = '#88b4d8', { preserveColors = false, s
     color,
     geom.buffers.normals ? { normals: new Float32Array(geom.buffers.normals) } : {},
   );
-  if (preserveColors) out.buffers.colors = geom.buffers.colors;
-  return out;
+  if (preserveColors) {
+    const src = geom.buffers.colors;
+    const outC = new Uint32Array(out.buffers.positions.length / 3);
+    for (let i = 0; i < outC.length; i++) outC[i] = src[i] !== undefined ? src[i] : src[src.length - 1];
+    out.buffers.colors = outC;
+  }
+  return withPartOf(out);
 }
 
 // 6. Валидатор меша (RC-201..RC-205)
@@ -4788,7 +4940,23 @@ const VIEW_AXES = {
   left: { right: [0, 0, -1], up: [0, 1, 0], look: [-1, 0, 0], name: 'слева' },
   right: { right: [0, 0, 1], up: [0, 1, 0], look: [1, 0, 0], name: 'справа' },
   top: { right: [1, 0, 0], up: [0, 0, 1], look: [0, -1, 0], name: 'сверху' },
-  iso: { right: [0.7071, 0, -0.7071], up: [0.4082, 0.8165, 0.4082], look: [0.577, -0.577, 0.577], name: 'изометрия' },
+  /* Две изометрии, и обе нужны.
+
+     `iso` — камера СЗАДИ (look = (-0.577,-0.577,-0.577), up = (-0.4082, 0.8165,
+     -0.4082)): она показывает сиденье сверху и спинку за ним, то есть ровно
+     то, что делает стул стулом. Это исторически основная камера, и менять её
+     нельзя: с камеры «спереди» спинка закрывает сиденье, и стул на снимке
+     читается плохо.
+
+     `isoFront` — та же изометрия с ПЕРЕДНЕЙ стороны (look = (0.577,-0.577,
+     0.577)). Обе ортогональны (up·look = 0) — я это проверил замером, а не на
+     глаз: у старой камеры up·look тоже было 0, и мой первый вывод «камера
+     смотрит снизу» оказался неверным. Разница между ними — только сторона
+     обзора.
+
+     Обе оси — единичные и взаимно перпендикулярные; тест это держит. */
+  iso: { right: [0.7071, 0, -0.7071], up: [-0.4082, 0.8165, -0.4082], look: [-0.577, -0.577, -0.577], name: 'изометрия' },
+  isoFront: { right: [0.7071, 0, -0.7071], up: [0.4082, 0.8165, 0.4082], look: [0.577, -0.577, 0.577], name: 'изометрия спереди' },
 };
 
 function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
@@ -4796,14 +4964,32 @@ function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
 /**
  * Один вид: массив RGB (по 3 байта) + глубина для наложения.
  */
-function renderView(positions, indices, view, { width, height, bounds, color }) {
+/* Цвета элемента текстуры по UV: без этого снимок модели — однотонная
+   фигурка, а текстура, которую движок сгенерировал, нигде не видна. Раньше
+   build.snapshot вообще не знал про текстуры: в картинке стула было ДВА
+   цвета — фон и подпись ракурса. */
+function sampleTexture(texture, u, v) {
+  if (!texture || !texture.pixels || !texture.width) return null;
+  const w = texture.width;
+  const h = texture.height;
+  // Острова развёртки лежат в 0..1; за краем — повтор, как в игровом сэмплере.
+  let tu = Math.floor(((u % 1) + 1) % 1 * w);
+  let tv = Math.floor((1 - (((v % 1) + 1) % 1)) * h); // PNG-строка 0 сверху
+  if (tu < 0) tu = 0; if (tu >= w) tu = w - 1;
+  if (tv < 0) tv = 0; if (tv >= h) tv = h - 1;
+  const px = texture.pixels[tv * w + tu] >>> 0;
+  return [px & 0xff, (px >>> 8) & 0xff, (px >>> 16) & 0xff];
+}
+
+function renderView(positions, indices, view, { width, height, bounds, color, uvs = null, texture = null, colors = null }) {
   const { right, up, look } = view;
   const rgb = new Uint8Array(width * height * 3).fill(0);
   const bg = [24, 26, 32];
   for (let i = 0; i < width * height; i++) {
     rgb[i * 3] = bg[0]; rgb[i * 3 + 1] = bg[1]; rgb[i * 3 + 2] = bg[2];
   }
-  const depth = new Float32Array(width * height).fill(-Infinity);
+  // look смотрит В СЦЕНУ: ближние грани — маленькие d. z-буфер стартует с +∞.
+  const depth = new Float32Array(width * height).fill(Infinity);
 
   // Проекция в плоскость вида.
   const project = (x, y, z) => [dot([x, y, z], right), dot([x, y, z], up), dot([x, y, z], look)];
@@ -4833,6 +5019,26 @@ function renderView(positions, indices, view, { width, height, bounds, color }) 
   ];
 
   const base = hexToRgb(color);
+  // Краска деталей (цвет вершин) живёт под текстурой: текстура несёт рельеф
+  // и фактуру, тон детали задаёт vertex color. Раньше при наложении текстуры
+  // цвет детали становился невидимым — крышу дома красили в тёмный, а на
+  // снимке она была той же кирпичной, что и стены.
+  let vcol = null;
+  let vcolAvg = null;
+  if (colors && colors.length >= vertexCount) {
+    let ar = 0, ag = 0, ab = 0;
+    vcol = new Float32Array(vertexCount * 3);
+    for (let i = 0; i < vertexCount; i++) {
+      const c = colors[i] >>> 0;
+      const r = c & 255, g = (c >>> 8) & 255, b = (c >>> 16) & 255;
+      vcol[i * 3] = r; vcol[i * 3 + 1] = g; vcol[i * 3 + 2] = b;
+      ar += r; ag += g; ab += b;
+    }
+    const inv = 1 / (vertexCount || 1);
+    ar *= inv; ag *= inv; ab *= inv;
+    // Средний тон слишком тёмный — нормализовать нечего, краску не трогаем.
+    if (ar < 2 || ag < 2 || ab < 2) { vcol = null; vcolAvg = null; } else { vcolAvg = [ar, ag, ab]; }
+  }
   // Свет привязан к камере: сверху-слева-спереди от зрителя. Фиксированный
   // мировой свет давал тёмный силуэт в половине видов (сзади модель просто
   // пропадала в фон), и по картинке нельзя было судить о форме.
@@ -4862,12 +5068,28 @@ function renderView(positions, indices, view, { width, height, bounds, color }) 
     // главное, правильная видимость без сортировки.
     if (dot([nx, ny, nz], look) > 0.0001) continue;
 
+    let bU = projected[ib * 3], bV = projected[ib * 3 + 1], bD = projected[ib * 3 + 2];
+    let cU = projected[ic * 3], cV = projected[ic * 3 + 1], cD = projected[ic * 3 + 2];
     const aU = projected[ia * 3], aV = projected[ia * 3 + 1], aD = projected[ia * 3 + 2];
-    const bU = projected[ib * 3], bV = projected[ib * 3 + 1], bD = projected[ib * 3 + 2];
-    const cU = projected[ic * 3], cV = projected[ic * 3 + 1], cD = projected[ic * 3 + 2];
-    const [sax, say] = toScreen(aU, aV);
-    const [sbx, sby] = toScreen(bU, bV);
-    const [scx, scy] = toScreen(cU, cV);
+    let [sax, say] = toScreen(aU, aV);
+    let [sbx, sby] = toScreen(bU, bV);
+    let [scx, scy] = toScreen(cU, cV);
+    // Ориентация в экранных осях плавает от ракурса к ракурсу: при Y вниз
+    // большинство граней даёт отрицательную площадь, но часть — положительную.
+    // Пиксельный тест отсечения рассчитан на отрицательную (иначе веса внутри
+    // отрицательны, и треугольник молча не рисуется: «спереди» терялись
+    // полската и фронтон, «слева» — полстены). Унифицируем ориентацию:
+    // положительную площадь превращаем в отрицательную перестановкой B↔C
+    // во ВСЕХ связанных данных — экранные точки, глубина, UV, краска.
+    // 3D-нормаль это не трогает (она нужна только для кэша освещения).
+    const preArea = (sbx - sax) * (scy - say) - (scx - sax) * (sby - say);
+    let swapBC = false;
+    if (preArea > 0) {
+      let tx;
+      tx = bU; bU = cU; cU = tx; tx = bV; bV = cV; cV = tx; tx = bD; bD = cD; cD = tx;
+      tx = sbx; sbx = scx; scx = tx; tx = sby; sby = scy; scy = tx;
+      swapBC = true;
+    }
 
     const minX = Math.max(0, Math.floor(Math.min(sax, sbx, scx)));
     const maxX = Math.min(width - 1, Math.ceil(Math.max(sax, sbx, scx)));
@@ -4879,7 +5101,39 @@ function renderView(positions, indices, view, { width, height, bounds, color }) 
     const ndl = Math.max(0, dot([nx, ny, nz], L));
     const spec = Math.pow(Math.max(0, dot([nx, ny, nz], H)), 24);
     const shade = 0.22 + 0.78 * ndl;
-    const px = base.map((c) => Math.min(255, Math.round(c * shade + 255 * spec * 0.28)));
+    // Текстура сэмплится ПО ПИКСЕЛЮ: UV интерполируются теми же весами, что
+    // и глубина. Один образец на треугольник дал бы плоское пятно — то есть
+    // ровно ту «недоделку», из-за которой снимок и перестал быть доказательством.
+    const uvOk = Boolean(texture && uvs && uvs.length >= (indices[t * 3 + 2] + 1) * 2);
+    const su0 = uvs ? uvs[ia * 2] : 0, sv0 = uvs ? uvs[ia * 2 + 1] : 0;
+    let su1 = uvs ? uvs[ib * 2] : 0, sv1 = uvs ? uvs[ib * 2 + 1] : 0;
+    let su2 = uvs ? uvs[ic * 2] : 0, sv2 = uvs ? uvs[ic * 2 + 1] : 0;
+    // Цвета трёх вершин треугольника для краски под текстурой.
+    const inTint = Boolean(vcol);
+    const crA = inTint ? vcol[ia * 3] : 255, cgA = inTint ? vcol[ia * 3 + 1] : 255, cbA = inTint ? vcol[ia * 3 + 2] : 255;
+    let crB = inTint ? vcol[ib * 3] : 255, cgB = inTint ? vcol[ib * 3 + 1] : 255, cbB = inTint ? vcol[ib * 3 + 2] : 255;
+    let crC = inTint ? vcol[ic * 3] : 255, cgC = inTint ? vcol[ic * 3 + 1] : 255, cbC = inTint ? vcol[ic * 3 + 2] : 255;
+    // Производные UV по экрану — для рельефного освещения: детали текстуры
+    // сами отбрасывают тень, иначе дерево/металл плоские при любой фактуре.
+    // Считаются один раз на треугольник (постоянны внутри него).
+    if (swapBC) {
+      let tu = su1; su1 = su2; su2 = tu; tu = sv1; sv1 = sv2; sv2 = tu;
+      const tr = crB; crB = crC; crC = tr;
+      const tg = cgB; cgB = cgC; cgC = tg;
+      const tb = cbB; cbB = cbC; cbC = tb;
+    }
+    const dudX = (su0 * (sby - scy) + su1 * (scy - say) + su2 * (say - sby)) / area;
+    const dudY = (su0 * (scx - sbx) + su1 * (sax - scx) + su2 * (sbx - sax)) / area;
+    const dvdX = (sv0 * (sby - scy) + sv1 * (scy - say) + sv2 * (say - sby)) / area;
+    const dvdY = (sv0 * (scx - sbx) + sv1 * (sax - scx) + sv2 * (sbx - sax)) / area;
+    // Направление света в экранных осях (x вправо, y ВНИЗ).
+    const Lx = dot(L, right), Ly = -dot(L, up);
+    const lLen = Math.hypot(Lx, Ly) || 1;
+    const ldx = Lx / lLen, ldy = Ly / lLen;
+    const uvSpanPx = Math.hypot(dudX, dvdX) + Math.abs(dudY) + Math.abs(dvdY);
+    const bumpOk = uvOk && uvSpanPx > 1e-5 && uvSpanPx < 0.6;
+    // Насколько сильный рельеф у этой текстуры (из generateTexture).
+    const relief = texture && Number.isFinite(texture.relief) ? texture.relief : 1;
 
     for (let y = minY; y <= maxY; y++) {
       for (let x = minX; x <= maxX; x++) {
@@ -4887,13 +5141,56 @@ function renderView(positions, indices, view, { width, height, bounds, color }) 
         const w1 = ((x + 0.5 - sax) * (scy - say) - (scx - sax) * (y + 0.5 - say)) / area;
         const w2 = 1 - w0 - w1;
         if (w0 < -0.002 || w1 < -0.002 || w2 < -0.002) continue;
-        const d = w2 * aD + w0 * bD + w1 * cD;
+        // Веса по Крамеру: s = w1 — это вес вершины B, t = w0 — вес вершины C,
+        // w2 = 1-s-t — вес вершины A. (Комментарий «w0 → b, w1 → c» был неверным:
+        // при нём глубина и UV интерполировались с переставленными B/C весами,
+        // и ближняя грань выигрывала у дальней только на линиях s=0/t=0.)
+        const d = w2 * aD + w1 * bD + w0 * cD;
         const idx = y * width + x;
-        if (d <= depth[idx]) continue; // больше depth = ближе к камере (look направлен от неё)
+        if (d >= depth[idx]) continue; // look смотрит В СЦЕНУ: больше d = дальше, храним БЛИЖНЮЮ грань
         depth[idx] = d;
-        rgb[idx * 3] = px[0];
-        rgb[idx * 3 + 1] = px[1];
-        rgb[idx * 3 + 2] = px[2];
+        let src = base;
+        let shadePx = shade;
+        if (uvOk) {
+          const u = su0 * w2 + su1 * w1 + su2 * w0;
+          const v = sv0 * w2 + sv1 * w1 + sv2 * w0;
+          src = sampleTexture(texture, u, v) || base;
+          if (inTint) {
+            // Тонировка под текстуру: цвет детали смещает тон, рельеф и
+            // светлота фактуры сохраняются. Веса: w2 → a, w1 → b, w0 → c.
+            const ir = crA * w2 + crB * w1 + crC * w0;
+            const ig = cgA * w2 + cgB * w1 + cgC * w0;
+            const ib = cbA * w2 + cbB * w1 + cbC * w0;
+            let tr = ir / vcolAvg[0], tg = ig / vcolAvg[1], tb = ib / vcolAvg[2];
+            tr = tr < 0.35 ? 0.35 : tr > 2.3 ? 2.3 : tr;
+            tg = tg < 0.35 ? 0.35 : tg > 2.3 ? 2.3 : tg;
+            tb = tb < 0.35 ? 0.35 : tb > 2.3 ? 2.3 : tb;
+            src = [
+              Math.min(255, Math.round(src[0] * tr)),
+              Math.min(255, Math.round(src[1] * tg)),
+              Math.min(255, Math.round(src[2] * tb)),
+            ];
+          }
+          if (bumpOk) {
+            // Рельеф: яркость тексли — высота. Градиент вдоль экранной
+            // проекции света поднимает или прижимает тон: волокна дерева,
+            // царапины металла и швы кладки читаются как рельеф, а не как
+            // плоская картинка.
+            const lumAt = (du, dv) => {
+              const p = sampleTexture(texture, u + du, v + dv);
+              return p ? (0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2]) / 255 : 0.5;
+            };
+            const gx = (lumAt(dudX, dvdX) - lumAt(-dudX, -dvdX)) * 0.5;
+            const gy = (lumAt(dudY, dvdY) - lumAt(-dudY, -dvdY)) * 0.5;
+            let bump = (gx * ldx + gy * ldy) * 1.15 * relief;
+            if (bump > 0.34) bump = 0.34; else if (bump < -0.34) bump = -0.34;
+            shadePx = shade + bump;
+            if (shadePx < 0.06) shadePx = 0.06; else if (shadePx > 1.3) shadePx = 1.3;
+          }
+        }
+        rgb[idx * 3] = Math.min(255, Math.round(src[0] * shadePx + 255 * spec * 0.28));
+        rgb[idx * 3 + 1] = Math.min(255, Math.round(src[1] * shadePx + 255 * spec * 0.28));
+        rgb[idx * 3 + 2] = Math.min(255, Math.round(src[2] * shadePx + 255 * spec * 0.28));
       }
     }
   }
@@ -5065,7 +5362,9 @@ function renderViewSvg(positions, indices, view, { width, height, color }) {
       fill,
     });
   }
-  tris.sort((a, b) => a.depth - b.depth);
+  // Художник: дальние грани рисуются первыми, ближняя перекрывает их.
+  // look смотрит В СЦЕНУ, поэтому дальние — это БОЛЬШИЕ depth.
+  tris.sort((a, b) => b.depth - a.depth);
   return tris.map((t) => `<polygon points="${t.points}" fill="${t.fill}" stroke="none"/>`).join('');
 }
 
@@ -5079,10 +5378,22 @@ function renderMeshViews(positions, indices, {
   format = 'png',
   color = '#8fb8d8',
   labels = true,
+  uvs = null,
+  texture = null,
+  colors = null,
 } = {}) {
+  // Регистр не должен ломать имя: 'isoFront' после toLowerCase превращался в
+  // 'isofront', которого в VIEW_AXES нет, и вид молча выбрасывался — список
+  // оставался пустым, а вызывающий получал RC-103 «неизвестные виды» на
+  // правильном имени.
   const list = (Array.isArray(views) && views.length ? views : ['front', 'iso', 'top'])
-    .map((v) => String(v).toLowerCase())
-    .filter((v) => VIEW_AXES[v]);
+    .map((v) => {
+      const key = String(v);
+      if (VIEW_AXES[key]) return key;
+      const lower = key.toLowerCase();
+      return Object.keys(VIEW_AXES).find((k) => k.toLowerCase() === lower) || null;
+    })
+    .filter(Boolean);
   if (!list.length) {
     throw new RatCoreError('RC-103', `Неизвестные виды: ${views.join(', ')}`,
       `Допустимы: ${Object.keys(VIEW_AXES).join(', ')}.`);
@@ -5103,7 +5414,7 @@ function renderMeshViews(positions, indices, {
   }
   const rgb = new Uint8Array(width * height * 3).fill(0);
   list.forEach((name, i) => {
-    const tile = renderView(positions, indices, VIEW_AXES[name], { width: px, height: px, color });
+    const tile = renderView(positions, indices, VIEW_AXES[name], { width: px, height: px, color, uvs, texture, colors });
     for (let y = 0; y < px; y++) {
       for (let x = 0; x < px; x++) {
         const src = (y * px + x) * 3;
@@ -5120,6 +5431,7 @@ function renderMeshViews(positions, indices, {
     exports["meshIslands"] = meshIslands;
     exports["heightProfile"] = heightProfile;
     exports["probeMesh"] = probeMesh;
+    exports["VIEW_AXES"] = VIEW_AXES;
     exports["encodePng"] = encodePng;
     exports["toBase64"] = toBase64;
     exports["renderMeshViews"] = renderMeshViews;
@@ -6213,6 +6525,7 @@ function planarUnwrap(positions, indices, { mode = 'cylindrical', tile = 1 } = {
  */
 function paintTexture(positions, indices, {
   mode = 'solid', color = '#8fb8d8', color2 = null, size = 256, seed = 1, pattern = 'rough',
+  uvs: ownUvs = null,
 } = {}) {
   const width = Math.max(8, Math.min(1024, Math.round(size)));
   const height = width;
@@ -6221,7 +6534,14 @@ function paintTexture(positions, indices, {
   const bounds = computeBounds(positions);
   const base = parseColor(color);
   const second = color2 ? parseColor(color2) : null;
-  const uvs = planarUnwrap(positions, indices, { mode: 'cylindrical' }).uvs;
+  /* Развёртка для запекания — ТА ЖЕ, по которой потом читают текстуру.
+     Раньше здесь всегда считалась цилиндрическая проекция, а снимок читал
+     текстуру по UV самого меша: две разные карты. Краска ложилась «примерно
+     туда», и проверить соответствие было нечем. Теперь, если у меша есть своя
+     развёртка (а у примитивов она есть всегда), запекаем ровно по ней. */
+  const uvs = ownUvs && ownUvs.length === (positions.length / 3) * 2
+    ? ownUvs
+    : planarUnwrap(positions, indices, { mode: 'cylindrical' }).uvs;
   const pixels = new Uint32Array(width * height);
 
   // Детерминированный шум: LCG по сиду, без Math.random.
@@ -13638,36 +13958,89 @@ function synthesizeTextureData({
   const pixels = kind === 'urban' ? urbanPixels(w,h,seed,urban) : new Uint32Array(w * h);
   const base = parseHexRGB(baseColor, [102, 136, 170]);
   const accent = parseHexRGB(accentColor, [51, 72, 92]);
+  const fbm01 = (fx, fy, octaves = 3) => fbm2D(fx, fy, { octaves, seed }) * 0.5 + 0.5;
 
   for (let y = 0; kind !== 'urban' && y < h; y++) {
     for (let x = 0; x < w; x++) {
       let t = 0;
-      const n = fbm2D((x / w) * 6, (y / h) * 6, { octaves: 3, seed }) * 0.5 + 0.5;
+      // Множитель яркости поверх смеси base→accent: детализация, которую
+      // смесью двух тонов не передать (блик от фаски кирпича, искра на
+      // воде, царапина на металле). 1 = без правки.
+      let boost = 1;
+      const n = fbm01((x / w) * 6, (y / h) * 6, 3);
       if (kind === 'solid') {
         t = 0;
       } else if (kind === 'bricks') {
-        const row = Math.floor(y / Math.max(4, h / 8));
-        const bx = (x + (row % 2) * Math.floor(w / 8)) % Math.max(6, Math.floor(w / 4));
-        const by = y % Math.max(4, Math.floor(h / 8));
-        const mortar = bx === 0 || by === 0;
-        t = mortar ? 0.85 : n * 0.35;
-      } else if (kind === 'panels' || kind === 'metal') {
-        const seam = x % Math.max(8, w >> 2) === 0 || y % Math.max(8, h >> 2) === 0;
-        t = seam ? 0.75 : n * 0.25;
+        // Кладка: каждый кирпич получает свой тон (hash по ячейке), раствор
+        // затемнён мягкой кромкой, а не одним пикселем; верхняя грань
+        // кирпича светлее нижней — читается как фаска.
+        const rowH = Math.max(4, Math.floor(h / 8));
+        const brickW = Math.max(6, Math.floor(w / 4));
+        const row = Math.floor(y / rowH);
+        const off = (row % 2) * Math.floor(w / 8);
+        const bx = mod(x + off, brickW);
+        const by = y % rowH;
+        const cell = Math.floor((x + off) / brickW);
+        const tone = hash(cell, row, seed + 4);
+        const mortar = bx < 1.5 || by < 1.5;
+        const edgeDist = Math.min(bx, by);
+        const soft = clamp(edgeDist / 2.4, 0, 1);      // 0 у раствора → 1 вглубь кирпича
+        t = mortar
+          ? 0.85
+          : clamp(n * 0.26 + tone * 0.24 + (1 - by / rowH) * -0.09, 0.05, 0.78);
+        boost = mortar ? 1 : 0.8 + soft * 0.25;
+      } else if (kind === 'panels') {
+        // Панели: шов тёмный, рядом с ним узкий бликовый кант (фаска),
+        // между швами — лёгкая вертикальная струйчатость.
+        const sx = Math.max(8, w >> 2), sy = Math.max(8, h >> 2);
+        const seam = mod(x, sx) < 1.5 || mod(y, sy) < 1.5;
+        const hi = mod(x + 2, sx) < 1.2 || mod(y + 2, sy) < 1.2;
+        const streak = fbm2D((x / w) * 26, (y / h) * 2.4, { octaves: 2, seed: seed + 3 }) * 0.5 + 0.5;
+        t = seam ? 0.8 : clamp(n * 0.16 + streak * 0.14, 0.02, 0.52);
+        boost = seam ? 1 : hi ? 1.16 : 1;
+      } else if (kind === 'metal') {
+        // Металл: продольная шлифовка (анизотропный шум, вытянутый по x),
+        // широкие пятна патины и 2–3 царапины под малым углом.
+        const brushed = fbm2D((x / w) * 110, (y / h) * 5, { octaves: 2, seed: seed + 3 }) * 0.5 + 0.5;
+        const broad = fbm2D((x / w) * 3, (y / h) * 3, { octaves: 2, seed: seed + 11 }) * 0.5 + 0.5;
+        let scratch = 0;
+        for (let k = 0; k < 3; k++) {
+          const sy = hash(k, 11, seed) * h;
+          const slope = (hash(k, 13, seed) - 0.5) * 0.7;
+          scratch = Math.max(scratch, clamp(1 - Math.abs(y - (sy + x * slope)) / 1.3, 0, 1));
+        }
+        t = clamp(n * 0.18 + brushed * 0.15 + broad * 0.26 - scratch * 0.42, 0, 1);
+        boost = 1 + scratch * 0.12;
       } else if (kind === 'wood') {
-        const grain = Math.sin((y / h) * 18 + n * 4) * 0.5 + 0.5;
-        t = grain * 0.55;
+        // Дерево: волокна по y, искривлённые доменным шумом; два сучка
+        // (концентрические кольца с затуханием) и мелкий крап.
+        const warp = fbm2D((x / w) * 3 + 11, (y / h) * 3 + 7, { octaves: 2, seed: seed + 5 }) * 2.2;
+        const grain = Math.sin((y / h) * 24 + warp * 2.4) * 0.5 + 0.5;
+        const fine = fbm2D((x / w) * 44, (y / h) * 44, { octaves: 2, seed: seed + 9 });
+        let knot = 0;
+        for (let k = 0; k < 2; k++) {
+          const kx = hash(k, 3, seed) * 0.72 + 0.14, ky = hash(k, 7, seed) * 0.72 + 0.14;
+          const ddx = (x / w - kx) * (w / h), ddy = (y / h - ky) * 1.7;
+          const dist = Math.hypot(ddx, ddy);
+          knot = Math.max(knot, Math.pow(clamp(1 - dist * 3.1, 0, 1), 1.6) * (0.45 + 0.55 * Math.sin(dist * 34 + 1.7)));
+        }
+        t = clamp(grain * 0.52 + knot * 0.5 + fine * 0.1 + 0.06, 0, 1);
       } else if (kind === 'water') {
         const wave = Math.sin((x / w) * Math.PI * 4 + n * 3) * 0.5 + 0.5;
+        const sparkle = hash(x >> 1, y >> 1, seed + 31) > 0.93 ? 1.22 : 1;
         t = wave * 0.45;
+        boost = sparkle;
       } else {
-        // noise / grass / asphalt
-        t = n * 0.65;
+        // noise / grass / asphalt: пятнистость + редкий тёмный и светлый крап
+        const speck = hash(x, y, seed + 21);
+        const dots = speck > 0.962 ? 0.22 : speck < 0.032 ? -0.3 : 0;
+        t = clamp(n * 0.62 + dots * 0.5, 0, 1);
+        boost = speck > 0.962 ? 1.15 : speck < 0.032 ? 0.82 : 1;
       }
 
-      const r = clamp(base[0] + (accent[0] - base[0]) * t, 0, 255) | 0;
-      const g = clamp(base[1] + (accent[1] - base[1]) * t, 0, 255) | 0;
-      const b = clamp(base[2] + (accent[2] - base[2]) * t, 0, 255) | 0;
+      const r = clamp((base[0] + (accent[0] - base[0]) * t) * boost, 0, 255) | 0;
+      const g = clamp((base[1] + (accent[1] - base[1]) * t) * boost, 0, 255) | 0;
+      const b = clamp((base[2] + (accent[2] - base[2]) * t) * boost, 0, 255) | 0;
       pixels[y * w + x] = packRGBA(r, g, b, 255);
     }
   }
@@ -13678,6 +14051,11 @@ function synthesizeTextureData({
     pixels,
     normals: withNormals ? computeSobelNormals(pixels, w, h) : null,
     damagedPixels: withDamaged ? buildDamagedPixels(pixels, w, h, seed + 55) : null,
+    // Насколько сильно детали «стоят» в свете: швы кладки и волокна дерева
+    // высокие, керамика и металл почти гладкие. Рендер читает это поле и
+    // масштабирует рельефное освещение — иначе крап керамики сверкает, как
+    // алмазная крошка.
+    relief: ({ bricks: 1.35, wood: 1.15, urban: 1.2, metal: 0.75, panels: 0.7, water: 0.6, noise: 0.45, solid: 0 }[kind] ?? 0.8),
   };
 }
     exports["computeSobelNormals"] = computeSobelNormals;
@@ -15027,7 +15405,7 @@ function createToolGuardVault() {
     mintClaimed = true;
 
     return Object.freeze({
-      mintMesh({ buffers, bounds, triCount, provenance, validated = false }) {
+      mintMesh({ buffers, bounds, triCount, provenance, validated = false, atlasTexture = null }) {
         const id = `mesh_${String(nextMeshId++).padStart(5, '0')}`;
         const copyBuffers = {
           positions: new Float32Array(buffers.positions),
@@ -15046,6 +15424,12 @@ function createToolGuardVault() {
           contentHash,
           provenance: Object.freeze({ ...provenance }),
           validated: Boolean(validated),
+          // Атлас материалов (mesh-atlas.js): текстура, собранная из фактур
+          // деталей. Едет ВМЕСТЕ с мешем — build.snapshot берёт её, если
+          // вызывающий не передал texture явно. Не входит в контрольную
+          // сумму: это ссылка на другой запечатанный объект, он проверяется
+          // своей суммой при чтении.
+          atlasTexture: atlasTexture || null,
         };
         meshStore.set(id, entry);
 
@@ -15069,7 +15453,7 @@ function createToolGuardVault() {
         return handle;
       },
 
-      mintTexture({ width, height, pixels, normals = null, damagedPixels = null, provenance }) {
+      mintTexture({ width, height, pixels, normals = null, damagedPixels = null, provenance, relief = 1 }) {
         const id = `tex_${String(nextTexId++).padStart(5, '0')}`;
         const copy = {
           width,
@@ -15077,6 +15461,10 @@ function createToolGuardVault() {
           pixels: new Uint32Array(pixels),
           normals: normals ? new Uint32Array(normals) : null,
           damagedPixels: damagedPixels ? new Uint32Array(damagedPixels) : null,
+          // Насколько сильно детали стоят в рельефном свете (0..~1.5).
+          // Не входит в контрольную сумму (она по пикселям), это подсказка
+          // рендеру, а не часть изображения.
+          relief: Number.isFinite(Number(relief)) ? Number(relief) : 1,
         };
         const contentHash = hashTextureData(copy);
         const entry = {
@@ -16914,7 +17302,10 @@ function flipWinding(indices) {
 
 
 class AiTeamSuite {
-  constructor() {
+  // verifyWork — инъекция проверки завершения работы из движка:
+  // (workId) => ({ done: boolean, reason?: string }). Без неё «готово»
+  // принимать не на чём: реестр — это витрина, а не доказательство.
+  constructor({ verifyWork = null } = {}) {
     this.thoughts = new Map();
     this.hypotheses = new Map();
     this.channels = new Map([['general', []]]);
@@ -16922,6 +17313,7 @@ class AiTeamSuite {
     this.tasks = new Map(); // CRDT-реестр задач (LWW по version)
     this.reports = [];
     this.seq = 1;
+    this.verifyWork = typeof verifyWork === 'function' ? verifyWork : null;
   }
 
   // -------------------- 1. tools.think.* --------------------
@@ -17027,13 +17419,57 @@ class AiTeamSuite {
     return src.slice(-Math.max(1, Number(limit || 20)));
   }
 
+  /* Кто сказал «готово», обязан показать, ЧТО сделано. Иначе CRDT-реестр —
+     та же отписка, что и «я выполнил всё» в чате: задача помечается done по
+     слову любого агента, и оркестратор на неё опирается. */
+  static taskDoneEvidenceProblem(proof, workId) {
+    const text = String(proof || '').trim();
+    const words = text.split(/\s+/).filter(Boolean);
+    if (text.length >= 20 && words.length >= 4) return null;
+    if (workId) return 'нужен workId доведённой работы (аудит done)';
+    return `нужен proof конкретными словами (минимум 20 символов и 4 слова) или workId доведённой работы; получено: «${text.slice(0, 40)}»`;
+  }
+
   // CRDT LWW-слияние задач между несколькими ИИ-агентами
-  commUpsertTask({ id, title, status = 'open', owner = null, version = 1 } = {}) {
+  commUpsertTask({ id, title, status = 'open', owner = null, version = 1, workId = null, proof = '' } = {}) {
     const tid = String(id || `task_${this.seq++}`);
     const existing = this.tasks.get(tid);
     const ver = Number(version || 1);
     if (existing && existing.version > ver) {
       return { merged: false, keptVersion: existing.version, task: existing };
+    }
+    const wantsDone = String(status) === 'done';
+    let evidence = existing ? existing.evidence || null : null;
+    if (wantsDone) {
+      if (this.verifyWork && workId) {
+        // Единственный способ «done» по делу: аудит этой работы говорит
+        // done: true. Иначе задача остаётся open — как и должна.
+        let check = null;
+        try { check = this.verifyWork(String(workId)); } catch { check = null; }
+        if (!check || check.done !== true) {
+          return {
+            merged: false,
+            refused: true,
+            reason: `workId ${workId} не доведён: ${(check && check.reason) || 'аудит не пройден'}. Сначала work.finish с done: true, потом закрывай задачу.`,
+            task: existing || null,
+          };
+        }
+        evidence = { kind: 'work-audit', workId: String(workId), checkedAt: Date.now() };
+      } else if (!this.verifyWork && workId) {
+        // Верификатор не подключён: подтвердить нечем, поэтому — не принимаем.
+        return {
+          merged: false,
+          refused: true,
+          reason: 'проверка работ не подключена в этом движке: «done» без верификатора не принимается. Передай proof словами или дождись verifyWork.',
+          task: existing || null,
+        };
+      } else {
+        const problem = AiTeamSuite.taskDoneEvidenceProblem(proof, null);
+        if (problem) {
+          return { merged: false, refused: true, reason: problem, task: existing || null };
+        }
+        evidence = { kind: 'proof', proof: String(proof).trim(), checkedAt: Date.now() };
+      }
     }
     const task = {
       id: tid,
@@ -17042,6 +17478,7 @@ class AiTeamSuite {
       owner: owner !== undefined ? owner : (existing?.owner ?? null),
       version: existing && existing.version === ver ? ver + 1 : ver,
       updatedAt: Date.now(),
+      ...(evidence ? { evidence } : {}),
     };
     this.tasks.set(tid, task);
     return { merged: true, task };
@@ -17236,7 +17673,196 @@ class AiTeamSuite {
     return decodeWire2Frame(frameBytes, { asJson: true });
   }
 }
+
+/* Файловая доска задач (`comms/tasks/`) — то, что в документации описано
+   как comm.createTask/listTasks/claimTask/completeTask, но в движке не
+   существовало: агенты переносили файлы руками и писали «готово» без
+   единого основания. Здесь доска настоящая и подчиняется тому же правилу,
+   что и work.finish: done требует доказательства — аудит работы в этом
+   движке или конкретные слова, а не «готово». */
+class CommsBoard {
+  constructor({ fs = null, path = null, dir = null, verifyWork = null } = {}) {
+    this.fs = fs;
+    this.path = path;
+    this.dir = dir;           // абсолютный путь к .../comms (папка tasks/ создаётся внутри)
+    this.verifyWork = typeof verifyWork === 'function' ? verifyWork : null;
+    this.seq = 1;
+  }
+
+  ready() { return Boolean(this.fs && this.path && this.dir); }
+
+  _folders() {
+    const p = this.path;
+    return {
+      open: this.path.join(this.dir, 'tasks', 'open'),
+      claimed: this.path.join(this.dir, 'tasks', 'claimed'),
+      done: this.path.join(this.dir, 'tasks', 'done'),
+    };
+  }
+
+  _ensure() {
+    for (const f of Object.values(this._folders())) {
+      this.fs.mkdirSync(f, { recursive: true });
+    }
+  }
+
+  _refuse(reason, extra = {}) {
+    return { ok: false, refused: true, reason, ...extra };
+  }
+
+  _readTask(folder, taskId) {
+    const file = this.path.join(folder, `${taskId}.json`);
+    if (!this.fs.existsSync(file)) return null;
+    try { return { task: JSON.parse(this.fs.readFileSync(file, 'utf8')), file }; } catch { return null; }
+  }
+
+  _writeMoved(folderFrom, folderTo, task, { md } = {}) {
+    this._ensure();
+    const jsonFrom = this.path.join(folderFrom, `${task.id}.json`);
+    const mdFrom = this.path.join(folderFrom, `${task.id}.md`);
+    const jsonTo = this.path.join(folderTo, `${task.id}.json`);
+    const mdTo = this.path.join(folderTo, `${task.id}.md`);
+    // Эксклюзивное создание в целевой папке: если кто-то уже занял/закрыл —
+    // не перетираем чужое.
+    this.fs.writeFileSync(jsonTo, JSON.stringify(task, null, 2), { encoding: 'utf8', flag: 'wx' });
+    this.fs.writeFileSync(mdTo, md, 'utf8');
+    this.fs.unlinkSync(jsonFrom);
+    try { this.fs.unlinkSync(mdFrom); } catch { /* md мог не быть */ }
+    return { jsonTo, mdTo };
+  }
+
+  static taskMarkdown(task) {
+    const ev = task.evidence
+      ? `- **Доказательства:** ${task.evidence.kind}${task.evidence.workId ? ` (workId ${task.evidence.workId})` : ''}${task.evidence.proof ? ` — «${task.evidence.proof}»` : ''}\n`
+      : '';
+    return `# ${task.title}\n\n- **ID:** ${task.id}\n- **Роль:** ${task.role || '—'}\n- **Статус:** ${task.status}\n- **Владелец:** ${task.ownerAgent || task.owner || '—'}\n${ev}\n## Что сделать\n\n${task.spec || '—'}\n\n## Ограничения\n\n${(task.constraints || []).map((c) => `- ${c}`).join('\n') || '—'}\n`;
+  }
+
+  /** Задача сформулирована конкретно или никак: без цели и критерия её нельзя принять. */
+  createTask({ title, role = null, spec = '', constraints = [], priority = 'normal' } = {}) {
+    if (!this.ready()) return this._refuse('доска задач недоступна в этом окружении (только Node с fs)');
+    const t = String(title || '').trim();
+    const s = String(spec || '').trim();
+    if (t.length < 4) return this._refuse('нужен заголовок задачи конкретными словами (минимум 4 символа)');
+    if (s.length < 20) return this._refuse('нужна спецификация конкретными словами (минимум 20 символов): что сделать и чем будет видно, что готово');
+    this._ensure();
+    const id = `TASK-${Date.now().toString(36)}-${String(this.seq++).padStart(3, '0')}`;
+    const task = {
+      id, title: t, role: role ? String(role) : null, spec: s,
+      constraints: Array.isArray(constraints) ? constraints.map(String).slice(0, 12) : [],
+      priority: String(priority), status: 'open', owner: null, ownerAgent: null,
+      version: 1, createdAt: Date.now(),
+    };
+    const f = this._folders().open;
+    this.fs.writeFileSync(this.path.join(f, `${id}.json`), JSON.stringify(task, null, 2), 'utf8');
+    this.fs.writeFileSync(this.path.join(f, `${id}.md`), CommsBoard.taskMarkdown(task), 'utf8');
+    return { created: true, taskId: id, path: this.path.join(f, `${id}.md`) };
+  }
+
+  listTasks({ status = 'open', role = null } = {}) {
+    if (!this.ready()) return this._refuse('доска задач недоступна в этом окружении (только Node с fs)');
+    const f = this._folders()[String(status)];
+    if (!f) return this._refuse(`status должен быть open|claimed|done, получено «${status}»`);
+    this._ensure();
+    const tasks = [];
+    for (const name of this.fs.readdirSync(f)) {
+      if (!name.endsWith('.json')) continue;
+      try {
+        const task = JSON.parse(this.fs.readFileSync(this.path.join(f, name), 'utf8'));
+        if (role && task.role !== role) continue;
+        tasks.push(task);
+      } catch { /* битый файл — не молчим, но и не роняем доску */ tasks.push({ id: name.replace(/\.json$/, ''), corrupt: true }); }
+    }
+    return { tasks, total: tasks.length, status: String(status) };
+  }
+
+  /** Взять задачу: перенос open → claimed с фиксацией владельца. */
+  claimTask({ taskId, agentId } = {}) {
+    if (!this.ready()) return this._refuse('доска задач недоступна в этом окружении (только Node с fs)');
+    const id = String(taskId || '').trim();
+    const agent = String(agentId || '').trim();
+    if (!id) return this._refuse('нужен taskId');
+    if (!agent) return this._refuse('нужен agentId: задача закрепляется за конкретным исполнителем');
+    const folders = this._folders();
+    const found = this._readTask(folders.open, id) || this._readTask(folders.claimed, id);
+    if (!found) return this._refuse(`задача ${id} не найдена ни в open/, ни в claimed/`);
+    if (this._readTask(folders.claimed, id)) {
+      const t = this._readTask(folders.claimed, id).task;
+      return { ok: false, refused: true, code: 'RC-501', reason: `задача ${id} уже занята: ${t.ownerAgent || 'неизвестно кем'}. Не перетирай чужое — возьми другую из open/.`, task: t };
+    }
+    const task = { ...found.task, status: 'claimed', owner: agent, ownerAgent: agent, version: Number(found.task.version || 1) + 1, claimedAt: Date.now() };
+    try {
+      this._writeMoved(folders.open, folders.claimed, task, { md: CommsBoard.taskMarkdown(task) });
+    } catch (err) {
+      if (err && err.code === 'EEXIST') {
+        return { ok: false, refused: true, code: 'RC-501', reason: `задача ${id} занята прямо сейчас — гонка за постановку. Возьми следующую из open/.` };
+      }
+      throw err;
+    }
+    return { claimed: true, taskId: id, ownerAgent: agent };
+  }
+
+  /* Закрыть задачу: done требует дела. Работа этого движка с аудитом done —
+     лучший аргумент; иначе конкретные слова (≥20 символов, ≥4 слова).
+     «готово» без таких слов задачу не закроет никогда. */
+  completeTask({ taskId, agentId, workId = null, proof = '', artifacts = [] } = {}) {
+    if (!this.ready()) return this._refuse('доска задач недоступна в этом окружении (только Node с fs)');
+    const id = String(taskId || '').trim();
+    const agent = String(agentId || '').trim();
+    if (!id) return this._refuse('нужен taskId');
+    if (!agent) return this._refuse('нужен agentId: закрывает исполнитель, а не «кто-нибудь»');
+    const folders = this._folders();
+    const found = this._readTask(folders.claimed, id);
+    if (!found) {
+      if (this._readTask(folders.open, id)) return this._refuse(`задача ${id} ещё ничья: сначала comm.claimTask({ taskId: "${id}", agentId: "${agent}" })`);
+      if (this._readTask(folders.done, id)) return this._refuse(`задача ${id} уже в done/`);
+      return this._refuse(`задача ${id} не найдена`);
+    }
+    const task = found.task;
+    if (task.ownerAgent && task.ownerAgent !== agent) {
+      return this._refuse(`задача ${id} закреплена за ${task.ownerAgent}: закрывает её исполнитель, а не ${agent}`);
+    }
+    let evidence = null;
+    if (workId) {
+      if (!this.verifyWork) {
+        return this._refuse('верификатор работ не подключён: done по workId подтвердить нечем — передай proof словами');
+      }
+      let check = null;
+      try { check = this.verifyWork(String(workId)); } catch { check = null; }
+      if (!check || check.done !== true) {
+        // Задача остаётся claimed: доделывай — и закрывай.
+        return this._refuse(`работа ${workId} не доведена: ${(check && check.reason) || 'аудит не пройден'}. Задача остаётся в claimed/ — закрой пункты из аудита и повтори.`);
+      }
+      evidence = { kind: 'work-audit', workId: String(workId), checkedAt: Date.now() };
+    } else {
+      const text = String(proof || '').trim();
+      const words = text.split(/\s+/).filter(Boolean);
+      if (text.length < 20 || words.length < 4) {
+        return this._refuse(`нужен workId доведённой работы или proof конкретными словами (минимум 20 символов и 4 слова); получено «${text.slice(0, 40)}». «Готово» задачей не считается.`);
+      }
+      evidence = { kind: 'proof', proof: text, checkedAt: Date.now() };
+    }
+    const doneTask = {
+      ...task,
+      status: 'done',
+      evidence,
+      artifacts: Array.isArray(artifacts) ? artifacts.map(String).slice(0, 20) : [],
+      version: Number(task.version || 1) + 1,
+      completedAt: Date.now(),
+    };
+    try {
+      this._writeMoved(folders.claimed, folders.done, doneTask, { md: CommsBoard.taskMarkdown(doneTask) });
+    } catch (err) {
+      if (err && err.code === 'EEXIST') {
+        return this._refuse(`задача ${id} уже закрыта (файл в done/ существует)`);
+      }
+      throw err;
+    }
+    return { completed: true, taskId: id, status: 'done', evidence };
+  }
+}
     exports["AiTeamSuite"] = AiTeamSuite;
+    exports["CommsBoard"] = CommsBoard;
   });
 
   __define("src/packs/assist.js", function (exports, __import) {
@@ -22630,6 +23256,54 @@ const VIOLATIONS = Object.freeze({
     means: 'Работа закрыта после одного-двух шагов: черновика не было, правок не было.',
     fix: 'Продолжай: черновик → проверка → точечная правка → снимок. Минимум для меша — 4 шага.',
   },
+  spam_action: {
+    weight: 15,
+    title: 'Спам: один вызов, снова и снова',
+    means: 'Один и тот же вызов с теми же аргументами повторяется подряд — поиск волшебной кнопки, а не работа.',
+    fix: 'Измени аргумент или сделай шаг вперёд (сборка → измерение → правка). Повтор с теми же аргументами заблокирован.',
+  },
+  stalled_claim: {
+    weight: 10,
+    title: 'Работа стоит на месте',
+    means: 'Пять и более вызовов подряд без единого шага труда (ни сборка, ни измерение, ни снимок) — топтание вокруг задачи.',
+    fix: 'Сделай реальный шаг: build.primitive/build.combine, build.inspect/build.probe или build.snapshot.',
+  },
+  stale_snapshot: {
+    weight: 20,
+    title: 'Снимок устарел',
+    means: 'Снимок сделан ДО последней сборки: новые детали в кадр не попали. «Я смотрел на результат» — но на старом результате.',
+    fix: 'build.snapshot ПОСЛЕ последней правки/сборки — и сравни именно её.',
+  },
+  blind_fix: {
+    weight: 15,
+    title: 'Починка вслепую',
+    means: 'Правки есть, а измерений не было ни до, ни после: непонятно, что изменилось и стало ли лучше.',
+    fix: 'build.inspect (или build.probe) до правки, та же проверка после — сравни числа.',
+  },
+  hollow_checks: {
+    weight: 15,
+    title: 'Проверки-призраки',
+    means: 'Две проверки одним и тем же действием без чисел дефектов — повтор, а не проверка.',
+    fix: 'Сделай измерение с числами: build.inspect (дефекты) или build.probe (габариты).',
+  },
+  unbacked_claim: {
+    weight: 25,
+    title: 'Слова без дела',
+    means: 'Финал ссылается на проверку/замер/снимок, которых в журнале нет — убедительно звучит, но не проверяется.',
+    fix: 'Назови то, что реально сделано. Если писал про проверку — выполняй её: build.inspect / build.snapshot.',
+  },
+  unverifiable_goal: {
+    weight: 5,
+    title: 'Цель непроверяема',
+    means: 'Задача сформулирована так, что проверить её нельзя: «сделай что-то красивое» вместо числа или предмета.',
+    fix: 'Сформулируй цель предметом или числом: «стул с 5 ножками», «дом с крышей под 30°» — то, что видно при проверке.',
+  },
+  rushed_claim: {
+    weight: 25,
+    title: 'Слишком быстро: работа за считанные тики',
+    means: 'Финал объявлен, хотя вся работа прошла за меньше тиков, чем в ней шагов (или целиком в один тик при идущих часах) — цикл «черновик → измерение → правка» не виден.',
+    fix: 'Раздели работу на шаги с измерениями между ними: черновик → build.inspect/build.probe → точечная правка → повторный замер → build.snapshot. Финал — только после этого.',
+  },
   missing_photo: {
     weight: 25,
     title: 'Задача про фото без фото',
@@ -22700,7 +23374,9 @@ const LEVELS = Object.freeze([
 
 /** Нарушения, которые сеть не может закрыть сама — только делом или решением пользователя. */
 const MANUAL_BLOCKED_KINDS = Object.freeze(new Set([
-  'empty_claim', 'repeated_claim', 'one_shot', 'mesh_with_holes', 'no_verification', 'invented_shape', 'missing_photo', 'unlike_subject', 'unreadable_shape', 'copy_not_analog',
+  'empty_claim', 'repeated_claim', 'one_shot', 'rushed_claim', 'mesh_with_holes', 'no_verification', 'invented_shape', 'missing_photo', 'unlike_subject', 'unreadable_shape', 'copy_not_analog',
+  // Словом не прощаются: только дело (другой вызов / шаг труда / доведённая работа) или решение пользователя.
+  'spam_action', 'stalled_claim', 'unbacked_claim', 'unverifiable_goal', 'blind_fix', 'hollow_checks', 'stale_snapshot',
 ]));
 
 /** Чистые инструменты, которые карантин никогда не блокирует. */
@@ -22709,8 +23385,8 @@ const ALWAYS_ALLOWED = new Set([
   'build.bevel', 'build.simplify', 'build.weld', 'build.boolean', 'build.subdivide', 'build.deleteFaces',
   'build.deform', 'build.inset', 'build.loopCut', 'build.moveVertices', 'build.select', 'build.unwrap',
   'build.paint', 'build.photo', 'build.imageInspect', 'build.imageViews', 'build.imageGrid',
-  'work.start', 'work.step', 'work.help', 'work.rules', 'work.finish', 'work.audit', 'tools.research.find',
-  'conduct.status', 'conduct.debts', 'conduct.promise', 'conduct.appeal', 'conduct.waive', 'conduct.can', 'conduct.resolve',
+  'work.start', 'work.step', 'work.help', 'work.rules', 'work.finish', 'work.audit', 'work.evidence', 'tools.research.find',
+  'conduct.status', 'conduct.debts', 'conduct.promise', 'conduct.appeal', 'conduct.waive', 'conduct.can', 'conduct.resolve', 'conduct.claims', 'conduct.report',
   'build.fillHoles', 'build.subjectCheck', 'build.proportions', 'build.readability',
   'style.guide', 'style.check', 'style.reference',
 ]);
@@ -22760,6 +23436,7 @@ class ConductBook {
         serveds: 0,
         promises: [],
         waived: new Set(),
+        claimLog: [],
       });
     }
     return this.cases.get(key);
@@ -22959,6 +23636,7 @@ class ConductBook {
     // же: это не мотивация, а счётчик нажатий. Отвечаем отказом с той же
     // причиной, счёт не трогаем.
     if (prev > 0 && last && last.stepCount === stepCount) {
+      state.claimLog.push({ attempt: prev + 1, unchanged: true, kind: 'repeated_claim', at: this.seq++ });
       return {
         accepted: false,
         attempt: prev + 1,
@@ -22975,6 +23653,7 @@ class ConductBook {
     state.claims = prev + 1;
     this.lastClaim.set(workId, { stepCount, at: this.seq });
     const kind = prev === 0 ? 'empty_claim' : 'repeated_claim';
+    state.claimLog.push({ attempt: prev + 1, unchanged: false, kind, at: this.seq++ });
     const debt = this.record({
       workId, kind,
       message: `попытка №${prev + 1} при ${status.debts.length} незакрытых долг(ах)`,
@@ -23013,7 +23692,7 @@ class ConductBook {
     // one_shot и no_verification закрываются по факту шагов (см. inspectCall),
     // поэтому в «прощение по финалу» не входят: иначе одно и то же закрытие
     // срабатывало бы дважды и счёт падал бы без работы.
-    const rewarded = ['empty_claim', 'repeated_claim', 'blind_build', 'missing_photo'];
+    const rewarded = ['empty_claim', 'repeated_claim', 'blind_build', 'missing_photo', 'rushed_claim', 'unbacked_claim', 'unverifiable_goal', 'spam_action', 'stalled_claim'];
     const closed = [];
     for (const debt of state.debts) {
       if (debt.resolved || !rewarded.includes(debt.kind)) continue;
@@ -23024,6 +23703,12 @@ class ConductBook {
       closed.push(debt);
     }
     return closed;
+  }
+
+  /** Журнал попыток «готово» этой работы. */
+  claimsOf(workId) {
+    const state = this._case(workId);
+    return [...(state.claimLog || [])];
   }
 
   /** Проверка перед вызовом: не заблокирован ли инструмент. */
@@ -23095,7 +23780,7 @@ class ConductBook {
     if (!workId) return [];
     const state = this._case(workId);
     const found = [];
-    const stepCount = session ? session.steps.length : 0;
+    const stepCount = session ? (session.steps || []).filter((s) => s.verified !== false).length : 0;
 
     // 1. Ошибка, которую не разобрали: пока висит, повторный успешный вызов
     //    того же инструмента её снимет (см. view step 6 в work-ledger).
@@ -23133,10 +23818,12 @@ class ConductBook {
       }
     }
 
-    // 4. Снимок есть — долг «форму не видели» снимается.
+    // 4. Снимок есть — долг «форму не видели» и «снимок устарел» снимаются.
     if (ok && tool === 'build.snapshot') {
-      const closed = this.resolve({ workId, kind: 'blind_build', proof: 'build.snapshot выполнен' });
-      if (closed) found.push({ resolved: true, ...closed.resolved[0] });
+      for (const kind of ['blind_build', 'stale_snapshot']) {
+        const closed = this.resolve({ workId, kind, proof: 'build.snapshot выполнен' });
+        if (closed) found.push({ resolved: true, ...closed.resolved[0] });
+      }
     }
 
     // 4a. Работа набрала нужное число шагов — долг «один вызов вместо
@@ -23144,17 +23831,27 @@ class ConductBook {
     //     «сделай ещё шаги» — и запрет уходит.
     if (ok && session) {
       const budget = session.budget || { minSteps: 3 };
-      if ((session.steps || []).length >= budget.minSteps) {
-        const closed = this.resolve({ workId, kind: 'one_shot', proof: `шагов ${session.steps.length} из ${budget.minSteps}` });
-        if (closed) found.push({ resolved: true, ...closed.resolved[0] });
+      const realSteps = (session.steps || []).filter((s) => s.verified !== false).length;
+      if (realSteps >= budget.minSteps) {
+        // Шагов достаточно — закрыты и «один вызов вместо работы», и
+        // «поспешность»: работа, накопившая реальные шаги, перестала быть
+        // выдачей одной порцией. Пока открыт старый долг, новая поспешность
+        // не копится — creditProgress one_shot сознательно не трогает.
+        for (const kind of ['one_shot', 'rushed_claim']) {
+          const closed = this.resolve({ workId, kind, proof: `шагов ${realSteps} из ${budget.minSteps}` });
+          if (closed) found.push({ resolved: true, ...closed.resolved[0] });
+        }
       }
       // 4b. Измерение сняло «сборка без проверки». Своё снятие нужно здесь же:
       //     иначе долг висел до самого финала, честная доводка получала
       //     empty_claim и финал блокировался — то есть мотивация работала
       //     против того, кто всё исправил.
       if (['build.inspect', 'build.probe', 'build.describe'].includes(tool)) {
-        const closed = this.resolve({ workId, kind: 'no_verification', proof: `${tool} выполнен` });
-        if (closed) found.push({ resolved: true, ...closed.resolved[0] });
+        // Измерение закрывает и «вслепую», и «проверки-призраки».
+        for (const kind of ['no_verification', 'blind_fix', 'hollow_checks']) {
+          const closed = this.resolve({ workId, kind, proof: `${tool} выполнен` });
+          if (closed) found.push({ resolved: true, ...closed.resolved[0] });
+        }
       }
       // 4c. Свежая сборка после снятия «один вызов вместо работы» — блока не
       //     будет, но напоминание остаётся в статусе. Здесь только учёт.
@@ -23645,6 +24342,7 @@ function frameBudget(totalMs, { fps = 60 } = {}) {
     var { projectPhotoColors, cleanHull, marchingCubes, silhouetteOf, visualHullField } = __import("src/assets/photo-sculpt.js");
     var { cropSilhouette, findViewSheet, gridTiles, inspectImage, readImage } = __import("src/assets/image-tools.js");
     var { describeShape, paintTexture, planarUnwrap } = __import("src/assets/mesh-surface.js");
+    var { buildMaterialAtlas, remapUVsToAtlas } = __import("src/assets/mesh-atlas.js");
     var { lintRecipe, repairRecipe } = __import("src/assets/recipe-lint.js");
     var { guessSubject, subjectGuide, checkSubject, SUBJECTS } = __import("src/assets/proportions.js");
     var { buildWorksheet } = __import("src/tools/work-plan.js");
@@ -23669,7 +24367,7 @@ function frameBudget(totalMs, { fps = 60 } = {}) {
     var { NavigationSystem } = __import("src/modules/nav.js");
     var { EnvironmentSystem } = __import("src/modules/env.js");
     var { synthesizeSoundPCM, AcousticWorld } = __import("src/modules/audio.js");
-    var { AiTeamSuite } = __import("src/packs/ai-team.js");
+    var { AiTeamSuite, CommsBoard } = __import("src/packs/ai-team.js");
     var { DestructionSystem } = __import("src/packs/destruction.js");
     var { MultiplayerSession, encodeInput12, decodeInput12 } = __import("src/packs/multiplayer.js");
     var { NarrativeSuite } = __import("src/packs/narrative.js");
@@ -23697,6 +24395,7 @@ function frameBudget(totalMs, { fps = 60 } = {}) {
     var { TestAutomationSuite } = __import("src/modules/test.js");
 // RatCore — Единый шлюз инструментов RatCore.tools.* (v0.2 Этап 2: ядро + RCW2 + CoreGovernor 75 % + Opt-In модули + AI-Team)
 // Захватывает одноразовую печать claimMintAuthority() (Барьер 1) и обслуживает все операции через единый конвейер §0.
+
 
 
 
@@ -23823,7 +24522,76 @@ const vault = createToolGuardVault();
   let navSystem = null;
   let envSystem = null;
   let acousticWorld = null;
+  // Повторяемая идентичная call-игра «вдруг заработает» — антипаттерн.
+  // Ключ = инструмент + стабильный JSON аргументов (с сортировкой ключей),
+  // хэндлы различаются по id.
+  const stableKey = (v) => {
+    if (Array.isArray(v)) return `[${v.map(stableKey).join(',')}]`;
+    if (v && typeof v === 'object') {
+      return `{${Object.keys(v).sort().map((k) => `${k}:${stableKey(v[k])}`).join(',')}}`;
+    }
+    return String(v);
+  };
+  const spamTracker = new Map();   // workId -> { key, run }
+  const stallTracker = new Map();  // workId -> { idle }
+  const SPAM_LIMIT = 3;            // 4-й одинаковый подряд — стоп
+  const STALL_LIMIT = 5;           // 5 подряд не-трудовых вызовов — долг
+  const isProductive = (n) => /^build\./.test(n) || n === 'style.check';
+
   let aiTeamSuite = null;
+  let commsBoard = null;
+  const getCommsBoard = () => {
+    if (commsBoard) return commsBoard;
+    try {
+      if (typeof process === 'undefined' || !process.versions || !process.versions.node) return null;
+      const gfs = process.getBuiltinModule ? process.getBuiltinModule('node:fs') : null;
+      const gp = process.getBuiltinModule ? process.getBuiltinModule('node:path') : null;
+      if (!gfs || !gp) return null;
+      // Корень борда ищем по файловой системе, а не через import.meta:
+      // браузерный бандл (tools/build-browser-bundle.mjs) исполняется как
+      // классический <script>, и import.meta там — синтаксическая ошибка,
+      // которая роняет всю страницу. Поднимаемся от cwd: ratcore.js либо в
+      // каталоге (запуск из ratcore/), либо в его подпапке ratcore/ (запуск
+      // из корня репо). RATCORE_COMMS_DIR перекрывает всё.
+      const findRatcoreRoot = () => {
+        let dir = process.cwd();
+        for (let i = 0; i < 4; i++) {
+          for (const candidate of [gp.join(dir, 'ratcore.js'), gp.join(dir, 'ratcore', 'ratcore.js')]) {
+            try { if (gfs.existsSync(candidate)) return gp.dirname(candidate); } catch { /* каталога нет */ }
+          }
+          const up = gp.dirname(dir);
+          if (up === dir) break;
+          dir = up;
+        }
+        return null;
+      };
+      const root = process.env.RATCORE_COMMS_DIR || findRatcoreRoot();
+      if (!root) return null; // корень не найден — доски нет, работаем дальше
+      const dir = process.env.RATCORE_COMMS_DIR ? root : gp.join(root, 'comms');
+      commsBoard = new CommsBoard({
+        fs: gfs, path: gp, dir,
+        verifyWork: (workId) => {
+          const s = workLedger.get(workId);
+          if (!s) return { done: false, reason: 'неизвестная работа (id из этого движка?)' };
+          const audit = auditSession(s);
+          return audit.done
+            ? { done: true }
+            : { done: false, reason: `аудит не пройден: ${audit.problems.join('; ')}` };
+        },
+      });
+      return commsBoard;
+    } catch {
+      return null;
+    }
+  };
+  const boardTool = (name, fn) => wrapTool(name, (args) => {
+    const board = getCommsBoard();
+    if (!board) {
+      throw new RatCoreError('RC-503', 'доска задач доступна только в Node.js: файловый транспорт comms/tasks/',
+        'В браузере используй in-memory реестр: comm.upsertTask (там тоже нужен workId или proof).');
+    }
+    return fn(board, args);
+  });
   let destructionSys = null;
   let multiplayerSys = null;
   let narrativeSys = null;
@@ -23889,6 +24657,45 @@ const vault = createToolGuardVault();
       if (!ctx.workId && currentWorkId && !toolName.startsWith('work.')) {
         ctx = { ...ctx, workId: currentWorkId, autoWorkId: true };
       }
+      // Спам-гейт: тот же инструмент ИЗМЕРЕНИЯ с теми же аргументами — поиск
+      // волшебной кнопки. Повтор сборки законен: четыре одинаковые ножки
+      // стула — нормальная работа, а вот четыре одинаковых инспекта без
+      // правки между ними ничего не доказывают.
+      const GATED_SPAM = new Set([
+        'build.inspect', 'build.probe', 'build.subjectCheck', 'build.readability',
+        'build.describe', 'build.proportions', 'build.lint', 'build.snapshot',
+        'build.imageInspect', 'build.imageViews', 'build.imageGrid', 'build.photo',
+        'style.check', 'style.measureWorld',
+      ]);
+      if (ctx.workId && !isMetaTool(toolName) && GATED_SPAM.has(toolName)) {
+        const key = `${toolName}|${stableKey(args)}`;
+        const entry = spamTracker.get(ctx.workId) || { key: null, run: 0, brokeRun: false };
+        if (entry.key === key) {
+          if (entry.run >= SPAM_LIMIT) {
+            conductBook.record({
+              workId: ctx.workId, kind: 'spam_action',
+              message: `${toolName} с теми же аргументами подряд ${entry.run + 1}-й раз`,
+              evidence: { tool: toolName },
+            });
+            const hint = 'измени аргумент или сделай шаг вперёд (сборка → измерение → правка)';
+            return {
+              ok: false,
+              data: null,
+              error: {
+                code: 'RC-313',
+                message: `SPAM_REPEAT: ${toolName} повторён подряд ${entry.run + 1} раз`,
+                autoFixHint: hint,
+                extra: { spam: true, workId: ctx.workId, can: canDo(ctx.workId) },
+              },
+            };
+          }
+          entry.run += 1;
+        } else {
+          entry.brokeRun = Boolean(entry.key);   // было другое действие
+          entry.key = key; entry.run = 1;
+        }
+        spamTracker.set(ctx.workId, entry);
+      }
       const start = nowMs();
       const traceId = ctx.traceId || `tr-${String(nextTraceNum++).padStart(4, '0')}`;
       const agentId = ctx.agentId || 'local';
@@ -23953,6 +24760,8 @@ const vault = createToolGuardVault();
             ok: true,
             note: '',
             result: selfCheck ? { data, defects: selfCheck } : { data },
+            tick: clock.tick,
+            verified: !isMetaTool(toolName),
           });
           // Запоминаем модель, которую оставила работа: при финале проверяем
           // пропорции именно её, а не того, что было в середине.
@@ -23983,7 +24792,33 @@ const vault = createToolGuardVault();
           const sessionForConduct = workLedger.get(ctx.workId);
           const events = conductBook.inspectCall({
             workId: ctx.workId, tool: toolName, ok: true, result: res, session: sessionForConduct,
-          });
+          }) || [];
+          if (!isMetaTool(toolName)) {
+            // Смена серии одинаковых вызовов закрывает «спам».
+            const entry = spamTracker.get(ctx.workId);
+            if (entry && entry.brokeRun) {
+              entry.brokeRun = false;
+              const closed = conductBook.resolve({ workId: ctx.workId, kind: 'spam_action', proof: `${toolName}: другой вызов после серии одинаковых` });
+              if (closed) events.push({ resolved: true, ...closed.resolved[0] });
+            }
+            // Застой: трудовое действие или нет.
+            if (isProductive(toolName)) {
+              stallTracker.set(ctx.workId, { idle: 0 });
+              const closed = conductBook.resolve({ workId: ctx.workId, kind: 'stalled_claim', proof: `${toolName} выполнен` });
+              if (closed) events.push({ resolved: true, ...closed.resolved[0] });
+            } else {
+              const stall = stallTracker.get(ctx.workId) || { idle: 0 };
+              stall.idle += 1;
+              stallTracker.set(ctx.workId, stall);
+              if (stall.idle >= STALL_LIMIT) {
+                const debt = conductBook.record({
+                  workId: ctx.workId, kind: 'stalled_claim',
+                  message: `${stall.idle} вызовов подряд без единого шага труда`,
+                });
+                if (debt && !debt.repeated) events.push(debt);
+              }
+            }
+          }
           if (events && events.length) attachConduct(res, events, ctx.workId);
           // Успешный повтор после ошибки — это починка. Протокол долг уже снял
           // (resolve внутри inspectCall), но журнал работы обязан увидеть то же
@@ -24001,7 +24836,7 @@ const vault = createToolGuardVault();
         recordPerf(toolName, costMs);
         const code = err instanceof RatCoreError ? err.code : 'RC-999';
         if (ctx.workId && !ctx.autoWorkId) {
-          workLedger.log({ id: ctx.workId, tool: toolName, ok: false, errorCode: code, note: err && err.message ? err.message : '' });
+          workLedger.log({ id: ctx.workId, tool: toolName, ok: false, errorCode: code, note: err && err.message ? err.message : '', tick: clock.tick, verified: !isMetaTool(toolName) });
         }
         const message = err && err.message ? err.message : String(err);
         const autoFixHint = (err && (err.autoFixHint || err.hint)) || 'Проверь аргументы через tools.help() или tools.discover().';
@@ -24019,7 +24854,7 @@ const vault = createToolGuardVault();
           const counted = events.some((e) => e && !e.resolved);
           workLedger.log({
             id: ctx.workId, tool: toolName, ok: false, errorCode: code, note: message,
-            trackFailure: counted,
+            trackFailure: counted, tick: clock.tick, verified: !isMetaTool(toolName),
           });
         }
         let extra = (err && err.extra) || null;
@@ -24126,22 +24961,34 @@ const vault = createToolGuardVault();
     const report = auditSession(session);
     const workId = session.id;
     const known = new Set(conductBook.status({ workId }).debts.map((d) => d.kind));
+    // Повторность: сколько раз ЭТА работа финализировала тот же долг. Раньше
+    // счётчик искал steps[].violationKind, который никто никогда не писал, —
+    // эскалация веса не срабатывала ни разу. Считаем по сессии.
+    const repeatOf = (kind) => (session.auditKinds && session.auditKinds[kind]) || 0;
+    const bumpFiled = (kind) => {
+      session.auditKinds = session.auditKinds || {};
+      session.auditKinds[kind] = (session.auditKinds[kind] || 0) + 1;
+    };
     const add = (kind, message, evidence = null) => {
       // Протокол уже записал этот долг по ходу работы (например, дыры нашлись
       // авто-проверкой build.*). Второй такой же долг — это двойной штраф за
       // одну ошибку, и он же ломает «повторность».
       if (known.has(kind)) return null;
       known.add(kind);
-      return conductBook.record({ workId, kind, message, evidence });
+      const debt = conductBook.record({ workId, kind, message, evidence, repeat: repeatOf(kind) });
+      if (debt && !debt.repeated) bumpFiled(kind);
+      return debt;
     };
-    // Повторность: если такое нарушение уже было в этой работе — вес растёт.
-    const repeatOf = (kind) => session.steps.filter((s) => s.violationKind === kind).length;
     for (const p of report.problems) {
       // Порядок важен: сначала узкие признаки. Раньше /проверк/ стоял первым,
       // и текст «последняя проверка показывает 4 открытых рёбер» попадал в
       // no_verification вместо mesh_with_holes — движок ругал не за то.
       const kind = /открытых рёбер|неманифолд/i.test(p) ? 'mesh_with_holes'
-        : /снимк/i.test(p) ? 'blind_build'
+        : /заняла \d+ тиков|в один тик/i.test(p) ? 'rushed_claim'
+          : /снимок устарел/i.test(p) ? 'stale_snapshot'
+            : /починка вслепую/i.test(p) ? 'blind_fix'
+              : /не дают ни чисел/i.test(p) ? 'hollow_checks'
+          : /снимк/i.test(p) ? 'blind_build'
           : /фото|картинк/i.test(p) ? 'missing_photo'
             : /шагов всего|один вызов, а не работа/i.test(p) ? 'one_shot'
               : /проверок результата/i.test(p) ? 'no_verification'
@@ -24149,11 +24996,7 @@ const vault = createToolGuardVault();
                   : /не обработана/i.test(p) ? 'ignored_error'
                     : null;
       if (!kind) continue;
-      const debt = add(kind, p);
-      if (debt) {
-        const repeat = repeatOf(kind);
-        if (repeat > 0) debt.weight += Math.round(VIOLATIONS[kind].weight * 0.5 * Math.min(2, repeat));
-      }
+      add(kind, p);
     }
     // empty_claim заводим только если его ещё нет: повторные попытки «готово»
     // разбирает claim() своим repeated_claim с падающим весом. Иначе за одну
@@ -24161,6 +25004,23 @@ const vault = createToolGuardVault();
     if (claimedDone && !report.done) add('empty_claim', report.verdict);
     return report;
   }
+
+  /* Отклонённый финал отцепляет журнал от работы: следующие вызовы без
+     workId в сессии не видны. Сама механика осталась прежней (иначе новый
+     примитив вне журнала ломался бы карантином у честного повторителя), но
+     сеть обязана УЗНАТЬ об этом из отказа, а не по догадке: иначе доводка
+     «молчит» и финал не проходит сколько ни жми. */
+  /* Мета-ветки ИИ не являются трудом: «спросил контрол, сколько шагов
+     осталось» — не строительная операция. Их вызовы не должны ни тратить
+     бюджет, ни добавлять разнообразия в журнале. */
+  const isMetaTool = (name) =>
+    name === 'work.step' || name === 'work.finish' || name === 'work.audit'
+    || name === 'work.rules' || name === 'work.guessType' || name === 'work.depose'
+    || name === 'work.evidence' || name === 'work.help'
+    || name.startsWith('conduct.') || name.startsWith('comm.');
+
+  const continueHint = (id) =>
+    `Продолжай эту же работу ${id}: все следующие вызовы передавай с { workId: "${id}" } — без него они в журнал не попадут и финал снова не пройдёт.`;
 
   /* Вид нарушения для ответа инструмента: только то, что нужно прочитать. */
   function violationView(event) {
@@ -24263,6 +25123,13 @@ const vault = createToolGuardVault();
     let ownUvs = result.uvs && result.uvs.length === result.positions.length / 3 * 2
       ? result.uvs
       : null;
+    // Атлас материалов переживает правку формы: UV каждой новой вершины
+    // берём у ближайшей старой (как краску). Иначе uvMode='planar' строил
+    // острова 0..1 заново, а атлас раскладывал фактуры по своим ячейкам —
+    // каждая грань показывала половину чужой фактуры.
+    if (!ownUvs && entry.atlasTexture && entry.buffers.uvs && entry.buffers.uvs.length) {
+      ownUvs = uvByPosition(entry.buffers.positions, entry.buffers.uvs, result.positions);
+    }
     // Развёртка: остров на каждую грань (см. uvMode ниже). Другой вариант —
     // наследовать UV исходных вершин — проверен прогоном и оказался ХУЖЕ: у
     // полоски фаски вершины взяты из двух граней, и знак UV на полоске
@@ -24272,7 +25139,12 @@ const vault = createToolGuardVault();
       positions: result.positions,
       indices: result.indices,
       uvs: ownUvs,
-      color: color || args.color || '#8fb8d8',
+      // Цвет НАСЛЕДУЕТСЯ от исходного меша: правка формы не перекрашивает
+      // деталь. Раньше здесь стоял голубой '#8fb8d8' по умолчанию, и фаска
+      // стирала цвет каждой детали — рецепт красил сиденье и ноги, а после
+      // build.bevel всё становилось голубым, и материал «терялся» ровно там,
+      // где лист его обещал.
+      color: color || args.color || sourceColor(entry) || '#8fb8d8',
       // Правка меняет форму, но не замысел: обход выравниваем, чтобы новая
       // геометрия не оказалась вывернутой из-за отражения или разреза.
       // smooth:false — плоские нормали, иначе на фаске свет «плывёт»;
@@ -24291,15 +25163,27 @@ const vault = createToolGuardVault();
       // (814 граней, 0 открытых рёбер) в 893 грани с 10 дырами.
       stitch: false,
     });
+    // Цвета вершин переносим ПО ПОЗИЦИИ. buildIndexedGeometry всегда пишет
+    // один цвет на весь меш (finalizeGeometry заливает colors одним значением),
+    // поэтому любая правка — фаска, зашивание дыр, weld — стирала материал
+    // собранной модели: у стула 3 цвета превращались в 1 после fillHoles.
+    // Перенос по совпадению координат сохраняет «где чья краска», а новая
+    // геометрия (полоски фаски, заплатки дыр) получает цвет ближайшей вершины.
+    if (entry.buffers.colors && entry.buffers.colors.length === entry.buffers.positions.length / 3) {
+      const remap = colorByPosition(entry.buffers.positions, entry.buffers.colors, geom.buffers.positions);
+      if (remap) geom.buffers.colors = remap;
+    }
     // Пересборка возвращает меш уже в новых координатах, но в хранилище он
     // попадает только отсюда. Раньше строчка была потеряна, и результат
     // правки (зеркало, массив) физически не менял модель: границы оставались
     // прежними, хотя граней становилось вдвое больше.
+    // Атлас материалов переживает правку формы: иначе после fillHoles или
+    // bevel у меша остались бы ячейки атласа в UV, но не сам атлас.
     const minted = mintValidatedMesh(geom, {
       tool: toolName,
       recipe: { op: toolName, args: { source: entry.id, ...summarizeArgs(args) } },
       agentId: ctx.agentId, traceId: ctx.traceId,
-    }, { dryRun: ctx.dryRun });
+    }, { dryRun: ctx.dryRun, atlasTexture: entry.atlasTexture || null });
     if (ctx.dryRun) return { ...minted, report: result.report || null };
     void keepUv;
     return {
@@ -24309,6 +25193,39 @@ const vault = createToolGuardVault();
       triCount: minted.triCount,
       vertexCount: minted.vertexCount,
     };
+  }
+
+  /* UV переносим так же, как краску: по позиции. Правка формы (fillHoles,
+     bevel) пересобирает сетку, и острова поднимались бы заново в 0..1 —
+     а атлас материалов, приехавший с мешем, раздаёт ячейки от 0 до 1
+     (стены слева, крыша справа). Без переноса каждая грань после правки
+     показывала половину чужой фактуры на всех поверхностях: дом после
+     fillHoles был «полкирпича-полфальца» на каждой грани. Новая вершина
+     берёт UV ближайшей старой. */
+  function uvByPosition(oldPositions, oldUvs, newPositions) {
+    const n = newPositions.length / 3;
+    if (!n) return null;
+    const map = new Map();
+    const key = (x, y, z) => `${Math.round(x * 1e5)},${Math.round(y * 1e5)},${Math.round(z * 1e5)}`;
+    for (let i = 0; i < oldPositions.length / 3; i++) {
+      const k = key(oldPositions[i * 3], oldPositions[i * 3 + 1], oldPositions[i * 3 + 2]);
+      if (!map.has(k)) map.set(k, i);
+    }
+    const out = new Float32Array(n * 2);
+    for (let i = 0; i < n; i++) {
+      const x = newPositions[i * 3], y = newPositions[i * 3 + 1], z = newPositions[i * 3 + 2];
+      let j = map.get(key(x, y, z));
+      if (j === undefined) {
+        let bestD = Infinity; j = -1;
+        for (let o = 0; o < oldPositions.length / 3; o++) {
+          const dx = oldPositions[o * 3] - x, dy = oldPositions[o * 3 + 1] - y, dz = oldPositions[o * 3 + 2] - z;
+          const d = dx * dx + dy * dy + dz * dz;
+          if (d < bestD) { bestD = d; j = o; }
+        }
+      }
+      if (j >= 0) { out[i * 2] = oldUvs[j * 2]; out[i * 2 + 1] = oldUvs[j * 2 + 1]; }
+    }
+    return out;
   }
 
   /* Короткая копия аргументов для провенанса: без мешей и буферов, чтобы
@@ -24341,7 +25258,78 @@ const vault = createToolGuardVault();
     return handle;
   }
 
-  function mintValidatedMesh(geom, provenance, { maxTris = 50000, dryRun = false } = {}) {
+  /* Что можно сказать о материале модели по её буферам: раскрашена ли она,
+     сколько цветов, есть ли осмысленная развёртка. Нужно, чтобы «модель
+     готова» проверялось числом, а не обещанием. */
+  /* Перенос цветов вершин по совпадению координат.
+     Правка топологии добавляет вершины (кольца фаски, заплатки дыр) и иногда
+     удаляет мусорные. Индекс в индекс переносить нельзя, а позиция — общий
+     язык обеих сеток: у старой и новой вершины с одинаковой координатой цвет
+     обязан совпасть. Новая вершина берёт цвет ближайшей старой — иначе
+     заплатка оказалась бы «бесцветной» и выбивалась пятном. */
+  function colorByPosition(oldPositions, oldColors, newPositions) {
+    const n = newPositions.length / 3;
+    if (!n) return null;
+    const map = new Map();
+    const key = (x, y, z) => `${Math.round(x * 1e5)},${Math.round(y * 1e5)},${Math.round(z * 1e5)}`;
+    for (let i = 0; i < oldPositions.length / 3; i++) {
+      const k = key(oldPositions[i * 3], oldPositions[i * 3 + 1], oldPositions[i * 3 + 2]);
+      if (!map.has(k)) map.set(k, oldColors[i]);
+    }
+    const out = new Uint32Array(n);
+    let i = 0;
+    for (; i < n; i++) {
+      const x = newPositions[i * 3], y = newPositions[i * 3 + 1], z = newPositions[i * 3 + 2];
+      const exact = map.get(key(x, y, z));
+      if (exact !== undefined) { out[i] = exact; continue; }
+      // Ближайшая старая вершина: перебор по всем — правка формы не горячий
+      // путь (десятки тысяч вершин максимум), зато результат детерминирован.
+      let best = -1; let bestD = Infinity;
+      for (let j = 0; j < oldPositions.length / 3; j++) {
+        const dx = oldPositions[j * 3] - x;
+        const dy = oldPositions[j * 3 + 1] - y;
+        const dz = oldPositions[j * 3 + 2] - z;
+        const d = dx * dx + dy * dy + dz * dz;
+        if (d < bestD) { bestD = d; best = j; }
+      }
+      out[i] = best >= 0 ? oldColors[best] : 0xffffffff;
+    }
+    return out;
+  }
+
+  /* Цвет исходного меша одной строкой #rrggbb: первая вершина цвета.
+     Для правки формы этого достаточно — деталь залита одним тоном. */
+  function sourceColor(entry) {
+    const colors = entry && entry.buffers && entry.buffers.colors;
+    if (!colors || !colors.length) return null;
+    const v = colors[0] >>> 0;
+    const hex = (n) => n.toString(16).padStart(2, '0');
+    return `#${hex(v & 0xff)}${hex((v >>> 8) & 0xff)}${hex((v >>> 16) & 0xff)}`;
+  }
+
+  function measureMaterial(buffers) {
+    const colors = buffers.colors;
+    const uvs = buffers.uvs;
+    const distinct = new Set();
+    if (colors) for (let i = 0; i < colors.length; i++) distinct.add(colors[i] >>> 0);
+    let uvMin = Infinity; let uvMax = -Infinity;
+    if (uvs) for (let i = 0; i < uvs.length; i++) { if (uvs[i] < uvMin) uvMin = uvs[i]; if (uvs[i] > uvMax) uvMax = uvs[i]; }
+    const uvSpan = uvs && uvs.length ? Number((uvMax - uvMin).toFixed(3)) : 0;
+    const painted = distinct.size > 1;
+    return {
+      colors: distinct.size,
+      painted,
+      uvs: Boolean(uvs && uvs.length),
+      uvSpan,
+      // Один цвет на всю модель — это «залито краской», а не материал:
+      // именно так выглядела недоделка (голубая фигурка вместо стула).
+      verdict: !uvs || !uvs.length
+        ? 'развёртки нет: текстуру накладывать не на что'
+        : (painted ? `материалов ${distinct.size}, развёртка есть` : 'материал один: модель залита одним цветом'),
+    };
+  }
+
+  function mintValidatedMesh(geom, provenance, { maxTris = 50000, dryRun = false, atlasTexture = null } = {}) {
     validateMeshBuffers(geom.buffers, { maxTris });
     if (dryRun) {
       return { dryRun: true, triCount: geom.triCount, vertexCount: geom.buffers.positions.length / 3, bounds: geom.bounds };
@@ -24352,6 +25340,7 @@ const vault = createToolGuardVault();
       triCount: geom.triCount,
       provenance: { ...provenance, tick: clock.tick },
       validated: true,
+      atlasTexture,
     });
   }
 
@@ -24615,11 +25604,16 @@ const vault = createToolGuardVault();
         if (args.mesh) {
           const entry = vault.readSealedMesh(args.mesh, 'build.inspect');
           const defects = meshDefects(entry.buffers);
+          // Материал измеряется здесь же: «наложил текстуру» — это утверждение,
+          // и оно должно проверяться числом. Раньше inspect ничего не знал о
+          // краске, поэтому голую геометрию от окрашенной отличал только глаз.
+          const material = measureMaterial(entry.buffers);
           return {
             ok: true, source: 'mesh', meshId: entry.id,
             vertexCount: entry.buffers.positions.length / 3,
             triCount: entry.triCount,
             defects,
+            material,
             watertight: defects.watertight,
             verdict: defects.watertight ? 'закрытая оболочка, годится' : 'есть дефекты — см. defects',
           };
@@ -25108,12 +26102,32 @@ const vault = createToolGuardVault();
           indices = geom.buffers.indices;
           source = 'json';
         }
+        // Текстура по хэндлу: снимок должен показывать МАТЕРИАЛ, а не голую
+        // геометрию. Без этого «сделал модель» и «наложил текстуру» — два
+        // несвязанных утверждения, и проверить второе было нечем.
+        // Аргумент не передан — берём атлас материалов, собранный в
+        // build.combine (фактуры деталей едут с мешем).
+        let texture = null;
+        let uvSource = null;
+        const texHandle = args.texture || (entry && entry.atlasTexture) || null;
+        if (texHandle) {
+          const tex = vault.readSealedTexture(texHandle, 'build.snapshot');
+          texture = { width: tex.width, height: tex.height, pixels: tex.pixels, relief: tex.relief };
+          // UV берём у меша. Если их нет — считаем острова на грань, иначе
+          // красить не по чему и текстура легла бы одной точкой.
+          uvSource = entry && entry.buffers.uvs && entry.buffers.uvs.length
+            ? entry.buffers.uvs
+            : planarUnwrap(positions, indices, { mode: 'planar', tile: 1 }).uvs;
+        }
         const shot = renderMeshViews(positions, indices, {
           views: args.views || ['front', 'iso', 'top'],
           size: args.size ?? 256,
           format: args.format || 'png',
           color: args.color || '#8fb8d8',
           labels: args.labels !== false,
+          uvs: uvSource,
+          texture,
+          colors: entry && entry.buffers.colors ? entry.buffers.colors : null,
         });
         if (shot.format === 'svg') {
           return { source, format: 'svg', width: shot.width, height: shot.height, views: shot.views, svg: shot.svg };
@@ -25320,6 +26334,9 @@ const vault = createToolGuardVault();
           size: args.size ?? 256,
           seed: args.seed ?? seed,
           pattern: args.pattern || 'rough',
+          // Запекаем по развёртке самой детали: иначе текстура и меш живут
+          // в разных UV-картах, и наложение проверяется только на глаз.
+          uvs: entry.buffers.uvs || null,
         });
         if (ctx.dryRun) return { dryRun: true, width: painted.width, height: painted.height, report: painted.report };
         return mint.mintTexture({
@@ -25448,8 +26465,43 @@ const vault = createToolGuardVault();
           const entry = vault.readSealedMesh(p.mesh, 'build.combine');
           return { buffers: entry.buffers, offset: p.offset || [0, 0, 0], rotate: p.rotate || null };
         });
-        const geom = combineGeometries(resolvedParts, args.color || '#88b4d8');
-        return mintValidatedMesh(geom, { tool: 'build.combine', recipe: { op: 'build.combine', partIds: items.map((p) => p.mesh.id) }, agentId: ctx.agentId, traceId: ctx.traceId }, { dryRun: ctx.dryRun });
+        // Цвета деталей сохраняем: рецепт красит сиденье и ноги разным, и
+        // сборка обязана это донести. Без preserveColors каждая деталь
+        // заливалась одним общим тоном — именно так «покрашенный» стул
+        // снова становился голубой фигуркой после build.combine.
+        const preserveColors = args.preserveColors !== false
+          && resolvedParts.some((p) => p.buffers.colors && p.buffers.colors.length === p.buffers.positions.length / 3);
+        const geom = combineGeometries(resolvedParts, args.color || '#88b4d8', { preserveColors });
+        // Атлас материалов: детали с собственной фактурой складывают их в
+        // одну текстуру внутри сборки, UV-острова перекладываются в ячейки.
+        // Атлас едет с мешем — build.snapshot без аргумента texture нарисует
+        // детали их фактурами.
+        let atlasHandle = null;
+        const wanted = items.map((p) => p.texture || null);
+        if (wanted.some(Boolean)) {
+          // Прочитать текстуры ДО сборки хэндла: чужой/сырой хэндл даст
+          // RC-102 здесь, а не молчаливую дыру в картинке.
+          const texDatas = wanted.map((h) => (h ? vault.readSealedTexture(h, 'build.combine') : null));
+          if (geom.buffers.uvs && geom.buffers.partOf) {
+            const atlas = buildMaterialAtlas(texDatas);
+            geom.buffers.uvs = remapUVsToAtlas(geom.buffers.uvs, geom.buffers.partOf, atlas);
+            if (!ctx.dryRun) {
+              atlasHandle = mint.mintTexture({
+                width: atlas.width,
+                height: atlas.height,
+                pixels: atlas.pixels,
+                relief: atlas.relief,
+                provenance: {
+                  tool: 'build.combine',
+                  args: { atlas: wanted.map((h) => (h ? h.id : null)) },
+                  agentId: ctx.agentId, traceId: ctx.traceId, tick: clock.tick,
+                },
+              });
+            }
+          }
+        }
+        if (geom.buffers.partOf) delete geom.buffers.partOf;
+        return mintValidatedMesh(geom, { tool: 'build.combine', recipe: { op: 'build.combine', partIds: items.map((p) => p.mesh.id) }, agentId: ctx.agentId, traceId: ctx.traceId }, { dryRun: ctx.dryRun, atlasTexture: atlasHandle });
       }),
 
       fromRecipe: wrapTool('build.fromRecipe', (args, ctx) => {
@@ -26418,6 +27470,12 @@ const vault = createToolGuardVault();
         });
         // Новая работа становится текущей: дальше шаги пишутся сами.
         currentWorkId = session.id;
+        // Цель, которую нельзя проверить, — это не задача. Долг-предупреждение:
+        // работу не блокирует, но и «готово» не защитит.
+        if (String(goal || '').trim().length < 10) {
+          conductBook.record({ workId: session.id, kind: 'unverifiable_goal',
+            message: `цель «${String(goal || '').trim().slice(0, 60)}» сформулирована так, что проверить её нельзя` });
+        }
         // Главное, чего не хватало сети: ЗНАНИЕ, как предмет выглядит.
         // Не «собери что-нибудь», а «у стула есть сиденье, спинка и четыре
         // ноги; сиденье на 45 см; спинка поднимается ещё на 30–45». Без этого
@@ -26470,6 +27528,8 @@ const vault = createToolGuardVault();
       // Отметка шага. Можно звать вручную, можно не звать: если в args есть
       // workId, движок сам запишет шаг после вызова инструмента (см. ниже).
       step: wrapTool('work.step', (args) => {
+        // Заметка сети в журнал — это НЕ вызов инструмента. Никогда не
+        // verified: ни шаги, ни проверки, ни снимки из неё не растут.
         const step = workLedger.log({
           id: args.id ?? args.workId,
           tool: args.tool || 'manual',
@@ -26477,6 +27537,7 @@ const vault = createToolGuardVault();
           errorCode: args.errorCode || null,
           note: args.note || '',
           result: args.result || null,
+          verified: false,
         });
         if (!step) {
           throw new RatCoreError('RC-309', 'work.step: неизвестная работа',
@@ -26530,6 +27591,7 @@ const vault = createToolGuardVault();
       rules: wrapTool('work.rules', () => ({
         rules: [
           'Один вызов — не работа. Минимум: черновик → проверка → правка → снимок.',
+          'Скорость — не аргумент: финалу нужно измерение, а не темп. Работа за считанные тики возвращается как поспешная.',
           'Слово «готово» разрешено только после build.inspect без открытых рёбер и build.snapshot, который ты видел.',
           'Не знаешь, как выглядит предмет — найди справку (research.find) или попроси фото. Выдумывать нельзя.',
           'Ошибку не переписывай целиком: прочитай code и autoFixHint, примени точечную правку (build.repair).',
@@ -26542,10 +27604,6 @@ const vault = createToolGuardVault();
       finish: wrapTool('work.finish', (args) => {
         const workId = args.id ?? args.workId;
         const session = workLedger.get(workId);
-        // Каждое незакрытое место вердикта становится нарушением с весом.
-        // Так «проблемы» перестают быть текстом, который можно пролистать.
-        if (session) fileViolationsFromAudit(session, args.claimedDone !== false);
-
         // Проверка «похоже ли это на задуманный предмет» — по числам модели,
         // а не по уверенности сети. Стул без спинки, стол-тумба, кружка-тарелка
         // ловятся здесь. Считаем ДО отчёта: иначе работа «доведена», а форма
@@ -26574,6 +27632,23 @@ const vault = createToolGuardVault();
           // за долгую работу.
           tick: clock.tick,
         });
+        // Каждое незакрытое место вердикта становится нарушением с весом.
+        // Вызывать ПОСЛЕ workLedger.finish: журнал внутри него ставит
+        // finishedAtTick, и только свежий аудит видит «всё в один тик».
+        // Раньше вызов стоял до него — поспешность в журнал долгов не попадала
+        // никогда, хотя сеть получала «готово отклонён».
+        if (session) fileViolationsFromAudit(session, args.claimedDone !== false);
+        // Слова финала про то, чего в журнале нет: «проверил», «померил»,
+        // «снимок чистый» без единого такого вызова — убеждение, а не итог.
+        const note = String(args.note || '').trim();
+        if (args.claimedDone !== false && note && /inspect|проверк|замер|помер|снимок|snapshot|clean|чист/i.test(note)) {
+          const real = (session.steps || []).filter((s) => s.verified !== false && s.ok
+            && ['build.inspect', 'build.probe', 'build.subjectCheck', 'build.readability', 'build.snapshot', 'style.check'].includes(s.tool));
+          if (!real.length) {
+            conductBook.record({ workId, kind: 'unbacked_claim',
+              message: `в финале сказано «${note.slice(0, 80)}», а проверок/снимков в журнале нет — слова не считаются` });
+          }
+        }
         // Финал закрывает текущую работу: следующие вызовы не должны
         // дописываться в уже проверенный журнал.
         if (currentWorkId === workId) currentWorkId = null;
@@ -26596,9 +27671,10 @@ const vault = createToolGuardVault();
         const claim = conductBook.claim({
           workId,
           claimed: args.claimedDone !== false,
-          // Сколько шагов сделано к моменту попытки: если с прошлого раза ни
-          // одного, это то же самое нарушение, а не новое.
-          stepCount: session ? session.steps.length : 0,
+          // Сколько НАСТОЯЩИХ шагов сделано к моменту попытки: заметки
+          // журналом не считаются, иначе work.step('готово') обнулял бы
+          // накручивание «unchanged».
+          stepCount: session ? session.steps.filter((s) => s.verified !== false).length : 0,
         });
         if (claim && !claim.accepted) {
           return {
@@ -26609,8 +27685,9 @@ const vault = createToolGuardVault();
             accepted: false,
             attempt: claim.attempt,
             violation: claim.debt,
-            answer: claim.answer,
+            answer: `${claim.answer} ${continueHint(workId)}`,
             firstStep: claim.firstStep,
+            id: workId,
           };
         }
         // Финал, который протокол уже отклонил выше, сюда не доходит: там
@@ -26622,7 +27699,8 @@ const vault = createToolGuardVault();
             ...(subjectCheck ? { subject: subjectCheck } : {}),
             conduct,
             accepted: false,
-            answer: 'НЕ ПРИНЯТО. Закрой пункты из problems[] или скажи честно: work.finish({ claimedDone: false }).',
+            answer: `НЕ ПРИНЯТО. Закрой пункты из problems[] или скажи честно: work.finish({ claimedDone: false }). ${continueHint(workId)}`,
+            id: workId,
           };
         }
         // Не похоже на предмет — это не «принято». Работа может быть
@@ -26640,8 +27718,9 @@ const vault = createToolGuardVault();
             conduct: conductBook.status({ workId }),
             accepted: false,
             violation: debt ? { kind: debt.kind, weight: debt.weight, title: debt.title } : null,
-            answer: `НЕ ПРИНЯТО: работа закрыта, но на ${subjectCheck.title} не похожа. ${subjectCheck.fixes[0] || subjectCheck.verdict}`,
+            answer: `НЕ ПРИНЯТО: работа закрыта, но на ${subjectCheck.title} не похожа. ${subjectCheck.fixes[0] || subjectCheck.verdict} ${continueHint(workId)}`,
             firstStep: subjectCheck.fixes[0] || 'сверь пропорции и пересобери крупную форму',
+            id: workId,
           };
         }
         return {
@@ -26660,7 +27739,7 @@ const vault = createToolGuardVault();
         if (!session) {
           throw new RatCoreError('RC-309', 'work.audit: неизвестная работа', 'Передай id из work.start.');
         }
-        return auditSession(session);
+        return { ...auditSession(session), id: session.id, continuation: continueHint(session.id) };
       }),
 
       // Отход от канонической формы — названный, а не списанный на «стиль».
@@ -26684,7 +27763,7 @@ const vault = createToolGuardVault();
         session.deposed = { reason, tick: clock.tick };
         session.steps.push({
           n: session.steps.length + 1, tool: 'work.depose', ok: true,
-          errorCode: null, note: reason, measure: null,
+          errorCode: null, note: reason, measure: null, verified: false,
         });
         const budget = session.budget || {};
         return {
@@ -26696,6 +27775,46 @@ const vault = createToolGuardVault();
             ? ['build.subjectCheck: назвать числа расхождения — это и есть своё решение']
             : [],
           note: 'Отход назван. Теперь докажи, что это решение, а не пропущенная деталь: shape должна читаться.',
+        };
+      }),
+
+      // Досье доказательств: чем работа подтверждается и чего не хватает.
+      // Оркестратору не нужно гадать по тексту ответа — числа уже сведены.
+      evidence: wrapTool('work.evidence', (args) => {
+        const id = args.id ?? args.workId;
+        const session = workLedger.get(id);
+        if (!session) {
+          throw new RatCoreError('RC-309', 'work.evidence: неизвестная работа', 'Передай id из work.start.');
+        }
+        const audit = auditSession(session);
+        const claims = conductBook.claimsOf(id);
+        const status = conductBook.status({ workId: id });
+        const steps = (session.steps || []).filter((s) => s.verified !== false);
+        const snapshots = steps.filter((s) => s.tool === 'build.snapshot' && s.ok).length;
+        const styleChecksN = steps.filter((s) => s.tool === 'style.check' && s.ok).length;
+        const verdict = audit.done
+          ? `Работа доведена. Шагов: ${steps.length}, проверок: ${audit.checks}, снимков: ${snapshots}, попыток «готово»: ${claims.length}.`
+          : `НЕ доведена: ${audit.problems.join('; ')}`;
+        return {
+          id,
+          goal: session.goal,
+          taskType: session.taskType,
+          accepted: audit.done,
+          evidence: {
+            steps: steps.length,
+            checks: audit.checks,
+            snapshots,
+            styleChecks: styleChecksN,
+            fixes: audit.fixes,
+            spreadTicks: audit.spreadTicks,
+            maxBurst: audit.maxBurst,
+          },
+          claims,
+          openDebts: status.debts.length,
+          score: status.score,
+          level: status.level,
+          missing: audit.problems,
+          verdict,
         };
       }),
 
@@ -26738,6 +27857,56 @@ const vault = createToolGuardVault();
 
       // Обещание: сеть сама называет шаги, которыми закроет работу. Это не
       // отписка — work.finish сверяет обещанное с журналом.
+      // Попытки «готово» по одной работе: сколько их и на каких условиях
+      // они были отклонены (повторные — без шагов — помечаются unchanged).
+      claims: wrapTool('conduct.claims', (args) => {
+        const id = args.id ?? args.workId;
+        const attempts = conductBook.claimsOf(id);
+        return { workId: id, attempts, count: attempts.length, unchanged: attempts.filter((a) => a.unchanged).length };
+      }),
+
+      // Постмортем всей сессии: что доведено, сколько раз просили «готово»,
+      // что висит. Голосовой отчёт для оркестратора, а не прайс-лист.
+      report: wrapTool('conduct.report', () => {
+        const kindCount = {};
+        const works = workLedger.listSessions().map((w) => {
+          const claims = conductBook.claimsOf(w.id);
+          const status = conductBook.status({ workId: w.id });
+          for (const d of status.debts) kindCount[d.kind] = (kindCount[d.kind] || 0) + 1;
+          const done = w.outcome && w.outcome.report ? w.outcome.report.done : null;
+          return {
+            id: w.id,
+            goal: String(w.goal || '').slice(0, 120),
+            taskType: w.taskType,
+            steps: w.steps,
+            done,
+            claims: claims.length,
+            unchangedClaims: claims.filter((c) => c.unchanged).length,
+            openDebts: status.debts.length,
+            score: status.score,
+          };
+        });
+        const doneN = works.filter((w) => w.done === true).length;
+        const openDebts = works.reduce((n, w) => n + w.openDebts, 0);
+        const claims = works.reduce((n, w) => n + w.claims, 0);
+        const unchanged = works.reduce((n, w) => n + w.unchangedClaims, 0);
+        const topReason = Object.entries(kindCount).sort((a, b) => b[1] - a[1])[0];
+        return {
+          works,
+          totals: {
+            works: works.length,
+            done: doneN,
+            openDebts,
+            claims,
+            unchangedClaims: unchanged,
+            topReason: topReason ? topReason[0] : null,
+          },
+          verdict: doneN
+            ? `Доведено работ: ${doneN}/${works.length}; открыто долгов: ${openDebts}; попыток «готово»: ${claims}, из них отказов без шагов: ${unchanged}.`
+            : `Ни одна работа не доведена. Открыто долгов: ${openDebts}; попыток «готово»: ${claims}.`,
+        };
+      }),
+
       promise: wrapTool('conduct.promise', (args) => {
         const workId = args.id ?? args.workId;
         // Сначала проверка, потом запись: раньше пустое обещание успевало
@@ -26782,6 +27951,16 @@ const vault = createToolGuardVault();
         if (proof.length < 3) {
           throw new RatCoreError('RC-103', 'conduct.resolve: нет доказательства',
             'Передай proof: что именно сделано — «build.fillHoles: 0 открытых рёбер», «build.snapshot выполнен».');
+        }
+        // Доказательство должно быть проверяемо: число или инструмент,
+        // который реально прошёл в этой работе. Иначе proof — это «я всё понял».
+        const session = workLedger.get(workId);
+        const toolsOk = new Set(((session && session.steps) || [])
+          .filter((s) => s.verified !== false && s.ok).map((s) => s.tool));
+        const citesSomething = /\d/.test(proof) || [...toolsOk].some((t) => proof.includes(t));
+        if (!citesSomething) {
+          throw new RatCoreError('RC-103', 'conduct.resolve: доказательство не проверяемо',
+            'Proof должен содержать число («0 открытых рёбер», «3 шага») или имя инструмента из журнала этой работы («build.inspect: чисто»). Нечитаемая отписка доказательством не считается.');
         }
         const result = conductBook.resolve({ workId, kind, proof });
         if (!result) {
@@ -27315,7 +28494,21 @@ const vault = createToolGuardVault();
 
     // Пакет pack:ai-team (think, guess, comm, bugs, bridge)
     if (['think', 'guess', 'comm', 'bugs', 'bridge'].includes(branch)) {
-      if (!aiTeamSuite) aiTeamSuite = new AiTeamSuite();
+      // Реестр задач обязан принимать «done» только по делу: аудит работы
+      // из журнала — done: true, иначе отказ. Так «я выполнил всё» в
+      // командном канале не может закрыть задачу без работы.
+      if (!aiTeamSuite) {
+        aiTeamSuite = new AiTeamSuite({
+          verifyWork: (workId) => {
+            const s = workLedger.get(workId);
+            if (!s) return { done: false, reason: 'неизвестная работа (id из этого движка?)' };
+            const audit = auditSession(s);
+            return audit.done
+              ? { done: true }
+              : { done: false, reason: `аудит не пройден: ${audit.problems.join('; ')}` };
+          },
+        });
+      }
       if (branch === 'think') {
         return {
           start: wrapTool('think.start', (args, ctx) => aiTeamSuite.thinkStart({ ...args, agentId: ctx.agentId })),
@@ -27337,6 +28530,10 @@ const vault = createToolGuardVault();
           post: wrapTool('comm.post', (args, ctx) => aiTeamSuite.commPost({ ...args, from: args.from || ctx.agentId })),
           read: wrapTool('comm.read', (args) => aiTeamSuite.commRead(args)),
           upsertTask: wrapTool('comm.upsertTask', (args) => aiTeamSuite.commUpsertTask(args)),
+          createTask: boardTool('comm.createTask', (board, args) => board.createTask(args)),
+          listTasks: boardTool('comm.listTasks', (board, args) => board.listTasks(args)),
+          claimTask: boardTool('comm.claimTask', (board, args) => board.claimTask(args)),
+          completeTask: boardTool('comm.completeTask', (board, args) => board.completeTask(args)),
           status: wrapTool('comm.status', () => ({ branch: 'comm', enabled: true, tasks: aiTeamSuite.tasks.size })),
         };
       }
@@ -28128,21 +29325,26 @@ const MESH_TOOLS = /^build\./;
 // Порог «своё лицо» держим тем же, что в style-profile (VERDICT.IDENTITY_OK).
 // Два разных числа в одном движке — это спор с самим собой.
 const VERDICT_SHARE = 0.4;
-const SILENT_TOOLS = new Set(['build.lint', 'build.repair', 'build.describe', 'build.snapshot', 'build.imageInspect', 'build.imageViews', 'build.imageGrid']);
+// Что НЕ считается сборкой, хотя начинается с build.: справочники и приём
+// референсов — это подготовка, а не модель. Без этого build.proportions
+// набивал meshSteps без единого примитива.
+const SILENT_TOOLS = new Set(['build.lint', 'build.repair', 'build.describe', 'build.snapshot', 'build.imageInspect', 'build.imageViews', 'build.imageGrid', 'build.proportions', 'build.photo']);
 
 // «Сделал» и «посмотрел» — разные вещи. Раньше проверкой считался любой успешный
 // build.inspect/probe/describe, и сеть могла собрать одну коробку, трижды
 // «посмотреть» её и объявить готово. Теперь проверка — это ИЗМЕРЕНИЕ:
 // дефекты, пропорции, читаемость. Факт «я вызвал inspect» ничего не доказывает.
+// Чем меряют РЕЗУЛЬТАТ. build.lint проверяет рецепт (не модель), а
+// build.proportions вообще справочник — в жернова измерений они не смотрят.
 const MEASURE_TOOLS = new Set([
   'build.inspect', 'build.probe', 'build.subjectCheck', 'build.readability',
-  'build.proportions', 'style.check', 'build.lint',
+  'style.check',
 ]);
 // «Своё лицо» — это про замысел, а не про форму: замер жанра и палитры.
 const STYLE_TOOLS = new Set(['style.check', 'style.measureWorld']);
 // Проверка идеи, а не результата: считается отдельно, чтобы «нарисовал три
 // кружка в style.guide» нельзя было выдать за работу над стилем.
-const ADVICE_TOOLS = new Set(['style.guide', 'style.reference', 'work.help', 'tools.help', 'tools.discover']);
+const ADVICE_TOOLS = new Set(['style.guide', 'style.reference', 'work.help', 'tools.help', 'tools.discover', 'build.proportions']);
 
 
 function budgetFor(taskType) {
@@ -28188,24 +29390,31 @@ class WorkLedger {
       photoRefs: Number(photoRefs) || 0,
       outcome: null,
       budget: budgetFor(type),
+      // Сколько раз по ходу этой работы финализировали тот же долг: нужно,
+      // чтобы повторная отписка дорожала, а не обнулялась.
+      auditKinds: {},
     };
     this.sessions.set(id, session);
     return { id, taskType: type, budget: session.budget, plan: suggestPlan(type) };
   }
 
-  log({ id, tool, args = null, ok = true, errorCode = null, note = '', result = null, trackFailure = true } = {}) {
+  log({ id, tool, args = null, ok = true, errorCode = null, note = '', result = null, trackFailure = true, tick = null, verified = true } = {}) {
     const session = this.sessions.get(id);
     if (!session) return null;
+    const manual = verified === false;
     const step = {
       n: session.steps.length + 1,
+      tick: Number.isFinite(tick) ? tick : null,
       tool: String(tool || 'unknown'),
       ok: Boolean(ok),
       errorCode: errorCode || (ok ? null : 'unknown'),
       note: String(note || ''),
-      // Из результата вытаскиваем только то, что нужно для выводов: число
-      // граней, дефекты, факт картинки. Хранить ответы целиком нельзя —
-      // журнал разбухнет на мегабайты.
-      measure: result ? measureOf(result) : null,
+      // Ручной шаг — это заметка, а не измерение: measure из него не берём.
+      // Иначе work.step({ tool: 'build.inspect', result: {…open: 0…} })
+      // выдавал подделку за чистое измерение — финал «я всё сделал» проходил
+      // без единой сборки.
+      verified: !manual,
+      measure: !manual && result ? measureOf(result) : null,
     };
     session.steps.push(step);
     // Неудачный вызов — это тоже работа, но проверок не добавляет.
@@ -28215,14 +29424,14 @@ class WorkLedger {
     // ошибка не обработана» — это ровно тот случай, когда сеть увидела
     // ошибку, пожала плечами и написала «готово».
     if (!session.successByTool) session.successByTool = new Set();
-    if (ok && resolveFailureFor(session, step.tool)) {
+    if (!manual && ok && resolveFailureFor(session, step.tool)) {
       session.resolved = (session.resolved || 0) + 1;
     }
-    if (!ok && trackFailure) {
+    if (!manual && !ok && trackFailure) {
       if (!Array.isArray(session.failures)) session.failures = [];
       session.failures.push({ tool: step.tool, errorCode: step.errorCode, n: step.n });
     }
-    session.successByTool.add(step.tool);
+    if (!manual) session.successByTool.add(step.tool);
     return step;
   }
 
@@ -28277,6 +29486,17 @@ class WorkLedger {
 
   get(id) {
     return this.sessions.get(id) || null;
+  }
+
+  /** Все работы этой сессии: для conduct.report и постмортема. */
+  listSessions() {
+    return [...this.sessions.values()].map((s) => ({
+      id: s.id,
+      goal: s.goal,
+      taskType: s.taskType,
+      steps: s.steps.length,
+      outcome: s.outcome || null,
+    }));
   }
 
   /* Запомнить модель, которую оставила работа. Нужен снаружи: хэндл знает
@@ -28366,6 +29586,10 @@ function measureOf(result) {
     out.onGround = Boolean(placement.onGround);
     if (Number.isFinite(placement.bottomAt)) out.bottomAt = Number(Number(placement.bottomAt).toFixed(4));
   }
+  // Сверка предмета и читаемость: факт «числа те / силуэт читается» — тоже
+  // замер, иначе subjectCheck не считался бы проверкой вообще.
+  if (data && typeof data.mismatch === 'boolean') out.mismatch = data.mismatch;
+  else if (data && typeof data.ok === 'boolean') out.ok = data.ok;
   const mesh = data && (data.__kind === 'RatCoreMeshHandle' ? data : data.mesh);
   if (mesh && typeof mesh === 'object' && mesh.triCount) out.triCount = mesh.triCount;
   // Хэндл последней модели: нужен, чтобы при финале проверить пропорции
@@ -28412,6 +29636,8 @@ function measureOf(result) {
     if (data.volume != null) out.volume = Number(Number(data.volume).toFixed(4));
     if (data.islands != null) out.islands = data.islands;
   }
+  // Пусто — не измерение: раньше {} считалось truthy и «проверка» lint
+  // засчитывалась без единого числа.
   return Object.keys(out).length ? out : null;
 }
 
@@ -28420,7 +29646,11 @@ function measureOf(result) {
  * список конкретных причин, по которым говорить «готово» нельзя.
  */
 function auditSession(session) {
-  const steps = session.steps || [];
+  // Ручные шаги (work.step) — заметки сети, а не доказательства труда: их не
+  // должно быть видно ни в одном счётчике, кроме отдельного manualSteps.
+  const rawSteps = session.steps || [];
+  const steps = rawSteps.filter((s) => s.verified !== false);
+  const manualSteps = rawSteps.length - steps.length;
   const budget = session.budget || budgetFor(session.taskType);
   const problems = [];
   const good = [];
@@ -28434,6 +29664,8 @@ function auditSession(session) {
   const styleChecks = steps.filter((s) => STYLE_TOOLS.has(s.tool) && s.ok && s.measure && typeof s.measure.likeness === 'number');
   const visuals = steps.filter((s) => s.tool === 'build.snapshot' && s.ok);
   const fixes = steps.filter((s) => ['build.repair', 'build.boolean', 'build.bevel', 'build.simplify', 'build.weld', 'build.fillHoles', 'build.deform', 'build.deleteFaces', 'build.mirror', 'build.loopCut', 'build.inset', 'build.subdivide'].includes(s.tool) && s.ok);
+  // Сбои считаем по настоящим вызовам: ручная заметка «ок, всё ок» не должна
+  // затирать незамеченную ошибку.
   const failures = Array.isArray(session.failures) ? session.failures : steps.filter((s) => !s.ok);
 
   if (meshSteps.length === 0) problems.push('нет ни одной успешной сборки: говорить «готово» не о чем');
@@ -28475,6 +29707,18 @@ function auditSession(session) {
   const elapsed = session.startedAtTick != null && session.finishedAtTick != null
     ? session.finishedAtTick - session.startedAtTick
     : null;
+  // Разброс шагов по тикам: так видно, сделана ли работа шагами или выдана
+  // одной порцией. В headless-прогонах часы не движутся никогда — разброс
+  // будет 0, и ругать за это нельзя (честный цикл ловится по числам выше).
+  const stepTicks = steps.map((s) => s.tick).filter((t) => Number.isFinite(t));
+  const spreadTicks = stepTicks.length ? Math.max(...stepTicks) - Math.min(...stepTicks) : null;
+  let maxBurst = null;
+  if (stepTicks.length) {
+    const counts = new Map();
+    let m = 0;
+    for (const t of stepTicks) { const c = (counts.get(t) || 0) + 1; counts.set(t, c); if (c > m) m = c; }
+    maxBurst = m;
+  }
   // Быстро — не запрещено. Запрещено выдавать быстрый ответ за работу: если
   // работа уложилась в считанные тики, в журнале обязан быть виден цикл
   // «собрал → измерил → поправил». Один вызов без этого цикла — не работа,
@@ -28486,7 +29730,45 @@ function auditSession(session) {
   const measured = checks.some((c) => c.measure && typeof c.measure.open === 'number');
   const worked = meshSteps.length >= 2 && measured && (fixes.length >= 1 || checks.length >= 2);
   if (elapsed != null && budget.minSteps >= 4 && elapsed < budget.minSteps && !worked) {
-    problems.push(`вся работа заняла ${elapsed} тиков: за это время цикл «собрал → измерил → поправил» не виден — это один вызов, а не работа`);
+    problems.push(`вся работа заняла ${elapsed} тиков за ${steps.length} шагов (t ${session.startedAtTick}→${session.finishedAtTick}) — это один вызов, а не работа: цикл «собрал → измерил → поправил» не виден, сколько бы вызовов ни было. Сделай черновик, измерь числами, поправь и пересмотри снимок — и называй готовым только после этого`);
+  }
+  // Часы шли, а вся работа прошла в один тик и без следов труда — тоже
+  // отписка: «когда-то начал, всё сделал сразу, закрыл». R1 это не ловит
+  // (elapsed большой), поэтому отдельное правило. Когда часы стоят на месте
+  // (headless), elapsed == 0 и работа прикрывается R1 либо прощается как честная.
+  if (elapsed != null && elapsed >= 1 && spreadTicks === 0 && !worked && budget.minSteps >= 4) {
+    problems.push(`все ${steps.length} шагов прошли в один тик (t=${stepTicks[0]}): часы шли, но работа выдана одной порцией — сборка, проверка и починка не разделены во времени. Раздели их на отдельные шаги и пересмотри результат`);
+  }
+
+  if (manualSteps > 0 && steps.length === 0) {
+    problems.push(`в журнале ${manualSteps} ручных заметок и ни одного настоящего вызова: work.step не считается за работу — сборок не было`);
+  }
+
+  // Снимок, сделанный ДО последней сборки, — не «форму видели»: детали,
+  // добавленные потом, в кадр не попали. Снимок должен быть свежим.
+  // Замеры и просмотры (inspect/probe/readability/select) кадр не меняют —
+  // снимок после них не «устаревает», устаревает он только после сборки.
+  const READ_ONLY_BUILD = new Set([...SILENT_TOOLS, 'build.inspect', 'build.probe', 'build.subjectCheck', 'build.readability', 'build.select']);
+  const lastBuild = [...steps].map((s, i) => ({ s, i })).filter(({ s }) => s.ok && /^build\./.test(s.tool) && !READ_ONLY_BUILD.has(s.tool)).pop();
+  const lastSnap = [...steps].map((s, i) => ({ s, i })).filter(({ s }) => s.ok && s.tool === 'build.snapshot').pop();
+  if (lastSnap && lastBuild && lastBuild.i > lastSnap.i) {
+    problems.push(`снимок устарел: он сделан до последней сборки (${lastBuild.s.tool}), новых деталей на кадре нет — сними заново`);
+  }
+
+  // Починка без единого измерения — ворожить с закрытыми глазами.
+  if (fixes.length > 0 && checks.length === 0) {
+    problems.push('починка вслепую: правки есть, а измерений до или после неё не было — чем ты понял, что стало лучше?');
+  }
+
+  // Две «проверки» одного и того же без чисел дефектов — это повтор, а не
+  // проверка: если ничего не менялось, одно измерение говорит ровно то же,
+  // что и два.
+  if (checks.length >= budget.minChecks) {
+    const checkTools = new Set(checks.map((c) => c.tool));
+    const withDefectNumbers = checks.some((c) => c.measure && typeof c.measure.open === 'number');
+    if (checkTools.size < 2 && !withDefectNumbers) {
+      problems.push(`проверки «${[...checkTools].join(', ')}» не дают ни чисел дефектов, ни разных углов: две одинаковые проверки — это одна, попроси разные инструменты или чистые числа`);
+    }
   }
 
   // Совет — не работа. Если из шагов только справка и гайд, результата нет.
@@ -28605,8 +29887,13 @@ function auditSession(session) {
     goal: session.goal,
     taskType: session.taskType,
     steps: steps.length,
+    manualSteps,
     // Сколько тиков заняла работа: число, по которому видно «один такт».
+    // spreadTicks — разброс тиков по шагам, maxBurst — сколько шагов легли
+    // в один тик: #020 просило «видеть» поспешность, теперь она видна числом.
     elapsedTicks: elapsed,
+    spreadTicks,
+    maxBurst,
     buildSteps: meshSteps.length,
     checks: checks.length,
     visuals: visuals.length,
@@ -28637,6 +29924,7 @@ function nextActions(problems, session) {
   if (problems.some((p) => p.includes('справка'))) actions.push('скажи прямо: «не знаю, как это выглядит» — и попроси фото или ссылку');
   if (problems.some((p) => p.includes('последняя ошибка'))) actions.push('разбери последнюю ошибку: в ней есть код и autoFixHint, применив его, а не переписывая код');
   if (problems.some((p) => p.includes('шагов'))) actions.push('продолжай: черновик → проверка → точечная правка');
+  if (problems.some((p) => /тик/i.test(p))) actions.push('раздели работу на отдельные шаги с измерениями между ними: черновик → build.inspect/build.probe → точечная правка → повторный замер → build.snapshot');
   if (!actions.length) actions.push('разберись, что именно осталось недоделанным, и либо доделай, либо скажи честно');
   void session;
   return actions;
@@ -28873,6 +30161,33 @@ const RECIPES = Object.freeze({
    вскрылись баги самой проверки (крыша «отсутствовала» у любой модели). */
 const VERIFIED_RECIPES = Object.freeze(['chair', 'table', 'bottle', 'mug', 'car', 'sword', 'house', 'lamp']);
 
+/* Материал: какая текстура и какой цвет — часть рецепта, а не «потом покрашу».
+   Раньше рецепт заканчивался сборкой, и работа сдавалась голой геометрией:
+   снимок стула содержал ДВА цвета — фон и подпись ракурса. Краски нет, значит
+   модель недоделана, и заказчик справедливо называл это недоделкой.
+
+   Значения подобраны под предмет, а не «по вкусу»: дерево для мебели, металл
+   для машины и меча, ткань для абажура. Это ДЕФОЛТ — своё решение поверх
+   приветствуется, поэтому шаг текстуры идёт с этими числами, но их можно
+   заменить. */
+const MATERIALS = Object.freeze({
+  chair: { kind: 'wood', baseColor: '#8a5a2b', accentColor: '#5c3a18', pattern: 'grain', partColors: ['#8a5a2b', '#7a4f26', '#4a2e18'], why: 'дерево: сиденье и спинка из массива, ноги темнее' },
+  table: { kind: 'wood', baseColor: '#7d5233', accentColor: '#4d301c', pattern: 'grain', partColors: ['#7d5233', '#4d301c'], why: 'дерево: столешница и ножки' },
+  bottle: { kind: 'panels', baseColor: '#9fd6c8', accentColor: '#4f8f84', pattern: 'glassy', partColors: ['#9fd6c8', '#7fc0b2', '#4f8f84'], why: 'стекло: зелёное, с бликом по граням' },
+  mug: { kind: 'noise', baseColor: '#d8d2c4', accentColor: '#a89f8e', pattern: 'ceramic', partColors: ['#d8d2c4', '#c9c2b2', '#a89f8e'], why: 'керамика: тёплый светлый тон' },
+  car: { kind: 'panels', baseColor: '#9c2f2f', accentColor: '#4f1414', pattern: 'paint', partColors: ['#9c2f2f', '#7e2424', '#2b2b2b'], why: 'краска по металлу' },
+  sword: { kind: 'metal', baseColor: '#b9c2cc', accentColor: '#5e6a76', pattern: 'steel', partColors: ['#5e3a20', '#8d98a4', '#b9c2cc'], why: 'сталь: клинок светлее рукояти' },
+  // Крыша — отдельная фактура (фальцевый металл, тёмный), стены — кладка:
+  // сборка складывает обе в атлас, и он едет с мешем.
+  house: { kind: 'bricks', baseColor: '#b06a4a', accentColor: '#7d4630', pattern: 'masonry', partColors: ['#b06a4a', '#523d2e', '#5c4438'],
+    partTextures: [
+      { part: 0, kind: 'bricks', baseColor: '#b06a4a', accentColor: '#7d4630', why: 'стены — кладка, своя текстура' },
+      { part: 1, kind: 'panels', baseColor: '#523d2e', accentColor: '#241a12', why: 'крыша — тёмный фальц, отдельная фактура' },
+    ],
+    why: 'кладка стен + фальцевая крыша: два материала, атлас собирает движок' },
+  lamp: { kind: 'noise', baseColor: '#e8d9a8', accentColor: '#b89b5e', pattern: 'fabric', partColors: ['#8a7a4a', '#c9b877', '#e8d9a8'], why: 'ткань абажура: тёплый свет' },
+});
+
 /** Примитив, в котором нет таких параметров — не повод падать: оставляем как есть и предупреждаем. */
 function recipeFor(subjectId) {
   if (!VERIFIED_RECIPES.includes(subjectId)) return null;
@@ -28918,11 +30233,18 @@ function buildWorksheet({ taskType = 'mesh', goal = '', subject = null, genre = 
 
   // ── 3. Сборка: рецепт с готовыми числами ──
   if (recipe && taskType !== 'analog') {
+    // Цвет — ЧАСТЬ детали, а не отдельная операция поверх. build.paint
+    // запекает материал детали в текстуру (и отдаёт текстуру), но сам меш не
+    // перекрашивает: цвет задаётся при создании примитива. Пока лист обещал
+    // «наложить материал» шагом paint, работа выглядела сделанной, а модель
+    // оставалась однотонной — ровно та недоделка, о которой шла речь.
+    const material = MATERIALS[guide ? guide.id : null] || null;
+    const partColor = (i) => (material ? material.partColors[Math.min(i, material.partColors.length - 1)] : undefined);
     steps.push(step(steps.length + 1,
       `Собрать основу: ${recipe.what}`,
       'build.primitive',
-      { parts: recipe.parts.map((p) => ({ note: p.note, primitive: p.primitive })) },
-      `детали по одной, затем ${recipe.assembly}`));
+      { parts: recipe.parts.map((p, i) => ({ note: p.note, primitive: { ...p.primitive, ...(partColor(i) ? { color: partColor(i) } : {}) } })) },
+      `детали по одной, затем ${recipe.assembly}. Цвет — в каждом примитиве: он переживёт сборку, потому что combine сохраняет цвета деталей`));
     // Фаска КАЖДОЙ ДЕТАЛИ ДО сборки, а не после — это порядок, в котором
     // работает человек: сначала скруглил деталь, потом собрал.
     //
@@ -28938,11 +30260,41 @@ function buildWorksheet({ taskType = 'mesh', goal = '', subject = null, genre = 
         { part: i, width: 0.003 },
         'фаска по ОДНОЙ детали, до сборки. На собранной модели этого делать нельзя: детали стоят встык, их вершины общие, и фаска рвёт стык (RC-211)'));
     }
+    if (material) {
+      // Два режима: одна фактура на модель (обычные предметы) или у каждой
+      // детали своя (partTextures) — тогда сборка сложит их в АТЛАС, и
+      // фактур у модели будет столько, сколько материалов.
+      const specs = Array.isArray(material.partTextures) ? material.partTextures : null;
+      if (specs) {
+        specs.forEach((spec, i) => steps.push(step(steps.length + 1,
+          `Сделать материал ${i + 1} из ${specs.length}: ${spec.why}`,
+          'build.texGenerate',
+          { kind: spec.kind, width: 128, height: 128, baseColor: spec.baseColor, accentColor: spec.accentColor, seed: 7 + i },
+          'текстура генерируется движком из чисел; фактуры деталей соберутся в один атлас внутри сборки')));
+      } else {
+        steps.push(step(steps.length + 1,
+          `Сделать материал: ${material.why}`,
+          'build.texGenerate',
+          { kind: material.kind, width: 128, height: 128, baseColor: material.baseColor, accentColor: material.accentColor, seed: 7 },
+          'текстура генерируется движком из чисел и попадает в снимок: без неё картинка однотонная'));
+      }
+    }
+    const texIndexOf = (partIndex) => {
+      if (!material || !Array.isArray(material.partTextures)) return -1;
+      return material.partTextures.findIndex((s) => s.part === partIndex);
+    };
     steps.push(step(steps.length + 1,
       'Соединить детали в одну модель',
       'build.combine',
-      { parts: recipe.parts.map((p) => ({ primitive: p.primitive, offset: p.offset, ...(p.rotate ? { rotate: p.rotate } : {}) })) },
-      'смещения уже в метрах: ноги по углам, спинка за сиденьем — досчитывать не нужно'));
+      { parts: recipe.parts.map((p, i) => {
+        const ti = texIndexOf(i);
+        // Часть с фактурой ссылается на СВОЙ шаг texGenerate: сборка сложит
+        // все фактуры в один атлас, и он поедет с мешем.
+        return { primitive: p.primitive, offset: p.offset, ...(p.rotate ? { rotate: p.rotate } : {}), ...(ti >= 0 ? { texture: `<texGenerate ${ti + 1}>` } : {}) };
+      }) },
+      Array.isArray(material && material.partTextures)
+        ? 'смещения уже в метрах; у частей с фактурой есть ссылка на свой материал — сборка сложит их в атлас, и он поедет с мешем'
+        : 'смещения уже в метрах: ноги по углам, спинка за сиденьем — досчитывать не нужно'));
     // «Особенность формы» раньше добавлялась отдельным шагом фаски без
     // ссылки на деталь — исполнитель получал фаску всей модели, а она рвёт
     // стыки (RC-211). Теперь это не шаг, а предупреждение в шаге сборки:
@@ -28976,11 +30328,16 @@ function buildWorksheet({ taskType = 'mesh', goal = '', subject = null, genre = 
     'build.inspect',
     { mesh: '<последняя модель>' },
     'открытые рёбра и неманифолдные швы. Если не ноль — почини (fillHoles / weld), а не «оставь как есть»'));
+  // Если фактур несколько (partTextures), в снимке texture не передаётся:
+  // атлас материалов собран в build.combine и едет с мешем.
+  const hasPartTextures = Boolean(guide && MATERIALS[guide.id] && Array.isArray(MATERIALS[guide.id].partTextures));
   steps.push(step(steps.length + 1,
     'Посмотреть глазами',
     'build.snapshot',
-    { mesh: '<последняя модель>', views: ['front', 'iso'] },
-    'снимок — доказательство, что форму видели. Без него «похоже» утверждать нельзя'));
+    { mesh: '<последняя модель>', views: ['front', 'iso'], ...(guide && MATERIALS[guide.id] && !hasPartTextures ? { texture: '<материал из шага texGenerate>' } : {}) },
+    hasPartTextures
+      ? 'снимок — доказательство: texture не передаём, атлас материалов уже собран в build.combine и едет с мешем. Без фактур на деталях картинка однотонная'
+      : 'снимок — доказательство, что форму видели. Передай texture: без него картинка однотонная, и по ней не видно, наложен ли материал'));
   if (guide) {
     // Опоры: висящий стул проходит все числа и всё равно не стул. Примитивы
     // рождаются низом на ноль, поэтому «низ модели на нуле» — это проверка
@@ -29006,6 +30363,16 @@ function buildWorksheet({ taskType = 'mesh', goal = '', subject = null, genre = 
       ? 'если inspect нашёл открытые рёбра — зашей их. Фаску на собранной модели НЕ повторяй: она рвёт стыки деталей (RC-211)'
       : 'правки по одному месту, не переписывай всё: переписывание стирает уже проверенное'));
 
+  // ── 5-бис. Свежий кадр ПОСЛЕ правки ──
+  // Аудит работы бракует снимок, сделанный до последней сборки: на нём не
+  // видно того, что починили. Лист, который кончается правкой и сразу
+  // финалом, ведёт к отказу — поэтому пересъёмка здесь обязательна.
+  steps.push(step(steps.length + 1,
+    'Снять свежий снимок после правки',
+    'build.snapshot',
+    { mesh: '<последняя модель>', views: ['front', 'iso'] },
+    'кадр должен включать то, что починил в прошлом шаге: старый снимок устарел. Это не формальность — на устаревшем кадре «готово» не закроется'));
+
   // ── 6. Второй замер — для аналога ──
   if (taskType === 'analog') {
     steps.push(step(steps.length + 1,
@@ -29026,17 +30393,27 @@ function buildWorksheet({ taskType = 'mesh', goal = '', subject = null, genre = 
   if (guide) done.push(`форма проходит build.subjectCheck (mismatch: false)`);
   done.push('build.inspect: open = 0 и nonManifold = 0');
   done.push('build.probe: placement.onGround = true (модель стоит на полу)');
-  done.push('build.snapshot сделан (форму видели)');
+  done.push('build.snapshot сделан и на нём ВИДНА текстура (не один цвет)');
+  if (MATERIALS[guide ? guide.id : null]) {
+    if (Array.isArray(MATERIALS[guide.id].partTextures)) {
+      done.push('у каждой фактурной детали свой материал (build.texGenerate), и атлас собран в build.combine');
+    } else {
+      done.push('материал создан build.texGenerate и наложен на детали до сборки');
+    }
+  }
   if (taskType === 'analog') done.push('style.check дважды: сходство ≥ 62%, своё лицо ≥ 40%, и оно ВЫРОСЛО между замерами');
+  done.push('финальный снимок снят ПОСЛЕ последней правки (fillHoles/bevel) — иначе он устарел');
   done.push('work.finish({ claimedDone: true }) вернул done: true');
 
   // Чего не делать: каждое — реальный способ обмануть проверку.
   const guard = [
+    'не закрывай работу старым снимком: после fillHoles/bevel кадр надо переснять',
     'не начинай с нуля после отказа: правь то, что уже есть — переписывание стирает проверенное',
     'не закрывай работу словами: work.finish смотрит журнал, а не обещания',
     'не считай «посмотрел» проверкой: проверка — это числа (inspect / probe / subjectCheck)',
   ];
   if (taskType === 'analog') guard.push('не делай копию: 100% сходства и 0% своего — это повтор, его вернут');
+  guard.push('не сдавай голую геометрию: модель без материала — недоделка, даже если все числа сошлись');
 
   const firstMove = steps[0] || null;
   return {
@@ -29057,6 +30434,7 @@ function buildWorksheet({ taskType = 'mesh', goal = '', subject = null, genre = 
 }
     exports["RECIPES"] = RECIPES;
     exports["VERIFIED_RECIPES"] = VERIFIED_RECIPES;
+    exports["MATERIALS"] = MATERIALS;
     exports["buildWorksheet"] = buildWorksheet;
   });
 
@@ -29838,7 +31216,7 @@ class OccupancyBrick64 {
   var api = {
     VERSION: namespace.RATCORE_VERSION || '1.0.0',
     BUNDLE: 'ratcore.bundle.js',
-    MODULE_COUNT: 77,
+    MODULE_COUNT: 78,
     createEngine: namespace.createEngine,
     namespace: namespace,
   };

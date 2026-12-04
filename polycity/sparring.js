@@ -30,3 +30,14 @@ export function stepSparring(state, player, time, guard) {
   if (!state.strikeAt && time >= state.nextAttack) { state.strikeAt = time + .53; return 'warn'; }
   return '';
 }
+
+// Arcade-only pulse: the training partner is the only supported target.
+export function trainingPulse(state, player, time, occluded) {
+  if (!state.active || time < state.cooldown) return null;
+  state.cooldown=time+.82;
+  const dx=RING.x-player.x, dy=RING.opponentY-player.y, d=Math.hypot(dx,dy);
+  if (d>4 || dx*Math.sin(player.yaw)+dy*Math.cos(player.yaw)<d*.90 || occluded) return 'miss';
+  state.opponent=Math.max(0,state.opponent-26);
+  if(state.opponent) return 'hit';
+  state.active=false;state.strikeAt=0;state.result='win';return 'win';
+}

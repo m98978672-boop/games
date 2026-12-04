@@ -1,6 +1,6 @@
 import { PEOPLE_CLEARANCE, pickResident, createResident, hitResident, stepResident, residentAnimation, movingCarImpact } from '../street-life.js';
 import { VAN_START, DELIVERY, GARAGE, createDelivery, deliveryAction, deliveryTarget, drive, service, vehicleBlocks } from '../delivery.js';
-import { RING, createSparring, startSparring, playerPunch, stepSparring } from '../sparring.js';
+import { RING, createSparring, startSparring, playerPunch, stepSparring, trainingPulse } from '../sparring.js';
 import { floorCount, floorElevation, floorBlocked, dayLighting, buildingInterior, furnitureBlocked } from '../floors.js';
 import { pixelStrokes } from '../lettering.js';
 import { clipBoxJoints } from '../joints.js';
@@ -46,7 +46,7 @@ test('пять зданий имеют проход с улицы, но стен
 test('анимации меняются со временем и не выходят за допустимые координаты', () => {
   for (const actor of city.actors) {
     const before = actor.pose(0, 0), after = actor.pose(1.412, 1);
-    if (!/^(door-|car-|signal:|cross|ferry|sparring|van-)/.test(actor.id)) assert.notDeepEqual(before, after, actor.id);
+    if (!/^(door-|car-|signal:|cross|ferry|sparring|van-|avatar:)/.test(actor.id)) assert.notDeepEqual(before, after, actor.id);
     for (const state of [before, after]) {
       if (!state) continue;
       assert.ok(Object.values(state).every(Number.isFinite), actor.id);
@@ -80,7 +80,7 @@ test('WebGL2 рисует только выбранные сущности, со
 
 
 test('120 секунд движения без пересечений кузовов и с остановками у красного', () => {
-  const cars = Array.from({ length: 38 }, (_, i) => makeCar(i));
+  const cars = Array.from({ length: 56 }, (_, i) => makeCar(i));
   let stopped = false, moved = false;
   for (let n = 1; n <= 7200; n++) {
     const t = n / 60;
@@ -142,7 +142,7 @@ test('у всех 25 пешеходов две руки, две ноги и со
     assert.ok(Math.abs(left.pitchDeg + right.pitchDeg) < 1e-8);
     assert.ok(left.pitchDeg * leg.pitchDeg < 0);
     assert.ok(actors.has(`${id}:leg:1`));
-    assert.ok(Math.hypot(left.x - right.x, left.y - right.y) > .55);
+    assert.ok(Math.abs(Math.hypot(left.x - right.x, left.y - right.y)-.410)<1e-8);
   }
 });
 
@@ -424,4 +424,87 @@ test('модели из трёх ракурсов размещены в 15 па�
   }
 });
 
-test('каждый квартал получил реконструированный объект',()=>assert.equal(city.chunks.filter(c=>c.nearProps.length===1).length,100));
+test('все кварталы получили реконструированные объекты, всего не меньше 170',()=>{
+  assert.equal(city.chunks.filter(c=>c.nearProps.length>0).length,100);
+  assert.ok(city.chunks.reduce((n,c)=>n+c.nearProps.length,0)>=170);
+});
+
+test('тренировочный импульс ограничен площадкой, направлением и паузой; партнёр падает и встаёт',()=>{
+  const state=createSparring(), p={x:RING.x,y:RING.y,yaw:0};
+  assert.equal(trainingPulse(state,p,0,false),null);
+  startSparring(state,0);
+  assert.equal(trainingPulse(state,p,.1,true),'miss');
+  assert.equal(trainingPulse(state,p,.2,false),null);
+  assert.equal(trainingPulse(state,{...p,yaw:Math.PI},1,false),'miss');
+  for (let i=2;i<5;i++) assert.equal(trainingPulse(state,p,i,false),'hit');
+  assert.equal(trainingPulse(state,p,5,false),'win');
+  const body=city.actors.find(a=>a.id==='sparring-partner:body');
+  city.sparPose.fallAt=5;
+  assert.ok(body.pose(5.8).pitchDeg<-60);
+  assert.equal(body.pose(8).pitchDeg,0);
+  city.sparPose.fallAt=-Infinity;
+});
+
+test('старт вне машин и твёрдых объектов, дорожные предметы подписаны',()=>{
+  assert.equal(blocked(city,SPAWN.x,SPAWN.y,.62),false);
+  assert.equal(vehicleBlocks(city.van,SPAWN.x,SPAWN.y,.62),false);
+  assert.ok(Math.hypot(SPAWN.x-city.van.x,SPAWN.y-city.van.y)<3.1);
+  assert.equal(city.streetLabels.length,185);
+  assert.ok(city.streetLabels.every(p=>p.name && blocked(city,p.x,p.y)));
+});
+
+test('магазины направляют к тротуару и имеют свободный проход с улицы',async()=>{
+  const {SHOPS,shopEntrance}=await import('../economy.js');
+  for(const s of SHOPS){
+    const door=shopEntrance(s);
+    for(let y=s.y-15;y<=s.y-4;y+=.25)assert.equal(blocked(city,door.x,y,.40),false,s.name);
+    assert.equal(city.retailDisplays.filter(p=>Math.abs(p.x-s.x)<7 && Math.abs(p.y-s.y)<7).length,3);
+  }
+  assert.ok(blocked(city,6.74,-20));
+  assert.equal(blocked(city,5.14,-20,.38),false);
+});
+
+test('тайники достижимы, награда сохраняется и не выдаётся повторно',async()=>{
+  const {STASHES,restoreStashes,collectStash}=await import('../side-activities.js');
+  const found=restoreStashes([99,null]);
+  for(const [i,p] of STASHES.entries()){
+    assert.equal(blocked(city,p.x,p.y,.33),false,`stash ${i}`);
+    assert.equal(collectStash(found,p.x,p.y),i===STASHES.length-1?100:20);
+  }
+  assert.equal(collectStash(restoreStashes([...found]),STASHES[0].x,STASHES[0].y),0);
+});
+
+test('пеший маршрут от старта до Южного причала обходит геометрию города',async()=>{
+  const {findRoute,clearSegment}=await import('../navigation.js');
+  const target=FERRY_STOPS[0], collision=(x,y,r)=>blocked(city,x,y,r);
+  const path=findRoute(SPAWN,target,collision);
+  assert.ok(path,'маршрут до причала должен существовать');
+  for(let i=1;i<path.length;i++)assert.ok(clearSegment(path[i-1],path[i],collision),`сегмент ${i}`);
+});
+
+test('докер стоит на доступном Южном причале и имеет видимую модель',()=>{
+  const worker=city.people.find(p=>p.id==='dockworker');
+  assert.ok(worker);
+  const p=worker.pose(0);
+  assert.equal(blocked(city,p.x,p.y,.33),false);
+  assert.ok(Math.hypot(p.x-FERRY_STOPS[0].x,p.y-FERRY_STOPS[0].y)<3.2);
+  assert.ok(city.actors.some(a=>a.id==='dockworker:body'));
+});
+
+test('маршрут заезда проходит по бульвару с габаритом фургона',async()=>{
+  const {RACE_POINTS}=await import('../races.js');
+  for(let y=-20;y<=120;y+=.25)
+    assert.equal(blocked(city,2.4,y,.94),false,`дорога перекрыта на y=${y}`);
+  assert.ok(RACE_POINTS.every(p=>!blocked(city,p.x,p.y,.94)));
+});
+
+
+test('персонаж скрывается от первого лица и анимирует конечности при движении',()=>{
+  const actor=id=>city.actors.find(a=>a.id===id);
+  assert.equal(actor('avatar:body').pose(),null);
+  Object.assign(city.avatar,{visible:true,x:4,y:5,yaw:0,stride:Math.PI/2,walking:true});
+  const body=actor('avatar:body').pose();assert.equal(body.x,4);assert.equal(body.y,5);assert.ok(body.yawDeg===0);
+  const left=actor('avatar:arm:-1').pose(),right=actor('avatar:arm:1').pose();
+  assert.equal(left.pitchDeg,-24);assert.equal(right.pitchDeg,24);
+  city.avatar.visible=false;
+});

@@ -13,7 +13,7 @@ export function buildCabin(build, profile, checked) {
 
 const ratTexKinds=['bricks','wood','noise','noise','panels','noise','noise','noise','metal','panels','noise','noise','bricks','panels','metal','wood'];
 export function ratTexSide(tools,id,variant,side,checked) {
-  const family=id>>6, profile=(id>>3)&7, grade=id&7;
+  const base=id%1024, family=base>>6, profile=(base>>3)&7, grade=base&7;
   const rgb=[126+profile*8,112+((profile*5)%8)*9,100+((profile*3)%8)*9];
   const tone=variant*6+grade*2+side*3;
   const hex=delta=>'#'+rgb.map(c=>(c+tone+delta).toString(16).padStart(2,'0')).join('');

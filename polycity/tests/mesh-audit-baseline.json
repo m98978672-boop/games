@@ -1,16 +1,16 @@
 {
   "totals": {
     "Город": {
-      "meshes": 846,
-      "triangles": 1864564,
-      "watertight": 334,
+      "meshes": 924,
+      "triangles": 1893688,
+      "watertight": 387,
       "open": 0,
       "nonManifold": 0,
       "degen": 0,
       "uvZero": 0,
       "uvFlip": 0,
       "normalMismatch": 0,
-      "tJunctions": 751628
+      "tJunctions": 727278
     },
     "Каталог": {
       "meshes": 1792,
@@ -40,19 +40,19 @@
     },
     "Город / base": {
       "meshes": 100,
-      "triangles": 21748,
-      "watertight": 5,
+      "triangles": 21988,
+      "watertight": 4,
       "open": 0,
       "nonManifold": 0,
       "degen": 0,
       "uvZero": 0,
       "uvFlip": 0,
       "normalMismatch": 0,
-      "tJunctions": 7328
+      "tJunctions": 7424
     },
     "Город / near": {
       "meshes": 100,
-      "triangles": 832840,
+      "triangles": 844816,
       "watertight": 14,
       "open": 0,
       "nonManifold": 0,
@@ -60,12 +60,12 @@
       "uvZero": 0,
       "uvFlip": 0,
       "normalMismatch": 0,
-      "tJunctions": 363528
+      "tJunctions": 368322
     },
     "Город / street": {
-      "meshes": 2,
-      "triangles": 5248,
-      "watertight": 2,
+      "meshes": 8,
+      "triangles": 21604,
+      "watertight": 8,
       "open": 0,
       "nonManifold": 0,
       "degen": 0,
@@ -122,6 +122,18 @@
       "normalMismatch": 0,
       "tJunctions": 0
     },
+    "Город / retail": {
+      "meshes": 54,
+      "triangles": 3216,
+      "watertight": 18,
+      "open": 0,
+      "nonManifold": 0,
+      "degen": 0,
+      "uvZero": 0,
+      "uvFlip": 0,
+      "normalMismatch": 0,
+      "tJunctions": 984
+    },
     "Город / cloud": {
       "meshes": 6,
       "triangles": 312,
@@ -135,16 +147,16 @@
       "tJunctions": 112
     },
     "Город / car": {
-      "meshes": 39,
-      "triangles": 24840,
-      "watertight": 0,
+      "meshes": 57,
+      "triangles": 11672,
+      "watertight": 56,
       "open": 0,
       "nonManifold": 0,
       "degen": 0,
       "uvZero": 0,
       "uvFlip": 0,
       "normalMismatch": 0,
-      "tJunctions": 18240
+      "tJunctions": 912
     },
     "Город / van": {
       "meshes": 2,
@@ -172,27 +184,27 @@
     },
     "Город / walk": {
       "meshes": 105,
-      "triangles": 20412,
-      "watertight": 84,
+      "triangles": 28896,
+      "watertight": 63,
       "open": 0,
       "nonManifold": 0,
       "degen": 0,
       "uvZero": 0,
       "uvFlip": 0,
       "normalMismatch": 0,
-      "tJunctions": 10500
+      "tJunctions": 84
     },
     "Город / sparring": {
       "meshes": 5,
-      "triangles": 972,
-      "watertight": 4,
+      "triangles": 1376,
+      "watertight": 3,
       "open": 0,
       "nonManifold": 0,
       "degen": 0,
       "uvZero": 0,
       "uvFlip": 0,
       "normalMismatch": 0,
-      "tJunctions": 500
+      "tJunctions": 4
     },
     "Город / signals": {
       "meshes": 4,
@@ -220,15 +232,15 @@
     },
     "Город / cross": {
       "meshes": 20,
-      "triangles": 3888,
-      "watertight": 16,
+      "triangles": 5504,
+      "watertight": 12,
       "open": 0,
       "nonManifold": 0,
       "degen": 0,
       "uvZero": 0,
       "uvFlip": 0,
       "normalMismatch": 0,
-      "tJunctions": 2000
+      "tJunctions": 16
     },
     "Город / ground": {
       "meshes": 1,

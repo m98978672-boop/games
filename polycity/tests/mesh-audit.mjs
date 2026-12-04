@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createEngine, createRng } from '../../ratcore/ratcore.js';
 import { createCity, checked } from '../world.js';
-import { MODEL_COUNT, modelFamilies, modelRecipe } from '../assets.js';
+import { MODEL_COUNT, BASE_MODEL_COUNT, modelFamilies, modelRecipe } from '../assets.js';
 import { clipBoxJoints } from '../joints.js';
 
 const fields=['open','nonManifold','degen','uvZero','uvFlip','normalMismatch','tJunctions'];
@@ -30,7 +30,7 @@ assert.equal(city.floorCache.size,city.entries.filter(e=>!e.walkIn).length);
 for(let id=0;id<MODEL_COUNT;id++){
   const {build}=createEngine({}).tools;
   const mesh=checked(build.fromRecipe({ops:clipBoxJoints(modelRecipe(id)),preserveColors:true,stitch:false}));
-  audit(build,mesh,`Каталог / ${modelFamilies[id>>6]}`);
+  audit(build,mesh,`Каталог / ${modelFamilies[(id%BASE_MODEL_COUNT)>>6]}`);
 }
 const sum=rows=>Object.fromEntries(Object.keys(rows[0]).map(k=>[k,rows.reduce((n,r)=>n+r[k],0)]));
 const totals=Object.fromEntries(['Город','Каталог'].map(prefix=>[prefix,sum([...groups].filter(([k])=>k.startsWith(prefix)).map(([,v])=>v))]));

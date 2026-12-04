@@ -3,15 +3,20 @@ export const modelFamilies = ['Скамья','Фонарь','Навес','Сте
 export const materialFamilies = ['Кирпич','Паркет','Терраццо','Сланец','Керамика','Бетон','Гранит','Ткань','Медь','Плитка','Гравий','Штукатурка','Кровля','Мозаика','Рифлёная сталь','Пробка'];
 export const sides = ['Перед','Зад','Лево','Право','Верх','Низ'];
 export const VARIANTS = 4;
-export const COUNT = materialFamilies.length * 64;
-export const MODEL_COUNT = modelFamilies.length * 64;
+export const BASE_MATERIAL_COUNT = materialFamilies.length * 64;
+export const BASE_MODEL_COUNT = modelFamilies.length * 64;
+export const SERIES = 10;
+export const COUNT = BASE_MATERIAL_COUNT * SERIES;
+export const MODEL_COUNT = BASE_MODEL_COUNT * SERIES;
 function decode(id, limit=COUNT) {
   if (!Number.isInteger(id) || id < 0 || id >= limit) throw new RangeError('ID ресурса вне каталога');
-  return [id >> 6, (id >> 3) & 7, id & 7];
+  const base=id%(limit===COUNT?BASE_MATERIAL_COUNT:BASE_MODEL_COUNT);
+  return [base >> 6, (base >> 3) & 7, base & 7];
 }
 export function assetName(id, materials = false) {
   const [family, profile, grade] = decode(id,materials?COUNT:MODEL_COUNT);
-  return `${(materials ? materialFamilies : modelFamilies)[family]} · ${profile+1}.${grade+1}`;
+  const series=Math.floor(id/(materials?BASE_MATERIAL_COUNT:BASE_MODEL_COUNT));
+  return `${(materials ? materialFamilies : modelFamilies)[family]} · ${profile+1}.${grade+1} · серия ${series+1}`;
 }
 export function modelRecipe(id) {
   const [family,p,g] = decode(id,MODEL_COUNT), w=1.15+p*.18+g*.011, h=1.05+p*.11, d=.82+(7-p)*.09;
@@ -171,6 +176,14 @@ export function modelRecipe(id) {
     op.tool='build.lathe';
     op.args={profile:[[r*.85,0],[r*.95,e*.35],[r,e],[r,t-e],[r*.95,t-e*.35],[r*.85,t]],
       segments:20+2*p,color:a.color};
+  }
+  // Дополнительные серии — масштабные вариации тех же базовых рецептов,
+  // а не новые авторские модели. Исходные 1792 ID сохраняют прежний вид.
+  const scale=1+Math.floor(id/BASE_MODEL_COUNT)*.047;
+  if(scale!==1) for(const op of ops){
+    op.offset=op.offset.map(n=>n*scale);
+    for(const key of ['w','h','d','radius','bevel'])if(typeof op.args[key]==='number')op.args[key]*=scale;
+    if(op.args.profile)op.args.profile=op.args.profile.map(([r,h])=>[r*scale,h*scale]);
   }
   return ops;
 }
