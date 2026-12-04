@@ -490,6 +490,11 @@ export function createCity(T, rng) {
     add(torso, box(.041, .05, .042, skin), 0, .182, 1.324);
     add(torso, box(.071, .016, .013, '#774f47'), 0, .169, 1.272);
     add(torso, box(.055, .52, .018, '#a9ad9f'), 0, .145, .57);
+    if(id==='police'){
+      add(torso,box(.30,.075,.26,'#1f344e'),0,.01,1.53);
+      add(torso,box(.25,.025,.14,'#1f344e'),0,.18,1.53);
+      add(torso,box(.07,.09,.02,'#d4b871'),-.09,.163,.91);
+    }
     profile(arm,[[.051,0],[.065,.045],[.071,.15],[.055,.24]],0,-.22,coat);
     add(arm, box(.106, .212, .133, skin), 0, 0, -.432);
     add(arm, box(.115, .098, .144, skin), 0, 0, -.53);
@@ -590,6 +595,10 @@ export function createCity(T, rng) {
     const walk=walkingStyle(clear?candidate:[a,b],i);
     pedestrian(`walk-${i}`, x, mid, walk.pose, walk.gait, [BUILDINGS[i % BUILDINGS.length], skins[i % 4], hairs[(i + 1) % 4]]);
   }
+  // A single reusable officer is positioned by the wanted-system state.
+  const officer={active:false,x:0,y:0,yawDeg:0,moving:false};
+  pedestrian('police',0,0,()=>({x:officer.x,y:officer.y,yawDeg:officer.yawDeg}),
+    t=>officer.moving?Math.sin(t*9):0,['#344d68','#bd8a66','#383a35'],false);
   // Работник порта виден возле Южного причала — туда же ведёт сюжетная цель.
   pedestrian('dockworker', -155.8, -80,
     t => ({ x: -155.8 + .025 * Math.sin(t * 1.3), y: -80, yawDeg: 90 }),
@@ -795,7 +804,7 @@ export function createCity(T, rng) {
     add(ops,box(.09,.035,.29,'#827047'),0,0,.26);
     return {...p,entity:model(`stash:${p.id}`,ops,p.x,p.y,1.25)};
   });
-  return { chunks, actors, map, interiors, entries, getFloor, floorCache, cells, extras, cars, sparPose, van, fleet, avatar, ferrySchedule, taxiPassenger, people: residents, streetLabels, retailDisplays, stashes };
+  return { chunks, actors, map, interiors, entries, getFloor, floorCache, cells, extras, cars, sparPose, van, fleet, avatar, ferrySchedule, taxiPassenger, officer, people: residents, streetLabels, retailDisplays, stashes };
 }
 
 export function blocked(city, x, y, radius = .33) {

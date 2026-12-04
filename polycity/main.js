@@ -1,3 +1,4 @@
+import { createWanted, reportCrime, clearWanted, stepWanted } from './wanted.js';
 import { CITY_NPCS, FLOOR_NPC, npcLine, nearestNpc } from './npcs.js';
 import { driveCamera } from './drive-camera.js';
 import { contractOffer, stepContract, contractAction } from './contracts.js';
@@ -114,6 +115,7 @@ el('sound-toggle').onclick = () => {
   if (!muted && playing) prepareAudio();
 };
 const sparring = createSparring();
+const wanted = createWanted();
 let nextHeal = 0, guardTouch = false, streetPunchAt = -Infinity, roadHitAt = -Infinity, painAt = -Infinity;
 const nearRing = () => playing && !activeFleet() && !city?.van.driving && !floorRoom && !aboard && Math.hypot(player.x-RING.x,player.y-RING.y) < 2.7;
 function sparAction() {
@@ -135,7 +137,8 @@ function punch() {
     for (const f of [.25,.5,.75]) if (blocked(city,player.x+(p.x-player.x)*f,player.y+(p.y-player.y)*f,.10)) return;
     streetPunchAt=sceneTime;
     const reaction=resident.hit(sceneTime);
-    notify(reaction==='stunned'?'Прохожий присел и прикрылся руками.':'Прохожий отшатнулся и прикрылся руками.');
+    const reported=reportCrime(wanted);
+    notify(reported?'Драка замечена: полиция вызвана!':reaction==='stunned'?'Прохожий присел и прикрылся руками.':'Прохожий отшатнулся и прикрылся руками.');
     return;
   }
   const result = playerPunch(sparring, player, sceneTime);
@@ -512,6 +515,7 @@ function trafficBlocks(x,y,r) {
 }
 function pedestrianBlocks(x,y,r,t) {
   if (Math.hypot(x-RING.x,y-RING.opponentY)<r+.34) return true;
+  if(city.officer.active && Math.hypot(x-city.officer.x,y-city.officer.y)<r+(PEOPLE_CLEARANCE-.33))return true;
   return city.people.some(actor=>{const p=actor.pose(t);return Math.hypot(x-p.x,y-p.y)<r+(PEOPLE_CLEARANCE-.33);});
 }
 function startContract(){
@@ -592,6 +596,7 @@ function applyRoadImpact(hit,t) {
     }
   }
   if (!sparring.hp) {
+    clearWanted(wanted);
     Object.assign(player,{...SPAWN,pitch:0,bob:0,stride:0});
     notify('Машина сбила тебя. Ты снова на бульваре; HP восстановится.');
   } else notify(`Машина задела тебя: −${hit.damage} HP`);
@@ -637,8 +642,22 @@ function tick(dt, t) {
     if(result==='hit' && exposed && !sparring.active && t-roadHitAt>=.7){
       const guarded=keys.has('KeyG')||guardTouch,damage=guarded?3:12;
       sparring.hp=Math.max(0,sparring.hp-damage);painAt=t;roadHitAt=t;nextHeal=t+4;
-      if(!sparring.hp){Object.assign(player,{...SPAWN,pitch:0,bob:0,stride:0});notify('Ты потерял сознание и очнулся на бульваре.');}
+      if(!sparring.hp){clearWanted(wanted);Object.assign(player,{...SPAWN,pitch:0,bob:0,stride:0});notify('Ты потерял сознание и очнулся на бульваре.');}
       else notify(guarded?`Блок: −${damage} HP`:`Прохожий ударил тебя: −${damage} HP`);
+    }
+  }
+  if(playing && !guide.open && !floorDialog.open){
+    const available=exposed&&!sparring.active;
+    const policeResult=stepWanted(wanted,player,dt,{
+      canSpawn:available,canArrest:available,
+      blocked:(x,y)=>blocked(city,x,y,.36)||vehicleBlocks(city.van,x,y,.36)||otherFleetBlocks(x,y,.36)||trafficBlocks(x,y,.36),
+      visible:(a,b)=>clearSegment(a,b,(x,y,r)=>blocked(city,x,y,r),.1)
+    });
+    if(policeResult==='escaped')notify('Ты ушёл от полиции. Розыск снят.');
+    if(policeResult==='arrested'){
+      const fine=Math.min(35,economy.cash);economy.cash-=fine;returnBasket(economy);saveEconomy();
+      Object.assign(player,{...SPAWN,pitch:0,bob:0,stride:0});nextHeal=t+2;
+      notify(`Полиция задержала тебя. Штраф: ${fine} монет; ты вернулся на бульвар.`);
     }
   }
   if (aboard) {
@@ -777,6 +796,9 @@ function drawMap() {
   if(interaction) el('shop-action').textContent=interaction.item?`В корзину: ${interaction.item.name} · ${price(economy,interaction.item.id)} монет · E`:`Оплатить ${basketCost(economy)} монет · E`;
   const sparPanel = el('spar-panel');
   sparPanel.hidden = !playing;
+  view.classList.toggle('wanted-active',playing && wanted.level>0);
+  el('wanted-status').hidden=!playing || !wanted.level;
+  el('wanted-status').textContent=wanted.level?`★ РОЗЫСК · ${wanted.officer.active?'полиция в городе':'полиция вызвана'} · до ухода ${Math.ceil(wanted.remaining)} с`:'';
   el('hp-meter').value = sparring.hp;
   el('hp-value').textContent = `${Math.ceil(sparring.hp)} / 100`;
   el('spar-action').hidden = !(nearRing() || sparring.active);
@@ -877,6 +899,7 @@ function drawMap() {
   ctx.fillStyle = '#fcdd96'; ctx.fillRect(u(-157.3), v(ferry.y) - 3, 7, 6);
   ctx.fillStyle='#f0ce74';for(const s of SHOPS){const p=shopEntrance(s);ctx.fillRect(u(p.x)-3,v(p.y)-3,7,7);}
   ctx.fillStyle='#efac70';ctx.fillRect(u(GARAGE.x)-3,v(GARAGE.y)-3,6,6);
+  if(wanted.officer.active){ctx.fillStyle=Math.floor(sceneTime*3)%2?'#ee7770':'#90c8ff';ctx.beginPath();ctx.arc(u(wanted.officer.x),v(wanted.officer.y),6,0,Math.PI*2);ctx.fill();}
   for(const car of city.fleet){ctx.fillStyle=car.color;ctx.fillRect(u(car.x)-3,v(car.y)-3,6,6);}
   const navTarget = destination ?? (van.driving && van.condition<45 && van.condition>0 ? GARAGE : ((job||race||taxiJob) ? target : storyTarget(story) ?? target));
   if (target) {
@@ -1003,7 +1026,7 @@ function render(now) {
   const pulse = checked(T.anim.sampleClip({ id: 'beacon-hover', timeSec: t })).value;
   for (const actor of city.actors) {
     // The reused floor NPC has local coordinates and is never an outdoor actor.
-    if(actor.id.startsWith('floor-npc:') || (actor.id.startsWith('taxi-passenger:') && !city.taxiPassenger.active))continue;
+    if(actor.id.startsWith('floor-npc:') || (actor.id.startsWith('police:') && !wanted.officer.active) || (actor.id.startsWith('taxi-passenger:') && !city.taxiPassenger.active))continue;
     // Do not draw the opaque body around the first-person driver camera.
     if (insideVehicle && ((city.van.driving && (actor.id==='car-delivery'||actor.id.startsWith('van-'))) ||
       (activeFleet() && actor.id===`car-owned:${activeFleet().id}`))) continue;
@@ -1059,6 +1082,7 @@ GamesEngine.create({ seed: 7742, modules: ['anim', 'audio'], heightField: { widt
   T = engine.tools;
   initRenderer();
   city = createCity(T, GamesEngine.rng(7742).next);
+  wanted.officer=city.officer;
   city.ferrySchedule.restored=story.stage>=3;
   city.van.phase=restoreDeliveryPhase(savedEconomy?.deliveryPhase,economy.wages);
   city.van.condition=restoreCondition(savedEconomy?.deliveryCondition);
