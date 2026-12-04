@@ -115,3 +115,16 @@ test('велостойка имеет отдельные П-образные д�
   assert.equal(uprights.length,6);assert.equal(rails.length,3);
   assert.equal(new Set(uprights.map(o=>o.offset[0])).size,3);
 });
+
+test('новый гидрант собирается из трёх исходных изображений в замкнутый меш',async()=>{
+  const {readFile}=await import('node:fs/promises');
+  const {STREET_MODELS,buildStreetModel}=await import('../street-models.js');
+  const images=await Promise.all(['front','side','top'].map(async view=>(await readFile(new URL(`../references/hydrant-${view}.png`,import.meta.url))).toString('base64')));
+  const {build,bridge}=createEngine({packs:['pack:ai-team']}).tools;
+  const checked=r=>{assert.ok(r.ok,JSON.stringify(r.error));return r.data;};
+  const mesh=buildStreetModel(build,{...STREET_MODELS[2],images},checked);
+  const inspection=checked(build.inspect({mesh}));
+  assert.ok(inspection.watertight);assert.ok(inspection.triCount>500);
+  const exported=checked(bridge.exportMesh({mesh}));
+  assert.ok(exported.bounds.maxY>exported.bounds.minY);
+});
