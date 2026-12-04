@@ -525,7 +525,7 @@ export class ConductBook {
     if (!workId) return [];
     const state = this._case(workId);
     const found = [];
-    const stepCount = session ? session.steps.length : 0;
+    const stepCount = session ? (session.steps || []).filter((s) => s.verified !== false).length : 0;
 
     // 1. Ошибка, которую не разобрали: пока висит, повторный успешный вызов
     //    того же инструмента её снимет (см. view step 6 в work-ledger).
@@ -574,13 +574,14 @@ export class ConductBook {
     //     «сделай ещё шаги» — и запрет уходит.
     if (ok && session) {
       const budget = session.budget || { minSteps: 3 };
-      if ((session.steps || []).length >= budget.minSteps) {
+      const realSteps = (session.steps || []).filter((s) => s.verified !== false).length;
+      if (realSteps >= budget.minSteps) {
         // Шагов достаточно — закрыты и «один вызов вместо работы», и
         // «поспешность»: работа, накопившая реальные шаги, перестала быть
         // выдачей одной порцией. Пока открыт старый долг, новая поспешность
         // не копится — creditProgress one_shot сознательно не трогает.
         for (const kind of ['one_shot', 'rushed_claim']) {
-          const closed = this.resolve({ workId, kind, proof: `шагов ${session.steps.length} из ${budget.minSteps}` });
+          const closed = this.resolve({ workId, kind, proof: `шагов ${realSteps} из ${budget.minSteps}` });
           if (closed) found.push({ resolved: true, ...closed.resolved[0] });
         }
       }

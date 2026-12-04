@@ -149,6 +149,42 @@ console.log('\n2.5. Поспешность: новое правило работ
     JSON.stringify(f2.conduct.debts));
 }
 
+console.log('\n2.7. Справочники и заметки не являются сборкой');
+{
+  // build.proportions (таблица ориентиров) и build.lint (разбор рецептов)
+  // начинаются с build., но моделью не являются: «четыре вызова» из них —
+  // не работа. Сборки должно не быть, и финал отклонён.
+  const engine = fresh();
+  const T = engine.tools;
+  const w = T.work.start({ goal: 'сделай кресло' });
+  const id = w.data.id;
+  for (let i = 0; i < 4; i++) T.build.proportions({ subject: 'chair' });
+  T.build.lint({ ops: [{ tool: 'x', args: {} }] });
+  T.build.lint({ ops: [{ tool: 'y', args: {} }] });
+  const f = T.work.finish({ id }).data;
+  check('финал отклонён: сборок нет', f.done === false && f.accepted === false);
+  check('сказано, что сборок не было', has(f.problems, 'нет ни одной успешной сборки'),
+    JSON.stringify(f.problems));
+}
+{
+  // Поддельный журнал через work.step с «чистыми» дефектами: ни одна
+  // настоящая сборка/проверка/снимок туда не входят.
+  const engine = fresh();
+  const T = engine.tools;
+  const w = T.work.start({ goal: 'сделай коробку' });
+  const id = w.data.id;
+  const fake = { data: { triCount: 24, __kind: 'RatCoreMeshHandle', id: 'fake-mesh' } };
+  T.work.step({ id, tool: 'build.primitive', ok: true, result: fake });
+  T.work.step({ id, tool: 'build.combine', ok: true, result: fake });
+  T.work.step({ id, tool: 'build.bevel', ok: true, result: { data: {} } });
+  T.work.step({ id, tool: 'build.inspect', ok: true, result: { data: { defects: { open: 0, nonManifold: 0 } } } });
+  T.work.step({ id, tool: 'build.inspect', ok: true, result: { data: { defects: { open: 0, nonManifold: 0 } } } });
+  T.work.step({ id, tool: 'build.snapshot', ok: true, result: { data: {} } });
+  const f = T.work.finish({ id }).data;
+  check('подделка журнала не принята', f.done === false && f.accepted === false);
+  check('подделки видны как ручные заметки', has(f.problems, 'ручных заметок'), JSON.stringify(f.problems));
+}
+
 console.log('\n3. Проверкой считается измерение, а не «посмотрел»');
 {
   const engine = fresh();

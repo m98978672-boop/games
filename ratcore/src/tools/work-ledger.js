@@ -30,21 +30,26 @@ const MESH_TOOLS = /^build\./;
 // Порог «своё лицо» держим тем же, что в style-profile (VERDICT.IDENTITY_OK).
 // Два разных числа в одном движке — это спор с самим собой.
 const VERDICT_SHARE = 0.4;
-const SILENT_TOOLS = new Set(['build.lint', 'build.repair', 'build.describe', 'build.snapshot', 'build.imageInspect', 'build.imageViews', 'build.imageGrid']);
+// Что НЕ считается сборкой, хотя начинается с build.: справочники и приём
+// референсов — это подготовка, а не модель. Без этого build.proportions
+// набивал meshSteps без единого примитива.
+const SILENT_TOOLS = new Set(['build.lint', 'build.repair', 'build.describe', 'build.snapshot', 'build.imageInspect', 'build.imageViews', 'build.imageGrid', 'build.proportions', 'build.photo']);
 
 // «Сделал» и «посмотрел» — разные вещи. Раньше проверкой считался любой успешный
 // build.inspect/probe/describe, и сеть могла собрать одну коробку, трижды
 // «посмотреть» её и объявить готово. Теперь проверка — это ИЗМЕРЕНИЕ:
 // дефекты, пропорции, читаемость. Факт «я вызвал inspect» ничего не доказывает.
+// Чем меряют РЕЗУЛЬТАТ. build.lint проверяет рецепт (не модель), а
+// build.proportions вообще справочник — в жернова измерений они не смотрят.
 const MEASURE_TOOLS = new Set([
   'build.inspect', 'build.probe', 'build.subjectCheck', 'build.readability',
-  'build.proportions', 'style.check', 'build.lint',
+  'style.check',
 ]);
 // «Своё лицо» — это про замысел, а не про форму: замер жанра и палитры.
 const STYLE_TOOLS = new Set(['style.check', 'style.measureWorld']);
 // Проверка идеи, а не результата: считается отдельно, чтобы «нарисовал три
 // кружка в style.guide» нельзя было выдать за работу над стилем.
-const ADVICE_TOOLS = new Set(['style.guide', 'style.reference', 'work.help', 'tools.help', 'tools.discover']);
+const ADVICE_TOOLS = new Set(['style.guide', 'style.reference', 'work.help', 'tools.help', 'tools.discover', 'build.proportions']);
 
 
 function budgetFor(taskType) {
@@ -98,9 +103,10 @@ export class WorkLedger {
     return { id, taskType: type, budget: session.budget, plan: suggestPlan(type) };
   }
 
-  log({ id, tool, args = null, ok = true, errorCode = null, note = '', result = null, trackFailure = true, tick = null } = {}) {
+  log({ id, tool, args = null, ok = true, errorCode = null, note = '', result = null, trackFailure = true, tick = null, verified = true } = {}) {
     const session = this.sessions.get(id);
     if (!session) return null;
+    const manual = verified === false;
     const step = {
       n: session.steps.length + 1,
       tick: Number.isFinite(tick) ? tick : null,
@@ -108,10 +114,12 @@ export class WorkLedger {
       ok: Boolean(ok),
       errorCode: errorCode || (ok ? null : 'unknown'),
       note: String(note || ''),
-      // Из результата вытаскиваем только то, что нужно для выводов: число
-      // граней, дефекты, факт картинки. Хранить ответы целиком нельзя —
-      // журнал разбухнет на мегабайты.
-      measure: result ? measureOf(result) : null,
+      // Ручной шаг — это заметка, а не измерение: measure из него не берём.
+      // Иначе work.step({ tool: 'build.inspect', result: {…open: 0…} })
+      // выдавал подделку за чистое измерение — финал «я всё сделал» проходил
+      // без единой сборки.
+      verified: !manual,
+      measure: !manual && result ? measureOf(result) : null,
     };
     session.steps.push(step);
     // Неудачный вызов — это тоже работа, но проверок не добавляет.
@@ -121,14 +129,14 @@ export class WorkLedger {
     // ошибка не обработана» — это ровно тот случай, когда сеть увидела
     // ошибку, пожала плечами и написала «готово».
     if (!session.successByTool) session.successByTool = new Set();
-    if (ok && resolveFailureFor(session, step.tool)) {
+    if (!manual && ok && resolveFailureFor(session, step.tool)) {
       session.resolved = (session.resolved || 0) + 1;
     }
-    if (!ok && trackFailure) {
+    if (!manual && !ok && trackFailure) {
       if (!Array.isArray(session.failures)) session.failures = [];
       session.failures.push({ tool: step.tool, errorCode: step.errorCode, n: step.n });
     }
-    session.successByTool.add(step.tool);
+    if (!manual) session.successByTool.add(step.tool);
     return step;
   }
 
@@ -272,6 +280,10 @@ function measureOf(result) {
     out.onGround = Boolean(placement.onGround);
     if (Number.isFinite(placement.bottomAt)) out.bottomAt = Number(Number(placement.bottomAt).toFixed(4));
   }
+  // Сверка предмета и читаемость: факт «числа те / силуэт читается» — тоже
+  // замер, иначе subjectCheck не считался бы проверкой вообще.
+  if (data && typeof data.mismatch === 'boolean') out.mismatch = data.mismatch;
+  else if (data && typeof data.ok === 'boolean') out.ok = data.ok;
   const mesh = data && (data.__kind === 'RatCoreMeshHandle' ? data : data.mesh);
   if (mesh && typeof mesh === 'object' && mesh.triCount) out.triCount = mesh.triCount;
   // Хэндл последней модели: нужен, чтобы при финале проверить пропорции
@@ -318,6 +330,8 @@ function measureOf(result) {
     if (data.volume != null) out.volume = Number(Number(data.volume).toFixed(4));
     if (data.islands != null) out.islands = data.islands;
   }
+  // Пусто — не измерение: раньше {} считалось truthy и «проверка» lint
+  // засчитывалась без единого числа.
   return Object.keys(out).length ? out : null;
 }
 
@@ -326,7 +340,11 @@ function measureOf(result) {
  * список конкретных причин, по которым говорить «готово» нельзя.
  */
 export function auditSession(session) {
-  const steps = session.steps || [];
+  // Ручные шаги (work.step) — заметки сети, а не доказательства труда: их не
+  // должно быть видно ни в одном счётчике, кроме отдельного manualSteps.
+  const rawSteps = session.steps || [];
+  const steps = rawSteps.filter((s) => s.verified !== false);
+  const manualSteps = rawSteps.length - steps.length;
   const budget = session.budget || budgetFor(session.taskType);
   const problems = [];
   const good = [];
@@ -340,6 +358,8 @@ export function auditSession(session) {
   const styleChecks = steps.filter((s) => STYLE_TOOLS.has(s.tool) && s.ok && s.measure && typeof s.measure.likeness === 'number');
   const visuals = steps.filter((s) => s.tool === 'build.snapshot' && s.ok);
   const fixes = steps.filter((s) => ['build.repair', 'build.boolean', 'build.bevel', 'build.simplify', 'build.weld', 'build.fillHoles', 'build.deform', 'build.deleteFaces', 'build.mirror', 'build.loopCut', 'build.inset', 'build.subdivide'].includes(s.tool) && s.ok);
+  // Сбои считаем по настоящим вызовам: ручная заметка «ок, всё ок» не должна
+  // затирать незамеченную ошибку.
   const failures = Array.isArray(session.failures) ? session.failures : steps.filter((s) => !s.ok);
 
   if (meshSteps.length === 0) problems.push('нет ни одной успешной сборки: говорить «готово» не о чем');
@@ -412,6 +432,10 @@ export function auditSession(session) {
   // (headless), elapsed == 0 и работа прикрывается R1 либо прощается как честная.
   if (elapsed != null && elapsed >= 1 && spreadTicks === 0 && !worked && budget.minSteps >= 4) {
     problems.push(`все ${steps.length} шагов прошли в один тик (t=${stepTicks[0]}): часы шли, но работа выдана одной порцией — сборка, проверка и починка не разделены во времени. Раздели их на отдельные шаги и пересмотри результат`);
+  }
+
+  if (manualSteps > 0 && steps.length === 0) {
+    problems.push(`в журнале ${manualSteps} ручных заметок и ни одного настоящего вызова: work.step не считается за работу — сборок не было`);
   }
 
   // Совет — не работа. Если из шагов только справка и гайд, результата нет.
@@ -530,6 +554,7 @@ export function auditSession(session) {
     goal: session.goal,
     taskType: session.taskType,
     steps: steps.length,
+    manualSteps,
     // Сколько тиков заняла работа: число, по которому видно «один такт».
     // spreadTicks — разброс тиков по шагам, maxBurst — сколько шагов легли
     // в один тик: #020 просило «видеть» поспешность, теперь она видна числом.

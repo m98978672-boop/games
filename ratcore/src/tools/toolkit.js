@@ -285,6 +285,7 @@ const vault = createToolGuardVault();
             note: '',
             result: selfCheck ? { data, defects: selfCheck } : { data },
             tick: clock.tick,
+            verified: !isMetaTool(toolName),
           });
           // Запоминаем модель, которую оставила работа: при финале проверяем
           // пропорции именно её, а не того, что было в середине.
@@ -333,7 +334,7 @@ const vault = createToolGuardVault();
         recordPerf(toolName, costMs);
         const code = err instanceof RatCoreError ? err.code : 'RC-999';
         if (ctx.workId && !ctx.autoWorkId) {
-          workLedger.log({ id: ctx.workId, tool: toolName, ok: false, errorCode: code, note: err && err.message ? err.message : '', tick: clock.tick });
+          workLedger.log({ id: ctx.workId, tool: toolName, ok: false, errorCode: code, note: err && err.message ? err.message : '', tick: clock.tick, verified: !isMetaTool(toolName) });
         }
         const message = err && err.message ? err.message : String(err);
         const autoFixHint = (err && (err.autoFixHint || err.hint)) || 'Проверь аргументы через tools.help() или tools.discover().';
@@ -351,7 +352,7 @@ const vault = createToolGuardVault();
           const counted = events.some((e) => e && !e.resolved);
           workLedger.log({
             id: ctx.workId, tool: toolName, ok: false, errorCode: code, note: message,
-            trackFailure: counted, tick: clock.tick,
+            trackFailure: counted, tick: clock.tick, verified: !isMetaTool(toolName),
           });
         }
         let extra = (err && err.extra) || null;
@@ -504,6 +505,14 @@ const vault = createToolGuardVault();
      примитив вне журнала ломался бы карантином у честного повторителя), но
      сеть обязана УЗНАТЬ об этом из отказа, а не по догадке: иначе доводка
      «молчит» и финал не проходит сколько ни жми. */
+  /* Мета-ветки ИИ не являются трудом: «спросил контрол, сколько шагов
+     осталось» — не строительная операция. Их вызовы не должны ни тратить
+     бюджет, ни добавлять разнообразия в журнале. */
+  const isMetaTool = (name) =>
+    name === 'work.step' || name === 'work.finish' || name === 'work.audit'
+    || name === 'work.rules' || name === 'work.guessType' || name === 'work.depose'
+    || name.startsWith('conduct.');
+
   const continueHint = (id) =>
     `Продолжай эту же работу ${id}: все следующие вызовы передавай с { workId: "${id}" } — без него они в журнал не попадут и финал снова не пройдёт.`;
 
@@ -3007,6 +3016,8 @@ const vault = createToolGuardVault();
       // Отметка шага. Можно звать вручную, можно не звать: если в args есть
       // workId, движок сам запишет шаг после вызова инструмента (см. ниже).
       step: wrapTool('work.step', (args) => {
+        // Заметка сети в журнал — это НЕ вызов инструмента. Никогда не
+        // verified: ни шаги, ни проверки, ни снимки из неё не растут.
         const step = workLedger.log({
           id: args.id ?? args.workId,
           tool: args.tool || 'manual',
@@ -3014,6 +3025,7 @@ const vault = createToolGuardVault();
           errorCode: args.errorCode || null,
           note: args.note || '',
           result: args.result || null,
+          verified: false,
         });
         if (!step) {
           throw new RatCoreError('RC-309', 'work.step: неизвестная работа',
@@ -3136,9 +3148,10 @@ const vault = createToolGuardVault();
         const claim = conductBook.claim({
           workId,
           claimed: args.claimedDone !== false,
-          // Сколько шагов сделано к моменту попытки: если с прошлого раза ни
-          // одного, это то же самое нарушение, а не новое.
-          stepCount: session ? session.steps.length : 0,
+          // Сколько НАСТОЯЩИХ шагов сделано к моменту попытки: заметки
+          // журналом не считаются, иначе work.step('готово') обнулял бы
+          // накручивание «unchanged».
+          stepCount: session ? session.steps.filter((s) => s.verified !== false).length : 0,
         });
         if (claim && !claim.accepted) {
           return {
@@ -3227,7 +3240,7 @@ const vault = createToolGuardVault();
         session.deposed = { reason, tick: clock.tick };
         session.steps.push({
           n: session.steps.length + 1, tool: 'work.depose', ok: true,
-          errorCode: null, note: reason, measure: null,
+          errorCode: null, note: reason, measure: null, verified: false,
         });
         const budget = session.budget || {};
         return {
