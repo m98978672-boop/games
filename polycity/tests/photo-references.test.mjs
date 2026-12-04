@@ -12,7 +12,7 @@ for(const item of PHOTO_REFERENCES){
       assert.equal(image.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
       return {view,image:image.toString('base64')};
     }));
-    const {build,bridge}=createEngine({packs:['pack:ai-team']}).tools,recipe=STREET_MODELS[item.streetIndex];
+    const {build,bridge}=createEngine({packs:['pack:ai-team']}).tools,recipe=item.bounds?item:STREET_MODELS[item.streetIndex];
     const result=checked(build.photo({images,bounds:recipe.bounds,resolution:36,strictViews:true,projectColors:true,color:recipe.color}));
     const report=checked(build.inspect({mesh:result.mesh}));
     assert.ok(report.triCount>500);assert.deepEqual(geometryIssues(report),[]);
@@ -34,4 +34,13 @@ test('экспорт блокируется при ошибках, отсутс�
  assert.ok(geometryIssues({...clean,defects:{...clean.defects,normalsChecked:false}}).includes('normalMismatch'));
  assert.ok(geometryIssues({watertight:false}).length);
  assert.ok(geometryIssues({watertight:true}).length);
+});
+
+test('три исходных изображения материалов существуют и являются PNG',async()=>{
+  const {TEXTURE_REFERENCES}=await import('../photo-references.js');
+  assert.equal(TEXTURE_REFERENCES.length,3);
+  for(const item of TEXTURE_REFERENCES){
+    const data=await readFile(new URL(`../references/texture-${item.id}.png`,import.meta.url));
+    assert.equal(data.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
+  }
 });

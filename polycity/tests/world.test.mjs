@@ -14,8 +14,8 @@ import { createCity, SPAWN, HALF, checked, blocked, inside } from '../world.js';
 const engine = createEngine({ modules: ['anim'], heightField: { width: 43, height: 35, cellSize: 10, originX: -230, originY: -170 } });
 const T = engine.tools;
 const rng = createRng(7742);
-const inspected = new Map();
-const city = createCity({ build: { ...T.build, placeEntity: T.build.placeEntity, fromRecipe: args => {
+const inspected = new Map(), entityMeshes=new Map();
+const city = createCity({ build: { ...T.build, placeEntity: args=>{if(args.id==='walk-0:leg:1'||args.id==='walk-0:shin:1'||args.id==='signals:0:0')entityMeshes.set(args.id,args.mesh);return T.build.placeEntity(args);}, fromRecipe: args => {
   if (['near:-1,0', 'far:-1,0', 'base:1,1', 'ground'].includes(args.modelId)) inspected.set(args.modelId, args.ops);
   return T.build.fromRecipe(args);
 }}, anim: T.anim }, () => rng.next());
@@ -545,4 +545,16 @@ test('маршруты покупателей к магазинам и обра�
     assert.ok(city.people.find(p=>p.id===`customer:${shop.id}`));
     assert.ok(city.actors.find(a=>a.id===`customer:${shop.id}:shin:1`));
   }
+});
+
+
+test('стойки светофоров включены в рендер, бедро находится ниже тазобедренного шарнира',()=>{
+  for(const point of ['0:0','0:32','-32:0','32:0'])assert.ok(city.extras.includes(`signals:${point}`));
+  assert.equal(checked(T.build.inspect({mesh:entityMeshes.get('signals:0:0')})).defects.tJunctions,0);
+  const thigh=entityMeshes.get('walk-0:leg:1').bounds,shin=entityMeshes.get('walk-0:shin:1').bounds;
+  assert.ok(thigh.minY<-.24 && Math.abs(thigh.maxY)<.001,JSON.stringify(thigh));
+  assert.ok(shin.minY<-.29 && Math.abs(shin.maxY)<.001,JSON.stringify(shin));
+  const hip=city.actors.find(a=>a.id==='walk-0:leg:1').pose(10);
+  const knee=city.actors.find(a=>a.id==='walk-0:shin:1').pose(10);
+  assert.ok(hip.h>knee.h);
 });

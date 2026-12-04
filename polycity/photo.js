@@ -1,5 +1,5 @@
 import { STREET_MODELS } from './street-models.js';
-import { PHOTO_REFERENCES, PHOTO_VIEWS, referenceUrl, geometryIssues } from './photo-references.js';
+import { PHOTO_REFERENCES, TEXTURE_REFERENCES, PHOTO_VIEWS, referenceUrl, geometryIssues } from './photo-references.js';
 const $=id=>document.getElementById(id);
 const views=PHOTO_VIEWS, titles=['Спереди','Сбоку','Сверху'];
 const gl=$('mesh').getContext('webgl2');
@@ -18,6 +18,11 @@ $('gallery').replaceChildren(...PHOTO_REFERENCES.map(item=>{
   card.append(heading,images,note,button);return card;
 }));
 
+$('texture-gallery').replaceChildren(...TEXTURE_REFERENCES.map(item=>{
+  const card=document.createElement('article'),h=document.createElement('h3'),link=document.createElement('a'),img=document.createElement('img');
+  card.className='reference-card texture-reference';h.textContent=item.name;link.href=`./references/texture-${item.id}.png`;
+  img.src=link.href;img.alt=`Материал: ${item.name}`;img.loading='lazy';link.append(img,document.createTextNode('Открыть PNG'));card.append(h,link);return card;
+}));
 async function image(file){
   if(file.size>12*1024*1024)throw new Error('Размер файла превышает 12 МБ.');
   const bitmap=await createImageBitmap(file);
@@ -53,7 +58,7 @@ $('demo').onclick=()=>{const r=STREET_MODELS[Number($('street-example').value)];
 $('generated').onclick=()=>{
   const entry=PHOTO_REFERENCES.find(r=>r.id===$('generated-example').value);
   if(!entry)return;
-  build(async()=>Promise.all(views.map(async v=>{const r=await fetch(referenceUrl(entry.id,v));if(!r.ok)throw new Error('Не удалось загрузить изображение');return image(await r.blob());})),STREET_MODELS[entry.streetIndex]);
+  build(async()=>Promise.all(views.map(async v=>{const r=await fetch(referenceUrl(entry.id,v));if(!r.ok)throw new Error('Не удалось загрузить изображение');return image(await r.blob());})),entry.bounds?entry:STREET_MODELS[entry.streetIndex]);
 };
 $('export').onclick=()=>{
   if(!photo || $('export').disabled)return;

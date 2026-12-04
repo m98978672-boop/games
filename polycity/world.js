@@ -2,7 +2,8 @@ import { shopCustomerRoute } from './shop-customers.js';
 import { CITY_NPCS, FLOOR_NPC } from './npcs.js';
 import { STASHES } from './side-activities.js';
 import { SHOPS, shelf, till, shopEntrance } from './economy.js';
-import { walkRoute } from './walk-route.js';
+import { walkingStyle } from './walking-style.js';
+import { createStreetCombat, provoke, stepStreetCombat } from './street-combat.js';
 import { STREET_MODELS, buildStreetModel } from './street-models.js';
 import { buildCabin } from './ratcore-assets.js';
 import { createResident, hitResident, stepResident, residentAnimation } from './street-life.js';
@@ -48,8 +49,8 @@ export function createCity(T, rng) {
       add(ops, box(stroke.w, pixel, .035, color), x - side * stroke.x, y + side * (depth / 2 - .0175), h + pixel + stroke.h);
     }
   }
-  function model(id, ops, x, y, h = 1, yaw = 0, tag) {
-    const mesh = checked(T.build.fromRecipe({ modelId: id, ops: clipBoxJoints(ops), preserveColors: true, stitch: false }));
+  function model(id, ops, x, y, h = 1, yaw = 0, tag, stitch = false) {
+    const mesh = checked(T.build.fromRecipe({ modelId: id, ops: clipBoxJoints(ops), preserveColors: true, stitch }));
     checked(T.build.placeEntity({ id, mesh, x, y, h, yaw, tag }));
     return id;
   }
@@ -235,7 +236,10 @@ export function createCity(T, rng) {
     entries.push(entry);
     for (const side of [-1, 1]) for (const z of [-5.2, .4, 5]) {
       deco(.43, .63, .43, '#868a6e', side * 6.8, z, .26, true);
-      add(near, round('cone', .37, .95, '#7ca186', 6), side * 6.8, z, .88);
+      add(near, round('cylinder', .065, .40, '#766d50', 7), side * 6.8, z, .89);
+      // Rounded overlapping leaf clusters rather than a single pointed cone.
+      for (const [dx,dy,h,r,col] of [[0,0,1.25,.30,'#688a69'],[-.20,0,1.13,.24,'#789b75'],[.19,.03,1.18,.24,'#5f8568'],[0,.16,1.16,.23,'#7da47a']])
+        add(near,round('sphere',r,r*1.55,col,8),side*6.8+dx,z+dy,h);
     }
     interiors.push(place); footprints.push({ x: 0, y: 0, w: 16.4, d: 15.5, color });
   }
@@ -256,16 +260,25 @@ export function createCity(T, rng) {
     };
     const s=shelf(shop,1), k=till(shop);
     counter(s.x-shop.x,s.y-shop.y,2.62);counter(k.x-shop.x,k.y-shop.y,.92);
+    // Extra visible stock on the back wall; keep the aisle and tills clear.
+    for(const height of [.90,1.48,2.06]){
+      add(near,box(10,.08,.42,'#765f4c'),0,7.06,height);
+      for(let n=0;n<16;n++){
+        const color=shop.items[n%shop.items.length][3],px=-4.65+n*.62;
+        if(shop.id==='cafe')add(near,round('cylinder',.095,.24+(n%3)*.05,color,8),px,7.04,height+.08);
+        else add(near,box(.21,.28+(n%3)*.07,.19,color),px,7.04,height+.08);
+      }
+    }
     add(near,box(.37,.14,.27,'#48534d'),k.x-shop.x,k.y-shop.y,1.14);
     sign(near,'КАССА',k.x-shop.x,k.y-shop.y+.35,1.42,.033,'#efe3b7','#536249',1);
     for (const [i,[id,name,,color]] of shop.items.entries()) {
       const p=shelf(shop,i), entities=[];
       for(let n=0;n<6;n++) {
         const ops=[], z=0;
-        if(id==='bun') add(ops,round('sphere',.08,.12,color,10),z,0,0);
+        if(id==='bun') add(ops,round('sphere',.13,.17,color,10),z,0,0);
         else if(id==='water'||id==='mug') {
-          add(ops,round('cylinder',.061,id==='water'?.21:.12,color,10),z,0,0);
-          if(id==='water') add(ops,round('cylinder',.028,.06,'#d7e5d6',8),z,0,.21);
+          add(ops,round('cylinder',.09,id==='water'?.27:.16,color,10),z,0,0);
+          if(id==='water') add(ops,round('cylinder',.028,.06,'#d7e5d6',8),z,0,.27);
           else add(ops,box(.035,.055,.058,'#83a89a'),z+.068,0,.055);
         } else if(id==='model') {
           add(ops,box(.13,.025,.14,'#6a6956'),z,0,0);
@@ -273,7 +286,7 @@ export function createCity(T, rng) {
           add(ops,{...box(.09,.045,.089,'#867854'),shape:'roof'},z,0,.145);
         } else {
           const tall=['book','notebook','pencil','postcard'].includes(id);
-          add(ops,box(.13,tall?.18:.09,.08,color),z,0,0);
+          add(ops,box(.16,tall?.23:.12,.10,color),z,0,0);
           add(ops,box(.105,.018,.084,'#ded4b8'),z,0,tall?.15:.062);
         }
         entities.push(model(`retail:${id}:${n}`,ops,p.x+(n%3-1)*.18,p.y+(n<3?.13:-.07),2.14));
@@ -480,22 +493,47 @@ export function createCity(T, rng) {
     profile(arm,[[.051,0],[.065,.045],[.071,.15],[.055,.24]],0,-.22,coat);
     add(arm, box(.106, .212, .133, skin), 0, 0, -.432);
     add(arm, box(.115, .098, .144, skin), 0, 0, -.53);
-    profile(thigh,[[.075,0],[.083,.09],[.081,.19],[.088,.25]],0,-.25,'#555b64');
+    // A one-part RatCore recipe does not apply step.offset: put the pivot
+    // offset in the lathe's own y so the thigh actually hangs below the hip.
+    profile(thigh,[[.075,0],[.083,.09],[.081,.19],[.088,.25]],0,0,'#555b64');
+    thigh[0].args.y=-.25;
     profile(shin,[[.062,0],[.071,.08],[.079,.20],[.081,.25]],0,-.25,'#555b64');
     add(shin, box(.177, .078, .27, '#454747'), 0, .035, -.30);
     const base = 1.25;
     const state = createResident();
-    const animation = t => residentAnimation(state,t,stride(t-state.delay));
+    const combat=id.startsWith('walk-')?createStreetCombat():null;
+    const animation = t => {
+      const a=residentAnimation(state,t,combat && combat.mode!=='calm' ? (combat.moving?Math.sin(t*8):0) : stride(t-state.delay));
+      if(id==='sparring-partner' && t>=sparPose.hitAt && t-sparPose.hitAt<.65){
+        const f=Math.exp(-(t-sparPose.hitAt)*3)*Math.sin(Math.min(1,(t-sparPose.hitAt)/.08)*Math.PI/2);
+        return {...a,gait:0,lean:-25*f,left:-65*f,right:-45*f};
+      }
+      if(combat?.mode==='pursue' && t>=state.hitAt+state.recovery){
+        const wind=combat.strikeAt?Math.max(0,1-(combat.strikeAt-t)/.55):0;
+        return {...a,lean:5+wind*9,left:-45,right:-35-wind*80};
+      }
+      return a;
+    };
     const body = t => {
       let {gait,lean,drop=0}=animation(t);
       if(id==='sparring-partner' && t>=sparPose.fallAt && t<sparPose.fallAt+2.8) {
         const age=t-sparPose.fallAt, f=Math.min(1,age/.55,(2.8-age)/.48);
         gait=0;lean=-78*f;drop=.04*f;
       }
-      return { ...motion(t-state.delay), h: base + Math.abs(gait) * .021 - drop, pitchDeg:lean };
+      const p=combat && combat.mode!=='calm'?{x:combat.x,y:combat.y,yawDeg:combat.yawDeg}:motion(t-state.delay);
+      return { ...p, h: base + Math.abs(gait) * .021 - drop, pitchDeg:lean };
     };
-    if (register && id!=='sparring-partner') residents.push({id,pose:body,hit:t=>hitResident(state,t),
-      step:(t,dt,occupied)=>stepResident(state,motion,t,dt,occupied)});
+    if (register && id!=='sparring-partner') residents.push({id,pose:body,isHostile:()=>combat?.mode==='pursue',hit:t=>{
+      if(combat)provoke(combat,body(t),t);
+      return hitResident(state,t);
+    },step:(t,dt,occupied,context)=>{
+      if(combat?.mode!=='calm' && combat){
+        state.delay+=dt;
+        if(t<state.hitAt+state.recovery)return '';
+        return stepStreetCombat(combat,context?.player||combat,t,dt,context?.blocked||(()=>false),context?.visible||(()=>true),Boolean(context?.available));
+      }
+      stepResident(state,motion,t,dt,occupied);return '';
+    }});
     actor(`${id}:body`, torso, x, y, base, body);
     for (const side of [-1, 1]) for (const [name, ops, lateral, pivot, angle] of [
       ['arm', arm, .205, 1.046, 23], ['leg', thigh, .109, .565, -19],
@@ -544,12 +582,13 @@ export function createCity(T, rng) {
     const x = (i < 9 ? 0 : (i % 7) - 3) * CELL + (i % 2 ? 4.96 : -4.96);
     const mid = (i < 9 ? Math.floor(i / 2) - 2 : Math.floor((i - 9) / 7) + 3) * CELL + 16;
     const a={x,y:mid-8.5}, b={x,y:mid+8.5};
-    const candidate=[a,{x:x+Math.sign(x%32)*.22,y:mid-3},{x,y:mid+3},b];
+    const candidate=[a,{x:x+Math.sign(x%32)*(.35+(i%3)*.12),y:mid-3},{x,y:mid+3},b];
     const clear=candidate.slice(1).every((q,k)=>{
       const p=candidate[k];
       return Array.from({length:33},(_,j)=>j/32).every(f=>!blocked({cells},p.x+(q.x-p.x)*f,p.y+(q.y-p.y)*f,.42));
     });
-    pedestrian(`walk-${i}`, x, mid, walkRoute(clear?candidate:[a,b],.92,i*3.8), t => Math.sin(t * 7 + i), [BUILDINGS[i % BUILDINGS.length], skins[i % 4], hairs[(i + 1) % 4]]);
+    const walk=walkingStyle(clear?candidate:[a,b],i);
+    pedestrian(`walk-${i}`, x, mid, walk.pose, walk.gait, [BUILDINGS[i % BUILDINGS.length], skins[i % 4], hairs[(i + 1) % 4]]);
   }
   // Работник порта виден возле Южного причала — туда же ведёт сюжетная цель.
   pedestrian('dockworker', -155.8, -80,
@@ -575,11 +614,12 @@ export function createCity(T, rng) {
   pedestrian(`floor-npc:${FLOOR_NPC.id}`,FLOOR_NPC.x,FLOOR_NPC.y,
     t=>({x:FLOOR_NPC.x+.015*Math.sin(t*1.1),y:FLOOR_NPC.y,yawDeg:FLOOR_NPC.yaw}),
     t=>.025*Math.sin(t*1.1),[FLOOR_NPC.coat,'#cda083','#463b36'],false);
-  const sparPose = { swing: 0, fallAt: -Infinity };
+  const sparPose = { swing: 0, hitAt: -Infinity, fallAt: -Infinity };
   pedestrian('sparring-partner', RING.x, RING.opponentY,
     () => ({ x: RING.x, y: RING.opponentY, yawDeg: 180 }), () => sparPose.swing,
     ['#ac695e','#c59678','#4b3b35']);
   // Visible signals and pedestrians at the busiest crossings.
+  const signalStructures=[];
   for (const [x, y] of [[0, 0], [0, 32], [-32, 0], [32, 0]]) {
     const sign = [];
     for (const [dx, dy] of [[-6.45, -5.5], [6.45, 5.5]]) {
@@ -588,7 +628,7 @@ export function createCity(T, rng) {
       add(sign, box(.18, 3.57, .18, '#3c5055'), dx, dy, .25);
       add(sign, box(.52, .86, .52, '#263337'), dx, dy, 3.82);
     }
-    model(`signals:${x}:${y}`, sign, x, y);
+    signalStructures.push(model(`signals:${x}:${y}`, sign, x, y, 1, 0, undefined, true));
     for (const [dx, dy, axis] of [[-6.45, -5.5, 'north'], [6.45, 5.5, 'east']]) {
       for (const [on, color, offset] of [[false, '#f38370', .59], [true, '#a7e886', .24]]) {
         const lamp = [];
@@ -609,7 +649,7 @@ export function createCity(T, rng) {
   }
   const ground = [];
   add(ground, box(SIZE, .12, SIZE, STREET), 0, 0, 0);
-  const extras = [model('ground', ground, 0, 0, 1, 0, 'grid-road'), model('river', river, -159, 0)];
+  const extras = [...signalStructures, model('ground', ground, 0, 0, 1, 0, 'grid-road'), model('river', river, -159, 0)];
   for (const [i,p] of DELIVERY.entries()) {
     const ops=[], x=6.17, y=p.y+1.5;
     const body=i?'#697666':'#907958';
