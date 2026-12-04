@@ -173,8 +173,12 @@ export class WorkLedger {
     // и сеть получала «работа доведена», хотя на стуле не было спинки.
     if (subjectMismatch) session.subjectMismatch = subjectMismatch;
     if (Number.isFinite(tick)) session.finishedAtTick = tick;
+    // outcome ставим ДО аудита: иначе auditSession читает outcome предыдущего
+    // финала (или null → claimedDone по умолчанию true), и честное «не смог»
+    // выглядит как попытка объявить готовым — verdict и claimedDone врали.
+    session.outcome = { claimedDone: Boolean(claimedDone), note: String(note), report: null };
     const report = auditSession(session);
-    session.outcome = { claimedDone: Boolean(claimedDone), note: String(note), report };
+    session.outcome.report = report;
     return report;
   }
 

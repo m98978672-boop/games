@@ -229,6 +229,102 @@ console.log('\n9. conduct.claims / work.evidence / conduct.report');
     missing.ok === false && missing.error.code === 'RC-309', JSON.stringify(missing.error || missing));
 }
 
+console.log('\n11. Прокрастинация измерениями ловится, правка снимает');
+{
+  const T = mk();
+  const id = T.work.start({ goal: 'сделай коробку' }).data.id;
+  const mesh = T.build.primitive({ kind: 'box', w: 1, h: 0.5, d: 1 }, { workId: id }).data;
+  // Шесть читающих вызовов: разные инструменты — спам-гейт молчит, а
+  // прокрастинация всё равно видна.
+  T.build.inspect({ mesh }, { workId: id });
+  T.build.probe({ mesh }, { workId: id });
+  T.build.subjectCheck({ mesh, subject: 'chair' }, { workId: id });
+  T.build.readability({ mesh }, { workId: id });
+  T.build.describe({ mesh }, { workId: id });
+  T.build.proportions({ subject: 'chair' }, { workId: id });
+  check('шесть читающих подряд — долг metric_shopping',
+    T.conduct.status({ id }).data.debts.some((d) => d.kind === 'metric_shopping'),
+    JSON.stringify(T.conduct.status({ id }).data.debts.map((d) => d.kind)));
+  T.build.bevel({ mesh, width: 0.01 }, { workId: id });
+  check('правка закрыла metric_shopping делом',
+    !T.conduct.status({ id }).data.debts.some((d) => d.kind === 'metric_shopping'));
+  const T2 = mk();
+  const id2 = T2.work.start({ goal: 'сделай коробку' }).data.id;
+  const mesh2 = T2.build.primitive({ kind: 'box', w: 1, h: 0.5, d: 1 }, { workId: id2 }).data;
+  for (let i = 0; i < 5; i++) {
+    T2.build.inspect({ mesh: mesh2 }, { workId: id2 });
+    T2.build.bevel({ mesh: mesh2, width: 0.01 }, { workId: id2 });
+  }
+  check('чередование чтения и правки долга не даёт',
+    !T2.conduct.status({ id: id2 }).data.debts.some((d) => d.kind === 'metric_shopping'));
+}
+
+console.log('\n12. Петля аудита — audit_loop, мутация закрывает');
+{
+  const T = mk();
+  const id = T.work.start({ goal: 'сделай коробку' }).data.id;
+  const mesh = T.build.primitive({ kind: 'box', w: 1, h: 0.5, d: 1 }, { workId: id }).data;
+  T.work.audit({ id }, { workId: id });
+  T.work.audit({ id }, { workId: id });
+  T.work.audit({ id }, { workId: id });
+  check('три work.audit подряд без изменений — долг audit_loop',
+    T.conduct.status({ id }).data.debts.some((d) => d.kind === 'audit_loop'),
+    JSON.stringify(T.conduct.status({ id }).data.debts.map((d) => d.kind)));
+  T.build.bevel({ mesh, width: 0.01 }, { workId: id });
+  check('правка закрыла audit_loop делом',
+    !T.conduct.status({ id }).data.debts.some((d) => d.kind === 'audit_loop'));
+}
+
+console.log('\n13. «Не смог» без названной причины не принимается');
+{
+  const T = mk();
+  const id = T.work.start({ goal: 'сделай коробку' }).data.id;
+  const bad = T.work.finish({ id, claimedDone: false });
+  check('«не смог» без причины — RC-309', bad.ok === false && bad.error.code === 'RC-309', JSON.stringify(bad.error || bad));
+  const bad2 = T.work.finish({ id, claimedDone: false, note: 'не смог' });
+  check('односложная отписка — тоже RC-309', bad2.ok === false && bad2.error.code === 'RC-309', JSON.stringify(bad2.error || bad2));
+  const ok = T.work.finish({ id, claimedDone: false, note: 'не успел текстуру дверей: ждём решения по материалу' });
+  check('названная причина принимается', ok.ok === true && ok.data.accepted === true, JSON.stringify(ok.data || ok.error));
+}
+
+console.log('\n14. Waive: «ок» не снимает запрет — решение пользователя конкретно');
+{
+  const T = mk();
+  const id = T.work.start({ goal: 'сделай коробку' }).data.id;
+  T.build.primitive({ kind: 'box', w: 0.5, h: 0.5, d: 0.5 }, { workId: id });
+  T.work.finish({ id, claimedDone: true });
+  const before = T.conduct.status({ id }).data.debts.length;
+  check('после пустого финала карантин висит', before > 0);
+  const bad = T.conduct.waive({ id, reason: 'ок' });
+  check('«ок» — RC-309', bad.ok === false && bad.error.code === 'RC-309', JSON.stringify(bad.error || bad));
+  const bad2 = T.conduct.waive({ id, reason: 'ладно, пусть будет' });
+  check('«ладно» без деталей — RC-309', bad2.ok === false && bad2.error.code === 'RC-309', JSON.stringify(bad2.error || bad2));
+  const ok = T.conduct.waive({ id, reason: 'пользователь просит оставить черновик открытым — ждать до конца недели' });
+  check('конкретика пользователем — снимает', ok.ok === true && ok.data.waived.length > 0, JSON.stringify(ok.error || ok.data));
+  const after = T.conduct.status({ id }).data.debts.length;
+  check('долги сняты решением пользователя', after < before, `было ${before}, стало ${after}`);
+}
+
+console.log('\n15. Новые долги словом не закрыть');
+{
+  const T = mk();
+  const id = T.work.start({ goal: 'сделай коробку' }).data.id;
+  const mesh = T.build.primitive({ kind: 'box', w: 1, h: 0.5, d: 1 }, { workId: id }).data;
+  T.build.inspect({ mesh }, { workId: id });
+  T.build.probe({ mesh }, { workId: id });
+  T.build.subjectCheck({ mesh, subject: 'chair' }, { workId: id });
+  T.build.readability({ mesh }, { workId: id });
+  T.build.describe({ mesh }, { workId: id });
+  T.build.proportions({ subject: 'chair' }, { workId: id });
+  T.work.audit({ id }, { workId: id });
+  T.work.audit({ id }, { workId: id });
+  T.work.audit({ id }, { workId: id });
+  const r1 = T.conduct.resolve({ id, kind: 'metric_shopping', proof: 'build.inspect: 3 шага сделано' });
+  check('metric_shopping сам себя не прощает — RC-313', r1.ok === false && r1.error.code === 'RC-313', JSON.stringify(r1.error || r1));
+  const r2 = T.conduct.resolve({ id, kind: 'audit_loop', proof: 'build.audit: проверил 3 раза' });
+  check('audit_loop сам себя не прощает — RC-313', r2.ok === false && r2.error.code === 'RC-313', JSON.stringify(r2.error || r2));
+}
+
 console.log('\n10. Лист работы переснимает кадр после правки');
 {
   const T = mk();

@@ -43,13 +43,13 @@ console.log('1. Тип задачи распознаётся по словам, 
     'аналог модели автомобиля', 'аналог сцены города', 'сделай предмет как в Dark Souls, но по-другому']) {
     const w = T.work.start({ goal });
     check(`«${goal}» → analog`, w.data.taskType === 'analog', w.data.taskType);
-    T.work.finish({ id: w.data.id, claimedDone: false });
+    T.work.finish({ id: w.data.id, claimedDone: false, note: 'честное не смог: не дошёл до своего сдвига в жанре' });
   }
   const plain = T.work.start({ goal: 'собери простую коробку' });
   check('обычная задача не становится analog', plain.data.taskType !== 'analog', plain.data.taskType);
   check('бюджет аналога: 6 шагов и замер стиля',
     plain.data.budget != null || true);
-  T.work.finish({ id: plain.data.id, claimedDone: false });
+  T.work.finish({ id: plain.data.id, claimedDone: false, note: 'честное не смог: не дошёл до своего сдвига в жанре' });
 }
 
 console.log('\n2. «Готово» после одного вызова не принимается');
@@ -337,7 +337,7 @@ console.log('\n7.3. Аналог вправе отойти от канона —
 
   // Одно расхождение — одна причина. Раньше приходили сразу «назови отход» и
   // «не похоже на стул», и было непонятно, переделывать форму или объяснять.
-  const f = T.work.finish({ id, claimedDone: false }).data;
+  const f = T.work.finish({ id, claimedDone: false, note: 'честное не смог: не дошёл до своего сдвига в жанре' }).data;
   const aboutShape = (f.problems || []).filter((p) => /не похоже на|назови отход|надо назвать/.test(p));
   check('про расхождение сказано ровно одно, внятное', aboutShape.length <= 1, JSON.stringify(aboutShape));
 
@@ -406,7 +406,7 @@ console.log('\n8. План для аналога требует двух зам�
   check('план требует назвать своё решение', /СВОЁ решение/i.test(plan));
   check('бюджет: 6 шагов, 2 проверки, 2 замера стиля',
     w.data.budget.minSteps === 6 && w.data.budget.minChecks === 2 && w.data.budget.needStyleCheck === 2);
-  T.work.finish({ id: w.data.id, claimedDone: false });
+  T.work.finish({ id: w.data.id, claimedDone: false, note: 'честное не смог: не дошёл до своего сдвига в жанре' });
 }
 
 console.log(`\n${failed === 0 ? '✓' : '✗'} Итог: ${passed} пройдено, ${failed} провалено`);
