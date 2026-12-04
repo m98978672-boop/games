@@ -11,15 +11,15 @@ const tiles=sides.map(label=>{
   tile.width=tile.height=64; tile.setAttribute('aria-label',label);
   caption.textContent=label; fig.append(tile,caption); $('texture').append(fig); return tile;
 });
-// Lazily render the selected sealed mesh from three matching viewpoints.
+// Lazily render the selected sealed mesh from six matching viewpoints.
 // These are renders of the model, not input photographs or a reconstruction.
-const views=['Спереди','Сбоку','Сверху'].map((label,index)=>{
+const views=['Спереди','Сзади','Слева','Справа','Сверху','Снизу'].map((label,index)=>{
   const figure=document.createElement('figure'),image=document.createElement('canvas'),download=document.createElement('button');
   image.width=320;image.height=210;image.setAttribute('aria-label',label);
   download.type='button';download.textContent=`${label} · PNG`;
   download.onclick=()=>image.toBlob(blob=>{
     if(!blob)return;const url=URL.createObjectURL(blob),link=document.createElement('a');
-    link.href=url;link.download=`polis-model-${creating()?subject.value:selected()+1}-${['front','side','top'][index]}.png`;link.click();
+    link.href=url;link.download=`polis-model-${creating()?subject.value:selected()+1}-${['front','back','left','right','top','bottom'][index]}.png`;link.click();
     setTimeout(()=>URL.revokeObjectURL(url),1000);
   });
   figure.append(image,download);$('model-views').append(figure);return image;
@@ -57,7 +57,9 @@ function draw() {
       loadedId=id;
       const b=modelBounds,cx=(b.minX+b.maxX)/2,cy=-(b.minZ+b.maxZ)/2,ch=1+(b.minY+b.maxY)/2;
       const span=Math.max(b.maxX-b.minX,b.maxY-b.minY,b.maxZ-b.minZ,.5),distance=span*2.9;
-      const cameras=[{x:cx,y:cy-distance,h:ch},{x:cx+distance,y:cy,h:ch},{x:cx,y:cy-.001,h:ch+distance}];
+      const cameras=[{x:cx,y:cy-distance,h:ch},{x:cx,y:cy+distance,h:ch},
+        {x:cx-distance,y:cy,h:ch},{x:cx+distance,y:cy,h:ch},
+        {x:cx,y:cy-.001,h:ch+distance},{x:cx,y:cy-.001,h:ch-distance}];
       cameras.forEach((camera,i)=>{
         checked(T.look.at({...camera,targetX:cx,targetY:cy,targetH:ch,fovDeg:38}));
         checked(T.look.renderWebGL2({ids:[currentEntity],width:canvas.width,height:canvas.height,twoSided:true,bgRgb:[.09,.15,.18]}));
