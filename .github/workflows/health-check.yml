@@ -11,22 +11,26 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   health:
     runs-on: ubuntu-latest
     steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
       - name: Проверка всех слоёв «Антиблока»
         run: |
           set -u
           fail=0
+          : > /tmp/hc.env
           note() { echo "::notice title=health::$1"; }
           warn() { echo "::warning title=health::$1"; }
 
           echo '### 1. Ретранслятор (Supabase)'
           code=$(curl -s -o /tmp/relay.out -w '%{http_code}' --max-time 40 'https://cuhfnzgytndyntpbnbda.supabase.co/functions/v1/antiblock-relay?key=b54721ba6e27ef22a92d966d57746ade&url=https%3A%2F%2Fexample.com%2F')
-          if [ "$code" = "200" ]; then note "ретранслятор: HTTP 200 — жив"; else warn "ретранслятор: HTTP $code"; fail=1; fi
+          if [ "$code" = "200" ]; then note "ретранслятор: HTTP 200 — жив"; echo "RELAY_OK=1" >> /tmp/hc.env; else warn "ретранслятор: HTTP $code"; echo "RELAY_OK=0" >> /tmp/hc.env; fail=1; fi
 
           echo '### 2. antiblock/proxies.json — свежесть и размер'
           pj=$(curl -s --max-time 30 https://m98978672-boop.github.io/games/antiblock/proxies.json)
@@ -37,11 +41,17 @@ jobs:
             age=$(( $(date +%s) - $(date -d "$upd" +%s 2>/dev/null || echo 0) ))
             if [ "$age" -gt 90000 ]; then warn "proxies.json устарел: $age с (>25 ч)"; fi
           fi
+          echo "PROXIES_COUNT=${cnt:-0}" >> /tmp/hc.env
+          echo "PROXIES_UPDATED=${upd:-}" >> /tmp/hc.env
 
           echo '### 3. Живые страницы'
           for u in https://m98978672-boop.github.io/games/antiblock/ https://m98978672-boop.github.io/games/vpn/; do
             c=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "$u")
             if [ "$c" = "200" ]; then note "страница $u — 200"; else warn "страница $u — HTTP $c"; fail=1; fi
+            case "$u" in
+              *antiblock*) echo "PAGE_AB=$([ "$c" = "200" ] && echo 1 || echo 0)" >> /tmp/hc.env;;
+              *vpn*) echo "PAGE_VPN=$([ "$c" = "200" ] && echo 1 || echo 0)" >> /tmp/hc.env;;
+            esac
           done
           c1=$(curl -s --max-time 30 https://m98978672-boop.github.io/games/antiblock/ | grep -c 'crypto.js' || true)
           if [ "${c1:-0}" -ge 1 ]; then note "шифрование (crypto.js) подключено на странице"; else warn "crypto.js не найден на странице"; fi
@@ -74,6 +84,12 @@ jobs:
             n=${n:-0}
             sub_summary="$sub_summary$f=$n; "
             if [ "$n" -eq 0 ]; then sub_zero=$((sub_zero+1)); fi
+            case "$f" in
+              vless.txt) echo "SUB_VLESS=${n:-0}" >> /tmp/hc.env;;
+              reality.txt) echo "SUB_REALITY=${n:-0}" >> /tmp/hc.env;;
+              by-country/RU.txt) echo "SUB_RU=${n:-0}" >> /tmp/hc.env;;
+              mobile.txt) echo "SUB_MOBILE=${n:-0}" >> /tmp/hc.env;;
+            esac
           done
           # Автопочинка каналов: страница сама переключает кнопки между
           # jsDelivr и резервным зеркалом raw.githubusercontent — здесь
@@ -83,6 +99,8 @@ jobs:
           sub_summary="${sub_summary}raw-зеркало=${m:-0}; "
           if [ "${m:-0}" -eq 0 ]; then sub_zero=$((sub_zero+1)); fi
           b=$(curl -s --max-time 40 "https://raw.githubusercontent.com/grisha-seleznev/free-vless-keys-russia/main/sub.txt" | grep -c 'vless://' || true)
+          echo "SUB_MIRROR=${m:-0}" >> /tmp/hc.env
+          echo "SUB_BACKUP=${b:-0}" >> /tmp/hc.env
           sub_summary="${sub_summary}резерв-источник=${b:-0}"
           if [ "${b:-0}" -eq 0 ]; then sub_zero=$((sub_zero+1)); fi
           hid=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 -A 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36' 'https://github.com/hiddify/hiddify-app/releases/latest')
@@ -92,5 +110,88 @@ jobs:
             warn "подписки: ${sub_summary}Hiddify-релизы: HTTP $hid (0 узлов у файла — сторонний источник, не критично)"
           fi
 
+          echo '### 7. Патруль ссылок страницы: каждый внешний адрес проверяется заново'
+          # Мёртвой считаем только 404; 403/429/5xx/таймаут — «неизвестно»
+          # (сайт может блокировать дата-центры), чтобы не калечить живые ссылки.
+          grep -hoE 'https://[A-Za-z0-9._~:/?#@!$&*+,;=%-]+' antiblock/index.html antiblock/app.js antiblock/services.js 2>/dev/null \
+            | sed 's/[,;.:]*$//' \
+            | sort -u \
+            | grep -v 'm98978672-boop.github.io' \
+            | grep -v '1\.1\.1\.1/cdn-cgi/trace' \
+            > /tmp/urls.txt || true
+          : > /tmp/links-dead.txt
+          : > /tmp/links-unknown.txt
+          checked=0
+          while IFS= read -r u; do
+            [ -z "$u" ] && continue
+            checked=$((checked+1))
+            c=$(curl -s -o /dev/null -w '%{http_code}' -L --max-time 12 -A 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36' "$u" || echo 000)
+            case "$c" in
+              2*|3*) ;;
+              404) echo "$u" >> /tmp/links-dead.txt ;;
+              *) echo "$u" >> /tmp/links-unknown.txt ;;
+            esac
+          done < /tmp/urls.txt
+          dead_n=$(wc -l < /tmp/links-dead.txt)
+          unknown_n=$(wc -l < /tmp/links-unknown.txt)
+          echo "LINKS_CHECKED=$checked" >> /tmp/hc.env
+          echo "LINKS_DEAD=$dead_n" >> /tmp/hc.env
+          echo "LINKS_UNKNOWN=$unknown_n" >> /tmp/hc.env
+          note "патруль ссылок: проверено $checked, мёртвых $dead_n, неизвестных (бот-блок/таймаут) $unknown_n"
+          if [ "$dead_n" -gt 0 ]; then
+            warn "найдены мёртвые ссылки (404), они помечаются на странице: $(tr '\n' ' ' < /tmp/links-dead.txt)"
+          fi
+
           echo "### Итог: fail=$fail"
           exit "$fail"
+
+      - name: Публикация status.json (страница показывает системный статус)
+        if: always()
+        run: |
+          set -u
+          python3 - <<'PY'
+          import datetime, json, os
+          env = {}
+          if os.path.exists('/tmp/hc.env'):
+              for line in open('/tmp/hc.env', encoding='utf-8'):
+                  line = line.strip()
+                  if '=' in line:
+                      k, v = line.split('=', 1)
+                      env[k] = v
+          def num(k):
+              try:
+                  return int(env.get(k) or 0)
+              except ValueError:
+                  return 0
+          dead = []
+          if os.path.exists('/tmp/links-dead.txt'):
+              dead = [l.strip() for l in open('/tmp/links-dead.txt', encoding='utf-8') if l.strip()]
+          status = {
+              'updated': datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='milliseconds').replace('+00:00', 'Z'),
+              'relay': env.get('RELAY_OK') == '1',
+              'pages': {'antiblock': env.get('PAGE_AB') == '1', 'vpn': env.get('PAGE_VPN') == '1'},
+              'proxies': {'count': num('PROXIES_COUNT'), 'updated': env.get('PROXIES_UPDATED') or ''},
+              'subs': {
+                  'jsdelivrVless': num('SUB_VLESS'),
+                  'jsdelivrReality': num('SUB_REALITY'),
+                  'jsdelivrMobile': num('SUB_MOBILE'),
+                  'jsdelivrRu': num('SUB_RU'),
+                  'mirror': num('SUB_MIRROR'),
+                  'backup': num('SUB_BACKUP'),
+              },
+              'links': {'checked': num('LINKS_CHECKED'), 'dead': dead, 'unknown': num('LINKS_UNKNOWN')},
+          }
+          out = json.dumps(status, ensure_ascii=False, indent=1) + '\n'
+          path = 'antiblock/status.json'
+          open(path, 'w', encoding='utf-8').write(out)
+          print('status.json записан:', out[:200].replace('\n', ' '))
+          PY
+          git config user.name "arena-agent"
+          git config user.email "297053741+arena-agent@users.noreply.github.com"
+          git add antiblock/status.json
+          if git diff --cached --quiet; then
+            echo "status.json без изменений — коммит не нужен"
+          else
+            git commit -m "Антиблок: автопроверка системного статуса (каналы, прокси, патруль ссылок)"
+            git push origin HEAD:main
+          fi
