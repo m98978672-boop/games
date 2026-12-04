@@ -1,4 +1,4 @@
-import { SHOPS, shelf, till } from './economy.js';
+import { SHOPS, shelf, till, shopEntrance } from './economy.js';
 import { walkRoute } from './walk-route.js';
 import { STREET_MODELS, buildStreetModel } from './street-models.js';
 import { buildCabin } from './ratcore-assets.js';
@@ -251,6 +251,14 @@ export function createCity(T, rng) {
   }
   const retailDisplays=[];
   function retail(near,walls,shop) {
+    // Storefront uses the public south frontage; signs sit above head height.
+    const door=shopEntrance(shop), front=door.y-shop.y;
+    sign(near,shop.board,4.8,-7.88,3.27,.055,'#f3e7c9','#445a54');
+    add(near,box(3.42,.16,1.31,'#6e7765'),4.8,-8.21,3.03);
+    for(const x of [-1.26,1.26]) {
+      add(near,box(.15,.77,.16,'#666455'),x,front+.61,.25);
+      walls.push({x,y:front+.61,w:.15,d:.16});
+    }
     const counter=(x,y,w)=>{
       add(near,box(w,.81,.72,'#755d47'),x,y,.25);
       add(near,box(w+.08,.08,.78,'#b49e7a'),x,y,1.06);
@@ -289,6 +297,14 @@ export function createCity(T, rng) {
     const x = i * CELL + CELL / 2, y = j * CELL + CELL / 2, key = `${i},${j}`;
     const base = [], near = [], far = [], walls = [], footprints = [], nearProps = [];
     add(base, box(23, .13, 23, WALK), 0, 0, .12);
+    if(i===0&&j===-1) {
+      // Set into the sidewalk mesh at the same surface height; clipping
+      // replaces pavement instead of drawing another coplanar face.
+      const apronX=5.14-x, apronY=GARAGE.y-y;
+      add(base,box(1.18,.025,4.8,'#818271'),apronX,apronY,.225);
+      for(const end of [-1,1]) add(base,box(1.05,.013,.11,'#c5ad76'),apronX,apronY+end*2.29,.237);
+    }
+
     const place = PLACES.find(p => p.x === x && p.y === y);
     const isPark = !place && ((i === -1 && j === -1) || i === -5 || (i * 3 + j * 5) % 13 === 0);
     if (isPark && Math.abs(i) < 2 && Math.abs(j) < 2) walls.push({ x: 0, y: 0, w: 6.6, d: 6.6, radius: 3.3 });
@@ -590,8 +606,9 @@ export function createCity(T, rng) {
   add(serviceMesh,box(1.20,.14,1.82,'#826346'),0,0,1.9);
   add(serviceMesh,box(.76,.74,.08,'#414e48'),0,-.874,.63);
   sign(serviceMesh,'СЕРВИС',0,-.865,1.51,.028,'#eadcb0');
-  extras.push(model('garage',serviceMesh,-6.35,GARAGE.y,1,0,'building-material'));
-  addCollider(-6.35,GARAGE.y,1.12,1.75);
+  const serviceX=6.74;
+  extras.push(model('garage',serviceMesh,serviceX,GARAGE.y,1,-90,'building-material'));
+  addCollider(serviceX,GARAGE.y,1.75,1.12);
   for (const stop of FERRY_STOPS) {
     addCollider(-152.52,stop.y-1.91,.16,.13);
     addCollider(-153.45,stop.y-3.15,.15,.15);

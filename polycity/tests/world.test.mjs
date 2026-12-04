@@ -452,3 +452,14 @@ test('старт вне машин и твёрдых объектов, доро�
   assert.equal(city.streetLabels.length,185);
   assert.ok(city.streetLabels.every(p=>p.name && blocked(city,p.x,p.y)));
 });
+
+test('магазины направляют к тротуару и имеют свободный проход с улицы',async()=>{
+  const {SHOPS,shopEntrance}=await import('../economy.js');
+  for(const s of SHOPS){
+    const door=shopEntrance(s);
+    for(let y=s.y-15;y<=s.y-4;y+=.25)assert.equal(blocked(city,door.x,y,.40),false,s.name);
+    assert.equal(city.retailDisplays.filter(p=>Math.abs(p.x-s.x)<7 && Math.abs(p.y-s.y)<7).length,3);
+  }
+  assert.ok(blocked(city,6.74,-20));
+  assert.equal(blocked(city,5.14,-20,.38),false);
+});

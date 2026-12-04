@@ -1,8 +1,10 @@
 export const SHOPS = Object.freeze([
-  {id:'cafe',name:'Кафе «Грань» · продукты',x:16,y:-16,items:[['bun','Булочка',22,'#c69761'],['water','Вода',14,'#6fa7ad'],['meal','Обед',48,'#9d674c']]},
-  {id:'books',name:'Лавка «Спектр» · книги и канцтовары',x:16,y:16,items:[['book','Книга',36,'#997067'],['notebook','Блокнот',19,'#597f6d'],['pencil','Карандаши',12,'#d5b265']]},
-  {id:'souvenir',name:'Музейная лавка · сувениры',x:-48,y:48,items:[['model','Макет башни',59,'#b29d6a'],['mug','Кружка',29,'#6d9a8c'],['postcard','Открытка',9,'#ba8f79']]},
+  {id:'cafe',board:'ПРОДУКТЫ',name:'Кафе «Грань» · продукты',x:16,y:-16,items:[['bun','Булочка',22,'#c69761'],['water','Вода',14,'#6fa7ad'],['meal','Обед',48,'#9d674c']]},
+  {id:'books',board:'КНИГИ',name:'Лавка «Спектр» · книги и канцтовары',x:16,y:16,items:[['book','Книга',36,'#997067'],['notebook','Блокнот',19,'#597f6d'],['pencil','Карандаши',12,'#d5b265']]},
+  {id:'souvenir',board:'СУВЕНИРЫ',name:'Музейная лавка · сувениры',x:-48,y:48,items:[['model','Макет башни',59,'#b29d6a'],['mug','Кружка',29,'#6d9a8c'],['postcard','Открытка',9,'#ba8f79']]},
 ]);
+// Ground-floor storefronts face the southern sidewalk, not the parcel center.
+export const shopEntrance=shop=>({x:shop.x,y:shop.y-10.6});
 export const WAGE=120;
 export const goods=Object.fromEntries(SHOPS.flatMap(s=>s.items.map(([id,name,base,color])=>[id,{id,name,base,color,shop:s.id}])));
 export const shelf=(shop,i)=>({x:shop.x-4.6+(i-1)*.85,y:shop.y-5.55});
