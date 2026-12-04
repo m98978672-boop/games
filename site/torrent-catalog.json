@@ -6,9 +6,9 @@
     "games": 236,
     "storefront": 20,
     "collection": 216,
-    "files": 2212,
-    "totalBytes": 54646137,
-    "chunks": 406,
+    "files": 2217,
+    "totalBytes": 54981714,
+    "chunks": 408,
     "blockedFiles": 5
   },
   "games": [
@@ -21,11 +21,11 @@
       "play": "polycity/index.html",
       "cover": "polycity/cover.svg",
       "dir": "polycity",
-      "infoHash": "bfa16ef2d4f8ba8519b76900da1f374c249c3cbfab8ab6998ed540427a94f0db",
-      "totalSize": 231145,
+      "infoHash": "cc97cb8c4e2f470491c5fcb8b99a6669d676143653880cfd36a61be49c12b77a",
+      "totalSize": 566722,
       "chunkSize": 262144,
-      "chunkCount": 1,
-      "fileCount": 33,
+      "chunkCount": 3,
+      "fileCount": 38,
       "files": [
         {
           "path": "asset-references.js",
@@ -68,6 +68,11 @@
           "sha256": "c02d0e28ef009bf61f47c930bdd35717f4728fabfed81f37323f514b81e106df"
         },
         {
+          "path": "drive-camera.js",
+          "size": 755,
+          "sha256": "9a121be7468169203c890e49f667cd92cd13c26bedecc32ec38eac83bdac154b"
+        },
+        {
           "path": "economy.js",
           "size": 3100,
           "sha256": "003c46cf56e6dec9e58e814d1daefecba3e8d4ff9d444817732be3659984c8ef"
@@ -89,8 +94,8 @@
         },
         {
           "path": "index.html",
-          "size": 12858,
-          "sha256": "f309458b9fe4d589736b112a28deab1330ee2778be90e5e2d2aab9c4e51e9594"
+          "size": 13091,
+          "sha256": "7eafe6d583f9456bd16a1a2bc7ac083603e708f23f55b30d8872b1ee2900cafb"
         },
         {
           "path": "joints.js",
@@ -104,8 +109,8 @@
         },
         {
           "path": "main.js",
-          "size": 62280,
-          "sha256": "8fdfa863e0a5a578548c9cc8084cd7ab32f4bd4ea2372e0d3dbc2ebfacd68fb3"
+          "size": 63051,
+          "sha256": "c211c310adbfd0216b4a50e2f1b5abf9ef12bea2728f94c66a4f2e07052cf47b"
         },
         {
           "path": "navigation.js",
@@ -119,13 +124,13 @@
         },
         {
           "path": "photo.html",
-          "size": 1777,
-          "sha256": "36dc06a0cd3f779a1d84e6334c30ac3bffe80eaae2546121919f0f7dec8fe826"
+          "size": 2412,
+          "sha256": "fa3278a6a9f9cd03dc2283f02a5ceb7bfd5fb9893d20cb071e6003923743cc59"
         },
         {
           "path": "photo.js",
-          "size": 3496,
-          "sha256": "4b09cecd095b626e4c3844c7dbe4f44313aabf98cf34cf473503c2e0bf28f7fa"
+          "size": 4065,
+          "sha256": "dfec8788be062e614a20df29a336ad8c3791fbdd28d3fa4aacd9f32fc796fb79"
         },
         {
           "path": "races.js",
@@ -136,6 +141,26 @@
           "path": "ratcore-assets.js",
           "size": 1425,
           "sha256": "9d03c843c8b13a8bf92d3c1dae7b2c6748d6e5b280fe827db3722ad619ab52a8"
+        },
+        {
+          "path": "references/hydrant-front.png",
+          "size": 117688,
+          "sha256": "42a9daedccdba0d24eb4dd2453f77ccf896b8b41c28e9bbe70616fc270d1a207"
+        },
+        {
+          "path": "references/hydrant-side.png",
+          "size": 91463,
+          "sha256": "378c039afccecd279b3df588d2618a96552bc8a12440790e3e786701b8aca344"
+        },
+        {
+          "path": "references/hydrant-top.png",
+          "size": 120449,
+          "sha256": "5ff09c9dcfdb75ef8cdbb4874ed539280b86fe6ed5851a8ae7d4edca5833f5da"
+        },
+        {
+          "path": "shop-customers.js",
+          "size": 1111,
+          "sha256": "9988f182aae791b7f223c74f7330b740f5ecfde892afb69f12e47937cf8d9316"
         },
         {
           "path": "side-activities.js",
@@ -164,8 +189,8 @@
         },
         {
           "path": "style.css",
-          "size": 15907,
-          "sha256": "f0d9a978f79001f9c906e2270b0d4a987e7f287277327ec25a0f5e0dedca5475"
+          "size": 16651,
+          "sha256": "e0999bfaf767c82594d1f46605513fa67d7a9d4b6f9dee3234836119311e1402"
         },
         {
           "path": "taxi.js",
@@ -189,8 +214,8 @@
         },
         {
           "path": "world.js",
-          "size": 42937,
-          "sha256": "f16196c982d838624797c4a9bcc37069033959f142086d0c4809d3392d49d6b5"
+          "size": 44096,
+          "sha256": "54e658225ab4ccca700e591edfffcc38f46e3e44391751dea741c5c0e6650a70"
         }
       ],
       "blocked": [],

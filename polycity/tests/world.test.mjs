@@ -535,3 +535,14 @@ test('пассажир такси появляется у свободных т�
   assert.ok(city.actors.find(a=>a.id==='taxi-passenger:body'));
   for(const trip of TAXI_TRIPS) assert.equal(blocked(city,-5.6,trip.from.y,.33),false);
 });
+
+test('маршруты покупателей к магазинам и обратно обходят статическую мебель',async()=>{
+  const {SHOPS}=await import('../economy.js');
+  const {shopCustomerRoute}=await import('../shop-customers.js');
+  for(const shop of SHOPS){
+    const path=shopCustomerRoute(shop);
+    for(let t=0;t<100;t+=.08){const p=path(t);assert.equal(blocked(city,p.x,p.y,.4),false,`${shop.id} at ${t}`);}
+    assert.ok(city.people.find(p=>p.id===`customer:${shop.id}`));
+    assert.ok(city.actors.find(a=>a.id===`customer:${shop.id}:shin:1`));
+  }
+});

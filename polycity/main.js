@@ -1,4 +1,5 @@
 import { CITY_NPCS, FLOOR_NPC, npcLine, nearestNpc } from './npcs.js';
+import { driveCamera } from './drive-camera.js';
 import { contractOffer, stepContract, contractAction } from './contracts.js';
 import { enterCar, leaveCar, driveCar } from './vehicles.js';
 import { beginTaxi, taxiOffer, taxiTarget, taxiAction, stepTaxi } from './taxi.js';
@@ -41,6 +42,14 @@ el('calm-camera').onchange = e => {
   calmCamera = e.currentTarget.checked;
   try { localStorage.setItem('polycity.calmCamera', calmCamera ? 'on' : 'off'); } catch {}
 };
+let vehicleCamera='inside';
+try{vehicleCamera=localStorage.getItem('polycity.vehicleCamera')==='chase'?'chase':'inside';}catch{}
+function toggleVehicleCamera(){
+  vehicleCamera=vehicleCamera==='inside'?'chase':'inside';
+  try{localStorage.setItem('polycity.vehicleCamera',vehicleCamera);}catch{}
+  notify(vehicleCamera==='inside'?'Камера в салоне':'Камера за автомобилем');
+}
+el('vehicle-camera').onclick=toggleVehicleCamera;
 const daylight = [0.60, 0.65, 0.65];
 let lightMode = 0, lighting = dayLighting(0), daylightAmount = lighting.sun;
 const blend = (a, b, f) => a.map((n, i) => n + (b[i] - n) * f);
@@ -394,6 +403,7 @@ window.addEventListener('keydown', e => {
   if (['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight','KeyG','Space'].includes(key) && (key!=='Space'||city.van.driving||activeFleet())) {
     e.preventDefault(); keys.add(key);
   }
+  if (e.code === 'KeyC' && !e.repeat && (city.van.driving || activeFleet())) toggleVehicleCamera();
   if (e.code === 'KeyL' && !e.repeat) toggleLights();
   if (e.code === 'KeyH' && !e.repeat) useHorn();
   if (e.code === 'KeyT' && !e.repeat) serviceVan();
@@ -798,6 +808,8 @@ function drawMap() {
   el('van-service').hidden=!driven || driven.condition===100 || !(nearGarage(driven)||driven.condition===0);
   el('van-service').disabled=!!driven && Math.abs(driven.speed)>1.4;
   el('van-service').textContent=driven?`${driven.condition===0&&!nearGarage(driven)?'Эвакуатор':'Ремонт'} · ${repairPrice(driven.condition,driven.condition===0&&!nearGarage(driven))} монет · T`:'';
+  el('vehicle-camera').hidden=!driven;
+  el('vehicle-camera').textContent=vehicleCamera==='inside'?'Камера сзади · C':'Камера в салоне · C';
   el('van-speed').textContent = driven ? `${driven.name||'Фургон'} · ${Math.round(Math.abs(driven.speed)*3.6)} км/ч` : '';
   const floorButton = el('floor-action'), exitButton = el('floor-exit');
   const entrance = playing && !van.driving && !activeFleet() && entranceNear();
@@ -915,11 +927,9 @@ function render(now) {
   city.avatar.visible=false;
   city.taxiPassenger.active=Boolean(taxiJob && !taxiJob.loaded);
   if(city.taxiPassenger.active)Object.assign(city.taxiPassenger,{x:-5.6,y:taxiJob.from.y});
-  if (playing && (city.van.driving||activeFleet())) {
-    const {x,y,yaw}=activeFleet()||city.van;
-    // First-person driving: position just ahead of the opaque cabin geometry.
-    const cx=x+Math.sin(yaw)*1.8,cy=y+Math.cos(yaw)*1.8;
-    cam={x:cx,y:cy,h:2.85,targetX:cx+Math.sin(yaw)*10,targetY:cy+Math.cos(yaw)*10,targetH:2.8,fovDeg:72};
+  const driving=playing && (city.van.driving||activeFleet());
+  if (driving) {
+    cam=driveCamera(activeFleet()||city.van,vehicleCamera,(x,y,r)=>blocked(city,x,y,r));
   } else if (playing) {
     const { x, y, yaw, pitch, bob } = player, h = (aboard ? 3.18 : 2.9) + (steady() ? 0 : aboard ? .035 * Math.sin(t * 3) : bob);
     cam={x,y,h,targetX:x+Math.sin(yaw)*Math.cos(pitch)*10,
@@ -933,6 +943,8 @@ function render(now) {
     cam.h += floorElevation(floorRoom.floor);
     cam.targetH += floorElevation(floorRoom.floor);
   }
+  const insideVehicle=Boolean(driving && ((cam.x-player.x)*Math.sin(player.yaw)+(cam.y-player.y)*Math.cos(player.yaw)>0));
+  el('dashboard').hidden=!insideVehicle;
   checked(T.look.at(cam));
   if (playing && floorRoom) {
     const { id, surface } = floorRoom.interior;
@@ -973,7 +985,7 @@ function render(now) {
     // The reused floor NPC has local coordinates and is never an outdoor actor.
     if(actor.id.startsWith('floor-npc:') || (actor.id.startsWith('taxi-passenger:') && !city.taxiPassenger.active))continue;
     // Do not draw the opaque body around the first-person driver camera.
-    if (playing && ((city.van.driving && (actor.id==='car-delivery'||actor.id.startsWith('van-'))) ||
+    if (insideVehicle && ((city.van.driving && (actor.id==='car-delivery'||actor.id.startsWith('van-'))) ||
       (activeFleet() && actor.id===`car-owned:${activeFleet().id}`))) continue;
     const p = actor.pose(t, pulse);
     if (!p || !visible(p.x, p.y, actor.id.startsWith('cloud') ? 24 : 5)) continue;
