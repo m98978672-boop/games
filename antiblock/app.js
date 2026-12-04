@@ -134,6 +134,7 @@ function relayWrap(target) {
 /* ---------- Состояние проверок ---------- */
 const probeCache = Object.create(null); // url -> { ok, ts }
 let invidiousCache = null;
+let invidiousApiDown = false; // в этой сессии API уже падал — не долбим его при каждом рендере
 
 /* ---------- Устройство ---------- */
 function isMobile() {
@@ -154,18 +155,29 @@ function findService(id) { return allServices().find((s) => s.id === id); }
 
 /* Живые инстансы Invidious (альтернативные клиенты YouTube).
    Список тянется с публичного API и кэшируется на 12 часов. */
-const INVIDIOUS_FALLBACK = ['https://yewtu.be', 'https://inv.nadeko.net', 'https://invidious.f5.si'];
+/* Резерв проверен вручную 04.12.2026: yewtu.be и inv.nadeko.net живы;
+   invidious.f5.si и iv.melmac.space мертвы — убраны — не тратим тапы пользователя. */
+const INVIDIOUS_FALLBACK = ['https://yewtu.be', 'https://inv.nadeko.net'];
 
 async function getInvidiousInstances() {
   if (invidiousCache && invidiousCache.length) return invidiousCache;
+  if (invidiousApiDown) return INVIDIOUS_FALLBACK; // сработал в прошлый раз — сразу резерв
   const cached = loadJSON(LS_INSTANCES, null);
   if (cached && Array.isArray(cached.urls) && cached.urls.length && Date.now() - cached.ts < 12 * 3600 * 1000) {
     invidiousCache = cached.urls;
     return invidiousCache;
   }
-  invidiousCache = await fetchInvidiousInstances();
-  saveJSON(LS_INSTANCES, { urls: invidiousCache, ts: Date.now() });
-  return invidiousCache;
+  const fresh = await fetchInvidiousInstances();
+  if (fresh && fresh.length) {
+    invidiousCache = fresh;
+    // Кэшируем только РЕЗУЛЬТАТ API: резервный список не сохраняем,
+    // чтобы при следующем заходе страница снова попробовала живой API
+    // (автопочинка: вчерашний отказ не приживается на 12 часов).
+    saveJSON(LS_INSTANCES, { urls: fresh, ts: Date.now() });
+    return fresh;
+  }
+  invidiousApiDown = true; // резерв НЕ кэшируем: при следующем заходе API пробуется снова
+  return INVIDIOUS_FALLBACK;
 }
 
 async function fetchInvidiousInstances() {
@@ -193,9 +205,9 @@ async function fetchInvidiousInstances() {
       urls.push(u);
       if (urls.length >= 6) break;
     }
-    return urls.length ? urls : INVIDIOUS_FALLBACK;
+    return urls; // пусто → вызывющий подставит резерв и НЕ закэширует его
   } catch (err) {
-    return INVIDIOUS_FALLBACK;
+    return [];
   }
 }
 
@@ -207,6 +219,36 @@ async function fetchInvidiousInstances() {
    при недоступности файла отдаём старый кэш. */
 const AUTO_PROXY_TTL_MS = 6 * 3600 * 1000;
 let autoProxiesCache = null;
+
+/* Аварийное восстановление (автопочинка): если proxies.json недоступен И
+   кэш пуст, карточка Telegram не остаётся без прокси — используются 8
+   встроенных публичных прокси (лучшие по задержке последнего боевого
+   прогона CI). Формат записи: 'сервер|порт|публичный_параметр|метка'.
+   Секреты MTProto — публичные параметры подключения из открытых списков,
+   не учётные данные; при следующем успешном обновлении они заменяются
+   свежими из proxies.json автоматически. */
+const FALLBACK_PROXY_SEEDS = [
+  '51.158.201.116|443|083fe0c452e2407d835537872f097c54|seed',
+  '51.158.187.113|38443|ddca11911c0de0faffec7edbada55cab1e|seed',
+  '66.206.25.194|443|ddc2100744c7c9f87ce4c23e061499cd04|seed',
+  '87.248.144.50|2083|79e344818749bd7ac519130220c25d09|seed',
+  '87.248.144.49|2096|79e344818749bd7ac519130220c25d09|seed',
+  '177.202.67.229|443|ee59e09347d9a61afe7dfaa53d46d55bfd646576656c6f7065722e6e76696469612e636f6d|seed',
+  '79.137.196.223|443|eeee525b778775d1c3b1e2beb8af08e2017777772e636c6f7564666c6172652e636f6d|seed',
+  '79.137.196.223|8443|eeeeacd334a255675ccc880cb6b8c9caf07777772e636c6f7564666c6172652e636f6d|seed',
+];
+
+function fallbackProxies() {
+  const out = [];
+  for (const rec of FALLBACK_PROXY_SEEDS) {
+    const parts = String(rec).split('|');
+    if (parts.length < 3) continue;
+    const [server, port, sec] = parts;
+    if (!server || !/^[0-9a-fA-F]{32,}$/.test(sec || '')) continue;
+    out.push({ server: server, port: Number(port), secret: sec, src: 'seed' });
+  }
+  return out;
+}
 
 async function getAutoProxies() {
   if (autoProxiesCache && autoProxiesCache.length) return autoProxiesCache;
@@ -221,11 +263,15 @@ async function getAutoProxies() {
     const data = await res.json();
     const list = (Array.isArray(data) ? data : (data && data.proxies) || [])
       .filter((p) => p && p.server && p.port && p.secret);
+    if (!list.length) return fallbackProxies(); // файл пуст/битый — аварийный резерв
     saveJSON(LS_AUTO_PROXY, { ts: Date.now(), proxies: list });
     autoProxiesCache = list;
     return list;
   } catch (err) {
-    return (cached && Array.isArray(cached.proxies)) ? cached.proxies : [];
+    // Сеть/файл недоступны: старый кэш лучше seed'ов, но пустой кэш —
+    // хуже. Автопочинка: карточка никогда не остаётся без прокси.
+    if (cached && Array.isArray(cached.proxies) && cached.proxies.length) return cached.proxies;
+    return fallbackProxies();
   }
 }
 
@@ -252,11 +298,14 @@ async function getMethods(svc) {
         : new URLSearchParams({ server: String(p.server), port: String(p.port), secret: String(p.secret) });
       // CI ранжирует прокси по измеренной задержке TCP — показываем её.
       const msSuffix = p.ms ? ' (≈' + p.ms + ' мс)' : '';
+      // Аварийные встроенные seed'ы используются, только когда proxies.json мёртв
+      // и кэш пуст — помечаем это честно, чтобы пользователь знал источник.
+      const seedSuffix = p.src === 'seed' ? ' · резервный встроенный список' : '';
       methods.unshift({
         id: 'auto-proxy-' + i,
         label: isWeb
           ? 'WEB-proxy — трафик как у обычного HTTPS-сайта (экспериментально)'
-          : 'Автопрокси №' + item.n + ' — тап, затем «Подключить» в Telegram' + msSuffix,
+          : 'Автопрокси №' + item.n + ' — тап, затем «Подключить» в Telegram' + msSuffix + seedSuffix,
         url: 'tg://' + (isWeb ? 'webproxy?' : 'proxy?') + q.toString(),
         noProbe: true, // tg:// со страницы не проверяется; живость гарантирует источник
       });
@@ -459,6 +508,64 @@ async function copyText(text) {
   } catch (err) {
     return false;
   }
+}
+
+/* Автопочинка каналов подписки: два НЕЗАВИСИМЫХ CDN раздают одни и те же
+   файлы (jsDelivr и raw.githubusercontent). Страница сама измеряет, какой
+   канал жив от сети пользователя, и перенаправляет кнопки копирования на
+   рабочий — если основной заблокирован/лежит, пользователь ничего не
+   замечает. Тап по строке статуса — повторная проверка. */
+const SUBS_BASES = [
+  { id: 'jsdelivr', name: 'jsDelivr', base: 'https://cdn.jsdelivr.net/gh/indelingDanil/MyAppVPN-subs@output/' },
+  { id: 'mirror', name: 'резервное зеркало', base: 'https://raw.githubusercontent.com/indelingDanil/MyAppVPN-subs/output/' },
+];
+let subsChannelId = '';
+
+async function probeSubsChannel() {
+  const el = document.getElementById('subs-status');
+  if (!el) return;
+  el.textContent = '📡 Каналы подписки проверяются…';
+  let best = null; // { ch, n } — канал с наибольшим числом узлов
+  for (const ch of SUBS_BASES) {
+    let n = 0;
+    try {
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 7000);
+      try {
+        const res = await fetch(ch.base + 'mobile.txt', { cache: 'no-store', signal: ctl.signal, referrerPolicy: 'no-referrer' });
+        if (res.ok) {
+          const text = await res.text();
+          n = (text.match(/vless:\/\//g) || []).length;
+        }
+      } finally {
+        clearTimeout(timer); // таймер не переживает запрос — даже при ошибке
+      }
+    } catch (err) { /* канал молчит — пробуем следующий */ }
+    if (n > 0 && (!best || n > best.n)) best = { ch: ch, n: n };
+    if (best && best.n >= 10) break; // основной канал здоров — второй запрос не нужен
+  }
+  if (!best) {
+    subsChannelId = '';
+    el.textContent = '⚠ Оба канала подписки недоступны отсюда — жми «🆘 Резервная подписка» или включай WARP (кнопка «🚀 Включить в один тап» наверху). Кнопки выше копируют ссылки как обычно: твой клиент может дотянуться до них по своей сети.';
+    return;
+  }
+  subsChannelId = best.ch.id;
+  // Кнопки с data-path переключаются на живой канал; «Резервная
+  // подписка» (без data-path) — независимый источник, её не трогаем.
+  document.querySelectorAll('#subs [data-copy][data-path]').forEach((b) => {
+    const path = b.getAttribute('data-path') || '';
+    if (path) b.setAttribute('data-copy', best.ch.base + path);
+  });
+  el.textContent = best.n >= 10
+    ? '📡 Подписка жива: ' + best.n + ' узлов · канал: ' + best.ch.name + ' ✓' +
+      (best.ch.id === 'mirror' ? ' (основной канал недоступен — работаем через зеркало)' : '')
+    : '📡 Канал отвечает, но узлов мало (' + best.n + ') — попробуй «🆘 Резервная подписка»';
+}
+
+function initSubsChannel() {
+  const el = document.getElementById('subs-status');
+  if (el) el.addEventListener('click', () => { probeSubsChannel(); });
+  probeSubsChannel();
 }
 
 function initCopyButtons() {
@@ -1116,6 +1223,7 @@ async function init() {
   initCopyButtons();
   initNav();
   initOnboarding();
+  initSubsChannel(); // тихая проба каналов подписки + авто-переключение
   updateStatusStrip();
   checkWarp(); // тихая проверка: включён ли уже настоящий VPN (WARP)
 

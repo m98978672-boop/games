@@ -27,10 +27,12 @@ export function stepResident(state, motion, time, dt, occupied) {
 }
 export function residentAnimation(state,time,gait) {
   const age=time-state.hitAt;
-  if(age<state.recovery) {
-    const flinch=Math.sin(Math.PI*Math.min(1,age/.9));
-    const stun=state.balance===0?Math.max(0,Math.min(1,age*5,(state.recovery-age)*5)):0;
-    return {gait:0,lean:24*stun-22*Math.max(0,flinch),left:-72*Math.max(stun,flinch),right:-52*Math.max(stun,flinch),drop:.34*stun};
+  if(age>=0 && age<state.recovery) {
+    // Quick recoil, then recover gradually rather than holding a static bend.
+    const impact=Math.exp(-age*2.3)*Math.sin(Math.min(1,age/.08)*Math.PI/2);
+    const settle=Math.max(0,1-age/state.recovery);
+    const stun=state.balance===0?Math.max(0,Math.min(1,age*5,(state.recovery-age)*4)):0;
+    return {gait:0,lean:-29*impact+18*stun-4*settle,left:-72*impact-45*stun,right:-48*impact-38*stun,drop:.34*stun};
   }
   if(time<state.yieldUntil) return {gait:0,lean:0,left:-22,right:-30};
   return {gait,lean:0,left:0,right:0};
