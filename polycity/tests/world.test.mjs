@@ -142,7 +142,7 @@ test('у всех 25 пешеходов две руки, две ноги и со
     assert.ok(Math.abs(left.pitchDeg + right.pitchDeg) < 1e-8);
     assert.ok(left.pitchDeg * leg.pitchDeg < 0);
     assert.ok(actors.has(`${id}:leg:1`));
-    assert.ok(Math.hypot(left.x - right.x, left.y - right.y) > .55);
+    assert.ok(Math.abs(Math.hypot(left.x - right.x, left.y - right.y)-.410)<1e-8);
   }
 });
 
@@ -443,4 +443,12 @@ test('тренировочный импульс ограничен площад�
   assert.ok(body.pose(5.8).pitchDeg<-60);
   assert.equal(body.pose(8).pitchDeg,0);
   city.sparPose.fallAt=-Infinity;
+});
+
+test('старт вне машин и твёрдых объектов, дорожные предметы подписаны',()=>{
+  assert.equal(blocked(city,SPAWN.x,SPAWN.y,.62),false);
+  assert.equal(vehicleBlocks(city.van,SPAWN.x,SPAWN.y,.62),false);
+  assert.ok(Math.hypot(SPAWN.x-city.van.x,SPAWN.y-city.van.y)<3.1);
+  assert.equal(city.streetLabels.length,185);
+  assert.ok(city.streetLabels.every(p=>p.name && blocked(city,p.x,p.y)));
 });
