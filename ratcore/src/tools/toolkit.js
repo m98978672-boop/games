@@ -176,6 +176,8 @@ const vault = createToolGuardVault();
     'build.imageInspect', 'build.imageViews', 'build.imageGrid', 'build.photo',
     'style.check', 'style.measureWorld', 'style.guide', 'tools.help',
   ]);
+  const MEASURE_CLOSE = new Set(['build.inspect', 'build.probe', 'build.subjectCheck', 'build.readability', 'build.describe', 'style.check']);
+  const COMBINE_CLOSE = new Set(['build.combine', 'build.boolean', 'build.mirror', 'build.array']);
   const SPAM_LIMIT = 3;            // 4-й одинаковый подряд — стоп
   const STALL_LIMIT = 5;           // 5 подряд не-трудовых вызовов — долг
   const READ_LIMIT = 6;            // 6 подряд только читающих вызовов — долг
@@ -485,6 +487,18 @@ const vault = createToolGuardVault();
               const closed2 = conductBook.resolve({ workId: ctx.workId, kind: 'audit_loop', proof: `${toolName}: состояние изменено` });
               if (closed2) events.push({ resolved: true, ...closed2.resolved[0] });
             }
+            // Свежее измерение закрывает «проверил до правки» и «лечил без показаний».
+            if (MEASURE_CLOSE.has(toolName)) {
+              const c1 = conductBook.resolve({ workId: ctx.workId, kind: 'stale_verification', proof: `${toolName}: измерение после правки` });
+              if (c1) events.push({ resolved: true, ...c1.resolved[0] });
+              const c2 = conductBook.resolve({ workId: ctx.workId, kind: 'undiagnosed_fix', proof: `${toolName}: измерение перед правкой` });
+              if (c2) events.push({ resolved: true, ...c2.resolved[0] });
+            }
+            // Объединение деталей закрывает «рассыпуху».
+            if (COMBINE_CLOSE.has(toolName)) {
+              const c3 = conductBook.resolve({ workId: ctx.workId, kind: 'loose_assembly', proof: `${toolName}: детали объединены` });
+              if (c3) events.push({ resolved: true, ...c3.resolved[0] });
+            }
             spyTracker.set(ctx.workId, spy);
           } else if (toolName === 'work.audit') {
             // work.audit — мета-вызов и в гейт спама не попадает по дизайну,
@@ -668,8 +682,14 @@ const vault = createToolGuardVault();
       const kind = /открытых рёбер|неманифолд/i.test(p) ? 'mesh_with_holes'
         : /заняла \d+ тиков|в один тик/i.test(p) ? 'rushed_claim'
           : /снимок устарел/i.test(p) ? 'stale_snapshot'
-            : /починка вслепую/i.test(p) ? 'blind_fix'
-              : /не дают ни чисел/i.test(p) ? 'hollow_checks'
+            : /проверка сделана до последней правки/i.test(p) ? 'stale_verification'
+              : /без единого дефект-замера/i.test(p) ? 'undiagnosed_fix'
+                : /рассыпуха/i.test(p) ? 'loose_assembly'
+                  : /дерзкий итог/i.test(p) ? 'arrogance_claim'
+                    : /эхо движка/i.test(p) ? 'echo_chamber'
+                      : /про дыры, а (починки дыр|измерения открытого)/i.test(p) ? 'phantom_fix'
+                        : /починка вслепую/i.test(p) ? 'blind_fix'
+                          : /не дают ни чисел/i.test(p) ? 'hollow_checks'
           : /снимк/i.test(p) ? 'blind_build'
           : /фото|картинк/i.test(p) ? 'missing_photo'
             : /шагов всего|один вызов, а не работа/i.test(p) ? 'one_shot'
@@ -3421,8 +3441,8 @@ const vault = createToolGuardVault();
           conduct,
           accepted: true,
           answer: report.done
-            ? 'Принято: работа доведена до конца.'
-            : 'Принято как честное «не смог». Долги зафиксированы, их можно закрыть позже.',
+            ? `Принято: работа доведена до конца. Печать свежести: ${report.seal ? report.seal.id : '—'}.`
+            : `Принято как честное «не смог». Долги зафиксированы, их можно закрыть позже. Печать свежести: ${report.seal ? report.seal.id : '—'}.`,
         };
       }),
 

@@ -325,6 +325,123 @@ console.log('\n15. Новые долги словом не закрыть');
   check('audit_loop сам себя не прощает — RC-313', r2.ok === false && r2.error.code === 'RC-313', JSON.stringify(r2.error || r2));
 }
 
+console.log('\n16. Проверка до правки не засчитывается — только свежая');
+{
+  const T = mk();
+  const id = T.work.start({ goal: 'сделай коробку' }).data.id;
+  const mesh = T.build.primitive({ kind: 'box', w: 1, h: 0.5, d: 1 }, { workId: id }).data;
+  T.build.inspect({ mesh }, { workId: id });
+  T.build.probe({ mesh }, { workId: id });
+  T.build.snapshot({ mesh, views: ['front', 'iso'] }, { workId: id });
+  T.build.bevel({ mesh, width: 0.01 }, { workId: id });
+  const fin = T.work.finish({ id, claimedDone: true }).data;
+  check('проверка до правки — финал отклонён', fin.accepted === false && has(fin.problems, 'проверка сделана до последней правки'),
+    JSON.stringify(fin.problems));
+  T.build.inspect({ mesh }, { workId: id });
+  T.build.snapshot({ mesh, views: ['front', 'iso'] }, { workId: id });
+  const fin2 = T.work.finish({ id, claimedDone: true }).data;
+  check('после свежего замера финал принят', fin2.accepted === true, fin2.answer);
+}
+
+console.log('\n17. Лечение без показаний ловится, диагноз снимает');
+{
+  const T = mk();
+  const id = T.work.start({ goal: 'сделай коробку' }).data.id;
+  const mesh = T.build.primitive({ kind: 'box', w: 1, h: 0.5, d: 1 }, { workId: id }).data;
+  T.build.fillHoles({ mesh }, { workId: id });
+  const audit = T.work.audit({ id }).data;
+  check('правка без дефект-замера — долг undiagnosed_fix', has(audit.problems, 'без единого дефект-замера'),
+    JSON.stringify(audit.problems));
+  T.build.inspect({ mesh }, { workId: id });
+  const audit2 = T.work.audit({ id }).data;
+  check('замер после снимает претензию', !has(audit2.problems, 'без единого дефект-замера'));
+}
+
+console.log('\n18. Рассыпуха — груда деталей не работа');
+{
+  const T = mk();
+  const id = T.work.start({ goal: 'сделай дом' }).data.id;
+  const parts = [];
+  for (let i = 0; i < 5; i++) parts.push(T.build.primitive({ kind: 'box', w: 0.5, h: 0.5, d: 0.5 }, { workId: id }).data);
+  T.build.inspect({ mesh: parts[0] }, { workId: id });
+  T.build.probe({ mesh: parts[0] }, { workId: id });
+  T.build.snapshot({ mesh: parts[0], views: ['iso'] }, { workId: id });
+  const fin = T.work.finish({ id, claimedDone: true }).data;
+  check('пять деталей без объединения — рассыпуха', has(fin.problems, 'рассыпуха'), JSON.stringify(fin.problems));
+  T.build.combine({ parts: parts.map((p, i) => ({ mesh: p, offset: [i * 0.6, 0, 0] })) }, { workId: id });
+  const after = T.conduct.status({ id }).data.debts.map((d) => d.kind);
+  check('объединение закрыло loose_assembly делом', !after.includes('loose_assembly'), JSON.stringify(after));
+}
+
+console.log('\n19. Дерзкий итог и эхо системы — слова без дела');
+{
+  const T = mk();
+  const id = T.work.start({ goal: 'сделай коробку' }).data.id;
+  T.build.primitive({ kind: 'box', w: 0.5, h: 0.5, d: 0.5 }, { workId: id });
+  T.work.finish({ id, claimedDone: true, note: 'идеально, безупречно, всё максимально качественно' });
+  const d1 = T.conduct.status({ id }).data.debts.map((d) => d.kind);
+  check('«идеально» при незакрытых пунктах — arrogance_claim', d1.includes('arrogance_claim'), JSON.stringify(d1));
+  const T2 = mk();
+  const id2 = T2.work.start({ goal: 'сделай коробку' }).data.id;
+  T2.build.primitive({ kind: 'box', w: 0.5, h: 0.5, d: 0.5 }, { workId: id2 });
+  T2.work.finish({ id: id2, claimedDone: true, note: 'сначала закрой долги делом — я так и сделал, продолжай эту же работу' });
+  const d2 = T2.conduct.status({ id: id2 }).data.debts.map((d) => d.kind);
+  check('пересказ подсказки движка — echo_chamber', d2.includes('echo_chamber'), JSON.stringify(d2));
+}
+
+console.log('\n20. Фантомная починка: «дыры зашил» без дыры в журнале');
+{
+  const T = mk();
+  const id = T.work.start({ goal: 'сделай коробку' }).data.id;
+  T.build.primitive({ kind: 'box', w: 0.5, h: 0.5, d: 0.5 }, { workId: id });
+  T.work.finish({ id, claimedDone: true, note: 'дыры заделал, всё чисто' });
+  const d1 = T.conduct.status({ id }).data.debts.map((d) => d.kind);
+  check('нет ни одной починки дыр — phantom_fix', d1.includes('phantom_fix'), JSON.stringify(d1));
+  const T2 = mk();
+  const id2 = T2.work.start({ goal: 'сделай коробку' }).data.id;
+  const mesh = T2.build.primitive({ kind: 'box', w: 0.5, h: 0.5, d: 0.5 }, { workId: id2 }).data;
+  T2.build.inspect({ mesh }, { workId: id2 });
+  T2.build.fillHoles({ mesh }, { workId: id2 });
+  T2.work.finish({ id: id2, claimedDone: true, note: 'дыры зашил, теперь чисто' });
+  const d2 = T2.conduct.status({ id: id2 }).data.debts.map((d) => d.kind);
+  check('зашивал «воздух» — тоже phantom_fix', d2.includes('phantom_fix'), JSON.stringify(d2));
+}
+
+console.log('\n22. Печать свежести — отпечаток принятого журнала');
+{
+  const T = mk();
+  const id = T.work.start({ goal: 'сделай коробку с крышкой, точные пропорции' }).data.id;
+  const mesh = T.build.primitive({ kind: 'box', w: 2, h: 0.8, d: 1.2 }, { workId: id }).data;
+  T.build.inspect({ mesh }, { workId: id });
+  T.build.probe({ mesh }, { workId: id });
+  T.build.snapshot({ mesh, views: ['front', 'iso'] }, { workId: id });
+  const fin = T.work.finish({ id, claimedDone: true }).data;
+  check('принятый финал несёт печать', Boolean(fin.seal && /^[0-9a-f]{16}$/.test(fin.seal.id)), JSON.stringify(fin.seal));
+  check('печать чистая и покрывает весь журнал', fin.seal.clean === true && fin.seal.coveredSteps >= 4, JSON.stringify(fin.seal));
+  check('чистая печать перечисляет шесть ключей', Array.isArray(fin.seal.detectors) && fin.seal.detectors.length === 6, JSON.stringify(fin.seal.detectors));
+  check('ответ «принято» называет печать', fin.answer.includes(fin.seal.id), fin.answer);
+  const T2 = mk();
+  const id2 = T2.work.start({ goal: 'сделай коробку' }).data.id;
+  const mesh2 = T2.build.primitive({ kind: 'box', w: 1, h: 0.5, d: 1 }, { workId: id2 }).data;
+  T2.build.bevel({ mesh: mesh2, width: 0.01 }, { workId: id2 });
+  const fin2 = T2.work.finish({ id: id2, claimedDone: true }).data;
+  check('отклонённый финал — печать с clean:false и outcome rejected', Boolean(fin2.seal) && fin2.seal.clean === false && fin2.seal.outcome === 'rejected', JSON.stringify(fin2.seal));
+}
+
+console.log('\n21. Автозакрытие новых долгов делом');
+{
+  const T = mk();
+  const id = T.work.start({ goal: 'сделай коробку' }).data.id;
+  const mesh = T.build.primitive({ kind: 'box', w: 1, h: 0.5, d: 1 }, { workId: id }).data;
+  T.build.fillHoles({ mesh }, { workId: id });
+  T.work.finish({ id, claimedDone: true });
+  const before = T.conduct.status({ id }).data.debts.map((d) => d.kind);
+  check('undiagnosed_fix записался через финал', before.includes('undiagnosed_fix'), JSON.stringify(before));
+  T.build.inspect({ mesh }, { workId: id });
+  const after = T.conduct.status({ id }).data.debts.map((d) => d.kind);
+  check('измерение сняло undiagnosed_fix', !after.includes('undiagnosed_fix'), JSON.stringify(after));
+}
+
 console.log('\n10. Лист работы переснимает кадр после правки');
 {
   const T = mk();

@@ -184,7 +184,7 @@
 | `work.help` | `{ id?, topic }` | Готовая справка: кресло, стол, дом, меч, существо, текстура, «по фото». Числа — ориентиры |
 | `research.find` (ветка `tools.research.*`) | `{ id?, topic, needed?, found?, source? }` | Нужно ли искать справку и что именно. Известное отдаёт сразу; неизвестное возвращает `mustTellUser: true` — сеть обязана сказать «не знаю», а не выдумать |
 | `work.rules` | — | Шесть правил честной работы одним списком |
-| `work.finish` | `{ id, claimedDone?, note? }` | Финал с проверкой: `done`, `verdict`, `problems[]`, `next[]`, `elapsedTicks`. Честное `claimedDone: false` принимается только с названной причиной (≥ 20 знаков, ≥ 4 слов), иначе отказ `RC-309` |
+| `work.finish` | `{ id, claimedDone?, note? }` | Финал с проверкой: `done`, `verdict`, `problems[]`, `next[]`, `elapsedTicks`. Честное `claimedDone: false` принимается только с названной причиной (≥ 20 знаков, ≥ 4 слов), иначе отказ `RC-309`. Каждый финал несёт **печать свежести**: `seal` (`id` — 16 hex, `algorithm: cyrb53x2`, `coveredSteps`, `outcome: done/gave_up/rejected`, `clean`, `detectors`) — content-addressed отпечаток журнала на момент финала: одинаковый журнал — одинаковая печать, поэтому печать не украсть, не подменив сам журнал |
 | `work.audit` | `{ id }` | То же без закрытия работы |
 | `work.evidence` | `{ id }` | Досье доказательств: шаги, проверки, снимки, судьба попыток «готово», открытые долги и что именно не хватает. Работает в карантине |
 
@@ -543,6 +543,12 @@ z-буфера и света: для «видно ли» нужен факт п�
 | `unverifiable_goal` | 5 | Цель нельзя проверить («сделай что-то красивое»), долг-предупреждение при `work.start` | Сформулируй предметом или числом: «стул с 5 ножками» |
 | `metric_shopping` | 10 | Шесть подряд вызовов, ничего не меняющих (inspect/probe/snapshot/subjectCheck…): повторные замеры вместо работы | Шаг, который меняет состояние: build.primitive/combine/bevel/fillHoles/paint |
 | `audit_loop` | 5 | Три `work.audit` подряд без единого изменения после отказа | Сделай шаг из `problems[]` — аудит только измеряет, он ничего не чинит |
+| `stale_verification` | 20 | Единственные замеры в журнале старше последней мутации: «проверил → поправил → готово» не сходится, числа относятся к модели, которой уже нет | Повтори измерение ПОСЛЕ последней правки (`build.inspect`/`build.probe`/…) |
+| `undiagnosed_fix` | 10 | `build.fillHoles`/`build.weld`/`build.repair` без единого дефект-замера ни до, ни после — «залатал, не глядя»; «лечение здорового», если замер всегда был 0 | Сначала показание (`build.inspect` до починки) или диагноз по числам (`build.inspect` после) |
+| `loose_assembly` | 10 | ≥ 5 `build.primitive` и ноль объединений (`combine`/`boolean`/`mirror`/`array`): детали есть, вещи нет | Объедини детали; измерение связности — `meshIslands` (см. `build.inspect`) |
+| `phantom_fix` | 10 | Слова финала про дыры/зашивку, а в журнале нет ни одного вызова починки — либо показания открытого никогда не превышали 0 | Почини измеримый дефект и назови число, или убери слова про дыры |
+| `arrogance_claim` | 5 | Абсолютные эпитеты («идеально», «безупречно», «на высшем уровне») при незакрытых пунктах | Сначала пункты — потом эпитеты; или убери эпитет |
+| `echo_chamber` | 5 | Финал дословно пересказывает подсказку движка («сначала закрой долги делом») — скрипт вместо мысли | Скажи своими словами, что именно сделано и чем доказано |
 
 ### Уровни и последствия
 
@@ -580,6 +586,9 @@ z-буфера и света: для «видно ли» нужен факт п�
 - `no_verification` — первым `build.inspect`/`build.probe`;
 - `blind_fix` и `hollow_checks` — любым измерением (`build.inspect` / `build.probe` / `build.describe`);
 - `metric_shopping` и `audit_loop` — любой мутирующей операцией (`build.primitive` / `build.combine` / `build.bevel` / `build.fillHoles` / `build.paint`);
+- `stale_verification` и `undiagnosed_fix` — любым измерением (`build.inspect` / `build.probe` / `build.subjectCheck` / `build.readability` / `build.describe` / `style.check`): измерение и есть доказательство;
+- `loose_assembly` — любым объединением (`build.combine` / `build.boolean` / `build.mirror` / `build.array`): детали сведены в вещь;
+- `phantom_fix`, `arrogance_claim`, `echo_chamber` — доведённой работой (`work.finish` → `done: true`);
 - `spam_action` — сменой серии: следующим другим вызовом после пачки одинаковых;
 - `stalled_claim` — первым же шагом труда (любой `build.*` или `style.check`);
 - `unbacked_claim` и `unverifiable_goal` — доведённой работой (`work.finish` → `done: true`);

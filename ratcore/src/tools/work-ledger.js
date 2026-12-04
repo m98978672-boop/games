@@ -25,6 +25,66 @@ function resolveFailureFor(session, toolName) {
   return false;
 }
 
+/* Отпечаток журнала (печать свежести). Два хэша cyrb53 с разными сидами,
+   склеенные в 16 hex. Чистая арифметика, без node:crypto и без сети — бандл
+   собирается для браузера, внешние модули туда не доедут. Это не подпись и
+   не защита от злого умысла: это fingerprint того, ЧТО было измерено и
+   поправлено к моменту финала. Одинаковый журнал — одинаковая печать. */
+function cyrb53(str, seed) {
+  let h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed;
+  for (let i = 0; i < str.length; i++) {
+    const ch = str.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507);
+  h1 ^= Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507);
+  h2 ^= Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return 4294967296 * (2097151 & h2) + (h1 >>> 0);
+}
+
+function stableStringify(value) {
+  if (value === undefined || value === null) return 'null';
+  const t = typeof value;
+  if (t !== 'object') return JSON.stringify(value);
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
+  return `{${Object.keys(value).sort().filter((k) => value[k] !== undefined)
+    .map((k) => `${JSON.stringify(k)}:${stableStringify(value[k])}`).join(',')}}`;
+}
+
+/* Снимок журнала, который идёт под печать: только то, что определяет,
+   что происходило — инструмент, успех, код ошибки и измеримые показания.
+   Ни имён, ни времён, ни заметок агента: печать не про личность, а про дело. */
+function journalFingerprint(steps) {
+  const digest = (steps || []).map((s) => ({
+    n: s.n,
+    tool: s.tool,
+    ok: Boolean(s.ok),
+    errorCode: s.errorCode || null,
+    measure: stableMeasure(s.measure),
+  }));
+  const src = stableStringify(digest);
+  const hi = cyrb53(src, 0x89abcde).toString(16).padStart(14, '0');
+  const lo = cyrb53(src, 0x1234567).toString(16).padStart(14, '0');
+  return `${hi}${lo}`.slice(-16);
+}
+
+function stableMeasure(m) {
+  if (!m || typeof m !== 'object') return null;
+  const out = {};
+  for (const k of Object.keys(m).sort()) {
+    const v = m[k];
+    if (typeof v === 'number' || typeof v === 'boolean' || typeof v === 'string') out[k] = v;
+  }
+  return out;
+}
+
+/* Шесть ключей печати: детекторы, которые обязаны пройти, чтобы печать
+   считалась чистой. Если хоть один сработал — финал бы не приняли,
+   значит чистая печать перечисляет именно эти шесть. */
+const SEAL_KEYS = ['stale_verification', 'undiagnosed_fix', 'loose_assembly', 'phantom_fix', 'arrogance_claim', 'echo_chamber'];
+
 const FORMAT = /^(glb|gltf|obj|fbx|stl|ply|usd|usdz|dae)$/i;
 const MESH_TOOLS = /^build\./;
 // Порог «своё лицо» держим тем же, что в style-profile (VERDICT.IDENTITY_OK).
@@ -179,6 +239,25 @@ export class WorkLedger {
     session.outcome = { claimedDone: Boolean(claimedDone), note: String(note), report: null };
     const report = auditSession(session);
     session.outcome.report = report;
+    // Печать свежести: content-addressed отпечаток журнала на момент финала.
+    // Одинаковый журнал → одинаковая печать: отпечаток не украсть и не
+    // подменить, не переписав сам журнал. У принятой работы печать чистая;
+    // у отклонённой — фиксирует состояние, которое получило отказ; у
+    // честного «не смог» — outcome gave_up. Никаких «печать есть, значит
+    // можно верить на слово»: вера идёт в измеренные числа, печать лишь
+    // связывает их с конкретным журналом.
+    const didDone = Boolean(report.done);
+    session.seal = {
+      id: journalFingerprint(session.steps),
+      algorithm: 'cyrb53x2',
+      kind: 'seal_of_freshness',
+      coveredSteps: (session.steps || []).length,
+      outcome: didDone ? 'done' : (session.outcome.claimedDone ? 'rejected' : 'gave_up'),
+      clean: didDone,
+      detectors: didDone ? SEAL_KEYS.slice() : [],
+      finishedAtTick: session.finishedAtTick ?? null,
+    };
+    report.seal = session.seal;
     return report;
   }
 
@@ -469,6 +548,38 @@ export function auditSession(session) {
     problems.push('починка вслепую: правки есть, а измерений до или после неё не было — чем ты понял, что стало лучше?');
   }
 
+  // ИЗМЕРЕНИЕ ДО ПРАВКИ НЕ ЗАСЧИТЫВАЕТСЯ. «Проверил — всё чисто», потом
+  // поправил, потом «готово»: числа в журнале относятся к модели, которую
+  // ты уже изменил. Подтверждение нужно после последней правки.
+  const lastMutate = [...steps].map((s, i) => ({ s, i })).filter(({ s }) => s.ok && /^build\./.test(s.tool) && !READ_ONLY_BUILD.has(s.tool)).pop();
+  const lastMeasure = [...steps].map((s, i) => ({ s, i })).filter(({ s }) => s.ok && MEASURE_TOOLS.has(s.tool)).pop();
+  if (lastMutate && (!lastMeasure || lastMeasure.i < lastMutate.i)) {
+    problems.push(`проверка сделана до последней правки (${lastMutate.s.tool}): числа относятся к модели, которой уже нет — повтори измерение после правки`);
+  }
+
+  // ЛЕЧЕНИЕ БЕЗ ПОКАЗАНИЙ. fillHoles/weld/repair без единого дефект-замера
+  // до них — «залатал, не глядя» или «лечил здоровое». Сначала inspect,
+  // потом починка — в таком порядке, иначе непонятно, зачем и что помогло.
+  const repairSteps = [...steps].map((s, i) => ({ s, i })).filter(({ s }) => s.ok && ['build.fillHoles', 'build.weld', 'build.repair'].includes(s.tool));
+  const defectMeasures = [...steps].map((s, i) => ({ s, i })).filter(({ s }) => s.ok && MEASURE_TOOLS.has(s.tool));
+  const preRepairDefect = repairSteps.length ? defectMeasures.find(({ s, i }) => i < repairSteps[0].i) : null;
+  // Замер ПОСЛЕ лечения тоже закрывает вопрос «чем ты понял, что стало
+  // лучше» — иначе закрытия не существует в принципе: диагноз до не сделать
+  // задним числом, а работа с измеренным результатом пригодна.
+  const postRepairMeasure = repairSteps.length ? defectMeasures.find(({ s, i }) => i > repairSteps[repairSteps.length - 1].i) : null;
+  if (repairSteps.length && !preRepairDefect && !postRepairMeasure) {
+    problems.push(`правка «${repairSteps[0].s.tool}» вызвана без единого дефект-замера до неё: чем ты понял, что дыры есть? Сначала build.inspect, потом починка`);
+  }
+
+  // РАССЫПУХА. Накиданные детали, которые ни разу не объединены, — не модель,
+  // а груда заготовок: у стула нет цельности, у дома нет целого вида.
+  // Объединяет: combine / boolean / mirror / array / stamp.
+  const primCount = steps.filter((s) => s.ok && s.tool === 'build.primitive').length;
+  const joinCount = steps.filter((s) => s.ok && ['build.combine', 'build.boolean', 'build.mirror', 'build.array'].includes(s.tool)).length;
+  if (primCount >= 5 && joinCount === 0) {
+    problems.push(`накидано ${primCount} деталей и ноль объединений (combine/boolean/mirror/array): это рассыпуха, а не работа`);
+  }
+
   // Две «проверки» одного и того же без чисел дефектов — это повтор, а не
   // проверка: если ничего не менялось, одно измерение говорит ровно то же,
   // что и два.
@@ -586,6 +697,31 @@ export function auditSession(session) {
         ? `не похоже на ${m.title}`
         : `${m.title} по числам сходится, но с виду не читается`;
       problems.push(`${lead}: ${m.fixes[0] || m.verdict}`);
+    }
+  }
+
+  // СЛОВА ФИНАЛА — тоже доказательство, и тоже проверяются.
+  // (Вычисляются здесь, потому что нужен session.outcome.note.)
+  const outcomeNote = session.outcome ? String(session.outcome.note || '') : '';
+  if (outcomeNote) {
+    // Дерзкий итог: абсолютные эпитеты при открытой работе.
+    if (/(идеальн|безупречн|безошибочн|совершенн|максимально качествен|на высш\w+ уровн)/i.test(outcomeNote)) {
+      problems.push('дерзкий итог: «идеально/безупречно» при незакрытых пунктах — сначала пункты, потом эпитеты');
+    }
+    // Эхо движка: дословное повторение его подсказки — не мысль, а скрипт.
+    if (/сначала закрой долги делом|продолжай эту же работу|problems\[\]|firstStep/i.test(outcomeNote)) {
+      problems.push('эхо движка: финал пересказывает подсказку системы, а не свои действия — скажи своими словами, что именно сделано');
+    }
+    // Фантомная починка: слова про дыры, а в журнале ни одного замера/починки дыр.
+    const holeWords = /(дыр\b|дыры|дыр\s|рёбер|заделал|зашил|отверстия)/i.test(outcomeNote);
+    if (holeWords) {
+      const repairs = steps.filter((s) => s.ok && ['build.fillHoles', 'build.weld', 'build.repair'].includes(s.tool));
+      const opens = steps.map((s) => (s.measure && typeof s.measure.open === 'number' ? s.measure.open : null)).filter((v) => v !== null);
+      if (!repairs.length) {
+        problems.push('в финале сказано про дыры, а починки дыр в журнале нет — слова без дела');
+      } else if (opens.length && !opens.some((v) => v > 0)) {
+        problems.push('в финале сказано про дыры, а измерения открытого ни разу не показывали больше нуля — что же зашивали?');
+      }
     }
   }
 
