@@ -119,6 +119,8 @@
                 <span class="sr-only">Индекс интернета</span>
                 <select id="filter-engine" aria-label="Поисковый индекс">
                   <option value="all">Индекс: весь интернет</option>
+                  <option value="dailymotion">Dailymotion (без цензуры)</option>
+                  <option value="youtube">YouTube (через открытый API)</option>
                   <option value="peertube">PeerTube (без цензуры)</option>
                   <option value="archive">Internet Archive (фильмы/клипы)</option>
                   <option value="wikimedia">Wikimedia (прямой WebM)</option>
@@ -168,6 +170,10 @@
 
           <div class="tag-strip" id="tag-chips" role="group" aria-label="Быстрые теги"></div>
           <div class="active-pills" id="active-pills"></div>
+          <div class="compact-empty" id="url-quick-bar" hidden>
+            <span id="url-quick-text">Обнаружена ссылка на видео — можно открыть её прямо во встроенном плеере.</span>
+            <button class="btn btn-sm btn-primary" id="url-quick-open" type="button">▶ Смотреть сейчас</button>
+          </div>
         </section>
 
         <!-- Продолжить просмотр -->

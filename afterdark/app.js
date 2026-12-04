@@ -125,6 +125,7 @@ const el = {
   catalogTitle: $('#catalog-title'), resultLine: $('#result-line'),
   chips: $('#chips'), tagChips: $('#tag-chips'),
   activePills: $('#active-pills'), resetInline: $('#reset-filters-inline'),
+  urlQuickBar: $('#url-quick-bar'), urlQuickText: $('#url-quick-text'), urlQuickOpen: $('#url-quick-open'),
   copySelectionLink: $('#copy-selection-link'),
   viewTabs: $$('#view-tabs [data-mode]'),
   webSection: $('#web-section'), webTitle: $('#web-title'), webSub: $('#web-sub'),
@@ -528,13 +529,14 @@ async function runWebSearch(append = false) {
   }
 
   el.webGrid.classList.toggle('is-shorts', state.nav === 'shorts');
+  const statsStr = res.stats && res.stats.length ? ` (${res.stats.join(' · ')})` : '';
   el.webSub.textContent = webResults.length
-    ? `Найдено ${webResults.length} видео ${label} · ${state.uncensored ? 'режим без цензуры' : 'безопасный режим'}`
+    ? `Найдено ${webResults.length} видео ${label}${statsStr}`
     : `Нет прямых выдач по «${ctx.query}» — смотрите поиск по всем видеохостингам ниже`;
   el.loadMoreWrap.hidden = fresh.length < 6;
 
   if (res.errors && res.errors.length && !webResults.length) {
-    el.webNotices.innerHTML = `<div class="feed-notice"><span>Внешние индексы (${esc(res.errors.join(', '))}) сейчас недоступны из браузера. Используйте карточки прямого поиска по видеохостингам ниже или локальный каталог.</span></div>`;
+    el.webNotices.innerHTML = `<div class="feed-notice"><span>Внешние индексы (${esc(res.errors.join(', '))}) сейчас не ответили. Откройте прямой поиск по VK Видео, Mail.ru Видео, Яндексу и YouTube ниже или вставьте ссылку на видео в поиск.</span></div>`;
     el.webNotices.hidden = false;
   } else {
     el.webNotices.hidden = true;
@@ -731,17 +733,65 @@ function updateNavBadges() {
   if (el.sourcesCount) el.sourcesCount.textContent = store.sources.filter((s) => s && s.enabled).length;
 }
 
+function checkUrlQuickBar() {
+  if (!el.urlQuickBar || !LinkGen) return;
+  const q = state.query.trim();
+  const isUrl = LinkGen.isSafeExternalUrl(q);
+  if (!isUrl) {
+    el.urlQuickBar.hidden = true;
+    return;
+  }
+  const embed = LinkGen.parseVideoEmbedUrl(q);
+  const direct = /\.(mp4|webm|ogg|mov|m4v)(\?|$)/i.test(q);
+  if (embed || direct) {
+    el.urlQuickText.textContent = embed
+      ? `Распознано видео ${embed.platform} — можно сразу включить во встроенном плеере.`
+      : 'Обнаружен прямой видеофайл — можно сразу воспроизвести в плеере.';
+    el.urlQuickBar.hidden = false;
+  } else {
+    el.urlQuickBar.hidden = true;
+  }
+}
+
+function playPastedUrl(rawUrl) {
+  if (!LinkGen || !LinkGen.isSafeExternalUrl(rawUrl)) return false;
+  const embed = LinkGen.parseVideoEmbedUrl(rawUrl);
+  const direct = /\.(mp4|webm|ogg|mov|m4v)(\?|$)/i.test(rawUrl);
+  if (!embed && !direct) return false;
+  const id = 'quick-' + Date.now().toString(36);
+  const title = embed ? `Видео с ${embed.platform}` : LinkGen.hostLabel(rawUrl);
+  const poster = embed?.poster || LinkGen.generatePreviewDataUrl({ title, category: 'Видео', sourceName: embed ? embed.platform : 'Видео' });
+  const item = {
+    id, title, category: 'Моё', tags: ['ссылка'], duration: 0,
+    orientation: embed?.orientation || 'landscape',
+    poster, fallbackPoster: poster,
+    sources: direct ? [{ label: 'Авто', src: rawUrl }] : [],
+    embedUrl: embed ? embed.embedUrl : '',
+    externalUrl: rawUrl,
+    channel: embed ? embed.platform : LinkGen.hostLabel(rawUrl),
+    provider: embed ? embed.platform : 'Прямой поток',
+    views: 0, likes: 0, rating: 5, addedDaysAgo: 0,
+    description: `Открыто по прямой ссылке: ${rawUrl}`,
+  };
+  webVideosById.set(id, item);
+  location.hash = '#/watch/' + encodeURIComponent(id);
+  return true;
+}
+
+el.urlQuickOpen?.addEventListener('click', () => playPastedUrl(state.query.trim()));
+
 function renderAll(triggerWebSearch = false, syncHash = true) {
   el.catalogTitle.textContent = state.query.trim()
     ? `Поиск: «${state.query.trim()}»`
     : (state.category !== 'Все' ? `${state.category} — видео` : (NAV_TITLES[state.nav] || 'Главная'));
   el.resultLine.textContent = state.uncensored
-    ? 'Режим поиска без цензуры активен · PeerTube + Archive.org + Wikimedia + все видеохостинги'
+    ? 'Поиск без цензуры активен · Dailymotion + YouTube + PeerTube + Archive.org + Wikimedia + все видеохостинги'
     : 'Безопасный поиск включён · переключить можно в шапке';
 
   renderChips();
   renderTagChips();
   renderActivePills();
+  checkUrlQuickBar();
   renderSideCategories();
   updateNavBadges();
   renderContinue();
@@ -924,6 +974,7 @@ el.searchForm.addEventListener('submit', (e) => {
   e.preventDefault();
   el.searchSuggest.hidden = true;
   state.query = el.search.value.trim();
+  if (playPastedUrl(state.query)) return;
   if (!el.viewWatch.hidden) location.hash = LinkGen ? LinkGen.buildFilterHash(state) : '#/';
   else renderAll(true);
 });
