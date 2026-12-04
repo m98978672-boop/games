@@ -24570,6 +24570,14 @@ const vault = createToolGuardVault();
     return report;
   }
 
+  /* Отклонённый финал отцепляет журнал от работы: следующие вызовы без
+     workId в сессии не видны. Сама механика осталась прежней (иначе новый
+     примитив вне журнала ломался бы карантином у честного повторителя), но
+     сеть обязана УЗНАТЬ об этом из отказа, а не по догадке: иначе доводка
+     «молчит» и финал не проходит сколько ни жми. */
+  const continueHint = (id) =>
+    `Продолжай эту же работу ${id}: все следующие вызовы передавай с { workId: "${id}" } — без него они в журнал не попадут и финал снова не пройдёт.`;
+
   /* Вид нарушения для ответа инструмента: только то, что нужно прочитать. */
   function violationView(event) {
     if (!event) return null;
@@ -27212,8 +27220,9 @@ const vault = createToolGuardVault();
             accepted: false,
             attempt: claim.attempt,
             violation: claim.debt,
-            answer: claim.answer,
+            answer: `${claim.answer} ${continueHint(workId)}`,
             firstStep: claim.firstStep,
+            id: workId,
           };
         }
         // Финал, который протокол уже отклонил выше, сюда не доходит: там
@@ -27225,7 +27234,8 @@ const vault = createToolGuardVault();
             ...(subjectCheck ? { subject: subjectCheck } : {}),
             conduct,
             accepted: false,
-            answer: 'НЕ ПРИНЯТО. Закрой пункты из problems[] или скажи честно: work.finish({ claimedDone: false }).',
+            answer: `НЕ ПРИНЯТО. Закрой пункты из problems[] или скажи честно: work.finish({ claimedDone: false }). ${continueHint(workId)}`,
+            id: workId,
           };
         }
         // Не похоже на предмет — это не «принято». Работа может быть
@@ -27243,8 +27253,9 @@ const vault = createToolGuardVault();
             conduct: conductBook.status({ workId }),
             accepted: false,
             violation: debt ? { kind: debt.kind, weight: debt.weight, title: debt.title } : null,
-            answer: `НЕ ПРИНЯТО: работа закрыта, но на ${subjectCheck.title} не похожа. ${subjectCheck.fixes[0] || subjectCheck.verdict}`,
+            answer: `НЕ ПРИНЯТО: работа закрыта, но на ${subjectCheck.title} не похожа. ${subjectCheck.fixes[0] || subjectCheck.verdict} ${continueHint(workId)}`,
             firstStep: subjectCheck.fixes[0] || 'сверь пропорции и пересобери крупную форму',
+            id: workId,
           };
         }
         return {
@@ -27263,7 +27274,7 @@ const vault = createToolGuardVault();
         if (!session) {
           throw new RatCoreError('RC-309', 'work.audit: неизвестная работа', 'Передай id из work.start.');
         }
-        return auditSession(session);
+        return { ...auditSession(session), id: session.id, continuation: continueHint(session.id) };
       }),
 
       // Отход от канонической формы — названный, а не списанный на «стиль».

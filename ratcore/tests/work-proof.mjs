@@ -83,6 +83,8 @@ console.log('\n2.5. Поспешность: новое правило работ
     `spread=${f.spreadTicks} burst=${f.maxBurst}`);
   check('поспешность записана как rushed_claim', f.conduct.debts.some((d) => d.kind === 'rushed_claim'),
     JSON.stringify(f.conduct.debts.map((d) => d.kind)));
+  check('отказ объясняет, как доводить работу: передай workId',
+    /workId/.test(f.answer || ''), f.answer);
 }
 {
   // Честный цикл, сделанный на одном тике при идущих часах, — не поспешность:
