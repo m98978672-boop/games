@@ -6,9 +6,9 @@
     "games": 236,
     "storefront": 20,
     "collection": 216,
-    "files": 2217,
-    "totalBytes": 54981714,
-    "chunks": 408,
+    "files": 2227,
+    "totalBytes": 56007853,
+    "chunks": 412,
     "blockedFiles": 5
   },
   "games": [
@@ -21,11 +21,11 @@
       "play": "polycity/index.html",
       "cover": "polycity/cover.svg",
       "dir": "polycity",
-      "infoHash": "cc97cb8c4e2f470491c5fcb8b99a6669d676143653880cfd36a61be49c12b77a",
-      "totalSize": 566722,
+      "infoHash": "38a453996e4d6b7b10bac91b97d06b08de5b189c0cae9d80be006202f561a4d0",
+      "totalSize": 1592861,
       "chunkSize": 262144,
-      "chunkCount": 3,
-      "fileCount": 38,
+      "chunkCount": 7,
+      "fileCount": 48,
       "files": [
         {
           "path": "asset-references.js",
@@ -39,8 +39,8 @@
         },
         {
           "path": "catalog.css",
-          "size": 1891,
-          "sha256": "102cbde28893ab96871db234cca7375ef120436ff30b7a6a2d9dd688dbc93924"
+          "size": 2552,
+          "sha256": "e3e1a4e791b53bb2c5d0a997df6ff5161b4b4174619a616e3bb9293714192a1f"
         },
         {
           "path": "catalog.html",
@@ -123,14 +123,19 @@
           "sha256": "40ab769799a9bb1393db239e1d3786ce5255571d956eb6ce2cc356a26693a437"
         },
         {
+          "path": "photo-references.js",
+          "size": 1446,
+          "sha256": "a9a4eaee70ff20bca53f974daaa34500c04b90412696010e5a0309bb711cb2f2"
+        },
+        {
           "path": "photo.html",
-          "size": 2412,
-          "sha256": "fa3278a6a9f9cd03dc2283f02a5ceb7bfd5fb9893d20cb071e6003923743cc59"
+          "size": 2726,
+          "sha256": "f66307b9278278eaf8a481d6ed5e890e3f7d0a7a88463072ef5ec91dad9f37d6"
         },
         {
           "path": "photo.js",
-          "size": 4065,
-          "sha256": "dfec8788be062e614a20df29a336ad8c3791fbdd28d3fa4aacd9f32fc796fb79"
+          "size": 6019,
+          "sha256": "d19d983d267ef94d46a0b91f0fd3be052da6add88e13047d8ec6fb004d7568f2"
         },
         {
           "path": "races.js",
@@ -141,6 +146,36 @@
           "path": "ratcore-assets.js",
           "size": 1425,
           "sha256": "9d03c843c8b13a8bf92d3c1dae7b2c6748d6e5b280fe827db3722ad619ab52a8"
+        },
+        {
+          "path": "references/bench-front.png",
+          "size": 123491,
+          "sha256": "f92cb239a4ebc46f454328e42b396e43aad5822899ab4dd6a2760fcf9ed3599b"
+        },
+        {
+          "path": "references/bench-side.png",
+          "size": 45097,
+          "sha256": "6b6e8a710cd7da1086c4df739753fc8e6d75546b4edbfc5f45a35c095e9f63f1"
+        },
+        {
+          "path": "references/bench-top.png",
+          "size": 130640,
+          "sha256": "ed02bb45458fb374e403d80a27af9c844e1c170b87b969910510063825154b46"
+        },
+        {
+          "path": "references/bollard-front.png",
+          "size": 108327,
+          "sha256": "f92a7d1e5fcc5c8e7c67415e7f1bfbe4573972dfee21337ec46aeadf3ce55dc3"
+        },
+        {
+          "path": "references/bollard-side.png",
+          "size": 105133,
+          "sha256": "b823d3a3389cc46eb2ed9182ff02a73a0f1f0a580f00869e51250391e22ad3b7"
+        },
+        {
+          "path": "references/bollard-top.png",
+          "size": 100023,
+          "sha256": "cb487d35275188fe6fd951ad701b4b13e3bbd7e2d713cb04411477d13cee3121"
         },
         {
           "path": "references/hydrant-front.png",
@@ -156,6 +191,21 @@
           "path": "references/hydrant-top.png",
           "size": 120449,
           "sha256": "5ff09c9dcfdb75ef8cdbb4874ed539280b86fe6ed5851a8ae7d4edca5833f5da"
+        },
+        {
+          "path": "references/mailbox-front.png",
+          "size": 137572,
+          "sha256": "a86d49439140e468109f80118623a271b89d5bc96cb3f1359f123953a92eeff5"
+        },
+        {
+          "path": "references/mailbox-side.png",
+          "size": 141553,
+          "sha256": "fafde28b5a8fc4819b359cdd5f106c487b7fc2d5acca3609cc95c7704be988bd"
+        },
+        {
+          "path": "references/mailbox-top.png",
+          "size": 129928,
+          "sha256": "47883b260fd9e7e0064ea422fca4c9a59b45437ee394d73a29f92f361a46db85"
         },
         {
           "path": "shop-customers.js",
