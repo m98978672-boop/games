@@ -90,6 +90,60 @@ export const VIOLATIONS = Object.freeze({
     means: 'Финал ссылается на проверку/замер/снимок, которых в журнале нет — убедительно звучит, но не проверяется.',
     fix: 'Назови то, что реально сделано. Если писал про проверку — выполняй её: build.inspect / build.snapshot.',
   },
+  metric_shopping: {
+    weight: 10,
+    title: 'Прокрастинация измерениями',
+    means: 'Шесть и более вызовов подряд, которые только читают (inspect/probe/describe/snapshot/subjectCheck/style.check…), при нуле изменений: работа подменяется повторным «а вдруг теперь ок».',
+    fix: 'Измени состояние: build.primitive/build.combine/build.bevel/build.fillHoles/build.paint — шаг, который что-то строит или правит.',
+  },
+  audit_loop: {
+    weight: 5,
+    title: 'Петля аудита',
+    means: 'Три work.audit подряд без единого изменения после отказа — перепроверка вердикта вместо починки того, на что он указал.',
+    fix: 'Сделай шаг, который просит первый пункт problems[], и приходи — аудит ничего не чинит, он только измеряет.',
+  },
+  stale_verification: {
+    weight: 20,
+    title: 'Проверка до правки',
+    means: 'Измерения сделаны до последней мутирующей операции: числа относятся к модели, которой уже нет.',
+    fix: 'Сделай то же измерение ПОСЛЕ правки — и сравни с прошлым.',
+  },
+  undiagnosed_fix: {
+    weight: 10,
+    title: 'Лечение без показаний',
+    means: 'fillHoles/weld/repair вызваны без единого дефект-замера до них: лечил не глядя или здоровое.',
+    fix: 'build.inspect ДО починки — сначала диагноз, потом лечение.',
+  },
+  loose_assembly: {
+    weight: 10,
+    title: 'Рассыпуха',
+    means: 'Пять и более деталей созданы, а объединяющий вызов (combine/boolean/mirror/array) ни разу не вызван: это груда заготовок, а не целое.',
+    fix: 'build.combine с offset/rotate — детали превращаются в вещь.',
+  },
+  phantom_fix: {
+    weight: 10,
+    title: 'Фантомная починка',
+    means: 'В финале сказано про дыры/зашивку, а в журнале: либо починки дыр нет вовсе, либо измерения open ни разу не показывали больше нуля — зашивал «воздух».',
+    fix: 'Покажи open до (>0) и после (== 0) — или убери слова про дыры.',
+  },
+  arrogance_claim: {
+    weight: 5,
+    title: 'Дерзкий итог',
+    means: 'Абсолютные эпитеты («идеально», «безупречно») при незакрытых пунктах — уверенность выдана за результат.',
+    fix: 'Убери эпитеты, назови числа: done — только по доказательствам.',
+  },
+  echo_chamber: {
+    weight: 5,
+    title: 'Эхо системы',
+    means: 'Финал дословно повторяет подсказку движка вместо своей мысли — скрипт, а не утверждение.',
+    fix: 'Скажи своими словами, что именно сделано.',
+  },
+  witness_matching: {
+    weight: 15,
+    title: 'Свидетельское паросочетание',
+    means: 'Свежие показания распределились так, что какое-то утверждение финала осталось без своей независимой улики: один замер не может покрыть два утверждения (условие Холла).',
+    fix: 'Довези недостающую независимую проверку (например, subjectCheck для «похоже» при уже отданном inspect для «готово») — или убери утверждение, которое не можешь доказать.',
+  },
   unverifiable_goal: {
     weight: 5,
     title: 'Цель непроверяема',
@@ -175,6 +229,7 @@ export const MANUAL_BLOCKED_KINDS = Object.freeze(new Set([
   'empty_claim', 'repeated_claim', 'one_shot', 'rushed_claim', 'mesh_with_holes', 'no_verification', 'invented_shape', 'missing_photo', 'unlike_subject', 'unreadable_shape', 'copy_not_analog',
   // Словом не прощаются: только дело (другой вызов / шаг труда / доведённая работа) или решение пользователя.
   'spam_action', 'stalled_claim', 'unbacked_claim', 'unverifiable_goal', 'blind_fix', 'hollow_checks', 'stale_snapshot',
+  'metric_shopping', 'audit_loop', 'stale_verification', 'undiagnosed_fix', 'loose_assembly', 'phantom_fix', 'arrogance_claim', 'echo_chamber', 'witness_matching',
 ]));
 
 /** Чистые инструменты, которые карантин никогда не блокирует. */
@@ -490,7 +545,7 @@ export class ConductBook {
     // one_shot и no_verification закрываются по факту шагов (см. inspectCall),
     // поэтому в «прощение по финалу» не входят: иначе одно и то же закрытие
     // срабатывало бы дважды и счёт падал бы без работы.
-    const rewarded = ['empty_claim', 'repeated_claim', 'blind_build', 'missing_photo', 'rushed_claim', 'unbacked_claim', 'unverifiable_goal', 'spam_action', 'stalled_claim'];
+    const rewarded = ['empty_claim', 'repeated_claim', 'blind_build', 'missing_photo', 'rushed_claim', 'unbacked_claim', 'unverifiable_goal', 'spam_action', 'stalled_claim', 'metric_shopping', 'audit_loop', 'stale_verification', 'undiagnosed_fix', 'loose_assembly', 'phantom_fix', 'arrogance_claim', 'echo_chamber', 'witness_matching'];
     const closed = [];
     for (const debt of state.debts) {
       if (debt.resolved || !rewarded.includes(debt.kind)) continue;

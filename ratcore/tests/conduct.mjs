@@ -308,7 +308,7 @@ console.log('\n10. Объяснение и снятие по решению по
   check('снятие без причины не работает', noReason.ok === false, noReason.ok ? 'прошло' : '');
   check('запрет остался на месте', T.conduct.status({ id }).data.level === 'quarantine');
 
-  const waived = T.conduct.waive({ id, reason: 'пользователь разрешил' });
+  const waived = T.conduct.waive({ id, reason: 'пользователь разрешил оставить как есть — договорились так до релиза' });
   check('снятие по решению пользователя работает', waived.ok && waived.data.waived.length > 0);
   const after = T.conduct.status({ id });
   check('после снятия запретов нет', after.data.blocked.length === 0, JSON.stringify(after.data.blocked));

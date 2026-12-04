@@ -36,6 +36,8 @@ const sum=rows=>Object.fromEntries(Object.keys(rows[0]).map(k=>[k,rows.reduce((n
 const totals=Object.fromEntries(['Город','Каталог'].map(prefix=>[prefix,sum([...groups].filter(([k])=>k.startsWith(prefix)).map(([,v])=>v))]));
 assert.equal(totals.Каталог.meshes,MODEL_COUNT);
 assert.equal(groups.get('Город / car-cabin').watertight,3);
-assert.equal(groups.get('Город / floor').meshes,city.floorCache.size*2);
+// У постоянного жителя FLOOR_NPC (world.js) 7 частей, чьи id тоже начинаются с 'floor':
+// body + arm:±1 + leg:±1 + shin:±1 — их движок аудирует отдельно от половых сеток.
+assert.equal(groups.get('Город / floor').meshes,city.floorCache.size*2 + 7);
 for (const [group,row] of groups) for(const k of fields.filter(k=>k!=='tJunctions')) assert.equal(row[k],0,`${group}: ${k}`);
 console.log(JSON.stringify({totals,groups:Object.fromEntries(groups)},null,2));

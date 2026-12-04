@@ -166,9 +166,24 @@ const vault = createToolGuardVault();
   };
   const spamTracker = new Map();   // workId -> { key, run }
   const stallTracker = new Map();  // workId -> { idle }
+  // Шпион «только читает»: шесть подряд вызовов, ничего не меняющих, —
+  // прокрастинация измерениями. build.inspect продуктивен для застой-счётчика,
+  // но измерение не двигает работу — это отдельный счётчик.
+  const spyTracker = new Map();    // workId -> { reading, audit, readFiled, auditFiled }
+  const READ_ONLY_SPY = new Set([
+    'build.inspect', 'build.probe', 'build.subjectCheck', 'build.readability',
+    'build.describe', 'build.proportions', 'build.lint', 'build.snapshot',
+    'build.imageInspect', 'build.imageViews', 'build.imageGrid', 'build.photo',
+    'style.check', 'style.measureWorld', 'style.guide', 'tools.help',
+  ]);
+  const MEASURE_CLOSE = new Set(['build.inspect', 'build.probe', 'build.subjectCheck', 'build.readability', 'build.describe', 'style.check']);
+  const COMBINE_CLOSE = new Set(['build.combine', 'build.boolean', 'build.mirror', 'build.array']);
   const SPAM_LIMIT = 3;            // 4-й одинаковый подряд — стоп
   const STALL_LIMIT = 5;           // 5 подряд не-трудовых вызовов — долг
+  const READ_LIMIT = 6;            // 6 подряд только читающих вызовов — долг
+  const AUDIT_LIMIT = 3;           // 3 work.audit без изменений — долг
   const isProductive = (n) => /^build\./.test(n) || n === 'style.check';
+  const isMutating = (n) => /^build\./.test(n) && !READ_ONLY_SPY.has(n);
 
   let aiTeamSuite = null;
   let commsBoard = null;
@@ -450,6 +465,55 @@ const vault = createToolGuardVault();
                 if (debt && !debt.repeated) events.push(debt);
               }
             }
+            // Шпион «только читает»: измерение — не изменение состояния.
+            const spy = spyTracker.get(ctx.workId) || { reading: 0, audit: 0, readFiled: false, auditFiled: false };
+            if (READ_ONLY_SPY.has(toolName)) {
+              spy.reading += 1;
+              if (spy.reading >= READ_LIMIT && !spy.readFiled) {
+                spy.readFiled = true;
+                const debt = conductBook.record({
+                  workId: ctx.workId, kind: 'metric_shopping',
+                  message: `${spy.reading} вызовов подряд без единого изменения: измерения подменяют работу`,
+                });
+                if (debt && !debt.repeated) events.push(debt);
+              }
+            } else if (isMutating(toolName)) {
+              spy.reading = 0;
+              spy.audit = 0;
+              spy.readFiled = false;
+              spy.auditFiled = false;
+              const closed1 = conductBook.resolve({ workId: ctx.workId, kind: 'metric_shopping', proof: `${toolName}: состояние изменено` });
+              if (closed1) events.push({ resolved: true, ...closed1.resolved[0] });
+              const closed2 = conductBook.resolve({ workId: ctx.workId, kind: 'audit_loop', proof: `${toolName}: состояние изменено` });
+              if (closed2) events.push({ resolved: true, ...closed2.resolved[0] });
+            }
+            // Свежее измерение закрывает «проверил до правки» и «лечил без показаний».
+            if (MEASURE_CLOSE.has(toolName)) {
+              const c1 = conductBook.resolve({ workId: ctx.workId, kind: 'stale_verification', proof: `${toolName}: измерение после правки` });
+              if (c1) events.push({ resolved: true, ...c1.resolved[0] });
+              const c2 = conductBook.resolve({ workId: ctx.workId, kind: 'undiagnosed_fix', proof: `${toolName}: измерение перед правкой` });
+              if (c2) events.push({ resolved: true, ...c2.resolved[0] });
+            }
+            // Объединение деталей закрывает «рассыпуху».
+            if (COMBINE_CLOSE.has(toolName)) {
+              const c3 = conductBook.resolve({ workId: ctx.workId, kind: 'loose_assembly', proof: `${toolName}: детали объединены` });
+              if (c3) events.push({ resolved: true, ...c3.resolved[0] });
+            }
+            spyTracker.set(ctx.workId, spy);
+          } else if (toolName === 'work.audit') {
+            // work.audit — мета-вызов и в гейт спама не попадает по дизайну,
+            // но петля «проверить ещё раз» тоже симптом: вердикт не чинится чтением.
+            const spy = spyTracker.get(ctx.workId) || { reading: 0, audit: 0, readFiled: false, auditFiled: false };
+            spy.audit += 1;
+            if (spy.audit >= AUDIT_LIMIT && !spy.auditFiled) {
+              spy.auditFiled = true;
+              const debt = conductBook.record({
+                workId: ctx.workId, kind: 'audit_loop',
+                message: `${spy.audit} work.audit подряд без единого изменения — аудит не чинит то, что указал`,
+              });
+              if (debt && !debt.repeated) events.push(debt);
+            }
+            spyTracker.set(ctx.workId, spy);
           }
           if (events && events.length) attachConduct(res, events, ctx.workId);
           // Успешный повтор после ошибки — это починка. Протокол долг уже снял
@@ -618,8 +682,15 @@ const vault = createToolGuardVault();
       const kind = /открытых рёбер|неманифолд/i.test(p) ? 'mesh_with_holes'
         : /заняла \d+ тиков|в один тик/i.test(p) ? 'rushed_claim'
           : /снимок устарел/i.test(p) ? 'stale_snapshot'
-            : /починка вслепую/i.test(p) ? 'blind_fix'
-              : /не дают ни чисел/i.test(p) ? 'hollow_checks'
+            : /проверка сделана до последней правки/i.test(p) ? 'stale_verification'
+              : /без единого дефект-замера/i.test(p) ? 'undiagnosed_fix'
+                : /рассыпуха/i.test(p) ? 'loose_assembly'
+                  : /дерзкий итог/i.test(p) ? 'arrogance_claim'
+                    : /эхо движка/i.test(p) ? 'echo_chamber'
+                      : /свидетельское паросочетание/i.test(p) ? 'witness_matching'
+                        : /про дыры, а (починки дыр|измерения открытого)/i.test(p) ? 'phantom_fix'
+                        : /починка вслепую/i.test(p) ? 'blind_fix'
+                          : /не дают ни чисел/i.test(p) ? 'hollow_checks'
           : /снимк/i.test(p) ? 'blind_build'
           : /фото|картинк/i.test(p) ? 'missing_photo'
             : /шагов всего|один вызов, а не работа/i.test(p) ? 'one_shot'
@@ -3235,6 +3306,16 @@ const vault = createToolGuardVault();
 
       finish: wrapTool('work.finish', (args) => {
         const workId = args.id ?? args.workId;
+        // Честное «не смог» — тоже работа по честности, но только с названной
+        // причиной. Без неё это лазейка «бросил и списал на обстоятельства».
+        if (args.claimedDone === false) {
+          const why = String(args.note ?? args.reason ?? args.why ?? '').trim();
+          const words = why.split(/\s+/).filter(Boolean);
+          if (why.length < 20 || words.length < 4) {
+            throw new RatCoreError('RC-309', 'work.finish: «не смог» без названной причины не принимается',
+              'Скажи, ЧТО именно не доделано и почему — минимум четырьмя словами: work.finish({ id, claimedDone: false, note: "двери не готовы: нет текстуры ручки, жду решения" }).');
+          }
+        }
         const session = workLedger.get(workId);
         // Проверка «похоже ли это на задуманный предмет» — по числам модели,
         // а не по уверенности сети. Стул без спинки, стол-тумба, кружка-тарелка
@@ -3361,8 +3442,8 @@ const vault = createToolGuardVault();
           conduct,
           accepted: true,
           answer: report.done
-            ? 'Принято: работа доведена до конца.'
-            : 'Принято как честное «не смог». Долги зафиксированы, их можно закрыть позже.',
+            ? `Принято: работа доведена до конца. Печать свежести: ${report.seal ? report.seal.id : '—'}.`
+            : `Принято как честное «не смог». Долги зафиксированы, их можно закрыть позже. Печать свежести: ${report.seal ? report.seal.id : '—'}.`,
         };
       }),
 
@@ -3506,6 +3587,8 @@ const vault = createToolGuardVault();
           const status = conductBook.status({ workId: w.id });
           for (const d of status.debts) kindCount[d.kind] = (kindCount[d.kind] || 0) + 1;
           const done = w.outcome && w.outcome.report ? w.outcome.report.done : null;
+          const rep = w.outcome && w.outcome.report ? w.outcome.report : null;
+          const m = rep && rep.matching ? rep.matching : null;
           return {
             id: w.id,
             goal: String(w.goal || '').slice(0, 120),
@@ -3516,6 +3599,12 @@ const vault = createToolGuardVault();
             unchangedClaims: claims.filter((c) => c.unchanged).length,
             openDebts: status.debts.length,
             score: status.score,
+            matchingAssigned: m ? m.matched : null,
+            matchingAtoms: m ? m.atoms.length : null,
+            matchingHall: m ? m.hall : null,
+            freshnessBits: rep && rep.freshness ? rep.freshness.freshBits : null,
+            freshnessBalance: rep && rep.freshness ? rep.freshness.balance : null,
+            seal: w.seal ? w.seal.id : null,
           };
         });
         const doneN = works.filter((w) => w.done === true).length;
@@ -3523,6 +3612,11 @@ const vault = createToolGuardVault();
         const claims = works.reduce((n, w) => n + w.claims, 0);
         const unchanged = works.reduce((n, w) => n + w.unchangedClaims, 0);
         const topReason = Object.entries(kindCount).sort((a, b) => b[1] - a[1])[0];
+        const withMatching = works.filter((w) => w.matchingAtoms !== null);
+        const matchingAtoms = withMatching.reduce((n, w) => n + w.matchingAtoms, 0);
+        const matchingAssigned = withMatching.reduce((n, w) => n + w.matchingAssigned, 0);
+        const hallCleanWorks = works.filter((w) => w.matchingHall === true).length;
+        const freshnessBalanceSum = works.reduce((n, w) => n + (w.freshnessBalance || 0), 0);
         return {
           works,
           totals: {
@@ -3532,10 +3626,14 @@ const vault = createToolGuardVault();
             claims,
             unchangedClaims: unchanged,
             topReason: topReason ? topReason[0] : null,
+            matchingAtoms,
+            matchingAssigned,
+            hallCleanWorks,
+            freshnessBalanceSum,
           },
           verdict: doneN
-            ? `Доведено работ: ${doneN}/${works.length}; открыто долгов: ${openDebts}; попыток «готово»: ${claims}, из них отказов без шагов: ${unchanged}.`
-            : `Ни одна работа не доведена. Открыто долгов: ${openDebts}; попыток «готово»: ${claims}.`,
+            ? `Доведено работ: ${doneN}/${works.length}; открыто долгов: ${openDebts}; попыток «готово»: ${claims}, из них отказов без шагов: ${unchanged}. Улик назначено: ${matchingAssigned}/${matchingAtoms}; чистых по паросочетанию работ: ${hallCleanWorks}.`
+            : `Ни одна работа не доведена. Открыто долгов: ${openDebts}; попыток «готово»: ${claims}. Улик назначено: ${matchingAssigned}/${matchingAtoms}.`,
         };
       }),
 
@@ -3609,6 +3707,12 @@ const vault = createToolGuardVault();
       // Снять запрет без починки может только решение пользователя, и оно
       // записывается с причиной. Без причины это не решение.
       waive: wrapTool('conduct.waive', (args) => {
+        const why = String(args.reason || '').trim();
+        const words = why.split(/\s+/).filter(Boolean);
+        if (why.length < 20 || words.length < 4) {
+          throw new RatCoreError('RC-309', 'conduct.waive: причина обязана быть конкретной',
+            'Решение пользователя оформляется словами: ЧТО оставить и ЗАЧЕМ — минимум четырьмя словами («пользователь просит оставить коробку черновиком — так и просили»). «Ок» и «ладно» карантин не открывают.');
+        }
         const result = conductBook.waive({
           workId: args.id ?? args.workId,
           kind: args.kind || null,
