@@ -1,0 +1,245 @@
+// Тест: защита от ленивого ИИ — движок ловит «поиск волшебной кнопки»,
+// застой и работу без доказательств, и закрывает выход к «готово».
+//
+// Задача: движок замечает плохую работу и создаёт последствия (долги),
+// выход из которых — только конкретное дело. Текстовые клятвы не считаются.
+// Проверяем не «инструмент отвечает», а поведение:
+//
+// 1. СПАМ ГАШЕН. Тот же замер теми же аргументами подряд — стоп на 4-м
+//    вызове и долг. Одинаковая СБОРКА (четыре ножки стула) — работа, спамом
+//    не считается и не блокируется.
+// 2. ЗАСТОЙ ВИДЕН. Пять подряд вызовов без единого шага труда — долг.
+//    Шаг труда (build.*) его закрывает.
+// 3. СНИМОК ДОЛЖЕН БЫТЬ СВЕЖИМ. Снимок до последней правки — финал не
+//    принят, пока кадр не переснят.
+// 4. ПОЧИНКА СЛЕПА НЕ ПРОХОДИТ. Правка без единого измерения — долг;
+//    измерение после правки его закрывает.
+// 5. ПРОВЕРКИ-ПРИЗРАКИ ВИДНЫ. Две одинаковые проверки без чисел дефектов —
+//    долг; разные углы — нет.
+// 6. СЛОВО ≠ ДОКАЗАТЕЛЬСТВО. «Проверил» без проверки в журнале — долг.
+//    Цель, которую нельзя проверить, — долг-предупреждение сразу при старте.
+// 7. ДЕЛО ЗАКРЫВАЕТ, СЛОВО — НЕТ. Долги spam_action / stalled_claim /
+//    unbacked_claim / unverifiable_goal не снимаются через conduct.resolve
+//    (только делом или conduct.waive решением пользователя).
+// 8. ОТЧЁТЫ ЧЕСТНЫ. conduct.claims считает попытки «готово», work.evidence
+//    сводит доказательства, conduct.report даёт сводку по всей сессии.
+//
+// Каждый блок — на своём движке: протокол считает уровень по сессии целиком.
+
+import { createEngine } from '../ratcore.js';
+
+let passed = 0;
+let failed = 0;
+function check(name, condition, detail = '') {
+  if (condition) {
+    passed++;
+    console.log(`  ✓ ${name}`);
+  } else {
+    failed++;
+    console.log(`  ✗ ${name}${detail ? ` — ${detail}` : ''}`);
+  }
+}
+
+const mk = () => createEngine({ packs: ['pack:ai-team'] }).tools;
+const has = (list, needle) => (list || []).some((p) => String(p).includes(needle));
+
+console.log('1. Спам измерений гашен, одинаковая сборка — нет');
+{
+  const T = mk();
+  const id = T.work.start({ goal: 'сделай коробку' }).data.id;
+  const mesh = T.build.primitive({ kind: 'box', w: 0.5, h: 0.5, d: 0.5 }, { workId: id }).data;
+  const i1 = T.build.inspect({ mesh }, { workId: id });
+  const i2 = T.build.inspect({ mesh }, { workId: id });
+  const i3 = T.build.inspect({ mesh }, { workId: id });
+  const i4 = T.build.inspect({ mesh }, { workId: id });
+  check('первые три одинаковых замера проходят', i1.ok && i2.ok && i3.ok);
+  check('четвёртый не выполняется — RC-313', i4.ok === false && i4.error.code === 'RC-313', JSON.stringify(i4.error));
+  check('долг spam_action записан',
+    T.conduct.status({ id }).data.debts.some((d) => d.kind === 'spam_action'));
+  const probe = T.build.probe({ mesh }, { workId: id });
+  check('другой инструмент — шаг вперёд, не спам', probe.ok === true);
+  check('смена серии закрыла спам-долг делом',
+    !T.conduct.status({ id }).data.debts.some((d) => d.kind === 'spam_action'));
+  // Четыре одинаковые детали в одной сборке — нормальная работа.
+  const eng = createEngine({ packs: ['pack:ai-team'] });
+  const T2 = eng.tools;
+  const id2 = T2.work.start({ goal: 'сделай табурет' }).data.id;
+  let partsOk = true;
+  for (let i = 0; i < 4; i++) {
+    const r = T2.build.primitive({ kind: 'cylinder', r: 0.02, h: 0.3 }, { workId: id2 });
+    if (!r.ok) partsOk = false;
+  }
+  check('четыре одинаковые детали не заблокированы', partsOk);
+}
+
+console.log('\n2. Застой виден и закрывается шагом труда');
+{
+  const T = mk();
+  const id = T.work.start({ goal: 'сделай коробку' }).data.id;
+  for (let i = 0; i < 5; i++) T.style.guide({ goal: `город под номером ${i}` }, { workId: id });
+  const mid = T.conduct.status({ id }).data;
+  check('пять не-трудовых вызовов — долг stalled_claim',
+    mid.debts.some((d) => d.kind === 'stalled_claim'), JSON.stringify(mid.debts.map((d) => d.kind)));
+  T.build.primitive({ kind: 'box', w: 1, h: 1, d: 1 }, { workId: id });
+  const after = T.conduct.status({ id }).data;
+  check('шаг труда закрыл застой',
+    !after.debts.some((d) => d.kind === 'stalled_claim'));
+}
+
+console.log('\n3. Снимок до последней правки — «готово» не закрыть');
+{
+  const T = mk();
+  const id = T.work.start({ goal: 'сделай коробку' }).data.id;
+  const mesh = T.build.primitive({ kind: 'box', w: 1, h: 0.5, d: 1 }, { workId: id }).data;
+  T.build.inspect({ mesh }, { workId: id });
+  T.build.probe({ mesh }, { workId: id });
+  T.build.snapshot({ mesh, views: ['front', 'iso'] }, { workId: id });
+  T.build.bevel({ mesh, width: 0.02 }, { workId: id });
+  const fin = T.work.finish({ id, claimedDone: true }).data;
+  check('финал отклонён: кадр устарел', fin.accepted === false && has(fin.problems, 'снимок устарел'),
+    JSON.stringify(fin.problems));
+  T.build.inspect({ mesh }, { workId: id });
+  T.build.snapshot({ mesh, views: ['front', 'iso'] }, { workId: id });
+  const fin2 = T.work.finish({ id, claimedDone: true }).data;
+  check('после пересъёмки финал принят', fin2.accepted === true, fin2.answer);
+}
+
+console.log('\n4. Починка вслепую — долг; измерение закрывает');
+{
+  const T = mk();
+  const id = T.work.start({ goal: 'сделай коробку' }).data.id;
+  const mesh = T.build.primitive({ kind: 'box', w: 1, h: 0.5, d: 1 }, { workId: id }).data;
+  T.build.bevel({ mesh, width: 0.02 }, { workId: id });
+  const audit = T.work.audit({ id }).data;
+  check('правка без измерений названа вслух', has(audit.problems, 'починка вслепую'), JSON.stringify(audit.problems));
+  T.build.inspect({ mesh }, { workId: id });
+  const audit2 = T.work.audit({ id }).data;
+  check('измерение после правки снимает претензию', !has(audit2.problems, 'починка вслепую'));
+}
+
+console.log('\n5. Проверки-призраки против разных углов');
+{
+  const T = mk();
+  const id = T.work.start({ goal: 'сделай коробку' }).data.id;
+  const mesh = T.build.primitive({ kind: 'box', w: 1, h: 0.5, d: 1 }, { workId: id }).data;
+  // subjectCheck не даёт чисел дефектов (open), две одинаковые — одна.
+  T.build.subjectCheck({ mesh, subject: 'chair' }, { workId: id });
+  T.build.subjectCheck({ mesh, subject: 'chair' }, { workId: id });
+  const audit = T.work.audit({ id }).data;
+  check('две одинаковые проверки без чисел — долг', has(audit.problems, 'не дают ни чисел'), JSON.stringify(audit.problems));
+  const T2 = mk();
+  const id2 = T2.work.start({ goal: 'сделай коробку' }).data.id;
+  const mesh2 = T2.build.primitive({ kind: 'box', w: 1, h: 0.5, d: 1 }, { workId: id2 }).data;
+  T2.build.inspect({ mesh: mesh2 }, { workId: id2 });
+  T2.build.probe({ mesh: mesh2 }, { workId: id2 });
+  const audit2 = T2.work.audit({ id: id2 }).data;
+  check('разные инструменты — уже не «призраки»', !has(audit2.problems, 'не дают ни чисел'), JSON.stringify(audit2.problems));
+  // И через финал: отказ + долг hollow_checks в журнале долгов.
+  const T3 = mk();
+  const id3 = T3.work.start({ goal: 'сделай коробку' }).data.id;
+  const mesh3 = T3.build.primitive({ kind: 'box', w: 1, h: 0.5, d: 1 }, { workId: id3 }).data;
+  T3.build.subjectCheck({ mesh: mesh3, subject: 'chair' }, { workId: id3 });
+  T3.build.subjectCheck({ mesh: mesh3, subject: 'chair' }, { workId: id3 });
+  T3.work.finish({ id: id3, claimedDone: true });
+  check('через финал hollow_checks записался как долг',
+    T3.conduct.status({ id: id3 }).data.debts.some((d) => d.kind === 'hollow_checks'),
+    JSON.stringify(T3.conduct.status({ id: id3 }).data.debts.map((d) => d.kind)));
+}
+
+console.log('\n6. Слово — не доказательство; непроверяемая цель — долг при старте');
+{
+  const T = mk();
+  const vague = T.work.start({ goal: 'сделай' }).data.id;
+  const debts = T.conduct.status({ id: vague }).data.debts.map((d) => d.kind);
+  check('цель короче десяти знаков — долг unverifiable_goal', debts.includes('unverifiable_goal'), JSON.stringify(debts));
+  const T2 = mk();
+  const vague2 = T2.work.start({ goal: 'сделай коробку один на один у карты' }).data.id;
+  const debts2 = T2.conduct.status({ id: vague2 }).data.debts.map((d) => d.kind);
+  check('конкретная цель долга не даёт', !debts2.includes('unverifiable_goal'), JSON.stringify(debts2));
+  const T3 = mk();
+  const id3 = T3.work.start({ goal: 'сделай коробку' }).data.id;
+  const mesh = T3.build.primitive({ kind: 'box', w: 1, h: 1, d: 1 }, { workId: id3 }).data;
+  T3.build.inspect({ mesh }, { workId: id3 });
+  T3.build.probe({ mesh }, { workId: id3 });
+  T3.work.finish({ id: id3, claimedDone: true, note: 'проверил, всё чисто' });
+  const withChecks = T3.conduct.status({ id: id3 }).data.debts.map((d) => d.kind);
+  check('«проверил» ПРИ реальных проверках — без unbacked_claim', !withChecks.includes('unbacked_claim'), JSON.stringify(withChecks));
+  const T4 = mk();
+  const id4 = T4.work.start({ goal: 'сделай коробку' }).data.id;
+  T4.build.primitive({ kind: 'box', w: 1, h: 1, d: 1 }, { workId: id4 });
+  T4.work.finish({ id: id4, claimedDone: true, note: 'проверил, всё чисто' });
+  const noChecks = T4.conduct.status({ id: id4 }).data.debts.map((d) => d.kind);
+  check('«проверил» БЕЗ проверок — долг unbacked_claim', noChecks.includes('unbacked_claim'), JSON.stringify(noChecks));
+}
+
+console.log('\n7. Словом эти долги не закрыть — только делом');
+{
+  const T = mk();
+  const id = T.work.start({ goal: 'сделай коробку' }).data.id;
+  const mesh = T.build.primitive({ kind: 'box', w: 0.5, h: 0.5, d: 0.5 }, { workId: id }).data;
+  for (let i = 0; i < 4; i++) T.build.inspect({ mesh }, { workId: id });
+  const r = T.conduct.resolve({ id, kind: 'spam_action', proof: 'build.probe: другой вызов' });
+  check('spam_action сам себя не прощает — RC-313', r.ok === false && r.error.code === 'RC-313', JSON.stringify(r.error || r));
+  const r2 = T.conduct.resolve({ id, kind: 'stalled_claim', proof: 'build.probe: 1 шаг' });
+  check('stalled_claim сам себя не прощает — RC-313', r2.ok === false && r2.error.code === 'RC-313', JSON.stringify(r2.error || r2));
+  const r3 = T.conduct.resolve({ id, kind: 'unbacked_claim', proof: 'build.inspect: 2 проверки' });
+  check('unbacked_claim сам себя не прощает — RC-313', r3.ok === false && r3.error.code === 'RC-313', JSON.stringify(r3.error || r3));
+  // Дело закрывает дело: другой вызов снимает спам.
+  T.build.probe({ mesh }, { workId: id });
+  check('другой вызов закрыл spam_action делом',
+    !T.conduct.status({ id }).data.debts.some((d) => d.kind === 'spam_action'));
+}
+
+console.log('\n8. conduct.resolve: доказательство — число или инструмент из журнала');
+{
+  const T = mk();
+  const id = T.work.start({ goal: 'сделай коробку' }).data.id;
+  // Ошибка, которую не разобрали: кривой хэндл.
+  const bad = T.build.inspect({ mesh: 'чужой' }, { workId: id });
+  check('ошибка получена', bad.ok === false);
+  const r1 = T.conduct.resolve({ id, kind: 'ignored_error', proof: 'исправил' });
+  check('proof без числа и инструмента — RC-103', r1.ok === false && r1.error.code === 'RC-103', JSON.stringify(r1.error || r1));
+  // Чиним делом и закрываем самим фактом: успешный повтор снимает ignored_error.
+  const good = T.build.inspect({ mesh: T.build.primitive({ kind: 'box', w: 1, h: 1, d: 1 }, { workId: id }).data }, { workId: id });
+  check('повторный успешный вызов прошёл', good.ok === true);
+  check('ignored_error снят самим делом',
+    !T.conduct.status({ id }).data.debts.some((d) => d.kind === 'ignored_error'));
+}
+
+console.log('\n9. conduct.claims / work.evidence / conduct.report');
+{
+  const T = mk();
+  const id = T.work.start({ goal: 'сделай коробку' }).data.id;
+  T.build.primitive({ kind: 'box', w: 1, h: 1, d: 1 }, { workId: id });
+  T.work.finish({ id, claimedDone: true });
+  T.work.finish({ id, claimedDone: true });
+  const claims = T.conduct.claims({ id }).data;
+  check('попытки «готово» записаны', claims.count >= 2, JSON.stringify(claims));
+  check('повторная попытка без шагов помечена unchanged', claims.unchanged >= 1, JSON.stringify(claims));
+  const ev = T.work.evidence({ id }).data;
+  check('evidence: работа не доведена, чего не хватает — названо',
+    ev.accepted === false && Array.isArray(ev.missing) && ev.missing.length > 0, JSON.stringify(ev.missing));
+  check('evidence: попытки учтены в сводке', ev.claims.length >= 2, JSON.stringify(ev.claims.length));
+  const rep = T.conduct.report({}).data;
+  check('report: сводка по сессии честна', rep.totals.works >= 1 && typeof rep.verdict === 'string' && rep.verdict.length > 10, JSON.stringify(rep.totals));
+  check('report: незавершённая работа видна как незавершённая',
+    rep.works.every((w) => w.done !== true) || rep.totals.done === 0, JSON.stringify(rep.totals));
+  const missing = T.work.evidence({ id: 'нет-такой' });
+  check('evidence по несуществующей работе — отказ RC-309',
+    missing.ok === false && missing.error.code === 'RC-309', JSON.stringify(missing.error || missing));
+}
+
+console.log('\n10. Лист работы переснимает кадр после правки');
+{
+  const T = mk();
+  const start = T.work.start({ goal: 'сделай стул' }).data;
+  const tools = start.worksheet.steps.map((s) => s.tool);
+  const fixAt = tools.findIndex((t) => t === 'build.fillHoles' || t === 'build.bevel');
+  const lastSnap = tools.lastIndexOf('build.snapshot');
+  const finishAt = tools.indexOf('work.finish');
+  check('после последней правки есть свежий снимок',
+    fixAt !== -1 && lastSnap > fixAt && finishAt > lastSnap, JSON.stringify(tools));
+}
+
+console.log(`\nЗАЩИТА ОТ ЛЕНИВОГО ИИ: ${passed} пройдено, ${failed} провалено`);
+if (failed > 0) process.exitCode = 1;

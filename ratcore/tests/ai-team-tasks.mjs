@@ -61,7 +61,7 @@ console.log('\n3. Движок: done по реальной работе скво
   const early = T.comm.upsertTask({ title: 'коробка', status: 'done', workId: id }).data;
   check('незавершённая работа не закрывает задачу', early && early.refused === true, JSON.stringify(early));
 
-  // Честный цикл: сборка, проверка, снимок, правка, повторная проверка.
+  // Честный цикл: сборка, проверка, снимок, правка, повторная проверка, свежий снимок.
   const box = T.build.primitive({ kind: 'box', size: [1, 1, 1] }).data;
   T.build.inspect({ mesh: box });
   engine.clock.advance(0.1);
@@ -69,6 +69,7 @@ console.log('\n3. Движок: done по реальной работе скво
   engine.clock.advance(0.1);
   T.build.bevel({ mesh: box, width: 0.02 });
   T.build.inspect({ mesh: box });
+  T.build.snapshot({ mesh: box, views: ['front', 'iso'] });
   const f = T.work.finish({ id }).data;
   check('работа доведена', f.done === true, JSON.stringify(f.problems));
   const late = T.comm.upsertTask({ title: 'коробка', status: 'done', workId: id }).data;

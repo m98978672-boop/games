@@ -269,6 +269,8 @@ console.log('\n7. Настоящая работа проходит — инач�
   check('и своё выросло после сдвига', st.identity > before.identity, `${before.identity} → ${st.identity}`);
   T.build.inspect({ mesh: box });
   ticks(engine, 40);
+  T.build.snapshot({ mesh: box, views: ['front', 'iso'] });
+  ticks(engine, 40);
   const f = T.work.finish({ id: w.data.id }).data;
   check('финал принят', f.done === true, JSON.stringify(f.problems));
   check('в отчёте есть тики', typeof f.elapsedTicks === 'number' && f.elapsedTicks >= 6, `elapsedTicks=${f.elapsedTicks}`);

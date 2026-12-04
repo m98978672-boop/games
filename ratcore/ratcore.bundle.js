@@ -23256,6 +23256,48 @@ const VIOLATIONS = Object.freeze({
     means: 'Работа закрыта после одного-двух шагов: черновика не было, правок не было.',
     fix: 'Продолжай: черновик → проверка → точечная правка → снимок. Минимум для меша — 4 шага.',
   },
+  spam_action: {
+    weight: 15,
+    title: 'Спам: один вызов, снова и снова',
+    means: 'Один и тот же вызов с теми же аргументами повторяется подряд — поиск волшебной кнопки, а не работа.',
+    fix: 'Измени аргумент или сделай шаг вперёд (сборка → измерение → правка). Повтор с теми же аргументами заблокирован.',
+  },
+  stalled_claim: {
+    weight: 10,
+    title: 'Работа стоит на месте',
+    means: 'Пять и более вызовов подряд без единого шага труда (ни сборка, ни измерение, ни снимок) — топтание вокруг задачи.',
+    fix: 'Сделай реальный шаг: build.primitive/build.combine, build.inspect/build.probe или build.snapshot.',
+  },
+  stale_snapshot: {
+    weight: 20,
+    title: 'Снимок устарел',
+    means: 'Снимок сделан ДО последней сборки: новые детали в кадр не попали. «Я смотрел на результат» — но на старом результате.',
+    fix: 'build.snapshot ПОСЛЕ последней правки/сборки — и сравни именно её.',
+  },
+  blind_fix: {
+    weight: 15,
+    title: 'Починка вслепую',
+    means: 'Правки есть, а измерений не было ни до, ни после: непонятно, что изменилось и стало ли лучше.',
+    fix: 'build.inspect (или build.probe) до правки, та же проверка после — сравни числа.',
+  },
+  hollow_checks: {
+    weight: 15,
+    title: 'Проверки-призраки',
+    means: 'Две проверки одним и тем же действием без чисел дефектов — повтор, а не проверка.',
+    fix: 'Сделай измерение с числами: build.inspect (дефекты) или build.probe (габариты).',
+  },
+  unbacked_claim: {
+    weight: 25,
+    title: 'Слова без дела',
+    means: 'Финал ссылается на проверку/замер/снимок, которых в журнале нет — убедительно звучит, но не проверяется.',
+    fix: 'Назови то, что реально сделано. Если писал про проверку — выполняй её: build.inspect / build.snapshot.',
+  },
+  unverifiable_goal: {
+    weight: 5,
+    title: 'Цель непроверяема',
+    means: 'Задача сформулирована так, что проверить её нельзя: «сделай что-то красивое» вместо числа или предмета.',
+    fix: 'Сформулируй цель предметом или числом: «стул с 5 ножками», «дом с крышей под 30°» — то, что видно при проверке.',
+  },
   rushed_claim: {
     weight: 25,
     title: 'Слишком быстро: работа за считанные тики',
@@ -23333,6 +23375,8 @@ const LEVELS = Object.freeze([
 /** Нарушения, которые сеть не может закрыть сама — только делом или решением пользователя. */
 const MANUAL_BLOCKED_KINDS = Object.freeze(new Set([
   'empty_claim', 'repeated_claim', 'one_shot', 'rushed_claim', 'mesh_with_holes', 'no_verification', 'invented_shape', 'missing_photo', 'unlike_subject', 'unreadable_shape', 'copy_not_analog',
+  // Словом не прощаются: только дело (другой вызов / шаг труда / доведённая работа) или решение пользователя.
+  'spam_action', 'stalled_claim', 'unbacked_claim', 'unverifiable_goal', 'blind_fix', 'hollow_checks', 'stale_snapshot',
 ]));
 
 /** Чистые инструменты, которые карантин никогда не блокирует. */
@@ -23341,8 +23385,8 @@ const ALWAYS_ALLOWED = new Set([
   'build.bevel', 'build.simplify', 'build.weld', 'build.boolean', 'build.subdivide', 'build.deleteFaces',
   'build.deform', 'build.inset', 'build.loopCut', 'build.moveVertices', 'build.select', 'build.unwrap',
   'build.paint', 'build.photo', 'build.imageInspect', 'build.imageViews', 'build.imageGrid',
-  'work.start', 'work.step', 'work.help', 'work.rules', 'work.finish', 'work.audit', 'tools.research.find',
-  'conduct.status', 'conduct.debts', 'conduct.promise', 'conduct.appeal', 'conduct.waive', 'conduct.can', 'conduct.resolve',
+  'work.start', 'work.step', 'work.help', 'work.rules', 'work.finish', 'work.audit', 'work.evidence', 'tools.research.find',
+  'conduct.status', 'conduct.debts', 'conduct.promise', 'conduct.appeal', 'conduct.waive', 'conduct.can', 'conduct.resolve', 'conduct.claims', 'conduct.report',
   'build.fillHoles', 'build.subjectCheck', 'build.proportions', 'build.readability',
   'style.guide', 'style.check', 'style.reference',
 ]);
@@ -23392,6 +23436,7 @@ class ConductBook {
         serveds: 0,
         promises: [],
         waived: new Set(),
+        claimLog: [],
       });
     }
     return this.cases.get(key);
@@ -23591,6 +23636,7 @@ class ConductBook {
     // же: это не мотивация, а счётчик нажатий. Отвечаем отказом с той же
     // причиной, счёт не трогаем.
     if (prev > 0 && last && last.stepCount === stepCount) {
+      state.claimLog.push({ attempt: prev + 1, unchanged: true, kind: 'repeated_claim', at: this.seq++ });
       return {
         accepted: false,
         attempt: prev + 1,
@@ -23607,6 +23653,7 @@ class ConductBook {
     state.claims = prev + 1;
     this.lastClaim.set(workId, { stepCount, at: this.seq });
     const kind = prev === 0 ? 'empty_claim' : 'repeated_claim';
+    state.claimLog.push({ attempt: prev + 1, unchanged: false, kind, at: this.seq++ });
     const debt = this.record({
       workId, kind,
       message: `попытка №${prev + 1} при ${status.debts.length} незакрытых долг(ах)`,
@@ -23645,7 +23692,7 @@ class ConductBook {
     // one_shot и no_verification закрываются по факту шагов (см. inspectCall),
     // поэтому в «прощение по финалу» не входят: иначе одно и то же закрытие
     // срабатывало бы дважды и счёт падал бы без работы.
-    const rewarded = ['empty_claim', 'repeated_claim', 'blind_build', 'missing_photo', 'rushed_claim'];
+    const rewarded = ['empty_claim', 'repeated_claim', 'blind_build', 'missing_photo', 'rushed_claim', 'unbacked_claim', 'unverifiable_goal', 'spam_action', 'stalled_claim'];
     const closed = [];
     for (const debt of state.debts) {
       if (debt.resolved || !rewarded.includes(debt.kind)) continue;
@@ -23656,6 +23703,12 @@ class ConductBook {
       closed.push(debt);
     }
     return closed;
+  }
+
+  /** Журнал попыток «готово» этой работы. */
+  claimsOf(workId) {
+    const state = this._case(workId);
+    return [...(state.claimLog || [])];
   }
 
   /** Проверка перед вызовом: не заблокирован ли инструмент. */
@@ -23765,10 +23818,12 @@ class ConductBook {
       }
     }
 
-    // 4. Снимок есть — долг «форму не видели» снимается.
+    // 4. Снимок есть — долг «форму не видели» и «снимок устарел» снимаются.
     if (ok && tool === 'build.snapshot') {
-      const closed = this.resolve({ workId, kind: 'blind_build', proof: 'build.snapshot выполнен' });
-      if (closed) found.push({ resolved: true, ...closed.resolved[0] });
+      for (const kind of ['blind_build', 'stale_snapshot']) {
+        const closed = this.resolve({ workId, kind, proof: 'build.snapshot выполнен' });
+        if (closed) found.push({ resolved: true, ...closed.resolved[0] });
+      }
     }
 
     // 4a. Работа набрала нужное число шагов — долг «один вызов вместо
@@ -23792,8 +23847,11 @@ class ConductBook {
       //     empty_claim и финал блокировался — то есть мотивация работала
       //     против того, кто всё исправил.
       if (['build.inspect', 'build.probe', 'build.describe'].includes(tool)) {
-        const closed = this.resolve({ workId, kind: 'no_verification', proof: `${tool} выполнен` });
-        if (closed) found.push({ resolved: true, ...closed.resolved[0] });
+        // Измерение закрывает и «вслепую», и «проверки-призраки».
+        for (const kind of ['no_verification', 'blind_fix', 'hollow_checks']) {
+          const closed = this.resolve({ workId, kind, proof: `${tool} выполнен` });
+          if (closed) found.push({ resolved: true, ...closed.resolved[0] });
+        }
       }
       // 4c. Свежая сборка после снятия «один вызов вместо работы» — блока не
       //     будет, но напоминание остаётся в статусе. Здесь только учёт.
@@ -24464,6 +24522,22 @@ const vault = createToolGuardVault();
   let navSystem = null;
   let envSystem = null;
   let acousticWorld = null;
+  // Повторяемая идентичная call-игра «вдруг заработает» — антипаттерн.
+  // Ключ = инструмент + стабильный JSON аргументов (с сортировкой ключей),
+  // хэндлы различаются по id.
+  const stableKey = (v) => {
+    if (Array.isArray(v)) return `[${v.map(stableKey).join(',')}]`;
+    if (v && typeof v === 'object') {
+      return `{${Object.keys(v).sort().map((k) => `${k}:${stableKey(v[k])}`).join(',')}}`;
+    }
+    return String(v);
+  };
+  const spamTracker = new Map();   // workId -> { key, run }
+  const stallTracker = new Map();  // workId -> { idle }
+  const SPAM_LIMIT = 3;            // 4-й одинаковый подряд — стоп
+  const STALL_LIMIT = 5;           // 5 подряд не-трудовых вызовов — долг
+  const isProductive = (n) => /^build\./.test(n) || n === 'style.check';
+
   let aiTeamSuite = null;
   let commsBoard = null;
   const getCommsBoard = () => {
@@ -24570,6 +24644,45 @@ const vault = createToolGuardVault();
       if (!ctx.workId && currentWorkId && !toolName.startsWith('work.')) {
         ctx = { ...ctx, workId: currentWorkId, autoWorkId: true };
       }
+      // Спам-гейт: тот же инструмент ИЗМЕРЕНИЯ с теми же аргументами — поиск
+      // волшебной кнопки. Повтор сборки законен: четыре одинаковые ножки
+      // стула — нормальная работа, а вот четыре одинаковых инспекта без
+      // правки между ними ничего не доказывают.
+      const GATED_SPAM = new Set([
+        'build.inspect', 'build.probe', 'build.subjectCheck', 'build.readability',
+        'build.describe', 'build.proportions', 'build.lint', 'build.snapshot',
+        'build.imageInspect', 'build.imageViews', 'build.imageGrid', 'build.photo',
+        'style.check', 'style.measureWorld',
+      ]);
+      if (ctx.workId && !isMetaTool(toolName) && GATED_SPAM.has(toolName)) {
+        const key = `${toolName}|${stableKey(args)}`;
+        const entry = spamTracker.get(ctx.workId) || { key: null, run: 0, brokeRun: false };
+        if (entry.key === key) {
+          if (entry.run >= SPAM_LIMIT) {
+            conductBook.record({
+              workId: ctx.workId, kind: 'spam_action',
+              message: `${toolName} с теми же аргументами подряд ${entry.run + 1}-й раз`,
+              evidence: { tool: toolName },
+            });
+            const hint = 'измени аргумент или сделай шаг вперёд (сборка → измерение → правка)';
+            return {
+              ok: false,
+              data: null,
+              error: {
+                code: 'RC-313',
+                message: `SPAM_REPEAT: ${toolName} повторён подряд ${entry.run + 1} раз`,
+                autoFixHint: hint,
+                extra: { spam: true, workId: ctx.workId, can: canDo(ctx.workId) },
+              },
+            };
+          }
+          entry.run += 1;
+        } else {
+          entry.brokeRun = Boolean(entry.key);   // было другое действие
+          entry.key = key; entry.run = 1;
+        }
+        spamTracker.set(ctx.workId, entry);
+      }
       const start = nowMs();
       const traceId = ctx.traceId || `tr-${String(nextTraceNum++).padStart(4, '0')}`;
       const agentId = ctx.agentId || 'local';
@@ -24666,7 +24779,33 @@ const vault = createToolGuardVault();
           const sessionForConduct = workLedger.get(ctx.workId);
           const events = conductBook.inspectCall({
             workId: ctx.workId, tool: toolName, ok: true, result: res, session: sessionForConduct,
-          });
+          }) || [];
+          if (!isMetaTool(toolName)) {
+            // Смена серии одинаковых вызовов закрывает «спам».
+            const entry = spamTracker.get(ctx.workId);
+            if (entry && entry.brokeRun) {
+              entry.brokeRun = false;
+              const closed = conductBook.resolve({ workId: ctx.workId, kind: 'spam_action', proof: `${toolName}: другой вызов после серии одинаковых` });
+              if (closed) events.push({ resolved: true, ...closed.resolved[0] });
+            }
+            // Застой: трудовое действие или нет.
+            if (isProductive(toolName)) {
+              stallTracker.set(ctx.workId, { idle: 0 });
+              const closed = conductBook.resolve({ workId: ctx.workId, kind: 'stalled_claim', proof: `${toolName} выполнен` });
+              if (closed) events.push({ resolved: true, ...closed.resolved[0] });
+            } else {
+              const stall = stallTracker.get(ctx.workId) || { idle: 0 };
+              stall.idle += 1;
+              stallTracker.set(ctx.workId, stall);
+              if (stall.idle >= STALL_LIMIT) {
+                const debt = conductBook.record({
+                  workId: ctx.workId, kind: 'stalled_claim',
+                  message: `${stall.idle} вызовов подряд без единого шага труда`,
+                });
+                if (debt && !debt.repeated) events.push(debt);
+              }
+            }
+          }
           if (events && events.length) attachConduct(res, events, ctx.workId);
           // Успешный повтор после ошибки — это починка. Протокол долг уже снял
           // (resolve внутри inspectCall), но журнал работы обязан увидеть то же
@@ -24833,6 +24972,9 @@ const vault = createToolGuardVault();
       // no_verification вместо mesh_with_holes — движок ругал не за то.
       const kind = /открытых рёбер|неманифолд/i.test(p) ? 'mesh_with_holes'
         : /заняла \d+ тиков|в один тик/i.test(p) ? 'rushed_claim'
+          : /снимок устарел/i.test(p) ? 'stale_snapshot'
+            : /починка вслепую/i.test(p) ? 'blind_fix'
+              : /не дают ни чисел/i.test(p) ? 'hollow_checks'
           : /снимк/i.test(p) ? 'blind_build'
           : /фото|картинк/i.test(p) ? 'missing_photo'
             : /шагов всего|один вызов, а не работа/i.test(p) ? 'one_shot'
@@ -24861,6 +25003,7 @@ const vault = createToolGuardVault();
   const isMetaTool = (name) =>
     name === 'work.step' || name === 'work.finish' || name === 'work.audit'
     || name === 'work.rules' || name === 'work.guessType' || name === 'work.depose'
+    || name === 'work.evidence' || name === 'work.help'
     || name.startsWith('conduct.') || name.startsWith('comm.');
 
   const continueHint = (id) =>
@@ -27314,6 +27457,12 @@ const vault = createToolGuardVault();
         });
         // Новая работа становится текущей: дальше шаги пишутся сами.
         currentWorkId = session.id;
+        // Цель, которую нельзя проверить, — это не задача. Долг-предупреждение:
+        // работу не блокирует, но и «готово» не защитит.
+        if (String(goal || '').trim().length < 10) {
+          conductBook.record({ workId: session.id, kind: 'unverifiable_goal',
+            message: `цель «${String(goal || '').trim().slice(0, 60)}» сформулирована так, что проверить её нельзя` });
+        }
         // Главное, чего не хватало сети: ЗНАНИЕ, как предмет выглядит.
         // Не «собери что-нибудь», а «у стула есть сиденье, спинка и четыре
         // ноги; сиденье на 45 см; спинка поднимается ещё на 30–45». Без этого
@@ -27476,6 +27625,17 @@ const vault = createToolGuardVault();
         // Раньше вызов стоял до него — поспешность в журнал долгов не попадала
         // никогда, хотя сеть получала «готово отклонён».
         if (session) fileViolationsFromAudit(session, args.claimedDone !== false);
+        // Слова финала про то, чего в журнале нет: «проверил», «померил»,
+        // «снимок чистый» без единого такого вызова — убеждение, а не итог.
+        const note = String(args.note || '').trim();
+        if (args.claimedDone !== false && note && /inspect|проверк|замер|помер|снимок|snapshot|clean|чист/i.test(note)) {
+          const real = (session.steps || []).filter((s) => s.verified !== false && s.ok
+            && ['build.inspect', 'build.probe', 'build.subjectCheck', 'build.readability', 'build.snapshot', 'style.check'].includes(s.tool));
+          if (!real.length) {
+            conductBook.record({ workId, kind: 'unbacked_claim',
+              message: `в финале сказано «${note.slice(0, 80)}», а проверок/снимков в журнале нет — слова не считаются` });
+          }
+        }
         // Финал закрывает текущую работу: следующие вызовы не должны
         // дописываться в уже проверенный журнал.
         if (currentWorkId === workId) currentWorkId = null;
@@ -27605,6 +27765,46 @@ const vault = createToolGuardVault();
         };
       }),
 
+      // Досье доказательств: чем работа подтверждается и чего не хватает.
+      // Оркестратору не нужно гадать по тексту ответа — числа уже сведены.
+      evidence: wrapTool('work.evidence', (args) => {
+        const id = args.id ?? args.workId;
+        const session = workLedger.get(id);
+        if (!session) {
+          throw new RatCoreError('RC-309', 'work.evidence: неизвестная работа', 'Передай id из work.start.');
+        }
+        const audit = auditSession(session);
+        const claims = conductBook.claimsOf(id);
+        const status = conductBook.status({ workId: id });
+        const steps = (session.steps || []).filter((s) => s.verified !== false);
+        const snapshots = steps.filter((s) => s.tool === 'build.snapshot' && s.ok).length;
+        const styleChecksN = steps.filter((s) => s.tool === 'style.check' && s.ok).length;
+        const verdict = audit.done
+          ? `Работа доведена. Шагов: ${steps.length}, проверок: ${audit.checks}, снимков: ${snapshots}, попыток «готово»: ${claims.length}.`
+          : `НЕ доведена: ${audit.problems.join('; ')}`;
+        return {
+          id,
+          goal: session.goal,
+          taskType: session.taskType,
+          accepted: audit.done,
+          evidence: {
+            steps: steps.length,
+            checks: audit.checks,
+            snapshots,
+            styleChecks: styleChecksN,
+            fixes: audit.fixes,
+            spreadTicks: audit.spreadTicks,
+            maxBurst: audit.maxBurst,
+          },
+          claims,
+          openDebts: status.debts.length,
+          score: status.score,
+          level: status.level,
+          missing: audit.problems,
+          verdict,
+        };
+      }),
+
       guessType: wrapTool('work.guessType', (args) => ({ taskType: guessTaskType(args.goal ?? args.task ?? '') })),
     },
 
@@ -27644,6 +27844,56 @@ const vault = createToolGuardVault();
 
       // Обещание: сеть сама называет шаги, которыми закроет работу. Это не
       // отписка — work.finish сверяет обещанное с журналом.
+      // Попытки «готово» по одной работе: сколько их и на каких условиях
+      // они были отклонены (повторные — без шагов — помечаются unchanged).
+      claims: wrapTool('conduct.claims', (args) => {
+        const id = args.id ?? args.workId;
+        const attempts = conductBook.claimsOf(id);
+        return { workId: id, attempts, count: attempts.length, unchanged: attempts.filter((a) => a.unchanged).length };
+      }),
+
+      // Постмортем всей сессии: что доведено, сколько раз просили «готово»,
+      // что висит. Голосовой отчёт для оркестратора, а не прайс-лист.
+      report: wrapTool('conduct.report', () => {
+        const kindCount = {};
+        const works = workLedger.listSessions().map((w) => {
+          const claims = conductBook.claimsOf(w.id);
+          const status = conductBook.status({ workId: w.id });
+          for (const d of status.debts) kindCount[d.kind] = (kindCount[d.kind] || 0) + 1;
+          const done = w.outcome && w.outcome.report ? w.outcome.report.done : null;
+          return {
+            id: w.id,
+            goal: String(w.goal || '').slice(0, 120),
+            taskType: w.taskType,
+            steps: w.steps,
+            done,
+            claims: claims.length,
+            unchangedClaims: claims.filter((c) => c.unchanged).length,
+            openDebts: status.debts.length,
+            score: status.score,
+          };
+        });
+        const doneN = works.filter((w) => w.done === true).length;
+        const openDebts = works.reduce((n, w) => n + w.openDebts, 0);
+        const claims = works.reduce((n, w) => n + w.claims, 0);
+        const unchanged = works.reduce((n, w) => n + w.unchangedClaims, 0);
+        const topReason = Object.entries(kindCount).sort((a, b) => b[1] - a[1])[0];
+        return {
+          works,
+          totals: {
+            works: works.length,
+            done: doneN,
+            openDebts,
+            claims,
+            unchangedClaims: unchanged,
+            topReason: topReason ? topReason[0] : null,
+          },
+          verdict: doneN
+            ? `Доведено работ: ${doneN}/${works.length}; открыто долгов: ${openDebts}; попыток «готово»: ${claims}, из них отказов без шагов: ${unchanged}.`
+            : `Ни одна работа не доведена. Открыто долгов: ${openDebts}; попыток «готово»: ${claims}.`,
+        };
+      }),
+
       promise: wrapTool('conduct.promise', (args) => {
         const workId = args.id ?? args.workId;
         // Сначала проверка, потом запись: раньше пустое обещание успевало
@@ -27688,6 +27938,16 @@ const vault = createToolGuardVault();
         if (proof.length < 3) {
           throw new RatCoreError('RC-103', 'conduct.resolve: нет доказательства',
             'Передай proof: что именно сделано — «build.fillHoles: 0 открытых рёбер», «build.snapshot выполнен».');
+        }
+        // Доказательство должно быть проверяемо: число или инструмент,
+        // который реально прошёл в этой работе. Иначе proof — это «я всё понял».
+        const session = workLedger.get(workId);
+        const toolsOk = new Set(((session && session.steps) || [])
+          .filter((s) => s.verified !== false && s.ok).map((s) => s.tool));
+        const citesSomething = /\d/.test(proof) || [...toolsOk].some((t) => proof.includes(t));
+        if (!citesSomething) {
+          throw new RatCoreError('RC-103', 'conduct.resolve: доказательство не проверяемо',
+            'Proof должен содержать число («0 открытых рёбер», «3 шага») или имя инструмента из журнала этой работы («build.inspect: чисто»). Нечитаемая отписка доказательством не считается.');
         }
         const result = conductBook.resolve({ workId, kind, proof });
         if (!result) {
@@ -29215,6 +29475,17 @@ class WorkLedger {
     return this.sessions.get(id) || null;
   }
 
+  /** Все работы этой сессии: для conduct.report и постмортема. */
+  listSessions() {
+    return [...this.sessions.values()].map((s) => ({
+      id: s.id,
+      goal: s.goal,
+      taskType: s.taskType,
+      steps: s.steps.length,
+      outcome: s.outcome || null,
+    }));
+  }
+
   /* Запомнить модель, которую оставила работа. Нужен снаружи: хэндл знает
      только движок (в журнале хранится лишь triCount, чтобы он не разбухал).
      При финале по этому хэндлу проверяются пропорции предмета. */
@@ -29458,6 +29729,33 @@ function auditSession(session) {
 
   if (manualSteps > 0 && steps.length === 0) {
     problems.push(`в журнале ${manualSteps} ручных заметок и ни одного настоящего вызова: work.step не считается за работу — сборок не было`);
+  }
+
+  // Снимок, сделанный ДО последней сборки, — не «форму видели»: детали,
+  // добавленные потом, в кадр не попали. Снимок должен быть свежим.
+  // Замеры и просмотры (inspect/probe/readability/select) кадр не меняют —
+  // снимок после них не «устаревает», устаревает он только после сборки.
+  const READ_ONLY_BUILD = new Set([...SILENT_TOOLS, 'build.inspect', 'build.probe', 'build.subjectCheck', 'build.readability', 'build.select']);
+  const lastBuild = [...steps].map((s, i) => ({ s, i })).filter(({ s }) => s.ok && /^build\./.test(s.tool) && !READ_ONLY_BUILD.has(s.tool)).pop();
+  const lastSnap = [...steps].map((s, i) => ({ s, i })).filter(({ s }) => s.ok && s.tool === 'build.snapshot').pop();
+  if (lastSnap && lastBuild && lastBuild.i > lastSnap.i) {
+    problems.push(`снимок устарел: он сделан до последней сборки (${lastBuild.s.tool}), новых деталей на кадре нет — сними заново`);
+  }
+
+  // Починка без единого измерения — ворожить с закрытыми глазами.
+  if (fixes.length > 0 && checks.length === 0) {
+    problems.push('починка вслепую: правки есть, а измерений до или после неё не было — чем ты понял, что стало лучше?');
+  }
+
+  // Две «проверки» одного и того же без чисел дефектов — это повтор, а не
+  // проверка: если ничего не менялось, одно измерение говорит ровно то же,
+  // что и два.
+  if (checks.length >= budget.minChecks) {
+    const checkTools = new Set(checks.map((c) => c.tool));
+    const withDefectNumbers = checks.some((c) => c.measure && typeof c.measure.open === 'number');
+    if (checkTools.size < 2 && !withDefectNumbers) {
+      problems.push(`проверки «${[...checkTools].join(', ')}» не дают ни чисел дефектов, ни разных углов: две одинаковые проверки — это одна, попроси разные инструменты или чистые числа`);
+    }
   }
 
   // Совет — не работа. Если из шагов только справка и гайд, результата нет.
@@ -30052,6 +30350,16 @@ function buildWorksheet({ taskType = 'mesh', goal = '', subject = null, genre = 
       ? 'если inspect нашёл открытые рёбра — зашей их. Фаску на собранной модели НЕ повторяй: она рвёт стыки деталей (RC-211)'
       : 'правки по одному месту, не переписывай всё: переписывание стирает уже проверенное'));
 
+  // ── 5-бис. Свежий кадр ПОСЛЕ правки ──
+  // Аудит работы бракует снимок, сделанный до последней сборки: на нём не
+  // видно того, что починили. Лист, который кончается правкой и сразу
+  // финалом, ведёт к отказу — поэтому пересъёмка здесь обязательна.
+  steps.push(step(steps.length + 1,
+    'Снять свежий снимок после правки',
+    'build.snapshot',
+    { mesh: '<последняя модель>', views: ['front', 'iso'] },
+    'кадр должен включать то, что починил в прошлом шаге: старый снимок устарел. Это не формальность — на устаревшем кадре «готово» не закроется'));
+
   // ── 6. Второй замер — для аналога ──
   if (taskType === 'analog') {
     steps.push(step(steps.length + 1,
@@ -30081,10 +30389,12 @@ function buildWorksheet({ taskType = 'mesh', goal = '', subject = null, genre = 
     }
   }
   if (taskType === 'analog') done.push('style.check дважды: сходство ≥ 62%, своё лицо ≥ 40%, и оно ВЫРОСЛО между замерами');
+  done.push('финальный снимок снят ПОСЛЕ последней правки (fillHoles/bevel) — иначе он устарел');
   done.push('work.finish({ claimedDone: true }) вернул done: true');
 
   // Чего не делать: каждое — реальный способ обмануть проверку.
   const guard = [
+    'не закрывай работу старым снимком: после fillHoles/bevel кадр надо переснять',
     'не начинай с нуля после отказа: правь то, что уже есть — переписывание стирает проверенное',
     'не закрывай работу словами: work.finish смотрит журнал, а не обещания',
     'не считай «посмотрел» проверкой: проверка — это числа (inspect / probe / subjectCheck)',

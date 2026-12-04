@@ -58,6 +58,7 @@ console.log('\n3. done через честную работу: workId с ауд�
   engine.clock.advance(0.1);
   T.build.bevel({ mesh: box, width: 0.02 });
   T.build.inspect({ mesh: box });
+  T.build.snapshot({ mesh: box, views: ['front', 'iso'] });
   const f = T.work.finish({ id: w.data.id }).data;
   check('работа доведена', f.done === true, JSON.stringify(f.problems));
   const done = T.comm.completeTask({ taskId, agentId: 'ai-1', workId: w.data.id }).data;

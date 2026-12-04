@@ -193,6 +193,17 @@ export class WorkLedger {
     return this.sessions.get(id) || null;
   }
 
+  /** Все работы этой сессии: для conduct.report и постмортема. */
+  listSessions() {
+    return [...this.sessions.values()].map((s) => ({
+      id: s.id,
+      goal: s.goal,
+      taskType: s.taskType,
+      steps: s.steps.length,
+      outcome: s.outcome || null,
+    }));
+  }
+
   /* Запомнить модель, которую оставила работа. Нужен снаружи: хэндл знает
      только движок (в журнале хранится лишь triCount, чтобы он не разбухал).
      При финале по этому хэндлу проверяются пропорции предмета. */
@@ -436,6 +447,33 @@ export function auditSession(session) {
 
   if (manualSteps > 0 && steps.length === 0) {
     problems.push(`в журнале ${manualSteps} ручных заметок и ни одного настоящего вызова: work.step не считается за работу — сборок не было`);
+  }
+
+  // Снимок, сделанный ДО последней сборки, — не «форму видели»: детали,
+  // добавленные потом, в кадр не попали. Снимок должен быть свежим.
+  // Замеры и просмотры (inspect/probe/readability/select) кадр не меняют —
+  // снимок после них не «устаревает», устаревает он только после сборки.
+  const READ_ONLY_BUILD = new Set([...SILENT_TOOLS, 'build.inspect', 'build.probe', 'build.subjectCheck', 'build.readability', 'build.select']);
+  const lastBuild = [...steps].map((s, i) => ({ s, i })).filter(({ s }) => s.ok && /^build\./.test(s.tool) && !READ_ONLY_BUILD.has(s.tool)).pop();
+  const lastSnap = [...steps].map((s, i) => ({ s, i })).filter(({ s }) => s.ok && s.tool === 'build.snapshot').pop();
+  if (lastSnap && lastBuild && lastBuild.i > lastSnap.i) {
+    problems.push(`снимок устарел: он сделан до последней сборки (${lastBuild.s.tool}), новых деталей на кадре нет — сними заново`);
+  }
+
+  // Починка без единого измерения — ворожить с закрытыми глазами.
+  if (fixes.length > 0 && checks.length === 0) {
+    problems.push('починка вслепую: правки есть, а измерений до или после неё не было — чем ты понял, что стало лучше?');
+  }
+
+  // Две «проверки» одного и того же без чисел дефектов — это повтор, а не
+  // проверка: если ничего не менялось, одно измерение говорит ровно то же,
+  // что и два.
+  if (checks.length >= budget.minChecks) {
+    const checkTools = new Set(checks.map((c) => c.tool));
+    const withDefectNumbers = checks.some((c) => c.measure && typeof c.measure.open === 'number');
+    if (checkTools.size < 2 && !withDefectNumbers) {
+      problems.push(`проверки «${[...checkTools].join(', ')}» не дают ни чисел дефектов, ни разных углов: две одинаковые проверки — это одна, попроси разные инструменты или чистые числа`);
+    }
   }
 
   // Совет — не работа. Если из шагов только справка и гайд, результата нет.
