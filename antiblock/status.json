@@ -1,0 +1,28 @@
+{
+ "updated": "2026-12-04T22:08:05.447Z",
+ "relay": true,
+ "pages": {
+  "antiblock": true,
+  "vpn": true
+ },
+ "proxies": {
+  "count": 36,
+  "updated": "2026-12-04T21:19:14.143Z"
+ },
+ "subs": {
+  "jsdelivrVless": 494,
+  "jsdelivrReality": 488,
+  "jsdelivrMobile": 54,
+  "jsdelivrRu": 18,
+  "mirror": 494,
+  "backup": 23
+ },
+ "links": {
+  "checked": 60,
+  "dead": [
+   "https://github.com/LibreTube/LibreTube",
+   "https://raw.githubusercontent.com/indelingDanil/MyAppVPN-subs/output/"
+  ],
+  "unknown": 9
+ }
+}
