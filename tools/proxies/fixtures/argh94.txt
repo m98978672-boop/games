@@ -1,0 +1,5 @@
+# Argh94/Proxy-List — MTProto (фрагмент фикстуры)
+tg://proxy?server=198.51.100.31&port=443&secret=94556c07f32d7b515d1340dc9abc394c
+tg://proxy?server=198.51.100.32&port=2053&secret=79e344818749bd7ac519130220c25d09
+tg://proxy?server=198.51.100.33&port=443&secret=00000000000000000000000000000000
+tg://proxy?server=198.51.100.34&port=8443&secret=ee1cb716c75f62f696a1b8381a2261db637777772e7477697463682e7476

@@ -75,6 +75,16 @@ jobs:
             sub_summary="$sub_summary$f=$n; "
             if [ "$n" -eq 0 ]; then sub_zero=$((sub_zero+1)); fi
           done
+          # Автопочинка каналов: страница сама переключает кнопки между
+          # jsDelivr и резервным зеркалом raw.githubusercontent — здесь
+          # следим, чтобы не умерли ОБА канала, и за независимым
+          # резервным источником узлов (кнопка «🆘 Резервная подписка»).
+          m=$(curl -s --max-time 40 "https://raw.githubusercontent.com/indelingDanil/MyAppVPN-subs/output/vless.txt" | grep -c 'vless://' || true)
+          sub_summary="${sub_summary}raw-зеркало=${m:-0}; "
+          if [ "${m:-0}" -eq 0 ]; then sub_zero=$((sub_zero+1)); fi
+          b=$(curl -s --max-time 40 "https://raw.githubusercontent.com/grisha-seleznev/free-vless-keys-russia/main/sub.txt" | grep -c 'vless://' || true)
+          sub_summary="${sub_summary}резерв-источник=${b:-0}"
+          if [ "${b:-0}" -eq 0 ]; then sub_zero=$((sub_zero+1)); fi
           hid=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 -A 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36' 'https://github.com/hiddify/hiddify-app/releases/latest')
           if [ "$sub_zero" -eq 0 ] && { [ "${hid:0:1}" = "2" ] || [ "${hid:0:1}" = "3" ]; }; then
             note "подписки: ${sub_summary}Hiddify-релизы: HTTP $hid"
