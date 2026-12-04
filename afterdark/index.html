@@ -9,7 +9,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230e0e14'/%3E%3Cpath d='M10 8l14 8-14 8z' fill='%232688eb'/%3E%3C/svg%3E">
 <!-- Движок RatCore — до всех своих скриптов (правило репозитория) -->
 <script src="../shared/engine.js"></script>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body class="locked">
 
@@ -118,11 +118,15 @@
               <label class="select-wrap">
                 <span class="sr-only">Индекс интернета</span>
                 <select id="filter-engine" aria-label="Поисковый индекс">
-                  <option value="all">Индекс: весь интернет</option>
+                  <option value="all">Индекс: весь интернет (авто)</option>
+                  <option value="youtube">YouTube (Piped + Invidious)</option>
                   <option value="dailymotion">Dailymotion (без цензуры)</option>
-                  <option value="youtube">YouTube (через открытый API)</option>
+                  <option value="itunes">HD Клипы и трейлеры (1080p MP4)</option>
                   <option value="peertube">PeerTube (без цензуры)</option>
-                  <option value="archive">Internet Archive (фильмы/клипы)</option>
+                  <option value="odysee">Odysee (без цензуры)</option>
+                  <option value="rutube">Rutube (RU + мир)</option>
+                  <option value="coub">Coub (короткие MP4)</option>
+                  <option value="archive">Internet Archive (фильмы)</option>
                   <option value="wikimedia">Wikimedia (прямой WebM)</option>
                 </select>
               </label>
@@ -242,6 +246,7 @@
         <div class="watch-topbar">
           <button class="btn btn-ghost" id="back" type="button">← К видео</button>
           <div class="watch-topbar-right">
+            <button class="btn btn-sm" id="btn-mirror-player" type="button" hidden title="Если плеер YouTube не грузится — переключите на зеркало">🔁 Зеркало плеера</button>
             <a class="btn btn-ghost btn-sm" id="watch-source-link" href="#" target="_blank" rel="noopener noreferrer" hidden>↗ Открыть на сайте</a>
             <button class="btn btn-ghost btn-sm" id="btn-theater" type="button" aria-pressed="false" title="Широкий режим (T)">▭ Театр</button>
           </div>
@@ -251,7 +256,7 @@
           <div class="watch-main">
             <!-- Встроенный iframe-плеер для видео из интернета (PeerTube, Archive, YouTube, VK, Rutube, Vimeo) -->
             <div class="embed-player" id="embed-wrap" hidden>
-              <iframe id="embed-frame" src="about:blank" title="Видеоплеер" allowfullscreen
+              <iframe id="embed-frame" title="Видеоплеер" allowfullscreen
                       allow="autoplay; fullscreen; picture-in-picture; encrypted-media"></iframe>
             </div>
 
@@ -504,9 +509,9 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="catalog.js"></script>
-<script src="linkgen.js"></script>
-<script src="app.js"></script>
+<script src="catalog.js?v=5"></script>
+<script src="linkgen.js?v=5"></script>
+<script src="app.js?v=5"></script>
 <script src="../shared/engine-bootstrap.js" defer></script>
 </body>
 </html>

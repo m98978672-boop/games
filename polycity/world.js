@@ -1,3 +1,5 @@
+import { shopCustomerRoute } from './shop-customers.js';
+import { CITY_NPCS, FLOOR_NPC } from './npcs.js';
 import { STASHES } from './side-activities.js';
 import { SHOPS, shelf, till, shopEntrance } from './economy.js';
 import { walkRoute } from './walk-route.js';
@@ -454,9 +456,9 @@ export function createCity(T, rng) {
     }
     actor(`car-${i}`, car, 0, 0, 1.14, () => carPose(vehicle));
   }
-  function pedestrian(id, x, y, motion, stride, palette) {
+  function pedestrian(id, x, y, motion, stride, palette, register=true) {
     const [coat, skin, hair] = palette;
-    const torso = [], arm = [], shoe = [];
+    const torso = [], arm = [], thigh = [], shin = [];
     const profile=(ops,rows,py,ph,color)=>ops.push({tool:'build.lathe',args:{profile:rows,segments:12,color},offset:[0,ph,-py]});
     profile(torso,[[.157,0],[.18,.10],[.162,.22],[.19,.39],[.215,.50],[.17,.56],[.078,.59]],0,.54,coat);
     add(torso, box(.13, .075, .13, skin), 0, .018, 1.13);
@@ -478,8 +480,9 @@ export function createCity(T, rng) {
     profile(arm,[[.051,0],[.065,.045],[.071,.15],[.055,.24]],0,-.22,coat);
     add(arm, box(.106, .212, .133, skin), 0, 0, -.432);
     add(arm, box(.115, .098, .144, skin), 0, 0, -.53);
-    profile(shoe,[[.067,0],[.078,.12],[.074,.23],[.091,.36],[.088,.466]],0,-.466,'#555b64');
-    add(shoe, box(.177, .078, .27, '#454747'), 0, .035, -.544);
+    profile(thigh,[[.075,0],[.083,.09],[.081,.19],[.088,.25]],0,-.25,'#555b64');
+    profile(shin,[[.062,0],[.071,.08],[.079,.20],[.081,.25]],0,-.25,'#555b64');
+    add(shin, box(.177, .078, .27, '#454747'), 0, .035, -.30);
     const base = 1.25;
     const state = createResident();
     const animation = t => residentAnimation(state,t,stride(t-state.delay));
@@ -491,11 +494,11 @@ export function createCity(T, rng) {
       }
       return { ...motion(t-state.delay), h: base + Math.abs(gait) * .021 - drop, pitchDeg:lean };
     };
-    if (id!=='sparring-partner') residents.push({id,pose:body,hit:t=>hitResident(state,t),
+    if (register && id!=='sparring-partner') residents.push({id,pose:body,hit:t=>hitResident(state,t),
       step:(t,dt,occupied)=>stepResident(state,motion,t,dt,occupied)});
     actor(`${id}:body`, torso, x, y, base, body);
     for (const side of [-1, 1]) for (const [name, ops, lateral, pivot, angle] of [
-      ['arm', arm, .205, 1.046, 23], ['leg', shoe, .109, .565, -19],
+      ['arm', arm, .205, 1.046, 23], ['leg', thigh, .109, .565, -19],
     ]) {
       actor(`${id}:${name}:${side}`, ops, x, y, base + pivot, t => {
         const p = body(t), yaw = p.yawDeg * Math.PI / 180;
@@ -504,6 +507,14 @@ export function createCity(T, rng) {
         return { ...p, x: p.x + Math.cos(yaw) * side * lateral + Math.sin(yaw)*Math.sin(lean)*pivot,
           y: p.y - Math.sin(yaw) * side * lateral + Math.cos(yaw)*Math.sin(lean)*pivot, h: p.h + Math.cos(lean)*pivot + lift,
           pitchDeg: anim.gait * side * angle + (name==='arm'?(side<0?anim.left:anim.right):0) + p.pitchDeg };
+      });
+      if(name==='leg') actor(`${id}:shin:${side}`,shin,x,y,base+pivot-.25,t=>{
+        const p=body(t),yaw=p.yawDeg*Math.PI/180,anim=animation(t),lean=p.pitchDeg*Math.PI/180;
+        const thighPitch=anim.gait*side*angle+p.pitchDeg,rad=thighPitch*Math.PI/180;
+        const kneeBend=Math.max(0,anim.gait*side)*22;
+        return {...p,x:p.x+Math.cos(yaw)*side*lateral+Math.sin(yaw)*(Math.sin(lean)*pivot+Math.sin(rad)*.25),
+          y:p.y-Math.sin(yaw)*side*lateral+Math.cos(yaw)*(Math.sin(lean)*pivot+Math.sin(rad)*.25),
+          h:p.h+Math.cos(lean)*pivot-Math.cos(rad)*.25+(anim.drop||0)*.8,pitchDeg:thighPitch+kneeBend};
       });
     }
   }
@@ -544,6 +555,26 @@ export function createCity(T, rng) {
   pedestrian('dockworker', -155.8, -80,
     t => ({ x: -155.8 + .025 * Math.sin(t * 1.3), y: -80, yawDeg: 90 }),
     t => .08 * Math.sin(t * 1.3), ['#6a7881','#bd8a66','#473b38']);
+  // Customers enter, browse and leave the three shops along checked paths.
+  SHOPS.forEach((shop,i)=>{
+    const route=shopCustomerRoute(shop,i*8);
+    pedestrian(`customer:${shop.id}`,shop.x,shop.y-13,
+      t=>{const {gait,...p}=route(t);return p;},t=>route(t).gait,
+      [['#806d5d','#c59678','#4b3b35'],['#627982','#d8a37f','#534942'],['#77755d','#a46e54','#473b38']][i]);
+  });
+  // Shop staff and mission contacts live in the world and can be approached.
+  for(const npc of CITY_NPCS) pedestrian(`npc:${npc.id}`,npc.x,npc.y,
+    t=>({x:npc.x+.015*Math.sin(t*1.1),y:npc.y,yawDeg:npc.yaw}),
+    t=>.025*Math.sin(t*1.1),[npc.coat,'#bf8f70','#4a3934']);
+  // One reusable passenger appears at the active taxi pickup only.
+  const taxiPassenger={active:false,x:-5.6,y:37};
+  pedestrian('taxi-passenger',taxiPassenger.x,taxiPassenger.y,
+    t=>({x:taxiPassenger.x+.015*Math.sin(t*1.2),y:taxiPassenger.y,yawDeg:-90}),
+    t=>.025*Math.sin(t*1.2),['#85715d','#ca9874','#554339'],false);
+  // Reused in local floor coordinates, rendered only inside the selected floor.
+  pedestrian(`floor-npc:${FLOOR_NPC.id}`,FLOOR_NPC.x,FLOOR_NPC.y,
+    t=>({x:FLOOR_NPC.x+.015*Math.sin(t*1.1),y:FLOOR_NPC.y,yawDeg:FLOOR_NPC.yaw}),
+    t=>.025*Math.sin(t*1.1),[FLOOR_NPC.coat,'#cda083','#463b36'],false);
   const sparPose = { swing: 0, fallAt: -Infinity };
   pedestrian('sparring-partner', RING.x, RING.opponentY,
     () => ({ x: RING.x, y: RING.opponentY, yawDeg: 180 }), () => sparPose.swing,
@@ -724,7 +755,7 @@ export function createCity(T, rng) {
     add(ops,box(.09,.035,.29,'#827047'),0,0,.26);
     return {...p,entity:model(`stash:${p.id}`,ops,p.x,p.y,1.25)};
   });
-  return { chunks, actors, map, interiors, entries, getFloor, floorCache, cells, extras, cars, sparPose, van, fleet, avatar, ferrySchedule, people: residents, streetLabels, retailDisplays, stashes };
+  return { chunks, actors, map, interiors, entries, getFloor, floorCache, cells, extras, cars, sparPose, van, fleet, avatar, ferrySchedule, taxiPassenger, people: residents, streetLabels, retailDisplays, stashes };
 }
 
 export function blocked(city, x, y, radius = .33) {

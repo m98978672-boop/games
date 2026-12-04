@@ -1,3 +1,5 @@
+import { CITY_NPCS, FLOOR_NPC, npcLine, nearestNpc } from './npcs.js';
+import { driveCamera } from './drive-camera.js';
 import { contractOffer, stepContract, contractAction } from './contracts.js';
 import { enterCar, leaveCar, driveCar } from './vehicles.js';
 import { beginTaxi, taxiOffer, taxiTarget, taxiAction, stepTaxi } from './taxi.js';
@@ -40,6 +42,14 @@ el('calm-camera').onchange = e => {
   calmCamera = e.currentTarget.checked;
   try { localStorage.setItem('polycity.calmCamera', calmCamera ? 'on' : 'off'); } catch {}
 };
+let vehicleCamera='inside';
+try{vehicleCamera=localStorage.getItem('polycity.vehicleCamera')==='chase'?'chase':'inside';}catch{}
+function toggleVehicleCamera(){
+  vehicleCamera=vehicleCamera==='inside'?'chase':'inside';
+  try{localStorage.setItem('polycity.vehicleCamera',vehicleCamera);}catch{}
+  notify(vehicleCamera==='inside'?'Камера в салоне':'Камера за автомобилем');
+}
+el('vehicle-camera').onclick=toggleVehicleCamera;
 const daylight = [0.60, 0.65, 0.65];
 let lightMode = 0, lighting = dayLighting(0), daylightAmount = lighting.sun;
 const blend = (a, b, f) => a.map((n, i) => n + (b[i] - n) * f);
@@ -370,6 +380,16 @@ function shopAction(){
 }
 el('shop-action').onclick=shopAction;
 el('shop-return').onclick=()=>{returnBasket(economy);notify('Товары возвращены на полку.');};
+function nearbyNpc(){
+  if(!playing||aboard||city.van.driving||activeFleet()||sparring.active||guide.open||floorDialog.open)return null;
+  if(floorRoom)return nearestNpc([FLOOR_NPC],player,2.1,n=>clearSegment(player,n,(x,y,r)=>furnitureBlocked(floorRoom.interior.style,x,y,r),.1));
+  return nearestNpc(CITY_NPCS,player,2.1,n=>clearSegment(player,n,(x,y,r)=>blocked(city,x,y,r),.1));
+}
+function talkNpc(){
+  const npc=nearbyNpc();if(!npc)return false;
+  notify(npcLine(npc.role,{phase:city.van.phase,stage:story.stage}));return true;
+}
+el('npc-action').onclick=talkNpc;
 el('shop-use').onclick=()=>{
   const id=['meal','bun','water'].find(id=>economy.owned[id]>0);
   if(!id||sparring.active||sparring.hp>=100)return;
@@ -383,13 +403,14 @@ window.addEventListener('keydown', e => {
   if (['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight','KeyG','Space'].includes(key) && (key!=='Space'||city.van.driving||activeFleet())) {
     e.preventDefault(); keys.add(key);
   }
+  if (e.code === 'KeyC' && !e.repeat && (city.van.driving || activeFleet())) toggleVehicleCamera();
   if (e.code === 'KeyL' && !e.repeat) toggleLights();
   if (e.code === 'KeyH' && !e.repeat) useHorn();
   if (e.code === 'KeyT' && !e.repeat) serviceVan();
   if (e.code === 'KeyQ' && !e.repeat) pulse();
   if (e.code === 'KeyF' && !e.repeat) punch();
   if (e.code === 'KeyE' && !e.repeat) {
-    if (floorRoom) leaveFloor();
+    if (floorRoom) { if (!talkNpc()) leaveFloor(); }
     else if (activeFleet()) useFleet();
     else if (canUseVan()) useVan();
     else if (nearbyFleet()) useFleet();
@@ -397,7 +418,7 @@ window.addEventListener('keydown', e => {
     else if (dockStoryAction()) {}
     else if (aboard || canBoard(ferryState(sceneTime,city.ferrySchedule), player.x, player.y)) takeFerry();
     else {
-      if (shopAction()) return;
+      if (shopAction() || talkNpc()) return;
       const entry = entranceNear();
       if (entry) chooseFloor(entry);
     }
@@ -506,7 +527,7 @@ el('race-action').onclick=()=>{
 el('taxi-start').onclick=()=>{
   if(!playing||guide.open||floorDialog.open||job||race||taxiJob)return;
   taxiJob=beginTaxi(activeFleet(),taxiDone);
-  if(taxiJob)notify(`Заказ такси: ${taxiJob.name}. Направляйся к месту посадки.`);
+  if(taxiJob)notify(`Заказ такси: ${taxiJob.name}. Пассажир ждёт у места посадки.`);
 };
 el('cancel-job').onclick=()=>{ if(job||race||taxiJob){job=null;race=null;taxiJob=null;notify('Задание отменено, можно взять его снова.');} };
 function useFleet(){
@@ -635,7 +656,7 @@ function tick(dt, t) {
     currentPlace=null;
     return;
   }
-  const blockedNow = floorRoom ? (x,y) => furnitureBlocked(floorRoom.interior.style,x,y)
+  const blockedNow = floorRoom ? (x,y) => furnitureBlocked(floorRoom.interior.style,x,y) || Math.hypot(x-FLOOR_NPC.x,y-FLOOR_NPC.y)<.67
     : (x,y) => blocked(city,x,y) || vehicleBlocks(city.van,x,y) || otherFleetBlocks(x,y) || trafficBlocks(x,y,.33) || pedestrianBlocks(x,y,.33,t);
   const guarding = keys.has('KeyG') || guardTouch;
   const result = stepSparring(sparring, player, t, guarding);
@@ -728,6 +749,9 @@ let routeCache=null;
 function drawMap() {
   updateStreetLabel();
   const interaction=shopInteraction();
+  const npc=nearbyNpc();
+  el('npc-action').hidden=!npc;
+  if(npc)el('npc-action').textContent=`Поговорить: ${npc.name} · E`;
   el('economy-panel').hidden=!playing;
   el('wallet').textContent=`${economy.cash} монет · Тайники ${foundStashes.size}/${STASHES.length}`;
   const basket=Object.entries(economy.basket).map(([id,n])=>`${goods[id].name} ×${n}`).join(', ');
@@ -784,6 +808,8 @@ function drawMap() {
   el('van-service').hidden=!driven || driven.condition===100 || !(nearGarage(driven)||driven.condition===0);
   el('van-service').disabled=!!driven && Math.abs(driven.speed)>1.4;
   el('van-service').textContent=driven?`${driven.condition===0&&!nearGarage(driven)?'Эвакуатор':'Ремонт'} · ${repairPrice(driven.condition,driven.condition===0&&!nearGarage(driven))} монет · T`:'';
+  el('vehicle-camera').hidden=!driven;
+  el('vehicle-camera').textContent=vehicleCamera==='inside'?'Камера сзади · C':'Камера в салоне · C';
   el('van-speed').textContent = driven ? `${driven.name||'Фургон'} · ${Math.round(Math.abs(driven.speed)*3.6)} км/ч` : '';
   const floorButton = el('floor-action'), exitButton = el('floor-exit');
   const entrance = playing && !van.driving && !activeFleet() && entranceNear();
@@ -899,11 +925,11 @@ function render(now) {
   if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
   let cam;
   city.avatar.visible=false;
-  if (playing && (city.van.driving||activeFleet())) {
-    const {x,y,yaw}=activeFleet()||city.van;
-    // First-person driving: position just ahead of the opaque cabin geometry.
-    const cx=x+Math.sin(yaw)*1.8,cy=y+Math.cos(yaw)*1.8;
-    cam={x:cx,y:cy,h:2.85,targetX:cx+Math.sin(yaw)*10,targetY:cy+Math.cos(yaw)*10,targetH:2.8,fovDeg:72};
+  city.taxiPassenger.active=Boolean(taxiJob && !taxiJob.loaded);
+  if(city.taxiPassenger.active)Object.assign(city.taxiPassenger,{x:-5.6,y:taxiJob.from.y});
+  const driving=playing && (city.van.driving||activeFleet());
+  if (driving) {
+    cam=driveCamera(activeFleet()||city.van,vehicleCamera,(x,y,r)=>blocked(city,x,y,r));
   } else if (playing) {
     const { x, y, yaw, pitch, bob } = player, h = (aboard ? 3.18 : 2.9) + (steady() ? 0 : aboard ? .035 * Math.sin(t * 3) : bob);
     cam={x,y,h,targetX:x+Math.sin(yaw)*Math.cos(pitch)*10,
@@ -917,11 +943,16 @@ function render(now) {
     cam.h += floorElevation(floorRoom.floor);
     cam.targetH += floorElevation(floorRoom.floor);
   }
+  const insideVehicle=Boolean(driving && ((cam.x-player.x)*Math.sin(player.yaw)+(cam.y-player.y)*Math.cos(player.yaw)>0));
+  el('dashboard').hidden=!insideVehicle;
   checked(T.look.at(cam));
   if (playing && floorRoom) {
     const { id, surface } = floorRoom.interior;
     const pose = { h: 1 + floorElevation(floorRoom.floor) };
-    checked(T.look.renderWebGL2({ ids: [id, surface], poses: { [id]: pose, [surface]: pose }, width, height, bgRgb: [.41,.45,.43], sunDir: [.38,.76,.39],
+    const floorActors=city.actors.filter(a=>a.id.startsWith('floor-npc:'));
+    const poses={ [id]:pose,[surface]:pose };
+    for(const actor of floorActors){const p=actor.pose(t);poses[actor.id]={...p,h:(p.h??1.25)+floorElevation(floorRoom.floor)};}
+    checked(T.look.renderWebGL2({ ids: [id, surface,...floorActors.map(a=>a.id)], poses, width, height, bgRgb: [.41,.45,.43], sunDir: [.38,.76,.39],
       lightTint: [1.0,.98,.92], twoSided: true }));
   } else {
   const ids = [...city.extras], poses = Object.create(null);
@@ -951,8 +982,10 @@ function render(now) {
   for(const r of city.retailDisplays) if(visible(r.x,r.y,2)) ids.push(...r.entities.slice(0,economy.stock[r.id]-(economy.basket[r.id]||0)));
   const pulse = checked(T.anim.sampleClip({ id: 'beacon-hover', timeSec: t })).value;
   for (const actor of city.actors) {
+    // The reused floor NPC has local coordinates and is never an outdoor actor.
+    if(actor.id.startsWith('floor-npc:') || (actor.id.startsWith('taxi-passenger:') && !city.taxiPassenger.active))continue;
     // Do not draw the opaque body around the first-person driver camera.
-    if (playing && ((city.van.driving && (actor.id==='car-delivery'||actor.id.startsWith('van-'))) ||
+    if (insideVehicle && ((city.van.driving && (actor.id==='car-delivery'||actor.id.startsWith('van-'))) ||
       (activeFleet() && actor.id===`car-owned:${activeFleet().id}`))) continue;
     const p = actor.pose(t, pulse);
     if (!p || !visible(p.x, p.y, actor.id.startsWith('cloud') ? 24 : 5)) continue;

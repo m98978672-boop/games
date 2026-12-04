@@ -139,7 +139,7 @@ const el = {
   navBtns: $$('[data-nav]'), favCount: $('#fav-count'), laterCount: $('#later-count'), histCount: $('#hist-count'),
   continueShelf: $('#continue-shelf'), continueRail: $('#continue-rail'),
   viewHome: $('#view-home'), viewWatch: $('#view-watch'),
-  watchLayout: $('#watch-layout'), btnTheater: $('#btn-theater'), watchSourceLink: $('#watch-source-link'),
+  watchLayout: $('#watch-layout'), btnTheater: $('#btn-theater'), btnMirrorPlayer: $('#btn-mirror-player'), watchSourceLink: $('#watch-source-link'),
   embedWrap: $('#embed-wrap'), embedFrame: $('#embed-frame'),
   player: $('#player'), video: $('#video'), bigplay: $('#bigplay'), flash: $('#flash'), spinner: $('#spinner'),
   seek: $('#seek'), seekPlayed: $('#seek-played'), seekBuffered: $('#seek-buffered'), seekDot: $('#seek-dot'),
@@ -485,6 +485,7 @@ async function runWebSearch(append = false) {
   webAbort = new AbortController();
   const { signal } = webAbort;
 
+  let firstBatchDone = append;
   if (!append) {
     webPage = 0;
     webResults = [];
@@ -499,46 +500,65 @@ async function runWebSearch(append = false) {
   const ctx = LinkGen.buildContext(state);
   const label = ctx.cleanQuery
     ? `по запросу «${ctx.cleanQuery}»`
-    : (ctx.categoryLabel !== 'Все' ? `в категории «${ctx.categoryLabel}»` : 'популярное в открытых индексах');
-  el.webTitle.textContent = ctx.cleanQuery ? `Результаты в интернете: «${ctx.cleanQuery}»` : 'Видео из интернета';
-  el.webSub.textContent = `Ищем ${label} (${state.uncensored ? 'без цензуры' : 'безопасный поиск'})…`;
+    : (ctx.categoryLabel !== 'Все' ? `в категории «${ctx.categoryLabel}»` : 'популярное со всего интернета');
+  el.webTitle.textContent = ctx.cleanQuery ? `Результаты: «${ctx.cleanQuery}»` : 'Видео из интернета';
+  el.webSub.textContent = `Автопоиск ${label} (${state.uncensored ? 'без цензуры' : 'безопасный поиск'})…`;
+  el.webGrid.classList.toggle('is-shorts', state.nav === 'shorts');
 
-  const res = await LinkGen.searchInternetVideos(state, webPage, signal);
+  const seenOnGrid = new Set(append ? webResults.map((x) => x.id) : []);
+
+  const onBatch = (batch, stats) => {
+    if (signal.aborted || !Array.isArray(batch) || !batch.length) return;
+    const unique = batch.filter((x) => x && !seenOnGrid.has(x.id));
+    if (!unique.length) return;
+    for (const item of unique) {
+      seenOnGrid.add(item.id);
+      webVideosById.set(item.id, item);
+      webResults.push(item);
+    }
+    const html = unique.map((v) => cardHTML(v, { isWeb: true })).join('');
+    if (!firstBatchDone) {
+      firstBatchDone = true;
+      el.webGrid.innerHTML = html;
+    } else {
+      el.webGrid.insertAdjacentHTML('beforeend', html);
+    }
+    bindPreviewFallbacks(el.webGrid);
+    const statsStr = stats && stats.length ? ` (${stats.join(' · ')})` : '';
+    el.webSub.textContent = `Найдено ${webResults.length} видео ${label}${statsStr}`;
+    el.loadMoreWrap.hidden = webResults.length < 6;
+    el.webNotices.hidden = true;
+  };
+
+  const res = await LinkGen.searchInternetVideos(state, webPage, signal, onBatch);
   if (res.aborted || signal.aborted) return;
 
   el.btnLoadMore.disabled = false;
   el.btnLoadMore.textContent = 'Загрузить ещё видео';
 
+  // Финальная синхронизация, если что-то пришло без стрима (например, из кэша)
   const fresh = res.items || [];
-  for (const item of fresh) webVideosById.set(item.id, item);
-
-  if (append) {
-    const existingIds = new Set(webResults.map((x) => x.id));
-    const unique = fresh.filter((x) => !existingIds.has(x.id));
-    webResults.push(...unique);
-    if (unique.length) {
-      el.webGrid.insertAdjacentHTML('beforeend', unique.map((v) => cardHTML(v, { isWeb: true })).join(''));
-      bindPreviewFallbacks(el.webGrid);
-    }
-  } else {
-    webResults = fresh;
-    el.webGrid.innerHTML = webResults.length
-      ? webResults.map((v) => cardHTML(v, { isWeb: true })).join('')
-      : '<p class="modal-note">Открытые видео-индексы не вернули совпадений по этому запросу — откройте прямой поиск по VK Видео, Mail.ru Видео, Яндексу и YouTube ниже.</p>';
-    bindPreviewFallbacks(el.webGrid);
+  if (fresh.length) {
+    onBatch(fresh, res.stats);
   }
 
-  el.webGrid.classList.toggle('is-shorts', state.nav === 'shorts');
   const statsStr = res.stats && res.stats.length ? ` (${res.stats.join(' · ')})` : '';
-  el.webSub.textContent = webResults.length
-    ? `Найдено ${webResults.length} видео ${label}${statsStr}`
-    : `Нет прямых выдач по «${ctx.query}» — смотрите поиск по всем видеохостингам ниже`;
-  el.loadMoreWrap.hidden = fresh.length < 6;
-
-  if (res.errors && res.errors.length && !webResults.length) {
-    el.webNotices.innerHTML = `<div class="feed-notice"><span>Внешние индексы (${esc(res.errors.join(', '))}) сейчас не ответили. Откройте прямой поиск по VK Видео, Mail.ru Видео, Яндексу и YouTube ниже или вставьте ссылку на видео в поиск.</span></div>`;
-    el.webNotices.hidden = false;
+  if (webResults.length) {
+    el.webSub.textContent = `Найдено ${webResults.length} видео ${label}${statsStr}`;
+    el.loadMoreWrap.hidden = fresh.length < 4;
+    el.webNotices.hidden = true;
   } else {
+    // Никаких ручных инструкций: если сеть офлайн или 0 совпадений — автоматически показываем локальные/сохранённые видео
+    const fallbackLocal = allCatalogVideos();
+    const matchedLocal = filterLocalVideos();
+    const pick = matchedLocal.length ? matchedLocal : fallbackLocal;
+    webResults = pick;
+    el.webGrid.innerHTML = pick.map((v) => cardHTML(v, { isWeb: false })).join('');
+    bindPreviewFallbacks(el.webGrid);
+    el.webSub.textContent = navigator.onLine === false
+      ? 'Нет подключения к интернету — показаны локальные видео'
+      : `Показаны доступные видео ${label}`;
+    el.loadMoreWrap.hidden = true;
     el.webNotices.hidden = true;
   }
 }
@@ -785,8 +805,8 @@ function renderAll(triggerWebSearch = false, syncHash = true) {
     ? `Поиск: «${state.query.trim()}»`
     : (state.category !== 'Все' ? `${state.category} — видео` : (NAV_TITLES[state.nav] || 'Главная'));
   el.resultLine.textContent = state.uncensored
-    ? 'Поиск без цензуры активен · Dailymotion + YouTube + PeerTube + Archive.org + Wikimedia + все видеохостинги'
-    : 'Безопасный поиск включён · переключить можно в шапке';
+    ? 'Автопоиск без цензуры · YouTube · Dailymotion · HD Клипы · PeerTube · Odysee · Archive · Wikimedia · Rutube · Coub'
+    : 'Безопасный автопоиск включён · переключить можно в шапке';
 
   renderChips();
   renderTagChips();
@@ -972,6 +992,7 @@ $('#mnav-sources')?.addEventListener('click', () => openSourcesDialog());
 let searchTimer = 0;
 el.searchForm.addEventListener('submit', (e) => {
   e.preventDefault();
+  clearTimeout(searchTimer);
   el.searchSuggest.hidden = true;
   state.query = el.search.value.trim();
   if (playPastedUrl(state.query)) return;
@@ -992,6 +1013,7 @@ el.search.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { el.searchSuggest.hidden = true; el.search.blur(); }
 });
 el.searchClear.addEventListener('click', () => {
+  clearTimeout(searchTimer);
   el.search.value = ''; state.query = ''; el.searchClear.hidden = true;
   el.searchSuggest.hidden = true;
   renderAll(true); el.search.focus();
@@ -1129,6 +1151,7 @@ function openWatch(id, startAtSec = null, autoplay = true) {
   el.viewWatch.hidden = false;
   document.title = `${v.title} — AfterDark Видео`;
 
+  let usingMirror = false;
   if (hasEmbed) {
     vid.pause();
     vid.removeAttribute('src');
@@ -1139,9 +1162,21 @@ function openWatch(id, startAtSec = null, autoplay = true) {
     el.embedFrame.src = v.embedUrl;
     el.actShareTime.hidden = true;
     el.keysHint.hidden = true;
+    if (el.btnMirrorPlayer) {
+      el.btnMirrorPlayer.hidden = !v.mirrorEmbedUrl;
+      el.btnMirrorPlayer.textContent = '🔁 Зеркало плеера';
+      el.btnMirrorPlayer.onclick = () => {
+        if (!v.mirrorEmbedUrl) return;
+        usingMirror = !usingMirror;
+        el.embedFrame.src = usingMirror ? v.mirrorEmbedUrl : v.embedUrl;
+        el.btnMirrorPlayer.textContent = usingMirror ? '🔁 Оригинал плеера' : '🔁 Зеркало плеера';
+        toast(usingMirror ? 'Включено зеркало плеера' : 'Включён основной плеер');
+      };
+    }
   } else {
-    el.embedFrame.src = 'about:blank';
+    el.embedFrame.removeAttribute('src');
     el.embedWrap.hidden = true;
+    if (el.btnMirrorPlayer) el.btnMirrorPlayer.hidden = true;
     el.player.hidden = false;
     el.player.classList.toggle('is-portrait', v.orientation === 'portrait');
     vid.poster = v.poster;
@@ -1195,7 +1230,8 @@ function closeWatch() {
   vid.pause();
   vid.removeAttribute('src');
   vid.load();
-  el.embedFrame.src = 'about:blank';
+  el.embedFrame.removeAttribute('src');
+  if (el.btnMirrorPlayer) el.btnMirrorPlayer.hidden = true;
   current = null;
   el.viewWatch.hidden = true;
   el.viewHome.hidden = false;
@@ -1506,8 +1542,11 @@ function probeVideo(src) {
           const scale = 480 / (probe.videoWidth || 480);
           canvas.width = 480;
           canvas.height = Math.max(2, Math.round((probe.videoHeight || 270) * scale));
-          canvas.getContext('2d').drawImage(probe, 0, 0, canvas.width, canvas.height);
-          info.poster = canvas.toDataURL('image/jpeg', 0.72);
+          const ctx2d = canvas.getContext('2d');
+          if (ctx2d) {
+            ctx2d.drawImage(probe, 0, 0, canvas.width, canvas.height);
+            info.poster = canvas.toDataURL('image/jpeg', 0.72);
+          }
         } catch { /* CORS */ }
         resolve(info);
       };

@@ -515,3 +515,34 @@ test('бывшие выставочные здания больше не сод�
   assert.equal(city.actors.some(a=>a.id.startsWith('exhibit-')||a.id.startsWith('beacon-')),false);
   for(const entry of city.interiors)assert.ok(city.entries.some(e=>e.walkIn && e.name===entry.name));
 });
+
+test('персонажи магазинов и миссий стоят вне статических стен и имеют модели',async()=>{
+  const {CITY_NPCS,FLOOR_NPC}=await import('../npcs.js');
+  assert.equal(CITY_NPCS.length,7);
+  for(const npc of CITY_NPCS){
+    assert.equal(blocked(city,npc.x,npc.y,.33),false,`${npc.id} занят мебелью`);
+    assert.ok(city.people.find(p=>p.id===`npc:${npc.id}`));
+    assert.ok(city.actors.find(a=>a.id===`npc:${npc.id}:body`));
+  }
+  for(const entry of city.entries.filter(e=>!e.walkIn))
+    assert.equal(furnitureBlocked(buildingInterior(entry.id),FLOOR_NPC.x,FLOOR_NPC.y,.5),false,entry.name);
+  assert.ok(city.actors.find(a=>a.id===`floor-npc:${FLOOR_NPC.id}:body`));
+});
+
+
+test('пассажир такси появляется у свободных точек посадки',async()=>{
+  const {TAXI_TRIPS}=await import('../taxi.js');
+  assert.ok(city.actors.find(a=>a.id==='taxi-passenger:body'));
+  for(const trip of TAXI_TRIPS) assert.equal(blocked(city,-5.6,trip.from.y,.33),false);
+});
+
+test('маршруты покупателей к магазинам и обратно обходят статическую мебель',async()=>{
+  const {SHOPS}=await import('../economy.js');
+  const {shopCustomerRoute}=await import('../shop-customers.js');
+  for(const shop of SHOPS){
+    const path=shopCustomerRoute(shop);
+    for(let t=0;t<100;t+=.08){const p=path(t);assert.equal(blocked(city,p.x,p.y,.4),false,`${shop.id} at ${t}`);}
+    assert.ok(city.people.find(p=>p.id===`customer:${shop.id}`));
+    assert.ok(city.actors.find(a=>a.id===`customer:${shop.id}:shin:1`));
+  }
+});
