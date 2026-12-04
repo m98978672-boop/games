@@ -1,3 +1,4 @@
+import { contractOffer, stepContract, contractAction } from './contracts.js';
 import { STASHES, restoreStashes, collectStash } from './side-activities.js';
 import { SHOPS, shopEntrance, WAGE, goods, till, createEconomy, price, basketCost, takeItem, returnBasket, checkout, replenish, payDelivery } from './economy.js';
 import { PEOPLE_CLEARANCE, pickResident, movingCarImpact } from './street-life.js';
@@ -323,9 +324,11 @@ el('ferry-action').onclick = takeFerry;
 const ECON_KEY='polycity.economy.v1';
 let savedEconomy;try{savedEconomy=JSON.parse(localStorage.getItem(ECON_KEY));}catch{}
 const economy=createEconomy(savedEconomy);
+let job=null;
+let jobsDone=Number.isSafeInteger(savedEconomy?.jobsDone)&&savedEconomy.jobsDone>=0?savedEconomy.jobsDone:0;
 const foundStashes=restoreStashes(savedEconomy?.stashes);
 let nextRestock=90;
-function saveEconomy(){try{localStorage.setItem(ECON_KEY,JSON.stringify({...economy,stashes:[...foundStashes]}));}catch{}}
+function saveEconomy(){try{localStorage.setItem(ECON_KEY,JSON.stringify({...economy,stashes:[...foundStashes],jobsDone}));}catch{}}
 function shopInteraction(){
   if(!playing||floorRoom||aboard||city.van.driving||sparring.active||guide.open||floorDialog.open) return null;
   const shop=SHOPS.find(s=>Math.abs(player.x-s.x)<7.5&&Math.abs(player.y-s.y)<7.1);
@@ -469,8 +472,24 @@ function pedestrianBlocks(x,y,r,t) {
   if (Math.hypot(x-RING.x,y-RING.opponentY)<r+.34) return true;
   return city.people.some(actor=>{const p=actor.pose(t);return Math.hypot(x-p.x,y-p.y)<r+(PEOPLE_CLEARANCE-.33);});
 }
+function startContract(){
+  if(!playing||guide.open||floorDialog.open||!city.van.driving||city.van.phase!==3||job||Math.abs(city.van.speed)>=1.4)return;
+  const offer=contractOffer(jobsDone);
+  job={...offer,left:offer.seconds,loaded:false};
+  notify(`${job.name}: забери груз. На рейс ${job.seconds} с.`);
+}
+el('contract-action').onclick=startContract;
 function useVan() {
   if (!canUseVan() || guide.open || floorDialog.open) return;
+  if(job){
+    const result=contractAction(job,city.van);
+    if(result==='loaded'){notify(`Груз принят. Следующая остановка: ${job.to.name}.`);return;}
+    if(result==='paid'){
+      economy.cash+=job.pay;
+      notify(`${job.name}: выполнено. +${job.pay} монет.`);
+      job=null;jobsDone++;saveEconomy();return;
+    }
+  }
   const result = deliveryAction(city.van,player,(x,y)=>blocked(city,x,y)||trafficBlocks(x,y,.33)||pedestrianBlocks(x,y,.33,sceneTime));
   if (city.van.driving) { Object.assign(player,{x:city.van.x,y:city.van.y,yaw:city.van.yaw,pitch:0,bob:0}); currentPlace=null; }
   const message = { start:'Редактор: ночной паром хотят отменить. На складе лежит запись разговора с докерами. Забери её.', pickup:'Диспетчер: запись здесь. Докеры объяснили, кто останется без переправы. Вези её на радио.', finish:'Редактор: запись в эфире. Теперь жители узнают, почему закрывают переправу.', moving:'Сбавь скорость, прежде чем выходить.', noExit:'С обеих сторон нет места для выхода.' }[result];
@@ -497,6 +516,10 @@ function applyRoadImpact(hit,t) {
 }
 function tick(dt, t) {
   sceneTime = t;
+  if(job&&playing&&!guide.open&&!floorDialog.open){
+    const result=stepContract(job,city.van,dt);
+    if(result){job=null;notify(result==='late'?'Время вышло. Рейс отменён.':'Фургон сломан. Рейс отменён.');}
+  }
   if(t>=nextRestock && !economy.shop){nextRestock=t+90;replenish(economy);saveEconomy();}
   const exposed=playing && !city.van.driving && !floorRoom && !aboard && !guide.open && !floorDialog.open;
   if(exposed&&!sparring.active){
@@ -653,9 +676,13 @@ function drawMap() {
   el('spar-opponent').value = sparring.opponent;
   el('spar-guard').setAttribute('aria-pressed', String(keys.has('KeyG') || guardTouch));
   const { van } = city;
-  const target = deliveryTarget(van);
+  const target = job?(job.loaded?job.to:job.from):deliveryTarget(van);
+  const offer=contractOffer(jobsDone);
+  el('contract-action').hidden=!playing||!van.driving||van.phase!==3||Boolean(job)||Math.abs(van.speed)>=1.4;
+  el('contract-action').textContent=`Рейс: ${offer.name} · ${offer.pay} монет`;
+  el('contract-status').textContent=job?`${job.name} · ${job.loaded?'доставить':'забрать'} · ${Math.ceil(job.left)} с`:'';
   el('van-action').hidden = !canUseVan();
-  el('van-action').textContent = van.driving ? (target && Math.hypot(target.x-van.x,target.y-van.y)<4.4 ? 'Передать груз · E' : 'Выйти из фургона · E') : 'Сесть в фургон · E';
+  el('van-action').textContent = van.driving ? (target && Math.hypot(target.x-van.x,target.y-van.y)<4.4 ? (job&&!job.loaded?'Забрать груз · E':'Передать груз · E') : 'Выйти из фургона · E') : 'Сесть в фургон · E';
   el('delivery-hud').hidden = !playing || !!floorRoom || sparring.active;
   el('delivery-step').textContent = ['Сядь в фургон редакции','Забери запись со склада','Отвези запись на радио','Запись в эфире · задание выполнено'][van.phase];
   const vanTools=el('van-tools');
