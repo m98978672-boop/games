@@ -7,7 +7,7 @@
     "storefront": 20,
     "collection": 216,
     "files": 2202,
-    "totalBytes": 54593164,
+    "totalBytes": 54596028,
     "chunks": 406,
     "blockedFiles": 5
   },
@@ -21,8 +21,8 @@
       "play": "polycity/index.html",
       "cover": "polycity/cover.svg",
       "dir": "polycity",
-      "infoHash": "7441cf270a704605ee5e5481ccc81c624658b1a559100a01353a8da6bc0d8e3a",
-      "totalSize": 178172,
+      "infoHash": "bd7238b772f304356411e2fbcf1acbe9871d1a6cac39de393c3e6d8bbeca1b6d",
+      "totalSize": 181036,
       "chunkSize": 262144,
       "chunkCount": 1,
       "fileCount": 23,
@@ -79,8 +79,8 @@
         },
         {
           "path": "index.html",
-          "size": 10714,
-          "sha256": "ac69d6802b43d0badc81215162dee9d812cf7f9bce3f8151e375a39a5697b9c5"
+          "size": 10827,
+          "sha256": "48e9b7eeb34746c8221816777e1762db39cf0f0d9c45914db05d54601728756d"
         },
         {
           "path": "joints.js",
@@ -94,8 +94,8 @@
         },
         {
           "path": "main.js",
-          "size": 43105,
-          "sha256": "11d6f15419622d166245b4e80a4d1702fe18797c161d51806ce8fc51a745f282"
+          "size": 43964,
+          "sha256": "831e317c17ad38349139e5fabbe105c97e151e99179fd921c25c07e0cbf0eba2"
         },
         {
           "path": "photo.html",
@@ -114,8 +114,8 @@
         },
         {
           "path": "sparring.js",
-          "size": 1658,
-          "sha256": "4083685b24b2be9608705ee863d97ec5c5c92a47d18176c4b5fccc76b81bde8f"
+          "size": 2209,
+          "sha256": "e72f54f4bacc47b44d3ee137332aecb2d0e2d5c4de120d247a1c5b447bdd70e2"
         },
         {
           "path": "street-life.js",
@@ -129,8 +129,8 @@
         },
         {
           "path": "style.css",
-          "size": 14963,
-          "sha256": "75f0ebf6598351013c8a22428d5650ff45fde45099c0040c729e250924dac776"
+          "size": 15275,
+          "sha256": "9b2e3730fc66675e0add675d70e2912e53bc31428d4088af4ccf80476e46a68d"
         },
         {
           "path": "traffic.js",
@@ -139,8 +139,8 @@
         },
         {
           "path": "world.js",
-          "size": 35206,
-          "sha256": "023c2466fca1366245c1f3b126bae98fa9b03314efa747a4c61f72c50501efd5"
+          "size": 36235,
+          "sha256": "9570a5581c42c48f60f3441df7c8793bffcec208256b78a21b8f1fb077fc294a"
         }
       ],
       "blocked": [],

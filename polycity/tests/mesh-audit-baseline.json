@@ -1,16 +1,16 @@
 {
   "totals": {
     "Город": {
-      "meshes": 852,
-      "triangles": 1880920,
-      "watertight": 340,
+      "meshes": 870,
+      "triangles": 1869024,
+      "watertight": 344,
       "open": 0,
       "nonManifold": 0,
       "degen": 0,
       "uvZero": 0,
       "uvFlip": 0,
       "normalMismatch": 0,
-      "tJunctions": 751628
+      "tJunctions": 722260
     },
     "Каталог": {
       "meshes": 1792,
@@ -52,7 +52,7 @@
     },
     "Город / near": {
       "meshes": 100,
-      "triangles": 832840,
+      "triangles": 833176,
       "watertight": 14,
       "open": 0,
       "nonManifold": 0,
@@ -60,7 +60,7 @@
       "uvZero": 0,
       "uvFlip": 0,
       "normalMismatch": 0,
-      "tJunctions": 363528
+      "tJunctions": 363552
     },
     "Город / street": {
       "meshes": 8,
@@ -135,16 +135,16 @@
       "tJunctions": 112
     },
     "Город / car": {
-      "meshes": 39,
-      "triangles": 24840,
-      "watertight": 0,
+      "meshes": 57,
+      "triangles": 11672,
+      "watertight": 56,
       "open": 0,
       "nonManifold": 0,
       "degen": 0,
       "uvZero": 0,
       "uvFlip": 0,
       "normalMismatch": 0,
-      "tJunctions": 18240
+      "tJunctions": 912
     },
     "Город / van": {
       "meshes": 2,
@@ -172,27 +172,27 @@
     },
     "Город / walk": {
       "meshes": 105,
-      "triangles": 20412,
-      "watertight": 84,
+      "triangles": 21168,
+      "watertight": 42,
       "open": 0,
       "nonManifold": 0,
       "degen": 0,
       "uvZero": 0,
       "uvFlip": 0,
       "normalMismatch": 0,
-      "tJunctions": 10500
+      "tJunctions": 756
     },
     "Город / sparring": {
       "meshes": 5,
-      "triangles": 972,
-      "watertight": 4,
+      "triangles": 1008,
+      "watertight": 2,
       "open": 0,
       "nonManifold": 0,
       "degen": 0,
       "uvZero": 0,
       "uvFlip": 0,
       "normalMismatch": 0,
-      "tJunctions": 500
+      "tJunctions": 36
     },
     "Город / signals": {
       "meshes": 4,
@@ -220,15 +220,15 @@
     },
     "Город / cross": {
       "meshes": 20,
-      "triangles": 3888,
-      "watertight": 16,
+      "triangles": 4032,
+      "watertight": 8,
       "open": 0,
       "nonManifold": 0,
       "degen": 0,
       "uvZero": 0,
       "uvFlip": 0,
       "normalMismatch": 0,
-      "tJunctions": 2000
+      "tJunctions": 144
     },
     "Город / ground": {
       "meshes": 1,

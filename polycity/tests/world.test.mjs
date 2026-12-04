@@ -1,6 +1,6 @@
 import { PEOPLE_CLEARANCE, pickResident, createResident, hitResident, stepResident, residentAnimation, movingCarImpact } from '../street-life.js';
 import { VAN_START, DELIVERY, GARAGE, createDelivery, deliveryAction, deliveryTarget, drive, service, vehicleBlocks } from '../delivery.js';
-import { RING, createSparring, startSparring, playerPunch, stepSparring } from '../sparring.js';
+import { RING, createSparring, startSparring, playerPunch, stepSparring, trainingPulse } from '../sparring.js';
 import { floorCount, floorElevation, floorBlocked, dayLighting, buildingInterior, furnitureBlocked } from '../floors.js';
 import { pixelStrokes } from '../lettering.js';
 import { clipBoxJoints } from '../joints.js';
@@ -80,7 +80,7 @@ test('WebGL2 рисует только выбранные сущности, со
 
 
 test('120 секунд движения без пересечений кузовов и с остановками у красного', () => {
-  const cars = Array.from({ length: 38 }, (_, i) => makeCar(i));
+  const cars = Array.from({ length: 56 }, (_, i) => makeCar(i));
   let stopped = false, moved = false;
   for (let n = 1; n <= 7200; n++) {
     const t = n / 60;
@@ -427,4 +427,20 @@ test('модели из трёх ракурсов размещены в 15 па�
 test('все кварталы получили реконструированные объекты, всего не меньше 170',()=>{
   assert.equal(city.chunks.filter(c=>c.nearProps.length>0).length,100);
   assert.ok(city.chunks.reduce((n,c)=>n+c.nearProps.length,0)>=170);
+});
+
+test('тренировочный импульс ограничен площадкой, направлением и паузой; партнёр падает и встаёт',()=>{
+  const state=createSparring(), p={x:RING.x,y:RING.y,yaw:0};
+  assert.equal(trainingPulse(state,p,0,false),null);
+  startSparring(state,0);
+  assert.equal(trainingPulse(state,p,.1,true),'miss');
+  assert.equal(trainingPulse(state,p,.2,false),null);
+  assert.equal(trainingPulse(state,{...p,yaw:Math.PI},1,false),'miss');
+  for (let i=2;i<5;i++) assert.equal(trainingPulse(state,p,i,false),'hit');
+  assert.equal(trainingPulse(state,p,5,false),'win');
+  const body=city.actors.find(a=>a.id==='sparring-partner:body');
+  city.sparPose.fallAt=5;
+  assert.ok(body.pose(5.8).pitchDeg<-60);
+  assert.equal(body.pose(8).pitchDeg,0);
+  city.sparPose.fallAt=-Infinity;
 });
