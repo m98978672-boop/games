@@ -36,6 +36,7 @@ function runWorksheet(engine, start, { secondStyle = null } = {}) {
   let last = null; // последняя модель ИЛИ массив деталей
   let parts = null; // детали, созданные в шаге build.primitive с parts[]
   let texture = null; // материал, сделанный шагом build.texGenerate
+  const textures = []; // все материалы по порядку (для атласа: <texGenerate N>)
   let styleRuns = 0;
   const failedAt = [];
   for (const s of start.worksheet.steps) {
@@ -55,6 +56,7 @@ function runWorksheet(engine, start, { secondStyle = null } = {}) {
         // на «модель без текстуры = недоделка».
         r = T.build.texGenerate(s.args);
         texture = r.ok ? r.data : null;
+        if (r.ok) textures.push(r.data);
       } else if (s.tool === 'build.paint') {
         // Красим КАЖДУЮ деталь до сборки: своя краска у детали, пока её
         // вершины не сварены с соседями.
@@ -69,18 +71,27 @@ function runWorksheet(engine, start, { secondStyle = null } = {}) {
         r = T.build.bevel({ mesh: parts[s.args.part], width: s.args.width });
         if (r.ok) parts[s.args.part] = r.data.mesh;
       } else if (s.tool === 'build.combine') {
+        // Подставляем фактуры деталей: <texGenerate N> → N-я по счёту текстура.
+        const texOf = (ref) => {
+          const m = /^<texGenerate (\d+)>$/.exec(String(ref || ''));
+          return m ? textures[Number(m[1]) - 1] || null : null;
+        };
         r = T.build.combine({
-          parts: s.args.parts.map((p, i) => ({
-            mesh: parts ? parts[i] : last[i],
-            offset: p.offset,
-            ...(p.rotate ? { rotate: p.rotate } : {}),
-          })),
+          parts: s.args.parts.map((p, i) => {
+            const t = texOf(p.texture);
+            return {
+              mesh: parts ? parts[i] : last[i],
+              offset: p.offset,
+              ...(p.rotate ? { rotate: p.rotate } : {}),
+              ...(t ? { texture: t } : {}),
+            };
+          }),
         });
         last = r.data;
       } else if (s.tool === 'build.inspect') r = T.build.inspect({ mesh: last });
       else if (s.tool === 'build.probe') r = T.build.probe({ mesh: last });
       else if (s.tool === 'build.fillHoles') { r = T.build.fillHoles({ mesh: last }); if (r.ok) last = r.data.mesh; }
-      else if (s.tool === 'build.snapshot') r = T.build.snapshot({ mesh: last, views: s.args.views, ...(texture ? { texture } : {}) });
+      else if (s.tool === 'build.snapshot') r = T.build.snapshot({ mesh: last, views: s.args.views, ...(s.args.texture && texture ? { texture } : {}) });
       else if (s.tool === 'build.subjectCheck') r = T.build.subjectCheck({ mesh: last, subject: s.args.subject });
       else if (s.tool === 'style.check') {
         styleRuns++;

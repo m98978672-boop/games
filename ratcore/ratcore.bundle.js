@@ -1,7 +1,7 @@
 /*!
  * RatCore v1.0.0 — браузерный бандл (ratcore.bundle.js)
  * ------------------------------------------------------------
- * АВТОМАТИЧЕСКИ СОБРАН из 77 ES-модулей папки ratcore/
+ * АВТОМАТИЧЕСКИ СОБРАН из 78 ES-модулей папки ratcore/
  * инструментом ratcore/tools/build-browser-bundle.mjs.
  * Руками не редактировать: правьте исходники в ratcore/src/* и
  * пересоберите: node ratcore/tools/build-browser-bundle.mjs
@@ -969,6 +969,100 @@ function cropSilhouette(image, margin = 0.08) {
     exports["cropSilhouette"] = cropSilhouette;
   });
 
+  __define("src/assets/mesh-atlas.js", function (exports, __import) {
+    var { packRGBA } = __import("src/assets/raster.js");
+// RatCore Assets — Атлас материалов при сборке (mesh-atlas).
+//
+// Зачем. Детали собираются в одну модель, а материалы у них разные: у дома
+// стены кирпичные, а крыша — тёмный фальц; у машины кузов красный, колёса
+// чёрные. Одна текстура на модель этого не умеет: либо всё одно, либо всё
+// другое. Движок складывает текстуры деталей в один атлас и перекладывает
+// UV-остров каждой детали в свою ячейку — фактур у модели становится
+// столько, сколько деталей, а текстура по-прежнему одна.
+//
+// Атлас едет ВМЕСТЕ с мешем (entry.atlasTexture), поэтому build.snapshot
+// без аргумента texture нарисует детали их собственными фактурами.
+
+
+
+const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+
+/**
+ * Сложить текстуры деталей в атлас.
+ * @param {Array<{width:number, height:number, pixels:Uint32Array, relief?:number}|null>} textures
+ *   по одной записи на деталь (в порядке деталей); null — у детали своей
+ *   текстуры нет, она получает белую ячейку (тон задаст краска вершин).
+ */
+function buildMaterialAtlas(textures) {
+  const n = Math.max(1, textures.length);
+  let cell = 64;
+  for (const t of textures) {
+    if (t) cell = Math.max(cell, t.width || 64, t.height || 64);
+  }
+  cell = Math.min(cell, 512);
+  const cols = Math.ceil(Math.sqrt(n));
+  const rows = Math.ceil(n / cols);
+  // Пока не влезем в 2048 — уменьшаем ячейку (атлас больше 2048 не нужен).
+  while (cell > 32 && (cell * cols > 2048 || cell * rows > 2048)) cell >>= 1;
+  const width = cell * cols, height = cell * rows;
+  const pixels = new Uint32Array(width * height);
+  let relief = 0;
+  for (let k = 0; k < textures.length; k++) {
+    const tx = k % cols, ty = Math.floor(k / cols);
+    const x0 = tx * cell, y0 = ty * cell;
+    const t = textures[k] || null;
+    if (t && Number.isFinite(t.relief)) relief = Math.max(relief, t.relief);
+    if (!t) {
+      // Белая ячейка-заглушка: краска вершины под ней видна как есть.
+      for (let y = 0; y < cell; y++) {
+        const row = (y0 + y) * width + x0;
+        for (let x = 0; x < cell; x++) pixels[row + x] = packRGBA(235, 235, 235, 255);
+      }
+      continue;
+    }
+    if (!t.pixels || !t.width || !t.height) continue; // повреждённая запись — белая ячейка
+    for (let y = 0; y < cell; y++) {
+      // PNG-строка 0 — верх; ячейка — такая же текстура, как любая другая,
+      // переворот v делает сэмплер рендера, не мы.
+      const sy = Math.min(t.height - 1, Math.floor((y * t.height) / cell));
+      const sRow = sy * t.width;
+      const dRow = (y0 + y) * width + x0;
+      for (let x = 0; x < cell; x++) {
+        const sx = Math.min(t.width - 1, Math.floor((x * t.width) / cell));
+        pixels[dRow + x] = t.pixels[sRow + sx];
+      }
+    }
+  }
+  if (relief === 0) relief = 1;
+  // Небольшой отступ внутрь ячейки — на границах острова линейная
+  // фильтрация не должна тянуть соседей через шов.
+  const inset = 0.5 / cell;
+  const du = 1 / cols, dv = 1 / rows;
+  const uvCell = (part) => {
+    const tx = part % cols, ty = Math.floor(part / cols);
+    return [tx * du + inset, ty * dv + inset, du - inset * 2, dv - inset * 2];
+  };
+  return { width, height, pixels, uvCell, relief, cols, rows, cell };
+}
+
+/**
+ * Переложить острова UV 0..1 каждой детали в её ячейку атласа.
+ * @param uvs Float32Array (2 на вершину)
+ * @param partOf Uint8Array (1 на вершину) — из combineGeometries
+ */
+function remapUVsToAtlas(uvs, partOf, atlas) {
+  const out = new Float32Array(uvs.length);
+  for (let i = 0; i < partOf.length; i++) {
+    const [u0, v0, du, dv] = atlas.uvCell(partOf[i]);
+    out[i * 2] = u0 + clamp01(uvs[i * 2]) * du;
+    out[i * 2 + 1] = v0 + clamp01(uvs[i * 2 + 1]) * dv;
+  }
+  return out;
+}
+    exports["buildMaterialAtlas"] = buildMaterialAtlas;
+    exports["remapUVsToAtlas"] = remapUVsToAtlas;
+  });
+
   __define("src/assets/mesh-builder.js", function (exports, __import) {
     var { clamp, vec3Sub, vec3Cross, vec3Normalize } = __import("src/core/math.js");
     var { RatCoreError } = __import("src/core/seal.js");
@@ -1374,6 +1468,16 @@ function orientFacets(positions, indices, { closed = true } = {}) {
     const k = keys[t];
     keys[t] = [k[0], k[2], k[1]];
   };
+  // Негеометрическое соседство: рёбра с больше чем двумя инцидентными
+  // треугольниками — это стык замкнутых тел, сваренных по общей диагонали
+  // (стены дома и нижняя грань крыши делят диагональ на y=2). Автоориентация,
+  // распространённая через такое ребро, переворачивает ВСЮ оболочку крыши —
+  // после fillHoles дом становился кашей из чужих фактур. Ориентация каждого
+  // тела уже согласована внутри себя (finalizeGeometry нормализует знак
+  // обхода по объёму), глобальный разворот ждёт финал — просто не
+  // проталкиваем согласование через негеометрические рёбра.
+  const nonManifold = new Set();
+  for (const [key, list] of byEdge) if (list.length > 2) nonManifold.add(key);
   const visited = new Uint8Array(triCount);
   let flips = 0;
   for (let root = 0; root < triCount; root++) {
@@ -1387,6 +1491,7 @@ function orientFacets(positions, indices, { closed = true } = {}) {
         const a = k[e], b = k[(e + 1) % 3];
         if (a === b) continue;
         const key = a < b ? `${a}~${b}` : `${b}~${a}`;
+        if (nonManifold.has(key)) continue;
         for (const other of byEdge.get(key) || []) {
           if (other === t) continue;
           if (visited[other]) continue;
@@ -1539,7 +1644,14 @@ function finalizeGeometry(posArr, idxArr, uvArr = null, colorHex = '#88b4d8', op
     outPos = flat.positions;
     outIdx = flat.indices;
     normals = flat.normals;
-    if (flat.uvs && !uvsIn) outUV = flat.uvs;
+    // flat.uvs — это ТЕ ЖЕ переданные UV, разложенные по разрезанным вершинам
+    // (keyOf = вершина + грань полной нормали). Раньше здесь стояло
+    // `flat.uvs && !uvsIn` — и переданная развёртка отбрасывалась: её оставляли
+    // прежней длины, а позиции разрезались 14 → 44, и у финального меша
+    // оказывалось 28 чисел UV на 44 вершины. Рендер по per-triangle uvOk
+    // (uvs.length >= (maxIndex+1)*2) честно отбрасывал текстуру на всех
+    // гранях с высокими индексами — крыша дома рендерилась базовым цветом.
+    if (flat.uvs) outUV = flat.uvs;
   }
   let uvs;
   if (outUV) {
@@ -3000,9 +3112,17 @@ function combineGeometries(parts, color = '#88b4d8', { preserveColors = false, s
   const nrm = [];
   const uv = [];
   const colors = [];
+  // Кто какой вершине владеет: части идут подряд, счётчик вершин у них
+  // последовательный. Нужно АТЛАСУ (mesh-atlas.js) — UV-остров каждой
+  // детали перекладывается в свою ячейку, и деталей без владельца быть не
+  // может. Рост массива при финализации вершины не добавляет (разрез
+  // T-стыков трогает только индексы), поэтому префикс всегда совпадает.
+  const partRanges = [];
   let keepBuffers = true;
   for (const part of parts) {
     const base = pos.length / 3;
+    const partStart = pos.length / 3;
+    partRanges.push({ part: partRanges.length, start: partStart, count: part.buffers.positions.length / 3 });
     const ox = part.offset ? part.offset[0] : 0;
     const oy = part.offset ? part.offset[1] : 0;
     const oz = part.offset ? part.offset[2] : 0;
@@ -3082,9 +3202,26 @@ function combineGeometries(parts, color = '#88b4d8', { preserveColors = false, s
     for (let i = 0; i < colorsOut.length; i++) colorsOut[i] = colors[i] !== undefined ? colors[i] : colors[colors.length - 1];
     geom.buffers.colors = colorsOut;
   }
-  if (!stitch) return geom;
+  // Владение вершиной: часть → индекс части. Прикладываем к ИТОГОВОМУ мешу
+  // (каким бы он ни вышел), чтобы атлас перекладывал UV-острова правильно.
+  const withPartOf = (g) => {
+    const total = g.buffers.positions.length / 3;
+    const partOf = new Uint8Array(total);
+    let filled = 0;
+    for (const r of partRanges) {
+      const n = Math.min(r.count, total - r.start);
+      for (let i = 0; i < n; i++) partOf[r.start + i] = Math.min(r.part, 255);
+      filled = Math.max(filled, r.start + n);
+    }
+    // Вершин больше, чем в исходных деталях (теоретический остаток): добираем
+    // владельцем последней детали — разрез новых вершин не добавляет.
+    for (let i = filled; i < total; i++) partOf[i] = filled ? partOf[filled - 1] : 0;
+    g.buffers.partOf = partOf;
+    return g;
+  };
+  if (!stitch) return withPartOf(geom);
   const repaired = stitchTJunctions(geom.buffers);
-  if (!repaired.splits) return geom;
+  if (!repaired.splits) return withPartOf(geom);
   // Разрез T-стыков только добавляет индексы на существующие вершины, так что
   // нормали и UV остаются валидными. Пересчёт их «с нуля» ломал развёртку
   // каждой детали (дом: 8 перевёрнутых UV-островов).
@@ -3101,7 +3238,7 @@ function combineGeometries(parts, color = '#88b4d8', { preserveColors = false, s
     for (let i = 0; i < outC.length; i++) outC[i] = src[i] !== undefined ? src[i] : src[src.length - 1];
     out.buffers.colors = outC;
   }
-  return out;
+  return withPartOf(out);
 }
 
 // 6. Валидатор меша (RC-201..RC-205)
@@ -4851,7 +4988,8 @@ function renderView(positions, indices, view, { width, height, bounds, color, uv
   for (let i = 0; i < width * height; i++) {
     rgb[i * 3] = bg[0]; rgb[i * 3 + 1] = bg[1]; rgb[i * 3 + 2] = bg[2];
   }
-  const depth = new Float32Array(width * height).fill(-Infinity);
+  // look смотрит В СЦЕНУ: ближние грани — маленькие d. z-буфер стартует с +∞.
+  const depth = new Float32Array(width * height).fill(Infinity);
 
   // Проекция в плоскость вида.
   const project = (x, y, z) => [dot([x, y, z], right), dot([x, y, z], up), dot([x, y, z], look)];
@@ -4930,12 +5068,28 @@ function renderView(positions, indices, view, { width, height, bounds, color, uv
     // главное, правильная видимость без сортировки.
     if (dot([nx, ny, nz], look) > 0.0001) continue;
 
+    let bU = projected[ib * 3], bV = projected[ib * 3 + 1], bD = projected[ib * 3 + 2];
+    let cU = projected[ic * 3], cV = projected[ic * 3 + 1], cD = projected[ic * 3 + 2];
     const aU = projected[ia * 3], aV = projected[ia * 3 + 1], aD = projected[ia * 3 + 2];
-    const bU = projected[ib * 3], bV = projected[ib * 3 + 1], bD = projected[ib * 3 + 2];
-    const cU = projected[ic * 3], cV = projected[ic * 3 + 1], cD = projected[ic * 3 + 2];
-    const [sax, say] = toScreen(aU, aV);
-    const [sbx, sby] = toScreen(bU, bV);
-    const [scx, scy] = toScreen(cU, cV);
+    let [sax, say] = toScreen(aU, aV);
+    let [sbx, sby] = toScreen(bU, bV);
+    let [scx, scy] = toScreen(cU, cV);
+    // Ориентация в экранных осях плавает от ракурса к ракурсу: при Y вниз
+    // большинство граней даёт отрицательную площадь, но часть — положительную.
+    // Пиксельный тест отсечения рассчитан на отрицательную (иначе веса внутри
+    // отрицательны, и треугольник молча не рисуется: «спереди» терялись
+    // полската и фронтон, «слева» — полстены). Унифицируем ориентацию:
+    // положительную площадь превращаем в отрицательную перестановкой B↔C
+    // во ВСЕХ связанных данных — экранные точки, глубина, UV, краска.
+    // 3D-нормаль это не трогает (она нужна только для кэша освещения).
+    const preArea = (sbx - sax) * (scy - say) - (scx - sax) * (sby - say);
+    let swapBC = false;
+    if (preArea > 0) {
+      let tx;
+      tx = bU; bU = cU; cU = tx; tx = bV; bV = cV; cV = tx; tx = bD; bD = cD; cD = tx;
+      tx = sbx; sbx = scx; scx = tx; tx = sby; sby = scy; scy = tx;
+      swapBC = true;
+    }
 
     const minX = Math.max(0, Math.floor(Math.min(sax, sbx, scx)));
     const maxX = Math.min(width - 1, Math.ceil(Math.max(sax, sbx, scx)));
@@ -4952,16 +5106,22 @@ function renderView(positions, indices, view, { width, height, bounds, color, uv
     // ровно ту «недоделку», из-за которой снимок и перестал быть доказательством.
     const uvOk = Boolean(texture && uvs && uvs.length >= (indices[t * 3 + 2] + 1) * 2);
     const su0 = uvs ? uvs[ia * 2] : 0, sv0 = uvs ? uvs[ia * 2 + 1] : 0;
-    const su1 = uvs ? uvs[ib * 2] : 0, sv1 = uvs ? uvs[ib * 2 + 1] : 0;
-    const su2 = uvs ? uvs[ic * 2] : 0, sv2 = uvs ? uvs[ic * 2 + 1] : 0;
+    let su1 = uvs ? uvs[ib * 2] : 0, sv1 = uvs ? uvs[ib * 2 + 1] : 0;
+    let su2 = uvs ? uvs[ic * 2] : 0, sv2 = uvs ? uvs[ic * 2 + 1] : 0;
     // Цвета трёх вершин треугольника для краски под текстурой.
     const inTint = Boolean(vcol);
     const crA = inTint ? vcol[ia * 3] : 255, cgA = inTint ? vcol[ia * 3 + 1] : 255, cbA = inTint ? vcol[ia * 3 + 2] : 255;
-    const crB = inTint ? vcol[ib * 3] : 255, cgB = inTint ? vcol[ib * 3 + 1] : 255, cbB = inTint ? vcol[ib * 3 + 2] : 255;
-    const crC = inTint ? vcol[ic * 3] : 255, cgC = inTint ? vcol[ic * 3 + 1] : 255, cbC = inTint ? vcol[ic * 3 + 2] : 255;
+    let crB = inTint ? vcol[ib * 3] : 255, cgB = inTint ? vcol[ib * 3 + 1] : 255, cbB = inTint ? vcol[ib * 3 + 2] : 255;
+    let crC = inTint ? vcol[ic * 3] : 255, cgC = inTint ? vcol[ic * 3 + 1] : 255, cbC = inTint ? vcol[ic * 3 + 2] : 255;
     // Производные UV по экрану — для рельефного освещения: детали текстуры
     // сами отбрасывают тень, иначе дерево/металл плоские при любой фактуре.
     // Считаются один раз на треугольник (постоянны внутри него).
+    if (swapBC) {
+      let tu = su1; su1 = su2; su2 = tu; tu = sv1; sv1 = sv2; sv2 = tu;
+      const tr = crB; crB = crC; crC = tr;
+      const tg = cgB; cgB = cgC; cgC = tg;
+      const tb = cbB; cbB = cbC; cbC = tb;
+    }
     const dudX = (su0 * (sby - scy) + su1 * (scy - say) + su2 * (say - sby)) / area;
     const dudY = (su0 * (scx - sbx) + su1 * (sax - scx) + su2 * (sbx - sax)) / area;
     const dvdX = (sv0 * (sby - scy) + sv1 * (scy - say) + sv2 * (say - sby)) / area;
@@ -4981,22 +5141,26 @@ function renderView(positions, indices, view, { width, height, bounds, color, uv
         const w1 = ((x + 0.5 - sax) * (scy - say) - (scx - sax) * (y + 0.5 - say)) / area;
         const w2 = 1 - w0 - w1;
         if (w0 < -0.002 || w1 < -0.002 || w2 < -0.002) continue;
-        const d = w2 * aD + w0 * bD + w1 * cD;
+        // Веса по Крамеру: s = w1 — это вес вершины B, t = w0 — вес вершины C,
+        // w2 = 1-s-t — вес вершины A. (Комментарий «w0 → b, w1 → c» был неверным:
+        // при нём глубина и UV интерполировались с переставленными B/C весами,
+        // и ближняя грань выигрывала у дальней только на линиях s=0/t=0.)
+        const d = w2 * aD + w1 * bD + w0 * cD;
         const idx = y * width + x;
-        if (d <= depth[idx]) continue; // больше depth = ближе к камере (look направлен от неё)
+        if (d >= depth[idx]) continue; // look смотрит В СЦЕНУ: больше d = дальше, храним БЛИЖНЮЮ грань
         depth[idx] = d;
         let src = base;
         let shadePx = shade;
         if (uvOk) {
-          const u = su0 * w2 + su1 * w0 + su2 * w1;
-          const v = sv0 * w2 + sv1 * w0 + sv2 * w1;
+          const u = su0 * w2 + su1 * w1 + su2 * w0;
+          const v = sv0 * w2 + sv1 * w1 + sv2 * w0;
           src = sampleTexture(texture, u, v) || base;
           if (inTint) {
             // Тонировка под текстуру: цвет детали смещает тон, рельеф и
-            // светлота фактуры сохраняются. w2 → вершина a, w0 → b, w1 → c.
-            const ir = crA * w2 + crB * w0 + crC * w1;
-            const ig = cgA * w2 + cgB * w0 + cgC * w1;
-            const ib = cbA * w2 + cbB * w0 + cbC * w1;
+            // светлота фактуры сохраняются. Веса: w2 → a, w1 → b, w0 → c.
+            const ir = crA * w2 + crB * w1 + crC * w0;
+            const ig = cgA * w2 + cgB * w1 + cgC * w0;
+            const ib = cbA * w2 + cbB * w1 + cbC * w0;
             let tr = ir / vcolAvg[0], tg = ig / vcolAvg[1], tb = ib / vcolAvg[2];
             tr = tr < 0.35 ? 0.35 : tr > 2.3 ? 2.3 : tr;
             tg = tg < 0.35 ? 0.35 : tg > 2.3 ? 2.3 : tg;
@@ -5198,7 +5362,9 @@ function renderViewSvg(positions, indices, view, { width, height, color }) {
       fill,
     });
   }
-  tris.sort((a, b) => a.depth - b.depth);
+  // Художник: дальние грани рисуются первыми, ближняя перекрывает их.
+  // look смотрит В СЦЕНУ, поэтому дальние — это БОЛЬШИЕ depth.
+  tris.sort((a, b) => b.depth - a.depth);
   return tris.map((t) => `<polygon points="${t.points}" fill="${t.fill}" stroke="none"/>`).join('');
 }
 
@@ -15239,7 +15405,7 @@ function createToolGuardVault() {
     mintClaimed = true;
 
     return Object.freeze({
-      mintMesh({ buffers, bounds, triCount, provenance, validated = false }) {
+      mintMesh({ buffers, bounds, triCount, provenance, validated = false, atlasTexture = null }) {
         const id = `mesh_${String(nextMeshId++).padStart(5, '0')}`;
         const copyBuffers = {
           positions: new Float32Array(buffers.positions),
@@ -15258,6 +15424,12 @@ function createToolGuardVault() {
           contentHash,
           provenance: Object.freeze({ ...provenance }),
           validated: Boolean(validated),
+          // Атлас материалов (mesh-atlas.js): текстура, собранная из фактур
+          // деталей. Едет ВМЕСТЕ с мешем — build.snapshot берёт её, если
+          // вызывающий не передал texture явно. Не входит в контрольную
+          // сумму: это ссылка на другой запечатанный объект, он проверяется
+          // своей суммой при чтении.
+          atlasTexture: atlasTexture || null,
         };
         meshStore.set(id, entry);
 
@@ -23861,6 +24033,7 @@ function frameBudget(totalMs, { fps = 60 } = {}) {
     var { projectPhotoColors, cleanHull, marchingCubes, silhouetteOf, visualHullField } = __import("src/assets/photo-sculpt.js");
     var { cropSilhouette, findViewSheet, gridTiles, inspectImage, readImage } = __import("src/assets/image-tools.js");
     var { describeShape, paintTexture, planarUnwrap } = __import("src/assets/mesh-surface.js");
+    var { buildMaterialAtlas, remapUVsToAtlas } = __import("src/assets/mesh-atlas.js");
     var { lintRecipe, repairRecipe } = __import("src/assets/recipe-lint.js");
     var { guessSubject, subjectGuide, checkSubject, SUBJECTS } = __import("src/assets/proportions.js");
     var { buildWorksheet } = __import("src/tools/work-plan.js");
@@ -23913,6 +24086,7 @@ function frameBudget(totalMs, { fps = 60 } = {}) {
     var { TestAutomationSuite } = __import("src/modules/test.js");
 // RatCore — Единый шлюз инструментов RatCore.tools.* (v0.2 Этап 2: ядро + RCW2 + CoreGovernor 75 % + Opt-In модули + AI-Team)
 // Захватывает одноразовую печать claimMintAuthority() (Барьер 1) и обслуживает все операции через единый конвейер §0.
+
 
 
 
@@ -24479,6 +24653,13 @@ const vault = createToolGuardVault();
     let ownUvs = result.uvs && result.uvs.length === result.positions.length / 3 * 2
       ? result.uvs
       : null;
+    // Атлас материалов переживает правку формы: UV каждой новой вершины
+    // берём у ближайшей старой (как краску). Иначе uvMode='planar' строил
+    // острова 0..1 заново, а атлас раскладывал фактуры по своим ячейкам —
+    // каждая грань показывала половину чужой фактуры.
+    if (!ownUvs && entry.atlasTexture && entry.buffers.uvs && entry.buffers.uvs.length) {
+      ownUvs = uvByPosition(entry.buffers.positions, entry.buffers.uvs, result.positions);
+    }
     // Развёртка: остров на каждую грань (см. uvMode ниже). Другой вариант —
     // наследовать UV исходных вершин — проверен прогоном и оказался ХУЖЕ: у
     // полоски фаски вершины взяты из двух граней, и знак UV на полоске
@@ -24526,11 +24707,13 @@ const vault = createToolGuardVault();
     // попадает только отсюда. Раньше строчка была потеряна, и результат
     // правки (зеркало, массив) физически не менял модель: границы оставались
     // прежними, хотя граней становилось вдвое больше.
+    // Атлас материалов переживает правку формы: иначе после fillHoles или
+    // bevel у меша остались бы ячейки атласа в UV, но не сам атлас.
     const minted = mintValidatedMesh(geom, {
       tool: toolName,
       recipe: { op: toolName, args: { source: entry.id, ...summarizeArgs(args) } },
       agentId: ctx.agentId, traceId: ctx.traceId,
-    }, { dryRun: ctx.dryRun });
+    }, { dryRun: ctx.dryRun, atlasTexture: entry.atlasTexture || null });
     if (ctx.dryRun) return { ...minted, report: result.report || null };
     void keepUv;
     return {
@@ -24540,6 +24723,39 @@ const vault = createToolGuardVault();
       triCount: minted.triCount,
       vertexCount: minted.vertexCount,
     };
+  }
+
+  /* UV переносим так же, как краску: по позиции. Правка формы (fillHoles,
+     bevel) пересобирает сетку, и острова поднимались бы заново в 0..1 —
+     а атлас материалов, приехавший с мешем, раздаёт ячейки от 0 до 1
+     (стены слева, крыша справа). Без переноса каждая грань после правки
+     показывала половину чужой фактуры на всех поверхностях: дом после
+     fillHoles был «полкирпича-полфальца» на каждой грани. Новая вершина
+     берёт UV ближайшей старой. */
+  function uvByPosition(oldPositions, oldUvs, newPositions) {
+    const n = newPositions.length / 3;
+    if (!n) return null;
+    const map = new Map();
+    const key = (x, y, z) => `${Math.round(x * 1e5)},${Math.round(y * 1e5)},${Math.round(z * 1e5)}`;
+    for (let i = 0; i < oldPositions.length / 3; i++) {
+      const k = key(oldPositions[i * 3], oldPositions[i * 3 + 1], oldPositions[i * 3 + 2]);
+      if (!map.has(k)) map.set(k, i);
+    }
+    const out = new Float32Array(n * 2);
+    for (let i = 0; i < n; i++) {
+      const x = newPositions[i * 3], y = newPositions[i * 3 + 1], z = newPositions[i * 3 + 2];
+      let j = map.get(key(x, y, z));
+      if (j === undefined) {
+        let bestD = Infinity; j = -1;
+        for (let o = 0; o < oldPositions.length / 3; o++) {
+          const dx = oldPositions[o * 3] - x, dy = oldPositions[o * 3 + 1] - y, dz = oldPositions[o * 3 + 2] - z;
+          const d = dx * dx + dy * dy + dz * dz;
+          if (d < bestD) { bestD = d; j = o; }
+        }
+      }
+      if (j >= 0) { out[i * 2] = oldUvs[j * 2]; out[i * 2 + 1] = oldUvs[j * 2 + 1]; }
+    }
+    return out;
   }
 
   /* Короткая копия аргументов для провенанса: без мешей и буферов, чтобы
@@ -24643,7 +24859,7 @@ const vault = createToolGuardVault();
     };
   }
 
-  function mintValidatedMesh(geom, provenance, { maxTris = 50000, dryRun = false } = {}) {
+  function mintValidatedMesh(geom, provenance, { maxTris = 50000, dryRun = false, atlasTexture = null } = {}) {
     validateMeshBuffers(geom.buffers, { maxTris });
     if (dryRun) {
       return { dryRun: true, triCount: geom.triCount, vertexCount: geom.buffers.positions.length / 3, bounds: geom.bounds };
@@ -24654,6 +24870,7 @@ const vault = createToolGuardVault();
       triCount: geom.triCount,
       provenance: { ...provenance, tick: clock.tick },
       validated: true,
+      atlasTexture,
     });
   }
 
@@ -25418,10 +25635,13 @@ const vault = createToolGuardVault();
         // Текстура по хэндлу: снимок должен показывать МАТЕРИАЛ, а не голую
         // геометрию. Без этого «сделал модель» и «наложил текстуру» — два
         // несвязанных утверждения, и проверить второе было нечем.
+        // Аргумент не передан — берём атлас материалов, собранный в
+        // build.combine (фактуры деталей едут с мешем).
         let texture = null;
         let uvSource = null;
-        if (args.texture) {
-          const tex = vault.readSealedTexture(args.texture, 'build.snapshot');
+        const texHandle = args.texture || (entry && entry.atlasTexture) || null;
+        if (texHandle) {
+          const tex = vault.readSealedTexture(texHandle, 'build.snapshot');
           texture = { width: tex.width, height: tex.height, pixels: tex.pixels, relief: tex.relief };
           // UV берём у меша. Если их нет — считаем острова на грань, иначе
           // красить не по чему и текстура легла бы одной точкой.
@@ -25782,7 +26002,36 @@ const vault = createToolGuardVault();
         const preserveColors = args.preserveColors !== false
           && resolvedParts.some((p) => p.buffers.colors && p.buffers.colors.length === p.buffers.positions.length / 3);
         const geom = combineGeometries(resolvedParts, args.color || '#88b4d8', { preserveColors });
-        return mintValidatedMesh(geom, { tool: 'build.combine', recipe: { op: 'build.combine', partIds: items.map((p) => p.mesh.id) }, agentId: ctx.agentId, traceId: ctx.traceId }, { dryRun: ctx.dryRun });
+        // Атлас материалов: детали с собственной фактурой складывают их в
+        // одну текстуру внутри сборки, UV-острова перекладываются в ячейки.
+        // Атлас едет с мешем — build.snapshot без аргумента texture нарисует
+        // детали их фактурами.
+        let atlasHandle = null;
+        const wanted = items.map((p) => p.texture || null);
+        if (wanted.some(Boolean)) {
+          // Прочитать текстуры ДО сборки хэндла: чужой/сырой хэндл даст
+          // RC-102 здесь, а не молчаливую дыру в картинке.
+          const texDatas = wanted.map((h) => (h ? vault.readSealedTexture(h, 'build.combine') : null));
+          if (geom.buffers.uvs && geom.buffers.partOf) {
+            const atlas = buildMaterialAtlas(texDatas);
+            geom.buffers.uvs = remapUVsToAtlas(geom.buffers.uvs, geom.buffers.partOf, atlas);
+            if (!ctx.dryRun) {
+              atlasHandle = mint.mintTexture({
+                width: atlas.width,
+                height: atlas.height,
+                pixels: atlas.pixels,
+                relief: atlas.relief,
+                provenance: {
+                  tool: 'build.combine',
+                  args: { atlas: wanted.map((h) => (h ? h.id : null)) },
+                  agentId: ctx.agentId, traceId: ctx.traceId, tick: clock.tick,
+                },
+              });
+            }
+          }
+        }
+        if (geom.buffers.partOf) delete geom.buffers.partOf;
+        return mintValidatedMesh(geom, { tool: 'build.combine', recipe: { op: 'build.combine', partIds: items.map((p) => p.mesh.id) }, agentId: ctx.agentId, traceId: ctx.traceId }, { dryRun: ctx.dryRun, atlasTexture: atlasHandle });
       }),
 
       fromRecipe: wrapTool('build.fromRecipe', (args, ctx) => {
@@ -29217,15 +29466,20 @@ const VERIFIED_RECIPES = Object.freeze(['chair', 'table', 'bottle', 'mug', 'car'
    заменить. */
 const MATERIALS = Object.freeze({
   chair: { kind: 'wood', baseColor: '#8a5a2b', accentColor: '#5c3a18', pattern: 'grain', partColors: ['#8a5a2b', '#7a4f26', '#4a2e18'], why: 'дерево: сиденье и спинка из массива, ноги темнее' },
-  table: { kind: 'wood', baseColor: '#7d5233', accentColor: '#4d301c', pattern: 'grain', partColors: ['#7d5233', '#6d462b', '#4d301c'], why: 'дерево: столешница и ножки' },
+  table: { kind: 'wood', baseColor: '#7d5233', accentColor: '#4d301c', pattern: 'grain', partColors: ['#7d5233', '#4d301c'], why: 'дерево: столешница и ножки' },
   bottle: { kind: 'panels', baseColor: '#9fd6c8', accentColor: '#4f8f84', pattern: 'glassy', partColors: ['#9fd6c8', '#7fc0b2', '#4f8f84'], why: 'стекло: зелёное, с бликом по граням' },
   mug: { kind: 'noise', baseColor: '#d8d2c4', accentColor: '#a89f8e', pattern: 'ceramic', partColors: ['#d8d2c4', '#c9c2b2', '#a89f8e'], why: 'керамика: тёплый светлый тон' },
   car: { kind: 'panels', baseColor: '#9c2f2f', accentColor: '#4f1414', pattern: 'paint', partColors: ['#9c2f2f', '#7e2424', '#2b2b2b'], why: 'краска по металлу' },
-  sword: { kind: 'metal', baseColor: '#b9c2cc', accentColor: '#5e6a76', pattern: 'steel', partColors: ['#b9c2cc', '#8d98a4', '#5e3a20'], why: 'сталь: клинок светлее рукояти' },
-  // Крыша темнее стен втрое по светлоте: тонировка детали под текстурой
-  // делает из одного кирпичного материала две читаемые поверхности.
-  house: { kind: 'bricks', baseColor: '#b06a4a', accentColor: '#7d4630', pattern: 'masonry', partColors: ['#b06a4a', '#523d2e', '#5c4438'], why: 'кладка стен; крыша перекрашивается отдельно' },
-  lamp: { kind: 'noise', baseColor: '#e8d9a8', accentColor: '#b89b5e', pattern: 'fabric', partColors: ['#e8d9a8', '#c9b877', '#8a7a4a'], why: 'ткань абажура: тёплый свет' },
+  sword: { kind: 'metal', baseColor: '#b9c2cc', accentColor: '#5e6a76', pattern: 'steel', partColors: ['#5e3a20', '#8d98a4', '#b9c2cc'], why: 'сталь: клинок светлее рукояти' },
+  // Крыша — отдельная фактура (фальцевый металл, тёмный), стены — кладка:
+  // сборка складывает обе в атлас, и он едет с мешем.
+  house: { kind: 'bricks', baseColor: '#b06a4a', accentColor: '#7d4630', pattern: 'masonry', partColors: ['#b06a4a', '#523d2e', '#5c4438'],
+    partTextures: [
+      { part: 0, kind: 'bricks', baseColor: '#b06a4a', accentColor: '#7d4630', why: 'стены — кладка, своя текстура' },
+      { part: 1, kind: 'panels', baseColor: '#523d2e', accentColor: '#241a12', why: 'крыша — тёмный фальц, отдельная фактура' },
+    ],
+    why: 'кладка стен + фальцевая крыша: два материала, атлас собирает движок' },
+  lamp: { kind: 'noise', baseColor: '#e8d9a8', accentColor: '#b89b5e', pattern: 'fabric', partColors: ['#8a7a4a', '#c9b877', '#e8d9a8'], why: 'ткань абажура: тёплый свет' },
 });
 
 /** Примитив, в котором нет таких параметров — не повод падать: оставляем как есть и предупреждаем. */
@@ -29301,17 +29555,40 @@ function buildWorksheet({ taskType = 'mesh', goal = '', subject = null, genre = 
         'фаска по ОДНОЙ детали, до сборки. На собранной модели этого делать нельзя: детали стоят встык, их вершины общие, и фаска рвёт стык (RC-211)'));
     }
     if (material) {
-      steps.push(step(steps.length + 1,
-        `Сделать материал: ${material.why}`,
-        'build.texGenerate',
-        { kind: material.kind, width: 128, height: 128, baseColor: material.baseColor, accentColor: material.accentColor, seed: 7 },
-        'текстура генерируется движком из чисел и попадает в снимок: без неё картинка однотонная'));
+      // Два режима: одна фактура на модель (обычные предметы) или у каждой
+      // детали своя (partTextures) — тогда сборка сложит их в АТЛАС, и
+      // фактур у модели будет столько, сколько материалов.
+      const specs = Array.isArray(material.partTextures) ? material.partTextures : null;
+      if (specs) {
+        specs.forEach((spec, i) => steps.push(step(steps.length + 1,
+          `Сделать материал ${i + 1} из ${specs.length}: ${spec.why}`,
+          'build.texGenerate',
+          { kind: spec.kind, width: 128, height: 128, baseColor: spec.baseColor, accentColor: spec.accentColor, seed: 7 + i },
+          'текстура генерируется движком из чисел; фактуры деталей соберутся в один атлас внутри сборки')));
+      } else {
+        steps.push(step(steps.length + 1,
+          `Сделать материал: ${material.why}`,
+          'build.texGenerate',
+          { kind: material.kind, width: 128, height: 128, baseColor: material.baseColor, accentColor: material.accentColor, seed: 7 },
+          'текстура генерируется движком из чисел и попадает в снимок: без неё картинка однотонная'));
+      }
     }
+    const texIndexOf = (partIndex) => {
+      if (!material || !Array.isArray(material.partTextures)) return -1;
+      return material.partTextures.findIndex((s) => s.part === partIndex);
+    };
     steps.push(step(steps.length + 1,
       'Соединить детали в одну модель',
       'build.combine',
-      { parts: recipe.parts.map((p) => ({ primitive: p.primitive, offset: p.offset, ...(p.rotate ? { rotate: p.rotate } : {}) })) },
-      'смещения уже в метрах: ноги по углам, спинка за сиденьем — досчитывать не нужно'));
+      { parts: recipe.parts.map((p, i) => {
+        const ti = texIndexOf(i);
+        // Часть с фактурой ссылается на СВОЙ шаг texGenerate: сборка сложит
+        // все фактуры в один атлас, и он поедет с мешем.
+        return { primitive: p.primitive, offset: p.offset, ...(p.rotate ? { rotate: p.rotate } : {}), ...(ti >= 0 ? { texture: `<texGenerate ${ti + 1}>` } : {}) };
+      }) },
+      Array.isArray(material && material.partTextures)
+        ? 'смещения уже в метрах; у частей с фактурой есть ссылка на свой материал — сборка сложит их в атлас, и он поедет с мешем'
+        : 'смещения уже в метрах: ноги по углам, спинка за сиденьем — досчитывать не нужно'));
     // «Особенность формы» раньше добавлялась отдельным шагом фаски без
     // ссылки на деталь — исполнитель получал фаску всей модели, а она рвёт
     // стыки (RC-211). Теперь это не шаг, а предупреждение в шаге сборки:
@@ -29345,11 +29622,16 @@ function buildWorksheet({ taskType = 'mesh', goal = '', subject = null, genre = 
     'build.inspect',
     { mesh: '<последняя модель>' },
     'открытые рёбра и неманифолдные швы. Если не ноль — почини (fillHoles / weld), а не «оставь как есть»'));
+  // Если фактур несколько (partTextures), в снимке texture не передаётся:
+  // атлас материалов собран в build.combine и едет с мешем.
+  const hasPartTextures = Boolean(guide && MATERIALS[guide.id] && Array.isArray(MATERIALS[guide.id].partTextures));
   steps.push(step(steps.length + 1,
     'Посмотреть глазами',
     'build.snapshot',
-    { mesh: '<последняя модель>', views: ['front', 'iso'], ...(guide && MATERIALS[guide.id] ? { texture: '<материал из шага texGenerate>' } : {}) },
-    'снимок — доказательство, что форму видели. Передай texture: без него картинка однотонная, и по ней не видно, наложен ли материал'));
+    { mesh: '<последняя модель>', views: ['front', 'iso'], ...(guide && MATERIALS[guide.id] && !hasPartTextures ? { texture: '<материал из шага texGenerate>' } : {}) },
+    hasPartTextures
+      ? 'снимок — доказательство: texture не передаём, атлас материалов уже собран в build.combine и едет с мешем. Без фактур на деталях картинка однотонная'
+      : 'снимок — доказательство, что форму видели. Передай texture: без него картинка однотонная, и по ней не видно, наложен ли материал'));
   if (guide) {
     // Опоры: висящий стул проходит все числа и всё равно не стул. Примитивы
     // рождаются низом на ноль, поэтому «низ модели на нуле» — это проверка
@@ -29396,7 +29678,13 @@ function buildWorksheet({ taskType = 'mesh', goal = '', subject = null, genre = 
   done.push('build.inspect: open = 0 и nonManifold = 0');
   done.push('build.probe: placement.onGround = true (модель стоит на полу)');
   done.push('build.snapshot сделан и на нём ВИДНА текстура (не один цвет)');
-  if (MATERIALS[guide ? guide.id : null]) done.push('материал создан build.texGenerate и наложен на детали до сборки');
+  if (MATERIALS[guide ? guide.id : null]) {
+    if (Array.isArray(MATERIALS[guide.id].partTextures)) {
+      done.push('у каждой фактурной детали свой материал (build.texGenerate), и атлас собран в build.combine');
+    } else {
+      done.push('материал создан build.texGenerate и наложен на детали до сборки');
+    }
+  }
   if (taskType === 'analog') done.push('style.check дважды: сходство ≥ 62%, своё лицо ≥ 40%, и оно ВЫРОСЛО между замерами');
   done.push('work.finish({ claimedDone: true }) вернул done: true');
 
@@ -30210,7 +30498,7 @@ class OccupancyBrick64 {
   var api = {
     VERSION: namespace.RATCORE_VERSION || '1.0.0',
     BUNDLE: 'ratcore.bundle.js',
-    MODULE_COUNT: 77,
+    MODULE_COUNT: 78,
     createEngine: namespace.createEngine,
     namespace: namespace,
   };

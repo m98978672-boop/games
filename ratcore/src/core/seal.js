@@ -64,7 +64,7 @@ export function createToolGuardVault() {
     mintClaimed = true;
 
     return Object.freeze({
-      mintMesh({ buffers, bounds, triCount, provenance, validated = false }) {
+      mintMesh({ buffers, bounds, triCount, provenance, validated = false, atlasTexture = null }) {
         const id = `mesh_${String(nextMeshId++).padStart(5, '0')}`;
         const copyBuffers = {
           positions: new Float32Array(buffers.positions),
@@ -83,6 +83,12 @@ export function createToolGuardVault() {
           contentHash,
           provenance: Object.freeze({ ...provenance }),
           validated: Boolean(validated),
+          // Атлас материалов (mesh-atlas.js): текстура, собранная из фактур
+          // деталей. Едет ВМЕСТЕ с мешем — build.snapshot берёт её, если
+          // вызывающий не передал texture явно. Не входит в контрольную
+          // сумму: это ссылка на другой запечатанный объект, он проверяется
+          // своей суммой при чтении.
+          atlasTexture: atlasTexture || null,
         };
         meshStore.set(id, entry);
 

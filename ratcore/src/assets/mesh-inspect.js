@@ -442,7 +442,8 @@ function renderView(positions, indices, view, { width, height, bounds, color, uv
   for (let i = 0; i < width * height; i++) {
     rgb[i * 3] = bg[0]; rgb[i * 3 + 1] = bg[1]; rgb[i * 3 + 2] = bg[2];
   }
-  const depth = new Float32Array(width * height).fill(-Infinity);
+  // look смотрит В СЦЕНУ: ближние грани — маленькие d. z-буфер стартует с +∞.
+  const depth = new Float32Array(width * height).fill(Infinity);
 
   // Проекция в плоскость вида.
   const project = (x, y, z) => [dot([x, y, z], right), dot([x, y, z], up), dot([x, y, z], look)];
@@ -521,12 +522,28 @@ function renderView(positions, indices, view, { width, height, bounds, color, uv
     // главное, правильная видимость без сортировки.
     if (dot([nx, ny, nz], look) > 0.0001) continue;
 
+    let bU = projected[ib * 3], bV = projected[ib * 3 + 1], bD = projected[ib * 3 + 2];
+    let cU = projected[ic * 3], cV = projected[ic * 3 + 1], cD = projected[ic * 3 + 2];
     const aU = projected[ia * 3], aV = projected[ia * 3 + 1], aD = projected[ia * 3 + 2];
-    const bU = projected[ib * 3], bV = projected[ib * 3 + 1], bD = projected[ib * 3 + 2];
-    const cU = projected[ic * 3], cV = projected[ic * 3 + 1], cD = projected[ic * 3 + 2];
-    const [sax, say] = toScreen(aU, aV);
-    const [sbx, sby] = toScreen(bU, bV);
-    const [scx, scy] = toScreen(cU, cV);
+    let [sax, say] = toScreen(aU, aV);
+    let [sbx, sby] = toScreen(bU, bV);
+    let [scx, scy] = toScreen(cU, cV);
+    // Ориентация в экранных осях плавает от ракурса к ракурсу: при Y вниз
+    // большинство граней даёт отрицательную площадь, но часть — положительную.
+    // Пиксельный тест отсечения рассчитан на отрицательную (иначе веса внутри
+    // отрицательны, и треугольник молча не рисуется: «спереди» терялись
+    // полската и фронтон, «слева» — полстены). Унифицируем ориентацию:
+    // положительную площадь превращаем в отрицательную перестановкой B↔C
+    // во ВСЕХ связанных данных — экранные точки, глубина, UV, краска.
+    // 3D-нормаль это не трогает (она нужна только для кэша освещения).
+    const preArea = (sbx - sax) * (scy - say) - (scx - sax) * (sby - say);
+    let swapBC = false;
+    if (preArea > 0) {
+      let tx;
+      tx = bU; bU = cU; cU = tx; tx = bV; bV = cV; cV = tx; tx = bD; bD = cD; cD = tx;
+      tx = sbx; sbx = scx; scx = tx; tx = sby; sby = scy; scy = tx;
+      swapBC = true;
+    }
 
     const minX = Math.max(0, Math.floor(Math.min(sax, sbx, scx)));
     const maxX = Math.min(width - 1, Math.ceil(Math.max(sax, sbx, scx)));
@@ -543,16 +560,22 @@ function renderView(positions, indices, view, { width, height, bounds, color, uv
     // ровно ту «недоделку», из-за которой снимок и перестал быть доказательством.
     const uvOk = Boolean(texture && uvs && uvs.length >= (indices[t * 3 + 2] + 1) * 2);
     const su0 = uvs ? uvs[ia * 2] : 0, sv0 = uvs ? uvs[ia * 2 + 1] : 0;
-    const su1 = uvs ? uvs[ib * 2] : 0, sv1 = uvs ? uvs[ib * 2 + 1] : 0;
-    const su2 = uvs ? uvs[ic * 2] : 0, sv2 = uvs ? uvs[ic * 2 + 1] : 0;
+    let su1 = uvs ? uvs[ib * 2] : 0, sv1 = uvs ? uvs[ib * 2 + 1] : 0;
+    let su2 = uvs ? uvs[ic * 2] : 0, sv2 = uvs ? uvs[ic * 2 + 1] : 0;
     // Цвета трёх вершин треугольника для краски под текстурой.
     const inTint = Boolean(vcol);
     const crA = inTint ? vcol[ia * 3] : 255, cgA = inTint ? vcol[ia * 3 + 1] : 255, cbA = inTint ? vcol[ia * 3 + 2] : 255;
-    const crB = inTint ? vcol[ib * 3] : 255, cgB = inTint ? vcol[ib * 3 + 1] : 255, cbB = inTint ? vcol[ib * 3 + 2] : 255;
-    const crC = inTint ? vcol[ic * 3] : 255, cgC = inTint ? vcol[ic * 3 + 1] : 255, cbC = inTint ? vcol[ic * 3 + 2] : 255;
+    let crB = inTint ? vcol[ib * 3] : 255, cgB = inTint ? vcol[ib * 3 + 1] : 255, cbB = inTint ? vcol[ib * 3 + 2] : 255;
+    let crC = inTint ? vcol[ic * 3] : 255, cgC = inTint ? vcol[ic * 3 + 1] : 255, cbC = inTint ? vcol[ic * 3 + 2] : 255;
     // Производные UV по экрану — для рельефного освещения: детали текстуры
     // сами отбрасывают тень, иначе дерево/металл плоские при любой фактуре.
     // Считаются один раз на треугольник (постоянны внутри него).
+    if (swapBC) {
+      let tu = su1; su1 = su2; su2 = tu; tu = sv1; sv1 = sv2; sv2 = tu;
+      const tr = crB; crB = crC; crC = tr;
+      const tg = cgB; cgB = cgC; cgC = tg;
+      const tb = cbB; cbB = cbC; cbC = tb;
+    }
     const dudX = (su0 * (sby - scy) + su1 * (scy - say) + su2 * (say - sby)) / area;
     const dudY = (su0 * (scx - sbx) + su1 * (sax - scx) + su2 * (sbx - sax)) / area;
     const dvdX = (sv0 * (sby - scy) + sv1 * (scy - say) + sv2 * (say - sby)) / area;
@@ -572,22 +595,26 @@ function renderView(positions, indices, view, { width, height, bounds, color, uv
         const w1 = ((x + 0.5 - sax) * (scy - say) - (scx - sax) * (y + 0.5 - say)) / area;
         const w2 = 1 - w0 - w1;
         if (w0 < -0.002 || w1 < -0.002 || w2 < -0.002) continue;
-        const d = w2 * aD + w0 * bD + w1 * cD;
+        // Веса по Крамеру: s = w1 — это вес вершины B, t = w0 — вес вершины C,
+        // w2 = 1-s-t — вес вершины A. (Комментарий «w0 → b, w1 → c» был неверным:
+        // при нём глубина и UV интерполировались с переставленными B/C весами,
+        // и ближняя грань выигрывала у дальней только на линиях s=0/t=0.)
+        const d = w2 * aD + w1 * bD + w0 * cD;
         const idx = y * width + x;
-        if (d <= depth[idx]) continue; // больше depth = ближе к камере (look направлен от неё)
+        if (d >= depth[idx]) continue; // look смотрит В СЦЕНУ: больше d = дальше, храним БЛИЖНЮЮ грань
         depth[idx] = d;
         let src = base;
         let shadePx = shade;
         if (uvOk) {
-          const u = su0 * w2 + su1 * w0 + su2 * w1;
-          const v = sv0 * w2 + sv1 * w0 + sv2 * w1;
+          const u = su0 * w2 + su1 * w1 + su2 * w0;
+          const v = sv0 * w2 + sv1 * w1 + sv2 * w0;
           src = sampleTexture(texture, u, v) || base;
           if (inTint) {
             // Тонировка под текстуру: цвет детали смещает тон, рельеф и
-            // светлота фактуры сохраняются. w2 → вершина a, w0 → b, w1 → c.
-            const ir = crA * w2 + crB * w0 + crC * w1;
-            const ig = cgA * w2 + cgB * w0 + cgC * w1;
-            const ib = cbA * w2 + cbB * w0 + cbC * w1;
+            // светлота фактуры сохраняются. Веса: w2 → a, w1 → b, w0 → c.
+            const ir = crA * w2 + crB * w1 + crC * w0;
+            const ig = cgA * w2 + cgB * w1 + cgC * w0;
+            const ib = cbA * w2 + cbB * w1 + cbC * w0;
             let tr = ir / vcolAvg[0], tg = ig / vcolAvg[1], tb = ib / vcolAvg[2];
             tr = tr < 0.35 ? 0.35 : tr > 2.3 ? 2.3 : tr;
             tg = tg < 0.35 ? 0.35 : tg > 2.3 ? 2.3 : tg;
@@ -789,7 +816,9 @@ function renderViewSvg(positions, indices, view, { width, height, color }) {
       fill,
     });
   }
-  tris.sort((a, b) => a.depth - b.depth);
+  // Художник: дальние грани рисуются первыми, ближняя перекрывает их.
+  // look смотрит В СЦЕНУ, поэтому дальние — это БОЛЬШИЕ depth.
+  tris.sort((a, b) => b.depth - a.depth);
   return tris.map((t) => `<polygon points="${t.points}" fill="${t.fill}" stroke="none"/>`).join('');
 }
 

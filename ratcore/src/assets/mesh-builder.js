@@ -398,6 +398,16 @@ function orientFacets(positions, indices, { closed = true } = {}) {
     const k = keys[t];
     keys[t] = [k[0], k[2], k[1]];
   };
+  // Негеометрическое соседство: рёбра с больше чем двумя инцидентными
+  // треугольниками — это стык замкнутых тел, сваренных по общей диагонали
+  // (стены дома и нижняя грань крыши делят диагональ на y=2). Автоориентация,
+  // распространённая через такое ребро, переворачивает ВСЮ оболочку крыши —
+  // после fillHoles дом становился кашей из чужих фактур. Ориентация каждого
+  // тела уже согласована внутри себя (finalizeGeometry нормализует знак
+  // обхода по объёму), глобальный разворот ждёт финал — просто не
+  // проталкиваем согласование через негеометрические рёбра.
+  const nonManifold = new Set();
+  for (const [key, list] of byEdge) if (list.length > 2) nonManifold.add(key);
   const visited = new Uint8Array(triCount);
   let flips = 0;
   for (let root = 0; root < triCount; root++) {
@@ -411,6 +421,7 @@ function orientFacets(positions, indices, { closed = true } = {}) {
         const a = k[e], b = k[(e + 1) % 3];
         if (a === b) continue;
         const key = a < b ? `${a}~${b}` : `${b}~${a}`;
+        if (nonManifold.has(key)) continue;
         for (const other of byEdge.get(key) || []) {
           if (other === t) continue;
           if (visited[other]) continue;
@@ -563,7 +574,14 @@ function finalizeGeometry(posArr, idxArr, uvArr = null, colorHex = '#88b4d8', op
     outPos = flat.positions;
     outIdx = flat.indices;
     normals = flat.normals;
-    if (flat.uvs && !uvsIn) outUV = flat.uvs;
+    // flat.uvs — это ТЕ ЖЕ переданные UV, разложенные по разрезанным вершинам
+    // (keyOf = вершина + грань полной нормали). Раньше здесь стояло
+    // `flat.uvs && !uvsIn` — и переданная развёртка отбрасывалась: её оставляли
+    // прежней длины, а позиции разрезались 14 → 44, и у финального меша
+    // оказывалось 28 чисел UV на 44 вершины. Рендер по per-triangle uvOk
+    // (uvs.length >= (maxIndex+1)*2) честно отбрасывал текстуру на всех
+    // гранях с высокими индексами — крыша дома рендерилась базовым цветом.
+    if (flat.uvs) outUV = flat.uvs;
   }
   let uvs;
   if (outUV) {
@@ -2024,9 +2042,17 @@ export function combineGeometries(parts, color = '#88b4d8', { preserveColors = f
   const nrm = [];
   const uv = [];
   const colors = [];
+  // Кто какой вершине владеет: части идут подряд, счётчик вершин у них
+  // последовательный. Нужно АТЛАСУ (mesh-atlas.js) — UV-остров каждой
+  // детали перекладывается в свою ячейку, и деталей без владельца быть не
+  // может. Рост массива при финализации вершины не добавляет (разрез
+  // T-стыков трогает только индексы), поэтому префикс всегда совпадает.
+  const partRanges = [];
   let keepBuffers = true;
   for (const part of parts) {
     const base = pos.length / 3;
+    const partStart = pos.length / 3;
+    partRanges.push({ part: partRanges.length, start: partStart, count: part.buffers.positions.length / 3 });
     const ox = part.offset ? part.offset[0] : 0;
     const oy = part.offset ? part.offset[1] : 0;
     const oz = part.offset ? part.offset[2] : 0;
@@ -2106,9 +2132,26 @@ export function combineGeometries(parts, color = '#88b4d8', { preserveColors = f
     for (let i = 0; i < colorsOut.length; i++) colorsOut[i] = colors[i] !== undefined ? colors[i] : colors[colors.length - 1];
     geom.buffers.colors = colorsOut;
   }
-  if (!stitch) return geom;
+  // Владение вершиной: часть → индекс части. Прикладываем к ИТОГОВОМУ мешу
+  // (каким бы он ни вышел), чтобы атлас перекладывал UV-острова правильно.
+  const withPartOf = (g) => {
+    const total = g.buffers.positions.length / 3;
+    const partOf = new Uint8Array(total);
+    let filled = 0;
+    for (const r of partRanges) {
+      const n = Math.min(r.count, total - r.start);
+      for (let i = 0; i < n; i++) partOf[r.start + i] = Math.min(r.part, 255);
+      filled = Math.max(filled, r.start + n);
+    }
+    // Вершин больше, чем в исходных деталях (теоретический остаток): добираем
+    // владельцем последней детали — разрез новых вершин не добавляет.
+    for (let i = filled; i < total; i++) partOf[i] = filled ? partOf[filled - 1] : 0;
+    g.buffers.partOf = partOf;
+    return g;
+  };
+  if (!stitch) return withPartOf(geom);
   const repaired = stitchTJunctions(geom.buffers);
-  if (!repaired.splits) return geom;
+  if (!repaired.splits) return withPartOf(geom);
   // Разрез T-стыков только добавляет индексы на существующие вершины, так что
   // нормали и UV остаются валидными. Пересчёт их «с нуля» ломал развёртку
   // каждой детали (дом: 8 перевёрнутых UV-островов).
@@ -2125,7 +2168,7 @@ export function combineGeometries(parts, color = '#88b4d8', { preserveColors = f
     for (let i = 0; i < outC.length; i++) outC[i] = src[i] !== undefined ? src[i] : src[src.length - 1];
     out.buffers.colors = outC;
   }
-  return out;
+  return withPartOf(out);
 }
 
 // 6. Валидатор меша (RC-201..RC-205)

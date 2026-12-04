@@ -41,6 +41,7 @@ import { encodePng, probeMesh, renderMeshViews, toBase64 } from '../assets/mesh-
 import { projectPhotoColors, cleanHull, marchingCubes, silhouetteOf, visualHullField } from '../assets/photo-sculpt.js';
 import { cropSilhouette, findViewSheet, gridTiles, inspectImage, readImage } from '../assets/image-tools.js';
 import { describeShape, paintTexture, planarUnwrap } from '../assets/mesh-surface.js';
+import { buildMaterialAtlas, remapUVsToAtlas } from '../assets/mesh-atlas.js';
 import { lintRecipe, repairRecipe } from '../assets/recipe-lint.js';
 import { guessSubject, subjectGuide, checkSubject, SUBJECTS } from '../assets/proportions.js';
 import { buildWorksheet } from './work-plan.js';
@@ -593,6 +594,13 @@ const vault = createToolGuardVault();
     let ownUvs = result.uvs && result.uvs.length === result.positions.length / 3 * 2
       ? result.uvs
       : null;
+    // Атлас материалов переживает правку формы: UV каждой новой вершины
+    // берём у ближайшей старой (как краску). Иначе uvMode='planar' строил
+    // острова 0..1 заново, а атлас раскладывал фактуры по своим ячейкам —
+    // каждая грань показывала половину чужой фактуры.
+    if (!ownUvs && entry.atlasTexture && entry.buffers.uvs && entry.buffers.uvs.length) {
+      ownUvs = uvByPosition(entry.buffers.positions, entry.buffers.uvs, result.positions);
+    }
     // Развёртка: остров на каждую грань (см. uvMode ниже). Другой вариант —
     // наследовать UV исходных вершин — проверен прогоном и оказался ХУЖЕ: у
     // полоски фаски вершины взяты из двух граней, и знак UV на полоске
@@ -640,11 +648,13 @@ const vault = createToolGuardVault();
     // попадает только отсюда. Раньше строчка была потеряна, и результат
     // правки (зеркало, массив) физически не менял модель: границы оставались
     // прежними, хотя граней становилось вдвое больше.
+    // Атлас материалов переживает правку формы: иначе после fillHoles или
+    // bevel у меша остались бы ячейки атласа в UV, но не сам атлас.
     const minted = mintValidatedMesh(geom, {
       tool: toolName,
       recipe: { op: toolName, args: { source: entry.id, ...summarizeArgs(args) } },
       agentId: ctx.agentId, traceId: ctx.traceId,
-    }, { dryRun: ctx.dryRun });
+    }, { dryRun: ctx.dryRun, atlasTexture: entry.atlasTexture || null });
     if (ctx.dryRun) return { ...minted, report: result.report || null };
     void keepUv;
     return {
@@ -654,6 +664,39 @@ const vault = createToolGuardVault();
       triCount: minted.triCount,
       vertexCount: minted.vertexCount,
     };
+  }
+
+  /* UV переносим так же, как краску: по позиции. Правка формы (fillHoles,
+     bevel) пересобирает сетку, и острова поднимались бы заново в 0..1 —
+     а атлас материалов, приехавший с мешем, раздаёт ячейки от 0 до 1
+     (стены слева, крыша справа). Без переноса каждая грань после правки
+     показывала половину чужой фактуры на всех поверхностях: дом после
+     fillHoles был «полкирпича-полфальца» на каждой грани. Новая вершина
+     берёт UV ближайшей старой. */
+  function uvByPosition(oldPositions, oldUvs, newPositions) {
+    const n = newPositions.length / 3;
+    if (!n) return null;
+    const map = new Map();
+    const key = (x, y, z) => `${Math.round(x * 1e5)},${Math.round(y * 1e5)},${Math.round(z * 1e5)}`;
+    for (let i = 0; i < oldPositions.length / 3; i++) {
+      const k = key(oldPositions[i * 3], oldPositions[i * 3 + 1], oldPositions[i * 3 + 2]);
+      if (!map.has(k)) map.set(k, i);
+    }
+    const out = new Float32Array(n * 2);
+    for (let i = 0; i < n; i++) {
+      const x = newPositions[i * 3], y = newPositions[i * 3 + 1], z = newPositions[i * 3 + 2];
+      let j = map.get(key(x, y, z));
+      if (j === undefined) {
+        let bestD = Infinity; j = -1;
+        for (let o = 0; o < oldPositions.length / 3; o++) {
+          const dx = oldPositions[o * 3] - x, dy = oldPositions[o * 3 + 1] - y, dz = oldPositions[o * 3 + 2] - z;
+          const d = dx * dx + dy * dy + dz * dz;
+          if (d < bestD) { bestD = d; j = o; }
+        }
+      }
+      if (j >= 0) { out[i * 2] = oldUvs[j * 2]; out[i * 2 + 1] = oldUvs[j * 2 + 1]; }
+    }
+    return out;
   }
 
   /* Короткая копия аргументов для провенанса: без мешей и буферов, чтобы
@@ -757,7 +800,7 @@ const vault = createToolGuardVault();
     };
   }
 
-  function mintValidatedMesh(geom, provenance, { maxTris = 50000, dryRun = false } = {}) {
+  function mintValidatedMesh(geom, provenance, { maxTris = 50000, dryRun = false, atlasTexture = null } = {}) {
     validateMeshBuffers(geom.buffers, { maxTris });
     if (dryRun) {
       return { dryRun: true, triCount: geom.triCount, vertexCount: geom.buffers.positions.length / 3, bounds: geom.bounds };
@@ -768,6 +811,7 @@ const vault = createToolGuardVault();
       triCount: geom.triCount,
       provenance: { ...provenance, tick: clock.tick },
       validated: true,
+      atlasTexture,
     });
   }
 
@@ -1532,10 +1576,13 @@ const vault = createToolGuardVault();
         // Текстура по хэндлу: снимок должен показывать МАТЕРИАЛ, а не голую
         // геометрию. Без этого «сделал модель» и «наложил текстуру» — два
         // несвязанных утверждения, и проверить второе было нечем.
+        // Аргумент не передан — берём атлас материалов, собранный в
+        // build.combine (фактуры деталей едут с мешем).
         let texture = null;
         let uvSource = null;
-        if (args.texture) {
-          const tex = vault.readSealedTexture(args.texture, 'build.snapshot');
+        const texHandle = args.texture || (entry && entry.atlasTexture) || null;
+        if (texHandle) {
+          const tex = vault.readSealedTexture(texHandle, 'build.snapshot');
           texture = { width: tex.width, height: tex.height, pixels: tex.pixels, relief: tex.relief };
           // UV берём у меша. Если их нет — считаем острова на грань, иначе
           // красить не по чему и текстура легла бы одной точкой.
@@ -1896,7 +1943,36 @@ const vault = createToolGuardVault();
         const preserveColors = args.preserveColors !== false
           && resolvedParts.some((p) => p.buffers.colors && p.buffers.colors.length === p.buffers.positions.length / 3);
         const geom = combineGeometries(resolvedParts, args.color || '#88b4d8', { preserveColors });
-        return mintValidatedMesh(geom, { tool: 'build.combine', recipe: { op: 'build.combine', partIds: items.map((p) => p.mesh.id) }, agentId: ctx.agentId, traceId: ctx.traceId }, { dryRun: ctx.dryRun });
+        // Атлас материалов: детали с собственной фактурой складывают их в
+        // одну текстуру внутри сборки, UV-острова перекладываются в ячейки.
+        // Атлас едет с мешем — build.snapshot без аргумента texture нарисует
+        // детали их фактурами.
+        let atlasHandle = null;
+        const wanted = items.map((p) => p.texture || null);
+        if (wanted.some(Boolean)) {
+          // Прочитать текстуры ДО сборки хэндла: чужой/сырой хэндл даст
+          // RC-102 здесь, а не молчаливую дыру в картинке.
+          const texDatas = wanted.map((h) => (h ? vault.readSealedTexture(h, 'build.combine') : null));
+          if (geom.buffers.uvs && geom.buffers.partOf) {
+            const atlas = buildMaterialAtlas(texDatas);
+            geom.buffers.uvs = remapUVsToAtlas(geom.buffers.uvs, geom.buffers.partOf, atlas);
+            if (!ctx.dryRun) {
+              atlasHandle = mint.mintTexture({
+                width: atlas.width,
+                height: atlas.height,
+                pixels: atlas.pixels,
+                relief: atlas.relief,
+                provenance: {
+                  tool: 'build.combine',
+                  args: { atlas: wanted.map((h) => (h ? h.id : null)) },
+                  agentId: ctx.agentId, traceId: ctx.traceId, tick: clock.tick,
+                },
+              });
+            }
+          }
+        }
+        if (geom.buffers.partOf) delete geom.buffers.partOf;
+        return mintValidatedMesh(geom, { tool: 'build.combine', recipe: { op: 'build.combine', partIds: items.map((p) => p.mesh.id) }, agentId: ctx.agentId, traceId: ctx.traceId }, { dryRun: ctx.dryRun, atlasTexture: atlasHandle });
       }),
 
       fromRecipe: wrapTool('build.fromRecipe', (args, ctx) => {
