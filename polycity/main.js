@@ -1,4 +1,4 @@
-import { SHOPS, WAGE, goods, till, createEconomy, price, basketCost, takeItem, returnBasket, checkout, replenish, payDelivery } from './economy.js';
+import { SHOPS, shopEntrance, WAGE, goods, till, createEconomy, price, basketCost, takeItem, returnBasket, checkout, replenish, payDelivery } from './economy.js';
 import { PEOPLE_CLEARANCE, pickResident, movingCarImpact } from './street-life.js';
 import { GARAGE, deliveryAction, deliveryTarget, drive, nearGarage, service, vehicleBlocks } from './delivery.js';
 import { RING, createSparring, startSparring, playerPunch, stepSparring, trainingPulse } from './sparring.js';
@@ -573,7 +573,7 @@ function tick(dt, t) {
 const u = x => (x + HALF) * map.width / SIZE;
 const v = y => (HALF - y) * map.height / SIZE;
 function buildMap() {
-  for (const place of [...city.interiors, ...FERRY_STOPS, GARAGE, ...SHOPS.map(s=>({...s,color:'#f0ce74',retail:true}))]) {
+  for (const place of [...city.interiors, ...FERRY_STOPS, GARAGE, ...SHOPS.map(s=>({...s,...shopEntrance(s),exact:true,color:'#f0ce74',retail:true}))]) {
     const isDock = FERRY_STOPS.includes(place);
     const item = document.createElement('li');
     const dot = document.createElement('i');
@@ -707,7 +707,7 @@ function drawMap() {
   ctx.fillStyle = '#8cd2df';
   for (const stop of FERRY_STOPS) ctx.fillRect(u(stop.x) - 3, v(stop.y) - 4, 8, 8);
   ctx.fillStyle = '#fcdd96'; ctx.fillRect(u(-157.3), v(ferry.y) - 3, 7, 6);
-  ctx.fillStyle='#f0ce74';for(const s of SHOPS)ctx.fillRect(u(s.x)+6,v(s.y)-9,7,7);
+  ctx.fillStyle='#f0ce74';for(const s of SHOPS){const p=shopEntrance(s);ctx.fillRect(u(p.x)-3,v(p.y)-3,7,7);}
   ctx.fillStyle='#efac70';ctx.fillRect(u(GARAGE.x)-3,v(GARAGE.y)-3,6,6);
   const navTarget = destination ?? (van.driving && van.condition<45 && van.condition>0 ? GARAGE : target);
   if (target) {
