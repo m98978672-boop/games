@@ -549,3 +549,80 @@ body {
   .ab-nav a, .ab-nav-cfg { padding: 8px 11px; font-size: 12.5px; }
   .subs-copy-row .btn { min-width: 100%; }
 }
+
+/* ─── PWA: установка, QR-модалка, маркировка мёртвых ссылок ─── */
+.qr-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+/* парное правило: атрибут hidden скрывает модалку надёжнее display-класса */
+.qr-modal[hidden] { display: none; }
+.qr-backdrop { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.68); }
+.qr-box {
+  position: relative;
+  width: 100%;
+  max-width: 430px;
+  max-height: 92vh;
+  overflow: auto;
+  background: var(--panel);
+  border: 1px solid rgba(232, 180, 90, 0.4);
+  border-radius: 14px;
+  padding: 18px 18px 14px;
+}
+.qr-box h3 { margin: 0 34px 6px 0; font-size: 17px; }
+.qr-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--ink-dim);
+  font-size: 15px;
+  cursor: pointer;
+  padding: 4px 8px;
+}
+.qr-close:hover { color: var(--ink); border-color: var(--ink-dim); }
+.qr-select {
+  width: 100%;
+  margin: 8px 0;
+  padding: 8px 10px;
+  background: var(--panel-2);
+  color: var(--ink);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  font: inherit;
+}
+.qr-img {
+  display: flex;
+  justify-content: center;
+  margin: 10px 0;
+  min-height: 40px;
+}
+.qr-img svg {
+  width: min(280px, 78vw);
+  height: auto;
+  border-radius: 8px;
+  background: #fff;
+  padding: 6px;
+}
+.qr-url {
+  margin: 6px 0 10px;
+  font-size: 12px;
+  color: var(--ink-dim);
+  word-break: break-all;
+  text-align: center;
+}
+.qr-actions { display: flex; gap: 8px; justify-content: center; margin: 0; }
+.qr-chip { min-width: 34px; text-align: center; }
+
+/* Мёртвая ссылка по данным автопроверки CI (404) */
+.dead-note { color: var(--red); font-size: 12px; white-space: nowrap; }
+a.link-dead { text-decoration: line-through; text-decoration-color: rgba(226, 96, 79, 0.6); }
+
+#sys-status:not(:empty) { margin: 4px 0 2px; }
