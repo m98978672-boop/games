@@ -178,14 +178,27 @@ const vault = createToolGuardVault();
       if (typeof process === 'undefined' || !process.versions || !process.versions.node) return null;
       const gfs = process.getBuiltinModule ? process.getBuiltinModule('node:fs') : null;
       const gp = process.getBuiltinModule ? process.getBuiltinModule('node:path') : null;
-      const gu = process.getBuiltinModule ? process.getBuiltinModule('node:url') : null;
-      if (!gfs || !gp || !gu) return null;
-      // Корень борда — сам ratcore/, независимо от cwd (тесты запускаются из tests/).
-      // import.meta.url = .../ratcore/src/tools/toolkit.js → вверх три уровня → .../ratcore
-      // RATCORE_COMMS_DIR — для тестов и стендов: пишем на свою доску, не трогая боевую.
-      const root = process.env.RATCORE_COMMS_DIR
-        ? process.env.RATCORE_COMMS_DIR
-        : gp.dirname(gp.dirname(gp.dirname(gu.fileURLToPath(import.meta.url))));
+      if (!gfs || !gp) return null;
+      // Корень борда ищем по файловой системе, а не через import.meta:
+      // браузерный бандл (tools/build-browser-bundle.mjs) исполняется как
+      // классический <script>, и import.meta там — синтаксическая ошибка,
+      // которая роняет всю страницу. Поднимаемся от cwd: ratcore.js либо в
+      // каталоге (запуск из ratcore/), либо в его подпапке ratcore/ (запуск
+      // из корня репо). RATCORE_COMMS_DIR перекрывает всё.
+      const findRatcoreRoot = () => {
+        let dir = process.cwd();
+        for (let i = 0; i < 4; i++) {
+          for (const candidate of [gp.join(dir, 'ratcore.js'), gp.join(dir, 'ratcore', 'ratcore.js')]) {
+            try { if (gfs.existsSync(candidate)) return gp.dirname(candidate); } catch { /* каталога нет */ }
+          }
+          const up = gp.dirname(dir);
+          if (up === dir) break;
+          dir = up;
+        }
+        return null;
+      };
+      const root = process.env.RATCORE_COMMS_DIR || findRatcoreRoot();
+      if (!root) return null; // корень не найден — доски нет, работаем дальше
       const dir = process.env.RATCORE_COMMS_DIR ? root : gp.join(root, 'comms');
       commsBoard = new CommsBoard({
         fs: gfs, path: gp, dir,
