@@ -1,3 +1,4 @@
+import { SHOPS, WAGE, goods, till, createEconomy, price, basketCost, takeItem, returnBasket, checkout, replenish, payDelivery } from './economy.js';
 import { PEOPLE_CLEARANCE, pickResident, movingCarImpact } from './street-life.js';
 import { GARAGE, deliveryAction, deliveryTarget, drive, nearGarage, service, vehicleBlocks } from './delivery.js';
 import { RING, createSparring, startSparring, playerPunch, stepSparring, trainingPulse } from './sparring.js';
@@ -318,6 +319,42 @@ function leaveFerry(ferry) {
   notify(`Остановка: ${stop.name}`);
 }
 el('ferry-action').onclick = takeFerry;
+const ECON_KEY='polycity.economy.v1';
+let savedEconomy;try{savedEconomy=JSON.parse(localStorage.getItem(ECON_KEY));}catch{}
+const economy=createEconomy(savedEconomy);
+let nextRestock=90;
+function saveEconomy(){try{localStorage.setItem(ECON_KEY,JSON.stringify(economy));}catch{}}
+function shopInteraction(){
+  if(!playing||floorRoom||aboard||city.van.driving||sparring.active||guide.open||floorDialog.open) return null;
+  const shop=SHOPS.find(s=>Math.abs(player.x-s.x)<7.5&&Math.abs(player.y-s.y)<7.1);
+  if(!shop) return null;
+  const counter=till(shop);
+  if(Math.hypot(counter.x-player.x,counter.y-player.y)<1.55 && economy.shop===shop.id) return {shop};
+  const items=city.retailDisplays.filter(r=>goods[r.id].shop===shop.id);
+  const item=items.filter(r=>Math.hypot(r.x-player.x,r.y-player.y)<1.52)
+    .sort((a,b)=>Math.hypot(a.x-player.x,a.y-player.y)-Math.hypot(b.x-player.x,b.y-player.y))[0];
+  return item?{shop,item}:null;
+}
+function shopAction(){
+  const action=shopInteraction();if(!action)return false;
+  const {shop,item}=action;
+  if(item){
+    const result=takeItem(economy,shop.id,item.id);
+    notify({taken:`В корзине: ${item.name}. Оплати на кассе.`,other:'Сначала оплати или верни текущую корзину.',empty:'Товар закончился.',full:'В корзину помещается не больше пяти товаров.'}[result]);
+  }else{
+    const amount=basketCost(economy);
+    if(checkout(economy,shop.id)){saveEconomy();notify(`Покупка оплачена: ${amount} монет.`);}
+    else notify('На покупку не хватает монет. Можно вернуть корзину.');
+  }
+  return true;
+}
+el('shop-action').onclick=shopAction;
+el('shop-return').onclick=()=>{returnBasket(economy);notify('Товары возвращены на полку.');};
+el('shop-use').onclick=()=>{
+  const id=['meal','bun','water'].find(id=>economy.owned[id]>0);
+  if(!id||sparring.active||sparring.hp>=100)return;
+  economy.owned[id]--;sparring.hp=Math.min(100,sparring.hp+({meal:38,bun:22,water:11}[id]));saveEconomy();notify(`${goods[id].name}: здоровье восстановлено.`);
+};
 function inspect() {
   if (!playing || !nearbyExhibit()) return;
   examined.add(currentPlace.name);
@@ -345,6 +382,7 @@ window.addEventListener('keydown', e => {
     else if (sparring.active || nearRing()) sparAction();
     else if (aboard || canBoard(ferryState(sceneTime), player.x, player.y)) takeFerry();
     else {
+      if (shopAction()) return;
       const entry = entranceNear();
       if (entry) chooseFloor(entry);
       else inspect();
@@ -435,7 +473,8 @@ function useVan() {
   if (city.van.driving) { Object.assign(player,{x:city.van.x,y:city.van.y,yaw:city.van.yaw,pitch:0,bob:0}); currentPlace=null; }
   const message = { start:'Редактор: ночной паром хотят отменить. На складе лежит запись разговора с докерами. Забери её.', pickup:'Диспетчер: запись здесь. Докеры объяснили, кто останется без переправы. Вези её на радио.', finish:'Редактор: запись в эфире. Теперь жители узнают, почему закрывают переправу.', moving:'Сбавь скорость, прежде чем выходить.', noExit:'С обеих сторон нет места для выхода.' }[result];
   if (result==='exit') { city.van.braking=false; keys.delete('Space'); }
-  if (message) notify(message);
+  if(result==='finish' && payDelivery(economy)){saveEconomy();notify(`${message} Оплата: +${WAGE} монет.`);}
+  else if (message) notify(message);
 }
 el('van-action').onclick=useVan;
 function applyRoadImpact(hit,t) {
@@ -456,6 +495,7 @@ function applyRoadImpact(hit,t) {
 }
 function tick(dt, t) {
   sceneTime = t;
+  if(t>=nextRestock && !economy.shop){nextRestock=t+90;replenish(economy);saveEconomy();}
   const exposed=playing && !city.van.driving && !floorRoom && !aboard && !guide.open && !floorDialog.open;
   const vulnerable=exposed && t-roadHitAt>=1.5;
   const before=vulnerable?city.cars.map(carPose):null;
@@ -533,7 +573,7 @@ function tick(dt, t) {
 const u = x => (x + HALF) * map.width / SIZE;
 const v = y => (HALF - y) * map.height / SIZE;
 function buildMap() {
-  for (const place of [...city.interiors, ...FERRY_STOPS, GARAGE]) {
+  for (const place of [...city.interiors, ...FERRY_STOPS, GARAGE, ...SHOPS.map(s=>({...s,color:'#f0ce74',retail:true}))]) {
     const isDock = FERRY_STOPS.includes(place);
     const item = document.createElement('li');
     const dot = document.createElement('i');
@@ -581,6 +621,16 @@ function updateStreetLabel() {
 }
 function drawMap() {
   updateStreetLabel();
+  const interaction=shopInteraction();
+  el('economy-panel').hidden=!playing;
+  el('wallet').textContent=`${economy.cash} монет`;
+  const basket=Object.entries(economy.basket).map(([id,n])=>`${goods[id].name} ×${n}`).join(', ');
+  el('basket-summary').textContent=basket?`${basket} · ${basketCost(economy)} монет`:'';
+  el('shop-return').hidden=!basket;
+  el('inventory').textContent=Object.entries(economy.owned).filter(([,n])=>n).map(([id,n])=>`${goods[id].name} ×${n}`).join(', ');
+  el('shop-use').hidden=sparring.active||sparring.hp>=100||!['meal','bun','water'].some(id=>economy.owned[id]);
+  el('shop-action').hidden=!interaction;
+  if(interaction) el('shop-action').textContent=interaction.item?`В корзину: ${interaction.item.name} · ${price(economy,interaction.item.id)} монет · E`:`Оплатить ${basketCost(economy)} монет · E`;
   const sparPanel = el('spar-panel');
   sparPanel.hidden = !playing;
   el('hp-meter').value = sparring.hp;
@@ -657,6 +707,7 @@ function drawMap() {
   ctx.fillStyle = '#8cd2df';
   for (const stop of FERRY_STOPS) ctx.fillRect(u(stop.x) - 3, v(stop.y) - 4, 8, 8);
   ctx.fillStyle = '#fcdd96'; ctx.fillRect(u(-157.3), v(ferry.y) - 3, 7, 6);
+  ctx.fillStyle='#f0ce74';for(const s of SHOPS)ctx.fillRect(u(s.x)+6,v(s.y)-9,7,7);
   ctx.fillStyle='#efac70';ctx.fillRect(u(GARAGE.x)-3,v(GARAGE.y)-3,6,6);
   const navTarget = destination ?? (van.driving && van.condition<45 && van.condition>0 ? GARAGE : target);
   if (target) {
@@ -755,6 +806,7 @@ function render(now) {
     if (shape) ids.push(shape);
     if (distance<42) ids.push(...c.nearProps);
   }
+  for(const r of city.retailDisplays) if(visible(r.x,r.y,2)) ids.push(...r.entities.slice(0,economy.stock[r.id]-(economy.basket[r.id]||0)));
   const pulse = checked(T.anim.sampleClip({ id: 'beacon-hover', timeSec: t })).value;
   for (const actor of city.actors) {
     const p = actor.pose(t, pulse);
