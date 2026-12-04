@@ -12,6 +12,7 @@ import { pixelStrokes } from './lettering.js';
 import { clipBoxJoints } from './joints.js';
 import { FERRY_STOPS, FERRY_X, ferryState } from './ferry.js';
 import { makeCar, carPose, signal, pedestrianProgress } from './traffic.js';
+import { createFleet } from './vehicles.js';
 export const SIZE = 320;
 export const CELL = 32;
 export const HALF = SIZE / 2;
@@ -431,6 +432,20 @@ export function createCity(T, rng) {
     actor(`van-${front?'head':'stop'}-lights`,bulbs,VAN_START.x,VAN_START.y,1.14,()=>
       (front?van.lights:van.braking||van.lights)?vanPose():null);
   }
+  const fleet=createFleet();
+  for(const vehicle of fleet){
+    const ops=[], color=vehicle.id==='taxi'?'#d9aa3f':'#6e929c';
+    add(ops,{...box(1.7,.65,3.35,color),shape:'bevelBox',bevel:.14},0,0,.25);
+    add(ops,{...box(1.36,.56,1.46,'#415c62'),shape:'bevelBox',bevel:.10},0,-.07,.90);
+    add(ops,box(1.35,.09,1.4,color),0,-.07,1.46);
+    for(const side of [-1,1])for(const end of [-1,1])add(ops,box(.26,.47,.61,'#34393a'),side*.77,end*1.02,0);
+    for(const side of [-1,1]){add(ops,box(.24,.14,.04,'#f8edce'),side*.52,1.68,.61);add(ops,box(.24,.14,.04,'#ea735f'),side*.52,-1.68,.61);}
+    if(vehicle.id==='taxi'){
+      add(ops,box(.65,.2,.34,'#f4e6aa'),0,0,1.55);
+      sign(ops,'ТАКСИ',0,.18,1.60,.025,'#394647','#f4e6aa',1);
+    }
+    actor(`car-owned:${vehicle.id}`,ops,vehicle.x,vehicle.y,1.14,()=>({x:vehicle.x,y:vehicle.y,yawDeg:-vehicle.yaw*180/Math.PI}));
+  }
   const cabins = [0,1,2].map(profile=>buildCabin(T.build,profile,checked));
   for (let i = 0; i < 56; i++) {
     const car = [], vehicle = makeCar(i);
@@ -506,6 +521,26 @@ export function createCity(T, rng) {
       });
     }
   }
+  // Отдельный игровой персонаж: те же оси суставов, что у прохожих.
+  // Видимость управляется камерой; объект не участвует в логике жителей.
+  const avatar={visible:false,x:0,y:0,yaw:0,stride:0,walking:false};
+  const avatarBody=[];
+  add(avatarBody,box(.42,.60,.27,'#526f7d'),0,0,.55);
+  add(avatarBody,box(.14,.10,.14,'#c99572'),0,0,1.15);
+  add(avatarBody,round('sphere',.155,.31,'#c99572',12),0,0,1.24);
+  add(avatarBody,box(.29,.08,.27,'#403832'),0,-.015,1.47);
+  const avatarPose=()=>avatar.visible?{x:avatar.x,y:avatar.y,yawDeg:-avatar.yaw*180/Math.PI}:null;
+  actor('avatar:body',avatarBody,0,0,1.25,avatarPose);
+  for(const side of [-1,1])for(const limb of ['arm','leg']){
+    const ops=[],arm=limb==='arm',lateral=arm?.25:.11,pivot=arm?1.02:.56;
+    add(ops,box(arm?.13:.16,arm?.45:.48,arm?.15:.19,arm?'#526f7d':'#3d4d55'),0,0,-(arm?.43:.47));
+    add(ops,box(arm?.13:.17,.08,arm?.15:.25,arm?'#c99572':'#302f2c'),0,arm?0:.035,-(arm?.48:.52));
+    actor(`avatar:${limb}:${side}`,ops,0,0,1.25+pivot,()=>{
+      if(!avatar.visible)return null;
+      return {x:avatar.x+Math.cos(avatar.yaw)*side*lateral,y:avatar.y-Math.sin(avatar.yaw)*side*lateral,
+        yawDeg:-avatar.yaw*180/Math.PI,pitchDeg:avatar.walking?Math.sin(avatar.stride)*side*(arm?24:-20):0};
+    });
+  }
   const skins = ['#d8a37f', '#bd8a66', '#a46e54', '#e0b294'];
   const hairs = ['#4d3d36', '#473b38', '#73574a', '#8a7153'];
   for (let i = 0; i < 21; i++) {
@@ -519,6 +554,10 @@ export function createCity(T, rng) {
     });
     pedestrian(`walk-${i}`, x, mid, walkRoute(clear?candidate:[a,b],.92,i*3.8), t => Math.sin(t * 7 + i), [BUILDINGS[i % BUILDINGS.length], skins[i % 4], hairs[(i + 1) % 4]]);
   }
+  // Работник порта виден возле Южного причала — туда же ведёт сюжетная цель.
+  pedestrian('dockworker', -155.8, -80,
+    t => ({ x: -155.8 + .025 * Math.sin(t * 1.3), y: -80, yawDeg: 90 }),
+    t => .08 * Math.sin(t * 1.3), ['#6a7881','#bd8a66','#473b38']);
   const sparPose = { swing: 0, fallAt: -Infinity };
   pedestrian('sparring-partner', RING.x, RING.opponentY,
     () => ({ x: RING.x, y: RING.opponentY, yawDeg: 180 }), () => sparPose.swing,
@@ -633,16 +672,17 @@ export function createCity(T, rng) {
     add(docks, box(.1, .14, .92, '#eee4b9'), 3.76, stop.y - 3.15, 2.6);
   }
   extras.push(model('ferry-docks', docks, -157, 0));
+  const ferrySchedule={restored:false,offset:0};
   actor('ferry', boat, FERRY_X, -80, 1.08, t => {
-    const p = ferryState(t);
+    const p = ferryState(t,ferrySchedule);
     return { x: p.x, y: p.y, yawDeg: p.yawDeg, h: 1.065 + .044 * p.wake * Math.sin(t * 3) };
   });
   actor('ferry-foam', foam, FERRY_X, -80, 1.105, t => {
-    const p = ferryState(t);
+    const p = ferryState(t,ferrySchedule);
     return p.wake > .18 ? { x: p.x, y: p.y, yawDeg: p.yawDeg, scale: .75 + p.wake * .25 } : null;
   });
   actor('ferry-ramp', ramp, FERRY_X + 3.25, -80, 1.47, t => {
-    const p = ferryState(t);
+    const p = ferryState(t,ferrySchedule);
     return p.ramp > .02 ? { x: FERRY_X + 3.25, y: p.y, scale: .18 + p.ramp * .82 } : null;
   });
   for (let i = 0; i < 12; i++) {
@@ -698,7 +738,7 @@ export function createCity(T, rng) {
     add(ops,box(.09,.035,.29,'#827047'),0,0,.26);
     return {...p,entity:model(`stash:${p.id}`,ops,p.x,p.y,1.25)};
   });
-  return { chunks, actors, map, interiors, entries, getFloor, floorCache, cells, extras, cars, sparPose, van, people: residents, streetLabels, retailDisplays, stashes };
+  return { chunks, actors, map, interiors, entries, getFloor, floorCache, cells, extras, cars, sparPose, van, fleet, avatar, ferrySchedule, people: residents, streetLabels, retailDisplays, stashes };
 }
 
 export function blocked(city, x, y, radius = .33) {

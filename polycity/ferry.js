@@ -7,9 +7,20 @@ export const FERRY_STOPS = Object.freeze([
 ]);
 export const FERRY_X = -163.2;
 const ROUTE = [0, 1, 2, 1];
-const DWELL = 11, TRAVEL = 14, LEG = DWELL + TRAVEL;
-export function ferryState(time) {
-  const tick = Math.max(0, time) % (LEG * ROUTE.length);
+const timetable = schedule => schedule?.restored ? { dwell:9, travel:10 } : { dwell:11, travel:14 };
+// The offset is adjusted at the dock when service is restored, so the ferry
+// does not teleport when its schedule changes. It is session-local.
+export function restoreFerryService(schedule,time,index) {
+  const leg=ROUTE.indexOf(index);
+  if(leg<0 || !Number.isFinite(time)) return false;
+  const {dwell,travel}=timetable({restored:true});
+  schedule.restored=true;
+  schedule.offset=leg*(dwell+travel)+1-Math.max(0,time);
+  return true;
+}
+export function ferryState(time, schedule) {
+  const {dwell:DWELL,travel:TRAVEL}=timetable(schedule), LEG=DWELL+TRAVEL;
+  const tick = Math.max(0, time+(schedule?.offset||0)) % (LEG * ROUTE.length);
   const leg = Math.floor(tick / LEG), elapsed = tick - leg * LEG;
   const index = ROUTE[leg], nextIndex = ROUTE[(leg + 1) % ROUTE.length];
   const from = FERRY_STOPS[index], to = FERRY_STOPS[nextIndex];
@@ -28,9 +39,10 @@ export function nearStop(x, y, radius = 4) {
 export function canBoard(state, x, y) {
   return state.docked && state.ramp > .8 && nearStop(x, y, 2.5) === state.index;
 }
-export function arrivalEstimate(time, index) {
-  const t = Math.max(0, time), period = LEG * ROUTE.length;
-  const current = ferryState(t);
+export function arrivalEstimate(time, index, schedule) {
+  const {dwell,travel}=timetable(schedule), LEG=dwell+travel;
+  const t = Math.max(0, time+(schedule?.offset||0)), period = LEG * ROUTE.length;
+  const current = ferryState(time,schedule);
   if (current.index === index && current.docked) return 0;
   const phase = t % period;
   return Math.ceil(Math.min(...ROUTE.flatMap((stop, i) => stop === index ? [(i * LEG - phase + period) % period] : [])));

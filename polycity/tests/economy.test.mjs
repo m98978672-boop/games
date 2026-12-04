@@ -13,3 +13,11 @@ test('неоплаченная корзина не меняет остатки; 
  assert.equal(payDelivery(e),true);assert.equal(payDelivery(e),false);assert.equal(e.cash,120);
  assert.equal(createEconomy(JSON.parse(JSON.stringify(e))).cash,120);
 });
+
+test('цена ремонта растёт с повреждением и состояние старых сохранений безопасно',async()=>{
+ const {repairPrice,restoreCondition}=await import('../economy.js');
+ assert.equal(repairPrice(100),0);assert.equal(repairPrice(50),10);
+ assert.equal(repairPrice(0),20);assert.equal(repairPrice(0,true),30);
+ assert.equal(restoreCondition(undefined),100);assert.equal(restoreCondition(-1),100);
+ assert.equal(restoreCondition(25),25);
+});

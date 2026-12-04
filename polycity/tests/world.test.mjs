@@ -46,7 +46,7 @@ test('пять зданий имеют проход с улицы, но стен
 test('анимации меняются со временем и не выходят за допустимые координаты', () => {
   for (const actor of city.actors) {
     const before = actor.pose(0, 0), after = actor.pose(1.412, 1);
-    if (!/^(door-|car-|signal:|cross|ferry|sparring|van-)/.test(actor.id)) assert.notDeepEqual(before, after, actor.id);
+    if (!/^(door-|car-|signal:|cross|ferry|sparring|van-|avatar:)/.test(actor.id)) assert.notDeepEqual(before, after, actor.id);
     for (const state of [before, after]) {
       if (!state) continue;
       assert.ok(Object.values(state).every(Number.isFinite), actor.id);
@@ -472,4 +472,39 @@ test('тайники достижимы, награда сохраняется �
     assert.equal(collectStash(found,p.x,p.y),i===STASHES.length-1?100:20);
   }
   assert.equal(collectStash(restoreStashes([...found]),STASHES[0].x,STASHES[0].y),0);
+});
+
+test('пеший маршрут от старта до Южного причала обходит геометрию города',async()=>{
+  const {findRoute,clearSegment}=await import('../navigation.js');
+  const target=FERRY_STOPS[0], collision=(x,y,r)=>blocked(city,x,y,r);
+  const path=findRoute(SPAWN,target,collision);
+  assert.ok(path,'маршрут до причала должен существовать');
+  for(let i=1;i<path.length;i++)assert.ok(clearSegment(path[i-1],path[i],collision),`сегмент ${i}`);
+});
+
+test('докер стоит на доступном Южном причале и имеет видимую модель',()=>{
+  const worker=city.people.find(p=>p.id==='dockworker');
+  assert.ok(worker);
+  const p=worker.pose(0);
+  assert.equal(blocked(city,p.x,p.y,.33),false);
+  assert.ok(Math.hypot(p.x-FERRY_STOPS[0].x,p.y-FERRY_STOPS[0].y)<3.2);
+  assert.ok(city.actors.some(a=>a.id==='dockworker:body'));
+});
+
+test('маршрут заезда проходит по бульвару с габаритом фургона',async()=>{
+  const {RACE_POINTS}=await import('../races.js');
+  for(let y=-20;y<=120;y+=.25)
+    assert.equal(blocked(city,2.4,y,.94),false,`дорога перекрыта на y=${y}`);
+  assert.ok(RACE_POINTS.every(p=>!blocked(city,p.x,p.y,.94)));
+});
+
+
+test('персонаж скрывается от первого лица и анимирует конечности при движении',()=>{
+  const actor=id=>city.actors.find(a=>a.id===id);
+  assert.equal(actor('avatar:body').pose(),null);
+  Object.assign(city.avatar,{visible:true,x:4,y:5,yaw:0,stride:Math.PI/2,walking:true});
+  const body=actor('avatar:body').pose();assert.equal(body.x,4);assert.equal(body.y,5);assert.ok(body.yawDeg===0);
+  const left=actor('avatar:arm:-1').pose(),right=actor('avatar:arm:1').pose();
+  assert.equal(left.pitchDeg,-24);assert.equal(right.pitchDeg,24);
+  city.avatar.visible=false;
 });
