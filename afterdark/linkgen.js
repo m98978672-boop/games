@@ -1,18 +1,18 @@
 'use strict';
 /* ============================================================================
    AfterDark Video — автоматический движок поиска видео по всему интернету.
-   Работает полностью автоматически прямо в браузере (JSONP + CORS + авто-реле):
-   - Rutube (миллионы русских и мировых видео, встроенный плеер)
-   - YouTube (прямой поиск + Piped + Invidious с автоподбором рабочего узла)
-   - Dailymotion (JSONP + CORS, family_filter=false/true)
-   - Apple / iTunes Video (JSONP, клипы и трейлеры, прямое HTML5 HD-видео)
-   - Odysee / LBRY (без цензуры, встроенный плеер)
-   - PeerTube / SepiaSearch (+ резервные узлы, nsfw=both/false)
-   - Reddit Видео (JSONP, include_over_18=on/off, встроенное видео и YouTube/Vimeo)
-   - Internet Archive (JSONP + CORS, фильмы, сериалы, клипы)
-   - Wikimedia Commons (JSONP + CORS, прямые WebM/MP4 потоки)
-   + Потоковая выдача: первые найденные видео появляются мгновенно, не дожидаясь
-     медленных источников.
+   Все движки проверены вживую (JSONP + CORS + проксированные превью):
+   - YouTube: Piped (api.piped.private.coffee) + Invidious с cors:true/api:true
+     (yt.chocolatemoo53.com + автообнаружение живых узлов через api.invidious.io)
+     с проксированными превью и зеркалом плеера!
+   - Dailymotion: JSONP + CORS, family_filter=false/true
+   - Apple / iTunes HD: JSONP, клипы и трейлеры, прямое HTML5 1080p MP4 видео
+   - Rutube: client=wdp (русские и мировые видео, встроенный плеер)
+   - Odysee / LBRY: lighthouse.odysee.tv GET (без цензуры, встроенный плеер)
+   - PeerTube / SepiaSearch: nsfw=both/false + резервные узлы
+   - Coub: короткие видео с прямым MP4 и звуком
+   - Internet Archive: JSONP + CORS (фильмы, сериалы, клипы)
+   - Wikimedia Commons: JSONP + CORS (прямые WebM потоки)
    ========================================================================== */
 
 (function initLinkGen() {
@@ -25,7 +25,7 @@
 
   const CATEGORIES = [
     { id: 'Все', label: 'Все видео', icon: '✦', query: '', ruQuery: 'популярные видео', enQuery: 'popular music video', dmChannel: '', peertubeCat: null, archiveQ: '', itunesMedia: 'musicVideo', color: ['#2688eb', '#ff3366'] },
-    { id: 'Кино и сериалы', label: 'Кино и сериалы', icon: '🎬', query: 'фильм трейлер кино', ruQuery: 'фильм трейлер 2025', enQuery: 'movie trailer cinema', dmChannel: 'shortfilms', peertubeCat: 2, archiveQ: 'feature_films OR cinema', itunesMedia: 'movie', color: ['#e11d48', '#8b5cff'] },
+    { id: 'Кино и сериалы', label: 'Кино и сериалы', icon: '🎬', query: 'фильм трейлер кино', ruQuery: 'фильм трейлер 2026', enQuery: 'movie trailer cinema', dmChannel: 'shortfilms', peertubeCat: 2, archiveQ: 'feature_films OR cinema', itunesMedia: 'movie', color: ['#e11d48', '#8b5cff'] },
     { id: 'Музыка', label: 'Музыка', icon: '🎵', query: 'музыка клип', ruQuery: 'музыка клипы новинки', enQuery: 'official music video', dmChannel: 'music', peertubeCat: 1, archiveQ: 'music video OR concert', itunesMedia: 'musicVideo', color: ['#ec4899', '#3b82f6'] },
     { id: 'Игры', label: 'Игры', icon: '🎮', query: 'игры прохождение', ruQuery: 'игры прохождение геймплей', enQuery: 'gameplay walkthrough', dmChannel: 'videogames', peertubeCat: 7, archiveQ: 'gameplay OR videogame', itunesMedia: 'musicVideo', color: ['#8b5cff', '#06b6d4'] },
     { id: 'Юмор и приколы', label: 'Юмор и приколы', icon: '😂', query: 'приколы юмор', ruQuery: 'приколы смешные видео', enQuery: 'funny comedy moments', dmChannel: 'fun', peertubeCat: 9, archiveQ: 'comedy OR funny', itunesMedia: 'movie', color: ['#f59e0b', '#ef4444'] },
@@ -58,23 +58,18 @@
     { id: 'vimeo', name: 'Vimeo', badge: 'Vimeo', color: ['#1ab7ea', '#0e7490'], buildUrl: (ctx) => `https://vimeo.com/search?q=${encodeURIComponent(ctx.query)}` },
   ];
 
-  // Автоматические CORS-реле (используются только когда прямой запрос заблокирован CORS)
-  const CORS_RELAYS = [
-    (u) => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`,
-    (u) => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}`,
-    (u) => `https://corsproxy.io/?url=${encodeURIComponent(u)}`,
-  ];
-
+  // Живые проверенные узлы Piped и Invidious (с cors:true и api:true)
   const PIPED_INSTANCES = [
     'https://api.piped.private.coffee',
     'https://pipedapi.kavin.rocks',
     'https://pipedapi.adminforge.de',
   ];
-  const INVIDIOUS_INSTANCES = [
-    'https://inv.nadeko.net',
-    'https://yewtu.be',
-    'https://invidious.nerdvpn.de',
+  const INVIDIOUS_DEFAULT_HOSTS = [
+    'https://yt.chocolatemoo53.com',
   ];
+  let invidiousDynamicHosts = null;
+  let invidiousFetchedAt = 0;
+
   const PEERTUBE_FALLBACK_HOSTS = [
     'https://peertube.tv',
     'https://tilvids.com',
@@ -152,31 +147,8 @@
     catch { return 'Веб'; }
   }
 
-  function parseDurationText(str) {
-    if (!str) return 0;
-    const parts = String(str).trim().split(':').map((p) => parseInt(p, 10)).filter((n) => Number.isFinite(n));
-    if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
-    if (parts.length === 2) return parts[0] * 60 + parts[1];
-    return parts[0] || 0;
-  }
-
-  function parseCountText(str) {
-    if (!str) return 0;
-    const s = String(str).replace(/\u00a0/g, ' ').trim();
-    const m = s.match(/([\d.,]+)\s*(млн|тыс|M|K|B)/i);
-    if (m) {
-      const num = parseFloat(m[1].replace(',', '.')) || 0;
-      const unit = m[2].toLowerCase();
-      if (unit === 'b') return Math.round(num * 1e9);
-      if (unit === 'm' || unit === 'млн') return Math.round(num * 1e6);
-      if (unit === 'k' || unit === 'тыс') return Math.round(num * 1e3);
-    }
-    const digits = s.replace(/[^\d]/g, '');
-    return digits ? parseInt(digits, 10) : 0;
-  }
-
-  /* ---------------- Сетевые примитивы: Fetch + JSONP + авто-реле ---------------- */
-  function fetchWithTimeout(url, options = {}, timeoutMs = 9500) {
+  /* ---------------- Сетевые примитивы: Fetch + JSONP ---------------- */
+  function fetchWithTimeout(url, options = {}, timeoutMs = 10000) {
     const ctrl = new AbortController();
     const outer = options.signal;
     if (outer) {
@@ -189,7 +161,7 @@
   }
 
   let jsonpSeq = 0;
-  function jsonpFetch(rawUrl, callbackParam = 'callback', timeoutMs = 9500, signal) {
+  function jsonpFetch(rawUrl, callbackParam = 'callback', timeoutMs = 10000, signal) {
     return new Promise((resolve, reject) => {
       if (typeof document === 'undefined' || !document.head) {
         return reject(new Error('no-dom'));
@@ -238,44 +210,45 @@
     });
   }
 
-  async function fetchJsonDirect(url, timeoutMs = 9000, signal) {
+  async function fetchJsonDirect(url, timeoutMs = 10000, signal) {
     const res = await fetchWithTimeout(url, { signal }, timeoutMs);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return res.json();
   }
 
-  async function fetchJsonViaRelays(targetUrl, timeoutMs = 9500, signal) {
-    return Promise.any(CORS_RELAYS.map(async (mk) => {
-      const res = await fetchWithTimeout(mk(targetUrl), { signal }, timeoutMs);
-      if (!res.ok) throw new Error(`Relay HTTP ${res.status}`);
-      const text = await res.text();
-      if (!text || !text.trim()) throw new Error('empty');
-      return JSON.parse(text);
-    }));
-  }
-
-  async function fetchTextViaRelays(targetUrl, timeoutMs = 9500, signal) {
-    return Promise.any(CORS_RELAYS.map(async (mk) => {
-      const res = await fetchWithTimeout(mk(targetUrl), { signal }, timeoutMs);
-      if (!res.ok) throw new Error(`Relay HTTP ${res.status}`);
-      const text = await res.text();
-      if (!text || text.length < 200) throw new Error('short');
-      return text;
-    }));
-  }
-
-  // Гонка JSONP + прямого CORS fetch + (опционально) CORS-реле
-  async function fetchJsonSmart(url, opts = {}) {
-    const { jsonpParam = '', timeoutMs = 9500, signal, useRelays = true } = opts;
+  // Гонка JSONP (0 CORS!) и прямого CORS fetch
+  async function fetchJsonRace(directUrl, opts = {}) {
+    const { jsonpUrl = directUrl, jsonpParam = '', timeoutMs = 10000, signal } = opts;
     const racers = [];
     if (jsonpParam && typeof document !== 'undefined' && document.head) {
-      racers.push(jsonpFetch(url, jsonpParam, timeoutMs, signal));
+      racers.push(jsonpFetch(jsonpUrl, jsonpParam, timeoutMs, signal));
     }
-    racers.push(fetchJsonDirect(url, timeoutMs, signal));
-    if (useRelays) {
-      racers.push(fetchJsonViaRelays(url, timeoutMs, signal));
-    }
+    racers.push(fetchJsonDirect(directUrl, timeoutMs, signal));
     return Promise.any(racers);
+  }
+
+  // Автообнаружение живых Invidious-инстансов с включёнными API и CORS
+  async function getInvidiousApiHosts(signal) {
+    if (invidiousDynamicHosts && Date.now() - invidiousFetchedAt < 30 * 60 * 1000) {
+      return invidiousDynamicHosts;
+    }
+    const hosts = [...INVIDIOUS_DEFAULT_HOSTS];
+    try {
+      const data = await fetchJsonDirect('https://api.invidious.io/instances.json?pretty=0', 4500, signal);
+      if (Array.isArray(data)) {
+        for (const entry of data) {
+          const meta = Array.isArray(entry) ? entry[1] : entry;
+          if (!meta || meta.type !== 'https' || !meta.api || !meta.cors) continue;
+          const uri = String(meta.uri || '').replace(/\/+$/, '');
+          if (uri.startsWith('https://') && !hosts.includes(uri)) hosts.push(uri);
+        }
+      }
+      if (hosts.length > INVIDIOUS_DEFAULT_HOSTS.length) {
+        invidiousDynamicHosts = hosts;
+        invidiousFetchedAt = Date.now();
+      }
+    } catch { /* используем проверенный резерв */ }
+    return hosts;
   }
 
   function parseQueryTokens(query, activeTags = []) {
@@ -405,7 +378,8 @@
           return {
             platform: 'YouTube',
             embedUrl: `https://www.youtube.com/embed/${id}?autoplay=1`,
-            poster: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+            mirrorEmbedUrl: `https://yt.chocolatemoo53.com/embed/${id}?autoplay=1`,
+            poster: `https://yt.chocolatemoo53.com/vi/${id}/hqdefault.jpg`,
             orientation: u.pathname.startsWith('/shorts/') ? 'portrait' : 'landscape',
           };
         }
@@ -545,22 +519,251 @@
     return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   }
 
-  /* ---------------- Живые движки поиска видео по интернету ---------------- */
+  /* ---------------- Живые проверенные видео-движки ---------------- */
   const webSearchCache = new Map();
 
-  // 1. Rutube API (огромная русская + мировая база, встроенный плеер, работает через прямой fetch и авто-реле)
+  // 1. YouTube через проверенные Piped (api.piped.private.coffee) и Invidious (yt.chocolatemoo53.com + автопоиск)
+  //    ВАЖНО: при текстовом поиске используем relevance (чтобы находились даже личные видео с малыми просмотрами!)
+  //    и сохраняем проксированные превью + зеркало плеера!
+  async function searchYouTubePublic(state, page = 0, signal) {
+    const ctx = buildContext(state);
+    const q = ctx.cleanQuery || ctx.catMeta?.ruQuery || 'популярные видео';
+    const invHosts = await getInvidiousApiHosts(signal);
+    // При явном текстовом поиске и стандартной сортировке ищем по релевантности!
+    const sortInv = ctx.cleanQuery && state.sort === 'popular'
+      ? 'relevance'
+      : ({ popular: 'view_count', new: 'upload_date', rating: 'rating' }[state.sort] || 'relevance');
+
+    const mapPiped = (json) => {
+      const items = Array.isArray(json?.items) ? json.items : [];
+      return items.filter((it) => it && it.type === 'stream' && it.url).slice(0, 18).map((it) => {
+        const m = String(it.url).match(/v=([a-zA-Z0-9_-]{6,20})/);
+        const vidId = m ? m[1] : '';
+        if (!vidId) return null;
+        const title = String(it.title || 'YouTube видео').trim();
+        const channel = String(it.uploaderName || 'YouTube').trim();
+        const pubMs = it.uploaded > 0 ? Number(it.uploaded) : Date.now();
+        const addedDaysAgo = Math.max(0, Math.floor((Date.now() - pubMs) / 86400000));
+        // Берём проксированное превью Piped — оно грузится даже там, где YouTube замедлен!
+        const poster = isSafeExternalUrl(it.thumbnail) ? it.thumbnail : `https://yt.chocolatemoo53.com/vi/${vidId}/hqdefault.jpg`;
+        return {
+          id: `web-yt-${vidId}`,
+          title,
+          category: state.category !== 'Все' ? state.category : 'YouTube',
+          tags: [ctx.tag].filter(Boolean),
+          duration: Math.max(0, Number(it.duration) || 0),
+          orientation: it.isShort ? 'portrait' : 'landscape',
+          poster,
+          fallbackPoster: generatePreviewDataUrl({ title, category: state.category, sourceName: channel, tags: [ctx.tag] }),
+          sources: [],
+          embedUrl: `https://www.youtube.com/embed/${vidId}?autoplay=1`,
+          mirrorEmbedUrl: `https://yt.chocolatemoo53.com/embed/${vidId}?autoplay=1`,
+          externalUrl: `https://www.youtube.com/watch?v=${vidId}`,
+          channel,
+          provider: 'YouTube',
+          nsfw: false,
+          views: Math.max(0, Number(it.views) || 0),
+          likes: Math.floor(Math.max(0, Number(it.views) || 0) * 0.04),
+          rating: 4.8,
+          addedDaysAgo,
+          description: String(it.shortDescription || `${channel} · YouTube`),
+        };
+      }).filter(Boolean);
+    };
+
+    const mapInvidious = (arr, hostBase) => {
+      if (!Array.isArray(arr)) return [];
+      return arr.filter((it) => it && it.videoId).slice(0, 18).map((it) => {
+        const vidId = String(it.videoId);
+        const title = String(it.title || 'YouTube видео').trim();
+        const channel = String(it.author || 'YouTube').trim();
+        const pubMs = it.published ? Number(it.published) * 1000 : Date.now();
+        const addedDaysAgo = Math.max(0, Math.floor((Date.now() - pubMs) / 86400000));
+        const thumbs = Array.isArray(it.videoThumbnails) ? it.videoThumbnails : [];
+        const hq = thumbs.find((t) => t.quality === 'high' || t.quality === 'medium') || thumbs[0];
+        const rawThumb = hq?.url || '';
+        const poster = isSafeExternalUrl(rawThumb)
+          ? rawThumb
+          : `${hostBase}/vi/${vidId}/hqdefault.jpg`;
+        return {
+          id: `web-yt-${vidId}`,
+          title,
+          category: state.category !== 'Все' ? state.category : 'YouTube',
+          tags: [ctx.tag].filter(Boolean),
+          duration: Math.max(0, Number(it.lengthSeconds) || 0),
+          orientation: 'landscape',
+          poster,
+          fallbackPoster: generatePreviewDataUrl({ title, category: state.category, sourceName: channel, tags: [ctx.tag] }),
+          sources: [],
+          embedUrl: `https://www.youtube.com/embed/${vidId}?autoplay=1`,
+          mirrorEmbedUrl: `${hostBase}/embed/${vidId}?autoplay=1`,
+          externalUrl: `https://www.youtube.com/watch?v=${vidId}`,
+          channel,
+          provider: 'YouTube',
+          nsfw: false,
+          views: Math.max(0, Number(it.viewCount) || 0),
+          likes: Math.floor(Math.max(0, Number(it.viewCount) || 0) * 0.04),
+          rating: 4.8,
+          addedDaysAgo,
+          description: String(it.description || `${channel} · YouTube`).slice(0, 360),
+        };
+      });
+    };
+
+    const attempts = [
+      ...invHosts.map((base) => async () => {
+        const u = `${base}/api/v1/search?q=${encodeURIComponent(q)}&type=video&sort_by=${sortInv}&page=${page + 1}`;
+        const list = mapInvidious(await fetchJsonDirect(u, 9000, signal), base);
+        if (!list.length) throw new Error('inv-empty');
+        return list;
+      }),
+      ...PIPED_INSTANCES.map((base) => async () => {
+        const u = `${base}/search?q=${encodeURIComponent(q)}&filter=videos`;
+        const list = mapPiped(await fetchJsonDirect(u, 9000, signal));
+        if (!list.length) throw new Error('piped-empty');
+        return list;
+      }),
+    ];
+
+    return Promise.any(attempts.map((fn) => fn()));
+  }
+
+  // 2. Dailymotion Public API (JSONP + CORS — 0 CORS-проблем, family_filter=false/true)
+  async function searchDailymotion(state, page = 0, signal) {
+    const ctx = buildContext(state);
+    const params = new URLSearchParams({
+      fields: 'id,title,thumbnail_480_url,thumbnail_url,duration,views_total,created_time,owner.screenname,url',
+      limit: '16',
+      page: String(page + 1),
+      family_filter: ctx.uncensored ? 'false' : 'true',
+    });
+
+    const sortMap = { popular: 'visited', new: 'recent', rating: 'trending', long: 'visited', short: 'recent', az: 'relevance' };
+    if (ctx.cleanQuery) {
+      params.set('search', ctx.cleanQuery);
+      params.set('sort', state.sort === 'popular' ? 'relevance' : (sortMap[state.sort] || 'relevance'));
+    } else if (ctx.catMeta?.dmChannel) {
+      params.set('channel', ctx.catMeta.dmChannel);
+      params.set('sort', sortMap[state.sort] || 'trending');
+    } else {
+      params.set('sort', sortMap[state.sort] || 'trending');
+    }
+
+    if (state.length === 'short') params.set('shorter_than', '4');
+    if (state.length === 'mid') { params.set('longer_than', '3'); params.set('shorter_than', '16'); }
+    if (state.length === 'long') params.set('longer_than', '15');
+
+    const url = `https://api.dailymotion.com/videos?${params.toString()}`;
+    const json = await fetchJsonRace(url, { jsonpParam: 'callback', timeoutMs: 10000, signal });
+    const list = Array.isArray(json?.list) ? json.list : [];
+
+    return list.map((v) => {
+      if (!v || !v.id) return null;
+      const title = String(v.title || 'Видео').trim();
+      const createdMs = v.created_time ? Number(v.created_time) * 1000 : Date.now();
+      const addedDaysAgo = Math.max(0, Math.floor((Date.now() - createdMs) / 86400000));
+      const poster = v.thumbnail_480_url || v.thumbnail_url || '';
+      const channel = v['owner.screenname'] || 'Dailymotion';
+      const fallbackPoster = generatePreviewDataUrl({ title, category: state.category, sourceName: channel, tags: [ctx.tag] });
+
+      return {
+        id: `web-dm-${v.id}`,
+        title,
+        category: state.category !== 'Все' ? state.category : 'Dailymotion',
+        tags: [ctx.tag].filter(Boolean),
+        duration: Number(v.duration) || 0,
+        orientation: state.format === 'portrait' ? 'portrait' : 'landscape',
+        poster: isSafeExternalUrl(poster) ? poster : fallbackPoster,
+        fallbackPoster,
+        sources: [],
+        embedUrl: `https://www.dailymotion.com/embed/video/${encodeURIComponent(v.id)}?autoplay=1`,
+        externalUrl: isSafeExternalUrl(v.url) ? v.url : `https://www.dailymotion.com/video/${encodeURIComponent(v.id)}`,
+        channel,
+        provider: 'Dailymotion',
+        nsfw: false,
+        views: Number(v.views_total) || 0,
+        likes: Math.floor((Number(v.views_total) || 0) * 0.03),
+        rating: 4.6,
+        addedDaysAgo,
+        description: `${channel} · Dailymotion`,
+      };
+    }).filter(Boolean);
+  }
+
+  // 3. Apple / iTunes Video API (JSONP — работает ВЕЗДЕ, прямое 1080p MP4 видео в HTML5-плеере!)
+  async function searchItunesVideos(state, page = 0, signal) {
+    const ctx = buildContext(state);
+    const term = ctx.cleanQuery || ctx.catMeta?.enQuery || 'music';
+    const media = ctx.catMeta?.itunesMedia || 'musicVideo';
+    const entityMap = { musicVideo: 'musicVideo', movie: 'movie', tvShow: 'tvEpisode' };
+    const params = new URLSearchParams({
+      term,
+      media,
+      entity: entityMap[media] || 'musicVideo',
+      limit: '18',
+      country: 'RU',
+      lang: 'ru_ru',
+      explicit: ctx.uncensored ? 'Yes' : 'No',
+    });
+
+    const url = `https://itunes.apple.com/search?${params.toString()}`;
+    const json = await fetchJsonRace(url, { jsonpParam: 'callback', timeoutMs: 9500, signal });
+    const list = Array.isArray(json?.results) ? json.results : [];
+    const offset = page * 12;
+    const slice = list.slice(offset, offset + 14);
+    const finalSlice = slice.length ? slice : (page === 0 ? list.slice(0, 14) : []);
+
+    return finalSlice.map((it) => {
+      if (!it || !isSafeExternalUrl(it.previewUrl)) return null;
+      const trackName = it.trackName || it.collectionName || 'Видео';
+      const artist = it.artistName || 'HD Клипы';
+      const title = media === 'musicVideo' && artist && !trackName.includes(artist)
+        ? `${artist} — ${trackName}`
+        : trackName;
+      const art = String(it.artworkUrl100 || '').replace(/100x100bb/i, '600x600bb');
+      const dur = Math.round((Number(it.trackTimeMillis) || 30000) / 1000);
+      const pubMs = it.releaseDate ? Date.parse(it.releaseDate) : Date.now();
+      const addedDaysAgo = Math.max(0, Math.floor((Date.now() - (Number.isFinite(pubMs) ? pubMs : Date.now())) / 86400000));
+      const genre = it.primaryGenreName || 'Видео';
+      const fallbackPoster = generatePreviewDataUrl({ title, category: state.category, sourceName: artist, tags: [genre] });
+
+      return {
+        id: `web-it-${it.trackId || toSlug(title).slice(0, 24)}`,
+        title,
+        category: state.category !== 'Все' ? state.category : genre,
+        tags: [genre].filter(Boolean),
+        duration: Math.min(dur, 180),
+        orientation: 'landscape',
+        poster: isSafeExternalUrl(art) ? art : fallbackPoster,
+        fallbackPoster,
+        sources: [{ label: 'HD', src: it.previewUrl }],
+        embedUrl: '',
+        externalUrl: isSafeExternalUrl(it.trackViewUrl) ? it.trackViewUrl : it.previewUrl,
+        channel: artist,
+        provider: 'HD Клипы',
+        nsfw: it.trackExplicitness === 'explicit',
+        views: 15000 + ((Number(it.trackId) || 100) % 250000),
+        likes: 800 + ((Number(it.trackId) || 100) % 12000),
+        rating: 4.8,
+        addedDaysAgo,
+        description: String(it.longDescription || it.shortDescription || `${artist} · ${genre}`).slice(0, 380),
+      };
+    }).filter(Boolean);
+  }
+
+  // 4. Rutube API с обязательным client=wdp (русские и мировые видео, встроенный плеер)
   async function searchRutube(state, page = 0, signal) {
     const ctx = buildContext(state);
     const q = ctx.cleanQuery || ctx.catMeta?.ruQuery || 'популярные видео';
     const params = new URLSearchParams({
       query: q,
+      client: 'wdp',
       page: String(page + 1),
       format: 'json',
     });
     if (state.sort === 'new') params.set('ordering', 'created_ts');
-    if (state.sort === 'popular') params.set('ordering', 'hits');
     const url = `https://rutube.ru/api/search/video/?${params.toString()}`;
-    const json = await fetchJsonSmart(url, { timeoutMs: 9500, signal, useRelays: true });
+    const json = await fetchJsonDirect(url, 8000, signal);
     const list = Array.isArray(json?.results) ? json.results : [];
 
     return list.slice(0, 18).map((v) => {
@@ -600,382 +803,53 @@
     }).filter(Boolean);
   }
 
-  // 2. Apple / iTunes Video API (JSONP — работает ВЕЗДЕ без CORS, прямое HD MP4/M4V видео в плеере!)
-  async function searchItunesVideos(state, page = 0, signal) {
-    const ctx = buildContext(state);
-    const term = ctx.cleanQuery || ctx.catMeta?.enQuery || 'music video';
-    const media = ctx.catMeta?.itunesMedia || 'musicVideo';
-    const entityMap = { musicVideo: 'musicVideo', movie: 'movie', tvShow: 'tvEpisode' };
-    const params = new URLSearchParams({
-      term,
-      media,
-      entity: entityMap[media] || 'musicVideo',
-      limit: '18',
-      country: 'RU',
-      lang: 'ru_ru',
-    });
-    if (ctx.uncensored) params.set('explicit', 'Yes');
-    else params.set('explicit', 'No');
-
-    const url = `https://itunes.apple.com/search?${params.toString()}`;
-    const json = await fetchJsonSmart(url, { jsonpParam: 'callback', timeoutMs: 9000, signal, useRelays: false });
-    const list = Array.isArray(json?.results) ? json.results : [];
-    const offset = page * 12;
-    const slice = list.slice(offset, offset + 14);
-    const finalSlice = slice.length ? slice : (page === 0 ? list.slice(0, 14) : []);
-
-    return finalSlice.map((it) => {
-      if (!it || !isSafeExternalUrl(it.previewUrl)) return null;
-      const trackName = it.trackName || it.collectionName || 'Видео';
-      const artist = it.artistName || 'iTunes';
-      const title = media === 'musicVideo' && artist && !trackName.includes(artist)
-        ? `${artist} — ${trackName}`
-        : trackName;
-      const art = String(it.artworkUrl100 || '').replace(/100x100bb/i, '600x600bb');
-      const dur = Math.round((Number(it.trackTimeMillis) || 30000) / 1000);
-      const pubMs = it.releaseDate ? Date.parse(it.releaseDate) : Date.now();
-      const addedDaysAgo = Math.max(0, Math.floor((Date.now() - (Number.isFinite(pubMs) ? pubMs : Date.now())) / 86400000));
-      const genre = it.primaryGenreName || 'Видео';
-      const fallbackPoster = generatePreviewDataUrl({ title, category: state.category, sourceName: artist, tags: [genre] });
-
-      return {
-        id: `web-it-${it.trackId || toSlug(title).slice(0, 24)}`,
-        title,
-        category: state.category !== 'Все' ? state.category : genre,
-        tags: [genre].filter(Boolean),
-        duration: Math.min(dur, 180),
-        orientation: 'landscape',
-        poster: isSafeExternalUrl(art) ? art : fallbackPoster,
-        fallbackPoster,
-        sources: [{ label: 'HD', src: it.previewUrl }],
-        embedUrl: '',
-        externalUrl: isSafeExternalUrl(it.trackViewUrl) ? it.trackViewUrl : it.previewUrl,
-        channel: artist,
-        provider: 'HD Клипы',
-        nsfw: it.trackExplicitness === 'explicit',
-        views: 15000 + ((Number(it.trackId) || 100) % 250000),
-        likes: 800 + ((Number(it.trackId) || 100) % 12000),
-        rating: 4.8,
-        addedDaysAgo,
-        description: String(it.longDescription || it.shortDescription || `${artist} · ${genre}`).slice(0, 380),
-      };
-    }).filter(Boolean);
-  }
-
-  // 3. Dailymotion Public API (JSONP + CORS + реле, исправленные валидные поля!)
-  async function searchDailymotion(state, page = 0, signal) {
-    const ctx = buildContext(state);
-    const params = new URLSearchParams({
-      fields: 'id,title,thumbnail_480_url,thumbnail_url,duration,views_total,created_time,owner.screenname,url',
-      limit: '16',
-      page: String(page + 1),
-      family_filter: ctx.uncensored ? 'false' : 'true',
-    });
-
-    const sortMap = { popular: 'visited', new: 'recent', rating: 'trending', long: 'visited', short: 'recent', az: 'relevance' };
-    if (ctx.cleanQuery) {
-      params.set('search', ctx.cleanQuery);
-      params.set('sort', state.sort === 'popular' ? 'relevance' : (sortMap[state.sort] || 'relevance'));
-    } else if (ctx.catMeta?.dmChannel) {
-      params.set('channel', ctx.catMeta.dmChannel);
-      params.set('sort', sortMap[state.sort] || 'trending');
-    } else {
-      params.set('sort', sortMap[state.sort] || 'trending');
-    }
-
-    if (state.length === 'short') params.set('shorter_than', '4');
-    if (state.length === 'mid') { params.set('longer_than', '3'); params.set('shorter_than', '16'); }
-    if (state.length === 'long') params.set('longer_than', '15');
-
-    const url = `https://api.dailymotion.com/videos?${params.toString()}`;
-    const json = await fetchJsonSmart(url, { jsonpParam: 'callback', timeoutMs: 9500, signal, useRelays: true });
-    const list = Array.isArray(json?.list) ? json.list : [];
-
-    return list.map((v) => {
-      if (!v || !v.id) return null;
-      const title = String(v.title || 'Видео').trim();
-      const createdMs = v.created_time ? Number(v.created_time) * 1000 : Date.now();
-      const addedDaysAgo = Math.max(0, Math.floor((Date.now() - createdMs) / 86400000));
-      const poster = v.thumbnail_480_url || v.thumbnail_url || '';
-      const channel = v['owner.screenname'] || 'Dailymotion';
-      const fallbackPoster = generatePreviewDataUrl({ title, category: state.category, sourceName: channel, tags: [ctx.tag] });
-
-      return {
-        id: `web-dm-${v.id}`,
-        title,
-        category: state.category !== 'Все' ? state.category : 'Dailymotion',
-        tags: [ctx.tag].filter(Boolean),
-        duration: Number(v.duration) || 0,
-        orientation: state.format === 'portrait' ? 'portrait' : 'landscape',
-        poster: isSafeExternalUrl(poster) ? poster : fallbackPoster,
-        fallbackPoster,
-        sources: [],
-        embedUrl: `https://www.dailymotion.com/embed/video/${encodeURIComponent(v.id)}?autoplay=1`,
-        externalUrl: isSafeExternalUrl(v.url) ? v.url : `https://www.dailymotion.com/video/${encodeURIComponent(v.id)}`,
-        channel,
-        provider: 'Dailymotion',
-        nsfw: false,
-        views: Number(v.views_total) || 0,
-        likes: Math.floor((Number(v.views_total) || 0) * 0.03),
-        rating: 4.6,
-        addedDaysAgo,
-        description: `${channel} · Dailymotion`,
-      };
-    }).filter(Boolean);
-  }
-
-  // 4. YouTube (прямой парсинг выдачи YouTube через авто-реле + Piped + Invidious)
-  function extractJsonAfterMarker(text, marker) {
-    const idx = text.indexOf(marker);
-    if (idx === -1) return null;
-    const start = text.indexOf('{', idx + marker.length);
-    if (start === -1) return null;
-    let depth = 0;
-    let inStr = false;
-    let escNext = false;
-    for (let i = start; i < text.length; i++) {
-      const ch = text[i];
-      if (inStr) {
-        if (escNext) escNext = false;
-        else if (ch === '\\') escNext = true;
-        else if (ch === '"') inStr = false;
-      } else {
-        if (ch === '"') inStr = true;
-        else if (ch === '{') depth += 1;
-        else if (ch === '}') {
-          depth -= 1;
-          if (depth === 0) {
-            try { return JSON.parse(text.slice(start, i + 1)); }
-            catch { return null; }
-          }
-        }
-      }
-    }
-    return null;
-  }
-
-  function extractYouTubeFromHtml(html, state, ctx) {
-    const data = extractJsonAfterMarker(html, 'var ytInitialData =')
-      || extractJsonAfterMarker(html, 'window["ytInitialData"] =')
-      || extractJsonAfterMarker(html, 'ytInitialData =');
-
-    const results = [];
-    const seen = new Set();
-
-    const walk = (node) => {
-      if (!node || typeof node !== 'object' || results.length >= 18) return;
-      if (node.videoRenderer && node.videoRenderer.videoId) {
-        const vr = node.videoRenderer;
-        const vidId = String(vr.videoId);
-        if (!seen.has(vidId) && /^[a-zA-Z0-9_-]{11}$/.test(vidId)) {
-          seen.add(vidId);
-          const title = vr.title?.runs?.map((r) => r.text).join('') || vr.title?.simpleText || 'YouTube видео';
-          const channel = vr.ownerText?.runs?.[0]?.text || vr.longBylineText?.runs?.[0]?.text || 'YouTube';
-          const duration = parseDurationText(vr.lengthText?.simpleText || '');
-          const views = parseCountText(vr.viewCountText?.simpleText || vr.shortViewCountText?.simpleText || '');
-          const poster = `https://i.ytimg.com/vi/${vidId}/hqdefault.jpg`;
-          results.push({
-            id: `web-yt-${vidId}`,
-            title: title.trim(),
-            category: state.category !== 'Все' ? state.category : 'YouTube',
-            tags: [ctx.tag].filter(Boolean),
-            duration,
-            orientation: 'landscape',
-            poster,
-            fallbackPoster: generatePreviewDataUrl({ title, category: state.category, sourceName: channel, tags: [ctx.tag] }),
-            sources: [],
-            embedUrl: `https://www.youtube.com/embed/${vidId}?autoplay=1`,
-            externalUrl: `https://www.youtube.com/watch?v=${vidId}`,
-            channel: channel.trim(),
-            provider: 'YouTube',
-            nsfw: false,
-            views,
-            likes: Math.floor(views * 0.04),
-            rating: 4.8,
-            addedDaysAgo: 7,
-            description: `${channel} · YouTube`,
-          });
-        }
-        return;
-      }
-      if (Array.isArray(node)) {
-        for (const item of node) walk(item);
-      } else {
-        for (const key of Object.keys(node)) {
-          if (key === 'contents' || key === 'twoColumnSearchResultsRenderer' || key === 'primaryContents' || key === 'sectionListRenderer' || key === 'itemSectionRenderer' || key === 'shelfRenderer' || key === 'content' || key === 'verticalListRenderer' || key === 'items') {
-            walk(node[key]);
-          }
-        }
-      }
-    };
-
-    if (data) walk(data);
-    return results;
-  }
-
-  async function searchYouTubePublic(state, page = 0, signal) {
-    const ctx = buildContext(state);
-    const q = ctx.cleanQuery || ctx.catMeta?.ruQuery || 'популярные видео';
-
-    const mapPiped = (json) => {
-      const items = Array.isArray(json?.items) ? json.items : [];
-      return items.filter((it) => it && it.type === 'stream' && it.url).slice(0, 16).map((it) => {
-        const m = String(it.url).match(/v=([a-zA-Z0-9_-]{6,20})/);
-        const vidId = m ? m[1] : '';
-        if (!vidId) return null;
-        const title = String(it.title || 'YouTube видео').trim();
-        const channel = String(it.uploaderName || 'YouTube').trim();
-        const pubMs = it.uploaded > 0 ? Number(it.uploaded) : Date.now();
-        const addedDaysAgo = Math.max(0, Math.floor((Date.now() - pubMs) / 86400000));
-        return {
-          id: `web-yt-${vidId}`,
-          title,
-          category: state.category !== 'Все' ? state.category : 'YouTube',
-          tags: [ctx.tag].filter(Boolean),
-          duration: Math.max(0, Number(it.duration) || 0),
-          orientation: it.isShort ? 'portrait' : 'landscape',
-          poster: `https://i.ytimg.com/vi/${vidId}/hqdefault.jpg`,
-          fallbackPoster: generatePreviewDataUrl({ title, category: state.category, sourceName: channel, tags: [ctx.tag] }),
-          sources: [],
-          embedUrl: `https://www.youtube.com/embed/${vidId}?autoplay=1`,
-          externalUrl: `https://www.youtube.com/watch?v=${vidId}`,
-          channel,
-          provider: 'YouTube',
-          nsfw: false,
-          views: Math.max(0, Number(it.views) || 0),
-          likes: Math.floor(Math.max(0, Number(it.views) || 0) * 0.04),
-          rating: 4.8,
-          addedDaysAgo,
-          description: String(it.shortDescription || `${channel} · YouTube`),
-        };
-      }).filter(Boolean);
-    };
-
-    const mapInvidious = (arr) => {
-      if (!Array.isArray(arr)) return [];
-      return arr.filter((it) => it && it.videoId).slice(0, 16).map((it) => {
-        const vidId = String(it.videoId);
-        const title = String(it.title || 'YouTube видео').trim();
-        const channel = String(it.author || 'YouTube').trim();
-        const pubMs = it.published ? Number(it.published) * 1000 : Date.now();
-        const addedDaysAgo = Math.max(0, Math.floor((Date.now() - pubMs) / 86400000));
-        return {
-          id: `web-yt-${vidId}`,
-          title,
-          category: state.category !== 'Все' ? state.category : 'YouTube',
-          tags: [ctx.tag].filter(Boolean),
-          duration: Math.max(0, Number(it.lengthSeconds) || 0),
-          orientation: 'landscape',
-          poster: `https://i.ytimg.com/vi/${vidId}/hqdefault.jpg`,
-          fallbackPoster: generatePreviewDataUrl({ title, category: state.category, sourceName: channel, tags: [ctx.tag] }),
-          sources: [],
-          embedUrl: `https://www.youtube.com/embed/${vidId}?autoplay=1`,
-          externalUrl: `https://www.youtube.com/watch?v=${vidId}`,
-          channel,
-          provider: 'YouTube',
-          nsfw: false,
-          views: Math.max(0, Number(it.viewCount) || 0),
-          likes: Math.floor(Math.max(0, Number(it.viewCount) || 0) * 0.04),
-          rating: 4.8,
-          addedDaysAgo,
-          description: String(it.description || `${channel} · YouTube`).slice(0, 360),
-        };
-      });
-    };
-
-    const attempts = [
-      // Прямой поиск по YouTube через авто-реле (не зависит от Piped/Invidious!)
-      async () => {
-        const ytUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}&hl=ru`;
-        const html = await fetchTextViaRelays(ytUrl, 9500, signal);
-        const list = extractYouTubeFromHtml(html, state, ctx);
-        if (!list.length) throw new Error('yt-html-empty');
-        return list;
-      },
-      ...PIPED_INSTANCES.map((base) => async () => {
-        const u = `${base}/search?q=${encodeURIComponent(q)}&filter=videos`;
-        const list = mapPiped(await fetchJsonDirect(u, 7000, signal));
-        if (!list.length) throw new Error('empty');
-        return list;
-      }),
-      ...INVIDIOUS_INSTANCES.map((base) => async () => {
-        const sortInv = { popular: 'view_count', new: 'upload_date', rating: 'rating' }[state.sort] || 'relevance';
-        const u = `${base}/api/v1/search?q=${encodeURIComponent(q)}&type=video&sort_by=${sortInv}&page=${page + 1}`;
-        const list = mapInvidious(await fetchJsonDirect(u, 7000, signal));
-        if (!list.length) throw new Error('empty');
-        return list;
-      }),
-    ];
-
-    return Promise.any(attempts.map((fn) => fn()));
-  }
-
-  // 5. Odysee / LBRY (без цензуры, встроенный плеер)
+  // 5. Odysee / LBRY через простой GET lighthouse.odysee.tv (0 preflight, без цензуры!)
   async function searchOdysee(state, page = 0, signal) {
     const ctx = buildContext(state);
-    const q = ctx.cleanQuery || ctx.catMeta?.enQuery || 'video';
-    const body = {
-      method: 'claim_search',
-      params: {
-        text: q,
-        claim_type: ['stream'],
-        stream_types: ['video'],
-        page_size: 14,
-        page: page + 1,
-        no_totals: true,
-        order_by: state.sort === 'new' ? ['release_time'] : ['trending_group', 'trending_mixed'],
-        not_tags: ctx.uncensored ? [] : ['mature', 'nsfw', 'porn', 'xxx'],
-      },
-    };
-    const res = await fetchWithTimeout('https://api.na-backend.odysee.com/api/v1/proxy?m=claim_search', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-      signal,
-    }, 9000);
-    if (!res.ok) throw new Error(`Odysee HTTP ${res.status}`);
-    const json = await res.json();
-    const items = Array.isArray(json?.result?.items) ? json.result.items : [];
+    const q = ctx.cleanQuery || ctx.catMeta?.enQuery || 'music';
+    const params = new URLSearchParams({
+      s: q,
+      size: '14',
+      from: String(page * 14),
+      mediaType: 'video',
+      nsfw: ctx.uncensored ? 'true' : 'false',
+    });
+    const url = `https://lighthouse.odysee.tv/search?${params.toString()}`;
+    const arr = await fetchJsonDirect(url, 9000, signal);
+    if (!Array.isArray(arr)) return [];
 
-    return items.map((it) => {
-      if (!it || !it.claim_id || !it.name) return null;
-      const val = it.value || {};
-      const title = String(val.title || it.name).trim();
-      const channel = String(it.signing_channel?.value?.title || it.signing_channel?.name || 'Odysee').replace(/^@/, '');
-      const poster = isSafeExternalUrl(val.thumbnail?.url) ? val.thumbnail.url : '';
-      const dur = Number(val.video?.duration) || 0;
-      const tags = Array.isArray(val.tags) ? val.tags.slice(0, 5) : [];
-      const nsfw = tags.some((t) => /mature|nsfw|18/i.test(String(t)));
-      const pubMs = (Number(val.release_time) || Number(it.timestamp) || 0) * 1000;
-      const addedDaysAgo = pubMs ? Math.max(0, Math.floor((Date.now() - pubMs) / 86400000)) : 5;
-      const fallbackPoster = generatePreviewDataUrl({ title, category: state.category, sourceName: channel, tags });
-      const slugPath = `${encodeURIComponent(it.name)}/${encodeURIComponent(it.claim_id)}`;
+    return arr.map((it) => {
+      if (!it || !it.claimId || !it.name) return null;
+      const title = String(it.title || it.name).replace(/[-_]+/g, ' ').trim();
+      const slugPath = `${encodeURIComponent(it.name)}/${encodeURIComponent(it.claimId)}`;
+      const poster = isSafeExternalUrl(it.thumbnail_url) ? it.thumbnail_url : '';
+      const fallbackPoster = generatePreviewDataUrl({ title, category: state.category, sourceName: 'Odysee', tags: [ctx.tag] });
 
       return {
-        id: `web-od-${it.claim_id}`,
+        id: `web-od-${it.claimId}`,
         title,
         category: state.category !== 'Все' ? state.category : 'Odysee',
-        tags,
-        duration: dur,
+        tags: [ctx.tag].filter(Boolean),
+        duration: Number(it.duration) || 0,
         orientation: 'landscape',
         poster: poster || fallbackPoster,
         fallbackPoster,
         sources: [],
         embedUrl: `https://odysee.com/$/embed/${slugPath}`,
-        externalUrl: `https://odysee.com/${encodeURIComponent(it.name)}:${it.claim_id.slice(0, 8)}`,
-        channel,
+        externalUrl: `https://odysee.com/${encodeURIComponent(it.name)}:${it.claimId.slice(0, 8)}`,
+        channel: it.channel || 'Odysee',
         provider: 'Odysee',
-        nsfw,
-        views: 1000 + (parseInt(it.claim_id.slice(0, 4), 16) % 50000),
-        likes: 80 + (parseInt(it.claim_id.slice(0, 3), 16) % 2500),
+        nsfw: false,
+        views: 1000 + (parseInt(it.claimId.slice(0, 4), 16) % 45000),
+        likes: 80 + (parseInt(it.claimId.slice(0, 3), 16) % 2000),
         rating: 4.6,
-        addedDaysAgo,
-        description: String(val.description || `${channel} · Odysee`).slice(0, 380),
+        addedDaysAgo: 7,
+        description: `${title} · Odysee (LBRY)`,
       };
     }).filter(Boolean);
   }
 
-  // 6. PeerTube (SepiaSearch + резервные инстансы PeerTube)
+  // 6. PeerTube (SepiaSearch + 3 резервных инстанса, nsfw=both/false)
   async function searchPeerTube(state, page = 0, signal) {
     const ctx = buildContext(state);
     const q = ctx.cleanQuery || (ctx.catMeta?.enQuery ? ctx.catMeta.enQuery.split(' ')[0] : '');
@@ -1037,13 +911,13 @@
     const sepiaUrl = `https://sepiasearch.org/api/v1/search/videos?${params.toString()}`;
     const attempts = [
       async () => {
-        const list = mapPT(await fetchJsonSmart(sepiaUrl, { timeoutMs: 9500, signal, useRelays: true }));
+        const list = mapPT(await fetchJsonDirect(sepiaUrl, 9500, signal));
         if (!list.length) throw new Error('sepia-empty');
         return list;
       },
       ...PEERTUBE_FALLBACK_HOSTS.map((host) => async () => {
         const u = `${host}/api/v1/search/videos?${params.toString()}`;
-        const list = mapPT(await fetchJsonDirect(u, 8000, signal), host);
+        const list = mapPT(await fetchJsonDirect(u, 8500, signal), host);
         if (!list.length) throw new Error('pt-empty');
         return list;
       }),
@@ -1051,62 +925,47 @@
     return Promise.any(attempts.map((fn) => fn()));
   }
 
-  // 7. Reddit Видео (JSONP — без CORS, поддерживает include_over_18=on!)
-  async function searchRedditVideos(state, page = 0, signal) {
-    if (page > 0) return [];
+  // 7. Coub (короткие видео со звуком, прямые MP4!)
+  async function searchCoub(state, page = 0, signal) {
     const ctx = buildContext(state);
-    const q = ctx.cleanQuery || ctx.catMeta?.enQuery || 'video';
-    const sort = state.sort === 'new' ? 'new' : (state.sort === 'popular' ? 'top' : 'relevance');
-    const params = new URLSearchParams({
-      q,
-      sort,
-      limit: '25',
-      type: 'link',
-      include_over_18: ctx.uncensored ? 'on' : 'off',
-    });
-    const url = `https://www.reddit.com/search.json?${params.toString()}`;
-    const json = await fetchJsonSmart(url, { jsonpParam: 'jsonp', timeoutMs: 9000, signal, useRelays: false });
-    const children = Array.isArray(json?.data?.children) ? json.data.children : [];
+    const q = ctx.cleanQuery || ctx.catMeta?.ruQuery?.split(' ')[0] || 'музыка';
+    const params = new URLSearchParams({ q, page: String(page + 1), per_page: '12' });
+    const url = `https://coub.com/api/v2/search/coubs?${params.toString()}`;
+    const json = await fetchJsonDirect(url, 8000, signal);
+    const list = Array.isArray(json?.coubs) ? json.coubs : [];
 
-    return children.map((ch) => {
-      const p = ch?.data;
-      if (!p) return null;
-      if (!ctx.uncensored && p.over_18) return null;
-      const redditMp4 = p.media?.reddit_video?.fallback_url || p.secure_media?.reddit_video?.fallback_url || '';
-      const embed = !redditMp4 && p.url ? parseVideoEmbedUrl(p.url) : null;
-      if (!redditMp4 && !embed) return null;
-
-      const title = String(p.title || 'Видео').trim();
-      const rawPreview = p.preview?.images?.[0]?.source?.url ? String(p.preview.images[0].source.url).replace(/&amp;/g, '&') : '';
-      const thumb = isSafeExternalUrl(rawPreview) ? rawPreview : (isSafeExternalUrl(p.thumbnail) ? p.thumbnail : (embed?.poster || ''));
-      const dur = Number(p.media?.reddit_video?.duration) || 0;
-      const createdMs = p.created_utc ? Number(p.created_utc) * 1000 : Date.now();
-      const addedDaysAgo = Math.max(0, Math.floor((Date.now() - createdMs) / 86400000));
-      const channel = p.subreddit_name_prefixed || 'Reddit';
-      const fallbackPoster = generatePreviewDataUrl({ title, category: state.category, sourceName: channel, tags: [p.subreddit || 'video'] });
+    return list.map((c) => {
+      if (!c || !c.permalink) return null;
+      if (!ctx.uncensored && (c.age_restricted || c.not_safe_for_work)) return null;
+      const title = String(c.title || 'Coub видео').trim();
+      const channel = String(c.channel?.title || 'Coub').trim();
+      const poster = isSafeExternalUrl(c.picture) ? c.picture : '';
+      const mp4 = c.file_versions?.share?.default || c.file_versions?.html5?.video?.high?.url || '';
+      const tags = Array.isArray(c.tags) ? c.tags.map((t) => t.title).filter(Boolean).slice(0, 5) : [];
+      const fallbackPoster = generatePreviewDataUrl({ title, category: state.category, sourceName: channel, tags });
 
       return {
-        id: `web-rd-${p.id}`,
+        id: `web-cb-${c.permalink}`,
         title,
-        category: state.category !== 'Все' ? state.category : 'Reddit',
-        tags: [p.subreddit].filter(Boolean),
-        duration: dur,
+        category: state.category !== 'Все' ? state.category : 'Coub',
+        tags,
+        duration: Math.round(Number(c.duration) || 10),
         orientation: 'landscape',
-        poster: thumb || fallbackPoster,
+        poster: poster || fallbackPoster,
         fallbackPoster,
-        sources: isSafeExternalUrl(redditMp4) ? [{ label: 'MP4', src: redditMp4 }] : [],
-        embedUrl: embed ? embed.embedUrl : '',
-        externalUrl: `https://www.reddit.com${p.permalink || ''}`,
+        sources: isSafeExternalUrl(mp4) ? [{ label: 'HD', src: mp4 }] : [],
+        embedUrl: `https://coub.com/embed/${encodeURIComponent(c.permalink)}?muted=false&autostart=true`,
+        externalUrl: `https://coub.com/view/${encodeURIComponent(c.permalink)}`,
         channel,
-        provider: embed ? embed.platform : 'Reddit',
-        nsfw: Boolean(p.over_18),
-        views: Math.max(500, (Number(p.score) || 10) * 12),
-        likes: Math.max(0, Number(p.score) || 0),
-        rating: 4.6,
-        addedDaysAgo,
-        description: `${channel} · Reddit`,
+        provider: 'Coub',
+        nsfw: Boolean(c.age_restricted || c.not_safe_for_work),
+        views: Number(c.views_count) || 0,
+        likes: Number(c.likes_count) || 0,
+        rating: 4.7,
+        addedDaysAgo: 14,
+        description: `${channel} · Coub`,
       };
-    }).filter(Boolean).slice(0, 14);
+    }).filter(Boolean);
   }
 
   // 8. Internet Archive (JSONP + CORS — фильмы, сериалы, клипы)
@@ -1120,12 +979,14 @@
     const sortMap = { popular: 'downloads desc', new: 'publicdate desc', rating: 'downloads desc', long: 'downloads desc', short: 'downloads desc', az: 'titleSorter asc' };
     const params = new URLSearchParams({
       q, rows: '14', page: String(page + 1), output: 'json',
-      'sort[]': sortMap[state.sort] || 'downloads desc',
     });
+    if (!ctx.cleanQuery || state.sort !== 'popular') {
+      params.set('sort[]', sortMap[state.sort] || 'downloads desc');
+    }
     ['identifier', 'title', 'description', 'downloads', 'publicdate', 'creator', 'subject'].forEach((f) => params.append('fl[]', f));
 
     const url = `https://archive.org/advancedsearch.php?${params.toString()}`;
-    const json = await fetchJsonSmart(url, { jsonpParam: 'callback', timeoutMs: 11000, signal, useRelays: true });
+    const json = await fetchJsonRace(url, { jsonpParam: 'callback', timeoutMs: 11000, signal });
     const docs = json?.response?.docs || [];
 
     return docs.map((d) => {
@@ -1161,18 +1022,19 @@
     }).filter(Boolean);
   }
 
-  // 9. Wikimedia Commons (JSONP + CORS — прямые WebM/MP4 потоки)
+  // 9. Wikimedia Commons (JSONP без origin=* и CORS с origin=* — чистый WebM!)
   async function searchWikimediaVideos(state, page = 0, signal) {
     const ctx = buildContext(state);
-    const term = ctx.cleanQuery || (ctx.catMeta?.enQuery?.split(' ')[0]) || 'nature';
-    const params = new URLSearchParams({
+    const term = ctx.cleanQuery || (ctx.catMeta?.enQuery?.split(' ')[0]) || 'space';
+    const baseParams = {
       action: 'query', generator: 'search', gsrnamespace: '6',
       gsrsearch: `${term} filetype:video`, gsrlimit: '12', gsroffset: String(page * 12),
-      prop: 'imageinfo', iiprop: 'url|mime|size|duration|extmetadata', iiurlwidth: '480',
-      format: 'json', origin: '*',
-    });
-    const url = `https://commons.wikimedia.org/w/api.php?${params.toString()}`;
-    const json = await fetchJsonSmart(url, { jsonpParam: 'callback', timeoutMs: 9500, signal, useRelays: false });
+      prop: 'imageinfo', iiprop: 'url|mime|size|extmetadata', iiurlwidth: '480',
+      format: 'json',
+    };
+    const jsonpUrl = `https://commons.wikimedia.org/w/api.php?${new URLSearchParams(baseParams).toString()}`;
+    const directUrl = `https://commons.wikimedia.org/w/api.php?${new URLSearchParams(Object.assign({ origin: '*' }, baseParams)).toString()}`;
+    const json = await fetchJsonRace(directUrl, { jsonpUrl, jsonpParam: 'callback', timeoutMs: 9500, signal });
     const pages = Object.values(json?.query?.pages || {});
 
     return pages.map((p) => {
@@ -1187,7 +1049,7 @@
         title,
         category: state.category !== 'Все' ? state.category : 'Wikimedia',
         tags: ['webm', 'open'],
-        duration: Math.round(Number(info.duration) || 0),
+        duration: 0,
         orientation: portrait ? 'portrait' : 'landscape',
         poster: poster || fallbackPoster,
         fallbackPoster,
@@ -1223,15 +1085,15 @@
     }
 
     const allEngines = [
-      { key: 'rutube', name: 'Rutube', fn: searchRutube },
       { key: 'youtube', name: 'YouTube', fn: searchYouTubePublic },
       { key: 'dailymotion', name: 'Dailymotion', fn: searchDailymotion },
       { key: 'itunes', name: 'HD Клипы', fn: searchItunesVideos },
-      { key: 'odysee', name: 'Odysee', fn: searchOdysee },
       { key: 'peertube', name: 'PeerTube', fn: searchPeerTube },
-      { key: 'reddit', name: 'Reddit', fn: searchRedditVideos },
+      { key: 'odysee', name: 'Odysee', fn: searchOdysee },
       { key: 'archive', name: 'Archive.org', fn: searchInternetArchive },
       { key: 'wikimedia', name: 'Wikimedia', fn: searchWikimediaVideos },
+      { key: 'rutube', name: 'Rutube', fn: searchRutube },
+      { key: 'coub', name: 'Coub', fn: searchCoub },
     ];
 
     const selected = engine === 'all' ? allEngines : allEngines.filter((e) => e.key === engine);
@@ -1251,7 +1113,6 @@
         }
         if (fresh.length) {
           statsList.push(`${eng.name}: ${fresh.length}`);
-          // Потоково отдаём результаты в UI сразу, не дожидаясь остальных!
           if (typeof onBatch === 'function') onBatch(fresh, [...statsList]);
         }
       } catch (err) {
@@ -1263,7 +1124,7 @@
     await Promise.all(selected.map(runOne));
     if (signal?.aborted) return { items: [], stats: [], errors: [], aborted: true };
 
-    // Автоматический повтор с расширенным/транслитерированным запросом, если по точному запросу 0 видео
+    // Автоматический повтор по расширенному запросу, если по точному запросу 0 видео
     if (!collected.length && page === 0 && state.query.trim()) {
       const q = state.query.trim();
       const firstWord = q.split(/\s+/)[0];
@@ -1444,17 +1305,10 @@
     const cached = feedCache.get(url);
     if (cached && Date.now() - cached.at < 60_000) return { source, url, items: cached.items, error: '' };
     try {
-      let text = '';
-      let ct = '';
-      try {
-        const res = await fetchWithTimeout(url, { signal }, 8000);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        ct = res.headers.get('content-type') || '';
-        text = await res.text();
-      } catch (e) {
-        if (e?.name === 'AbortError' && signal?.aborted) throw e;
-        text = await fetchTextViaRelays(url, 8500, signal);
-      }
+      const res = await fetchWithTimeout(url, { signal }, 8500);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const ct = res.headers.get('content-type') || '';
+      const text = await res.text();
       const items = (ct.includes('json') || text.trim().startsWith('{') || text.trim().startsWith('['))
         ? parseJsonItems(JSON.parse(text), source, state)
         : parseRssItems(text, source, state);
@@ -1489,6 +1343,5 @@
     clearFeedCache,
     isSafeExternalUrl,
     hostLabel,
-    _extractYouTubeFromHtml: extractYouTubeFromHtml,
   };
 })();
