@@ -134,6 +134,7 @@ function relayWrap(target) {
 /* ---------- Состояние проверок ---------- */
 const probeCache = Object.create(null); // url -> { ok, ts }
 let invidiousCache = null;
+let invidiousApiDown = false; // в этой сессии API уже падал — не долбим его при каждом рендере
 
 /* ---------- Устройство ---------- */
 function isMobile() {
@@ -160,6 +161,7 @@ const INVIDIOUS_FALLBACK = ['https://yewtu.be', 'https://inv.nadeko.net'];
 
 async function getInvidiousInstances() {
   if (invidiousCache && invidiousCache.length) return invidiousCache;
+  if (invidiousApiDown) return INVIDIOUS_FALLBACK; // сработал в прошлый раз — сразу резерв
   const cached = loadJSON(LS_INSTANCES, null);
   if (cached && Array.isArray(cached.urls) && cached.urls.length && Date.now() - cached.ts < 12 * 3600 * 1000) {
     invidiousCache = cached.urls;
@@ -174,6 +176,7 @@ async function getInvidiousInstances() {
     saveJSON(LS_INSTANCES, { urls: fresh, ts: Date.now() });
     return fresh;
   }
+  invidiousApiDown = true; // резерв НЕ кэшируем: при следующем заходе API пробуется снова
   return INVIDIOUS_FALLBACK;
 }
 
@@ -295,11 +298,14 @@ async function getMethods(svc) {
         : new URLSearchParams({ server: String(p.server), port: String(p.port), secret: String(p.secret) });
       // CI ранжирует прокси по измеренной задержке TCP — показываем её.
       const msSuffix = p.ms ? ' (≈' + p.ms + ' мс)' : '';
+      // Аварийные встроенные seed'ы используются, только когда proxies.json мёртв
+      // и кэш пуст — помечаем это честно, чтобы пользователь знал источник.
+      const seedSuffix = p.src === 'seed' ? ' · резервный встроенный список' : '';
       methods.unshift({
         id: 'auto-proxy-' + i,
         label: isWeb
           ? 'WEB-proxy — трафик как у обычного HTTPS-сайта (экспериментально)'
-          : 'Автопрокси №' + item.n + ' — тап, затем «Подключить» в Telegram' + msSuffix,
+          : 'Автопрокси №' + item.n + ' — тап, затем «Подключить» в Telegram' + msSuffix + seedSuffix,
         url: 'tg://' + (isWeb ? 'webproxy?' : 'proxy?') + q.toString(),
         noProbe: true, // tg:// со страницы не проверяется; живость гарантирует источник
       });
@@ -519,32 +525,41 @@ async function probeSubsChannel() {
   const el = document.getElementById('subs-status');
   if (!el) return;
   el.textContent = '📡 Каналы подписки проверяются…';
+  let best = null; // { ch, n } — канал с наибольшим числом узлов
   for (const ch of SUBS_BASES) {
+    let n = 0;
     try {
       const ctl = new AbortController();
       const timer = setTimeout(() => ctl.abort(), 7000);
-      const res = await fetch(ch.base + 'mobile.txt', { cache: 'no-store', signal: ctl.signal, referrerPolicy: 'no-referrer' });
-      clearTimeout(timer);
-      if (!res.ok) continue;
-      const text = await res.text();
-      const n = (text.match(/vless:\/\//g) || []).length;
-      if (!n) continue;
-      subsChannelId = ch.id;
-      // Кнопки с data-path переключаются на живой канал; «Резервная
-      // подписка» (без data-path) — независимый источник, её не трогаем.
-      document.querySelectorAll('#subs [data-copy][data-path]').forEach((b) => {
-        const path = b.getAttribute('data-path') || '';
-        if (path) b.setAttribute('data-copy', ch.base + path);
-      });
-      el.textContent = n >= 10
-        ? '📡 Подписка жива: ' + n + ' узлов · канал: ' + ch.name + ' ✓' +
-          (ch.id === 'mirror' ? ' (основной канал недоступен — работаем через зеркало)' : '')
-        : '📡 Канал отвечает, но узлов мало (' + n + ') — попробуй «🆘 Резервная подписка»';
-      return;
+      try {
+        const res = await fetch(ch.base + 'mobile.txt', { cache: 'no-store', signal: ctl.signal, referrerPolicy: 'no-referrer' });
+        if (res.ok) {
+          const text = await res.text();
+          n = (text.match(/vless:\/\//g) || []).length;
+        }
+      } finally {
+        clearTimeout(timer); // таймер не переживает запрос — даже при ошибке
+      }
     } catch (err) { /* канал молчит — пробуем следующий */ }
+    if (n > 0 && (!best || n > best.n)) best = { ch: ch, n: n };
+    if (best && best.n >= 10) break; // основной канал здоров — второй запрос не нужен
   }
-  subsChannelId = '';
-  el.textContent = '⚠ Оба канала подписки недоступны отсюда — жми «🆘 Резервная подписка» или включай WARP (кнопка «🚀 Включить в один тап» наверху). Кнопки выше копируют ссылки как обычно: твой клиент может дотянуться до них по своей сети.';
+  if (!best) {
+    subsChannelId = '';
+    el.textContent = '⚠ Оба канала подписки недоступны отсюда — жми «🆘 Резервная подписка» или включай WARP (кнопка «🚀 Включить в один тап» наверху). Кнопки выше копируют ссылки как обычно: твой клиент может дотянуться до них по своей сети.';
+    return;
+  }
+  subsChannelId = best.ch.id;
+  // Кнопки с data-path переключаются на живой канал; «Резервная
+  // подписка» (без data-path) — независимый источник, её не трогаем.
+  document.querySelectorAll('#subs [data-copy][data-path]').forEach((b) => {
+    const path = b.getAttribute('data-path') || '';
+    if (path) b.setAttribute('data-copy', best.ch.base + path);
+  });
+  el.textContent = best.n >= 10
+    ? '📡 Подписка жива: ' + best.n + ' узлов · канал: ' + best.ch.name + ' ✓' +
+      (best.ch.id === 'mirror' ? ' (основной канал недоступен — работаем через зеркало)' : '')
+    : '📡 Канал отвечает, но узлов мало (' + best.n + ') — попробуй «🆘 Резервная подписка»';
 }
 
 function initSubsChannel() {
