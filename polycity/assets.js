@@ -36,7 +36,18 @@ export function modelRecipe(id) {
     case 3: posts(2,h,-d*.42);posts(2,h,d*.42);shelves(2+(g%4),.16,h-.08);break;
     case 4: b(w*.65,h,d*.7,0,0,0); b(w*.68,.07,d*.74,0,h,0,trim);break;
     case 5: b(w,h*.5,d,0,0,0);legs(h);b(w+.14,.09,d+.18,0,h,0,trim);b(w*.9,.08,d+.1,0,h*.5,0,detail);break;
-    case 6: b(w,.07,d*.62,0,0,0);posts(3+g%4,.52,-d*.22,.07); b(w,.08,.08,0,.59,-d*.22,trim);break;
+    case 6: {
+      // Inverted U-shaped hoops, each long enough to secure a bicycle frame.
+      // The old fence-like posts and single rail did not describe a bike rack.
+      for(const z of [-d*.30,d*.30]) b(w,.07,.09,0,0,z);
+      const count=3+g%4;
+      for(let k=0;k<count;k++){
+        const x=(k/(count-1)-.5)*w*.86;
+        for(const z of [-d*.27,d*.27]) b(.07,.58,.07,x,.07,z);
+        b(.07,.07,d*.61,x,.65,0,trim);
+      }
+      break;
+    }
     case 7: b(w,.16,d,0,0,0);b(w*.8,.14,d*.76,0,.16,0,trim);b(w*.58,.15,d*.5,0,.3,0);break;
     case 8: lathe([[d*.27,0],[d*.31,.035],[d*.37,.34],[d*.39,.39],[d*.40,.42],[d*.39,.45],[d*.31,.45],[d*.30,.38]],0,0,0,trim);cylinder(.07,h*.48,0,.45,0);add('sphere',{radius:w*.28,h:w*.56,segments:10},0,.45+h*.48,0,'#648c69');break;
     case 9: cylinder(.21,.12,0,0,0);cylinder(.07,h,0,.12,0);b(w*.82,.31,.09,0,h+.12,0,detail);break;

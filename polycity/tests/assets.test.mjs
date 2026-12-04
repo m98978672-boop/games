@@ -108,3 +108,10 @@ test('десять масштабных серий и десять серий м
   }
   assert.equal(hashes.size,160);
 });
+
+
+test('велостойка имеет отдельные П-образные дуги, а не один забор',()=>{
+  const ops=modelRecipe(6*64),uprights=ops.filter(o=>o.args.h===.58),rails=ops.filter(o=>o.args.h===.07 && o.args.d>.5);
+  assert.equal(uprights.length,6);assert.equal(rails.length,3);
+  assert.equal(new Set(uprights.map(o=>o.offset[0])).size,3);
+});
