@@ -3587,6 +3587,8 @@ const vault = createToolGuardVault();
           const status = conductBook.status({ workId: w.id });
           for (const d of status.debts) kindCount[d.kind] = (kindCount[d.kind] || 0) + 1;
           const done = w.outcome && w.outcome.report ? w.outcome.report.done : null;
+          const rep = w.outcome && w.outcome.report ? w.outcome.report : null;
+          const m = rep && rep.matching ? rep.matching : null;
           return {
             id: w.id,
             goal: String(w.goal || '').slice(0, 120),
@@ -3597,6 +3599,12 @@ const vault = createToolGuardVault();
             unchangedClaims: claims.filter((c) => c.unchanged).length,
             openDebts: status.debts.length,
             score: status.score,
+            matchingAssigned: m ? m.matched : null,
+            matchingAtoms: m ? m.atoms.length : null,
+            matchingHall: m ? m.hall : null,
+            freshnessBits: rep && rep.freshness ? rep.freshness.freshBits : null,
+            freshnessBalance: rep && rep.freshness ? rep.freshness.balance : null,
+            seal: w.seal ? w.seal.id : null,
           };
         });
         const doneN = works.filter((w) => w.done === true).length;
@@ -3604,6 +3612,11 @@ const vault = createToolGuardVault();
         const claims = works.reduce((n, w) => n + w.claims, 0);
         const unchanged = works.reduce((n, w) => n + w.unchangedClaims, 0);
         const topReason = Object.entries(kindCount).sort((a, b) => b[1] - a[1])[0];
+        const withMatching = works.filter((w) => w.matchingAtoms !== null);
+        const matchingAtoms = withMatching.reduce((n, w) => n + w.matchingAtoms, 0);
+        const matchingAssigned = withMatching.reduce((n, w) => n + w.matchingAssigned, 0);
+        const hallCleanWorks = works.filter((w) => w.matchingHall === true).length;
+        const freshnessBalanceSum = works.reduce((n, w) => n + (w.freshnessBalance || 0), 0);
         return {
           works,
           totals: {
@@ -3613,10 +3626,14 @@ const vault = createToolGuardVault();
             claims,
             unchangedClaims: unchanged,
             topReason: topReason ? topReason[0] : null,
+            matchingAtoms,
+            matchingAssigned,
+            hallCleanWorks,
+            freshnessBalanceSum,
           },
           verdict: doneN
-            ? `Доведено работ: ${doneN}/${works.length}; открыто долгов: ${openDebts}; попыток «готово»: ${claims}, из них отказов без шагов: ${unchanged}.`
-            : `Ни одна работа не доведена. Открыто долгов: ${openDebts}; попыток «готово»: ${claims}.`,
+            ? `Доведено работ: ${doneN}/${works.length}; открыто долгов: ${openDebts}; попыток «готово»: ${claims}, из них отказов без шагов: ${unchanged}. Улик назначено: ${matchingAssigned}/${matchingAtoms}; чистых по паросочетанию работ: ${hallCleanWorks}.`
+            : `Ни одна работа не доведена. Открыто долгов: ${openDebts}; попыток «готово»: ${claims}. Улик назначено: ${matchingAssigned}/${matchingAtoms}.`,
         };
       }),
 

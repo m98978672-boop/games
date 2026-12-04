@@ -344,6 +344,7 @@ export class WorkLedger {
       taskType: s.taskType,
       steps: s.steps.length,
       outcome: s.outcome || null,
+      seal: s.seal ? { id: s.seal.id, outcome: s.seal.outcome, clean: s.seal.clean, coveredSteps: s.seal.coveredSteps } : null,
     }));
   }
 
@@ -850,6 +851,9 @@ function nextActions(problems, session) {
   if (problems.some((p) => p.includes('последняя ошибка'))) actions.push('разбери последнюю ошибку: в ней есть код и autoFixHint, применив его, а не переписывая код');
   if (problems.some((p) => p.includes('шагов'))) actions.push('продолжай: черновик → проверка → точечная правка');
   if (problems.some((p) => /тик/i.test(p))) actions.push('раздели работу на отдельные шаги с измерениями между ними: черновик → build.inspect/build.probe → точечная правка → повторный замер → build.snapshot');
+  if (problems.some((p) => p.includes('свидетельское паросочетание'))) {
+    actions.push('довези недостающие свежие улики — каждой по ОТДЕЛЬНОМУ вызову: для «починка дыр» build.inspect (open == 0), для «похожесть предмета» build.subjectCheck (или style.check), для «читаемость» build.readability, для «визуальное свидетельство» build.snapshot, для «заявка «готово»» любой свежий build.inspect/probe. Тот же замер не считается дважды.');
+  }
   if (!actions.length) actions.push('разберись, что именно осталось недоделанным, и либо доделай, либо скажи честно');
   void session;
   return actions;

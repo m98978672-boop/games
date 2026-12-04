@@ -502,6 +502,38 @@ console.log('\n23. Свидетельское паросочетание — у�
     && fin3.matching.assignments.length === 2, JSON.stringify(fin3.matching));
 }
 
+console.log('\n24. Дефицит поимённо: сертификат, прейскурант и отчёт сессии');
+{
+  const T = mk();
+  const id = T.work.start({ goal: 'закрой оболочку' }).data.id;
+  const box = T.build.primitive({ kind: 'box', w: 1, h: 1, d: 1 }, { workId: id }).data;
+  const holed = T.build.deleteFaces({ mesh: box, faces: [0] }, { workId: id });
+  T.build.inspect({ mesh: holed.data.mesh }, { workId: id });
+  const fixed = T.build.fillHoles({ mesh: holed.data.mesh }, { workId: id });
+  T.build.inspect({ mesh: fixed.data.mesh }, { workId: id }); // fresh, open == 0
+  const fin = T.work.finish({ id, claimedDone: true, note: 'готово: дыры зашил' }).data;
+  check('одна улика на два утверждения — дефицит d = 1', fin.matching && fin.matching.deficiency
+    && fin.matching.deficiency.d === 1 && fin.matching.deficiency.size === 2 && fin.matching.deficiency.neighborhood === 1,
+    JSON.stringify(fin.matching));
+  check('сертификат называет подмножество поимённо (done + watertight)', fin.matching.deficiency
+    && fin.matching.deficiency.atoms.includes('done') && fin.matching.deficiency.atoms.includes('watertight'),
+    JSON.stringify(fin.matching.deficiency));
+  check('прейскурант недостающего: называет инструмент и цену в битах', fin.matching.suggestions.length >= 1
+    && fin.matching.suggestions.every((s) => s.tool && typeof s.cost === 'number'),
+    JSON.stringify(fin.matching.suggestions));
+  T.build.snapshot({ mesh: fixed.data.mesh, views: ['front', 'iso'] }, { workId: id });
+  const fin2 = T.work.finish({ id, claimedDone: true, note: 'готово: дыры зашил' }).data;
+  check('после свежего снимка — Холл сходится, дефицит нулевой', fin2.matching
+    && fin2.matching.hall === true && fin2.matching.deficiency.d === 0
+    && fin2.matching.suggestions.length === 0, JSON.stringify(fin2.matching));
+  const rep = T.conduct.report({}).data;
+  check('отчёт сессии считает улики: matchingAtoms ≥ 2, matchingAssigned ≥ 2, hallCleanWorks ≥ 1',
+    rep.totals.matchingAtoms >= 2 && rep.totals.matchingAssigned >= 2 && rep.totals.hallCleanWorks >= 1,
+    JSON.stringify(rep.totals));
+  check('работы в отчёте несут печать свежести и баланс свежести', rep.works.every((w) => w.seal && typeof w.seal === 'string')
+    && typeof rep.totals.freshnessBalanceSum === 'number', JSON.stringify(rep.works.map((w) => w.seal)));
+}
+
 console.log('\n10. Лист работы переснимает кадр после правки');
 {
   const T = mk();

@@ -86,6 +86,49 @@ function freshWitnesses(session) {
   return out;
 }
 
+/* Сертификат дефицита (Татта–Берж в форме Кёнига): из максимального
+   паросочетания восстанавливается множество утверждений S с |N(S)| < |S| —
+   то есть не просто «не сошлось», а ИМЕННО ЧЕМУ и НА СКОЛЬКО не хватает
+   улик. Строится альтернирующими путями из неназначенных левых узлов:
+   S — все достижимые левые, N(S) — все достижимые правые; |S| − |N(S)| = d. */
+function deficiencyCertificate(adj, pairL, pairR, atoms) {
+  const reachL = new Set();
+  const reachR = new Set();
+  const stack = [];
+  for (let u = 0; u < adj.length; u++) if (pairL[u] === -1) stack.push(u);
+  while (stack.length) {
+    const u = stack.pop();
+    if (reachL.has(u)) continue;
+    reachL.add(u);
+    for (const v of adj[u]) {
+      if (reachR.has(v)) continue;
+      reachR.add(v);
+      const pu = pairR.get(v);
+      if (pu !== undefined && !reachL.has(pu)) stack.push(pu);
+    }
+  }
+  const members = [...reachL].map((i) => atoms[i].label);
+  return {
+    atoms: [...reachL].map((i) => atoms[i].id),
+    labels: members,
+    size: reachL.size,
+    neighborhood: reachR.size,
+    d: reachL.size - reachR.size,
+  };
+}
+
+/* Прейскурант недостающего: за какой инструмент можно купить каждую
+   отсутствующую улику — и сколько он стоит в битах (те же цены, что в
+   законе сохранения свежести). Не «max flow с весами» в полном смысле,
+   а честная релаксация: цена САМОГО ДЕШЁВОГО свидетеля атома. */
+const SUGGEST = {
+  done: { tool: 'build.inspect', cost: 4, why: 'любой свежий замер результата' },
+  watertight: { tool: 'build.inspect', cost: 4, why: 'open == 0 измерением после починки' },
+  likeness: { tool: 'build.subjectCheck', cost: 3, why: 'mismatch === false' },
+  readability: { tool: 'build.readability', cost: 2, why: 'читаемость силуэта' },
+  visual: { tool: 'build.snapshot', cost: 2, why: 'свежий кадр после правки' },
+};
+
 /* Хопкрофт–Карп: максимальное паросочетание в двудольном графе.
    Левые — утверждения (в порядке исхода), правые — свежие улики (в порядке журнала). */
 function hopcroftKarp(adj) {
@@ -142,16 +185,24 @@ export function witnessMatch(session) {
     .filter(({ w }) => w.provides.includes(a.id))
     .map(({ i }) => i));
   const { matching, pairL } = hopcroftKarp(adj);
+  const pairR = new Map();   // восстановим соответствие right -> left для сертификата
+  pairL.forEach((v, u) => { if (v !== -1) pairR.set(v, u); });
   const unmatched = atoms.filter((_, i) => pairL[i] === -1).map((a) => ({ id: a.id, label: a.label }));
   const assignments = atoms
     .map((a, i) => (pairL[i] === -1 ? null : { atom: a.id, step: fresh[pairL[i]].n, tool: fresh[pairL[i]].tool }))
     .filter(Boolean);
+  const deficiency = unmatched.length
+    ? deficiencyCertificate(adj, pairL, pairR, atoms)
+    : { atoms: [], labels: [], size: 0, neighborhood: 0, d: 0 };
+  const suggestions = unmatched.map((a) => ({ atom: a.id, label: a.label, ...(SUGGEST[a.id] || {}) }));
   return {
     atoms: atoms.map((a) => ({ id: a.id, label: a.label })),
     freshWitnesses: fresh.length,
     matched: matching,
     assignments,
     unmatched,
+    deficiency,
+    suggestions,
     hall: unmatched.length === 0,
   };
 }
