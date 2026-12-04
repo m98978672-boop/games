@@ -7,7 +7,7 @@
     "storefront": 20,
     "collection": 216,
     "files": 2202,
-    "totalBytes": 54584786,
+    "totalBytes": 54593164,
     "chunks": 406,
     "blockedFiles": 5
   },
@@ -21,8 +21,8 @@
       "play": "polycity/index.html",
       "cover": "polycity/cover.svg",
       "dir": "polycity",
-      "infoHash": "eb20b451bac0e734c7eed817b9f4d73d54fda4715f769ea405b53c00787d3fe5",
-      "totalSize": 169794,
+      "infoHash": "7441cf270a704605ee5e5481ccc81c624658b1a559100a01353a8da6bc0d8e3a",
+      "totalSize": 178172,
       "chunkSize": 262144,
       "chunkCount": 1,
       "fileCount": 23,
@@ -99,13 +99,13 @@
         },
         {
           "path": "photo.html",
-          "size": 1692,
-          "sha256": "64db9db6606985dfdc2c39674d183700921ce9103e107f51b5cda2ffeb65a95e"
+          "size": 1777,
+          "sha256": "36dc06a0cd3f779a1d84e6334c30ac3bffe80eaae2546121919f0f7dec8fe826"
         },
         {
           "path": "photo.js",
-          "size": 3644,
-          "sha256": "3133e794aad2cbb612fc3fa1a5a7b4d34140159269bed5cadfe3eacabd110692"
+          "size": 3496,
+          "sha256": "4b09cecd095b626e4c3844c7dbe4f44313aabf98cf34cf473503c2e0bf28f7fa"
         },
         {
           "path": "ratcore-assets.js",
@@ -124,8 +124,8 @@
         },
         {
           "path": "street-models.js",
-          "size": 9335,
-          "sha256": "770d3bb54feec219d88713b22b37aed399fb3fdd9811219ed26fc295cd9ea1a6"
+          "size": 17540,
+          "sha256": "b4c01eb9f644668a36677356d9a068211d758063bf92a5073bc711141b9cd2a9"
         },
         {
           "path": "style.css",
@@ -139,8 +139,8 @@
         },
         {
           "path": "world.js",
-          "size": 34970,
-          "sha256": "75dbb23aee6f461a2dd2a243d940ff267ced64d5d01c3826e892515138f16f77"
+          "size": 35206,
+          "sha256": "023c2466fca1366245c1f3b126bae98fa9b03314efa747a4c61f72c50501efd5"
         }
       ],
       "blocked": [],

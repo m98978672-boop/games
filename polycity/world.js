@@ -315,14 +315,16 @@ export function createCity(T, rng) {
       }
     }
     if (!isPark) {
-      const index=place ? 0 : ((i+2*j)%5===0 ? 1 : 2), recipe=STREET_MODELS[index];
-      const w=recipe.bounds.x[1]-recipe.bounds.x[0], d=recipe.bounds.z[1]-recipe.bounds.z[0];
-      // Use the furniture strip inside the block, never the pedestrian lane.
+      const index=place ? (place.kind==='КАФЕ'?5:place.kind==='АРХИВ'?3:0) : ((i*7+j*11)%STREET_MODELS.length+STREET_MODELS.length)%STREET_MODELS.length;
+      // Two furniture strips, kept away from entrances and the through lane.
       const candidates=place ? [[-8.7,-9.7],[8.7,-9.7]] : [[-4.8,-9.1],[4.8,9.3],[-3,-10.2]];
-      const point=candidates.find(([px,py])=>!walls.some(o=>Math.abs(px-o.x)<(w+o.w)/2+.24 && Math.abs(py-o.y)<(d+o.d)/2+.24));
-      if(point) {
-        const [px,py]=point, id=`street-photo:${key}`;
-        checked(T.build.placeEntity({id,mesh:streetMeshes[index],x:x+px,y:y+py,h:1.25}));
+      for (const [slot,type] of [index, place?8:(index+3)%STREET_MODELS.length].entries()) {
+        const recipe=STREET_MODELS[type];
+        const w=recipe.bounds.x[1]-recipe.bounds.x[0], d=recipe.bounds.z[1]-recipe.bounds.z[0];
+        const point=candidates.find(([px,py])=>!walls.some(o=>Math.abs(px-o.x)<(w+o.w)/2+.24 && Math.abs(py-o.y)<(d+o.d)/2+.24));
+        if(!point) continue;
+        const [px,py]=point, id=`street-photo:${key}:${slot}`;
+        checked(T.build.placeEntity({id,mesh:streetMeshes[type],x:x+px,y:y+py,h:1.25}));
         walls.push({x:px,y:py,w,d});
         nearProps.push(id);
       }

@@ -1,9 +1,9 @@
 {
   "totals": {
     "Город": {
-      "meshes": 846,
-      "triangles": 1864564,
-      "watertight": 334,
+      "meshes": 852,
+      "triangles": 1880920,
+      "watertight": 340,
       "open": 0,
       "nonManifold": 0,
       "degen": 0,
@@ -63,9 +63,9 @@
       "tJunctions": 363528
     },
     "Город / street": {
-      "meshes": 2,
-      "triangles": 5248,
-      "watertight": 2,
+      "meshes": 8,
+      "triangles": 21604,
+      "watertight": 8,
       "open": 0,
       "nonManifold": 0,
       "degen": 0,
