@@ -568,7 +568,19 @@ function buildMap() {
   c.strokeStyle = '#a9c9b52c'; c.lineWidth = 2;
   c.beginPath(); c.moveTo(u(0), 0); c.lineTo(u(0), map.height); c.moveTo(0, v(0)); c.lineTo(map.width, v(0)); c.stroke();
 }
+function updateStreetLabel() {
+  const elLabel=el('street-label');
+  let best=null, near=4.3;
+  if(playing && !floorRoom && !aboard && !city.van.driving) for(const item of city.streetLabels) {
+    const x=item.x-player.x,y=item.y-player.y,d=Math.hypot(x,y);
+    if(d>near || x*Math.sin(player.yaw)+y*Math.cos(player.yaw)<d*.85) continue;
+    near=d;best=item;
+  }
+  elLabel.hidden=!best;
+  if(best) elLabel.textContent=best.name;
+}
 function drawMap() {
+  updateStreetLabel();
   const sparPanel = el('spar-panel');
   sparPanel.hidden = !playing;
   el('hp-meter').value = sparring.hp;
