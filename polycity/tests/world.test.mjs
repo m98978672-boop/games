@@ -424,4 +424,7 @@ test('модели из трёх ракурсов размещены в 15 па�
   }
 });
 
-test('каждый квартал получил реконструированный объект',()=>assert.equal(city.chunks.filter(c=>c.nearProps.length===1).length,100));
+test('все кварталы получили реконструированные объекты, всего не меньше 170',()=>{
+  assert.equal(city.chunks.filter(c=>c.nearProps.length>0).length,100);
+  assert.ok(city.chunks.reduce((n,c)=>n+c.nearProps.length,0)>=170);
+});
