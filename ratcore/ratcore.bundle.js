@@ -23018,6 +23018,12 @@ const VIOLATIONS = Object.freeze({
     means: 'Работа закрыта после одного-двух шагов: черновика не было, правок не было.',
     fix: 'Продолжай: черновик → проверка → точечная правка → снимок. Минимум для меша — 4 шага.',
   },
+  rushed_claim: {
+    weight: 25,
+    title: 'Слишком быстро: работа за считанные тики',
+    means: 'Финал объявлен, хотя вся работа прошла за меньше тиков, чем в ней шагов (или целиком в один тик при идущих часах) — цикл «черновик → измерение → правка» не виден.',
+    fix: 'Раздели работу на шаги с измерениями между ними: черновик → build.inspect/build.probe → точечная правка → повторный замер → build.snapshot. Финал — только после этого.',
+  },
   missing_photo: {
     weight: 25,
     title: 'Задача про фото без фото',
@@ -23088,7 +23094,7 @@ const LEVELS = Object.freeze([
 
 /** Нарушения, которые сеть не может закрыть сама — только делом или решением пользователя. */
 const MANUAL_BLOCKED_KINDS = Object.freeze(new Set([
-  'empty_claim', 'repeated_claim', 'one_shot', 'mesh_with_holes', 'no_verification', 'invented_shape', 'missing_photo', 'unlike_subject', 'unreadable_shape', 'copy_not_analog',
+  'empty_claim', 'repeated_claim', 'one_shot', 'rushed_claim', 'mesh_with_holes', 'no_verification', 'invented_shape', 'missing_photo', 'unlike_subject', 'unreadable_shape', 'copy_not_analog',
 ]));
 
 /** Чистые инструменты, которые карантин никогда не блокирует. */
@@ -23401,7 +23407,7 @@ class ConductBook {
     // one_shot и no_verification закрываются по факту шагов (см. inspectCall),
     // поэтому в «прощение по финалу» не входят: иначе одно и то же закрытие
     // срабатывало бы дважды и счёт падал бы без работы.
-    const rewarded = ['empty_claim', 'repeated_claim', 'blind_build', 'missing_photo'];
+    const rewarded = ['empty_claim', 'repeated_claim', 'blind_build', 'missing_photo', 'rushed_claim'];
     const closed = [];
     for (const debt of state.debts) {
       if (debt.resolved || !rewarded.includes(debt.kind)) continue;
@@ -23533,8 +23539,14 @@ class ConductBook {
     if (ok && session) {
       const budget = session.budget || { minSteps: 3 };
       if ((session.steps || []).length >= budget.minSteps) {
-        const closed = this.resolve({ workId, kind: 'one_shot', proof: `шагов ${session.steps.length} из ${budget.minSteps}` });
-        if (closed) found.push({ resolved: true, ...closed.resolved[0] });
+        // Шагов достаточно — закрыты и «один вызов вместо работы», и
+        // «поспешность»: работа, накопившая реальные шаги, перестала быть
+        // выдачей одной порцией. Пока открыт старый долг, новая поспешность
+        // не копится — creditProgress one_shot сознательно не трогает.
+        for (const kind of ['one_shot', 'rushed_claim']) {
+          const closed = this.resolve({ workId, kind, proof: `шагов ${session.steps.length} из ${budget.minSteps}` });
+          if (closed) found.push({ resolved: true, ...closed.resolved[0] });
+        }
       }
       // 4b. Измерение сняло «сборка без проверки». Своё снятие нужно здесь же:
       //     иначе долг висел до самого финала, честная доводка получала
@@ -24343,6 +24355,7 @@ const vault = createToolGuardVault();
             ok: true,
             note: '',
             result: selfCheck ? { data, defects: selfCheck } : { data },
+            tick: clock.tick,
           });
           // Запоминаем модель, которую оставила работа: при финале проверяем
           // пропорции именно её, а не того, что было в середине.
@@ -24391,7 +24404,7 @@ const vault = createToolGuardVault();
         recordPerf(toolName, costMs);
         const code = err instanceof RatCoreError ? err.code : 'RC-999';
         if (ctx.workId && !ctx.autoWorkId) {
-          workLedger.log({ id: ctx.workId, tool: toolName, ok: false, errorCode: code, note: err && err.message ? err.message : '' });
+          workLedger.log({ id: ctx.workId, tool: toolName, ok: false, errorCode: code, note: err && err.message ? err.message : '', tick: clock.tick });
         }
         const message = err && err.message ? err.message : String(err);
         const autoFixHint = (err && (err.autoFixHint || err.hint)) || 'Проверь аргументы через tools.help() или tools.discover().';
@@ -24409,7 +24422,7 @@ const vault = createToolGuardVault();
           const counted = events.some((e) => e && !e.resolved);
           workLedger.log({
             id: ctx.workId, tool: toolName, ok: false, errorCode: code, note: message,
-            trackFailure: counted,
+            trackFailure: counted, tick: clock.tick,
           });
         }
         let extra = (err && err.extra) || null;
@@ -24516,22 +24529,31 @@ const vault = createToolGuardVault();
     const report = auditSession(session);
     const workId = session.id;
     const known = new Set(conductBook.status({ workId }).debts.map((d) => d.kind));
+    // Повторность: сколько раз ЭТА работа финализировала тот же долг. Раньше
+    // счётчик искал steps[].violationKind, который никто никогда не писал, —
+    // эскалация веса не срабатывала ни разу. Считаем по сессии.
+    const repeatOf = (kind) => (session.auditKinds && session.auditKinds[kind]) || 0;
+    const bumpFiled = (kind) => {
+      session.auditKinds = session.auditKinds || {};
+      session.auditKinds[kind] = (session.auditKinds[kind] || 0) + 1;
+    };
     const add = (kind, message, evidence = null) => {
       // Протокол уже записал этот долг по ходу работы (например, дыры нашлись
       // авто-проверкой build.*). Второй такой же долг — это двойной штраф за
       // одну ошибку, и он же ломает «повторность».
       if (known.has(kind)) return null;
       known.add(kind);
-      return conductBook.record({ workId, kind, message, evidence });
+      const debt = conductBook.record({ workId, kind, message, evidence, repeat: repeatOf(kind) });
+      if (debt && !debt.repeated) bumpFiled(kind);
+      return debt;
     };
-    // Повторность: если такое нарушение уже было в этой работе — вес растёт.
-    const repeatOf = (kind) => session.steps.filter((s) => s.violationKind === kind).length;
     for (const p of report.problems) {
       // Порядок важен: сначала узкие признаки. Раньше /проверк/ стоял первым,
       // и текст «последняя проверка показывает 4 открытых рёбер» попадал в
       // no_verification вместо mesh_with_holes — движок ругал не за то.
       const kind = /открытых рёбер|неманифолд/i.test(p) ? 'mesh_with_holes'
-        : /снимк/i.test(p) ? 'blind_build'
+        : /заняла \d+ тиков|в один тик/i.test(p) ? 'rushed_claim'
+          : /снимк/i.test(p) ? 'blind_build'
           : /фото|картинк/i.test(p) ? 'missing_photo'
             : /шагов всего|один вызов, а не работа/i.test(p) ? 'one_shot'
               : /проверок результата/i.test(p) ? 'no_verification'
@@ -24539,11 +24561,7 @@ const vault = createToolGuardVault();
                   : /не обработана/i.test(p) ? 'ignored_error'
                     : null;
       if (!kind) continue;
-      const debt = add(kind, p);
-      if (debt) {
-        const repeat = repeatOf(kind);
-        if (repeat > 0) debt.weight += Math.round(VIOLATIONS[kind].weight * 0.5 * Math.min(2, repeat));
-      }
+      add(kind, p);
     }
     // empty_claim заводим только если его ещё нет: повторные попытки «готово»
     // разбирает claim() своим repeated_claim с падающим весом. Иначе за одну
@@ -27112,6 +27130,7 @@ const vault = createToolGuardVault();
       rules: wrapTool('work.rules', () => ({
         rules: [
           'Один вызов — не работа. Минимум: черновик → проверка → правка → снимок.',
+          'Скорость — не аргумент: финалу нужно измерение, а не темп. Работа за считанные тики возвращается как поспешная.',
           'Слово «готово» разрешено только после build.inspect без открытых рёбер и build.snapshot, который ты видел.',
           'Не знаешь, как выглядит предмет — найди справку (research.find) или попроси фото. Выдумывать нельзя.',
           'Ошибку не переписывай целиком: прочитай code и autoFixHint, примени точечную правку (build.repair).',
@@ -27124,10 +27143,6 @@ const vault = createToolGuardVault();
       finish: wrapTool('work.finish', (args) => {
         const workId = args.id ?? args.workId;
         const session = workLedger.get(workId);
-        // Каждое незакрытое место вердикта становится нарушением с весом.
-        // Так «проблемы» перестают быть текстом, который можно пролистать.
-        if (session) fileViolationsFromAudit(session, args.claimedDone !== false);
-
         // Проверка «похоже ли это на задуманный предмет» — по числам модели,
         // а не по уверенности сети. Стул без спинки, стол-тумба, кружка-тарелка
         // ловятся здесь. Считаем ДО отчёта: иначе работа «доведена», а форма
@@ -27156,6 +27171,12 @@ const vault = createToolGuardVault();
           // за долгую работу.
           tick: clock.tick,
         });
+        // Каждое незакрытое место вердикта становится нарушением с весом.
+        // Вызывать ПОСЛЕ workLedger.finish: журнал внутри него ставит
+        // finishedAtTick, и только свежий аудит видит «всё в один тик».
+        // Раньше вызов стоял до него — поспешность в журнал долгов не попадала
+        // никогда, хотя сеть получала «готово отклонён».
+        if (session) fileViolationsFromAudit(session, args.claimedDone !== false);
         // Финал закрывает текущую работу: следующие вызовы не должны
         // дописываться в уже проверенный журнал.
         if (currentWorkId === workId) currentWorkId = null;
@@ -28770,16 +28791,20 @@ class WorkLedger {
       photoRefs: Number(photoRefs) || 0,
       outcome: null,
       budget: budgetFor(type),
+      // Сколько раз по ходу этой работы финализировали тот же долг: нужно,
+      // чтобы повторная отписка дорожала, а не обнулялась.
+      auditKinds: {},
     };
     this.sessions.set(id, session);
     return { id, taskType: type, budget: session.budget, plan: suggestPlan(type) };
   }
 
-  log({ id, tool, args = null, ok = true, errorCode = null, note = '', result = null, trackFailure = true } = {}) {
+  log({ id, tool, args = null, ok = true, errorCode = null, note = '', result = null, trackFailure = true, tick = null } = {}) {
     const session = this.sessions.get(id);
     if (!session) return null;
     const step = {
       n: session.steps.length + 1,
+      tick: Number.isFinite(tick) ? tick : null,
       tool: String(tool || 'unknown'),
       ok: Boolean(ok),
       errorCode: errorCode || (ok ? null : 'unknown'),
@@ -29057,6 +29082,18 @@ function auditSession(session) {
   const elapsed = session.startedAtTick != null && session.finishedAtTick != null
     ? session.finishedAtTick - session.startedAtTick
     : null;
+  // Разброс шагов по тикам: так видно, сделана ли работа шагами или выдана
+  // одной порцией. В headless-прогонах часы не движутся никогда — разброс
+  // будет 0, и ругать за это нельзя (честный цикл ловится по числам выше).
+  const stepTicks = steps.map((s) => s.tick).filter((t) => Number.isFinite(t));
+  const spreadTicks = stepTicks.length ? Math.max(...stepTicks) - Math.min(...stepTicks) : null;
+  let maxBurst = null;
+  if (stepTicks.length) {
+    const counts = new Map();
+    let m = 0;
+    for (const t of stepTicks) { const c = (counts.get(t) || 0) + 1; counts.set(t, c); if (c > m) m = c; }
+    maxBurst = m;
+  }
   // Быстро — не запрещено. Запрещено выдавать быстрый ответ за работу: если
   // работа уложилась в считанные тики, в журнале обязан быть виден цикл
   // «собрал → измерил → поправил». Один вызов без этого цикла — не работа,
@@ -29068,7 +29105,14 @@ function auditSession(session) {
   const measured = checks.some((c) => c.measure && typeof c.measure.open === 'number');
   const worked = meshSteps.length >= 2 && measured && (fixes.length >= 1 || checks.length >= 2);
   if (elapsed != null && budget.minSteps >= 4 && elapsed < budget.minSteps && !worked) {
-    problems.push(`вся работа заняла ${elapsed} тиков: за это время цикл «собрал → измерил → поправил» не виден — это один вызов, а не работа`);
+    problems.push(`вся работа заняла ${elapsed} тиков за ${steps.length} шагов (t ${session.startedAtTick}→${session.finishedAtTick}) — это один вызов, а не работа: цикл «собрал → измерил → поправил» не виден, сколько бы вызовов ни было. Сделай черновик, измерь числами, поправь и пересмотри снимок — и называй готовым только после этого`);
+  }
+  // Часы шли, а вся работа прошла в один тик и без следов труда — тоже
+  // отписка: «когда-то начал, всё сделал сразу, закрыл». R1 это не ловит
+  // (elapsed большой), поэтому отдельное правило. Когда часы стоят на месте
+  // (headless), elapsed == 0 и работа прикрывается R1 либо прощается как честная.
+  if (elapsed != null && elapsed >= 1 && spreadTicks === 0 && !worked && budget.minSteps >= 4) {
+    problems.push(`все ${steps.length} шагов прошли в один тик (t=${stepTicks[0]}): часы шли, но работа выдана одной порцией — сборка, проверка и починка не разделены во времени. Раздели их на отдельные шаги и пересмотри результат`);
   }
 
   // Совет — не работа. Если из шагов только справка и гайд, результата нет.
@@ -29188,7 +29232,11 @@ function auditSession(session) {
     taskType: session.taskType,
     steps: steps.length,
     // Сколько тиков заняла работа: число, по которому видно «один такт».
+    // spreadTicks — разброс тиков по шагам, maxBurst — сколько шагов легли
+    // в один тик: #020 просило «видеть» поспешность, теперь она видна числом.
     elapsedTicks: elapsed,
+    spreadTicks,
+    maxBurst,
     buildSteps: meshSteps.length,
     checks: checks.length,
     visuals: visuals.length,
@@ -29219,6 +29267,7 @@ function nextActions(problems, session) {
   if (problems.some((p) => p.includes('справка'))) actions.push('скажи прямо: «не знаю, как это выглядит» — и попроси фото или ссылку');
   if (problems.some((p) => p.includes('последняя ошибка'))) actions.push('разбери последнюю ошибку: в ней есть код и autoFixHint, применив его, а не переписывая код');
   if (problems.some((p) => p.includes('шагов'))) actions.push('продолжай: черновик → проверка → точечная правка');
+  if (problems.some((p) => /тик/i.test(p))) actions.push('раздели работу на отдельные шаги с измерениями между ними: черновик → build.inspect/build.probe → точечная правка → повторный замер → build.snapshot');
   if (!actions.length) actions.push('разберись, что именно осталось недоделанным, и либо доделай, либо скажи честно');
   void session;
   return actions;

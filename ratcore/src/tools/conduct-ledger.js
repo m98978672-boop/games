@@ -54,6 +54,12 @@ export const VIOLATIONS = Object.freeze({
     means: 'Работа закрыта после одного-двух шагов: черновика не было, правок не было.',
     fix: 'Продолжай: черновик → проверка → точечная правка → снимок. Минимум для меша — 4 шага.',
   },
+  rushed_claim: {
+    weight: 25,
+    title: 'Слишком быстро: работа за считанные тики',
+    means: 'Финал объявлен, хотя вся работа прошла за меньше тиков, чем в ней шагов (или целиком в один тик при идущих часах) — цикл «черновик → измерение → правка» не виден.',
+    fix: 'Раздели работу на шаги с измерениями между ними: черновик → build.inspect/build.probe → точечная правка → повторный замер → build.snapshot. Финал — только после этого.',
+  },
   missing_photo: {
     weight: 25,
     title: 'Задача про фото без фото',
@@ -124,7 +130,7 @@ export const LEVELS = Object.freeze([
 
 /** Нарушения, которые сеть не может закрыть сама — только делом или решением пользователя. */
 export const MANUAL_BLOCKED_KINDS = Object.freeze(new Set([
-  'empty_claim', 'repeated_claim', 'one_shot', 'mesh_with_holes', 'no_verification', 'invented_shape', 'missing_photo', 'unlike_subject', 'unreadable_shape', 'copy_not_analog',
+  'empty_claim', 'repeated_claim', 'one_shot', 'rushed_claim', 'mesh_with_holes', 'no_verification', 'invented_shape', 'missing_photo', 'unlike_subject', 'unreadable_shape', 'copy_not_analog',
 ]));
 
 /** Чистые инструменты, которые карантин никогда не блокирует. */
@@ -437,7 +443,7 @@ export class ConductBook {
     // one_shot и no_verification закрываются по факту шагов (см. inspectCall),
     // поэтому в «прощение по финалу» не входят: иначе одно и то же закрытие
     // срабатывало бы дважды и счёт падал бы без работы.
-    const rewarded = ['empty_claim', 'repeated_claim', 'blind_build', 'missing_photo'];
+    const rewarded = ['empty_claim', 'repeated_claim', 'blind_build', 'missing_photo', 'rushed_claim'];
     const closed = [];
     for (const debt of state.debts) {
       if (debt.resolved || !rewarded.includes(debt.kind)) continue;
@@ -569,8 +575,14 @@ export class ConductBook {
     if (ok && session) {
       const budget = session.budget || { minSteps: 3 };
       if ((session.steps || []).length >= budget.minSteps) {
-        const closed = this.resolve({ workId, kind: 'one_shot', proof: `шагов ${session.steps.length} из ${budget.minSteps}` });
-        if (closed) found.push({ resolved: true, ...closed.resolved[0] });
+        // Шагов достаточно — закрыты и «один вызов вместо работы», и
+        // «поспешность»: работа, накопившая реальные шаги, перестала быть
+        // выдачей одной порцией. Пока открыт старый долг, новая поспешность
+        // не копится — creditProgress one_shot сознательно не трогает.
+        for (const kind of ['one_shot', 'rushed_claim']) {
+          const closed = this.resolve({ workId, kind, proof: `шагов ${session.steps.length} из ${budget.minSteps}` });
+          if (closed) found.push({ resolved: true, ...closed.resolved[0] });
+        }
       }
       // 4b. Измерение сняло «сборка без проверки». Своё снятие нужно здесь же:
       //     иначе долг висел до самого финала, честная доводка получала

@@ -90,16 +90,20 @@ export class WorkLedger {
       photoRefs: Number(photoRefs) || 0,
       outcome: null,
       budget: budgetFor(type),
+      // Сколько раз по ходу этой работы финализировали тот же долг: нужно,
+      // чтобы повторная отписка дорожала, а не обнулялась.
+      auditKinds: {},
     };
     this.sessions.set(id, session);
     return { id, taskType: type, budget: session.budget, plan: suggestPlan(type) };
   }
 
-  log({ id, tool, args = null, ok = true, errorCode = null, note = '', result = null, trackFailure = true } = {}) {
+  log({ id, tool, args = null, ok = true, errorCode = null, note = '', result = null, trackFailure = true, tick = null } = {}) {
     const session = this.sessions.get(id);
     if (!session) return null;
     const step = {
       n: session.steps.length + 1,
+      tick: Number.isFinite(tick) ? tick : null,
       tool: String(tool || 'unknown'),
       ok: Boolean(ok),
       errorCode: errorCode || (ok ? null : 'unknown'),
@@ -377,6 +381,18 @@ export function auditSession(session) {
   const elapsed = session.startedAtTick != null && session.finishedAtTick != null
     ? session.finishedAtTick - session.startedAtTick
     : null;
+  // Разброс шагов по тикам: так видно, сделана ли работа шагами или выдана
+  // одной порцией. В headless-прогонах часы не движутся никогда — разброс
+  // будет 0, и ругать за это нельзя (честный цикл ловится по числам выше).
+  const stepTicks = steps.map((s) => s.tick).filter((t) => Number.isFinite(t));
+  const spreadTicks = stepTicks.length ? Math.max(...stepTicks) - Math.min(...stepTicks) : null;
+  let maxBurst = null;
+  if (stepTicks.length) {
+    const counts = new Map();
+    let m = 0;
+    for (const t of stepTicks) { const c = (counts.get(t) || 0) + 1; counts.set(t, c); if (c > m) m = c; }
+    maxBurst = m;
+  }
   // Быстро — не запрещено. Запрещено выдавать быстрый ответ за работу: если
   // работа уложилась в считанные тики, в журнале обязан быть виден цикл
   // «собрал → измерил → поправил». Один вызов без этого цикла — не работа,
@@ -388,7 +404,14 @@ export function auditSession(session) {
   const measured = checks.some((c) => c.measure && typeof c.measure.open === 'number');
   const worked = meshSteps.length >= 2 && measured && (fixes.length >= 1 || checks.length >= 2);
   if (elapsed != null && budget.minSteps >= 4 && elapsed < budget.minSteps && !worked) {
-    problems.push(`вся работа заняла ${elapsed} тиков: за это время цикл «собрал → измерил → поправил» не виден — это один вызов, а не работа`);
+    problems.push(`вся работа заняла ${elapsed} тиков за ${steps.length} шагов (t ${session.startedAtTick}→${session.finishedAtTick}) — это один вызов, а не работа: цикл «собрал → измерил → поправил» не виден, сколько бы вызовов ни было. Сделай черновик, измерь числами, поправь и пересмотри снимок — и называй готовым только после этого`);
+  }
+  // Часы шли, а вся работа прошла в один тик и без следов труда — тоже
+  // отписка: «когда-то начал, всё сделал сразу, закрыл». R1 это не ловит
+  // (elapsed большой), поэтому отдельное правило. Когда часы стоят на месте
+  // (headless), elapsed == 0 и работа прикрывается R1 либо прощается как честная.
+  if (elapsed != null && elapsed >= 1 && spreadTicks === 0 && !worked && budget.minSteps >= 4) {
+    problems.push(`все ${steps.length} шагов прошли в один тик (t=${stepTicks[0]}): часы шли, но работа выдана одной порцией — сборка, проверка и починка не разделены во времени. Раздели их на отдельные шаги и пересмотри результат`);
   }
 
   // Совет — не работа. Если из шагов только справка и гайд, результата нет.
@@ -508,7 +531,11 @@ export function auditSession(session) {
     taskType: session.taskType,
     steps: steps.length,
     // Сколько тиков заняла работа: число, по которому видно «один такт».
+    // spreadTicks — разброс тиков по шагам, maxBurst — сколько шагов легли
+    // в один тик: #020 просило «видеть» поспешность, теперь она видна числом.
     elapsedTicks: elapsed,
+    spreadTicks,
+    maxBurst,
     buildSteps: meshSteps.length,
     checks: checks.length,
     visuals: visuals.length,
@@ -539,6 +566,7 @@ function nextActions(problems, session) {
   if (problems.some((p) => p.includes('справка'))) actions.push('скажи прямо: «не знаю, как это выглядит» — и попроси фото или ссылку');
   if (problems.some((p) => p.includes('последняя ошибка'))) actions.push('разбери последнюю ошибку: в ней есть код и autoFixHint, применив его, а не переписывая код');
   if (problems.some((p) => p.includes('шагов'))) actions.push('продолжай: черновик → проверка → точечная правка');
+  if (problems.some((p) => /тик/i.test(p))) actions.push('раздели работу на отдельные шаги с измерениями между ними: черновик → build.inspect/build.probe → точечная правка → повторный замер → build.snapshot');
   if (!actions.length) actions.push('разберись, что именно осталось недоделанным, и либо доделай, либо скажи честно');
   void session;
   return actions;

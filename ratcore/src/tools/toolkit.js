@@ -284,6 +284,7 @@ const vault = createToolGuardVault();
             ok: true,
             note: '',
             result: selfCheck ? { data, defects: selfCheck } : { data },
+            tick: clock.tick,
           });
           // Запоминаем модель, которую оставила работа: при финале проверяем
           // пропорции именно её, а не того, что было в середине.
@@ -332,7 +333,7 @@ const vault = createToolGuardVault();
         recordPerf(toolName, costMs);
         const code = err instanceof RatCoreError ? err.code : 'RC-999';
         if (ctx.workId && !ctx.autoWorkId) {
-          workLedger.log({ id: ctx.workId, tool: toolName, ok: false, errorCode: code, note: err && err.message ? err.message : '' });
+          workLedger.log({ id: ctx.workId, tool: toolName, ok: false, errorCode: code, note: err && err.message ? err.message : '', tick: clock.tick });
         }
         const message = err && err.message ? err.message : String(err);
         const autoFixHint = (err && (err.autoFixHint || err.hint)) || 'Проверь аргументы через tools.help() или tools.discover().';
@@ -350,7 +351,7 @@ const vault = createToolGuardVault();
           const counted = events.some((e) => e && !e.resolved);
           workLedger.log({
             id: ctx.workId, tool: toolName, ok: false, errorCode: code, note: message,
-            trackFailure: counted,
+            trackFailure: counted, tick: clock.tick,
           });
         }
         let extra = (err && err.extra) || null;
@@ -457,22 +458,31 @@ const vault = createToolGuardVault();
     const report = auditSession(session);
     const workId = session.id;
     const known = new Set(conductBook.status({ workId }).debts.map((d) => d.kind));
+    // Повторность: сколько раз ЭТА работа финализировала тот же долг. Раньше
+    // счётчик искал steps[].violationKind, который никто никогда не писал, —
+    // эскалация веса не срабатывала ни разу. Считаем по сессии.
+    const repeatOf = (kind) => (session.auditKinds && session.auditKinds[kind]) || 0;
+    const bumpFiled = (kind) => {
+      session.auditKinds = session.auditKinds || {};
+      session.auditKinds[kind] = (session.auditKinds[kind] || 0) + 1;
+    };
     const add = (kind, message, evidence = null) => {
       // Протокол уже записал этот долг по ходу работы (например, дыры нашлись
       // авто-проверкой build.*). Второй такой же долг — это двойной штраф за
       // одну ошибку, и он же ломает «повторность».
       if (known.has(kind)) return null;
       known.add(kind);
-      return conductBook.record({ workId, kind, message, evidence });
+      const debt = conductBook.record({ workId, kind, message, evidence, repeat: repeatOf(kind) });
+      if (debt && !debt.repeated) bumpFiled(kind);
+      return debt;
     };
-    // Повторность: если такое нарушение уже было в этой работе — вес растёт.
-    const repeatOf = (kind) => session.steps.filter((s) => s.violationKind === kind).length;
     for (const p of report.problems) {
       // Порядок важен: сначала узкие признаки. Раньше /проверк/ стоял первым,
       // и текст «последняя проверка показывает 4 открытых рёбер» попадал в
       // no_verification вместо mesh_with_holes — движок ругал не за то.
       const kind = /открытых рёбер|неманифолд/i.test(p) ? 'mesh_with_holes'
-        : /снимк/i.test(p) ? 'blind_build'
+        : /заняла \d+ тиков|в один тик/i.test(p) ? 'rushed_claim'
+          : /снимк/i.test(p) ? 'blind_build'
           : /фото|картинк/i.test(p) ? 'missing_photo'
             : /шагов всего|один вызов, а не работа/i.test(p) ? 'one_shot'
               : /проверок результата/i.test(p) ? 'no_verification'
@@ -480,11 +490,7 @@ const vault = createToolGuardVault();
                   : /не обработана/i.test(p) ? 'ignored_error'
                     : null;
       if (!kind) continue;
-      const debt = add(kind, p);
-      if (debt) {
-        const repeat = repeatOf(kind);
-        if (repeat > 0) debt.weight += Math.round(VIOLATIONS[kind].weight * 0.5 * Math.min(2, repeat));
-      }
+      add(kind, p);
     }
     // empty_claim заводим только если его ещё нет: повторные попытки «готово»
     // разбирает claim() своим repeated_claim с падающим весом. Иначе за одну
@@ -3053,6 +3059,7 @@ const vault = createToolGuardVault();
       rules: wrapTool('work.rules', () => ({
         rules: [
           'Один вызов — не работа. Минимум: черновик → проверка → правка → снимок.',
+          'Скорость — не аргумент: финалу нужно измерение, а не темп. Работа за считанные тики возвращается как поспешная.',
           'Слово «готово» разрешено только после build.inspect без открытых рёбер и build.snapshot, который ты видел.',
           'Не знаешь, как выглядит предмет — найди справку (research.find) или попроси фото. Выдумывать нельзя.',
           'Ошибку не переписывай целиком: прочитай code и autoFixHint, примени точечную правку (build.repair).',
@@ -3065,10 +3072,6 @@ const vault = createToolGuardVault();
       finish: wrapTool('work.finish', (args) => {
         const workId = args.id ?? args.workId;
         const session = workLedger.get(workId);
-        // Каждое незакрытое место вердикта становится нарушением с весом.
-        // Так «проблемы» перестают быть текстом, который можно пролистать.
-        if (session) fileViolationsFromAudit(session, args.claimedDone !== false);
-
         // Проверка «похоже ли это на задуманный предмет» — по числам модели,
         // а не по уверенности сети. Стул без спинки, стол-тумба, кружка-тарелка
         // ловятся здесь. Считаем ДО отчёта: иначе работа «доведена», а форма
@@ -3097,6 +3100,12 @@ const vault = createToolGuardVault();
           // за долгую работу.
           tick: clock.tick,
         });
+        // Каждое незакрытое место вердикта становится нарушением с весом.
+        // Вызывать ПОСЛЕ workLedger.finish: журнал внутри него ставит
+        // finishedAtTick, и только свежий аудит видит «всё в один тик».
+        // Раньше вызов стоял до него — поспешность в журнал долгов не попадала
+        // никогда, хотя сеть получала «готово отклонён».
+        if (session) fileViolationsFromAudit(session, args.claimedDone !== false);
         // Финал закрывает текущую работу: следующие вызовы не должны
         // дописываться в уже проверенный журнал.
         if (currentWorkId === workId) currentWorkId = null;
