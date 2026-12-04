@@ -106,7 +106,7 @@ export function createToolGuardVault() {
         return handle;
       },
 
-      mintTexture({ width, height, pixels, normals = null, damagedPixels = null, provenance }) {
+      mintTexture({ width, height, pixels, normals = null, damagedPixels = null, provenance, relief = 1 }) {
         const id = `tex_${String(nextTexId++).padStart(5, '0')}`;
         const copy = {
           width,
@@ -114,6 +114,10 @@ export function createToolGuardVault() {
           pixels: new Uint32Array(pixels),
           normals: normals ? new Uint32Array(normals) : null,
           damagedPixels: damagedPixels ? new Uint32Array(damagedPixels) : null,
+          // Насколько сильно детали стоят в рельефном свете (0..~1.5).
+          // Не входит в контрольную сумму (она по пикселям), это подсказка
+          // рендеру, а не часть изображения.
+          relief: Number.isFinite(Number(relief)) ? Number(relief) : 1,
         };
         const contentHash = hashTextureData(copy);
         const entry = {

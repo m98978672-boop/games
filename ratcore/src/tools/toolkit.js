@@ -1536,7 +1536,7 @@ const vault = createToolGuardVault();
         let uvSource = null;
         if (args.texture) {
           const tex = vault.readSealedTexture(args.texture, 'build.snapshot');
-          texture = { width: tex.width, height: tex.height, pixels: tex.pixels };
+          texture = { width: tex.width, height: tex.height, pixels: tex.pixels, relief: tex.relief };
           // UV берём у меша. Если их нет — считаем острова на грань, иначе
           // красить не по чему и текстура легла бы одной точкой.
           uvSource = entry && entry.buffers.uvs && entry.buffers.uvs.length
@@ -1551,6 +1551,7 @@ const vault = createToolGuardVault();
           labels: args.labels !== false,
           uvs: uvSource,
           texture,
+          colors: entry && entry.buffers.colors ? entry.buffers.colors : null,
         });
         if (shot.format === 'svg') {
           return { source, format: 'svg', width: shot.width, height: shot.height, views: shot.views, svg: shot.svg };

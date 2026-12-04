@@ -21,6 +21,7 @@
 import zlib from 'node:zlib';
 import { createEngine } from '../ratcore.js';
 import { encodePng, probeMesh, renderMeshViews, VIEW_AXES } from '../src/assets/mesh-inspect.js';
+import { synthesizeTextureData } from '../src/assets/textures.js';
 
 let passed = 0;
 let failed = 0;
@@ -608,6 +609,63 @@ function decodePngRgb(buf) {
     rgb[p2 * 3] = out[q]; rgb[p2 * 3 + 1] = out[q + 1]; rgb[p2 * 3 + 2] = out[q + 2];
   }
   return { width, height, rgb };
+}
+
+// ─────────────────────── 14. Материал: фактура, рельеф, краска под текстурой ───────────────────────
+console.log('\n14. Материал: фактура генерируется, рельеф виден, краска деталей живёт под текстурой');
+{
+  // Каждый вид фактуры — свои числа рельефа: кладка самая глубокая,
+  // керамика почти гладкая. Числа — часть сгенерированной текстуры.
+  const wood = synthesizeTextureData({ kind: 'wood', width: 16, height: 16, seed: 3 });
+  const bricks = synthesizeTextureData({ kind: 'bricks', width: 16, height: 16, seed: 3 });
+  const ceramic = synthesizeTextureData({ kind: 'noise', width: 16, height: 16, seed: 3 });
+  const flat = synthesizeTextureData({ kind: 'solid', width: 16, height: 16, seed: 3 });
+  check('рельеф кладки глубже керамики', bricks.relief > ceramic.relief, `${bricks.relief} vs ${ceramic.relief}`);
+  check('дерево генерируется с фактурой', wood.relief > 0.8, String(wood.relief));
+  check('у гладкой «solid» рельеф нулевой', flat.relief === 0, String(flat.relief));
+
+  /* Краска деталей видна под текстурой: две половинки одной формы,
+     окрашенные по-разному, обязаны остаться разными на снимке. Раньше
+     текстура перекрывала краску полностью — дом с тёмной крышей выходил
+     весь кирпичным. */
+  const lightHalf = T.build.primitive({ kind: 'box', w: 0.8, h: 1, d: 0.8, color: '#f0f0f0' }).data;
+  const darkHalf = T.build.primitive({ kind: 'box', w: 0.8, h: 1, d: 0.8, color: '#242424' }).data;
+  const comb = T.build.combine({ parts: [{ mesh: lightHalf, offset: [-0.55, 0, 0] }, { mesh: darkHalf, offset: [0.55, 0, 0] }] });
+  check('две окрашенные детали собраны', comb.ok, okCode(comb));
+  if (comb.ok) {
+    const tex = T.build.texGenerate({ kind: 'noise', width: 64, height: 64, baseColor: '#909090', accentColor: '#606060', seed: 4 }).data;
+    const shot = T.build.snapshot({ mesh: comb.data, views: ['front'], size: 96, texture: tex });
+    check('снимок с краской и текстурой сделан', shot.ok, okCode(shot));
+    const rgba = decodePngRgb(Buffer.from(shot.data.base64, 'base64'));
+    const meanLum = (x0, x1) => {
+      let s = 0; let n = 0;
+      for (let y = 0; y < rgba.height; y++) {
+        for (let x = Math.floor(x0 * rgba.width); x < Math.floor(x1 * rgba.width); x++) {
+          const i = (y * rgba.width + x) * 3;
+          if (rgba.rgb[i] === 24 && rgba.rgb[i + 1] === 26 && rgba.rgb[i + 2] === 32) continue;
+          s += (rgba.rgb[i] + rgba.rgb[i + 1] + rgba.rgb[i + 2]) / 3;
+          n++;
+        }
+      }
+      return n ? s / n : 0;
+    };
+    const left = meanLum(0.02, 0.42);
+    const right = meanLum(0.58, 0.98);
+    // Сторона не важна — важна разница: какая бы из половин светлее по
+    // построению, она обязана остаться светлее на снимке.
+    const lo = Math.min(left, right), hi = Math.max(left, right);
+    check('окраска деталей видна сквозь текстуру', hi > lo * 1.25, `слева ${left.toFixed(1)}, справа ${right.toFixed(1)}`);
+  }
+
+  /* Рельеф текстуры меняет свет: одна и та же грань с фактурой и без —
+     разные пиксели, иначе рельеф просто не работает. */
+  const quad = new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]);
+  const quadIdx = new Uint32Array([0, 1, 2, 0, 2, 3]);
+  const quadUv = new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]);
+  const woodTex = synthesizeTextureData({ kind: 'wood', width: 64, height: 64, baseColor: '#8a5a2b', accentColor: '#5c3a18', seed: 7 });
+  const flatShot = renderMeshViews(quad, quadIdx, { views: ['front'], size: 64, labels: false, uvs: quadUv, texture: { ...woodTex, relief: 0 } });
+  const reliefShot = renderMeshViews(quad, quadIdx, { views: ['front'], size: 64, labels: false, uvs: quadUv, texture: woodTex });
+  check('рельеф текстуры меняет картинку', flatShot.base64 !== reliefShot.base64);
 }
 
 console.log(`\nПРАВКА ФОРМЫ КАК В БЛЕНДЕРЕ: ${passed} пройдено, ${failed} провалено`);

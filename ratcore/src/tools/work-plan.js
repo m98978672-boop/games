@@ -167,9 +167,11 @@ export const MATERIALS = Object.freeze({
   table: { kind: 'wood', baseColor: '#7d5233', accentColor: '#4d301c', pattern: 'grain', partColors: ['#7d5233', '#6d462b', '#4d301c'], why: 'дерево: столешница и ножки' },
   bottle: { kind: 'panels', baseColor: '#9fd6c8', accentColor: '#4f8f84', pattern: 'glassy', partColors: ['#9fd6c8', '#7fc0b2', '#4f8f84'], why: 'стекло: зелёное, с бликом по граням' },
   mug: { kind: 'noise', baseColor: '#d8d2c4', accentColor: '#a89f8e', pattern: 'ceramic', partColors: ['#d8d2c4', '#c9c2b2', '#a89f8e'], why: 'керамика: тёплый светлый тон' },
-  car: { kind: 'metal', baseColor: '#9c2f2f', accentColor: '#5d1a1a', pattern: 'paint', partColors: ['#9c2f2f', '#7e2424', '#2b2b2b'], why: 'краска по металлу' },
+  car: { kind: 'panels', baseColor: '#9c2f2f', accentColor: '#4f1414', pattern: 'paint', partColors: ['#9c2f2f', '#7e2424', '#2b2b2b'], why: 'краска по металлу' },
   sword: { kind: 'metal', baseColor: '#b9c2cc', accentColor: '#5e6a76', pattern: 'steel', partColors: ['#b9c2cc', '#8d98a4', '#5e3a20'], why: 'сталь: клинок светлее рукояти' },
-  house: { kind: 'bricks', baseColor: '#b06a4a', accentColor: '#7d4630', pattern: 'masonry', partColors: ['#b06a4a', '#9a5a3e', '#5c4438'], why: 'кладка стен; крыша перекрашивается отдельно' },
+  // Крыша темнее стен втрое по светлоте: тонировка детали под текстурой
+  // делает из одного кирпичного материала две читаемые поверхности.
+  house: { kind: 'bricks', baseColor: '#b06a4a', accentColor: '#7d4630', pattern: 'masonry', partColors: ['#b06a4a', '#523d2e', '#5c4438'], why: 'кладка стен; крыша перекрашивается отдельно' },
   lamp: { kind: 'noise', baseColor: '#e8d9a8', accentColor: '#b89b5e', pattern: 'fabric', partColors: ['#e8d9a8', '#c9b877', '#8a7a4a'], why: 'ткань абажура: тёплый свет' },
 });
 

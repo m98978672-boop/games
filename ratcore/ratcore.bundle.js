@@ -4844,7 +4844,7 @@ function sampleTexture(texture, u, v) {
   return [px & 0xff, (px >>> 8) & 0xff, (px >>> 16) & 0xff];
 }
 
-function renderView(positions, indices, view, { width, height, bounds, color, uvs = null, texture = null }) {
+function renderView(positions, indices, view, { width, height, bounds, color, uvs = null, texture = null, colors = null }) {
   const { right, up, look } = view;
   const rgb = new Uint8Array(width * height * 3).fill(0);
   const bg = [24, 26, 32];
@@ -4881,6 +4881,26 @@ function renderView(positions, indices, view, { width, height, bounds, color, uv
   ];
 
   const base = hexToRgb(color);
+  // Краска деталей (цвет вершин) живёт под текстурой: текстура несёт рельеф
+  // и фактуру, тон детали задаёт vertex color. Раньше при наложении текстуры
+  // цвет детали становился невидимым — крышу дома красили в тёмный, а на
+  // снимке она была той же кирпичной, что и стены.
+  let vcol = null;
+  let vcolAvg = null;
+  if (colors && colors.length >= vertexCount) {
+    let ar = 0, ag = 0, ab = 0;
+    vcol = new Float32Array(vertexCount * 3);
+    for (let i = 0; i < vertexCount; i++) {
+      const c = colors[i] >>> 0;
+      const r = c & 255, g = (c >>> 8) & 255, b = (c >>> 16) & 255;
+      vcol[i * 3] = r; vcol[i * 3 + 1] = g; vcol[i * 3 + 2] = b;
+      ar += r; ag += g; ab += b;
+    }
+    const inv = 1 / (vertexCount || 1);
+    ar *= inv; ag *= inv; ab *= inv;
+    // Средний тон слишком тёмный — нормализовать нечего, краску не трогаем.
+    if (ar < 2 || ag < 2 || ab < 2) { vcol = null; vcolAvg = null; } else { vcolAvg = [ar, ag, ab]; }
+  }
   // Свет привязан к камере: сверху-слева-спереди от зрителя. Фиксированный
   // мировой свет давал тёмный силуэт в половине видов (сзади модель просто
   // пропадала в фон), и по картинке нельзя было судить о форме.
@@ -4934,6 +4954,26 @@ function renderView(positions, indices, view, { width, height, bounds, color, uv
     const su0 = uvs ? uvs[ia * 2] : 0, sv0 = uvs ? uvs[ia * 2 + 1] : 0;
     const su1 = uvs ? uvs[ib * 2] : 0, sv1 = uvs ? uvs[ib * 2 + 1] : 0;
     const su2 = uvs ? uvs[ic * 2] : 0, sv2 = uvs ? uvs[ic * 2 + 1] : 0;
+    // Цвета трёх вершин треугольника для краски под текстурой.
+    const inTint = Boolean(vcol);
+    const crA = inTint ? vcol[ia * 3] : 255, cgA = inTint ? vcol[ia * 3 + 1] : 255, cbA = inTint ? vcol[ia * 3 + 2] : 255;
+    const crB = inTint ? vcol[ib * 3] : 255, cgB = inTint ? vcol[ib * 3 + 1] : 255, cbB = inTint ? vcol[ib * 3 + 2] : 255;
+    const crC = inTint ? vcol[ic * 3] : 255, cgC = inTint ? vcol[ic * 3 + 1] : 255, cbC = inTint ? vcol[ic * 3 + 2] : 255;
+    // Производные UV по экрану — для рельефного освещения: детали текстуры
+    // сами отбрасывают тень, иначе дерево/металл плоские при любой фактуре.
+    // Считаются один раз на треугольник (постоянны внутри него).
+    const dudX = (su0 * (sby - scy) + su1 * (scy - say) + su2 * (say - sby)) / area;
+    const dudY = (su0 * (scx - sbx) + su1 * (sax - scx) + su2 * (sbx - sax)) / area;
+    const dvdX = (sv0 * (sby - scy) + sv1 * (scy - say) + sv2 * (say - sby)) / area;
+    const dvdY = (sv0 * (scx - sbx) + sv1 * (sax - scx) + sv2 * (sbx - sax)) / area;
+    // Направление света в экранных осях (x вправо, y ВНИЗ).
+    const Lx = dot(L, right), Ly = -dot(L, up);
+    const lLen = Math.hypot(Lx, Ly) || 1;
+    const ldx = Lx / lLen, ldy = Ly / lLen;
+    const uvSpanPx = Math.hypot(dudX, dvdX) + Math.abs(dudY) + Math.abs(dvdY);
+    const bumpOk = uvOk && uvSpanPx > 1e-5 && uvSpanPx < 0.6;
+    // Насколько сильный рельеф у этой текстуры (из generateTexture).
+    const relief = texture && Number.isFinite(texture.relief) ? texture.relief : 1;
 
     for (let y = minY; y <= maxY; y++) {
       for (let x = minX; x <= maxX; x++) {
@@ -4946,14 +4986,47 @@ function renderView(positions, indices, view, { width, height, bounds, color, uv
         if (d <= depth[idx]) continue; // больше depth = ближе к камере (look направлен от неё)
         depth[idx] = d;
         let src = base;
+        let shadePx = shade;
         if (uvOk) {
           const u = su0 * w2 + su1 * w0 + su2 * w1;
           const v = sv0 * w2 + sv1 * w0 + sv2 * w1;
           src = sampleTexture(texture, u, v) || base;
+          if (inTint) {
+            // Тонировка под текстуру: цвет детали смещает тон, рельеф и
+            // светлота фактуры сохраняются. w2 → вершина a, w0 → b, w1 → c.
+            const ir = crA * w2 + crB * w0 + crC * w1;
+            const ig = cgA * w2 + cgB * w0 + cgC * w1;
+            const ib = cbA * w2 + cbB * w0 + cbC * w1;
+            let tr = ir / vcolAvg[0], tg = ig / vcolAvg[1], tb = ib / vcolAvg[2];
+            tr = tr < 0.35 ? 0.35 : tr > 2.3 ? 2.3 : tr;
+            tg = tg < 0.35 ? 0.35 : tg > 2.3 ? 2.3 : tg;
+            tb = tb < 0.35 ? 0.35 : tb > 2.3 ? 2.3 : tb;
+            src = [
+              Math.min(255, Math.round(src[0] * tr)),
+              Math.min(255, Math.round(src[1] * tg)),
+              Math.min(255, Math.round(src[2] * tb)),
+            ];
+          }
+          if (bumpOk) {
+            // Рельеф: яркость тексли — высота. Градиент вдоль экранной
+            // проекции света поднимает или прижимает тон: волокна дерева,
+            // царапины металла и швы кладки читаются как рельеф, а не как
+            // плоская картинка.
+            const lumAt = (du, dv) => {
+              const p = sampleTexture(texture, u + du, v + dv);
+              return p ? (0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2]) / 255 : 0.5;
+            };
+            const gx = (lumAt(dudX, dvdX) - lumAt(-dudX, -dvdX)) * 0.5;
+            const gy = (lumAt(dudY, dvdY) - lumAt(-dudY, -dvdY)) * 0.5;
+            let bump = (gx * ldx + gy * ldy) * 1.15 * relief;
+            if (bump > 0.34) bump = 0.34; else if (bump < -0.34) bump = -0.34;
+            shadePx = shade + bump;
+            if (shadePx < 0.06) shadePx = 0.06; else if (shadePx > 1.3) shadePx = 1.3;
+          }
         }
-        rgb[idx * 3] = Math.min(255, Math.round(src[0] * shade + 255 * spec * 0.28));
-        rgb[idx * 3 + 1] = Math.min(255, Math.round(src[1] * shade + 255 * spec * 0.28));
-        rgb[idx * 3 + 2] = Math.min(255, Math.round(src[2] * shade + 255 * spec * 0.28));
+        rgb[idx * 3] = Math.min(255, Math.round(src[0] * shadePx + 255 * spec * 0.28));
+        rgb[idx * 3 + 1] = Math.min(255, Math.round(src[1] * shadePx + 255 * spec * 0.28));
+        rgb[idx * 3 + 2] = Math.min(255, Math.round(src[2] * shadePx + 255 * spec * 0.28));
       }
     }
   }
@@ -5141,6 +5214,7 @@ function renderMeshViews(positions, indices, {
   labels = true,
   uvs = null,
   texture = null,
+  colors = null,
 } = {}) {
   // Регистр не должен ломать имя: 'isoFront' после toLowerCase превращался в
   // 'isofront', которого в VIEW_AXES нет, и вид молча выбрасывался — список
@@ -5174,7 +5248,7 @@ function renderMeshViews(positions, indices, {
   }
   const rgb = new Uint8Array(width * height * 3).fill(0);
   list.forEach((name, i) => {
-    const tile = renderView(positions, indices, VIEW_AXES[name], { width: px, height: px, color, uvs, texture });
+    const tile = renderView(positions, indices, VIEW_AXES[name], { width: px, height: px, color, uvs, texture, colors });
     for (let y = 0; y < px; y++) {
       for (let x = 0; x < px; x++) {
         const src = (y * px + x) * 3;
@@ -13718,36 +13792,89 @@ function synthesizeTextureData({
   const pixels = kind === 'urban' ? urbanPixels(w,h,seed,urban) : new Uint32Array(w * h);
   const base = parseHexRGB(baseColor, [102, 136, 170]);
   const accent = parseHexRGB(accentColor, [51, 72, 92]);
+  const fbm01 = (fx, fy, octaves = 3) => fbm2D(fx, fy, { octaves, seed }) * 0.5 + 0.5;
 
   for (let y = 0; kind !== 'urban' && y < h; y++) {
     for (let x = 0; x < w; x++) {
       let t = 0;
-      const n = fbm2D((x / w) * 6, (y / h) * 6, { octaves: 3, seed }) * 0.5 + 0.5;
+      // Множитель яркости поверх смеси base→accent: детализация, которую
+      // смесью двух тонов не передать (блик от фаски кирпича, искра на
+      // воде, царапина на металле). 1 = без правки.
+      let boost = 1;
+      const n = fbm01((x / w) * 6, (y / h) * 6, 3);
       if (kind === 'solid') {
         t = 0;
       } else if (kind === 'bricks') {
-        const row = Math.floor(y / Math.max(4, h / 8));
-        const bx = (x + (row % 2) * Math.floor(w / 8)) % Math.max(6, Math.floor(w / 4));
-        const by = y % Math.max(4, Math.floor(h / 8));
-        const mortar = bx === 0 || by === 0;
-        t = mortar ? 0.85 : n * 0.35;
-      } else if (kind === 'panels' || kind === 'metal') {
-        const seam = x % Math.max(8, w >> 2) === 0 || y % Math.max(8, h >> 2) === 0;
-        t = seam ? 0.75 : n * 0.25;
+        // Кладка: каждый кирпич получает свой тон (hash по ячейке), раствор
+        // затемнён мягкой кромкой, а не одним пикселем; верхняя грань
+        // кирпича светлее нижней — читается как фаска.
+        const rowH = Math.max(4, Math.floor(h / 8));
+        const brickW = Math.max(6, Math.floor(w / 4));
+        const row = Math.floor(y / rowH);
+        const off = (row % 2) * Math.floor(w / 8);
+        const bx = mod(x + off, brickW);
+        const by = y % rowH;
+        const cell = Math.floor((x + off) / brickW);
+        const tone = hash(cell, row, seed + 4);
+        const mortar = bx < 1.5 || by < 1.5;
+        const edgeDist = Math.min(bx, by);
+        const soft = clamp(edgeDist / 2.4, 0, 1);      // 0 у раствора → 1 вглубь кирпича
+        t = mortar
+          ? 0.85
+          : clamp(n * 0.26 + tone * 0.24 + (1 - by / rowH) * -0.09, 0.05, 0.78);
+        boost = mortar ? 1 : 0.8 + soft * 0.25;
+      } else if (kind === 'panels') {
+        // Панели: шов тёмный, рядом с ним узкий бликовый кант (фаска),
+        // между швами — лёгкая вертикальная струйчатость.
+        const sx = Math.max(8, w >> 2), sy = Math.max(8, h >> 2);
+        const seam = mod(x, sx) < 1.5 || mod(y, sy) < 1.5;
+        const hi = mod(x + 2, sx) < 1.2 || mod(y + 2, sy) < 1.2;
+        const streak = fbm2D((x / w) * 26, (y / h) * 2.4, { octaves: 2, seed: seed + 3 }) * 0.5 + 0.5;
+        t = seam ? 0.8 : clamp(n * 0.16 + streak * 0.14, 0.02, 0.52);
+        boost = seam ? 1 : hi ? 1.16 : 1;
+      } else if (kind === 'metal') {
+        // Металл: продольная шлифовка (анизотропный шум, вытянутый по x),
+        // широкие пятна патины и 2–3 царапины под малым углом.
+        const brushed = fbm2D((x / w) * 110, (y / h) * 5, { octaves: 2, seed: seed + 3 }) * 0.5 + 0.5;
+        const broad = fbm2D((x / w) * 3, (y / h) * 3, { octaves: 2, seed: seed + 11 }) * 0.5 + 0.5;
+        let scratch = 0;
+        for (let k = 0; k < 3; k++) {
+          const sy = hash(k, 11, seed) * h;
+          const slope = (hash(k, 13, seed) - 0.5) * 0.7;
+          scratch = Math.max(scratch, clamp(1 - Math.abs(y - (sy + x * slope)) / 1.3, 0, 1));
+        }
+        t = clamp(n * 0.18 + brushed * 0.15 + broad * 0.26 - scratch * 0.42, 0, 1);
+        boost = 1 + scratch * 0.12;
       } else if (kind === 'wood') {
-        const grain = Math.sin((y / h) * 18 + n * 4) * 0.5 + 0.5;
-        t = grain * 0.55;
+        // Дерево: волокна по y, искривлённые доменным шумом; два сучка
+        // (концентрические кольца с затуханием) и мелкий крап.
+        const warp = fbm2D((x / w) * 3 + 11, (y / h) * 3 + 7, { octaves: 2, seed: seed + 5 }) * 2.2;
+        const grain = Math.sin((y / h) * 24 + warp * 2.4) * 0.5 + 0.5;
+        const fine = fbm2D((x / w) * 44, (y / h) * 44, { octaves: 2, seed: seed + 9 });
+        let knot = 0;
+        for (let k = 0; k < 2; k++) {
+          const kx = hash(k, 3, seed) * 0.72 + 0.14, ky = hash(k, 7, seed) * 0.72 + 0.14;
+          const ddx = (x / w - kx) * (w / h), ddy = (y / h - ky) * 1.7;
+          const dist = Math.hypot(ddx, ddy);
+          knot = Math.max(knot, Math.pow(clamp(1 - dist * 3.1, 0, 1), 1.6) * (0.45 + 0.55 * Math.sin(dist * 34 + 1.7)));
+        }
+        t = clamp(grain * 0.52 + knot * 0.5 + fine * 0.1 + 0.06, 0, 1);
       } else if (kind === 'water') {
         const wave = Math.sin((x / w) * Math.PI * 4 + n * 3) * 0.5 + 0.5;
+        const sparkle = hash(x >> 1, y >> 1, seed + 31) > 0.93 ? 1.22 : 1;
         t = wave * 0.45;
+        boost = sparkle;
       } else {
-        // noise / grass / asphalt
-        t = n * 0.65;
+        // noise / grass / asphalt: пятнистость + редкий тёмный и светлый крап
+        const speck = hash(x, y, seed + 21);
+        const dots = speck > 0.962 ? 0.22 : speck < 0.032 ? -0.3 : 0;
+        t = clamp(n * 0.62 + dots * 0.5, 0, 1);
+        boost = speck > 0.962 ? 1.15 : speck < 0.032 ? 0.82 : 1;
       }
 
-      const r = clamp(base[0] + (accent[0] - base[0]) * t, 0, 255) | 0;
-      const g = clamp(base[1] + (accent[1] - base[1]) * t, 0, 255) | 0;
-      const b = clamp(base[2] + (accent[2] - base[2]) * t, 0, 255) | 0;
+      const r = clamp((base[0] + (accent[0] - base[0]) * t) * boost, 0, 255) | 0;
+      const g = clamp((base[1] + (accent[1] - base[1]) * t) * boost, 0, 255) | 0;
+      const b = clamp((base[2] + (accent[2] - base[2]) * t) * boost, 0, 255) | 0;
       pixels[y * w + x] = packRGBA(r, g, b, 255);
     }
   }
@@ -13758,6 +13885,11 @@ function synthesizeTextureData({
     pixels,
     normals: withNormals ? computeSobelNormals(pixels, w, h) : null,
     damagedPixels: withDamaged ? buildDamagedPixels(pixels, w, h, seed + 55) : null,
+    // Насколько сильно детали «стоят» в свете: швы кладки и волокна дерева
+    // высокие, керамика и металл почти гладкие. Рендер читает это поле и
+    // масштабирует рельефное освещение — иначе крап керамики сверкает, как
+    // алмазная крошка.
+    relief: ({ bricks: 1.35, wood: 1.15, urban: 1.2, metal: 0.75, panels: 0.7, water: 0.6, noise: 0.45, solid: 0 }[kind] ?? 0.8),
   };
 }
     exports["computeSobelNormals"] = computeSobelNormals;
@@ -15149,7 +15281,7 @@ function createToolGuardVault() {
         return handle;
       },
 
-      mintTexture({ width, height, pixels, normals = null, damagedPixels = null, provenance }) {
+      mintTexture({ width, height, pixels, normals = null, damagedPixels = null, provenance, relief = 1 }) {
         const id = `tex_${String(nextTexId++).padStart(5, '0')}`;
         const copy = {
           width,
@@ -15157,6 +15289,10 @@ function createToolGuardVault() {
           pixels: new Uint32Array(pixels),
           normals: normals ? new Uint32Array(normals) : null,
           damagedPixels: damagedPixels ? new Uint32Array(damagedPixels) : null,
+          // Насколько сильно детали стоят в рельефном свете (0..~1.5).
+          // Не входит в контрольную сумму (она по пикселям), это подсказка
+          // рендеру, а не часть изображения.
+          relief: Number.isFinite(Number(relief)) ? Number(relief) : 1,
         };
         const contentHash = hashTextureData(copy);
         const entry = {
@@ -25286,7 +25422,7 @@ const vault = createToolGuardVault();
         let uvSource = null;
         if (args.texture) {
           const tex = vault.readSealedTexture(args.texture, 'build.snapshot');
-          texture = { width: tex.width, height: tex.height, pixels: tex.pixels };
+          texture = { width: tex.width, height: tex.height, pixels: tex.pixels, relief: tex.relief };
           // UV берём у меша. Если их нет — считаем острова на грань, иначе
           // красить не по чему и текстура легла бы одной точкой.
           uvSource = entry && entry.buffers.uvs && entry.buffers.uvs.length
@@ -25301,6 +25437,7 @@ const vault = createToolGuardVault();
           labels: args.labels !== false,
           uvs: uvSource,
           texture,
+          colors: entry && entry.buffers.colors ? entry.buffers.colors : null,
         });
         if (shot.format === 'svg') {
           return { source, format: 'svg', width: shot.width, height: shot.height, views: shot.views, svg: shot.svg };
@@ -29083,9 +29220,11 @@ const MATERIALS = Object.freeze({
   table: { kind: 'wood', baseColor: '#7d5233', accentColor: '#4d301c', pattern: 'grain', partColors: ['#7d5233', '#6d462b', '#4d301c'], why: 'дерево: столешница и ножки' },
   bottle: { kind: 'panels', baseColor: '#9fd6c8', accentColor: '#4f8f84', pattern: 'glassy', partColors: ['#9fd6c8', '#7fc0b2', '#4f8f84'], why: 'стекло: зелёное, с бликом по граням' },
   mug: { kind: 'noise', baseColor: '#d8d2c4', accentColor: '#a89f8e', pattern: 'ceramic', partColors: ['#d8d2c4', '#c9c2b2', '#a89f8e'], why: 'керамика: тёплый светлый тон' },
-  car: { kind: 'metal', baseColor: '#9c2f2f', accentColor: '#5d1a1a', pattern: 'paint', partColors: ['#9c2f2f', '#7e2424', '#2b2b2b'], why: 'краска по металлу' },
+  car: { kind: 'panels', baseColor: '#9c2f2f', accentColor: '#4f1414', pattern: 'paint', partColors: ['#9c2f2f', '#7e2424', '#2b2b2b'], why: 'краска по металлу' },
   sword: { kind: 'metal', baseColor: '#b9c2cc', accentColor: '#5e6a76', pattern: 'steel', partColors: ['#b9c2cc', '#8d98a4', '#5e3a20'], why: 'сталь: клинок светлее рукояти' },
-  house: { kind: 'bricks', baseColor: '#b06a4a', accentColor: '#7d4630', pattern: 'masonry', partColors: ['#b06a4a', '#9a5a3e', '#5c4438'], why: 'кладка стен; крыша перекрашивается отдельно' },
+  // Крыша темнее стен втрое по светлоте: тонировка детали под текстурой
+  // делает из одного кирпичного материала две читаемые поверхности.
+  house: { kind: 'bricks', baseColor: '#b06a4a', accentColor: '#7d4630', pattern: 'masonry', partColors: ['#b06a4a', '#523d2e', '#5c4438'], why: 'кладка стен; крыша перекрашивается отдельно' },
   lamp: { kind: 'noise', baseColor: '#e8d9a8', accentColor: '#b89b5e', pattern: 'fabric', partColors: ['#e8d9a8', '#c9b877', '#8a7a4a'], why: 'ткань абажура: тёплый свет' },
 });
 
