@@ -1026,10 +1026,9 @@ WorldEdit: `//schem load <имя>` → `//paste`.
 | `comm.readChannel` | `{ channel, sinceId?, limit? }` | Читает `channels/<channel>/*.json`. | `{ messages[] }` |
 | `comm.ack` | `{ agentId, msgId }` | Помечает сообщение `status: 'read'`. | `{ msgId, status: 'read' }` |
 | `comm.archive` | `{ msgId }` | Переносит конверт в `archive/`. | `{ archivedPath }` |
-| `comm.createTask` | `{ title, role, spec, constraints?, priority? }` | Создаёт `tasks/open/TASK-XXXX.json` + `.md`. | `{ taskId, path }` |
-| `comm.listTasks` | `{ status?: 'open'|'claimed'|'done', role? }` | Читает соответствующую папку `tasks/<status>/`. | `{ tasks[] }` |
-| `comm.claimTask` | `{ taskId, agentId }` | Атомарно переносит из `open/` в `claimed/` с полем `ownerAgent`; если уже занята → `RC-501`. | `{ taskId, ownerAgent }` |
-| `comm.completeTask` | `{ taskId, agentId, result, artifacts? }` | Переносит из `claimed/` в `done/` с результатами и ссылками на рецепты/отчёты. | `{ taskId, status: 'done' }` |
+| `comm.claimTask` | `{ title, role?, spec, constraints?, priority? }` | Создаёт `tasks/open/TASK-*.json` + `.md`. Задача без конкретной спецификации (≥20 символов) не создаётся | `{ taskId, path, created: true }` |
+| `comm.listTasks` | `{ status?, role? }` | Читает `tasks/<status>/` | `{ tasks[], total }` |
+| `comm.completeTask` | `{ taskId, agentId, workId?, proof?, artifacts? }` | Переносит из `claimed/` в `done/` с доказательством. **`done` без дела не принимается**: нужен `workId` доведённой работы (аудит `done: true`) либо `proof` конкретными словами (≥20 символов, ≥4 слова). Задача остаётся в `claimed/` до тех пор. | `{ taskId, status: 'done', evidence }` |
 | `comm.handoff` | `{ from, summary, completed[], nextSteps[], seed?, tick?, openBugs[] }` | Создаёт `handoffs/HO-YYYYMMDD-XXXX.json` + `.md` для следующей нейросети. | `{ handoffId, path }` |
 
 ---

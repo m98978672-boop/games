@@ -15,7 +15,10 @@ import { clamp } from '../core/math.js';
 import { encodeWire2Frame, decodeWire2Frame } from '../compress/wire2.js';
 
 export class AiTeamSuite {
-  constructor() {
+  // verifyWork — инъекция проверки завершения работы из движка:
+  // (workId) => ({ done: boolean, reason?: string }). Без неё «готово»
+  // принимать не на чём: реестр — это витрина, а не доказательство.
+  constructor({ verifyWork = null } = {}) {
     this.thoughts = new Map();
     this.hypotheses = new Map();
     this.channels = new Map([['general', []]]);
@@ -23,6 +26,7 @@ export class AiTeamSuite {
     this.tasks = new Map(); // CRDT-реестр задач (LWW по version)
     this.reports = [];
     this.seq = 1;
+    this.verifyWork = typeof verifyWork === 'function' ? verifyWork : null;
   }
 
   // -------------------- 1. tools.think.* --------------------
@@ -128,13 +132,57 @@ export class AiTeamSuite {
     return src.slice(-Math.max(1, Number(limit || 20)));
   }
 
+  /* Кто сказал «готово», обязан показать, ЧТО сделано. Иначе CRDT-реестр —
+     та же отписка, что и «я выполнил всё» в чате: задача помечается done по
+     слову любого агента, и оркестратор на неё опирается. */
+  static taskDoneEvidenceProblem(proof, workId) {
+    const text = String(proof || '').trim();
+    const words = text.split(/\s+/).filter(Boolean);
+    if (text.length >= 20 && words.length >= 4) return null;
+    if (workId) return 'нужен workId доведённой работы (аудит done)';
+    return `нужен proof конкретными словами (минимум 20 символов и 4 слова) или workId доведённой работы; получено: «${text.slice(0, 40)}»`;
+  }
+
   // CRDT LWW-слияние задач между несколькими ИИ-агентами
-  commUpsertTask({ id, title, status = 'open', owner = null, version = 1 } = {}) {
+  commUpsertTask({ id, title, status = 'open', owner = null, version = 1, workId = null, proof = '' } = {}) {
     const tid = String(id || `task_${this.seq++}`);
     const existing = this.tasks.get(tid);
     const ver = Number(version || 1);
     if (existing && existing.version > ver) {
       return { merged: false, keptVersion: existing.version, task: existing };
+    }
+    const wantsDone = String(status) === 'done';
+    let evidence = existing ? existing.evidence || null : null;
+    if (wantsDone) {
+      if (this.verifyWork && workId) {
+        // Единственный способ «done» по делу: аудит этой работы говорит
+        // done: true. Иначе задача остаётся open — как и должна.
+        let check = null;
+        try { check = this.verifyWork(String(workId)); } catch { check = null; }
+        if (!check || check.done !== true) {
+          return {
+            merged: false,
+            refused: true,
+            reason: `workId ${workId} не доведён: ${(check && check.reason) || 'аудит не пройден'}. Сначала work.finish с done: true, потом закрывай задачу.`,
+            task: existing || null,
+          };
+        }
+        evidence = { kind: 'work-audit', workId: String(workId), checkedAt: Date.now() };
+      } else if (!this.verifyWork && workId) {
+        // Верификатор не подключён: подтвердить нечем, поэтому — не принимаем.
+        return {
+          merged: false,
+          refused: true,
+          reason: 'проверка работ не подключена в этом движке: «done» без верификатора не принимается. Передай proof словами или дождись verifyWork.',
+          task: existing || null,
+        };
+      } else {
+        const problem = AiTeamSuite.taskDoneEvidenceProblem(proof, null);
+        if (problem) {
+          return { merged: false, refused: true, reason: problem, task: existing || null };
+        }
+        evidence = { kind: 'proof', proof: String(proof).trim(), checkedAt: Date.now() };
+      }
     }
     const task = {
       id: tid,
@@ -143,6 +191,7 @@ export class AiTeamSuite {
       owner: owner !== undefined ? owner : (existing?.owner ?? null),
       version: existing && existing.version === ver ? ver + 1 : ver,
       updatedAt: Date.now(),
+      ...(evidence ? { evidence } : {}),
     };
     this.tasks.set(tid, task);
     return { merged: true, task };
@@ -335,5 +384,193 @@ export class AiTeamSuite {
 
   bridgeVerifyWire2(frameBytes) {
     return decodeWire2Frame(frameBytes, { asJson: true });
+  }
+}
+
+/* Файловая доска задач (`comms/tasks/`) — то, что в документации описано
+   как comm.createTask/listTasks/claimTask/completeTask, но в движке не
+   существовало: агенты переносили файлы руками и писали «готово» без
+   единого основания. Здесь доска настоящая и подчиняется тому же правилу,
+   что и work.finish: done требует доказательства — аудит работы в этом
+   движке или конкретные слова, а не «готово». */
+export class CommsBoard {
+  constructor({ fs = null, path = null, dir = null, verifyWork = null } = {}) {
+    this.fs = fs;
+    this.path = path;
+    this.dir = dir;           // абсолютный путь к .../comms (папка tasks/ создаётся внутри)
+    this.verifyWork = typeof verifyWork === 'function' ? verifyWork : null;
+    this.seq = 1;
+  }
+
+  ready() { return Boolean(this.fs && this.path && this.dir); }
+
+  _folders() {
+    const p = this.path;
+    return {
+      open: this.path.join(this.dir, 'tasks', 'open'),
+      claimed: this.path.join(this.dir, 'tasks', 'claimed'),
+      done: this.path.join(this.dir, 'tasks', 'done'),
+    };
+  }
+
+  _ensure() {
+    for (const f of Object.values(this._folders())) {
+      this.fs.mkdirSync(f, { recursive: true });
+    }
+  }
+
+  _refuse(reason, extra = {}) {
+    return { ok: false, refused: true, reason, ...extra };
+  }
+
+  _readTask(folder, taskId) {
+    const file = this.path.join(folder, `${taskId}.json`);
+    if (!this.fs.existsSync(file)) return null;
+    try { return { task: JSON.parse(this.fs.readFileSync(file, 'utf8')), file }; } catch { return null; }
+  }
+
+  _writeMoved(folderFrom, folderTo, task, { md } = {}) {
+    this._ensure();
+    const jsonFrom = this.path.join(folderFrom, `${task.id}.json`);
+    const mdFrom = this.path.join(folderFrom, `${task.id}.md`);
+    const jsonTo = this.path.join(folderTo, `${task.id}.json`);
+    const mdTo = this.path.join(folderTo, `${task.id}.md`);
+    // Эксклюзивное создание в целевой папке: если кто-то уже занял/закрыл —
+    // не перетираем чужое.
+    this.fs.writeFileSync(jsonTo, JSON.stringify(task, null, 2), { encoding: 'utf8', flag: 'wx' });
+    this.fs.writeFileSync(mdTo, md, 'utf8');
+    this.fs.unlinkSync(jsonFrom);
+    try { this.fs.unlinkSync(mdFrom); } catch { /* md мог не быть */ }
+    return { jsonTo, mdTo };
+  }
+
+  static taskMarkdown(task) {
+    const ev = task.evidence
+      ? `- **Доказательства:** ${task.evidence.kind}${task.evidence.workId ? ` (workId ${task.evidence.workId})` : ''}${task.evidence.proof ? ` — «${task.evidence.proof}»` : ''}\n`
+      : '';
+    return `# ${task.title}\n\n- **ID:** ${task.id}\n- **Роль:** ${task.role || '—'}\n- **Статус:** ${task.status}\n- **Владелец:** ${task.ownerAgent || task.owner || '—'}\n${ev}\n## Что сделать\n\n${task.spec || '—'}\n\n## Ограничения\n\n${(task.constraints || []).map((c) => `- ${c}`).join('\n') || '—'}\n`;
+  }
+
+  /** Задача сформулирована конкретно или никак: без цели и критерия её нельзя принять. */
+  createTask({ title, role = null, spec = '', constraints = [], priority = 'normal' } = {}) {
+    if (!this.ready()) return this._refuse('доска задач недоступна в этом окружении (только Node с fs)');
+    const t = String(title || '').trim();
+    const s = String(spec || '').trim();
+    if (t.length < 4) return this._refuse('нужен заголовок задачи конкретными словами (минимум 4 символа)');
+    if (s.length < 20) return this._refuse('нужна спецификация конкретными словами (минимум 20 символов): что сделать и чем будет видно, что готово');
+    this._ensure();
+    const id = `TASK-${Date.now().toString(36)}-${String(this.seq++).padStart(3, '0')}`;
+    const task = {
+      id, title: t, role: role ? String(role) : null, spec: s,
+      constraints: Array.isArray(constraints) ? constraints.map(String).slice(0, 12) : [],
+      priority: String(priority), status: 'open', owner: null, ownerAgent: null,
+      version: 1, createdAt: Date.now(),
+    };
+    const f = this._folders().open;
+    this.fs.writeFileSync(this.path.join(f, `${id}.json`), JSON.stringify(task, null, 2), 'utf8');
+    this.fs.writeFileSync(this.path.join(f, `${id}.md`), CommsBoard.taskMarkdown(task), 'utf8');
+    return { created: true, taskId: id, path: this.path.join(f, `${id}.md`) };
+  }
+
+  listTasks({ status = 'open', role = null } = {}) {
+    if (!this.ready()) return this._refuse('доска задач недоступна в этом окружении (только Node с fs)');
+    const f = this._folders()[String(status)];
+    if (!f) return this._refuse(`status должен быть open|claimed|done, получено «${status}»`);
+    this._ensure();
+    const tasks = [];
+    for (const name of this.fs.readdirSync(f)) {
+      if (!name.endsWith('.json')) continue;
+      try {
+        const task = JSON.parse(this.fs.readFileSync(this.path.join(f, name), 'utf8'));
+        if (role && task.role !== role) continue;
+        tasks.push(task);
+      } catch { /* битый файл — не молчим, но и не роняем доску */ tasks.push({ id: name.replace(/\.json$/, ''), corrupt: true }); }
+    }
+    return { tasks, total: tasks.length, status: String(status) };
+  }
+
+  /** Взять задачу: перенос open → claimed с фиксацией владельца. */
+  claimTask({ taskId, agentId } = {}) {
+    if (!this.ready()) return this._refuse('доска задач недоступна в этом окружении (только Node с fs)');
+    const id = String(taskId || '').trim();
+    const agent = String(agentId || '').trim();
+    if (!id) return this._refuse('нужен taskId');
+    if (!agent) return this._refuse('нужен agentId: задача закрепляется за конкретным исполнителем');
+    const folders = this._folders();
+    const found = this._readTask(folders.open, id) || this._readTask(folders.claimed, id);
+    if (!found) return this._refuse(`задача ${id} не найдена ни в open/, ни в claimed/`);
+    if (this._readTask(folders.claimed, id)) {
+      const t = this._readTask(folders.claimed, id).task;
+      return { ok: false, refused: true, code: 'RC-501', reason: `задача ${id} уже занята: ${t.ownerAgent || 'неизвестно кем'}. Не перетирай чужое — возьми другую из open/.`, task: t };
+    }
+    const task = { ...found.task, status: 'claimed', owner: agent, ownerAgent: agent, version: Number(found.task.version || 1) + 1, claimedAt: Date.now() };
+    try {
+      this._writeMoved(folders.open, folders.claimed, task, { md: CommsBoard.taskMarkdown(task) });
+    } catch (err) {
+      if (err && err.code === 'EEXIST') {
+        return { ok: false, refused: true, code: 'RC-501', reason: `задача ${id} занята прямо сейчас — гонка за постановку. Возьми следующую из open/.` };
+      }
+      throw err;
+    }
+    return { claimed: true, taskId: id, ownerAgent: agent };
+  }
+
+  /* Закрыть задачу: done требует дела. Работа этого движка с аудитом done —
+     лучший аргумент; иначе конкретные слова (≥20 символов, ≥4 слова).
+     «готово» без таких слов задачу не закроет никогда. */
+  completeTask({ taskId, agentId, workId = null, proof = '', artifacts = [] } = {}) {
+    if (!this.ready()) return this._refuse('доска задач недоступна в этом окружении (только Node с fs)');
+    const id = String(taskId || '').trim();
+    const agent = String(agentId || '').trim();
+    if (!id) return this._refuse('нужен taskId');
+    if (!agent) return this._refuse('нужен agentId: закрывает исполнитель, а не «кто-нибудь»');
+    const folders = this._folders();
+    const found = this._readTask(folders.claimed, id);
+    if (!found) {
+      if (this._readTask(folders.open, id)) return this._refuse(`задача ${id} ещё ничья: сначала comm.claimTask({ taskId: "${id}", agentId: "${agent}" })`);
+      if (this._readTask(folders.done, id)) return this._refuse(`задача ${id} уже в done/`);
+      return this._refuse(`задача ${id} не найдена`);
+    }
+    const task = found.task;
+    if (task.ownerAgent && task.ownerAgent !== agent) {
+      return this._refuse(`задача ${id} закреплена за ${task.ownerAgent}: закрывает её исполнитель, а не ${agent}`);
+    }
+    let evidence = null;
+    if (workId) {
+      if (!this.verifyWork) {
+        return this._refuse('верификатор работ не подключён: done по workId подтвердить нечем — передай proof словами');
+      }
+      let check = null;
+      try { check = this.verifyWork(String(workId)); } catch { check = null; }
+      if (!check || check.done !== true) {
+        // Задача остаётся claimed: доделывай — и закрывай.
+        return this._refuse(`работа ${workId} не доведена: ${(check && check.reason) || 'аудит не пройден'}. Задача остаётся в claimed/ — закрой пункты из аудита и повтори.`);
+      }
+      evidence = { kind: 'work-audit', workId: String(workId), checkedAt: Date.now() };
+    } else {
+      const text = String(proof || '').trim();
+      const words = text.split(/\s+/).filter(Boolean);
+      if (text.length < 20 || words.length < 4) {
+        return this._refuse(`нужен workId доведённой работы или proof конкретными словами (минимум 20 символов и 4 слова); получено «${text.slice(0, 40)}». «Готово» задачей не считается.`);
+      }
+      evidence = { kind: 'proof', proof: text, checkedAt: Date.now() };
+    }
+    const doneTask = {
+      ...task,
+      status: 'done',
+      evidence,
+      artifacts: Array.isArray(artifacts) ? artifacts.map(String).slice(0, 20) : [],
+      version: Number(task.version || 1) + 1,
+      completedAt: Date.now(),
+    };
+    try {
+      this._writeMoved(folders.claimed, folders.done, doneTask, { md: CommsBoard.taskMarkdown(doneTask) });
+    } catch (err) {
+      if (err && err.code === 'EEXIST') {
+        return this._refuse(`задача ${id} уже закрыта (файл в done/ существует)`);
+      }
+      throw err;
+    }
+    return { completed: true, taskId: id, status: 'done', evidence };
   }
 }

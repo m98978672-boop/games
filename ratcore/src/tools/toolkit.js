@@ -72,7 +72,7 @@ import { PhysicsWorld } from '../modules/phys.js';
 import { NavigationSystem } from '../modules/nav.js';
 import { EnvironmentSystem } from '../modules/env.js';
 import { synthesizeSoundPCM, AcousticWorld } from '../modules/audio.js';
-import { AiTeamSuite } from '../packs/ai-team.js';
+import { AiTeamSuite, CommsBoard } from '../packs/ai-team.js';
 import { DestructionSystem } from '../packs/destruction.js';
 import { MultiplayerSession, encodeInput12, decodeInput12 } from '../packs/multiplayer.js';
 import { NarrativeSuite } from '../packs/narrative.js';
@@ -155,6 +155,46 @@ const vault = createToolGuardVault();
   let envSystem = null;
   let acousticWorld = null;
   let aiTeamSuite = null;
+  let commsBoard = null;
+  const getCommsBoard = () => {
+    if (commsBoard) return commsBoard;
+    try {
+      if (typeof process === 'undefined' || !process.versions || !process.versions.node) return null;
+      const gfs = process.getBuiltinModule ? process.getBuiltinModule('node:fs') : null;
+      const gp = process.getBuiltinModule ? process.getBuiltinModule('node:path') : null;
+      const gu = process.getBuiltinModule ? process.getBuiltinModule('node:url') : null;
+      if (!gfs || !gp || !gu) return null;
+      // Корень борда — сам ratcore/, независимо от cwd (тесты запускаются из tests/).
+      // import.meta.url = .../ratcore/src/tools/toolkit.js → вверх три уровня → .../ratcore
+      // RATCORE_COMMS_DIR — для тестов и стендов: пишем на свою доску, не трогая боевую.
+      const root = process.env.RATCORE_COMMS_DIR
+        ? process.env.RATCORE_COMMS_DIR
+        : gp.dirname(gp.dirname(gp.dirname(gu.fileURLToPath(import.meta.url))));
+      const dir = process.env.RATCORE_COMMS_DIR ? root : gp.join(root, 'comms');
+      commsBoard = new CommsBoard({
+        fs: gfs, path: gp, dir,
+        verifyWork: (workId) => {
+          const s = workLedger.get(workId);
+          if (!s) return { done: false, reason: 'неизвестная работа (id из этого движка?)' };
+          const audit = auditSession(s);
+          return audit.done
+            ? { done: true }
+            : { done: false, reason: `аудит не пройден: ${audit.problems.join('; ')}` };
+        },
+      });
+      return commsBoard;
+    } catch {
+      return null;
+    }
+  };
+  const boardTool = (name, fn) => wrapTool(name, (args) => {
+    const board = getCommsBoard();
+    if (!board) {
+      throw new RatCoreError('RC-503', 'доска задач доступна только в Node.js: файловый транспорт comms/tasks/',
+        'В браузере используй in-memory реестр: comm.upsertTask (там тоже нужен workId или proof).');
+    }
+    return fn(board, args);
+  });
   let destructionSys = null;
   let multiplayerSys = null;
   let narrativeSys = null;
@@ -511,7 +551,7 @@ const vault = createToolGuardVault();
   const isMetaTool = (name) =>
     name === 'work.step' || name === 'work.finish' || name === 'work.audit'
     || name === 'work.rules' || name === 'work.guessType' || name === 'work.depose'
-    || name.startsWith('conduct.');
+    || name.startsWith('conduct.') || name.startsWith('comm.');
 
   const continueHint = (id) =>
     `Продолжай эту же работу ${id}: все следующие вызовы передавай с { workId: "${id}" } — без него они в журнал не попадут и финал снова не пройдёт.`;
@@ -3871,7 +3911,21 @@ const vault = createToolGuardVault();
 
     // Пакет pack:ai-team (think, guess, comm, bugs, bridge)
     if (['think', 'guess', 'comm', 'bugs', 'bridge'].includes(branch)) {
-      if (!aiTeamSuite) aiTeamSuite = new AiTeamSuite();
+      // Реестр задач обязан принимать «done» только по делу: аудит работы
+      // из журнала — done: true, иначе отказ. Так «я выполнил всё» в
+      // командном канале не может закрыть задачу без работы.
+      if (!aiTeamSuite) {
+        aiTeamSuite = new AiTeamSuite({
+          verifyWork: (workId) => {
+            const s = workLedger.get(workId);
+            if (!s) return { done: false, reason: 'неизвестная работа (id из этого движка?)' };
+            const audit = auditSession(s);
+            return audit.done
+              ? { done: true }
+              : { done: false, reason: `аудит не пройден: ${audit.problems.join('; ')}` };
+          },
+        });
+      }
       if (branch === 'think') {
         return {
           start: wrapTool('think.start', (args, ctx) => aiTeamSuite.thinkStart({ ...args, agentId: ctx.agentId })),
@@ -3893,6 +3947,10 @@ const vault = createToolGuardVault();
           post: wrapTool('comm.post', (args, ctx) => aiTeamSuite.commPost({ ...args, from: args.from || ctx.agentId })),
           read: wrapTool('comm.read', (args) => aiTeamSuite.commRead(args)),
           upsertTask: wrapTool('comm.upsertTask', (args) => aiTeamSuite.commUpsertTask(args)),
+          createTask: boardTool('comm.createTask', (board, args) => board.createTask(args)),
+          listTasks: boardTool('comm.listTasks', (board, args) => board.listTasks(args)),
+          claimTask: boardTool('comm.claimTask', (board, args) => board.claimTask(args)),
+          completeTask: boardTool('comm.completeTask', (board, args) => board.completeTask(args)),
           status: wrapTool('comm.status', () => ({ branch: 'comm', enabled: true, tasks: aiTeamSuite.tasks.size })),
         };
       }
