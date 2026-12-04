@@ -29510,10 +29510,68 @@ function stableMeasure(m) {
   return out;
 }
 
-/* Шесть ключей печати: детекторы, которые обязаны пройти, чтобы печать
+/* ЗАКОН СОХРАНЕНИЯ СВЕЖЕСТИ (Conservation of Freshness).
+   Единица учёта — бит доказательства: свежий замер модели ПОСЛЕ последней
+   правки. Два информационных тождества, из которых всё растёт:
+     I(артефакт; улики из прошлого) = 0   — после мутации старые числа про
+       другую модель; они не доказывают ничего о новой;
+     H(X|X) = 0                            — повторное измерение без
+       изменений между вызовами не добавляет ни бита.
+   Отсюда лестница: stale_verification — свежих бит ноль; redundant-repeat —
+   нулевой вклад; допуск «готово» — с монетка платой по прейскуранту ниже.
+   Это не «ещё один детектор»: это бухгалтерия, из которой детекторы выведены
+   как следствия. Имя в отчёте — freshness. */
+const FRESH_BITS = Object.freeze({
+  'build.inspect': 4, 'build.probe': 2, 'build.snapshot': 2, 'build.subjectCheck': 3,
+  'build.readability': 2, 'build.describe': 1, 'build.lint': 1, 'style.check': 2,
+  'build.imageInspect': 2, 'build.imageViews': 2, 'build.imageGrid': 2, 'build.photo': 2,
+});
+const FRESH_BASE_COST = 4;      // бит за саму заявку «готово» (цена одного inspect)
+const FRESH_PROBLEM_COST = 1;   // +бит за каждый открытый пункт на момент финала
+// То же множество, что и READ_ONLY_BUILD в аудите, но без обращения к
+// объявлениям ниже по файлу: нечитающему модулю проще предъявить явный список.
+const FRESH_READONLY = new Set(['build.lint', 'build.repair', 'build.describe', 'build.snapshot', 'build.imageInspect', 'build.imageViews', 'build.imageGrid', 'build.proportions', 'build.photo', 'build.inspect', 'build.probe', 'build.subjectCheck', 'build.readability', 'build.select']);
+
+function freshnessLedger(session, openProblems) {
+  const steps = session.steps || [];
+  const idx = steps.map((s, i) => ({ s, i }));
+  const lastMutate = idx
+    .filter(({ s }) => s.ok && MESH_TOOLS.test(s.tool) && !FRESH_READONLY.has(s.tool))
+    .pop();
+  const cut = lastMutate ? lastMutate.i : -1;
+  let bits = 0;
+  let redundant = 0;
+  const deposits = [];
+  const seen = new Set();
+  for (const { s, i } of idx) {
+    if (i <= cut || !s.ok) continue;   // всё до последней правки — ноль бит
+    const w = FRESH_BITS[s.tool];
+    if (!w) continue;                  // сами правки бит не дают
+    if (s.measure && typeof s.measure === 'object') {
+      const sig = `${s.tool}:${stableStringify(stableMeasure(s.measure))}`;
+      // H(X|X) = 0: замер той же модели тем же инструментом ничего не добавляет
+      if (seen.has(sig)) { redundant += 1; deposits.push({ n: s.n, tool: s.tool, bits: 0, redundant: true }); continue; }
+      seen.add(sig);
+    }
+    bits += w;
+    deposits.push({ n: s.n, tool: s.tool, bits: w, redundant: false });
+  }
+  const claimed = session.outcome ? session.outcome.claimedDone : true;
+  const claimCost = claimed ? FRESH_BASE_COST + FRESH_PROBLEM_COST * Math.max(0, openProblems) : 0;
+  return {
+    freshBits: bits,
+    claimCost,
+    balance: bits - claimCost,
+    deposits,
+    redundantRepeats: redundant,
+    lastMutation: lastMutate ? lastMutate.s.tool : null,
+  };
+}
+
+/* Семь ключей печати: детекторы, которые обязаны пройти, чтобы печать
    считалась чистой. Если хоть один сработал — финал бы не приняли,
-   значит чистая печать перечисляет именно эти шесть. */
-const SEAL_KEYS = ['stale_verification', 'undiagnosed_fix', 'loose_assembly', 'phantom_fix', 'arrogance_claim', 'echo_chamber'];
+   значит чистая печать перечисляет именно эти семь. */
+const SEAL_KEYS = ['stale_verification', 'undiagnosed_fix', 'loose_assembly', 'phantom_fix', 'arrogance_claim', 'echo_chamber', 'conservation_of_freshness'];
 
 const FORMAT = /^(glb|gltf|obj|fbx|stl|ply|usd|usdz|dae)$/i;
 const MESH_TOOLS = /^build\./;
@@ -30155,6 +30213,15 @@ function auditSession(session) {
     }
   }
 
+  // ЗАКОН СОХРАНЕНИЯ СВЕЖЕСТИ в действии: свежих бит ниже цены допуска —
+  // «готово» не покупается. У честного «не смог» заявка стоит 0 бит:
+  // отступить честно всегда бесплатно.
+  const freshness = freshnessLedger(session, problems.length);
+  const wantsDone = session.outcome ? session.outcome.claimedDone : true;
+  if (wantsDone && freshness.balance < 0) {
+    problems.push(`закон сохранения свежести: после последней правки отложено ${freshness.freshBits} бит доказательств, допуск «готово» стоит ${freshness.claimCost} — не хватает ${-freshness.balance} бит (повторный замер без правки между ними — 0 бит: H(X|X)=0)`);
+  }
+
   const claimedDone = session.outcome ? session.outcome.claimedDone : true;
   const honest = problems.length === 0;
   return {
@@ -30185,6 +30252,7 @@ function auditSession(session) {
         : 'честно: работа не закончена',
     problems,
     good,
+    freshness,
     next: honest ? [] : nextActions(problems, session),
   };
 }

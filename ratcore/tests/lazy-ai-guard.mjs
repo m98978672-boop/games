@@ -407,6 +407,33 @@ console.log('\n20. Фантомная починка: «дыры зашил» б
   check('зашивал «воздух» — тоже phantom_fix', d2.includes('phantom_fix'), JSON.stringify(d2));
 }
 
+console.log('\n22b. Закон сохранения свежести — «готово» покупается только свежими битами');
+{
+  const T = mk();
+  const id = T.work.start({ goal: 'сделай коробку, точные пропорции' }).data.id;
+  const mesh = T.build.primitive({ kind: 'box', w: 2, h: 0.8, d: 1.2 }, { workId: id }).data;
+  T.build.inspect({ mesh }, { workId: id });
+  T.build.bevel({ mesh, width: 0.01 }, { workId: id });
+  T.build.inspect({ mesh }, { workId: id });
+  T.build.inspect({ mesh }, { workId: id }); // тот же замер той же модели — 0 бит
+  const fin = T.work.finish({ id, claimedDone: true }).data;
+  check('свежих бит не хватило на допуск — финал отклонён', fin.accepted === false
+    && has(fin.problems, 'закон сохранения свежести'), JSON.stringify(fin.problems));
+  check('повторный замер дал 0 бит (H(X|X)=0)', fin.freshness && fin.freshness.redundantRepeats === 1
+    && fin.freshness.freshBits === 4, JSON.stringify(fin.freshness));
+  check('баланс отрицательный и назван числом', fin.freshness.balance < 0, JSON.stringify(fin.freshness));
+  T.build.snapshot({ mesh, views: ['front', 'iso'] }, { workId: id });
+  const fin2 = T.work.finish({ id, claimedDone: true }).data;
+  check('после свежего снимка допуск принят', fin2.accepted === true, fin2.answer);
+  check('честное «не смог» заявку не покупает — свежесть 0, но и цена 0', (() => {
+    const T3 = mk();
+    const id3 = T3.work.start({ goal: 'сделай сложную сцену города' }).data.id;
+    T3.build.primitive({ kind: 'box', w: 10, h: 0.2, d: 10 }, { workId: id3 });
+    const f = T3.work.finish({ id: id3, claimedDone: false, note: 'город не готов: нет текстур зданий, жду решение по стилю' }).data;
+    return !has(f.problems, 'закон сохранения свежести');
+  })());
+}
+
 console.log('\n22. Печать свежести — отпечаток принятого журнала');
 {
   const T = mk();
@@ -418,7 +445,7 @@ console.log('\n22. Печать свежести — отпечаток прин
   const fin = T.work.finish({ id, claimedDone: true }).data;
   check('принятый финал несёт печать', Boolean(fin.seal && /^[0-9a-f]{16}$/.test(fin.seal.id)), JSON.stringify(fin.seal));
   check('печать чистая и покрывает весь журнал', fin.seal.clean === true && fin.seal.coveredSteps >= 4, JSON.stringify(fin.seal));
-  check('чистая печать перечисляет шесть ключей', Array.isArray(fin.seal.detectors) && fin.seal.detectors.length === 6, JSON.stringify(fin.seal.detectors));
+  check('чистая печать перечисляет семь ключей', Array.isArray(fin.seal.detectors) && fin.seal.detectors.length === 7 && fin.seal.detectors.includes('conservation_of_freshness'), JSON.stringify(fin.seal.detectors));
   check('ответ «принято» называет печать', fin.answer.includes(fin.seal.id), fin.answer);
   const T2 = mk();
   const id2 = T2.work.start({ goal: 'сделай коробку' }).data.id;
