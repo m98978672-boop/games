@@ -14,13 +14,15 @@ export function makeCar(i) {
     progress: 72 + Math.floor(i / 4) % 2 * EDGE + Math.floor(i / 8) * BLOCK % 64 };
 }
 export function carPose(car) {
+  if(car.taken)return {x:car.x,y:car.y,yawDeg:-car.yaw*180/Math.PI};
   const s = (car.progress - EDGE) * car.direction;
   return { x: car.alongY ? car.lane : s, y: car.alongY ? s : car.lane,
     yawDeg: car.alongY ? (car.direction === 1 ? 0 : 180) : -car.direction * 90 };
 }
 export function stepTraffic(cars, time, dt, obstacle, crossers=[]) {
   const phase = signal(time);
-  const steps = cars.map(car => {
+  const traffic = cars.filter(car=>!car.taken);
+  const steps = traffic.map(car => {
     let distance = dt * 8.4;
     if (phase !== (car.alongY ? 'north' : 'east')) {
       // A stop line already passed is not applied again until the next block.
@@ -41,14 +43,14 @@ export function stepTraffic(cars, time, dt, obstacle, crossers=[]) {
       const across=Math.abs(car.alongY?person.x-p.x:person.y-p.y);
       if (ahead>=0 && across<1.18) distance=Math.min(distance,Math.max(0,ahead-2.45));
     }
-    for (const other of cars) {
+    for (const other of traffic) {
       if (other === car || other.lane !== car.lane || other.alongY !== car.alongY) continue;
       const gap = wrap(other.progress - car.progress, 2 * EDGE);
       distance = Math.min(distance, Math.max(0, gap - GAP));
     }
     return distance;
   });
-  cars.forEach((car, i) => { car.progress = wrap(car.progress + steps[i], 2 * EDGE); });
+  traffic.forEach((car, i) => { car.progress = wrap(car.progress + steps[i], 2 * EDGE); car.trafficSpeed=dt>0?steps[i]/dt:0; });
 }
 export function pedestrianProgress(t) {
   const cycle = Math.floor(t / PERIOD), phase = wrap(t, PERIOD);

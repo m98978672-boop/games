@@ -100,3 +100,8 @@
 #weapon-flash{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(circle at 54% 63%,#ffdd8277,transparent 28%)}#weapon-flash.fire{animation:weapon-flash .18s ease-out}@keyframes weapon-flash{0%{opacity:1}100%{opacity:0}}
 @media(pointer:coarse) and (max-width:620px){.weapon-controls{left:14px;bottom:180px;max-width:150px}.weapon-controls button{padding:7px;font-size:11px}}
 @media(prefers-reduced-motion:reduce){#weapon-flash.fire{animation:none}}
+
+.nav #import-toggle{font-weight:800;padding:0 9px}
+.import-dialog a{color:#d7f58a}.import-choice{display:inline-block;position:relative;background:#d7f58a;color:#101e24;border-radius:5px;padding:12px;font-weight:700;cursor:pointer}.import-choice input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.import-choice:focus-within{outline:2px solid #fff;outline-offset:3px}.import-options{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:14px}.import-options select{background:#30494e;color:#fff;border:1px solid #91ada0;border-radius:4px;padding:5px}.import-dialog #import-reset{background:#334d51;color:#fff;border:1px solid #77998c;border-radius:4px;padding:8px}.import-dialog form{margin-top:16px}.import-dialog #import-status{font-size:13px;color:#e3efc4;overflow-wrap:anywhere}
+
+.import-dialog .import-close{float:right;margin:0}.import-close button{font-size:24px;line-height:1;border:0;background:transparent;color:#edf0e7;padding:0 3px}
