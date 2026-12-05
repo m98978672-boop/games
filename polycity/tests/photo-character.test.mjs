@@ -24,7 +24,7 @@ test('модель головы действительно строится из
  const bollard=buildPhotoBollard(tools.build,bollardImages);let placements=0;
  assert.ok(inspection.ok);assert.ok(inspection.data.watertight);assert.equal(inspection.data.defects.tJunctions,0);
  let seen=[];const rng=createRng(7742);
- const city=createCity({...tools,build:{...tools.build,placeEntity(args){if(args.id.endsWith(':head'))seen.push({id:args.id,mesh:args.mesh});if(args.mesh.id===bollard.id){placements++;const ground=args.id.startsWith('park-photo:')?1.27:1.25;assert.ok(Math.abs(args.h+args.mesh.bounds.minY-ground)<1e-6);}return tools.build.placeEntity(args);}}},()=>rng.next(),{photoHead:mesh,photoBollard:bollard});
+ const city=createCity({...tools,build:{...tools.build,placeEntity(args){if(args.id.endsWith(':head') && args.mesh.id===mesh.id)seen.push({id:args.id,mesh:args.mesh});if(args.mesh.id===bollard.id){placements++;const ground=args.id.startsWith('park-photo:')?1.27:1.25;assert.ok(Math.abs(args.h+args.mesh.bounds.minY-ground)<1e-6);}return tools.build.placeEntity(args);}}},()=>rng.next(),{photoHead:mesh,photoBollard:bollard});
  assert.ok(placements>0);
  assert.deepEqual(seen.map(x=>x.id),['walk-0:head','customer:cafe:browse0:head']);
  assert.ok(seen.every(x=>x.mesh.id===mesh.id));

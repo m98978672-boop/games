@@ -17,7 +17,7 @@ const rng = createRng(7742);
 const inspected = new Map(), entityMeshes=new Map(), crowdMeshIds=new Set(), pedestrianBodies=[];
 let crowdEntities=0;
 const city = createCity({ build: { ...T.build, placeEntity: args=>{if(args.id.startsWith('walk-')){crowdMeshIds.add(args.mesh.id);crowdEntities++;}if(args.id==='walk-0:leg:1'||args.id==='walk-0:shin:1'||args.id==='signals:0:0')entityMeshes.set(args.id,args.mesh);return T.build.placeEntity(args);}, fromRecipe: args => {
-  if (['near:-1,0', 'far:-1,0', 'base:1,1', 'ground', 'walk-1:body', 'cross:0:0:body'].includes(args.modelId)) inspected.set(args.modelId, args.ops);
+  if (['near:-1,0', 'far:-1,0', 'base:1,1', 'base:-1,-1', 'ground', 'walk-1:body', 'cross:0:0:body'].includes(args.modelId)) inspected.set(args.modelId, args.ops);
   if (/^(walk-|cross:|npc:|customer:|police|sparring-partner|dockworker|floor-npc:|taxi-passenger).*:body$/.test(args.modelId)) pedestrianBodies.push(args);
   return T.build.fromRecipe(args);
 }}, anim: T.anim }, () => rng.next());
@@ -149,11 +149,15 @@ test('у пешеходов две руки, две ноги и согласов
   assert.ok(people.length >= 150, `only ${people.length} pedestrians`);
   for (const person of people) {
     const id = person.id.replace(/:body$/, '');
-    const left = actors.get(`${id}:arm:-1`).pose(25);
-    const right = actors.get(`${id}:arm:1`).pose(25);
-    const leg = actors.get(`${id}:leg:-1`).pose(25);
-    assert.ok(Math.abs(left.pitchDeg + right.pitchDeg - 2*person.pose(25).pitchDeg) < 1e-8);
-    assert.ok(left.pitchDeg * leg.pitchDeg < 0);
+    // Pick a walking frame: an occasional stopped shoe-adjustment is not gait.
+    const t=[25,26,27,28,29,30].find(t=>{
+      const body=person.pose(t),arm=actors.get(`${id}:arm:-1`).pose(t),leg=actors.get(`${id}:leg:-1`).pose(t);
+      const other=actors.get(`${id}:arm:1`).pose(t);
+      return (arm.pitchDeg-body.pitchDeg)*(leg.pitchDeg-body.pitchDeg)<-1e-8 && Math.abs(arm.pitchDeg+other.pitchDeg-2*body.pitchDeg)<1e-8;
+    });
+    assert.notEqual(t,undefined,id);
+    const body=person.pose(t),left=actors.get(`${id}:arm:-1`).pose(t),right=actors.get(`${id}:arm:1`).pose(t);
+    assert.ok(Math.abs(left.pitchDeg + right.pitchDeg - 2*body.pitchDeg) < 1e-8);
     assert.ok(actors.has(`${id}:leg:1`));
     assert.ok(Math.abs(Math.hypot(left.x - right.x, left.y - right.y)-.410)<1e-8);
   }
@@ -377,17 +381,19 @@ test('ручник, ущерб, ремонт и эвакуация сохран�
   assert.equal(vehicleBlocks(van,van.x,van.y+1.6),false);
 });
 
-test('новые парковые объекты блокируют свои габариты, центральная дорожка открыта', () => {
+test('парки сохраняют скамьи и открытый проход без случайных сооружений', () => {
   const parks=city.map.filter(b=>b.isPark);
   assert.ok(parks.length>=12);
   for(const {x,y} of parks){
-    assert.ok(blocked(city,x-5,y-5));
-    assert.ok(blocked(city,x+5.7,y-5));
-    assert.ok(blocked(city,x+4.2,y+6));
+    assert.ok(blocked(city,x-5,y+2));
+    assert.ok(blocked(city,x+5,y+2));
     assert.equal(blocked(city,x,y-5),false);
+    assert.equal(blocked(city,x-5,y-5),false);
   }
+  const trees=inspected.get('base:-1,-1').filter(op=>op.args.color==='#776657');
+  assert.ok(trees.length>=4);
+  for(const t of trees) assert.ok(t.args.h>=3.0, 'ствол должен доходить до кроны');
 });
-
 
 test('прохожий останавливается у игрока, а удар меняет анимацию и ненадолго останавливает маршрут',()=>{
   const state=createResident(), motion=t=>({x:0,y:t}), player={x:0,y:1,yaw:0};
@@ -427,19 +433,11 @@ test('движущийся автомобиль наносит урон, сто�
   assert.equal(car.progress,157.55);
 });
 
-test('модели из трёх ракурсов размещены в 15 парках и блокируют проход через корпус',()=>{
-  const parks=city.chunks.filter(c=>c.nearProps.some(id=>id.startsWith('park-photo')));
-  assert.equal(parks.length,15);
-  for(const p of parks) {
-    const px=p.x===-16&&p.y===-16?4.8:-4.8;
-    assert.ok(blocked(city,p.x+px,p.y+5.1));
-    assert.equal(p.nearProps.length,1);
-  }
-});
-
-test('все кварталы получили реконструированные объекты, всего не меньше 170',()=>{
-  assert.equal(city.chunks.filter(c=>c.nearProps.length>0).length,100);
-  assert.ok(city.chunks.reduce((n,c)=>n+c.nearProps.length,0)>=170);
+test('вместо случайных предметов — выборочные уличные урны, ящики и столбики',()=>{
+  assert.equal(city.chunks.some(c=>c.nearProps.some(id=>id.startsWith('park-photo'))),false);
+  assert.ok(city.chunks.filter(c=>c.nearProps.length>0).length<40);
+  assert.ok(city.streetLabels.length>=10);
+  assert.ok(city.streetLabels.every(p=>['Скамейка','Почтовый ящик','Урна с крышкой','Ограничительный столбик'].includes(p.name)));
 });
 
 test('тренировочный импульс ограничен площадкой, направлением и паузой; партнёр падает и встаёт',()=>{
@@ -462,7 +460,7 @@ test('старт вне машин и твёрдых объектов, доро�
   assert.equal(blocked(city,SPAWN.x,SPAWN.y,.62),false);
   assert.equal(vehicleBlocks(city.van,SPAWN.x,SPAWN.y,.62),false);
   assert.ok(Math.hypot(SPAWN.x-city.van.x,SPAWN.y-city.van.y)<3.1);
-  assert.equal(city.streetLabels.length,185);
+  assert.ok(city.streetLabels.length>=10 && city.streetLabels.length<50);
   assert.ok(city.streetLabels.every(p=>p.name && blocked(city,p.x,p.y)));
 });
 
@@ -623,4 +621,33 @@ test('чужой седан и сервис доступны без статич
 
 test('большой уличный поток использует общие меши вместо копирования геометрии',()=>{
  assert.ok(crowdEntities>=1000);assert.ok(crowdMeshIds.size<crowdEntities/3,`${crowdMeshIds.size}/${crowdEntities}`);
+});
+
+test('покупатели ходят в свободных проходах и не пересекаются между собой', async()=>{
+  const {SHOPS}=await import('../economy.js');
+  for(const shop of SHOPS){
+    const people=city.people.filter(p=>p.id.startsWith(`customer:${shop.id}`));
+    assert.equal(people.length,3,shop.id);
+    for(let t=0;t<150;t+=.1){
+      const poses=people.map(p=>p.pose(t));
+      for(let i=0;i<poses.length;i++){
+        const p=poses[i];assert.equal(blocked(city,p.x,p.y,.34),false,`${people[i].id} ${t} ${p.x},${p.y}`);
+        for(let j=i+1;j<poses.length;j++)assert.ok(Math.hypot(p.x-poses[j].x,p.y-poses[j].y)>=.74,`${people[i].id} / ${people[j].id} ${t}`);
+      }
+    }
+  }
+});
+
+test('житель ходит по свободному коридору всех этажей и ждёт игрока',async()=>{
+  const {FLOOR_NPC,nearestNpc}=await import('../npcs.js');
+  const resident=city.floorResident,initial=resident.pose(0);
+  assert.notEqual(resident.pose(1.5).y,initial.y);
+  for(const entry of city.entries.filter(e=>!e.walkIn)){
+    const layout=buildingInterior(entry.id);
+    for(let t=0;t<10;t+=.1){const p=resident.pose(t);assert.equal(furnitureBlocked(layout,p.x,p.y,.5),false,`${entry.name} ${t}`);}
+  }
+  const p=resident.pose(20);resident.step(20,.1,()=>true);
+  const frozen=resident.pose(20.1);assert.ok(Math.hypot(p.x-frozen.x,p.y-frozen.y)<1e-8);
+  const near=nearestNpc([{...FLOOR_NPC,...frozen}],{x:frozen.x,y:frozen.y-1});
+  assert.equal(near.id,FLOOR_NPC.id);assert.equal(near.y,frozen.y);
 });
