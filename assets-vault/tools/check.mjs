@@ -74,12 +74,25 @@ export function checkVault(vaultRoot) {
     need(typeof e.title === 'string' && e.title.trim(), 'title пуст');
     need(typeof e.author === 'string' && e.author.trim(), 'author пуст — без автора нет атрибуции');
     need(typeof e.license === 'string' && e.license.trim(), 'license пуст');
+    // разрешение владельца легализует ассет любой лицензии (это и есть «дыра»: слово владельца)
+    const permissionOk = !!e.permission && typeof e.permission === 'object'
+      && typeof e.permission.from === 'string' && e.permission.from.trim().length >= 2
+      && typeof e.permission.received === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(e.permission.received)
+      && typeof e.permission.scope === 'string' && e.permission.scope.trim().length >= 10
+      && typeof e.permission.where === 'string' && e.permission.where.trim().length >= 4;
+    if (e.permission && !permissionOk) {
+      problems.push(`${tag}: permission оформлен криво — нужны from, received (YYYY-MM-DD), scope (≥10 символов), where`);
+    }
     const isNC = NC_LICENSES.includes(e.license);
-    if (e.license && !ALLOWED_LICENSES.includes(e.license) && !isNC) problems.push(`${tag}: ${REJECTED_WHY(e.license)}`);
+    const licenseBlocked = e.license && !ALLOWED_LICENSES.includes(e.license) && !isNC;
+    if (licenseBlocked && !permissionOk) problems.push(`${tag}: ${REJECTED_WHY(e.license)} — либо разрешение владельца (tools/ask-permissions.mjs --mark-approved)`);
+    if (licenseBlocked && permissionOk) {
+      notes.push(`${tag}: используется по разрешению владельца от ${e.permission.received} (${e.permission.scope.trim().slice(0, 80)})`);
+    }
     if (isNC) {
-      if (e.useCase !== 'non-commercial') {
-        problems.push(`${tag}: ${e.license} допустима только при useCase: "non-commercial" — проект обязан быть некоммерческим, и это обязано быть заявлено в реестре`);
-      } else {
+      if (e.useCase !== 'non-commercial' && !permissionOk) {
+        problems.push(`${tag}: ${e.license} допустима только при useCase: "non-commercial" — проект обязан быть некоммерческим и это обязано быть заявлено в реестре (или нужно разрешение владельца)`);
+      } else if (e.useCase === 'non-commercial' && !permissionOk) {
         notes.push(`${tag}: NC + useCase=non-commercial — условие лицензии выполнено (не обход, а соблюдение); атрибуция обязательна`);
       }
     }
@@ -116,6 +129,8 @@ export function checkVault(vaultRoot) {
     // документация хранилища в корне — не ассеты
     if (!rel.includes('/') && extname(rel).toLowerCase() === '.md') continue;
     if (rel.startsWith('tests/') || rel.startsWith('tools/')) continue;
+    // реестр запросов разрешений — учёт, не ассеты
+    if (rel.startsWith('permissions/')) continue;
     if (rel.startsWith('incoming/')) { notes.push(`карантин (не используется, не одобрен): ${rel}`); continue; }
     if (!registered.has(rel)) problems.push(`неучтённый файл вне реестра: ${rel} — добавь в registry.json или удали`);
   }

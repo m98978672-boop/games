@@ -23,7 +23,6 @@ function makeVault(registry, files = {}) {
   writeFileSync(join(dir, 'registry.json'), JSON.stringify(registry, null, 2));
   return dir;
 }
-const file = { path: 'packs/crate.png' };
 const bytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
 
 // 1. пустой реестр — чисто
