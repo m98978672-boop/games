@@ -304,8 +304,12 @@
       quality: 'all',
       sort: 'popular',
       uncensored: true,
+      adultFilter: '',
       page: 1,
     }, state, overrides);
+
+    const adultFilter = merged.adultFilter || (merged.uncensored === false ? 'safe' : 'all');
+    const isUncensored = adultFilter !== 'safe';
 
     const activeTags = Array.isArray(merged.tags) ? merged.tags : [];
     const rawParts = [String(merged.query || '').trim(), ...activeTags.map((t) => `#${t}`)].filter(Boolean);
@@ -337,9 +341,10 @@
       qualityLabel: QUALITY_LABELS[merged.quality] || QUALITY_LABELS.all,
       sort: merged.sort || 'popular',
       sortLabel: SORT_LABELS[merged.sort] || SORT_LABELS.popular,
-      uncensored: merged.uncensored !== false,
-      safe: merged.uncensored !== false ? 'off' : 'on',
-      nsfw: merged.uncensored !== false ? 'both' : 'false',
+      adultFilter,
+      uncensored: isUncensored,
+      safe: isUncensored ? 'off' : 'on',
+      nsfw: adultFilter === 'safe' ? 'false' : (adultFilter === 'only18' ? 'true' : 'both'),
       slug: toSlug(slugBase),
       tagSlug: toSlug(tag),
       page: String(merged.page || 1),
@@ -370,6 +375,7 @@
     if (merged.quality && merged.quality !== 'all') params.set('qual', merged.quality);
     if (merged.sort && merged.sort !== 'popular') params.set('sort', merged.sort);
     if (merged.webEngine && merged.webEngine !== 'all') params.set('eng', merged.webEngine);
+    if (merged.adultFilter && merged.adultFilter !== 'all') params.set('age', merged.adultFilter);
     const qs = params.toString();
     return qs ? `#/?${qs}` : '#/';
   }
@@ -389,6 +395,7 @@
       quality: params.get('qual') || 'all',
       sort: params.get('sort') || 'popular',
       webEngine: params.get('eng') || 'all',
+      adultFilter: params.get('age') || '',
     };
   }
 
@@ -408,7 +415,7 @@
         if (id && /^[a-zA-Z0-9_-]{6,20}$/.test(id)) {
           return {
             platform: 'YouTube',
-            embedUrl: `https://www.youtube.com/embed/${id}?autoplay=1`,
+            embedUrl: `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0`,
             mirrorEmbedUrl: `https://yt.chocolatemoo53.com/embed/${id}?autoplay=1`,
             pipedEmbedUrl: `https://piped.private.coffee/embed/${id}`,
             poster: `https://yt.chocolatemoo53.com/vi/${id}/hqdefault.jpg`,
@@ -580,6 +587,12 @@
 
   function rankAndFilterVideos(items, state, providerFilter = 'all') {
     let list = Array.isArray(items) ? [...items] : [];
+    const adultMode = state.adultFilter || (state.uncensored === false ? 'safe' : 'all');
+    if (adultMode === 'only18') {
+      list = list.filter((v) => v && v.nsfw === true);
+    } else if (adultMode === 'safe') {
+      list = list.filter((v) => v && !v.nsfw);
+    }
     if (providerFilter && providerFilter !== 'all') {
       list = list.filter((v) => v.provider === providerFilter);
     }
@@ -635,7 +648,7 @@
           poster,
           fallbackPoster: generatePreviewDataUrl({ title, category: state.category, sourceName: channel, tags: [ctx.tag] }),
           sources: [],
-          embedUrl: `https://www.youtube.com/embed/${vidId}?autoplay=1`,
+          embedUrl: `https://www.youtube-nocookie.com/embed/${vidId}?autoplay=1&rel=0`,
           mirrorEmbedUrl: `https://yt.chocolatemoo53.com/embed/${vidId}?autoplay=1`,
           pipedEmbedUrl: `https://piped.private.coffee/embed/${vidId}`,
           externalUrl: `https://www.youtube.com/watch?v=${vidId}`,
@@ -673,7 +686,7 @@
           poster,
           fallbackPoster: generatePreviewDataUrl({ title, category: state.category, sourceName: channel, tags: [ctx.tag] }),
           sources: [],
-          embedUrl: `https://www.youtube.com/embed/${vidId}?autoplay=1`,
+          embedUrl: `https://www.youtube-nocookie.com/embed/${vidId}?autoplay=1&rel=0`,
           mirrorEmbedUrl: `${hostBase}/embed/${vidId}?autoplay=1`,
           pipedEmbedUrl: `https://piped.private.coffee/embed/${vidId}`,
           externalUrl: `https://www.youtube.com/watch?v=${vidId}`,
@@ -711,7 +724,7 @@
   async function searchDailymotion(state, page = 0, signal) {
     const ctx = buildContext(state);
     const params = new URLSearchParams({
-      fields: 'id,title,thumbnail_480_url,thumbnail_url,duration,views_total,created_time,owner.screenname,url',
+      fields: 'id,title,thumbnail_480_url,thumbnail_url,duration,views_total,created_time,owner.screenname,url,explicit',
       limit: '16',
       page: String(page + 1),
       family_filter: ctx.uncensored ? 'false' : 'true',
@@ -755,11 +768,12 @@
         poster: isSafeExternalUrl(poster) ? poster : fallbackPoster,
         fallbackPoster,
         sources: [],
-        embedUrl: `https://www.dailymotion.com/embed/video/${encodeURIComponent(v.id)}?autoplay=1`,
+        embedUrl: `https://www.dailymotion.com/embed/video/${encodeURIComponent(v.id)}?autoplay=1&sharing-enable=false&ui-logo=false`,
         externalUrl: isSafeExternalUrl(v.url) ? v.url : `https://www.dailymotion.com/video/${encodeURIComponent(v.id)}`,
         channel,
         provider: 'Dailymotion',
-        nsfw: false,
+        nsfw: Boolean(v.explicit),
+        nsfwReason: v.explicit ? 'Explicit 18+ (Dailymotion API)' : '',
         views: Number(v.views_total) || 0,
         likes: Math.floor((Number(v.views_total) || 0) * 0.03),
         rating: 4.6,
@@ -821,7 +835,8 @@
         externalUrl: isSafeExternalUrl(it.trackViewUrl) ? it.trackViewUrl : it.previewUrl,
         channel: artist,
         provider: 'HD Клипы',
-        nsfw: it.trackExplicitness === 'explicit',
+        nsfw: Boolean(it.trackExplicitness === 'explicit' || it.collectionExplicitness === 'explicit'),
+        nsfwReason: (it.trackExplicitness === 'explicit' || it.collectionExplicitness === 'explicit') ? 'Explicit 18+ (Apple API)' : '',
         views: 15000 + ((Number(it.trackId) || 100) % 250000),
         likes: 800 + ((Number(it.trackId) || 100) % 12000),
         rating: 4.8,
@@ -869,6 +884,7 @@
         channel,
         provider: 'Rutube',
         nsfw: Boolean(v.is_adult),
+        nsfwReason: v.is_adult ? '18+ (Rutube API)' : '',
         views: Math.max(0, Number(v.hits) || 0),
         likes: Math.floor((Number(v.hits) || 0) * 0.03),
         rating: 4.7,
@@ -897,6 +913,10 @@
       const poster = isSafeExternalUrl(it.thumbnail_url) ? it.thumbnail_url : '';
       const fallbackPoster = generatePreviewDataUrl({ title, category: state.category, sourceName: 'Odysee', tags: [ctx.tag] });
 
+      const isNsfw = Boolean(
+        it.nsfw || it.mature
+        || (Array.isArray(it.tags) && it.tags.some((t) => /^(nsfw|mature|adult|18\+)$/i.test(String(t))))
+      );
       return {
         id: `web-od-${it.claimId}`,
         title,
@@ -911,7 +931,8 @@
         externalUrl: `https://odysee.com/${encodeURIComponent(it.name)}:${it.claimId.slice(0, 8)}`,
         channel: it.channel || 'Odysee',
         provider: 'Odysee',
-        nsfw: false,
+        nsfw: isNsfw,
+        nsfwReason: isNsfw ? 'Mature 18+ (Odysee API)' : '',
         views: 1000 + (parseInt(it.claimId.slice(0, 4), 16) % 45000),
         likes: 80 + (parseInt(it.claimId.slice(0, 3), 16) % 2000),
         rating: 4.6,
@@ -924,14 +945,16 @@
   // 6. PeerTube
   async function searchPeerTube(state, page = 0, signal) {
     const ctx = buildContext(state);
-    const q = ctx.cleanQuery || (ctx.catMeta?.enQuery ? ctx.catMeta.enQuery.split(' ')[0] : '');
+    const only18 = ctx.adultFilter === 'only18';
+    const q = ctx.cleanQuery || (only18 ? '' : (ctx.catMeta?.enQuery ? ctx.catMeta.enQuery.split(' ')[0] : ''));
+    const count = only18 ? '24' : '14';
     const params = new URLSearchParams({
-      count: '14', start: String(page * 14), nsfw: ctx.uncensored ? 'both' : 'false',
+      count, start: String(page * Number(count)), nsfw: ctx.nsfw,
     });
     if (q) params.set('search', q);
     const sortMap = { popular: '-views', new: '-publishedAt', rating: '-likes', long: '-duration', short: 'duration', az: '-match' };
     params.set('sort', q && state.sort === 'popular' ? '-match' : (sortMap[state.sort] || '-views'));
-    if (!ctx.cleanQuery && ctx.catMeta?.peertubeCat) params.set('categoryOneOf', String(ctx.catMeta.peertubeCat));
+    if (!only18 && !ctx.cleanQuery && ctx.catMeta?.peertubeCat) params.set('categoryOneOf', String(ctx.catMeta.peertubeCat));
     if (state.length === 'short') params.set('durationMax', '180');
     if (state.length === 'mid') { params.set('durationMin', '180'); params.set('durationMax', '900'); }
     if (state.length === 'long') params.set('durationMin', '900');
@@ -949,7 +972,8 @@
           return '';
         };
         const poster = resolveUrl(v.previewUrl) || resolveUrl(v.thumbnailUrl) || resolveUrl(v.previewPath) || resolveUrl(v.thumbnailPath);
-        const embedUrl = resolveUrl(v.embedUrl) || resolveUrl(v.embedPath);
+        const rawEmbed = resolveUrl(v.embedUrl) || resolveUrl(v.embedPath);
+        const embedUrl = rawEmbed ? `${rawEmbed}${rawEmbed.includes('?') ? '&' : '?'}warningTitle=0&peertubeLink=0&p2p=0` : '';
         const externalUrl = resolveUrl(v.url) || embedUrl;
         if (!externalUrl) return null;
         const channel = v.channel?.displayName || v.account?.displayName || hostLabel(externalUrl);
@@ -969,6 +993,7 @@
           channel,
           provider: 'PeerTube',
           nsfw: Boolean(v.nsfw),
+          nsfwReason: v.nsfw ? 'NSFW 18+ (PeerTube API)' : '',
           views: Number(v.views) || 0,
           likes: Number(v.likes) || 0,
           rating: v.likes ? Math.min(5, 4.1 + Math.log10(v.likes + 1) * 0.35) : 4.5,
@@ -1029,6 +1054,7 @@
         channel,
         provider: 'Coub',
         nsfw: Boolean(c.age_restricted || c.not_safe_for_work),
+        nsfwReason: (c.age_restricted || c.not_safe_for_work) ? '18+ (Coub API)' : '',
         views: Number(c.views_count) || 0,
         likes: Number(c.likes_count) || 0,
         rating: 4.7,
@@ -1139,10 +1165,11 @@
   /* ---------------- Потоковый агрегатор по всем 9 движкам ---------------- */
   async function searchInternetVideos(state, page = 0, signal, onBatch = null) {
     const engine = state.webEngine || 'all';
+    const adultMode = state.adultFilter || (state.uncensored === false ? 'safe' : 'all');
     const cacheKey = JSON.stringify({
       engine, category: state.category, query: state.query.trim(),
       tags: state.tags, length: state.length, sort: state.sort,
-      uncensored: state.uncensored, page,
+      uncensored: state.uncensored, adultFilter: adultMode, page,
     });
     const cached = webSearchCache.get(cacheKey);
     if (cached && Date.now() - cached.at < 120_000) {
@@ -1153,28 +1180,38 @@
     }
 
     const allEngines = [
-      { key: 'youtube', name: 'YouTube', fn: searchYouTubePublic },
-      { key: 'dailymotion', name: 'Dailymotion', fn: searchDailymotion },
-      { key: 'itunes', name: 'HD Клипы', fn: searchItunesVideos },
-      { key: 'peertube', name: 'PeerTube', fn: searchPeerTube },
-      { key: 'odysee', name: 'Odysee', fn: searchOdysee },
-      { key: 'archive', name: 'Archive.org', fn: searchInternetArchive },
-      { key: 'wikimedia', name: 'Wikimedia', fn: searchWikimediaVideos },
-      { key: 'rutube', name: 'Rutube', fn: searchRutube },
-      { key: 'coub', name: 'Coub', fn: searchCoub },
+      { key: 'youtube', name: 'YouTube', fn: searchYouTubePublic, hasAgeFlag: false },
+      { key: 'dailymotion', name: 'Dailymotion', fn: searchDailymotion, hasAgeFlag: true },
+      { key: 'itunes', name: 'HD Клипы', fn: searchItunesVideos, hasAgeFlag: true },
+      { key: 'peertube', name: 'PeerTube', fn: searchPeerTube, hasAgeFlag: true },
+      { key: 'odysee', name: 'Odysee', fn: searchOdysee, hasAgeFlag: true },
+      { key: 'archive', name: 'Archive.org', fn: searchInternetArchive, hasAgeFlag: false },
+      { key: 'wikimedia', name: 'Wikimedia', fn: searchWikimediaVideos, hasAgeFlag: false },
+      { key: 'rutube', name: 'Rutube', fn: searchRutube, hasAgeFlag: true },
+      { key: 'coub', name: 'Coub', fn: searchCoub, hasAgeFlag: true },
     ];
 
-    const selected = engine === 'all' ? allEngines : allEngines.filter((e) => e.key === engine);
+    let selected = engine === 'all' ? allEngines : allEngines.filter((e) => e.key === engine);
+    if (adultMode === 'only18' && engine === 'all') {
+      selected = allEngines.filter((e) => e.hasAgeFlag);
+    }
     const seenIds = new Set();
     const collected = [];
     const counts = {};
     const errorsList = [];
 
+    const passesAdult = (it) => {
+      if (!it) return false;
+      if (adultMode === 'only18') return it.nsfw === true;
+      if (adultMode === 'safe') return !it.nsfw;
+      return true;
+    };
+
     const runOne = async (eng) => {
       try {
         const items = await eng.fn(state, page, signal);
         if (signal?.aborted) return;
-        const fresh = (items || []).filter((it) => it && !seenIds.has(it.id));
+        const fresh = (items || []).filter((it) => passesAdult(it) && !seenIds.has(it.id));
         for (const it of fresh) {
           seenIds.add(it.id);
           collected.push(it);
@@ -1206,7 +1243,7 @@
           try {
             const items = await eng.fn(altState, 0, signal);
             if (signal?.aborted) return;
-            const fresh = (items || []).filter((it) => it && !seenIds.has(it.id));
+            const fresh = (items || []).filter((it) => passesAdult(it) && !seenIds.has(it.id));
             for (const it of fresh) {
               seenIds.add(it.id);
               collected.push(it);

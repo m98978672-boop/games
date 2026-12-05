@@ -973,6 +973,27 @@ main { padding: 1.15rem clamp(0.85rem, 2.8vw, 2rem) 2.2rem; max-width: 1520px; w
 .shorts-actions { display: flex; flex-wrap: wrap; gap: 0.45rem; }
 .shorts-nav { display: flex; gap: 0.65rem; }
 
+/* ---------- Режим Инкогнито (приватная сессия 18+) ---------- */
+.incognito-btn[aria-pressed="true"] {
+  background: linear-gradient(135deg, rgba(124, 58, 237, 0.34), rgba(30, 27, 75, 0.92));
+  border-color: rgba(167, 139, 250, 0.68);
+  color: #e9d5ff;
+  box-shadow: 0 0 18px rgba(124, 58, 237, 0.3);
+}
+body.is-incognito .topbar {
+  border-bottom-color: rgba(167, 139, 250, 0.45);
+  background: rgba(14, 11, 24, 0.94);
+}
+.incognito-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap;
+  padding: 0.68rem 1rem; margin-bottom: 1rem; border-radius: 14px;
+  background: linear-gradient(120deg, rgba(88, 28, 135, 0.32), rgba(15, 23, 42, 0.88));
+  border: 1px solid rgba(167, 139, 250, 0.44);
+  font-size: 0.86rem; color: #e2e8f0;
+}
+.incognito-bar-text b { color: #d8b4fe; }
+.incognito-bar-actions { display: flex; gap: 0.45rem; flex-shrink: 0; }
+
 /* ---------- адаптив ---------- */
 @media (max-width: 1080px) {
   .sidebar {

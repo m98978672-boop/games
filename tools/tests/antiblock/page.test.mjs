@@ -385,20 +385,46 @@ const PLAYER_VIDEO = {
   recommendedVideos: [{ videoId: 'A1qrLO8KQiI', title: 'Похожее', author: 'V', lengthSeconds: 32, viewCount: 10, videoThumbnails: [{ quality: 'medium', url: 'https://inv1.example/vi/A1qrLO8KQiI/mqdefault.jpg' }] }],
 };
 const HLS_URL = PLAYER_VIDEO.hlsUrl + '?local=true';
-/* Заглушка hls.js: страница общается с библиотекой только через этот интерфейс. */
-const HLS_SPY = [
+/* Заглушка <video>: в jsdom видео не играет. Поставили поток → через мгновение
+   либо «играет» (playing), либо ошибка, если адрес в window.__badStreams.
+   Порядок событий пишем в window.__events — по нему видно, как плеер перебирал
+   источники. */
+const mediaSpy = (bad = [], extra = [], hang = []) => [
   'navImpl = function (u) { window.__navs.push(String(u)); };',
+  'window.__badStreams = ' + JSON.stringify(bad) + '; window.__hangStreams = ' + JSON.stringify(hang) + '; window.__events = []; window.__srcs = []; window.__hlsBad = false;',
+  "Object.defineProperty(HTMLMediaElement.prototype, 'readyState', { configurable: true, get() { return this.__ready || 0; } });",
+  "Object.defineProperty(HTMLMediaElement.prototype, 'src', {",
+  '  configurable: true,',
+  "  get() { return this.getAttribute('src') || ''; },",
+  '  set(v) {',
+  "    this.setAttribute('src', String(v)); window.__srcs.push(String(v)); window.__events.push('src:' + String(v));",
+  '    this.__ready = 0;',
+  '    setTimeout(() => {',
+  '      if (window.__hangStreams.some((b) => String(v).indexOf(b) >= 0)) return;',
+  '      if (window.__badStreams.some((b) => String(v).indexOf(b) >= 0)) { window.__events.push("error"); this.dispatchEvent(new Event("error")); return; }',
+  '      this.__ready = 4; window.__events.push("playing"); this.dispatchEvent(new Event("playing"));',
+  '    }, 5);',
+  '  },',
+  '});',
+  'HTMLMediaElement.prototype.play = function () { return Promise.resolve(); };',
+  'HTMLMediaElement.prototype.load = function () { this.__ready = 0; };',
+  ...extra,
+].join('\n');
+/* Заглушка hls.js: страница общается с библиотекой только через этот интерфейс. */
+const HLS_LINES = [
   'window.Hls = function (cfg) { this.cfg = cfg; this.levels = []; this.currentLevel = -1; this.handlers = {}; window.__hls = this; window.__hlsCalls = []; };',
   'window.Hls.isSupported = function () { return true; };',
-  'window.Hls.Events = { MANIFEST_PARSED: "hlsManifestParsed", ERROR: "hlsError" };',
+  'window.Hls.Events = { MANIFEST_PARSED: "hlsManifestParsed", ERROR: "hlsError", FRAG_LOADED: "hlsFragLoaded" };',
   'window.Hls.ErrorTypes = { NETWORK_ERROR: "networkError", MEDIA_ERROR: "mediaError" };',
-  'window.Hls.prototype.loadSource = function (u) { window.__hlsCalls.push("loadSource:" + u); };',
-  'window.Hls.prototype.attachMedia = function () { window.__hlsCalls.push("attachMedia"); };',
+  'window.Hls.prototype.loadSource = function (u) { window.__hlsCalls.push("loadSource:" + u); window.__events.push("hls:load"); };',
+  'window.Hls.prototype.attachMedia = function (v) { window.__hlsCalls.push("attachMedia"); window.__events.push("hls:attach"); setTimeout(() => { if (window.__hlsBad) return; v.__ready = 4; window.__events.push("playing"); v.dispatchEvent(new Event("playing")); }, 5); };',
   'window.Hls.prototype.on = function (ev, fn) { this.handlers[ev] = fn; };',
   'window.Hls.prototype.startLoad = function () { window.__hlsCalls.push("startLoad"); };',
   'window.Hls.prototype.recoverMediaError = function () { window.__hlsCalls.push("recover"); };',
   'window.Hls.prototype.destroy = function () { window.__hlsCalls.push("destroy"); };',
-].join('\n');
+];
+const HLS_SPY = mediaSpy([], HLS_LINES);
+const srcEvents = (w) => (w.__events || []).map((e) => (e.indexOf('src:') === 0 ? 'src' : e));
 const HLS_ONLY = {
   title: 'Только HLS', videoId: 'dQw4w9WgXcQ', author: 'jawed', lengthSeconds: 19, viewCount: 1,
   videoThumbnails: [], formatStreams: [],
@@ -415,7 +441,7 @@ const HLS_ONLY = {
     ]) },
     { test: has('/api/v1/videos/'), respond: () => jsonRes(PLAYER_VIDEO) },
   ]);
-  const b = boot({ fetch: makeFetch(routes), prefs: { autoCheck: false } });
+  const b = boot({ fetch: makeFetch(routes), prefs: { autoCheck: false }, spy: mediaSpy() });
   const w = b.window;
   const d = w.document;
   await waitFor(() => d.querySelectorAll('#ab-cards .card').length === 11);
@@ -437,12 +463,14 @@ const HLS_ONLY = {
   r.eq('название не стало разметкой', d.getElementById('ab-video-title').querySelectorAll('img').length, 0);
   r.check('автор, просмотры, длительность', /jawed · 450,2 млн просмотров · 0:19/.test(d.getElementById('ab-video-author').textContent),
     d.getElementById('ab-video-author').textContent);
-  r.check('варианты качества', JSON.stringify([...d.getElementById('ab-video-quality').options].map((o) => o.value)) === JSON.stringify(['auto', '720p', '360p']),
+  r.check('варианты качества', await waitFor(() => JSON.stringify([...d.getElementById('ab-video-quality').options].map((o) => o.value)) === JSON.stringify(['auto', '720p', '360p'])),
     [...d.getElementById('ab-video-quality').options].map((o) => o.value).join(','));
   r.eq('похожие видео', d.querySelectorAll('#ab-player-results .player-pick').length, 1);
   r.eq('похожее — то самое', d.querySelector('#ab-player-results .player-pick').getAttribute('data-video-id'), 'A1qrLO8KQiI');
-  r.check('адрес обновлён', /#watch=dQw4w9WgXcQ$/.test(w.location.hash), w.location.hash);
-  r.check('источник запомнен', /"playerSrc":\{"kind":"invidious","base":"https:\/\/inv1\.example"/.test(w.localStorage.getItem('antiblock.prefs.v1') || ''),
+  r.check('статус: видео играет', await waitFor(() => /Видео играет: Invidious inv1\.example/.test(d.getElementById('ab-player-status').textContent)),
+    d.getElementById('ab-player-status').textContent);
+  r.check('адрес обновлён', await waitFor(() => /#watch=dQw4w9WgXcQ$/.test(w.location.hash)), w.location.hash);
+  r.check('источник запомнен', await waitFor(() => /"playerSrc":\{"kind":"invidious","base":"https:\/\/inv1\.example"/.test(w.localStorage.getItem('antiblock.prefs.v1') || '')),
     w.localStorage.getItem('antiblock.prefs.v1') || '');
 
   // Только звук: трафика в разы меньше.
@@ -477,7 +505,7 @@ const HLS_ONLY = {
     { test: has('/api/v1/videos/'), respond: () => fail() },
     { test: has('/streams/'), respond: () => jsonRes(piped) },
   ]);
-  let b = boot({ fetch: makeFetch(routes), prefs: { autoCheck: false } });
+  let b = boot({ fetch: makeFetch(routes), prefs: { autoCheck: false }, spy: mediaSpy() });
   let w = b.window;
   let d = w.document;
   await waitFor(() => d.querySelectorAll('#ab-cards .card').length === 11);
@@ -485,14 +513,14 @@ const HLS_ONLY = {
   d.getElementById('ab-player-go').click();
   r.check('Piped отдал видео', await waitFor(() => d.getElementById('ab-video').getAttribute('src') === 'https://api1.example/videoplayback?itag=18'),
     d.getElementById('ab-video').getAttribute('src'));
-  r.check('статус называет источник', /Piped api1\.example/.test(d.getElementById('ab-player-status').textContent),
+  r.check('статус называет источник', await waitFor(() => /Видео играет: Piped api1\.example/.test(d.getElementById('ab-player-status').textContent)),
     d.getElementById('ab-player-status').textContent);
   r.check('оба Invidious были опрошены', b.fetch.log.some((u) => u.includes('inv1.example/api/v1/videos')) && b.fetch.log.some((u) => u.includes('inv2.example/api/v1/videos')));
   close(b);
 
   b = boot({
     fetch: makeFetch(ciRoutes([{ test: hostIs('inv1.example', 'inv2.example', 'api1.example'), respond: () => fail() }])),
-    prefs: { autoCheck: false },
+    prefs: { autoCheck: false }, spy: mediaSpy(),
   });
   w = b.window;
   d = w.document;
@@ -510,7 +538,7 @@ const HLS_ONLY = {
   // Прошлый источник пробуется первым — он уже отдал видео с этой сети.
   b = boot({
     fetch: makeFetch(ciRoutes([{ test: has('/streams/'), respond: () => jsonRes(piped) }])),
-    prefs: { autoCheck: false, playerSrc: { kind: 'piped', base: 'https://api1.example', ts: Date.now() } },
+    prefs: { autoCheck: false, playerSrc: { kind: 'piped', base: 'https://api1.example', ts: Date.now() } }, spy: mediaSpy(),
   });
   w = b.window;
   d = w.document;
@@ -525,7 +553,7 @@ const HLS_ONLY = {
 /* ───────── 15б. Плеер: только HLS — играет там, где браузер его понимает ───────── */
 {
   const routes = ciRoutes([{ test: has('/api/v1/videos/'), respond: () => jsonRes(HLS_ONLY) }]);
-  let b = boot({ fetch: makeFetch(routes), prefs: { autoCheck: false } });
+  let b = boot({ fetch: makeFetch(routes), prefs: { autoCheck: false }, spy: mediaSpy() });
   await waitFor(() => b.window.document.querySelectorAll('#ab-cards .card').length === 11);
   b.window.eval("playVideo('dQw4w9WgXcQ')");
   r.check('HLS не поддержан — честная подсказка', await waitFor(() => /нет прямого потока/.test(b.window.document.getElementById('ab-player-status').textContent)),
@@ -534,20 +562,55 @@ const HLS_ONLY = {
 
   b = boot({
     fetch: makeFetch(routes), prefs: { autoCheck: false },
-    spy: "navImpl = function (u) { window.__navs.push(String(u)); }; HTMLMediaElement.prototype.canPlayType = function () { return 'maybe'; };",
+    spy: mediaSpy([], ["HTMLMediaElement.prototype.canPlayType = function () { return 'maybe'; };"]),
   });
   await waitFor(() => b.window.document.querySelectorAll('#ab-cards .card').length === 11);
   b.window.eval("playVideo('dQw4w9WgXcQ')");
   r.check('HLS поддержан — играет поток', await waitFor(() => b.window.document.getElementById('ab-video').getAttribute('src') === HLS_ONLY.hlsUrl + '?local=true'),
     b.window.document.getElementById('ab-video').getAttribute('src'));
+  r.check('статус: играет', await waitFor(() => /Видео играет: Invidious inv1\.example/.test(b.window.document.getElementById('ab-player-status').textContent)),
+    b.window.document.getElementById('ab-player-status').textContent);
   close(b);
+}
+
+/* ───────── 15бис. Плеер: Chrome отвечает «maybe» на HLS — играет всё равно hls.js ───────── */
+{
+  const noStreams = Object.assign({}, HLS_ONLY, { adaptiveFormats: [] });
+  const b = boot({
+    fetch: makeFetch(ciRoutes([{ test: has('inv1.example/api/v1/videos/'), respond: () => jsonRes(noStreams) }])),
+    prefs: { autoCheck: false },
+    spy: mediaSpy([], HLS_LINES.concat(["HTMLMediaElement.prototype.canPlayType = function () { return 'maybe'; };"])),
+  });
+  const w = b.window;
+  const d = w.document;
+  await waitFor(() => d.querySelectorAll('#ab-cards .card').length === 11);
+  w.eval("playVideo('dQw4w9WgXcQ')");
+  r.check('манифест отдан hls.js, а не <video>', await waitFor(() => (w.__hlsCalls || []).some((c) => c.indexOf('loadSource:' + HLS_URL) === 0) &&
+    d.getElementById('ab-video').getAttribute('src') === null), JSON.stringify(w.__hlsCalls));
+  r.check('статус: играет через HLS', await waitFor(() => /Видео играет через HLS: Invidious inv1\.example/.test(d.getElementById('ab-player-status').textContent)),
+    d.getElementById('ab-player-status').textContent);
+  close(b);
+
+  // Safari: hls.js есть, но нативный HLS надёжнее — отдаём манифест самому <video>.
+  const s = boot({
+    fetch: makeFetch(ciRoutes([{ test: has('inv1.example/api/v1/videos/'), respond: () => jsonRes(noStreams) }])),
+    prefs: { autoCheck: false }, ua: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15',
+    spy: mediaSpy([], HLS_LINES.concat(["HTMLMediaElement.prototype.canPlayType = function () { return 'maybe'; };"])),
+  });
+  const sw = s.window;
+  await waitFor(() => sw.document.querySelectorAll('#ab-cards .card').length === 11);
+  sw.eval("playVideo('dQw4w9WgXcQ')");
+  r.check('Safari: нативный HLS', await waitFor(() => sw.document.getElementById('ab-video').getAttribute('src') === HLS_URL),
+    sw.document.getElementById('ab-video').getAttribute('src'));
+  r.eq('Safari: hls.js не трогали', sw.__hlsCalls, undefined);
+  close(s);
 }
 
 /* ───────── 15в. Плеер: прямых потоков нет — играет hls.js ───────── */
 {
   const noStreams = Object.assign({}, HLS_ONLY, { adaptiveFormats: [] }); // только манифест, потоков нет
   const b = boot({
-    fetch: makeFetch(ciRoutes([{ test: has('/api/v1/videos/'), respond: () => jsonRes(noStreams) }])),
+    fetch: makeFetch(ciRoutes([{ test: has('inv1.example/api/v1/videos/'), respond: () => jsonRes(noStreams) }])),
     prefs: { autoCheck: false }, spy: HLS_SPY,
   });
   const w = b.window;
@@ -556,6 +619,8 @@ const HLS_ONLY = {
   w.eval("playVideo('dQw4w9WgXcQ')");
   r.check('hls.js: манифест запрошен', await waitFor(() => (w.__hlsCalls || []).indexOf('loadSource:' + HLS_ONLY.hlsUrl + '?local=true') >= 0),
     JSON.stringify(w.__hlsCalls));
+  r.check('статус: играет HLS', await waitFor(() => /Видео играет через HLS: Invidious inv1\.example/.test(d.getElementById('ab-player-status').textContent)),
+    d.getElementById('ab-player-status').textContent);
   r.check('hls.js: подключён к <video>', (w.__hlsCalls || []).includes('attachMedia'));
   r.eq('у <video> нет прямого src', d.getElementById('ab-video').getAttribute('src'), null);
   r.eq('галочка «Только звук» отключена', d.getElementById('ab-video-audio').disabled, true);
@@ -579,7 +644,7 @@ const HLS_ONLY = {
   w.__hls.handlers.hlsError(null, { fatal: true, type: 'networkError' });
   r.check('повторная загрузка', (w.__hlsCalls || []).includes('startLoad'));
   w.__hls.handlers.hlsError(null, { fatal: true, type: 'networkError' });
-  r.check('вторая фатальная — отказ', /HLS не воспроизвёлся/.test(d.getElementById('ab-player-status').textContent),
+  r.check('вторая фатальная — отказ', await waitFor(() => /HLS не воспроизвёлся/.test(d.getElementById('ab-player-status').textContent)),
     d.getElementById('ab-player-status').textContent);
   r.check('hls.js уничтожен', (w.__hlsCalls || []).includes('destroy'));
   r.eq('ошибок JS нет', jsErrors(b.errors).length, 0, b.errors.join(' | '));
@@ -589,20 +654,21 @@ const HLS_ONLY = {
 /* ───────── 15г. Плеер: прямой поток не пошёл — автоматический переход на HLS ───────── */
 {
   const b = boot({
-    fetch: makeFetch(ciRoutes([{ test: has('/api/v1/videos/'), respond: () => jsonRes(PLAYER_VIDEO) }])),
-    prefs: { autoCheck: false }, spy: HLS_SPY,
+    fetch: makeFetch(ciRoutes([{ test: has('inv1.example/api/v1/videos/'), respond: () => jsonRes(PLAYER_VIDEO) }])),
+    prefs: { autoCheck: false }, spy: mediaSpy(['inv1.example/videoplayback'], HLS_LINES),
   });
   const w = b.window;
   const d = w.document;
   await waitFor(() => d.querySelectorAll('#ab-cards .card').length === 11);
   w.eval("playVideo('dQw4w9WgXcQ')");
-  r.check('сначала прямой поток', await waitFor(() => d.getElementById('ab-video').getAttribute('src') === 'https://inv1.example/videoplayback?itag=22'),
-    d.getElementById('ab-video').getAttribute('src'));
-  r.eq('hls.js не трогали', w.__hlsCalls, undefined);
-  d.getElementById('ab-video').dispatchEvent(new w.Event('error'));
-  r.check('ошибка прямого потока → HLS', (w.__hlsCalls || []).includes('loadSource:' + HLS_URL), JSON.stringify(w.__hlsCalls));
-  r.check('статус переключения', /Прямой поток не пошёл/.test(d.getElementById('ab-player-status').textContent),
+  r.check('сначала прямой поток', await waitFor(() => (w.__srcs || [])[0] === 'https://inv1.example/videoplayback?itag=22'),
+    JSON.stringify(w.__srcs));
+  r.check('порядок: прямой поток → ошибка → HLS → играет',
+    await waitFor(() => JSON.stringify(srcEvents(w)) === JSON.stringify(['src', 'error', 'hls:load', 'hls:attach', 'playing'])),
+    JSON.stringify(w.__events));
+  r.check('статус: играет HLS', await waitFor(() => /Видео играет через HLS: Invidious inv1\.example/.test(d.getElementById('ab-player-status').textContent)),
     d.getElementById('ab-player-status').textContent);
+  r.eq('у <video> нет прямого src', d.getElementById('ab-video').getAttribute('src'), null);
   // Смена качества не возвращает на неработающий прямой поток.
   w.__hls.levels = [{ height: 720 }, { height: 360 }];
   w.__hls.handlers.hlsManifestParsed();
@@ -611,17 +677,148 @@ const HLS_ONLY = {
   sel.dispatchEvent(new w.Event('change'));
   r.eq('остались на HLS', d.getElementById('ab-video').getAttribute('src'), null);
   r.eq('уровень 360p', w.__hls.currentLevel, 1);
-  // HLS тоже сломался, следом ошибка <video> — честное сообщение, без нового подключения.
+  r.eq('прямой поток повторно не ставился', (w.__srcs || []).length, 1);
+  // HLS тоже сломался — честное сообщение, без нового подключения.
+  w.__hlsBad = true;
   w.__hls.handlers.hlsError(null, { fatal: true, type: 'otherError' });
-  r.check('HLS не воспроизвёлся', /HLS не воспроизвёлся/.test(d.getElementById('ab-player-status').textContent),
+  r.check('HLS не воспроизвёлся', await waitFor(() => /HLS не воспроизвёлся/.test(d.getElementById('ab-player-status').textContent)),
     d.getElementById('ab-player-status').textContent);
-  const before = (w.__hlsCalls || []).length;
   d.getElementById('ab-video').dispatchEvent(new w.Event('error'));
-  r.eq('повторно HLS не подключается', (w.__hlsCalls || []).length, before);
-  r.check('честное сообщение', /Поток не воспроизвёлся/.test(d.getElementById('ab-player-status').textContent),
+  await sleep(60);
+  r.eq('повторно HLS не подключается', (w.__hlsCalls || []).filter((c) => c.indexOf('loadSource:') === 0).length, 1);
+  r.check('честное сообщение', /HLS не воспроизвёлся/.test(d.getElementById('ab-player-status').textContent),
     d.getElementById('ab-player-status').textContent);
   r.eq('ошибок JS нет', jsErrors(b.errors).length, 0, b.errors.join(' | '));
   close(b);
+}
+
+/* ───────── 15е. Плеер: первый инстанс не играет — берём следующий (как в жизни: поток Piped заблокирован) ───────── */
+{
+  const piped = {
+    title: 'Me at the zoo', uploader: 'jawed', duration: 19, views: 5, thumbnailUrl: '',
+    videoStreams: [{ url: 'https://api1.example/videoplayback?itag=18', itag: 18, format: 'MPEG_4', quality: '360p', videoOnly: false, bitrate: 500000, width: 640, height: 360 }],
+    audioStreams: [], relatedStreams: [],
+  };
+  const noStreams = Object.assign({}, HLS_ONLY, { // у Invidious — только манифест, и адрес у него свой
+    adaptiveFormats: [], hlsUrl: 'https://inv2.example/api/manifest/hls_variant/dQw4w9WgXcQ/index.m3u8',
+  });
+  const routes = ciRoutes([
+    { test: has('/api/v1/videos/'), respond: (u) => (u.includes('inv1.example') ? fail() : jsonRes(noStreams)) },
+    { test: has('/streams/'), respond: () => jsonRes(piped) },
+  ]);
+  const b = boot({
+    fetch: makeFetch(routes), spy: mediaSpy(['api1.example/videoplayback'], HLS_LINES),
+    prefs: { autoCheck: false, playerSrc: { kind: 'piped', base: 'https://api1.example', ts: Date.now() } },
+  });
+  const w = b.window;
+  const d = w.document;
+  await waitFor(() => d.querySelectorAll('#ab-cards .card').length === 11);
+  w.eval("playVideo('dQw4w9WgXcQ')");
+  r.check('сначала прошлый источник', await waitFor(() => (w.__srcs || [])[0] === 'https://api1.example/videoplayback?itag=18'),
+    JSON.stringify(w.__srcs));
+  r.check('порядок: поток Piped → ошибка → HLS другого инстанса → играет',
+    await waitFor(() => JSON.stringify(srcEvents(w)) === JSON.stringify(['src', 'error', 'hls:load', 'hls:attach', 'playing'])),
+    JSON.stringify(w.__events));
+  r.check('играет HLS второго инстанса', await waitFor(() => /Видео играет через HLS: Invidious inv2\.example/.test(d.getElementById('ab-player-status').textContent)),
+    d.getElementById('ab-player-status').textContent);
+  r.check('запомнен тот, кто реально сыграл', await waitFor(() => /"playerSrc":\{"kind":"invidious","base":"https:\/\/inv2\.example"/.test(w.localStorage.getItem('antiblock.prefs.v1') || '')),
+    w.localStorage.getItem('antiblock.prefs.v1') || '');
+  r.check('оба инстанса опрошены сразу', b.fetch.log.some((u) => u.includes('inv2.example/api/v1/videos')) && b.fetch.log.some((u) => u.includes('api1.example/streams')));
+  r.eq('ошибок JS нет', jsErrors(b.errors).length, 0, b.errors.join(' | '));
+  close(b);
+}
+
+/* ───────── 15ж. Плеер: сменили качество — поток не пошёл, перебор продолжается ───────── */
+{
+  const b = boot({
+    fetch: makeFetch(ciRoutes([{ test: has('/api/v1/videos/'), respond: () => jsonRes(PLAYER_VIDEO) }])),
+    prefs: { autoCheck: false }, spy: mediaSpy([], HLS_LINES),
+  });
+  const w = b.window;
+  const d = w.document;
+  await waitFor(() => d.querySelectorAll('#ab-cards .card').length === 11);
+  w.eval("playVideo('dQw4w9WgXcQ')");
+  r.check('видео играет', await waitFor(() => /Видео играет: Invidious inv1\.example/.test(d.getElementById('ab-player-status').textContent)),
+    d.getElementById('ab-player-status').textContent);
+  w.__badStreams.push('itag=18'); // 360p с этого инстанса не отдаётся
+  const sel = d.getElementById('ab-video-quality');
+  sel.value = '360p';
+  sel.dispatchEvent(new w.Event('change'));
+  r.eq('поставили 360p', (w.__srcs || [])[1], 'https://inv1.example/videoplayback?itag=18');
+  r.check('ошибка → HLS', await waitFor(() => (w.__hlsCalls || []).some((c) => c.indexOf('loadSource:' + HLS_URL) === 0)), JSON.stringify(w.__hlsCalls));
+  r.check('статус: играет HLS', await waitFor(() => /Видео играет через HLS: Invidious inv1\.example/.test(d.getElementById('ab-player-status').textContent)),
+    d.getElementById('ab-player-status').textContent);
+  r.eq('ошибок JS нет', jsErrors(b.errors).length, 0, b.errors.join(' | '));
+  close(b);
+}
+
+/* ───────── 15з. Плеер: новое видео сбрасывает попытку, которая ещё ждала ───────── */
+{
+  const second = Object.assign({}, PLAYER_VIDEO, {
+    videoId: 'A1qrLO8KQiI', title: 'Второе видео',
+    formatStreams: [{ url: 'https://inv1.example/videoplayback?itag=18', itag: '18', type: 'video/mp4', qualityLabel: '360p', bitrate: '500000' }],
+  });
+  const routes = ciRoutes([{ test: has('inv1.example/api/v1/videos/'), respond: (u) => jsonRes(/A1qrLO8KQiI/.test(u) ? second : PLAYER_VIDEO) }]);
+  const b = boot({ fetch: makeFetch(routes), prefs: { autoCheck: false }, spy: mediaSpy([], HLS_LINES, ['itag=22']) });
+  const w = b.window;
+  const d = w.document;
+  await waitFor(() => d.querySelectorAll('#ab-cards .card').length === 11);
+  w.eval("playVideo('dQw4w9WgXcQ')"); // первый ролик: поток не отвечает — плеер ждёт
+  r.check('первый ролик ждёт', await waitFor(() => (w.__srcs || [])[0] === 'https://inv1.example/videoplayback?itag=22'), JSON.stringify(w.__srcs));
+  const asked = () => b.fetch.log.filter((u) => /dQw4w9WgXcQ/.test(u)).length;
+  r.eq('опрошены все три инстанса', asked(), 3);
+  r.eq('повторный клик по тому же ролику', await w.eval("playVideo('dQw4w9WgXcQ')"), null);
+  r.eq('повторных запросов нет', asked(), 3);
+  w.eval("playVideo('A1qrLO8KQiI')"); // пользователь передумал
+  r.check('второй ролик играет', await waitFor(() => /Видео играет: Invidious inv1\.example/.test(d.getElementById('ab-player-status').textContent) &&
+    d.getElementById('ab-video-title').textContent === 'Второе видео'), d.getElementById('ab-player-status').textContent);
+  await sleep(150);
+  r.eq('к первому не возвращается', (w.__srcs || []).length, 2);
+  r.eq('HLS для первого не подключался', (w.__hlsCalls || []).length, 0);
+  r.eq('ошибок JS нет', jsErrors(b.errors).length, 0, b.errors.join(' | '));
+  close(b);
+}
+
+/* ───────── 15и. Плеер: HLS стартует медленно — ждём, пока идёт прогресс ───────── */
+{
+  const noStreams = Object.assign({}, HLS_ONLY, { adaptiveFormats: [] });
+  const mk = () => boot({
+    fetch: makeFetch(ciRoutes([{ test: has('inv1.example/api/v1/videos/'), respond: () => jsonRes(noStreams) }])),
+    prefs: { autoCheck: false }, spy: mediaSpy([], HLS_LINES),
+  });
+  const b = mk();
+  const w = b.window;
+  const d = w.document;
+  const status = () => d.getElementById('ab-player-status').textContent;
+  await waitFor(() => d.querySelectorAll('#ab-cards .card').length === 11);
+  w.__hlsBad = true; // сегменты ещё не пришли — кадров нет
+  w.eval("playVideo('dQw4w9WgXcQ', { hlsMs: 800, hlsIdleMs: 150 })");
+  r.check('HLS подключается', await waitFor(() => /подключаю HLS/.test(status())), status());
+  // Сегменты приходят, но кадров всё нет: трижды по 80 мс — дольше, чем «затихло».
+  for (let i = 0; i < 3; i += 1) {
+    await sleep(80);
+    w.__hls.handlers.hlsFragLoaded();
+  }
+  r.check('пока идёт прогресс — не сдаёмся', /подключаю HLS/.test(status()), status());
+  r.eq('hls.js не уничтожен', (w.__hlsCalls || []).includes('destroy'), false);
+  const v = d.getElementById('ab-video');
+  v.__ready = 4;
+  v.dispatchEvent(new w.Event('playing'));
+  r.check('дождались первого кадра', await waitFor(() => /Видео играет через HLS/.test(status())), status());
+  close(b);
+
+  // Прогресса нет вовсе — сдаёмся по «затихло», не дожидаясь потолка.
+  const c = mk();
+  const cw = c.window;
+  await waitFor(() => cw.document.querySelectorAll('#ab-cards .card').length === 11);
+  cw.__hlsBad = true;
+  const t0 = Date.now();
+  cw.eval("playVideo('dQw4w9WgXcQ', { hlsMs: 5000, hlsIdleMs: 120 })");
+  r.check('затихло — честный отказ', await waitFor(() => /HLS не воспроизвёлся/.test(cw.document.getElementById('ab-player-status').textContent), 2500),
+    cw.document.getElementById('ab-player-status').textContent);
+  r.check('быстро, не дожидаясь потолка', Date.now() - t0 < 1500, String(Date.now() - t0) + ' мс');
+  r.eq('ошибок JS нет', jsErrors(c.errors).length, 0, c.errors.join(' | '));
+  close(c);
 }
 
 /* ───────── 15д. Плеер: порядок инстансов по данным CI (кто реально отдаёт потоки) ───────── */
@@ -644,7 +841,7 @@ const HLS_ONLY = {
       { test: has('/api/v1/videos/'), respond: () => fail() },
     ]),
   ];
-  const b = boot({ fetch: makeFetch(routes), prefs: { autoCheck: false } });
+  const b = boot({ fetch: makeFetch(routes), prefs: { autoCheck: false }, spy: mediaSpy() });
   const w = b.window;
   await waitFor(() => w.document.querySelectorAll('#ab-cards .card').length === 11);
   w.eval("playVideo('dQw4w9WgXcQ')");
@@ -662,7 +859,7 @@ const HLS_ONLY = {
     { test: has('/api/v1/videos/'), respond: () => jsonRes(PLAYER_VIDEO) },
     { test: hostIs('m.youtube.com', 'www.youtube.com', 'www.youtube-nocookie.com'), respond: () => opaque(10) },
   ]);
-  const b = boot({ fetch: makeFetch(routes), prefs: { autoCheck: false } }); // плеер включён по умолчанию
+  const b = boot({ fetch: makeFetch(routes), prefs: { autoCheck: false }, spy: mediaSpy() }); // плеер включён по умолчанию
   const w = b.window;
   const d = w.document;
   await waitFor(() => d.querySelectorAll('#ab-cards .card').length === 11);
@@ -671,7 +868,7 @@ const HLS_ONLY = {
   r.check('видео играет на странице', await waitFor(() => d.getElementById('ab-video').getAttribute('src') === 'https://inv1.example/videoplayback?itag=22'),
     d.getElementById('ab-video').getAttribute('src'));
   r.eq('перехода не было', w.__navs.length, 0);
-  r.check('статус ссылки', /играет прямо на странице/.test(d.getElementById('ab-link-status').textContent),
+  r.check('статус ссылки', await waitFor(() => /играет прямо на странице/.test(d.getElementById('ab-link-status').textContent)),
     d.getElementById('ab-link-status').textContent);
   r.eq('кнопка «смотреть здесь» видна', d.getElementById('ab-link-watch').hasAttribute('hidden'), false);
   r.eq('кнопка «следующий способ» видна', d.getElementById('ab-link-next').hasAttribute('hidden'), false);
@@ -689,7 +886,7 @@ const HLS_ONLY = {
   const routes = ciRoutes([{ test: has('/api/v1/videos/'), respond: () => jsonRes(PLAYER_VIDEO) }]);
   let b = boot({
     url: 'https://m98978672-boop.github.io/games/antiblock/#watch=dQw4w9WgXcQ',
-    fetch: makeFetch(routes), prefs: { autoCheck: false },
+    fetch: makeFetch(routes), prefs: { autoCheck: false }, spy: mediaSpy(),
   });
   r.check('#watch= играет', await waitFor(() => b.window.document.getElementById('ab-video').getAttribute('src') === 'https://inv1.example/videoplayback?itag=22'),
     b.window.document.getElementById('ab-video').getAttribute('src'));
@@ -697,7 +894,7 @@ const HLS_ONLY = {
 
   b = boot({
     url: 'https://m98978672-boop.github.io/games/antiblock/?v=dQw4w9WgXcQ',
-    fetch: makeFetch(routes), prefs: { autoCheck: false },
+    fetch: makeFetch(routes), prefs: { autoCheck: false }, spy: mediaSpy(),
   });
   r.check('?v= играет', await waitFor(() => b.window.document.getElementById('ab-video').getAttribute('src') === 'https://inv1.example/videoplayback?itag=22'),
     b.window.document.getElementById('ab-video').getAttribute('src'));
