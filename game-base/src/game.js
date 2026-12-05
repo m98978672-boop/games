@@ -75,7 +75,8 @@
       game.newRound();
       GB.ui.closeModal();
       GB.ui.renderSide();
-      GB.ui.setHint('Ну что, погнали? Лови светлячков!');
+      // Подсказка — по режиму, а не всегда про светлячков: в «Звёздах» и «Тени» она врала.
+      GB.ui.setHint((game.MODES[game.state.mode] || {}).note || 'Ну что, погнали? Лови светлячков!');
       GB.ui.setNews('');
     },
 

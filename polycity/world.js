@@ -65,8 +65,8 @@ export function createCity(T, rng, {photoHead=null,photoBollard=null}={}) {
     checked(T.build.placeEntity({ id, mesh, x, y, h, yaw, tag }));
     return id;
   }
-  function actor(id, ops, x, y, h, pose) {
-    model(id, ops, x, y, h, 0, id.startsWith('car-') ? 'vehicle-material' : id.startsWith('van-') ? 'vehicle-lamps' : undefined, false, /^(walk-|cross:)/.test(id));
+  function actor(id, ops, x, y, h, pose, stitch = false) {
+    model(id, ops, x, y, h, 0, id.startsWith('car-') ? 'vehicle-material' : id.startsWith('van-') ? 'vehicle-lamps' : undefined, stitch, /^(walk-|cross:)/.test(id));
     actors.push({ id, pose });
   }
   function tree(ops, walls, x, y, scale = 1, broadleaf = false) {
@@ -453,11 +453,17 @@ export function createCity(T, rng, {photoHead=null,photoBollard=null}={}) {
   for(const vehicle of fleet){
     const kind={compact:'sedan',sedan:'sedan',taxi:'taxi',sport:'sedanSports',suv:'suv'}[vehicle.id];
     const paint={compact:'#6e929c',sedan:'#815d5d',taxi:'#d9aa3f',sport:'#b6503e',suv:'#65775e'}[vehicle.id];
-    actor(`car-owned:${vehicle.id}`,kenneyCarRecipe(kind,paint),vehicle.x,vehicle.y,1.14,()=>({x:vehicle.x,y:vehicle.y,yawDeg:-vehicle.yaw*180/Math.PI}));
+    // Модели из OBJ владельца не замкнуты по построению: швы между частями
+    // лечатся сваркой в один меш (stitch). Примитивы так не требуют.
+    actor(`car-owned:${vehicle.id}`,kenneyCarRecipe(kind,paint),vehicle.x,vehicle.y,1.14,()=>({x:vehicle.x,y:vehicle.y,yawDeg:-vehicle.yaw*180/Math.PI}),true);
   }
-  const policeCar=createPoliceCar(), policeBody=kenneyCarRecipe('police');
+  // Полицейский кузов из OBJ самого кита не замкнут даже после сварки (швы пересекаются
+  // светобалкой) — вместо него та же чистая седанка Kenney, выкрашенная в белый:
+  // геометрия замкнута (stitch), машинная часть узнаваемо полицейская за счёт
+  // белого цвета и мигалок сверху.
+  const policeCar=createPoliceCar(), policeBody=kenneyCarRecipe('sedan','#dfe3e6');
   const policePose=()=>policeCar.active?{x:policeCar.x,y:policeCar.y,yawDeg:-policeCar.yaw*180/Math.PI}:null;
-  actor('police-car:body',policeBody,0,0,1.14,policePose);
+  actor('police-car:body',policeBody,0,0,1.14,policePose,true);
   for(const side of [-1,1]){
     const light=[];add(light,box(.27,.14,.30,side<0?'#f75c4f':'#65aaff'),side*.18,0,1.70);
     actor(`police-car:light:${side}`,light,0,0,1.14,t=>Math.floor(t*3)%2===(side<0?0:1)?policePose():null);

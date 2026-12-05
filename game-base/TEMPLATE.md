@@ -86,6 +86,23 @@ node site/tests/community-catalog.mjs
 
 ---
 
+## 🎯 Если нужна не новая игра, а АНАЛОГ существующей
+
+Задание «сделай аналог игры X» — не клон и не рипап: своё название, свой код,
+свой арт, механика переносится, ассеты — никогда. Обязательный масштаб —
+**`1:1` (все механики исходника)** или **`1:2` (ядро: каждая вторая, охват 33–67 %)**.
+Всё отрезанное называется в `ANALOG.json` с причинами, проверяется числами:
+
+```bash
+node game-base/tools/analog-check.mjs --example > moya-analog/ANALOG.json
+# …заполнить…
+node game-base/tools/analog-check.mjs moya-analog/ANALOG.json
+```
+
+Подробности и правовая рамка: [`ANALOG.md`](./ANALOG.md). Тесты: `node tests/analog.mjs`.
+
+---
+
 ## ✅ Обязательный чек-лист «общий дизайн одинаковый"
 
 - [ ] `style.css` начинается с `@import url("../shared/theme.css");`

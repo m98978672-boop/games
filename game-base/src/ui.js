@@ -59,10 +59,15 @@
     persist() {
       const s = GB.game.state;
       if (!s) return;
+      // Форма записи ОБЯЗАНА совпадать с endRound(): раньше persist писал
+      // без mode и bestStreak — и «Сохранить»/beforeunload затирали их в ноль.
+      const prev = GB.save.load();
       GB.save.write({
         best: Math.max(s.best || 0, s.score),
-        totalCaught: (GB.save.load().totalCaught || 0),
+        totalCaught: (prev.totalCaught || 0),
+        bestStreak: Math.max(prev.bestStreak || 0, s.bestStreak || 0),
         muted: GB.audio.isMuted(),
+        mode: s.mode,
       });
     },
 

@@ -26,12 +26,15 @@ sandbox.window = sandbox;
 sandbox.globalThis = sandbox;
 vm.createContext(sandbox);
 
-for (const f of ['src/config.js', 'src/util.js', 'src/save.js', 'src/audio.js', 'src/game.js']) {
+for (const f of ['src/config.js', 'src/util.js', 'src/save.js', 'src/audio.js', 'src/game.js', 'src/ui.js']) {
   vm.runInContext(readFileSync(join(root, f), 'utf8'), sandbox, { filename: f });
 }
 
+// настоящий persist() сохраняем до подмены UI заглушкой — для регрессии затирания
+const realUI = { persist: sandbox.GB.ui.persist };
+
 // заглушки UI, чтобы ядро не зависело от DOM
-vm.runInContext(`GB.ui = { setNews(){}, flashCombo(){}, onRoundEnd(){}, setHint(){}, renderSide(){}, closeModal(){}, setPauseFlag(){} };`, sandbox);
+vm.runInContext(`GB.ui = { setNews(){}, flashCombo(){}, onRoundEnd(){}, setHint(){}, renderSide(){}, closeModal(){}, setPauseFlag(){}, saveNow(){}, toast(){}, flashSave(){}, syncSoundBtn(){}, setPauseFlag(){}, updateHud(){}, init(){} };`, sandbox);
 
 const GB = sandbox.GB;
 let failed = 0;
@@ -75,6 +78,17 @@ GB.game.update(500, 1200, 800);
 ok(GB.game.state.timeLeftMs === t, 'на паузе время не идёт');
 GB.game.togglePause(false);
 ok(GB.game.state.paused === false, 'пауза снимается');
+
+/* ----------------------------------- регрессия persist() затирал mode/bestStreak */
+{
+  const cur = GB.game.state; // 'fireflies' после рестарта ниже? — state активен всегда
+  GB.save.write({ best: 11, mode: 'shadow', bestStreak: 7, totalCaught: 42, muted: false });
+  realUI.persist();
+  const after = GB.save.load();
+  ok(after.mode === cur.mode, `persist() сохраняет mode (=${cur.mode}), а не затирает`);
+  ok(typeof after.bestStreak === 'number' && after.bestStreak >= 7, `persist() не затирает bestStreak (=${after.bestStreak})`);
+  ok(after.totalCaught === 42, 'persist() сохраняет totalCaught');
+}
 
 /* ------------------------------------------------ режимы мини-игры */
 
