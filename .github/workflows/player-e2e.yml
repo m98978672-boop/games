@@ -1,0 +1,50 @@
+name: player-e2e
+
+# Встроенный плеер «Антиблока» в настоящем браузере: видео должно реально
+# играть. jsdom-тесты гоняют логику на заглушках, а здесь — живая сеть:
+# CORS инстансов, hls.js, MediaSource, декодирование.
+# В пул-реквесте проверяется код из ветки (local), вручную можно выбрать
+# живую страницу (live).
+
+on:
+  pull_request:
+    paths:
+      - 'antiblock/**'
+      - 'tools/tests/antiblock/player-e2e.mjs'
+      - '.github/workflows/player-e2e.yml'
+  workflow_dispatch:
+    inputs:
+      page:
+        description: 'Что проверять'
+        type: choice
+        options:
+          - local
+          - live
+        default: local
+
+permissions:
+  contents: read
+
+jobs:
+  player-e2e:
+    name: Плеер в настоящем браузере
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Playwright (браузер — предустановленный Google Chrome)
+        run: npm install --prefix "$RUNNER_TEMP/e2e" --no-save --no-package-lock --no-audit --no-fund playwright
+
+      - name: Видео реально играет
+        env:
+          AB_PLAYWRIGHT_DIR: ${{ runner.temp }}/e2e
+          AB_PLAYWRIGHT_CHANNEL: chrome
+          AB_PLAYWRIGHT_PAGE: ${{ inputs.page || 'local' }}
+        run: node tools/tests/antiblock/player-e2e.mjs

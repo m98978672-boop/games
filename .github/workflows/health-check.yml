@@ -175,7 +175,8 @@ jobs:
           grep '^INST_' /tmp/instances.log >> /tmp/hc.env || true
 
       - name: Публикация status.json (страница показывает системный статус)
-        if: always()
+        # С ветки в main не пушим — только через пул-реквест.
+        if: always() && github.ref == 'refs/heads/main'
         run: |
           set -u
           python3 - <<'PY'
@@ -245,7 +246,7 @@ jobs:
   player-e2e:
     name: Плеер в настоящем браузере
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 15
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
