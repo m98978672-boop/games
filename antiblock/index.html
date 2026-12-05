@@ -13,6 +13,12 @@
   <meta property="og:description" content="Один клик — и страница сама найдёт рабочий путь в YouTube, Telegram и другие сервисы: приложение, сайт или резервный клиент.">
   <link rel="canonical" href="https://m98978672-boop.github.io/games/antiblock/">
   <link rel="icon" href="../site/assets/icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Антиблок">
+  <meta name="mobile-web-app-capable" content="yes">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -33,6 +39,8 @@
     <div class="toolbar">
       <button type="button" class="btn primary" id="ab-fav-open" hidden>Открыть автоматически</button>
       <button type="button" class="btn" id="ab-check-all">Проверить все способы</button>
+      <button type="button" class="btn" id="ab-install" hidden>📲 Установить приложение</button>
+      <button type="button" class="btn" id="ab-share" title="Отправить страницу себе в Telegram — сохранится в «Избранное» и останется под рукой даже если страница станет недоступна">📤 Сохранить страницу</button>
       <button type="button" class="btn ghost" id="ab-settings-toggle" aria-expanded="false" aria-controls="ab-settings">⚙ Настройки</button>
     </div>
     <p id="ab-status-strip" class="status-strip" aria-live="polite"></p>
@@ -97,6 +105,7 @@
         <li>Скопируй подписку кнопкой ниже.</li>
         <li>В клиенте: «Добавить профиль → из буфера/по ссылке» → клиент сам замерит задержки и подключит самый быстрый узел.</li>
       </ol>
+      <p id="sys-status" class="hint" role="status">⏳ Системный статус ещё не проверялся…</p>
       <p id="subs-status" class="hint" role="status">📡 Каналы подписки проверяются…</p>
       <p class="row subs-copy-row">
         <button type="button" class="btn primary" data-path="vless.txt" data-copy="https://cdn.jsdelivr.net/gh/indelingDanil/MyAppVPN-subs@output/vless.txt">📋 Скопировать подписку (VLESS, все протоколы)</button>
@@ -104,6 +113,7 @@
         <button type="button" class="btn" data-path="reality.txt" data-copy="https://cdn.jsdelivr.net/gh/indelingDanil/MyAppVPN-subs@output/reality.txt">📋 Только Reality</button>
         <button type="button" class="btn" data-path="by-country/RU.txt" data-copy="https://cdn.jsdelivr.net/gh/indelingDanil/MyAppVPN-subs@output/by-country/RU.txt">📋 Для «белых списков» (RU-исходящие)</button>
         <button type="button" class="btn" data-copy="https://raw.githubusercontent.com/grisha-seleznev/free-vless-keys-russia/main/sub.txt">🆘 Резервная подписка (независимый источник)</button>
+        <button type="button" class="btn ghost" id="subs-qr" title="QR-код ссылки на подписку — отсканируй камерой телефона, клиент добавит профиль сам">📱 QR для телефона</button>
       </p>
       <div class="warn-box">
         <b>Честно о бесплатных публичных серверах.</b> Ими пользуются тысячи людей: они могут
@@ -223,7 +233,7 @@
           Отдельное приложение вместо сайта: без трекеров Google, с фоном и скачиванием —
           часто живёт дольше и быстрее веб-версий при замедлениях:
           <a href="https://www.newpipe.net/" target="_blank" rel="noopener noreferrer">NewPipe</a>,
-          <a href="https://github.com/LibreTube/LibreTube" target="_blank" rel="noopener noreferrer">LibreTube</a> (Android),
+          <a href="https://github.com/libre-tube/LibreTube" target="_blank" rel="noopener noreferrer">LibreTube</a> (Android),
           <a href="https://freetubeapp.io/" target="_blank" rel="noopener noreferrer">FreeTube</a> (ПК).
         </div>
         <div class="alt-card">
@@ -318,10 +328,26 @@
 
   <div id="ab-toast" class="toast" hidden role="status" aria-live="polite"></div>
 
+  <div id="qr-modal" class="qr-modal" hidden role="dialog" aria-modal="true" aria-labelledby="qr-title">
+    <div class="qr-backdrop" data-qr-close></div>
+    <div class="qr-box">
+      <button type="button" class="qr-close" data-qr-close aria-label="Закрыть">✕</button>
+      <h3 id="qr-title">QR-код</h3>
+      <p class="hint" id="qr-sub"></p>
+      <div class="qr-img" id="qr-img"></div>
+      <p class="qr-url" id="qr-url"></p>
+      <p class="row qr-actions">
+        <button type="button" class="btn" id="qr-copy">📋 Скопировать ссылку</button>
+        <button type="button" class="btn ghost" data-qr-close>Закрыть</button>
+      </p>
+    </div>
+  </div>
+
   <!-- Правило репозитория: движок — до скриптов раздела, bootstrap — после. -->
   <script src="../shared/engine.js"></script>
   <script src="crypto.js"></script>
   <script src="services.js"></script>
+  <script src="vendor/qrcode.js"></script>
   <script src="app.js"></script>
   <script src="../shared/engine-bootstrap.js" defer></script>
 </body>

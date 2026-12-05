@@ -776,7 +776,16 @@ async function renderMethods(svc) {
     openBtn.textContent = 'открыть';
     openBtn.addEventListener('click', () => go(m.url));
 
-    li.append(dot, label, openBtn);
+    // QR-чип: способ можно передать на телефон одним сканом —
+    // особенно полезно для tg://proxy (камера → Telegram подключает прокси сам).
+    const qrBtn = document.createElement('button');
+    qrBtn.type = 'button';
+    qrBtn.className = 'mini qr-chip';
+    qrBtn.textContent = '📱';
+    qrBtn.title = 'QR-код — отсканируй с телефона';
+    qrBtn.addEventListener('click', () => showQR(m.url, m.label, 'Отсканируй камерой телефона: откроется это же на втором устройстве.'));
+
+    li.append(dot, label, openBtn, qrBtn);
     ul.appendChild(li);
   }
 }
@@ -1215,6 +1224,283 @@ async function runDiagnostics() {
 }
 
 /* ---------- Старт ---------- */
+/* ─── PWA: приложение на телефоне + работа без сети ───
+   Service worker кэширует всю оболочку: если GitHub Pages окажется
+   заблокирован или недоступен, установленное приложение всё равно
+   откроется и покажет инструкции, резервные списки и способы обхода. */
+function isIOS() {
+  const ua = navigator.userAgent || '';
+  return /iPhone|iPad|iPod/.test(ua) ||
+    (/Macintosh/.test(ua) && typeof navigator.maxTouchPoints === 'number' && navigator.maxTouchPoints > 1);
+}
+
+function pwaStandalone() {
+  try {
+    return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+      navigator.standalone === true;
+  } catch (err) { return false; }
+}
+
+function initPwa() {
+  const btn = $('#ab-install');
+  if (pwaStandalone()) { if (btn) btn.hidden = true; }
+  let deferred = null;
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferred = e;
+    if (btn && !pwaStandalone()) btn.hidden = false;
+  });
+  if (btn) {
+    // На iOS/других браузерах без beforeinstallprompt кнопка видна сразу
+    // и по тапу показывает честную инструкцию — так «установка» есть везде.
+    if (isIOS()) btn.hidden = false;
+    btn.addEventListener('click', async () => {
+      if (deferred) {
+        try {
+          deferred.prompt();
+          const choice = await deferred.userChoice;
+          deferred = null;
+          if (choice && choice.outcome === 'accepted') toast('Приложение установлено 🎉');
+          if (btn) btn.hidden = true;
+        } catch (err) { showIosHelp(); }
+      } else {
+        showIosHelp();
+      }
+    });
+  }
+  window.addEventListener('appinstalled', () => toast('Приложение установлено 🎉'));
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').then((reg) => {
+      reg.addEventListener('updatefound', () => {
+        const nw = reg.installing;
+        if (!nw) return;
+        nw.addEventListener('statechange', () => {
+          if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+            toast('Страница обновилась — новая версия подхватится при следующем открытии');
+          }
+        });
+      });
+    }).catch(() => { /* без SW страница тоже полностью работает */ });
+  }
+}
+
+function showIosHelp() {
+  openQRModal({
+    title: '📲 Установка на iPhone / iPad',
+    sub: '1. Открой эту страницу в Safari.\n2. Нажми «Поделиться» (квадрат со стрелкой вверх).\n3. Выбери «На экран «Домой»» → «Добавить».\n4. Иконка «Антиблок» появится на экране: приложение открывается как обычное и работает даже без сети — из кэша.',
+    ios: true,
+  });
+}
+
+/* ─── «Сохранить страницу себе»: ссылка уходит в Telegram ─── */
+function initShare() {
+  const btn = $('#ab-share');
+  if (!btn) return;
+  btn.addEventListener('click', async () => {
+    const pageUrl = window.location.href.split('#')[0];
+    try { await copyText(pageUrl); } catch (err) { /* буфер может быть недоступен */ }
+    toast('Ссылка скопирована — отправляю в Telegram, сохрани в «Избранном»');
+    const shareUrl = 'https://t.me/share/url?url=' + encodeURIComponent(pageUrl) +
+      '&text=' + encodeURIComponent('Сохраняю страницу «Антиблок» — обход блокировок YouTube, Telegram:');
+    window.open(shareUrl, '_blank', 'noopener');
+  });
+}
+
+/* ─── QR-модалка: кросс-устройство (телефон сканирует с монитора) ─── */
+function qrRender(text) {
+  const imgEl = $('#qr-img');
+  const urlEl = $('#qr-url');
+  const copyBtn = $('#qr-copy');
+  if (!imgEl) return;
+  imgEl.textContent = '';
+  if (typeof qrcode === 'function') {
+    try {
+      const qr = qrcode(0, 'M');
+      qr.addData(text);
+      qr.make();
+      imgEl.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true, alt: 'QR-код ссылки' });
+    } catch (err) {
+      imgEl.textContent = 'Не удалось построить QR-код';
+    }
+  } else {
+    imgEl.textContent = 'QR-генератор не подключён';
+  }
+  if (urlEl) {
+    urlEl.textContent = text.length > 96 ? text.slice(0, 96) + '…' : text;
+    urlEl.title = text;
+  }
+  if (copyBtn) {
+    copyBtn.hidden = false;
+    copyBtn.onclick = async () => {
+      try { await copyText(text); toast('Ссылка скопирована'); } catch (err) { toast('Не удалось скопировать', true); }
+    };
+  }
+}
+
+function openQRModal(opts) {
+  const modal = $('#qr-modal');
+  if (!modal) return;
+  const titleEl = $('#qr-title');
+  const subEl = $('#qr-sub');
+  const imgEl = $('#qr-img');
+  const urlEl = $('#qr-url');
+  const copyBtn = $('#qr-copy');
+  if (titleEl) titleEl.textContent = opts.title || 'QR-код';
+  if (subEl) { subEl.textContent = opts.sub || ''; subEl.hidden = !opts.sub; subEl.style.whiteSpace = 'pre-line'; }
+  let sel = $('#qr-select');
+  if (opts.options && opts.options.length) {
+    if (!sel) {
+      sel = document.createElement('select');
+      sel.id = 'qr-select';
+      sel.className = 'qr-select';
+      if (imgEl && imgEl.parentNode) imgEl.parentNode.insertBefore(sel, imgEl);
+      sel.addEventListener('change', () => {
+        const o = (opts.options || [])[Number(sel.value)];
+        if (o) qrRender(o.url);
+      });
+    }
+    sel.hidden = false;
+    sel.textContent = '';
+    (opts.options || []).forEach((o, i) => {
+      const op = document.createElement('option');
+      op.value = String(i);
+      op.textContent = o.label;
+      sel.appendChild(op);
+    });
+    const first = (opts.options || [])[0];
+    if (first) qrRender(first.url);
+  } else {
+    if (sel) sel.hidden = true;
+    if (opts.text) {
+      qrRender(opts.text);
+    } else if (imgEl) {
+      imgEl.textContent = '';
+      if (urlEl) urlEl.textContent = '';
+      if (copyBtn) copyBtn.hidden = true;
+    }
+  }
+  modal.hidden = false;
+}
+
+function showQR(text, title, sub) {
+  openQRModal({ title: title || 'QR-код', sub: sub || '', text: text });
+}
+
+function initQR() {
+  const modal = $('#qr-modal');
+  if (!modal) return;
+  modal.addEventListener('click', (e) => {
+    const t = e.target;
+    if (t && t.closest && t.closest('[data-qr-close]')) modal.hidden = true;
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !modal.hidden) modal.hidden = true;
+  });
+  const subsQr = $('#subs-qr');
+  if (subsQr) {
+    subsQr.addEventListener('click', () => {
+      const btns = Array.from(document.querySelectorAll('#subs [data-copy]'));
+      const options = btns.map((b) => ({ label: (b.textContent || '').trim(), url: b.getAttribute('data-copy') || '' }));
+      openQRModal({
+        title: '📱 QR-код подписки',
+        sub: 'Отсканируй камерой телефона: клиент (Hiddify и подобные) откроет ссылку и добавит профиль сам. Список берётся с текущего рабочего канала.',
+        options: options,
+      });
+    });
+  }
+}
+
+/* ─── Системный статус: данные автопроверок из CI (status.json) ─── */
+let sysStatusCache = null;
+
+async function loadSystemStatus() {
+  try {
+    const res = await fetch('status.json?ts=' + Date.now(), { cache: 'no-store' });
+    if (!res || !res.ok || typeof res.json !== 'function') return null;
+    const data = await res.json();
+    if (!data || typeof data !== 'object') return null;
+    sysStatusCache = data;
+    return data;
+  } catch (err) {
+    return null;
+  }
+}
+
+function fmtAge(hours) {
+  if (!isFinite(hours)) return 'неизвестно когда';
+  if (hours < 1) return 'только что';
+  if (hours < 24) return Math.round(hours) + ' ч назад';
+  return Math.round(hours / 24) + ' сут назад';
+}
+
+function renderSystemStatus(data) {
+  const el = $('#sys-status');
+  if (!el) return;
+  if (!data) {
+    el.textContent = 'ℹ️ Системный статус: данных пока нет — первая автопроверка публикуется автоматически (каждые 6 часов).';
+    return;
+  }
+  const subs = data.subs || {};
+  const links = data.links || {};
+  const dead = Array.isArray(links.dead) ? links.dead : [];
+  const checked = Number(links.checked) || 0;
+  const upd = data.updated ? new Date(data.updated) : null;
+  const ageH = upd ? (Date.now() - upd.getTime()) / 3600000 : NaN;
+  const vless = Number(subs.jsdelivrVless) || 0;
+  const mirror = Number(subs.mirror) || 0;
+  const proxies = (data.proxies && Number(data.proxies.count)) || 0;
+  const parts = [];
+  if (vless > 0 || mirror > 0) {
+    parts.push('подписки живы' + (vless ? ' (основной канал: ' + vless + ' узлов)' : '') + (mirror ? ', зеркало: ' + mirror : ''));
+  }
+  if (proxies > 0) parts.push('прокси: ' + proxies + ' шт');
+  if (checked > 0) parts.push('ссылок проверено: ' + checked);
+  let icon = '🟢';
+  if (ageH > 25) icon = '🟡';
+  if (dead.length > 0) icon = '🟡';
+  if (data.relay === false && (vless > 0 || mirror > 0)) icon = '🟡';
+  let text;
+  if (ageH > 25) {
+    text = '🟡 Данные автопроверки устарели (' + fmtAge(ageH) + ') — проверка, возможно, остановлена; каналы подписки страница проверяет сама.';
+  } else if (parts.length === 0) {
+    text = '🟡 Автопроверка прошла без данных (' + fmtAge(ageH) + ').';
+  } else {
+    text = icon + ' Система проверена ' + fmtAge(ageH) + ': ' + parts.join(', ') + '.';
+    if (dead.length > 0) {
+      text += ' ⚠ Мёртвых ссылок: ' + dead.length + ' — помечены прямо на странице.';
+    } else if (checked > 0) {
+      text += ' Все проверенные ссылки живы.';
+    }
+  }
+  el.textContent = text;
+  return dead;
+}
+
+function markDeadLinks(deadList) {
+  if (!deadList || !deadList.length) return;
+  const dead = new Set(deadList);
+  document.querySelectorAll('a[href^="https://"]').forEach((a) => {
+    const href = a.getAttribute('href') || '';
+    const abs = a.href || '';
+    const isDead = dead.has(href) || dead.has(abs) || dead.has(abs.replace(/\/$/, '')) || dead.has(href.replace(/\/$/, ''));
+    if (!isDead) return;
+    if (a.classList.contains('link-dead')) return;
+    a.classList.add('link-dead');
+    a.title = 'Автопроверка (CI): ссылка вернула 404 — возможно, мертва';
+    const note = document.createElement('span');
+    note.className = 'dead-note';
+    note.textContent = ' ⚠ может быть мертва';
+    a.appendChild(note);
+  });
+}
+
+async function initSystemStatus() {
+  const data = await loadSystemStatus();
+  const dead = renderSystemStatus(data);
+  if (data && Array.isArray(data.links && data.links.dead)) markDeadLinks(data.links.dead);
+  else if (dead) markDeadLinks(dead);
+}
+
 async function init() {
   await bootSecure(); // сначала расшифровать данные, потом рисовать
   render();
@@ -1224,6 +1510,10 @@ async function init() {
   initNav();
   initOnboarding();
   initSubsChannel(); // тихая проба каналов подписки + авто-переключение
+  initPwa(); // SW + кнопка установки + «сохранить страницу»
+  initShare();
+  initQR();
+  initSystemStatus();
   updateStatusStrip();
   checkWarp(); // тихая проверка: включён ли уже настоящий VPN (WARP)
 
