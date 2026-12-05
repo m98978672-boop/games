@@ -6,8 +6,8 @@
     "games": 236,
     "storefront": 20,
     "collection": 216,
-    "files": 2304,
-    "totalBytes": 62795276,
+    "files": 2306,
+    "totalBytes": 62792757,
     "chunks": 437,
     "blockedFiles": 5
   },
@@ -21,11 +21,11 @@
       "play": "polycity/index.html",
       "cover": "polycity/cover.svg",
       "dir": "polycity",
-      "infoHash": "ab8a915f4c5bac568e1d85ca565cfcedea632ed3fb30f2a0fda853a70fbbd2c4",
-      "totalSize": 8361286,
+      "infoHash": "dde5a4b86e31d75aca34765238424afa8b9faae228ab4c5ac52f672f390c0c61",
+      "totalSize": 8358767,
       "chunkSize": 262144,
       "chunkCount": 32,
-      "fileCount": 123,
+      "fileCount": 125,
       "files": [
         {
           "path": "asset-library-loader.js",
@@ -143,14 +143,19 @@
           "sha256": "25d514188e958f6e5969341e8508f65f3ca330e8da42c000395a187db010fdb6"
         },
         {
+          "path": "free-roam.js",
+          "size": 348,
+          "sha256": "ac9c94d55fab49ed5f3725d6314f4f9c45910e60c0a3e5a97dda0ed54271d4b8"
+        },
+        {
           "path": "impact-effects.js",
           "size": 778,
           "sha256": "f2b1d6ced4ee5fede63fe3178d7a1dde2a5e08f8c96bd4740073723bf3577e2d"
         },
         {
           "path": "index.html",
-          "size": 19503,
-          "sha256": "958e7da4bd2a2261f69f3b72da26beba9be19ccaff1f2f577ec8ba0b33341f74"
+          "size": 18559,
+          "sha256": "f2f65ee43a87d224a228e3404e9ab98d877dc3faba5f527730ed0fa1a033c44c"
         },
         {
           "path": "indoor-life.js",
@@ -189,8 +194,8 @@
         },
         {
           "path": "main.js",
-          "size": 90310,
-          "sha256": "ead44c8d9919c915da0329508a8014460f104a5332e849ba45e6c86292f2a0c0"
+          "size": 87476,
+          "sha256": "75ce4e0c62a7b5df0d67ab4cf5d4d3758527669424d7fb38de66511fff1dda84"
         },
         {
           "path": "model-download.html",
@@ -309,8 +314,8 @@
         },
         {
           "path": "npcs.js",
-          "size": 2801,
-          "sha256": "40ab769799a9bb1393db239e1d3786ce5255571d956eb6ce2cc356a26693a437"
+          "size": 2924,
+          "sha256": "13406141f41caf0e08b8b6bd65d04946aa877599a91b72d09f9f8b37d59c0818"
         },
         {
           "path": "one-click.html",
@@ -621,6 +626,11 @@
           "path": "vehicles.js",
           "size": 3518,
           "sha256": "0ae81b3d97faf90c343371367836edc475d12fc351b1fef89f0f25e4f0d8b95b"
+        },
+        {
+          "path": "walk-camera.js",
+          "size": 788,
+          "sha256": "a9f92911885e6d59323c802008c09ddd4b46b3e30ee1f6050f31d2ec784f6dda"
         },
         {
           "path": "walk-route.js",

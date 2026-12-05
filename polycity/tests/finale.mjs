@@ -1,21 +1,18 @@
-/* История завершена после рейса парома; игра продолжается в свободном режиме. */
+/* Free roam replaces the former interactive story but keeps legacy saves. */
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {fileURLToPath} from 'node:url';
-import {restoreStory,finishDelivery,talkToDockworker,storyBoard,storyLeave} from '../story.js';
-import {FERRY_STOPS} from '../ferry.js';
-const main=readFileSync(fileURLToPath(new URL('../main.js',import.meta.url)),'utf8');
-const html=readFileSync(fileURLToPath(new URL('../index.html',import.meta.url)),'utf8');
-const story=restoreStory();
-assert.match(html,/<dialog id="finale"/);
-assert.match(html,/Ночной паром спасён/);
-assert.doesNotMatch(html,/Экспонаты|коллекция экспонатов/i);
-assert.match(main,/if \(city && story\.stage === 3\) showFinale\(\)/);
-assert.match(main,/finaleShown = story\.stage === 3/);
-assert.match(main,/el\('finale-close'\)\.onclick = \(\) => el\('finale'\)\.close\(\)/);
-assert.match(main,/el\('finale-walk'\)\.onclick/);
-assert.equal(story.stage,0);finishDelivery(story);assert.equal(story.stage,1);
-talkToDockworker(story,FERRY_STOPS[0]);assert.equal(story.stage,2);
-storyBoard(story,0);storyLeave(story,1);assert.equal(story.stage,3);
-assert.equal(restoreStory(JSON.parse(JSON.stringify(story)),1).stage,3);
-console.log('POLYCITY FINALE: проверки сюжетного финала пройдено; сохранение проверено');
+import {configureFreeRoam,freeRoamTarget} from '../free-roam.js';
+import {createDelivery} from '../delivery.js';
+import {restoreStory,restoreDeliveryPhase} from '../story.js';
+const main=readFileSync(new URL('../main.js',import.meta.url),'utf8');
+const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+const saved={story:{stage:1},deliveryPhase:1};
+const oldStory=restoreStory(saved.story),van=createDelivery();
+configureFreeRoam(van);
+assert.equal(van.phase,3);assert.equal(oldStory.stage,1);assert.equal(restoreDeliveryPhase(saved.deliveryPhase),1);
+assert.match(main,/story:savedEconomy\?\.story/);
+assert.match(main,/deliveryPhase:savedEconomy\?\.deliveryPhase/);
+assert.doesNotMatch(main,/storyTarget\(|storyBoard\(|storyLeave\(|finishDelivery\(|showFinale\(/);
+assert.doesNotMatch(html,/Задание «Запись в эфир»|Ночной паром спасён|id="story-action"/);
+assert.equal(freeRoamTarget({}),null);
+console.log('POLYCITY: свободная игра без сюжетных целей; старый прогресс сохранён');
