@@ -19,7 +19,7 @@ import { RING, createSparring, startSparring, playerPunch, stepSparring, trainin
 import { FLOOR_SPAWN, furnitureBlocked, floorElevation, dayLighting } from './floors.js';
 import { FERRY_STOPS, FERRY_X, ferryState, nearStop, canBoard, arrivalEstimate, restoreFerryService } from './ferry.js';
 import { stepTraffic, carPose } from './traffic.js';
-import { SIZE, HALF, CELL, SPAWN, createCity, checked, blocked, inside } from './world.js?v=touch1';
+import { SIZE, HALF, CELL, SPAWN, createCity, checked, blocked, inside } from './world.js?v=life2';
 
 const el = id => document.getElementById(id);
 const view = el('view'), canvas = el('scene'), start = el('start'), guide = el('guide');
@@ -398,7 +398,10 @@ el('shop-action').onclick=shopAction;
 el('shop-return').onclick=()=>{returnBasket(economy);notify('Товары возвращены на полку.');};
 function nearbyNpc(){
   if(!playing||aboard||city.van.driving||activeFleet()||sparring.active||guide.open||floorDialog.open)return null;
-  if(floorRoom)return nearestNpc([FLOOR_NPC],player,2.1,n=>clearSegment(player,n,(x,y,r)=>furnitureBlocked(floorRoom.interior.style,x,y,r),.1));
+  if(floorRoom){
+    const pose=city.floorResident.pose(sceneTime);
+    return nearestNpc([{...FLOOR_NPC,...pose}],player,2.1,n=>clearSegment(player,n,(x,y,r)=>furnitureBlocked(floorRoom.interior.style,x,y,r),.1));
+  }
   return nearestNpc(CITY_NPCS,player,2.1,n=>clearSegment(player,n,(x,y,r)=>blocked(city,x,y,r),.1));
 }
 function talkNpc(){
@@ -698,6 +701,7 @@ function tick(dt, t) {
     }
   }
   if (!playing || guide.open || floorDialog.open) return;
+  if(floorRoom) city.floorResident.step(t,dt,(x,y)=>Math.hypot(x-player.x,y-player.y)<PEOPLE_CLEARANCE);
   if(activeFleet()){
     const car=activeFleet(),axis=(a,b)=>Number(held(a))-Number(held(b));
     const damage=driveCar(car,dt,axis('KeyW','KeyS'),axis('KeyD','KeyA'),
@@ -715,7 +719,8 @@ function tick(dt, t) {
     currentPlace=null;
     return;
   }
-  const blockedNow = floorRoom ? (x,y) => furnitureBlocked(floorRoom.interior.style,x,y) || Math.hypot(x-FLOOR_NPC.x,y-FLOOR_NPC.y)<.67
+  const floorPerson=floorRoom ? city.floorResident.pose(t) : null;
+  const blockedNow = floorRoom ? (x,y) => furnitureBlocked(floorRoom.interior.style,x,y) || Math.hypot(x-floorPerson.x,y-floorPerson.y)<.67
     : (x,y) => blocked(city,x,y) || vehicleBlocks(city.van,x,y) || otherFleetBlocks(x,y) || trafficBlocks(x,y,.33) || pedestrianBlocks(x,y,.33,t);
   const guarding = held('KeyG');
   const result = stepSparring(sparring, player, t, guarding);
