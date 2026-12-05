@@ -1042,6 +1042,16 @@ await runPlayerTests(r);
     d.getElementById('ab-next-status').textContent);
   close(b);
 
+  // trace недоступен и сервисы молчат: не утверждаем, что WARP выключен — отправляем смотреть приложение
+  b = boot({ fetch: makeFetch(ciRoutes()), prefs: { autoCheck: false }, spy: FAST_SPY });
+  d = b.window.document;
+  r.check('19в: шаги инициализированы (trace недоступен, сеть лежит)', await ready(b.window));
+  d.getElementById('ab-next-check').click();
+  r.check('19в: trace не прочитать — не утверждаем, что WARP выключен',
+    await waitFor(() => /⚪ Статус WARP с этой страницы не прочитать/.test(d.getElementById('ab-next-status').textContent), 4000),
+    d.getElementById('ab-next-status').textContent);
+  close(b);
+
   // 19г: подписка уходит с того канала, который жив (зеркало вместо jsDelivr)
   const mirrorRoutes = ciRoutes([
     { test: has('raw.githubusercontent.com/indelingDanil/MyAppVPN-subs/output/mobile.txt'), respond: () => textRes('vless://a\nvless://b\nvless://c\n') },
