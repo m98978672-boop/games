@@ -2336,7 +2336,10 @@ function mirrorList() {
     { id: 'jsdelivr', name: 'jsDelivr (CDN)', url: 'https://cdn.jsdelivr.net/gh/' + slug + '@main/antiblock/index.html' },
     { id: 'fastly', name: 'jsDelivr через Fastly', url: 'https://fastly.jsdelivr.net/gh/' + slug + '@main/antiblock/index.html' },
     { id: 'gcore', name: 'jsDelivr через Gcore', url: 'https://gcore.jsdelivr.net/gh/' + slug + '@main/antiblock/index.html' },
-    { id: 'statically', name: 'Statically (CDN)', url: 'https://cdn.statically.io/gh/' + slug + '/main/antiblock/index.html' },
+    // Statically: адрес с веткой через «@». Вариант «/main/» отдаёт редирект
+    // (через http://), который браузер на HTTPS-странице блокирует как
+    // смешанное содержимое — зеркало выглядело бы мёртвым, хотя оно живое.
+    { id: 'statically', name: 'Statically (CDN)', url: 'https://cdn.statically.io/gh/' + slug + '@main/antiblock/index.html' },
   ];
 }
 
