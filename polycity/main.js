@@ -1,3 +1,4 @@
+import { vehicleJobAvailable, startVehicleJob, finishVehicleJob, VEHICLE_JOB_TARGET } from './vehicle-job.js';
 import { createWanted, reportCrime, clearWanted, stepWanted } from './wanted.js';
 import { CITY_NPCS, FLOOR_NPC, npcLine, nearestNpc } from './npcs.js';
 import { driveCamera } from './drive-camera.js';
@@ -23,8 +24,8 @@ const map = el('minimap'), ctx = map.getContext('2d');
 const player = { ...SPAWN, pitch: 0, bob: 0, stride: 0 };
 const keys = new Set(), visited = new Set(), examined = new Set(), mapEntries = new Map();
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-let pixelMode = true;
-try { pixelMode = localStorage.getItem('polycity.pixelMode') !== 'off'; } catch {}
+let pixelMode = false;
+try { pixelMode = localStorage.getItem('polycity.pixelMode') === 'on'; } catch {}
 function applyPixelMode() {
   view.classList.toggle('pixel-mode', pixelMode);
   el('pixel-graphics').checked = pixelMode;
@@ -345,11 +346,12 @@ const story=restoreStory(savedEconomy?.story,economy.wages);
 let job=null, race=null, taxiJob=null;
 let taxiDone=Number.isSafeInteger(savedEconomy?.taxiDone)&&savedEconomy.taxiDone>=0?savedEconomy.taxiDone:0;
 let racesDone=Number.isSafeInteger(savedEconomy?.racesDone)&&savedEconomy.racesDone>=0?savedEconomy.racesDone:0;
+let vehicleJobDone=savedEconomy?.vehicleJobDone===true;
 let jobsDone=Number.isSafeInteger(savedEconomy?.jobsDone)&&savedEconomy.jobsDone>=0?savedEconomy.jobsDone:0;
 const foundStashes=restoreStashes(savedEconomy?.stashes);
 let nextRestock=90;
 function saveEconomy(){try{localStorage.setItem(ECON_KEY,JSON.stringify({...economy,stashes:[...foundStashes],jobsDone,
-  story:{stage:story.stage},racesDone,taxiDone,fleetConditions:city ? Object.fromEntries(city.fleet.map(c=>[c.id,c.condition])) : (savedEconomy?.fleetConditions ?? {}),deliveryCondition:city?.van.condition ?? restoreCondition(savedEconomy?.deliveryCondition),deliveryPhase:city?.van.phase ?? restoreDeliveryPhase(savedEconomy?.deliveryPhase,economy.wages)}));}catch{}}
+  story:{stage:story.stage},racesDone,taxiDone,vehicleJobDone,fleetConditions:city ? Object.fromEntries(city.fleet.map(c=>[c.id,c.condition])) : (savedEconomy?.fleetConditions ?? {}),deliveryCondition:city?.van.condition ?? restoreCondition(savedEconomy?.deliveryCondition),deliveryPhase:city?.van.phase ?? restoreDeliveryPhase(savedEconomy?.deliveryPhase,economy.wages)}));}catch{}}
 function dockStoryAction(){
   if(!playing||aboard||floorRoom||city.van.driving||activeFleet()||sparring.active||guide.open||floorDialog.open)return false;
   const reward=talkToDockworker(story,player);
@@ -541,6 +543,10 @@ function useFleet(exitOnly=false){
   if(!playing||floorRoom||aboard||sparring.active||city.van.driving||guide.open||floorDialog.open)return;
   const car=activeFleet();
   if(car){
+    if(!exitOnly){
+      const pay=finishVehicleJob(car,vehicleJobDone);
+      if(pay){vehicleJobDone=true;economy.cash+=pay;saveEconomy();notify(`Седан доставлен в сервис. +${pay} монет. Розыск остаётся до ухода или задержания.`);return;}
+    }
     if(taxiJob && !exitOnly){
       const result=taxiAction(taxiJob,car);
       if(result==='loaded'){notify(`Пассажир сел. Следующая остановка: ${taxiJob.to.name}.`);return;}
@@ -555,7 +561,10 @@ function useFleet(exitOnly=false){
   const candidate=nearbyFleet();
   if(candidate&&enterCar(candidate,player)){
     Object.assign(player,{x:candidate.x,y:candidate.y,yaw:candidate.yaw,pitch:0,bob:0});currentPlace=null;
-    notify(`${candidate.name}: W/S — газ и тормоз, A/D — руль, E — выход.`);
+    if(startVehicleJob(candidate,vehicleJobDone)){
+      reportCrime(wanted);
+      notify('Угон замечен: полиция вызвана! Доставь седан к сервису и остановись. Награда 90 монет.');
+    } else notify(`${candidate.name}: W/S — газ и тормоз, A/D — руль, E — выход.`);
   }
 }
 el('car-action').onclick=()=>useFleet();
@@ -652,8 +661,9 @@ function tick(dt, t) {
   }
   if(playing && !guide.open && !floorDialog.open){
     const available=exposed&&!sparring.active;
+    const driving=Boolean(city.van.driving||activeFleet());
     const policeResult=stepWanted(wanted,player,dt,{
-      canSpawn:available,canArrest:available,
+      canSpawn:available||driving,canArrest:available,canPursue:available||driving,
       blocked:(x,y)=>blocked(city,x,y,.36)||vehicleBlocks(city.van,x,y,.36)||otherFleetBlocks(x,y,.36)||trafficBlocks(x,y,.36),
       visible:(a,b)=>clearSegment(a,b,(x,y,r)=>blocked(city,x,y,r),.1)
     });
@@ -736,7 +746,7 @@ function tick(dt, t) {
 const u = x => (x + HALF) * map.width / SIZE;
 const v = y => (HALF - y) * map.height / SIZE;
 function buildMap() {
-  for (const place of [...city.interiors, ...FERRY_STOPS, GARAGE, ...city.fleet.map(c=>Object.assign(c,{exact:true,color:c.id==='taxi'?'#f5ca54':'#8bc4d1'})), ...SHOPS.map(s=>({...s,...shopEntrance(s),exact:true,color:'#f0ce74',retail:true}))]) {
+  for (const place of [...city.interiors, ...FERRY_STOPS, GARAGE, ...city.fleet.map(c=>Object.assign(c,{exact:true,color:c.id==='taxi'?'#f5ca54':c.id==='sedan'?'#ef8a75':'#8bc4d1'})), ...SHOPS.map(s=>({...s,...shopEntrance(s),exact:true,color:'#f0ce74',retail:true}))]) {
     const isDock = FERRY_STOPS.includes(place);
     const item = document.createElement('li');
     const dot = document.createElement('i');
@@ -827,14 +837,15 @@ function drawMap() {
   const offer=contractOffer(jobsDone);
   el('contract-action').hidden=!playing||!van.driving||van.phase!==3||Boolean(job)||Boolean(race)||Boolean(taxiJob)||Math.abs(van.speed)>=1.4;
   el('contract-action').textContent=`Рейс: ${offer.name} · ${offer.pay} монет`;
-  el('contract-status').textContent=taxiJob?`${taxiJob.name} · ${taxiJob.loaded?'везти пассажира':'забрать пассажира'} · ${Math.ceil(taxiJob.left)} с`:job?`${job.name} · ${job.loaded?'доставить':'забрать'} · ${Math.ceil(job.left)} с`:race?`Заезд ${race.index}/3 · ${Math.ceil(race.left)} с`:'';
+  el('contract-status').textContent=activeFleet()?.heistActive?'Угон: доставь седан в сервис · 90 монет':taxiJob?`${taxiJob.name} · ${taxiJob.loaded?'везти пассажира':'забрать пассажира'} · ${Math.ceil(taxiJob.left)} с`:job?`${job.name} · ${job.loaded?'доставить':'забрать'} · ${Math.ceil(job.left)} с`:race?`Заезд ${race.index}/3 · ${Math.ceil(race.left)} с`:'';
   el('race-action').hidden=!playing||Boolean(job)||Boolean(race)||Boolean(taxiJob)||!startRace(van);
   el('taxi-start').hidden=!playing||Boolean(job)||Boolean(race)||Boolean(taxiJob)||!beginTaxi(activeFleet(),taxiDone);
   el('taxi-start').textContent=`Заказ такси: ${taxiOffer(taxiDone).name} · ${taxiOffer(taxiDone).pay} монет`;
   el('cancel-job').hidden=!playing||(!job&&!race&&!taxiJob);
   const owned=activeFleet()||nearbyFleet();
   el('car-action').hidden=!playing||!owned;
-  el('car-action').textContent=owned?.driving?(taxiJob&&Math.hypot(owned.x-target.x,owned.y-target.y)<4.4?(taxiJob.loaded?'Высадить пассажира · E':'Посадить пассажира · E'):'Выйти из машины · E'):`Сесть: ${owned?.name||'автомобиль'} · E`;
+  const deliveryCar=owned?.driving && owned.heistActive && Math.hypot(owned.x-GARAGE.x,owned.y-GARAGE.y)<4;
+  el('car-action').textContent=owned?.driving?(deliveryCar?'Сдать седан · E':taxiJob&&Math.hypot(owned.x-target.x,owned.y-target.y)<4.4?(taxiJob.loaded?'Высадить пассажира · E':'Посадить пассажира · E'):'Выйти из машины · E'):vehicleJobAvailable(owned,vehicleJobDone)?'Угнать седан · розыск · E':`Сесть: ${owned?.name||'автомобиль'} · E`;
   el('vehicle-exit').hidden=!playing || !drivenVehicle();
   el('van-action').hidden = !canUseVan();
   const cargoTarget=job ? (job.loaded?job.to:job.from) : deliveryTarget(van);
@@ -907,7 +918,7 @@ function drawMap() {
   ctx.fillStyle='#efac70';ctx.fillRect(u(GARAGE.x)-3,v(GARAGE.y)-3,6,6);
   if(wanted.officer.active){ctx.fillStyle=Math.floor(sceneTime*3)%2?'#ee7770':'#90c8ff';ctx.beginPath();ctx.arc(u(wanted.officer.x),v(wanted.officer.y),6,0,Math.PI*2);ctx.fill();}
   for(const car of city.fleet){ctx.fillStyle=car.color;ctx.fillRect(u(car.x)-3,v(car.y)-3,6,6);}
-  const navTarget = destination ?? (van.driving && van.condition<45 && van.condition>0 ? GARAGE : ((job||race||taxiJob) ? target : storyTarget(story) ?? target));
+  const navTarget = destination ?? (activeFleet()?.heistActive ? VEHICLE_JOB_TARGET : null) ?? (van.driving && van.condition<45 && van.condition>0 ? GARAGE : ((job||race||taxiJob) ? target : storyTarget(story) ?? target));
   if (target) {
     ctx.fillStyle='#ffe295';ctx.strokeStyle='#263039';ctx.lineWidth=2;
     ctx.beginPath();ctx.arc(u(target.x),v(target.y),6,0,Math.PI*2);ctx.fill();ctx.stroke();
@@ -968,7 +979,7 @@ function render(now) {
   lighting = dayLighting(t, lightMode);
   daylightAmount += (lighting.sun - daylightAmount) * (reduced.matches ? 1 : Math.min(1, dt * 1.7));
   // Only the 3D buffer is pixelated. Map, text and controls render at native resolution.
-  const density = pixelMode ? Math.min(.78, 490 / Math.max(1, canvas.clientHeight)) : Math.min(1.25, devicePixelRatio);
+  const density = pixelMode ? Math.min(.78, 490 / Math.max(1, canvas.clientHeight)) : Math.min(1, 640 / Math.max(1, canvas.clientHeight), devicePixelRatio);
   const width = Math.max(1, Math.round(canvas.clientWidth * density * resolution));
   const height = Math.max(1, Math.round(canvas.clientHeight * density * resolution));
   if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }

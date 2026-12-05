@@ -14,8 +14,9 @@ import { createCity, SPAWN, HALF, checked, blocked, inside } from '../world.js';
 const engine = createEngine({ modules: ['anim'], heightField: { width: 43, height: 35, cellSize: 10, originX: -230, originY: -170 } });
 const T = engine.tools;
 const rng = createRng(7742);
-const inspected = new Map(), entityMeshes=new Map();
-const city = createCity({ build: { ...T.build, placeEntity: args=>{if(args.id==='walk-0:leg:1'||args.id==='walk-0:shin:1'||args.id==='signals:0:0')entityMeshes.set(args.id,args.mesh);return T.build.placeEntity(args);}, fromRecipe: args => {
+const inspected = new Map(), entityMeshes=new Map(), crowdMeshIds=new Set();
+let crowdEntities=0;
+const city = createCity({ build: { ...T.build, placeEntity: args=>{if(args.id.startsWith('walk-')){crowdMeshIds.add(args.mesh.id);crowdEntities++;}if(args.id==='walk-0:leg:1'||args.id==='walk-0:shin:1'||args.id==='signals:0:0')entityMeshes.set(args.id,args.mesh);return T.build.placeEntity(args);}, fromRecipe: args => {
   if (['near:-1,0', 'far:-1,0', 'base:1,1', 'ground'].includes(args.modelId)) inspected.set(args.modelId, args.ops);
   return T.build.fromRecipe(args);
 }}, anim: T.anim }, () => rng.next());
@@ -133,7 +134,7 @@ test('стык коробок обрезается в точности, без �
 test('у пешеходов две руки, две ноги и согласованный шаг', () => {
   const actors = new Map(city.actors.map(a => [a.id, a]));
   const people = city.actors.filter(a => /^(walk-|cross:).*:body$/.test(a.id));
-  assert.ok(people.length >= 55, `only ${people.length} pedestrians`);
+  assert.ok(people.length >= 150, `only ${people.length} pedestrians`);
   for (const person of people) {
     const id = person.id.replace(/:body$/, '');
     const left = actors.get(`${id}:arm:-1`).pose(25);
@@ -566,4 +567,48 @@ test('стойки светофоров включены в рендер, бед
   const hip=city.actors.find(a=>a.id==='walk-0:leg:1').pose(10);
   const knee=city.actors.find(a=>a.id==='walk-0:shin:1').pose(10);
   assert.ok(hip.h>knee.h);
+});
+
+test('суставы совпадают с трансформацией RatCore при поворотах, шаге и наклоне',()=>{
+  const actors=new Map(city.actors.map(a=>[a.id,a]));
+  // Multiplication by the renderer's yaw/pitch model matrix, converted back
+  // from scene coordinates [x,h,-y] to world coordinates [x,y,h].
+  const transform=(p,lx,ly,lz=0)=>{
+    const yaw=p.yawDeg*Math.PI/180, pitch=(p.pitchDeg||0)*Math.PI/180;
+    const c=Math.cos(yaw),s=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+    return {x:p.x+c*lx+s*sp*ly+s*cp*lz,
+      y:p.y+s*lx-c*sp*ly-c*cp*lz,h:p.h+cp*ly-sp*lz};
+  };
+  const close=(actual,expected,label)=>{
+    for(const k of ['x','y','h'])assert.ok(Math.abs(actual[k]-expected[k])<1e-8,`${label} ${k}: ${actual[k]} != ${expected[k]}`);
+  };
+  function check(id,t){
+    const body=actors.get(`${id}:body`).pose(t);
+    for(const side of [-1,1]){
+      for(const [limb,lateral,pivot] of [['arm',.205,1.046],['leg',.109,.565]]){
+        const part=actors.get(`${id}:${limb}:${side}`).pose(t);
+        close(part,transform(body,side*lateral,pivot),`${id}:${limb}:${side}`);
+        if(limb==='leg') close(actors.get(`${id}:shin:${side}`).pose(t),transform(part,0,-.25),`${id}:knee:${side}`);
+      }
+    }
+  }
+  city.officer.moving=true;
+  for(const yaw of [0,45,90,135,180,270]){
+    city.officer.yawDeg=yaw;
+    for(const t of [0,.14,.35,.7,1.2])check('police',t);
+  }
+  const resident=city.people.find(p=>p.id==='walk-0');
+  resident.hit(10);check('walk-0',10.08);check('walk-0',10.4);
+  city.officer.moving=false;
+});
+
+test('чужой седан и сервис доступны без статических препятствий',()=>{
+ const car=city.fleet.find(c=>c.id==='sedan');assert.ok(car);
+ for(const d of [-1.03,0,1.03]) assert.equal(blocked(city,car.x,car.y+d,.94),false);
+ assert.equal(blocked(city,car.x+2.05,car.y,.33),false);
+ assert.equal(blocked(city,GARAGE.x,GARAGE.y,2.02),false);
+});
+
+test('большой уличный поток использует общие меши вместо копирования геометрии',()=>{
+ assert.ok(crowdEntities>=1000);assert.ok(crowdMeshIds.size<crowdEntities/3,`${crowdMeshIds.size}/${crowdEntities}`);
 });

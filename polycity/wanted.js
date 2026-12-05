@@ -19,7 +19,7 @@ export function findOfficerSpawn(player,blocked,visible) {
   }
   return null;
 }
-export function stepWanted(wanted,player,dt,{blocked,visible,canSpawn=true,canArrest=true}) {
+export function stepWanted(wanted,player,dt,{blocked,visible,canSpawn=true,canArrest=true,canPursue=true}) {
   if(!wanted.level)return '';
   const cop=wanted.officer;
   if(!cop.active && canSpawn){
@@ -36,8 +36,9 @@ export function stepWanted(wanted,player,dt,{blocked,visible,canSpawn=true,canAr
   if(wanted.remaining<=0){clearWanted(wanted);return 'escaped';}
   if(!cop.active)return '';
   cop.moving=false;
-  if(!canArrest){wanted.arrest=0;return '';}
-  if(d<1.4 && visible(cop,player)) {
+  if(!canArrest) wanted.arrest=0;
+  if(!canPursue)return '';
+  if(canArrest && d<1.4 && visible(cop,player)) {
     wanted.arrest+=dt;
     if(wanted.arrest>=1.4){clearWanted(wanted);return 'arrested';}
   } else wanted.arrest=0;

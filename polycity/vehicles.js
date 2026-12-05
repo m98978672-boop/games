@@ -1,9 +1,10 @@
 // Доступные автомобили, отличающиеся физикой, и проверка выхода из них.
 export const CAR_TYPES = Object.freeze({
   compact: Object.freeze({id:'compact',name:'Легковой автомобиль',x:-2.6,y:-42,yaw:Math.PI,acceleration:10.5,brake:28,maxSpeed:20,turn:1.8,damage:2.1}),
+  sedan: Object.freeze({id:'sedan',name:'Чужой седан',x:-2.6,y:-74,yaw:Math.PI,acceleration:9.6,brake:25,maxSpeed:19,turn:1.65,damage:2.2}),
   taxi: Object.freeze({id:'taxi',name:'Такси',x:-2.6,y:10,yaw:Math.PI,acceleration:9,brake:25,maxSpeed:18,turn:1.6,damage:2.4}),
 });
-export const createFleet=()=>Object.values(CAR_TYPES).map(p=>({id:p.id,name:p.name,x:p.x,y:p.y,yaw:p.yaw,speed:0,condition:100,driving:false,braking:false,lights:false}));
+export const createFleet=()=>['compact','taxi','sedan'].map(id=>CAR_TYPES[id]).map(p=>({id:p.id,name:p.name,x:p.x,y:p.y,yaw:p.yaw,speed:0,condition:100,driving:false,braking:false,lights:false}));
 export function enterCar(car,player) {
   if(car.driving || Math.hypot(car.x-player.x,car.y-player.y)>3.1) return false;
   car.driving=true;car.speed=0;return true;
