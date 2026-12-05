@@ -27,7 +27,7 @@ import { FLOOR_SPAWN, furnitureBlocked, floorElevation, dayLighting } from './fl
 import { FERRY_STOPS, FERRY_X, ferryState, nearStop, canBoard, arrivalEstimate, restoreFerryService } from './ferry.js';
 import { stepTraffic, carPose } from './traffic.js?v=theft1';
 import { canStealTraffic, stealTrafficCar } from './traffic-theft.js';
-import { SIZE, HALF, CELL, SPAWN, createCity, checked, blocked, inside } from './world.js?v=citykit1';
+import { SIZE, HALF, CELL, SPAWN, createCity, checked, blocked, inside } from './world.js?v=citykit2';
 
 const el = id => document.getElementById(id);
 const view = el('view'), canvas = el('scene'), start = el('start'), guide = el('guide'), importDialog = el('import-dialog');
@@ -1288,6 +1288,7 @@ function render(now) {
     else if (distance > cutoff + 8) detailed.delete(c.near);
     const shape = detailed.has(c.near) ? c.near : c.far;
     if (shape) ids.push(shape);
+    ids.push(...c.buildingProps);
     if (distance<42) ids.push(...c.nearProps,...c.kitProps);
   }
   for(const building of city.skyline) if(visible(building.x,building.y,building.radius)) ids.push(building.id);

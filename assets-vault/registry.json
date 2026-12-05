@@ -178,5 +178,35 @@
     "sha256": "e0ccc1fe50cbd05386477fdff527171d1cf7c0de2ba7ff3233f8d9561feb2561",
     "fetchedAt": "2026-12-04",
     "usage": "исходная модель для варианта городского окружения PolyCity"
+  },
+  {
+    "id": "kenney-nature-kit-tree-default",
+    "title": "nature-kit/tree-default",
+    "source": {
+      "url": "https://github.com/Hidencod/tge-assets/blob/e5bd31ec8b339b25d66dd5816a21dd517bd1ae87/packs/nature-kit/tree-default.glb",
+      "publisher": "Hidencod (зеркало)"
+    },
+    "author": "Kenney",
+    "license": "CC0-1.0",
+    "attribution": "Kenney, nature-kit/tree-default — CC0 1.0; исходные GLB из сохранённой проверенной библиотеки PolyCity.",
+    "path": "packs/kenney-polycity/nature-kit/tree-default.glb",
+    "sha256": "42cf98622682940dd20f4cbe2774a6c8245ba57ac33d5e78d6aaabd9c0894a73",
+    "fetchedAt": "2026-12-04",
+    "usage": "исходная модель для варианта городского окружения PolyCity"
+  },
+  {
+    "id": "kenney-nature-kit-tree-fat",
+    "title": "nature-kit/tree-fat",
+    "source": {
+      "url": "https://github.com/Hidencod/tge-assets/blob/e5bd31ec8b339b25d66dd5816a21dd517bd1ae87/packs/nature-kit/tree-fat.glb",
+      "publisher": "Hidencod (зеркало)"
+    },
+    "author": "Kenney",
+    "license": "CC0-1.0",
+    "attribution": "Kenney, nature-kit/tree-fat — CC0 1.0; исходные GLB из сохранённой проверенной библиотеки PolyCity.",
+    "path": "packs/kenney-polycity/nature-kit/tree-fat.glb",
+    "sha256": "8d336c110a617b4f82f12deaf898a2b45125a63fb466f7accbf151726ad20f32",
+    "fetchedAt": "2026-12-04",
+    "usage": "исходная модель для варианта городского окружения PolyCity"
   }
 ]

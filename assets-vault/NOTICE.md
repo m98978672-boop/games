@@ -41,4 +41,10 @@
 - **furniture-kit/trashcan** — Kenney (kenney-furniture-kit-trashcan)
   Kenney, furniture-kit/trashcan — CC0 1.0; исходные GLB из сохранённой проверенной библиотеки PolyCity.
   https://github.com/Hidencod/tge-assets/blob/e5bd31ec8b339b25d66dd5816a21dd517bd1ae87/packs/furniture-kit/trashcan.glb
+- **nature-kit/tree-default** — Kenney (kenney-nature-kit-tree-default)
+  Kenney, nature-kit/tree-default — CC0 1.0; исходные GLB из сохранённой проверенной библиотеки PolyCity.
+  https://github.com/Hidencod/tge-assets/blob/e5bd31ec8b339b25d66dd5816a21dd517bd1ae87/packs/nature-kit/tree-default.glb
+- **nature-kit/tree-fat** — Kenney (kenney-nature-kit-tree-fat)
+  Kenney, nature-kit/tree-fat — CC0 1.0; исходные GLB из сохранённой проверенной библиотеки PolyCity.
+  https://github.com/Hidencod/tge-assets/blob/e5bd31ec8b339b25d66dd5816a21dd517bd1ae87/packs/nature-kit/tree-fat.glb
 

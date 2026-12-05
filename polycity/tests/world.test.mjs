@@ -390,9 +390,9 @@ test('парки сохраняют скамьи и открытый прохо�
     assert.equal(blocked(city,x,y-5),false);
     assert.equal(blocked(city,x-5,y-5),false);
   }
-  const trees=inspected.get('base:-1,-1').filter(op=>op.args.color==='#776657');
-  assert.ok(trees.length>=4);
-  for(const t of trees) assert.ok(t.args.h>=3.0, 'ствол должен доходить до кроны');
+  const trees=inspected.get('base:-1,-1').filter(op=>op.tool==='build.indexed');
+  assert.ok(trees.length>=8, 'каждое дерево состоит из частей Kenney');
+  for(const t of trees) assert.ok(t.args.positions.length>0 && t.args.indices.length>0);
 });
 
 test('прохожий останавливается у игрока, а удар меняет анимацию и ненадолго останавливает маршрут',()=>{
@@ -669,6 +669,9 @@ test('новые модели освещения, предметов и даль
   assert.equal(city.skyline.length,16);
   assert.ok(city.skyline.every(p=>p.x < -HALF && p.y>=-HALF && p.y<=HALF));
   assert.equal(city.chunks.flatMap(c=>c.kitProps).filter(id=>id.startsWith('cc0-lamp:')).length,200);
+  const buildings=city.chunks.flatMap(c=>c.buildingProps);
+  assert.ok(buildings.length>=6 && buildings.length<=15);
+  assert.equal(new Set(buildings).size,buildings.length);
   const props=city.chunks.flatMap(c=>c.kitProps).filter(id=>id.startsWith('cc0-prop:'));
   assert.ok(props.length>=10 && props.length<=30);
   assert.equal(new Set(props).size,props.length);
