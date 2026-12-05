@@ -29,3 +29,10 @@ test('повторное нападение обновляет таймер бе
  const w=createWanted();reportCrime(w);w.remaining=3;w.officer.active=true;
  assert.equal(reportCrime(w),false);assert.equal(w.remaining,30);assert.equal(w.officer.active,true);
 });
+test('пеший офицер преследует водителя, но не задерживает в машине',()=>{
+ const w=createWanted(),player={x:0,y:0};reportCrime(w);
+ stepWanted(w,player,2,{...open,canArrest:false});
+ assert.ok(w.officer.active);const before=Math.hypot(w.officer.x,w.officer.y);
+ for(let i=0;i<80;i++)assert.notEqual(stepWanted(w,player,.05,{...open,canArrest:false}),'arrested');
+ assert.ok(Math.hypot(w.officer.x,w.officer.y)<before);assert.equal(w.level,1);
+});

@@ -6,9 +6,9 @@
     "games": 236,
     "storefront": 20,
     "collection": 216,
-    "files": 2239,
-    "totalBytes": 58434693,
-    "chunks": 421,
+    "files": 2243,
+    "totalBytes": 59257623,
+    "chunks": 424,
     "blockedFiles": 5
   },
   "games": [
@@ -21,11 +21,11 @@
       "play": "polycity/index.html",
       "cover": "polycity/cover.svg",
       "dir": "polycity",
-      "infoHash": "39cbc9ae31e2d7ffd584c82a656695f3ecc7e6831ad4270d757ec7cdad08ef24",
-      "totalSize": 4019701,
+      "infoHash": "3e23a2bb40fadec40ddc7fce8140655b24e4fa5dc1ee0eb4bb3d1b58c2d8e542",
+      "totalSize": 4842631,
       "chunkSize": 262144,
-      "chunkCount": 16,
-      "fileCount": 60,
+      "chunkCount": 19,
+      "fileCount": 64,
       "files": [
         {
           "path": "asset-references.js",
@@ -94,8 +94,8 @@
         },
         {
           "path": "index.html",
-          "size": 13929,
-          "sha256": "2b355f06e824075cd63599167f7a13a22fdef24e645fd95c0dd6a3d2f82a788d"
+          "size": 14263,
+          "sha256": "b177423a80b8fbb7540d5a5d7ba4917bc1667fdac875db135e265ac15263ed19"
         },
         {
           "path": "joints.js",
@@ -109,8 +109,8 @@
         },
         {
           "path": "main.js",
-          "size": 67668,
-          "sha256": "6d005bb0d1fb5a516807dcf18802357b2ccdcb613ffaaa796d64a22b71bf71cc"
+          "size": 68969,
+          "sha256": "0ea64ede2b11b58fe7623793cbbf15f7e029ad0b36e42c329c734c95b0f444f3"
         },
         {
           "path": "navigation.js",
@@ -129,8 +129,8 @@
         },
         {
           "path": "photo.html",
-          "size": 3163,
-          "sha256": "b44315a2a86afb10431a4fa93a7ae017cbcc40e00abef098e742015ec1dbbfbe"
+          "size": 4246,
+          "sha256": "24df0b815d783f6a0ab592dd1d12c98784b63f590c7b52a435706eae2f52087d"
         },
         {
           "path": "photo.js",
@@ -176,6 +176,21 @@
           "path": "references/bollard-top.png",
           "size": 100023,
           "sha256": "cb487d35275188fe6fd951ad701b4b13e3bbd7e2d713cb04411477d13cee3121"
+        },
+        {
+          "path": "references/citizen-front.png",
+          "size": 261552,
+          "sha256": "6f320d877f7bd62c314428996b2f162d2945439e93109d04a8d9971647275419"
+        },
+        {
+          "path": "references/citizen-side.png",
+          "size": 287517,
+          "sha256": "6610ff03d1241d369e285a31610b40856cb0c29f6cd3b76bec90c1875aa67b98"
+        },
+        {
+          "path": "references/citizen-top.png",
+          "size": 269842,
+          "sha256": "1f13e21119ea16b14ced3f444f4ea673e6917c3e9cd5d5f2905b3f5e3e4c196f"
         },
         {
           "path": "references/hydrant-front.png",
@@ -303,9 +318,14 @@
           "sha256": "08c63431ec7d74769ff1c2f03aee285976bb01dc5f971da12b286bb4630b8c5a"
         },
         {
+          "path": "vehicle-job.js",
+          "size": 805,
+          "sha256": "e1dfb558598b74ec0d6c345f7d8c72a540f0388e44f97cfe3711656d3acef514"
+        },
+        {
           "path": "vehicles.js",
-          "size": 2650,
-          "sha256": "31d47f2b2b6e9ad7a37807e89ad63043ff7f21123ce57cef153298da1e70e29b"
+          "size": 2826,
+          "sha256": "70ef19af2b6df2ffec40cce247cb7cede78d77e4dc1dde1199e955a30f5df1df"
         },
         {
           "path": "walk-route.js",
@@ -319,13 +339,13 @@
         },
         {
           "path": "wanted.js",
-          "size": 2239,
-          "sha256": "9cf9f91744be3ff506ed7f1e0fc4128e55ff007576e24745ee2be06349c1abc0"
+          "size": 2283,
+          "sha256": "525bcf819a37f314518379100e4e265628970490e1eb642b37b3888dda1f4477"
         },
         {
           "path": "world.js",
-          "size": 49029,
-          "sha256": "e0961b54ebf9b421a47e3ceb1944ac950eec355772dd95c2688a2373054191d7"
+          "size": 49305,
+          "sha256": "2617c9e1d369ed39b53281eabaf8d2cd9e3f5ec280c18b4ab73b5bcb7be74c88"
         }
       ],
       "blocked": [],

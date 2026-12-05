@@ -35,7 +35,7 @@ export function checked(result) {
 }
 
 export function createCity(T, rng) {
-  const residents = [], streetLabels = [];
+  const residents = [], streetLabels = [], pedestrianMeshes = new Map();
   const cars = [], chunks = [], actors = [], map = [], interiors = [], entries = [], floorCache = new Map(), cells = new Map();
   const box = (w, h, d, color) => ({ shape: 'box', w, h, d, color });
   const round = (shape, radius, h, color, segments = 8) => ({ shape, radius, h, color, segments });
@@ -49,13 +49,20 @@ export function createCity(T, rng) {
       add(ops, box(stroke.w, pixel, .035, color), x - side * stroke.x, y + side * (depth / 2 - .0175), h + pixel + stroke.h);
     }
   }
-  function model(id, ops, x, y, h = 1, yaw = 0, tag, stitch = false) {
-    const mesh = checked(T.build.fromRecipe({ modelId: id, ops: clipBoxJoints(ops), preserveColors: true, stitch }));
+  function model(id, ops, x, y, h = 1, yaw = 0, tag, stitch = false, share = false) {
+    // Identically dressed crowds share sealed RatCore meshes and GPU buffers,
+    // while every entity keeps its own pose and interactions.
+    const key=share?JSON.stringify(ops):null;
+    let mesh=key && pedestrianMeshes.get(key);
+    if(!mesh){
+      mesh=checked(T.build.fromRecipe({ modelId: id, ops: clipBoxJoints(ops), preserveColors: true, stitch }));
+      if(key)pedestrianMeshes.set(key,mesh);
+    }
     checked(T.build.placeEntity({ id, mesh, x, y, h, yaw, tag }));
     return id;
   }
   function actor(id, ops, x, y, h, pose) {
-    model(id, ops, x, y, h, 0, id.startsWith('car-') ? 'vehicle-material' : id.startsWith('van-') ? 'vehicle-lamps' : undefined);
+    model(id, ops, x, y, h, 0, id.startsWith('car-') ? 'vehicle-material' : id.startsWith('van-') ? 'vehicle-lamps' : undefined, false, /^(walk-|cross:)/.test(id));
     actors.push({ id, pose });
   }
   function tree(ops, walls, x, y, scale = 1, broadleaf = false) {
@@ -435,7 +442,7 @@ export function createCity(T, rng) {
   }
   const fleet=createFleet();
   for(const vehicle of fleet){
-    const ops=[], color=vehicle.id==='taxi'?'#d9aa3f':'#6e929c';
+    const ops=[], color=vehicle.id==='taxi'?'#d9aa3f':vehicle.id==='sedan'?'#674a50':'#6e929c';
     add(ops,{...box(1.7,.65,3.35,color),shape:'bevelBox',bevel:.14},0,0,.25);
     add(ops,{...box(1.36,.56,1.46,'#415c62'),shape:'bevelBox',bevel:.10},0,-.07,.90);
     add(ops,box(1.35,.09,1.4,color),0,-.07,1.46);
@@ -479,20 +486,20 @@ export function createCity(T, rng) {
     const profile=(ops,rows,py,ph,color)=>ops.push({tool:'build.lathe',args:{profile:rows,segments:12,color},offset:[0,ph,-py]});
     profile(torso,[[.157,0],[.18,.10],[.162,.22],[.19,.39],[.215,.50],[.17,.56],[.078,.59]],0,.54,coat);
     add(torso, box(.13, .075, .13, skin), 0, .018, 1.13);
-    profile(torso,[[.085,0],[.125,.055],[.153,.129],[.151,.235],[.127,.295],[.09,.31]],.025,1.205,skin);
+    profile(torso,[[.070,0],[.103,.045],[.125,.106],[.124,.193],[.104,.242],[.074,.254]],.025,1.205,skin);
     // Hair follows the same centre and taper as the skull, without a flat overhang.
-    profile(torso,[[.141,0],[.147,.019],[.132,.054],[.106,.083],[.063,.103],[0,.108]],.025,1.448,hair);
+    profile(torso,[[.116,0],[.121,.016],[.108,.044],[.087,.068],[.052,.084],[0,.089]],.025,1.404,hair);
     for(const side of [-1,1]) {
       add(torso,round('sphere',.079,.158,coat,10),side*.174,0,.973);
       add(torso,round('sphere',.078,.156,trousers,10),side*.109,0,.505);
     }
     for (const side of [-1, 1]) {
-      add(torso, box(.035, .066, .078, skin), side * .162, .024, 1.30);
-      add(torso, box(.045, .032, .012, '#3b3533'), side * .065, .169, 1.383);
-      add(torso, box(.052, .013, .014, hair), side * .065, .17, 1.437);
+      add(torso, box(.035, .066, .078, skin), side * .132, .024, 1.283);
+      add(torso, box(.045, .032, .012, '#3b3533'), side * .053, .143, 1.351);
+      add(torso, box(.052, .013, .014, hair), side * .053, .144, 1.395);
     }
-    add(torso, box(.041, .05, .042, skin), 0, .182, 1.324);
-    add(torso, box(.071, .016, .013, '#774f47'), 0, .169, 1.272);
+    add(torso, box(.041, .05, .042, skin), 0, .151, 1.302);
+    add(torso, box(.071, .016, .013, '#774f47'), 0, .144, 1.260);
     add(torso, box(.055, .52, .018, '#a9ad9f'), 0, .145, .57);
     // Layered collar, lapels, pockets and occasional hats or shoulder bags.
     add(torso,box(.25,.11,.035,'#d1c5ae'),0,.132,1.075);
@@ -500,21 +507,18 @@ export function createCity(T, rng) {
       add(torso,box(.095,.18,.025,coat),side*.10,.16,.90);
       add(torso,box(.065,.035,.018,'#716b5d'),side*.10,.18,.89);
     }
-    if(variant%3===0){
-      add(torso,box(.32,.075,.27,hair),0,0,1.52);
-      add(torso,box(.24,.018,.12,hair),0,.16,1.52);
-    } else if(variant%3===1){
+    if(id!=='police' && variant%3===1){
       add(torso,box(.055,.56,.035,'#443c35'),.11,.165,.58);
       add(torso,box(.19,.23,.13,'#645449'),.24,-.03,.57);
     }
     if(id==='police'){
-      add(torso,box(.30,.075,.26,'#1f344e'),0,.01,1.53);
-      add(torso,box(.25,.025,.14,'#1f344e'),0,.18,1.53);
+      add(torso,box(.26,.055,.22,'#1f344e'),0,.01,1.49);
+      add(torso,box(.22,.018,.10,'#1f344e'),0,.132,1.49);
       add(torso,box(.07,.09,.02,'#d4b871'),-.09,.163,.91);
     }
     profile(arm,[[.051,0],[.065,.045],[.071,.15],[.055,.24]],0,-.22,coat);
-    add(arm, box(.106, .212, .133, skin), 0, 0, -.432);
-    add(arm, box(.115, .098, .144, skin), 0, 0, -.53);
+    profile(arm,[[.050,0],[.053,.07],[.058,.15],[.065,.212]],0,-.432,coat);
+    add(arm, round('sphere',.055,.10,skin,10), 0, 0, -.53);
     // A one-part RatCore recipe does not apply step.offset: put the pivot
     // offset in the lathe's own y so the thigh actually hangs below the hip.
     profile(thigh,[[.075,0],[.083,.09],[.081,.19],[.088,.25]],0,0,trousers);
@@ -563,18 +567,17 @@ export function createCity(T, rng) {
       actor(`${id}:${name}:${side}`, ops, x, y, base + pivot, t => {
         const p = body(t), yaw = p.yawDeg * Math.PI / 180;
         const anim=animation(t), lean=p.pitchDeg*Math.PI/180;
-        const lift=name==='leg'?(anim.drop||0)*.8:0;
         return { ...p, x: p.x + Math.cos(yaw) * side * lateral + Math.sin(yaw)*Math.sin(lean)*pivot,
-          y: p.y - Math.sin(yaw) * side * lateral + Math.cos(yaw)*Math.sin(lean)*pivot, h: p.h + Math.cos(lean)*pivot + lift,
+          y: p.y + Math.sin(yaw) * side * lateral - Math.cos(yaw)*Math.sin(lean)*pivot, h: p.h + Math.cos(lean)*pivot,
           pitchDeg: anim.gait * side * angle + (name==='arm'?(side<0?anim.left:anim.right):0) + p.pitchDeg };
       });
       if(name==='leg') actor(`${id}:shin:${side}`,shin,x,y,base+pivot-.25,t=>{
         const p=body(t),yaw=p.yawDeg*Math.PI/180,anim=animation(t),lean=p.pitchDeg*Math.PI/180;
         const thighPitch=anim.gait*side*angle+p.pitchDeg,rad=thighPitch*Math.PI/180;
         const kneeBend=Math.max(0,anim.gait*side)*22;
-        return {...p,x:p.x+Math.cos(yaw)*side*lateral+Math.sin(yaw)*(Math.sin(lean)*pivot+Math.sin(rad)*.25),
-          y:p.y-Math.sin(yaw)*side*lateral+Math.cos(yaw)*(Math.sin(lean)*pivot+Math.sin(rad)*.25),
-          h:p.h+Math.cos(lean)*pivot-Math.cos(rad)*.25+(anim.drop||0)*.8,pitchDeg:thighPitch+kneeBend};
+        return {...p,x:p.x+Math.cos(yaw)*side*lateral+Math.sin(yaw)*(Math.sin(lean)*pivot-Math.sin(rad)*.25),
+          y:p.y+Math.sin(yaw)*side*lateral-Math.cos(yaw)*Math.sin(lean)*pivot+Math.cos(yaw)*Math.sin(rad)*.25,
+          h:p.h+Math.cos(lean)*pivot-Math.cos(rad)*.25,pitchDeg:thighPitch+kneeBend};
       });
     }
   }
@@ -598,11 +601,14 @@ export function createCity(T, rng) {
         yawDeg:-avatar.yaw*180/Math.PI,pitchDeg:avatar.walking?Math.sin(avatar.stride)*side*(arm?24:-20):0};
     });
   }
+  const coats = ['#454d55','#504d48','#555349','#3d4c50','#604d47','#4b514d','#575958','#403f40'];
   const skins = ['#d8a37f', '#bd8a66', '#a46e54', '#e0b294'];
   const hairs = ['#4d3d36', '#473b38', '#73574a', '#8a7153'];
+  const occupiedWalkSegments = new Set();
   for (let i = 0; i < 21; i++) {
     const x = (i < 9 ? 0 : (i % 7) - 3) * CELL + (i % 2 ? 4.96 : -4.96);
     const mid = (i < 9 ? Math.floor(i / 2) - 2 : Math.floor((i - 9) / 7) + 3) * CELL + 16;
+    occupiedWalkSegments.add(`${x}:${mid}`);
     const a={x,y:mid-8.5}, b={x,y:mid+8.5};
     const candidate=[a,{x:x+Math.sign(x%32)*(.35+(i%3)*.12),y:mid-3},{x,y:mid+3},b];
     const clear=candidate.slice(1).every((q,k)=>{
@@ -610,23 +616,18 @@ export function createCity(T, rng) {
       return Array.from({length:33},(_,j)=>j/32).every(f=>!blocked({cells},p.x+(q.x-p.x)*f,p.y+(q.y-p.y)*f,.42));
     });
     const walk=walkingStyle(clear?candidate:[a,b],i);
-    pedestrian(`walk-${i}`, x, mid, walk.pose, walk.gait, [BUILDINGS[i % BUILDINGS.length], skins[i % 4], hairs[(i + 1) % 4]]);
+    pedestrian(`walk-${i}`, x, mid, walk.pose, walk.gait, [coats[i % coats.length], skins[i % 4], hairs[(i + 1) % 4]]);
   }
-  // Populate the opposite pavement downtown and more southern blocks.
-  // Every route is checked against the actual static collision map.
-  const extraRoutes=[];
-  for(let i=8;i<9;i++){
-    const x=(i%2?-1:1)*4.96, mid=(Math.floor(i/2)-2)*CELL+16;
-    extraRoutes.push({x,mid});
-  }
-  for(let col=-3;col<=3;col++) for(const side of [-1,1]) for(const row of [-4,-3,-2])
-    if(col!==0 || row!==-2) extraRoutes.push({x:col*CELL+side*4.96,mid:row*CELL+16});
+  // Sidewalks across the entire city rather than just the starting boulevard.
+  // Each segment is unique and tested against the actual static collision map.
   let crowdIndex=21;
-  for(const {x,mid} of extraRoutes){
+  for(let col=-4;col<=4;col++) for(const side of [-1,1]) for(let row=-5;row<=3;row++){
+    const x=col*CELL+side*4.96,mid=row*CELL+16;
+    if(occupiedWalkSegments.has(`${x}:${mid}`))continue;
     const a={x,y:mid-8.5},b={x,y:mid+8.5};
     if(!Array.from({length:69},(_,j)=>!blocked({cells},x,a.y+(b.y-a.y)*j/68,.42)).every(Boolean))continue;
     const i=crowdIndex++,walk=walkingStyle([a,b],i);
-    pedestrian(`walk-${i}`,x,mid,walk.pose,walk.gait,[BUILDINGS[i%BUILDINGS.length],skins[i%4],hairs[(i+1)%4]]);
+    pedestrian(`walk-${i}`,x,mid,walk.pose,walk.gait,[coats[i%coats.length],skins[i%4],hairs[(i+1)%4]]);
   }
   // A single reusable officer is positioned by the wanted-system state.
   const officer={active:false,x:0,y:0,yawDeg:0,moving:false};
@@ -646,8 +647,8 @@ export function createCity(T, rng) {
     // travelling outside. They browse clear floor space beside the aisle.
     for(const [n,dx] of [[0,-3],[1,0]]){
       pedestrian(`customer:${shop.id}:browse${n}`,shop.x+dx,shop.y-2,
-        t=>({x:shop.x+dx,y:shop.y-2,yawDeg:n?90:-90}),
-        t=>.025*Math.sin(t*1.2+n),[BUILDINGS[(i+n+2)%BUILDINGS.length],skins[(i+n+1)%4],hairs[(i+n)%4]]);
+        t=>({x:shop.x+dx,y:shop.y-2,yawDeg:(n?90:-90)+12*Math.sin(t*.5+n)}),
+        ()=>0,[coats[(i+n+2)%coats.length],skins[(i+n+1)%4],hairs[(i+n)%4]]);
     }
   });
   // Shop staff and mission contacts live in the world and can be approached.
