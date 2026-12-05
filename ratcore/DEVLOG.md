@@ -1680,3 +1680,32 @@ fillHoles петли не даёт — дырки не петля, а щель).
 
 **Проверка.** `node --test kenney-cars / police-car / vehicles / traffic-theft
 / vehicle-job` — зелёные; полный `mesh-audit` — в прогоне.
+## Запись #021 — 2026-12-05 · «Совместим с любыми другими»: адаптеры OBJ / glTF / Canvas 2D / federation live
+
+**Просьба.** «Так добавляй и сделай так, чтобы наш движок был совместим с любыми другими».
+Реализовано честно: не «подключить Godot», а **научить RatCore говорить на форматах всех
+движков** — OBJ и glTF 2.0 (JSON, embedded data URI) — и покрыть круговыми тестами.
+
+**Что построено.**
+
+- **`src/tools/engine-adapters.js`** — нативные адаптеры (без чужого рантайма в бандле):
+  - `threejs`/`godot4` (**live**): `exportMesh` (three-json), `exportScene`
+    (three-json / godot-tscn), `exportObj`, `exportGltf` (glTF 2.0: asset, POSITION VEC3
+    FLOAT + min/max, NORMAL, COLOR_0, индексы U16/U32, материал pbr baseColorFactor),
+    `importObj` / `importGltf` — разбор → z-отражение и разворот граней обратно →
+    **`bridge.importRecipe`** (движок сам разбирает, чинит и запечатывает; guard не обходит).
+    Round-trip: меш замкнут, 0 дефектов, треугольников столько же.
+  - `canvas2d` (**live**): `exportMap` — гипсометрия heightField в RGBA
+    (`canvas2d-imagedata`, base64 + mapping (x,y)→px,py, flipY), `worldToScreen`,
+    `exportDrawList` (format `canvas-2d`).
+  - `federation` (**live, loopback**): `stateHash` на тике (cyrb53x2 по
+    tick+entity rows), `syncTick`, `verifyPeer` — рассинхрон → **RC-604**,
+    `peerInfo` (протокол `ratcore-bridge/1`). По сети — `tools.bridge.connect`.
+- **`engine-dispatch.js`**: статусы адаптеров `spec → live`; диспетчер маршрутизирует
+  ops адаптера до проверки «ветка.метод»; `capabilities()` для адаптеров отдаёт их ops,
+  для ratcore — живой реестр как раньше (215). `getRuntime()` передаёт
+  `{ entities, clock, heightField }`.
+- **Проверки**: `tests/engine-adapters.mjs` — 32 проверки (OBJ→RatCore→OBJ,
+  glTF→RatCore→glTF, цепочка OBJ→glTF через два движка, растр после `mapGenerate`
+  31 цвет, stateHash одинаков/различен, RC-604, RC-712/715, мусор → RC-103).
+  `tests/engine-dispatch.mjs` — обновлён под 5 live. Бандл пересобран (82 модуля).

@@ -173,6 +173,7 @@ jobs:
           node ratcore/tests/journal-verifier.mjs
           node ratcore/tests/red-team.mjs
           node ratcore/tests/engine-dispatch.mjs
+          node ratcore/tests/engine-adapters.mjs
           # Рабочий лист исполним: шаги вызываются дословно с аргументами из
           # листа, и работа доходит до принятого финала (стул, стол, кружка,
           # машина, аналог жанра). Плюс: непроверенный рецепт не выдаётся за

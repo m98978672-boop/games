@@ -1,3 +1,4 @@
+import { createEngineAdapters } from './engine-adapters.js';
 /* ============================================================
    Мультитул RatCore — единый вход для ИИ ко ВСЕМ движкам.
    ------------------------------------------------------------
@@ -16,11 +17,17 @@
    РЕАЛЬНОГО инструмента (build.primitive), а не engine.call.
    ============================================================ */
 
+// Нативные адаптеры: RatCore исполняет ops САМ (геометрия/растр/хэши),
+// а чужой рантайм (Three.js, Godot, canvas) живёт в игре/редакторе.
+// live здесь значит: вызов исполняется в этом процессе и возвращает
+// реальный результат — не «выглядит вызванным».
+const ADAPTER_OPS_3D = ['exportMesh', 'exportObj', 'exportGltf', 'importObj', 'importGltf', 'exportScene'];
+
 export const ENGINES = Object.freeze([
   {
     id: 'ratcore', title: 'RatCore (ядро этого экземпляра)', status: 'live', transport: 'in-process',
     ops: 'любые инструменты движка: tools.discover({ intent }) или manifest',
-    notes: 'единственная live-цель этого экземпляра; всё проходит ToolGuard',
+    notes: 'всё проходит ToolGuard',
   },
   {
     id: 'route-engine', title: 'Route-Engine (граф и маршруты)', status: 'module', transport: 'import',
@@ -33,24 +40,24 @@ export const ENGINES = Object.freeze([
     notes: 'рабочий код: pereplet-prototype/ratcore-bridge.mjs; импортируй напрямую',
   },
   {
-    id: 'threejs', title: 'Three.js (3D-рендер в браузере)', status: 'spec', transport: 'ws|file',
-    ops: ['exportMesh', 'exportTexture', 'exportMap', 'syncTick'],
-    notes: 'BRIDGE.md §2.1; в рантайме движка не подключён; игры на Three.js используют движок через shared/engine.js напрямую',
+    id: 'threejs', title: 'Three.js (3D-рендер в браузере)', status: 'live', transport: 'in-process',
+    ops: ADAPTER_OPS_3D,
+    notes: 'экспорт/импорт нативный (three-json, OBJ, glTF 2.0); рендерер живёт в игре — Three.js в браузере',
   },
   {
-    id: 'godot4', title: 'Godot 4 (натуральный/Web 3D)', status: 'spec', transport: 'ws|file',
-    ops: ['exportMesh', 'exportMap', 'ratmodel.json'],
-    notes: 'BRIDGE.md §2.2; подключения в движке нет; razlom-godot / shooter-2-godot — сгенерированный код, не RPC',
+    id: 'godot4', title: 'Godot 4 (натуральный/Web 3D)', status: 'live', transport: 'in-process',
+    ops: ADAPTER_OPS_3D,
+    notes: 'экспорт/импорт нативный (OBJ, glTF 2.0, godot-tscn); GDScript-потребитель — в игре; .gltf/.obj Godot 4 импортирует и сам',
   },
   {
-    id: 'canvas2d', title: 'Canvas 2D (растровый буфер)', status: 'spec', transport: 'in-page',
-    ops: ['exportMap', 'worldToScreen', 'imagedata'],
-    notes: 'BRIDGE.md §2.3; подходит country-atlas / frontline-command / game-base',
+    id: 'canvas2d', title: 'Canvas 2D (растровый буфер карты)', status: 'live', transport: 'in-process',
+    ops: ['exportMap', 'worldToScreen', 'exportDrawList'],
+    notes: 'гипсометрия в RGBA (canvas2d-imagedata) + список команд; ImageData рисует игра',
   },
   {
-    id: 'federation', title: 'RatCore ↔ RatCore (несколько миров)', status: 'spec', transport: 'ws|wire',
-    ops: ['lockstep', 'stateHash', 'syncTick'],
-    notes: 'BRIDGE.md §2.5; макро 2D + микро 3D; рассинхрон детектируется stateHash',
+    id: 'federation', title: 'RatCore ↔ RatCore (несколько миров)', status: 'live', transport: 'in-process (loopback)',
+    ops: ['stateHash', 'syncTick', 'verifyPeer', 'peerInfo'],
+    notes: 'lockstep-сверка по stateHash (F-47); рассинхрон — RC-604; по сети — tools.bridge.connect (inproc/file/ws\*)',
   },
 ]);
 
@@ -80,8 +87,14 @@ export function liveCapabilities(tools) {
  * @param {object} args { engine, op, args }
  * @param {object} ctx  контекст вызова (dryRun, workId, …)
  * @param {() => object} getTools — возвращает живой объект tools (после сборки)
+ * @param {() => object} [getRuntime] — { entities, clock, heightField } этого экземпляра
  */
-export function makeCallHandler(getTools, RatCoreError) {
+export function makeCallHandler(getTools, RatCoreError, getRuntime) {
+  let adapterCache = null;
+  const adapters = () => {
+    if (!adapterCache) adapterCache = createEngineAdapters({ RatCoreError, getTools, getRuntime });
+    return adapterCache;
+  };
   return (args, ctx) => {
     const engineId = String((args && args.engine) || '').trim().toLowerCase();
     if (!engineId) {
@@ -103,6 +116,17 @@ export function makeCallHandler(getTools, RatCoreError) {
     }
     if (op.startsWith('engine.')) {
       throw new RatCoreError('RC-714', 'engine.call: рекурсия engine.* запрещена', 'engine.* — служебная ветка мультитула; work/metrics не накручиваются');
+    }
+    // Нативные адаптеры (threejs/godot4/canvas2d/federation): op исполняется
+    // в этом процессе — чужого рантайма не запускается, RatCore говорит на
+    // форматах (OBJ/glTF/canvas-imagedata/stateHash) сам.
+    const adapterSet = adapters()[engineId];
+    if (adapterSet) {
+      const adapterOp = adapterSet[op];
+      if (typeof adapterOp !== 'function') {
+        throw new RatCoreError('RC-715', `engine.call: op «${op}» не входит в набор «${engineId}»`, `Список: ${Object.keys(adapterSet).join(', ')}`);
+      }
+      return adapterOp(args.args && typeof args.args === 'object' ? args.args : {}, ctx);
     }
     const dot = op.indexOf('.');
     if (dot <= 0 || dot === op.length - 1) {
