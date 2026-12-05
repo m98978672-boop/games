@@ -6,8 +6,8 @@
     "games": 236,
     "storefront": 20,
     "collection": 216,
-    "files": 2238,
-    "totalBytes": 58425747,
+    "files": 2240,
+    "totalBytes": 58444745,
     "chunks": 421,
     "blockedFiles": 5
   },
@@ -6968,11 +6968,11 @@
       "play": "game-base/index.html",
       "cover": "game-base/cover.svg",
       "dir": "game-base",
-      "infoHash": "350bfcc145e87c99e0f543fa5fd98be92fc51e3e0af411f2151c59960f454902",
-      "totalSize": 64191,
+      "infoHash": "5aee8ec6f9e9b4085f74c3a860803860ee3d3478028519396e181da53d963023",
+      "totalSize": 83189,
       "chunkSize": 262144,
       "chunkCount": 1,
-      "fileCount": 11,
+      "fileCount": 13,
       "files": [
         {
           "path": "cover.svg",
@@ -6996,8 +6996,8 @@
         },
         {
           "path": "src/game.js",
-          "size": 11700,
-          "sha256": "38b8f0e70d2c7b6f608b68dc15e9d5d91c7bd5abc121e10ea39e48f998bc0c3a"
+          "size": 11902,
+          "sha256": "fdd6f7aadf00a8281981fda68ccaa2ab9e8724add837ff4688a695b6a26a582e"
         },
         {
           "path": "src/main.js",
@@ -7016,8 +7016,8 @@
         },
         {
           "path": "src/ui.js",
-          "size": 12802,
-          "sha256": "cf8f70a80c73191974957b5e1b2b0f0350017919d5b00ac98430de520512ad90"
+          "size": 13147,
+          "sha256": "5acf4f3eafc64a350c7051bd1f67aa17e2e4d41fda0286b2f0ceadbc5601da61"
         },
         {
           "path": "src/util.js",
@@ -7028,6 +7028,16 @@
           "path": "style.css",
           "size": 9152,
           "sha256": "347cc0ef842327d616d8d7a88290eed814e2537a4964113cf901205ecf02c771"
+        },
+        {
+          "path": "tools/analog-check.mjs",
+          "size": 8961,
+          "sha256": "3f5bf3f554c4294cccde005df4010f99aae141cd6a3910ceb510dbac054554c3"
+        },
+        {
+          "path": "tools/analog-diff.mjs",
+          "size": 9490,
+          "sha256": "563dacd50ded72ee2a77296205c8904b84f26e0ab1b78ce0ccb95c0e2c95ee7e"
         }
       ],
       "blocked": [],
