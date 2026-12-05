@@ -1,3 +1,4 @@
+import { createPoliceCar } from './police-car.js?v=pursuit1';
 import { indoorPatrol } from './indoor-life.js';
 import { createImpactEffects, impactParticle } from './impact-effects.js';
 import { shopCustomerRoute } from './shop-customers.js';
@@ -461,6 +462,22 @@ export function createCity(T, rng, {photoHead=null,photoBollard=null}={}) {
     }
     actor(`car-owned:${vehicle.id}`,ops,vehicle.x,vehicle.y,1.14,()=>({x:vehicle.x,y:vehicle.y,yawDeg:-vehicle.yaw*180/Math.PI}));
   }
+  const policeCar=createPoliceCar(), policeBody=[];
+  add(policeBody,{...box(1.7,.65,3.35,'#303b48'),shape:'bevelBox',bevel:.14},0,0,.25);
+  add(policeBody,{...box(1.36,.56,1.46,'#40575d'),shape:'bevelBox',bevel:.1},0,-.07,.90);
+  add(policeBody,box(1.35,.09,1.4,'#dadbd3'),0,-.07,1.46);
+  for(const side of [-1,1])for(const end of [-1,1])add(policeBody,box(.26,.47,.61,'#34393a'),side*.77,end*1.02,0);
+  for(const side of [-1,1]){
+    add(policeBody,box(.24,.14,.04,'#f8edce'),side*.52,1.68,.61);
+    add(policeBody,box(.24,.14,.04,'#ea735f'),side*.52,-1.68,.61);
+    add(policeBody,box(.025,.22,1.35,'#d6d8d1'),side*.86,-.05,.53);
+  }
+  const policePose=()=>policeCar.active?{x:policeCar.x,y:policeCar.y,yawDeg:-policeCar.yaw*180/Math.PI}:null;
+  actor('police-car:body',policeBody,0,0,1.14,policePose);
+  for(const side of [-1,1]){
+    const light=[];add(light,box(.27,.14,.30,side<0?'#f75c4f':'#65aaff'),side*.18,0,1.56);
+    actor(`police-car:light:${side}`,light,0,0,1.14,t=>Math.floor(t*3)%2===(side<0?0:1)?policePose():null);
+  }
   const cabins = [0,1,2].map(profile=>buildCabin(T.build,profile,checked));
   for (let i = 0; i < 56; i++) {
     const car = [], vehicle = makeCar(i);
@@ -878,7 +895,7 @@ export function createCity(T, rng, {photoHead=null,photoBollard=null}={}) {
     const i=crowdIndex++,walk=walkingStyle([{x,y:mid-7},{x,y:mid+7}],i);
     pedestrian(`walk-${i}`,x,mid,walk.pose,walk.gait,[coats[i%coats.length],skins[i%4],hairs[(i+1)%4]],true,walk.tie);
   }
-  return { effects, chunks, actors, map, interiors, entries, getFloor, floorCache, cells, extras, cars, sparPose, van, fleet, avatar, ferrySchedule, taxiPassenger, officer, floorResident, people: residents, streetLabels, retailDisplays, stashes };
+  return { effects, chunks, actors, map, interiors, entries, getFloor, floorCache, cells, extras, cars, sparPose, van, fleet, avatar, ferrySchedule, taxiPassenger, officer, policeCar, floorResident, people: residents, streetLabels, retailDisplays, stashes };
 }
 
 export function blocked(city, x, y, radius = .33) {

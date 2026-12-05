@@ -1,3 +1,4 @@
+import {resetPoliceCar} from './police-car.js?v=pursuit1';
 // One-star arcade wanted system. Not saved: a reload starts a fresh encounter.
 export const WANTED_ESCAPE_SECONDS=30;
 export function createWanted() {
@@ -11,6 +12,7 @@ export function reportCrime(wanted) {
 }
 export function clearWanted(wanted) {
   wanted.level=0;wanted.remaining=0;wanted.arrival=0;wanted.arrest=0;wanted.officer.active=false;wanted.officer.moving=false;
+  if(wanted.vehicle)resetPoliceCar(wanted.vehicle);
 }
 export function findOfficerSpawn(player,blocked,visible) {
   for(const radius of [7,10,13]) for(const [x,y] of [[0,-1],[1,0],[-1,0],[0,1],[.707,-.707],[-.707,-.707],[.707,.707],[-.707,.707]]){
@@ -19,7 +21,7 @@ export function findOfficerSpawn(player,blocked,visible) {
   }
   return null;
 }
-export function stepWanted(wanted,player,dt,{blocked,visible,canSpawn=true,canArrest=true,canPursue=true}) {
+export function stepWanted(wanted,player,dt,{blocked,visible,canSpawn=true,canArrest=true,canPursue=true,seenByVehicle=false}) {
   if(!wanted.level)return '';
   const cop=wanted.officer;
   if(!cop.active && canSpawn){
@@ -32,7 +34,7 @@ export function stepWanted(wanted,player,dt,{blocked,visible,canSpawn=true,canAr
   }
   const d=cop.active?Math.hypot(player.x-cop.x,player.y-cop.y):Infinity;
   const seen=cop.active && d<11 && visible(cop,player);
-  wanted.remaining=seen?WANTED_ESCAPE_SECONDS:wanted.remaining-dt;
+  wanted.remaining=seen||seenByVehicle?WANTED_ESCAPE_SECONDS:wanted.remaining-dt;
   if(wanted.remaining<=0){clearWanted(wanted);return 'escaped';}
   if(!cop.active)return '';
   cop.moving=false;
