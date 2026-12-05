@@ -24,4 +24,4 @@ const assert = require('node:assert/strict');
       await page.close();
     }
   } finally { await browser.close(); }
-})().catch(error => {console.error(error);process.exitCode=1;});
+})().catch(error => {console.error(error); console.log('::error::' + String(error.message).replaceAll('%','%25').replaceAll('\r','%0D').replaceAll('\n','%0A').slice(0,1500)); process.exitCode=1;});
