@@ -137,6 +137,7 @@ const el = {
   sideCats: $('#side-cats'), sourcesCount: $('#sources-count'),
   btnIncognito: $('#btn-incognito'), incognitoBar: $('#incognito-bar'),
   btnIncognitoWipe: $('#btn-incognito-wipe'), btnIncognitoExit: $('#btn-incognito-exit'),
+  watchIncognitoBar: $('#watch-incognito-bar'), btnWatchWipe: $('#btn-watch-wipe'),
   btnUncensored: $('#btn-uncensored'),
   heroSpotlight: $('#hero-spotlight'), heroBg: $('#hero-bg'), heroBadges: $('#hero-badges'),
   heroTitle: $('#hero-title'), heroMeta: $('#hero-meta'), heroPlay: $('#hero-play'),
@@ -178,7 +179,7 @@ const el = {
   actSaveWeb: $('#act-save-web'), actShare: $('#act-share'), actShareTime: $('#act-share-time'), actRemove: $('#act-remove'),
   notesForm: $('#notes-form'), noteInput: $('#note-input'), notesList: $('#notes-list'),
   queuePanel: $('#queue-panel'), queueList: $('#queue-list'), queueShuffle: $('#queue-shuffle'), queueClear: $('#queue-clear'),
-  sideList: $('#side-list'), watchAutolinks: $('#watch-autolinks'), toast: $('#toast'),
+  sideList: $('#side-list'), watchAutolinksHead: $('#watch-autolinks-head'), watchAutolinks: $('#watch-autolinks'), toast: $('#toast'),
   miniPlayer: $('#mini-player'), miniTitle: $('#mini-title'), miniExpand: $('#mini-expand'),
   miniClose: $('#mini-close'), miniFrame: $('#mini-frame'), miniVideo: $('#mini-video'),
   shortsModal: $('#shorts-modal'), shortsCounter: $('#shorts-counter'), shortsClose: $('#shorts-close'),
@@ -246,11 +247,48 @@ function syncIncognitoUI() {
     el.btnIncognito.textContent = on ? '🕵 Инкогнито: ВКЛ' : '🕵 Инкогнито';
   }
   if (el.incognitoBar) el.incognitoBar.hidden = !on;
+  if (el.watchIncognitoBar) el.watchIncognitoBar.hidden = !on;
+  if (el.watchSourceLink && on) el.watchSourceLink.hidden = true;
+  if (el.watchAutolinksHead) el.watchAutolinksHead.hidden = on;
+  if (el.watchAutolinks) el.watchAutolinks.hidden = on;
+  if (el.autolinksSection && on) el.autolinksSection.hidden = true;
   if (on) {
     document.title = 'Видеоплеер';
     scrubAddressBar();
   } else if (el.viewWatch.hidden) {
     document.title = 'AfterDark Видео — поиск любых видео в интернете';
+  }
+}
+
+/* Замена iframe новым DOM-узлом: браузер не добавляет запись в историю переходов (Назад / Ctrl+H) */
+function mountCleanIframe(kind, url) {
+  const isMini = kind === 'mini';
+  const cur = isMini ? el.miniFrame : el.embedFrame;
+  if (!cur) return;
+  if (cur.parentNode && typeof cur.parentNode.replaceChild === 'function') {
+    const fresh = document.createElement('iframe');
+    fresh.id = cur.id;
+    fresh.title = cur.title || 'Видеоплеер';
+    fresh.referrerPolicy = 'no-referrer';
+    fresh.allowFullscreen = true;
+    fresh.setAttribute('allow', cur.getAttribute?.('allow') || 'autoplay; fullscreen; picture-in-picture; encrypted-media');
+    if (url) {
+      fresh.src = url;
+      fresh.hidden = false;
+    } else if (isMini) {
+      fresh.hidden = true;
+    }
+    cur.parentNode.replaceChild(fresh, cur);
+    if (isMini) el.miniFrame = fresh;
+    else el.embedFrame = fresh;
+    return;
+  }
+  if (url) {
+    cur.src = url;
+    cur.hidden = false;
+  } else {
+    cur.removeAttribute?.('src');
+    if (isMini) cur.hidden = true;
   }
 }
 
@@ -332,6 +370,7 @@ el.btnIncognito?.addEventListener('click', () => {
 });
 el.btnIncognitoWipe?.addEventListener('click', wipeIncognitoSession);
 el.btnIncognitoExit?.addEventListener('click', wipeIncognitoSession);
+el.btnWatchWipe?.addEventListener('click', wipeIncognitoSession);
 
 el.btnUncensored.addEventListener('click', () => {
   const next = state.adultFilter === 'all' ? 'only18' : (state.adultFilter === 'only18' ? 'safe' : 'all');
@@ -973,7 +1012,8 @@ function autoCardHTML(item) {
 let feedAbort = null;
 async function renderAutoLinks() {
   if (!LinkGen || !el.autolinksGrid) return;
-  const showAuto = (state.mode === 'all' || state.mode === 'links')
+  const showAuto = !isIncognito()
+    && (state.mode === 'all' || state.mode === 'links')
     && !['favorites', 'later', 'queue', 'history', 'local'].includes(state.nav);
   el.autolinksSection.hidden = !showAuto;
   if (!showAuto) return;
@@ -1582,19 +1622,27 @@ function renderSide() {
   }
 
   if (LinkGen && current && el.watchAutolinks) {
-    const relState = {
-      category: current.category || 'Все',
-      query: current.title.split(/\s+/).slice(0, 4).join(' '),
-      tags: [],
-      uncensored: state.uncensored,
-    };
-    const cards = LinkGen.generateTemplateCards(LinkGen.DEFAULT_SOURCES[0], relState).slice(0, 5);
-    el.watchAutolinks.innerHTML = cards.map((item) => `
-      <a class="side-card" href="${esc(item.url)}" target="_blank" rel="noopener noreferrer">
-        <span class="side-thumb"><img src="${esc(item.poster)}" alt="" loading="lazy" decoding="async"></span>
-        <span><span class="side-title">${esc(item.title)}</span>
-        <span class="side-meta">${esc(item.sourceName)} • ${esc(item.filterNote)}</span></span>
-      </a>`).join('');
+    if (isIncognito()) {
+      el.watchAutolinks.innerHTML = '';
+      el.watchAutolinks.hidden = true;
+      if (el.watchAutolinksHead) el.watchAutolinksHead.hidden = true;
+    } else {
+      el.watchAutolinks.hidden = false;
+      if (el.watchAutolinksHead) el.watchAutolinksHead.hidden = false;
+      const relState = {
+        category: current.category || 'Все',
+        query: current.title.split(/\s+/).slice(0, 4).join(' '),
+        tags: [],
+        uncensored: state.uncensored,
+      };
+      const cards = LinkGen.generateTemplateCards(LinkGen.DEFAULT_SOURCES[0], relState).slice(0, 5);
+      el.watchAutolinks.innerHTML = cards.map((item) => `
+        <a class="side-card" href="${esc(item.url)}" target="_blank" rel="noopener noreferrer">
+          <span class="side-thumb"><img src="${esc(item.poster)}" alt="" loading="lazy" decoding="async"></span>
+          <span><span class="side-title">${esc(item.title)}</span>
+          <span class="side-meta">${esc(item.sourceName)} • ${esc(item.filterNote)}</span></span>
+        </a>`).join('');
+    }
   }
 }
 
@@ -1651,7 +1699,7 @@ function closeMiniPlayer() {
   if (!el.miniPlayer) return;
   miniVideoObj = null;
   el.miniPlayer.hidden = true;
-  if (el.miniFrame) { el.miniFrame.removeAttribute('src'); el.miniFrame.hidden = true; }
+  mountCleanIframe('mini', '');
   if (el.miniVideo) { el.miniVideo.pause(); el.miniVideo.removeAttribute('src'); el.miniVideo.load(); el.miniVideo.hidden = true; }
 }
 
@@ -1662,7 +1710,7 @@ function openMiniPlayer(v, startAt = 0) {
   el.miniTitle.textContent = v.title;
   const hasHtml5 = Array.isArray(v.sources) && v.sources.length > 0 && v.sources[0].src;
   if (hasHtml5) {
-    el.miniFrame.hidden = true;
+    mountCleanIframe('mini', '');
     el.miniVideo.hidden = false;
     el.miniVideo.src = pickSource(v).src;
     el.miniVideo.addEventListener('loadedmetadata', function seekMini() {
@@ -1672,8 +1720,7 @@ function openMiniPlayer(v, startAt = 0) {
     });
   } else if (v.embedUrl) {
     el.miniVideo.hidden = true;
-    el.miniFrame.hidden = false;
-    el.miniFrame.src = v.embedUrl;
+    mountCleanIframe('mini', v.embedUrl);
   } else {
     return;
   }
@@ -1702,7 +1749,7 @@ function renderShortsSlide() {
   if (hasHtml5) {
     el.shortsMedia.innerHTML = `<video src="${esc(v.sources[0].src)}" controls autoplay loop playsinline></video>`;
   } else if (v.embedUrl) {
-    el.shortsMedia.innerHTML = `<iframe src="${esc(v.embedUrl)}" title="${esc(v.title)}" allowfullscreen allow="autoplay; fullscreen; picture-in-picture"></iframe>`;
+    el.shortsMedia.innerHTML = `<iframe src="${esc(v.embedUrl)}" title="${esc(v.title)}" referrerpolicy="no-referrer" allowfullscreen allow="autoplay; fullscreen; picture-in-picture"></iframe>`;
   } else {
     el.shortsMedia.innerHTML = `<img src="${esc(v.poster)}" alt="" style="width:100%;height:100%;object-fit:cover">`;
   }
@@ -1784,10 +1831,23 @@ function buildQualityMenu(v) {
 
 function openWatch(id, startAtSec = null, autoplay = true) {
   const v = findVideo(id);
-  if (!v) { location.hash = '#/'; return; }
+  if (!v) { navigateToHome(false); return; }
+  // Если в сохранённой карточке была только внешняя ссылка — пробуем встроить её прямо внутрь плеера
+  if (!v.embedUrl && (!v.sources || !v.sources.length) && v.externalUrl && LinkGen) {
+    const parsedEmb = LinkGen.parseVideoEmbedUrl(v.externalUrl);
+    if (parsedEmb?.embedUrl) {
+      v.embedUrl = parsedEmb.embedUrl;
+      if (parsedEmb.mirrorEmbedUrl) v.mirrorEmbedUrl = parsedEmb.mirrorEmbedUrl;
+      if (parsedEmb.pipedEmbedUrl) v.pipedEmbedUrl = parsedEmb.pipedEmbedUrl;
+    }
+  }
   const hasHtml5 = Array.isArray(v.sources) && v.sources.length > 0 && v.sources[0].src;
   const hasEmbed = !hasHtml5 && Boolean(v.embedUrl);
   if (!hasHtml5 && !hasEmbed) {
+    if (isIncognito()) {
+      toast('В режиме инкогнито внешние переходы отключены — выберите ролик со встроенным плеером');
+      return;
+    }
     if (v.externalUrl) window.open(v.externalUrl, '_blank', 'noopener,noreferrer');
     location.hash = '#/';
     return;
@@ -1812,7 +1872,7 @@ function openWatch(id, startAtSec = null, autoplay = true) {
     const url = which === 'invidious'
       ? (v.mirrorEmbedUrl || v.embedUrl)
       : (which === 'piped' ? (v.pipedEmbedUrl || v.mirrorEmbedUrl || v.embedUrl) : v.embedUrl);
-    el.embedFrame.src = url;
+    mountCleanIframe('main', url);
     if (el.embedMirrors) {
       $$('[data-mirror]', el.embedMirrors).forEach((b) => b.classList.toggle('is-active', b.dataset.mirror === which));
     }
@@ -1852,7 +1912,7 @@ function openWatch(id, startAtSec = null, autoplay = true) {
       };
     }
   } else {
-    el.embedFrame.removeAttribute('src');
+    mountCleanIframe('main', '');
     el.embedWrap.hidden = true;
     if (el.embedMirrors) el.embedMirrors.hidden = true;
     if (el.btnMirrorPlayer) el.btnMirrorPlayer.hidden = true;
@@ -1873,7 +1933,7 @@ function openWatch(id, startAtSec = null, autoplay = true) {
   el.watchDesc.textContent = v.description || 'Описание отсутствует.';
   el.watchTags.innerHTML = (v.tags || []).map((t) => `<button type="button" class="tag" data-tag="${esc(t)}">#${esc(t)}</button>`).join('');
 
-  if (v.externalUrl && LinkGen?.isSafeExternalUrl(v.externalUrl)) {
+  if (!isIncognito() && v.externalUrl && LinkGen?.isSafeExternalUrl(v.externalUrl)) {
     el.watchSourceLink.href = v.externalUrl;
     el.watchSourceLink.hidden = false;
   } else {
@@ -1910,7 +1970,7 @@ function closeWatch() {
   vid.pause();
   vid.removeAttribute('src');
   vid.load();
-  el.embedFrame.removeAttribute('src');
+  mountCleanIframe('main', '');
   if (el.embedMirrors) el.embedMirrors.hidden = true;
   if (el.btnMirrorPlayer) el.btnMirrorPlayer.hidden = true;
   current = null;

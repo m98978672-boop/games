@@ -415,7 +415,7 @@
         if (id && /^[a-zA-Z0-9_-]{6,20}$/.test(id)) {
           return {
             platform: 'YouTube',
-            embedUrl: `https://www.youtube.com/embed/${id}?autoplay=1`,
+            embedUrl: `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0`,
             mirrorEmbedUrl: `https://yt.chocolatemoo53.com/embed/${id}?autoplay=1`,
             pipedEmbedUrl: `https://piped.private.coffee/embed/${id}`,
             poster: `https://yt.chocolatemoo53.com/vi/${id}/hqdefault.jpg`,
@@ -648,7 +648,7 @@
           poster,
           fallbackPoster: generatePreviewDataUrl({ title, category: state.category, sourceName: channel, tags: [ctx.tag] }),
           sources: [],
-          embedUrl: `https://www.youtube.com/embed/${vidId}?autoplay=1`,
+          embedUrl: `https://www.youtube-nocookie.com/embed/${vidId}?autoplay=1&rel=0`,
           mirrorEmbedUrl: `https://yt.chocolatemoo53.com/embed/${vidId}?autoplay=1`,
           pipedEmbedUrl: `https://piped.private.coffee/embed/${vidId}`,
           externalUrl: `https://www.youtube.com/watch?v=${vidId}`,
@@ -686,7 +686,7 @@
           poster,
           fallbackPoster: generatePreviewDataUrl({ title, category: state.category, sourceName: channel, tags: [ctx.tag] }),
           sources: [],
-          embedUrl: `https://www.youtube.com/embed/${vidId}?autoplay=1`,
+          embedUrl: `https://www.youtube-nocookie.com/embed/${vidId}?autoplay=1&rel=0`,
           mirrorEmbedUrl: `${hostBase}/embed/${vidId}?autoplay=1`,
           pipedEmbedUrl: `https://piped.private.coffee/embed/${vidId}`,
           externalUrl: `https://www.youtube.com/watch?v=${vidId}`,
@@ -768,7 +768,7 @@
         poster: isSafeExternalUrl(poster) ? poster : fallbackPoster,
         fallbackPoster,
         sources: [],
-        embedUrl: `https://www.dailymotion.com/embed/video/${encodeURIComponent(v.id)}?autoplay=1`,
+        embedUrl: `https://www.dailymotion.com/embed/video/${encodeURIComponent(v.id)}?autoplay=1&sharing-enable=false&ui-logo=false`,
         externalUrl: isSafeExternalUrl(v.url) ? v.url : `https://www.dailymotion.com/video/${encodeURIComponent(v.id)}`,
         channel,
         provider: 'Dailymotion',
@@ -972,7 +972,8 @@
           return '';
         };
         const poster = resolveUrl(v.previewUrl) || resolveUrl(v.thumbnailUrl) || resolveUrl(v.previewPath) || resolveUrl(v.thumbnailPath);
-        const embedUrl = resolveUrl(v.embedUrl) || resolveUrl(v.embedPath);
+        const rawEmbed = resolveUrl(v.embedUrl) || resolveUrl(v.embedPath);
+        const embedUrl = rawEmbed ? `${rawEmbed}${rawEmbed.includes('?') ? '&' : '?'}warningTitle=0&peertubeLink=0&p2p=0` : '';
         const externalUrl = resolveUrl(v.url) || embedUrl;
         if (!externalUrl) return null;
         const channel = v.channel?.displayName || v.account?.displayName || hostLabel(externalUrl);
