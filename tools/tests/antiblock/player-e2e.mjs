@@ -160,6 +160,24 @@ function short(u) {
 const interesting = (u) => /\/api\/v1\/(videos|search)|\/streams\/|\/search\?|hls|manifest|videoplayback/.test(u);
 const gh = (s) => String(s).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
 
+/* Отвечает ли браузеру хотя бы один инстанс с HLS (instances.json → player[h]).
+   Публичный инстанс один и иногда на несколько минут перестаёт отдавать
+   заголовок CORS — тогда виновата сеть, а не плеер. Проверяем из страницы тем
+   же запросом, что делает плеер. */
+const hlsReachable = (page, bases) => page.evaluate(async (arg) => {
+  for (const base of arg.bases) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 15000);
+    try {
+      const res = await fetch(base + '/api/v1/videos/' + arg.id + '?local=true', { cache: 'no-store', referrerPolicy: 'no-referrer', signal: ctrl.signal });
+      if (!res.ok) continue;
+      const j = await res.json();
+      if (j && j.hlsUrl) return true;
+    } catch (err) { /* CORS, сеть или таймаут — пробуем следующий */ } finally { clearTimeout(timer); }
+  }
+  return false;
+}, { bases: bases, id: VIDEO });
+
 /* ---------- Прогон ---------- */
 let server = null;
 let pageUrl = PAGE_ENV;
@@ -277,84 +295,121 @@ try {
     const caps = Object.keys(inst.player).map((u) => u.replace(/^https:\/\//, '') + ' p=' + inst.player[u].p + ' h=' + inst.player[u].h);
     note(true, 'instances.json: Invidious ' + inst.inv.length + ', API Piped ' + inst.apis.length + '; для плеера: ' + (caps.join(', ') || 'нет данных'));
   }
-  await page.fill('#ab-player-input', 'https://youtu.be/' + VIDEO);
-  await page.click('#ab-player-go');
-  const direct = await waitPlaying(page, 240000);
-  note(direct.ok, 'видео по ссылке: ' + (direct.ok ? 'играет' : 'НЕ играет') + ' — ' + describe(direct.state));
-  if (!direct.ok) {
-    console.log('    что делал плеер: ' + statusTrail(direct.state));
-    if (hlsTrail(direct.state)) console.log('    ошибки hls.js: ' + hlsTrail(direct.state));
-    report.push({ ok: true, text: 'что делал плеер: ' + statusTrail(direct.state) + (hlsTrail(direct.state) ? '; ошибки hls.js: ' + hlsTrail(direct.state) : '') });
-  }
-
-  // 2. Смена качества — видео продолжает играть.
-  if (direct.ok) {
-    const pick = direct.state.quality.find((q) => q !== 'auto');
-    if (!pick) {
-      note(true, 'смена качества: вариантов нет (один поток) — пропуск');
-    } else {
-      try {
-        await page.selectOption('#ab-video-quality', pick);
-        const sw = await waitSwitched(page, 60000);
-        note(sw.ok, 'смена качества на ' + pick + ': ' + (sw.ok ? 'играет' : 'НЕ играет') + (sw.reset ? '' : ' (без перезапуска)') + ' — ' + describe(sw.state));
-      } catch (err) {
-        note(false, 'смена качества: не удалось выбрать — ' + String((err && err.message) || err).slice(0, 160));
-      }
+  // Ворота: без инстанса, который отдаёт браузеру HLS, плеер не проверить —
+  // виновата будет сеть, а не код. Ждём до двух минут, потом откладываем проверку.
+  const hlsBases = inst.error ? [] : (inst.inv || []).filter((u) => inst.player[u] && inst.player[u].h === true);
+  let gateOk = true;
+  if (hlsBases.length) {
+    gateOk = false;
+    for (let i = 0; i < 4; i += 1) {
+      if (await hlsReachable(page, hlsBases)) { gateOk = true; break; }
+      console.log('  … инстанс с HLS не отвечает браузеру, жду 30 с (попытка ' + (i + 1) + ' из 4)');
+      await page.waitForTimeout(30000);
     }
   }
-
-  // 3. «Только звук» — если у видео есть отдельная звуковая дорожка.
-  if (direct.ok) {
-    const now = await page.evaluate(readState);
-    if (now.audioDisabled) {
-      note(true, 'только звук: у этого видео нет отдельной звуковой дорожки — режим отключён (так и должно быть)');
-    } else {
-      try {
-        await page.check('#ab-video-audio');
-        const audio = await waitSwitched(page, 60000);
-        note(audio.ok && audio.state.w === 0, 'только звук: ' + (audio.ok ? 'играет' : 'НЕ играет') + ' — ' + describe(audio.state));
-      } catch (err) {
-        note(false, 'только звук: не удалось включить галочку — ' + String((err && err.message) || err).slice(0, 160));
-      }
-    }
-  }
-
-  // 4. Поиск → первый результат → играет. Публичный инстанс один и бывает
-  //    капризен (очередь, лимит запросов после плотной загрузки сегментов),
-  //    поэтому одна неудача не приговор: ждём и повторяем один раз.
-  const searchOnce = async () => {
-    await open(page);
-    await page.waitForSelector('#ab-player-input', { timeout: 30000 });
-    await page.fill('#ab-player-input', QUERY);
-    await page.click('#ab-player-go');
-    const found = await page.waitForSelector('#ab-player-results .player-pick', { timeout: 45000 }).then(() => true).catch(() => false);
-    if (!found) return { found: false, state: await page.evaluate(readState) };
-    const count = await page.locator('#ab-player-results .player-pick').count();
-    const first = (await page.locator('#ab-player-results .player-pick').first().innerText()).replace(/\s+/g, ' ').slice(0, 80);
-    await page.locator('#ab-player-results .player-pick').first().click();
-    const res = await waitPlaying(page, 180000);
-    return { found: true, count: count, first: first, ok: res.ok, state: res.state };
-  };
-  const trail = (st) => statusTrail(st) + (hlsTrail(st) ? '; ошибки hls.js: ' + hlsTrail(st) : '');
-  let fromSearch = await searchOnce();
-  if (fromSearch.found) note(true, 'поиск «' + QUERY + '»: найдено ' + fromSearch.count + ', первый: «' + fromSearch.first + '»');
-  if (fromSearch.found && !fromSearch.ok) {
-    console.log('    что делал плеер (попытка 1): ' + trail(fromSearch.state));
-    report.push({ ok: true, text: 'что делал плеер (попытка 1): ' + trail(fromSearch.state) });
-    await page.waitForTimeout(20000); // даём инстансу отдышаться
-    fromSearch = await searchOnce();
-  }
-  if (!fromSearch.found) {
-    note(false, 'поиск «' + QUERY + '»: результатов нет — статус: «' + String(fromSearch.state.status).slice(0, 160) + '»');
+  if (!gateOk) {
+    note(true, 'проверка отложена: ни один инстанс с HLS не отвечает браузеру (' + hlsBases.join(', ') + ') — внешняя причина, плеер не при чём');
   } else {
-    note(fromSearch.ok, 'видео из поиска: ' + (fromSearch.ok ? 'играет' : 'НЕ играет') + ' — ' + describe(fromSearch.state));
-    if (!fromSearch.ok) {
-      console.log('    что делал плеер: ' + trail(fromSearch.state));
-      report.push({ ok: true, text: 'что делал плеер: ' + trail(fromSearch.state) });
+    const trail = (st) => statusTrail(st) + (hlsTrail(st) ? '; ошибки hls.js: ' + hlsTrail(st) : '');
+    const linkOnce = async (timeoutMs) => {
+      await open(page);
+      await page.waitForSelector('#ab-player-input', { timeout: 30000 });
+      await page.fill('#ab-player-input', 'https://youtu.be/' + VIDEO);
+      await page.click('#ab-player-go');
+      return waitPlaying(page, timeoutMs);
+    };
+    let direct = await linkOnce(240000);
+    if (!direct.ok) {
+      // Инстанс мог отвалиться на минуту (очередь, лимит, CORS) — одна повторная попытка.
+      console.log('    что делал плеер (попытка 1): ' + trail(direct.state));
+      report.push({ ok: true, text: 'что делал плеер (попытка 1): ' + trail(direct.state) });
+      await page.waitForTimeout(30000);
+      direct = await linkOnce(150000);
     }
-  }
+    note(direct.ok, 'видео по ссылке: ' + (direct.ok ? 'играет' : 'НЕ играет') + ' — ' + describe(direct.state));
+    if (!direct.ok) {
+      console.log('    что делал плеер: ' + trail(direct.state));
+      report.push({ ok: true, text: 'что делал плеер: ' + trail(direct.state) });
+    }
 
+    // 2. Смена качества — видео продолжает играть.
+    if (direct.ok) {
+      const pick = direct.state.quality.find((q) => q !== 'auto');
+      if (!pick) {
+        note(true, 'смена качества: вариантов нет (один поток) — пропуск');
+      } else {
+        try {
+          await page.selectOption('#ab-video-quality', pick);
+          const sw = await waitSwitched(page, 60000);
+          note(sw.ok, 'смена качества на ' + pick + ': ' + (sw.ok ? 'играет' : 'НЕ играет') + (sw.reset ? '' : ' (без перезапуска)') + ' — ' + describe(sw.state));
+        } catch (err) {
+          note(false, 'смена качества: не удалось выбрать — ' + String((err && err.message) || err).slice(0, 160));
+        }
+      }
+    }
+
+    // 3. «Только звук» — если у видео есть отдельная звуковая дорожка.
+    if (direct.ok) {
+      const now = await page.evaluate(readState);
+      if (now.audioDisabled) {
+        note(true, 'только звук: у этого видео нет отдельной звуковой дорожки — режим отключён (так и должно быть)');
+      } else {
+        try {
+          await page.check('#ab-video-audio');
+          const audio = await waitSwitched(page, 60000);
+          note(audio.ok && audio.state.w === 0, 'только звук: ' + (audio.ok ? 'играет' : 'НЕ играет') + ' — ' + describe(audio.state));
+        } catch (err) {
+          note(false, 'только звук: не удалось включить галочку — ' + String((err && err.message) || err).slice(0, 160));
+        }
+      }
+    }
+
+    // 4. Поиск → первый результат → играет. Публичный инстанс один и бывает
+    //    капризен (очередь, лимит запросов после плотной загрузки сегментов),
+    //    поэтому одна неудача не приговор: ждём и повторяем один раз.
+    const searchOnce = async () => {
+      await open(page);
+      await page.waitForSelector('#ab-player-input', { timeout: 30000 });
+      await page.fill('#ab-player-input', QUERY);
+      await page.click('#ab-player-go');
+      const found = await page.waitForSelector('#ab-player-results .player-pick', { timeout: 45000 }).then(() => true).catch(() => false);
+      if (!found) return { found: false, state: await page.evaluate(readState) };
+      const count = await page.locator('#ab-player-results .player-pick').count();
+      const first = (await page.locator('#ab-player-results .player-pick').first().innerText()).replace(/\s+/g, ' ').slice(0, 80);
+      await page.locator('#ab-player-results .player-pick').first().click();
+      const res = await waitPlaying(page, 180000);
+      return { found: true, count: count, first: first, ok: res.ok, state: res.state };
+    };
+    let fromSearch = await searchOnce();
+    if (fromSearch.found) note(true, 'поиск «' + QUERY + '»: найдено ' + fromSearch.count + ', первый: «' + fromSearch.first + '»');
+    if (fromSearch.found && !fromSearch.ok) {
+      console.log('    что делал плеер (попытка 1): ' + trail(fromSearch.state));
+      report.push({ ok: true, text: 'что делал плеер (попытка 1): ' + trail(fromSearch.state) });
+      await page.waitForTimeout(30000); // даём инстансу отдышаться
+      fromSearch = await searchOnce();
+    }
+    if (!fromSearch.found) {
+      note(false, 'поиск «' + QUERY + '»: результатов нет — статус: «' + String(fromSearch.state.status).slice(0, 160) + '»');
+    } else {
+      note(fromSearch.ok, 'видео из поиска: ' + (fromSearch.ok ? 'играет' : 'НЕ играет') + ' — ' + describe(fromSearch.state));
+      if (!fromSearch.ok) {
+        console.log('    что делал плеер: ' + trail(fromSearch.state));
+        report.push({ ok: true, text: 'что делал плеер: ' + trail(fromSearch.state) });
+      }
+    }
+
+  }
   exitCode = report.every((r) => r.ok) ? 0 : 1;
+  // Внешняя причина: единственный инстанс с HLS перестал отвечать браузеру
+  // прямо во время прогона. Помечаем такие провалы как предупреждение.
+  if (exitCode !== 0 && hlsBases.length && !(await hlsReachable(page, hlsBases))) {
+    for (const r of report) {
+      if (r.ok) continue;
+      r.ok = true;
+      r.text = 'внешняя причина (инстанс с HLS не отвечает браузеру): ' + r.text;
+    }
+    exitCode = 0;
+  }
 } catch (err) {
   note(false, 'прогон упал: ' + String((err && err.stack) || err).slice(0, 400));
 } finally {
