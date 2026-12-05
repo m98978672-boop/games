@@ -11,8 +11,11 @@ export function reportCrime(wanted) {
   return fresh;
 }
 export function clearWanted(wanted) {
-  wanted.level=0;wanted.remaining=0;wanted.arrival=0;wanted.arrest=0;wanted.officer.active=false;wanted.officer.moving=false;
+  wanted.level=0;wanted.remaining=0;wanted.arrival=0;wanted.arrest=0;wanted.officer.active=false;wanted.officer.moving=false;wanted.officer.stun=0;
   if(wanted.vehicle)resetPoliceCar(wanted.vehicle);
+}
+export function stunOfficer(wanted,seconds=2.6) {
+  if(wanted.officer.active){wanted.officer.stun=Math.max(wanted.officer.stun||0,seconds);wanted.arrest=0;wanted.officer.moving=false;}
 }
 export function findOfficerSpawn(player,blocked,visible) {
   for(const radius of [7,10,13]) for(const [x,y] of [[0,-1],[1,0],[-1,0],[0,1],[.707,-.707],[-.707,-.707],[.707,.707],[-.707,.707]]){
@@ -33,11 +36,14 @@ export function stepWanted(wanted,player,dt,{blocked,visible,canSpawn=true,canAr
     }
   }
   const d=cop.active?Math.hypot(player.x-cop.x,player.y-cop.y):Infinity;
-  const seen=cop.active && d<11 && visible(cop,player);
+  const stunned=(cop.stun||0)>0;
+  if(stunned)cop.stun=Math.max(0,cop.stun-dt);
+  const seen=cop.active && !stunned && d<11 && visible(cop,player);
   wanted.remaining=seen||seenByVehicle?WANTED_ESCAPE_SECONDS:wanted.remaining-dt;
   if(wanted.remaining<=0){clearWanted(wanted);return 'escaped';}
   if(!cop.active)return '';
   cop.moving=false;
+  if(stunned){wanted.arrest=0;return '';}
   if(!canArrest) wanted.arrest=0;
   if(!canPursue)return '';
   if(canArrest && d<1.4 && visible(cop,player)) {

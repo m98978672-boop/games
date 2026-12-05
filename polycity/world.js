@@ -670,7 +670,7 @@ export function createCity(T, rng, {photoHead=null,photoBollard=null}={}) {
   }
   // A single reusable officer is positioned by the wanted-system state.
   const officer={active:false,x:0,y:0,yawDeg:0,moving:false};
-  pedestrian('police',0,0,()=>({x:officer.x,y:officer.y,yawDeg:officer.yawDeg}),
+  const policeResident=pedestrian('police',0,0,()=>({x:officer.x,y:officer.y,yawDeg:officer.yawDeg}),
     t=>officer.moving?Math.sin(t*9):0,['#344d68','#bd8a66','#383a35'],false);
   // Работник порта виден возле Южного причала — туда же ведёт сюжетная цель.
   pedestrian('dockworker', -155.8, -80,
@@ -895,7 +895,7 @@ export function createCity(T, rng, {photoHead=null,photoBollard=null}={}) {
     const i=crowdIndex++,walk=walkingStyle([{x,y:mid-7},{x,y:mid+7}],i);
     pedestrian(`walk-${i}`,x,mid,walk.pose,walk.gait,[coats[i%coats.length],skins[i%4],hairs[(i+1)%4]],true,walk.tie);
   }
-  return { effects, chunks, actors, map, interiors, entries, getFloor, floorCache, cells, extras, cars, sparPose, van, fleet, avatar, ferrySchedule, taxiPassenger, officer, policeCar, floorResident, people: residents, streetLabels, retailDisplays, stashes };
+  return { effects, chunks, actors, map, interiors, entries, getFloor, floorCache, cells, extras, cars, sparPose, van, fleet, avatar, ferrySchedule, taxiPassenger, officer, policeCar, policeResident, floorResident, people: residents, streetLabels, retailDisplays, stashes };
 }
 
 export function blocked(city, x, y, radius = .33) {
