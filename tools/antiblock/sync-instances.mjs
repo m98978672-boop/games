@@ -7,7 +7,10 @@
    (монитор API: down / last_status >= 400), проверяет каждый запросом
    из дата-центра и записывает в antiblock/instances.json только те,
    что ответили, с замером времени отклика. То же для Piped: список
-   зеркал официального фронтенда (README проекта) + проверка API.
+   зеркал официального фронтенда (README проекта) + проверка API
+   (лучший — фронтендам, весь список живых — встроенному плееру).
+   Отдельно проверяется, кто реально отдаёт потоки для встроенного плеера
+   страницы (прямые и HLS) — эти данные лежат в instances.json → player.
 
    Зачем: страница «Антиблок» показывает эти адреса как способы открыть
    YouTube. Раньше список был вшит в код и старел; теперь он живой.
@@ -123,6 +126,42 @@ export async function probePage(url, opts = {}) {
   return { ok: true, ms };
 }
 
+/* Встроенный плеер страницы: отдаёт ли инстанс потоки, которые играет <video>.
+   Invidious: /api/v1/videos/<id>?local=true → formatStreams (прямые потоки) и
+   hlsUrl; HLS-манифест проверяем с local=true — так сегменты пойдут через сам
+   инстанс. Piped: /streams/<id> → videoStreams без videoOnly и hls.
+   Пробное видео — первое видео YouTube (2005 год): вряд ли исчезнет. */
+export const PROBE_VIDEO = 'jNQXAC9IVRw';
+export async function probePlayer(url, kind, opts = {}) {
+  const f = opts.fetchImpl || fetch;
+  const base = String(url).replace(/\/+$/, '');
+  const api = kind === 'piped'
+    ? base + '/streams/' + PROBE_VIDEO
+    : base + '/api/v1/videos/' + PROBE_VIDEO + '?local=true';
+  const headers = { 'User-Agent': UA };
+  const first = await timed((signal) => f(api, { signal, redirect: 'follow', headers }), opts.timeoutMs || TIMEOUT_MS);
+  if (!first.res || first.res.status >= 400) return { ok: false, ms: first.ms };
+  let data;
+  try { data = await first.res.json(); } catch (err) { return { ok: false, ms: first.ms }; }
+  const streams = kind === 'piped'
+    ? (Array.isArray(data.videoStreams) ? data.videoStreams : []).filter((s) => s && s.videoOnly !== true)
+    : (Array.isArray(data.formatStreams) ? data.formatStreams : []);
+  const p = streams.filter((s) => s && /^https:\/\//i.test(String(s.url || ''))).length;
+  const hls = String((kind === 'piped' ? data.hls : data.hlsUrl) || '');
+  let h = false;
+  if (/^https:\/\//i.test(hls)) {
+    const manifest = hls + (/(^|[?&])local=true(&|$)/.test(hls) ? ''
+      : (hls.indexOf('?') >= 0 ? '&' : '?') + 'local=true');
+    const m = await timed((signal) => f(manifest, { signal, redirect: 'follow', headers }), opts.timeoutMs || TIMEOUT_MS);
+    if (m.res && m.res.status < 400) {
+      let text = '';
+      try { text = await m.res.text(); } catch (err) { text = ''; }
+      h = /^#EXTM3U/.test(text.trim());
+    }
+  }
+  return { ok: true, p, h, ms: first.ms };
+}
+
 /* API Piped: /healthcheck отвечает 200, пока жив backend. */
 export async function probeApi(url, opts = {}) {
   const f = opts.fetchImpl || fetch;
@@ -158,11 +197,13 @@ function keepPrev(prevList, stale, family) {
 
 /* sources: { invidiousApi, pipedDocs } — сырые ответы (или null, если источник недоступен).
    prev: прошлый instances.json (или null). probe/probeApi — функции проверки. */
-export async function buildInstances({ sources, prev, probePage: probe = probePage, probeApi: api = probeApi } = {}) {
+export async function buildInstances({
+  sources, prev, probePage: probe = probePage, probeApi: api = probeApi, probePlayer: playerProbe = null,
+} = {}) {
   const stale = [];
   const notes = [];
   const old = prev && typeof prev === 'object' ? prev : {};
-  const result = { updated: new Date().toISOString(), invidious: [], piped: [], stale, notes };
+  const result = { updated: new Date().toISOString(), invidious: [], piped: [], pipedApis: [], player: {}, stale, notes };
 
   // Invidious
   let invCandidates = sources && sources.invidiousApi ? parseInvidiousApi(sources.invidiousApi) : [];
@@ -172,23 +213,30 @@ export async function buildInstances({ sources, prev, probePage: probe = probePa
     .map((x) => ({ url: x.url, ms: x.ms }));
   if (!result.invidious.length) result.invidious = keepPrev(old.invidious, stale, 'invidious');
 
-  // Piped: фронтенды + API за ними
+  // Piped: фронтенды + API за ними. API проверяем все из документации: лучший
+  // идёт фронтендам (pipedApi), а весь список живых — встроенному плееру
+  // страницы (pipedApis, см. antiblock/player.js).
   const frontProbed = await mapPool(PIPED_FRONTENDS, 6, async (u) => ({ url: u, ...(await probe(u)) }));
   const fronts = frontProbed.filter((x) => x.ok).sort((a, b) => a.ms - b.ms);
-  let apiUrl = PIPED_OFFICIAL_API;
-  const official = await api(PIPED_OFFICIAL_API);
-  if (!official.ok) {
-    notes.push('официальный API Piped не ответил');
-    const apis = sources && sources.pipedDocs ? parsePipedDocs(sources.pipedDocs) : [];
-    const apiProbed = await mapPool(apis, 6, async (u) => ({ url: u, ...(await api(u)) }));
-    const alive = apiProbed.filter((x) => x.ok).sort((a, b) => a.ms - b.ms);
-    if (alive.length) {
-      apiUrl = alive[0].url;
-      notes.push('фронтенды переключены на запасной API ' + apiUrl);
-    } else {
-      notes.push('ни один API Piped не ответил');
-      apiUrl = '';
+  const docApis = sources && sources.pipedDocs ? parsePipedDocs(sources.pipedDocs) : [];
+  const apiCandidates = [PIPED_OFFICIAL_API].concat(docApis.filter((u) => u !== PIPED_OFFICIAL_API));
+  const apiProbed = await mapPool(apiCandidates, 6, async (u) => ({ url: u, ...(await api(u)) }));
+  const aliveApis = apiProbed.filter((x) => x.ok).sort((a, b) => a.ms - b.ms);
+  let apiUrl = '';
+  if (aliveApis.length) {
+    const official = aliveApis.find((x) => x.url === PIPED_OFFICIAL_API);
+    apiUrl = official ? official.url : aliveApis[0].url;
+    if (!official) {
+      notes.push('официальный API Piped не ответил');
+      if (fronts.length) notes.push('фронтенды переключены на запасной API ' + apiUrl);
     }
+  } else {
+    notes.push('ни один API Piped не ответил');
+  }
+  // Плееру отдаём до четырёх живых API; если не ответил никто — прошлый список.
+  result.pipedApis = aliveApis.slice(0, 4).map((x) => ({ url: x.url, ms: x.ms }));
+  if (!result.pipedApis.length && Array.isArray(old.pipedApis)) {
+    result.pipedApis = old.pipedApis.filter((x) => x && x.url);
   }
   if (fronts.length && apiUrl) {
     const suffix = apiUrl === PIPED_OFFICIAL_API ? '' : '/?instance=' + encodeURIComponent(apiUrl);
@@ -197,6 +245,19 @@ export async function buildInstances({ sources, prev, probePage: probe = probePa
     result.piped = keepPrev(old.piped, stale, 'piped');
   }
   result.pipedApi = apiUrl;
+
+  // Встроенный плеер: кто реально отдаёт потоки для <video>. Запись нужна
+  // странице, чтобы пробовать сначала тех, кто отдаёт, а не просто отвечает.
+  if (playerProbe) {
+    const targets = result.invidious.map((x) => ({ url: x.url, kind: 'invidious' }))
+      .concat(result.pipedApis.map((x) => ({ url: x.url, kind: 'piped' })));
+    await mapPool(targets, 4, async (t) => {
+      let cap = null;
+      try { cap = await playerProbe(t.url, t.kind); } catch (err) { cap = null; }
+      if (cap && cap.ok) result.player[t.url] = { p: cap.p, h: cap.h };
+    });
+    if (!Object.keys(result.player).length) notes.push('ни один инстанс не отдал потоки встроенному плееру');
+  }
   return result;
 }
 
@@ -229,15 +290,19 @@ export async function main(argv = process.argv.slice(2)) {
   let prev = null;
   try { if (existsSync(OUT)) prev = JSON.parse(readFileSync(OUT, 'utf8')); } catch (err) { prev = null; }
   const [invidiousApi, pipedDocs] = await Promise.all([getJson(INVIDIOUS_API), getText(PIPED_DOCS)]);
-  const built = await buildInstances({ sources: { invidiousApi, pipedDocs }, prev });
+  const built = await buildInstances({ sources: { invidiousApi, pipedDocs }, prev, probePlayer });
   const out = JSON.stringify(built, null, 1) + '\n';
   if (!dry) writeFileSync(OUT, out, 'utf8');
   console.log('instances.json: Invidious ' + built.invidious.length + ', Piped ' + built.piped.length +
+    ', API Piped ' + built.pipedApis.length + ', для плеера ' + Object.keys(built.player).length +
     (built.stale.length ? ' (устарели: ' + built.stale.join(', ') + ')' : ''));
   for (const n of built.notes) console.log('::notice title=instances::' + n);
   if (built.stale.length) console.log('::warning title=instances::список устарел: ' + built.stale.join(', ') + ' — оставлен прошлый');
   console.log('INST_INVIDIOUS=' + built.invidious.length);
   console.log('INST_PIPED=' + built.piped.length);
+  console.log('INST_PIPED_APIS=' + built.pipedApis.length);
+  const playerReady = Object.keys(built.player).filter((u) => built.player[u].p > 0 || built.player[u].h);
+  console.log('INST_PLAYER=' + playerReady.length);
   console.log('INST_UPDATED=' + built.updated);
   console.log('INST_STALE=' + (built.stale.length ? 1 : 0));
   return built;

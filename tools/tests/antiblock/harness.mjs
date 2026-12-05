@@ -73,7 +73,7 @@ export const pathIs = (...names) => (u) => {
 export const has = (sub) => (u) => String(u).includes(sub);
 
 /* ---------- Страница в jsdom ---------- */
-const SCRIPTS = ['crypto.js', 'services.js', 'opener.js', 'vendor/qrcode.js', 'app.js'];
+const SCRIPTS = ['crypto.js', 'services.js', 'opener.js', 'player.js', 'vendor/qrcode.js', 'app.js'];
 const DEFAULT_SPY = 'navImpl = function (u) { window.__navs.push(String(u)); };';
 
 export function bootHtml(html, opts = {}) {
@@ -141,6 +141,7 @@ export function ciRoutes(extra = []) {
       updated: now,
       invidious: [{ url: 'https://inv1.example', ms: 120 }, { url: 'https://inv2.example', ms: 180 }],
       piped: [{ url: 'https://piped1.example', ms: 140 }],
+      pipedApis: [{ url: 'https://api1.example', ms: 90 }],
     }) },
     { test: pathIs('proxies.json'), respond: () => jsonRes({
       count: 2, updated: now,

@@ -9,6 +9,7 @@ import {
   boot, bootHtml, ciRoutes, makeFetch, hostIs, pathIs, has, jsonRes, textRes, opaque, hang, fail,
   waitFor, sleep, readAb, reporter, root, testSecret,
 } from './harness.mjs';
+import { runPlayerTests } from './player.test.mjs';
 
 const r = reporter('Страница «Антиблок» в jsdom');
 const ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36';
@@ -25,8 +26,11 @@ const close = (b) => { try { b.window.close(); } catch (err) { /* уже зак�
   r.check('карточки нарисованы', await waitFor(() => d.querySelectorAll('#ab-cards .card').length === 11),
     'карточек: ' + d.querySelectorAll('#ab-cards .card').length);
   r.eq('есть новые карточки', ['card-twitch', 'card-facebook', 'card-wikipedia'].every((id) => d.getElementById(id)), true);
-  r.eq('навигация: 7 ссылок + настройки', d.querySelectorAll('#ab-nav a').length + (d.getElementById('ab-nav-settings') ? 1 : 0), 8);
+  r.eq('навигация: 8 ссылок + настройки', d.querySelectorAll('#ab-nav a').length + (d.getElementById('ab-nav-settings') ? 1 : 0), 9);
   r.check('панель «Открой любую ссылку»', Boolean(d.getElementById('ab-link-form') && d.getElementById('ab-link-input')));
+  r.check('панель плеера', Boolean(d.getElementById('ab-player-form') && d.getElementById('ab-video') && d.getElementById('ab-player-results')));
+  r.eq('плеер скрыт до загрузки', d.getElementById('ab-player-box').hasAttribute('hidden'), true);
+  r.check('опечатка «запустя» исправлена', !/запустя/.test(d.body.textContent));
   r.eq('результат ссылки скрыт до ввода', d.getElementById('ab-link-result').hasAttribute('hidden'), true);
   r.eq('зеркал в списке', d.querySelectorAll('#ab-mirrors li').length, 5);
   r.check('кнопка офлайн-копии', Boolean(d.getElementById('ab-offline')));
@@ -150,13 +154,15 @@ const close = (b) => { try { b.window.close(); } catch (err) { /* уже зак�
   const routes = ciRoutes([
     { test: hostIs('m.youtube.com', 'www.youtube.com', 'www.youtube-nocookie.com'), respond: () => opaque(10) },
   ]);
-  const b = boot({ fetch: makeFetch(routes), prefs: { autoCheck: false } });
+  const b = boot({ fetch: makeFetch(routes), prefs: { autoCheck: false, playerFirst: false } });
   const w = b.window;
   const d = w.document;
   await waitFor(() => d.querySelectorAll('#ab-cards .card').length === 11);
   d.getElementById('ab-link-input').value = 'https://youtu.be/dQw4w9WgXcQ';
   d.getElementById('ab-link-go').click();
   r.check('ссылка открыта', await waitFor(() => w.__navs.length > 0, 3000), JSON.stringify(w.__navs));
+  r.eq('кнопка «смотреть здесь» видна у видео', d.getElementById('ab-link-watch').hasAttribute('hidden'), false);
+  r.check('плеер не пробовался (настройка выключена)', !b.fetch.log.some((u) => /\/api\/v1\/videos\//.test(u)));
   r.eq('открыто то же видео на мобильном YouTube', w.__navs[0], 'https://m.youtube.com/watch?v=dQw4w9WgXcQ');
   r.eq('панель результата показана', d.getElementById('ab-link-result').hasAttribute('hidden'), false);
   r.check('статус: открыт мобильный YouTube', /Открываю: Мобильный YouTube/.test(d.getElementById('ab-link-status').textContent),
@@ -196,7 +202,7 @@ const close = (b) => { try { b.window.close(); } catch (err) { /* уже зак�
   const routes = ciRoutes([{ test: hostIs('t.me'), respond: () => opaque(10) }]);
   const b = boot({
     url: 'https://m98978672-boop.github.io/games/antiblock/?url=' + encodeURIComponent('https://t.me/durov/123'),
-    fetch: makeFetch(routes), prefs: { autoCheck: false }, spy: FAST_SPY,
+    fetch: makeFetch(routes), prefs: { autoCheck: false, playerFirst: false }, spy: FAST_SPY,
   });
   const w = b.window;
   r.check('shared-ссылка открыта сама', await waitFor(() => w.__navs.length > 0, 3000), JSON.stringify(w.__navs));
@@ -207,7 +213,7 @@ const close = (b) => { try { b.window.close(); } catch (err) { /* уже зак�
   const b2 = boot({
     url: 'https://m98978672-boop.github.io/games/antiblock/#open=' + encodeURIComponent('https://www.youtube.com/watch?v=abcdefghijk'),
     fetch: makeFetch(ciRoutes([{ test: hostIs('m.youtube.com', 'www.youtube.com'), respond: () => opaque(10) }])),
-    prefs: { autoCheck: false }, spy: FAST_SPY,
+    prefs: { autoCheck: false, playerFirst: false }, spy: FAST_SPY,
   });
   r.check('#open= тоже работает', await waitFor(() => b2.window.__navs.length > 0, 3000), JSON.stringify(b2.window.__navs));
   r.eq('то же видео', b2.window.__navs[0], 'https://m.youtube.com/watch?v=abcdefghijk');
@@ -246,8 +252,8 @@ const close = (b) => { try { b.window.close(); } catch (err) { /* уже зак�
   }) };
   const routes = [
     threeProxies,
-    file('index.html'), file('style.css'), file('crypto.js'), file('services.js'), file('opener.js'),
-    file('vendor/qrcode.js'), file('app.js'),
+    file('index.html'), file('style.css'), file('crypto.js'), file('services.js'), file('opener.js'), file('player.js'),
+    file('vendor/qrcode.js'), file('vendor/hls.min.js'), file('app.js'),
     { test: has('shared/tokens.css'), respond: () => textRes(readAb('../shared/tokens.css')) },
     file('../shared/engine-bootstrap.js'), file('../shared/engine.js'),
     ...ciRoutes(),
@@ -272,6 +278,9 @@ const close = (b) => { try { b.window.close(); } catch (err) { /* уже зак�
     firstStyle.slice(0, 60));
   r.check('данные вшиты', ['ab-embed-proxies', 'ab-embed-status', 'ab-embed-instances'].every((id) => html.includes('id="' + id + '"')));
   r.check('метка офлайн-копии', /name="ab-offline"/.test(html) && /id="ab-offline-banner"/.test(html));
+  r.eq('плашка офлайн-копии одна', parsed.querySelectorAll('#ab-offline-banner').length, 1);
+  r.check('плеер вшит в копию', parsed.querySelectorAll('#ab-player-form').length === 1 && /videoIdFrom/.test(html));
+  r.check('hls.js вшит в копию', /attachMedia/.test(html) && !parsed.querySelector('script[src="vendor/hls.min.js"]'));
   r.check('размер вменяемый', html.length > 100000, 'байт: ' + html.length);
 
   // Копия работает без сети: всё из вшитых данных
@@ -287,6 +296,7 @@ const close = (b) => { try { b.window.close(); } catch (err) { /* уже зак�
   r.check('прокси из копии', await waitFor(() => /Автопрокси №2/.test(od.getElementById('card-telegram').textContent)),
     od.getElementById('card-telegram').textContent.slice(0, 200));
   r.check('это не аварийные seed-ы', !/резервный встроенный список/.test(od.getElementById('card-telegram').textContent));
+  r.check('плеер есть в копии', Boolean(od.getElementById('ab-player-form')) && typeof ow.videoIdFrom === 'function');
   od.querySelector('[data-more="youtube"]').click();
   r.check('инстансы из копии', await waitFor(() => [...od.querySelectorAll('#card-youtube [data-methods] li')]
     .some((li) => li.getAttribute('data-url') === 'https://inv1.example')));
@@ -342,14 +352,361 @@ const close = (b) => { try { b.window.close(); } catch (err) { /* уже зак�
   const m = JSON.parse(readFileSync(path.join(root, 'antiblock/manifest.webmanifest'), 'utf8'));
   r.eq('share target: действие', m.share_target && m.share_target.action, './');
   r.eq('share target: параметр url', m.share_target && m.share_target.params && m.share_target.params.url, 'url');
-  r.eq('ярлыки приложения', Array.isArray(m.shortcuts) ? m.shortcuts.length : 0, 3);
+  r.eq('ярлыки приложения', Array.isArray(m.shortcuts) ? m.shortcuts.length : 0, 4);
+  r.check('ярлык плеера', Array.isArray(m.shortcuts) && m.shortcuts.some((x) => x.url === './#ab-player'));
   r.eq('иконки на месте', Array.isArray(m.icons) ? m.icons.length : 0, 3);
   const sw = readAb('sw.js');
-  r.check('SW v16', sw.includes("'antiblock-v16'"));
+  r.check('SW v17', sw.includes("'antiblock-v17'"));
   r.check('SW кэширует opener.js', sw.includes("'./opener.js'"));
+  r.check('SW кэширует player.js', sw.includes("'./player.js'"));
+  r.check('SW кэширует hls.min.js', sw.includes("'./vendor/hls.min.js'"));
   r.check('SW обновляет instances.json', sw.includes('instances.json'));
   r.check('SW: фоновая синхронизация', sw.includes('periodicsync'));
   r.check('opener.js подключён на странице', readAb('index.html').includes('<script src="opener.js"></script>'));
+  r.check('player.js подключён на странице', readAb('index.html').includes('<script src="player.js"></script>'));
+  r.check('hls.min.js подключён на странице', readAb('index.html').includes('<script src="vendor/hls.min.js"></script>'));
+  r.check('hls.min.js — тот же файл, что в пакете (без правок)', readAb('vendor/hls.min.js').length > 500000 && /hls\.js/.test(readAb('vendor/NOTICE.txt')) && /Apache License/.test(readAb('vendor/hls.LICENSE.txt')));
 }
+
+/* ───────── 14. Встроенный плеер: поиск и просмотр ───────── */
+const PLAYER_VIDEO = {
+  title: 'Me at the zoo <img src=x onerror=alert(1)>',
+  videoId: 'dQw4w9WgXcQ',
+  author: 'jawed',
+  lengthSeconds: 19,
+  viewCount: 450245039,
+  videoThumbnails: [{ quality: 'medium', url: 'https://inv1.example/vi/dQw4w9WgXcQ/mqdefault.jpg' }],
+  formatStreams: [
+    { url: 'https://inv1.example/videoplayback?itag=18', itag: '18', type: 'video/mp4', qualityLabel: '360p', bitrate: '500000' },
+    { url: 'https://inv1.example/videoplayback?itag=22', itag: '22', type: 'video/mp4', qualityLabel: '720p', bitrate: '1500000' },
+  ],
+  adaptiveFormats: [{ url: 'https://inv1.example/videoplayback?itag=140', itag: '140', type: 'audio/mp4', bitrate: '128000' }],
+  hlsUrl: 'https://inv1.example/api/manifest/hls_variant/dQw4w9WgXcQ/index.m3u8',
+  recommendedVideos: [{ videoId: 'A1qrLO8KQiI', title: 'Похожее', author: 'V', lengthSeconds: 32, viewCount: 10, videoThumbnails: [{ quality: 'medium', url: 'https://inv1.example/vi/A1qrLO8KQiI/mqdefault.jpg' }] }],
+};
+const HLS_URL = PLAYER_VIDEO.hlsUrl + '?local=true';
+/* Заглушка hls.js: страница общается с библиотекой только через этот интерфейс. */
+const HLS_SPY = [
+  'navImpl = function (u) { window.__navs.push(String(u)); };',
+  'window.Hls = function (cfg) { this.cfg = cfg; this.levels = []; this.currentLevel = -1; this.handlers = {}; window.__hls = this; window.__hlsCalls = []; };',
+  'window.Hls.isSupported = function () { return true; };',
+  'window.Hls.Events = { MANIFEST_PARSED: "hlsManifestParsed", ERROR: "hlsError" };',
+  'window.Hls.ErrorTypes = { NETWORK_ERROR: "networkError", MEDIA_ERROR: "mediaError" };',
+  'window.Hls.prototype.loadSource = function (u) { window.__hlsCalls.push("loadSource:" + u); };',
+  'window.Hls.prototype.attachMedia = function () { window.__hlsCalls.push("attachMedia"); };',
+  'window.Hls.prototype.on = function (ev, fn) { this.handlers[ev] = fn; };',
+  'window.Hls.prototype.startLoad = function () { window.__hlsCalls.push("startLoad"); };',
+  'window.Hls.prototype.recoverMediaError = function () { window.__hlsCalls.push("recover"); };',
+  'window.Hls.prototype.destroy = function () { window.__hlsCalls.push("destroy"); };',
+].join('\n');
+const HLS_ONLY = {
+  title: 'Только HLS', videoId: 'dQw4w9WgXcQ', author: 'jawed', lengthSeconds: 19, viewCount: 1,
+  videoThumbnails: [], formatStreams: [],
+  adaptiveFormats: [{ url: 'https://inv1.example/videoplayback?itag=140', itag: '140', type: 'audio/mp4', bitrate: '128000' }],
+  hlsUrl: 'https://inv1.example/api/manifest/hls_variant/dQw4w9WgXcQ/index.m3u8',
+  recommendedVideos: [],
+};
+{
+  const routes = ciRoutes([
+    { test: has('/api/v1/search'), respond: () => jsonRes([
+      { type: 'video', title: 'Me at the zoo', videoId: 'dQw4w9WgXcQ', author: 'jawed', lengthSeconds: 19, viewCount: 450245039, videoThumbnails: [{ quality: 'medium', url: 'https://inv1.example/vi/dQw4w9WgXcQ/mqdefault.jpg' }] },
+      { type: 'channel', title: 'jawed', author: 'jawed' },
+      { type: 'video', title: 'Второе', videoId: 'A1qrLO8KQiI', author: 'V', lengthSeconds: 32, viewCount: 10, videoThumbnails: [] },
+    ]) },
+    { test: has('/api/v1/videos/'), respond: () => jsonRes(PLAYER_VIDEO) },
+  ]);
+  const b = boot({ fetch: makeFetch(routes), prefs: { autoCheck: false } });
+  const w = b.window;
+  const d = w.document;
+  await waitFor(() => d.querySelectorAll('#ab-cards .card').length === 11);
+  d.getElementById('ab-player-input').value = 'me at the zoo';
+  d.getElementById('ab-player-go').click();
+  r.check('результаты поиска', await waitFor(() => d.querySelectorAll('#ab-player-results .player-pick').length === 2),
+    'карточек: ' + d.querySelectorAll('#ab-player-results .player-pick').length);
+  r.check('в списке только видео', /Me at the zoo/.test(d.getElementById('ab-player-results').textContent) && !/jawedКанал/.test(d.getElementById('ab-player-results').textContent));
+  r.check('заголовок списка', /Результаты: me at the zoo/.test((d.querySelector('.player-heading') || {}).textContent || ''));
+  r.check('карточка показывает автора и время', /jawed · 0:19 · 450,2 млн просм\./.test(d.querySelector('.player-pick').textContent),
+    d.querySelector('.player-pick').textContent);
+
+  // Тап по результату — видео играет прямо на странице.
+  d.querySelector('#ab-player-results .player-pick').click();
+  r.check('видео загружено', await waitFor(() => d.getElementById('ab-video').getAttribute('src') === 'https://inv1.example/videoplayback?itag=22'),
+    d.getElementById('ab-video').getAttribute('src'));
+  r.eq('плеер показан', d.getElementById('ab-player-box').hasAttribute('hidden'), false);
+  r.eq('название — текстом', d.getElementById('ab-video-title').textContent, PLAYER_VIDEO.title);
+  r.eq('название не стало разметкой', d.getElementById('ab-video-title').querySelectorAll('img').length, 0);
+  r.check('автор, просмотры, длительность', /jawed · 450,2 млн просмотров · 0:19/.test(d.getElementById('ab-video-author').textContent),
+    d.getElementById('ab-video-author').textContent);
+  r.check('варианты качества', JSON.stringify([...d.getElementById('ab-video-quality').options].map((o) => o.value)) === JSON.stringify(['auto', '720p', '360p']),
+    [...d.getElementById('ab-video-quality').options].map((o) => o.value).join(','));
+  r.eq('похожие видео', d.querySelectorAll('#ab-player-results .player-pick').length, 1);
+  r.eq('похожее — то самое', d.querySelector('#ab-player-results .player-pick').getAttribute('data-video-id'), 'A1qrLO8KQiI');
+  r.check('адрес обновлён', /#watch=dQw4w9WgXcQ$/.test(w.location.hash), w.location.hash);
+  r.check('источник запомнен', /"playerSrc":\{"kind":"invidious","base":"https:\/\/inv1\.example"/.test(w.localStorage.getItem('antiblock.prefs.v1') || ''),
+    w.localStorage.getItem('antiblock.prefs.v1') || '');
+
+  // Только звук: трафика в разы меньше.
+  const audio = d.getElementById('ab-video-audio');
+  audio.checked = true;
+  audio.dispatchEvent(new w.Event('change'));
+  r.eq('только звук: поток', d.getElementById('ab-video').getAttribute('src'), 'https://inv1.example/videoplayback?itag=140');
+  r.eq('качество заблокировано', d.getElementById('ab-video-quality').disabled, true);
+  audio.checked = false;
+  audio.dispatchEvent(new w.Event('change'));
+  r.eq('вернули видео', d.getElementById('ab-video').getAttribute('src'), 'https://inv1.example/videoplayback?itag=22');
+
+  // Явное качество.
+  const sel = d.getElementById('ab-video-quality');
+  sel.value = '360p';
+  sel.dispatchEvent(new w.Event('change'));
+  r.eq('выбрано 360p', d.getElementById('ab-video').getAttribute('src'), 'https://inv1.example/videoplayback?itag=18');
+  r.eq('ошибок JS нет', jsErrors(b.errors).length, 0, b.errors.join(' | '));
+  close(b);
+}
+
+/* ───────── 15. Плеер: Invidious молчит — отдаёт Piped; молчат все — честный отказ ───────── */
+{
+  const piped = {
+    title: 'Me at the zoo', uploader: 'jawed', duration: 19, views: 5,
+    thumbnailUrl: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg',
+    videoStreams: [{ url: 'https://api1.example/videoplayback?itag=18', itag: 18, format: 'MPEG_4', quality: '360p', videoOnly: false, bitrate: 500000, width: 640, height: 360 }],
+    audioStreams: [{ url: 'https://api1.example/videoplayback?itag=140', itag: 140, format: 'M4A', bitrate: 128000 }],
+    relatedStreams: [],
+  };
+  const routes = ciRoutes([
+    { test: has('/api/v1/videos/'), respond: () => fail() },
+    { test: has('/streams/'), respond: () => jsonRes(piped) },
+  ]);
+  let b = boot({ fetch: makeFetch(routes), prefs: { autoCheck: false } });
+  let w = b.window;
+  let d = w.document;
+  await waitFor(() => d.querySelectorAll('#ab-cards .card').length === 11);
+  d.getElementById('ab-player-input').value = 'https://youtu.be/dQw4w9WgXcQ';
+  d.getElementById('ab-player-go').click();
+  r.check('Piped отдал видео', await waitFor(() => d.getElementById('ab-video').getAttribute('src') === 'https://api1.example/videoplayback?itag=18'),
+    d.getElementById('ab-video').getAttribute('src'));
+  r.check('статус называет источник', /Piped api1\.example/.test(d.getElementById('ab-player-status').textContent),
+    d.getElementById('ab-player-status').textContent);
+  r.check('оба Invidious были опрошены', b.fetch.log.some((u) => u.includes('inv1.example/api/v1/videos')) && b.fetch.log.some((u) => u.includes('inv2.example/api/v1/videos')));
+  close(b);
+
+  b = boot({
+    fetch: makeFetch(ciRoutes([{ test: hostIs('inv1.example', 'inv2.example', 'api1.example'), respond: () => fail() }])),
+    prefs: { autoCheck: false },
+  });
+  w = b.window;
+  d = w.document;
+  await waitFor(() => d.querySelectorAll('#ab-cards .card').length === 11);
+  w.eval("playVideo('dQw4w9WgXcQ')");
+  r.check('честный отказ', await waitFor(() => /Ни один альтернативный клиент не отдал/.test(d.getElementById('ab-player-status').textContent)),
+    d.getElementById('ab-player-status').textContent);
+  r.eq('плеер остался скрыт', d.getElementById('ab-player-box').hasAttribute('hidden'), true);
+  r.eq('перехода не было', w.__navs.length, 0);
+  w.eval("playVideo('не-видео')");
+  r.check('кривой id — честная подсказка', /не похоже на ссылку или id/.test(d.getElementById('ab-player-status').textContent),
+    d.getElementById('ab-player-status').textContent);
+  close(b);
+
+  // Прошлый источник пробуется первым — он уже отдал видео с этой сети.
+  b = boot({
+    fetch: makeFetch(ciRoutes([{ test: has('/streams/'), respond: () => jsonRes(piped) }])),
+    prefs: { autoCheck: false, playerSrc: { kind: 'piped', base: 'https://api1.example', ts: Date.now() } },
+  });
+  w = b.window;
+  d = w.document;
+  await waitFor(() => d.querySelectorAll('#ab-cards .card').length === 11);
+  w.eval("playVideo('dQw4w9WgXcQ')");
+  r.check('прошлый источник сработал', await waitFor(() => d.getElementById('ab-video').getAttribute('src') === 'https://api1.example/videoplayback?itag=18'),
+    d.getElementById('ab-video').getAttribute('src'));
+  r.eq('первый запрос — к нему', b.fetch.log.filter((u) => /\/streams\/|\/api\/v1\/videos\//.test(u))[0], 'https://api1.example/streams/dQw4w9WgXcQ');
+  close(b);
+}
+
+/* ───────── 15б. Плеер: только HLS — играет там, где браузер его понимает ───────── */
+{
+  const routes = ciRoutes([{ test: has('/api/v1/videos/'), respond: () => jsonRes(HLS_ONLY) }]);
+  let b = boot({ fetch: makeFetch(routes), prefs: { autoCheck: false } });
+  await waitFor(() => b.window.document.querySelectorAll('#ab-cards .card').length === 11);
+  b.window.eval("playVideo('dQw4w9WgXcQ')");
+  r.check('HLS не поддержан — честная подсказка', await waitFor(() => /нет прямого потока/.test(b.window.document.getElementById('ab-player-status').textContent)),
+    b.window.document.getElementById('ab-player-status').textContent);
+  close(b);
+
+  b = boot({
+    fetch: makeFetch(routes), prefs: { autoCheck: false },
+    spy: "navImpl = function (u) { window.__navs.push(String(u)); }; HTMLMediaElement.prototype.canPlayType = function () { return 'maybe'; };",
+  });
+  await waitFor(() => b.window.document.querySelectorAll('#ab-cards .card').length === 11);
+  b.window.eval("playVideo('dQw4w9WgXcQ')");
+  r.check('HLS поддержан — играет поток', await waitFor(() => b.window.document.getElementById('ab-video').getAttribute('src') === HLS_ONLY.hlsUrl + '?local=true'),
+    b.window.document.getElementById('ab-video').getAttribute('src'));
+  close(b);
+}
+
+/* ───────── 15в. Плеер: прямых потоков нет — играет hls.js ───────── */
+{
+  const noStreams = Object.assign({}, HLS_ONLY, { adaptiveFormats: [] }); // только манифест, потоков нет
+  const b = boot({
+    fetch: makeFetch(ciRoutes([{ test: has('/api/v1/videos/'), respond: () => jsonRes(noStreams) }])),
+    prefs: { autoCheck: false }, spy: HLS_SPY,
+  });
+  const w = b.window;
+  const d = w.document;
+  await waitFor(() => d.querySelectorAll('#ab-cards .card').length === 11);
+  w.eval("playVideo('dQw4w9WgXcQ')");
+  r.check('hls.js: манифест запрошен', await waitFor(() => (w.__hlsCalls || []).indexOf('loadSource:' + HLS_ONLY.hlsUrl + '?local=true') >= 0),
+    JSON.stringify(w.__hlsCalls));
+  r.check('hls.js: подключён к <video>', (w.__hlsCalls || []).includes('attachMedia'));
+  r.eq('у <video> нет прямого src', d.getElementById('ab-video').getAttribute('src'), null);
+  r.eq('галочка «Только звук» отключена', d.getElementById('ab-video-audio').disabled, true);
+
+  // Манифест разобран — уровни качества из него, дубликаты высот убраны.
+  w.__hls.levels = [{ height: 1080 }, { height: 720 }, { height: 360 }, { height: 1080 }];
+  w.__hls.handlers.hlsManifestParsed();
+  const levels = [...d.getElementById('ab-video-quality').options].map((o) => o.value);
+  r.check('уровни качества из манифеста', JSON.stringify(levels) === JSON.stringify(['auto', '1080p', '720p', '360p']), levels.join(','));
+  r.eq('авто: уровень не фиксирован', w.__hls.currentLevel, -1);
+  const sel = d.getElementById('ab-video-quality');
+  sel.value = '720p';
+  sel.dispatchEvent(new w.Event('change'));
+  r.eq('выбрано 720p', w.__hls.currentLevel, 1);
+  r.eq('манифест не перезапрошен', (w.__hlsCalls || []).filter((c) => c.indexOf('loadSource:') === 0).length, 1);
+  w.eval("playerCurrent.quality = '900p'; applyStream();"); // уровня нет — берём ближайший ниже
+  r.eq('нет такого уровня — ближайший ниже', w.__hls.currentLevel, 1);
+  r.eq('в списке остаётся авто', sel.value, 'auto');
+
+  // Фатальная ошибка сети: одна попытка восстановиться, дальше — честный отказ.
+  w.__hls.handlers.hlsError(null, { fatal: true, type: 'networkError' });
+  r.check('повторная загрузка', (w.__hlsCalls || []).includes('startLoad'));
+  w.__hls.handlers.hlsError(null, { fatal: true, type: 'networkError' });
+  r.check('вторая фатальная — отказ', /HLS не воспроизвёлся/.test(d.getElementById('ab-player-status').textContent),
+    d.getElementById('ab-player-status').textContent);
+  r.check('hls.js уничтожен', (w.__hlsCalls || []).includes('destroy'));
+  r.eq('ошибок JS нет', jsErrors(b.errors).length, 0, b.errors.join(' | '));
+  close(b);
+}
+
+/* ───────── 15г. Плеер: прямой поток не пошёл — автоматический переход на HLS ───────── */
+{
+  const b = boot({
+    fetch: makeFetch(ciRoutes([{ test: has('/api/v1/videos/'), respond: () => jsonRes(PLAYER_VIDEO) }])),
+    prefs: { autoCheck: false }, spy: HLS_SPY,
+  });
+  const w = b.window;
+  const d = w.document;
+  await waitFor(() => d.querySelectorAll('#ab-cards .card').length === 11);
+  w.eval("playVideo('dQw4w9WgXcQ')");
+  r.check('сначала прямой поток', await waitFor(() => d.getElementById('ab-video').getAttribute('src') === 'https://inv1.example/videoplayback?itag=22'),
+    d.getElementById('ab-video').getAttribute('src'));
+  r.eq('hls.js не трогали', w.__hlsCalls, undefined);
+  d.getElementById('ab-video').dispatchEvent(new w.Event('error'));
+  r.check('ошибка прямого потока → HLS', (w.__hlsCalls || []).includes('loadSource:' + HLS_URL), JSON.stringify(w.__hlsCalls));
+  r.check('статус переключения', /Прямой поток не пошёл/.test(d.getElementById('ab-player-status').textContent),
+    d.getElementById('ab-player-status').textContent);
+  // Смена качества не возвращает на неработающий прямой поток.
+  w.__hls.levels = [{ height: 720 }, { height: 360 }];
+  w.__hls.handlers.hlsManifestParsed();
+  const sel = d.getElementById('ab-video-quality');
+  sel.value = '360p';
+  sel.dispatchEvent(new w.Event('change'));
+  r.eq('остались на HLS', d.getElementById('ab-video').getAttribute('src'), null);
+  r.eq('уровень 360p', w.__hls.currentLevel, 1);
+  // HLS тоже сломался, следом ошибка <video> — честное сообщение, без нового подключения.
+  w.__hls.handlers.hlsError(null, { fatal: true, type: 'otherError' });
+  r.check('HLS не воспроизвёлся', /HLS не воспроизвёлся/.test(d.getElementById('ab-player-status').textContent),
+    d.getElementById('ab-player-status').textContent);
+  const before = (w.__hlsCalls || []).length;
+  d.getElementById('ab-video').dispatchEvent(new w.Event('error'));
+  r.eq('повторно HLS не подключается', (w.__hlsCalls || []).length, before);
+  r.check('честное сообщение', /Поток не воспроизвёлся/.test(d.getElementById('ab-player-status').textContent),
+    d.getElementById('ab-player-status').textContent);
+  r.eq('ошибок JS нет', jsErrors(b.errors).length, 0, b.errors.join(' | '));
+  close(b);
+}
+
+/* ───────── 15д. Плеер: порядок инстансов по данным CI (кто реально отдаёт потоки) ───────── */
+{
+  const piped = {
+    title: 'Me at the zoo', uploader: 'jawed', duration: 19, views: 5, thumbnailUrl: '',
+    videoStreams: [{ url: 'https://api1.example/videoplayback?itag=18', itag: 18, format: 'MPEG_4', quality: '360p', videoOnly: false, bitrate: 500000, width: 640, height: 360 }],
+    audioStreams: [], relatedStreams: [],
+  };
+  const now = new Date().toISOString();
+  const routes = [
+    { test: pathIs('instances.json'), respond: () => jsonRes({
+      updated: now,
+      invidious: [{ url: 'https://inv1.example', ms: 120 }, { url: 'https://inv2.example', ms: 180 }],
+      piped: [], pipedApis: [{ url: 'https://api1.example', ms: 90 }],
+      player: { 'https://inv1.example': { p: 0, h: false }, 'https://api1.example': { p: 3, h: true } },
+    }) },
+    ...ciRoutes([
+      { test: has('/streams/'), respond: () => jsonRes(piped) },
+      { test: has('/api/v1/videos/'), respond: () => fail() },
+    ]),
+  ];
+  const b = boot({ fetch: makeFetch(routes), prefs: { autoCheck: false } });
+  const w = b.window;
+  await waitFor(() => w.document.querySelectorAll('#ab-cards .card').length === 11);
+  w.eval("playVideo('dQw4w9WgXcQ')");
+  r.check('видео отдал API Piped', await waitFor(() => w.document.getElementById('ab-video').getAttribute('src') === 'https://api1.example/videoplayback?itag=18'),
+    w.document.getElementById('ab-video').getAttribute('src'));
+  const asked = b.fetch.log.filter((u) => /\/streams\/|\/api\/v1\/videos\//.test(u));
+  r.eq('первым опрошен тот, кто отдаёт потоки', asked[0], 'https://api1.example/streams/dQw4w9WgXcQ');
+  r.check('инстанс без потоков не опрошен', !asked.some((u) => u.includes('inv1.example')), JSON.stringify(asked));
+  close(b);
+}
+
+/* ───────── 16. Ссылка на видео YouTube: сначала встроенный плеер ───────── */
+{
+  const routes = ciRoutes([
+    { test: has('/api/v1/videos/'), respond: () => jsonRes(PLAYER_VIDEO) },
+    { test: hostIs('m.youtube.com', 'www.youtube.com', 'www.youtube-nocookie.com'), respond: () => opaque(10) },
+  ]);
+  const b = boot({ fetch: makeFetch(routes), prefs: { autoCheck: false } }); // плеер включён по умолчанию
+  const w = b.window;
+  const d = w.document;
+  await waitFor(() => d.querySelectorAll('#ab-cards .card').length === 11);
+  d.getElementById('ab-link-input').value = 'https://youtu.be/dQw4w9WgXcQ';
+  d.getElementById('ab-link-go').click();
+  r.check('видео играет на странице', await waitFor(() => d.getElementById('ab-video').getAttribute('src') === 'https://inv1.example/videoplayback?itag=22'),
+    d.getElementById('ab-video').getAttribute('src'));
+  r.eq('перехода не было', w.__navs.length, 0);
+  r.check('статус ссылки', /играет прямо на странице/.test(d.getElementById('ab-link-status').textContent),
+    d.getElementById('ab-link-status').textContent);
+  r.eq('кнопка «смотреть здесь» видна', d.getElementById('ab-link-watch').hasAttribute('hidden'), false);
+  r.eq('кнопка «следующий способ» видна', d.getElementById('ab-link-next').hasAttribute('hidden'), false);
+
+  // Не играет — «следующий способ» идёт обычным путём.
+  d.getElementById('ab-link-next').click();
+  r.check('следующий способ открыт', await waitFor(() => w.__navs.length > 0, 3000), JSON.stringify(w.__navs));
+  r.eq('открыт мобильный YouTube', w.__navs[0], 'https://m.youtube.com/watch?v=dQw4w9WgXcQ');
+  r.eq('ошибок JS нет', jsErrors(b.errors).length, 0, b.errors.join(' | '));
+  close(b);
+}
+
+/* ───────── 17. Прямые ссылки на плеер: #watch= и ?v= ───────── */
+{
+  const routes = ciRoutes([{ test: has('/api/v1/videos/'), respond: () => jsonRes(PLAYER_VIDEO) }]);
+  let b = boot({
+    url: 'https://m98978672-boop.github.io/games/antiblock/#watch=dQw4w9WgXcQ',
+    fetch: makeFetch(routes), prefs: { autoCheck: false },
+  });
+  r.check('#watch= играет', await waitFor(() => b.window.document.getElementById('ab-video').getAttribute('src') === 'https://inv1.example/videoplayback?itag=22'),
+    b.window.document.getElementById('ab-video').getAttribute('src'));
+  close(b);
+
+  b = boot({
+    url: 'https://m98978672-boop.github.io/games/antiblock/?v=dQw4w9WgXcQ',
+    fetch: makeFetch(routes), prefs: { autoCheck: false },
+  });
+  r.check('?v= играет', await waitFor(() => b.window.document.getElementById('ab-video').getAttribute('src') === 'https://inv1.example/videoplayback?itag=22'),
+    b.window.document.getElementById('ab-video').getAttribute('src'));
+  r.eq('параметр убран из адреса', b.window.location.search, '');
+  close(b);
+}
+
+/* ───────── 18. Плеер: чистые функции (тот же набор, что и player.test.mjs) ───────── */
+console.log('Встроенный плеер YouTube — разбор, адреса API, выбор потока');
+await runPlayerTests(r);
 
 r.done();
