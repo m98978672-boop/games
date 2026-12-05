@@ -1,5 +1,6 @@
 import {objCarRecipe,MODEL_LIMITS} from './local-car-import.js';
 import {BANSHEE_DFF_URL} from './banshee-source.js';
+import {getPackModels} from './traffic-pack-store.js';
 import {saveLocalModel,loadLocalModel,clearLocalModel} from './local-model-store.js';
 import { createTouchInput, bindHold } from './touch-input.js';
 import {createPoliceFire,resetPoliceFire,stepPoliceFire,POLICE_DAMAGE} from './police-fire.js';
@@ -77,6 +78,23 @@ el('light-toggle').onclick = () => {
 const speedKeys = { ArrowUp: 'KeyW', ArrowLeft: 'KeyA', ArrowDown: 'KeyS', ArrowRight: 'KeyD' };
 let T, city, playing = false, raf = 0, toastTimer, drag, dragging = false;
 let importedCarActive=false, importedSource=null;
+const packTrafficActive=new Set();
+// Install downloaded meshes incrementally without holding up the start screen.
+async function installTrafficPack(){
+  let models;try{models=(await getPackModels()).filter(m=>/^[a-zA-Z0-9]+$/.test(m.id)&&Array.isArray(m.ops)&&m.ops.length).sort((a,b)=>a.id.localeCompare(b.id)).slice(0,20);}catch{return;}
+  for(let k=0;k<models.length;k++){
+    await new Promise(resolve=>setTimeout(resolve,25));
+    const model=models[k];
+    try{
+      const mesh=checked(T.build.fromRecipe({modelId:`cc0-traffic:${model.id}`,ops:model.ops,preserveColors:true,stitch:false}));
+      for(let i=k;i<city.cars.length;i+=models.length){
+        const id=`car-pack-${i}`,car=city.cars[i];
+        checked(T.build.placeEntity({id,mesh,x:0,y:0,h:1.14,tag:'vehicle-material'}));
+        city.actors.push({id,pose:()=>carPose(car)});packTrafficActive.add(i);
+      }
+    }catch(error){console.warn(`Не удалось построить модель ${model.id}`,error);}
+  }
+}
 let last = 0, report = 0, frames = 0, mapTimer = 0, resolution = 1, slowReports = 0, fastReports = 0;
 const detailed = new Set();
 let lockTime = 0;
@@ -1280,9 +1298,11 @@ function render(now) {
     // The reused floor NPC has local coordinates and is never an outdoor actor.
     if(actor.id.startsWith('floor-npc:') || (actor.id.startsWith('police:') && !wanted.officer.active) || (actor.id.startsWith('taxi-passenger:') && !city.taxiPassenger.active))continue;
     if(importedCarActive && actor.id==='car-owned:sport')continue;
+    const defaultTraffic=actor.id.match(/^car-(?:cabin-)?(\d+)$/);
+    if(defaultTraffic && packTrafficActive.has(Number(defaultTraffic[1])))continue;
     // Do not draw the opaque body around the first-person driver camera.
     if (insideVehicle && ((city.van.driving && (actor.id==='car-delivery'||actor.id.startsWith('van-'))) ||
-      (activeFleet() && ((activeFleet().id==='sport' && actor.id==='local-car:sport') || actor.id===`car-owned:${activeFleet().id}` || (activeFleet().fromTraffic && (actor.id===`car-${city.cars.indexOf(activeFleet())}` || actor.id===`car-cabin-${city.cars.indexOf(activeFleet())}`)))))) continue;
+      (activeFleet() && ((activeFleet().id==='sport' && actor.id==='local-car:sport') || actor.id===`car-owned:${activeFleet().id}` || (activeFleet().fromTraffic && (actor.id===`car-${city.cars.indexOf(activeFleet())}` || actor.id===`car-cabin-${city.cars.indexOf(activeFleet())}` || actor.id===`car-pack-${city.cars.indexOf(activeFleet())}`)))))) continue;
     const p = actor.pose(t, pulse);
     if (!p) continue;
     // The body is registered before the limbs: make a single distance
@@ -1369,6 +1389,7 @@ GamesEngine.create({ seed: 7742, modules: ['anim', 'audio'], heightField: { widt
   start.disabled = false;
   start.innerHTML = 'Войти в город <span aria-hidden="true">↗</span>';
   raf = requestAnimationFrame(frame);
+  void installTrafficPack();
   if(new URLSearchParams(location.search).get('setup')==='banshee'){
     history.replaceState(null,'',location.pathname);
     importDialog.showModal();
