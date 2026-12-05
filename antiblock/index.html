@@ -131,6 +131,26 @@
             добавляется одной кнопкой.
           </li>
         </ol>
+        <div class="next-alert">
+          <b>❗ Приложение пишет «Устройство не прошло проверку подлинности»?</b>
+          Это ошибка <code>CF_REGISTRATION_MISSING</code>: приложение не смогло зарегистрировать
+          устройство у Cloudflare. В России это частая история — запрос к серверу регистрации
+          не проходит, и переустановка обычно не помогает. Нажимай по порядку:
+          <ol class="next-mini">
+            <li>Если на устройстве есть <b>другой VPN или ускоритель</b> — выключи его (а лучше удали). Одновременно может работать только один VPN.</li>
+            <li>В приложении: ☰ → <b>Advanced</b> → <b>Connection options</b> → <b>Reset all settings</b> (сбросить все настройки) → подтверди → снова нажми большую кнопку. Если там есть пункт <b>Reset encryption keys</b> — нажми и его.</li>
+            <li>Выключи Wi-Fi, включи <b>мобильный интернет</b> и нажми кнопку ещё раз. Потом попробуй наоборот.</li>
+            <li>Там же, в Connection options, открой <b>Tunnel protocol</b> и попробуй по очереди WireGuard, MASQUE, Auto.</li>
+            <li>Перезагрузи устройство и попробуй ещё раз.</li>
+            <li>Не помогло — WARP у твоего провайдера не работает. Открой вкладку «Hiddify / v2rayNG»: подписка добавляется одной кнопкой и от Cloudflare не зависит.</li>
+          </ol>
+          <p class="hint">
+            На компьютере (Windows/macOS) то же самое: в приложении «Настройки → Подключение →
+            Сбросить все настройки». Если не помогло — команды в терминале по одной:
+            <code>warp-cli registration delete</code>, затем <code>warp-cli registration new</code>,
+            затем <code>warp-cli tunnel protocol set MASQUE</code>.
+          </p>
+        </div>
       </div>
 
       <div class="next-steps" role="tabpanel" data-next-panel="vless" hidden>
