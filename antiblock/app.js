@@ -133,7 +133,8 @@ function relayWrap(target) {
 
 /* ---------- Состояние проверок ---------- */
 const probeCache = Object.create(null); // url -> { ok, ts }
-let invidiousCache = null;
+let instancesCache = null; // { inv: [], piped: [], src: '' } — см. getInstances()
+let instancesFileDown = false; // в этой сессии instances.json уже недоступен — не долбим его
 let invidiousApiDown = false; // в этой сессии API уже падал — не долбим его при каждом рендере
 
 /* ---------- Устройство ---------- */
@@ -153,32 +154,105 @@ function platformKey() {
 function allServices() { return SERVICES.concat(customServices); }
 function findService(id) { return allServices().find((s) => s.id === id); }
 
-/* Живые инстансы Invidious (альтернативные клиенты YouTube).
-   Список тянется с публичного API и кэшируется на 12 часов. */
-/* Резерв проверен вручную 04.12.2026: yewtu.be и inv.nadeko.net живы;
+/* Живые инстансы альтернативных клиентов YouTube (Invidious + Piped).
+   Источники по убыванию надёжности:
+     1) antiblock/instances.json — публикует CI каждые 6 часов: список,
+        проверенный запросом из дата-центра, с замером времени отклика;
+     2) публичный API api.invidious.io — свежий список с мониторингом
+        (учитываем, что инстанс лежит или отвечает ошибкой);
+     3) встроенный резерв — проверен вручную.
+   Кэш на устройстве — 12 часов; резерв в кэш не попадает, чтобы при
+   следующем заходе страница снова попробовала живые источники. */
+/* Резерв Invidious проверен вручную 04.12.2026: yewtu.be и inv.nadeko.net живы;
    invidious.f5.si и iv.melmac.space мертвы — убраны — не тратим тапы пользователя. */
 const INVIDIOUS_FALLBACK = ['https://yewtu.be', 'https://inv.nadeko.net'];
+/* Официальный фронтенд Piped и его зеркала на разных хостингах (Cloudflare,
+   Vercel, Render, Fleek, DigitalOcean, Netlify, Azure): блокировка одного
+   домена не уносит остальные. Список совпадает с README проекта (Mirrors);
+   piped.yt — это имя инстанса с API api.piped.yt, а не фронтенд, поэтому его
+   здесь нет. Живые адреса лежат в instances.json (его собирает CI). */
+const PIPED_FALLBACK = [
+  'https://piped.video',
+  'https://cf.piped.video',
+  'https://vc.piped.video',
+  'https://re.piped.video',
+  'https://fl.piped.video',
+  'https://do.piped.video',
+  'https://nf.piped.video',
+  'https://az.piped.video',
+];
 
-async function getInvidiousInstances() {
-  if (invidiousCache && invidiousCache.length) return invidiousCache;
-  if (invidiousApiDown) return INVIDIOUS_FALLBACK; // сработал в прошлый раз — сразу резерв
-  const cached = loadJSON(LS_INSTANCES, null);
-  if (cached && Array.isArray(cached.urls) && cached.urls.length && Date.now() - cached.ts < 12 * 3600 * 1000) {
-    invidiousCache = cached.urls;
-    return invidiousCache;
-  }
-  const fresh = await fetchInvidiousInstances();
-  if (fresh && fresh.length) {
-    invidiousCache = fresh;
-    // Кэшируем только РЕЗУЛЬТАТ API: резервный список не сохраняем,
-    // чтобы при следующем заходе страница снова попробовала живой API
-    // (автопочинка: вчерашний отказ не приживается на 12 часов).
-    saveJSON(LS_INSTANCES, { urls: fresh, ts: Date.now() });
-    return fresh;
-  }
-  invidiousApiDown = true; // резерв НЕ кэшируем: при следующем заходе API пробуется снова
-  return INVIDIOUS_FALLBACK;
+/* Данные, вшитые в офлайн-копию страницы (см. buildOfflineCopy): если сеть
+   недоступна, берём снимок на момент скачивания файла. */
+function embeddedJSON(id) {
+  const el = document.getElementById(id);
+  if (!el) return null;
+  try { return JSON.parse(el.textContent); } catch (err) { return null; }
 }
+
+function normInstanceList(list) {
+  if (!Array.isArray(list)) return [];
+  const out = [];
+  const seen = new Set();
+  for (const item of list) {
+    const raw = item && typeof item === 'object' ? item.url : item;
+    if (typeof raw !== 'string') continue;
+    const u = raw.trim().replace(/\/+$/, '');
+    if (!/^https:\/\//i.test(u)) continue;
+    let host;
+    try { host = new URL(u).host; } catch (err) { continue; }
+    if (seen.has(host)) continue;
+    seen.add(host);
+    out.push(u);
+  }
+  return out;
+}
+
+async function loadInstancesFile() {
+  if (instancesFileDown) return null;
+  try {
+    const res = await fetch('instances.json?ts=' + Date.now(), { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    const inv = normInstanceList(data && data.invidious);
+    const piped = normInstanceList(data && data.piped);
+    if (!inv.length && !piped.length) throw new Error('пусто');
+    return { inv: inv, piped: piped, src: 'ci' };
+  } catch (err) {
+    instancesFileDown = true; // в этой сессии файла нет — не долбим его при каждом рендере
+    const emb = embeddedJSON('ab-embed-instances');
+    if (!emb) return null;
+    const inv = normInstanceList(emb.invidious);
+    const piped = normInstanceList(emb.piped);
+    return inv.length || piped.length ? { inv: inv, piped: piped, src: 'embed' } : null;
+  }
+}
+
+async function getInstances() {
+  if (instancesCache) return instancesCache;
+  const cached = loadJSON(LS_INSTANCES, null);
+  if (cached && (Array.isArray(cached.inv) || Array.isArray(cached.urls)) && Date.now() - (cached.ts || 0) < 12 * 3600 * 1000) {
+    instancesCache = { inv: normInstanceList(cached.inv || cached.urls), piped: normInstanceList(cached.piped), src: 'cache' };
+    return instancesCache;
+  }
+  let inv = [];
+  let piped = [];
+  let src = '';
+  const file = await loadInstancesFile();
+  if (file) { inv = file.inv; piped = file.piped; src = file.src; }
+  if (!inv.length && !invidiousApiDown) {
+    const fresh = await fetchInvidiousInstances();
+    if (fresh.length) { inv = fresh; if (!src) src = 'api'; }
+    else invidiousApiDown = true; // резерв НЕ кэшируем: при следующем заходе API пробуется снова
+  }
+  if (!inv.length) inv = INVIDIOUS_FALLBACK;
+  if (!piped.length) piped = PIPED_FALLBACK;
+  instancesCache = { inv: inv, piped: piped, src: src };
+  if (src === 'ci' || src === 'api') saveJSON(LS_INSTANCES, { inv: inv, piped: piped, ts: Date.now() });
+  return instancesCache;
+}
+async function getInvidiousInstances() { return (await getInstances()).inv; }
+async function getPipedInstances() { return (await getInstances()).piped; }
 
 async function fetchInvidiousInstances() {
   try {
@@ -189,12 +263,12 @@ async function fetchInvidiousInstances() {
     if (Array.isArray(data)) metas = data.map((x) => (Array.isArray(x) ? x[1] : x));
     else if (data && typeof data === 'object') metas = Object.values(data);
     const seen = new Set();
-    const urls = [];
+    const rows = [];
     for (const m of metas) {
       if (!m || typeof m !== 'object') continue;
-      if (m.api) continue;
       if (m.type && m.type !== 'https') continue;
-      let u = m.url || m.address;
+      // API отдаёт адрес в поле uri (в старых версиях — url/address): берём любое.
+      let u = m.uri || m.url || m.address;
       if (!u) continue;
       u = String(u).trim().replace(/\/+$/, '');
       if (!/^https:\/\//i.test(u)) continue;
@@ -202,10 +276,15 @@ async function fetchInvidiousInstances() {
       try { host = new URL(u).host; } catch (err) { host = u; }
       if (seen.has(host)) continue;
       seen.add(host);
-      urls.push(u);
-      if (urls.length >= 6) break;
+      // Монитор API знает, лежит ли инстанс прямо сейчас — не тратим на него тапы.
+      const mon = m.monitor && typeof m.monitor === 'object' ? m.monitor : null;
+      if (mon && mon.down === true) continue;
+      if (mon && typeof mon.last_status === 'number' && mon.last_status >= 400) continue;
+      const uptime = mon && typeof mon.uptime === 'number' ? mon.uptime : 0;
+      rows.push({ u: u, uptime: uptime });
     }
-    return urls; // пусто → вызывющий подставит резерв и НЕ закэширует его
+    rows.sort((a, b) => b.uptime - a.uptime);
+    return rows.slice(0, 6).map((r) => r.u); // пусто → вызывающий подставит резерв и НЕ закэширует его
   } catch (err) {
     return [];
   }
@@ -271,6 +350,11 @@ async function getAutoProxies() {
     // Сеть/файл недоступны: старый кэш лучше seed'ов, но пустой кэш —
     // хуже. Автопочинка: карточка никогда не остаётся без прокси.
     if (cached && Array.isArray(cached.proxies) && cached.proxies.length) return cached.proxies;
+    // Офлайн-копия страницы: список прокси на момент скачивания файла.
+    const emb = embeddedJSON('ab-embed-proxies');
+    const embList = emb ? (Array.isArray(emb) ? emb : (emb.proxies || [])) : [];
+    const embGood = embList.filter((p) => p && p.server && p.port && p.secret);
+    if (embGood.length) return embGood;
     return fallbackProxies();
   }
 }
@@ -321,10 +405,31 @@ async function getMethods(svc) {
       });
     });
   }
-  if (svc.dynamicInstances === 'invidious') {
+  // Приложение — явная кнопка в списке способов: на случай, когда автопуть
+  // его пропустил (например, приложение установили позже) или пользователь
+  // хочет открыть именно приложение. Пользовательские прокси Telegram важнее.
+  const appUrls = schemesFor(svc.appSchemes);
+  const userProxies = svc.id === 'telegram' ? prefs.proxies.filter(Boolean).length : 0;
+  if (appUrls.length) {
+    methods.splice(userProxies, 0, {
+      id: 'app',
+      label: 'Приложение ' + svc.name + ' (если установлено)',
+      url: appUrls[0],
+      noProbe: true, // схему приложения со страницы не проверить — открывается сразу
+    });
+  }
+  // Альтернативные клиенты YouTube: живые инстансы Invidious и Piped.
+  const dyn = Array.isArray(svc.dynamicInstances) ? svc.dynamicInstances : (svc.dynamicInstances ? [svc.dynamicInstances] : []);
+  if (dyn.indexOf('invidious') !== -1) {
     const list = await getInvidiousInstances();
     list.slice(0, 4).forEach((u, i) => {
-      methods.push({ id: 'inv-' + i, label: 'Альтернативный клиент YouTube №' + (i + 1), url: u });
+      methods.push({ id: 'inv-' + i, label: 'Альтернативный клиент YouTube №' + (i + 1) + ' (Invidious)', url: u });
+    });
+  }
+  if (dyn.indexOf('piped') !== -1) {
+    const list = await getPipedInstances();
+    list.slice(0, 4).forEach((u, i) => {
+      methods.push({ id: 'piped-' + i, label: 'Альтернативный клиент YouTube №' + (i + 1) + ' (Piped)', url: u });
     });
   }
   // Ретранслятор — всегда последний: пробуем, когда всё прямое не сработало.
@@ -615,12 +720,163 @@ function initOnboarding() {
 }
 
 /* ---------- Переход ---------- */
+/* Единственная точка перехода в один и тот же таб. Вынесена в переменную,
+   чтобы тесты (tools/tests/antiblock) могли перехватить переход: window.location
+   в jsdom не перехватывается. */
+let navImpl = function (url) { window.location.href = url; };
+function navigate(url) { navImpl(url); }
+
 function go(url) {
   if (prefs.newTab) {
     const w = window.open(url, '_blank', 'noopener');
     if (w) return;
   }
-  window.location.href = url;
+  navigate(url);
+}
+
+/* ---------- Общий «мозг» открытия: приложение → быстрый путь → гонка ----------
+   Один и тот же порядок работает и для карточки сервиса, и для «Открой любую
+   ссылку»: сначала установленное приложение, потом веб — но ждать всех не
+   обязательно. Если прошлый победитель (или свежая автопроверка) отвечает за
+   FAST_BUDGET_MS, открываем сразу; остальные замеры дожимаются в фоне. */
+const FAST_BUDGET_MS = 700; // сколько ждём прошлого победителя, прежде чем ждать всех
+const HINT_TTL_MS = 5 * 60 * 1000; // подсказка из автопроверки считается свежей 5 минут
+const APP_MISS_TTL_MS = 24 * 3600 * 1000; // приложение «не найдено» — не пробуем сутки
+
+function startRace(probeables) {
+  return probeables.map(async (m) => {
+    const r = await probeTimed(m.probeUrl || m.url);
+    return { m: m, ok: r.ok, ms: r.ms };
+  });
+}
+
+/* Прошлый победитель (12 ч) или свежая подсказка из автопроверки (5 мин). */
+function hintFor(key, probeables) {
+  const f = prefs.fastest && typeof prefs.fastest === 'object' ? prefs.fastest[key] : null;
+  if (f && f.url && Date.now() - (f.ts || 0) < 12 * 3600 * 1000 && probeables.some((m) => m.url === f.url)) return f.url;
+  const now = Date.now();
+  const c = probeables.find((m) => {
+    const p = probeCache[m.probeUrl || m.url];
+    return p && p.ok && now - p.ts < HINT_TTL_MS;
+  });
+  return c ? c.url : '';
+}
+
+async function fastWinner(jobs, probeables, hintUrl) {
+  if (!hintUrl) return null;
+  const i = probeables.findIndex((m) => m.url === hintUrl);
+  if (i < 0) return null;
+  const r = await Promise.race([jobs[i], new Promise((res) => setTimeout(() => res(null), FAST_BUDGET_MS))]);
+  return r && r.ok ? r : null;
+}
+
+/* Самый быстрый рабочий способ; разница меньше 250 мс считается несущественной —
+   тогда побеждает приоритетный (официальный), чтобы не отправлять пользователя
+   на случайное зеркало ради мгновений. */
+function pickWinner(probeables, timed) {
+  const alive = timed.filter((t) => t.ok);
+  if (!alive.length) return null;
+  const sorted = alive.slice().sort((a, b) => (a.ms === null ? Infinity : a.ms) - (b.ms === null ? Infinity : b.ms));
+  const best = sorted[0].ms === null ? Infinity : sorted[0].ms;
+  const nearSet = new Set(alive.filter((t) => (t.ms === null ? Infinity : t.ms) <= best + 250).map((t) => t.m));
+  const win = probeables.map((m) => ({ m: m, t: timed.find((x) => x.m === m) })).find((x) => x.t && nearSet.has(x.t.m));
+  return win ? win.t : sorted[0];
+}
+
+function rememberFastest(key, win) {
+  prefs.fastest = prefs.fastest && typeof prefs.fastest === 'object' ? prefs.fastest : {};
+  prefs.fastest[key] = { url: win.m.url, label: win.m.label, ts: Date.now() };
+  // Ссылки: не копим больше десяти — адресов может быть много.
+  const linkKeys = Object.keys(prefs.fastest).filter((k) => k.indexOf('link:') === 0);
+  if (linkKeys.length > 10) {
+    linkKeys.sort((a, b) => (prefs.fastest[b].ts || 0) - (prefs.fastest[a].ts || 0)).slice(10).forEach((k) => { delete prefs.fastest[k]; });
+  }
+  savePrefs();
+}
+
+/* Сколько ждать отклика приложения. Приложение не установлено → не тратим
+   время: после двух промахов сутки не пробуем, после одного — ждём меньше. */
+function appWaitFor(key) {
+  const rec = prefs.appMiss && typeof prefs.appMiss === 'object' ? prefs.appMiss[key] : null;
+  if (!rec) return 1800;
+  if (rec.n >= 2 && Date.now() - (rec.ts || 0) < APP_MISS_TTL_MS) return 0;
+  return rec.n >= 1 ? 800 : 1800;
+}
+function noteAppResult(key, launched) {
+  prefs.appMiss = prefs.appMiss && typeof prefs.appMiss === 'object' ? prefs.appMiss : {};
+  const rec = prefs.appMiss[key] || { n: 0, ts: 0 };
+  rec.n = launched ? 0 : Math.min((rec.n || 0) + 1, 9);
+  rec.ts = Date.now();
+  prefs.appMiss[key] = rec;
+  savePrefs();
+}
+
+function syncProbeCache(timed) {
+  const now = Date.now();
+  timed.forEach((t) => { probeCache[t.m.probeUrl || t.m.url] = { ok: t.ok, ts: now }; });
+}
+
+/* ctx: { key, name, methods, appSchemes, btn, preWin, onTimed, onApp } */
+async function autoOpen(ctx) {
+  const methods = ctx.methods || [];
+  const probeables = methods.filter((m) => !m.noProbe);
+  const btn = ctx.btn || null;
+  const original = btn ? btn.textContent : '';
+  if (btn) btn.disabled = true;
+  let handedOff = false;
+  function navigateTo(url) {
+    if (ctx.preWin && !ctx.preWin.closed) {
+      try { ctx.preWin.location.href = url; handedOff = true; return; } catch (err) { /* падаем в обычный переход */ }
+    }
+    navigate(url);
+  }
+  function setBtn(text) { if (btn) btn.textContent = text; }
+  function closePreWin() {
+    if (ctx.preWin && !ctx.preWin.closed) { try { ctx.preWin.close(); } catch (err) { /* уже закрыта */ } }
+  }
+  try {
+    // 1) Установленное приложение (если для этой платформы есть схема).
+    const schemes = ctx.appSchemes || [];
+    const wait = schemes.length ? appWaitFor(ctx.key) : 0;
+    if (prefs.appFirst && schemes.length && wait > 0) {
+      setBtn('Пробую приложение…');
+      const res = await launchApp(schemes, wait);
+      noteAppResult(ctx.key, res === 'app');
+      if (res === 'app') {
+        toast('Открываю приложение ' + ctx.name + '…');
+        closePreWin();
+        if (ctx.onApp) ctx.onApp();
+        return { opened: 'app', timed: null };
+      }
+    }
+
+    // 2) Веб-способы: быстрый путь по подсказке, иначе гонка с замером.
+    let timed = null;
+    if (probeables.length) {
+      setBtn('Ищу самый быстрый способ…');
+      const jobs = startRace(probeables);
+      let win = await fastWinner(jobs, probeables, hintFor(ctx.key, probeables));
+      if (win) {
+        // Остальные замеры дожимаем в фоне — обновим точки и подсказку.
+        Promise.all(jobs).then((all) => { syncProbeCache(all); if (ctx.onTimed) ctx.onTimed(all); }).catch(() => { /* страница уже ушла */ });
+      } else {
+        timed = await Promise.all(jobs);
+        syncProbeCache(timed);
+        if (ctx.onTimed) ctx.onTimed(timed);
+        win = pickWinner(probeables, timed);
+      }
+      if (win) {
+        rememberFastest(ctx.key, win);
+        toast('Открываю самый быстрый: ' + win.m.label + (win.ms !== null ? ' (' + Math.round(win.ms) + ' мс)' : ''));
+        navigateTo(win.m.url);
+        return { opened: 'web', win: win, timed: timed };
+      }
+    }
+    return { opened: null, timed: timed };
+  } finally {
+    if (!handedOff) closePreWin();
+    if (btn) { btn.disabled = false; btn.textContent = original; }
+  }
 }
 
 /* ---------- «Открыть автоматически» ---------- */
@@ -629,83 +885,32 @@ async function openService(svc) {
   if (!svc || openingId) return;
   openingId = svc.id;
   const btn = document.querySelector('[data-open="' + svc.id + '"]');
-  const original = btn ? btn.textContent : '';
-  if (btn) { btn.disabled = true; btn.textContent = 'Проверяю способы…'; }
   // Popup-блокеры разрешают новую вкладку только во время прямого клика,
   // поэтому при режиме «в новой вкладке» открываем её заранее.
   let preWin = null;
   if (prefs.newTab) {
     try { preWin = window.open('about:blank', '_blank'); } catch (err) { preWin = null; }
   }
-  let handedOff = false;
-  function navigateTo(url) {
-    if (preWin && !preWin.closed) {
-      try { preWin.location.href = url; handedOff = true; return; } catch (err) { /* падаем в обычный переход */ }
-    }
-    window.location.href = url;
-  }
   try {
     const methods = await getMethods(svc);
     const probeables = methods.filter((m) => !m.noProbe);
-    // Запомненный в прошлый раз самый быстрый способ получает приоритет
-    // (кэш 12 часов): при равной скорости он победит случайное зеркало.
-    const fastest = prefs.fastest && typeof prefs.fastest === 'object' ? prefs.fastest[svc.id] : null;
-    if (fastest && fastest.url && Date.now() - (fastest.ts || 0) < 12 * 3600 * 1000) {
-      const fi = probeables.findIndex((m) => m.url === fastest.url);
-      if (fi > 0) probeables.unshift(probeables.splice(fi, 1)[0]);
+    const res = await autoOpen({
+      key: svc.id,
+      name: svc.name,
+      methods: methods,
+      appSchemes: schemesFor(svc.appSchemes),
+      btn: btn,
+      preWin: preWin,
+      onTimed: (timed) => {
+        renderBadgeFor(svc, probeables, timed.map((t) => t.ok));
+        refreshMethodsList(svc);
+      },
+    });
+    if (!res.opened) {
+      toast('Ни один способ не сработал для ' + svc.name + '. Добавьте прокси в настройках или включите VPN.', true);
     }
-
-    // 1) На телефоне сначала пробуем установленное приложение.
-    if (prefs.appFirst && isMobile() && svc.appSchemes) {
-      const schemes = schemesFor(svc.appSchemes);
-      if (schemes.length) {
-        if (btn) btn.textContent = 'Пробую приложение…';
-        const res = await launchApp(schemes, 1800);
-        if (res === 'app') {
-          toast('Открываю приложение ' + svc.name + '…');
-          if (preWin && !preWin.closed) preWin.close();
-          return;
-        }
-      }
-    }
-
-    // 2) Веб-способы: проверяем все параллельно С ЗАМЕРОМ времени и
-    //    открываем самый быстрый рабочий. Разница меньше 250 мс считается
-    //    несущественной — тогда побеждает приоритетный (официальный) способ,
-    //    чтобы не отправлять пользователя на случайное зеркало ради мгновений.
-    //    Победитель запоминается на 12 часов и в следующий раз получает
-    //    приоритет при равной скорости — «что не работает, то заменяется
-    //    самым быстрым» без лишнего тревела между зеркалами.
-    if (probeables.length) {
-      if (btn) btn.textContent = 'Ищу самый быстрый способ…';
-      const timed = await Promise.all(probeables.map(async (m) => {
-        const r = await probeTimed(m.probeUrl || m.url);
-        return { m: m, ok: r.ok, ms: r.ms };
-      }));
-      renderBadgeFor(svc, probeables, timed.map((t) => t.ok));
-      refreshMethodsList(svc);
-      const alive = timed.filter((t) => t.ok);
-      if (alive.length) {
-        const sorted = alive.slice().sort((a, b) => (a.ms === null ? Infinity : a.ms) - (b.ms === null ? Infinity : b.ms));
-        const best = sorted[0].ms === null ? Infinity : sorted[0].ms;
-        const nearSet = new Set(alive.filter((t) => (t.ms === null ? Infinity : t.ms) <= best + 250).map((t) => t.m));
-        const win = probeables.map((m) => ({ m: m, t: timed.find((x) => x.m === m) })).find((x) => x.t && nearSet.has(x.t.m));
-        const winUrl = win ? win.t.m.url : sorted[0].m.url;
-        const winLabel = win ? win.t.m.label : sorted[0].m.label;
-        const winMs = win && win.t.ms !== null ? Math.round(win.t.ms) : null;
-        prefs.fastest = prefs.fastest && typeof prefs.fastest === 'object' ? prefs.fastest : {};
-        prefs.fastest[svc.id] = { url: winUrl, label: winLabel, ts: Date.now() };
-        savePrefs();
-        toast('Открываю самый быстрый: ' + winLabel + (winMs !== null ? ' (' + winMs + ' мс)' : ''));
-        navigateTo(winUrl);
-        return;
-      }
-    }
-    toast('Ни один способ не сработал для ' + svc.name + '. Добавьте прокси в настройках или включите VPN.', true);
   } finally {
-    if (preWin && !handedOff && !preWin.closed) { try { preWin.close(); } catch (err) { /* уже закрыта */ } }
     openingId = null;
-    if (btn) { btn.disabled = false; btn.textContent = original; }
   }
 }
 
@@ -755,6 +960,7 @@ async function renderMethods(svc) {
   for (const m of methods) {
     const li = document.createElement('li');
     li.className = 'method';
+    li.setAttribute('data-url', m.url);
 
     const dot = document.createElement('span');
     dot.className = 'dot';
@@ -1223,6 +1429,432 @@ async function runDiagnostics() {
   btn.textContent = oldLabel;
 }
 
+/* ---------- 🔗 «Открой любую ссылку» ---------- */
+const LS_LINK = 'antiblock.link.v1'; // sessionStorage: последняя ссылка и опробованные способы
+let openingLink = false;
+
+function linkState() {
+  try { return JSON.parse(sessionStorage.getItem(LS_LINK) || 'null'); } catch (err) { return null; }
+}
+function saveLinkState(st) {
+  try { sessionStorage.setItem(LS_LINK, JSON.stringify(st)); } catch (err) { /* приватный режим */ }
+}
+function plural(n, one, few, many) {
+  const m10 = n % 10;
+  const m100 = n % 100;
+  if (m10 === 1 && m100 !== 11) return one;
+  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
+  return many;
+}
+
+async function buildLink(target) {
+  const inst = await getInstances();
+  const env = {
+    invidious: inst.inv,
+    piped: inst.piped,
+    relayEnabled: relayEnabled(),
+    relayWrap: relayWrap,
+    relayBase: relayBase(),
+  };
+  const built = linkMethods(target, env);
+  const methods = built.methods.slice();
+  const schemes = linkSchemes(built.appSchemes, platformKey());
+  const hasAppMethod = methods.some((m) => /-app$/.test(m.id));
+  if (schemes.length && !hasAppMethod) {
+    methods.unshift({ id: 'app', label: 'Приложение (если установлено)', url: schemes[0], noProbe: true });
+  }
+  return { methods: methods, schemes: schemes, note: built.note || '' };
+}
+
+function renderLinkMethods(methods) {
+  const ul = $('#ab-link-methods');
+  if (!ul) return;
+  ul.textContent = '';
+  for (const m of methods) {
+    const li = document.createElement('li');
+    li.className = 'method';
+    li.setAttribute('data-url', m.url);
+    const dot = document.createElement('span');
+    dot.className = 'dot';
+    if (m.noProbe) {
+      dot.classList.add('d-na');
+      dot.title = 'Открывается приложением напрямую, проверке не подлежит';
+    } else {
+      const cached = probeCache[m.probeUrl || m.url];
+      dot.classList.add(cached ? (cached.ok ? 'd-ok' : 'd-bad') : 'd-unknown');
+    }
+    const label = document.createElement('span');
+    label.className = 'mlabel';
+    label.textContent = m.label;
+    const openBtn = document.createElement('button');
+    openBtn.type = 'button';
+    openBtn.className = 'mini';
+    openBtn.textContent = 'открыть';
+    openBtn.addEventListener('click', () => go(m.url));
+    const qrBtn = document.createElement('button');
+    qrBtn.type = 'button';
+    qrBtn.className = 'mini qr-chip';
+    qrBtn.textContent = '📱';
+    qrBtn.title = 'QR-код — отсканируй с телефона';
+    qrBtn.addEventListener('click', () => showQR(m.url, m.label, 'Отсканируй камерой телефона: откроется это же на втором устройстве.'));
+    li.append(dot, label, openBtn, qrBtn);
+    ul.appendChild(li);
+  }
+}
+
+async function openLink(raw, opts) {
+  const o = opts || {};
+  const target = parseLink(raw);
+  const statusEl = $('#ab-link-status');
+  const box = $('#ab-link-result');
+  const nextBtn = $('#ab-link-next');
+  const input = $('#ab-link-input');
+  if (!target.ok) {
+    toast(target.err, true);
+    if (input && !o.fromShare) input.focus();
+    return null;
+  }
+  if (openingLink) return null;
+  openingLink = true;
+  const prev = linkState();
+  const tried = prev && prev.url === target.url && Array.isArray(prev.tried) ? prev.tried.slice() : [];
+  const st = { url: target.url, label: target.label, tried: tried, ts: Date.now() };
+  saveLinkState(st);
+  if (box) box.removeAttribute('hidden');
+  if (input && !o.fromShare) input.value = target.url;
+  const goBtn = $('#ab-link-go');
+  let preWin = null;
+  if (prefs.newTab) {
+    try { preWin = window.open('about:blank', '_blank'); } catch (err) { preWin = null; }
+  }
+  try {
+    const built = await buildLink(target);
+    let methods = built.methods;
+    if (o.next) methods = methods.filter((m) => m.noProbe || tried.indexOf(m.url) === -1);
+    renderLinkMethods(methods);
+    if (nextBtn) nextBtn.setAttribute('hidden', '');
+    const webCount = methods.filter((m) => !m.noProbe).length;
+    if (statusEl) {
+      statusEl.textContent = '🔎 ' + target.label + ': проверяю ' + webCount + ' ' +
+        plural(webCount, 'способ', 'способа', 'способов') + '…' + (built.note ? ' ' + built.note : '');
+    }
+    const res = await autoOpen({
+      key: 'link:' + target.url,
+      name: target.label,
+      methods: methods,
+      appSchemes: built.schemes,
+      btn: goBtn,
+      preWin: preWin,
+      onTimed: () => renderLinkMethods(methods),
+      onApp: () => {
+        if (statusEl) statusEl.textContent = '📱 Открыто приложением: ' + target.label + '. Не открылось? Вернись сюда и нажми «следующий способ».';
+      },
+    });
+    if (res.opened === 'web') {
+      st.tried.push(res.win.m.url);
+      st.ts = Date.now();
+      saveLinkState(st);
+      if (statusEl) statusEl.textContent = '✅ Открываю: ' + res.win.m.label + '. Не открылось? Вернись на эту страницу и нажми «следующий способ».';
+      if (nextBtn) nextBtn.removeAttribute('hidden');
+    } else if (!res.opened) {
+      if (statusEl) {
+        statusEl.textContent = '❌ Ни один веб-способ не ответил для «' + target.label + '». ' + (built.note ? built.note + ' ' : '') +
+          'Остаётся VPN: кнопка «🚀 Включить в один тап» наверху.';
+      }
+      if (nextBtn && st.tried.length) nextBtn.removeAttribute('hidden');
+      toast('Ни один способ не сработал — нужен VPN или прокси', true);
+    }
+    return res;
+  } finally {
+    openingLink = false;
+  }
+}
+
+/* Вернулся на страницу после перехода: показываем, что открывали, и даём
+   кнопку «следующий способ» — опробованные адреса будут пропущены. */
+function restoreLinkState() {
+  const st = linkState();
+  if (!st || !st.url || Date.now() - (st.ts || 0) > 30 * 60 * 1000) return;
+  const target = parseLink(st.url);
+  if (!target.ok) return;
+  const box = $('#ab-link-result');
+  const statusEl = $('#ab-link-status');
+  const nextBtn = $('#ab-link-next');
+  const input = $('#ab-link-input');
+  const tried = Array.isArray(st.tried) ? st.tried : [];
+  if (input) input.value = st.url;
+  if (box) box.removeAttribute('hidden');
+  if (statusEl) {
+    statusEl.textContent = '↩ Вернулся к «' + target.label + '». Не открылось? Нажми «следующий способ» — опробованные (' +
+      tried.length + ') будут пропущены.';
+  }
+  if (nextBtn && tried.length) nextBtn.removeAttribute('hidden');
+  buildLink(target).then((built) => renderLinkMethods(built.methods)).catch(() => { /* список останется пустым */ });
+}
+
+function initLinkOpener() {
+  const form = $('#ab-link-form');
+  if (form) {
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const input = $('#ab-link-input');
+      openLink(input ? input.value : '');
+    });
+  }
+  const next = $('#ab-link-next');
+  if (next) {
+    next.addEventListener('click', () => {
+      const st = linkState();
+      if (st && st.url) openLink(st.url, { next: true });
+    });
+  }
+  restoreLinkState();
+}
+
+/* Ссылка пришла из другого приложения: PWA share target, ?url= или #open=.
+   Адрес убираем из строки браузера, чтобы перезагрузка не открывала его снова. */
+function handleSharedLink() {
+  let raw = '';
+  try {
+    const q = new URLSearchParams(window.location.search || '');
+    raw = q.get('url') || q.get('text') || '';
+    if (!raw) {
+      const h = (window.location.hash || '').replace(/^#/, '');
+      if (h.indexOf('open=') === 0) raw = decodeURIComponent(h.slice(5));
+    }
+  } catch (err) { raw = ''; }
+  if (!raw) return false;
+  try { window.history.replaceState(null, '', window.location.pathname); } catch (err) { /* file:// */ }
+  setTimeout(() => openLink(raw, { fromShare: true }), 400);
+  return true;
+}
+
+/* ---------- 🛟 Зеркала и офлайн-копия ----------
+   Страницу нельзя заблокировать целиком: те же файлы раздают независимые CDN,
+   а офлайн-копия — один HTML-файл, который работает вообще без этого сайта. */
+function repoSlug() {
+  try {
+    const c = document.querySelector('link[rel="canonical"]');
+    const u = new URL(c ? c.href : 'https://m98978672-boop.github.io/games/antiblock/');
+    const segs = u.pathname.split('/').filter(Boolean);
+    if (u.hostname.endsWith('.github.io') && segs.length >= 2) return u.hostname.split('.')[0] + '/' + segs[0];
+  } catch (err) { /* канонической ссылки нет */ }
+  return 'm98978672-boop/games';
+}
+
+function mirrorList() {
+  const slug = repoSlug();
+  return [
+    { id: 'pages', name: 'GitHub Pages — основной адрес', url: 'https://' + slug.replace('/', '.github.io/') + '/antiblock/' },
+    { id: 'jsdelivr', name: 'jsDelivr (CDN)', url: 'https://cdn.jsdelivr.net/gh/' + slug + '@main/antiblock/index.html' },
+    { id: 'fastly', name: 'jsDelivr через Fastly', url: 'https://fastly.jsdelivr.net/gh/' + slug + '@main/antiblock/index.html' },
+    { id: 'gcore', name: 'jsDelivr через Gcore', url: 'https://gcore.jsdelivr.net/gh/' + slug + '@main/antiblock/index.html' },
+    { id: 'statically', name: 'Statically (CDN)', url: 'https://cdn.statically.io/gh/' + slug + '/main/antiblock/index.html' },
+  ];
+}
+
+function renderMirrors(results) {
+  const ul = $('#ab-mirrors');
+  if (!ul) return;
+  const here = window.location.href.split(/[?#]/)[0].replace(/index\.html$/, '');
+  ul.textContent = '';
+  for (const m of mirrorList()) {
+    const li = document.createElement('li');
+    li.className = 'method';
+    li.setAttribute('data-url', m.url);
+    const current = here === m.url.replace(/index\.html$/, '');
+    const dot = document.createElement('span');
+    dot.className = 'dot';
+    const r = results && Object.prototype.hasOwnProperty.call(results, m.id) ? results[m.id] : undefined;
+    dot.classList.add(r === undefined ? 'd-unknown' : (r ? 'd-ok' : 'd-bad'));
+    const label = document.createElement('span');
+    label.className = 'mlabel';
+    label.textContent = m.name + (current ? ' — ты сейчас здесь' : '');
+    const openBtn = document.createElement('button');
+    openBtn.type = 'button';
+    openBtn.className = 'mini';
+    openBtn.textContent = 'открыть';
+    openBtn.addEventListener('click', () => go(m.url));
+    const qrBtn = document.createElement('button');
+    qrBtn.type = 'button';
+    qrBtn.className = 'mini qr-chip';
+    qrBtn.textContent = '📱';
+    qrBtn.title = 'QR-код — отсканируй с телефона';
+    qrBtn.addEventListener('click', () => showQR(m.url, m.name, 'Отсканируй камерой телефона: страница откроется с другого CDN.'));
+    li.append(dot, label, openBtn, qrBtn);
+    ul.appendChild(li);
+  }
+}
+
+async function checkMirrors() {
+  const list = mirrorList();
+  const status = $('#ab-mirrors-status');
+  if (status) status.textContent = 'Проверяю зеркала с твоего устройства…';
+  const res = await probeAll(list.map((m) => m.url));
+  const out = {};
+  list.forEach((m, i) => { out[m.id] = res[i]; });
+  renderMirrors(out);
+  const ok = res.filter(Boolean).length;
+  if (status) status.textContent = 'Отвечают ' + ok + ' из ' + res.length + ' зеркал. Зелёная точка — зеркало доступно из твоей сети.';
+  return out;
+}
+
+function initMirrors() {
+  renderMirrors(null);
+  const btn = $('#ab-mirrors-check');
+  if (btn) btn.addEventListener('click', checkMirrors);
+  setTimeout(checkMirrors, 1500);
+}
+
+/* Офлайн-копия: страница собирает сама себя в один HTML-файл — стили, скрипты
+   и свежие данные (прокси, статус, инстансы) вшиваются внутрь. */
+async function fetchText(url) {
+  try {
+    const r = await fetch(url, { cache: 'no-store' });
+    return r && r.ok ? await r.text() : null;
+  } catch (err) {
+    return null;
+  }
+}
+/* Внутри <script> нельзя оставлять «</script» и «<!--» — экранируем. */
+function inlineSafe(js) {
+  return js.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
+}
+
+async function buildOfflineCopy() {
+  const assets = ['style.css', '../shared/tokens.css', 'crypto.js', 'services.js', 'opener.js', 'vendor/qrcode.js', 'app.js', '../shared/engine.js', '../shared/engine-bootstrap.js'];
+  const [html, proxies, status, instances, ...texts] = await Promise.all([
+    fetchText('index.html?offline=' + Date.now()).then((t) => t || fetchText('index.html')),
+    fetchText('proxies.json'),
+    fetchText('status.json'),
+    fetchText('instances.json'),
+    ...assets.map(fetchText),
+  ]);
+  if (!html) throw new Error('не удалось прочитать исходный код страницы');
+  // style.css начинается с @import токенов темы: в офлайн-копии их нужно вшить,
+  // иначе файл, открытый с диска, останется без оформления.
+  const si = assets.indexOf('style.css');
+  const ti = assets.indexOf('../shared/tokens.css');
+  if (texts[si] != null && texts[ti] != null) {
+    texts[si] = texts[si].replace(/@import\s+url\(["']\.\.\/shared\/tokens\.css["']\)\s*;?/i, () => texts[ti]);
+  }
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  doc.querySelectorAll('link[rel="stylesheet"]').forEach((link) => {
+    const i = assets.indexOf(link.getAttribute('href') || '');
+    const css = i >= 0 ? texts[i] : null;
+    if (css == null) return;
+    const st = doc.createElement('style');
+    st.textContent = css;
+    link.replaceWith(st);
+  });
+  doc.querySelectorAll('script[src]').forEach((s) => {
+    const i = assets.indexOf(s.getAttribute('src') || '');
+    const js = i >= 0 ? texts[i] : null;
+    if (js == null) { s.remove(); return; }
+    const ns = doc.createElement('script');
+    ns.textContent = inlineSafe(js);
+    s.replaceWith(ns);
+  });
+  doc.querySelectorAll('link[rel="manifest"], link[rel="apple-touch-icon"], link[rel="icon"]').forEach((l) => l.remove());
+  const embed = (id, text) => {
+    if (!text) return;
+    const el = doc.createElement('script');
+    el.type = 'application/json';
+    el.id = id;
+    el.textContent = text.replace(/</g, '\\u003c');
+    doc.body.appendChild(el);
+  };
+  embed('ab-embed-proxies', proxies);
+  embed('ab-embed-status', status);
+  embed('ab-embed-instances', instances);
+  let n = 0;
+  try {
+    const p = JSON.parse(proxies || 'null');
+    n = p && Array.isArray(p.proxies) ? p.proxies.length : (Array.isArray(p) ? p.length : 0);
+  } catch (err) { n = 0; }
+  const meta = doc.createElement('meta');
+  meta.name = 'ab-offline';
+  meta.content = new Date().toISOString();
+  doc.head.appendChild(meta);
+  const banner = doc.createElement('p');
+  banner.id = 'ab-offline-banner';
+  banner.className = 'offline-banner';
+  banner.setAttribute('hidden', '');
+  banner.textContent = '💾 Офлайн-копия «Антиблока» от ' + new Date().toLocaleDateString('ru-RU') + ': прокси на момент скачивания — ' + n +
+    ' шт. Работает без этого сайта; свежие списки подтянутся из сети, когда она есть.';
+  doc.body.insertBefore(banner, doc.body.firstChild);
+  return { html: '<!doctype html>\n' + doc.documentElement.outerHTML, proxies: n };
+}
+
+function downloadText(name, text, type) {
+  const blob = new Blob([text], { type: type || 'text/html;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
+function initOffline() {
+  const btn = $('#ab-offline');
+  const status = $('#ab-offline-status');
+  if (!btn) return;
+  btn.addEventListener('click', async () => {
+    if (btn.disabled) return;
+    btn.disabled = true;
+    const old = btn.textContent;
+    btn.textContent = 'Собираю копию…';
+    try {
+      const built = await buildOfflineCopy();
+      downloadText('antiblock-offline.html', built.html);
+      if (status) {
+        status.textContent = '✅ Файл antiblock-offline.html готов (' + Math.round(built.html.length / 1024) + ' КБ, прокси: ' + built.proxies +
+          ' шт). Открой его на телефоне или ПК — он работает без этого сайта. Обновляй копию, когда есть доступ: свежие прокси и инстансы вшиваются внутрь.';
+      }
+      toast('Офлайн-копия скачана');
+    } catch (err) {
+      const msg = err && err.message ? err.message : 'ошибка сети';
+      if (status) status.textContent = '⚠ Не удалось собрать копию: ' + msg + '. Обновить офлайн-копию можно только с основной страницы.';
+      toast('Не удалось собрать офлайн-копию', true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = old;
+    }
+  });
+}
+
+function isOfflineCopy() {
+  return Boolean(document.querySelector('meta[name="ab-offline"]'));
+}
+
+function initOfflineBanner() {
+  const meta = document.querySelector('meta[name="ab-offline"]');
+  const el = $('#ab-offline-banner');
+  if (!meta || !el) return false;
+  let when = '';
+  try { when = meta.content ? ' от ' + new Date(meta.content).toLocaleDateString('ru-RU') : ''; } catch (err) { when = ''; }
+  el.textContent = '💾 Это офлайн-копия «Антиблока»' + when + '. Она работает без этого сайта; свежие прокси и инстансы подтягиваются из сети, когда она есть.';
+  el.removeAttribute('hidden');
+  return true;
+}
+
+/* Долго лежавшая вкладка: вернулся — освежили способы и статус. */
+function initVisibilityRefresh() {
+  let last = Date.now();
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { last = Date.now(); return; }
+    if (Date.now() - last < 10 * 60 * 1000) return;
+    last = Date.now();
+    initSubsChannel();
+    initSystemStatus();
+    if (prefs.autoCheck) checkAll(true);
+  });
+}
+
 /* ---------- Старт ---------- */
 /* ─── PWA: приложение на телефоне + работа без сети ───
    Service worker кэширует всю оболочку: если GitHub Pages окажется
@@ -1241,9 +1873,9 @@ function pwaStandalone() {
   } catch (err) { return false; }
 }
 
-function initPwa() {
+function initPwa(offline) {
   const btn = $('#ab-install');
-  if (pwaStandalone()) { if (btn) btn.hidden = true; }
+  if (pwaStandalone() || offline) { if (btn) btn.hidden = true; }
   let deferred = null;
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
@@ -1253,7 +1885,7 @@ function initPwa() {
   if (btn) {
     // На iOS/других браузерах без beforeinstallprompt кнопка видна сразу
     // и по тапу показывает честную инструкцию — так «установка» есть везде.
-    if (isIOS()) btn.hidden = false;
+    if (isIOS() && !offline) btn.hidden = false;
     btn.addEventListener('click', async () => {
       if (deferred) {
         try {
@@ -1269,8 +1901,15 @@ function initPwa() {
     });
   }
   window.addEventListener('appinstalled', () => toast('Приложение установлено 🎉'));
-  if ('serviceWorker' in navigator) {
+  // В офлайн-копии service worker не нужен: весь код уже внутри файла.
+  if (!offline && 'serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js').then((reg) => {
+      // Фоновая подгрузка свежих данных (только у установленного приложения).
+      try {
+        if (reg.periodicSync && reg.periodicSync.register) {
+          reg.periodicSync.register('antiblock-data', { minInterval: 6 * 3600 * 1000 }).catch(() => { /* не установлено — не страшно */ });
+        }
+      } catch (err) { /* браузер без Periodic Sync */ }
       reg.addEventListener('updatefound', () => {
         const nw = reg.installing;
         if (!nw) return;
@@ -1416,13 +2055,13 @@ let sysStatusCache = null;
 async function loadSystemStatus() {
   try {
     const res = await fetch('status.json?ts=' + Date.now(), { cache: 'no-store' });
-    if (!res || !res.ok || typeof res.json !== 'function') return null;
+    if (!res || !res.ok || typeof res.json !== 'function') return embeddedJSON('ab-embed-status');
     const data = await res.json();
-    if (!data || typeof data !== 'object') return null;
+    if (!data || typeof data !== 'object') return embeddedJSON('ab-embed-status');
     sysStatusCache = data;
     return data;
   } catch (err) {
-    return null;
+    return embeddedJSON('ab-embed-status'); // офлайн-копия: статус на момент скачивания
   }
 }
 
@@ -1449,11 +2088,14 @@ function renderSystemStatus(data) {
   const vless = Number(subs.jsdelivrVless) || 0;
   const mirror = Number(subs.mirror) || 0;
   const proxies = (data.proxies && Number(data.proxies.count)) || 0;
+  const inst = data.instances || {};
+  const clients = (Number(inst.invidious) || 0) + (Number(inst.piped) || 0);
   const parts = [];
   if (vless > 0 || mirror > 0) {
     parts.push('подписки живы' + (vless ? ' (основной канал: ' + vless + ' узлов)' : '') + (mirror ? ', зеркало: ' + mirror : ''));
   }
   if (proxies > 0) parts.push('прокси: ' + proxies + ' шт');
+  if (clients > 0) parts.push('альтернативных клиентов YouTube: ' + clients + (inst.stale ? ' (список мог устареть)' : ''));
   if (checked > 0) parts.push('ссылок проверено: ' + checked);
   let icon = '🟢';
   if (ageH > 25) icon = '🟡';
@@ -1503,6 +2145,7 @@ async function initSystemStatus() {
 
 async function init() {
   await bootSecure(); // сначала расшифровать данные, потом рисовать
+  const offline = initOfflineBanner(); // офлайн-копия: плашка и запрет service worker
   render();
   initSettings();
   updateFavButton();
@@ -1510,10 +2153,14 @@ async function init() {
   initNav();
   initOnboarding();
   initSubsChannel(); // тихая проба каналов подписки + авто-переключение
-  initPwa(); // SW + кнопка установки + «сохранить страницу»
+  initPwa(offline); // SW + кнопка установки + «сохранить страницу»
   initShare();
   initQR();
   initSystemStatus();
+  initLinkOpener(); // «Открой любую ссылку» + возврат к не открывшейся ссылке
+  initMirrors(); // зеркала страницы на независимых CDN
+  initOffline(); // офлайн-копия в один файл
+  initVisibilityRefresh(); // вернулся на вкладку — данные освежаются
   updateStatusStrip();
   checkWarp(); // тихая проверка: включён ли уже настоящий VPN (WARP)
 
@@ -1532,19 +2179,23 @@ async function init() {
     $('#ab-settings-toggle').setAttribute('aria-expanded', 'false');
   });
 
-  // Всё автоматически: ссылка …/antiblock/#telegram открывает сервис сама.
-  const hash = decodeURIComponent((window.location.hash || '').replace(/^#/, '')).trim();
-  if (hash) {
-    const svc = findService(hash);
-    if (svc) setTimeout(() => openService(svc), 350);
-  } else if (prefs.autoCheck) {
-    // При первом открытии за сессию способы проверяются заранее.
-    let checked = false;
-    try {
-      checked = Boolean(sessionStorage.getItem('antiblock.checked'));
-      sessionStorage.setItem('antiblock.checked', '1');
-    } catch (err) { /* приватный режим — проверим без метки */ }
-    if (!checked) setTimeout(() => checkAll(true), 600);
+  // Ссылка пришла из другого приложения (share target, ?url=, #open=) —
+  // открываем её сразу; иначе привычная автоматика по #якорю.
+  if (!handleSharedLink()) {
+    // Всё автоматически: ссылка …/antiblock/#telegram открывает сервис сама.
+    const hash = decodeURIComponent((window.location.hash || '').replace(/^#/, '')).trim();
+    if (hash) {
+      const svc = findService(hash);
+      if (svc) setTimeout(() => openService(svc), 350);
+    } else if (prefs.autoCheck) {
+      // При первом открытии за сессию способы проверяются заранее.
+      let checked = false;
+      try {
+        checked = Boolean(sessionStorage.getItem('antiblock.checked'));
+        sessionStorage.setItem('antiblock.checked', '1');
+      } catch (err) { /* приватный режим — проверим без метки */ }
+      if (!checked) setTimeout(() => checkAll(true), 600);
+    }
   }
 }
 

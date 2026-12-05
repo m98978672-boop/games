@@ -3,6 +3,8 @@ name: health-check
 # «Проверяй всё»: каждые 6 часов и по запросу проверяются все слои решения —
 # ретранслятор Supabase, свежесть proxies.json, живые страницы, читаемость
 # статуса WARP (CORS у Cloudflare trace) и ссылки на магазины приложений.
+# Отдельным шагом собираются живые инстансы альтернативных клиентов YouTube
+# (Invidious + Piped) в antiblock/instances.json.
 # Итог виден в аннотациях прогона; критичные отказы роняют прогон в красный.
 
 on:
@@ -113,7 +115,7 @@ jobs:
           echo '### 7. Патруль ссылок страницы: каждый внешний адрес проверяется заново'
           # Мёртвой считаем только 404; 403/429/5xx/таймаут — «неизвестно»
           # (сайт может блокировать дата-центры), чтобы не калечить живые ссылки.
-          grep -hoE 'https://[A-Za-z0-9._~:/?#@!$&*+,;=%-]+' antiblock/index.html antiblock/app.js antiblock/services.js 2>/dev/null \
+          grep -hoE 'https://[A-Za-z0-9._~:/?#@!$&*+,;=%-]+' antiblock/index.html antiblock/app.js antiblock/services.js antiblock/opener.js 2>/dev/null \
             | sed 's/[,;.:]*$//' \
             | sort -u \
             | grep -v 'm98978672-boop.github.io' \
@@ -157,6 +159,21 @@ jobs:
           echo "### Итог: fail=$fail"
           exit "$fail"
 
+      - name: Живые инстансы YouTube-клиентов (Invidious + Piped) → antiblock/instances.json
+        if: always()
+        run: |
+          set -u
+          # Сборщик сам пишет аннотации и никогда не обнуляет файл: если всё
+          # лежит, остаётся прошлый список с пометкой stale. Сбой сборщика не
+          # роняет прогон — статус публикуется в любом случае.
+          if node tools/antiblock/sync-instances.mjs > /tmp/instances.log 2>&1; then
+            cat /tmp/instances.log
+          else
+            cat /tmp/instances.log
+            echo "::warning title=instances::сборщик завершился с ошибкой — instances.json не обновлён"
+          fi
+          grep '^INST_' /tmp/instances.log >> /tmp/hc.env || true
+
       - name: Публикация status.json (страница показывает системный статус)
         if: always()
         run: |
@@ -178,11 +195,24 @@ jobs:
           dead = []
           if os.path.exists('/tmp/links-dead-page.txt'):
               dead = [l.strip() for l in open('/tmp/links-dead-page.txt', encoding='utf-8') if l.strip()]
+          # Инстансы считаем по самому файлу: если сборщик упал, статус всё
+          # равно отражает то, что реально лежит на странице.
+          instances = {'invidious': 0, 'piped': 0, 'updated': '', 'stale': False}
+          try:
+              import json as _json
+              data = _json.load(open('antiblock/instances.json', encoding='utf-8'))
+              instances['invidious'] = len(data.get('invidious') or [])
+              instances['piped'] = len(data.get('piped') or [])
+              instances['updated'] = data.get('updated') or ''
+              instances['stale'] = bool(data.get('stale'))
+          except Exception:
+              pass
           status = {
               'updated': datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='milliseconds').replace('+00:00', 'Z'),
               'relay': env.get('RELAY_OK') == '1',
               'pages': {'antiblock': env.get('PAGE_AB') == '1', 'vpn': env.get('PAGE_VPN') == '1'},
               'proxies': {'count': num('PROXIES_COUNT'), 'updated': env.get('PROXIES_UPDATED') or ''},
+              'instances': instances,
               'subs': {
                   'jsdelivrVless': num('SUB_VLESS'),
                   'jsdelivrReality': num('SUB_REALITY'),
@@ -201,9 +231,11 @@ jobs:
           git config user.name "arena-agent"
           git config user.email "297053741+arena-agent@users.noreply.github.com"
           git add antiblock/status.json
+          # instances.json мог не появиться (сбой сборщика) — тогда просто не коммитим его.
+          git add antiblock/instances.json 2>/dev/null || true
           if git diff --cached --quiet; then
-            echo "status.json без изменений — коммит не нужен"
+            echo "status.json и instances.json без изменений — коммит не нужен"
           else
-            git commit -m "Антиблок: автопроверка системного статуса (каналы, прокси, патруль ссылок)"
+            git commit -m "Антиблок: автопроверка системного статуса (каналы, прокси, инстансы, патруль ссылок)"
             git push origin HEAD:main
           fi

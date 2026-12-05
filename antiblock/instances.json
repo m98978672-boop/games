@@ -1,0 +1,18 @@
+{
+ "updated": "2026-12-05T10:20:00.000Z",
+ "invidious": [
+  { "url": "https://inv.nadeko.net" },
+  { "url": "https://yewtu.be" },
+  { "url": "https://yt.chocolatemoo53.com" }
+ ],
+ "piped": [
+  { "url": "https://piped.video" },
+  { "url": "https://cf.piped.video" },
+  { "url": "https://do.piped.video" }
+ ],
+ "stale": [],
+ "notes": [
+  "Стартовый список: адреса проверены вручную 05.12.2026 (inv.nadeko.net, yewtu.be, yt.chocolatemoo53.com, piped.video, cf.piped.video, do.piped.video). Дальше файл перезаписывает CI каждые 6 часов."
+ ],
+ "pipedApi": "https://pipedapi.kavin.rocks"
+}
