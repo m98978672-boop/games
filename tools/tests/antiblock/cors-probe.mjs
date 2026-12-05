@@ -35,7 +35,11 @@ async function get(url, opts = {}) {
     const res = await fetch(url, {
       signal: ctrl.signal,
       redirect: 'follow',
-      headers: Object.assign({ 'User-Agent': UA, Origin: ORIGIN }, opts.headers || {}),
+      headers: Object.assign({
+        'User-Agent': UA, Origin: ORIGIN, Referer: ORIGIN + '/games/antiblock/', Accept: '*/*',
+        // Как у настоящего fetch со страницы: некоторые инстансы и CDN смотрят на это.
+        'Sec-Fetch-Mode': 'cors', 'Sec-Fetch-Site': 'cross-site', 'Sec-Fetch-Dest': 'empty',
+      }, opts.headers || {}),
     });
     return { res, ms: Date.now() - t0 };
   } catch (err) {
@@ -179,7 +183,7 @@ for (const r of rows) console.log('  ' + line(r));
 console.log('');
 console.log('ИТОГО: пригодны для страницы ' + good.length + ' из ' + rows.length + (good.length ? ' → ' + good.map((r) => host(r.base)).join(', ') : ''));
 console.log('::notice title=cors-probe::пригодны для страницы ' + good.length + ' из ' + rows.length + (good.length ? ': ' + gh(good.map((r) => r.kind + ' ' + host(r.base)).join(', ')) : ''));
-for (const r of rows.slice(0, 12)) console.log('::notice title=cors-probe::' + gh(line(r)));
+for (const r of rows) console.log('::notice title=cors-probe::' + gh(line(r)));
 if (process.env.GITHUB_STEP_SUMMARY) {
   const md = [
     '## Инстансы глазами браузера (Origin: ' + ORIGIN + ')', '',
