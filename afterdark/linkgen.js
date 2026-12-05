@@ -165,7 +165,7 @@
       else outer.addEventListener('abort', () => ctrl.abort(), { once: true });
     }
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
-    const opts = Object.assign({ referrerPolicy: 'no-referrer' }, options, { signal: ctrl.signal });
+    const opts = Object.assign({ referrerPolicy: 'strict-origin-when-cross-origin' }, options, { signal: ctrl.signal });
     return fetch(url, opts).finally(() => clearTimeout(timer));
   }
 
@@ -183,7 +183,7 @@
       const src = `${rawUrl}${sep}${encodeURIComponent(callbackParam)}=${cbName}`;
       const script = document.createElement('script');
       script.async = true;
-      script.referrerPolicy = 'no-referrer';
+      script.referrerPolicy = 'strict-origin-when-cross-origin';
       let done = false;
 
       const cleanup = () => {
@@ -965,14 +965,22 @@
         const title = String(v.name || `Видео #${idx + 1}`).trim();
         const publishedMs = v.publishedAt ? Date.parse(v.publishedAt) : Date.now();
         const addedDaysAgo = Math.max(0, Math.floor((Date.now() - publishedMs) / 86400000));
+        const itemOrigin = (() => {
+          if (baseHost) return baseHost;
+          if (isSafeExternalUrl(v.url)) {
+            try { return new URL(v.url).origin; } catch { return ''; }
+          }
+          return '';
+        })();
         const resolveUrl = (u) => {
           if (!u) return '';
           if (isSafeExternalUrl(u)) return u;
-          if (baseHost && u.startsWith('/')) return `${baseHost}${u}`;
+          if (itemOrigin && u.startsWith('/')) return `${itemOrigin}${u}`;
           return '';
         };
         const poster = resolveUrl(v.previewUrl) || resolveUrl(v.thumbnailUrl) || resolveUrl(v.previewPath) || resolveUrl(v.thumbnailPath);
-        const rawEmbed = resolveUrl(v.embedUrl) || resolveUrl(v.embedPath);
+        const rawEmbed = resolveUrl(v.embedUrl) || resolveUrl(v.embedPath)
+          || (itemOrigin && v.uuid ? `${itemOrigin}/videos/embed/${encodeURIComponent(v.uuid)}` : '');
         const embedUrl = rawEmbed ? `${rawEmbed}${rawEmbed.includes('?') ? '&' : '?'}warningTitle=0&peertubeLink=0&p2p=0` : '';
         const externalUrl = resolveUrl(v.url) || embedUrl;
         if (!externalUrl) return null;
@@ -1017,6 +1025,22 @@
         return list;
       }),
     ];
+    if (only18) {
+      const settled = await Promise.allSettled(attempts.map((fn) => fn()));
+      const merged = [];
+      const seen = new Set();
+      for (const r of settled) {
+        if (r.status !== 'fulfilled') continue;
+        for (const item of r.value) {
+          if (item && item.nsfw && !seen.has(item.id)) {
+            seen.add(item.id);
+            merged.push(item);
+          }
+        }
+      }
+      if (merged.length) return merged;
+      throw new Error('pt-only18-empty');
+    }
     return Promise.any(attempts.map((fn) => fn()));
   }
 
