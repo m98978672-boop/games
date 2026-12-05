@@ -7,6 +7,8 @@ const assert = require('node:assert/strict');
     for (const mobile of [false, true]) {
       const page = await browser.newPage({viewport: mobile ? {width:390,height:844} : {width:1100,height:760}, isMobile:mobile, hasTouch:mobile});
       const errors=[];page.on('pageerror', error => errors.push(error.message));
+      // Send the real request to the final URL directly; no response is mocked.
+      await page.route('https://gtastuff.com/api/file?*', route => route.continue({url: route.request().url().replace('/api/file?', '/api/file/?')}));
       page.on('requestfailed', request => { if (request.url().includes('gtastuff.com')) console.log('::warning::GTA Stuff request failed: '+request.failure()?.errorText); });
       page.on('console', message => { if (message.type()==='error') console.log('::warning::Browser console: '+message.text().slice(0,500)); });
       await page.goto('https://m98978672-boop.github.io/games/polycity/one-click.html?live-diagnostic=1', {waitUntil:'domcontentloaded', timeout:60000});
