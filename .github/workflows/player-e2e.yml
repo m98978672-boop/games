@@ -21,6 +21,10 @@ on:
           - local
           - live
         default: local
+      probe:
+        description: 'Только отчёт: какие инстансы отвечают браузеру (без плеера)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -43,8 +47,13 @@ jobs:
         run: npm install --prefix "$RUNNER_TEMP/e2e" --no-save --no-package-lock --no-audit --no-fund playwright
 
       - name: Видео реально играет
+        if: ${{ !inputs.probe }}
         env:
           AB_PLAYWRIGHT_DIR: ${{ runner.temp }}/e2e
           AB_PLAYWRIGHT_CHANNEL: chrome
           AB_PLAYWRIGHT_PAGE: ${{ inputs.page || 'local' }}
         run: node tools/tests/antiblock/player-e2e.mjs
+
+      - name: Какие инстансы отвечают браузеру (CORS, тип потока)
+        if: ${{ inputs.probe }}
+        run: node tools/tests/antiblock/cors-probe.mjs
