@@ -1,3 +1,5 @@
+import {objCarRecipe,MODEL_LIMITS} from './local-car-import.js';
+import {saveLocalModel,loadLocalModel,clearLocalModel} from './local-model-store.js';
 import { createTouchInput, bindHold } from './touch-input.js';
 import {createPoliceFire,resetPoliceFire,stepPoliceFire,POLICE_DAMAGE} from './police-fire.js';
 import { createFirearm, fire, reload, buyAmmo, aimedTarget, MAX_RESERVE, AMMO_PRICE } from './firearm.js';
@@ -9,7 +11,7 @@ import { stepPoliceCar } from './police-car.js?v=pursuit1';
 import { CITY_NPCS, FLOOR_NPC, npcLine, nearestNpc } from './npcs.js';
 import { driveCamera } from './drive-camera.js';
 import { contractOffer, stepContract, contractAction } from './contracts.js';
-import { enterCar, leaveCar, driveCar } from './vehicles.js';
+import { enterCar, leaveCar, driveCar, canReportTheft, reportCarTheft } from './vehicles.js?v=theft1';
 import { beginTaxi, taxiOffer, taxiTarget, taxiAction, stepTaxi } from './taxi.js';
 import { findRoute, clearSegment } from './navigation.js';
 import { startRace, stepRace, raceTarget, RACE_PAY } from './races.js';
@@ -21,11 +23,12 @@ import { GARAGE, deliveryAction, deliveryTarget, drive, nearGarage, service, veh
 import { RING, createSparring, startSparring, playerPunch, stepSparring, trainingPulse } from './sparring.js';
 import { FLOOR_SPAWN, furnitureBlocked, floorElevation, dayLighting } from './floors.js';
 import { FERRY_STOPS, FERRY_X, ferryState, nearStop, canBoard, arrivalEstimate, restoreFerryService } from './ferry.js';
-import { stepTraffic, carPose } from './traffic.js';
-import { SIZE, HALF, CELL, SPAWN, createCity, checked, blocked, inside } from './world.js?v=heat2';
+import { stepTraffic, carPose } from './traffic.js?v=theft1';
+import { canStealTraffic, stealTrafficCar } from './traffic-theft.js';
+import { SIZE, HALF, CELL, SPAWN, createCity, checked, blocked, inside } from './world.js?v=theft1';
 
 const el = id => document.getElementById(id);
-const view = el('view'), canvas = el('scene'), start = el('start'), guide = el('guide');
+const view = el('view'), canvas = el('scene'), start = el('start'), guide = el('guide'), importDialog = el('import-dialog');
 const map = el('minimap'), ctx = map.getContext('2d');
 const player = { ...SPAWN, pitch: 0, bob: 0, stride: 0 };
 const keys = new Set(), touchInput = createTouchInput(), visited = new Set(), examined = new Set(), mapEntries = new Map();
@@ -72,6 +75,7 @@ el('light-toggle').onclick = () => {
 };
 const speedKeys = { ArrowUp: 'KeyW', ArrowLeft: 'KeyA', ArrowDown: 'KeyS', ArrowRight: 'KeyD' };
 let T, city, playing = false, raf = 0, toastTimer, drag, dragging = false;
+let importedCarActive=false, importedSource=null;
 let last = 0, report = 0, frames = 0, mapTimer = 0, resolution = 1, slowReports = 0, fastReports = 0;
 const detailed = new Set();
 let lockTime = 0;
@@ -137,7 +141,7 @@ let nextHeal = 0, streetPunchAt = -Infinity, roadHitAt = -Infinity, painAt = -In
 const nearRing = () => playing && !activeFleet() && !city?.van.driving && !floorRoom && !aboard && Math.hypot(player.x-RING.x,player.y-RING.y) < 2.7;
 function sparAction() {
   if (sparring.active) { sparring.active = false; sparring.strikeAt = 0; nextHeal = sceneTime + 2; return; }
-  if (!nearRing() || guide.open || floorDialog.open) return;
+  if (!nearRing() || (guide.open||importDialog.open) || floorDialog.open) return;
   startSparring(sparring, sceneTime);
   city.sparPose.fallAt=-Infinity;
   Object.assign(player, { x: RING.x, y: RING.y, yaw: 0, pitch: 0, bob: 0 });
@@ -150,7 +154,7 @@ function impactAt(x,y,h,t,kind='hit') {
   }
 }
 function punch() {
-  if (!playing || guide.open || floorDialog.open) return;
+  if (!playing || (guide.open||importDialog.open) || floorDialog.open) return;
   if (!sparring.active) {
     if (city.van.driving || activeFleet() || aboard || floorRoom || sceneTime-streetPunchAt<.50 || sceneTime-roadHitAt<.7) return;
     const resident=pickResident(city.people,player,sceneTime);
@@ -179,7 +183,7 @@ function finishSparring() {
   notify('Победа в спарринге! Партнёр поднимется через несколько секунд.');
 }
 function pulse() {
-  if(!playing || !sparring.active || guide.open || floorDialog.open) return;
+  if(!playing || !sparring.active || (guide.open||importDialog.open) || floorDialog.open) return;
   const occluded=[.25,.5,.75].some(f=>blocked(city,player.x+(RING.x-player.x)*f,player.y+(RING.opponentY-player.y)*f,.07));
   const result=trainingPulse(sparring,player,sceneTime,occluded);
   if(!result) return;
@@ -194,7 +198,7 @@ el('spar-punch').onclick = punch;
 el('street-punch').onclick = punch;
 
 function canUseFirearm(){
-  return playing && !guide.open && !floorDialog.open && !el('finale').open && !floorRoom && !aboard && !sparring.active && !city.van.driving && !activeFleet();
+  return playing && !(guide.open||importDialog.open) && !floorDialog.open && !el('finale').open && !floorRoom && !aboard && !sparring.active && !city.van.driving && !activeFleet();
 }
 function toggleFirearm(){
   if(!canUseFirearm())return;
@@ -267,6 +271,87 @@ el('guide-toggle').onclick = () => {
   el('guide-toggle').setAttribute('aria-expanded', 'true');
 };
 guide.addEventListener('close', () => el('guide-toggle').setAttribute('aria-expanded', 'false'));
+el('import-toggle').onclick=()=>{
+  clearControls();
+  if(document.pointerLockElement===canvas)document.exitPointerLock();
+  importDialog.showModal();
+};
+function applyLocalCar(){
+  if(!city || !T || !importedSource)throw Error('Сначала дождись загрузки города и выбери OBJ.');
+  const result=objCarRecipe(importedSource.obj,importedSource.mtl,{up:el('import-up').value,reverse:el('import-reverse').checked});
+  const mesh=checked(T.build.fromRecipe({modelId:'local-car',ops:result.ops,preserveColors:true,stitch:false}));
+  checked(T.build.placeEntity({id:'local-car:sport',mesh,x:0,y:0,h:1.14,tag:'vehicle-material'}));
+  importedCarActive=true;
+  el('import-status').textContent=`Готово: ${importedSource.name}, ${result.triangles} треугольников. Модель заменяет спортивное купе. Текстуры не загружаются.`;
+  el('import-reset').disabled=false;
+}
+async function rememberLocalCar(){
+  try{
+    await saveLocalModel({obj:importedSource.obj,mtl:importedSource.mtl,name:importedSource.name,up:el('import-up').value,reverse:el('import-reverse').checked});
+    el('import-status').textContent+=' Сохранено в этом браузере.';return true;
+  }catch{
+    el('import-status').textContent+=' Хранилище недоступно: модель действует только до перезагрузки.';return false;
+  }
+}
+function decodeLocalDff(buffer){
+  return new Promise((resolve,reject)=>{
+    const worker=new Worker(new URL('./dff-worker.js',import.meta.url),{type:'module'});
+    const timer=setTimeout(()=>{worker.terminate();reject(Error('Превышено время обработки DFF.'));},15000);
+    worker.onmessage=({data})=>{clearTimeout(timer);worker.terminate();data.ok?resolve(data.data):reject(Error(data.error));};
+    worker.onerror=()=>{clearTimeout(timer);worker.terminate();reject(Error('Не удалось разобрать DFF.'));};
+    worker.postMessage(buffer,[buffer]);
+  });
+}
+async function applyDffBuffer(buffer,name){
+  const converted=await decodeLocalDff(buffer),previous=importedSource,previousUp=el('import-up').value;
+  importedSource={...converted,name};el('import-up').value='z';
+  try{applyLocalCar();}catch(error){importedSource=previous;el('import-up').value=previousUp;throw error;}
+  return rememberLocalCar();
+}
+async function downloadBanshee(){
+  if(!city || !T)throw Error('Дождись загрузки города.');
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
+  try{
+    const response=await fetch('https://gtastuff.com/api/file?name=banshee.dff&game=gta3',{mode:'cors',credentials:'omit',signal:controller.signal});
+    if(!response.ok)throw Error(`Сайт вернул ошибку ${response.status}.`);
+    const reader=response.body?.getReader();if(!reader)throw Error('Ответ сайта пустой.');
+    const chunks=[];let size=0;
+    while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>MODEL_LIMITS.bytes){await reader.cancel();throw Error('Файл больше 4 МБ.');}chunks.push(value);}
+    const data=new Uint8Array(size);let offset=0;for(const chunk of chunks){data.set(chunk,offset);offset+=chunk.length;}
+    return await applyDffBuffer(data.buffer,'banshee.dff');
+  } finally {clearTimeout(timer);}
+}
+async function tryBanshee(){
+  const button=el('auto-banshee');button.disabled=true;
+  for(const id of ['import-files','import-reset','import-up','import-reverse'])el(id).disabled=true;
+  el('import-status').textContent='Загружаем и преобразуем Banshee…';
+  try{const persisted=await downloadBanshee();return {ok:true,persisted};}
+  catch(error){el('import-status').textContent=`Автозагрузка не удалась: ${error.message}. Сайт или браузер может блокировать запрос. Скачай DFF по ссылке ниже и выбери файл вручную.`;return {ok:false,persisted:false};}
+  finally{button.disabled=false;el('import-files').disabled=false;el('import-up').disabled=false;el('import-reverse').disabled=false;el('import-reset').disabled=!importedCarActive;}
+}
+el('auto-banshee').onclick=tryBanshee;
+el('import-files').addEventListener('change',async event=>{
+  const input=event.currentTarget,files=Array.from(input.files||[]);input.value='';if(!files.length)return;
+  const objs=files.filter(f=>/\.obj$/i.test(f.name)),mtls=files.filter(f=>/\.mtl$/i.test(f.name)),dffs=files.filter(f=>/\.dff$/i.test(f.name));
+  try{
+    if(files.some(f=>f.size>MODEL_LIMITS.bytes))throw Error('Файл слишком большой: максимум 4 МБ.');
+    if(dffs.length===1 && files.length===1){await applyDffBuffer(await dffs[0].arrayBuffer(),dffs[0].name);return;}
+    if(objs.length!==1||mtls.length>1||files.length!==objs.length+mtls.length)throw Error('Выбери один DFF либо один OBJ и, при наличии, один MTL. ZIP и TXD не поддерживаются.');
+    const [obj,mtl]=await Promise.all([objs[0].text(),mtls[0]?.text()||Promise.resolve('')]);
+    const previous=importedSource;importedSource={obj,mtl,name:objs[0].name};
+    try{applyLocalCar();}catch(error){importedSource=previous;throw error;}
+    await rememberLocalCar();
+  }catch(error){el('import-status').textContent=`Не удалось загрузить: ${error.message}`;}
+});
+for(const id of ['import-up','import-reverse'])el(id).addEventListener('change',async()=>{
+  if(!importedSource)return;
+  try{applyLocalCar();await rememberLocalCar();}catch(error){el('import-status').textContent=`Не удалось применить: ${error.message}`;}
+});
+el('import-reset').onclick=async()=>{
+  try{await clearLocalModel();}catch{el('import-status').textContent='Не удалось очистить хранилище браузера; попробуй ещё раз.';return;}
+  importedCarActive=false;importedSource=null;el('import-reset').disabled=true;
+  el('import-status').textContent='Исходное купе восстановлено, сохранённая модель удалена.';
+};
 function pointerLock() {
   if (!matchMedia('(pointer: fine)').matches || !canvas.requestPointerLock) return;
   try { canvas.requestPointerLock()?.catch(() => {}); } catch { /* Drag look remains available. */ }
@@ -351,7 +436,7 @@ function entranceNear() {
   return best;
 }
 function chooseFloor(entry) {
-  if (!entry || floorDialog.open || guide.open) return;
+  if (!entry || floorDialog.open || (guide.open||importDialog.open)) return;
   clearControls();
   if (document.pointerLockElement === canvas) document.exitPointerLock();
   pendingEntry = entry;
@@ -384,7 +469,7 @@ function leaveFloor() {
 el('floor-action').onclick = () => chooseFloor(floorRoom?.entry || entranceNear());
 el('floor-exit').onclick = leaveFloor;
 function takeFerry() {
-  if (!playing || guide.open || floorRoom || city.van.driving || activeFleet()) return;
+  if (!playing || (guide.open||importDialog.open) || floorRoom || city.van.driving || activeFleet()) return;
   const ferry = ferryState(sceneTime,city.ferrySchedule);
   if (aboard) {
     if (ferry.ramp > .8) leaveFerry(ferry);
@@ -429,9 +514,9 @@ const foundStashes=restoreStashes(savedEconomy?.stashes);
 const firearm=createFirearm(savedEconomy?.firearm);
 let nextRestock=90;
 function saveEconomy(){try{localStorage.setItem(ECON_KEY,JSON.stringify({...economy,stashes:[...foundStashes],jobsDone,
-  story:{stage:story.stage},racesDone,taxiDone,vehicleJobDone,firearm:{mag:firearm.mag,reserve:firearm.reserve},fleetConditions:city ? Object.fromEntries(city.fleet.map(c=>[c.id,c.condition])) : (savedEconomy?.fleetConditions ?? {}),deliveryCondition:city?.van.condition ?? restoreCondition(savedEconomy?.deliveryCondition),deliveryPhase:city?.van.phase ?? restoreDeliveryPhase(savedEconomy?.deliveryPhase,economy.wages)}));}catch{}}
+  story:{stage:story.stage},racesDone,taxiDone,vehicleJobDone,firearm:{mag:firearm.mag,reserve:firearm.reserve},fleetConditions:city ? Object.fromEntries(city.fleet.filter(c=>!c.fromTraffic).map(c=>[c.id,c.condition])) : (savedEconomy?.fleetConditions ?? {}),deliveryCondition:city?.van.condition ?? restoreCondition(savedEconomy?.deliveryCondition),deliveryPhase:city?.van.phase ?? restoreDeliveryPhase(savedEconomy?.deliveryPhase,economy.wages)}));}catch{}}
 function dockStoryAction(){
-  if(!playing||aboard||floorRoom||city.van.driving||activeFleet()||sparring.active||guide.open||floorDialog.open)return false;
+  if(!playing||aboard||floorRoom||city.van.driving||activeFleet()||sparring.active||(guide.open||importDialog.open)||floorDialog.open)return false;
   const reward=talkToDockworker(story,player);
   if(!reward)return false;
   economy.cash+=reward;saveEconomy();
@@ -440,7 +525,7 @@ function dockStoryAction(){
 }
 el('story-action').onclick=dockStoryAction;
 function shopInteraction(){
-  if(!playing||floorRoom||aboard||city.van.driving||activeFleet()||sparring.active||guide.open||floorDialog.open) return null;
+  if(!playing||floorRoom||aboard||city.van.driving||activeFleet()||sparring.active||(guide.open||importDialog.open)||floorDialog.open) return null;
   const shop=SHOPS.find(s=>Math.abs(player.x-s.x)<7.5&&Math.abs(player.y-s.y)<7.1);
   if(!shop) return null;
   const counter=till(shop);
@@ -466,7 +551,7 @@ function shopAction(){
 el('shop-action').onclick=shopAction;
 el('shop-return').onclick=()=>{returnBasket(economy);notify('Товары возвращены на полку.');};
 function nearbyNpc(){
-  if(!playing||aboard||city.van.driving||activeFleet()||sparring.active||guide.open||floorDialog.open)return null;
+  if(!playing||aboard||city.van.driving||activeFleet()||sparring.active||(guide.open||importDialog.open)||floorDialog.open)return null;
   if(floorRoom){
     const pose=city.floorResident.pose(sceneTime);
     return nearestNpc([{...FLOOR_NPC,...pose}],player,2.1,n=>clearSegment(player,n,(x,y,r)=>furnitureBlocked(floorRoom.interior.style,x,y,r),.1));
@@ -484,7 +569,7 @@ el('shop-use').onclick=()=>{
   economy.owned[id]--;sparring.hp=Math.min(100,sparring.hp+({meal:38,bun:22,water:11}[id]));saveEconomy();notify(`${goods[id].name}: здоровье восстановлено.`);
 };
 window.addEventListener('keydown', e => {
-  if (guide.open || floorDialog.open || el('finale').open || e.ctrlKey || e.metaKey || e.altKey) return;
+  if ((guide.open||importDialog.open) || floorDialog.open || el('finale').open || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.code === 'KeyM' && !e.repeat) mapToggle();
   if (!playing) return;
   const key = speedKeys[e.code] || e.code;
@@ -503,7 +588,7 @@ window.addEventListener('keydown', e => {
     if (floorRoom) { if (!talkNpc()) leaveFloor(); }
     else if (activeFleet()) useFleet();
     else if (canUseVan()) useVan();
-    else if (nearbyFleet()) useFleet();
+    else if (nearbyFleet() || nearbyTraffic()) useFleet();
     else if (sparring.active || nearRing()) sparAction();
     else if (dockStoryAction()) {}
     else if (aboard || canBoard(ferryState(sceneTime,city.ferrySchedule), player.x, player.y)) takeFerry();
@@ -559,6 +644,7 @@ for (const b of el('touch').querySelectorAll('button')) bindHold(b,b.dataset.key
 const activeFleet = () => city?.fleet.find(c=>c.driving) || null;
 const otherFleetBlocks = (x,y,r=.33,except=null) => city.fleet.some(c=>c!==except && vehicleBlocks(c,x,y,r));
 const nearbyFleet = () => playing && !floorRoom && !aboard && !sparring.active && !city.van.driving && city.fleet.find(c=>Math.hypot(player.x-c.x,player.y-c.y)<3.1 && clearSegment(player,c,(x,y,r)=>blocked(city,x,y,r),.1));
+const nearbyTraffic = () => playing && !floorRoom && !aboard && !sparring.active && !city.van.driving && !activeFleet() && city.cars.find(c=>canStealTraffic(c,player,city.fleet) && clearSegment(player,carPose(c),(x,y,r)=>blocked(city,x,y,r),.1));
 const vanNearby = () => city && Math.hypot(player.x-city.van.x,player.y-city.van.y)<3.1;
 const canUseVan = () => playing && !activeFleet() && !floorRoom && !aboard && !sparring.active && (city.van.driving || vanNearby());
 function toggleLights() {
@@ -566,7 +652,7 @@ function toggleLights() {
 }
 let lastHorn=-Infinity;
 function useHorn() {
-  if(!playing || guide.open || floorDialog.open || !(city?.van.driving || activeFleet()) || sceneTime-lastHorn<.6)return;
+  if(!playing || (guide.open||importDialog.open) || floorDialog.open || !(city?.van.driving || activeFleet()) || sceneTime-lastHorn<.6)return;
   lastHorn=sceneTime;
   const car=activeFleet()||city.van;
   for(const person of city.people){
@@ -581,7 +667,7 @@ function useHorn() {
   oscillator.connect(envelope);envelope.connect(audio.destination);oscillator.start();oscillator.stop(t+.27);
 }
 function serviceVan() {
-  if (!playing || !(city?.van.driving || activeFleet()) || guide.open || floorDialog.open) return;
+  if (!playing || !(city?.van.driving || activeFleet()) || (guide.open||importDialog.open) || floorDialog.open) return;
   const van=activeFleet() || city.van;
   if(Math.abs(van.speed)>1.4 || (!nearGarage(van) && van.condition!==0) || van.condition===100)return;
   const cost=repairPrice(van.condition,!nearGarage(van));
@@ -598,6 +684,7 @@ const brakeButton=el('van-brake');
 bindHold(brakeButton,'Space',touchInput);
 function trafficBlocks(x,y,r) {
   for(const car of city.cars) {
+    if(car.taken)continue; // A taken car is already covered by otherFleetBlocks.
     const p=carPose(car);
     if(Math.abs(x-p.x)<(car.alongY?.85:1.68)+r && Math.abs(y-p.y)<(car.alongY?1.68:.85)+r) return true;
   }
@@ -612,25 +699,25 @@ function pedestrianBlocks(x,y,r,t) {
   return city.people.some(actor=>{const p=actor.pose(t);return Math.hypot(x-p.x,y-p.y)<r+(PEOPLE_CLEARANCE-.33);});
 }
 function startContract(){
-  if(!playing||guide.open||floorDialog.open||!city.van.driving||city.van.phase!==3||job||race||taxiJob||Math.abs(city.van.speed)>=1.4)return;
+  if(!playing||(guide.open||importDialog.open)||floorDialog.open||!city.van.driving||city.van.phase!==3||job||race||taxiJob||Math.abs(city.van.speed)>=1.4)return;
   const offer=contractOffer(jobsDone);
   job={...offer,left:offer.seconds,loaded:false};
   notify(`${job.name}: забери груз. На рейс ${job.seconds} с.`);
 }
 el('contract-action').onclick=startContract;
 el('race-action').onclick=()=>{
-  if(!playing||guide.open||floorDialog.open||job||race||taxiJob)return;
+  if(!playing||(guide.open||importDialog.open)||floorDialog.open||job||race||taxiJob)return;
   race=startRace(city.van);
   if(race)notify('Заезд начался: проедь три точки на северном бульваре за 70 секунд.');
 };
 el('taxi-start').onclick=()=>{
-  if(!playing||guide.open||floorDialog.open||job||race||taxiJob)return;
+  if(!playing||(guide.open||importDialog.open)||floorDialog.open||job||race||taxiJob)return;
   taxiJob=beginTaxi(activeFleet(),taxiDone);
   if(taxiJob)notify(`Заказ такси: ${taxiJob.name}. Пассажир ждёт у места посадки.`);
 };
 el('cancel-job').onclick=()=>{ if(job||race||taxiJob){job=null;race=null;taxiJob=null;notify('Задание отменено, можно взять его снова.');} };
 function useFleet(exitOnly=false){
-  if(!playing||floorRoom||aboard||sparring.active||city.van.driving||guide.open||floorDialog.open)return;
+  if(!playing||floorRoom||aboard||sparring.active||city.van.driving||(guide.open||importDialog.open)||floorDialog.open)return;
   const car=activeFleet();
   if(car){
     if(!exitOnly){
@@ -648,18 +735,28 @@ function useFleet(exitOnly=false){
     else if(result==='noExit')notify('Рядом нет безопасного места для выхода. Переставь машину.');
     return;
   }
-  const candidate=nearbyFleet();
+  let candidate=nearbyFleet();
+  if(!candidate){
+    const traffic=nearbyTraffic();
+    if(traffic && stealTrafficCar(traffic,player,city.fleet,city.cars.indexOf(traffic))){
+      Object.assign(player,{x:traffic.x,y:traffic.y,yaw:traffic.yaw,pitch:0,bob:0});currentPlace=null;
+      reportCrime(wanted);notify('Машина из потока угнана: полиция вызвана!');
+      return;
+    }
+  }
   if(candidate&&enterCar(candidate,player)){
     Object.assign(player,{x:candidate.x,y:candidate.y,yaw:candidate.yaw,pitch:0,bob:0});currentPlace=null;
     if(startVehicleJob(candidate,vehicleJobDone)){
       reportCrime(wanted);
       notify('Угон замечен: полиция вызвана! Доставь седан к сервису и остановись. Награда 90 монет.');
+    } else if(reportCarTheft(candidate)){
+      reportCrime(wanted);notify(`Угон замечен: полиция вызвана! ${candidate.name}.`);
     } else notify(`${candidate.name}: W/S — газ и тормоз, A/D — руль, E — выход.`);
   }
 }
 el('car-action').onclick=()=>useFleet();
 function useVan(exitOnly=false) {
-  if (!canUseVan() || guide.open || floorDialog.open) return;
+  if (!canUseVan() || (guide.open||importDialog.open) || floorDialog.open) return;
   if(job && !exitOnly){
     const result=contractAction(job,city.van);
     if(result==='loaded'){notify(`Груз принят. Следующая остановка: ${job.to.name}.`);return;}
@@ -706,22 +803,22 @@ function applyRoadImpact(hit,t) {
 }
 function tick(dt, t) {
   sceneTime = t;
-  if(taxiJob&&playing&&!guide.open&&!floorDialog.open){
+  if(taxiJob&&playing&&!(guide.open||importDialog.open)&&!floorDialog.open){
     const result=stepTaxi(taxiJob,activeFleet(),dt);
     if(result){taxiJob=null;notify({late:'Время заказа истекло.',broken:'Такси сломано: заказ отменён.',abandoned:'Заказ такси отменён.'}[result]);}
   }
-  if(race&&playing&&!guide.open&&!floorDialog.open){
+  if(race&&playing&&!(guide.open||importDialog.open)&&!floorDialog.open){
     const result=stepRace(race,city.van,dt);
     if(result==='checkpoint')notify(`Контрольная точка ${race.index}/3. Следующая: ${raceTarget(race).name}.`);
     else if(result==='finish'){race=null;racesDone++;economy.cash+=RACE_PAY;saveEconomy();notify(`Финиш! Награда: +${RACE_PAY} монет.`);}
     else if(result){race=null;notify({late:'Время вышло. Заезд отменён.',broken:'Фургон сломан. Заезд отменён.',abandoned:'Заезд отменён: ты вышел из фургона.'}[result]);}
   }
-  if(job&&playing&&!guide.open&&!floorDialog.open){
+  if(job&&playing&&!(guide.open||importDialog.open)&&!floorDialog.open){
     const result=stepContract(job,city.van,dt);
     if(result){job=null;notify(result==='late'?'Время вышло. Рейс отменён.':'Фургон сломан. Рейс отменён.');}
   }
   if(t>=nextRestock && !economy.shop){nextRestock=t+90;replenish(economy);saveEconomy();}
-  const exposed=playing && !city.van.driving && !activeFleet() && !floorRoom && !aboard && !guide.open && !floorDialog.open;
+  const exposed=playing && !city.van.driving && !activeFleet() && !floorRoom && !aboard && !(guide.open||importDialog.open) && !floorDialog.open;
   if(exposed&&!sparring.active){
     const reward=collectStash(foundStashes,player.x,player.y);
     if(reward){economy.cash+=reward;saveEconomy();notify(`Тайник ${foundStashes.size}/${STASHES.length} · +${reward} монет`);}
@@ -731,6 +828,7 @@ function tick(dt, t) {
   const crossers=playing?city.people.filter(p=>p.id.startsWith('cross:')).map(p=>p.pose(t-dt)):undefined;
   stepTraffic(city.cars, t, dt, [city.van,...city.fleet,...(city.policeCar.active?[city.policeCar]:[])], crossers);
   if (before) for (let i=0;i<before.length;i++) {
+    if(city.cars[i].taken)continue;
     const hit=movingCarImpact(before[i],carPose(city.cars[i]),player,dt);
     if (hit) { applyRoadImpact(hit,t);break; }
   }
@@ -749,7 +847,7 @@ function tick(dt, t) {
       else notify(guarded?`Блок: −${damage} HP`:`Прохожий ударил тебя: −${damage} HP`);
     }
   }
-  if(playing && !guide.open && !floorDialog.open && !el('finale').open){
+  if(playing && !(guide.open||importDialog.open) && !floorDialog.open && !el('finale').open){
     const available=exposed&&!sparring.active;
     const driving=Boolean(city.van.driving||activeFleet());
     const target=drivenVehicle()||player;
@@ -805,7 +903,7 @@ function tick(dt, t) {
       return;
     }
   }
-  if (!playing || guide.open || floorDialog.open) return;
+  if (!playing || (guide.open||importDialog.open) || floorDialog.open) return;
   if(floorRoom) city.floorResident.step(t,dt,(x,y)=>Math.hypot(x-player.x,y-player.y)<PEOPLE_CLEARANCE);
   if(activeFleet()){
     const car=activeFleet(),axis=(a,b)=>Number(held(a))-Number(held(b));
@@ -869,7 +967,7 @@ function tick(dt, t) {
 const u = x => (x + HALF) * map.width / SIZE;
 const v = y => (HALF - y) * map.height / SIZE;
 function buildMap() {
-  for (const place of [...city.interiors, ...FERRY_STOPS, GARAGE, ...city.fleet.map(c=>Object.assign(c,{exact:true,color:c.id==='taxi'?'#f5ca54':c.id==='sedan'?'#ef8a75':'#8bc4d1'})), ...SHOPS.map(s=>({...s,...shopEntrance(s),exact:true,color:'#f0ce74',retail:true}))]) {
+  for (const place of [...city.interiors, ...FERRY_STOPS, GARAGE, ...city.fleet.map(c=>Object.assign(c,{exact:true,color:c.id==='taxi'?'#f5ca54':c.id==='sedan'?'#ef8a75':c.id==='sport'?'#ef735c':c.id==='suv'?'#99b58a':'#8bc4d1'})), ...SHOPS.map(s=>({...s,...shopEntrance(s),exact:true,color:'#f0ce74',retail:true}))]) {
     const isDock = FERRY_STOPS.includes(place);
     const item = document.createElement('li');
     const dot = document.createElement('i');
@@ -920,7 +1018,7 @@ function drawMap() {
   updateStreetLabel();
   if(sirenGain && audio?.state==='running'){
     const d=Math.hypot(player.x-city.policeCar.x,player.y-city.policeCar.y);
-    const audible=playing && !muted && !floorRoom && !guide.open && !el('finale').open && city.policeCar.active;
+    const audible=playing && !muted && !floorRoom && !(guide.open||importDialog.open) && !el('finale').open && city.policeCar.active;
     sirenGain.gain.setTargetAtTime(audible?Math.pow(Math.max(0,1-d/75),2)*.035:0,audio.currentTime,.15);
   }
   const interaction=shopInteraction();
@@ -976,10 +1074,10 @@ function drawMap() {
   el('taxi-start').hidden=!playing||Boolean(job)||Boolean(race)||Boolean(taxiJob)||!beginTaxi(activeFleet(),taxiDone);
   el('taxi-start').textContent=`Заказ такси: ${taxiOffer(taxiDone).name} · ${taxiOffer(taxiDone).pay} монет`;
   el('cancel-job').hidden=!playing||(!job&&!race&&!taxiJob);
-  const owned=activeFleet()||nearbyFleet();
-  el('car-action').hidden=!playing||!owned;
+  const owned=activeFleet()||nearbyFleet(),trafficCandidate=!owned&&nearbyTraffic();
+  el('car-action').hidden=!playing||!(owned||trafficCandidate);
   const deliveryCar=owned?.driving && owned.heistActive && Math.hypot(owned.x-GARAGE.x,owned.y-GARAGE.y)<4;
-  el('car-action').textContent=owned?.driving?(deliveryCar?'Сдать седан · E':taxiJob&&Math.hypot(owned.x-target.x,owned.y-target.y)<4.4?(taxiJob.loaded?'Высадить пассажира · E':'Посадить пассажира · E'):'Выйти из машины · E'):vehicleJobAvailable(owned,vehicleJobDone)?'Угнать седан · розыск · E':`Сесть: ${owned?.name||'автомобиль'} · E`;
+  el('car-action').textContent=trafficCandidate?'Угнать остановившуюся машину · E':owned?.driving?(deliveryCar?'Сдать седан · E':taxiJob&&Math.hypot(owned.x-target.x,owned.y-target.y)<4.4?(taxiJob.loaded?'Высадить пассажира · E':'Посадить пассажира · E'):'Выйти из машины · E'):vehicleJobAvailable(owned,vehicleJobDone)?'Угнать седан · розыск · E':canReportTheft(owned)?`Угнать: ${owned.name} · E`:`Сесть: ${owned?.name||'автомобиль'} · E`;
   el('vehicle-exit').hidden=!playing || !drivenVehicle();
   el('van-action').hidden = !canUseVan();
   const cargoTarget=job ? (job.loaded?job.to:job.from) : deliveryTarget(van);
@@ -1180,9 +1278,10 @@ function render(now) {
   for (const actor of city.actors) {
     // The reused floor NPC has local coordinates and is never an outdoor actor.
     if(actor.id.startsWith('floor-npc:') || (actor.id.startsWith('police:') && !wanted.officer.active) || (actor.id.startsWith('taxi-passenger:') && !city.taxiPassenger.active))continue;
+    if(importedCarActive && actor.id==='car-owned:sport')continue;
     // Do not draw the opaque body around the first-person driver camera.
     if (insideVehicle && ((city.van.driving && (actor.id==='car-delivery'||actor.id.startsWith('van-'))) ||
-      (activeFleet() && actor.id===`car-owned:${activeFleet().id}`))) continue;
+      (activeFleet() && ((activeFleet().id==='sport' && actor.id==='local-car:sport') || actor.id===`car-owned:${activeFleet().id}` || (activeFleet().fromTraffic && (actor.id===`car-${city.cars.indexOf(activeFleet())}` || actor.id===`car-cabin-${city.cars.indexOf(activeFleet())}`)))))) continue;
     const p = actor.pose(t, pulse);
     if (!p) continue;
     // The body is registered before the limbs: make a single distance
@@ -1195,7 +1294,7 @@ function render(now) {
     if (!visible(p.x, p.y, actor.id.startsWith('cloud') ? 24 : 5)) continue;
     ids.push(actor.id); poses[actor.id] = p;
   }
-  const roadShadows = [...city.cars.map(car => ({ ...carPose(car), alongY: car.alongY })), { ...city.van, alongY: Math.abs(Math.cos(city.van.yaw))>.707 }, ...city.fleet.map(car=>({...car,alongY:Math.abs(Math.cos(car.yaw))>.707}))]
+  const roadShadows = [...city.cars.filter(car=>!car.taken).map(car => ({ ...carPose(car), alongY: car.alongY })), { ...city.van, alongY: Math.abs(Math.cos(city.van.yaw))>.707 }, ...city.fleet.map(car=>({...car,alongY:Math.abs(Math.cos(car.yaw))>.707}))]
     .map(p => ({ ...p, distance: (p.x - cam.x) ** 2 + (p.y - cam.y) ** 2 }))
     .filter(p => p.distance < (playing ? 54 : 85) ** 2 && visible(p.x, p.y, 8))
     .sort((a, b) => a.distance - b.distance).slice(0, 8)
@@ -1245,6 +1344,11 @@ GamesEngine.create({ seed: 7742, modules: ['anim', 'audio'], heightField: { widt
   const [photoHead,photoBollard]=loaded.map(r=>r.status==='fulfilled'?r.value:null);
   for(const r of loaded)if(r.status==='rejected')console.warn('Референс недоступен; используется запасная модель.',r.reason);
   city = createCity(T, GamesEngine.rng(7742).next,{photoHead,photoBollard});
+  city.actors.push({id:'local-car:sport',pose:()=>{
+    if(!importedCarActive)return null;
+    const car=city.fleet.find(c=>c.id==='sport');
+    return {x:car.x,y:car.y,yawDeg:-car.yaw*180/Math.PI};
+  }});
   if(!photoHead || !photoBollard)el('status').textContent='Часть исходных ракурсов недоступна: используются запасные модели.';
   wanted.officer=city.officer;wanted.vehicle=city.policeCar;
   city.ferrySchedule.restored=story.stage>=3;
@@ -1252,7 +1356,22 @@ GamesEngine.create({ seed: 7742, modules: ['anim', 'audio'], heightField: { widt
   city.van.condition=restoreCondition(savedEconomy?.deliveryCondition);
   for(const car of city.fleet)car.condition=restoreCondition(savedEconomy?.fleetConditions?.[car.id]);
   buildMap(); loadProgress(); drawMap();
+  if(new URLSearchParams(location.search).get('setup')!=='banshee'){
+    try{
+      const saved=await loadLocalModel();
+      if(saved && typeof saved.obj==='string' && typeof saved.mtl==='string' && typeof saved.name==='string'){
+        importedSource=saved;el('import-up').value=saved.up==='z'?'z':'y';el('import-reverse').checked=!!saved.reverse;
+        try{applyLocalCar();el('import-status').textContent+=' Восстановлено из этого браузера.';}catch{importedSource=null;}
+      }
+    }catch{/* Browser storage is optional; the original car still works. */}
+  }
   start.disabled = false;
   start.innerHTML = 'Войти в город <span aria-hidden="true">↗</span>';
   raf = requestAnimationFrame(frame);
+  if(new URLSearchParams(location.search).get('setup')==='banshee'){
+    history.replaceState(null,'',location.pathname);
+    importDialog.showModal();
+    const result=await tryBanshee();
+    if(result.ok){importDialog.close();start.click();notify(result.persisted?'Banshee установлена и сохранена в браузере.':'Banshee установлена до перезагрузки: хранилище недоступно.');}
+  }
 }).catch(fail);

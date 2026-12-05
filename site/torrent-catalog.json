@@ -6,9 +6,9 @@
     "games": 236,
     "storefront": 20,
     "collection": 216,
-    "files": 2254,
-    "totalBytes": 60254462,
-    "chunks": 428,
+    "files": 2267,
+    "totalBytes": 60583543,
+    "chunks": 429,
     "blockedFiles": 5
   },
   "games": [
@@ -21,11 +21,11 @@
       "play": "polycity/index.html",
       "cover": "polycity/cover.svg",
       "dir": "polycity",
-      "infoHash": "98f5b3c3499bffe6fca7de21466148c9f037eca25834742cb528bb06dd611f5f",
-      "totalSize": 5839470,
+      "infoHash": "b525393c0301d6e544fc533056e9420d45eabd4bbb5801e1abb4b5f2bd6eb2fb",
+      "totalSize": 6168551,
       "chunkSize": 262144,
-      "chunkCount": 23,
-      "fileCount": 75,
+      "chunkCount": 24,
+      "fileCount": 88,
       "files": [
         {
           "path": "asset-references.js",
@@ -68,6 +68,16 @@
           "sha256": "da07fc0553aed7e5e486741b59d00dc0ba406b7aca148e76268d14fa74a5d106"
         },
         {
+          "path": "dff-car.js",
+          "size": 4644,
+          "sha256": "a88af0cb2112f40f871027a55c4c26b53432515b7d4c90247ab59c10f284ec35"
+        },
+        {
+          "path": "dff-worker.js",
+          "size": 216,
+          "sha256": "799c7834ecba184c3e3a9dc24d2e109942d54f3cfe4b2d604b574819ac43397b"
+        },
+        {
           "path": "drive-camera.js",
           "size": 755,
           "sha256": "9a121be7468169203c890e49f667cd92cd13c26bedecc32ec38eac83bdac154b"
@@ -104,8 +114,8 @@
         },
         {
           "path": "index.html",
-          "size": 15986,
-          "sha256": "c75e79ebf0f3839c400322ef56b9722dfaeeae84c9efaf17373cea99683de916"
+          "size": 19400,
+          "sha256": "4a570cb78883f86b452fbd776cae689958235773be6677e80878f8cbd5282a5c"
         },
         {
           "path": "indoor-life.js",
@@ -118,14 +128,34 @@
           "sha256": "e75924516661941a041f16f1d323f2b0decebc85e30d9019e65a4954c291ae04"
         },
         {
+          "path": "kenney-car-data.js",
+          "size": 271067,
+          "sha256": "25b511a91434490f59a693aadac066c696d25a43c5fa20db3d332e364af987ab"
+        },
+        {
+          "path": "kenney-cars.js",
+          "size": 1067,
+          "sha256": "164c47fd6f59a63c1e0a18da2cb794a72bb2db28b588fa803262f80c8909b647"
+        },
+        {
           "path": "lettering.js",
           "size": 1986,
           "sha256": "7faa6b336c7e47aa1d716cfbf07e12427d79bf6ab516db68610e9f687ca1e5f6"
         },
         {
+          "path": "local-car-import.js",
+          "size": 4822,
+          "sha256": "4432c8322fc88cfa48e60749aa1c83a1747425a753c0008360e2d82b64634a39"
+        },
+        {
+          "path": "local-model-store.js",
+          "size": 1294,
+          "sha256": "ed73944af504395921ad269da396b8c8d8308511ce2f39da68ba870a6c840d7b"
+        },
+        {
           "path": "main.js",
-          "size": 79022,
-          "sha256": "c40d93cdb6885d11d30d57af799c202b3b23dd7f29bb9b8cf12c64ab8e46eec6"
+          "size": 88850,
+          "sha256": "cf858053581a5269ce1c4d86d81629d36916108199f1da2bb3a678fae80e0181"
         },
         {
           "path": "navigation.js",
@@ -136,6 +166,11 @@
           "path": "npcs.js",
           "size": 2801,
           "sha256": "40ab769799a9bb1393db239e1d3786ce5255571d956eb6ce2cc356a26693a437"
+        },
+        {
+          "path": "one-click.html",
+          "size": 2940,
+          "sha256": "71746e39391885b46ac0b6c0147cc650f4078d7d2b8224182e14d816b8fa5d4e"
         },
         {
           "path": "photo-character.js",
@@ -354,8 +389,8 @@
         },
         {
           "path": "style.css",
-          "size": 21747,
-          "sha256": "c3326be8db02a28d191596cb87c54ad373cc09ddf455b3afe6eca8088986a9d4"
+          "size": 22735,
+          "sha256": "2cda4a811161eaa2110313beeca443f5322719ca1bff2f61b5e4dae72bbe7736"
         },
         {
           "path": "taxi.js",
@@ -363,14 +398,44 @@
           "sha256": "c5f08439b02048c33d810f092d3259df403a828d7d0ca8e3ae98c525de0b8b77"
         },
         {
+          "path": "third-party/dff-reader/ChunkType.js",
+          "size": 2071,
+          "sha256": "9983f75d984d4ef1004d7e7c2d8a206ecf4b299ef1bea0a1937abeb14bd5b690"
+        },
+        {
+          "path": "third-party/dff-reader/LICENSE.txt",
+          "size": 1066,
+          "sha256": "b8e3159bb3cef454768bbbce39bec8c2e37557847dbcea50e46fe6ec28843dd7"
+        },
+        {
+          "path": "third-party/dff-reader/Reader.js",
+          "size": 21736,
+          "sha256": "b84a25b8db8dab1884859f827e073359c446bda9b82b823d61a24b4bf990f755"
+        },
+        {
+          "path": "third-party/kenney-car-kit/LICENSE.txt",
+          "size": 585,
+          "sha256": "9fe39c30994a8bc5c5a2fdcfea4e262b11528c045a46a55584295ffdb2abb17c"
+        },
+        {
+          "path": "tools/convert-kenney-cars.mjs",
+          "size": 2476,
+          "sha256": "1a5e0f5505cad64824043ad9697b4f9493f11559afd5b420569b19d0d310829b"
+        },
+        {
           "path": "touch-input.js",
           "size": 1116,
           "sha256": "dc1f2349b5994b83ba6205033b4f1c5389fb1579094a4ee12e8d6a985cfcff00"
         },
         {
+          "path": "traffic-theft.js",
+          "size": 983,
+          "sha256": "05f492637b7951a53837993875b96d7ae21001cde16540e8824c27f53d6ad41f"
+        },
+        {
           "path": "traffic.js",
-          "size": 2905,
-          "sha256": "08c63431ec7d74769ff1c2f03aee285976bb01dc5f971da12b286bb4630b8c5a"
+          "size": 3068,
+          "sha256": "4dc9ea9b6b8afd5ce2cd01fbf5f5353b563ba26771827c9fa580a89a9ec1854f"
         },
         {
           "path": "vehicle-job.js",
@@ -379,8 +444,8 @@
         },
         {
           "path": "vehicles.js",
-          "size": 2826,
-          "sha256": "70ef19af2b6df2ffec40cce247cb7cede78d77e4dc1dde1199e955a30f5df1df"
+          "size": 3518,
+          "sha256": "0ae81b3d97faf90c343371367836edc475d12fc351b1fef89f0f25e4f0d8b95b"
         },
         {
           "path": "walk-route.js",
@@ -399,8 +464,8 @@
         },
         {
           "path": "world.js",
-          "size": 53506,
-          "sha256": "da93415c1a749ea36fccec0a85e8018f95ec0d63dd173549b0588d3e015de4b5"
+          "size": 52535,
+          "sha256": "975a2e776cbec16d5476f69a87a0b51ecaa8cce5d1aa77a6a094a6a0b7d7dea3"
         }
       ],
       "blocked": [],

@@ -651,3 +651,14 @@ test('житель ходит по свободному коридору все�
   const near=nearestNpc([{...FLOOR_NPC,...frozen}],{x:frozen.x,y:frozen.y-1});
   assert.equal(near.id,FLOOR_NPC.id);assert.equal(near.y,frozen.y);
 });
+
+test('новые машины стоят на свободной дороге и не перекрывают друг друга',()=>{
+  for(const car of city.fleet){
+    for(const offset of [-1.03,0,1.03]){
+      const x=car.x+Math.sin(car.yaw)*offset,y=car.y+Math.cos(car.yaw)*offset;
+      assert.equal(blocked(city,x,y,.94),false,car.id);
+    }
+    for(const other of city.fleet)if(other!==car)assert.equal(vehicleBlocks(other,car.x,car.y,1.8),false,`${car.id}/${other.id}`);
+    assert.ok(city.actors.some(a=>a.id===`car-owned:${car.id}`));
+  }
+});
