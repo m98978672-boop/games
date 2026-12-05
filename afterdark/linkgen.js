@@ -1,18 +1,13 @@
 'use strict';
 /* ============================================================================
-   AfterDark Video — автоматический движок поиска видео по всему интернету.
-   Все движки проверены вживую (JSONP + CORS + проксированные превью):
-   - YouTube: Piped (api.piped.private.coffee) + Invidious с cors:true/api:true
-     (yt.chocolatemoo53.com + автообнаружение живых узлов через api.invidious.io)
-     с проксированными превью и зеркалом плеера!
-   - Dailymotion: JSONP + CORS, family_filter=false/true
-   - Apple / iTunes HD: JSONP, клипы и трейлеры, прямое HTML5 1080p MP4 видео
-   - Rutube: client=wdp (русские и мировые видео, встроенный плеер)
-   - Odysee / LBRY: lighthouse.odysee.tv GET (без цензуры, встроенный плеер)
-   - PeerTube / SepiaSearch: nsfw=both/false + резервные узлы
-   - Coub: короткие видео с прямым MP4 и звуком
-   - Internet Archive: JSONP + CORS (фильмы, сериалы, клипы)
-   - Wikimedia Commons: JSONP + CORS (прямые WebM потоки)
+   AfterDark Video v6 — скоростной автоматический видеопоисковик по интернету.
+   - Живые подсказки поиска (YouTube Suggest JSONP — мгновенно, без CORS)
+   - 9 живых проверенных видео-движков с потоковой выдачей:
+     YouTube (Piped + Invidious cors:true + 3 зеркала плеера), Dailymotion (JSONP),
+     Apple/iTunes HD (JSONP 1080p MP4), PeerTube (+ 3 узла), Odysee (GET),
+     Internet Archive (JSONP), Wikimedia (JSONP WebM), Rutube (client=wdp), Coub (MP4)
+   - Умное ранжирование по релевантности запроса + клиентские фильтры
+   - Живой подбор похожих видео для плеера
    ========================================================================== */
 
 (function initLinkGen() {
@@ -24,7 +19,7 @@
   };
 
   const CATEGORIES = [
-    { id: 'Все', label: 'Все видео', icon: '✦', query: '', ruQuery: 'популярные видео', enQuery: 'popular music video', dmChannel: '', peertubeCat: null, archiveQ: '', itunesMedia: 'musicVideo', color: ['#2688eb', '#ff3366'] },
+    { id: 'Все', label: 'Все видео', icon: '✦', query: '', ruQuery: 'популярные видео 2026', enQuery: 'popular music video', dmChannel: '', peertubeCat: null, archiveQ: '', itunesMedia: 'musicVideo', color: ['#2688eb', '#ff3366'] },
     { id: 'Кино и сериалы', label: 'Кино и сериалы', icon: '🎬', query: 'фильм трейлер кино', ruQuery: 'фильм трейлер 2026', enQuery: 'movie trailer cinema', dmChannel: 'shortfilms', peertubeCat: 2, archiveQ: 'feature_films OR cinema', itunesMedia: 'movie', color: ['#e11d48', '#8b5cff'] },
     { id: 'Музыка', label: 'Музыка', icon: '🎵', query: 'музыка клип', ruQuery: 'музыка клипы новинки', enQuery: 'official music video', dmChannel: 'music', peertubeCat: 1, archiveQ: 'music video OR concert', itunesMedia: 'musicVideo', color: ['#ec4899', '#3b82f6'] },
     { id: 'Игры', label: 'Игры', icon: '🎮', query: 'игры прохождение', ruQuery: 'игры прохождение геймплей', enQuery: 'gameplay walkthrough', dmChannel: 'videogames', peertubeCat: 7, archiveQ: 'gameplay OR videogame', itunesMedia: 'musicVideo', color: ['#8b5cff', '#06b6d4'] },
@@ -44,6 +39,19 @@
     { id: '18+ Без фильтра', label: '18+ Без фильтра', icon: '🔞', query: 'night dance club', ruQuery: 'ночной клуб танцы шоу', enQuery: 'night dance club neon', dmChannel: 'lifestyle', peertubeCat: null, archiveQ: 'night OR dance OR neon', itunesMedia: 'musicVideo', nsfw: true, color: ['#ff2e63', '#7c3aed'] },
   ];
 
+  const TRENDING_QUERIES = [
+    'космос документальный 4k',
+    'новинки музыки 2026 клипы',
+    'трейлеры фильмов 2026',
+    'minecraft прохождение',
+    'дрифт суперкары',
+    'природа 4k релакс',
+    'нейросети и технологии',
+    'лучшие голы футбол',
+    'аниме AMV',
+    'стендап комедия',
+  ];
+
   const CATEGORY_MAP = new Map(CATEGORIES.map((c) => [c.id, c]));
 
   const WEB_PLATFORMS = [
@@ -58,7 +66,6 @@
     { id: 'vimeo', name: 'Vimeo', badge: 'Vimeo', color: ['#1ab7ea', '#0e7490'], buildUrl: (ctx) => `https://vimeo.com/search?q=${encodeURIComponent(ctx.query)}` },
   ];
 
-  // Живые проверенные узлы Piped и Invidious (с cors:true и api:true)
   const PIPED_INSTANCES = [
     'https://api.piped.private.coffee',
     'https://pipedapi.kavin.rocks',
@@ -216,7 +223,6 @@
     return res.json();
   }
 
-  // Гонка JSONP (0 CORS!) и прямого CORS fetch
   async function fetchJsonRace(directUrl, opts = {}) {
     const { jsonpUrl = directUrl, jsonpParam = '', timeoutMs = 10000, signal } = opts;
     const racers = [];
@@ -225,6 +231,29 @@
     }
     racers.push(fetchJsonDirect(directUrl, timeoutMs, signal));
     return Promise.any(racers);
+  }
+
+  /* ---------------- Живые подсказки поиска (YouTube Suggest JSONP) ---------------- */
+  const suggestCache = new Map();
+  async function fetchSearchSuggestions(query, signal) {
+    const q = String(query || '').trim();
+    if (q.length < 2 || /^https?:\/\//i.test(q)) return [];
+    const key = q.toLowerCase();
+    const hit = suggestCache.get(key);
+    if (hit && Date.now() - hit.at < 300_000) return hit.items;
+    try {
+      const url = `https://suggestqueries.google.com/complete/search?client=youtube&ds=yt&hl=ru&q=${encodeURIComponent(q)}`;
+      const data = await jsonpFetch(url, 'callback', 3200, signal);
+      const raw = Array.isArray(data?.[1]) ? data[1] : [];
+      const items = raw
+        .map((row) => (Array.isArray(row) ? String(row[0] || '') : String(row || '')).trim())
+        .filter((s) => s && s.toLowerCase() !== key)
+        .slice(0, 8);
+      suggestCache.set(key, { at: Date.now(), items });
+      return items;
+    } catch {
+      return [];
+    }
   }
 
   // Автообнаружение живых Invidious-инстансов с включёнными API и CORS
@@ -247,7 +276,7 @@
         invidiousDynamicHosts = hosts;
         invidiousFetchedAt = Date.now();
       }
-    } catch { /* используем проверенный резерв */ }
+    } catch { /* резерв */ }
     return hosts;
   }
 
@@ -379,6 +408,7 @@
             platform: 'YouTube',
             embedUrl: `https://www.youtube.com/embed/${id}?autoplay=1`,
             mirrorEmbedUrl: `https://yt.chocolatemoo53.com/embed/${id}?autoplay=1`,
+            pipedEmbedUrl: `https://piped.private.coffee/embed/${id}`,
             poster: `https://yt.chocolatemoo53.com/vi/${id}/hqdefault.jpg`,
             orientation: u.pathname.startsWith('/shorts/') ? 'portrait' : 'landscape',
           };
@@ -519,17 +549,65 @@
     return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   }
 
+  /* ---------------- Умное ранжирование и клиентская фильтрация ---------------- */
+  function scoreVideo(v, query) {
+    const q = String(query || '').trim().toLowerCase();
+    let score = 0;
+    const providerWeight = {
+      YouTube: 35, Rutube: 30, 'HD Клипы': 28, Dailymotion: 24,
+      PeerTube: 18, Odysee: 16, Coub: 14, 'Archive.org': 12, Wikimedia: 10,
+    };
+    score += providerWeight[v.provider] || 10;
+    if (v.poster && !v.poster.startsWith('data:')) score += 8;
+    if (v.views > 0) score += Math.min(20, Math.log10(v.views + 1) * 3.2);
+    if (q) {
+      const title = String(v.title || '').toLowerCase();
+      const ch = String(v.channel || '').toLowerCase();
+      if (title.includes(q)) score += 60;
+      if (ch.includes(q)) score += 35;
+      const words = q.split(/\s+/).filter((w) => w.length > 1);
+      let hits = 0;
+      for (const w of words) {
+        if (title.includes(w)) { score += 18; hits += 1; }
+        else if (ch.includes(w)) { score += 10; hits += 1; }
+      }
+      if (words.length && hits === words.length) score += 28;
+    }
+    return score;
+  }
+
+  function rankAndFilterVideos(items, state, providerFilter = 'all') {
+    let list = Array.isArray(items) ? [...items] : [];
+    if (providerFilter && providerFilter !== 'all') {
+      list = list.filter((v) => v.provider === providerFilter);
+    }
+    if (state.length === 'short') list = list.filter((v) => !v.duration || v.duration <= 240);
+    if (state.length === 'mid') list = list.filter((v) => !v.duration || (v.duration >= 180 && v.duration <= 960));
+    if (state.length === 'long') list = list.filter((v) => !v.duration || v.duration >= 900);
+    if (state.format === 'portrait') {
+      const p = list.filter((v) => v.orientation === 'portrait');
+      if (p.length) list = p;
+    }
+
+    const q = String(state.query || '').trim();
+    if (state.sort === 'new') list.sort((a, b) => (a.addedDaysAgo ?? 999) - (b.addedDaysAgo ?? 999));
+    else if (state.sort === 'rating') list.sort((a, b) => (b.rating || 0) - (a.rating || 0) || (b.views || 0) - (a.views || 0));
+    else if (state.sort === 'long') list.sort((a, b) => (b.duration || 0) - (a.duration || 0));
+    else if (state.sort === 'short') list.sort((a, b) => (a.duration || 99999) - (b.duration || 99999));
+    else if (state.sort === 'az') list.sort((a, b) => String(a.title || '').localeCompare(String(b.title || ''), 'ru'));
+    else list.sort((a, b) => scoreVideo(b, q) - scoreVideo(a, q));
+
+    return list;
+  }
+
   /* ---------------- Живые проверенные видео-движки ---------------- */
   const webSearchCache = new Map();
 
-  // 1. YouTube через проверенные Piped (api.piped.private.coffee) и Invidious (yt.chocolatemoo53.com + автопоиск)
-  //    ВАЖНО: при текстовом поиске используем relevance (чтобы находились даже личные видео с малыми просмотрами!)
-  //    и сохраняем проксированные превью + зеркало плеера!
+  // 1. YouTube через проверенные Piped + Invidious (с 3 зеркалами плеера и проксированными превью)
   async function searchYouTubePublic(state, page = 0, signal) {
     const ctx = buildContext(state);
     const q = ctx.cleanQuery || ctx.catMeta?.ruQuery || 'популярные видео';
     const invHosts = await getInvidiousApiHosts(signal);
-    // При явном текстовом поиске и стандартной сортировке ищем по релевантности!
     const sortInv = ctx.cleanQuery && state.sort === 'popular'
       ? 'relevance'
       : ({ popular: 'view_count', new: 'upload_date', rating: 'rating' }[state.sort] || 'relevance');
@@ -544,7 +622,6 @@
         const channel = String(it.uploaderName || 'YouTube').trim();
         const pubMs = it.uploaded > 0 ? Number(it.uploaded) : Date.now();
         const addedDaysAgo = Math.max(0, Math.floor((Date.now() - pubMs) / 86400000));
-        // Берём проксированное превью Piped — оно грузится даже там, где YouTube замедлен!
         const poster = isSafeExternalUrl(it.thumbnail) ? it.thumbnail : `https://yt.chocolatemoo53.com/vi/${vidId}/hqdefault.jpg`;
         return {
           id: `web-yt-${vidId}`,
@@ -558,6 +635,7 @@
           sources: [],
           embedUrl: `https://www.youtube.com/embed/${vidId}?autoplay=1`,
           mirrorEmbedUrl: `https://yt.chocolatemoo53.com/embed/${vidId}?autoplay=1`,
+          pipedEmbedUrl: `https://piped.private.coffee/embed/${vidId}`,
           externalUrl: `https://www.youtube.com/watch?v=${vidId}`,
           channel,
           provider: 'YouTube',
@@ -582,9 +660,7 @@
         const thumbs = Array.isArray(it.videoThumbnails) ? it.videoThumbnails : [];
         const hq = thumbs.find((t) => t.quality === 'high' || t.quality === 'medium') || thumbs[0];
         const rawThumb = hq?.url || '';
-        const poster = isSafeExternalUrl(rawThumb)
-          ? rawThumb
-          : `${hostBase}/vi/${vidId}/hqdefault.jpg`;
+        const poster = isSafeExternalUrl(rawThumb) ? rawThumb : `${hostBase}/vi/${vidId}/hqdefault.jpg`;
         return {
           id: `web-yt-${vidId}`,
           title,
@@ -597,6 +673,7 @@
           sources: [],
           embedUrl: `https://www.youtube.com/embed/${vidId}?autoplay=1`,
           mirrorEmbedUrl: `${hostBase}/embed/${vidId}?autoplay=1`,
+          pipedEmbedUrl: `https://piped.private.coffee/embed/${vidId}`,
           externalUrl: `https://www.youtube.com/watch?v=${vidId}`,
           channel,
           provider: 'YouTube',
@@ -628,7 +705,7 @@
     return Promise.any(attempts.map((fn) => fn()));
   }
 
-  // 2. Dailymotion Public API (JSONP + CORS — 0 CORS-проблем, family_filter=false/true)
+  // 2. Dailymotion Public API (JSONP + CORS)
   async function searchDailymotion(state, page = 0, signal) {
     const ctx = buildContext(state);
     const params = new URLSearchParams({
@@ -690,7 +767,7 @@
     }).filter(Boolean);
   }
 
-  // 3. Apple / iTunes Video API (JSONP — работает ВЕЗДЕ, прямое 1080p MP4 видео в HTML5-плеере!)
+  // 3. Apple / iTunes HD Video API (JSONP — прямое 1080p MP4 видео в HTML5-плеере!)
   async function searchItunesVideos(state, page = 0, signal) {
     const ctx = buildContext(state);
     const term = ctx.cleanQuery || ctx.catMeta?.enQuery || 'music';
@@ -736,7 +813,7 @@
         orientation: 'landscape',
         poster: isSafeExternalUrl(art) ? art : fallbackPoster,
         fallbackPoster,
-        sources: [{ label: 'HD', src: it.previewUrl }],
+        sources: [{ label: '1080p', src: it.previewUrl }],
         embedUrl: '',
         externalUrl: isSafeExternalUrl(it.trackViewUrl) ? it.trackViewUrl : it.previewUrl,
         channel: artist,
@@ -751,16 +828,11 @@
     }).filter(Boolean);
   }
 
-  // 4. Rutube API с обязательным client=wdp (русские и мировые видео, встроенный плеер)
+  // 4. Rutube API с client=wdp
   async function searchRutube(state, page = 0, signal) {
     const ctx = buildContext(state);
     const q = ctx.cleanQuery || ctx.catMeta?.ruQuery || 'популярные видео';
-    const params = new URLSearchParams({
-      query: q,
-      client: 'wdp',
-      page: String(page + 1),
-      format: 'json',
-    });
+    const params = new URLSearchParams({ query: q, client: 'wdp', page: String(page + 1), format: 'json' });
     if (state.sort === 'new') params.set('ordering', 'created_ts');
     const url = `https://rutube.ru/api/search/video/?${params.toString()}`;
     const json = await fetchJsonDirect(url, 8000, signal);
@@ -803,16 +875,13 @@
     }).filter(Boolean);
   }
 
-  // 5. Odysee / LBRY через простой GET lighthouse.odysee.tv (0 preflight, без цензуры!)
+  // 5. Odysee / LBRY
   async function searchOdysee(state, page = 0, signal) {
     const ctx = buildContext(state);
     const q = ctx.cleanQuery || ctx.catMeta?.enQuery || 'music';
     const params = new URLSearchParams({
-      s: q,
-      size: '14',
-      from: String(page * 14),
-      mediaType: 'video',
-      nsfw: ctx.uncensored ? 'true' : 'false',
+      s: q, size: '14', from: String(page * 14),
+      mediaType: 'video', nsfw: ctx.uncensored ? 'true' : 'false',
     });
     const url = `https://lighthouse.odysee.tv/search?${params.toString()}`;
     const arr = await fetchJsonDirect(url, 9000, signal);
@@ -849,14 +918,12 @@
     }).filter(Boolean);
   }
 
-  // 6. PeerTube (SepiaSearch + 3 резервных инстанса, nsfw=both/false)
+  // 6. PeerTube
   async function searchPeerTube(state, page = 0, signal) {
     const ctx = buildContext(state);
     const q = ctx.cleanQuery || (ctx.catMeta?.enQuery ? ctx.catMeta.enQuery.split(' ')[0] : '');
     const params = new URLSearchParams({
-      count: '14',
-      start: String(page * 14),
-      nsfw: ctx.uncensored ? 'both' : 'false',
+      count: '14', start: String(page * 14), nsfw: ctx.uncensored ? 'both' : 'false',
     });
     if (q) params.set('search', q);
     const sortMap = { popular: '-views', new: '-publishedAt', rating: '-likes', long: '-duration', short: 'duration', az: '-match' };
@@ -925,7 +992,7 @@
     return Promise.any(attempts.map((fn) => fn()));
   }
 
-  // 7. Coub (короткие видео со звуком, прямые MP4!)
+  // 7. Coub
   async function searchCoub(state, page = 0, signal) {
     const ctx = buildContext(state);
     const q = ctx.cleanQuery || ctx.catMeta?.ruQuery?.split(' ')[0] || 'музыка';
@@ -968,7 +1035,7 @@
     }).filter(Boolean);
   }
 
-  // 8. Internet Archive (JSONP + CORS — фильмы, сериалы, клипы)
+  // 8. Internet Archive
   async function searchInternetArchive(state, page = 0, signal) {
     const ctx = buildContext(state);
     const term = ctx.cleanQuery || ctx.catMeta?.archiveQ || 'cinema OR music OR nature';
@@ -977,9 +1044,7 @@
       : `(${term})`;
     const q = `${safeTerm} AND mediatype:(movies)`;
     const sortMap = { popular: 'downloads desc', new: 'publicdate desc', rating: 'downloads desc', long: 'downloads desc', short: 'downloads desc', az: 'titleSorter asc' };
-    const params = new URLSearchParams({
-      q, rows: '14', page: String(page + 1), output: 'json',
-    });
+    const params = new URLSearchParams({ q, rows: '14', page: String(page + 1), output: 'json' });
     if (!ctx.cleanQuery || state.sort !== 'popular') {
       params.set('sort[]', sortMap[state.sort] || 'downloads desc');
     }
@@ -1022,7 +1087,7 @@
     }).filter(Boolean);
   }
 
-  // 9. Wikimedia Commons (JSONP без origin=* и CORS с origin=* — чистый WebM!)
+  // 9. Wikimedia Commons
   async function searchWikimediaVideos(state, page = 0, signal) {
     const ctx = buildContext(state);
     const term = ctx.cleanQuery || (ctx.catMeta?.enQuery?.split(' ')[0]) || 'space';
@@ -1079,7 +1144,7 @@
     const cached = webSearchCache.get(cacheKey);
     if (cached && Date.now() - cached.at < 120_000) {
       if (typeof onBatch === 'function' && cached.data.items.length) {
-        onBatch(cached.data.items, cached.data.stats);
+        onBatch(cached.data.items, cached.data.counts);
       }
       return cached.data;
     }
@@ -1099,7 +1164,7 @@
     const selected = engine === 'all' ? allEngines : allEngines.filter((e) => e.key === engine);
     const seenIds = new Set();
     const collected = [];
-    const statsList = [];
+    const counts = {};
     const errorsList = [];
 
     const runOne = async (eng) => {
@@ -1112,8 +1177,8 @@
           collected.push(it);
         }
         if (fresh.length) {
-          statsList.push(`${eng.name}: ${fresh.length}`);
-          if (typeof onBatch === 'function') onBatch(fresh, [...statsList]);
+          counts[eng.name] = (counts[eng.name] || 0) + fresh.length;
+          if (typeof onBatch === 'function') onBatch(fresh, Object.assign({}, counts));
         }
       } catch (err) {
         if (err?.name === 'AbortError' && signal?.aborted) return;
@@ -1122,9 +1187,8 @@
     };
 
     await Promise.all(selected.map(runOne));
-    if (signal?.aborted) return { items: [], stats: [], errors: [], aborted: true };
+    if (signal?.aborted) return { items: [], stats: [], counts: {}, errors: [], aborted: true };
 
-    // Автоматический повтор по расширенному запросу, если по точному запросу 0 видео
     if (!collected.length && page === 0 && state.query.trim()) {
       const q = state.query.trim();
       const firstWord = q.split(/\s+/)[0];
@@ -1142,17 +1206,51 @@
               collected.push(it);
             }
             if (fresh.length) {
-              statsList.push(`${eng.name}: ${fresh.length}`);
-              if (typeof onBatch === 'function') onBatch(fresh, [...statsList]);
+              counts[eng.name] = (counts[eng.name] || 0) + fresh.length;
+              if (typeof onBatch === 'function') onBatch(fresh, Object.assign({}, counts));
             }
           } catch { /* noop */ }
         }));
       }
     }
 
-    const data = { items: collected, stats: statsList, errors: errorsList, aborted: false };
-    if (collected.length) webSearchCache.set(cacheKey, { at: Date.now(), data });
+    const ranked = rankAndFilterVideos(collected, state);
+    const stats = Object.entries(counts).map(([k, v]) => `${k}: ${v}`);
+    const data = { items: ranked, stats, counts, errors: errorsList, aborted: false };
+    if (ranked.length) webSearchCache.set(cacheKey, { at: Date.now(), data });
     return data;
+  }
+
+  // Живой подбор похожих видео для боковой колонки плеера
+  async function searchRelatedVideos(video, uncensored = true, signal) {
+    if (!video || !video.title) return [];
+    const words = String(video.title)
+      .replace(/[^\p{L}\p{N}\s]+/gu, ' ')
+      .split(/\s+/)
+      .filter((w) => w.length > 2)
+      .slice(0, 4)
+      .join(' ');
+    const query = words || video.channel || video.category || 'популярные видео';
+    const relState = {
+      category: 'Все', query, tags: [], format: 'all', length: 'all',
+      quality: 'all', sort: 'popular', uncensored, webEngine: 'all',
+    };
+    const results = [];
+    const seen = new Set([video.id]);
+    const tasks = [
+      searchYouTubePublic(relState, 0, signal).catch(() => []),
+      searchDailymotion(relState, 0, signal).catch(() => []),
+    ];
+    const settled = await Promise.all(tasks);
+    for (const arr of settled) {
+      for (const it of arr || []) {
+        if (it && !seen.has(it.id)) {
+          seen.add(it.id);
+          results.push(it);
+        }
+      }
+    }
+    return results.slice(0, 12);
   }
 
   /* ---------------- Карточки видеохостингов и шаблонов ---------------- */
@@ -1327,6 +1425,7 @@
 
   window.AfterDarkLinkGen = {
     CATEGORIES,
+    TRENDING_QUERIES,
     WEB_PLATFORMS,
     DEFAULT_SOURCES,
     toSlug,
@@ -1337,7 +1436,10 @@
     parseFilterHash,
     parseVideoEmbedUrl,
     generatePreviewDataUrl,
+    fetchSearchSuggestions,
+    rankAndFilterVideos,
     searchInternetVideos,
+    searchRelatedVideos,
     generateTemplateCards,
     fetchFeedSource,
     clearFeedCache,
