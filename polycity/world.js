@@ -1,12 +1,15 @@
+import { createPoliceCar } from './police-car.js?v=pursuit1';
+import { indoorPatrol } from './indoor-life.js';
+import { createImpactEffects, impactParticle } from './impact-effects.js';
 import { shopCustomerRoute } from './shop-customers.js';
 import { CITY_NPCS, FLOOR_NPC } from './npcs.js';
 import { STASHES } from './side-activities.js';
 import { SHOPS, shelf, till, shopEntrance } from './economy.js';
-import { walkingStyle } from './walking-style.js';
+import { walkingStyle } from './walking-style.js?v=life2';
 import { createStreetCombat, provoke, stepStreetCombat } from './street-combat.js';
 import { STREET_MODELS, buildStreetModel } from './street-models.js';
 import { buildCabin } from './ratcore-assets.js';
-import { createResident, hitResident, stepResident, residentAnimation } from './street-life.js';
+import { createResident, hitResident, startleResident, stepResident, residentAnimation } from './street-life.js';
 import { VAN_START, DELIVERY, GARAGE, createDelivery } from './delivery.js';
 import { floorSurface } from './floor-surface.js';
 import { RING } from './sparring.js';
@@ -14,8 +17,9 @@ import { floorCount, FLOOR_WALLS, buildingInterior } from './floors.js';
 import { pixelStrokes } from './lettering.js';
 import { clipBoxJoints } from './joints.js';
 import { FERRY_STOPS, FERRY_X, ferryState } from './ferry.js';
-import { makeCar, carPose, signal, pedestrianProgress } from './traffic.js';
-import { createFleet } from './vehicles.js';
+import { makeCar, carPose, signal, pedestrianProgress } from './traffic.js?v=theft1';
+import { kenneyCarRecipe } from './kenney-cars.js';
+import { createFleet } from './vehicles.js?v=theft1';
 export const SIZE = 320;
 export const CELL = 32;
 export const HALF = SIZE / 2;
@@ -27,15 +31,15 @@ export const PLACES = [
   { x: -16, y: -48, name: 'Мастерская района', legacyName: 'Павильон света', kind: 'МАСТЕРСКАЯ', color: '#746a5e' },
   { x: -48, y: 48, name: 'Городская лавка', legacyName: 'Музей полигона', kind: 'ЛАВКА', color: '#7a7765' },
 ];
-const STREET = '#69747a', WALK = '#b0b2a6', PARK = '#8caa88', PALE = '#d7d5c7';
-const BUILDINGS = ['#a4a090', '#c2ad8d', '#84918c', '#a66e52', '#809198', '#a3958e'];
+const STREET = '#555a5a', WALK = '#999890', PARK = '#70816c', PALE = '#b9b6aa';
+const BUILDINGS = ['#969287', '#a99b89', '#858981', '#966e5d', '#78858a', '#918a82'];
 export function checked(result) {
   if (!result.ok) throw new Error(`${result.error.code}: ${result.error.message}`);
   return result.data;
 }
 
-export function createCity(T, rng) {
-  const residents = [], streetLabels = [];
+export function createCity(T, rng, {photoHead=null,photoBollard=null}={}) {
+  const residents = [], streetLabels = [], pedestrianMeshes = new Map();
   const cars = [], chunks = [], actors = [], map = [], interiors = [], entries = [], floorCache = new Map(), cells = new Map();
   const box = (w, h, d, color) => ({ shape: 'box', w, h, d, color });
   const round = (shape, radius, h, color, segments = 8) => ({ shape, radius, h, color, segments });
@@ -49,23 +53,31 @@ export function createCity(T, rng) {
       add(ops, box(stroke.w, pixel, .035, color), x - side * stroke.x, y + side * (depth / 2 - .0175), h + pixel + stroke.h);
     }
   }
-  function model(id, ops, x, y, h = 1, yaw = 0, tag, stitch = false) {
-    const mesh = checked(T.build.fromRecipe({ modelId: id, ops: clipBoxJoints(ops), preserveColors: true, stitch }));
+  function model(id, ops, x, y, h = 1, yaw = 0, tag, stitch = false, share = false) {
+    // Identically dressed crowds share sealed RatCore meshes and GPU buffers,
+    // while every entity keeps its own pose and interactions.
+    const key=share?JSON.stringify(ops):null;
+    let mesh=key && pedestrianMeshes.get(key);
+    if(!mesh){
+      mesh=checked(T.build.fromRecipe({ modelId: id, ops: clipBoxJoints(ops), preserveColors: true, stitch }));
+      if(key)pedestrianMeshes.set(key,mesh);
+    }
     checked(T.build.placeEntity({ id, mesh, x, y, h, yaw, tag }));
     return id;
   }
   function actor(id, ops, x, y, h, pose) {
-    model(id, ops, x, y, h, 0, id.startsWith('car-') ? 'vehicle-material' : id.startsWith('van-') ? 'vehicle-lamps' : undefined);
+    model(id, ops, x, y, h, 0, id.startsWith('car-') ? 'vehicle-material' : id.startsWith('van-') ? 'vehicle-lamps' : undefined, false, /^(walk-|cross:)/.test(id));
     actors.push({ id, pose });
   }
   function tree(ops, walls, x, y, scale = 1, broadleaf = false) {
     walls.push({ x, y, w: .48 * scale, d: .48 * scale });
-    add(ops, round('cylinder', .24 * scale, 2 * scale, '#8d7363', 5), x, y, .12);
-    if (broadleaf) {
-      add(ops, round('sphere', 1.54 * scale, 3.08 * scale, '#769775', 8), x, y, .12 + 1.96 * scale);
-      return;
-    }
-    add(ops, round('cone', 1.7 * scale, 4.05 * scale, '#608f7b', 7), x, y, .12 + 2 * scale);
+    add(ops, round('cylinder', .24 * scale, 3.70 * scale, '#776657', 8), x, y, .12);
+    // Layered, uneven deciduous crowns, including parks: no giant cone trees.
+    const crown=broadleaf
+      ? [[0,0,1.02,3.55,'#526c54'],[-.76,-.1,.78,3.13,'#5e7559'],[.70,.14,.81,3.22,'#4d674e'],[.05,.67,.77,3.10,'#64795c']]
+      : [[0,0,.94,3.63,'#4d6550'],[-.60,.20,.72,3.14,'#5b7154'],[.59,-.25,.76,3.25,'#485f4b'],[-.13,-.56,.68,3.16,'#617358']];
+    for (const [dx,dy,r,h,col] of crown)
+      add(ops,round('sphere',r*scale,r*1.85*scale,col,9),x+dx*scale,y+dy*scale,.12+h*scale);
   }
   function park(ops, walls, x, y, civic) {
     add(ops, box(22, .12, 22, PARK), 0, 0, .13);
@@ -177,6 +189,15 @@ export function createCity(T, rng) {
     wall(.46, 5.7, 15, PALE, -8, 0, .25, true);
     wall(.46, 5.7, 15, PALE, 8, 0, .25, true);
     wall(16, 5.7, .46, PALE, 0, 7.5, .25, true);
+    // Side elevations: framed shop windows break up the blank concrete walls.
+    // They sit just outside the wall (the interior wall remains solid).
+    for (const side of [-1,1]) for (const wy of [-4.8,0,4.8]) {
+      const face=side*8.23;
+      deco(.06,1.55,2.5,'#708a91',face+side*.03,wy,2.05);
+      for (const end of [-1,1]) deco(.10,1.64,.075,'#525e5d',face+side*.08,wy+end*1.25,2.00);
+      for (const height of [2.0,3.60]) deco(.10,.075,2.57,'#525e5d',face+side*.08,wy,height);
+      deco(.10,1.55,.06,'#525e5d',face+side*.08,wy,2.05);
+    }
     for (const s of [-1, 1]) {
       wall(6, 5.7, .46, PALE, s * 5, -7.5, .25, true);
       deco(4.5, 2, .12, '#628895', s * 5, -7.76, 2.05);
@@ -189,7 +210,7 @@ export function createCity(T, rng) {
     wall(17, .43, 16.2, color, 0, 0, 5.95);
     wall(11, .62, 10, '#738f92', 0, .4, 6.38);
     wall(7, .33, 7, PALE, 0, .4, 7);
-    deco(3.5, .027, 14.7, '#b6c7bc', 0, -.1, .39);
+    deco(3.5, .027, 14.7, '#b6c7bc', 0, -.1, .223);
     deco(2.8, 1.1, 1.4, '#718491', 0, 5.95, .25, true);
     for (const side of [-1, 1]) {
       deco(.26, 3.2, .55, color, side * 2.3, -9.3, .25, true);
@@ -294,8 +315,7 @@ export function createCity(T, rng) {
       retailDisplays.push({id,entities,x:p.x,y:p.y,name});
     }
   }
-  let parkPropIndex = 0;
-  const streetMeshes = STREET_MODELS.map(recipe=>buildStreetModel(T.build,recipe,checked));
+  const streetMeshes = STREET_MODELS.map((recipe,i)=>i===8 && photoBollard ? photoBollard : buildStreetModel(T.build,recipe,checked));
   for (let j = -5; j < 5; j++) for (let i = -5; i < 5; i++) {
     const x = i * CELL + CELL / 2, y = j * CELL + CELL / 2, key = `${i},${j}`;
     const base = [], near = [], far = [], walls = [], footprints = [], nearProps = [];
@@ -318,31 +338,16 @@ export function createCity(T, rng) {
     }
     else if (isPark) {
       park(base, walls, x, y, Math.abs(i) < 2 && Math.abs(j) < 2);
-      const solid = (w,h,d, color, px,py,z) => {
-        add(near,box(w,h,d,color),px,py,z);
-        walls.push({x:px,y:py,w,d});
-      };
-      // Actual furniture footprints, not one invisible rectangle over the whole park.
-      solid(1.17,.94,.7,'#826346',-5,-5,.27);
-      add(near,box(1.25,.09,.77,'#aa845c'),-5,-5,1.21);
-      const index=i===-1&&j===-1?0:parkPropIndex++%STREET_MODELS.length;
-      const recipe=STREET_MODELS[index], px=i===-1&&j===-1?4.8:-4.8, py=5.1;
-      const prop=`park-photo:${key}`;
-      checked(T.build.placeEntity({id:prop,mesh:streetMeshes[index],x:x+px,y:y+py,h:1.27}));
-      nearProps.push(prop);
-      streetLabels.push({x:x+px,y:y+py,name:recipe.name});
-      walls.push({x:px,y:py,w:recipe.bounds.x[1]-recipe.bounds.x[0],d:recipe.bounds.z[1]-recipe.bounds.z[0]});
-      solid(.48,.87,.52,'#576b63',5.7,-5,.27);
-      add(near,box(.54,.09,.56,'#414e48'),5.7,-5,1.14);
-      for(const side of [-1,1]) solid(.17,2.15,.17,'#576b63',5+side*.8,6,.27);
-      add(near,box(2.16,.16,1.05,'#87624e'),5,6,2.42);
+      // Existing benches, paths and trees form the park. Remove the former
+      // rotating assortment of boxes, kiosks and poles with no clear purpose.
+
     }
     else {
       const height = 7 + 15 * rng() + Math.max(0, 4 - Math.hypot(i, j)) * 4.9;
       tower(near, far, walls, footprints, -4.9, 2.4, 10.3, 13, height, BUILDINGS[Math.floor(rng() * BUILDINGS.length)], i - j, x, y);
       tower(near, far, walls, footprints, 5.8, -2.6, 7.9, 12.7, 4.5 + 12 * rng(), BUILDINGS[Math.floor(rng() * BUILDINGS.length)], j + i, x, y);
-      tree(near, walls, -7.5, -8.4, .64);
-      tree(near, walls, 7.8, 7.7, .72);
+      tree(near, walls, -7.5, -8.4, .64, true);
+      if ((i * 3 + j * 5) % 3 === 0) tree(near, walls, 7.8, 7.7, .72, true);
     }
     for (const [lx, ly] of [[10.5, -9], [-10.5, 9]]) {
       walls.push({ x: lx, y: ly, w: .16, d: .16 });
@@ -382,17 +387,19 @@ export function createCity(T, rng) {
         }
       }
     }
-    if (!isPark) {
-      const index=place ? (place.kind==='КАФЕ'?5:place.kind==='КНИГИ'?3:0) : ((i*7+j*11)%STREET_MODELS.length+STREET_MODELS.length)%STREET_MODELS.length;
-      // Two furniture strips, kept away from entrances and the through lane.
+    if (!isPark && (place || ((i*3+j)%4+4)%4===0)) {
+      // A few identifiable street fixtures, rather than every model being
+      // scattered in every block: shop seating/mailboxes, bins and bollards.
+      const index=place ? (place.kind==='КАФЕ'?5:place.kind==='КНИГИ'||place.kind==='ПОЧТА'?3:6) : [6,3,8][((i+j)%3+3)%3];
       const candidates=place ? [[-8.7,-9.7],[8.7,-9.7]] : [[-4.8,-9.1],[4.8,9.3],[-3,-10.2]];
-      for (const [slot,type] of [index, place?8:(index+3)%STREET_MODELS.length].entries()) {
+      const types=place?[index,8]:[index];
+      for (const [slot,type] of types.entries()) {
         const recipe=STREET_MODELS[type];
         const w=recipe.bounds.x[1]-recipe.bounds.x[0], d=recipe.bounds.z[1]-recipe.bounds.z[0];
         const point=candidates.find(([px,py])=>!walls.some(o=>Math.abs(px-o.x)<(w+o.w)/2+.24 && Math.abs(py-o.y)<(d+o.d)/2+.24));
         if(!point) continue;
         const [px,py]=point, id=`street-photo:${key}:${slot}`;
-        checked(T.build.placeEntity({id,mesh:streetMeshes[type],x:x+px,y:y+py,h:1.25}));
+        checked(T.build.placeEntity({id,mesh:streetMeshes[type],x:x+px,y:y+py,h:1.25-streetMeshes[type].bounds.minY}));
         walls.push({x:px,y:py,w,d});
         nearProps.push(id);
         streetLabels.push({x:x+px,y:y+py,name:recipe.name});
@@ -402,6 +409,15 @@ export function createCity(T, rng) {
     chunks.push({ x, y, ...names, nearProps });
     cells.set(key, walls.map(w => ({ ...w, x: w.x + x, y: w.y + y })));
     map.push({ x, y, isPark, footprints });
+  }
+  // Small fixed pool; an impact only changes poses, never allocates new meshes.
+  const effects=createImpactEffects();
+  const spark=[];add(spark,box(.10,.15,.10,'#ffd279'),0,0,0);
+  const sparkMesh=checked(T.build.fromRecipe({modelId:'impact-spark-mesh',ops:spark,preserveColors:true}));
+  for(let i=0;i<6;i++){
+    const id=`effect:spark:${i}`;
+    checked(T.build.placeEntity({id,mesh:sparkMesh,x:0,y:0,h:1.3}));
+    actors.push({id,pose:t=>impactParticle(effects,i,t)});
   }
   const river = [];
   add(river, box(46, .08, 320, '#649da9'), -22, 0, 0);
@@ -435,23 +451,22 @@ export function createCity(T, rng) {
   }
   const fleet=createFleet();
   for(const vehicle of fleet){
-    const ops=[], color=vehicle.id==='taxi'?'#d9aa3f':'#6e929c';
-    add(ops,{...box(1.7,.65,3.35,color),shape:'bevelBox',bevel:.14},0,0,.25);
-    add(ops,{...box(1.36,.56,1.46,'#415c62'),shape:'bevelBox',bevel:.10},0,-.07,.90);
-    add(ops,box(1.35,.09,1.4,color),0,-.07,1.46);
-    for(const side of [-1,1])for(const end of [-1,1])add(ops,box(.26,.47,.61,'#34393a'),side*.77,end*1.02,0);
-    for(const side of [-1,1]){add(ops,box(.24,.14,.04,'#f8edce'),side*.52,1.68,.61);add(ops,box(.24,.14,.04,'#ea735f'),side*.52,-1.68,.61);}
-    if(vehicle.id==='taxi'){
-      add(ops,box(.65,.2,.34,'#f4e6aa'),0,0,1.55);
-      sign(ops,'ТАКСИ',0,.18,1.60,.025,'#394647','#f4e6aa',1);
-    }
-    actor(`car-owned:${vehicle.id}`,ops,vehicle.x,vehicle.y,1.14,()=>({x:vehicle.x,y:vehicle.y,yawDeg:-vehicle.yaw*180/Math.PI}));
+    const kind={compact:'sedan',sedan:'sedan',taxi:'taxi',sport:'sedanSports',suv:'suv'}[vehicle.id];
+    const paint={compact:'#6e929c',sedan:'#815d5d',taxi:'#d9aa3f',sport:'#b6503e',suv:'#65775e'}[vehicle.id];
+    actor(`car-owned:${vehicle.id}`,kenneyCarRecipe(kind,paint),vehicle.x,vehicle.y,1.14,()=>({x:vehicle.x,y:vehicle.y,yawDeg:-vehicle.yaw*180/Math.PI}));
+  }
+  const policeCar=createPoliceCar(), policeBody=kenneyCarRecipe('police');
+  const policePose=()=>policeCar.active?{x:policeCar.x,y:policeCar.y,yawDeg:-policeCar.yaw*180/Math.PI}:null;
+  actor('police-car:body',policeBody,0,0,1.14,policePose);
+  for(const side of [-1,1]){
+    const light=[];add(light,box(.27,.14,.30,side<0?'#f75c4f':'#65aaff'),side*.18,0,1.70);
+    actor(`police-car:light:${side}`,light,0,0,1.14,t=>Math.floor(t*3)%2===(side<0?0:1)?policePose():null);
   }
   const cabins = [0,1,2].map(profile=>buildCabin(T.build,profile,checked));
   for (let i = 0; i < 56; i++) {
     const car = [], vehicle = makeCar(i);
     cars.push(vehicle);
-    const col = ['#e8b25f', '#f17f63', '#8dd8cd', '#dadbd8'][i % 4];
+    const col = ['#b28b4f', '#995f51', '#637e7d', '#b7b8b2', '#555e67', '#6e514c'][i % 6];
     add(car, {...box(1.7,.65,3.35,col),shape:'bevelBox',bevel:.14},0,0,.25);
     add(car,box(.62,.13,.04,'#484942'),0,1.68,.53);
     const cabin = i % 3;
@@ -469,50 +484,70 @@ export function createCity(T, rng) {
     }
     actor(`car-${i}`, car, 0, 0, 1.14, () => carPose(vehicle));
   }
-  function pedestrian(id, x, y, motion, stride, palette, register=true) {
-    const [coat, skin, hair] = palette;
-    const torso = [], arm = [], thigh = [], shin = [];
+  function pedestrian(id, x, y, motion, stride, palette, register=true, idleGesture=null) {
+    const photoPerson=Boolean(photoHead && (id==='walk-0' || id==='customer:cafe:browse0'));
+    const [coat, originalSkin, hair] = palette;
+    const skin=photoPerson?'#bd8a66':originalSkin;
+    // Deterministic wardrobe variation, not random per frame.
+    const variant=Array.from(id).reduce((n,c)=>n+c.charCodeAt(0),0);
+    const trousers=['#393e45','#51504c','#34444b','#645548','#343b36'][variant%5];
+    const shoe=['#292b2c','#43372f','#4a4843'][variant%3];
+    const torso = [], head = [], arm = [], thigh = [], shin = [];
     const profile=(ops,rows,py,ph,color)=>ops.push({tool:'build.lathe',args:{profile:rows,segments:12,color},offset:[0,ph,-py]});
     profile(torso,[[.157,0],[.18,.10],[.162,.22],[.19,.39],[.215,.50],[.17,.56],[.078,.59]],0,.54,coat);
-    add(torso, box(.13, .075, .13, skin), 0, .018, 1.13);
-    profile(torso,[[.085,0],[.125,.055],[.153,.129],[.151,.235],[.127,.295],[.09,.31]],.025,1.205,skin);
-    // Hair follows the same centre and taper as the skull, without a flat overhang.
-    profile(torso,[[.141,0],[.147,.019],[.132,.054],[.106,.083],[.063,.103],[0,.108]],.025,1.448,hair);
+    profile(torso,[[.095,0],[.078,.03],[.070,.075]],.018,1.13,skin);
+    if(!photoPerson) {
+      // The face is its own lightweight part so the head can look around.
+      // The hair starts exactly where the skin profile ends; no raised cubes.
+      profile(head,[[.070,0],[.103,.045],[.125,.106],[.124,.193],[.12155,.199]],.025,0,skin);
+      profile(head,[[.12155,0],[.121,.016],[.108,.044],[.087,.068],[.052,.084],[0,.089]],.025,.199,hair);
+      for (const side of [-1, 1]) {
+        add(head,round('sphere',.014,.028,skin,8),side*.124,.024,.086);
+        add(head,round('sphere',.008,.016,'#3b3533',8),side*.053,.140,.142);
+        add(head,{...box(.034,.005,.006,hair),shape:'bevelBox',bevel:.002},side*.053,.141,.189);
+      }
+      add(head,round('sphere',.013,.026,skin,8),0,.149,.097);
+      add(head,{...box(.038,.006,.006,'#774f47'),shape:'bevelBox',bevel:.002},0,.141,.055);
+    }
     for(const side of [-1,1]) {
-      add(torso,round('sphere',.079,.158,coat,10),side*.174,0,.973);
-      add(torso,round('sphere',.078,.156,'#555b64',10),side*.109,0,.505);
+      add(torso,round('sphere',.055,.11,coat,10),side*.174,0,.99);
+      add(torso,round('sphere',.078,.156,trousers,10),side*.109,0,.505);
     }
-    for (const side of [-1, 1]) {
-      add(torso, box(.035, .066, .078, skin), side * .162, .024, 1.30);
-      add(torso, box(.045, .032, .012, '#3b3533'), side * .065, .169, 1.383);
-      add(torso, box(.052, .013, .014, hair), side * .065, .17, 1.437);
+    // The former raised collar, lapels and satchel intersected the body.
+    // Leave the jacket surface clear until accessories have proper fit.
+    if(id==='police'){
+      add(torso,box(.26,.055,.22,'#1f344e'),0,.01,1.49);
+      add(torso,box(.22,.018,.10,'#1f344e'),0,.132,1.49);
+      add(torso,box(.07,.09,.02,'#d4b871'),-.09,.163,.91);
     }
-    add(torso, box(.041, .05, .042, skin), 0, .182, 1.324);
-    add(torso, box(.071, .016, .013, '#774f47'), 0, .169, 1.272);
-    add(torso, box(.055, .52, .018, '#a9ad9f'), 0, .145, .57);
     profile(arm,[[.051,0],[.065,.045],[.071,.15],[.055,.24]],0,-.22,coat);
-    add(arm, box(.106, .212, .133, skin), 0, 0, -.432);
-    add(arm, box(.115, .098, .144, skin), 0, 0, -.53);
+    profile(arm,[[.050,0],[.053,.07],[.058,.15],[.065,.212]],0,-.432,coat);
+    add(arm, round('sphere',.055,.10,skin,10), 0, 0, -.53);
     // A one-part RatCore recipe does not apply step.offset: put the pivot
     // offset in the lathe's own y so the thigh actually hangs below the hip.
-    profile(thigh,[[.075,0],[.083,.09],[.081,.19],[.088,.25]],0,0,'#555b64');
+    profile(thigh,[[.075,0],[.083,.09],[.081,.19],[.088,.25]],0,0,trousers);
     thigh[0].args.y=-.25;
-    profile(shin,[[.062,0],[.071,.08],[.079,.20],[.081,.25]],0,-.25,'#555b64');
-    add(shin, box(.177, .078, .27, '#454747'), 0, .035, -.30);
+    profile(shin,[[.062,0],[.071,.08],[.079,.20],[.081,.25]],0,-.25,trousers);
+    add(shin, {...box(.16,.085,.25,shoe),shape:'bevelBox',bevel:.027}, 0, .035, -.30);
+    // Small laces lie just above the upper; no coplanar duplicate faces.
+    for(const py of [.025,.075]) add(shin,box(.07,.006,.012,'#aaa9a0'),0,py,-.213);
     const base = 1.25;
     const state = createResident();
     const combat=id.startsWith('walk-')?createStreetCombat():null;
     const animation = t => {
       const a=residentAnimation(state,t,combat && combat.mode!=='calm' ? (combat.moving?Math.sin(t*8):0) : stride(t-state.delay));
+      const tie=idleGesture && t>=state.hitAt+state.recovery && t>=state.yieldUntil && t>=state.startledUntil && (!combat || combat.mode==='calm') ? idleGesture(t-state.delay) : 0;
+      if(tie) return {...a,gait:0,lean:-35*tie,drop:.29*tie,left:-10*tie,right:-10*tie,thighExtra:100*tie,shinExtra:-125*tie};
       if(id==='sparring-partner' && t>=sparPose.hitAt && t-sparPose.hitAt<.65){
         const f=Math.exp(-(t-sparPose.hitAt)*3)*Math.sin(Math.min(1,(t-sparPose.hitAt)/.08)*Math.PI/2);
         return {...a,gait:0,lean:-25*f,left:-65*f,right:-45*f};
       }
+      if(id==='police' && officer.aiming) return {...a,gait:0,lean:6,left:-76,right:-82};
       if(combat?.mode==='pursue' && t>=state.hitAt+state.recovery){
         const wind=combat.strikeAt?Math.max(0,1-(combat.strikeAt-t)/.55):0;
         return {...a,lean:5+wind*9,left:-45,right:-35-wind*80};
       }
-      return a;
+      return {...a,lean:a.lean+Math.abs(a.gait)*1.5};
     };
     const body = t => {
       let {gait,lean,drop=0}=animation(t);
@@ -523,7 +558,7 @@ export function createCity(T, rng) {
       const p=combat && combat.mode!=='calm'?{x:combat.x,y:combat.y,yawDeg:combat.yawDeg}:motion(t-state.delay);
       return { ...p, h: base + Math.abs(gait) * .021 - drop, pitchDeg:lean };
     };
-    if (register && id!=='sparring-partner') residents.push({id,pose:body,isHostile:()=>combat?.mode==='pursue',hit:t=>{
+    const resident={id,pose:body,isHostile:()=>combat?.mode==='pursue',startle:t=>{if(!combat || combat.mode==='calm')startleResident(state,t);},hit:t=>{
       if(combat)provoke(combat,body(t),t);
       return hitResident(state,t);
     },step:(t,dt,occupied,context)=>{
@@ -533,28 +568,42 @@ export function createCity(T, rng) {
         return stepStreetCombat(combat,context?.player||combat,t,dt,context?.blocked||(()=>false),context?.visible||(()=>true),Boolean(context?.available));
       }
       stepResident(state,motion,t,dt,occupied);return '';
-    }});
+    }};
+    if (register && id!=='sparring-partner') residents.push(resident);
     actor(`${id}:body`, torso, x, y, base, body);
+    const headId=`${id}:head`, pivot=photoPerson?1.155:1.205;
+    const headPose=t=>{
+      const p=body(t), yaw=p.yawDeg*Math.PI/180,lean=p.pitchDeg*Math.PI/180;
+      const gait=Math.abs(animation(t).gait);
+      const glance=4*Math.sin(t*.8+variant)+5*(1-Math.min(1,gait*2))*Math.sin(t*.43+variant*.1);
+      return {...p,x:p.x+Math.sin(yaw)*Math.sin(lean)*pivot,
+        y:p.y-Math.cos(yaw)*Math.sin(lean)*pivot,h:p.h+Math.cos(lean)*pivot,
+        yawDeg:p.yawDeg+glance,pitchDeg:p.pitchDeg+1.5*Math.sin(t*1.1+variant)};
+    };
+    if(photoPerson){
+      checked(T.build.placeEntity({id:headId,mesh:photoHead,x,y,h:base+pivot}));
+      actors.push({id:headId,pose:headPose});
+    } else actor(headId,head,x,y,base+pivot,headPose);
     for (const side of [-1, 1]) for (const [name, ops, lateral, pivot, angle] of [
       ['arm', arm, .205, 1.046, 23], ['leg', thigh, .109, .565, -19],
     ]) {
       actor(`${id}:${name}:${side}`, ops, x, y, base + pivot, t => {
         const p = body(t), yaw = p.yawDeg * Math.PI / 180;
         const anim=animation(t), lean=p.pitchDeg*Math.PI/180;
-        const lift=name==='leg'?(anim.drop||0)*.8:0;
         return { ...p, x: p.x + Math.cos(yaw) * side * lateral + Math.sin(yaw)*Math.sin(lean)*pivot,
-          y: p.y - Math.sin(yaw) * side * lateral + Math.cos(yaw)*Math.sin(lean)*pivot, h: p.h + Math.cos(lean)*pivot + lift,
-          pitchDeg: anim.gait * side * angle + (name==='arm'?(side<0?anim.left:anim.right):0) + p.pitchDeg };
+          y: p.y + Math.sin(yaw) * side * lateral - Math.cos(yaw)*Math.sin(lean)*pivot, h: p.h + Math.cos(lean)*pivot,
+          pitchDeg: anim.gait * side * angle + (name==='arm'?(side<0?anim.left:anim.right):(anim.thighExtra||0)) + p.pitchDeg };
       });
       if(name==='leg') actor(`${id}:shin:${side}`,shin,x,y,base+pivot-.25,t=>{
         const p=body(t),yaw=p.yawDeg*Math.PI/180,anim=animation(t),lean=p.pitchDeg*Math.PI/180;
-        const thighPitch=anim.gait*side*angle+p.pitchDeg,rad=thighPitch*Math.PI/180;
+        const thighPitch=anim.gait*side*angle+p.pitchDeg+(anim.thighExtra||0),rad=thighPitch*Math.PI/180;
         const kneeBend=Math.max(0,anim.gait*side)*22;
-        return {...p,x:p.x+Math.cos(yaw)*side*lateral+Math.sin(yaw)*(Math.sin(lean)*pivot+Math.sin(rad)*.25),
-          y:p.y-Math.sin(yaw)*side*lateral+Math.cos(yaw)*(Math.sin(lean)*pivot+Math.sin(rad)*.25),
-          h:p.h+Math.cos(lean)*pivot-Math.cos(rad)*.25+(anim.drop||0)*.8,pitchDeg:thighPitch+kneeBend};
+        return {...p,x:p.x+Math.cos(yaw)*side*lateral+Math.sin(yaw)*(Math.sin(lean)*pivot-Math.sin(rad)*.25),
+          y:p.y+Math.sin(yaw)*side*lateral-Math.cos(yaw)*Math.sin(lean)*pivot+Math.cos(yaw)*Math.sin(rad)*.25,
+          h:p.h+Math.cos(lean)*pivot-Math.cos(rad)*.25,pitchDeg:thighPitch+kneeBend+(anim.shinExtra||0)};
       });
     }
+    return resident;
   }
   // Отдельный игровой персонаж: те же оси суставов, что у прохожих.
   // Видимость управляется камерой; объект не участвует в логике жителей.
@@ -576,11 +625,14 @@ export function createCity(T, rng) {
         yawDeg:-avatar.yaw*180/Math.PI,pitchDeg:avatar.walking?Math.sin(avatar.stride)*side*(arm?24:-20):0};
     });
   }
+  const coats = ['#454d55','#504d48','#555349','#3d4c50','#604d47','#4b514d','#575958','#403f40'];
   const skins = ['#d8a37f', '#bd8a66', '#a46e54', '#e0b294'];
   const hairs = ['#4d3d36', '#473b38', '#73574a', '#8a7153'];
+  const occupiedWalkSegments = new Set();
   for (let i = 0; i < 21; i++) {
     const x = (i < 9 ? 0 : (i % 7) - 3) * CELL + (i % 2 ? 4.96 : -4.96);
     const mid = (i < 9 ? Math.floor(i / 2) - 2 : Math.floor((i - 9) / 7) + 3) * CELL + 16;
+    occupiedWalkSegments.add(`${x}:${mid}`);
     const a={x,y:mid-8.5}, b={x,y:mid+8.5};
     const candidate=[a,{x:x+Math.sign(x%32)*(.35+(i%3)*.12),y:mid-3},{x,y:mid+3},b];
     const clear=candidate.slice(1).every((q,k)=>{
@@ -588,8 +640,23 @@ export function createCity(T, rng) {
       return Array.from({length:33},(_,j)=>j/32).every(f=>!blocked({cells},p.x+(q.x-p.x)*f,p.y+(q.y-p.y)*f,.42));
     });
     const walk=walkingStyle(clear?candidate:[a,b],i);
-    pedestrian(`walk-${i}`, x, mid, walk.pose, walk.gait, [BUILDINGS[i % BUILDINGS.length], skins[i % 4], hairs[(i + 1) % 4]]);
+    pedestrian(`walk-${i}`, x, mid, walk.pose, walk.gait, [coats[i % coats.length], skins[i % 4], hairs[(i + 1) % 4]],true,walk.tie);
   }
+  // Sidewalks across the entire city rather than just the starting boulevard.
+  // Each segment is unique and tested against the actual static collision map.
+  let crowdIndex=21;
+  for(let col=-4;col<=4;col++) for(const side of [-1,1]) for(let row=-5;row<=3;row++){
+    const x=col*CELL+side*4.96,mid=row*CELL+16;
+    if(occupiedWalkSegments.has(`${x}:${mid}`))continue;
+    const a={x,y:mid-8.5},b={x,y:mid+8.5};
+    if(!Array.from({length:69},(_,j)=>!blocked({cells},x,a.y+(b.y-a.y)*j/68,.42)).every(Boolean))continue;
+    const i=crowdIndex++,walk=walkingStyle([a,b],i);
+    pedestrian(`walk-${i}`,x,mid,walk.pose,walk.gait,[coats[i%coats.length],skins[i%4],hairs[(i+1)%4]],true,walk.tie);
+  }
+  // A single reusable officer is positioned by the wanted-system state.
+  const officer={active:false,x:0,y:0,yawDeg:0,moving:false};
+  const policeResident=pedestrian('police',0,0,()=>({x:officer.x,y:officer.y,yawDeg:officer.yawDeg}),
+    t=>officer.moving?Math.sin(t*9):0,['#344d68','#bd8a66','#383a35'],false);
   // Работник порта виден возле Южного причала — туда же ведёт сюжетная цель.
   pedestrian('dockworker', -155.8, -80,
     t => ({ x: -155.8 + .025 * Math.sin(t * 1.3), y: -80, yawDeg: 90 }),
@@ -600,6 +667,14 @@ export function createCity(T, rng) {
     pedestrian(`customer:${shop.id}`,shop.x,shop.y-13,
       t=>{const {gait,...p}=route(t);return p;},t=>route(t).gait,
       [['#806d5d','#c59678','#4b3b35'],['#627982','#d8a37f','#534942'],['#77755d','#a46e54','#473b38']][i]);
+    // Additional shoppers walk short, collision-checked aisles instead of
+    // remaining frozen at the same coordinates for the entire session.
+    for(const [n,dx] of [[0,-3],[1,0]]){
+      const browse=indoorPatrol(shop.x+dx,shop.y-2.5,shop.y-.8,n*5+i*1.3);
+      pedestrian(`customer:${shop.id}:browse${n}`,shop.x+dx,shop.y-2.5,
+        t=>{const {gait,...p}=browse(t);return p;},t=>browse(t).gait,
+        [coats[(i+n+2)%coats.length],skins[(i+n+1)%4],hairs[(i+n)%4]]);
+    }
   });
   // Shop staff and mission contacts live in the world and can be approached.
   for(const npc of CITY_NPCS) pedestrian(`npc:${npc.id}`,npc.x,npc.y,
@@ -611,9 +686,10 @@ export function createCity(T, rng) {
     t=>({x:taxiPassenger.x+.015*Math.sin(t*1.2),y:taxiPassenger.y,yawDeg:-90}),
     t=>.025*Math.sin(t*1.2),['#85715d','#ca9874','#554339'],false);
   // Reused in local floor coordinates, rendered only inside the selected floor.
-  pedestrian(`floor-npc:${FLOOR_NPC.id}`,FLOOR_NPC.x,FLOOR_NPC.y,
-    t=>({x:FLOOR_NPC.x+.015*Math.sin(t*1.1),y:FLOOR_NPC.y,yawDeg:FLOOR_NPC.yaw}),
-    t=>.025*Math.sin(t*1.1),[FLOOR_NPC.coat,'#cda083','#463b36'],false);
+  const floorPatrol=indoorPatrol(FLOOR_NPC.x,2.65,4.35);
+  const floorResident=pedestrian(`floor-npc:${FLOOR_NPC.id}`,FLOOR_NPC.x,FLOOR_NPC.y,
+    t=>{const {gait,...p}=floorPatrol(t);return p;},
+    t=>floorPatrol(t).gait,[FLOOR_NPC.coat,'#cda083','#463b36'],false);
   const sparPose = { swing: 0, hitAt: -Infinity, fallAt: -Infinity };
   pedestrian('sparring-partner', RING.x, RING.opponentY,
     () => ({ x: RING.x, y: RING.opponentY, yawDeg: 180 }), () => sparPose.swing,
@@ -645,7 +721,7 @@ export function createCity(T, rng) {
     pedestrian(`cross:${x}:${y}`, x, y - 5.4,
       t => ({ x: x - 5.15 + 10.3 * pedestrianProgress(t), y: y - 5.4, yawDeg: Math.floor(t / 30) % 2 ? 90 : -90 }),
       t => signal(t) === 'walk' ? Math.sin(t * 10) : 0,
-      ['#c49c69', skins[Math.abs(x / CELL) % 4], '#534942']);
+      ['#59655f', skins[Math.abs(x / CELL) % 4], '#534942']);
   }
   const ground = [];
   add(ground, box(SIZE, .12, SIZE, STREET), 0, 0, 0);
@@ -795,7 +871,16 @@ export function createCity(T, rng) {
     add(ops,box(.09,.035,.29,'#827047'),0,0,.26);
     return {...p,entity:model(`stash:${p.id}`,ops,p.x,p.y,1.25)};
   });
-  return { chunks, actors, map, interiors, entries, getFloor, floorCache, cells, extras, cars, sparPose, van, fleet, avatar, ferrySchedule, taxiPassenger, people: residents, streetLabels, retailDisplays, stashes };
+  // Extra pedestrians on the inner sidewalks near central activity, only on
+  // clear routes and in a separate lane from the existing walking flow.
+  for(let col=-1;col<=1;col++) for(const side of [-1,1]) for(let row=-2;row<=1;row++){
+    const x=col*CELL+side*6.4,mid=row*CELL+16;
+    const clear=Array.from({length:57},(_,k)=>!blocked({cells},x,mid-7+k*.25,.42)).every(Boolean);
+    if(!clear)continue;
+    const i=crowdIndex++,walk=walkingStyle([{x,y:mid-7},{x,y:mid+7}],i);
+    pedestrian(`walk-${i}`,x,mid,walk.pose,walk.gait,[coats[i%coats.length],skins[i%4],hairs[(i+1)%4]],true,walk.tie);
+  }
+  return { effects, chunks, actors, map, interiors, entries, getFloor, floorCache, cells, extras, cars, sparPose, van, fleet, avatar, ferrySchedule, taxiPassenger, officer, policeCar, policeResident, floorResident, people: residents, streetLabels, retailDisplays, stashes };
 }
 
 export function blocked(city, x, y, radius = .33) {

@@ -12029,15 +12029,19 @@ function cleanHull(positions, indices, { weldEps = 1e-5, minIslandTris = 8, fill
 // Bake orthographic color into the sealed mesh, not onto a second surface.
 function projectPhotoColors(buffers, views, bounds) {
   const {positions,normals,colors}=buffers;
-  const sources=['front','side','top'].map(view=>views.find(v=>v.view===view));
+  // When a rear view is supplied, do not project the face onto the back.
+  // Legacy three-view assets retain their previous double-sided projection.
+  const hasBack=views.some(v=>v.view==='back');
+  const sources=['front','back','side','top'].map(view=>views.find(v=>v.view===view));
   const masks=sources.map(v=>v?silhouetteOf(v.image,{threshold:v.threshold,invert:Boolean(v.invert)}):null);
   for(let i=0;i<colors.length;i++){
     const j=i*3;
     const [x,y,z]=['x','y','z'].map((axis,k)=>(positions[j+k]-bounds[axis][0])/(bounds[axis][1]-bounds[axis][0]));
-    const weights=[Math.abs(normals[j+2]),Math.abs(normals[j]),Math.abs(normals[j+1])];
-    const uv=[[x,1-y],[z,1-y],[x,z]];
-    for(const k of [0,1,2].sort((a,b)=>weights[b]-weights[a])) {
-      const source=sources[k]; if(!source) continue;
+    const nz=normals[j+2];
+    const weights=[hasBack?Math.max(0,-nz):Math.abs(nz),hasBack?Math.max(0,nz):0,Math.abs(normals[j]),Math.abs(normals[j+1])];
+    const uv=[[x,1-y],[1-x,1-y],[z,1-y],[x,z]];
+    for(const k of [0,1,2,3].sort((a,b)=>weights[b]-weights[a])) {
+      const source=sources[k]; if(!source || (hasBack && weights[k]<1e-6)) continue;
       const im=source.image, sil=masks[k]; if(sil.empty) continue;
       let [u,v]=uv[k];
       u=(u-sil.bounds.u0)/Math.max(EPS,sil.bounds.u1-sil.bounds.u0);
@@ -21863,6 +21867,18 @@ highp float grain(highp vec2 p, highp float cell) {
   return (hash - 0.5) * (1.0 - smoothstep(cell * 0.4, cell * 1.4, max(fwidth(p.x), fwidth(p.y))));
 }
 
+
+// Smooth low-frequency weathering rather than conspicuous square patches.
+highp float weather(highp vec2 p) {
+  highp vec2 cell = floor(p), f = fract(p);
+  f = f*f*(3.0-2.0*f);
+  highp float a = fract(sin(dot(cell,vec2(41.37,97.19)))*1737.53);
+  highp float b = fract(sin(dot(cell+vec2(1.0,0.0),vec2(41.37,97.19)))*1737.53);
+  highp float c = fract(sin(dot(cell+vec2(0.0,1.0),vec2(41.37,97.19)))*1737.53);
+  highp float d = fract(sin(dot(cell+vec2(1.0,1.0),vec2(41.37,97.19)))*1737.53);
+  return mix(mix(a,b,f.x),mix(c,d,f.x),f.y)-0.5;
+}
+
 void main() {
   vec3 normal = normalize(v_normal) * (u_twoSided && !gl_FrontFacing ? -1.0 : 1.0);
   float ambient = u_twoSided ? 0.56 : 0.28;
@@ -21878,12 +21894,12 @@ void main() {
     bool line = (abs(p.x) < 0.055 && abs(p.y) > w + 2.0 && dash.y < 1.3) ||
                 (abs(p.y) < 0.055 && abs(p.x) > w + 2.0 && dash.x < 1.3);
     highp vec2 world = vec2(v_local.x, -v_local.z);
-    highp float roughRepair = grain(world, 2.4) * 0.17 + grain(world, 0.38) * 0.13;
+    highp float roughRepair = weather(world * 0.37) * 0.14 + grain(world, 0.12) * 0.10;
     highp float shoulder = smoothstep(w - 0.85, w, min(abs(p.x), abs(p.y)));
     highp float ruts = 1.0 - smoothstep(.18,.55,abs(min(abs(p.x),abs(p.y))-2.12));
     base *= 1.0 + roughRepair - shoulder * 0.11 - ruts*.065;
-    if (zebra) base = vec3(0.73, 0.75, 0.72);
-    else if (line) base = vec3(0.79, 0.72, 0.50);
+    if (zebra) base = vec3(0.62, 0.63, 0.59) * (0.93 + weather(world * 1.9) * 0.14);
+    else if (line) base = vec3(0.66, 0.60, 0.42) * (0.94 + weather(world * 2.0) * 0.12);
     float shade = 0.0;
     for (int i = 0; i < 8; i++) {
       if (i >= u_shadowCount) break;
@@ -21936,7 +21952,7 @@ void main() {
         float mortar = 1.0 - smoothstep(0.018,0.018+aa,min(joint.x,joint.y));
         float masonry = brick ? -mortar*.22 + grain(vec2(brickUV.x,row+.1),1.0)*.19
                               : -(course < 0.06 ? fade * 0.065 : 0.0);
-        float stains = material * (grain(vec2(wall.x*.38, wall.y*.10),.49)*.22 + grain(wall,1.37)*.12);
+        float stains = material * (weather(vec2(wall.x*.26, wall.y*.15))*.18 + weather(wall*.9)*.10);
         bool oiledWood = distance(base, vec3(130.0,99.0,70.0)/255.0)<0.006;
         bool paintedSteel = distance(base, vec3(87.0,107.0,99.0)/255.0)<0.006;
         float grainFinish = 0.0;
@@ -21949,7 +21965,7 @@ void main() {
           if (chips > .30) base = mix(base, vec3(.52,.43,.31),smoothstep(.30,.50,chips)*.7);
           masonry = 0.0;
         }
-        base *= 1.0 + stains + grain(wall, 0.19) * 0.095 + masonry + grainFinish;
+        base *= 1.0 + stains + grain(wall, 0.08) * 0.07 + masonry + grainFinish;
         base *= mix(0.82, 1.0, smoothstep(0.14,0.70,v_local.y));
       }
     }

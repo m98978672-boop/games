@@ -20,9 +20,10 @@ const SERVICES = [
     name: 'YouTube',
     icon: '▶️',
     appSchemes: { android: ['vnd.youtube://'], ios: ['youtube://'], any: [] },
-    // Дополнительно подгружаются живые инстансы Invidious —
-    // альтернативные клиенты YouTube (список обновляется с api.invidious.io).
-    dynamicInstances: 'invidious',
+    // Дополнительно подгружаются живые инстансы Invidious и Piped —
+    // альтернативные клиенты YouTube. Списки проверяет CI (instances.json),
+    // при его недоступности — публичный API и встроенный резерв.
+    dynamicInstances: ['invidious', 'piped'],
     // Сценарий «открывается, но медленно»: это плановое замедление YouTube
     // провайдерами через ТСПУ (с июля 2024; веб-методы скорость не чинят).
     // Рендерится на карточке как <details class="slow-hint"> в app.js.
@@ -39,19 +40,16 @@ const SERVICES = [
     methods: [
       { id: 'yt-m',   label: 'Мобильный сайт m.youtube.com',     url: 'https://m.youtube.com' },
       { id: 'yt-www', label: 'Классический сайт www.youtube.com', url: 'https://www.youtube.com' },
-      // Piped — второе семейство альтернативных клиентов (федерация инстансов).
-      // Список живой: https://github.com/TeamPiped/Piped/wiki/Instances
-      { id: 'yt-piped-1', label: 'Piped: piped.yt',              url: 'https://piped.yt' },
-      { id: 'yt-piped-2', label: 'Piped: piped.video',           url: 'https://piped.video' },
-      { id: 'yt-piped-3', label: 'Piped: projectsegfau.lt',      url: 'https://projectsegfau.lt' },
-      { id: 'yt-piped-4', label: 'Piped: privacydev.net',        url: 'https://privacydev.net' },
+      // Альтернативные клиенты (Invidious + Piped) добавляются динамически:
+      // см. dynamicInstances выше и getMethods() в app.js.
     ],
   },
   {
     id: 'telegram',
     name: 'Telegram',
     icon: '✈️',
-    appSchemes: { android: ['tg://'], ios: ['tg://'], any: [] },
+    // any — на компьютере: tg:// открывает Telegram Desktop, если он установлен.
+    appSchemes: { android: ['tg://'], ios: ['tg://'], any: ['tg://'] },
     // Свои MTProto-прокси добавляются в «Настройках» и встают сюда сверху.
     // Автопрокси: список собирает CI (tools/proxies/sync-mtproto.mjs) в
     // antiblock/proxies.json каждые 3 часа; карточка подхватывает его сама.
@@ -74,8 +72,9 @@ const SERVICES = [
     methods: [
       { id: 'ig-com', label: 'instagram.com (официальный сайт)', url: 'https://www.instagram.com/' },
       { id: 'ig-imginn', label: 'Imginn — просмотр профилей и сторис', url: 'https://imginn.com/' },
-      { id: 'ig-picuki', label: 'Picuki — просмотр профилей', url: 'https://www.picuki.com/' },
-      { id: 'ig-dumpor', label: 'Dumpor — профили и сторис', url: 'https://dumpor.com/' },
+      // Picuki закрылся (домен уводит на чужой TikTok-сайт) — удалён 05.12.2026.
+      // Dumpor переехал на dumpor.io.
+      { id: 'ig-dumpor', label: 'Dumpor — профили и сторис', url: 'https://dumpor.io/' },
     ],
   },
   {
@@ -120,8 +119,49 @@ const SERVICES = [
     id: 'discord',
     name: 'Discord',
     icon: '🎮',
+    // discord:// открывает и мобильное приложение, и Discord на компьютере.
+    appSchemes: { android: ['discord://'], ios: ['discord://'], any: ['discord://'] },
     methods: [
       { id: 'dc-com', label: 'discord.com', url: 'https://discord.com' },
+      // Те же серверы на соседних доменах: блокировка по имени не уносит их.
+      { id: 'dc-canary', label: 'canary.discord.com (другой домен)', url: 'https://canary.discord.com' },
+      { id: 'dc-ptb', label: 'ptb.discord.com (другой домен)', url: 'https://ptb.discord.com' },
+    ],
+  },
+  {
+    id: 'twitch',
+    name: 'Twitch',
+    icon: '🟣',
+    appSchemes: { android: ['twitch://'], ios: ['twitch://'], any: [] },
+    hint: 'Сторонних клиентов для Twitch нет: если домен заблокирован, веб-версия и приложение не подключатся без VPN. Соседние домены (m., clips.) иногда остаются доступны — проверка покажет.',
+    methods: [
+      { id: 'tw-com', label: 'Twitch (официальный сайт)', url: 'https://www.twitch.tv' },
+      { id: 'tw-m', label: 'Мобильная версия m.twitch.tv', url: 'https://m.twitch.tv' },
+      { id: 'tw-clips', label: 'Клипы clips.twitch.tv', url: 'https://clips.twitch.tv' },
+    ],
+  },
+  {
+    id: 'facebook',
+    name: 'Facebook',
+    icon: '📘',
+    appSchemes: { android: ['fb://'], ios: ['fb://'], any: [] },
+    hint: 'Лёгкая версия mbasic.facebook.com отдаёт статику и часто открывается даже через ретранслятор: лента и публичные страницы без входа. Вход, лайки и закрытые профили — только через VPN.',
+    methods: [
+      { id: 'fb-com', label: 'Facebook (официальный сайт)', url: 'https://www.facebook.com' },
+      { id: 'fb-mbasic', label: 'Лёгкая версия mbasic.facebook.com', url: 'https://mbasic.facebook.com' },
+      { id: 'fb-m', label: 'Мобильная версия m.facebook.com', url: 'https://m.facebook.com' },
+      { id: 'fb-web', label: 'web.facebook.com', url: 'https://web.facebook.com' },
+    ],
+  },
+  {
+    id: 'wikipedia',
+    name: 'Wikipedia',
+    icon: '📚',
+    hint: 'Статьи читаются без входа. Если домен заблокирован, статьи обычно открываются через ретранслятор — он отдаёт статику.',
+    methods: [
+      { id: 'wp-ru', label: 'Русская Wikipedia', url: 'https://ru.wikipedia.org' },
+      { id: 'wp-ru-m', label: 'Мобильная версия ru.m.wikipedia.org', url: 'https://ru.m.wikipedia.org' },
+      { id: 'wp-en', label: 'Английская Wikipedia', url: 'https://en.wikipedia.org' },
     ],
   },
 ];

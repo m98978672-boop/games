@@ -14,11 +14,24 @@ import { createCity, SPAWN, HALF, checked, blocked, inside } from '../world.js';
 const engine = createEngine({ modules: ['anim'], heightField: { width: 43, height: 35, cellSize: 10, originX: -230, originY: -170 } });
 const T = engine.tools;
 const rng = createRng(7742);
-const inspected = new Map(), entityMeshes=new Map();
-const city = createCity({ build: { ...T.build, placeEntity: args=>{if(args.id==='walk-0:leg:1'||args.id==='walk-0:shin:1'||args.id==='signals:0:0')entityMeshes.set(args.id,args.mesh);return T.build.placeEntity(args);}, fromRecipe: args => {
-  if (['near:-1,0', 'far:-1,0', 'base:1,1', 'ground'].includes(args.modelId)) inspected.set(args.modelId, args.ops);
+const inspected = new Map(), entityMeshes=new Map(), crowdMeshIds=new Set(), pedestrianBodies=[];
+let crowdEntities=0;
+const city = createCity({ build: { ...T.build, placeEntity: args=>{if(args.id.startsWith('walk-')){crowdMeshIds.add(args.mesh.id);crowdEntities++;}if(args.id==='walk-0:leg:1'||args.id==='walk-0:shin:1'||args.id==='signals:0:0')entityMeshes.set(args.id,args.mesh);return T.build.placeEntity(args);}, fromRecipe: args => {
+  if (['near:-1,0', 'far:-1,0', 'base:1,1', 'base:-1,-1', 'ground', 'walk-1:body', 'cross:0:0:body'].includes(args.modelId)) inspected.set(args.modelId, args.ops);
+  if (/^(walk-|cross:|npc:|customer:|police|sparring-partner|dockworker|floor-npc:|taxi-passenger).*:body$/.test(args.modelId)) pedestrianBodies.push(args);
   return T.build.fromRecipe(args);
 }}, anim: T.anim }, () => rng.next());
+
+test('одежда прохожих без торчащего воротника и пересекающего тело ремня', () => {
+  assert.ok(inspected.get('cross:0:0:body'));
+  assert.ok(pedestrianBodies.length>10);
+  for (const {modelId:id,ops} of pedestrianBodies) {
+    assert.ok(ops?.length,id);
+    assert.equal(ops.some(op=>op.args.color==='#d1c5ae' && op.args.w===.25 && op.args.h===.11),false,id);
+    assert.equal(ops.some(op=>op.args.color==='#443c35' || op.args.color==='#645449'),false,id);
+    assert.equal(ops.some(op=>op.args.color==='#716b5d'),false,id);
+  }
+});
 
 test('город насчитывает 100 кварталов, безопасный старт и границы', () => {
   assert.equal(city.chunks.length, 100);
@@ -46,7 +59,7 @@ test('пять зданий имеют проход с улицы, но стен
 test('анимации меняются со временем и не выходят за допустимые координаты', () => {
   for (const actor of city.actors) {
     const before = actor.pose(0, 0), after = actor.pose(1.412, 1);
-    if (!/^(door-|car-|signal:|cross|ferry|sparring|van-|avatar:)/.test(actor.id)) assert.notDeepEqual(before, after, actor.id);
+    if (!/^(door-|car-|signal:|cross|ferry|sparring|van-|avatar:|police:|police-car:|effect:)/.test(actor.id)) assert.notDeepEqual(before, after, actor.id);
     for (const state of [before, after]) {
       if (!state) continue;
       assert.ok(Object.values(state).every(Number.isFinite), actor.id);
@@ -130,17 +143,21 @@ test('стык коробок обрезается в точности, без �
   assert.deepEqual(pieces.find(p => p.args.color === '#123456'), trim);
 });
 
-test('у всех 25 пешеходов две руки, две ноги и согласованный шаг', () => {
+test('у пешеходов две руки, две ноги и согласованный шаг', () => {
   const actors = new Map(city.actors.map(a => [a.id, a]));
   const people = city.actors.filter(a => /^(walk-|cross:).*:body$/.test(a.id));
-  assert.equal(people.length, 25);
+  assert.ok(people.length >= 150, `only ${people.length} pedestrians`);
   for (const person of people) {
     const id = person.id.replace(/:body$/, '');
-    const left = actors.get(`${id}:arm:-1`).pose(25);
-    const right = actors.get(`${id}:arm:1`).pose(25);
-    const leg = actors.get(`${id}:leg:-1`).pose(25);
-    assert.ok(Math.abs(left.pitchDeg + right.pitchDeg) < 1e-8);
-    assert.ok(left.pitchDeg * leg.pitchDeg < 0);
+    // Pick a walking frame: an occasional stopped shoe-adjustment is not gait.
+    const t=[25,26,27,28,29,30].find(t=>{
+      const body=person.pose(t),arm=actors.get(`${id}:arm:-1`).pose(t),leg=actors.get(`${id}:leg:-1`).pose(t);
+      const other=actors.get(`${id}:arm:1`).pose(t);
+      return (arm.pitchDeg-body.pitchDeg)*(leg.pitchDeg-body.pitchDeg)<-1e-8 && Math.abs(arm.pitchDeg+other.pitchDeg-2*body.pitchDeg)<1e-8;
+    });
+    assert.notEqual(t,undefined,id);
+    const body=person.pose(t),left=actors.get(`${id}:arm:-1`).pose(t),right=actors.get(`${id}:arm:1`).pose(t);
+    assert.ok(Math.abs(left.pitchDeg + right.pitchDeg - 2*body.pitchDeg) < 1e-8);
     assert.ok(actors.has(`${id}:leg:1`));
     assert.ok(Math.abs(Math.hypot(left.x - right.x, left.y - right.y)-.410)<1e-8);
   }
@@ -364,17 +381,19 @@ test('ручник, ущерб, ремонт и эвакуация сохран�
   assert.equal(vehicleBlocks(van,van.x,van.y+1.6),false);
 });
 
-test('новые парковые объекты блокируют свои габариты, центральная дорожка открыта', () => {
+test('парки сохраняют скамьи и открытый проход без случайных сооружений', () => {
   const parks=city.map.filter(b=>b.isPark);
   assert.ok(parks.length>=12);
   for(const {x,y} of parks){
-    assert.ok(blocked(city,x-5,y-5));
-    assert.ok(blocked(city,x+5.7,y-5));
-    assert.ok(blocked(city,x+4.2,y+6));
+    assert.ok(blocked(city,x-5,y+2));
+    assert.ok(blocked(city,x+5,y+2));
     assert.equal(blocked(city,x,y-5),false);
+    assert.equal(blocked(city,x-5,y-5),false);
   }
+  const trees=inspected.get('base:-1,-1').filter(op=>op.args.color==='#776657');
+  assert.ok(trees.length>=4);
+  for(const t of trees) assert.ok(t.args.h>=3.0, 'ствол должен доходить до кроны');
 });
-
 
 test('прохожий останавливается у игрока, а удар меняет анимацию и ненадолго останавливает маршрут',()=>{
   const state=createResident(), motion=t=>({x:0,y:t}), player={x:0,y:1,yaw:0};
@@ -414,19 +433,11 @@ test('движущийся автомобиль наносит урон, сто�
   assert.equal(car.progress,157.55);
 });
 
-test('модели из трёх ракурсов размещены в 15 парках и блокируют проход через корпус',()=>{
-  const parks=city.chunks.filter(c=>c.nearProps.some(id=>id.startsWith('park-photo')));
-  assert.equal(parks.length,15);
-  for(const p of parks) {
-    const px=p.x===-16&&p.y===-16?4.8:-4.8;
-    assert.ok(blocked(city,p.x+px,p.y+5.1));
-    assert.equal(p.nearProps.length,1);
-  }
-});
-
-test('все кварталы получили реконструированные объекты, всего не меньше 170',()=>{
-  assert.equal(city.chunks.filter(c=>c.nearProps.length>0).length,100);
-  assert.ok(city.chunks.reduce((n,c)=>n+c.nearProps.length,0)>=170);
+test('вместо случайных предметов — выборочные уличные урны, ящики и столбики',()=>{
+  assert.equal(city.chunks.some(c=>c.nearProps.some(id=>id.startsWith('park-photo'))),false);
+  assert.ok(city.chunks.filter(c=>c.nearProps.length>0).length<40);
+  assert.ok(city.streetLabels.length>=10);
+  assert.ok(city.streetLabels.every(p=>['Скамейка','Почтовый ящик','Урна с крышкой','Ограничительный столбик'].includes(p.name)));
 });
 
 test('тренировочный импульс ограничен площадкой, направлением и паузой; партнёр падает и встаёт',()=>{
@@ -449,7 +460,7 @@ test('старт вне машин и твёрдых объектов, доро�
   assert.equal(blocked(city,SPAWN.x,SPAWN.y,.62),false);
   assert.equal(vehicleBlocks(city.van,SPAWN.x,SPAWN.y,.62),false);
   assert.ok(Math.hypot(SPAWN.x-city.van.x,SPAWN.y-city.van.y)<3.1);
-  assert.equal(city.streetLabels.length,185);
+  assert.ok(city.streetLabels.length>=10 && city.streetLabels.length<50);
   assert.ok(city.streetLabels.every(p=>p.name && blocked(city,p.x,p.y)));
 });
 
@@ -543,6 +554,15 @@ test('маршруты покупателей к магазинам и обра�
     const path=shopCustomerRoute(shop);
     for(let t=0;t<100;t+=.08){const p=path(t);assert.equal(blocked(city,p.x,p.y,.4),false,`${shop.id} at ${t}`);}
     assert.ok(city.people.find(p=>p.id===`customer:${shop.id}`));
+    for(const n of [0,1]){
+      const shopper=city.people.find(p=>p.id===`customer:${shop.id}:browse${n}`);
+      assert.ok(shopper);
+      for(const t of [0,10,100]){
+        const p=shopper.pose(t);
+        assert.equal(blocked(city,p.x,p.y,.4),false,`${shop.id} browse ${n}`);
+        assert.ok(p.y>shop.y-5);
+      }
+    }
     assert.ok(city.actors.find(a=>a.id===`customer:${shop.id}:shin:1`));
   }
 });
@@ -557,4 +577,88 @@ test('стойки светофоров включены в рендер, бед
   const hip=city.actors.find(a=>a.id==='walk-0:leg:1').pose(10);
   const knee=city.actors.find(a=>a.id==='walk-0:shin:1').pose(10);
   assert.ok(hip.h>knee.h);
+});
+
+test('суставы совпадают с трансформацией RatCore при поворотах, шаге и наклоне',()=>{
+  const actors=new Map(city.actors.map(a=>[a.id,a]));
+  // Multiplication by the renderer's yaw/pitch model matrix, converted back
+  // from scene coordinates [x,h,-y] to world coordinates [x,y,h].
+  const transform=(p,lx,ly,lz=0)=>{
+    const yaw=p.yawDeg*Math.PI/180, pitch=(p.pitchDeg||0)*Math.PI/180;
+    const c=Math.cos(yaw),s=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+    return {x:p.x+c*lx+s*sp*ly+s*cp*lz,
+      y:p.y+s*lx-c*sp*ly-c*cp*lz,h:p.h+cp*ly-sp*lz};
+  };
+  const close=(actual,expected,label)=>{
+    for(const k of ['x','y','h'])assert.ok(Math.abs(actual[k]-expected[k])<1e-8,`${label} ${k}: ${actual[k]} != ${expected[k]}`);
+  };
+  function check(id,t){
+    const body=actors.get(`${id}:body`).pose(t);
+    for(const side of [-1,1]){
+      for(const [limb,lateral,pivot] of [['arm',.205,1.046],['leg',.109,.565]]){
+        const part=actors.get(`${id}:${limb}:${side}`).pose(t);
+        close(part,transform(body,side*lateral,pivot),`${id}:${limb}:${side}`);
+        if(limb==='leg') close(actors.get(`${id}:shin:${side}`).pose(t),transform(part,0,-.25),`${id}:knee:${side}`);
+      }
+    }
+  }
+  city.officer.moving=true;
+  for(const yaw of [0,45,90,135,180,270]){
+    city.officer.yawDeg=yaw;
+    for(const t of [0,.14,.35,.7,1.2])check('police',t);
+  }
+  const resident=city.people.find(p=>p.id==='walk-0');
+  resident.hit(10);check('walk-0',10.08);check('walk-0',10.4);
+  city.officer.moving=false;
+});
+
+test('чужой седан и сервис доступны без статических препятствий',()=>{
+ const car=city.fleet.find(c=>c.id==='sedan');assert.ok(car);
+ for(const d of [-1.03,0,1.03]) assert.equal(blocked(city,car.x,car.y+d,.94),false);
+ assert.equal(blocked(city,car.x+2.05,car.y,.33),false);
+ assert.equal(blocked(city,GARAGE.x,GARAGE.y,2.02),false);
+});
+
+test('большой уличный поток использует общие меши вместо копирования геометрии',()=>{
+ assert.ok(crowdEntities>=1000);assert.ok(crowdMeshIds.size<crowdEntities/3,`${crowdMeshIds.size}/${crowdEntities}`);
+});
+
+test('покупатели ходят в свободных проходах и не пересекаются между собой', async()=>{
+  const {SHOPS}=await import('../economy.js');
+  for(const shop of SHOPS){
+    const people=city.people.filter(p=>p.id.startsWith(`customer:${shop.id}`));
+    assert.equal(people.length,3,shop.id);
+    for(let t=0;t<150;t+=.1){
+      const poses=people.map(p=>p.pose(t));
+      for(let i=0;i<poses.length;i++){
+        const p=poses[i];assert.equal(blocked(city,p.x,p.y,.34),false,`${people[i].id} ${t} ${p.x},${p.y}`);
+        for(let j=i+1;j<poses.length;j++)assert.ok(Math.hypot(p.x-poses[j].x,p.y-poses[j].y)>=.74,`${people[i].id} / ${people[j].id} ${t}`);
+      }
+    }
+  }
+});
+
+test('житель ходит по свободному коридору всех этажей и ждёт игрока',async()=>{
+  const {FLOOR_NPC,nearestNpc}=await import('../npcs.js');
+  const resident=city.floorResident,initial=resident.pose(0);
+  assert.notEqual(resident.pose(1.5).y,initial.y);
+  for(const entry of city.entries.filter(e=>!e.walkIn)){
+    const layout=buildingInterior(entry.id);
+    for(let t=0;t<10;t+=.1){const p=resident.pose(t);assert.equal(furnitureBlocked(layout,p.x,p.y,.5),false,`${entry.name} ${t}`);}
+  }
+  const p=resident.pose(20);resident.step(20,.1,()=>true);
+  const frozen=resident.pose(20.1);assert.ok(Math.hypot(p.x-frozen.x,p.y-frozen.y)<1e-8);
+  const near=nearestNpc([{...FLOOR_NPC,...frozen}],{x:frozen.x,y:frozen.y-1});
+  assert.equal(near.id,FLOOR_NPC.id);assert.equal(near.y,frozen.y);
+});
+
+test('новые машины стоят на свободной дороге и не перекрывают друг друга',()=>{
+  for(const car of city.fleet){
+    for(const offset of [-1.03,0,1.03]){
+      const x=car.x+Math.sin(car.yaw)*offset,y=car.y+Math.cos(car.yaw)*offset;
+      assert.equal(blocked(city,x,y,.94),false,car.id);
+    }
+    for(const other of city.fleet)if(other!==car)assert.equal(vehicleBlocks(other,car.x,car.y,1.8),false,`${car.id}/${other.id}`);
+    assert.ok(city.actors.some(a=>a.id===`car-owned:${car.id}`));
+  }
 });

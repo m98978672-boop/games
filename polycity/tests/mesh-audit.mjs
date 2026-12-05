@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { HEAD_VIEWS, BOLLARD_VIEWS, buildPhotoHead, buildPhotoBollard } from '../photo-character.js';
 import assert from 'node:assert/strict';
 import { createEngine, createRng } from '../../ratcore/ratcore.js';
 import { createCity, checked } from '../world.js';
@@ -15,6 +17,9 @@ function audit(build, mesh, group) {
   groups.set(group,row);
 }
 const {tools}=createEngine({modules:['anim'],heightField:{width:43,height:35,cellSize:10,originX:-230,originY:-170}});
+const imageSet=(name,views)=>views.map(view=>readFileSync(new URL(`../references/${name}-${view}.png`,import.meta.url)).toString('base64'));
+const photoHead=buildPhotoHead(tools.build,imageSet('person-head',HEAD_VIEWS));
+const photoBollard=buildPhotoBollard(tools.build,imageSet('bollard',BOLLARD_VIEWS));
 const seen=new Set();
 const rng=createRng(7742);
 const city=createCity({...tools,build:{...tools.build,placeEntity(args){
@@ -24,7 +29,7 @@ const city=createCity({...tools,build:{...tools.build,placeEntity(args){
     audit(tools.build,args.mesh,`Город / ${group}`);
   }
   return tools.build.placeEntity(args);
-}}},()=>rng.next());
+}}},()=>rng.next(),{photoHead,photoBollard});
 for(const entry of city.entries) if(!entry.walkIn) city.getFloor(entry);
 assert.equal(city.floorCache.size,city.entries.filter(e=>!e.walkIn).length);
 for(let id=0;id<MODEL_COUNT;id++){
@@ -36,8 +41,8 @@ const sum=rows=>Object.fromEntries(Object.keys(rows[0]).map(k=>[k,rows.reduce((n
 const totals=Object.fromEntries(['Город','Каталог'].map(prefix=>[prefix,sum([...groups].filter(([k])=>k.startsWith(prefix)).map(([,v])=>v))]));
 assert.equal(totals.Каталог.meshes,MODEL_COUNT);
 assert.equal(groups.get('Город / car-cabin').watertight,3);
-// У постоянного жителя FLOOR_NPC (world.js) 7 частей, чьи id тоже начинаются с 'floor':
-// body + arm:±1 + leg:±1 + shin:±1 — их движок аудирует отдельно от половых сеток.
-assert.equal(groups.get('Город / floor').meshes,city.floorCache.size*2 + 7);
+// У постоянного жителя FLOOR_NPC (world.js) 8 частей, чьи id тоже начинаются с 'floor':
+// body + head + arm:±1 + leg:±1 + shin:±1 — их движок аудирует отдельно от половых сеток.
+assert.equal(groups.get('Город / floor').meshes,city.floorCache.size*2 + 8);
 for (const [group,row] of groups) for(const k of fields.filter(k=>k!=='tJunctions')) assert.equal(row[k],0,`${group}: ${k}`);
 console.log(JSON.stringify({totals,groups:Object.fromEntries(groups)},null,2));

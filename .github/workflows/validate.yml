@@ -352,7 +352,7 @@ jobs:
           # четыре секунды. Теперь есть экран «Город изучен»; тест проверяет
           # и условие конца, и кнопки экрана.
           node polycity/tests/finale.mjs
-          node --test polycity/tests/assets.test.mjs polycity/tests/world.test.mjs polycity/tests/economy.test.mjs polycity/tests/contracts.test.mjs
+          node --test polycity/tests/*.test.mjs
           node polycity/tests/mesh-audit.mjs > /tmp/polycity-mesh-audit.json
       - name: Test country-atlas (карта, реки, дороги, ИИ, старт) — 33 набора
         run: |
@@ -384,6 +384,15 @@ jobs:
         run: |
           node tools/training/test-build-knowledge.mjs
           node tools/training/test-training.mjs
+      - name: Test «Антиблок» — разбор любой ссылки, страница целиком и сборщик инстансов
+        run: |
+          # Разбор ссылок и сборщик инстансов — чистые функции, зависимостей нет.
+          node tools/tests/antiblock/opener.test.mjs
+          node tools/tests/antiblock/instances-sync.test.mjs
+          # Страница целиком: jsdom ставим в отдельный каталог, чтобы не
+          # трогать корень репозитория и шаги других проектов.
+          npm install --prefix "$RUNNER_TEMP/abtest" --no-save --no-package-lock --no-audit --no-fund jsdom@26
+          AB_JSDOM_DIR="$RUNNER_TEMP/abtest" node tools/tests/antiblock/page.test.mjs
 
   malware-scan:
     name: Scan changed files with ClamAV

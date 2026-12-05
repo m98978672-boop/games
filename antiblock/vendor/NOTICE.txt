@@ -1,0 +1,26 @@
+QR Code Generator for JavaScript — версия 2.0.4
+Copyright (c) 2009 Kazuhiko Arase
+URL: http://www.d-project.com/
+
+Licensed under the MIT license:
+  http://www.opensource.org/licenses/mit-license.php
+
+The word 'QR Code' is a registered trademark of DENSO WAVE INCORPORATED.
+
+Файл qrcode.js скопирован из официального npm-пакета qrcode-generator
+(без изменений) и подключается со страницы «Антиблок» локально —
+внешних CDN-запросов нет.
+
+────────────────────────────────────────────────────────────
+
+hls.js — версия 1.7.4
+Copyright (c) 2017-2026 Dailymotion и участники проекта
+URL: https://github.com/video-dev/hls.js
+
+Licensed under the Apache License, Version 2.0:
+  http://www.apache.org/licenses/LICENSE-2.0
+
+Файл hls.min.js скопирован из официального npm-пакета hls.js
+(dist/hls.min.js, без изменений) и подключается со страницы «Антиблок»
+локально — внешних CDN-запросов нет. Полный текст лицензии лежит рядом:
+vendor/hls.LICENSE.txt.

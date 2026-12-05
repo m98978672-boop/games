@@ -42,3 +42,66 @@
 .spar-hands.hurt i:first-child{transform:translate(-4vw,-7vh) rotate(28deg)}.spar-hands.hurt i:last-child{transform:translate(4vw,-5vh) rotate(-30deg)}#street-guard{touch-action:none}#street-guard[aria-pressed=true]{background:#87966c;color:#132530}@media(prefers-reduced-motion:reduce){.spar-hands.hurt i{transform:none!important}}
 
 .spar-hands i{width:clamp(42px,6vw,78px);height:clamp(54px,10vh,92px);background:linear-gradient(90deg,#875548,#be8a72 36%,#ad7562 78%,#88594c);border:2px solid #68463e;border-radius:32% 38% 24% 24%;box-shadow:inset 0 -15px #455963,inset 0 -19px #263e48,inset 5px 0 #d5a18450}.spar-hands i:before{content:"";position:absolute;left:9%;right:9%;top:14%;height:25%;border-radius:45%;background:repeating-linear-gradient(90deg,transparent 0 20%,#6b473b99 21% 24%);border-top:2px solid #dbab91}.spar-hands i:after{content:"";position:absolute;right:-10%;top:36%;width:22%;height:37%;border-radius:45%;background:#ab7562;border:1px solid #755044;transform:rotate(-25deg)}.hit-marker{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font:700 35px system-ui;color:#ffe4a5;text-shadow:0 0 8px #f1a34b;pointer-events:none}
+
+.wanted-status{margin-top:6px;color:#f3c675;font-weight:700;font-size:11px;line-height:1.35}
+
+.view.wanted-active .delivery-hud{top:126px}
+
+/* Brief vehicle-impact flash; particles themselves live in 3D world space. */
+#impact-flash{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 25%,#f9bb6a85 100%)}
+#impact-flash.active{animation:impact-flash .32s ease-out}
+@keyframes impact-flash{0%{opacity:.8}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){#impact-flash.active{animation:none}}
+
+/* Keep the destination label below health/mission and clear of the minimap. */
+@media(max-width:580px) and (min-height:541px){
+  .waypoint{top:145px;left:14px;transform:none;max-width:calc(100% - 155px);font-size:11px}
+  .view.wanted-active .waypoint{top:195px}
+}
+@media(max-width:580px){
+  .bar,.view,.footer{min-width:0}
+  .bar{gap:5px;padding-inline:10px}
+  .brand{font-size:18px;gap:6px;letter-spacing:-1px}
+  .brand small{font-size:8px}
+  .nav{gap:4px}
+  .nav button{width:34px;height:34px;padding:0}
+  .nav #map-toggle b{display:none}
+  .waypoint{top:160px}
+  .view.wanted-active .waypoint{top:210px}
+  .view:has(#van-tools:not([hidden])) .waypoint{top:265px}
+  .view.wanted-active:has(#van-tools:not([hidden])) .waypoint{top:315px}
+}
+
+/* Game controls and HUD must not become a mobile text-selection gesture. */
+.view.playing, .view.playing :not(dialog):not(dialog *) {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.view.playing button { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+.view.playing dialog { -webkit-user-select:text; user-select:text; }
+@media(pointer:coarse) and (max-width:620px){
+  /* Stack actions on the right; inline buttons used to stretch underneath the
+     movement pad, so the exit button was visible but could not be tapped. */
+  .view.playing .game-buttons{display:flex;flex-direction:column;align-items:flex-end;max-width:calc(100vw - 175px);gap:4px}
+  .game-buttons button{max-width:100%;margin:0;white-space:normal;overflow-wrap:anywhere;line-height:1.2}
+  .economy-panel{bottom:135px}
+  .view:has(#vehicle-exit:not([hidden])) .economy-panel{bottom:175px}
+}
+
+/* Compact, separate firearm controls leave the movement pad unobstructed. */
+.weapon-controls{position:absolute;left:clamp(14px,5.15vw,84px);bottom:150px;z-index:2;display:flex;gap:4px;align-items:center;flex-wrap:wrap;max-width:260px}
+.weapon-controls[hidden]{display:none}.weapon-controls span:not(:empty){background:#142b32ed;border:1px solid #d5e7d351;border-radius:4px;padding:7px;color:#f1dfab;font:700 12px var(--mono)}
+.weapon-controls button{background:#233e43ed;border:1px solid #91ab9c;border-radius:4px;color:#fff;padding:8px;font:12px Arial,sans-serif;touch-action:manipulation}
+.weapon-controls button:active{background:#617b68}
+.weapon-view{position:absolute;bottom:-8px;left:calc(50% + 36px);width:65px;height:133px;pointer-events:none;transform:rotate(-8deg);z-index:1}
+.weapon-view i{position:absolute;bottom:0;left:21px;width:30px;height:95px;background:linear-gradient(90deg,#504037,#79604d,#392e2d);border:3px solid #202829;border-radius:7px 7px 10px 10px;transform:rotate(-15deg)}
+.weapon-view b{position:absolute;left:4px;top:12px;width:53px;height:72px;background:linear-gradient(90deg,#25343a,#607075 45%,#26343b);border:3px solid #18272d;border-radius:8px 8px 4px 4px;box-shadow:inset 0 8px #778184}
+#weapon-flash{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(circle at 54% 63%,#ffdd8277,transparent 28%)}#weapon-flash.fire{animation:weapon-flash .18s ease-out}@keyframes weapon-flash{0%{opacity:1}100%{opacity:0}}
+@media(pointer:coarse) and (max-width:620px){.weapon-controls{left:14px;bottom:180px;max-width:150px}.weapon-controls button{padding:7px;font-size:11px}}
+@media(prefers-reduced-motion:reduce){#weapon-flash.fire{animation:none}}
+
+.nav #import-toggle{font-weight:800;padding:0 9px}
+.import-dialog a{color:#d7f58a}.import-choice{display:inline-block;position:relative;background:#d7f58a;color:#101e24;border-radius:5px;padding:12px;font-weight:700;cursor:pointer}.import-choice input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.import-choice:focus-within{outline:2px solid #fff;outline-offset:3px}.import-options{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:14px}.import-options select{background:#30494e;color:#fff;border:1px solid #91ada0;border-radius:4px;padding:5px}.import-dialog #import-reset{background:#334d51;color:#fff;border:1px solid #77998c;border-radius:4px;padding:8px}.import-dialog form{margin-top:16px}.import-dialog #import-status{font-size:13px;color:#e3efc4;overflow-wrap:anywhere}
+
+.import-dialog .import-close{float:right;margin:0}.import-close button{font-size:24px;line-height:1;border:0;background:transparent;color:#edf0e7;padding:0 3px}
