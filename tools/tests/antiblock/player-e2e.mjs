@@ -84,6 +84,7 @@ function readState() {
     hls: typeof window.Hls === 'function' && typeof window.Hls.isSupported === 'function' ? window.Hls.isSupported() : false,
     ua: navigator.userAgent,
     statuses: (window.__statuses || []).slice(-12),
+    hlsErrors: (window.__hlsErrors || []).slice(-6),
     status: (document.getElementById('ab-player-status') || {}).textContent || '',
     src: v ? (v.currentSrc || v.getAttribute('src') || '') : '',
     readyState: v ? v.readyState : -1,
@@ -106,7 +107,8 @@ function describe(s) {
     (s.err ? '; ошибка video: ' + s.err : '');
 }
 const envLine = (s) => (s ? 'canPlayType(HLS)=' + JSON.stringify(s.native) + ', hls.js isSupported=' + s.hls + ', UA: ' + s.ua : '');
-const statusTrail = (s) => (s && s.statuses && s.statuses.length ? s.statuses.map((t) => '«' + String(t).slice(0, 70) + '»').join(' → ') : '(статус не менялся)');
+const statusTrail = (s) => (s && s.statuses && s.statuses.length ? s.statuses.map((t) => '«' + String(t).slice(0, 90) + '»').join(' → ') : '(статус не менялся)');
+const hlsTrail = (s) => (s && s.hlsErrors && s.hlsErrors.length ? s.hlsErrors.join(' ; ') : '');
 
 /* Ждём, пока видео реально пойдёт. Если страница уже сказала «не получилось» —
    ждём ещё немного (вдруг сработает запасной путь) и сдаёмся. */
@@ -184,16 +186,55 @@ const errors = [];
 let exitCode = 1;
 try {
   const context = await browser.newContext({ userAgent: UA, viewport: { width: 1280, height: 900 } });
-  // История статусов плеера: по ней видно, какие источники он перебрал.
+  // Диагностика: история статусов плеера (с секундами) и ошибки hls.js.
+  // По ним видно, какие источники он перебрал и на чём именно споткнулся.
   await context.addInitScript(() => {
     window.__statuses = [];
+    window.__hlsErrors = [];
+    let t0 = 0;
+    const push = (text) => {
+      if (!t0) t0 = Date.now();
+      window.__statuses.push(((Date.now() - t0) / 1000).toFixed(1) + ' с: ' + text);
+    };
     const watch = () => {
       const el = document.getElementById('ab-player-status');
       if (!el) { setTimeout(watch, 200); return; }
-      window.__statuses.push(el.textContent);
-      new MutationObserver(() => { window.__statuses.push(el.textContent); }).observe(el, { childList: true, characterData: true, subtree: true });
+      push(el.textContent);
+      new MutationObserver(() => { push(el.textContent); }).observe(el, { childList: true, characterData: true, subtree: true });
     };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watch); else watch();
+    // Оборачиваем hls.js: записываем его фатальные ошибки.
+    let lib = null;
+    try {
+      Object.defineProperty(window, 'Hls', {
+        configurable: true,
+        get() { return lib; },
+        set(v) {
+          lib = v;
+          if (typeof v !== 'function' || !v.Events) return;
+          const Orig = v;
+          const Wrapped = function (cfg) {
+            const inst = new Orig(cfg);
+            const on = inst.on.bind(inst);
+            inst.on = function (ev, fn) {
+              if (ev !== Orig.Events.ERROR) return on(ev, fn);
+              return on(ev, (e, data) => {
+                if (data && data.fatal) {
+                  window.__hlsErrors.push([data.type, data.details, data.reason || '', data.response ? data.response.code : '', String(data.url || '').slice(0, 80)].join(' | '));
+                }
+                fn(e, data);
+              });
+            };
+            return inst;
+          };
+          Wrapped.isSupported = function () { return Orig.isSupported(); };
+          Wrapped.Events = Orig.Events;
+          Wrapped.ErrorTypes = Orig.ErrorTypes;
+          Wrapped.DefaultConfig = Orig.DefaultConfig;
+          lib = Wrapped;
+        },
+      });
+    } catch (err) { /* диагностика не обязательна */ }
   });
   const page = await context.newPage();
   page.on('response', (r) => { const u = r.url(); if (interesting(u)) net.push(r.status() + ' ' + short(u)); });
@@ -240,7 +281,11 @@ try {
   await page.click('#ab-player-go');
   const direct = await waitPlaying(page, 150000);
   note(direct.ok, 'видео по ссылке: ' + (direct.ok ? 'играет' : 'НЕ играет') + ' — ' + describe(direct.state));
-  if (!direct.ok) console.log('    что делал плеер: ' + statusTrail(direct.state));
+  if (!direct.ok) {
+    console.log('    что делал плеер: ' + statusTrail(direct.state));
+    if (hlsTrail(direct.state)) console.log('    ошибки hls.js: ' + hlsTrail(direct.state));
+    report.push({ ok: true, text: 'что делал плеер: ' + statusTrail(direct.state) + (hlsTrail(direct.state) ? '; ошибки hls.js: ' + hlsTrail(direct.state) : '') });
+  }
 
   // 2. Смена качества — видео продолжает играть.
   if (direct.ok) {
@@ -290,7 +335,11 @@ try {
     await page.locator('#ab-player-results .player-pick').first().click();
     const fromSearch = await waitPlaying(page, 150000);
     note(fromSearch.ok, 'видео из поиска: ' + (fromSearch.ok ? 'играет' : 'НЕ играет') + ' — ' + describe(fromSearch.state));
-    if (!fromSearch.ok) console.log('    что делал плеер: ' + statusTrail(fromSearch.state));
+    if (!fromSearch.ok) {
+      console.log('    что делал плеер: ' + statusTrail(fromSearch.state));
+      if (hlsTrail(fromSearch.state)) console.log('    ошибки hls.js: ' + hlsTrail(fromSearch.state));
+      report.push({ ok: true, text: 'что делал плеер: ' + statusTrail(fromSearch.state) + (hlsTrail(fromSearch.state) ? '; ошибки hls.js: ' + hlsTrail(fromSearch.state) : '') });
+    }
   }
 
   exitCode = report.every((r) => r.ok) ? 0 : 1;
