@@ -20,6 +20,24 @@ const VIDEO = 'jNQXAC9IVRw';
 const UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 const TIMEOUT_MS = 15000;
 const INVIDIOUS_API = 'https://api.invidious.io/instances.json?pretty=0';
+/* Кроме официального списка api.invidious.io: известные публичные инстансы
+   прошлых лет — проверяем, не осталось ли среди них живых с API и CORS. */
+const EXTRA_INVIDIOUS = [
+  'https://yewtu.be', 'https://invidious.f5.si', 'https://invidious.privacyredirect.com', 'https://inv.tux.pizza',
+  'https://invidious.jing.rocks', 'https://invidious.reallyaweso.me', 'https://invidious.perditum.com',
+  'https://invidious.einfachzocken.eu', 'https://invidious.dhusch.de', 'https://invidious.projectsegfau.lt',
+  'https://inv.in.projectsegfau.lt', 'https://invidious.lunar.icu', 'https://inv.zzls.xyz', 'https://invidious.slipfox.xyz',
+  'https://invidious.privacy.com.de', 'https://invidious.protokolla.fi', 'https://invidious.namazso.eu',
+  'https://invidious.materialio.us', 'https://invidious.kavin.rocks', 'https://invidious.rhyshl.live',
+  'https://invidious.sethforprivacy.com', 'https://invidious.tokhmi.xyz', 'https://invidious.l5.ca',
+  'https://yt.artemislena.eu', 'https://invidious.0011.lt', 'https://invidious.flokinet.to',
+  'https://invidious.esmailelbob.xyz', 'https://invidious.privacydev.net', 'https://invidious.whatever.social',
+  'https://invidious.vern.cc', 'https://invidious.weblibre.org', 'https://invidious.pufe.org',
+  'https://invidious.adminforge.de', 'https://invidious.drgns.space', 'https://invidious.ducks.party',
+  'https://invidious.orangenet.cc', 'https://invidious.darkness.services', 'https://invidious.private.coffee',
+  'https://invidious.gg', 'https://invidious.tube', 'https://invidious.zapashcanon.fr', 'https://invidious.13ad.de',
+  'https://invidious.mutahar.rocks', 'https://invidious.nikkosphere.com', 'https://invidious.yewtu.be',
+];
 const PIPED_APIS = [
   'https://pipedapi.kavin.rocks', 'https://pipedapi.leptons.xyz', 'https://pipedapi.nosebs.ru', 'https://pipedapi-libre.kavin.rocks',
   'https://piped-api.privacy.com.de', 'https://pipedapi.adminforge.de', 'https://api.piped.yt', 'https://pipedapi.drgns.space',
@@ -150,7 +168,7 @@ try {
   known = { invidious: (j.invidious || []).map((x) => x.url), pipedApis: (j.pipedApis || []).map((x) => x.url) };
 } catch (err) { /* файла нет — берём только внешние списки */ }
 
-const invSet = new Set(known.invidious);
+const invSet = new Set(known.invidious.concat(EXTRA_INVIDIOUS));
 let invFlag = {};
 const list = await get(INVIDIOUS_API);
 if (list.res && list.res.status < 400) {
@@ -183,7 +201,8 @@ for (const r of rows) console.log('  ' + line(r));
 console.log('');
 console.log('ИТОГО: пригодны для страницы ' + good.length + ' из ' + rows.length + (good.length ? ' → ' + good.map((r) => host(r.base)).join(', ') : ''));
 console.log('::notice title=cors-probe::пригодны для страницы ' + good.length + ' из ' + rows.length + (good.length ? ': ' + gh(good.map((r) => r.kind + ' ' + host(r.base)).join(', ')) : ''));
-for (const r of rows) console.log('::notice title=cors-probe::' + gh(line(r)));
+// Один check-run вмещает не больше десяти аннотаций — все строки в одной.
+console.log('::notice title=cors-probe::' + gh(rows.map(line).join(' ⏎ ')));
 if (process.env.GITHUB_STEP_SUMMARY) {
   const md = [
     '## Инстансы глазами браузера (Origin: ' + ORIGIN + ')', '',
