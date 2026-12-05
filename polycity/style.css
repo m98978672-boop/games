@@ -46,3 +46,9 @@
 .wanted-status{margin-top:6px;color:#f3c675;font-weight:700;font-size:11px;line-height:1.35}
 
 .view.wanted-active .delivery-hud{top:126px}
+
+/* Brief vehicle-impact flash; particles themselves live in 3D world space. */
+#impact-flash{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 25%,#f9bb6a85 100%)}
+#impact-flash.active{animation:impact-flash .32s ease-out}
+@keyframes impact-flash{0%{opacity:.8}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){#impact-flash.active{animation:none}}

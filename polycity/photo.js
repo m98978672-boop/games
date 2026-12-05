@@ -2,6 +2,7 @@ import { STREET_MODELS } from './street-models.js';
 import { PHOTO_REFERENCES, TEXTURE_REFERENCES, PHOTO_VIEWS, referenceUrl, geometryIssues } from './photo-references.js';
 const $=id=>document.getElementById(id);
 const views=PHOTO_VIEWS, titles=['Спереди','Сбоку','Сверху'];
+const titleByView={front:'Спереди',back:'Сзади',side:'Сбоку',top:'Сверху'};
 const gl=$('mesh').getContext('webgl2');
 let factory, tools, photo;
 const checked=r=>{if(!r.ok)throw new Error(r.error.message);return r.data;};
@@ -10,9 +11,9 @@ $('generated-example').replaceChildren(...PHOTO_REFERENCES.map(r=>new Option(r.n
 $('gallery').replaceChildren(...PHOTO_REFERENCES.map(item=>{
   const card=document.createElement('article'),heading=document.createElement('h3'),note=document.createElement('p'),images=document.createElement('div'),button=document.createElement('button');
   card.className='reference-card';heading.textContent=item.name;note.className='note';note.textContent=item.note;images.className='reference-views';
-  for(const [i,view] of views.entries()){
+  for(const view of (item.views || views)){
     const link=document.createElement('a'),img=document.createElement('img'),label=document.createElement('span');
-    link.href=referenceUrl(item.id,view);img.src=link.href;img.alt=`${item.name}: ${titles[i]}`;img.loading='lazy';label.textContent=titles[i];link.append(img,label);images.append(link);
+    link.href=referenceUrl(item.id,view);img.src=link.href;img.alt=`${item.name}: ${titleByView[view]}`;img.loading='lazy';label.textContent=titleByView[view];link.append(img,label);images.append(link);
   }
   button.type='button';button.textContent='Собрать модель';button.addEventListener('click',()=>{$('generated-example').value=item.id;$('generated').click();$('mesh').scrollIntoView({behavior:'smooth',block:'center'});});
   card.append(heading,images,note,button);return card;
@@ -36,14 +37,14 @@ function draw(){
   checked(tools.look.at({x:x+Math.sin(yaw)*distance,y:y-Math.cos(yaw)*distance,h:h+span*.36,targetX:x,targetY:y,targetH:h,fovDeg:38}));
   checked(tools.look.renderWebGL2({width:640,height:420,ids:['photo'],twoSided:true}));
 }
-async function build(source,recipe){
+async function build(source,recipe,sourceViews=views){
   $('build').disabled=$('demo').disabled=$('generated').disabled=$('export').disabled=true;
   try{
     const inputs=await source();
-    $('references').replaceChildren(...inputs.map((src,i)=>{const img=new Image();img.src=src;img.alt=titles[i];return img;}));
+    $('references').replaceChildren(...inputs.map((src,i)=>{const img=new Image();img.src=src;img.alt=titleByView[sourceViews[i]];return img;}));
     if(tools&&gl)checked(tools.look.setBackend({backend:'webgl2',canvas:{}}));
     photo=null;tools=factory();
-    const result=checked(tools.build.photo({images:inputs.map((image,i)=>({image,view:views[i]})),resolution:36,strictViews:true,projectColors:true,bounds:recipe?.bounds,color:recipe?.color||'#b4966c'}));
+    const result=checked(tools.build.photo({images:inputs.map((image,i)=>({image,view:sourceViews[i]})),resolution:36,strictViews:true,projectColors:true,bounds:recipe?.bounds,color:recipe?.color||'#b4966c'}));
     if(gl){checked(tools.look.setBackend({backend:'webgl2',gl}));checked(tools.build.placeEntity({id:'photo',mesh:result.mesh,x:0,y:0,h:1}));}
     const inspection=checked(tools.build.inspect({mesh:result.mesh})),issues=geometryIssues(inspection);
     photo=result;draw();$('export').disabled=issues.length>0;
@@ -58,7 +59,7 @@ $('demo').onclick=()=>{const r=STREET_MODELS[Number($('street-example').value)];
 $('generated').onclick=()=>{
   const entry=PHOTO_REFERENCES.find(r=>r.id===$('generated-example').value);
   if(!entry)return;
-  build(async()=>Promise.all(views.map(async v=>{const r=await fetch(referenceUrl(entry.id,v));if(!r.ok)throw new Error('Не удалось загрузить изображение');return image(await r.blob());})),entry.bounds?entry:STREET_MODELS[entry.streetIndex]);
+  build(async()=>Promise.all((entry.views||views).map(async v=>{const r=await fetch(referenceUrl(entry.id,v));if(!r.ok)throw new Error('Не удалось загрузить изображение');return image(await r.blob());})),entry.bounds?entry:STREET_MODELS[entry.streetIndex],entry.views||views);
 };
 $('export').onclick=()=>{
   if(!photo || $('export').disabled)return;

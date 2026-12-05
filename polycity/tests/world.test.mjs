@@ -47,7 +47,7 @@ test('пять зданий имеют проход с улицы, но стен
 test('анимации меняются со временем и не выходят за допустимые координаты', () => {
   for (const actor of city.actors) {
     const before = actor.pose(0, 0), after = actor.pose(1.412, 1);
-    if (!/^(door-|car-|signal:|cross|ferry|sparring|van-|avatar:|police:)/.test(actor.id)) assert.notDeepEqual(before, after, actor.id);
+    if (!/^(door-|car-|signal:|cross|ferry|sparring|van-|avatar:|police:|effect:)/.test(actor.id)) assert.notDeepEqual(before, after, actor.id);
     for (const state of [before, after]) {
       if (!state) continue;
       assert.ok(Object.values(state).every(Number.isFinite), actor.id);
@@ -140,7 +140,7 @@ test('у пешеходов две руки, две ноги и согласов
     const left = actors.get(`${id}:arm:-1`).pose(25);
     const right = actors.get(`${id}:arm:1`).pose(25);
     const leg = actors.get(`${id}:leg:-1`).pose(25);
-    assert.ok(Math.abs(left.pitchDeg + right.pitchDeg) < 1e-8);
+    assert.ok(Math.abs(left.pitchDeg + right.pitchDeg - 2*person.pose(25).pitchDeg) < 1e-8);
     assert.ok(left.pitchDeg * leg.pitchDeg < 0);
     assert.ok(actors.has(`${id}:leg:1`));
     assert.ok(Math.abs(Math.hypot(left.x - right.x, left.y - right.y)-.410)<1e-8);

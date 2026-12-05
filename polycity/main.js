@@ -1,3 +1,5 @@
+import { emitImpact } from './impact-effects.js';
+import { loadPhotoHead, loadPhotoBollard } from './photo-character.js';
 import { vehicleJobAvailable, startVehicleJob, finishVehicleJob, VEHICLE_JOB_TARGET } from './vehicle-job.js';
 import { createWanted, reportCrime, clearWanted, stepWanted } from './wanted.js';
 import { CITY_NPCS, FLOOR_NPC, npcLine, nearestNpc } from './npcs.js';
@@ -127,6 +129,12 @@ function sparAction() {
   Object.assign(player, { x: RING.x, y: RING.y, yaw: 0, pitch: 0, bob: 0 });
   notify('Спарринг: F — удар, удерживай G — блок');
 }
+function impactAt(x,y,h,t,kind='hit') {
+  if (!city || !emitImpact(city.effects,{x,y,h},t,kind)) return;
+  if(kind==='crash'){
+    const fx=el('impact-flash');fx.classList.remove('active');void fx.offsetWidth;fx.classList.add('active');
+  }
+}
 function punch() {
   if (!playing || guide.open || floorDialog.open) return;
   if (!sparring.active) {
@@ -138,13 +146,14 @@ function punch() {
     for (const f of [.25,.5,.75]) if (blocked(city,player.x+(p.x-player.x)*f,player.y+(p.y-player.y)*f,.10)) return;
     streetPunchAt=sceneTime;
     const reaction=resident.hit(sceneTime);
+    impactAt(p.x,p.y,(p.h??1.25)+.98,sceneTime);
     const reported=reportCrime(wanted);
     notify(reported?'Драка замечена: полиция вызвана!':reaction==='stunned'?'Прохожий присел и прикрылся руками.':'Прохожий отшатнулся и прикрылся руками.');
     return;
   }
   const result = playerPunch(sparring, player, sceneTime);
   if (!result) return;
-  if(result==='hit'||result==='win')city.sparPose.hitAt=sceneTime;
+  if(result==='hit'||result==='win'){city.sparPose.hitAt=sceneTime;impactAt(RING.x,RING.opponentY,2.23,sceneTime);}
   const hands = el('spar-hands');
   hands.classList.remove('striking'); void hands.offsetWidth; hands.classList.add('striking');
   if (result === 'win') finishSparring();
@@ -485,8 +494,15 @@ function toggleLights() {
 }
 let lastHorn=-Infinity;
 function useHorn() {
-  if (!(city?.van.driving || activeFleet()) || muted || audio?.state!=='running' || audio.currentTime-lastHorn<.35) return;
-  lastHorn=audio.currentTime;
+  if(!playing || guide.open || floorDialog.open || !(city?.van.driving || activeFleet()) || sceneTime-lastHorn<.6)return;
+  lastHorn=sceneTime;
+  const car=activeFleet()||city.van;
+  for(const person of city.people){
+    const p=person.pose(sceneTime);
+    if(Math.hypot(p.x-car.x,p.y-car.y)<8 && clearSegment(car,p,(x,y,r)=>blocked(city,x,y,r),.1))person.startle(sceneTime);
+  }
+  // The reaction still works with muted audio or a suspended AudioContext.
+  if(muted || audio?.state!=='running')return;
   const oscillator=audio.createOscillator(), envelope=audio.createGain(), t=audio.currentTime;
   oscillator.type='triangle';oscillator.frequency.value=298;
   envelope.gain.setValueAtTime(.13,t);envelope.gain.exponentialRampToValueAtTime(.001,t+.26);
@@ -689,14 +705,14 @@ function tick(dt, t) {
     const car=activeFleet(),axis=(a,b)=>Number(keys.has(a))-Number(keys.has(b));
     const damage=driveCar(car,dt,axis('KeyW','KeyS'),axis('KeyD','KeyA'),
       (x,y,r)=>blocked(city,x,y,r)||vehicleBlocks(city.van,x,y,r)||otherFleetBlocks(x,y,r,car)||trafficBlocks(x,y,r)||pedestrianBlocks(x,y,r,t),keys.has('Space'));
-    if(damage){saveEconomy();notify(car.condition?`Удар: −${damage}% состояния автомобиля`:'Автомобиль сломан. T — эвакуатор.');}
+    if(damage){impactAt(car.x+Math.sin(car.yaw)*1.9,car.y+Math.cos(car.yaw)*1.9,1.65,t,'crash');saveEconomy();notify(car.condition?`Удар: −${damage}% состояния автомобиля`:'Автомобиль сломан. T — эвакуатор.');}
     Object.assign(player,{x:car.x,y:car.y,yaw:car.yaw,bob:0});currentPlace=null;return;
   }
   if (city.van.driving) {
     const axis=(a,b)=>Number(keys.has(a))-Number(keys.has(b));
     const damage=drive(city.van,dt,axis('KeyW','KeyS'),axis('KeyD','KeyA'),
       (x,y,r)=>blocked(city,x,y,r)||otherFleetBlocks(x,y,r)||trafficBlocks(x,y,r)||pedestrianBlocks(x,y,r,t),keys.has('Space'));
-    if (damage) saveEconomy();
+    if (damage) {impactAt(city.van.x+Math.sin(city.van.yaw)*1.9,city.van.y+Math.cos(city.van.yaw)*1.9,1.65,t,'crash');saveEconomy();}
     if (damage) notify(city.van.condition ? `Удар: −${damage}% состояния фургона` : 'Фургон не едет. T — вызвать ремонт и эвакуацию.');
     Object.assign(player,{x:city.van.x,y:city.van.y,yaw:city.van.yaw,bob:0});
     currentPlace=null;
@@ -1053,7 +1069,7 @@ function render(now) {
     // The body is registered before the limbs: make a single distance
     // decision per pedestrian so legs cannot pop out ahead of the torso.
     if (/^(walk-|cross:|customer:)/.test(actor.id)) {
-      const group=actor.id.replace(/:(body|arm:-?1|leg:-?1|shin:-?1)$/, '');
+      const group=actor.id.replace(/:(body|arm:-?1|leg:-?1|shin:-?1|head)$/, '');
       if (!pedestrianDistance.has(group)) pedestrianDistance.set(group,Math.hypot(p.x-cam.x,p.y-cam.y)<=58);
       if (!pedestrianDistance.get(group)) continue;
     }
@@ -1103,10 +1119,14 @@ canvas.addEventListener('webglcontextrestored', () => {
   try { initRenderer(); start.disabled = false; last = report = 0; raf = requestAnimationFrame(frame); }
   catch (error) { fail(error); }
 });
-GamesEngine.create({ seed: 7742, modules: ['anim', 'audio'], heightField: { width: 43, height: 35, cellSize: 10, originX: -230, originY: -170 } }).promise.then(({ engine }) => {
+GamesEngine.create({ seed: 7742, modules: ['anim', 'audio'], heightField: { width: 43, height: 35, cellSize: 10, originX: -230, originY: -170 } }).promise.then(async ({ engine }) => {
   T = engine.tools;
   initRenderer();
-  city = createCity(T, GamesEngine.rng(7742).next);
+  const loaded=await Promise.allSettled([loadPhotoHead(T.build),loadPhotoBollard(T.build)]);
+  const [photoHead,photoBollard]=loaded.map(r=>r.status==='fulfilled'?r.value:null);
+  for(const r of loaded)if(r.status==='rejected')console.warn('Референс недоступен; используется запасная модель.',r.reason);
+  city = createCity(T, GamesEngine.rng(7742).next,{photoHead,photoBollard});
+  if(!photoHead || !photoBollard)el('status').textContent='Часть исходных ракурсов недоступна: используются запасные модели.';
   wanted.officer=city.officer;
   city.ferrySchedule.restored=story.stage>=3;
   city.van.phase=restoreDeliveryPhase(savedEconomy?.deliveryPhase,economy.wages);

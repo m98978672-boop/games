@@ -12029,15 +12029,19 @@ function cleanHull(positions, indices, { weldEps = 1e-5, minIslandTris = 8, fill
 // Bake orthographic color into the sealed mesh, not onto a second surface.
 function projectPhotoColors(buffers, views, bounds) {
   const {positions,normals,colors}=buffers;
-  const sources=['front','side','top'].map(view=>views.find(v=>v.view===view));
+  // When a rear view is supplied, do not project the face onto the back.
+  // Legacy three-view assets retain their previous double-sided projection.
+  const hasBack=views.some(v=>v.view==='back');
+  const sources=['front','back','side','top'].map(view=>views.find(v=>v.view===view));
   const masks=sources.map(v=>v?silhouetteOf(v.image,{threshold:v.threshold,invert:Boolean(v.invert)}):null);
   for(let i=0;i<colors.length;i++){
     const j=i*3;
     const [x,y,z]=['x','y','z'].map((axis,k)=>(positions[j+k]-bounds[axis][0])/(bounds[axis][1]-bounds[axis][0]));
-    const weights=[Math.abs(normals[j+2]),Math.abs(normals[j]),Math.abs(normals[j+1])];
-    const uv=[[x,1-y],[z,1-y],[x,z]];
-    for(const k of [0,1,2].sort((a,b)=>weights[b]-weights[a])) {
-      const source=sources[k]; if(!source) continue;
+    const nz=normals[j+2];
+    const weights=[hasBack?Math.max(0,-nz):Math.abs(nz),hasBack?Math.max(0,nz):0,Math.abs(normals[j]),Math.abs(normals[j+1])];
+    const uv=[[x,1-y],[1-x,1-y],[z,1-y],[x,z]];
+    for(const k of [0,1,2,3].sort((a,b)=>weights[b]-weights[a])) {
+      const source=sources[k]; if(!source || (hasBack && weights[k]<1e-6)) continue;
       const im=source.image, sil=masks[k]; if(sil.empty) continue;
       let [u,v]=uv[k];
       u=(u-sil.bounds.u0)/Math.max(EPS,sil.bounds.u1-sil.bounds.u0);
