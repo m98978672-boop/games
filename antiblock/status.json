@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-05T16:15:33.954Z",
+ "updated": "2026-12-05T16:50:22.000Z",
  "relay": true,
  "pages": {
   "antiblock": true,
@@ -12,7 +12,7 @@
  "instances": {
   "invidious": 3,
   "piped": 3,
-  "updated": "2026-12-05T16:15:29.137Z",
+  "updated": "2026-12-05T16:50:14.569Z",
   "stale": false
  },
  "subs": {
