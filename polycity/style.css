@@ -52,3 +52,22 @@
 #impact-flash.active{animation:impact-flash .32s ease-out}
 @keyframes impact-flash{0%{opacity:.8}100%{opacity:0}}
 @media(prefers-reduced-motion:reduce){#impact-flash.active{animation:none}}
+
+/* Keep the destination label below health/mission and clear of the minimap. */
+@media(max-width:580px) and (min-height:541px){
+  .waypoint{top:145px;left:14px;transform:none;max-width:calc(100% - 155px);font-size:11px}
+  .view.wanted-active .waypoint{top:195px}
+}
+@media(max-width:580px){
+  .bar,.view,.footer{min-width:0}
+  .bar{gap:5px;padding-inline:10px}
+  .brand{font-size:18px;gap:6px;letter-spacing:-1px}
+  .brand small{font-size:8px}
+  .nav{gap:4px}
+  .nav button{width:34px;height:34px;padding:0}
+  .nav #map-toggle b{display:none}
+  .waypoint{top:160px}
+  .view.wanted-active .waypoint{top:210px}
+  .view:has(#van-tools:not([hidden])) .waypoint{top:265px}
+  .view.wanted-active:has(#van-tools:not([hidden])) .waypoint{top:315px}
+}

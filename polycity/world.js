@@ -28,8 +28,8 @@ export const PLACES = [
   { x: -16, y: -48, name: 'Мастерская района', legacyName: 'Павильон света', kind: 'МАСТЕРСКАЯ', color: '#746a5e' },
   { x: -48, y: 48, name: 'Городская лавка', legacyName: 'Музей полигона', kind: 'ЛАВКА', color: '#7a7765' },
 ];
-const STREET = '#69747a', WALK = '#b0b2a6', PARK = '#8caa88', PALE = '#d7d5c7';
-const BUILDINGS = ['#a4a090', '#c2ad8d', '#84918c', '#a66e52', '#809198', '#a3958e'];
+const STREET = '#555a5a', WALK = '#999890', PARK = '#70816c', PALE = '#b9b6aa';
+const BUILDINGS = ['#969287', '#a99b89', '#858981', '#966e5d', '#78858a', '#918a82'];
 export function checked(result) {
   if (!result.ok) throw new Error(`${result.error.code}: ${result.error.message}`);
   return result.data;
@@ -70,7 +70,9 @@ export function createCity(T, rng, {photoHead=null,photoBollard=null}={}) {
     walls.push({ x, y, w: .48 * scale, d: .48 * scale });
     add(ops, round('cylinder', .24 * scale, 2 * scale, '#8d7363', 5), x, y, .12);
     if (broadleaf) {
-      add(ops, round('sphere', 1.54 * scale, 3.08 * scale, '#769775', 8), x, y, .12 + 1.96 * scale);
+      // Uneven clustered canopy avoids the perfect single-ball toy-tree silhouette.
+      for (const [dx,dy,r,h,col] of [[0,0,1.02,3.55,'#526c54'],[-.76,-.1,.78,3.13,'#5e7559'],[.70,.14,.81,3.22,'#4d674e'],[.05,.67,.77,3.10,'#64795c']])
+        add(ops,round('sphere',r*scale,r*1.85*scale,col,9),x+dx*scale,y+dy*scale,.12+h*scale);
       return;
     }
     add(ops, round('cone', 1.7 * scale, 4.05 * scale, '#608f7b', 7), x, y, .12 + 2 * scale);
@@ -185,6 +187,15 @@ export function createCity(T, rng, {photoHead=null,photoBollard=null}={}) {
     wall(.46, 5.7, 15, PALE, -8, 0, .25, true);
     wall(.46, 5.7, 15, PALE, 8, 0, .25, true);
     wall(16, 5.7, .46, PALE, 0, 7.5, .25, true);
+    // Side elevations: framed shop windows break up the blank concrete walls.
+    // They sit just outside the wall (the interior wall remains solid).
+    for (const side of [-1,1]) for (const wy of [-4.8,0,4.8]) {
+      const face=side*8.23;
+      deco(.06,1.55,2.5,'#708a91',face+side*.03,wy,2.05);
+      for (const end of [-1,1]) deco(.10,1.64,.075,'#525e5d',face+side*.08,wy+end*1.25,2.00);
+      for (const height of [2.0,3.60]) deco(.10,.075,2.57,'#525e5d',face+side*.08,wy,height);
+      deco(.10,1.55,.06,'#525e5d',face+side*.08,wy,2.05);
+    }
     for (const s of [-1, 1]) {
       wall(6, 5.7, .46, PALE, s * 5, -7.5, .25, true);
       deco(4.5, 2, .12, '#628895', s * 5, -7.76, 2.05);
@@ -349,8 +360,8 @@ export function createCity(T, rng, {photoHead=null,photoBollard=null}={}) {
       const height = 7 + 15 * rng() + Math.max(0, 4 - Math.hypot(i, j)) * 4.9;
       tower(near, far, walls, footprints, -4.9, 2.4, 10.3, 13, height, BUILDINGS[Math.floor(rng() * BUILDINGS.length)], i - j, x, y);
       tower(near, far, walls, footprints, 5.8, -2.6, 7.9, 12.7, 4.5 + 12 * rng(), BUILDINGS[Math.floor(rng() * BUILDINGS.length)], j + i, x, y);
-      tree(near, walls, -7.5, -8.4, .64);
-      tree(near, walls, 7.8, 7.7, .72);
+      tree(near, walls, -7.5, -8.4, .64, true);
+      if ((i * 3 + j * 5) % 3 === 0) tree(near, walls, 7.8, 7.7, .72, true);
     }
     for (const [lx, ly] of [[10.5, -9], [-10.5, 9]]) {
       walls.push({ x: lx, y: ly, w: .16, d: .16 });
@@ -468,7 +479,7 @@ export function createCity(T, rng, {photoHead=null,photoBollard=null}={}) {
   for (let i = 0; i < 56; i++) {
     const car = [], vehicle = makeCar(i);
     cars.push(vehicle);
-    const col = ['#e8b25f', '#f17f63', '#8dd8cd', '#dadbd8'][i % 4];
+    const col = ['#b28b4f', '#995f51', '#637e7d', '#b7b8b2', '#555e67', '#6e514c'][i % 6];
     add(car, {...box(1.7,.65,3.35,col),shape:'bevelBox',bevel:.14},0,0,.25);
     add(car,box(.62,.13,.04,'#484942'),0,1.68,.53);
     const cabin = i % 3;
@@ -503,20 +514,20 @@ export function createCity(T, rng, {photoHead=null,photoBollard=null}={}) {
     // Hair follows the same centre and taper as the skull, without a flat overhang.
     profile(torso,[[.116,0],[.121,.016],[.108,.044],[.087,.068],[.052,.084],[0,.089]],.025,1.404,hair);
     for (const side of [-1, 1]) {
-      add(torso, box(.035, .066, .078, skin), side * .132, .024, 1.283);
-      add(torso, box(.045, .032, .012, '#3b3533'), side * .053, .143, 1.351);
-      add(torso, box(.052, .013, .014, hair), side * .053, .144, 1.395);
+      add(torso, box(.022, .050, .048, skin), side * .125, .024, 1.285);
+      add(torso, box(.031, .016, .009, '#3b3533'), side * .053, .143, 1.351);
+      add(torso, box(.039, .007, .009, hair), side * .053, .144, 1.395);
     }
-    add(torso, box(.041, .05, .042, skin), 0, .151, 1.302);
-    add(torso, box(.071, .016, .013, '#774f47'), 0, .144, 1.260);
+    add(torso, box(.028, .038, .025, skin), 0, .151, 1.302);
+    add(torso, box(.045, .009, .009, '#774f47'), 0, .144, 1.260);
     }
     for(const side of [-1,1]) {
       add(torso,round('sphere',.079,.158,coat,10),side*.174,0,.973);
       add(torso,round('sphere',.078,.156,trousers,10),side*.109,0,.505);
     }
-    add(torso, box(.055, .52, .018, '#a9ad9f'), 0, .145, .57);
-    // Layered collar, lapels, pockets and occasional hats or shoulder bags.
-    add(torso,box(.25,.11,.035,'#d1c5ae'),0,.132,1.075);
+    // No raised collar slab: it protruded above the jacket like a board.
+    // Keep clothing detail understated and on the torso.
+
     for(const side of [-1,1]){
       add(torso,box(.095,.18,.025,coat),side*.10,.16,.90);
       add(torso,box(.065,.035,.018,'#716b5d'),side*.10,.18,.89);
