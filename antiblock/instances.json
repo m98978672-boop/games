@@ -1,18 +1,37 @@
 {
- "updated": "2026-12-05T10:20:00.000Z",
+ "updated": "2026-12-05T11:21:16.122Z",
  "invidious": [
-  { "url": "https://inv.nadeko.net" },
-  { "url": "https://yewtu.be" },
-  { "url": "https://yt.chocolatemoo53.com" }
+  {
+   "url": "https://yt.chocolatemoo53.com",
+   "ms": 225
+  },
+  {
+   "url": "https://inv.nadeko.net",
+   "ms": 902
+  },
+  {
+   "url": "https://invidious.tiekoetter.com",
+   "ms": 946
+  }
  ],
  "piped": [
-  { "url": "https://piped.video" },
-  { "url": "https://cf.piped.video" },
-  { "url": "https://do.piped.video" }
+  {
+   "url": "https://do.piped.video/?instance=https%3A%2F%2Fpipedapi.ducks.party",
+   "ms": 84
+  },
+  {
+   "url": "https://cf.piped.video/?instance=https%3A%2F%2Fpipedapi.ducks.party",
+   "ms": 97
+  },
+  {
+   "url": "https://piped.video/?instance=https%3A%2F%2Fpipedapi.ducks.party",
+   "ms": 98
+  }
  ],
  "stale": [],
  "notes": [
-  "Стартовый список: адреса проверены вручную 05.12.2026 (inv.nadeko.net, yewtu.be, yt.chocolatemoo53.com, piped.video, cf.piped.video, do.piped.video). Дальше файл перезаписывает CI каждые 6 часов."
+  "официальный API Piped не ответил",
+  "фронтенды переключены на запасной API https://pipedapi.ducks.party"
  ],
- "pipedApi": "https://pipedapi.kavin.rocks"
+ "pipedApi": "https://pipedapi.ducks.party"
 }
