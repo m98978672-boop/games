@@ -164,6 +164,8 @@ const el = {
   watchLayout: $('#watch-layout'), btnTheater: $('#btn-theater'), btnMirrorPlayer: $('#btn-mirror-player'), watchSourceLink: $('#watch-source-link'),
   ambientGlow: $('#ambient-glow'), embedMirrors: $('#embed-mirrors'),
   embedWrap: $('#embed-wrap'), embedFrame: $('#embed-frame'),
+  embedLoader: $('#embed-loader'), embedLoaderText: $('#embed-loader-text'),
+  embedLoaderActions: $('#embed-loader-actions'), btnEmbedFastMirror: $('#btn-embed-fast-mirror'), btnEmbedSkipNext: $('#btn-embed-skip-next'),
   player: $('#player'), video: $('#video'), bigplay: $('#bigplay'), flash: $('#flash'), spinner: $('#spinner'),
   seek: $('#seek'), seekPlayed: $('#seek-played'), seekBuffered: $('#seek-buffered'), seekDot: $('#seek-dot'),
   seekPreview: $('#seek-preview'), seekPreviewImg: $('#seek-preview-img'), seekPreviewTime: $('#seek-preview-time'),
@@ -263,17 +265,47 @@ function syncIncognitoUI() {
 }
 
 /* Замена iframe новым DOM-узлом: браузер не добавляет запись в историю переходов (Назад / Ctrl+H) */
-function mountCleanIframe(kind, url) {
+let embedSlowTimer = 0;
+function clearEmbedLoader() {
+  clearTimeout(embedSlowTimer);
+  if (el.embedLoader) el.embedLoader.hidden = true;
+  if (el.embedLoaderActions) el.embedLoaderActions.hidden = true;
+}
+
+function mountCleanIframe(kind, url, opts = {}) {
   const isMini = kind === 'mini';
   const cur = isMini ? el.miniFrame : el.embedFrame;
   if (!cur) return;
+  if (!isMini) clearEmbedLoader();
+
+  const attachLoadTracking = (frame) => {
+    if (isMini || !url || !el.embedLoader) return;
+    el.embedLoader.hidden = false;
+    if (el.embedLoaderText) el.embedLoaderText.textContent = `Загружаем видео (${opts.provider || 'плеер'})…`;
+    if (el.embedLoaderActions) el.embedLoaderActions.hidden = true;
+    const hideLoader = () => { clearEmbedLoader(); };
+    frame.addEventListener?.('load', hideLoader, { once: true });
+    embedSlowTimer = setTimeout(() => {
+      if (!el.embedLoader || el.embedLoader.hidden) return;
+      if (el.embedLoaderText) {
+        el.embedLoaderText.textContent = opts.hasMirrors
+          ? 'Основной плеер отвечает медленно — попробуйте быстрое зеркало:'
+          : 'Сервер видео отвечает медленно — подождите или откройте следующее видео:';
+      }
+      if (el.btnEmbedFastMirror) el.btnEmbedFastMirror.hidden = !opts.hasMirrors;
+      if (el.embedLoaderActions) el.embedLoaderActions.hidden = false;
+    }, 4500);
+  };
+
   if (cur.parentNode && typeof cur.parentNode.replaceChild === 'function') {
     const fresh = document.createElement('iframe');
     fresh.id = cur.id;
     fresh.title = cur.title || 'Видеоплеер';
+    fresh.loading = 'eager';
     fresh.referrerPolicy = 'strict-origin-when-cross-origin';
     fresh.allowFullscreen = true;
     fresh.setAttribute('allow', cur.getAttribute?.('allow') || 'autoplay; fullscreen; picture-in-picture; encrypted-media');
+    attachLoadTracking(fresh);
     if (url) {
       fresh.src = url;
       fresh.hidden = false;
@@ -285,6 +317,7 @@ function mountCleanIframe(kind, url) {
     else el.embedFrame = fresh;
     return;
   }
+  attachLoadTracking(cur);
   if (url) {
     cur.src = url;
     cur.hidden = false;
@@ -1887,12 +1920,13 @@ function openWatch(id, startAtSec = null, autoplay = true) {
   }
 
   let activeMirror = 'main';
+  const hasMirrors = Boolean(v.mirrorEmbedUrl || v.pipedEmbedUrl);
   const applyEmbedMirror = (which) => {
     activeMirror = which;
     const url = which === 'invidious'
       ? (v.mirrorEmbedUrl || v.embedUrl)
       : (which === 'piped' ? (v.pipedEmbedUrl || v.mirrorEmbedUrl || v.embedUrl) : v.embedUrl);
-    mountCleanIframe('main', url);
+    mountCleanIframe('main', url, { provider: v.provider || v.category || 'плеер', hasMirrors });
     if (el.embedMirrors) {
       $$('[data-mirror]', el.embedMirrors).forEach((b) => b.classList.toggle('is-active', b.dataset.mirror === which));
     }
@@ -1911,7 +1945,22 @@ function openWatch(id, startAtSec = null, autoplay = true) {
     applyEmbedMirror('main');
     el.actShareTime.hidden = true;
     el.keysHint.hidden = true;
-    const hasMirrors = Boolean(v.mirrorEmbedUrl || v.pipedEmbedUrl);
+    if (el.btnEmbedFastMirror) {
+      el.btnEmbedFastMirror.onclick = () => {
+        const next = activeMirror === 'main'
+          ? (v.pipedEmbedUrl ? 'piped' : 'invidious')
+          : (activeMirror === 'piped' && v.mirrorEmbedUrl ? 'invidious' : 'main');
+        applyEmbedMirror(next);
+        toast('Переключено на быстрое зеркало');
+      };
+    }
+    if (el.btnEmbedSkipNext) {
+      el.btnEmbedSkipNext.onclick = () => {
+        const next = upNext()[0];
+        if (next) navigateToWatch(next.id);
+        else toast('Нет следующего видео в списке');
+      };
+    }
     if (el.embedMirrors) {
       el.embedMirrors.hidden = !hasMirrors;
       $$('[data-mirror]', el.embedMirrors).forEach((btn) => {

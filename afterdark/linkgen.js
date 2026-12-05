@@ -559,14 +559,18 @@
   }
 
   /* ---------------- Умное ранжирование и клиентская фильтрация ---------------- */
-  function scoreVideo(v, query) {
+  function scoreVideo(v, query, adultMode = 'all') {
     const q = String(query || '').trim().toLowerCase();
     let score = 0;
-    const providerWeight = {
-      YouTube: 35, Rutube: 30, 'HD Клипы': 28, Dailymotion: 24,
-      PeerTube: 18, Odysee: 16, Coub: 14, 'Archive.org': 12, Wikimedia: 10,
-    };
+    const providerWeight = adultMode === 'only18'
+      ? { 'Archive.org': 36, PeerTube: 32, 'HD Клипы': 22, Dailymotion: 20, Odysee: 16, Rutube: 20, Coub: 12, YouTube: 10, Wikimedia: 8 }
+      : { YouTube: 35, Rutube: 30, 'HD Клипы': 28, Dailymotion: 24, PeerTube: 18, Odysee: 16, Coub: 14, 'Archive.org': 12, Wikimedia: 10 };
     score += providerWeight[v.provider] || 10;
+    if (adultMode === 'only18') {
+      if (v.category === '18+ Кино' || v.category === 'Films') score += 34;
+      if ((v.duration || 0) >= 1800) score += 26;
+      else if ((v.duration || 0) >= 600) score += 12;
+    }
     if (v.poster && !v.poster.startsWith('data:')) score += 8;
     if (v.views > 0) score += Math.min(20, Math.log10(v.views + 1) * 3.2);
     if (q) {
@@ -610,7 +614,7 @@
     else if (state.sort === 'long') list.sort((a, b) => (b.duration || 0) - (a.duration || 0));
     else if (state.sort === 'short') list.sort((a, b) => (a.duration || 99999) - (b.duration || 99999));
     else if (state.sort === 'az') list.sort((a, b) => String(a.title || '').localeCompare(String(b.title || ''), 'ru'));
-    else list.sort((a, b) => scoreVideo(b, q) - scoreVideo(a, q));
+    else list.sort((a, b) => scoreVideo(b, q, adultMode) - scoreVideo(a, q, adultMode));
 
     return list;
   }
@@ -853,7 +857,7 @@
     const params = new URLSearchParams({ query: q, client: 'wdp', page: String(page + 1), format: 'json' });
     if (state.sort === 'new') params.set('ordering', 'created_ts');
     const url = `https://rutube.ru/api/search/video/?${params.toString()}`;
-    const json = await fetchJsonDirect(url, 8000, signal);
+    const json = await fetchJsonDirect(url, 2800, signal);
     const list = Array.isArray(json?.results) ? json.results : [];
 
     return list.slice(0, 18).map((v) => {
@@ -903,7 +907,7 @@
       mediaType: 'video', nsfw: ctx.uncensored ? 'true' : 'false',
     });
     const url = `https://lighthouse.odysee.tv/search?${params.toString()}`;
-    const arr = await fetchJsonDirect(url, 9000, signal);
+    const arr = await fetchJsonDirect(url, 5500, signal);
     if (!Array.isArray(arr)) return [];
 
     return arr.map((it) => {
@@ -942,12 +946,12 @@
     }).filter(Boolean);
   }
 
-  // 6. PeerTube
+  // 6. PeerTube / SepiaSearch (федеративная сеть без цензуры + полнометражные фильмы 18+)
   async function searchPeerTube(state, page = 0, signal) {
     const ctx = buildContext(state);
     const only18 = ctx.adultFilter === 'only18';
     const q = ctx.cleanQuery || (only18 ? '' : (ctx.catMeta?.enQuery ? ctx.catMeta.enQuery.split(' ')[0] : ''));
-    const count = only18 ? '24' : '14';
+    const count = only18 ? '20' : '14';
     const params = new URLSearchParams({
       count, start: String(page * Number(count)), nsfw: ctx.nsfw,
     });
@@ -959,7 +963,14 @@
     if (state.length === 'mid') { params.set('durationMin', '180'); params.set('durationMax', '900'); }
     if (state.length === 'long') params.set('durationMin', '900');
 
-    const mapPT = (json, baseHost = '') => {
+    const wantsAnimated = /аниме|мульт|anime|cartoon|hentai|хентай|pony|furry|игр|game|mod/i.test(q);
+    const isCartoonOrSpam18 = (v, url) => {
+      if (!only18 || wantsAnimated) return false;
+      const hay = `${v.name || ''} ${v.channel?.displayName || ''} ${v.account?.displayName || ''} ${url || ''} ${(v.tags || []).join(' ')}`.toLowerCase();
+      return /pony\.tube|equestria|beelzerog|nude mod|adult game review|waifu|hentai|furry|yiff|my little pony|cartoon|minecraft|roblox|gmod|sfm|blender porn|succubus ova|r34|rule34/.test(hay);
+    };
+
+    const mapPT = (json, baseHost = '', forceCat = '') => {
       const list = Array.isArray(json?.data) ? json.data : [];
       return list.map((v, idx) => {
         const title = String(v.name || `Видео #${idx + 1}`).trim();
@@ -978,18 +989,20 @@
           if (itemOrigin && u.startsWith('/')) return `${itemOrigin}${u}`;
           return '';
         };
+        const externalUrl = resolveUrl(v.url) || resolveUrl(v.embedUrl) || resolveUrl(v.embedPath);
+        if (!externalUrl) return null;
+        if (isCartoonOrSpam18(v, externalUrl)) return null;
         const poster = resolveUrl(v.previewUrl) || resolveUrl(v.thumbnailUrl) || resolveUrl(v.previewPath) || resolveUrl(v.thumbnailPath);
         const rawEmbed = resolveUrl(v.embedUrl) || resolveUrl(v.embedPath)
           || (itemOrigin && v.uuid ? `${itemOrigin}/videos/embed/${encodeURIComponent(v.uuid)}` : '');
-        const embedUrl = rawEmbed ? `${rawEmbed}${rawEmbed.includes('?') ? '&' : '?'}warningTitle=0&peertubeLink=0&p2p=0` : '';
-        const externalUrl = resolveUrl(v.url) || embedUrl;
-        if (!externalUrl) return null;
+        const embedUrl = rawEmbed ? `${rawEmbed}${rawEmbed.includes('?') ? '&' : '?'}autoplay=1&warningTitle=0&peertubeLink=0&p2p=0` : '';
         const channel = v.channel?.displayName || v.account?.displayName || hostLabel(externalUrl);
         const fallbackPoster = generatePreviewDataUrl({ title, category: state.category, sourceName: channel, tags: v.tags || [] });
+        const isFilm = forceCat === '18+ Кино' || v.category?.id === 2 || v.category?.label === 'Films';
         return {
           id: `web-pt-${v.uuid || idx}-${page}`,
           title,
-          category: state.category !== 'Все' ? state.category : (v.category?.label || 'PeerTube'),
+          category: isFilm ? '18+ Кино' : (state.category !== 'Все' ? state.category : (v.category?.label || 'PeerTube')),
           tags: Array.isArray(v.tags) ? v.tags.slice(0, 6) : [],
           duration: Number(v.duration) || 0,
           orientation: state.format === 'portrait' ? 'portrait' : 'landscape',
@@ -1001,7 +1014,7 @@
           channel,
           provider: 'PeerTube',
           nsfw: Boolean(v.nsfw),
-          nsfwReason: v.nsfw ? 'NSFW 18+ (PeerTube API)' : '',
+          nsfwReason: v.nsfw ? (isFilm ? '18+ Кино (PeerTube API)' : 'NSFW 18+ (PeerTube API)') : '',
           views: Number(v.views) || 0,
           likes: Number(v.likes) || 0,
           rating: v.likes ? Math.min(5, 4.1 + Math.log10(v.likes + 1) * 0.35) : 4.5,
@@ -1012,35 +1025,58 @@
     };
 
     const sepiaUrl = `https://sepiasearch.org/api/v1/search/videos?${params.toString()}`;
+    if (only18) {
+      // В 18+ делаем 2 быстрых параллельных запроса в SepiaSearch: сначала полнометражные фильмы (cat=2), затем общая лента
+      const filmParams = new URLSearchParams(params);
+      filmParams.set('categoryOneOf', '2');
+      filmParams.set('count', '18');
+      if (!q && state.length === 'all') filmParams.set('durationMin', '900');
+      const filmUrl = `https://sepiasearch.org/api/v1/search/videos?${filmParams.toString()}`;
+
+      const [filmsRes, genRes] = await Promise.allSettled([
+        fetchJsonDirect(filmUrl, 5500, signal).then((j) => mapPT(j, '', '18+ Кино')),
+        fetchJsonDirect(sepiaUrl, 5500, signal).then((j) => mapPT(j, '')),
+      ]);
+      const combined = [];
+      const seen = new Set();
+      const perChannel = new Map();
+      const pushList = (arr, maxPerChannel) => {
+        for (const item of arr || []) {
+          if (!item || !item.nsfw || seen.has(item.id)) continue;
+          const chKey = String(item.channel || '').toLowerCase();
+          const cnt = perChannel.get(chKey) || 0;
+          if (cnt >= maxPerChannel) continue;
+          perChannel.set(chKey, cnt + 1);
+          seen.add(item.id);
+          combined.push(item);
+        }
+      };
+      if (filmsRes.status === 'fulfilled') pushList(filmsRes.value, 3);
+      if (genRes.status === 'fulfilled') pushList(genRes.value, 2);
+      if (combined.length) return combined;
+
+      // Резерв: если SepiaSearch недоступен, пробуем первый ответивший узел PeerTube
+      return Promise.any(PEERTUBE_FALLBACK_HOSTS.map(async (host) => {
+        const u = `${host}/api/v1/search/videos?${params.toString()}`;
+        const list = mapPT(await fetchJsonDirect(u, 5500, signal), host).filter((x) => x.nsfw);
+        if (!list.length) throw new Error('pt-only18-empty');
+        return list;
+      }));
+    }
+
     const attempts = [
       async () => {
-        const list = mapPT(await fetchJsonDirect(sepiaUrl, 9500, signal));
+        const list = mapPT(await fetchJsonDirect(sepiaUrl, 5500, signal));
         if (!list.length) throw new Error('sepia-empty');
         return list;
       },
       ...PEERTUBE_FALLBACK_HOSTS.map((host) => async () => {
         const u = `${host}/api/v1/search/videos?${params.toString()}`;
-        const list = mapPT(await fetchJsonDirect(u, 8500, signal), host);
+        const list = mapPT(await fetchJsonDirect(u, 5500, signal), host);
         if (!list.length) throw new Error('pt-empty');
         return list;
       }),
     ];
-    if (only18) {
-      const settled = await Promise.allSettled(attempts.map((fn) => fn()));
-      const merged = [];
-      const seen = new Set();
-      for (const r of settled) {
-        if (r.status !== 'fulfilled') continue;
-        for (const item of r.value) {
-          if (item && item.nsfw && !seen.has(item.id)) {
-            seen.add(item.id);
-            merged.push(item);
-          }
-        }
-      }
-      if (merged.length) return merged;
-      throw new Error('pt-only18-empty');
-    }
     return Promise.any(attempts.map((fn) => fn()));
   }
 
@@ -1050,7 +1086,7 @@
     const q = ctx.cleanQuery || ctx.catMeta?.ruQuery?.split(' ')[0] || 'музыка';
     const params = new URLSearchParams({ q, page: String(page + 1), per_page: '12' });
     const url = `https://coub.com/api/v2/search/coubs?${params.toString()}`;
-    const json = await fetchJsonDirect(url, 8000, signal);
+    const json = await fetchJsonDirect(url, 2800, signal);
     const list = Array.isArray(json?.coubs) ? json.coubs : [];
 
     return list.map((c) => {
@@ -1088,49 +1124,70 @@
     }).filter(Boolean);
   }
 
-  // 8. Internet Archive
+  // 8. Internet Archive (полнометражные фильмы, включая 18+ эксплуатационное, эротическое и хоррор-кино)
   async function searchInternetArchive(state, page = 0, signal) {
     const ctx = buildContext(state);
-    const term = ctx.cleanQuery || ctx.catMeta?.archiveQ || 'cinema OR music OR nature';
-    const safeTerm = ctx.cleanQuery
-      ? `(${ctx.cleanQuery.replace(/[()":]/g, ' ')})`
-      : `(${term})`;
-    const q = `${safeTerm} AND mediatype:(movies)`;
+    const only18 = ctx.adultFilter === 'only18';
+    const safeMode = ctx.adultFilter === 'safe';
+    let q;
+    if (only18) {
+      const adultClause = '(subject:"exploitation" OR subject:"sexploitation" OR subject:"grindhouse" OR subject:"erotic" OR subject:"adults only" OR subject:"slasher") AND -title:"trailer" AND -subject:"movie trailers" AND format:"MPEG4"';
+      q = ctx.cleanQuery
+        ? `(${ctx.cleanQuery.replace(/[()":]/g, ' ')}) AND ${adultClause} AND mediatype:(movies)`
+        : `${adultClause} AND mediatype:(movies)`;
+    } else {
+      const term = ctx.cleanQuery || ctx.catMeta?.archiveQ || 'cinema OR music OR nature';
+      const safeTerm = ctx.cleanQuery
+        ? `(${ctx.cleanQuery.replace(/[()":]/g, ' ')})`
+        : `(${term})`;
+      const excl = safeMode ? ' AND -subject:"erotic" AND -subject:"sexploitation" AND -subject:"adults only"' : '';
+      q = `${safeTerm} AND mediatype:(movies)${excl}`;
+    }
     const sortMap = { popular: 'downloads desc', new: 'publicdate desc', rating: 'downloads desc', long: 'downloads desc', short: 'downloads desc', az: 'titleSorter asc' };
-    const params = new URLSearchParams({ q, rows: '14', page: String(page + 1), output: 'json' });
+    const params = new URLSearchParams({ q, rows: only18 ? '18' : '14', page: String(page + 1), output: 'json' });
     if (!ctx.cleanQuery || state.sort !== 'popular') {
       params.set('sort[]', sortMap[state.sort] || 'downloads desc');
     }
     ['identifier', 'title', 'description', 'downloads', 'publicdate', 'creator', 'subject'].forEach((f) => params.append('fl[]', f));
 
     const url = `https://archive.org/advancedsearch.php?${params.toString()}`;
-    const json = await fetchJsonRace(url, { jsonpParam: 'callback', timeoutMs: 11000, signal });
+    const json = await fetchJsonRace(url, { jsonpParam: 'callback', timeoutMs: 6500, signal });
     const docs = json?.response?.docs || [];
+    const seenTitles = new Set();
 
     return docs.map((d) => {
       if (!d.identifier) return null;
       const title = String(d.title || d.identifier).trim();
+      const normTitle = title.toLowerCase().replace(/[^a-zа-я0-9]+/gi, '');
+      if (only18) {
+        if (/trailer|preview|commercial/i.test(title)) return null;
+        if (normTitle && seenTitles.has(normTitle)) return null;
+        if (normTitle) seenTitles.add(normTitle);
+      }
       const pubMs = d.publicdate ? Date.parse(d.publicdate) : Date.now();
       const addedDaysAgo = Math.max(0, Math.floor((Date.now() - (Number.isFinite(pubMs) ? pubMs : Date.now())) / 86400000));
       const rawSubj = Array.isArray(d.subject) ? d.subject : (typeof d.subject === 'string' ? d.subject.split(';') : []);
       const tags = rawSubj.map((s) => String(s).trim()).filter(Boolean).slice(0, 5);
+      const isAdultFilm = only18 || rawSubj.some((s) => /erotic|sexploitation|exploitation|adults only|grindhouse|slasher|softcore|nudity/i.test(String(s)));
+      if (safeMode && isAdultFilm) return null;
       const channel = Array.isArray(d.creator) ? d.creator[0] : (d.creator || 'Internet Archive');
       const idEnc = encodeURIComponent(d.identifier);
       return {
         id: `web-ia-${d.identifier}`,
         title,
-        category: state.category !== 'Все' ? state.category : 'Archive.org',
+        category: isAdultFilm ? '18+ Кино' : (state.category !== 'Все' ? state.category : 'Archive.org'),
         tags,
         duration: 0,
         orientation: 'landscape',
         poster: `https://archive.org/services/img/${idEnc}`,
         fallbackPoster: generatePreviewDataUrl({ title, category: state.category, sourceName: 'Archive.org', tags }),
         sources: [],
-        embedUrl: `https://archive.org/embed/${idEnc}`,
+        embedUrl: `https://archive.org/embed/${idEnc}?autoplay=1`,
         externalUrl: `https://archive.org/details/${idEnc}`,
         channel: String(channel).slice(0, 42),
         provider: 'Archive.org',
-        nsfw: false,
+        nsfw: isAdultFilm,
+        nsfwReason: isAdultFilm ? '18+ Кино (Archive.org)' : '',
         views: Number(d.downloads) || 0,
         likes: Math.floor((Number(d.downloads) || 0) * 0.04),
         rating: 4.6,
@@ -1209,7 +1266,7 @@
       { key: 'itunes', name: 'HD Клипы', fn: searchItunesVideos, hasAgeFlag: true },
       { key: 'peertube', name: 'PeerTube', fn: searchPeerTube, hasAgeFlag: true },
       { key: 'odysee', name: 'Odysee', fn: searchOdysee, hasAgeFlag: true },
-      { key: 'archive', name: 'Archive.org', fn: searchInternetArchive, hasAgeFlag: false },
+      { key: 'archive', name: 'Archive.org', fn: searchInternetArchive, hasAgeFlag: true },
       { key: 'wikimedia', name: 'Wikimedia', fn: searchWikimediaVideos, hasAgeFlag: false },
       { key: 'rutube', name: 'Rutube', fn: searchRutube, hasAgeFlag: true },
       { key: 'coub', name: 'Coub', fn: searchCoub, hasAgeFlag: true },
