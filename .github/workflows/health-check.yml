@@ -11,6 +11,14 @@ on:
   schedule:
     - cron: '23 */6 * * *'
   workflow_dispatch:
+    inputs:
+      player_page:
+        description: 'Плеер: live — живая страница, local — код из этой ветки'
+        type: choice
+        options:
+          - live
+          - local
+        default: live
 
 permissions:
   contents: write
@@ -175,7 +183,8 @@ jobs:
           grep '^INST_' /tmp/instances.log >> /tmp/hc.env || true
 
       - name: Публикация status.json (страница показывает системный статус)
-        if: always()
+        # С ветки в main не пушим — только через пул-реквест.
+        if: always() && github.ref == 'refs/heads/main'
         run: |
           set -u
           python3 - <<'PY'
@@ -239,3 +248,28 @@ jobs:
             git commit -m "Антиблок: автопроверка системного статуса (каналы, прокси, инстансы, патруль ссылок)"
             git push origin HEAD:main
           fi
+  # Встроенный плеер проверяется в настоящем браузере: jsdom-тесты гоняют
+  # логику на заглушках, а здесь видео должно реально пойти — с настоящими
+  # инстансами, CORS, hls.js и MediaSource. Страница — живая (последний main).
+  player-e2e:
+    name: Плеер в настоящем браузере
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Playwright (браузер — предустановленный Google Chrome)
+        run: npm install --prefix "$RUNNER_TEMP/e2e" --no-save --no-package-lock --no-audit --no-fund playwright
+
+      - name: Видео реально играет на живой странице
+        env:
+          AB_PLAYWRIGHT_DIR: ${{ runner.temp }}/e2e
+          AB_PLAYWRIGHT_CHANNEL: chrome
+          AB_PLAYWRIGHT_PAGE: ${{ inputs.player_page == 'local' && 'local' || '' }}
+        run: node tools/tests/antiblock/player-e2e.mjs
