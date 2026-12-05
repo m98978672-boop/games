@@ -130,10 +130,10 @@ test('стык коробок обрезается в точности, без �
   assert.deepEqual(pieces.find(p => p.args.color === '#123456'), trim);
 });
 
-test('у всех 25 пешеходов две руки, две ноги и согласованный шаг', () => {
+test('у пешеходов две руки, две ноги и согласованный шаг', () => {
   const actors = new Map(city.actors.map(a => [a.id, a]));
   const people = city.actors.filter(a => /^(walk-|cross:).*:body$/.test(a.id));
-  assert.equal(people.length, 25);
+  assert.ok(people.length >= 55, `only ${people.length} pedestrians`);
   for (const person of people) {
     const id = person.id.replace(/:body$/, '');
     const left = actors.get(`${id}:arm:-1`).pose(25);
@@ -543,6 +543,15 @@ test('маршруты покупателей к магазинам и обра�
     const path=shopCustomerRoute(shop);
     for(let t=0;t<100;t+=.08){const p=path(t);assert.equal(blocked(city,p.x,p.y,.4),false,`${shop.id} at ${t}`);}
     assert.ok(city.people.find(p=>p.id===`customer:${shop.id}`));
+    for(const n of [0,1]){
+      const shopper=city.people.find(p=>p.id===`customer:${shop.id}:browse${n}`);
+      assert.ok(shopper);
+      for(const t of [0,10,100]){
+        const p=shopper.pose(t);
+        assert.equal(blocked(city,p.x,p.y,.4),false,`${shop.id} browse ${n}`);
+        assert.ok(p.y>shop.y-5);
+      }
+    }
     assert.ok(city.actors.find(a=>a.id===`customer:${shop.id}:shin:1`));
   }
 });

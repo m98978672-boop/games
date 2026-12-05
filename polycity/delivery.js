@@ -1,3 +1,4 @@
+import { findExitSpot } from './vehicles.js';
 export const VAN_START = Object.freeze({ x: 3, y: -11, yaw: 0 });
 export const DELIVERY = Object.freeze([
   Object.freeze({ x: 2.4, y: 37, name: 'Курьерский склад', exact: true }),
@@ -6,7 +7,7 @@ export const DELIVERY = Object.freeze([
 export const GARAGE = Object.freeze({ x: 3, y: -20, name: 'Сервис фургонов', exact: true });
 export const createDelivery = () => ({ ...VAN_START, speed: 0, driving: false, phase: 0, condition: 100, braking: false, lights: false });
 export const deliveryTarget = van => !van.driving && van.phase < 3 ? { ...van, name: 'Фургон редакции', exact: true } : DELIVERY[van.phase - 1];
-export function deliveryAction(van, player, blocked) {
+export function deliveryAction(van, player, blocked, exitOnly=false) {
   if (!van.driving) {
     if (Math.hypot(player.x-van.x,player.y-van.y)>3.1) return '';
     van.driving=true;
@@ -15,16 +16,14 @@ export function deliveryAction(van, player, blocked) {
   }
   if (Math.abs(van.speed)>1.4) return 'moving';
   const target=DELIVERY[van.phase-1];
-  if (target && Math.hypot(van.x-target.x,van.y-target.y)<4.4) {
+  if (!exitOnly && target && Math.hypot(van.x-target.x,van.y-target.y)<4.4) {
     van.phase++;
     return van.phase===3?'finish':'pickup';
   }
-  for (const offset of [2.05,-2.05]) {
-    const x=van.x+Math.cos(van.yaw)*offset, y=van.y-Math.sin(van.yaw)*offset;
-    if (!blocked(x,y)) {
-      Object.assign(player,{x,y,yaw:van.yaw,pitch:0,bob:0});
-      van.driving=false; van.speed=0; return 'exit';
-    }
+  const spot=findExitSpot(van,blocked);
+  if(spot){
+    Object.assign(player,{...spot,yaw:van.yaw,pitch:0,bob:0});
+    van.driving=false; van.speed=0; van.braking=false; return 'exit';
   }
   return 'noExit';
 }

@@ -471,6 +471,10 @@ export function createCity(T, rng) {
   }
   function pedestrian(id, x, y, motion, stride, palette, register=true) {
     const [coat, skin, hair] = palette;
+    // Deterministic wardrobe variation, not random per frame.
+    const variant=Array.from(id).reduce((n,c)=>n+c.charCodeAt(0),0);
+    const trousers=['#393e45','#51504c','#34444b','#645548','#343b36'][variant%5];
+    const shoe=['#292b2c','#43372f','#4a4843'][variant%3];
     const torso = [], arm = [], thigh = [], shin = [];
     const profile=(ops,rows,py,ph,color)=>ops.push({tool:'build.lathe',args:{profile:rows,segments:12,color},offset:[0,ph,-py]});
     profile(torso,[[.157,0],[.18,.10],[.162,.22],[.19,.39],[.215,.50],[.17,.56],[.078,.59]],0,.54,coat);
@@ -480,7 +484,7 @@ export function createCity(T, rng) {
     profile(torso,[[.141,0],[.147,.019],[.132,.054],[.106,.083],[.063,.103],[0,.108]],.025,1.448,hair);
     for(const side of [-1,1]) {
       add(torso,round('sphere',.079,.158,coat,10),side*.174,0,.973);
-      add(torso,round('sphere',.078,.156,'#555b64',10),side*.109,0,.505);
+      add(torso,round('sphere',.078,.156,trousers,10),side*.109,0,.505);
     }
     for (const side of [-1, 1]) {
       add(torso, box(.035, .066, .078, skin), side * .162, .024, 1.30);
@@ -490,6 +494,19 @@ export function createCity(T, rng) {
     add(torso, box(.041, .05, .042, skin), 0, .182, 1.324);
     add(torso, box(.071, .016, .013, '#774f47'), 0, .169, 1.272);
     add(torso, box(.055, .52, .018, '#a9ad9f'), 0, .145, .57);
+    // Layered collar, lapels, pockets and occasional hats or shoulder bags.
+    add(torso,box(.25,.11,.035,'#d1c5ae'),0,.132,1.075);
+    for(const side of [-1,1]){
+      add(torso,box(.095,.18,.025,coat),side*.10,.16,.90);
+      add(torso,box(.065,.035,.018,'#716b5d'),side*.10,.18,.89);
+    }
+    if(variant%3===0){
+      add(torso,box(.32,.075,.27,hair),0,0,1.52);
+      add(torso,box(.24,.018,.12,hair),0,.16,1.52);
+    } else if(variant%3===1){
+      add(torso,box(.055,.56,.035,'#443c35'),.11,.165,.58);
+      add(torso,box(.19,.23,.13,'#645449'),.24,-.03,.57);
+    }
     if(id==='police'){
       add(torso,box(.30,.075,.26,'#1f344e'),0,.01,1.53);
       add(torso,box(.25,.025,.14,'#1f344e'),0,.18,1.53);
@@ -500,10 +517,10 @@ export function createCity(T, rng) {
     add(arm, box(.115, .098, .144, skin), 0, 0, -.53);
     // A one-part RatCore recipe does not apply step.offset: put the pivot
     // offset in the lathe's own y so the thigh actually hangs below the hip.
-    profile(thigh,[[.075,0],[.083,.09],[.081,.19],[.088,.25]],0,0,'#555b64');
+    profile(thigh,[[.075,0],[.083,.09],[.081,.19],[.088,.25]],0,0,trousers);
     thigh[0].args.y=-.25;
-    profile(shin,[[.062,0],[.071,.08],[.079,.20],[.081,.25]],0,-.25,'#555b64');
-    add(shin, box(.177, .078, .27, '#454747'), 0, .035, -.30);
+    profile(shin,[[.062,0],[.071,.08],[.079,.20],[.081,.25]],0,-.25,trousers);
+    add(shin, box(.177, .078, .27, shoe), 0, .035, -.30);
     const base = 1.25;
     const state = createResident();
     const combat=id.startsWith('walk-')?createStreetCombat():null;
@@ -595,6 +612,22 @@ export function createCity(T, rng) {
     const walk=walkingStyle(clear?candidate:[a,b],i);
     pedestrian(`walk-${i}`, x, mid, walk.pose, walk.gait, [BUILDINGS[i % BUILDINGS.length], skins[i % 4], hairs[(i + 1) % 4]]);
   }
+  // Populate the opposite pavement downtown and more southern blocks.
+  // Every route is checked against the actual static collision map.
+  const extraRoutes=[];
+  for(let i=8;i<9;i++){
+    const x=(i%2?-1:1)*4.96, mid=(Math.floor(i/2)-2)*CELL+16;
+    extraRoutes.push({x,mid});
+  }
+  for(let col=-3;col<=3;col++) for(const side of [-1,1]) for(const row of [-4,-3,-2])
+    if(col!==0 || row!==-2) extraRoutes.push({x:col*CELL+side*4.96,mid:row*CELL+16});
+  let crowdIndex=21;
+  for(const {x,mid} of extraRoutes){
+    const a={x,y:mid-8.5},b={x,y:mid+8.5};
+    if(!Array.from({length:69},(_,j)=>!blocked({cells},x,a.y+(b.y-a.y)*j/68,.42)).every(Boolean))continue;
+    const i=crowdIndex++,walk=walkingStyle([a,b],i);
+    pedestrian(`walk-${i}`,x,mid,walk.pose,walk.gait,[BUILDINGS[i%BUILDINGS.length],skins[i%4],hairs[(i+1)%4]]);
+  }
   // A single reusable officer is positioned by the wanted-system state.
   const officer={active:false,x:0,y:0,yawDeg:0,moving:false};
   pedestrian('police',0,0,()=>({x:officer.x,y:officer.y,yawDeg:officer.yawDeg}),
@@ -609,6 +642,13 @@ export function createCity(T, rng) {
     pedestrian(`customer:${shop.id}`,shop.x,shop.y-13,
       t=>{const {gait,...p}=route(t);return p;},t=>route(t).gait,
       [['#806d5d','#c59678','#4b3b35'],['#627982','#d8a37f','#534942'],['#77755d','#a46e54','#473b38']][i]);
+    // Two shoppers already inside remain visible even while the third is
+    // travelling outside. They browse clear floor space beside the aisle.
+    for(const [n,dx] of [[0,-3],[1,0]]){
+      pedestrian(`customer:${shop.id}:browse${n}`,shop.x+dx,shop.y-2,
+        t=>({x:shop.x+dx,y:shop.y-2,yawDeg:n?90:-90}),
+        t=>.025*Math.sin(t*1.2+n),[BUILDINGS[(i+n+2)%BUILDINGS.length],skins[(i+n+1)%4],hairs[(i+n)%4]]);
+    }
   });
   // Shop staff and mission contacts live in the world and can be approached.
   for(const npc of CITY_NPCS) pedestrian(`npc:${npc.id}`,npc.x,npc.y,

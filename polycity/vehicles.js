@@ -11,12 +11,10 @@ export function enterCar(car,player) {
 export function leaveCar(car,player,blocked){
   if(!car.driving)return '';
   if(Math.abs(car.speed)>1.4)return 'moving';
-  for(const offset of [2.05,-2.05]){
-    const x=car.x+Math.cos(car.yaw)*offset,y=car.y-Math.sin(car.yaw)*offset;
-    if(!blocked(x,y)){
-      Object.assign(player,{x,y,yaw:car.yaw,pitch:0,bob:0});car.driving=false;car.speed=0;car.braking=false;
-      return 'exit';
-    }
+  const spot=findExitSpot(car,blocked);
+  if(spot){
+    Object.assign(player,{...spot,yaw:car.yaw,pitch:0,bob:0});car.driving=false;car.speed=0;car.braking=false;
+    return 'exit';
   }
   return 'noExit';
 }
@@ -33,4 +31,16 @@ export function driveCar(car,dt,throttle,turn,blocked,handbrake=false){
     const impact=Math.abs(car.speed);car.speed=0;
     if(impact>=4){const damage=Math.min(car.condition,Math.round((impact-3)*p.damage));car.condition-=damage;return damage;}
   } else Object.assign(car,{x,y,yaw});
+}
+
+// Nearby doors and the space beyond the bumpers; never place the player in
+// the vehicle or a blocked position. Search remains local, not a teleport.
+export function findExitSpot(car,blocked){
+  const points=[[2.05,0],[-2.05,0],[2.05,1.2],[-2.05,1.2],[2.05,-1.2],[-2.05,-1.2],[0,2.5],[0,-2.5],[1.5,2.5],[-1.5,2.5],[1.5,-2.5],[-1.5,-2.5]];
+  const c=Math.cos(car.yaw),s=Math.sin(car.yaw);
+  for(const [side,forward] of points){
+    const x=car.x+c*side+s*forward,y=car.y-s*side+c*forward;
+    if(!blocked(x,y))return {x,y};
+  }
+  return null;
 }
