@@ -25,11 +25,7 @@ const rng=createRng(7742);
 const city=createCity({...tools,build:{...tools.build,placeEntity(args){
   if(!seen.has(args.mesh.id)) {
     seen.add(args.mesh.id);
-    // Kenney's authored car meshes are not watertight solids. Audit them
-    // separately against explicit baselines rather than weakening the strict
-    // zero-defect checks on procedural city geometry.
-    const kenney={'car-owned:compact':'sedan','car-owned:sedan':'sedan','car-owned:taxi':'taxi','car-owned:sport':'sedanSports','car-owned:suv':'suv','police-car:body':'police'};
-    const group=kenney[args.id]?`kenney-${kenney[args.id]}`:args.id.startsWith('car-cabin-')?'car-cabin':args.id.split(/[:-]/)[0];
+    const group=args.id.startsWith('car-cabin-')?'car-cabin':args.id.split(/[:-]/)[0];
     audit(tools.build,args.mesh,`Город / ${group}`);
   }
   return tools.build.placeEntity(args);
@@ -48,18 +44,5 @@ assert.equal(groups.get('Город / car-cabin').watertight,3);
 // У постоянного жителя FLOOR_NPC (world.js) 8 частей, чьи id тоже начинаются с 'floor':
 // body + head + arm:±1 + leg:±1 + shin:±1 — их движок аудирует отдельно от половых сеток.
 assert.equal(groups.get('Город / floor').meshes,city.floorCache.size*2 + 8);
-const kenneyBaselines={
-  sedan:{meshes:2,open:40,nonManifold:0,uvFlip:0},
-  sedanSports:{meshes:1,open:21,nonManifold:0,uvFlip:0},
-  taxi:{meshes:1,open:20,nonManifold:0,uvFlip:0},
-  suv:{meshes:1,open:14,nonManifold:0,uvFlip:0},
-  police:{meshes:1,open:41,nonManifold:22,uvFlip:1},
-};
-for(const [name,baseline] of Object.entries(kenneyBaselines)){
-  const group=`Город / kenney-${name}`,row=groups.get(group);
-  assert.ok(row,`Отсутствует ${group}`);
-  for(const [key,expected] of Object.entries(baseline))assert.equal(row[key],expected,`${group}: ${key}`);
-  for(const key of ['degen','uvZero','normalMismatch'])assert.equal(row[key],0,`${group}: ${key}`);
-}
-for (const [group,row] of groups) if(!group.startsWith('Город / kenney-')) for(const k of fields.filter(k=>k!=='tJunctions')) assert.equal(row[k],0,`${group}: ${k}`);
+for (const [group,row] of groups) for(const k of fields.filter(k=>k!=='tJunctions')) assert.equal(row[k],0,`${group}: ${k}`);
 console.log(JSON.stringify({totals,groups:Object.fromEntries(groups)},null,2));
