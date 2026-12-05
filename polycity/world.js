@@ -1,4 +1,5 @@
 import { createPoliceCar } from './police-car.js?v=pursuit1';
+import { buildCityKit } from './cc0-city.js';
 import { indoorPatrol } from './indoor-life.js';
 import { createImpactEffects, impactParticle } from './impact-effects.js';
 import { shopCustomerRoute } from './shop-customers.js';
@@ -32,7 +33,14 @@ export const PLACES = [
   { x: -48, y: 48, name: 'Городская лавка', legacyName: 'Музей полигона', kind: 'ЛАВКА', color: '#7a7765' },
 ];
 const STREET = '#555a5a', WALK = '#999890', PARK = '#70816c', PALE = '#b9b6aa';
-const BUILDINGS = ['#969287', '#a99b89', '#858981', '#966e5d', '#78858a', '#918a82'];
+// A cooler central business district and warmer brickwork in the south give
+// the city distinct neighborhoods without moving buildings or changing saves.
+const DISTRICT_BUILDINGS = {
+  north:['#aaa59a','#a69d90','#9b9e92','#a99482','#8c9b98','#a49a90'],
+  center:['#838785','#92918c','#788381','#806f64','#6d7d83','#898681'],
+  south:['#8f796d','#9e8777','#807c72','#865e50','#697c7d','#897870'],
+};
+export const buildingDistrict = j => j>=2?'north':j<=-2?'south':'center';
 export function checked(result) {
   if (!result.ok) throw new Error(`${result.error.code}: ${result.error.message}`);
   return result.data;
@@ -242,7 +250,7 @@ export function createCity(T, rng, {photoHead=null,photoBollard=null}={}) {
         deco(.62, 2.25, 5.7, '#52666b', px, .1, .37, true);
         for (const level of [.7, 1.27, 1.85]) {
           deco(.76, .09, 5.75, '#baa485', px, .1, level);
-          for (let k = 0; k < 13; k++) deco(.29, .24 + k % 3 * .065, .27, BUILDINGS[k % 6], px - side * .3, -2.4 + k * .4, level + .1);
+          for (let k = 0; k < 13; k++) deco(.29, .24 + k % 3 * .065, .27, DISTRICT_BUILDINGS.north[k % 6], px - side * .3, -2.4 + k * .4, level + .1);
         }
       }
     } else {
@@ -316,9 +324,18 @@ export function createCity(T, rng, {photoHead=null,photoBollard=null}={}) {
     }
   }
   const streetMeshes = STREET_MODELS.map((recipe,i)=>i===8 && photoBollard ? photoBollard : buildStreetModel(T.build,recipe,checked));
+  const cityKit=buildCityKit(T.build,checked);
+  const skyline=[];
+  // Distant, non-interactive neighbourhood beyond the river: no changes to
+  // the player's roads, ferry, collisions, interiors or saved progress.
+  for(let k=0;k<16;k++){
+    const id=`cc0-skyline:${k}`,x=-215,y=-132+k*17.5,type=k%3,scale=type===2?7.5:5.4;
+    checked(T.build.placeEntity({id,mesh:cityKit.skyline[type],x,y,h:1.12,scale}));
+    skyline.push({id,x,y,radius:14});
+  }
   for (let j = -5; j < 5; j++) for (let i = -5; i < 5; i++) {
     const x = i * CELL + CELL / 2, y = j * CELL + CELL / 2, key = `${i},${j}`;
-    const base = [], near = [], far = [], walls = [], footprints = [], nearProps = [];
+    const base = [], near = [], far = [], walls = [], footprints = [], nearProps = [], kitProps = [];
     add(base, box(23, .13, 23, WALK), 0, 0, .12);
     if(i===0&&j===-1) {
       // Set into the sidewalk mesh at the same surface height; clipping
@@ -343,16 +360,19 @@ export function createCity(T, rng, {photoHead=null,photoBollard=null}={}) {
 
     }
     else {
+      const palette=DISTRICT_BUILDINGS[buildingDistrict(j)];
       const height = 7 + 15 * rng() + Math.max(0, 4 - Math.hypot(i, j)) * 4.9;
-      tower(near, far, walls, footprints, -4.9, 2.4, 10.3, 13, height, BUILDINGS[Math.floor(rng() * BUILDINGS.length)], i - j, x, y);
-      tower(near, far, walls, footprints, 5.8, -2.6, 7.9, 12.7, 4.5 + 12 * rng(), BUILDINGS[Math.floor(rng() * BUILDINGS.length)], j + i, x, y);
+      tower(near, far, walls, footprints, -4.9, 2.4, 10.3, 13, height, palette[Math.floor(rng() * palette.length)], i - j, x, y);
+      tower(near, far, walls, footprints, 5.8, -2.6, 7.9, 12.7, 4.5 + 12 * rng(), palette[Math.floor(rng() * palette.length)], j + i, x, y);
       tree(near, walls, -7.5, -8.4, .64, true);
       if ((i * 3 + j * 5) % 3 === 0) tree(near, walls, 7.8, 7.7, .72, true);
     }
-    for (const [lx, ly] of [[10.5, -9], [-10.5, 9]]) {
+    for (const [slot,[lx, ly]] of [[10.5, -9], [-10.5, 9]].entries()) {
+      // Replace the old box-shaped lamp, keeping its collision at the pole.
       walls.push({ x: lx, y: ly, w: .16, d: .16 });
-      add(near, box(.16, 4, .16, '#4f636c'), lx, ly, .25);
-      add(near, box(.78, .14, .46, '#f6db9d'), lx, ly, 4.23);
+      const id=`cc0-lamp:${key}:${slot}`;
+      checked(T.build.placeEntity({id,mesh:cityKit.lamp,x:x+lx,y:y+ly,h:1.25,scale:.30,yaw:slot?180:0}));
+      kitProps.push(id);
     }
     if ((i === -1 || i === 0) && (j === 2 || j === -3)) {
       // Shelters have a rear panel and open space from the pavement.
@@ -405,8 +425,21 @@ export function createCity(T, rng, {photoHead=null,photoBollard=null}={}) {
         streetLabels.push({x:x+px,y:y+py,name:recipe.name});
       }
     }
-    const names = { base: model(`base:${key}`, base, x, y, 1, 0, 'pixel-paving'), near: model(`near:${key}`, near, x, y, 1, 0, 'building-material'), far: far.length ? model(`far:${key}`, far, x, y, 1, 0, 'building-material') : null };
-    chunks.push({ x, y, ...names, nearProps });
+    // Small props are kept off the central mission area and existing entrances;
+    // their collision footprints go into the same navigation map as the city.
+    if (!isPark && !place && (Math.abs(i)>1 || Math.abs(j)>1) && ((i*7+j*3)%4+4)%4===0) {
+      const variants=[{name:'barrier',w:.70,d:1.17},{name:'box',w:.65,d:.38},{name:'plant',w:.36,d:.42},{name:'bin',w:.48,d:.55},{name:'cone',w:.55,d:.55}];
+      const spec=variants[((i*3+j*7)%variants.length+variants.length)%variants.length];
+      const point=[[-9.7,-9.8],[9.7,9.8],[-9.7,9.8],[9.7,-9.8]].find(([px,py])=>
+        !walls.some(o=>Math.abs(px-o.x)<(spec.w+o.w)/2+.5 && Math.abs(py-o.y)<(spec.d+o.d)/2+.5));
+      if(point){
+        const [px,py]=point,id=`cc0-prop:${key}`;
+        checked(T.build.placeEntity({id,mesh:cityKit[spec.name],x:x+px,y:y+py,h:1.25,scale:spec.w}));
+        walls.push({x:px,y:py,w:spec.w,d:spec.d});kitProps.push(id);
+      }
+    }
+    const names = { base: model(`base:${key}`, base, x, y, 1, 0, 'pixel-paving'), near: near.length ? model(`near:${key}`, near, x, y, 1, 0, 'building-material') : null, far: far.length ? model(`far:${key}`, far, x, y, 1, 0, 'building-material') : null };
+    chunks.push({ x, y, ...names, nearProps, kitProps });
     cells.set(key, walls.map(w => ({ ...w, x: w.x + x, y: w.y + y })));
     map.push({ x, y, isPark, footprints });
   }
@@ -849,7 +882,7 @@ export function createCity(T, rng, {photoHead=null,photoBollard=null}={}) {
         for (const side of [-1,1]) part(.09,1.75,d,'#766c59',side*(w/2-.045),0,.14);
         for (let k=0;k<3;k++) {
           part(w,.06,d,'#96846b',0,0,.24+k*.53);
-          for (let q=0;q<5;q++) part(w*.125,.20+(q%3)*.047,d*.64,BUILDINGS[(q+k+entry.id)%6],(q-2)*w*.15,0,.30+k*.53);
+          for (let q=0;q<5;q++) part(w*.125,.20+(q%3)*.047,d*.64,DISTRICT_BUILDINGS.north[(q+k+entry.id)%6],(q-2)*w*.15,0,.30+k*.53);
         }
       } else if (kind === 'lounge') {
         part(w,.42,d,style.accent,0,0,.14); part(w,.43,.19,style.accent,0,d/2-.095,.56);
@@ -886,7 +919,7 @@ export function createCity(T, rng, {photoHead=null,photoBollard=null}={}) {
     const i=crowdIndex++,walk=walkingStyle([{x,y:mid-7},{x,y:mid+7}],i);
     pedestrian(`walk-${i}`,x,mid,walk.pose,walk.gait,[coats[i%coats.length],skins[i%4],hairs[(i+1)%4]],true,walk.tie);
   }
-  return { effects, chunks, actors, map, interiors, entries, getFloor, floorCache, cells, extras, cars, sparPose, van, fleet, avatar, ferrySchedule, taxiPassenger, officer, policeCar, policeResident, floorResident, people: residents, streetLabels, retailDisplays, stashes };
+  return { effects, chunks, skyline, actors, map, interiors, entries, getFloor, floorCache, cells, extras, cars, sparPose, van, fleet, avatar, ferrySchedule, taxiPassenger, officer, policeCar, policeResident, floorResident, people: residents, streetLabels, retailDisplays, stashes };
 }
 
 export function blocked(city, x, y, radius = .33) {
