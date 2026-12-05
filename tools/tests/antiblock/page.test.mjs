@@ -573,6 +573,39 @@ const HLS_ONLY = {
   close(b);
 }
 
+/* ───────── 15бис. Плеер: Chrome отвечает «maybe» на HLS — играет всё равно hls.js ───────── */
+{
+  const noStreams = Object.assign({}, HLS_ONLY, { adaptiveFormats: [] });
+  const b = boot({
+    fetch: makeFetch(ciRoutes([{ test: has('inv1.example/api/v1/videos/'), respond: () => jsonRes(noStreams) }])),
+    prefs: { autoCheck: false },
+    spy: mediaSpy([], HLS_LINES.concat(["HTMLMediaElement.prototype.canPlayType = function () { return 'maybe'; };"])),
+  });
+  const w = b.window;
+  const d = w.document;
+  await waitFor(() => d.querySelectorAll('#ab-cards .card').length === 11);
+  w.eval("playVideo('dQw4w9WgXcQ')");
+  r.check('манифест отдан hls.js, а не <video>', await waitFor(() => (w.__hlsCalls || []).some((c) => c.indexOf('loadSource:' + HLS_URL) === 0) &&
+    d.getElementById('ab-video').getAttribute('src') === null), JSON.stringify(w.__hlsCalls));
+  r.check('статус: играет через HLS', await waitFor(() => /Видео играет через HLS: Invidious inv1\.example/.test(d.getElementById('ab-player-status').textContent)),
+    d.getElementById('ab-player-status').textContent);
+  close(b);
+
+  // Safari: hls.js есть, но нативный HLS надёжнее — отдаём манифест самому <video>.
+  const s = boot({
+    fetch: makeFetch(ciRoutes([{ test: has('inv1.example/api/v1/videos/'), respond: () => jsonRes(noStreams) }])),
+    prefs: { autoCheck: false }, ua: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15',
+    spy: mediaSpy([], HLS_LINES.concat(["HTMLMediaElement.prototype.canPlayType = function () { return 'maybe'; };"])),
+  });
+  const sw = s.window;
+  await waitFor(() => sw.document.querySelectorAll('#ab-cards .card').length === 11);
+  sw.eval("playVideo('dQw4w9WgXcQ')");
+  r.check('Safari: нативный HLS', await waitFor(() => sw.document.getElementById('ab-video').getAttribute('src') === HLS_URL),
+    sw.document.getElementById('ab-video').getAttribute('src'));
+  r.eq('Safari: hls.js не трогали', sw.__hlsCalls, undefined);
+  close(s);
+}
+
 /* ───────── 15в. Плеер: прямых потоков нет — играет hls.js ───────── */
 {
   const noStreams = Object.assign({}, HLS_ONLY, { adaptiveFormats: [] }); // только манифест, потоков нет

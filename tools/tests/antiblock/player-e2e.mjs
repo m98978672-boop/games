@@ -77,7 +77,13 @@ function readState() {
   const q = document.getElementById('ab-video-quality');
   const a = document.getElementById('ab-video-audio');
   const box = document.getElementById('ab-player-box');
+  let native = 'err';
+  try { native = v ? v.canPlayType('application/vnd.apple.mpegurl') : 'no video'; } catch (err) { native = 'err'; }
   return {
+    native: native,
+    hls: typeof window.Hls === 'function' && typeof window.Hls.isSupported === 'function' ? window.Hls.isSupported() : false,
+    ua: navigator.userAgent,
+    statuses: (window.__statuses || []).slice(-12),
     status: (document.getElementById('ab-player-status') || {}).textContent || '',
     src: v ? (v.currentSrc || v.getAttribute('src') || '') : '',
     readyState: v ? v.readyState : -1,
@@ -99,6 +105,8 @@ function describe(s) {
     ' c; readyState=' + s.readyState + '; качество: ' + s.quality.join('/') + '; статус: «' + String(s.status).slice(0, 140) + '»' +
     (s.err ? '; ошибка video: ' + s.err : '');
 }
+const envLine = (s) => (s ? 'canPlayType(HLS)=' + JSON.stringify(s.native) + ', hls.js isSupported=' + s.hls + ', UA: ' + s.ua : '');
+const statusTrail = (s) => (s && s.statuses && s.statuses.length ? s.statuses.map((t) => '«' + String(t).slice(0, 70) + '»').join(' → ') : '(статус не менялся)');
 
 /* Ждём, пока видео реально пойдёт. Если страница уже сказала «не получилось» —
    ждём ещё немного (вдруг сработает запасной путь) и сдаёмся. */
@@ -176,6 +184,17 @@ const errors = [];
 let exitCode = 1;
 try {
   const context = await browser.newContext({ userAgent: UA, viewport: { width: 1280, height: 900 } });
+  // История статусов плеера: по ней видно, какие источники он перебрал.
+  await context.addInitScript(() => {
+    window.__statuses = [];
+    const watch = () => {
+      const el = document.getElementById('ab-player-status');
+      if (!el) { setTimeout(watch, 200); return; }
+      window.__statuses.push(el.textContent);
+      new MutationObserver(() => { window.__statuses.push(el.textContent); }).observe(el, { childList: true, characterData: true, subtree: true });
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watch); else watch();
+  });
   const page = await context.newPage();
   page.on('response', (r) => { const u = r.url(); if (interesting(u)) net.push(r.status() + ' ' + short(u)); });
   page.on('requestfailed', (r) => {
@@ -187,6 +206,15 @@ try {
 
   console.log('Плеер «Антиблока» в настоящем браузере');
   console.log('  страница: ' + pageUrl + ' · браузер: ' + CHANNEL);
+  const env = await (async () => {
+    const p = await context.newPage();
+    await p.goto(pageUrl + sep + 'e2e=' + Date.now(), { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {});
+    const st = await p.evaluate(readState).catch(() => null);
+    await p.close().catch(() => {});
+    return envLine(st);
+  })();
+  console.log('  окружение: ' + env);
+  report.push({ ok: true, text: 'окружение: ' + env });
 
   // 1. Видео по ссылке.
   await open(page);
@@ -212,6 +240,7 @@ try {
   await page.click('#ab-player-go');
   const direct = await waitPlaying(page, 150000);
   note(direct.ok, 'видео по ссылке: ' + (direct.ok ? 'играет' : 'НЕ играет') + ' — ' + describe(direct.state));
+  if (!direct.ok) console.log('    что делал плеер: ' + statusTrail(direct.state));
 
   // 2. Смена качества — видео продолжает играть.
   if (direct.ok) {
@@ -261,6 +290,7 @@ try {
     await page.locator('#ab-player-results .player-pick').first().click();
     const fromSearch = await waitPlaying(page, 150000);
     note(fromSearch.ok, 'видео из поиска: ' + (fromSearch.ok ? 'играет' : 'НЕ играет') + ' — ' + describe(fromSearch.state));
+    if (!fromSearch.ok) console.log('    что делал плеер: ' + statusTrail(fromSearch.state));
   }
 
   exitCode = report.every((r) => r.ok) ? 0 : 1;

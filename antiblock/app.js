@@ -1802,6 +1802,17 @@ function hlsLib() {
   return null;
 }
 
+/* Нативный HLS (Safari, iOS) или hls.js? Chrome на вопрос canPlayType отвечает
+   «maybe», но играть HLS не умеет: там манифест нужно отдавать hls.js. */
+function prefersNativeHls(video) {
+  let can = false;
+  try { can = Boolean(video.canPlayType && video.canPlayType('application/vnd.apple.mpegurl')); } catch (err) { can = false; }
+  if (!can) return false;
+  if (!hlsLib()) return true; // hls.js недоступен — остаётся только нативный
+  const ua = String((navigator && navigator.userAgent) || '');
+  return /iP(?:ad|od|hone)/i.test(ua) || (/Safari/i.test(ua) && !/Chrome|Chromium|CriOS|Edg|OPR|Android/i.test(ua));
+}
+
 function stopHls() {
   if (!playerHls) return;
   const h = playerHls;
@@ -1973,7 +1984,7 @@ async function applyStream(opts) {
     const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection || {};
     const saveData = Boolean(conn.saveData) || /(^|-)2g$/i.test(String(conn.effectiveType || ''));
     let nativeHls = false;
-    try { nativeHls = Boolean(video.canPlayType && video.canPlayType('application/vnd.apple.mpegurl')); } catch (err) { nativeHls = false; }
+    try { nativeHls = prefersNativeHls(video); } catch (err) { nativeHls = false; }
     const keep = cur.audioOnly ? 0 : (video.currentTime || 0);
     if (o.source) {
       // Тот же ролик от другого инстанса: у него свои потоки и свой манифест.
