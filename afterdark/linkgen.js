@@ -40,16 +40,16 @@
   ];
 
   const TRENDING_QUERIES = [
-    'космос документальный 4k',
-    'новинки музыки 2026 клипы',
-    'трейлеры фильмов 2026',
-    'minecraft прохождение',
-    'дрифт суперкары',
-    'природа 4k релакс',
-    'нейросети и технологии',
-    'лучшие голы футбол',
-    'аниме AMV',
-    'стендап комедия',
+    { label: 'Космос 4K', q: 'космос документальный 4k' },
+    { label: 'Клипы 2026', q: 'новинки музыки 2026 клипы' },
+    { label: 'Трейлеры', q: 'трейлеры фильмов 2026' },
+    { label: 'Minecraft', q: 'minecraft прохождение' },
+    { label: 'Дрифт и авто', q: 'дрифт суперкары' },
+    { label: 'Природа 4K', q: 'природа 4k релакс' },
+    { label: 'Нейросети', q: 'нейросети и технологии' },
+    { label: 'Футбол голы', q: 'лучшие голы футбол' },
+    { label: 'Аниме AMV', q: 'аниме AMV' },
+    { label: 'Стендап', q: 'стендап комедия' },
   ];
 
   const CATEGORY_MAP = new Map(CATEGORIES.map((c) => [c.id, c]));
@@ -104,14 +104,16 @@
   ];
 
   function createRng(seed) {
-    if (window.GamesEngine && typeof window.GamesEngine.rng === 'function') {
-      return window.GamesEngine.rng(String(seed));
-    }
     let h = 2166136261 >>> 0;
     const s = String(seed);
     for (let i = 0; i < s.length; i++) {
       h ^= s.charCodeAt(i);
       h = Math.imul(h, 16777619);
+    }
+    if (window.GamesEngine && typeof window.GamesEngine.rng === 'function') {
+      const r = window.GamesEngine.rng(h >>> 0);
+      if (typeof r === 'function') return r;
+      if (r && typeof r.next === 'function') return () => r.next();
     }
     return () => {
       h += 0x6d2b79f5;
@@ -773,18 +775,19 @@
     const term = ctx.cleanQuery || ctx.catMeta?.enQuery || 'music';
     const media = ctx.catMeta?.itunesMedia || 'musicVideo';
     const entityMap = { musicVideo: 'musicVideo', movie: 'movie', tvShow: 'tvEpisode' };
-    const params = new URLSearchParams({
+    const makeUrl = (country) => `https://itunes.apple.com/search?${new URLSearchParams({
       term,
       media,
       entity: entityMap[media] || 'musicVideo',
       limit: '18',
-      country: 'RU',
-      lang: 'ru_ru',
+      country,
       explicit: ctx.uncensored ? 'Yes' : 'No',
-    });
+    }).toString()}`;
 
-    const url = `https://itunes.apple.com/search?${params.toString()}`;
-    const json = await fetchJsonRace(url, { jsonpParam: 'callback', timeoutMs: 9500, signal });
+    const json = await Promise.any([
+      fetchJsonRace(makeUrl('US'), { jsonpParam: 'callback', timeoutMs: 9000, signal }),
+      fetchJsonRace(makeUrl('RU'), { jsonpParam: 'callback', timeoutMs: 9000, signal }),
+    ]);
     const list = Array.isArray(json?.results) ? json.results : [];
     const offset = page * 12;
     const slice = list.slice(offset, offset + 14);
@@ -1144,7 +1147,7 @@
     const cached = webSearchCache.get(cacheKey);
     if (cached && Date.now() - cached.at < 120_000) {
       if (typeof onBatch === 'function' && cached.data.items.length) {
-        onBatch(cached.data.items, cached.data.counts);
+        onBatch(cached.data.items, cached.data.stats, cached.data.counts);
       }
       return cached.data;
     }
@@ -1178,7 +1181,10 @@
         }
         if (fresh.length) {
           counts[eng.name] = (counts[eng.name] || 0) + fresh.length;
-          if (typeof onBatch === 'function') onBatch(fresh, Object.assign({}, counts));
+          if (typeof onBatch === 'function') {
+            const statsArr = Object.entries(counts).map(([k, v]) => `${k}: ${v}`);
+            onBatch(fresh, statsArr, Object.assign({}, counts));
+          }
         }
       } catch (err) {
         if (err?.name === 'AbortError' && signal?.aborted) return;
@@ -1207,7 +1213,10 @@
             }
             if (fresh.length) {
               counts[eng.name] = (counts[eng.name] || 0) + fresh.length;
-              if (typeof onBatch === 'function') onBatch(fresh, Object.assign({}, counts));
+              if (typeof onBatch === 'function') {
+                const statsArr = Object.entries(counts).map(([k, v]) => `${k}: ${v}`);
+                onBatch(fresh, statsArr, Object.assign({}, counts));
+              }
             }
           } catch { /* noop */ }
         }));
