@@ -27,7 +27,7 @@ import { FLOOR_SPAWN, furnitureBlocked, floorElevation, dayLighting } from './fl
 import { FERRY_STOPS, FERRY_X, ferryState, nearStop, canBoard, arrivalEstimate, restoreFerryService } from './ferry.js';
 import { stepTraffic, carPose } from './traffic.js?v=theft1';
 import { canStealTraffic, stealTrafficCar } from './traffic-theft.js';
-import { SIZE, HALF, CELL, SPAWN, createCity, checked, blocked, inside } from './world.js?v=citykit2';
+import { SIZE, HALF, CELL, SPAWN, createCity, checked, blocked, inside } from './world.js?v=citykit3';
 
 const el = id => document.getElementById(id);
 const view = el('view'), canvas = el('scene'), start = el('start'), guide = el('guide'), importDialog = el('import-dialog');

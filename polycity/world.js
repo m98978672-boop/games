@@ -1,5 +1,5 @@
 import { createPoliceCar } from './police-car.js?v=pursuit1';
-import { buildCityKit, buildCityBuilding, treeRecipe } from './cc0-city.js?v=citykit2';
+import { buildCityKit, buildCityBuilding, treeRecipe } from './cc0-city.js?v=citykit3';
 import { indoorPatrol } from './indoor-life.js';
 import { createImpactEffects, impactParticle } from './impact-effects.js';
 import { shopCustomerRoute } from './shop-customers.js';
@@ -129,7 +129,12 @@ export function createCity(T, rng, {photoHead=null,photoBollard=null}={}) {
     entries.push({ id, x: wx + x, y: wy + y - d / 2 - .9, floors: floorCount(h), name: `${style.name} ${id}` });
     const variant = ((index % 3) + 3) % 3;
     if(imported){
-      const mesh=buildCityBuilding(T.build,checked,imported.type,w,d,h-2.92);
+      // Rounding to the nearest metre bounds the visual height difference to
+      // 0.5 m while allowing identical variants to share their GPU meshes.
+      const kitHeight=Math.max(1,Math.round(h-2.92));
+      const meshKey=[imported.type,w,d,kitHeight].join(':');
+      let mesh=buildingMeshes.get(meshKey);
+      if(!mesh){mesh=buildCityBuilding(T.build,checked,imported.type,w,d,kitHeight);buildingMeshes.set(meshKey,mesh);}
       checked(T.build.placeEntity({id:imported.id,mesh,x:wx+x,y:wy+y,h:4.05}));
       imported.props.push(imported.id);
     }else{
@@ -328,6 +333,8 @@ export function createCity(T, rng, {photoHead=null,photoBollard=null}={}) {
   }
   const streetMeshes = STREET_MODELS.map((recipe,i)=>i===8 && photoBollard ? photoBollard : buildStreetModel(T.build,recipe,checked));
   const cityKit=buildCityKit(T.build,checked);
+  // Reuse meshes at nearby heights to keep a larger imported district affordable.
+  const buildingMeshes=new Map();
   const skyline=[];
   // Distant, non-interactive neighbourhood beyond the river: no changes to
   // the player's roads, ferry, collisions, interiors or saved progress.
@@ -368,8 +375,8 @@ export function createCity(T, rng, {photoHead=null,photoBollard=null}={}) {
       // A first selection of city blocks uses the original Kenney building
       // silhouette above the old accessible ground floor. IDs, floor counts,
       // walls and entrances remain unchanged for existing saves and routes.
-      const useKit=Math.abs(i)<=3 && Math.abs(j)<=3 && ((i*3+j*5)%4+4)%4===2;
-      const kit=useKit?{id:`cc0-building:${key}`,props:buildingProps,type:((i-j)%3+3)%3}:null;
+      const useKit=Math.abs(i)<=4 && Math.abs(j)<=4 && ((i*3+j*5)%3+3)%3!==0;
+      const kit=useKit?{id:`cc0-building:${key}`,props:buildingProps,type:((i-j)%4+4)%4}:null;
       tower(near, far, walls, footprints, -4.9, 2.4, 10.3, 13, height, palette[Math.floor(rng() * palette.length)], i - j, x, y,kit);
       tower(near, far, walls, footprints, 5.8, -2.6, 7.9, 12.7, 4.5 + 12 * rng(), palette[Math.floor(rng() * palette.length)], j + i, x, y);
       tree(near, walls, -7.5, -8.4, .64, true);
@@ -379,7 +386,7 @@ export function createCity(T, rng, {photoHead=null,photoBollard=null}={}) {
       // Replace the old box-shaped lamp, keeping its collision at the pole.
       walls.push({ x: lx, y: ly, w: .16, d: .16 });
       const id=`cc0-lamp:${key}:${slot}`;
-      checked(T.build.placeEntity({id,mesh:cityKit.lamp,x:x+lx,y:y+ly,h:1.25,scale:.30,yaw:slot?180:0}));
+      checked(T.build.placeEntity({id,mesh:cityKit.lamp,x:x+lx,y:y+ly,h:1.25,scale:.30,yaw:slot?Math.PI:0}));
       kitProps.push(id);
     }
     if ((i === -1 || i === 0) && (j === 2 || j === -3)) {
@@ -394,8 +401,10 @@ export function createCity(T, rng, {photoHead=null,photoBollard=null}={}) {
     }
     // Utility furniture on a subset of sidewalks, outside through paths.
     if ((i + j) % 3 === 0) {
-      add(near, box(.64, .82, .52, '#65807b'), 9.7, 7.9, .25);
-      add(near, box(.69, .12, .57, '#54686b'), 9.7, 7.9, 1.07);
+      const id=`cc0-bin:${key}`;
+      checked(T.build.placeEntity({id,mesh:cityKit.bin,x:x+9.7,y:y+7.9,h:1.25,scale:.5}));
+      kitProps.push(id);
+      // Preserve the old, slightly larger collision footprint and all routes.
       walls.push({ x: 9.7, y: 7.9, w: .69, d: .57 });
     }
     if ((i === -1 || i === 0) && j === -1) {
@@ -444,6 +453,17 @@ export function createCity(T, rng, {photoHead=null,photoBollard=null}={}) {
         const [px,py]=point,id=`cc0-prop:${key}`;
         checked(T.build.placeEntity({id,mesh:cityKit[spec.name],x:x+px,y:y+py,h:1.25,scale:spec.w}));
         walls.push({x:px,y:py,w:spec.w,d:spec.d});kitProps.push(id);
+        // Warning signs use the source geometry; collision is only the pole.
+        // Keep a clear buffer to existing props, buildings and crossings.
+        if(spec.name==='cone'||spec.name==='barrier'){
+          const signPoint=[[-9.7,-8.5],[9.7,8.5],[-9.7,8.5],[9.7,-8.5]].find(([sx,sy])=>
+            !walls.some(o=>Math.abs(sx-o.x)<(.2+o.w)/2+.65 && Math.abs(sy-o.y)<(.2+o.d)/2+.65));
+          if(signPoint){
+            const [sx,sy]=signPoint, signId=`cc0-warning:${key}`;
+            checked(T.build.placeEntity({id:signId,mesh:cityKit.warning,x:x+sx,y:y+sy,h:1.25,scale:.42,yaw:sx>0?Math.PI:0}));
+            walls.push({x:sx,y:sy,w:.2,d:.2});kitProps.push(signId);
+          }
+        }
       }
     }
     const names = { base: model(`base:${key}`, base, x, y, 1, 0, 'pixel-paving'), near: near.length ? model(`near:${key}`, near, x, y, 1, 0, 'building-material') : null, far: far.length ? model(`far:${key}`, far, x, y, 1, 0, 'building-material') : null };

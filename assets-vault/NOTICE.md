@@ -47,4 +47,10 @@
 - **nature-kit/tree-fat** — Kenney (kenney-nature-kit-tree-fat)
   Kenney, nature-kit/tree-fat — CC0 1.0; исходные GLB из сохранённой проверенной библиотеки PolyCity.
   https://github.com/Hidencod/tge-assets/blob/e5bd31ec8b339b25d66dd5816a21dd517bd1ae87/packs/nature-kit/tree-fat.glb
+- **city-kit-commercial/low-detail-building-f** — Kenney (kenney-city-kit-commercial-low-detail-building-f)
+  Kenney, city-kit-commercial/low-detail-building-f — CC0 1.0; исходные GLB из сохранённой проверенной библиотеки PolyCity.
+  https://github.com/Hidencod/tge-assets/blob/e5bd31ec8b339b25d66dd5816a21dd517bd1ae87/packs/city-kit-commercial/low-detail-building-f.glb
+- **city-kit-roads/road-sign-warning** — Kenney (kenney-city-kit-roads-road-sign-warning)
+  Kenney, city-kit-roads/road-sign-warning — CC0 1.0; исходные GLB из сохранённой проверенной библиотеки PolyCity.
+  https://github.com/Hidencod/tge-assets/blob/e5bd31ec8b339b25d66dd5816a21dd517bd1ae87/packs/city-kit-roads/road-sign-warning.glb
 

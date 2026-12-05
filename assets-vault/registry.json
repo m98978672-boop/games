@@ -208,5 +208,35 @@
     "sha256": "8d336c110a617b4f82f12deaf898a2b45125a63fb466f7accbf151726ad20f32",
     "fetchedAt": "2026-12-04",
     "usage": "исходная модель для варианта городского окружения PolyCity"
+  },
+  {
+    "id": "kenney-city-kit-commercial-low-detail-building-f",
+    "title": "city-kit-commercial/low-detail-building-f",
+    "source": {
+      "url": "https://github.com/Hidencod/tge-assets/blob/e5bd31ec8b339b25d66dd5816a21dd517bd1ae87/packs/city-kit-commercial/low-detail-building-f.glb",
+      "publisher": "Hidencod (зеркало)"
+    },
+    "author": "Kenney",
+    "license": "CC0-1.0",
+    "attribution": "Kenney, city-kit-commercial/low-detail-building-f — CC0 1.0; исходные GLB из сохранённой проверенной библиотеки PolyCity.",
+    "path": "packs/kenney-polycity/city-kit-commercial/low-detail-building-f.glb",
+    "sha256": "7c288a9f80979d499c4ba5e8059c43e079f21ed30f4bdcfafe247c93a61343c1",
+    "fetchedAt": "2026-12-04",
+    "usage": "исходная модель для варианта городского окружения PolyCity"
+  },
+  {
+    "id": "kenney-city-kit-roads-road-sign-warning",
+    "title": "city-kit-roads/road-sign-warning",
+    "source": {
+      "url": "https://github.com/Hidencod/tge-assets/blob/e5bd31ec8b339b25d66dd5816a21dd517bd1ae87/packs/city-kit-roads/road-sign-warning.glb",
+      "publisher": "Hidencod (зеркало)"
+    },
+    "author": "Kenney",
+    "license": "CC0-1.0",
+    "attribution": "Kenney, city-kit-roads/road-sign-warning — CC0 1.0; исходные GLB из сохранённой проверенной библиотеки PolyCity.",
+    "path": "packs/kenney-polycity/city-kit-roads/road-sign-warning.glb",
+    "sha256": "a4ce9e4e54b9f90a34688e07646b958f25cb599cbeda49bb9f9494b9f474183c",
+    "fetchedAt": "2026-12-04",
+    "usage": "исходная модель для варианта городского окружения PolyCity"
   }
 ]

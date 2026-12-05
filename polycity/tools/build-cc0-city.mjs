@@ -5,7 +5,7 @@ import {readFileSync,writeFileSync} from 'node:fs';
 import {unzipSync} from '../third-party/fflate/fflate.js';
 import {decodePng} from '../../ratcore/src/assets/image-decode.js';
 import {pathToFileURL} from 'node:url';
-const names=['city-kit-commercial/low-detail-building-a','city-kit-commercial/low-detail-building-b','city-kit-commercial/low-detail-building-n','city-kit-roads/light-curved','city-kit-roads/construction-cone','city-kit-roads/construction-barrier','furniture-kit/cardboardboxopen','furniture-kit/pottedplant','furniture-kit/trashcan','nature-kit/tree-default','nature-kit/tree-fat'];
+const names=['city-kit-commercial/low-detail-building-a','city-kit-commercial/low-detail-building-b','city-kit-commercial/low-detail-building-n','city-kit-commercial/low-detail-building-f','city-kit-roads/road-sign-warning','city-kit-roads/light-curved','city-kit-roads/construction-cone','city-kit-roads/construction-barrier','furniture-kit/cardboardboxopen','furniture-kit/pottedplant','furniture-kit/trashcan','nature-kit/tree-default','nature-kit/tree-fat'];
 const zip=unzipSync(readFileSync('source-assets/polycity-kenney/kenney-city-cc0.zip'));
 export function parse(name){
   const bytes=zip[`models/${name}.glb`];if(!bytes)throw Error('Missing '+name);
