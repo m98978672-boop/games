@@ -6,9 +6,9 @@
     "games": 236,
     "storefront": 20,
     "collection": 216,
-    "files": 2268,
-    "totalBytes": 60583792,
-    "chunks": 429,
+    "files": 2293,
+    "totalBytes": 62533772,
+    "chunks": 436,
     "blockedFiles": 5
   },
   "games": [
@@ -21,11 +21,11 @@
       "play": "polycity/index.html",
       "cover": "polycity/cover.svg",
       "dir": "polycity",
-      "infoHash": "f7753df2e5a1e42a337efab5de382a2cf9bb66b6ca1e12c212340de7c08caeb4",
-      "totalSize": 6168800,
+      "infoHash": "d17df1bd6342964ecf7e6ddc19332e45ca8d7e44c018b651ec4135da9704c1bb",
+      "totalSize": 8118780,
       "chunkSize": 262144,
-      "chunkCount": 24,
-      "fileCount": 89,
+      "chunkCount": 31,
+      "fileCount": 114,
       "files": [
         {
           "path": "asset-references.js",
@@ -119,8 +119,8 @@
         },
         {
           "path": "index.html",
-          "size": 19401,
-          "sha256": "68c13b21562fe697598795382d986dcb40f9a7ecd8638884976715545dca62e5"
+          "size": 19507,
+          "sha256": "4c24aea682324f850519fe2043e50632853747d7503e8e47f8f73bca872287d4"
         },
         {
           "path": "indoor-life.js",
@@ -159,8 +159,118 @@
         },
         {
           "path": "main.js",
-          "size": 88860,
-          "sha256": "83337fa7136b08138eeba8e34f401246e2fc50b79cb6c78379108cd972922a8a"
+          "size": 90148,
+          "sha256": "31ecf33d4e6bdf9b2beddca228baba44d4d3558fcea99af167c94fcf4e1a7aff"
+        },
+        {
+          "path": "model-download.html",
+          "size": 4872,
+          "sha256": "7ea020e6088cab8c4e1b52edfffbdb551ea3f545f25b7e8bd0047862102e53fd"
+        },
+        {
+          "path": "model-download.js",
+          "size": 3999,
+          "sha256": "9938ee84d46594954462a7518a1478145b394460d2de763b0d32f92a94956ed1"
+        },
+        {
+          "path": "model-pack/ambulance.json",
+          "size": 103952,
+          "sha256": "d679995bf9975ae4d03566e9f486d46fc3f1abcea33db20252bf22967bf7e85c"
+        },
+        {
+          "path": "model-pack/delivery.json",
+          "size": 101086,
+          "sha256": "0c03c97d8651717c78afa66ea7509962f7f7f7f3ff3dd9cdaf13660db21383ed"
+        },
+        {
+          "path": "model-pack/deliveryFlat.json",
+          "size": 98730,
+          "sha256": "10f6056092e661c893f9a405feac151202f3cacdfd9f1d3d643a294bdac05ca4"
+        },
+        {
+          "path": "model-pack/firetruck.json",
+          "size": 95984,
+          "sha256": "533ba5bbf6972c14c079d04effbdb0b5ac53648963410679f20418a3e37c79e8"
+        },
+        {
+          "path": "model-pack/garbageTruck.json",
+          "size": 136626,
+          "sha256": "bde514ad2e464c0bbba8b94edfdf7d69cb57019ca141a0bc415c68f3f0ba2c89"
+        },
+        {
+          "path": "model-pack/hatchbackSports.json",
+          "size": 89698,
+          "sha256": "6a8cff5bd8e04aff6458dc00b5193ece9eac4e0e5fb5fbfeda27d5420c50d6bc"
+        },
+        {
+          "path": "model-pack/police.json",
+          "size": 103210,
+          "sha256": "4d03a44faf8aeda9b37581aec4c0d1bed71343f593e1d53612b1254f78cac2fe"
+        },
+        {
+          "path": "model-pack/race.json",
+          "size": 90278,
+          "sha256": "b7571da27d4017800f8a55dae60c6b9b45bf78318f86b5b8f25910272eca8886"
+        },
+        {
+          "path": "model-pack/raceFuture.json",
+          "size": 88631,
+          "sha256": "e5c7235789cf88d503c5c5525f4a1e6460f4ee76c69d4a835d2743f05f7e8c85"
+        },
+        {
+          "path": "model-pack/sedan.json",
+          "size": 85525,
+          "sha256": "64b1d371fa95fb9fe0930bb8b5cc88e3775a9e9998fece772b64c070f6cdd8ac"
+        },
+        {
+          "path": "model-pack/sedanSports.json",
+          "size": 80629,
+          "sha256": "5708757f4f3f64d87dab3537b13ff677cdc595e3b9256c6db6cd2e9f3e55453b"
+        },
+        {
+          "path": "model-pack/suv.json",
+          "size": 94378,
+          "sha256": "5ef32be6a5e089b979e1276e9dc43596e74ddbf91d488188f7b7170aec7c7e92"
+        },
+        {
+          "path": "model-pack/suvLuxury.json",
+          "size": 85131,
+          "sha256": "6971851f09a36eaece0e0e3c2a5c1b59ad2ff4c28237a57d4b682ea0618ed925"
+        },
+        {
+          "path": "model-pack/taxi.json",
+          "size": 87348,
+          "sha256": "497c9cf387a04a531ab4bc432cb20340bfed8363368332c0f4e2e351bb6fa5ae"
+        },
+        {
+          "path": "model-pack/tractor.json",
+          "size": 95073,
+          "sha256": "0332ff2bfe99cbfa54658984c7eb7f4698b739605ce44b806e3a6d90f14fe4e6"
+        },
+        {
+          "path": "model-pack/tractorPolice.json",
+          "size": 106699,
+          "sha256": "b7b2d2b1fedf2652238e416bd6b8aa3d03589e1b96f7e3f2a74e7257172dbb77"
+        },
+        {
+          "path": "model-pack/tractorShovel.json",
+          "size": 105642,
+          "sha256": "d174f39d3055b46394b7fcb570aa4d99ee816b27430c18f92b43d424c499d244"
+        },
+        {
+          "path": "model-pack/truck.json",
+          "size": 87721,
+          "sha256": "03c0f43dcdcd62417849b94e9a78e373bb8ac320786b6cd6b97f0306914c2ea7"
+        },
+        {
+          "path": "model-pack/truckFlat.json",
+          "size": 109828,
+          "sha256": "b292d9b621ca84ea15272f07fe4646b38a99c5fd9985c77ff2ed610c4519e318"
+        },
+        {
+          "path": "model-pack/van.json",
+          "size": 87650,
+          "sha256": "53226bc97cfa38e65cdd1282c070997e9e8086f436c02665869506a2964efd0d"
         },
         {
           "path": "navigation.js",
@@ -423,6 +533,11 @@
           "sha256": "9fe39c30994a8bc5c5a2fdcfea4e262b11528c045a46a55584295ffdb2abb17c"
         },
         {
+          "path": "tools/build-cc0-traffic-pack.mjs",
+          "size": 1501,
+          "sha256": "1560cdbc6a4857541ae16824f4ae193a734458fe65e5465be74f131e138264ac"
+        },
+        {
           "path": "tools/convert-kenney-cars.mjs",
           "size": 2476,
           "sha256": "1a5e0f5505cad64824043ad9697b4f9493f11559afd5b420569b19d0d310829b"
@@ -431,6 +546,16 @@
           "path": "touch-input.js",
           "size": 1116,
           "sha256": "dc1f2349b5994b83ba6205033b4f1c5389fb1579094a4ee12e8d6a985cfcff00"
+        },
+        {
+          "path": "traffic-pack-loader.js",
+          "size": 3032,
+          "sha256": "8e8861b3c6c74ba069958fc07382b9fb440bbae24c964c280d1e0116e8ac48d5"
+        },
+        {
+          "path": "traffic-pack-store.js",
+          "size": 1363,
+          "sha256": "34af01ccad35f7ab8fd1a4301846d70e3fe254bee3e9f88e1f6b14265c337239"
         },
         {
           "path": "traffic-theft.js",
