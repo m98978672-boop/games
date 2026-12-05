@@ -6,8 +6,8 @@
     "games": 236,
     "storefront": 20,
     "collection": 216,
-    "files": 2306,
-    "totalBytes": 62792757,
+    "files": 2308,
+    "totalBytes": 62799849,
     "chunks": 437,
     "blockedFiles": 5
   },
@@ -21,11 +21,11 @@
       "play": "polycity/index.html",
       "cover": "polycity/cover.svg",
       "dir": "polycity",
-      "infoHash": "dde5a4b86e31d75aca34765238424afa8b9faae228ab4c5ac52f672f390c0c61",
-      "totalSize": 8358767,
+      "infoHash": "32e522e5f80440a3f25496529657909f926239d29f3e68d8077eddf2a62f03dd",
+      "totalSize": 8365859,
       "chunkSize": 262144,
       "chunkCount": 32,
-      "fileCount": 125,
+      "fileCount": 127,
       "files": [
         {
           "path": "asset-library-loader.js",
@@ -154,8 +154,8 @@
         },
         {
           "path": "index.html",
-          "size": 18559,
-          "sha256": "f2f65ee43a87d224a228e3404e9ab98d877dc3faba5f527730ed0fa1a033c44c"
+          "size": 18692,
+          "sha256": "3fcbb470dc6dcd56e82c5ce18d6ac02cb5a426cf9e4fe2ae517fde6300ff4972"
         },
         {
           "path": "indoor-life.js",
@@ -194,8 +194,13 @@
         },
         {
           "path": "main.js",
-          "size": 87476,
-          "sha256": "75ce4e0c62a7b5df0d67ab4cf5d4d3758527669424d7fb38de66511fff1dda84"
+          "size": 87553,
+          "sha256": "4d4301c210316a9878dd90f3ea1eea045e3b2ea3639550d754e3aeb91680a0be"
+        },
+        {
+          "path": "map-plan.svg",
+          "size": 6147,
+          "sha256": "24ea1275744399bbe8d432f446b0c2ef695926e0705f5ac29bc600d0530af6b6"
         },
         {
           "path": "model-download.html",
@@ -321,6 +326,11 @@
           "path": "one-click.html",
           "size": 2940,
           "sha256": "71746e39391885b46ac0b6c0147cc650f4078d7d2b8224182e14d816b8fa5d4e"
+        },
+        {
+          "path": "pedestrian-render.js",
+          "size": 506,
+          "sha256": "75011346d257f32f7d942d1b9fb7930516fc0775142f020c79b71d97a0af795b"
         },
         {
           "path": "photo-character.js",
@@ -649,8 +659,8 @@
         },
         {
           "path": "world.js",
-          "size": 57205,
-          "sha256": "d1e19a8d9a89b0b55e2d17742b6b31872358e00fc0d4f1ff6ff736a9820b8a8f"
+          "size": 57434,
+          "sha256": "1d3d4dcc43f8aeb32ac47200d516ed5bf3c25a7dbe81f6736449f06e11f59008"
         }
       ],
       "blocked": [],

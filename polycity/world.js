@@ -90,6 +90,9 @@ export function createCity(T, rng, {photoHead=null,photoBollard=null}={}) {
     // Split the north/south path around the central crossing; no shared top area.
     for (const side of [-1, 1]) add(ops, box(2.2, .02, 8.9, '#d4ccb6'), 0, side * 5.55, .25);
     for (const ox of [-8, 8]) for (const oy of [-8, 8]) tree(ops, walls, ox, oy, .85 + rng() * .45, (ox + oy === 0) || x < -130);
+    // Two additional Kenney trees deepen the existing parks without blocking
+    // their cross-shaped paths or changing the RNG sequence and city layout.
+    for (const ox of [-4.5, 4.5]) tree(ops, walls, ox, -8, .72, ox > 0);
     for (const x of [-5, 5]) {
       walls.push({ x, y: 2, w: 2.5, d: .65 });
       for (const dx of [-.84, .84]) add(ops, box(.17, .4, .48, '#586570'), x + dx, 2, .25);

@@ -1,3 +1,4 @@
+import { pedestrianGroup, skipHiddenPedestrian } from './pedestrian-render.js';
 import {objCarRecipe,MODEL_LIMITS} from './local-car-import.js';
 import {BANSHEE_DFF_URL} from './banshee-source.js';
 import {getPackModels} from './traffic-pack-store.js';
@@ -29,7 +30,7 @@ import { FLOOR_SPAWN, furnitureBlocked, floorElevation, dayLighting } from './fl
 import { FERRY_STOPS, FERRY_X, ferryState, nearStop, canBoard, arrivalEstimate } from './ferry.js';
 import { stepTraffic, carPose } from './traffic.js?v=theft1';
 import { canStealTraffic, stealTrafficCar } from './traffic-theft.js';
-import { SIZE, HALF, CELL, SPAWN, createCity, checked, blocked, inside } from './world.js?v=citykit3';
+import { SIZE, HALF, CELL, SPAWN, createCity, checked, blocked, inside } from './world.js?v=green1';
 
 const el = id => document.getElementById(id);
 const view = el('view'), canvas = el('scene'), start = el('start'), guide = el('guide'), importDialog = el('import-dialog');
@@ -1272,12 +1273,13 @@ function render(now) {
     // Do not draw the opaque body around the first-person driver camera.
     if (insideVehicle && ((city.van.driving && (actor.id==='car-delivery'||actor.id.startsWith('van-'))) ||
       (activeFleet() && ((activeFleet().id==='sport' && actor.id==='local-car:sport') || actor.id===`car-owned:${activeFleet().id}` || (activeFleet().fromTraffic && (actor.id===`car-${city.cars.indexOf(activeFleet())}` || actor.id===`car-cabin-${city.cars.indexOf(activeFleet())}` || actor.id===`car-pack-${city.cars.indexOf(activeFleet())}`)))))) continue;
+    const group=pedestrianGroup(actor.id);
+    if (skipHiddenPedestrian(group,pedestrianDistance)) continue;
     const p = actor.pose(t, pulse);
     if (!p) continue;
     // The body is registered before the limbs: make a single distance
     // decision per pedestrian so legs cannot pop out ahead of the torso.
-    if (/^(walk-|cross:|customer:)/.test(actor.id)) {
-      const group=actor.id.replace(/:(body|arm:-?1|leg:-?1|shin:-?1|head)$/, '');
+    if (group !== null) {
       if (!pedestrianDistance.has(group)) pedestrianDistance.set(group,Math.hypot(p.x-cam.x,p.y-cam.y)<=58);
       if (!pedestrianDistance.get(group)) continue;
     }
