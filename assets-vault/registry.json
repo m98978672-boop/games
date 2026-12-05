@@ -1,0 +1,47 @@
+[
+  {
+    "source": {
+      "url": "https://github.com/kunjgit/GameZone",
+      "publisher": "kunjgit"
+    },
+    "author": "kunjgit/GameZone",
+    "license": "Apache-2.0",
+    "fetchedAt": "2026-12-05",
+    "id": "gamezone-cactus-dino",
+    "title": "Chrome Dino — cactus sprite",
+    "attribution": "Sprites — kunjgit/GameZone (Apache-2.0), из collection/chrome-dino-game/imgs/cactus.png; лицензия: collection/licenses/GameZone-Apache-2.0.txt",
+    "path": "packs/gamezone/cactus.png",
+    "sha256": "d6f9547632c995cc87d39a0262e424a52509d9c62de70b1ebb92d047df002b73",
+    "usage": "открытые ассеты для прямых аналогов"
+  },
+  {
+    "source": {
+      "url": "https://github.com/kunjgit/GameZone",
+      "publisher": "kunjgit"
+    },
+    "author": "kunjgit/GameZone",
+    "license": "Apache-2.0",
+    "fetchedAt": "2026-12-05",
+    "id": "gamezone-dino-run-0",
+    "title": "Chrome Dino — run frame 0",
+    "attribution": "Sprites — kunjgit/GameZone (Apache-2.0), из collection/chrome-dino-game/imgs/dino-run-0.png; лицензия: collection/licenses/GameZone-Apache-2.0.txt",
+    "path": "packs/gamezone/dino-run-0.png",
+    "sha256": "f662d4c4fdb6daf5561173dcb141245d48260cd9533e927ff960f38517ad199c",
+    "usage": "открытые ассеты для прямых аналогов"
+  },
+  {
+    "source": {
+      "url": "https://github.com/kunjgit/GameZone",
+      "publisher": "kunjgit"
+    },
+    "author": "kunjgit/GameZone",
+    "license": "Apache-2.0",
+    "fetchedAt": "2026-12-05",
+    "id": "gamezone-license-text",
+    "title": "Apache-2.0 — полный текст лицензии (GameZone)",
+    "attribution": "Полный текст Apache-2.0 из collection/licenses/GameZone-Apache-2.0.txt",
+    "path": "packs/gamezone/LICENSE-GameZone-Apache-2.0.txt",
+    "sha256": "1eb85fc97224598dad1852b5d6483bbcf0aa8608790dcc657a5a2a761ae9c8c6",
+    "usage": "обязателен при распространении ассетов Apache-2.0"
+  }
+]

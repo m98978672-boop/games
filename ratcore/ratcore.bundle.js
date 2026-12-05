@@ -1,7 +1,7 @@
 /*!
  * RatCore v1.0.0 — браузерный бандл (ratcore.bundle.js)
  * ------------------------------------------------------------
- * АВТОМАТИЧЕСКИ СОБРАН из 79 ES-модулей папки ratcore/
+ * АВТОМАТИЧЕСКИ СОБРАН из 81 ES-модулей папки ratcore/
  * инструментом ratcore/tools/build-browser-bundle.mjs.
  * Руками не редактировать: правьте исходники в ratcore/src/* и
  * пересоберите: node ratcore/tools/build-browser-bundle.mjs
@@ -23981,6 +23981,144 @@ function levelFor(score) {
     exports["levelFor"] = levelFor;
   });
 
+  __define("src/tools/engine-dispatch.js", function (exports, __import) {
+
+/* ============================================================
+   Мультитул RatCore — единый вход для ИИ ко ВСЕМ движкам.
+   ------------------------------------------------------------
+   Принцип тот же, что и у всего движка: честность статусов.
+   Каталог говорит правду, что исполняется в этом процессе,
+   что живёт рабочим модулем вне движка, а что пока только
+   спроектировано в BRIDGE.md и нормальным RPC не является.
+
+     live   — исполняется в этом процессе (RatCore);
+     module — рабочий код в репозитории, подключается напрямую;
+     spec   — спецификация (BRIDGE.md), транспорта в сборке нет.
+
+   engine.call делегирует в тот же реестр инструментов, что и
+   прямые вызовы: guard-протоколы, журнал работы и печать
+   применяются сами собой. Шаг в журнале записывается под именем
+   РЕАЛЬНОГО инструмента (build.primitive), а не engine.call.
+   ============================================================ */
+
+const ENGINES = Object.freeze([
+  {
+    id: 'ratcore', title: 'RatCore (ядро этого экземпляра)', status: 'live', transport: 'in-process',
+    ops: 'любые инструменты движка: tools.discover({ intent }) или manifest',
+    notes: 'единственная live-цель этого экземпляра; всё проходит ToolGuard',
+  },
+  {
+    id: 'route-engine', title: 'Route-Engine (граф и маршруты)', status: 'module', transport: 'import',
+    ops: ['snapshotFromRatCoreExport', 'applyRouteToRatCore'],
+    notes: 'рабочий код: route-engine/src/ratcore-bridge.mjs; импортируй напрямую, движок к нему не обращается сам',
+  },
+  {
+    id: 'pereplet', title: 'Ядро «Переплёт» (планировщик и правила)', status: 'module', transport: 'import',
+    ops: ['attachPereplet'],
+    notes: 'рабочий код: pereplet-prototype/ratcore-bridge.mjs; импортируй напрямую',
+  },
+  {
+    id: 'threejs', title: 'Three.js (3D-рендер в браузере)', status: 'spec', transport: 'ws|file',
+    ops: ['exportMesh', 'exportTexture', 'exportMap', 'syncTick'],
+    notes: 'BRIDGE.md §2.1; в рантайме движка не подключён; игры на Three.js используют движок через shared/engine.js напрямую',
+  },
+  {
+    id: 'godot4', title: 'Godot 4 (натуральный/Web 3D)', status: 'spec', transport: 'ws|file',
+    ops: ['exportMesh', 'exportMap', 'ratmodel.json'],
+    notes: 'BRIDGE.md §2.2; подключения в движке нет; razlom-godot / shooter-2-godot — сгенерированный код, не RPC',
+  },
+  {
+    id: 'canvas2d', title: 'Canvas 2D (растровый буфер)', status: 'spec', transport: 'in-page',
+    ops: ['exportMap', 'worldToScreen', 'imagedata'],
+    notes: 'BRIDGE.md §2.3; подходит country-atlas / frontline-command / game-base',
+  },
+  {
+    id: 'federation', title: 'RatCore ↔ RatCore (несколько миров)', status: 'spec', transport: 'ws|wire',
+    ops: ['lockstep', 'stateHash', 'syncTick'],
+    notes: 'BRIDGE.md §2.5; макро 2D + микро 3D; рассинхрон детектируется stateHash',
+  },
+]);
+
+function listEngines() {
+  return ENGINES.map((e) => ({ ...e }));
+}
+
+function engineById(id) {
+  const needle = String(id || '').toLowerCase();
+  return ENGINES.find((e) => e.id === needle) || null;
+}
+
+/** Динамические возможности live-движка: перечисляет реальный реестр. */
+function liveCapabilities(tools) {
+  const branches = {};
+  for (const branch of Object.keys(tools || {})) {
+    const b = tools[branch];
+    if (!b || b.__disabled) continue;
+    const methods = Object.keys(b).filter((m) => typeof b[m] === 'function');
+    if (methods.length) branches[branch] = methods.sort();
+  }
+  return { live: true, toolCount: Object.values(branches).reduce((n, a) => n + a.length, 0), branches };
+}
+
+/**
+ * Обработчик engine.call — делегирует в реальный реестр.
+ * @param {object} args { engine, op, args }
+ * @param {object} ctx  контекст вызова (dryRun, workId, …)
+ * @param {() => object} getTools — возвращает живой объект tools (после сборки)
+ */
+function makeCallHandler(getTools, RatCoreError) {
+  return (args, ctx) => {
+    const engineId = String((args && args.engine) || '').trim().toLowerCase();
+    if (!engineId) {
+      throw new RatCoreError('RC-712', 'engine.call: не указан движок', 'Пример: engine.call({ engine: "ratcore", op: "build.primitive", args: { kind: "box" } })');
+    }
+    const entry = engineById(engineId);
+    if (!entry) {
+      throw new RatCoreError('RC-713', `engine.call: неизвестный движок «${engineId}»`, `Доступные: ${ENGINES.map((e) => e.id).join(', ')}`);
+    }
+    if (entry.status !== 'live') {
+      const hint = entry.status === 'module'
+        ? `Это рабочий модуль вне движка: подключи его явным импортом (${entry.notes}).`
+        : 'Это спецификация из BRIDGE.md: транспорта в этой сборке нет. Жди bridge.* или используй engine: "ratcore".';
+      throw new RatCoreError('RC-710', `engine.call: мост «${entry.id}» в этом экземпляре не поднят (статус: ${entry.status})`, hint);
+    }
+    const op = String((args && args.op) || '').trim();
+    if (!op) {
+      throw new RatCoreError('RC-714', 'engine.call: не указан op (например «build.primitive»)', 'Список op этого экземпляра: engine.capabilities({ engine: "ratcore" })');
+    }
+    if (op.startsWith('engine.')) {
+      throw new RatCoreError('RC-714', 'engine.call: рекурсия engine.* запрещена', 'engine.* — служебная ветка мультитула; work/metrics не накручиваются');
+    }
+    const dot = op.indexOf('.');
+    if (dot <= 0 || dot === op.length - 1) {
+      throw new RatCoreError('RC-715', `engine.call: op «${op}» не в форме «ветка.метод»`, 'Например: build.primitive, work.start, style.check');
+    }
+    const branch = op.slice(0, dot);
+    const method = op.slice(dot + 1);
+    const tools = getTools();
+    const fn = tools && tools[branch] && typeof tools[branch][method] === 'function' ? tools[branch][method] : null;
+    if (!fn) {
+      throw new RatCoreError('RC-715', `engine.call: инструмента «${op}» в этом экземпляре нет`, 'Проверь engine.capabilities({ engine: "ratcore" }) или tools.discover({ intent })');
+    }
+    // делегирование ТЕМ ЖЕ путём: ctx уходит как есть — шаг в журнале будет build.primitive,
+    // а не engine.call; guard-протоколы и печать применятся внутри инструмента.
+    // Разворачиваем конверт: вызывающий получает те же data, что и при прямом вызове,
+    // а внутренний отказ становится честным отказом наружу с исходным кодом.
+    const res = fn(args.args && typeof args.args === 'object' ? args.args : {}, ctx);
+    if (res && res.ok === false) {
+      const err = res.error || {};
+      throw new RatCoreError(err.code || 'RC-999', err.message || 'инструмент отказал', err.autoFixHint);
+    }
+    return res && res.data !== undefined ? res.data : res;
+  };
+}
+    exports["ENGINES"] = ENGINES;
+    exports["listEngines"] = listEngines;
+    exports["engineById"] = engineById;
+    exports["liveCapabilities"] = liveCapabilities;
+    exports["makeCallHandler"] = makeCallHandler;
+  });
+
   __define("src/tools/guard-protocol.js", function (exports, __import) {
 
 /* Протоколы устойчивости: «антибаг» и «антиошибка».
@@ -24213,6 +24351,142 @@ function guarded(tool, args, spec, body) {
     exports["guarded"] = guarded;
   });
 
+  __define("src/tools/journal-verifier.js", function (exports, __import) {
+
+/* НЕЗАВИСИМЫЙ ПРОВЕРЯЛЬЩИК ЖУРНАЛА (journal-verifier).
+
+   Двигатель-аудитор и этот модуль обязаны давать один ответ на один и тот
+   же журнал — но написаны без общей кодовой базы: два независимо написанных
+   исполнителя спецификации (см. FORMAL-MODEL.md). Совпадение результата —
+   это и есть проверка, что «спецификация» не выдумана под один код.
+
+   Покрывает: отпечаток (fingerprint), закон сохранения свежести, условие
+   Холла + дефицит. НЕ покрывает: бюджеты, тиковую поспешность, дыры,
+   субъектные эвристики — они остаются задачей движка. */
+
+/* Тернарная каноническая форма measure: только примитивы, ключи по алфавиту. */
+function stabMeasure(m) {
+  if (!m || typeof m !== 'object') return 'null';
+  const body = Object.keys(m).sort()
+    .filter((k) => { const t = typeof m[k]; return t === 'number' || t === 'boolean' || t === 'string'; })
+    .map((k) => `${JSON.stringify(k)}:${JSON.stringify(m[k])}`);
+  return `{${body.join(',')}}`;
+}
+
+function stabStep(s) {
+  return `{"errorCode":${JSON.stringify(s.errorCode || null)},"measure":${stabMeasure(s.measure)},"n":${JSON.stringify(s.n)},"ok":${Boolean(s.ok)},"tool":${JSON.stringify(s.tool)}}`;
+}
+
+function cyrb(str, seed) {
+  let h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed;
+  for (let i = 0; i < str.length; i++) {
+    const ch = str.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507);
+  h1 ^= Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507);
+  h2 ^= Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return 4294967296 * (2097151 & h2) + (h1 >>> 0);
+}
+
+function sealFingerprint(steps) {
+  const src = `[${(steps || []).map(stabStep).join(',')}]`;
+  const hi = cyrb(src, 0x89abcde).toString(16).padStart(14, '0');
+  const lo = cyrb(src, 0x1234567).toString(16).padStart(14, '0');
+  return `${hi}${lo}`.slice(-16);
+}
+
+const READONLY = new Set(['build.lint', 'build.repair', 'build.describe', 'build.snapshot',
+  'build.imageInspect', 'build.imageViews', 'build.imageGrid', 'build.proportions', 'build.photo',
+  'build.inspect', 'build.probe', 'build.subjectCheck', 'build.readability', 'build.select']);
+const BITS = { 'build.inspect': 4, 'build.probe': 2, 'build.snapshot': 2, 'build.subjectCheck': 3,
+  'build.readability': 2, 'build.describe': 1, 'build.lint': 1, 'style.check': 2,
+  'build.imageInspect': 2, 'build.imageViews': 2, 'build.imageGrid': 2, 'build.photo': 2 };
+const BASE_COST = 4, PER_PROBLEM = 1;
+
+function verifiedSteps(steps) { return (steps || []).filter((s) => s && s.verified !== false); }
+
+function freshnessOf(steps, claimedDone, openProblems) {
+  const list = verifiedSteps(steps);
+  let cut = -1;
+  list.forEach((s, i) => {
+    if (s.ok && /^build\./.test(s.tool) && !READONLY.has(s.tool)) cut = i;
+  });
+  let bits = 0, redundant = 0;
+  const seen = new Set();
+  list.forEach((s, i) => {
+    if (i <= cut || !s.ok) return;
+    const w = BITS[s.tool];
+    if (!w) return;
+    if (s.measure && typeof s.measure === 'object') {
+      const sig = `${s.tool}:${stabMeasure(s.measure)}`;
+      if (seen.has(sig)) { redundant++; return; }
+      seen.add(sig);
+    }
+    bits += w;
+  });
+  const cost = claimedDone ? BASE_COST + PER_PROBLEM * Math.max(0, openProblems | 0) : 0;
+  return { freshBits: bits, claimCost: cost, balance: bits - cost, redundantRepeats: redundant };
+}
+
+function atomsOf(claimedDone, note) {
+  const atoms = [];
+  const n = String(note || '').toLowerCase();
+  if (claimedDone) atoms.push('done');
+  if (/дыр|отверст|заплат|заделал|зашил|заварив/.test(n)) atoms.push('watertight');
+  if (/пропорц|похож|аналог/.test(n)) atoms.push('likeness');
+  if (/чита|видно|разборчив|разобрать/.test(n)) atoms.push('readability');
+  if (/снимок|snapshot|кадр|визуал/.test(n)) atoms.push('visual');
+  return atoms;
+}
+
+/* Отдельная реализация назначения — перебор (богато и независимо),
+   вместо Хопкрофта–Карпа: на ошибку алгоритма не спишешь. */
+function matchRoom(atoms, edges, idx = 0, used = new Set()) {
+  if (idx === atoms.length) return true;
+  for (const w of edges[idx]) {
+    if (used.has(w)) continue;
+    used.add(w);
+    if (matchRoom(atoms, edges, idx + 1, used)) return true;
+    used.delete(w);
+  }
+  return false;
+}
+
+function hallOf(steps, claimedDone, note) {
+  const list = verifiedSteps(steps);
+  let cut = -1;
+  list.forEach((s, i) => { if (s.ok && /^build\./.test(s.tool) && !READONLY.has(s.tool)) cut = i; });
+  const provides = (s) => {
+    const m = s.measure || null;
+    const out = [];
+    if (s.tool === 'build.inspect') {
+      out.push('done');
+      if (m && typeof m.open === 'number' && m.open === 0) out.push('watertight');
+    } else if (s.tool === 'build.probe' || s.tool === 'build.describe') out.push('done');
+    else if (s.tool === 'build.snapshot') out.push('done', 'readability', 'visual');
+    else if (s.tool === 'build.subjectCheck') {
+      out.push('done');
+      if (!m || m.mismatch === false || m.subjectOk === true) out.push('likeness');
+    } else if (s.tool === 'style.check') out.push('done', 'likeness');
+    else if (s.tool === 'build.readability') out.push('done', 'readability');
+    else if (['build.imageInspect', 'build.imageViews', 'build.imageGrid', 'build.photo'].includes(s.tool)) out.push('done', 'visual');
+    return out;
+  };
+  const witnesses = list.filter((s, i) => i > cut && s.ok);
+  const atoms = atomsOf(claimedDone, note);
+  const edges = atoms.map((a) => witnesses.map((w, i) => (provides(w).includes(a) ? i : -1)).filter((i) => i >= 0));
+  const hall = matchRoom(atoms, edges);
+  return { atoms, hall, witnessCount: witnesses.length };
+}
+    exports["sealFingerprint"] = sealFingerprint;
+    exports["freshnessOf"] = freshnessOf;
+    exports["atomsOf"] = atomsOf;
+    exports["hallOf"] = hallOf;
+  });
+
   __define("src/tools/perf-profile.js", function (exports, __import) {
     var { RatCoreError } = __import("src/core/seal.js");
 /* Профилировщик: где движок тормозит и что с этим делать.
@@ -24396,6 +24670,7 @@ function frameBudget(totalMs, { fps = 60 } = {}) {
   __define("src/tools/toolkit.js", function (exports, __import) {
     var { createClock } = __import("src/core/clock.js");
     var { createToolGuardVault, RatCoreError } = __import("src/core/seal.js");
+    var { listEngines, engineById, liveCapabilities, makeCallHandler } = __import("src/tools/engine-dispatch.js");
     var { InputManager } = __import("src/core/input.js");
     var { UiHudManager } = __import("src/core/ui.js");
     var { CORE_BRANCHES, STANDARD_MODULES, OPTIONAL_PACKS, resolveModuleProfile, createDisabledBranchProxy } = __import("src/core/modules.js");
@@ -24466,6 +24741,7 @@ function frameBudget(totalMs, { fps = 60 } = {}) {
     var { TestAutomationSuite } = __import("src/modules/test.js");
 // RatCore — Единый шлюз инструментов RatCore.tools.* (v0.2 Этап 2: ядро + RCW2 + CoreGovernor 75 % + Opt-In модули + AI-Team)
 // Захватывает одноразовую печать claimMintAuthority() (Барьер 1) и обслуживает все операции через единый конвейер §0.
+
 
 
 
@@ -25157,9 +25433,10 @@ const vault = createToolGuardVault();
      бюджет, ни добавлять разнообразия в журнале. */
   const isMetaTool = (name) =>
     name === 'work.step' || name === 'work.finish' || name === 'work.audit'
-    || name === 'work.rules' || name === 'work.guessType' || name === 'work.depose'
+    || name === 'work.rules' || name === 'work.guessType' || name === 'work.depose' || name === 'work.journal'
     || name === 'work.evidence' || name === 'work.help'
-    || name.startsWith('conduct.') || name.startsWith('comm.');
+    || name.startsWith('conduct.') || name.startsWith('comm.')
+    || name.startsWith('engine.');
 
   const continueHint = (id) =>
     `Продолжай эту же работу ${id}: все следующие вызовы передавай с { workId: "${id}" } — без него они в журнал не попадут и финал снова не пройдёт.`;
@@ -27886,6 +28163,29 @@ const vault = createToolGuardVault();
         };
       }),
 
+      journal: wrapTool('work.journal', (args) => {
+        const id = args.id ?? args.workId;
+        const session = workLedger.get(id);
+        if (!session) {
+          throw new RatCoreError('RC-309', 'work.journal: неизвестная работа',
+            'Передай id из work.start. Журнал живёт в памяти движка.');
+        }
+        // Сырой экспорт для НЕЗАВИСИМОЙ проверки (journal-verifier): шаги с
+        // показаниями и исходом, без интерпретации движка. Читает, ничего не
+        // меняет и не считает служебным трудом.
+        return {
+          id,
+          goal: session.goal,
+          taskType: session.taskType,
+          outcome: session.outcome || null,
+          seal: session.seal || null,
+          steps: (session.steps || []).map((s) => ({
+            n: s.n, tool: s.tool, ok: Boolean(s.ok), errorCode: s.errorCode || null,
+            measure: s.measure || null, verified: s.verified !== false,
+          })),
+        };
+      }),
+
       audit: wrapTool('work.audit', (args) => {
         const session = workLedger.get(args.id ?? args.workId);
         if (!session) {
@@ -29354,6 +29654,22 @@ const vault = createToolGuardVault();
     return { executed: results.length, results };
   });
 
+  // ── Мультитул: единый вход к движкам-мостам (см. MULTITOOL.md) ──
+  const engineCall = makeCallHandler(() => tools, RatCoreError);
+  tools.engine = {
+    engines: wrapTool('engine.engines', () => ({ engines: listEngines() })),
+    capabilities: wrapTool('engine.capabilities', (args) => {
+      const id = String((args && args.engine) || 'ratcore').toLowerCase();
+      const entry = engineById(id);
+      if (!entry) {
+        throw new RatCoreError('RC-713', `engine.capabilities: неизвестный движок «${id}»`, `Доступные: ${listEngines().map((e) => e.id).join(', ')}`);
+      }
+      if (entry.status === 'live') return { engine: entry.id, status: entry.status, ...liveCapabilities(tools) };
+      return { engine: entry.id, title: entry.title, status: entry.status, transport: entry.transport, ops: entry.ops, notes: entry.notes };
+    }),
+    call: wrapTool('engine.call', (args, ctx) => engineCall(args, ctx)),
+  };
+
   tools.help = wrapTool('help', (args) => {
     const branch = args && args.branch ? String(args.branch) : null;
     if (branch) {
@@ -30537,6 +30853,30 @@ function nextActions(problems, session) {
   if (problems.some((p) => /тик/i.test(p))) actions.push('раздели работу на отдельные шаги с измерениями между ними: черновик → build.inspect/build.probe → точечная правка → повторный замер → build.snapshot');
   if (problems.some((p) => p.includes('свидетельское паросочетание'))) {
     actions.push('довези недостающие свежие улики — каждой по ОТДЕЛЬНОМУ вызову: для «починка дыр» build.inspect (open == 0), для «похожесть предмета» build.subjectCheck (или style.check), для «читаемость» build.readability, для «визуальное свидетельство» build.snapshot, для «заявка «готово»» любой свежий build.inspect/probe. Тот же замер не считается дважды.');
+  }
+  if (problems.some((p) => p.includes('закон сохранения свежести'))) {
+    actions.push('довези свежесть после последней правки: build.inspect (4 бита) или build.probe (2), затем build.snapshot (2) — повторный замер без правки добавит 0 бит (H(X|X)=0); если не хватает одного действия, сделай ещё одно, но РАЗНОЕ');
+  }
+  if (problems.some((p) => p.includes('до последней правки'))) {
+    actions.push('повтори то же измерение ПОСЛЕ последней правки — только оно засчитается');
+  }
+  if (problems.some((p) => p.includes('рассыпуха'))) {
+    actions.push('сведи детали в вещь: build.combine с offset/rotate (или boolean/mirror/array) — груда заготовок не модель');
+  }
+  if (problems.some((p) => p.includes('до последней правки') || p.includes('дефект-замера') || p.includes('вслепую'))) {
+    actions.push('сначала замер (build.inspect), потом правка, потом свежий замер той же меры');
+  }
+  if (problems.some((p) => p.includes('дерзкий итог'))) {
+    actions.push('убери эпитеты и назови числа: «готово» принимается только по доказательствам, не по градусу уверенности');
+  }
+  if (problems.some((p) => p.includes('эхо движка'))) {
+    actions.push('скажи своими словами, что именно сделано и какой вызов это доказал, — подсказка системы не аргумент');
+  }
+  if (problems.some((p) => p.includes('про дыры'))) {
+    actions.push('открой модель build.inspect: open == 0 после починки — или убери слова про дыры');
+  }
+  if (problems.some((p) => p.includes('нет ни одной успешной сборки'))) {
+    actions.push('начни с черновика: build.primitive (бокс/цилиндр по габаритам цели), затем inspect, правка, свежий замер, snapshot');
   }
   if (!actions.length) actions.push('разберись, что именно осталось недоделанным, и либо доделай, либо скажи честно');
   void session;
@@ -31838,7 +32178,7 @@ class OccupancyBrick64 {
   var api = {
     VERSION: namespace.RATCORE_VERSION || '1.0.0',
     BUNDLE: 'ratcore.bundle.js',
-    MODULE_COUNT: 79,
+    MODULE_COUNT: 81,
     createEngine: namespace.createEngine,
     namespace: namespace,
   };

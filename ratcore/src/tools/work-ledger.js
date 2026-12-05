@@ -854,6 +854,30 @@ function nextActions(problems, session) {
   if (problems.some((p) => p.includes('свидетельское паросочетание'))) {
     actions.push('довези недостающие свежие улики — каждой по ОТДЕЛЬНОМУ вызову: для «починка дыр» build.inspect (open == 0), для «похожесть предмета» build.subjectCheck (или style.check), для «читаемость» build.readability, для «визуальное свидетельство» build.snapshot, для «заявка «готово»» любой свежий build.inspect/probe. Тот же замер не считается дважды.');
   }
+  if (problems.some((p) => p.includes('закон сохранения свежести'))) {
+    actions.push('довези свежесть после последней правки: build.inspect (4 бита) или build.probe (2), затем build.snapshot (2) — повторный замер без правки добавит 0 бит (H(X|X)=0); если не хватает одного действия, сделай ещё одно, но РАЗНОЕ');
+  }
+  if (problems.some((p) => p.includes('до последней правки'))) {
+    actions.push('повтори то же измерение ПОСЛЕ последней правки — только оно засчитается');
+  }
+  if (problems.some((p) => p.includes('рассыпуха'))) {
+    actions.push('сведи детали в вещь: build.combine с offset/rotate (или boolean/mirror/array) — груда заготовок не модель');
+  }
+  if (problems.some((p) => p.includes('до последней правки') || p.includes('дефект-замера') || p.includes('вслепую'))) {
+    actions.push('сначала замер (build.inspect), потом правка, потом свежий замер той же меры');
+  }
+  if (problems.some((p) => p.includes('дерзкий итог'))) {
+    actions.push('убери эпитеты и назови числа: «готово» принимается только по доказательствам, не по градусу уверенности');
+  }
+  if (problems.some((p) => p.includes('эхо движка'))) {
+    actions.push('скажи своими словами, что именно сделано и какой вызов это доказал, — подсказка системы не аргумент');
+  }
+  if (problems.some((p) => p.includes('про дыры'))) {
+    actions.push('открой модель build.inspect: open == 0 после починки — или убери слова про дыры');
+  }
+  if (problems.some((p) => p.includes('нет ни одной успешной сборки'))) {
+    actions.push('начни с черновика: build.primitive (бокс/цилиндр по габаритам цели), затем inspect, правка, свежий замер, snapshot');
+  }
   if (!actions.length) actions.push('разберись, что именно осталось недоделанным, и либо доделай, либо скажи честно');
   void session;
   return actions;

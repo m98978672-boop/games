@@ -168,6 +168,11 @@ jobs:
           # вызова отклоняется, `describe` не считается проверкой, а копия
           # стиля возвращается с процентами. Настоящий аналог при этом проходит.
           node ratcore/tests/work-proof.mjs
+          # Независимый чекер журнала обязан давать тот же ответ, что и движок
+          # (FORMAL-MODEL.md), и красная команда не находит проходов:
+          node ratcore/tests/journal-verifier.mjs
+          node ratcore/tests/red-team.mjs
+          node ratcore/tests/engine-dispatch.mjs
           # Рабочий лист исполним: шаги вызываются дословно с аргументами из
           # листа, и работа доходит до принятого финала (стул, стол, кружка,
           # машина, аналог жанра). Плюс: непроверенный рецепт не выдаётся за
@@ -199,6 +204,16 @@ jobs:
         run: node game-base/tests/smoke.mjs
       - name: Test game template logic
         run: node game-base/tests/logic.mjs
+      - name: Test game analog checker (аналог 1:1 / 1:2)
+        run: node game-base/tests/analog.mjs
+      - name: Test game analog diff (копия ассетов/кода ловится)
+        run: node game-base/tests/analog-diff.mjs
+      - name: Test assets vault (реестр, sha256, атрибуция, NC-условия)
+        run: node assets-vault/tests/assets-vault.mjs
+      - name: Test assets license reader (NC/ND/SA/BY по букве лицензии)
+        run: node assets-vault/tests/license-decision.mjs
+      - name: Test assets permission auto-request (черновики, реестр, approved/denied)
+        run: node assets-vault/tests/permissions.mjs
       - name: Install Frontline Command test dependencies
         run: npm ci --prefix frontline-command --no-audit --no-fund
       - name: Test Frontline Command (логика, симуляция, производительность)
