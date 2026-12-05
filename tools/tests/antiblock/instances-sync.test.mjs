@@ -4,7 +4,7 @@
    прошлого списка. Сеть полностью подменена — тест ничего не скачивает.
    Запуск: node tools/tests/antiblock/instances-sync.test.mjs */
 import {
-  parseInvidiousApi, parsePipedDocs, buildInstances, probePage, probeApi, PIPED_FRONTENDS,
+  parseInvidiousApi, parsePipedDocs, buildInstances, probePage, probeApi, probePlayer, PIPED_FRONTENDS,
 } from '../../antiblock/sync-instances.mjs';
 
 let total = 0;
@@ -99,7 +99,10 @@ console.log('Сборщик инстансов');
   eq('4а: живые Invidious по времени отклика', built.invidious, [{ url: 'https://b.example', ms: 120 }, { url: 'https://a.example', ms: 300 }]);
   eq('4а: зеркала Piped', built.piped.map((x) => x.url), PIPED_FRONTENDS.slice(0, 6));
   eq('4а: без пометок устарелости', built.stale, []);
+  eq('4а: плеер не проверяли — данных нет', built.player, {});
   eq('4а: API Piped официальный', built.pipedApi, 'https://pipedapi.kavin.rocks');
+  eq('4а: плееру — все живые API по отклику', built.pipedApis,
+    [{ url: 'https://pipedapi.kavin.rocks', ms: 80 }, { url: 'https://pipedapi.alt.example', ms: 200 }]);
 
   // 4б: официальный API Piped лежит — фронтенды переключаются на запасной
   built = await buildInstances({
@@ -109,6 +112,7 @@ console.log('Сборщик инстансов');
     probeApi: (u) => (u === 'https://pipedapi.kavin.rocks' ? dead() : alive(150)),
   });
   eq('4б: запасной API', built.pipedApi, 'https://pipedapi.alt.example');
+  eq('4б: плееру — запасной API', built.pipedApis, [{ url: 'https://pipedapi.alt.example', ms: 150 }]);
   eq('4б: ко всем фронтендам добавлен ?instance=', built.piped.every((x) => x.url.endsWith('/?instance=https%3A%2F%2Fpipedapi.alt.example')), true);
   check('4б: есть заметка', built.notes.some((n) => /запасной API/.test(n)));
 
@@ -118,6 +122,8 @@ console.log('Сборщик инстансов');
   eq('4в: прошлый Invidious сохранён', built.invidious, prev.invidious);
   eq('4в: прошлый Piped сохранён', built.piped, prev.piped);
   eq('4в: обе семьи помечены устаревшими', built.stale.sort(), ['invidious', 'piped']);
+  eq('4в: живых API нет', built.pipedApis, []);
+  check('4в: запись об API', built.notes.some((n) => /ни один API Piped/.test(n)));
 
   // 4г: источники недоступны и прошлого файла нет
   built = await buildInstances({ sources: { invidiousApi: null, pipedDocs: null }, prev: null, probePage: dead, probeApi: dead });
@@ -128,6 +134,112 @@ console.log('Сборщик инстансов');
   built = await buildInstances({ sources, prev, probePage: () => alive(50), probeApi: dead });
   eq('4д: Piped взят из прошлого файла', built.piped, prev.piped);
   eq('4д: помечен устаревшим', built.stale, ['piped']);
+  eq('4д: прошлого списка API не было — пусто', built.pipedApis, []);
+
+  // 4е: API не ответили, но в прошлом файле список был — плеер не останется без них
+  const prevWithApis = { invidious: [], piped: [{ url: 'https://old.piped', ms: 2 }], pipedApis: [{ url: 'https://pipedapi.old.example', ms: 5 }] };
+  built = await buildInstances({ sources, prev: prevWithApis, probePage: () => alive(50), probeApi: dead });
+  eq('4е: API взяты из прошлого файла', built.pipedApis, prevWithApis.pipedApis);
+
+  // 4ж: данные для встроенного плеера — кто отдаёт прямые потоки, кто HLS
+  built = await buildInstances({
+    sources,
+    prev: null,
+    probePage: () => alive(100),
+    probeApi: (u) => (u === 'https://pipedapi.kavin.rocks' ? alive(80) : alive(200)),
+    probePlayer: (u, kind) => {
+      if (u === 'https://a.example') return Promise.resolve({ ok: true, p: 0, h: true, ms: 1 });
+      if (kind === 'piped') return Promise.resolve({ ok: true, p: 2, h: false, ms: 1 });
+      if (u === 'https://b.example') return Promise.resolve({ ok: false, ms: 1 });
+      return Promise.reject(new Error('сеть отвалилась'));
+    },
+  });
+  eq('4ж: плеер — кто что отдал', built.player, {
+    'https://a.example': { p: 0, h: true },
+    'https://pipedapi.kavin.rocks': { p: 2, h: false },
+    'https://pipedapi.alt.example': { p: 2, h: false },
+  });
+  eq('4ж: список инстансов не изменился', built.invidious.map((x) => x.url), ['https://a.example', 'https://b.example', 'https://c.example']);
+
+  // 4з: плеер не отдал никто — честная заметка
+  built = await buildInstances({
+    sources, prev: null, probePage: () => alive(100), probeApi: () => alive(80),
+    probePlayer: () => Promise.resolve({ ok: false, ms: 1 }),
+  });
+  eq('4з: данных плеера нет', built.player, {});
+  check('4з: заметка', built.notes.some((n) => /встроенному плееру/.test(n)));
+}
+
+/* ───────── 5. Встроенный плеер: проверка потоков (подменённый fetch) ───────── */
+{
+  const res = (status, body, type) => ({
+    status, headers: { get: () => type || 'application/json' },
+    json: async () => JSON.parse(body), text: async () => body,
+  });
+  const fake = (routes, asked) => async (u) => {
+    asked.push(u);
+    for (const [re, r] of routes) if (re.test(u)) return r;
+    throw new Error('нет маршрута: ' + u);
+  };
+  const inv = (formatStreams, hlsUrl) => res(200, JSON.stringify({ videoId: 'jNQXAC9IVRw', formatStreams, hlsUrl }));
+  const manifest = res(200, '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1000\nhttps://x/1.m3u8\n', 'application/x-mpegURL');
+
+  // 5а: есть прямые потоки и HLS
+  let asked = [];
+  let out = await probePlayer('https://inv.example/', 'invidious', { fetchImpl: fake([
+    [/\/api\/v1\/videos\/jNQXAC9IVRw\?local=true$/, inv([{ url: 'https://inv.example/vp?itag=18' }, { url: 'https://inv.example/vp?itag=22' }], 'https://inv.example/api/manifest/hls_variant/jNQXAC9IVRw/index.m3u8')],
+    [/hls_variant/, manifest],
+  ], asked) });
+  eq('5а: 2 прямых потока + HLS', [out.ok, out.p, out.h], [true, 2, true]);
+  eq('5а: адрес API', asked[0], 'https://inv.example/api/v1/videos/jNQXAC9IVRw?local=true');
+  eq('5а: манифест с local=true', asked[1], 'https://inv.example/api/manifest/hls_variant/jNQXAC9IVRw/index.m3u8?local=true');
+
+  // 5б: прямых потоков нет (SABR), но HLS работает
+  asked = [];
+  out = await probePlayer('https://inv.example', 'invidious', { fetchImpl: fake([
+    [/\/api\/v1\/videos\//, inv([], 'https://inv.example/api/manifest/hls_variant/jNQXAC9IVRw/index.m3u8?pot=1')],
+    [/hls_variant/, manifest],
+  ], asked) });
+  eq('5б: только HLS', [out.ok, out.p, out.h], [true, 0, true]);
+  eq('5б: local=true дописан к параметрам', asked[1], 'https://inv.example/api/manifest/hls_variant/jNQXAC9IVRw/index.m3u8?pot=1&local=true');
+
+  // 5в: манифест не отдали — HLS не считается
+  out = await probePlayer('https://inv.example', 'invidious', { fetchImpl: fake([
+    [/\/api\/v1\/videos\//, inv([{ url: 'https://inv.example/vp?itag=18' }], 'https://inv.example/hls/index.m3u8')],
+    [/hls\//, res(403, 'forbidden', 'text/plain')],
+  ], []) });
+  eq('5в: манифест 403 → HLS нет', [out.ok, out.p, out.h], [true, 1, false]);
+
+  // 5г: http-потоки не считаются, манифеста нет — в манифест не ходим
+  asked = [];
+  out = await probePlayer('https://inv.example', 'invidious', { fetchImpl: fake([
+    [/\/api\/v1\/videos\//, inv([{ url: 'http://inv.example/vp' }], '')],
+  ], asked) });
+  eq('5г: не-https поток не в счёт', [out.ok, out.p, out.h], [true, 0, false]);
+  eq('5г: один запрос', asked.length, 1);
+
+  // 5д: Piped
+  asked = [];
+  out = await probePlayer('https://api.example/', 'piped', { fetchImpl: fake([
+    [/\/streams\/jNQXAC9IVRw$/, res(200, JSON.stringify({
+      videoStreams: [{ url: 'https://api.example/vp?itag=18', videoOnly: false }, { url: 'https://api.example/vp?itag=248', videoOnly: true }],
+      audioStreams: [{ url: 'https://api.example/vp?itag=140' }], hls: 'https://api.example/hls/jNQXAC9IVRw.m3u8',
+    }))],
+    [/hls\//, manifest],
+  ], asked) });
+  eq('5д: Piped — потоки со звуком + HLS', [out.ok, out.p, out.h], [true, 1, true]);
+  eq('5д: адрес API', asked[0], 'https://api.example/streams/jNQXAC9IVRw');
+
+  // 5е: ошибки
+  out = await probePlayer('https://inv.example', 'invidious', { fetchImpl: async () => ({ status: 500 }) });
+  eq('5е: HTTP 500', out.ok, false);
+  out = await probePlayer('https://inv.example', 'invidious', { fetchImpl: async () => res(200, '<html>не JSON</html>', 'text/html') });
+  eq('5е: не JSON', out.ok, false);
+  out = await probePlayer('https://inv.example', 'invidious', {
+    fetchImpl: (u, o) => new Promise((_, rej) => { o.signal.addEventListener('abort', () => rej(new Error('abort'))); }),
+    timeoutMs: 30,
+  });
+  eq('5е: таймаут', out.ok, false);
 }
 
 console.log('');

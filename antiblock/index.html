@@ -50,6 +50,7 @@
   <nav id="ab-nav" class="ab-nav" aria-label="Разделы страницы">
     <a href="#vpn">🚀 VPN</a>
     <a href="#ab-link">🔗 Ссылка</a>
+    <a href="#ab-player">🎬 Плеер</a>
     <a href="#ab-cards">📱 Сервисы</a>
     <a href="#subs">📡 Подписки</a>
     <a href="#ab-diag-sec">🩺 Диагностика</a>
@@ -98,8 +99,49 @@
       <div id="ab-link-result" class="link-result" hidden>
         <p class="hint" id="ab-link-status" role="status"></p>
         <ul class="methods" id="ab-link-methods"></ul>
-        <button type="button" class="btn" id="ab-link-next" hidden>Не открылось — следующий способ</button>
+        <p class="row">
+          <button type="button" class="btn" id="ab-link-watch" hidden>▶ Смотреть прямо здесь</button>
+          <button type="button" class="btn" id="ab-link-next" hidden>Не открылось — следующий способ</button>
+        </p>
       </div>
+    </section>
+
+    <section id="ab-player" class="panel player-panel" aria-label="Смотреть YouTube прямо на странице">
+      <div class="panel-head">
+        <h2>🎬 Смотреть YouTube — прямо здесь</h2>
+      </div>
+      <p class="hint">
+        Встроенный плеер: вставь ссылку на видео или просто напиши, что хочешь посмотреть. Страница
+        сама спросит живые альтернативные клиенты (Invidious, Piped) и запустит видео у себя — ни
+        сам YouTube, ни его сайты-клиенты для этого не нужны. Если провайдер режет скорость, включи
+        «Только звук»: трафика в разы меньше, а слушать можно.
+      </p>
+      <form id="ab-player-form" class="row link-row" autocomplete="off" novalidate>
+        <input type="search" id="ab-player-input" spellcheck="false" placeholder="Ссылка на видео или запрос: «рецепт борща»…" aria-label="Ссылка на видео YouTube или поисковый запрос">
+        <button type="submit" class="btn primary" id="ab-player-go">Найти</button>
+      </form>
+      <p class="hint" id="ab-player-status" role="status"></p>
+      <div id="ab-player-box" class="player-box" hidden>
+        <video id="ab-video" class="player-video" controls playsinline preload="metadata"></video>
+        <div class="player-meta">
+          <h3 id="ab-video-title"></h3>
+          <p class="hint" id="ab-video-author"></p>
+        </div>
+        <div class="row player-controls">
+          <label class="row">Качество:
+            <select id="ab-video-quality"></select>
+          </label>
+          <label class="row"><input type="checkbox" id="ab-video-audio"> Только звук (экономия трафика)</label>
+          <button type="button" class="btn" id="ab-video-open">Открыть в клиенте</button>
+          <button type="button" class="btn ghost" id="ab-video-copy">📋 Ссылка на видео</button>
+        </div>
+      </div>
+      <ul id="ab-player-results" class="player-results"></ul>
+      <p class="hint">
+        Честно: это публичные инстансы энтузиастов — они могут отвечать медленно или лежать. Тогда
+        страница честно скажет об этом и предложит открыть видео в клиенте или через VPN. Названия и
+        картинки приходят со сторонних серверов; поиск и просмотр идут без входа и без аккаунта.
+      </p>
     </section>
 
     <section id="ab-cards" class="cards" aria-label="Сервисы"></section>
@@ -108,7 +150,7 @@
       <summary>⚡ Как пользоваться — 30 секунд</summary>
       <ol class="hint">
         <li><b>Обычный день:</b> тапни «Открыть автоматически» у нужного сервиса — страница сама проверит все способы и откроет самый быстрый рабочий.</li>
-        <li><b>Ничего не открывается:</b> запустя «🩺 Диагностика» — она скажет где блокировка и что сделать; для Telegram есть автопрокси в один тап.</li>
+        <li><b>Ничего не открывается:</b> запусти «🩺 Диагностика» — она скажет где блокировка и что сделать; для Telegram есть автопрокси в один тап.</li>
         <li><b>Нужна полная защита:</b> кнопка «🚀 Включить в один тап» наверху — настоящий VPN, одна установка, дальше одна кнопка.</li>
       </ol>
     </details>
@@ -314,6 +356,7 @@
       <label class="row"><input type="checkbox" id="st-appfirst"> Сначала пробовать установленное приложение (если есть)</label>
       <label class="row"><input type="checkbox" id="st-newtab"> Открывать в новой вкладке</label>
       <label class="row"><input type="checkbox" id="st-autocheck"> Проверять способы автоматически при открытии страницы</label>
+      <label class="row"><input type="checkbox" id="st-playerfirst"> Ссылки на видео YouTube сначала пробовать во встроенном плеере</label>
       <p class="hint" id="st-crypto">🔒 Статус шифрования данных определяется…</p>
       <label class="row">Таймаут проверки способа:
         <input type="number" id="st-timeout" min="2" max="15" step="1"> сек
@@ -355,7 +398,8 @@
             <li>У каждого сервиса несколько способов входа (версии сайта, приложение, резервные клиенты). Открывается первый рабочий по списку приоритета — если протокол не работает, автоматически берётся следующий.</li>
             <li>Для YouTube дополнительно подгружаются живые инстансы Invidious и Piped — альтернативные клиенты с официальным API YouTube. Список проверяет CI каждые 6 часов.</li>
             <li>Открытие идёт сразу: прошлый победитель проверяется за доли секунды, остальные способы дожимаются в фоне. Приложение, которого нет, не задерживает.</li>
-            <li>Любую ссылку можно вставить в поле «🔗 Открой любую ссылку» или «поделиться» в установленное приложение «Антиблок» — страница разберёт адрес и откроет его через рабочий путь.</li>
+            <li>Любую ссылку можно вставить в поле «🔗 Открой любую ссылку» или «поделиться» в установленное приложение «Антиблок» — страница разберёт адрес и откроет его через рабочий путь. Видео YouTube при этом сначала пробует встроенный плеер.</li>
+            <li>«🎬 Смотреть YouTube — прямо здесь»: поиск и просмотр без самого YouTube — потоки отдают публичные API альтернативных клиентов (Invidious, Piped). Есть выбор качества, режим «только звук» и список похожих видео.</li>
             <li>Если основной адрес страницы заблокирован — зеркала на независимых CDN и офлайн-копия в один файл (раздел «🛟 Зеркала»).</li>
             <li>Крайний слой — <b>ретранслятор</b>: Edge-функция в твоём Supabase скачивает страницу и отдаёт её тебе (включается автоматически, если прямые способы не сработали; настраивается в «Настройках»).</li>
             <li>Сделайте страницу домашней и добавьте в адрес #youtube или #telegram (или #google, #whatsapp, #x, #discord) — сервис откроется сам, без единого клика.</li>
@@ -398,7 +442,9 @@
   <script src="crypto.js"></script>
   <script src="services.js"></script>
   <script src="opener.js"></script>
+  <script src="player.js"></script>
   <script src="vendor/qrcode.js"></script>
+  <script src="vendor/hls.min.js"></script>
   <script src="app.js"></script>
   <script src="../shared/engine-bootstrap.js" defer></script>
 </body>
