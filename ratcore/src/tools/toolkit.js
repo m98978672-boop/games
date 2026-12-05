@@ -718,7 +718,7 @@ const vault = createToolGuardVault();
      бюджет, ни добавлять разнообразия в журнале. */
   const isMetaTool = (name) =>
     name === 'work.step' || name === 'work.finish' || name === 'work.audit'
-    || name === 'work.rules' || name === 'work.guessType' || name === 'work.depose'
+    || name === 'work.rules' || name === 'work.guessType' || name === 'work.depose' || name === 'work.journal'
     || name === 'work.evidence' || name === 'work.help'
     || name.startsWith('conduct.') || name.startsWith('comm.');
 
