@@ -7,7 +7,7 @@
 
 'use strict';
 
-var VERSION = 'antiblock-v15';
+var VERSION = 'antiblock-v16';
 
 // Оболочка приложения: всё, что нужно для полностью автономной работы.
 var SHELL = [
@@ -16,6 +16,7 @@ var SHELL = [
   './style.css',
   './app.js',
   './services.js',
+  './opener.js',
   './crypto.js',
   './vendor/qrcode.js',
   './manifest.webmanifest',
@@ -24,7 +25,7 @@ var SHELL = [
 ];
 
 // Данные: сеть важнее кэша, но без сети — последний снимок.
-var DATA = ['proxies.json', 'status.json'];
+var DATA = ['proxies.json', 'status.json', 'instances.json'];
 
 self.addEventListener('install', function (event) {
   event.waitUntil(
@@ -54,6 +55,21 @@ self.addEventListener('message', function (event) {
   }
 });
 
+// Периодическая фоновая синхронизация (установленное приложение на Chromium):
+// свежие прокси, статус и инстансы попадают в кэш, даже когда приложение закрыто.
+self.addEventListener('periodicsync', function (event) {
+  if (event.tag !== 'antiblock-data') return;
+  event.waitUntil(
+    caches.open(VERSION).then(function (cache) {
+      return Promise.all(DATA.map(function (name) {
+        return fetch(name, { cache: 'no-store' }).then(function (res) {
+          if (res && res.ok) return cache.put(name, res);
+        }).catch(function () { /* сети нет — останется прошлый снимок */ });
+      }));
+    })
+  );
+});
+
 function isData(url) {
   return DATA.some(function (name) { return url.indexOf(name) !== -1; });
 }
@@ -65,15 +81,20 @@ self.addEventListener('fetch', function (event) {
   var url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // чужие запросы не трогаем
 
-  // Живые данные: сеть → при неудаче кэш.
+  // Живые данные: сеть → при неудаче кэш. В кэш кладём по адресу без
+  // метки свежести (?ts=…), чтобы записи не накапливались и офлайн-ответ
+  // находился для любого варианта запроса.
   if (isData(req.url)) {
+    var plain = url.origin + url.pathname;
     event.respondWith(
       fetch(req).then(function (res) {
-        var copy = res.clone();
-        caches.open(VERSION).then(function (cache) { cache.put(req, copy); }).catch(function () {});
+        if (res && res.ok) {
+          var copy = res.clone();
+          caches.open(VERSION).then(function (cache) { cache.put(plain, copy); }).catch(function () {});
+        }
         return res;
       }).catch(function () {
-        return caches.match(req).then(function (cached) {
+        return caches.match(plain).then(function (cached) {
           return cached || Response.error();
         });
       })

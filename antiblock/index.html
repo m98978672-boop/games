@@ -22,6 +22,7 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <p id="ab-offline-banner" class="offline-banner" hidden></p>
   <header class="top">
     <div class="top-row">
       <a class="brand" href="../index.html" aria-label="Games — на главную">
@@ -48,9 +49,11 @@
 
   <nav id="ab-nav" class="ab-nav" aria-label="Разделы страницы">
     <a href="#vpn">🚀 VPN</a>
+    <a href="#ab-link">🔗 Ссылка</a>
     <a href="#ab-cards">📱 Сервисы</a>
     <a href="#subs">📡 Подписки</a>
     <a href="#ab-diag-sec">🩺 Диагностика</a>
+    <a href="#ab-rescue">🛟 Зеркала</a>
     <a href="#ab-tools">🧰 Инструменты</a>
     <button type="button" class="ab-nav-cfg" id="ab-nav-settings">⚙ Настройки</button>
   </nav>
@@ -78,6 +81,27 @@
       </p>
     </section>
 
+    <section id="ab-link" class="panel link-panel" aria-label="Открой любую ссылку">
+      <div class="panel-head">
+        <h2>🔗 Открой любую ссылку</h2>
+      </div>
+      <p class="hint">
+        Вставь адрес, который не открывается: видео YouTube, пост в Telegram, профиль Instagram, ролик TikTok…
+        Страница разберёт ссылку и откроет её через рабочий путь — приложение, официальный сайт,
+        альтернативный клиент или ретранслятор. В установленном приложении «Антиблок» ссылку можно
+        просто «поделиться» в него — она откроется сама.
+      </p>
+      <form id="ab-link-form" class="row link-row" autocomplete="off" novalidate>
+        <input type="url" id="ab-link-input" inputmode="url" spellcheck="false" placeholder="https://youtube.com/watch?v=…" aria-label="Ссылка, которую нужно открыть">
+        <button type="submit" class="btn primary" id="ab-link-go">Открыть</button>
+      </form>
+      <div id="ab-link-result" class="link-result" hidden>
+        <p class="hint" id="ab-link-status" role="status"></p>
+        <ul class="methods" id="ab-link-methods"></ul>
+        <button type="button" class="btn" id="ab-link-next" hidden>Не открылось — следующий способ</button>
+      </div>
+    </section>
+
     <section id="ab-cards" class="cards" aria-label="Сервисы"></section>
 
     <details id="ab-onboard" class="panel" open>
@@ -88,6 +112,29 @@
         <li><b>Нужна полная защита:</b> кнопка «🚀 Включить в один тап» наверху — настоящий VPN, одна установка, дальше одна кнопка.</li>
       </ol>
     </details>
+
+    <section id="ab-rescue" class="panel rescue-panel" aria-label="Если страница недоступна">
+      <div class="panel-head">
+        <h2>🛟 Страницу заблокировали? Зеркала и офлайн-копия</h2>
+        <button type="button" class="btn ghost" id="ab-mirrors-check">Проверить зеркала</button>
+      </div>
+      <p class="hint">
+        Эта страница лежит на GitHub Pages. Те же файлы раздают независимые CDN — если основной адрес
+        перестанет открываться, зайди с любого зеркала. Проверка идёт с твоего устройства: зелёная точка —
+        зеркало отвечает.
+      </p>
+      <ul class="methods" id="ab-mirrors"></ul>
+      <p class="hint" id="ab-mirrors-status" role="status"></p>
+      <p class="row">
+        <button type="button" class="btn" id="ab-offline">💾 Скачать офлайн-копию (один файл)</button>
+      </p>
+      <p class="hint" id="ab-offline-status" role="status"></p>
+      <p class="hint">
+        Офлайн-копия — вся страница в одном HTML-файле: стили, скрипты, список прокси и инстансов на момент
+        скачивания. Открой её с телефона или компьютера — она работает вообще без этого сайта, а когда сеть
+        есть, подтягивает свежие данные сама.
+      </p>
+    </section>
 
     <section id="subs" class="panel subs-panel" aria-label="Бесплатные VLESS/Reality-подписки">
       <div class="panel-head">
@@ -264,7 +311,7 @@
         <button type="button" class="del" id="ab-settings-close" aria-label="Закрыть настройки">✕</button>
       </div>
 
-      <label class="row"><input type="checkbox" id="st-appfirst"> Сначала пробовать приложение (на телефоне)</label>
+      <label class="row"><input type="checkbox" id="st-appfirst"> Сначала пробовать установленное приложение (если есть)</label>
       <label class="row"><input type="checkbox" id="st-newtab"> Открывать в новой вкладке</label>
       <label class="row"><input type="checkbox" id="st-autocheck"> Проверять способы автоматически при открытии страницы</label>
       <p class="hint" id="st-crypto">🔒 Статус шифрования данных определяется…</p>
@@ -306,7 +353,10 @@
           <ul>
             <li>Проверка идёт прямо из вашего браузера: обычные запросы к адресам. Сервера-посредника нет, данные никуда не отправляются.</li>
             <li>У каждого сервиса несколько способов входа (версии сайта, приложение, резервные клиенты). Открывается первый рабочий по списку приоритета — если протокол не работает, автоматически берётся следующий.</li>
-            <li>Для YouTube дополнительно подгружаются живые инстансы Invidious и Piped — альтернативные клиенты с официальным API YouTube.</li>
+            <li>Для YouTube дополнительно подгружаются живые инстансы Invidious и Piped — альтернативные клиенты с официальным API YouTube. Список проверяет CI каждые 6 часов.</li>
+            <li>Открытие идёт сразу: прошлый победитель проверяется за доли секунды, остальные способы дожимаются в фоне. Приложение, которого нет, не задерживает.</li>
+            <li>Любую ссылку можно вставить в поле «🔗 Открой любую ссылку» или «поделиться» в установленное приложение «Антиблок» — страница разберёт адрес и откроет его через рабочий путь.</li>
+            <li>Если основной адрес страницы заблокирован — зеркала на независимых CDN и офлайн-копия в один файл (раздел «🛟 Зеркала»).</li>
             <li>Крайний слой — <b>ретранслятор</b>: Edge-функция в твоём Supabase скачивает страницу и отдаёт её тебе (включается автоматически, если прямые способы не сработали; настраивается в «Настройках»).</li>
             <li>Сделайте страницу домашней и добавьте в адрес #youtube или #telegram (или #google, #whatsapp, #x, #discord) — сервис откроется сам, без единого клика.</li>
           </ul>
@@ -347,6 +397,7 @@
   <script src="../shared/engine.js"></script>
   <script src="crypto.js"></script>
   <script src="services.js"></script>
+  <script src="opener.js"></script>
   <script src="vendor/qrcode.js"></script>
   <script src="app.js"></script>
   <script src="../shared/engine-bootstrap.js" defer></script>
