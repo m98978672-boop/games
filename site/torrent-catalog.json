@@ -7,7 +7,7 @@
     "storefront": 20,
     "collection": 216,
     "files": 2304,
-    "totalBytes": 62752563,
+    "totalBytes": 62795276,
     "chunks": 437,
     "blockedFiles": 5
   },
@@ -21,8 +21,8 @@
       "play": "polycity/index.html",
       "cover": "polycity/cover.svg",
       "dir": "polycity",
-      "infoHash": "6eebc6e5ec4bf276eadc24ae165e13eadb43896463b48048c77372232a3cac9d",
-      "totalSize": 8318573,
+      "infoHash": "ab8a915f4c5bac568e1d85ca565cfcedea632ed3fb30f2a0fda853a70fbbd2c4",
+      "totalSize": 8361286,
       "chunkSize": 262144,
       "chunkCount": 32,
       "fileCount": 123,
@@ -79,13 +79,13 @@
         },
         {
           "path": "cc0-city-data.js",
-          "size": 82057,
-          "sha256": "f445f0381bf96f75328a750eccc2f8953ce7c97b7e0b4a1fb4a776aa27619e03"
+          "size": 118477,
+          "sha256": "0376fc6a802da35f4a8001fc50e20beff046bb61f3e47e0c78d8ba635e09e3e1"
         },
         {
           "path": "cc0-city.js",
-          "size": 2846,
-          "sha256": "5048205db3929241b8933f79c702c81188eb147166482c0aba6e23a0a8913bc6"
+          "size": 7178,
+          "sha256": "13df51353878e5ea7a63a5a18e0dd4cb72ba31a8a2722ec6ec3c429ee482069f"
         },
         {
           "path": "contracts.js",
@@ -150,7 +150,7 @@
         {
           "path": "index.html",
           "size": 19503,
-          "sha256": "f263a82721743b58d6271c819ae3720149ad34191d8cf1b50679fef75b0657fe"
+          "sha256": "958e7da4bd2a2261f69f3b72da26beba9be19ccaff1f2f577ec8ba0b33341f74"
         },
         {
           "path": "indoor-life.js",
@@ -189,8 +189,8 @@
         },
         {
           "path": "main.js",
-          "size": 90276,
-          "sha256": "81dc26e51a554212ebc88cf880877c5ab2e7bc497b06ad037c8de3b9221632f2"
+          "size": 90310,
+          "sha256": "ead44c8d9919c915da0329508a8014460f104a5332e849ba45e6c86292f2a0c0"
         },
         {
           "path": "model-download.html",
@@ -574,8 +574,8 @@
         },
         {
           "path": "tools/build-cc0-city.mjs",
-          "size": 6453,
-          "sha256": "c31ecac478cb9177a076fe30c728f27713086264ae35599696243964c52f2d4f"
+          "size": 6580,
+          "sha256": "5d521ecf5fa3fa49485f9f94f02a3f854bc02e9f8e205a0714438c3be77a5b67"
         },
         {
           "path": "tools/build-cc0-traffic-pack.mjs",
@@ -639,8 +639,8 @@
         },
         {
           "path": "world.js",
-          "size": 55405,
-          "sha256": "952fcaf79218d6bd04a37e6d746087aeb41e93f9a9742fd938a129291c3196e0"
+          "size": 57205,
+          "sha256": "d1e19a8d9a89b0b55e2d17742b6b31872358e00fc0d4f1ff6ff736a9820b8a8f"
         }
       ],
       "blocked": [],

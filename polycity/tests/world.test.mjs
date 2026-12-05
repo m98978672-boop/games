@@ -14,9 +14,9 @@ import { createCity, SPAWN, HALF, checked, blocked, inside } from '../world.js';
 const engine = createEngine({ modules: ['anim'], heightField: { width: 43, height: 35, cellSize: 10, originX: -230, originY: -170 } });
 const T = engine.tools;
 const rng = createRng(7742);
-const inspected = new Map(), entityMeshes=new Map(), crowdMeshIds=new Set(), pedestrianBodies=[];
+const inspected = new Map(), entityMeshes=new Map(), crowdMeshIds=new Set(), pedestrianBodies=[], importedBuildings=new Map(), warningsPlaced=[];
 let crowdEntities=0;
-const city = createCity({ build: { ...T.build, placeEntity: args=>{if(args.id.startsWith('walk-')){crowdMeshIds.add(args.mesh.id);crowdEntities++;}if(args.id==='walk-0:leg:1'||args.id==='walk-0:shin:1'||args.id==='signals:0:0')entityMeshes.set(args.id,args.mesh);return T.build.placeEntity(args);}, fromRecipe: args => {
+const city = createCity({ build: { ...T.build, placeEntity: args=>{if(args.id.startsWith('cc0-building:'))importedBuildings.set(args.id,args.mesh.id);if(args.id.startsWith('cc0-warning:'))warningsPlaced.push(args);if(args.id.startsWith('walk-')){crowdMeshIds.add(args.mesh.id);crowdEntities++;}if(args.id==='walk-0:leg:1'||args.id==='walk-0:shin:1'||args.id==='signals:0:0')entityMeshes.set(args.id,args.mesh);return T.build.placeEntity(args);}, fromRecipe: args => {
   if (['near:-1,0', 'far:-1,0', 'base:1,1', 'base:-1,-1', 'ground', 'walk-1:body', 'cross:0:0:body'].includes(args.modelId)) inspected.set(args.modelId, args.ops);
   if (/^(walk-|cross:|npc:|customer:|police|sparring-partner|dockworker|floor-npc:|taxi-passenger).*:body$/.test(args.modelId)) pedestrianBodies.push(args);
   return T.build.fromRecipe(args);
@@ -390,9 +390,9 @@ test('парки сохраняют скамьи и открытый прохо�
     assert.equal(blocked(city,x,y-5),false);
     assert.equal(blocked(city,x-5,y-5),false);
   }
-  const trees=inspected.get('base:-1,-1').filter(op=>op.args.color==='#776657');
-  assert.ok(trees.length>=4);
-  for(const t of trees) assert.ok(t.args.h>=3.0, 'ствол должен доходить до кроны');
+  const trees=inspected.get('base:-1,-1').filter(op=>op.tool==='build.indexed');
+  assert.ok(trees.length>=8, 'каждое дерево состоит из частей Kenney');
+  for(const t of trees) assert.ok(t.args.positions.length>0 && t.args.indices.length>0);
 });
 
 test('прохожий останавливается у игрока, а удар меняет анимацию и ненадолго останавливает маршрут',()=>{
@@ -669,6 +669,19 @@ test('новые модели освещения, предметов и даль
   assert.equal(city.skyline.length,16);
   assert.ok(city.skyline.every(p=>p.x < -HALF && p.y>=-HALF && p.y<=HALF));
   assert.equal(city.chunks.flatMap(c=>c.kitProps).filter(id=>id.startsWith('cc0-lamp:')).length,200);
+  const buildings=city.chunks.flatMap(c=>c.buildingProps);
+  assert.ok(buildings.length>=30 && buildings.length<=60);
+  assert.equal(new Set(buildings).size,buildings.length);
+  assert.ok(new Set(importedBuildings.values()).size < buildings.length, 'повторяющиеся модели должны разделять меши');
+  const bins=city.chunks.flatMap(c=>c.kitProps).filter(id=>id.startsWith('cc0-bin:'));
+  assert.equal(bins.length,33);
+  const warnings=city.chunks.flatMap(c=>c.kitProps).filter(id=>id.startsWith('cc0-warning:'));
+  assert.ok(warnings.length>0);
+  assert.equal(warningsPlaced.length,warnings.length);
+  for(const sign of warningsPlaced){
+    assert.equal(blocked(city,sign.x,sign.y,0),true,'у знака должна быть коллизия опоры');
+    assert.ok(sign.yaw===0 || sign.yaw===Math.PI);
+  }
   const props=city.chunks.flatMap(c=>c.kitProps).filter(id=>id.startsWith('cc0-prop:'));
   assert.ok(props.length>=10 && props.length<=30);
   assert.equal(new Set(props).size,props.length);
