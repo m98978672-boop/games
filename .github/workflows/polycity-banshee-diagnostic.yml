@@ -1,0 +1,34 @@
+name: PolyCity Banshee diagnostic
+on:
+  push:
+    branches: [arena/4dd84f0e-games]
+    paths: [.github/workflows/polycity-banshee-diagnostic.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download real Banshee DFF
+        id: download
+        run: curl --fail --silent --show-error --location --max-time 30 -H 'Origin: https://m98978672-boop.github.io' -D /tmp/banshee-headers -o /tmp/banshee.dff 'https://gtastuff.com/api/file?name=banshee.dff&game=gta3'
+      - name: Check CORS for published site
+        continue-on-error: true
+        run: grep -Eiq '^access-control-allow-origin: (\*|https://m98978672-boop\.github\.io)\s*$' /tmp/banshee-headers
+      - name: Decode real GTA III model
+        continue-on-error: true
+        run: |
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs';
+          import {dffCarToObj} from './polycity/dff-car.js';
+          import {objCarRecipe} from './polycity/local-car-import.js';
+          import {createEngine} from './ratcore/ratcore.js';
+          const b=readFileSync('/tmp/banshee.dff');
+          const model=dffCarToObj(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength));
+          const recipe=objCarRecipe(model.obj,model.mtl,{up:'z'});
+          const mesh=createEngine({}).tools.build.fromRecipe({modelId:'banshee-test',ops:recipe.ops,preserveColors:true,stitch:false});
+          if (!mesh.ok) throw Error(JSON.stringify(mesh.error));
+          console.log('DFF bytes',b.length,'triangles',model.triangles,'recipe ops',recipe.ops.length);
+          JS
