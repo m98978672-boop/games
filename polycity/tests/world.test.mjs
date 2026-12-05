@@ -662,3 +662,15 @@ test('новые машины стоят на свободной дороге и
     assert.ok(city.actors.some(a=>a.id===`car-owned:${car.id}`));
   }
 });
+
+test('новые модели освещения, предметов и дальнего берега размещены без изменения границ игры', async () => {
+  const {buildingDistrict}=await import('../world.js');
+  assert.equal(buildingDistrict(-3),'south');assert.equal(buildingDistrict(0),'center');assert.equal(buildingDistrict(3),'north');
+  assert.equal(city.skyline.length,16);
+  assert.ok(city.skyline.every(p=>p.x < -HALF && p.y>=-HALF && p.y<=HALF));
+  assert.equal(city.chunks.flatMap(c=>c.kitProps).filter(id=>id.startsWith('cc0-lamp:')).length,200);
+  const props=city.chunks.flatMap(c=>c.kitProps).filter(id=>id.startsWith('cc0-prop:'));
+  assert.ok(props.length>=10 && props.length<=30);
+  assert.equal(new Set(props).size,props.length);
+  assert.equal(blocked(city,SPAWN.x,SPAWN.y),false);
+});

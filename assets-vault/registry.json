@@ -43,5 +43,140 @@
     "path": "packs/gamezone/LICENSE-GameZone-Apache-2.0.txt",
     "sha256": "1eb85fc97224598dad1852b5d6483bbcf0aa8608790dcc657a5a2a761ae9c8c6",
     "usage": "обязателен при распространении ассетов Apache-2.0"
+  },
+  {
+    "id": "kenney-city-kit-commercial-low-detail-building-a",
+    "title": "city-kit-commercial/low-detail-building-a",
+    "source": {
+      "url": "https://github.com/Hidencod/tge-assets/blob/e5bd31ec8b339b25d66dd5816a21dd517bd1ae87/packs/city-kit-commercial/low-detail-building-a.glb",
+      "publisher": "Hidencod (зеркало)"
+    },
+    "author": "Kenney",
+    "license": "CC0-1.0",
+    "attribution": "Kenney, city-kit-commercial/low-detail-building-a — CC0 1.0; исходные GLB из сохранённой проверенной библиотеки PolyCity.",
+    "path": "packs/kenney-polycity/city-kit-commercial/low-detail-building-a.glb",
+    "sha256": "debe3203753d8c5ec0957a53db241c1477cea0efa00a7f477c257f66d30ed184",
+    "fetchedAt": "2026-12-04",
+    "usage": "исходная модель для варианта городского окружения PolyCity"
+  },
+  {
+    "id": "kenney-city-kit-commercial-low-detail-building-b",
+    "title": "city-kit-commercial/low-detail-building-b",
+    "source": {
+      "url": "https://github.com/Hidencod/tge-assets/blob/e5bd31ec8b339b25d66dd5816a21dd517bd1ae87/packs/city-kit-commercial/low-detail-building-b.glb",
+      "publisher": "Hidencod (зеркало)"
+    },
+    "author": "Kenney",
+    "license": "CC0-1.0",
+    "attribution": "Kenney, city-kit-commercial/low-detail-building-b — CC0 1.0; исходные GLB из сохранённой проверенной библиотеки PolyCity.",
+    "path": "packs/kenney-polycity/city-kit-commercial/low-detail-building-b.glb",
+    "sha256": "01371eb8a360664ce2135aa158238fed9ced466d9ee36690b91ea057ad902127",
+    "fetchedAt": "2026-12-04",
+    "usage": "исходная модель для варианта городского окружения PolyCity"
+  },
+  {
+    "id": "kenney-city-kit-commercial-low-detail-building-n",
+    "title": "city-kit-commercial/low-detail-building-n",
+    "source": {
+      "url": "https://github.com/Hidencod/tge-assets/blob/e5bd31ec8b339b25d66dd5816a21dd517bd1ae87/packs/city-kit-commercial/low-detail-building-n.glb",
+      "publisher": "Hidencod (зеркало)"
+    },
+    "author": "Kenney",
+    "license": "CC0-1.0",
+    "attribution": "Kenney, city-kit-commercial/low-detail-building-n — CC0 1.0; исходные GLB из сохранённой проверенной библиотеки PolyCity.",
+    "path": "packs/kenney-polycity/city-kit-commercial/low-detail-building-n.glb",
+    "sha256": "fb21e393fe5b2b9c5974f7a91ea777941f62f248ee6bcbef5e7e34b60df67efc",
+    "fetchedAt": "2026-12-04",
+    "usage": "исходная модель для варианта городского окружения PolyCity"
+  },
+  {
+    "id": "kenney-city-kit-roads-light-curved",
+    "title": "city-kit-roads/light-curved",
+    "source": {
+      "url": "https://github.com/Hidencod/tge-assets/blob/e5bd31ec8b339b25d66dd5816a21dd517bd1ae87/packs/city-kit-roads/light-curved.glb",
+      "publisher": "Hidencod (зеркало)"
+    },
+    "author": "Kenney",
+    "license": "CC0-1.0",
+    "attribution": "Kenney, city-kit-roads/light-curved — CC0 1.0; исходные GLB из сохранённой проверенной библиотеки PolyCity.",
+    "path": "packs/kenney-polycity/city-kit-roads/light-curved.glb",
+    "sha256": "6d87248cef890381bef8b69eb07e43a18624f33807723f078cd8f349dde0a7bb",
+    "fetchedAt": "2026-12-04",
+    "usage": "исходная модель для варианта городского окружения PolyCity"
+  },
+  {
+    "id": "kenney-city-kit-roads-construction-cone",
+    "title": "city-kit-roads/construction-cone",
+    "source": {
+      "url": "https://github.com/Hidencod/tge-assets/blob/e5bd31ec8b339b25d66dd5816a21dd517bd1ae87/packs/city-kit-roads/construction-cone.glb",
+      "publisher": "Hidencod (зеркало)"
+    },
+    "author": "Kenney",
+    "license": "CC0-1.0",
+    "attribution": "Kenney, city-kit-roads/construction-cone — CC0 1.0; исходные GLB из сохранённой проверенной библиотеки PolyCity.",
+    "path": "packs/kenney-polycity/city-kit-roads/construction-cone.glb",
+    "sha256": "a67f87e58615dd7ebbe485e7e985a5af9bd145e3619a9908dcbbeb7e43c8321a",
+    "fetchedAt": "2026-12-04",
+    "usage": "исходная модель для варианта городского окружения PolyCity"
+  },
+  {
+    "id": "kenney-city-kit-roads-construction-barrier",
+    "title": "city-kit-roads/construction-barrier",
+    "source": {
+      "url": "https://github.com/Hidencod/tge-assets/blob/e5bd31ec8b339b25d66dd5816a21dd517bd1ae87/packs/city-kit-roads/construction-barrier.glb",
+      "publisher": "Hidencod (зеркало)"
+    },
+    "author": "Kenney",
+    "license": "CC0-1.0",
+    "attribution": "Kenney, city-kit-roads/construction-barrier — CC0 1.0; исходные GLB из сохранённой проверенной библиотеки PolyCity.",
+    "path": "packs/kenney-polycity/city-kit-roads/construction-barrier.glb",
+    "sha256": "498a6dda82a1fdecd0fb7b27cace5ee7c06367cac62f833bba5ae4399505982f",
+    "fetchedAt": "2026-12-04",
+    "usage": "исходная модель для варианта городского окружения PolyCity"
+  },
+  {
+    "id": "kenney-furniture-kit-cardboardboxopen",
+    "title": "furniture-kit/cardboardboxopen",
+    "source": {
+      "url": "https://github.com/Hidencod/tge-assets/blob/e5bd31ec8b339b25d66dd5816a21dd517bd1ae87/packs/furniture-kit/cardboardboxopen.glb",
+      "publisher": "Hidencod (зеркало)"
+    },
+    "author": "Kenney",
+    "license": "CC0-1.0",
+    "attribution": "Kenney, furniture-kit/cardboardboxopen — CC0 1.0; исходные GLB из сохранённой проверенной библиотеки PolyCity.",
+    "path": "packs/kenney-polycity/furniture-kit/cardboardboxopen.glb",
+    "sha256": "960da412564774c75e7b32f9af0100895e1edb877fc1e70dd34ee2422a2196d4",
+    "fetchedAt": "2026-12-04",
+    "usage": "исходная модель для варианта городского окружения PolyCity"
+  },
+  {
+    "id": "kenney-furniture-kit-pottedplant",
+    "title": "furniture-kit/pottedplant",
+    "source": {
+      "url": "https://github.com/Hidencod/tge-assets/blob/e5bd31ec8b339b25d66dd5816a21dd517bd1ae87/packs/furniture-kit/pottedplant.glb",
+      "publisher": "Hidencod (зеркало)"
+    },
+    "author": "Kenney",
+    "license": "CC0-1.0",
+    "attribution": "Kenney, furniture-kit/pottedplant — CC0 1.0; исходные GLB из сохранённой проверенной библиотеки PolyCity.",
+    "path": "packs/kenney-polycity/furniture-kit/pottedplant.glb",
+    "sha256": "5b760eda2766f75fda36b2c5df652a1662f82981ef64cd8fa7fe7bcd386b3a15",
+    "fetchedAt": "2026-12-04",
+    "usage": "исходная модель для варианта городского окружения PolyCity"
+  },
+  {
+    "id": "kenney-furniture-kit-trashcan",
+    "title": "furniture-kit/trashcan",
+    "source": {
+      "url": "https://github.com/Hidencod/tge-assets/blob/e5bd31ec8b339b25d66dd5816a21dd517bd1ae87/packs/furniture-kit/trashcan.glb",
+      "publisher": "Hidencod (зеркало)"
+    },
+    "author": "Kenney",
+    "license": "CC0-1.0",
+    "attribution": "Kenney, furniture-kit/trashcan — CC0 1.0; исходные GLB из сохранённой проверенной библиотеки PolyCity.",
+    "path": "packs/kenney-polycity/furniture-kit/trashcan.glb",
+    "sha256": "e0ccc1fe50cbd05386477fdff527171d1cf7c0de2ba7ff3233f8d9561feb2561",
+    "fetchedAt": "2026-12-04",
+    "usage": "исходная модель для варианта городского окружения PolyCity"
   }
 ]
