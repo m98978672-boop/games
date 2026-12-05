@@ -3,14 +3,19 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="referrer" content="no-referrer">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="robots" content="noindex, nofollow">
 <meta name="description" content="AfterDark Видео — аналог VK Видео и Mail.ru Видео: поиск любых видео по интернету без цензуры, все категории, встроенный плеер и прямые ссылки на видеохостинги.">
 <title>AfterDark Видео — поиск любых видео в интернете</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230e0e14'/%3E%3Cpath d='M10 8l14 8-14 8z' fill='%232688eb'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://sepiasearch.org" crossorigin>
+<link rel="preconnect" href="https://archive.org" crossorigin>
+<link rel="preconnect" href="https://api.dailymotion.com" crossorigin>
+<link rel="preconnect" href="https://geo.dailymotion.com" crossorigin>
+<link rel="preconnect" href="https://www.youtube-nocookie.com" crossorigin>
 <!-- Движок RatCore — до всех своих скриптов (правило репозитория) -->
 <script src="../shared/engine.js"></script>
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=12">
 </head>
 <body class="locked">
 
@@ -316,13 +321,21 @@
               <div class="ambient-glow" id="ambient-glow" aria-hidden="true"></div>
               <!-- Встроенный iframe-плеер для видео из интернета (YouTube, Dailymotion, PeerTube, Odysee, Archive, VK, Rutube, Vimeo) -->
               <div class="embed-player" id="embed-wrap" hidden>
-                <iframe id="embed-frame" title="Видеоплеер" referrerpolicy="no-referrer" allowfullscreen
+                <iframe id="embed-frame" title="Видеоплеер" loading="eager" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen
                         allow="autoplay; fullscreen; picture-in-picture; encrypted-media"></iframe>
+                <div class="embed-loader" id="embed-loader" hidden>
+                  <div class="embed-spinner" aria-hidden="true"></div>
+                  <span class="embed-loader-text" id="embed-loader-text">Загружаем видео…</span>
+                  <div class="embed-loader-actions" id="embed-loader-actions" hidden>
+                    <button class="btn btn-sm btn-primary" id="btn-embed-fast-mirror" type="button" hidden>⚡ Быстрое зеркало</button>
+                    <button class="btn btn-sm" id="btn-embed-skip-next" type="button">⏭ Следующее видео</button>
+                  </div>
+                </div>
               </div>
 
               <!-- Собственный HTML5 плеер для MP4/WebM и локальных файлов -->
               <div class="player" id="player">
-              <video id="video" playsinline preload="metadata"></video>
+              <video id="video" playsinline preload="auto"></video>
 
               <button class="player-bigplay" id="bigplay" type="button" aria-label="Смотреть">
                 <span aria-hidden="true">▶</span>
@@ -612,7 +625,7 @@
     </div>
   </div>
   <div class="mini-player-body">
-    <iframe id="mini-frame" title="Мини-плеер" referrerpolicy="no-referrer" allowfullscreen allow="autoplay; fullscreen; picture-in-picture" hidden></iframe>
+    <iframe id="mini-frame" title="Мини-плеер" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen allow="autoplay; fullscreen; picture-in-picture" hidden></iframe>
     <video id="mini-video" controls playsinline hidden></video>
   </div>
 </div>
@@ -643,9 +656,9 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="catalog.js?v=10"></script>
-<script src="linkgen.js?v=10"></script>
-<script src="app.js?v=10"></script>
+<script src="catalog.js?v=12"></script>
+<script src="linkgen.js?v=12"></script>
+<script src="app.js?v=12"></script>
 <script src="../shared/engine-bootstrap.js" defer></script>
 </body>
 </html>

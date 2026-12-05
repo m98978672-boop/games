@@ -728,6 +728,132 @@ function initCopyButtons() {
   });
 }
 
+/* ---------- ✅ «Приложение скачано — что нажать дальше» ----------
+   Человек уже скачал приложение и не хочет ничего искать: страница даёт прямые
+   шаги и кнопки. Подписка добавляется в клиент глубокой ссылкой
+   (Hiddify: hiddify://import/<ссылка>#имя, v2rayNG: v2rayng://install-sub?url=…),
+   а кнопка «Проверить» сама говорит, получилось или нет. */
+const NEXT_TABS = ['warp', 'vless', 'tor', 'zapret', 'android'];
+const SUB_DEFAULT_BASE = 'https://cdn.jsdelivr.net/gh/indelingDanil/MyAppVPN-subs@output/';
+const WARP_PACKAGE = 'com.cloudflare.onedotonedotonedotone';
+
+/* Живой адрес подписки: кнопки в #subs переписываются на рабочий канал
+   (jsDelivr или зеркало) — берём адрес оттуда, а не хардкодим. */
+function subUrl(path) {
+  const src = document.querySelector('#subs [data-path="' + path + '"]');
+  const url = src ? src.getAttribute('data-copy') : '';
+  return /^https:\/\//.test(url || '') ? url : SUB_DEFAULT_BASE + path;
+}
+
+function subAppLink(app, path) {
+  const url = subUrl(path);
+  const name = encodeURIComponent('Антиблок');
+  if (app === 'v2rayng') return 'v2rayng://install-sub?url=' + encodeURIComponent(url) + '#' + name;
+  return 'hiddify://import/' + url + '#' + name;
+}
+
+function openSubApp(btn) {
+  const app = btn.getAttribute('data-sub-app');
+  const path = btn.getAttribute('data-sub-path') || 'vless.txt';
+  launchApp([subAppLink(app, path)], 1800).then((res) => {
+    if (res === 'app') { toast('Приложение открыто — подтверди добавление подписки'); return; }
+    // Приложение не откликнулось: ссылка уже в буфере — вставить её вручную.
+    copyText(subUrl(path)).then((ok) => {
+      toast(ok
+        ? 'Если приложение не открылось — ссылка на подписку скопирована, вставь её в клиент вручную'
+        : 'Приложение не открылось — скопируй подписку кнопкой «📋 Скопировать подписку»', !ok);
+    });
+  });
+}
+
+/* Android: открыть установленное приложение 1.1.1.1 по имени пакета. Если его
+   нет — браузер сам перейдёт на официальный сайт (S.browser_fallback_url). */
+function openWarpApp() {
+  const site = 'https://1.1.1.1/';
+  const href = 'intent://#Intent;package=' + WARP_PACKAGE + ';S.browser_fallback_url=' + encodeURIComponent(site) + ';end';
+  launchApp([href], 1500).then((res) => { if (res !== 'app') navigate(site); });
+}
+
+function showNextTab(id) {
+  const tab = NEXT_TABS.indexOf(id) >= 0 ? id : 'warp';
+  document.querySelectorAll('[data-next-tab]').forEach((b) => {
+    const on = b.getAttribute('data-next-tab') === tab;
+    b.setAttribute('aria-selected', String(on));
+    b.classList.toggle('is-on', on);
+  });
+  document.querySelectorAll('[data-next-panel]').forEach((p) => {
+    if (p.getAttribute('data-next-panel') === tab) p.removeAttribute('hidden');
+    else p.setAttribute('hidden', '');
+  });
+  try { localStorage.setItem('antiblock.nextTab', tab); } catch (err) { /* приватный режим */ }
+}
+
+async function nextCheck() {
+  const st = document.getElementById('ab-next-status');
+  const btn = document.getElementById('ab-next-check');
+  if (!st || (btn && btn.disabled)) return;
+  const label = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = 'Проверяю…'; }
+  st.textContent = '⏳ Проверяю: WARP, YouTube и Telegram…';
+  try {
+    try { sessionStorage.removeItem('antiblock.warp'); } catch (err) { /* noop */ }
+    const [yt, tg, trace] = await Promise.all([
+      probeUrl('https://www.youtube.com', 6000),
+      probeUrl('https://web.telegram.org', 6000),
+      checkWarp(),
+    ]);
+    const warpOn = Boolean(trace) && /(^|\n)warp=on/.test(trace);
+    const net = 'YouTube ' + (yt ? 'отвечает' : 'не отвечает') + ', Telegram ' + (tg ? 'отвечает' : 'не отвечает') + '.';
+    // WARP включён, а картинки с CDN YouTube идут медленно — частый признак того,
+    // что туннель идёт по WireGuard, который ТСПУ режет; лечится MASQUE (шаг 4).
+    let slow = '';
+    if (warpOn) {
+      const times = await measureYtSpeed(2);
+      if (times.length) {
+        const sorted = times.slice().sort((a, b) => a - b);
+        const median = sorted[Math.floor(sorted.length / 2)];
+        if (median > 2500) slow = ' Картинки YouTube грузятся медленно (' + Math.round(median) + ' мс) — смени Tunnel protocol на MASQUE (шаг 4).';
+      }
+    }
+    if (warpOn && yt) {
+      st.textContent = '✅ Всё работает: WARP включён, ' + net + ' Ничего больше нажимать не нужно.' + slow;
+    } else if (warpOn) {
+      st.textContent = '🟡 WARP включён, но ' + net + ' Открой нужный сервис кнопкой на карточке — страница подберёт зеркало. Если видео тормозит — смени Tunnel protocol на MASQUE (шаг 4).' + slow;
+    } else if (!trace && yt && tg) {
+      st.textContent = '🟡 Статус WARP с этой страницы не прочитать, но ' + net + ' Если в приложении горит «Подключено» — всё работает.';
+    } else if (yt && tg) {
+      st.textContent = '🟡 WARP не включён, но ' + net + ' Если что-то тормозит — нажми большую кнопку в приложении 1.1.1.1 (шаг 2).';
+    } else {
+      st.textContent = '❌ Пока не работает: WARP не включён, ' + net + ' Нажми большую кнопку в приложении 1.1.1.1 (шаг 2) и проверь ещё раз. Если кнопка уже нажата, а связи нет — переключись между Wi-Fi и мобильным интернетом.';
+    }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = label; }
+  }
+}
+
+function initNextSteps() {
+  const box = document.getElementById('ab-next');
+  if (!box) return;
+  box.querySelectorAll('[data-next-tab]').forEach((b) => {
+    b.addEventListener('click', () => showNextTab(b.getAttribute('data-next-tab')));
+  });
+  // v2rayNG есть только на Android; кнопка «Открыть приложение» WARP — тоже.
+  // В разметке они скрыты, чтобы без скриптов не висели мёртвыми: показываем на Android.
+  if (platformKey() === 'android') {
+    document.querySelectorAll('[data-sub-app="v2rayng"], [data-open-warp]').forEach((b) => b.removeAttribute('hidden'));
+  }
+  document.querySelectorAll('[data-sub-app]').forEach((b) => {
+    b.addEventListener('click', () => openSubApp(b));
+  });
+  const openWarp = box.querySelector('[data-open-warp]');
+  if (openWarp) openWarp.addEventListener('click', openWarpApp);
+  const check = document.getElementById('ab-next-check');
+  if (check) check.addEventListener('click', nextCheck);
+  let saved = '';
+  try { saved = localStorage.getItem('antiblock.nextTab') || ''; } catch (err) { saved = ''; }
+  showNextTab(saved);
+}
+
 function initNav() {
   const cfg = document.getElementById('ab-nav-settings');
   if (cfg) cfg.addEventListener('click', () => {
@@ -1788,10 +1914,11 @@ function sourceLabel(src) {
   return (src.kind === 'piped' ? 'Piped ' : 'Invidious ') + host + (src.ms != null ? ' (' + src.ms + ' мс)' : '');
 }
 
-/* Статус «играет»: через что именно пошёл поток. */
+/* Статус «играет»: через что именно пошёл поток. Подсказка «не играет — выбери
+   другое качество…» живёт в сообщении об ошибке: рядом с «✅ Видео играет» она
+   читалась как противоречие. */
 function playingStatus(cur) {
-  return '✅ Видео играет' + (cur.hlsOk ? ' через HLS' : '') + ': ' + sourceLabel(cur.info.source) +
-    '. Не играет — выбери другое качество, «Только звук» или «В клиенте».';
+  return '✅ Видео играет' + (cur.hlsOk ? ' через HLS' : '') + ': ' + sourceLabel(cur.info.source) + '.';
 }
 
 function hlsLib() {
@@ -1892,7 +2019,7 @@ function applyHlsLevel(cur) {
 /* HLS через hls.js: у Invidious и Piped есть манифест, а прямых потоков может
    не быть вовсе (YouTube перешёл на SABR). Сегменты идут через сам инстанс.
    onFatal — позвать, когда hls.js сдался: ждущий перебор пойдёт дальше.
-   onProgress — пришёл манифест или сегмент: поток жив, ждём дальше. */
+   onProgress(frag) — пришёл манифест (false) или сегмент (true): поток жив, ждём дальше. */
 function startHlsJs(cur, video, keep, onFatal, onProgress) {
   const H = hlsLib();
   if (!H || !cur.info.hls) return false;
@@ -1912,11 +2039,11 @@ function startHlsJs(cur, video, keep, onFatal, onProgress) {
     hls.loadSource(cur.info.hls);
     hls.attachMedia(video);
     hls.on(H.Events.FRAG_LOADED, () => {
-      if (mine() && typeof onProgress === 'function') onProgress();
+      if (mine() && typeof onProgress === 'function') onProgress(true);
     });
     hls.on(H.Events.MANIFEST_PARSED, () => {
       if (!mine()) return;
-      if (typeof onProgress === 'function') onProgress();
+      if (typeof onProgress === 'function') onProgress(false);
       const seen = new Set();
       playerHlsLevels = (hls.levels || []).map((l, i) => ({ index: i, height: parseInt(l && l.height, 10) || 0 }))
         .filter((l) => l.height > 0 && !seen.has(l.height) && seen.add(l.height))
@@ -2038,22 +2165,28 @@ async function applyStream(opts) {
     if (!cur.audioOnly && cur.info.hls && !cur.hlsTried && !nativeHls) {
       let fatal = null;
       let lastProgress = Date.now();
+      let sawFrag = false; // первый сегмент пришёл — дальше «затихло» значит обрыв
       let settled = false;
       // Пока ждём — сдачу hls.js узнаём через gaveUp; потом (HLS уже играл и
       // сломался) — через recoverStream: он подключит запасной инстанс.
-      const started = startHlsJs(cur, video, keep, () => { if (fatal) fatal(); else recoverStream(); }, () => { lastProgress = Date.now(); });
+      const started = startHlsJs(cur, video, keep, () => { if (fatal) fatal(); else recoverStream(); }, (frag) => {
+        lastProgress = Date.now();
+        if (frag) sawFrag = true;
+      });
       if (started) {
         fillQuality();
         playerStatus(s ? '⏳ Прямой поток не пошёл — пробую HLS…' : '⏳ Прямых потоков нет — подключаю HLS…');
         // Публичные инстансы отдают манифест и первые сегменты медленно (10–20 с
         // на холодную), поэтому ждём, пока идёт прогресс, но не бесконечно:
-        // общий потолок и «затихло» — сегменты не приходят.
+        // общий потолок, «холодный старт» (сегмента ещё не было) и «затихло»
+        // (сегменты были и перестали приходить).
         const playing = watchPlayback(video, o.hlsMs || 45000);
         const gaveUp = new Promise((resolve) => { fatal = () => resolve(false); });
         const idle = new Promise((resolve) => {
           const tick = () => {
             if (settled) return;
-            if (Date.now() - lastProgress > (o.hlsIdleMs || 12000)) { settled = true; resolve(false); }
+            const limit = sawFrag ? (o.hlsIdleMs || 12000) : (o.hlsColdMs || 25000);
+            if (Date.now() - lastProgress > limit) { settled = true; resolve(false); }
             else setTimeout(tick, 250);
           };
           tick();
@@ -2214,7 +2347,7 @@ async function playVideo(id, opts) {
     }
     renderPlayerMeta(info);
     renderPlayerList(info.related, 'Похожие видео');
-    const ok = await applyStream({ directMs: o.directMs, hlsMs: o.hlsMs, hlsIdleMs: o.hlsIdleMs });
+    const ok = await applyStream({ directMs: o.directMs, hlsMs: o.hlsMs, hlsIdleMs: o.hlsIdleMs, hlsColdMs: o.hlsColdMs });
     if (playerCurrent !== cur) return null; // пока искали, запросили другое видео
     if (ok) {
       rememberPlayerSource(cur.info.source);
@@ -2843,6 +2976,7 @@ async function init() {
   initSettings();
   updateFavButton();
   initCopyButtons();
+  initNextSteps(); // «Приложение скачано — что нажать дальше»: шаги, подписка в один тап, проверка
   initNav();
   initOnboarding();
   initSubsChannel(); // тихая проба каналов подписки + авто-переключение

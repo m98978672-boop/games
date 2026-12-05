@@ -412,6 +412,80 @@ body {
 .alt-card b { display: block; color: var(--ink); font-size: 14.5px; margin-bottom: 4px; }
 .alt-card a { color: var(--accent-2); text-decoration: none; }
 .alt-card a:hover { text-decoration: underline; }
+.alt-card .badge { margin-left: 6px; vertical-align: 2px; }
+.alt-card code,
+.next-list code {
+  background: var(--bg-soft);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 1px 6px;
+  font-size: 12.5px;
+}
+
+/* ---------- ✅ «Приложение скачано — что нажать дальше» ---------- */
+.next-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 8px;
+}
+
+.next-tab.is-on {
+  border-color: var(--accent);
+  color: var(--accent-2);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.next-status { min-height: 1.4em; }
+
+.next-list {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  counter-reset: next-step;
+}
+
+.next-list li {
+  counter-increment: next-step;
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.02);
+  padding: 11px 14px 11px 46px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink-dim);
+}
+
+.next-list li::before {
+  content: counter(next-step);
+  position: absolute;
+  left: 12px;
+  top: 11px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 13px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.next-list b { color: var(--ink); }
+
+.next-list .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 0;
+}
+
+.next-steps .hint { margin-top: 10px; }
 
 /* ---------- Инфо-блок ---------- */
 .info {

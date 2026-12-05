@@ -75,11 +75,180 @@
       </p>
       <p class="hint" id="ab-vpn-status">🔍 Проверяю, включён ли уже WARP…</p>
       <p class="hint">
+        <b>Уже скачал приложение?</b> Не знаешь, что нажать дальше — <a href="#ab-next">пошагово: что нажать после установки</a>
+        (прямо под этой панелью, с кнопкой «Проверить»).
+      </p>
+      <p class="hint">
         Кнопка выше ведёт на официальный сайт <b>1.1.1.1</b> — он сам подберёт правильную
         версию для Android, iPhone, Windows или Mac (никаких ссылок на магазины, которые
         устаревают). Не хочешь ничего ставить — ниже карточки сервисов: автопрокси
         Telegram в один тап и веб-версии.
       </p>
+    </section>
+
+    <section id="ab-next" class="panel next-panel" aria-label="Приложение скачано — что нажать дальше">
+      <div class="panel-head">
+        <h2>✅ Приложение скачано — что нажать дальше</h2>
+        <button type="button" class="btn primary" id="ab-next-check">🔍 Проверить, что всё работает</button>
+      </div>
+      <p class="hint">
+        Искать ничего не нужно: выбери, что ты скачал, и нажимай по шагам сверху вниз.
+        Кнопка «Проверить» вверху сама скажет, получилось или нет.
+      </p>
+      <div class="next-tabs" role="tablist" aria-label="Что ты скачал">
+        <button type="button" class="btn next-tab is-on" role="tab" data-next-tab="warp" aria-selected="true">1.1.1.1 (WARP)</button>
+        <button type="button" class="btn next-tab" role="tab" data-next-tab="vless" aria-selected="false">Hiddify / v2rayNG</button>
+        <button type="button" class="btn next-tab" role="tab" data-next-tab="tor" aria-selected="false">Tor Browser</button>
+        <button type="button" class="btn next-tab" role="tab" data-next-tab="zapret" aria-selected="false">Zapret (Windows)</button>
+        <button type="button" class="btn next-tab" role="tab" data-next-tab="android" aria-selected="false">Android: ByeDPI</button>
+      </div>
+      <p class="hint next-status" id="ab-next-status" role="status">Выбери, что скачал, и нажимай по шагам. Потом нажми «Проверить».</p>
+
+      <div class="next-steps" role="tabpanel" data-next-panel="warp">
+        <ol class="next-list">
+          <li>
+            <b>Открой приложение 1.1.1.1</b> — иконка с надписью «1.1.1.1» (оранжевая, с облаком)
+            на экране телефона или на рабочем столе компьютера.
+            <span class="row"><button type="button" class="btn" data-open-warp hidden>📲 Открыть приложение</button></span>
+          </li>
+          <li>
+            <b>Нажми большую кнопку в центре экрана.</b> Если появится системный вопрос
+            «Разрешить подключение VPN?» — нажми «ОК» / «Разрешить».
+          </li>
+          <li>
+            <b>Вернись на эту страницу и нажми «🔍 Проверить»</b> (кнопка вверху этой панели).
+            Должно появиться «WARP включён».
+          </li>
+          <li>
+            <b>Подключилось, но YouTube всё равно тормозит?</b> В приложении открой меню (☰) →
+            <i>Advanced / Дополнительно</i> → <i>Connection options</i> → <i>Tunnel protocol</i> →
+            выбери <b>MASQUE</b> (не WireGuard). На компьютере то же самое одной командой:
+            <code>warp-cli tunnel protocol set MASQUE</code>.
+          </li>
+          <li>
+            <b>Не подключается совсем?</b> Переключись с Wi-Fi на мобильный интернет (или наоборот)
+            и нажми кнопку ещё раз. Не помогло — открой вкладку «Hiddify / v2rayNG»: там подписка
+            добавляется одной кнопкой.
+          </li>
+        </ol>
+      </div>
+
+      <div class="next-steps" role="tabpanel" data-next-panel="vless" hidden>
+        <ol class="next-list">
+          <li>
+            <b>Нажми кнопку — подписка добавится в приложение сама.</b> Hiddify спросит
+            «Добавить профиль?» — нажми «Добавить». Для v2rayNG (только Android) — вторая кнопка.
+            <span class="row">
+              <button type="button" class="btn primary" data-sub-app="hiddify" data-sub-path="vless.txt">➕ Добавить подписку в Hiddify</button>
+              <button type="button" class="btn" data-sub-app="v2rayng" data-sub-path="vless.txt" hidden>➕ Добавить в v2rayNG</button>
+            </span>
+          </li>
+          <li>
+            <b>Нажми большую кнопку подключения</b> в приложении (в Hiddify — круглая кнопка внизу).
+            Если спросит про VPN — «ОК».
+          </li>
+          <li>
+            <b>Узел не подключается?</b> Обнови подписку в приложении и выбери другой узел —
+            в списке их десятки, рабочие отмечены задержкой.
+          </li>
+          <li>
+            <b>Проверь:</b> нажми «🔍 Проверить» вверху этой панели.
+          </li>
+        </ol>
+        <p class="hint">
+          Если приложение по кнопке не открылось — оно не установлено. Тогда вернись на вкладку
+          «1.1.1.1 (WARP)» или поставь Hiddify:
+          <a href="https://github.com/hiddify/hiddify-app/releases" target="_blank" rel="noopener noreferrer">релизы Hiddify</a>.
+        </p>
+      </div>
+
+      <div class="next-steps" role="tabpanel" data-next-panel="tor" hidden>
+        <ol class="next-list">
+          <li>
+            <b>Открой Tor Browser</b> и нажми «Соединиться».
+          </li>
+          <li>
+            <b>Не подключается?</b> Откроется «Помощник подключения» (Connection Assist):
+            выбери страну <b>Россия</b> и нажми «Попробовать» — он сам переберёт Snowflake,
+            WebTunnel и obfs4.
+          </li>
+          <li>
+            <b>И это не помогло — попроси мост.</b> В Tor Browser открой «Настройки → Подключение
+            → Мосты» и нажми «Запросить мост». Если и это не сработало — напиши письмо: адрес
+            и тема подставятся сами, останется нажать «Отправить».
+            <span class="row"><a class="btn" href="mailto:frontdesk@torproject.org?subject=private%20bridge%20ru">✉️ Написать на frontdesk@torproject.org</a></span>
+            Мост придёт ответным письмом — скопируй его и вставь в Tor Browser
+            (Настройки → Подключение → Мосты → Добавить мост вручную).
+          </li>
+          <li>
+            <b>Знай, что работает:</b> на мобильном интернете — в основном WebTunnel,
+            на домашнем Wi-Fi — obfs4. Telegram-бот <code>@GetBridgesBot</code> в РФ с марта 2026
+            может не отвечать — почта надёжнее.
+          </li>
+        </ol>
+      </div>
+
+      <div class="next-steps" role="tabpanel" data-next-panel="zapret" hidden>
+        <ol class="next-list">
+          <li>
+            <b>Скачай архив и распакуй в папку без русских букв</b> (например, <code>C:\zapret</code>).
+            <span class="row"><a class="btn" href="https://github.com/Flowseal/zapret-discord-youtube/releases/latest" target="_blank" rel="noopener noreferrer">⬇ Скачать Zapret</a></span>
+          </li>
+          <li>
+            <b>Запусти <code>general.bat</code></b> — двойной щелчок. Должно открыться окно, а в панели
+            задач появиться значок <code>winws2.exe</code>. Не закрывай окно, пока смотришь YouTube.
+          </li>
+          <li>
+            <b>Не помогло — пробуй соседние файлы:</b> <code>general (ALT).bat</code>,
+            <code>general (ALT2).bat</code>, <code>general (FAKE TLS AUTO).bat</code>… Рабочая
+            стратегия зависит от провайдера.
+          </li>
+          <li>
+            <b>Чтобы найти рабочую стратегию автоматически:</b> запусти <code>service.bat</code> →
+            <i>Run Tests</i> → <i>Standard tests</i> → <i>All configs</i>. Потом там же
+            <i>Install Service</i> — обход будет включаться сам при старте компьютера.
+          </li>
+          <li>
+            <b>Проверь:</b> нажми «🔍 Проверить» вверху этой панели.
+          </li>
+        </ol>
+        <p class="hint">
+          Перед этим включи «Безопасный DNS» в браузере (Chrome: Настройки → Конфиденциальность
+          и безопасность → Безопасный DNS → Google). Антивирус может ругаться на WinDivert —
+          это ложная тревога: добавь папку в исключения.
+        </p>
+      </div>
+
+      <div class="next-steps" role="tabpanel" data-next-panel="android" hidden>
+        <ol class="next-list">
+          <li>
+            <b>Скачай APK и установи.</b> Android спросит «Установить из неизвестных источников?» —
+            разреши для браузера, которым скачал.
+            <span class="row"><a class="btn" href="https://github.com/romanvht/ByeByeDPI/releases/latest" target="_blank" rel="noopener noreferrer">⬇ Скачать ByeByeDPI</a></span>
+          </li>
+          <li>
+            <b>Открой приложение и нажми кнопку запуска.</b> Android спросит «Разрешить
+            подключение VPN?» — нажми «ОК». Всё, обход работает: приложение само режет DPI.
+          </li>
+          <li>
+            <b>Не помогло?</b> В настройках приложения можно задать другие параметры обхода
+            (списки параметров сохраняются в самом приложении) и запустить снова.
+          </li>
+          <li>
+            <b>Важно:</b> на телефоне работает только один VPN. Если включён WARP (1.1.1.1)
+            или другой VPN — сначала выключи его.
+          </li>
+          <li>
+            <b>Проверь:</b> нажми «🔍 Проверить» вверху этой панели.
+          </li>
+        </ol>
+        <p class="hint">
+          Этот способ работает без сервера, но <b>не скрывает твой IP</b> и не открывает сайты,
+          заблокированные по IP. Нужен именно VPN с шифрованием — тогда вкладка «1.1.1.1 (WARP)».
+          Альтернатива с готовыми профилями («Auto», «YouTube», «Discord», «Telegram») —
+          <a href="https://github.com/mark3543634/Zapret-Android/releases" target="_blank" rel="noopener noreferrer">Zapret-Android</a>.
+        </p>
+      </div>
     </section>
 
     <section id="ab-link" class="panel link-panel" aria-label="Открой любую ссылку">
@@ -191,13 +360,15 @@
       </p>
       <ol class="hint">
         <li>Поставь клиент: <a href="https://github.com/hiddify/hiddify-app/releases" target="_blank" rel="noopener noreferrer">Hiddify</a> (Android/iPhone/Windows/Mac/Linux) — самый простой.</li>
-        <li>Скопируй подписку кнопкой ниже.</li>
+        <li>Нажми «➕ Добавить в Hiddify» — приложение откроется и само предложит добавить подписку. Или скопируй подписку кнопкой ниже.</li>
         <li>В клиенте: «Добавить профиль → из буфера/по ссылке» → клиент сам замерит задержки и подключит самый быстрый узел.</li>
       </ol>
       <p id="sys-status" class="hint" role="status">⏳ Системный статус ещё не проверялся…</p>
       <p id="subs-status" class="hint" role="status">📡 Каналы подписки проверяются…</p>
       <p class="row subs-copy-row">
-        <button type="button" class="btn primary" data-path="vless.txt" data-copy="https://cdn.jsdelivr.net/gh/indelingDanil/MyAppVPN-subs@output/vless.txt">📋 Скопировать подписку (VLESS, все протоколы)</button>
+        <button type="button" class="btn primary" data-sub-app="hiddify" data-sub-path="vless.txt" title="Откроет Hiddify и сама добавит подписку — останется подтвердить">➕ Добавить в Hiddify в один тап</button>
+        <button type="button" class="btn" data-sub-app="v2rayng" data-sub-path="vless.txt" title="Только Android: откроет v2rayNG и добавит подписку" hidden>➕ Добавить в v2rayNG</button>
+        <button type="button" class="btn" data-path="vless.txt" data-copy="https://cdn.jsdelivr.net/gh/indelingDanil/MyAppVPN-subs@output/vless.txt">📋 Скопировать подписку (VLESS, все протоколы)</button>
         <button type="button" class="btn" data-path="mobile.txt" data-copy="https://cdn.jsdelivr.net/gh/indelingDanil/MyAppVPN-subs@output/mobile.txt">📋 Для телефона (компактный список)</button>
         <button type="button" class="btn" data-path="reality.txt" data-copy="https://cdn.jsdelivr.net/gh/indelingDanil/MyAppVPN-subs@output/reality.txt">📋 Только Reality</button>
         <button type="button" class="btn" data-path="by-country/RU.txt" data-copy="https://cdn.jsdelivr.net/gh/indelingDanil/MyAppVPN-subs@output/by-country/RU.txt">📋 Для «белых списков» (RU-исходящие)</button>
@@ -257,13 +428,15 @@
           <b>Cloudflare 1.1.1.1 (WARP)</b>
           Бесплатный и безлимитный: приложение-VPN + шифрованный DNS.
           Самый простой старт: <a href="https://1.1.1.1/" target="_blank" rel="noopener noreferrer">1.1.1.1</a>.
+          Что нажать после установки — <a href="#ab-next">пошагово здесь</a>.
         </div>
         <div class="alt-card">
           <b>Tor Browser</b>
           Труднее всего заблокировать (есть мосты-обходы):
           <a href="https://www.torproject.org/" target="_blank" rel="noopener noreferrer">torproject.org</a>,
           мосты — <a href="https://bridges.torproject.org/" target="_blank" rel="noopener noreferrer">bridges.torproject.org</a>.
-          Медленнее VPN, но работает почти всегда.
+          Медленнее VPN, но работает почти всегда. Внутри — «Помощник подключения» (страна «Россия»):
+          Snowflake → WebTunnel → obfs4, <a href="#ab-next">шаги здесь</a>.
         </div>
         <div class="alt-card">
           <b>Psiphon</b>
@@ -343,6 +516,110 @@
           <b>Смена DNS</b>
           Если диагностика показала «подмену DNS» — начинай отсюда:
           инструкция прямо в панели «Диагностика» выше.
+        </div>
+      </div>
+
+      <h3 class="tech-head">🆕 Новые технологии 2026 — что работает в России</h3>
+      <p class="hint">
+        Коротко на 5 декабря 2026: <b>работают</b> — VLESS+REALITY/XHTTP (подписки выше), WARP по MASQUE,
+        Hysteria2/TUIC, AmneziaWG, Tor через WebTunnel, Zapret и ByeDPI; <b>перспективны</b> — AnyTLS,
+        TrustTunnel, NaiveProxy, туннель внутри видеозвонка; <b>не обход</b> — ECH;
+        <b>не рекомендуется</b> — ShadowTLS v3. Статусы — по открытым источникам и отзывам:
+        эта страница их сама не проверяет.
+      </p>
+      <div class="alt-grid">
+        <div class="alt-card">
+          <b>WARP по MASQUE (HTTP/3) <span class="badge b-ok">работает</span></b>
+          С конца 2024 приложение 1.1.1.1 само выбирает MASQUE вместо WireGuard — и там, где
+          ТСПУ режет WireGuard-рукопожатия к Cloudflare, MASQUE проходит. Если в приложении
+          есть выбор (Advanced → Connection options → Tunnel protocol) — ставь <b>MASQUE</b>.
+          Если UDP/443 зарезан, туннель откатывается на HTTP/2. Для Linux и роутеров —
+          <a href="https://github.com/Diniboy1123/usque" target="_blank" rel="noopener noreferrer">usque</a>
+          (тот же протокол, локальный SOCKS5).
+        </div>
+        <div class="alt-card">
+          <b>Hysteria2 / TUIC (QUIC, UDP 443) <span class="badge b-ok">держатся</span></b>
+          Протоколы поверх QUIC: для провайдера похожи на обычный HTTP/3-трафик. В РФ осенью
+          2026 работают там, где UDP/443 не закрыт. Нужен свой сервер; клиенты — Hiddify,
+          sing-box.
+          <a href="https://github.com/HyNetworks/hysteria" target="_blank" rel="noopener noreferrer">Hysteria2</a>,
+          <a href="https://github.com/tuic-protocol/tuic" target="_blank" rel="noopener noreferrer">TUIC</a>.
+        </div>
+        <div class="alt-card">
+          <b>AnyTLS <span class="badge b-warn">перспективно</span></b>
+          TLS-туннель со случайным дополнением пакетов (padding) — против анализа длин и пауз.
+          Обычно идёт в связке с REALITY. Поддержка: sing-box 1.12+, mihomo; для телефона
+          клиентов мало, публичных серверов почти нет — нужен свой.
+          <a href="https://sing-box.sagernet.org/configuration/outbound/anytls/" target="_blank" rel="noopener noreferrer">документация sing-box</a>.
+        </div>
+        <div class="alt-card">
+          <b>TrustTunnel (AdGuard, open source) <span class="badge b-warn">свой сервер</span></b>
+          Открытый (Apache 2.0, январь 2026) протокол: TLS поверх HTTP/2 и HTTP/3, для
+          провайдера — обычный HTTPS-сайт. Есть приложения для iOS, Android, Windows и macOS.
+          Минусы: мобильные приложения не принимают самоподписанный сертификат (нужен
+          настоящий домен), независимого аудита пока нет.
+          <a href="https://trusttunnel.org/" target="_blank" rel="noopener noreferrer">trusttunnel.org</a>,
+          <a href="https://github.com/TrustTunnel/TrustTunnel" target="_blank" rel="noopener noreferrer">репозиторий</a>.
+        </div>
+        <div class="alt-card">
+          <b>NaiveProxy <span class="badge b-warn">свой сервер</span></b>
+          Прокси на настоящем сетевом стеке Chromium: трафик неотличим от обычного Chrome,
+          по отзывам проходит ТСПУ. Ставится на свой VPS (нужен Caddy с плагином), клиенты —
+          в репозитории.
+          <a href="https://github.com/klzgrad/naiveproxy" target="_blank" rel="noopener noreferrer">klzgrad/naiveproxy</a>.
+        </div>
+        <div class="alt-card">
+          <b>Туннель внутри видеозвонка (olcRTC / Ghostlane) <span class="badge b-warn">Beta</span></b>
+          TCP поверх WebRTC: для провайдера это обычный видеозвонок в «белом» сервисе (Jitsi,
+          Яндекс Телемост, WB Stream, VK Calls, SaluteJazz, MTS Link). Нужны сервер и клиент
+          с одинаковой комнатой и ключом. Оригинальный репозиторий архивирован 30.09.2026,
+          живой форк — <a href="https://github.com/ghostlane-project/olcrtc" target="_blank" rel="noopener noreferrer">ghostlane-project/olcrtc</a>.
+          Пока это для энтузиастов.
+        </div>
+        <div class="alt-card">
+          <b>VLESS Encryption (ML-KEM-768) <span class="badge b-warn">защита, не обход</span></b>
+          Постквантовое шифрование содержимого внутри VLESS (Xray ≥ v25.9.5, команда
+          <code>xray vlessenc</code>): маскировку не улучшает, но защищает трафик от
+          расшифровки в будущем. В sing-box не поддерживается, аудита нет.
+          <a href="https://github.com/XTLS/Xray-core" target="_blank" rel="noopener noreferrer">XTLS/Xray-core</a>.
+        </div>
+        <div class="alt-card">
+          <b>ShadowTLS v3 <span class="badge b-bad">не рекомендуется</span></b>
+          Имитирует TLS-рукопожатие с сайтом-донором, но обнаруживается: в ServerFinished
+          появляются лишние 4 байта. В 2026 году в РФ его не стоит выбирать как основной
+          канал — бери VLESS+REALITY, Hysteria2 или AnyTLS.
+          <a href="https://github.com/ihciah/shadow-tls" target="_blank" rel="noopener noreferrer">ihciah/shadow-tls</a>.
+        </div>
+        <div class="alt-card">
+          <b>ECH (Encrypted Client Hello) <span class="badge b-bad">не обход</span></b>
+          Шифрует имя сайта (SNI) в TLS-рукопожатии. В России это <b>не возвращает доступ</b>:
+          ТСПУ рвёт ECH-соединения и домен <code>cloudflare-ech.com</code> с ноября 2024.
+          Включить в браузере можно, но на блокировки это не влияет.
+        </div>
+        <div class="alt-card">
+          <b>Cloudflare Worker для YouTube <span class="badge b-ok">работает</span></b>
+          Личный бесплатный Worker (около 100 тыс. запросов в день) + программа для Windows,
+          которая пускает через него только YouTube. Работает, пока доступен
+          <code>workers.dev</code>. Домен Worker никому не публикуй. Пример:
+          <a href="https://github.com/kentrugithud/YouTube-Local-Proxy" target="_blank" rel="noopener noreferrer">YouTube-Local-Proxy</a>
+          (новый маленький проект, MIT).
+        </div>
+        <div class="alt-card">
+          <b>Tor: WebTunnel, Snowflake, obfs4 <span class="badge b-ok">WebTunnel — основной</span></b>
+          Мосты Tor Browser. WebTunnel прячет трафик под обычный HTTPS-сайт и работает даже
+          на мобильном интернете; obfs4 — в основном на домашних сетях; Snowflake с весны
+          2026 нестабилен. В браузере: «Соединиться» → «Помощник подключения» → «Россия».
+          Мосты: <a href="https://bridges.torproject.org/" target="_blank" rel="noopener noreferrer">bridges.torproject.org</a>,
+          <a href="https://support.torproject.org/ru/censorship/" target="_blank" rel="noopener noreferrer">справка Tor</a>.
+        </div>
+        <div class="alt-card">
+          <b>Android: ByeDPI / Zapret без root <span class="badge b-ok">без сервера</span></b>
+          Приложение поднимает локальный VPN-режим и режет DPI на самом телефоне — без
+          сервера и без подписки. <b>IP не скрывает</b> и трафик не шифрует. Проверенный
+          вариант — <a href="https://github.com/romanvht/ByeByeDPI" target="_blank" rel="noopener noreferrer">ByeByeDPI</a>
+          (GPL-3.0). Молодой аналог — <a href="https://github.com/mark3543634/Zapret-Android" target="_blank" rel="noopener noreferrer">Zapret-Android</a>.
+          С root — модуль Zapret2 для Magisk/KernelSU: системный обход, но конфликтует
+          с AdGuard, NetGuard и AFWall+.
         </div>
       </div>
     </section>
