@@ -13,7 +13,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Download real Banshee DFF
         id: download
-        run: curl --fail --silent --show-error --location --max-time 30 -H 'Origin: https://m98978672-boop.github.io' -D /tmp/banshee-headers -o /tmp/banshee.dff 'https://gtastuff.com/api/file?name=banshee.dff&game=gta3'
+        run: |
+          curl --fail --silent --show-error --location --max-time 30 -H 'Origin: https://m98978672-boop.github.io' -D /tmp/banshee-headers -o /tmp/banshee.dff 'https://gtastuff.com/api/file?name=banshee.dff&game=gta3'
       - name: Check CORS for published site
         continue-on-error: true
         run: |
