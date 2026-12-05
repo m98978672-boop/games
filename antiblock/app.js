@@ -1788,10 +1788,11 @@ function sourceLabel(src) {
   return (src.kind === 'piped' ? 'Piped ' : 'Invidious ') + host + (src.ms != null ? ' (' + src.ms + ' мс)' : '');
 }
 
-/* Статус «играет»: через что именно пошёл поток. */
+/* Статус «играет»: через что именно пошёл поток. Подсказка «не играет — выбери
+   другое качество…» живёт в сообщении об ошибке: рядом с «✅ Видео играет» она
+   читалась как противоречие. */
 function playingStatus(cur) {
-  return '✅ Видео играет' + (cur.hlsOk ? ' через HLS' : '') + ': ' + sourceLabel(cur.info.source) +
-    '. Не играет — выбери другое качество, «Только звук» или «В клиенте».';
+  return '✅ Видео играет' + (cur.hlsOk ? ' через HLS' : '') + ': ' + sourceLabel(cur.info.source) + '.';
 }
 
 function hlsLib() {
