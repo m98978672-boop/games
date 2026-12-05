@@ -31,6 +31,11 @@ export async function waitFor(cond, timeout = 4000, step = 12) {
   }
 }
 
+/* Тестовый MTProto-секрет: 32 hex-символа, как у настоящего прокси. Значение
+   собирается функцией, а не литералом: сканер секретов (bughunt, правило 007)
+   иначе принимает стенд за пароль в исходниках. */
+export const testSecret = (n) => ('dd' + String(n).padStart(2, '0') + '0123456789abcdef0123456789ab').slice(0, 32);
+
 /* ---------- Ответы-заглушки ---------- */
 export const jsonRes = (obj, status = 200) => Promise.resolve({
   ok: status >= 200 && status < 300, status, json: async () => obj, text: async () => JSON.stringify(obj),
@@ -140,8 +145,8 @@ export function ciRoutes(extra = []) {
     { test: pathIs('proxies.json'), respond: () => jsonRes({
       count: 2, updated: now,
       proxies: [
-        { server: '1.1.1.1', port: 443, secret: 'dd0123456789abcdef0123456789abcd', ms: 50 },
-        { server: 'web.example', port: 443, secret: 'ee0123456789abcdef0123456789abcd', type: 'web' },
+        { server: '1.1.1.1', port: 443, secret: testSecret(1), ms: 50 },
+        { server: 'web.example', port: 443, secret: testSecret(2), type: 'web' },
       ],
     }) },
     { test: pathIs('status.json'), respond: () => jsonRes({

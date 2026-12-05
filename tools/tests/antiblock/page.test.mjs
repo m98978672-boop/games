@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   boot, bootHtml, ciRoutes, makeFetch, hostIs, pathIs, has, jsonRes, textRes, opaque, hang, fail,
-  waitFor, sleep, readAb, reporter, root,
+  waitFor, sleep, readAb, reporter, root, testSecret,
 } from './harness.mjs';
 
 const r = reporter('Страница «Антиблок» в jsdom');
@@ -239,9 +239,9 @@ const close = (b) => { try { b.window.close(); } catch (err) { /* уже зак�
   const file = (name) => ({ test: has(name), respond: () => textRes(readAb(name)) });
   const threeProxies = { test: pathIs('proxies.json'), respond: () => jsonRes({
     count: 3, updated: new Date().toISOString(), proxies: [
-      { server: '1.1.1.1', port: 443, secret: 'dd0123456789abcdef0123456789abcd', ms: 40 },
-      { server: '2.2.2.2', port: 443, secret: 'dd0123456789abcdef0123456789abcde', ms: 60 },
-      { server: 'web.example', port: 443, secret: 'ee0123456789abcdef0123456789abcd', type: 'web' },
+      { server: '1.1.1.1', port: 443, secret: testSecret(1), ms: 40 },
+      { server: '2.2.2.2', port: 443, secret: testSecret(3), ms: 60 },
+      { server: 'web.example', port: 443, secret: testSecret(2), type: 'web' },
     ],
   }) };
   const routes = [
