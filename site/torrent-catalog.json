@@ -6,8 +6,8 @@
     "games": 236,
     "storefront": 20,
     "collection": 216,
-    "files": 2267,
-    "totalBytes": 60583543,
+    "files": 2268,
+    "totalBytes": 60583792,
     "chunks": 429,
     "blockedFiles": 5
   },
@@ -21,11 +21,11 @@
       "play": "polycity/index.html",
       "cover": "polycity/cover.svg",
       "dir": "polycity",
-      "infoHash": "b525393c0301d6e544fc533056e9420d45eabd4bbb5801e1abb4b5f2bd6eb2fb",
-      "totalSize": 6168551,
+      "infoHash": "f7753df2e5a1e42a337efab5de382a2cf9bb66b6ca1e12c212340de7c08caeb4",
+      "totalSize": 6168800,
       "chunkSize": 262144,
       "chunkCount": 24,
-      "fileCount": 88,
+      "fileCount": 89,
       "files": [
         {
           "path": "asset-references.js",
@@ -36,6 +36,11 @@
           "path": "assets.js",
           "size": 14130,
           "sha256": "ae46ff9b90fca6d604c02ec7b8c63d80e4c99a5bb1f6559f5e9a181b364ca4b2"
+        },
+        {
+          "path": "banshee-source.js",
+          "size": 238,
+          "sha256": "98b3172821e3f7db3b04a74ea37a64cf2f169f277480fd4d5d7f22a8ca749edf"
         },
         {
           "path": "catalog.css",
@@ -114,8 +119,8 @@
         },
         {
           "path": "index.html",
-          "size": 19400,
-          "sha256": "4a570cb78883f86b452fbd776cae689958235773be6677e80878f8cbd5282a5c"
+          "size": 19401,
+          "sha256": "68c13b21562fe697598795382d986dcb40f9a7ecd8638884976715545dca62e5"
         },
         {
           "path": "indoor-life.js",
@@ -154,8 +159,8 @@
         },
         {
           "path": "main.js",
-          "size": 88850,
-          "sha256": "cf858053581a5269ce1c4d86d81629d36916108199f1da2bb3a678fae80e0181"
+          "size": 88860,
+          "sha256": "83337fa7136b08138eeba8e34f401246e2fc50b79cb6c78379108cd972922a8a"
         },
         {
           "path": "navigation.js",

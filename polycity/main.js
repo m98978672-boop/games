@@ -1,4 +1,5 @@
 import {objCarRecipe,MODEL_LIMITS} from './local-car-import.js';
+import {BANSHEE_DFF_URL} from './banshee-source.js';
 import {saveLocalModel,loadLocalModel,clearLocalModel} from './local-model-store.js';
 import { createTouchInput, bindHold } from './touch-input.js';
 import {createPoliceFire,resetPoliceFire,stepPoliceFire,POLICE_DAMAGE} from './police-fire.js';
@@ -312,7 +313,7 @@ async function downloadBanshee(){
   if(!city || !T)throw Error('Дождись загрузки города.');
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
   try{
-    const response=await fetch('https://gtastuff.com/api/file?name=banshee.dff&game=gta3',{mode:'cors',credentials:'omit',signal:controller.signal});
+    const response=await fetch(BANSHEE_DFF_URL,{mode:'cors',credentials:'omit',signal:controller.signal});
     if(!response.ok)throw Error(`Сайт вернул ошибку ${response.status}.`);
     const reader=response.body?.getReader();if(!reader)throw Error('Ответ сайта пустой.');
     const chunks=[];let size=0;

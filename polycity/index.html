@@ -6,7 +6,7 @@
 <link rel="icon" href="cover.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css?v=oneclick1">
 <script src="../shared/engine.js"></script>
 <script src="../shared/engine-bootstrap.js" defer></script>
-<script type="module" src="main.js?v=oneclick1"></script>
+<script type="module" src="main.js?v=oneclick2"></script>
 </head>
 <body>
 <header class="bar">
@@ -63,7 +63,7 @@
     <h2 id="import-title">Загрузить автомобиль</h2>
     <p>Одна кнопка пробует загрузить Banshee с GTA Stuff и установить её. Если загрузка не сработает, выбери один <b>DFF</b> или <b>OBJ</b> и, если есть, его <b>MTL</b>. Модель заменит спортивное купе на южном бульваре. Модель обрабатывается и сохраняется в этом браузере, не отправляется на сервер. Её можно удалить кнопкой ниже.</p>
     <p><a href="https://gtastuff.com/models/?game=gta3" target="_blank" rel="noopener noreferrer">Каталог GTA Stuff ↗</a> · <a href="https://gtastuff.com/viewer/" target="_blank" rel="noopener noreferrer">Конвертер / просмотрщик ↗</a></p>
-    <p>Автозагрузка зависит от доступа браузера к GTA Stuff. Можно <a href="https://gtastuff.com/api/file?name=banshee.dff&amp;game=gta3" target="_blank" rel="noopener noreferrer">скачать Banshee DFF вручную ↗</a>. Этот импорт не поддерживает TXD, ZIP или текстуры; используются цвета материалов DFF или MTL либо серый цвет. Максимум 4 МБ и 12 000 треугольников.</p>
+    <p>Автозагрузка зависит от доступа браузера к GTA Stuff. Можно <a href="https://gtastuff.com/api/file/?name=banshee.dff&amp;game=gta3" target="_blank" rel="noopener noreferrer">скачать Banshee DFF вручную ↗</a>. Этот импорт не поддерживает TXD, ZIP или текстуры; используются цвета материалов DFF или MTL либо серый цвет. Максимум 4 МБ и 12 000 треугольников.</p>
     <button id="auto-banshee" class="primary" type="button">Скачать и установить Banshee</button> <label class="import-choice">Выбрать DFF или OBJ<input id="import-files" type="file" accept=".dff,.obj,.mtl" multiple></label>
     <div class="import-options"><label>Вертикаль <select id="import-up"><option value="y">Y (обычно)</option><option value="z">Z</option></select></label><label><input type="checkbox" id="import-reverse"> Развернуть перед</label></div>
     <p id="import-status" role="status" aria-live="polite">Выбери файл после загрузки города. Исходная модель сохраняется до успешной загрузки.</p>
