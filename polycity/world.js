@@ -69,13 +69,12 @@ export function createCity(T, rng, {photoHead=null,photoBollard=null}={}) {
   function tree(ops, walls, x, y, scale = 1, broadleaf = false) {
     walls.push({ x, y, w: .48 * scale, d: .48 * scale });
     add(ops, round('cylinder', .24 * scale, 2 * scale, '#8d7363', 5), x, y, .12);
-    if (broadleaf) {
-      // Uneven clustered canopy avoids the perfect single-ball toy-tree silhouette.
-      for (const [dx,dy,r,h,col] of [[0,0,1.02,3.55,'#526c54'],[-.76,-.1,.78,3.13,'#5e7559'],[.70,.14,.81,3.22,'#4d674e'],[.05,.67,.77,3.10,'#64795c']])
-        add(ops,round('sphere',r*scale,r*1.85*scale,col,9),x+dx*scale,y+dy*scale,.12+h*scale);
-      return;
-    }
-    add(ops, round('cone', 1.7 * scale, 4.05 * scale, '#608f7b', 7), x, y, .12 + 2 * scale);
+    // Layered, uneven deciduous crowns, including parks: no giant cone trees.
+    const crown=broadleaf
+      ? [[0,0,1.02,3.55,'#526c54'],[-.76,-.1,.78,3.13,'#5e7559'],[.70,.14,.81,3.22,'#4d674e'],[.05,.67,.77,3.10,'#64795c']]
+      : [[0,0,.94,3.63,'#4d6550'],[-.60,.20,.72,3.14,'#5b7154'],[.59,-.25,.76,3.25,'#485f4b'],[-.13,-.56,.68,3.16,'#617358']];
+    for (const [dx,dy,r,h,col] of crown)
+      add(ops,round('sphere',r*scale,r*1.85*scale,col,9),x+dx*scale,y+dy*scale,.12+h*scale);
   }
   function park(ops, walls, x, y, civic) {
     add(ops, box(22, .12, 22, PARK), 0, 0, .13);
@@ -508,7 +507,7 @@ export function createCity(T, rng, {photoHead=null,photoBollard=null}={}) {
     const torso = [], arm = [], thigh = [], shin = [];
     const profile=(ops,rows,py,ph,color)=>ops.push({tool:'build.lathe',args:{profile:rows,segments:12,color},offset:[0,ph,-py]});
     profile(torso,[[.157,0],[.18,.10],[.162,.22],[.19,.39],[.215,.50],[.17,.56],[.078,.59]],0,.54,coat);
-    add(torso, box(.13, .075, .13, skin), 0, .018, 1.13);
+    profile(torso,[[.095,0],[.078,.03],[.070,.075]],.018,1.13,skin);
     if(!photoPerson) {
     profile(torso,[[.070,0],[.103,.045],[.125,.106],[.124,.193],[.104,.242],[.074,.254]],.025,1.205,skin);
     // Hair follows the same centre and taper as the skull, without a flat overhang.
@@ -522,20 +521,11 @@ export function createCity(T, rng, {photoHead=null,photoBollard=null}={}) {
     add(torso, box(.045, .009, .009, '#774f47'), 0, .144, 1.260);
     }
     for(const side of [-1,1]) {
-      add(torso,round('sphere',.079,.158,coat,10),side*.174,0,.973);
+      add(torso,round('sphere',.055,.11,coat,10),side*.174,0,.99);
       add(torso,round('sphere',.078,.156,trousers,10),side*.109,0,.505);
     }
-    // No raised collar slab: it protruded above the jacket like a board.
-    // Keep clothing detail understated and on the torso.
-
-    for(const side of [-1,1]){
-      add(torso,box(.095,.18,.025,coat),side*.10,.16,.90);
-      add(torso,box(.065,.035,.018,'#716b5d'),side*.10,.18,.89);
-    }
-    if(id!=='police' && variant%3===1){
-      add(torso,box(.055,.56,.035,'#443c35'),.11,.165,.58);
-      add(torso,box(.19,.23,.13,'#645449'),.24,-.03,.57);
-    }
+    // The former raised collar, lapels and satchel intersected the body.
+    // Leave the jacket surface clear until accessories have proper fit.
     if(id==='police'){
       add(torso,box(.26,.055,.22,'#1f344e'),0,.01,1.49);
       add(torso,box(.22,.018,.10,'#1f344e'),0,.132,1.49);
@@ -730,7 +720,7 @@ export function createCity(T, rng, {photoHead=null,photoBollard=null}={}) {
     pedestrian(`cross:${x}:${y}`, x, y - 5.4,
       t => ({ x: x - 5.15 + 10.3 * pedestrianProgress(t), y: y - 5.4, yawDeg: Math.floor(t / 30) % 2 ? 90 : -90 }),
       t => signal(t) === 'walk' ? Math.sin(t * 10) : 0,
-      ['#c49c69', skins[Math.abs(x / CELL) % 4], '#534942']);
+      ['#59655f', skins[Math.abs(x / CELL) % 4], '#534942']);
   }
   const ground = [];
   add(ground, box(SIZE, .12, SIZE, STREET), 0, 0, 0);

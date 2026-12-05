@@ -14,17 +14,23 @@ import { createCity, SPAWN, HALF, checked, blocked, inside } from '../world.js';
 const engine = createEngine({ modules: ['anim'], heightField: { width: 43, height: 35, cellSize: 10, originX: -230, originY: -170 } });
 const T = engine.tools;
 const rng = createRng(7742);
-const inspected = new Map(), entityMeshes=new Map(), crowdMeshIds=new Set();
+const inspected = new Map(), entityMeshes=new Map(), crowdMeshIds=new Set(), pedestrianBodies=[];
 let crowdEntities=0;
 const city = createCity({ build: { ...T.build, placeEntity: args=>{if(args.id.startsWith('walk-')){crowdMeshIds.add(args.mesh.id);crowdEntities++;}if(args.id==='walk-0:leg:1'||args.id==='walk-0:shin:1'||args.id==='signals:0:0')entityMeshes.set(args.id,args.mesh);return T.build.placeEntity(args);}, fromRecipe: args => {
-  if (['near:-1,0', 'far:-1,0', 'base:1,1', 'ground', 'walk-1:body'].includes(args.modelId)) inspected.set(args.modelId, args.ops);
+  if (['near:-1,0', 'far:-1,0', 'base:1,1', 'ground', 'walk-1:body', 'cross:0:0:body'].includes(args.modelId)) inspected.set(args.modelId, args.ops);
+  if (/^(walk-|cross:|npc:|customer:|police|sparring-partner|dockworker|floor-npc:|taxi-passenger).*:body$/.test(args.modelId)) pedestrianBodies.push(args);
   return T.build.fromRecipe(args);
 }}, anim: T.anim }, () => rng.next());
 
-test('одежда прохожих без торчащей светлой пластины у шеи', () => {
-  const ops=inspected.get('walk-1:body');
-  assert.ok(ops?.length);
-  assert.equal(ops.some(op=>op.args.color==='#d1c5ae' && op.args.w===.25 && op.args.h===.11),false);
+test('одежда прохожих без торчащего воротника и пересекающего тело ремня', () => {
+  assert.ok(inspected.get('cross:0:0:body'));
+  assert.ok(pedestrianBodies.length>10);
+  for (const {modelId:id,ops} of pedestrianBodies) {
+    assert.ok(ops?.length,id);
+    assert.equal(ops.some(op=>op.args.color==='#d1c5ae' && op.args.w===.25 && op.args.h===.11),false,id);
+    assert.equal(ops.some(op=>op.args.color==='#443c35' || op.args.color==='#645449'),false,id);
+    assert.equal(ops.some(op=>op.args.color==='#716b5d'),false,id);
+  }
 });
 
 test('город насчитывает 100 кварталов, безопасный старт и границы', () => {
