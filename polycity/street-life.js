@@ -9,8 +9,9 @@ export function pickResident(people, player, time) {
   return best;
 }
 export function createResident() {
-  return { delay:0, hitAt:-Infinity, yieldUntil:0, recovery:.9, balance:3 };
+  return { delay:0, hitAt:-Infinity, yieldUntil:0, startledUntil:0, recovery:.9, balance:3 };
 }
+export function startleResident(state,time) { state.startledUntil=Math.max(state.startledUntil,time+.8); }
 export function hitResident(state,time) {
   if (time-state.hitAt>4) state.balance=3;
   state.hitAt=time;
@@ -20,7 +21,7 @@ export function hitResident(state,time) {
 }
 export function stepResident(state, motion, time, dt, occupied) {
   const p=motion(time-state.delay);
-  if (time<state.hitAt+state.recovery || occupied(p.x,p.y)) {
+  if (time<state.hitAt+state.recovery || time<state.startledUntil || occupied(p.x,p.y)) {
     state.delay+=dt;
     state.yieldUntil=time+.18;
   }
@@ -34,6 +35,7 @@ export function residentAnimation(state,time,gait) {
     const stun=state.balance===0?Math.max(0,Math.min(1,age*5,(state.recovery-age)*4)):0;
     return {gait:0,lean:-29*impact+18*stun-4*settle,left:-72*impact-45*stun,right:-48*impact-38*stun,drop:.34*stun};
   }
+  if(time<state.startledUntil) return {gait:0,lean:-5,left:-34,right:-24};
   if(time<state.yieldUntil) return {gait:0,lean:0,left:-22,right:-30};
   return {gait,lean:0,left:0,right:0};
 }

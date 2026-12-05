@@ -136,7 +136,7 @@
 | `build.imageInspect` | `{ image: base64, threshold?, background? }` | Читает PNG/JPEG/BMP своим декодером: размеры, цвет фона, доля объекта, его границы |
 | `build.imageViews` | `{ image, rows?, cols? }` | Ищет лист ракурсов (2×2, 3×1); не считает сеткой кадр, где объект разрезан границей ячейки |
 | `build.imageGrid` | `{ image, rows?, cols? }` | Режет лист на плитки, каждая — готовый base64 PNG |
-| `build.photo` | `{ images: [{ image, view }], resolution?, threshold?, iso?, clean?, color? }` | Пересекает силуэты (`front`/`side`/`top`) и снимает поверхность марширующими кубами; на выходе `{ mesh, checks, report }` |
+| `build.photo` | `{ images: [{ image, view }], resolution?, threshold?, iso?, clean?, color?, projectColors? }` | Пересекает силуэты (в том числе `front`/`back`/`side`/`top`) и снимает поверхность марширующими кубами; `projectColors` переносит цвета на вершины, не создавая UV-текстуру. Если дан `back`, лицо проецируется только спереди, затылок — сзади. На выходе `{ mesh, checks, report }` |
 
 Ракурсы: `front`, `back`, `left`, `right`, `side` (= `right`), `top`, `bottom`.
 Правило: каждый ракурс отвечает за свою пару осей. Один снимок даёт

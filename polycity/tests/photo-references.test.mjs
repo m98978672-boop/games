@@ -7,7 +7,7 @@ import {PHOTO_REFERENCES,PHOTO_VIEWS,geometryIssues} from '../photo-references.j
 const checked=r=>{assert.ok(r.ok,JSON.stringify(r.error));return r.data;};
 for(const item of PHOTO_REFERENCES){
   test(`исходные PNG и диагностика объёма: ${item.name}`,async()=>{
-    const images=await Promise.all(PHOTO_VIEWS.map(async view=>{
+    const images=await Promise.all((item.views||PHOTO_VIEWS).map(async view=>{
       const image=await readFile(new URL(`../references/${item.id}-${view}.png`,import.meta.url));
       assert.equal(image.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
       return {view,image:image.toString('base64')};

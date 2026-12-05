@@ -337,7 +337,7 @@ jobs:
           # четыре секунды. Теперь есть экран «Город изучен»; тест проверяет
           # и условие конца, и кнопки экрана.
           node polycity/tests/finale.mjs
-          node --test polycity/tests/assets.test.mjs polycity/tests/world.test.mjs polycity/tests/economy.test.mjs polycity/tests/contracts.test.mjs
+          node --test polycity/tests/*.test.mjs
           node polycity/tests/mesh-audit.mjs > /tmp/polycity-mesh-audit.json
       - name: Test country-atlas (карта, реки, дороги, ИИ, старт) — 33 набора
         run: |
