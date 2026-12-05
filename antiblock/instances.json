@@ -1,0 +1,37 @@
+{
+ "updated": "2026-12-05T11:21:16.122Z",
+ "invidious": [
+  {
+   "url": "https://yt.chocolatemoo53.com",
+   "ms": 225
+  },
+  {
+   "url": "https://inv.nadeko.net",
+   "ms": 902
+  },
+  {
+   "url": "https://invidious.tiekoetter.com",
+   "ms": 946
+  }
+ ],
+ "piped": [
+  {
+   "url": "https://do.piped.video/?instance=https%3A%2F%2Fpipedapi.ducks.party",
+   "ms": 84
+  },
+  {
+   "url": "https://cf.piped.video/?instance=https%3A%2F%2Fpipedapi.ducks.party",
+   "ms": 97
+  },
+  {
+   "url": "https://piped.video/?instance=https%3A%2F%2Fpipedapi.ducks.party",
+   "ms": 98
+  }
+ ],
+ "stale": [],
+ "notes": [
+  "официальный API Piped не ответил",
+  "фронтенды переключены на запасной API https://pipedapi.ducks.party"
+ ],
+ "pipedApi": "https://pipedapi.ducks.party"
+}
