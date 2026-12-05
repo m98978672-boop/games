@@ -356,7 +356,7 @@ const close = (b) => { try { b.window.close(); } catch (err) { /* уже зак�
   r.check('ярлык плеера', Array.isArray(m.shortcuts) && m.shortcuts.some((x) => x.url === './#ab-player'));
   r.eq('иконки на месте', Array.isArray(m.icons) ? m.icons.length : 0, 3);
   const sw = readAb('sw.js');
-  r.check('SW v17', sw.includes("'antiblock-v17'"));
+  r.check('SW v18', sw.includes("'antiblock-v18'"));
   r.check('SW кэширует opener.js', sw.includes("'./opener.js'"));
   r.check('SW кэширует player.js', sw.includes("'./player.js'"));
   r.check('SW кэширует hls.min.js', sw.includes("'./vendor/hls.min.js'"));
@@ -940,5 +940,143 @@ const HLS_ONLY = {
 /* ───────── 18. Плеер: чистые функции (тот же набор, что и player.test.mjs) ───────── */
 console.log('Встроенный плеер YouTube — разбор, адреса API, выбор потока');
 await runPlayerTests(r);
+
+/* ───────── 19. «Приложение скачано — что нажать дальше» ───────── */
+{
+  const TRACE_ON = 'fl=123f45\nip=1.2.3.4\nloc=RU\nwarp=on\n';
+  const TRACE_OFF = 'fl=123f45\nip=5.6.7.8\nloc=RU\nwarp=off\n';
+  const HASH = '#%D0%90%D0%BD%D1%82%D0%B8%D0%B1%D0%BB%D0%BE%D0%BA';
+  const JSD = 'https://cdn.jsdelivr.net/gh/indelingDanil/MyAppVPN-subs@output/vless.txt';
+  // init() асинхронный: ждём, пока шаги инициализируются (вкладка запоминается в localStorage).
+  const ready = (win) => waitFor(() => win.localStorage.getItem('antiblock.nextTab') !== null
+    && win.document.querySelectorAll('#ab-cards .card').length === 11, 4000);
+  // Фолбэк «приложение не открылось» копирует ссылку и пишет тост. Считаем копирования
+  // и даём цепочке обещаний завершиться, иначе окно закроется раньше отработки.
+  const countCopies = (win) => {
+    const c = { n: 0 };
+    win.navigator.clipboard.writeText = async () => { c.n += 1; };
+    return c;
+  };
+
+  // 19а: вкладки и панели, на компьютере часть кнопок скрыта
+  let b = boot({ fetch: makeFetch(ciRoutes()), prefs: { autoCheck: false }, spy: FAST_SPY });
+  let d = b.window.document;
+  r.check('19а: шаги инициализированы', await ready(b.window));
+  r.eq('19а: пять вкладок', d.querySelectorAll('#ab-next [data-next-tab]').length, 5);
+  r.eq('19а: пять панелей', d.querySelectorAll('#ab-next [data-next-panel]').length, 5);
+  r.eq('19а: по умолчанию открыт WARP', d.querySelector('[data-next-panel="warp"]').hasAttribute('hidden'), false);
+  r.eq('19а: остальные панели скрыты', [...d.querySelectorAll('#ab-next [data-next-panel]')].filter((p) => p.hasAttribute('hidden')).length, 4);
+  r.eq('19а: v2rayNG и «Открыть приложение» скрыты не на Android',
+    d.querySelector('#ab-next [data-sub-app="v2rayng"]').hasAttribute('hidden') && d.querySelector('[data-open-warp]').hasAttribute('hidden'), true);
+  r.check('19а: у WARP есть шаг про MASQUE', /Tunnel protocol/.test(d.querySelector('[data-next-panel="warp"]').textContent));
+  d.querySelector('[data-next-tab="tor"]').click();
+  r.eq('19а: вкладка Tor открыта', d.querySelector('[data-next-panel="tor"]').hasAttribute('hidden'), false);
+  r.eq('19а: панель WARP скрыта', d.querySelector('[data-next-panel="warp"]').hasAttribute('hidden'), true);
+  r.check('19а: у Tor есть письмо за мостом', /mailto:frontdesk@torproject\.org/.test(d.querySelector('[data-next-panel="tor"]').innerHTML));
+  r.eq('19а: вкладка выбрана', d.querySelector('[data-next-tab="tor"]').getAttribute('aria-selected'), 'true');
+  r.eq('19а: выбор запомнен', b.window.localStorage.getItem('antiblock.nextTab'), 'tor');
+  r.eq('19а: ошибок JS нет', jsErrors(b.errors).length, 0, b.errors.join(' | '));
+  close(b);
+
+  // 19б: Android — кнопки видны, подписка уходит глубокой ссылкой
+  b = boot({ fetch: makeFetch(ciRoutes()), prefs: { autoCheck: false }, spy: FAST_SPY, ua: ANDROID });
+  d = b.window.document;
+  r.check('19б: шаги инициализированы', await ready(b.window));
+  const copies = countCopies(b.window);
+  r.eq('19б: v2rayNG виден на Android', d.querySelector('#ab-next [data-sub-app="v2rayng"]').hasAttribute('hidden'), false);
+  r.eq('19б: «Открыть приложение» видно на Android', d.querySelector('[data-open-warp]').hasAttribute('hidden'), false);
+  d.querySelector('#ab-next [data-sub-app="hiddify"]').click();
+  r.check('19б: Hiddify получает подписку', await waitFor(() => b.window.__launches.length === 1 && copies.n === 1, 2000), JSON.stringify(b.window.__launches));
+  r.eq('19б: ссылка Hiddify', b.window.__launches[0] && b.window.__launches[0].schemes[0], 'hiddify://import/' + JSD + HASH);
+  r.check('19б: фолбэк скопировал ссылку', /ссылка на подписку скопирована/.test(d.getElementById('ab-toast').textContent), d.getElementById('ab-toast').textContent);
+  d.querySelector('#ab-next [data-sub-app="v2rayng"]').click();
+  r.check('19б: v2rayNG получает подписку', await waitFor(() => b.window.__launches.length === 2 && copies.n === 2, 2000), JSON.stringify(b.window.__launches));
+  r.eq('19б: ссылка v2rayNG', b.window.__launches[1] && b.window.__launches[1].schemes[0],
+    'v2rayng://install-sub?url=' + encodeURIComponent(JSD) + HASH);
+  d.querySelector('[data-open-warp]').click();
+  r.check('19б: WARP открывается по пакету', await waitFor(() => b.window.__launches.length === 3, 2000), JSON.stringify(b.window.__launches));
+  r.check('19б: intent с пакетом 1.1.1.1', /package=com\.cloudflare\.onedotonedotonedotone/.test(b.window.__launches[2] && b.window.__launches[2].schemes[0]));
+  r.check('19б: фолбэк на официальный сайт', await waitFor(() => b.window.__navs.length === 1, 3000), JSON.stringify(b.window.__navs));
+  r.eq('19б: официальный сайт', b.window.__navs[0], 'https://1.1.1.1/');
+  await sleep(60); // тосты фолбэка дожимаются
+  r.eq('19б: ошибок JS нет', jsErrors(b.errors).length, 0, b.errors.join(' | '));
+  close(b);
+
+  // 19в: «Проверить» — вердикт по WARP + YouTube + Telegram
+  const okRoutes = ciRoutes([
+    { test: hostIs('1.1.1.1'), respond: () => textRes(TRACE_ON) },
+    { test: hostIs('www.youtube.com'), respond: () => opaque() },
+    { test: hostIs('web.telegram.org'), respond: () => opaque() },
+  ]);
+  b = boot({ fetch: makeFetch(okRoutes), prefs: { autoCheck: false }, spy: FAST_SPY });
+  d = b.window.document;
+  r.check('19в: шаги инициализированы', await ready(b.window));
+  d.getElementById('ab-next-check').click();
+  r.check('19в: всё работает', await waitFor(() => /✅ Всё работает: WARP включён/.test(d.getElementById('ab-next-status').textContent), 4000),
+    d.getElementById('ab-next-status').textContent);
+  r.check('19в: статус WARP наверху обновился', /WARP уже включён/.test(d.getElementById('ab-vpn-status').textContent), d.getElementById('ab-vpn-status').textContent);
+  r.eq('19в: кнопка снова активна', d.getElementById('ab-next-check').disabled, false);
+  r.eq('19в: ошибок JS нет', jsErrors(b.errors).length, 0, b.errors.join(' | '));
+  close(b);
+
+  const offRoutes = ciRoutes([{ test: hostIs('1.1.1.1'), respond: () => textRes(TRACE_OFF) }]);
+  b = boot({ fetch: makeFetch(offRoutes), prefs: { autoCheck: false }, spy: FAST_SPY });
+  d = b.window.document;
+  r.check('19в: шаги инициализированы (WARP выключен)', await ready(b.window));
+  d.getElementById('ab-next-check').click();
+  r.check('19в: не работает — говорит, что нажать',
+    await waitFor(() => /❌ Пока не работает: WARP не включён/.test(d.getElementById('ab-next-status').textContent), 4000),
+    d.getElementById('ab-next-status').textContent);
+  close(b);
+
+  const blindRoutes = ciRoutes([
+    { test: hostIs('www.youtube.com'), respond: () => opaque() },
+    { test: hostIs('web.telegram.org'), respond: () => opaque() },
+  ]);
+  b = boot({ fetch: makeFetch(blindRoutes), prefs: { autoCheck: false }, spy: FAST_SPY });
+  d = b.window.document;
+  r.check('19в: шаги инициализированы (trace недоступен)', await ready(b.window));
+  d.getElementById('ab-next-check').click();
+  r.check('19в: статус WARP не прочитать — честно',
+    await waitFor(() => /Статус WARP с этой страницы не прочитать/.test(d.getElementById('ab-next-status').textContent), 4000),
+    d.getElementById('ab-next-status').textContent);
+  close(b);
+
+  // 19г: подписка уходит с того канала, который жив (зеркало вместо jsDelivr)
+  const mirrorRoutes = ciRoutes([
+    { test: has('raw.githubusercontent.com/indelingDanil/MyAppVPN-subs/output/mobile.txt'), respond: () => textRes('vless://a\nvless://b\nvless://c\n') },
+  ]);
+  b = boot({ fetch: makeFetch(mirrorRoutes), prefs: { autoCheck: false }, spy: FAST_SPY });
+  d = b.window.document;
+  r.check('19г: шаги инициализированы', await ready(b.window));
+  const copies19g = countCopies(b.window);
+  r.check('19г: кнопка подписки переключилась на зеркало',
+    await waitFor(() => (d.querySelector('#subs [data-path="vless.txt"]').getAttribute('data-copy') || '').indexOf('raw.githubusercontent.com') >= 0, 4000),
+    d.querySelector('#subs [data-path="vless.txt"]').getAttribute('data-copy'));
+  d.querySelector('#subs [data-sub-app="hiddify"]').click();
+  r.check('19г: Hiddify получает адрес зеркала', await waitFor(() => b.window.__launches.length === 1 && copies19g.n === 1, 2000), JSON.stringify(b.window.__launches));
+  r.check('19г: в ссылке — зеркало',
+    /^hiddify:\/\/import\/https:\/\/raw\.githubusercontent\.com\/indelingDanil\/MyAppVPN-subs\/output\/vless\.txt#/.test(b.window.__launches[0] && b.window.__launches[0].schemes[0]),
+    JSON.stringify(b.window.__launches[0]));
+  await sleep(60); // тост фолбэка дожимается
+  r.eq('19г: ошибок JS нет', jsErrors(b.errors).length, 0, b.errors.join(' | '));
+  close(b);
+
+  // 19д: новые технологии 2026 — карточки и честные статусы
+  b = boot({ fetch: makeFetch(ciRoutes()), prefs: { autoCheck: false } });
+  d = b.window.document;
+  r.check('19д: страница инициализирована', await ready(b.window));
+  r.eq('19д: карточек инструментов', d.querySelectorAll('#ab-tools .alt-card').length, 26);
+  const tools = d.getElementById('ab-tools').textContent;
+  ['MASQUE', 'Hysteria2', 'TUIC', 'AnyTLS', 'TrustTunnel', 'NaiveProxy', 'olcRTC', 'ML-KEM-768', 'ShadowTLS', 'ECH',
+    'Cloudflare Worker', 'WebTunnel', 'ByeDPI'].forEach((t) => {
+    r.check('19д: есть «' + t + '»', tools.indexOf(t) >= 0);
+  });
+  r.eq('19д: честные статусы у новых карточек', d.querySelectorAll('#ab-tools .alt-card .badge').length, 12);
+  r.eq('19д: «не рекомендуется» и «не обход»', d.querySelectorAll('#ab-tools .alt-card .badge.b-bad').length, 2);
+  r.check('19д: есть сводка «что работает»', /Коротко на 5 декабря 2026/.test(tools));
+  r.eq('19д: ошибок JS нет', jsErrors(b.errors).length, 0, b.errors.join(' | '));
+  close(b);
+}
 
 r.done();
