@@ -9,7 +9,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230e0e14'/%3E%3Cpath d='M10 8l14 8-14 8z' fill='%232688eb'/%3E%3C/svg%3E">
 <!-- Движок RatCore — до всех своих скриптов (правило репозитория) -->
 <script src="../shared/engine.js"></script>
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body class="locked">
 
@@ -77,6 +77,7 @@
         <span class="side-heading">Моя библиотека</span>
         <button class="side-nav" type="button" data-nav="favorites"><span class="side-ico">★</span> Избранное <span class="nav-count" id="fav-count" hidden>0</span></button>
         <button class="side-nav" type="button" data-nav="later"><span class="side-ico">◷</span> Смотреть позже <span class="nav-count" id="later-count" hidden>0</span></button>
+        <button class="side-nav" type="button" data-nav="queue"><span class="side-ico">☰</span> Очередь <span class="nav-count" id="queue-count" hidden>0</span></button>
         <button class="side-nav" type="button" data-nav="history"><span class="side-ico">↺</span> История <span class="nav-count" id="hist-count" hidden>0</span></button>
         <button class="side-nav" type="button" data-nav="local"><span class="side-ico">💾</span> Сохранённые</button>
       </div>
@@ -96,6 +97,27 @@
     <!-- Контентная часть -->
     <div class="portal-content">
       <main id="view-home">
+        <!-- Флагманский баннер Spotlight (главное видео выдачи) -->
+        <section class="hero" id="hero-spotlight" hidden aria-label="Рекомендуемое видео">
+          <div class="hero-bg" id="hero-bg" aria-hidden="true"></div>
+          <div class="hero-shade" aria-hidden="true"></div>
+          <div class="hero-inner">
+            <div class="hero-copy">
+              <div class="hero-badges" id="hero-badges"></div>
+              <h2 class="hero-title" id="hero-title"></h2>
+              <p class="hero-meta" id="hero-meta"></p>
+              <div class="hero-actions">
+                <button class="btn btn-primary" id="hero-play" type="button">▶ Смотреть сейчас</button>
+                <button class="btn" id="hero-queue" type="button">＋ В очередь</button>
+                <button class="btn btn-ghost" id="hero-fav" type="button">★ Избранное</button>
+              </div>
+            </div>
+            <div class="hero-thumb-wrap" id="hero-thumb-wrap">
+              <img id="hero-thumb" alt="" width="480" height="270">
+            </div>
+          </div>
+        </section>
+
         <!-- Полоса всех категорий + фильтры -->
         <section class="catalog-section" aria-labelledby="catalog-title">
           <div class="section-top">
@@ -167,11 +189,14 @@
               </label>
             </div>
             <div class="controls-right">
-              <button class="mini-btn" id="copy-selection-link" type="button" title="Скопировать ссылку на текущую выдачу">⧉ Ссылка поиска</button>
+              <button class="mini-btn" id="btn-view-density" type="button" title="Переключить вид: сетка / список">☰ Список</button>
+              <button class="mini-btn" id="btn-shorts-modal" type="button" title="Открыть вертикальную ленту Shorts">▯ Лента Shorts</button>
+              <button class="mini-btn" id="copy-selection-link" type="button" title="Скопировать ссылку на текущую выдачу">⧉ Ссылка</button>
               <button class="mini-btn" id="reset-filters-inline" type="button" hidden>✕ Сбросить</button>
             </div>
           </div>
 
+          <div class="trending-strip" id="trending-strip" role="group" aria-label="Популярные запросы"></div>
           <div class="tag-strip" id="tag-chips" role="group" aria-label="Быстрые теги"></div>
           <div class="active-pills" id="active-pills"></div>
           <div class="compact-empty" id="url-quick-bar" hidden>
@@ -200,6 +225,7 @@
               <button class="btn btn-sm btn-ghost" id="web-refresh" type="button">↻ Обновить</button>
             </div>
           </div>
+          <div class="engine-stats-bar" id="engine-stats-bar" hidden role="group" aria-label="Фильтр по источнику"></div>
           <div class="feed-notices" id="web-notices" hidden></div>
           <div class="grid" id="web-grid"></div>
           <div class="load-more-wrap" id="load-more-wrap" hidden>
@@ -254,14 +280,16 @@
 
         <div class="watch-layout" id="watch-layout">
           <div class="watch-main">
-            <!-- Встроенный iframe-плеер для видео из интернета (PeerTube, Archive, YouTube, VK, Rutube, Vimeo) -->
-            <div class="embed-player" id="embed-wrap" hidden>
-              <iframe id="embed-frame" title="Видеоплеер" allowfullscreen
-                      allow="autoplay; fullscreen; picture-in-picture; encrypted-media"></iframe>
-            </div>
+            <div class="player-stage">
+              <div class="ambient-glow" id="ambient-glow" aria-hidden="true"></div>
+              <!-- Встроенный iframe-плеер для видео из интернета (YouTube, Dailymotion, PeerTube, Odysee, Archive, VK, Rutube, Vimeo) -->
+              <div class="embed-player" id="embed-wrap" hidden>
+                <iframe id="embed-frame" title="Видеоплеер" allowfullscreen
+                        allow="autoplay; fullscreen; picture-in-picture; encrypted-media"></iframe>
+              </div>
 
-            <!-- Собственный HTML5 плеер для MP4/WebM и локальных файлов -->
-            <div class="player" id="player">
+              <!-- Собственный HTML5 плеер для MP4/WebM и локальных файлов -->
+              <div class="player" id="player">
               <video id="video" playsinline preload="metadata"></video>
 
               <button class="player-bigplay" id="bigplay" type="button" aria-label="Смотреть">
@@ -315,11 +343,20 @@
                 </div>
               </div>
             </div>
+            </div>
+
+            <!-- Панель выбора зеркала плеера (YouTube / Invidious / Piped) -->
+            <div class="embed-mirrors" id="embed-mirrors" hidden>
+              <span class="embed-mirrors-label">Плеер:</span>
+              <button class="mini-btn is-active" type="button" data-mirror="main">Основной</button>
+              <button class="mini-btn" type="button" data-mirror="invidious">Зеркало Invidious</button>
+              <button class="mini-btn" type="button" data-mirror="piped">Зеркало Piped</button>
+            </div>
 
             <div class="watch-header">
               <h1 class="watch-title" id="watch-title"></h1>
               <div class="watch-meta">
-                <span class="channel-badge" id="watch-channel"></span>
+                <button type="button" class="channel-badge channel-btn" id="watch-channel" title="Найти все видео канала"></button>
                 <span id="watch-views"></span><span class="dot" aria-hidden="true">•</span>
                 <span id="watch-age"></span><span class="dot" aria-hidden="true">•</span>
                 <span id="watch-rating"></span>
@@ -330,6 +367,8 @@
               <button class="btn btn-chip" id="act-like" type="button" aria-pressed="false">♥ <span>Нравится</span> <b id="like-count"></b></button>
               <button class="btn btn-chip" id="act-fav" type="button" aria-pressed="false">★ В избранное</button>
               <button class="btn btn-chip" id="act-later" type="button" aria-pressed="false">◷ Смотреть позже</button>
+              <button class="btn btn-chip" id="act-queue" type="button">＋ В очередь</button>
+              <button class="btn btn-chip" id="act-mini" type="button" title="Свернуть в мини-плеер и продолжить поиск">▣ Мини-плеер</button>
               <button class="btn btn-chip" id="act-save-web" type="button" hidden>💾 Сохранить в мои</button>
               <button class="btn btn-chip" id="act-share" type="button">⤴ Поделиться</button>
               <button class="btn btn-chip" id="act-share-time" type="button">⏱ С таймкодом</button>
@@ -341,9 +380,33 @@
               <div class="watch-tags" id="watch-tags"></div>
               <p class="keys-hint" id="keys-hint">Клавиши HTML5-плеера: <kbd>пробел</kbd> пауза · <kbd>←</kbd><kbd>→</kbd> ±5 с · <kbd>J</kbd>/<kbd>L</kbd> ±10 с · <kbd>T</kbd> театр · <kbd>F</kbd> весь экран · <kbd>M</kbd> звук</p>
             </div>
+
+            <!-- Локальные заметки и таймкоды к видео -->
+            <div class="watch-notes">
+              <div class="watch-notes-head">
+                <h3>Заметки и таймкоды</h3>
+                <span class="watch-notes-sub">Сохраняются локально в браузере</span>
+              </div>
+              <form class="notes-form" id="notes-form">
+                <input id="note-input" type="text" maxlength="240" placeholder="Добавить заметку к текущему моменту…">
+                <button class="btn btn-sm btn-primary" type="submit">＋ Сохранить</button>
+              </form>
+              <div class="notes-list" id="notes-list"></div>
+            </div>
           </div>
 
           <aside class="watch-side" aria-labelledby="next-title">
+            <div class="queue-panel" id="queue-panel" hidden>
+              <div class="queue-panel-head">
+                <h3>Очередь воспроизведения</h3>
+                <div class="queue-panel-acts">
+                  <button class="mini-btn" id="queue-shuffle" type="button" title="Перемешать">🔀</button>
+                  <button class="mini-btn" id="queue-clear" type="button" title="Очистить">✕</button>
+                </div>
+              </div>
+              <div class="side-list" id="queue-list"></div>
+            </div>
+
             <h2 id="next-title">Похожие видео</h2>
             <div class="side-list" id="side-list"></div>
             <h2 class="watch-side-sub">Найти на других площадках</h2>
@@ -355,8 +418,8 @@
       <footer class="footer">
         <div class="footer-row">
           <div>
-            <p class="footer-brand"><b>AfterDark Видео</b> — открытый видеопортал и мета-поиск по интернету без цензуры.</p>
-            <p class="footer-fine">Живой поиск идёт напрямую из браузера по PeerTube (SepiaSearch), Internet Archive, Wikimedia Commons + ссылки на VK Видео, Mail.ru Видео, Яндекс, YouTube, Rutube и ваши источники.</p>
+            <p class="footer-brand"><b>AfterDark Видео</b> — универсальный видеопортал и мгновенный поиск по всему интернету.</p>
+            <p class="footer-fine">Живой потоковый поиск по YouTube (Piped + Invidious), Dailymotion, Apple HD, PeerTube, Odysee, Internet Archive, Wikimedia, Rutube, Coub + прямые ссылки на все видеохостинги и ваши источники.</p>
           </div>
           <div class="engine-hud-slot" data-engine-badge></div>
         </div>
@@ -507,11 +570,50 @@
   </div>
 </dialog>
 
+<!-- Плавающий мини-плеер (как в YouTube / VK Видео) -->
+<div class="mini-player" id="mini-player" hidden aria-label="Мини-плеер">
+  <div class="mini-player-head">
+    <span class="mini-player-title" id="mini-title"></span>
+    <div class="mini-player-btns">
+      <button class="mini-btn" id="mini-expand" type="button" title="Развернуть">⤢</button>
+      <button class="mini-btn" id="mini-close" type="button" title="Закрыть">✕</button>
+    </div>
+  </div>
+  <div class="mini-player-body">
+    <iframe id="mini-frame" title="Мини-плеер" allowfullscreen allow="autoplay; fullscreen; picture-in-picture" hidden></iframe>
+    <video id="mini-video" controls playsinline hidden></video>
+  </div>
+</div>
+
+<!-- Полноэкранная вертикальная лента Shorts / Reels -->
+<div class="shorts-modal" id="shorts-modal" hidden role="dialog" aria-modal="true" aria-label="Лента коротких видео">
+  <div class="shorts-topbar">
+    <span class="shorts-counter" id="shorts-counter">1 / 1</span>
+    <button class="btn btn-sm" id="shorts-close" type="button">✕ Закрыть ленту</button>
+  </div>
+  <div class="shorts-stage" id="shorts-stage">
+    <div class="shorts-media" id="shorts-media"></div>
+    <div class="shorts-info">
+      <h3 id="shorts-title"></h3>
+      <p id="shorts-channel"></p>
+      <div class="shorts-actions">
+        <button class="btn btn-sm btn-primary" id="shorts-open-full" type="button">▶ Открыть плеер</button>
+        <button class="btn btn-sm" id="shorts-fav" type="button">★ Избранное</button>
+        <button class="btn btn-sm" id="shorts-queue" type="button">＋ В очередь</button>
+      </div>
+    </div>
+  </div>
+  <div class="shorts-nav">
+    <button class="btn" id="shorts-prev" type="button">↑ Предыдущее</button>
+    <button class="btn btn-primary" id="shorts-next" type="button">↓ Следующее</button>
+  </div>
+</div>
+
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="catalog.js?v=5"></script>
-<script src="linkgen.js?v=5"></script>
-<script src="app.js?v=5"></script>
+<script src="catalog.js?v=6"></script>
+<script src="linkgen.js?v=6"></script>
+<script src="app.js?v=6"></script>
 <script src="../shared/engine-bootstrap.js" defer></script>
 </body>
 </html>
