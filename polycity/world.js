@@ -558,6 +558,7 @@ export function createCity(T, rng, {photoHead=null,photoBollard=null}={}) {
         const f=Math.exp(-(t-sparPose.hitAt)*3)*Math.sin(Math.min(1,(t-sparPose.hitAt)/.08)*Math.PI/2);
         return {...a,gait:0,lean:-25*f,left:-65*f,right:-45*f};
       }
+      if(id==='police' && officer.aiming) return {...a,gait:0,lean:6,left:-76,right:-82};
       if(combat?.mode==='pursue' && t>=state.hitAt+state.recovery){
         const wind=combat.strikeAt?Math.max(0,1-(combat.strikeAt-t)/.55):0;
         return {...a,lean:5+wind*9,left:-45,right:-35-wind*80};
