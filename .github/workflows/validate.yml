@@ -207,6 +207,10 @@ jobs:
         run: node game-base/tests/analog.mjs
       - name: Test game analog diff (копия ассетов/кода ловится)
         run: node game-base/tests/analog-diff.mjs
+      - name: Test assets vault (реестр, sha256, атрибуция, NC-условия)
+        run: node assets-vault/tests/assets-vault.mjs
+      - name: Test assets license reader (NC/ND/SA/BY по букве лицензии)
+        run: node assets-vault/tests/license-decision.mjs
       - name: Install Frontline Command test dependencies
         run: npm ci --prefix frontline-command --no-audit --no-fund
       - name: Test Frontline Command (логика, симуляция, производительность)
