@@ -986,8 +986,12 @@ async function buildPlayRows(limit) {
 
     /* Длинное руководство режем по границе предложения: обрывок посреди
        слова учит модели обрезать ответ. Остаток уходит отдельным примером
-       с пометкой «продолжение», чтобы ничего не потерялось. */
+       с пометкой «продолжение», чтобы ничего не потерялось.
+       Короткий хвост (строка таблицы, одно слово) отдельным примером не
+       становится — он дописывается к предыдущей части: ответ из одного
+       символа учит модель обрывать текст. */
     const LIMIT = 1900;
+    const TAIL_MIN = 120;
     const parts = [];
     if (full.length <= LIMIT) parts.push(full);
     else {
@@ -998,10 +1002,15 @@ async function buildPlayRows(limit) {
         if (cut <= 0) cut = Math.min(LIMIT, rest.length);
         parts.push(rest.slice(0, cut + 1).trim());
         rest = rest.slice(cut + 1).trim();
+        if (rest.length && rest.length < TAIL_MIN) {
+          parts[parts.length - 1] += ' ' + rest;
+          rest = '';
+        }
       }
     }
 
     for (let p = 0; p < parts.length; p++) {
+      if (parts[p].length < 20) continue; // страховка: пример с крошечным ответом не нужен
       rows.push({
         system,
         user: p === 0
