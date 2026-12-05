@@ -407,11 +407,18 @@ el.btnViewDensity?.addEventListener('click', () => {
 });
 
 /* ---------------- полоса трендовых запросов ---------------- */
+function normalizeTrendItem(t) {
+  if (typeof t === 'string') return { label: t, q: t };
+  return { label: String(t?.label || t?.q || ''), q: String(t?.q || t?.label || '') };
+}
+
 function renderTrendingStrip() {
   if (!el.trendingStrip || !LinkGen?.TRENDING_QUERIES) return;
-  el.trendingStrip.innerHTML = LinkGen.TRENDING_QUERIES.map((t) =>
-    `<button type="button" class="trend-chip" data-trend="${esc(t.q)}">🔥 ${esc(t.label)}</button>`
-  ).join('');
+  el.trendingStrip.innerHTML = LinkGen.TRENDING_QUERIES.map((raw) => {
+    const t = normalizeTrendItem(raw);
+    if (!t.q) return '';
+    return `<button type="button" class="trend-chip" data-trend="${esc(t.q)}">🔥 ${esc(t.label)}</button>`;
+  }).join('');
 }
 renderTrendingStrip();
 el.trendingStrip?.addEventListener('click', (e) => {
@@ -483,8 +490,9 @@ function buildSuggestHTML(q, remoteSuggestions = []) {
         items.push({ kind: 'История', label: `↺ ${h}`, action: 'search', val: h });
       }
     }
-    for (const t of (LinkGen?.TRENDING_QUERIES || []).slice(0, 5)) {
-      items.push({ kind: 'В тренде', label: `🔥 ${t.label}`, action: 'search', val: t.q });
+    for (const raw of (LinkGen?.TRENDING_QUERIES || []).slice(0, 5)) {
+      const t = normalizeTrendItem(raw);
+      if (t.q) items.push({ kind: 'В тренде', label: `🔥 ${t.label}`, action: 'search', val: t.q });
     }
   } else {
     items.push({
@@ -554,6 +562,8 @@ el.searchSuggest?.addEventListener('mousedown', (e) => {
     el.search.value = sugVal;
     el.searchClear.hidden = !sugVal;
     recordSearchHistory(sugVal);
+    if (['favorites', 'later', 'queue', 'history', 'local', 'links'].includes(state.nav)) setNav('home', false);
+    if (state.mode === 'videos' || state.mode === 'links') setViewMode('all', false);
     if (!el.viewWatch.hidden) location.hash = LinkGen ? LinkGen.buildFilterHash(state) : '#/';
     else renderAll(true);
   } else if (sugAct === 'cat') {
@@ -1246,6 +1256,8 @@ el.searchForm.addEventListener('submit', (e) => {
   state.query = el.search.value.trim();
   recordSearchHistory(state.query);
   if (playPastedUrl(state.query)) return;
+  if (state.query && ['favorites', 'later', 'queue', 'history', 'local', 'links'].includes(state.nav)) setNav('home', false);
+  if (state.query && (state.mode === 'videos' || state.mode === 'links')) setViewMode('all', false);
   if (!el.viewWatch.hidden) location.hash = LinkGen ? LinkGen.buildFilterHash(state) : '#/';
   else renderAll(true);
 });
@@ -1255,6 +1267,8 @@ el.search.addEventListener('input', () => {
   clearTimeout(searchTimer);
   searchTimer = setTimeout(() => {
     state.query = el.search.value.trim();
+    if (state.query && ['favorites', 'later', 'queue', 'history', 'local', 'links'].includes(state.nav)) setNav('home', false);
+    if (state.query && (state.mode === 'videos' || state.mode === 'links')) setViewMode('all', false);
     if (el.viewWatch.hidden) renderAll(true);
   }, 420);
 });
@@ -1397,7 +1411,7 @@ function renderSide() {
     if (relatedAbort) relatedAbort.abort();
     relatedAbort = new AbortController();
     const watchId = current.id;
-    LinkGen.searchRelatedVideos(current, relatedAbort.signal).then((rel) => {
+    LinkGen.searchRelatedVideos(current, state.uncensored, relatedAbort.signal).then((rel) => {
       if (!current || current.id !== watchId || !Array.isArray(rel) || !rel.length) return;
       for (const r of rel) webVideosById.set(r.id, r);
       const merged = [];
