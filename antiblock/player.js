@@ -387,10 +387,16 @@ const PROVIDERS = {
    Запускаем по parallel штук одновременно и берём первый внятный ответ; не
    ответил никто — следующая партия. Общий бюджет deadlineMs не даёт ждать
    дольше заданного: страница не зависает, если инстансы молчат. */
+/* Опрос инстансов партиями. Возвращает первый ответивший источник, а вместе с
+   ним — остальные ответившие из той же партии (alts) и обещание с остальными
+   партиями (more): если первый источник не заиграет, плееру есть на что
+   переключиться, не повторяя запросы. opts.max — сколько источников нужно
+   всего (по умолчанию 1: только первый). */
 async function fetchFirst(candidates, makeJob, opts) {
   const o = opts || {};
   const parallel = Math.max(1, o.parallel || 3);
   const deadline = o.deadlineMs || 15000;
+  const max = Math.max(1, o.max || 1);
   const t0 = Date.now();
   const jobs = [];
   (candidates || []).forEach((c) => {
@@ -400,28 +406,47 @@ async function fetchFirst(candidates, makeJob, opts) {
     const j = makeJob(p, base);
     if (j && j.url) jobs.push({ c: c, url: j.url, norm: j.norm });
   });
+  const probe = async (j, budgetMs) => {
+    const started = Date.now();
+    const data = await fetchJson(j.url, {
+      fetchImpl: o.fetchImpl,
+      timeoutMs: Math.min(o.timeoutMs || 8000, Math.max(budgetMs, 500)),
+    });
+    if (data === null || data === undefined) return null;
+    const v = j.norm(data, j.c.base);
+    if (v === null || v === undefined) return null;
+    return { value: v, source: { kind: j.c.kind, base: j.c.base, ms: Date.now() - started } };
+  };
+  const withSource = (h) => Object.assign(h.value, { source: h.source });
+  const rest = async (from, need) => {
+    const out = [];
+    for (let i = from; i < jobs.length && out.length < need; i += parallel) {
+      const left = deadline - (Date.now() - t0);
+      if (left <= 0) break;
+      const res = await Promise.all(jobs.slice(i, i + parallel).map((j) => probe(j, left)));
+      res.forEach((h) => { if (h && out.length < need) out.push(withSource(h)); });
+    }
+    return out;
+  };
   for (let i = 0; i < jobs.length; i += parallel) {
     const left = deadline - (Date.now() - t0);
     if (left <= 0) break;
-    const batch = jobs.slice(i, i + parallel);
-    const res = await Promise.all(batch.map(async (j) => {
-      const started = Date.now();
-      const data = await fetchJson(j.url, {
-        fetchImpl: o.fetchImpl,
-        timeoutMs: Math.min(o.timeoutMs || 8000, Math.max(left, 500)),
-      });
-      if (data === null || data === undefined) return null;
-      const v = j.norm(data, j.c.base);
-      if (v === null || v === undefined) return null;
-      return { value: v, source: { kind: j.c.kind, base: j.c.base, ms: Date.now() - started } };
-    }));
-    const hit = res.find(Boolean);
-    if (hit) return hit;
+    const res = await Promise.all(jobs.slice(i, i + parallel).map((j) => probe(j, left)));
+    const hits = res.filter(Boolean);
+    if (!hits.length) continue;
+    const alts = hits.slice(1, max).map(withSource);
+    const need = max - 1 - alts.length;
+    return {
+      value: hits[0].value,
+      source: hits[0].source,
+      alts: alts,
+      more: need > 0 && i + parallel < jobs.length ? rest(i + parallel, need) : null,
+    };
   }
   return null;
 }
 
-/* Инфо о видео: { …, source: { kind, base, ms } } или null. */
+/* Инфо о видео: { …, source: { kind, base, ms }, alts: [инфо], more: Promise<[инфо]> } или null. */
 async function fetchVideo(candidates, id, opts) {
   const vid = String(id || '');
   if (!VIDEO_ID_RE.test(vid)) return null;
@@ -429,7 +454,7 @@ async function fetchVideo(candidates, id, opts) {
     url: p.videoUrl(base, vid),
     norm: (data) => p.normVideo(data, base, vid),
   }), opts);
-  return hit ? Object.assign(hit.value, { source: hit.source }) : null;
+  return hit ? Object.assign(hit.value, { source: hit.source, alts: hit.alts, more: hit.more }) : null;
 }
 
 /* Поиск: { items: [...], source } или null. */

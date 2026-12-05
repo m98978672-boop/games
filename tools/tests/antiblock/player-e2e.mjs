@@ -120,6 +120,25 @@ async function waitPlaying(page, timeoutMs) {
   return { ok: false, state: st };
 }
 
+/* После смены качества или «Только звук» поток перезапускается: сначала ждём
+   сброса (новый src, пауза, время с начала), потом — что видео снова играет.
+   Если сброса не было (HLS переключил уровень без перезапуска) — просто играет. */
+async function waitSwitched(page, timeoutMs) {
+  const before = await page.evaluate(readState);
+  const t0 = Date.now();
+  let reset = false;
+  while (Date.now() - t0 < 2500) {
+    const st = await page.evaluate(readState);
+    if (st.src !== before.src || st.readyState < 2 || st.paused || st.currentTime < before.currentTime - 0.3 || /⏳/.test(st.status)) {
+      reset = true;
+      break;
+    }
+    await page.waitForTimeout(100);
+  }
+  const res = await waitPlaying(page, timeoutMs);
+  return { reset: reset, ok: res.ok, state: res.state };
+}
+
 function short(u) {
   try {
     const x = new URL(u);
@@ -191,17 +210,34 @@ try {
   }
   await page.fill('#ab-player-input', 'https://youtu.be/' + VIDEO);
   await page.click('#ab-player-go');
-  const direct = await waitPlaying(page, 75000);
+  const direct = await waitPlaying(page, 150000);
   note(direct.ok, 'видео по ссылке: ' + (direct.ok ? 'играет' : 'НЕ играет') + ' — ' + describe(direct.state));
 
-  // 2. «Только звук» — если у видео есть отдельная звуковая дорожка.
+  // 2. Смена качества — видео продолжает играть.
   if (direct.ok) {
-    if (direct.state.audioDisabled) {
+    const pick = direct.state.quality.find((q) => q !== 'auto');
+    if (!pick) {
+      note(true, 'смена качества: вариантов нет (один поток) — пропуск');
+    } else {
+      try {
+        await page.selectOption('#ab-video-quality', pick);
+        const sw = await waitSwitched(page, 60000);
+        note(sw.ok, 'смена качества на ' + pick + ': ' + (sw.ok ? 'играет' : 'НЕ играет') + (sw.reset ? '' : ' (без перезапуска)') + ' — ' + describe(sw.state));
+      } catch (err) {
+        note(false, 'смена качества: не удалось выбрать — ' + String((err && err.message) || err).slice(0, 160));
+      }
+    }
+  }
+
+  // 3. «Только звук» — если у видео есть отдельная звуковая дорожка.
+  if (direct.ok) {
+    const now = await page.evaluate(readState);
+    if (now.audioDisabled) {
       note(true, 'только звук: у этого видео нет отдельной звуковой дорожки — режим отключён (так и должно быть)');
     } else {
       try {
         await page.check('#ab-video-audio');
-        const audio = await waitPlaying(page, 30000);
+        const audio = await waitSwitched(page, 60000);
         note(audio.ok && audio.state.w === 0, 'только звук: ' + (audio.ok ? 'играет' : 'НЕ играет') + ' — ' + describe(audio.state));
       } catch (err) {
         note(false, 'только звук: не удалось включить галочку — ' + String((err && err.message) || err).slice(0, 160));
@@ -209,7 +245,7 @@ try {
     }
   }
 
-  // 3. Поиск → первый результат → играет.
+  // 4. Поиск → первый результат → играет.
   await open(page);
   await page.waitForSelector('#ab-player-input', { timeout: 30000 });
   await page.fill('#ab-player-input', QUERY);
@@ -223,7 +259,7 @@ try {
     const first = (await page.locator('#ab-player-results .player-pick').first().innerText()).replace(/\s+/g, ' ').slice(0, 80);
     note(true, 'поиск «' + QUERY + '»: найдено ' + count + ', первый: «' + first + '»');
     await page.locator('#ab-player-results .player-pick').first().click();
-    const fromSearch = await waitPlaying(page, 75000);
+    const fromSearch = await waitPlaying(page, 150000);
     note(fromSearch.ok, 'видео из поиска: ' + (fromSearch.ok ? 'играет' : 'НЕ играет') + ' — ' + describe(fromSearch.state));
   }
 

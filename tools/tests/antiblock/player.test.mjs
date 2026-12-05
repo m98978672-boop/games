@@ -277,6 +277,33 @@ export function runPlayerTests(r) {
     eq('8и: пустой результат — честный ответ', s && s.items, []);
     f = fakeFetch(() => Promise.resolve({ ok: true, status: 200, json: async () => { throw new SyntaxError('bad json'); } }));
     eq('8и: битый JSON', await fetchSearch(cands.slice(0, 1), 'x', { fetchImpl: f, parallel: 1 }), null);
+
+    // 8к: запасные источники. max: 3 — берём первый ответивший и остальных из
+    // той же партии (alts); если не хватило — остальные партии в обещании more.
+    f = fakeFetch((u) => jsonRes(u.includes('/streams/') ? pipedVideo : invVideo));
+    res = await fetchVideo(cands, ID, { fetchImpl: f, parallel: 3, max: 3 });
+    eq('8к: первый — inv1', res && res.source.base, 'https://inv1.example');
+    eq('8к: запасные из той же партии', res && res.alts.map((x) => x.source.base), ['https://inv2.example', 'https://api.example']);
+    eq('8к: запасной — тоже полная инфа', res && [res.alts[0].id, res.alts[0].title], [ID, 'Me at the zoo']);
+    eq('8к: запасные не повторяют первый', res && res.alts.every((x) => x !== res), true);
+    eq('8к: партия одна — more не нужно', res && res.more, null);
+    eq('8к: запросов ровно три', f.log.length, 3);
+
+    // 8л: в первой партии ответил один — остальные инстансы в more.
+    const four = cands.concat([{ kind: 'invidious', base: 'https://inv3.example' }]);
+    f = fakeFetch((u, o, n) => (n === 1 ? jsonRes(invVideo) : (n === 4 ? new Promise((r) => setTimeout(() => r(jsonRes(invVideo)), 20)) : Promise.reject(new TypeError('Failed to fetch')))));
+    res = await fetchVideo(four, ID, { fetchImpl: f, parallel: 3, max: 3 });
+    eq('8л: первый — inv1', res && res.source.base, 'https://inv1.example');
+    eq('8л: в партии запасных нет', res && res.alts, []);
+    r.check('8л: остальные — в more', res && res.more && typeof res.more.then === 'function');
+    const more = res ? await res.more : [];
+    eq('8л: more догрузил четвёртый', more.map((x) => x.source.base), ['https://inv3.example']);
+
+    // 8м: max: 1 (по умолчанию) — ничего лишнего не запрашиваем.
+    f = fakeFetch(() => jsonRes(invVideo));
+    res = await fetchVideo(cands, ID, { fetchImpl: f, parallel: 1 });
+    eq('8м: без запасных', res && [res.alts, res.more], [[], null]);
+    eq('8м: один запрос', f.log.length, 1);
   };
   return run();
 }

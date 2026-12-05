@@ -1590,7 +1590,12 @@ async function openLink(raw, opts) {
     if (watchBtn) { if (vid) watchBtn.removeAttribute('hidden'); else watchBtn.setAttribute('hidden', ''); }
     if (vid && prefs.playerFirst !== false && !o.skipPlayer && !o.next) {
       if (statusEl) statusEl.textContent = '🎬 ' + target.label + ': пробую встроенный плеер…';
-      const info = await playVideo(vid, { deadlineMs: 9000 });
+      // Ждём не дольше 20 с: дальше плеер перебирает источники в фоне, а мы
+      // не держим человека — пробуем обычные способы.
+      const info = await Promise.race([
+        playVideo(vid, { deadlineMs: 9000 }),
+        new Promise((resolve) => { setTimeout(() => resolve(null), 20000); }),
+      ]);
       if (preWin) { try { preWin.close(); } catch (err) { /* уже закрыта */ } }
       if (info) {
         if (statusEl) {
@@ -1714,10 +1719,16 @@ const PLAYER_REQ_MS = 7000; // таймаут одного запроса к API
 const PLAYER_DEADLINE_MS = 14000; // общий бюджет на все попытки
 const playerVideoCache = new Map();
 const playerSearchCache = new Map();
-let playerBusy = false;
+let playerToken = 0; // растёт на каждое новое видео: прошлый запрос, если ещё ждёт, сдаётся
+let playerLoading = ''; // id видео, которое сейчас загружается (повторный клик не нужен)
+let playerSearchBusy = false;
 let playerCurrent = null; // { info, audioOnly, quality }
 let playerHls = null; // экземпляр hls.js, если играем HLS
 let playerHlsLevels = []; // уровни качества из манифеста: [{ index, height }]
+let playerAttempt = 0; // растёт на каждую попытку запуска: прошлая, если ещё ждёт, сдаётся
+let playerTrying = false; // applyStream ведёт перебор — события error в это время разбирает он
+let playerAlts = []; // запасные источники того же видео (другие инстансы), если первый не заиграл
+let playerMore = null; // обещание: остальные инстансы, которые ещё отвечают
 
 function cachePut(map, key, val, max) {
   map.set(key, val);
@@ -1734,7 +1745,7 @@ function playerStatus(text, bad) {
 /* Кандидаты по убыванию надёжности: живые Invidious (API на том же хосте),
    затем API Piped. Список приходит из instances.json (его собирает CI).
    Прошлый источник, который уже отдал видео с этой сети, пробуем первым. */
-async function playerCandidates() {
+async function playerCandidates(forVideo) {
   const inst = await getInstances();
   const caps = inst.caps || {};
   const out = [];
@@ -1749,12 +1760,16 @@ async function playerCandidates() {
   };
   out.forEach((c, i) => { c.i = i; });
   out.sort((a, b) => rank(a) - rank(b) || a.i - b.i);
+  // Для видео: у кого по данным CI нет ни прямых потоков, ни HLS — не трогаем,
+  // пока есть другие. Поиск это не касается: там важна только доступность.
+  let list = out;
+  if (forVideo && out.some((c) => rank(c) < 2)) list = out.filter((c) => rank(c) < 2);
   const prev = prefs.playerSrc && typeof prefs.playerSrc === 'object' ? prefs.playerSrc : null;
   if (prev && prev.base && Date.now() - (prev.ts || 0) < 12 * 3600 * 1000) {
-    const i = out.findIndex((c) => c.kind === prev.kind && c.base === prev.base);
-    if (i > 0) out.unshift(out.splice(i, 1)[0]);
+    const i = list.findIndex((c) => c.kind === prev.kind && c.base === prev.base);
+    if (i > 0) list.unshift(list.splice(i, 1)[0]);
   }
-  return out;
+  return list;
 }
 
 function rememberPlayerSource(src) {
@@ -1771,6 +1786,12 @@ function sourceLabel(src) {
   if (!src) return '';
   const host = String(src.base || '').replace(/^https:\/\//, '').replace(/\/.*$/, '');
   return (src.kind === 'piped' ? 'Piped ' : 'Invidious ') + host + (src.ms != null ? ' (' + src.ms + ' мс)' : '');
+}
+
+/* Статус «играет»: через что именно пошёл поток. */
+function playingStatus(cur) {
+  return '✅ Видео играет' + (cur.hlsOk ? ' через HLS' : '') + ': ' + sourceLabel(cur.info.source) +
+    '. Не играет — выбери другое качество, «Только звук» или «В клиенте».';
 }
 
 function hlsLib() {
@@ -1797,6 +1818,49 @@ function tryPlay(video) {
   } catch (err) { /* браузер не дал запустить — пользователь нажмёт ▶ */ }
 }
 
+/* Датчик «поток рабочий»: обещание срабатывает, когда браузер декодировал
+   первый кадр (loadeddata/playing) или время пошло, и не срабатывает при
+   ошибке или сдаче по времени. Вызывать сразу после установки потока. */
+function watchPlayback(video, timeoutMs) {
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (ok) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      video.removeEventListener('loadeddata', onReady);
+      video.removeEventListener('playing', onReady);
+      video.removeEventListener('timeupdate', onProgress);
+      video.removeEventListener('error', onError);
+      resolve(ok);
+    };
+    const onReady = () => { if (video.readyState >= 2) finish(true); };
+    const onProgress = () => { if (video.currentTime > 0.05 && video.readyState >= 2) finish(true); };
+    const onError = () => finish(false);
+    const timer = setTimeout(() => finish(false), timeoutMs);
+    video.addEventListener('loadeddata', onReady);
+    video.addEventListener('playing', onReady);
+    video.addEventListener('timeupdate', onProgress);
+    video.addEventListener('error', onError);
+    if (video.error) onError();
+    else if (video.readyState >= 2) onReady();
+  });
+}
+
+/* Взять следующий источник видео из запаса (ответившие инстансы, затем ещё
+   отвечающие). Вызывается, только когда текущий поток не заиграл. */
+async function nextAlt() {
+  if (!playerAlts.length && playerMore) {
+    const more = playerMore;
+    playerMore = null;
+    try {
+      const list = await more;
+      (list || []).forEach((v) => { if (v) playerAlts.push(v); });
+    } catch (err) { /* инстансы не ответили */ }
+  }
+  return playerAlts.shift() || null;
+}
+
 /* Уровень качества для hls.js: -1 — авто (адаптивный), иначе индекс уровня
    с нужной высотой (или ближайший ниже). */
 function applyHlsLevel(cur) {
@@ -1814,11 +1878,12 @@ function applyHlsLevel(cur) {
 }
 
 /* HLS через hls.js: у Invidious и Piped есть манифест, а прямых потоков может
-   не быть вовсе (YouTube перешёл на SABR). Сегменты идут через сам инстанс. */
-function startHlsJs(cur, video, keep) {
+   не быть вовсе (YouTube перешёл на SABR). Сегменты идут через сам инстанс.
+   onFatal — позвать, когда hls.js сдался: ждущий перебор пойдёт дальше. */
+function startHlsJs(cur, video, keep, onFatal) {
   const H = hlsLib();
   if (!H || !cur.info.hls) return false;
-  cur.hlsTried = true; // одна попытка на видео: без бесконечных переподключений
+  cur.hlsTried = true; // одна попытка на источник: без бесконечных переподключений
   stopHls();
   try { video.removeAttribute('src'); } catch (err) { /* элемент уже сброшен */ }
   let hls;
@@ -1852,7 +1917,7 @@ function startHlsJs(cur, video, keep) {
         if (data.type === H.ErrorTypes.MEDIA_ERROR) { try { hls.recoverMediaError(); return; } catch (err) { /* ниже */ } }
       }
       stopHls();
-      playerStatus('⚠ Поток HLS не воспроизвёлся. Выбери другое качество или открой «В клиенте».', true);
+      if (typeof onFatal === 'function') { try { onFatal(); } catch (err) { /* ждущий уже сдался */ } }
     });
   } catch (err) {
     stopHls();
@@ -1881,38 +1946,132 @@ function fillQuality() {
   sel.disabled = cur.audioOnly || opts.length < 2;
 }
 
-/* Поставить выбранный поток в <video>. Качество и «только звук» меняются без
-   повторного запроса: все потоки уже лежат в playerCurrent.info. */
-function applyStream() {
+/* Поставить выбранный поток в <video> и дождаться, пока он реально пойдёт.
+   Качество и «только звук» меняются без повторного запроса: все потоки уже
+   лежат в playerCurrent.info. Если поток не пошёл — сначала HLS, потом другой
+   инстанс (playerAlts). Возвращает true, когда видео играет. */
+async function applyStream(opts) {
   const cur = playerCurrent;
   const video = $('#ab-video');
   if (!cur || !video) return false;
-  const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection || {};
-  const saveData = Boolean(conn.saveData) || /(^|-)2g$/i.test(String(conn.effectiveType || ''));
-  let nativeHls = false;
-  try { nativeHls = Boolean(video.canPlayType && video.canPlayType('application/vnd.apple.mpegurl')); } catch (err) { nativeHls = false; }
-  const keep = cur.audioOnly ? 0 : (video.currentTime || 0);
-  // hlsOnly: прямой поток уже не сработал — назад на него не возвращаемся.
-  const s = cur.hlsOnly ? null
-    : pickStream(cur.info, { audioOnly: cur.audioOnly, quality: cur.quality, saveData: saveData, hls: nativeHls });
-  if (!s && !cur.audioOnly) {
-    // Прямых потоков нет: HLS — через hls.js (Chrome, Firefox), нативно (Safari, iOS).
-    if (playerHls) { applyHlsLevel(cur); fillQuality(); return true; }
-    if (startHlsJs(cur, video, keep)) { fillQuality(); return true; }
-  }
-  if (!s) {
-    playerStatus(cur.audioOnly
-      ? '⚠ У этого видео нет отдельной звуковой дорожки — сними галочку «Только звук».'
-      : '⚠ У этого видео нет прямого потока — открой его кнопкой «В клиенте».', true);
+  const o = opts || {};
+  if (cur.audioOnly && !(cur.info.streams && cur.info.streams.audio && cur.info.streams.audio.length)) {
+    playerStatus('⚠ У этого видео нет отдельной звуковой дорожки — сними галочку «Только звук».', true);
     return false;
   }
-  stopHls();
-  video.src = s.url;
-  if (cur.info.poster) video.poster = cur.info.poster;
-  if (keep) { try { video.currentTime = keep; } catch (err) { /* поток ещё не загружен */ } }
-  tryPlay(video);
-  fillQuality();
-  return true;
+  // Уже играет hls.js: меняем только уровень качества. Идущую попытку не сбиваем.
+  if (playerHls && !cur.audioOnly) {
+    applyHlsLevel(cur);
+    fillQuality();
+    if (cur.hlsOk) playerStatus(playingStatus(cur));
+    return true;
+  }
+  const attempt = ++playerAttempt;
+  const live = () => attempt === playerAttempt && playerCurrent === cur;
+  playerTrying = true;
+  try {
+    const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection || {};
+    const saveData = Boolean(conn.saveData) || /(^|-)2g$/i.test(String(conn.effectiveType || ''));
+    let nativeHls = false;
+    try { nativeHls = Boolean(video.canPlayType && video.canPlayType('application/vnd.apple.mpegurl')); } catch (err) { nativeHls = false; }
+    const keep = cur.audioOnly ? 0 : (video.currentTime || 0);
+    if (o.source) {
+      // Тот же ролик от другого инстанса: у него свои потоки и свой манифест.
+      cur.info = o.source;
+      cur.hlsOnly = false;
+      cur.hlsTried = false;
+      cur.hlsOk = false;
+      cur.directTried = false;
+    }
+    // 1. Прямой поток. hlsOnly: он уже не сработал — назад не возвращаемся.
+    const s = cur.hlsOnly ? null
+      : pickStream(cur.info, { audioOnly: cur.audioOnly, quality: cur.quality, saveData: saveData, hls: nativeHls });
+    const noDirect = !cur.hlsOnly && !s; // прямых потоков у источника нет вовсе
+    if (s) {
+      const direct = () => {
+        stopHls();
+        video.src = s.url;
+        if (cur.info.poster) video.poster = cur.info.poster;
+        if (keep) { try { video.currentTime = keep; } catch (err) { /* поток ещё не загружен */ } }
+        tryPlay(video);
+      };
+      if (cur.directTried) {
+        // Пользователь сам выбрал другое качество — ставим сразу, без проверки:
+        // не пошел — сработает событие error и перебор продолжится.
+        cur.hlsOk = false;
+        direct();
+        fillQuality();
+        playerStatus(playingStatus(cur));
+        return true;
+      }
+      cur.directTried = true;
+      direct();
+      if (await watchPlayback(video, o.directMs || 9000)) {
+        cur.hlsOk = false;
+        fillQuality();
+        playerStatus(playingStatus(cur));
+        return true;
+      }
+      if (!live()) return false;
+      cur.hlsOnly = true; // этот источник не играет напрямую
+    }
+
+    // 2. HLS через hls.js (Chrome, Firefox). Нативный HLS (Safari, iOS) уже
+    //    подставляется как прямой поток выше.
+    if (!cur.audioOnly && cur.info.hls && !cur.hlsTried && !nativeHls) {
+      let fatal = null;
+      // Пока ждём — сдачу hls.js узнаём через gaveUp; потом (HLS уже играл и
+      // сломался) — через recoverStream: он подключит запасной инстанс.
+      const started = startHlsJs(cur, video, keep, () => { if (fatal) fatal(); else recoverStream(); });
+      if (started) {
+        fillQuality();
+        playerStatus(s ? '⏳ Прямой поток не пошёл — пробую HLS…' : '⏳ Прямых потоков нет — подключаю HLS…');
+        const playing = watchPlayback(video, o.hlsMs || 15000);
+        const gaveUp = new Promise((resolve) => { fatal = () => resolve(false); });
+        const ok = await Promise.race([playing, gaveUp]);
+        fatal = null;
+        if (!live()) return false;
+        if (ok) {
+          cur.hlsOk = true;
+          playerStatus(playingStatus(cur));
+          return true;
+        }
+        stopHls();
+      }
+    }
+
+    // 3. Следующий инстанс: тот же ролик, другой источник. Работает и для
+    //    «только звук» — значит, звук у видео есть, просто этот инстанс не отдал.
+    const alt = await nextAlt();
+    if (!live()) return false;
+    if (alt) {
+      playerStatus('⏳ Этот источник не играет — пробую другой: ' + sourceLabel(alt.source) + '…');
+      return applyStream(Object.assign({}, o, { source: alt }));
+    }
+    const why = cur.audioOnly ? 'audio' : (cur.hlsTried ? 'hls' : (noDirect ? 'nodirect' : 'direct'));
+    playerStatus({
+      audio: '⚠ Звуковую дорожку не отдал ни один клиент — сними галочку «Только звук» или открой «В клиенте».',
+      hls: '⚠ Поток HLS не воспроизвёлся. Выбери другое качество или открой «В клиенте».',
+      nodirect: '⚠ У этого видео нет прямого потока, а HLS здесь не воспроизвести — открой его кнопкой «В клиенте».',
+      direct: '⚠ Поток не воспроизвёлся. Выбери другое качество, «Только звук» или открой «В клиенте».',
+    }[why], true);
+    return false;
+  } finally {
+    playerTrying = false;
+  }
+}
+
+/* Событие error у <video> вне проверки: поток поставили сразу (смена качества
+   на ходу) и он не пошёл — продолжаем перебор с HLS и запасными инстансами. */
+async function recoverStream() {
+  const cur = playerCurrent;
+  const video = $('#ab-video');
+  if (!cur || !video || playerTrying || playerHls) return;
+  cur.hlsOnly = true; // прямой поток не сработал
+  playerStatus('⏳ Поток не пошёл — пробую другой способ…');
+  const ok = await applyStream({ directMs: 8000, hlsMs: 12000 });
+  if (playerCurrent !== cur) return;
+  if (ok) playerStatus(playingStatus(cur));
 }
 
 function renderPlayerMeta(info) {
@@ -1979,19 +2138,31 @@ async function playVideo(id, opts) {
     playerStatus('Это не похоже на ссылку или id видео YouTube.', true);
     return null;
   }
-  if (playerBusy) return null;
-  playerBusy = true;
+  if (playerLoading === vid) return null; // этот ролик уже грузится — повторный клик не нужен
+  playerLoading = vid;
+  const token = ++playerToken;
+  playerAttempt += 1; // попытка, которая ещё ждала, сдаётся
   playerStatus('⏳ Ищу видео через альтернативные клиенты…');
   try {
     let info = playerVideoCache.get(vid) || null;
+    playerAlts = [];
+    playerMore = null;
     if (!info) {
-      const cands = await playerCandidates();
+      const cands = await playerCandidates(true);
+      // Берём сразу несколько инстансов (до 3): если первый не заиграет,
+      // переключаемся на следующий без повторного запроса.
       info = await fetchVideo(cands, vid, {
-        timeoutMs: PLAYER_REQ_MS, deadlineMs: o.deadlineMs || PLAYER_DEADLINE_MS, parallel: 2, fetchImpl: playerFetch,
+        timeoutMs: PLAYER_REQ_MS, deadlineMs: o.deadlineMs || PLAYER_DEADLINE_MS, parallel: 3, max: 3, fetchImpl: playerFetch,
       });
-      if (info) cachePut(playerVideoCache, vid, info, 12);
+      if (info) {
+        playerAlts = (info.alts || []).slice();
+        playerMore = info.more || null;
+        delete info.alts;
+        delete info.more;
+        cachePut(playerVideoCache, vid, info, 12);
+      }
     }
-    if (info) rememberPlayerSource(info.source);
+    if (token !== playerToken) return null; // пока искали, запросили другое видео
     if (!info) {
       playerStatus('❌ Ни один альтернативный клиент не отдал это видео. Открой его кнопкой «В клиенте» ниже или включи VPN (кнопка наверху).', true);
       return null;
@@ -1999,24 +2170,28 @@ async function playVideo(id, opts) {
     const box = $('#ab-player-box');
     if (box) box.removeAttribute('hidden');
     stopHls();
-    playerCurrent = { info: info, audioOnly: Boolean(o.audioOnly), quality: o.quality || 'auto' };
+    try { video.removeAttribute('src'); video.load(); } catch (err) { /* элемент не поддерживает load() */ }
+    const cur = { info: info, audioOnly: Boolean(o.audioOnly), quality: o.quality || 'auto' };
+    playerCurrent = cur;
     const audio = $('#ab-video-audio');
     const hasAudio = Boolean(info.streams && info.streams.audio && info.streams.audio.length);
     if (audio) {
       audio.disabled = !hasAudio; // нечем заменить видео на одну дорожку
-      if (!hasAudio) playerCurrent.audioOnly = false;
-      audio.checked = playerCurrent.audioOnly;
+      if (!hasAudio) cur.audioOnly = false;
+      audio.checked = cur.audioOnly;
     }
-    const ok = applyStream();
     renderPlayerMeta(info);
     renderPlayerList(info.related, 'Похожие видео');
+    const ok = await applyStream({ directMs: o.directMs, hlsMs: o.hlsMs });
+    if (playerCurrent !== cur) return null; // пока искали, запросили другое видео
     if (ok) {
-      playerStatus('✅ Видео готово: ' + sourceLabel(info.source) + '. Не играет — выбери другое качество, «Только звук» или «В клиенте».');
+      rememberPlayerSource(cur.info.source);
+      playerStatus(playingStatus(cur));
       try { window.history.replaceState(null, '', window.location.pathname + '#watch=' + vid); } catch (err) { /* file:// */ }
     }
-    return ok ? info : null;
+    return ok ? cur.info : null;
   } finally {
-    playerBusy = false;
+    if (token === playerToken) playerLoading = '';
   }
 }
 
@@ -2029,8 +2204,8 @@ async function searchPlayer(query) {
   }
   const vid = videoIdFrom(q);
   if (vid) return playVideo(vid);
-  if (playerBusy) return null;
-  playerBusy = true;
+  if (playerSearchBusy) return null;
+  playerSearchBusy = true;
   playerStatus('⏳ Ищу «' + q + '»…');
   try {
     let items = playerSearchCache.get(q) || null;
@@ -2057,7 +2232,7 @@ async function searchPlayer(query) {
     playerStatus('✅ Нашлось: ' + items.length + '. Тапни — заиграет прямо здесь.');
     return items;
   } finally {
-    playerBusy = false;
+    playerSearchBusy = false;
   }
 }
 
@@ -2094,16 +2269,7 @@ function initPlayer() {
     toast(ok ? 'Ссылка на видео скопирована' : 'Не удалось скопировать автоматически', !ok);
   });
   const video = $('#ab-video');
-  if (video) video.addEventListener('error', () => {
-    const cur = playerCurrent;
-    if (!cur || playerHls) return; // при hls.js ошибки разбирает он сам
-    if (!cur.audioOnly && !cur.hlsTried && startHlsJs(cur, video, video.currentTime || 0)) {
-      cur.hlsOnly = true;
-      playerStatus('⚠ Прямой поток не пошёл — пробую HLS…');
-      return;
-    }
-    playerStatus('⚠ Поток не воспроизвёлся. Выбери другое качество, «Только звук» или открой «В клиенте».', true);
-  });
+  if (video) video.addEventListener('error', () => { recoverStream(); });
   // Кнопка «▶ Смотреть прямо здесь» в панели разбора ссылки.
   const watch = $('#ab-link-watch');
   if (watch) watch.addEventListener('click', () => {
@@ -2632,7 +2798,10 @@ async function initSystemStatus() {
   else if (dead) markDeadLinks(dead);
 }
 
+let inited = false;
 async function init() {
+  if (inited) return; // событие могло прийти дважды — обработчики вешаем один раз
+  inited = true;
   await bootSecure(); // сначала расшифровать данные, потом рисовать
   const offline = initOfflineBanner(); // офлайн-копия: плашка и запрет service worker
   render();
