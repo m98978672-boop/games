@@ -71,3 +71,20 @@
   .view:has(#van-tools:not([hidden])) .waypoint{top:265px}
   .view.wanted-active:has(#van-tools:not([hidden])) .waypoint{top:315px}
 }
+
+/* Game controls and HUD must not become a mobile text-selection gesture. */
+.view.playing, .view.playing :not(dialog):not(dialog *) {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.view.playing button { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+.view.playing dialog { -webkit-user-select:text; user-select:text; }
+@media(pointer:coarse) and (max-width:620px){
+  /* Stack actions on the right; inline buttons used to stretch underneath the
+     movement pad, so the exit button was visible but could not be tapped. */
+  .view.playing .game-buttons{display:flex;flex-direction:column;align-items:flex-end;max-width:calc(100vw - 175px);gap:4px}
+  .game-buttons button{max-width:100%;margin:0;white-space:normal;overflow-wrap:anywhere;line-height:1.2}
+  .economy-panel{bottom:135px}
+  .view:has(#vehicle-exit:not([hidden])) .economy-panel{bottom:175px}
+}
