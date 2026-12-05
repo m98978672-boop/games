@@ -414,7 +414,7 @@ const mediaSpy = (bad = [], extra = [], hang = []) => [
 const HLS_LINES = [
   'window.Hls = function (cfg) { this.cfg = cfg; this.levels = []; this.currentLevel = -1; this.handlers = {}; window.__hls = this; window.__hlsCalls = []; };',
   'window.Hls.isSupported = function () { return true; };',
-  'window.Hls.Events = { MANIFEST_PARSED: "hlsManifestParsed", ERROR: "hlsError" };',
+  'window.Hls.Events = { MANIFEST_PARSED: "hlsManifestParsed", ERROR: "hlsError", FRAG_LOADED: "hlsFragLoaded" };',
   'window.Hls.ErrorTypes = { NETWORK_ERROR: "networkError", MEDIA_ERROR: "mediaError" };',
   'window.Hls.prototype.loadSource = function (u) { window.__hlsCalls.push("loadSource:" + u); window.__events.push("hls:load"); };',
   'window.Hls.prototype.attachMedia = function (v) { window.__hlsCalls.push("attachMedia"); window.__events.push("hls:attach"); setTimeout(() => { if (window.__hlsBad) return; v.__ready = 4; window.__events.push("playing"); v.dispatchEvent(new Event("playing")); }, 5); };',
@@ -777,6 +777,48 @@ const HLS_ONLY = {
   r.eq('HLS для первого не подключался', (w.__hlsCalls || []).length, 0);
   r.eq('ошибок JS нет', jsErrors(b.errors).length, 0, b.errors.join(' | '));
   close(b);
+}
+
+/* ───────── 15и. Плеер: HLS стартует медленно — ждём, пока идёт прогресс ───────── */
+{
+  const noStreams = Object.assign({}, HLS_ONLY, { adaptiveFormats: [] });
+  const mk = () => boot({
+    fetch: makeFetch(ciRoutes([{ test: has('inv1.example/api/v1/videos/'), respond: () => jsonRes(noStreams) }])),
+    prefs: { autoCheck: false }, spy: mediaSpy([], HLS_LINES),
+  });
+  const b = mk();
+  const w = b.window;
+  const d = w.document;
+  const status = () => d.getElementById('ab-player-status').textContent;
+  await waitFor(() => d.querySelectorAll('#ab-cards .card').length === 11);
+  w.__hlsBad = true; // сегменты ещё не пришли — кадров нет
+  w.eval("playVideo('dQw4w9WgXcQ', { hlsMs: 800, hlsIdleMs: 150 })");
+  r.check('HLS подключается', await waitFor(() => /подключаю HLS/.test(status())), status());
+  // Сегменты приходят, но кадров всё нет: трижды по 80 мс — дольше, чем «затихло».
+  for (let i = 0; i < 3; i += 1) {
+    await sleep(80);
+    w.__hls.handlers.hlsFragLoaded();
+  }
+  r.check('пока идёт прогресс — не сдаёмся', /подключаю HLS/.test(status()), status());
+  r.eq('hls.js не уничтожен', (w.__hlsCalls || []).includes('destroy'), false);
+  const v = d.getElementById('ab-video');
+  v.__ready = 4;
+  v.dispatchEvent(new w.Event('playing'));
+  r.check('дождались первого кадра', await waitFor(() => /Видео играет через HLS/.test(status())), status());
+  close(b);
+
+  // Прогресса нет вовсе — сдаёмся по «затихло», не дожидаясь потолка.
+  const c = mk();
+  const cw = c.window;
+  await waitFor(() => cw.document.querySelectorAll('#ab-cards .card').length === 11);
+  cw.__hlsBad = true;
+  const t0 = Date.now();
+  cw.eval("playVideo('dQw4w9WgXcQ', { hlsMs: 5000, hlsIdleMs: 120 })");
+  r.check('затихло — честный отказ', await waitFor(() => /HLS не воспроизвёлся/.test(cw.document.getElementById('ab-player-status').textContent), 2500),
+    cw.document.getElementById('ab-player-status').textContent);
+  r.check('быстро, не дожидаясь потолка', Date.now() - t0 < 1500, String(Date.now() - t0) + ' мс');
+  r.eq('ошибок JS нет', jsErrors(c.errors).length, 0, c.errors.join(' | '));
+  close(c);
 }
 
 /* ───────── 15д. Плеер: порядок инстансов по данным CI (кто реально отдаёт потоки) ───────── */

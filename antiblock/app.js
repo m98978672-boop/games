@@ -1830,12 +1830,13 @@ function tryPlay(video) {
 }
 
 /* Датчик «поток рабочий»: обещание срабатывает, когда браузер декодировал
-   первый кадр (loadeddata/playing) или время пошло, и не срабатывает при
-   ошибке или сдаче по времени. Вызывать сразу после установки потока. */
+   первый кадр (loadeddata/playing) или время пошло. Иначе — причина сдачи:
+   'error' (ошибка <video>) или 'timeout' (не дождались). Вызывать сразу после
+   установки потока. */
 function watchPlayback(video, timeoutMs) {
   return new Promise((resolve) => {
     let done = false;
-    const finish = (ok) => {
+    const finish = (result) => {
       if (done) return;
       done = true;
       clearTimeout(timer);
@@ -1843,12 +1844,12 @@ function watchPlayback(video, timeoutMs) {
       video.removeEventListener('playing', onReady);
       video.removeEventListener('timeupdate', onProgress);
       video.removeEventListener('error', onError);
-      resolve(ok);
+      resolve(result);
     };
     const onReady = () => { if (video.readyState >= 2) finish(true); };
     const onProgress = () => { if (video.currentTime > 0.05 && video.readyState >= 2) finish(true); };
-    const onError = () => finish(false);
-    const timer = setTimeout(() => finish(false), timeoutMs);
+    const onError = () => finish('error');
+    const timer = setTimeout(() => finish('timeout'), timeoutMs);
     video.addEventListener('loadeddata', onReady);
     video.addEventListener('playing', onReady);
     video.addEventListener('timeupdate', onProgress);
@@ -1890,8 +1891,9 @@ function applyHlsLevel(cur) {
 
 /* HLS через hls.js: у Invidious и Piped есть манифест, а прямых потоков может
    не быть вовсе (YouTube перешёл на SABR). Сегменты идут через сам инстанс.
-   onFatal — позвать, когда hls.js сдался: ждущий перебор пойдёт дальше. */
-function startHlsJs(cur, video, keep, onFatal) {
+   onFatal — позвать, когда hls.js сдался: ждущий перебор пойдёт дальше.
+   onProgress — пришёл манифест или сегмент: поток жив, ждём дальше. */
+function startHlsJs(cur, video, keep, onFatal, onProgress) {
   const H = hlsLib();
   if (!H || !cur.info.hls) return false;
   cur.hlsTried = true; // одна попытка на источник: без бесконечных переподключений
@@ -1909,8 +1911,12 @@ function startHlsJs(cur, video, keep, onFatal) {
   try {
     hls.loadSource(cur.info.hls);
     hls.attachMedia(video);
+    hls.on(H.Events.FRAG_LOADED, () => {
+      if (mine() && typeof onProgress === 'function') onProgress();
+    });
     hls.on(H.Events.MANIFEST_PARSED, () => {
       if (!mine()) return;
+      if (typeof onProgress === 'function') onProgress();
       const seen = new Set();
       playerHlsLevels = (hls.levels || []).map((l, i) => ({ index: i, height: parseInt(l && l.height, 10) || 0 }))
         .filter((l) => l.height > 0 && !seen.has(l.height) && seen.add(l.height))
@@ -2017,7 +2023,7 @@ async function applyStream(opts) {
       }
       cur.directTried = true;
       direct();
-      if (await watchPlayback(video, o.directMs || 9000)) {
+      if (await watchPlayback(video, o.directMs || 12000) === true) {
         cur.hlsOk = false;
         fillQuality();
         playerStatus(playingStatus(cur));
@@ -2031,15 +2037,29 @@ async function applyStream(opts) {
     //    подставляется как прямой поток выше.
     if (!cur.audioOnly && cur.info.hls && !cur.hlsTried && !nativeHls) {
       let fatal = null;
+      let lastProgress = Date.now();
+      let settled = false;
       // Пока ждём — сдачу hls.js узнаём через gaveUp; потом (HLS уже играл и
       // сломался) — через recoverStream: он подключит запасной инстанс.
-      const started = startHlsJs(cur, video, keep, () => { if (fatal) fatal(); else recoverStream(); });
+      const started = startHlsJs(cur, video, keep, () => { if (fatal) fatal(); else recoverStream(); }, () => { lastProgress = Date.now(); });
       if (started) {
         fillQuality();
         playerStatus(s ? '⏳ Прямой поток не пошёл — пробую HLS…' : '⏳ Прямых потоков нет — подключаю HLS…');
-        const playing = watchPlayback(video, o.hlsMs || 15000);
+        // Публичные инстансы отдают манифест и первые сегменты медленно (10–20 с
+        // на холодную), поэтому ждём, пока идёт прогресс, но не бесконечно:
+        // общий потолок и «затихло» — сегменты не приходят.
+        const playing = watchPlayback(video, o.hlsMs || 45000);
         const gaveUp = new Promise((resolve) => { fatal = () => resolve(false); });
-        const ok = await Promise.race([playing, gaveUp]);
+        const idle = new Promise((resolve) => {
+          const tick = () => {
+            if (settled) return;
+            if (Date.now() - lastProgress > (o.hlsIdleMs || 12000)) { settled = true; resolve(false); }
+            else setTimeout(tick, 250);
+          };
+          tick();
+        });
+        const ok = (await Promise.race([playing, gaveUp, idle])) === true;
+        settled = true;
         fatal = null;
         if (!live()) return false;
         if (ok) {
@@ -2080,7 +2100,7 @@ async function recoverStream() {
   if (!cur || !video || playerTrying || playerHls) return;
   cur.hlsOnly = true; // прямой поток не сработал
   playerStatus('⏳ Поток не пошёл — пробую другой способ…');
-  const ok = await applyStream({ directMs: 8000, hlsMs: 12000 });
+  const ok = await applyStream();
   if (playerCurrent !== cur) return;
   if (ok) playerStatus(playingStatus(cur));
 }
@@ -2099,10 +2119,10 @@ function renderPlayerMeta(info) {
    textContent: это данные стороннего инстанса, а не наша разметка. */
 function renderPlayerList(items, heading) {
   const ul = $('#ab-player-results');
-  if (!ul) return;
+  if (!ul) return 0;
   ul.textContent = '';
   const list = (items || []).slice(0, 12);
-  if (!list.length) return;
+  if (!list.length) return 0;
   const head = document.createElement('li');
   head.className = 'player-heading';
   head.textContent = heading;
@@ -2137,6 +2157,7 @@ function renderPlayerList(items, heading) {
     li.appendChild(btn);
     ul.appendChild(li);
   });
+  return list.length;
 }
 
 /* Загрузить видео по id и поставить в плеер. Возвращает инфо или null. */
@@ -2193,7 +2214,7 @@ async function playVideo(id, opts) {
     }
     renderPlayerMeta(info);
     renderPlayerList(info.related, 'Похожие видео');
-    const ok = await applyStream({ directMs: o.directMs, hlsMs: o.hlsMs });
+    const ok = await applyStream({ directMs: o.directMs, hlsMs: o.hlsMs, hlsIdleMs: o.hlsIdleMs });
     if (playerCurrent !== cur) return null; // пока искали, запросили другое видео
     if (ok) {
       rememberPlayerSource(cur.info.source);
@@ -2239,8 +2260,8 @@ async function searchPlayer(query) {
       playerStatus('По запросу «' + q + '» ничего не нашлось.', true);
       return null;
     }
-    renderPlayerList(items, 'Результаты: ' + q);
-    playerStatus('✅ Нашлось: ' + items.length + '. Тапни — заиграет прямо здесь.');
+    const shown = renderPlayerList(items, 'Результаты: ' + q);
+    playerStatus('✅ Нашлось: ' + shown + '. Тапни — заиграет прямо здесь.');
     return items;
   } finally {
     playerSearchBusy = false;

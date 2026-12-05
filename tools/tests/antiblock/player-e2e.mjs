@@ -279,7 +279,7 @@ try {
   }
   await page.fill('#ab-player-input', 'https://youtu.be/' + VIDEO);
   await page.click('#ab-player-go');
-  const direct = await waitPlaying(page, 150000);
+  const direct = await waitPlaying(page, 240000);
   note(direct.ok, 'видео по ссылке: ' + (direct.ok ? 'играет' : 'НЕ играет') + ' — ' + describe(direct.state));
   if (!direct.ok) {
     console.log('    что делал плеер: ' + statusTrail(direct.state));
@@ -333,7 +333,7 @@ try {
     const first = (await page.locator('#ab-player-results .player-pick').first().innerText()).replace(/\s+/g, ' ').slice(0, 80);
     note(true, 'поиск «' + QUERY + '»: найдено ' + count + ', первый: «' + first + '»');
     await page.locator('#ab-player-results .player-pick').first().click();
-    const fromSearch = await waitPlaying(page, 150000);
+    const fromSearch = await waitPlaying(page, 180000);
     note(fromSearch.ok, 'видео из поиска: ' + (fromSearch.ok ? 'играет' : 'НЕ играет') + ' — ' + describe(fromSearch.state));
     if (!fromSearch.ok) {
       console.log('    что делал плеер: ' + statusTrail(fromSearch.state));
