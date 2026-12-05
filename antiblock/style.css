@@ -487,6 +487,23 @@ body {
 
 .next-steps .hint { margin-top: 10px; }
 
+/* Жёлтая рамка: частые ошибки приложения и что нажать */
+.next-alert {
+  margin-top: 12px;
+  border: 1px solid rgba(232, 180, 90, 0.45);
+  background: rgba(232, 180, 90, 0.08);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--ink-dim);
+}
+
+.next-alert > b { display: block; color: var(--ink); font-size: 14.5px; margin-bottom: 4px; }
+.next-mini { margin: 6px 0 8px; padding-left: 20px; }
+.next-mini li { margin: 4px 0; }
+.next-alert .hint { margin: 6px 0 0; }
+
 /* ---------- Инфо-блок ---------- */
 .info {
   max-width: 1000px;

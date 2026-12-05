@@ -736,6 +736,10 @@ function initCopyButtons() {
 const NEXT_TABS = ['warp', 'vless', 'tor', 'zapret', 'android'];
 const SUB_DEFAULT_BASE = 'https://cdn.jsdelivr.net/gh/indelingDanil/MyAppVPN-subs@output/';
 const WARP_PACKAGE = 'com.cloudflare.onedotonedotonedotone';
+/* Сервер, на котором приложение 1.1.1.1 регистрирует устройство. Если он не
+   отвечает, приложение пишет «Устройство не прошло проверку подлинности»
+   (CF_REGISTRATION_MISSING). */
+const WARP_REG_HOST = 'https://api.cloudflareclient.com/';
 
 /* Живой адрес подписки: кнопки в #subs переписываются на рабочий канал
    (jsDelivr или зеркало) — берём адрес оттуда, а не хардкодим. */
@@ -797,13 +801,17 @@ async function nextCheck() {
   st.textContent = '⏳ Проверяю: WARP, YouTube и Telegram…';
   try {
     try { sessionStorage.removeItem('antiblock.warp'); } catch (err) { /* noop */ }
-    const [yt, tg, trace] = await Promise.all([
+    const [yt, tg, trace, reg] = await Promise.all([
       probeUrl('https://www.youtube.com', 6000),
       probeUrl('https://web.telegram.org', 6000),
       checkWarp(),
+      probeUrl(WARP_REG_HOST, 6000),
     ]);
     const warpOn = Boolean(trace) && /(^|\n)warp=on/.test(trace);
     const net = 'YouTube ' + (yt ? 'отвечает' : 'не отвечает') + ', Telegram ' + (tg ? 'отвечает' : 'не отвечает') + '.';
+    // WARP не включён, а сервер регистрации молчит — отсюда «Устройство не прошло
+    // проверку подлинности» в приложении: говорим прямо, что нажать.
+    const regTxt = reg || warpOn ? '' : ' Сервер регистрации WARP (api.cloudflareclient.com) с этой сети не отвечает — поэтому приложение может писать «Устройство не прошло проверку подлинности»: сбрось настройки в приложении (жёлтая рамка ниже) и попробуй с мобильного интернета.';
     // WARP включён, а картинки с CDN YouTube идут медленно — частый признак того,
     // что туннель идёт по WireGuard, который ТСПУ режет; лечится MASQUE (шаг 4).
     let slow = '';
@@ -820,14 +828,14 @@ async function nextCheck() {
     } else if (warpOn) {
       st.textContent = '🟡 WARP включён, но ' + net + ' Открой нужный сервис кнопкой на карточке — страница подберёт зеркало. Если видео тормозит — смени Tunnel protocol на MASQUE (шаг 4).' + slow;
     } else if (!trace && yt && tg) {
-      st.textContent = '🟡 Статус WARP с этой страницы не прочитать, но ' + net + ' Если в приложении горит «Подключено» — всё работает.';
+      st.textContent = '🟡 Статус WARP с этой страницы не прочитать, но ' + net + ' Если в приложении горит «Подключено» — всё работает.' + regTxt;
     } else if (!trace) {
       // Статус WARP не прочитать — не утверждаем, что он выключен: смотрим на приложение.
-      st.textContent = '⚪ Статус WARP с этой страницы не прочитать, ' + net + ' Посмотри на приложение: если там не горит «Подключено» — нажми большую кнопку (шаг 2) и проверь ещё раз.';
+      st.textContent = '⚪ Статус WARP с этой страницы не прочитать, ' + net + ' Посмотри на приложение: если там не горит «Подключено» — нажми большую кнопку (шаг 2) и проверь ещё раз.' + regTxt;
     } else if (yt && tg) {
-      st.textContent = '🟡 WARP не включён, но ' + net + ' Если что-то тормозит — нажми большую кнопку в приложении 1.1.1.1 (шаг 2).';
+      st.textContent = '🟡 WARP не включён, но ' + net + ' Если что-то тормозит — нажми большую кнопку в приложении 1.1.1.1 (шаг 2).' + regTxt;
     } else {
-      st.textContent = '❌ Пока не работает: WARP не включён, ' + net + ' Нажми большую кнопку в приложении 1.1.1.1 (шаг 2) и проверь ещё раз. Если кнопка уже нажата, а связи нет — переключись между Wi-Fi и мобильным интернетом.';
+      st.textContent = '❌ Пока не работает: WARP не включён, ' + net + ' Нажми большую кнопку в приложении 1.1.1.1 (шаг 2) и проверь ещё раз. Если кнопка уже нажата, а связи нет — переключись между Wi-Fi и мобильным интернетом.' + regTxt;
     }
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = label; }
@@ -1377,6 +1385,7 @@ const DIRECT_TARGETS = [
   { label: 'google.com',         url: 'https://www.google.com' },
   { label: 'tiktok.com',         url: 'https://www.tiktok.com' },
   { label: '1.1.1.1 (Cloudflare)', url: 'https://1.1.1.1' },
+  { label: 'сервер регистрации WARP (api.cloudflareclient.com)', url: 'https://api.cloudflareclient.com/' },
 ];
 const DOH_TEST_DOMAINS = ['www.youtube.com', 'web.telegram.org'];
 
