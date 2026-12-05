@@ -3447,6 +3447,29 @@ const vault = createToolGuardVault();
         };
       }),
 
+      journal: wrapTool('work.journal', (args) => {
+        const id = args.id ?? args.workId;
+        const session = workLedger.get(id);
+        if (!session) {
+          throw new RatCoreError('RC-309', 'work.journal: неизвестная работа',
+            'Передай id из work.start. Журнал живёт в памяти движка.');
+        }
+        // Сырой экспорт для НЕЗАВИСИМОЙ проверки (journal-verifier): шаги с
+        // показаниями и исходом, без интерпретации движка. Читает, ничего не
+        // меняет и не считает служебным трудом.
+        return {
+          id,
+          goal: session.goal,
+          taskType: session.taskType,
+          outcome: session.outcome || null,
+          seal: session.seal || null,
+          steps: (session.steps || []).map((s) => ({
+            n: s.n, tool: s.tool, ok: Boolean(s.ok), errorCode: s.errorCode || null,
+            measure: s.measure || null, verified: s.verified !== false,
+          })),
+        };
+      }),
+
       audit: wrapTool('work.audit', (args) => {
         const session = workLedger.get(args.id ?? args.workId);
         if (!session) {
