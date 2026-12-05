@@ -11,8 +11,8 @@ console.log('МУЛЬТИТУЛ — движки через один вход');
 const cat = T.engine.engines().data;
 ok(Array.isArray(cat.engines) && cat.engines.length === 7, 'каталог: 7 движков');
 const byId = Object.fromEntries(cat.engines.map((e) => [e.id, e]));
-ok(byId.ratcore.status === 'live' && byId['route-engine'].status === 'module' && byId.godot4.status === 'spec', 'статусы честные: ratcore live, route-engine module, godot4 spec');
-ok(cat.engines.filter((e) => e.status === 'live').length === 1, 'ровно один live-движок в этом экземпляре');
+ok(byId.ratcore.status === 'live' && byId['route-engine'].status === 'module' && byId.godot4.status === 'live' && byId.threejs.status === 'live' && byId.canvas2d.status === 'live' && byId.federation.status === 'live', 'статусы честные: ratcore + 4 адаптера live, route-engine module');
+ok(cat.engines.filter((e) => e.status === 'live').length === 5 && cat.engines.filter((e) => e.status === 'spec').length === 0, 'пять live-движков, спек-движков нет');
 for (const e of cat.engines) {
   ok(e.id && e.title && e.status && e.transport && e.ops && e.notes, `движок ${e.id}: полная запись каталога`);
 }
@@ -21,7 +21,11 @@ for (const e of cat.engines) {
 const caps = T.engine.capabilities({ engine: 'ratcore' }).data;
 ok(caps.live === true && caps.toolCount > 100 && caps.branches.build && caps.branches.build.includes('primitive'), `capabilities(ratcore): ${caps.toolCount} инструментов, build.primitive на месте`);
 const capsGodot = T.engine.capabilities({ engine: 'godot4' }).data;
-ok(capsGodot.status === 'spec' && Array.isArray(capsGodot.ops), 'capabilities(godot4): spec + ops, без вранья о live');
+ok(capsGodot.status === 'live' && Array.isArray(capsGodot.ops) && capsGodot.ops.includes('exportGltf'), 'capabilities(godot4): live + ops адаптера');
+const capsThree = T.engine.capabilities({ engine: 'threejs' }).data;
+ok(capsThree.status === 'live' && capsThree.ops.includes('importObj'), 'capabilities(threejs): live + ops адаптера');
+const capsFed = T.engine.capabilities({ engine: 'federation' }).data;
+ok(capsFed.status === 'live' && capsFed.ops.includes('stateHash') && capsFed.ops.includes('verifyPeer'), 'capabilities(federation): live + stateHash/verifyPeer');
 
 // --- вызов: строим меш через диспетчер ---
 const built = T.engine.call({ engine: 'ratcore', op: 'build.primitive', args: { kind: 'box', w: 1, h: 1, d: 1 } });
@@ -30,8 +34,8 @@ ok(built.ok === true && built.data && built.data.__kind === 'RatCoreMeshHandle',
 // --- ошибки честные ---
 const rc713 = T.engine.call({ engine: 'unreal', op: 'build.primitive', args: {} });
 ok(rc713.ok === false && rc713.error.code === 'RC-713', 'неизвестный движок → RC-713');
-const rc710 = T.engine.call({ engine: 'godot4', op: 'exportMesh', args: {} });
-ok(rc710.ok === false && rc710.error.code === 'RC-710', 'спек-движок → RC-710, а не фейковый успех');
+const rc710 = T.engine.call({ engine: 'route-engine', op: 'snapshotFromRatCoreExport', args: {} });
+ok(rc710.ok === false && rc710.error.code === 'RC-710', 'module-движок → RC-710, а не фейковый успех');
 const rc714 = T.engine.call({ engine: 'ratcore', op: 'engine.call', args: {} });
 ok(rc714.ok === false && rc714.error.code === 'RC-714', 'рекурсия engine.* → RC-714');
 const rc715 = T.engine.call({ engine: 'ratcore', op: 'build.no-such-tool', args: {} });

@@ -4941,7 +4941,7 @@ const vault = createToolGuardVault();
   });
 
   // ── Мультитул: единый вход к движкам-мостам (см. MULTITOOL.md) ──
-  const engineCall = makeCallHandler(() => tools, RatCoreError);
+  const engineCall = makeCallHandler(() => tools, RatCoreError, () => ({ entities, clock, heightField }));
   tools.engine = {
     engines: wrapTool('engine.engines', () => ({ engines: listEngines() })),
     capabilities: wrapTool('engine.capabilities', (args) => {
@@ -4950,7 +4950,11 @@ const vault = createToolGuardVault();
       if (!entry) {
         throw new RatCoreError('RC-713', `engine.capabilities: неизвестный движок «${id}»`, `Доступные: ${listEngines().map((e) => e.id).join(', ')}`);
       }
-      if (entry.status === 'live') return { engine: entry.id, status: entry.status, ...liveCapabilities(tools) };
+      if (entry.status === 'live') {
+        // ratcore — живой реестр этого экземпляра; адаптерные движки отдают свой набор ops
+        if (entry.id === 'ratcore') return { engine: entry.id, status: entry.status, ...liveCapabilities(tools) };
+        return { engine: entry.id, status: entry.status, transport: entry.transport, ops: entry.ops, notes: entry.notes };
+      }
       return { engine: entry.id, title: entry.title, status: entry.status, transport: entry.transport, ops: entry.ops, notes: entry.notes };
     }),
     call: wrapTool('engine.call', (args, ctx) => engineCall(args, ctx)),
