@@ -16,3 +16,19 @@ test('такси требует пассажира, остановок и не �
  assert.equal(stepTaxi(beginTaxi(car,0),{...car,driving:false},1),'abandoned');
  assert.equal(stepTaxi(beginTaxi(car,0),car,100),'late');
 });
+
+test('выход ищет пространство у носа и кормы и не проходит через препятствия',()=>{
+ for(const yaw of [0,Math.PI/2,Math.PI, -Math.PI/3]){
+  const car={...createFleet()[0],x:0,y:0,yaw,driving:true,speed:0}, player={x:0,y:0};
+  const blocked=(x,y)=>Math.abs(x*Math.cos(yaw)-y*Math.sin(yaw))>1;
+  assert.equal(leaveCar(car,player,blocked),'exit');
+  assert.ok(!blocked(player.x,player.y));
+  assert.ok(Math.abs(player.x*Math.sin(yaw)+player.y*Math.cos(yaw))>=2.5-1e-9);
+ }
+});
+test('принудительный выход из фургона не выполняет доставку у цели',async()=>{
+ const {createDelivery,deliveryAction,DELIVERY}=await import('../delivery.js');
+ const van={...createDelivery(),...DELIVERY[0],driving:true,phase:1}, player={x:van.x,y:van.y};
+ assert.equal(deliveryAction(van,player,()=>false,true),'exit');
+ assert.equal(van.phase,1);assert.equal(van.driving,false);
+});

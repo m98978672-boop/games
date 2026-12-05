@@ -408,6 +408,7 @@ window.addEventListener('keydown', e => {
   if (['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight','KeyG','Space'].includes(key) && (key!=='Space'||city.van.driving||activeFleet())) {
     e.preventDefault(); keys.add(key);
   }
+  if (e.code === 'KeyX' && !e.repeat && (city.van.driving || activeFleet())) exitVehicle();
   if (e.code === 'KeyC' && !e.repeat && (city.van.driving || activeFleet())) toggleVehicleCamera();
   if (e.code === 'KeyL' && !e.repeat) toggleLights();
   if (e.code === 'KeyH' && !e.repeat) useHorn();
@@ -536,11 +537,11 @@ el('taxi-start').onclick=()=>{
   if(taxiJob)notify(`Заказ такси: ${taxiJob.name}. Пассажир ждёт у места посадки.`);
 };
 el('cancel-job').onclick=()=>{ if(job||race||taxiJob){job=null;race=null;taxiJob=null;notify('Задание отменено, можно взять его снова.');} };
-function useFleet(){
+function useFleet(exitOnly=false){
   if(!playing||floorRoom||aboard||sparring.active||city.van.driving||guide.open||floorDialog.open)return;
   const car=activeFleet();
   if(car){
-    if(taxiJob){
+    if(taxiJob && !exitOnly){
       const result=taxiAction(taxiJob,car);
       if(result==='loaded'){notify(`Пассажир сел. Следующая остановка: ${taxiJob.to.name}.`);return;}
       if(result==='paid'){const pay=taxiJob.pay;taxiJob=null;taxiDone++;economy.cash+=pay;saveEconomy();notify(`Пассажир доставлен. +${pay} монет.`);return;}
@@ -548,7 +549,7 @@ function useFleet(){
     const result=leaveCar(car,player,(x,y)=>blocked(city,x,y)||vehicleBlocks(city.van,x,y)||otherFleetBlocks(x,y,.33,car)||trafficBlocks(x,y,.33)||pedestrianBlocks(x,y,.33,sceneTime));
     if(result==='exit'){keys.delete('Space'); if(taxiJob){taxiJob=null;notify('Заказ такси отменён: водитель вышел.');}}
     else if(result==='moving')notify('Остановись перед выходом.');
-    else if(result==='noExit')notify('С обеих сторон нет места для выхода.');
+    else if(result==='noExit')notify('Рядом нет безопасного места для выхода. Переставь машину.');
     return;
   }
   const candidate=nearbyFleet();
@@ -557,10 +558,10 @@ function useFleet(){
     notify(`${candidate.name}: W/S — газ и тормоз, A/D — руль, E — выход.`);
   }
 }
-el('car-action').onclick=useFleet;
-function useVan() {
+el('car-action').onclick=()=>useFleet();
+function useVan(exitOnly=false) {
   if (!canUseVan() || guide.open || floorDialog.open) return;
-  if(job){
+  if(job && !exitOnly){
     const result=contractAction(job,city.van);
     if(result==='loaded'){notify(`Груз принят. Следующая остановка: ${job.to.name}.`);return;}
     if(result==='paid'){
@@ -569,9 +570,9 @@ function useVan() {
       job=null;jobsDone++;saveEconomy();return;
     }
   }
-  const result = deliveryAction(city.van,player,(x,y)=>blocked(city,x,y)||otherFleetBlocks(x,y)||trafficBlocks(x,y,.33)||pedestrianBlocks(x,y,.33,sceneTime));
+  const result = deliveryAction(city.van,player,(x,y)=>blocked(city,x,y)||otherFleetBlocks(x,y)||trafficBlocks(x,y,.33)||pedestrianBlocks(x,y,.33,sceneTime),exitOnly);
   if (city.van.driving) { Object.assign(player,{x:city.van.x,y:city.van.y,yaw:city.van.yaw,pitch:0,bob:0}); currentPlace=null; }
-  const message = { start:'Редактор: ночной паром хотят отменить. На складе лежит запись разговора с докерами. Забери её.', pickup:'Диспетчер: запись здесь. Докеры объяснили, кто останется без переправы. Вези её на радио.', finish:'Редактор: запись в эфире. Теперь жители узнают, почему закрывают переправу.', moving:'Сбавь скорость, прежде чем выходить.', noExit:'С обеих сторон нет места для выхода.' }[result];
+  const message = { start:'Редактор: ночной паром хотят отменить. На складе лежит запись разговора с докерами. Забери её.', pickup:'Диспетчер: запись здесь. Докеры объяснили, кто останется без переправы. Вези её на радио.', finish:'Редактор: запись в эфире. Теперь жители узнают, почему закрывают переправу.', moving:'Сбавь скорость, прежде чем выходить.', noExit:'Рядом нет безопасного места для выхода. Переставь машину.' }[result];
   if (result==='exit') { city.van.braking=false; keys.delete('Space'); }
   if(result==='finish') {
     const paid=payDelivery(economy);
@@ -583,7 +584,10 @@ function useVan() {
     if(message) notify(message);
   }
 }
-el('van-action').onclick=useVan;
+el('van-action').onclick=()=>useVan();
+function drivenVehicle(){ return activeFleet() || (city.van.driving ? city.van : null); }
+function exitVehicle(){ if(activeFleet()) useFleet(true); else if(city.van.driving) useVan(true); }
+el('vehicle-exit').onclick=exitVehicle;
 function applyRoadImpact(hit,t) {
   roadHitAt=t; painAt=t; nextHeal=t+4;
   sparring.hp=Math.max(0,sparring.hp-hit.damage);
@@ -831,8 +835,10 @@ function drawMap() {
   const owned=activeFleet()||nearbyFleet();
   el('car-action').hidden=!playing||!owned;
   el('car-action').textContent=owned?.driving?(taxiJob&&Math.hypot(owned.x-target.x,owned.y-target.y)<4.4?(taxiJob.loaded?'Высадить пассажира · E':'Посадить пассажира · E'):'Выйти из машины · E'):`Сесть: ${owned?.name||'автомобиль'} · E`;
+  el('vehicle-exit').hidden=!playing || !drivenVehicle();
   el('van-action').hidden = !canUseVan();
-  el('van-action').textContent = van.driving ? (target && Math.hypot(target.x-van.x,target.y-van.y)<4.4 ? (job&&!job.loaded?'Забрать груз · E':'Передать груз · E') : 'Выйти из фургона · E') : 'Сесть в фургон · E';
+  const cargoTarget=job ? (job.loaded?job.to:job.from) : deliveryTarget(van);
+  el('van-action').textContent = van.driving ? (cargoTarget && Math.hypot(cargoTarget.x-van.x,cargoTarget.y-van.y)<4.4 ? ((job ? !job.loaded : van.phase===1)?'Забрать груз · E':'Передать груз · E') : 'Выйти из фургона · E') : 'Сесть в фургон · E';
   el('delivery-hud').hidden = !playing || !!floorRoom || sparring.active;
   el('delivery-step').textContent = story.stage===1 ? 'Задание 2/3: поговори с докером на Южном причале' :
     story.stage===2 ? (story.boardedSouth ? 'Задание 3/3: выйди с парома в Речном парке' : 'Задание 3/3: сядь на паром на Южном причале') :
@@ -1024,6 +1030,7 @@ function render(now) {
   for(const p of city.stashes)if(!foundStashes.has(p.id)&&visible(p.x,p.y,1))ids.push(p.entity);
   for(const r of city.retailDisplays) if(visible(r.x,r.y,2)) ids.push(...r.entities.slice(0,economy.stock[r.id]-(economy.basket[r.id]||0)));
   const pulse = checked(T.anim.sampleClip({ id: 'beacon-hover', timeSec: t })).value;
+  const pedestrianDistance = new Map();
   for (const actor of city.actors) {
     // The reused floor NPC has local coordinates and is never an outdoor actor.
     if(actor.id.startsWith('floor-npc:') || (actor.id.startsWith('police:') && !wanted.officer.active) || (actor.id.startsWith('taxi-passenger:') && !city.taxiPassenger.active))continue;
@@ -1031,8 +1038,15 @@ function render(now) {
     if (insideVehicle && ((city.van.driving && (actor.id==='car-delivery'||actor.id.startsWith('van-'))) ||
       (activeFleet() && actor.id===`car-owned:${activeFleet().id}`))) continue;
     const p = actor.pose(t, pulse);
-    if (!p || !visible(p.x, p.y, actor.id.startsWith('cloud') ? 24 : 5)) continue;
-    // Keep every part of a pedestrian together; do not cull only the legs.
+    if (!p) continue;
+    // The body is registered before the limbs: make a single distance
+    // decision per pedestrian so legs cannot pop out ahead of the torso.
+    if (/^(walk-|cross:|customer:)/.test(actor.id)) {
+      const group=actor.id.replace(/:(body|arm:-?1|leg:-?1|shin:-?1)$/, '');
+      if (!pedestrianDistance.has(group)) pedestrianDistance.set(group,Math.hypot(p.x-cam.x,p.y-cam.y)<=58);
+      if (!pedestrianDistance.get(group)) continue;
+    }
+    if (!visible(p.x, p.y, actor.id.startsWith('cloud') ? 24 : 5)) continue;
     ids.push(actor.id); poses[actor.id] = p;
   }
   const roadShadows = [...city.cars.map(car => ({ ...carPose(car), alongY: car.alongY })), { ...city.van, alongY: Math.abs(Math.cos(city.van.yaw))>.707 }, ...city.fleet.map(car=>({...car,alongY:Math.abs(Math.cos(car.yaw))>.707}))]
