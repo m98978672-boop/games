@@ -80,6 +80,7 @@ let webEngineCounts = {};
 let activeProviderFilter = 'all';
 let webPage = 0;
 let heroVideo = null;
+let current = null;
 let miniVideoObj = null;
 let shortsIndex = 0;
 let shortsList = [];
@@ -134,6 +135,8 @@ const el = {
   agegate: $('#agegate'), app: $('#app'),
   sidebar: $('#sidebar'), sidebarBackdrop: $('#sidebar-backdrop'), menuToggle: $('#menu-toggle'),
   sideCats: $('#side-cats'), sourcesCount: $('#sources-count'),
+  btnIncognito: $('#btn-incognito'), incognitoBar: $('#incognito-bar'),
+  btnIncognitoWipe: $('#btn-incognito-wipe'), btnIncognitoExit: $('#btn-incognito-exit'),
   btnUncensored: $('#btn-uncensored'),
   heroSpotlight: $('#hero-spotlight'), heroBg: $('#hero-bg'), heroBadges: $('#hero-badges'),
   heroTitle: $('#hero-title'), heroMeta: $('#hero-meta'), heroPlay: $('#hero-play'),
@@ -213,18 +216,91 @@ const state = {
   length: 'all',
   quality: 'all',
   sort: 'popular',
-  adultFilter: store.settings.adultFilter || (store.settings.uncensored === false ? 'safe' : 'all'),
-  uncensored: (store.settings.adultFilter || (store.settings.uncensored === false ? 'safe' : 'all')) !== 'safe',
+  incognitoManual: false,
+  adultFilter: (store.settings.adultFilter === 'safe' || store.settings.uncensored === false) ? 'safe' : 'all',
+  uncensored: !(store.settings.adultFilter === 'safe' || store.settings.uncensored === false),
 };
+
+function isIncognito() {
+  return Boolean(
+    state.incognitoManual
+    || state.adultFilter === 'only18'
+    || state.category === '18+ Без фильтра'
+    || (current && current.nsfw)
+  );
+}
+
+function scrubAddressBar() {
+  try {
+    if (location.hash && location.hash !== '#/') {
+      history.replaceState(null, '', '#/');
+    }
+  } catch { /* file:// */ }
+}
+
+function syncIncognitoUI() {
+  const on = isIncognito();
+  document.body.classList.toggle('is-incognito', on);
+  if (el.btnIncognito) {
+    el.btnIncognito.setAttribute('aria-pressed', String(on));
+    el.btnIncognito.textContent = on ? '🕵 Инкогнито: ВКЛ' : '🕵 Инкогнито';
+  }
+  if (el.incognitoBar) el.incognitoBar.hidden = !on;
+  if (on) {
+    document.title = 'Видеоплеер';
+    scrubAddressBar();
+  } else if (el.viewWatch.hidden) {
+    document.title = 'AfterDark Видео — поиск любых видео в интернете';
+  }
+}
+
+function navigateToWatch(id, startAtSec = null) {
+  const v = findVideo(id);
+  if (isIncognito() || v?.nsfw) {
+    openWatch(id, startAtSec);
+    return;
+  }
+  location.hash = `#/watch/${encodeURIComponent(id)}${startAtSec ? `?t=${Math.floor(startAtSec)}` : ''}`;
+}
+
+function wipeIncognitoSession() {
+  closeMiniPlayer();
+  closeShortsModal();
+  if (!el.viewWatch.hidden) closeWatch();
+  state.incognitoManual = false;
+  state.adultFilter = 'all';
+  state.uncensored = true;
+  state.category = 'Все';
+  state.query = '';
+  state.tags = [];
+  if (el.search) el.search.value = '';
+  if (el.searchClear) el.searchClear.hidden = true;
+  if (el.searchSuggest) el.searchSuggest.hidden = true;
+  webResults = [];
+  webRawResults = [];
+  webEngineCounts = {};
+  webVideosById.clear();
+  LinkGen?.clearFeedCache();
+  store.settings.adultFilter = 'all';
+  store.settings.uncensored = true;
+  persist.settings();
+  scrubAddressBar();
+  syncUncensoredUI();
+  syncIncognitoUI();
+  renderAll(true, false);
+  toast('Приватная сессия очищена и скрыта');
+}
 
 function setAdultFilter(mode, trigger = true) {
   const valid = ['all', 'only18', 'safe'].includes(mode) ? mode : 'all';
   state.adultFilter = valid;
   state.uncensored = valid !== 'safe';
-  store.settings.adultFilter = valid;
-  store.settings.uncensored = state.uncensored;
+  // Режим only18 никогда не пишем в localStorage, чтобы не оставлять следов после закрытия вкладки
+  store.settings.adultFilter = valid === 'only18' ? 'all' : valid;
+  store.settings.uncensored = valid !== 'safe';
   persist.settings();
   syncUncensoredUI();
+  syncIncognitoUI();
   if (trigger) {
     LinkGen?.clearFeedCache();
     renderAll(true);
@@ -241,11 +317,27 @@ function syncUncensoredUI() {
   if (sel) sel.value = mode;
 }
 syncUncensoredUI();
+syncIncognitoUI();
+
+el.btnIncognito?.addEventListener('click', () => {
+  if (isIncognito() && !state.incognitoManual && (state.adultFilter === 'only18' || state.category === '18+ Без фильтра')) {
+    wipeIncognitoSession();
+    return;
+  }
+  state.incognitoManual = !state.incognitoManual;
+  syncIncognitoUI();
+  toast(state.incognitoManual
+    ? '🕵 Инкогнито включён: история, запросы, прогресс и URL не сохраняются'
+    : 'Режим инкогнито выключен');
+});
+el.btnIncognitoWipe?.addEventListener('click', wipeIncognitoSession);
+el.btnIncognitoExit?.addEventListener('click', wipeIncognitoSession);
+
 el.btnUncensored.addEventListener('click', () => {
   const next = state.adultFilter === 'all' ? 'only18' : (state.adultFilter === 'only18' ? 'safe' : 'all');
   setAdultFilter(next, true);
   const msg = next === 'only18'
-    ? 'Строгий фильтр 18+: только видео с серверной пометкой NSFW / Explicit / 18+'
+    ? '🕵 Инкогнито + 18+: только видео с серверной меткой 18+, без сохранения истории'
     : (next === 'safe' ? 'Включён безопасный поиск (18+ скрыты)' : 'Показываются все видео (без цензуры)');
   toast(msg);
 });
@@ -312,7 +404,7 @@ el.sideCats?.addEventListener('click', (e) => {
     setAdultFilter('only18', false);
   }
   if (['favorites', 'later', 'queue', 'history', 'local'].includes(state.nav)) setNav('home', false);
-  if (!el.viewWatch.hidden) location.hash = LinkGen ? LinkGen.buildFilterHash(state) : '#/';
+  if (!el.viewWatch.hidden) navigateToHome(true);
   else renderAll(true);
   closeMobileSidebar();
 });
@@ -376,6 +468,7 @@ el.activePills?.addEventListener('click', (e) => {
 
 /* ---------------- история поиска, очередь и плотность сетки ---------------- */
 function recordSearchHistory(q) {
+  if (isIncognito()) return;
   const clean = String(q || '').trim();
   if (!clean || clean.length < 2 || LinkGen?.isSafeExternalUrl(clean)) return;
   store.searchHistory = [clean, ...store.searchHistory.filter((x) => x.toLowerCase() !== clean.toLowerCase())].slice(0, 12);
@@ -482,10 +575,10 @@ function renderHeroSpotlight() {
 }
 
 el.heroPlay?.addEventListener('click', () => {
-  if (heroVideo) location.hash = '#/watch/' + encodeURIComponent(heroVideo.id);
+  if (heroVideo) navigateToWatch(heroVideo.id);
 });
 el.heroThumbWrap?.addEventListener('click', () => {
-  if (heroVideo) location.hash = '#/watch/' + encodeURIComponent(heroVideo.id);
+  if (heroVideo) navigateToWatch(heroVideo.id);
 });
 el.heroQueue?.addEventListener('click', () => {
   if (heroVideo) addToQueue(heroVideo);
@@ -583,7 +676,7 @@ el.searchSuggest?.addEventListener('mousedown', (e) => {
     recordSearchHistory(sugVal);
     if (['favorites', 'later', 'queue', 'history', 'local', 'links'].includes(state.nav)) setNav('home', false);
     if (state.mode === 'videos' || state.mode === 'links') setViewMode('all', false);
-    if (!el.viewWatch.hidden) location.hash = LinkGen ? LinkGen.buildFilterHash(state) : '#/';
+    if (!el.viewWatch.hidden) navigateToHome(true);
     else renderAll(true);
   } else if (sugAct === 'cat') {
     state.category = sugVal;
@@ -594,7 +687,7 @@ el.searchSuggest?.addEventListener('mousedown', (e) => {
     if (!state.tags.includes(sugVal)) state.tags.push(sugVal);
     renderAll(true);
   } else if (sugAct === 'watch') {
-    location.hash = '#/watch/' + encodeURIComponent(sugVal);
+    navigateToWatch(sugVal);
   }
 });
 document.addEventListener('click', (e) => {
@@ -979,6 +1072,10 @@ const NAV_TITLES = {
 };
 
 function syncUrlHash(syncHash = false) {
+  if (isIncognito()) {
+    scrubAddressBar();
+    return;
+  }
   if (!LinkGen || !syncHash) return;
   if (el.viewWatch.hidden && !location.hash.startsWith('#/watch/')) {
     try { history.replaceState(null, '', LinkGen.buildFilterHash(state)); } catch { /* file:// */ }
@@ -1070,7 +1167,7 @@ function playPastedUrl(rawUrl) {
     description: `Открыто по прямой ссылке: ${rawUrl}`,
   };
   webVideosById.set(id, item);
-  location.hash = '#/watch/' + encodeURIComponent(id);
+  navigateToWatch(id);
   return true;
 }
 
@@ -1093,6 +1190,7 @@ function renderAll(triggerWebSearch = false, syncHash = true) {
   renderContinue();
   renderLocalGrid();
   renderAutoLinks();
+  syncIncognitoUI();
   syncUrlHash(syncHash);
   if (triggerWebSearch) runWebSearch(false);
 }
@@ -1115,8 +1213,24 @@ function saveWebVideoToLibrary(v) {
   toast('Видео сохранено в «Сохранённые»');
 }
 
-/* Делегирование кнопок на карточках */
+/* Делегирование кнопок на карточках + приватный перехват переходов в инкогнито */
 document.addEventListener('click', (e) => {
+  const watchAnchor = e.target.closest('a[href^="#/watch/"]');
+  if (watchAnchor && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+    const rawHref = watchAnchor.getAttribute('href') || '';
+    const m = rawHref.match(/^#\/watch\/([^?]+)(?:\?(.*))?$/);
+    if (m) {
+      const targetId = decodeURIComponent(m[1]);
+      const targetVid = findVideo(targetId);
+      if (isIncognito() || targetVid?.nsfw) {
+        e.preventDefault();
+        const qs = new URLSearchParams(m[2] || '');
+        const t = qs.has('t') ? Number(qs.get('t')) : null;
+        openWatch(targetId, Number.isFinite(t) ? t : null);
+        return;
+      }
+    }
+  }
   const btn = e.target.closest('[data-action]');
   if (!btn) return;
   const { action, id } = btn.dataset;
@@ -1137,7 +1251,7 @@ document.addEventListener('click', (e) => {
       el.search.value = ch;
       el.searchClear.hidden = false;
       recordSearchHistory(ch);
-      if (!el.viewWatch.hidden) location.hash = LinkGen ? LinkGen.buildFilterHash(state) : '#/';
+      if (!el.viewWatch.hidden) navigateToHome(true);
       else renderAll(true);
       toast(`Поиск канала: ${ch}`);
     }
@@ -1233,7 +1347,7 @@ function setNav(nav, doRender = true) {
 
   el.navBtns.forEach((b) => b.classList.toggle('is-active', b.dataset.nav === nav));
   if (doRender) {
-    if (!el.viewWatch.hidden) location.hash = LinkGen ? LinkGen.buildFilterHash(state) : '#/';
+    if (!el.viewWatch.hidden) navigateToHome(true);
     else renderAll(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -1295,7 +1409,7 @@ el.searchForm.addEventListener('submit', (e) => {
   if (playPastedUrl(state.query)) return;
   if (state.query && ['favorites', 'later', 'queue', 'history', 'local', 'links'].includes(state.nav)) setNav('home', false);
   if (state.query && (state.mode === 'videos' || state.mode === 'links')) setViewMode('all', false);
-  if (!el.viewWatch.hidden) location.hash = LinkGen ? LinkGen.buildFilterHash(state) : '#/';
+  if (!el.viewWatch.hidden) navigateToHome(true);
   else renderAll(true);
 });
 el.search.addEventListener('input', () => {
@@ -1367,7 +1481,6 @@ $('#age-yes').addEventListener('click', () => {
 });
 
 /* ---------------- плеер (HTML5 + Embed iframe) ---------------- */
-let current = null;
 const vid = el.video;
 
 function applyTheater(on) {
@@ -1573,7 +1686,7 @@ el.miniExpand?.addEventListener('click', () => {
   const targetId = miniVideoObj.id;
   const t = !el.miniVideo.hidden ? Math.floor(el.miniVideo.currentTime || 0) : 0;
   closeMiniPlayer();
-  location.hash = `#/watch/${encodeURIComponent(targetId)}${t > 2 ? `?t=${t}` : ''}`;
+  navigateToWatch(targetId, t > 2 ? t : null);
 });
 
 /* ---------------- полноэкранная лента Shorts / Reels ---------------- */
@@ -1627,7 +1740,7 @@ el.shortsNext?.addEventListener('click', () => {
 el.shortsOpenFull?.addEventListener('click', () => {
   const v = shortsList[shortsIndex];
   closeShortsModal();
-  if (v) location.hash = '#/watch/' + encodeURIComponent(v.id);
+  if (v) navigateToWatch(v.id);
 });
 el.shortsFav?.addEventListener('click', () => {
   const v = shortsList[shortsIndex];
@@ -1685,7 +1798,10 @@ function openWatch(id, startAtSec = null, autoplay = true) {
   current = v;
   el.viewHome.hidden = true;
   el.viewWatch.hidden = false;
-  document.title = `${v.title} — AfterDark Видео`;
+  syncIncognitoUI();
+  if (!isIncognito()) {
+    document.title = `${v.title} — AfterDark Видео`;
+  }
   if (el.ambientGlow) {
     el.ambientGlow.style.backgroundImage = v.poster ? `url("${String(v.poster).replace(/"/g, '')}")` : 'none';
   }
@@ -1800,7 +1916,10 @@ function closeWatch() {
   current = null;
   el.viewWatch.hidden = true;
   el.viewHome.hidden = false;
-  document.title = 'AfterDark Видео — поиск любых видео в интернете';
+  syncIncognitoUI();
+  if (!isIncognito()) {
+    document.title = 'AfterDark Видео — поиск любых видео в интернете';
+  }
   renderAll(false, false);
 }
 
@@ -1819,6 +1938,7 @@ function syncWatchActions() {
 }
 
 function saveProgress() {
+  if (isIncognito() || current?.nsfw) return;
   if (!current || el.player.hidden || !vid.duration || !isFinite(vid.duration)) return;
   const t = vid.currentTime || 0;
   if (vid.ended || t >= vid.duration - 2) delete store.progress[current.id];
@@ -1853,7 +1973,7 @@ vid.addEventListener('ended', () => {
   syncPlayUI(); saveProgress();
   if (store.settings.autoplay) {
     const next = upNext()[0];
-    if (next) { toast(`Далее: ${next.title}`); location.hash = '#/watch/' + encodeURIComponent(next.id); }
+    if (next) { toast(`Далее: ${next.title}`); navigateToWatch(next.id); }
   }
 });
 vid.addEventListener('waiting', () => { el.spinner.hidden = false; });
@@ -1893,7 +2013,7 @@ vid.addEventListener('dblclick', toggleFullscreen);
 el.btnPlay.addEventListener('click', togglePlay);
 el.btnNext.addEventListener('click', () => {
   const next = upNext()[0];
-  if (next) location.hash = '#/watch/' + encodeURIComponent(next.id);
+  if (next) navigateToWatch(next.id);
 });
 el.btnMute.addEventListener('click', () => {
   vid.muted = !vid.muted;
@@ -2013,7 +2133,7 @@ el.actMini?.addEventListener('click', () => {
   if (!current) return;
   const snap = current;
   const t = (!el.player.hidden && vid.currentTime) ? Math.floor(vid.currentTime) : 0;
-  location.hash = LinkGen ? LinkGen.buildFilterHash(state) : '#/';
+  navigateToHome(false);
   setTimeout(() => openMiniPlayer(snap, t), 40);
 });
 el.watchChannel?.addEventListener('click', () => {
@@ -2024,7 +2144,7 @@ el.watchChannel?.addEventListener('click', () => {
   el.search.value = ch;
   el.searchClear.hidden = false;
   recordSearchHistory(ch);
-  location.hash = LinkGen ? LinkGen.buildFilterHash(state) : '#/';
+  navigateToHome(true);
 });
 el.actSaveWeb.addEventListener('click', () => {
   if (!current) return;
@@ -2056,10 +2176,14 @@ el.watchTags.addEventListener('click', (e) => {
   state.query = tag.dataset.tag;
   el.search.value = state.query;
   el.searchClear.hidden = false;
-  location.hash = LinkGen ? LinkGen.buildFilterHash(state) : '#/';
+  navigateToHome(true);
 });
 $('#back').addEventListener('click', () => {
-  location.hash = LinkGen ? LinkGen.buildFilterHash(state) : '#/';
+  if (isIncognito() || !location.hash.startsWith('#/watch/')) {
+    closeWatch();
+  } else {
+    location.hash = LinkGen ? LinkGen.buildFilterHash(state) : '#/';
+  }
 });
 
 document.addEventListener('keydown', (e) => {

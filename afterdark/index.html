@@ -3,13 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
 <meta name="description" content="AfterDark Видео — аналог VK Видео и Mail.ru Видео: поиск любых видео по интернету без цензуры, все категории, встроенный плеер и прямые ссылки на видеохостинги.">
 <title>AfterDark Видео — поиск любых видео в интернете</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230e0e14'/%3E%3Cpath d='M10 8l14 8-14 8z' fill='%232688eb'/%3E%3C/svg%3E">
 <!-- Движок RatCore — до всех своих скриптов (правило репозитория) -->
 <script src="../shared/engine.js"></script>
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body class="locked">
 
@@ -48,6 +49,9 @@
     </form>
 
     <div class="topbar-right">
+      <button class="btn incognito-btn" id="btn-incognito" type="button" aria-pressed="false" title="Режим инкогнито: запросы, история, прогресс и URL не сохраняются (включается сам для 18+)">
+        🕵 Инкогнито
+      </button>
       <button class="btn uncensored-btn" id="btn-uncensored" type="button" aria-pressed="true" title="Переключить режим поиска без цензуры">
         🔓 Без цензуры
       </button>
@@ -97,6 +101,17 @@
     <!-- Контентная часть -->
     <div class="portal-content">
       <main id="view-home">
+        <!-- Панель режима инкогнито (включается автоматически для 18+ или вручную) -->
+        <div class="incognito-bar" id="incognito-bar" hidden role="status">
+          <div class="incognito-bar-text">
+            <b>🕵 Инкогнито активен</b> — запросы, история просмотров, прогресс и адрес в браузере не сохраняются.
+          </div>
+          <div class="incognito-bar-actions">
+            <button class="btn btn-sm" id="btn-incognito-wipe" type="button" title="Мгновенно закрыть 18+, очистить поиск и скрыть результаты">🧹 Скрыть и очистить</button>
+            <button class="btn btn-sm btn-ghost" id="btn-incognito-exit" type="button">Выйти</button>
+          </div>
+        </div>
+
         <!-- Флагманский баннер Spotlight (главное видео выдачи) -->
         <section class="hero" id="hero-spotlight" hidden aria-label="Рекомендуемое видео">
           <div class="hero-bg" id="hero-bg" aria-hidden="true"></div>
@@ -619,9 +634,9 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="catalog.js?v=8"></script>
-<script src="linkgen.js?v=8"></script>
-<script src="app.js?v=8"></script>
+<script src="catalog.js?v=9"></script>
+<script src="linkgen.js?v=9"></script>
+<script src="app.js?v=9"></script>
 <script src="../shared/engine-bootstrap.js" defer></script>
 </body>
 </html>
