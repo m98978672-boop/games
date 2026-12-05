@@ -2896,6 +2896,49 @@
         "ии"
       ],
       "tier": "module"
+    },
+    {
+      "id": "engine.engines",
+      "branch": "engine",
+      "tier": "core",
+      "tags": [
+        "мультитул",
+        "движки",
+        "каталог",
+        "мосты",
+        "multi-engine",
+        "engines",
+        "bridge"
+      ],
+      "summary": "Каталог движков-мостов мультитула: id, честный статус (live/module/spec), транспорт, возможности, ограничения"
+    },
+    {
+      "id": "engine.capabilities",
+      "branch": "engine",
+      "tier": "core",
+      "tags": [
+        "мультитул",
+        "возможности",
+        "каталог",
+        "tools",
+        "discover",
+        "capabilities"
+      ],
+      "summary": "Возможности движка: для live-экземпляра — динамический список его инструментов; для остальных — ops и статус из каталога"
+    },
+    {
+      "id": "engine.call",
+      "branch": "engine",
+      "tier": "core",
+      "tags": [
+        "мультитул",
+        "вызов",
+        "диспетчер",
+        "единый вход",
+        "dispatch",
+        "unified"
+      ],
+      "summary": "Единый вызов инструмента движка «ratcore»: engine.call({ engine:'ratcore', op:'build.primitive', args:{…} }); шаг в журнале под именем реального инструмента; рекурсия engine.* запрещена"
     }
   ]
 }

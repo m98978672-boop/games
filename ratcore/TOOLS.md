@@ -1630,3 +1630,10 @@ const city = createEngine({
 ### Материал RatTex `urban`
 
 `build.texGenerate({ kind: 'urban', width: 64, height: 64, seed: 42, urban: { family: 0, palette: 0, grade: 0, variant: 0, side: 0 } })` генерирует запечатанную текстуру из декларативного рецепта. Диапазоны (включительно): `family` 0–15, `palette` и `grade` 0–7, `variant` 0–3, `side` 0–5. Стороны: перед, зад, лево, право, верх, низ. Карта нормалей и повреждённый вариант поддерживаются общими параметрами `withNormals` и `withDamaged`. Для PNG-превью используй копию RGBA через `bridge.exportTexture`, не внутренний буфер.
+
+## 1c-ter. `tools.engine.*` — мультитул: один вход к движкам
+
+Каталог мостов с честными статусами (`live` / `module` / `spec`), динамические возможности
+`engine.capabilities`, единый вызов `engine.call({ engine: 'ratcore', op: 'build.primitive', args: {…} })`.
+Рекурсия `engine.*` запрещена; шаг журнала пишется под именем реального инструмента.
+Полная спецификация — [`MULTITOOL.md`](./MULTITOOL.md), мосты и транспорты — [`BRIDGE.md`](./BRIDGE.md).

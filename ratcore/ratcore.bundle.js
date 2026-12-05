@@ -1,7 +1,7 @@
 /*!
  * RatCore v1.0.0 — браузерный бандл (ratcore.bundle.js)
  * ------------------------------------------------------------
- * АВТОМАТИЧЕСКИ СОБРАН из 80 ES-модулей папки ratcore/
+ * АВТОМАТИЧЕСКИ СОБРАН из 81 ES-модулей папки ratcore/
  * инструментом ratcore/tools/build-browser-bundle.mjs.
  * Руками не редактировать: правьте исходники в ratcore/src/* и
  * пересоберите: node ratcore/tools/build-browser-bundle.mjs
@@ -23965,6 +23965,144 @@ function levelFor(score) {
     exports["levelFor"] = levelFor;
   });
 
+  __define("src/tools/engine-dispatch.js", function (exports, __import) {
+
+/* ============================================================
+   Мультитул RatCore — единый вход для ИИ ко ВСЕМ движкам.
+   ------------------------------------------------------------
+   Принцип тот же, что и у всего движка: честность статусов.
+   Каталог говорит правду, что исполняется в этом процессе,
+   что живёт рабочим модулем вне движка, а что пока только
+   спроектировано в BRIDGE.md и нормальным RPC не является.
+
+     live   — исполняется в этом процессе (RatCore);
+     module — рабочий код в репозитории, подключается напрямую;
+     spec   — спецификация (BRIDGE.md), транспорта в сборке нет.
+
+   engine.call делегирует в тот же реестр инструментов, что и
+   прямые вызовы: guard-протоколы, журнал работы и печать
+   применяются сами собой. Шаг в журнале записывается под именем
+   РЕАЛЬНОГО инструмента (build.primitive), а не engine.call.
+   ============================================================ */
+
+const ENGINES = Object.freeze([
+  {
+    id: 'ratcore', title: 'RatCore (ядро этого экземпляра)', status: 'live', transport: 'in-process',
+    ops: 'любые инструменты движка: tools.discover({ intent }) или manifest',
+    notes: 'единственная live-цель этого экземпляра; всё проходит ToolGuard',
+  },
+  {
+    id: 'route-engine', title: 'Route-Engine (граф и маршруты)', status: 'module', transport: 'import',
+    ops: ['snapshotFromRatCoreExport', 'applyRouteToRatCore'],
+    notes: 'рабочий код: route-engine/src/ratcore-bridge.mjs; импортируй напрямую, движок к нему не обращается сам',
+  },
+  {
+    id: 'pereplet', title: 'Ядро «Переплёт» (планировщик и правила)', status: 'module', transport: 'import',
+    ops: ['attachPereplet'],
+    notes: 'рабочий код: pereplet-prototype/ratcore-bridge.mjs; импортируй напрямую',
+  },
+  {
+    id: 'threejs', title: 'Three.js (3D-рендер в браузере)', status: 'spec', transport: 'ws|file',
+    ops: ['exportMesh', 'exportTexture', 'exportMap', 'syncTick'],
+    notes: 'BRIDGE.md §2.1; в рантайме движка не подключён; игры на Three.js используют движок через shared/engine.js напрямую',
+  },
+  {
+    id: 'godot4', title: 'Godot 4 (натуральный/Web 3D)', status: 'spec', transport: 'ws|file',
+    ops: ['exportMesh', 'exportMap', 'ratmodel.json'],
+    notes: 'BRIDGE.md §2.2; подключения в движке нет; razlom-godot / shooter-2-godot — сгенерированный код, не RPC',
+  },
+  {
+    id: 'canvas2d', title: 'Canvas 2D (растровый буфер)', status: 'spec', transport: 'in-page',
+    ops: ['exportMap', 'worldToScreen', 'imagedata'],
+    notes: 'BRIDGE.md §2.3; подходит country-atlas / frontline-command / game-base',
+  },
+  {
+    id: 'federation', title: 'RatCore ↔ RatCore (несколько миров)', status: 'spec', transport: 'ws|wire',
+    ops: ['lockstep', 'stateHash', 'syncTick'],
+    notes: 'BRIDGE.md §2.5; макро 2D + микро 3D; рассинхрон детектируется stateHash',
+  },
+]);
+
+function listEngines() {
+  return ENGINES.map((e) => ({ ...e }));
+}
+
+function engineById(id) {
+  const needle = String(id || '').toLowerCase();
+  return ENGINES.find((e) => e.id === needle) || null;
+}
+
+/** Динамические возможности live-движка: перечисляет реальный реестр. */
+function liveCapabilities(tools) {
+  const branches = {};
+  for (const branch of Object.keys(tools || {})) {
+    const b = tools[branch];
+    if (!b || b.__disabled) continue;
+    const methods = Object.keys(b).filter((m) => typeof b[m] === 'function');
+    if (methods.length) branches[branch] = methods.sort();
+  }
+  return { live: true, toolCount: Object.values(branches).reduce((n, a) => n + a.length, 0), branches };
+}
+
+/**
+ * Обработчик engine.call — делегирует в реальный реестр.
+ * @param {object} args { engine, op, args }
+ * @param {object} ctx  контекст вызова (dryRun, workId, …)
+ * @param {() => object} getTools — возвращает живой объект tools (после сборки)
+ */
+function makeCallHandler(getTools, RatCoreError) {
+  return (args, ctx) => {
+    const engineId = String((args && args.engine) || '').trim().toLowerCase();
+    if (!engineId) {
+      throw new RatCoreError('RC-712', 'engine.call: не указан движок', 'Пример: engine.call({ engine: "ratcore", op: "build.primitive", args: { kind: "box" } })');
+    }
+    const entry = engineById(engineId);
+    if (!entry) {
+      throw new RatCoreError('RC-713', `engine.call: неизвестный движок «${engineId}»`, `Доступные: ${ENGINES.map((e) => e.id).join(', ')}`);
+    }
+    if (entry.status !== 'live') {
+      const hint = entry.status === 'module'
+        ? `Это рабочий модуль вне движка: подключи его явным импортом (${entry.notes}).`
+        : 'Это спецификация из BRIDGE.md: транспорта в этой сборке нет. Жди bridge.* или используй engine: "ratcore".';
+      throw new RatCoreError('RC-710', `engine.call: мост «${entry.id}» в этом экземпляре не поднят (статус: ${entry.status})`, hint);
+    }
+    const op = String((args && args.op) || '').trim();
+    if (!op) {
+      throw new RatCoreError('RC-714', 'engine.call: не указан op (например «build.primitive»)', 'Список op этого экземпляра: engine.capabilities({ engine: "ratcore" })');
+    }
+    if (op.startsWith('engine.')) {
+      throw new RatCoreError('RC-714', 'engine.call: рекурсия engine.* запрещена', 'engine.* — служебная ветка мультитула; work/metrics не накручиваются');
+    }
+    const dot = op.indexOf('.');
+    if (dot <= 0 || dot === op.length - 1) {
+      throw new RatCoreError('RC-715', `engine.call: op «${op}» не в форме «ветка.метод»`, 'Например: build.primitive, work.start, style.check');
+    }
+    const branch = op.slice(0, dot);
+    const method = op.slice(dot + 1);
+    const tools = getTools();
+    const fn = tools && tools[branch] && typeof tools[branch][method] === 'function' ? tools[branch][method] : null;
+    if (!fn) {
+      throw new RatCoreError('RC-715', `engine.call: инструмента «${op}» в этом экземпляре нет`, 'Проверь engine.capabilities({ engine: "ratcore" }) или tools.discover({ intent })');
+    }
+    // делегирование ТЕМ ЖЕ путём: ctx уходит как есть — шаг в журнале будет build.primitive,
+    // а не engine.call; guard-протоколы и печать применятся внутри инструмента.
+    // Разворачиваем конверт: вызывающий получает те же data, что и при прямом вызове,
+    // а внутренний отказ становится честным отказом наружу с исходным кодом.
+    const res = fn(args.args && typeof args.args === 'object' ? args.args : {}, ctx);
+    if (res && res.ok === false) {
+      const err = res.error || {};
+      throw new RatCoreError(err.code || 'RC-999', err.message || 'инструмент отказал', err.autoFixHint);
+    }
+    return res && res.data !== undefined ? res.data : res;
+  };
+}
+    exports["ENGINES"] = ENGINES;
+    exports["listEngines"] = listEngines;
+    exports["engineById"] = engineById;
+    exports["liveCapabilities"] = liveCapabilities;
+    exports["makeCallHandler"] = makeCallHandler;
+  });
+
   __define("src/tools/guard-protocol.js", function (exports, __import) {
 
 /* Протоколы устойчивости: «антибаг» и «антиошибка».
@@ -24516,6 +24654,7 @@ function frameBudget(totalMs, { fps = 60 } = {}) {
   __define("src/tools/toolkit.js", function (exports, __import) {
     var { createClock } = __import("src/core/clock.js");
     var { createToolGuardVault, RatCoreError } = __import("src/core/seal.js");
+    var { listEngines, engineById, liveCapabilities, makeCallHandler } = __import("src/tools/engine-dispatch.js");
     var { InputManager } = __import("src/core/input.js");
     var { UiHudManager } = __import("src/core/ui.js");
     var { CORE_BRANCHES, STANDARD_MODULES, OPTIONAL_PACKS, resolveModuleProfile, createDisabledBranchProxy } = __import("src/core/modules.js");
@@ -24586,6 +24725,7 @@ function frameBudget(totalMs, { fps = 60 } = {}) {
     var { TestAutomationSuite } = __import("src/modules/test.js");
 // RatCore — Единый шлюз инструментов RatCore.tools.* (v0.2 Этап 2: ядро + RCW2 + CoreGovernor 75 % + Opt-In модули + AI-Team)
 // Захватывает одноразовую печать claimMintAuthority() (Барьер 1) и обслуживает все операции через единый конвейер §0.
+
 
 
 
@@ -25279,7 +25419,8 @@ const vault = createToolGuardVault();
     name === 'work.step' || name === 'work.finish' || name === 'work.audit'
     || name === 'work.rules' || name === 'work.guessType' || name === 'work.depose' || name === 'work.journal'
     || name === 'work.evidence' || name === 'work.help'
-    || name.startsWith('conduct.') || name.startsWith('comm.');
+    || name.startsWith('conduct.') || name.startsWith('comm.')
+    || name.startsWith('engine.');
 
   const continueHint = (id) =>
     `Продолжай эту же работу ${id}: все следующие вызовы передавай с { workId: "${id}" } — без него они в журнал не попадут и финал снова не пройдёт.`;
@@ -29497,6 +29638,22 @@ const vault = createToolGuardVault();
     return { executed: results.length, results };
   });
 
+  // ── Мультитул: единый вход к движкам-мостам (см. MULTITOOL.md) ──
+  const engineCall = makeCallHandler(() => tools, RatCoreError);
+  tools.engine = {
+    engines: wrapTool('engine.engines', () => ({ engines: listEngines() })),
+    capabilities: wrapTool('engine.capabilities', (args) => {
+      const id = String((args && args.engine) || 'ratcore').toLowerCase();
+      const entry = engineById(id);
+      if (!entry) {
+        throw new RatCoreError('RC-713', `engine.capabilities: неизвестный движок «${id}»`, `Доступные: ${listEngines().map((e) => e.id).join(', ')}`);
+      }
+      if (entry.status === 'live') return { engine: entry.id, status: entry.status, ...liveCapabilities(tools) };
+      return { engine: entry.id, title: entry.title, status: entry.status, transport: entry.transport, ops: entry.ops, notes: entry.notes };
+    }),
+    call: wrapTool('engine.call', (args, ctx) => engineCall(args, ctx)),
+  };
+
   tools.help = wrapTool('help', (args) => {
     const branch = args && args.branch ? String(args.branch) : null;
     if (branch) {
@@ -32005,7 +32162,7 @@ class OccupancyBrick64 {
   var api = {
     VERSION: namespace.RATCORE_VERSION || '1.0.0',
     BUNDLE: 'ratcore.bundle.js',
-    MODULE_COUNT: 80,
+    MODULE_COUNT: 81,
     createEngine: namespace.createEngine,
     namespace: namespace,
   };

@@ -3,6 +3,7 @@
 
 import { createClock } from '../core/clock.js';
 import { createToolGuardVault, RatCoreError } from '../core/seal.js';
+import { listEngines, engineById, liveCapabilities, makeCallHandler } from './engine-dispatch.js';
 import { InputManager } from '../core/input.js';
 import { UiHudManager } from '../core/ui.js';
 import {
@@ -720,7 +721,8 @@ const vault = createToolGuardVault();
     name === 'work.step' || name === 'work.finish' || name === 'work.audit'
     || name === 'work.rules' || name === 'work.guessType' || name === 'work.depose' || name === 'work.journal'
     || name === 'work.evidence' || name === 'work.help'
-    || name.startsWith('conduct.') || name.startsWith('comm.');
+    || name.startsWith('conduct.') || name.startsWith('comm.')
+    || name.startsWith('engine.');
 
   const continueHint = (id) =>
     `Продолжай эту же работу ${id}: все следующие вызовы передавай с { workId: "${id}" } — без него они в журнал не попадут и финал снова не пройдёт.`;
@@ -4937,6 +4939,22 @@ const vault = createToolGuardVault();
     }
     return { executed: results.length, results };
   });
+
+  // ── Мультитул: единый вход к движкам-мостам (см. MULTITOOL.md) ──
+  const engineCall = makeCallHandler(() => tools, RatCoreError);
+  tools.engine = {
+    engines: wrapTool('engine.engines', () => ({ engines: listEngines() })),
+    capabilities: wrapTool('engine.capabilities', (args) => {
+      const id = String((args && args.engine) || 'ratcore').toLowerCase();
+      const entry = engineById(id);
+      if (!entry) {
+        throw new RatCoreError('RC-713', `engine.capabilities: неизвестный движок «${id}»`, `Доступные: ${listEngines().map((e) => e.id).join(', ')}`);
+      }
+      if (entry.status === 'live') return { engine: entry.id, status: entry.status, ...liveCapabilities(tools) };
+      return { engine: entry.id, title: entry.title, status: entry.status, transport: entry.transport, ops: entry.ops, notes: entry.notes };
+    }),
+    call: wrapTool('engine.call', (args, ctx) => engineCall(args, ctx)),
+  };
 
   tools.help = wrapTool('help', (args) => {
     const branch = args && args.branch ? String(args.branch) : null;
