@@ -319,26 +319,38 @@ try {
     }
   }
 
-  // 4. Поиск → первый результат → играет.
-  await open(page);
-  await page.waitForSelector('#ab-player-input', { timeout: 30000 });
-  await page.fill('#ab-player-input', QUERY);
-  await page.click('#ab-player-go');
-  const found = await page.waitForSelector('#ab-player-results .player-pick', { timeout: 45000 }).then(() => true).catch(() => false);
-  if (!found) {
-    const st = await page.evaluate(readState);
-    note(false, 'поиск «' + QUERY + '»: результатов нет — статус: «' + String(st.status).slice(0, 160) + '»');
-  } else {
+  // 4. Поиск → первый результат → играет. Публичный инстанс один и бывает
+  //    капризен (очередь, лимит запросов после плотной загрузки сегментов),
+  //    поэтому одна неудача не приговор: ждём и повторяем один раз.
+  const searchOnce = async () => {
+    await open(page);
+    await page.waitForSelector('#ab-player-input', { timeout: 30000 });
+    await page.fill('#ab-player-input', QUERY);
+    await page.click('#ab-player-go');
+    const found = await page.waitForSelector('#ab-player-results .player-pick', { timeout: 45000 }).then(() => true).catch(() => false);
+    if (!found) return { found: false, state: await page.evaluate(readState) };
     const count = await page.locator('#ab-player-results .player-pick').count();
     const first = (await page.locator('#ab-player-results .player-pick').first().innerText()).replace(/\s+/g, ' ').slice(0, 80);
-    note(true, 'поиск «' + QUERY + '»: найдено ' + count + ', первый: «' + first + '»');
     await page.locator('#ab-player-results .player-pick').first().click();
-    const fromSearch = await waitPlaying(page, 180000);
+    const res = await waitPlaying(page, 180000);
+    return { found: true, count: count, first: first, ok: res.ok, state: res.state };
+  };
+  const trail = (st) => statusTrail(st) + (hlsTrail(st) ? '; ошибки hls.js: ' + hlsTrail(st) : '');
+  let fromSearch = await searchOnce();
+  if (fromSearch.found) note(true, 'поиск «' + QUERY + '»: найдено ' + fromSearch.count + ', первый: «' + fromSearch.first + '»');
+  if (fromSearch.found && !fromSearch.ok) {
+    console.log('    что делал плеер (попытка 1): ' + trail(fromSearch.state));
+    report.push({ ok: true, text: 'что делал плеер (попытка 1): ' + trail(fromSearch.state) });
+    await page.waitForTimeout(20000); // даём инстансу отдышаться
+    fromSearch = await searchOnce();
+  }
+  if (!fromSearch.found) {
+    note(false, 'поиск «' + QUERY + '»: результатов нет — статус: «' + String(fromSearch.state.status).slice(0, 160) + '»');
+  } else {
     note(fromSearch.ok, 'видео из поиска: ' + (fromSearch.ok ? 'играет' : 'НЕ играет') + ' — ' + describe(fromSearch.state));
     if (!fromSearch.ok) {
-      console.log('    что делал плеер: ' + statusTrail(fromSearch.state));
-      if (hlsTrail(fromSearch.state)) console.log('    ошибки hls.js: ' + hlsTrail(fromSearch.state));
-      report.push({ ok: true, text: 'что делал плеер: ' + statusTrail(fromSearch.state) + (hlsTrail(fromSearch.state) ? '; ошибки hls.js: ' + hlsTrail(fromSearch.state) : '') });
+      console.log('    что делал плеер: ' + trail(fromSearch.state));
+      report.push({ ok: true, text: 'что делал плеер: ' + trail(fromSearch.state) });
     }
   }
 

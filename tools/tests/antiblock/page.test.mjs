@@ -813,12 +813,47 @@ const HLS_ONLY = {
   await waitFor(() => cw.document.querySelectorAll('#ab-cards .card').length === 11);
   cw.__hlsBad = true;
   const t0 = Date.now();
-  cw.eval("playVideo('dQw4w9WgXcQ', { hlsMs: 5000, hlsIdleMs: 120 })");
+  cw.eval("playVideo('dQw4w9WgXcQ', { hlsMs: 5000, hlsIdleMs: 120, hlsColdMs: 120 })");
   r.check('затихло — честный отказ', await waitFor(() => /HLS не воспроизвёлся/.test(cw.document.getElementById('ab-player-status').textContent), 2500),
     cw.document.getElementById('ab-player-status').textContent);
   r.check('быстро, не дожидаясь потолка', Date.now() - t0 < 1500, String(Date.now() - t0) + ' мс');
   r.eq('ошибок JS нет', jsErrors(c.errors).length, 0, c.errors.join(' | '));
   close(c);
+
+  // Холодный старт: сегмента ещё не было — ждём дольше, чем «затихло».
+  const e = mk();
+  const ew = e.window;
+  await waitFor(() => ew.document.querySelectorAll('#ab-cards .card').length === 11);
+  ew.__hlsBad = true;
+  const t1 = Date.now();
+  ew.eval("playVideo('dQw4w9WgXcQ', { hlsMs: 5000, hlsIdleMs: 120, hlsColdMs: 900 })");
+  r.check('HLS подключается (холодный старт)', await waitFor(() => /подключаю HLS/.test(ew.document.getElementById('ab-player-status').textContent)), ew.document.getElementById('ab-player-status').textContent);
+  await sleep(450); // «затихло» (120 мс) давно прошло бы, «холодный старт» (900 мс) — ещё нет
+  r.check('без первого сегмента ждём дольше', /подключаю HLS/.test(ew.document.getElementById('ab-player-status').textContent),
+    ew.document.getElementById('ab-player-status').textContent);
+  r.check('но сдаёмся по холодному старту', await waitFor(() => /HLS не воспроизвёлся/.test(ew.document.getElementById('ab-player-status').textContent), 2500),
+    ew.document.getElementById('ab-player-status').textContent);
+  const cold = Date.now() - t1;
+  r.check('в пределах холодного окна', cold >= 800 && cold < 2500, cold + ' мс');
+  r.eq('ошибок JS нет', jsErrors(e.errors).length, 0, e.errors.join(' | '));
+  close(e);
+
+  // Первый сегмент пришёл — дальше «затихло» короткое, холодное окно больше не действует.
+  const f = mk();
+  const fw = f.window;
+  await waitFor(() => fw.document.querySelectorAll('#ab-cards .card').length === 11);
+  fw.__hlsBad = true;
+  fw.eval("playVideo('dQw4w9WgXcQ', { hlsMs: 5000, hlsIdleMs: 120, hlsColdMs: 3000 })");
+  r.check('HLS подключается (манифест)', await waitFor(() => /подключаю HLS/.test(fw.document.getElementById('ab-player-status').textContent)), fw.document.getElementById('ab-player-status').textContent);
+  fw.__hls.handlers.hlsManifestParsed();
+  await sleep(60);
+  fw.__hls.handlers.hlsFragLoaded();
+  const t2 = Date.now();
+  r.check('после первого сегмента — «затихло»', await waitFor(() => /HLS не воспроизвёлся/.test(fw.document.getElementById('ab-player-status').textContent), 2500),
+    fw.document.getElementById('ab-player-status').textContent);
+  r.check('быстро, не дожидаясь холодного окна', Date.now() - t2 < 1200, String(Date.now() - t2) + ' мс');
+  r.eq('ошибок JS нет', jsErrors(f.errors).length, 0, f.errors.join(' | '));
+  close(f);
 }
 
 /* ───────── 15д. Плеер: порядок инстансов по данным CI (кто реально отдаёт потоки) ───────── */
