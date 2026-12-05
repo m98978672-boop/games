@@ -1,8 +1,9 @@
 import { createTouchInput, bindHold } from './touch-input.js';
+import { createFirearm, fire, reload, buyAmmo, aimedTarget, MAX_RESERVE, AMMO_PRICE } from './firearm.js';
 import { emitImpact } from './impact-effects.js';
 import { loadPhotoHead, loadPhotoBollard } from './photo-character.js';
 import { vehicleJobAvailable, startVehicleJob, finishVehicleJob, VEHICLE_JOB_TARGET } from './vehicle-job.js';
-import { createWanted, reportCrime, clearWanted, stepWanted } from './wanted.js?v=pursuit1';
+import { createWanted, reportCrime, clearWanted, stunOfficer, stepWanted } from './wanted.js?v=firearm1';
 import { stepPoliceCar } from './police-car.js?v=pursuit1';
 import { CITY_NPCS, FLOOR_NPC, npcLine, nearestNpc } from './npcs.js';
 import { driveCamera } from './drive-camera.js';
@@ -20,7 +21,7 @@ import { RING, createSparring, startSparring, playerPunch, stepSparring, trainin
 import { FLOOR_SPAWN, furnitureBlocked, floorElevation, dayLighting } from './floors.js';
 import { FERRY_STOPS, FERRY_X, ferryState, nearStop, canBoard, arrivalEstimate, restoreFerryService } from './ferry.js';
 import { stepTraffic, carPose } from './traffic.js';
-import { SIZE, HALF, CELL, SPAWN, createCity, checked, blocked, inside } from './world.js?v=pursuit1';
+import { SIZE, HALF, CELL, SPAWN, createCity, checked, blocked, inside } from './world.js?v=firearm1';
 
 const el = id => document.getElementById(id);
 const view = el('view'), canvas = el('scene'), start = el('start'), guide = el('guide');
@@ -182,6 +183,62 @@ el('spar-pulse').onclick=pulse;
 el('spar-action').onclick = sparAction;
 el('spar-punch').onclick = punch;
 el('street-punch').onclick = punch;
+
+function canUseFirearm(){
+  return playing && !guide.open && !floorDialog.open && !el('finale').open && !floorRoom && !aboard && !sparring.active && !city.van.driving && !activeFleet();
+}
+function toggleFirearm(){
+  if(!canUseFirearm())return;
+  firearm.selected=!firearm.selected;
+  notify(firearm.selected?'Пистолет: F — выстрел, Q — перезарядка':'Пистолет убран: F — удар');
+}
+function reloadFirearm(){
+  if(!canUseFirearm()||!firearm.selected)return;
+  const count=reload(firearm);
+  if(count){saveEconomy();notify(`Перезаряжено: ${firearm.mag} / ${firearm.reserve}`);}
+  else notify(firearm.reserve?'Магазин полон.':'Нет патронов: запас можно купить у сервиса.');
+}
+function fireSound(){
+  if(muted||audio?.state!=='running')return;
+  try{
+    const osc=audio.createOscillator(),gain=audio.createGain(),now=audio.currentTime;
+    osc.type='triangle';osc.frequency.setValueAtTime(155,now);osc.frequency.exponentialRampToValueAtTime(45,now+.11);
+    gain.gain.setValueAtTime(.14,now);gain.gain.exponentialRampToValueAtTime(.001,now+.12);
+    osc.connect(gain).connect(audio.destination);osc.start(now);osc.stop(now+.13);
+  }catch{}
+}
+function fireWeapon(){
+  if(!canUseFirearm()||!firearm.selected)return;
+  const result=fire(firearm,sceneTime);
+  if(result==='cooldown')return;
+  if(result==='empty'){notify('Магазин пуст: Q — перезарядить.');return;}
+  saveEconomy();fireSound();
+  const flash=el('weapon-flash');flash.classList.remove('fire');void flash.offsetWidth;flash.classList.add('fire');
+  const targets=city.people.map(person=>({kind:'resident',person,pose:person.pose(sceneTime)}));
+  if(city.officer.active)targets.push({kind:'officer',person:city.policeResident,pose:city.policeResident.pose(sceneTime)});
+  const target=aimedTarget(player,targets,(a,b)=>clearSegment(a,b,(x,y,r)=>blocked(city,x,y,r)||trafficBlocks(x,y,r)||vehicleBlocks(city.van,x,y,r)||otherFleetBlocks(x,y,r)||policeCarBlocks(x,y,r),.07));
+  for(const person of city.people){const p=person.pose(sceneTime);if(Math.hypot(p.x-player.x,p.y-player.y)<12)person.startle(sceneTime);}
+  reportCrime(wanted);
+  if(target){
+    // Existing non-lethal reactions keep named mission characters available.
+    target.person.hit(sceneTime);target.person.hit(sceneTime);target.person.hit(sceneTime);
+    if(target.kind==='officer')stunOfficer(wanted);
+    impactAt(target.pose.x,target.pose.y,(target.pose.h??1.25)+.95,sceneTime);
+    firearm.hitAt=sceneTime;
+  }
+  notify(target?'Попадание. Полиция вызвана!':'Выстрел замечен: полиция вызвана!');
+}
+function purchaseAmmo(){
+  if(!canUseFirearm()||Math.hypot(player.x-GARAGE.x,player.y-GARAGE.y)>5)return;
+  const paid=buyAmmo(firearm,economy.cash);
+  if(!paid){notify(economy.cash<AMMO_PRICE?'Не хватает монет на патроны.':'Запас патронов полон.');return;}
+  economy.cash-=paid;saveEconomy();notify(`Патроны пополнены. −${paid} монет.`);
+}
+el('weapon-toggle').onclick=toggleFirearm;
+el('weapon-fire').onclick=fireWeapon;
+el('weapon-reload').onclick=reloadFirearm;
+el('ammo-buy').onclick=purchaseAmmo;
+
 for (const button of [el('spar-guard'),el('street-guard')]) bindHold(button,'KeyG',touchInput);
 let floorRoom = null, pendingEntry;
 let destination, aboard = false, exitAtDock = false, sceneTime = 0;
@@ -359,9 +416,10 @@ let racesDone=Number.isSafeInteger(savedEconomy?.racesDone)&&savedEconomy.racesD
 let vehicleJobDone=savedEconomy?.vehicleJobDone===true;
 let jobsDone=Number.isSafeInteger(savedEconomy?.jobsDone)&&savedEconomy.jobsDone>=0?savedEconomy.jobsDone:0;
 const foundStashes=restoreStashes(savedEconomy?.stashes);
+const firearm=createFirearm(savedEconomy?.firearm);
 let nextRestock=90;
 function saveEconomy(){try{localStorage.setItem(ECON_KEY,JSON.stringify({...economy,stashes:[...foundStashes],jobsDone,
-  story:{stage:story.stage},racesDone,taxiDone,vehicleJobDone,fleetConditions:city ? Object.fromEntries(city.fleet.map(c=>[c.id,c.condition])) : (savedEconomy?.fleetConditions ?? {}),deliveryCondition:city?.van.condition ?? restoreCondition(savedEconomy?.deliveryCondition),deliveryPhase:city?.van.phase ?? restoreDeliveryPhase(savedEconomy?.deliveryPhase,economy.wages)}));}catch{}}
+  story:{stage:story.stage},racesDone,taxiDone,vehicleJobDone,firearm:{mag:firearm.mag,reserve:firearm.reserve},fleetConditions:city ? Object.fromEntries(city.fleet.map(c=>[c.id,c.condition])) : (savedEconomy?.fleetConditions ?? {}),deliveryCondition:city?.van.condition ?? restoreCondition(savedEconomy?.deliveryCondition),deliveryPhase:city?.van.phase ?? restoreDeliveryPhase(savedEconomy?.deliveryPhase,economy.wages)}));}catch{}}
 function dockStoryAction(){
   if(!playing||aboard||floorRoom||city.van.driving||activeFleet()||sparring.active||guide.open||floorDialog.open)return false;
   const reward=talkToDockworker(story,player);
@@ -416,7 +474,7 @@ el('shop-use').onclick=()=>{
   economy.owned[id]--;sparring.hp=Math.min(100,sparring.hp+({meal:38,bun:22,water:11}[id]));saveEconomy();notify(`${goods[id].name}: здоровье восстановлено.`);
 };
 window.addEventListener('keydown', e => {
-  if (guide.open || floorDialog.open || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (guide.open || floorDialog.open || el('finale').open || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.code === 'KeyM' && !e.repeat) mapToggle();
   if (!playing) return;
   const key = speedKeys[e.code] || e.code;
@@ -428,8 +486,9 @@ window.addEventListener('keydown', e => {
   if (e.code === 'KeyL' && !e.repeat) toggleLights();
   if (e.code === 'KeyH' && !e.repeat) useHorn();
   if (e.code === 'KeyT' && !e.repeat) serviceVan();
-  if (e.code === 'KeyQ' && !e.repeat) pulse();
-  if (e.code === 'KeyF' && !e.repeat) punch();
+  if (e.code === 'KeyQ' && !e.repeat) {if(sparring.active)pulse();else reloadFirearm();}
+  if (e.code === 'KeyZ' && !e.repeat) toggleFirearm();
+  if (e.code === 'KeyF' && !e.repeat) {if(firearm.selected && canUseFirearm())fireWeapon();else punch();}
   if (e.code === 'KeyE' && !e.repeat) {
     if (floorRoom) { if (!talkNpc()) leaveFloor(); }
     else if (activeFleet()) useFleet();
@@ -468,6 +527,7 @@ document.addEventListener('mousemove', e => {
   }
 });
 canvas.addEventListener('pointerdown', e => {
+  if(playing && e.button===0 && document.pointerLockElement===canvas){fireWeapon();return;}
   if (!playing || e.button !== 0 || document.pointerLockElement === canvas) return;
   drag = { x: e.clientX, y: e.clientY, id: e.pointerId, touch: e.pointerType === 'touch' };
   dragging = false;
@@ -860,8 +920,14 @@ function drawMap() {
   el('spar-hands').classList.toggle('hurt',hurt);
   el('spar-hands').classList.toggle('street-jab',streetJab);
   el('road-hit').hidden = !playing || sceneTime-painAt>.36;
-  el('hit-marker').hidden=!playing || Math.min(sceneTime-streetPunchAt,sceneTime-city.sparPose.hitAt)>.22;
-  el('street-punch').hidden = !playing || !!floorRoom || aboard || city.van.driving || activeFleet() || sparring.active || !pickResident(city.people,player,sceneTime);
+  el('hit-marker').hidden=!playing || Math.min(sceneTime-streetPunchAt,sceneTime-city.sparPose.hitAt,sceneTime-(firearm.hitAt??-Infinity))>.22;
+  el('weapon-controls').hidden=!canUseFirearm();
+  el('weapon-toggle').textContent=firearm.selected?'Убрать · Z':'Пистолет · Z';
+  el('weapon-fire').hidden=el('weapon-reload').hidden=!firearm.selected;
+  el('weapon-ammo').textContent=firearm.selected?`${firearm.mag} / ${firearm.reserve}`:'';
+  el('weapon-view').hidden=!canUseFirearm()||!firearm.selected;
+  el('ammo-buy').hidden=!canUseFirearm() || Math.hypot(player.x-GARAGE.x,player.y-GARAGE.y)>5 || firearm.reserve>=MAX_RESERVE;
+  el('street-punch').hidden = firearm.selected || !playing || !!floorRoom || aboard || city.van.driving || activeFleet() || sparring.active || !pickResident(city.people,player,sceneTime);
   el('spar-hands').classList.toggle('guarding', held('KeyG'));
   el('spar-opponent').value = sparring.opponent;
   el('spar-guard').setAttribute('aria-pressed', String(held('KeyG')));

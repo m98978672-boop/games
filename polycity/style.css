@@ -88,3 +88,15 @@
   .economy-panel{bottom:135px}
   .view:has(#vehicle-exit:not([hidden])) .economy-panel{bottom:175px}
 }
+
+/* Compact, separate firearm controls leave the movement pad unobstructed. */
+.weapon-controls{position:absolute;left:clamp(14px,5.15vw,84px);bottom:150px;z-index:2;display:flex;gap:4px;align-items:center;flex-wrap:wrap;max-width:260px}
+.weapon-controls[hidden]{display:none}.weapon-controls span:not(:empty){background:#142b32ed;border:1px solid #d5e7d351;border-radius:4px;padding:7px;color:#f1dfab;font:700 12px var(--mono)}
+.weapon-controls button{background:#233e43ed;border:1px solid #91ab9c;border-radius:4px;color:#fff;padding:8px;font:12px Arial,sans-serif;touch-action:manipulation}
+.weapon-controls button:active{background:#617b68}
+.weapon-view{position:absolute;bottom:-8px;left:calc(50% + 36px);width:65px;height:133px;pointer-events:none;transform:rotate(-8deg);z-index:1}
+.weapon-view i{position:absolute;bottom:0;left:21px;width:30px;height:95px;background:linear-gradient(90deg,#504037,#79604d,#392e2d);border:3px solid #202829;border-radius:7px 7px 10px 10px;transform:rotate(-15deg)}
+.weapon-view b{position:absolute;left:4px;top:12px;width:53px;height:72px;background:linear-gradient(90deg,#25343a,#607075 45%,#26343b);border:3px solid #18272d;border-radius:8px 8px 4px 4px;box-shadow:inset 0 8px #778184}
+#weapon-flash{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(circle at 54% 63%,#ffdd8277,transparent 28%)}#weapon-flash.fire{animation:weapon-flash .18s ease-out}@keyframes weapon-flash{0%{opacity:1}100%{opacity:0}}
+@media(pointer:coarse) and (max-width:620px){.weapon-controls{left:14px;bottom:180px;max-width:150px}.weapon-controls button{padding:7px;font-size:11px}}
+@media(prefers-reduced-motion:reduce){#weapon-flash.fire{animation:none}}
