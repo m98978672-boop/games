@@ -34,6 +34,15 @@ for (const m of html.matchAll(/(?:src|href)="([^"#]+?)"/g)) {
 const css = readFileSync(join(root, 'style.css'), 'utf8');
 ok(/^@import url\("\.\.\/shared\/theme\.css"\);/.test(css.trimStart()), 'style.css начинает с @import ../shared/theme.css');
 
+// 3b. Копия не затирает сохранение БАЗЫ (типовая ошибка «скопировал папку — забыл поменять»)
+const cfgSrc = readFileSync(join(root, 'src/config.js'), 'utf8');
+const idM = cfgSrc.match(/\bid:\s*'([^']+)'/);
+const keyM = cfgSrc.match(/\bsaveKey:\s*'([^']+)'/);
+if (idM && keyM) {
+  if (idM[1] === 'game-base') ok(true, 'шаблон: saveKey принадлежит БАЗЕ');
+  else ok(!/game-base/.test(keyM[1]), `копия: saveKey «${keyM[1]}» не затирает сохранение БАЗЫ`);
+}
+
 // 4. Все скрипты парсятся (синтаксис)
 for (const f of files.filter((f) => f.endsWith('.js'))) {
   try { execFileSync(process.execPath, ['--check', join(root, f)], { stdio: 'pipe' }); ok(true, 'синтаксис ' + f); }

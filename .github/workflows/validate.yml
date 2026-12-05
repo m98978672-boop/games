@@ -203,6 +203,8 @@ jobs:
         run: node game-base/tests/smoke.mjs
       - name: Test game template logic
         run: node game-base/tests/logic.mjs
+      - name: Test game analog checker (аналог 1:1 / 1:2)
+        run: node game-base/tests/analog.mjs
       - name: Install Frontline Command test dependencies
         run: npm ci --prefix frontline-command --no-audit --no-fund
       - name: Test Frontline Command (логика, симуляция, производительность)
