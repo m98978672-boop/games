@@ -1,9 +1,10 @@
 import { createTouchInput, bindHold } from './touch-input.js';
+import {createPoliceFire,resetPoliceFire,stepPoliceFire,POLICE_DAMAGE} from './police-fire.js';
 import { createFirearm, fire, reload, buyAmmo, aimedTarget, MAX_RESERVE, AMMO_PRICE } from './firearm.js';
 import { emitImpact } from './impact-effects.js';
 import { loadPhotoHead, loadPhotoBollard } from './photo-character.js';
 import { vehicleJobAvailable, startVehicleJob, finishVehicleJob, VEHICLE_JOB_TARGET } from './vehicle-job.js';
-import { createWanted, reportCrime, clearWanted, stunOfficer, stepWanted } from './wanted.js?v=firearm1';
+import { createWanted, reportCrime, clearWanted, stunOfficer, stepWanted } from './wanted.js?v=heat2';
 import { stepPoliceCar } from './police-car.js?v=pursuit1';
 import { CITY_NPCS, FLOOR_NPC, npcLine, nearestNpc } from './npcs.js';
 import { driveCamera } from './drive-camera.js';
@@ -21,7 +22,7 @@ import { RING, createSparring, startSparring, playerPunch, stepSparring, trainin
 import { FLOOR_SPAWN, furnitureBlocked, floorElevation, dayLighting } from './floors.js';
 import { FERRY_STOPS, FERRY_X, ferryState, nearStop, canBoard, arrivalEstimate, restoreFerryService } from './ferry.js';
 import { stepTraffic, carPose } from './traffic.js';
-import { SIZE, HALF, CELL, SPAWN, createCity, checked, blocked, inside } from './world.js?v=firearm1';
+import { SIZE, HALF, CELL, SPAWN, createCity, checked, blocked, inside } from './world.js?v=heat2';
 
 const el = id => document.getElementById(id);
 const view = el('view'), canvas = el('scene'), start = el('start'), guide = el('guide');
@@ -74,7 +75,7 @@ let T, city, playing = false, raf = 0, toastTimer, drag, dragging = false;
 let last = 0, report = 0, frames = 0, mapTimer = 0, resolution = 1, slowReports = 0, fastReports = 0;
 const detailed = new Set();
 let lockTime = 0;
-let audio, stepGain, stepBuffers, stepIndex = 0, hornBuffer, cityAmbience;
+let audio, stepGain, stepBuffers, stepIndex = 0, hornBuffer, cityAmbience, sirenGain;
 let lastArrival = -1;
 let muted = false;
 function prepareAudio() {
@@ -104,6 +105,12 @@ function prepareAudio() {
       cityAmbience = audio.createGain(); cityAmbience.gain.value = 0;
       ambience.connect(filter).connect(cityAmbience).connect(audio.destination);
       ambience.start();
+      // A quiet synthesized patrol siren; no external samples or looping files.
+      const siren=audio.createOscillator(),lfo=audio.createOscillator(),depth=audio.createGain();
+      siren.type='triangle';siren.frequency.value=610;lfo.frequency.value=.8;depth.gain.value=180;
+      sirenGain=audio.createGain();sirenGain.gain.value=0;
+      lfo.connect(depth).connect(siren.frequency);siren.connect(sirenGain).connect(audio.destination);
+      siren.start();lfo.start();
     }
     audio.resume().catch(() => {});
   } catch { /* Exploration remains available without audio. */ }
@@ -120,10 +127,12 @@ el('sound-toggle').onclick = () => {
   muted = !muted;
   el('sound-toggle').setAttribute('aria-pressed', muted);
   el('sound-toggle').title = muted ? 'Включить звук' : 'Выключить звук';
+  if (muted && sirenGain && audio?.state==='running') sirenGain.gain.setTargetAtTime(0,audio.currentTime,.03);
   if (!muted && playing) prepareAudio();
 };
 const sparring = createSparring();
 const wanted = createWanted();
+const policeFire=createPoliceFire();
 let nextHeal = 0, streetPunchAt = -Infinity, roadHitAt = -Infinity, painAt = -Infinity;
 const nearRing = () => playing && !activeFleet() && !city?.van.driving && !floorRoom && !aboard && Math.hypot(player.x-RING.x,player.y-RING.y) < 2.7;
 function sparAction() {
@@ -218,7 +227,8 @@ function fireWeapon(){
   if(city.officer.active)targets.push({kind:'officer',person:city.policeResident,pose:city.policeResident.pose(sceneTime)});
   const target=aimedTarget(player,targets,(a,b)=>clearSegment(a,b,(x,y,r)=>blocked(city,x,y,r)||trafficBlocks(x,y,r)||vehicleBlocks(city.van,x,y,r)||otherFleetBlocks(x,y,r)||policeCarBlocks(x,y,r),.07));
   for(const person of city.people){const p=person.pose(sceneTime);if(Math.hypot(p.x-player.x,p.y-player.y)<12)person.startle(sceneTime);}
-  reportCrime(wanted);
+  const escalated=target?.kind==='officer' && wanted.level<2;
+  reportCrime(wanted,target?.kind==='officer'?2:1);
   if(target){
     // Existing non-lethal reactions keep named mission characters available.
     target.person.hit(sceneTime);target.person.hit(sceneTime);target.person.hit(sceneTime);
@@ -226,7 +236,7 @@ function fireWeapon(){
     impactAt(target.pose.x,target.pose.y,(target.pose.h??1.25)+.95,sceneTime);
     firearm.hitAt=sceneTime;
   }
-  notify(target?'Попадание. Полиция вызвана!':'Выстрел замечен: полиция вызвана!');
+  notify(escalated?'Нападение на полицейского: две звезды!':target?'Попадание. Полиция вызвана!':'Выстрел замечен: полиция вызвана!');
 }
 function purchaseAmmo(){
   if(!canUseFirearm()||Math.hypot(player.x-GARAGE.x,player.y-GARAGE.y)>5)return;
@@ -515,7 +525,7 @@ window.addEventListener('keydown', e => {
 });
 window.addEventListener('keyup', e => keys.delete(speedKeys[e.code] || e.code));
 window.addEventListener('blur', () => { clearControls(); drag = null; dragging = false; });
-document.addEventListener('visibilitychange', () => { if (document.hidden) { clearControls(); drag = null; dragging = false; } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { clearControls(); drag = null; dragging = false; if(sirenGain && audio?.state==='running')sirenGain.gain.setTargetAtTime(0,audio.currentTime,.03); } });
 const look = (dx, dy) => {
   player.yaw = (player.yaw + dx * .0029) % (Math.PI * 2);
   player.pitch = Math.max(-1.42, Math.min(1.42, player.pitch - dy * .0029));
@@ -739,7 +749,7 @@ function tick(dt, t) {
       else notify(guarded?`Блок: −${damage} HP`:`Прохожий ударил тебя: −${damage} HP`);
     }
   }
-  if(playing && !guide.open && !floorDialog.open){
+  if(playing && !guide.open && !floorDialog.open && !el('finale').open){
     const available=exposed&&!sparring.active;
     const driving=Boolean(city.van.driving||activeFleet());
     const target=drivenVehicle()||player;
@@ -753,9 +763,27 @@ function tick(dt, t) {
       blocked:(x,y)=>blocked(city,x,y,.36)||vehicleBlocks(city.van,x,y,.36)||otherFleetBlocks(x,y,.36)||trafficBlocks(x,y,.36)||policeCarBlocks(x,y,.36),
       visible:(a,b)=>clearSegment(a,b,(x,y,r)=>blocked(city,x,y,r),.1)
     });
-    if(policeResult==='escaped')notify('Ты ушёл от полиции. Розыск снят.');
+    if(policeResult==='escaped'){resetPoliceFire(policeFire);notify('Ты ушёл от полиции. Розыск снят.');}
+    const fireEvent=stepPoliceFire(policeFire,city.officer,player,t,{
+      enabled:wanted.level>=2 && available && !el('finale').open,
+      visible:(a,b)=>clearSegment(a,b,(x,y,r)=>blocked(city,x,y,r)||trafficBlocks(x,y,r)||vehicleBlocks(city.van,x,y,r)||otherFleetBlocks(x,y,r)||policeCarBlocks(x,y,r),.08)
+    });
+    if(fireEvent==='warn')notify('Полиция целится! Укройся за стеной или машиной.');
+    if(fireEvent==='hit'){
+      fireSound();impactAt(city.officer.x,city.officer.y,2.25,t);
+      sparring.hp=Math.max(0,sparring.hp-POLICE_DAMAGE);painAt=t;roadHitAt=t;nextHeal=t+4;
+      if(!sparring.hp){
+        clearWanted(wanted);resetPoliceFire(policeFire);clearControls();
+        for(const car of city.fleet)if(car.heistActive)car.heistActive=false;
+        job=null;race=null;taxiJob=null;
+        const fee=Math.min(35,economy.cash);economy.cash-=fee;returnBasket(economy);saveEconomy();
+        Object.assign(player,{...SPAWN,pitch:0,bob:0,stride:0});sparring.hp=50;
+        notify(`Ты потерял сознание. Лечение: ${fee} монет; ты вернулся на бульвар.`);
+      }else notify(`Полицейский попал: −${POLICE_DAMAGE} HP`);
+    }
     if(policeResult==='arrested'||response.arrested){
       if(response.arrested)clearWanted(wanted);
+      resetPoliceFire(policeFire);
       const driven=drivenVehicle();
       if(driven){driven.driving=false;driven.speed=0;driven.braking=false;}
       for(const car of city.fleet)if(car.heistActive)car.heistActive=false;
@@ -764,6 +792,8 @@ function tick(dt, t) {
       Object.assign(player,{...SPAWN,pitch:0,bob:0,stride:0});nextHeal=t+2;
       notify(`Полиция задержала тебя. Штраф: ${fine} монет; ты вернулся на бульвар.`);
     }
+  } else {
+    resetPoliceFire(policeFire);city.officer.aiming=false;
   }
   if (aboard) {
     const ferry = ferryState(t,city.ferrySchedule);
@@ -888,6 +918,11 @@ function updateStreetLabel() {
 let routeCache=null;
 function drawMap() {
   updateStreetLabel();
+  if(sirenGain && audio?.state==='running'){
+    const d=Math.hypot(player.x-city.policeCar.x,player.y-city.policeCar.y);
+    const audible=playing && !muted && !floorRoom && !guide.open && !el('finale').open && city.policeCar.active;
+    sirenGain.gain.setTargetAtTime(audible?Math.pow(Math.max(0,1-d/75),2)*.035:0,audio.currentTime,.15);
+  }
   const interaction=shopInteraction();
   const npc=nearbyNpc();
   el('npc-action').hidden=!npc;
@@ -905,7 +940,7 @@ function drawMap() {
   sparPanel.hidden = !playing;
   view.classList.toggle('wanted-active',playing && wanted.level>0);
   el('wanted-status').hidden=!playing || !wanted.level;
-  el('wanted-status').textContent=wanted.level?`★ РОЗЫСК · ${city.policeCar.active?'патруль на машине':wanted.officer.active?'полиция в городе':'полиция вызвана'} · до ухода ${Math.ceil(wanted.remaining)} с`:'';
+  el('wanted-status').textContent=wanted.level?`${'★'.repeat(wanted.level)} РОЗЫСК · ${city.officer.aiming?'полиция целится':city.policeCar.active?'патруль на машине':wanted.officer.active?'полиция в городе':'полиция вызвана'} · до ухода ${Math.ceil(wanted.remaining)} с`:'';
   el('hp-meter').value = sparring.hp;
   el('hp-value').textContent = `${Math.ceil(sparring.hp)} / 100`;
   el('spar-action').hidden = !(nearRing() || sparring.active);
