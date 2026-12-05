@@ -1788,10 +1788,11 @@ function sourceLabel(src) {
   return (src.kind === 'piped' ? 'Piped ' : 'Invidious ') + host + (src.ms != null ? ' (' + src.ms + ' мс)' : '');
 }
 
-/* Статус «играет»: через что именно пошёл поток. */
+/* Статус «играет»: через что именно пошёл поток. Подсказка «не играет — выбери
+   другое качество…» живёт в сообщении об ошибке: рядом с «✅ Видео играет» она
+   читалась как противоречие. */
 function playingStatus(cur) {
-  return '✅ Видео играет' + (cur.hlsOk ? ' через HLS' : '') + ': ' + sourceLabel(cur.info.source) +
-    '. Не играет — выбери другое качество, «Только звук» или «В клиенте».';
+  return '✅ Видео играет' + (cur.hlsOk ? ' через HLS' : '') + ': ' + sourceLabel(cur.info.source) + '.';
 }
 
 function hlsLib() {
@@ -1892,7 +1893,7 @@ function applyHlsLevel(cur) {
 /* HLS через hls.js: у Invidious и Piped есть манифест, а прямых потоков может
    не быть вовсе (YouTube перешёл на SABR). Сегменты идут через сам инстанс.
    onFatal — позвать, когда hls.js сдался: ждущий перебор пойдёт дальше.
-   onProgress — пришёл манифест или сегмент: поток жив, ждём дальше. */
+   onProgress(frag) — пришёл манифест (false) или сегмент (true): поток жив, ждём дальше. */
 function startHlsJs(cur, video, keep, onFatal, onProgress) {
   const H = hlsLib();
   if (!H || !cur.info.hls) return false;
@@ -1912,11 +1913,11 @@ function startHlsJs(cur, video, keep, onFatal, onProgress) {
     hls.loadSource(cur.info.hls);
     hls.attachMedia(video);
     hls.on(H.Events.FRAG_LOADED, () => {
-      if (mine() && typeof onProgress === 'function') onProgress();
+      if (mine() && typeof onProgress === 'function') onProgress(true);
     });
     hls.on(H.Events.MANIFEST_PARSED, () => {
       if (!mine()) return;
-      if (typeof onProgress === 'function') onProgress();
+      if (typeof onProgress === 'function') onProgress(false);
       const seen = new Set();
       playerHlsLevels = (hls.levels || []).map((l, i) => ({ index: i, height: parseInt(l && l.height, 10) || 0 }))
         .filter((l) => l.height > 0 && !seen.has(l.height) && seen.add(l.height))
@@ -2038,22 +2039,28 @@ async function applyStream(opts) {
     if (!cur.audioOnly && cur.info.hls && !cur.hlsTried && !nativeHls) {
       let fatal = null;
       let lastProgress = Date.now();
+      let sawFrag = false; // первый сегмент пришёл — дальше «затихло» значит обрыв
       let settled = false;
       // Пока ждём — сдачу hls.js узнаём через gaveUp; потом (HLS уже играл и
       // сломался) — через recoverStream: он подключит запасной инстанс.
-      const started = startHlsJs(cur, video, keep, () => { if (fatal) fatal(); else recoverStream(); }, () => { lastProgress = Date.now(); });
+      const started = startHlsJs(cur, video, keep, () => { if (fatal) fatal(); else recoverStream(); }, (frag) => {
+        lastProgress = Date.now();
+        if (frag) sawFrag = true;
+      });
       if (started) {
         fillQuality();
         playerStatus(s ? '⏳ Прямой поток не пошёл — пробую HLS…' : '⏳ Прямых потоков нет — подключаю HLS…');
         // Публичные инстансы отдают манифест и первые сегменты медленно (10–20 с
         // на холодную), поэтому ждём, пока идёт прогресс, но не бесконечно:
-        // общий потолок и «затихло» — сегменты не приходят.
+        // общий потолок, «холодный старт» (сегмента ещё не было) и «затихло»
+        // (сегменты были и перестали приходить).
         const playing = watchPlayback(video, o.hlsMs || 45000);
         const gaveUp = new Promise((resolve) => { fatal = () => resolve(false); });
         const idle = new Promise((resolve) => {
           const tick = () => {
             if (settled) return;
-            if (Date.now() - lastProgress > (o.hlsIdleMs || 12000)) { settled = true; resolve(false); }
+            const limit = sawFrag ? (o.hlsIdleMs || 12000) : (o.hlsColdMs || 25000);
+            if (Date.now() - lastProgress > limit) { settled = true; resolve(false); }
             else setTimeout(tick, 250);
           };
           tick();
@@ -2214,7 +2221,7 @@ async function playVideo(id, opts) {
     }
     renderPlayerMeta(info);
     renderPlayerList(info.related, 'Похожие видео');
-    const ok = await applyStream({ directMs: o.directMs, hlsMs: o.hlsMs, hlsIdleMs: o.hlsIdleMs });
+    const ok = await applyStream({ directMs: o.directMs, hlsMs: o.hlsMs, hlsIdleMs: o.hlsIdleMs, hlsColdMs: o.hlsColdMs });
     if (playerCurrent !== cur) return null; // пока искали, запросили другое видео
     if (ok) {
       rememberPlayerSource(cur.info.source);
