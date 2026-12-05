@@ -17,9 +17,15 @@ const rng = createRng(7742);
 const inspected = new Map(), entityMeshes=new Map(), crowdMeshIds=new Set();
 let crowdEntities=0;
 const city = createCity({ build: { ...T.build, placeEntity: args=>{if(args.id.startsWith('walk-')){crowdMeshIds.add(args.mesh.id);crowdEntities++;}if(args.id==='walk-0:leg:1'||args.id==='walk-0:shin:1'||args.id==='signals:0:0')entityMeshes.set(args.id,args.mesh);return T.build.placeEntity(args);}, fromRecipe: args => {
-  if (['near:-1,0', 'far:-1,0', 'base:1,1', 'ground'].includes(args.modelId)) inspected.set(args.modelId, args.ops);
+  if (['near:-1,0', 'far:-1,0', 'base:1,1', 'ground', 'walk-1:body'].includes(args.modelId)) inspected.set(args.modelId, args.ops);
   return T.build.fromRecipe(args);
 }}, anim: T.anim }, () => rng.next());
+
+test('одежда прохожих без торчащей светлой пластины у шеи', () => {
+  const ops=inspected.get('walk-1:body');
+  assert.ok(ops?.length);
+  assert.equal(ops.some(op=>op.args.color==='#d1c5ae' && op.args.w===.25 && op.args.h===.11),false);
+});
 
 test('город насчитывает 100 кварталов, безопасный старт и границы', () => {
   assert.equal(city.chunks.length, 100);
