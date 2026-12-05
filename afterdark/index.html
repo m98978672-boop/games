@@ -9,7 +9,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230e0e14'/%3E%3Cpath d='M10 8l14 8-14 8z' fill='%232688eb'/%3E%3C/svg%3E">
 <!-- Движок RatCore — до всех своих скриптов (правило репозитория) -->
 <script src="../shared/engine.js"></script>
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body class="locked">
 
@@ -150,6 +150,14 @@
                   <option value="coub">Coub (короткие MP4)</option>
                   <option value="archive">Internet Archive (фильмы)</option>
                   <option value="wikimedia">Wikimedia (прямой WebM)</option>
+                </select>
+              </label>
+              <label class="select-wrap">
+                <span class="sr-only">Возрастной фильтр</span>
+                <select id="filter-age" aria-label="Возрастной фильтр">
+                  <option value="all">Возраст: Все (без цензуры)</option>
+                  <option value="only18">🔞 Только 18+ (по меткам API)</option>
+                  <option value="safe">🔒 Только безопасные (без 18+)</option>
                 </select>
               </label>
               <label class="select-wrap">
@@ -611,9 +619,9 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="catalog.js?v=7"></script>
-<script src="linkgen.js?v=7"></script>
-<script src="app.js?v=7"></script>
+<script src="catalog.js?v=8"></script>
+<script src="linkgen.js?v=8"></script>
+<script src="app.js?v=8"></script>
 <script src="../shared/engine-bootstrap.js" defer></script>
 </body>
 </html>
