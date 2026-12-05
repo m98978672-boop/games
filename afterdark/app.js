@@ -46,7 +46,7 @@ const store = {
   progress: ls.get('ad-progress', {}), // id -> { t, at }
   settings: Object.assign({
     volume: 0.8, muted: false, speed: 1, quality: '',
-    autoplay: true, theater: false, uncensored: true, viewDensity: 'grid',
+    autoplay: true, theater: false, uncensored: true, adultFilter: 'all', viewDensity: 'grid',
   }, ls.get('ad-settings', {})),
   custom: ls.get('ad-custom', []).filter((v) => {
     if (!v) return false;
@@ -213,22 +213,41 @@ const state = {
   length: 'all',
   quality: 'all',
   sort: 'popular',
-  uncensored: store.settings.uncensored !== false,
+  adultFilter: store.settings.adultFilter || (store.settings.uncensored === false ? 'safe' : 'all'),
+  uncensored: (store.settings.adultFilter || (store.settings.uncensored === false ? 'safe' : 'all')) !== 'safe',
 };
 
-function syncUncensoredUI() {
-  el.btnUncensored.setAttribute('aria-pressed', String(state.uncensored));
-  el.btnUncensored.textContent = state.uncensored ? '🔓 Без цензуры' : '🔒 Безопасный';
-}
-syncUncensoredUI();
-el.btnUncensored.addEventListener('click', () => {
-  state.uncensored = !state.uncensored;
+function setAdultFilter(mode, trigger = true) {
+  const valid = ['all', 'only18', 'safe'].includes(mode) ? mode : 'all';
+  state.adultFilter = valid;
+  state.uncensored = valid !== 'safe';
+  store.settings.adultFilter = valid;
   store.settings.uncensored = state.uncensored;
   persist.settings();
   syncUncensoredUI();
-  toast(state.uncensored ? 'Включён поиск без цензуры (SafeSearch выкл.)' : 'Включён безопасный поиск');
-  LinkGen?.clearFeedCache();
-  renderAll(true);
+  if (trigger) {
+    LinkGen?.clearFeedCache();
+    renderAll(true);
+  }
+}
+
+function syncUncensoredUI() {
+  const mode = state.adultFilter || (state.uncensored ? 'all' : 'safe');
+  el.btnUncensored.setAttribute('aria-pressed', String(mode !== 'safe'));
+  el.btnUncensored.textContent = mode === 'only18'
+    ? '🔞 Только 18+ (API)'
+    : (mode === 'safe' ? '🔒 Безопасный' : '🔓 Без цензуры');
+  const sel = $('#filter-age');
+  if (sel) sel.value = mode;
+}
+syncUncensoredUI();
+el.btnUncensored.addEventListener('click', () => {
+  const next = state.adultFilter === 'all' ? 'only18' : (state.adultFilter === 'only18' ? 'safe' : 'all');
+  setAdultFilter(next, true);
+  const msg = next === 'only18'
+    ? 'Строгий фильтр 18+: только видео с серверной пометкой NSFW / Explicit / 18+'
+    : (next === 'safe' ? 'Включён безопасный поиск (18+ скрыты)' : 'Показываются все видео (без цензуры)');
+  toast(msg);
 });
 
 const QUICK_TAGS = [
@@ -289,13 +308,10 @@ el.sideCats?.addEventListener('click', (e) => {
   const btn = e.target.closest('[data-sidecat]');
   if (!btn) return;
   state.category = btn.dataset.sidecat;
-  if (state.category === '18+ Без фильтра' && !state.uncensored) {
-    state.uncensored = true;
-    store.settings.uncensored = true;
-    persist.settings();
-    syncUncensoredUI();
+  if (state.category === '18+ Без фильтра') {
+    setAdultFilter('only18', false);
   }
-  if (['favorites', 'later', 'history', 'local'].includes(state.nav)) setNav('home', false);
+  if (['favorites', 'later', 'queue', 'history', 'local'].includes(state.nav)) setNav('home', false);
   if (!el.viewWatch.hidden) location.hash = LinkGen ? LinkGen.buildFilterHash(state) : '#/';
   else renderAll(true);
   closeMobileSidebar();
@@ -332,6 +348,8 @@ function renderActivePills() {
   if (state.query.trim()) pills.push({ type: 'query', label: `Запрос: «${state.query.trim()}»` });
   for (const t of state.tags) pills.push({ type: 'tag', val: t, label: `#${t}` });
   if (state.webEngine !== 'all') pills.push({ type: 'engine', label: `Индекс: ${state.webEngine}` });
+  if (state.adultFilter === 'only18') pills.push({ type: 'age', label: '🔞 Только 18+ (метки API)' });
+  if (state.adultFilter === 'safe') pills.push({ type: 'age', label: '🔒 Только безопасные' });
   if (state.format !== 'all') pills.push({ type: 'format', label: state.format === 'portrait' ? '9:16' : '16:9' });
   if (state.quality !== 'all') pills.push({ type: 'quality', label: 'HD 720p+' });
   if (state.length !== 'all') pills.push({ type: 'length', label: { short: 'Короткие', mid: 'Средние', long: 'Длинные' }[state.length] });
@@ -349,6 +367,7 @@ el.activePills?.addEventListener('click', (e) => {
   if (clearPill === 'query') { state.query = ''; el.search.value = ''; el.searchClear.hidden = true; }
   if (clearPill === 'tag') state.tags = state.tags.filter((t) => t !== val);
   if (clearPill === 'engine') { state.webEngine = 'all'; $('#filter-engine').value = 'all'; }
+  if (clearPill === 'age') { setAdultFilter('all', false); }
   if (clearPill === 'format') { state.format = 'all'; $('#filter-format').value = 'all'; }
   if (clearPill === 'quality') { state.quality = 'all'; $('#filter-quality').value = 'all'; }
   if (clearPill === 'length') { state.length = 'all'; $('#filter-length').value = 'all'; }
@@ -616,7 +635,7 @@ function cardHTML(v, opts = {}) {
         <img src="${esc(v.poster)}"${v.fallbackPoster ? ` data-fallback="${esc(v.fallbackPoster)}"` : ''} alt="" loading="lazy" decoding="async" width="480" height="270">
         ${hoverSrc ? `<video muted loop playsinline preload="none" data-src="${esc(hoverSrc)}" aria-hidden="true"></video>` : ''}
         ${isWeb && v.provider ? `<span class="badge-web" data-prov="${esc(v.provider)}">${esc(v.provider)}</span>` : (q ? `<span class="badge-q">${esc(q)}</span>` : '')}
-        ${v.nsfw ? '<span class="badge-nsfw">18+</span>' : (isExternalOnly ? `<span class="badge-ext">↗ ${esc(LinkGen ? LinkGen.hostLabel(v.externalUrl) : 'Сайт')}</span>` : '')}
+        ${v.nsfw ? `<span class="badge-nsfw" title="${esc(v.nsfwReason || 'Пометка 18+ от API')}">18+</span>` : (isExternalOnly ? `<span class="badge-ext">↗ ${esc(LinkGen ? LinkGen.hostLabel(v.externalUrl) : 'Сайт')}</span>` : '')}
         ${v.orientation === 'portrait' ? '<span class="badge-vert">9:16</span>' : ''}
         ${v.duration ? `<span class="badge-dur">${fmtTime(v.duration)}</span>` : ''}
         ${ratio ? `<span class="card-progress"><i style="width:${(ratio * 100).toFixed(1)}%"></i></span>` : ''}
@@ -733,8 +752,13 @@ async function runWebSearch(append = false) {
   const label = ctx.cleanQuery
     ? `по запросу «${ctx.cleanQuery}»`
     : (ctx.categoryLabel !== 'Все' ? `в категории «${ctx.categoryLabel}»` : 'популярное со всего интернета');
-  el.webTitle.textContent = ctx.cleanQuery ? `Результаты: «${ctx.cleanQuery}»` : 'Видео из интернета';
-  el.webSub.textContent = `Автопоиск ${label} (${state.uncensored ? 'без цензуры' : 'безопасный поиск'})…`;
+  const modeLabel = state.adultFilter === 'only18'
+    ? 'строгий фильтр 18+ · только серверные метки NSFW/Explicit'
+    : (state.uncensored ? 'без цензуры' : 'безопасный поиск');
+  el.webTitle.textContent = ctx.cleanQuery
+    ? `Результаты: «${ctx.cleanQuery}»`
+    : (state.adultFilter === 'only18' ? '🔞 Видео с пометкой 18+ (API)' : 'Видео из интернета');
+  el.webSub.textContent = `Автопоиск ${label} (${modeLabel})…`;
   el.webGrid.classList.toggle('is-shorts', state.nav === 'shorts');
 
   const seenOnGrid = new Set(append ? webRawResults.map((x) => x.id) : []);
@@ -778,6 +802,17 @@ async function runWebSearch(append = false) {
   if (webRawResults.length) {
     el.webSub.textContent = `Найдено ${webRawResults.length} видео ${label}${statsStr}`;
     el.loadMoreWrap.hidden = fresh.length < 4;
+    el.webNotices.hidden = true;
+  } else if (state.adultFilter === 'only18') {
+    webRawResults = [];
+    webResults = [];
+    if (el.heroSpotlight) el.heroSpotlight.hidden = true;
+    el.webGrid.innerHTML = `<div class="compact-empty" style="grid-column:1/-1">
+      <span>По этому запросу открытые API не вернули видео с подтверждённой серверной пометкой <b>18+ / NSFW / Explicit</b> (обычные ролики скрыты, чтобы не было фейков). Очистите строку поиска для общей ленты 18+ или переключите фильтр.</span>
+      <button class="btn btn-sm btn-primary" type="button" data-action="broaden-age">Показать все видео</button>
+    </div>`;
+    el.webSub.textContent = `0 видео с официальной пометкой 18+ ${label}`;
+    el.loadMoreWrap.hidden = true;
     el.webNotices.hidden = true;
   } else {
     const fallbackLocal = allLocalVideos();
@@ -1085,6 +1120,11 @@ document.addEventListener('click', (e) => {
   const btn = e.target.closest('[data-action]');
   if (!btn) return;
   const { action, id } = btn.dataset;
+  if (action === 'broaden-age') {
+    setAdultFilter('all', true);
+    toast('Показываются все видео (без цензуры)');
+    return;
+  }
   if (action === 'queue') {
     const v = findVideo(id);
     if (v) addToQueue(v);
@@ -1222,11 +1262,8 @@ el.chips.addEventListener('click', (e) => {
   const chip = e.target.closest('[data-cat]');
   if (!chip) return;
   state.category = chip.dataset.cat;
-  if (state.category === '18+ Без фильтра' && !state.uncensored) {
-    state.uncensored = true;
-    store.settings.uncensored = true;
-    persist.settings();
-    syncUncensoredUI();
+  if (state.category === '18+ Без фильтра') {
+    setAdultFilter('only18', false);
   }
   renderAll(true);
 });
@@ -1284,6 +1321,7 @@ el.searchClear.addEventListener('click', () => {
 });
 
 $('#filter-engine').addEventListener('change', (e) => { state.webEngine = e.target.value; activeProviderFilter = 'all'; renderAll(true); });
+$('#filter-age')?.addEventListener('change', (e) => { setAdultFilter(e.target.value, true); });
 $('#filter-format').addEventListener('change', (e) => { state.format = e.target.value; if (webRawResults.length) rerenderWebGridFiltered(); renderAll(false); });
 $('#filter-quality').addEventListener('change', (e) => { state.quality = e.target.value; renderAll(false); });
 $('#filter-length').addEventListener('change', (e) => { state.length = e.target.value; if (webRawResults.length) rerenderWebGridFiltered(); renderAll(false); });
@@ -1291,9 +1329,13 @@ $('#sort').addEventListener('change', (e) => { state.sort = e.target.value; if (
 
 function resetAllFilters() {
   Object.assign(state, {
-    category: 'Все', query: '', tags: [], webEngine: 'all',
+    category: 'Все', query: '', tags: [], webEngine: 'all', adultFilter: 'all', uncensored: true,
     format: 'all', length: 'all', quality: 'all', sort: 'popular',
   });
+  store.settings.adultFilter = 'all';
+  store.settings.uncensored = true;
+  persist.settings();
+  syncUncensoredUI();
   el.search.value = ''; el.searchClear.hidden = true;
   $('#filter-engine').value = 'all';
   $('#filter-format').value = 'all';
@@ -2368,6 +2410,11 @@ function applyFilterState(parsed) {
   state.query = parsed.query || '';
   state.tags = Array.isArray(parsed.tags) ? parsed.tags : [];
   state.webEngine = parsed.webEngine || 'all';
+  if (parsed.adultFilter && ['all', 'only18', 'safe'].includes(parsed.adultFilter)) {
+    state.adultFilter = parsed.adultFilter;
+    state.uncensored = parsed.adultFilter !== 'safe';
+    syncUncensoredUI();
+  }
   state.format = parsed.format || 'all';
   state.length = parsed.length || 'all';
   state.quality = parsed.quality || 'all';
