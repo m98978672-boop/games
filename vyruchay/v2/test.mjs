@@ -73,3 +73,14 @@ await statsMsg(2,'/start');assert.ok(!statsOut.at(-1).keyboard.keyboard.flat().i
 await statsMsg(2,'/stats');assert.match(statsOut.at(-1).text,/только администратору/);
 await statsMsg(5896173336,'📊 Статистика');assert.match(statsOut.at(-1).text,/Пользователей без тебя: 4/);assert.match(statsOut.at(-1).text,/Действий без тебя: 21/);
 console.log('v2: admin-only aggregate statistics and private keyboards OK');
+// Two users keep separate drafts and their messages are only delivered to participants.
+const messagesBefore=out.length;
+await msg(11,'➕ Создать');await msg(12,'➕ Создать');
+await msg(11,'💡 Советы');await msg(12,'🎁 Рефералы');
+await msg(11,'Подскажите как выбрать подарок');
+assert.equal(drafts.get(12).state,'write_description');
+assert.equal(tasks.at(-1).owner_id,11);assert.equal(tasks.at(-1).category,'advice');
+await msg(12,'Нужен обмен приглашениями для сервиса');
+assert.equal(tasks.at(-1).owner_id,12);assert.equal(tasks.at(-1).category,'referral');
+assert.ok(out.slice(messagesBefore).every(item => [11,12].includes(item.id)));
+console.log('v2: parallel users keep drafts and responses isolated');
