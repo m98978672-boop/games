@@ -6,8 +6,8 @@
     "games": 236,
     "storefront": 20,
     "collection": 216,
-    "files": 2308,
-    "totalBytes": 62799849,
+    "files": 2309,
+    "totalBytes": 62805453,
     "chunks": 437,
     "blockedFiles": 5
   },
@@ -21,11 +21,11 @@
       "play": "polycity/index.html",
       "cover": "polycity/cover.svg",
       "dir": "polycity",
-      "infoHash": "32e522e5f80440a3f25496529657909f926239d29f3e68d8077eddf2a62f03dd",
-      "totalSize": 8365859,
+      "infoHash": "c35cf9e0b337a43ef15f2d454f750ce4b6c73fe8d87343c05548c24e9574f747",
+      "totalSize": 8371463,
       "chunkSize": 262144,
       "chunkCount": 32,
-      "fileCount": 127,
+      "fileCount": 128,
       "files": [
         {
           "path": "asset-library-loader.js",
@@ -154,8 +154,8 @@
         },
         {
           "path": "index.html",
-          "size": 18692,
-          "sha256": "3fcbb470dc6dcd56e82c5ce18d6ac02cb5a426cf9e4fe2ae517fde6300ff4972"
+          "size": 19766,
+          "sha256": "5c38d23d21883da592813a7f9c0ad8421affe4b61c4dd0df7d7528b565032647"
         },
         {
           "path": "indoor-life.js",
@@ -194,8 +194,8 @@
         },
         {
           "path": "main.js",
-          "size": 87553,
-          "sha256": "4d4301c210316a9878dd90f3ea1eea045e3b2ea3639550d754e3aeb91680a0be"
+          "size": 90316,
+          "sha256": "9f3351a018881da4495fd564a110e6e320d8328145010fbb940a40eff0595f85"
         },
         {
           "path": "map-plan.svg",
@@ -549,13 +549,18 @@
         },
         {
           "path": "style.css",
-          "size": 22735,
-          "sha256": "2cda4a811161eaa2110313beeca443f5322719ca1bff2f61b5e4dae72bbe7736"
+          "size": 23110,
+          "sha256": "acaa323f66bf7379538e3cf986ca48b7da5b3a41003e2e61d1aa8bdde829615f"
         },
         {
           "path": "taxi.js",
           "size": 1313,
           "sha256": "c5f08439b02048c33d810f092d3259df403a828d7d0ca8e3ae98c525de0b8b77"
+        },
+        {
+          "path": "telemetry.js",
+          "size": 1392,
+          "sha256": "1d320e39496b1fa1f609a1eab20ae47ba7a0f0b1b50eff13f5ac3f7139df5847"
         },
         {
           "path": "third-party/dff-reader/ChunkType.js",
