@@ -49,8 +49,9 @@ export function bridgeApproachDetails(){
 export function buildingDetails(){
   const b=BUILDING,x=(b.minX+b.maxX)/2,y=(b.minY+b.maxY)/2,w=b.maxX-b.minX,d=b.maxY-b.minY,height=b.top-b.bottom,ops=[];
   const box=(w,h,d,color,offset)=>ops.push({tool:'build.primitive',args:{shape:'box',w,h,d,color},offset});
-  // Opaque shell encloses the existing fuzzy building, including roof bumps.
-  // The imported mesh is untouched and remains under this replacement shell.
+  // Opaque replacement encloses the fuzzy building including roof bumps.
+  // The imported GLB is untouched; a conservative interior fragment can be
+  // hidden at render time, and boundary triangles remain with the city.
   box(w,height,d,'#b3a895',[0,0,0]);
   box(w+.18,.22,d+.18,'#555c5c',[0,height,0]);
   box(w+.12,.16,d+.12,'#807b70',[0,3.85,0]);

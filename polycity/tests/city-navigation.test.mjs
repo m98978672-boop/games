@@ -30,3 +30,6 @@ test('sloped surfaces interpolate, stay bounded, and retain wall and ceiling col
  nav.addBoxObstacle({minX:2.5,maxX:2.7,minY:-1,maxY:1,bottom:0,top:4});assert.equal(nav.step({h:1.25},2.6,0),null);
  nav.addChunk(flat(2.4));assert.equal(nav.step({h:1},2,0),null);
 });
+test('building replacement collision can be toggled without altering original geometry',()=>{
+ const nav=createCityNavigation();nav.addChunk(flat());const id=nav.addBoxObstacle({minX:-1,maxX:1,minY:-1,maxY:1,bottom:0,top:3});assert.equal(nav.step({h:0},0,0),null);nav.setBoxObstacleEnabled(id,false);assert.ok(nav.step({h:0},0,0));nav.setBoxObstacleEnabled(id,true);assert.equal(nav.step({h:0},0,0),null);assert.throws(()=>nav.setBoxObstacleEnabled(999,false));
+});

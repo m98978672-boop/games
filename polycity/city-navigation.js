@@ -47,6 +47,7 @@ export function createCityNavigation(){
     // Added solid shells are separate from the baked city and must also block
     // the player. A player standing on their roof is not inside the shell.
     for(const b of boxes){
+      if(!b.enabled)continue;
       const dx=Math.max(b.minX-x,0,x-b.maxX),dy=Math.max(b.minY-y,0,y-b.maxY);
       if(dx*dx+dy*dy<radius*radius&&h+1.55>b.bottom&&h+.3<b.top)return true;
     }
@@ -78,9 +79,13 @@ export function createCityNavigation(){
   }
   function addBoxObstacle(b){
     if(!b||![b.minX,b.maxX,b.minY,b.maxY,b.bottom,b.top].every(Number.isFinite)||b.minX>=b.maxX||b.minY>=b.maxY||b.bottom>=b.top)throw Error('Неверное препятствие.');
-    boxes.push({...b});
+    boxes.push({...b,enabled:true});return boxes.length-1;
   }
-  return {addChunk,addPlatform,addRamp,addBoxObstacle,heights,wallAt,step,get triangleCount(){return chunks.reduce((n,c)=>n+c.ix.length/3,0);}};
+  function setBoxObstacleEnabled(id,enabled){
+    if(!Number.isInteger(id)||!boxes[id]||typeof enabled!=='boolean')throw Error('Неверное препятствие.');
+    boxes[id].enabled=enabled;
+  }
+  return {addChunk,addPlatform,addRamp,addBoxObstacle,setBoxObstacleEnabled,heights,wallAt,step,get triangleCount(){return chunks.reduce((n,c)=>n+c.ix.length/3,0);}};
 }
 
 // Conservative 3D AABB/frustum + view-space fog plane test. A box is
