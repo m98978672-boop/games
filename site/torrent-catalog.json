@@ -6,8 +6,8 @@
     "games": 236,
     "storefront": 20,
     "collection": 216,
-    "files": 2320,
-    "totalBytes": 88018619,
+    "files": 2325,
+    "totalBytes": 88121632,
     "chunks": 534,
     "blockedFiles": 5
   },
@@ -21,11 +21,11 @@
       "play": "polycity/index.html",
       "cover": "polycity/cover.svg",
       "dir": "polycity",
-      "infoHash": "a4e691e06ed1c0095a960fb7b7aa3ad55570ad0351dcf2ed461d7d63fd988301",
-      "totalSize": 33584629,
+      "infoHash": "bdbd9a4ba45cdae048b48d1bcb1836250ef7ed24c22b1b5ecf948c2b272efa6c",
+      "totalSize": 33687642,
       "chunkSize": 262144,
       "chunkCount": 129,
-      "fileCount": 139,
+      "fileCount": 144,
       "files": [
         {
           "path": "asset-library-loader.js",
@@ -56,6 +56,16 @@
           "path": "assets.js",
           "size": 14130,
           "sha256": "ae46ff9b90fca6d604c02ec7b8c63d80e4c99a5bb1f6559f5e9a181b364ca4b2"
+        },
+        {
+          "path": "assets/kenney-walker-colormap.png",
+          "size": 10852,
+          "sha256": "3aba07b39c13e9fa9a02cba6246fdd9d711bb15702e00e10ad84595b25452f95"
+        },
+        {
+          "path": "assets/kenney-walker.glb",
+          "size": 79948,
+          "sha256": "85ae200fd356e41626e29bb0a664b4e18a6d2a776790dd1416afc2cc6b1f24d2"
         },
         {
           "path": "assets/uploaded-city.glb",
@@ -108,6 +118,11 @@
           "sha256": "ee29c95b6ee264f5cdea71b959bb44a2429285a51489c72bf88935bb67924c21"
         },
         {
+          "path": "city-water.js",
+          "size": 183,
+          "sha256": "b2a031b78b6112e37dd2b6748c4a805edcb9a470e5f90dd2e3835df471fdf204"
+        },
+        {
           "path": "contracts.js",
           "size": 835,
           "sha256": "2a753e71be945d97f9a5b3fd66c90f3f1b9f8909c322673b67d100044605b03c"
@@ -154,8 +169,8 @@
         },
         {
           "path": "editor.js",
-          "size": 23600,
-          "sha256": "c2cf4b200f39f98e4dfa59852a79cbe1e4c4e6c7fd54bba9e222b1cf46f75c61"
+          "size": 26166,
+          "sha256": "b82e753c4b4144fb7703de1760f12bf93ca085f86dd668d88b1854e140a5db06"
         },
         {
           "path": "ferry.js",
@@ -189,8 +204,8 @@
         },
         {
           "path": "index.html",
-          "size": 6788,
-          "sha256": "b59749c3a76a1f6149013d483b210ac7dfb8d2d0000221e2af46322afa06e001"
+          "size": 6808,
+          "sha256": "12dc906c08e90080881910d6ad7ccaab485d6757392d59ee179126af2ee0a4aa"
         },
         {
           "path": "indoor-life.js",
@@ -658,6 +673,11 @@
           "sha256": "a8b51bdd648e0187f1169af4a7ba8d2fb86942164cde41b58b178cdc6a9db337"
         },
         {
+          "path": "tools/prepare-walking-character.mjs",
+          "size": 2713,
+          "sha256": "2c1aef5afd5b6408169ea54e610a031564be4df21ac4871475ddba7d96e5b6dc"
+        },
+        {
           "path": "touch-input.js",
           "size": 1116,
           "sha256": "dc1f2349b5994b83ba6205033b4f1c5389fb1579094a4ee12e8d6a985cfcff00"
@@ -701,6 +721,11 @@
           "path": "walk-route.js",
           "size": 904,
           "sha256": "092fc23d4d169e65df8aaf59b58b7d02e9935163b79c209f2fe643fa41287462"
+        },
+        {
+          "path": "walker-model.js",
+          "size": 6731,
+          "sha256": "98172a9fb4941ee8913f7ef3aca8ebd66b7767460fb8696f02bbf7dd054a7db6"
         },
         {
           "path": "walking-style.js",

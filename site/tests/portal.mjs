@@ -244,10 +244,14 @@ for (const game of torrentCatalog.games) {
 }
 // The user-provided city is essential playable content, not a screenshot or
 // documentation. Keep the original 60 MiB guard for everything else, plus a
-// single explicitly bounded allowance for this map (no other file is exempt).
+// explicit bounded allowances for this map and its compact walking character.
 const cityMap = torrentCatalog.games.find((g) => g.gameId === 'polycity')?.files.find((f) => f.path === 'assets/uploaded-city.glb');
 assert.ok(cityMap && cityMap.size <= 25_500_000, 'uploaded city must be present and within its asset budget');
-assert.ok(torrentCatalog.stats.totalBytes - cityMap.size < 60 * 1024 * 1024, 'torrent catalog excluding the required city must stay within the 60 MiB budget');
+const cityFiles = torrentCatalog.games.find((g) => g.gameId === 'polycity')?.files || [];
+const walkerModel = cityFiles.find((f) => f.path === 'assets/kenney-walker.glb');
+const walkerTexture = cityFiles.find((f) => f.path === 'assets/kenney-walker-colormap.png');
+assert.ok(walkerModel && walkerTexture && walkerModel.size + walkerTexture.size <= 92_000, 'walking character must be present and within its asset budget');
+assert.ok(torrentCatalog.stats.totalBytes - cityMap.size - walkerModel.size - walkerTexture.size < 60 * 1024 * 1024, 'torrent catalog excluding the required city and walker must stay within the 60 MiB budget');
 for (const game of torrentCatalog.games) {
   assert.ok(!game.files.some((f) => /(^|\/)(docs?|screenshots?|shots|tests?)(\/|$)/i.test(f.path)), `torrent ${game.gameId}: no documentation, screenshots or tests`);
 }
