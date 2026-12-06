@@ -130,7 +130,7 @@ export async function handleUpdate(update, db, send, adminId = 0) {
   const myRank = await db.getRank(user), ownerRank = await db.getRank(task.owner_id);
   if ((myRank <= -10 && ownerRank > 0) || (ownerRank <= -10 && myRank > 0)) return say('Подбор недоступен из-за ограничения по рангу.');
   const c = await db.requestConversation(task.id, task.owner_id, user);
-  if (!c) return say('Вы уже отправили отклик на эту задачу.');
+  if (!c) return say('Отклик недоступен: объявление закрыто, уже есть ваш отклик или не подходят ранги.');
   try { await send(task.owner_id, `🔔 Отклик на задачу №${task.id}.\n⭐ Рейтинг откликнувшегося: ${ratingText(await db.getRating(user))}\nМожно принять или просто не отвечать — это бесплатно.`, {inline_keyboard:[[{text:'💬 Принять',callback_data:`act:accept:${c.id}`}]]}); }
   catch { await db.deletePending(c.id, user); return say('Не удалось доставить отклик автору. Попробуйте позже.'); }
   return say(`✅ Отклик отправлен. Диалог №${c.id} начнётся после согласия автора.`);
@@ -141,11 +141,13 @@ export async function handleUpdate(update, db, send, adminId = 0) {
   if (!pending || pending.owner_id !== user || pending.status !== 'pending') return say('Отклик недоступен или вы не являетесь автором.');
   const myRank = await db.getRank(user), helperRank = await db.getRank(pending.helper_id);
   if ((myRank <= -10 && helperRank > 0) || (helperRank <= -10 && myRank > 0)) return say('Подбор недоступен из-за ограничения по рангу.');
-  const c = await db.acceptConversation(parts[1], user); if (!c) return say('Отклик недоступен или вы не являетесь автором.');
+  const c = await db.acceptConversation(parts[1], user); if (!c) return say('Отклик недоступен: объявление закрыто, отклик уже обработан или не подходят ранги.');
   const acceptedTask = await db.getTask(c.task_id);
-  const seeded = acceptedTask?.category === 'referral' && acceptedTask.referral_link;
-  await say(`💬 Диалог №${c.id} открыт. ${seeded ? 'Ваши ссылка или реферальный код и условия уже сохранены. Ждём, пока партнёр заполнит свои.' : 'Для реферальной сделки нажмите «🎁 Условия рефералов» и отправьте ссылку или реферальный код и условия.'} Общение — кнопкой «✍️ Написать».\n${SAFETY}`, chatButtons(c.id));
-  try { await send(c.helper_id, `💬 Автор принял отклик! Диалог №${c.id}. ${seeded ? 'Теперь нажмите «🎁 Условия рефералов» и отправьте свою ссылку или реферальный код и условия.' : 'Для реферальной сделки оба участника нажимают «🎁 Условия рефералов» и отправляют ссылку или реферальный код и условия.'} Общение — кнопкой «✍️ Написать».\n${SAFETY}`, chatButtons(c.id)); } catch { return say('Не удалось уведомить собеседника.'); }
+  const isReferral = acceptedTask?.category === 'referral', seeded = isReferral && acceptedTask.referral_link;
+  const ownerIntro = !isReferral ? 'Обсудите задачу с партнёром.' : seeded ? 'Ваши ссылка или реферальный код и условия уже сохранены. Ждём, пока партнёр заполнит свои.' : 'Нажмите «🎁 Условия рефералов» и отправьте ссылку или реферальный код и условия.';
+  const helperIntro = !isReferral ? 'Обсудите задачу с автором.' : seeded ? 'Теперь нажмите «🎁 Условия рефералов» и отправьте свою ссылку или реферальный код и условия.' : 'Оба участника нажимают «🎁 Условия рефералов» и отправляют ссылку или реферальный код и условия.';
+  await say(`💬 Диалог №${c.id} открыт. ${ownerIntro} Общение — кнопкой «✍️ Написать».\n${SAFETY}`, chatButtons(c.id));
+  try { await send(c.helper_id, `💬 Автор принял отклик! Диалог №${c.id}. ${helperIntro} Общение — кнопкой «✍️ Написать».\n${SAFETY}`, chatButtons(c.id)); } catch { return say('Не удалось уведомить собеседника.'); }
   return;
  }
  if (cmd === '/refsetup') {
@@ -228,7 +230,7 @@ export async function handleUpdate(update, db, send, adminId = 0) {
   if (parts.length !== 2 || !idok(parts[1])) return say('Формат: /decline ID');
   const c = await db.getConversation(parts[1]);
   if (!c || c.status !== 'active' || ![c.owner_id,c.helper_id].includes(user) || (c.owner_done && c.helper_done)) return say('Незавершённый диалог недоступен.');
-  return say(`↩️ Отказаться от сделки №${c.id}? Для реферальной сделки отказ до просмотра условий и в первые 25 секунд после их первого показа бесплатен и не считается в дневной лимит. В остальных случаях первые 3 подтверждённых отказа от активных сделок за 24 часа бесплатны; каждый следующий снижает ранг на 1. Просмотр и отклонение предложений без принятия не штрафуются. При угрозе или мошенничестве используйте /stop ${c.id}: это безопасный выход без штрафа.`, {inline_keyboard:[[{text:'↩️ Да, отказаться',callback_data:`act:confirm:${c.id}`}],[{text:'💬 Вернуться к диалогу',callback_data:`act:back:${c.id}`}]]});
+  return say(`↩️ Отказаться от сделки №${c.id}? Для реферальной сделки отказ до просмотра условий и в первые 25 секунд после их первого показа бесплатен и не считается в дневной лимит. Время проверяется при подтверждении отказа, а повторный просмотр его не продлевает. В остальных случаях первые 3 подтверждённых отказа от активных сделок за 24 часа бесплатны; каждый следующий снижает ранг на 1. Просмотр и отклонение предложений без принятия не штрафуются. При угрозе или мошенничестве используйте /stop ${c.id}: это безопасный выход без штрафа.`, {inline_keyboard:[[{text:'↩️ Да, отказаться',callback_data:`act:confirm:${c.id}`}],[{text:'💬 Вернуться к диалогу',callback_data:`act:back:${c.id}`}]]});
  }
  if (cmd === '/decline_confirm') {
   if (parts.length !== 2 || !idok(parts[1])) return say('Формат: /decline ID');

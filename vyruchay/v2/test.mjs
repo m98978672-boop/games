@@ -143,3 +143,8 @@ await navMsg(61,'🔎 Найти запрос');assert.equal(nav.at(-1).keyboard
 await navTap(61,'category:catalog:referral');assert.match(nav.at(-1).text,/обмен/);assert.equal(drafts.has(61),false);
 const n=nav.length;await navTap(62,'category:create:referral',61);assert.equal(nav.length,n);
 console.log('v2: distinct create and catalog controls, stale actions and private chats OK');
+// Non-referral requests must not instruct participants to fill referral terms.
+const normal=[];const normalDb={...db,getConversation:async ()=>({id:410,task_id:411,owner_id:41,helper_id:42,status:'pending'}),acceptConversation:async()=>({id:410,task_id:411,owner_id:41,helper_id:42,status:'active'}),getTask:async()=>({id:411,category:'advice'})};
+await handleUpdate({message:{chat:{id:41,type:'private'},from:{id:41},text:'/accept 410'}},normalDb,async(id,text)=>normal.push({id,text}));
+assert.equal(normal.length,2);assert.match(normal[0].text,/Обсудите задачу/);assert.doesNotMatch(normal[1].text,/оба участника нажимают/i);
+console.log('non-referral dialogue: no irrelevant referral instructions OK');

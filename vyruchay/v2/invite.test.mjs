@@ -15,3 +15,9 @@ await msg(3,'/start invite_3');assert.equal(points.get(3),undefined);
 await msg(4,'/start promo10');assert.equal(points.get(4),10);
 await msg(2,'🏅 Мой ранг');assert.match(out.at(-1).text,/\+11/);
 console.log('bot invitations: welcome, +1 each, +10 once, repeats, self-invite and rank OK');
+// Deep links deliver their parameter as /start; old users cannot become a new referral later.
+await msg(5,'/start');await msg(5,'/start invite_1');assert.equal(points.get(5),undefined);assert.equal(points.get(1),1);
+await msg(6,'/start invite_777');assert.equal(points.get(6),undefined);
+await msg(7,'/start promo10');await msg(7,'/start invite_1');assert.equal(points.get(7),10);assert.equal(points.get(1),1);
+await msg(8,'/start@newsmiras_bot invite_1');assert.equal(points.get(8),1);assert.equal(points.get(1),2);
+console.log('bot invitations: existing user, unknown inviter, promotion-first and addressed /start OK');
