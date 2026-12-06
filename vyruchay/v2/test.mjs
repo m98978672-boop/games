@@ -64,3 +64,12 @@ await uiMessage(2,'/decline_confirm 77');assert.equal(declines,1);
 // An attacker cannot reuse a callback bound to a different private chat.
 await handleUpdate({callback_query:{data:'act:confirm:77',from:{id:2},message:{chat:{id:3,type:'private'}}}},refusalDb,uiSend); assert.equal(declines,1);
 console.log('v2: refusal confirmation, ownership and repeat protection OK');
+// Aggregate stats and its button are only available to the configured administrator.
+const statsOut=[];const statsSend=async (id,text,keyboard)=>statsOut.push({id,text,keyboard});
+const statsDb={...db,usageSummary:async (excluded)=>{assert.equal(excluded,5896173336);return {users:4,operations:21}}};
+const statsMsg=(id,text)=>handleUpdate({message:{chat:{type:'private',id},from:{id},text}},statsDb,statsSend,5896173336);
+await statsMsg(5896173336,'/start');assert.ok(statsOut.at(-1).keyboard.keyboard.flat().includes('📊 Статистика'));
+await statsMsg(2,'/start');assert.ok(!statsOut.at(-1).keyboard.keyboard.flat().includes('📊 Статистика'));
+await statsMsg(2,'/stats');assert.match(statsOut.at(-1).text,/только администратору/);
+await statsMsg(5896173336,'📊 Статистика');assert.match(statsOut.at(-1).text,/Пользователей без тебя: 4/);assert.match(statsOut.at(-1).text,/Действий без тебя: 21/);
+console.log('v2: admin-only aggregate statistics and private keyboards OK');

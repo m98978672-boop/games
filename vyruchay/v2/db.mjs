@@ -22,9 +22,11 @@ export function createDb(url, key, fetcher = fetch) {
  async function rpc(name, payload) {
   const res = await fetcher(`${url}/rest/v1/rpc/vyruchay_v2_${name}`, {method:'POST',headers:{apikey:key,Authorization:`Bearer ${key}`,'Content-Type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(6000)});
   if (!res.ok) throw Error('Moderation request failed');
-  return res.json();
+  const text = await res.text(); return text ? JSON.parse(text) : null;
  }
  return {
+  recordEvent: (update,user) => rpc('record_event',{p_update_id:update,p_user_id:user}),
+  usageSummary: exclude => rpc('usage_summary',{p_exclude:exclude}),
   publishTask: (user,description) => rpc('publish_task',{p_user:user,p_description:description}),
   decline: (id,user) => rpc('decline',{p_conversation:id,p_user:user}),
   getBan: async id => first(await req('moderation_accounts', `?user_id=eq.${id}&select=ban_until`)),

@@ -2,6 +2,7 @@
 export const CATEGORIES = { '🎁 Рефералы': 'referral', '🧪 Тестирование': 'testing', '💡 Советы': 'advice', '🤝 Другое': 'other' };
 const labels = Object.fromEntries(Object.entries(CATEGORIES).map(([label, code]) => [code, label]));
 export const MENU = { keyboard: [['➕ Создать', '🗂 Каталог'], ['💬 Мои диалоги', '📋 Мои просьбы'], ['🏅 Мой ранг', '🛡 Безопасность']], resize_keyboard: true };
+const ADMIN_MENU = { ...MENU, keyboard: [...MENU.keyboard, ['📊 Статистика']] };
 export const SAFETY = '🛡 Безопасность\nНе передавайте пароли, коды, паспортные и платёжные данные, не платите незнакомцам. Проверяйте ссылки и условия реферальных программ. Рейтинги не подтверждают личность и не гарантируют честность. Можно пожаловаться и остановить диалог. Сообщения проходят через сервер бота; не раскрывайте личные данные. Бот не проверяет выполнение заданий.';
 const idok = value => /^\d{1,15}$/.test(value || '') && +value > 0;
 const categoryKeyboard = { keyboard: [[...Object.keys(CATEGORIES).slice(0,2)], [...Object.keys(CATEGORIES).slice(2)], ['🎁 Как обменяться', '↩️ Меню']], resize_keyboard: true };
@@ -15,8 +16,14 @@ export async function handleUpdate(update, db, send, adminId = 0) {
  if (m?.chat?.type !== 'private' || !Number.isSafeInteger(m?.from?.id) || !Number.isSafeInteger(m?.chat?.id) || typeof m.text !== 'string' || m.chat.id !== m.from.id) return;
  const user = m.from.id, chat = m.chat.id, text = m.text.trim();
  const parts = text.split(/\s+/), cmd = (parts[0] || '').split('@')[0];
- const say = (s, keyboard = MENU) => send(chat, s, keyboard);
+ const say = (s, keyboard = MENU) => send(chat, s, keyboard === MENU && user === adminId ? ADMIN_MENU : keyboard);
  if (!await db.consumeRate(user)) return; // Не усиливаем спам ответами при превышении лимита.
+ // Aggregate statistics are visible only to the configured administrator.
+ if (text === '📊 Статистика' || cmd === '/stats') {
+  if (!adminId || user !== adminId) return say('Статистика доступна только администратору.');
+  const stats = await db.usageSummary(adminId);
+  return say(`📊 Статистика бота\n\n👥 Пользователей без тебя: ${stats.users}\n⚡ Действий без тебя: ${stats.operations}\n\nДействия — входящие сообщения и нажатия кнопок в личном чате; повторная доставка не учитывается дважды. Действия считаются с включения статистики. Пользователи включают сохранённые ранее обращения к боту v2.`);
+ }
  // Appeals and safety are available during a ban; only the configured numeric ID can moderate.
  if (cmd === '/appeal') {
   const reason = text.slice(firstLength(text)).trim();

@@ -26,6 +26,12 @@ export async function handleRequest(req: Request) {
   if (inFlight < 5 && update.message?.chat?.type === 'private' && ['🗂 Каталог','➕ Создать'].includes(update.message?.text)) {
    fetch(`https://api.telegram.org/bot${token}/sendChatAction`, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:update.message.chat.id,action:'typing'}),signal:AbortSignal.timeout(1500)}).catch(()=>{});
   }
+  // Count only genuine private message / button updates; do not store content.
+  const item = update.message || update.callback_query?.message;
+  const actor = update.message?.from || update.callback_query?.from;
+  if (Number.isSafeInteger(update.update_id) && update.update_id >= 0 && Number.isSafeInteger(actor?.id) && item?.chat?.type === 'private' && item.chat.id === actor.id && (typeof update.message?.text === 'string' || typeof update.callback_query?.data === 'string')) {
+   try { await db.recordEvent(update.update_id, actor.id); } catch { console.error('Statistics recording failed'); }
+  }
   await handleUpdate(update, db, send, adminId);
   // Иллюстрация — дополнительное оформление; отказ Telegram не блокирует /start.
   if (update.message?.chat?.type === 'private' && update.message?.chat?.id === update.message?.from?.id && /^\/start(?:@\w+)?(?:\s|$)/.test(update.message?.text || '')) {
