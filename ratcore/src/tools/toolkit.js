@@ -30,6 +30,7 @@ import {
   combineGeometries,
   validateMeshBuffers,
   meshDefects,
+  meshTopologySummary,
   signedVolume,
   buildSdfGeometry,
 } from '../assets/mesh-builder.js';
@@ -783,7 +784,7 @@ const vault = createToolGuardVault();
     } catch {
       return null;
     }
-    const defects = meshDefects(entry.buffers);
+    const defects = meshTopologySummary(entry.buffers);
     const verdict = defects.open === 0 && defects.nonManifold === 0
       ? 'оболочка закрыта'
       : `есть дефекты: открытых рёбер ${defects.open}, неманифолдных ${defects.nonManifold}`;

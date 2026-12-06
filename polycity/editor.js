@@ -8,7 +8,7 @@ import {loadLocalModel} from './local-model-store.js';
 import {objCarRecipe} from './local-car-import.js';
 import {emptyScene,validateScene,MAX_OBJECTS} from './editor-state.js';
 import {readCityGeometry} from './city-glb-geometry.js?v=3';
-import {createCityNavigation,cityChunkVisible} from './city-navigation.js?v=3';
+import {createCityNavigation,cityChunkVisible} from './city-navigation.js?v=4';
 import {readWalker,bakeWalkerFrame} from './walker-model.js';
 import {CITY_WATER_TOP,CITY_WATER_DEPTH,CITY_WATER_SIZE} from './city-water.js';
 import {BRIDGE_DECK,BUILDING_COLLIDER,bridgeDetails,buildingDetails} from './city-details.js';
@@ -98,7 +98,7 @@ function draw(){
     const distance=4, elevation=.42-pitch*.5, horizontal=Math.cos(elevation)*distance;
     const cx=x-Math.sin(yaw)*horizontal,cy=y-Math.cos(yaw)*horizontal,ch=h+1.05+Math.sin(elevation)*distance;
     checked(T.look.at({x:cx,y:cy,h:ch,targetX:x+Math.sin(yaw),targetY:y+Math.cos(yaw),targetH:h+1.1+pitch*2,fovDeg:70}));
-    view={x:cx,y:cy,yaw,pitch:Math.atan2((h+1.1+pitch*2)-ch,horizontal+1)};
+    view={x:cx,y:cy,h:ch,yaw,pitch:Math.atan2((h+1.1+pitch*2)-ch,horizontal+1)};
     const id=walkerIds[walk.moving?1+Math.floor(walk.phase*8)%8:0];
     checked(T.move.entity({id,x,y,h,yaw:Math.PI-walk.facing,allowWater:true,allowUnderground:true}));extra=[id];
   }else{

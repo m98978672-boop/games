@@ -78,18 +78,21 @@ export function createCityNavigation(){
   return {addChunk,addPlatform,addBoxObstacle,heights,wallAt,step,get triangleCount(){return chunks.reduce((n,c)=>n+c.ix.length/3,0);}};
 }
 
-// Conservative 2D AABB/frustum + fog culling. A point still visible before
-// the fog's far plane must never be discarded, even at extreme aspect ratios.
-export function cityChunkVisible(b,walk,width,height,fogEnd=38){
-  const tanV=Math.tan(35*Math.PI/180),aspect=width/height;
-  const radius=Math.max(65,(fogEnd+2)*Math.hypot(1,tanV,tanV*aspect));
-  const dx=Math.max(b.minX-walk.x,0,walk.x-b.maxX),dy=Math.max(-b.maxZ-walk.y,0,walk.y+b.minZ);
-  if(dx*dx+dy*dy>radius*radius)return false;
-  const minimumForward=Math.cos(Math.abs(walk.pitch)+35*Math.PI/180);
-  if(minimumForward<=0)return true;
-  const x=(b.minX+b.maxX)/2-walk.x,y=-(b.minZ+b.maxZ)/2-walk.y;
-  const r=Math.hypot((b.maxX-b.minX)/2,(b.maxZ-b.minZ)/2);
-  const forward=x*Math.sin(walk.yaw)+y*Math.cos(walk.yaw),side=x*Math.cos(walk.yaw)-y*Math.sin(walk.yaw);
-  const slope=tanV*aspect/minimumForward;
-  return forward+r>=0&&Math.abs(side)<=Math.max(0,forward)*slope+r*Math.hypot(1,slope);
+// Conservative 3D AABB/frustum + view-space fog plane test. A box is
+// rejected only if wholly outside one plane; intersections are kept. Shader
+// fog uses view-space depth (not Euclidean distance), so use the same axis.
+export function cityChunkVisible(b,view,width,height,fogEnd=38){
+  const tanV=Math.tan(35*Math.PI/180),tanH=tanV*width/height;
+  const sy=Math.sin(view.yaw),cy=Math.cos(view.yaw),sp=Math.sin(view.pitch),cp=Math.cos(view.pitch);
+  const center=[(b.minX+b.maxX)/2-view.x,(-b.maxZ-b.minZ)/2-view.y,(b.minY+b.maxY)/2-view.h];
+  const extent=[(b.maxX-b.minX)/2,(b.maxZ-b.minZ)/2,(b.maxY-b.minY)/2];
+  const forward=[sy*cp,cy*cp,sp],right=[cy,-sy,0],up=[-sy*sp,-cy*sp,cp];
+  function outside(normal,offset=0){
+    let maximum=offset;for(let i=0;i<3;i++)maximum+=normal[i]*center[i]+Math.abs(normal[i])*extent[i];
+    return maximum < 0;
+  }
+  const side=(v,scale,sign)=>forward.map((n,i)=>n*scale+sign*v[i]);
+  return !(outside(forward,-.1)||outside(forward.map(v=>-v),fogEnd+2)||
+    outside(side(right,tanH,1))||outside(side(right,tanH,-1))||
+    outside(side(up,tanV,1))||outside(side(up,tanV,-1)));
 }

@@ -874,7 +874,9 @@ export function stitchTJunctions(buffers, { epsilon = 1e-6, maxRounds = 6 } = {}
 // Одна функция на всё: и тесты, и редактор, и отчёт. Считает именно дефекты,
 // а не «на глаз»: дырки, неманifold-рёбра, вырожденные треугольники,
 // схлопнутые и перевёрнутые UV, нормали против грани, T-стыки.
-export function meshDefects(buffers) {
+// The automatic build result exposes only the topological summary. Full mesh
+// audits still compute UV, normals and T-junctions via meshDefects below.
+function scanMeshDefects(buffers, topologyOnly) {
   const { positions: P, indices: I, uvs: U, normals: N } = buffers;
   const vc = P.length / 3;
   const triCount = Math.floor(I.length / 3);
@@ -904,7 +906,7 @@ export function meshDefects(buffers) {
     // TypeError-ом, и наружу это выходило как «RC-999: Cannot read
     // properties of undefined» — по такой ошибке невозможно понять, что
     // забыл нормали. Теперь проверка нормалей просто пропускается.
-    if (N) {
+    if (N && !topologyOnly) {
       const len = area * 2;
       // Нормаль сверяем по ВЕЛИЧИНЕ направления: у детали, повёрнутой на
       // 180°, все нормали честно смотрят в другую сторону, и построчная
@@ -932,9 +934,9 @@ export function meshDefects(buffers) {
       if (!rec) { rec = { n: 0, dir: 0 }; edges.set(key, rec); }
       rec.n += 1;
       rec.dir += k1 < k2 ? 1 : -1;
-      edgeList.push([p, q]);
+      if (!topologyOnly) edgeList.push([p, q]);
     }
-    if (U) {
+    if (U && !topologyOnly) {
       const uax = U[b * 2] - U[a * 2], uay = U[b * 2 + 1] - U[a * 2 + 1];
       const vax = U[c * 2] - U[a * 2], vay = U[c * 2 + 1] - U[a * 2 + 1];
       const cross = uax * vay - uay * vax;
@@ -961,6 +963,7 @@ export function meshDefects(buffers) {
     }
     if (rec.n % 2 !== 0 || Math.abs(rec.dir) !== 0) nonManifold++;
   }
+  if (topologyOnly) return { open, nonManifold, degen };
   // Зеркальность развёртки считаем по компонентам связности: у каждой
   // детали своя развёртка, и целиком зеркальный остров — не дефект (лечится
   // одной матрицей при загрузке). Дефект — когда ВНУТРИ одной детали
@@ -1041,6 +1044,11 @@ export function meshDefects(buffers) {
     watertight: open === 0 && nonManifold === 0 && tJunctions === 0,
   };
 }
+
+// This subset is identical to the full audit for the fields it returns, but
+// intentionally does not claim to inspect UVs, normals or T-junctions.
+export function meshTopologySummary(buffers) { return scanMeshDefects(buffers, true); }
+export function meshDefects(buffers) { return scanMeshDefects(buffers, false); }
 
 // ───────────────────────────── Примитивы ─────────────────────────────
 export const PRIMITIVE_KINDS = Object.freeze([
