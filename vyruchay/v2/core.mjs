@@ -18,12 +18,13 @@ export const MENU = { keyboard: [['➕ Создать', '🗂 Каталог'], 
 const ADMIN_MENU = { ...MENU, keyboard: [...MENU.keyboard, ['📊 Статистика']] };
 export const SAFETY = '🛡 Безопасность\nНе передавайте пароли, коды, паспортные и платёжные данные, не платите незнакомцам. Проверяйте ссылки и условия реферальных программ. Рейтинги не подтверждают личность и не гарантируют честность. Можно пожаловаться и остановить диалог. Сообщения проходят через сервер бота; не раскрывайте личные данные. Бот не проверяет выполнение заданий.';
 const idok = value => /^\d{1,15}$/.test(value || '') && +value > 0;
+const chatButtons = id => ({inline_keyboard:[[{text:'✍️ Написать',callback_data:`act:write:${id}`}],[{text:'✅ Завершить',callback_data:`act:done:${id}`},{text:'↩️ Отказаться',callback_data:`act:decline:${id}`}]]});
 const categoryKeyboard = { keyboard: [[...Object.keys(CATEGORIES).slice(0,2)], [...Object.keys(CATEGORIES).slice(2)], ['🎁 Как обменяться', '↩️ Меню']], resize_keyboard: true };
 
 export async function handleUpdate(update, db, send, adminId = 0) {
  const cb = update?.callback_query;
  const parsed = typeof cb?.data === 'string' ? cb.data.match(/^rate:(\d{1,15}):([1-5])$/) : null;
- const action = typeof cb?.data === 'string' ? cb.data.match(/^act:(respond|accept|done|decline|confirm|checkref):(\d{1,15})$/) : null;
+ const action = typeof cb?.data === 'string' ? cb.data.match(/^act:(respond|accept|done|decline|confirm|checkref|write):(\d{1,15})$/) : null;
  const actionCmd = action?.[1] === 'confirm' ? 'decline_confirm' : action?.[1];
  const m = parsed ? {chat:cb.message?.chat, from:cb.from, text:`/rate ${parsed[1]} ${parsed[2]}`} : action ? {chat:cb.message?.chat, from:cb.from, text:`/${actionCmd} ${action[2]}`} : update?.message;
  if (m?.chat?.type !== 'private' || !Number.isSafeInteger(m?.from?.id) || !Number.isSafeInteger(m?.chat?.id) || typeof m.text !== 'string' || m.chat.id !== m.from.id) return;
@@ -66,16 +67,16 @@ export async function handleUpdate(update, db, send, adminId = 0) {
  if (account?.ban_until && Date.parse(account.ban_until) > Date.now() && !['/start','/help','/stop'].includes(cmd) && text !== '🛡 Безопасность')
   return say(`⛔ Доступ временно ограничен до ${account.ban_until}. Апелляция: /appeal причина.`);
  if (cmd === '/start' || cmd === '/cancel' || text === '↩️ Меню') {
-  await db.clearDraft(user); return say('✨ Добро пожаловать в «Выручай»!\nНаходи помощников, обменивайся приглашениями и общайся через бота.\n\n' + SAFETY);
+  await db.clearDraft(user); await db.clearCompose(user); return say('✨ Добро пожаловать в «Выручай»!\nНаходи помощников, обменивайся приглашениями и общайся через бота.\n\n' + SAFETY);
  }
  if (text === '🏅 Мой ранг') {
   const rank = await db.getRank(user), r = ratRank(rank);
   return say(`🏅 Ваш ранг: ${r.value}\n${r.title}\n\n${rank === OWNER_RANK ? 'Твой ранг владельца бесконечен. ' : ''}За оценки после взаимного завершения: 1★ −2, 2★ −1, 3★ 0, 4★ +1, 5★ +2. При ранге −10 и ниже каталог показывает участников с рангом не выше 0. Первые 3 подтверждённых отказа за 24 часа — бесплатно, каждый следующий −1.\n\nЗвания: −10 и ниже — Крыса-одиночка; −9…−1 — Осторожный крысёныш; 0…4 — Крысёнок; 5…14 — Сырный искатель; 15…29 — Крыс-помощник; 30…59 — Хранитель норы; 60…99 — Вожак стаи; от 100 — Легендарный Крыс.`);
  }
  if (text === '🛡 Безопасность' || cmd === '/help') return say(SAFETY + '\n\nКоманды диалога: /msg ID текст · /done ID · /stop ID · /rate ID 1–5 · /reportchat ID причина · /severe ID причина · /appeal причина.');
- if (text === '➕ Создать') { await db.setDraft(user, 'choose_category', null); return say('📁 Выберите категорию задачи:', categoryKeyboard); }
- if (text === '🎁 Как обменяться' || cmd === '/refhelp') return say('🎁 Реферальный обмен\n1️⃣ Опубликуйте сервис и условия: что делать и какая награда.\n2️⃣ Откликнитесь и дождитесь согласия автора.\n3️⃣ Обменивайтесь HTTPS-ссылками через /referral ID ссылка и общайтесь через /msg ID текст.\n4️⃣ Проверьте результат в сервисе, затем оба нажмите «Завершить». Бот не видит регистрацию и не гарантирует бонус. Не используйте сервисы, правила которых запрещают обмен.');
- if (text === '🗂 Каталог') { await db.clearDraft(user); return say('🗂 Выберите категорию для просмотра:', categoryKeyboard); }
+ if (text === '➕ Создать') { await db.clearCompose(user); await db.setDraft(user, 'choose_category', null); return say('📁 Выберите категорию задачи:', categoryKeyboard); }
+ if (text === '🎁 Как обменяться' || cmd === '/refhelp') return say('🎁 Реферальный обмен\n1️⃣ Опубликуйте сервис и условия: что делать и какая награда.\n2️⃣ Откликнитесь и дождитесь согласия автора.\n3️⃣ В открытом диалоге нажмите «✍️ Написать» и отправьте сообщение или HTTPS-ссылку.\n4️⃣ Проверьте результат в сервисе, затем оба нажмите «Завершить». Бот не видит регистрацию и не гарантирует бонус. Не используйте сервисы, правила которых запрещают обмен.');
+ if (text === '🗂 Каталог') { await db.clearCompose(user); await db.clearDraft(user); return say('🗂 Выберите категорию для просмотра:', categoryKeyboard); }
  if (CATEGORIES[text]) {
   const draft = await db.getDraft(user), category = CATEGORIES[text];
   if (draft?.state === 'choose_category') { await db.setDraft(user, 'write_description', category); return say(category === 'referral' ? '🎁 Укажите название сервиса, что должен сделать партнёр, какую благодарность вы предлагаете и ограничения (например, только новые пользователи). 10–500 символов. Не публикуйте пароли или личные данные. /cancel — отмена.' : `✍️ ${text}\nОпишите задачу одним сообщением (10–500 символов). Не указывайте личные данные. /cancel — отмена.`); }
@@ -95,7 +96,7 @@ export async function handleUpdate(update, db, send, adminId = 0) {
  }
  if (text === '💬 Мои диалоги') {
   const rows = await db.listConversations(user); if (!rows.length) return say('💬 У вас пока нет диалогов.');
-  for (const c of rows) await say(`💬 Диалог №${c.id} · ${c.status === 'pending' ? 'ожидает согласия автора' : c.status === 'active' ? 'активен' : 'остановлен'}\nЗадача №${c.task_id}\n/msg ${c.id} текст · /stop ${c.id}${c.status === 'active' ? ` · /referral ${c.id} ссылка · /checkref ${c.id}` : ''}`, c.status === 'active' ? {inline_keyboard:[[{text:'✅ Завершить',callback_data:`act:done:${c.id}`},{text:'↩️ Отказаться',callback_data:`act:decline:${c.id}`}]]} : MENU); return;
+  for (const c of rows) await say(`💬 Диалог №${c.id} · ${c.status === 'pending' ? 'ожидает согласия автора' : c.status === 'active' ? 'активен' : 'остановлен'}\nЗадача №${c.task_id}\n/msg ${c.id} текст · /stop ${c.id}${c.status === 'active' ? ` · /referral ${c.id} ссылка · /checkref ${c.id}` : ''}`, c.status === 'active' ? chatButtons(c.id) : MENU); return;
  }
  if (cmd === '/respond') {
   if (parts.length !== 2 || !idok(parts[1])) return say('Формат: /respond ID');
@@ -116,9 +117,16 @@ export async function handleUpdate(update, db, send, adminId = 0) {
   const myRank = await db.getRank(user), helperRank = await db.getRank(pending.helper_id);
   if ((myRank <= -10 && helperRank > 0) || (helperRank <= -10 && myRank > 0)) return say('Подбор недоступен из-за ограничения по рангу.');
   const c = await db.acceptConversation(parts[1], user); if (!c) return say('Отклик недоступен или вы не являетесь автором.');
-  await say(`💬 Диалог №${c.id} открыт. Напишите /msg ${c.id} текст. Реферальная ссылка: /referral ${c.id} https://ссылка.\n${SAFETY}`, {inline_keyboard:[[{text:'✅ Завершить',callback_data:`act:done:${c.id}`},{text:'↩️ Отказаться',callback_data:`act:decline:${c.id}`}]]});
-  try { await send(c.helper_id, `💬 Автор принял отклик! Диалог №${c.id}. Напишите /msg ${c.id} текст. Реферальная ссылка: /referral ${c.id} https://ссылка.\n${SAFETY}`, {inline_keyboard:[[{text:'✅ Завершить',callback_data:`act:done:${c.id}`},{text:'↩️ Отказаться',callback_data:`act:decline:${c.id}`}]]}); } catch { return say('Не удалось уведомить собеседника.'); }
+  await say(`💬 Диалог №${c.id} открыт. Нажмите «✍️ Написать» и отправьте сообщение или реферальную ссылку.\n${SAFETY}`, chatButtons(c.id));
+  try { await send(c.helper_id, `💬 Автор принял отклик! Диалог №${c.id}. Нажмите «✍️ Написать» и отправьте сообщение или реферальную ссылку.\n${SAFETY}`, chatButtons(c.id)); } catch { return say('Не удалось уведомить собеседника.'); }
   return;
+ }
+ if (cmd === '/write') {
+  if (parts.length !== 2 || !idok(parts[1])) return say('Формат: /write ID');
+  const c = await db.getConversation(parts[1]);
+  if (!c || c.status !== 'active' || ![c.owner_id,c.helper_id].includes(user)) return say('Диалог недоступен.');
+  await db.clearDraft(user); await db.setCompose(user,c.id);
+  return say(`✍️ Диалог №${c.id}: отправьте следующее текстовое сообщение или ссылку. Оно будет доставлено только собеседнику через бота. Не передавайте коды и пароли. /cancel — отмена.`);
  }
  if (cmd === '/referral') {
   if (parts.length !== 3 || !idok(parts[1])) return say('Формат: /referral ID https://ссылка');
@@ -148,7 +156,7 @@ export async function handleUpdate(update, db, send, adminId = 0) {
   const c = await db.getConversation(match[1]);
   if (!c || c.status !== 'active' || ![c.owner_id,c.helper_id].includes(user)) return say('Диалог недоступен.');
   const other = c.owner_id === user ? c.helper_id : c.owner_id;
-  try { await send(other, `💬 Диалог №${c.id}\n${message}\n\nОтвет: /msg ${c.id} текст\nОстановить: /stop ${c.id} · Жалоба: /reportchat ${c.id} причина`, MENU); }
+  try { await send(other, `💬 Диалог №${c.id}\n${message}\n\nОтвет: /msg ${c.id} текст\nОстановить: /stop ${c.id} · Жалоба: /reportchat ${c.id} причина`, chatButtons(c.id)); }
   catch { return say('Не удалось доставить сообщение.'); }
   return say('✅ Сообщение отправлено. Не раскрывайте личные данные.');
  }
@@ -208,6 +216,19 @@ export async function handleUpdate(update, db, send, adminId = 0) {
   return say(await db.closeTask(parts[1], user) ? '✅ Задача закрыта.' : 'Задача не найдена или принадлежит другому человеку.');
  }
  const draft = await db.getDraft(user);
+ if (!draft && !text.startsWith('/')) {
+  const pending = await db.getCompose(user);
+  if (pending) {
+   if (!text || text.length > 1000) return say('Сообщение должно быть длиной до 1000 символов. Отмена: /cancel.');
+   const c = await db.getConversation(pending.conversation_id);
+   if (!c || c.status !== 'active' || ![c.owner_id,c.helper_id].includes(user)) { await db.clearCompose(user); return say('Диалог закрыт или недоступен.'); }
+   const other = c.owner_id === user ? c.helper_id : c.owner_id;
+   const warning = /(?:https?:\/\/|www\.)/i.test(text) ? '\n\n⚠️ Ссылка не проверена ботом. Не вводите коды и пароли, проверяйте адрес.' : '';
+   try { await send(other, `💬 Диалог №${c.id}\n${text}${warning}\n\nОстановить: /stop ${c.id} · Жалоба: /reportchat ${c.id} причина`, chatButtons(c.id)); }
+   catch { return say('Не удалось доставить сообщение. Попробуйте ещё раз или отмените: /cancel.'); }
+   await db.clearCompose(user); return say('✅ Сообщение отправлено.', chatButtons(c.id));
+  }
+ }
  if (draft?.state === 'write_description') {
   if (text.length < 10 || text.length > 500 || text.startsWith('/')) return say('Описание должно содержать от 10 до 500 символов. /cancel — отмена.');
   const task = await db.publishTask(user, text);

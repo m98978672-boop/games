@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { handleUpdate } from './core.mjs';
-const tasks = [], conversations = [], ratings = [], drafts = new Map(), reports = [], out = [];
+const tasks = [], conversations = [], ratings = [], drafts = new Map(), composes = new Map(), reports = [], out = [];
 const db = {
+ clearCompose: async u=>composes.delete(u), getCompose: async u=>composes.get(u), setCompose: async (u,id)=>composes.set(u,{conversation_id:id}),
  consumeRate: async ()=>true, getBan: async ()=>null, getRank: async ()=>0,
  fileCase: async (c,u,severity,reason)=>{reports.push([c,u,severity,reason]);return {case_id:1,subject_id:1,strikes:1,new_ban:false}},
  submitAppeal: async ()=>({not_banned:true}), listAppeals: async ()=>[], listSerious: async ()=>[], resolveAppeal: async ()=>null,
@@ -91,3 +92,17 @@ assert.equal(ratRank(OWNER_RANK).value,'∞');assert.match(ratRank(OWNER_RANK).t
 const ownerOut=[];await handleUpdate({message:{chat:{type:'private',id:5896173336},from:{id:5896173336},text:'🏅 Мой ранг'}},{...db,getRank:async ()=>OWNER_RANK},async(_id,text)=>ownerOut.push(text),5896173336);
 assert.match(ownerOut[0],/∞/);assert.match(ownerOut[0],/Главный Крыс/);
 console.log('v2: rat title thresholds and infinite owner rank OK');
+
+// Private guided composition: only the participant can select and send to an active dialog.
+const c2 = {id:88,task_id:1,owner_id:21,helper_id:22,status:'active'};
+const pendingCompose=new Map(), chatOut=[];
+const chatDb={...db,getConversation:async id=>+id===88?c2:null,clearDraft:async ()=>{},getDraft:async ()=>null,
+ clearCompose:async id=>pendingCompose.delete(id),getCompose:async id=>pendingCompose.get(id),setCompose:async (id,cid)=>pendingCompose.set(id,{conversation_id:cid})};
+const chatSend=async (id,text,keyboard)=>chatOut.push({id,text,keyboard});
+const chatMsg=(id,text)=>handleUpdate({message:{chat:{id,type:'private'},from:{id},text}},chatDb,chatSend);
+await chatMsg(23,'/write 88');assert.equal(pendingCompose.has(23),false);
+await handleUpdate({callback_query:{data:'act:write:88',from:{id:21},message:{chat:{id:21,type:'private'}}}},chatDb,chatSend);
+assert.equal(pendingCompose.get(21).conversation_id,88);
+await chatMsg(21,'https://example.com/ref');assert.equal(chatOut.at(-2).id,22);assert.match(chatOut.at(-2).text,/не проверена/);assert.equal(pendingCompose.has(21),false);
+await chatMsg(21,'/write 88');c2.status='stopped';await chatMsg(21,'Сообщение после закрытия');assert.match(chatOut.at(-1).text,/закрыт/);assert.equal(pendingCompose.has(21),false);
+console.log('v2: guided private messages, links and closed-dialog checks OK');

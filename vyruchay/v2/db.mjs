@@ -40,6 +40,9 @@ export function createDb(url, key, fetcher = fetch) {
    if (!res.ok) throw Error('Rate limit request failed');
    return await res.json();
   },
+  clearCompose: id => req('compose', `?user_id=eq.${id}`, 'DELETE'),
+  getCompose: async id => first(await req('compose', `?user_id=eq.${id}&expires_at=gt.${encodeURIComponent(new Date().toISOString())}&select=conversation_id`)),
+  setCompose: (id,conversation) => req('compose', '?on_conflict=user_id', 'POST', {user_id:id,conversation_id:conversation,expires_at:new Date(Date.now()+1800000).toISOString()}, 'resolution=merge-duplicates,return=representation'),
   clearDraft: id => req('drafts', `?user_id=eq.${id}`, 'DELETE'),
   getDraft: async id => first(await req('drafts', `?user_id=eq.${id}&select=state,category`)),
   setDraft: (id, state, category) => req('drafts', '?on_conflict=user_id', 'POST', {user_id:id,state,category}, 'resolution=merge-duplicates,return=representation'),
