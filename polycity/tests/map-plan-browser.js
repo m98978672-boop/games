@@ -3,40 +3,57 @@
 export function verifyMapPlan(doc = document) {
   const fail = message => { throw new Error(message); };
   const get = id => doc.getElementById(id) || fail(`Missing ${id}`);
-  const islands = ['west-island', 'east-island', 'west-islet', 'east-islet'].map(get);
-  const river = get('forest-river'), lake = get('forest-lake');
+  const islands = ['west-island', 'east-island', 'west-islet', 'east-islet', 'rock-islet'].map(get);
+  const river = get('forest-river'), lakes = [get('forest-lake'), get('east-lake')];
   const roads = [...doc.querySelectorAll('#roads path')];
   const bridges = [...doc.querySelectorAll('#bridges path')];
-  if (bridges.length !== 9 || roads.length === 0) fail('Expected nine bridges and roads');
+  if (bridges.length !== 8 || roads.length === 0) fail('Expected eight bridges and roads');
   const land = point => islands.some(island => island.isPointInFill(point)) &&
-    !river.isPointInStroke(point) && !lake.isPointInFill(point);
-  const endpoints = [[0, 1], [0, 1], [0, 1], [0, 1], [0, 0], [0, 0], [0, 0], [2, 0], [1, 3]];
+    !river.isPointInStroke(point) && !lakes.some(lake => lake.isPointInFill(point));
+  // Verify lakes are actually inside their host islands and do not cover roads.
+  for (const [index, lake] of lakes.entries()) {
+    const host = islands[index], box = lake.getBBox();
+    for (let x = box.x; x <= box.x + box.width; x += 1) for (let y = box.y; y <= box.y + box.height; y += 1) {
+      const point = new DOMPoint(x, y);
+      if (lake.isPointInFill(point) && (!host.isPointInFill(point) || roads.some(road => road.isPointInStroke(point))))
+        fail(`${lake.id} is outside its host island or overlaps a road`);
+    }
+  }
+  // All five island outlines must be separate, not accidentally joined.
+  for (const [index, island] of islands.entries()) {
+    for (let t = 0; t < island.getTotalLength(); t += 1) {
+      const point = island.getPointAtLength(t);
+      if (islands.some((other, otherIndex) => otherIndex !== index && other.isPointInFill(point)))
+        fail(`${island.id} overlaps another island`);
+    }
+  }
+  const endpoints = [[0, 1], [0, 1], [0, 1], [0, 0], [0, 0], [2, 0], [1, 3], [1, 4]];
   for (let i = 0; i < bridges.length; i++) {
     const b = bridges[i], length = b.getTotalLength();
     const a = b.getPointAtLength(0), z = b.getPointAtLength(length), middle = b.getPointAtLength(length / 2);
     if (b.id !== `bridge-${i + 1}` || !islands[endpoints[i][0]].isPointInFill(a) ||
         !islands[endpoints[i][1]].isPointInFill(z) || !land(a) || !land(z) || land(middle))
       fail(`Bridge ${i + 1} must join the specified banks over water`);
-    if (i >= 4 && i <= 6 && !river.isPointInStroke(middle)) fail(`Bridge ${i + 1} must cross the forest river`);
+    if (i >= 3 && i <= 4 && !river.isPointInStroke(middle)) fail(`Bridge ${i + 1} must cross the forest river`);
     if (!roads.some(road => road.isPointInStroke(a)) || !roads.some(road => road.isPointInStroke(z)))
       fail(`Bridge ${i + 1} has a disconnected approach`);
-    if (Math.abs(a.y - z.y) > 0.01 || a.x >= z.x) fail(`Bridge ${i + 1} is not aligned with its approach`);
-    // Sample across the full 16-unit deck, not just its centreline. Both
-    // ends must sit on land and every point of water must lie under the deck.
+    const ux = (z.x - a.x) / length, uy = (z.y - a.y) / length;
+    const point = (t, sideways = 0) => new DOMPoint(a.x + ux * t - uy * sideways, a.y + uy * t + ux * sideways);
+    // Sample across the full 16-unit deck, including diagonally oriented bridges.
     for (let dy = -7; dy <= 7; dy++) {
-      const start = new DOMPoint(a.x + .1, a.y + dy), end = new DOMPoint(z.x - .1, z.y + dy);
-      if (!land(start) || !land(end)) fail(`Bridge ${i + 1} has an unsupported edge at y=${a.y + dy}`);
-      for (let x = a.x; x <= z.x; x += .5) {
-        const p = new DOMPoint(x, a.y + dy);
+      if (!land(point(.1, dy)) || !land(point(length - .1, dy)))
+        fail(`Bridge ${i + 1} has an unsupported edge`);
+      for (let t = .1; t < length - .1; t += .5) {
+        const p = point(t, dy);
         if (!land(p) && !b.isPointInStroke(p)) fail(`Bridge ${i + 1} leaves water uncovered`);
       }
     }
     // Avoid long decks painted over solid ground: measured at the centreline.
     let firstWater = null, lastWater = null;
-    for (let x = a.x; x <= z.x; x += .25) {
-      if (!land(new DOMPoint(x, a.y))) { if (firstWater === null) firstWater = x; lastWater = x; }
+    for (let t = 0; t <= length; t += .25) {
+      if (!land(point(t))) { if (firstWater === null) firstWater = t; lastWater = t; }
     }
-    if (firstWater === null || firstWater - a.x > 16 || z.x - lastWater > 16)
+    if (firstWater === null || firstWater > 16 || length - lastWater > 16)
       fail(`Bridge ${i + 1} extends too far over land`);
   }
   // Sample centrelines to catch water crossings without an explicit deck.
