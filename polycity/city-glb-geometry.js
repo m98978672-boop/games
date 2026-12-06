@@ -46,19 +46,43 @@ export function readCityGeometry(input){
     if(image.uri||!['image/png','image/jpeg'].includes(image.mimeType)||!b||b.buffer!==0||!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<0||end>bin.byteLength||end-start>8*1024*1024)throw Error('Неподдерживаемая встроенная текстура.');
     baseColorBytes=new Uint8Array(bin.buffer,bin.byteOffset+start,end-start);
   }
+  function makeChunk(sourceIndices){
+    const mapping=new Map(),p=[],uv=[],idx=[];
+    for(const src of sourceIndices){
+      if(src>=positions.count)throw Error(`Индекс вне диапазона.`);
+      let target=mapping.get(src);
+      if(target===undefined){target=mapping.size;mapping.set(src,target);for(let c=0;c<3;c++){const n=positions.get(src,c);if(!Number.isFinite(n)||Math.abs(n)>10000)throw Error('Недопустимая координата.');p.push(n)}if(uvs)for(let c=0;c<2;c++){const n=uvs.get(src,c);if(!Number.isFinite(n))throw Error('Недопустимые UV.');uv.push(n)}}
+      idx.push(target);
+    }
+    return {positions:p,indices:idx,...(uvs?{uvs:uv}:{}),stitch:false};
+  }
+  const sourceIndex=i=>index?index.get(i,0):i;
+  function checkChunkSize(n){if(!Number.isSafeInteger(n)||n<1||n>16000)throw Error('Размер чанка вне диапазона.');}
   return {vertexCount:positions.count,triangleCount:indexCount/3,hasUV:!!uvs,baseColorBytes,
     *chunks(maxTriangles=5000){
-      if(!Number.isSafeInteger(maxTriangles)||maxTriangles<1||maxTriangles>16000)throw Error('Размер чанка вне диапазона.');
+      checkChunkSize(maxTriangles);
       for(let start=0;start<indexCount;start+=maxTriangles*3){
-        const end=Math.min(start+maxTriangles*3,indexCount),mapping=new Map(),p=[],uv=[],idx=[];
-        for(let i=start;i<end;i++){
-          const src=index?index.get(i,0):i;if(src>=positions.count)throw Error(`Индекс ${i} вне диапазона.`);
-          let target=mapping.get(src);
-          if(target===undefined){target=mapping.size;mapping.set(src,target);for(let c=0;c<3;c++){const n=positions.get(src,c);if(!Number.isFinite(n)||Math.abs(n)>10000)throw Error('Недопустимая координата.');p.push(n)}if(uvs)for(let c=0;c<2;c++){const n=uvs.get(src,c);if(!Number.isFinite(n))throw Error('Недопустимые UV.');uv.push(n)}}
-          idx.push(target);
-        }
-        yield {positions:p,indices:idx,...(uvs?{uvs:uv}:{}),stitch:false};
+        const end=Math.min(start+maxTriangles*3,indexCount),src=[];
+        for(let i=start;i<end;i++)src.push(sourceIndex(i));
+        yield makeChunk(src);
       }
+    },
+    // Partition on triangle centroid without dropping or duplicating faces. Bounds
+    // of each sealed mesh, not the centroid cell, are used for culling.
+    *spatialChunks(maxTriangles=5000,cellSize=24){
+      checkChunkSize(maxTriangles);
+      if(!Number.isFinite(cellSize)||cellSize<1||cellSize>1000)throw Error('Неверный размер ячейки.');
+      const buckets=new Map();
+      for(let i=0;i<indexCount;i+=3){
+        const a=sourceIndex(i),b=sourceIndex(i+1),c=sourceIndex(i+2);
+        if(a>=positions.count||b>=positions.count||c>=positions.count)throw Error('Индекс вне диапазона.');
+        const x=(positions.get(a,0)+positions.get(b,0)+positions.get(c,0))/3;
+        const z=(positions.get(a,2)+positions.get(b,2)+positions.get(c,2))/3;
+        if(!Number.isFinite(x)||!Number.isFinite(z)||Math.abs(x)>10000||Math.abs(z)>10000)throw Error('Недопустимая координата.');
+        const key=`${Math.floor(x/cellSize)},${Math.floor(z/cellSize)}`;
+        let bucket=buckets.get(key);if(!bucket)buckets.set(key,bucket=[]);bucket.push(a,b,c);
+      }
+      for(const bucket of buckets.values())for(let start=0;start<bucket.length;start+=maxTriangles*3)yield makeChunk(bucket.slice(start,start+maxTriangles*3));
     }
   };
 }

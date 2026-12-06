@@ -7,7 +7,8 @@ import {validateManifest} from './traffic-pack-loader.js';
 import {loadLocalModel} from './local-model-store.js';
 import {objCarRecipe} from './local-car-import.js';
 import {emptyScene,validateScene,MAX_OBJECTS} from './editor-state.js';
-import {readCityGeometry} from './city-glb-geometry.js';
+import {readCityGeometry} from './city-glb-geometry.js?v=3';
+import {createCityNavigation} from './city-navigation.js?v=3';
 
 const $=id=>document.getElementById(id), canvas=$('scene');
 const checked=r=>{if(!r.ok)throw Error(r.error?.message||'Ошибка RatCore');return r.data};
@@ -16,7 +17,8 @@ const cityLabels={'city-kit-commercial/low-detail-building-a':'Здание A','
 const baseCars=['sedan','taxi','police','sedanSports','suv'];
 const workshopLabels={facade:'Фасадные детали и ворота',interior:'Инструменты и ящик'};
 let T, scene=emptyScene(), selected=null, manifest=[], serial=0, busy=false;
-let mapIds=[],mapTexture=null,mapVisible=false;
+let mapIds=[],mapChunks=[],mapTexture=null,mapVisible=false, navigation=null;
+const walk={active:false,x:-100,y:-50,h:0,yaw:0,pitch:-.03,keys:new Set(),last:0,frame:0};
 const loadStatus=(message,percent)=>{$('load-status').textContent=message;$('load-progress').value=percent;};
 const yieldUI=()=>new Promise(resolve=>setTimeout(resolve,0));
 const meshes=new Map();
@@ -83,9 +85,26 @@ function draw(){
   if(!T)return;
   const width=Math.max(1,Math.round(canvas.clientWidth*Math.min(devicePixelRatio,1.5))),height=Math.max(1,Math.round(canvas.clientHeight*Math.min(devicePixelRatio,1.5)));
   if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
-  const {angle,elevation,distance,x,y,h}=camera, horizontal=Math.cos(elevation)*distance;
-  checked(T.look.at({x:x+Math.sin(angle)*horizontal,y:y-Math.cos(angle)*horizontal,h:h+Math.sin(elevation)*distance,targetX:x,targetY:y,targetH:h,fovDeg:mapVisible?55:42}));
-  checked(T.look.renderWebGL2({ids:[...(mapVisible?mapIds:['editor-grid']),...scene.objects.map(o=>o.id)],textureByTag:mapVisible?{'uploaded-city':mapTexture}:null,width,height,twoSided:true,bgRgb:mapVisible?[.55,.68,.72]:[.17,.24,.23],sunDir:[.4,.8,.45]}));
+  if(walk.active){
+    const {x,y,h,yaw,pitch}=walk, cp=Math.cos(pitch);
+    checked(T.look.at({x,y,h:h+1.6,targetX:x+Math.sin(yaw)*cp*10,targetY:y+Math.cos(yaw)*cp*10,targetH:h+1.6+Math.sin(pitch)*10,fovDeg:70}));
+  }else{
+    const {angle,elevation,distance,x,y,h}=camera, horizontal=Math.cos(elevation)*distance;
+    checked(T.look.at({x:x+Math.sin(angle)*horizontal,y:y-Math.cos(angle)*horizontal,h:h+Math.sin(elevation)*distance,targetX:x,targetY:y,targetH:h,fovDeg:mapVisible?55:42}));
+  }
+  const visibleMap=walk.active?mapChunks.filter(({bounds:b})=>{
+    const dx=Math.max(b.minX-walk.x,0,walk.x-b.maxX),dy=Math.max(-b.maxZ-walk.y,0,walk.y+b.minZ);
+    if(dx*dx+dy*dy>65*65)return false;
+    // Conservative horizontal cone; when looking steeply up/down keep all nearby chunks.
+    const minimumForward=Math.cos(Math.abs(walk.pitch)+35*Math.PI/180);
+    if(minimumForward<=0)return true;
+    const x=(b.minX+b.maxX)/2-walk.x,y=-(b.minZ+b.maxZ)/2-walk.y;
+    const r=Math.hypot((b.maxX-b.minX)/2,(b.maxZ-b.minZ)/2);
+    const forward=x*Math.sin(walk.yaw)+y*Math.cos(walk.yaw),side=x*Math.cos(walk.yaw)-y*Math.sin(walk.yaw);
+    const slope=Math.tan(35*Math.PI/180)*width/height/minimumForward;
+    return forward+r>=0&&Math.abs(side)<=Math.max(0,forward)*slope+r*Math.hypot(1,slope);
+  }).map(c=>c.id):mapIds;
+  checked(T.look.renderWebGL2({ids:[...(mapVisible?visibleMap:['editor-grid']),...scene.objects.map(o=>o.id)],textureByTag:mapVisible?{'uploaded-city':mapTexture}:null,width,height,twoSided:true,bgRgb:mapVisible?[.55,.68,.72]:[.17,.24,.23],fog:walk.active?[45,60]:[0,0],sunDir:[.4,.8,.45]}));
 }
 function focus(){
   const o=scene.objects.find(v=>v.id===selected);
@@ -130,20 +149,59 @@ for(const k of fields)$(k).addEventListener('change',()=>{
   if(!field.value.trim()||!field.validity.valid||!Number.isFinite(field.valueAsNumber)){field.value=o[k];notify('Введите число в допустимом диапазоне.');return;}
   const v=field.valueAsNumber;try{checked(T.move.entity({id:o.id,[k]:k==='yaw'?v*Math.PI/180:v,allowWater:true,allowUnderground:true}));o[k]=v;draw();if(persist())notify('Положение сохранено в браузере.')}catch(e){field.value=o[k];notify(e.message)}
 });
-$('focus').onclick=focus;
-$('map-toggle').onclick=()=>{if(!mapIds.length){notify('Карта ещё не загружена.');return;}mapVisible=!mapVisible;$('map-toggle').textContent=mapVisible?'Скрыть карту / пустая сцена':'Показать карту';renderList();focus();};
+$('focus').onclick=()=>{if(walk.active)endWalk();else focus()};
+$('map-toggle').onclick=()=>{if(walk.active)endWalk();if(!mapIds.length){notify('Карта ещё не загружена.');return;}mapVisible=!mapVisible;$('map-toggle').textContent=mapVisible?'Скрыть карту / пустая сцена':'Показать карту';renderList();focus();};
 function pan(direction){
  const step=Math.max(1,camera.distance*.045), forward=[-Math.sin(camera.angle),Math.cos(camera.angle)],right=[Math.cos(camera.angle),Math.sin(camera.angle)];
  const d=direction==='forward'?forward:direction==='back'?forward.map(v=>-v):direction==='right'?right:right.map(v=>-v);
  camera.x=Math.max(-250,Math.min(250,camera.x+d[0]*step));camera.y=Math.max(-250,Math.min(250,camera.y+d[1]*step));draw();
 }
-window.addEventListener('keydown',e=>{if(e.target.closest('input,select,textarea,button'))return;const direction={KeyW:'forward',ArrowUp:'forward',KeyS:'back',ArrowDown:'back',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right'}[e.code];if(direction){e.preventDefault();pan(direction);}});
-for(const button of document.querySelectorAll('[data-pan]'))button.addEventListener('click',()=>pan(button.dataset.pan));
-$('zoom-in').onclick=()=>{camera.distance=Math.max(2,camera.distance*.8);draw()};
-$('zoom-out').onclick=()=>{camera.distance=Math.min(400,camera.distance*1.25);draw()};
+const directionKeys={KeyW:'forward',ArrowUp:'forward',KeyS:'back',ArrowDown:'back',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right'};
+function frameWalk(time){
+  walk.frame=0;if(!walk.active||!walk.keys.size){walk.last=0;return;}
+  const dt=walk.last?Math.min(.25,(time-walk.last)/1000):0;walk.last=time;
+  const f=Number(walk.keys.has('forward'))-Number(walk.keys.has('back'));
+  const side=Number(walk.keys.has('right'))-Number(walk.keys.has('left'));
+  const mag=Math.hypot(f,side)||1,dist=3*dt/mag;
+  const dx=(f*Math.sin(walk.yaw)+side*Math.cos(walk.yaw))*dist,dy=(f*Math.cos(walk.yaw)-side*Math.sin(walk.yaw))*dist;
+  const count=Math.max(1,Math.ceil(Math.hypot(dx,dy)/.15));
+  for(let i=0;i<count;i++){
+    const next=navigation.step(walk,walk.x+dx/count,walk.y+dy/count);
+    if(next)Object.assign(walk,next);else {
+      // Sliding along a wall is less frustrating than stopping at a corner.
+      const sx=navigation.step(walk,walk.x+dx/count,walk.y);if(sx)Object.assign(walk,sx);
+      const sy=navigation.step(walk,walk.x,walk.y+dy/count);if(sy)Object.assign(walk,sy);
+    }
+  }
+  $('walk-position').textContent=`X ${walk.x.toFixed(1)} · Y ${walk.y.toFixed(1)} · H ${walk.h.toFixed(1)}`;
+  draw();walk.frame=requestAnimationFrame(frameWalk);
+}
+function hold(direction){walk.keys.add(direction);if(!walk.frame){walk.last=0;walk.frame=requestAnimationFrame(frameWalk)}}
+function release(direction){walk.keys.delete(direction);}
+function endWalk(){walk.active=false;walk.keys.clear();walk.last=0;if(walk.frame)cancelAnimationFrame(walk.frame);walk.frame=0;$('walk-toggle').textContent='▶ Прогуляться по карте';$('view-mode').textContent='ГОРОД / РЕДАКТОР';$('view-help').textContent='Перетащи для вращения · колесо — масштаб · WASD — перемещение';$('map-toggle').disabled=false;$('walk-position').hidden=true;$('walk-exit').hidden=true;document.querySelector('.layout').classList.remove('walking');$('zoom-in').disabled=$('zoom-out').disabled=false;focus();}
+$('walk-exit').onclick=()=>{endWalk();notify('Режим редактора.');};
+$('walk-toggle').onclick=()=>{
+  if(walk.active){endWalk();notify('Режим редактора.');return;}
+  if(!navigation||!mapIds.length)return;
+  if(!mapVisible){mapVisible=true;renderList();$('map-toggle').textContent='Скрыть карту / пустая сцена';}
+  const surfaces=navigation.heights(-100,-50).filter(h=>h>4&&h<20);
+  const h=surfaces.at(-1);if(!Number.isFinite(h)||!navigation.step({h},-100,-50)){notify('Не удалось найти безопасную стартовую точку.');return;}
+  Object.assign(walk,{active:true,x:-100,y:-50,h,yaw:0,pitch:-.03,last:0});
+  $('walk-toggle').textContent='← Вернуться в редактор';$('view-mode').textContent='ГОРОД / ПРОГУЛКА ОТ ПЕРВОГО ЛИЦА';$('view-help').textContent='WASD / стрелки — идти · перетащи для обзора';$('map-toggle').disabled=true;$('walk-exit').hidden=false;document.querySelector('.layout').classList.add('walking');$('zoom-in').disabled=$('zoom-out').disabled=true;$('walk-position').hidden=false;$('walk-position').textContent=`X ${walk.x.toFixed(1)} · Y ${walk.y.toFixed(1)} · H ${walk.h.toFixed(1)}`;draw();canvas.focus({preventScroll:true});notify('Прогулка: экспериментальная физика, здания и мосты ещё не отремонтированы.');
+};
+window.addEventListener('keydown',e=>{if(e.target.closest('input,select,textarea,button'))return;const direction=directionKeys[e.code];if(direction){e.preventDefault();if(walk.active)hold(direction);else if(!e.repeat)pan(direction);}});
+window.addEventListener('keyup',e=>{const direction=directionKeys[e.code];if(direction)release(direction)});
+window.addEventListener('blur',()=>{walk.keys.clear();walk.last=0;});
+for(const button of document.querySelectorAll('[data-pan]')){
+  button.addEventListener('pointerdown',e=>{if(!walk.active)return;e.preventDefault();button.setPointerCapture(e.pointerId);hold(button.dataset.pan);});
+  for(const ev of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(ev,()=>release(button.dataset.pan));
+  button.addEventListener('click',()=>{if(!walk.active)pan(button.dataset.pan)});
+}
+$('zoom-in').onclick=()=>{if(walk.active)return;camera.distance=Math.max(2,camera.distance*.8);draw()};
+$('zoom-out').onclick=()=>{if(walk.active)return;camera.distance=Math.min(400,camera.distance*1.25);draw()};
 let drag=null;
 canvas.addEventListener('pointerdown',e=>{drag={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId)});
-canvas.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;camera.angle-=(e.clientX-drag.x)*.008;camera.elevation=Math.max(-1.45,Math.min(1.45,camera.elevation+(e.clientY-drag.y)*.008));drag.x=e.clientX;drag.y=e.clientY;draw()});
+canvas.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(walk.active){walk.yaw+=dx*.006;walk.pitch=Math.max(-1.2,Math.min(1.2,walk.pitch-dy*.006));}else{camera.angle-=dx*.008;camera.elevation=Math.max(-1.45,Math.min(1.45,camera.elevation+dy*.008));}drag.x=e.clientX;drag.y=e.clientY;draw()});
 for(const ev of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(ev,()=>{drag=null});
 canvas.addEventListener('wheel',e=>{e.preventDefault();camera.distance=Math.max(2,Math.min(400,camera.distance*Math.exp(e.deltaY*.001)));draw()},{passive:false});
 window.addEventListener('resize',()=>draw());
@@ -167,7 +225,7 @@ try{
 
 async function loadMap(){
   const overlay=$('loading');overlay.hidden=false;$('load-retry').hidden=true;$('load-skip').hidden=true;
-  const created=[];
+  const created=[],chunks=[];
   try{
     loadStatus('Скачиваем карту…',2);await yieldUI();
     const response=await fetch('assets/uploaded-city.glb');if(!response.ok)throw Error(`Карта недоступна: HTTP ${response.status}`);
@@ -180,18 +238,19 @@ async function loadMap(){
     const model=readCityGeometry(bytes);if(!model.baseColorBytes||!model.hasUV)throw Error('В карте не найдены цветная текстура или UV.');
     loadStatus('Обрабатываем текстуру города…',27);await yieldUI();
     const texture=checked(T.build.texImport({bytes:model.baseColorBytes}));
-    let i=0,total=Math.ceil(model.triangleCount/5000);
-    for(const part of model.chunks(5000)){
-      part.color='#ffffff';const mesh=checked(T.build.indexed(part)),id=`uploaded-city-${i}`;
-      checked(T.build.placeEntity({id,mesh,tag:'uploaded-city',x:0,y:0,h:0,allowWater:true,allowUnderground:true}));created.push(id);i++;
-      if(i%4===0){loadStatus(`Подготавливаем город: ${i} / ${total}`,30+Math.round(i/total*55));await yieldUI();}
+    const nav=createCityNavigation();
+    let i=0,triangles=0;
+    for(const part of model.spatialChunks(5000,24)){
+      nav.addChunk(part);part.color='#ffffff';const mesh=checked(T.build.indexed(part)),id=`uploaded-city-${i}`;
+      checked(T.build.placeEntity({id,mesh,tag:'uploaded-city',x:0,y:0,h:0,allowWater:true,allowUnderground:true}));created.push(id);chunks.push({id,bounds:mesh.bounds});i++;triangles+=part.indices.length/3;
+      if(i%4===0){loadStatus(`Подготавливаем город: ${Math.floor(triangles/model.triangleCount*100)}%`,30+Math.round(triangles/model.triangleCount*55));await yieldUI();}
     }
-    mapIds=created;mapTexture=texture;mapVisible=true;renderList();
+    mapIds=created;mapChunks=chunks;mapTexture=texture;navigation=nav;mapVisible=true;$('walk-toggle').disabled=false;renderList();
     loadStatus('Передаём карту видеокарте…',90);await yieldUI();focus();
     loadStatus('Город загружен',100);await yieldUI();overlay.hidden=true;
     notify('Карта загружена. Это режим осмотра и расстановки, не готовая игра.');
   }catch(e){
-    for(const id of created)T.remove.entity({id});mapIds=[];mapTexture=null;mapVisible=false;
+    for(const id of created)T.remove.entity({id});mapIds=[];mapChunks=[];mapTexture=null;navigation=null;mapVisible=false;$('walk-toggle').disabled=true;
     loadStatus('Не удалось загрузить карту: '+e.message,0);$('load-retry').hidden=false;$('load-skip').hidden=false;notify('Карта не загружена: '+e.message);
   }
 }
