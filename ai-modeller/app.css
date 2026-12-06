@@ -273,3 +273,11 @@ body {
 .good { color: #7ef0b2; }
 .bad { color: #ff9aa5; }
 .link-btn[hidden] { display: none; }
+
+/* ══════════ v3.1: вкладка «Без ключа» (Hugging Face) ══════════ */
+.free-intro { display: grid; gap: 10px; }
+.free-lead { font-size: 13px; color: #cdd3ea; margin: 2px 0; }
+.free-steps { margin: 0; padding-left: 20px; display: grid; gap: 3px; font-size: 12.5px; color: #a9b0cf; }
+.free-embed { width: 100%; aspect-ratio: 4 / 5; min-height: 480px; border: 1px solid rgba(148,163,216,.2); border-radius: 14px; background: #0d1017; }
+.free-links { display: flex; gap: 8px; flex-wrap: wrap; }
+.free-links .mini-btn { text-decoration: none; }

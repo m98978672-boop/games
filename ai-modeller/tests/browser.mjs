@@ -146,7 +146,7 @@ function makeEl(tag = 'div', id = '') {
 const IDS = [
   'status', 'conn-pill', 'conn-balance', 'key-check', 'key-toggle',
   'key-form', 'key-input', 'key-save', 'key-clear', 'key-error', 'proxy-input',
-  'tab-btn-text', 'tab-btn-photo', 'tab-text', 'tab-photo',
+  'tab-btn-text', 'tab-btn-photo', 'tab-btn-free', 'tab-text', 'tab-photo', 'tab-free',
   'prompt', 'quality-text', 'make-text',
   'photo-input', 'photo-name', 'photo-drop-text', 'quality-photo', 'make-photo',
   'progress', 'progress-stage', 'progress-bar', 'progress-time',
@@ -266,8 +266,11 @@ check('.GLB ушёл в скачивание', downloads.length === 1 && downloa
 console.log('\n4. Вкладки');
 elements.get('tab-btn-photo').click();
 check('вкладка «Фото» открыта', elements.get('tab-photo').hidden === false && elements.get('tab-text').hidden === true);
+elements.get('tab-btn-free').click();
+check('вкладка «Без ключа» открыта, остальные скрыты', elements.get('tab-free').hidden === false && elements.get('tab-text').hidden === true && elements.get('tab-photo').hidden === true);
+check('кнопка «Без ключа» активна', elements.get('tab-btn-free').classList.contains('is-active'));
 elements.get('tab-btn-text').click();
-check('вкладка «Текст» вернулась', elements.get('tab-text').hidden === false && elements.get('tab-photo').hidden === true);
+check('вкладка «Текст» вернулась', elements.get('tab-text').hidden === false && elements.get('tab-photo').hidden === true && elements.get('tab-free').hidden === true);
 
 /* ---------- офлайн-черновик ---------- */
 console.log('\n5. Офлайн-черновик (RatCore)');

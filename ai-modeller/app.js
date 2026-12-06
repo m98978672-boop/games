@@ -443,20 +443,21 @@
   }
 
   /* ---------------- вкладки ---------------- */
+  const TAB_IDS = ['text', 'photo', 'free'];
   function activateTab(which) {
-    const isText = which === 'text';
-    $('#tab-btn-text').classList.toggle('is-active', isText);
-    $('#tab-btn-photo').classList.toggle('is-active', !isText);
-    $('#tab-btn-text').setAttribute('aria-selected', String(isText));
-    $('#tab-btn-photo').setAttribute('aria-selected', String(!isText));
-    $('#tab-text').hidden = !isText;
-    $('#tab-photo').hidden = isText;
+    for (const id of TAB_IDS) {
+      const active = id === which;
+      $('#tab-btn-' + id).classList.toggle('is-active', active);
+      $('#tab-btn-' + id).setAttribute('aria-selected', String(active));
+      $('#tab-' + id).hidden = !active;
+    }
   }
 
   /* ---------------- старт ---------------- */
   function init() {
     $('#tab-btn-text').addEventListener('click', () => activateTab('text'));
     $('#tab-btn-photo').addEventListener('click', () => activateTab('photo'));
+    $('#tab-btn-free').addEventListener('click', () => activateTab('free'));
     $('#make-text').addEventListener('click', makeFromText);
     $('#prompt').addEventListener('keydown', (event) => { if (event.key === 'Enter') makeFromText(); });
     $('#make-photo').addEventListener('click', makeFromPhoto);
