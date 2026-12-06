@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080a10">
+  <meta name="description" content="Создать 3D-модель бесплатно, без подписки и регистрации: по тексту и по фото. Всё собирает движок RatCore прямо в вашем браузере. Скачивание glTF, OBJ, STL.">
+  <title>Создать 3D-модель по тексту и по фото — бесплатно, без подписки · RatCore</title>
+  <link rel="stylesheet" href="../shared/tokens.css">
+  <link rel="stylesheet" href="app.css?v=2">
+</head>
+<body>
+
+<!-- ══════════ навигация ══════════ -->
+<nav class="nav">
+  <a class="logo" href="../index.html"><span class="logo-mark">◲</span>3D<strong>Моделер</strong><span class="logo-tag">FREE</span></a>
+  <div class="nav-links">
+    <a href="#generator">Генератор</a>
+    <a href="#gallery">Галерея</a>
+    <a href="#formats">Форматы</a>
+    <a href="#faq">FAQ</a>
+  </div>
+  <a class="nav-cta" href="#generator">Создать — бесплатно</a>
+  <span class="engine-hud-slot" data-engine-badge aria-label="Движок"></span>
+</nav>
+
+<!-- ══════════ hero + генератор ══════════ -->
+<header class="hero" id="generator">
+  <div class="hero-glow" aria-hidden="true"></div>
+  <div class="hero-inner">
+    <div class="hero-copy">
+      <span class="hero-eyebrow">✦ Без регистрации · без кредитов · без подписки</span>
+      <h1>Создай <em>3D-модель</em><br>по тексту и по фото</h1>
+      <p class="hero-sub">Как на популярных сайтах — только всё бесплатно. Опишите объект или загрузите фото: модель соберёт движок RatCore прямо в вашем браузере.</p>
+      <div class="hero-stats" aria-label="Что вы получаете">
+        <span><b>40+</b> семейств предметов</span>
+        <span><b>0 ₽</b> и без лимитов</span>
+        <span><b>100%</b> локально — фото никуда не уходит</span>
+      </div>
+    </div>
+
+    <!-- генератор -->
+    <div class="generator glass" role="form" aria-label="Генератор 3D-модели">
+      <div class="tabs" role="tablist">
+        <button class="tab is-active" id="tab-btn-text" role="tab" aria-selected="true" aria-controls="tab-text">Текст → 3D</button>
+        <button class="tab" id="tab-btn-photo" role="tab" aria-selected="false" aria-controls="tab-photo">Фото → 3D</button>
+      </div>
+
+      <div class="tab-pane" id="tab-text" role="tabpanel" aria-labelledby="tab-btn-text">
+        <div class="prompt-row">
+          <input id="prompt" class="prompt-input" type="text" autocomplete="off" spellcheck="false"
+                 placeholder="стул, машина, башня, ракета…">
+          <button class="btn-generate" id="make-text">Создать ✦</button>
+        </div>
+        <div class="chips" id="chips" aria-label="Примеры"></div>
+      </div>
+
+      <div class="tab-pane" id="tab-photo" role="tabpanel" aria-labelledby="tab-btn-photo" hidden>
+        <div class="photo-grid" id="photo-slots"></div>
+        <label class="mini-lbl" for="resolution">Качество сетки
+          <select id="resolution" class="mini-select">
+            <option value="32">32³ — быстро</option>
+            <option value="48" selected>48³ — нормально</option>
+            <option value="64">64³ — медленно</option>
+          </select>
+        </label>
+        <button class="btn-generate btn-block" id="make-photo">Создать из фото ✦</button>
+        <p class="mini-note">1 фото → барельеф · фронт + сбоку + сверху → объёмная модель. Фон однотонный.</p>
+      </div>
+
+      <p class="engine-status" id="status" role="status">Движок загружается…</p>
+    </div>
+  </div>
+
+  <!-- результат сразу под генератором -->
+  <div class="result-shell glass" id="result" hidden>
+    <div class="result-views">
+      <figure class="view-card"><img id="view-front" alt="Спереди" width="320" height="320"><figcaption>фронт</figcaption></figure>
+      <figure class="view-card"><img id="view-iso" alt="Изометрия" width="320" height="320"><figcaption>изометрия</figcaption></figure>
+      <figure class="view-card"><img id="view-top" alt="Сверху" width="320" height="320"><figcaption>сверху</figcaption></figure>
+    </div>
+    <div class="result-side">
+      <div class="result-head">
+        <h2 id="stat-name">модель</h2>
+        <span class="pill" id="stat-source">—</span>
+      </div>
+      <dl class="result-stats">
+        <div><dt>треугольников</dt><dd id="stat-tris">—</dd></div>
+        <div><dt>вершин</dt><dd id="stat-verts">—</dd></div>
+        <div><dt>открытых рёбер</dt><dd id="stat-defects">—</dd></div>
+        <div><dt>оболочка</dt><dd id="stat-watertight">—</dd></div>
+      </dl>
+      <div class="download-row">
+        <button class="btn-generate btn-small" id="download-gltf">⭳ .glTF</button>
+        <button class="btn-ghost btn-small" id="download-obj">⭳ .OBJ</button>
+        <button class="btn-ghost btn-small" id="download-stl">⭳ .STL</button>
+      </div>
+      <p class="mini-note">.glTF — Godot / Blender / браузер · .OBJ — везде · .STL — 3D-печать</p>
+    </div>
+  </div>
+</header>
+
+<!-- ══════════ галерея (3D-сетка карточек) ══════════ -->
+<section class="gallery-section" id="gallery" aria-label="Галерея моделей">
+  <div class="section-head">
+    <h2>Галерея — <span>собрано RatCore прямо здесь</span></h2>
+    <p>Каждая карточка — живой вызов движка: нажми «Сделать такую», и модель соберётся в генераторе выше.</p>
+  </div>
+  <div class="gallery-grid" id="gallery-grid" aria-live="polite">
+    <div class="gallery-loading" id="gallery-loading">Собираю модели и снимки…</div>
+  </div>
+</section>
+
+<!-- ══════════ форматы ══════════ -->
+<section class="formats" id="formats" aria-label="Форматы экспорта">
+  <span class="fmt-label">Экспорт</span>
+  <span class="fmt-chip fmt-ok">glTF / GLB-ready</span>
+  <span class="fmt-chip fmt-ok">OBJ</span>
+  <span class="fmt-chip fmt-ok">STL (печать)</span>
+  <span class="fmt-note">FBX · USDZ · 3MF — нет: честно не обещаем того, чего локально нет</span>
+</section>
+
+<!-- ══════════ как это устроено ══════════ -->
+<section class="how-strip" aria-label="Как это устроено">
+  <div class="how-step"><b>1</b><div><strong>Опиши или загрузи</strong><span>Слово на русском или английском, либо 1–3 фото с однотонным фоном.</span></div></div>
+  <div class="how-step"><b>2</b><div><strong>Движок соберёт</strong><span>build.auto — самосборка из 40+ семейств; build.photo — силуэты + marching cubes.</span></div></div>
+  <div class="how-step"><b>3</b><div><strong>Скачай файл</strong><span>glTF / OBJ / STL. Дефекты оболочки проверяются автоматически до скачивания.</span></div></div>
+</section>
+
+<!-- ══════════ FAQ ══════════ -->
+<section class="faq" id="faq" aria-label="Частые вопросы">
+  <h2>Частые вопросы</h2>
+  <div class="faq-grid">
+    <details><summary>Это правда бесплатно?</summary><p>Да. Никаких подписок, кредитов и лимитов: движок живёт в вашем браузере, серверы не тратятся, ограничений нет по определению.</p></details>
+    <details><summary>А регистрация?</summary><p>Не нужна. Ни аккаунта, ни email. Открыли страницу — работаете; файл уходит только на ваш диск.</p></details>
+    <details><summary>Насколько «искусственный интеллект» внутри?</summary><p>Честно: это не диффузионная генерация. Текст разбирается в проверенные рецепты (или детерминированную форму), фото — в пересечение силуэтов. Результат предсказуем, а не «магический».</p></details>
+    <details><summary>Что по качеству?</summary><p>По тексту — чистые параметрические модели (для игр и печати). По фото — до силуэта: мелкие детали, прозрачность и блеск не восстанавливаются.</p></details>
+    <details><summary>Текстуры, риггинг, анимация?</summary><p>Нет. PBR-развёртки и риггинг — это нейросети на GPU; локально их нет, и мы не изображаем их наличие. Меш — да, заливка цветом — да.</p></details>
+    <details><summary>Куда открыть результат?</summary><p><code>.glTF</code> — Blender, Godot 4, браузер (&lt;model-viewer&gt;). <code>.OBJ</code> — любой редактор. <code>.STL</code> — любой слайсер.</p></details>
+  </div>
+</section>
+
+<!-- ══════════ подвал ══════════ -->
+<footer class="foot">
+  <span class="foot-logo">◲ 3D<strong>Моделер</strong></span>
+  <span data-engine-version></span>
+  <span class="foot-note">RatCore локально · без подписок навсегда · <a href="https://github.com/m98978672-boop/games" rel="noopener">Исходники на GitHub</a></span>
+</footer>
+
+<script src="../shared/engine.js"></script>
+<script src="../shared/engine-bootstrap.js" defer></script>
+<script src="app.js?v=2" defer></script>
+</body>
+</html>

@@ -7,7 +7,7 @@
 
 'use strict';
 
-var VERSION = 'antiblock-v18';
+var VERSION = 'antiblock-v19';
 
 // Оболочка приложения: всё, что нужно для полностью автономной работы.
 var SHELL = [

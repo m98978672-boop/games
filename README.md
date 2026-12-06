@@ -37,7 +37,7 @@
 
 Магазин, карта и эмулятор ОС — не игры, у них финала нет по определению:
 [ГАРАЖ 3D](./truck-showroom/), [Атлас стран](./country-atlas/),
-[Folder OS](./folder-os/), [MESH STUDIO](./mesh-studio/).
+[Folder OS](./folder-os/), [MESH STUDIO](./mesh-studio/), [ИИ-МОДЕЛЕР](./ai-modeller/).
 
 ## 🧟 [DEAD DISTRICT](./dead-district/) — пиксельная зомби-выживалка
 **Хардкорное выживание в процедурном городе в палитре Survival Horror 32 (`480x270` Nearest).**

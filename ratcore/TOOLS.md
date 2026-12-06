@@ -1633,7 +1633,7 @@ const city = createEngine({
 
 ## 1c-ter. `tools.engine.*` — мультитул: один вход к движкам
 
-Каталог мостов с честными статусами (`live` / `module` / `spec`), динамические возможности
-`engine.capabilities`, единый вызов `engine.call({ engine: 'ratcore', op: 'build.primitive', args: {…} })`.
-Рекурсия `engine.*` запрещена; шаг журнала пишется под именем реального инструмента.
-Полная спецификация — [`MULTITOOL.md`](./MULTITOOL.md), мосты и транспорты — [`BRIDGE.md`](./BRIDGE.md).
+Каталог движков с честными статусами (`ratcore` + адаптеры `threejs` / `godot4` / `canvas2d` / `federation` — **live**, нативный код RatCore: OBJ, glTF 2.0, `godot-tscn`, RGBA-гипсометрия, `stateHash`; `route-engine` / `pereplet` — **module**), динамические возможности
+`engine.capabilities`, единый вызов: `engine.call({ engine: 'threejs', op: 'exportGltf', args: { mesh, name: '…' } })`.
+Импорт моделей идёт через `bridge.importRecipe` — guard не обходится; рекурсия `engine.*` запрещена; шаг журнала пишется под именем реального инструмента.
+Полная спецификация — [`MULTITOOL.md`](./MULTITOOL.md), мосты и транспорты — [`BRIDGE.md`](./BRIDGE.md), адаптеры — `src/tools/engine-adapters.js` (тесты: `tests/engine-adapters.mjs`).

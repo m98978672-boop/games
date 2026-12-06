@@ -125,6 +125,11 @@ jobs:
           # Текстуры: развёртка, выборка, наложение на модель, цвет в кадре.
           node mesh-studio/tests/texture.mjs
           node mesh-studio/tests/browser.mjs
+          # ИИ-МОДЕЛЕР: страница обращается к движку напрямую из браузера.
+          # Браузера в CI нет — проверяем тот же контракт вызовов в Node.
+          node ai-modeller/tests/page-calls.mjs
+          # ...и полный клик-путь по кнопкам на минимальном DOM.
+          node ai-modeller/tests/browser.mjs
       - name: Test bridges between RatCore and other engines (route-engine, «Переплёт»)
         run: |
           (cd route-engine && npm test)
@@ -173,6 +178,7 @@ jobs:
           node ratcore/tests/journal-verifier.mjs
           node ratcore/tests/red-team.mjs
           node ratcore/tests/engine-dispatch.mjs
+          node ratcore/tests/engine-adapters.mjs
           # Рабочий лист исполним: шаги вызываются дословно с аргументами из
           # листа, и работа доходит до принятого финала (стул, стол, кружка,
           # машина, аналог жанра). Плюс: непроверенный рецепт не выдаётся за

@@ -356,7 +356,7 @@ const close = (b) => { try { b.window.close(); } catch (err) { /* уже зак�
   r.check('ярлык плеера', Array.isArray(m.shortcuts) && m.shortcuts.some((x) => x.url === './#ab-player'));
   r.eq('иконки на месте', Array.isArray(m.icons) ? m.icons.length : 0, 3);
   const sw = readAb('sw.js');
-  r.check('SW v18', sw.includes("'antiblock-v18'"));
+  r.check('SW v19', sw.includes("'antiblock-v19'"));
   r.check('SW кэширует opener.js', sw.includes("'./opener.js'"));
   r.check('SW кэширует player.js', sw.includes("'./player.js'"));
   r.check('SW кэширует hls.min.js', sw.includes("'./vendor/hls.min.js'"));
@@ -969,6 +969,11 @@ await runPlayerTests(r);
   r.eq('19а: v2rayNG и «Открыть приложение» скрыты не на Android',
     d.querySelector('#ab-next [data-sub-app="v2rayng"]').hasAttribute('hidden') && d.querySelector('[data-open-warp]').hasAttribute('hidden'), true);
   r.check('19а: у WARP есть шаг про MASQUE', /Tunnel protocol/.test(d.querySelector('[data-next-panel="warp"]').textContent));
+  const warpPanel = d.querySelector('[data-next-panel="warp"]').textContent;
+  r.check('19а: разобрана ошибка «Устройство не прошло проверку подлинности»',
+    /Устройство не прошло проверку подлинности/.test(warpPanel) && /CF_REGISTRATION_MISSING/.test(warpPanel));
+  r.check('19а: есть прямые шаги сброса', /Reset all settings/.test(warpPanel) && /warp-cli registration delete/.test(warpPanel));
+  r.eq('19а: жёлтая рамка одна', d.querySelectorAll('#ab-next .next-alert').length, 1);
   d.querySelector('[data-next-tab="tor"]').click();
   r.eq('19а: вкладка Tor открыта', d.querySelector('[data-next-panel="tor"]').hasAttribute('hidden'), false);
   r.eq('19а: панель WARP скрыта', d.querySelector('[data-next-panel="warp"]').hasAttribute('hidden'), true);
@@ -1027,6 +1032,23 @@ await runPlayerTests(r);
   r.check('19в: не работает — говорит, что нажать',
     await waitFor(() => /❌ Пока не работает: WARP не включён/.test(d.getElementById('ab-next-status').textContent), 4000),
     d.getElementById('ab-next-status').textContent);
+  r.check('19в: сервер регистрации WARP молчит — объясняет ошибку приложения',
+    /Сервер регистрации WARP .* не отвечает/.test(d.getElementById('ab-next-status').textContent),
+    d.getElementById('ab-next-status').textContent);
+  close(b);
+
+  // сервер регистрации отвечает — про него в вердикте не упоминаем
+  const regOkRoutes = ciRoutes([
+    { test: hostIs('1.1.1.1'), respond: () => textRes(TRACE_OFF) },
+    { test: hostIs('api.cloudflareclient.com'), respond: () => opaque() },
+  ]);
+  b = boot({ fetch: makeFetch(regOkRoutes), prefs: { autoCheck: false }, spy: FAST_SPY });
+  d = b.window.document;
+  r.check('19в: шаги инициализированы (регистрация доступна)', await ready(b.window));
+  d.getElementById('ab-next-check').click();
+  r.check('19в: вердикт получен', await waitFor(() => /❌ Пока не работает: WARP не включён/.test(d.getElementById('ab-next-status').textContent), 4000),
+    d.getElementById('ab-next-status').textContent);
+  r.eq('19в: сервер регистрации отвечает — молчим про него', /Сервер регистрации WARP/.test(d.getElementById('ab-next-status').textContent), false);
   close(b);
 
   const blindRoutes = ciRoutes([
