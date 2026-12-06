@@ -1885,3 +1885,32 @@ hidden-attribute ✓ (227) · engine.mjs ✓ · finale-coverage ✓ (51/51).
 
 **Проверено**: browser.mjs 26/26 · ai.mjs 17/17 · page-calls.mjs 21/21 ·
 hidden-attribute ✓ (227) · engine.mjs ✓ · finale-coverage ✓ (51/51).
+
+
+## Запись #028 — 2026-12-06 · «возьми обученную и научи» → Google Colab free T4
+
+**Просьба.** «Так возьми обученную им и научи ее делать 3D модельки».
+
+**Суть.** Переобучать не нужно: Hunyuan3D-2 уже обучен на миллионах объектов.
+Учить заново под пользователя нельзя ни деньгами (сотни GPU-часов), ни без
+NVIDIA — а запускать уже обученную можно бесплатно на чужом бесплатном GPU.
+Единственный безлимитно-бесплатный чужой GPU с аккаунтом и без карты —
+Google Colab (T4).
+
+**Что сделано.**
+- `ai-modeller/colab/Hunyuan3D-2-Free.ipynb` — готовый ноутбук по официальному
+  README Tencent (шаг в шаг): проверка T4 → git clone --depth 1 → pip -r
+  requirements.txt → pip install -e . → сборка custom_rasterizer и
+  differentiable_renderer (CUDA) → загрузка фото → Hunyuan3D-2mini (форма,
+  0.6B, влезает в 15GB T4) → Hunyuan3D-2 Paint turbo + cpu_offload (текстура)
+  → /content/Hunyuan3D-2-result.glb → files.download(). Запасной путь при OOM
+  (shape-only). Опциональный кэш весов на Google Drive. Честные оговорки
+  вверху: карта не нужна, лимиты Colab не безлимитны, лицензия Tencent
+  non-commercial, «обучить заново нельзя — запускаем готовую».
+- На странице: карточка «⚗ Google Colab — бесплатный GPU T4 ↗» (на всю ширину)
+  в блоке «Бесплатно — навсегда», FAQ: «А обучить нейросеть под меня можно?».
+- Ноутбук провалидирован nbformat; НЕ прогонялся на живом GPU (в среде нет
+  GPU и доступа к HF) — честно помечено и в ноутбуке, и здесь.
+
+**Проверено**: browser.mjs 26/26 · ai.mjs 17/17 · page-calls.mjs 21/21 ·
+hidden-attribute ✓ (227) · engine.mjs ✓.

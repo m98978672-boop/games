@@ -53,7 +53,7 @@
 навсегда, если брать все источники»: шесть бесплатных путей с квотами и
 лицензиями (Tripo API, Tripo веб, Hunyuan3D-2 HF, официальный Hunyuan3D,
 Meshy веб, TRELLIS.2 MIT). Плюс локальный путь: NVIDIA 6+ ГБ → открытая
-нейросеть за ноль рублей навсегда (ссылки на Hunyuan3D-2 / TRELLIS / TripoSR).
+нейросеть за ноль рублей навсегда (ссылки на Hunyuan3D-2 / TRELLIS / TripoSR). Плюс Google Colab — бесплатный GPU T4 для запуска Hunyuan3D-2 без установки (`colab/Hunyuan3D-2-Free.ipynb`).
 
 ## Инженерный стык
 
