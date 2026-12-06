@@ -12,6 +12,7 @@ import {createCityNavigation,cityChunkVisible} from './city-navigation.js?v=4';
 import {readWalker,bakeWalkerFrame} from './walker-model.js';
 import {CITY_WATER_TOP,CITY_WATER_DEPTH,CITY_WATER_SIZE} from './city-water.js';
 import {BRIDGE_DECK,BUILDING_COLLIDER,bridgeDetails,buildingDetails} from './city-details.js';
+import {COURIER_KEY,PICKUP,DROP_OFF,freshCourier,readCourier,near,interactCourier,advanceCourier,cancelCourier,updateCourierPosition} from './courier-mission.js';
 
 const $=id=>document.getElementById(id), canvas=$('scene');
 const checked=r=>{if(!r.ok)throw Error(r.error?.message||'Ошибка RatCore');return r.data};
@@ -21,7 +22,8 @@ const baseCars=['sedan','taxi','police','sedanSports','suv'];
 const workshopLabels={facade:'Фасадные детали и ворота',interior:'Инструменты и ящик'};
 let T, scene=emptyScene(), selected=null, manifest=[], serial=0, busy=false;
 let mapIds=[],mapChunks=[],mapTexture=null,mapVisible=false, navigation=null;
-let walkerTexture=null,walkerIds=[],waterId=null,detailIds=[];
+let walkerTexture=null,walkerIds=[],waterId=null,detailIds=[],courierIds=[];
+let courier=freshCourier(),courierClock=null,courierSaveEnabled=true,courierLastSecond=-1;
 const walk={active:false,x:-100,y:-50,h:0,yaw:0,pitch:0,facing:0,phase:0,moving:false,keys:new Set(),last:0,frame:0};
 const loadStatus=(message,percent)=>{$('load-status').textContent=message;$('load-progress').value=percent;};
 const yieldUI=()=>new Promise(resolve=>setTimeout(resolve,0));
@@ -106,7 +108,8 @@ function draw(){
     checked(T.look.at({x:x+Math.sin(angle)*horizontal,y:y-Math.cos(angle)*horizontal,h:h+Math.sin(elevation)*distance,targetX:x,targetY:y,targetH:h,fovDeg:mapVisible?55:42}));
   }
   const visibleMap=walk.active?mapChunks.filter(({bounds})=>cityChunkVisible(bounds,view,width,height)).map(c=>c.id):mapIds;
-  const ids=[...(mapVisible?[waterId,...visibleMap,...detailIds]:['editor-grid']),...scene.objects.map(o=>o.id),...extra];
+  const markers=walk.active&&courierIds.length?[courierIds[courier.status==='active'?1:0]]:[];
+  const ids=[...(mapVisible?[waterId,...visibleMap,...detailIds]:['editor-grid']),...scene.objects.map(o=>o.id),...extra,...markers];
   checked(T.look.renderWebGL2({ids,textureByTag:mapVisible?{'uploaded-city':mapTexture,'walker':walkerTexture}:null,width,height,twoSided:true,bgRgb:mapVisible?[.55,.68,.72]:[.17,.24,.23],fog:walk.active?[28,38]:[0,0],sunDir:[.4,.8,.45]}));
 }
 function focus(){
@@ -163,9 +166,36 @@ function pan(direction){
  camera.x=Math.max(-250,Math.min(250,camera.x+d[0]*step));camera.y=Math.max(-250,Math.min(250,camera.y+d[1]*step));draw();
 }
 const directionKeys={KeyW:'forward',ArrowUp:'forward',KeyS:'back',ArrowDown:'back',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right'};
+function courierHUD(){
+  const active=courier.status==='active',target=active?DROP_OFF:PICKUP,reachable=near(target,walk),distance=Math.round(Math.hypot(walk.x-target.x,walk.y-target.y));
+  const text={ready:'Возьми посылку у жёлтой стойки и доставь её на другой конец моста.',completed:`Доставка выполнена! Всего: ${courier.completed}. Вернись к стойке, чтобы повторить.`,failed:'Время вышло. Вернись к стойке и попробуй ещё раз.',cancelled:'Доставка отменена. Вернись к стойке, чтобы начать снова.'};
+  $('courier-status').textContent=active?`Отнеси посылку к жёлтой стойке. Осталось: ${Math.ceil(courier.remaining)} игровых с · до цели: ${distance} м.`:text[courier.status];
+  $('courier-action').textContent=active?'Сдать посылку':'Взять посылку';$('courier-action').disabled=!reachable;
+  $('courier-cancel').hidden=!active;
+}
+function saveCourier(){
+  if(!courierSaveEnabled)return;
+  try{courier=updateCourierPosition(courier,walk);localStorage.setItem(COURIER_KEY,JSON.stringify(courier));}
+  catch(e){courierSaveEnabled=false;$('courier-storage').hidden=false;$('courier-storage').textContent='Не удалось сохранить доставку: '+e.message;}
+}
+function restoreCourier(){
+  try{const raw=localStorage.getItem(COURIER_KEY);if(raw!==null)courier=readCourier(JSON.parse(raw));}
+  catch(e){courierSaveEnabled=false;$('courier-storage').hidden=false;$('courier-storage').textContent='Сохранение доставки повреждено или недоступно. Оно не удалено; прогресс этой сессии не сохранится.';}
+}
+function scheduleWalk(){if(walk.active&&!walk.frame){walk.last=0;walk.frame=requestAnimationFrame(frameWalk)}}
+function courierAction(){
+  if(!walk.active)return;const before=courier;courier=interactCourier(courier,walk);if(courier!==before){saveCourier();courierHUD();draw();scheduleWalk();}canvas.focus({preventScroll:true});
+}
+$('courier-action').onclick=courierAction;
+$('courier-cancel').onclick=()=>{courier=cancelCourier(courier);saveCourier();courierHUD();draw();canvas.focus({preventScroll:true});};
 function frameWalk(time){
-  walk.frame=0;if(!walk.active||!walk.keys.size){walk.last=0;return;}
+  walk.frame=0;if(!walk.active)return;
   const dt=walk.last?Math.min(.25,(time-walk.last)/1000):0;walk.last=time;
+  const previousStatus=courier.status;
+  if(courier.status==='active'&&!document.hidden)courierClock.advance(dt,step=>{courier=advanceCourier(courier,step)});
+  const second=Math.ceil(courier.remaining);
+  if(second!==courierLastSecond||previousStatus!==courier.status){courierLastSecond=second;courierHUD();saveCourier();if(previousStatus!==courier.status)draw();}
+  if(!walk.keys.size){if(courier.status==='active')walk.frame=requestAnimationFrame(frameWalk);else walk.last=0;return;}
   const f=Number(walk.keys.has('forward'))-Number(walk.keys.has('back'));
   const side=Number(walk.keys.has('right'))-Number(walk.keys.has('left'));
   const mag=Math.hypot(f,side)||1,dist=3*dt/mag;
@@ -175,7 +205,6 @@ function frameWalk(time){
   for(let i=0;i<count;i++){
     const next=navigation.step(walk,walk.x+dx/count,walk.y+dy/count);
     if(next)Object.assign(walk,next);else {
-      // Sliding along a wall is less frustrating than stopping at a corner.
       const sx=navigation.step(walk,walk.x+dx/count,walk.y);if(sx)Object.assign(walk,sx);
       const sy=navigation.step(walk,walk.x,walk.y+dy/count);if(sy)Object.assign(walk,sy);
     }
@@ -183,24 +212,32 @@ function frameWalk(time){
   walk.moving=Math.hypot(walk.x-oldX,walk.y-oldY)>.0001;
   if(walk.moving){walk.facing=Math.atan2(walk.x-oldX,walk.y-oldY);walk.phase=(walk.phase+dt/.6666667)%1;}
   $('walk-position').textContent=`X ${walk.x.toFixed(1)} · Y ${walk.y.toFixed(1)} · H ${walk.h.toFixed(1)}`;
-  draw();walk.frame=requestAnimationFrame(frameWalk);
+  courierHUD();draw();walk.frame=requestAnimationFrame(frameWalk);
 }
-function hold(direction){walk.keys.add(direction);if(!walk.frame){walk.last=0;walk.frame=requestAnimationFrame(frameWalk)}}
+function hold(direction){walk.keys.add(direction);scheduleWalk()}
 function release(direction){walk.keys.delete(direction);if(walk.active&&!walk.keys.size){walk.moving=false;draw();}}
-function endWalk(){walk.active=false;walk.keys.clear();walk.last=0;if(walk.frame)cancelAnimationFrame(walk.frame);walk.frame=0;$('walk-toggle').textContent='▶ Прогуляться по карте';$('view-mode').textContent='ГОРОД / РЕДАКТОР';$('view-help').textContent='Перетащи для вращения · колесо — масштаб · WASD — перемещение';$('map-toggle').disabled=false;$('walk-position').hidden=true;$('walk-exit').hidden=true;document.querySelector('.layout').classList.remove('walking');$('zoom-in').disabled=$('zoom-out').disabled=false;focus();}
+function endWalk(){saveCourier();walk.active=false;$('courier-panel').hidden=true;walk.keys.clear();walk.last=0;if(walk.frame)cancelAnimationFrame(walk.frame);walk.frame=0;$('walk-toggle').textContent='▶ Прогуляться по карте';$('view-mode').textContent='ГОРОД / РЕДАКТОР';$('view-help').textContent='Перетащи для вращения · колесо — масштаб · WASD — перемещение';$('map-toggle').disabled=false;$('walk-position').hidden=true;$('walk-exit').hidden=true;document.querySelector('.layout').classList.remove('walking');$('zoom-in').disabled=$('zoom-out').disabled=false;focus();}
 $('walk-exit').onclick=()=>{endWalk();notify('Режим редактора.');};
 $('walk-toggle').onclick=()=>{
   if(walk.active){endWalk();notify('Режим редактора.');return;}
   if(!navigation||!mapIds.length)return;
   if(!mapVisible){mapVisible=true;renderList();$('map-toggle').textContent='Скрыть карту / пустая сцена';}
-  const surfaces=navigation.heights(-100,-50).filter(h=>h>4&&h<20);
-  const h=surfaces.at(-1);if(!Number.isFinite(h)||!navigation.step({h},-100,-50)){notify('Не удалось найти безопасную стартовую точку.');return;}
-  Object.assign(walk,{active:true,x:-100,y:-50,h,yaw:0,pitch:0,facing:0,phase:0,moving:false,last:0});
-  $('walk-toggle').textContent='← Вернуться в редактор';$('view-mode').textContent='ГОРОД / ПРОГУЛКА С ПЕРСОНАЖЕМ';$('view-help').textContent='WASD / стрелки — идти · перетащи для обзора';$('map-toggle').disabled=true;$('walk-exit').hidden=false;document.querySelector('.layout').classList.add('walking');$('zoom-in').disabled=$('zoom-out').disabled=true;$('walk-position').hidden=false;$('walk-position').textContent=`X ${walk.x.toFixed(1)} · Y ${walk.y.toFixed(1)} · H ${walk.h.toFixed(1)}`;draw();canvas.focus({preventScroll:true});notify('Прогулка: экспериментальная физика, здания и мосты ещё не отремонтированы.');
+  let start=courier.status==='active'?courier.position:PICKUP;
+  let surface=navigation.step({h:start.h},start.x,start.y);
+  if(!surface&&courier.status==='active'){
+    courierSaveEnabled=false;$('courier-storage').hidden=false;$('courier-storage').textContent='Сохранённая позиция недоступна. Исходное сохранение не изменено.';
+    courier={...courier,status:'cancelled',position:null};start=PICKUP;surface=navigation.step({h:start.h},start.x,start.y);
+  }
+  if(!surface){notify('Не удалось найти безопасную стартовую точку.');return;}
+  Object.assign(walk,{active:true,x:start.x,y:start.y,h:surface.h,yaw:Math.PI/2,pitch:0,facing:Math.PI/2,phase:0,moving:false,last:0});
+  $('courier-panel').hidden=false;courierHUD();if(courier.status==='active')scheduleWalk();
+  $('walk-toggle').textContent='← Вернуться в редактор';$('view-mode').textContent='ГОРОД / ПРОГУЛКА С ПЕРСОНАЖЕМ';$('view-help').textContent='WASD / стрелки — идти · E — действие · перетащи для обзора';$('map-toggle').disabled=true;$('walk-exit').hidden=false;document.querySelector('.layout').classList.add('walking');$('zoom-in').disabled=$('zoom-out').disabled=true;$('walk-position').hidden=false;$('walk-position').textContent=`X ${walk.x.toFixed(1)} · Y ${walk.y.toFixed(1)} · H ${walk.h.toFixed(1)}`;draw();canvas.focus({preventScroll:true});notify('Прогулка: экспериментальная физика, здания и мосты ещё не отремонтированы.');
 };
-window.addEventListener('keydown',e=>{if(e.target.closest('input,select,textarea,button'))return;const direction=directionKeys[e.code];if(direction){e.preventDefault();if(walk.active)hold(direction);else if(!e.repeat)pan(direction);}});
+window.addEventListener('keydown',e=>{if(e.target.closest('input,select,textarea,button'))return;if(walk.active&&e.code==='KeyE'&&!e.repeat){e.preventDefault();courierAction();return;}const direction=directionKeys[e.code];if(direction){e.preventDefault();if(walk.active)hold(direction);else if(!e.repeat)pan(direction);}});
 window.addEventListener('keyup',e=>{const direction=directionKeys[e.code];if(direction)release(direction)});
-window.addEventListener('blur',()=>{walk.keys.clear();walk.last=0;walk.moving=false;if(walk.active)draw();});
+window.addEventListener('blur',()=>{walk.keys.clear();walk.last=0;walk.moving=false;if(walk.active){saveCourier();draw();}});
+document.addEventListener('visibilitychange',()=>{walk.last=0;if(document.hidden&&walk.active)saveCourier();});
+window.addEventListener('pagehide',()=>{if(walk.active)saveCourier()});
 for(const button of document.querySelectorAll('[data-pan]')){
   button.addEventListener('pointerdown',e=>{if(!walk.active)return;e.preventDefault();button.setPointerCapture(e.pointerId);hold(button.dataset.pan);});
   for(const ev of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(ev,()=>release(button.dataset.pan));
@@ -220,6 +257,7 @@ $('clear').onclick=()=>{if(!scene.objects.length)return;if(!confirm('Очист�
 $('family').replaceChildren(...modelFamilies.map((n,i)=>new Option(n,String(i))));choices();renderList();
 try{
   const rc=await GamesEngine.ready();const gl=canvas.getContext('webgl2',{antialias:true});if(!gl)throw Error('WebGL 2 недоступен в этом браузере.');
+  courierClock=GamesEngine.clock({tickHz:10});restoreCourier();
   T=rc.createEngine({heightField:{width:101,height:101,cellSize:10,originX:-500,originY:-500}}).tools;
   checked(T.look.setBackend({backend:'webgl2',gl}));
   const ops=[{tool:'build.primitive',args:{shape:'box',w:160,h:.04,d:160,color:'#344946'},offset:[0,-.04,0]}];
@@ -234,7 +272,7 @@ try{
 
 async function loadMap(){
   const overlay=$('loading');overlay.hidden=false;$('load-retry').hidden=true;$('load-skip').hidden=true;
-  const created=[],chunks=[],actors=[],details=[];let water=null;
+  const created=[],chunks=[],actors=[],details=[],markers=[];let water=null;
   try{
     loadStatus('Скачиваем карту…',2);await yieldUI();
     const response=await fetch('assets/uploaded-city.glb');if(!response.ok)throw Error(`Карта недоступна: HTTP ${response.status}`);
@@ -270,13 +308,19 @@ async function loadMap(){
       const mesh=checked(T.build.fromRecipe({ops:spec.ops,preserveColors:true,stitch:false}));
       checked(T.build.placeEntity({id:spec.id,mesh,x:spec.x,y:spec.y,h:spec.h,allowWater:true,allowUnderground:true}));details.push(spec.id);
     }
-    nav.addPlatform(BRIDGE_DECK);nav.addBoxObstacle(BUILDING_COLLIDER);
+    const marker=checked(T.build.fromRecipe({ops:[
+      {tool:'build.primitive',args:{shape:'cylinder',radius:.5,h:.08,segments:12,color:'#d5a431'}},
+      {tool:'build.primitive',args:{shape:'cylinder',radius:.12,h:1.8,segments:8,color:'#f5cf4e'},offset:[0,.08,0]},
+      {tool:'build.primitive',args:{shape:'sphere',radius:.26,segments:10,color:'#fce46b'},offset:[0,1.88,0]}
+    ],preserveColors:true,stitch:false}));
+    for(const [i,p] of [PICKUP,DROP_OFF].entries()){const id=`courier-marker-${i}`;checked(T.build.placeEntity({id,mesh:marker,x:p.x,y:p.y,h:p.h+.02,allowWater:true,allowUnderground:true}));markers.push(id);}
+    nav.addPlatform(BRIDGE_DECK);nav.addBoxObstacle(BUILDING_COLLIDER);courierIds=markers;
     detailIds=details;mapIds=created;mapChunks=chunks;mapTexture=texture;walkerTexture=actorTexture;walkerIds=actors;waterId=water;navigation=nav;mapVisible=true;$('walk-toggle').disabled=false;$('detail-building').disabled=$('detail-bridge').disabled=false;renderList();
     loadStatus('Передаём карту видеокарте…',90);await yieldUI();focus();
     loadStatus('Город загружен',100);await yieldUI();overlay.hidden=true;
     notify('Карта загружена. Это режим осмотра и расстановки, не готовая игра.');
   }catch(e){
-    for(const id of [...created,...actors,...details,...(water?[water]:[])])T.remove.entity({id});walkerIds=[];walkerTexture=null;waterId=null;detailIds=[];mapIds=[];mapChunks=[];mapTexture=null;navigation=null;mapVisible=false;$('walk-toggle').disabled=true;$('detail-building').disabled=$('detail-bridge').disabled=true;
+    for(const id of [...created,...actors,...details,...markers,...(water?[water]:[])])T.remove.entity({id});walkerIds=[];walkerTexture=null;waterId=null;detailIds=[];courierIds=[];mapIds=[];mapChunks=[];mapTexture=null;navigation=null;mapVisible=false;$('walk-toggle').disabled=true;$('detail-building').disabled=$('detail-bridge').disabled=true;
     loadStatus('Не удалось загрузить карту: '+e.message,0);$('load-retry').hidden=false;$('load-skip').hidden=false;notify('Карта не загружена: '+e.message);
   }
 }
