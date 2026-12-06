@@ -20,7 +20,7 @@ export function createDb(url, key, fetcher = fetch) {
  }
  const first = rows => rows?.[0] || null;
  async function rpc(name, payload) {
-  const res = await fetcher(`${url}/rest/v1/rpc/vyruchay_v2_${name}`, {method:'POST',headers:{apikey:key,Authorization:`Bearer ${key}`,'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  const res = await fetcher(`${url}/rest/v1/rpc/vyruchay_v2_${name}`, {method:'POST',headers:{apikey:key,Authorization:`Bearer ${key}`,'Content-Type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(6000)});
   if (!res.ok) throw Error('Moderation request failed');
   return res.json();
  }
@@ -34,7 +34,7 @@ export function createDb(url, key, fetcher = fetch) {
   listAppeals: () => req('appeals','?status=eq.pending&select=id,user_id,reason,created_at&order=id.asc&limit=10'),
   listSerious: () => req('cases','?severity=eq.serious&select=id,conversation_id,reporter_id,subject_id,reason,created_at&order=id.desc&limit=10'),
   consumeRate: async user => {
-   const res = await fetcher(`${url}/rest/v1/rpc/vyruchay_v2_consume_rate`, {method:'POST', headers:{apikey:key, Authorization:`Bearer ${key}`, 'Content-Type':'application/json'}, body:JSON.stringify({p_user_id:user})});
+   const res = await fetcher(`${url}/rest/v1/rpc/vyruchay_v2_consume_rate`, {method:'POST', headers:{apikey:key, Authorization:`Bearer ${key}`, 'Content-Type':'application/json'}, body:JSON.stringify({p_user_id:user}),signal:AbortSignal.timeout(6000)});
    if (!res.ok) throw Error('Rate limit request failed');
    return await res.json();
   },
