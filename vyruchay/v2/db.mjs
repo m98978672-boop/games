@@ -1,10 +1,19 @@
 // PostgREST adapter. Нельзя передавать service key в браузер или Telegram.
 export function createDb(url, key, fetcher = fetch) {
+ async function safeFetch(url, options, retryRead = false) {
+  for (let attempt=0; ; attempt++) {
+   try {
+    const response = await fetcher(url, {...options,signal:AbortSignal.timeout(6000)});
+    if (!retryRead || attempt || ![502,503,504].includes(response.status)) return response;
+   } catch (e) { if (!retryRead || attempt) throw e; }
+   await new Promise(resolve => setTimeout(resolve, 150));
+  }
+ }
  async function req(table, query = '', method = 'GET', body, prefer = 'return=representation') {
-  const res = await fetcher(`${url}/rest/v1/vyruchay_v2_${table}${query}`, {
+  const res = await safeFetch(`${url}/rest/v1/vyruchay_v2_${table}${query}`, {
    method, headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', Prefer: prefer },
    ...(body === undefined ? {} : { body: JSON.stringify(body) })
-  });
+  }, method === 'GET');
   if (res.status === 409) return null;
   if (!res.ok) throw Error('Database request failed');
   const text = await res.text(); return text ? JSON.parse(text) : [];
@@ -16,6 +25,8 @@ export function createDb(url, key, fetcher = fetch) {
   return res.json();
  }
  return {
+  publishTask: (user,description) => rpc('publish_task',{p_user:user,p_description:description}),
+  decline: (id,user) => rpc('decline',{p_conversation:id,p_user:user}),
   getBan: async id => first(await req('moderation_accounts', `?user_id=eq.${id}&select=ban_until`)),
   fileCase: (conversation,reporter,severity,reason) => rpc('file_case',{p_conversation:conversation,p_reporter:reporter,p_severity:severity,p_reason:reason}),
   submitAppeal: (user,reason) => rpc('submit_appeal',{p_user:user,p_reason:reason}),

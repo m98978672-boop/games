@@ -6,6 +6,7 @@ const db = {
  fileCase: async (c,u,severity,reason)=>{reports.push([c,u,severity,reason]);return {case_id:1,subject_id:1,strikes:1,new_ban:false}},
  submitAppeal: async ()=>({not_banned:true}), listAppeals: async ()=>[], listSerious: async ()=>[], resolveAppeal: async ()=>null,
  clearDraft: async u=>drafts.delete(u), setDraft: async (u,state,category)=>drafts.set(u,{state,category}), getDraft: async u=>drafts.get(u),
+ publishTask: async (u,description)=>{const d=drafts.get(u);if(!d)return null;drafts.delete(u);const t={id:tasks.length+1,owner_id:u,category:d.category,description,status:'open'};tasks.push(t);return t},
  createTask: async (u,category,description)=>{const t={id:tasks.length+1,owner_id:u,category,description,status:'open'};tasks.push(t);return t},
  getTask: async id=>tasks.find(t=>t.id===+id), listTasks: async (category,u)=>tasks.filter(t=>t.category===category&&t.owner_id!==u&&t.status==='open'), listOwnTasks: async u=>tasks.filter(t=>t.owner_id===u),
  requestConversation: async (task,owner,helper)=>{if(conversations.some(c=>c.task_id===task&&c.helper_id===helper))return null;const c={id:conversations.length+1,task_id:task,owner_id:owner,helper_id:helper,status:'pending',owner_done:false,helper_done:false};conversations.push(c);return c},
@@ -49,3 +50,17 @@ await modMsg(2,'/appeal ошибочная блокировка'); assert.equal(
 await modMsg(3,'/resolve 7 approve'); assert.match(modMessages.at(-1).text,/администратору/);
 await modMsg(5896173336,'/resolve 7 approve'); assert.equal(modMessages.at(-2).id,2);
 console.log('v2: ban gating, appeals and administrator authorization OK');
+// Refusal confirmation is explicit; no penalties before confirming or for a nonparticipant.
+let declines=0;
+const referralConvo={id:77,task_id:1,owner_id:1,helper_id:2,status:'active',owner_done:false,helper_done:false};
+const refusalDb={...db, getConversation:async ()=>referralConvo, decline:async (_id,user)=>{if(![1,2].includes(user)||referralConvo.status!=='active')return null; referralConvo.status='stopped'; declines++; return {...referralConvo,count:declines,penalty:declines>3?1:0};}};
+const ui=[];const uiSend=async (id,text,keyboard)=>ui.push({id,text,keyboard});
+const uiMessage=(id,text)=>handleUpdate({message:{chat:{type:'private',id},from:{id},text}},refusalDb,uiSend);
+await uiMessage(2,'/decline 77');assert.equal(declines,0);assert.match(ui.at(-1).text,/Первые 3/);assert.ok(ui.at(-1).keyboard.inline_keyboard);
+await uiMessage(3,'/decline_confirm 77');assert.equal(declines,0);
+await handleUpdate({callback_query:{data:'act:confirm:77',from:{id:2},message:{chat:{id:2,type:'private'}}}},refusalDb,uiSend);
+assert.equal(declines,1);assert.match(ui.at(-2).text,/Без снижения/);
+await uiMessage(2,'/decline_confirm 77');assert.equal(declines,1);
+// An attacker cannot reuse a callback bound to a different private chat.
+await handleUpdate({callback_query:{data:'act:confirm:77',from:{id:2},message:{chat:{id:3,type:'private'}}}},refusalDb,uiSend); assert.equal(declines,1);
+console.log('v2: refusal confirmation, ownership and repeat protection OK');
