@@ -19,6 +19,7 @@
   <a class="logo" href="../index.html"><span class="logo-mark">◲</span>3D<strong>Моделер</strong><span class="logo-tag">AI</span></a>
   <div class="nav-links">
     <a href="#generator">Генератор</a>
+    <a href="#on-page">Нейросеть</a>
     <a href="#free-sources">Бесплатно навсегда</a>
     <a href="#key">Ключ</a>
     <a href="#faq">FAQ</a>
@@ -117,17 +118,14 @@
 
       <div class="tab-pane" id="tab-free" role="tabpanel" aria-labelledby="tab-btn-free" hidden>
         <div class="free-intro">
-          <p class="free-lead"><b>Фото → 3D без ключа и карт — через открытую нейросеть Hunyuan3D-2 (Tencent) на бесплатных GPU Hugging Face.</b> Открывается в новой вкладке; встроенное окно — по желанию. Лучше работает с бесплатным аккаунтом huggingface.co (без карты): больше общая квота запусков.</p>
-          <a class="btn-generate btn-block free-cta" href="https://huggingface.co/spaces/tencent/Hunyuan3D-2" target="_blank" rel="noopener">Открыть Hunyuan3D-2 ↗</a>
+          <p class="free-lead"><b>Фото → 3D без ключа и карт — открытая нейросеть Hunyuan3D-2 (Tencent) на бесплатных GPU Hugging Face.</b> Живое окно с нейросетью — прямо на этой странице, чуть ниже (раздел «Нейросеть на странице»). Те же кнопки: встроить сюда или открыть в новой вкладке. Лучше работает с бесплатным аккаунтом huggingface.co (без карты): больше общая квота запусков.</p>
+          <a class="btn-generate btn-block free-cta" href="#on-page">Нейросеть прямо на странице ↓</a>
+          <a class="btn-ghost btn-block free-cta" href="https://huggingface.co/spaces/tencent/Hunyuan3D-2" target="_blank" rel="noopener" style="margin-top:8px; text-align:center; display:block; text-decoration:none">Открыть в новой вкладке ↗</a>
           <ol class="free-steps">
-            <li>В окне Hugging Face выбери режим <b>Image → 3D</b> и загрузи одно фото предмета (целиком в кадре, чистый фон).</li>
+            <li>В окне нейросети выбери режим <b>Image → 3D</b> и загрузи одно фото предмета (целиком в кадре, чистый фон).</li>
             <li>Нажми <b>Generate</b> и жди — очередь общая (обычно 1–5 минут).</li>
             <li>Скачай готовый <b>.GLB</b> с текстурой по кнопке рядом с результатом.</li>
           </ol>
-          <details class="free-embed-box">
-            <summary>Попробовать прямо здесь (окно Hugging Face)</summary>
-            <iframe class="free-embed" src="https://huggingface.co/spaces/tencent/Hunyuan3D-2?embed=true" title="Hunyuan3D-2 — фото в 3D с текстурой на Hugging Face" loading="lazy" allow="fullscreen; clipboard-write" referrerpolicy="no-referrer"></iframe>
-          </details>
           <p class="mini-note">Честно: очередь общая и бесплатная — иногда Space «уставший» или лежит; тогда открывай ссылку выше или жди. Некоммерческая лицензия Tencent: свои игры, печать, портфолио — можно. Никакие кредиты тут не тратятся и не требуются.</p>
         </div>
       </div>
@@ -169,6 +167,21 @@
     </div>
   </div>
 </header>
+
+<!-- ══════════ нейросеть прямо на странице ══════════ -->
+<section class="onpage" id="on-page" aria-label="Нейросеть Hunyuan3D-2 прямо на странице">
+  <div class="section-head">
+    <h2>Hunyuan3D-2 <span>— нейросеть прямо здесь</span></h2>
+    <p>Живое окно Hugging Face Space: фото → 3D-модель с текстурой. Бесплатно, без ключей, карт и регистрации (с аккаунтом huggingface.co — очередь короче). Если окно погасло или не грузится — открой в новой вкладке.</p>
+  </div>
+  <div class="embed-frame">
+    <iframe id="hf-embed" src="https://huggingface.co/spaces/tencent/Hunyuan3D-2?embed=true" title="Hunyuan3D-2 — фото в 3D с текстурой (Hugging Face Space, прямо на странице)" loading="lazy" allow="fullscreen; clipboard-write; camera" referrerpolicy="no-referrer"></iframe>
+  </div>
+  <div class="embed-foot">
+    <a class="btn-ghost link-btn" href="https://huggingface.co/spaces/tencent/Hunyuan3D-2" target="_blank" rel="noopener">Не загружается? Открыть в новой вкладке ↗</a>
+    <span class="mini-note">Некоммерческая лицензия Tencent Hunyuan. Окно принадлежит Hugging Face; мы фото никуда не отправляем — они идут напрямую в HF Space.</span>
+  </div>
+</section>
 
 <!-- ══════════ все бесплатные источники ══════════ -->
 <section class="free-sources" id="free-sources" aria-label="Все бесплатные источники 3D-моделей">

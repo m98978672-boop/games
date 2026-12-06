@@ -304,3 +304,10 @@ body {
 .tab { white-space: nowrap; }
 @media (max-width: 460px) { .key-row { flex-wrap: wrap; } }
 .source-card-wide { grid-column: 1 / -1; border-color: rgba(52,211,153,.35); background: linear-gradient(160deg, rgba(52,211,153,.08), rgba(139,123,255,.05)); }
+
+/* ══════════ v3.3: нейросеть прямо на странице ══════════ */
+.onpage { max-width: 1180px; margin: 36px auto 0; padding: 0 22px; }
+.embed-frame { margin-top: 10px; border-radius: 16px; overflow: hidden; border: 1px solid rgba(148,163,216,.22); background: #0d1017; box-shadow: 0 24px 70px rgba(0,0,0,.45); }
+.embed-frame iframe { display: block; width: 100%; aspect-ratio: 16 / 11; min-height: 560px; border: 0; background: #0d1017; }
+@media (max-width: 860px) { .embed-frame iframe { min-height: 480px; aspect-ratio: auto; height: 70vh; } }
+.embed-foot { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 10px 2px 0; }
