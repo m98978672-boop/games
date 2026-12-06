@@ -1,10 +1,10 @@
 {
   "version": 2,
-  "updatedAt": "2026-12-05T23:35:00.604Z",
+  "updatedAt": "2026-12-06T04:40:32.439Z",
   "autoPost": {
     "enabled": true,
     "intervalHours": 6,
-    "lastRunAt": "2026-12-05T23:35:00.604Z",
+    "lastRunAt": "2026-12-06T04:40:32.439Z",
     "sourcesCount": 11,
     "verifiedArticlesCount": 19,
     "commentSyncTools": [
@@ -19,8 +19,8 @@
     ],
     "mode": "verified-editorial+auto-rss",
     "workflow": ".github/workflows/auto-news.yml",
-    "totalRuns": 30,
-    "lastSourcesReachable": 11,
+    "totalRuns": 31,
+    "lastSourcesReachable": 10,
     "categoriesCount": 6,
     "backlog": {
       "total": 107,
@@ -2526,6 +2526,329 @@
       "imageCredit": "Games News · локальная обложка"
     },
     {
+      "id": "auto-habr-news-95551f0174",
+      "code": "T-892",
+      "category": "tech",
+      "title": "Бенчмарк-байки: как я ИИ для геймдева выбирал",
+      "summary": "Disclaimer: Мне забанили Клод, и вместо создания нового аккаунта я пошел искать альтернативку. Как выбирать? Конечно же, по бенчам! Но чужие бенчи такие же бессмысленные, как IQ-тесты, так что пришлось сделать свой. Если",
+      "body": [
+        "Disclaimer: Мне забанили Клод, и вместо создания нового аккаунта я пошел искать альтернативку. Как выбирать? Конечно же, по бенчам! Но чужие бенчи такие же бессмысленные, как IQ-тесты, так что пришлось сделать свой. Если вы пришли сюда за чистыми цифрами в надежде узнать, какая модель самая классная, а какая отстой, — к сожалению, у меня таких цифр нет. Мой бенч такой же субъективный, как и все остальные в интернете.",
+        "Вместо всяких цифр я буду рассказывать о том, как собрал необъективный бенч, в котором «дешевая» модель съела в четыре раза больше денег, чем самая дорогая, а квантованный слепой обрезок обогнал топ-тир почти годовой давности.",
+        "Ну всё, когда любители четких цифр разбежались, можно и… В каком смысле «вы еще здесь»??",
+        "Ладно, бью главным спойлером, ради чего всё и затевалось: Gemini 4 Neon крутой. Вполне конкурирует с Опусом на моих задачах, и в отличие от GPT-моделей, которые якобы тоже конкурируют, переход на Неон не дал никакой деградации — я даже гугловским лимитом на модели Антропиков не пользуюсь. Антигравити похуже Клод Кода, пришлось привыкать и тюнить. А еще гугловская подписка смешная: 20-баксовую можно просто забыть, и даже за сотку она лишь слегка лучше кодексовской 20-долларовой."
+      ],
+      "tags": [
+        "llm",
+        "ии-агенты",
+        "бенчмарк",
+        "разработка игр"
+      ],
+      "sourceName": "Хабр Новости",
+      "sourceUrl": "https://habr.com/ru/articles/1116416/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1116416",
+      "publishedAt": "2026-12-06T04:12:15.000Z",
+      "readMin": 1,
+      "icon": "🤖",
+      "accent": "violet",
+      "proofs": [
+        {
+          "label": "Первоисточник (Хабр Новости)",
+          "url": "https://habr.com/ru/articles/1116416/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1116416"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-06",
+        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-892.svg",
+      "imageCaption": "Обложка рубрики: Бенчмарк-байки: как я ИИ для геймдева выбирал",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-ixbt-games-e0c9ef1b25",
+      "code": "G-941",
+      "category": "games",
+      "title": "В Польше появится улица Геральта из The Witcher — депутаты провели голосование",
+      "summary": "Не все поддержали инициативу, но всё же большинство «за».",
+      "body": [
+        "Не все поддержали инициативу, но всё же большинство «за».",
+        "The Witcher 3: Wild Hunt стала огромным хитом и многие игроки узнали про существование Геральта из Ривии. Скоро в Польше, на родине писателя Анджея Сапковского (Andrzej Sapkowski), могут назвать улицу в честь персонажа.",
+        "Издание TVP World рассказало о том, что в начале декабря депутаты городского совета района Прага-Пулноц в Варшаве провели голосование. За это предложение проголосовали 10 человек, а два воздержались от участия.",
+        "Первоначальный план предполагал, что улицу назовут просто «Геральт», однако в прошлом месяце местный комитет предложил расширить название до «Геральт из Ривии»."
+      ],
+      "tags": [
+        "iXBT.games"
+      ],
+      "sourceName": "iXBT.games",
+      "sourceUrl": "https://ixbt.games/news/2026/12/06/v-polse-poiavitsia-ulica-geralta-iz-the-witcher-deputaty-proveli-golosovanie.html",
+      "publishedAt": "2026-12-06T03:39:00.000Z",
+      "readMin": 1,
+      "icon": "🕹️",
+      "accent": "crimson",
+      "proofs": [
+        {
+          "label": "Первоисточник (iXBT.games)",
+          "url": "https://ixbt.games/news/2026/12/06/v-polse-poiavitsia-ulica-geralta-iz-the-witcher-deputaty-proveli-golosovanie.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-06",
+        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/g-941.svg",
+      "imageCaption": "Обложка рубрики: В Польше появится улица Геральта из The Witcher — депутаты провели гол",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-ixbt-games-0146d9fb45",
+      "code": "G-863",
+      "category": "games",
+      "title": "Skyrim вылетела из топ-3 самых популярных игр на Nexus Mods — Cyberpunk 2077 обошла хит Bethesda",
+      "summary": "Ушла целая эпоха, но другую версию Skyrim вряд ли получится обойти.",
+      "body": [
+        "Ушла целая эпоха, но другую версию Skyrim вряд ли получится обойти.",
+        "Недавно в Steam проходила большая распродажа и Cyberpunk 2077 внвовь оказалась в центре внимания. Теперь некоторые игроки начали искать для игры модификации и пользователь под ником Soanfriwack заметил, что хит CD Projekt RED смог превзойти оригинальную The Elder Scrolls V: Skyrim по одному из показателей на Nexus Mods.",
+        "По состоянию на начало декабря моды для Cyberpunk 2077 скачали уже более 2 миллиардов раз, в то время как у The Elder Scrolls V: Skyrim счётчик показывает 1,9 миллиарда. При этом для игры Bethesda создали 73 тысячи модов, а игра CDPR получила 28 миллионов пользовательских модификаций",
+        "Теперь топ-10 самых популярных игр на Nexus Mods по числу загрузок модов выглядит следующим образом (специальное издание Skyrim считается отдельной игрой):"
+      ],
+      "tags": [
+        "iXBT.games"
+      ],
+      "sourceName": "iXBT.games",
+      "sourceUrl": "https://ixbt.games/news/2026/12/06/skyrim-vyletela-iz-top-3-samyx-populiarnyx-igr-na-nexus-mods-cyberpunk-2077-obosla-xit-bethesda.html",
+      "publishedAt": "2026-12-06T03:35:00.000Z",
+      "readMin": 1,
+      "icon": "🕹️",
+      "accent": "crimson",
+      "proofs": [
+        {
+          "label": "Первоисточник (iXBT.games)",
+          "url": "https://ixbt.games/news/2026/12/06/skyrim-vyletela-iz-top-3-samyx-populiarnyx-igr-na-nexus-mods-cyberpunk-2077-obosla-xit-bethesda.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-06",
+        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/g-863.svg",
+      "imageCaption": "Обложка рубрики: Skyrim вылетела из топ-3 самых популярных игр на Nexus Mods — Cyberpun",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-habr-news-2ff422834d",
+      "code": "T-920",
+      "category": "tech",
+      "title": "Выпуск дистрибутива Parrot OS 7.5 для этичного хакинга с ядром Linux 7.2",
+      "summary": "В начале декабря 2026 года компания Parrot Security представила дистрибутив Parrot OS 7.5 на базе Debian 13.6 Trixie и ядра Linux 7.2. Решение ориентировано на безопасность и предназначено для тестирования сетевых систем",
+      "body": [
+        "В начале декабря 2026 года компания Parrot Security представила дистрибутив Parrot OS 7.5 на базе Debian 13.6 Trixie и ядра Linux 7.2. Решение ориентировано на безопасность и предназначено для тестирования сетевых систем и этичного хакинга. Выпуск Parrot OS 7.0 состоялся в декабре 2025 года. Сборка Parrot OS 7.4 вышла в октябре 2026 года."
+      ],
+      "tags": [
+        "parrot os"
+      ],
+      "sourceName": "Хабр Новости",
+      "sourceUrl": "https://habr.com/ru/articles/1116348/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1116348",
+      "publishedAt": "2026-12-06T03:29:06.000Z",
+      "readMin": 1,
+      "icon": "🤖",
+      "accent": "violet",
+      "proofs": [
+        {
+          "label": "Первоисточник (Хабр Новости)",
+          "url": "https://habr.com/ru/articles/1116348/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1116348"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-06",
+        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-920.svg",
+      "imageCaption": "Обложка рубрики: Выпуск дистрибутива Parrot OS 7.5 для этичного хакинга с ядром Linux 7",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-habr-news-701e4f3df3",
+      "code": "T-893",
+      "category": "tech",
+      "title": "Прогнозирование волатильности",
+      "summary": "Почасовые прогнозы реализованной волатильности на 24 часа вперёд с использованием базовых моделей HAR, рыночных признаков и методов машинного обучения.",
+      "body": [
+        "Почасовые прогнозы реализованной волатильности на 24 часа вперёд с использованием базовых моделей HAR, рыночных признаков и методов машинного обучения.",
+        "Эксперимент 01 · Регрессия · BTC и ETH · Данные за 2021–2026 годы · Горизонт прогноза — 24 часа"
+      ],
+      "tags": [
+        "машинное обучение",
+        "Bitcoin",
+        "Ethereum",
+        "временные ряды"
+      ],
+      "sourceName": "Хабр Новости",
+      "sourceUrl": "https://habr.com/ru/articles/1116436/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1116436",
+      "publishedAt": "2026-12-06T03:14:03.000Z",
+      "readMin": 1,
+      "icon": "🤖",
+      "accent": "violet",
+      "proofs": [
+        {
+          "label": "Первоисточник (Хабр Новости)",
+          "url": "https://habr.com/ru/articles/1116436/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1116436"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-06",
+        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-893.svg",
+      "imageCaption": "Обложка рубрики: Прогнозирование волатильности",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-ixbt-games-0e7d558bbd",
+      "code": "G-754",
+      "category": "games",
+      "title": "«Небо и земля»: создатели новой Divinity сравнили игру с Baldur's Gate 3",
+      "summary": "Larian Studios готовит очень амбициозную игру.",
+      "body": [
+        "Larian Studios готовит очень амбициозную игру.",
+        "Сейчас Larian Studios работает над новой игрой по франшизе Divinity. Недавно авторы раскрыли некоторые детали разработки.",
+        "Они решили выполнять внутри Larian всю работу, связанную с захватом движения и игры актёров, записью голосов и режиссурой озвучки. Теперь у разработчиков есть собственная студия motion capture, что позволит ускорить процесс создания анимация. Они могут за считанные часы решить задачи, на которые во времена Baldur’s Gate 3 уходило несколько дней.",
+        "Организационными изменениями дело не ограничилось, есть и технически апгрейд. Обновили инструменты разработки; в новом движке Larian Studios доступна технология глобального освещения, а также «шейдеры стали лучше» и «качество моделей тоже будет выше»:"
+      ],
+      "tags": [
+        "iXBT.games"
+      ],
+      "sourceName": "iXBT.games",
+      "sourceUrl": "https://ixbt.games/news/2026/12/06/nebo-i-zemlia-sozdateli-novoi-divinity-sravnili-igru-s-baldurs-gate-3.html",
+      "publishedAt": "2026-12-06T02:54:00.000Z",
+      "readMin": 1,
+      "icon": "🕹️",
+      "accent": "crimson",
+      "proofs": [
+        {
+          "label": "Первоисточник (iXBT.games)",
+          "url": "https://ixbt.games/news/2026/12/06/nebo-i-zemlia-sozdateli-novoi-divinity-sravnili-igru-s-baldurs-gate-3.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-06",
+        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/g-754.svg",
+      "imageCaption": "Обложка рубрики: «Небо и земля»: создатели новой Divinity сравнили игру с Baldur's Gate",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-ixbt-games-1d85e90576",
+      "code": "G-786",
+      "category": "games",
+      "title": "Из Steam удалят Power Rangers: Battle for the Grid — игроки сливают рейтинг из-за быстрого отключения серверов",
+      "summary": "Далеко не все успели выбить достижения.",
+      "body": [
+        "Далеко не все успели выбить достижения.",
+        "Недавно создатели Power Rangers: Battle for the Grid внезапно вновь напомнили о своей игре. Они предупредили о том, что скоро планируют убрать файтинг из продажи в Steam и других цифровых сервисах.",
+        "Разработчики опубликовали на сайте проекта объявление и уточнили, что в конце этого месяца серверы файтинга перестанут работать — с ними связаны различные функции игры:",
+        "31 декабря 2026 года: онлайн-сервисы будут отключены. Это включает рейтинговый и обычный подбор соперников, онлайн-лобби, кроссплей и таблицы лидеров."
+      ],
+      "tags": [
+        "iXBT.games"
+      ],
+      "sourceName": "iXBT.games",
+      "sourceUrl": "https://ixbt.games/news/2026/12/06/iz-steam-udaliat-power-rangers-battle-for-the-grid-igroki-slivaiut-reiting-iz-za-bystrogo-otkliuceniia-serverov.html",
+      "publishedAt": "2026-12-06T02:34:00.000Z",
+      "readMin": 1,
+      "icon": "🕹️",
+      "accent": "crimson",
+      "proofs": [
+        {
+          "label": "Первоисточник (iXBT.games)",
+          "url": "https://ixbt.games/news/2026/12/06/iz-steam-udaliat-power-rangers-battle-for-the-grid-igroki-slivaiut-reiting-iz-za-bystrogo-otkliuceniia-serverov.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-06",
+        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/g-786.svg",
+      "imageCaption": "Обложка рубрики: Из Steam удалят Power Rangers: Battle for the Grid — игроки сливают ре",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-habr-news-af763bbbcd",
+      "code": "T-896",
+      "category": "tech",
+      "title": "Домашняя генерация на Qwen4: 45 ток/сек на старой GTX 1070. Рабочее место за 43 т. р",
+      "summary": "Та же машина, что и в прошлый раз: плата под Xeon E5-2696 v4 (22 ядра, 44 потока), 128 ГБ DDR3-1600 и GTX 1070 на 8 ГБ. Комплект с процессором и памятью около 35 тысяч рублей, карта ещё 8 тысяч. Итого тысяч 43.",
+      "body": [
+        "Та же машина, что и в прошлый раз: плата под Xeon E5-2696 v4 (22 ядра, 44 потока), 128 ГБ DDR3-1600 и GTX 1070 на 8 ГБ. Комплект с процессором и памятью около 35 тысяч рублей, карта ещё 8 тысяч. Итого тысяч 43.",
+        "В прошлый раз на ней работала Qwen3.8-Flash-Next со скоростью 14–15 токенов в секунду. Теперь я запустил Qwen4-35B-A3B, и это уже до 45 токенов в секунду. Работать стало гораздо комфортнее при том же качестве.",
+        "Под катом: какие движки я сравнивал, что из тюнинга дало прирост и с чем всё ещё приходится мириться."
+      ],
+      "tags": [
+        "Qwen4",
+        "Strata",
+        "llama.cpp",
+        "LLM"
+      ],
+      "sourceName": "Хабр Новости",
+      "sourceUrl": "https://habr.com/ru/articles/1116430/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1116430",
+      "publishedAt": "2026-12-06T01:10:05.000Z",
+      "readMin": 1,
+      "icon": "🤖",
+      "accent": "violet",
+      "proofs": [
+        {
+          "label": "Первоисточник (Хабр Новости)",
+          "url": "https://habr.com/ru/articles/1116430/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1116430"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-06",
+        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-896.svg",
+      "imageCaption": "Обложка рубрики: Домашняя генерация на Qwen4: 45 ток/сек на старой GTX 1070. Рабочее ме",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
       "id": "auto-habr-news-5f49b57d4b",
       "code": "T-781",
       "category": "tech",
@@ -3251,6 +3574,45 @@
       "imageCredit": "Games News · локальная обложка"
     },
     {
+      "id": "auto-habr-top-5289fa9776",
+      "code": "F-984",
+      "category": "facts",
+      "title": "Фантомная визуализация как щель в объективной реальности",
+      "summary": "Собравшееся здесь интеллектуальное сообщество любит квантовую механику во многом за то, что она просто работает, не считаясь при этом с нашим здравым смыслом и обыденным опытом. Иными словами, некоторые свойства квантовы",
+      "body": [
+        "Собравшееся здесь интеллектуальное сообщество любит квантовую механику во многом за то, что она просто работает, не считаясь при этом с нашим здравым смыслом и обыденным опытом. Иными словами, некоторые свойства квантовых систем непредставимы в макромире, но в микромире являются естественными и даже основополагающими, а также отлично проверяются в экспериментах. Один из наиболее известных таких опытов — эксперимент с двумя щелями (в первой постановке 1803 года он назывался « Опыт Юнга »). Я не буду вдаваться в объяснение физики этого эксперимента, тем бо"
+      ],
+      "tags": [
+        "фотоны",
+        "визуализация",
+        "физика",
+        "ночное видение"
+      ],
+      "sourceName": "Хабр Популярное",
+      "sourceUrl": "https://habr.com/ru/articles/1116388/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1116388",
+      "publishedAt": "2026-12-05T18:32:37.000Z",
+      "readMin": 1,
+      "icon": "⚡",
+      "accent": "amber",
+      "proofs": [
+        {
+          "label": "Первоисточник (Хабр Популярное)",
+          "url": "https://habr.com/ru/articles/1116388/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1116388"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-05",
+        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Популярное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/f-984.svg",
+      "imageCaption": "Обложка рубрики: Фантомная визуализация как щель в объективной реальности",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
       "id": "auto-3dnews-fb662f1241",
       "code": "T-887",
       "category": "tech",
@@ -3743,353 +4105,6 @@
       "imageCaption": "Обложка рубрики: Откликнуться первым: как рекрутёры разбирают отклики в 2026 году и что",
       "imageCredit": "Games News · локальная обложка",
       "queue": "now"
-    },
-    {
-      "id": "auto-habr-news-91c7ad6efb",
-      "code": "T-713",
-      "category": "tech",
-      "title": "Поймать шум",
-      "summary": "Представьте, что из-за вашей духоты и упрямства однажды приходится ввести новые авиационные нормы для всего мира. А героям этой истории и представлять не нужно.",
-      "body": [
-        "Представьте, что из-за вашей духоты и упрямства однажды приходится ввести новые авиационные нормы для всего мира. А героям этой истории и представлять не нужно.",
-        "Начало пятидесятых. Хромированные автомобили с плавниками, рок-н-ролл, реклама колы со льдом — сладкий оптимизм потребления с тенью ядерного взрыва где-то на заднем плане. Неон, молочные коктейли и заря эры реактивной авиации..."
-      ],
-      "tags": [
-        "Акустика",
-        "Авиация",
-        "Шум",
-        "Двигатели"
-      ],
-      "sourceName": "Хабр Новости",
-      "sourceUrl": "https://habr.com/ru/articles/1116318/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1116318",
-      "publishedAt": "2026-12-05T13:50:58.000Z",
-      "readMin": 1,
-      "icon": "🤖",
-      "accent": "violet",
-      "proofs": [
-        {
-          "label": "Первоисточник (Хабр Новости)",
-          "url": "https://habr.com/ru/articles/1116318/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1116318"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-05",
-        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-713.svg",
-      "imageCaption": "Обложка рубрики: Поймать шум",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-ixbt-games-defea545ba",
-      "code": "G-815",
-      "category": "games",
-      "title": "Добычу больше не отнимут: в The Division Resurgence добавили Тёмную зону без PvP",
-      "summary": "В игре появился новый контент.",
-      "body": [
-        "В игре появился новый контент.",
-        "Ubisoft выпустила обновление Winter Blossom для The Division Resurgence. Одним из главных нововведений стала временная PvE-версия Тёмной зоны. В ней игроки не могут нападать друг на друга и перерезать тросы эвакуации, чтобы забрать чужую добычу.",
-        "Также появилась новая сюжетная миссия, в которой агентам предстоит найти пропавшую Анжелу. Поиски приведут их в полевой госпиталь на Мэдисон-сквер, знакомый поклонникам первой The Division.",
-        "Заодно разработчики пересмотрели систему боевых пропусков Classified Ops. Теперь все ранее выпущенные пропуски доступны без ограничения по времени. Заработанный опыт сохраняется в инвентаре, а игрок сам решает, когда и на какой пропуск его потратить."
-      ],
-      "tags": [
-        "iXBT.games"
-      ],
-      "sourceName": "iXBT.games",
-      "sourceUrl": "https://ixbt.games/news/2026/12/05/dobycu-bolse-ne-otnimut-v-the-division-resurgence-dobavili-temnuiu-zonu-bez-pvp.html",
-      "publishedAt": "2026-12-05T13:30:00.000Z",
-      "readMin": 1,
-      "icon": "🕹️",
-      "accent": "crimson",
-      "proofs": [
-        {
-          "label": "Первоисточник (iXBT.games)",
-          "url": "https://ixbt.games/news/2026/12/05/dobycu-bolse-ne-otnimut-v-the-division-resurgence-dobavili-temnuiu-zonu-bez-pvp.html"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-05",
-        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/g-815.svg",
-      "imageCaption": "Обложка рубрики: Добычу больше не отнимут: в The Division Resurgence добавили Тёмную зо",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-ixbt-games-a6a9d76545",
-      "code": "G-733",
-      "category": "games",
-      "title": "JoyToy показала распаковку фигурки вестника-консула «Имперских Кулаков» из Warhammer: The Horus Heresy",
-      "summary": "Благодаря новому видео от компании JoyToy у истинных фанатов примарха Рогала Дорна и Warhammer: The Horus Heresy появилась возможность получше рассмотреть фигурку вестника-консула «Имперских Кулаков», выполненную в масшт",
-      "body": [
-        "Благодаря новому видео от компании JoyToy у истинных фанатов примарха Рогала Дорна и Warhammer: The Horus Heresy появилась возможность получше рассмотреть фигурку вестника-консула «Имперских Кулаков», выполненную в масштабе 1/18.",
-        "Чтобы отпраздновать выход очередного коллекционного предмета, посвященного Warhammer: The Horus Heresy, компания JoyToy опубликовала новый ролик. На этот раз команда показала распаковку фигурки вестника-консула из легиона «Имперские Кулаки».",
-        "Права на изображения принадлежат JoyToy и Games Workshop // Источник изображения: Ролик фигурки с официального YouTube-канала компании JoyToy // https://www.youtube.com/watch?v=H0Nr7cSgQkk Высота этого космодесантника, почитающего примарха Рогала Дорна и Императора Человечества, составляет 12,4 см, ширина — 6,8 см. Внутри коробки можно найти две сменные головы — в шлеме и без него, сменные кисти рук, болт-пистолет, знамя, подставку и ранец.",
-        "Ролик фигурки с официального YouTube-канала компании JoyToy Сейчас фигурку разрешат приобрести за $64,23 (5353 рубля), так как действует скидка в 12%."
-      ],
-      "tags": [
-        "iXBT.games"
-      ],
-      "sourceName": "iXBT.games",
-      "sourceUrl": "https://ixbt.games/news/2026/12/05/joytoy-pokazala-raspakovku-figurki-vestnika-konsula-imperskix-kulakov-iz-warhammer-the-horus-heresy.html",
-      "publishedAt": "2026-12-05T13:00:00.000Z",
-      "readMin": 1,
-      "icon": "🕹️",
-      "accent": "crimson",
-      "proofs": [
-        {
-          "label": "Первоисточник (iXBT.games)",
-          "url": "https://ixbt.games/news/2026/12/05/joytoy-pokazala-raspakovku-figurki-vestnika-konsula-imperskix-kulakov-iz-warhammer-the-horus-heresy.html"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-05",
-        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/g-733.svg",
-      "imageCaption": "Обложка рубрики: JoyToy показала распаковку фигурки вестника-консула «Имперских Кулаков",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-bbc-world-49faffb03f",
-      "code": "W-837",
-      "category": "world",
-      "title": "Pilot rescued after US fighter jet downed in Strait of Hormuz",
-      "summary": "Donald Trump says the pilot \"is in great shape\" and \"nobody knows exactly what happened to the plane\".",
-      "body": [
-        "Donald Trump says the pilot \"is in great shape\" and \"nobody knows exactly what happened to the plane\"."
-      ],
-      "tags": [
-        "BBC World"
-      ],
-      "sourceName": "BBC World",
-      "sourceUrl": "https://www.bbc.co.uk/news/articles/ck868y92xjy6o?at_medium=RSS&at_campaign=rss",
-      "publishedAt": "2026-12-05T12:28:39.000Z",
-      "readMin": 1,
-      "icon": "🌐",
-      "accent": "blue",
-      "proofs": [
-        {
-          "label": "Первоисточник (BBC World)",
-          "url": "https://www.bbc.co.uk/news/articles/ck868y92xjy6o?at_medium=RSS&at_campaign=rss"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-05",
-        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-837.svg",
-      "imageCaption": "Обложка рубрики: Pilot rescued after US fighter jet downed in Strait of Hormuz",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-ixbt-games-2dc5662497",
-      "code": "G-986",
-      "category": "games",
-      "title": "EVE: War for New Eden выйдет в России — настольная 4X-стратегия по мотивам EVE Online",
-      "summary": "Издательство Board Zeppelin познакомит русскоязычных фанатов MMORPG EVE Online с настольной 4X-стратегией EVE: War for New Eden. Они тоже смогут возглавить одну из четырёх великих держав Нового Эдема и вступить в борьбу ",
-      "body": [
-        "Издательство Board Zeppelin познакомит русскоязычных фанатов MMORPG EVE Online с настольной 4X-стратегией EVE: War for New Eden. Они тоже смогут возглавить одну из четырёх великих держав Нового Эдема и вступить в борьбу за господство над галактикой.",
-        "Издательство Board Zeppelin сообщило, что выпустит в России космическую 4X-стратегию EVE: War for New Eden — настольную игру по мотивам знаменитой MMORPG EVE Online.",
-        "Права на изображения принадлежат Titan Forge Games, CCP Games (Fenris Creations) и Board Zeppelin // Источник изображения: Официальная группа издательства Board Zeppelin на VK.ru // https://vk.ru/wall-207682294_38577 Права на изображения принадлежат Titan Forge Games и CCP Games (Fenris Creations) // Источник изображения: Трейлер EVE: War for New Eden с YouTube-канала издательства Titan Forge Games // https://www.youtube.com/watch?v=6tRElRcAgss В этом проекте, рассчитанном на 2–4 геймеров, каждый пользователь сможет возглавить одну из четырёх великих дер",
-        "Права на изображения принадлежат Titan Forge Games и CCP Games (Fenris Creations) // Источник изображения: Официальный сайт игры EVE: War for New Eden // https://evewarforneweden.com/ Изучение неизведанных территорий, развитие экономики, добыча ресурсов, строительство космических кораблей, исследование новых технологий, дипломатия и, конечно, масштабные сражения — всё это уже внутри базовой коробки."
-      ],
-      "tags": [
-        "iXBT.games"
-      ],
-      "sourceName": "iXBT.games",
-      "sourceUrl": "https://ixbt.games/news/2026/12/05/eve-war-for-new-eden-vyidet-v-rossii-nastolnaia-4x-strategiia-po-motivam-eve-online.html",
-      "publishedAt": "2026-12-05T12:19:00.000Z",
-      "readMin": 1,
-      "icon": "🕹️",
-      "accent": "crimson",
-      "proofs": [
-        {
-          "label": "Первоисточник (iXBT.games)",
-          "url": "https://ixbt.games/news/2026/12/05/eve-war-for-new-eden-vyidet-v-rossii-nastolnaia-4x-strategiia-po-motivam-eve-online.html"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-05",
-        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/g-986.svg",
-      "imageCaption": "Обложка рубрики: EVE: War for New Eden выйдет в России — настольная 4X-стратегия по мот",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-bbc-world-5c22f9ce0d",
-      "code": "W-992",
-      "category": "world",
-      "title": "Five killed and foreign hostages seized in militant attack on Pakistan mine",
-      "summary": "Australians and South Africans are reportedly among the hostages at the Reko Diq mining project in Balochistan.",
-      "body": [
-        "Australians and South Africans are reportedly among the hostages at the Reko Diq mining project in Balochistan."
-      ],
-      "tags": [
-        "BBC World"
-      ],
-      "sourceName": "BBC World",
-      "sourceUrl": "https://www.bbc.co.uk/news/articles/cm782xw1dw56o?at_medium=RSS&at_campaign=rss",
-      "publishedAt": "2026-12-05T11:46:11.000Z",
-      "readMin": 1,
-      "icon": "🌐",
-      "accent": "blue",
-      "proofs": [
-        {
-          "label": "Первоисточник (BBC World)",
-          "url": "https://www.bbc.co.uk/news/articles/cm782xw1dw56o?at_medium=RSS&at_campaign=rss"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-05",
-        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-992.svg",
-      "imageCaption": "Обложка рубрики: Five killed and foreign hostages seized in militant attack on Pakistan",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-nplus1-81d0580f51",
-      "code": "S-754",
-      "category": "science",
-      "title": "Станция «Тяньвэнь-2» взяла пробу грунта с астероида Камоалева",
-      "summary": "Китайская межпланетная станция «Тяньвэнь-2» взяла пробу грунта с окололоземного астероида 2016 HO3 (Камоалева), сообщило Китайское национальное космическое управление (CNSA). Аппарат приблизился к астероиду на расстояние",
-      "body": [
-        "Китайская межпланетная станция «Тяньвэнь-2» взяла пробу грунта с окололоземного астероида 2016 HO3 (Камоалева), сообщило Китайское национальное космическое управление (CNSA). Аппарат приблизился к астероиду на расстояние 30 метров, синхронизировал скорость вращения с небесным телом и нацелился на небольшую область, выбранную для забора грунта. Затем он совершил вертикальный спуск и коснулся поверхности Камоалевы пробоотборным механизмом, установленным на конце манипулятора. Предполагается, что это не последняя попытка получения вещества с Камаолевы, возв"
-      ],
-      "tags": [
-        "N+1 Наука"
-      ],
-      "sourceName": "N+1 Наука",
-      "sourceUrl": "https://nplus1.ru/news/2026/12/05/tianwen-2-probe",
-      "publishedAt": "2026-12-05T11:26:00.000Z",
-      "readMin": 1,
-      "icon": "🔬",
-      "accent": "indigo",
-      "proofs": [
-        {
-          "label": "Первоисточник (N+1 Наука)",
-          "url": "https://nplus1.ru/news/2026/12/05/tianwen-2-probe"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-05",
-        "method": "Сверка заголовка и ссылки с первоисточником «N+1 Наука»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/s-754.svg",
-      "imageCaption": "Обложка рубрики: Станция «Тяньвэнь-2» взяла пробу грунта с астероида Камоалева",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-hackernews-sec-c57fa16484",
-      "code": "C-830",
-      "category": "security",
-      "title": "Google Chrome to Distrust P-256 CA Keys in March 2027 Amid Growing Cryptography Concerns",
-      "summary": "Google Chrome plans to stop trusting websites whose certificate chains rely on a certificate authority (CA) key that uses ECDSA P-256, one of the most common key types on the web, starting March 15, 2027.",
-      "body": [
-        "Google Chrome plans to stop trusting websites whose certificate chains rely on a certificate authority (CA) key that uses ECDSA P-256, one of the most common key types on the web, starting March 15, 2027.",
-        "From that date, under the plan Google announced yesterday, visitors to an affected site will see a full-page warning instead of the page. The trigger is the CA's key in the chain, not a"
-      ],
-      "tags": [
-        "The Hacker News"
-      ],
-      "sourceName": "The Hacker News",
-      "sourceUrl": "https://thehackernews.com/2026/12/google-chrome-to-distrust-p-256-ca-keys.html",
-      "publishedAt": "2026-12-05T11:17:01.000Z",
-      "readMin": 1,
-      "icon": "🔐",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (The Hacker News)",
-          "url": "https://thehackernews.com/2026/12/google-chrome-to-distrust-p-256-ca-keys.html"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-05",
-        "method": "Сверка заголовка и ссылки с первоисточником «The Hacker News»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-830.svg",
-      "imageCaption": "Обложка рубрики: Google Chrome to Distrust P-256 CA Keys in March 2027 Amid Growing Cry",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-hackernews-sec-f18777f326",
-      "code": "C-992",
-      "category": "security",
-      "title": "The State of Cybersecurity in the Age of AI",
-      "summary": "Insights and innovations from the companies shaping what comes next",
-      "body": [
-        "Insights and innovations from the companies shaping what comes next",
-        "Cybersecurity is entering a period of rapid change. Cloud environments, interconnected applications, digital assets, and AI systems are expanding the attack surface, while attackers are using more sophisticated methods to exploit identities, vulnerabilities, and gaps in visibility. At the same time, organizations"
-      ],
-      "tags": [
-        "The Hacker News"
-      ],
-      "sourceName": "The Hacker News",
-      "sourceUrl": "https://thehackernews.com/2026/12/the-state-of-cybersecurity-in-age-of-ai.html",
-      "publishedAt": "2026-12-05T11:16:48.000Z",
-      "readMin": 1,
-      "icon": "🔐",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (The Hacker News)",
-          "url": "https://thehackernews.com/2026/12/the-state-of-cybersecurity-in-age-of-ai.html"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-05",
-        "method": "Сверка заголовка и ссылки с первоисточником «The Hacker News»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-992.svg",
-      "imageCaption": "Обложка рубрики: The State of Cybersecurity in the Age of AI",
-      "imageCredit": "Games News · локальная обложка"
     },
     {
       "id": "s301-voyager-1-one-light-day",
