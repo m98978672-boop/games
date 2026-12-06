@@ -4,6 +4,14 @@ export const BRIDGE_DECK=Object.freeze({minX:-11,maxX:24,minY:88.5,maxY:91.5,hei
 export const BUILDING=Object.freeze({minX:-50.4,maxX:-36.5,minY:12.5,maxY:23.6,bottom:10.5,top:18.7});
 export const BUILDING_COLLIDER=Object.freeze({minX:BUILDING.minX-.1,maxX:BUILDING.maxX+.1,minY:BUILDING.minY-.1,maxY:BUILDING.maxY+.1,bottom:BUILDING.bottom,top:BUILDING.top+.22});
 
+// The neighboring low-rise was measured independently. It remains a manual
+// approximate reconstruction, not an automatically recovered GLB object.
+export const SECOND_BUILDING=Object.freeze({minX:-50,maxX:-36.3,minY:-4.7,maxY:6.7,bottom:10.7,top:18.4});
+export const SECOND_COLLIDER=Object.freeze({minX:SECOND_BUILDING.minX-.1,maxX:SECOND_BUILDING.maxX+.1,minY:SECOND_BUILDING.minY-.1,maxY:SECOND_BUILDING.maxY+.1,bottom:SECOND_BUILDING.bottom,top:SECOND_BUILDING.top+.22});
+export const BUILDING_REGIONS=Object.freeze([
+ Object.freeze({id:'north',box:BUILDING}),Object.freeze({id:'south',box:SECOND_BUILDING})
+]);
+
 export function bridgeDetails(){
   const b=BRIDGE_DECK, x=(b.minX+b.maxX)/2,y=(b.minY+b.maxY)/2,ops=[];
   const box=(w,h,d,color,offset)=>ops.push({tool:'build.primitive',args:{shape:'box',w,h,d,color},offset});
@@ -71,4 +79,25 @@ export function buildingDetails(){
   box(1.55,2.5,.09,'#2c3939',[0,0,d/2+.04]);
   box(2.1,.14,.65,'#77786e',[0,2.55,d/2+.26]);
   return {id:'city-detail-building',x,y,h:b.bottom,ops};
+}
+
+export function secondBuildingDetails(){
+  const b=SECOND_BUILDING,x=(b.minX+b.maxX)/2,y=(b.minY+b.maxY)/2,w=b.maxX-b.minX,d=b.maxY-b.minY,height=b.top-b.bottom,ops=[];
+  const box=(w,h,d,color,offset)=>ops.push({tool:'build.primitive',args:{shape:'box',w,h,d,color},offset});
+  box(w,height,d,'#bcae98',[0,0,0]);
+  box(w+.18,.24,d+.18,'#5f6461',[0,height,0]);
+  box(w+.08,.18,d+.08,'#8b7a68',[0,3.8,0]);
+  for(const sign of [-1,1])for(const py of [1.05,4.65])for(const px of [-5,-3,-1,1,3,5]){
+    box(1.45,2.15,.08,'#897766',[px,py-.1,sign*(d/2+.035)]);
+    box(1.25,1.95,.03,'#49616a',[px,py,sign*(d/2+.09)]);
+  }
+  for(const sign of [-1,1])for(const py of [1.05,4.65])for(const z of [-4,-2,0,2,4]){
+    box(.08,2.15,1.45,'#897766',[sign*(w/2+.035),py-.1,z]);
+    box(.03,1.95,1.25,'#49616a',[sign*(w/2+.09),py,z]);
+  }
+  box(1.6,2.5,.09,'#344146',[0,0,d/2+.04]);
+  box(2.2,.15,.65,'#7c7062',[0,2.58,d/2+.26]);
+  box(2.1,.58,1.5,'#858783',[-3,height+.24,-1.7]);
+  box(1.4,.68,1.4,'#7e817c',[2.4,height+.24,1]);
+  return {id:'city-detail-building-south',x,y,h:b.bottom,ops};
 }

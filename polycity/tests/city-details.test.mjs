@@ -1,6 +1,6 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import {createEngine} from '../../ratcore/ratcore.js';import {readCityGeometry} from '../city-glb-geometry.js';import {createCityNavigation} from '../city-navigation.js';import {BRIDGE_DECK,BUILDING,BUILDING_COLLIDER,bridgeDetails,buildingDetails,bridgeApproachDetails,approachRamps} from '../city-details.js';
+import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import {createEngine} from '../../ratcore/ratcore.js';import {readCityGeometry} from '../city-glb-geometry.js';import {createCityNavigation} from '../city-navigation.js';import {BRIDGE_DECK,BUILDING,BUILDING_COLLIDER,bridgeDetails,buildingDetails,secondBuildingDetails,SECOND_COLLIDER,bridgeApproachDetails,approachRamps} from '../city-details.js';
 test('new details are sealed RatCore meshes, with valid named footprints',()=>{
- const t=createEngine({}).tools;for(const d of [bridgeDetails(),buildingDetails(),...bridgeApproachDetails()]){const r=t.build.fromRecipe({ops:d.ops,preserveColors:true,stitch:false});assert.equal(r.ok,true,JSON.stringify(r.error));assert.ok(r.data.triCount>100);}
+ const t=createEngine({}).tools;for(const d of [bridgeDetails(),buildingDetails(),secondBuildingDetails(),...bridgeApproachDetails()]){const r=t.build.fromRecipe({ops:d.ops,preserveColors:true,stitch:false});assert.equal(r.ok,true,JSON.stringify(r.error));assert.ok(r.data.triCount>100);}
  const n=createCityNavigation();assert.throws(()=>n.addPlatform({}));assert.throws(()=>n.addBoxObstacle({...BUILDING,top:BUILDING.bottom}));
 });
 test('measured bridge deck is above original and walkable; building shell blocks passage',async()=>{
@@ -25,3 +25,5 @@ test('short approaches cover measured surface and connect to the bridge in both 
   for(let i=1;i<=520;i++){const x=from+dir*i*.1;if(dir<0?x<to:x>to)break;const next=n.step(s,x,y);assert.ok(next,`blocked ${x},${y}, direction ${dir}`);s=next;}
  }
 });
+
+test('second replacement has a separate bounded solid collider',()=>{const n=createCityNavigation();const id=n.addBoxObstacle(SECOND_COLLIDER);assert.ok(n.wallAt(-43,1,11));assert.equal(n.wallAt(-43,1,19),false);n.setBoxObstacleEnabled(id,false);assert.equal(n.wallAt(-43,1,11),false);});
