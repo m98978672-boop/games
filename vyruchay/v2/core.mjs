@@ -20,14 +20,15 @@ export const SAFETY = '🛡 Безопасность\nНе передавайт�
 const idok = value => /^\d{1,15}$/.test(value || '') && +value > 0;
 const chatButtons = id => ({inline_keyboard:[[{text:'✍️ Написать',callback_data:`act:write:${id}`}],[{text:'🎁 Условия рефералов',callback_data:`act:refsetup:${id}`},{text:'📋 Посмотреть условия',callback_data:`act:showterms:${id}`}],[{text:'✅ Готово',callback_data:`act:done:${id}`},{text:'↩️ Отказаться',callback_data:`act:decline:${id}`}],[{text:'🚩 Пожаловаться',callback_data:`act:reportinfo:${id}`},{text:'🛑 Остановить',callback_data:`act:stopask:${id}`}]]});
 const viewButton = id => ({inline_keyboard:[[{text:'📋 Посмотреть условия',callback_data:`act:showterms:${id}`}],[{text:'↩️ Отказаться',callback_data:`act:decline:${id}`}]]});
-const categoryKeyboard = { keyboard: [['🎁 Рефералы','🧪 Тестирование'],['💡 Советы','📚 Учёба'],['🎨 Творчество','📍 Рядом'],['🤝 Другое'],['🎁 Как обменяться','↩️ Меню']], resize_keyboard: true };
+const categoryChoices = mode => ({inline_keyboard: Object.entries(CATEGORIES).map(([label,code]) => [{text:`${mode === 'create' ? '➕' : '🔎'} ${label}`, callback_data:`category:${mode}:${code}`}])});
 
 export async function handleUpdate(update, db, send, adminId = 0) {
  const cb = update?.callback_query;
  const parsed = typeof cb?.data === 'string' ? cb.data.match(/^rate:(\d{1,15}):([1-5])$/) : null;
  const action = typeof cb?.data === 'string' ? cb.data.match(/^act:(respond|accept|done|decline|confirm|checkref|write|refsetup|showterms|reportinfo|stopask|stopnow|back):(\d{1,15})$/) : null;
+ const categoryAction = typeof cb?.data === 'string' ? cb.data.match(/^category:(create|catalog):(referral|testing|advice|learning|creative|local|other)$/) : null;
  const actionCmd = action?.[1] === 'confirm' ? 'decline_confirm' : action?.[1];
- const m = parsed ? {chat:cb.message?.chat, from:cb.from, text:`/rate ${parsed[1]} ${parsed[2]}`} : action ? {chat:cb.message?.chat, from:cb.from, text:`/${actionCmd} ${action[2]}`} : update?.message;
+ const m = parsed ? {chat:cb.message?.chat, from:cb.from, text:`/rate ${parsed[1]} ${parsed[2]}`} : action ? {chat:cb.message?.chat, from:cb.from, text:`/${actionCmd} ${action[2]}`} : categoryAction ? {chat:cb.message?.chat,from:cb.from,text:labels[categoryAction[2]]} : update?.message;
  if (m?.chat?.type !== 'private' || !Number.isSafeInteger(m?.from?.id) || !Number.isSafeInteger(m?.chat?.id) || typeof m.text !== 'string' || m.chat.id !== m.from.id) return;
  const user = m.from.id, chat = m.chat.id, text = m.text.trim();
  const parts = text.split(/\s+/), cmd = (parts[0] || '').split('@')[0];
@@ -75,14 +76,16 @@ export async function handleUpdate(update, db, send, adminId = 0) {
   return say(`🏅 Ваш ранг: ${r.value}\n${r.title}\n\n${rank === OWNER_RANK ? 'Твой ранг владельца бесконечен. ' : ''}За оценки после взаимного завершения: 1★ −2, 2★ −1, 3★ 0, 4★ +1, 5★ +2. При ранге −10 и ниже каталог показывает участников с рангом не выше 0. Первые 3 подтверждённых отказа за 24 часа — бесплатно, каждый следующий −1.\n\nЗвания: −10 и ниже — Крыса-одиночка; −9…−1 — Осторожный крысёныш; 0…4 — Крысёнок; 5…14 — Сырный искатель; 15…29 — Крыс-помощник; 30…59 — Хранитель норы; 60…99 — Вожак стаи; от 100 — Легендарный Крыс.`);
  }
  if (text === '🛡 Безопасность' || cmd === '/help') return say(SAFETY + '\n\nКоманды диалога: /msg ID текст · /done ID · /stop ID · /rate ID 1–5 · /reportchat ID причина · /severe ID причина · /appeal причина.');
- if (text === '➕ Создать') { await db.clearCompose(user); await db.setDraft(user, 'choose_category', null); return say('➕ СОЗДАНИЕ ОБЪЯВЛЕНИЯ\nВыберите, какую помощь хотите предложить или найти:', categoryKeyboard); }
+ if (text === '➕ Создать') { await db.clearCompose(user); await db.setDraft(user, 'choose_category', null); return say('➕ СОЗДАТЬ ОБЪЯВЛЕНИЕ\nВыберите тип своего объявления. Затем бот поможет заполнить его по шагам:', categoryChoices('create')); }
  if (text === '🎁 Как обменяться' || cmd === '/refhelp') return say('🎁 Как обменяться рефералами\n\n1️⃣ Нажмите «➕ Создать» → «🎁 Рефералы», отправьте свою ссылку и условия.\n2️⃣ Дождитесь отклика и примите его. Партнёр тоже отправит свою ссылку и условия.\n3️⃣ Когда оба всё заполнят, откройте условия и решите, подходит ли обмен. После показа есть 25 секунд на бесплатный отказ.\n4️⃣ Выполните задания и оба нажмите «✅ Готово».\n\nМожно общаться в диалоге. Бот не проверяет выполнение или начисление бонуса. Проверяйте ссылки и правила сервисов.');
- if (text === '🗂 Каталог') { await db.clearCompose(user); await db.clearDraft(user); return say('🗂 КАТАЛОГ ОБЪЯВЛЕНИЙ\nЗдесь можно найти предложения других людей. Выберите категорию:', categoryKeyboard); }
+ if (text === '🗂 Каталог') { await db.clearCompose(user); await db.clearDraft(user); return say('🗂 КАТАЛОГ ОБЪЯВЛЕНИЙ\nВыберите, что хотите найти. Здесь показаны объявления других людей:', categoryChoices('catalog')); }
  if (CATEGORIES[text]) {
   const draft = await db.getDraft(user), category = CATEGORIES[text];
-  if (draft?.state === 'choose_category') { if (category === 'referral') { await db.setReferralDraft(user,'ref_link'); return say('🎁 Шаг 1 из 2: отправьте свою реферальную HTTPS-ссылку. Затем укажите условия и дождитесь партнёра, который заполнит свои.\n\n🔒 Ссылка откроется участникам после заполнения обеих сторон. Не отправляйте пароли и коды. /cancel — отмена.'); } await db.setDraft(user, 'write_description', category); return say(`✍️ ${text}\nОпишите задачу одним сообщением (10–500 символов). Не указывайте личные данные. /cancel — отмена.`); }
+  if (categoryAction?.[1] === 'create' && draft?.state !== 'choose_category') return say('⏳ Эта кнопка создания устарела. Нажмите «➕ Создать», чтобы начать заново.');
+  if (categoryAction?.[1] === 'catalog' && (draft || await db.getCompose(user))) return say('✍️ У вас есть незавершённый ввод. Завершите его или нажмите «🗂 Каталог», чтобы отменить ввод и открыть каталог.');
+  if (draft?.state === 'choose_category' && categoryAction?.[1] !== 'catalog') { if (category === 'referral') { await db.setReferralDraft(user,'ref_link'); return say('🎁 Шаг 1 из 2: отправьте свою реферальную HTTPS-ссылку. Затем укажите условия и дождитесь партнёра, который заполнит свои.\n\n🔒 Ссылка откроется участникам после заполнения обеих сторон. Не отправляйте пароли и коды. /cancel — отмена.'); } await db.setDraft(user, 'write_description', category); return say(`✍️ ${text}\nОпишите задачу одним сообщением (10–500 символов). Не указывайте личные данные. /cancel — отмена.`); }
   const tasks = await db.listTasks(category, user);
-  if (!tasks.length) return say(`${text}\nПока здесь нет подходящих открытых задач. Попробуйте создать первую!${category === 'referral' ? '\nКак работает обмен: /refhelp' : ''}`, categoryKeyboard);
+  if (!tasks.length) return say(`${text}\nПока здесь нет подходящих открытых задач. Попробуйте создать первую!${category === 'referral' ? '\nКак работает обмен: /refhelp' : ''}`, categoryChoices('catalog'));
   if (category === 'referral') await say('🎁 Рефералы: обменивайтесь только добровольно и соблюдайте правила сервисов. Инструкция: /refhelp');
   const scores = await Promise.all(tasks.map(task => task.rating_count == null ? db.getRating(task.owner_id) : {count:Number(task.rating_count),average:Number(task.rating_average)}));
   for (let i=0;i<tasks.length;i+=5) {

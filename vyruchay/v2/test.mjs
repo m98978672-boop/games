@@ -23,7 +23,7 @@ const db = {
 };
 const send=async (id,text)=>out.push({id,text});
 const msg=(id,text)=>handleUpdate({message:{chat:{type:'private',id},from:{id,username:'ignored_username'},text}},db,send);
-await msg(1,'➕ Создать');assert.match(out.at(-1).text,/СОЗДАНИЕ/);await msg(1,'🎁 Рефералы');assert.match(out.at(-1).text,/ссылку/);await msg(1,'не ссылка');assert.equal(tasks.length,0);await msg(1,'https://example.com/myref');assert.match(out.at(-1).text,/условия/);await msg(1,'Ищу обмен приглашениями в приложение');assert.equal(tasks[0].referral_link,'https://example.com/myref');
+await msg(1,'➕ Создать');assert.match(out.at(-1).text,/СОЗДАТЬ ОБЪЯВЛЕНИЕ/);await msg(1,'🎁 Рефералы');assert.match(out.at(-1).text,/ссылку/);await msg(1,'не ссылка');assert.equal(tasks.length,0);await msg(1,'https://example.com/myref');assert.match(out.at(-1).text,/условия/);await msg(1,'Ищу обмен приглашениями в приложение');assert.equal(tasks[0].referral_link,'https://example.com/myref');
 await msg(2,'🗂 Каталог');assert.match(out.at(-1).text,/КАТАЛОГ/);await msg(2,'🎁 Рефералы');assert.match(out.at(-1).text,/Ищу обмен/);assert.doesNotMatch(out.at(-1).text,/myref/);
 await msg(2,'/respond 1');assert.equal(conversations[0].status,'pending'); assert.doesNotMatch(out.at(-2).text,/ignored_username/);
 await msg(3,'/accept 1');assert.equal(conversations[0].status,'pending');
@@ -129,3 +129,16 @@ await tap(31,'stopask');assert.equal(stopped,0);assert.ok(safeOut.at(-1).keyboar
 await tap(31,'back');assert.match(safeOut.at(-1).text,/выберите действие/);assert.equal(stopped,0);
 await tap(31,'stopnow');assert.equal(stopped,1);await tap(31,'stopnow');assert.equal(stopped,1);
 console.log('v2: interactive report guidance and safe stop confirmation OK');
+
+// Separate inline category actions cannot accidentally switch a draft into the catalog.
+const nav=[];const navSend=async(id,text,keyboard)=>nav.push({id,text,keyboard});
+const navMsg=(id,text)=>handleUpdate({message:{chat:{type:'private',id},from:{id},text}},db,navSend);
+const navTap=(id,data,chat=id)=>handleUpdate({callback_query:{data,from:{id},message:{chat:{type:'private',id:chat}}}},db,navSend);
+await navMsg(61,'➕ Создать');assert.equal(nav.at(-1).keyboard.inline_keyboard[0][0].callback_data,'category:create:referral');
+await navTap(61,'category:create:referral');assert.equal(drafts.get(61).state,'ref_link');
+await navTap(61,'category:create:referral');assert.match(nav.at(-1).text,/устарела/);assert.equal(drafts.get(61).state,'ref_link');
+await navTap(61,'category:catalog:referral');assert.match(nav.at(-1).text,/незавершённый/);assert.equal(drafts.get(61).state,'ref_link');
+await navMsg(61,'🗂 Каталог');assert.equal(nav.at(-1).keyboard.inline_keyboard[0][0].callback_data,'category:catalog:referral');
+await navTap(61,'category:catalog:referral');assert.match(nav.at(-1).text,/обмен/);assert.equal(drafts.has(61),false);
+const n=nav.length;await navTap(62,'category:create:referral',61);assert.equal(nav.length,n);
+console.log('v2: distinct create and catalog controls, stale actions and private chats OK');
