@@ -6,9 +6,9 @@
     "games": 236,
     "storefront": 20,
     "collection": 216,
-    "files": 2309,
-    "totalBytes": 62805453,
-    "chunks": 437,
+    "files": 2310,
+    "totalBytes": 62833479,
+    "chunks": 438,
     "blockedFiles": 5
   },
   "games": [
@@ -21,11 +21,11 @@
       "play": "polycity/index.html",
       "cover": "polycity/cover.svg",
       "dir": "polycity",
-      "infoHash": "c35cf9e0b337a43ef15f2d454f750ce4b6c73fe8d87343c05548c24e9574f747",
-      "totalSize": 8371463,
+      "infoHash": "36a80fff1a03f887347257201e527c6203e0e7cd196035dde9086a21a27fa272",
+      "totalSize": 8399489,
       "chunkSize": 262144,
-      "chunkCount": 32,
-      "fileCount": 128,
+      "chunkCount": 33,
+      "fileCount": 129,
       "files": [
         {
           "path": "asset-library-loader.js",
@@ -61,6 +61,11 @@
           "path": "banshee-source.js",
           "size": 238,
           "sha256": "98b3172821e3f7db3b04a74ea37a64cf2f169f277480fd4d5d7f22a8ca749edf"
+        },
+        {
+          "path": "campaign.js",
+          "size": 2903,
+          "sha256": "ab62f7e00c7390836b05d2883b84d9900b88dd8a3f6c2ef2fb67c47fdbaa8cee"
         },
         {
           "path": "catalog.css",
@@ -154,8 +159,8 @@
         },
         {
           "path": "index.html",
-          "size": 19766,
-          "sha256": "5c38d23d21883da592813a7f9c0ad8421affe4b61c4dd0df7d7528b565032647"
+          "size": 21151,
+          "sha256": "1f0539dc90ce54764ab7fb5209e78811ada7a6adf3687eb18f9f9688716d567b"
         },
         {
           "path": "indoor-life.js",
@@ -194,13 +199,13 @@
         },
         {
           "path": "main.js",
-          "size": 90316,
-          "sha256": "9f3351a018881da4495fd564a110e6e320d8328145010fbb940a40eff0595f85"
+          "size": 94141,
+          "sha256": "395b453e19ef2eb1506a10ae080ec4089fe7149132c25a773da902e700a2516a"
         },
         {
           "path": "map-plan.svg",
-          "size": 6147,
-          "sha256": "24ea1275744399bbe8d432f446b0c2ef695926e0705f5ac29bc600d0530af6b6"
+          "size": 25673,
+          "sha256": "54c6ebb30688aa7c5ff43be1fd851dd4213520db01209c15f28ec6baf8f0cdef"
         },
         {
           "path": "model-download.html",
@@ -549,8 +554,8 @@
         },
         {
           "path": "style.css",
-          "size": 23110,
-          "sha256": "acaa323f66bf7379538e3cf986ca48b7da5b3a41003e2e61d1aa8bdde829615f"
+          "size": 23497,
+          "sha256": "298e17f8428a0f5bd6fc4c8c17ac1824368c04d6e86854fcf8ddd8dff1f883b0"
         },
         {
           "path": "taxi.js",

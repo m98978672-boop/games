@@ -1,3 +1,4 @@
+import { restoreCampaign, startCampaign, markCampaignTheft, cancelCampaign, completeCampaign, campaignTarget, campaignRepairPrice } from './campaign.js';
 import { createFrameTelemetry } from './telemetry.js';
 import { pedestrianGroup, skipHiddenPedestrian } from './pedestrian-render.js';
 import {objCarRecipe,MODEL_LIMITS} from './local-car-import.js';
@@ -34,7 +35,7 @@ import { canStealTraffic, stealTrafficCar } from './traffic-theft.js';
 import { SIZE, HALF, CELL, SPAWN, createCity, checked, blocked, inside } from './world.js?v=green1';
 
 const el = id => document.getElementById(id);
-const view = el('view'), canvas = el('scene'), start = el('start'), guide = el('guide'), importDialog = el('import-dialog');
+const view = el('view'), canvas = el('scene'), start = el('start'), guide = el('guide'), importDialog = el('import-dialog'), campaignDialog=el('campaign-dialog');
 const map = el('minimap'), ctx = map.getContext('2d');
 const player = { ...SPAWN, pitch: 0, bob: 0, stride: 0 };
 const keys = new Set(), touchInput = createTouchInput(), visited = new Set(), examined = new Set(), mapEntries = new Map();
@@ -172,7 +173,7 @@ let nextHeal = 0, streetPunchAt = -Infinity, roadHitAt = -Infinity, painAt = -In
 const nearRing = () => playing && !activeFleet() && !city?.van.driving && !floorRoom && !aboard && Math.hypot(player.x-RING.x,player.y-RING.y) < 2.7;
 function sparAction() {
   if (sparring.active) { sparring.active = false; sparring.strikeAt = 0; nextHeal = sceneTime + 2; return; }
-  if (!nearRing() || (guide.open||importDialog.open) || floorDialog.open) return;
+  if (!nearRing() || (guide.open||importDialog.open||campaignDialog.open) || floorDialog.open) return;
   startSparring(sparring, sceneTime);
   city.sparPose.fallAt=-Infinity;
   Object.assign(player, { x: RING.x, y: RING.y, yaw: 0, pitch: 0, bob: 0 });
@@ -185,7 +186,7 @@ function impactAt(x,y,h,t,kind='hit') {
   }
 }
 function punch() {
-  if (!playing || (guide.open||importDialog.open) || floorDialog.open) return;
+  if (!playing || (guide.open||importDialog.open||campaignDialog.open) || floorDialog.open) return;
   if (!sparring.active) {
     if (city.van.driving || activeFleet() || aboard || floorRoom || sceneTime-streetPunchAt<.50 || sceneTime-roadHitAt<.7) return;
     const resident=pickResident(city.people,player,sceneTime);
@@ -214,7 +215,7 @@ function finishSparring() {
   notify('Победа в спарринге! Партнёр поднимется через несколько секунд.');
 }
 function pulse() {
-  if(!playing || !sparring.active || (guide.open||importDialog.open) || floorDialog.open) return;
+  if(!playing || !sparring.active || (guide.open||importDialog.open||campaignDialog.open) || floorDialog.open) return;
   const occluded=[.25,.5,.75].some(f=>blocked(city,player.x+(RING.x-player.x)*f,player.y+(RING.opponentY-player.y)*f,.07));
   const result=trainingPulse(sparring,player,sceneTime,occluded);
   if(!result) return;
@@ -229,7 +230,7 @@ el('spar-punch').onclick = punch;
 el('street-punch').onclick = punch;
 
 function canUseFirearm(){
-  return playing && !(guide.open||importDialog.open) && !floorDialog.open && !floorRoom && !aboard && !sparring.active && !city.van.driving && !activeFleet();
+  return playing && !(guide.open||importDialog.open||campaignDialog.open) && !floorDialog.open && !floorRoom && !aboard && !sparring.active && !city.van.driving && !activeFleet();
 }
 function toggleFirearm(){
   if(!canUseFirearm())return;
@@ -316,6 +317,7 @@ function mapToggle() {
 }
 el('map-toggle').onclick = mapToggle;
 el('guide-toggle').onclick = () => {
+  if(campaignDialog.open)return;
   clearControls();
   if (document.pointerLockElement === canvas) document.exitPointerLock();
   diagnostics.sample(0,false);
@@ -325,6 +327,7 @@ el('guide-toggle').onclick = () => {
 };
 guide.addEventListener('close', () => el('guide-toggle').setAttribute('aria-expanded', 'false'));
 el('import-toggle').onclick=()=>{
+  if(campaignDialog.open)return;
   clearControls();
   if(document.pointerLockElement===canvas)document.exitPointerLock();
   diagnostics.sample(0,false);
@@ -469,7 +472,7 @@ function entranceNear() {
   return best;
 }
 function chooseFloor(entry) {
-  if (!entry || floorDialog.open || (guide.open||importDialog.open)) return;
+  if (!entry || floorDialog.open || (guide.open||importDialog.open||campaignDialog.open)) return;
   clearControls();
   if (document.pointerLockElement === canvas) document.exitPointerLock();
   pendingEntry = entry;
@@ -503,7 +506,7 @@ function leaveFloor() {
 el('floor-action').onclick = () => chooseFloor(floorRoom?.entry || entranceNear());
 el('floor-exit').onclick = leaveFloor;
 function takeFerry() {
-  if (!playing || (guide.open||importDialog.open) || floorRoom || city.van.driving || activeFleet()) return;
+  if (!playing || (guide.open||importDialog.open||campaignDialog.open) || floorRoom || city.van.driving || activeFleet()) return;
   const ferry = ferryState(sceneTime,city.ferrySchedule);
   if (aboard) {
     if (ferry.ramp > .8) leaveFerry(ferry);
@@ -532,6 +535,7 @@ const ECON_KEY='polycity.economy.v1';
 let savedEconomy;try{savedEconomy=JSON.parse(localStorage.getItem(ECON_KEY));}catch{}
 const economy=createEconomy(savedEconomy);
 const story=restoreStory(savedEconomy?.story,economy.wages);
+const campaign=restoreCampaign(savedEconomy?.campaign);
 let job=null, race=null, taxiJob=null;
 let taxiDone=Number.isSafeInteger(savedEconomy?.taxiDone)&&savedEconomy.taxiDone>=0?savedEconomy.taxiDone:0;
 let racesDone=Number.isSafeInteger(savedEconomy?.racesDone)&&savedEconomy.racesDone>=0?savedEconomy.racesDone:0;
@@ -541,9 +545,9 @@ const foundStashes=restoreStashes(savedEconomy?.stashes);
 const firearm=createFirearm(savedEconomy?.firearm);
 let nextRestock=90;
 function saveEconomy(){try{localStorage.setItem(ECON_KEY,JSON.stringify({...economy,stashes:[...foundStashes],jobsDone,
-  story:savedEconomy?.story,racesDone,taxiDone,vehicleJobDone,firearm:{mag:firearm.mag,reserve:firearm.reserve},fleetConditions:city ? Object.fromEntries(city.fleet.filter(c=>!c.fromTraffic).map(c=>[c.id,c.condition])) : (savedEconomy?.fleetConditions ?? {}),deliveryCondition:city?.van.condition ?? restoreCondition(savedEconomy?.deliveryCondition),deliveryPhase:savedEconomy?.deliveryPhase}));}catch{}}
+  story:savedEconomy?.story,campaign:campaign??savedEconomy?.campaign,racesDone,taxiDone,vehicleJobDone,firearm:{mag:firearm.mag,reserve:firearm.reserve},fleetConditions:city ? Object.fromEntries(city.fleet.filter(c=>!c.fromTraffic).map(c=>[c.id,c.condition])) : (savedEconomy?.fleetConditions ?? {}),deliveryCondition:city?.van.condition ?? restoreCondition(savedEconomy?.deliveryCondition),deliveryPhase:savedEconomy?.deliveryPhase}));}catch{}}
 function shopInteraction(){
-  if(!playing||floorRoom||aboard||city.van.driving||activeFleet()||sparring.active||(guide.open||importDialog.open)||floorDialog.open) return null;
+  if(!playing||floorRoom||aboard||city.van.driving||activeFleet()||sparring.active||(guide.open||importDialog.open||campaignDialog.open)||floorDialog.open) return null;
   const shop=SHOPS.find(s=>Math.abs(player.x-s.x)<7.5&&Math.abs(player.y-s.y)<7.1);
   if(!shop) return null;
   const counter=till(shop);
@@ -569,7 +573,7 @@ function shopAction(){
 el('shop-action').onclick=shopAction;
 el('shop-return').onclick=()=>{returnBasket(economy);notify('Товары возвращены на полку.');};
 function nearbyNpc(){
-  if(!playing||aboard||city.van.driving||activeFleet()||sparring.active||(guide.open||importDialog.open)||floorDialog.open)return null;
+  if(!playing||aboard||city.van.driving||activeFleet()||sparring.active||(guide.open||importDialog.open||campaignDialog.open)||floorDialog.open)return null;
   if(floorRoom){
     const pose=city.floorResident.pose(sceneTime);
     return nearestNpc([{...FLOOR_NPC,...pose}],player,2.1,n=>clearSegment(player,n,(x,y,r)=>furnitureBlocked(floorRoom.interior.style,x,y,r),.1));
@@ -578,16 +582,34 @@ function nearbyNpc(){
 }
 function talkNpc(){
   const npc=nearbyNpc();if(!npc)return false;
+  if(npc.role==='mechanic' && campaign?.stage==='meet'){
+    if(job||race||taxiJob){notify('Сначала заверши или отмени текущую поездку.');return true;}
+    clearControls();if(document.pointerLockElement===canvas)document.exitPointerLock();
+    saveEconomy();diagnostics.sample(0,false);campaignDialog.showModal();return true;
+  }
+  if(npc.role==='mechanic' && campaign?.stage==='drive'){notify('Кувалда: фургон нужен у автосервиса на бульваре.');return true;}
+  if(npc.role==='mechanic' && campaign?.stage==='done'){
+    notify(campaign.choice==='agree'?'Кувалда: спасибо за честную работу. Тебе скидка на ремонт.':'Кувалда: я помню угон. Ремонт обойдётся дороже.');return true;
+  }
   notify(npcLine(npc.role,{freeRoam:true}));return true;
 }
 el('npc-action').onclick=talkNpc;
+function chooseCampaign(choice){
+  if(!campaignDialog.open||job||race||taxiJob||!startCampaign(campaign,choice))return;
+  saveEconomy();campaignDialog.close();
+  notify(choice==='agree'?'Кувалда: договорились. Сядь в фургон и пригони его к сервису.':'Ты решил угнать фургон. При посадке полиция объявит розыск.');
+}
+el('campaign-agree').onclick=()=>chooseCampaign('agree');
+el('campaign-steal').onclick=()=>chooseCampaign('steal');
+el('campaign-cancel').onclick=()=>{if(cancelCampaign(campaign)){saveEconomy();notify('Первая смена отложена. Вернись к Кувалде, чтобы начать снова.');}};
+
 el('shop-use').onclick=()=>{
   const id=['meal','bun','water'].find(id=>economy.owned[id]>0);
   if(!id||sparring.active||sparring.hp>=100)return;
   economy.owned[id]--;sparring.hp=Math.min(100,sparring.hp+({meal:38,bun:22,water:11}[id]));saveEconomy();notify(`${goods[id].name}: здоровье восстановлено.`);
 };
 window.addEventListener('keydown', e => {
-  if ((guide.open||importDialog.open) || floorDialog.open || e.ctrlKey || e.metaKey || e.altKey) return;
+  if ((guide.open||importDialog.open||campaignDialog.open) || floorDialog.open || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.code === 'KeyM' && !e.repeat) mapToggle();
   if (!playing) return;
   const key = speedKeys[e.code] || e.code;
@@ -670,7 +692,7 @@ function toggleLights() {
 }
 let lastHorn=-Infinity;
 function useHorn() {
-  if(!playing || (guide.open||importDialog.open) || floorDialog.open || !(city?.van.driving || activeFleet()) || sceneTime-lastHorn<.6)return;
+  if(!playing || (guide.open||importDialog.open||campaignDialog.open) || floorDialog.open || !(city?.van.driving || activeFleet()) || sceneTime-lastHorn<.6)return;
   lastHorn=sceneTime;
   const car=activeFleet()||city.van;
   for(const person of city.people){
@@ -685,10 +707,10 @@ function useHorn() {
   oscillator.connect(envelope);envelope.connect(audio.destination);oscillator.start();oscillator.stop(t+.27);
 }
 function serviceVan() {
-  if (!playing || !(city?.van.driving || activeFleet()) || (guide.open||importDialog.open) || floorDialog.open) return;
+  if (!playing || !(city?.van.driving || activeFleet()) || (guide.open||importDialog.open||campaignDialog.open) || floorDialog.open) return;
   const van=activeFleet() || city.van;
   if(Math.abs(van.speed)>1.4 || (!nearGarage(van) && van.condition!==0) || van.condition===100)return;
-  const cost=repairPrice(van.condition,!nearGarage(van));
+  const cost=campaignRepairPrice(repairPrice(van.condition,!nearGarage(van)),campaign);
   if(economy.cash<cost){notify(`Для ремонта нужно ${cost} монет. Заработай на тайниках или заданиях.`);return;}
   const result=service(van,(x,y,r)=>blocked(city,x,y,r)||trafficBlocks(x,y,r)||pedestrianBlocks(x,y,r,sceneTime)||otherFleetBlocks(x,y,r,van)||policeCarBlocks(x,y,r)||(van!==city.van&&vehicleBlocks(city.van,x,y,r)));
   if (result==='tow') Object.assign(player,{x:van.x,y:van.y,yaw:van.yaw,pitch:0,bob:0});
@@ -717,25 +739,25 @@ function pedestrianBlocks(x,y,r,t) {
   return city.people.some(actor=>{const p=actor.pose(t);return Math.hypot(x-p.x,y-p.y)<r+(PEOPLE_CLEARANCE-.33);});
 }
 function startContract(){
-  if(!playing||(guide.open||importDialog.open)||floorDialog.open||!city.van.driving||city.van.phase!==3||job||race||taxiJob||Math.abs(city.van.speed)>=1.4)return;
+  if(!playing||(guide.open||importDialog.open||campaignDialog.open)||floorDialog.open||!city.van.driving||city.van.phase!==3||job||race||taxiJob||campaign?.stage==='drive'||Math.abs(city.van.speed)>=1.4)return;
   const offer=contractOffer(jobsDone);
   job={...offer,left:offer.seconds,loaded:false};
   notify(`${job.name}: забери груз. На рейс ${job.seconds} с.`);
 }
 el('contract-action').onclick=startContract;
 el('race-action').onclick=()=>{
-  if(!playing||(guide.open||importDialog.open)||floorDialog.open||job||race||taxiJob)return;
+  if(!playing||(guide.open||importDialog.open||campaignDialog.open)||floorDialog.open||job||race||taxiJob||campaign?.stage==='drive')return;
   race=startRace(city.van);
   if(race)notify('Заезд начался: проедь три точки на северном бульваре за 70 секунд.');
 };
 el('taxi-start').onclick=()=>{
-  if(!playing||(guide.open||importDialog.open)||floorDialog.open||job||race||taxiJob)return;
+  if(!playing||(guide.open||importDialog.open||campaignDialog.open)||floorDialog.open||job||race||taxiJob||campaign?.stage==='drive')return;
   taxiJob=beginTaxi(activeFleet(),taxiDone);
   if(taxiJob)notify(`Заказ такси: ${taxiJob.name}. Пассажир ждёт у места посадки.`);
 };
 el('cancel-job').onclick=()=>{ if(job||race||taxiJob){job=null;race=null;taxiJob=null;notify('Задание отменено, можно взять его снова.');} };
 function useFleet(exitOnly=false){
-  if(!playing||floorRoom||aboard||sparring.active||city.van.driving||(guide.open||importDialog.open)||floorDialog.open)return;
+  if(!playing||floorRoom||aboard||sparring.active||city.van.driving||(guide.open||importDialog.open||campaignDialog.open)||floorDialog.open)return;
   const car=activeFleet();
   if(car){
     if(!exitOnly){
@@ -774,7 +796,7 @@ function useFleet(exitOnly=false){
 }
 el('car-action').onclick=()=>useFleet();
 function useVan(exitOnly=false) {
-  if (!canUseVan() || (guide.open||importDialog.open) || floorDialog.open) return;
+  if (!canUseVan() || (guide.open||importDialog.open||campaignDialog.open) || floorDialog.open) return;
   if(job && !exitOnly){
     const result=contractAction(job,city.van);
     if(result==='loaded'){notify(`Груз принят. Следующая остановка: ${job.to.name}.`);return;}
@@ -784,7 +806,12 @@ function useVan(exitOnly=false) {
       job=null;jobsDone++;saveEconomy();return;
     }
   }
+  if(!exitOnly && campaign?.stage==='drive'){
+    const pay=completeCampaign(campaign,city.van,GARAGE);
+    if(pay){const credited=Math.min(pay,1e9-economy.cash);economy.cash+=credited;saveEconomy();notify(`Первая смена: фургон доставлен. +${credited} монет. Поговори с Кувалдой.`);return;}
+  }
   const result = deliveryAction(city.van,player,(x,y)=>blocked(city,x,y)||otherFleetBlocks(x,y)||trafficBlocks(x,y,.33)||policeCarBlocks(x,y)||pedestrianBlocks(x,y,.33,sceneTime),exitOnly);
+  if(result==='enter' && markCampaignTheft(campaign)){reportCrime(wanted,1);saveEconomy();notify('Фургон угнан: полиция объявила розыск.');}
   if (city.van.driving) { Object.assign(player,{x:city.van.x,y:city.van.y,yaw:city.van.yaw,pitch:0,bob:0}); currentPlace=null; }
   const message = {moving:'Сбавь скорость, прежде чем выходить.', noExit:'Рядом нет безопасного места для выхода. Переставь машину.'}[result];
   if (result==='exit') { city.van.braking=false; keys.delete('Space'); touchInput.clearAction('Space'); }
@@ -813,22 +840,23 @@ function applyRoadImpact(hit,t) {
 }
 function tick(dt, t) {
   sceneTime = t;
-  if(taxiJob&&playing&&!(guide.open||importDialog.open)&&!floorDialog.open){
+  if(taxiJob&&playing&&!(guide.open||importDialog.open||campaignDialog.open)&&!floorDialog.open){
     const result=stepTaxi(taxiJob,activeFleet(),dt);
     if(result){taxiJob=null;notify({late:'Время заказа истекло.',broken:'Такси сломано: заказ отменён.',abandoned:'Заказ такси отменён.'}[result]);}
   }
-  if(race&&playing&&!(guide.open||importDialog.open)&&!floorDialog.open){
+  if(race&&playing&&!(guide.open||importDialog.open||campaignDialog.open)&&!floorDialog.open){
     const result=stepRace(race,city.van,dt);
     if(result==='checkpoint')notify(`Контрольная точка ${race.index}/3. Следующая: ${raceTarget(race).name}.`);
     else if(result==='finish'){race=null;racesDone++;economy.cash+=RACE_PAY;saveEconomy();notify(`Финиш! Награда: +${RACE_PAY} монет.`);}
     else if(result){race=null;notify({late:'Время вышло. Заезд отменён.',broken:'Фургон сломан. Заезд отменён.',abandoned:'Заезд отменён: ты вышел из фургона.'}[result]);}
   }
-  if(job&&playing&&!(guide.open||importDialog.open)&&!floorDialog.open){
+  if(job&&playing&&!(guide.open||importDialog.open||campaignDialog.open)&&!floorDialog.open){
     const result=stepContract(job,city.van,dt);
     if(result){job=null;notify(result==='late'?'Время вышло. Рейс отменён.':'Фургон сломан. Рейс отменён.');}
   }
+  if(campaign?.stage==='drive' && city.van.condition===0 && cancelCampaign(campaign)){saveEconomy();notify('Фургон сломан. Отремонтируй его и вернись к Кувалде, чтобы повторить.');}
   if(t>=nextRestock && !economy.shop){nextRestock=t+90;replenish(economy);saveEconomy();}
-  const exposed=playing && !city.van.driving && !activeFleet() && !floorRoom && !aboard && !(guide.open||importDialog.open) && !floorDialog.open;
+  const exposed=playing && !city.van.driving && !activeFleet() && !floorRoom && !aboard && !(guide.open||importDialog.open||campaignDialog.open) && !floorDialog.open;
   if(exposed&&!sparring.active){
     const reward=collectStash(foundStashes,player.x,player.y);
     if(reward){economy.cash+=reward;saveEconomy();notify(`Тайник ${foundStashes.size}/${STASHES.length} · +${reward} монет`);}
@@ -857,7 +885,7 @@ function tick(dt, t) {
       else notify(guarded?`Блок: −${damage} HP`:`Прохожий ударил тебя: −${damage} HP`);
     }
   }
-  if(playing && !(guide.open||importDialog.open) && !floorDialog.open){
+  if(playing && !(guide.open||importDialog.open||campaignDialog.open) && !floorDialog.open){
     const available=exposed&&!sparring.active;
     const driving=Boolean(city.van.driving||activeFleet());
     const target=drivenVehicle()||player;
@@ -883,7 +911,7 @@ function tick(dt, t) {
       if(!sparring.hp){
         clearWanted(wanted);resetPoliceFire(policeFire);clearControls();
         for(const car of city.fleet)if(car.heistActive)car.heistActive=false;
-        job=null;race=null;taxiJob=null;
+        job=null;race=null;taxiJob=null;cancelCampaign(campaign);
         const fee=Math.min(35,economy.cash);economy.cash-=fee;returnBasket(economy);saveEconomy();
         Object.assign(player,{...SPAWN,pitch:0,bob:0,stride:0});sparring.hp=50;
         notify(`Ты потерял сознание. Лечение: ${fee} монет; ты вернулся на бульвар.`);
@@ -895,7 +923,7 @@ function tick(dt, t) {
       const driven=drivenVehicle();
       if(driven){driven.driving=false;driven.speed=0;driven.braking=false;}
       for(const car of city.fleet)if(car.heistActive)car.heistActive=false;
-      job=null;race=null;taxiJob=null;clearControls();
+      job=null;race=null;taxiJob=null;cancelCampaign(campaign);clearControls();
       const fine=Math.min(35,economy.cash);economy.cash-=fine;returnBasket(economy);saveEconomy();
       Object.assign(player,{...SPAWN,pitch:0,bob:0,stride:0});nextHeal=t+2;
       notify(`Полиция задержала тебя. Штраф: ${fine} монет; ты вернулся на бульвар.`);
@@ -913,7 +941,7 @@ function tick(dt, t) {
       return;
     }
   }
-  if (!playing || (guide.open||importDialog.open) || floorDialog.open) return;
+  if (!playing || (guide.open||importDialog.open||campaignDialog.open) || floorDialog.open) return;
   if(floorRoom) city.floorResident.step(t,dt,(x,y)=>Math.hypot(x-player.x,y-player.y)<PEOPLE_CLEARANCE);
   if(activeFleet()){
     const car=activeFleet(),axis=(a,b)=>Number(held(a))-Number(held(b));
@@ -1028,7 +1056,7 @@ function drawMap() {
   updateStreetLabel();
   if(sirenGain && audio?.state==='running'){
     const d=Math.hypot(player.x-city.policeCar.x,player.y-city.policeCar.y);
-    const audible=playing && !muted && !floorRoom && !(guide.open||importDialog.open) && city.policeCar.active;
+    const audible=playing && !muted && !floorRoom && !(guide.open||importDialog.open||campaignDialog.open) && city.policeCar.active;
     sirenGain.gain.setTargetAtTime(audible?Math.pow(Math.max(0,1-d/75),2)*.035:0,audio.currentTime,.15);
   }
   const interaction=shopInteraction();
@@ -1075,15 +1103,17 @@ function drawMap() {
   el('spar-opponent').value = sparring.opponent;
   el('spar-guard').setAttribute('aria-pressed', String(held('KeyG')));
   const { van } = city;
-  const target = taxiJob?taxiTarget(taxiJob):job?(job.loaded?job.to:job.from):race?raceTarget(race):null;
+  const mechanic=CITY_NPCS.find(n=>n.role==='mechanic');
+  const target = taxiJob?taxiTarget(taxiJob):job?(job.loaded?job.to:job.from):race?raceTarget(race):campaignTarget(campaign,mechanic,van,GARAGE);
   const offer=contractOffer(jobsDone);
-  el('contract-action').hidden=!playing||!van.driving||van.phase!==3||Boolean(job)||Boolean(race)||Boolean(taxiJob)||Math.abs(van.speed)>=1.4;
+  el('contract-action').hidden=!playing||!van.driving||van.phase!==3||Boolean(job)||Boolean(race)||Boolean(taxiJob)||campaign?.stage==='drive'||Math.abs(van.speed)>=1.4;
   el('contract-action').textContent=`Рейс: ${offer.name} · ${offer.pay} монет`;
   el('contract-status').textContent=activeFleet()?.heistActive?'Угон: доставь седан в сервис · 90 монет':taxiJob?`${taxiJob.name} · ${taxiJob.loaded?'везти пассажира':'забрать пассажира'} · ${Math.ceil(taxiJob.left)} с`:job?`${job.name} · ${job.loaded?'доставить':'забрать'} · ${Math.ceil(job.left)} с`:race?`Заезд ${race.index}/3 · ${Math.ceil(race.left)} с`:'';
-  el('race-action').hidden=!playing||Boolean(job)||Boolean(race)||Boolean(taxiJob)||!startRace(van);
-  el('taxi-start').hidden=!playing||Boolean(job)||Boolean(race)||Boolean(taxiJob)||!beginTaxi(activeFleet(),taxiDone);
+  el('race-action').hidden=!playing||Boolean(job)||Boolean(race)||Boolean(taxiJob)||campaign?.stage==='drive'||!startRace(van);
+  el('taxi-start').hidden=!playing||Boolean(job)||Boolean(race)||Boolean(taxiJob)||campaign?.stage==='drive'||!beginTaxi(activeFleet(),taxiDone);
   el('taxi-start').textContent=`Заказ такси: ${taxiOffer(taxiDone).name} · ${taxiOffer(taxiDone).pay} монет`;
   el('cancel-job').hidden=!playing||(!job&&!race&&!taxiJob);
+  el('campaign-cancel').hidden=!playing||campaign?.stage!=='drive';
   const owned=activeFleet()||nearbyFleet(),trafficCandidate=!owned&&nearbyTraffic();
   el('car-action').hidden=!playing||!(owned||trafficCandidate);
   const deliveryCar=owned?.driving && owned.heistActive && Math.hypot(owned.x-GARAGE.x,owned.y-GARAGE.y)<4;
@@ -1091,9 +1121,9 @@ function drawMap() {
   el('vehicle-exit').hidden=!playing || !drivenVehicle();
   el('van-action').hidden = !canUseVan();
   const cargoTarget=job ? (job.loaded?job.to:job.from) : null;
-  el('van-action').textContent = van.driving ? (cargoTarget && Math.hypot(cargoTarget.x-van.x,cargoTarget.y-van.y)<4.4 ? (!job.loaded?'Забрать груз · E':'Передать груз · E') : 'Выйти из фургона · E') : 'Сесть в фургон · E';
+  el('van-action').textContent = van.driving && campaign?.stage==='drive' && nearGarage(van) && Math.abs(van.speed)<1.4 ? 'Передать фургон · E' : van.driving ? (cargoTarget && Math.hypot(cargoTarget.x-van.x,cargoTarget.y-van.y)<4.4 ? (!job.loaded?'Забрать груз · E':'Передать груз · E') : 'Выйти из фургона · E') : 'Сесть в фургон · E';
   el('delivery-hud').hidden = !playing || !!floorRoom || sparring.active || !drivenVehicle();
-  el('delivery-step').textContent = '';
+  el('delivery-step').textContent = campaign?.stage==='drive' && van.driving ? 'Первая смена · к сервису' : '';
   const vanTools=el('van-tools');
   const driven=activeFleet()||(van.driving?van:null);
   vanTools.hidden=!driven || !playing;
@@ -1345,7 +1375,7 @@ function fail(error) {
   el('status').textContent = 'Для запуска нужен браузер с WebGL 2 и аппаратным ускорением.';
 }
 function frame(now) { try {
-  diagnosticsSampling=diagnosticsEnabled && playing && !document.hidden && !guide.open && !importDialog.open && !floorDialog.open;
+  diagnosticsSampling=diagnosticsEnabled && playing && !document.hidden && !guide.open && !importDialog.open && !campaignDialog.open && !floorDialog.open;
   if(diagnosticsEnabled)diagnostics.sample(now,diagnosticsSampling);
   render(now);
 } catch (error) { fail(error); } }
