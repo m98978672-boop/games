@@ -1,3 +1,4 @@
+import { createFrameTelemetry } from './telemetry.js';
 import { pedestrianGroup, skipHiddenPedestrian } from './pedestrian-render.js';
 import {objCarRecipe,MODEL_LIMITS} from './local-car-import.js';
 import {BANSHEE_DFF_URL} from './banshee-source.js';
@@ -288,6 +289,26 @@ let floorRoom = null, pendingEntry;
 let destination, aboard = false, exitAtDock = false, sceneTime = 0;
 let mapBase, positionLabel = '', currentPlace;
 const clock = GamesEngine.clock({ tickHz: 60 });
+const diagnostics=createFrameTelemetry();
+let diagnosticsEnabled=false, diagnosticsSampling=false, lastRenderStats=null;
+function diagnosticReport() {
+  const s=diagnostics.snapshot();
+  const fmt=x=>x===null?'—':x.toFixed(1);
+  el('diagnostics-report').textContent=!s.enabled?'Замер выключен.':!s.raw.length?'Замер включён. Закрой справку и поиграй, чтобы собрать кадры.':
+    `Кадров: ${s.raw.length} · FPS: ${fmt(s.fps)}\np50: ${fmt(s.p50)} мс · p95: ${fmt(s.p95)} мс · p99: ${fmt(s.p99)} мс\nПоследний кадр: ${lastRenderStats?.drawCalls ?? '—'} draw calls, ${lastRenderStats?.drawnTris ?? '—'} треугольников\n3D-буфер: ${lastRenderStats?.width ?? '—'} × ${lastRenderStats?.height ?? '—'} · DPR: ${devicePixelRatio}`;
+  el('diagnostics-export').disabled=!s.raw.length;
+}
+el('diagnostics-toggle').onchange=e=>{diagnosticsEnabled=e.currentTarget.checked;diagnostics.setEnabled(diagnosticsEnabled);lastRenderStats=null;diagnosticReport();};
+el('diagnostics-reset').onclick=()=>{diagnostics.reset();lastRenderStats=null;diagnosticReport();};
+el('diagnostics-export').onclick=()=>{
+  const data={schema:1,seed:7742,kind:'requestAnimationFrame intervals, milliseconds',...diagnostics.snapshot(),
+    viewport:{width:innerWidth,height:innerHeight,dpr:devicePixelRatio},render:{width:lastRenderStats?.width??null,height:lastRenderStats?.height??null,scale:lastRenderStats?.scale??null,drawCalls:lastRenderStats?.drawCalls??null,triangles:lastRenderStats?.drawnTris??null},
+    environment:{userAgent:navigator.userAgent},notes:'No GPU time; samples exclude hidden tabs and dialogs. Context and physical device should be recorded separately.'};
+  if(!data.raw.length)return;
+  const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+  const link=document.createElement('a');link.href=url;link.download='polycity-frame-samples.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+
 
 function mapToggle() {
   const open = view.classList.toggle('map-open');
@@ -297,6 +318,8 @@ el('map-toggle').onclick = mapToggle;
 el('guide-toggle').onclick = () => {
   clearControls();
   if (document.pointerLockElement === canvas) document.exitPointerLock();
+  diagnostics.sample(0,false);
+  diagnosticReport();
   guide.showModal();
   el('guide-toggle').setAttribute('aria-expanded', 'true');
 };
@@ -304,6 +327,7 @@ guide.addEventListener('close', () => el('guide-toggle').setAttribute('aria-expa
 el('import-toggle').onclick=()=>{
   clearControls();
   if(document.pointerLockElement===canvas)document.exitPointerLock();
+  diagnostics.sample(0,false);
   importDialog.showModal();
 };
 function applyLocalCar(){
@@ -453,6 +477,7 @@ function chooseFloor(entry) {
   const select = el('floor-number');
   select.replaceChildren(...Array.from({ length: entry.floors }, (_, i) => new Option(`Этаж ${i + 1} · ${floorElevation(i + 1).toFixed(1)} м`, i + 1)));
   select.value = floorRoom?.floor || 1;
+  diagnostics.sample(0,false);
   floorDialog.showModal();
 }
 el('floor-form').onsubmit = e => {
@@ -603,7 +628,7 @@ window.addEventListener('keydown', e => {
 });
 window.addEventListener('keyup', e => keys.delete(speedKeys[e.code] || e.code));
 window.addEventListener('blur', () => { clearControls(); drag = null; dragging = false; });
-document.addEventListener('visibilitychange', () => { if (document.hidden) { clearControls(); drag = null; dragging = false; if(sirenGain && audio?.state==='running')sirenGain.gain.setTargetAtTime(0,audio.currentTime,.03); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { diagnostics.sample(0,false); clearControls(); drag = null; dragging = false; if(sirenGain && audio?.state==='running')sirenGain.gain.setTargetAtTime(0,audio.currentTime,.03); } });
 const look = (dx, dy) => {
   player.yaw = (player.yaw + dx * .0029) % (Math.PI * 2);
   player.pitch = Math.max(-1.42, Math.min(1.42, player.pitch - dy * .0029));
@@ -1232,8 +1257,9 @@ function render(now) {
     const floorActors=city.actors.filter(a=>a.id.startsWith('floor-npc:'));
     const poses={ [id]:pose,[surface]:pose };
     for(const actor of floorActors){const p=actor.pose(t);poses[actor.id]={...p,h:(p.h??1.25)+floorElevation(floorRoom.floor)};}
-    checked(T.look.renderWebGL2({ ids: [id, surface,...floorActors.map(a=>a.id)], poses, width, height, bgRgb: [.41,.45,.43], sunDir: [.38,.76,.39],
+    const stats=checked(T.look.renderWebGL2({ ids: [id, surface,...floorActors.map(a=>a.id)], poses, width, height, bgRgb: [.41,.45,.43], sunDir: [.38,.76,.39],
       lightTint: [1.0,.98,.92], twoSided: true }));
+    if(diagnosticsSampling)lastRenderStats={drawCalls:stats.drawCalls,drawnTris:stats.drawnTris,width,height,scale:resolution};
   } else {
   const ids = [...city.extras], poses = Object.create(null);
   const forward = [cam.targetX - cam.x, cam.targetY - cam.y];
@@ -1291,7 +1317,8 @@ function render(now) {
     .filter(p => p.distance < (playing ? 54 : 85) ** 2 && visible(p.x, p.y, 8))
     .sort((a, b) => a.distance - b.distance).slice(0, 8)
     .flatMap(p => [p.x - lighting.direction[0] * .43, p.y + lighting.direction[2] * .40, Number(p.alongY)]);
-  checked(T.look.renderWebGL2({ ids, poses, width, height, gridRoad: [CELL, 4.5, .12], roadShadows, bgRgb: blend([.12,.16,.27], daylight, daylightAmount), sunDir: lighting.direction, lightTint: blend([.57,.64,.83], [1.04,.99,.91], daylightAmount), night: 1 - daylightAmount, fog: playing ? [53, 130] : [88, 220], twoSided: true }));
+  const stats=checked(T.look.renderWebGL2({ ids, poses, width, height, gridRoad: [CELL, 4.5, .12], roadShadows, bgRgb: blend([.12,.16,.27], daylight, daylightAmount), sunDir: lighting.direction, lightTint: blend([.57,.64,.83], [1.04,.99,.91], daylightAmount), night: 1 - daylightAmount, fog: playing ? [53, 130] : [88, 220], twoSided: true }));
+  if(diagnosticsSampling)lastRenderStats={drawCalls:stats.drawCalls,drawnTris:stats.drawnTris,width,height,scale:resolution};
   }
   if (now - mapTimer > 100) { drawMap(); mapTimer = now; }
   frames++;
@@ -1317,7 +1344,11 @@ function fail(error) {
   view.classList.remove('playing');
   el('status').textContent = 'Для запуска нужен браузер с WebGL 2 и аппаратным ускорением.';
 }
-function frame(now) { try { render(now); } catch (error) { fail(error); } }
+function frame(now) { try {
+  diagnosticsSampling=diagnosticsEnabled && playing && !document.hidden && !guide.open && !importDialog.open && !floorDialog.open;
+  if(diagnosticsEnabled)diagnostics.sample(now,diagnosticsSampling);
+  render(now);
+} catch (error) { fail(error); } }
 function initRenderer() {
   const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
   if (!gl) throw new Error('WebGL 2 unavailable');
@@ -1363,7 +1394,8 @@ GamesEngine.create({ seed: 7742, modules: ['anim', 'audio'], heightField: { widt
   void installTrafficPack();
   if(new URLSearchParams(location.search).get('setup')==='banshee'){
     history.replaceState(null,'',location.pathname);
-    importDialog.showModal();
+    diagnostics.sample(0,false);
+  importDialog.showModal();
     const result=await tryBanshee();
     if(result.ok){importDialog.close();start.click();notify(result.persisted?'Banshee установлена и сохранена в браузере.':'Banshee установлена до перезагрузки: хранилище недоступно.');}
   }
