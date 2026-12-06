@@ -8,7 +8,7 @@ import {loadLocalModel} from './local-model-store.js';
 import {objCarRecipe} from './local-car-import.js';
 import {emptyScene,validateScene,MAX_OBJECTS} from './editor-state.js';
 import {readCityGeometry} from './city-glb-geometry.js?v=3';
-import {createCityNavigation} from './city-navigation.js?v=3';
+import {createCityNavigation,cityChunkVisible} from './city-navigation.js?v=3';
 
 const $=id=>document.getElementById(id), canvas=$('scene');
 const checked=r=>{if(!r.ok)throw Error(r.error?.message||'Ошибка RatCore');return r.data};
@@ -92,19 +92,8 @@ function draw(){
     const {angle,elevation,distance,x,y,h}=camera, horizontal=Math.cos(elevation)*distance;
     checked(T.look.at({x:x+Math.sin(angle)*horizontal,y:y-Math.cos(angle)*horizontal,h:h+Math.sin(elevation)*distance,targetX:x,targetY:y,targetH:h,fovDeg:mapVisible?55:42}));
   }
-  const visibleMap=walk.active?mapChunks.filter(({bounds:b})=>{
-    const dx=Math.max(b.minX-walk.x,0,walk.x-b.maxX),dy=Math.max(-b.maxZ-walk.y,0,walk.y+b.minZ);
-    if(dx*dx+dy*dy>65*65)return false;
-    // Conservative horizontal cone; when looking steeply up/down keep all nearby chunks.
-    const minimumForward=Math.cos(Math.abs(walk.pitch)+35*Math.PI/180);
-    if(minimumForward<=0)return true;
-    const x=(b.minX+b.maxX)/2-walk.x,y=-(b.minZ+b.maxZ)/2-walk.y;
-    const r=Math.hypot((b.maxX-b.minX)/2,(b.maxZ-b.minZ)/2);
-    const forward=x*Math.sin(walk.yaw)+y*Math.cos(walk.yaw),side=x*Math.cos(walk.yaw)-y*Math.sin(walk.yaw);
-    const slope=Math.tan(35*Math.PI/180)*width/height/minimumForward;
-    return forward+r>=0&&Math.abs(side)<=Math.max(0,forward)*slope+r*Math.hypot(1,slope);
-  }).map(c=>c.id):mapIds;
-  checked(T.look.renderWebGL2({ids:[...(mapVisible?visibleMap:['editor-grid']),...scene.objects.map(o=>o.id)],textureByTag:mapVisible?{'uploaded-city':mapTexture}:null,width,height,twoSided:true,bgRgb:mapVisible?[.55,.68,.72]:[.17,.24,.23],fog:walk.active?[45,60]:[0,0],sunDir:[.4,.8,.45]}));
+  const visibleMap=walk.active?mapChunks.filter(({bounds})=>cityChunkVisible(bounds,walk,width,height)).map(c=>c.id):mapIds;
+  checked(T.look.renderWebGL2({ids:[...(mapVisible?visibleMap:['editor-grid']),...scene.objects.map(o=>o.id)],textureByTag:mapVisible?{'uploaded-city':mapTexture}:null,width,height,twoSided:true,bgRgb:mapVisible?[.55,.68,.72]:[.17,.24,.23],fog:walk.active?[28,38]:[0,0],sunDir:[.4,.8,.45]}));
 }
 function focus(){
   const o=scene.objects.find(v=>v.id===selected);

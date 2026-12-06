@@ -7,7 +7,7 @@
     "storefront": 20,
     "collection": 216,
     "files": 2320,
-    "totalBytes": 88018340,
+    "totalBytes": 88018619,
     "chunks": 534,
     "blockedFiles": 5
   },
@@ -21,8 +21,8 @@
       "play": "polycity/index.html",
       "cover": "polycity/cover.svg",
       "dir": "polycity",
-      "infoHash": "f141b2e5f99d893734c8cad9fbf14b264d17a07fa5e7bf9d1c3c501eef7889ff",
-      "totalSize": 33584350,
+      "infoHash": "a4e691e06ed1c0095a960fb7b7aa3ad55570ad0351dcf2ed461d7d63fd988301",
+      "totalSize": 33584629,
       "chunkSize": 262144,
       "chunkCount": 129,
       "fileCount": 139,
@@ -104,8 +104,8 @@
         },
         {
           "path": "city-navigation.js",
-          "size": 3641,
-          "sha256": "dcd46f2c5d830ee090e6f5e2a6a7fc621f721ec302fc90ef6c019e3afba52c29"
+          "size": 4600,
+          "sha256": "ee29c95b6ee264f5cdea71b959bb44a2429285a51489c72bf88935bb67924c21"
         },
         {
           "path": "contracts.js",
@@ -154,8 +154,8 @@
         },
         {
           "path": "editor.js",
-          "size": 24280,
-          "sha256": "b8794d4cda94d9d8dfc38301e00b119c3fbbc89abe6c8be5c8cd757a49b36f19"
+          "size": 23600,
+          "sha256": "c2cf4b200f39f98e4dfa59852a79cbe1e4c4e6c7fd54bba9e222b1cf46f75c61"
         },
         {
           "path": "ferry.js",
