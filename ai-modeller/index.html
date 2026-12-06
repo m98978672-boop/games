@@ -175,6 +175,15 @@
     <h2>Hunyuan3D-2 <span>— нейросеть прямо здесь</span></h2>
     <p>Живое окно Hugging Face Space: фото → 3D-модель с текстурой. Бесплатно, без ключей, карт и регистрации (с аккаунтом huggingface.co — очередь короче). Если окно погасло или не грузится — открой в новой вкладке.</p>
   </div>
+  <div class="auto-box">
+    <button class="btn-generate auto-make" id="auto-make" type="button">⚡ Сделать 3D одной кнопкой</button>
+    <p class="mini-note">Нажми — появится предупреждение — выберешь фото — и дальше всё само: загрузка в Hunyuan3D-2, очередь на бесплатном GPU, ожидание, скачивание .GLB. Ничего вводить вручную не нужно.</p>
+    <div class="auto-progress" id="auto-progress" hidden>
+      <div class="auto-progress-head"><span id="auto-stage">Связь с Hunyuan3D-2…</span><span class="auto-progress-time" id="auto-time">0 с</span></div>
+      <div class="auto-progress-bar"><i></i></div>
+    </div>
+    <p class="auto-status" id="auto-status" role="status" hidden></p>
+  </div>
   <div class="embed-frame">
     <iframe id="hf-embed" src="https://huggingface.co/spaces/tencent/Hunyuan3D-2?embed=true" title="Hunyuan3D-2 — фото в 3D с текстурой (Hugging Face Space, прямо на странице)" loading="lazy" allow="fullscreen; clipboard-write; camera" referrerpolicy="no-referrer"></iframe>
   </div>
@@ -205,6 +214,23 @@
   <p class="city-stats">Зданий: <b id="city-stat-buildings">–</b> · Деревьев: <b id="city-stat-trees">–</b> · Машин: <b id="city-stat-cars">–</b> · Кредитов потрачено: <b>0</b> · Seed #<span id="city-seed">–</span></p>
   <p class="mini-note">Это процедурный город — чистая геометрия, без нейросети: поэтому он бесплатный и бесконечный, каждая кнопка «Создать город» строит новый. Нейросеть отдельного здания — через вкладку «Без ключа» (≈1 запуск на объект). .GLB скачивается как единый файл — открой в Blender, Godot или Unity.</p>
 </section>
+
+<input type="file" id="auto-photo" accept="image/*" hidden>
+<div class="auto-modal" id="auto-modal" hidden role="dialog" aria-modal="true" aria-labelledby="auto-modal-title">
+  <div class="auto-modal-card" role="document">
+    <h3 id="auto-modal-title">Перед стартом — честно</h3>
+    <ul class="auto-warn-list">
+      <li>Твоё фото уйдёт на бесплатные GPU Hugging Face (открытая нейросеть Tencent Hunyuan3D-2). Это <b>общая</b> очередь — обычно 1–5 минут, иногда дольше.</li>
+      <li>Ключ, аккаунт и карта не нужны. Ничего никуда вводить не надо.</li>
+      <li>Лицензия Tencent Hunyuan — только <b>некоммерческое</b> использование.</li>
+      <li>Готовый .GLB скачается сам. Если очередь упадёт — покажу запасной путь (окно ниже / кнопка «в новой вкладке»).</li>
+    </ul>
+    <div class="auto-modal-actions">
+      <button class="btn-ghost" id="auto-cancel" type="button">Отмена</button>
+      <button class="btn-generate" id="auto-confirm" type="button">Всё понятно, начать ✦</button>
+    </div>
+  </div>
+</div>
 
 <!-- ══════════ все бесплатные источники ══════════ -->
 <section class="free-sources" id="free-sources" aria-label="Все бесплатные источники 3D-моделей">
@@ -296,6 +322,7 @@
 <script src="ai.js?v=3" defer></script>
 <script type="module" src="viewer.js?v=3"></script>
 <script type="module" src="city.js?v=1"></script>
+<script src="hf-auto.js?v=1" defer></script>
 <script src="app.js?v=3" defer></script>
 </body>
 </html>
