@@ -20,6 +20,7 @@
   <div class="nav-links">
     <a href="#generator">Генератор</a>
     <a href="#on-page">Нейросеть</a>
+    <a href="#city">Город</a>
     <a href="#free-sources">Бесплатно навсегда</a>
     <a href="#key">Ключ</a>
     <a href="#faq">FAQ</a>
@@ -183,6 +184,28 @@
   </div>
 </section>
 
+<!-- ══════════ город за одну кнопку ══════════ -->
+<section class="city-section" id="city" aria-label="Город за одну кнопку — бесплатно">
+  <div class="section-head">
+    <h2>Город за одну кнопку <span>— целиком и бесплатно</span></h2>
+    <p>Кварталы, дороги, здания, парки, фонари и машины собираются прямо здесь, в браузере, из геометрии. Ни одного кредита, ключа и карты — навсегда. Крути мышью: вращение — левой кнопкой, зум — колёсиком.</p>
+  </div>
+  <div class="city-frame">
+    <div id="city-view" class="city-view" aria-label="Интерактивный 3D-город: крутить мышью, зум колёсиком"></div>
+  </div>
+  <div class="city-controls">
+    <button class="btn-generate city-make" id="city-make" type="button">Создать город ✦</button>
+    <div class="city-modes" role="group" aria-label="Время суток">
+      <button class="city-mode is-active" data-mode="day" type="button">День</button>
+      <button class="city-mode" data-mode="evening" type="button">Вечер</button>
+      <button class="city-mode" data-mode="night" type="button">Ночь</button>
+    </div>
+    <button class="btn-ghost city-download" id="city-download" type="button">Скачать .GLB ⬇</button>
+  </div>
+  <p class="city-stats">Зданий: <b id="city-stat-buildings">–</b> · Деревьев: <b id="city-stat-trees">–</b> · Машин: <b id="city-stat-cars">–</b> · Кредитов потрачено: <b>0</b> · Seed #<span id="city-seed">–</span></p>
+  <p class="mini-note">Это процедурный город — чистая геометрия, без нейросети: поэтому он бесплатный и бесконечный, каждая кнопка «Создать город» строит новый. Нейросеть отдельного здания — через вкладку «Без ключа» (≈1 запуск на объект). .GLB скачивается как единый файл — открой в Blender, Godot или Unity.</p>
+</section>
+
 <!-- ══════════ все бесплатные источники ══════════ -->
 <section class="free-sources" id="free-sources" aria-label="Все бесплатные источники 3D-моделей">
   <div class="section-head">
@@ -272,6 +295,7 @@
 <script src="../shared/engine-bootstrap.js" defer></script>
 <script src="ai.js?v=3" defer></script>
 <script type="module" src="viewer.js?v=3"></script>
+<script type="module" src="city.js?v=1"></script>
 <script src="app.js?v=3" defer></script>
 </body>
 </html>
