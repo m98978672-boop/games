@@ -8,10 +8,10 @@ import {loadLocalModel} from './local-model-store.js';
 import {objCarRecipe} from './local-car-import.js';
 import {emptyScene,validateScene,MAX_OBJECTS} from './editor-state.js';
 import {readCityGeometry} from './city-glb-geometry.js?v=3';
-import {createCityNavigation,cityChunkVisible} from './city-navigation.js?v=4';
+import {createCityNavigation,cityChunkVisible} from './city-navigation.js?v=5';
 import {readWalker,bakeWalkerFrame} from './walker-model.js';
 import {CITY_WATER_TOP,CITY_WATER_DEPTH,CITY_WATER_SIZE} from './city-water.js';
-import {BRIDGE_DECK,BUILDING_COLLIDER,bridgeDetails,buildingDetails} from './city-details.js';
+import {BRIDGE_DECK,BUILDING_COLLIDER,bridgeDetails,buildingDetails,bridgeApproachDetails,approachRamps} from './city-details.js?v=2';
 import {COURIER_KEY,PICKUP,DROP_OFF,freshCourier,readCourier,near,interactCourier,advanceCourier,cancelCourier,updateCourierPosition} from './courier-mission.js';
 
 const $=id=>document.getElementById(id), canvas=$('scene');
@@ -304,7 +304,7 @@ async function loadMap(){
     // so this reversible sea surface cannot cover any original ground or road.
     const sea=checked(T.build.primitive({shape:'box',w:CITY_WATER_SIZE,h:CITY_WATER_DEPTH,d:CITY_WATER_SIZE,color:'#377f91'}));water='city-water';
     checked(T.build.placeEntity({id:water,mesh:sea,x:0,y:0,h:CITY_WATER_TOP-CITY_WATER_DEPTH,allowWater:true,allowUnderground:true}));
-    for(const spec of [bridgeDetails(),buildingDetails()]){
+    for(const spec of [bridgeDetails(),buildingDetails(),...bridgeApproachDetails()]){
       const mesh=checked(T.build.fromRecipe({ops:spec.ops,preserveColors:true,stitch:false}));
       checked(T.build.placeEntity({id:spec.id,mesh,x:spec.x,y:spec.y,h:spec.h,allowWater:true,allowUnderground:true}));details.push(spec.id);
     }
@@ -314,7 +314,7 @@ async function loadMap(){
       {tool:'build.primitive',args:{shape:'sphere',radius:.26,segments:10,color:'#fce46b'},offset:[0,1.88,0]}
     ],preserveColors:true,stitch:false}));
     for(const [i,p] of [PICKUP,DROP_OFF].entries()){const id=`courier-marker-${i}`;checked(T.build.placeEntity({id,mesh:marker,x:p.x,y:p.y,h:p.h+.02,allowWater:true,allowUnderground:true}));markers.push(id);}
-    nav.addPlatform(BRIDGE_DECK);nav.addBoxObstacle(BUILDING_COLLIDER);courierIds=markers;
+    nav.addPlatform(BRIDGE_DECK);for(const ramp of approachRamps())nav.addRamp(ramp);nav.addBoxObstacle(BUILDING_COLLIDER);courierIds=markers;
     detailIds=details;mapIds=created;mapChunks=chunks;mapTexture=texture;walkerTexture=actorTexture;walkerIds=actors;waterId=water;navigation=nav;mapVisible=true;$('walk-toggle').disabled=false;$('detail-building').disabled=$('detail-bridge').disabled=false;renderList();
     loadStatus('Передаём карту видеокарте…',90);await yieldUI();focus();
     loadStatus('Город загружен',100);await yieldUI();overlay.hidden=true;

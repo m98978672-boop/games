@@ -7,7 +7,7 @@
     "storefront": 20,
     "collection": 216,
     "files": 2327,
-    "totalBytes": 88135990,
+    "totalBytes": 88138715,
     "chunks": 534,
     "blockedFiles": 5
   },
@@ -21,8 +21,8 @@
       "play": "polycity/index.html",
       "cover": "polycity/cover.svg",
       "dir": "polycity",
-      "infoHash": "cd8f3c42122acf945fe4ffb75972f5b8d36631d52b398df909856764330991d6",
-      "totalSize": 33702000,
+      "infoHash": "dbce8d3f8cdea747cc16e758a388850c0cd5051b8ff4070672fe02c1c2240c62",
+      "totalSize": 33704725,
       "chunkSize": 262144,
       "chunkCount": 129,
       "fileCount": 146,
@@ -109,8 +109,8 @@
         },
         {
           "path": "city-details.js",
-          "size": 2580,
-          "sha256": "37e7a9f386f3ab406f5e953eeb76f78b862c1e925db959d24820aba2b2785119"
+          "size": 4694,
+          "sha256": "56aaf2c5f593b3bf317b75e6d1d549e480dfdf335330f419aba53a0a1d28dfa3"
         },
         {
           "path": "city-glb-geometry.js",
@@ -119,8 +119,8 @@
         },
         {
           "path": "city-navigation.js",
-          "size": 6087,
-          "sha256": "b6f6abe07d39c8c73152dc332178df7666cb36cecb55d4e499c80859cb4751ec"
+          "size": 6526,
+          "sha256": "d3f656e18db4ac83b9ac3327b7c267941938f212acacabefd8666302167c8f57"
         },
         {
           "path": "city-water.js",
@@ -179,8 +179,8 @@
         },
         {
           "path": "editor.js",
-          "size": 32087,
-          "sha256": "dba8f3f44d05f950f079ad6570a838d4a3035b45d66894a5217012d87e508ea9"
+          "size": 32206,
+          "sha256": "387acb4c35b7e23cb078d84368e93776941ad2f21e14cfdb432172f55a829227"
         },
         {
           "path": "ferry.js",
@@ -214,8 +214,8 @@
         },
         {
           "path": "index.html",
-          "size": 7800,
-          "sha256": "7eb0a4cfdedcc64349df8a203400361f4b94a62f19897a4085f0ab7692eec1fc"
+          "size": 7853,
+          "sha256": "a223e1b8a86c9a68cb83fe480faebe64d09e534d02810ca1573ba3b9ee289f07"
         },
         {
           "path": "indoor-life.js",

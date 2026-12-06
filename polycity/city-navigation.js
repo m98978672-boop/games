@@ -40,7 +40,8 @@ export function createCityNavigation(){
     const v=((a[7]-a[1])*(x-a[6])+(a[0]-a[6])*(y-a[7]))/det;
     if(u < -eps || v < -eps || u+v>1+eps)return null;return u*a[2]+v*a[5]+(1-u-v)*a[8];
   }
-  function heights(x,y){const out=platforms.filter(b=>x>=b.minX&&x<=b.maxX&&y>=b.minY&&y<=b.maxY).map(b=>b.height);for(const [ci,t] of candidates(x,y)){const a=triangle(ci,t);if(properties(a)<.55)continue;const h=elevation(a,x,y);if(h!==null)out.push(h);}return out.sort((a,b)=>a-b);}
+  function platformHeight(b,x){return b.height===undefined?b.startHeight+(b.endHeight-b.startHeight)*(x-b.minX)/(b.maxX-b.minX):b.height;}
+  function heights(x,y){const out=platforms.filter(b=>x>=b.minX&&x<=b.maxX&&y>=b.minY&&y<=b.maxY).map(b=>platformHeight(b,x));for(const [ci,t] of candidates(x,y)){const a=triangle(ci,t);if(properties(a)<.55)continue;const h=elevation(a,x,y);if(h!==null)out.push(h);}return out.sort((a,b)=>a-b);}
   function distanceToEdge(x,y,ax,ay,bx,by){const dx=bx-ax,dy=by-ay,l=dx*dx+dy*dy,u=l?Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/l)):0;return Math.hypot(x-ax-u*dx,y-ay-u*dy);}
   function wallAt(x,y,h,radius=.22){
     // Added solid shells are separate from the baked city and must also block
@@ -62,8 +63,8 @@ export function createCityNavigation(){
     const surfaces=found.filter(h=>h<=state.h+.5&&h>=state.h-.65).sort((a,b)=>Math.abs(a-state.h)-Math.abs(b-state.h));
     // A thin replacement surface can lie just above the original road. Prefer
     // it over the buried original, without changing selection elsewhere.
-    const platform=platforms.find(b=>x>=b.minX&&x<=b.maxX&&y>=b.minY&&y<=b.maxY&&b.height<=state.h+.5&&b.height>=state.h-.65);
-    if(platform){const i=surfaces.indexOf(platform.height);if(i>=0)surfaces.unshift(...surfaces.splice(i,1));}
+    const platform=platforms.find(b=>{const h=platformHeight(b,x);return x>=b.minX&&x<=b.maxX&&y>=b.minY&&y<=b.maxY&&h<=state.h+.5&&h>=state.h-.65;});
+    if(platform){const i=surfaces.indexOf(platformHeight(platform,x));if(i>=0)surfaces.unshift(...surfaces.splice(i,1));}
     for(const h of surfaces){if(!wallAt(x,y,h)&&!found.some(z=>z>h+.32&&z<h+1.6))return {x,y,h};}
     return null;
   }
@@ -71,11 +72,15 @@ export function createCityNavigation(){
     if(!b||![b.minX,b.maxX,b.minY,b.maxY,b.height].every(Number.isFinite)||b.minX>=b.maxX||b.minY>=b.maxY)throw Error('Неверная площадка.');
     platforms.push({...b});
   }
+  function addRamp(b){
+    if(!b||![b.minX,b.maxX,b.minY,b.maxY,b.startHeight,b.endHeight].every(Number.isFinite)||b.minX>=b.maxX||b.minY>=b.maxY)throw Error('Неверный наклонный участок.');
+    platforms.push({...b});
+  }
   function addBoxObstacle(b){
     if(!b||![b.minX,b.maxX,b.minY,b.maxY,b.bottom,b.top].every(Number.isFinite)||b.minX>=b.maxX||b.minY>=b.maxY||b.bottom>=b.top)throw Error('Неверное препятствие.');
     boxes.push({...b});
   }
-  return {addChunk,addPlatform,addBoxObstacle,heights,wallAt,step,get triangleCount(){return chunks.reduce((n,c)=>n+c.ix.length/3,0);}};
+  return {addChunk,addPlatform,addRamp,addBoxObstacle,heights,wallAt,step,get triangleCount(){return chunks.reduce((n,c)=>n+c.ix.length/3,0);}};
 }
 
 // Conservative 3D AABB/frustum + view-space fog plane test. A box is

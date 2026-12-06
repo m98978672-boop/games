@@ -22,3 +22,11 @@ test('3D culling rejects boxes outside the frustum or completely beyond fog',()=
  assert.equal(cityChunkVisible(point(0,15,0),s,1000,1000),true);
  for(const p of [[0,-1,0],[0,45,0],[20,10,0],[0,10,20],[0,10,-20]])assert.equal(cityChunkVisible(point(...p),s,1000,1000),false,JSON.stringify(p));
 });
+
+test('sloped surfaces interpolate, stay bounded, and retain wall and ceiling collision',()=>{
+ const nav=createCityNavigation();assert.throws(()=>nav.addRamp({minX:0,maxX:1,minY:0,maxY:1,startHeight:0,endHeight:Infinity}));
+ nav.addRamp({minX:0,maxX:4,minY:-1,maxY:1,startHeight:0,endHeight:2});
+ assert.deepEqual(nav.step({h:1},2,0),{x:2,y:0,h:1});assert.deepEqual(nav.heights(4,0),[2]);assert.equal(nav.step({h:1},2,2),null);assert.equal(nav.step({h:-1},2,0),null);
+ nav.addBoxObstacle({minX:2.5,maxX:2.7,minY:-1,maxY:1,bottom:0,top:4});assert.equal(nav.step({h:1.25},2.6,0),null);
+ nav.addChunk(flat(2.4));assert.equal(nav.step({h:1},2,0),null);
+});

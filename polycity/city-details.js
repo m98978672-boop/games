@@ -14,6 +14,38 @@ export function bridgeDetails(){
   for(const dz of [-1.25,1.25])box(b.maxX-b.minX-.4,.014,.075,'#d9d4bf',[0,.083,dz]);
   return {id:'city-detail-bridge',x,y,h:b.height-.08,ops};
 }
+// Short measured overlays; heights follow the original approaches. They stop
+// before irregular obstacles and do not claim to repair the connecting streets.
+export const BRIDGE_APPROACHES=Object.freeze([
+  Object.freeze({id:'city-approach-west',points:Object.freeze([[-21.5,9.55],[-20,8.75],[-19,8.25],[-18,7.85],[-17,7.3],[-16,6.85],[-15.5,6.65],[-15,6.5],[-11,6.5]].map(Object.freeze))}),
+  Object.freeze({id:'city-approach-east',points:Object.freeze([[24,6.5],[25.5,6.56],[26,6.68],[27,7.68],[28,8.68],[28.5,8.98],[29,9.48],[30,10.5],[30.5,10.75],[31,10.92]].map(Object.freeze))})
+]);
+export function approachRamps(){return BRIDGE_APPROACHES.flatMap(({points})=>points.slice(1).map(([x,h],i)=>({minX:points[i][0],maxX:x,minY:88.5,maxY:91.5,startHeight:points[i][1],endHeight:h})));}
+// Closed thin prisms are submitted as recipes through RatCore. The same
+// endpoints also define the collision surfaces; the lines sit above them.
+function slopedPrism(x0,x1,h0,h1,z0,z1,thickness,color){
+ const positions=[x0,h0,z0,x0,h0,z1,x1,h1,z1,x1,h1,z0,x0,h0-thickness,z0,x0,h0-thickness,z1,x1,h1-thickness,z1,x1,h1-thickness,z0];
+ const indices=[0,1,2,0,2,3, 4,6,5,4,7,6, 0,4,5,0,5,1, 3,2,6,3,6,7, 0,3,7,0,7,4, 1,5,6,1,6,2];
+ return {tool:'build.indexed',args:{positions,indices,color,stitch:false}};
+}
+export function bridgeApproachDetails(){
+ return BRIDGE_APPROACHES.map(({id,points})=>{
+  const ops=[];
+  for(let i=1;i<points.length;i++){
+   const [x0,h0]=points[i-1],[x1,h1]=points[i];
+   ops.push(slopedPrism(x0,x1,h0,h1,-1.5,1.5,.08,'#4b5050'));
+   for(const z of [-1.25,1.25])ops.push(slopedPrism(x0,x1,h0+.014,h1+.014,z-.0375,z+.0375,.014,'#d9d4bf'));
+   // Continue the bridge's 1.8 m dashes with the same 4 m spacing;
+   // clipping at slope joints preserves the continuous height profile.
+   for(let center=-25;center<=31;center+=4){
+    const a=Math.max(x0,center-.9),b=Math.min(x1,center+.9);if(b-a<.001)continue;
+    const t0=(a-x0)/(x1-x0),t1=(b-x0)/(x1-x0);
+    ops.push(slopedPrism(a,b,h0+(h1-h0)*t0+.014,h0+(h1-h0)*t1+.014,-.055,.055,.014,'#e6dfb8'));
+   }
+  }
+  return {id,x:0,y:90,h:0,ops};
+ });
+}
 export function buildingDetails(){
   const b=BUILDING,x=(b.minX+b.maxX)/2,y=(b.minY+b.maxY)/2,w=b.maxX-b.minX,d=b.maxY-b.minY,height=b.top-b.bottom,ops=[];
   const box=(w,h,d,color,offset)=>ops.push({tool:'build.primitive',args:{shape:'box',w,h,d,color},offset});
