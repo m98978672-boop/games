@@ -18,13 +18,14 @@ export const MENU = { keyboard: [['➕ Создать', '🗂 Каталог'], 
 const ADMIN_MENU = { ...MENU, keyboard: [...MENU.keyboard, ['📊 Статистика']] };
 export const SAFETY = '🛡 Безопасность\nНе передавайте пароли, коды, паспортные и платёжные данные, не платите незнакомцам. Проверяйте ссылки и условия реферальных программ. Рейтинги не подтверждают личность и не гарантируют честность. Можно пожаловаться и остановить диалог. Сообщения проходят через сервер бота; не раскрывайте личные данные. Бот не проверяет выполнение заданий.';
 const idok = value => /^\d{1,15}$/.test(value || '') && +value > 0;
-const chatButtons = id => ({inline_keyboard:[[{text:'✍️ Написать',callback_data:`act:write:${id}`}],[{text:'✅ Завершить',callback_data:`act:done:${id}`},{text:'↩️ Отказаться',callback_data:`act:decline:${id}`}]]});
+const chatButtons = id => ({inline_keyboard:[[{text:'✍️ Написать',callback_data:`act:write:${id}`}],[{text:'🎁 Условия рефералов',callback_data:`act:refsetup:${id}`},{text:'📋 Посмотреть условия',callback_data:`act:showterms:${id}`}],[{text:'✅ Готово',callback_data:`act:done:${id}`},{text:'↩️ Отказаться',callback_data:`act:decline:${id}`}]]});
+const viewButton = id => ({inline_keyboard:[[{text:'📋 Посмотреть условия',callback_data:`act:showterms:${id}`}],[{text:'↩️ Отказаться',callback_data:`act:decline:${id}`}]]});
 const categoryKeyboard = { keyboard: [['🎁 Рефералы','🧪 Тестирование'],['💡 Советы','📚 Учёба'],['🎨 Творчество','📍 Рядом'],['🤝 Другое'],['🎁 Как обменяться','↩️ Меню']], resize_keyboard: true };
 
 export async function handleUpdate(update, db, send, adminId = 0) {
  const cb = update?.callback_query;
  const parsed = typeof cb?.data === 'string' ? cb.data.match(/^rate:(\d{1,15}):([1-5])$/) : null;
- const action = typeof cb?.data === 'string' ? cb.data.match(/^act:(respond|accept|done|decline|confirm|checkref|write):(\d{1,15})$/) : null;
+ const action = typeof cb?.data === 'string' ? cb.data.match(/^act:(respond|accept|done|decline|confirm|checkref|write|refsetup|showterms):(\d{1,15})$/) : null;
  const actionCmd = action?.[1] === 'confirm' ? 'decline_confirm' : action?.[1];
  const m = parsed ? {chat:cb.message?.chat, from:cb.from, text:`/rate ${parsed[1]} ${parsed[2]}`} : action ? {chat:cb.message?.chat, from:cb.from, text:`/${actionCmd} ${action[2]}`} : update?.message;
  if (m?.chat?.type !== 'private' || !Number.isSafeInteger(m?.from?.id) || !Number.isSafeInteger(m?.chat?.id) || typeof m.text !== 'string' || m.chat.id !== m.from.id) return;
@@ -75,7 +76,7 @@ export async function handleUpdate(update, db, send, adminId = 0) {
  }
  if (text === '🛡 Безопасность' || cmd === '/help') return say(SAFETY + '\n\nКоманды диалога: /msg ID текст · /done ID · /stop ID · /rate ID 1–5 · /reportchat ID причина · /severe ID причина · /appeal причина.');
  if (text === '➕ Создать') { await db.clearCompose(user); await db.setDraft(user, 'choose_category', null); return say('📁 Выберите категорию задачи:', categoryKeyboard); }
- if (text === '🎁 Как обменяться' || cmd === '/refhelp') return say('🎁 Реферальный обмен\n1️⃣ Опубликуйте сервис и условия: что делать и какая награда.\n2️⃣ Откликнитесь и дождитесь согласия автора.\n3️⃣ В открытом диалоге нажмите «✍️ Написать» и отправьте сообщение или HTTPS-ссылку.\n4️⃣ Проверьте результат в сервисе, затем оба нажмите «Завершить». Бот не видит регистрацию и не гарантирует бонус. Не используйте сервисы, правила которых запрещают обмен.');
+ if (text === '🎁 Как обменяться' || cmd === '/refhelp') return say('🎁 Реферальный обмен\n1️⃣ Опубликуйте сервис и условия: что делать и какая награда.\n2️⃣ Откликнитесь и дождитесь согласия автора.\n3️⃣ Каждый нажимает «🎁 Условия рефералов» и указывает свою HTTPS-ссылку и задание.\n4️⃣ Когда оба заполнят данные, нажмите «📋 Посмотреть условия». На отказ без штрафа есть 25 секунд после показа условий.\n5️⃣ Выполните задания, проверьте результат в сервисе и оба нажмите «Готово». Бот не видит регистрацию и не гарантирует бонус. Не используйте сервисы, правила которых запрещают обмен.');
  if (text === '🗂 Каталог') { await db.clearCompose(user); await db.clearDraft(user); return say('🗂 Выберите категорию для просмотра:', categoryKeyboard); }
  if (CATEGORIES[text]) {
   const draft = await db.getDraft(user), category = CATEGORIES[text];
@@ -117,8 +118,31 @@ export async function handleUpdate(update, db, send, adminId = 0) {
   const myRank = await db.getRank(user), helperRank = await db.getRank(pending.helper_id);
   if ((myRank <= -10 && helperRank > 0) || (helperRank <= -10 && myRank > 0)) return say('Подбор недоступен из-за ограничения по рангу.');
   const c = await db.acceptConversation(parts[1], user); if (!c) return say('Отклик недоступен или вы не являетесь автором.');
-  await say(`💬 Диалог №${c.id} открыт. Нажмите «✍️ Написать» и отправьте сообщение или реферальную ссылку.\n${SAFETY}`, chatButtons(c.id));
-  try { await send(c.helper_id, `💬 Автор принял отклик! Диалог №${c.id}. Нажмите «✍️ Написать» и отправьте сообщение или реферальную ссылку.\n${SAFETY}`, chatButtons(c.id)); } catch { return say('Не удалось уведомить собеседника.'); }
+  await say(`💬 Диалог №${c.id} открыт. Для реферального обмена каждый должен нажать «🎁 Условия рефералов» и ввести свою ссылку и задание. Общение — кнопкой «✍️ Написать».\n${SAFETY}`, chatButtons(c.id));
+  try { await send(c.helper_id, `💬 Автор принял отклик! Диалог №${c.id}. Для реферального обмена каждый должен нажать «🎁 Условия рефералов» и ввести свою ссылку и задание. Общение — кнопкой «✍️ Написать».\n${SAFETY}`, chatButtons(c.id)); } catch { return say('Не удалось уведомить собеседника.'); }
+  return;
+ }
+ if (cmd === '/refsetup') {
+  if (parts.length !== 2 || !idok(parts[1])) return say('Формат: /refsetup ID');
+  const c = await db.getConversation(parts[1]);
+  if (!c || c.status !== 'active' || ![c.owner_id,c.helper_id].includes(user)) return say('Диалог недоступен.');
+  const task = await db.getTask(c.task_id);
+  if (task?.category !== 'referral') return say('Условия обмена ссылками доступны только в реферальных сделках.');
+  if (c.referral_ready_at) return say('Оба участника уже указали условия. Изменение после этого недоступно.',viewButton(c.id));
+  await db.clearDraft(user); await db.setReferralCompose(user,c.id,'ref_link');
+  return say(`🎁 Сделка №${c.id}. Шаг 1 из 2: отправьте свою реферальную HTTPS-ссылку одним сообщением. Не отправляйте пароли или коды. /cancel — отмена.`);
+ }
+ if (cmd === '/showterms') {
+  if (parts.length !== 2 || !idok(parts[1])) return say('Формат: /showterms ID');
+  const c = await db.getConversation(parts[1]);
+  if (!c || c.status !== 'active' || ![c.owner_id,c.helper_id].includes(user)) return say('Диалог недоступен.');
+  const task = await db.getTask(c.task_id);
+  if (task?.category !== 'referral') return say('Это не реферальная сделка.');
+  if (!c.referral_ready_at) return say('⏳ Условия пока не заполнены обоими участниками.',chatButtons(c.id));
+  const offers = await db.getReferralOffers(c.id), mine = offers.find(o=>o.user_id===user), theirs = offers.find(o=>o.user_id!==user);
+  if (!mine || !theirs) return say('Условия пока недоступны. Попробуйте позже.');
+  await say(`📋 Сделка №${c.id}\n\n👤 Ваше задание для партнёра:\n${mine.terms}\nВаша ссылка: ${mine.link}\n\n🤝 Задание партнёра для вас:\n${theirs.terms}\nСсылка партнёра: ${theirs.link}\n\n⚠️ Ссылки не проверены ботом. Не вводите пароли и коды. После первого показа у вас есть 25 секунд на отказ без штрафа. После повторного показа таймер не обновляется.`,chatButtons(c.id));
+  await db.markReferralViewed(c.id,user);
   return;
  }
  if (cmd === '/write') {
@@ -164,13 +188,13 @@ export async function handleUpdate(update, db, send, adminId = 0) {
   if (parts.length !== 2 || !idok(parts[1])) return say('Формат: /decline ID');
   const c = await db.getConversation(parts[1]);
   if (!c || c.status !== 'active' || ![c.owner_id,c.helper_id].includes(user) || (c.owner_done && c.helper_done)) return say('Незавершённый диалог недоступен.');
-  return say(`↩️ Отказаться от сделки №${c.id}? Первые 3 подтверждённых отказа от активных сделок за 24 часа бесплатны; каждый следующий снижает ранг на 1. Просмотр и отклонение предложений без принятия не штрафуются. При угрозе или мошенничестве используйте /stop ${c.id}: это безопасный выход без штрафа.`, {inline_keyboard:[[{text:'Да, отказаться',callback_data:`act:confirm:${c.id}`}]]});
+  return say(`↩️ Отказаться от сделки №${c.id}? Для реферальной сделки отказ до просмотра условий и в первые 25 секунд после их первого показа бесплатен и не считается в дневной лимит. В остальных случаях первые 3 подтверждённых отказа от активных сделок за 24 часа бесплатны; каждый следующий снижает ранг на 1. Просмотр и отклонение предложений без принятия не штрафуются. При угрозе или мошенничестве используйте /stop ${c.id}: это безопасный выход без штрафа.`, {inline_keyboard:[[{text:'Да, отказаться',callback_data:`act:confirm:${c.id}`}]]});
  }
  if (cmd === '/decline_confirm') {
   if (parts.length !== 2 || !idok(parts[1])) return say('Формат: /decline ID');
   const c = await db.decline(parts[1],user);
   if (!c) return say('Сделка уже закрыта или недоступна; новый отказ не засчитан.');
-  await say(`↩️ Вы отказались от сделки. Отказов за 24 часа: ${c.count}. ${user === adminId ? 'Ранг владельца остаётся ∞.' : c.penalty ? 'Ранг снижен на 1.' : 'Без снижения ранга.'}`);
+  await say(c.grace ? '↩️ Вы отказались от сделки в период ознакомления. Ранг не изменился, отказ не включён в дневной лимит.' : `↩️ Вы отказались от сделки. Отказов за 24 часа: ${c.count}. ${user === adminId ? 'Ранг владельца остаётся ∞.' : c.penalty ? 'Ранг снижен на 1.' : 'Без снижения ранга.'}`);
   try { await send(c.owner_id === user ? c.helper_id : c.owner_id, `↩️ Собеседник отказался от сделки №${c.id}. Ваш ранг не изменился.`, MENU); } catch {} return;
  }
  if (cmd === '/stop') {
@@ -182,6 +206,7 @@ export async function handleUpdate(update, db, send, adminId = 0) {
  if (cmd === '/done') {
   if (parts.length !== 2 || !idok(parts[1])) return say('Формат: /done ID');
   const c = await db.confirmDone(parts[1], user); if (!c) return say('Диалог недоступен или не активен.');
+  if (c.needs_view) return say('Сначала оба участника должны указать ссылки и задания, затем откройте условия кнопкой «Посмотреть условия».',chatButtons(parts[1]));
   const other = c.owner_id === user ? c.helper_id : c.owner_id;
   if (!(c.owner_done && c.helper_done)) {
    await say(c.changed ? '✅ Ваше подтверждение сохранено. Ожидаем второго участника.' : '✅ Вы уже подтвердили. Ожидаем второго участника.');
@@ -226,6 +251,28 @@ export async function handleUpdate(update, db, send, adminId = 0) {
   if (pending) {
    if (!text || text.length > 1000) return say('Сообщение должно быть длиной до 1000 символов. Отмена: /cancel.');
    const c = await db.getConversation(pending.conversation_id);
+   if (pending.mode === 'ref_link' || pending.mode === 'ref_terms') {
+    if (!c || c.status !== 'active' || ![c.owner_id,c.helper_id].includes(user)) { await db.clearCompose(user); return say('Диалог закрыт или недоступен.'); }
+    if (c.referral_ready_at) { await db.clearCompose(user); return say('Условия уже заполнены обоими.',viewButton(c.id)); }
+    if (pending.mode === 'ref_link') {
+     let link; try { link = new URL(text); } catch { return say('Введите одну корректную HTTPS-ссылку. Отмена: /cancel.'); }
+     if (link.protocol !== 'https:' || link.username || link.password || /\s/.test(text)) return say('Нужна HTTPS-ссылка без пробелов, логина и пароля.');
+     await db.setReferralCompose(user,c.id,'ref_terms',text); return say('📝 Шаг 2 из 2: опишите, что должен сделать партнёр (от 3 до 500 символов), включая все подписки и требования. /cancel — отмена.');
+    }
+    if (text.length < 3 || text.length > 500) return say('Опишите условия от 3 до 500 символов. /cancel — отмена.');
+    const result = await db.submitReferral(c.id,user,pending.referral_link,text);
+    if (!result) return say('Не удалось сохранить условия. Проверьте, что диалог открыт, и попробуйте снова.');
+    await db.clearCompose(user);
+    if (result.already_ready) return say('Условия уже заполнены обоими.',viewButton(c.id));
+    const other = c.owner_id === user ? c.helper_id : c.owner_id;
+    if (!result.ready) {
+     await say('✅ Ваша ссылка и условия сохранены. Ждём данные партнёра.');
+     try { await send(other, `🎁 Участник заполнил свои условия для сделки №${c.id}. Теперь нажмите «Условия рефералов» и укажите свои.`,chatButtons(c.id)); } catch {} return;
+    }
+    await say(`🎁 Оба участника указали данные для сделки №${c.id}. Нажмите «Посмотреть условия».`,viewButton(c.id));
+    try { await send(other, `🎁 Оба участника указали данные для сделки №${c.id}. Нажмите «Посмотреть условия».`,viewButton(c.id)); } catch {} return;
+   }
+
    if (!c || c.status !== 'active' || ![c.owner_id,c.helper_id].includes(user)) { await db.clearCompose(user); return say('Диалог закрыт или недоступен.'); }
    const other = c.owner_id === user ? c.helper_id : c.owner_id;
    const warning = /(?:https?:\/\/|www\.)/i.test(text) ? '\n\n⚠️ Ссылка не проверена ботом. Не вводите коды и пароли, проверяйте адрес.' : '';

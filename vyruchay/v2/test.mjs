@@ -57,7 +57,7 @@ const referralConvo={id:77,task_id:1,owner_id:1,helper_id:2,status:'active',owne
 const refusalDb={...db, getConversation:async ()=>referralConvo, decline:async (_id,user)=>{if(![1,2].includes(user)||referralConvo.status!=='active')return null; referralConvo.status='stopped'; declines++; return {...referralConvo,count:declines,penalty:declines>3?1:0};}};
 const ui=[];const uiSend=async (id,text,keyboard)=>ui.push({id,text,keyboard});
 const uiMessage=(id,text)=>handleUpdate({message:{chat:{type:'private',id},from:{id},text}},refusalDb,uiSend);
-await uiMessage(2,'/decline 77');assert.equal(declines,0);assert.match(ui.at(-1).text,/Первые 3/);assert.ok(ui.at(-1).keyboard.inline_keyboard);
+await uiMessage(2,'/decline 77');assert.equal(declines,0);assert.match(ui.at(-1).text,/первые 3/i);assert.ok(ui.at(-1).keyboard.inline_keyboard);
 await uiMessage(3,'/decline_confirm 77');assert.equal(declines,0);
 await handleUpdate({callback_query:{data:'act:confirm:77',from:{id:2},message:{chat:{id:2,type:'private'}}}},refusalDb,uiSend);
 assert.equal(declines,1);assert.match(ui.at(-2).text,/Без снижения/);
