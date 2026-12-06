@@ -1133,6 +1133,58 @@ const vault = createToolGuardVault();
     return studioCtrl;
   }
 
+  // Native image decoding is asynchronous, while ToolGuard's wrapped tools are
+  // synchronous. Keep the decoded pixels in a private WeakMap and pass only an
+  // opaque one-use token to the normal wrapper. No caller can mint raw pixels.
+  const nativeTextureResults = new WeakMap();
+  const finishNativeTexture = wrapTool('build.texImportFast', (args, ctx) => {
+    const result = nativeTextureResults.get(args.token);
+    if (!result) throw new RatCoreError('RC-201', 'Нет проверенного изображения', 'Передай PNG/JPEG в build.texImportFast.');
+    nativeTextureResults.delete(args.token);
+    if (result.error) throw result.error;
+    const image = result.image;
+    if (ctx.dryRun) return { dryRun: true, width: image.width, height: image.height };
+    return mint.mintTexture({ width: image.width, height: image.height, pixels: image.pixels,
+      provenance: { tool: 'build.texImportFast', format: image.format, agentId: ctx.agentId, traceId: ctx.traceId, tick: clock.tick } });
+  });
+  async function importNativeTexture(args = {}, ctx = {}) {
+    // Native support is optional; the existing bounded decoder remains the
+    // fallback for Node, older browsers, or platforms without a 2D canvas.
+    if (typeof createImageBitmap !== 'function' || typeof Blob !== 'function' ||
+        (typeof OffscreenCanvas !== 'function' && typeof document === 'undefined')) {
+      return coreImpl.build.texImport(args, ctx);
+    }
+    const token = {}; let bitmap, bytes;
+    try {
+      // Clone before the asynchronous decode so caller mutation cannot alter
+      // the validated input. Dimensions and compressed length are bounded first.
+      bytes = Uint8Array.from(safeTextureImageBytes(args.bytes));
+      safeTextureImageBytes(bytes); // Revalidate the private copy (including shared inputs).
+      const format = bytes[0] === 137 ? 'png' : 'jpeg';
+      bitmap = await createImageBitmap(new Blob([bytes], { type: format === 'png' ? 'image/png' : 'image/jpeg' }),
+        { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+      const { width, height } = bitmap;
+      if (!width || !height || width > 2048 || height > 2048 || width * height > 2048 * 2048)
+        throw new RatCoreError('RC-204', 'Недопустимый размер текстуры', 'Максимум 2048 × 2048 пикселей.');
+      const canvas = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(width, height) : document.createElement('canvas');
+      canvas.width = width; canvas.height = height;
+      const context = canvas.getContext('2d', { willReadFrequently: true });
+      if (!context) throw new RatCoreError('RC-201', 'Canvas 2D недоступен', 'Используй build.texImport.');
+      context.drawImage(bitmap, 0, 0);
+      const rgba = context.getImageData(0, 0, width, height).data, pixels = new Uint32Array(width * height);
+      for (let i = 0, p = 0; i < pixels.length; i++, p += 4)
+        pixels[i] = (rgba[p] | rgba[p + 1] << 8 | rgba[p + 2] << 16 | rgba[p + 3] << 24) >>> 0;
+      nativeTextureResults.set(token, { image: { width, height, pixels, format } });
+    } catch (error) {
+      // If a browser cannot decode a supported image, preserve the existing
+      // software decoder as a bounded compatibility fallback.
+      if (bytes && !(error instanceof RatCoreError)) return coreImpl.build.texImport({ bytes }, ctx);
+      nativeTextureResults.set(token, { error: error instanceof RatCoreError ? error :
+        new RatCoreError('RC-201', 'Не удалось декодировать изображение', 'Проверь PNG/JPEG.') });
+    } finally { if (bitmap && typeof bitmap.close === 'function') bitmap.close(); }
+    return finishNativeTexture({ token }, ctx);
+  }
+
   // ---------------------------- Уровень 0: Ядровые ветки (Core Always-On) ----------------------------
   const coreImpl = {
     build: {
@@ -2219,6 +2271,7 @@ const vault = createToolGuardVault();
       }),
 
       // Imported images are decoded, bounded, copied and sealed inside RatCore.
+      texImportFast: importNativeTexture,
       texImport: wrapTool('build.texImport', (args, ctx) => {
         const bytes = safeTextureImageBytes(args.bytes);
         const image = decodeImage(bytes);
@@ -4936,6 +4989,7 @@ const vault = createToolGuardVault();
     const undoBefore = undoStack.length;
     for (const step of steps) {
       const [branch, method] = String(step.tool || '').split('.');
+      if (branch === 'build' && method === 'texImportFast') throw new RatCoreError('RC-201', 'Асинхронный импорт нельзя вызвать через pipe', 'Вызови await tools.build.texImportFast отдельно.');
       const fn = tools[branch]?.[method];
       if (typeof fn !== 'function') {
         throw new RatCoreError('RC-104', `Инструмент "${step.tool}" не найден`, 'Вызови tools.discover({ intent }) для поиска нужного метода.');

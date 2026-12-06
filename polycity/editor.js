@@ -11,6 +11,7 @@ import {readCityGeometry} from './city-glb-geometry.js?v=3';
 import {createCityNavigation,cityChunkVisible} from './city-navigation.js?v=3';
 import {readWalker,bakeWalkerFrame} from './walker-model.js';
 import {CITY_WATER_TOP,CITY_WATER_DEPTH,CITY_WATER_SIZE} from './city-water.js';
+import {BRIDGE_DECK,BUILDING_COLLIDER,bridgeDetails,buildingDetails} from './city-details.js';
 
 const $=id=>document.getElementById(id), canvas=$('scene');
 const checked=r=>{if(!r.ok)throw Error(r.error?.message||'Ошибка RatCore');return r.data};
@@ -20,10 +21,12 @@ const baseCars=['sedan','taxi','police','sedanSports','suv'];
 const workshopLabels={facade:'Фасадные детали и ворота',interior:'Инструменты и ящик'};
 let T, scene=emptyScene(), selected=null, manifest=[], serial=0, busy=false;
 let mapIds=[],mapChunks=[],mapTexture=null,mapVisible=false, navigation=null;
-let walkerTexture=null,walkerIds=[],waterId=null;
+let walkerTexture=null,walkerIds=[],waterId=null,detailIds=[];
 const walk={active:false,x:-100,y:-50,h:0,yaw:0,pitch:0,facing:0,phase:0,moving:false,keys:new Set(),last:0,frame:0};
 const loadStatus=(message,percent)=>{$('load-status').textContent=message;$('load-progress').value=percent;};
 const yieldUI=()=>new Promise(resolve=>setTimeout(resolve,0));
+// A cached older engine still supports the bounded synchronous importer.
+const importTexture=async bytes=>checked(typeof T.build.texImportFast==='function'?await T.build.texImportFast({bytes}):T.build.texImport({bytes}));
 const meshes=new Map();
 let camera={angle:35*Math.PI/180,elevation:.55,distance:22,x:0,y:0,h:0};
 const fields=['x','y','h','yaw','scale'];
@@ -103,7 +106,7 @@ function draw(){
     checked(T.look.at({x:x+Math.sin(angle)*horizontal,y:y-Math.cos(angle)*horizontal,h:h+Math.sin(elevation)*distance,targetX:x,targetY:y,targetH:h,fovDeg:mapVisible?55:42}));
   }
   const visibleMap=walk.active?mapChunks.filter(({bounds})=>cityChunkVisible(bounds,view,width,height)).map(c=>c.id):mapIds;
-  const ids=[...(mapVisible?[waterId,...visibleMap]:['editor-grid']),...scene.objects.map(o=>o.id),...extra];
+  const ids=[...(mapVisible?[waterId,...visibleMap,...detailIds]:['editor-grid']),...scene.objects.map(o=>o.id),...extra];
   checked(T.look.renderWebGL2({ids,textureByTag:mapVisible?{'uploaded-city':mapTexture,'walker':walkerTexture}:null,width,height,twoSided:true,bgRgb:mapVisible?[.55,.68,.72]:[.17,.24,.23],fog:walk.active?[28,38]:[0,0],sunDir:[.4,.8,.45]}));
 }
 function focus(){
@@ -151,6 +154,9 @@ for(const k of fields)$(k).addEventListener('change',()=>{
 });
 $('focus').onclick=()=>{if(walk.active)endWalk();else focus()};
 $('map-toggle').onclick=()=>{if(walk.active)endWalk();if(!mapIds.length){notify('Карта ещё не загружена.');return;}mapVisible=!mapVisible;$('map-toggle').textContent=mapVisible?'Скрыть карту / пустая сцена':'Показать карту';renderList();focus();};
+function showDetail(x,y){if(!mapIds.length)return;if(walk.active)endWalk();mapVisible=true;$('map-toggle').textContent='Скрыть карту / пустая сцена';renderList();camera={...camera,x,y,h:10,distance:32,elevation:.65,angle:.6};draw();}
+$('detail-building').onclick=()=>showDetail(-44,20);
+$('detail-bridge').onclick=()=>showDetail(0,90);
 function pan(direction){
  const step=Math.max(1,camera.distance*.045), forward=[-Math.sin(camera.angle),Math.cos(camera.angle)],right=[Math.cos(camera.angle),Math.sin(camera.angle)];
  const d=direction==='forward'?forward:direction==='back'?forward.map(v=>-v):direction==='right'?right:right.map(v=>-v);
@@ -228,7 +234,7 @@ try{
 
 async function loadMap(){
   const overlay=$('loading');overlay.hidden=false;$('load-retry').hidden=true;$('load-skip').hidden=true;
-  const created=[],chunks=[],actors=[];let water=null;
+  const created=[],chunks=[],actors=[],details=[];let water=null;
   try{
     loadStatus('Скачиваем карту…',2);await yieldUI();
     const response=await fetch('assets/uploaded-city.glb');if(!response.ok)throw Error(`Карта недоступна: HTTP ${response.status}`);
@@ -240,7 +246,7 @@ async function loadMap(){
     if(bytes.length!==25122060)throw Error('Файл карты загружен не полностью.');
     const model=readCityGeometry(bytes);if(!model.baseColorBytes||!model.hasUV)throw Error('В карте не найдены цветная текстура или UV.');
     loadStatus('Обрабатываем текстуру города…',27);await yieldUI();
-    const texture=checked(T.build.texImport({bytes:model.baseColorBytes}));
+    const texture=await importTexture(model.baseColorBytes);
     const nav=createCityNavigation();
     let i=0,triangles=0;
     for(const part of model.spatialChunks(5000,24)){
@@ -251,7 +257,7 @@ async function loadMap(){
     loadStatus('Подготавливаем персонажа и воду…',86);await yieldUI();
     const [characterResponse,colorResponse]=await Promise.all([fetch('assets/kenney-walker.glb'),fetch('assets/kenney-walker-colormap.png')]);
     if(!characterResponse.ok||!colorResponse.ok)throw Error('Не удалось загрузить персонажа.');
-    const character=readWalker(await characterResponse.arrayBuffer()),actorTexture=checked(T.build.texImport({bytes:new Uint8Array(await colorResponse.arrayBuffer())}));
+    const character=readWalker(await characterResponse.arrayBuffer()),actorTexture=await importTexture(new Uint8Array(await colorResponse.arrayBuffer()));
     for(let f=0;f<9;f++){
       const mesh=checked(T.build.indexed(bakeWalkerFrame(character,f?'walk':'idle',f?(f-1)*character.animations.walk.duration/8:0))),id=`walker-${f}`;
       checked(T.build.placeEntity({id,mesh,tag:'walker',x:0,y:0,h:0,allowWater:true,allowUnderground:true}));actors.push(id);
@@ -260,12 +266,17 @@ async function loadMap(){
     // so this reversible sea surface cannot cover any original ground or road.
     const sea=checked(T.build.primitive({shape:'box',w:CITY_WATER_SIZE,h:CITY_WATER_DEPTH,d:CITY_WATER_SIZE,color:'#377f91'}));water='city-water';
     checked(T.build.placeEntity({id:water,mesh:sea,x:0,y:0,h:CITY_WATER_TOP-CITY_WATER_DEPTH,allowWater:true,allowUnderground:true}));
-    mapIds=created;mapChunks=chunks;mapTexture=texture;walkerTexture=actorTexture;walkerIds=actors;waterId=water;navigation=nav;mapVisible=true;$('walk-toggle').disabled=false;renderList();
+    for(const spec of [bridgeDetails(),buildingDetails()]){
+      const mesh=checked(T.build.fromRecipe({ops:spec.ops,preserveColors:true,stitch:false}));
+      checked(T.build.placeEntity({id:spec.id,mesh,x:spec.x,y:spec.y,h:spec.h,allowWater:true,allowUnderground:true}));details.push(spec.id);
+    }
+    nav.addPlatform(BRIDGE_DECK);nav.addBoxObstacle(BUILDING_COLLIDER);
+    detailIds=details;mapIds=created;mapChunks=chunks;mapTexture=texture;walkerTexture=actorTexture;walkerIds=actors;waterId=water;navigation=nav;mapVisible=true;$('walk-toggle').disabled=false;$('detail-building').disabled=$('detail-bridge').disabled=false;renderList();
     loadStatus('Передаём карту видеокарте…',90);await yieldUI();focus();
     loadStatus('Город загружен',100);await yieldUI();overlay.hidden=true;
     notify('Карта загружена. Это режим осмотра и расстановки, не готовая игра.');
   }catch(e){
-    for(const id of [...created,...actors,...(water?[water]:[])])T.remove.entity({id});walkerIds=[];walkerTexture=null;waterId=null;mapIds=[];mapChunks=[];mapTexture=null;navigation=null;mapVisible=false;$('walk-toggle').disabled=true;
+    for(const id of [...created,...actors,...details,...(water?[water]:[])])T.remove.entity({id});walkerIds=[];walkerTexture=null;waterId=null;detailIds=[];mapIds=[];mapChunks=[];mapTexture=null;navigation=null;mapVisible=false;$('walk-toggle').disabled=true;$('detail-building').disabled=$('detail-bridge').disabled=true;
     loadStatus('Не удалось загрузить карту: '+e.message,0);$('load-retry').hidden=false;$('load-skip').hidden=false;notify('Карта не загружена: '+e.message);
   }
 }

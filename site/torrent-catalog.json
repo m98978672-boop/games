@@ -6,8 +6,8 @@
     "games": 236,
     "storefront": 20,
     "collection": 216,
-    "files": 2325,
-    "totalBytes": 88121632,
+    "files": 2326,
+    "totalBytes": 88127173,
     "chunks": 534,
     "blockedFiles": 5
   },
@@ -21,11 +21,11 @@
       "play": "polycity/index.html",
       "cover": "polycity/cover.svg",
       "dir": "polycity",
-      "infoHash": "bdbd9a4ba45cdae048b48d1bcb1836250ef7ed24c22b1b5ecf948c2b272efa6c",
-      "totalSize": 33687642,
+      "infoHash": "9203214a083d9d9e533fe9c740bc3772d92fdcbf64711291977e4d3c045db50e",
+      "totalSize": 33693183,
       "chunkSize": 262144,
       "chunkCount": 129,
-      "fileCount": 144,
+      "fileCount": 145,
       "files": [
         {
           "path": "asset-library-loader.js",
@@ -108,14 +108,19 @@
           "sha256": "13df51353878e5ea7a63a5a18e0dd4cb72ba31a8a2722ec6ec3c429ee482069f"
         },
         {
+          "path": "city-details.js",
+          "size": 2580,
+          "sha256": "37e7a9f386f3ab406f5e953eeb76f78b862c1e925db959d24820aba2b2785119"
+        },
+        {
           "path": "city-glb-geometry.js",
           "size": 7439,
           "sha256": "2ef2a8f33c2f830ddc6742b2205a846d69a3880fa0dfa4c2129d9863eb5ae40c"
         },
         {
           "path": "city-navigation.js",
-          "size": 4600,
-          "sha256": "ee29c95b6ee264f5cdea71b959bb44a2429285a51489c72bf88935bb67924c21"
+          "size": 5922,
+          "sha256": "db007877b97761db246019623705c536971b6489c26d4c1139437d980bda8690"
         },
         {
           "path": "city-water.js",
@@ -164,13 +169,13 @@
         },
         {
           "path": "editor.css",
-          "size": 6296,
-          "sha256": "7478c9ea7e575265ce84f24ed4157f1147add141831510f483d3c315be3b8fcf"
+          "size": 6367,
+          "sha256": "a51ca08b76383c2b6456049d5d00efebef34823393e862e896ff32937a805254"
         },
         {
           "path": "editor.js",
-          "size": 26166,
-          "sha256": "b82e753c4b4144fb7703de1760f12bf93ca085f86dd668d88b1854e140a5db06"
+          "size": 27393,
+          "sha256": "d68a11f55b4f0626c021449a8c276afef5a8f0a4b6466bd057b7569aa70fc4e4"
         },
         {
           "path": "ferry.js",
@@ -204,8 +209,8 @@
         },
         {
           "path": "index.html",
-          "size": 6808,
-          "sha256": "12dc906c08e90080881910d6ad7ccaab485d6757392d59ee179126af2ee0a4aa"
+          "size": 7149,
+          "sha256": "1e9c506bec8bb13a3535764ff49efcaf247721a390c62e6325b04d0003c80e3a"
         },
         {
           "path": "indoor-life.js",

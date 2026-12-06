@@ -151,6 +151,7 @@ jobs:
           node ratcore/tests/stage5.mjs
           node ratcore/tests/demo-game.mjs
           node ratcore/tests/texture-bridge.mjs
+          node ratcore/tests/texture-import.mjs
           # Этап 6: скелеты из мешей, мост со служебным трафиком, помощник,
           # запасные пути, нормали и UV. Без этого шага v2 не проверялся в CI.
           node ratcore/tests/stage6.mjs
