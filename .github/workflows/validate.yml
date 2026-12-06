@@ -130,6 +130,8 @@ jobs:
           node ai-modeller/tests/page-calls.mjs
           # ...и полный клик-путь по кнопкам на минимальном DOM.
           node ai-modeller/tests/browser.mjs
+          # ...и контракт клиента Tripo3D (сеть замокана: в CI нет ключей).
+          node ai-modeller/tests/ai.mjs
       - name: Test bridges between RatCore and other engines (route-engine, «Переплёт»)
         run: |
           (cd route-engine && npm test)
