@@ -86,22 +86,25 @@ function makeEl(tag = 'div', id = '') {
 const IDS = [
   'status', 'chips', 'tab-btn-text', 'tab-btn-photo', 'tab-text', 'tab-photo',
   'photo-slots', 'make-text', 'prompt', 'make-photo', 'resolution',
-  'download-gltf', 'download-obj', 'empty-state', 'result',
+  'download-gltf', 'download-obj', 'download-stl', 'result',
   'stat-name', 'stat-source', 'stat-tris', 'stat-verts', 'stat-defects',
-  'stat-watertight', 'defects-report', 'view-front', 'view-iso', 'view-top',
+  'stat-watertight', 'view-front', 'view-iso', 'view-top',
+  'gallery-grid', 'gallery-loading',
 ];
 for (const id of IDS) elements.set(id, makeEl(id.startsWith('view-') ? 'img' : 'div', id));
 
 elements.get('prompt').tagName = 'INPUT';
 elements.get('resolution').tagName = 'SELECT';
 elements.get('resolution').value = '48';
-elements.get('make-text').className = 'btn btn-primary';
-elements.get('make-photo').className = 'btn btn-primary';
-elements.get('download-gltf').className = 'btn btn-primary';
-elements.get('download-obj').className = 'btn';
+elements.get('make-text').className = 'btn-generate';
+elements.get('make-photo').className = 'btn-generate';
+elements.get('download-gltf').className = 'btn-generate btn-small';
+elements.get('download-obj').className = 'btn-ghost btn-small';
+elements.get('download-stl').className = 'btn-ghost btn-small';
+elements.get('result').hidden = true;
 
 const body = makeEl('body');
-const primaryButtons = ['make-text', 'make-photo', 'download-gltf'].map((id) => elements.get(id));
+const primaryButtons = ['make-text', 'make-photo', 'download-gltf', 'download-obj', 'download-stl'].map((id) => elements.get(id));
 
 global.window = global;
 global.document = {
@@ -112,7 +115,7 @@ global.document = {
     return null; // динамические селекты/спаны не нужны этому тесту
   },
   querySelectorAll(sel) {
-    if (sel === '.btn-primary') return primaryButtons;
+    if (sel === '.btn-primary' || sel === '.btn-generate') return primaryButtons;
     return [];
   },
   createElement(tag) {
@@ -131,7 +134,7 @@ global.document = {
 };
 
 class FakeImage {
-  constructor() { this._src = ''; this.onload = null; this.onerror = null; this.width = 1152; this.height = 384; }
+  constructor() { this._src = ''; this.onload = null; this.onerror = null; this.width = 960; this.height = 320; }
   set src(v) { this._src = v; setTimeout(() => { if (this.onload) this.onload(); }, 0); }
   get src() { return this._src; }
 }
@@ -169,8 +172,7 @@ elements.get('prompt').value = 'стул';
 console.log('\n2. Жмём «Сделать 3D»');
 elements.get('make-text').click();
 await flush();
-check('результат показан вместо заглушки', elements.get('result').hidden === false);
-check('заглушка скрыта', elements.get('empty-state').hidden === true);
+check('результат раскрыт', elements.get('result').hidden === false);
 check('в статистике — реальное число треугольников', /^[0-9]+$/.test(elements.get('stat-tris').textContent) && Number(elements.get('stat-tris').textContent) > 50, elements.get('stat-tris').textContent);
 check('оболочка помечена закрытой', /закрытая/.test(elements.get('stat-watertight').textContent), elements.get('stat-watertight').textContent);
 check('снимок лёг в картинку изометрии', String(elements.get('view-iso').src || '').startsWith('data:image/png'), String(elements.get('view-iso').src).slice(0, 40));
@@ -187,6 +189,13 @@ if (downloads[0]) {
 elements.get('download-obj').click();
 check('.OBJ ушёл в скачивание', downloads.length === 2 && downloads[1].name === 'stul.obj', downloads.map((d) => d.name).join(','));
 check('OBJ несёт грани', downloads[1] && /^f /m.test(downloads[1].text), '');
+elements.get('download-stl').click();
+check('.STL ушёл в скачивание', downloads.length === 3 && downloads[2].name === 'stul.stl', downloads.map((d) => d.name).join(','));
+check('STL — solid c гранями', downloads[2] && /^solid /.test(downloads[2].text) && /facet normal/.test(downloads[2].text), '');
+
+console.log('\n4. Галерея: 12 живых карточек после загрузки');
+await flush(120);
+check('12 карточек в сетке', elements.get('gallery-grid').children.length === 12, String(elements.get('gallery-grid').children.length));
 
 console.log(`\n════ ИИ-МОДЕЛЕР (браузерный стенд): ${passed} прошло, ${failed} упало ════`);
 process.exit(failed ? 1 : 0);

@@ -1,40 +1,33 @@
 /* ============================================================
-   ИИ-МОДЕЛЕР — логика одной страницы (ai-modeller/app.js)
-   ------------------------------------------------------------
-   Всё считает RatCore (window.RatCore → бандл ratcore.bundle.js):
-     • «по тексту» — build.auto: имя → самосборка из проверенных
-       примитивов (семейства RU/EN) или детерминированная форма;
-     • «по фото»   — build.photo: силуэты с ракурсов → marching cubes;
-     • просмотр    — build.snapshot: орто-рендер front/iso/top PNG;
-     • выгрузка    — engine.call(threejs, exportGltf | exportObj).
-   Ничего никуда не отправляется: фото и текст остаются в браузере.
+   3DМОДЕЛЕР — логика (ai-modeller/app.js)
+   Как у популярных AI-3D сайтов, только бесплатно и локально:
+     • Текст → 3D   — build.auto (семейства RU/EN + детерминированная сборка)
+     • Фото → 3D    — build.photo (силуэты → marching cubes)
+     • Галерея      — 12 живых моделей, собранных движком при загрузке
+     • Результат    — build.snapshot (front/iso/top), дефекты из авто-проверки
+     • Скачать      — engine.call(threejs, exportGltf|exportObj) + STL из OBJ
+   Ничего никуда не отправляется.
    ============================================================ */
 (function () {
   'use strict';
 
   const $ = (sel) => document.querySelector(sel);
-  const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
+  /* ---------------- состояние ---------------- */
+  const GALLERY = ['стул', 'стол', 'машина', 'дом', 'башня', 'робот', 'колесо', 'бочка', 'ваза', 'дерево', 'мост', 'диван'];
 
   const state = {
-    engine: null,        // экземпляр движка (pack:ai-team)
+    engine: null,
     busy: false,
-    current: null,       // запечатанный меш-хэндл из движка
-    currentName: '',     // имя для скачивания и подписи
-    photoInputs: new Map(), // id слота → { file, view }
+    current: null,
+    currentName: '',
+    galleryMeshes: new Map(), // слово → запечатанный меш (собираем один раз)
+    photoInputs: new Map(),
   };
 
-  /* Слова движка: известные семейства (RU/EN). Всё остальное движок
-     всё равно соберёт — детерминированно по имени. */
-  const CHIPS = ['стул', 'стол', 'машина', 'дом', 'башня', 'робот', 'колесо', 'бочка', 'ваза', 'дерево', 'мост', 'диван'];
-
   const PHOTO_VIEWS = [
-    { value: 'front', label: 'фронт' },
-    { value: 'side', label: 'сбоку' },
-    { value: 'top', label: 'сверху' },
-    { value: 'back', label: 'сзади' },
-    { value: 'left', label: 'слева' },
-    { value: 'right', label: 'справа' },
-    { value: 'bottom', label: 'снизу' },
+    { value: 'front', label: 'фронт' }, { value: 'side', label: 'сбоку' }, { value: 'top', label: 'сверху' },
+    { value: 'back', label: 'сзади' }, { value: 'left', label: 'слева' }, { value: 'right', label: 'справа' }, { value: 'bottom', label: 'снизу' },
   ];
   const PHOTO_SLOTS = [
     { id: 'slot-1', caption: 'Ракурс 1 · основной', view: 'front' },
@@ -43,66 +36,27 @@
     { id: 'slot-4', caption: 'Ракурс 4 · по желанию', view: 'back' },
   ];
 
-  /* ---------------- статус и вспомогательное ---------------- */
-
+  /* ---------------- мелочи ---------------- */
   function setStatus(text, kind) {
     const el = $('#status');
     el.textContent = text;
     el.classList.remove('ok', 'err');
     if (kind) el.classList.add(kind);
   }
-
+  function generateButtons() {
+    return ['#make-text', '#make-photo', '#download-gltf', '#download-obj', '#download-stl']
+      .map((sel) => document.querySelector(sel)).filter(Boolean);
+  }
   function setBusy(flag, note) {
     state.busy = flag;
-    $$('.btn-primary').forEach((b) => { b.disabled = flag; });
+    for (const btn of generateButtons()) btn.disabled = flag;
     if (note) setStatus(note);
   }
 
-  /* Кириллица на диске и в glTF — плохая идея (файловая система, Blender,
-     Godot). Транслитерируем RU→EN перед тем, как чистить строку. */
-  const TRANSLIT = {
-    а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ё:'yo',ж:'zh',з:'z',и:'i',й:'y',к:'k',л:'l',
-    м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'h',ц:'ts',ч:'ch',ш:'sh',
-    щ:'sch',ъ:'',ы:'y',ь:'',э:'e',ю:'yu',я:'ya',
-  };
+  const TRANSLIT = { а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ё:'yo',ж:'zh',з:'z',и:'i',й:'y',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'h',ц:'ts',ч:'ch',ш:'sh',щ:'sch',ъ:'',ы:'y',ь:'',э:'e',ю:'yu',я:'ya' };
   function safeName(text) {
-    const transliterated = String(text || 'model').toLowerCase().split('').map((ch) => TRANSLIT[ch] ?? ch).join('');
-    const cleaned = transliterated.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-    return cleaned || 'model';
-  }
-
-  function formatNumber(n) {
-    if (!Number.isFinite(n)) return '—';
-    return String(Math.round(n * 100) / 100);
-  }
-
-  /* ---------------- движок ---------------- */
-
-  function bootEngine() {
-    return new Promise((resolve, reject) => {
-      if (!window.GamesEngine) {
-        reject(new Error('shared/engine.js не загрузился'));
-        return;
-      }
-      GamesEngine.ready().then((rc) => {
-        try {
-          state.engine = rc.createEngine({ packs: ['pack:ai-team'], seed: 2026 });
-          resolve(state.engine);
-        } catch (err) {
-          try {
-            state.engine = rc.createEngine({});
-            resolve(state.engine);
-          } catch (err2) {
-            reject(err2);
-          }
-        }
-      }).catch(reject);
-    });
-  }
-
-  function tools() {
-    if (!state.engine || !state.engine.tools) throw new Error('Движок не готов');
-    return state.engine.tools;
+    const tr = String(text || 'model').toLowerCase().split('').map((ch) => TRANSLIT[ch] ?? ch).join('');
+    return tr.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'model';
   }
 
   function firstError(res) {
@@ -111,8 +65,27 @@
     return `${e.code || ''} ${e.message || ''}`.trim() + (e.autoFixHint ? ` — ${e.autoFixHint}` : '');
   }
 
-  /* ---------------- картинки для «по фото» ---------------- */
+  /* ---------------- движок ---------------- */
+  function bootEngine() {
+    return new Promise((resolve, reject) => {
+      if (!window.GamesEngine) { reject(new Error('shared/engine.js не загрузился')); return; }
+      GamesEngine.ready().then((rc) => {
+        try {
+          state.engine = rc.createEngine({ packs: ['pack:ai-team'], seed: 2026 });
+          resolve(state.engine);
+        } catch (err) {
+          try { state.engine = rc.createEngine({}); resolve(state.engine); }
+          catch (err2) { reject(err2); }
+        }
+      }).catch(reject);
+    });
+  }
+  const tools = () => {
+    if (!state.engine || !state.engine.tools) throw new Error('Движок не готов');
+    return state.engine.tools;
+  };
 
+  /* ---------------- фото → data-URL ---------------- */
   function fileToPngDataUrl(file, maxDim = 320) {
     return new Promise((resolve, reject) => {
       const url = URL.createObjectURL(file);
@@ -129,16 +102,9 @@
           ctx.fillRect(0, 0, w, h);
           ctx.drawImage(img, 0, 0, w, h);
           resolve(c.toDataURL('image/png'));
-        } catch (err) {
-          reject(err);
-        } finally {
-          URL.revokeObjectURL(url);
-        }
+        } catch (err) { reject(err); } finally { URL.revokeObjectURL(url); }
       };
-      img.onerror = () => {
-        URL.revokeObjectURL(url);
-        reject(new Error(`файл «${file.name}» не читается как картинка`));
-      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error(`файл «${file.name}» не читается как картинка`)); };
       img.src = url;
     });
   }
@@ -151,35 +117,26 @@
       div.innerHTML = `
         <b>${slot.caption}</b>
         <input type="file" accept="image/png,image/jpeg,image/bmp,image/*" data-slot="${slot.id}">
-        <select class="text-input select view-select" data-slot="${slot.id}" aria-label="Ракурс этого файла">
+        <select class="mini-select view-select" data-slot="${slot.id}" aria-label="Ракурс этого файла">
           ${PHOTO_VIEWS.map((v) => `<option value="${v.value}" ${v.value === slot.view ? 'selected' : ''}>${v.label}</option>`).join('')}
         </select>
-        <span class="fname" data-fname="${slot.id}"></span>
-      `;
+        <span class="fname" data-fname="${slot.id}"></span>`;
       host.appendChild(div);
     }
     host.addEventListener('change', (event) => {
       const input = event.target;
-      if (!(input instanceof HTMLInputElement)) return;
+      if (!input || input.tagName !== 'INPUT' || !input.dataset || !input.dataset.slot) return;
       const slotId = input.dataset.slot;
-      if (!slotId) return;
       const file = input.files && input.files[0];
-      const slot = state.photoInputs.get(slotId) || {};
       if (file) {
-        state.photoInputs.set(slotId, { ...slot, file });
-        $(`[data-fname="${slotId}"]`).textContent = file.name;
+        state.photoInputs.set(slotId, { file });
+        const label = host.querySelector(`[data-fname="${slotId}"]`);
+        if (label) label.textContent = file.name;
       } else {
         state.photoInputs.delete(slotId);
-        $(`[data-fname="${slotId}"]`).textContent = '';
+        const label = host.querySelector(`[data-fname="${slotId}"]`);
+        if (label) label.textContent = '';
       }
-    });
-    host.addEventListener('input', (event) => {
-      const select = event.target;
-      if (!(select instanceof HTMLSelectElement)) return;
-      const slotId = select.dataset.slot;
-      if (!slotId) return;
-      const slot = state.photoInputs.get(slotId);
-      if (slot) state.photoInputs.set(slotId, { ...slot, view: select.value });
     });
   }
 
@@ -194,105 +151,84 @@
     return images;
   }
 
-  /* ---------------- просмотр результата ---------------- */
-
-  function sliceSnapshot(dataUrl, count, size) {
+  /* ---------------- снимок в 3 окна ---------------- */
+  function sliceSnapshot(dataUrl, count) {
     return new Promise((resolve, reject) => {
       const img = new Image();
       img.onload = () => {
-        const views = [];
-        const tile = Math.floor(img.width / count);
+        const tiles = [];
+        const tile = Math.floor(img.width / count) || img.width;
         for (let i = 0; i < count; i++) {
           const c = document.createElement('canvas');
           c.width = tile; c.height = img.height;
           const ctx = c.getContext('2d');
           ctx.drawImage(img, -i * tile, 0);
-          views.push(c.toDataURL('image/png'));
+          tiles.push(c.toDataURL('image/png'));
         }
-        resolve(views);
+        resolve(tiles);
       };
       img.onerror = () => reject(new Error('не удалось открыть снимок движка'));
       img.src = dataUrl;
     });
   }
 
+  /* ---------------- рендер результата ---------------- */
   function renderStats(handle, defects, meta) {
     $('#stat-name').textContent = meta.label;
     $('#stat-source').textContent = meta.source;
     $('#stat-tris').textContent = String(handle.triCount ?? '—');
     $('#stat-verts').textContent = String(handle.vertexCount ?? '—');
-
     const defEl = $('#stat-defects');
     const wtEl = $('#stat-watertight');
     if (defects) {
-      defEl.textContent = `дыр ${defects.open ?? 0}, неманифолдных рёбер ${defects.nonManifold ?? 0}`;
+      defEl.textContent = String(defects.open ?? 0);
       defEl.className = defects.watertight ? 'good' : 'bad';
       wtEl.textContent = defects.watertight ? 'закрытая ✓' : 'есть разрывы';
       wtEl.className = defects.watertight ? 'good' : 'bad';
-      const rep = $('#defects-report');
-      rep.hidden = false;
-      rep.textContent = defects.verdict || '';
     } else {
-      defEl.textContent = 'не проверялось';
-      defEl.className = '';
-      wtEl.textContent = '—';
-      wtEl.className = '';
-      $('#defects-report').hidden = true;
+      defEl.textContent = '—'; defEl.className = '';
+      wtEl.textContent = '—'; wtEl.className = '';
     }
   }
 
   async function showResult(handle, defects, meta) {
     state.current = handle;
-    state.currentName = safeName(meta.label);
-
-    $('#empty-state').hidden = true;
+    state.currentName = safeName(meta.fileName || meta.label);
     $('#result').hidden = false;
     renderStats(handle, defects, meta);
 
-    const snap = tools().build.snapshot({ mesh: handle, views: ['front', 'iso', 'top'], size: 384 });
-    const viewsWrap = document.querySelector('.views');
-    if (viewsWrap) viewsWrap.style.display = '';
+    const snap = tools().build.snapshot({ mesh: handle, views: ['front', 'iso', 'top'], size: 320 });
+    const viewsBox = document.querySelector('.result-views');
     if (snap && snap.ok && snap.data && snap.data.dataUrl) {
-      const tiles = await sliceSnapshot(snap.data.dataUrl, 3, 384);
+      if (viewsBox) viewsBox.style.display = '';
+      const tiles = await sliceSnapshot(snap.data.dataUrl, 3);
       $('#view-front').src = tiles[0];
       $('#view-iso').src = tiles[1];
       $('#view-top').src = tiles[2];
     } else {
-      // Снимок не обязателен: модель и так уже собрана, сообщаем об этом.
-      // Картинки без исходника не показываем — битые иконки пугают.
-      // viewsWrap уже объявлен выше — здесь просто прячем тот же контейнер.
-      if (viewsWrap) viewsWrap.style.display = 'none';
-      $('#view-front').removeAttribute('src');
-      $('#view-iso').removeAttribute('src');
-      $('#view-top').removeAttribute('src');
-      const rep = $('#defects-report');
-      rep.hidden = false;
-      rep.textContent = `Снимок не сформировался (${snap && snap.error ? firstError(snap) : 'нет данных'}). Модель при этом собрана — скачивание работает.`;
+      // Снимок не обязателен: модель уже собрана — честно говорим и прячем битые кадры.
+      if (viewsBox) viewsBox.style.display = 'none';
+      setStatus(`Снимок не сформировался (${snap && snap.error ? firstError(snap) : 'нет данных'}). Модель собрана — скачивание работает.`);
     }
   }
 
   /* ---------------- «по тексту» ---------------- */
-
   async function makeFromText() {
     const input = $('#prompt');
     const name = input.value.trim();
-    if (!name) { setStatus('Впиши слово — например «стул» или «ракета».', 'err'); return; }
+    if (!name) { setStatus('Впиши слово — например «стул» или «tower».', 'err'); return; }
     if (state.busy) return;
-    setBusy(true, 'Собираю модель по тексту…');
+    setBusy(true, 'Собираю модель…');
     try {
       const t = tools();
       const res = t.build.auto({ name });
       if (!res || !res.ok) throw new Error(firstError(res));
       const handle = res.data;
       const origin = handle && handle.origin ? handle.origin : null;
-      let source = 'самосборка по имени';
-      if (origin && origin.auto) {
-        source = origin.family
-          ? `семейство «${origin.family}» (${origin.parts} дет.)`
-          : `процедуральная форма · seed ${origin.seed}`;
-      }
-      await showResult(handle, res.defects || null, { label: name, source });
-      setStatus('Готово: модель собрана движком в этом браузере.', 'ok');
+      let source = 'самосборка';
+      if (origin && origin.auto) source = origin.family ? `«${origin.family}»` : `seed ${origin.seed}`;
+      await showResult(handle, res.defects || null, { label: name, fileName: name, source });
+      setStatus('Готово — модель собрана в этом браузере.', 'ok');
     } catch (err) {
       console.error(err);
       setStatus(`Не получилось: ${err.message || err}`, 'err');
@@ -302,11 +238,10 @@
   }
 
   /* ---------------- «по фото» ---------------- */
-
   async function makeFromPhoto() {
     if (state.busy) return;
     const picked = collectPhotoImages();
-    if (!picked.length) { setStatus('Выбери хотя бы одно фото в слот выше.', 'err'); return; }
+    if (!picked.length) { setStatus('Выбери хотя бы одно фото.', 'err'); return; }
     setBusy(true, 'Читаю фото…');
     try {
       const images = [];
@@ -314,19 +249,18 @@
         const dataUrl = await fileToPngDataUrl(item.file, 320);
         images.push({ image: dataUrl, view: item.view });
       }
-      setStatus('Слепляю силуэты (это может занять пару секунд)…');
+      setStatus('Слепляю силуэты…');
       const resolution = Number($('#resolution').value) || 48;
       const t = tools();
       const res = t.build.photo({ images, resolution });
       if (!res || !res.ok) throw new Error(firstError(res));
-
       const handle = res.data && res.data.mesh ? res.data.mesh : res.data;
-      const label = picked.map((p) => p.view).join('+');
       await showResult(handle, res.defects || null, {
-        label: `фото (${label})`,
-        source: `силуэты ${picked.length} ракурс(а/ов) · сетка ${resolution}³`,
+        label: `фото · ${picked.map((p) => p.view).join('+')}`,
+        fileName: 'photo-model',
+        source: `силуэты ${picked.length} ракурс(а/ов)`,
       });
-      setStatus('Готово: модель слеплена с фото на твоём устройстве.', 'ok');
+      setStatus('Готово — модель слеплена с фото на твоём устройстве.', 'ok');
     } catch (err) {
       console.error(err);
       setStatus(`Не получилось: ${err.message || err}`, 'err');
@@ -335,45 +269,173 @@
     }
   }
 
-  /* ---------------- скачивание ---------------- */
+  /* ---------------- галерея ---------------- */
+  async function buildGallery() {
+    const grid = $('#gallery-grid');
+    if (!grid) return;
+    const loading = $('#gallery-loading');
+    if (loading) loading.remove();
 
+    const cards = [];
+    for (const word of GALLERY) {
+      let handle = state.galleryMeshes.get(word);
+      try {
+        if (!handle) {
+          const t = tools();
+          const res = t.build.auto({ name: word });
+          if (res && res.ok) handle = res.data;
+        }
+      } catch (err) { console.warn('галерея: сборка', word, err); }
+      if (!handle) continue;
+      state.galleryMeshes.set(word, handle);
+
+      let thumb = '';
+      try {
+        const t = tools();
+        const snap = t.build.snapshot({ mesh: handle, views: ['iso'], size: 192 });
+        if (snap && snap.ok && snap.data && snap.data.dataUrl) thumb = snap.data.dataUrl;
+      } catch (err) { console.warn('галерея: снимок', word, err); }
+
+      const origin = handle.origin && handle.origin.auto ? handle.origin : null;
+      const meta = `${handle.triCount ?? '—'} трис · ${origin && origin.family ? `«${origin.family}»` : 'процедуральная'}`;
+
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.innerHTML = `
+        ${thumb ? `<img class="card-thumb" src="${thumb}" alt="Модель «${word}»" width="192" height="192">` : '<div class="card-thumb"></div>'}
+        <div class="card-body">
+          <div class="card-name">${word}</div>
+          <div class="card-meta">${meta}</div>
+          <div class="card-actions">
+            <button class="card-btn accent" data-make="${word}">Сделать такую</button>
+            <button class="card-btn" data-gltf="${word}">⭳ glTF</button>
+          </div>
+        </div>`;
+      cards.push(card);
+      grid.appendChild(card);
+      // даём кадру отрисоваться между тяжёлыми вызовами
+      await new Promise((r) => setTimeout(r, 0));
+    }
+
+    grid.addEventListener('click', (event) => {
+      const target = event.target;
+      if (!target || !target.dataset) return;
+      const make = target.dataset.make, gltf = target.dataset.gltf;
+      if (make) {
+        $('#prompt').value = make;
+        activateTab('text');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        makeFromText();
+      } else if (gltf) {
+        const handle = state.galleryMeshes.get(gltf);
+        if (handle) downloadMeshFrom(handle, safeName(gltf), 'gltf');
+      }
+    });
+    if (!cards.length) grid.innerHTML = '<div class="gallery-loading">Галерея не собралась — попробуйте обновить страницу.</div>';
+  }
+
+  /* ---------------- скачивание ---------------- */
   function triggerDownload(filename, text, mime) {
     const blob = new Blob([text], { type: mime });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
+    a.href = url; a.download = filename;
     document.body.appendChild(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 4000);
   }
 
-  function downloadMesh(kind) {
-    if (!state.current) { setStatus('Сначала собери модель.', 'err'); return; }
+  // ASCII STL из OBJ, который движок умеет отдавать штатно: это те же
+  // треугольники, просто другой синтаксис файла. Честный путь без нового op.
+  function objToStl(objText, name) {
+    const verts = [];
+    const tris = [];
+    for (const raw of String(objText).split('\n')) {
+      const p = raw.trim().split(/\s+/);
+      if (p[0] === 'v') verts.push([Number(p[1]), Number(p[2]), Number(p[3])]);
+      else if (p[0] === 'f') {
+        const idx = p.slice(1).map((tok) => {
+          const i = parseInt(String(tok).split('/')[0], 10);
+          return (i > 0 ? i - 1 : verts.length + i);
+        });
+        for (let k = 1; k + 1 < idx.length; k++) tris.push([idx[0], idx[k], idx[k + 1]]);
+      }
+    }
+    if (!verts.length || !tris.length) return null;
+    const v = (i) => verts[i] || [0, 0, 0];
+    const lines = [`solid ${name}`];
+    for (const [a, b, c] of tris) {
+      const A = v(a), B = v(b), C = v(c);
+      const u = [B[0] - A[0], B[1] - A[1], B[2] - A[2]];
+      const w = [C[0] - A[0], C[1] - A[1], C[2] - A[2]];
+      let n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
+      const len = Math.hypot(n[0], n[1], n[2]) || 1;
+      n = [n[0] / len, n[1] / len, n[2] / len];
+      lines.push(
+        `  facet normal ${n[0]} ${n[1]} ${n[2]}`,
+        '    outer loop',
+        `      vertex ${A[0]} ${A[1]} ${A[2]}`,
+        `      vertex ${B[0]} ${B[1]} ${B[2]}`,
+        `      vertex ${C[0]} ${C[1]} ${C[2]}`,
+        '    endloop',
+        '  endfacet',
+      );
+    }
+    lines.push(`endsolid ${name}`);
+    return lines.join('\n') + '\n';
+  }
+
+  function downloadMeshFrom(handle, name, kind) {
     try {
       const t = tools();
-      const name = state.currentName || 'model';
+      if (kind === 'stl') {
+        const obj = t.engine.call({ engine: 'threejs', op: 'exportObj', args: { mesh: handle, name } });
+        if (!obj || !obj.ok) throw new Error(firstError(obj));
+        const stl = objToStl(obj.data && obj.data.text, name);
+        if (!stl) throw new Error('не удалось собрать STL из OBJ');
+        triggerDownload(`${name}.stl`, stl, 'model/stl');
+        setStatus(`Файл ${name}.stl скачан.`, 'ok');
+        return;
+      }
       const op = kind === 'gltf' ? 'exportGltf' : 'exportObj';
-      const res = t.engine.call({ engine: 'threejs', op, args: { mesh: state.current, name } });
+      const res = t.engine.call({ engine: 'threejs', op, args: { mesh: handle, name } });
       if (!res || !res.ok) throw new Error(firstError(res));
       const out = res.data || {};
       if (!out.text) throw new Error('пустой ответ экспорта');
-      if (kind === 'gltf') triggerDownload(`${name}.gltf`, out.text, 'model/gltf+json');
-      else triggerDownload(`${name}.obj`, out.text, 'model/obj');
-      setStatus(`Файл ${name}.${kind === 'gltf' ? 'gltf' : 'obj'} скачан.`, 'ok');
+      triggerDownload(`${name}.${kind === 'gltf' ? 'gltf' : 'obj'}`, out.text, kind === 'gltf' ? 'model/gltf+json' : 'model/obj');
+      setStatus(`Файл скачан.`, 'ok');
     } catch (err) {
       console.error(err);
       setStatus(`Скачивание не удалось: ${err.message || err}`, 'err');
     }
   }
 
-  /* ---------------- запуск ---------------- */
+  function downloadCurrent(kind) {
+    if (!state.current) { setStatus('Сначала собери модель.', 'err'); return; }
+    downloadMeshFrom(state.current, state.currentName || 'model', kind);
+  }
 
+  /* ---------------- вкладки ---------------- */
+  const tabText = () => $('#tab-btn-text');
+  const tabPhoto = () => $('#tab-btn-photo');
+  const paneText = () => $('#tab-text');
+  const panePhoto = () => $('#tab-photo');
+  function activateTab(which) {
+    const isText = which === 'text';
+    tabText().classList.toggle('is-active', isText);
+    tabPhoto().classList.toggle('is-active', !isText);
+    tabText().setAttribute('aria-selected', String(isText));
+    tabPhoto().setAttribute('aria-selected', String(!isText));
+    paneText().hidden = !isText;
+    panePhoto().hidden = isText;
+  }
+
+  /* ---------------- старт ---------------- */
   function init() {
-    // чипы
+    // чипы-примеры в генераторе
     const chipsHost = $('#chips');
-    for (const word of CHIPS) {
+    for (const word of GALLERY) {
       const btn = document.createElement('button');
       btn.className = 'chip';
       btn.type = 'button';
@@ -382,35 +444,26 @@
       chipsHost.appendChild(btn);
     }
 
-    // вкладки
-    const tabText = $('#tab-btn-text'), tabPhoto = $('#tab-btn-photo');
-    const paneText = $('#tab-text'), panePhoto = $('#tab-photo');
-    function activate(which) {
-      const isText = which === 'text';
-      tabText.classList.toggle('is-active', isText);
-      tabPhoto.classList.toggle('is-active', !isText);
-      tabText.setAttribute('aria-selected', String(isText));
-      tabPhoto.setAttribute('aria-selected', String(!isText));
-      paneText.hidden = !isText;
-      panePhoto.hidden = isText;
-    }
-    tabText.addEventListener('click', () => activate('text'));
-    tabPhoto.addEventListener('click', () => activate('photo'));
-
-    buildPhotoSlots();
-
+    $('#tab-btn-text').addEventListener('click', () => activateTab('text'));
+    $('#tab-btn-photo').addEventListener('click', () => activateTab('photo'));
     $('#make-text').addEventListener('click', makeFromText);
     $('#prompt').addEventListener('keydown', (event) => { if (event.key === 'Enter') makeFromText(); });
     $('#make-photo').addEventListener('click', makeFromPhoto);
-    $('#download-gltf').addEventListener('click', () => downloadMesh('gltf'));
-    $('#download-obj').addEventListener('click', () => downloadMesh('obj'));
+    $('#download-gltf').addEventListener('click', () => downloadCurrent('gltf'));
+    $('#download-obj').addEventListener('click', () => downloadCurrent('obj'));
+    $('#download-stl').addEventListener('click', () => downloadCurrent('stl'));
+
+    buildPhotoSlots();
 
     setStatus('Движок загружается…');
     bootEngine().then(() => {
-      setStatus('Движок готов. Текст или фото выше — и вперёд.', 'ok');
+      setStatus('Движок готов — пиши или загружай.', 'ok');
+      buildGallery(); // галерея — уже после готовности движка
     }).catch((err) => {
       console.error(err);
-      setStatus(`Движок не загрузился: ${err.message || err}. Проверь, что рядом лежат shared/engine.js и ratcore/ratcore.bundle.js.`, 'err');
+      setStatus(`Движок не загрузился: ${err.message || err}.`, 'err');
+      const loading = $('#gallery-loading');
+      if (loading) loading.textContent = 'Галерея недоступна: движок не загрузился.';
     });
   }
 
