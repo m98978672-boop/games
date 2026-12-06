@@ -80,6 +80,19 @@ export function verifyMapPlan(doc = document) {
         fail(`${b.id} overlaps water, forest, road or runway at ${x}, ${y}`);
     }
   }
+  // The new natural zones are located on land, outside roads, buildings,
+  // woods and water. This tests their 2D footprints, not gameplay collision.
+  for (const [index, zone] of [get('wetland'), get('meadow')].entries()) {
+    const box = zone.getBBox();
+    for (let x = box.x; x <= box.x + box.width; x++) for (let y = box.y; y <= box.y + box.height; y++) {
+      const p = new DOMPoint(x, y);
+      if (!zone.isPointInFill(p)) continue;
+      if (!islands[index].isPointInFill(p) || !land(p) || forest.some(f => f.isPointInFill(p)) ||
+          roads.some(r => r.isPointInStroke(p)) || bridges.some(b => b.isPointInStroke(p)) ||
+          buildings.some(b => b.isPointInFill(p)) || runway.isPointInStroke(p))
+        fail(`${zone.id} overlaps a road, building, forest or water at ${x}, ${y}`);
+    }
+  }
   for (const quay of [get('quay-1'), get('quay-2')]) {
     if (!islands[0].isPointInFill(quay.getPointAtLength(0)) || land(quay.getPointAtLength(quay.getTotalLength())))
       fail(`${quay.id} must connect the western shore to water`);

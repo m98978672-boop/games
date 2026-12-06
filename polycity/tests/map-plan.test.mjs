@@ -20,7 +20,9 @@ test('план содержит индивидуальные здания и у�
   const buildings = [...svg.matchAll(/id="building-\d+" data-kind="([a-z]+)"/g)].map(m => m[1]);
   assert.ok(buildings.length >= 80);
   for (const kind of ['house','office','warehouse','workshop','factory','airport']) assert.ok(buildings.includes(kind));
-  for (const id of ['tree-symbols','forest-areas','runway','quay-1','quay-2']) assert.match(svg, new RegExp(`id="${id}"`));
+  for (const id of ['tree-symbols','forest-areas','marsh-symbols','meadow-symbols','wetland','meadow','runway','quay-1','quay-2']) assert.match(svg, new RegExp(`id="${id}"`));
   assert.match(svg, /УСЛОВНЫЕ ОБОЗНАЧЕНИЯ/);
   assert.match(svg, /горизонтали холма/);
+  assert.match(svg, /болото/);
+  assert.match(svg, /луг/);
 });
