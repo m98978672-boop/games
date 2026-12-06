@@ -20,6 +20,24 @@ export function verifyMapPlan(doc = document) {
     if (i >= 4 && i <= 6 && !river.isPointInStroke(middle)) fail(`Bridge ${i + 1} must cross the forest river`);
     if (!roads.some(road => road.isPointInStroke(a)) || !roads.some(road => road.isPointInStroke(z)))
       fail(`Bridge ${i + 1} has a disconnected approach`);
+    if (Math.abs(a.y - z.y) > 0.01 || a.x >= z.x) fail(`Bridge ${i + 1} is not aligned with its approach`);
+    // Sample across the full 16-unit deck, not just its centreline. Both
+    // ends must sit on land and every point of water must lie under the deck.
+    for (let dy = -7; dy <= 7; dy++) {
+      const start = new DOMPoint(a.x + .1, a.y + dy), end = new DOMPoint(z.x - .1, z.y + dy);
+      if (!land(start) || !land(end)) fail(`Bridge ${i + 1} has an unsupported edge at y=${a.y + dy}`);
+      for (let x = a.x; x <= z.x; x += .5) {
+        const p = new DOMPoint(x, a.y + dy);
+        if (!land(p) && !b.isPointInStroke(p)) fail(`Bridge ${i + 1} leaves water uncovered`);
+      }
+    }
+    // Avoid long decks painted over solid ground: measured at the centreline.
+    let firstWater = null, lastWater = null;
+    for (let x = a.x; x <= z.x; x += .25) {
+      if (!land(new DOMPoint(x, a.y))) { if (firstWater === null) firstWater = x; lastWater = x; }
+    }
+    if (firstWater === null || firstWater - a.x > 16 || z.x - lastWater > 16)
+      fail(`Bridge ${i + 1} extends too far over land`);
   }
   // Sample centrelines to catch water crossings without an explicit deck.
   for (const road of roads) {

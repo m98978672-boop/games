@@ -6,12 +6,12 @@
  <pattern id="tree-symbols" width="21" height="19" patternUnits="userSpaceOnUse"><path d="M5 4 L2 10 H8 Z M5 10 V13 M15 8 a3 3 0 1 0 0.01 0 M15 11 V14" fill="none" stroke="#245c40" stroke-width="1.35" stroke-linejoin="round"/></pattern>
  <filter id="shadow" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#294c48" flood-opacity=".20"/></filter>
  <style>
- .land{fill:#d8e4bb;stroke:#57786b;stroke-width:3;stroke-linejoin:round}.small-land{fill:#cddfad;stroke:#57786b;stroke-width:3}.town{fill:#e2d3b8;stroke:#a99c83;stroke-width:1.5}.road-base{fill:none;stroke:#a18d72;stroke-width:13;stroke-linejoin:round;stroke-linecap:round}.road{fill:none;stroke:#fff4d9;stroke-width:9;stroke-linejoin:round;stroke-linecap:round}.bridge{fill:none;stroke:#594b3f;stroke-width:16;stroke-linecap:round}.bridge-deck{fill:none;stroke:#f3deab;stroke-width:9;stroke-linecap:round}.number{fill:#fff9e8;stroke:#574f41;stroke-width:2}.n{font:700 15px sans-serif;fill:#293c39;text-anchor:middle}.name{font:700 15px sans-serif;fill:#253e35;text-anchor:middle;paint-order:stroke;stroke:#f1f2dc;stroke-width:4;stroke-linejoin:round}.place{font:13px sans-serif;fill:#354e45;text-anchor:middle;paint-order:stroke;stroke:#f1f2dc;stroke-width:3}.forest{fill:#659461;stroke:#3d764f;stroke-width:2}.forest-label{font:700 13px sans-serif;fill:#fffdf0;text-anchor:middle}.water-label{font:700 12px sans-serif;fill:#276767;letter-spacing:1px;paint-order:stroke;stroke:#b5deda;stroke-width:4;stroke-linejoin:round}.note{font:14px sans-serif;fill:#435e57}.building{stroke:#704d3f;stroke-width:1.1;stroke-linejoin:round}.house{fill:#b56f55}.office{fill:#866b8b}.warehouse{fill:#c18a59}.workshop{fill:#a96748}.factory{fill:#8f7772}.airport{fill:#b99c71}.contour{fill:none;stroke:#9c8463;stroke-width:1.5}.legend{font:14px sans-serif;fill:#304d43}
+ .land{fill:#d8e4bb;stroke:#57786b;stroke-width:3;stroke-linejoin:round}.small-land{fill:#cddfad;stroke:#57786b;stroke-width:3}.town{fill:#e2d3b8;stroke:#a99c83;stroke-width:1.5}.road-base{fill:none;stroke:#a18d72;stroke-width:13;stroke-linejoin:round;stroke-linecap:round}.road{fill:none;stroke:#fff4d9;stroke-width:9;stroke-linejoin:round;stroke-linecap:round}.bridge{fill:none;stroke:#594b3f;stroke-width:16;stroke-linecap:butt}.bridge-deck{fill:none;stroke:#f3deab;stroke-width:9;stroke-linecap:butt}.number{fill:#fff9e8;stroke:#574f41;stroke-width:2}.n{font:700 15px sans-serif;fill:#293c39;text-anchor:middle}.name{font:700 15px sans-serif;fill:#253e35;text-anchor:middle;paint-order:stroke;stroke:#f1f2dc;stroke-width:4;stroke-linejoin:round}.place{font:13px sans-serif;fill:#354e45;text-anchor:middle;paint-order:stroke;stroke:#f1f2dc;stroke-width:3}.forest{fill:#659461;stroke:#3d764f;stroke-width:2}.forest-label{font:700 13px sans-serif;fill:#fffdf0;text-anchor:middle}.water-label{font:700 12px sans-serif;fill:#276767;letter-spacing:1px;paint-order:stroke;stroke:#b5deda;stroke-width:4;stroke-linejoin:round}.note{font:14px sans-serif;fill:#435e57}.building{stroke:#704d3f;stroke-width:1.1;stroke-linejoin:round}.house{fill:#b56f55}.office{fill:#866b8b}.warehouse{fill:#c18a59}.workshop{fill:#a96748}.factory{fill:#8f7772}.airport{fill:#b99c71}.contour{fill:none;stroke:#9c8463;stroke-width:1.5}.legend{font:14px sans-serif;fill:#304d43}
  </style>
 </defs>
 <rect width="1280" height="1035" fill="#e1ebe0"/>
 <rect x="18" y="18" width="1244" height="999" rx="22" fill="#f7f7ee" stroke="#385b53" stroke-width="2"/>
-<text x="45" y="62" font-family="sans-serif" font-weight="bold" font-size="29" fill="#203e37">НОВАЯ КАРТА / СХЕМА 03</text>
+<text x="45" y="62" font-family="sans-serif" font-weight="bold" font-size="29" fill="#203e37">НОВАЯ КАРТА / СХЕМА 04</text>
 <text x="46" y="87" font-family="sans-serif" font-size="16" fill="#58716a">Два больших и два малых острова · неровные берега · север ↑ · масштаб условный</text>
 <g transform="translate(45 110)">
  <rect width="1190" height="630" rx="12" fill="#add8d5"/>
@@ -146,11 +146,11 @@
   <path d="M662 302 Q697 287 722 302 Q770 320 809 302 Q868 283 919 302 L978 302 M662 402 Q692 387 722 402 Q772 418 809 402 Q864 385 919 402 L982 402 M722 125 Q707 213 722 302 Q708 354 722 402 L722 533 M809 112 Q824 207 809 302 Q795 350 809 402 L809 532 M919 130 Q900 217 919 302 Q906 356 919 402 L919 535 M978 344 L1112 344"/>
  </g></g>
  <g class="road"><use href="#roads"/></g>
- <!-- Numbered crossings. Lines extend onto both banks/islands. -->
+ <!-- Decks touch both banks across their full width; roads continue onto the land. -->
  <g class="bridge"><g id="bridges">
-  <path id="bridge-1" data-kind="main" d="M484 170 H638"/><path id="bridge-2" data-kind="main" d="M484 302 H638"/><path id="bridge-3" data-kind="main" d="M484 402 H638"/><path id="bridge-4" data-kind="main" d="M484 500 H638"/>
-  <path id="bridge-5" data-kind="river" d="M257 95 H313"/><path id="bridge-6" data-kind="river" d="M253 151 H309"/><path id="bridge-7" data-kind="river" d="M246 201 H304"/>
-  <path id="bridge-8" data-kind="islet" d="M76 468 H130"/><path id="bridge-9" data-kind="islet" d="M1013 344 H1100"/>
+  <path id="bridge-1" data-kind="main" d="M493 170 H631"/><path id="bridge-2" data-kind="main" d="M493 302 H626"/><path id="bridge-3" data-kind="main" d="M491 402 H630"/><path id="bridge-4" data-kind="main" d="M490 500 H627"/>
+  <path id="bridge-5" data-kind="river" d="M261 95 H298"/><path id="bridge-6" data-kind="river" d="M260 151 H291"/><path id="bridge-7" data-kind="river" d="M253 201 H288"/>
+  <path id="bridge-8" data-kind="islet" d="M92 468 H118"/><path id="bridge-9" data-kind="islet" d="M1024 344 H1076"/>
  </g></g>
  <g class="bridge-deck"><use href="#bridges"/></g>
  <!-- Forest clusters and mini-mountain. -->
@@ -164,8 +164,8 @@
  <path id="runway" d="M840 458 h62" stroke="#56645a" stroke-width="13"/><path d="M844 458 h54" stroke="#f6f3df" stroke-width="2" stroke-dasharray="8 6"/>
  <g stroke="#a27652" stroke-width="6" stroke-linecap="square"><path id="quay-1" d="M481 235 H527"/><path id="quay-2" d="M475 270 H519"/></g>
  <!-- Counters offset off the deck so approaches remain visible. -->
- <g><circle class="number" cx="559" cy="150" r="14"/><circle class="number" cx="559" cy="282" r="14"/><circle class="number" cx="559" cy="382" r="14"/><circle class="number" cx="559" cy="480" r="14"/><circle class="number" cx="285" cy="75" r="14"/><circle class="number" cx="281" cy="131" r="14"/><circle class="number" cx="275" cy="181" r="14"/><circle class="number" cx="105" cy="448" r="14"/><circle class="number" cx="1060" cy="324" r="14"/></g>
- <g class="n"><text x="559" y="155">1</text><text x="559" y="287">2</text><text x="559" y="387">3</text><text x="559" y="485">4</text><text x="285" y="80">5</text><text x="281" y="136">6</text><text x="275" y="186">7</text><text x="105" y="453">8</text><text x="1060" y="329">9</text></g>
+ <g><circle class="number" cx="559" cy="150" r="14"/><circle class="number" cx="559" cy="282" r="14"/><circle class="number" cx="559" cy="382" r="14"/><circle class="number" cx="559" cy="480" r="14"/><circle class="number" cx="280" cy="75" r="14"/><circle class="number" cx="276" cy="131" r="14"/><circle class="number" cx="271" cy="181" r="14"/><circle class="number" cx="105" cy="448" r="14"/><circle class="number" cx="1050" cy="324" r="14"/></g>
+ <g class="n"><text x="559" y="155">1</text><text x="559" y="287">2</text><text x="559" y="387">3</text><text x="559" y="485">4</text><text x="280" y="80">5</text><text x="276" y="136">6</text><text x="271" y="186">7</text><text x="105" y="453">8</text><text x="1050" y="329">9</text></g>
 </g>
 <g font-family="sans-serif" fill="#304d43"><text x="50" y="782" font-size="17" font-weight="bold">МОСТЫ И МАРШРУТЫ</text><text x="50" y="810" font-size="15">1–4 между большими островами</text><text x="365" y="810" font-size="15">5–7 через Лесную реку</text><text x="650" y="810" font-size="15">8–9 на малые острова</text><text x="948" y="810" font-size="15">А–Д — пять лесов</text></g>
 <g class="legend">
