@@ -1,5 +1,18 @@
 // Логика второй версии. db и send — серверные зависимости; identity берётся только из Telegram webhook.
 export const CATEGORIES = { '🎁 Рефералы': 'referral', '🧪 Тестирование': 'testing', '💡 Советы': 'advice', '🤝 Другое': 'other' };
+export const OWNER_RANK = 2147483647;
+export function ratRank(rank) {
+ if (rank === OWNER_RANK) return {title:'👑 Главный Крыс', value:'∞'};
+ if (rank <= -10) return {title:'🐀 Крыса-одиночка', value:String(rank)};
+ if (rank < 0) return {title:'🐾 Осторожный крысёныш', value:String(rank)};
+ const value = rank > 0 ? `+${rank}` : '0';
+ if (rank < 5) return {title:'🐭 Крысёнок', value};
+ if (rank < 15) return {title:'🧀 Сырный искатель', value};
+ if (rank < 30) return {title:'🐀 Крыс-помощник', value};
+ if (rank < 60) return {title:'🛡 Хранитель норы', value};
+ if (rank < 100) return {title:'👑 Вожак стаи', value};
+ return {title:'🌟 Легендарный Крыс', value};
+}
 const labels = Object.fromEntries(Object.entries(CATEGORIES).map(([label, code]) => [code, label]));
 export const MENU = { keyboard: [['➕ Создать', '🗂 Каталог'], ['💬 Мои диалоги', '📋 Мои просьбы'], ['🏅 Мой ранг', '🛡 Безопасность']], resize_keyboard: true };
 const ADMIN_MENU = { ...MENU, keyboard: [...MENU.keyboard, ['📊 Статистика']] };
@@ -55,7 +68,10 @@ export async function handleUpdate(update, db, send, adminId = 0) {
  if (cmd === '/start' || cmd === '/cancel' || text === '↩️ Меню') {
   await db.clearDraft(user); return say('✨ Добро пожаловать в «Выручай»!\nНаходи помощников, обменивайся приглашениями и общайся через бота.\n\n' + SAFETY);
  }
- if (text === '🏅 Мой ранг') { const rank = await db.getRank(user); return say(`🏅 Ваш ранг: ${rank >= 0 ? '+' : ''}${rank}\nЗа оценки после взаимного завершения: 1★ −2, 2★ −1, 3★ 0, 4★ +1, 5★ +2. При ранге −10 и ниже каталог показывает участников с рангом не выше 0. Первые 3 подтверждённых отказа за 24 часа — бесплатно, каждый следующий −1.`); }
+ if (text === '🏅 Мой ранг') {
+  const rank = await db.getRank(user), r = ratRank(rank);
+  return say(`🏅 Ваш ранг: ${r.value}\n${r.title}\n\n${rank === OWNER_RANK ? 'Твой ранг владельца бесконечен. ' : ''}За оценки после взаимного завершения: 1★ −2, 2★ −1, 3★ 0, 4★ +1, 5★ +2. При ранге −10 и ниже каталог показывает участников с рангом не выше 0. Первые 3 подтверждённых отказа за 24 часа — бесплатно, каждый следующий −1.\n\nЗвания: −10 и ниже — Крыса-одиночка; −9…−1 — Осторожный крысёныш; 0…4 — Крысёнок; 5…14 — Сырный искатель; 15…29 — Крыс-помощник; 30…59 — Хранитель норы; 60…99 — Вожак стаи; от 100 — Легендарный Крыс.`);
+ }
  if (text === '🛡 Безопасность' || cmd === '/help') return say(SAFETY + '\n\nКоманды диалога: /msg ID текст · /done ID · /stop ID · /rate ID 1–5 · /reportchat ID причина · /severe ID причина · /appeal причина.');
  if (text === '➕ Создать') { await db.setDraft(user, 'choose_category', null); return say('📁 Выберите категорию задачи:', categoryKeyboard); }
  if (text === '🎁 Как обменяться' || cmd === '/refhelp') return say('🎁 Реферальный обмен\n1️⃣ Опубликуйте сервис и условия: что делать и какая награда.\n2️⃣ Откликнитесь и дождитесь согласия автора.\n3️⃣ Обменивайтесь HTTPS-ссылками через /referral ID ссылка и общайтесь через /msg ID текст.\n4️⃣ Проверьте результат в сервисе, затем оба нажмите «Завершить». Бот не видит регистрацию и не гарантирует бонус. Не используйте сервисы, правила которых запрещают обмен.');
@@ -68,7 +84,7 @@ export async function handleUpdate(update, db, send, adminId = 0) {
   if (category === 'referral') await say('🎁 Рефералы: обменивайтесь только добровольно и соблюдайте правила сервисов. Инструкция: /refhelp');
   const scores = await Promise.all(tasks.map(task => db.getRating(task.owner_id)));
   for (let i=0;i<tasks.length;i+=5) {
-   const chunk = tasks.slice(i,i+5), entries = chunk.map((task,j) => `${text} · №${task.id}\n${task.description}\n⭐ ${ratingText(scores[i+j])} · ранг ${task.rank >= 0 ? '+' : ''}${task.rank ?? 0}`);
+   const chunk = tasks.slice(i,i+5), entries = chunk.map((task,j) => `${text} · №${task.id}\n${task.description}\n⭐ ${ratingText(scores[i+j])} · ${ratRank(task.rank ?? 0).title} (${ratRank(task.rank ?? 0).value})`);
    await say(entries.join('\n\n') + '\n\nЖалоба после диалога: /reportchat ID причина', {inline_keyboard:chunk.map(task => [{text:`🤝 Откликнуться №${task.id}`,callback_data:`act:respond:${task.id}`}])});
   }
   return;
@@ -146,7 +162,7 @@ export async function handleUpdate(update, db, send, adminId = 0) {
   if (parts.length !== 2 || !idok(parts[1])) return say('Формат: /decline ID');
   const c = await db.decline(parts[1],user);
   if (!c) return say('Сделка уже закрыта или недоступна; новый отказ не засчитан.');
-  await say(`↩️ Вы отказались от сделки. Отказов за 24 часа: ${c.count}. ${c.penalty ? 'Ранг снижен на 1.' : 'Без снижения ранга.'}`);
+  await say(`↩️ Вы отказались от сделки. Отказов за 24 часа: ${c.count}. ${user === adminId ? 'Ранг владельца остаётся ∞.' : c.penalty ? 'Ранг снижен на 1.' : 'Без снижения ранга.'}`);
   try { await send(c.owner_id === user ? c.helper_id : c.owner_id, `↩️ Собеседник отказался от сделки №${c.id}. Ваш ранг не изменился.`, MENU); } catch {} return;
  }
  if (cmd === '/stop') {

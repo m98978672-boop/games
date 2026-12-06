@@ -84,3 +84,10 @@ await msg(12,'Нужен обмен приглашениями для серви
 assert.equal(tasks.at(-1).owner_id,12);assert.equal(tasks.at(-1).category,'referral');
 assert.ok(out.slice(messagesBefore).every(item => [11,12].includes(item.id)));
 console.log('v2: parallel users keep drafts and responses isolated');
+// Rat titles cover thresholds without gaps; the reserved owner rank is displayed as infinity.
+const {ratRank,OWNER_RANK}=await import('./core.mjs');
+for (const [score,title] of [[-11,'одиночка'],[-10,'одиночка'],[-9,'Осторожный'],[-1,'Осторожный'],[0,'Крысёнок'],[4,'Крысёнок'],[5,'Сырный'],[14,'Сырный'],[15,'помощник'],[29,'помощник'],[30,'Хранитель'],[59,'Хранитель'],[60,'Вожак'],[99,'Вожак'],[100,'Легендарный']]) assert.match(ratRank(score).title,new RegExp(title));
+assert.equal(ratRank(OWNER_RANK).value,'∞');assert.match(ratRank(OWNER_RANK).title,/Главный Крыс/);
+const ownerOut=[];await handleUpdate({message:{chat:{type:'private',id:5896173336},from:{id:5896173336},text:'🏅 Мой ранг'}},{...db,getRank:async ()=>OWNER_RANK},async(_id,text)=>ownerOut.push(text),5896173336);
+assert.match(ownerOut[0],/∞/);assert.match(ownerOut[0],/Главный Крыс/);
+console.log('v2: rat title thresholds and infinite owner rank OK');
