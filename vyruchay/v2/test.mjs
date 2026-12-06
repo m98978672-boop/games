@@ -148,3 +148,12 @@ const normal=[];const normalDb={...db,getConversation:async ()=>({id:410,task_id
 await handleUpdate({message:{chat:{id:41,type:'private'},from:{id:41},text:'/accept 410'}},normalDb,async(id,text)=>normal.push({id,text}));
 assert.equal(normal.length,2);assert.match(normal[0].text,/Обсудите задачу/);assert.doesNotMatch(normal[1].text,/оба участника нажимают/i);
 console.log('non-referral dialogue: no irrelevant referral instructions OK');
+// Personal request cards show the correct close action; foreign users cannot close them.
+const cards=[];const cardSend=async(id,text,keyboard)=>cards.push({id,text,keyboard});
+const cardTask={id:976,owner_id:501,category:'advice',description:'Нужен дружеский совет',status:'open'};tasks.push(cardTask);
+await handleUpdate({message:{chat:{id:501,type:'private'},from:{id:501},text:'📋 Мои просьбы'}},db,cardSend);
+assert.match(cards.at(-1).text,/🟢 Открыт/);assert.equal(cards.at(-1).keyboard.inline_keyboard[0][0].callback_data,'act:close:976');
+const closeTap=id=>handleUpdate({callback_query:{from:{id},data:'act:close:976',message:{chat:{id,type:'private'}}}},db,cardSend);
+await closeTap(502);assert.equal(cardTask.status,'open');await closeTap(501);assert.equal(cardTask.status,'closed');await closeTap(501);assert.match(cards.at(-1).text,/не найдена/);
+await handleUpdate({message:{chat:{id:501,type:'private'},from:{id:501},text:'📋 Мои просьбы'}},db,cardSend);assert.match(cards.at(-1).text,/⚪ Закрыт/);
+console.log('personal request cards: visible status, close action and ownership OK');

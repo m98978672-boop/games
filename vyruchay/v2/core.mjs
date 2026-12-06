@@ -25,12 +25,15 @@ const referralValueOk = value => {
 const idok = value => /^\d{1,15}$/.test(value || '') && +value > 0;
 const chatButtons = id => ({inline_keyboard:[[{text:'✍️ Написать',callback_data:`act:write:${id}`}],[{text:'🎁 Условия рефералов',callback_data:`act:refsetup:${id}`},{text:'📋 Посмотреть условия',callback_data:`act:showterms:${id}`}],[{text:'✅ Готово',callback_data:`act:done:${id}`},{text:'↩️ Отказаться',callback_data:`act:decline:${id}`}],[{text:'🚩 Пожаловаться',callback_data:`act:reportinfo:${id}`},{text:'🛑 Остановить',callback_data:`act:stopask:${id}`}]]});
 const viewButton = id => ({inline_keyboard:[[{text:'📋 Посмотреть условия',callback_data:`act:showterms:${id}`}],[{text:'↩️ Отказаться',callback_data:`act:decline:${id}`}]]});
-const categoryChoices = mode => ({inline_keyboard: Object.entries(CATEGORIES).map(([label,code]) => [{text:`${mode === 'create' ? '➕' : '🔎'} ${label}`, callback_data:`category:${mode}:${code}`}])});
+const categoryChoices = mode => {
+ const items = Object.entries(CATEGORIES).map(([label,code]) => ({text:`${mode === 'create' ? '➕' : '🔎'} ${label}`, callback_data:`category:${mode}:${code}`}));
+ return {inline_keyboard: Array.from({length:Math.ceil(items.length/2)},(_,i)=>items.slice(i*2,i*2+2))};
+};
 
 export async function handleUpdate(update, db, send, adminId = 0) {
  const cb = update?.callback_query;
  const parsed = typeof cb?.data === 'string' ? cb.data.match(/^rate:(\d{1,15}):([1-5])$/) : null;
- const action = typeof cb?.data === 'string' ? cb.data.match(/^act:(respond|accept|done|decline|confirm|checkref|write|refsetup|showterms|reportinfo|stopask|stopnow|back):(\d{1,15})$/) : null;
+ const action = typeof cb?.data === 'string' ? cb.data.match(/^act:(respond|accept|done|decline|confirm|checkref|write|refsetup|showterms|reportinfo|stopask|stopnow|back|close):(\d{1,15})$/) : null;
  const categoryAction = typeof cb?.data === 'string' ? cb.data.match(/^category:(create|catalog):(referral|testing|advice|learning|creative|local|other)$/) : null;
  const actionCmd = action?.[1] === 'confirm' ? 'decline_confirm' : action?.[1];
  const m = parsed ? {chat:cb.message?.chat, from:cb.from, text:`/rate ${parsed[1]} ${parsed[2]}`} : action ? {chat:cb.message?.chat, from:cb.from, text:`/${actionCmd} ${action[2]}`} : categoryAction ? {chat:cb.message?.chat,from:cb.from,text:labels[categoryAction[2]]} : update?.message;
@@ -87,7 +90,7 @@ export async function handleUpdate(update, db, send, adminId = 0) {
    bonusText = user === adminId ? '\n🎁 Приглашение принято. Ранг владельца остаётся ∞.' : '\n🎁 Вы пришли по приглашению: +1 к рангу!';
    try { await send(startBonus.inviter, `🎉 По вашей ссылке присоединился новый участник! ${startBonus.inviter === adminId ? 'Ваш ранг остаётся ∞.' : '+1 к вашему рангу.'}`, MENU); } catch {}
   }
-  return say('✨ Добро пожаловать в «Выручай»!\nНаходи помощников, обменивайся приглашениями и общайся через бота.' + bonusText + '\n\n' + SAFETY);
+  return say((cmd === '/start' ? '🐭 Добро пожаловать в «Выручай»!\n\n📝 Подай запрос — расскажи, что тебе нужно.\n🔎 Найди запрос — предложи помощь другому.\n💬 Общайся и договаривайся прямо здесь.' : '🐾 Готово! Возвращаемся в главное меню.') + bonusText + '\n\n' + SAFETY);
  }
  if (text === '🎁 Пригласить друга' || cmd === '/invite') {
   return say(`🎁 Приглашайте друзей в «Выручай»!\n\nВаша личная ссылка:\nhttps://t.me/newsmiras_bot?start=invite_${user}\n\nКогда новый участник впервые запустит бота по вашей ссылке, вы оба получите +1 к рангу. Повторные приглашения и самоприглашение не засчитываются. Для владельца ранг остаётся ∞.\n\nНе передавайте коды входа и пароли.`);
@@ -97,9 +100,9 @@ export async function handleUpdate(update, db, send, adminId = 0) {
   return say(`🏅 Ваш ранг: ${r.value}\n${r.title}\n\n${rank === OWNER_RANK ? 'Твой ранг владельца бесконечен. ' : ''}Бонусы за приглашения добавляются к рангу. За оценки после взаимного завершения: 1★ −2, 2★ −1, 3★ 0, 4★ +1, 5★ +2. При ранге −10 и ниже каталог показывает участников с рангом не выше 0. Первые 3 подтверждённых отказа за 24 часа — бесплатно, каждый следующий −1.\n\nЗвания: −10 и ниже — Крыса-одиночка; −9…−1 — Осторожный крысёныш; 0…4 — Крысёнок; 5…14 — Сырный искатель; 15…29 — Крыс-помощник; 30…59 — Хранитель норы; 60…99 — Вожак стаи; от 100 — Легендарный Крыс.`);
  }
  if (text === '🛡 Безопасность' || cmd === '/help') return say(SAFETY + '\n\nКоманды диалога: /msg ID текст · /done ID · /stop ID · /rate ID 1–5 · /reportchat ID причина · /severe ID причина · /appeal причина.');
- if (text === '➕ Создать' || text === '📝 Подать запрос') { await db.clearCompose(user); await db.setDraft(user, 'choose_category', null); return say('➕ СОЗДАТЬ ОБЪЯВЛЕНИЕ\nВыберите тип своего объявления. Затем бот поможет заполнить его по шагам:', categoryChoices('create')); }
+ if (text === '➕ Создать' || text === '📝 Подать запрос') { await db.clearCompose(user); await db.setDraft(user, 'choose_category', null); return say('📝 СОЗДАТЬ ОБЪЯВЛЕНИЕ\n━━━━━━━━━━━━━━\nВыбери категорию — дальше я помогу заполнить запрос по шагам.\n\n↩️ Отменить ввод можно командой /cancel.', categoryChoices('create')); }
  if (text === '🎁 Как обменяться' || cmd === '/refhelp') return say('🎁 Как обменяться рефералами\n\n1️⃣ Нажмите «📝 Подать запрос» → «🎁 Рефералы», отправьте свою ссылку или реферальный код и условия.\n2️⃣ Дождитесь отклика и примите его. Партнёр тоже отправит свою ссылку или реферальный код и условия.\n3️⃣ Когда оба всё заполнят, откройте условия и решите, подходит ли обмен. После показа есть 25 секунд на бесплатный отказ.\n4️⃣ Выполните задания и оба нажмите «✅ Готово».\n\nМожно общаться в диалоге. Бот не проверяет выполнение или начисление бонуса. Проверяйте ссылки и правила сервисов.');
- if (text === '🗂 Каталог' || text === '🔎 Найти запрос') { await db.clearCompose(user); await db.clearDraft(user); return say('🗂 КАТАЛОГ ОБЪЯВЛЕНИЙ\nВыберите, что хотите найти. Здесь показаны объявления других людей:', categoryChoices('catalog')); }
+ if (text === '🗂 Каталог' || text === '🔎 Найти запрос') { await db.clearCompose(user); await db.clearDraft(user); return say('🔎 КАТАЛОГ ОБЪЯВЛЕНИЙ\n━━━━━━━━━━━━━━\nВыбери категорию и найди запросы других участников. Откликнуться можно кнопкой под объявлением 🤝', categoryChoices('catalog')); }
  if (CATEGORIES[text]) {
   const draft = await db.getDraft(user), category = CATEGORIES[text];
   if (categoryAction?.[1] === 'create' && draft?.state !== 'choose_category') return say('⏳ Эта кнопка создания устарела. Нажмите «📝 Подать запрос», чтобы начать заново.');
@@ -110,14 +113,14 @@ export async function handleUpdate(update, db, send, adminId = 0) {
   if (category === 'referral') await say('🎁 Рефералы: обменивайтесь только добровольно и соблюдайте правила сервисов. Инструкция: /refhelp');
   const scores = await Promise.all(tasks.map(task => task.rating_count == null ? db.getRating(task.owner_id) : {count:Number(task.rating_count),average:Number(task.rating_average)}));
   for (let i=0;i<tasks.length;i+=5) {
-   const chunk = tasks.slice(i,i+5), entries = chunk.map((task,j) => `${text} · №${task.id}\n${task.description}\n⭐ ${ratingText(scores[i+j])} · ${ratRank(task.rank ?? 0).title} (${ratRank(task.rank ?? 0).value})`);
-   await say(entries.join('\n\n') + '\n\nЖалоба после диалога: /reportchat ID причина', {inline_keyboard:chunk.map(task => [{text:`🤝 Откликнуться №${task.id}`,callback_data:`act:respond:${task.id}`}])});
+   const chunk = tasks.slice(i,i+5), entries = chunk.map((task,j) => `${text} · запрос №${task.id}\n${task.description}\n\n⭐ ${ratingText(scores[i+j])}\n${ratRank(task.rank ?? 0).title} · ранг ${ratRank(task.rank ?? 0).value}`);
+   await say(entries.join('\n\n──────────────\n\n') + '\n\n👇 Выберите запрос, чтобы откликнуться.', {inline_keyboard:chunk.map(task => [{text:`🤝 Откликнуться №${task.id}`,callback_data:`act:respond:${task.id}`}])});
   }
   return;
  }
  if (text === '📋 Мои просьбы') {
   const rows = await db.listOwnTasks(user); if (!rows.length) return say('📭 У вас пока нет просьб.');
-  for (const task of rows) await say(`${labels[task.category] || '🤝 Другое'} · №${task.id} · ${task.status === 'open' ? 'открыта' : 'закрыта'}\n${task.description}\n/close ${task.id}`); return;
+  for (const task of rows) await say(`${labels[task.category] || '🤝 Другое'} · запрос №${task.id}\n${task.status === 'open' ? '🟢 Открыт для откликов' : '⚪ Закрыт'}\n\n${task.description}`, task.status === 'open' ? {inline_keyboard:[[{text:'🔒 Закрыть запрос',callback_data:`act:close:${task.id}`}]]} : MENU); return;
  }
  if (text === '💬 Мои диалоги') {
   const rows = await db.listConversations(user); if (!rows.length) return say('💬 У вас пока нет диалогов.');
