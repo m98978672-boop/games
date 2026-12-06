@@ -6,8 +6,8 @@
     "games": 236,
     "storefront": 20,
     "collection": 216,
-    "files": 2319,
-    "totalBytes": 88006538,
+    "files": 2320,
+    "totalBytes": 88018619,
     "chunks": 534,
     "blockedFiles": 5
   },
@@ -21,11 +21,11 @@
       "play": "polycity/index.html",
       "cover": "polycity/cover.svg",
       "dir": "polycity",
-      "infoHash": "dfd73d1fbe574c111e5c234d4f3e1d933d02fcf5efd3e83aa481f43ed17d0cd7",
-      "totalSize": 33572548,
+      "infoHash": "a4e691e06ed1c0095a960fb7b7aa3ad55570ad0351dcf2ed461d7d63fd988301",
+      "totalSize": 33584629,
       "chunkSize": 262144,
       "chunkCount": 129,
-      "fileCount": 138,
+      "fileCount": 139,
       "files": [
         {
           "path": "asset-library-loader.js",
@@ -99,8 +99,13 @@
         },
         {
           "path": "city-glb-geometry.js",
-          "size": 5993,
-          "sha256": "4202e6cbbe105487d1039204e27091e13799d5014cbcf04f9a00ea813cea84e0"
+          "size": 7439,
+          "sha256": "2ef2a8f33c2f830ddc6742b2205a846d69a3880fa0dfa4c2129d9863eb5ae40c"
+        },
+        {
+          "path": "city-navigation.js",
+          "size": 4600,
+          "sha256": "ee29c95b6ee264f5cdea71b959bb44a2429285a51489c72bf88935bb67924c21"
         },
         {
           "path": "contracts.js",
@@ -144,13 +149,13 @@
         },
         {
           "path": "editor.css",
-          "size": 5769,
-          "sha256": "7171656476a52a2331ba12657f76886e9ddf19b39c388ea4820b2fef956276a1"
+          "size": 6296,
+          "sha256": "7478c9ea7e575265ce84f24ed4157f1147add141831510f483d3c315be3b8fcf"
         },
         {
           "path": "editor.js",
-          "size": 18540,
-          "sha256": "b31f6e0cf2b4a064ed6c05c06ecd34c3c16aaa198d547a21d4460511ae55c7bd"
+          "size": 23600,
+          "sha256": "c2cf4b200f39f98e4dfa59852a79cbe1e4c4e6c7fd54bba9e222b1cf46f75c61"
         },
         {
           "path": "ferry.js",
@@ -184,8 +189,8 @@
         },
         {
           "path": "index.html",
-          "size": 6340,
-          "sha256": "30988873c781f700703b6cf4afe824bd32ff1dd28fa74b9666904cd601cfce38"
+          "size": 6788,
+          "sha256": "b59749c3a76a1f6149013d483b210ac7dfb8d2d0000221e2af46322afa06e001"
         },
         {
           "path": "indoor-life.js",

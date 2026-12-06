@@ -6,3 +6,5 @@ function fixture(indices=[0,1,2]){
 }
 test('часть GLB с UV передаётся только через build.indexed',()=>{const file=fixture(),copy=Buffer.from(file),g=readCityGeometry(file);assert.equal(g.triangleCount,1);assert.equal(g.hasUV,true);const [chunk]=g.chunks(1);assert.deepEqual(chunk.uvs,[0,0,1,0,0,1]);const r=createEngine({}).tools.build.indexed(chunk);assert.equal(r.ok,true,JSON.stringify(r.error));assert.equal(r.data.triCount,1);assert.deepEqual(file,copy)});
 test('отклоняет битые GLB, индексы и некорректные размеры частей',()=>{assert.throws(()=>readCityGeometry(new Uint8Array(0)));assert.throws(()=>[...readCityGeometry(fixture([0,1,9])).chunks()]);assert.throws(()=>[...readCityGeometry(fixture()).chunks(0)]);});
+
+test('пространственные чанки сохраняют треугольники и UV',()=>{const g=readCityGeometry(fixture());assert.deepEqual([...g.spatialChunks(1,24)],[...g.chunks(1)]);assert.throws(()=>[...g.spatialChunks(1,0)]);assert.throws(()=>[...readCityGeometry(fixture([0,1,9])).spatialChunks()]);});
