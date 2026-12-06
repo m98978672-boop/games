@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {formatTelegramText as f} from './format.mjs';
+assert.equal(f('🏅 Ваш ранг: +10\n🐭 Крысёнок'),'<'+'b>🏅 Ваш ранг: +10</b>\n🐭 Крысёнок');
+assert.equal(f('🐭 Добро пожаловать в «Выручай»!\n\n🎁 Рекламный бонус: +10 к рангу!\n\n🛡 Безопасность\nНе вводи коды.'),'<b>🐭 Добро пожаловать в «Выручай»!</b>\n\n<b>🎁 Рекламный бонус: +10 к рангу!</b>\n\n<b>🛡 Безопасность</b>\nНе вводи коды.');
+const output=f('💬 Диалог №10\nПривет <b>обман</b> & <a href="x">ссылка</a>\nhttps://example.com/?a=1&b=2');
+assert.match(output,/&lt;b&gt;обман&lt;\/b&gt; &amp; &lt;a href="x"&gt;/);
+assert.match(output,/a=1&amp;b=2/);assert.ok(!output.includes('<a href'));
+assert.equal(f('обычный текст & готово'),'обычный текст &amp; готово');
+assert.match(f('📝 СОЗДАТЬ ОБЪЯВЛЕНИЕ\n━━━━━━━━━━\nВыберите'),/^<b>📝 СОЗДАТЬ ОБЪЯВЛЕНИЕ<\/b>/);
+console.log('Telegram HTML: escaped user text and safe heading emphasis OK');

@@ -1,5 +1,6 @@
 import { handleUpdate } from './core.mjs';
 import { createDb } from './db.mjs';
+import { formatTelegramText } from './format.mjs';
 const token = Deno.env.get('VYRUCHAY_TELEGRAM_TOKEN') || '';
 // Должен быть независимым случайным секретом, а не производным от раскрытого токена.
 const secret = Deno.env.get('VYRUCHAY_WEBHOOK_SECRET_V2') || '';
@@ -8,7 +9,7 @@ const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
 const db = createDb(url, key);
 const adminId = Number(Deno.env.get('VYRUCHAY_ADMIN_ID') || '5896173336');
 async function send(chat_id: number, text: string, reply_markup: unknown) {
- const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id,text,reply_markup}),signal:AbortSignal.timeout(7000)});
+ const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id,text:formatTelegramText(text),parse_mode:'HTML',reply_markup}),signal:AbortSignal.timeout(7000)});
  if (!r.ok || !(await r.json()).ok) throw Error('Telegram send failed');
  if (/^🎉 Объявление №\d+ опубликовано!/.test(text)) {
   try { await fetch(`https://api.telegram.org/bot${token}/sendAnimation`, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id,animation:'https://raw.githubusercontent.com/m98978672-boop/games/1766636a41289b1acadb059562d2e08f6bb33b4f/vyruchay/v2/searching.gif',caption:'🐭 Запрос опубликован — ждём отклика!'}),signal:AbortSignal.timeout(5000)}); } catch {}
