@@ -1,9 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 1035" role="img" aria-labelledby="title desc">
 <title id="title">Проект карты: два больших острова, три малых острова и восемь мостов</title>
-<desc id="desc">Концептуальная схема: два больших неровных острова, три малых острова, две реки, два озера, восемь мостов трёх типов, пять лесов, гора с горизонталями, здания, улицы и дороги. Это не игровая карта.</desc>
+<desc id="desc">Концептуальная схема: два больших неровных острова, три малых острова, две реки, два озера, восемь мостов трёх типов, пять лесов, болото, луг, гора с горизонталями, здания, улицы и дороги. Это не игровая карта.</desc>
 <defs>
  <pattern id="waves" width="48" height="34" patternUnits="userSpaceOnUse"><path d="M4 10q7-4 14 0m15 15q5-3 10 0" fill="none" stroke="#a8d9d5" stroke-width="1.5" opacity=".65"/></pattern>
  <pattern id="tree-symbols" width="21" height="19" patternUnits="userSpaceOnUse"><path d="M5 4 L2 10 H8 Z M5 10 V13 M15 8 a3 3 0 1 0 0.01 0 M15 11 V14" fill="none" stroke="#245c40" stroke-width="1.35" stroke-linejoin="round"/></pattern>
+ <pattern id="marsh-symbols" width="18" height="14" patternUnits="userSpaceOnUse"><path d="M2 10h7 M4 12h7 M5 8V3 M5 6L3 4 M5 6L7 4" fill="none" stroke="#557d60" stroke-width="1.2" stroke-linecap="round"/></pattern>
+ <pattern id="meadow-symbols" width="15" height="14" patternUnits="userSpaceOnUse"><path d="M5 10V5 M5 8L3 6 M5 8L7 6 M11 4h1" fill="none" stroke="#83a761" stroke-width="1.2" stroke-linecap="round"/></pattern>
  <filter id="shadow" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#294c48" flood-opacity=".20"/></filter>
  <style>
  .land{fill:#d8e4bb;stroke:#57786b;stroke-width:3;stroke-linejoin:round}.small-land{fill:#cddfad;stroke:#57786b;stroke-width:3}.town{fill:#e2d3b8;stroke:#a99c83;stroke-width:1.5}.road-base{fill:none;stroke:#a18d72;stroke-width:13;stroke-linejoin:round;stroke-linecap:round}.road{fill:none;stroke:#fff4d9;stroke-width:9;stroke-linejoin:round;stroke-linecap:round}.bridge{fill:none;stroke:#594b3f;stroke-width:16;stroke-linecap:butt}.bridge-deck{fill:none;stroke:#f3deab;stroke-width:9;stroke-linecap:butt}.number{fill:#fff9e8;stroke:#574f41;stroke-width:2}.n{font:700 15px sans-serif;fill:#293c39;text-anchor:middle}.name{font:700 15px sans-serif;fill:#253e35;text-anchor:middle;paint-order:stroke;stroke:#f1f2dc;stroke-width:4;stroke-linejoin:round}.place{font:13px sans-serif;fill:#354e45;text-anchor:middle;paint-order:stroke;stroke:#f1f2dc;stroke-width:3}.forest{fill:#659461;stroke:#3d764f;stroke-width:2}.forest-label{font:700 13px sans-serif;fill:#fffdf0;text-anchor:middle}.water-label{font:700 12px sans-serif;fill:#276767;letter-spacing:1px;paint-order:stroke;stroke:#b5deda;stroke-width:4;stroke-linejoin:round}.note{font:14px sans-serif;fill:#435e57}.building{stroke:#704d3f;stroke-width:1.1;stroke-linejoin:round}.house{fill:#b56f55}.office{fill:#866b8b}.warehouse{fill:#c18a59}.workshop{fill:#a96748}.factory{fill:#8f7772}.airport{fill:#b99c71}.contour{fill:none;stroke:#9c8463;stroke-width:1.5}.legend{font:14px sans-serif;fill:#304d43}
@@ -11,7 +13,7 @@
 </defs>
 <rect width="1280" height="1035" fill="#e1ebe0"/>
 <rect x="18" y="18" width="1244" height="999" rx="22" fill="#f7f7ee" stroke="#385b53" stroke-width="2"/>
-<text x="45" y="62" font-family="sans-serif" font-weight="bold" font-size="29" fill="#203e37">НОВАЯ КАРТА / СХЕМА 05</text>
+<text x="45" y="62" font-family="sans-serif" font-weight="bold" font-size="29" fill="#203e37">НОВАЯ КАРТА / СХЕМА 06</text>
 <text x="46" y="87" font-family="sans-serif" font-size="16" fill="#58716a">Два больших и три малых острова · две реки и два озера · север ↑ · масштаб условный</text>
 <g transform="translate(45 110)">
  <rect width="1190" height="630" rx="12" fill="#add8d5"/>
@@ -34,6 +36,11 @@
  <!-- Tree cover lies behind the marked road network. -->
  <g class="forest"><g id="forest-areas"><path d="M150 151 Q135 124 149 109 Q142 91 159 82 Q173 58 194 70 Q215 64 224 83 Q243 95 230 112 Q238 129 218 143 Q194 154 178 145 Q163 158 150 151Z"/><path d="M352 103 Q345 87 360 76 Q367 57 387 64 Q403 55 419 71 Q439 76 436 94 Q448 111 434 126 Q412 139 394 130 Q373 139 358 125 Q344 119 352 103Z"/><path d="M186 518 Q178 499 192 488 Q198 473 218 476 Q233 468 244 483 Q260 490 251 505 Q258 519 243 529 Q225 538 211 528 Q196 535 186 518Z"/><path d="M685 166 Q672 149 687 135 Q689 115 709 112 Q727 100 742 113 Q762 113 765 132 Q777 148 765 160 Q750 176 731 169 Q710 180 697 169Z"/><path d="M912 185 Q899 169 913 155 Q916 135 935 132 Q953 120 968 133 Q989 133 991 151 Q1002 166 991 181 Q977 196 956 189 Q935 199 922 188Z"/></g></g>
  <use href="#forest-areas" fill="url(#tree-symbols)" stroke="none"/>
+ <!-- Distinct natural zones. Symbols are schematic, not 3D terrain. -->
+ <g fill="#bfce9d" stroke="#7d9a70" stroke-width="1.4"><path id="wetland" d="M265 561 Q272 552 285 558 Q297 549 309 557 Q324 551 334 561 L336 573 Q327 582 316 578 Q302 587 290 581 Q274 583 265 575Z"/></g>
+ <use href="#wetland" fill="url(#marsh-symbols)" stroke="none"/>
+ <g fill="#e1eab4" stroke="#a2b77d" stroke-width="1.2"><path id="meadow" d="M750 189 Q762 180 775 184 Q787 181 795 191 L796 218 Q785 226 774 220 Q760 226 750 217 Q746 204 750 189Z"/></g>
+ <use href="#meadow" fill="url(#meadow-symbols)" stroke="none"/>
  <!-- Contours and summit mark: symbolic elevations, not measured terrain. -->
  <g class="contour"><path d="M167 231 Q174 207 183 180 Q205 156 224 161 Q246 166 260 191 Q264 211 257 226"/><path d="M179 218 Q185 198 193 185 Q207 172 221 174 Q239 178 247 196 Q251 207 247 218"/><path d="M193 207 Q198 191 208 187 Q220 182 230 191 Q238 199 235 209"/></g>
  <path d="M209 195 l5 -9 5 9z" fill="#795c43"/><circle cx="214" cy="191" r="1" fill="#faf5df"/>
@@ -159,6 +166,7 @@
 
  <g class="forest-label"><text x="190" y="132">ЛЕС А</text><text x="399" y="120">ЛЕС Б</text><text x="219" y="507">ЛЕС В</text><text x="744" y="156">ЛЕС Г</text><text x="938" y="165">ЛЕС Д</text></g>
 
+ <g font-family="sans-serif" font-size="10" font-weight="bold" fill="#385b43" text-anchor="middle" paint-order="stroke" stroke="#e3ebc9" stroke-width="3" stroke-linejoin="round"><text x="301" y="570">БОЛОТО</text><text x="773" y="205">ЛУГ</text></g>
  <g class="name"><text x="196" y="282">ЗАПАДНЫЙ</text><text x="196" y="300">ОСТРОВ</text><text x="850" y="78">ВОСТОЧНЫЙ</text><text x="850" y="96">ОСТРОВ</text></g>
  <g class="place"><text x="194" y="244">мини-гора</text><text x="195" y="331">жилой район</text><text x="390" y="300">порт и склады</text><text x="190" y="438">набережная</text><text x="381" y="438">мастерские</text><text x="722" y="311">деловой центр</text><text x="906" y="282">жилой район</text><text x="717" y="429">промышленность</text><text x="900" y="435">аэропорт</text><text x="52" y="455">Маяк</text><text x="1120" y="335">Парк</text><text x="1121" y="157">Скалы</text><text x="266" y="252">озеро</text><text x="863" y="190">озеро</text></g>
  <text x="318" y="56" class="water-label">ЛЕСНАЯ РЕКА</text><text transform="translate(564 410) rotate(-90)" class="water-label" text-anchor="middle">ЦЕНТРАЛЬНАЯ РЕКА</text>
@@ -186,7 +194,9 @@
  <path d="M635 902 h27" stroke="#85c5c4" stroke-width="12"/><text x="672" y="907">река / озеро</text>
  <path d="M820 902 h25" stroke="#a27652" stroke-width="6"/><text x="855" y="907">причал</text>
  <path d="M950 902 h30" stroke="#56645a" stroke-width="11"/><path d="M950 902 h30" stroke="#f6f3df" stroke-width="2" stroke-dasharray="6 4"/><text x="990" y="907">взлётная полоса</text>
+ <rect x="50" y="927" width="22" height="18" fill="#bfce9d" stroke="#7d9a70"/><rect x="50" y="927" width="22" height="18" fill="url(#marsh-symbols)"/><text x="82" y="941">болото</text>
+ <rect x="186" y="927" width="22" height="18" fill="#e1eab4" stroke="#a2b77d"/><rect x="186" y="927" width="22" height="18" fill="url(#meadow-symbols)"/><text x="218" y="941">луг</text>
 </g>
-<text x="50" y="960" class="note">Это подробный 2D-план, не действующая игровая карта. Планы зданий и высоты условны;</text>
-<text x="50" y="982" class="note">привязку 3D-моделей, реальные размеры, берега и проезд ещё нужно реализовать и проверить.</text>
+<text x="50" y="985" class="note">Это подробный 2D-план, не действующая игровая карта. Планы зданий и высоты условны;</text>
+<text x="50" y="1007" class="note">привязку 3D-моделей, реальные размеры, берега и проезд ещё нужно реализовать и проверить.</text>
 </svg>
