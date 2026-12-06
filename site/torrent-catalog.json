@@ -6,8 +6,8 @@
     "games": 236,
     "storefront": 20,
     "collection": 216,
-    "files": 2310,
-    "totalBytes": 62835697,
+    "files": 2311,
+    "totalBytes": 62839677,
     "chunks": 438,
     "blockedFiles": 5
   },
@@ -21,11 +21,11 @@
       "play": "polycity/index.html",
       "cover": "polycity/cover.svg",
       "dir": "polycity",
-      "infoHash": "a84fba688e67c9eaa4bafc628acf281ef7fdcdcafdbf88470358f2c43c78726f",
-      "totalSize": 8401707,
+      "infoHash": "5c7524db18309950d6158e6ad0f27fba13b7e81f92aa85c42d662c8371a63288",
+      "totalSize": 8405687,
       "chunkSize": 262144,
       "chunkCount": 33,
-      "fileCount": 129,
+      "fileCount": 130,
       "files": [
         {
           "path": "asset-library-loader.js",
@@ -160,7 +160,7 @@
         {
           "path": "index.html",
           "size": 21151,
-          "sha256": "1f0539dc90ce54764ab7fb5209e78811ada7a6adf3687eb18f9f9688716d567b"
+          "sha256": "251e3ee7c9430bcf09aaafc3c7ecb222bf0eb699d7a3d5b7155dc1fb7a317679"
         },
         {
           "path": "indoor-life.js",
@@ -199,8 +199,8 @@
         },
         {
           "path": "main.js",
-          "size": 94141,
-          "sha256": "395b453e19ef2eb1506a10ae080ec4089fe7149132c25a773da902e700a2516a"
+          "size": 94144,
+          "sha256": "a64b725ef1e824fb1443d2a0bb2505e7b741ed185e0fe4c1b09d2fa9859899e3"
         },
         {
           "path": "map-plan.svg",
@@ -668,9 +668,14 @@
           "sha256": "8c961d8769bbf9c09b78a28e207028d0f7cf0d7cd1f8b61c1ba00d6dd7f3ef24"
         },
         {
+          "path": "workshop-facade.js",
+          "size": 3370,
+          "sha256": "e7aa7d601cbbc3c9694a9a85a25cb2ed5fbee297347ffe2fe95461339a32866c"
+        },
+        {
           "path": "world.js",
-          "size": 57434,
-          "sha256": "1d3d4dcc43f8aeb32ac47200d516ed5bf3c25a7dbe81f6736449f06e11f59008"
+          "size": 58041,
+          "sha256": "7a99e44691d33ab96eef8d5d66e08a9342a12e2fb026d42bb601ecf5bb52296c"
         }
       ],
       "blocked": [],

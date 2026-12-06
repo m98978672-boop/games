@@ -1,3 +1,4 @@
+import { workshopFacadeRecipe, workshopFacadeLowRecipe, workshopInteriorRecipe } from './workshop-facade.js';
 import { createPoliceCar } from './police-car.js?v=pursuit1';
 import { buildCityKit, buildCityBuilding, treeRecipe } from './cc0-city.js?v=citykit3';
 import { indoorPatrol } from './indoor-life.js';
@@ -190,12 +191,15 @@ export function createCity(T, rng, {photoHead=null,photoBollard=null}={}) {
   }
   function landmark(near, far, walls, footprints, place) {
     const { x, y, color } = place;
-    const title = { 'КНИГИ': 'КНИГИ', 'КАФЕ': 'КАФЕ', 'ПОЧТА': 'ПОЧТА', 'МАСТЕРСКАЯ': 'СЕРВИС', 'ЛАВКА': 'ЛАВКА' }[place.kind];
+    const isWorkshop=place.kind==='МАСТЕРСКАЯ';
+    const title = { 'КНИГИ': 'КНИГИ', 'КАФЕ': 'КАФЕ', 'ПОЧТА': 'ПОЧТА', 'МАСТЕРСКАЯ': 'КУВАЛДА', 'ЛАВКА': 'ЛАВКА' }[place.kind];
     sign(near, title, 0, -9.915, 3.63, .136, '#f6ebd0');
     // The light stripes replace part of the cloth instead of sitting on it.
-    add(near, box(.78, 2.92, .094, color), -6.3, -7.93, 2.78);
-    add(near, box(.65, .2, .027, '#eee2c8'), -6.3, -7.9635, 3.22);
-    add(near, box(.65, .2, .027, '#eee2c8'), -6.3, -7.9635, 3.58);
+    if(!isWorkshop){
+      add(near, box(.78, 2.92, .094, color), -6.3, -7.93, 2.78);
+      add(near, box(.65, .2, .027, '#eee2c8'), -6.3, -7.9635, 3.22);
+      add(near, box(.65, .2, .027, '#eee2c8'), -6.3, -7.9635, 3.58);
+    }
     const wall = (w, h, d, c, ox, oy, z, solid = false) => {
       for (const ops of [near, far]) add(ops, box(w, h, d, c), ox, oy, z);
       if (solid) walls.push({ x: ox, y: oy, w, d });
@@ -205,9 +209,10 @@ export function createCity(T, rng, {photoHead=null,photoBollard=null}={}) {
       if (solid) walls.push({ x: ox, y: oy, w, d });
     };
     wall(19, .12, 19, '#e3dbbe', 0, 0, .13);
-    wall(.46, 5.7, 15, PALE, -8, 0, .25, true);
-    wall(.46, 5.7, 15, PALE, 8, 0, .25, true);
-    wall(16, 5.7, .46, PALE, 0, 7.5, .25, true);
+    const wallColor=isWorkshop?'#a99e8b':PALE;
+    wall(.46, 5.7, 15, wallColor, -8, 0, .25, true);
+    wall(.46, 5.7, 15, wallColor, 8, 0, .25, true);
+    wall(16, 5.7, .46, wallColor, 0, 7.5, .25, true);
     // Side elevations: framed shop windows break up the blank concrete walls.
     // They sit just outside the wall (the interior wall remains solid).
     for (const side of [-1,1]) for (const wy of [-4.8,0,4.8]) {
@@ -218,13 +223,14 @@ export function createCity(T, rng, {photoHead=null,photoBollard=null}={}) {
       deco(.10,1.55,.06,'#525e5d',face+side*.08,wy,2.05);
     }
     for (const s of [-1, 1]) {
-      wall(6, 5.7, .46, PALE, s * 5, -7.5, .25, true);
-      deco(4.5, 2, .12, '#628895', s * 5, -7.76, 2.05);
+      wall(6, 5.7, .46, wallColor, s * 5, -7.5, .25, true);
+      if(!isWorkshop)deco(4.5, 2, .12, '#628895', s * 5, -7.76, 2.05);
       deco(.23, 5.4, .62, color, s * 2, -7.78, .25, true);
       deco(2.8, .64, 1.6, place.kind === 'КАФЕ' ? '#b78b68' : '#6d8587', s * 4.6, 2.7, .25, true);
       deco(1.7, .09, 1.3, color, s * 4.6, 2.7, .89);
       deco(4.8, .09, 1.1, '#b1c4b9', s * 4.5, -2, 5.52);
     }
+    if(isWorkshop){near.push(...workshopFacadeRecipe(),...workshopInteriorRecipe());far.push(...workshopFacadeLowRecipe());}
     wall(4, 2.4, .46, color, 0, -7.5, 3.55);
     wall(17, .43, 16.2, color, 0, 0, 5.95);
     wall(11, .62, 10, '#738f92', 0, .4, 6.38);
@@ -275,11 +281,16 @@ export function createCity(T, rng, {photoHead=null,photoBollard=null}={}) {
     const entry = { ...place, floors: 1, walkIn: true, y: y - 8.5 };
     entries.push(entry);
     for (const side of [-1, 1]) for (const z of [-5.2, .4, 5]) {
-      deco(.43, .63, .43, '#868a6e', side * 6.8, z, .26, true);
-      add(near, round('cylinder', .065, .40, '#766d50', 7), side * 6.8, z, .89);
-      // Rounded overlapping leaf clusters rather than a single pointed cone.
-      for (const [dx,dy,h,r,col] of [[0,0,1.25,.30,'#688a69'],[-.20,0,1.13,.24,'#789b75'],[.19,.03,1.18,.24,'#5f8568'],[0,.16,1.16,.23,'#7da47a']])
-        add(near,round('sphere',r,r*1.55,col,8),side*6.8+dx,z+dy,h);
+      deco(.43, .63, .43, isWorkshop?'#8d5443':'#868a6e', side * 6.8, z, .26, true);
+      if(isWorkshop){
+        // Reuse the same solid footprint as the old plant pot.
+        add(near,box(.28,.08,.11,'#c4aa87'),side*6.8,z,.89);
+      }else{
+        add(near, round('cylinder', .065, .40, '#766d50', 7), side * 6.8, z, .89);
+        // Rounded overlapping leaf clusters rather than a single pointed cone.
+        for (const [dx,dy,h,r,col] of [[0,0,1.25,.30,'#688a69'],[-.20,0,1.13,.24,'#789b75'],[.19,.03,1.18,.24,'#5f8568'],[0,.16,1.16,.23,'#7da47a']])
+          add(near,round('sphere',r,r*1.55,col,8),side*6.8+dx,z+dy,h);
+      }
     }
     interiors.push(place); footprints.push({ x: 0, y: 0, w: 16.4, d: 15.5, color });
   }
