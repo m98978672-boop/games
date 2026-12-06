@@ -1,46 +1,65 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 850" role="img" aria-labelledby="title desc">
-<title id="title">Проект карты: два острова, две реки и семь мостов</title>
-<desc id="desc">Предварительная схема: западный и восточный остров, Центральная протока и Лесная река, семь мостов, пять лесов, гора, дороги и районы.</desc>
-<rect width="1200" height="850" fill="#dce8df"/>
-<rect x="20" y="18" width="1160" height="814" rx="20" fill="#f8f7ee" stroke="#263f42" stroke-width="3"/>
-<text x="52" y="65" font-family="sans-serif" font-weight="bold" font-size="30" fill="#1d3838">НОВАЯ КАРТА · СХЕМА 01</text>
-<text x="53" y="91" font-family="sans-serif" font-size="16" fill="#536965">Проект, не текущая игровая карта · север ↑ · 2048 × 1536 условных м</text>
-<!-- map, half scale: boundaries conceptual -->
-<g transform="translate(44 113)">
-<rect width="1018" height="670" rx="12" fill="#a9d6d5"/>
-<!-- two main islands -->
-<path d="M38 114 L71 45 185 24 302 30 386 50 466 76 486 120 486 600 438 640 331 654 177 634 76 598 35 515 22 330Z" fill="#cfddad" stroke="#486b65" stroke-width="4"/>
-<path d="M568 97 L622 48 765 23 933 56 980 122 994 256 978 391 997 498 951 599 846 644 703 652 600 624 568 594Z" fill="#d4dfb6" stroke="#486b65" stroke-width="4"/>
-<!-- Forest river runs from the north shore to a lake; it does not split the island -->
-<path d="M311 30 C309 65 333 82 316 108 C302 130 321 149 306 175" fill="none" stroke="#89c4c9" stroke-width="27"/>
-<ellipse cx="305" cy="184" rx="39" ry="24" fill="#89c4c9"/>
-<!-- districts -->
-<g fill="#d5c8ad" stroke="#9d9b85" stroke-width="2">
-<path d="M94 237 L233 219 270 347 111 358Z"/><path d="M280 272 L437 253 458 379 285 396Z"/>
-<path d="M104 439 L240 429 256 543 99 558Z"/><path d="M285 435 L454 430 454 568 298 576Z"/>
-<path d="M606 220 L754 197 760 349 599 365Z"/><path d="M782 232 L948 213 956 370 788 376Z"/>
-<path d="M595 430 L739 410 742 568 590 570Z"/><path d="M778 425 L947 417 952 587 784 584Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 920" role="img" aria-labelledby="title desc">
+<title id="title">Проект карты: два больших острова, малые острова и девять мостов</title>
+<desc id="desc">Концептуальная схема: два больших неровных острова, два малых острова, две реки, девять мостов четырёх типов, пять лесов, гора, районы и дороги. Это не игровая карта.</desc>
+<defs>
+ <pattern id="waves" width="48" height="34" patternUnits="userSpaceOnUse"><path d="M4 10q7-4 14 0m15 15q5-3 10 0" fill="none" stroke="#a8d9d5" stroke-width="1.5" opacity=".65"/></pattern>
+ <pattern id="blocks" width="28" height="25" patternUnits="userSpaceOnUse"><path d="M3 4h9v6H3zm13 0h8v7h-8zM4 14h8v7H4zm12 1h7v6h-7z" fill="#b8ad90" opacity=".48"/></pattern>
+ <filter id="shadow" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#294c48" flood-opacity=".20"/></filter>
+ <style>
+ .land{fill:#d8e4bb;stroke:#57786b;stroke-width:3;stroke-linejoin:round}.small-land{fill:#cddfad;stroke:#57786b;stroke-width:3}.town{fill:#e2d3b8;stroke:#a99c83;stroke-width:1.5}.road-base{fill:none;stroke:#a18d72;stroke-width:13;stroke-linejoin:round;stroke-linecap:round}.road{fill:none;stroke:#fff4d9;stroke-width:9;stroke-linejoin:round;stroke-linecap:round}.bridge{fill:none;stroke:#594b3f;stroke-width:16;stroke-linecap:round}.bridge-deck{fill:none;stroke:#f3deab;stroke-width:9;stroke-linecap:round}.number{fill:#fff9e8;stroke:#574f41;stroke-width:2}.n{font:700 15px sans-serif;fill:#293c39;text-anchor:middle}.name{font:700 15px sans-serif;fill:#253e35;text-anchor:middle;paint-order:stroke;stroke:#f1f2dc;stroke-width:4;stroke-linejoin:round}.place{font:13px sans-serif;fill:#354e45;text-anchor:middle;paint-order:stroke;stroke:#f1f2dc;stroke-width:3}.forest{fill:#659461;stroke:#3d764f;stroke-width:2}.forest-label{font:700 13px sans-serif;fill:#fffdf0;text-anchor:middle}.water-label{font:700 12px sans-serif;fill:#276767;letter-spacing:1px;paint-order:stroke;stroke:#b5deda;stroke-width:4;stroke-linejoin:round}.note{font:14px sans-serif;fill:#435e57}
+ </style>
+</defs>
+<rect width="1280" height="920" fill="#e1ebe0"/>
+<rect x="18" y="18" width="1244" height="884" rx="22" fill="#f7f7ee" stroke="#385b53" stroke-width="2"/>
+<text x="45" y="62" font-family="sans-serif" font-weight="bold" font-size="29" fill="#203e37">НОВАЯ КАРТА / СХЕМА 02</text>
+<text x="46" y="87" font-family="sans-serif" font-size="16" fill="#58716a">Два больших и два малых острова · неровные берега · север ↑ · масштаб условный</text>
+<g transform="translate(45 110)">
+ <rect width="1190" height="630" rx="12" fill="#add8d5"/>
+ <rect width="1190" height="630" rx="12" fill="url(#waves)"/>
+ <!-- Land contours: bays, promontories, headlands and narrow coastal inlets. -->
+ <g filter="url(#shadow)">
+  <path id="west-island" class="land" d="M126 131 Q125 94 155 86 L173 23 Q203 12 219 35 Q227 50 242 40 L275 26 315 38 Q345 28 373 50 L405 55 Q441 64 448 94 L478 110 Q467 131 489 148 L501 177 Q490 195 507 213 L475 242 Q469 260 489 277 L508 304 Q473 314 475 345 L487 376 Q507 395 490 413 L468 443 Q470 467 508 480 L491 510 Q492 535 467 546 L451 573 Q422 551 405 575 Q387 605 365 600 L353 574 Q325 584 310 616 Q290 625 273 602 L259 586 Q231 566 205 590 Q191 613 163 601 L180 563 Q151 568 119 570 Q95 563 138 548 L113 530 Q120 511 104 495 L116 472 Q102 452 115 431 L101 406 Q116 389 105 368 L92 346 Q66 326 97 306 L107 280 Q121 260 86 240 L124 218 Q112 193 130 174 Q118 154 126 131Z"/>
+  <path id="east-island" class="land" d="M641 103 Q657 83 682 87 L707 63 Q736 68 757 34 L795 45 Q812 22 833 18 Q855 18 845 54 L881 48 Q907 61 930 58 L959 79 Q985 75 997 101 L1023 117 Q1016 137 1034 156 L1023 184 Q1037 203 1024 221 L1041 245 Q1029 264 1042 285 L1028 310 Q1038 330 1025 350 L1040 375 Q1029 397 1038 418 L1022 442 Q1030 463 1014 480 L1042 505 Q1010 516 991 540 L963 549 Q948 569 921 565 L892 581 Q874 569 857 595 Q843 615 820 610 L806 572 Q781 572 765 594 Q742 612 722 600 L721 578 Q705 560 681 565 L662 545 Q638 544 637 519 L617 499 Q630 481 617 460 L629 438 Q616 420 628 400 L615 377 Q629 357 616 338 L629 318 Q614 297 628 279 L616 256 Q629 237 617 217 L630 197 Q618 177 632 157 L623 137Z"/>
+  <path id="west-islet" class="small-land" d="M19 445 Q27 424 48 426 L62 417 Q82 420 89 433 L100 443 94 461 Q104 472 93 486 L82 500 Q63 497 50 507 L32 498 Q15 495 16 479 L9 466Z"/>
+  <path id="east-islet" class="small-land" d="M1081 318 Q1093 298 1112 304 L1127 299 Q1149 307 1154 324 L1165 338 1158 356 Q1165 372 1152 385 L1137 395 Q1116 390 1105 398 L1085 385 Q1071 375 1077 359 L1070 344Z"/>
+ </g>
+ <!-- District outlines remain within the land; the irregular coastline stays visible. -->
+ <g class="town"><path d="M140 257 L226 241 251 303 236 355 132 350Z"/><path d="M315 259 L393 245 453 269 461 333 412 359 322 350Z"/><path d="M146 392 L237 382 252 431 231 480 144 479Z"/><path d="M310 391 L402 382 463 400 454 459 419 476 316 468Z"/><path d="M672 236 L751 227 780 256 773 327 682 335 655 304Z"/><path d="M820 236 L916 218 988 252 989 318 935 338 829 323Z"/><path d="M656 388 L734 369 785 394 779 458 731 477 656 461Z"/><path d="M828 384 L933 373 993 395 981 473 944 503 830 470Z"/></g>
+ <g fill="url(#blocks)" opacity=".75"><path d="M140 257 L226 241 251 303 236 355 132 350Z"/><path d="M315 259 L393 245 453 269 461 333 412 359 322 350Z"/><path d="M672 236 L751 227 780 256 773 327 682 335 655 304Z"/><path d="M820 236 L916 218 988 252 989 318 935 338 829 323Z"/></g>
+ <!-- Forest River enters the north coast, winds through the island and ends at a lake. -->
+ <path id="forest-river" d="M297 24 C289 53 299 68 281 88 C264 108 285 122 277 142 C267 162 283 180 269 205 C262 218 266 227 260 238" fill="none" stroke="#85c5c4" stroke-width="23" stroke-linecap="round"/>
+ <path id="forest-lake" d="M231 238 Q239 221 259 224 Q280 219 295 235 Q302 248 291 259 Q268 269 248 260 Q230 257 231 238Z" fill="#85c5c4"/>
+ <!-- Tree cover lies behind the marked road network. -->
+ <g class="forest"><path d="M150 151 Q135 124 149 109 Q142 91 159 82 Q173 58 194 70 Q215 64 224 83 Q243 95 230 112 Q238 129 218 143 Q194 154 178 145 Q163 158 150 151Z"/><path d="M352 103 Q345 87 360 76 Q367 57 387 64 Q403 55 419 71 Q439 76 436 94 Q448 111 434 126 Q412 139 394 130 Q373 139 358 125 Q344 119 352 103Z"/><path d="M186 518 Q178 499 192 488 Q198 473 218 476 Q233 468 244 483 Q260 490 251 505 Q258 519 243 529 Q225 538 211 528 Q196 535 186 518Z"/><path d="M685 166 Q672 149 687 135 Q689 115 709 112 Q727 100 742 113 Q762 113 765 132 Q777 148 765 160 Q750 176 731 169 Q710 180 697 169Z"/><path d="M912 185 Q899 169 913 155 Q916 135 935 132 Q953 120 968 133 Q989 133 991 151 Q1002 166 991 181 Q977 196 956 189 Q935 199 922 188Z"/></g>
+ <!-- A connected schematic road network: no road crosses water except on marked bridges. -->
+ <g class="road-base"><g id="roads">
+  <path d="M171 95 L345 95 Q400 95 420 135 Q433 150 443 170 Q438 222 449 302 Q437 351 446 402 Q438 455 448 500 Q430 532 416 535 L348 539 Q301 549 256 531 L174 525 Q150 508 146 477 Q136 438 145 402 Q155 355 145 302 Q145 250 152 206 Q141 153 171 95Z"/>
+  <path d="M150 151 H350 Q376 151 394 151 M152 201 H345 Q401 201 443 206 M145 302 Q208 279 256 302 Q304 325 345 302 Q403 277 449 302 M145 402 Q210 377 256 402 Q304 420 348 402 Q398 381 446 402 M146 477 L130 468 L70 468 M256 531 Q240 475 256 402 M348 539 Q337 464 348 402 Q362 354 345 302 Q330 252 345 201 L350 151 L345 95"/>
+  <path d="M443 170 H662 M449 302 H662 M446 402 H662 M448 500 H662"/>
+  <path d="M662 170 Q684 138 722 125 Q765 112 809 112 Q879 104 919 130 Q953 138 974 181 Q998 230 987 274 L978 344 Q995 386 982 434 Q985 479 967 509 Q941 539 904 535 L803 532 Q761 542 715 533 Q679 524 662 500 Q650 450 662 402 Q651 355 662 302 Q651 230 662 170Z"/>
+  <path d="M662 302 Q697 287 722 302 Q770 320 809 302 Q868 283 919 302 L978 302 M662 402 Q692 387 722 402 Q772 418 809 402 Q864 385 919 402 L982 402 M722 125 Q707 213 722 302 Q708 354 722 402 L722 533 M809 112 Q824 207 809 302 Q795 350 809 402 L809 532 M919 130 Q900 217 919 302 Q906 356 919 402 L919 535 M978 344 L1112 344"/>
+ </g></g>
+ <g class="road"><use href="#roads"/></g>
+ <!-- Numbered crossings. Lines extend onto both banks/islands. -->
+ <g class="bridge"><g id="bridges">
+  <path id="bridge-1" data-kind="main" d="M484 170 H638"/><path id="bridge-2" data-kind="main" d="M484 302 H638"/><path id="bridge-3" data-kind="main" d="M484 402 H638"/><path id="bridge-4" data-kind="main" d="M484 500 H638"/>
+  <path id="bridge-5" data-kind="river" d="M257 95 H313"/><path id="bridge-6" data-kind="river" d="M253 151 H309"/><path id="bridge-7" data-kind="river" d="M246 201 H304"/>
+  <path id="bridge-8" data-kind="islet" d="M76 468 H130"/><path id="bridge-9" data-kind="islet" d="M1013 344 H1100"/>
+ </g></g>
+ <g class="bridge-deck"><use href="#bridges"/></g>
+ <!-- Forest clusters and mini-mountain. -->
+
+ <g class="forest-label"><text x="190" y="132">ЛЕС А</text><text x="399" y="120">ЛЕС Б</text><text x="219" y="507">ЛЕС В</text><text x="744" y="156">ЛЕС Г</text><text x="969" y="181">ЛЕС Д</text></g>
+ <path d="M184 231 L219 165 255 231Z" fill="#899b79" stroke="#566e59" stroke-width="2"/><path d="M207 188 L219 165 233 191 223 186 216 191 212 187Z" fill="#f5f2df"/>
+ <g class="name"><text x="196" y="282">ЗАПАДНЫЙ</text><text x="196" y="300">ОСТРОВ</text><text x="721" y="264">ВОСТОЧНЫЙ</text><text x="721" y="282">ОСТРОВ</text></g>
+ <g class="place"><text x="194" y="244">мини-гора</text><text x="195" y="331">жилой район</text><text x="390" y="300">порт и склады</text><text x="190" y="438">набережная</text><text x="381" y="438">мастерские</text><text x="722" y="311">деловой центр</text><text x="906" y="282">жилой район</text><text x="717" y="429">промышленность</text><text x="900" y="435">аэропорт</text><text x="52" y="455">Маяк</text><text x="1120" y="335">Парк</text><text x="266" y="252">озеро</text></g>
+ <text x="318" y="56" class="water-label">ЛЕСНАЯ РЕКА</text><text transform="translate(564 278) rotate(-90)" class="water-label" text-anchor="middle">ЦЕНТРАЛЬНАЯ РЕКА</text>
+ <path d="M857 457 h91" stroke="#3b5d55" stroke-width="7" stroke-linecap="round"/>
+ <!-- Counters offset off the deck so approaches remain visible. -->
+ <g><circle class="number" cx="559" cy="150" r="14"/><circle class="number" cx="559" cy="282" r="14"/><circle class="number" cx="559" cy="382" r="14"/><circle class="number" cx="559" cy="480" r="14"/><circle class="number" cx="285" cy="75" r="14"/><circle class="number" cx="281" cy="131" r="14"/><circle class="number" cx="275" cy="181" r="14"/><circle class="number" cx="105" cy="448" r="14"/><circle class="number" cx="1060" cy="324" r="14"/></g>
+ <g class="n"><text x="559" y="155">1</text><text x="559" y="287">2</text><text x="559" y="387">3</text><text x="559" y="485">4</text><text x="285" y="80">5</text><text x="281" y="136">6</text><text x="275" y="186">7</text><text x="105" y="453">8</text><text x="1060" y="329">9</text></g>
 </g>
-<!-- schematic road network -->
-<g fill="none" stroke="#f9f1d7" stroke-width="13" stroke-linecap="round" stroke-linejoin="round">
-<path d="M120 175 H250 M350 175 H430 L580 175 H894"/><path d="M119 300 H900"/><path d="M111 405 H909"/><path d="M108 515 H909"/><path d="M160 620 H850"/>
-<path d="M139 131 V556 L160 620"/><path d="M250 175 V515"/><path d="M430 175 V620"/><path d="M600 175 V620"/><path d="M770 175 V620"/><path d="M910 175 V515"/>
-<path d="M210 88 H393 M210 142 H390 M210 88 V175 M390 88 V175"/>
-</g>
-<!-- bridges: explicit decks -->
-<g stroke="#705b4e" stroke-width="17" stroke-linecap="round"><path d="M480 175 H575 M480 300 H575 M480 405 H575 M480 515 H575 M455 620 H605 M292 88 H342 M292 142 H342"/></g>
-<g fill="#fff8e4" stroke="#5a5145" stroke-width="2"><circle cx="531" cy="175" r="16"/><circle cx="531" cy="300" r="16"/><circle cx="531" cy="405" r="16"/><circle cx="531" cy="515" r="16"/><circle cx="531" cy="620" r="16"/><circle cx="317" cy="88" r="15"/><circle cx="317" cy="142" r="15"/></g>
-<g fill="#263b3b" font-family="sans-serif" font-weight="bold" font-size="16" text-anchor="middle"><text x="531" y="181">1</text><text x="531" y="306">2</text><text x="531" y="411">3</text><text x="531" y="521">4</text><text x="531" y="626">5</text><text x="317" y="94">6</text><text x="317" y="148">7</text></g>
-<!-- distinct forests -->
-<g fill="#588d5a" stroke="#356a49" stroke-width="3"><ellipse cx="126" cy="111" rx="60" ry="45"/><ellipse cx="411" cy="115" rx="50" ry="38"/><ellipse cx="226" cy="591" rx="48" ry="28"/><ellipse cx="643" cy="119" rx="52" ry="35"/><ellipse cx="878" cy="148" rx="55" ry="38"/></g>
-<g font-family="sans-serif" font-size="16" fill="#fff" font-weight="bold" text-anchor="middle"><text x="126" y="117">ЛЕС А</text><text x="411" y="121">ЛЕС Б</text><text x="226" y="597">ЛЕС В</text><text x="643" y="125">ЛЕС Г</text><text x="878" y="154">ЛЕС Д</text></g>
-<!-- mountain and labels -->
-<path d="M174 213 L220 131 270 213Z" fill="#8b9877" stroke="#566d59" stroke-width="3"/><path d="M203 163 L220 131 238 162 225 157 216 164 210 157Z" fill="#ececdf"/>
-<g font-family="sans-serif" fill="#203b39" text-anchor="middle" font-weight="bold"><text x="213" y="227" font-size="16">МИНИ-ГОРА</text><text x="230" y="265" font-size="14">ЗАПАДНЫЙ</text><text x="230" y="283" font-size="14">ОСТРОВ</text><text x="677" y="259" font-size="14">ВОСТОЧНЫЙ</text><text x="677" y="277" font-size="14">ОСТРОВ</text></g>
-<g font-family="sans-serif" fill="#384d47" text-anchor="middle" font-size="14"><text x="155" y="335">жилой район</text><text x="367" y="356">порт и склады</text><text x="171" y="490">набережная</text><text x="364" y="488">мастерские</text><text x="676" y="330">деловой центр</text><text x="865" y="320">жилой район</text><text x="668" y="498">промышленность</text><text x="864" y="488">аэропорт</text><text x="359" y="202">озеро</text><text x="345" y="58">Лесная река</text></g>
-<text transform="translate(540 100) rotate(-90)" fill="#275e64" font-family="sans-serif" font-size="13" text-anchor="middle">ЦЕНТРАЛЬНАЯ ПРОТОКА</text>
-<g fill="#385657"><rect x="817" y="522" width="95" height="8" rx="4"/><path d="M866 506 l5 13 17 5 v4 l-17 -2 -5 15 -5 -15 -17 2 v-4 l17 -5z"/></g>
-</g>
-<g font-family="sans-serif" font-size="15" fill="#263e3e"><text x="1080" y="155" font-weight="bold">ЛЕГЕНДА</text><text x="1080" y="188">1–7 мосты</text><text x="1080" y="217">А–Д леса</text><text x="1080" y="246">━ дороги</text><text x="1080" y="275">△ гора</text></g>
-<text x="53" y="813" font-family="sans-serif" font-size="14" fill="#536965">Схема задаёт расположение объектов; форма берегов и трасс уточняется при проверке маршрутов.</text>
+<g font-family="sans-serif" fill="#304d43"><text x="50" y="782" font-size="17" font-weight="bold">МОСТЫ И МАРШРУТЫ</text><text x="50" y="810" font-size="15">1–4 между большими островами</text><text x="365" y="810" font-size="15">5–7 через Лесную реку</text><text x="650" y="810" font-size="15">8–9 на малые острова</text><text x="948" y="810" font-size="15">А–Д — пять лесов</text></g>
+<text x="50" y="852" class="note">Это концептуальная схема, не действующая игровая карта. Берега, подходы и транспортную связность</text>
+<text x="50" y="874" class="note">нужно проверить при построении рельефа и проезде; здания и дороги показаны условно.</text>
 </svg>
