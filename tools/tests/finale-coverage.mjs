@@ -132,9 +132,9 @@ for (const name of sections) {
   }
 }
 
-// PolyCity is explicitly an open-ended sandbox without a story by user
-// request. It remains a game, but must have a tested free-roam entry instead
-// of a forced finale. This is a named exception, not a generic keyword bypass.
+// PolyCity is an open-ended sandbox with an in-progress campaign and no
+// finished finale yet. It remains a game and must retain its tested free-roam
+// entry. This is a named exception, not a generic keyword bypass.
 const FREE_ROAM = new Set(['polycity']);
 const results = [];
 for (const name of games) {
@@ -151,7 +151,7 @@ for (const name of games) {
 }
 
 for (const r of results) {
-  check(r.free ? `${r.name}: явный свободный режим без обязательного финала` : `${r.name}: есть конец и его показ игроку`,
+  check(r.free ? `${r.name}: свободный режим без готового финала` : `${r.name}: есть конец и его показ игроку`,
     r.ok,
     `маркеров конца: ${r.end}, показа: ${r.ui}, файлов прочитано: ${r.files}`);
 }

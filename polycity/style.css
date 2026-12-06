@@ -107,3 +107,7 @@
 .import-dialog .import-close{float:right;margin:0}.import-close button{font-size:24px;line-height:1;border:0;background:transparent;color:#edf0e7;padding:0 3px}
 
 .diagnostics{margin:1em 0;padding:12px;border:1px solid #78958a;border-radius:6px}.diagnostics summary{cursor:pointer;font-weight:700;color:#d7f58a}.diagnostics pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.5 var(--mono);color:#e4f1dd}.diagnostics button{padding:7px;border:1px solid #78958a;border-radius:4px;background:#294248}.diagnostics p{font-size:13px}
+#campaign-dialog button{min-height:44px;padding:10px 14px;border:1px solid #91ab9c;border-radius:5px;background:#29454a;color:#f3f5e9;font-weight:700;touch-action:manipulation}
+#campaign-dialog button:hover,#campaign-dialog button:focus-visible{background:#526d59}
+#campaign-dialog #campaign-agree{background:#d7f58a;color:#14251d;border-color:#d7f58a}
+#campaign-dialog p{margin:12px 0}
