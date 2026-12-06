@@ -18,6 +18,8 @@ import { parseLayerNotation } from '../world/layers.js';
 import { SpatialHashGrid, ddaRaycast3D } from '../world/spatial.js';
 import { WorldGraph, generateWorldMap } from '../world/graph.js';
 import { synthesizeTextureData } from '../assets/textures.js';
+import { decodeImage } from '../assets/image-decode.js';
+import { safeTextureImageBytes } from '../assets/texture-import.js';
 import {
   buildPrimitiveGeometry,
   buildIndexedGeometry,
@@ -2216,6 +2218,15 @@ const vault = createToolGuardVault();
         return mintValidatedMesh(geom, { tool: 'build.fromRecipe', recipe: { modelId: args.modelId || 'recipe', ops }, agentId: ctx.agentId, traceId: ctx.traceId }, { dryRun: ctx.dryRun });
       }),
 
+      // Imported images are decoded, bounded, copied and sealed inside RatCore.
+      texImport: wrapTool('build.texImport', (args, ctx) => {
+        const bytes = safeTextureImageBytes(args.bytes);
+        const image = decodeImage(bytes);
+        if (ctx.dryRun) return { dryRun: true, width: image.width, height: image.height };
+        return mint.mintTexture({ width: image.width, height: image.height, pixels: image.pixels,
+          provenance: { tool: 'build.texImport', format: image.format, agentId: ctx.agentId, traceId: ctx.traceId, tick: clock.tick } });
+      }),
+
       texGenerate: wrapTool('build.texGenerate', (args, ctx) => {
         const texData = synthesizeTextureData(args);
         if (ctx.dryRun) return { dryRun: true, width: texData.width, height: texData.height };
@@ -4017,6 +4028,7 @@ const vault = createToolGuardVault();
           sunDir: args.sunDir,
           stylePreset,
           objectIdPass: Boolean(args.objectIdPass),
+          textureByTag: args.textureByTag,
         });
       }),
 

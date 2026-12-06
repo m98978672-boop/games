@@ -45,7 +45,7 @@ function buildHuffman(lengths) {
 }
 
 /** Распаковка потока deflate. Возвращает Uint8Array. */
-export function inflateRaw(data) {
+export function inflateRaw(data, maxOutput = 64 * 1024 * 1024) {
   const input = data instanceof Uint8Array ? data : new Uint8Array(data);
   let pos = 0;
   let bitBuf = 0;
@@ -86,6 +86,7 @@ export function inflateRaw(data) {
       if (pos + 4 > input.length) throw new RatCoreError('RC-201', 'Обрыв в блоке без сжатия', 'Картинка повреждена.');
       const len = input[pos] | (input[pos + 1] << 8);
       pos += 4;
+      if (pos + len > input.length || out.length + len > maxOutput) throw new RatCoreError('RC-204', 'Некорректный или слишком большой блок сжатия', 'Проверь изображение.');
       for (let i = 0; i < len; i++) out.push(input[pos++]);
       continue;
     }
@@ -123,7 +124,7 @@ export function inflateRaw(data) {
     for (;;) {
       const sym = decode(litLen);
       if (sym < 0) break;
-      if (sym < 256) { out.push(sym); continue; }
+      if (sym < 256) { if (out.length >= maxOutput) throw new RatCoreError('RC-204', 'Распакованные данные слишком велики', 'Проверь изображение.'); out.push(sym); continue; }
       if (sym === 256) break;
       const li = sym - 257;
       if (li >= LEN_BASE.length) throw new RatCoreError('RC-201', 'Недопустимая длина копии', 'Картинка повреждена.');
@@ -133,6 +134,7 @@ export function inflateRaw(data) {
       const distance = DIST_BASE[di] + bits(DIST_EXTRA[di]);
       const start = out.length - distance;
       if (start < 0) throw new RatCoreError('RC-201', 'Копия ссылается до начала данных', 'Картинка повреждена.');
+      if (out.length + length > maxOutput) throw new RatCoreError('RC-204', 'Распакованные данные слишком велики', 'Проверь изображение.');
       for (let k = 0; k < length; k++) out.push(out[start + k]);
     }
   }
@@ -140,13 +142,13 @@ export function inflateRaw(data) {
 }
 
 /** Распаковка zlib-обёртки (заголовок 2 байта + deflate + adler32). */
-export function inflateZlib(data) {
+export function inflateZlib(data, maxOutput = 64 * 1024 * 1024) {
   const src = data instanceof Uint8Array ? data : new Uint8Array(data);
   if (src.length < 6) throw new RatCoreError('RC-201', 'Слишком короткие данные zlib', 'Картинка повреждена.');
   const cmf = src[0], flg = src[1];
   if ((cmf & 0x0f) !== 8) throw new RatCoreError('RC-201', 'Это не zlib-поток', 'Ожидался deflate с заголовком zlib.');
   if ((cmf * 256 + flg) % 31 !== 0) throw new RatCoreError('RC-201', 'Заголовок zlib не сходится по контрольной сумме', 'Картинка повреждена.');
-  const raw = inflateRaw(src.subarray(2, src.length - 4));
+  const raw = inflateRaw(src.subarray(2, src.length - 4), maxOutput);
   return raw;
 }
 
@@ -207,9 +209,10 @@ export function decodePng(bytes) {
   const merged = new Uint8Array(idat.reduce((s, b) => s + b.length, 0));
   let off = 0;
   for (const part of idat) { merged.set(part, off); off += part.length; }
-  const raw = inflateZlib(merged);
-
   const stride = width * channels;
+  const expected = (stride + 1) * height;
+  if (!Number.isSafeInteger(expected) || expected > 64 * 1024 * 1024) throw new RatCoreError('RC-204', 'Слишком большое изображение', 'Проверь размеры PNG.');
+  const raw = inflateZlib(merged, expected);
   const pixels = new Uint32Array(width * height);
   if (raw.length < (stride + 1) * height) {
     throw new RatCoreError('RC-201', 'Распакованных данных меньше, чем нужно', `Ожидалось ${(stride + 1) * height} байт, получено ${raw.length}.`);
