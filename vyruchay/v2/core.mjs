@@ -14,7 +14,7 @@ export function ratRank(rank) {
  return {title:'🌟 Легендарный Крыс', value};
 }
 const labels = Object.fromEntries(Object.entries(CATEGORIES).map(([label, code]) => [code, label]));
-export const MENU = { keyboard: [['📝 Подать запрос', '🔎 Найти запрос'], ['💬 Мои диалоги', '📋 Мои просьбы'], ['🏅 Мой ранг', '🛡 Безопасность']], resize_keyboard: true };
+export const MENU = { keyboard: [['📝 Подать запрос', '🔎 Найти запрос'], ['💬 Мои диалоги', '📋 Мои просьбы'], ['🏅 Мой ранг', '🛡 Безопасность'], ['🎁 Пригласить друга']], resize_keyboard: true };
 const ADMIN_MENU = { ...MENU, keyboard: [...MENU.keyboard, ['📊 Статистика']] };
 export const SAFETY = '🛡 Безопасность\nНе передавайте пароли, одноразовые коды входа, паспортные и платёжные данные, не платите незнакомцам. Проверяйте ссылки и условия реферальных программ. Рейтинги не подтверждают личность и не гарантируют честность. Можно пожаловаться и остановить диалог. Сообщения проходят через сервер бота; не раскрывайте личные данные. Бот не проверяет выполнение заданий.';
 const referralValueOk = value => {
@@ -38,6 +38,11 @@ export async function handleUpdate(update, db, send, adminId = 0) {
  const user = m.from.id, chat = m.chat.id, text = m.text.trim();
  const parts = text.split(/\s+/), cmd = (parts[0] || '').split('@')[0];
  const say = (s, keyboard = MENU) => send(chat, s, keyboard === MENU && user === adminId ? ADMIN_MENU : keyboard);
+ let startBonus = null;
+ if (cmd === '/start') {
+  const payload = parts.length === 2 ? parts[1] : '';
+  startBonus = await db.startBonus(user, Number.isSafeInteger(update?.update_id) ? update.update_id : null, payload);
+ }
  if (!await db.consumeRate(user)) return; // Не усиливаем спам ответами при превышении лимита.
  // Aggregate statistics are visible only to the configured administrator.
  if (text === '📊 Статистика' || cmd === '/stats') {
@@ -74,11 +79,22 @@ export async function handleUpdate(update, db, send, adminId = 0) {
  if (account?.ban_until && Date.parse(account.ban_until) > Date.now() && !['/start','/help','/stop'].includes(cmd) && text !== '🛡 Безопасность')
   return say(`⛔ Доступ временно ограничен до ${account.ban_until}. Апелляция: /appeal причина.`);
  if (cmd === '/start' || cmd === '/cancel' || text === '↩️ Меню') {
-  await db.clearDraft(user); await db.clearCompose(user); return say('✨ Добро пожаловать в «Выручай»!\nНаходи помощников, обменивайся приглашениями и общайся через бота.\n\n' + SAFETY);
+  await db.clearDraft(user); await db.clearCompose(user);
+  let bonusText = '';
+  if (startBonus?.promo) bonusText = user === adminId ? '\n🎁 Рекламный бонус активирован. Ранг владельца остаётся ∞.' : '\n🎁 Рекламный бонус: +10 к рангу!';
+  else if (startBonus?.promo_already) bonusText = '\n🎁 Рекламный бонус уже получен ранее; повторно он не начисляется.';
+  else if (startBonus?.invited) {
+   bonusText = user === adminId ? '\n🎁 Приглашение принято. Ранг владельца остаётся ∞.' : '\n🎁 Вы пришли по приглашению: +1 к рангу!';
+   try { await send(startBonus.inviter, `🎉 По вашей ссылке присоединился новый участник! ${startBonus.inviter === adminId ? 'Ваш ранг остаётся ∞.' : '+1 к вашему рангу.'}`, MENU); } catch {}
+  }
+  return say('✨ Добро пожаловать в «Выручай»!\nНаходи помощников, обменивайся приглашениями и общайся через бота.' + bonusText + '\n\n' + SAFETY);
+ }
+ if (text === '🎁 Пригласить друга' || cmd === '/invite') {
+  return say(`🎁 Приглашайте друзей в «Выручай»!\n\nВаша личная ссылка:\nhttps://t.me/newsmiras_bot?start=invite_${user}\n\nКогда новый участник впервые запустит бота по вашей ссылке, вы оба получите +1 к рангу. Повторные приглашения и самоприглашение не засчитываются. Для владельца ранг остаётся ∞.\n\nНе передавайте коды входа и пароли.`);
  }
  if (text === '🏅 Мой ранг') {
   const rank = await db.getRank(user), r = ratRank(rank);
-  return say(`🏅 Ваш ранг: ${r.value}\n${r.title}\n\n${rank === OWNER_RANK ? 'Твой ранг владельца бесконечен. ' : ''}За оценки после взаимного завершения: 1★ −2, 2★ −1, 3★ 0, 4★ +1, 5★ +2. При ранге −10 и ниже каталог показывает участников с рангом не выше 0. Первые 3 подтверждённых отказа за 24 часа — бесплатно, каждый следующий −1.\n\nЗвания: −10 и ниже — Крыса-одиночка; −9…−1 — Осторожный крысёныш; 0…4 — Крысёнок; 5…14 — Сырный искатель; 15…29 — Крыс-помощник; 30…59 — Хранитель норы; 60…99 — Вожак стаи; от 100 — Легендарный Крыс.`);
+  return say(`🏅 Ваш ранг: ${r.value}\n${r.title}\n\n${rank === OWNER_RANK ? 'Твой ранг владельца бесконечен. ' : ''}Бонусы за приглашения добавляются к рангу. За оценки после взаимного завершения: 1★ −2, 2★ −1, 3★ 0, 4★ +1, 5★ +2. При ранге −10 и ниже каталог показывает участников с рангом не выше 0. Первые 3 подтверждённых отказа за 24 часа — бесплатно, каждый следующий −1.\n\nЗвания: −10 и ниже — Крыса-одиночка; −9…−1 — Осторожный крысёныш; 0…4 — Крысёнок; 5…14 — Сырный искатель; 15…29 — Крыс-помощник; 30…59 — Хранитель норы; 60…99 — Вожак стаи; от 100 — Легендарный Крыс.`);
  }
  if (text === '🛡 Безопасность' || cmd === '/help') return say(SAFETY + '\n\nКоманды диалога: /msg ID текст · /done ID · /stop ID · /rate ID 1–5 · /reportchat ID причина · /severe ID причина · /appeal причина.');
  if (text === '➕ Создать' || text === '📝 Подать запрос') { await db.clearCompose(user); await db.setDraft(user, 'choose_category', null); return say('➕ СОЗДАТЬ ОБЪЯВЛЕНИЕ\nВыберите тип своего объявления. Затем бот поможет заполнить его по шагам:', categoryChoices('create')); }

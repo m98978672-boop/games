@@ -25,6 +25,7 @@ export function createDb(url, key, fetcher = fetch) {
   const text = await res.text(); return text ? JSON.parse(text) : null;
  }
  return {
+  startBonus: (user,update,payload) => rpc('start_bonus',{p_user:user,p_update:update,p_payload:payload}),
   recordEvent: (update,user) => rpc('record_event',{p_update_id:update,p_user_id:user}),
   usageSummary: exclude => rpc('usage_summary',{p_exclude:exclude}),
   publishReferral: (user,terms) => rpc('publish_referral',{p_user:user,p_terms:terms}),

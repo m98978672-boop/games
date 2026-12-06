@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { handleUpdate } from './core.mjs';
 const tasks = [], conversations = [], ratings = [], drafts = new Map(), composes = new Map(), reports = [], out = [];
 const db = {
+ startBonus: async ()=>({}),
  setReferralDraft: async (u,state,link=null)=>drafts.set(u,{state,category:'referral',referral_link:link}),
  publishReferral: async (u,description)=>{const d=drafts.get(u);if(!d||d.state!=='ref_terms')return null;drafts.delete(u);const t={id:tasks.length+1,owner_id:u,category:'referral',description,referral_link:d.referral_link,status:'open'};tasks.push(t);return t},
  clearCompose: async u=>composes.delete(u), getCompose: async u=>composes.get(u), setCompose: async (u,id)=>composes.set(u,{conversation_id:id}),
