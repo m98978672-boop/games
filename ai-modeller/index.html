@@ -19,7 +19,7 @@
   <a class="logo" href="../index.html"><span class="logo-mark">◲</span>3D<strong>Моделер</strong><span class="logo-tag">AI</span></a>
   <div class="nav-links">
     <a href="#generator">Генератор</a>
-    <a href="#key">Бесплатный ключ</a>
+    <a href="#key">Бесплатно</a>
     <a href="#faq">FAQ</a>
   </div>
   <a class="nav-cta" href="#generator">Создать — бесплатно</a>
@@ -31,13 +31,13 @@
   <div class="hero-glow" aria-hidden="true"></div>
   <div class="hero-inner">
     <div class="hero-copy">
-      <span class="hero-eyebrow">✦ Нейросеть Tripo3D · настоящие PBR-текстуры · .GLB</span>
+      <span class="hero-eyebrow">✦ 0 ₽ навсегда · PBR-текстуры · нигде нет карты</span>
       <h1>Текст или фото —<br><em>3D-модель</em></h1>
-      <p class="hero-sub">Опиши объект или загрузи одно фото: модель сгенерирует нейросеть Tripo3D на GPU-ферме — с материалами, текстурами и нормалью. Скачай .GLB и открой в Blender, Godot, Unity.</p>
+      <p class="hero-sub">Опиши объект или загрузи фото: модель построит нейросеть — с материалами, текстурами и нормалью. Два бесплатных способа: Tripo3D с бесплатным ключом или вкладка «Без ключа» — через Hugging Face, вообще без регистрации. Скачай .GLB и открой в Blender, Godot, Unity.</p>
       <div class="hero-stats" aria-label="Что вы получаете">
         <span><b>PBR</b> текстуры в .GLB</span>
-        <span><b>~300</b> кредитов бесплатно каждый месяц</span>
-        <span><b>0 ₽</b> странице: только твой ключ, он хранится в твоём браузере</span>
+        <span><b>~300</b> кредитов бесплатно у Tripo каждый месяц</span>
+        <span><b>0 ₽</b> и без карты — обещание страницы</span>
       </div>
     </div>
 
@@ -75,6 +75,7 @@
       <div class="tabs" role="tablist">
         <button class="tab is-active" id="tab-btn-text" role="tab" aria-selected="true" aria-controls="tab-text">Текст → 3D</button>
         <button class="tab" id="tab-btn-photo" role="tab" aria-selected="false" aria-controls="tab-photo">Фото → 3D</button>
+        <button class="tab" id="tab-btn-free" role="tab" aria-selected="false" aria-controls="tab-free">Без ключа ✦</button>
       </div>
 
       <div class="tab-pane" id="tab-text" role="tabpanel" aria-labelledby="tab-btn-text">
@@ -111,6 +112,24 @@
         </label>
         <button class="btn-generate btn-block" id="make-photo">Создать из фото ✦</button>
         <p class="mini-note">Лучший результат: предмет целиком в кадре, чистый однотонный фон, минимум бликов и прозрачности. Фото никуда, кроме Tripo (или твоего прокси), не отправляется.</p>
+      </div>
+
+      <div class="tab-pane" id="tab-free" role="tabpanel" aria-labelledby="tab-btn-free" hidden>
+        <div class="free-intro">
+          <p class="free-lead"><b>Фото → 3D без ключа, без регистрации, без платежей.</b> Открытая нейросеть Hunyuan3D-2 (Tencent) крутится на бесплатных GPU Hugging Face прямо в этом окне. Никаких кредитов и карт.</p>
+          <ol class="free-steps">
+            <li>Загрузи одно фото предмета: предмет целиком, чистый фон.</li>
+            <li>Нажми <b>Generate</b> и жди — очередь общая (обычно 1–5 минут).</li>
+            <li>Скачай готовый <b>.GLB</b> с текстурами из результата.</li>
+          </ol>
+          <iframe class="free-embed" src="https://huggingface.co/spaces/tencent/Hunyuan3D-2?embed=true&amp;theme=dark" title="Hunyuan3D-2 — фото в 3D с текстурой на Hugging Face" loading="lazy" allow="fullscreen; microphone; camera; clipboard-write" referrerpolicy="no-referrer"></iframe>
+          <div class="free-links">
+            <a class="mini-btn" href="https://huggingface.co/spaces/tencent/Hunyuan3D-2" target="_blank" rel="noopener">Hunyuan3D-2 ↗</a>
+            <a class="mini-btn" href="https://huggingface.co/microsoft/TRELLIS.2-4B" target="_blank" rel="noopener">TRELLIS.2 (MIT) ↗</a>
+            <a class="mini-btn" href="https://huggingface.co/spaces/prithivMLmods/TRELLIS.2-Text-to-3D" target="_blank" rel="noopener">Текст → 3D ↗</a>
+          </div>
+          <p class="mini-note">Честно: очередь общая и бесплатная — иногда Space «уставший» или лежит; тогда жди или открывай по ссылкам выше. Hunyuan3D-2 — некоммерческая лицензия Tencent: свои игры, печать, портфолио — можно, перепродажа чужих ассетов — нет. Никакие кредиты тут не тратятся и не требуются.</p>
+        </div>
       </div>
 
       <!-- прогресс -->
@@ -161,13 +180,13 @@
     <li><b>1</b><div><strong>Зарегистрируйся на platform.tripo3d.ai</strong><span>Email или Google-аккаунт, бесплатно. Карта не нужна.</span></div></li>
     <li><b>2</b><div><strong>Открой API Keys → Create Key</strong><span>Ключ выглядит как <code>tsk_…</code>. Копируй сразу — второй раз он может не показаться.</span></div></li>
     <li><b>3</b><div><strong>Вставь ключ сюда</strong><span>Поле выше → «Сохранить». Ключ уйдёт только в localStorage твоего браузера. Ни в репозиторий, ни на сервер страницы он не попадает — она статическая.</span></div></li>
-    <li><b>4</b><div><strong>Получи бесплатные кредиты</strong><span>Бесплатный API-тир — около 300 кредитов в месяц (≈ 15–30 моделей с текстурами; текстурная модель ≈ 20 кр). $1 = 100 кредитов, если захочешь докупить. Кредиты API — отдельно от веб-подписки tripo3d.ai.</span></div></li>
+    <li><b>4</b><div><strong>Получи бесплатные кредиты (без карты)</strong><span>Бесплатный API-тир — около 300 кредитов в месяц (≈ 15–30 моделей с текстурами). Этого хватает на регулярную работу; когда закончатся — просто дождись нового месяца. Платить ничего не нужно, карту нигде не спрашивают.</span></div></li>
     <li><b>5</b><div><strong>Если ключ утёк</strong><span>Revoke на той же странице Tripo и выпусти новый. Страница умеет «Удалить» ключ из браузера в один клик.</span></div></li>
   </ol>
   <div class="honest-box">
     <strong>Честно про «бесплатно» и лицензию</strong>
     <ul>
-      <li>Бесплатный ключ ≠ безлимит: ~300 кр/мес, одна задача за раз.</li>
+      <li>Бесплатный ключ ≠ безлимит: ~300 кр/мес, одна задача за раз. Исчерпал — восстановится в следующем месяце, платить не обязательно никогда.</li>
       <li>На бесплатном веб-тире модели Tripo, как правило, публичны и некоммерческие; API-тир и платные планы — по их актуальным условиям. Для коммерции загляни в правила tripo3d.ai — мы юридическую консультацию не даём.</li>
       <li>Нейросеть может отклонить фото (модерация) — задача завершится без результата и без списания.</li>
       <li>Если браузер не достаёт Tripo напрямую (CORS/провайдер), страница сама уйдёт через развёрнутый ретранслятор (он пересылает только запросы к Tripo, ключ проезжает транзитом и нигде не сохраняется). Хочешь свой экземпляр — задеплоь <code>supabase/functions/ai3d</code> и впиши URL в «Прокси».</li>
@@ -179,7 +198,8 @@
 <section class="faq" id="faq" aria-label="Частые вопросы">
   <h2>Частые вопросы</h2>
   <div class="faq-grid">
-    <details><summary>Это правда бесплатно?</summary><p>Страница — бесплатна навсегда. Генерация — на стороне Tripo3D: бесплатный API-тир ≈ 300 кредитов в месяц, дальше от $1 за 100 кредитов. Без ключа генерация не запустится — честно: гигабайты весов в браузер не помещаются.</p></details>
+    <details><summary>Это правда бесплатно?</summary><p>Да. Страница бесплатна навсегда; у Tripo ≈ 300 кредитов в месяц бесплатно, карта не нужна; вкладка «Без ключа» вообще ни у кого ничего не спрашивает (общая очередь Hugging Face). Платные планы у Tripo существуют, но на этой странице они не требуются.</p></details>
+    <details><summary>Просят ли где-то карту или «потом платно»?</summary><p>Нигде. Страница не продаёт ничего, не показывает paywall и не подключает платные сервисы. Единственное ограничение — общий лимит бесплатного тира выбранного способа; он восстанавливается сам, без оплаты.</p></details>
     <details><summary>Куда уходят мой ключ и моё фото?</summary><p>Ключ — в localStorage твоего браузера и в заголовке запроса к openapi.tripo3d.ai (либо к указанному тобой прокси). Фото — только туда же. Ни в GitHub, ни автору страницы, ни в аналитику они не отправляются: страница статическая и без телеметрии.</p></details>
     <details><summary>Что именно скачивается?</summary><p>.GLB с PBR-материалами: base color, нормали, roughness/metallic. Открывается в Blender, Godot 4, Unity, three.js/&lt;model-viewer&gt;. Дополнительно — PNG-рендер модели от Tripo.</p></details>
     <details><summary>Почему «Failed to fetch»?</summary><p>Браузер не достучался до Tripo: офлайн, провайдер режет запрос, либо Tripo не отдаёт CORS. Тогда страница автоматически переключается на ретранслятор в Supabase проекта (пересылает только запросы к Tripo, ключ не хранится и не логируется). Если и это не помогло — проверь сеть и ключ.</p></details>
