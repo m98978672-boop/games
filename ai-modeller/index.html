@@ -19,7 +19,8 @@
   <a class="logo" href="../index.html"><span class="logo-mark">◲</span>3D<strong>Моделер</strong><span class="logo-tag">AI</span></a>
   <div class="nav-links">
     <a href="#generator">Генератор</a>
-    <a href="#key">Бесплатно</a>
+    <a href="#free-sources">Бесплатно навсегда</a>
+    <a href="#key">Ключ</a>
     <a href="#faq">FAQ</a>
   </div>
   <a class="nav-cta" href="#generator">Создать — бесплатно</a>
@@ -116,19 +117,18 @@
 
       <div class="tab-pane" id="tab-free" role="tabpanel" aria-labelledby="tab-btn-free" hidden>
         <div class="free-intro">
-          <p class="free-lead"><b>Фото → 3D без ключа, без регистрации, без платежей.</b> Открытая нейросеть Hunyuan3D-2 (Tencent) крутится на бесплатных GPU Hugging Face прямо в этом окне. Никаких кредитов и карт.</p>
+          <p class="free-lead"><b>Фото → 3D без ключа и карт — через открытую нейросеть Hunyuan3D-2 (Tencent) на бесплатных GPU Hugging Face.</b> Открывается в новой вкладке; встроенное окно — по желанию. Лучше работает с бесплатным аккаунтом huggingface.co (без карты): больше общая квота запусков.</p>
+          <a class="btn-generate btn-block free-cta" href="https://huggingface.co/spaces/tencent/Hunyuan3D-2" target="_blank" rel="noopener">Открыть Hunyuan3D-2 ↗</a>
           <ol class="free-steps">
-            <li>Загрузи одно фото предмета: предмет целиком, чистый фон.</li>
+            <li>В окне Hugging Face выбери режим <b>Image → 3D</b> и загрузи одно фото предмета (целиком в кадре, чистый фон).</li>
             <li>Нажми <b>Generate</b> и жди — очередь общая (обычно 1–5 минут).</li>
-            <li>Скачай готовый <b>.GLB</b> с текстурами из результата.</li>
+            <li>Скачай готовый <b>.GLB</b> с текстурой по кнопке рядом с результатом.</li>
           </ol>
-          <iframe class="free-embed" src="https://huggingface.co/spaces/tencent/Hunyuan3D-2?embed=true&amp;theme=dark" title="Hunyuan3D-2 — фото в 3D с текстурой на Hugging Face" loading="lazy" allow="fullscreen; microphone; camera; clipboard-write" referrerpolicy="no-referrer"></iframe>
-          <div class="free-links">
-            <a class="mini-btn" href="https://huggingface.co/spaces/tencent/Hunyuan3D-2" target="_blank" rel="noopener">Hunyuan3D-2 ↗</a>
-            <a class="mini-btn" href="https://huggingface.co/microsoft/TRELLIS.2-4B" target="_blank" rel="noopener">TRELLIS.2 (MIT) ↗</a>
-            <a class="mini-btn" href="https://huggingface.co/spaces/prithivMLmods/TRELLIS.2-Text-to-3D" target="_blank" rel="noopener">Текст → 3D ↗</a>
-          </div>
-          <p class="mini-note">Честно: очередь общая и бесплатная — иногда Space «уставший» или лежит; тогда жди или открывай по ссылкам выше. Hunyuan3D-2 — некоммерческая лицензия Tencent: свои игры, печать, портфолио — можно, перепродажа чужих ассетов — нет. Никакие кредиты тут не тратятся и не требуются.</p>
+          <details class="free-embed-box">
+            <summary>Попробовать прямо здесь (окно Hugging Face)</summary>
+            <iframe class="free-embed" src="https://huggingface.co/spaces/tencent/Hunyuan3D-2?embed=true" title="Hunyuan3D-2 — фото в 3D с текстурой на Hugging Face" loading="lazy" allow="fullscreen; clipboard-write" referrerpolicy="no-referrer"></iframe>
+          </details>
+          <p class="mini-note">Честно: очередь общая и бесплатная — иногда Space «уставший» или лежит; тогда открывай ссылку выше или жди. Некоммерческая лицензия Tencent: свои игры, печать, портфолио — можно. Никакие кредиты тут не тратятся и не требуются.</p>
         </div>
       </div>
 
@@ -170,6 +170,26 @@
   </div>
 </header>
 
+<!-- ══════════ все бесплатные источники ══════════ -->
+<section class="free-sources" id="free-sources" aria-label="Все бесплатные источники 3D-моделей">
+  <div class="section-head">
+    <h2>Бесплатно — <span>навсегда, если брать все источники</span></h2>
+    <p>Честно: «безлимит навсегда бесплатно в облаке» не существует — GPU-часы стоят денег. Зато каждый источник отдаёт бесплатный лимит каждый месяц, а вместе это десятки моделей с текстурами. Карта нигде не нужна.</p>
+  </div>
+  <div class="source-grid">
+    <a class="source-card" href="#generator"><b>Tripo3D API <i>(этот сайт)</i></b><span>~300 кредитов/мес ≈ 15–30 моделей с текстурами</span><em>бесплатный ключ, карта не нужна · API</em></a>
+    <a class="source-card" href="https://www.tripo3d.ai/" target="_blank" rel="noopener"><b>Tripo3D (веб) ↗</b><span>~200 кредитов/мес, веб-интерфейс Tripo</span><em>бесплатный аккаунт, карта не нужна · публичные модели</em></a>
+    <a class="source-card" href="https://huggingface.co/spaces/tencent/Hunyuan3D-2" target="_blank" rel="noopener"><b>Hunyuan3D-2 (Hugging Face) ↗</b><span>фото → 3D с Paint-текстурой, общая очередь ZeroGPU</span><em>бесплатно без ключа · некоммерческая лицензия Tencent</em></a>
+    <a class="source-card" href="https://3d.hunyuan.tencent.com/" target="_blank" rel="noopener"><b>Hunyuan3D официальный ↗</b><span>текст и фото → 3D, веб-версия от Tencent</span><em>бесплатные поколения · некоммерческое использование</em></a>
+    <a class="source-card" href="https://www.meshy.ai/" target="_blank" rel="noopener"><b>Meshy (веб) ↗</b><span>~100 кредитов/мес и ~10 скачиваний моделей</span><em>бесплатный аккаунт, карта не нужна · CC BY 4.0</em></a>
+    <a class="source-card" href="https://huggingface.co/microsoft/TRELLIS.2-4B" target="_blank" rel="noopener"><b>TRELLIS.2 (Microsoft) ↗</b><span>открытая нейросеть image → 3D с PBR, MIT</span><em>бесплатно с открытой лицензией · можно коммерчески</em></a>
+  </div>
+  <div class="local-note">
+    <b>Единственный способ «навсегда и без лимитов»:</b> запустить открытую нейросеть у себя. Нужна видеокарта NVIDIA с 6+ ГБ памяти и один раз скачать веса (~5–10 ГБ). Дальше — хоть тысяча моделей за ноль рублей навсегда, без интернета:
+    <span class="local-links"><a href="https://github.com/Tencent/Hunyuan3D-2" target="_blank" rel="noopener">Hunyuan3D-2 ↗</a> · <a href="https://github.com/microsoft/TRELLIS" target="_blank" rel="noopener">TRELLIS / TRELLIS.2 ↗</a> · <a href="https://github.com/VAST-AI-Research/TripoSR" target="_blank" rel="noopener">TripoSR (лёгкая) ↗</a></span>
+  </div>
+</section>
+
 <!-- ══════════ бесплатный ключ ══════════ -->
 <section class="key-guide" id="key" aria-label="Как получить бесплатный ключ">
   <div class="section-head">
@@ -200,6 +220,7 @@
   <div class="faq-grid">
     <details><summary>Это правда бесплатно?</summary><p>Да. Страница бесплатна навсегда; у Tripo ≈ 300 кредитов в месяц бесплатно, карта не нужна; вкладка «Без ключа» вообще ни у кого ничего не спрашивает (общая очередь Hugging Face). Платные планы у Tripo существуют, но на этой странице они не требуются.</p></details>
     <details><summary>Просят ли где-то карту или «потом платно»?</summary><p>Нигде. Страница не продаёт ничего, не показывает paywall и не подключает платные сервисы. Единственное ограничение — общий лимит бесплатного тира выбранного способа; он восстанавливается сам, без оплаты.</p></details>
+    <details><summary>«Бесплатно» — это навсегда?</summary><p>Честно: каждый бесплатный облачный тир ограничен (кредиты в месяц, общая очередь GPU). Навсегда бесплатно бывает только двумя способами: (1) комбинировать все источники — ссылки в блоке «Бесплатно — навсегда» ниже: суммарно десятки моделей в месяц; (2) запустить открытую нейросеть локально — нужна NVIDIA с 6+ ГБ, дальше ноль рублей навсегда и без интернета.</p></details>
     <details><summary>Куда уходят мой ключ и моё фото?</summary><p>Ключ — в localStorage твоего браузера и в заголовке запроса к openapi.tripo3d.ai (либо к указанному тобой прокси). Фото — только туда же. Ни в GitHub, ни автору страницы, ни в аналитику они не отправляются: страница статическая и без телеметрии.</p></details>
     <details><summary>Что именно скачивается?</summary><p>.GLB с PBR-материалами: base color, нормали, roughness/metallic. Открывается в Blender, Godot 4, Unity, three.js/&lt;model-viewer&gt;. Дополнительно — PNG-рендер модели от Tripo.</p></details>
     <details><summary>Почему «Failed to fetch»?</summary><p>Браузер не достучался до Tripo: офлайн, провайдер режет запрос, либо Tripo не отдаёт CORS. Тогда страница автоматически переключается на ретранслятор в Supabase проекта (пересылает только запросы к Tripo, ключ не хранится и не логируется). Если и это не помогло — проверь сеть и ключ.</p></details>
