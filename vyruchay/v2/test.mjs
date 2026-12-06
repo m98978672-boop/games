@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import { handleUpdate } from './core.mjs';
+const tasks = [], conversations = [], ratings = [], drafts = new Map(), reports = [], out = [];
+const db = {
+ consumeRate: async ()=>true, getBan: async ()=>null, getRank: async ()=>0,
+ fileCase: async (c,u,severity,reason)=>{reports.push([c,u,severity,reason]);return {case_id:1,subject_id:1,strikes:1,new_ban:false}},
+ submitAppeal: async ()=>({not_banned:true}), listAppeals: async ()=>[], listSerious: async ()=>[], resolveAppeal: async ()=>null,
+ clearDraft: async u=>drafts.delete(u), setDraft: async (u,state,category)=>drafts.set(u,{state,category}), getDraft: async u=>drafts.get(u),
+ createTask: async (u,category,description)=>{const t={id:tasks.length+1,owner_id:u,category,description,status:'open'};tasks.push(t);return t},
+ getTask: async id=>tasks.find(t=>t.id===+id), listTasks: async (category,u)=>tasks.filter(t=>t.category===category&&t.owner_id!==u&&t.status==='open'), listOwnTasks: async u=>tasks.filter(t=>t.owner_id===u),
+ requestConversation: async (task,owner,helper)=>{if(conversations.some(c=>c.task_id===task&&c.helper_id===helper))return null;const c={id:conversations.length+1,task_id:task,owner_id:owner,helper_id:helper,status:'pending',owner_done:false,helper_done:false};conversations.push(c);return c},
+ deletePending: async ()=>{}, getConversation: async id=>conversations.find(c=>c.id===+id), listConversations: async u=>conversations.filter(c=>[c.owner_id,c.helper_id].includes(u)),
+ acceptConversation: async (id,u)=>{const c=conversations.find(c=>c.id===+id&&c.owner_id===u&&c.status==='pending');if(c)c.status='active';return c},
+ stopConversation: async (id,u)=>{const c=conversations.find(c=>c.id===+id&&[c.owner_id,c.helper_id].includes(u)&&c.status!=='stopped');if(c)c.status='stopped';return c},
+ confirmDone: async (id,u)=>{const c=conversations.find(c=>c.id===+id&&[c.owner_id,c.helper_id].includes(u)&&c.status==='active');if(c)c[c.owner_id===u?'owner_done':'helper_done']=true;return c},
+ saveRating: async (c,r,s,stars)=>{if(ratings.some(x=>x.c===c&&x.r===r))return false;ratings.push({c,r,s,stars});return true},
+ getRating: async u=>{const rows=ratings.filter(x=>x.s===u);return {count:rows.length,average:rows.reduce((sum,x)=>sum+x.stars,0)/(rows.length||1)}},
+ report: async (...x)=>reports.push(x), closeTask: async (id,u)=>{const t=tasks.find(t=>t.id===+id&&t.owner_id===u&&t.status==='open');if(t)t.status='closed';return !!t}
+};
+const send=async (id,text)=>out.push({id,text});
+const msg=(id,text)=>handleUpdate({message:{chat:{type:'private',id},from:{id,username:'ignored_username'},text}},db,send);
+await msg(1,'➕ Создать');await msg(1,'🎁 Рефералы');await msg(1,'Ищу обмен приглашениями в приложение');
+await msg(2,'🎁 Рефералы');assert.match(out.at(-1).text,/Ищу обмен/);
+await msg(2,'/respond 1');assert.equal(conversations[0].status,'pending'); assert.doesNotMatch(out.at(-2).text,/ignored_username/);
+await msg(3,'/accept 1');assert.equal(conversations[0].status,'pending');
+await msg(1,'/accept 1');assert.equal(conversations[0].status,'active');
+await msg(3,'/msg 1 test');assert.match(out.at(-1).text,/недоступен/);
+await msg(2,'/referral 1 https://example.com/ref');assert.match(out.at(-2).text,/не проверена/);
+await msg(2,'/checkref 1');assert.match(out.at(-1).text,/не проверка/);
+await msg(2,'/msg 1 Привет!');assert.equal(out.at(-2).id,1);assert.doesNotMatch(out.at(-2).text,/ignored_username/);
+await msg(2,'/rate 1 5');assert.equal(ratings.length,0);
+await msg(1,'/done 1');await msg(2,'/done 1');await handleUpdate({callback_query:{data:'rate:1:5',from:{id:1},message:{chat:{id:1,type:'private'}}}},db,send);await msg(1,'/rate 1 5');assert.equal(ratings.length,1);
+await msg(2,'/reportchat 1 спам');assert.equal(reports.length,1);
+await msg(3,'/severe 1 мошенник');assert.equal(reports.length,1);
+await msg(2,'/severe 1 мошенник');assert.equal(reports.length,2);
+await msg(2,'/appeals');assert.match(out.at(-1).text,/только администратору/);
+await msg(1,'/stop 1');await msg(2,'/msg 1 hello');assert.match(out.at(-1).text,/недоступен/);
+console.log('v2: categories, consent, anonymous relay, ratings and access checks OK');
+
+// Administrative access and appeal availability during a ban.
+const modMessages = [];
+const modSend = async (id,text) => modMessages.push({id,text});
+const modDb = {...db, getBan:async () => ({ban_until:new Date(Date.now()+3600000).toISOString()}),
+ submitAppeal:async () => ({id:7}), listAppeals:async () => [{id:7,user_id:2,reason:'ошибка'}],
+ resolveAppeal:async (id,ok) => ({id,user_id:2,status:ok?'approved':'rejected'})};
+const modMsg = (id,text) => handleUpdate({message:{chat:{type:'private',id},from:{id},text}},modDb,modSend,5896173336);
+await modMsg(2,'➕ Создать'); assert.match(modMessages.at(-1).text,/ограничен/);
+await modMsg(2,'/appeal ошибочная блокировка'); assert.equal(modMessages.at(-2).id,5896173336);
+await modMsg(3,'/resolve 7 approve'); assert.match(modMessages.at(-1).text,/администратору/);
+await modMsg(5896173336,'/resolve 7 approve'); assert.equal(modMessages.at(-2).id,2);
+console.log('v2: ban gating, appeals and administrator authorization OK');

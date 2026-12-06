@@ -1,0 +1,178 @@
+// Логика второй версии. db и send — серверные зависимости; identity берётся только из Telegram webhook.
+export const CATEGORIES = { '🎁 Рефералы': 'referral', '🧪 Тестирование': 'testing', '💡 Советы': 'advice', '🤝 Другое': 'other' };
+const labels = Object.fromEntries(Object.entries(CATEGORIES).map(([label, code]) => [code, label]));
+export const MENU = { keyboard: [['➕ Создать', '🗂 Каталог'], ['💬 Мои диалоги', '📋 Мои просьбы'], ['🏅 Мой ранг', '🛡 Безопасность']], resize_keyboard: true };
+export const SAFETY = '🛡 Безопасность\nНе передавайте пароли, коды, паспортные и платёжные данные, не платите незнакомцам. Проверяйте ссылки и условия реферальных программ. Рейтинги не подтверждают личность и не гарантируют честность. Можно пожаловаться и остановить диалог. Сообщения проходят через сервер бота; не раскрывайте личные данные. Бот не проверяет выполнение заданий.';
+const idok = value => /^\d{1,15}$/.test(value || '') && +value > 0;
+const categoryKeyboard = { keyboard: [[...Object.keys(CATEGORIES).slice(0,2)], [...Object.keys(CATEGORIES).slice(2)], ['↩️ Меню']], resize_keyboard: true };
+
+export async function handleUpdate(update, db, send, adminId = 0) {
+ const cb = update?.callback_query;
+ const parsed = typeof cb?.data === 'string' ? cb.data.match(/^rate:(\d{1,15}):([1-5])$/) : null;
+ const m = parsed ? {chat:cb.message?.chat, from:cb.from, text:`/rate ${parsed[1]} ${parsed[2]}`} : update?.message;
+ if (m?.chat?.type !== 'private' || !Number.isSafeInteger(m?.from?.id) || !Number.isSafeInteger(m?.chat?.id) || typeof m.text !== 'string') return;
+ const user = m.from.id, chat = m.chat.id, text = m.text.trim();
+ const parts = text.split(/\s+/), cmd = (parts[0] || '').split('@')[0];
+ const say = (s, keyboard = MENU) => send(chat, s, keyboard);
+ if (!await db.consumeRate(user)) return; // Не усиливаем спам ответами при превышении лимита.
+ // Appeals and safety are available during a ban; only the configured numeric ID can moderate.
+ if (cmd === '/appeal') {
+  const reason = text.slice(firstLength(text)).trim();
+  if (reason.length < 3 || reason.length > 500) return say('Формат: /appeal причина (3–500 символов).');
+  const a = await db.submitAppeal(user,reason);
+  if (a.not_banned) return say('Сейчас у вас нет активной блокировки.');
+  if (a.auto_approved) return say('✅ Автопроверка выявила недостаточно подтверждённых жалоб на момент блокировки: доступ восстановлен.');
+  if (a.duplicate) return say('Ваша апелляция уже ожидает проверки.');
+  try { await send(adminId, `⚖️ Апелляция №${a.id}. Пользователь ${user}.\n${reason}\n/resolve ${a.id} approve или /resolve ${a.id} reject`, MENU); } catch {}
+  return say(`⚖️ Апелляция №${a.id} сохранена для ручной проверки.`);
+ }
+ if (cmd === '/appeals' || cmd === '/cases' || cmd === '/resolve') {
+  if (!adminId || user !== adminId) return say('Команда доступна только администратору.');
+  if (cmd === '/resolve') {
+   if (parts.length !== 3 || !idok(parts[1]) || !['approve','reject'].includes(parts[2])) return say('Формат: /resolve ID approve или /resolve ID reject');
+   const a = await db.resolveAppeal(parts[1],parts[2] === 'approve');
+   if (!a) return say('Апелляция не найдена или уже рассмотрена.');
+   try { await send(a.user_id, `⚖️ Апелляция №${a.id}: ${a.status === 'approved' ? 'одобрена, блокировка снята' : 'отклонена'}.`, MENU); } catch {}
+   return say('Решение сохранено.');
+  }
+  const rows = cmd === '/appeals' ? await db.listAppeals() : await db.listSerious();
+  if (!rows.length) return say('Нет записей.');
+  for (const r of rows) await say(cmd === '/appeals' ? `⚖️ №${r.id} · пользователь ${r.user_id}\n${r.reason}\n/resolve ${r.id} approve или /resolve ${r.id} reject` : `🚨 Жалоба №${r.id} · диалог ${r.conversation_id}\nОт ${r.reporter_id} на ${r.subject_id}\n${r.reason}`);
+  return;
+ }
+ const account = await db.getBan(user);
+ if (account?.ban_until && Date.parse(account.ban_until) > Date.now() && !['/start','/help','/stop'].includes(cmd) && text !== '🛡 Безопасность')
+  return say(`⛔ Доступ временно ограничен до ${account.ban_until}. Апелляция: /appeal причина.`);
+ if (cmd === '/start' || cmd === '/cancel' || text === '↩️ Меню') {
+  await db.clearDraft(user); return say('✨ Добро пожаловать в «Выручай»!\nНаходи помощников, обменивайся приглашениями и общайся через бота.\n\n' + SAFETY);
+ }
+ if (text === '🏅 Мой ранг') { const rank = await db.getRank(user); return say(`🏅 Ваш ранг: ${rank >= 0 ? '+' : ''}${rank}\nЗа оценки после взаимного завершения: 1★ −2, 2★ −1, 3★ 0, 4★ +1, 5★ +2. При ранге −10 и ниже каталог показывает участников с рангом не выше 0.`); }
+ if (text === '🛡 Безопасность' || cmd === '/help') return say(SAFETY + '\n\nКоманды диалога: /msg ID текст · /done ID · /stop ID · /rate ID 1–5 · /reportchat ID причина · /severe ID причина · /appeal причина.');
+ if (text === '➕ Создать') { await db.setDraft(user, 'choose_category', null); return say('📁 Выберите категорию задачи:', categoryKeyboard); }
+ if (text === '🗂 Каталог') { await db.clearDraft(user); return say('🗂 Выберите категорию для просмотра:', categoryKeyboard); }
+ if (CATEGORIES[text]) {
+  const draft = await db.getDraft(user), category = CATEGORIES[text];
+  if (draft?.state === 'choose_category') { await db.setDraft(user, 'write_description', category); return say(`✍️ ${text}\nОпишите задачу одним сообщением (10–500 символов). Не указывайте личные данные. /cancel — отмена.`); }
+  const tasks = await db.listTasks(category, user);
+  if (!tasks.length) return say(`${text}\nПока здесь нет открытых задач. Попробуйте создать первую!`, categoryKeyboard);
+  for (const task of tasks) {
+   const score = await db.getRating(task.owner_id);
+   await say(`${text} · №${task.id}\n${task.description}\n\n⭐ ${ratingText(score)} · ранг ${task.rank >= 0 ? '+' : ''}${task.rank ?? 0}\nОтклик: /respond ${task.id}\nДля жалобы на участника: /reportchat ID причина (после диалога)`);
+  }
+  return;
+ }
+ if (text === '📋 Мои просьбы') {
+  const rows = await db.listOwnTasks(user); if (!rows.length) return say('📭 У вас пока нет просьб.');
+  for (const task of rows) await say(`${labels[task.category] || '🤝 Другое'} · №${task.id} · ${task.status === 'open' ? 'открыта' : 'закрыта'}\n${task.description}\n/close ${task.id}`); return;
+ }
+ if (text === '💬 Мои диалоги') {
+  const rows = await db.listConversations(user); if (!rows.length) return say('💬 У вас пока нет диалогов.');
+  for (const c of rows) await say(`💬 Диалог №${c.id} · ${c.status === 'pending' ? 'ожидает согласия автора' : c.status === 'active' ? 'активен' : 'остановлен'}\nЗадача №${c.task_id}\n/msg ${c.id} текст · /done ${c.id} · /stop ${c.id}`); return;
+ }
+ if (cmd === '/respond') {
+  if (parts.length !== 2 || !idok(parts[1])) return say('Формат: /respond ID');
+  const task = await db.getTask(parts[1]);
+  if (!task || task.status !== 'open' || task.owner_id === user) return say('Задача недоступна.');
+  const myRank = await db.getRank(user), ownerRank = await db.getRank(task.owner_id);
+  if ((myRank <= -10 && ownerRank > 0) || (ownerRank <= -10 && myRank > 0)) return say('Подбор недоступен из-за ограничения по рангу.');
+  const c = await db.requestConversation(task.id, task.owner_id, user);
+  if (!c) return say('Вы уже отправили отклик на эту задачу.');
+  try { await send(task.owner_id, `🔔 Отклик на задачу №${task.id}.\nНачать анонимный диалог: /accept ${c.id}\n⭐ Рейтинг откликнувшегося: ${ratingText(await db.getRating(user))}`, MENU); }
+  catch { await db.deletePending(c.id, user); return say('Не удалось доставить отклик автору. Попробуйте позже.'); }
+  return say(`✅ Отклик отправлен. Диалог №${c.id} начнётся после согласия автора.`);
+ }
+ if (cmd === '/accept') {
+  if (parts.length !== 2 || !idok(parts[1])) return say('Формат: /accept ID');
+  const pending = await db.getConversation(parts[1]);
+  if (!pending || pending.owner_id !== user || pending.status !== 'pending') return say('Отклик недоступен или вы не являетесь автором.');
+  const myRank = await db.getRank(user), helperRank = await db.getRank(pending.helper_id);
+  if ((myRank <= -10 && helperRank > 0) || (helperRank <= -10 && myRank > 0)) return say('Подбор недоступен из-за ограничения по рангу.');
+  const c = await db.acceptConversation(parts[1], user); if (!c) return say('Отклик недоступен или вы не являетесь автором.');
+  await say(`💬 Диалог №${c.id} открыт. Отправить сообщение: /msg ${c.id} текст\n${SAFETY}`);
+  try { await send(c.helper_id, `💬 Автор принял отклик! Диалог №${c.id}. Напишите /msg ${c.id} текст\n${SAFETY}`, MENU); } catch { return say('Не удалось уведомить собеседника.'); }
+  return;
+ }
+ if (cmd === '/referral') {
+  if (parts.length !== 3 || !idok(parts[1])) return say('Формат: /referral ID https://ссылка');
+  let link; try { link = new URL(parts[2]); } catch { return say('Нужна корректная HTTPS-ссылка.'); }
+  if (link.protocol !== 'https:' || link.username || link.password || parts[2].length > 1000) return say('Разрешены только HTTPS-ссылки без логина и пароля.');
+  const c = await db.getConversation(parts[1]);
+  if (!c || c.status !== 'active' || ![c.owner_id,c.helper_id].includes(user)) return say('Диалог недоступен.');
+  const task = await db.getTask(c.task_id);
+  if (task?.category !== 'referral') return say('Обмен ссылками доступен только в категории рефералов.');
+  const other = c.owner_id === user ? c.helper_id : c.owner_id;
+  try { await send(other, `🎁 Ссылка в диалоге №${c.id}:\n${parts[2]}\n\n⚠️ Это ссылка другого пользователя, она не проверена ботом. Не вводите пароли и коды, проверяйте домен и условия сервиса. Для подтверждения участия: /done ${c.id}.`, MENU); }
+  catch { return say('Не удалось доставить ссылку.'); }
+  return say('🎁 Ссылка отправлена. Бот не может проверить регистрацию или начисление бонуса.');
+ }
+ if (cmd === '/checkref') {
+  if (parts.length !== 2 || !idok(parts[1])) return say('Формат: /checkref ID');
+  const c = await db.getConversation(parts[1]);
+  if (!c || ![c.owner_id,c.helper_id].includes(user)) return say('Диалог недоступен.');
+  const task = await db.getTask(c.task_id);
+  if (task?.category !== 'referral') return say('Это не реферальная задача.');
+  const mine = c.owner_id === user ? c.owner_done : c.helper_done, theirs = c.owner_id === user ? c.helper_done : c.owner_done;
+  return say(`🎁 Обмен №${c.id}\nВаше подтверждение: ${mine ? 'есть' : 'нет'}\nПодтверждение партнёра: ${theirs ? 'есть' : 'нет'}\nПодтвердить: /done ${c.id}. Это слова участников, не проверка регистрации или бонуса.`);
+ }
+ if (cmd === '/msg') {
+  const match = text.match(/^\/msg(?:@\w+)?\s+(\d+)\s+([\s\S]+)$/), message = match?.[2]?.trim();
+  if (!match || !idok(match[1]) || !message || message.length > 1000) return say('Формат: /msg ID текст (до 1000 символов).');
+  const c = await db.getConversation(match[1]);
+  if (!c || c.status !== 'active' || ![c.owner_id,c.helper_id].includes(user)) return say('Диалог недоступен.');
+  const other = c.owner_id === user ? c.helper_id : c.owner_id;
+  try { await send(other, `💬 Диалог №${c.id}\n${message}\n\nОтвет: /msg ${c.id} текст\nОстановить: /stop ${c.id} · Жалоба: /reportchat ${c.id} причина`, MENU); }
+  catch { return say('Не удалось доставить сообщение.'); }
+  return say('✅ Сообщение отправлено. Не раскрывайте личные данные.');
+ }
+ if (cmd === '/stop') {
+  if (parts.length !== 2 || !idok(parts[1])) return say('Формат: /stop ID');
+  const c = await db.stopConversation(parts[1], user); if (!c) return say('Диалог недоступен или уже остановлен.');
+  await say('⛔ Диалог остановлен. Дальнейшая пересылка через него недоступна.');
+  try { await send(c.owner_id === user ? c.helper_id : c.owner_id, `⛔ Диалог №${c.id} остановлен.`, MENU); } catch {} return;
+ }
+ if (cmd === '/done') {
+  if (parts.length !== 2 || !idok(parts[1])) return say('Формат: /done ID');
+  const c = await db.confirmDone(parts[1], user); if (!c) return say('Диалог недоступен или не активен.');
+  if (!(c.owner_done && c.helper_done)) return say('✅ Ваше подтверждение сохранено. Ожидаем второго участника.');
+  const stars = {inline_keyboard: [[1,2,3,4,5].map(n => ({text: `${n}⭐`, callback_data: `rate:${c.id}:${n}`}))]};
+  await say(`✅ Оба участника подтвердили завершение. Оцените партнёра кнопкой ниже или командой /rate ${c.id} 1–5.`, stars);
+  try { await send(c.owner_id === user ? c.helper_id : c.owner_id, `✅ Оба подтвердили завершение. Оцените партнёра:`, stars); } catch {} return;
+ }
+ if (cmd === '/rate') {
+  if (parts.length !== 3 || !idok(parts[1]) || !/^[1-5]$/.test(parts[2])) return say('Формат: /rate ID 1–5');
+  const c = await db.getConversation(parts[1]);
+  if (!c || ![c.owner_id,c.helper_id].includes(user) || !c.owner_done || !c.helper_done) return say('Оценка доступна участникам после подтверждения обоими.');
+  const saved = await db.saveRating(c.id, user, c.owner_id === user ? c.helper_id : c.owner_id, +parts[2]);
+  return say(saved ? '⭐ Оценка сохранена.' : 'Вы уже оценили этот диалог.');
+ }
+ if (cmd === '/reportchat' || cmd === '/severe') {
+  const match = text.match(/^\/\w+(?:@\w+)?\s+(\d+)\s+([\s\S]+)$/), reason = match?.[2]?.trim();
+  if (!match || !idok(match[1]) || reason.length < 3 || reason.length > 500) return say('Формат: /reportchat ID причина (обычная) или /severe ID причина (серьёзная).');
+  const c = await db.getConversation(match[1]);
+  if (!c || !['active','stopped'].includes(c.status) || ![c.owner_id,c.helper_id].includes(user)) return say('Жаловаться можно только на собеседника из состоявшегося диалога.');
+  const severity = cmd === '/severe' ? 'serious' : 'light';
+  const result = await db.fileCase(c.id,user,severity,reason);
+  if (result.duplicate) return say('Вы уже подали жалобу на этого человека за последние 24 часа.');
+  if (severity === 'serious') {
+   try { await send(adminId, `🚨 Серьёзная жалоба №${result.case_id} · диалог ${c.id}\nОт ${user} на ${result.subject_id}\nПричина: ${reason}\nПроверить список: /cases`, MENU); } catch {}
+  }
+  if (result.new_ban) {
+   try { await send(result.subject_id, `⛔ Из-за жалоб ваш доступ временно ограничен до ${result.ban_until}. Апелляция: /appeal причина.`, MENU); } catch {}
+  }
+  return say(severity === 'serious' ? '🚨 Жалоба сохранена для ручной проверки администратором.' : '🚩 Жалоба сохранена. Уникальные обычные жалобы за 24 часа учитываются как крестики.');
+ }
+ if (cmd === '/report') return say('Жалоба доступна после диалога: /reportchat ID причина или /severe ID причина.');
+ if (cmd === '/close') {
+  if (parts.length !== 2 || !idok(parts[1])) return say('Формат: /close ID');
+  return say(await db.closeTask(parts[1], user) ? '✅ Задача закрыта.' : 'Задача не найдена или принадлежит другому человеку.');
+ }
+ const draft = await db.getDraft(user);
+ if (draft?.state === 'write_description') {
+  if (text.length < 10 || text.length > 500 || text.startsWith('/')) return say('Описание должно содержать от 10 до 500 символов. /cancel — отмена.');
+  const task = await db.createTask(user, draft.category, text); await db.clearDraft(user);
+  return say(`🎉 Задача №${task.id} опубликована в категории ${labels[draft.category]}. Закрыть: /close ${task.id}.`);
+ }
+ return say('Выберите действие в меню. Справка: /help.');
+}
+function firstLength(text) { return (text.split(/\s+/)[0] || '').length; }
+function ratingText(r) { return r?.count ? `${Number(r.average).toFixed(1)} / 5 (${r.count} оценок; основано на подтверждениях участников)` : 'Пока нет оценок'; }

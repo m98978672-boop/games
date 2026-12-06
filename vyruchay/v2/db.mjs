@@ -1,0 +1,58 @@
+// PostgREST adapter. Нельзя передавать service key в браузер или Telegram.
+export function createDb(url, key, fetcher = fetch) {
+ async function req(table, query = '', method = 'GET', body, prefer = 'return=representation') {
+  const res = await fetcher(`${url}/rest/v1/vyruchay_v2_${table}${query}`, {
+   method, headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', Prefer: prefer },
+   ...(body === undefined ? {} : { body: JSON.stringify(body) })
+  });
+  if (res.status === 409) return null;
+  if (!res.ok) throw Error('Database request failed');
+  const text = await res.text(); return text ? JSON.parse(text) : [];
+ }
+ const first = rows => rows?.[0] || null;
+ async function rpc(name, payload) {
+  const res = await fetcher(`${url}/rest/v1/rpc/vyruchay_v2_${name}`, {method:'POST',headers:{apikey:key,Authorization:`Bearer ${key}`,'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  if (!res.ok) throw Error('Moderation request failed');
+  return res.json();
+ }
+ return {
+  getBan: async id => first(await req('moderation_accounts', `?user_id=eq.${id}&select=ban_until`)),
+  fileCase: (conversation,reporter,severity,reason) => rpc('file_case',{p_conversation:conversation,p_reporter:reporter,p_severity:severity,p_reason:reason}),
+  submitAppeal: (user,reason) => rpc('submit_appeal',{p_user:user,p_reason:reason}),
+  resolveAppeal: (id,approved) => rpc('resolve_appeal',{p_id:id,p_approved:approved}),
+  listAppeals: () => req('appeals','?status=eq.pending&select=id,user_id,reason,created_at&order=id.asc&limit=10'),
+  listSerious: () => req('cases','?severity=eq.serious&select=id,conversation_id,reporter_id,subject_id,reason,created_at&order=id.desc&limit=10'),
+  consumeRate: async user => {
+   const res = await fetcher(`${url}/rest/v1/rpc/vyruchay_v2_consume_rate`, {method:'POST', headers:{apikey:key, Authorization:`Bearer ${key}`, 'Content-Type':'application/json'}, body:JSON.stringify({p_user_id:user})});
+   if (!res.ok) throw Error('Rate limit request failed');
+   return await res.json();
+  },
+  clearDraft: id => req('drafts', `?user_id=eq.${id}`, 'DELETE'),
+  getDraft: async id => first(await req('drafts', `?user_id=eq.${id}&select=state,category`)),
+  setDraft: (id, state, category) => req('drafts', '?on_conflict=user_id', 'POST', {user_id:id,state,category}, 'resolution=merge-duplicates,return=representation'),
+  createTask: async (owner_id,category,description) => first(await req('tasks', '', 'POST', {owner_id,category,description})),
+  getTask: async id => first(await req('tasks', `?id=eq.${id}&select=id,owner_id,status,category`)),
+  listTasks: (category,id) => rpc('ranked_catalog',{p_user_id:id,p_category:category}),
+  getRank: id => rpc('rank',{p_user_id:id}),
+  listOwnTasks: id => req('tasks', `?owner_id=eq.${id}&select=id,category,description,status&order=id.desc&limit=10`),
+  closeTask: async (id,owner) => !!(await req('tasks', `?id=eq.${id}&owner_id=eq.${owner}&status=eq.open`, 'PATCH', {status:'closed'})).length,
+  requestConversation: async (task_id,owner_id,helper_id) => first(await req('conversations', '', 'POST', {task_id,owner_id,helper_id})),
+  deletePending: (id,helper) => req('conversations', `?id=eq.${id}&helper_id=eq.${helper}&status=eq.pending`, 'DELETE'),
+  getConversation: async id => first(await req('conversations', `?id=eq.${id}&select=*`)),
+  listConversations: id => req('conversations', `?or=(owner_id.eq.${id},helper_id.eq.${id})&select=*&order=id.desc&limit=10`),
+  acceptConversation: async (id,owner) => first(await req('conversations', `?id=eq.${id}&owner_id=eq.${owner}&status=eq.pending`, 'PATCH', {status:'active'})),
+  stopConversation: async (id,user) => first(await req('conversations', `?id=eq.${id}&status=in.(pending,active)&or=(owner_id.eq.${user},helper_id.eq.${user})`, 'PATCH', {status:'stopped'})),
+  confirmDone: async (id,user) => {
+   const c = first(await req('conversations', `?id=eq.${id}&status=eq.active&or=(owner_id.eq.${user},helper_id.eq.${user})`));
+   if (!c) return null;
+   return first(await req('conversations', `?id=eq.${id}&status=eq.active&or=(owner_id.eq.${user},helper_id.eq.${user})`, 'PATCH', c.owner_id === user ? {owner_done:true} : {helper_done:true}));
+  },
+  saveRating: async (conversation_id,rater_id,subject_id,stars) => (await req('ratings', '', 'POST', {conversation_id,rater_id,subject_id,stars})) !== null,
+  getRating: async id => {
+   // Ограничение защищает функцию от больших ответов; указано только число учтённых оценок.
+   const rows = await req('ratings', `?subject_id=eq.${id}&select=stars&order=created_at.desc&limit=100`);
+   return {count:rows.length,average:rows.length ? rows.reduce((s,r)=>s+r.stars,0)/rows.length : 0};
+  },
+  report: (reporter_id,task_id,conversation_id,reason) => req('reports', '', 'POST', {reporter_id,task_id,conversation_id,reason})
+ };
+}
