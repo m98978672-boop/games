@@ -4,43 +4,74 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#080a10">
-  <meta name="description" content="Создать 3D-модель бесплатно, без подписки и регистрации: по тексту и по фото. Всё собирает движок RatCore прямо в вашем браузере. Скачивание glTF, OBJ, STL.">
-  <title>Создать 3D-модель по тексту и по фото — бесплатно, без подписки · RatCore</title>
+  <meta name="description" content="Нейросеть Tripo3D генерирует настоящие 3D-модели с PBR-текстурами по тексту и по фото. Скачай .GLB для Blender, Godot и Unity. Бесплатный ключ Tripo — вставь на странице, ключ хранится только в твоём браузере.">
+  <title>3D-модель по тексту и по фото — с текстурами · бесплатно · 3DМоделер</title>
   <link rel="stylesheet" href="../shared/tokens.css">
-  <link rel="stylesheet" href="app.css?v=2">
+  <link rel="stylesheet" href="app.css?v=3">
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three.module.js" } }
+  </script>
 </head>
 <body>
 
 <!-- ══════════ навигация ══════════ -->
 <nav class="nav">
-  <a class="logo" href="../index.html"><span class="logo-mark">◲</span>3D<strong>Моделер</strong><span class="logo-tag">FREE</span></a>
+  <a class="logo" href="../index.html"><span class="logo-mark">◲</span>3D<strong>Моделер</strong><span class="logo-tag">AI</span></a>
   <div class="nav-links">
     <a href="#generator">Генератор</a>
-    <a href="#gallery">Галерея</a>
-    <a href="#formats">Форматы</a>
+    <a href="#key">Бесплатный ключ</a>
     <a href="#faq">FAQ</a>
   </div>
   <a class="nav-cta" href="#generator">Создать — бесплатно</a>
   <span class="engine-hud-slot" data-engine-badge aria-label="Движок"></span>
 </nav>
 
-<!-- ══════════ hero + генератор ══════════ -->
+<!-- ══════════ hero ══════════ -->
 <header class="hero" id="generator">
   <div class="hero-glow" aria-hidden="true"></div>
   <div class="hero-inner">
     <div class="hero-copy">
-      <span class="hero-eyebrow">✦ Без регистрации · без кредитов · без подписки</span>
-      <h1>Создай <em>3D-модель</em><br>по тексту и по фото</h1>
-      <p class="hero-sub">Как на популярных сайтах — только всё бесплатно. Опишите объект или загрузите фото: модель соберёт движок RatCore прямо в вашем браузере.</p>
+      <span class="hero-eyebrow">✦ Нейросеть Tripo3D · настоящие PBR-текстуры · .GLB</span>
+      <h1>Текст или фото —<br><em>3D-модель</em></h1>
+      <p class="hero-sub">Опиши объект или загрузи одно фото: модель сгенерирует нейросеть Tripo3D на GPU-ферме — с материалами, текстурами и нормалью. Скачай .GLB и открой в Blender, Godot, Unity.</p>
       <div class="hero-stats" aria-label="Что вы получаете">
-        <span><b>40+</b> семейств предметов</span>
-        <span><b>0 ₽</b> и без лимитов</span>
-        <span><b>100%</b> локально — фото никуда не уходит</span>
+        <span><b>PBR</b> текстуры в .GLB</span>
+        <span><b>~300</b> кредитов бесплатно каждый месяц</span>
+        <span><b>0 ₽</b> странице: только твой ключ, он хранится в твоём браузере</span>
       </div>
     </div>
 
     <!-- генератор -->
     <div class="generator glass" role="form" aria-label="Генератор 3D-модели">
+
+      <!-- подключение ключа -->
+      <div class="connection" id="connection">
+        <div class="conn-row">
+          <span class="conn-pill" id="conn-pill">Ключ не подключён</span>
+          <span class="conn-balance" id="conn-balance"></span>
+          <span class="conn-actions">
+            <button class="mini-btn" id="key-check" type="button">Проверить ключ</button>
+            <button class="mini-btn" id="key-toggle" type="button" aria-expanded="false" aria-controls="key-form">Изменить</button>
+          </span>
+        </div>
+        <form class="key-form" id="key-form" novalidate>
+          <label class="mini-lbl" for="key-input">API-ключ Tripo3D <span class="muted">(начинается с tsk_)</span></label>
+          <div class="key-row">
+            <input id="key-input" class="prompt-input" type="password" autocomplete="off" spellcheck="false" placeholder="tsk_…">
+            <button class="btn-generate btn-small" id="key-save" type="submit">Сохранить</button>
+            <button class="btn-ghost btn-small" id="key-clear" type="button">Удалить</button>
+          </div>
+          <details class="proxy-settings" id="proxy-settings">
+            <summary>Если запрос «не доходит» (сеть / CORS) — прокси</summary>
+            <label class="mini-lbl" for="proxy-input">URL ретранслятора</label>
+            <input id="proxy-input" class="prompt-input" type="url" autocomplete="off" spellcheck="false" placeholder="https://&lt;project&gt;.supabase.co/functions/v1/ai3d">
+            <p class="mini-note">Ретранслятор лежит в репозитории: <code>supabase/functions/ai3d/index.ts</code>. Он пересылает только запросы к Tripo, не хранит и не логирует ключ. Пусто = прямое подключение к openapi.tripo3d.ai.</p>
+          </details>
+          <p class="key-error" id="key-error" role="alert"></p>
+          <p class="mini-note">Ключ хранится в localStorage этого браузера и никуда, кроме Tripo (или твоего прокси), не отправляется. Как получить бесплатно — <a href="#key">ниже на этой странице</a>.</p>
+        </form>
+      </div>
+
       <div class="tabs" role="tablist">
         <button class="tab is-active" id="tab-btn-text" role="tab" aria-selected="true" aria-controls="tab-text">Текст → 3D</button>
         <button class="tab" id="tab-btn-photo" role="tab" aria-selected="false" aria-controls="tab-photo">Фото → 3D</button>
@@ -49,106 +80,142 @@
       <div class="tab-pane" id="tab-text" role="tabpanel" aria-labelledby="tab-btn-text">
         <div class="prompt-row">
           <input id="prompt" class="prompt-input" type="text" autocomplete="off" spellcheck="false"
-                 placeholder="стул, машина, башня, ракета…">
+                 placeholder="красный спортивный автомобиль, низкополигональная ваза, башня-маяк…">
           <button class="btn-generate" id="make-text">Создать ✦</button>
         </div>
-        <div class="chips" id="chips" aria-label="Примеры"></div>
+        <label class="mini-lbl" for="quality-text">Качество
+          <select id="quality-text" class="mini-select">
+            <option value="fast">Быстро и дешевле</option>
+            <option value="standard" selected>Стандартно (рекомендуется)</option>
+            <option value="detailed">Детально — дольше и дороже</option>
+          </select>
+        </label>
+        <p class="mini-note">Подсказка: описывай один предмет целиком, без фона и окружения. Подойдёт и русский — Tripo понимает оба языка.</p>
       </div>
 
       <div class="tab-pane" id="tab-photo" role="tabpanel" aria-labelledby="tab-btn-photo" hidden>
-        <div class="photo-grid" id="photo-slots"></div>
-        <label class="mini-lbl" for="resolution">Качество сетки
-          <select id="resolution" class="mini-select">
-            <option value="32">32³ — быстро</option>
-            <option value="48" selected>48³ — нормально</option>
-            <option value="64">64³ — медленно</option>
+        <div class="photo-single">
+          <label class="photo-drop" for="photo-input">
+            <span class="photo-drop-icon" aria-hidden="true">⬆</span>
+            <span id="photo-drop-text"><b>Выбери одно фото</b><br>PNG · JPEG · WebP, до 20 МБ, от 256×256 px</span>
+          </label>
+          <input id="photo-input" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+          <span class="fname" id="photo-name"></span>
+        </div>
+        <label class="mini-lbl" for="quality-photo">Качество
+          <select id="quality-photo" class="mini-select">
+            <option value="fast">Быстро и дешевле</option>
+            <option value="standard" selected>Стандартно (рекомендуется)</option>
+            <option value="detailed">Детально — дольше и дороже</option>
           </select>
         </label>
         <button class="btn-generate btn-block" id="make-photo">Создать из фото ✦</button>
-        <p class="mini-note">1 фото → барельеф · фронт + сбоку + сверху → объёмная модель. Фон однотонный.</p>
+        <p class="mini-note">Лучший результат: предмет целиком в кадре, чистый однотонный фон, минимум бликов и прозрачности. Фото никуда, кроме Tripo (или твоего прокси), не отправляется.</p>
       </div>
 
-      <p class="engine-status" id="status" role="status">Движок загружается…</p>
+      <!-- прогресс -->
+      <div class="progress" id="progress" hidden>
+        <div class="progress-head">
+          <span id="progress-stage">В очереди…</span>
+          <span class="progress-time" id="progress-time">0 с</span>
+        </div>
+        <div class="progress-track"><div class="progress-bar" id="progress-bar"></div></div>
+        <p class="mini-note">Обычно 30–120 секунд. Модель строится на серверах Tripo, страница опрашивает задачу каждые 2 секунды.</p>
+      </div>
+
+      <p class="engine-status" id="status" role="status">Жду ключ Tripo3D — ниже всё объяснено.</p>
     </div>
   </div>
 
-  <!-- результат сразу под генератором -->
+  <!-- результат -->
   <div class="result-shell glass" id="result" hidden>
-    <div class="result-views">
-      <figure class="view-card"><img id="view-front" alt="Спереди" width="320" height="320"><figcaption>фронт</figcaption></figure>
-      <figure class="view-card"><img id="view-iso" alt="Изометрия" width="320" height="320"><figcaption>изометрия</figcaption></figure>
-      <figure class="view-card"><img id="view-top" alt="Сверху" width="320" height="320"><figcaption>сверху</figcaption></figure>
-    </div>
+    <div class="viewer-wrap" id="viewer-wrap" aria-label="3D-просмотр модели"></div>
     <div class="result-side">
       <div class="result-head">
         <h2 id="stat-name">модель</h2>
-        <span class="pill" id="stat-source">—</span>
+        <span class="pill" id="stat-source">Tripo3D</span>
       </div>
       <dl class="result-stats">
         <div><dt>треугольников</dt><dd id="stat-tris">—</dd></div>
-        <div><dt>вершин</dt><dd id="stat-verts">—</dd></div>
-        <div><dt>открытых рёбер</dt><dd id="stat-defects">—</dd></div>
-        <div><dt>оболочка</dt><dd id="stat-watertight">—</dd></div>
+        <div><dt>списано кредитов</dt><dd id="stat-credits">—</dd></div>
+        <div><dt>текстуры</dt><dd class="good">PBR ✓</dd></div>
+        <div><dt>формат</dt><dd>.GLB</dd></div>
       </dl>
       <div class="download-row">
-        <button class="btn-generate btn-small" id="download-gltf">⭳ .glTF</button>
-        <button class="btn-ghost btn-small" id="download-obj">⭳ .OBJ</button>
-        <button class="btn-ghost btn-small" id="download-stl">⭳ .STL</button>
+        <button class="btn-generate btn-small" id="download-glb">⭳ .GLB с текстурами</button>
+        <a class="btn-ghost btn-small link-btn" id="download-render" href="#" target="_blank" rel="noopener">⭳ PNG-рендер</a>
+        <button class="btn-ghost btn-small" id="btn-reset-view" type="button">⟳ Сбросить вид</button>
       </div>
-      <p class="mini-note">.glTF — Godot / Blender / браузер · .OBJ — везде · .STL — 3D-печать</p>
+      <p class="mini-note">.GLB — Blender, Godot 4, Unity, браузер (&lt;model-viewer&gt;). Текстуры встроены в файл. Модель живёт на CDN Tripo 7 дней — скачай сразу.</p>
     </div>
   </div>
 </header>
 
-<!-- ══════════ галерея (3D-сетка карточек) ══════════ -->
-<section class="gallery-section" id="gallery" aria-label="Галерея моделей">
+<!-- ══════════ бесплатный ключ ══════════ -->
+<section class="key-guide" id="key" aria-label="Как получить бесплатный ключ">
   <div class="section-head">
-    <h2>Галерея — <span>собрано RatCore прямо здесь</span></h2>
-    <p>Каждая карточка — живой вызов движка: нажми «Сделать такую», и модель соберётся в генераторе выше.</p>
+    <h2>Бесплатный ключ <span>Tripo3D — 2 минуты</span></h2>
+    <p>Страница сама нейросетей не запускает — модель строит Tripo3D. Нужен твой собственный ключ; страница никогда его не видит, а видит только openapi.tripo3d.ai (или твой прокси).</p>
   </div>
-  <div class="gallery-grid" id="gallery-grid" aria-live="polite">
-    <div class="gallery-loading" id="gallery-loading">Собираю модели и снимки…</div>
+  <ol class="steps">
+    <li><b>1</b><div><strong>Зарегистрируйся на platform.tripo3d.ai</strong><span>Email или Google-аккаунт, бесплатно. Карта не нужна.</span></div></li>
+    <li><b>2</b><div><strong>Открой API Keys → Create Key</strong><span>Ключ выглядит как <code>tsk_…</code>. Копируй сразу — второй раз он может не показаться.</span></div></li>
+    <li><b>3</b><div><strong>Вставь ключ сюда</strong><span>Поле выше → «Сохранить». Ключ уйдёт только в localStorage твоего браузера. Ни в репозиторий, ни на сервер страницы он не попадает — она статическая.</span></div></li>
+    <li><b>4</b><div><strong>Получи бесплатные кредиты</strong><span>Бесплатный API-тир — около 300 кредитов в месяц (≈ 15–30 моделей с текстурами; текстурная модель ≈ 20 кр). $1 = 100 кредитов, если захочешь докупить. Кредиты API — отдельно от веб-подписки tripo3d.ai.</span></div></li>
+    <li><b>5</b><div><strong>Если ключ утёк</strong><span>Revoke на той же странице Tripo и выпусти новый. Страница умеет «Удалить» ключ из браузера в один клик.</span></div></li>
+  </ol>
+  <div class="honest-box">
+    <strong>Честно про «бесплатно» и лицензию</strong>
+    <ul>
+      <li>Бесплатный ключ ≠ безлимит: ~300 кр/мес, одна задача за раз.</li>
+      <li>На бесплатном веб-тире модели Tripo, как правило, публичны и некоммерческие; API-тир и платные планы — по их актуальным условиям. Для коммерции загляни в правила tripo3d.ai — мы юридическую консультацию не даём.</li>
+      <li>Нейросеть может отклонить фото (модерация) — задача завершится без результата и без списания.</li>
+      <li>Если браузер не даст прямого доступа к Tripo (CORS/провайдер), разверни включённый в репозиторий ретранслятор <code>supabase/functions/ai3d</code> и укажи его URL в «Прокси».</li>
+    </ul>
   </div>
-</section>
-
-<!-- ══════════ форматы ══════════ -->
-<section class="formats" id="formats" aria-label="Форматы экспорта">
-  <span class="fmt-label">Экспорт</span>
-  <span class="fmt-chip fmt-ok">glTF / GLB-ready</span>
-  <span class="fmt-chip fmt-ok">OBJ</span>
-  <span class="fmt-chip fmt-ok">STL (печать)</span>
-  <span class="fmt-note">FBX · USDZ · 3MF — нет: честно не обещаем того, чего локально нет</span>
-</section>
-
-<!-- ══════════ как это устроено ══════════ -->
-<section class="how-strip" aria-label="Как это устроено">
-  <div class="how-step"><b>1</b><div><strong>Опиши или загрузи</strong><span>Слово на русском или английском, либо 1–3 фото с однотонным фоном.</span></div></div>
-  <div class="how-step"><b>2</b><div><strong>Движок соберёт</strong><span>build.auto — самосборка из 40+ семейств; build.photo — силуэты + marching cubes.</span></div></div>
-  <div class="how-step"><b>3</b><div><strong>Скачай файл</strong><span>glTF / OBJ / STL. Дефекты оболочки проверяются автоматически до скачивания.</span></div></div>
 </section>
 
 <!-- ══════════ FAQ ══════════ -->
 <section class="faq" id="faq" aria-label="Частые вопросы">
   <h2>Частые вопросы</h2>
   <div class="faq-grid">
-    <details><summary>Это правда бесплатно?</summary><p>Да. Никаких подписок, кредитов и лимитов: движок живёт в вашем браузере, серверы не тратятся, ограничений нет по определению.</p></details>
-    <details><summary>А регистрация?</summary><p>Не нужна. Ни аккаунта, ни email. Открыли страницу — работаете; файл уходит только на ваш диск.</p></details>
-    <details><summary>Насколько «искусственный интеллект» внутри?</summary><p>Честно: это не диффузионная генерация. Текст разбирается в проверенные рецепты (или детерминированную форму), фото — в пересечение силуэтов. Результат предсказуем, а не «магический».</p></details>
-    <details><summary>Что по качеству?</summary><p>По тексту — чистые параметрические модели (для игр и печати). По фото — до силуэта: мелкие детали, прозрачность и блеск не восстанавливаются.</p></details>
-    <details><summary>Текстуры, риггинг, анимация?</summary><p>Нет. PBR-развёртки и риггинг — это нейросети на GPU; локально их нет, и мы не изображаем их наличие. Меш — да, заливка цветом — да.</p></details>
-    <details><summary>Куда открыть результат?</summary><p><code>.glTF</code> — Blender, Godot 4, браузер (&lt;model-viewer&gt;). <code>.OBJ</code> — любой редактор. <code>.STL</code> — любой слайсер.</p></details>
+    <details><summary>Это правда бесплатно?</summary><p>Страница — бесплатна навсегда. Генерация — на стороне Tripo3D: бесплатный API-тир ≈ 300 кредитов в месяц, дальше от $1 за 100 кредитов. Без ключа генерация не запустится — честно: гигабайты весов в браузер не помещаются.</p></details>
+    <details><summary>Куда уходят мой ключ и моё фото?</summary><p>Ключ — в localStorage твоего браузера и в заголовке запроса к openapi.tripo3d.ai (либо к указанному тобой прокси). Фото — только туда же. Ни в GitHub, ни автору страницы, ни в аналитику они не отправляются: страница статическая и без телеметрии.</p></details>
+    <details><summary>Что именно скачивается?</summary><p>.GLB с PBR-материалами: base color, нормали, roughness/metallic. Открывается в Blender, Godot 4, Unity, three.js/&lt;model-viewer&gt;. Дополнительно — PNG-рендер модели от Tripo.</p></details>
+    <details><summary>Почему «Failed to fetch»?</summary><p>Браузер не достучался до Tripo: офлайн, провайдер режет запрос, либо Tripo не отдаёт CORS. Лекарство: «Прокси» в настройках ключа — ретранслятор из репозитория деплоится одной командой <code>supabase functions deploy ai3d</code> и пересылает только запросы к Tripo, ключ не хранит.</p></details>
+    <details><summary>Чем это отличается от tripo3d.ai?</summary><p>Это тот же движок Tripo v3.1 с теми же моделями и текстурами. Отличия: ключ — твой и хранится у тебя, регистрация только у Tripo, страница не собирает данные. Веб-интерфейс у Tripo богаче — здесь ровно то, что нужно для «текст/фото → .GLB».</p></details>
+    <details><summary>Товарные фото, лица людей, бренды?</summary><p>Tripo применяет свою модерацию: чужие товарные знаки, реальные люди и NSFW могут быть отклонены. Своя переноска, стул, растение, авто-концепт — обычно ок.</p></details>
   </div>
 </section>
+
+<!-- ══════════ офлайн-черновик ══════════ -->
+<details class="offline" id="offline">
+  <summary>Нет ключа? Локальный черновик <span class="muted">— RatCore, без нейросети и без текстур, «как из конструктора»</span></summary>
+  <div class="offline-body">
+    <p class="mini-note">Собирается прямо в браузере: плоская заливка цветом, силуэтная геометрия. Это не нейросеть и не замена генерации — только грубый болван для прикидки пропорций.</p>
+    <div class="offline-row">
+      <input id="off-prompt" class="prompt-input" type="text" autocomplete="off" spellcheck="false" placeholder="стул, башня, робот…">
+      <button class="btn-ghost btn-small" id="off-make" type="button">Собрать черновик</button>
+    </div>
+    <p class="engine-status" id="off-status" role="status"></p>
+    <div class="download-row" id="off-downloads" hidden>
+      <button class="btn-ghost btn-small" id="off-gltf" type="button">⭳ .glTF</button>
+      <button class="btn-ghost btn-small" id="off-obj" type="button">⭳ .OBJ</button>
+    </div>
+  </div>
+</details>
 
 <!-- ══════════ подвал ══════════ -->
 <footer class="foot">
   <span class="foot-logo">◲ 3D<strong>Моделер</strong></span>
   <span data-engine-version></span>
-  <span class="foot-note">RatCore локально · без подписок навсегда · <a href="https://github.com/m98978672-boop/games" rel="noopener">Исходники на GitHub</a></span>
+  <span class="foot-note">Нейросеть Tripo3D · ключ — твой, у нас его нет · <a href="https://github.com/m98978672-boop/games" rel="noopener">Исходники на GitHub</a></span>
 </footer>
 
 <script src="../shared/engine.js"></script>
 <script src="../shared/engine-bootstrap.js" defer></script>
-<script src="app.js?v=2" defer></script>
+<script src="ai.js?v=3" defer></script>
+<script type="module" src="viewer.js?v=3"></script>
+<script src="app.js?v=3" defer></script>
 </body>
 </html>
