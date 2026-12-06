@@ -10,6 +10,9 @@ const adminId = Number(Deno.env.get('VYRUCHAY_ADMIN_ID') || '5896173336');
 async function send(chat_id: number, text: string, reply_markup: unknown) {
  const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id,text,reply_markup}),signal:AbortSignal.timeout(7000)});
  if (!r.ok || !(await r.json()).ok) throw Error('Telegram send failed');
+ if (/^🎉 Объявление №\d+ опубликовано!/.test(text)) {
+  try { await fetch(`https://api.telegram.org/bot${token}/sendAnimation`, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id,animation:'https://raw.githubusercontent.com/m98978672-boop/games/1766636a41289b1acadb059562d2e08f6bb33b4f/vyruchay/v2/searching.gif',caption:'🐭 Запрос опубликован — ждём отклика!'}),signal:AbortSignal.timeout(5000)}); } catch {}
+ }
 }
 let inFlight = 0;
 export async function handleRequest(req: Request) {
@@ -25,7 +28,7 @@ export async function handleRequest(req: Request) {
   if (update.callback_query?.id) { try { await fetch(`https://api.telegram.org/bot${token}/answerCallbackQuery`, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({callback_query_id:update.callback_query.id}),signal:AbortSignal.timeout(2000)}); } catch {} }
   const actionChat = update.message?.chat || update.callback_query?.message?.chat;
   const actionUser = update.message?.from || update.callback_query?.from;
-  if (inFlight < 5 && actionChat?.type === 'private' && actionChat.id === actionUser?.id && (update.callback_query?.data || ['🗂 Каталог','➕ Создать','🎁 Как обменяться'].includes(update.message?.text))) {
+  if (inFlight < 5 && actionChat?.type === 'private' && actionChat.id === actionUser?.id && (update.callback_query?.data || ['🗂 Каталог','➕ Создать','🔎 Найти запрос','📝 Подать запрос','🎁 Как обменяться'].includes(update.message?.text))) {
    await fetch(`https://api.telegram.org/bot${token}/sendChatAction`, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:actionChat.id,action:'typing'}),signal:AbortSignal.timeout(1500)}).catch(()=>{});
   }
   // Count only genuine private message / button updates; do not store content.
