@@ -13,6 +13,10 @@
 
   /* ---------------- хранение ключа ---------------- */
   const LS = { key: 'ai3d.tripo.key', proxy: 'ai3d.tripo.proxy', quality: 'ai3d.tripo.quality' };
+  /* Уже развёрнутый ретранслятор (supabase/functions/ai3d, без секретов, ключ транзитом).
+     Используется как автоматический запасной путь, если прямой fetch к Tripo
+     падает с сетевой ошибкой. Сессионный флаг; явный «Прокси» из настроек всегда важнее. */
+  const RELAY_URL = 'https://cuhfnzgytndyntpbnbda.supabase.co/functions/v1/ai3d';
   function storage() { try { return window.localStorage || null; } catch { return null; } }
   function loadKey() { const s = storage(); return s ? String(s.getItem(LS.key) || '').trim() : ''; }
   function loadProxy() { const s = storage(); return s ? String(s.getItem(LS.proxy) || '').trim() : ''; }
@@ -27,6 +31,7 @@
   const state = {
     engine: null,
     busy: false,
+    useRelay: false,
     viewer: null,
     lastGlbUrl: '',
     lastRenderUrl: '',
@@ -63,13 +68,32 @@
     return tr.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'model';
   }
 
-  function baseUrl() {
-    const proxy = loadProxy();
-    return proxy || (window.AI3D && window.AI3D.DEFAULT_BASE) || 'https://openapi.tripo3d.ai/v3';
+  function isNetworkError(err) {
+    if (!err) return false;
+    const msg = String(err.message || err);
+    return err instanceof TypeError
+      || /failed to fetch|networkerror|load failed|network request failed|aborted|timeout/i.test(msg);
   }
-  function makeClient() {
+
+  /* Выбор точки подключения без двойной траты кредитов: сначала бесплатный
+     зонд balance() прямым запросом; сетевой сбой → сессионно уходим на ретранслятор. */
+  async function pickClient() {
     if (!window.AI3D) throw new Error('ai.js не загрузился');
-    return window.AI3D.createTripoClient({ key: loadKey(), baseUrl: baseUrl() });
+    const key = loadKey();
+    const direct = window.AI3D.DEFAULT_BASE;
+    const explicit = loadProxy();
+    if (explicit) return window.AI3D.createTripoClient({ key, baseUrl: explicit });
+    if (state.useRelay) return window.AI3D.createTripoClient({ key, baseUrl: RELAY_URL });
+    const directClient = window.AI3D.createTripoClient({ key, baseUrl: direct });
+    try {
+      await directClient.balance();
+      return directClient;
+    } catch (err) {
+      if (!isNetworkError(err)) throw err; // ключ/кредиты/HTTP — это честная ошибка, не сеть
+      state.useRelay = true;
+      setStatus('Прямой доступ к Tripo закрыт сетью — включил ретранслятор на эту сессию.', 'ok');
+      return window.AI3D.createTripoClient({ key, baseUrl: RELAY_URL });
+    }
   }
 
   /* ---------------- подключение ключа ---------------- */
@@ -104,7 +128,8 @@
     }
     setConnPill('Проверяю ключ…');
     try {
-      const balance = await makeClient().balance();
+      const client = await pickClient();
+      const balance = await client.balance();
       const value = balance && (balance.balance ?? balance.credit ?? balance.available);
       setConnPill('Ключ подключён', 'ok');
       setConnBalance(value !== undefined && value !== null ? `баланс: ${value} кр` : 'баланс: см. platform.tripo3d.ai');
@@ -299,7 +324,7 @@
     showProgress(true); startProgressTimer();
     setProgressStage('Создаю задачу…', 0.02);
     try {
-      const client = makeClient();
+      const client = await pickClient();
       const taskId = await client.createTextToModel({ prompt: name, textureQuality: quality });
       await finishGeneration({ client, taskId, name });
     } catch (err) {
@@ -330,7 +355,7 @@
     showProgress(true); startProgressTimer();
     setProgressStage('Загружаю фото…', 0.02);
     try {
-      const client = makeClient();
+      const client = await pickClient();
       const uploaded = await client.uploadImage(file, file.name);
       const fileToken = uploaded && (uploaded.file_token || uploaded.token);
       if (!fileToken) throw new Error('Tripo не вернул file_token для фото');

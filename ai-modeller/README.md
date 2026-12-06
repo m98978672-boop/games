@@ -15,16 +15,13 @@
   `localStorage` браузера и в заголовке запроса только к `openapi.tripo3d.ai`.
   Получить бесплатно: platform.tripo3d.ai → API Keys (≈300 кредитов/мес на бесплатном
   API-тире, текстурная модель ≈ 20 кр). Инструкция — на самой странице.
-- **Если браузер не достаёт Tripo** (CORS / провайдер): в репозиторий включён
-  ретранслятор `supabase/functions/ai3d/index.ts`. Он пересылает только запросы к
-  Tripo один-в-один, ключ не хранит и не логирует, своих секретов не требует:
-
-  ```bash
-  supabase functions deploy ai3d --project-ref <ref-вашего-проекта>
-  ```
-
-  URL вида `https://<ref>.supabase.co/functions/v1/ai3d` вписывается в поле «Прокси»
-  на странице. Деплой — на стороне пользователя и по его явному решению.
+- **Если браузер не достаёт Tripo** (CORS / провайдер): страница автоматически
+  переключается на ретранслятор `supabase/functions/ai3d` (уже развёрнут в проекте
+  Supabase, `https://cuhfnzgytndyntpbnbda.supabase.co/functions/v1/ai3d`). Он
+  пересылает только запросы к Tripo один-в-один, ключ не хранит и не логирует,
+  своих секретов не требует, Origin ограничен витриной/превью/localhost.
+  Свой экземпляр: `supabase functions deploy ai3d --project-ref <ref>`, URL —
+  в поле «Прокси» на странице.
 - **Просмотр** — three.js r187 (`vendor/`, MIT), GLTFLoader + OrbitControls +
   RoomEnvironment (IBL под PBR). Модель скачивается страницей и разбирается из памяти,
   поэтому просмотр не зависит от CORS-заголовков CDN.

@@ -36,6 +36,8 @@ const fetchCalls = [];
 let taskPolls = 0;
 const CDN_MODEL = 'https://cdn.tripo3d.ai/cdn/model.glb';
 const CDN_RENDER = 'https://cdn.tripo3d.ai/cdn/render.png';
+const RELAY = 'https://cuhfnzgytndyntpbnbda.supabase.co/functions/v1/ai3d';
+let directBlocked = false;
 
 function jsonResponse(payload, status = 200) {
   return {
@@ -51,6 +53,9 @@ async function fetchMock(url, init = {}) {
   const method = (init.method || 'GET').toUpperCase();
   fetchCalls.push(`${method} ${url}`);
   const u = String(url);
+  if (directBlocked && u.startsWith('https://openapi.tripo3d.ai')) {
+    throw new TypeError('Failed to fetch');
+  }
   if (u.endsWith('/account/balance')) return jsonResponse({ code: 0, data: { balance: 250, frozen: 0 } });
   if (u.endsWith('/generation/text-to-model')) return jsonResponse({ code: 0, data: { task_id: 'task-1' } });
   if (u.endsWith('/generation/image-to-model')) return jsonResponse({ code: 0, data: { task_id: 'task-2' } });
@@ -275,6 +280,14 @@ elements.get('off-gltf').click();
 check('.glTF ушёл в скачивание', downloads.some((d) => d.name === 'stul.gltf'), downloads.map((d) => d.name).join(','));
 elements.get('off-obj').click();
 check('.OBJ ушёл в скачивание', downloads.some((d) => d.name === 'stul.obj'), downloads.map((d) => d.name).join(','));
+
+/* ---------- авто-ретранслятор при закрытом прямом доступе ---------- */
+console.log('\n6. Авто-ретранслятор (прямой fetch падает)');
+directBlocked = true;
+elements.get('key-check').click();
+await flush();
+check('ушли на ретранслятор', fetchCalls.some((c) => c.includes(RELAY)), fetchCalls.slice(-4).join(' | '));
+check('ключ снова подключён через ретранслятор', elements.get('conn-pill').textContent === 'Ключ подключён', elements.get('conn-pill').textContent);
 
 console.log(`\n════ ИИ-МОДЕЛЕР · v3 (браузерный стенд): ${passed} прошло, ${failed} упало ════`);
 process.exit(failed ? 1 : 0);
