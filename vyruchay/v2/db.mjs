@@ -48,7 +48,7 @@ export function createDb(url, key, fetcher = fetch) {
   setDraft: (id, state, category) => req('drafts', '?on_conflict=user_id', 'POST', {user_id:id,state,category}, 'resolution=merge-duplicates,return=representation'),
   createTask: async (owner_id,category,description) => first(await req('tasks', '', 'POST', {owner_id,category,description})),
   getTask: async id => first(await req('tasks', `?id=eq.${id}&select=id,owner_id,status,category`)),
-  listTasks: (category,id) => rpc('ranked_catalog',{p_user_id:id,p_category:category}),
+  listTasks: (category,id) => rpc('catalog_fast',{p_user_id:id,p_category:category}),
   getRank: id => rpc('rank',{p_user_id:id}),
   listOwnTasks: id => req('tasks', `?owner_id=eq.${id}&select=id,category,description,status&order=id.desc&limit=10`),
   closeTask: async (id,owner) => !!(await req('tasks', `?id=eq.${id}&owner_id=eq.${owner}&status=eq.open`, 'PATCH', {status:'closed'})).length,
@@ -58,11 +58,7 @@ export function createDb(url, key, fetcher = fetch) {
   listConversations: id => req('conversations', `?or=(owner_id.eq.${id},helper_id.eq.${id})&select=*&order=id.desc&limit=10`),
   acceptConversation: async (id,owner) => first(await req('conversations', `?id=eq.${id}&owner_id=eq.${owner}&status=eq.pending`, 'PATCH', {status:'active'})),
   stopConversation: async (id,user) => first(await req('conversations', `?id=eq.${id}&status=in.(pending,active)&or=(owner_id.eq.${user},helper_id.eq.${user})`, 'PATCH', {status:'stopped'})),
-  confirmDone: async (id,user) => {
-   const c = first(await req('conversations', `?id=eq.${id}&status=eq.active&or=(owner_id.eq.${user},helper_id.eq.${user})`));
-   if (!c) return null;
-   return first(await req('conversations', `?id=eq.${id}&status=eq.active&or=(owner_id.eq.${user},helper_id.eq.${user})`, 'PATCH', c.owner_id === user ? {owner_done:true} : {helper_done:true}));
-  },
+  confirmDone: (id,user) => rpc('confirm_completion',{p_conversation:id,p_user:user}),
   saveRating: async (conversation_id,rater_id,subject_id,stars) => (await req('ratings', '', 'POST', {conversation_id,rater_id,subject_id,stars})) !== null,
   getRating: async id => {
    // Ограничение защищает функцию от больших ответов; указано только число учтённых оценок.

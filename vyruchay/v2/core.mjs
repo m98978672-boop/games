@@ -1,5 +1,5 @@
 // Логика второй версии. db и send — серверные зависимости; identity берётся только из Telegram webhook.
-export const CATEGORIES = { '🎁 Рефералы': 'referral', '🧪 Тестирование': 'testing', '💡 Советы': 'advice', '🤝 Другое': 'other' };
+export const CATEGORIES = { '🎁 Рефералы': 'referral', '🧪 Тестирование': 'testing', '💡 Советы': 'advice', '📚 Учёба': 'learning', '🎨 Творчество': 'creative', '📍 Рядом': 'local', '🤝 Другое': 'other' };
 export const OWNER_RANK = 2147483647;
 export function ratRank(rank) {
  if (rank === OWNER_RANK) return {title:'👑 Главный Крыс', value:'∞'};
@@ -19,7 +19,7 @@ const ADMIN_MENU = { ...MENU, keyboard: [...MENU.keyboard, ['📊 Статист
 export const SAFETY = '🛡 Безопасность\nНе передавайте пароли, коды, паспортные и платёжные данные, не платите незнакомцам. Проверяйте ссылки и условия реферальных программ. Рейтинги не подтверждают личность и не гарантируют честность. Можно пожаловаться и остановить диалог. Сообщения проходят через сервер бота; не раскрывайте личные данные. Бот не проверяет выполнение заданий.';
 const idok = value => /^\d{1,15}$/.test(value || '') && +value > 0;
 const chatButtons = id => ({inline_keyboard:[[{text:'✍️ Написать',callback_data:`act:write:${id}`}],[{text:'✅ Завершить',callback_data:`act:done:${id}`},{text:'↩️ Отказаться',callback_data:`act:decline:${id}`}]]});
-const categoryKeyboard = { keyboard: [[...Object.keys(CATEGORIES).slice(0,2)], [...Object.keys(CATEGORIES).slice(2)], ['🎁 Как обменяться', '↩️ Меню']], resize_keyboard: true };
+const categoryKeyboard = { keyboard: [['🎁 Рефералы','🧪 Тестирование'],['💡 Советы','📚 Учёба'],['🎨 Творчество','📍 Рядом'],['🤝 Другое'],['🎁 Как обменяться','↩️ Меню']], resize_keyboard: true };
 
 export async function handleUpdate(update, db, send, adminId = 0) {
  const cb = update?.callback_query;
@@ -83,7 +83,7 @@ export async function handleUpdate(update, db, send, adminId = 0) {
   const tasks = await db.listTasks(category, user);
   if (!tasks.length) return say(`${text}\nПока здесь нет подходящих открытых задач. Попробуйте создать первую!${category === 'referral' ? '\nКак работает обмен: /refhelp' : ''}`, categoryKeyboard);
   if (category === 'referral') await say('🎁 Рефералы: обменивайтесь только добровольно и соблюдайте правила сервисов. Инструкция: /refhelp');
-  const scores = await Promise.all(tasks.map(task => db.getRating(task.owner_id)));
+  const scores = await Promise.all(tasks.map(task => task.rating_count == null ? db.getRating(task.owner_id) : {count:Number(task.rating_count),average:Number(task.rating_average)}));
   for (let i=0;i<tasks.length;i+=5) {
    const chunk = tasks.slice(i,i+5), entries = chunk.map((task,j) => `${text} · №${task.id}\n${task.description}\n⭐ ${ratingText(scores[i+j])} · ${ratRank(task.rank ?? 0).title} (${ratRank(task.rank ?? 0).value})`);
    await say(entries.join('\n\n') + '\n\nЖалоба после диалога: /reportchat ID причина', {inline_keyboard:chunk.map(task => [{text:`🤝 Откликнуться №${task.id}`,callback_data:`act:respond:${task.id}`}])});
@@ -182,10 +182,15 @@ export async function handleUpdate(update, db, send, adminId = 0) {
  if (cmd === '/done') {
   if (parts.length !== 2 || !idok(parts[1])) return say('Формат: /done ID');
   const c = await db.confirmDone(parts[1], user); if (!c) return say('Диалог недоступен или не активен.');
-  if (!(c.owner_done && c.helper_done)) return say('✅ Ваше подтверждение сохранено. Ожидаем второго участника.');
+  const other = c.owner_id === user ? c.helper_id : c.owner_id;
+  if (!(c.owner_done && c.helper_done)) {
+   await say(c.changed ? '✅ Ваше подтверждение сохранено. Ожидаем второго участника.' : '✅ Вы уже подтвердили. Ожидаем второго участника.');
+   if (c.changed) try { await send(other, `🔔 Собеседник подтвердил завершение сделки №${c.id}. Если всё готово, нажмите кнопку ниже.`, {inline_keyboard:[[{text:'✅ Завершить',callback_data:`act:done:${c.id}`}]]}); } catch {}
+   return;
+  }
   const stars = {inline_keyboard: [[1,2,3,4,5].map(n => ({text: `${n}⭐`, callback_data: `rate:${c.id}:${n}`}))]};
   await say(`✅ Оба участника подтвердили завершение. Оцените партнёра кнопкой ниже или командой /rate ${c.id} 1–5.`, stars);
-  try { await send(c.owner_id === user ? c.helper_id : c.owner_id, `✅ Оба подтвердили завершение. Оцените партнёра:`, stars); } catch {} return;
+  if (c.changed) try { await send(other, `✅ Оба подтвердили завершение. Оцените партнёра:`, stars); } catch {} return;
  }
  if (cmd === '/rate') {
   if (parts.length !== 3 || !idok(parts[1]) || !/^[1-5]$/.test(parts[2])) return say('Формат: /rate ID 1–5');

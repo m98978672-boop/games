@@ -14,7 +14,7 @@ const db = {
  deletePending: async ()=>{}, getConversation: async id=>conversations.find(c=>c.id===+id), listConversations: async u=>conversations.filter(c=>[c.owner_id,c.helper_id].includes(u)),
  acceptConversation: async (id,u)=>{const c=conversations.find(c=>c.id===+id&&c.owner_id===u&&c.status==='pending');if(c)c.status='active';return c},
  stopConversation: async (id,u)=>{const c=conversations.find(c=>c.id===+id&&[c.owner_id,c.helper_id].includes(u)&&c.status!=='stopped');if(c)c.status='stopped';return c},
- confirmDone: async (id,u)=>{const c=conversations.find(c=>c.id===+id&&[c.owner_id,c.helper_id].includes(u)&&c.status==='active');if(c)c[c.owner_id===u?'owner_done':'helper_done']=true;return c},
+ confirmDone: async (id,u)=>{const c=conversations.find(c=>c.id===+id&&[c.owner_id,c.helper_id].includes(u)&&c.status==='active');if(c){const k=c.owner_id===u?'owner_done':'helper_done'; const changed=!c[k];c[k]=true;return {...c,changed};}return c},
  saveRating: async (c,r,s,stars)=>{if(ratings.some(x=>x.c===c&&x.r===r))return false;ratings.push({c,r,s,stars});return true},
  getRating: async u=>{const rows=ratings.filter(x=>x.s===u);return {count:rows.length,average:rows.reduce((sum,x)=>sum+x.stars,0)/(rows.length||1)}},
  report: async (...x)=>reports.push(x), closeTask: async (id,u)=>{const t=tasks.find(t=>t.id===+id&&t.owner_id===u&&t.status==='open');if(t)t.status='closed';return !!t}
@@ -106,3 +106,12 @@ assert.equal(pendingCompose.get(21).conversation_id,88);
 await chatMsg(21,'https://example.com/ref');assert.equal(chatOut.at(-2).id,22);assert.match(chatOut.at(-2).text,/не проверена/);assert.equal(pendingCompose.has(21),false);
 await chatMsg(21,'/write 88');c2.status='stopped';await chatMsg(21,'Сообщение после закрытия');assert.match(chatOut.at(-1).text,/закрыт/);assert.equal(pendingCompose.has(21),false);
 console.log('v2: guided private messages, links and closed-dialog checks OK');
+// Both sides are notified, duplicate completion does not notify twice; nonparticipants cannot complete.
+const finishC={id:95,task_id:1,owner_id:31,helper_id:32,status:'active',owner_done:false,helper_done:false};
+const finishOut=[];const finishDb={...db,confirmDone:async (_id,u)=>{if(![31,32].includes(u))return null;const k=u===31?'owner_done':'helper_done',changed=!finishC[k];finishC[k]=true;return {...finishC,changed}}};
+const finishMsg=(id)=>handleUpdate({message:{chat:{id,type:'private'},from:{id},text:'/done 95'}},finishDb,async (id,text,k)=>finishOut.push({id,text,k}));
+await finishMsg(33);assert.match(finishOut.at(-1).text,/недоступен/);
+await finishMsg(31);assert.equal(finishOut.at(-1).id,32);assert.match(finishOut.at(-1).text,/Собеседник подтвердил/);
+const beforeRepeat=finishOut.length;await finishMsg(31);assert.equal(finishOut.length,beforeRepeat+1);
+await finishMsg(32);assert.equal(finishOut.at(-1).id,31);assert.ok(finishOut.at(-1).k.inline_keyboard);
+console.log('v2: completion notifications, duplicate and participant checks OK');
