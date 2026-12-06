@@ -304,3 +304,26 @@ body {
 .tab { white-space: nowrap; }
 @media (max-width: 460px) { .key-row { flex-wrap: wrap; } }
 .source-card-wide { grid-column: 1 / -1; border-color: rgba(52,211,153,.35); background: linear-gradient(160deg, rgba(52,211,153,.08), rgba(139,123,255,.05)); }
+
+/* ══════════ v3.3: нейросеть прямо на странице ══════════ */
+.onpage { max-width: 1180px; margin: 36px auto 0; padding: 0 22px; }
+.embed-frame { margin-top: 10px; border-radius: 16px; overflow: hidden; border: 1px solid rgba(148,163,216,.22); background: #0d1017; box-shadow: 0 24px 70px rgba(0,0,0,.45); }
+.embed-frame iframe { display: block; width: 100%; aspect-ratio: 16 / 11; min-height: 560px; border: 0; background: #0d1017; }
+@media (max-width: 860px) { .embed-frame iframe { min-height: 480px; aspect-ratio: auto; height: 70vh; } }
+.embed-foot { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 10px 2px 0; }
+
+/* ══════════ v3.4: город за одну кнопку ══════════ */
+.city-section { max-width: 1180px; margin: 40px auto 0; padding: 0 22px; }
+.city-frame { margin-top: 10px; border-radius: 16px; overflow: hidden; border: 1px solid rgba(148,163,216,.22); background: #0d1017; box-shadow: 0 24px 70px rgba(0,0,0,.45); }
+.city-view { width: 100%; display: block; }
+.city-view canvas { display: block; width: 100% !important; }
+.city-controls { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 12px; }
+.city-make { min-width: 240px; }
+.city-modes { display: flex; gap: 6px; background: rgba(255,255,255,.04); border: 1px solid rgba(148,163,216,.18); border-radius: 12px; padding: 5px; }
+.city-mode { border: 0; background: transparent; color: var(--text-dim, #9aa4bd); font: inherit; font-weight: 700; padding: 9px 16px; border-radius: 9px; cursor: pointer; transition: background .18s, color .18s; }
+.city-mode:hover { color: #fff; }
+.city-mode.is-active { background: #3ddc84; color: #06130c; }
+.city-download { margin-left: auto; }
+.city-stats { margin: 10px 2px 0; color: var(--text-dim, #9aa4bd); font-size: 0.92rem; }
+.city-stats b { color: #e8ecf7; }
+@media (max-width: 860px) { .city-download { margin-left: 0; width: 100%; } .city-make { min-width: 0; width: 100%; } }
