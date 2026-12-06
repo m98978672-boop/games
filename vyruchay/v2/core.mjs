@@ -18,14 +18,14 @@ export const MENU = { keyboard: [['➕ Создать', '🗂 Каталог'], 
 const ADMIN_MENU = { ...MENU, keyboard: [...MENU.keyboard, ['📊 Статистика']] };
 export const SAFETY = '🛡 Безопасность\nНе передавайте пароли, коды, паспортные и платёжные данные, не платите незнакомцам. Проверяйте ссылки и условия реферальных программ. Рейтинги не подтверждают личность и не гарантируют честность. Можно пожаловаться и остановить диалог. Сообщения проходят через сервер бота; не раскрывайте личные данные. Бот не проверяет выполнение заданий.';
 const idok = value => /^\d{1,15}$/.test(value || '') && +value > 0;
-const chatButtons = id => ({inline_keyboard:[[{text:'✍️ Написать',callback_data:`act:write:${id}`}],[{text:'🎁 Условия рефералов',callback_data:`act:refsetup:${id}`},{text:'📋 Посмотреть условия',callback_data:`act:showterms:${id}`}],[{text:'✅ Готово',callback_data:`act:done:${id}`},{text:'↩️ Отказаться',callback_data:`act:decline:${id}`}]]});
+const chatButtons = id => ({inline_keyboard:[[{text:'✍️ Написать',callback_data:`act:write:${id}`}],[{text:'🎁 Условия рефералов',callback_data:`act:refsetup:${id}`},{text:'📋 Посмотреть условия',callback_data:`act:showterms:${id}`}],[{text:'✅ Готово',callback_data:`act:done:${id}`},{text:'↩️ Отказаться',callback_data:`act:decline:${id}`}],[{text:'🚩 Пожаловаться',callback_data:`act:reportinfo:${id}`},{text:'🛑 Остановить',callback_data:`act:stopask:${id}`}]]});
 const viewButton = id => ({inline_keyboard:[[{text:'📋 Посмотреть условия',callback_data:`act:showterms:${id}`}],[{text:'↩️ Отказаться',callback_data:`act:decline:${id}`}]]});
 const categoryKeyboard = { keyboard: [['🎁 Рефералы','🧪 Тестирование'],['💡 Советы','📚 Учёба'],['🎨 Творчество','📍 Рядом'],['🤝 Другое'],['🎁 Как обменяться','↩️ Меню']], resize_keyboard: true };
 
 export async function handleUpdate(update, db, send, adminId = 0) {
  const cb = update?.callback_query;
  const parsed = typeof cb?.data === 'string' ? cb.data.match(/^rate:(\d{1,15}):([1-5])$/) : null;
- const action = typeof cb?.data === 'string' ? cb.data.match(/^act:(respond|accept|done|decline|confirm|checkref|write|refsetup|showterms):(\d{1,15})$/) : null;
+ const action = typeof cb?.data === 'string' ? cb.data.match(/^act:(respond|accept|done|decline|confirm|checkref|write|refsetup|showterms|reportinfo|stopask|stopnow|back):(\d{1,15})$/) : null;
  const actionCmd = action?.[1] === 'confirm' ? 'decline_confirm' : action?.[1];
  const m = parsed ? {chat:cb.message?.chat, from:cb.from, text:`/rate ${parsed[1]} ${parsed[2]}`} : action ? {chat:cb.message?.chat, from:cb.from, text:`/${actionCmd} ${action[2]}`} : update?.message;
  if (m?.chat?.type !== 'private' || !Number.isSafeInteger(m?.from?.id) || !Number.isSafeInteger(m?.chat?.id) || typeof m.text !== 'string' || m.chat.id !== m.from.id) return;
@@ -184,11 +184,25 @@ export async function handleUpdate(update, db, send, adminId = 0) {
   catch { return say('Не удалось доставить сообщение.'); }
   return say('✅ Сообщение отправлено. Не раскрывайте личные данные.');
  }
+ if (['/reportinfo','/stopask','/back'].includes(cmd)) {
+  if (parts.length !== 2 || !idok(parts[1])) return say('Диалог недоступен.');
+  const c = await db.getConversation(parts[1]);
+  if (!c || ![c.owner_id,c.helper_id].includes(user) || (cmd === '/reportinfo' ? !['active','stopped'].includes(c.status) : c.status !== 'active')) return say('Диалог недоступен.');
+  if (cmd === '/back') return say(`💬 Диалог №${c.id}: выберите действие.`,chatButtons(c.id));
+  if (cmd === '/reportinfo') return say(`🚩 Жалоба на собеседника в диалоге №${c.id}\n\nОпишите ситуацию одним сообщением:\n/reportchat ${c.id} причина\n\n🚨 При угрозах или мошенничестве отправьте:\n/severe ${c.id} причина\nСерьёзную жалобу рассмотрит администратор. При опасности остановите диалог без штрафа командой /stop ${c.id}.`);
+  return say(`🛑 Остановить диалог №${c.id}? Переписка прекратится, штрафа не будет.`,{inline_keyboard:[[{text:'🛑 Да, остановить',callback_data:`act:stopnow:${c.id}`}],[{text:'↩️ Вернуться',callback_data:`act:back:${c.id}`}]]});
+ }
+ if (cmd === '/stopnow') {
+  if (parts.length !== 2 || !idok(parts[1])) return say('Диалог недоступен.');
+  const c = await db.stopConversation(parts[1],user); if (!c) return say('Диалог недоступен или уже остановлен.');
+  await say('🛑 Диалог остановлен без штрафа. Дальнейшая пересылка через него недоступна.');
+  try { await send(c.owner_id === user ? c.helper_id : c.owner_id, `⛔ Диалог №${c.id} остановлен.`, MENU); } catch {} return;
+ }
  if (cmd === '/decline') {
   if (parts.length !== 2 || !idok(parts[1])) return say('Формат: /decline ID');
   const c = await db.getConversation(parts[1]);
   if (!c || c.status !== 'active' || ![c.owner_id,c.helper_id].includes(user) || (c.owner_done && c.helper_done)) return say('Незавершённый диалог недоступен.');
-  return say(`↩️ Отказаться от сделки №${c.id}? Для реферальной сделки отказ до просмотра условий и в первые 25 секунд после их первого показа бесплатен и не считается в дневной лимит. В остальных случаях первые 3 подтверждённых отказа от активных сделок за 24 часа бесплатны; каждый следующий снижает ранг на 1. Просмотр и отклонение предложений без принятия не штрафуются. При угрозе или мошенничестве используйте /stop ${c.id}: это безопасный выход без штрафа.`, {inline_keyboard:[[{text:'Да, отказаться',callback_data:`act:confirm:${c.id}`}]]});
+  return say(`↩️ Отказаться от сделки №${c.id}? Для реферальной сделки отказ до просмотра условий и в первые 25 секунд после их первого показа бесплатен и не считается в дневной лимит. В остальных случаях первые 3 подтверждённых отказа от активных сделок за 24 часа бесплатны; каждый следующий снижает ранг на 1. Просмотр и отклонение предложений без принятия не штрафуются. При угрозе или мошенничестве используйте /stop ${c.id}: это безопасный выход без штрафа.`, {inline_keyboard:[[{text:'↩️ Да, отказаться',callback_data:`act:confirm:${c.id}`}],[{text:'💬 Вернуться к диалогу',callback_data:`act:back:${c.id}`}]]});
  }
  if (cmd === '/decline_confirm') {
   if (parts.length !== 2 || !idok(parts[1])) return say('Формат: /decline ID');

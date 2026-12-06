@@ -115,3 +115,15 @@ await finishMsg(31);assert.equal(finishOut.at(-1).id,32);assert.match(finishOut.
 const beforeRepeat=finishOut.length;await finishMsg(31);assert.equal(finishOut.length,beforeRepeat+1);
 await finishMsg(32);assert.equal(finishOut.at(-1).id,31);assert.ok(finishOut.at(-1).k.inline_keyboard);
 console.log('v2: completion notifications, duplicate and participant checks OK');
+
+// Interactive safety controls require membership; stopping requires confirmation.
+const safeConvo={id:812,task_id:1,owner_id:31,helper_id:32,status:'active'};
+let stopped=0; const safeOut=[];
+const safeDb={...db,getConversation:async ()=>safeConvo,stopConversation:async (_id,u)=>{if(![31,32].includes(u)||safeConvo.status!=='active')return null; stopped++; safeConvo.status='stopped'; return safeConvo}};
+const tap=(id,act)=>handleUpdate({callback_query:{data:`act:${act}:812`,from:{id},message:{chat:{type:'private',id}}}},safeDb,async(id,text,keyboard)=>safeOut.push({id,text,keyboard}));
+await tap(31,'reportinfo');assert.match(safeOut.at(-1).text,/\/reportchat 812 причина/);
+await tap(33,'stopask');assert.match(safeOut.at(-1).text,/недоступен/);await tap(33,'stopnow');assert.equal(stopped,0);
+await tap(31,'stopask');assert.equal(stopped,0);assert.ok(safeOut.at(-1).keyboard.inline_keyboard);
+await tap(31,'back');assert.match(safeOut.at(-1).text,/выберите действие/);assert.equal(stopped,0);
+await tap(31,'stopnow');assert.equal(stopped,1);await tap(31,'stopnow');assert.equal(stopped,1);
+console.log('v2: interactive report guidance and safe stop confirmation OK');

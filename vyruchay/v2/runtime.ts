@@ -23,8 +23,10 @@ export async function handleRequest(req: Request) {
   const text = await req.text(); if (text.length > 65536) return new Response('Too large', {status:413});
   const update = JSON.parse(text);
   if (update.callback_query?.id) { try { await fetch(`https://api.telegram.org/bot${token}/answerCallbackQuery`, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({callback_query_id:update.callback_query.id}),signal:AbortSignal.timeout(2000)}); } catch {} }
-  if (inFlight < 5 && update.message?.chat?.type === 'private' && ['🗂 Каталог','➕ Создать'].includes(update.message?.text)) {
-   fetch(`https://api.telegram.org/bot${token}/sendChatAction`, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:update.message.chat.id,action:'typing'}),signal:AbortSignal.timeout(1500)}).catch(()=>{});
+  const actionChat = update.message?.chat || update.callback_query?.message?.chat;
+  const actionUser = update.message?.from || update.callback_query?.from;
+  if (inFlight < 5 && actionChat?.type === 'private' && actionChat.id === actionUser?.id && (update.callback_query?.data || ['🗂 Каталог','➕ Создать','🎁 Как обменяться'].includes(update.message?.text))) {
+   await fetch(`https://api.telegram.org/bot${token}/sendChatAction`, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:actionChat.id,action:'typing'}),signal:AbortSignal.timeout(1500)}).catch(()=>{});
   }
   // Count only genuine private message / button updates; do not store content.
   const item = update.message || update.callback_query?.message;
@@ -36,6 +38,9 @@ export async function handleRequest(req: Request) {
   // Иллюстрация — дополнительное оформление; отказ Telegram не блокирует /start.
   if (update.message?.chat?.type === 'private' && update.message?.chat?.id === update.message?.from?.id && /^\/start(?:@\w+)?(?:\s|$)/.test(update.message?.text || '')) {
    try { await fetch(`https://api.telegram.org/bot${token}/sendPhoto`, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:update.message.chat.id,photo:'https://raw.githubusercontent.com/m98978672-boop/games/7f3713fff12e8d6f55ab87d1c92afa29bdceb02d/vyruchay/v2/welcome.png',caption:'🤝 Вместе проще! Выберите действие в меню.'}),signal:AbortSignal.timeout(5000)}); } catch {}
+  }
+  if (update.message?.chat?.type === 'private' && update.message.chat.id === update.message?.from?.id && (/^\/refhelp(?:@\w+)?(?:\s|$)/.test(update.message?.text || '') || update.message?.text === '🎁 Как обменяться')) {
+   try { await fetch(`https://api.telegram.org/bot${token}/sendPhoto`, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:update.message.chat.id,photo:'https://raw.githubusercontent.com/m98978672-boop/games/77cea6810f3a9f447cbd8cce4f5667446136ba94/vyruchay/v2/referral.png',caption:'🎁 Обменивайтесь добровольно и внимательно читайте условия!'}),signal:AbortSignal.timeout(5000)}); } catch {}
   }
   return new Response('ok');
  } catch { console.error('Webhook failed'); return new Response('Error', {status:500}); }
