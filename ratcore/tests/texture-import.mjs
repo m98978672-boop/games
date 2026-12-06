@@ -21,3 +21,10 @@ assert.equal(T.build.texImport({bytes:png.slice(0,32)}).ok,false);
 const badRender=T.look.renderWebGL2({ids:['paint'],width:100,height:100,textureByTag:{object:{id:'fake'}}});assert.equal(badRender.ok,false);
 const {inflateRaw}=await import('../src/assets/image-decode.js');const {deflateRawSync}=await import('node:zlib');assert.throws(()=>inflateRaw(deflateRawSync(Buffer.alloc(10000)),100));
 console.log('PASS duplicate headers, truncation, deflate limit and unsealed overrides');
+
+// Node has no browser bitmap decoder: async API must use the validated fallback.
+const fast=await T.build.texImportFast({bytes:png});assert.equal(fast.ok,true,JSON.stringify(fast.error));
+assert.deepEqual(Array.from(T.bridge.exportTexture({texture:fast.data}).data.pixels.slice(0,8)),[255,0,0,255,0,255,0,255]);
+assert.equal((await T.build.texImportFast({bytes:new Uint8Array(10)})).ok,false);
+assert.equal(T.pipe({steps:[{tool:'build.texImportFast',args:{bytes:png}}]}).ok,false);
+console.log('PASS async fallback and rejection in synchronous pipe');

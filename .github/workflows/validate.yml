@@ -151,6 +151,7 @@ jobs:
           node ratcore/tests/stage5.mjs
           node ratcore/tests/demo-game.mjs
           node ratcore/tests/texture-bridge.mjs
+          node ratcore/tests/texture-import.mjs
           # Этап 6: скелеты из мешей, мост со служебным трафиком, помощник,
           # запасные пути, нормали и UV. Без этого шага v2 не проверялся в CI.
           node ratcore/tests/stage6.mjs
@@ -158,6 +159,7 @@ jobs:
           # неманифолдные рёбра, вырожденные треугольники и UV, нормали,
           # T-стыки) и положительный объём; самосборка строит форму по имени.
           node ratcore/tests/mesh-quality.mjs
+          node ratcore/tests/mesh-topology-summary.mjs
           # Моды своими руками (ресурспак, модель, текстура, установка) и
           # антивирус для чужих модов: опасное — в карантин без прав, игра
           # продолжается, а нормальный ресурспак и датапак не бракуются.

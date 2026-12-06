@@ -156,6 +156,12 @@
 | `build.tex.makeDamaged` | `{ texture: TextureHandle, wear: 0.45..0.9, seed? }` | `A-24` (трещины Voronoi + сколы) + слот `t + 2048` | `TextureHandle` (повреждённая пара) |
 | `build.tex.packAtlas` | `{ textures: TextureHandle[], tileSize?, padding? }` | `A-25` (Shelf/Grid Bin Packing) | `AtlasHandle` + таблица UV-слотов `0..4094` |
 
+`build.texImport({bytes})` синхронно импортирует ограниченный PNG/JPEG.
+`await build.texImportFast({bytes})` по возможности декодирует его средствами браузера,
+а в Node или при отсутствии браузерного декодера использует прежний путь.
+Оба возвращают запечатанный `TextureHandle`; вход ограничен 8 МиБ и 2048×2048.
+Асинхронный вызов нельзя включать в синхронный `tools.pipe`.
+
 Для внешнего рендера `bridge.exportTexture({ texture })` отдаёт независимую копию RGBA-пикселей запечатанной текстуры; исходные буферы хранилища не раскрываются.
 
 ### 1.3. Постройка карт и объектов мира (`tools.build.map.*`)

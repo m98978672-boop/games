@@ -1,7 +1,7 @@
 // Scene files contain references and transforms only, never executable code or meshes.
 export const SCENE_VERSION = 1;
 export const MAX_OBJECTS = 100;
-const validSource = /^(catalog:\d+|city:[a-z0-9/-]+|car:[a-zA-Z0-9]+|basecar:[a-zA-Z0-9]+|workshop:(facade|interior)|local:vehicle)$/;
+const validSource = /^(catalog:\d+|city:[a-z0-9/-]+|car:[a-zA-Z0-9]+|basecar:[a-zA-Z0-9]+|workshop:(facade|interior)|local:vehicle|map:(building-repair|building-south-repair))$/;
 export function validateScene(value) {
   if (!value || value.version !== SCENE_VERSION || !Array.isArray(value.objects) || value.objects.length > MAX_OBJECTS) throw Error('Неверный формат сцены или больше 100 объектов.');
   const ids = new Set();

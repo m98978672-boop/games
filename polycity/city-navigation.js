@@ -5,7 +5,7 @@ const cellSize=4, eps=1e-7;
 const cell=n=>Math.floor(n/cellSize);
 const key=(x,y)=>`${x},${y}`;
 export function createCityNavigation(){
-  const chunks=[],cells=new Map();
+  const chunks=[],cells=new Map(),platforms=[],boxes=[];
   function addChunk({positions,indices}){
     const p=Float32Array.from(positions),ix=Uint32Array.from(indices),chunk=chunks.length;
     chunks.push({p,ix});
@@ -40,9 +40,17 @@ export function createCityNavigation(){
     const v=((a[7]-a[1])*(x-a[6])+(a[0]-a[6])*(y-a[7]))/det;
     if(u < -eps || v < -eps || u+v>1+eps)return null;return u*a[2]+v*a[5]+(1-u-v)*a[8];
   }
-  function heights(x,y){const out=[];for(const [ci,t] of candidates(x,y)){const a=triangle(ci,t);if(properties(a)<.55)continue;const h=elevation(a,x,y);if(h!==null)out.push(h);}return out.sort((a,b)=>a-b);}
+  function platformHeight(b,x){return b.height===undefined?b.startHeight+(b.endHeight-b.startHeight)*(x-b.minX)/(b.maxX-b.minX):b.height;}
+  function heights(x,y){const out=platforms.filter(b=>x>=b.minX&&x<=b.maxX&&y>=b.minY&&y<=b.maxY).map(b=>platformHeight(b,x));for(const [ci,t] of candidates(x,y)){const a=triangle(ci,t);if(properties(a)<.55)continue;const h=elevation(a,x,y);if(h!==null)out.push(h);}return out.sort((a,b)=>a-b);}
   function distanceToEdge(x,y,ax,ay,bx,by){const dx=bx-ax,dy=by-ay,l=dx*dx+dy*dy,u=l?Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/l)):0;return Math.hypot(x-ax-u*dx,y-ay-u*dy);}
   function wallAt(x,y,h,radius=.22){
+    // Added solid shells are separate from the baked city and must also block
+    // the player. A player standing on their roof is not inside the shell.
+    for(const b of boxes){
+      if(!b.enabled)continue;
+      const dx=Math.max(b.minX-x,0,x-b.maxX),dy=Math.max(b.minY-y,0,y-b.maxY);
+      if(dx*dx+dy*dy<radius*radius&&h+1.55>b.bottom&&h+.3<b.top)return true;
+    }
     for(const [ci,t] of candidates(x,y,radius)){
       const a=triangle(ci,t);if(properties(a)>=.55)continue;
       const lo=Math.min(a[2],a[5],a[8]),hi=Math.max(a[2],a[5],a[8]);
@@ -54,24 +62,47 @@ export function createCityNavigation(){
   function step(state,x,y){
     const found=heights(x,y);
     const surfaces=found.filter(h=>h<=state.h+.5&&h>=state.h-.65).sort((a,b)=>Math.abs(a-state.h)-Math.abs(b-state.h));
+    // A thin replacement surface can lie just above the original road. Prefer
+    // it over the buried original, without changing selection elsewhere.
+    const platform=platforms.find(b=>{const h=platformHeight(b,x);return x>=b.minX&&x<=b.maxX&&y>=b.minY&&y<=b.maxY&&h<=state.h+.5&&h>=state.h-.65;});
+    if(platform){const i=surfaces.indexOf(platformHeight(platform,x));if(i>=0)surfaces.unshift(...surfaces.splice(i,1));}
     for(const h of surfaces){if(!wallAt(x,y,h)&&!found.some(z=>z>h+.32&&z<h+1.6))return {x,y,h};}
     return null;
   }
-  return {addChunk,heights,wallAt,step,get triangleCount(){return chunks.reduce((n,c)=>n+c.ix.length/3,0);}};
+  function addPlatform(b){
+    if(!b||![b.minX,b.maxX,b.minY,b.maxY,b.height].every(Number.isFinite)||b.minX>=b.maxX||b.minY>=b.maxY)throw Error('Неверная площадка.');
+    platforms.push({...b});
+  }
+  function addRamp(b){
+    if(!b||![b.minX,b.maxX,b.minY,b.maxY,b.startHeight,b.endHeight].every(Number.isFinite)||b.minX>=b.maxX||b.minY>=b.maxY)throw Error('Неверный наклонный участок.');
+    platforms.push({...b});
+  }
+  function addBoxObstacle(b){
+    if(!b||![b.minX,b.maxX,b.minY,b.maxY,b.bottom,b.top].every(Number.isFinite)||b.minX>=b.maxX||b.minY>=b.maxY||b.bottom>=b.top)throw Error('Неверное препятствие.');
+    boxes.push({...b,enabled:true});return boxes.length-1;
+  }
+  function setBoxObstacleEnabled(id,enabled){
+    if(!Number.isInteger(id)||!boxes[id]||typeof enabled!=='boolean')throw Error('Неверное препятствие.');
+    boxes[id].enabled=enabled;
+  }
+  return {addChunk,addPlatform,addRamp,addBoxObstacle,setBoxObstacleEnabled,heights,wallAt,step,get triangleCount(){return chunks.reduce((n,c)=>n+c.ix.length/3,0);}};
 }
 
-// Conservative 2D AABB/frustum + fog culling. A point still visible before
-// the fog's far plane must never be discarded, even at extreme aspect ratios.
-export function cityChunkVisible(b,walk,width,height,fogEnd=38){
-  const tanV=Math.tan(35*Math.PI/180),aspect=width/height;
-  const radius=Math.max(65,(fogEnd+2)*Math.hypot(1,tanV,tanV*aspect));
-  const dx=Math.max(b.minX-walk.x,0,walk.x-b.maxX),dy=Math.max(-b.maxZ-walk.y,0,walk.y+b.minZ);
-  if(dx*dx+dy*dy>radius*radius)return false;
-  const minimumForward=Math.cos(Math.abs(walk.pitch)+35*Math.PI/180);
-  if(minimumForward<=0)return true;
-  const x=(b.minX+b.maxX)/2-walk.x,y=-(b.minZ+b.maxZ)/2-walk.y;
-  const r=Math.hypot((b.maxX-b.minX)/2,(b.maxZ-b.minZ)/2);
-  const forward=x*Math.sin(walk.yaw)+y*Math.cos(walk.yaw),side=x*Math.cos(walk.yaw)-y*Math.sin(walk.yaw);
-  const slope=tanV*aspect/minimumForward;
-  return forward+r>=0&&Math.abs(side)<=Math.max(0,forward)*slope+r*Math.hypot(1,slope);
+// Conservative 3D AABB/frustum + view-space fog plane test. A box is
+// rejected only if wholly outside one plane; intersections are kept. Shader
+// fog uses view-space depth (not Euclidean distance), so use the same axis.
+export function cityChunkVisible(b,view,width,height,fogEnd=38){
+  const tanV=Math.tan(35*Math.PI/180),tanH=tanV*width/height;
+  const sy=Math.sin(view.yaw),cy=Math.cos(view.yaw),sp=Math.sin(view.pitch),cp=Math.cos(view.pitch);
+  const center=[(b.minX+b.maxX)/2-view.x,(-b.maxZ-b.minZ)/2-view.y,(b.minY+b.maxY)/2-view.h];
+  const extent=[(b.maxX-b.minX)/2,(b.maxZ-b.minZ)/2,(b.maxY-b.minY)/2];
+  const forward=[sy*cp,cy*cp,sp],right=[cy,-sy,0],up=[-sy*sp,-cy*sp,cp];
+  function outside(normal,offset=0){
+    let maximum=offset;for(let i=0;i<3;i++)maximum+=normal[i]*center[i]+Math.abs(normal[i])*extent[i];
+    return maximum < 0;
+  }
+  const side=(v,scale,sign)=>forward.map((n,i)=>n*scale+sign*v[i]);
+  return !(outside(forward,-.1)||outside(forward.map(v=>-v),fogEnd+2)||
+    outside(side(right,tanH,1))||outside(side(right,tanH,-1))||
+    outside(side(up,tanV,1))||outside(side(up,tanV,-1)));
 }
