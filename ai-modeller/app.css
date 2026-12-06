@@ -200,3 +200,8 @@ body {
 .foot-note { margin-left: auto; }
 .foot-note a { color: #a5b4fc; }
 @media (max-width: 640px) { .foot-note { margin-left: 0; width: 100%; } }
+
+/* hidden обязан работать: собственное display:grid у .result-shell
+   перебивает браузерный [hidden] — возвращаем приоритет явно. */
+.result-shell[hidden] { display: none; }
+.tab-pane[hidden] { display: none; }
