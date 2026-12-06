@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { handleUpdate } from './core.mjs';
 const tasks = [], conversations = [], ratings = [], drafts = new Map(), composes = new Map(), reports = [], out = [];
 const db = {
+ setReferralDraft: async (u,state,link=null)=>drafts.set(u,{state,category:'referral',referral_link:link}),
+ publishReferral: async (u,description)=>{const d=drafts.get(u);if(!d||d.state!=='ref_terms')return null;drafts.delete(u);const t={id:tasks.length+1,owner_id:u,category:'referral',description,referral_link:d.referral_link,status:'open'};tasks.push(t);return t},
  clearCompose: async u=>composes.delete(u), getCompose: async u=>composes.get(u), setCompose: async (u,id)=>composes.set(u,{conversation_id:id}),
  consumeRate: async ()=>true, getBan: async ()=>null, getRank: async ()=>0,
  fileCase: async (c,u,severity,reason)=>{reports.push([c,u,severity,reason]);return {case_id:1,subject_id:1,strikes:1,new_ban:false}},
@@ -21,8 +23,8 @@ const db = {
 };
 const send=async (id,text)=>out.push({id,text});
 const msg=(id,text)=>handleUpdate({message:{chat:{type:'private',id},from:{id,username:'ignored_username'},text}},db,send);
-await msg(1,'➕ Создать');await msg(1,'🎁 Рефералы');await msg(1,'Ищу обмен приглашениями в приложение');
-await msg(2,'🎁 Рефералы');assert.match(out.at(-1).text,/Ищу обмен/);
+await msg(1,'➕ Создать');assert.match(out.at(-1).text,/СОЗДАНИЕ/);await msg(1,'🎁 Рефералы');assert.match(out.at(-1).text,/ссылку/);await msg(1,'не ссылка');assert.equal(tasks.length,0);await msg(1,'https://example.com/myref');assert.match(out.at(-1).text,/условия/);await msg(1,'Ищу обмен приглашениями в приложение');assert.equal(tasks[0].referral_link,'https://example.com/myref');
+await msg(2,'🗂 Каталог');assert.match(out.at(-1).text,/КАТАЛОГ/);await msg(2,'🎁 Рефералы');assert.match(out.at(-1).text,/Ищу обмен/);assert.doesNotMatch(out.at(-1).text,/myref/);
 await msg(2,'/respond 1');assert.equal(conversations[0].status,'pending'); assert.doesNotMatch(out.at(-2).text,/ignored_username/);
 await msg(3,'/accept 1');assert.equal(conversations[0].status,'pending');
 await msg(1,'/accept 1');assert.equal(conversations[0].status,'active');
@@ -79,9 +81,9 @@ const messagesBefore=out.length;
 await msg(11,'➕ Создать');await msg(12,'➕ Создать');
 await msg(11,'💡 Советы');await msg(12,'🎁 Рефералы');
 await msg(11,'Подскажите как выбрать подарок');
-assert.equal(drafts.get(12).state,'write_description');
+assert.equal(drafts.get(12).state,'ref_link');
 assert.equal(tasks.at(-1).owner_id,11);assert.equal(tasks.at(-1).category,'advice');
-await msg(12,'Нужен обмен приглашениями для сервиса');
+await msg(12,'https://example.com/ref12');await msg(12,'Нужен обмен приглашениями для сервиса');
 assert.equal(tasks.at(-1).owner_id,12);assert.equal(tasks.at(-1).category,'referral');
 assert.ok(out.slice(messagesBefore).every(item => [11,12].includes(item.id)));
 console.log('v2: parallel users keep drafts and responses isolated');
