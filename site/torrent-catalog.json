@@ -6,9 +6,9 @@
     "games": 236,
     "storefront": 20,
     "collection": 216,
-    "files": 2311,
-    "totalBytes": 62839677,
-    "chunks": 438,
+    "files": 2319,
+    "totalBytes": 88006538,
+    "chunks": 534,
     "blockedFiles": 5
   },
   "games": [
@@ -21,11 +21,11 @@
       "play": "polycity/index.html",
       "cover": "polycity/cover.svg",
       "dir": "polycity",
-      "infoHash": "5c7524db18309950d6158e6ad0f27fba13b7e81f92aa85c42d662c8371a63288",
-      "totalSize": 8405687,
+      "infoHash": "dfd73d1fbe574c111e5c234d4f3e1d933d02fcf5efd3e83aa481f43ed17d0cd7",
+      "totalSize": 33572548,
       "chunkSize": 262144,
-      "chunkCount": 33,
-      "fileCount": 130,
+      "chunkCount": 129,
+      "fileCount": 138,
       "files": [
         {
           "path": "asset-library-loader.js",
@@ -56,6 +56,11 @@
           "path": "assets.js",
           "size": 14130,
           "sha256": "ae46ff9b90fca6d604c02ec7b8c63d80e4c99a5bb1f6559f5e9a181b364ca4b2"
+        },
+        {
+          "path": "assets/uploaded-city.glb",
+          "size": 25122060,
+          "sha256": "10530e87ee6dcac631bcd377d28a47f8735737a2d63a6a3d3dc4801d82db833c"
         },
         {
           "path": "banshee-source.js",
@@ -93,6 +98,11 @@
           "sha256": "13df51353878e5ea7a63a5a18e0dd4cb72ba31a8a2722ec6ec3c429ee482069f"
         },
         {
+          "path": "city-glb-geometry.js",
+          "size": 5993,
+          "sha256": "4202e6cbbe105487d1039204e27091e13799d5014cbcf04f9a00ea813cea84e0"
+        },
+        {
           "path": "contracts.js",
           "size": 835,
           "sha256": "2a753e71be945d97f9a5b3fd66c90f3f1b9f8909c322673b67d100044605b03c"
@@ -128,6 +138,21 @@
           "sha256": "003c46cf56e6dec9e58e814d1daefecba3e8d4ff9d444817732be3659984c8ef"
         },
         {
+          "path": "editor-state.js",
+          "size": 1371,
+          "sha256": "0f45a31a4182c14d98d8b539b875f12d4ec38cb5e962f7d9bf5fc4709ec9b19f"
+        },
+        {
+          "path": "editor.css",
+          "size": 5769,
+          "sha256": "7171656476a52a2331ba12657f76886e9ddf19b39c388ea4820b2fef956276a1"
+        },
+        {
+          "path": "editor.js",
+          "size": 18540,
+          "sha256": "b31f6e0cf2b4a064ed6c05c06ecd34c3c16aaa198d547a21d4460511ae55c7bd"
+        },
+        {
           "path": "ferry.js",
           "size": 2583,
           "sha256": "7f5c94658285224b94ecd6458cf0b41b9f5019adf48c4444da6fefe085a7a126"
@@ -159,8 +184,8 @@
         },
         {
           "path": "index.html",
-          "size": 21151,
-          "sha256": "251e3ee7c9430bcf09aaafc3c7ecb222bf0eb699d7a3d5b7155dc1fb7a317679"
+          "size": 6340,
+          "sha256": "30988873c781f700703b6cf4afe824bd32ff1dd28fa74b9666904cd601cfce38"
         },
         {
           "path": "indoor-life.js",
@@ -181,6 +206,11 @@
           "path": "kenney-cars.js",
           "size": 1067,
           "sha256": "164c47fd6f59a63c1e0a18da2cb794a72bb2db28b588fa803262f80c8909b647"
+        },
+        {
+          "path": "legacy.html",
+          "size": 21151,
+          "sha256": "251e3ee7c9430bcf09aaafc3c7ecb222bf0eb699d7a3d5b7155dc1fb7a317679"
         },
         {
           "path": "lettering.js",
@@ -611,6 +641,16 @@
           "path": "tools/convert-kenney-cars.mjs",
           "size": 2476,
           "sha256": "1a5e0f5505cad64824043ad9697b4f9493f11559afd5b420569b19d0d310829b"
+        },
+        {
+          "path": "tools/inspect-city-glb.mjs",
+          "size": 4706,
+          "sha256": "4e642ccc480fea5c51d9718f3070930c44ea6bab2425b4eea6e8316b327bb6cd"
+        },
+        {
+          "path": "tools/prepare-uploaded-city.mjs",
+          "size": 2082,
+          "sha256": "a8b51bdd648e0187f1169af4a7ba8d2fb86942164cde41b58b178cdc6a9db337"
         },
         {
           "path": "touch-input.js",
