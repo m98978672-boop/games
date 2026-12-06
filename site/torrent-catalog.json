@@ -7,8 +7,8 @@
     "storefront": 20,
     "collection": 216,
     "files": 2310,
-    "totalBytes": 62820100,
-    "chunks": 437,
+    "totalBytes": 62833479,
+    "chunks": 438,
     "blockedFiles": 5
   },
   "games": [
@@ -21,10 +21,10 @@
       "play": "polycity/index.html",
       "cover": "polycity/cover.svg",
       "dir": "polycity",
-      "infoHash": "5e0697ae83d90843f992373b43b0776def661b891602a72beef4ce4732a1f76b",
-      "totalSize": 8386110,
+      "infoHash": "36a80fff1a03f887347257201e527c6203e0e7cd196035dde9086a21a27fa272",
+      "totalSize": 8399489,
       "chunkSize": 262144,
-      "chunkCount": 32,
+      "chunkCount": 33,
       "fileCount": 129,
       "files": [
         {
@@ -204,8 +204,8 @@
         },
         {
           "path": "map-plan.svg",
-          "size": 12294,
-          "sha256": "37592d40c98195d15870db32b4ea55ac4e38ed8be6245ad7880fb27024668de9"
+          "size": 25673,
+          "sha256": "54c6ebb30688aa7c5ff43be1fd851dd4213520db01209c15f28ec6baf8f0cdef"
         },
         {
           "path": "model-download.html",

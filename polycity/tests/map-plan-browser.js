@@ -29,6 +29,28 @@ export function verifyMapPlan(doc = document) {
       if (!land(p) && !bridges.some(b => b.isPointInStroke(p))) fail(`Unbridged water at ${p.x}, ${p.y}`);
     }
   }
+  // Building footprints are individual shapes, on land and outside forests,
+  // waterways, road centre strokes and the runway in the schematic map.
+  const buildings = [...doc.querySelectorAll('#buildings rect')];
+  const forest = [...doc.querySelectorAll('#forest-areas path')], runway = get('runway');
+  if (buildings.length < 80) fail('Expected individual buildings on the map');
+  for (const kind of ['house', 'office', 'warehouse', 'workshop', 'factory', 'airport'])
+    if (!buildings.some(b => b.dataset.kind === kind)) fail(`Missing ${kind}`);
+  for (const b of buildings) {
+    const box = b.getBBox();
+    for (let x = box.x; x <= box.x + box.width; x++) for (let y = box.y; y <= box.y + box.height; y++) {
+      const point = new DOMPoint(x, y);
+      if (!land(point) || forest.some(f => f.isPointInFill(point)) ||
+          roads.some(r => r.isPointInStroke(point)) || runway.isPointInStroke(point))
+        fail(`${b.id} overlaps water, forest, road or runway at ${x}, ${y}`);
+    }
+  }
+  for (const quay of [get('quay-1'), get('quay-2')]) {
+    if (!islands[0].isPointInFill(quay.getPointAtLength(0)) || land(quay.getPointAtLength(quay.getTotalLength())))
+      fail(`${quay.id} must connect the western shore to water`);
+  }
+  for (let t = 0; t <= runway.getTotalLength(); t++)
+    if (roads.some(r => r.isPointInStroke(runway.getPointAtLength(t)))) fail('Runway crosses a road');
   // Raster flood fill checks that the visible road/deck network is one component.
   const canvas = doc.createElementNS('http://www.w3.org/1999/xhtml', 'canvas');
   canvas.width = 1190; canvas.height = 630;

@@ -1,17 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 920" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 1035" role="img" aria-labelledby="title desc">
 <title id="title">Проект карты: два больших острова, малые острова и девять мостов</title>
-<desc id="desc">Концептуальная схема: два больших неровных острова, два малых острова, две реки, девять мостов четырёх типов, пять лесов, гора, районы и дороги. Это не игровая карта.</desc>
+<desc id="desc">Концептуальная схема: два больших неровных острова, два малых острова, две реки, девять мостов трёх типов, пять лесов, гора с горизонталями, здания, улицы и дороги. Это не игровая карта.</desc>
 <defs>
  <pattern id="waves" width="48" height="34" patternUnits="userSpaceOnUse"><path d="M4 10q7-4 14 0m15 15q5-3 10 0" fill="none" stroke="#a8d9d5" stroke-width="1.5" opacity=".65"/></pattern>
- <pattern id="blocks" width="28" height="25" patternUnits="userSpaceOnUse"><path d="M3 4h9v6H3zm13 0h8v7h-8zM4 14h8v7H4zm12 1h7v6h-7z" fill="#b8ad90" opacity=".48"/></pattern>
+ <pattern id="tree-symbols" width="21" height="19" patternUnits="userSpaceOnUse"><path d="M5 4 L2 10 H8 Z M5 10 V13 M15 8 a3 3 0 1 0 0.01 0 M15 11 V14" fill="none" stroke="#245c40" stroke-width="1.35" stroke-linejoin="round"/></pattern>
  <filter id="shadow" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#294c48" flood-opacity=".20"/></filter>
  <style>
- .land{fill:#d8e4bb;stroke:#57786b;stroke-width:3;stroke-linejoin:round}.small-land{fill:#cddfad;stroke:#57786b;stroke-width:3}.town{fill:#e2d3b8;stroke:#a99c83;stroke-width:1.5}.road-base{fill:none;stroke:#a18d72;stroke-width:13;stroke-linejoin:round;stroke-linecap:round}.road{fill:none;stroke:#fff4d9;stroke-width:9;stroke-linejoin:round;stroke-linecap:round}.bridge{fill:none;stroke:#594b3f;stroke-width:16;stroke-linecap:round}.bridge-deck{fill:none;stroke:#f3deab;stroke-width:9;stroke-linecap:round}.number{fill:#fff9e8;stroke:#574f41;stroke-width:2}.n{font:700 15px sans-serif;fill:#293c39;text-anchor:middle}.name{font:700 15px sans-serif;fill:#253e35;text-anchor:middle;paint-order:stroke;stroke:#f1f2dc;stroke-width:4;stroke-linejoin:round}.place{font:13px sans-serif;fill:#354e45;text-anchor:middle;paint-order:stroke;stroke:#f1f2dc;stroke-width:3}.forest{fill:#659461;stroke:#3d764f;stroke-width:2}.forest-label{font:700 13px sans-serif;fill:#fffdf0;text-anchor:middle}.water-label{font:700 12px sans-serif;fill:#276767;letter-spacing:1px;paint-order:stroke;stroke:#b5deda;stroke-width:4;stroke-linejoin:round}.note{font:14px sans-serif;fill:#435e57}
+ .land{fill:#d8e4bb;stroke:#57786b;stroke-width:3;stroke-linejoin:round}.small-land{fill:#cddfad;stroke:#57786b;stroke-width:3}.town{fill:#e2d3b8;stroke:#a99c83;stroke-width:1.5}.road-base{fill:none;stroke:#a18d72;stroke-width:13;stroke-linejoin:round;stroke-linecap:round}.road{fill:none;stroke:#fff4d9;stroke-width:9;stroke-linejoin:round;stroke-linecap:round}.bridge{fill:none;stroke:#594b3f;stroke-width:16;stroke-linecap:round}.bridge-deck{fill:none;stroke:#f3deab;stroke-width:9;stroke-linecap:round}.number{fill:#fff9e8;stroke:#574f41;stroke-width:2}.n{font:700 15px sans-serif;fill:#293c39;text-anchor:middle}.name{font:700 15px sans-serif;fill:#253e35;text-anchor:middle;paint-order:stroke;stroke:#f1f2dc;stroke-width:4;stroke-linejoin:round}.place{font:13px sans-serif;fill:#354e45;text-anchor:middle;paint-order:stroke;stroke:#f1f2dc;stroke-width:3}.forest{fill:#659461;stroke:#3d764f;stroke-width:2}.forest-label{font:700 13px sans-serif;fill:#fffdf0;text-anchor:middle}.water-label{font:700 12px sans-serif;fill:#276767;letter-spacing:1px;paint-order:stroke;stroke:#b5deda;stroke-width:4;stroke-linejoin:round}.note{font:14px sans-serif;fill:#435e57}.building{stroke:#704d3f;stroke-width:1.1;stroke-linejoin:round}.house{fill:#b56f55}.office{fill:#866b8b}.warehouse{fill:#c18a59}.workshop{fill:#a96748}.factory{fill:#8f7772}.airport{fill:#b99c71}.contour{fill:none;stroke:#9c8463;stroke-width:1.5}.legend{font:14px sans-serif;fill:#304d43}
  </style>
 </defs>
-<rect width="1280" height="920" fill="#e1ebe0"/>
-<rect x="18" y="18" width="1244" height="884" rx="22" fill="#f7f7ee" stroke="#385b53" stroke-width="2"/>
-<text x="45" y="62" font-family="sans-serif" font-weight="bold" font-size="29" fill="#203e37">НОВАЯ КАРТА / СХЕМА 02</text>
+<rect width="1280" height="1035" fill="#e1ebe0"/>
+<rect x="18" y="18" width="1244" height="999" rx="22" fill="#f7f7ee" stroke="#385b53" stroke-width="2"/>
+<text x="45" y="62" font-family="sans-serif" font-weight="bold" font-size="29" fill="#203e37">НОВАЯ КАРТА / СХЕМА 03</text>
 <text x="46" y="87" font-family="sans-serif" font-size="16" fill="#58716a">Два больших и два малых острова · неровные берега · север ↑ · масштаб условный</text>
 <g transform="translate(45 110)">
  <rect width="1190" height="630" rx="12" fill="#add8d5"/>
@@ -25,12 +25,118 @@
  </g>
  <!-- District outlines remain within the land; the irregular coastline stays visible. -->
  <g class="town"><path d="M140 257 L226 241 251 303 236 355 132 350Z"/><path d="M315 259 L393 245 453 269 461 333 412 359 322 350Z"/><path d="M146 392 L237 382 252 431 231 480 144 479Z"/><path d="M310 391 L402 382 463 400 454 459 419 476 316 468Z"/><path d="M672 236 L751 227 780 256 773 327 682 335 655 304Z"/><path d="M820 236 L916 218 988 252 989 318 935 338 829 323Z"/><path d="M656 388 L734 369 785 394 779 458 731 477 656 461Z"/><path d="M828 384 L933 373 993 395 981 473 944 503 830 470Z"/></g>
- <g fill="url(#blocks)" opacity=".75"><path d="M140 257 L226 241 251 303 236 355 132 350Z"/><path d="M315 259 L393 245 453 269 461 333 412 359 322 350Z"/><path d="M672 236 L751 227 780 256 773 327 682 335 655 304Z"/><path d="M820 236 L916 218 988 252 989 318 935 338 829 323Z"/></g>
+
  <!-- Forest River enters the north coast, winds through the island and ends at a lake. -->
  <path id="forest-river" d="M297 24 C289 53 299 68 281 88 C264 108 285 122 277 142 C267 162 283 180 269 205 C262 218 266 227 260 238" fill="none" stroke="#85c5c4" stroke-width="23" stroke-linecap="round"/>
  <path id="forest-lake" d="M231 238 Q239 221 259 224 Q280 219 295 235 Q302 248 291 259 Q268 269 248 260 Q230 257 231 238Z" fill="#85c5c4"/>
  <!-- Tree cover lies behind the marked road network. -->
- <g class="forest"><path d="M150 151 Q135 124 149 109 Q142 91 159 82 Q173 58 194 70 Q215 64 224 83 Q243 95 230 112 Q238 129 218 143 Q194 154 178 145 Q163 158 150 151Z"/><path d="M352 103 Q345 87 360 76 Q367 57 387 64 Q403 55 419 71 Q439 76 436 94 Q448 111 434 126 Q412 139 394 130 Q373 139 358 125 Q344 119 352 103Z"/><path d="M186 518 Q178 499 192 488 Q198 473 218 476 Q233 468 244 483 Q260 490 251 505 Q258 519 243 529 Q225 538 211 528 Q196 535 186 518Z"/><path d="M685 166 Q672 149 687 135 Q689 115 709 112 Q727 100 742 113 Q762 113 765 132 Q777 148 765 160 Q750 176 731 169 Q710 180 697 169Z"/><path d="M912 185 Q899 169 913 155 Q916 135 935 132 Q953 120 968 133 Q989 133 991 151 Q1002 166 991 181 Q977 196 956 189 Q935 199 922 188Z"/></g>
+ <g class="forest"><g id="forest-areas"><path d="M150 151 Q135 124 149 109 Q142 91 159 82 Q173 58 194 70 Q215 64 224 83 Q243 95 230 112 Q238 129 218 143 Q194 154 178 145 Q163 158 150 151Z"/><path d="M352 103 Q345 87 360 76 Q367 57 387 64 Q403 55 419 71 Q439 76 436 94 Q448 111 434 126 Q412 139 394 130 Q373 139 358 125 Q344 119 352 103Z"/><path d="M186 518 Q178 499 192 488 Q198 473 218 476 Q233 468 244 483 Q260 490 251 505 Q258 519 243 529 Q225 538 211 528 Q196 535 186 518Z"/><path d="M685 166 Q672 149 687 135 Q689 115 709 112 Q727 100 742 113 Q762 113 765 132 Q777 148 765 160 Q750 176 731 169 Q710 180 697 169Z"/><path d="M912 185 Q899 169 913 155 Q916 135 935 132 Q953 120 968 133 Q989 133 991 151 Q1002 166 991 181 Q977 196 956 189 Q935 199 922 188Z"/></g></g>
+ <use href="#forest-areas" fill="url(#tree-symbols)" stroke="none"/>
+ <!-- Contours and summit mark: symbolic elevations, not measured terrain. -->
+ <g class="contour"><path d="M167 231 Q174 207 183 180 Q205 156 224 161 Q246 166 260 191 Q264 211 257 226"/><path d="M179 218 Q185 198 193 185 Q207 172 221 174 Q239 178 247 196 Q251 207 247 218"/><path d="M193 207 Q198 191 208 187 Q220 182 230 191 Q238 199 235 209"/></g>
+ <path d="M209 195 l5 -9 5 9z" fill="#795c43"/><circle cx="214" cy="191" r="1" fill="#faf5df"/>
+ <!-- Fixed building footprints; colours distinguish uses. -->
+ <g id="buildings">
+  <rect id="building-1" data-kind="house" class="building house" x="167" y="309" width="10" height="8"/>
+  <rect id="building-2" data-kind="house" class="building house" x="183" y="309" width="10" height="8"/>
+  <rect id="building-3" data-kind="house" class="building house" x="199" y="309" width="10" height="8"/>
+  <rect id="building-4" data-kind="house" class="building house" x="215" y="309" width="10" height="8"/>
+  <rect id="building-5" data-kind="house" class="building house" x="231" y="309" width="10" height="8"/>
+  <rect id="building-6" data-kind="warehouse" class="building warehouse" x="364" y="263" width="16" height="9"/>
+  <rect id="building-7" data-kind="warehouse" class="building warehouse" x="387" y="263" width="16" height="9"/>
+  <rect id="building-8" data-kind="warehouse" class="building warehouse" x="410" y="263" width="16" height="9"/>
+  <rect id="building-9" data-kind="warehouse" class="building warehouse" x="364" y="323" width="16" height="9"/>
+  <rect id="building-10" data-kind="warehouse" class="building warehouse" x="387" y="323" width="16" height="9"/>
+  <rect id="building-11" data-kind="warehouse" class="building warehouse" x="410" y="323" width="16" height="9"/>
+  <rect id="building-12" data-kind="warehouse" class="building warehouse" x="364" y="338" width="16" height="9"/>
+  <rect id="building-13" data-kind="warehouse" class="building warehouse" x="387" y="338" width="16" height="9"/>
+  <rect id="building-14" data-kind="warehouse" class="building warehouse" x="410" y="338" width="16" height="9"/>
+  <rect id="building-15" data-kind="house" class="building house" x="163" y="411" width="10" height="8"/>
+  <rect id="building-16" data-kind="house" class="building house" x="179" y="411" width="10" height="8"/>
+  <rect id="building-17" data-kind="house" class="building house" x="195" y="411" width="10" height="8"/>
+  <rect id="building-18" data-kind="house" class="building house" x="211" y="411" width="10" height="8"/>
+  <rect id="building-19" data-kind="house" class="building house" x="227" y="411" width="10" height="8"/>
+  <rect id="building-20" data-kind="house" class="building house" x="163" y="450" width="10" height="8"/>
+  <rect id="building-21" data-kind="house" class="building house" x="179" y="450" width="10" height="8"/>
+  <rect id="building-22" data-kind="house" class="building house" x="195" y="450" width="10" height="8"/>
+  <rect id="building-23" data-kind="house" class="building house" x="211" y="450" width="10" height="8"/>
+  <rect id="building-24" data-kind="house" class="building house" x="227" y="450" width="10" height="8"/>
+  <rect id="building-25" data-kind="house" class="building house" x="163" y="463" width="10" height="8"/>
+  <rect id="building-26" data-kind="house" class="building house" x="179" y="463" width="10" height="8"/>
+  <rect id="building-27" data-kind="house" class="building house" x="195" y="463" width="10" height="8"/>
+  <rect id="building-28" data-kind="house" class="building house" x="211" y="463" width="10" height="8"/>
+  <rect id="building-29" data-kind="workshop" class="building workshop" x="393" y="401" width="14" height="10"/>
+  <rect id="building-30" data-kind="workshop" class="building workshop" x="373" y="417" width="14" height="10"/>
+  <rect id="building-31" data-kind="workshop" class="building workshop" x="393" y="417" width="14" height="10"/>
+  <rect id="building-32" data-kind="workshop" class="building workshop" x="413" y="417" width="14" height="10"/>
+  <rect id="building-33" data-kind="workshop" class="building workshop" x="353" y="449" width="14" height="10"/>
+  <rect id="building-34" data-kind="workshop" class="building workshop" x="373" y="449" width="14" height="10"/>
+  <rect id="building-35" data-kind="workshop" class="building workshop" x="393" y="449" width="14" height="10"/>
+  <rect id="building-36" data-kind="workshop" class="building workshop" x="413" y="449" width="14" height="10"/>
+  <rect id="building-37" data-kind="office" class="building office" x="682" y="241" width="8" height="7"/>
+  <rect id="building-38" data-kind="office" class="building office" x="694" y="241" width="8" height="7"/>
+  <rect id="building-39" data-kind="office" class="building office" x="730" y="241" width="8" height="7"/>
+  <rect id="building-40" data-kind="office" class="building office" x="742" y="241" width="8" height="7"/>
+  <rect id="building-41" data-kind="office" class="building office" x="682" y="252" width="8" height="7"/>
+  <rect id="building-42" data-kind="office" class="building office" x="694" y="252" width="8" height="7"/>
+  <rect id="building-43" data-kind="office" class="building office" x="730" y="252" width="8" height="7"/>
+  <rect id="building-44" data-kind="office" class="building office" x="742" y="252" width="8" height="7"/>
+  <rect id="building-45" data-kind="office" class="building office" x="754" y="252" width="8" height="7"/>
+  <rect id="building-46" data-kind="office" class="building office" x="670" y="263" width="8" height="7"/>
+  <rect id="building-47" data-kind="office" class="building office" x="682" y="263" width="8" height="7"/>
+  <rect id="building-48" data-kind="office" class="building office" x="694" y="263" width="8" height="7"/>
+  <rect id="building-49" data-kind="office" class="building office" x="730" y="263" width="8" height="7"/>
+  <rect id="building-50" data-kind="office" class="building office" x="742" y="263" width="8" height="7"/>
+  <rect id="building-51" data-kind="office" class="building office" x="754" y="263" width="8" height="7"/>
+  <rect id="building-52" data-kind="office" class="building office" x="766" y="263" width="8" height="7"/>
+  <rect id="building-53" data-kind="office" class="building office" x="670" y="274" width="8" height="7"/>
+  <rect id="building-54" data-kind="office" class="building office" x="682" y="274" width="8" height="7"/>
+  <rect id="building-55" data-kind="office" class="building office" x="694" y="274" width="8" height="7"/>
+  <rect id="building-56" data-kind="office" class="building office" x="730" y="274" width="8" height="7"/>
+  <rect id="building-57" data-kind="office" class="building office" x="742" y="274" width="8" height="7"/>
+  <rect id="building-58" data-kind="office" class="building office" x="754" y="274" width="8" height="7"/>
+  <rect id="building-59" data-kind="office" class="building office" x="766" y="274" width="8" height="7"/>
+  <rect id="building-60" data-kind="office" class="building office" x="730" y="285" width="8" height="7"/>
+  <rect id="building-61" data-kind="office" class="building office" x="742" y="285" width="8" height="7"/>
+  <rect id="building-62" data-kind="office" class="building office" x="754" y="285" width="8" height="7"/>
+  <rect id="building-63" data-kind="office" class="building office" x="766" y="285" width="8" height="7"/>
+  <rect id="building-64" data-kind="house" class="building house" x="855" y="234" width="10" height="8"/>
+  <rect id="building-65" data-kind="house" class="building house" x="871" y="234" width="10" height="8"/>
+  <rect id="building-66" data-kind="house" class="building house" x="887" y="234" width="10" height="8"/>
+  <rect id="building-67" data-kind="house" class="building house" x="919" y="234" width="10" height="8"/>
+  <rect id="building-68" data-kind="house" class="building house" x="935" y="234" width="10" height="8"/>
+  <rect id="building-69" data-kind="house" class="building house" x="839" y="247" width="10" height="8"/>
+  <rect id="building-70" data-kind="house" class="building house" x="855" y="247" width="10" height="8"/>
+  <rect id="building-71" data-kind="house" class="building house" x="871" y="247" width="10" height="8"/>
+  <rect id="building-72" data-kind="house" class="building house" x="887" y="247" width="10" height="8"/>
+  <rect id="building-73" data-kind="house" class="building house" x="935" y="247" width="10" height="8"/>
+  <rect id="building-74" data-kind="house" class="building house" x="951" y="247" width="10" height="8"/>
+  <rect id="building-75" data-kind="house" class="building house" x="839" y="260" width="10" height="8"/>
+  <rect id="building-76" data-kind="house" class="building house" x="855" y="260" width="10" height="8"/>
+  <rect id="building-77" data-kind="house" class="building house" x="871" y="260" width="10" height="8"/>
+  <rect id="building-78" data-kind="house" class="building house" x="887" y="260" width="10" height="8"/>
+  <rect id="building-79" data-kind="house" class="building house" x="935" y="260" width="10" height="8"/>
+  <rect id="building-80" data-kind="house" class="building house" x="951" y="260" width="10" height="8"/>
+  <rect id="building-81" data-kind="house" class="building house" x="967" y="260" width="10" height="8"/>
+  <rect id="building-82" data-kind="house" class="building house" x="839" y="273" width="10" height="8"/>
+  <rect id="building-83" data-kind="house" class="building house" x="967" y="273" width="10" height="8"/>
+  <rect id="building-84" data-kind="house" class="building house" x="839" y="312" width="10" height="8"/>
+  <rect id="building-85" data-kind="house" class="building house" x="855" y="312" width="10" height="8"/>
+  <rect id="building-86" data-kind="house" class="building house" x="871" y="312" width="10" height="8"/>
+  <rect id="building-87" data-kind="house" class="building house" x="887" y="312" width="10" height="8"/>
+  <rect id="building-88" data-kind="house" class="building house" x="935" y="312" width="10" height="8"/>
+  <rect id="building-89" data-kind="house" class="building house" x="951" y="312" width="10" height="8"/>
+  <rect id="building-90" data-kind="factory" class="building factory" x="684" y="406" width="17" height="11"/>
+  <rect id="building-91" data-kind="factory" class="building factory" x="684" y="440" width="17" height="11"/>
+  <rect id="building-92" data-kind="factory" class="building factory" x="734" y="440" width="17" height="11"/>
+  <rect id="building-93" data-kind="factory" class="building factory" x="759" y="440" width="17" height="11"/>
+  <rect id="building-94" data-kind="airport" class="building airport" x="831" y="408" width="13" height="9"/>
+  <rect id="building-95" data-kind="airport" class="building airport" x="853" y="408" width="13" height="9"/>
+  <rect id="building-96" data-kind="airport" class="building airport" x="875" y="408" width="13" height="9"/>
+  <rect id="building-97" data-kind="airport" class="building airport" x="875" y="472" width="13" height="9"/>
+  <rect id="building-98" data-kind="airport" class="building airport" x="897" y="472" width="13" height="9"/>
+  <rect id="building-99" data-kind="airport" class="building airport" x="941" y="472" width="13" height="9"/>
+ </g>
  <!-- A connected schematic road network: no road crosses water except on marked bridges. -->
  <g class="road-base"><g id="roads">
   <path d="M171 95 L345 95 Q400 95 420 135 Q433 150 443 170 Q438 222 449 302 Q437 351 446 402 Q438 455 448 500 Q430 532 416 535 L348 539 Q301 549 256 531 L174 525 Q150 508 146 477 Q136 438 145 402 Q155 355 145 302 Q145 250 152 206 Q141 153 171 95Z"/>
@@ -50,16 +156,34 @@
  <!-- Forest clusters and mini-mountain. -->
 
  <g class="forest-label"><text x="190" y="132">ЛЕС А</text><text x="399" y="120">ЛЕС Б</text><text x="219" y="507">ЛЕС В</text><text x="744" y="156">ЛЕС Г</text><text x="969" y="181">ЛЕС Д</text></g>
- <path d="M184 231 L219 165 255 231Z" fill="#899b79" stroke="#566e59" stroke-width="2"/><path d="M207 188 L219 165 233 191 223 186 216 191 212 187Z" fill="#f5f2df"/>
- <g class="name"><text x="196" y="282">ЗАПАДНЫЙ</text><text x="196" y="300">ОСТРОВ</text><text x="721" y="264">ВОСТОЧНЫЙ</text><text x="721" y="282">ОСТРОВ</text></g>
+
+ <g class="name"><text x="196" y="282">ЗАПАДНЫЙ</text><text x="196" y="300">ОСТРОВ</text><text x="850" y="78">ВОСТОЧНЫЙ</text><text x="850" y="96">ОСТРОВ</text></g>
  <g class="place"><text x="194" y="244">мини-гора</text><text x="195" y="331">жилой район</text><text x="390" y="300">порт и склады</text><text x="190" y="438">набережная</text><text x="381" y="438">мастерские</text><text x="722" y="311">деловой центр</text><text x="906" y="282">жилой район</text><text x="717" y="429">промышленность</text><text x="900" y="435">аэропорт</text><text x="52" y="455">Маяк</text><text x="1120" y="335">Парк</text><text x="266" y="252">озеро</text></g>
  <text x="318" y="56" class="water-label">ЛЕСНАЯ РЕКА</text><text transform="translate(564 278) rotate(-90)" class="water-label" text-anchor="middle">ЦЕНТРАЛЬНАЯ РЕКА</text>
- <path d="M857 457 h91" stroke="#3b5d55" stroke-width="7" stroke-linecap="round"/>
+ <!-- Runway and quays are landmarks, not crossings of the road network. -->
+ <path id="runway" d="M840 458 h62" stroke="#56645a" stroke-width="13"/><path d="M844 458 h54" stroke="#f6f3df" stroke-width="2" stroke-dasharray="8 6"/>
+ <g stroke="#a27652" stroke-width="6" stroke-linecap="square"><path id="quay-1" d="M481 235 H527"/><path id="quay-2" d="M475 270 H519"/></g>
  <!-- Counters offset off the deck so approaches remain visible. -->
  <g><circle class="number" cx="559" cy="150" r="14"/><circle class="number" cx="559" cy="282" r="14"/><circle class="number" cx="559" cy="382" r="14"/><circle class="number" cx="559" cy="480" r="14"/><circle class="number" cx="285" cy="75" r="14"/><circle class="number" cx="281" cy="131" r="14"/><circle class="number" cx="275" cy="181" r="14"/><circle class="number" cx="105" cy="448" r="14"/><circle class="number" cx="1060" cy="324" r="14"/></g>
  <g class="n"><text x="559" y="155">1</text><text x="559" y="287">2</text><text x="559" y="387">3</text><text x="559" y="485">4</text><text x="285" y="80">5</text><text x="281" y="136">6</text><text x="275" y="186">7</text><text x="105" y="453">8</text><text x="1060" y="329">9</text></g>
 </g>
 <g font-family="sans-serif" fill="#304d43"><text x="50" y="782" font-size="17" font-weight="bold">МОСТЫ И МАРШРУТЫ</text><text x="50" y="810" font-size="15">1–4 между большими островами</text><text x="365" y="810" font-size="15">5–7 через Лесную реку</text><text x="650" y="810" font-size="15">8–9 на малые острова</text><text x="948" y="810" font-size="15">А–Д — пять лесов</text></g>
-<text x="50" y="852" class="note">Это концептуальная схема, не действующая игровая карта. Берега, подходы и транспортную связность</text>
-<text x="50" y="874" class="note">нужно проверить при построении рельефа и проезде; здания и дороги показаны условно.</text>
+<g class="legend">
+ <text x="50" y="847" font-size="16" font-weight="bold">УСЛОВНЫЕ ОБОЗНАЧЕНИЯ</text>
+ <rect x="50" y="862" width="16" height="12" class="building house"/><text x="75" y="873">жилой дом</text>
+ <rect x="190" y="862" width="16" height="12" class="building office"/><text x="215" y="873">офис</text>
+ <rect x="302" y="862" width="16" height="12" class="building warehouse"/><text x="327" y="873">склад</text>
+ <rect x="419" y="862" width="16" height="12" class="building workshop"/><text x="444" y="873">мастерская</text>
+ <rect x="563" y="862" width="16" height="12" class="building factory"/><text x="588" y="873">производство</text>
+ <rect x="736" y="862" width="16" height="12" class="building airport"/><text x="761" y="873">аэропорт</text>
+ <path d="M50 902 h26" stroke="#a18d72" stroke-width="12"/><path d="M50 902 h26" stroke="#fff4d9" stroke-width="8"/><text x="87" y="907">дорога</text>
+ <path d="M186 902 h26" stroke="#594b3f" stroke-width="14"/><path d="M186 902 h26" stroke="#f3deab" stroke-width="8"/><text x="222" y="907">мост</text>
+ <rect x="304" y="893" width="22" height="18" fill="#659461"/><rect x="304" y="893" width="22" height="18" fill="url(#tree-symbols)"/><text x="336" y="907">лес</text>
+ <path d="M409 905 q13-15 26 0 M414 905 q8-9 16 0" class="contour"/><text x="444" y="907">горизонтали холма</text>
+ <path d="M635 902 h27" stroke="#85c5c4" stroke-width="12"/><text x="672" y="907">река / озеро</text>
+ <path d="M820 902 h25" stroke="#a27652" stroke-width="6"/><text x="855" y="907">причал</text>
+ <path d="M950 902 h30" stroke="#56645a" stroke-width="11"/><path d="M950 902 h30" stroke="#f6f3df" stroke-width="2" stroke-dasharray="6 4"/><text x="990" y="907">взлётная полоса</text>
+</g>
+<text x="50" y="960" class="note">Это подробный 2D-план, не действующая игровая карта. Планы зданий и высоты условны;</text>
+<text x="50" y="982" class="note">привязку 3D-моделей, реальные размеры, берега и проезд ещё нужно реализовать и проверить.</text>
 </svg>

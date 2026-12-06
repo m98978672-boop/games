@@ -14,3 +14,13 @@ test('концепт сохраняет два больших и два малы
   assert.match(svg, /мини-гора/);
   assert.match(svg, /не действующая игровая карта/);
 });
+
+
+test('план содержит индивидуальные здания и условные обозначения природы и инфраструктуры', () => {
+  const buildings = [...svg.matchAll(/id="building-\d+" data-kind="([a-z]+)"/g)].map(m => m[1]);
+  assert.ok(buildings.length >= 80);
+  for (const kind of ['house','office','warehouse','workshop','factory','airport']) assert.ok(buildings.includes(kind));
+  for (const id of ['tree-symbols','forest-areas','runway','quay-1','quay-2']) assert.match(svg, new RegExp(`id="${id}"`));
+  assert.match(svg, /УСЛОВНЫЕ ОБОЗНАЧЕНИЯ/);
+  assert.match(svg, /горизонтали холма/);
+});
