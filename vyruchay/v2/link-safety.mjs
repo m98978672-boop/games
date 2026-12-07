@@ -27,5 +27,29 @@ export function referralInput(text, entities = []) {
  }
  const assessment = assessLink(links[0]);
  if (assessment.blocked) return {error:`⚠️ Ссылка отклонена: ${assessment.reason}. Отправьте другую.`};
- return {value:links[0],warning:assessment.warning,extracted:text.trim() !== links[0]};
+ const message=text.trim();
+ // A Telegram text_link can hide the destination behind arbitrary visible text.
+ // Retain the original text while exposing the actual destination as plain text.
+ const value=message.includes(links[0]) ? message : `${message}\n${links[0]}`;
+ if (value.length>1000) return {error:'Текст вместе с адресом длиннее 1000 символов. Сократите сообщение.'};
+ return {value,warning:assessment.warning,extracted:message !== links[0]};
+}
+
+// Surface Telegram hidden links in plain text and warn without fetching destinations.
+// This deliberately does not claim to recognize every possible URL or malicious site.
+export function inspectSharedMessage(text, entities = []) {
+ const oversizedHidden = Array.isArray(entities) && entities.some(e => e?.type === 'text_link' && typeof e.url === 'string' && e.url.length > 1000);
+ const hidden = [...new Set((Array.isArray(entities) ? entities : [])
+  .filter(e => e?.type === 'text_link' && typeof e.url === 'string' && e.url.length <= 1000)
+  .map(e => e.url))];
+ const urls = [...new Set([...text.matchAll(URL_RE)].map(m => trimEnd(m[0])).concat(hidden))];
+ const extras=hidden.filter(url=>!text.includes(url));
+ const display=text+(extras.length ? '\n\n🔗 Адреса скрытых ссылок:\n'+extras.join('\n') : '')+(oversizedHidden ? '\n⚠️ Скрытая ссылка слишком длинная, адрес не показан.' : '');
+ const hasLink=oversizedHidden || urls.length>0 || /\bwww\./i.test(text) || (Array.isArray(entities) && entities.some(e=>e?.type==='url'));
+ if (!hasLink) return {display,warning:''};
+ const findings=urls.map(assessLink);
+ if(oversizedHidden || findings.some(x=>x.blocked)) return {display,warning:'⚠️ Обнаружен подозрительный или неподдерживаемый адрес. Не переходите по нему; бот не проверяет сайты на вредоносность.'};
+ if(findings.some(x=>x.warning?.includes('сокращённая'))) return {display,warning:'⚠️ Сокращённая ссылка скрывает конечный адрес. Сайты и переходы не проверены.'};
+ if(findings.some(x=>x.warning?.includes('интернациональный'))) return {display,warning:'⚠️ Интернациональный домен может выглядеть обманчиво. Сайты и переходы не проверены.'};
+ return {display,warning:'⚠️ Ссылка не проверена ботом. Не вводите коды и пароли, проверяйте адрес.'};
 }

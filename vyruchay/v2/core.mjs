@@ -1,4 +1,4 @@
-import { referralInput, assessLink } from './link-safety.mjs';
+import { referralInput, assessLink, inspectSharedMessage } from './link-safety.mjs';
 // Логика второй версии. db и send — серверные зависимости; identity берётся только из Telegram webhook.
 export const CATEGORIES = { '🎁 Рефералы': 'referral', '🧪 Тестирование': 'testing', '💡 Советы': 'advice', '📚 Учёба': 'learning', '🎨 Творчество': 'creative', '📍 Рядом': 'local', '🤝 Другое': 'other' };
 export const OWNER_RANK = 2147483647;
@@ -210,7 +210,7 @@ export async function handleUpdate(update, db, send, adminId = 0) {
   if (!c.referral_ready_at) return say('⏳ Условия пока не заполнены обоими участниками.',chatButtons(c.id));
   const offers = await db.getReferralOffers(c.id), mine = offers.find(o=>o.user_id===user), theirs = offers.find(o=>o.user_id!==user);
   if (!mine || !theirs) return say('Условия пока недоступны. Попробуйте позже.');
-  await say(`📋 Сделка №${c.id}\n\n👤 Твоё задание для партнёра\n${mine.terms}\n\n🔗 Твоя ссылка или реферальный код\n${mine.link}\n\n🤝 Задание партнёра для тебя\n${theirs.terms}\n\n🔗 Ссылка или реферальный код партнёра\n${theirs.link}\n\n⏱ После первого показа есть 25 секунд, чтобы подтвердить отказ без штрафа. Повторный показ не продлевает время.\n\n⚠️ Ссылки и реферальные коды не проверены ботом. Не вводи пароли и коды входа.`,chatButtons(c.id));
+  await say(`📋 Сделка №${c.id}\n\n👤 Твоё задание для партнёра\n${mine.terms}\n\n🔗 Твоя ссылка, текст или реферальный код\n${mine.link}\n\n🤝 Задание партнёра для тебя\n${theirs.terms}\n\n🔗 Ссылка, текст или реферальный код партнёра\n${theirs.link}\n\n⏱ После первого показа есть 25 секунд, чтобы подтвердить отказ без штрафа. Повторный показ не продлевает время.\n\n⚠️ Ссылки и реферальные коды не проверены ботом. Не вводи пароли и коды входа.`,chatButtons(c.id));
   await db.markReferralViewed(c.id,user);
   return;
  }
@@ -249,7 +249,9 @@ export async function handleUpdate(update, db, send, adminId = 0) {
   const c = await db.getConversation(match[1]);
   if (!c || c.status !== 'active' || ![c.owner_id,c.helper_id].includes(user)) return say('Диалог недоступен.');
   const other = c.owner_id === user ? c.helper_id : c.owner_id;
-  try { await send(other, `💬 Диалог №${c.id}\n${message}\n\nОтвет: /msg ${c.id} текст\nОстановить: /stop ${c.id} · Жалоба: /reportchat ${c.id} причина`, chatButtons(c.id)); }
+  const inspected=inspectSharedMessage(message,m.entities);
+  if (inspected.display.length>1800) return say('Скрытые адреса вместе с текстом слишком длинные. Сократите сообщение.');
+  try { await send(other, `💬 Диалог №${c.id}\n${inspected.display}${inspected.warning ? `\n\n${inspected.warning}` : ''}\n\nОтвет: /msg ${c.id} текст\nОстановить: /stop ${c.id} · Жалоба: /reportchat ${c.id} причина`, chatButtons(c.id)); }
   catch { return say('Не удалось доставить сообщение.'); }
   return say('✅ Сообщение отправлено. Не раскрывайте личные данные.');
  }
@@ -340,7 +342,7 @@ export async function handleUpdate(update, db, send, adminId = 0) {
     if (pending.mode === 'ref_link') {
      const input = referralInput(m.text,m.entities);
      if (input.error) return say(input.error + ' /cancel — отмена.');
-     await db.setReferralCompose(user,c.id,'ref_terms',input.value); return say(`${input.extracted ? '🔗 Ссылка извлечена из сообщения; остальной текст не сохранён.\n' : ''}${input.warning ? `⚠️ ${input.warning}.\n` : ''}📝 Шаг 2 из 2: опишите, что должен сделать партнёр (от 3 до 500 символов), включая все подписки и требования. /cancel — отмена.`);
+     await db.setReferralCompose(user,c.id,'ref_terms',input.value); return say(`${input.extracted ? '🔗 Сообщение со ссылкой сохранено; скрытый адрес будет показан полностью.\n' : ''}${input.warning ? `⚠️ ${input.warning}.\n` : ''}📝 Шаг 2 из 2: опишите, что должен сделать партнёр (от 3 до 500 символов), включая все подписки и требования. /cancel — отмена.`);
     }
     if (text.length < 3 || text.length > 500) return say('Опишите условия от 3 до 500 символов. /cancel — отмена.');
     const result = await db.submitReferral(c.id,user,pending.referral_link,text);
@@ -358,8 +360,9 @@ export async function handleUpdate(update, db, send, adminId = 0) {
 
    if (!c || c.status !== 'active' || ![c.owner_id,c.helper_id].includes(user)) { await db.clearCompose(user); return say('Диалог закрыт или недоступен.'); }
    const other = c.owner_id === user ? c.helper_id : c.owner_id;
-   const warning = /(?:https?:\/\/|www\.)/i.test(text) ? '\n\n⚠️ Ссылка не проверена ботом. Не вводите коды и пароли, проверяйте адрес.' : '';
-   try { await send(other, `💬 Диалог №${c.id}\n${text}${warning}\n\nОстановить: /stop ${c.id} · Жалоба: /reportchat ${c.id} причина`, chatButtons(c.id)); }
+   const inspected=inspectSharedMessage(text,m.entities);
+   if (inspected.display.length>1800) return say('Скрытые адреса вместе с текстом слишком длинные. Сократите сообщение.');
+   try { await send(other, `💬 Диалог №${c.id}\n${inspected.display}${inspected.warning ? `\n\n${inspected.warning}` : ''}\n\nОстановить: /stop ${c.id} · Жалоба: /reportchat ${c.id} причина`, chatButtons(c.id)); }
    catch { return say('Не удалось доставить сообщение. Попробуйте ещё раз или отмените: /cancel.'); }
    await db.clearCompose(user); return say('✅ Сообщение отправлено.', chatButtons(c.id));
   }
@@ -368,7 +371,7 @@ export async function handleUpdate(update, db, send, adminId = 0) {
   const input = referralInput(m.text,m.entities);
   if (input.error) return say(input.error + ' /cancel — отмена.');
   await db.setReferralDraft(user,'ref_terms',input.value);
-  return say(`${input.extracted ? '🔗 Ссылка извлечена из сообщения; остальной текст не сохранён.\n' : ''}${input.warning ? `⚠️ ${input.warning}.\n` : ''}📝 Шаг 2 из 2: напишите условия реферала — что должен сделать партнёр, включая все подписки и ограничения (10–500 символов). Эти условия будут видны в каталоге. /cancel — отмена.`);
+  return say(`${input.extracted ? '🔗 Сообщение со ссылкой сохранено; скрытый адрес будет показан полностью.\n' : ''}${input.warning ? `⚠️ ${input.warning}.\n` : ''}📝 Шаг 2 из 2: напишите условия реферала — что должен сделать партнёр, включая все подписки и ограничения (10–500 символов). Эти условия будут видны в каталоге. /cancel — отмена.`);
  }
  if (draft?.state === 'ref_terms' && !text.startsWith('/')) {
   if (text.length < 10 || text.length > 500) return say('📝 Условия должны содержать от 10 до 500 символов. /cancel — отмена.');
