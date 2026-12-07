@@ -6,9 +6,9 @@
     "games": 237,
     "storefront": 21,
     "collection": 216,
-    "files": 2343,
-    "totalBytes": 85024074,
-    "chunks": 522,
+    "files": 2345,
+    "totalBytes": 85378330,
+    "chunks": 523,
     "blockedFiles": 5
   },
   "games": [
@@ -7621,16 +7621,21 @@
       "play": "rat-city/index.html",
       "cover": "rat-city/cover.svg",
       "dir": "rat-city",
-      "infoHash": "b8b9af00c3002738aea1288feb24e52b039ef707620a9982393b58be457a3c72",
-      "totalSize": 414656,
+      "infoHash": "74ef058a7fe21254a9cf37140cc4ac8c0bad67149ce28b3307d85c27fc4564e9",
+      "totalSize": 768912,
       "chunkSize": 262144,
-      "chunkCount": 2,
-      "fileCount": 25,
+      "chunkCount": 3,
+      "fileCount": 27,
       "files": [
         {
           "path": ".gitignore",
           "size": 183,
           "sha256": "f934662a4988b70a2495fe6c33150ec2127085da2fb0aff362a37101ee2b4352"
+        },
+        {
+          "path": "assets/anywhere-city-map-reference.webp",
+          "size": 251662,
+          "sha256": "ec860f39fb1d5f4048450d19b1a4ef835ee7c0161b4a2bf382fba5ec5174e9e1"
         },
         {
           "path": "assets/cover.webp",
@@ -7675,7 +7680,7 @@
         {
           "path": "bot/src/texts.mjs",
           "size": 3819,
-          "sha256": "ac22ad386dc07bedd504a46154786fc8148fe9ae501e45f72fbae0e0d1907a16"
+          "sha256": "bc4f439e2ddadcdf3a0e2470f500dad1183fb75e5b37d81efa5420f40b90a35d"
         },
         {
           "path": "cover.svg",
@@ -7684,8 +7689,8 @@
         },
         {
           "path": "index.html",
-          "size": 14296,
-          "sha256": "4d10b5fcbc6bdd3bc4d1868611446b12f53a7123d2eea7dfa32d956e44904b6c"
+          "size": 18538,
+          "sha256": "57f00553e0112cc4e524133c2526cbdc78d5cd734ca78ea85ba45a081e35c908"
         },
         {
           "path": "server/package.json",
@@ -7709,13 +7714,13 @@
         },
         {
           "path": "src/core.js",
-          "size": 27682,
-          "sha256": "1a6ce002a5f5aa2cddd96e8b4359e67d82e032582e9377f38fb0bee813239e02"
+          "size": 28510,
+          "sha256": "0444921ab121af481a8428daaf8c8647a4bfb05e2c4b2f3a50beda0e87e629cc"
         },
         {
           "path": "src/game.js",
-          "size": 79171,
-          "sha256": "76beef9d0f8b03b481634c4cc99e66bb3168e6ff4a1aa662979ece2af7a7d2fe"
+          "size": 110149,
+          "sha256": "200068964a132d10019b3e31c24e63a2ae930f201bdb8581924542730f0ff31b"
         },
         {
           "path": "src/net.js",
@@ -7724,8 +7729,13 @@
         },
         {
           "path": "src/renderer2d.js",
-          "size": 68068,
-          "sha256": "0f41b87fd7f7bc434d20a38eae8bcf5b9cea483ab62efabbc9082ed873b85bfd"
+          "size": 106593,
+          "sha256": "a97b62da1ef6e7ce8c5221c15c1e449d6ab77fb1557e3043877db2c00b86b647"
+        },
+        {
+          "path": "src/territory.js",
+          "size": 7696,
+          "sha256": "6f1c8b8d300d98af1e2d428dae30d3802f47390a4759c10d7f7a64f7aeabf981"
         },
         {
           "path": "src/ui.js",
@@ -7734,8 +7744,8 @@
         },
         {
           "path": "src/world.js",
-          "size": 14004,
-          "sha256": "1894ec6eb94d682d07fba55fe138d61266606737ee593c521287cee1ebe8a88c"
+          "size": 32019,
+          "sha256": "6addf52953fb8807cb1ad26ea456cd4e321ed3dff6a8684623d705da8241df15"
         },
         {
           "path": "start-bot.mjs",
@@ -7744,8 +7754,8 @@
         },
         {
           "path": "style.css",
-          "size": 36971,
-          "sha256": "0288c2f6d348e3020d9e42a725beb037443ef056c3bc5b4ceebee6967a2be081"
+          "size": 39281,
+          "sha256": "86fdc6c6d4ae9de1a58c0e2f30c6486abb9507f2cc18b7f5570ce7f66d92d5ad"
         },
         {
           "path": "supabase/resolve-choice/index.ts",
