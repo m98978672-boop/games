@@ -186,6 +186,26 @@
     return y > s * MAP.waterLine && y < s * (MAP.waterLine + MAP.waterDepth);
   }
 
+  /* Прямоугольники домов: крыса не должна проходить сквозь стены.
+     Живём в тех же координатах, что и рендер: x — вдоль улицы,
+     y — вглубь сцены. Радиус тела учитываем отдельно (pad). */
+  function blockedByBuilding(x, y, buildings, pad) {
+    if (!buildings || !buildings.length) return false;
+    var r = pad == null ? 14 : pad;
+    for (var i = 0; i < buildings.length; i++) {
+      var b = buildings[i];
+      if (x > b.x - r && x < b.x + b.w + r && y > b.y - r && y < b.y + b.h + r) return true;
+    }
+    return false;
+  }
+
+  /** Свободно ли место: не вода и не дом. */
+  function isWalkable(x, y, buildings, size) {
+    if (isWater(x, y, size)) return false;
+    if (blockedByBuilding(x, y, buildings)) return false;
+    return true;
+  }
+
   // ---------------------------------------------------------------- выборы
   /*
      «Выбор, который мог не существовать за секунду».
@@ -457,6 +477,8 @@
     lerp: lerp,
     districtAt: districtAt,
     isWater: isWater,
+    blockedByBuilding: blockedByBuilding,
+    isWalkable: isWalkable,
     clampStats: clampStats,
     applyEffect: applyEffect,
     generateChoice: generateChoice,

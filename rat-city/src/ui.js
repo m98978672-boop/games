@@ -55,28 +55,37 @@
   }
 
   /** Виртуальный джойстик. Возвращает объект с вектором -1..1 и destroy(). */
-  function joystick(host, onChange) {
+  /* Джойстик. На телефоне крутить маленький стик неудобно: палец
+     перекрывает точку опоры. Поэтому касание «нащупывает» центр —
+     можно поставить палец где угодно в левой половине экрана. */
+  function joystick(host, onChange, opts) {
     if (!host) return { vector: { x: 0, y: 0 }, destroy: function () {} };
+    var free = opts && opts.freeOrigin;
     var knob = host.querySelector('.knob') || host;
     var active = false;
     var id = null;
     var vector = { x: 0, y: 0 };
     var radius = 1;
+    var origin = null;   // точка опоры в координатах экрана (для свободного хвата)
 
     function setKnob(dx, dy) {
       knob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
     }
     function reset() {
       active = false; id = null; vector.x = 0; vector.y = 0;
+      origin = null;
       setKnob(0, 0);
+      if (free) { host.style.left = ''; host.style.top = ''; host.style.bottom = ''; }
       onChange(vector);
     }
     function move(e) {
       if (!active) return;
       var rect = host.getBoundingClientRect();
       radius = rect.width / 2;
-      var dx = e.clientX - (rect.left + radius);
-      var dy = e.clientY - (rect.top + radius);
+      var cx = origin ? origin.x : rect.left + radius;
+      var cy = origin ? origin.y : rect.top + radius;
+      var dx = e.clientX - cx;
+      var dy = e.clientY - cy;
       var len = Math.hypot(dx, dy) || 1;
       var max = radius * 0.62;
       var k = len > max ? max / len : 1;
@@ -89,6 +98,14 @@
 
     host.addEventListener('pointerdown', function (e) {
       active = true; id = e.pointerId;
+      if (free) {
+        // Центр — под пальцем: стик «переезжает» туда, куда нажали.
+        origin = { x: e.clientX, y: e.clientY };
+        var r = host.getBoundingClientRect();
+        host.style.left = (e.clientX - r.width / 2) + 'px';
+        host.style.top = (e.clientY - r.height / 2) + 'px';
+        host.style.bottom = 'auto';
+      }
       host.setPointerCapture && host.setPointerCapture(e.pointerId);
       move(e);
     });

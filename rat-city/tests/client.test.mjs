@@ -355,6 +355,47 @@ ok(documentStub.getElementById('panel').hidden === false && documentStub.getElem
 sandbox.RatCityGame.state.panel = null;
 documentStub.getElementById('panel').hidden = true;
 
+console.log('\n[стены домов: сквозь дом не пройти]');
+{
+  // Мир настоящий: берём дом из сгенерированного города и упираемся в него.
+  const build = GAME.state.world.buildings;
+  ok(build.length > 100, 'в городе есть дома: ' + build.length);
+  const house = build.find((b) => b.w > 300 && b.h > 300) || build[0];
+  const startX = house.x - 40;
+  GAME.state.player.x = startX;
+  GAME.state.player.y = house.y + house.h / 2;
+  GAME.state.paused = false;
+
+  // Толкаемся вправо полторы секунды игрового времени.
+  sandbox.__listeners.keydown.forEach((fn) => fn({ key: 'd', preventDefault() {} }));
+  stepFrames(90);
+  sandbox.__listeners.keyup.forEach((fn) => fn({ key: 'd' }));
+  const x = GAME.state.player.x;
+  const insideHouse = x > house.x && x < house.x + house.w;
+  ok(!insideHouse, 'крыса не вошла в дом: x=' + Math.round(x) + ', дом начинается с ' + Math.round(house.x));
+  ok(x > startX + 5, 'крыса подошла к стене, а не застряла на месте');
+
+  // Скольжение: прижавшись к стене, идём по диагонали — должны проехать вдоль.
+  GAME.state.player.x = house.x - 40;
+  GAME.state.player.y = house.y + house.h / 2;
+  const y0 = GAME.state.player.y;
+  sandbox.__listeners.keydown.forEach((fn) => fn({ key: 'd', preventDefault() {} }));
+  sandbox.__listeners.keydown.forEach((fn) => fn({ key: 's', preventDefault() {} }));
+  stepFrames(60);
+  sandbox.__listeners.keyup.forEach((fn) => fn({ key: 'd' }));
+  sandbox.__listeners.keyup.forEach((fn) => fn({ key: 's' }));
+  ok(Math.abs(GAME.state.player.y - y0) > 20, 'у стены крыса скользит вдоль неё, а не залипает');
+}
+
+console.log('\n[масштаб: себя видно и на телефоне]');
+{
+  const R = GAME.state.render;
+  ok(R && R.state && R.state.hs > 0, 'у рендера есть масштаб улицы');
+  // Тот же размер, что на экране 393×852 (iPhone 14): высота крысы в px.
+  const ratPx = R.state.hs * 64 * 1.12 * 1.08 * 1.08;
+  ok(R.state.hs >= 0.32, 'масштаб улицы не мельче 0.32: из него следует рост ' + Math.round(ratPx) + ' px');
+}
+
 console.log('\n[окно при старте: hidden обязан побеждать]');
 // Боевой баг: у .panel стоит display: flex, а правила [hidden] не было —
 // при старте поверх загрузки вылезало окно «Работа» и перекрывало кнопки.
