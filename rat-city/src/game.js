@@ -440,8 +440,20 @@
     var p = S.player;
 
     // Время суток
+    var prevSec = S.simSec;
     S.simSec += dt;
     var phase = CORE.sunPhase(S.simSec);
+    // Финал смены: ночь прожита — с 18:00 до 04:00. Экран итогов показывается
+    // один раз, его можно закрыть и начать новый день (или гулять дальше).
+    var prevDay = prevSec % 86400;
+    var nowDay = S.simSec % 86400;
+    var prevWasNight = prevDay >= 18 * 3600 || prevDay < 4 * 3600;
+    var crossedDawn = nowDay >= 4 * 3600 && nowDay < 18 * 3600 && prevWasNight;
+    if (crossedDawn && !S.finaleShown) {
+      S.finaleShown = true;
+      showFinale();
+    }
+    if (nowDay < 4 * 3600) S.finaleShown = false;
     document.body.classList.toggle('rain-off', !phase.isNight && phase.daylight > 0.7);
 
     // Движимое перемещение. Мир стал видом сбоку, но правило прежнее:
@@ -1342,6 +1354,59 @@
     $('start-net').textContent = 'офлайн-режим: город на карте уже живой';
   }
 
+  // ---------------------------------------------------------------- финал
+  // «Ночь прожита» — итог смены. Это настоящий финал: и мир, и бот говорят
+  // игроку, что он прошёл, и предлагают новый день.
+  function showFinale() {
+    var p = S.player;
+    if (!p) return;
+    var body = $('panel-body');
+    var foot = $('panel-foot');
+    var panel = $('panel');
+    if (!body || !foot || !panel) return;
+    S.panel = { title: 'Ночь прожита', finale: true };
+    $('panel-title').textContent = 'Ночь прожита';
+    body.innerHTML = '';
+    foot.innerHTML = '';
+    var perfect = p.heat < 15 && p.health > 60 && p.hunger > 40;
+    body.appendChild(UI.el('p', { class: 'finale-lead', text: perfect
+      ? 'Іdeal! Город не заметил, как ты прошёл сквозь ночь.'.replace('І', 'И')
+      : 'Рассвет. Город выдохнул, и ты вместе с ним.' }));
+    var rows = [
+      ['₽ на руках', UI.fmtMoney(p.cash)],
+      ['₽ в банке', UI.fmtMoney(p.bank)],
+      ['🏆 уважение', String(p.respect || 0)],
+      ['🚨 розыск', (p.heat || 0) + '%'],
+      ['⏳ выборов пройдено', String(S.stats.choices || 0)],
+      ['✅ угадано', String(S.stats.right || 0)],
+      ['🛠 смен отработано', String(S.stats.jobs || 0)],
+    ];
+    var table = UI.el('div', { class: 'finale-score' }, []);
+    rows.forEach(function (r) {
+      table.appendChild(UI.el('div', { class: 'finale-row' }, [
+        UI.el('span', { text: r[0] }),
+        UI.el('b', { text: r[1] }),
+      ]));
+    });
+    body.appendChild(table);
+    var next = UI.el('button', { class: 'btn primary', type: 'button', text: 'Начать новый день' });
+    next.addEventListener('click', function () {
+      closePanel();
+      S.simSec = 18 * 3600;
+      S.finaleShown = false;
+      S.player.heat = Math.max(0, (S.player.heat || 0) - 10);
+      S.nextChoiceAt = S.simSec + 8;
+      UI.toast($('toasts'), 'Новый день. Город снова твой.', 'gold');
+      saveGame();
+    });
+    var walk = UI.el('button', { class: 'btn ghost', type: 'button', text: 'Ещё погулять' });
+    walk.addEventListener('click', closePanel);
+    foot.appendChild(next);
+    foot.appendChild(walk);
+    panel.hidden = false;
+    S.paused = true;
+  }
+
   // ---------------------------------------------------------------- загрузка
   // Загрузочный экран: показывает честные шаги инициализации, а не фейковый
   // прогресс. Если шаг тяжёлый (генерация мира), полоска доходит до него и
@@ -1519,6 +1584,7 @@
     openWardrobe: openWardrobe,
     save: saveGame,
     refreshMenu: refreshStartMenu,
+    showFinale: showFinale,
     version: '0.3.0',
   };
 

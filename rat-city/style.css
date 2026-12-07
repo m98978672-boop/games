@@ -849,3 +849,16 @@ body.touch .touch-stick { display: block; }
 @media (prefers-reduced-motion: reduce) {
   .boot-mark, .boot-title, .boot-sub, .boot-bg i, .start-art { animation: none !important; }
 }
+
+/* ------------------------------------------------------------ финал ночи */
+.finale-lead { margin: 0 0 14px; font-size: 15px; line-height: 1.5; color: var(--rc-ink); }
+.finale-score { display: grid; gap: 2px; margin-bottom: 4px; }
+.finale-row {
+  display: flex; justify-content: space-between; gap: 12px;
+  padding: 9px 12px; border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  font-size: 13px;
+}
+.finale-row span { color: var(--rc-dim); }
+.finale-row b { color: var(--rc-gold); font-variant-numeric: tabular-nums; }
+.panel-foot .btn { flex: 1; }
