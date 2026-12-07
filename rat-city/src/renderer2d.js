@@ -101,10 +101,15 @@
       };
     }
 
-    /** Перспективное уменьшение по глубине: 1 у камеры, меньше вдали. */
+    /**
+     * Экранная Y растёт вниз: отрицательная дельта уходит вдаль и должна
+     * уменьшать объекты, положительная приближает их к камере и увеличивает.
+     * Раньше знак был обратным: ближний план становился мельче, а дальний
+     * — крупнее, из-за чего дома меняли масштаб не в ту сторону.
+     */
     function depthScale(y) {
       var d = y - st.camY;
-      var k = 1 - Math.max(-0.55, Math.min(0.85, d / st.depthMax));
+      var k = 1 + Math.max(-0.55, Math.min(0.85, d / st.depthMax));
       return Math.max(0.55, Math.min(1.15, k));
     }
 
@@ -557,13 +562,18 @@
     }
 
     function drawBuilding(b, phase, night) {
-      var base = toScreen(b.x, b.y + b.h);
-      var k = depthScale(b.y + b.h);
+      var depth = b.y + b.h;
+      var base = toScreen(b.x, depth);
+      var k = depthScale(depth);
       var w = Math.max(26, b.w * st.hs * k);
+      // Фасады стоят на общей линии улицы. Мировая Y здесь — глубина,
+      // а не высота точки опоры: если проецировать её прямо в экранную Y,
+      // дома отрываются от земли или уходят под неё при движении камеры.
+      // Глубина по-прежнему задаёт масштаб и сортировку фасадов.
+      var yBase = st.ground;
       // Высоту ограничиваем: иначе ближний 12-этажный дом закрывает небо.
       var h = Math.min(st.ground * 1.02, Math.max(70, w * (0.82 + b.floors * 0.24)));
       var x = base.x;
-      var yBase = base.y;
       if (x + w < -40 || x > st.w + 40) return;
 
       var chrome = chromeFor(b);
