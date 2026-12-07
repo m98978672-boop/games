@@ -10,35 +10,45 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: info-and-upload-probe
+      - name: probe-and-annotate
         run: |
-          set -x
-          curl -sS -o info21.json -w "HTTP %{http_code}\n" -m 60 https://tencent-hunyuan3d-2-1.hf.space/gradio_api/info || true
-          wc -c info21.json || true
-          head -c 4000 info21.json || true
-          echo
-          echo "=== named_endpoints ==="
+          CODE1=$(curl -sS -o info21.json -w "%{http_code}" -m 60 https://tencent-hunyuan3d-2-1.hf.space/gradio_api/info || echo CURLFAIL)
+          SIZE1=$(wc -c < info21.json 2>/dev/null || echo 0)
+          CODE2=$(curl -sS -o info21b.json -w "%{http_code}" -m 60 "https://huggingface.co/spaces/tencent/Hunyuan3D-2.1/gradio_api/info" || echo CURLFAIL)
+          SIZE2=$(wc -c < info21b.json 2>/dev/null || echo 0)
           python3 << 'PY'
           import json
+          lines = []
           try:
               d = json.load(open('info21.json'))
               eps = d.get('named_endpoints', {})
-              print('endpoints:', list(eps))
+              lines.append('HFSPACE_ENDPOINTS=' + ','.join(eps.keys()))
               for k, v in eps.items():
-                  params = v.get('parameters', [])
-                  print(k, '| params:', len(params))
-                  if 'shape_generation' in k:
-                      for p in params:
-                          print('  param:', p.get('label'), '|', p.get('component'), '| default:', p.get('default'))
-                      print('returns:', v.get('returns'))
+                  if 'shape' in k or 'generation' in k:
+                      params = v.get('parameters', [])
+                      lines.append(k + ' params=' + ';'.join(str(p.get('label')) + ':' + str(p.get('component')) + ':' + str(p.get('default')) for p in params))
+                      lines.append('returns=' + json.dumps(v.get('returns'))[:400])
           except Exception as e:
-              print('parse error:', e)
+              lines.append('HFSPACE_PARSE_ERROR=' + repr(e))
+          try:
+              d = json.load(open('info21b.json'))
+              eps = d.get('named_endpoints', {})
+              lines.append('HFCO_ENDPOINTS=' + ','.join(eps.keys()))
+          except Exception as e:
+              lines.append('HFCO_PARSE_ERROR=' + repr(e))
+          open('probe-result.txt', 'w').write('\n'.join(lines))
           PY
-          echo "=== huggingface.co/spaces variant ==="
-          curl -sS -o info21b.json -w "HTTP %{http_code}\n" -m 60 "https://huggingface.co/spaces/tencent/Hunyuan3D-2.1/gradio_api/info" || true
-          wc -c info21b.json || true
-          head -c 2000 info21b.json || true
-          echo
-          echo "=== upload probe ==="
-          python3 -c "from PIL import Image; Image.new('RGB',(64,64),(200,60,60)).save('probe.png')" 2>/dev/null || printf '\x89PNG\r\n\x1a\n' > probe.png
-          curl -sS -w "\nHTTP %{http_code}\n" -m 90 -X POST -F "files=@probe.png;type=image/png" https://tencent-hunyuan3d-2-1.hf.space/gradio_api/upload || true
+          UPCODE=$(python3 -c "from PIL import Image; Image.new('RGB',(64,64),(200,60,60)).save('probe.png')" 2>/dev/null && curl -sS -o /dev/null -w "%{http_code}" -m 90 -X POST -F "files=@probe.png;type=image/png" https://tencent-hunyuan3d-2-1.hf.space/gradio_api/upload || echo CURLFAIL)
+          {
+            echo "INFO21_HTTP=$CODE1 SIZE=$SIZE1"
+            echo "INFOHFCO_HTTP=$CODE2 SIZE=$SIZE2"
+            echo "UPLOAD_HTTP=$UPCODE"
+            cat probe-result.txt
+          } > probe-report.txt
+          cat probe-report.txt
+          python3 << 'PY'
+          import json, os
+          rep = open('probe-report.txt').read()
+          chunk = rep.replace('\n', ' | ').replace('%', '%25')[:3500]
+          print('::error::PROBE_REPORT ' + chunk)
+          PY
