@@ -13,7 +13,8 @@
 (function () {
   'use strict';
 
-  var SPACE = 'https://huggingface.co/spaces/tencent/Hunyuan3D-2';
+  var SPACE = 'https://tencent-hunyuan3d-2.hf.space'; // канонический API Space (huggingface.co/spaces/…/gradio_api на upload отвечает 404)
+  var SPACE_PAGE = 'https://huggingface.co/spaces/tencent/Hunyuan3D-2'; // страница для iframe/запасных ссылок
   var API = SPACE + '/gradio_api';
   var RELAY = 'https://cuhfnzgytndyntpbnbda.supabase.co/functions/v1/hf3d'; // наш ретранслятор: HF недоступен в некоторых сетях
   var MAX_WAIT_MS = 12 * 60 * 1000; // 12 минут — очередь на бесплатном GPU бывает долгой
@@ -146,11 +147,6 @@
     return btoa(binary);
   }
 
-  function isNetworkError(err) {
-    var msg = String((err && err.message) || err || '');
-    return /Failed to fetch|NetworkError|Load failed|fetch/i.test(msg) || (err && err.name === 'TypeError');
-  }
-
   /* ---------- ретранслятор: HF закрыт в этой сети ---------- */
   async function relayGenerate(blob) {
     var b64 = await blobToBase64(blob);
@@ -161,14 +157,14 @@
     });
     var data = await resp.json().catch(function () { return null; });
     if (!resp.ok || !data || !data.ok) throw new Error((data && data.error) || ('ретранслятор ответил HTTP ' + resp.status));
-    return data.event_id;
+    return { event_id: data.event_id, upstream: data.upstream || null };
   }
 
-  async function relayWait(eventId) {
+  async function relayWait(eventId, upstream) {
     var resp = await fetch(RELAY, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'wait', event_id: eventId }),
+      body: JSON.stringify({ action: 'wait', event_id: eventId, upstream: upstream || undefined }),
     });
     var data = await resp.json().catch(function () { return null; });
     if (!resp.ok || !data) throw new Error('ретранслятор вернул HTTP ' + resp.status);
@@ -199,9 +195,8 @@
     try {
       return await directPipeline(photo, file);
     } catch (err) {
-      if (!isNetworkError(err)) throw err;
-      // HF недоступен в этой сети — идём через наш ретранслятор на Supabase
-      setStage('Прямая сеть к Hugging Face закрыта — иду через наш канал…', true);
+      // Любое падение прямого пути (сеть, 404, 5xx, изменившийся API Space) — тот же путь, но через наш ретранслятор
+      setStage('Прямой путь не сработал (' + String((err && err.message) || err).slice(0, 80) + ') — иду через наш канал…', true);
       return await relayPipeline(photo);
     }
   }
@@ -210,13 +205,15 @@
     var t0 = Date.now();
     startElapsed();
     setStage('Загружаю фото через наш канал…', true);
-    var eventId = await relayGenerate(photo);
+    var gen = await relayGenerate(photo);
+    var eventId = gen.event_id, upstream = gen.upstream;
 
     setStage('В очереди на бесплатном GPU… (обычно 1–5 минут)', true);
     var outputs = null;
     for (;;) {
       if (Date.now() - t0 > MAX_WAIT_MS) throw new Error('ожидание превысило 12 минут — очередь бесплатного GPU переполнена');
-      var r = await relayWait(eventId);
+      var r = await relayWait(eventId, upstream);
+      if (r.upstream) upstream = r.upstream;
       if (r.done) { outputs = r.outputs; break; }
       await new Promise(function (r2) { setTimeout(r2, 800); });
     }
@@ -371,7 +368,7 @@
     });
   }
 
-  window.AI3DAuto = { boot: boot, SPACE: SPACE };
+  window.AI3DAuto = { boot: boot, SPACE: SPACE, SPACE_PAGE: SPACE_PAGE };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
 })();

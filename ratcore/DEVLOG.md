@@ -2092,3 +2092,25 @@ bridge arc) + iOS-мета (`apple-touch-icon`, `black-translucent`) +
 сети; офлайн страница открывается мгновенно, а не белым экраном). Корневой
 `sw.js`: `most-shell-v2` добавлен в PRESERVED_CACHES (иначе активация витрины
 сносит кэш моста).
+
+## Запись #036 — 2026-12-07 · Ретранслятор: канонический API Space (hf.space)
+
+Живой тест с телефона владельца (после записи #035): ретранслятор отработал как
+задумано — прямой путь упал, автоматика ушла в hf3d — но Space отклонил upload
+на `huggingface.co/spaces/tencent/Hunyuan3D-2/gradio_api/upload` с **HTTP 404**.
+
+**Корень.** API Gradio Space живёт на поддомене `tencent-hunyuan3d-2.hf.space`
+(так ходит официальный клиент gradio). Страница huggingface.co/spaces/… — это
+вкладка/iframe, а не API: `/gradio_api/*` на ней не отвечает кодами.
+
+**Фикс (hf3d v4 + hf-auto.js).**
+- Ретранслятор: UPSTREAMS = [hf.space (каноника), huggingface.co/spaces (запасной)];
+  `generate`/`wait` перебирают их по очереди; `generate` возвращает рабочий
+  `upstream`, клиент пробрасывает его в `wait` (только из allowlist, произвольную
+  строку от клиента не принимаем — SSRF исключён). `file` принимает оба хоста.
+- Клиент: прямой путь тоже переведён на `tencent-hunyuan3d-2.hf.space`; любой сбой
+  прямого пути (сеть, 404, 5xx) автоматически уводит в ретранслятор, а не только
+  «Failed to fetch». Кнопка «Открыть в новой вкладке» и iframe остаются на
+  странице Space (это вкладка, а не API — там уместен huggingface.co).
+- Тесты `ai-modeller/tests/auto.mjs`: **23/23 ✓** (новый кейс 3b: прямой HTTP 404
+  → автофолбэк в ретранслятор → .GLB скачан).

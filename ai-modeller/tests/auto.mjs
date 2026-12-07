@@ -25,12 +25,13 @@ function check(name, condition, detail = '') {
 }
 
 /* ---------- сеть: мок Hugging Face Space ---------- */
-const SPACE = 'https://huggingface.co/spaces/tencent/Hunyuan3D-2';
+const SPACE = 'https://tencent-hunyuan3d-2.hf.space'; // канонический API (huggingface.co/.../gradio_api → 404)
 const RELAY = 'https://cuhfnzgytndyntpbnbda.supabase.co/functions/v1/hf3d';
 const CDN_GLB = 'https://cdn.test/hunyuan3d.glb';
 const fetchCalls = [];
 let failUpload = false;
 let directBlocked = false;   // «в этой сети HF закрыт» — любой fetch к SPACE кидает TypeError
+let directNotFound = false;  // Space отвечает 404 на upload (как было на huggingface.co)
 let failRelay = false;       // ретранслятор тоже недоступен/сломан
 
 function jsonResponse(payload, status = 200) {
@@ -51,7 +52,7 @@ async function fetchMock(url, init = {}) {
   if (failRelay && u === RELAY) return jsonResponse({ ok: false, error: 'relay down' }, 500);
   if (u === RELAY) {
     const body = JSON.parse(init.body || '{}');
-    if (body.action === 'generate') return jsonResponse({ ok: true, event_id: 'evt-r1' });
+    if (body.action === 'generate') return jsonResponse({ ok: true, event_id: 'evt-r1', upstream: SPACE });
     if (body.action === 'wait') {
       const outputs = [
         { path: '/tmp/g/shape.glb', url: 'https://huggingface.co/spaces/tencent/Hunyuan3D-2/gradio_api/file=%2Ftmp%2Fg%2Fshape.glb' },
@@ -65,6 +66,7 @@ async function fetchMock(url, init = {}) {
     if (body.action === 'file') return { ok: true, status: 200, blob: async () => new Blob(['glb-bytes'], { type: 'model/gltf-binary' }) };
     return jsonResponse({ ok: false, error: 'unknown action' }, 400);
   }
+  if (directNotFound && u === `${SPACE}/gradio_api/upload`) return jsonResponse({ error: 'not found' }, 404);
   if (failUpload && u === `${SPACE}/gradio_api/upload`) return jsonResponse({ error: 'busy' }, 503);
   if (u === `${SPACE}/gradio_api/upload`) return jsonResponse(['/tmp/gradio/abc/photo.png']);
   if (u === `${SPACE}/gradio_api/call/generation_all`) return jsonResponse({ event_id: 'evt-1' });
@@ -182,6 +184,25 @@ check('.GLB скачан', downloads.length === 1 && downloads[0].name === 'huny
 check('статус «Готово»', /Готово/.test(elements.get('auto-status').textContent), elements.get('auto-status').textContent);
 check('прогресс скрыт в конце', elements.get('auto-progress').hidden === true);
 check('при рабочем прямом пути ретранслятор НЕ вызывался', !fetchCalls.some((c) => c.includes('supabase.co')), fetchCalls.join(' | '));
+
+/* ---------- 3b. прямой путь ответил 404 → автоматически через ретранслятор ---------- */
+console.log('\n3b. Прямой путь HTTP 404 → .GLB приходит через ретранслятор');
+directNotFound = true;
+downloads.length = 0;
+fetchCalls.length = 0;
+elements.get('auto-status').hidden = true;
+
+elements.get('auto-make').click();
+elements.get('auto-confirm').click();
+photo.files = [file];
+photo.dispatch('change');
+await flush(80);
+
+check('прямой upload пробовался первым', fetchCalls[0] && fetchCalls[0].includes('hf.space'), fetchCalls.join(' | '));
+check('ретранслятор вызван после 404', fetchCalls.some((c) => c === `POST ${RELAY}`), fetchCalls.join(' | '));
+check('.GLB скачан через ретранслятор', downloads.length === 1 && downloads[0].name === 'hunyuan3d.glb', JSON.stringify(downloads));
+check('статус «Готово»', /Готово/.test(elements.get('auto-status').textContent), elements.get('auto-status').textContent);
+directNotFound = false;
 
 /* ---------- 4. HF закрыт в сети → ретранслятор спасает ---------- */
 console.log('\n4. Сеть к Hugging Face закрыта → .GLB приходит через ретранслятор');
