@@ -5,9 +5,11 @@
    ------------------------------------------------------------
    Порядок работы:
      1. generate: upload в Space → выясняем api_name и параметры
-        через /gradio_api/info → POST call/{api_name} → event_id
-        (если info разобрать не удалось — исторический конвейер:
-        generation_all с дефолтами Space).
+        через /gradio_api/info → POST call/{api_name} → event_id.
+        Предпочтителен shape_generation: текстурный путь
+        (generation_all) на этом Space мёртв — texgen_worker
+        нигде не назначается, будет NameError после очереди.
+        Если info разобрать не удалось — та же сборка, но статически.
      2. wait: SSE до 'event: complete' (кап ~110 с на вызов).
      3. file: байты .GLB (только файлы этого Space).
    Апстримы: канонический hf.space первым, huggingface.co/spaces
@@ -21,7 +23,7 @@ const UPSTREAMS = [
 ] as const;
 type Upstream = (typeof UPSTREAMS)[number];
 const WAIT_CAP_MS = 110_000;
-const STATIC_API = 'generation_all';
+const STATIC_API = 'shape_generation'; // текстура на Space отключена — берём гарантированно рабочий путь
 
 function pickUpstream(v: unknown): Upstream | null {
   return typeof v === 'string' && (UPSTREAMS as readonly string[]).includes(v) ? (v as Upstream) : null;
@@ -110,7 +112,12 @@ async function tryUpload(base: string, bytes: Uint8Array, filename: string, cont
 }
 
 /* ---------- самонастройка по /gradio_api/info ---------- */
-interface CallPayload { data: unknown[]; apiName: string }
+interface CallPayload { data: unknown[]; apiName: string; fileIndex: number }
+function fileIndexFor(apiName: string): number {
+  // generation_all отдаёт [shape, textured, html, stats, seed] → берём [1];
+  // shape_generation отдаёт [shape, html, stats, seed] → берём [0]
+  return /generation_all/.test(apiName) ? 1 : 0;
+}
 interface InfoParam {
   label?: string; component?: string; type?: string; default?: unknown;
   python_type?: { type?: string };
@@ -134,6 +141,10 @@ async function buildPayloadFromInfo(base: string, serverPath: string, filename: 
   let ep = eps['/' + STATIC_API];
   let apiKey = '/' + STATIC_API;
   if (!ep) {
+    const k = names.find((n) => /shape_generation/i.test(n));
+    if (k) { ep = eps[k]; apiKey = k; }
+  }
+  if (!ep) {
     const k = names.find((n) => /generation/i.test(n));
     if (k) { ep = eps[k]; apiKey = k; }
   }
@@ -152,12 +163,14 @@ async function buildPayloadFromInfo(base: string, serverPath: string, filename: 
     if (p.default !== undefined) return p.default;
     return null;
   });
-  return { data, apiName: apiKey.replace(/^\//, '') };
+  const apiName = apiKey.replace(/^\//, '');
+  return { data, apiName, fileIndex: fileIndexFor(apiName) };
 }
 
 function staticPayload(serverPath: string, filename: string): CallPayload {
   return {
     apiName: STATIC_API,
+    fileIndex: 0,
     data: [
       null,
       { path: serverPath, orig_name: filename, meta: { _type: 'gradio.ImageData' } },
@@ -183,18 +196,18 @@ async function postCall(base: string, payload: CallPayload): Promise<{ event_id?
   }
 }
 
-async function tryCall(base: string, serverPath: string, filename: string): Promise<{ event_id?: string; error?: string; apiName?: string }> {
+async function tryCall(base: string, serverPath: string, filename: string): Promise<{ event_id?: string; error?: string; apiName?: string; fileIndex?: number }> {
   const infoPayload = await buildPayloadFromInfo(base, serverPath, filename).catch((e) => ({ error: String(e).slice(0, 160) }));
   if ('data' in infoPayload) {
     const r = await postCall(base, infoPayload);
-    if (r.event_id) return { event_id: r.event_id, apiName: infoPayload.apiName };
+    if (r.event_id) return { event_id: r.event_id, apiName: infoPayload.apiName, fileIndex: infoPayload.fileIndex };
     // info-payload не сработал — пробуем исторический
     const s = await postCall(base, staticPayload(serverPath, filename));
-    if (s.event_id) return { event_id: s.event_id, apiName: STATIC_API };
+    if (s.event_id) return { event_id: s.event_id, apiName: STATIC_API, fileIndex: 0 };
     return { error: 'info: ' + (r.error || '?') + ' | static: ' + (s.error || '?') };
   }
   const s = await postCall(base, staticPayload(serverPath, filename));
-  if (s.event_id) return { event_id: s.event_id, apiName: STATIC_API };
+  if (s.event_id) return { event_id: s.event_id, apiName: STATIC_API, fileIndex: 0 };
   return { error: 'info: ' + infoPayload.error + ' | static: ' + (s.error || '?') };
 }
 
@@ -219,7 +232,7 @@ async function handleGenerate(body: Record<string, unknown>, origin: string | nu
     const up = await tryUpload(base, bytes, filename, contentType);
     if (!up.serverPath) { errors.push(base + ' upload: ' + (up.error || '?')); continue; }
     const call = await tryCall(base, up.serverPath, filename);
-    if (call.event_id) return json({ ok: true, event_id: call.event_id, upstream: base, api: call.apiName || STATIC_API }, 200, origin);
+    if (call.event_id) return json({ ok: true, event_id: call.event_id, upstream: base, api: call.apiName || STATIC_API, fileIndex: call.fileIndex ?? 0 }, 200, origin);
     errors.push(base + ' call: ' + (call.error || '?'));
   }
   return json({ ok: false, error: 'Space недоступен (' + errors.join(' | ') + ')' }, 502, origin);

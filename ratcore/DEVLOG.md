@@ -2134,3 +2134,27 @@ Space). Строка `api` от клиента принимается тольк
 
 TS strict — чисто; тесты клиента 23/23 ✓ (моки `info`-контракта не требуются:
 клиент не зависит от сборки payload, это забота ретранслятора).
+
+## Запись #038 — 2026-12-07 · Space проверен по исходникам: путь — shape_generation
+
+#037 основывался на предположении, что `generation_all` жив. Исходники Space
+(`gradio_app.py` в Tencent-Hunyuan/Hunyuan3D-2, скачаны через codeload) показывают:
+- функция `generation_all` действительно вызывает `texgen_worker(mesh, image)`,
+  но `texgen_worker` назначается только в `build_app()` как **локальная** переменная
+  (при «Texture unavailable» — вообще нигде), а `generation_all` читает глобальную →
+  NameError уже после очереди GPU. На странице Space так и написано:
+  «Texture Generation (Unavailable)».
+- Рабочий путь — **`shape_generation`**: `[file_out(white_mesh.glb), html, stats, seed]`,
+  те же 13 параметров формы.
+
+**Что сделано.**
+- Ретранслятор → **v6**: статический api_name `shape_generation` (fileIndex 0),
+  info-режим предпочитает `/shape_generation`; `generation_all` остаётся только
+  как запасной кандидат по имени, с fileIndex 1. Контракт Space проверен по
+  исходникам, не на глаз.
+- Клиент: прямой путь — `call/shape_generation`, `.GLB` = outputs[0]; ретранслятор
+  отдаёт `fileIndex`, клиент берёт outputs[fileIndex]. Все упоминания «.GLB с
+  текстурой» для бесплатного пути заменены на честное «белая модель без текстуры»
+  (страница, README, тексты, предупреждение). Текстура — на 3d.hunyuan.tencent.com
+  или в Blender; Tripo-путь как был с PBR, так и остаётся.
+- Тесты 23/23 ✓ (моки переведены на shape_generation).

@@ -16,6 +16,7 @@
   var SPACE = 'https://tencent-hunyuan3d-2.hf.space'; // канонический API Space (huggingface.co/spaces/…/gradio_api на upload отвечает 404)
   var SPACE_PAGE = 'https://huggingface.co/spaces/tencent/Hunyuan3D-2'; // страница для iframe/запасных ссылок
   var API = SPACE + '/gradio_api';
+  var DIRECT_API = 'shape_generation'; // texture-путь (generation_all) на Space мёртв (texgen_worker не назначается)
   var RELAY = 'https://cuhfnzgytndyntpbnbda.supabase.co/functions/v1/hf3d'; // наш ретранслятор: HF недоступен в некоторых сетях
   var MAX_WAIT_MS = 12 * 60 * 1000; // 12 минут — очередь на бесплатном GPU бывает долгой
 
@@ -157,7 +158,7 @@
     });
     var data = await resp.json().catch(function () { return null; });
     if (!resp.ok || !data || !data.ok) throw new Error((data && data.error) || ('ретранслятор ответил HTTP ' + resp.status));
-    return { event_id: data.event_id, upstream: data.upstream || null, api: data.api || null };
+    return { event_id: data.event_id, upstream: data.upstream || null, api: data.api || null, fileIndex: (typeof data.fileIndex === 'number' ? data.fileIndex : 0) };
   }
 
   async function relayWait(eventId, upstream, api) {
@@ -206,7 +207,7 @@
     startElapsed();
     setStage('Загружаю фото через наш канал…', true);
     var gen = await relayGenerate(photo);
-    var eventId = gen.event_id, upstream = gen.upstream, api = gen.api;
+    var eventId = gen.event_id, upstream = gen.upstream, api = gen.api, fileIndex = gen.fileIndex || 0;
 
     setStage('В очереди на бесплатном GPU… (обычно 1–5 минут)', true);
     var outputs = null;
@@ -218,12 +219,12 @@
       await new Promise(function (r2) { setTimeout(r2, 800); });
     }
 
-    var fileVal = outputs && (outputs[1] || outputs[0]);
+    var fileVal = outputs && (outputs[fileIndex] !== undefined ? outputs[fileIndex] : (outputs[0] || outputs[1]));
     setStage('Скачиваю .GLB через наш канал…', true);
     var blob = await relayDownload(fileVal);
     saveBlob(blob, 'hunyuan3d.glb');
     hideProgress();
-    setStatus('Готово ✓ .GLB с текстурой скачан. Можно открывать в Blender, Godot, Unity или на этом сайте.', false);
+    setStatus('Готово ✓ .GLB скачан (белая модель без текстуры — текстурная стадия на бесплатном Space отключена; текстуру добавь в Blender или на 3d.hunyuan.tencent.com).', false);
   }
 
   async function directPipeline(photo, originalFile) {
@@ -244,7 +245,7 @@
 
     // 2) запуск генерации (Turbo, фон убираем, зерно случайное — как в Space по умолчанию)
     setStage('В очереди на бесплатном GPU… (обычно 1–5 минут)', true);
-    var callResp = await fetch(API + '/call/generation_all', {
+    var callResp = await fetch(API + '/call/' + DIRECT_API, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -269,7 +270,7 @@
 
     // 3) ждём готовности (SSE), с жёстким лимитом 12 минут
     setStage('Нейросеть рисует твой 3D… (обычно 1–5 минут)', true);
-    var pollResp = await fetch(API + '/call/generation_all/' + eventId);
+    var pollResp = await fetch(API + '/call/' + DIRECT_API + '/' + eventId);
     if (!pollResp.ok) throw new Error('не удалось открыть поток результата (HTTP ' + pollResp.status + ')');
 
     var completeP = readAll(pollResp);
@@ -280,8 +281,8 @@
     if (Date.now() - t0 > MAX_WAIT_MS) throw new Error('ожидание превысило 12 минут');
 
     var outputs = parseComplete(text);
-    // 4) достаём файл: сначала текстурированная версия, иначе «форма»
-    var fileVal = outputs && (outputs[1] || outputs[0]);
+    // 4) достаём файл: shape_generation отдаёт [shape(.glb), html, stats, seed]
+    var fileVal = outputs && (outputs[0] || outputs[1]);
     var url = resolveFileUrl(fileVal);
     if (!url) throw new Error('Space завершил, но файл не вернулся');
 
@@ -293,7 +294,7 @@
       var blob = await fileResp.blob();
       saveBlob(blob, 'hunyuan3d.glb');
       hideProgress();
-      setStatus('Готово ✓ .GLB с текстурой скачан. Можно открывать в Blender, Godot, Unity или на этом сайте.', false);
+      setStatus('Готово ✓ .GLB скачан (белая модель без текстуры — текстурная стадия на бесплатном Space отключена; текстуру добавь в Blender или на 3d.hunyuan.tencent.com).', false);
     } catch (e) {
       hideProgress();
       setStatus('Не смог скачать файл автоматически. Открой ссылку справа/ниже: ' + url, true);

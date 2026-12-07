@@ -4,7 +4,7 @@
    Мокаем: document/окно, fetch (Hugging Face Space API), скачивание.
    Проверяем:
      1. до предупреждения сеть НЕ трогается;
-     2. конвейер: upload → call/generation_all → SSE → .GLB скачан;
+     2. конвейер: upload → call/shape_generation → SSE → .GLB скачан;
      3. ошибка upload → понятное сообщение + ссылка на запасной путь;
      4. «Отмена» в диалоге тоже не ходит в сеть.
 
@@ -52,11 +52,10 @@ async function fetchMock(url, init = {}) {
   if (failRelay && u === RELAY) return jsonResponse({ ok: false, error: 'relay down' }, 500);
   if (u === RELAY) {
     const body = JSON.parse(init.body || '{}');
-    if (body.action === 'generate') return jsonResponse({ ok: true, event_id: 'evt-r1', upstream: SPACE, api: 'generation_all' });
+    if (body.action === 'generate') return jsonResponse({ ok: true, event_id: 'evt-r1', upstream: SPACE, api: 'shape_generation', fileIndex: 0 });
     if (body.action === 'wait') {
       const outputs = [
-        { path: '/tmp/g/shape.glb', url: 'https://huggingface.co/spaces/tencent/Hunyuan3D-2/gradio_api/file=%2Ftmp%2Fg%2Fshape.glb' },
-        { path: '/tmp/g/textured.glb', url: '/tmp/g/textured.glb' },
+        { path: '/tmp/g/white_mesh.glb', url: '/tmp/g/white_mesh.glb' },
         '<html></html>',
         { faces: 10000 },
         123456,
@@ -69,11 +68,10 @@ async function fetchMock(url, init = {}) {
   if (directNotFound && u === `${SPACE}/gradio_api/upload`) return jsonResponse({ error: 'not found' }, 404);
   if (failUpload && u === `${SPACE}/gradio_api/upload`) return jsonResponse({ error: 'busy' }, 503);
   if (u === `${SPACE}/gradio_api/upload`) return jsonResponse(['/tmp/gradio/abc/photo.png']);
-  if (u === `${SPACE}/gradio_api/call/generation_all`) return jsonResponse({ event_id: 'evt-1' });
-  if (u === `${SPACE}/gradio_api/call/generation_all/evt-1`) {
+  if (u === `${SPACE}/gradio_api/call/shape_generation`) return jsonResponse({ event_id: 'evt-1' });
+  if (u === `${SPACE}/gradio_api/call/shape_generation/evt-1`) {
     const outputs = [
-      { path: '/tmp/g/shape.glb', url: 'https://cdn.test/shape.glb' },
-      { path: '/tmp/g/textured.glb', url: CDN_GLB },
+      { path: '/tmp/g/white_mesh.glb', url: CDN_GLB },
       '<html></html>',
       { faces: 10000 },
       123456,
@@ -166,7 +164,7 @@ check('диалог закрыт', elements.get('auto-modal').hidden === true);
 check('сеть по-прежнему пуста', fetchCalls.length === 0);
 
 /* ---------- 3. подтверждаем, выбираем фото — всё само ---------- */
-console.log('\n3. Конвейер upload → generation_all → .GLB');
+console.log('\n3. Конвейер upload → shape_generation → .GLB');
 elements.get('auto-make').click();
 elements.get('auto-confirm').click();
 check('диалог скрыт после «Начать»', elements.get('auto-modal').hidden === true);
@@ -178,8 +176,8 @@ photo.dispatch('change');
 await flush(60);
 
 check('фото ушло в upload', fetchCalls.some((c) => c.startsWith('POST') && c.endsWith('/gradio_api/upload')), fetchCalls.join(' | '));
-check('запущена generation_all', fetchCalls.some((c) => c === `POST ${SPACE}/gradio_api/call/generation_all`), fetchCalls.join(' | '));
-check('получен SSE-поток результата', fetchCalls.some((c) => c.endsWith('/call/generation_all/evt-1')), fetchCalls.join(' | '));
+check('запущена shape_generation', fetchCalls.some((c) => c === `POST ${SPACE}/gradio_api/call/shape_generation`), fetchCalls.join(' | '));
+check('получен SSE-поток результата', fetchCalls.some((c) => c.endsWith('/call/shape_generation/evt-1')), fetchCalls.join(' | '));
 check('.GLB скачан', downloads.length === 1 && downloads[0].name === 'hunyuan3d.glb', JSON.stringify(downloads));
 check('статус «Готово»', /Готово/.test(elements.get('auto-status').textContent), elements.get('auto-status').textContent);
 check('прогресс скрыт в конце', elements.get('auto-progress').hidden === true);
