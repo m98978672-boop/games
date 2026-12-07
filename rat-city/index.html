@@ -89,7 +89,7 @@
 </header>
 
 <aside class="minimap-wrap">
-  <canvas id="minimap" width="220" height="220" aria-label="Мини-карта города"></canvas>
+  <canvas id="minimap" width="220" height="220" aria-label="Мини-карта Anywhere City"></canvas>
   <div class="minimap-label" id="hud-clock">18:40 · ночь</div>
   <div class="territory-label" id="hud-territory" aria-live="polite">🐀 Хвостатые · контроль 60%</div>
 </aside>
@@ -99,17 +99,17 @@
   <div class="city-map-window" role="dialog" aria-modal="true" aria-labelledby="city-map-title">
     <header class="city-map-head">
       <div>
-        <p class="city-map-kicker">GTR · CITY GRID 64 × 64</p>
-        <h2 id="city-map-title">Карта Порт-Крыс</h2>
-        <p>Районы · автомагистрали · мосты · точки интереса</p>
+        <p class="city-map-kicker">GTR · ANYWHERE CITY</p>
+        <h2 id="city-map-title">Anywhere City</h2>
+        <p>Industrial · Residential · Downtown · полный план</p>
       </div>
       <button class="icon-btn" id="city-map-close" aria-label="Закрыть карту">✕</button>
     </header>
-    <canvas id="city-map" width="960" height="960" aria-label="Большая карта города с кварталами и районами"></canvas>
+    <canvas id="city-map" width="960" height="960" aria-label="Полная карта Anywhere City с маркером игрока"></canvas>
     <footer class="city-map-legend">
-      <span><i class="legend-road"></i>магистраль</span>
-      <span><i class="legend-water"></i>река</span>
-      <span><i class="legend-building"></i>здания</span>
+      <span><i class="legend-road"></i>дороги</span>
+      <span><i class="legend-water"></i>вода</span>
+      <span><i class="legend-building"></i>городская застройка</span>
       <span><i class="legend-player"></i>ты здесь</span>
       <kbd>M</kbd><span>закрыть</span>
     </footer>
@@ -246,8 +246,8 @@
   </header>
   <div class="panel-body howto">
     <p><b>Пешком.</b> WASD / стрелки или джойстик: свободное движение по X/Y, без ускорения на диагонали. Дома и река блокируют путь; через воду — только по мостам.</p>
-    <p><b>Большая карта.</b> Клавиша <kbd>M</kbd> или кнопка 🗺️ открывает план всего города: 64 × 64 квартала с переменной шириной, 18 подписанных местностей, река, пять мостов, улицы и точки интереса. Просмотр карты ставит игру на паузу; это не меняет игровой масштаб.</p>
-    <p><b>Городские кварталы.</b> У портовых складов, жилых домов, рынка, клубной полосы, башен Даунтауна и промзоны разные планировки и геометрические фактуры. Большой монолит — ориентир; здания не масштабируются при движении камеры.</p>
+    <p><b>Большая карта.</b> Клавиша <kbd>M</kbd> или кнопка 🗺️ открывает полный план Anywhere City: Industrial, Residential и Downtown. Тот же план прокручивается под игроком в 2D-виде сверху; маркер показывает твою позицию. Просмотр карты ставит игру на паузу.</p>
+    <p><b>Город.</b> Исследуй кварталы Anywhere City пешком и на машинах. Дороги, каналы и городская застройка видны сверху; проходы и воду игра учитывает при движении.</p>
     <p><b>Угон и вождение.</b> Подойди к движущейся машине на проспекте и нажми <kbd>E</kbd> или большую кнопку. За рулём: <kbd>W</kbd>/<kbd>↑</kbd> газ, <kbd>S</kbd>/<kbd>↓</kbd> тормоз и задний ход, <kbd>A</kbd>/<kbd>D</kbd> или <kbd>←</kbd>/<kbd>→</kbd> поворот. На телефоне используй джойстик и контекстную кнопку. После угона растёт розыск; столкновение с машиной на скорости тоже привлечёт полицию.</p>
     <p><b>Погоня.</b> Патруль ищет тебя по уровню 🚨. Уходи от машин полиции и не попадайся: при задержании теряешь 20% наличных и автомобиль. Спрячься и пережди розыск; свою оставленную машину можно забрать обратно.</p>
     <p><b>Персонаж.</b> Кнопка 👒 в углу или пункт меню «Персонаж»: шкура, шляпа, очки, шарф, рюкзак и предмет в руке. Купленные вещи остаются, перекрашиваются бесплатно. Твой образ видят все в городе.</p>
