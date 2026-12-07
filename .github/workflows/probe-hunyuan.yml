@@ -1,0 +1,51 @@
+name: probe-hunyuan (ручная проверка живого Space)
+on:
+  push:
+    branches: [arena/cff02126-games]
+    paths: ['.github/workflows/probe-hunyuan.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: /gradio_api/info 2.1 (первый хост)
+        run: |
+          set -x
+          curl -sS -o info21.json -w "HTTP %{http_code}\n" -m 60 https://tencent-hunyuan3d-2-1.hf.space/gradio_api/info || true
+          wc -c info21.json || true
+          head -c 6000 info21.json || true
+          echo
+          echo "=== named_endpoints ==="
+          python3 -c "import json,sys
+try:
+    d = json.load(open('info21.json'))
+    eps = d.get('named_endpoints', {})
+    print('endpoints:', list(eps))
+    for k, v in eps.items():
+        params = v.get('parameters', [])
+        print(k, 'params:', len(params), '| first param types:', [(p.get('label'), p.get('component')) for p in params[:3]])
+        if 'shape_generation' in k:
+            print('SHAPE_PARAMS:', [(p.get('label'), p.get('component'), p.get('default')) for p in params])
+            print('SHAPE_OUTPUTS:', v.get('returns'))
+except Exception as e:
+    print('parse error:', e)
+"
+      - name: /gradio_api/info 2.1 через huggingface.co/spaces
+        run: |
+          set -x
+          curl -sS -o info21b.json -w "HTTP %{http_code}\n" -m 60 'https://huggingface.co/spaces/tencent/Hunyuan3D-2.1/gradio_api/info' || true
+          wc -c info21b.json || true
+          head -c 3000 info21b.json || true
+      - name: Проверка загрузки файла (POST /gradio_api/upload, без GPU)
+        run: |
+          set -x
+          printf '\x89PNG\r\n\x1a\n' > probe.png
+          python3 - << 'PY'
+from PIL import Image
+img = Image.new('RGB', (64, 64), (200, 60, 60))
+img.save('probe.png')
+print('probe.png ok')
+PY
+          curl -sS -w "\nHTTP %{http_code}\n" -m 90 -X POST -F "files=@probe.png;type=image/png" https://tencent-hunyuan3d-2-1.hf.space/gradio_api/upload || true
