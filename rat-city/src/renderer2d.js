@@ -59,6 +59,133 @@
       depthMax: 7000,
     };
     var minimapBaseCache = new WeakMap();
+    var gta2MapImage = null;
+    var gta2MapFailed = false;
+    var gta2MapCollision = null;
+
+    function buildGta2CollisionMask(image) {
+      var doc = root && root.document;
+      if (!doc || typeof doc.createElement !== 'function') return;
+      try {
+        var raster = doc.createElement('canvas');
+        raster.width = image.naturalWidth || image.width;
+        raster.height = image.naturalHeight || image.height;
+        var rasterCtx = raster.getContext('2d', { willReadFrequently: true });
+        if (!rasterCtx || !raster.width || !raster.height) return;
+        rasterCtx.drawImage(image, 0, 0);
+        var pixels = rasterCtx.getImageData(0, 0, raster.width, raster.height).data;
+        var blocked = new Uint8Array(raster.width * raster.height);
+        var water = new Uint8Array(raster.width * raster.height);
+        for (var i = 0, p = 0; i < pixels.length; i += 4, p++) {
+          var red = pixels[i], green = pixels[i + 1], blue = pixels[i + 2];
+          var luminance = red * 0.299 + green * 0.587 + blue * 0.114;
+          // The uploaded GTA2 atlas uses bright blue waterways; district washes
+          // also contain blue pixels, so keep only connected canal-sized regions.
+          water[p] = blue > 145 && blue - red > 42 && blue - green > 28 && green > 88 && luminance > 108 ? 1 : 0;
+          blocked[p] = luminance < 67 && !water[p] ? 1 : 0;
+        }
+        var visited = new Uint8Array(water.length);
+        var queue = new Int32Array(water.length);
+        var minWaterRegion = 250;
+        for (var start = 0; start < water.length; start++) {
+          if (!water[start] || visited[start]) continue;
+          var head = 0, tail = 0;
+          queue[tail++] = start;
+          visited[start] = 1;
+          while (head < tail) {
+            var current = queue[head++];
+            var cx = current % raster.width;
+            var cy = (current / raster.width) | 0;
+            for (var oy = -1; oy <= 1; oy++) {
+              for (var ox = -1; ox <= 1; ox++) {
+                if (!ox && !oy) continue;
+                var nx = cx + ox, ny = cy + oy;
+                if (nx < 0 || ny < 0 || nx >= raster.width || ny >= raster.height) continue;
+                var next = ny * raster.width + nx;
+                if (water[next] && !visited[next]) {
+                  visited[next] = 1;
+                  queue[tail++] = next;
+                }
+              }
+            }
+          }
+          if (tail < minWaterRegion) {
+            for (var qi = 0; qi < tail; qi++) water[queue[qi]] = 0;
+          }
+        }
+        gta2MapCollision = { width: raster.width, height: raster.height, blocked: blocked, water: water };
+      } catch (err) {
+        // Cross-origin or canvas-read restrictions must not prevent the city from loading.
+        gta2MapCollision = null;
+      }
+    }
+
+    function ensureGta2Map() {
+      if (gta2MapImage || gta2MapFailed || !root || typeof root.Image !== 'function') return gta2MapImage;
+      try {
+        var image = new root.Image();
+        gta2MapImage = image;
+        image.decoding = 'async';
+        image.onload = function () { buildGta2CollisionMask(image); };
+        image.onerror = function () { gta2MapFailed = true; };
+        var source = 'assets/anywhere-city-map-reference.webp';
+        if (root.document && root.document.baseURI && typeof URL !== 'undefined') {
+          source = new URL(source, root.document.baseURI).href;
+        }
+        image.src = source;
+      } catch (err) {
+        gta2MapFailed = true;
+      }
+      return gta2MapImage;
+    }
+
+    function mapArtworkFor(world) {
+      if (!world || world.mapArtworkId !== 'gta2-anywhere-city') return null;
+      if (world.mapArtworkImage) return world.mapArtworkImage;
+      var image = ensureGta2Map();
+      return image && image.complete && (image.naturalWidth || image.width) > 0 ? image : null;
+    }
+
+    function drawMapArtworkMarkers(sc, context, size) {
+      var world = sc.world;
+      var scale = size / world.size;
+      (sc.remotes || []).forEach(function (remote) {
+        context.fillStyle = '#45e0c8';
+        context.beginPath();
+        context.arc(remote.x * scale, remote.y * scale, Math.max(2, size / 240), 0, Math.PI * 2);
+        context.fill();
+      });
+      if (sc.player) {
+        var marker = Math.max(4, size / 120);
+        var playerX = sc.player.x * scale, playerY = sc.player.y * scale;
+        context.fillStyle = '#fff4be';
+        context.beginPath(); context.arc(playerX, playerY, marker, 0, Math.PI * 2); context.fill();
+        context.strokeStyle = 'rgba(255, 209, 102, 0.92)';
+        context.lineWidth = Math.max(1.5, size / 450);
+        context.beginPath(); context.arc(playerX, playerY, marker * 1.7, 0, Math.PI * 2); context.stroke();
+      }
+    }
+
+    function isMapBlocked(world, x, y, radius) {
+      if (!world || world.mapArtworkId !== 'gta2-anywhere-city') return null;
+      var image = ensureGta2Map();
+      if (gta2MapFailed) return null;
+      if (!gta2MapCollision || !image || !image.complete) return null;
+      var mask = gta2MapCollision;
+      var size = world.size;
+      if (x < 0 || y < 0 || x >= size || y >= size) return true;
+      var cx = x / size * mask.width, cy = y / size * mask.height;
+      var reach = Math.max(0.65, (Number(radius) || 0) / size * mask.width);
+      var probes = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]];
+      for (var i = 0; i < probes.length; i++) {
+        var px = Math.floor(cx + probes[i][0] * reach);
+        var py = Math.floor(cy + probes[i][1] * reach);
+        if (px < 0 || py < 0 || px >= mask.width || py >= mask.height) return true;
+        var index = py * mask.width + px;
+        if (mask.blocked[index] || mask.water[index]) return true;
+      }
+      return false;
+    }
 
     function resize(w, h, dpr) {
       st.w = w; st.h = h; st.dpr = dpr || 1;
@@ -1132,6 +1259,17 @@
       if (!mini || !sc.world) return;
       var world = sc.world;
       var size = mini.width;
+      var artwork = mapArtworkFor(world);
+      if (artwork) {
+        var artworkCtx = mini.getContext('2d');
+        if (artworkCtx && typeof artworkCtx.drawImage === 'function') {
+          artworkCtx.clearRect(0, 0, size, size);
+          artworkCtx.imageSmoothingEnabled = true;
+          artworkCtx.drawImage(artwork, 0, 0, size, size);
+          drawMapArtworkMarkers(sc, artworkCtx, size);
+          return;
+        }
+      }
       var cached = minimapBaseCache.get(world);
       var base = cached && cached[size];
       if (!base) {
@@ -1204,6 +1342,14 @@
       var size = mini.width;
       var scale = size / sc.world.size;
       var world = sc.world;
+      var artwork = mapArtworkFor(world);
+      if (artwork && m && typeof m.drawImage === 'function') {
+        m.clearRect(0, 0, size, size);
+        m.imageSmoothingEnabled = true;
+        m.drawImage(artwork, 0, 0, size, size);
+        drawMapArtworkMarkers(sc, m, size);
+        return;
+      }
       var districts = world.districts || [];
       var districtById = {};
       districts.forEach(function (district) { districtById[district.id] = district; });
@@ -1451,6 +1597,7 @@
           // Два направления занимают свои полосы, не едут бампер к бамперу.
           var x = road.x1 + (road.x2 - road.x1) * u - dy * 18;
           var y = road.y1 + (road.y2 - road.y1) * u + dx * 18;
+          if (isMapBlocked(world, x, y, 24) === true) continue;
           cars.push({
             id: 'traffic-' + ri + '-' + c,
             x: x, y: y, dirX: dx, dirY: dy,
@@ -1799,6 +1946,15 @@
       m.fillStyle = '#1f272b';
       m.fillRect(0, 0, W, H);
 
+      var artwork = mapArtworkFor(sc.world);
+      if (artwork) {
+        // One authored raster is the entire walkable city atlas; keep its
+        // road and block layout intact instead of painting the procedural grid over it.
+        m.save();
+        m.imageSmoothingEnabled = false;
+        m.drawImage(artwork, px(0), py(0), size * zoom, size * zoom);
+        m.restore();
+      } else {
       // Подложка повторяет дробную 64x64 уличную сетку большого города.
       var blockStep = sc.world.blockSize || size / (sc.world.gridSize || 13);
       var blocks = sc.world.blocks || [];
@@ -1967,6 +2123,7 @@
           m.textAlign = 'start';
         }
       });
+      }
 
       /* Процедурный трафик: один источник координат для карты и аудио. */
       var traffic = Array.isArray(sc.trafficCars) ? sc.trafficCars : trafficCarsAt(sc.world, sc.simSec || 0);
@@ -2019,7 +2176,7 @@
          выводятся отдельным доступным HUD-элементом поверх canvas. */
       m.fillStyle = 'rgba(255, 255, 255, 0.48)';
       m.font = '600 11px system-ui, sans-serif';
-      m.fillText('GTR · карта сверху', 10, 18);
+      m.fillText(artwork ? 'GTR · Anywhere City' : 'GTR · карта сверху', 10, 18);
       if (sc.nearPoi && sc.nearPoi.name) {
         m.fillStyle = 'rgba(255, 209, 102, 0.92)';
         m.font = '700 12px system-ui, sans-serif';
@@ -2033,6 +2190,7 @@
       render: render,
       renderTopDown: renderTopDown,
       trafficCars: trafficCarsAt,
+      isMapBlocked: isMapBlocked,
       renderMinimap: renderMinimap,
       toScreen: toScreen,
       depthScale: depthScale,

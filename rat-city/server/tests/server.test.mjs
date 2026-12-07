@@ -54,9 +54,12 @@ ok(s.neighborhoods === 18 && s.bridges === 5 && s.roads > 5000,
 const alleyCount = w1.roads.filter((road) => road.className === 'alley').length;
 ok(s.roads === 5525 && alleyCount === 293,
   'seed 2026 содержит 5 525 улиц, включая 293 коротких сервисных проезда');
-const spawnCrossingDistance = Math.hypot(w1.spawn.x - w1.gridX[14], w1.spawn.y - w1.gridY[14]);
-ok(CORE.districtAt(w1.spawn.x, w1.spawn.y).id === 'docks' && spawnCrossingDistance < 500,
-  'старт игрока находится в Порту рядом с пересечением бульваров');
+const spawnMapX = w1.spawn.x / w1.size * 1024;
+const spawnMapY = w1.spawn.y / w1.size * 1027;
+ok(w1.mapArtworkId === 'gta2-anywhere-city' &&
+  Math.abs(spawnMapX - 210.5) < 0.01 && Math.abs(spawnMapY - 210.5) < 0.01 &&
+  !CORE.blockedByBuilding(w1.spawn.x, w1.spawn.y, w1.buildings, 16),
+  'старт игрока привязан к проезжей части референс-карты Anywhere City');
 ok(s.texturedBuildings === w1.buildings.length && s.texturedBuildings > 7000,
   'плотная блочная застройка полностью размечена геометрическими текстурами');
 ok(s.pois >= 120 && s.parks >= 50, 'точки действий и парки распределены по большому городу');

@@ -203,7 +203,14 @@
     return best;
   }
 
+  function mapArtworkBlocked(x, y, radius) {
+    if (!S.world || !S.render || typeof S.render.isMapBlocked !== 'function') return null;
+    return S.render.isMapBlocked(S.world, x, y, radius);
+  }
+
   function waterBlocked(x, y, clearance) {
+    var authoredMapBlocked = mapArtworkBlocked(x, y, clearance || 0);
+    if (authoredMapBlocked != null) return authoredMapBlocked;
     if (!CORE.isWater(x, y, S.world.size)) return false;
     var halfDeck = 40 + (clearance || 0);
     return !(S.world.bridges || []).some(function (bridge) {
@@ -214,8 +221,10 @@
   function vehicleCanOccupy(x, y, radius) {
     if (!S.world || !Number.isFinite(x) || !Number.isFinite(y)) return false;
     var bodyRadius = radius == null ? 24 : radius;
-    return x >= 80 && y >= 80 && x <= S.world.size - 80 && y <= S.world.size - 80 &&
-      !waterBlocked(x, y, bodyRadius) &&
+    if (x < 80 || y < 80 || x > S.world.size - 80 || y > S.world.size - 80) return false;
+    var authoredMapBlocked = mapArtworkBlocked(x, y, bodyRadius);
+    if (authoredMapBlocked != null) return !authoredMapBlocked;
+    return !waterBlocked(x, y, bodyRadius) &&
       !CORE.blockedByBuilding(x, y, S.world.buildings || [], bodyRadius);
   }
 
@@ -1089,6 +1098,8 @@
         var buildings = S.world.buildings || [];
         // Радиус тела — 16: крыса не влезает в стену и может скользить вдоль неё.
         function free(x, y) {
+          var authoredMapBlocked = mapArtworkBlocked(x, y, 16);
+          if (authoredMapBlocked != null) return !authoredMapBlocked;
           return !waterBlocked(x, y, 16) && !CORE.blockedByBuilding(x, y, buildings, 16);
         }
         var stepX = ax * speed * dt;
@@ -1237,6 +1248,9 @@
     S.topCam.x = CORE.lerp(S.topCam.x, S.player.x, k);
     S.topCam.y = CORE.lerp(S.topCam.y, S.player.y, k);
     var traffic = generatedTraffic();
+    var gameplayZoom = S.world.mapArtworkId
+      ? Math.max(0.11, S.topCanvas.width / 6000)
+      : (S.topZoom || 0.42);
     S.render.renderTopDown({
       world: S.world,
       territory: S.territory,
@@ -1256,7 +1270,7 @@
       nearPoi: S.nearPoi,
       trafficCars: traffic,
       simSec: S.simSec,
-    }, S.topCanvas, { zoom: S.topZoom || 0.42, camX: S.topCam.x, camY: S.topCam.y });
+    }, S.topCanvas, { zoom: gameplayZoom, camX: S.topCam.x, camY: S.topCam.y });
     var audioCars = traffic.slice();
     if (S.vehicle) audioCars.push({
       id: S.vehicle.id, x: S.vehicle.x, y: S.vehicle.y, speed: Math.abs(S.vehicle.speed),

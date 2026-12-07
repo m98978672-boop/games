@@ -1,9 +1,9 @@
 /* ============================================================
    GTR — процедурный мир (src/world.js)
    ------------------------------------------------------------
-   Большой город 32000 × 32000: 64 × 64 квартала, несколько районов,
-   плотная сеть улиц, река, пять мостов и сотни процедурных зданий.
-   Компоновка вдохновлена изометрическими картами городских экшенов 90-х.
+   Координатный мир 32000 × 32000. Процедурные кварталы остаются резервной
+   геометрией для Node/тестов и игровых систем; основной вид использует полный
+   растр Anywhere City из assets/anywhere-city-map-reference.webp.
 
    Всё детерминировано: один и тот же seed → одна и та же карта
    на сервере, в браузере и в тестах.
@@ -602,6 +602,7 @@
     }, spatialCellSize);
     var world = {
       schema: 'rat-city-world/2',
+      mapArtworkId: 'gta2-anywhere-city',
       seed: s,
       size: SIZE,
       gridSize: GRID_SIZE,
@@ -621,7 +622,7 @@
       lamps: props.lamps,
       parks: parks,
       pois: pois,
-      spawn: findSpawn(buildings, r),
+      spawn: findSpawn(),
       summary: function () {
         return {
           size: SIZE,
@@ -650,15 +651,14 @@
     return world;
   }
 
-  function findSpawn(buildings, r) {
-    // Старт ставит игрока рядом с оживлённым перекрёстком в Порту, а не
-    // посреди пустой складской площадки: сразу видны улицы и движущийся трафик.
-    var hub = { x: SIZE * 0.22, y: SIZE * 0.22 };
-    for (var i = 0; i < 40; i++) {
-      var x = hub.x + r.range(-400, 400), y = hub.y + r.range(-400, 400);
-      if (!CORE.isWater(x, y) && !insideAny(buildings, x, y, 80)) return { x: x, y: y };
-    }
-    return { x: SIZE * 0.2, y: SIZE * 0.2 };
+  function findSpawn() {
+    // Spawn lands on the supplied Anywhere City atlas at an open street edge,
+    // in the blue northern district. Coordinates are tied to the reference map,
+    // not to the retired procedural grid.
+    return {
+      x: SIZE * (210.5 / 1024),
+      y: SIZE * (210.5 / 1027),
+    };
   }
 
   function clearCache() {

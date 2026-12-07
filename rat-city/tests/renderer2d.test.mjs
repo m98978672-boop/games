@@ -23,6 +23,7 @@ const rotations = [];
 const labels = [];
 const colors = [];
 const strokes = [];
+const imagesDrawn = [];
 const noop = () => {};
 const gradient = () => ({ addColorStop: noop });
 const ctx = new Proxy({
@@ -33,6 +34,7 @@ const ctx = new Proxy({
   get(target, key) {
     if (key in target) return target[key];
     if (key === 'fillRect') return (...args) => fills.push(args);
+    if (key === 'drawImage') return (...args) => imagesDrawn.push(args);
     if (key === 'fillText') return (text) => labels.push(String(text));
     if (key === 'rotate') return (angle) => rotations.push(angle);
     return noop;
@@ -117,6 +119,21 @@ assert.equal(houseAtStart[2], houseAfterMove[2], 'building width stays fixed whi
 assert.equal(houseAtStart[3], houseAfterMove[3], 'building height stays fixed while map scrolls');
 assert.ok(Math.abs(houseAfterMove[0] - houseAtStart[0] + 20) < 0.01, 'building translates across the screen with the world camera');
 console.log('✓ Top-down: здания не меняют размер, карта прокручивается под камерой.');
+
+const authoredMap = { width: 1024, height: 1027 };
+trafficWorld.mapArtworkId = 'gta2-anywhere-city';
+trafficWorld.mapArtworkImage = authoredMap;
+imagesDrawn.length = 0;
+render.renderTopDown({ world: trafficWorld, trafficCars: [], simSec: 0, player: null, remotes: [] },
+  { width: 400, height: 400, getContext: () => ctx }, { zoom: 0.13, camX: 500, camY: 500 });
+assert.ok(imagesDrawn.some(([image]) => image === authoredMap), 'игровая сцена рисует точную подложку Anywhere City');
+imagesDrawn.length = 0;
+render.renderMinimap({ world: trafficWorld, player: { x: 500, y: 500 }, remotes: [] },
+  { width: 400, height: 400, getContext: () => ctx });
+assert.ok(imagesDrawn.some(([image]) => image === authoredMap), 'большая карта показывает тот же полный план города');
+console.log('✓ Anywhere City: одна карта используется и в игровой сцене, и на полном плане.');
+delete trafficWorld.mapArtworkId;
+delete trafficWorld.mapArtworkImage;
 
 const cars = render.trafficCars(trafficWorld, 0);
 assert.equal(cars.length, 10, 'на двух проспектах создано 10 движущихся машин');
@@ -204,3 +221,53 @@ assert.ok(labels.includes('ДАУНТАУН') && labels.includes('НОЧНАЯ �
   'обзор подписывает самостоятельные районы, как на референсной карте');
 assert.ok(fills.length > 3000, 'полноэкранный план рисует кварталы и плотные отпечатки зданий');
 console.log('✓ Большая карта: 64x64 квартала, 18 местностей, 5 мостов и детальный план города.');
+
+// The reference map also supplies the walkable raster used in live play.
+const maskWidth = 24, maskHeight = 24;
+const maskPixels = new Uint8ClampedArray(maskWidth * maskHeight * 4);
+for (let i = 0; i < maskPixels.length; i += 4) {
+  maskPixels[i] = 110; maskPixels[i + 1] = 110; maskPixels[i + 2] = 110; maskPixels[i + 3] = 255;
+}
+for (let y = 2; y <= 4; y++) for (let x = 2; x <= 4; x++) {
+  const i = (y * maskWidth + x) * 4;
+  maskPixels[i] = 20; maskPixels[i + 1] = 20; maskPixels[i + 2] = 20;
+}
+for (let y = 8; y < 24; y++) for (let x = 8; x < 24; x++) {
+  const i = (y * maskWidth + x) * 4;
+  maskPixels[i] = 93; maskPixels[i + 1] = 122; maskPixels[i + 2] = 169;
+}
+class RasterImageStub {
+  constructor() {
+    this.complete = false; this.width = maskWidth; this.height = maskHeight;
+    this.naturalWidth = maskWidth; this.naturalHeight = maskHeight;
+  }
+  set src(value) {
+    this.url = value; this.complete = true;
+    if (this.onload) this.onload();
+  }
+}
+const maskSandbox = { console, URL, Image: RasterImageStub };
+maskSandbox.window = maskSandbox; maskSandbox.globalThis = maskSandbox;
+maskSandbox.document = {
+  baseURI: 'https://example.test/rat-city/index.html',
+  createElement: () => ({
+    width: 0, height: 0,
+    getContext: () => ({
+      drawImage() {},
+      getImageData: () => ({ data: maskPixels }),
+    }),
+  }),
+};
+vm.createContext(maskSandbox);
+for (const rel of ['src/core.js', 'src/avatar.js', 'src/renderer2d.js']) {
+  vm.runInContext(fs.readFileSync(path.join(ROOT, rel), 'utf8'), maskSandbox, { filename: rel });
+}
+const maskRender = maskSandbox.RatCityRender.create({ canvas: { getContext: () => ctx } });
+const maskWorld = { mapArtworkId: 'gta2-anywhere-city', size: 24 };
+assert.equal(maskRender.isMapBlocked(maskWorld, 3.5, 3.5, 0), true,
+  'растровая карта блокирует тёмные крыши');
+assert.equal(maskRender.isMapBlocked(maskWorld, 6.5, 6.5, 0), false,
+  'растровая карта оставляет открытый тротуар проходимым');
+assert.equal(maskRender.isMapBlocked(maskWorld, 16.5, 16.5, 0), true,
+  'связная водная область блокирует путь, как в референсе');
+console.log('✓ Anywhere City: маска карты блокирует крыши и связную воду, оставляет улицу открытой.');
