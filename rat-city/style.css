@@ -31,10 +31,22 @@
 
 * { box-sizing: border-box; }
 
+/* Никаких видимых скроллбаров в игре: они принимались за артефакты. */
+* { scrollbar-width: none; }
+*::-webkit-scrollbar { width: 0; height: 0; display: none; }
+
 html, body {
   margin: 0;
   height: 100%;
+  /* Жёсткая защита от скролла: на телефоне любая «вылезшая» на 2px панель
+     включает вертикальный скроллбар — он рисуется светлой капсулой поверх
+     canvas у правого/левого края (это и был «артефакт у левого края»
+     на скриншоте игрока). */
   overflow: hidden;
+  overflow: clip;
+  overscroll-behavior: none;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
   background: var(--rc-bg);
   color: var(--rc-ink);
   font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
@@ -208,7 +220,7 @@ body.rain-off .rain-layer { opacity: 0; }
   left: 14px;
   bottom: calc(96px + var(--safe-bottom));
   z-index: 18;
-  max-width: min(360px, 70vw);
+  max-width: min(320px, 70vw);
   padding: 12px 16px;
   background: var(--rc-panel);
   border: 1px solid var(--rc-line);
@@ -218,6 +230,23 @@ body.rain-off .rain-layer { opacity: 0; }
 }
 .quest-card b { display: block; font-size: 13px; color: var(--rc-gold); letter-spacing: 0.06em; text-transform: uppercase; }
 .quest-card span { display: block; margin-top: 4px; font-size: 13.5px; color: var(--rc-dim); line-height: 1.35; }
+
+/* Карточка квеста закрывала персонажа: она висела по центру левой трети
+   экрана ровно там, где стоит крыса. Теперь это сворачиваемая плашка —
+   заголовок с «⌄», сама карточка живёт в левом верхнем углу под HUD,
+   а после первого сворачивания остаётся одна строка. */
+.quest-card { top: calc(120px + var(--safe-top)); bottom: auto; }
+.quest-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  width: 100%; padding: 0; margin: 0; border: 0; background: none;
+  color: inherit; font: inherit; cursor: pointer; text-align: left;
+}
+.quest-head b { margin: 0; }
+.quest-caret { color: var(--rc-dim); font-size: 15px; line-height: 1; transition: transform 0.2s ease; }
+.quest-card.collapsed .quest-caret { transform: rotate(-90deg); }
+.quest-card.collapsed #quest-line { display: none; }
+.quest-card.collapsed { padding: 8px 12px; max-width: min(64vw, 260px); }
+.quest-card.collapsed b { font-size: 11.5px; }
 
 /* ------------------------------------------------------------ кнопка действия */
 .action-btn {
@@ -257,7 +286,9 @@ body.rain-off .rain-layer { opacity: 0; }
 /* ------------------------------------------------------------ тосты */
 .toasts {
   position: fixed;
-  top: calc(150px + var(--safe-top));
+  /* Тосты уходят ниже: в левом верхнем углу теперь живёт квест-плашка,
+     и всплывающие сообщения накрывали её текст. */
+  top: calc(200px + var(--safe-top));
   left: 50%;
   transform: translateX(-50%);
   z-index: 30;
@@ -612,6 +643,48 @@ body.touch .touch-stick::before {
 /* Стик не должен съедать клики по кнопкам и панелям */
 .touch-stick { pointer-events: auto; }
 
+/* ------------------------------------------------------------ вид сверху */
+#topdown {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 4;
+  display: none;
+  background: #10161a;
+  touch-action: none;
+}
+body.topdown #topdown { display: block; }
+body.topdown #game { visibility: hidden; }
+
+.view-toggle {
+  position: fixed;
+  right: 14px;
+  bottom: calc(96px + var(--safe-bottom));
+  z-index: 21;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 14px;
+  min-height: 46px;
+  border-radius: 999px;
+  border: 1px solid var(--rc-line);
+  background: var(--rc-panel);
+  backdrop-filter: blur(10px);
+  color: var(--rc-ink);
+  font: 600 13.5px/1 var(--rc-mono);
+  cursor: pointer;
+  box-shadow: var(--rc-shadow);
+}
+.view-toggle .view-ico { font-size: 16px; }
+.view-toggle:active { transform: scale(0.97); }
+body.topdown .view-toggle { border-color: rgba(69, 224, 200, 0.7); color: var(--rc-teal); }
+@media (max-width: 520px) {
+  .view-toggle { right: 10px; bottom: calc(84px + var(--safe-bottom)); padding: 10px 12px; font-size: 12.5px; }
+  .view-toggle .view-label { display: none; }
+  .view-toggle { padding: 12px; min-width: 46px; justify-content: center; }
+}
+
 /* ------------------------------------------------------------ адаптив */
 
 /* ------------------------------------------------------------ персонаж */
@@ -721,7 +794,7 @@ body.touch .touch-stick::before {
   .district-chip { display: none; }
   #minimap { width: 116px; height: 116px; }
   .minimap-wrap { top: calc(58px + var(--safe-top)); right: 10px; padding: 6px; }
-  .quest-card { left: 10px; max-width: 58vw; bottom: calc(84px + var(--safe-bottom)); padding: 10px 12px; }
+  .quest-card { left: 10px; max-width: 58vw; top: calc(112px + var(--safe-top)); padding: 10px 12px; }
   .engine-hud-slot { display: none; }
   .action-btn { bottom: calc(18px + var(--safe-bottom)); }
   .start-card { padding: 18px; }
@@ -770,8 +843,8 @@ body.touch .touch-stick::before {
   }
   .action-btn .key { width: 32px; height: 32px; font-size: 14px; }
 
-  /* Квест не перекрывает джойстик */
-  .quest-card { left: 10px; right: auto; max-width: 60vw; bottom: calc(250px + var(--safe-bottom)); }
+  /* Квест живёт сверху под HUD и не пересекается ни с крысой, ни с джойстиком */
+  .quest-card { left: 10px; right: auto; max-width: 66vw; top: calc(108px + var(--safe-top)); bottom: auto; }
 
   /* Выбор за секунду — на весь экран, кнопки высокие */
   .choice-card { width: calc(100vw - 20px); padding: 16px; }

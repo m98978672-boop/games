@@ -92,7 +92,10 @@
 </aside>
 
 <div class="quest-card" id="quest-card">
-  <b>Первый день в городе</b>
+  <button class="quest-head" id="quest-head" type="button" aria-expanded="true">
+    <b>Первый день в городе</b>
+    <span class="quest-caret" aria-hidden="true">⌄</span>
+  </button>
   <span id="quest-line">Найди склад вакансий у порта и возьми первую работу.</span>
 </div>
 
@@ -102,6 +105,13 @@
 </button>
 
 <div class="touch-stick" id="touch-stick" aria-hidden="true"><div class="knob"></div></div>
+
+<!-- Вид сверху: второй canvas, тот же мир и та же крыса -->
+<canvas id="topdown" aria-label="Карта города сверху"></canvas>
+<button class="view-toggle" id="btn-view" type="button" aria-label="Переключить вид">
+  <span class="view-ico">🗺</span>
+  <span class="view-label">Вид сверху</span>
+</button>
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
 

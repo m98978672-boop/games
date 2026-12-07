@@ -281,36 +281,42 @@ ok(documentStub.getElementById('choice-overlay').hidden === true, 'карточ�
 console.log('\n[персонаж]');
 // Аватар-стикмен: портрет в HUD рисуется тем же кодом, что и в мире.
 const look0 = GAME.look();
-ok(look0 && look0.hat === 'feather', 'новый игрок выходит в город с пером');
+/* Новичок выходит не лысым: кепка и шарф — стартовый образ, чтобы голова
+   не была пустой (баг со скриншота игрока). Перо остаётся бесплатным. */
+ok(look0 && look0.hat === 'cap', 'новый игрок выходит в город в кепке');
+ok(look0 && look0.neck === 'scarf', 'у новичка есть шарф — голова и шея не пустые');
 ok(documentStub.getElementById('hud-portrait').width > 0, 'портрет в HUD получил размер и нарисован');
 
-// Гардероб: перо бесплатно, остальное покупается
+// Гардероб: перо и стартовая кепка уже есть, остальное покупается
 const wardrobe = GAME.wardrobeInfo();
 ok(wardrobe.owned.feather === true, 'перо уже в гардеробе');
-ok(wardrobe.owned.cap !== true, 'кепка ещё не куплена');
+ok(wardrobe.owned.cap === true, 'стартовая кепка уже в гардеробе');
+ok(wardrobe.owned.crown !== true, 'корона ещё не куплена');
 
-// Без денег не купить
+// Без денег не купить (кепка стартовая, берём платную федору)
 const cashBefore = GAME.state.player.cash;
 GAME.state.player.cash = 0;
-const poor = GAME.buy('cap');
-ok(poor.ok === false && poor.reason === 'money', 'на пустой кошелёк кепку не продают');
+const poor = GAME.buy('fedora');
+ok(poor.ok === false && poor.reason === 'money', 'на пустой кошелёк шляпу не продают');
 GAME.state.player.cash = cashBefore;
 
 // Покупка: деньги списываются, вещь надевается и попадает в сохранение
-const capPrice = sandbox.RatCityAvatar.priceOf('cap');
+const fedoraPrice = sandbox.RatCityAvatar.priceOf('fedora');
 const cashPre = GAME.state.player.cash;
-const bought = GAME.buy('cap', 'red');
-ok(bought.ok === true && bought.price === capPrice, 'кепку можно купить');
-ok(GAME.state.player.cash === cashPre - capPrice, 'за покупку списали ровно цену');
-ok(GAME.look().hat === 'cap' && GAME.look().colors.hat === 'red', 'купленная кепка сразу надета');
+const bought = GAME.buy('fedora');
+ok(bought.ok === true && bought.price === fedoraPrice, 'федору можно купить');
+ok(GAME.state.player.cash === cashPre - fedoraPrice, 'за покупку списали ровно цену');
+ok(GAME.look().hat === 'fedora', 'купленная федора сразу надета');
 
 // Перекраска и снятие
-ok(GAME.recolor('hat', 'blue') === true, 'цвет надетой вещи меняется бесплатно');
-ok(GAME.look().colors.hat === 'blue', 'цвет применился');
+ok(GAME.recolor('hat', 'cocoa') === true, 'цвет надетой вещи меняется бесплатно');
+ok(GAME.look().colors.hat === 'cocoa', 'цвет применился');
 GAME.takeOff('hat');
 ok(GAME.look().hat === null, 'аксессуар можно снять');
+GAME.wear('fedora');
+ok(GAME.look().hat === 'fedora', 'снятую вещь можно надеть снова');
 GAME.wear('cap');
-ok(GAME.look().hat === 'cap', 'снятую вещь можно надеть снова');
+ok(GAME.look().hat === 'cap', 'стартовую кепку можно надеть обратно');
 
 // Одеть то, чего нет — нельзя
 const hack = GAME.wear('crown');
@@ -474,7 +480,7 @@ ok(guestGame.state.player === null, 'до входа в город игрока 
 guestGame.openWardrobe('shop');
 ok(freshDoc.getElementById('panel').hidden === false, 'гардероб открывается до входа в город');
 ok(freshDoc.getElementById('panel-title').textContent.includes('до входа'), 'панель честно говорит, что это до входа: ' + freshDoc.getElementById('panel-title').textContent);
-const guestBuy = guestGame.buy('cap');
+const guestBuy = guestGame.buy('fedora');
 ok(guestBuy.ok === false && guestBuy.reason === 'guest', 'гостю не продают вещи (reason=guest), а не падают');
 ok(guestGame.wear('feather') === true, 'своё перо гость надеть может — гардероб живой');
 

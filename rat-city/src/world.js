@@ -61,7 +61,28 @@
     return roads;
   }
 
-  /** Здания: лоты в кварталах, только на суше. */
+  /* Дороги и проспекты: те же координаты нужны при расстановке домов,
+     чтобы здание не вставало посреди улицы. */
+  var AVENUES_V = [0.1, 0.26, 0.42, 0.58, 0.74, 0.9];
+  var AVENUES_H = [0.1, 0.26, 0.42, 0.58, 0.74, 0.9];
+  var AVENUE_HALF = 74 / 2 + 26;   // полуширина проспекта + тротуар
+
+  function onAvenue(x, y, halfW, halfH) {
+    var hw = halfW == null ? AVENUE_HALF : halfW;
+    var hh = halfH == null ? AVENUE_HALF : halfH;
+    for (var i = 0; i < AVENUES_V.length; i++) {
+      if (Math.abs(x - SIZE * AVENUES_V[i]) < hw) return true;
+    }
+    for (var j = 0; j < AVENUES_H.length; j++) {
+      var hy = SIZE * AVENUES_H[j];
+      // горизонтальный проспект у воды сдвинут — учитываем как в buildRoads
+      if (hy > WATER_TOP - 40 && hy < WATER_BOTTOM + 40) hy = WATER_BOTTOM + 60;
+      if (Math.abs(y - hy) < hh) return true;
+    }
+    return false;
+  }
+
+  /** Здания: лоты в кварталах, только на суше и не на проезжей части. */
   function buildBuildings(r) {
     var buildings = [];
     var step = SIZE / 13;
@@ -76,6 +97,15 @@
         for (var b = 0; b < count; b++) {
           var bw = w * r.range(0.3, 0.62), bh = h * r.range(0.3, 0.62);
           var bx = x0 + r.range(0, w - bw), by = y0 + r.range(0, h - bh);
+          // Дом не должен перекрывать проспект: проверяем все четыре угла
+          // с запасом на тротуар. Иначе улица пропадает под фасадом,
+          // и город читается как сплошная стена.
+          var cx = bx + bw / 2, cy = by + bh / 2;
+          if (onAvenue(bx - 18, by - 18) || onAvenue(bx + bw + 18, by - 18) ||
+              onAvenue(bx - 18, by + bh + 18) || onAvenue(bx + bw + 18, by + bh + 18) ||
+              onAvenue(cx, cy)) {
+            continue;
+          }
           var district = CORE.districtAt(bx + bw / 2, by + bh / 2);
           var tall = district.id === 'downtown' || district.id === 'clubland';
           buildings.push({

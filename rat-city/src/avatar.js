@@ -201,7 +201,8 @@
   }
 
   /** Стартовый набор: перо бесплатно, всё остальное покупается. */
-  function starterOwned() { return ['feather']; }
+  // Что есть у новичка сразу: перо (бесплатно), кепка и шарф — стартовый образ.
+  function starterOwned() { return ['feather', 'cap', 'scarf']; }
 
   // ---------------------------------------------------------------- рисование
   /*
@@ -303,8 +304,12 @@
 
     // ---- аксессуары на голове: очки, шляпа, ближнее ухо поверх
     drawGlasses(ctx, l);
+    /* Шляпы, которые накрывают макушку, рисуем ПОСЛЕ уха — иначе ухо
+       торчит поверх купола, и кепка читается как две белые кляксы. */
+    var hatCover = l.hat && ['cap', 'beanie', 'bucket', 'fedora', 'helm', 'crown'].indexOf(l.hat) >= 0;
+    if (hatCover) drawNearEar(ctx, fur, phase);
     drawHat(ctx, l, phase);
-    drawNearEar(ctx, fur, phase);
+    if (!hatCover) drawNearEar(ctx, fur, phase);
 
     // ---- ближняя рука и предмет в ней
     ctx.strokeStyle = INK;
@@ -464,23 +469,27 @@
       ctx.stroke();
       ctx.restore();
     } else if (hat === 'cap') {
+      /* Кепка куполом, а не тонкой дугой. Раньше это был серп радиусом 27:
+         он прятался за ухом, и на экране голова оставалась «пустой». */
       ctx.fillStyle = c;
       ctx.beginPath();
-      ctx.arc(15, -100, 27, Math.PI * 1.2, Math.PI * 1.8);
+      ctx.moveTo(-10, -104);
+      ctx.quadraticCurveTo(-9, -128, 15, -129);
+      ctx.quadraticCurveTo(39, -128, 41, -104);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
       // козырёк вправо
       ctx.beginPath();
-      ctx.moveTo(30, -119);
-      ctx.quadraticCurveTo(52, -122, 58, -114);
-      ctx.quadraticCurveTo(48, -115, 30, -112);
+      ctx.moveTo(30, -105);
+      ctx.quadraticCurveTo(49, -107, 55, -100);
+      ctx.quadraticCurveTo(46, -99, 31, -97);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
       // пуговка
       ctx.fillStyle = INK;
-      ctx.beginPath(); ctx.arc(15, -125.4, 2.2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(15, -129, 2.4, 0, Math.PI * 2); ctx.fill();
     } else if (hat === 'beanie') {
       ctx.fillStyle = c;
       ctx.beginPath();
