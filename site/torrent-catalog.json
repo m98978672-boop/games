@@ -7,7 +7,7 @@
     "storefront": 21,
     "collection": 216,
     "files": 2343,
-    "totalBytes": 84991493,
+    "totalBytes": 85023161,
     "chunks": 522,
     "blockedFiles": 5
   },
@@ -7621,8 +7621,8 @@
       "play": "rat-city/index.html",
       "cover": "rat-city/cover.svg",
       "dir": "rat-city",
-      "infoHash": "9bd57b8af445aeaaf2cb37a94233554e3a98636e96ab38289f37fa812b759157",
-      "totalSize": 382075,
+      "infoHash": "066b599a5b0c72321bcf8d02a7b3e19b1b1a0ffaf32d363d634c9e33f2cb9965",
+      "totalSize": 413743,
       "chunkSize": 262144,
       "chunkCount": 2,
       "fileCount": 25,
@@ -7684,8 +7684,8 @@
         },
         {
           "path": "index.html",
-          "size": 13764,
-          "sha256": "afce1e5f6e6a9f68a2fb508c84a7e8bddddf835b3f4e837c955b1b2c3197fa35"
+          "size": 14296,
+          "sha256": "4d10b5fcbc6bdd3bc4d1868611446b12f53a7123d2eea7dfa32d956e44904b6c"
         },
         {
           "path": "server/package.json",
@@ -7699,8 +7699,8 @@
         },
         {
           "path": "src/avatar.js",
-          "size": 31217,
-          "sha256": "70821d3d40397411adaba4fb98f3252079f0e03d7f2b6b40fc143e852c7e5e3c"
+          "size": 32092,
+          "sha256": "c1f36e6d692434fbbd58492627bb0c96169e3d09bc446cd54cd476712a0f53a6"
         },
         {
           "path": "src/coop.js",
@@ -7714,8 +7714,8 @@
         },
         {
           "path": "src/game.js",
-          "size": 73052,
-          "sha256": "5ba3ea796adc8813684f7509bec200b5decfcb9cb7b2e55445de3f5c2f2f0a4f"
+          "size": 79171,
+          "sha256": "76beef9d0f8b03b481634c4cc99e66bb3168e6ff4a1aa662979ece2af7a7d2fe"
         },
         {
           "path": "src/net.js",
@@ -7724,8 +7724,8 @@
         },
         {
           "path": "src/renderer2d.js",
-          "size": 48105,
-          "sha256": "5c2f130049232a7560b774dc72b682c97370bc9dc2e64751ef192d59bfee2482"
+          "size": 67155,
+          "sha256": "091db8822f7c9e88b4c6adc460a03173117d173b7446e2c745af350e7ebaf0f7"
         },
         {
           "path": "src/ui.js",
@@ -7734,8 +7734,8 @@
         },
         {
           "path": "src/world.js",
-          "size": 12317,
-          "sha256": "d25cc753bc51f3fb9ede23548b199078a2d6c4d5c2a301fbe367db2e5e57bcf7"
+          "size": 14004,
+          "sha256": "1894ec6eb94d682d07fba55fe138d61266606737ee593c521287cee1ebe8a88c"
         },
         {
           "path": "start-bot.mjs",
@@ -7744,8 +7744,8 @@
         },
         {
           "path": "style.css",
-          "size": 33566,
-          "sha256": "ed7e81b3c86ba0cf0d2478b9d6b77702fcadd7c77ce40273c67bc496d3f7f98b"
+          "size": 36971,
+          "sha256": "0288c2f6d348e3020d9e42a725beb037443ef056c3bc5b4ceebee6967a2be081"
         },
         {
           "path": "supabase/resolve-choice/index.ts",
