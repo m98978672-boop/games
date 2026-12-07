@@ -52,7 +52,7 @@ async function fetchMock(url, init = {}) {
   if (failRelay && u === RELAY) return jsonResponse({ ok: false, error: 'relay down' }, 500);
   if (u === RELAY) {
     const body = JSON.parse(init.body || '{}');
-    if (body.action === 'generate') return jsonResponse({ ok: true, event_id: 'evt-r1', upstream: SPACE });
+    if (body.action === 'generate') return jsonResponse({ ok: true, event_id: 'evt-r1', upstream: SPACE, api: 'generation_all' });
     if (body.action === 'wait') {
       const outputs = [
         { path: '/tmp/g/shape.glb', url: 'https://huggingface.co/spaces/tencent/Hunyuan3D-2/gradio_api/file=%2Ftmp%2Fg%2Fshape.glb' },

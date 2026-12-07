@@ -1,32 +1,36 @@
 /* ============================================================
-   HF3D — ретранслятор Hunyuan3D-2 для сетей, где huggingface.co
-   недоступен напрямую (VPN / провайдер / корпоративный фильтр).
+   HF3D — ретранслятор Hunyuan3D-2 (v5, самонастраивающийся).
+   Сейф-канал для сетей, где huggingface.co/hf.space недоступны
+   напрямую. Ничего не хранит, секретов нет.
    ------------------------------------------------------------
-   Поток (один в один как у браузера, только с наших серверов):
-     1. POST {action:'generate', filename, contentType, dataBase64}
-        → upload в Space → POST call/generation_all → { ok, event_id }
-     2. POST {action:'wait', event_id}
-        → читаем SSE до 'event: complete' (макс ~110 с на вызов)
-        → { ok, done:true, outputs } | { ok, done:false } (ещё ждём)
-     3. POST {action:'file', path | url}
-        → отдаём байты .GLB (только huggingface.co / gradio_api/file=)
-   Ограничения (как в ai3d): origin-allowlist, только Space
-   tencent/Hunyuan3D-2, никаких произвольных хостов.
-   Секреты не требуются. Фото нигде не сохраняется.
+   Порядок работы:
+     1. generate: upload в Space → выясняем api_name и параметры
+        через /gradio_api/info → POST call/{api_name} → event_id
+        (если info разобрать не удалось — исторический конвейер:
+        generation_all с дефолтами Space).
+     2. wait: SSE до 'event: complete' (кап ~110 с на вызов).
+     3. file: байты .GLB (только файлы этого Space).
+   Апстримы: канонический hf.space первым, huggingface.co/spaces
+   запасным. generate возвращает рабочий upstream, клиент
+   пробрасывает его в wait (произвольную строку не принимаем).
    ============================================================ */
 
-// Канонический API Space — поддомен hf.space (так работает официальный клиент
-// gradio). huggingface.co/spaces/.../gradio_api на upload отвечает 404.
 const UPSTREAMS = [
   'https://tencent-hunyuan3d-2.hf.space',
   'https://huggingface.co/spaces/tencent/Hunyuan3D-2',
 ] as const;
 type Upstream = (typeof UPSTREAMS)[number];
 const WAIT_CAP_MS = 110_000;
+const STATIC_API = 'generation_all';
 
 function pickUpstream(v: unknown): Upstream | null {
-  // клиент присылает то, что вернул generate; произвольную строку не принимаем
   return typeof v === 'string' && (UPSTREAMS as readonly string[]).includes(v) ? (v as Upstream) : null;
+}
+function pickApiName(v: unknown): string | null {
+  // имя api_endpoint: только из известного набора или по жёсткой маске
+  if (typeof v !== 'string') return null;
+  const s = v.replace(/^\//, '');
+  return /^[a-zA-Z0-9_]{1,60}$/.test(s) ? s : null;
 }
 const ALLOWED_ORIGINS = [
   /^https:\/\/m98978672-boop\.github\.io$/,
@@ -37,7 +41,7 @@ const SITE_URL = 'https://m98978672-boop.github.io';
 
 function originAllowed(req: Request): boolean {
   const origin = req.headers.get('origin');
-  if (!origin) return true; // не браузер — не блокируем
+  if (!origin) return true;
   return ALLOWED_ORIGINS.some((re) => re.test(origin));
 }
 function cors(origin: string | null): HeadersInit {
@@ -84,15 +88,16 @@ async function readSse(resp: Response, capMs: number): Promise<string> {
       out += decoder.decode(value, { stream: true });
       if (out.includes('event: complete') || out.includes('event: error')) break;
     }
-  } catch (_) { /* timeout/abort — вернём что успели */ }
+  } catch (_) { /* timeout/abort */ }
   try { await reader.cancel(); } catch (_) { /* уже закрыт */ }
   return out;
 }
 
+/* ---------- upload ---------- */
 interface GeneratedUpload { serverPath?: string; error?: string }
 async function tryUpload(base: string, bytes: Uint8Array, filename: string, contentType: string): Promise<GeneratedUpload> {
   const form = new FormData();
-  form.append('files', new File([bytes], filename, { type: contentType }));
+  form.append('files', new File([bytes.buffer as ArrayBuffer], filename, { type: contentType }));
   try {
     const up = await fetch(base + '/gradio_api/upload', { method: 'POST', body: form, signal: AbortSignal.timeout(60_000) });
     if (!up.ok) return { error: 'HTTP ' + up.status };
@@ -103,19 +108,71 @@ async function tryUpload(base: string, bytes: Uint8Array, filename: string, cont
     return { error: String(e).slice(0, 120) };
   }
 }
-async function tryCall(base: string, serverPath: string, filename: string): Promise<{ event_id?: string; error?: string }> {
+
+/* ---------- самонастройка по /gradio_api/info ---------- */
+interface CallPayload { data: unknown[]; apiName: string }
+interface InfoParam {
+  label?: string; component?: string; type?: string; default?: unknown;
+  python_type?: { type?: string };
+}
+
+function isImageParam(p: InfoParam): boolean {
+  const c = String(p.component || '').toLowerCase();
+  const t = String(p.type || '').toLowerCase();
+  const pt = String((p.python_type && p.python_type.type) || '').toLowerCase();
+  const l = String(p.label || '').toLowerCase();
+  if (c === 'image' || pt.includes('imagedata') || pt === 'filepath' || t === 'filepath') return true;
+  return /\bimage\b|изображение|фото/.test(l) && (c === 'file' || t === 'file');
+}
+
+async function buildPayloadFromInfo(base: string, serverPath: string, filename: string): Promise<CallPayload> {
+  const resp = await fetch(base + '/gradio_api/info', { signal: AbortSignal.timeout(15_000) });
+  if (!resp.ok) throw new Error('info HTTP ' + resp.status);
+  const info = await resp.json() as { named_endpoints?: Record<string, { parameters?: InfoParam[] }> };
+  const eps = info.named_endpoints || {};
+  const names = Object.keys(eps);
+  let ep = eps['/' + STATIC_API];
+  let apiKey = '/' + STATIC_API;
+  if (!ep) {
+    const k = names.find((n) => /generation/i.test(n));
+    if (k) { ep = eps[k]; apiKey = k; }
+  }
+  if (!ep) {
+    const k = names.find((n) => Array.isArray(eps[n].parameters || []) && (eps[n].parameters || []).some(isImageParam));
+    if (k) { ep = eps[k]; apiKey = k; }
+  }
+  if (!ep || !Array.isArray(ep.parameters)) {
+    throw new Error('не нашёл image-to-3d endpoint (доступны: ' + names.join(', ') + ')');
+  }
+  const params = ep.parameters;
+  const imgIdx = params.findIndex(isImageParam);
+  if (imgIdx === -1) throw new Error('в endpoint нет image-параметра');
+  const data = params.map((p, i) => {
+    if (i === imgIdx) return { path: serverPath, orig_name: filename, meta: { _type: 'gradio.ImageData' } };
+    if (p.default !== undefined) return p.default;
+    return null;
+  });
+  return { data, apiName: apiKey.replace(/^\//, '') };
+}
+
+function staticPayload(serverPath: string, filename: string): CallPayload {
+  return {
+    apiName: STATIC_API,
+    data: [
+      null,
+      { path: serverPath, orig_name: filename, meta: { _type: 'gradio.ImageData' } },
+      null, null, null, null,
+      5, 5, 1234, 256, true, 8000, true,
+    ],
+  };
+}
+
+async function postCall(base: string, payload: CallPayload): Promise<{ event_id?: string; error?: string }> {
   try {
-    const call = await fetch(base + '/gradio_api/call/generation_all', {
+    const call = await fetch(base + '/gradio_api/call/' + payload.apiName, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        data: [
-          null,
-          { path: serverPath, orig_name: filename, meta: { _type: 'gradio.ImageData' } },
-          null, null, null, null,
-          5, 5, 1234, 256, true, 8000, true,
-        ],
-      }),
+      body: JSON.stringify({ data: payload.data }),
       signal: AbortSignal.timeout(30_000),
     });
     if (!call.ok) return { error: 'HTTP ' + call.status };
@@ -124,6 +181,21 @@ async function tryCall(base: string, serverPath: string, filename: string): Prom
   } catch (e) {
     return { error: String(e).slice(0, 120) };
   }
+}
+
+async function tryCall(base: string, serverPath: string, filename: string): Promise<{ event_id?: string; error?: string; apiName?: string }> {
+  const infoPayload = await buildPayloadFromInfo(base, serverPath, filename).catch((e) => ({ error: String(e).slice(0, 160) }));
+  if ('data' in infoPayload) {
+    const r = await postCall(base, infoPayload);
+    if (r.event_id) return { event_id: r.event_id, apiName: infoPayload.apiName };
+    // info-payload не сработал — пробуем исторический
+    const s = await postCall(base, staticPayload(serverPath, filename));
+    if (s.event_id) return { event_id: s.event_id, apiName: STATIC_API };
+    return { error: 'info: ' + (r.error || '?') + ' | static: ' + (s.error || '?') };
+  }
+  const s = await postCall(base, staticPayload(serverPath, filename));
+  if (s.event_id) return { event_id: s.event_id, apiName: STATIC_API };
+  return { error: 'info: ' + infoPayload.error + ' | static: ' + (s.error || '?') };
 }
 
 async function handleGenerate(body: Record<string, unknown>, origin: string | null): Promise<Response> {
@@ -147,7 +219,7 @@ async function handleGenerate(body: Record<string, unknown>, origin: string | nu
     const up = await tryUpload(base, bytes, filename, contentType);
     if (!up.serverPath) { errors.push(base + ' upload: ' + (up.error || '?')); continue; }
     const call = await tryCall(base, up.serverPath, filename);
-    if (call.event_id) return json({ ok: true, event_id: call.event_id, upstream: base }, 200, origin);
+    if (call.event_id) return json({ ok: true, event_id: call.event_id, upstream: base, api: call.apiName || STATIC_API }, 200, origin);
     errors.push(base + ' call: ' + (call.error || '?'));
   }
   return json({ ok: false, error: 'Space недоступен (' + errors.join(' | ') + ')' }, 502, origin);
@@ -156,13 +228,14 @@ async function handleGenerate(body: Record<string, unknown>, origin: string | nu
 async function handleWait(body: Record<string, unknown>, origin: string | null): Promise<Response> {
   const eventId = String(body.event_id || '').trim();
   if (!/^[\w.-]{1,100}$/.test(eventId)) return json({ ok: false, error: 'некорректный event_id' }, 400, origin);
+  const apiName = pickApiName(body.api) || STATIC_API;
   const preferred = pickUpstream(body.upstream);
   const bases: Upstream[] = preferred ? [preferred] : [...UPSTREAMS];
   const notes: string[] = [];
   for (const base of bases) {
     let resp: Response;
     try {
-      resp = await fetch(base + '/gradio_api/call/generation_all/' + encodeURIComponent(eventId), {
+      resp = await fetch(base + '/gradio_api/call/' + apiName + '/' + encodeURIComponent(eventId), {
         signal: AbortSignal.timeout(WAIT_CAP_MS + 5_000),
       });
     } catch (e) {
@@ -172,7 +245,7 @@ async function handleWait(body: Record<string, unknown>, origin: string | null):
     if (!resp.ok) { notes.push(base + ': HTTP ' + resp.status); continue; }
     const text = await readSse(resp, WAIT_CAP_MS);
     if (!text.includes('event: complete') && !text.includes('event: error')) {
-      return json({ ok: true, done: false, upstream: base }, 200, origin); // ещё генерируется — зовите wait снова
+      return json({ ok: true, done: false, upstream: base }, 200, origin);
     }
     try {
       const outputs = parseComplete(text);
@@ -181,16 +254,14 @@ async function handleWait(body: Record<string, unknown>, origin: string | null):
       return json({ ok: false, error: (e as Error).message }, 502, origin);
     }
   }
-  // не дозвонились ни к одному upstream — считаем это «ещё ждём», страница поллит дальше
   return json({ ok: true, done: false, note: notes.join(' | ').slice(0, 200) || 'нет ответа' }, 200, origin);
 }
 
 function fileTarget(v: unknown): string | null {
-  // Разрешаем только файлы этого Space: /gradio_api/file= или временный путь.
   if (!v) return null;
   if (typeof v === 'string') {
     if (/^https?:\/\/(tencent-hunyuan3d-2\.hf\.space|huggingface\.co\/spaces\/tencent\/Hunyuan3D-2)\//.test(v)) return v;
-    if (v.startsWith('/gradio_api/')) return UPSTREAMS[0] + v; // относительная ссылка gradio — канонический хост
+    if (v.startsWith('/gradio_api/')) return UPSTREAMS[0] + v;
     if (v.startsWith('gradio_api/')) return UPSTREAMS[0] + '/' + v;
     if (v.startsWith('/')) return UPSTREAMS[0] + '/gradio_api/file=' + encodeURIComponent(v);
     return null;

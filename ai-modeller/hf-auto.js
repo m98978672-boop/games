@@ -157,14 +157,14 @@
     });
     var data = await resp.json().catch(function () { return null; });
     if (!resp.ok || !data || !data.ok) throw new Error((data && data.error) || ('ретранслятор ответил HTTP ' + resp.status));
-    return { event_id: data.event_id, upstream: data.upstream || null };
+    return { event_id: data.event_id, upstream: data.upstream || null, api: data.api || null };
   }
 
-  async function relayWait(eventId, upstream) {
+  async function relayWait(eventId, upstream, api) {
     var resp = await fetch(RELAY, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'wait', event_id: eventId, upstream: upstream || undefined }),
+      body: JSON.stringify({ action: 'wait', event_id: eventId, upstream: upstream || undefined, api: api || undefined }),
     });
     var data = await resp.json().catch(function () { return null; });
     if (!resp.ok || !data) throw new Error('ретранслятор вернул HTTP ' + resp.status);
@@ -206,13 +206,13 @@
     startElapsed();
     setStage('Загружаю фото через наш канал…', true);
     var gen = await relayGenerate(photo);
-    var eventId = gen.event_id, upstream = gen.upstream;
+    var eventId = gen.event_id, upstream = gen.upstream, api = gen.api;
 
     setStage('В очереди на бесплатном GPU… (обычно 1–5 минут)', true);
     var outputs = null;
     for (;;) {
       if (Date.now() - t0 > MAX_WAIT_MS) throw new Error('ожидание превысило 12 минут — очередь бесплатного GPU переполнена');
-      var r = await relayWait(eventId, upstream);
+      var r = await relayWait(eventId, upstream, api);
       if (r.upstream) upstream = r.upstream;
       if (r.done) { outputs = r.outputs; break; }
       await new Promise(function (r2) { setTimeout(r2, 800); });
