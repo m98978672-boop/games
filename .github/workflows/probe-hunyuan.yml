@@ -8,125 +8,22 @@ permissions:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
-      - name: end-to-end
+      - name: probe
         run: |
           {
-          echo "=== license ==="
-          curl -sS -m 30 https://huggingface.co/api/spaces/microsoft/TRELLIS.2 | python3 -c "import json,sys; d=json.load(sys.stdin); cd=d.get('cardData') or {}; print('license:', cd.get('license'), '| sdk:', cd.get('sdk_version'), '| model:', cd.get('base_model') or cd.get('model-index'))" || true
-          python3 -m pip install --quiet pillow
-          python3 - << 'PY'
-          from PIL import Image, ImageDraw
-          img = Image.new('RGB', (512, 512), (255, 255, 255))
-          d = ImageDraw.Draw(img)
-          d.rounded_rectangle([140, 170, 330, 420], radius=28, fill=(206, 60, 60), outline=(120, 20, 20), width=6)
-          d.ellipse([320, 230, 445, 360], fill=(206, 60, 60), outline=(120, 20, 20), width=6)
-          d.ellipse([355, 262, 410, 328], fill=(255, 255, 255), outline=(120, 20, 20), width=6)
-          img.save('mug.png')
-          print('mug.png ok')
-          PY
-          echo "=== upload ==="
-          UPCODE=$(curl -sS -o upload.json -w "%{http_code}" -m 90 -X POST -F "files=@mug.png;type=image/png" https://microsoft-trellis-2.hf.space/gradio_api/upload)
-          echo "UPLOAD_HTTP=$UPCODE RESP=$(cat upload.json)"
-          SERVER_PATH=$(python3 -c "import json; print(json.load(open('upload.json'))[0])")
-          echo "SERVER_PATH=$SERVER_PATH"
-          python3 - << 'PY'
-          import json
-          sp = open('upload.json').read()
-          server = json.loads(sp)[0]
-          data = [
-              {"path": server, "orig_name": "mug.png", "meta": {"_type": "gradio.ImageData"}},
-              0,
-              "1024",
-              7.5, 0.7, 12, 5.0,
-              7.5, 0.5, 12, 3.0,
-              1.0, 0.0, 12, 3.0,
-              300000,
-              2048,
-          ]
-          json.dump({"data": data}, open('call.json', 'w'))
-          print('call.json ok, params:', len(data))
-          PY
-          echo "=== call generate_glb ==="
-          EID=$(curl -sS -o call_resp.json -w "%{http_code}" -m 60 -X POST -H 'Content-Type: application/json' -d @call.json https://microsoft-trellis-2.hf.space/gradio_api/call/generate_glb)
-          echo "CALL_HTTP=$EID RESP=$(cat call_resp.json)"
-          EVENT_ID=$(python3 -c "import json; d=json.load(open('call_resp.json')); print(d.get('event_id', ''))" 2>/dev/null || true)
-          echo "EVENT_ID=$EVENT_ID"
-          if [ -z "$EVENT_ID" ]; then echo "NO EVENT ID — стоп"; exit 0; fi
-          echo "=== poll SSE (до 420 с) ==="
-          for i in $(seq 1 84); do
-            HTTP=$(curl -sS -o sse.txt -w "%{http_code}" -m 30 "https://microsoft-trellis-2.hf.space/gradio_api/call/generate_glb/$EVENT_ID" || echo ERR)
-            if grep -q "event: complete\|event: error" sse.txt; then echo "DONE после ~$((i*5)) с (HTTP $HTTP)"; break; fi
-            sleep 5
-          done
-          echo "SSE_HEAD=$(head -c 300 sse.txt | tr '\n' ' ')"
-          python3 - << 'PY'
-          import json
-          raw = open('sse.txt', errors='replace').read()
-          idx = raw.lastIndexOf if False else raw.rfind('event: complete')
-          if idx == -1:
-              idx = raw.rfind('event: error')
-              print('RESULT=error event')
-              print(raw[idx-0: idx+400] if idx != -1 else raw[:400])
-              raise SystemExit
-          try:
-              payload = raw[idx:].split('data:', 1)[1].strip()
-              out = json.loads(payload)
-              print('COMPLETE_OUTPUTS=' + json.dumps(out)[:1500])
-          except Exception as e:
-              print('PARSE_ERROR', repr(e))
-              print(raw[idx: idx+500])
-          PY
-          echo "=== download result ==="
-          python3 - << 'PY'
-          import json, re
-          raw = open('sse.txt', errors='replace').read()
-          idx = raw.rfind('event: complete')
-          if idx != -1:
-              try:
-                  payload = raw[idx:].split('data:', 1)[1].strip()
-                  out = json.loads(payload)
-                  open('complete.json', 'w').write(json.dumps(out))
-              except Exception:
-                  pass
-          PY
-          FILE_URL=$(python3 -c "
-          import json
-          try:
-              out = json.load(open('complete.json'))
-              def find(o):
-                  if isinstance(o, dict):
-                      if o.get('url'): return o['url']
-                      if o.get('path'): return o['path']
-                      for v in o.values():
-                          r = find(v)
-                          if r: return r
-                  elif isinstance(o, list):
-                      for v in o:
-                          r = find(v)
-                          if r: return r
-                  return None
-              print(find(out) or '')
-          except Exception as e:
-              print('')
-          ")
-          echo "FILE_URL=$FILE_URL"
-          if [ -n "$FILE_URL" ]; then
-            case "$FILE_URL" in
-              http*) FULL="$FILE_URL";;
-              /*)    FULL="https://microsoft-trellis-2.hf.space$FILE_URL";;
-              *)     FULL="https://microsoft-trellis-2.hf.space/gradio_api/file=$FILE_URL";;
-            esac
-            echo "FULL=$FULL"
-            curl -sS -o mug_test.glb -w "GLB_HTTP=%{http_code} SIZE=%{size_download}\n" -m 120 "$FULL"
-            head -c 4 mug_test.glb | od -c | head -1
-          fi
+          echo "=== app.py ==="
+          curl -sS -o HY21_INFO.json -w "HY21_INFO_HTTP=%{http_code} SIZE=%{size_download}\n" -m 45 https://tencent-hunyuan3d-2-1.hf.space/info
+          curl -sS -o TRELLIS2_APP.py -w "TRELLIS2_APP_HTTP=%{http_code} SIZE=%{size_download}\n" -m 45 https://huggingface.co/spaces/microsoft/TRELLIS.2/raw/main/app.py
+          wc -l TRELLIS2_APP.py
+          echo "=== defs & gpu decorators ==="
+          grep -n -E "def |@spaces|GPU|api_name|queue|concurrency" TRELLIS2_APP.py | head -60
           } > PROBE-RESULT.txt 2>&1
-          tail -n 60 PROBE-RESULT.txt
+          cat PROBE-RESULT.txt
           git config user.email "probe@users.noreply.github.com"
           git config user.name "probe-bot"
-          git add PROBE-RESULT.txt
-          git commit -m "probe result 4: e2e generate_glb (временно)" || true
+          git add PROBE-RESULT.txt HY21_INFO.json TRELLIS2_APP.py
+          git commit -m "probe result 5: app.py TRELLIS.2 + /info Hunyuan (временно)" || true
           git push origin HEAD:arena/cff02126-games || true
