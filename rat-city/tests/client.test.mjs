@@ -355,6 +355,32 @@ ok(documentStub.getElementById('panel').hidden === false && documentStub.getElem
 sandbox.RatCityGame.state.panel = null;
 documentStub.getElementById('panel').hidden = true;
 
+console.log('\n[окно при старте: hidden обязан побеждать]');
+// Боевой баг: у .panel стоит display: flex, а правила [hidden] не было —
+// при старте поверх загрузки вылезало окно «Работа» и перекрывало кнопки.
+{
+  const css = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  ok(/\[hidden\]\s*\{[^}]*display:\s*none\s*!important/.test(css),
+    'в style.css есть [hidden] { display: none !important }');
+
+  // Каждый узел, который в разметке спрятан, не должен иметь свой display
+  // без защиты: собираем id спрятанных секций и проверяем, что для класса
+  // с display есть чем перебить (правило выше — единственный корректный путь).
+  const hiddenIds = [...html.matchAll(/<(section|button|div)[^>]*id="([^"]+)"[^>]*\shidden[\s>]/g)].map((m) => m[2]);
+  ok(hiddenIds.length >= 4, 'в разметке есть скрытые секции: ' + hiddenIds.join(', '));
+  ok(['panel', 'menu-panel', 'choice-overlay'].every((id) => hiddenIds.includes(id)),
+    'панель работы, меню и выбор спрятаны атрибутом hidden');
+
+  // Проверяем именно те классы, которые ломались: display у них задан.
+  const flexClasses = [];
+  for (const cls of ['panel', 'choice-overlay', 'menu-panel']) {
+    const re = new RegExp('\\.' + cls + '\\s*\\{[^}]*display:\\s*(flex|grid)');
+    if (re.test(css)) flexClasses.push(cls);
+  }
+  ok(flexClasses.length > 0, 'подтверждение причины: display у ' + flexClasses.join(', ') + ' перебивал hidden');
+}
+
 console.log('\n[финал ночи]');
 // Страж finale-coverage требует финал: показываем экран итогов и новый день.
 GAME.showFinale();
