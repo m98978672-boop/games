@@ -5,8 +5,15 @@
 <title>МОСТ — телефон ↔ ИИ</title>
 <meta name="description" content="Гуморальная связь между телефоном и ассистентом: команды появляются здесь сами, выполняются только после твоего нажатия, отчёт уходит обратно автоматически. Бесплатно, без ключей.">
 <meta name="theme-color" content="#0d1017">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='13' fill='%233ddc84'/><circle cx='16' cy='16' r='5' fill='%230d1017'/></svg>">
-<link rel="stylesheet" href="style.css?v=1">
+<link rel="icon" href="icon-192.png" type="image/png" sizes="192x192">
+<link rel="icon" href="icon-512.png" type="image/png" sizes="512x512">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="МОСТ">
+<link rel="stylesheet" href="style.css?v=2">
 <script src="../shared/engine.js"></script>
 <script src="../shared/engine-bootstrap.js" defer></script>
 </head>
@@ -22,7 +29,7 @@
     <button class="ghost-btn" id="notify" type="button">Разрешить уведомления</button>
     <p class="fine" id="notify-state">Уведомления придут, когда страница открыта или добавлена на экран «Домой».</p>
     <details class="install-hint"><summary>Как добавить на экран телефона</summary>
-      <p><b>iPhone:</b> в Safari нажми «Поделиться» → «На экран „Домой“».<br><b>Android:</b> в Chrome меню (⋮) → «Добавить на главный экран».<br>Открытая «с экрана» страница выглядит как обычное приложение.</p>
+      <p><b>iPhone:</b> в Safari нажми «Поделиться» → «На экран „Домой“».<br><b>Android:</b> в Chrome меню (⋮) → «Установить приложение» / «Добавить на главный экран».<br>Открытая «с экрана» страница выглядит как обычное приложение: своя иконка, свой запуск, офлайн открывается мгновенно (данные команд — только из сети).</p>
     </details>
   </section>
 
@@ -68,6 +75,6 @@
   <span class="fine">Связь через бесплатный Supabase · доступы: чтение + отметка статуса · <a href="https://m98978672-boop.github.io/games/">все игры и инструменты</a></span>
 </footer>
 
-<script src="bridge.js?v=1" defer></script>
+<script src="bridge.js?v=2" defer></script>
 </body>
 </html>

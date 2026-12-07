@@ -269,6 +269,11 @@
 
     document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(); });
 
+    // PWA: оболочка кэшируется, данные всегда из сети
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js').catch(function () { /* не критично */ });
+    }
+
     refresh();
     startPolling();
   }

@@ -1,0 +1,25 @@
+{
+  "name": "МОСТ — телефон ↔ ИИ",
+  "short_name": "МОСТ",
+  "description": "Гуморальная связь между телефоном и ассистентом: команды появляются сами, выполняются только по твоему нажатию, отчёт уходит обратно автоматически.",
+  "start_url": ".",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0d1017",
+  "theme_color": "#0d1017",
+  "lang": "ru",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

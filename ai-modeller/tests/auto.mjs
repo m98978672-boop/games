@@ -26,9 +26,12 @@ function check(name, condition, detail = '') {
 
 /* ---------- сеть: мок Hugging Face Space ---------- */
 const SPACE = 'https://huggingface.co/spaces/tencent/Hunyuan3D-2';
+const RELAY = 'https://cuhfnzgytndyntpbnbda.supabase.co/functions/v1/hf3d';
 const CDN_GLB = 'https://cdn.test/hunyuan3d.glb';
 const fetchCalls = [];
 let failUpload = false;
+let directBlocked = false;   // «в этой сети HF закрыт» — любой fetch к SPACE кидает TypeError
+let failRelay = false;       // ретранслятор тоже недоступен/сломан
 
 function jsonResponse(payload, status = 200) {
   return {
@@ -44,6 +47,24 @@ async function fetchMock(url, init = {}) {
   const method = (init.method || 'GET').toUpperCase();
   const u = String(url);
   fetchCalls.push(`${method} ${u}`);
+  if (directBlocked && u.startsWith(SPACE)) throw new TypeError('Failed to fetch');
+  if (failRelay && u === RELAY) return jsonResponse({ ok: false, error: 'relay down' }, 500);
+  if (u === RELAY) {
+    const body = JSON.parse(init.body || '{}');
+    if (body.action === 'generate') return jsonResponse({ ok: true, event_id: 'evt-r1' });
+    if (body.action === 'wait') {
+      const outputs = [
+        { path: '/tmp/g/shape.glb', url: 'https://huggingface.co/spaces/tencent/Hunyuan3D-2/gradio_api/file=%2Ftmp%2Fg%2Fshape.glb' },
+        { path: '/tmp/g/textured.glb', url: '/tmp/g/textured.glb' },
+        '<html></html>',
+        { faces: 10000 },
+        123456,
+      ];
+      return jsonResponse({ ok: true, done: true, outputs });
+    }
+    if (body.action === 'file') return { ok: true, status: 200, blob: async () => new Blob(['glb-bytes'], { type: 'model/gltf-binary' }) };
+    return jsonResponse({ ok: false, error: 'unknown action' }, 400);
+  }
   if (failUpload && u === `${SPACE}/gradio_api/upload`) return jsonResponse({ error: 'busy' }, 503);
   if (u === `${SPACE}/gradio_api/upload`) return jsonResponse(['/tmp/gradio/abc/photo.png']);
   if (u === `${SPACE}/gradio_api/call/generation_all`) return jsonResponse({ event_id: 'evt-1' });
@@ -160,10 +181,11 @@ check('получен SSE-поток результата', fetchCalls.some((c) 
 check('.GLB скачан', downloads.length === 1 && downloads[0].name === 'hunyuan3d.glb', JSON.stringify(downloads));
 check('статус «Готово»', /Готово/.test(elements.get('auto-status').textContent), elements.get('auto-status').textContent);
 check('прогресс скрыт в конце', elements.get('auto-progress').hidden === true);
+check('при рабочем прямом пути ретранслятор НЕ вызывался', !fetchCalls.some((c) => c.includes('supabase.co')), fetchCalls.join(' | '));
 
-/* ---------- 4. ошибка Space → понятный текст + запасной путь ---------- */
-console.log('\n4. Space упал — запасное сообщение');
-failUpload = true;
+/* ---------- 4. HF закрыт в сети → ретранслятор спасает ---------- */
+console.log('\n4. Сеть к Hugging Face закрыта → .GLB приходит через ретранслятор');
+directBlocked = true;
 downloads.length = 0;
 fetchCalls.length = 0;
 elements.get('auto-status').hidden = true;
@@ -172,7 +194,24 @@ elements.get('auto-make').click();
 elements.get('auto-confirm').click();
 photo.files = [file];
 photo.dispatch('change');
-await flush(60);
+await flush(80);
+
+check('ретранслятор вызван', fetchCalls.some((c) => c === `POST ${RELAY}`), fetchCalls.join(' | '));
+check('.GLB скачан через ретранслятор', downloads.length === 1 && downloads[0].name === 'hunyuan3d.glb', JSON.stringify(downloads));
+check('статус «Готово»', /Готово/.test(elements.get('auto-status').textContent), elements.get('auto-status').textContent);
+
+/* ---------- 5. и прямой путь, и ретранслятор недоступны → честный текст ---------- */
+console.log('\n5. И HF, и ретранслятор недоступны → честный текст с запасным путём');
+failRelay = true;
+downloads.length = 0;
+fetchCalls.length = 0;
+elements.get('auto-status').hidden = true;
+
+elements.get('auto-make').click();
+elements.get('auto-confirm').click();
+photo.files = [file];
+photo.dispatch('change');
+await flush(80);
 
 check('ошибка показана пользователю', /Не получилось/.test(elements.get('auto-status').textContent), elements.get('auto-status').textContent);
 check('запасной путь упомянут', /окно|вкладке/i.test(elements.get('auto-status').textContent), elements.get('auto-status').textContent);

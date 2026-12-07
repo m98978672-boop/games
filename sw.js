@@ -2,7 +2,7 @@
 const CACHE_NAME = 'games-store-v10';
 // Кэш живой Квени нельзя сносить при обновлении витрины: там её модель
 // на ~400 МБ, и пользователь специально скачивал её один раз.
-const PRESERVED_CACHES = new Set([CACHE_NAME, 'transformers-cache']);
+const PRESERVED_CACHES = new Set([CACHE_NAME, 'transformers-cache', 'most-shell-v2']);
 const PRECACHE = [
   './',
   './index.html',
