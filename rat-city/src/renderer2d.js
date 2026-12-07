@@ -1,18 +1,15 @@
 /* ============================================================
-   GTR — рендерер «город сбоку» (src/renderer2d.js)
+   GTR — рендерер 2D-города (src/renderer2d.js)
    ------------------------------------------------------------
-   Мир 16 000 × 16 000 остаётся тем же (сиды, POI, сеть не
-   меняются), но камера смотрит СБОКУ, как в уличном боевике:
+   Игровой цикл использует top-down blockout общей карты мира:
+   кубические кварталы с процедурной геометрической фактурой, большой
+   landmark-куб, дороги, деревья, машины и крысы с направлением.
+   Старая боковая проекция render() оставлена только для регрессионных
+   тестов и архивного рендера; игровой интерфейс и цикл её не вызывают.
 
-     экран X = (мир X − камера X) · HS
-     экран Y = земля + (мир Y − камера Y) · DS
-
-   HS — горизонтальный масштаб, DS — «сжатие» глубины: кварталы
-   уходят вглубь вверх и становятся меньше. Именно из-за DS
-   сцена читается как улица, а не как вид сверху.
-
-   Порядок отрисовки: небо → дальний город → земля → дома/крысы
-   по глубине (кто дальше, тот выше и рисуется раньше) → погода.
+   Все активные объекты используют общие координаты, сиды, POI и сеть.
+   Масштаб карты постоянен во время движения; камера прокручивается
+   за игроком по X и Y.
    ============================================================ */
 (function (root) {
   'use strict';
@@ -61,6 +58,7 @@
       starSeed: 2026,
       depthMax: 7000,
     };
+    var minimapBaseCache = new WeakMap();
 
     function resize(w, h, dpr) {
       st.w = w; st.h = h; st.dpr = dpr || 1;
@@ -111,6 +109,28 @@
       var d = y - st.camY;
       var k = 1 + Math.max(-0.55, Math.min(0.85, d / st.depthMax));
       return Math.max(0.55, Math.min(1.15, k));
+    }
+
+    function selectVisible(items, x0, y0, x1, y1) {
+      if (!Array.isArray(items) || !items.length) return [];
+      var index = items.spatialIndex;
+      if (!index || !index.cellSize || !index.buckets) return items;
+      var size = index.cellSize;
+      var gx0 = Math.floor(x0 / size), gx1 = Math.floor(x1 / size);
+      var gy0 = Math.floor(y0 / size), gy1 = Math.floor(y1 / size);
+      var seen = new Set(), visible = [];
+      for (var gx = gx0; gx <= gx1; gx++) {
+        for (var gy = gy0; gy <= gy1; gy++) {
+          var bucket = index.buckets[gx + ':' + gy] || [];
+          for (var i = 0; i < bucket.length; i++) {
+            var item = bucket[i];
+            if (seen.has(item)) continue;
+            seen.add(item);
+            visible.push(item);
+          }
+        }
+      }
+      return visible;
     }
 
     function render(sc) {
@@ -1110,40 +1130,298 @@
     // ---------------------------------------------------------------- миникарта
     function renderMinimap(sc, mini) {
       if (!mini || !sc.world) return;
+      var world = sc.world;
+      var size = mini.width;
+      var cached = minimapBaseCache.get(world);
+      var base = cached && cached[size];
+      if (!base) {
+        var doc = mini.ownerDocument || root.document;
+        var offscreen = doc && typeof doc.createElement === 'function'
+          ? doc.createElement('canvas')
+          : (root.OffscreenCanvas ? new root.OffscreenCanvas(size, size) : null);
+        if (!offscreen || !offscreen.getContext || !offscreen.getContext('2d')) {
+          return renderMinimapDirect(sc, mini);
+        }
+        offscreen.width = size;
+        offscreen.height = size;
+        var staticState = Object.assign({}, sc, {
+          territory: null, districtId: null, player: null, remotes: [],
+        });
+        renderMinimapDirect(staticState, offscreen);
+        cached = cached || Object.create(null);
+        cached[size] = offscreen;
+        minimapBaseCache.set(world, cached);
+        base = offscreen;
+      }
+
+      var m = mini.getContext('2d');
+      if (!m || typeof m.drawImage !== 'function') return renderMinimapDirect(sc, mini);
+      m.clearRect(0, 0, size, size);
+      m.drawImage(base, 0, 0);
+
+      // Текущий контроль районов — динамический слой поверх статической карты.
+      // Геометрия зданий, дорог, подписей и районов больше не пересобирается
+      // четыре раза в секунду на мини-карте.
+      if (sc.territory && Array.isArray(world.blocks)) {
+        var scale = size / world.size;
+        var districts = {};
+        (world.districts || []).forEach(function (district) { districts[district.id] = district; });
+        world.blocks.forEach(function (block) {
+          if (block.kind === 'water') return;
+          var district = districts[block.districtId];
+          var turf = district && sc.territory[district.id];
+          if (!turf) return;
+          var faction = CORE.GANGS.filter(function (g) { return g.id === turf.owner; })[0];
+          if (!faction) return;
+          var value = turf.influence && Number(turf.influence[turf.owner]);
+          var control = Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 60;
+          m.fillStyle = hexA(faction.color, 0.18 + control / 1000);
+          m.fillRect(block.x * scale, block.y * scale,
+            block.w * scale + 0.35, block.h * scale + 0.35);
+        });
+      }
+      (sc.remotes || []).forEach(function (remote) {
+        m.fillStyle = '#45e0c8';
+        m.beginPath();
+        m.arc(remote.x * size / world.size, remote.y * size / world.size, Math.max(2, size / 240), 0, Math.PI * 2);
+        m.fill();
+      });
+      if (sc.player) {
+        var marker = Math.max(4, size / 120);
+        var playerX = sc.player.x * size / world.size;
+        var playerY = sc.player.y * size / world.size;
+        m.fillStyle = '#fff4be';
+        m.beginPath(); m.arc(playerX, playerY, marker, 0, Math.PI * 2); m.fill();
+        m.strokeStyle = 'rgba(255, 209, 102, 0.92)';
+        m.lineWidth = Math.max(1.5, size / 450);
+        m.beginPath(); m.arc(playerX, playerY, marker * 1.7, 0, Math.PI * 2); m.stroke();
+      }
+    }
+
+    function renderMinimapDirect(sc, mini) {
+      if (!mini || !sc.world) return;
       var m = mini.getContext('2d');
       var size = mini.width;
       var scale = size / sc.world.size;
+      var world = sc.world;
+      var districts = world.districts || [];
+      var districtById = {};
+      districts.forEach(function (district) { districtById[district.id] = district; });
       m.clearRect(0, 0, size, size);
-      m.fillStyle = '#08131a';
+      m.fillStyle = '#101820';
       m.fillRect(0, 0, size, size);
-      (sc.world.districts || []).forEach(function (d) {
-        m.fillStyle = hexA(d.accent, 0.14);
-        m.beginPath();
-        m.arc(d.x * size, d.y * size, d.r * size, 0, Math.PI * 2);
-        m.fill();
+
+      if (Array.isArray(world.blocks) && world.blocks.length) {
+        var blockMap = {};
+        world.blocks.forEach(function (block) {
+          blockMap[block.col + ':' + block.row] = block;
+        });
+        world.blocks.forEach(function (block) {
+          if (block.kind === 'water') return;
+          var district = districtById[block.districtId];
+          if (!district) return;
+          var turf = sc.territory && sc.territory[district.id];
+          var faction = turf ? CORE.GANGS.filter(function (g) { return g.id === turf.owner; })[0] : null;
+          var control = faction && turf.influence ? Number(turf.influence[turf.owner]) : 0;
+          var regionColor = faction ? faction.color : district.accent;
+          var alpha = faction ? 0.18 + Math.max(0, Math.min(100, control || 60)) / 1000 : 0.16;
+          m.fillStyle = hexA(regionColor, alpha);
+          m.fillRect(block.x * scale, block.y * scale, block.w * scale + 0.35, block.h * scale + 0.35);
+          if (block.kind === 'park') {
+            m.fillStyle = 'rgba(45, 126, 74, 0.58)';
+            m.fillRect(block.x * scale + 0.5, block.y * scale + 0.5,
+              Math.max(1, block.w * scale - 1), Math.max(1, block.h * scale - 1));
+          } else if (block.kind === 'yard' && size > 380) {
+            m.fillStyle = 'rgba(166, 131, 74, 0.12)';
+            m.fillRect(block.x * scale, block.y * scale, block.w * scale, block.h * scale);
+          }
+          if (size > 360) {
+            var east = blockMap[(block.col + 1) + ':' + block.row];
+            var south = blockMap[block.col + ':' + (block.row + 1)];
+            m.strokeStyle = 'rgba(18, 24, 30, 0.82)';
+            m.lineWidth = Math.max(1, size / 720);
+            if (east && east.kind !== 'water' && east.districtId !== block.districtId) {
+              m.beginPath(); m.moveTo((block.x + block.w) * scale, block.y * scale);
+              m.lineTo((block.x + block.w) * scale, (block.y + block.h) * scale); m.stroke();
+            }
+            if (south && south.kind !== 'water' && south.districtId !== block.districtId) {
+              m.beginPath(); m.moveTo(block.x * scale, (block.y + block.h) * scale);
+              m.lineTo((block.x + block.w) * scale, (block.y + block.h) * scale); m.stroke();
+            }
+          }
+        });
+      } else {
+        // Compatibility for legacy/small renderer fixtures without block metadata.
+        districts.forEach(function (d) {
+          var turf = sc.territory && sc.territory[d.id];
+          var faction = turf ? CORE.GANGS.filter(function (g) { return g.id === turf.owner; })[0] : null;
+          var influence = turf && turf.influence && Number(turf.influence[turf.owner]);
+          var control = Number.isFinite(influence) ? Math.max(0, Math.min(100, influence)) : 60;
+          var color = faction ? faction.color : d.accent;
+          m.fillStyle = hexA(color, faction ? 0.14 + control / 700 : 0.14);
+          m.beginPath(); m.arc(d.x * size, d.y * size, d.r * size, 0, Math.PI * 2); m.fill();
+          m.strokeStyle = hexA(color, faction ? 0.36 + control / 250 : 0.22);
+          m.lineWidth = sc.districtId === d.id ? Math.max(2, size / 100) : Math.max(1, size / 180);
+          m.stroke();
+          if (size >= 180 && faction) {
+            m.font = Math.max(9, Math.round(size / 22)) + 'px system-ui, sans-serif';
+            m.textAlign = 'center'; m.textBaseline = 'middle';
+            m.fillStyle = faction.color; m.fillText(faction.emoji, d.x * size, d.y * size);
+            m.textAlign = 'start';
+          }
+        });
+      }
+
+      // Hundreds of tiny roof footprints make the city plan legible at a glance.
+      var materialColors = {
+        concrete: '#a9b4b3', metal: '#adb6b2', warehouse: '#b4a78a',
+        brick: '#bd8d78', tile: '#b5a17c', glass: '#7895a5', neon: '#a27ca9',
+        paint: '#c0a176', panel: '#879ba3', rust: '#a5815b', scrap: '#99937d',
+        monolith: '#e4c065',
+      };
+      (world.buildings || []).forEach(function (building) {
+        var x = building.x * scale, y = building.y * scale;
+        var w = Math.max(1, building.w * scale), h = Math.max(1, building.h * scale);
+        if (x > size || y > size || x + w < 0 || y + h < 0) return;
+        m.fillStyle = materialColors[building.material] || '#a8b0aa';
+        m.globalAlpha = building.landmark ? 1 : (size > 380 ? 0.72 : 0.62);
+        m.fillRect(x, y, w, h);
+        m.globalAlpha = 1;
+        if (size > 520) {
+          m.strokeStyle = building.landmark ? '#fff0b2' : 'rgba(8, 14, 18, 0.82)';
+          m.lineWidth = building.landmark ? 2 : 0.8;
+          m.strokeRect(x + 0.5, y + 0.5, Math.max(0.5, w - 1), Math.max(0.5, h - 1));
+        }
       });
-      m.fillStyle = 'rgba(20, 70, 110, 0.9)';
-      m.fillRect(0, sc.world.water.top * scale, size, (sc.world.water.bottom - sc.world.water.top) * scale);
-      m.strokeStyle = 'rgba(200, 220, 210, 0.16)';
-      m.lineWidth = 1;
-      (sc.world.roads || []).forEach(function (r) {
-        m.beginPath(); m.moveTo(r.x1 * scale, r.y1 * scale); m.lineTo(r.x2 * scale, r.y2 * scale); m.stroke();
+
+      // Area tint stays visible over rooftops like a printed GTA-era city atlas.
+      if (size > 380 && Array.isArray(world.blocks)) {
+        world.blocks.forEach(function (block) {
+          if (block.kind === 'water') return;
+          var district = districtById[block.districtId];
+          if (!district) return;
+          var turf = sc.territory && sc.territory[district.id];
+          var faction = turf ? CORE.GANGS.filter(function (g) { return g.id === turf.owner; })[0] : null;
+          m.fillStyle = hexA(faction ? faction.color : district.accent, 0.12);
+          m.fillRect(block.x * scale, block.y * scale, block.w * scale + 0.35, block.h * scale + 0.35);
+        });
+      }
+
+      // River and shoreline are one continuous landmark; bridges reopen the grid.
+      var waterY = world.water.top * scale;
+      var waterH = (world.water.bottom - world.water.top) * scale;
+      m.fillStyle = 'rgba(25, 102, 144, 0.94)';
+      m.fillRect(0, waterY, size, waterH);
+      m.strokeStyle = 'rgba(159, 220, 237, 0.5)';
+      m.lineWidth = Math.max(1, size / 560);
+      m.beginPath(); m.moveTo(0, waterY); m.lineTo(size, waterY); m.stroke();
+      m.beginPath(); m.moveTo(0, waterY + waterH); m.lineTo(size, waterY + waterH); m.stroke();
+
+      // Road hierarchy: arterials are broad, local streets form the fine grid.
+      (world.roads || []).forEach(function (road) {
+        var x1 = road.x1 * scale, y1 = road.y1 * scale;
+        var x2 = road.x2 * scale, y2 = road.y2 * scale;
+        var outer = Math.max(size > 380 ? 2 : 1, road.width * scale + (road.kind === 'bridge' ? 2 : 1));
+        m.strokeStyle = road.kind === 'bridge' ? 'rgba(220, 199, 145, 0.95)' : 'rgba(15, 22, 27, 0.96)';
+        m.lineWidth = outer;
+        m.beginPath(); m.moveTo(x1, y1); m.lineTo(x2, y2); m.stroke();
+        if (road.kind === 'bridge') {
+          m.strokeStyle = 'rgba(240, 227, 184, 0.88)';
+          m.lineWidth = Math.max(1, road.width * scale * 0.35);
+          m.setLineDash([Math.max(2, size / 110), Math.max(2, size / 90)]);
+          m.beginPath(); m.moveTo(x1, y1); m.lineTo(x2, y2); m.stroke();
+          m.setLineDash([]);
+        } else if (road.className === 'arterial' || (road.kind === 'avenue' && size < 380)) {
+          m.strokeStyle = 'rgba(176, 181, 164, 0.8)';
+          m.lineWidth = Math.max(1, road.width * scale * 0.34);
+          m.beginPath(); m.moveTo(x1, y1); m.lineTo(x2, y2); m.stroke();
+        }
       });
-      (sc.world.pois || []).forEach(function (p) {
-        m.fillStyle = POI_COLORS[p.type] || '#fff';
-        m.fillRect(p.x * scale - 2, p.y * scale - 2, 4, 4);
+
+      (world.parks || []).forEach(function (park) {
+        if (!park.w || !park.h) return;
+        var x = (park.x - park.w / 2) * scale, y = (park.y - park.h / 2) * scale;
+        m.fillStyle = 'rgba(54, 139, 81, 0.72)';
+        m.fillRect(x, y, park.w * scale, park.h * scale);
       });
-      (sc.remotes || []).forEach(function (r) {
+
+      (world.buildings || []).filter(function (building) { return building.landmark; }).forEach(function (building) {
+        var lx = (building.x + building.w / 2) * scale;
+        var ly = (building.y + building.h / 2) * scale;
+        m.fillStyle = '#fff0ad';
+        m.fillRect(lx - Math.max(2, size / 180), ly - Math.max(2, size / 180), Math.max(4, size / 90), Math.max(4, size / 90));
+        m.strokeStyle = '#3b2e12';
+        m.lineWidth = Math.max(1, size / 500);
+        m.strokeRect(lx - Math.max(3, size / 160), ly - Math.max(3, size / 160), Math.max(6, size / 80), Math.max(6, size / 80));
+      });
+
+      (world.pois || []).forEach(function (poi) {
+        var dot = Math.max(size > 380 ? 3 : 2, size / 260);
+        m.fillStyle = POI_COLORS[poi.type] || '#fff';
+        m.fillRect(poi.x * scale - dot / 2, poi.y * scale - dot / 2, dot, dot);
+      });
+
+      (sc.remotes || []).forEach(function (remote) {
         m.fillStyle = '#45e0c8';
-        m.beginPath(); m.arc(r.x * scale, r.y * scale, 3, 0, Math.PI * 2); m.fill();
+        m.beginPath(); m.arc(remote.x * scale, remote.y * scale, Math.max(2, size / 240), 0, Math.PI * 2); m.fill();
       });
+
+      // Full-screen map: 18 named localities and district-colored borders.
+      if (size >= 380) {
+        var areas = Array.isArray(world.neighborhoods) && world.neighborhoods.length
+          ? world.neighborhoods
+          : districts.map(function (district) {
+            return { name: district.name.toUpperCase(), x: (district.x - district.r) * world.size,
+              y: (district.y - district.r) * world.size, w: district.r * 2 * world.size,
+              h: district.r * 2 * world.size, accent: district.accent };
+          });
+        areas.forEach(function (area) {
+          var x = (area.x + area.w / 2) * scale, y = (area.y + area.h / 2) * scale;
+          var areaW = area.w * scale, areaH = area.h * scale;
+          m.strokeStyle = hexA(area.accent || '#d7dedb', 0.54);
+          m.lineWidth = Math.max(1, size / 900);
+          m.strokeRect(area.x * scale + 0.5, area.y * scale + 0.5,
+            Math.max(1, areaW - 1), Math.max(1, areaH - 1));
+          var fontSize = Math.max(8, Math.min(13, size / 78, areaW / Math.max(8, area.name.length * 0.66)));
+          m.font = '800 ' + fontSize + 'px system-ui, sans-serif';
+          m.textAlign = 'center'; m.textBaseline = 'middle';
+          var textWidth = m.measureText(area.name).width;
+          var padX = Math.max(5, size / 150), pillH = Math.max(15, size / 44);
+          var pillW = Math.min(areaW - 8, textWidth + padX * 2);
+          m.fillStyle = 'rgba(5, 9, 14, 0.84)';
+          m.fillRect(x - pillW / 2, y - pillH / 2, pillW, pillH);
+          m.strokeStyle = hexA(area.accent || '#d7dedb', 0.96);
+          m.lineWidth = Math.max(1, size / 820);
+          m.strokeRect(x - pillW / 2, y - pillH / 2, pillW, pillH);
+          m.fillStyle = '#f5eee1';
+          m.fillText(area.name, x, y);
+        });
+      } else if (size >= 180) {
+        districts.forEach(function (district) {
+          m.font = '11px system-ui, sans-serif';
+          m.textAlign = 'center'; m.textBaseline = 'middle';
+          m.fillStyle = district.accent;
+          m.fillText(district.emoji, district.x * size, district.y * size);
+        });
+      }
+
       if (sc.player) {
-        var px = sc.player.x * scale, py = sc.player.y * scale;
-        m.fillStyle = '#ffd166';
-        m.beginPath(); m.arc(px, py, 5, 0, Math.PI * 2); m.fill();
-        m.strokeStyle = 'rgba(255, 209, 102, 0.5)';
-        m.lineWidth = 2;
-        m.beginPath(); m.arc(px, py, 10, 0, Math.PI * 2); m.stroke();
+        var playerX = sc.player.x * scale, playerY = sc.player.y * scale;
+        var marker = Math.max(4, size / 120);
+        m.fillStyle = '#fff4be';
+        m.beginPath(); m.arc(playerX, playerY, marker, 0, Math.PI * 2); m.fill();
+        m.strokeStyle = 'rgba(255, 209, 102, 0.92)';
+        m.lineWidth = Math.max(1.5, size / 450);
+        m.beginPath(); m.arc(playerX, playerY, marker * 1.7, 0, Math.PI * 2); m.stroke();
+      }
+
+      if (size >= 380) {
+        m.fillStyle = 'rgba(245, 238, 225, 0.78)';
+        m.font = '700 ' + Math.max(10, Math.round(size / 75)) + 'px system-ui, sans-serif';
+        m.textAlign = 'left'; m.textBaseline = 'top';
+        m.fillText('PORT RAT CITY  ·  ' + Math.round(world.size / 1000) + ' × ' + Math.round(world.size / 1000) +
+          ' KM  ·  ' + (world.gridSize || 0) + ' × ' + (world.gridSize || 0) + ' BLOCKS',
+          size * 0.025, size * 0.02);
       }
     }
 
@@ -1152,46 +1430,432 @@
        Камера следует за крысой, но видно гораздо больше, чем на мини-карте:
        кварталы, крыши с кондиционерами, дороги с осевой, машины, деревья,
        другие крысы. Управление то же — идёт по тем же координатам мира. */
+    /* Машины — отдельные объекты движения, общие для отрисовки и звука.
+       Направление хранится в координатах мира, так что кузов правильно
+       повёрнут на север, юг, восток и запад, а мотор слышно там же, где едет авто. */
+    function trafficCarsAt(world, time) {
+      var cars = [];
+      if (!world || !Array.isArray(world.roads)) return cars;
+      var t = Number(time) || 0;
+      world.roads.forEach(function (road, ri) {
+        if (road.kind !== 'avenue') return;
+        var len = Math.hypot(road.x2 - road.x1, road.y2 - road.y1);
+        if (len < 1) return;
+        for (var c = 0; c < 5; c++) {
+          var speed = 26 + (ri % 3) * 9;
+          var dir = (ri + c) % 2 ? 1 : -1;
+          var travel = ((t * speed + c * 137 + ri * 311) % len + len) % len;
+          var u = dir > 0 ? travel / len : 1 - travel / len;
+          var dx = (road.x2 - road.x1) / len * dir;
+          var dy = (road.y2 - road.y1) / len * dir;
+          // Два направления занимают свои полосы, не едут бампер к бамперу.
+          var x = road.x1 + (road.x2 - road.x1) * u - dy * 18;
+          var y = road.y1 + (road.y2 - road.y1) * u + dx * 18;
+          cars.push({
+            id: 'traffic-' + ri + '-' + c,
+            x: x, y: y, dirX: dx, dirY: dy,
+            angle: Math.atan2(dy, dx), speed: speed,
+            color: ['#c95b5b', '#5b8ec9', '#c9b25b', '#d8dce0', '#6b6f78'][(ri + c) % 5],
+          });
+        }
+      });
+      return cars;
+    }
+
+    /** Вид сверху: узнаваемый автомобиль с капотом, кабиной, 4 колёсами,
+        фарами и задними фонарями. Локальный нос кузова всегда смотрит вправо,
+        затем поворачивается по настоящему вектору движения. */
+    function drawTopDownCar(m, car, zoom, pixelRatio) {
+      var pr = pixelRatio || 1;
+      var L = Math.max(22 * pr, 68 * zoom);
+      var W = Math.max(11 * pr, 36 * zoom);
+      m.save();
+      m.translate(car.x, car.y);
+      m.rotate(car.angle || 0);
+
+      // Мягкая тень и колёса видны по обеим сторонам кузова.
+      m.fillStyle = 'rgba(0, 0, 0, 0.34)';
+      m.beginPath(); m.ellipse(1, 1.5 * zoom, L * 0.54, W * 0.57, 0, 0, Math.PI * 2); m.fill();
+      m.fillStyle = '#101519';
+      var tireL = Math.max(3, L * 0.18), tireW = Math.max(2, W * 0.19);
+      [-1, 1].forEach(function (side) {
+        [-1, 1].forEach(function (axle) {
+          m.fillRect(axle * L * 0.28 - tireL / 2, side * W * 0.43 - tireW / 2, tireL, tireW);
+        });
+      });
+
+      // Силуэт кузова: округлый зад и суженный перед.
+      m.beginPath();
+      m.moveTo(-L * 0.48, -W * 0.29);
+      m.quadraticCurveTo(-L * 0.46, -W * 0.48, -L * 0.28, -W * 0.49);
+      m.lineTo(L * 0.22, -W * 0.49);
+      m.quadraticCurveTo(L * 0.42, -W * 0.47, L * 0.49, -W * 0.25);
+      m.lineTo(L * 0.5, W * 0.25);
+      m.quadraticCurveTo(L * 0.42, W * 0.47, L * 0.22, W * 0.49);
+      m.lineTo(-L * 0.28, W * 0.49);
+      m.quadraticCurveTo(-L * 0.46, W * 0.48, -L * 0.48, W * 0.29);
+      m.closePath();
+      m.fillStyle = car.color;
+      m.fill();
+      m.strokeStyle = 'rgba(9, 14, 18, 0.9)';
+      m.lineWidth = Math.max(1, 1.5 * zoom);
+      m.stroke();
+
+      // Капот и стеклянная кабина отличают нос от багажника.
+      m.fillStyle = 'rgba(255, 255, 255, 0.17)';
+      m.fillRect(L * 0.27, -W * 0.34, L * 0.14, W * 0.68);
+      m.fillStyle = '#263f4d';
+      m.beginPath();
+      m.moveTo(-L * 0.19, -W * 0.35);
+      m.lineTo(L * 0.12, -W * 0.35);
+      m.lineTo(L * 0.23, -W * 0.22);
+      m.lineTo(L * 0.23, W * 0.22);
+      m.lineTo(L * 0.12, W * 0.35);
+      m.lineTo(-L * 0.19, W * 0.35);
+      m.quadraticCurveTo(-L * 0.25, 0, -L * 0.19, -W * 0.35);
+      m.closePath();
+      m.fill();
+      m.strokeStyle = 'rgba(210, 235, 245, 0.32)';
+      m.lineWidth = Math.max(0.8, zoom);
+      m.stroke();
+      // Переднее стекло: широкий блик ближе к носу.
+      m.fillStyle = 'rgba(175, 220, 235, 0.55)';
+      m.beginPath();
+      m.moveTo(L * 0.08, -W * 0.31); m.lineTo(L * 0.19, -W * 0.2);
+      m.lineTo(L * 0.19, W * 0.2); m.lineTo(L * 0.08, W * 0.31);
+      m.closePath(); m.fill();
+      // Разделение дверей и боковые стёкла.
+      m.strokeStyle = 'rgba(8, 14, 18, 0.6)';
+      m.lineWidth = Math.max(0.7, zoom);
+      m.beginPath(); m.moveTo(-L * 0.02, -W * 0.34); m.lineTo(-L * 0.02, W * 0.34); m.stroke();
+      m.beginPath(); m.moveTo(-L * 0.05, -W * 0.45); m.lineTo(L * 0.12, -W * 0.45); m.stroke();
+      m.beginPath(); m.moveTo(-L * 0.05, W * 0.45); m.lineTo(L * 0.12, W * 0.45); m.stroke();
+
+      // Тёплые фары спереди, красные стоп-сигналы сзади.
+      m.fillStyle = '#fff0b8';
+      m.fillRect(L * 0.455, -W * 0.29, Math.max(1.5, L * 0.045), Math.max(1.5, W * 0.16));
+      m.fillRect(L * 0.455, W * 0.13, Math.max(1.5, L * 0.045), Math.max(1.5, W * 0.16));
+      m.fillStyle = '#ff5d58';
+      m.fillRect(-L * 0.48, -W * 0.3, Math.max(1.5, L * 0.045), Math.max(1.5, W * 0.17));
+      m.fillRect(-L * 0.48, W * 0.13, Math.max(1.5, L * 0.045), Math.max(1.5, W * 0.17));
+      if (car.police) {
+        m.fillStyle = '#101923';
+        m.fillRect(-L * 0.07, -W * 0.34, L * 0.19, W * 0.68);
+        var flash = Math.floor((car.flash || 0) * 5) % 2;
+        m.fillStyle = flash ? '#ff4458' : '#2c9eff';
+        m.fillRect(-L * 0.04, -W * 0.31, L * 0.065, W * 0.62);
+        m.fillStyle = flash ? '#36a8ff' : '#ff4458';
+        m.fillRect(L * 0.025, -W * 0.31, L * 0.065, W * 0.62);
+      }
+      m.restore();
+    }
+
+    /** Крыса на карте рисуется сверху, не точкой: хвост, тело, голова,
+        уши, морда, шарф и кепка поворачиваются вместе с направлением движения. */
+    function drawTopDownRat(m, x, y, zoom, rat, isSelf, pixelRatio) {
+      rat = rat || {};
+      var dx = Number(rat.dirX);
+      var dy = Number(rat.dirY);
+      if (!Number.isFinite(dx) || !Number.isFinite(dy) || Math.hypot(dx, dy) < 0.1) {
+        dx = rat.facing === -1 ? -1 : 1;
+        dy = 0;
+      }
+      var angle = Math.atan2(dy, dx);
+      var pr = pixelRatio || 1;
+      var L = Math.max(20 * pr, 68 * zoom);
+      var W = Math.max(11 * pr, 40 * zoom);
+      m.save();
+      m.translate(x, y);
+      m.rotate(angle);
+
+      if (isSelf) {
+        m.fillStyle = 'rgba(255, 209, 102, 0.18)';
+        m.beginPath(); m.arc(0, 0, L * 0.75, 0, Math.PI * 2); m.fill();
+      }
+      // Хвост тянется за телом; он виден, когда крыса разворачивается.
+      m.strokeStyle = '#55433d';
+      m.lineWidth = Math.max(1.3, 3 * zoom);
+      m.lineCap = 'round';
+      m.beginPath();
+      m.moveTo(-L * 0.28, 0);
+      m.bezierCurveTo(-L * 0.52, -W * 0.42, -L * 0.52, W * 0.72, -L * 0.76, W * 0.42);
+      m.stroke();
+
+      // Лапки и кремовое туловище.
+      m.fillStyle = '#4a3e38';
+      [-1, 1].forEach(function (side) {
+        m.beginPath(); m.ellipse(-L * 0.02, side * W * 0.32, L * 0.12, W * 0.1, 0, 0, Math.PI * 2); m.fill();
+      });
+      m.fillStyle = '#fff1d6';
+      m.strokeStyle = '#202328';
+      m.lineWidth = Math.max(1.1, 2.2 * zoom);
+      m.beginPath(); m.ellipse(-L * 0.1, 0, L * 0.32, W * 0.36, 0, 0, Math.PI * 2); m.fill(); m.stroke();
+
+      // Шарф — цветная полоска вокруг шеи.
+      m.fillStyle = '#3979b8';
+      m.beginPath(); m.ellipse(L * 0.13, 0, L * 0.095, W * 0.38, 0, 0, Math.PI * 2); m.fill();
+      m.fillStyle = '#fff1d6';
+      m.beginPath(); m.ellipse(L * 0.13, 0, L * 0.055, W * 0.29, 0, 0, Math.PI * 2); m.fill();
+
+      // Голова и круглые уши.
+      m.fillStyle = '#fff1d6';
+      m.strokeStyle = '#202328';
+      m.lineWidth = Math.max(1, 1.8 * zoom);
+      [-1, 1].forEach(function (side) {
+        m.beginPath(); m.arc(L * 0.25, side * W * 0.31, W * 0.17, 0, Math.PI * 2); m.fill(); m.stroke();
+        m.fillStyle = '#e98e91';
+        m.beginPath(); m.arc(L * 0.25, side * W * 0.31, W * 0.09, 0, Math.PI * 2); m.fill();
+        m.fillStyle = '#fff1d6';
+      });
+      m.beginPath(); m.ellipse(L * 0.29, 0, L * 0.23, W * 0.27, 0, 0, Math.PI * 2); m.fill(); m.stroke();
+      // Морда, нос, усы и глаза — нос задаёт перед крысы.
+      m.fillStyle = '#252329';
+      [-1, 1].forEach(function (side) {
+        m.beginPath(); m.arc(L * 0.34, side * W * 0.12, Math.max(0.8, W * 0.045), 0, Math.PI * 2); m.fill();
+      });
+      m.fillStyle = '#ec7774';
+      m.beginPath(); m.arc(L * 0.49, 0, Math.max(1, W * 0.075), 0, Math.PI * 2); m.fill();
+      m.strokeStyle = 'rgba(40, 35, 35, 0.7)';
+      m.lineWidth = Math.max(0.7, zoom);
+      [-1, 1].forEach(function (side) {
+        m.beginPath(); m.moveTo(L * 0.4, side * W * 0.08); m.lineTo(L * 0.56, side * W * 0.18); m.stroke();
+      });
+
+      // Красная кепка сверху головы с козырьком в сторону носа.
+      m.fillStyle = '#dc4b50';
+      m.beginPath(); m.ellipse(L * 0.24, 0, L * 0.16, W * 0.2, 0, 0, Math.PI * 2); m.fill();
+      m.strokeStyle = '#7e262c';
+      m.lineWidth = Math.max(0.7, zoom);
+      m.beginPath(); m.moveTo(L * 0.28, -W * 0.13); m.lineTo(L * 0.43, 0); m.lineTo(L * 0.28, W * 0.13); m.stroke();
+      m.restore();
+
+      if (rat.name) {
+        m.font = '600 ' + Math.max(7, Math.round(10 * zoom)) + 'px system-ui, sans-serif';
+        m.textAlign = 'center';
+        m.textBaseline = 'middle';
+        m.fillStyle = isSelf ? 'rgba(255, 233, 179, 0.9)' : 'rgba(225, 240, 246, 0.88)';
+        m.fillText(String(rat.name).slice(0, 16), x, y - Math.max(8, W * 0.9));
+        m.textAlign = 'start';
+      }
+    }
+
+    function drawGeometricBuilding(m, building, x, y, w, h, zoom) {
+      var palettes = {
+        concrete: ['#56636a', '#647078', '#45545c'],
+        metal: ['#5a6468', '#758187', '#414c51'],
+        warehouse: ['#66716f', '#817c69', '#4c5c5d'],
+        brick: ['#80635b', '#936f63', '#71564d'],
+        tile: ['#687363', '#8a8068', '#566356'],
+        glass: ['#344e5c', '#416779', '#293f4d'],
+        neon: ['#453c59', '#675073', '#3d425a'],
+        paint: ['#766757', '#8b7657', '#5a5b57'],
+        panel: ['#536167', '#687378', '#404e55'],
+        rust: ['#786253', '#96714b', '#5c5147'],
+        scrap: ['#62635d', '#82745d', '#4e5552'],
+        monolith: ['#242b33', '#303943', '#1a2128'],
+      };
+      var palette = palettes[building.material] || palettes.concrete;
+      var toneIndex = Math.abs(Math.round(Number(building.tone) || 0)) % palette.length;
+      var base = palette[toneIndex];
+      var accent = building.accent || '#d7dedb';
+      var cube = building.form === 'landmark-cube';
+      var depth = cube
+        ? Math.max(6, Math.min(30, (building.cubeDepth || 80) * zoom))
+        : Math.max(1, Math.min(7, (building.cubeDepth || 12) * zoom * 0.22));
+
+      // Тень и два фасада дают каждому лоту постоянную «кубическую» грань.
+      m.fillStyle = 'rgba(0, 0, 0, 0.34)';
+      m.fillRect(x + depth, y + depth, w, h);
+      if (cube) {
+        m.fillStyle = mix(base, '#080d12', 0.42);
+        m.beginPath();
+        m.moveTo(x, y + h); m.lineTo(x + w, y + h);
+        m.lineTo(x + w + depth, y + h + depth); m.lineTo(x + depth, y + h + depth);
+        m.closePath(); m.fill();
+        m.fillStyle = mix(base, '#080d12', 0.58);
+        m.beginPath();
+        m.moveTo(x + w, y); m.lineTo(x + w + depth, y + depth);
+        m.lineTo(x + w + depth, y + h + depth); m.lineTo(x + w, y + h);
+        m.closePath(); m.fill();
+      } else {
+        m.fillStyle = mix(base, '#0a1116', 0.35);
+        m.fillRect(x + depth, y + h - depth, Math.max(0, w - depth), depth);
+        m.fillRect(x + w - depth, y + depth, depth, Math.max(0, h - depth));
+      }
+
+      var roof = m.createLinearGradient(x, y, x + w, y + h);
+      roof.addColorStop(0, mix(base, '#ffffff', cube ? 0.16 : 0.1));
+      roof.addColorStop(1, mix(base, '#10171c', cube ? 0.32 : 0.26));
+      m.fillStyle = roof;
+      m.fillRect(x, y, w, h);
+
+      // Процедурная текстура: повторяемые панели, кирпичная сетка,
+      // стеклянные ячейки или графичный кубический каркас.
+      var texture = String(building.texture || 'grid');
+      var unit = Math.max(8, (cube ? 54 : 42) * zoom);
+      var fine = Math.max(1, zoom * (cube ? 2 : 1.15));
+      if (texture.indexOf('brick') >= 0) {
+        m.strokeStyle = hexA(accent, 0.24);
+        m.lineWidth = fine;
+        var rowH = Math.max(7, unit * 0.52);
+        for (var by = y + rowH; by < y + h; by += rowH) {
+          m.beginPath(); m.moveTo(x + 1, by); m.lineTo(x + w - 1, by); m.stroke();
+          var shift = Math.floor((by - y) / rowH) % 2 ? unit * 0.5 : 0;
+          for (var bx = x + shift + unit; bx < x + w; bx += unit) {
+            m.beginPath(); m.moveTo(bx, by - rowH); m.lineTo(bx, by); m.stroke();
+          }
+        }
+      } else if (texture.indexOf('stripes') >= 0 || texture.indexOf('ribbed') >= 0 || texture.indexOf('rust') >= 0) {
+        m.strokeStyle = hexA(accent, 0.22);
+        m.lineWidth = fine;
+        for (var sx = x + unit * 0.5; sx < x + w; sx += unit) {
+          m.beginPath(); m.moveTo(sx, y + 2); m.lineTo(sx, y + h - 2); m.stroke();
+        }
+      } else if (texture.indexOf('checker') >= 0 || texture.indexOf('scrap') >= 0 || texture.indexOf('color-blocks') >= 0) {
+        var row = 0;
+        for (var cy = y + unit * 0.12; cy < y + h - unit * 0.12; cy += unit) {
+          var col = 0;
+          for (var cx = x + unit * 0.12; cx < x + w - unit * 0.12; cx += unit) {
+            if ((row + col) % 2 === 0) {
+              m.fillStyle = hexA(accent, cube ? 0.18 : 0.13);
+              m.fillRect(cx, cy, Math.min(unit * 0.72, x + w - cx), Math.min(unit * 0.72, y + h - cy));
+            }
+            col += 1;
+          }
+          row += 1;
+        }
+      } else if (texture.indexOf('dots') >= 0) {
+        m.fillStyle = hexA(accent, 0.34);
+        var dot = Math.max(1.5, zoom * 3.2);
+        for (var dy = y + unit * 0.5; dy < y + h - dot; dy += unit) {
+          for (var dx = x + unit * 0.5; dx < x + w - dot; dx += unit) m.fillRect(dx, dy, dot, dot);
+        }
+      } else {
+        m.strokeStyle = hexA(accent, texture.indexOf('glass') >= 0 || texture.indexOf('neon') >= 0 ? 0.34 : 0.21);
+        m.lineWidth = fine;
+        for (var gx = x + unit; gx < x + w; gx += unit) {
+          m.beginPath(); m.moveTo(gx, y + 1); m.lineTo(gx, y + h - 1); m.stroke();
+        }
+        for (var gy = y + unit; gy < y + h; gy += unit) {
+          m.beginPath(); m.moveTo(x + 1, gy); m.lineTo(x + w - 1, gy); m.stroke();
+        }
+        if (texture.indexOf('glass') >= 0) {
+          m.fillStyle = 'rgba(175, 220, 235, 0.22)';
+          for (var wx = x + unit * 0.18; wx < x + w - unit * 0.18; wx += unit) {
+            m.fillRect(wx, y + unit * 0.16, Math.max(2, unit * 0.22), Math.max(2, unit * 0.44));
+          }
+        }
+      }
+
+      // Небольшие крыши-надстройки — повторяемая геометрия, а не шумовые пятна.
+      if (w > 26 && h > 26 && !cube) {
+        var ventW = Math.max(3, Math.min(10, unit * 0.22));
+        var ventH = Math.max(3, Math.min(8, unit * 0.18));
+        var seed = Math.abs(Math.round(building.x * 7 + building.y * 13));
+        var vents = 1 + seed % 3;
+        m.fillStyle = 'rgba(12, 18, 22, 0.42)';
+        for (var v = 0; v < vents; v++) {
+          var vx = x + unit * (0.4 + (v % 3) * 0.72);
+          var vy = y + h * (0.3 + ((seed + v) % 4) * 0.12);
+          if (vx + ventW < x + w && vy + ventH < y + h) m.fillRect(vx, vy, ventW, ventH);
+        }
+      }
+      m.strokeStyle = cube ? hexA(accent, 0.74) : 'rgba(0, 0, 0, 0.48)';
+      m.lineWidth = cube ? Math.max(1.5, zoom * 2.2) : Math.max(1, zoom);
+      m.strokeRect(x + 0.5, y + 0.5, Math.max(0, w - 1), Math.max(0, h - 1));
+      if (cube) {
+        m.fillStyle = 'rgba(255, 255, 255, 0.82)';
+        m.font = '800 ' + Math.max(12, Math.round(20 * zoom)) + 'px system-ui, sans-serif';
+        m.textAlign = 'center'; m.textBaseline = 'middle';
+        m.fillText('GTR', x + w / 2, y + h / 2);
+        m.textAlign = 'start'; m.textBaseline = 'alphabetic';
+      }
+    }
+
     function renderTopDown(sc, canvas, opts) {
       if (!canvas || !sc.world) return;
       var m = canvas.getContext('2d');
       var o = opts || {};
       var W = canvas.width, H = canvas.height;
-      /* Масштаб вида сверху. Первый вариант (0.42 px/м на device-px)
-         показывал 1400 м — кварталы читались пустыми плитами. Теперь
-         видно ~600 м: дома, дороги и крысы различимы. */
-      var zoom = o.zoom || (W / 620);
+      var pixelRatio = canvas.clientWidth > 0 ? W / canvas.clientWidth : 1;
+      /* Игровой цикл передаёт постоянный zoom, зависящий только от размера
+         экрана. Fallback для отдельных рендер-тестов тоже фиксирован и не
+         зависит от положения камеры или координаты Y. */
+      var zoom = o.zoom || (W / 2000);
       var size = sc.world.size;
       var camX = o.camX != null ? o.camX : (sc.player ? sc.player.x : size / 2);
       var camY = o.camY != null ? o.camY : (sc.player ? sc.player.y : size / 2);
 
       function px(x) { return (x - camX) * zoom + W / 2; }
       function py(y) { return (y - camY) * zoom + H / 2; }
+      var worldPad = 260;
+      var viewLeft = camX - W / (2 * zoom) - worldPad;
+      var viewRight = camX + W / (2 * zoom) + worldPad;
+      var viewTop = camY - H / (2 * zoom) - worldPad;
+      var viewBottom = camY + H / (2 * zoom) + worldPad;
 
       // асфальт с лёгкой зернистостью — тёмная плита читается как земля
       // асфальт — это и есть улицы: тёмная подложка, кварталы светлее
       m.fillStyle = '#1f272b';
       m.fillRect(0, 0, W, H);
 
-      // кварталы: подложка под дома — сразу читается сетка города
-      var blockStep = size / 13;
-      var gx0 = Math.floor((camX - W / 2 / zoom) / blockStep) - 1;
-      var gx1 = Math.ceil((camX + W / 2 / zoom) / blockStep) + 1;
-      var gy0 = Math.floor((camY - H / 2 / zoom) / blockStep) - 1;
-      var gy1 = Math.ceil((camY + H / 2 / zoom) / blockStep) + 1;
-      for (var gx = gx0; gx <= gx1; gx++) {
-        for (var gy = gy0; gy <= gy1; gy++) {
-          var bx = gx * blockStep + 60, by = gy * blockStep + 60;
-          var bw2 = (blockStep - 120) * zoom, bh2 = (blockStep - 120) * zoom;
-          var X0 = px(bx), Y0 = py(by);
-          m.fillStyle = '#46525a';
+      // Подложка повторяет дробную 64x64 уличную сетку большого города.
+      var blockStep = sc.world.blockSize || size / (sc.world.gridSize || 13);
+      var blocks = sc.world.blocks || [];
+      selectVisible(blocks, viewLeft, viewTop, viewRight, viewBottom).forEach(function (block) {
+        if (block.kind === 'water') return;
+        var X0 = px(block.x + 34), Y0 = py(block.y + 34);
+        var bw2 = (block.w - 68) * zoom, bh2 = (block.h - 68) * zoom;
+        if (X0 + bw2 < -10 || X0 > W + 10 || Y0 + bh2 < -10 || Y0 > H + 10) return;
+        var blockColor = block.kind === 'park' ? '#315b46' : block.kind === 'yard' ? '#4b514a' : '#46525a';
+        m.fillStyle = blockColor;
+        m.fillRect(X0, Y0, bw2, bh2);
+        if (block.kind === 'park') {
+          m.fillStyle = hexA(block.accent || '#7ee08a', 0.12);
           m.fillRect(X0, Y0, bw2, bh2);
-          // тротуарная кромка квартала — сетка читается как улицы, а не пустота
-          m.strokeStyle = 'rgba(190, 205, 205, 0.10)';
-          m.lineWidth = 1;
-          m.strokeRect(X0 + 0.5, Y0 + 0.5, bw2 - 1, bh2 - 1);
+        }
+        m.strokeStyle = block.kind === 'park' ? 'rgba(160, 220, 165, 0.20)' : 'rgba(190, 205, 205, 0.10)';
+        m.lineWidth = 1;
+        m.strokeRect(X0 + 0.5, Y0 + 0.5, bw2 - 1, bh2 - 1);
+      });
+      if (!blocks.length) {
+        var gx0 = Math.floor((camX - W / 2 / zoom) / blockStep) - 1;
+        var gx1 = Math.ceil((camX + W / 2 / zoom) / blockStep) + 1;
+        var gy0 = Math.floor((camY - H / 2 / zoom) / blockStep) - 1;
+        var gy1 = Math.ceil((camY + H / 2 / zoom) / blockStep) + 1;
+        for (var gx = gx0; gx <= gx1; gx++) {
+          for (var gy = gy0; gy <= gy1; gy++) {
+            var bx = gx * blockStep + 34, by = gy * blockStep + 34;
+            var bw2 = (blockStep - 68) * zoom, bh2 = (blockStep - 68) * zoom;
+            var X = px(bx), Y = py(by);
+            m.fillStyle = '#46525a'; m.fillRect(X, Y, bw2, bh2);
+            m.strokeStyle = 'rgba(190, 205, 205, 0.10)'; m.lineWidth = 1;
+            m.strokeRect(X + 0.5, Y + 0.5, bw2 - 1, bh2 - 1);
+          }
         }
       }
+
+      // Влияние банд — полупрозрачные зоны, не меняющие геометрию кварталов.
+      // Цвет и контроль те же, что на мини-карте и в районном HUD.
+      (sc.world.districts || []).forEach(function (district) {
+        var turf = sc.territory && sc.territory[district.id];
+        if (!turf) return;
+        var faction = CORE.GANGS.filter(function (g) { return g.id === turf.owner; })[0];
+        if (!faction) return;
+        var influence = turf.influence && Number(turf.influence[turf.owner]);
+        var control = Number.isFinite(influence) ? Math.max(0, Math.min(100, influence)) : 60;
+        var cx = px(district.x * size), cy = py(district.y * size);
+        var radius = district.r * size * zoom;
+        m.fillStyle = hexA(faction.color, 0.05 + control / 500);
+        m.beginPath(); m.arc(cx, cy, radius, 0, Math.PI * 2); m.fill();
+        m.strokeStyle = hexA(faction.color, 0.16 + control / 350);
+        m.lineWidth = Math.max(1, 1.5 * zoom);
+        if (sc.districtId === district.id) {
+          m.strokeStyle = 'rgba(255, 209, 102, 0.78)';
+          m.lineWidth = Math.max(2, 2.5 * zoom);
+        }
+        m.stroke();
+      });
 
       // река
       m.fillStyle = '#0e3448';
@@ -1210,9 +1874,12 @@
          раньше квартал закрашивал обочину, и асфальт читался чёрной
          полосой без краёв. Тротуар — двумя тонкими линиями по бокам,
          а не широкой подложкой: подложка лезла на дома. */
-      (sc.world.roads || []).forEach(function (r) {
+      selectVisible(sc.world.roads || [], viewLeft, viewTop, viewRight, viewBottom).forEach(function (r) {
         var x1 = px(r.x1), y1 = py(r.y1), x2 = px(r.x2), y2 = py(r.y2);
         var roadW = Math.max(3, r.width * zoom);
+        var roadPad = roadW + Math.max(3, 9 * zoom);
+        if (Math.max(x1, x2) < -roadPad || Math.min(x1, x2) > W + roadPad ||
+            Math.max(y1, y2) < -roadPad || Math.min(y1, y2) > H + roadPad) return;
         // тротуары
         m.strokeStyle = '#7c8a90';
         m.lineWidth = roadW + Math.max(3, 9 * zoom);
@@ -1237,72 +1904,36 @@
         m.fillRect(px(b.x) - 40 * zoom, py(sc.world.water.top), 80 * zoom, (sc.world.water.bottom - sc.world.water.top) * zoom);
       });
 
-      // парки
-      (sc.world.parks || []).forEach(function (p) {
-        m.fillStyle = 'rgba(60, 110, 70, 0.5)';
-        m.beginPath(); m.arc(px(p.x), py(p.y), p.r * zoom, 0, Math.PI * 2); m.fill();
+      // Парки занимают целые городские кварталы: прямые края, аллеи и скверы.
+      selectVisible(sc.world.parks || [], viewLeft, viewTop, viewRight, viewBottom).forEach(function (p) {
+        if (p.shape === 'square' && p.w && p.h) {
+          var parkX = px(p.x - p.w / 2), parkY = py(p.y - p.h / 2);
+          var parkW = p.w * zoom, parkH = p.h * zoom;
+          m.fillStyle = 'rgba(34, 93, 56, 0.82)';
+          m.fillRect(parkX, parkY, parkW, parkH);
+          m.strokeStyle = 'rgba(151, 207, 135, 0.42)'; m.lineWidth = Math.max(1, zoom);
+          m.strokeRect(parkX + 0.5, parkY + 0.5, Math.max(0, parkW - 1), Math.max(0, parkH - 1));
+          m.strokeStyle = 'rgba(194, 190, 143, 0.46)'; m.lineWidth = Math.max(1, 3 * zoom);
+          m.beginPath(); m.moveTo(parkX + parkW * 0.12, parkY + parkH * 0.5); m.lineTo(parkX + parkW * 0.88, parkY + parkH * 0.5); m.stroke();
+          m.beginPath(); m.moveTo(parkX + parkW * 0.5, parkY + parkH * 0.12); m.lineTo(parkX + parkW * 0.5, parkY + parkH * 0.88); m.stroke();
+        } else {
+          m.fillStyle = 'rgba(60, 110, 70, 0.5)';
+          m.beginPath(); m.arc(px(p.x), py(p.y), p.r * zoom, 0, Math.PI * 2); m.fill();
+        }
       });
 
-      // дома: крыша + тень + кондиционеры
-      (sc.world.buildings || []).forEach(function (b) {
-        var x = px(b.x), y = py(b.y), w = b.w * zoom, h = b.h * zoom;
-        if (x + w < -20 || x > W + 20 || y + h < -20 || y > H + 20) return;
-        m.fillStyle = 'rgba(0, 0, 0, 0.28)';
-        m.fillRect(x + 3 * zoom, y + 3 * zoom, w, h);
-        var tone = ['#8a8f86', '#9a9c90', '#7d857f', '#a5a89a'][Math.abs(Math.round(b.x + b.y)) % 4];
-        var roof = m.createLinearGradient(x, y, x + w, y + h);
-        roof.addColorStop(0, tone);
-        roof.addColorStop(1, mix(tone, '#1e2a30', 0.45));
-        m.fillStyle = roof;
-        m.fillRect(x, y, w, h);
-        // скат крыши: диагональ по светлой кромке
-        m.strokeStyle = 'rgba(255, 255, 255, 0.12)';
-        m.lineWidth = Math.max(1, 2 * zoom);
-        m.beginPath();
-        m.moveTo(x + 2, y + h * 0.5);
-        m.lineTo(x + w * 0.5, y + 2);
-        m.stroke();
-        m.strokeStyle = 'rgba(0, 0, 0, 0.35)';
-        m.lineWidth = 1;
-        m.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
-        // кондиционеры на крыше — признак жилого дома
-        if (w > 8 && h > 8) {
-          m.fillStyle = 'rgba(200, 210, 210, 0.22)';
-          var step = Math.max(14, 34 * zoom);
-          for (var ax = x + step * 0.5; ax < x + w - 4; ax += step) {
-            m.fillRect(ax, y + h * 0.3, Math.max(2, 5 * zoom), Math.max(2, 5 * zoom));
-          }
-        }
-        /* Пристройки: во дворе у каждого дома — склад или гараж. Один
-           дом на квартал выглядел одинокой плитой; два-три объёма дают
-           «город», а не набор коробок. */
-        var rnd = CORE.rng(Math.round(b.x * 7 + b.y * 13));
-        var annexes = rnd.next() > 0.35 ? 1 : 2;
-        for (var an = 0; an < annexes; an++) {
-          var aw = (0.22 + rnd.next() * 0.22) * w;
-          var ah = (0.22 + rnd.next() * 0.26) * h;
-          var side = rnd.next() > 0.5;
-          var ax2 = side ? x + w + Math.max(1, 3 * zoom) : x - aw - Math.max(1, 3 * zoom);
-          var ay2 = y + (0.2 + rnd.next() * 0.55) * (h - ah);
-          if (ax2 + aw < x - w || ax2 > x + w * 2) { /* не улетаем далеко */ }
-          m.fillStyle = 'rgba(0, 0, 0, 0.2)';
-          m.fillRect(ax2 + 2 * zoom, ay2 + 2 * zoom, aw, ah);
-          m.fillStyle = mix(tone, '#2a3438', 0.35);
-          m.fillRect(ax2, ay2, aw, ah);
-          m.strokeStyle = 'rgba(0, 0, 0, 0.3)';
-          m.lineWidth = 1;
-          m.strokeRect(ax2 + 0.5, ay2 + 0.5, aw - 1, ah - 1);
-        }
-        // номер дома у входа
-        if (w > 40 && h > 40) {
-          m.fillStyle = 'rgba(255, 209, 102, 0.7)';
-          m.font = '700 ' + Math.max(8, Math.round(9 * zoom * 2)) + 'px system-ui, sans-serif';
-          m.fillText(String(Math.abs(Math.round(b.x / 10)) % 900 + 1), x + 4, y + h - 5);
-        }
+      // Блочный город: кубические крыши с повторяемыми геометрическими текстурами.
+      selectVisible(sc.world.buildings || [], viewLeft, viewTop, viewRight, viewBottom).forEach(function (building) {
+        var x = px(building.x), y = py(building.y);
+        var w = building.w * zoom, h = building.h * zoom;
+        var cube = building.form === 'landmark-cube';
+        var extra = cube ? Math.max(30, (building.cubeDepth || 80) * zoom) : Math.max(8, 8 * zoom);
+        if (x + w + extra < -20 || x - extra > W + 20 || y + h + extra < -20 || y - extra > H + 20) return;
+        drawGeometricBuilding(m, building, x, y, w, h, zoom);
       });
 
       // деревья
-      (sc.world.trees || []).forEach(function (t) {
+      selectVisible(sc.world.trees || [], viewLeft, viewTop, viewRight, viewBottom).forEach(function (t) {
         var x = px(t.x), y = py(t.y);
         if (x < -10 || x > W + 10 || y < -10 || y > H + 10) return;
         var tr = Math.max(2.5, (t.r || 14) * zoom * 1.1);
@@ -1313,7 +1944,7 @@
       });
 
       // точки интереса: иконки цветом типа
-      (sc.world.pois || []).forEach(function (p) {
+      selectVisible(sc.world.pois || [], viewLeft, viewTop, viewRight, viewBottom).forEach(function (p) {
         var x = px(p.x), y = py(p.y);
         if (x < -20 || x > W + 20 || y < -20 || y > H + 20) return;
         var c = POI_COLORS[p.type] || '#ffd166';
@@ -1337,92 +1968,58 @@
         }
       });
 
-      /* Машины на проспектах и пешеходы на тротуарах. Без них город
-         сверху выглядит пустой схемой. Всё считается от времени и
-         координаты дороги — состояние не хранится, жизнь бесплатна. */
-      var t = sc.simSec || 0;
-      (sc.world.roads || []).forEach(function (road, ri) {
-        if (road.kind !== 'avenue') return;
-        var carsOnRoad = 5;
-        for (var c = 0; c < carsOnRoad; c++) {
-          var speed = 26 + (ri % 3) * 9;
-          var dir = (ri + c) % 2 ? 1 : -1;
-          var len = Math.hypot(road.x2 - road.x1, road.y2 - road.y1);
-          var travel = ((t * speed + c * 137 + ri * 311) % len + len) % len;
-          var u = dir > 0 ? travel / len : 1 - travel / len;
-          var cx2 = road.x1 + (road.x2 - road.x1) * u;
-          var cy2 = road.y1 + (road.y2 - road.y1) * u;
-          // сдвиг в полосу: вправо от направления движения
-          var nx = -(road.y2 - road.y1) / (len || 1);
-          var ny = (road.x2 - road.x1) / (len || 1);
-          cx2 += nx * 14 * dir; cy2 += ny * 14 * dir;
-          var X = px(cx2), Y = py(cy2);
-          if (X < -20 || X > W + 20 || Y < -20 || Y > H + 20) continue;
-          var carCol = ['#c95b5b', '#5b8ec9', '#c9b25b', '#d8dce0', '#6b6f78'][(ri + c) % 5];
-          var cw = Math.max(5, 34 * zoom), chh = Math.max(4, 16 * zoom);
-          var vertical = Math.abs(road.x2 - road.x1) < 1;
-          m.save();
-          m.translate(X, Y);
-          if (!vertical) m.rotate(Math.PI / 2);
-          m.fillStyle = carCol;
-          m.strokeStyle = 'rgba(10, 16, 20, 0.55)';
-          m.lineWidth = Math.max(1, 1.5 * zoom);
-          m.beginPath();
-          var rr = 2 * zoom;
-          m.moveTo(-cw / 2 + rr, -chh / 2);
-          m.lineTo(cw / 2 - rr, -chh / 2);
-          m.quadraticCurveTo(cw / 2, -chh / 2, cw / 2, -chh / 2 + rr);
-          m.lineTo(cw / 2, chh / 2 - rr);
-          m.quadraticCurveTo(cw / 2, chh / 2, cw / 2 - rr, chh / 2);
-          m.lineTo(-cw / 2 + rr, chh / 2);
-          m.quadraticCurveTo(-cw / 2, chh / 2, -cw / 2, chh / 2 - rr);
-          m.lineTo(-cw / 2, -chh / 2 + rr);
-          m.quadraticCurveTo(-cw / 2, -chh / 2, -cw / 2 + rr, -chh / 2);
-          m.fill();
-          m.stroke();
-          // фары-точки
-          m.fillStyle = 'rgba(255, 240, 190, 0.85)';
-          m.fillRect(cw / 2 - 1.5, -chh / 2 + 1, 1.5, 1.5);
-          m.fillRect(cw / 2 - 1.5, chh / 2 - 2.5, 1.5, 1.5);
-          m.restore();
-        }
+      /* Процедурный трафик: один источник координат для карты и аудио. */
+      var traffic = Array.isArray(sc.trafficCars) ? sc.trafficCars : trafficCarsAt(sc.world, sc.simSec || 0);
+      traffic.forEach(function (car) {
+        var X = px(car.x), Y = py(car.y);
+        var carL = Math.max(22 * pixelRatio, 68 * zoom), carW = Math.max(11 * pixelRatio, 36 * zoom);
+        if (X < -carL || X > W + carL || Y < -carL || Y > H + carL) return;
+        drawTopDownCar(m, { x: X, y: Y, angle: car.angle, color: car.color }, zoom, pixelRatio);
       });
-
-      // чужие крысы
-      (sc.remotes || []).forEach(function (r) {
-        var x = px(r.x), y = py(r.y);
-        m.fillStyle = '#45e0c8';
-        m.beginPath(); m.arc(x, y, 4, 0, Math.PI * 2); m.fill();
-        m.strokeStyle = 'rgba(69, 224, 200, 0.5)';
-        m.lineWidth = 1;
-        m.beginPath(); m.arc(x, y, 7, 0, Math.PI * 2); m.stroke();
+      (sc.parkedCars || []).forEach(function (car) {
+        var X = px(car.x), Y = py(car.y);
+        if (X < -80 * pixelRatio || X > W + 80 * pixelRatio || Y < -80 * pixelRatio || Y > H + 80 * pixelRatio) return;
+        drawTopDownCar(m, { x: X, y: Y, angle: car.angle, color: car.color }, zoom, pixelRatio);
       });
-
-      // своя крыса: светящаяся точка с направлением
-      if (sc.player) {
-        var x = px(sc.player.x), y = py(sc.player.y);
-        var g = m.createRadialGradient(x, y, 0, x, y, 26);
-        g.addColorStop(0, 'rgba(255, 209, 102, 0.55)');
-        g.addColorStop(1, 'rgba(255, 209, 102, 0)');
-        m.fillStyle = g;
-        m.beginPath(); m.arc(x, y, 26, 0, Math.PI * 2); m.fill();
-        m.fillStyle = '#ffd166';
-        m.beginPath(); m.arc(x, y, 5, 0, Math.PI * 2); m.fill();
-        m.strokeStyle = 'rgba(255, 233, 179, 0.9)';
-        m.lineWidth = 2;
-        m.beginPath(); m.arc(x, y, 9, 0, Math.PI * 2); m.stroke();
-        // морда — куда смотрит крыса
-        var fx = (sc.player.facing === -1 ? -1 : 1) * 11;
-        m.fillStyle = '#fff6dc';
-        m.beginPath(); m.moveTo(x + fx, y); m.lineTo(x + fx * 0.45, y - 4); m.lineTo(x + fx * 0.45, y + 4); m.closePath(); m.fill();
+      (sc.police || []).forEach(function (car) {
+        var X = px(car.x), Y = py(car.y);
+        if (X < -80 * pixelRatio || X > W + 80 * pixelRatio || Y < -80 * pixelRatio || Y > H + 80 * pixelRatio) return;
+        drawTopDownCar(m, {
+          x: X, y: Y, angle: car.angle, color: car.color,
+          police: true, flash: sc.simSec || 0,
+        }, zoom, pixelRatio);
+      });
+      if (sc.vehicle) {
+        var ownX = px(sc.vehicle.x), ownY = py(sc.vehicle.y);
+        drawTopDownCar(m, {
+          x: ownX, y: ownY, angle: sc.vehicle.angle,
+          color: sc.vehicle.color,
+        }, zoom, pixelRatio);
+      }
+      if (sc.nearVehicle) {
+        var nearX = px(sc.nearVehicle.x), nearY = py(sc.nearVehicle.y);
+        m.strokeStyle = 'rgba(255, 209, 102, 0.9)';
+        m.lineWidth = Math.max(1.5, 2 * zoom);
+        m.beginPath(); m.arc(nearX, nearY, Math.max(20 * pixelRatio, 46 * zoom), 0, Math.PI * 2); m.stroke();
       }
 
-      /* Верхняя строка кадра: масштаб и — если стоим у двери — что это
-         за дверь. В виде сверху у игрока нет подписей вокруг POI, и
-         единственная зацепка «куда идти» — вот эта строка. */
-      m.fillStyle = 'rgba(255, 255, 255, 0.35)';
+      // Другие крысы: цельный top-down спрайт и имя вместо одинокой точки.
+      (sc.remotes || []).forEach(function (r) {
+        var x = px(r.x), y = py(r.y);
+        if (x < -40 || x > W + 40 || y < -40 || y > H + 40) return;
+        drawTopDownRat(m, x, y, zoom * 0.88, r, false, pixelRatio);
+      });
+
+      // Пешком — крыса; в машине — отдельный спрайт кузова.
+      if (sc.player && !sc.vehicle) {
+        drawTopDownRat(m, px(sc.player.x), py(sc.player.y), zoom, sc.player, true, pixelRatio);
+      }
+
+      /* Подпись района карты и ближайшей точки интереса; розыск и скорость
+         выводятся отдельным доступным HUD-элементом поверх canvas. */
+      m.fillStyle = 'rgba(255, 255, 255, 0.48)';
       m.font = '600 11px system-ui, sans-serif';
-      m.fillText('Вид сверху · ' + Math.round(1 / zoom) + ' м/px', 10, 18);
+      m.fillText('GTR · карта сверху', 10, 18);
       if (sc.nearPoi && sc.nearPoi.name) {
         m.fillStyle = 'rgba(255, 209, 102, 0.92)';
         m.font = '700 12px system-ui, sans-serif';
@@ -1435,6 +2032,7 @@
       resize: resize,
       render: render,
       renderTopDown: renderTopDown,
+      trafficCars: trafficCarsAt,
       renderMinimap: renderMinimap,
       toScreen: toScreen,
       depthScale: depthScale,

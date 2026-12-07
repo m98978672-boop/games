@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>GTR · Grand Theft Rat — онлайн-город крыс: работа, банды, бизнесы и выборы за секунду</title>
-<meta name="description" content="GTR · Grand Theft Rat — онлайн-проект в Telegram: большая процедурная карта, свободное перемещение крысы по городу, работа, выживание, еда, розыск, банды, ограбления, бизнесы и уникальный генератор выборов, один из которых исчезает за секунду.">
+<title>GTR · Grand Theft Rat — город сверху: машины, погони, банды и выборы</title>
+<meta name="description" content="GTR · Grand Theft Rat — городская игра сверху: угоняй и води машины, уходи от полицейской погони, исследуй районы, работай, выживай и играй с другими крысами.">
 <meta name="theme-color" content="#0b0d0c">
 <meta property="og:type" content="website">
 <meta property="og:title" content="GTR · Grand Theft Rat">
@@ -13,7 +13,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b0d0c'/%3E%3Ccircle cx='12' cy='11' r='4.5' fill='%23ffd166'/%3E%3Ccircle cx='21' cy='11' r='4.5' fill='%23ffd166'/%3E%3Ccircle cx='16' cy='18' r='6' fill='%23c9c2b4'/%3E%3Ccircle cx='19.5' cy='17' r='1.4' fill='%23ff4d6d'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="topdown">
 
 <!-- ============ Загрузочный экран ============ -->
 <section class="boot-screen" id="boot-screen" aria-label="Загрузка GTR">
@@ -45,7 +45,7 @@
 </section>
 
 <!-- ============ Игровое поле ============ -->
-<canvas id="game" aria-label="GTR: управляй крысой стрелками / WASD, действуй кнопкой E"></canvas>
+<canvas id="game" aria-hidden="true"></canvas>
 <div class="vignette" aria-hidden="true"></div>
 <div class="rain-layer" aria-hidden="true"></div>
 
@@ -80,6 +80,7 @@
   <div class="hud-actions">
     <div class="district-chip" id="hud-district">Портовый</div>
     <div class="engine-hud-slot" data-engine-badge aria-label="Движок игры"></div>
+    <button class="icon-btn" id="btn-city-map" title="Большая карта города · M" aria-label="Открыть карту города">🗺️</button>
     <button class="icon-btn" id="btn-char" title="Персонаж и аксессуары" aria-label="Персонаж">👒</button>
     <button class="icon-btn" id="btn-sound" title="Звук" aria-label="Звук">🔊</button>
     <button class="icon-btn" id="btn-menu" title="Меню" aria-label="Меню">☰</button>
@@ -89,6 +90,34 @@
 <aside class="minimap-wrap">
   <canvas id="minimap" width="220" height="220" aria-label="Мини-карта города"></canvas>
   <div class="minimap-label" id="hud-clock">18:40 · ночь</div>
+  <div class="territory-label" id="hud-territory" aria-live="polite">🐀 Хвостатые · контроль 60%</div>
+</aside>
+
+<section class="city-map-overlay" id="city-map-overlay" hidden>
+  <button class="city-map-shade" id="city-map-shade" aria-label="Закрыть карту"></button>
+  <div class="city-map-window" role="dialog" aria-modal="true" aria-labelledby="city-map-title">
+    <header class="city-map-head">
+      <div>
+        <p class="city-map-kicker">GTR · CITY GRID 64 × 64</p>
+        <h2 id="city-map-title">Карта Порт-Крыс</h2>
+        <p>Районы · автомагистрали · мосты · точки интереса</p>
+      </div>
+      <button class="icon-btn" id="city-map-close" aria-label="Закрыть карту">✕</button>
+    </header>
+    <canvas id="city-map" width="960" height="960" aria-label="Большая карта города с кварталами и районами"></canvas>
+    <footer class="city-map-legend">
+      <span><i class="legend-road"></i>магистраль</span>
+      <span><i class="legend-water"></i>река</span>
+      <span><i class="legend-building"></i>здания</span>
+      <span><i class="legend-player"></i>ты здесь</span>
+      <kbd>M</kbd><span>закрыть</span>
+    </footer>
+  </div>
+</section>
+
+<aside class="drive-status" id="drive-status" hidden aria-label="Уровень розыска и скорость автомобиля">
+  <b id="drive-wanted"></b>
+  <span id="drive-speed"></span>
 </aside>
 
 <div class="quest-card" id="quest-card">
@@ -106,12 +135,8 @@
 
 <div class="touch-stick" id="touch-stick" aria-hidden="true"><div class="knob"></div></div>
 
-<!-- Вид сверху: второй canvas, тот же мир и та же крыса -->
-<canvas id="topdown" aria-label="Карта города сверху"></canvas>
-<button class="view-toggle" id="btn-view" type="button" aria-label="Переключить вид">
-  <span class="view-ico">🗺</span>
-  <span class="view-label">Вид сверху</span>
-</button>
+<!-- Основной 2D-мир сверху: свободное движение по обеим координатам -->
+<canvas id="topdown" aria-label="GTR: город сверху, пешком и за рулём — WASD / стрелки или джойстик"></canvas>
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
@@ -202,6 +227,7 @@
   </header>
   <div class="panel-body">
     <button class="menu-link" id="menu-char">👒 Персонаж и аксессуары</button>
+    <button class="menu-link" id="menu-sound" type="button" aria-pressed="true"><span id="menu-sound-label">🔊 Звук двигателя</span><small id="menu-sound-state">вкл</small></button>
     <button class="menu-link" data-menu="players">🐀 Кто в городе <small id="menu-online">0</small></button>
     <button class="menu-link" data-menu="howto">❓ Как играть</button>
     <button class="menu-link" data-menu="reset">🧹 Начать новый день</button>
@@ -218,11 +244,16 @@
     <button class="icon-btn" id="howto-close" aria-label="Закрыть">✕</button>
   </header>
   <div class="panel-body howto">
-    <p><b>Движение.</b> WASD / стрелки или джойстик на телефоне. Город показан сбоку, как в уличном боевике: ←/→ идти по улице, ↑/↓ — вглубь квартала. Через реку — только по мостам (на мини-карте видно).</p>
+    <p><b>Пешком.</b> WASD / стрелки или джойстик: свободное движение по X/Y, без ускорения на диагонали. Дома и река блокируют путь; через воду — только по мостам.</p>
+    <p><b>Большая карта.</b> Клавиша <kbd>M</kbd> или кнопка 🗺️ открывает план всего города: 64 × 64 квартала с переменной шириной, 18 подписанных местностей, река, пять мостов, улицы и точки интереса. Просмотр карты ставит игру на паузу; это не меняет игровой масштаб.</p>
+    <p><b>Городские кварталы.</b> У портовых складов, жилых домов, рынка, клубной полосы, башен Даунтауна и промзоны разные планировки и геометрические фактуры. Большой монолит — ориентир; здания не масштабируются при движении камеры.</p>
+    <p><b>Угон и вождение.</b> Подойди к движущейся машине на проспекте и нажми <kbd>E</kbd> или большую кнопку. За рулём: <kbd>W</kbd>/<kbd>↑</kbd> газ, <kbd>S</kbd>/<kbd>↓</kbd> тормоз и задний ход, <kbd>A</kbd>/<kbd>D</kbd> или <kbd>←</kbd>/<kbd>→</kbd> поворот. На телефоне используй джойстик и контекстную кнопку. После угона растёт розыск; столкновение с машиной на скорости тоже привлечёт полицию.</p>
+    <p><b>Погоня.</b> Патруль ищет тебя по уровню 🚨. Уходи от машин полиции и не попадайся: при задержании теряешь 20% наличных и автомобиль. Спрячься и пережди розыск; свою оставленную машину можно забрать обратно.</p>
     <p><b>Персонаж.</b> Кнопка 👒 в углу или пункт меню «Персонаж»: шкура, шляпа, очки, шарф, рюкзак и предмет в руке. Купленные вещи остаются, перекрашиваются бесплатно. Твой образ видят все в городе.</p>
+    <p><b>Районы и банды.</b> На мини-карте цвет показывает, кто держит район. Работы дают +14 влияния, угон — +12, удачные дела — +22, покупка бизнеса — +24. Набери перевес над хозяевами — район перейдёт твоей банде за бонус ₽250 и уважение. На своей территории работа оплачивается на 12% лучше, еда дешевле на 10%, розыск спадает быстрее; преступления в чужом районе рискованнее.</p>
     <p><b>Действия.</b> Подойди к значку и нажми <kbd>E</kbd> (на телефоне — большая кнопка внизу): работа, еда, банк, дела, бизнес, штаб банды.</p>
     <p><b>Выживание.</b> Шкала 🍕 падает со временем. Голодный теряешь здоровье и деньги на лечение. ⚡ энергия нужна для работы и дел — отсыпайся в ночлежке.</p>
-    <p><b>Розыск.</b> 🚨 растёт от тёмных дел. Сними его в прачечной (купи бизнес) или переждав ночь дома.</p>
+    <p><b>Розыск.</b> 🚨 растёт от дел и угона. Патруль будет преследовать тебя; оторвись, пережди розыск или погаси его в банке.</p>
     <p><b>Выбор за секунду.</b> Иногда прямо на улице появляется выбор: один из вариантов существует ровно 1 секунду (иногда правильный ответ — «не лезть»). Уникальность гарантирует алгоритм: seed = район + вид выбора + твой профиль.</p>
     <p><b>Экономика.</b> Работа → еда → банк (укрыться от грабежа) → бизнесы (пассивный доход) → уважение района.</p>
   </div>
@@ -234,6 +265,7 @@
 
 <!-- ============ Ядро и мир: одинаковые в браузере, на сервере и в тестах ============ -->
 <script src="src/core.js"></script>
+<script src="src/territory.js"></script>
 <script src="src/world.js"></script>
 <script src="src/net.js"></script>
 <script src="src/ui.js"></script>

@@ -155,7 +155,7 @@
 
   // ---------------------------------------------------------------- карта
   var MAP = {
-    size: 16000,
+    size: 32000,
     waterLine: 0.545,
     waterDepth: 0.075,
     districts: [
@@ -192,6 +192,25 @@
   function blockedByBuilding(x, y, buildings, pad) {
     if (!buildings || !buildings.length) return false;
     var r = pad == null ? 14 : pad;
+    var index = buildings.spatialIndex;
+    if (index && index.cellSize && index.buckets) {
+      var reach = Math.ceil(r / index.cellSize) + 1;
+      var cx = Math.floor(x / index.cellSize), cy = Math.floor(y / index.cellSize);
+      var seen = new Set();
+      for (var gx = cx - reach; gx <= cx + reach; gx++) {
+        for (var gy = cy - reach; gy <= cy + reach; gy++) {
+          var bucket = index.buckets[gx + ':' + gy] || [];
+          for (var bi = 0; bi < bucket.length; bi++) {
+            var candidate = bucket[bi];
+            if (seen.has(candidate)) continue;
+            seen.add(candidate);
+            if (x > candidate.x - r && x < candidate.x + candidate.w + r &&
+                y > candidate.y - r && y < candidate.y + candidate.h + r) return true;
+          }
+        }
+      }
+      return false;
+    }
     for (var i = 0; i < buildings.length; i++) {
       var b = buildings[i];
       if (x > b.x - r && x < b.x + b.w + r && y > b.y - r && y < b.y + b.h + r) return true;
