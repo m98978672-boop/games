@@ -8,22 +8,109 @@ permissions:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
-      - name: probe
+      - name: end-to-end
         run: |
-          {
-          echo "=== app.py ==="
-          curl -sS -o HY21_INFO.json -w "HY21_INFO_HTTP=%{http_code} SIZE=%{size_download}\n" -m 45 https://tencent-hunyuan3d-2-1.hf.space/info
-          curl -sS -o TRELLIS2_APP.py -w "TRELLIS2_APP_HTTP=%{http_code} SIZE=%{size_download}\n" -m 45 https://huggingface.co/spaces/microsoft/TRELLIS.2/raw/main/app.py
-          wc -l TRELLIS2_APP.py
-          echo "=== defs & gpu decorators ==="
-          grep -n -E "def |@spaces|GPU|api_name|queue|concurrency" TRELLIS2_APP.py | head -60
-          } > PROBE-RESULT.txt 2>&1
-          cat PROBE-RESULT.txt
+          python3 -m pip install --quiet pillow requests
+          python3 - << 'PY'
+          from PIL import Image, ImageDraw
+          img = Image.new('RGB', (512, 512), (255, 255, 255))
+          d = ImageDraw.Draw(img)
+          d.rounded_rectangle([140, 170, 330, 420], radius=28, fill=(206, 60, 60), outline=(120, 20, 20), width=6)
+          d.ellipse([320, 230, 445, 360], fill=(206, 60, 60), outline=(120, 20, 20), width=6)
+          d.ellipse([355, 262, 410, 328], fill=(255, 255, 255), outline=(120, 20, 20), width=6)
+          img.save('mug.png')
+          PY
+          python3 - << 'PY' > PROBE-RESULT.txt 2>&1
+          import requests, json, time, sys
+          H = 'https://microsoft-trellis-2.hf.space'
+          def call(api, data, wait_budget=270, label=''):
+              r = requests.post(H + '/gradio_api/call/' + api, json={'data': data}, timeout=40)
+              print(label, 'CALL_HTTP', r.status_code, 'RESP', r.text[:120])
+              if r.status_code != 200:
+                  return None, 'call http %s' % r.status_code
+              eid = r.json().get('event_id')
+              if not eid:
+                  return None, 'no event_id'
+              budget = time.time() + wait_budget
+              buf = ''
+              while time.time() < budget:
+                  try:
+                      with requests.get(H + '/gradio_api/call/' + api + '/' + eid, stream=True, timeout=60) as resp:
+                          for chunk in resp.iter_content(chunk_size=4096, decode_unicode=True):
+                              buf += chunk or ''
+                              if 'event: complete' in buf or 'event: error' in buf:
+                                  break
+                  except requests.exceptions.RequestException as e:
+                      buf += '\nREQ_EXC %s\n' % e
+                  if 'event: complete' in buf or 'event: error' in buf:
+                      break
+                  time.sleep(2)
+              tail = buf[-2000:]
+              print(label, 'SSE_TAIL:', tail.replace('\n', ' | ')[:1500])
+              if 'event: complete' in buf:
+                  payload = buf[buf.rfind('event: complete'):].split('data:', 1)[1].strip()
+                  try:
+                      return json.loads(payload), None
+                  except Exception as e:
+                      return None, 'parse %s' % e
+              return None, 'error event or timeout: ' + tail[-300:]
+          
+          imgfile = {'files': ('mug.png', open('mug.png', 'rb'), 'image/png')}
+          r = requests.post(H + '/gradio_api/upload', files=imgfile, timeout=90)
+          print('UPLOAD', r.status_code, r.text[:200])
+          server_path = r.json()[0]
+          
+          out, err = call('start_session', [], wait_budget=30, label='SESSION')
+          print('SESSION_ERR', err)
+          
+          imgdata = {'path': server_path, 'orig_name': 'mug.png', 'meta': {'_type': 'gradio.ImageData'}}
+          out, err = call('preprocess_image', [imgdata], wait_budget=180, label='PREPROC')
+          print('PREPROC_ERR', err)
+          if out is None:
+              print('STOP: preprocess failed')
+              sys.exit(0)
+          pre = out[0]
+          print('PREPROC_OUT_PATH', pre.get('path'), 'URL', pre.get('url'))
+          
+          out, err = call('start_generation', [True, 0], wait_budget=30, label='STARTGEN')
+          print('STARTGEN_ERR', err, 'OUT', out)
+          seed = 0
+          if isinstance(out, list) and out:
+              try: seed = int(out[0])
+              except Exception: pass
+          print('SEED', seed)
+          
+          data = [pre, seed, '1024',
+                  7.5, 0.7, 12, 5.0,
+                  7.5, 0.5, 12, 3.0,
+                  1.0, 0.0, 12, 3.0,
+                  300000, 2048]
+          t0 = time.time()
+          out, err = call('generate_glb', data, wait_budget=560, label='GEN')
+          print('GEN_SECS', round(time.time() - t0, 1))
+          print('GEN_ERR', err)
+          if out is None:
+              print('STOP: generate failed')
+              sys.exit(0)
+          print('GEN_OUT', json.dumps(out)[:600])
+          glb = out[0] if isinstance(out, list) else out
+          url = glb.get('url') or glb.get('path')
+          print('GLB_URL', url)
+          if url:
+              if url.startswith('/'):
+                  full = H + url
+              elif url.startswith('http'):
+                  full = url
+              else:
+                  full = H + '/gradio_api/file=' + url
+              r = requests.get(full, timeout=180)
+              print('GLB_HTTP', r.status_code, 'BYTES', len(r.content), 'MAGIC', r.content[:4])
+          PY
           git config user.email "probe@users.noreply.github.com"
           git config user.name "probe-bot"
-          git add PROBE-RESULT.txt HY21_INFO.json TRELLIS2_APP.py
-          git commit -m "probe result 5: app.py TRELLIS.2 + /info Hunyuan (временно)" || true
+          git add PROBE-RESULT.txt
+          git commit -m "probe result 6: полный e2e по-настоящему (временно)" || true
           git push origin HEAD:arena/cff02126-games || true
