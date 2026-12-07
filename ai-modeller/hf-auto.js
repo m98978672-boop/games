@@ -324,7 +324,15 @@
     } catch (err) {
       hideProgress();
       var msg = err && err.message ? err.message : String(err);
-      setStatus('Не получилось: ' + msg + '. Запасной путь — живое окно ниже на этой странице или кнопка «Открыть в новой вкладке ↗» (если в вашей сети Hugging Face закрыт, эта вкладка тоже не откроется — тогда просто подождите, пока вернётся доступ, или напишите автору).', true);
+      setStatus('Не получилось: ' + msg + '. Обычно это значит, что бесплатный Space временно не отвечает. Рабочий путь: бесплатный ключ Tripo3D (текстуры в .GLB), 2 минуты без карты — ', true);
+      var el = $('auto-status');
+      if (el) {
+        var a = document.createElement('a');
+        a.href = '#key';
+        a.textContent = '→ как получить ключ';
+        a.className = 'auto-status-link';
+        el.appendChild(a);
+      }
     } finally {
       running = false;
       if (makeBtn) makeBtn.disabled = false;
