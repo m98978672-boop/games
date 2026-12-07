@@ -60,12 +60,13 @@ rat-city/
 │   ├── world.js          процедурный мир: дороги, река, мосты, здания, POI
 │   ├── avatar.js         стикмен-крыса: каталог аксессуаров, нормализация, отрисовка
 │   ├── renderer2d.js     мир сбоку: параллакс, фасады, сортировка по глубине, свет
-│   ├── net.js            WebSocket-клиент + офлайн-fallback
+│   ├── net.js            WebSocket-клиент к своему серверу комнат (?server=)
+│   ├── coop.js           кооп через Supabase Realtime: чужие крысы из Telegram
 │   ├── ui.js             тосты, панели, джойстик, форматы
 │   └── game.js           игровой цикл, HUD, мини-карта, персонаж, выборы
 ├── server/               комната: WebSocket-мультиплеер и общие выборы (чистый Node)
 ├── bot/                  Telegram-бот: long polling без библиотек
-└── tests/                client.test.mjs — smoke клиента, avatar.test.mjs — каталог и отрисовка
+└── tests/                client / avatar / coop — клиент, аксессуары, кооп-протокол
 ```
 
 Один файл `src/core.js` играет в браузере (`window.RatCityCore`) и в Node
@@ -147,6 +148,7 @@ node rat-city/server/tests/server.test.mjs   # мир, экономика, вы�
 node rat-city/bot/tests/bot.test.mjs         # профили, выбор дня, API, .env
 node rat-city/tests/client.test.mjs          # клиент: вход, движение, выбор, персонаж
 node rat-city/tests/avatar.test.mjs          # каталог аксессуаров, нормализация, отрисовка
+node rat-city/tests/coop.test.mjs            # кадры Realtime, hello/pos/bye, офлайн (36 проверок)
 ```
 
 Игра также открывается прямо с витрины Games: `rat-city/index.html`. Без сервера

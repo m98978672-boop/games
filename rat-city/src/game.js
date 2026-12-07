@@ -1306,7 +1306,12 @@
 
   // ---------------------------------------------------------------- сеть
   function initNet() {
-    if (!NET) return;
+    // В городе из Telegram страница статическая (GitHub Pages), поэтому
+    // сервер комнат на :8787 недоступен. Берём кооп-транспорт на Supabase
+    // Realtime — протокол тот же, меняется только доставка сообщений.
+    // Явно указанный ?server= или start_param по-прежнему главнее:
+    // так можно подключиться к своему серверу комнат.
+    var COOP = root.RatCityCoop;
     var tg = root.Telegram && root.Telegram.WebApp;
     var queryUrl = null;
     try {
@@ -1314,11 +1319,21 @@
       queryUrl = params.get('server');
       if (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param && /^ws/.test(tg.initDataUnsafe.start_param)) queryUrl = tg.initDataUnsafe.start_param;
     } catch (err) { void err; }
-    S.net = NET.create({
-      url: queryUrl || null,
-      name: S.player ? S.player.name : 'Крыс',
-      gangId: S.player ? S.player.gangId : 'tail',
-    });
+    if (!queryUrl && COOP && typeof COOP.create === 'function') {
+      S.net = COOP.create({
+        name: S.player ? S.player.name : 'Крыс',
+        gangId: S.player ? S.player.gangId : 'tail',
+        look: AV && S.look ? AV.serialize(S.look) : null,
+      });
+    } else if (NET) {
+      S.net = NET.create({
+        url: queryUrl || null,
+        name: S.player ? S.player.name : 'Крыс',
+        gangId: S.player ? S.player.gangId : 'tail',
+      });
+    } else {
+      return;
+    }
     S.net.on('status', function (st) {
       var node = $('start-net');
       if (node) node.textContent = st.online ? 'онлайн: ' + st.url : 'офлайн-режим: город на карте уже живой';
