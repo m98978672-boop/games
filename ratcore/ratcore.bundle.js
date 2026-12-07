@@ -1,7 +1,7 @@
 /*!
  * RatCore v1.0.0 — браузерный бандл (ratcore.bundle.js)
  * ------------------------------------------------------------
- * АВТОМАТИЧЕСКИ СОБРАН из 82 ES-модулей папки ratcore/
+ * АВТОМАТИЧЕСКИ СОБРАН из 83 ES-модулей папки ratcore/
  * инструментом ratcore/tools/build-browser-bundle.mjs.
  * Руками не редактировать: правьте исходники в ratcore/src/* и
  * пересоберите: node ratcore/tools/build-browser-bundle.mjs
@@ -200,7 +200,7 @@ function buildHuffman(lengths) {
 }
 
 /** Распаковка потока deflate. Возвращает Uint8Array. */
-function inflateRaw(data) {
+function inflateRaw(data, maxOutput = 64 * 1024 * 1024) {
   const input = data instanceof Uint8Array ? data : new Uint8Array(data);
   let pos = 0;
   let bitBuf = 0;
@@ -241,6 +241,7 @@ function inflateRaw(data) {
       if (pos + 4 > input.length) throw new RatCoreError('RC-201', 'Обрыв в блоке без сжатия', 'Картинка повреждена.');
       const len = input[pos] | (input[pos + 1] << 8);
       pos += 4;
+      if (pos + len > input.length || out.length + len > maxOutput) throw new RatCoreError('RC-204', 'Некорректный или слишком большой блок сжатия', 'Проверь изображение.');
       for (let i = 0; i < len; i++) out.push(input[pos++]);
       continue;
     }
@@ -278,7 +279,7 @@ function inflateRaw(data) {
     for (;;) {
       const sym = decode(litLen);
       if (sym < 0) break;
-      if (sym < 256) { out.push(sym); continue; }
+      if (sym < 256) { if (out.length >= maxOutput) throw new RatCoreError('RC-204', 'Распакованные данные слишком велики', 'Проверь изображение.'); out.push(sym); continue; }
       if (sym === 256) break;
       const li = sym - 257;
       if (li >= LEN_BASE.length) throw new RatCoreError('RC-201', 'Недопустимая длина копии', 'Картинка повреждена.');
@@ -288,6 +289,7 @@ function inflateRaw(data) {
       const distance = DIST_BASE[di] + bits(DIST_EXTRA[di]);
       const start = out.length - distance;
       if (start < 0) throw new RatCoreError('RC-201', 'Копия ссылается до начала данных', 'Картинка повреждена.');
+      if (out.length + length > maxOutput) throw new RatCoreError('RC-204', 'Распакованные данные слишком велики', 'Проверь изображение.');
       for (let k = 0; k < length; k++) out.push(out[start + k]);
     }
   }
@@ -295,13 +297,13 @@ function inflateRaw(data) {
 }
 
 /** Распаковка zlib-обёртки (заголовок 2 байта + deflate + adler32). */
-function inflateZlib(data) {
+function inflateZlib(data, maxOutput = 64 * 1024 * 1024) {
   const src = data instanceof Uint8Array ? data : new Uint8Array(data);
   if (src.length < 6) throw new RatCoreError('RC-201', 'Слишком короткие данные zlib', 'Картинка повреждена.');
   const cmf = src[0], flg = src[1];
   if ((cmf & 0x0f) !== 8) throw new RatCoreError('RC-201', 'Это не zlib-поток', 'Ожидался deflate с заголовком zlib.');
   if ((cmf * 256 + flg) % 31 !== 0) throw new RatCoreError('RC-201', 'Заголовок zlib не сходится по контрольной сумме', 'Картинка повреждена.');
-  const raw = inflateRaw(src.subarray(2, src.length - 4));
+  const raw = inflateRaw(src.subarray(2, src.length - 4), maxOutput);
   return raw;
 }
 
@@ -362,9 +364,10 @@ function decodePng(bytes) {
   const merged = new Uint8Array(idat.reduce((s, b) => s + b.length, 0));
   let off = 0;
   for (const part of idat) { merged.set(part, off); off += part.length; }
-  const raw = inflateZlib(merged);
-
   const stride = width * channels;
+  const expected = (stride + 1) * height;
+  if (!Number.isSafeInteger(expected) || expected > 64 * 1024 * 1024) throw new RatCoreError('RC-204', 'Слишком большое изображение', 'Проверь размеры PNG.');
+  const raw = inflateZlib(merged, expected);
   const pixels = new Uint32Array(width * height);
   if (raw.length < (stride + 1) * height) {
     throw new RatCoreError('RC-201', 'Распакованных данных меньше, чем нужно', `Ожидалось ${(stride + 1) * height} байт, получено ${raw.length}.`);
@@ -13824,6 +13827,37 @@ function analogyVerdict({ genre, measure, title = null }) {
     exports["analogyVerdict"] = analogyVerdict;
   });
 
+  __define("src/assets/texture-import.js", function (exports, __import) {
+    var { RatCoreError } = __import("src/core/seal.js");
+// Validate dimensions and compressed size *before* decoding untrusted images.
+
+function safeTextureImageBytes(input){
+  const d=input instanceof Uint8Array?input:input instanceof ArrayBuffer?new Uint8Array(input):null;
+  if(!d||d.length<16||d.length>8*1024*1024)throw new RatCoreError('RC-201','Неверный размер изображения','Передай PNG/JPEG не более 8 МиБ.');
+  let w=0,h=0;
+  if(d[0]===137&&d[1]===80&&d[2]===78&&d[3]===71){
+    if(d.length<24)throw new RatCoreError('RC-201','Оборван PNG','Не удалось прочитать размеры.');
+    const v=new DataView(d.buffer,d.byteOffset,d.byteLength);
+    if(v.getUint32(8,false)!==13||String.fromCharCode(...d.subarray(12,16))!=='IHDR')throw new RatCoreError('RC-201','Неверный заголовок PNG','Нужен IHDR в начале.');
+    w=v.getUint32(16,false);h=v.getUint32(20,false);
+    let p=8,headers=0,ended=false;
+    while(p+12<=d.length){const len=v.getUint32(p,false),end=p+12+len;if(end>d.length)throw new RatCoreError('RC-201','Оборван PNG','Блок выходит за пределы файла.');const type=String.fromCharCode(...d.subarray(p+4,p+8));if(type==='IHDR'&&++headers>1)throw new RatCoreError('RC-201','Повторный IHDR','Проверь PNG.');p=end;if(type==='IEND'){ended=true;break;}}
+    if(!ended)throw new RatCoreError('RC-201','Нет IEND','Проверь PNG.');
+  }else if(d[0]===255&&d[1]===216){
+    let p=2;while(p+4<=d.length){
+      if(d[p++]!==255)throw new RatCoreError('RC-201','Повреждён JPEG','Не удалось прочитать заголовок.');
+      while(p<d.length&&d[p]===255)p++;
+      const marker=d[p++];if(marker===0xd9||marker===0xda)break;if(marker===0x01||(marker>=0xd0&&marker<=0xd7))continue;
+      if(p+2>d.length)break;const len=(d[p]<<8)|d[p+1];if(len<2||p+len>d.length)break;
+      if([0xc0,0xc1,0xc2,0xc3,0xc5,0xc6,0xc7,0xc9,0xca,0xcb,0xcd,0xce,0xcf].includes(marker)){if(len<8)break;if(w||h)throw new RatCoreError('RC-201','Повторный заголовок JPEG','Проверь JPEG.');h=(d[p+3]<<8)|d[p+4];w=(d[p+5]<<8)|d[p+6];}p+=len;
+    }
+  }else throw new RatCoreError('RC-202','Неподдерживаемая текстура','Нужен PNG или JPEG.');
+  if(!w||!h||w>2048||h>2048||w*h>2048*2048)throw new RatCoreError('RC-204','Недопустимый размер текстуры','Максимум 2048 × 2048 пикселей.');
+  return d;
+}
+    exports["safeTextureImageBytes"] = safeTextureImageBytes;
+  });
+
   __define("src/assets/textures.js", function (exports, __import) {
     var { clamp, fbm2D } = __import("src/core/math.js");
     var { packRGBA, unpackRGBA } = __import("src/assets/raster.js");
@@ -21823,10 +21857,12 @@ precision highp float;
 layout(location = 0) in vec3 a_pos;
 layout(location = 1) in vec3 a_normal;
 layout(location = 2) in vec4 a_color;
+layout(location = 3) in vec2 a_uv;
 
 uniform mat4 u_mvp;
 uniform mat3 u_normalMat;
 out vec4 v_color;
+out vec2 v_uv;
 out vec3 v_normal;
 out float v_depth;
 out highp vec3 v_local;
@@ -21837,15 +21873,19 @@ void main() {
   v_depth = gl_Position.w;
   v_local = a_pos;
   v_color = a_color;
+  v_uv = a_uv;
 }
 `;
 
 const WEBGL2_FRAG_MAIN = `#version 300 es
 precision mediump float;
 in vec4 v_color;
+in vec2 v_uv;
 in vec3 v_normal;
 in float v_depth;
 in highp vec3 v_local;
+uniform sampler2D u_texture;
+uniform bool u_hasTexture;
 uniform highp vec3 u_gridRoad; // spacing, road half-width, top height
 uniform bool u_paving;
 uniform int u_structure;
@@ -21883,7 +21923,7 @@ void main() {
   vec3 normal = normalize(v_normal) * (u_twoSided && !gl_FrontFacing ? -1.0 : 1.0);
   float ambient = u_twoSided ? 0.56 : 0.28;
   float light = ambient + (1.0 - ambient) * max(dot(normal, normalize(u_sunDir)), 0.0);
-  vec3 base = v_color.rgb;
+  vec3 base = u_hasTexture ? texture(u_texture, v_uv).rgb * v_color.rgb : v_color.rgb;
   if (u_gridRoad.x > 0.0 && normal.y > 0.95 && abs(v_local.y - u_gridRoad.z) < 0.001) {
     highp vec2 p = mod(vec2(v_local.x, -v_local.z) + u_gridRoad.x * 0.5, u_gridRoad.x) - u_gridRoad.x * 0.5;
     highp float w = u_gridRoad.y;
@@ -22084,10 +22124,10 @@ function makeNormalMat3(yawRad, pitchRad = 0) {
 
 // Преобразование неиндексированного или индексированного запечатанного меша в плотный интерлив буфер (pos3 + norm3 + rgba4)
 function buildInterleavedVertexBuffer(buffers) {
-  const { positions, indices, colors } = buffers;
+  const { positions, indices, colors, uvs } = buffers;
   const triCount = Math.floor(indices.length / 3);
   // 10 float32 на вершину (pos3 + norm3 + color4), 3 вершины на треугольник
-  const interleaved = new Float32Array(triCount * 3 * 10);
+  const interleaved = new Float32Array(triCount * 3 * 12);
   let ptr = 0;
 
   for (let t = 0; t < triCount; t++) {
@@ -22117,7 +22157,8 @@ function buildInterleavedVertexBuffer(buffers) {
     }
 
     const verts = [[ax, ay, az], [bx, by, bz], [cx, cy, cz]];
-    for (const v of verts) {
+    for (let k = 0; k < 3; k++) {
+      const v=verts[k], vi=indices[t*3+k];
       interleaved[ptr++] = v[0];
       interleaved[ptr++] = v[1];
       interleaved[ptr++] = v[2];
@@ -22128,6 +22169,8 @@ function buildInterleavedVertexBuffer(buffers) {
       interleaved[ptr++] = g;
       interleaved[ptr++] = b;
       interleaved[ptr++] = a;
+      interleaved[ptr++] = uvs?.[vi*2] ?? 0;
+      interleaved[ptr++] = uvs?.[vi*2+1] ?? 0;
     }
   }
   return { interleaved, vertexCount: triCount * 3, triCount };
@@ -22139,6 +22182,7 @@ class WebGL2Renderer {
     this.height = height;
     this.uploadAndDrop = Boolean(uploadAndDrop);
     this.gl = gl || (canvas && typeof canvas.getContext === 'function' ? canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true }) : null);
+    this.gpuTextures = new Map();
     this.gpuMeshes = new Map(); // mesh.id -> { vao, vbo, vertexCount, triCount, vramBytes }
     this.programs = new Map();
     this.prewarmQueue = [
@@ -22196,6 +22240,8 @@ class WebGL2Renderer {
     return {
       program: prog,
       uniforms: {
+        u_texture: gl.getUniformLocation(prog, 'u_texture'),
+        u_hasTexture: gl.getUniformLocation(prog, 'u_hasTexture'),
         u_gridRoad: gl.getUniformLocation(prog, 'u_gridRoad'),
         u_paving: gl.getUniformLocation(prog, 'u_paving'),
         u_structure: gl.getUniformLocation(prog, 'u_structure'),
@@ -22266,13 +22312,15 @@ class WebGL2Renderer {
       gl.bindVertexArray(vao);
       gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
       gl.bufferData(gl.ARRAY_BUFFER, interleaved, gl.STATIC_DRAW);
-      const stride = 10 * 4;
+      const stride = 12 * 4;
       gl.enableVertexAttribArray(0);
       gl.vertexAttribPointer(0, 3, gl.FLOAT, false, stride, 0);
       gl.enableVertexAttribArray(1);
       gl.vertexAttribPointer(1, 3, gl.FLOAT, false, stride, 3 * 4);
       gl.enableVertexAttribArray(2);
       gl.vertexAttribPointer(2, 4, gl.FLOAT, false, stride, 6 * 4);
+      gl.enableVertexAttribArray(3);
+      gl.vertexAttribPointer(3, 2, gl.FLOAT, false, stride, 10 * 4);
       gl.bindVertexArray(null);
     }
 
@@ -22293,7 +22341,27 @@ class WebGL2Renderer {
     return entry;
   }
 
-  renderScene({ vault, entities = [], camera, bgRgb = [0.07, 0.11, 0.16], stylePreset = 'none', objectIdPass = false, twoSided = false, fog = [0, 0], gridRoad = null, roadShadows = [], night = 0, lightTint = [1, 1, 1], sunDir = this.sunDir } = {}) {
+  uploadSealedTexture(vault, handle) {
+    const data = vault.readSealedTexture(handle, 'webgl2-renderer');
+    const cached = this.gpuTextures.get(handle.id);
+    if (cached) return cached;
+    const gl=this.gl, tex=gl.createTexture();
+    gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
+    const rgba=new Uint8Array(data.pixels.length*4);
+    for(let i=0;i<data.pixels.length;i++){const p=data.pixels[i];rgba[i*4]=p&255;rgba[i*4+1]=(p>>>8)&255;rgba[i*4+2]=(p>>>16)&255;rgba[i*4+3]=(p>>>24)&255;}
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,data.width,data.height,0,gl.RGBA,gl.UNSIGNED_BYTE,rgba);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    this.gpuTextures.set(handle.id,tex);
+    this.stats.vramBytesEstimate+=Math.ceil(rgba.length*4/3);
+    return tex;
+  }
+
+  renderScene({ vault, entities = [], camera, bgRgb = [0.07, 0.11, 0.16], stylePreset = 'none', objectIdPass = false, twoSided = false, fog = [0, 0], gridRoad = null, roadShadows = [], night = 0, lightTint = [1, 1, 1], sunDir = this.sunDir, textureByTag = null } = {}) {
     if (!this.gl) {
       return { ok: false, backend: 'unavailable', drawCalls: 0, drawnTris: 0 };
     }
@@ -22328,11 +22396,14 @@ class WebGL2Renderer {
       gl.uniform3f(progObj.uniforms.u_fogColor, ...bgRgb);
       gl.uniform2f(progObj.uniforms.u_fogRange, ...fog);
       gl.uniform1i(progObj.uniforms.u_styleMode, STYLE_TO_ID[stylePreset] ?? 0);
+      gl.uniform1i(progObj.uniforms.u_texture, 0);
     }
 
     let drawCalls = 0;
     let drawnTris = 0;
     let roadActive, pavingActive, structureActive;
+    // Check each distinct seal once per frame, not once per entity sharing an atlas.
+    const frameTextures = new Map();
     for (const ent of entities) {
       if (!ent || !ent.mesh) continue;
       // Каждая сущность обязана пройти через vault.readSealedMesh (Барьер 2!)
@@ -22348,6 +22419,12 @@ class WebGL2Renderer {
         const oid = ent.objectId || 1;
         gl.uniform3f(progObj.uniforms.u_objectIdRgb, ((oid & 255) / 255), (((oid >> 8) & 255) / 255), (((oid >> 16) & 255) / 255));
       } else {
+        const texture=(textureByTag && Object.hasOwn(textureByTag, ent.tag) ? textureByTag[ent.tag] : ent.texture) || null;
+        gl.uniform1i(progObj.uniforms.u_hasTexture, Number(Boolean(texture)));
+        if(texture){
+          if (!frameTextures.has(texture)) frameTextures.set(texture, this.uploadSealedTexture(vault,texture));
+          gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,frameTextures.get(texture));
+        }
         const structure = ent.tag === 'building-material' ? 1 : ent.tag === 'floor-material' ? 2 : ent.tag === 'vehicle-material' ? 3 : ent.tag === 'vehicle-lamps' ? 4 : 0;
         if (structure !== structureActive) {
           structureActive = structure;
@@ -22391,10 +22468,12 @@ class WebGL2Renderer {
         if (entry.vbo) this.gl.deleteBuffer(entry.vbo);
         if (entry.vao) this.gl.deleteVertexArray(entry.vao);
       }
+      for (const texture of this.gpuTextures.values()) this.gl.deleteTexture(texture);
       for (const p of this.programs.values()) {
         if (p && p.program) this.gl.deleteProgram(p.program);
       }
     }
+    this.gpuTextures.clear();
     this.gpuMeshes.clear();
     this.programs.clear();
     this.stats.uploadedMeshes = 0;
@@ -22419,6 +22498,9 @@ function createHeadlessWebGL2Context() {
     STATIC_DRAW: 0x88e4,
     FLOAT: 0x1406,
     TRIANGLES: 0x0004,
+    TEXTURE0: 0x84c0, TEXTURE_2D: 0x0de1, RGBA: 0x1908, UNSIGNED_BYTE: 0x1401,
+    TEXTURE_WRAP_S: 0x2802, TEXTURE_WRAP_T: 0x2803, CLAMP_TO_EDGE: 0x812f,
+    TEXTURE_MAG_FILTER: 0x2800, TEXTURE_MIN_FILTER: 0x2801, LINEAR: 0x2601, LINEAR_MIPMAP_LINEAR: 0x2703, UNPACK_ALIGNMENT: 0x0cf5,
     DEPTH_TEST: 0x0b71,
     CULL_FACE: 0x0b44,
     COLOR_BUFFER_BIT: 0x4000,
@@ -22444,6 +22526,7 @@ function createHeadlessWebGL2Context() {
     createVertexArray: () => { log.vaos++; return { id: nextId++ }; },
     deleteVertexArray: () => {},
     bindVertexArray: () => {},
+    createTexture: () => ({ id: nextId++ }), deleteTexture: () => {}, activeTexture: () => {}, bindTexture: () => {}, pixelStorei: () => {}, texImage2D: () => {}, texParameteri: () => {}, generateMipmap: () => {},
     createBuffer: () => { log.buffers++; return { id: nextId++ }; },
     deleteBuffer: () => {},
     bindBuffer: () => {},
@@ -25117,6 +25200,8 @@ function frameBudget(totalMs, { fps = 60 } = {}) {
     var { SpatialHashGrid, ddaRaycast3D } = __import("src/world/spatial.js");
     var { WorldGraph, generateWorldMap } = __import("src/world/graph.js");
     var { synthesizeTextureData } = __import("src/assets/textures.js");
+    var { decodeImage } = __import("src/assets/image-decode.js");
+    var { safeTextureImageBytes } = __import("src/assets/texture-import.js");
     var { buildPrimitiveGeometry, buildIndexedGeometry, buildExtrudeGeometry, buildLatheGeometry, buildVoxelsGreedyGeometry, buildAutoGeometry, combineGeometries, validateMeshBuffers, meshDefects, signedVolume, buildSdfGeometry } = __import("src/assets/mesh-builder.js");
     var { inspectMeshInput, parseModelText } = __import("src/assets/mesh-import.js");
     var { catmullClark, bevelAllEdges, mirrorAxis, loopCut, insetFace, deleteFaces, moveVertexSet, selectVertices, weldByPosition, fillHoles } = __import("src/assets/mesh-topology.js");
@@ -25179,6 +25264,8 @@ function frameBudget(totalMs, { fps = 60 } = {}) {
     var { TestAutomationSuite } = __import("src/modules/test.js");
 // RatCore — Единый шлюз инструментов RatCore.tools.* (v0.2 Этап 2: ядро + RCW2 + CoreGovernor 75 % + Opt-In модули + AI-Team)
 // Захватывает одноразовую печать claimMintAuthority() (Барьер 1) и обслуживает все операции через единый конвейер §0.
+
+
 
 
 
@@ -27368,6 +27455,15 @@ const vault = createToolGuardVault();
         return mintValidatedMesh(geom, { tool: 'build.fromRecipe', recipe: { modelId: args.modelId || 'recipe', ops }, agentId: ctx.agentId, traceId: ctx.traceId }, { dryRun: ctx.dryRun });
       }),
 
+      // Imported images are decoded, bounded, copied and sealed inside RatCore.
+      texImport: wrapTool('build.texImport', (args, ctx) => {
+        const bytes = safeTextureImageBytes(args.bytes);
+        const image = decodeImage(bytes);
+        if (ctx.dryRun) return { dryRun: true, width: image.width, height: image.height };
+        return mint.mintTexture({ width: image.width, height: image.height, pixels: image.pixels,
+          provenance: { tool: 'build.texImport', format: image.format, agentId: ctx.agentId, traceId: ctx.traceId, tick: clock.tick } });
+      }),
+
       texGenerate: wrapTool('build.texGenerate', (args, ctx) => {
         const texData = synthesizeTextureData(args);
         if (ctx.dryRun) return { dryRun: true, width: texData.width, height: texData.height };
@@ -29169,6 +29265,7 @@ const vault = createToolGuardVault();
           sunDir: args.sunDir,
           stylePreset,
           objectIdPass: Boolean(args.objectIdPass),
+          textureByTag: args.textureByTag,
         });
       }),
 
@@ -32620,7 +32717,7 @@ class OccupancyBrick64 {
   var api = {
     VERSION: namespace.RATCORE_VERSION || '1.0.0',
     BUNDLE: 'ratcore.bundle.js',
-    MODULE_COUNT: 82,
+    MODULE_COUNT: 83,
     createEngine: namespace.createEngine,
     namespace: namespace,
   };

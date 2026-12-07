@@ -8,7 +8,7 @@
     "bridge": "shared/engine.js",
     "bootstrap": "shared/engine-bootstrap.js",
     "modules": 82,
-    "sections": 34
+    "sections": 35
   },
   "rules": [
     "Каждый раздел Games подключает движок через ../shared/engine.js (или shared/engine.js в корне).",
@@ -272,6 +272,14 @@
       "engine": "../shared/engine.js",
       "badge": "auto",
       "note": "AfterDark 18+ — быстрый видеокаталог: поиск, превью, плеер, localStorage-библиотека"
+    },
+    {
+      "id": "rat-city",
+      "path": "rat-city/index.html",
+      "kind": "game",
+      "engine": "../shared/engine.js",
+      "badge": "topbar",
+      "note": "RAT CITY — онлайн-город крыс: большая карта, работа, банды, бизнесы и выборы за секунду (Telegram Mini App + сервер комнат)"
     },
     {
       "id": "bridge",
