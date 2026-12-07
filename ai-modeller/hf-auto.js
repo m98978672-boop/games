@@ -15,6 +15,7 @@
 
   var SPACE = 'https://huggingface.co/spaces/tencent/Hunyuan3D-2';
   var API = SPACE + '/gradio_api';
+  var RELAY = 'https://cuhfnzgytndyntpbnbda.supabase.co/functions/v1/hf3d'; // наш ретранслятор: HF недоступен в некоторых сетях
   var MAX_WAIT_MS = 12 * 60 * 1000; // 12 минут — очередь на бесплатном GPU бывает долгой
 
   var $ = function (id) { return document.getElementById(id); };
@@ -110,8 +111,125 @@
     return null;
   }
 
+  /* ---------- фото телефона → ≤1536px JPEG ---------- */
+  function downscaleImage(file) {
+    return new Promise(function (resolve) {
+      try {
+        var img = new Image();
+        var url = URL.createObjectURL(file);
+        img.onload = function () {
+          try {
+            var max = 1536;
+            var scale = Math.min(1, max / Math.max(img.width, img.height));
+            if (scale >= 1 && file.type === 'image/jpeg') { URL.revokeObjectURL(url); resolve(file); return; }
+            var canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(img.width * scale));
+            canvas.height = Math.max(1, Math.round(img.height * scale));
+            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+            URL.revokeObjectURL(url);
+            canvas.toBlob(function (blob) { resolve(blob || file); }, 'image/jpeg', 0.9);
+          } catch (e) { URL.revokeObjectURL(url); resolve(file); }
+        };
+        img.onerror = function () { URL.revokeObjectURL(url); resolve(file); };
+        img.src = url;
+      } catch (e) { resolve(file); }
+    });
+  }
+
+  async function blobToBase64(blob) {
+    var bytes = new Uint8Array(await blob.arrayBuffer());
+    var binary = '';
+    var CHUNK = 0x8000; // fromCharCode со стеком не дружит — кусками
+    for (var i = 0; i < bytes.length; i += CHUNK) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(i, Math.min(i + CHUNK, bytes.length)));
+    }
+    return btoa(binary);
+  }
+
+  function isNetworkError(err) {
+    var msg = String((err && err.message) || err || '');
+    return /Failed to fetch|NetworkError|Load failed|fetch/i.test(msg) || (err && err.name === 'TypeError');
+  }
+
+  /* ---------- ретранслятор: HF закрыт в этой сети ---------- */
+  async function relayGenerate(blob) {
+    var b64 = await blobToBase64(blob);
+    var resp = await fetch(RELAY, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'generate', filename: 'photo.jpg', contentType: 'image/jpeg', dataBase64: b64 }),
+    });
+    var data = await resp.json().catch(function () { return null; });
+    if (!resp.ok || !data || !data.ok) throw new Error((data && data.error) || ('ретранслятор ответил HTTP ' + resp.status));
+    return data.event_id;
+  }
+
+  async function relayWait(eventId) {
+    var resp = await fetch(RELAY, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'wait', event_id: eventId }),
+    });
+    var data = await resp.json().catch(function () { return null; });
+    if (!resp.ok || !data) throw new Error('ретранслятор вернул HTTP ' + resp.status);
+    if (data.ok === false) throw new Error(data.error || 'ретранслятор упал');
+    return data;
+  }
+
+  async function relayDownload(fileVal) {
+    var target = fileVal;
+    if (fileVal && typeof fileVal === 'object') target = fileVal.url || fileVal.path || null;
+    if (!target) throw new Error('в ответе нет файла');
+    var resp = await fetch(RELAY, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'file', path: target }),
+    });
+    if (!resp.ok) {
+      var data = await resp.json().catch(function () { return null; });
+      throw new Error((data && data.error) || ('файл не скачался (HTTP ' + resp.status + ')'));
+    }
+    return resp.blob();
+  }
+
   /* ---------- основной конвейер ---------- */
   async function runPipeline(file) {
+    setStage('Готовлю фото…', true);
+    var photo = await downscaleImage(file);
+    try {
+      return await directPipeline(photo, file);
+    } catch (err) {
+      if (!isNetworkError(err)) throw err;
+      // HF недоступен в этой сети — идём через наш ретранслятор на Supabase
+      setStage('Прямая сеть к Hugging Face закрыта — иду через наш канал…', true);
+      return await relayPipeline(photo);
+    }
+  }
+
+  async function relayPipeline(photo) {
+    var t0 = Date.now();
+    startElapsed();
+    setStage('Загружаю фото через наш канал…', true);
+    var eventId = await relayGenerate(photo);
+
+    setStage('В очереди на бесплатном GPU… (обычно 1–5 минут)', true);
+    var outputs = null;
+    for (;;) {
+      if (Date.now() - t0 > MAX_WAIT_MS) throw new Error('ожидание превысило 12 минут — очередь бесплатного GPU переполнена');
+      var r = await relayWait(eventId);
+      if (r.done) { outputs = r.outputs; break; }
+      await new Promise(function (r2) { setTimeout(r2, 800); });
+    }
+
+    var fileVal = outputs && (outputs[1] || outputs[0]);
+    setStage('Скачиваю .GLB через наш канал…', true);
+    var blob = await relayDownload(fileVal);
+    saveBlob(blob, 'hunyuan3d.glb');
+    hideProgress();
+    setStatus('Готово ✓ .GLB с текстурой скачан. Можно открывать в Blender, Godot, Unity или на этом сайте.', false);
+  }
+
+  async function directPipeline(photo, originalFile) {
     var t0 = Date.now();
     setStage('Загружаю фото в Hunyuan3D-2…', true);
     startElapsed();
@@ -119,7 +237,7 @@
     // 1) загрузка файла в Space
     var uploadResp = await fetch(API + '/upload', { method: 'POST', body: (function () {
       var fd = new FormData();
-      fd.append('files', file, file.name || 'photo.png');
+      fd.append('files', photo, 'photo.jpg');
       return fd;
     })() });
     if (!uploadResp.ok) throw new Error('загрузка фото отклонена (HTTP ' + uploadResp.status + ')');
@@ -135,7 +253,7 @@
       body: JSON.stringify({
         data: [
           null,                                   // текстовый промпт — не нужен
-          { path: serverPath, orig_name: file.name || 'photo.png', meta: { _type: 'gradio.ImageData' } },
+          { path: serverPath, orig_name: 'photo.jpg', meta: { _type: 'gradio.ImageData' } },
           null, null, null, null,                 // мультиракурс — не используем
           5,                                      // шаги (Turbo)
           5,                                      // guidance scale
@@ -208,7 +326,7 @@
     } catch (err) {
       hideProgress();
       var msg = err && err.message ? err.message : String(err);
-      setStatus('Не получилось: ' + msg + '. Запасной путь — живое окно ниже на этой странице или кнопка «Открыть в новой вкладке ↗».', true);
+      setStatus('Не получилось: ' + msg + '. Запасной путь — живое окно ниже на этой странице или кнопка «Открыть в новой вкладке ↗» (если в вашей сети Hugging Face закрыт, эта вкладка тоже не откроется — тогда просто подождите, пока вернётся доступ, или напишите автору).', true);
     } finally {
       running = false;
       if (makeBtn) makeBtn.disabled = false;
