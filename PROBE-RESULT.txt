@@ -1,20 +1,13 @@
-=== license ===
-license: mit | sdk: 6.1.0 | model: None
-mug.png ok
-=== upload ===
-UPLOAD_HTTP=200 RESP=["/tmp/gradio/52055a7bb04fce5dbddc708e67dcda374315d3942124cf815b67b2a08743cf77/mug.png"]
-SERVER_PATH=/tmp/gradio/52055a7bb04fce5dbddc708e67dcda374315d3942124cf815b67b2a08743cf77/mug.png
-call.json ok, params: 17
-=== call generate_glb ===
-CALL_HTTP=200 RESP={"event_id":"22739c2ca46d4176acd6f1263a34b90d"}
-EVENT_ID=22739c2ca46d4176acd6f1263a34b90d
-=== poll SSE (до 420 с) ===
-DONE после ~5 с (HTTP 200)
-SSE_HEAD=event: error data: null  
-RESULT=error event
-event: error
-data: null
-
-
-=== download result ===
-FILE_URL=
+=== app.py ===
+HY21_INFO_HTTP=200 SIZE=24992
+TRELLIS2_APP_HTTP=200 SIZE=10292
+252 TRELLIS2_APP.py
+=== defs & gpu decorators ===
+24:def start_session(req: gr.Request):
+29:def end_session(req: gr.Request):
+34:def remove_background(input: Image.Image) -> Image.Image:
+38:        output = rmbg_client.predict(handle_file(f.name), api_name="/image")[0][0]
+43:def preprocess_image(input: Image.Image) -> Image.Image:
+76:def start_generation(randomize_seed: bool, seed: int):
+81:@spaces.GPU(duration=240)
+82:def generate_glb(
