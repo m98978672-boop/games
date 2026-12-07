@@ -355,6 +355,48 @@ ok(documentStub.getElementById('panel').hidden === false && documentStub.getElem
 sandbox.RatCityGame.state.panel = null;
 documentStub.getElementById('panel').hidden = true;
 
+console.log('\n[гардероб до входа в город]');
+// Реальный баг из bughunt: кнопка «Гардероб» в стартовом меню открывала
+// панель, когда S.player ещё null, и падала на S.player.cash.
+// Отдельный мир с тем же DOM-стабом, но без входа в город: player = null.
+const freshDoc = makeDocument();
+const freshStorage = new Map();
+const freshRaf = [];
+const freshSandbox = {
+  document: freshDoc,
+  console,
+  performance: { now: () => 5000 },
+  localStorage: {
+    getItem: (k) => (freshStorage.has(k) ? freshStorage.get(k) : null),
+    setItem: (k, v) => freshStorage.set(k, String(v)),
+    removeItem: (k) => freshStorage.delete(k),
+  },
+  requestAnimationFrame: (fn) => { freshRaf.push(fn); return freshRaf.length; },
+  cancelAnimationFrame: () => {},
+  setTimeout, clearTimeout, setInterval: () => 0, clearInterval: () => {},
+  devicePixelRatio: 1, innerWidth: 1280, innerHeight: 800,
+  addEventListener() {},
+  navigator: { maxTouchPoints: 0, userAgent: 'node-test' },
+  location: { protocol: 'http:', hostname: '127.0.0.1', search: '', href: 'http://127.0.0.1/' },
+  URLSearchParams, URL,
+  AudioContext: undefined, Telegram: undefined,
+};
+freshSandbox.window = freshSandbox;
+freshSandbox.globalThis = freshSandbox;
+freshSandbox.self = freshSandbox;
+vm.createContext(freshSandbox);
+vm.runInContext(fs.readFileSync(path.join(ROOT, '../shared/engine.js'), 'utf8'), freshSandbox, { filename: 'engine.js' });
+for (const rel of files) vm.runInContext(fs.readFileSync(path.join(ROOT, rel), 'utf8'), freshSandbox, { filename: rel });
+// симулируем стартовое меню: игра ещё не начата
+const guestGame = freshSandbox.RatCityGame;
+ok(guestGame.state.player === null, 'до входа в город игрока действительно нет');
+guestGame.openWardrobe('shop');
+ok(freshDoc.getElementById('panel').hidden === false, 'гардероб открывается до входа в город');
+ok(freshDoc.getElementById('panel-title').textContent.includes('до входа'), 'панель честно говорит, что это до входа: ' + freshDoc.getElementById('panel-title').textContent);
+const guestBuy = guestGame.buy('cap');
+ok(guestBuy.ok === false && guestBuy.reason === 'guest', 'гостю не продают вещи (reason=guest), а не падают');
+ok(guestGame.wear('feather') === true, 'своё перо гость надеть может — гардероб живой');
+
 console.log('\n[сеть без сервера]');
 ok(typeof sandbox.WebSocket === 'undefined', 'в стабе нет WebSocket — офлайн-режим');
 const net = sandbox.RatCityNet.create({ url: null });

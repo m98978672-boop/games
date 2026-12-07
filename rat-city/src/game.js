@@ -209,10 +209,16 @@
   }
 
   /** Купить и сразу надеть. Деньги списываются только при успехе. */
+  // Деньги игрока или 0 у гостя из стартового меню.
+  function cashOf() {
+    return S.player && typeof S.player.cash === 'number' ? S.player.cash : 0;
+  }
+
   function buyItem(id, colorId) {
     var it = AV.item(id);
     if (!it) return { ok: false, reason: 'unknown' };
     if (owns(id)) return { ok: false, reason: 'owned' };
+    if (!S.player) return { ok: false, reason: 'guest' };
     if (S.player.cash < it.price) return { ok: false, reason: 'money' };
     S.player.cash -= it.price;
     S.stats.spent += it.price;
@@ -272,7 +278,13 @@
     var body = $('panel-body');
     var foot = $('panel-foot');
     if (!body || !foot) return;
-    $('panel-title').textContent = 'Персонаж · ' + (S.player ? S.player.name : '');
+    // Гардероб открывается и из стартового меню, до входа в город:
+    // тогда игрока ещё нет, и любой S.player.* ронял игру.
+    var guest = !S.player;
+    if (guest) S.guestCash = 0;
+    $('panel-title').textContent = guest
+      ? 'Персонаж · до входа в город'
+      : 'Персонаж · ' + S.player.name;
     body.innerHTML = '';
     foot.innerHTML = '';
 
@@ -377,7 +389,7 @@
         });
         row.appendChild(sw);
         var action = UI.el('button', { class: 'btn mini' + (have ? ' ghost' : ' primary'), type: 'button', text: priceLabel });
-        action.disabled = !have && S.player.cash < it.price;
+        action.disabled = !have && cashOf() < it.price;
         action.addEventListener('click', function () {
           if (owns(it.id)) {
             wear(it.id);
@@ -389,13 +401,13 @@
             UI.toast($('toasts'), 'Куплено: ' + res.name + ' (−' + UI.fmtMoney(res.price) + ' ₽)', 'gold');
             openWardrobe(filterSlot || it.slot);
           } else if (res.reason === 'money') {
-            UI.toast($('toasts'), 'Не хватает ' + UI.fmtMoney(it.price - S.player.cash) + ' ₽. Работай или рискуй.', 'bad');
+            UI.toast($('toasts'), 'Не хватает ' + UI.fmtMoney(it.price - cashOf()) + ' ₽. Работай или рискуй.', 'bad');
           }
         });
         row.appendChild(action);
         body.appendChild(row);
       });
-      if (!S.player.cash && !AV.CATALOG.some(function (x) { return owns(x.id); })) {
+      if (!cashOf() && !AV.CATALOG.some(function (x) { return owns(x.id); })) {
         body.appendChild(UI.el('p', { class: 'wardrobe-hint', text: 'Пока денег нет — перо уже твоё.' }));
       }
     }
@@ -571,24 +583,33 @@
   function updateHud(force) {
     if (!S.player) return;
     var p = S.player;
-    $('hud-name').textContent = p.name;
-    $('hud-cash').textContent = UI.fmtMoney(p.cash);
-    $('hud-bank').textContent = UI.fmtMoney(p.bank);
-    $('hud-hunger').style.width = p.hunger + '%';
-    $('hud-energy').style.width = p.energy + '%';
-    $('hud-heat').style.width = p.heat + '%';
-    var d = CORE.districtAt(p.x, p.y);
-    $('hud-district').textContent = d.emoji + ' ' + d.name;
-    $('hud-clock').textContent = UI.clockLabel(CORE.sunPhase(S.simSec));
-    if (force) {
-      $('hud-cash').classList.remove('pulse');
+    // HUD может ещё не быть в DOM (вызов до boot()) или его элемента нет в
+    // разметке — это не повод ронять игру: пишем во что есть.
+    function put(id, value) {
+      var node = $(id);
+      if (node) node.textContent = value;
     }
+    function width(id, value) {
+      var node = $(id);
+      if (node && node.style) node.style.width = value;
+    }
+    put('hud-name', p.name);
+    put('hud-cash', UI.fmtMoney(p.cash));
+    put('hud-bank', UI.fmtMoney(p.bank));
+    width('hud-hunger', p.hunger + '%');
+    width('hud-energy', p.energy + '%');
+    width('hud-heat', p.heat + '%');
+    var d = CORE.districtAt(p.x, p.y);
+    put('hud-district', d.emoji + ' ' + d.name);
+    put('hud-clock', UI.clockLabel(CORE.sunPhase(S.simSec)));
+    if (force && $('hud-cash')) $('hud-cash').classList.remove('pulse');
     // кнопка действия
     var btn = $('btn-action');
+    if (!btn) { updateQuest(); return; }
     if (S.nearPoi && !S.panel && !S.choice && !S.paused) {
       btn.hidden = false;
       var label = btn.querySelector('.label');
-      label.textContent = poiActionLabel(S.nearPoi);
+      if (label) label.textContent = poiActionLabel(S.nearPoi);
     } else {
       btn.hidden = true;
     }

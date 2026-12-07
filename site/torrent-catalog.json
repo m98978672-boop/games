@@ -7,7 +7,7 @@
     "storefront": 21,
     "collection": 216,
     "files": 2342,
-    "totalBytes": 84954067,
+    "totalBytes": 84955839,
     "chunks": 522,
     "blockedFiles": 5
   },
@@ -7621,8 +7621,8 @@
       "play": "rat-city/index.html",
       "cover": "rat-city/cover.svg",
       "dir": "rat-city",
-      "infoHash": "a8c613b9dc8711a8b7753d14dfddcfe08a1529218cc8cf91d51f17d2b697ba67",
-      "totalSize": 344649,
+      "infoHash": "63528721322865a0d6b1f11b9906d6cc18fef322208b92ba6b914064fd2fdbb4",
+      "totalSize": 346421,
       "chunkSize": 262144,
       "chunkCount": 2,
       "fileCount": 24,
@@ -7649,8 +7649,8 @@
         },
         {
           "path": "bot/src/bot.mjs",
-          "size": 5037,
-          "sha256": "37a12b1bc84235670a3fdb5fef3d6a64eb110b98cc324ee6b4c2e6f4b544725d"
+          "size": 5831,
+          "sha256": "04c960d220974cf8f29ce6ed514684eb11e30f4ba090bf28e1cde12fce27c129"
         },
         {
           "path": "bot/src/config.mjs",
@@ -7709,8 +7709,8 @@
         },
         {
           "path": "src/game.js",
-          "size": 62826,
-          "sha256": "f9abce42589df33acf424c07e8afca661c4984271818f74e664048a4e9d73fb7"
+          "size": 63804,
+          "sha256": "b1d412740a163307fe1f3fefb825037e40171feef4446125638d31e46ebec8f6"
         },
         {
           "path": "src/net.js",
