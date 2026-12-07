@@ -656,6 +656,8 @@
     S.panel = null;
     $('panel').hidden = true;
     $('howto-panel').hidden = true;
+    // Панель ставила паузу (финал ночи). Закрыли — город идёт дальше.
+    S.paused = false;
     updateHud();
   }
 
@@ -1148,8 +1150,9 @@
   }
 
   function updateBusinessIncome(dt) {
+    // До входа в город игрока ещё нет: кадр идёт, а бизнесов не бывает.
     var p = S.player;
-    if (!p.businesses || !p.businesses.length) return;
+    if (!p || !p.businesses || !p.businesses.length) return;
     p.businesses.forEach(function (b) {
       if (S.simSec - b.paidAt >= b.intervalSec) {
         b.paidAt = S.simSec;
@@ -1583,7 +1586,15 @@
       setTimeout(function () {
         if (S.net && S.net.state && S.net.state.online) refreshStartMenu();
       }, 900);
-      booter.finish(function () { S.paused = true; });
+      // Пауза нужна меню: пока игрок не вошёл в город, симуляция стоит.
+      // Но экран загрузки закрывается через 1.5 с, а нажать «Войти» можно
+      // раньше — и тогда этот колбэк ставил паузу уже начатой игре:
+      // время замирало на 18:00, голод не падал, крыса не шла. Поэтому
+      // паузу ставим только если игрок всё ещё в меню.
+      booter.finish(function () {
+        if (S.player) { S.paused = false; return; }
+        S.paused = true;
+      });
     }
   }
 
@@ -1600,6 +1611,7 @@
     save: saveGame,
     refreshMenu: refreshStartMenu,
     showFinale: showFinale,
+    closePanel: closePanel,
     version: '0.3.0',
   };
 
