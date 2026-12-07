@@ -14,27 +14,41 @@ jobs:
       - name: probe
         run: |
           {
-          for U in \
-            "https://huggingface.co/api/spaces/tencent/Hunyuan3D-2.1" \
-            "https://huggingface.co/api/spaces/tencent/Hunyuan3D-2" \
-            "https://tencent-hunyuan3d-2-1.hf.space/" \
-            "https://huggingface.co/spaces/microsoft/TRELLIS" \
-            "https://microsoft-trellis.hf.space/gradio_api/info" \
-            "https://huggingface.co/api/spaces/microsoft/TRELLIS" \
-            "https://huggingface.co/api/spaces/microsoft/TRELLIS.2" \
-            "https://microsoft-trellis-2.hf.space/gradio_api/info" \
-            "https://huggingface.co/spaces/microsoft/TRELLIS.2/gradio_api/info" \
-            ; do
-            CODE=$(curl -sS -o /tmp/probe_body -w "%{http_code}" -m 45 "$U" || echo CURLFAIL)
-            SIZE=$(wc -c < /tmp/probe_body 2>/dev/null || echo 0)
-            echo "URL=$U"
-            echo "  HTTP=$CODE SIZE=$SIZE"
-            echo "  HEAD=$(head -c 400 /tmp/probe_body | tr '\n' ' ')"
+          echo "=== TRELLIS.2 full info (endpoints + params) ==="
+          curl -sS -o trellis2_info.json -w "HTTP %{http_code} SIZE %{size_download}\n" -m 60 https://microsoft-trellis-2.hf.space/gradio_api/info
+          python3 - << 'PY'
+          import json
+          d = json.load(open('trellis2_info.json'))
+          eps = d.get('named_endpoints', {})
+          print('ENDPOINTS:', list(eps))
+          for k, v in eps.items():
+              params = v.get('parameters', [])
+              print()
+              print('==', k, '| params:', len(params), '| visibility:', v.get('api_visibility'))
+              for p in params:
+                  t = p.get('type')
+                  tt = t.get('type') if isinstance(t, dict) else t
+                  print('   -', p.get('parameter_name'), '| label:', p.get('label'), '| default:', p.get('parameter_default'), '| type:', tt)
+              print('   returns:', json.dumps(v.get('returns')))
+          PY
+          echo
+          echo "=== TRELLIS.2 runtime stage ==="
+          curl -sS -m 30 https://huggingface.co/api/spaces/microsoft/TRELLIS.2 | python3 -c "import json,sys; d=json.load(sys.stdin); print('runtime:', d.get('runtime')); print('sdk_version:', (d.get('cardData') or {}).get('sdk_version'), 'app_file:', (d.get('cardData') or {}).get('app_file'))"
+          echo
+          echo "=== upload probe TRELLIS.2 ==="
+          printf '\x89PNG\r\n\x1a\n' > probe.png
+          curl -sS -w "\nHTTP %{http_code}\n" -m 90 -X POST -F "files=@probe.png;type=image/png" https://microsoft-trellis-2.hf.space/gradio_api/upload || true
+          echo
+          echo "=== Hunyuan 2.1 stage + alt api path ==="
+          curl -sS -m 30 https://huggingface.co/api/spaces/tencent/Hunyuan3D-2.1 | python3 -c "import json,sys; d=json.load(sys.stdin); print('runtime:', d.get('runtime'))"
+          for P in "/api/info" "/gradio_api/info" "/api/predict" "/info" ; do
+            CODE=$(curl -sS -o /tmp/h -w "%{http_code}" -m 30 "https://tencent-hunyuan3d-2-1.hf.space$P" || echo CURLFAIL)
+            echo "HY21 $P -> HTTP $CODE SIZE $(wc -c < /tmp/h)"
           done
           } > PROBE-RESULT.txt 2>&1
           cat PROBE-RESULT.txt
           git config user.email "probe@users.noreply.github.com"
           git config user.name "probe-bot"
           git add PROBE-RESULT.txt
-          git commit -m "probe result 2 (временно)" || true
+          git commit -m "probe result 3 (временно)" || true
           git push origin HEAD:arena/cff02126-games || true
