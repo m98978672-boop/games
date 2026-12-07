@@ -1,0 +1,13 @@
+{
+  "name": "rat-city-bot",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "GTR — Telegram-бот: вход в город, профиль, ежедневный выбор за секунду и запуск игры",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node src/bot.mjs",
+    "test": "node tests/bot.test.mjs"
+  },
+  "dependencies": {}
+}

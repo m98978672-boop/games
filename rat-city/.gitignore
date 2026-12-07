@@ -1,0 +1,12 @@
+# Секреты — никогда в git
+.env
+.env.*
+
+# Данные бота и сервера
+bot/data/
+server/data/
+*.sqlite3
+*.log
+
+# Локальные заметки
+notes.md
