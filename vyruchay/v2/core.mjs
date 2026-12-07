@@ -1,3 +1,4 @@
+import { referralInput, assessLink } from './link-safety.mjs';
 // Логика второй версии. db и send — серверные зависимости; identity берётся только из Telegram webhook.
 export const CATEGORIES = { '🎁 Рефералы': 'referral', '🧪 Тестирование': 'testing', '💡 Советы': 'advice', '📚 Учёба': 'learning', '🎨 Творчество': 'creative', '📍 Рядом': 'local', '🤝 Другое': 'other' };
 export const OWNER_RANK = 2147483647;
@@ -17,11 +18,6 @@ const labels = Object.fromEntries(Object.entries(CATEGORIES).map(([label, code])
 export const MENU = { keyboard: [['📝 Подать запрос', '🔎 Найти запрос'], ['💬 Мои диалоги', '📋 Мои просьбы'], ['🏅 Мой ранг', '🛡 Безопасность'], ['🎁 Пригласить друга']], resize_keyboard: true };
 const ADMIN_MENU = { ...MENU, keyboard: [...MENU.keyboard, ['📊 Статистика']] };
 export const SAFETY = '🛡 Безопасность\n🔐 Не передавай пароли, одноразовые коды входа, паспортные и платёжные данные. Не плати незнакомцам.\n🔎 Проверяй ссылки и условия программ: бот не проверяет выполнение, а рейтинг не гарантирует честность.\n💬 Сообщения проходят через сервер бота — не раскрывай личные данные. Если что-то не так, останови диалог или пожалуйся.';
-const referralValueOk = value => {
- if (/^[A-Za-z0-9_-]{3,80}$/.test(value)) return true;
- if (value.length > 1000 || /\s/.test(value)) return false;
- try { const url = new URL(value); return url.protocol === 'https:' && !url.username && !url.password; } catch { return false; }
-};
 const idok = value => /^\d{1,15}$/.test(value || '') && +value > 0;
 const chatButtons = id => ({inline_keyboard:[[{text:'✍️ Написать',callback_data:`act:write:${id}`}],[{text:'🎁 Условия рефералов',callback_data:`act:refsetup:${id}`},{text:'📋 Посмотреть условия',callback_data:`act:showterms:${id}`}],[{text:'✅ Готово',callback_data:`act:done:${id}`},{text:'↩️ Отказаться',callback_data:`act:decline:${id}`}],[{text:'🚩 Пожаловаться',callback_data:`act:reportinfo:${id}`},{text:'🛑 Остановить',callback_data:`act:stopask:${id}`}]]});
 const viewButton = id => ({inline_keyboard:[[{text:'📋 Посмотреть условия',callback_data:`act:showterms:${id}`}],[{text:'↩️ Отказаться',callback_data:`act:decline:${id}`}]]});
@@ -107,7 +103,7 @@ export async function handleUpdate(update, db, send, adminId = 0) {
   const draft = await db.getDraft(user), category = CATEGORIES[text];
   if (categoryAction?.[1] === 'create' && draft?.state !== 'choose_category') return say('⏳ Эта кнопка создания устарела. Нажмите «📝 Подать запрос», чтобы начать заново.');
   if (categoryAction?.[1] === 'catalog' && (draft || await db.getCompose(user))) return say('✍️ У вас есть незавершённый ввод. Завершите его или нажмите «🔎 Найти запрос», чтобы отменить ввод и открыть каталог.');
-  if (draft?.state === 'choose_category' && categoryAction?.[1] !== 'catalog') { if (category === 'referral') { await db.setReferralDraft(user,'ref_link'); return say('🎁 Шаг 1 из 2: отправьте свою реферальную HTTPS-ссылку или реферальный код. Затем укажите условия и дождитесь партнёра, который заполнит свои.\n\n🔒 Ссылка или реферальный код откроются участникам после заполнения обеих сторон. Не отправляйте пароли и одноразовые коды входа. /cancel — отмена.'); } await db.setDraft(user, 'write_description', category); return say(`✍️ ${text}\nОпишите задачу одним сообщением (10–500 символов). Не указывайте личные данные. /cancel — отмена.`); }
+  if (draft?.state === 'choose_category' && categoryAction?.[1] !== 'catalog') { if (category === 'referral') { await db.setReferralDraft(user,'ref_link'); return say('🎁 Шаг 1 из 2: отправьте свою реферальную HTTPS-ссылку или реферальный код. Можно переслать текст с одной ссылкой. Затем укажите условия и дождитесь партнёра, который заполнит свои.\n\n🔒 Ссылка или реферальный код откроются участникам после заполнения обеих сторон. Не отправляйте пароли и одноразовые коды входа. /cancel — отмена.'); } await db.setDraft(user, 'write_description', category); return say(`✍️ ${text}\nОпишите задачу одним сообщением (10–500 символов). Не указывайте личные данные. /cancel — отмена.`); }
   const tasks = await db.listTasks(category, user);
   if (!tasks.length) return say(`${text}\nПока здесь нет подходящих открытых задач. Попробуйте создать первую!${category === 'referral' ? '\nКак работает обмен: /refhelp' : ''}`, categoryChoices('catalog'));
   if (category === 'referral') await say('🎁 Рефералы: обменивайтесь только добровольно и соблюдайте правила сервисов. Инструкция: /refhelp');
@@ -186,7 +182,7 @@ export async function handleUpdate(update, db, send, adminId = 0) {
  if (cmd === '/referral') {
   if (parts.length !== 3 || !idok(parts[1])) return say('Формат: /referral ID https://ссылка');
   let link; try { link = new URL(parts[2]); } catch { return say('Нужна корректная HTTPS-ссылка.'); }
-  if (link.protocol !== 'https:' || link.username || link.password || parts[2].length > 1000) return say('Разрешены только HTTPS-ссылки без логина и пароля.');
+  if (assessLink(parts[2]).blocked) return say('⚠️ Ссылка отклонена: разрешены публичные HTTPS-адреса без логина и пароля. Безопасность остальных сайтов не гарантируется.');
   const c = await db.getConversation(parts[1]);
   if (!c || c.status !== 'active' || ![c.owner_id,c.helper_id].includes(user)) return say('Диалог недоступен.');
   const task = await db.getTask(c.task_id);
@@ -300,8 +296,9 @@ export async function handleUpdate(update, db, send, adminId = 0) {
     if (!c || c.status !== 'active' || ![c.owner_id,c.helper_id].includes(user)) { await db.clearCompose(user); return say('Диалог закрыт или недоступен.'); }
     if (c.referral_ready_at) { await db.clearCompose(user); return say('Условия уже заполнены обоими.',viewButton(c.id)); }
     if (pending.mode === 'ref_link') {
-     if (!referralValueOk(text)) return say('🔗 Отправьте HTTPS-ссылку или реферальный код (3–80 латинских букв, цифр, дефисов или подчёркиваний). Не отправляйте коды входа. /cancel — отмена.');
-     await db.setReferralCompose(user,c.id,'ref_terms',text); return say('📝 Шаг 2 из 2: опишите, что должен сделать партнёр (от 3 до 500 символов), включая все подписки и требования. /cancel — отмена.');
+     const input = referralInput(m.text,m.entities);
+     if (input.error) return say(input.error + ' /cancel — отмена.');
+     await db.setReferralCompose(user,c.id,'ref_terms',input.value); return say(`${input.extracted ? '🔗 Ссылка извлечена из сообщения; остальной текст не сохранён.\n' : ''}${input.warning ? `⚠️ ${input.warning}.\n` : ''}📝 Шаг 2 из 2: опишите, что должен сделать партнёр (от 3 до 500 символов), включая все подписки и требования. /cancel — отмена.`);
     }
     if (text.length < 3 || text.length > 500) return say('Опишите условия от 3 до 500 символов. /cancel — отмена.');
     const result = await db.submitReferral(c.id,user,pending.referral_link,text);
@@ -326,9 +323,10 @@ export async function handleUpdate(update, db, send, adminId = 0) {
   }
  }
  if (draft?.state === 'ref_link' && !text.startsWith('/')) {
-  if (!referralValueOk(text)) return say('🔗 Отправьте HTTPS-ссылку или реферальный код (3–80 латинских букв, цифр, дефисов или подчёркиваний). Не отправляйте коды входа. /cancel — отмена.');
-  await db.setReferralDraft(user,'ref_terms',text);
-  return say('📝 Шаг 2 из 2: напишите условия реферала — что должен сделать партнёр, включая все подписки и ограничения (10–500 символов). Эти условия будут видны в каталоге. /cancel — отмена.');
+  const input = referralInput(m.text,m.entities);
+  if (input.error) return say(input.error + ' /cancel — отмена.');
+  await db.setReferralDraft(user,'ref_terms',input.value);
+  return say(`${input.extracted ? '🔗 Ссылка извлечена из сообщения; остальной текст не сохранён.\n' : ''}${input.warning ? `⚠️ ${input.warning}.\n` : ''}📝 Шаг 2 из 2: напишите условия реферала — что должен сделать партнёр, включая все подписки и ограничения (10–500 символов). Эти условия будут видны в каталоге. /cancel — отмена.`);
  }
  if (draft?.state === 'ref_terms' && !text.startsWith('/')) {
   if (text.length < 10 || text.length > 500) return say('📝 Условия должны содержать от 10 до 500 символов. /cancel — отмена.');
