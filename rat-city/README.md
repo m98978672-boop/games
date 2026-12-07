@@ -194,6 +194,42 @@ ROOM_URL=wss://ваш-сервер:8787/ws               # необязател�
 **Проверка без реального Telegram.** `node rat-city/bot/src/bot.mjs --dry-run`.
 API-клиент (`bot/src/api.mjs`) принимает `fetchImpl` — именно так тесты подменяют сеть.
 
+## Публикация бота (одна кнопка)
+
+Раннер GitHub имеет доступ к `api.telegram.org` — в отличие от песочницы агента. Поэтому
+бот публикуется workflow-файлом `.github/workflows/gtr-bot.yml`.
+
+**Что нужно сделать один раз:**
+
+1. Открой **Settings → Secrets and variables → Actions → New repository secret**.
+2. Имя: `BOT_TOKEN`. Значение: твой токен из @BotFather.
+3. Открой **Actions → «GTR bot — публикация и работа» → Run workflow**, ветка
+   `arena/30f31f80-games` (или та, где лежит релиз).
+
+Workflow сам:
+
+* проверит токен через `getMe` и напишет в лог имя бота;
+* поставит кнопку **«Играть в GTR»** слева от поля ввода (`setChatMenuButton`);
+* прогонит тесты бота (без сети);
+* поднимет long polling на 300 минут — бот отвечает на `/start`, `/play`, `/choice`,
+  `/daily`, `/profile`, `/top`, `/help`.
+
+**Ссылка на игру.** По умолчанию workflow берёт
+`https://m98978672-boop.github.io/games/rat-city/index.html` (GitHub Pages из `main`).
+Свой хост задаётся переменной репозитория `GTR_GAME_URL` (Settings → Variables → Actions) —
+это полезно, пока PR с игрой не влит в `main`.
+
+**Локальный запуск** (когда есть свой сервер):
+
+```bash
+node rat-city/start-bot.mjs --token 123456789:AA...
+```
+
+Скрипт проверит токен, поднимет комнату и бота, поставит ту же кнопку.
+
+Секретов в репозитории нет: `.env` и `rat-city/.env` в `.gitignore`, токен живёт
+в secrets GitHub или в переменной окружения процесса.
+
 ## Формат и деплой
 
 * **Комната** — один процесс `node server/src/server.mjs`, без зависимостей. Он отдаёт
