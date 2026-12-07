@@ -173,11 +173,11 @@
 <section class="onpage" id="on-page" aria-label="Нейросеть Hunyuan3D-2 прямо на странице">
   <div class="section-head">
     <h2>Hunyuan3D-2 <span>— нейросеть прямо здесь</span></h2>
-    <p>Живое окно Hugging Face Space: фото → 3D-модель с текстурой. Бесплатно, без ключей, карт и регистрации (с аккаунтом huggingface.co — очередь короче). Если окно погасло или не грузится — открой в новой вкладке.</p>
+    <p>Живое окно Hugging Face Space: фото → 3D-модель (белая, без текстуры — текстурная стадия на бесплатном Space отключена). Бесплатно, без ключей, карт и регистрации (с аккаунтом huggingface.co — очередь короче). Если окно погасло или не грузится — открой в новой вкладке.</p>
   </div>
   <div class="auto-box">
     <button class="btn-generate auto-make" id="auto-make" type="button">⚡ Сделать 3D одной кнопкой</button>
-    <p class="mini-note">Нажми — появится предупреждение — выберешь фото — и дальше всё само: загрузка в Hunyuan3D-2, очередь на бесплатном GPU, ожидание, скачивание .GLB. Ничего вводить вручную не нужно.</p>
+    <p class="mini-note">Нажми — появится предупреждение — выберешь фото — и дальше всё само: загрузка в Hunyuan3D-2, очередь на бесплатном GPU, ожидание, скачивание .GLB (белая модель, без текстуры). Если прямая сеть закрыта — конвейер сам уйдёт через наш канал. Ничего вводить вручную не нужно.</p>
     <div class="auto-progress" id="auto-progress" hidden>
       <div class="auto-progress-head"><span id="auto-stage">Связь с Hunyuan3D-2…</span><span class="auto-progress-time" id="auto-time">0 с</span></div>
       <div class="auto-progress-bar"><i></i></div>
@@ -185,7 +185,7 @@
     <p class="auto-status" id="auto-status" role="status" hidden></p>
   </div>
   <div class="embed-frame">
-    <iframe id="hf-embed" src="https://huggingface.co/spaces/tencent/Hunyuan3D-2?embed=true" title="Hunyuan3D-2 — фото в 3D с текстурой (Hugging Face Space, прямо на странице)" loading="lazy" allow="fullscreen; clipboard-write; camera" referrerpolicy="no-referrer"></iframe>
+    <iframe id="hf-embed" src="https://huggingface.co/spaces/tencent/Hunyuan3D-2?embed=true" title="Hunyuan3D-2 — фото в 3D (Hugging Face Space, прямо на странице)" loading="lazy" allow="fullscreen; clipboard-write; camera" referrerpolicy="no-referrer"></iframe>
   </div>
   <div class="embed-foot">
     <a class="btn-ghost link-btn" href="https://huggingface.co/spaces/tencent/Hunyuan3D-2" target="_blank" rel="noopener">Не загружается? Открыть в новой вкладке ↗</a>
@@ -223,7 +223,8 @@
       <li>Твоё фото уйдёт на бесплатные GPU Hugging Face (открытая нейросеть Tencent Hunyuan3D-2). Это <b>общая</b> очередь — обычно 1–5 минут, иногда дольше.</li>
       <li>Ключ, аккаунт и карта не нужны. Ничего никуда вводить не надо.</li>
       <li>Лицензия Tencent Hunyuan — только <b>некоммерческое</b> использование.</li>
-      <li>Готовый .GLB скачается сам. Если очередь упадёт — покажу запасной путь (окно ниже / кнопка «в новой вкладке»).</li>
+      <li>Скачается <b>белая .GLB без текстуры</b> — текстурная стадия на бесплатном Space отключена («Texture Generation: Unavailable»). Для текстуры: веб-версия Tencent <a href="https://3d.hunyuan.tencent.com" target="_blank" rel="noopener">3d.hunyuan.tencent.com ↗</a> или Blender.</li>
+      <li>Если прямая сеть закрыта — конвейер сам пойдёт через наш канал (Supabase → Space). Если очередь упадёт — покажу запасной путь (окно ниже / кнопка «в новой вкладке»).</li>
     </ul>
     <div class="auto-modal-actions">
       <button class="btn-ghost" id="auto-cancel" type="button">Отмена</button>
@@ -241,7 +242,7 @@
   <div class="source-grid">
     <a class="source-card" href="#generator"><b>Tripo3D API <i>(этот сайт)</i></b><span>~300 кредитов/мес ≈ 15–30 моделей с текстурами</span><em>бесплатный ключ, карта не нужна · API</em></a>
     <a class="source-card" href="https://www.tripo3d.ai/" target="_blank" rel="noopener"><b>Tripo3D (веб) ↗</b><span>~200 кредитов/мес, веб-интерфейс Tripo</span><em>бесплатный аккаунт, карта не нужна · публичные модели</em></a>
-    <a class="source-card" href="https://huggingface.co/spaces/tencent/Hunyuan3D-2" target="_blank" rel="noopener"><b>Hunyuan3D-2 (Hugging Face) ↗</b><span>фото → 3D с Paint-текстурой, общая очередь ZeroGPU</span><em>бесплатно без ключа · некоммерческая лицензия Tencent</em></a>
+    <a class="source-card" href="https://huggingface.co/spaces/tencent/Hunyuan3D-2" target="_blank" rel="noopener"><b>Hunyuan3D-2 (Hugging Face) ↗</b><span>фото → 3D (белая модель; текстура на Space отключена), общая очередь ZeroGPU</span><em>бесплатно без ключа · некоммерческая лицензия Tencent</em></a>
     <a class="source-card" href="https://3d.hunyuan.tencent.com/" target="_blank" rel="noopener"><b>Hunyuan3D официальный ↗</b><span>текст и фото → 3D, веб-версия от Tencent</span><em>бесплатные поколения · некоммерческое использование</em></a>
     <a class="source-card" href="https://www.meshy.ai/" target="_blank" rel="noopener"><b>Meshy (веб) ↗</b><span>~100 кредитов/мес и ~10 скачиваний моделей</span><em>бесплатный аккаунт, карта не нужна · CC BY 4.0</em></a>
     <a class="source-card" href="https://huggingface.co/microsoft/TRELLIS.2-4B" target="_blank" rel="noopener"><b>TRELLIS.2 (Microsoft) ↗</b><span>открытая нейросеть image → 3D с PBR, MIT</span><em>бесплатно с открытой лицензией · можно коммерчески</em></a>

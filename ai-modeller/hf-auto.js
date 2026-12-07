@@ -13,8 +13,10 @@
 (function () {
   'use strict';
 
-  var SPACE = 'https://huggingface.co/spaces/tencent/Hunyuan3D-2';
+  var SPACE = 'https://tencent-hunyuan3d-2.hf.space'; // канонический API Space (huggingface.co/spaces/…/gradio_api на upload отвечает 404)
+  var SPACE_PAGE = 'https://huggingface.co/spaces/tencent/Hunyuan3D-2'; // страница для iframe/запасных ссылок
   var API = SPACE + '/gradio_api';
+  var DIRECT_API = 'shape_generation'; // texture-путь (generation_all) на Space мёртв (texgen_worker не назначается)
   var RELAY = 'https://cuhfnzgytndyntpbnbda.supabase.co/functions/v1/hf3d'; // наш ретранслятор: HF недоступен в некоторых сетях
   var MAX_WAIT_MS = 12 * 60 * 1000; // 12 минут — очередь на бесплатном GPU бывает долгой
 
@@ -146,11 +148,6 @@
     return btoa(binary);
   }
 
-  function isNetworkError(err) {
-    var msg = String((err && err.message) || err || '');
-    return /Failed to fetch|NetworkError|Load failed|fetch/i.test(msg) || (err && err.name === 'TypeError');
-  }
-
   /* ---------- ретранслятор: HF закрыт в этой сети ---------- */
   async function relayGenerate(blob) {
     var b64 = await blobToBase64(blob);
@@ -161,14 +158,14 @@
     });
     var data = await resp.json().catch(function () { return null; });
     if (!resp.ok || !data || !data.ok) throw new Error((data && data.error) || ('ретранслятор ответил HTTP ' + resp.status));
-    return data.event_id;
+    return { event_id: data.event_id, upstream: data.upstream || null, api: data.api || null, fileIndex: (typeof data.fileIndex === 'number' ? data.fileIndex : 0) };
   }
 
-  async function relayWait(eventId) {
+  async function relayWait(eventId, upstream, api) {
     var resp = await fetch(RELAY, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'wait', event_id: eventId }),
+      body: JSON.stringify({ action: 'wait', event_id: eventId, upstream: upstream || undefined, api: api || undefined }),
     });
     var data = await resp.json().catch(function () { return null; });
     if (!resp.ok || !data) throw new Error('ретранслятор вернул HTTP ' + resp.status);
@@ -199,9 +196,8 @@
     try {
       return await directPipeline(photo, file);
     } catch (err) {
-      if (!isNetworkError(err)) throw err;
-      // HF недоступен в этой сети — идём через наш ретранслятор на Supabase
-      setStage('Прямая сеть к Hugging Face закрыта — иду через наш канал…', true);
+      // Любое падение прямого пути (сеть, 404, 5xx, изменившийся API Space) — тот же путь, но через наш ретранслятор
+      setStage('Прямой путь не сработал (' + String((err && err.message) || err).slice(0, 80) + ') — иду через наш канал…', true);
       return await relayPipeline(photo);
     }
   }
@@ -210,23 +206,25 @@
     var t0 = Date.now();
     startElapsed();
     setStage('Загружаю фото через наш канал…', true);
-    var eventId = await relayGenerate(photo);
+    var gen = await relayGenerate(photo);
+    var eventId = gen.event_id, upstream = gen.upstream, api = gen.api, fileIndex = gen.fileIndex || 0;
 
     setStage('В очереди на бесплатном GPU… (обычно 1–5 минут)', true);
     var outputs = null;
     for (;;) {
       if (Date.now() - t0 > MAX_WAIT_MS) throw new Error('ожидание превысило 12 минут — очередь бесплатного GPU переполнена');
-      var r = await relayWait(eventId);
+      var r = await relayWait(eventId, upstream, api);
+      if (r.upstream) upstream = r.upstream;
       if (r.done) { outputs = r.outputs; break; }
       await new Promise(function (r2) { setTimeout(r2, 800); });
     }
 
-    var fileVal = outputs && (outputs[1] || outputs[0]);
+    var fileVal = outputs && (outputs[fileIndex] !== undefined ? outputs[fileIndex] : (outputs[0] || outputs[1]));
     setStage('Скачиваю .GLB через наш канал…', true);
     var blob = await relayDownload(fileVal);
     saveBlob(blob, 'hunyuan3d.glb');
     hideProgress();
-    setStatus('Готово ✓ .GLB с текстурой скачан. Можно открывать в Blender, Godot, Unity или на этом сайте.', false);
+    setStatus('Готово ✓ .GLB скачан (белая модель без текстуры — текстурная стадия на бесплатном Space отключена; текстуру добавь в Blender или на 3d.hunyuan.tencent.com).', false);
   }
 
   async function directPipeline(photo, originalFile) {
@@ -247,7 +245,7 @@
 
     // 2) запуск генерации (Turbo, фон убираем, зерно случайное — как в Space по умолчанию)
     setStage('В очереди на бесплатном GPU… (обычно 1–5 минут)', true);
-    var callResp = await fetch(API + '/call/generation_all', {
+    var callResp = await fetch(API + '/call/' + DIRECT_API, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -272,7 +270,7 @@
 
     // 3) ждём готовности (SSE), с жёстким лимитом 12 минут
     setStage('Нейросеть рисует твой 3D… (обычно 1–5 минут)', true);
-    var pollResp = await fetch(API + '/call/generation_all/' + eventId);
+    var pollResp = await fetch(API + '/call/' + DIRECT_API + '/' + eventId);
     if (!pollResp.ok) throw new Error('не удалось открыть поток результата (HTTP ' + pollResp.status + ')');
 
     var completeP = readAll(pollResp);
@@ -283,8 +281,8 @@
     if (Date.now() - t0 > MAX_WAIT_MS) throw new Error('ожидание превысило 12 минут');
 
     var outputs = parseComplete(text);
-    // 4) достаём файл: сначала текстурированная версия, иначе «форма»
-    var fileVal = outputs && (outputs[1] || outputs[0]);
+    // 4) достаём файл: shape_generation отдаёт [shape(.glb), html, stats, seed]
+    var fileVal = outputs && (outputs[0] || outputs[1]);
     var url = resolveFileUrl(fileVal);
     if (!url) throw new Error('Space завершил, но файл не вернулся');
 
@@ -296,7 +294,7 @@
       var blob = await fileResp.blob();
       saveBlob(blob, 'hunyuan3d.glb');
       hideProgress();
-      setStatus('Готово ✓ .GLB с текстурой скачан. Можно открывать в Blender, Godot, Unity или на этом сайте.', false);
+      setStatus('Готово ✓ .GLB скачан (белая модель без текстуры — текстурная стадия на бесплатном Space отключена; текстуру добавь в Blender или на 3d.hunyuan.tencent.com).', false);
     } catch (e) {
       hideProgress();
       setStatus('Не смог скачать файл автоматически. Открой ссылку справа/ниже: ' + url, true);
@@ -371,7 +369,7 @@
     });
   }
 
-  window.AI3DAuto = { boot: boot, SPACE: SPACE };
+  window.AI3DAuto = { boot: boot, SPACE: SPACE, SPACE_PAGE: SPACE_PAGE };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
 })();
