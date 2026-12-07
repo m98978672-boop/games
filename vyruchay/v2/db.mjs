@@ -25,6 +25,9 @@ export function createDb(url, key, fetcher = fetch) {
   const text = await res.text(); return text ? JSON.parse(text) : null;
  }
  return {
+  getPrivateLink: (task,owner) => rpc('get_private_link',{p_task:task,p_owner:owner}),
+  resolvePrivate: (token,user) => rpc('resolve_private',{p_token:token,p_user:user}),
+  requestPrivate: (token,user) => rpc('request_private',{p_token:token,p_helper:user}),
   startBonus: (user,update,payload) => rpc('start_bonus',{p_user:user,p_update:update,p_payload:payload}),
   recordEvent: (update,user) => rpc('record_event',{p_update_id:update,p_user_id:user}),
   usageSummary: exclude => rpc('usage_summary',{p_exclude:exclude}),

@@ -5,6 +5,7 @@ const drafts=new Map(),compose=new Map(),tasks=new Map(),dialogs=new Map(),offer
 let seq=140, clock=1000;
 const db={
  startBonus: async ()=>({}),
+ getPrivateLink: async()=>({token:'a'.repeat(32),used:false}),
  consumeRate:async()=>true,getBan:async()=>null,getRank:async()=>0,getRating:async()=>({count:0,average:0}),
  clearDraft:async u=>drafts.delete(u),getDraft:async u=>drafts.get(u),setDraft:async(u,state,category)=>drafts.set(u,{state,category}),
  setReferralDraft:async(u,state,referral_link=null)=>drafts.set(u,{state,category:'referral',referral_link}),

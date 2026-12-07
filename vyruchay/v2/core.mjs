@@ -30,9 +30,10 @@ export async function handleUpdate(update, db, send, adminId = 0) {
  const cb = update?.callback_query;
  const parsed = typeof cb?.data === 'string' ? cb.data.match(/^rate:(\d{1,15}):([1-5])$/) : null;
  const action = typeof cb?.data === 'string' ? cb.data.match(/^act:(respond|accept|done|decline|confirm|checkref|write|refsetup|showterms|reportinfo|stopask|stopnow|back|close):(\d{1,15})$/) : null;
+ const privateAction = typeof cb?.data === 'string' ? cb.data.match(/^private:([0-9a-f]{32})$/) : null;
  const categoryAction = typeof cb?.data === 'string' ? cb.data.match(/^category:(create|catalog):(referral|testing|advice|learning|creative|local|other)$/) : null;
  const actionCmd = action?.[1] === 'confirm' ? 'decline_confirm' : action?.[1];
- const m = parsed ? {chat:cb.message?.chat, from:cb.from, text:`/rate ${parsed[1]} ${parsed[2]}`} : action ? {chat:cb.message?.chat, from:cb.from, text:`/${actionCmd} ${action[2]}`} : categoryAction ? {chat:cb.message?.chat,from:cb.from,text:labels[categoryAction[2]]} : update?.message;
+ const m = parsed ? {chat:cb.message?.chat, from:cb.from, text:`/rate ${parsed[1]} ${parsed[2]}`} : action ? {chat:cb.message?.chat, from:cb.from, text:`/${actionCmd} ${action[2]}`} : categoryAction ? {chat:cb.message?.chat,from:cb.from,text:labels[categoryAction[2]]} : privateAction ? {chat:cb.message?.chat,from:cb.from,text:`/private ${privateAction[1]}`} : update?.message;
  if (m?.chat?.type !== 'private' || !Number.isSafeInteger(m?.from?.id) || !Number.isSafeInteger(m?.chat?.id) || typeof m.text !== 'string' || m.chat.id !== m.from.id) return;
  const user = m.from.id, chat = m.chat.id, text = m.text.trim();
  const parts = text.split(/\s+/), cmd = (parts[0] || '').split('@')[0];
@@ -86,6 +87,12 @@ export async function handleUpdate(update, db, send, adminId = 0) {
    bonusText = user === adminId ? '\n🎁 Приглашение принято. Ранг владельца остаётся ∞.' : '\n🎁 Вы пришли по приглашению: +1 к рангу!';
    try { await send(startBonus.inviter, `🎉 По вашей ссылке присоединился новый участник! ${startBonus.inviter === adminId ? 'Ваш ранг остаётся ∞.' : '+1 к вашему рангу.'}`, MENU); } catch {}
   }
+  const privateToken = cmd === '/start' && parts[1]?.match(/^request_([0-9a-f]{32})$/)?.[1];
+  if (privateToken) {
+   const task = await db.resolvePrivate(privateToken,user);
+   if (!task) return say('🔗 Приглашение недоступно: ссылка использована, заявка закрыта или это ваша заявка.');
+   return say(`🎁 Вас приглашают в реферальный обмен!\n\n📝 Условия автора\n${task.description}\n\nСсылка или код автора откроются после принятия и заполнения условий обоими. Отклик нужно принять автору.`,{inline_keyboard:[[{text:'🤝 Откликнуться',callback_data:`private:${privateToken}`}]]});
+  }
   return say((cmd === '/start' ? '🐭 Добро пожаловать в «Выручай»!\n\n📝 Подай запрос — расскажи, что тебе нужно.\n🔎 Найди запрос — предложи помощь другому.\n💬 Общайся и договаривайся прямо здесь.' : '🐾 Готово! Возвращаемся в главное меню.') + bonusText + '\n\n' + SAFETY);
  }
  if (text === '🎁 Пригласить друга' || cmd === '/invite') {
@@ -116,11 +123,26 @@ export async function handleUpdate(update, db, send, adminId = 0) {
  }
  if (text === '📋 Мои просьбы') {
   const rows = await db.listOwnTasks(user); if (!rows.length) return say('📭 У вас пока нет просьб.');
-  for (const task of rows) await say(`${labels[task.category] || '🤝 Другое'} · запрос №${task.id}\n${task.status === 'open' ? '🟢 Открыт для откликов' : '⚪ Закрыт'}\n\n${task.description}`, task.status === 'open' ? {inline_keyboard:[[{text:'🔒 Закрыть запрос',callback_data:`act:close:${task.id}`}]]} : MENU); return;
+  for (const task of rows) await say(`${labels[task.category] || '🤝 Другое'} · запрос №${task.id}\n${task.status === 'open' ? '🟢 Открыт для откликов' : '⚪ Закрыт'}\n\n${task.description}${task.category === 'referral' && task.status === 'open' ? `\n\nЛичная ссылка: /requestlink ${task.id}` : ''}`, task.status === 'open' ? {inline_keyboard:[[{text:'🔒 Закрыть запрос',callback_data:`act:close:${task.id}`}]]} : MENU); return;
  }
  if (text === '💬 Мои диалоги') {
   const rows = await db.listConversations(user); if (!rows.length) return say('💬 У вас пока нет диалогов.');
   for (const c of rows) await say(`💬 Диалог №${c.id} · ${c.status === 'pending' ? 'ожидает согласия автора' : c.status === 'active' ? 'активен' : 'остановлен'}\nЗадача №${c.task_id}\n/msg ${c.id} текст · /stop ${c.id}${c.status === 'active' ? ` · /referral ${c.id} ссылка · /checkref ${c.id}` : ''}`, c.status === 'active' ? chatButtons(c.id) : MENU); return;
+ }
+ if (cmd === '/requestlink') {
+  if (parts.length !== 2 || !idok(parts[1])) return say('Формат: /requestlink ID');
+  const invitation = await db.getPrivateLink(parts[1],user);
+  if (!invitation) return say('Открытая реферальная заявка не найдена или принадлежит другому человеку.');
+  if (invitation.used) return say('Эта ссылка уже использована. Заявка остаётся доступной в каталоге, пока не закрыта.');
+  return say(`🔗 Личная ссылка на заявку №${parts[1]}:\nhttps://t.me/newsmiras_bot?start=request_${invitation.token}\nПосле принятия одного человека по ней ссылка перестанет работать.`);
+ }
+ if (cmd === '/private') {
+  if (!/^[0-9a-f]{32}$/.test(parts[1] || '') || parts.length !== 2) return say('Ссылка недействительна.');
+  const c = await db.requestPrivate(parts[1],user);
+  if (!c) return say('Отклик недоступен: ссылка использована, заявка закрыта, отклик уже отправлен или не подходят ранги.');
+  try { await send(c.owner_id, `🔔 Отклик по личной ссылке на задачу №${c.task_id}.\n⭐ Рейтинг откликнувшегося: ${ratingText(await db.getRating(user))}\nМожно принять или просто не отвечать — это бесплатно.`, {inline_keyboard:[[{text:'💬 Принять',callback_data:`act:accept:${c.id}`}]]}); }
+  catch { await db.deletePending(c.id,user); return say('Не удалось доставить отклик автору. Попробуйте позже.'); }
+  return say(`✅ Отклик отправлен. Диалог №${c.id} начнётся после согласия автора.`);
  }
  if (cmd === '/respond') {
   if (parts.length !== 2 || !idok(parts[1])) return say('Формат: /respond ID');
@@ -332,7 +354,8 @@ export async function handleUpdate(update, db, send, adminId = 0) {
   if (text.length < 10 || text.length > 500) return say('📝 Условия должны содержать от 10 до 500 символов. /cancel — отмена.');
   const task = await db.publishReferral(user,text);
   if (!task) return say('Объявление уже опубликовано или отменено. Проверьте «📋 Мои просьбы».');
-  return say(`🎉 Объявление №${task.id} опубликовано! Дождитесь отклика и примите его. После этого партнёр отправит свою ссылку или реферальный код и условия.\n\nЗакрыть объявление: /close ${task.id}`);
+  let invitation; try { invitation = await db.getPrivateLink(task.id,user); } catch {}
+  return say(`🎉 Объявление №${task.id} опубликовано! Дождитесь отклика и примите его. После этого партнёр отправит свою ссылку или реферальный код и условия.\n\n${invitation?.token ? `🔗 Личная ссылка на заявку (один принятый участник):\nhttps://t.me/newsmiras_bot?start=request_${invitation.token}\nЗаявка также остаётся в каталоге.\n\n` : `Личную ссылку можно получить командой /requestlink ${task.id}.\n\n`}Закрыть объявление: /close ${task.id}`);
  }
  if (draft?.state === 'write_description') {
   if (text.length < 10 || text.length > 500 || text.startsWith('/')) return say('Описание должно содержать от 10 до 500 символов. /cancel — отмена.');
