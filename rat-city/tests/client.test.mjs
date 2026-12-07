@@ -363,8 +363,11 @@ ok(documentStub.getElementById('panel-title').textContent === 'Ночь прож
 ok(documentStub.getElementById('panel-body').children.length >= 2, 'в финале есть счёт и кнопки');
 const finaleTexts = JSON.stringify(documentStub.getElementById('panel-body').children.map((c) => c.textContent || ''));
 ok(finaleTexts.length > 2, 'финал показывает результат игроку');
+ok(GAME.state.paused === true, 'финал ставит город на паузу — счёт не уползает');
+GAME.closePanel();
+ok(GAME.state.paused === false, 'закрыл экран итогов — город снова идёт');
+ok(documentStub.getElementById('panel').hidden === true, 'панель итогов закрыта');
 GAME.state.panel = null;
-documentStub.getElementById('panel').hidden = true;
 
 console.log('\n[гардероб до входа в город]');
 // Реальный баг из bughunt: кнопка «Гардероб» в стартовом меню открывала
