@@ -1,12 +1,12 @@
 {
-  "points": 191,
+  "points": 216,
   "level": "Ветеран моста",
   "achievements": [
     {
       "id": "veteran-exp",
       "title": "Ветеран экспедиций",
       "reward": "сама предлагает маршрут недели в журнале моста",
-      "at": "2026-11-24 04:54 UTC"
+      "at": "2026-11-24 05:05 UTC"
     },
     {
       "id": "first-pipe",
@@ -42,12 +42,6 @@
   "pendingDuties": [],
   "closedDuties": [],
   "lastEvents": [
-    {
-      "id": "creation:game:zvezdny-dozhd",
-      "at": "2026-11-23",
-      "delta": 12,
-      "text": "собрала свою игру «Звёздный дождь» из библиотеки "
-    },
     {
       "id": "creation:game:zmeika",
       "at": "2026-11-23",
@@ -89,11 +83,15 @@
       "at": "2026-11-30 22:52 UTC",
       "delta": 8,
       "text": "собрала выпуск блога «Квеня играет в Clumsy Bird: 2 трубы по табло!» "
+    },
+    {
+      "id": "creation:episode:ep-20261207-1-truby",
+      "at": "2026-12-07 23:14 UTC",
+      "delta": 8,
+      "text": "собрала выпуск блога «Квеня играет в Clumsy Bird: 1 труб по табло!» "
     }
   ],
   "eventIds": [
-    "20261124-0433-colinhuang314-github-io:played",
-    "20261124-0433-colinhuang314-github-io:video",
     "20261124-0442-colinhuang314-github-io:played",
     "20261124-0442-colinhuang314-github-io:video",
     "20261124-0503-colinhuang314-github-io:played",
@@ -104,6 +102,10 @@
     "20261130-2252-ellisonleao-github-io:video",
     "20261130-2252-ellisonleao-github-io:eyes",
     "20261130-2252-ellisonleao-github-io:steps",
+    "20261207-2314-ellisonleao-github-io:played",
+    "20261207-2314-ellisonleao-github-io:video",
+    "20261207-2314-ellisonleao-github-io:eyes",
+    "20261207-2314-ellisonleao-github-io:steps",
     "creation:game:ptica-i-truby",
     "creation:game:zvezdny-dozhd",
     "creation:game:zmeika",
@@ -112,15 +114,16 @@
     "creation:episode:ep-20261123-7-truby",
     "creation:episode:ep-20261123-match",
     "creation:episode:ep-20261124-match",
-    "creation:episode:ep-20261130-2-truby"
+    "creation:episode:ep-20261130-2-truby",
+    "creation:episode:ep-20261207-1-truby"
   ],
   "reportsCounted": 5,
   "playedCount": 5,
   "bestStepsEver": 2,
   "gamesMade": 3,
-  "episodesMade": 6,
+  "episodesMade": 7,
   "ownWantsDone": 0,
-  "updatedAt": "2026-12-07 20:52 UTC",
+  "updatedAt": "2026-12-07 23:14 UTC",
   "seenJournal": [
     "20261122-2158-ellisonleao-github-io:played",
     "20261122-2158-ellisonleao-github-io:video",
@@ -208,6 +211,10 @@
     "20261130-2252-ellisonleao-github-io:played",
     "20261130-2252-ellisonleao-github-io:steps",
     "20261130-2252-ellisonleao-github-io:video",
+    "20261207-2314-ellisonleao-github-io:eyes",
+    "20261207-2314-ellisonleao-github-io:played",
+    "20261207-2314-ellisonleao-github-io:steps",
+    "20261207-2314-ellisonleao-github-io:video",
     "creation:episode:ep-20261123-2-truby",
     "creation:episode:ep-20261123-4-truby",
     "creation:episode:ep-20261123-5-truby",
@@ -215,6 +222,7 @@
     "creation:episode:ep-20261123-match",
     "creation:episode:ep-20261124-match",
     "creation:episode:ep-20261130-2-truby",
+    "creation:episode:ep-20261207-1-truby",
     "creation:game:ptica-i-truby",
     "creation:game:zmeika",
     "creation:game:zvezdny-dozhd"
