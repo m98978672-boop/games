@@ -3,12 +3,12 @@
   "generatedAt": "2026-11-18T00:00:00.000Z",
   "chunkSize": 262144,
   "stats": {
-    "games": 236,
-    "storefront": 20,
+    "games": 237,
+    "storefront": 21,
     "collection": 216,
-    "files": 2320,
-    "totalBytes": 88018619,
-    "chunks": 534,
+    "files": 2341,
+    "totalBytes": 84955693,
+    "chunks": 522,
     "blockedFiles": 5
   },
   "games": [
@@ -6243,21 +6243,16 @@
       "play": "truck-showroom/index.html",
       "cover": "site/assets/truck-showroom.webp",
       "dir": "truck-showroom",
-      "infoHash": "b367add37c36291ad917c0aa3784544bf5d80c958e0ae6225895f251866d367d",
-      "totalSize": 5554574,
+      "infoHash": "5f73c915641fafec48fe7e5961bf4d90a3252239855cf9b053651f1940e388ca",
+      "totalSize": 4650888,
       "chunkSize": 262144,
-      "chunkCount": 22,
-      "fileCount": 43,
+      "chunkCount": 18,
+      "fileCount": 42,
       "files": [
         {
           "path": ".gitignore",
           "size": 14,
           "sha256": "4d56952b0fb13bf8f9b6c13a6d4c34a075bac3af447636a1df4335d7576e2f97"
-        },
-        {
-          "path": "cover.png",
-          "size": 903686,
-          "sha256": "5fb663dd86ad2f29423941341bf65cf18e1f721ea6c144ad8d4be3e13f832ab5"
         },
         {
           "path": "cover.svg",
@@ -7161,11 +7156,11 @@
       "play": "night-taxi/index.html",
       "cover": "site/assets/night-taxi.webp",
       "dir": "night-taxi",
-      "infoHash": "0de3a56d777215d36034cf9117129ac96637dc9d11c446f87f41aa194c08b6e0",
-      "totalSize": 4011861,
+      "infoHash": "6b2afede482cf8497210b8e13929595b968544f4e9cd8fdae56f0a5b316d5e2d",
+      "totalSize": 1506346,
       "chunkSize": 262144,
-      "chunkCount": 16,
-      "fileCount": 32,
+      "chunkCount": 6,
+      "fileCount": 31,
       "files": [
         {
           "path": ".gitignore",
@@ -7216,11 +7211,6 @@
           "path": "assets/kenney/tree-oak.glb",
           "size": 14644,
           "sha256": "d7fd8773674928c50c11b66d12c636d49bdcc15a8b1c7fbb98e6f63a3439a3f3"
-        },
-        {
-          "path": "city.png",
-          "size": 2505515,
-          "sha256": "3e3e9622c5cd8cc0f51fae52c1b0140eb8c1c8e1a393ed62db4cb4bc756f218f"
         },
         {
           "path": "game.bundle.js",
@@ -7615,6 +7605,142 @@
           "path": "style.css",
           "size": 14295,
           "sha256": "b5027536d1296ed079ded81f69f1ec827717c4f620c5b668a90bb2ed761320d0"
+        }
+      ],
+      "blocked": [],
+      "blockedCount": 0,
+      "blockedBytes": 0,
+      "addedAt": "2026-11-18T00:00:00.000Z"
+    },
+    {
+      "gameId": "rat-city",
+      "title": "RAT CITY",
+      "subtitle": "Онлайн-город крыс: работа, банды, бизнесы и выбор за секунду",
+      "accent": "#ffd166",
+      "version": "v0.1",
+      "play": "rat-city/index.html",
+      "cover": "rat-city/cover.svg",
+      "dir": "rat-city",
+      "infoHash": "dc1a1cdb0d4bde097053e8ccd9d39f3bfde30f0977c4901197667b4d29c4a70a",
+      "totalSize": 346275,
+      "chunkSize": 262144,
+      "chunkCount": 2,
+      "fileCount": 23,
+      "files": [
+        {
+          "path": ".gitignore",
+          "size": 183,
+          "sha256": "f934662a4988b70a2495fe6c33150ec2127085da2fb0aff362a37101ee2b4352"
+        },
+        {
+          "path": "assets/cover.webp",
+          "size": 73556,
+          "sha256": "894964b4a0e2f360049e456572c4c1542c9967d7a74bbfb90e1c0587eb47a740"
+        },
+        {
+          "path": "bot/package.json",
+          "size": 403,
+          "sha256": "6c6dba0878a3fb3fb76644cf3b348dffe58420e25d6f9e2abe6ab606dd5dac75"
+        },
+        {
+          "path": "bot/src/api.mjs",
+          "size": 3493,
+          "sha256": "34cc6a2abd21a55cc9764ce0ccc4c21814303f21ad979e876c90adec5af3dc81"
+        },
+        {
+          "path": "bot/src/bot.mjs",
+          "size": 4219,
+          "sha256": "d977c0731e270dda5e99289574b07fd8dc634f6bfec8f998ca512b90ecca7264"
+        },
+        {
+          "path": "bot/src/config.mjs",
+          "size": 1814,
+          "sha256": "98dff52521d7d158fd3a74a70e11a2a988f4d2bec92eea46ba8c2d558b82370e"
+        },
+        {
+          "path": "bot/src/game-logic.mjs",
+          "size": 7116,
+          "sha256": "f80093ed3dd5f22687e732a9b12b188d044872d4a6b2180c362f11cd42e6fc16"
+        },
+        {
+          "path": "bot/src/handlers.mjs",
+          "size": 8459,
+          "sha256": "c193a882f95f6e75fc8a1bc6fc53006b37fd952d38b0c749cc8158fdbc31135a"
+        },
+        {
+          "path": "bot/src/storage.mjs",
+          "size": 2205,
+          "sha256": "44fb1530721f83c435164180f8b731f99dc50980bea17c6ce24b448669489b3f"
+        },
+        {
+          "path": "bot/src/texts.mjs",
+          "size": 3604,
+          "sha256": "a06d17f1c8d7bd5583c67e40c793f358c42a60d7876ea49981099a585607f5ab"
+        },
+        {
+          "path": "cover.svg",
+          "size": 5031,
+          "sha256": "a21e43ff3de857553d7b3e57f13868ef3d70106f73935ddcbc859eeb256e9bac"
+        },
+        {
+          "path": "index.html",
+          "size": 11498,
+          "sha256": "be2433aed93d27526f59c0d0972eb0aede227b025aed323f66775e431635419e"
+        },
+        {
+          "path": "server/package.json",
+          "size": 435,
+          "sha256": "2ac19960870f55e077315180f91a1253a1cf1005398e7bb446b3a632b703e473"
+        },
+        {
+          "path": "server/src/server.mjs",
+          "size": 16824,
+          "sha256": "d54adaea5e20f86d84e23c4c75c1f612b150fa191c339460f4434446cc22ba5f"
+        },
+        {
+          "path": "src/avatar.js",
+          "size": 31222,
+          "sha256": "f91ac1e438b477782884c7a2728116c4edaf3423eae41b7f33b962b6bf3dd706"
+        },
+        {
+          "path": "src/core.js",
+          "size": 26700,
+          "sha256": "b6ba29595cf602f8b92667fd58536cf99730e5d2c82f8e03473e71daae59c27c"
+        },
+        {
+          "path": "src/game.js",
+          "size": 57599,
+          "sha256": "3b1387a83245096b2791a8152258aff11b88c15c49d0d0d39dc2c6170e240524"
+        },
+        {
+          "path": "src/net.js",
+          "size": 6575,
+          "sha256": "e7262ccfcccd2f739d86da66577c16716a8a811757cb5609b37e7e7025b827bf"
+        },
+        {
+          "path": "src/renderer2d.js",
+          "size": 41291,
+          "sha256": "5144a8a34cf84452096f0c1c12d3818b7ba1ab0d8046912a60575e79cc867f13"
+        },
+        {
+          "path": "src/ui.js",
+          "size": 4124,
+          "sha256": "9c2b2ffcbd16a6c2f1aab886be9038e0868f4d878305fcaface6bf92569ab754"
+        },
+        {
+          "path": "src/world.js",
+          "size": 12322,
+          "sha256": "4c431e506682c8cd479e059f00629372773130fb93d5ba4c79d1063c043767d0"
+        },
+        {
+          "path": "style.css",
+          "size": 23842,
+          "sha256": "c7aaaad601faccdfd075b98ac773718da09c1547fc3451d7537fd3baa4725ad7"
+        },
+        {
+          "path": "supabase/resolve-choice/index.ts",
+          "size": 3760,
+          "sha256": "5ac7e6e9ed2ff08de548fdbc321bb8179b0498a37152f981816bc1034517fa73"
         }
       ],
       "blocked": [],

@@ -1,0 +1,1377 @@
+/* ============================================================
+   RAT CITY — игровой клиент (src/game.js)
+   ------------------------------------------------------------
+   Большая карта, свободное перемещение, работа/еда/банк/дела,
+   бизнесы, банды, розыск, суточный цикл и главная фишка —
+   «выбор, который мог не существовать за секунду».
+
+   Случайность и часы — из движка RatCore (GamesEngine.rng/clock),
+   ГПСЧ бит-в-бит совпадает с ядром (см. src/core.js).
+   ============================================================ */
+(function (root) {
+  'use strict';
+
+  var CORE = root.RatCityCore;
+  var WORLD = root.RatCityWorld;
+  var NET = root.RatCityNet;
+  var UI = root.RatCityUI;
+  var AV = root.RatCityAvatar;
+  var RENDER = root.RatCityRender;
+  var $ = UI.$;
+
+  // ---------------------------------------------------------------- состояние
+  var S = {
+    player: null,
+    world: null,
+    render: null,
+    look: null,
+    wardrobe: null,
+    anim: { walk: 0, phase: 0, facing: 1, bob: 0 },
+    canvas: null, ctx: null,
+    mini: null, mctx: null,
+    dpr: 1,
+    vw: 0, vh: 0,
+    cam: { x: 0, y: 0, zoom: 0.09 },
+    keys: {},
+    joy: { x: 0, y: 0 },
+    simSec: 18 * 3600, // игровые секунды с начала суток; старт вечером
+    paused: true,
+    nearPoi: null,
+    panel: null,
+    choice: null,
+    choiceStartedAt: 0,
+    choiceRaf: 0,
+    choiceExpired: false,
+    net: null,
+    remote: {},
+    nextChoiceAt: 0,
+    choiceAttempts: 0,
+    choiceStreak: 0,
+    choiceBest: 0,
+    remoteTrail: {},
+    stats: { choices: 0, right: 0, earned: 0, spent: 0, crimes: 0, jobs: 0 },
+    spawnT: 0,
+    timeAccum: 0,
+    lastFrame: 0,
+    minimapTimer: 0,
+    sound: true,
+    audioCtx: null,
+    questStep: 0,
+    seenPois: {},
+    visited: {},
+  };
+
+  var SAVE_KEY = 'rat-city-save-v1';
+  var TICK_HZ = 30;
+
+  // ---------------------------------------------------------------- сохранение
+  function saveGame() {
+    if (!S.player) return;
+    try {
+      var data = CORE.serializePlayer(S.player);
+      data.stats = S.stats;
+      data.questStep = S.questStep;
+      data.simSec = S.simSec;
+      data.seenPois = Object.keys(S.seenPois);
+      data.look = AV ? AV.serialize(S.look) : undefined;
+      data.wardrobe = S.wardrobe || null;
+      localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+    } catch (err) { void err; }
+  }
+
+  function loadGame() {
+    try {
+      var raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return null;
+      var data = JSON.parse(raw);
+      if (!data || data.schema !== 'rat-city-player/1') return null;
+      if (data.look) data.look = AV.normalize(data.look);
+      if (data.wardrobe) data.wardrobe = normalizeWardrobe(data.wardrobe);
+      return data;
+    } catch (err) { return null; }
+  }
+
+  // ---------------------------------------------------------------- звук
+  function beep(freq, durMs, type, gainVal) {
+    if (!S.sound) return;
+    try {
+      if (!S.audioCtx) {
+        var AC = root.AudioContext || root.webkitAudioContext;
+        if (!AC) return;
+        S.audioCtx = new AC();
+      }
+      var ctx = S.audioCtx;
+      var osc = ctx.createOscillator();
+      var gain = ctx.createGain();
+      osc.type = type || 'sine';
+      osc.frequency.value = freq;
+      gain.gain.value = gainVal == null ? 0.05 : gainVal;
+      osc.connect(gain); gain.connect(ctx.destination);
+      var now = ctx.currentTime;
+      gain.gain.setValueAtTime(gain.gain.value, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + (durMs || 160) / 1000);
+      osc.start(now);
+      osc.stop(now + (durMs || 160) / 1000);
+    } catch (err) { void err; }
+  }
+  function sfx(kind) {
+    if (kind === 'cash') { beep(880, 90, 'square', 0.03); setTimeout(function () { beep(1320, 110, 'square', 0.03); }, 70); }
+    else if (kind === 'bad') beep(140, 260, 'sawtooth', 0.05);
+    else if (kind === 'tick') beep(1200, 40, 'sine', 0.02);
+    else if (kind === 'choice') beep(660, 120, 'triangle', 0.045);
+    else if (kind === 'ding') beep(1560, 120, 'sine', 0.035);
+  }
+
+  // ---------------------------------------------------------------- персонаж
+  /** Гардероб: купленные вещи. Перо — бесплатно и уже надето. */
+  function starterWardrobe() {
+    var owned = { feather: true };
+    var colors = { feather: 'gold' };
+    (AV.starterOwned() || []).forEach(function (id) { owned[id] = true; });
+    return { owned: owned, colors: colors };
+  }
+
+  function normalizeWardrobe(raw) {
+    var base = starterWardrobe();
+    if (!raw || typeof raw !== 'object' || !raw.owned) return base;
+    Object.keys(raw.owned).forEach(function (id) {
+      if (raw.owned[id] && AV.item(id)) base.owned[id] = true;
+      if (raw.owned[id] && !AV.item(id)) delete base.owned[id];
+    });
+    base.owned.feather = true; // базовое перо не отбираем
+    if (raw.colors && typeof raw.colors === 'object') {
+      Object.keys(raw.colors).forEach(function (id) {
+        var it = AV.item(id);
+        if (it && it.colors.indexOf(raw.colors[id]) >= 0) base.colors[id] = raw.colors[id];
+      });
+    }
+    return base;
+  }
+
+  function newPlayer(name, gangId) {
+    var spawn = S.world.spawn;
+    var p = Object.assign({}, CORE.DEFAULT_STATS, {
+      name: name || 'Крыс',
+      color: '#ffd166',
+      gangId: gangId || 'tail',
+      districtId: 'docks',
+      x: spawn.x,
+      y: spawn.y,
+      businesses: [],
+      choicesSolved: 0,
+      choicesRight: 0,
+    });
+    return p;
+  }
+
+  function gang() {
+    return (CORE.GANGS.filter(function (g) { return g.id === S.player.gangId; })[0]) || CORE.GANGS[0];
+  }
+
+  function perkValue(type) {
+    var g = gang();
+    return (g.perk && g.perk.type === type) ? g.perk.value : 0;
+  }
+
+  // ---------------------------------------------------------------- персонаж
+  /* ============================================================
+     Кастомизация: внешний вид, гардероб, магазин одежды.
+     Всё живёт в одном месте, чтобы меню/панель/HUD и сеть
+     использовали одни и те же данные.
+     ============================================================ */
+  function loadLook(saved) {
+    S.look = saved && saved.look ? AV.normalize(saved.look) : AV.defaultLook();
+    S.wardrobe = saved && saved.wardrobe ? normalizeWardrobe(saved.wardrobe) : starterWardrobe();
+    // надето может быть только то, что куплено (перо — бесплатно)
+    AV.SLOTS.forEach(function (slot) {
+      var id = S.look[slot];
+      if (id && !S.wardrobe.owned[id]) S.look[slot] = slot === 'hat' ? 'feather' : null;
+    });
+    if (!S.look.hat) S.look.hat = 'feather';
+    paintAvatar();
+  }
+
+  function owns(id) { return !!(S.wardrobe && S.wardrobe.owned[id]); }
+  function wearColor(id) {
+    var it = AV.item(id);
+    if (!it) return 'gold';
+    return (S.look && S.look.colors && S.look.colors[it.slot]) || it.colors[0];
+  }
+
+  /** Надеть вещь (только из гардероба) и перекрасить, если куплен цвет. */
+  function wear(id) {
+    if (!owns(id)) return false;
+    var it = AV.item(id);
+    S.look = AV.equip(S.look, id);
+    S.look.colors[it.slot] = wearColor(id);
+    afterLookChange();
+    return true;
+  }
+
+  /** Купить и сразу надеть. Деньги списываются только при успехе. */
+  function buyItem(id, colorId) {
+    var it = AV.item(id);
+    if (!it) return { ok: false, reason: 'unknown' };
+    if (owns(id)) return { ok: false, reason: 'owned' };
+    if (S.player.cash < it.price) return { ok: false, reason: 'money' };
+    S.player.cash -= it.price;
+    S.stats.spent += it.price;
+    S.wardrobe.owned[id] = true;
+    if (colorId && it.colors.indexOf(colorId) >= 0) S.wardrobe.colors[id] = colorId;
+    S.look = AV.equip(S.look, id);
+    S.look.colors[it.slot] = wearColor(id);
+    sfx('cash');
+    afterLookChange();
+    return { ok: true, price: it.price, name: it.name };
+  }
+
+  /** Сменить цвет надетой вещи: бесплатно, если вещь куплена. */
+  function recolorItem(slot, colorId) {
+    var id = S.look ? S.look[slot] : null;
+    if (!id) return false;
+    var it = AV.item(id);
+    if (!it || it.colors.indexOf(colorId) < 0) return false;
+    S.look = AV.recolor(S.look, slot, colorId);
+    S.wardrobe.colors[id] = colorId;
+    afterLookChange();
+    return true;
+  }
+
+  function takeOff(slot) {
+    S.look = AV.unequip(S.look, slot);
+    afterLookChange();
+  }
+
+  function afterLookChange() {
+    paintAvatar();
+    saveGame();
+    if (S.net) S.net.send({ t: 'look', look: AV.serialize(S.look), facing: S.anim.facing });
+    renderWardrobeIfOpen();
+  }
+
+  /** Портреты в HUD и на стартовом экране — рисуются тем же кодом, что и в мире. */
+  function paintAvatar() {
+    // CSS задаёт размер рамки (42 / 76 px), здесь — только буфер пикселей.
+    // Раньше сюда же писали inline width/height, и портрет вырастал вдвое.
+    [['hud-portrait', 42], ['start-portrait', 76], ['menu-portrait', 96]].forEach(function (pair) {
+      var node = $(pair[0]);
+      if (!node || !node.getContext) return;
+      var dpr = Math.min(2, root.devicePixelRatio || 1);
+      var size = pair[1];
+      node.width = Math.round(size * dpr);
+      node.height = Math.round(size * dpr);
+      node.style.width = '';
+      node.style.height = '';
+      AV.drawPortrait(node, S.look, { dpr: dpr });
+    });
+  }
+
+  /** Панель персонажа: слоты, магазин по слотам, смена цвета. */
+  function openWardrobe(tab) {
+    S.panel = { title: 'Персонаж', wardrobe: true };
+    var body = $('panel-body');
+    var foot = $('panel-foot');
+    if (!body || !foot) return;
+    $('panel-title').textContent = 'Персонаж · ' + (S.player ? S.player.name : '');
+    body.innerHTML = '';
+    foot.innerHTML = '';
+
+    // превью слева + слоты справа
+    var top = UI.el('div', { class: 'wardrobe-top' }, []);
+    var canvas = document.createElement('canvas');
+    canvas.className = 'wardrobe-stage';
+    var dpr = Math.min(2, root.devicePixelRatio || 1);
+    canvas.width = 220 * dpr; canvas.height = 260 * dpr;
+    canvas.style.width = '220px'; canvas.style.height = '260px';
+    top.appendChild(canvas);
+    AV.drawPortrait(canvas, S.look, { dpr: dpr });
+    var slotBox = UI.el('div', { class: 'wardrobe-slots' }, []);
+    var SLOT_NAMES = { hat: 'Голова', glasses: 'Глаза', neck: 'Шея', back: 'Спина', hand: 'В руке' };
+    AV.SLOTS.forEach(function (slot) {
+      var id = S.look[slot];
+      var it = id ? AV.item(id) : null;
+      var btn = UI.el('button', { class: 'slot-chip' + (it ? ' on' : ''), type: 'button' }, [
+        UI.el('b', { text: attrsDot(it ? it.slot : slot) }),
+        UI.el('span', { text: it ? it.name : SLOT_NAMES[slot] }),
+      ]);
+      btn.addEventListener('click', function () { openWardrobe(slot); });
+      slotBox.appendChild(btn);
+    });
+    top.appendChild(slotBox);
+    body.appendChild(top);
+
+    // вкладки
+    var tabs = UI.el('div', { class: 'wardrobe-tabs' }, []);
+    var TABS = [{ id: 'shop', label: 'Гардероб' }, { id: 'face', label: 'Шкура' }, { id: 'worn', label: 'Надето' }];
+    TABS.forEach(function (t) {
+      var b = UI.el('button', {
+        class: 'tab-btn' + ((tab === t.id || (!tab && t.id === 'shop')) ? ' active' : ''),
+        type: 'button', text: t.label,
+      });
+      b.addEventListener('click', function () { openWardrobe(t.id); });
+      tabs.appendChild(b);
+    });
+    body.appendChild(tabs);
+
+    if (tab === 'face') {
+      // шкура: цвет меха
+      var furRow = UI.el('div', { class: 'swatch-row' }, []);
+      AV.FURS.forEach(function (furId) {
+        var sw = UI.el('button', { type: 'button', class: 'swatch' + (S.look.fur === furId ? ' active' : '') });
+        sw.style.background = AV.color(furId, 'pearl');
+        sw.setAttribute('aria-label', furId);
+        sw.addEventListener('click', function () {
+          S.look.fur = furId;
+          afterLookChange();
+          openWardrobe('face');
+        });
+        furRow.appendChild(sw);
+      });
+      body.appendChild(UI.el('p', { class: 'wardrobe-hint', text: 'Цвет шкуры — бесплатно. Он виден всем в городе.' }));
+      body.appendChild(furRow);
+    } else if (tab === 'worn') {
+      var any = false;
+      AV.SLOTS.forEach(function (slot) {
+        var id = S.look[slot];
+        if (!id) return;
+        any = true;
+        var it = AV.item(id);
+        var row = UI.el('div', { class: 'worn-row' }, [
+          UI.el('span', { class: 'worn-emoji', text: it.emoji }),
+          UI.el('b', { text: it.name }),
+        ]);
+        var colors = UI.el('div', { class: 'swatch-row small' }, []);
+        it.colors.forEach(function (c) {
+          var sw = UI.el('button', { type: 'button', class: 'swatch' + (S.look.colors[slot] === c ? ' active' : '') });
+          sw.style.background = AV.color(c, 'gold');
+          sw.addEventListener('click', function () { if (recolorItem(slot, c)) openWardrobe('worn'); });
+          colors.appendChild(sw);
+        });
+        row.appendChild(colors);
+        var off = UI.el('button', { class: 'btn ghost mini', type: 'button', text: 'Снять' });
+        off.addEventListener('click', function () { takeOff(slot); openWardrobe('worn'); });
+        row.appendChild(off);
+        body.appendChild(row);
+      });
+      if (!any) body.appendChild(UI.el('p', { class: 'wardrobe-hint', text: 'Пока надето только перо. Загляни в гардероб.' }));
+    } else {
+      // магазин: по всем аксессуарам
+      var filterSlot = tab && AV.SLOTS.indexOf(tab) >= 0 ? tab : null;
+      AV.CATALOG.forEach(function (it) {
+        if (filterSlot && it.slot !== filterSlot) return;
+        if (!filterSlot && it.price === 0) return; // бесплатное перо не продаём
+        var have = owns(it.id);
+        var wornNow = S.look[it.slot] === it.id;
+        var priceLabel = have ? (wornNow ? 'надето' : 'надеть') : UI.fmtMoney(it.price) + ' ₽';
+        var row = UI.el('div', { class: 'shop-row' + (have ? ' owned' : '') + (wornNow ? ' worn' : '') }, []);
+        row.appendChild(UI.el('span', { class: 'shop-emoji', text: it.emoji }));
+        row.appendChild(UI.el('div', { class: 'shop-main' }, [
+          UI.el('b', { text: it.name }),
+          UI.el('small', { text: it.note }),
+        ]));
+        var sw = UI.el('div', { class: 'swatch-row small' }, []);
+        it.colors.forEach(function (c) {
+          var dot = UI.el('span', { class: 'swatch-dot' });
+          dot.style.background = AV.color(c, 'gold');
+          sw.appendChild(dot);
+        });
+        row.appendChild(sw);
+        var action = UI.el('button', { class: 'btn mini' + (have ? ' ghost' : ' primary'), type: 'button', text: priceLabel });
+        action.disabled = !have && S.player.cash < it.price;
+        action.addEventListener('click', function () {
+          if (owns(it.id)) {
+            wear(it.id);
+            openWardrobe(filterSlot || it.slot);
+            return;
+          }
+          var res = buyItem(it.id);
+          if (res.ok) {
+            UI.toast($('toasts'), 'Куплено: ' + res.name + ' (−' + UI.fmtMoney(res.price) + ' ₽)', 'gold');
+            openWardrobe(filterSlot || it.slot);
+          } else if (res.reason === 'money') {
+            UI.toast($('toasts'), 'Не хватает ' + UI.fmtMoney(it.price - S.player.cash) + ' ₽. Работай или рискуй.', 'bad');
+          }
+        });
+        row.appendChild(action);
+        body.appendChild(row);
+      });
+      if (!S.player.cash && !AV.CATALOG.some(function (x) { return owns(x.id); })) {
+        body.appendChild(UI.el('p', { class: 'wardrobe-hint', text: 'Пока денег нет — перо уже твоё.' }));
+      }
+    }
+
+    foot.appendChild(UI.el('p', { class: 'panel-hint', text: 'Твой образ виден всем в комнате: одежда, шляпа и аксессуар в руке передаются на сервер и приходят другим крысам.' }));
+    $('panel').hidden = false;
+    updateHud();
+  }
+
+  /** Перерисовать открытую панель персонажа после покупки/смены цвета. */
+  function renderWardrobeIfOpen() {
+    if (!S.panel || !S.panel.wardrobe) return;
+    var body = $('panel-body');
+    if (!body) return;
+    // Самая дешёвая и надёжная перерисовка — заново собрать панель,
+    // сохранив активную вкладку по её кнопке.
+    var active = body.querySelector('.tab-btn.active');
+    var label = active ? active.textContent : 'Гардероб';
+    var map = { 'Гардероб': 'shop', 'Шкура': 'face', 'Надето': 'worn' };
+    openWardrobe(map[label] || 'shop');
+  }
+
+  function attrsDot(slot) {
+    return ({ hat: '🎩', glasses: '🕶', neck: '🧣', back: '🎒', hand: '🎈' })[slot] || '•';
+  }
+
+  // ---------------------------------------------------------------- симуляция
+  function simStep(dt) {
+    if (!S.player) return;
+    var p = S.player;
+
+    // Время суток
+    S.simSec += dt;
+    var phase = CORE.sunPhase(S.simSec);
+    document.body.classList.toggle('rain-off', !phase.isNight && phase.daylight > 0.7);
+
+    // Движимое перемещение. Мир стал видом сбоку, но правило прежнее:
+    // X — влево/вправо по улице, Y — вглубь сцены (по ней же идёт
+    // сортировка домов и крыс).
+    var ax = 0, ay = 0;
+    if (S.keys['w'] || S.keys['arrowup']) ay -= 1;
+    if (S.keys['s'] || S.keys['arrowdown']) ay += 1;
+    if (S.keys['a'] || S.keys['arrowleft']) ax -= 1;
+    if (S.keys['d'] || S.keys['arrowright']) ax += 1;
+    ax += S.joy.x; ay += S.joy.y;
+    var len = Math.hypot(ax, ay);
+    if (len > 1) { ax /= len; ay /= len; }
+    var moved = len > 0.05;
+    if (moved) {
+      var tired = p.energy <= 0 ? 0.45 : 1;
+      var speed = 560 * tired * (1 + perkValue('lootBonus') * 0.1);
+      var nx = p.x + ax * speed * dt;
+      var ny = p.y + ay * speed * dt * 0.72; // вглубь сцены — чуть медленнее, иначе дома «прыгают»
+      if (!CORE.isWater(nx, p.y)) p.x = CORE.clamp(nx, 80, S.world.size - 80);
+      if (!CORE.isWater(p.x, ny)) p.y = CORE.clamp(ny, 80, S.world.size - 80);
+      S.visited[CORE.districtAt(p.x, p.y).id] = true;
+      if (Math.abs(ax) > 0.12) S.anim.facing = ax < 0 ? -1 : 1;
+    }
+    // Анимация шага: фаза крутится только при движении, иначе плавно гаснет.
+    S.anim.walk = CORE.lerp(S.anim.walk, moved ? Math.min(1, len) : 0, 0.22);
+    S.anim.phase += dt * (2 + S.anim.walk * 9);
+    S.anim.bob = Math.sin(S.anim.phase * 2) * 1.6 * S.anim.walk;
+
+    // Голод/энергия/розыск
+    p.hunger = Math.max(0, p.hunger - dt * 0.12);
+    p.energy = Math.max(0, p.energy - dt * 0.055);
+    if (p.hunger <= 0) {
+      p.health = Math.max(0, p.health - dt * 0.55);
+      if (p.health <= 0) knockedOut();
+    } else if (p.health < 100) {
+      p.health = Math.min(100, p.health + dt * 0.05);
+    }
+    p.heat = Math.max(0, p.heat - dt * 0.035);
+
+    // Позиция в сеть
+    if (S.net && S.net.state.online) {
+      S.net.pushPos(p.x, p.y, {
+        districtId: CORE.districtAt(p.x, p.y).id, gangId: p.gangId, heat: Math.round(p.heat),
+        facing: S.anim.facing, phase: Math.round(S.anim.phase * 100) / 100, walk: Math.round(S.anim.walk * 100) / 100,
+      });
+    }
+
+    // Плановая генерация выбора
+    if (S.simSec >= S.nextChoiceAt && !S.choice && !S.panel && !S.paused) {
+      S.choiceAttempts += 1;
+      openChoice();
+    }
+  }
+
+  function knockedOut() {
+    var p = S.player;
+    var lost = Math.round(p.cash * 0.2);
+    p.cash = Math.max(0, p.cash - lost);
+    p.health = 55;
+    p.energy = 60;
+    p.hunger = 30;
+    p.heat = Math.min(100, p.heat + 10);
+    var spawn = S.world.spawn;
+    p.x = spawn.x; p.y = spawn.y;
+    UI.toast($('toasts'), 'Ты отрубился от голода. Скорая крыса высадила тебя у порта (−' + UI.fmtMoney(lost) + ' ₽).', 'bad');
+    saveGame();
+    updateHud(true);
+  }
+
+  // ---------------------------------------------------------------- рендер
+  function resize() {
+    S.dpr = Math.min(2, root.devicePixelRatio || 1);
+    S.vw = root.innerWidth;
+    S.vh = root.innerHeight;
+    if (S.render) S.render.resize(S.vw, S.vh, S.dpr);
+    else {
+      S.canvas.width = Math.floor(S.vw * S.dpr);
+      S.canvas.height = Math.floor(S.vh * S.dpr);
+    }
+    S.mini.width = 220 * Math.min(2, S.dpr);
+    S.mini.height = 220 * Math.min(2, S.dpr);
+  }
+
+  function cameraFollow() {
+    if (!S.player) return;
+    // Камера сбоку: по X ведём игрока в центр, по Y — держим его
+    // у нижней трети экрана, чтобы над головой было видно город.
+    var targetX = S.player.x;
+    var targetY = S.player.y - 40;
+    S.cam.x = CORE.lerp(S.cam.x, targetX, 0.14);
+    S.cam.y = CORE.lerp(S.cam.y, targetY, 0.14);
+    S.cam.zoom = S.render ? S.render.state.zoom : 1;
+  }
+
+  function drawCity() {
+    if (!S.render || !S.world || !S.player) return;
+    var p = S.player;
+    var remotes = [];
+    Object.keys(S.remote).forEach(function (id) {
+      var r = S.remote[id];
+      if (!r) return;
+      remotes.push({
+        id: id, x: r.x, y: r.y, name: r.name, gangId: r.gangId,
+        look: r.look || { fur: 'pearl' },
+        facing: r.facing || 1, walk: r.walk || 0, phase: r.phase || 0,
+        heat: r.heat || 0,
+      });
+    });
+    S.render.setTime(S.simSec);
+    S.render.render({
+      world: S.world,
+      player: {
+        x: p.x, y: p.y, name: p.name, gangId: p.gangId, look: S.look,
+        facing: S.anim.facing, walk: S.anim.walk, phase: S.anim.phase, bob: S.anim.bob,
+      },
+      remotes: remotes,
+      cam: S.cam,
+      simSec: S.simSec,
+      phase: CORE.sunPhase(S.simSec),
+      nearPoi: S.nearPoi,
+      shake: S.shake || 0,
+    });
+    if (S.shake > 0) S.shake = Math.max(0, S.shake - 0.05);
+  }
+
+  // ---------------------------------------------------------------- мини-карта
+  function drawMinimap() {
+    if (!S.render || !S.world) return;
+    if (!S.world || !S.player) return;
+    S.render.renderMinimap({
+      world: S.world,
+      player: S.player,
+      remotes: Object.keys(S.remote).map(function (id) { return S.remote[id]; }).filter(Boolean),
+    }, S.mini);
+  }
+
+  // ---------------------------------------------------------------- HUD
+  function updateHud(force) {
+    if (!S.player) return;
+    var p = S.player;
+    $('hud-name').textContent = p.name;
+    $('hud-cash').textContent = UI.fmtMoney(p.cash);
+    $('hud-bank').textContent = UI.fmtMoney(p.bank);
+    $('hud-hunger').style.width = p.hunger + '%';
+    $('hud-energy').style.width = p.energy + '%';
+    $('hud-heat').style.width = p.heat + '%';
+    var d = CORE.districtAt(p.x, p.y);
+    $('hud-district').textContent = d.emoji + ' ' + d.name;
+    $('hud-clock').textContent = UI.clockLabel(CORE.sunPhase(S.simSec));
+    if (force) {
+      $('hud-cash').classList.remove('pulse');
+    }
+    // кнопка действия
+    var btn = $('btn-action');
+    if (S.nearPoi && !S.panel && !S.choice && !S.paused) {
+      btn.hidden = false;
+      var label = btn.querySelector('.label');
+      label.textContent = poiActionLabel(S.nearPoi);
+    } else {
+      btn.hidden = true;
+    }
+    // квест
+    updateQuest();
+  }
+
+  function poiActionLabel(poi) {
+    var map = {
+      job: 'Работать', food: 'Поесть', home: 'Отдохнуть', bank: 'Банк',
+      crime: 'Дело', business: 'Бизнес', gang: 'Штаб банды',
+    };
+    return map[poi.type] || 'Действовать';
+  }
+
+  function updateQuest() {
+    var step = S.questStep;
+    var line = $('quest-line');
+    if (step === 0) {
+      line.textContent = S.stats.jobs > 0 ? 'Отлично! Теперь поешь — загляни в закусочную (🍕) или на рынок.' : 'Найди значок 🛠 (работа) — ближайший на мини-карте — и нажми E.';
+    } else if (step === 1) {
+      line.textContent = 'Теперь открой свой первый бизнес (💼) или положи деньги в банк.';
+    } else if (step === 2) {
+      line.textContent = 'Пройди выбор за секунду: значок ⚠ на улице. Не успел — вариант исчез.';
+    } else {
+      line.textContent = 'Ты в деле. Работай, копи, покупай бизнесы и поднимай уважение района.';
+    }
+  }
+
+  // ---------------------------------------------------------------- панели POI
+  function closePanel() {
+    S.panel = null;
+    $('panel').hidden = true;
+    $('howto-panel').hidden = true;
+    updateHud();
+  }
+
+  function openPanel(title, buildRows, footNodes) {
+    closePanel();
+    S.panel = { title: title };
+    $('panel-title').textContent = title;
+    var body = $('panel-body');
+    var foot = $('panel-foot');
+    body.innerHTML = '';
+    foot.innerHTML = '';
+    buildRows(body);
+    (footNodes || []).forEach(function (n) { foot.appendChild(n); });
+    $('panel').hidden = false;
+    updateHud();
+  }
+
+  function rowNode(opts) {
+    var btn = UI.el('button', { class: 'row', type: 'button' }, [
+      UI.el('span', { class: 'row-emoji', text: opts.emoji || '•' }),
+      UI.el('span', { class: 'row-main' }, [
+        UI.el('b', { text: opts.title }),
+        UI.el('small', { text: opts.note || '' }),
+      ]),
+      opts.price != null ? UI.el('span', { class: 'row-price', text: opts.priceLabel || (UI.fmtMoney(opts.price) + ' ₽') }) : null,
+    ]);
+    btn.addEventListener('click', opts.onClick);
+    if (opts.disabled) btn.disabled = true;
+    return btn;
+  }
+
+  function openPoiPanel(poi) {
+    var p = S.player;
+    S.seenPois[poi.id] = true;
+    if (poi.type === 'job') panelJobs();
+    else if (poi.type === 'food') panelFood(poi);
+    else if (poi.type === 'home') panelHome(poi);
+    else if (poi.type === 'bank') panelBank(poi);
+    else if (poi.type === 'crime') panelCrime(poi);
+    else if (poi.type === 'business') panelBusiness(poi);
+    else if (poi.type === 'gang') panelGang(poi);
+    void p;
+  }
+
+  function panelJobs() {
+    openPanel('Биржа труда · ' + CORE.districtAt(S.player.x, S.player.y).name, function (body) {
+      CORE.JOBS.forEach(function (job) {
+        var pay = Math.round(CORE.lerp(job.pay[0], job.pay[1], 0.5));
+        body.appendChild(rowNode({
+          emoji: job.emoji, title: job.name,
+          note: job.note + ' · ~' + job.seconds + ' с · энергия ' + job.energy + (job.heat ? ' · розыск +' + job.heat : ''),
+          price: null, priceLabel: '≈' + UI.fmtMoney(pay) + ' ₽',
+          disabled: S.player.energy < job.energy,
+          onClick: function () { doJob(job); },
+        }));
+      });
+    }, [noteNode('Плата зависит от энергии и удачи дня. Голодный работает хуже.')]);
+  }
+
+  function panelFood(poi) {
+    openPanel('Поесть · ' + poi.name, function (body) {
+      CORE.FOODS.forEach(function (food) {
+        var discount = perkValue('foodDiscount');
+        var price = Math.round(food.price * (1 - discount));
+        body.appendChild(rowNode({
+          emoji: food.emoji, title: food.name,
+          note: 'Сытость +' + food.hunger + ' · энергия +' + food.energy + (discount ? ' · скидка банды ' + Math.round(discount * 100) + '%' : ''),
+          price: price,
+          disabled: S.player.cash < price,
+          onClick: function () { buyFood(food, price, poi); },
+        }));
+      });
+    });
+  }
+
+  function panelHome(poi) {
+    openPanel('Ночлежка · ' + poi.name, function (body) {
+      body.appendChild(rowNode({
+        emoji: '😴', title: 'Поспать час', note: 'Энергия +28, розыск −18, время идёт вперёд',
+        price: 15, disabled: S.player.cash < 15,
+        onClick: function () { sleep(60, 15, 28, 18, poi); },
+      }));
+      body.appendChild(rowNode({
+        emoji: '🛌', title: 'Переночевать до утра', note: 'Энергия +70, сытость −12, розыск за ночь падает',
+        price: 40, disabled: S.player.cash < 40,
+        onClick: function () { sleep(480, 40, 70, 45, poi); },
+      }));
+      body.appendChild(rowNode({
+        emoji: '🏚️', title: 'Двор, бесплатно', note: 'Энергия +14, риск простыть (здоровье −4)',
+        price: null, priceLabel: '0 ₽',
+        onClick: function () { sleep(45, 0, 14, 0, poi, true); },
+      }));
+    });
+  }
+
+  function panelBank(poi) {
+    openPanel('Банк · ' + poi.name, function (body) {
+      body.appendChild(rowNode({
+        emoji: '📥', title: 'Положить в банк', note: 'Деньги в банке не отберут при обыске',
+        priceLabel: '50% нал.', onClick: function () { bankDeposit(poi); },
+      }));
+      body.appendChild(rowNode({
+        emoji: '📤', title: 'Снять из банка', note: 'Снятие — налог 3%',
+        priceLabel: '', onClick: function () { bankWithdraw(poi); },
+      }));
+      body.appendChild(rowNode({
+        emoji: '🧾', title: 'Погасить розыск', note: 'Штраф: 40 ₽ за единицу розыска',
+        price: Math.round(S.player.heat * 40), priceLabel: Math.round(S.player.heat * 40) + ' ₽',
+        disabled: S.player.heat < 1,
+        onClick: function () { payHeat(poi); },
+      }));
+    });
+  }
+
+  function panelCrime(poi) {
+    openPanel('Тёмные дела · ' + poi.name, function (body) {
+      CORE.CRIMES.forEach(function (crime) {
+        var loot = Math.round(CORE.lerp(crime.loot[0], crime.loot[1], 0.5) * (1 + perkValue('lootBonus')));
+        body.appendChild(rowNode({
+          emoji: crime.emoji, title: crime.name,
+          note: crime.note + ' · риск ' + Math.round(crime.risk * 100) + '% · розыск +' + crime.heat,
+          priceLabel: '+≈' + UI.fmtMoney(loot) + ' ₽',
+          disabled: S.player.energy < crime.energy,
+          onClick: function () { doCrime(crime, poi); },
+        }));
+      });
+    }, [noteNode('Розыск растёт — полиция может вмешаться. Уходить с места дела лучше в другую точку.')]);
+  }
+
+  function panelBusiness(poi) {
+    openPanel('Бизнес · ' + poi.name, function (body) {
+      var owned = S.player.businesses || [];
+      if (owned.length >= 3) {
+        body.appendChild(noteNode('Пока доступно максимум 3 бизнеса — расширение в следующих версиях.'));
+      }
+      CORE.BUSINESSES.forEach(function (biz) {
+        var have = owned.filter(function (b) { return b.id === biz.id; }).length;
+        var cost = Math.round(biz.cost * (1 + have * 0.6));
+        var income = Math.round(CORE.lerp(biz.income[0], biz.income[1], 0.5));
+        body.appendChild(rowNode({
+          emoji: biz.emoji, title: biz.name,
+          note: biz.note + ' · доход ≈' + UI.fmtMoney(income) + ' ₽ / ' + Math.round(biz.intervalSec / 60) + ' мин' + (have ? ' · уже есть ×' + have : ''),
+          price: cost,
+          disabled: S.player.cash < cost || owned.length >= 3,
+          onClick: function () { buyBusiness(biz, cost, poi, have); },
+        }));
+      });
+      if (owned.length) {
+        body.appendChild(noteNode('У тебя: ' + owned.map(function (b) { return b.emoji + ' ' + b.name; }).join(', ')));
+      }
+    }, [noteNode('Бизнес платит сам, пока ты гуляешь. Доход собирается автоматически каждые 2–3 минуты.')]);
+  }
+
+  function panelGang(poi) {
+    openPanel('Штаб банды · ' + poi.name, function (body) {
+      CORE.GANGS.forEach(function (g) {
+        body.appendChild(rowNode({
+          emoji: g.emoji, title: g.name,
+          note: g.bonus + (S.player.gangId === g.id ? ' · твоя банда' : ''),
+          priceLabel: S.player.gangId === g.id ? 'выбрана' : 'вступить',
+          disabled: S.player.gangId === g.id,
+          onClick: function () { joinGang(g); },
+        }));
+      });
+      body.appendChild(noteNode('Смена банды бесплатна в фундаменте; в онлайне будет стоить уважение.'));
+    });
+  }
+
+  function noteNode(text) {
+    return UI.el('p', { class: 'menu-hint', text: text });
+  }
+
+  // ---------------------------------------------------------------- действия
+  function doJob(job) {
+    var p = S.player;
+    if (p.energy < job.energy) { UI.toast($('toasts'), 'Слишком устал. Отдохни в ночлежке.', 'bad'); return; }
+    var r = CORE.rng(CORE.hashString(p.name + job.id + Math.floor(S.simSec)) >>> 0);
+    var base = r.range(job.pay[0], job.pay[1]);
+    var bonus = 1 + Math.min(0.35, p.respect / 400);
+    var pay = Math.round(base * bonus);
+    p.cash += pay;
+    p.energy -= job.energy;
+    p.hunger = Math.max(0, p.hunger - 4);
+    p.heat = Math.max(0, p.heat + job.heat);
+    S.stats.jobs += 1;
+    S.stats.earned += pay;
+    S.questStep = Math.max(S.questStep, 1);
+    CORE.clampStats(p);
+    sfx('cash');
+    UI.toast($('toasts'), job.emoji + ' ' + job.name + ': +' + UI.fmtMoney(pay) + ' ₽', 'good');
+    S.simSec += job.seconds;
+    closePanel();
+    saveGame();
+    updateHud();
+  }
+
+  function buyFood(food, price, poi) {
+    var p = S.player;
+    if (p.cash < price) return;
+    p.cash -= price;
+    p.hunger = Math.min(100, p.hunger + food.hunger);
+    p.energy = Math.min(100, p.energy + food.energy);
+    p.health = Math.min(100, p.health + 2);
+    S.stats.spent += price;
+    S.questStep = Math.max(S.questStep, 2);
+    sfx('ding');
+    UI.toast($('toasts'), food.emoji + ' ' + food.name + ' — сытость ' + Math.round(p.hunger) + '%', 'good');
+    CORE.clampStats(p);
+    closePanel();
+    saveGame();
+    updateHud();
+    void poi;
+  }
+
+  function sleep(minutes, cost, energyGain, heatDrop, poi, risky) {
+    var p = S.player;
+    if (p.cash < cost) return;
+    p.cash -= cost;
+    p.energy = Math.min(100, p.energy + energyGain);
+    p.heat = Math.max(0, p.heat - heatDrop);
+    p.hunger = Math.max(0, p.hunger - (minutes > 300 ? 12 : 3));
+    if (risky) p.health = Math.max(1, p.health - 4);
+    S.simSec += minutes * 60;
+    CORE.clampStats(p);
+    sfx('ding');
+    UI.toast($('toasts'), '😴 ' + minutes + ' мин сна. Энергия ' + Math.round(p.energy) + '%', 'good');
+    closePanel();
+    saveGame();
+    updateHud();
+    void poi;
+  }
+
+  function bankDeposit(poi) {
+    var p = S.player;
+    if (p.cash <= 0) return;
+    var sum = Math.floor(p.cash * 0.5);
+    p.cash -= sum;
+    p.bank += Math.round(sum * 0.95);
+    S.stats.spent += sum - Math.round(sum * 0.95);
+    S.questStep = Math.max(S.questStep, 2);
+    sfx('cash');
+    UI.toast($('toasts'), '📥 В банк: ' + UI.fmtMoney(sum) + ' ₽ (налог 5%)', 'good');
+    closePanel(); saveGame(); updateHud(); void poi;
+  }
+
+  function bankWithdraw(poi) {
+    var p = S.player;
+    if (p.bank <= 0) return;
+    var sum = Math.floor(p.bank * 0.5);
+    p.bank -= sum;
+    p.cash += Math.round(sum * 0.97);
+    sfx('cash');
+    UI.toast($('toasts'), '📤 Со счёта: ' + UI.fmtMoney(Math.round(sum * 0.97)) + ' ₽ (налог 3%)', 'good');
+    closePanel(); saveGame(); updateHud(); void poi;
+  }
+
+  function payHeat(poi) {
+    var p = S.player;
+    var cost = Math.round(p.heat * 40);
+    if (p.heat < 1 || p.cash < cost) return;
+    p.cash -= cost;
+    p.heat = 0;
+    sfx('cash');
+    UI.toast($('toasts'), '🧾 Розыск погашен за ' + UI.fmtMoney(cost) + ' ₽', 'gold');
+    closePanel(); saveGame(); updateHud(); void poi;
+  }
+
+  function doCrime(crime, poi) {
+    var p = S.player;
+    if (p.energy < crime.energy) { UI.toast($('toasts'), 'Не хватает энергии на такое дело.', 'bad'); return; }
+    p.energy -= crime.energy;
+    S.stats.crimes += 1;
+    var r = CORE.rng(CORE.hashString(p.name + crime.id + Math.floor(S.simSec) + poi.id) >>> 0);
+    var success = r.next() > crime.risk;
+    if (success) {
+      var loot = Math.round(r.range(crime.loot[0], crime.loot[1]) * (1 + perkValue('lootBonus')));
+      p.cash += loot;
+      p.heat = Math.min(100, p.heat + crime.heat);
+      p.respect = Math.min(999, p.respect + Math.round(loot / 60));
+      S.stats.earned += loot;
+      sfx('cash');
+      UI.toast($('toasts'), crime.emoji + ' ' + crime.name + ': +' + UI.fmtMoney(loot) + ' ₽ · розыск ' + Math.round(p.heat) + '%', 'gold');
+    } else {
+      var fine = Math.min(p.cash, Math.round(r.range(60, 260)));
+      p.cash -= fine;
+      p.heat = Math.min(100, p.heat + crime.heat + 12);
+      sfx('bad');
+      UI.toast($('toasts'), '🚨 Провал: −' + UI.fmtMoney(fine) + ' ₽, розыск ' + Math.round(p.heat) + '%', 'bad');
+    }
+    CORE.clampStats(p);
+    closePanel(); saveGame(); updateHud();
+    checkHeat();
+  }
+
+  function buyBusiness(biz, cost, poi, have) {
+    var p = S.player;
+    if (p.cash < cost) return;
+    p.cash -= cost;
+    S.stats.spent += cost;
+    p.businesses.push({
+      id: biz.id, name: biz.name, emoji: biz.emoji,
+      income: Math.round(CORE.lerp(biz.income[0], biz.income[1], 0.5)),
+      intervalSec: biz.intervalSec, paidAt: S.simSec,
+    });
+    S.questStep = Math.max(S.questStep, 3);
+    p.respect += 6;
+    CORE.clampStats(p);
+    sfx('cash');
+    UI.toast($('toasts'), biz.emoji + ' Бизнес открыт: ' + biz.name, 'gold');
+    closePanel(); saveGame(); updateHud();
+    void poi; void have;
+  }
+
+  function joinGang(g) {
+    S.player.gangId = g.id;
+    S.player.respect += 3;
+    sfx('ding');
+    UI.toast($('toasts'), g.emoji + ' Теперь ты с бандой «' + g.name + '»', 'gold');
+    closePanel(); saveGame(); updateHud();
+  }
+
+  function checkHeat() {
+    var p = S.player;
+    // Случайность — из ядра движка (без Math.random в симуляции).
+    var r = CORE.rng(CORE.hashString('heat|' + p.name + '|' + Math.floor(S.simSec / 9)) >>> 0);
+    if (p.heat >= 85 && r.next() < 0.14) {
+      // Полиция: штраф и телепорт в участок (порт)
+      var fine = Math.round(p.cash * 0.25);
+      p.cash -= fine;
+      p.heat = Math.max(20, p.heat - 40);
+      p.x = S.world.spawn.x; p.y = S.world.spawn.y;
+      sfx('bad');
+      UI.toast($('toasts'), '🚨 Полиция крысоловок! Штраф ' + UI.fmtMoney(fine) + ' ₽, тебя вернули в порт.', 'bad');
+      CORE.clampStats(p);
+    }
+  }
+
+  // ---------------------------------------------------------------- ВЫБОР
+  function openChoice() {
+    if (S.choice || S.paused) return;
+    var p = S.player;
+    var district = CORE.districtAt(p.x, p.y);
+    var kinds = ['quick', 'blink', 'heist', 'moral'];
+    var kind = kinds[Math.floor((S.simSec / 37) % kinds.length)];
+    var choice = CORE.generateChoice({
+      kind: kind,
+      districtId: district.id,
+      playerSeed: p.name + '|' + (p.gangId || ''),
+      player: p,
+      time: Math.floor(S.simSec / 7),
+    });
+    S.choice = choice;
+    S.choiceStartedAt = performance.now();
+    S.choiceExpired = false;
+
+    var tag = choice.kind === 'blink' ? 'ВЫБОР ЗА 1 СЕКУНДУ' : choice.kind === 'heist' ? 'ВЫБОР В ДЕЛЕ' : choice.kind === 'moral' ? 'МОРАЛЬНЫЙ ВЫБОР' : 'БЫСТРЫЙ ВЫБОР';
+    $('choice-tag').textContent = tag;
+    $('choice-text').textContent = choice.text;
+    $('choice-topic').textContent = 'Район: ' + choice.districtName + ' · ' + choice.topic;
+    $('choice-act-label').textContent = choice.action.label;
+    $('choice-act-hint').textContent = choice.kind === 'blink' ? 'исчезнет через секунду' : 'доступно ' + choice.seconds.toFixed(1) + ' с';
+    $('choice-outcome').textContent = '';
+    $('choice-outcome').className = 'choice-note';
+    $('choice-act').disabled = false;
+    $('choice-ignore').disabled = false;
+    $('choice-act').classList.remove('urgent');
+    $('choice-ring').style.strokeDashoffset = '0';
+    $('choice-timer').textContent = choice.seconds.toFixed(1);
+    $('choice-overlay').hidden = false;
+    sfx('choice');
+    animateChoice();
+  }
+
+  function animateChoice() {
+    if (!S.choice) return;
+    var choice = S.choice;
+    var elapsed = performance.now() - S.choiceStartedAt;
+    var left = Math.max(0, choice.ttlMs - elapsed);
+    $('choice-timer').textContent = (left / 1000).toFixed(1);
+    var frac = left / choice.ttlMs;
+    $('choice-ring').style.strokeDashoffset = String(213.6 * (1 - frac));
+    if (frac < 0.34) $('choice-act').classList.add('urgent');
+    if (left <= 0 && !S.choiceExpired) {
+      // Вариант растворился, как будто его не было
+      S.choiceExpired = true;
+      $('choice-act').disabled = true;
+      $('choice-act-hint').textContent = 'вариант исчез';
+      $('choice-act').classList.remove('urgent');
+      sfx('bad');
+      var outcome = $('choice-outcome');
+      outcome.textContent = 'Вариант растворился. Осталась только кнопка «Не лезть».';
+      outcome.className = 'choice-note bad';
+      // Даём 1.2 секунды на «не лезть», иначе засчитываем провал
+      setTimeout(function () {
+        if (S.choice && S.choiceExpired && !$('choice-ignore').disabled) {
+          chooseIgnore();
+        }
+      }, 1300);
+    }
+    if (S.choice && !S.choiceExpired) S.choiceRaf = requestAnimationFrame(animateChoice);
+    else if (S.choice) {
+      // продолжаем тикать только для авто-провала
+      if (!$('choice-ignore').disabled) S.choiceRaf = requestAnimationFrame(animateChoice);
+    }
+    void choice;
+  }
+
+  function pickChoice(pickId) {
+    if (!S.choice) return;
+    var taken = performance.now() - S.choiceStartedAt;
+    var result = CORE.resolveChoice(S.choice, pickId, S.player, taken);
+    var p = S.player;
+    p.cash = result.stats.cash;
+    p.heat = result.stats.heat;
+    p.respect = result.stats.respect;
+    S.stats.choices += 1;
+    if (result.correct) { S.stats.right += 1; S.choiceStreak += 1; S.choiceBest = Math.max(S.choiceBest, S.choiceStreak); }
+    else S.choiceStreak = 0;
+    p.choicesSolved += 1;
+    if (result.correct) p.choicesRight += 1;
+    CORE.clampStats(p);
+
+    var outcome = $('choice-outcome');
+    outcome.textContent = (result.expired ? '⏳ ' : (result.correct ? '✅ ' : '❌ ')) + (result.lines || []).join(' ');
+    outcome.className = 'choice-note ' + (result.correct ? 'good' : 'bad');
+    $('choice-act').disabled = true;
+    $('choice-ignore').disabled = true;
+    if (result.effect.cash > 0) sfx('cash');
+    else if (result.effect.heat > 0) sfx('bad');
+    else sfx('ding');
+
+    setTimeout(function () { closeChoice(); }, 1700);
+    saveGame();
+    updateHud();
+  }
+
+  function chooseAct() {
+    if (!S.choice || S.choiceExpired) return;
+    pickChoice('act');
+  }
+  function chooseIgnore() {
+    if (!S.choice) return;
+    pickChoice('ignore');
+  }
+
+  function closeChoice() {
+    if (S.choiceRaf) cancelAnimationFrame(S.choiceRaf);
+    S.choiceRaf = 0;
+    S.choice = null;
+    S.choiceExpired = false;
+    $('choice-overlay').hidden = true;
+    // Следующий выбор — через 25–55 игровых секунд
+    var r = CORE.rng(CORE.hashString('next-' + Math.floor(S.simSec)) >>> 0);
+    S.nextChoiceAt = S.simSec + r.range(25, 55);
+    updateHud();
+  }
+
+  // ---------------------------------------------------------------- основной цикл
+  function initEngine() {
+    var GE = root.GamesEngine;
+    if (GE && GE.clock) return GE.clock({ tickHz: TICK_HZ });
+    return null;
+  }
+
+  function frame(now) {
+    var dt = Math.min(0.1, (now - S.lastFrame) / 1000 || 0);
+    S.lastFrame = now;
+    if (!S.paused && S.player) {
+      S.primTick = S.primTick || 0;
+      if (S.clock) {
+        S.clock.advance(dt, function (stepDt) {
+          simStep(stepDt);
+          S.primTick += 1;
+        });
+      } else {
+        simStep(dt);
+      }
+    }
+    if (!S.paused) {
+      cameraFollow();
+      updateBusinessIncome(dt);
+    }
+    if (S.player) S.nearPoi = S.panel ? null : findNearestPoi();
+    drawCity();
+    S.minimapTimer += dt;
+    if (S.minimapTimer > 0.25) { S.minimapTimer = 0; drawMinimap(); }
+    updateHud();
+    if (S.net) S.net.tickRetry();
+    requestAnimationFrame(frame);
+  }
+
+  function updateBusinessIncome(dt) {
+    var p = S.player;
+    if (!p.businesses || !p.businesses.length) return;
+    p.businesses.forEach(function (b) {
+      if (S.simSec - b.paidAt >= b.intervalSec) {
+        b.paidAt = S.simSec;
+        p.cash += b.income;
+        S.stats.earned += b.income;
+        sfx('cash');
+        UI.toast($('toasts'), b.emoji + ' ' + b.name + ': +' + UI.fmtMoney(b.income) + ' ₽', 'gold');
+      }
+    });
+    void dt;
+  }
+
+  // ---------------------------------------------------------------- взаимодействие
+  function findNearestPoi() {
+    var p = S.player;
+    var best = null, bestD = 1e9;
+    S.world.pois.forEach(function (poi) {
+      var d = Math.hypot(poi.x - p.x, poi.y - p.y);
+      if (d < poi.r + 40 && d < bestD) { bestD = d; best = poi; }
+    });
+    return best;
+  }
+
+  function interact() {
+    if (S.choice || S.panel) return;
+    if (S.nearPoi) openPoiPanel(S.nearPoi);
+    else UI.toast($('toasts'), 'Подойди к значку на карте: 🛠 работа, 🍕 еда, ⚠ дела, 💼 бизнес.', '');
+  }
+
+  // ---------------------------------------------------------------- ввод
+  function bindInput() {
+    root.addEventListener('keydown', function (e) {
+      var k = e.key.toLowerCase();
+      if (k === 'e' || k === 'у') { e.preventDefault(); interact(); return; }
+      if (k === 'escape') { closePanel(); $('menu-panel').hidden = true; return; }
+      if (k === '1' && S.choice) { chooseAct(); return; }
+      if (k === '2' && S.choice) { chooseIgnore(); return; }
+      S.keys[k] = true;
+    });
+    root.addEventListener('keyup', function (e) { S.keys[e.key.toLowerCase()] = false; });
+    root.addEventListener('blur', function () { S.keys = {}; });
+
+    $('btn-action').addEventListener('click', interact);
+    $('choice-act').addEventListener('click', chooseAct);
+    $('choice-ignore').addEventListener('click', chooseIgnore);
+    $('panel-close').addEventListener('click', closePanel);
+    $('howto-close').addEventListener('click', function () { $('howto-panel').hidden = true; });
+
+    $('btn-sound').addEventListener('click', function () {
+      S.sound = !S.sound;
+      $('btn-sound').textContent = S.sound ? '🔊' : '🔇';
+    });
+
+    var btnChar = $('btn-char');
+    if (btnChar) btnChar.addEventListener('click', function () { openWardrobe('shop'); });
+    var menuChar = $('menu-char');
+    if (menuChar) menuChar.addEventListener('click', function () { $('menu-panel').hidden = true; openWardrobe('shop'); });
+
+    $('btn-menu').addEventListener('click', function () {
+      $('menu-panel').hidden = !$('menu-panel').hidden;
+      $('menu-online').textContent = S.net ? Object.keys(S.net.state.players).length + (S.net.state.online ? '' : ' (офлайн)') : '0';
+      $('menu-net-state').textContent = 'Сеть: ' + (S.net && S.net.state.online ? 'онлайн · ' + S.net.state.url : 'офлайн-город');
+    });
+    $('menu-close').addEventListener('click', function () { $('menu-panel').hidden = true; });
+    document.querySelectorAll('[data-menu]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var what = btn.getAttribute('data-menu');
+        if (what === 'howto') { $('howto-panel').hidden = false; }
+        else if (what === 'reset') resetGame();
+        else if (what === 'save') { saveGame(); UI.toast($('toasts'), '💾 Прогресс сохранён в этом браузере.', 'good'); }
+        else if (what === 'players') {
+          var names = Object.keys(S.net ? S.net.state.players : {}).map(function (id) { return S.net.state.players[id].name; });
+          UI.toast($('toasts'), names.length ? 'В городе: ' + names.join(', ') : 'Ты пока один в городе. Позови друзей!', '');
+        } else if (what === 'about') {
+          UI.toast($('toasts'), 'RAT CITY — фундамент онлайн-города. Движок RatCore, генератор выборов и сервер комнат уже в репозитории.', '');
+        }
+        if (what !== 'players') $('menu-panel').hidden = true;
+      });
+    });
+
+    // выбор банды на старте
+    var gangHost = $('gang-pick');
+    CORE.GANGS.forEach(function (g, idx) {
+      var b = UI.el('button', { type: 'button' }, [
+        UI.el('b', { text: g.emoji }),
+        UI.el('span', { text: g.name }),
+      ]);
+      if (idx === 0) b.classList.add('active');
+      b.addEventListener('click', function () {
+        gangHost.querySelectorAll('button').forEach(function (x) { x.classList.remove('active'); });
+        b.classList.add('active');
+        S.startGang = g.id;
+      });
+      gangHost.appendChild(b);
+    });
+
+    $('btn-enter').addEventListener('click', enterGame);
+    $('btn-howto').addEventListener('click', function () { $('howto-panel').hidden = false; });
+
+    // тач: показываем джойстик на сенсорных
+    if ('ontouchstart' in root || navigator.maxTouchPoints > 0) {
+      document.body.classList.add('touch');
+      var stick = $('touch-stick');
+      if (stick) UI.joystick(stick, function (v) { S.joy.x = v.x; S.joy.y = v.y; });
+    }
+  }
+
+  function enterGame() {
+    var name = ($('start-name').value || '').trim().slice(0, 20) || 'Крыс';
+    var saved = loadGame();
+    if (saved && saved.name === name) {
+      S.player = Object.assign({}, saved);
+      S.player.businesses = saved.businesses || [];
+      S.stats = saved.stats || S.stats;
+      S.questStep = saved.questStep || 0;
+      S.simSec = saved.simSec || S.simSec;
+      (saved.seenPois || []).forEach(function (id) { S.seenPois[id] = true; });
+      loadLook(saved);
+    } else {
+      S.player = newPlayer(name, S.startGang || 'tail');
+      loadLook(null);
+    }
+    CORE.clampStats(S.player);
+    S.paused = false;
+    S.nextChoiceAt = S.simSec + 12; // первый выбор — через 12 игровых секунд
+    $('start-screen').classList.add('hidden');
+    S.cam.x = S.player.x; S.cam.y = S.player.y;
+    updateHud(true);
+    saveGame();
+    UI.toast($('toasts'), 'Добро пожаловать в Рат-Сити, ' + S.player.name + '!', 'gold');
+
+    // сеть (необязательна): имя, банда и внешний вид — всем в комнате
+    if (S.net) {
+      S.net.send({ t: 'hello', name: S.player.name, gangId: S.player.gangId, color: '#ffd166', look: AV.serialize(S.look) });
+    }
+    setInterval(saveGame, 20000);
+  }
+
+  function resetGame() {
+    try { localStorage.removeItem(SAVE_KEY); } catch (err) { void err; }
+    S.stats = { choices: 0, right: 0, earned: 0, spent: 0, crimes: 0, jobs: 0 };
+    S.questStep = 0;
+    S.player = newPlayer(S.player ? S.player.name : 'Крыс', S.player ? S.player.gangId : 'tail');
+    if (!S.look) loadLook(null);
+    S.simSec = 18 * 3600;
+    S.nextChoiceAt = S.simSec + 12;
+    S.cam.x = S.player.x; S.cam.y = S.player.y;
+    UI.toast($('toasts'), 'Новый день. Город начинается с порта.', 'gold');
+    $('menu-panel').hidden = true;
+    saveGame();
+    updateHud(true);
+  }
+
+  // ---------------------------------------------------------------- сеть
+  function initNet() {
+    if (!NET) return;
+    var tg = root.Telegram && root.Telegram.WebApp;
+    var queryUrl = null;
+    try {
+      var params = new URLSearchParams(root.location.search);
+      queryUrl = params.get('server');
+      if (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param && /^ws/.test(tg.initDataUnsafe.start_param)) queryUrl = tg.initDataUnsafe.start_param;
+    } catch (err) { void err; }
+    S.net = NET.create({
+      url: queryUrl || null,
+      name: S.player ? S.player.name : 'Крыс',
+      gangId: S.player ? S.player.gangId : 'tail',
+    });
+    S.net.on('status', function (st) {
+      var node = $('start-net');
+      if (node) node.textContent = st.online ? 'онлайн: ' + st.url : 'офлайн-режим: город на карте уже живой';
+      var menu = $('menu-net-state');
+      if (menu) menu.textContent = 'Сеть: ' + (st.online ? 'онлайн · ' + st.url : 'офлайн-город');
+    });
+    S.net.on('welcome', function (msg) {
+      S.remote = {};
+      (msg.players || []).forEach(function (p) { S.remote[p.id] = p; });
+      if (S.player) {
+        S.net.pushPos(S.player.x, S.player.y);
+        S.net.send({ t: 'hello', name: S.player.name, gangId: S.player.gangId, look: AV.serialize(S.look) });
+      }
+      UI.toast($('toasts'), 'Онлайн: в городе ещё ' + Math.max(0, msg.players.length - 1) + ' крыс.', 'good');
+    });
+    S.net.on('look', function (msg) {
+      S.remote[msg.id] = Object.assign(S.remote[msg.id] || {}, msg);
+    });
+    S.net.on('pos', function (msg) {
+      var prev = S.remote[msg.id];
+      // поворот: если крыса идёт влево — она смотрит влево
+      if (prev && prev.x != null && msg.x != null && Math.abs(msg.x - prev.x) > 0.5) {
+        msg.facing = msg.x < prev.x ? -1 : 1;
+      }
+      S.remote[msg.id] = Object.assign(prev || {}, msg);
+    });
+    S.net.on('left', function (msg) { delete S.remote[msg.id]; });
+    S.net.on('event', function (msg) {
+      if (msg.kind === 'choice') UI.toast($('toasts'), '⚠ В городе появился выбор: ' + (msg.text || ''), 'gold');
+      if (msg.kind === 'choice-result') UI.toast($('toasts'), '🐀 ' + (msg.name || 'Кто-то') + ': ' + (msg.text || ''), '');
+    });
+    S.net.connect();
+    $('start-net').textContent = 'офлайн-режим: город на карте уже живой';
+  }
+
+  // ---------------------------------------------------------------- старт
+  function boot() {
+    S.canvas = $('game');
+    S.ctx = S.canvas.getContext('2d');
+    S.mini = $('minimap');
+    S.mctx = S.mini.getContext('2d');
+    S.world = WORLD.generate(2026);
+    S.render = RENDER ? RENDER.create({ canvas: S.canvas }) : null;
+    loadLook(loadGame());
+    S.clock = initEngine();
+    resize();
+    root.addEventListener('resize', resize);
+    bindInput();
+
+    // стартовые настройки выбора
+    S.nextChoiceAt = Infinity; // до входа в игру выборов нет
+    S.startGang = 'tail';
+
+    // Telegram Mini App: раскрываем на весь экран и подхватываем имя
+    var tg = root.Telegram && root.Telegram.WebApp;
+    if (tg) {
+      try { tg.ready(); tg.expand(); } catch (err) { void err; }
+      var uname = tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.username;
+      if (uname) $('start-name').value = uname;
+      document.body.classList.add('tg');
+    }
+
+    var saved = loadGame();
+    if (saved) {
+      $('start-name').value = saved.name || '';
+      $('start-net').textContent = 'Сеть: пробуем подключить город…';
+    }
+
+    initNet();
+    requestAnimationFrame(function (t) { S.lastFrame = t; requestAnimationFrame(frame); });
+    S.drawLoop = setInterval(function () { if (!S.paused) updateHud(); }, 250);
+  }
+
+  // Небольшой мост для тестов и отладки: сам игровой цикл его не использует.
+  root.RatCityGame = {
+    state: S,
+    look: function () { return S.look; },
+    wardrobeInfo: function () { return S.wardrobe; },
+    wear: function (id) { return wear(id); },
+    buy: function (id, color) { return buyItem(id, color); },
+    recolor: function (slot, color) { return recolorItem(slot, color); },
+    takeOff: takeOff,
+    openWardrobe: openWardrobe,
+    save: saveGame,
+    version: '0.2.0',
+  };
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})(typeof window !== 'undefined' ? window : globalThis);
