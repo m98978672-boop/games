@@ -233,7 +233,7 @@ photo.dispatch('change');
 await flush(80);
 
 check('ошибка показана пользователю', /Не получилось/.test(elements.get('auto-status').textContent), elements.get('auto-status').textContent);
-check('запасной путь упомянут', /окно|вкладке/i.test(elements.get('auto-status').textContent), elements.get('auto-status').textContent);
+check('запасной путь упомянут (ключ Tripo3D)', /Tripo3D|ключ/i.test(elements.get('auto-status').textContent), elements.get('auto-status').textContent);
 check('.GLB НЕ скачан', downloads.length === 0);
 
 console.log(`\n════ ИИ-МОДЕЛЕР · одна кнопка: ${passed} прошло, ${failed} упало ════`);
