@@ -579,26 +579,38 @@ body.rain-off .rain-layer { opacity: 0; }
 .touch-stick {
   display: none;
   position: fixed;
-  left: 18px;
-  bottom: calc(88px + var(--safe-bottom));
+  left: 14px;
+  bottom: calc(96px + var(--safe-bottom));
   z-index: 19;
-  width: 118px; height: 118px;
+  width: 138px; height: 138px;
   border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(6, 12, 15, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(6, 12, 15, 0.5);
   backdrop-filter: blur(6px);
   touch-action: none;
+  /* Палец не должен промахиваться мимо круга: ловим касание с запасом. */
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.04), 0 8px 22px rgba(0, 0, 0, 0.35);
 }
 .touch-stick .knob {
   position: absolute;
   left: 50%; top: 50%;
-  width: 48px; height: 48px;
-  margin: -24px 0 0 -24px;
+  width: 58px; height: 58px;
+  margin: -29px 0 0 -29px;
   border-radius: 50%;
   background: radial-gradient(circle at 35% 30%, #ffe7a8, var(--rc-gold) 60%);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
 }
 body.touch .touch-stick { display: block; }
+/* Зона захвата шире видимого круга: палец не обязан попасть в кружок,
+   касание рядом уже двигает крысу (визуально круг остаётся аккуратным). */
+body.touch .touch-stick::before {
+  content: "";
+  position: absolute;
+  inset: -30px;
+  border-radius: 50%;
+}
+/* Стик не должен съедать клики по кнопкам и панелям */
+.touch-stick { pointer-events: auto; }
 
 /* ------------------------------------------------------------ адаптив */
 
@@ -715,6 +727,64 @@ body.touch .touch-stick { display: block; }
   .start-card { padding: 18px; }
   .start-logo b { font-size: 24px; }
 }
+/* ------------------------------------------------------------ телефон
+   Больше половины игроков — с телефона. Здесь главное: крупные цели
+   для пальца, читаемый HUD и место под джойстик слева и кнопку снизу. */
+@media (max-width: 760px) and (pointer: coarse), (max-width: 520px) {
+  /* Кнопки — не меньше 44 px по высоте: рекомендация по касанию. */
+  .icon-btn { width: 44px; height: 44px; font-size: 17px; border-radius: 12px; }
+  .hud-top { padding: calc(8px + var(--safe-top)) 10px 8px; gap: 8px; }
+  .hud-brand { padding: 4px 10px 4px 4px; }
+  .hud-avatar { width: 40px; height: 40px; }
+  .hud-stats { gap: 5px; }
+  .hud-stat, .hud-bar { min-height: 34px; padding: 4px 8px; border-radius: 10px; }
+  .hud-stat b { font-size: 13.5px; }
+  .hud-bar .bar { width: 42px; height: 7px; }
+
+  /* Мини-карта меньше и не под кнопками */
+  .minimap-wrap { padding: 5px; border-radius: 14px; }
+  #minimap { width: 104px; height: 104px; }
+
+  /* Панели — почти на весь экран, с крупными строками */
+  .panel {
+    width: calc(100vw - 16px);
+    max-height: min(86vh, 760px);
+    border-radius: 18px;
+  }
+  .panel-head h2 { font-size: 16px; }
+  .panel-body { padding: 12px; gap: 8px; }
+  .panel-foot { padding: 0 12px calc(12px + var(--safe-bottom)); }
+  .btn { min-height: 46px; font-size: 15px; }
+  .btn.mini { min-height: 40px; }
+  /* Список предметов гардероба: одна колонка, крупные строки */
+  .shop-row { gap: 8px; padding: 8px; }
+  .slot-chip { min-height: 44px; }
+
+  /* Кнопка действия — по центру снизу, не под джойстиком */
+  .action-btn {
+    left: 50%;
+    bottom: calc(20px + var(--safe-bottom));
+    padding: 12px 20px 12px 10px;
+    font-size: 15px;
+    min-height: 52px;
+  }
+  .action-btn .key { width: 32px; height: 32px; font-size: 14px; }
+
+  /* Квест не перекрывает джойстик */
+  .quest-card { left: 10px; right: auto; max-width: 60vw; bottom: calc(250px + var(--safe-bottom)); }
+
+  /* Выбор за секунду — на весь экран, кнопки высокие */
+  .choice-card { width: calc(100vw - 20px); padding: 16px; }
+  .choice-btn { min-height: 54px; font-size: 15px; }
+  .choice-timer { font-size: 13px; }
+
+  /* Стартовый экран: кнопки на всю ширину, ничего не мельче 48 px */
+  .start-card { padding: 18px 16px calc(18px + var(--safe-bottom)); width: 100%; }
+  .menu-big { min-height: 56px; }
+  .menu-tile { min-height: 52px; }
+  .start-name, .start-gangs { width: 100%; }
+}
+
 @media (max-width: 420px) {
   .hud-bar { display: none; }
   .hud-bar.heat { display: flex; }

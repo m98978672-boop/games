@@ -71,7 +71,22 @@
         canvas.style.height = h + 'px';
       }
       // Горизонтальный масштаб: на широком экране видно больше улицы.
-      st.hs = Math.max(0.26, Math.min(0.56, w / 2100 + 0.16));
+      /* Масштаб улицы задаётся так, чтобы СВОЯ КРЫСА была крупной
+         (≈ 74–86 CSS-px по высоте) на любом экране. Раньше формула
+         зависела от ширины кадра: на телефоне 393 px выходило hs≈0.32
+         и крыса ростом ~30 px — игрок не находил себя на экране.
+         Рост крысы на экране = hs * 77.4 (высота стикмена 64 * 1.12 * 1.08),
+         поэтому hs берём прямо из желаемого роста и только подрезаем
+         сверху, чтобы на 4K не открылась вся карта целиком. */
+      var diag = Math.sqrt(w * w + h * h);
+      // Чем больше экран, тем крупнее крыса: на телефоне 62 px, на большом
+      // мониторе 88 px. Ниже 55 px не опускаемся — иначе «себя не видно».
+      var wantPx = 62 + Math.max(0, Math.min(26, (diag - 700) / 26));
+      var pxPerMeter = wantPx / 77.4;
+      // Ограничения: в кадре не меньше ~400 м улицы, и рост не мельче 55 px.
+      var maxByWidth = w / 400;
+      var minByWidth = 55 / 77.4;
+      st.hs = Math.max(0.32, Math.min(0.95, Math.max(minByWidth, Math.min(pxPerMeter, maxByWidth))));
       // Глубина сжимается сильнее, чем ширина — иначе «плоская стена».
       st.ds = st.hs * 0.34;
       // Земля — нижняя часть кадра, над ней видно дома.
@@ -108,6 +123,7 @@
       drawSky(sc, phase, daylight, night);
       drawBackdrop(sc, dayTint(phase, 0.55), night);
       drawGround(sc, night);
+      drawDust(sc);
       drawTraffic(sc, night);
       drawScene(sc, phase, night);
       drawAtmosphere(sc, night, daylight);
@@ -241,9 +257,14 @@
       ctx.fillStyle = 'rgba(220, 230, 220, 0.1)';
       ctx.fillRect(0, st.ground - 92, st.w, 2);
 
-      // плиты тротуара: поперечные швы, плывущие вместе с камерой
+      /* Швы плит привязаны к координатам МИРА, а не к камере.
+         Раньше в смещение шло camX: швы ехали с экраном, и вместе с ровной
+         заливкой ниже бордюра это читалось как «земля движется за мной».
+         Теперь шов стоит на своём месте в городе, и идущая камера его
+         просто проезжает — как в любом 2D-скроллере. */
       var seam = 74 * st.hs + 20;
-      var offset = (st.camX * st.hs) % seam;
+      var worldShift = (st.camX * st.hs - st.w / 2) % seam;
+      var offset = ((-worldShift) % seam + seam) % seam;
       ctx.strokeStyle = 'rgba(0, 0, 0, 0.18)';
       ctx.lineWidth = 1;
       for (var x = -offset; x < st.w + seam; x += seam) {
@@ -252,6 +273,33 @@
         ctx.lineTo(x - 30, st.h);
         ctx.stroke();
       }
+      /* Разметка улицы — независимая от камеры сетка. Раньше ниже бордюра
+         была ровная заливка без единого ориентира: глаз цеплялся за швы
+         плит (они едут с камерой), и казалось, будто текстура под ногами
+         движется. Теперь точки привязаны к координатам мира, поэтому ясно:
+         едет камера, а не земля. */
+      var plate = 96 * st.hs;
+      var camOff = st.camX * st.hs;
+      var firstCol = Math.floor(camOff / plate);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.028)';
+      for (var col = firstCol - 1; col < firstCol + st.w / plate + 3; col++) {
+        var px = col * plate - camOff + st.w / 2;
+        // полосы ближе к бордюру — крупнее, к низу — мельче: так работает перспектива
+        for (var row = 0; row < 5; row++) {
+          var ry = st.ground + 6 + Math.pow(row, 1.45) * ((st.h - st.ground) / 12) + row * 8;
+          var rw = Math.max(3, plate * 0.1 * (1 + row * 0.35));
+          var rh = Math.max(1.5, 2 + row * 1.1);
+          ctx.fillRect(px + (row % 2) * plate * 0.5, ry, rw, rh);
+        }
+      }
+
+      // мокрая кромка у бордюра
+      var edge = ctx.createLinearGradient(0, st.ground - 6, 0, st.ground + 26);
+      edge.addColorStop(0, 'rgba(200, 220, 210, ' + (0.07 * (1 - night * 0.5)).toFixed(3) + ')');
+      edge.addColorStop(1, 'rgba(200, 220, 210, 0)');
+      ctx.fillStyle = edge;
+      ctx.fillRect(0, st.ground - 6, st.w, 32);
+
       // влажные блики ночью
       if (night > 0.4) {
         ctx.fillStyle = 'rgba(120, 190, 220, ' + (0.03 * night).toFixed(3) + ')';
@@ -401,6 +449,23 @@
     }
 
     // ---------------------------------------------------------------- сцена
+    /* Пыль из-под лап: рисуется на земле, до крыс и домов — иначе
+       частицы висели бы поверх стен. */
+    function drawDust(sc) {
+      var list = sc.dust || [];
+      for (var i = 0; i < list.length; i += 1) {
+        var d = list[i];
+        var a = Math.max(0, d.life / d.max);
+        if (a <= 0) continue;
+        var s = toScreen(d.x, d.y);
+        var k = st.hs * depthScale(d.y);
+        ctx.fillStyle = 'rgba(206, 198, 176, ' + (0.24 * a).toFixed(3) + ')';
+        ctx.beginPath();
+        ctx.ellipse(s.x, s.y, Math.max(1, d.r * k), Math.max(1, d.r * k * 0.45), 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
     function drawScene(sc, phase, night) {
       var tasks = [];
       var world = sc.world;
@@ -510,11 +575,39 @@
           ctx.strokeRect(x + 1, yBase - h - Math.max(4, 9 * k) + 1, w - 2, h + Math.max(4, 9 * k) - 2);
         }
 
+        /* Первый этаж: дверь и витрина. Без них дом выглядит плоской
+           тканью, и стена не читается стеной — крыса словно проходит
+           сквозь декорацию. */
+        var baseH = Math.max(16, h * 0.16);
+        var doorW = Math.max(7, Math.min(w * 0.16, 26 * k));
+        var doorX = x + w * 0.5 - doorW / 2;
+        ctx.fillStyle = paint(mix(wall, '#05090c', 0.55));
+        ctx.fillRect(doorX, yBase - baseH, doorW, baseH);
+        ctx.fillStyle = hexA('#ffd166', night > 0.3 ? 0.5 : 0.22);
+        ctx.fillRect(doorX + doorW * 0.68, yBase - baseH * 0.62, Math.max(1, doorW * 0.14), Math.max(1, baseH * 0.1));
+        // витрины по бокам двери
+        var shopW = Math.max(8, Math.min(w * 0.2, 34 * k));
+        var shopH = Math.max(9, baseH * 0.55);
+        [x + w * 0.22 - shopW / 2, x + w * 0.78 - shopW / 2].forEach(function (sx) {
+          if (sx < x + 3 || sx + shopW > x + w - 3) return;
+          var lit = night > 0.25;
+          ctx.fillStyle = lit
+            ? 'rgba(255, 209, 102, ' + (0.3 + (b.x + b.y) % 3 * 0.06).toFixed(2) + ')'
+            : 'rgba(120, 150, 160, 0.28)';
+          ctx.fillRect(sx, yBase - baseH + 3, shopW, shopH);
+          ctx.strokeStyle = paint(mix(wall, '#060b0f', 0.35));
+          ctx.lineWidth = Math.max(1, k);
+          ctx.strokeRect(sx, yBase - baseH + 3, shopW, shopH);
+        });
+        // козырёк над дверью — читается как вход
+        ctx.fillStyle = paint(mix(wall, '#1a2530', 0.4));
+        ctx.fillRect(doorX - Math.max(2, 4 * k), yBase - baseH - Math.max(2, 5 * k), doorW + Math.max(4, 8 * k), Math.max(2, 4 * k));
+
         // окна
         var padX = Math.max(6, w * 0.08);
         var padY = Math.max(8, h * 0.06);
         var cellW = (w - padX * 2) / chrome.cols;
-        var cellH = (h - padY * 2 - h * 0.14) / chrome.rows;
+        var cellH = (h - padY * 2 - h * 0.14 - baseH) / chrome.rows;
         var winW = Math.max(3, cellW * 0.52);
         var winH = Math.max(4, cellH * 0.52);
         var idx = 0;
@@ -800,7 +893,9 @@
     function drawRat(sc, r, isSelf, night) {
       var s = toScreen(r.x, r.y);
       var k = st.hs * 1.02 * depthScale(r.y);
-      var scale = k * 1.12 * (r.scale || 1);
+      // Своя крыса на 8% крупнее: на маленьком экране это заметно,
+      // и глаз сразу находит себя среди прохожих.
+      var scale = k * 1.12 * (r.scale || 1) * (isSelf ? 1.08 : 1);
       if (s.x < -120 || s.x > st.w + 120) return;
 
       // тень
@@ -808,6 +903,18 @@
       ctx.beginPath();
       ctx.ellipse(s.x, s.y + 1, 26 * k, 6.5 * k, 0, 0, Math.PI * 2);
       ctx.fill();
+
+      /* Своя крыса: тень плотнее и с чёткой границей. Без этого на
+         пёстром фоне улицы силуэт сливается, и игрок «не видит себя». */
+      if (isSelf) {
+        ctx.save();
+        ctx.globalAlpha = 0.5;
+        ctx.fillStyle = '#000';
+        ctx.beginPath();
+        ctx.ellipse(s.x, s.y + 2, 30 * k, 8 * k, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
 
       // подсветка своей крысы — цветом банды
       if (isSelf) {

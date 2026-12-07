@@ -49,6 +49,9 @@
     choiceStreak: 0,
     choiceBest: 0,
     remoteTrail: {},
+    // Пыль из-под лап: маленькие частицы, живут меньше секунды.
+    // На телефоне без них движение читается хуже — крыса «скользит».
+    dust: [],
     stats: { choices: 0, right: 0, earned: 0, spent: 0, crimes: 0, jobs: 0 },
     spawnT: 0,
     timeAccum: 0,
@@ -471,15 +474,50 @@
     if (moved) {
       var tired = p.energy <= 0 ? 0.45 : 1;
       var speed = 560 * tired * (1 + perkValue('lootBonus') * 0.1);
-      var nx = p.x + ax * speed * dt;
-      var ny = p.y + ay * speed * dt * 0.72; // вглубь сцены — чуть медленнее, иначе дома «прыгают»
-      if (!CORE.isWater(nx, p.y)) p.x = CORE.clamp(nx, 80, S.world.size - 80);
-      if (!CORE.isWater(p.x, ny)) p.y = CORE.clamp(ny, 80, S.world.size - 80);
+      var buildings = S.world.buildings || [];
+      // Свободно ли место с учётом воды и стен. Радиус тела — 16: крыса
+      // не влезает в стену и не цепляется за угол памятника.
+      function free(x, y) {
+        return !CORE.isWater(x, y) && !CORE.blockedByBuilding(x, y, buildings, 16);
+      }
+      var stepX = ax * speed * dt;
+      var stepY = ay * speed * dt * 0.72; // вглубь сцены — чуть медленнее, иначе дома «прыгают»
+      // Скольжение по стене: если по X нельзя, но по диагонали можно —
+      // идём вдоль дома, а не залипаем. Так же ведёт себя и вода.
+      if (free(p.x + stepX, p.y)) p.x = CORE.clamp(p.x + stepX, 80, S.world.size - 80);
+      if (free(p.x, p.y + stepY)) p.y = CORE.clamp(p.y + stepY, 80, S.world.size - 80);
+      if ((Math.abs(stepX) > 0.01 || Math.abs(stepY) > 0.01) && !free(p.x + stepX, p.y + stepY)) S.blockedAt = S.simSec;
       S.visited[CORE.districtAt(p.x, p.y).id] = true;
       if (Math.abs(ax) > 0.12) S.anim.facing = ax < 0 ? -1 : 1;
     }
+    /* Пыль из-под лап. Раз в ~0.09 с при движении добавляем пятнышко
+       у ног; живёт 0.6 с и поднимается вверх. Больше 40 частиц не держим,
+       чтобы не грузить слабые телефоны. */
+    S.dustTimer = (S.dustTimer || 0) - dt;
+    if (moved && S.dustTimer <= 0 && S.dust.length < 40) {
+      S.dustTimer = 0.09;
+      S.dust.push({
+        x: p.x + (Math.random() - 0.5) * 22,
+        y: p.y + (Math.random() - 0.5) * 10,
+        life: 0.6,
+        max: 0.6,
+        r: 3 + Math.random() * 4,
+        drift: (Math.random() - 0.5) * 30,
+      });
+    }
+    for (var di = S.dust.length - 1; di >= 0; di -= 1) {
+      var d = S.dust[di];
+      d.life -= dt;
+      d.y -= dt * 18;
+      d.x += d.drift * dt;
+      if (d.life <= 0) S.dust.splice(di, 1);
+    }
+
     // Анимация шага: фаза крутится только при движении, иначе плавно гаснет.
-    S.anim.walk = CORE.lerp(S.anim.walk, moved ? Math.min(1, len) : 0, 0.22);
+    // Сглаживание привязано к dt: на телефоне кадры рваные, и шаг не должен
+    // дёргаться сильнее, чем на большом экране.
+    var smooth = 1 - Math.pow(0.0001, dt);
+    S.anim.walk = CORE.lerp(S.anim.walk, moved ? Math.min(1, len) : 0, Math.min(1, smooth * 1.15));
     S.anim.phase += dt * (2 + S.anim.walk * 9);
     S.anim.bob = Math.sin(S.anim.phase * 2) * 1.6 * S.anim.walk;
 
@@ -526,7 +564,14 @@
 
   // ---------------------------------------------------------------- рендер
   function resize() {
-    S.dpr = Math.min(2, root.devicePixelRatio || 1);
+    /* Плотность пикселей. Телефон с dpr 3 и canvas на весь экран — это
+       9x пикселей на кадр: на средней модели игра проседает до 20 FPS.
+       Держим не больше ~2.2 мегапикселя кадра, остальное — вверх. */
+    var rawDpr = Math.max(1, root.devicePixelRatio || 1);
+    var screenPx = (root.innerWidth || 1024) * (root.innerHeight || 768);
+    var budget = 2200000;
+    var maxDpr = Math.sqrt(budget / Math.max(1, screenPx));
+    S.dpr = Math.min(2, rawDpr, Math.max(1, maxDpr));
     S.vw = root.innerWidth;
     S.vh = root.innerHeight;
     if (S.render) S.render.resize(S.vw, S.vh, S.dpr);
@@ -540,13 +585,17 @@
 
   function cameraFollow() {
     if (!S.player) return;
-    // Камера сбоку: по X ведём игрока в центр, по Y — держим его
-    // у нижней трети экрана, чтобы над головой было видно город.
+    /* Сглаживание привязано к dt, чтобы на телефоне (рваные кадры)
+       камера не отставала и не дёргалась: 0.14 за кадр при 60 FPS —
+       это примерно 1 - 0.86^(dt*60). */
+    var k = 1 - Math.pow(1 - 0.14, Math.max(0.2, Math.min(3, S.lastDt * 60 || 1)));
+    // Камера сбоку: по X ведём игрока в центр. На телефоне кадр низкий,
+    // поэтому по Y опускаем крысу ближе к центру — иначе её срезает край.
+    var portrait = S.vh > S.vw * 1.05;
     var targetX = S.player.x;
-    var targetY = S.player.y - 40;
-    S.cam.x = CORE.lerp(S.cam.x, targetX, 0.14);
-    S.cam.y = CORE.lerp(S.cam.y, targetY, 0.14);
-    S.cam.zoom = S.render ? S.render.state.zoom : 1;
+    var targetY = S.player.y - (portrait ? 10 : 40);
+    S.cam.x = CORE.lerp(S.cam.x, targetX, k);
+    S.cam.y = CORE.lerp(S.cam.y, targetY, k);
   }
 
   function drawCity() {
@@ -575,6 +624,7 @@
       simSec: S.simSec,
       phase: CORE.sunPhase(S.simSec),
       nearPoi: S.nearPoi,
+      dust: S.dust,
       shake: S.shake || 0,
     });
     if (S.shake > 0) S.shake = Math.max(0, S.shake - 0.05);
@@ -629,6 +679,13 @@
     updateQuest();
   }
 
+  /* Управление на телефоне: на кнопке действия не должно быть «E»,
+     в подсказках квеста — «нажми E», а стик должен быть заметным. */
+  function isTouchDevice() {
+    return ('ontouchstart' in root) || (root.navigator && root.navigator.maxTouchPoints > 0) ||
+      (root.matchMedia && root.matchMedia('(pointer: coarse)').matches);
+  }
+
   function poiActionLabel(poi) {
     var map = {
       job: 'Работать', food: 'Поесть', home: 'Отдохнуть', bank: 'Банк',
@@ -641,7 +698,10 @@
     var step = S.questStep;
     var line = $('quest-line');
     if (step === 0) {
-      line.textContent = S.stats.jobs > 0 ? 'Отлично! Теперь поешь — загляни в закусочную (🍕) или на рынок.' : 'Найди значок 🛠 (работа) — ближайший на мини-карте — и нажми E.';
+      var how = isTouchDevice() ? 'и нажми кнопку внизу' : 'и нажми E';
+      line.textContent = S.stats.jobs > 0
+        ? 'Отлично! Теперь поешь — загляни в закусочную (🍕) или на рынок.'
+        : 'Найди значок 🛠 (работа) — он есть на мини-карте — ' + how + '.';
     } else if (step === 1) {
       line.textContent = 'Теперь открой свой первый бизнес (💼) или положи деньги в банк.';
     } else if (step === 2) {
@@ -1125,6 +1185,7 @@
   function frame(now) {
     var dt = Math.min(0.1, (now - S.lastFrame) / 1000 || 0);
     S.lastFrame = now;
+    S.lastDt = dt;
     if (!S.paused && S.player) {
       S.primTick = S.primTick || 0;
       if (S.clock) {
@@ -1254,10 +1315,19 @@
     $('btn-howto').addEventListener('click', function () { $('howto-panel').hidden = false; });
 
     // тач: показываем джойстик на сенсорных
-    if ('ontouchstart' in root || navigator.maxTouchPoints > 0) {
+    if (isTouchDevice()) {
       document.body.classList.add('touch');
+      // Клавиши E на телефоне нет: на кнопке действия — глагол, не буква.
+      var keyEl = $('action-key');
+      if (keyEl) keyEl.textContent = '▶';
       var stick = $('touch-stick');
-      if (stick) UI.joystick(stick, function (v) { S.joy.x = v.x; S.joy.y = v.y; });
+      if (stick) {
+        /* Свободный хват: палец ставится в любое место левой половины
+           экрана, кружок стика переезжает под него. Слепая зона маленьких
+           экранов — точку опоры не видно под ладонью — так исчезает. */
+        UI.joystick(stick, function (v) { S.joy.x = v.x; S.joy.y = v.y; }, { freeOrigin: true });
+
+      }
     }
   }
 
