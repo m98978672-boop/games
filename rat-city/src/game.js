@@ -52,6 +52,8 @@
     // Пыль из-под лап: маленькие частицы, живут меньше секунды.
     // На телефоне без них движение читается хуже — крыса «скользит».
     dust: [],
+    // Вид: 'side' — улица сбоку, 'top' — город сверху. Мир и крыса одни и те же.
+    view: 'side',
     stats: { choices: 0, right: 0, earned: 0, spent: 0, crimes: 0, jobs: 0 },
     spawnT: 0,
     timeAccum: 0,
@@ -64,6 +66,7 @@
     visited: {},
   };
 
+  var QUEST_KEY = 'ratcity.quest.collapsed';
   var SAVE_KEY = 'rat-city-save-v1';
   var TICK_HZ = 30;
 
@@ -78,6 +81,7 @@
       data.seenPois = Object.keys(S.seenPois);
       data.look = AV ? AV.serialize(S.look) : undefined;
       data.wardrobe = S.wardrobe || null;
+      data.view = S.view || 'side';
       localStorage.setItem(SAVE_KEY, JSON.stringify(data));
     } catch (err) { void err; }
   }
@@ -128,8 +132,11 @@
   // ---------------------------------------------------------------- персонаж
   /** Гардероб: купленные вещи. Перо — бесплатно и уже надето. */
   function starterWardrobe() {
-    var owned = { feather: true };
-    var colors = { feather: 'gold' };
+    /* Стартовая крыса одета сразу: красная кепка и синий шарф — тот
+       самый образ со скриншота. Раньше новичок входил лысым-белым и видел
+       пустую голову: себя не за что зацепить глазом, и «я плохо вижу себя». */
+    var owned = { feather: true, cap: true, scarf: true };
+    var colors = { feather: 'gold', cap: 'red', neck: 'blue' };
     (AV.starterOwned() || []).forEach(function (id) { owned[id] = true; });
     return { owned: owned, colors: colors };
   }
@@ -184,6 +191,12 @@
      ============================================================ */
   function loadLook(saved) {
     S.look = saved && saved.look ? AV.normalize(saved.look) : AV.defaultLook();
+    // Новичку — сразу узнаваемый образ: кепка на голове, шарф на шее.
+    if (!saved) {
+      S.look.hat = 'cap';
+      S.look.neck = 'scarf';
+      S.look.colors = Object.assign({}, S.look.colors, { hat: 'red', neck: 'blue' });
+    }
     S.wardrobe = saved && saved.wardrobe ? normalizeWardrobe(saved.wardrobe) : starterWardrobe();
     // надето может быть только то, что куплено (перо — бесплатно)
     AV.SLOTS.forEach(function (slot) {
@@ -581,6 +594,17 @@
     }
     S.mini.width = 220 * Math.min(2, S.dpr);
     S.mini.height = 220 * Math.min(2, S.dpr);
+    // canvas вида сверху живёт в тех же пикселях, что и мир сбоку
+    if (S.topCanvas) {
+      S.topCanvas.width = Math.floor(S.vw * Math.min(S.dpr, 2));
+      S.topCanvas.height = Math.floor(S.vh * Math.min(S.dpr, 2));
+      /* Масштаб вида сверху считаем от РАЗМЕРА CANVAS в пикселях, а не от
+         CSS-ширины: canvas умножен на dpr, и смешение единиц давало вдвое
+         больше метров, чем задумано. Квартал в мире ≈ 1230 м, дом внутри
+         до 760 м, поэтому кадр должен покрывать ~2200 м: тогда в поле
+         зрения 4-6 кварталов, а дом занимает разумную долю экрана. */
+      S.topZoom = Math.max(0.12, Math.min(0.9, S.topCanvas.width / 2200));
+    }
   }
 
   function cameraFollow() {
@@ -596,6 +620,33 @@
     var targetY = S.player.y - (portrait ? 10 : 40);
     S.cam.x = CORE.lerp(S.cam.x, targetX, k);
     S.cam.y = CORE.lerp(S.cam.y, targetY, k);
+  }
+
+  /* Вид сверху: тот же мир, своя камера и масштаб. Крыса идёт по тем же
+     координатам, поэтому переключение вида ничего не ломает. */
+  function drawTopDown() {
+    if (!S.render || !S.world || !S.player || !S.topCanvas) return;
+    // Камера с опережением: чуть впереди крысы по направлению движения,
+    // чтобы было видно, куда идёшь.
+    S.topCam = S.topCam || { x: S.player.x, y: S.player.y };
+    var lookAhead = 90;
+    var tx = S.player.x + (S.anim.facing || 1) * lookAhead;
+    var ty = S.player.y;
+    var k = 1 - Math.pow(1 - 0.12, Math.max(0.2, Math.min(3, (S.lastDt || 0.016) * 60)));
+    S.topCam.x = CORE.lerp(S.topCam.x, tx, k);
+    S.topCam.y = CORE.lerp(S.topCam.y, ty, k);
+    var dpr = S.dpr || 1;
+    S.render.renderTopDown({
+      world: S.world,
+      player: {
+        x: S.player.x, y: S.player.y,
+        facing: S.anim.facing || 1, name: S.player.name,
+      },
+      remotes: Object.keys(S.remote).map(function (id) { return S.remote[id]; }).filter(Boolean),
+      nearPoi: S.nearPoi,
+      simSec: S.simSec,
+    }, S.topCanvas, { zoom: S.topZoom || 0.42, camX: S.topCam.x, camY: S.topCam.y });
+    void dpr;
   }
 
   function drawCity() {
@@ -1202,7 +1253,8 @@
       updateBusinessIncome(dt);
     }
     if (S.player) S.nearPoi = S.panel ? null : findNearestPoi();
-    drawCity();
+    if (S.view === 'top') drawTopDown();
+    else drawCity();
     S.minimapTimer += dt;
     if (S.minimapTimer > 0.25) { S.minimapTimer = 0; drawMinimap(); }
     updateHud();
@@ -1237,6 +1289,27 @@
     return best;
   }
 
+  /* Переключение вида. На телефоне кнопка под большим пальцем справа;
+     вид запоминается в сохранении, чтобы не выбирать каждый раз. */
+  function setView(view, silent) {
+    S.view = view === 'top' ? 'top' : 'side';
+    document.body.classList.toggle('topdown', S.view === 'top');
+    var btn = $('btn-view');
+    if (btn) {
+      var ico = btn.querySelector('.view-ico');
+      var lbl = btn.querySelector('.view-label');
+      if (ico) ico.textContent = S.view === 'top' ? '🧍' : '🗺';
+      if (lbl) lbl.textContent = S.view === 'top' ? 'Вид сбоку' : 'Вид сверху';
+      btn.setAttribute('aria-label', S.view === 'top' ? 'Вернуться к виду сбоку' : 'Открыть вид сверху');
+    }
+    if (!silent) {
+      UI.toast($('toasts'), S.view === 'top'
+        ? 'Вид сверху: город целиком, идёшь теми же кнопками.'
+        : 'Вид сбоку: улица, крыши над головой.', 'gold');
+    }
+    saveGame();
+  }
+
   function interact() {
     if (S.choice || S.panel) return;
     if (S.nearPoi) openPoiPanel(S.nearPoi);
@@ -1257,6 +1330,12 @@
     root.addEventListener('blur', function () { S.keys = {}; });
 
     $('btn-action').addEventListener('click', interact);
+    var viewBtn = $('btn-view');
+    if (viewBtn) viewBtn.addEventListener('click', function () { setView(S.view === 'top' ? 'side' : 'top'); });
+    // Клавиша M — привычный хоткей карты.
+    root.addEventListener('keydown', function (e) {
+      if (e.key && e.key.toLowerCase() === 'm' && !S.choice) setView(S.view === 'top' ? 'side' : 'top');
+    });
     $('choice-act').addEventListener('click', chooseAct);
     $('choice-ignore').addEventListener('click', chooseIgnore);
     $('panel-close').addEventListener('click', closePanel);
@@ -1266,6 +1345,28 @@
       S.sound = !S.sound;
       $('btn-sound').textContent = S.sound ? '🔊' : '🔇';
     });
+
+    /* Квест-плашка сворачивается: на телефоне развёрнутый текст занимал
+       пол-экрана и накрывал крысу. Выбор запоминаем — кто свернул, тот
+       не хочет видеть простыню каждый запуск. */
+    (function bindQuestToggle() {
+      var card = $('quest-card');
+      var head = $('quest-head');
+      if (!card || !head) return;
+      function setCollapsed(flag) {
+        card.classList.toggle('collapsed', !!flag);
+        head.setAttribute('aria-expanded', flag ? 'false' : 'true');
+      }
+      var savedFlag = false;
+      try { savedFlag = localStorage.getItem(QUEST_KEY) === '1'; } catch (err) { void err; }
+      /* Новичку подсказка нужна раскрытой, опытному — свёрнутой. */
+      setCollapsed(savedFlag && (S.stats.jobs || 0) > 0);
+      head.addEventListener('click', function () {
+        var next = !card.classList.contains('collapsed');
+        setCollapsed(next);
+        try { localStorage.setItem(QUEST_KEY, next ? '1' : '0'); } catch (err) { void err; }
+      });
+    })();
 
     var btnChar = $('btn-char');
     if (btnChar) btnChar.addEventListener('click', function () { openWardrobe('shop'); });
@@ -1340,6 +1441,7 @@
       S.stats = saved.stats || S.stats;
       S.questStep = saved.questStep || 0;
       S.simSec = saved.simSec || S.simSec;
+      if (saved.view === 'top') setView('top', true);
       (saved.seenPois || []).forEach(function (id) { S.seenPois[id] = true; });
       loadLook(saved);
     } else {
@@ -1618,6 +1720,9 @@
 
     S.canvas = $('game');
     S.ctx = S.canvas.getContext('2d');
+    S.topCanvas = $('topdown');
+    S.topCtx = S.topCanvas ? S.topCanvas.getContext('2d') : null;
+    S.topCam = null;
     S.mini = $('minimap');
     S.mctx = S.mini.getContext('2d');
     S.world = WORLD.generate(2026);
