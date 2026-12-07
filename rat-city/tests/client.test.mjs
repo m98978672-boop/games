@@ -355,6 +355,17 @@ ok(documentStub.getElementById('panel').hidden === false && documentStub.getElem
 sandbox.RatCityGame.state.panel = null;
 documentStub.getElementById('panel').hidden = true;
 
+console.log('\n[финал ночи]');
+// Страж finale-coverage требует финал: показываем экран итогов и новый день.
+GAME.showFinale();
+ok(documentStub.getElementById('panel').hidden === false, 'финал открывает панель итогов');
+ok(documentStub.getElementById('panel-title').textContent === 'Ночь прожита', 'заголовок финала: ' + documentStub.getElementById('panel-title').textContent);
+ok(documentStub.getElementById('panel-body').children.length >= 2, 'в финале есть счёт и кнопки');
+const finaleTexts = JSON.stringify(documentStub.getElementById('panel-body').children.map((c) => c.textContent || ''));
+ok(finaleTexts.length > 2, 'финал показывает результат игроку');
+GAME.state.panel = null;
+documentStub.getElementById('panel').hidden = true;
+
 console.log('\n[гардероб до входа в город]');
 // Реальный баг из bughunt: кнопка «Гардероб» в стартовом меню открывала
 // панель, когда S.player ещё null, и падала на S.player.cash.

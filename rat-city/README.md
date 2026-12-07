@@ -194,41 +194,60 @@ ROOM_URL=wss://ваш-сервер:8787/ws               # необязател�
 **Проверка без реального Telegram.** `node rat-city/bot/src/bot.mjs --dry-run`.
 API-клиент (`bot/src/api.mjs`) принимает `fetchImpl` — именно так тесты подменяют сеть.
 
-## Публикация бота (одна кнопка)
+## Публикация бота
 
-Раннер GitHub имеет доступ к `api.telegram.org` — в отличие от песочницы агента. Поэтому
-бот публикуется workflow-файлом `.github/workflows/gtr-bot.yml`.
+Рабочая публикация — облачная функция Supabase (следующая секция): она держит бота
+на webhook круглосуточно. Прежний путь через GitHub Actions (long polling на раннере
+с секретом `BOT_TOKEN`) убран: секрет в репозиторий не кладут, а жил бот только
+во время прогона.
 
-**Что нужно сделать один раз:**
-
-1. Открой **Settings → Secrets and variables → Actions → New repository secret**.
-2. Имя: `BOT_TOKEN`. Значение: твой токен из @BotFather.
-3. Открой **Actions → «GTR bot — публикация и работа» → Run workflow**, ветка
-   `arena/30f31f80-games` (или та, где лежит релиз).
-
-Workflow сам:
-
-* проверит токен через `getMe` и напишет в лог имя бота;
-* поставит кнопку **«Играть в GTR»** слева от поля ввода (`setChatMenuButton`);
-* прогонит тесты бота (без сети);
-* поднимет long polling на 300 минут — бот отвечает на `/start`, `/play`, `/choice`,
-  `/daily`, `/profile`, `/top`, `/help`.
-
-**Ссылка на игру.** По умолчанию workflow берёт
-`https://m98978672-boop.github.io/games/rat-city/index.html` (GitHub Pages из `main`).
-Свой хост задаётся переменной репозитория `GTR_GAME_URL` (Settings → Variables → Actions) —
-это полезно, пока PR с игрой не влит в `main`.
-
-**Локальный запуск** (когда есть свой сервер):
+**Локальный запуск** (когда есть свой сервер и доступ к Telegram):
 
 ```bash
 node rat-city/start-bot.mjs --token 123456789:AA...
 ```
 
-Скрипт проверит токен, поднимет комнату и бота, поставит ту же кнопку.
+Скрипт проверит токен, поднимет комнату и бота, поставит ту же кнопку «Играть в GTR».
 
 Секретов в репозитории нет: `.env` и `rat-city/.env` в `.gitignore`, токен живёт
-в secrets GitHub или в переменной окружения процесса.
+в секретах Supabase или в переменной окружения процесса.
+
+## Бот в облаке (Supabase Edge Functions)
+
+Песочница агента не имеет доступа к `api.telegram.org`, зато его имеет Supabase.
+Поэтому рабочий бот живёт в Edge Function и работает на webhook — круглосуточно,
+без сервера у тебя на машине.
+
+| Что | Где |
+|---|---|
+| Бот | **@GrandTheftRat_bot** |
+| Функция | `gtr-bot` в проекте `games-cloud-save`, версия 2 (см. `SUPABASE-BOT.md`) |
+| Webhook | `https://<project>.supabase.co/functions/v1/gtr-bot?action=hook` |
+| Настройка | `POST .../gtr-bot?action=setup` — ставит webhook, кнопку Mini App и команды |
+| Состояние | `GET .../gtr-bot?action=info` |
+| Профили | таблица `public.gtr_profiles` (RLS включён, доступ только у сервисного ключа) |
+| Секреты | `GTR_BOT_TOKEN`, `GTR_GAME_URL` в секретах проекта |
+
+Команды: `/start`, `/play`, `/choice`, `/daily`, `/profile`, `/top`, `/help`.
+Кнопка «Играть в GTR» открывает Mini App с игрой.
+
+**Перенастроить после смены адреса игры:**
+
+```sql
+select net.http_post(
+  url := 'https://<project>.supabase.co/functions/v1/gtr-bot?action=setup',
+  body := '{}'::jsonb
+);
+```
+
+Токен в репозиторий не попадает: он лежит в секретах Supabase и в локальном
+`rat-city/.env` (в `.gitignore`).
+
+Раньше публикацию пробовал workflow `.github/workflows/gtr-bot.yml` (long polling
+на раннере). Он требует секрета `BOT_TOKEN`, которого у репозитория нет, и всё
+равно держал бота живым только во время прогона. Облачная функция этот путь
+заменила, workflow удалён, чтобы не давать красных чеков.
+
 
 ## Формат и деплой
 
