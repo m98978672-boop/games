@@ -22,7 +22,12 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 
 /* Разбор CSS: правила верхнего уровня и внутри @media/@supports/@layer. */
 function parseRules(css) {
-  const clean = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const clean = css
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    /* @import — отдельный at-rule, а не часть следующего селектора:
+       иначе «прилипшее» правило (например [hidden] сразу после импорта)
+       молча проглатывается и hidden перестаёт побеждать. */
+    .replace(/@import[^;]+;/g, '');
   const out = [];
   let i = 0;
   let order = 0;
