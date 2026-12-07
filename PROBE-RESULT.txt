@@ -1,27 +1,53 @@
-URL=https://huggingface.co/api/spaces/tencent/Hunyuan3D-2.1
-  HTTP=200 SIZE=54066
-  HEAD={"_id":"684fd104752ada8d92f8aefc","id":"tencent/Hunyuan3D-2.1","sdk":"gradio","likes":2436,"tags":["gradio","region:us"],"private":false,"author":"tencent","sha":"61d23d8ce7d066d418ed501df7c3ee4329817f14","lastModified":"2025-08-11T06:13:06.000Z","cardData":{"title":"Hunyuan3D-2.1","emoji":"👻","colorFrom":"red","colorTo":"green","sdk":"gradio","sdk_version":"4.44.0","app_file":"gradio_app.py","
-URL=https://huggingface.co/api/spaces/tencent/Hunyuan3D-2
-  HTTP=200 SIZE=10053
-  HEAD={"_id":"678df43fef7630e73c445eea","id":"tencent/Hunyuan3D-2","sdk":"gradio","likes":3457,"tags":["gradio","region:us"],"private":false,"author":"tencent","sha":"40b9abf02675534b9e80e3150bd97b85c135c8c8","lastModified":"2025-06-02T15:04:38.000Z","cardData":{"title":"Hunyuan3D-2.0","emoji":"🌍","colorFrom":"purple","colorTo":"red","sdk":"gradio","sdk_version":"4.44.0","app_file":"gradio_app.py","p
-URL=https://tencent-hunyuan3d-2-1.hf.space/
-  HTTP=200 SIZE=80608
-  HEAD=<!doctype html> <html 	lang="en" 	style=" 		margin: 0; 		padding: 0; 		min-height: 100%; 		display: flex; 		flex-direction: column; 	" > 	<head> 		<meta charset="utf-8" /> 		<meta 			name="viewport" 			content="width=device-width, initial-scale=1, shrink-to-fit=no" 		/>  		<style> 			:root { 				--bg: white; 				--col:   #1f2937; 				--bg-dark: #0b0f19; 				--col-dark: #f3f4f6; 			}   			body { 		
-URL=https://huggingface.co/spaces/microsoft/TRELLIS
-  HTTP=302 SIZE=55
-  HEAD=Found. Redirecting to /spaces/trellis-community/TRELLIS
-URL=https://microsoft-trellis.hf.space/gradio_api/info
-  HTTP=503 SIZE=49
-  HEAD=Your space is in error, check its status on hf.co
-URL=https://huggingface.co/api/spaces/microsoft/TRELLIS
-  HTTP=200 SIZE=13351
-  HEAD={"_id":"674dde7a1fef7bf7f6aec6bc","id":"microsoft/TRELLIS","sdk":"gradio","likes":4771,"tags":["gradio","region:us"],"private":false,"author":"microsoft","sha":"e9f217fddcd570861645dcc67214d165dc73dd2c","lastModified":"2025-06-05T05:04:15.000Z","cardData":{"title":"TRELLIS","emoji":"🏢","colorFrom":"indigo","colorTo":"blue","sdk":"gradio","sdk_version":"4.44.1","app_file":"app.py","pinned":false
-URL=https://huggingface.co/api/spaces/microsoft/TRELLIS.2
-  HTTP=200 SIZE=13863
-  HEAD={"_id":"6938ee0113a75af5dff40c18","id":"microsoft/TRELLIS.2","sdk":"gradio","likes":2488,"tags":["gradio","region:us"],"private":false,"author":"microsoft","sha":"f345c5274b7c85fdd3ea3031033ec75ae5dd8284","lastModified":"2026-12-02T14:44:36.000Z","cardData":{"title":"TRELLIS.2","emoji":"🏢","colorFrom":"purple","colorTo":"red","sdk":"gradio","sdk_version":"6.1.0","python_version":"3.12","app_fil
-URL=https://microsoft-trellis-2.hf.space/gradio_api/info
-  HTTP=200 SIZE=15240
-  HEAD={"named_endpoints":{"/start_session":{"parameters":[],"returns":[],"api_visibility":"public","description":""},"/preprocess_image":{"parameters":[{"label":"Image Prompt","parameter_name":"input","parameter_has_default":false,"parameter_default":null,"type":{"properties":{"path":{"anyOf":[{"type":"string"},{"type":"null"}],"default":null,"description":"Path to a local file","title":"Path"},"url":{"
-URL=https://huggingface.co/spaces/microsoft/TRELLIS.2/gradio_api/info
-  HTTP=404 SIZE=55489
-  HEAD=<!doctype html> <html class=""> 	<head> 		<meta charset="utf-8" />  		<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />  		<meta name="description" content="We’re on a journey to advance and democratize artificial intelligence through open source and open science." />  		<meta property="fb:app_id" content="1321688464574422" />  		<meta name="twitter:card"
+=== TRELLIS.2 full info (endpoints + params) ===
+HTTP 200 SIZE 15240
+ENDPOINTS: ['/start_session', '/preprocess_image', '/start_generation', '/generate_glb', '/lambda']
+
+== /start_session | params: 0 | visibility: public
+   returns: []
+
+== /preprocess_image | params: 1 | visibility: public
+   - input | label: Image Prompt | default: None | type: object
+   returns: [{"label": "Image Prompt", "type": {"properties": {"path": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Path to a local file", "title": "Path"}, "url": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Publicly available url or base64 encoded image", "title": "Url"}, "size": {"anyOf": [{"type": "integer"}, {"type": "null"}], "default": null, "description": "Size of image in bytes", "title": "Size"}, "orig_name": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "Original filename", "title": "Orig Name"}, "mime_type": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "description": "mime type of image", "title": "Mime Type"}, "is_stream": {"default": false, "description": "Can always be set to False", "title": "Is Stream", "type": "boolean"}, "meta": {"additionalProperties": true, "default": {"_type": "gradio.FileData"}, "title": "Meta", "type": "object"}}, "title": "ImageData", "type": "object", "additional_description": "For input, either path or url must be provided. For output, path is always provided."}, "python_type": {"type": "dict(path: str | None (Path to a local file), url: str | None (Publicly available url or base64 encoded image), size: int | None (Size of image in bytes), orig_name: str | None (Original filename), mime_type: str | None (mime type of image), is_stream: bool (Can always be set to False), meta: dict(str, Any))", "description": ""}, "component": "Image"}]
+
+== /start_generation | params: 2 | visibility: public
+   - randomize_seed | label: Randomize Seed | default: True | type: boolean
+   - seed | label: Seed | default: 0 | type: number
+   returns: [{"label": "Seed", "type": {"type": "number", "description": "numeric value between 0 and 2147483647"}, "python_type": {"type": "float", "description": "numeric value between 0 and 2147483647"}, "component": "Slider"}, {"label": "Download GLB", "type": {"$defs": {"FileDataMeta": {"properties": {"_type": {"const": "gradio.FileData", "title": "Type", "type": "string"}}, "required": ["_type"], "title": "FileDataMeta", "type": "object"}}, "properties": {"path": {"title": "Path", "type": "string"}, "url": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "title": "Url"}, "size": {"anyOf": [{"type": "integer"}, {"type": "null"}], "default": null, "title": "Size"}, "orig_name": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "title": "Orig Name"}, "mime_type": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "title": "Mime Type"}, "is_stream": {"default": false, "title": "Is Stream", "type": "boolean"}, "meta": {"$ref": "#/$defs/FileDataMeta"}}, "required": ["path"], "title": "FileData", "type": "object", "additional_description": "The FileData class is a subclass of the GradioModel class that represents a file object within a Gradio interface. It is used to store file data and metadata when a file is uploaded.\n\nAttributes:\n    path: The server file path where the file is stored.\n    url: The normalized server URL pointing to the file.\n    size: The size of the file in bytes.\n    orig_name: The original filename before upload.\n    mime_type: The MIME type of the file.\n    is_stream: Indicates whether the file is a stream.\n    meta: Additional metadata used internally (should not be changed)."}, "python_type": {"type": "filepath", "description": ""}, "component": "Downloadbutton"}]
+
+== /generate_glb | params: 17 | visibility: public
+   - image | label: Image Prompt | default: None | type: object
+   - seed | label: Seed | default: 0 | type: number
+   - resolution | label: Resolution | default: 1024 | type: string
+   - ss_guidance_strength | label: Guidance Strength | default: 7.5 | type: number
+   - ss_guidance_rescale | label: Guidance Rescale | default: 0.7 | type: number
+   - ss_sampling_steps | label: Sampling Steps | default: 12 | type: number
+   - ss_rescale_t | label: Rescale T | default: 5.0 | type: number
+   - shape_slat_guidance_strength | label: Guidance Strength | default: 7.5 | type: number
+   - shape_slat_guidance_rescale | label: Guidance Rescale | default: 0.5 | type: number
+   - shape_slat_sampling_steps | label: Sampling Steps | default: 12 | type: number
+   - shape_slat_rescale_t | label: Rescale T | default: 3.0 | type: number
+   - tex_slat_guidance_strength | label: Guidance Strength | default: 1.0 | type: number
+   - tex_slat_guidance_rescale | label: Guidance Rescale | default: 0.0 | type: number
+   - tex_slat_sampling_steps | label: Sampling Steps | default: 12 | type: number
+   - tex_slat_rescale_t | label: Rescale T | default: 3.0 | type: number
+   - decimation_target | label: Decimation Target | default: 300000 | type: number
+   - texture_size | label: Texture Size | default: 2048 | type: number
+   returns: [{"label": "Download GLB", "type": {"$defs": {"FileDataMeta": {"properties": {"_type": {"const": "gradio.FileData", "title": "Type", "type": "string"}}, "required": ["_type"], "title": "FileDataMeta", "type": "object"}}, "properties": {"path": {"title": "Path", "type": "string"}, "url": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "title": "Url"}, "size": {"anyOf": [{"type": "integer"}, {"type": "null"}], "default": null, "title": "Size"}, "orig_name": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "title": "Orig Name"}, "mime_type": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "title": "Mime Type"}, "is_stream": {"default": false, "title": "Is Stream", "type": "boolean"}, "meta": {"$ref": "#/$defs/FileDataMeta"}}, "required": ["path"], "title": "FileData", "type": "object", "additional_description": "The FileData class is a subclass of the GradioModel class that represents a file object within a Gradio interface. It is used to store file data and metadata when a file is uploaded.\n\nAttributes:\n    path: The server file path where the file is stored.\n    url: The normalized server URL pointing to the file.\n    size: The size of the file in bytes.\n    orig_name: The original filename before upload.\n    mime_type: The MIME type of the file.\n    is_stream: Indicates whether the file is a stream.\n    meta: Additional metadata used internally (should not be changed)."}, "python_type": {"type": "filepath", "description": ""}, "component": "Downloadbutton"}]
+
+== /lambda | params: 0 | visibility: public
+   returns: [{"label": "Download GLB", "type": {"$defs": {"FileDataMeta": {"properties": {"_type": {"const": "gradio.FileData", "title": "Type", "type": "string"}}, "required": ["_type"], "title": "FileDataMeta", "type": "object"}}, "properties": {"path": {"title": "Path", "type": "string"}, "url": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "title": "Url"}, "size": {"anyOf": [{"type": "integer"}, {"type": "null"}], "default": null, "title": "Size"}, "orig_name": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "title": "Orig Name"}, "mime_type": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": null, "title": "Mime Type"}, "is_stream": {"default": false, "title": "Is Stream", "type": "boolean"}, "meta": {"$ref": "#/$defs/FileDataMeta"}}, "required": ["path"], "title": "FileData", "type": "object", "additional_description": "The FileData class is a subclass of the GradioModel class that represents a file object within a Gradio interface. It is used to store file data and metadata when a file is uploaded.\n\nAttributes:\n    path: The server file path where the file is stored.\n    url: The normalized server URL pointing to the file.\n    size: The size of the file in bytes.\n    orig_name: The original filename before upload.\n    mime_type: The MIME type of the file.\n    is_stream: Indicates whether the file is a stream.\n    meta: Additional metadata used internally (should not be changed)."}, "python_type": {"type": "filepath", "description": ""}, "component": "Downloadbutton"}]
+
+=== TRELLIS.2 runtime stage ===
+runtime: {'stage': 'RUNNING', 'hardware': {'current': 'zero-a10g', 'requested': 'zero-a10g'}, 'gcTimeout': 172800, 'replicas': {'current': 2, 'requested': 'auto'}, 'devMode': False, 'domains': [{'domain': 'microsoft-trellis-2.hf.space', 'stage': 'READY'}], 'sha': 'f345c5274b7c85fdd3ea3031033ec75ae5dd8284', 'pySpacesVersion': '0.52.1'}
+sdk_version: 6.1.0 app_file: app.py
+
+=== upload probe TRELLIS.2 ===
+["/tmp/gradio/f07c7686dbac16d8665d30c36ffdb1525a6240882690a23d31fc103bf01fd6f6/probe.png"]
+HTTP 200
+
+=== Hunyuan 2.1 stage + alt api path ===
+runtime: {'stage': 'RUNNING', 'hardware': {'current': 'zero-a10g', 'requested': 'zero-a10g'}, 'gcTimeout': 172800, 'replicas': {'current': 2, 'requested': 5}, 'devMode': False, 'domains': [{'domain': 'tencent-hunyuan3d-2-1-test.hf.space', 'stage': 'READY'}, {'domain': 'tencent-hunyuan3d-2-1.hf.space', 'stage': 'READY'}], 'sha': '61d23d8ce7d066d418ed501df7c3ee4329817f14', 'pySpacesVersion': '0.47.0'}
+HY21 /api/info -> HTTP 405 SIZE 31
+HY21 /gradio_api/info -> HTTP 404 SIZE 22
+HY21 /api/predict -> HTTP 405 SIZE 31
+HY21 /info -> HTTP 200 SIZE 24992
