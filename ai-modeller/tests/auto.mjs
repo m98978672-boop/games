@@ -1,0 +1,182 @@
+#!/usr/bin/env node
+/* Проверка «одна кнопка» (hf-auto.js) без браузера и сети.
+
+   Мокаем: document/окно, fetch (Hugging Face Space API), скачивание.
+   Проверяем:
+     1. до предупреждения сеть НЕ трогается;
+     2. конвейер: upload → call/generation_all → SSE → .GLB скачан;
+     3. ошибка upload → понятное сообщение + ссылка на запасной путь;
+     4. «Отмена» в диалоге тоже не ходит в сеть.
+
+   Запуск: node ai-modeller/tests/auto.mjs                            */
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(here, '../..');
+
+let passed = 0;
+let failed = 0;
+function check(name, condition, detail = '') {
+  if (condition) { passed++; console.log('  ✓', name); }
+  else { failed++; console.log(`  ✗ ${name}${detail ? ' — ' + detail : ''}`); }
+}
+
+/* ---------- сеть: мок Hugging Face Space ---------- */
+const SPACE = 'https://huggingface.co/spaces/tencent/Hunyuan3D-2';
+const CDN_GLB = 'https://cdn.test/hunyuan3d.glb';
+const fetchCalls = [];
+let failUpload = false;
+
+function jsonResponse(payload, status = 200) {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    json: async () => payload,
+    text: async () => JSON.stringify(payload),
+    blob: async () => new Blob(['glb-bytes'], { type: 'model/gltf-binary' }),
+  };
+}
+
+async function fetchMock(url, init = {}) {
+  const method = (init.method || 'GET').toUpperCase();
+  const u = String(url);
+  fetchCalls.push(`${method} ${u}`);
+  if (failUpload && u === `${SPACE}/gradio_api/upload`) return jsonResponse({ error: 'busy' }, 503);
+  if (u === `${SPACE}/gradio_api/upload`) return jsonResponse(['/tmp/gradio/abc/photo.png']);
+  if (u === `${SPACE}/gradio_api/call/generation_all`) return jsonResponse({ event_id: 'evt-1' });
+  if (u === `${SPACE}/gradio_api/call/generation_all/evt-1`) {
+    const outputs = [
+      { path: '/tmp/g/shape.glb', url: 'https://cdn.test/shape.glb' },
+      { path: '/tmp/g/textured.glb', url: CDN_GLB },
+      '<html></html>',
+      { faces: 10000 },
+      123456,
+    ];
+    return { ok: true, status: 200, text: async () => `event: complete\ndata: ${JSON.stringify(outputs)}\n\n` };
+  }
+  if (u === CDN_GLB) return { ok: true, status: 200, blob: async () => new Blob(['glb-bytes'], { type: 'model/gltf-binary' }) };
+  return jsonResponse({ error: 'unexpected url: ' + u }, 500);
+}
+global.fetch = fetchMock;
+
+/* ---------- минимальный DOM ---------- */
+const downloads = [];
+const elements = new Map();
+
+function makeEl(tag = 'div', id = '') {
+  const listeners = {};
+  const el = {
+    tagName: String(tag).toUpperCase(),
+    id, className: '', children: [], dataset: {}, style: {}, hidden: false, disabled: false,
+    value: '', type: '', download: '', href: '', target: '', rel: '', files: null,
+    textContent: '', innerHTML: '',
+    focus() {},
+    addEventListener(type, fn) { (listeners[type] ||= []).push(fn); },
+    removeEventListener() {},
+    dispatch(type, ev = {}) { for (const fn of listeners[type] || []) fn(ev); },
+    click() { el.dispatch('click', { preventDefault() {}, target: el }); },
+    appendChild(child) { this.children.push(child); child.parentElement = el; return child; },
+    remove() {},
+    classList: {
+      add(c) { if (!el.className.split(' ').includes(c)) el.className = (el.className + ' ' + c).trim(); },
+      remove(c) { el.className = el.className.split(' ').filter((x) => x && x !== c).join(' '); },
+      toggle(c, force) {
+        const has = el.className.split(' ').includes(c);
+        const want = force === undefined ? !has : Boolean(force);
+        if (want) this.add(c); else this.remove(c);
+        return want;
+      },
+      contains(c) { return el.className.split(' ').includes(c); },
+    },
+  };
+  return el;
+}
+
+const IDS = [
+  'auto-make', 'auto-status', 'auto-progress', 'auto-stage', 'auto-time', 'auto-bar',
+  'auto-modal', 'auto-cancel', 'auto-confirm', 'auto-photo',
+];
+for (const id of IDS) elements.set(id, makeEl(id === 'auto-photo' ? 'input' : 'div', id));
+
+const body = makeEl('body');
+
+global.window = global;
+global.self = global;
+global.document = {
+  readyState: 'complete',
+  body,
+  getElementById(id) { return elements.get(id) || null; },
+  createElement(tag) {
+    const el = makeEl(String(tag).toLowerCase() === 'a' ? 'a' : tag);
+    if (String(tag).toLowerCase() === 'a') {
+      el.click = () => { if (el.download) downloads.push({ name: el.download, blob: global.__lastBlob || null, href: el.href }); };
+    }
+    return el;
+  },
+  addEventListener() {},
+};
+
+global.URL.createObjectURL = (blob) => { global.__lastBlob = blob; return 'blob:fake'; };
+global.URL.revokeObjectURL = () => {};
+
+const flush = async (rounds = 30) => {
+  for (let i = 0; i < rounds; i++) await new Promise((r) => setTimeout(r, 0));
+};
+
+/* ---------- загружаем скрипт ---------- */
+eval(fs.readFileSync(path.join(root, 'ai-modeller/hf-auto.js'), 'utf8'));
+
+/* ---------- 1. до предупреждения сеть пуста ---------- */
+console.log('\n1. Сначала предупреждение');
+check('скрипт объявил window.AI3DAuto', typeof global.AI3DAuto === 'object' && typeof global.AI3DAuto.boot === 'function');
+elements.get('auto-make').click();
+check('диалог предупреждения показан', elements.get('auto-modal').hidden === false);
+check('до согласия сеть НЕ трогалась', fetchCalls.length === 0, fetchCalls.join(' | '));
+
+/* ---------- 2. отмена не ходит в сеть ---------- */
+console.log('\n2. «Отмена»');
+elements.get('auto-cancel').click();
+check('диалог закрыт', elements.get('auto-modal').hidden === true);
+check('сеть по-прежнему пуста', fetchCalls.length === 0);
+
+/* ---------- 3. подтверждаем, выбираем фото — всё само ---------- */
+console.log('\n3. Конвейер upload → generation_all → .GLB');
+elements.get('auto-make').click();
+elements.get('auto-confirm').click();
+check('диалог скрыт после «Начать»', elements.get('auto-modal').hidden === true);
+
+const file = new File([new Uint8Array([137, 80, 78, 71])], 'chair.png', { type: 'image/png' });
+const photo = elements.get('auto-photo');
+photo.files = [file];
+photo.dispatch('change');
+await flush(60);
+
+check('фото ушло в upload', fetchCalls.some((c) => c.startsWith('POST') && c.endsWith('/gradio_api/upload')), fetchCalls.join(' | '));
+check('запущена generation_all', fetchCalls.some((c) => c === `POST ${SPACE}/gradio_api/call/generation_all`), fetchCalls.join(' | '));
+check('получен SSE-поток результата', fetchCalls.some((c) => c.endsWith('/call/generation_all/evt-1')), fetchCalls.join(' | '));
+check('.GLB скачан', downloads.length === 1 && downloads[0].name === 'hunyuan3d.glb', JSON.stringify(downloads));
+check('статус «Готово»', /Готово/.test(elements.get('auto-status').textContent), elements.get('auto-status').textContent);
+check('прогресс скрыт в конце', elements.get('auto-progress').hidden === true);
+
+/* ---------- 4. ошибка Space → понятный текст + запасной путь ---------- */
+console.log('\n4. Space упал — запасное сообщение');
+failUpload = true;
+downloads.length = 0;
+fetchCalls.length = 0;
+elements.get('auto-status').hidden = true;
+
+elements.get('auto-make').click();
+elements.get('auto-confirm').click();
+photo.files = [file];
+photo.dispatch('change');
+await flush(60);
+
+check('ошибка показана пользователю', /Не получилось/.test(elements.get('auto-status').textContent), elements.get('auto-status').textContent);
+check('запасной путь упомянут', /окно|вкладке/i.test(elements.get('auto-status').textContent), elements.get('auto-status').textContent);
+check('.GLB НЕ скачан', downloads.length === 0);
+
+console.log(`\n════ ИИ-МОДЕЛЕР · одна кнопка: ${passed} прошло, ${failed} упало ════`);
+process.exit(failed ? 1 : 0);
