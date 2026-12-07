@@ -1,6 +1,27 @@
-INFO21_HTTP=404 SIZE=22
-INFOHFCO_HTTP=404 SIZE=55493
-HFSPACE_ENDPOINTS=
-HFCO_PARSE_ERROR=JSONDecodeError('Expecting value: line 1 column 1 (char 0)')
-UPLOAD_HTTP=404
-UPLOAD_RESP={"detail":"Not Found"}
+URL=https://huggingface.co/api/spaces/tencent/Hunyuan3D-2.1
+  HTTP=200 SIZE=54066
+  HEAD={"_id":"684fd104752ada8d92f8aefc","id":"tencent/Hunyuan3D-2.1","sdk":"gradio","likes":2436,"tags":["gradio","region:us"],"private":false,"author":"tencent","sha":"61d23d8ce7d066d418ed501df7c3ee4329817f14","lastModified":"2025-08-11T06:13:06.000Z","cardData":{"title":"Hunyuan3D-2.1","emoji":"👻","colorFrom":"red","colorTo":"green","sdk":"gradio","sdk_version":"4.44.0","app_file":"gradio_app.py","
+URL=https://huggingface.co/api/spaces/tencent/Hunyuan3D-2
+  HTTP=200 SIZE=10053
+  HEAD={"_id":"678df43fef7630e73c445eea","id":"tencent/Hunyuan3D-2","sdk":"gradio","likes":3457,"tags":["gradio","region:us"],"private":false,"author":"tencent","sha":"40b9abf02675534b9e80e3150bd97b85c135c8c8","lastModified":"2025-06-02T15:04:38.000Z","cardData":{"title":"Hunyuan3D-2.0","emoji":"🌍","colorFrom":"purple","colorTo":"red","sdk":"gradio","sdk_version":"4.44.0","app_file":"gradio_app.py","p
+URL=https://tencent-hunyuan3d-2-1.hf.space/
+  HTTP=200 SIZE=80608
+  HEAD=<!doctype html> <html 	lang="en" 	style=" 		margin: 0; 		padding: 0; 		min-height: 100%; 		display: flex; 		flex-direction: column; 	" > 	<head> 		<meta charset="utf-8" /> 		<meta 			name="viewport" 			content="width=device-width, initial-scale=1, shrink-to-fit=no" 		/>  		<style> 			:root { 				--bg: white; 				--col:   #1f2937; 				--bg-dark: #0b0f19; 				--col-dark: #f3f4f6; 			}   			body { 		
+URL=https://huggingface.co/spaces/microsoft/TRELLIS
+  HTTP=302 SIZE=55
+  HEAD=Found. Redirecting to /spaces/trellis-community/TRELLIS
+URL=https://microsoft-trellis.hf.space/gradio_api/info
+  HTTP=503 SIZE=49
+  HEAD=Your space is in error, check its status on hf.co
+URL=https://huggingface.co/api/spaces/microsoft/TRELLIS
+  HTTP=200 SIZE=13351
+  HEAD={"_id":"674dde7a1fef7bf7f6aec6bc","id":"microsoft/TRELLIS","sdk":"gradio","likes":4771,"tags":["gradio","region:us"],"private":false,"author":"microsoft","sha":"e9f217fddcd570861645dcc67214d165dc73dd2c","lastModified":"2025-06-05T05:04:15.000Z","cardData":{"title":"TRELLIS","emoji":"🏢","colorFrom":"indigo","colorTo":"blue","sdk":"gradio","sdk_version":"4.44.1","app_file":"app.py","pinned":false
+URL=https://huggingface.co/api/spaces/microsoft/TRELLIS.2
+  HTTP=200 SIZE=13863
+  HEAD={"_id":"6938ee0113a75af5dff40c18","id":"microsoft/TRELLIS.2","sdk":"gradio","likes":2488,"tags":["gradio","region:us"],"private":false,"author":"microsoft","sha":"f345c5274b7c85fdd3ea3031033ec75ae5dd8284","lastModified":"2026-12-02T14:44:36.000Z","cardData":{"title":"TRELLIS.2","emoji":"🏢","colorFrom":"purple","colorTo":"red","sdk":"gradio","sdk_version":"6.1.0","python_version":"3.12","app_fil
+URL=https://microsoft-trellis-2.hf.space/gradio_api/info
+  HTTP=200 SIZE=15240
+  HEAD={"named_endpoints":{"/start_session":{"parameters":[],"returns":[],"api_visibility":"public","description":""},"/preprocess_image":{"parameters":[{"label":"Image Prompt","parameter_name":"input","parameter_has_default":false,"parameter_default":null,"type":{"properties":{"path":{"anyOf":[{"type":"string"},{"type":"null"}],"default":null,"description":"Path to a local file","title":"Path"},"url":{"
+URL=https://huggingface.co/spaces/microsoft/TRELLIS.2/gradio_api/info
+  HTTP=404 SIZE=55489
+  HEAD=<!doctype html> <html class=""> 	<head> 		<meta charset="utf-8" />  		<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />  		<meta name="description" content="We’re on a journey to advance and democratize artificial intelligence through open source and open science." />  		<meta property="fb:app_id" content="1321688464574422" />  		<meta name="twitter:card"
