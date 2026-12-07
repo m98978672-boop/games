@@ -7,7 +7,7 @@
     "storefront": 21,
     "collection": 216,
     "files": 2343,
-    "totalBytes": 85023161,
+    "totalBytes": 85024074,
     "chunks": 522,
     "blockedFiles": 5
   },
@@ -7621,8 +7621,8 @@
       "play": "rat-city/index.html",
       "cover": "rat-city/cover.svg",
       "dir": "rat-city",
-      "infoHash": "066b599a5b0c72321bcf8d02a7b3e19b1b1a0ffaf32d363d634c9e33f2cb9965",
-      "totalSize": 413743,
+      "infoHash": "b8b9af00c3002738aea1288feb24e52b039ef707620a9982393b58be457a3c72",
+      "totalSize": 414656,
       "chunkSize": 262144,
       "chunkCount": 2,
       "fileCount": 25,
@@ -7724,8 +7724,8 @@
         },
         {
           "path": "src/renderer2d.js",
-          "size": 67155,
-          "sha256": "091db8822f7c9e88b4c6adc460a03173117d173b7446e2c745af350e7ebaf0f7"
+          "size": 68068,
+          "sha256": "0f41b87fd7f7bc434d20a38eae8bcf5b9cea483ab62efabbc9082ed873b85bfd"
         },
         {
           "path": "src/ui.js",
