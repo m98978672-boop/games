@@ -147,6 +147,7 @@ node rat-city/server/src/server.mjs
 node rat-city/server/tests/server.test.mjs   # мир, экономика, выборы, сервер, WebSocket
 node rat-city/bot/tests/bot.test.mjs         # профили, выбор дня, API, .env
 node rat-city/tests/client.test.mjs          # клиент: вход, движение, выбор, персонаж
+node rat-city/tests/renderer2d.test.mjs      # перспектива: дома стоят на линии земли
 node rat-city/tests/avatar.test.mjs          # каталог аксессуаров, нормализация, отрисовка
 node rat-city/tests/coop.test.mjs            # кадры Realtime, hello/pos/bye, офлайн (36 проверок)
 ```

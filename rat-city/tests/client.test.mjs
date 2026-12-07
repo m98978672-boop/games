@@ -229,6 +229,24 @@ stepFrames(20);
 sandbox.__listeners.keyup.forEach((fn) => fn({ key: 's' }));
 ok(GAME.state.player.y > movedTo.y + 10, 'вглубь квартала (↑/↓) крыса тоже ходит: ' + Math.round(movedTo.y) + ' → ' + Math.round(GAME.state.player.y));
 
+console.log('\n[камера и рендер при движении по глубине]');
+{
+  const beforeUp = GAME.state.player.y;
+  sandbox.__listeners.keydown.forEach((fn) => fn({ key: 'w', preventDefault() {} }));
+  stepFrames(24, 16);
+  sandbox.__listeners.keyup.forEach((fn) => fn({ key: 'w' }));
+  const afterUp = GAME.state.player.y;
+  ok(afterUp < beforeUp - 50, 'движение вверх меняет глубину игрока без зависания');
+  ok(Number.isFinite(GAME.state.cam.y) && Number.isFinite(GAME.state.render.state.camY), 'камера и рендер остаются с конечными координатами');
+  ok(Math.abs(GAME.state.render.state.camY - GAME.state.cam.y) < 2, 'камера рендера следует за игроком вверх');
+
+  sandbox.__listeners.keydown.forEach((fn) => fn({ key: 's', preventDefault() {} }));
+  stepFrames(24, 16);
+  sandbox.__listeners.keyup.forEach((fn) => fn({ key: 's' }));
+  ok(GAME.state.player.y > afterUp + 50, 'движение вниз возвращает игрока по глубине');
+  ok(rafQueue.length > 0, 'игровой кадр продолжает запрашиваться после движения вверх/вниз');
+}
+
 console.log('\n[экономика]');
 // Дёргаем игровые действия через кнопки панелей сложно без DOM-панелей,
 // поэтому проверяем чистую экономику ядра тем же кодом, что и клиент.
