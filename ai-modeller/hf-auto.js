@@ -13,8 +13,8 @@
 (function () {
   'use strict';
 
-  var SPACE = 'https://tencent-hunyuan3d-2.hf.space'; // канонический API Space (huggingface.co/spaces/…/gradio_api на upload отвечает 404)
-  var SPACE_PAGE = 'https://huggingface.co/spaces/tencent/Hunyuan3D-2'; // страница для iframe/запасных ссылок
+  var SPACE = 'https://tencent-hunyuan3d-2-1.hf.space'; // живой Space 2.1 (у 2.0 — 404) // канонический API Space (huggingface.co/spaces/…/gradio_api на upload отвечает 404)
+  var SPACE_PAGE = 'https://huggingface.co/spaces/tencent/Hunyuan3D-2.1'; // страница для iframe/запасных ссылок
   var API = SPACE + '/gradio_api';
   var DIRECT_API = 'shape_generation'; // texture-путь (generation_all) на Space мёртв (texgen_worker не назначается)
   var RELAY = 'https://cuhfnzgytndyntpbnbda.supabase.co/functions/v1/hf3d'; // наш ретранслятор: HF недоступен в некоторых сетях

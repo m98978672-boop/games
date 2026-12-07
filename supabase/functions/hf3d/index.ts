@@ -1,5 +1,5 @@
 /* ============================================================
-   HF3D — ретранслятор Hunyuan3D-2 (v5, самонастраивающийся).
+   HF3D — ретранслятор Hunyuan3D-2.1 (v7).
    Сейф-канал для сетей, где huggingface.co/hf.space недоступны
    напрямую. Ничего не хранит, секретов нет.
    ------------------------------------------------------------
@@ -18,7 +18,9 @@
    ============================================================ */
 
 const UPSTREAMS = [
-  'https://tencent-hunyuan3d-2.hf.space',
+  'https://tencent-hunyuan3d-2-1.hf.space',        // 2.1 — живой: shape_generation @ GPU(duration=60)
+  'https://huggingface.co/spaces/tencent/Hunyuan3D-2.1',
+  'https://tencent-hunyuan3d-2.hf.space',          // 2.0 — мёртв (404), оставлен как быстрый отказ
   'https://huggingface.co/spaces/tencent/Hunyuan3D-2',
 ] as const;
 type Upstream = (typeof UPSTREAMS)[number];
@@ -273,7 +275,7 @@ async function handleWait(body: Record<string, unknown>, origin: string | null):
 function fileTarget(v: unknown): string | null {
   if (!v) return null;
   if (typeof v === 'string') {
-    if (/^https?:\/\/(tencent-hunyuan3d-2\.hf\.space|huggingface\.co\/spaces\/tencent\/Hunyuan3D-2)\//.test(v)) return v;
+    if (/^https?:\/\/(tencent-hunyuan3d-2(-1)?\.hf\.space|huggingface\.co\/spaces\/tencent\/Hunyuan3D-2(\.1)?)\//.test(v)) return v;
     if (v.startsWith('/gradio_api/')) return UPSTREAMS[0] + v;
     if (v.startsWith('gradio_api/')) return UPSTREAMS[0] + '/' + v;
     if (v.startsWith('/')) return UPSTREAMS[0] + '/gradio_api/file=' + encodeURIComponent(v);

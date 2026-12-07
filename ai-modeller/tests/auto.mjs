@@ -25,7 +25,7 @@ function check(name, condition, detail = '') {
 }
 
 /* ---------- сеть: мок Hugging Face Space ---------- */
-const SPACE = 'https://tencent-hunyuan3d-2.hf.space'; // канонический API (huggingface.co/.../gradio_api → 404)
+const SPACE = 'https://tencent-hunyuan3d-2-1.hf.space'; // живой Space 2.1
 const RELAY = 'https://cuhfnzgytndyntpbnbda.supabase.co/functions/v1/hf3d';
 const CDN_GLB = 'https://cdn.test/hunyuan3d.glb';
 const fetchCalls = [];
