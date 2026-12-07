@@ -15,7 +15,7 @@ export function ratRank(rank) {
  return {title:'🌟 Легендарный Крыс', value};
 }
 const labels = Object.fromEntries(Object.entries(CATEGORIES).map(([label, code]) => [code, label]));
-export const MENU = { keyboard: [['📝 Подать запрос', '🔎 Найти запрос'], ['💬 Мои диалоги', '📋 Мои просьбы'], ['🏅 Мой ранг', '🛡 Безопасность'], ['🎁 Пригласить друга']], resize_keyboard: true };
+export const MENU = { keyboard: [['📝 Подать запрос', '🔎 Найти запрос'], ['💬 Мои диалоги', '📋 Мои просьбы'], ['🏅 Мой ранг', '🛡 Безопасность'], ['🎁 Пригласить друга', '🐭 Мой СтикРет']], resize_keyboard: true };
 const ADMIN_MENU = { ...MENU, keyboard: [...MENU.keyboard, ['📊 Статистика']] };
 export const SAFETY = '🛡 Безопасность\n🔐 Не передавай пароли, одноразовые коды входа, паспортные и платёжные данные. Не плати незнакомцам.\n🔎 Проверяй ссылки и условия программ: бот не проверяет выполнение, а рейтинг не гарантирует честность.\n💬 Сообщения проходят через сервер бота — не раскрывай личные данные. Если что-то не так, останови диалог или пожалуйся.';
 const idok = value => /^\d{1,15}$/.test(value || '') && +value > 0;
@@ -30,14 +30,16 @@ export async function handleUpdate(update, db, send, adminId = 0) {
  const cb = update?.callback_query;
  const parsed = typeof cb?.data === 'string' ? cb.data.match(/^rate:(\d{1,15}):([1-5])$/) : null;
  const action = typeof cb?.data === 'string' ? cb.data.match(/^act:(respond|accept|done|decline|confirm|checkref|write|refsetup|showterms|reportinfo|stopask|stopnow|back|close):(\d{1,15})$/) : null;
+ const wearAction = typeof cb?.data === 'string' ? cb.data.match(/^stick:(head|body):(none|cap|glasses|wizard|crown|beanie|scarf|bow|magiccape|royalcape|bag)$/) : null;
  const privateAction = typeof cb?.data === 'string' ? cb.data.match(/^private:([0-9a-f]{32})$/) : null;
  const categoryAction = typeof cb?.data === 'string' ? cb.data.match(/^category:(create|catalog):(referral|testing|advice|learning|creative|local|other)$/) : null;
  const actionCmd = action?.[1] === 'confirm' ? 'decline_confirm' : action?.[1];
- const m = parsed ? {chat:cb.message?.chat, from:cb.from, text:`/rate ${parsed[1]} ${parsed[2]}`} : action ? {chat:cb.message?.chat, from:cb.from, text:`/${actionCmd} ${action[2]}`} : categoryAction ? {chat:cb.message?.chat,from:cb.from,text:labels[categoryAction[2]]} : privateAction ? {chat:cb.message?.chat,from:cb.from,text:`/private ${privateAction[1]}`} : update?.message;
+ const m = parsed ? {chat:cb.message?.chat, from:cb.from, text:`/rate ${parsed[1]} ${parsed[2]}`} : action ? {chat:cb.message?.chat, from:cb.from, text:`/${actionCmd} ${action[2]}`} : categoryAction ? {chat:cb.message?.chat,from:cb.from,text:labels[categoryAction[2]]} : privateAction ? {chat:cb.message?.chat,from:cb.from,text:`/private ${privateAction[1]}`} : wearAction ? {chat:cb.message?.chat,from:cb.from,text:`/wear ${wearAction[1]} ${wearAction[2]}`} : update?.message;
  if (m?.chat?.type !== 'private' || !Number.isSafeInteger(m?.from?.id) || !Number.isSafeInteger(m?.chat?.id) || typeof m.text !== 'string' || m.chat.id !== m.from.id) return;
  const user = m.from.id, chat = m.chat.id, text = m.text.trim();
  const parts = text.split(/\s+/), cmd = (parts[0] || '').split('@')[0];
- const say = (s, keyboard = MENU) => send(chat, s, keyboard === MENU && user === adminId ? ADMIN_MENU : keyboard);
+ const say = (s, keyboard = MENU, photo) => send(chat, s, keyboard === MENU && user === adminId ? ADMIN_MENU : keyboard, photo);
+ const profile = async id => { try { if (db.getStickrat) return await db.getStickrat(id); } catch {} let rank=0; try { rank=await db.getRank(id); } catch {} return {head:'none',body:'none',rank,progress:0}; };
  let startBonus = null;
  if (cmd === '/start') {
   const payload = parts.length === 2 ? parts[1] : '';
@@ -91,9 +93,25 @@ export async function handleUpdate(update, db, send, adminId = 0) {
   if (privateToken) {
    const task = await db.resolvePrivate(privateToken,user);
    if (!task) return say('🔗 Приглашение недоступно: ссылка использована, заявка закрыта или это ваша заявка.');
-   return say(`🎁 Вас приглашают в реферальный обмен!\n\n📝 Условия автора\n${task.description}\n\nСсылка или код автора откроются после принятия и заполнения условий обоими. Отклик нужно принять автору.`,{inline_keyboard:[[{text:'🤝 Откликнуться',callback_data:`private:${privateToken}`}]]});
+   const ownerProfile = await profile(task.owner_id);
+   return say(`🎁 Вас приглашают в реферальный обмен!\n\n📝 Условия автора\n${task.description}\n\n${ratRank(ownerProfile.rank).title} · ранг ${ratRank(ownerProfile.rank).value}\nСсылка или код автора откроются после принятия и заполнения условий обоими. Отклик нужно принять автору.`,{inline_keyboard:[[{text:'🤝 Откликнуться',callback_data:`private:${privateToken}`}]]},stickratPhoto(ownerProfile));
   }
   return say((cmd === '/start' ? '🐭 Добро пожаловать в «Выручай»!\n\n📝 Подай запрос — расскажи, что тебе нужно.\n🔎 Найди запрос — предложи помощь другому.\n💬 Общайся и договаривайся прямо здесь.' : '🐾 Готово! Возвращаемся в главное меню.') + bonusText + '\n\n' + SAFETY);
+ }
+ if (text === '🐭 Мой СтикРет' || cmd === '/stickrat' || cmd === '/wear') {
+  if (cmd === '/wear') {
+   if (parts.length !== 3 || !['head','body'].includes(parts[1])) return say('Выберите вещь кнопкой в разделе СтикРета.');
+   if (!await db.wearStickrat(user,parts[1],parts[2])) return say('🔒 Вещь пока закрыта или недоступна. Откройте «🐭 Мой СтикРет», чтобы узнать условия.');
+  }
+  const p=await profile(user), rank=ratRank(p.rank);
+  const buttons={inline_keyboard:[
+   [{text:'🎩 Без головного',callback_data:'stick:head:none'},{text:'🧢 Кепка',callback_data:'stick:head:cap'}],
+   [{text:'👓 Очки · ранг 5',callback_data:'stick:head:glasses'},{text:'👑 Корона · ранг 30',callback_data:'stick:head:crown'}],
+   [{text:'🧶 Шапка · 1 обмен',callback_data:'stick:head:beanie'},{text:'🪄 Колпак · 3 обмена',callback_data:'stick:head:wizard'}],
+   [{text:'👕 Без вещи',callback_data:'stick:body:none'},{text:'🧣 Шарф',callback_data:'stick:body:scarf'}],
+   [{text:'🎀 Бабочка · ранг 5',callback_data:'stick:body:bow'},{text:'🧥 Мантия · ранг 30',callback_data:'stick:body:royalcape'}],
+   [{text:'👜 Сумка · 1 обмен',callback_data:'stick:body:bag'},{text:'🔮 Плащ · 3 обмена',callback_data:'stick:body:magiccape'}]]};
+  return say(`🐭 Твой СтикРет\n${rank.title} · ранг ${rank.value}\n\n🎁 Бесплатный батлпасс: ${p.progress} разных партнёров с взаимным подтверждением. Шапка и сумка — за 1, колпак и плащ — за 3. Прошлые обмены учитываются. Бот не проверяет фактическое выполнение.\n\nВыбирай отдельно головную вещь и аксессуар для тела. Кепка и шарф доступны сразу.`,buttons,stickratPhoto(p));
  }
  if (text === '🎁 Пригласить друга' || cmd === '/invite') {
   return say(`🎁 Приглашайте друзей в «Выручай»!\n\n🔗 Твоя личная ссылка\nhttps://t.me/newsmiras_bot?start=invite_${user}\n\nКогда новый участник впервые запустит бота по вашей ссылке, вы оба получите +1 к рангу. Повторные приглашения и самоприглашение не засчитываются. Для владельца ранг остаётся ∞.\n\nНе передавайте коды входа и пароли.`);
@@ -140,7 +158,8 @@ export async function handleUpdate(update, db, send, adminId = 0) {
   if (!/^[0-9a-f]{32}$/.test(parts[1] || '') || parts.length !== 2) return say('Ссылка недействительна.');
   const c = await db.requestPrivate(parts[1],user);
   if (!c) return say('Отклик недоступен: ссылка использована, заявка закрыта, отклик уже отправлен или не подходят ранги.');
-  try { await send(c.owner_id, `🔔 Отклик по личной ссылке на задачу №${c.task_id}.\n⭐ Рейтинг откликнувшегося: ${ratingText(await db.getRating(user))}\nМожно принять или просто не отвечать — это бесплатно.`, {inline_keyboard:[[{text:'💬 Принять',callback_data:`act:accept:${c.id}`}]]}); }
+  const helperProfile = await profile(user);
+  try { await send(c.owner_id, `🔔 Отклик по личной ссылке на задачу №${c.task_id}.\n⭐ Рейтинг откликнувшегося: ${ratingText(await db.getRating(user))}\n${ratRank(helperProfile.rank).title} · ранг ${ratRank(helperProfile.rank).value}\nМожно принять или просто не отвечать — это бесплатно.`, {inline_keyboard:[[{text:'💬 Принять',callback_data:`act:accept:${c.id}`}]]}, stickratPhoto(helperProfile)); }
   catch { await db.deletePending(c.id,user); return say('Не удалось доставить отклик автору. Попробуйте позже.'); }
   return say(`✅ Отклик отправлен. Диалог №${c.id} начнётся после согласия автора.`);
  }
@@ -152,9 +171,10 @@ export async function handleUpdate(update, db, send, adminId = 0) {
   if ((myRank <= -10 && ownerRank > 0) || (ownerRank <= -10 && myRank > 0)) return say('Подбор недоступен из-за ограничения по рангу.');
   const c = await db.requestConversation(task.id, task.owner_id, user);
   if (!c) return say('Отклик недоступен: объявление закрыто, уже есть ваш отклик или не подходят ранги.');
-  try { await send(task.owner_id, `🔔 Отклик на задачу №${task.id}.\n⭐ Рейтинг откликнувшегося: ${ratingText(await db.getRating(user))}\nМожно принять или просто не отвечать — это бесплатно.`, {inline_keyboard:[[{text:'💬 Принять',callback_data:`act:accept:${c.id}`}]]}); }
+  const helperProfile = await profile(user), ownerProfile = await profile(task.owner_id);
+  try { await send(task.owner_id, `🔔 Отклик на задачу №${task.id}.\n⭐ Рейтинг откликнувшегося: ${ratingText(await db.getRating(user))}\n${ratRank(helperProfile.rank).title} · ранг ${ratRank(helperProfile.rank).value}\nМожно принять или просто не отвечать — это бесплатно.`, {inline_keyboard:[[{text:'💬 Принять',callback_data:`act:accept:${c.id}`}]]}, stickratPhoto(helperProfile)); }
   catch { await db.deletePending(c.id, user); return say('Не удалось доставить отклик автору. Попробуйте позже.'); }
-  return say(`✅ Отклик отправлен. Диалог №${c.id} начнётся после согласия автора.`);
+  return say(`✅ Отклик отправлен. Диалог №${c.id} начнётся после согласия автора. Ниже СтикРет автора заявки.`,MENU,stickratPhoto(ownerProfile));
  }
  if (cmd === '/accept') {
   if (parts.length !== 2 || !idok(parts[1])) return say('Формат: /accept ID');
@@ -367,3 +387,9 @@ export async function handleUpdate(update, db, send, adminId = 0) {
 }
 function firstLength(text) { return (text.split(/\s+/)[0] || '').length; }
 function ratingText(r) { return r?.count ? `${Number(r.average).toFixed(1)} / 5 (${r.count} оценок; основано на подтверждениях участников)` : 'Пока нет оценок'; }
+
+function stickratPhoto(p) {
+ const heads=['none','cap','glasses','wizard','crown','beanie'], bodies=['none','scarf','bow','magiccape','royalcape','bag'];
+ const head=heads.includes(p?.head)?p.head:'none', body=bodies.includes(p?.body)?p.body:'none';
+ return `https://raw.githubusercontent.com/m98978672-boop/games/23a15aa1ee47322cbfb0c826f0f056f2a6321300/vyruchay/v2/stickrat-outfits/${head}-${body}.jpg`;
+}

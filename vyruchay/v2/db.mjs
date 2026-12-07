@@ -25,6 +25,8 @@ export function createDb(url, key, fetcher = fetch) {
   const text = await res.text(); return text ? JSON.parse(text) : null;
  }
  return {
+  getStickrat: user => rpc('stickrat_profile',{p_user:user}),
+  wearStickrat: (user,slot,item) => rpc('stickrat_wear',{p_user:user,p_slot:slot,p_item:item}),
   getPrivateLink: (task,owner) => rpc('get_private_link',{p_task:task,p_owner:owner}),
   resolvePrivate: (token,user) => rpc('resolve_private',{p_token:token,p_user:user}),
   requestPrivate: (token,user) => rpc('request_private',{p_token:token,p_helper:user}),
