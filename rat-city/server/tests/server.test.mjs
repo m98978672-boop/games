@@ -37,15 +37,42 @@ const w1 = WORLD.generate(2026);
 const w2 = WORLD.generate(2026);
 const s = w1.summary();
 ok(w1.buildings.length === w2.buildings.length, 'один seed → один и тот же город (детерминизм)');
-ok(w1.buildings.length > 150, `город большой: ${w1.buildings.length} зданий`);
+ok(w1.buildings.length > 7000, `плотный город: ${w1.buildings.length} зданий`);
+ok(!!w1.buildings.spatialIndex && w1.buildings.spatialIndex.cellSize > 0,
+  'коллизии зданий индексируются пространственной сеткой для отзывчивого движения');
 ok(s.districts >= 5, `районы на карте: ${s.districts}`);
 ok(s.pois >= 40, `точек интереса: ${s.pois}`);
 ok(s.jobs >= 6 && s.food >= 8 && s.crimes >= 8 && s.businesses >= 8, 'работы, еда, дела и бизнесы есть во всех районах');
-ok(w1.size === 16000, 'карта 16000 × 16000');
+ok(w1.size === 32000 && w1.gridSize === 64 && s.blocks === 4096,
+  'город собран на карте 32000 × 32000 из сетки 64 × 64');
 ok(CORE.isWater(w1.size * 0.5, w1.water.top + 10), 'река пересекает карту');
 const bridgeMid = w1.bridges[0];
 ok(!CORE.isWater(bridgeMid.x, w1.water.top + 10) === false, 'мост стоит над водой');
-ok(w1.districts.length === 6, '6 районов со своим характером');
+ok(w1.districts.length === 6, '6 игровых районов со своим характером');
+ok(s.neighborhoods === 18 && s.bridges === 5 && s.roads > 5000,
+  'у карты 18 местностей, пять мостов и больше 5 000 дорожных сегментов');
+const alleyCount = w1.roads.filter((road) => road.className === 'alley').length;
+ok(s.roads === 5525 && alleyCount === 293,
+  'seed 2026 содержит 5 525 улиц, включая 293 коротких сервисных проезда');
+const spawnMapX = w1.spawn.x / w1.size * 1024;
+const spawnMapY = w1.spawn.y / w1.size * 1027;
+ok(w1.mapArtworkId === 'gta2-anywhere-city' &&
+  Math.abs(spawnMapX - 210.5) < 0.01 && Math.abs(spawnMapY - 210.5) < 0.01 &&
+  !CORE.blockedByBuilding(w1.spawn.x, w1.spawn.y, w1.buildings, 16),
+  'старт игрока привязан к проезжей части референс-карты Anywhere City');
+ok(s.texturedBuildings === w1.buildings.length && s.texturedBuildings > 7000,
+  'плотная блочная застройка полностью размечена геометрическими текстурами');
+ok(s.pois >= 120 && s.parks >= 50, 'точки действий и парки распределены по большому городу');
+const largeCubes = w1.buildings.filter((building) => building.form === 'landmark-cube');
+ok(largeCubes.length === 1 && largeCubes[0].w >= w1.blockSize * 1.6 &&
+  largeCubes[0].h >= w1.blockSize * 1.6 && largeCubes[0].material === 'monolith',
+  'в Даунтауне стоит двухквартальный текстурированный куб-ориентир');
+const tileRoad = w1.roads.find((road) => road.id.startsWith('street-v6-r'));
+const cellWidths = w1.gridX.slice(1).map((edge, i) => edge - w1.gridX[i]);
+ok(!!tileRoad && Math.abs(tileRoad.x1 - w1.gridX[6]) < 1e-9 &&
+  cellWidths.some((width) => width < w1.blockSize * 0.82) &&
+  cellWidths.some((width) => width > w1.blockSize * 1.18),
+  'улицы совпадают с квартальными границами, а ширина блоков заметно меняется');
 
 // ---------------------------------------------------------------- экономика
 console.log('\n[экономика]');
