@@ -1,5 +1,5 @@
 /* ============================================================
-   RAT CITY — точка входа бота (bot/src/bot.mjs)
+   GTR — точка входа бота (bot/src/bot.mjs)
    ------------------------------------------------------------
    Long polling Bot API, без библиотек. Токен пока не задан —
    бот не падает, а объясняет, куда его положить.
@@ -24,7 +24,7 @@ async function main() {
   const kb = keyboards(config.gameUrl);
 
   if (!config.hasToken) {
-    console.log('🐀 RAT CITY бот готов, но токена ещё нет.');
+    console.log('🐀 GTR бот готов, но токена ещё нет.');
     console.log(`   Положи строку  BOT_TOKEN=123456:AA...  в файл ${config.envPath}`);
     console.log('   (файл .env в git не попадает — это проверяет .gitignore)');
     console.log('   Пока токен не добавлен, сервер комнат и игра работают без бота:');
@@ -48,6 +48,18 @@ async function main() {
   }
   console.log(`✅ Бот @${me.result.username} на связи (${me.result.first_name})`);
   await api.setMyCommands(COMMANDS);
+
+  // Кнопка «Играть» слева от поля ввода. Telegram требует https-адрес,
+  // поэтому при пустом GAME_URL просто пропускаем — бот работает и так.
+  const appUrl = config.gameUrl || config.publicUrl;
+  if (/^https:\/\//i.test(appUrl)) {
+    const menu = await api.setChatMenuButton(appUrl);
+    if (menu.ok) console.log(`🎮 Кнопка «Играть» открывает ${appUrl}`);
+    else console.log(`⚠ Кнопку Mini App не поставили: ${menu.message}`);
+  } else {
+    console.log('ℹ GAME_URL не задан (нужен https) — кнопка Mini App пропущена,');
+    console.log('  игра всё равно открывается ссылкой из /play и кнопкой в чате.');
+  }
 
   let offset = 0;
   let running = true;

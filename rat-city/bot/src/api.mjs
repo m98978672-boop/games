@@ -1,5 +1,5 @@
 /* ============================================================
-   RAT CITY — Telegram Bot API (bot/src/api.mjs)
+   GTR — Telegram Bot API (bot/src/api.mjs)
    ------------------------------------------------------------
    Тонкий клиент Bot API на fetch: без внешних библиотек.
    Токен передаётся сюда из config; ответы нормализуются так,
@@ -59,6 +59,12 @@ export function createApi(token, options = {}) {
     setMyCommands: (commands) => call('setMyCommands', { commands }),
     deleteMessage: (chatId, messageId) => call('deleteMessage', { chat_id: chatId, message_id: messageId }),
     getUpdates: (offset, timeout) => call('getUpdates', { offset, timeout, allowed_updates: ['message', 'callback_query'] }),
+    // Кнопка «Меню» в чате открывает игру как Mini App. Без HTTPS-URL
+    // Telegram её не примет, поэтому вызываем только когда адрес реальный.
+    setChatMenuButton: (url) => call('setChatMenuButton', {
+      menu_button: { type: 'web_app', text: 'Играть в GTR', web_app: { url } },
+    }),
+    getChatMenuButton: () => call('getChatMenuButton'),
   };
 }
 

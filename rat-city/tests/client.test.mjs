@@ -1,5 +1,5 @@
 /* ============================================================
-   RAT CITY — smoke-тест клиента без браузера (node tests/client.test.mjs)
+   GTR — smoke-тест клиента без браузера (node tests/client.test.mjs)
    ------------------------------------------------------------
    Поднимает минимальный DOM-стаб, загружает index.html-скрипты
    (core → world → net → ui → game), кликает «Войти в город»,
@@ -328,6 +328,30 @@ GAME.openWardrobe('shop');
 ok(documentStub.getElementById('panel').hidden === false, 'панель персонажа открывается');
 ok(documentStub.getElementById('panel-title').textContent.includes('Персонаж'), 'заголовок панели — персонаж');
 ok(documentStub.getElementById('panel-body').children.length > 3, 'в панели есть слоты, вкладки и вещи');
+sandbox.RatCityGame.state.panel = null;
+documentStub.getElementById('panel').hidden = true;
+
+console.log('\n[загрузка и меню]');
+// Загрузочный экран: шаги заполняют полоску и экран убирается сам.
+const bootScreen = documentStub.getElementById('boot-screen');
+const bootFill = documentStub.getElementById('boot-fill');
+ok(!!bootScreen && !!bootFill, 'загрузочный экран есть в разметке');
+ok(/^\d+%$/.test(bootFill.style.width || ''), 'полоска загрузки получила прогресс: ' + bootFill.style.width);
+ok(documentStub.getElementById('boot-step').textContent.length > 3, 'подпись шага загрузки меняется: ' + documentStub.getElementById('boot-step').textContent);
+ok(typeof GAME.refreshMenu === 'function', 'меню старта обновляется из игры');
+// «Продолжить» появляется только при сохранении: refreshMenu() читает сейв.
+ok(storage.has('rat-city-save-v1'), 'сохранение на месте — меню есть от чего строить');
+const continueBtn = documentStub.getElementById('btn-continue');
+continueBtn.hidden = true;
+GAME.refreshMenu();
+ok(continueBtn.hidden === false, 'кнопка «Продолжить» появляется, когда есть сохранённая крыса');
+ok(documentStub.getElementById('btn-continue-note').textContent.length > 2, 'у «Продолжить» есть подпись с именем: ' + documentStub.getElementById('btn-continue-note').textContent);
+ok(documentStub.getElementById('btn-online').listeners.click.length > 0, 'кнопка «Онлайн» интерактивна');
+documentStub.getElementById('btn-online').click();
+documentStub.getElementById('btn-about').click();
+ok(documentStub.getElementById('toasts').children.length > 0, 'кнопки меню отвечают тостами');
+documentStub.getElementById('btn-wardrobe-start').click();
+ok(documentStub.getElementById('panel').hidden === false && documentStub.getElementById('panel-title').textContent.includes('Персонаж'), 'гардероб открывается прямо из меню');
 sandbox.RatCityGame.state.panel = null;
 documentStub.getElementById('panel').hidden = true;
 

@@ -25,6 +25,11 @@ export function parseEnv(text) {
   return out;
 }
 
+// Игра уже опубликована на GitHub Pages (ветка main). Это разумное значение
+// по умолчанию: если PUBLIC_URL/GAME_URL не заданы, бот всё равно даст
+// рабочую кнопку Mini App, а не заглушку. Свой хост перекрывает это значение.
+export const DEFAULT_GAME_URL = 'https://m98978672-boop.github.io/games/rat-city/index.html';
+
 export function loadConfig(env = process.env) {
   let fileEnv = {};
   if (existsSync(ENV_PATH)) {
@@ -38,7 +43,8 @@ export function loadConfig(env = process.env) {
     hasToken: /^\d+:[A-Za-z0-9_-]{20,}$/.test(token),
     envPath: ENV_PATH,
     publicUrl,
-    gameUrl: merged.GAME_URL || (publicUrl ? `${publicUrl}/index.html` : ''),
+    gameUrl: merged.GAME_URL || (publicUrl ? `${publicUrl}/index.html` : DEFAULT_GAME_URL),
+    gameUrlFromDefault: !merged.GAME_URL && !publicUrl,
     roomUrl: merged.ROOM_URL || '',
     adminIds: String(merged.ADMIN_IDS || '').split(',').map((x) => x.trim()).filter(Boolean).map(Number),
     logLevel: merged.LOG_LEVEL || 'info',

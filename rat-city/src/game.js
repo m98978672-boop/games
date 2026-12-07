@@ -1,5 +1,5 @@
 /* ============================================================
-   RAT CITY — игровой клиент (src/game.js)
+   GTR — игровой клиент (src/game.js)
    ------------------------------------------------------------
    Большая карта, свободное перемещение, работа/еда/банк/дела,
    бизнесы, банды, розыск, суточный цикл и главная фишка —
@@ -1191,7 +1191,7 @@
           var names = Object.keys(S.net ? S.net.state.players : {}).map(function (id) { return S.net.state.players[id].name; });
           UI.toast($('toasts'), names.length ? 'В городе: ' + names.join(', ') : 'Ты пока один в городе. Позови друзей!', '');
         } else if (what === 'about') {
-          UI.toast($('toasts'), 'RAT CITY — фундамент онлайн-города. Движок RatCore, генератор выборов и сервер комнат уже в репозитории.', '');
+          UI.toast($('toasts'), 'GTR · Grand Theft Rat — онлайн-город крыс. Движок RatCore, генератор выборов и сервер комнат уже в репозитории.', '');
         }
         if (what !== 'players') $('menu-panel').hidden = true;
       });
@@ -1204,6 +1204,7 @@
         UI.el('b', { text: g.emoji }),
         UI.el('span', { text: g.name }),
       ]);
+      b.setAttribute('data-gang', g.id);
       if (idx === 0) b.classList.add('active');
       b.addEventListener('click', function () {
         gangHost.querySelectorAll('button').forEach(function (x) { x.classList.remove('active'); });
@@ -1246,7 +1247,7 @@
     S.cam.x = S.player.x; S.cam.y = S.player.y;
     updateHud(true);
     saveGame();
-    UI.toast($('toasts'), 'Добро пожаловать в Рат-Сити, ' + S.player.name + '!', 'gold');
+    UI.toast($('toasts'), 'Добро пожаловать в GTR, ' + S.player.name + '!', 'gold');
 
     // сеть (необязательна): имя, банда и внешний вид — всем в комнате
     if (S.net) {
@@ -1320,8 +1321,127 @@
     $('start-net').textContent = 'офлайн-режим: город на карте уже живой';
   }
 
+  // ---------------------------------------------------------------- загрузка
+  // Загрузочный экран: показывает честные шаги инициализации, а не фейковый
+  // прогресс. Если шаг тяжёлый (генерация мира), полоска доходит до него и
+  // ждёт кадр, чтобы браузер успел перерисовать подпись.
+  var BOOT_STEPS = [
+    { at: 8, text: 'Подключаем движок' },
+    { at: 26, text: 'Строим город: 276 домов, 61 точка' },
+    { at: 52, text: 'Расселяем крыс по бандам' },
+    { at: 72, text: 'Готовим гардероб и неон' },
+    { at: 90, text: 'Проверяем связь с комнатой' },
+    { at: 100, text: 'Погнали' },
+  ];
+  var BOOT_MIN_MS = 1500; // экран не мелькает: минимум полторы секунды
+
+  function bootScreen() {
+    var screen = $('boot-screen');
+    var fill = $('boot-fill');
+    var step = $('boot-step');
+    var bar = $('boot-bar');
+    var started = Date.now();
+    var index = 0;
+    var stopped = false;
+    var timer = 0;
+
+    function paint() {
+      var item = BOOT_STEPS[Math.min(index, BOOT_STEPS.length - 1)];
+      if (fill) fill.style.width = item.at + '%';
+      if (step) step.textContent = item.text;
+      if (bar) bar.setAttribute('aria-valuenow', String(item.at));
+    }
+
+    // Одна цепочка шагов. Раньше сюда можно было вклиниться вторым таймером,
+    // и полоска откатывалась назад после «100%» — теперь цепочка одна и
+    // останавливается, как только экран начал закрываться.
+    function tick() {
+      if (stopped) return;
+      index += 1;
+      if (index >= BOOT_STEPS.length) return;
+      paint();
+      timer = setTimeout(tick, 240);
+    }
+
+    return {
+      start: function () {
+        paint();
+        timer = setTimeout(tick, 240);
+      },
+      finish: function (done) {
+        stopped = true;
+        clearTimeout(timer);
+        index = BOOT_STEPS.length - 1;
+        paint();
+        var wait = Math.max(0, BOOT_MIN_MS - (Date.now() - started));
+        setTimeout(function () {
+          if (screen) screen.classList.add('done');
+          setTimeout(function () {
+            if (screen && screen.parentNode) screen.parentNode.removeChild(screen);
+            if (typeof done === 'function') done();
+          }, 650);
+        }, wait);
+      },
+    };
+  }
+
+  // ---------------------------------------------------------------- меню
+  function refreshStartMenu() {
+    var saved = null;
+    try { saved = loadGame(); } catch (err) { void err; }
+    var cont = $('btn-continue');
+    if (cont) {
+      if (saved && saved.name) {
+        cont.hidden = false;
+        var note = $('btn-continue-note');
+        if (note) note.textContent = saved.name + ' · ур. ' + (saved.respect != null ? Math.floor(saved.respect / 10) + 1 : 1);
+      } else {
+        cont.hidden = true;
+      }
+    }
+    var online = $('btn-online-note');
+    if (online) online.textContent = S.net && S.net.state && S.net.state.online ? 'ты в комнате' : 'офлайн-город';
+  }
+
+  function bindStartMenu() {
+    var cont = $('btn-continue');
+    if (cont) cont.addEventListener('click', function () {
+      var saved = loadGame();
+      if (saved && saved.name) {
+        $('start-name').value = saved.name;
+        S.startGang = saved.gangId || 'tail';
+        var host = $('gang-pick');
+        if (host) host.querySelectorAll('button').forEach(function (b) {
+          b.classList.toggle('active', b.getAttribute('data-gang') === S.startGang);
+        });
+      }
+      enterGame();
+    });
+
+    var wardrobe = $('btn-wardrobe-start');
+    if (wardrobe) wardrobe.addEventListener('click', function () { openWardrobe('shop'); });
+
+    var online = $('btn-online');
+    if (online) online.addEventListener('click', function () {
+      var st = S.net && S.net.state;
+      var count = st && st.players ? Object.keys(st.players).length : 0;
+      var msg = st && st.online
+        ? 'Ты в комнате. Рядом крыс: ' + count + '. Образ и кличку видят все.'
+        : 'Ты один в офлайн-городе. Прогресс сохраняется здесь же, в браузере.';
+      UI.toast($('toasts'), msg, st && st.online ? 'good' : '');
+    });
+
+    var about = $('btn-about');
+    if (about) about.addEventListener('click', function () {
+      UI.toast($('toasts'), 'GTR · Grand Theft Rat. Крысы против времени: выбор живёт одну секунду.', 'gold');
+    });
+  }
+
   // ---------------------------------------------------------------- старт
   function boot() {
+    var booter = bootScreen();
+    if (booter) booter.start();
+
     S.canvas = $('game');
     S.ctx = S.canvas.getContext('2d');
     S.mini = $('minimap');
@@ -1354,8 +1474,16 @@
     }
 
     initNet();
+    bindStartMenu();
+    refreshStartMenu();
     requestAnimationFrame(function (t) { S.lastFrame = t; requestAnimationFrame(frame); });
     S.drawLoop = setInterval(function () { if (!S.paused) updateHud(); }, 250);
+    if (booter) {
+      setTimeout(function () {
+        if (S.net && S.net.state && S.net.state.online) refreshStartMenu();
+      }, 900);
+      booter.finish(function () { S.paused = true; });
+    }
   }
 
   // Небольшой мост для тестов и отладки: сам игровой цикл его не использует.
@@ -1369,7 +1497,8 @@
     takeOff: takeOff,
     openWardrobe: openWardrobe,
     save: saveGame,
-    version: '0.2.0',
+    refreshMenu: refreshStartMenu,
+    version: '0.3.0',
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

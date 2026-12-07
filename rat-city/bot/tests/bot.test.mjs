@@ -1,5 +1,5 @@
 /* ============================================================
-   RAT CITY — тесты бота без токена и без сети (node bot/tests/bot.test.mjs)
+   GTR — тесты бота без токена и без сети (node bot/tests/bot.test.mjs)
    ------------------------------------------------------------
    Проверяем:
      • .env-парсер и конфигурацию (токен валидируется, не хардкодится);
@@ -38,6 +38,11 @@ ok(env.GAME_URL === 'https://example.com/rat-city/index.html', '.env-парсе�
 const cfg = loadConfig({ BOT_TOKEN: env.BOT_TOKEN, GAME_URL: env.GAME_URL });
 ok(cfg.hasToken === true, 'валидный токен принимается');
 ok(loadConfig({ BOT_TOKEN: 'плохой' }).hasToken === false, 'невалидный токен отклоняется без падения');
+// Без GAME_URL/PUBLIC_URL бот всё равно даёт рабочую ссылку на опубликованную игру.
+const defaultCfg = loadConfig({ BOT_TOKEN: env.BOT_TOKEN });
+ok(/^https:\/\//.test(defaultCfg.gameUrl), 'по умолчанию ссылка на игру — https: ' + defaultCfg.gameUrl);
+ok(defaultCfg.gameUrl.includes('/rat-city/'), 'по умолчанию ведёт прямо в игру, а не на витрину');
+ok(loadConfig({ BOT_TOKEN: env.BOT_TOKEN, GAME_URL: 'https://my.host/g' }).gameUrl === 'https://my.host/g', 'свой GAME_URL перекрывает значение по умолчанию');
 const gitignore = readFileSync(path.join(ROOT, '.gitignore'), 'utf8');
 ok(/^\.env$/m.test(gitignore), '.env в .gitignore — токен не утечёт в git');
 
@@ -144,6 +149,21 @@ const sent = await fakeApi.sendMessage(1, 'привет', kb.main);
 ok(sent.ok === true && sent.result.message_id === 7, 'успешная отправка возвращает результат');
 ok(captured.url.endsWith('/bot123:fake/sendMessage'), 'URL метода собран верно');
 ok(captured.body.parse_mode === 'HTML' && captured.body.reply_markup, 'сообщение уходит с HTML и клавиатурой');
+
+// ------------------------------------------------------------ кнопка Mini App
+console.log('\n[кнопка Mini App]');
+let menuCaptured = null;
+const menuApi = createApi('123:fake', {
+  fetchImpl: async (url, init) => {
+    menuCaptured = { url, body: init.body ? JSON.parse(init.body) : {} };
+    return { status: 200, json: async () => ({ ok: true, result: true }) };
+  },
+});
+const menuRes = await menuApi.setChatMenuButton('https://example.github.io/games/rat-city/index.html');
+ok(menuRes.ok === true, 'кнопка Mini App ставится отдельным методом');
+ok(menuCaptured.url.endsWith('/setChatMenuButton'), 'для кнопки вызывается setChatMenuButton');
+ok(menuCaptured.body.menu_button.type === 'web_app' && /^https:\/\//.test(menuCaptured.body.menu_button.web_app.url), 'кнопка ссылается на https-адрес игры');
+ok(menuCaptured.body.menu_button.text.length > 0, 'у кнопки есть подпись: ' + menuCaptured.body.menu_button.text);
 
 // ------------------------------------------------------------ режим без токена
 console.log('\n[режим без токена]');

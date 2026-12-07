@@ -1,5 +1,5 @@
 /* ============================================================
-   RAT CITY — тесты сервера комнат и ядра (node server/tests/server.test.mjs)
+   GTR — тесты сервера комнат и ядра (node server/tests/server.test.mjs)
    ------------------------------------------------------------
    Без браузера: проверяем всё, что можно проверить честно —
      • мир детерминирован (один seed → одна карта);
@@ -136,7 +136,7 @@ try {
   ok(apiWorld.seed === 2026 && apiWorld.pois.length >= 40, '/api/world отдаёт карту точек для клиентов');
 
   const html = await (await fetch(`http://127.0.0.1:${PORT}/index.html`)).text();
-  ok(html.includes('RAT CITY') && html.includes('shared/engine.js'), 'сервер отдаёт игру со подключённым движком');
+  ok(html.includes('GTR') && html.includes('shared/engine.js'), 'сервер отдаёт игру со подключённым движком');
   const css = await (await fetch(`http://127.0.0.1:${PORT}/style.css`)).text();
   ok(css.includes('--rc-gold'), 'сервер отдаёт стили');
 

@@ -1,5 +1,5 @@
 /* ============================================================
-   RAT CITY — сервер комнат (server/src/server.mjs)
+   GTR — сервер комнат (server/src/server.mjs)
    ------------------------------------------------------------
    Что умеет фундамент:
    • WebSocket-комнаты: все крысы видят друг друга на карте;
@@ -386,7 +386,7 @@ setInterval(() => {
 }, 1000).unref?.();
 
 server.listen(PORT, HOST, () => {
-  console.log(`RAT CITY сервер комнат: http://localhost:${PORT}/`);
+  console.log(`GTR сервер комнат: http://localhost:${PORT}/`);
   console.log(`Мир: ${WORLD_DATA.summary().buildings} зданий, ${WORLD_DATA.summary().pois} точек, ${WORLD_DATA.summary().districts} районов`);
   console.log(`WebSocket: ws://localhost:${PORT}/ws`);
 });
