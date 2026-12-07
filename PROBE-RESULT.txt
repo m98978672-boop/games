@@ -1,13 +1,20 @@
-=== app.py ===
-HY21_INFO_HTTP=200 SIZE=24992
-TRELLIS2_APP_HTTP=200 SIZE=10292
-252 TRELLIS2_APP.py
-=== defs & gpu decorators ===
-24:def start_session(req: gr.Request):
-29:def end_session(req: gr.Request):
-34:def remove_background(input: Image.Image) -> Image.Image:
-38:        output = rmbg_client.predict(handle_file(f.name), api_name="/image")[0][0]
-43:def preprocess_image(input: Image.Image) -> Image.Image:
-76:def start_generation(randomize_seed: bool, seed: int):
-81:@spaces.GPU(duration=240)
-82:def generate_glb(
+UPLOAD 200 ["/tmp/gradio/18a045825736a47c0d7cc0a3fbf24ef81ecec915198b1836c8dfbc1e0d053484/mug.png"]
+SESSION CALL_HTTP 200 RESP {"event_id":"5e2e6c1164af43728d5b469ac8656f78"}
+SESSION SSE_TAIL: event: complete | data: [] |  | 
+SESSION_ERR None
+PREPROC CALL_HTTP 200 RESP {"event_id":"7a8fc5b32c904fbc9c48746b59f29f72"}
+PREPROC SSE_TAIL: event: complete | data: [{"path": "/tmp/gradio/b3f3ac1bc17e4c3de90a9d7d11849cf22752ec66c25d7226cca2d910925df944/image.png", "url": "https://microsoft-trellis-2.hf.space/gradio_api/file=/tmp/gradio/b3f3ac1bc17e4c3de90a9d7d11849cf22752ec66c25d7226cca2d910925df944/image.png", "size": null, "orig_name": "image.png", "mime_type": null, "is_stream": false, "meta": {"_type": "gradio.FileData"}}] |  | 
+PREPROC_ERR None
+PREPROC_OUT_PATH /tmp/gradio/b3f3ac1bc17e4c3de90a9d7d11849cf22752ec66c25d7226cca2d910925df944/image.png URL https://microsoft-trellis-2.hf.space/gradio_api/file=/tmp/gradio/b3f3ac1bc17e4c3de90a9d7d11849cf22752ec66c25d7226cca2d910925df944/image.png
+STARTGEN CALL_HTTP 200 RESP {"event_id":"617b4e9af0d04b6f9ee2a2b7f1dc2199"}
+STARTGEN SSE_TAIL: event: complete | data: [9016018, {"visible": false, "value": null, "__type__": "update"}] |  | 
+STARTGEN_ERR None OUT [9016018, {'visible': False, 'value': None, '__type__': 'update'}]
+SEED 9016018
+GEN CALL_HTTP 200 RESP {"event_id":"2ac51ac139e044198a0552469e2d0d19"}
+GEN SSE_TAIL: event: error | data: null |  | 
+GEN_SECS 0.2
+GEN_ERR error event or timeout: event: error
+data: null
+
+
+STOP: generate failed
