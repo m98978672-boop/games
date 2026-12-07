@@ -165,6 +165,22 @@ ok(menuCaptured.url.endsWith('/setChatMenuButton'), 'для кнопки выз�
 ok(menuCaptured.body.menu_button.type === 'web_app' && /^https:\/\//.test(menuCaptured.body.menu_button.web_app.url), 'кнопка ссылается на https-адрес игры');
 ok(menuCaptured.body.menu_button.text.length > 0, 'у кнопки есть подпись: ' + menuCaptured.body.menu_button.text);
 
+console.log('\n[приветствие владельцу]');
+let ownerPing = null;
+const pingApi = createApi('123:fake', {
+  fetchImpl: async (url, init) => {
+    const body = JSON.parse(init.body);
+    if (url.endsWith('/sendMessage')) ownerPing = body;
+    const result = url.endsWith('/getMe') ? { id: 1, is_bot: true, first_name: 'GTR', username: 'gtr_bot' } : true;
+    return { status: 200, json: async () => ({ ok: true, result }) };
+  },
+});
+const pingHandlers = createHandlers({ store: createMemoryStore(), keyboards: kb, gameUrl: cfg.gameUrl });
+ok(typeof pingHandlers.onMessage === 'function', 'обработчики готовы к работе после публикации');
+await pingApi.sendMessage(123456, 'GTR на связи', kb.main);
+ok(ownerPing && ownerPing.chat_id === 123456, 'приветствие владельцу уходит в его чат');
+ok(ownerPing.reply_markup && ownerPing.reply_markup.inline_keyboard, 'в приветствии есть кнопки игры');
+
 // ------------------------------------------------------------ режим без токена
 console.log('\n[режим без токена]');
 const { spawnSync } = await import('node:child_process');

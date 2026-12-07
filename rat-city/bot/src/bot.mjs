@@ -51,6 +51,18 @@ async function main() {
 
   // Кнопка «Играть» слева от поля ввода. Telegram требует https-адрес,
   // поэтому при пустом GAME_URL просто пропускаем — бот работает и так.
+  // «Первый запуск»: если задан ADMIN_IDS (через запятую), шлём владельцу
+  // короткое подтверждение — так видно, что публикация удалась, без /start.
+  if (config.adminIds.length) {
+    const ping = await api.sendMessage(
+      config.adminIds[0],
+      `🚀 <b>GTR · Grand Theft Rat</b> на связи.\n\nГород: ${config.gameUrl}\nОткрой игру кнопкой ниже.`,
+      kb.main,
+    );
+    if (ping.ok) console.log(`📨 Приветствие отправлено владельцу (${config.adminIds[0]})`);
+    else console.log(`ℹ Владельцу не написали: ${ping.message} (нужно один раз нажать /start у бота)`);
+  }
+
   const appUrl = config.gameUrl || config.publicUrl;
   if (/^https:\/\//i.test(appUrl)) {
     const menu = await api.setChatMenuButton(appUrl);

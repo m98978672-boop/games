@@ -1,0 +1,103 @@
+name: GTR bot — публикация и работа
+# Публикует Telegram-бота GTR на раннере GitHub: раннер имеет доступ к
+# api.telegram.org, а песочница агента — нет. Здесь бот реально работает:
+# ставит кнопку Mini App, отвечает на команды (long polling) и держится
+# живым несколько часов, пока прогон не завершится.
+#
+# Запуск:
+#   1) Actions → «GTR bot — публикация и работа» → Run workflow (ветка ниже);
+#   2) автоматически на push в ветку, если меняешь этот файл или код бота.
+# Ветка не переключается: всё живёт на arena/30f31f80-games.
+on:
+  push:
+    branches: [arena/30f31f80-games]
+    paths:
+      - '.github/workflows/gtr-bot.yml'
+      - 'rat-city/bot/**'
+      - 'rat-city/start-bot.mjs'
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: 'Сколько минут держать бота живым (макс 340)'
+        required: false
+        default: '300'
+      install_menu:
+        description: 'Поставить кнопку Mini App «Играть» слева от поля ввода'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gtr-bot
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Проверка токена и публикация кнопки Mini App
+        continue-on-error: true
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          GAME_URL: ${{ vars.GTR_GAME_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${BOT_TOKEN:-}" ]; then
+            echo "::error title=GTR bot::Секрет BOT_TOKEN не задан — этот шаг пропускается."
+            echo "Добавь его: Settings → Secrets and variables → Actions → New repository secret."
+            exit 0
+          fi
+          # Ссылка по умолчанию — опубликованная страница игры на GitHub Pages.
+          export GAME_URL="${GAME_URL:-https://m98978672-boop.github.io/games/rat-city/index.html}"
+          echo "Игра: $GAME_URL"
+          node -e "
+            const { createApi } = await import('./rat-city/bot/src/api.mjs');
+            const api = createApi(process.env.BOT_TOKEN);
+            const me = await api.getMe();
+            if (!me.ok) { console.error('::error title=GTR bot::Telegram не принял токен: ' + me.message); process.exit(1); }
+            console.log('Бот @' + me.result.username + ' на связи');
+            const wantMenu = '${{ inputs.install_menu }}' !== 'false';
+            if (wantMenu) {
+              const menu = await api.setChatMenuButton(process.env.GAME_URL);
+              console.log(menu.ok ? 'Кнопка Mini App установлена: ' + process.env.GAME_URL : 'Кнопка не установлена: ' + menu.message);
+            }
+          " --input-type=module
+
+      - name: Тесты бота (без сети, контрольные)
+        run: node rat-city/bot/tests/bot.test.mjs
+
+      - name: Бот работает (long polling)
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          GAME_URL: ${{ vars.GTR_GAME_URL }}
+          MINUTES: ${{ inputs.minutes }}
+        run: |
+          set -euo pipefail
+          export GAME_URL="${GAME_URL:-https://m98978672-boop.github.io/games/rat-city/index.html}"
+          LIMIT_MIN="${MINUTES:-300}"
+          echo "Держу бота живым ${LIMIT_MIN} мин (лимит GitHub — 6 часов на прогон)"
+          # timeout завершит бота по времени; код 124 — это нормальное завершение.
+          timeout --signal=INT "$(( LIMIT_MIN * 60 ))" node rat-city/bot/src/bot.mjs || code=$?
+          if [ "${code:-0}" != "0" ] && [ "${code:-0}" != "124" ]; then
+            echo "::error title=GTR bot::бот остановился с кодом $code"
+            exit "$code"
+          fi
+          echo "Прогон завершён штатно"
+
+      - name: Итог
+        if: always()
+        run: |
+          echo "### GTR bot" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Бот: @GTR (см. лог шага «Бот работает»)" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Команды: /start /play /choice /daily /profile /top /help" >> "$GITHUB_STEP_SUMMARY"
