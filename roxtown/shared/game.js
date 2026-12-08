@@ -41,6 +41,9 @@
   let nextId = 1;
   const players = new Map();
   const cars = new Map();
+  const wallDamage = new Map(); // cosmetic exterior damage, synchronized to every client
+  let nextWallDamageId = 1;
+  const WALL_DAMAGE_LIMIT = 28;
   let projs = [];
   let hazards = [];
   const pickups = [];
@@ -96,7 +99,7 @@
   map.helipads.forEach((_, i) => spawnHeli(i));
   // the army tank on its street, speedboats at their moorings, and the fire trucks that come out when a car burns.
   // Tank and boats come back to their spot a while after they're wrecked or left lying around.
-  const TANK = S.TANK, BOAT = S.BOAT, FIRE = S.FIRE;
+  const TANK = S.TANK, BOAT = S.BOAT, FIRE = S.FIRE, TOW = S.TOW, REPAIR = S.REPAIR;
   const homeRespawn = [];
   function special(t, x, y, a, extra) {
     return Object.assign({ id: nextId++, t, col: 0, x, y, a, vx: 0, vy: 0, spin: 0, oil: 0, hp: S.CARS[t].hp, driver: 0, drv: false, dead: false, burn: 0, removeAt: 0,
@@ -202,6 +205,215 @@
       } else F.k = botDrive(F, c, tgt.x, tgt.y, 0.7, false);
     }
   }
+  function wallPosition(mark) {
+    const b = map.buildings[mark.bId];
+    if (!b) return null;
+    const x0 = b.x * TILE, y0 = b.y * TILE, x1 = (b.x + b.w) * TILE, y1 = (b.y + b.h) * TILE;
+    const u = Math.max(0, Math.min(1, mark.u));
+    if (mark.face === 0) return { x: x0, y: y1 - (y1 - y0) * u, nx: -1, ny: 0, z: (mark.floor + 0.5) * S.LEVEL };
+    if (mark.face === 1) return { x: x1, y: y0 + (y1 - y0) * u, nx: 1, ny: 0, z: (mark.floor + 0.5) * S.LEVEL };
+    if (mark.face === 2) return { x: x0 + (x1 - x0) * u, y: y0, nx: 0, ny: -1, z: (mark.floor + 0.5) * S.LEVEL };
+    return { x: x1 - (x1 - x0) * u, y: y1, nx: 0, ny: 1, z: (mark.floor + 0.5) * S.LEVEL };
+  }
+  function closestBuildingWall(x, y, z, maxD) {
+    let best = null, bd = maxD;
+    for (const b of map.buildings) {
+      const x0 = b.x * TILE, y0 = b.y * TILE, x1 = (b.x + b.w) * TILE, y1 = (b.y + b.h) * TILE;
+      const candidates = [
+        { face: 0, x: x0, y: Math.max(y0, Math.min(y1, y)), u: (y1 - Math.max(y0, Math.min(y1, y))) / (y1 - y0) },
+        { face: 1, x: x1, y: Math.max(y0, Math.min(y1, y)), u: (Math.max(y0, Math.min(y1, y)) - y0) / (y1 - y0) },
+        { face: 2, x: Math.max(x0, Math.min(x1, x)), y: y0, u: (Math.max(x0, Math.min(x1, x)) - x0) / (x1 - x0) },
+        { face: 3, x: Math.max(x0, Math.min(x1, x)), y: y1, u: (x1 - Math.max(x0, Math.min(x1, x))) / (x1 - x0) },
+      ];
+      for (const q of candidates) {
+        const d = Math.hypot(x - q.x, y - q.y);
+        if (d < bd) { bd = d; best = { b, face: q.face, u: q.u, floor: Math.max(0, Math.min(b.lv - 1, Math.floor(Math.max(0, z || 0) / S.LEVEL))) }; }
+      }
+    }
+    return best && { ...best, d: bd };
+  }
+  function damageBuildingAt(x, y, z, strength, maxD) {
+    const hit = closestBuildingWall(x, y, z, maxD);
+    if (!hit) return null;
+    let mark = null;
+    for (const q of wallDamage.values()) if (q.bId === hit.b.id && q.face === hit.face && Math.abs(q.u - hit.u) < 0.16 && q.floor === hit.floor) { mark = q; break; }
+    if (!mark) {
+      if (wallDamage.size >= WALL_DAMAGE_LIMIT) {
+        const assigned = new Set([...cars.values()].filter((c) => c.repairAI && c.repairAI.kind === 'wall' && c.repairAI.state !== 'leave').map((c) => c.repairAI.target));
+        const stale = [...wallDamage.values()].filter((q) => !assigned.has(q.id)).sort((a, b) => a.at - b.at)[0];
+        if (!stale) return null;
+        wallDamage.delete(stale.id);
+      }
+      mark = { id: nextWallDamageId++, bId: hit.b.id, face: hit.face, u: Math.max(0.03, Math.min(0.97, hit.u)), floor: hit.floor, stage: 0, damage: 0, at: time, hitAt: -99 };
+      wallDamage.set(mark.id, mark);
+    }
+    if (time - mark.hitAt < 0.12) return mark;
+    mark.hitAt = time;
+    mark.damage = Math.min(100, mark.damage + Math.max(4, strength || 0));
+    const old = mark.stage;
+    mark.stage = mark.damage >= 72 ? 3 : mark.damage >= 38 ? 2 : 1;
+    if (mark.stage > old) {
+      ev(['wd', mark.id, mark.bId, mark.face, r3(mark.u), mark.floor, mark.stage]);
+      callRepairVan(mark);
+    }
+    return mark;
+  }
+  function serviceSpawn(t, gx, gy, kind, target) {
+    let spot = null, score = 1e9;
+    const candidates = map.carSpots.slice(), loX = Math.max(0, Math.floor((gx - 1550) / TILE)), hiX = Math.min(map.w - 1, Math.floor((gx + 1550) / TILE));
+    const loY = Math.max(0, Math.floor((gy - 1550) / TILE)), hiY = Math.min(map.h - 1, Math.floor((gy + 1550) / TILE));
+    for (let ty = loY; ty <= hiY; ty++) for (let tx = loX; tx <= hiX; tx++) {
+      if (S.tile(map, tx, ty) !== T.ROAD) continue;
+      const vert = map.roadCols.has(tx), hor = map.roadRows.has(ty);
+      if (vert === hor) continue;
+      if (vert) {
+        const east = map.roadCols.has(tx + 1);
+        candidates.push({ x: (tx + 0.5) * TILE + (east ? -S.KERB : S.KERB), y: (ty + 0.5) * TILE, a: east ? Math.PI / 2 : -Math.PI / 2 });
+      } else {
+        const south = map.roadRows.has(ty + 1);
+        candidates.push({ x: (tx + 0.5) * TILE, y: (ty + 0.5) * TILE + (south ? -S.KERB : S.KERB), a: south ? Math.PI : 0 });
+      }
+    }
+    for (const s of candidates) {
+      if (S.tileW(map, s.x, s.y) !== T.ROAD) continue;
+      const d = Math.hypot(s.x - gx, s.y - gy);
+      if (d < 300 || d > 1550) continue;
+      if (nearAnyone(s.x, s.y, 380)) continue;
+      if ([...cars.values()].some((o) => Math.hypot(o.x - s.x, o.y - s.y) < 82)) continue;
+      const a = Math.atan2(gy - s.y, gx - s.x), probe = { t, x: s.x, y: s.y, a, z: 0 };
+      if (S.carHits(map, probe)) continue;
+      const v = Math.abs(d - 590) + rand() * 20;
+      if (v < score) { score = v; spot = { x: s.x, y: s.y, a }; }
+    }
+    if (!spot) return null;
+    const c = special(t, spot.x, spot.y, spot.a, { col: t === TOW ? 5 : 2, repairAI: { kind, target, state: 'go', k: 0, born: time, workT: 0, away: null } });
+    if (S.carHits(map, c)) return null;
+    cars.set(c.id, c);
+    return c;
+  }
+  function callTowTruck(target) {
+    if (!target || target.t === HELI || target.t === BOAT || target.t === TOW || target.t === REPAIR) return false;
+    const trucks = [...cars.values()].filter((c) => c.repairAI && c.repairAI.kind === 'tow' && !c.dead && c.burn <= 0 && !c.driver);
+    if (trucks.some((c) => c.repairAI.state !== 'leave' && c.repairAI.target === target.id)) { target.towRequested = true; return true; }
+    let truck = trucks.find((c) => c.repairAI.state === 'leave');
+    if (!truck && trucks.length >= 2) return false;
+    if (truck) truck.repairAI = { kind: 'tow', target: target.id, state: 'go', k: 0, born: time, workT: 0, away: null };
+    else truck = serviceSpawn(TOW, target.x, target.y, 'tow', target.id);
+    if (!truck) return false;
+    target.towRequested = true;
+    if (target.dead) target.removeAt = Math.max(target.removeAt || 0, time + 90);
+    return true;
+  }
+  function wallWorkSpot(mark) {
+    const p = wallPosition(mark);
+    if (!p) return { x: 0, y: 0 };
+    let best = null, bd = 220;
+    for (const s of map.carSpots) {
+      if (S.tileW(map, s.x, s.y) !== T.ROAD) continue;
+      const d = Math.hypot(s.x - p.x, s.y - p.y);
+      if (d > bd || [...cars.values()].some((o) => Math.hypot(o.x - s.x, o.y - s.y) < 82)) continue;
+      const probe = { t: REPAIR, x: s.x, y: s.y, a: Math.atan2(p.y - s.y, p.x - s.x), z: 0 };
+      if (S.carHits(map, probe)) continue;
+      best = s; bd = d;
+    }
+    return best ? { x: best.x, y: best.y } : { x: p.x + p.nx * 64, y: p.y + p.ny * 64 };
+  }
+  function assignWallRepair(van, mark) {
+    const g = wallWorkSpot(mark);
+    van.repairAI = { kind: 'wall', target: mark.id, bId: mark.bId, state: 'go', k: 0, born: time, workT: 0, away: null, gx: g.x, gy: g.y };
+  }
+  function callRepairVan(mark) {
+    if (!mark || !wallDamage.has(mark.id)) return false;
+    const vans = [...cars.values()].filter((c) => c.repairAI && c.repairAI.kind === 'wall' && !c.dead && c.burn <= 0 && !c.driver);
+    if (vans.some((c) => c.repairAI.state !== 'leave' && (c.repairAI.target === mark.id || c.repairAI.bId === mark.bId))) return true;
+    let van = vans.find((c) => c.repairAI.state === 'leave');
+    if (!van && vans.length >= 1) return false;
+    if (van) assignWallRepair(van, mark);
+    else {
+      const p = wallPosition(mark);
+      if (!p) return false;
+      van = serviceSpawn(REPAIR, p.x, p.y, 'wall', mark.id);
+      if (!van) return false;
+      assignWallRepair(van, mark);
+    }
+    return true;
+  }
+  function leaveService(c, ai) {
+    if (ai.kind === 'tow') {
+      const target = cars.get(ai.target);
+      if (target) target.towRequested = false;
+    }
+    ai.state = 'leave'; ai.target = 0; ai.bId = 0; ai.workT = 0; ai.away = null; ai.k = 0;
+  }
+  function serviceAway(c, ai) {
+    if (!ai.away) {
+      let best = null, bd = -1;
+      for (const s of map.carSpots) {
+        if (S.tileW(map, s.x, s.y) !== T.ROAD || [...cars.values()].some((o) => o !== c && Math.hypot(o.x - s.x, o.y - s.y) < 78)) continue;
+        const d = Math.hypot(s.x - c.x, s.y - c.y);
+        if (d > bd) { best = s; bd = d; }
+      }
+      ai.away = best ? [best.x, best.y] : [c.x + 900, c.y + 900];
+    }
+    ai.k = botDrive(ai, c, ai.away[0], ai.away[1], 0.62, false);
+    if (time - ai.born > 120 || !nearAnyone(c.x, c.y, 700)) { cars.delete(c.id); ev(['rc', c.id]); }
+  }
+  function stepRepairServices() {
+    for (const c of [...cars.values()]) {
+      const ai = c.repairAI;
+      if (!ai) continue;
+      if (c.dead || c.burn > 0 || c.driver) { leaveService(c, ai); continue; }
+      if (ai.state === 'leave') { serviceAway(c, ai); continue; }
+      if (ai.kind === 'tow') {
+        const target = cars.get(ai.target);
+        if (!target || target === c || (!target.dead && target.hp >= S.carStats(target).hp * 0.82)) { leaveService(c, ai); continue; }
+        const d = Math.hypot(target.x - c.x, target.y - c.y), speed = Math.hypot(c.vx, c.vy), workRange = (S.CARS[c.t].len + S.CARS[target.t].len) * 0.5 + 22;
+        if (ai.state === 'work' && d > workRange + 20) { ai.state = 'go'; ai.workT = 0; }
+        if (ai.state !== 'work' && d < workRange && speed < 55) {
+          ai.state = 'work'; ai.workT = 0; ai.k = 0; c.vx *= 0.3; c.vy *= 0.3; c.a = Math.atan2(target.y - c.y, target.x - c.x);
+        } else if (ai.state === 'go' || d > 130) {
+          const a = Math.atan2(target.y - c.y, target.x - c.x), gap = (S.CARS[c.t].len + S.CARS[target.t].len) * 0.5 + 16;
+          ai.k = botDrive(ai, c, target.x - Math.cos(a) * gap, target.y - Math.sin(a) * gap, 0.78, false);
+        } else { ai.k = 0; c.vx *= 0.72; c.vy *= 0.72; }
+        if (ai.state === 'work') {
+          ai.k = 0; c.vx *= 0.68; c.vy *= 0.68;
+          if (target.burn > 0) { ai.workT = 0; continue; }
+          ai.workT += DT;
+          if (ai.workT >= 3.4) {
+            const oldX = target.x, oldY = target.y, C2 = S.carStats(target);
+            target.dead = false; target.flat = 0; target.burn = 0; target.hp = Math.max(target.hp, C2.hp * 0.88);
+            target.removeAt = 0; target.vx = 0; target.vy = 0; target.spin = 0; target.dmgStage = 0; target.towRequested = false;
+            ev(['vr', target.id, r1(oldX), r1(oldY)]);
+            leaveService(c, ai);
+          }
+        }
+      } else {
+        const mark = wallDamage.get(ai.target);
+        if (!mark) { leaveService(c, ai); continue; }
+        const p = wallPosition(mark);
+        if (!p) { leaveService(c, ai); continue; }
+        const d = Math.hypot(ai.gx - c.x, ai.gy - c.y), speed = Math.hypot(c.vx, c.vy);
+        if (ai.state === 'go' && d < 38 && speed < 55) { ai.state = 'work'; ai.workT = 0; ai.k = 0; }
+        if (ai.state === 'go') ai.k = botDrive(ai, c, ai.gx, ai.gy, 0.68, false);
+        else {
+          ai.k = 0; c.vx *= 0.68; c.vy *= 0.68; c.a = Math.atan2(p.y - c.y, p.x - c.x); ai.workT += DT;
+          if (ai.workT >= 3.2) {
+            wallDamage.delete(mark.id);
+            ev(['wr', mark.id, mark.bId, mark.face, r3(mark.u), mark.floor, r1(p.x), r1(p.y)]);
+            leaveService(c, ai);
+          }
+        }
+      }
+    }
+    const activeWall = [...cars.values()].some((c) => c.repairAI && c.repairAI.kind === 'wall' && c.repairAI.state !== 'leave');
+    if (!activeWall && wallDamage.size && tick % 30 === 0) {
+      const next = [...wallDamage.values()].sort((a, b) => a.at - b.at)[0];
+      callRepairVan(next);
+    }
+    if (tick % 30 === 0) for (const target of cars.values()) {
+      if (!target.towRequested && target.t !== HELI && target.t !== BOAT && target.t !== TOW && target.t !== REPAIR && (target.dead || target.hp < S.carStats(target).hp * 0.5)) { callTowTruck(target); break; }
+    }
+  }
   function stepHomeRespawn() {
     for (let i = homeRespawn.length - 1; i >= 0; i--) {
       const r = homeRespawn[i], s = r.kind === 'tank' ? map.tankSpot : map.boats[r.i];
@@ -244,7 +456,7 @@
     for (const d of duels.values()) busy.add(d.car);
     for (const p of players.values()) if (p.cuff && time < p.cuff.until) busy.add(p.cuff.car);
     for (const c of cars.values()) {
-      if (c.driver || c.ai || c.fireAI || busy.has(c.id) || c.dead || c.t === HELI) { c.usedT = time; c.fadeAt = 0; continue; }
+      if (c.driver || c.ai || c.fireAI || c.repairAI || busy.has(c.id) || c.dead || c.t === HELI) { c.usedT = time; c.fadeAt = 0; continue; }
       if (!(c.lastDriverT > -50 || c.cop || c.wasTraffic)) continue; // never moved: still a parked car
       const last = Math.max(c.lastDriverT, c.usedT || 0);
       if (!c.fadeAt && time - last > ABANDON) c.fadeAt = time;
@@ -362,28 +574,36 @@
     if (c.up & S.UP.ARMOR) dmg *= 0.6;
     c.hp -= dmg;
     if (c.ai && atk && c.hp < S.carStats(c).hp * 0.6) { const a = players.get(atk); bailOut(c, a && a.ped); }
+    const maxHp = S.carStats(c).hp, tier = c.hp < maxHp * 0.25 ? 3 : c.hp < maxHp * 0.5 ? 2 : c.hp < maxHp * 0.8 ? 1 : 0;
+    if (tier > (c.dmgStage || 0)) { c.dmgStage = tier; ev(['cd', c.id, r1(c.x), r1(c.y), r3(c.a), tier, 0, c.t, c.col]); }
+    if (tier >= 2 && !c.towRequested) callTowTruck(c);
     if (c.hp <= 0 && c.burn <= 0) { c.burn = 5; c.burnT = 0; c.douse = 0; ev(['cf', c.id]); callFireTruck(c); } // on fire: 5 s to get out (or away), and the fire brigade's on its way
     if (c.hp < -100) explodeCar(c);
   }
   function squash(c, tk) {
     const atk = tk.driver || 0;
-    c.flat = 1; c.dead = true; c.burn = 0; c.hp = -1; c.removeAt = time + 40; c.cws = [0, 0, 0, 0]; c.vx = 0; c.vy = 0; c.spin = 0; c.ai = null; c.siren = 0;
+    c.flat = 1; c.dead = true; c.burn = 0; c.hp = -1; c.removeAt = time + 40; c.cws = [0, 0, 0, 0]; c.vx = 0; c.vy = 0; c.spin = 0; c.ai = null; c.siren = 0; c.dmgStage = 4;
     if (c.driver) { const d = players.get(c.driver); c.driver = 0; if (d) killPlayer(d, atk, 20); }
     if (atk) { const a = players.get(atk); if (a) a.score += 100; }
     tk.vx *= 0.8; tk.vy *= 0.8;
     ev(['cr', c.id, r1(c.x), r1(c.y), atk]);
+    ev(['cd', c.id, r1(c.x), r1(c.y), r3(c.a), 4, 1, c.t, c.col]);
+    callTowTruck(c);
     ev(['b', r1(c.x), r1(c.y), 400]);
   }
   function explodeCar(c) {
     if (c.dead) return;
-    c.dead = true; c.burn = 0; c.removeAt = time + 30; c.cws = [0, 0, 0, 0];
+    c.dead = true; c.burn = 0; c.removeAt = time + 30; c.cws = [0, 0, 0, 0]; c.dmgStage = 4;
     c.vx *= 0.4; c.vy *= 0.4; c.spin = (rand() - 0.5) * 3;
     const atk = c.lastAtk && time - c.lastAtkT < 10 ? c.lastAtk : 0;
     if (c.driver) { const d = players.get(c.driver); c.driver = 0; if (d) killPlayer(d, atk, 24); }
+    ev(['cd', c.id, r1(c.x), r1(c.y), r3(c.a), 4, 1, c.t, c.col]);
+    callTowTruck(c);
     explosion(c.x, c.y, 135, 120, atk, c.id, 0.5); // a car going up is scary, but not a guaranteed kill for bystanders
   }
   function explosion(x, y, R, D, owner, srcCar, pedMul = 1, ez = 0, rocket = false) {
     ev(['x', r1(x), r1(y), R]);
+    if (ez < 60) damageBuildingAt(x, y, ez, Math.max(10, D * 0.45), R * 0.72 + 28);
     const PR = R * (pedMul < 1 ? 0.85 : 1);
     for (const q of players.values()) {
       if (!q.alive || q.ped.car) continue;
@@ -434,11 +654,11 @@
   }
   function hitscan(p, ox, oy, a, range, dmg, w, ignoreCar, sz = 0) {
     const dx = Math.cos(a), dy = Math.sin(a);
-    let best = range, kind = 0, hit = null;
+    let best = range, kind = 0, hit = null, wallX = ox, wallY = oy;
     const wall = (x, y) => S.heightAt(map, x, y) > sz + 10;
     if (!p.copN) noticeShot(p, ox, oy);
     if (wall(ox, oy)) { best = 0; kind = 3; }
-    else for (let t = 6; t < range; t += 6) if (wall(ox + dx * t, oy + dy * t)) { best = t; kind = 3; break; }
+    else for (let t = 6; t < range; t += 6) if (wall(ox + dx * t, oy + dy * t)) { best = t; kind = 3; wallX = ox + dx * t; wallY = oy + dy * t; break; }
     const back = shotBack(p);
     if (sz <= 20) for (const n of npcs.values()) {
       if (p.copN && n.kind === 1) continue;
@@ -464,6 +684,7 @@
     if (kind === 1) { damagePed(hit, dmg, p.id, w); hit.ped.kx += dx * 40; hit.ped.ky += dy * 40; }
     if (kind === 2) damageCar(hit, dmg * 0.6, p.id);
     if (kind === 4) { damageNpc(hit, dmg, p.id, w); hit.kx += dx * 40; hit.ky += dy * 40; }
+    if (kind === 3) damageBuildingAt(wallX, wallY, sz, dmg * 0.55, 34);
     ev(['s', r1(ox), r1(oy), r1(ox + dx * best), r1(oy + dy * best), kind === 4 ? 1 : kind, w, p.id || 0]);
   }
   function coneTargets(p, ox, oy, a, range, cone, ownCar, sz = 0) {
@@ -808,7 +1029,7 @@
     }
     let best = null, bd = 1e9;
     for (const c of cars.values()) {
-      if (c.dead || c.burn > 0 || c.duel || (only && c !== only)) continue;
+      if (c.dead || c.burn > 0 || c.duel || c.repairAI || (only && c !== only)) continue;
       // heights: you can jack a car while you're in the middle of a jump, or grab one that's jumping past you, but
       // not one up on a roof while you're down in the street (the helicopter on its roof needs you up there)
       const dz = (ped.z || 0) - (c.z || 0);
@@ -860,17 +1081,35 @@
     if (d === 0) return map.roadRows.has(y) && map.roadRows.has(y - 1); // eastbound: the south half
     return map.roadRows.has(y) && map.roadRows.has(y + 1); //              westbound: the north half
   }
+  function trafficRouteEnds(x, y, d) {
+    const [dx, dy] = DIRS[d];
+    for (let n = 0; n < Math.max(map.w, map.h); n++) {
+      if (junction(x, y)) return false;
+      if (!laneOk(x, y, d)) return true;
+      x += dx; y += dy;
+    }
+    return true;
+  }
   function planTraffic(c) {
     const ai = c.ai, d = ai.d, [dx, dy] = DIRS[d], x = ai.tx, y = ai.ty, nx = x + dx, ny = y + dy;
     const opt = [];
     if (junction(nx, ny)) {
       const r = (d + 1) % 4, l = (d + 3) % 4, [rx, ry] = DIRS[r], [lx, ly] = DIRS[l], mx = nx + dx, my = ny + dy;
-      if (junction(mx, my) && laneOk(mx + dx, my + dy, d) && !junction(mx + dx, my + dy)) opt.push([3, [[nx, ny, d], [mx, my, d], [mx + dx, my + dy, d]]]);
-      if (laneOk(nx + rx, ny + ry, r) && !junction(nx + rx, ny + ry)) opt.push([2, [[nx, ny, d], [nx + rx, ny + ry, r]]]);
-      if (junction(mx, my) && junction(mx + lx, my + ly) && laneOk(mx + 2 * lx, my + 2 * ly, l) && !junction(mx + 2 * lx, my + 2 * ly)) opt.push([2, [[nx, ny, d], [mx, my, d], [mx + lx, my + ly, l], [mx + 2 * lx, my + 2 * ly, l]]]);
+      const choices = [];
+      if (junction(mx, my) && laneOk(mx + dx, my + dy, d) && !junction(mx + dx, my + dy)) {
+        const path = [[nx, ny, d], [mx, my, d], [mx + dx, my + dy, d]];
+        choices.push([3, path]);
+      }
+      if (laneOk(nx + rx, ny + ry, r) && !junction(nx + rx, ny + ry)) choices.push([2, [[nx, ny, d], [nx + rx, ny + ry, r]]]);
+      if (junction(mx, my) && junction(mx + lx, my + ly) && laneOk(mx + 2 * lx, my + 2 * ly, l) && !junction(mx + 2 * lx, my + 2 * ly)) {
+        choices.push([2, [[nx, ny, d], [mx, my, d], [mx + lx, my + ly, l], [mx + 2 * lx, my + 2 * ly, l]]]);
+      }
+      // Don't commit to a waterfront dead end when this junction offers a route that reaches another junction.
+      const open = choices.filter((o) => { const end = o[1][o[1].length - 1]; return !trafficRouteEnds(end[0], end[1], end[2]); });
+      for (const o of open.length ? open : choices) opt.push(o);
     } else if (laneOk(nx, ny, d)) opt.push([1, [[nx, ny, d]]]);
     if (!opt.length) {
-      // dead end (a river, the harbour): swing over into the other lane and head back
+      // Fallback for a terminal segment: swing into the other lane and head back.
       const u = (d + 2) % 4, [lx, ly] = DIRS[(d + 3) % 4];
       if (laneOk(x + lx, y + ly, u)) opt.push([1, [[x + lx, y + ly, u], [x + lx - dx, y + ly - dy, u]]]);
     }
@@ -887,14 +1126,16 @@
     if (!ai.path.length) { ai.k = 0; return; }
     const [tx, ty, td] = ai.path[0];
     const px = (tx + 0.5) * TILE, py = (ty + 0.5) * TILE;
-    if (Math.hypot(px - c.x, py - c.y) < 30) { ai.tx = tx; ai.ty = ty; ai.d = td; ai.path.shift(); if (!ai.path.length) planTraffic(c); }
-    // aim at the lane ahead: the next tile, eased towards the one after it
+    const sx = Math.sign(tx - ai.tx), sy = Math.sign(ty - ai.ty), dx = c.x - px, dy = c.y - py;
+    const passed = (sx || sy) && dx * sx + dy * sy > 0 && Math.abs(dx * sy - dy * sx) < TILE * 0.85;
+    if (Math.hypot(px - c.x, py - c.y) < 30 || passed) { ai.tx = tx; ai.ty = ty; ai.d = td; ai.path.shift(); if (!ai.path.length) planTraffic(c); }
+    // ease toward the following waypoint only on the same heading; blending across a turn cuts the corner
     const nxt = ai.path[0] || [tx, ty, td], aft = ai.path[1];
     // keep a little left of the lane's middle (towards the centre line), or well over it while passing something parked
     if (ai.swerve > 0) ai.swerve -= DT;
-    const lane = (e) => { const [lx, ly] = DIRS[(e[2] + 3) % 4], o = ai.swerve > 0 ? 50 : 8; return [(e[0] + 0.5) * TILE + lx * o, (e[1] + 0.5) * TILE + ly * o]; };
+    const lane = (e) => { const [lx, ly] = DIRS[(e[2] + 3) % 4], o = ai.swerve > 0 ? 8 + 26 * Math.min(1, ai.swerve) : 8; return [(e[0] + 0.5) * TILE + lx * o, (e[1] + 0.5) * TILE + ly * o]; };
     let [ax, ay] = lane(nxt);
-    if (aft && Math.hypot(ax - c.x, ay - c.y) < 70) { const [bx, by] = lane(aft); ax = (ax + bx) / 2; ay = (ay + by) / 2; }
+    if (aft && nxt[2] === aft[2] && Math.hypot(ax - c.x, ay - c.y) < 70) { const [bx, by] = lane(aft); ax = (ax + bx) / 2; ay = (ay + by) / 2; }
     const ca = Math.cos(c.a), sa = Math.sin(c.a), v = c.vx * ca + c.vy * sa;
     const da = S.angDiff(Math.atan2(ay - c.y, ax - c.x), c.a);
     if (v > 4 || v < -4) { if (da > 0.06) k |= K.RIGHT; else if (da < -0.06) k |= K.LEFT; }
@@ -916,6 +1157,7 @@
     for (const n of npcs.values()) if (Math.abs(n.x - c.x) < 200 && Math.abs(n.y - c.y) < 200) { const b = ahead(n.x, n.y, 9); if (b < block) { block = b; byPlayer = false; ai.bk = 'npc'; } }
     if (block < 1e9) want = Math.min(want, Math.max(0, (block - C.len / 2 - 8) * 2.2));
     if (ai.swerve > 0 && !byPlayer && block > C.len / 2 - 2) want = Math.max(want, 45); // creep out round it
+    if (ai.swerve > 0) want = Math.min(want, 105); // move aside without carrying that speed into the kerb
     if (want < 20 && v < 10) {
       ai.wait += DT;
       if (ai.bk !== 'traffic' && ai.wait > 1.4 && time > ai.horn) { ai.horn = time + 2.5 + rand() * 3; ev(['h', c.id]); }
@@ -963,7 +1205,7 @@
       const tx = Math.floor((p.x + Math.cos(ang) * dist) / TILE), ty = Math.floor((p.y + Math.sin(ang) * dist) / TILE);
       if (!roadT(tx, ty) || junction(tx, ty)) continue;
       let d = -1;
-      for (let k = 0; k < 4; k++) if (laneOk(tx, ty, k)) { d = k; break; }
+      for (let k = 0; k < 4; k++) if (laneOk(tx, ty, k) && !trafficRouteEnds(tx, ty, k)) { d = k; break; }
       if (d < 0) continue;
       const x = (tx + 0.5) * TILE, y = (ty + 0.5) * TILE;
       if (nearAnyone(x, y, 520)) continue;
@@ -1456,7 +1698,7 @@
     const ped = b.ped;
     let best = null, bd = maxD;
     for (const q of cars.values()) {
-      if (q.dead || q.burn > 0 || q.t === HELI || q.t === BOAT || q.duel || (q.z || 0) > 2) continue;
+      if (q.dead || q.burn > 0 || q.t === HELI || q.t === BOAT || q.duel || q.repairAI || (q.z || 0) > 2) continue;
       if (q.driver || (q.ai && !(traffic && Math.hypot(q.vx, q.vy) < 140))) continue;
       const d = Math.hypot(q.x - ped.x, q.y - ped.y);
       if (d < bd) { bd = d; best = q; }
@@ -2613,23 +2855,30 @@
     if (tick % 30 === 3) stepHeliRespawn();
     if (tick % 30 === 9) stepHomeRespawn();
     stepFireTrucks();
+    stepRepairServices();
 
     for (const c of [...cars.values()]) {
       const drv = c.driver ? players.get(c.driver) : null;
       c.drv = !!(drv && drv.alive);
-      if (c.ai || c.fireAI || c.copAI) c.drv = true;
+      if (c.ai || c.fireAI || c.copAI || c.repairAI) c.drv = true;
       const grounded = !S.carAir(map, c);
       // the tank's and the boat's guns sit on a turret: hold Tab and Left/Right turn it (all the way round if you like)
       if ((c.t === TANK || c.t === BOAT || c.t === FIRE) && drv && (drv.curK & K.TUR)) {
         const dir = (drv.curK & K.RIGHT ? 1 : 0) - (drv.curK & K.LEFT ? 1 : 0);
         if (dir) c.tur = ((((c.tur || 0) + dir * S.TUR_SPEED * DT) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
       }
-      const imp = S.stepCar(map, c, drv ? drv.curK : c.ai ? c.ai.k : c.fireAI ? c.fireAI.k : c.copAI ? c.copAI.k : 0, DT);
+      const imp = S.stepCar(map, c, drv ? drv.curK : c.ai ? c.ai.k : c.fireAI ? c.fireAI.k : c.copAI ? c.copAI.k : c.repairAI ? c.repairAI.k : 0, DT);
       if (grounded && c.vz > 0 && c.t !== HELI) ev(['cj', c.id, r1(c.x), r1(c.y)]); // off a ramp
       if (c.t === HELI && drv && drv.alive && (drv.curK & K.HAND) && !(drv.prevHand) && (c.hm === 1 || c.hm === 2)) { exitCar(drv, false); ev(['e', drv.id, 0]); } // Space: jump out with a parachute
       if (drv) drv.prevHand = !!(drv.curK & K.HAND);
       if (c.t === HELI) { stepHeliLife(c, drv); if (!cars.has(c.id)) continue; }
-      if (imp > 160) damageCar(c, (imp - 160) * 0.1, 0);
+      if (imp > 160) {
+        damageCar(c, (imp - 160) * 0.1, 0);
+        if (imp > 250) {
+          const C = S.CARS[c.t], wx = c.x + Math.cos(c.a) * (C.len / 2 + 6), wy = c.y + Math.sin(c.a) * (C.len / 2 + 6);
+          if (S.tileW(map, wx, wy) === T.BUILD) damageBuildingAt(wx, wy, c.z || 0, (imp - 160) * 0.12, 64);
+        }
+      }
       if (drv && drv.alive) { drv.ped.x = c.x; drv.ped.y = c.y; drv.ped.a = c.a; }
       if (c.burn > 0) { c.burn -= DT; if (c.burn <= 0) explodeCar(c); }
       if (S.deepWater(map, c.x, c.y) && !(c.z > 0) && c.t !== HELI && c.t !== BOAT) {
@@ -2727,7 +2976,7 @@
           if (A.t === TANK && B.t !== TANK) damageCar(B, S.carStats(B).hp * 0.35, A.driver || 0);
           if (B.t === TANK && A.t !== TANK) damageCar(A, S.carStats(A).hp * 0.35, B.driver || 0);
         }
-        if (imp > 90) ev(['b', r1(cx), r1(cy), Math.round(imp)]);
+        if (imp > 90) ev(['b', r1(cx), r1(cy), Math.round(imp), A.id, B.id]);
       }
     }
     // car vs ped
@@ -3098,7 +3347,8 @@
     for (const c of cars.values()) {
       const C2 = S.carStats(c);
       const tier = c.dead ? 0 : c.hp < C2.hp * 0.25 ? 3 : c.hp < C2.hp * 0.5 ? 2 : c.hp < C2.hp * 0.8 ? 1 : 0;
-      const fl = (c.dead ? 1 : 0) | (c.flat ? 4096 : 0) | (c.burn > 0 ? 2 : 0) | (!c.dead && c.hp < C2.hp * 0.4 ? 4 : 0) | (c.oil > 0 ? 8 : 0) | (tier << 4) | (c.siren && !c.dead ? 64 : 0) | (c.t === HELI && c.hm >= 1 && c.hm <= 3 ? 128 : 0) | (c.hm === 3 ? 256 : 0) | (c.fadeAt ? 512 : 0) | (c.t === HELI && c.rh && c.hm !== 3 && c.hm !== 4 ? 8192 : 0);
+      const serviceWorking = c.repairAI && c.repairAI.state === 'work' && (c.repairAI.kind === 'wall' || (() => { const q = cars.get(c.repairAI.target); return q && q.burn <= 0; })());
+      const fl = (c.dead ? 1 : 0) | (c.flat ? 4096 : 0) | (c.burn > 0 ? 2 : 0) | (!c.dead && c.hp < C2.hp * 0.4 ? 4 : 0) | (c.oil > 0 ? 8 : 0) | (tier << 4) | (c.siren && !c.dead ? 64 : 0) | (c.t === HELI && c.hm >= 1 && c.hm <= 3 ? 128 : 0) | (c.hm === 3 ? 256 : 0) | (c.fadeAt ? 512 : 0) | (c.t === HELI && c.rh && c.hm !== 3 && c.hm !== 4 ? 8192 : 0) | (serviceWorking ? 16384 : 0);
       const drv = c.driver ? players.get(c.driver) : null;
       const fl2 = fl | (drv && drv.ride ? Math.min(3, drv.ride.length) << 10 : 0); // passengers
       C.push([c.id, c.t, c.col, r1(c.x), r1(c.y), r3(c.a), r1(c.vx), r1(c.vy), fl2, c.driver, drv ? drv.curK & (K.HAND | K.UP | K.DOWN) : c.ai ? c.ai.k & (K.UP | K.DOWN) : 0, (c.up & 7) | (c.t !== HELI && cwSel(c) >= 0 ? 8 : 0), r1(c.z || 0), c.tur ? r3(c.tur) : 0]);
@@ -3121,7 +3371,8 @@
       g.br = [];
       for (const b of brawls.values()) { const row = [b.id, r1(b.x), r1(b.y), b.r, b.car, Math.max(0, Math.ceil(BR.TIME - (time - b.t0)))]; for (const m of b.m.values()) row.push(m.p.id, Math.round(m.hp), m.st); g.br.push(row); }
     }
-    const base = { t: 's', tm: Math.round(time * 1000), P, C, PR, N, pk: pickups.map((p) => (p.active ? 1 : 0)).join(''), ev: events, g };
+    const wd = [...wallDamage.values()].map((q) => [q.id, q.bId, q.face, r3(q.u), q.floor, q.stage]);
+    const base = { t: 's', tm: Math.round(time * 1000), P, C, PR, N, wd, pk: pickups.map((p) => (p.active ? 1 : 0)).join(''), ev: events, g };
     if (tick % 30 === 0) base.sb = [...players.values()].map((p) => [p.id, p.frags, p.deaths, p.score, p.ping || 0, p.story ? p.story.mission : 0, p.story ? S.STORY.phaseCode(p.story.phase) : 0, p.story ? S.STORY.statusCode(p.story.status) : 0, p.story ? p.story.revision : 0]);
     // full-precision personal state for every human (used by local senders and the room host)
     const mes = [];
@@ -3137,7 +3388,7 @@
       }
       mes.push({ p, me, a: p.lastSeq + (p.guessed || 0) }); // ticks played on a guess count as done
     }
-    if (opts.onSnap) opts.onSnap({ tm: base.tm, P, C, PR, N, pk: base.pk, ev: events, g, sb: [...players.values()].map((p) => [p.id, p.frags, p.deaths, p.score, p.ping || 0, p.story ? p.story.mission : 0, p.story ? S.STORY.phaseCode(p.story.phase) : 0, p.story ? S.STORY.statusCode(p.story.status) : 0, p.story ? p.story.revision : 0]), mes });
+    if (opts.onSnap) opts.onSnap({ tm: base.tm, P, C, PR, N, wd, pk: base.pk, ev: events, g, sb: [...players.values()].map((p) => [p.id, p.frags, p.deaths, p.score, p.ping || 0, p.story ? p.story.mission : 0, p.story ? S.STORY.phaseCode(p.story.phase) : 0, p.story ? S.STORY.statusCode(p.story.status) : 0, p.story ? p.story.revision : 0]), mes });
     events = [];
     delete base.C; delete base.PR; delete base.N;
     const head = JSON.stringify(base).slice(0, -1);
@@ -3242,6 +3493,9 @@
     botInfo() { return { b: FILL_BOTS, k: BOT_SKILL }; },
     // for tests: start a fist fight between two players over the nearest free car
     get brawls() { return brawls; },
+    get wallDamage() { return wallDamage; },
+    _damageCar(id, dmg, atk = 0) { const c = cars.get(id); if (c) damageCar(c, dmg, atk); },
+    _damageBuilding(bId, face, u, floor, strength) { const mark = { bId, face, u, floor }; const p = wallPosition(mark); return p ? damageBuildingAt(p.x + p.nx * 3, p.y + p.ny * 3, p.z, strength, 18) : null; },
     _copDuel(pid) { const A = players.get(pid); if (![...npcs.values()].some((x) => x.kind === 1)) { A.heat = 200; for (let i = 0; i < 3; i++) spawnCop(A); } let n = null, bd = 1e9; for (const x of npcs.values()) if (x.kind === 1 && !x.duel) { const dd = Math.hypot(x.x - A.ped.x, x.y - A.ped.y); if (dd < bd) { bd = dd; n = x; } } let c = null; bd = 1e9; for (const x of cars.values()) { if (x.dead || x.duel || x.driver || x.t === HELI || x.t === BOAT) continue; const dd = Math.hypot(x.x - A.ped.x, x.y - A.ped.y); if (dd < bd) { bd = dd; c = x; } } if (n && c) { n.x = c.x + 20; n.y = c.y; startDuel(A, copFighter(n), c); return n.id; } return 0; },
     _brawlJoin(bid, pid) { const b = brawls.get(bid), q = players.get(pid); if (b && q) brawlJoin(b, q); },
     _duel(a, b) { const A = players.get(a), B = players.get(b); let c = null, bd = 1e9; for (const x of cars.values()) { if (x.dead || x.duel || x.driver || x.t === HELI || x.t === BOAT) continue; const dd = Math.hypot(x.x - A.ped.x, x.y - A.ped.y); if (dd < bd) { bd = dd; c = x; } } if (A && B && c) startDuel(A, B, c); },

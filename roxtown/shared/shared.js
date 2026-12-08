@@ -67,11 +67,15 @@
     { name: 'TANK', h: 22, kind: 'tank', len: 64, wid: 36, max: 220, acc: 170, rev: 110, turn: 1.7, grip: 10, hp: 2400, mass: 7 },
     { name: 'SPEEDBOAT', h: 12, kind: 'boat', len: 54, wid: 22, max: 440, acc: 300, rev: 120, turn: 2.1, grip: 2.4, hp: 420, mass: 1.2 },
     { name: 'FIRE TRUCK', h: 30, kind: 'firetruck', len: 80, wid: 30, max: 360, acc: 240, rev: 110, turn: 1.8, grip: 6.5, hp: 900, mass: 3 },
+    { name: 'TOW TRUCK', h: 22, kind: 'towtruck', len: 70, wid: 28, max: 285, acc: 190, rev: 95, turn: 2, grip: 6, hp: 620, mass: 2.2 },
+    { name: 'REPAIR VAN', h: 25, kind: 'repairvan', len: 58, wid: 27, max: 320, acc: 215, rev: 110, turn: 2.1, grip: 6.2, hp: 520, mass: 1.8 },
   ];
   S.HELI = 9; // index of the helicopter in S.CARS
   S.TANK = 10; // the army tank: one per city
   S.BOAT = 11; // speedboats with a minigun, on the water (and under the bridges)
   S.FIRE = 12; // fire trucks: they come when a car's burning
+  S.TOW = 13; // the tow truck: recovers wrecks and badly damaged cars
+  S.REPAIR = 14; // repair vans: crews patch damaged exterior walls
   // car upgrades, found on some cars around the city
   S.UP = { TURBO: 1, ARMOR: 2, GRIP: 4, ARMED: 8 };
   S.UP_NAMES = [[1, 'TURBO'], [2, 'ARMOUR'], [4, 'SPORT GRIP'], [8, 'MOUNTED WEAPON']];
@@ -103,7 +107,7 @@
   // the JavaScript engine, so a server and a browser would build different cities from the same seed.
   S.shuffle = (a, R) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; };
   // bumped with every release: a server still running older code builds a different city, so the page warns
-  S.VERSION = '2026.12.07g';
+  S.VERSION = '2026.12.07j';
   S.SEA = 15; // open water plus a six-tile wooded/wetland fringe around the city
   S.genMap = function (seed, o) {
     o = o || {};
@@ -183,18 +187,18 @@
         const colsX = shuffle(cx.roads.filter((c2, k) => k > 0 && k < kx && !bCols.has(c2) && get(c2, ry - 1) === T.ROAD && get(c2, ry + 2) === T.ROAD)).slice(0, nJ);
         for (const c2 of colsX) { ramps.push({ x: c2, y: ry - 1, d: 1 }); ramps.push({ x: c2 + 1, y: ry + 2, d: 3 }); }
       }
-      // Keep road ends as deliberate waterfront dead ends; ramps provide optional jumps, while bridges are the safe crossings.
-      const rampRows = new Set(rowsX), rampCols = new Set();
-      for (const r of ramps) if (r.d === 1 || r.d === 3) rampCols.add(r.d === 1 ? r.x : r.x - 1);
+      // Mark both lanes at each waterfront end; a jump ramp replaces only the lane it occupies.
+      const rampKeys = new Set(ramps.map((r) => r.y * W + r.x));
+      const addRiverEnd = (x, y, d) => {
+        if (get(x, y) === T.ROAD && !rampKeys.has(y * W + x)) riverEnds.push({ x, y, d });
+      };
       for (const r of cy.roads) {
-        if (r === ry || bRows.has(r) || rampRows.has(r)) continue;
-        if (get(rx - 1, r + 1) === T.ROAD) riverEnds.push({ x: rx - 1, y: r + 1, d: 0 });
-        if (get(rx + 2, r) === T.ROAD) riverEnds.push({ x: rx + 2, y: r, d: 2 });
+        if (r === ry || bRows.has(r)) continue;
+        for (const y of [r, r + 1]) { addRiverEnd(rx - 1, y, 0); addRiverEnd(rx + 2, y, 2); }
       }
       if (islands > 1) for (const c2 of cx.roads) {
-        if (c2 + 1 >= rx || bCols.has(c2) || rampCols.has(c2)) continue;
-        if (get(c2, ry - 1) === T.ROAD) riverEnds.push({ x: c2, y: ry - 1, d: 1 });
-        if (get(c2 + 1, ry + 2) === T.ROAD) riverEnds.push({ x: c2 + 1, y: ry + 2, d: 3 });
+        if (c2 + 1 >= rx || bCols.has(c2)) continue;
+        for (const x of [c2, c2 + 1]) { addRiverEnd(x, ry - 1, 1); addRiverEnd(x, ry + 2, 3); }
       }
     }
 
@@ -216,7 +220,7 @@
       const lv = 1 + Math.floor(Math.pow(R(), 1.6) * 5);
       for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) heights[j * W + i] = lv * S.LEVEL;
       const useRoll = R(), use = useRoll < 0.58 ? 'home' : useRoll < 0.82 ? 'work' : 'leisure';
-      buildings.push({ x, y, w, h, lv, st: Math.floor(R() * 8), sd: Math.floor(R() * 1e6), use });
+      buildings.push({ id: buildings.length, x, y, w, h, lv, st: Math.floor(R() * 8), sd: Math.floor(R() * 1e6), use });
     }
     function split(x, y, w, h, d) {
       if (w <= 0 || h <= 0) return;
