@@ -8,7 +8,7 @@
     "bridge": "shared/engine.js",
     "bootstrap": "shared/engine-bootstrap.js",
     "modules": 82,
-    "sections": 35
+    "sections": 36
   },
   "rules": [
     "Каждый раздел Games подключает движок через ../shared/engine.js (или shared/engine.js в корне).",
@@ -272,6 +272,14 @@
       "engine": "../shared/engine.js",
       "badge": "auto",
       "note": "AfterDark 18+ — быстрый видеокаталог: поиск, превью, плеер, localStorage-библиотека"
+    },
+    {
+      "id": "roxtown",
+      "path": "roxtown/index.html",
+      "kind": "game",
+      "engine": "../shared/engine.js",
+      "badge": "topbar",
+      "note": "RoxTown Carnage — полный MIT-порт: Canvas 2D, полиция, боты, машины, соло и Node.js/WebSocket-мультиплеер"
     },
     {
       "id": "rat-city",
