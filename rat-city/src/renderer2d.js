@@ -1,11 +1,11 @@
 /* ============================================================
    GTR — рендерер 2D-города (src/renderer2d.js)
    ------------------------------------------------------------
-   Игровой цикл использует top-down blockout общей карты мира:
-   кубические кварталы с процедурной геометрической фактурой, большой
-   landmark-куб, дороги, деревья, машины и крысы с направлением.
-   Старая боковая проекция render() оставлена только для регрессионных
-   тестов и архивного рендера; игровой интерфейс и цикл её не вызывают.
+   Основная сцена рисует векторную перерисовку Anywhere City, автоматически
+   трассированную из исходного плана: кварталы, крыши, каналы и уличная сетка
+   остаются отдельными масштабируемыми контурами; сверху идут игровые акторы.
+   Процедурный blockout и старая боковая проекция оставлены как fallback
+   и для регрессионных тестов.
 
    Все активные объекты используют общие координаты, сиды, POI и сеть.
    Масштаб карты постоянен во время движения; камера прокручивается
@@ -61,28 +61,49 @@
     var minimapBaseCache = new WeakMap();
     var gta2MapImage = null;
     var gta2MapFailed = false;
+    var gta2GameplayMapImage = null;
+    var gta2GameplayMapFailed = false;
+    var gta2CollisionImage = null;
+    var gta2CollisionFailed = false;
     var gta2MapCollision = null;
+    var topDownTexturesRequested = false;
+    var topDownTextureImages = Object.create(null);
+    var topDownTextureTiles = Object.create(null);
+    var topDownTexturePatterns = Object.create(null);
+    var TOPDOWN_TEXTURES = {
+      asphalt: 'assets/texture-asphalt.webp',
+      grass: 'assets/texture-grass.webp',
+      rooftop: 'assets/texture-rooftop.webp',
+      sidewalk: 'assets/texture-sidewalk.webp',
+    };
 
     function buildGta2CollisionMask(image) {
       var doc = root && root.document;
       if (!doc || typeof doc.createElement !== 'function') return;
       try {
         var raster = doc.createElement('canvas');
-        raster.width = image.naturalWidth || image.width;
-        raster.height = image.naturalHeight || image.height;
+        var sourceWidth = image.naturalWidth || image.width;
+        var sourceHeight = image.naturalHeight || image.height;
+        // The source-aligned collision atlas uses reference dimensions; keep
+        // collision tests at its native 1024x1027 footprint.
+        var collisionScale = Math.min(1, 1027 / Math.max(sourceWidth, sourceHeight));
+        raster.width = Math.max(1, Math.round(sourceWidth * collisionScale));
+        raster.height = Math.max(1, Math.round(sourceHeight * collisionScale));
         var rasterCtx = raster.getContext('2d', { willReadFrequently: true });
         if (!rasterCtx || !raster.width || !raster.height) return;
-        rasterCtx.drawImage(image, 0, 0);
+        rasterCtx.drawImage(image, 0, 0, raster.width, raster.height);
         var pixels = rasterCtx.getImageData(0, 0, raster.width, raster.height).data;
         var blocked = new Uint8Array(raster.width * raster.height);
         var water = new Uint8Array(raster.width * raster.height);
         for (var i = 0, p = 0; i < pixels.length; i += 4, p++) {
           var red = pixels[i], green = pixels[i + 1], blue = pixels[i + 2];
           var luminance = red * 0.299 + green * 0.587 + blue * 0.114;
-          // The uploaded GTA2 atlas uses bright blue waterways; district washes
-          // also contain blue pixels, so keep only connected canal-sized regions.
-          water[p] = blue > 145 && blue - red > 42 && blue - green > 28 && green > 88 && luminance > 108 ? 1 : 0;
-          blocked[p] = luminance < 67 && !water[p] ? 1 : 0;
+          // The traced gameplay atlas uses a dedicated blue palette only for
+          // the reference waterways; the old overview's blue district wash is
+          // deliberately not used as a collision signal.
+          water[p] = red < 55 && green > 75 && blue > 130 && blue - red > 50 &&
+            blue - green > 30 && luminance > 70 ? 1 : 0;
+          blocked[p] = luminance < 55 && !water[p] ? 1 : 0;
         }
         var visited = new Uint8Array(water.length);
         var queue = new Int32Array(water.length);
@@ -126,7 +147,6 @@
         var image = new root.Image();
         gta2MapImage = image;
         image.decoding = 'async';
-        image.onload = function () { buildGta2CollisionMask(image); };
         image.onerror = function () { gta2MapFailed = true; };
         var source = 'assets/anywhere-city-map-reference.webp';
         if (root.document && root.document.baseURI && typeof URL !== 'undefined') {
@@ -139,10 +159,154 @@
       return gta2MapImage;
     }
 
+    function ensureGta2GameplayMap() {
+      if (gta2GameplayMapImage || gta2GameplayMapFailed || !root || typeof root.Image !== 'function') return gta2GameplayMapImage;
+      try {
+        var image = new root.Image();
+        gta2GameplayMapImage = image;
+        image.decoding = 'async';
+        image.onerror = function () { gta2GameplayMapFailed = true; };
+        var source = 'assets/anywhere-city-gameplay.svg';
+        if (root.document && root.document.baseURI && typeof URL !== 'undefined') {
+          source = new URL(source, root.document.baseURI).href;
+        }
+        image.src = source;
+      } catch (err) {
+        gta2GameplayMapFailed = true;
+      }
+      return gta2GameplayMapImage;
+    }
+
+    function ensureGta2CollisionMap() {
+      if (gta2CollisionImage || gta2CollisionFailed || !root || typeof root.Image !== 'function') return gta2CollisionImage;
+      try {
+        var image = new root.Image();
+        gta2CollisionImage = image;
+        image.decoding = 'async';
+        image.onload = function () { buildGta2CollisionMask(image); };
+        image.onerror = function () { gta2CollisionFailed = true; };
+        var source = 'assets/anywhere-city-collision.webp';
+        if (root.document && root.document.baseURI && typeof URL !== 'undefined') {
+          source = new URL(source, root.document.baseURI).href;
+        }
+        image.src = source;
+      } catch (err) {
+        gta2CollisionFailed = true;
+      }
+      return gta2CollisionImage;
+    }
+
+    function ensureTopDownTextures() {
+      if (topDownTexturesRequested || !root || typeof root.Image !== 'function') return;
+      topDownTexturesRequested = true;
+      Object.keys(TOPDOWN_TEXTURES).forEach(function (name) {
+        try {
+          var image = new root.Image();
+          topDownTextureImages[name] = image;
+          image.decoding = 'async';
+          image.onload = function () {
+            topDownTextureTiles[name] = null;
+            topDownTexturePatterns[name] = null;
+          };
+          image.onerror = function () { topDownTextureImages[name] = null; };
+          var source = TOPDOWN_TEXTURES[name];
+          if (root.document && root.document.baseURI && typeof URL !== 'undefined') {
+            source = new URL(source, root.document.baseURI).href;
+          }
+          image.src = source;
+        } catch (err) {
+          topDownTextureImages[name] = null;
+        }
+      });
+    }
+
+    function textureTile(name) {
+      var image = topDownTextureImages[name];
+      if (!image || !image.complete || !(image.naturalWidth || image.width)) return null;
+      if (topDownTextureTiles[name]) return topDownTextureTiles[name];
+      var doc = root && root.document;
+      if (!doc || typeof doc.createElement !== 'function') return null;
+      try {
+        var tile = doc.createElement('canvas');
+        tile.width = 256;
+        tile.height = 256;
+        var tileContext = tile.getContext('2d');
+        if (!tileContext) return null;
+        tileContext.imageSmoothingEnabled = true;
+        tileContext.drawImage(image, 0, 0, tile.width, tile.height);
+        topDownTextureTiles[name] = tile;
+        return tile;
+      } catch (err) {
+        return null;
+      }
+    }
+
+    function topDownTexturePattern(context, name, zoom, originX, originY) {
+      var tile = textureTile(name);
+      if (!tile || !context || typeof context.createPattern !== 'function') return null;
+      var cached = topDownTexturePatterns[name];
+      if (!cached || cached.context !== context) {
+        try {
+          cached = { context: context, pattern: context.createPattern(tile, 'repeat') };
+          if (!cached.pattern) return null;
+          topDownTexturePatterns[name] = cached;
+        } catch (err) {
+          return null;
+        }
+      }
+      var pattern = cached.pattern;
+      if (typeof pattern.setTransform === 'function') {
+        var tilePixels = Math.max(44, Math.min(160, 420 * zoom));
+        var scale = tilePixels / tile.width;
+        try {
+          pattern.setTransform({
+            a: scale, b: 0, c: 0, d: scale,
+            e: originX, f: originY,
+          });
+        } catch (err) {
+          // Browsers without CanvasPattern.setTransform keep the crisp base art.
+          return null;
+        }
+      } else {
+        return null;
+      }
+      return pattern;
+    }
+
+    function topDownTextureStatus() {
+      var status = {};
+      Object.keys(TOPDOWN_TEXTURES).forEach(function (name) {
+        var image = topDownTextureImages[name];
+        status[name] = !!(image && image.complete && (image.naturalWidth || image.width));
+      });
+      return status;
+    }
+
+    function gameplayMapStatus() {
+      var image = gta2GameplayMapImage;
+      var collision = gta2CollisionImage;
+      var loaded = !!(image && image.complete && (image.naturalWidth || image.width));
+      return {
+        loaded: loaded,
+        vector: loaded && /\.svg(?:$|[?#])/i.test(image.currentSrc || image.src || ''),
+        collisionAssetLoaded: !!(collision && collision.complete && (collision.naturalWidth || collision.width)),
+        collisionReady: !!gta2MapCollision,
+        width: gta2MapCollision ? gta2MapCollision.width : 0,
+        height: gta2MapCollision ? gta2MapCollision.height : 0,
+      };
+    }
+
     function mapArtworkFor(world) {
       if (!world || world.mapArtworkId !== 'gta2-anywhere-city') return null;
       if (world.mapArtworkImage) return world.mapArtworkImage;
       var image = ensureGta2Map();
+      return image && image.complete && (image.naturalWidth || image.width) > 0 ? image : null;
+    }
+
+    function gameplayArtworkFor(world) {
+      if (!world || world.mapArtworkId !== 'gta2-anywhere-city') return null;
+      if (world.gameplayMapImage) return world.gameplayMapImage;
+      var image = ensureGta2GameplayMap();
       return image && image.complete && (image.naturalWidth || image.width) > 0 ? image : null;
     }
 
@@ -167,9 +331,9 @@
     }
 
     function isMapBlocked(world, x, y, radius) {
-      if (!world || world.mapArtworkId !== 'gta2-anywhere-city') return null;
-      var image = ensureGta2Map();
-      if (gta2MapFailed) return null;
+      if (!world || world.mapArtworkId !== 'gta2-anywhere-city' || world.gameplayMapMode === 'procedural') return null;
+      var image = ensureGta2CollisionMap();
+      if (gta2CollisionFailed) return null;
       if (!gta2MapCollision || !image || !image.complete) return null;
       var mask = gta2MapCollision;
       var size = world.size;
@@ -1581,13 +1745,17 @@
        повёрнут на север, юг, восток и запад, а мотор слышно там же, где едет авто. */
     function trafficCarsAt(world, time) {
       var cars = [];
-      if (!world || !Array.isArray(world.roads)) return cars;
+      if (!world) return cars;
+      var routes = world.gameplayMapMode === 'authored' && Array.isArray(world.trafficRoutes) && world.trafficRoutes.length
+        ? world.trafficRoutes : world.roads;
+      if (!Array.isArray(routes)) return cars;
       var t = Number(time) || 0;
-      world.roads.forEach(function (road, ri) {
+      routes.forEach(function (road, ri) {
         if (road.kind !== 'avenue') return;
         var len = Math.hypot(road.x2 - road.x1, road.y2 - road.y1);
         if (len < 1) return;
-        for (var c = 0; c < 5; c++) {
+        var carCount = Math.max(1, Math.min(5, Number(road.trafficCount) || 5));
+        for (var c = 0; c < carCount; c++) {
           var speed = 26 + (ri % 3) * 9;
           var dir = (ri + c) % 2 ? 1 : -1;
           var travel = ((t * speed + c * 137 + ri * 311) % len + len) % len;
@@ -1786,7 +1954,7 @@
       }
     }
 
-    function drawGeometricBuilding(m, building, x, y, w, h, zoom) {
+    function drawGeometricBuilding(m, building, x, y, w, h, zoom, textures) {
       var palettes = {
         concrete: ['#56636a', '#647078', '#45545c'],
         metal: ['#5a6468', '#758187', '#414c51'],
@@ -1806,6 +1974,7 @@
       var base = palette[toneIndex];
       var accent = building.accent || '#d7dedb';
       var cube = building.form === 'landmark-cube';
+      var texture = String(building.texture || 'grid');
       var depth = cube
         ? Math.max(6, Math.min(30, (building.cubeDepth || 80) * zoom))
         : Math.max(1, Math.min(7, (building.cubeDepth || 12) * zoom * 0.22));
@@ -1836,9 +2005,28 @@
       m.fillStyle = roof;
       m.fillRect(x, y, w, h);
 
+      // Небольшие тайловые материалы добавляют фактуру без потери читаемой
+      // геометрии квартала: битум/кирпич на крышах, а стекло и сетки идут сверху.
+      if (!cube && w > 10 && h > 10) {
+        var material = building.material;
+        var industrialRoof = material === 'brick' || material === 'warehouse' || material === 'rust' ||
+          material === 'scrap' || material === 'tile';
+        var roofTexture = industrialRoof ? textures.rooftop : textures.asphalt;
+        if (roofTexture) {
+          m.save();
+          m.beginPath(); m.rect(x, y, w, h); m.clip();
+          m.globalAlpha = building.material === 'glass' || building.material === 'neon' ? 0.30 : 0.48;
+          m.fillStyle = roofTexture;
+          m.fillRect(x, y, w, h);
+          m.globalAlpha = 0.08;
+          m.fillStyle = accent;
+          m.fillRect(x, y, w, h);
+          m.restore();
+        }
+      }
+
       // Процедурная текстура: повторяемые панели, кирпичная сетка,
       // стеклянные ячейки или графичный кубический каркас.
-      var texture = String(building.texture || 'grid');
       var unit = Math.max(8, (cube ? 54 : 42) * zoom);
       var fine = Math.max(1, zoom * (cube ? 2 : 1.15));
       if (texture.indexOf('brick') >= 0) {
@@ -1894,17 +2082,32 @@
         }
       }
 
-      // Небольшие крыши-надстройки — повторяемая геометрия, а не шумовые пятна.
+      // HVAC boxes and roof hatches break up the flat footprints with
+      // recognizable city-roof hardware; placement is stable for each lot.
       if (w > 26 && h > 26 && !cube) {
-        var ventW = Math.max(3, Math.min(10, unit * 0.22));
-        var ventH = Math.max(3, Math.min(8, unit * 0.18));
         var seed = Math.abs(Math.round(building.x * 7 + building.y * 13));
-        var vents = 1 + seed % 3;
-        m.fillStyle = 'rgba(12, 18, 22, 0.42)';
+        var ventW = Math.max(5, Math.min(15, Math.min(w, h) * 0.12));
+        var ventH = Math.max(5, Math.min(13, Math.min(w, h) * 0.10));
+        var vents = 1 + seed % 2;
         for (var v = 0; v < vents; v++) {
-          var vx = x + unit * (0.4 + (v % 3) * 0.72);
-          var vy = y + h * (0.3 + ((seed + v) % 4) * 0.12);
-          if (vx + ventW < x + w && vy + ventH < y + h) m.fillRect(vx, vy, ventW, ventH);
+          var cellX = 0.22 + ((seed + v * 3) % 5) * 0.13;
+          var cellY = 0.20 + ((Math.floor(seed / 3) + v * 2) % 5) * 0.13;
+          var vx = x + Math.max(3, (w - ventW) * cellX);
+          var vy = y + Math.max(3, (h - ventH) * cellY);
+          if (vx + ventW >= x + w - 2 || vy + ventH >= y + h - 2) continue;
+          m.fillStyle = 'rgba(8, 13, 16, 0.38)';
+          m.fillRect(vx + 1.5, vy + 2, ventW, ventH);
+          m.fillStyle = building.material === 'rust' || building.material === 'scrap'
+            ? 'rgba(160, 111, 69, 0.82)' : 'rgba(143, 153, 151, 0.84)';
+          m.fillRect(vx, vy, ventW, ventH);
+          m.strokeStyle = 'rgba(17, 24, 27, 0.72)';
+          m.lineWidth = Math.max(1, zoom * 1.4);
+          m.strokeRect(vx + 0.5, vy + 0.5, ventW - 1, ventH - 1);
+          m.strokeStyle = 'rgba(20, 28, 31, 0.56)';
+          m.lineWidth = Math.max(0.8, zoom);
+          for (var rib = vx + ventW * 0.25; rib < vx + ventW; rib += ventW * 0.25) {
+            m.beginPath(); m.moveTo(rib, vy + 2); m.lineTo(rib, vy + ventH - 2); m.stroke();
+          }
         }
       }
       m.strokeStyle = cube ? hexA(accent, 0.74) : 'rgba(0, 0, 0, 0.48)';
@@ -1932,6 +2135,18 @@
       var size = sc.world.size;
       var camX = o.camX != null ? o.camX : (sc.player ? sc.player.x : size / 2);
       var camY = o.camY != null ? o.camY : (sc.player ? sc.player.y : size / 2);
+      var isAuthoredMap = sc.world.gameplayMapMode === 'authored';
+      var artwork = isAuthoredMap
+        ? gameplayArtworkFor(sc.world)
+        : (sc.world.gameplayMapMode === 'procedural' ? null : mapArtworkFor(sc.world));
+      var textureOriginX = W / 2 - camX * zoom;
+      var textureOriginY = H / 2 - camY * zoom;
+      var textures = isAuthoredMap ? Object.create(null) : {
+        asphalt: topDownTexturePattern(m, 'asphalt', zoom, textureOriginX, textureOriginY),
+        grass: topDownTexturePattern(m, 'grass', zoom, textureOriginX, textureOriginY),
+        rooftop: topDownTexturePattern(m, 'rooftop', zoom, textureOriginX, textureOriginY),
+        sidewalk: topDownTexturePattern(m, 'sidewalk', zoom, textureOriginX, textureOriginY),
+      };
 
       function px(x) { return (x - camX) * zoom + W / 2; }
       function py(y) { return (y - camY) * zoom + H / 2; }
@@ -1946,10 +2161,10 @@
       m.fillStyle = '#1f272b';
       m.fillRect(0, 0, W, H);
 
-      var artwork = mapArtworkFor(sc.world);
       if (artwork) {
-        // One authored raster is the entire walkable city atlas; keep its
-        // road and block layout intact instead of painting the procedural grid over it.
+        // This SVG is traced into thousands of building, street and water
+        // paths from the supplied plan; no raster plan is pasted into play.
+        // Live actors and activities are layered over those vector contours.
         m.save();
         m.imageSmoothingEnabled = false;
         m.drawImage(artwork, px(0), py(0), size * zoom, size * zoom);
@@ -1967,8 +2182,21 @@
         m.fillStyle = blockColor;
         m.fillRect(X0, Y0, bw2, bh2);
         if (block.kind === 'park') {
-          m.fillStyle = hexA(block.accent || '#7ee08a', 0.12);
+          if (textures.grass) {
+            m.save();
+            m.globalAlpha = 0.76;
+            m.fillStyle = textures.grass;
+            m.fillRect(X0, Y0, bw2, bh2);
+            m.restore();
+          }
+          m.fillStyle = hexA(block.accent || '#7ee08a', 0.09);
           m.fillRect(X0, Y0, bw2, bh2);
+        } else if (textures.asphalt) {
+          m.save();
+          m.globalAlpha = block.kind === 'yard' ? 0.24 : 0.16;
+          m.fillStyle = textures.asphalt;
+          m.fillRect(X0, Y0, bw2, bh2);
+          m.restore();
         }
         m.strokeStyle = block.kind === 'park' ? 'rgba(160, 220, 165, 0.20)' : 'rgba(190, 205, 205, 0.10)';
         m.lineWidth = 1;
@@ -2036,15 +2264,23 @@
         var roadPad = roadW + Math.max(3, 9 * zoom);
         if (Math.max(x1, x2) < -roadPad || Math.min(x1, x2) > W + roadPad ||
             Math.max(y1, y2) < -roadPad || Math.min(y1, y2) > H + roadPad) return;
-        // тротуары
-        m.strokeStyle = '#7c8a90';
+        // Края улицы, бетонный тротуар и зернистое асфальтовое полотно.
+        // Текстуры привязаны к мировым координатам, поэтому не скользят при движении камеры.
+        m.save();
+        m.lineCap = 'butt';
+        m.lineJoin = 'bevel';
+        m.strokeStyle = 'rgba(5, 9, 12, 0.78)';
+        m.lineWidth = roadW + Math.max(5, 13 * zoom);
+        m.beginPath(); m.moveTo(x1, y1); m.lineTo(x2, y2); m.stroke();
+        m.globalAlpha = textures.sidewalk ? 0.72 : 1;
+        m.strokeStyle = textures.sidewalk || '#7c8a90';
         m.lineWidth = roadW + Math.max(3, 9 * zoom);
         m.beginPath(); m.moveTo(x1, y1); m.lineTo(x2, y2); m.stroke();
-        // полотно
-        m.strokeStyle = '#2a3237';
+        m.globalAlpha = textures.asphalt ? 0.92 : 1;
+        m.strokeStyle = textures.asphalt || '#2a3237';
         m.lineWidth = roadW;
-        m.lineCap = 'butt';
         m.beginPath(); m.moveTo(x1, y1); m.lineTo(x2, y2); m.stroke();
+        m.restore();
         if (r.kind === 'avenue') {
           m.strokeStyle = 'rgba(240, 226, 170, 0.35)';
           m.lineWidth = 1;
@@ -2067,6 +2303,13 @@
           var parkW = p.w * zoom, parkH = p.h * zoom;
           m.fillStyle = 'rgba(34, 93, 56, 0.82)';
           m.fillRect(parkX, parkY, parkW, parkH);
+          if (textures.grass) {
+            m.save();
+            m.globalAlpha = 0.82;
+            m.fillStyle = textures.grass;
+            m.fillRect(parkX, parkY, parkW, parkH);
+            m.restore();
+          }
           m.strokeStyle = 'rgba(151, 207, 135, 0.42)'; m.lineWidth = Math.max(1, zoom);
           m.strokeRect(parkX + 0.5, parkY + 0.5, Math.max(0, parkW - 1), Math.max(0, parkH - 1));
           m.strokeStyle = 'rgba(194, 190, 143, 0.46)'; m.lineWidth = Math.max(1, 3 * zoom);
@@ -2085,7 +2328,7 @@
         var cube = building.form === 'landmark-cube';
         var extra = cube ? Math.max(30, (building.cubeDepth || 80) * zoom) : Math.max(8, 8 * zoom);
         if (x + w + extra < -20 || x - extra > W + 20 || y + h + extra < -20 || y - extra > H + 20) return;
-        drawGeometricBuilding(m, building, x, y, w, h, zoom);
+        drawGeometricBuilding(m, building, x, y, w, h, zoom, textures);
       });
 
       // деревья
@@ -2105,6 +2348,7 @@
         if (x < -20 || x > W + 20 || y < -20 || y > H + 20) return;
         var c = POI_COLORS[p.type] || '#ffd166';
         var near = !!(sc.nearPoi && sc.nearPoi.id === p.id);
+        if (isAuthoredMap && !near) return;
         m.fillStyle = hexA(c, near ? 0.4 : 0.2);
         m.beginPath(); m.arc(x, y, near ? 16 : 12, 0, Math.PI * 2); m.fill();
         m.fillStyle = c;
@@ -2184,6 +2428,8 @@
       }
     }
 
+    ensureTopDownTextures();
+
     return {
       state: st,
       resize: resize,
@@ -2191,6 +2437,8 @@
       renderTopDown: renderTopDown,
       trafficCars: trafficCarsAt,
       isMapBlocked: isMapBlocked,
+      textureStatus: topDownTextureStatus,
+      gameplayMapStatus: gameplayMapStatus,
       renderMinimap: renderMinimap,
       toScreen: toScreen,
       depthScale: depthScale,

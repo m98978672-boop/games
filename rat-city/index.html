@@ -13,6 +13,12 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b0d0c'/%3E%3Ccircle cx='12' cy='11' r='4.5' fill='%23ffd166'/%3E%3Ccircle cx='21' cy='11' r='4.5' fill='%23ffd166'/%3E%3Ccircle cx='16' cy='18' r='6' fill='%23c9c2b4'/%3E%3Ccircle cx='19.5' cy='17' r='1.4' fill='%23ff4d6d'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 <link rel="preload" as="image" href="assets/anywhere-city-map-reference.webp" type="image/webp">
+<link rel="preload" as="image" href="assets/anywhere-city-gameplay.svg" type="image/svg+xml">
+<link rel="preload" as="image" href="assets/anywhere-city-collision.webp" type="image/webp">
+<link rel="preload" as="image" href="assets/texture-asphalt.webp" type="image/webp">
+<link rel="preload" as="image" href="assets/texture-grass.webp" type="image/webp">
+<link rel="preload" as="image" href="assets/texture-rooftop.webp" type="image/webp">
+<link rel="preload" as="image" href="assets/texture-sidewalk.webp" type="image/webp">
 </head>
 <body class="topdown">
 
@@ -246,7 +252,7 @@
   </header>
   <div class="panel-body howto">
     <p><b>Пешком.</b> WASD / стрелки или джойстик: свободное движение по X/Y, без ускорения на диагонали. Дома и река блокируют путь; через воду — только по мостам.</p>
-    <p><b>Большая карта.</b> Клавиша <kbd>M</kbd> или кнопка 🗺️ открывает полный план Anywhere City: Industrial, Residential и Downtown. Тот же план прокручивается под игроком в 2D-виде сверху; маркер показывает твою позицию. Просмотр карты ставит игру на паузу.</p>
+    <p><b>Большая карта.</b> Клавиша <kbd>M</kbd> или кнопка 🗺️ открывает полный план Anywhere City: Industrial, Residential и Downtown. В игровой сцене улицы, крыши кварталов и каналы перерисованы векторными контурами по этому плану; коллизии и маршруты машин привязаны к той же геометрии. Просмотр карты ставит игру на паузу.</p>
     <p><b>Город.</b> Исследуй кварталы Anywhere City пешком и на машинах. Дороги, каналы и городская застройка видны сверху; проходы и воду игра учитывает при движении.</p>
     <p><b>Угон и вождение.</b> Подойди к движущейся машине на проспекте и нажми <kbd>E</kbd> или большую кнопку. За рулём: <kbd>W</kbd>/<kbd>↑</kbd> газ, <kbd>S</kbd>/<kbd>↓</kbd> тормоз и задний ход, <kbd>A</kbd>/<kbd>D</kbd> или <kbd>←</kbd>/<kbd>→</kbd> поворот. На телефоне используй джойстик и контекстную кнопку. После угона растёт розыск; столкновение с машиной на скорости тоже привлечёт полицию.</p>
     <p><b>Погоня.</b> Патруль ищет тебя по уровню 🚨. Уходи от машин полиции и не попадайся: при задержании теряешь 20% наличных и автомобиль. Спрячься и пережди розыск; свою оставленную машину можно забрать обратно.</p>
@@ -267,6 +273,7 @@
 <!-- ============ Ядро и мир: одинаковые в браузере, на сервере и в тестах ============ -->
 <script src="src/core.js"></script>
 <script src="src/territory.js"></script>
+<script src="assets/anywhere-city-map-data.js"></script>
 <script src="src/world.js"></script>
 <script src="src/net.js"></script>
 <script src="src/ui.js"></script>

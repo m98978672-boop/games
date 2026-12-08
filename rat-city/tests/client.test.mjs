@@ -213,7 +213,7 @@ vm.createContext(sandbox);
 // Движок RatCore: как настоящий shared/engine.js в браузере
 vm.runInContext(fs.readFileSync(path.join(ROOT, '../shared/engine.js'), 'utf8'), sandbox, { filename: 'shared/engine.js' });
 
-const files = ['src/core.js', 'src/territory.js', 'src/world.js', 'src/net.js', 'src/ui.js', 'src/avatar.js', 'src/renderer2d.js', 'src/game.js'];
+const files = ['src/core.js', 'src/territory.js', 'assets/anywhere-city-map-data.js', 'src/world.js', 'src/net.js', 'src/ui.js', 'src/avatar.js', 'src/renderer2d.js', 'src/game.js'];
 for (const rel of files) {
   vm.runInContext(fs.readFileSync(path.join(ROOT, rel), 'utf8'), sandbox, { filename: rel });
 }
@@ -229,7 +229,7 @@ function stepFrames(n, stepMs = 100) {
 console.log('\n[загрузка]');
 ok(typeof sandbox.RatCityCore === 'object', 'ядро игры загружено');
 ok(typeof sandbox.RatCityAvatar === 'object' && typeof sandbox.RatCityAvatar.CATALOG === 'object', 'система аватара загружена');
-ok(typeof sandbox.RatCityWorld === 'object', 'процедурный мир загружен');
+ok(typeof sandbox.RatCityWorld === 'object', 'карта и игровой мир загружены');
 ok(typeof sandbox.RatCityTerritory === 'object', 'система контроля районов и влияния банд загружена');
 ok(typeof sandbox.RatCityNet === 'object' && typeof sandbox.RatCityUI === 'object', 'сеть и UI загружены');
 ok(documentStub.getElementById('hud-cash').textContent === '0' || documentStub.getElementById('hud-cash').textContent === '', 'HUD создан из index.html');
@@ -247,7 +247,18 @@ ok(storage.has('rat-city-save-v1'), 'игра сохранилась в localSto
 ok(JSON.parse(storage.get('rat-city-save-v1')).view === 'top', 'сохранение закрепляет постоянную top-down проекцию');
 ok(sandbox.RatCityGame.state.view === 'top', 'новый запуск сразу выбирает город сверху');
 ok(sandbox.RatCityGame.state.world.gridSize === 64 && sandbox.RatCityGame.state.world.blocks.length === 4096,
-  'в игровой сцене загружен полный мир 64 × 64, а не только оверлей большой карты');
+  'игровая логика сохраняет полный 64 × 64 мир поверх карты по референсу');
+ok(sandbox.RatCityGame.state.world.gameplayMapMode === 'authored' &&
+  sandbox.RatCityGame.state.world.mapArtworkId === 'gta2-anywhere-city' &&
+  sandbox.RatCityGame.state.world.trafficRoutes.length === sandbox.RatCityMapData.trafficRoutes.length,
+  'игровой рендер использует трассированный план Anywhere City и его дорожные маршруты');
+const initialRat = sandbox.RatCityGame.state.player;
+ok(!sandbox.RatCityCore.isWater(initialRat.x, initialRat.y, sandbox.RatCityGame.state.world.size) &&
+  !sandbox.RatCityCore.blockedByBuilding(initialRat.x, initialRat.y, sandbox.RatCityGame.state.world.buildings, 16),
+  'точка старта из плана свободна и не совпадает с процедурным зданием');
+const nearestAuthoredPoi = Math.min(...sandbox.RatCityGame.state.world.pois.map((poi) =>
+  Math.hypot(poi.x - initialRat.x, poi.y - initialRat.y)));
+ok(nearestAuthoredPoi < 180, 'игровая активность привязана к свободной точке рядом со стартом на трассированной карте');
 ok(documentStub.body.classList.contains('topdown') && !documentStub.getElementById('btn-view'), 'боковая перспектива и её переключатель убраны из управления');
 ok(documentStub.body.classList.contains('touch'), 'сенсорный режим подключает виртуальный джойстик');
 
@@ -351,7 +362,7 @@ console.log('\n[звук дорожных машин]');
 {
   const oldPos = { x: GAME.state.player.x, y: GAME.state.player.y };
   const cars = GAME.state.render.trafficCars(GAME.state.world, GAME.state.simSec);
-  ok(cars.length > 0, 'на дорогах есть процедурный движущийся трафик');
+  ok(cars.length > 0, 'на трассированных дорогах есть движущийся трафик');
   ok(GAME.state.trafficAudio && GAME.state.audioCtx.state === 'running', 'при входе звук разблокируется жестом игрока');
   const car = cars[0];
   GAME.state.player.x = car.x;

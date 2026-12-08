@@ -1,9 +1,9 @@
 /* ============================================================
-   GTR — процедурный мир (src/world.js)
+   GTR — игровой мир (src/world.js)
    ------------------------------------------------------------
-   Координатный мир 32000 × 32000. Процедурные кварталы остаются резервной
-   геометрией для Node/тестов и игровых систем; основной вид использует полный
-   растр Anywhere City из assets/anywhere-city-map-reference.webp.
+   Координатный мир 32000 × 32000. Игровая сцена привязана к трассированной
+   карте Anywhere City; процедурные данные остаются fallback и поддерживают
+   механику территорий, POI, трафика и объектов.
 
    Всё детерминировано: один и тот же seed → одна и та же карта
    на сервере, в браузере и в тестах.
@@ -21,6 +21,7 @@
   var CORE = root && root.RatCityCore ? root.RatCityCore : (typeof require === 'function' ? require('./core.js') : null);
   var rng = CORE.rng;
   var MAP = CORE.MAP;
+  var MAP_DATA = root && root.RatCityMapData ? root.RatCityMapData : null;
 
   var SIZE = MAP.size;
   var WATER_TOP = SIZE * MAP.waterLine;
@@ -557,6 +558,81 @@
     return null;
   }
 
+  function authoredWorldPoint(point) {
+    if (!MAP_DATA || !Array.isArray(point) || point.length < 2) return null;
+    var mapWidth = Number(MAP_DATA.width) || 1024;
+    var mapHeight = Number(MAP_DATA.height) || 1024;
+    return {
+      x: CORE.clamp(Number(point[0]) / mapWidth * SIZE, 0, SIZE),
+      y: CORE.clamp(Number(point[1]) / mapHeight * SIZE, 0, SIZE),
+    };
+  }
+
+  function placePoisOnAuthoredMap(pois) {
+    if (!MAP_DATA || !Array.isArray(MAP_DATA.poiAnchors) || !MAP_DATA.poiAnchors.length) return;
+    var anchors = MAP_DATA.poiAnchors.map(function (point, index) {
+      var pos = authoredWorldPoint(point);
+      if (!pos) return null;
+      pos.anchorIndex = index;
+      pos.districtId = CORE.districtAt(pos.x, pos.y, SIZE).id;
+      return pos;
+    }).filter(Boolean);
+    var queues = {};
+    anchors.forEach(function (anchor) {
+      (queues[anchor.districtId] || (queues[anchor.districtId] = [])).push(anchor);
+    });
+    var preferred = authoredWorldPoint(MAP_DATA.spawn) || { x: SIZE * 0.205, y: SIZE * 0.205 };
+    Object.keys(queues).forEach(function (districtId) {
+      queues[districtId].sort(function (a, b) {
+        var da = Math.hypot(a.x - preferred.x, a.y - preferred.y);
+        var db = Math.hypot(b.x - preferred.x, b.y - preferred.y);
+        return da - db || a.anchorIndex - b.anchorIndex;
+      });
+    });
+    var fallback = anchors.slice().sort(function (a, b) {
+      return a.anchorIndex - b.anchorIndex;
+    });
+    var used = Object.create(null);
+    function take(queue) {
+      while (queue && queue.length) {
+        var anchor = queue.shift();
+        if (used[anchor.anchorIndex]) continue;
+        used[anchor.anchorIndex] = true;
+        return anchor;
+      }
+      return null;
+    }
+    pois.forEach(function (poi) {
+      var anchor = take(queues[poi.districtId]);
+      if (!anchor) anchor = take(fallback);
+      if (!anchor) return;
+      poi.x = anchor.x;
+      poi.y = anchor.y;
+      poi.districtId = anchor.districtId;
+    });
+  }
+
+  function buildAuthoredTrafficRoutes() {
+    if (!MAP_DATA || !Array.isArray(MAP_DATA.trafficRoutes)) return [];
+    var scaleX = SIZE / (Number(MAP_DATA.width) || 1024);
+    var scaleY = SIZE / (Number(MAP_DATA.height) || 1024);
+    return MAP_DATA.trafficRoutes.map(function (route, index) {
+      return {
+        id: 'traced-route-' + index,
+        kind: 'avenue',
+        className: 'traced-road',
+        x1: Number(route[0]) * scaleX,
+        y1: Number(route[1]) * scaleY,
+        x2: Number(route[2]) * scaleX,
+        y2: Number(route[3]) * scaleY,
+        trafficCount: Math.max(1, Math.min(5, Number(route[4]) || 2)),
+        width: 72,
+      };
+    }).filter(function (route) {
+      return Math.hypot(route.x2 - route.x1, route.y2 - route.y1) >= SIZE / 1024 * 24;
+    });
+  }
+
   var cache = {};
 
   /**
@@ -577,6 +653,8 @@
     var parks = buildParks(blocks, r);
     var props = buildProps(r, buildings, parks);
     var pois = buildPois(r, buildings, blocks);
+    placePoisOnAuthoredMap(pois);
+    var trafficRoutes = buildAuthoredTrafficRoutes();
     var spatialCellSize = Math.max(128, BLOCK_SIZE * 0.5);
     attachSpatialIndex(blocks, function (block) {
       return { left: block.x, top: block.y, right: block.x + block.w, bottom: block.y + block.h };
@@ -601,8 +679,9 @@
         right: poi.x + poi.r, bottom: poi.y + poi.r };
     }, spatialCellSize);
     var world = {
-      schema: 'rat-city-world/2',
+      schema: 'rat-city-world/3',
       mapArtworkId: 'gta2-anywhere-city',
+      gameplayMapMode: MAP_DATA ? 'authored' : 'procedural',
       seed: s,
       size: SIZE,
       gridSize: GRID_SIZE,
@@ -617,6 +696,7 @@
       neighborhoods: neighborhoods,
       blocks: blocks,
       roads: roads,
+      trafficRoutes: trafficRoutes,
       buildings: buildings,
       trees: props.trees,
       lamps: props.lamps,
@@ -634,6 +714,8 @@
           bridges: BRIDGES.length,
           roads: roads.length,
           avenues: roads.filter(function (road) { return road.kind === 'avenue'; }).length,
+          gameplayMapMode: MAP_DATA ? 'authored' : 'procedural',
+          trafficRoutes: trafficRoutes.length,
           buildings: buildings.length,
           texturedBuildings: buildings.filter(function (b) { return !!b.texture; }).length,
           largeCubes: buildings.filter(function (b) { return b.form === 'landmark-cube'; }).length,
@@ -652,13 +734,11 @@
   }
 
   function findSpawn() {
-    // Spawn lands on the supplied Anywhere City atlas at an open street edge,
-    // in the blue northern district. Coordinates are tied to the reference map,
-    // not to the retired procedural grid.
-    return {
-      x: SIZE * (210.5 / 1024),
-      y: SIZE * (210.5 / 1027),
-    };
+    // The asset-build tracer selects the nearest clear point to the chosen
+    // northwest starting block, using the same mask as gameplay collision.
+    var authoredSpawn = MAP_DATA && authoredWorldPoint(MAP_DATA.spawn);
+    if (authoredSpawn) return { x: authoredSpawn.x, y: authoredSpawn.y };
+    return { x: SIZE * (210.5 / 1024), y: SIZE * (210.5 / 1027) };
   }
 
   function clearCache() {

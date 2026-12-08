@@ -1248,9 +1248,14 @@
     S.topCam.x = CORE.lerp(S.topCam.x, S.player.x, k);
     S.topCam.y = CORE.lerp(S.topCam.y, S.player.y, k);
     var traffic = generatedTraffic();
-    var gameplayZoom = S.world.mapArtworkId
-      ? Math.max(0.11, S.topCanvas.width / 6000)
-      : (S.topZoom || 0.42);
+    // Show a wider slice of the supplied 1024px atlas instead of magnifying its source texels.
+    var gameplayZoom = S.world.gameplayMapMode === 'authored'
+      ? Math.max(0.12, S.topCanvas.width / 3400)
+      : (S.world.gameplayMapMode === 'procedural'
+        ? Math.max(0.15, S.topCanvas.width / 2000)
+        : (S.world.mapArtworkId
+          ? Math.max(0.11, S.topCanvas.width / 6000)
+          : (S.topZoom || 0.42)));
     S.render.renderTopDown({
       world: S.world,
       territory: S.territory,
