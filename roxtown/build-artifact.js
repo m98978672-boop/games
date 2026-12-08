@@ -9,7 +9,17 @@ const body = html.match(/<body>([\s\S]*?)<script/)[1].replace(/<div id="engine-b
 const source = (f) => f === 'public/voices.js'
   ? zlib.gunzipSync(fs.readFileSync(path.join(__dirname, 'public', 'voices.js.gz'))).toString('utf8')
   : rd(f);
-const js = ['public/voices.js', 'shared/shared.js', 'shared/fight.js', 'shared/game.js', 'public/room.js', 'public/client.js'].map((f) => {
+const ruVoiceFiles = {
+  raceStart: 'ru-01-race-start.mp3', victory: 'ru-02-victory.mp3',
+  policeWarning: 'ru-03-police-warning.mp3', killstreak: 'ru-04-killstreak.mp3',
+  carjacking: 'ru-05-carjacking.mp3', panic: 'ru-06-panic.mp3',
+  taunt: 'ru-07-taunt.mp3', calm: 'ru-08-calm.mp3',
+};
+const ruVoiceAssets = Object.fromEntries(Object.entries(ruVoiceFiles).map(([key, file]) => [
+  key, fs.readFileSync(path.join(__dirname, 'public', file)).toString('base64'),
+]));
+const inlineVoiceAssets = `<script>window.CC_VOICE_RU_ASSETS=${JSON.stringify(ruVoiceAssets)};</script>`;
+const js = ['public/voices.js', 'public/voices-ru.js', 'shared/shared.js', 'shared/fight.js', 'shared/game.js', 'public/room.js', 'public/client.js'].map((f) => {
   const src = source(f);
   if (/<\/script/i.test(src)) throw new Error(f + ' contains </script');
   return `<script>\n${src}\n</script>`;
@@ -21,6 +31,7 @@ const out = `<meta charset="utf-8">
 ${style}
 </style>
 ${body.trim()}
+${inlineVoiceAssets}
 ${js}
 `;
 fs.mkdirSync(path.join(__dirname, 'dist'), { recursive: true });
