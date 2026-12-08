@@ -75,6 +75,24 @@ const critical = [
   'A PLACE TO START',
   'Find the safehouse marker.',
   'SAFEHOUSE',
+  'FRESH PAINT',
+  'Drive slowly through any chop shop.',
+  'CALL IN A FAVOR',
+  'Honk beside a gang member to recruit them.',
+  'SHARED STORY PROGRESSION',
+  'CITY MAP',
+  'CLOSE MAP',
+  'ZOOM IN',
+  'ZOOM OUT',
+  'YOU',
+  'FRIENDS',
+  'MISSION TARGET',
+  'CHOP SHOP',
+  'GANG MEMBER',
+  'NEXT STORY MISSION',
+  'City map',
+  'Camera zoom',
+  'G / ESC TO CLOSE THE MAP',
   'START STORY MISSION',
   'FREE ROAM · NO TIME LIMIT',
 ];
@@ -111,15 +129,42 @@ const mainHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const publicHtml = fs.readFileSync(path.join(root, 'public/index.html'), 'utf8');
 const roomSource = fs.readFileSync(path.join(root, 'public/room.js'), 'utf8');
 const clientSource = fs.readFileSync(path.join(root, 'public/client.js'), 'utf8');
+const gameSource = fs.readFileSync(path.join(root, 'shared/game.js'), 'utf8');
+const mapSource = fs.readFileSync(path.join(root, 'shared/shared.js'), 'utf8');
 assert.match(mainHtml, /public\/i18n\.js/);
 assert.match(publicHtml, /i18n\.js/);
 assert.match(mainHtml, /shared\/story\.js/);
 assert.match(publicHtml, /shared\/story\.js/);
 assert.match(mainHtml, /id="story-cinema"/);
 assert.match(publicHtml, /id="story-cinema"/);
+for (const html of [mainHtml, publicHtml]) {
+  assert.match(html, /<div id="game-tools" hidden>/, 'map/zoom controls stay out of the start screen');
+  assert.match(html, /#game-tools\[hidden\]\s*\{\s*display:\s*none\s*!important/);
+  assert.match(html, /id="city-map-open"/);
+  assert.match(html, /id="city-map-overlay"/);
+  assert.match(html, /id="city-map-canvas"/);
+  assert.match(html, /id="zoom-in"/);
+  assert.match(html, /id="zoom-out"/);
+  assert.match(html, /id="mMap"/);
+  assert.match(html, /<kbd>G<\/kbd><\/dt><dd>City map<\/dd>/);
+}
 assert.match(clientSource, /syncStoryUI\(\)/);
-assert.match(roomSource, /me\.story =/);
-assert.match(roomSource, /snap\.g\.md === 'deathmatch'/);
+assert.match(clientSource, /gameTools\.hidden\s*=\s*false/, 'game map/zoom controls appear after joining');
+assert.match(clientSource, /CAM_ZOOM_DEFAULT\s*=\s*1\.15/, 'camera starts noticeably closer than the old default');
+assert.match(clientSource, /targetH\s*=\s*\(inHeli[\s\S]*?\/ camZoom/);
+assert.match(clientSource, /function buildCityMapBase\(/);
+assert.match(clientSource, /drawCityMap\(\)/);
+assert.match(clientSource, /top: '210px'/, 'the touch menu control should move slightly from its previous position');
+assert.match(clientSource, /role === 'announcer'[\s\S]*createWaveShaper/);
+assert.match(clientSource, /Audio\.announce\('victory'\)/, 'shared story mission completion should reuse existing announcer clips');
+assert.match(gameSource, /function progressStory\(/);
+assert.match(gameSource, /storyRun/);
+assert.match(mapSource, /riverEndAt: new Map\(riverEnds/);
+assert.match(roomSource, /carry: H\.carryOf\(myPeer\)/, 'host handoffs must retain the existing serialized story carry-over');
+assert.match(clientSource, /map\.storySafehouse/);
+assert.match(clientSource, /riverEndAt/);
+assert.match(roomSource, /me\.story =/, 'the online room must restore story state from its existing wire snapshot');
+assert.match(roomSource, /S\.STORY\.statusFromCode/);
 assert.match(mainHtml, /id="mAnnouncer"/);
 assert.match(publicHtml, /id="mAnnouncer"/);
 assert.doesNotMatch(`${mainHtml}\n${publicHtml}\n${roomSource}`, /supabase-room|CC_SUPABASE_ROOM|cuhfnzgytndyntpbnbda/i);

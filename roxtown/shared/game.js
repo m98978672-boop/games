@@ -46,6 +46,7 @@
   const pickups = [];
   let events = [];
   let time = 0, tick = 0;
+  let storyRun = null;
   let state = 'play', matchEnd = opts.timeLeft || TIME_LIMIT, overUntil = 0, winner = 0;
   const rand = Math.random;
   const r1 = (v) => Math.round(v * 10) / 10;
@@ -277,9 +278,9 @@
       ped: null, inv: new Array(9).fill(0), w: 0, cd: 0, frags: 0, deaths: 0, score: 0,
       q: [], k: 0, curK: 0, lastSeq: 0, lastAct: time, view: 0, quad: 0, invis: 0, lastAtk: 0, lastAtkT: -99, fireBy: 0,
       bt: 0, target: 0, wp: null, aimErr: 0, seen: 0, lastPos: null, stuckT: 0, turnT: 0, turnDir: 1,
-      story: S.STORY.make(SEED, bot ? { phase: 'free-roam' } : undefined),
+      story: bot ? S.STORY.make(SEED, { phase: 'free-roam' }) : storyRun || S.STORY.make(SEED),
     };
-    p.story.phaseAt = time;
+    if (!bot && !storyRun) storyRun = p.story;
     players.set(p.id, p);
     return p;
   }
@@ -723,6 +724,7 @@
       p.heat = 0;
       c.vx *= 0.2; c.vy *= 0.2; c.oil = 0;
       ev(['sh', c.id, i, col, k, p.id]);
+      progressStory(p, 'chop-shop');
       return;
     }
   }
@@ -2039,12 +2041,26 @@
   const paveTiles = [];
   for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) if (S.tile(map, x, y) === T.PAVE) paveTiles.push([x, y]);
   const stars = (p) => { let n = 0; for (const t of STAR_AT) if ((p.heat || 0) >= t) n++; return n; };
+  function syncStory(next) {
+    storyRun = next;
+    for (const player of players.values()) if (!player.bot) player.story = next;
+  }
+  function publishStory(next, actorId = 0) {
+    syncStory(next);
+    ev(['st', actorId, S.STORY.phaseCode(next.phase), S.STORY.statusCode(next.status), next.mission]);
+  }
   function changeStory(p, action) {
-    if (!p || !p.story) return false;
-    const next = S.STORY.transition(p.story, action, time);
-    if (next === p.story) return false;
-    p.story = next;
-    ev(['st', p.id, S.STORY.phaseCode(next.phase), S.STORY.statusCode(next.status), next.mission]);
+    if (!p || p.bot || !p.story || !storyRun) return false;
+    const next = S.STORY.transition(storyRun, action, time);
+    if (next === storyRun) return false;
+    publishStory(next, p.id);
+    return true;
+  }
+  function progressStory(p, target) {
+    if (!p || p.bot || !p.story || !storyRun) return false;
+    const next = S.STORY.objective(storyRun, target, time);
+    if (next === storyRun) return false;
+    publishStory(next, p.id);
     return true;
   }
   function addHeat(p, n) { if (!p || !POLICE) return; p.heat = Math.min(220, (p.heat || 0) + n); p.crimeT = time; }
@@ -2360,6 +2376,7 @@
     p.ride = p.ride || [];
     const seats = SEATS[c.t] || 0;
     let n0 = crewOf(p);
+    const crewBefore = n0;
     const near = [...npcs.values()].filter((n) => n.kind === 2 && !n.duel && (n.owner === p.id || (!n.owner && !(n.foe === p.id && time < n.foeT)))
       && Math.hypot(n.x - c.x, n.y - c.y) < 170 && S.los(map, n.x, n.y, c.x, c.y)).sort((u, v) => Math.hypot(u.x - c.x, u.y - c.y) - Math.hypot(v.x - c.x, v.y - c.y));
     for (const n of near) {
@@ -2368,6 +2385,7 @@
       n.owner = p.id; n.board = time + 8; n.foe = 0; n0++;
       ev(['cm', n.id, p.id, n0]);
     }
+    if (n0 > crewBefore) progressStory(p, 'crew');
   }
   // out of the car beside it, ready to fight (or just tag along)
   function dropRiders(p, c) {
@@ -2515,13 +2533,16 @@
   // ------------------------------------------------------------------ simulation step
   function step() {
     time += DT; tick++;
+    if (storyRun) {
+      const next = S.STORY.transition(storyRun, 'tick', time);
+      if (next !== storyRun) syncStory(next);
+    }
     if (tick % 60 === 0) idleKick();
     if (state === 'over' && time >= overUntil) newMatch();
     if (MODE === 'deathmatch' && state === 'play' && time >= matchEnd) endMatch();
     const frozen = state !== 'play';
 
     for (const p of players.values()) {
-      changeStory(p, 'tick');
       if (p.bot && !p.duel && !p.brawl) botThink(p);
       let k = p.k;
       if (!p.bot && p.q.length) {
@@ -2623,7 +2644,7 @@
     }
     if (tick % 30 === 7) sweepAbandoned();
     for (const p of players.values()) {
-      if (p.alive && p.story && p.story.status === 'active' && map.storySafehouse && Math.hypot(p.ped.x - map.storySafehouse.x, p.ped.y - map.storySafehouse.y) < 54) changeStory(p, 'complete');
+      if (p.alive && p.story && p.story.status === 'active' && map.storySafehouse && Math.hypot(p.ped.x - map.storySafehouse.x, p.ped.y - map.storySafehouse.y) < 54) progressStory(p, 'safehouse');
       if (p.ped) recPos(p, p.ped.x, p.ped.y, p.ped.z || 0);
     }
     for (const n of npcs.values()) recPos(n, n.x, n.y, 0);
@@ -3145,11 +3166,12 @@
         if (m.t === 'j' && !p) {
           const name = String(m.n || 'Player').replace(/[^\w \-.!?]/g, '').slice(0, 16) || 'Player';
           const color = S.PLAYER_COLORS.includes(m.c) ? m.c : S.PLAYER_COLORS[0];
+          const restoreStory = !storyRun && m.carry && m.carry.story;
           p = newPlayer(name, color, false);
           p.send = sendFn; p.peer = m.peer || null;
           if (m.carry) {
             p.frags = m.carry.fr | 0; p.deaths = m.carry.de | 0; p.score = m.carry.sc | 0;
-            if (m.carry.story) p.story = S.STORY.make(SEED, m.carry.story);
+            if (restoreStory) syncStory(S.STORY.make(SEED, m.carry.story));
           }
           send(p, { t: 'w', v: S.VERSION, id: p.id, seed: SEED, ms: map.size, is: map.islands, pk: pickups.map((q) => [q.id, q.x, q.y, q.k]) });
           syncBots(); sendRoster();

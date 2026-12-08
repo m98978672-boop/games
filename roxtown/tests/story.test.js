@@ -6,6 +6,9 @@ const T = S.T;
 
 assert.equal(S.STORY.phases.join(','), 'intro,briefing,free-roam');
 assert.equal(S.STORY.statuses.join(','), 'available,active,complete');
+assert.equal(S.STORY.missions[1].target, 'safehouse');
+assert.equal(S.STORY.missions[2].target, 'chop-shop');
+assert.equal(S.STORY.missions[3].target, 'crew');
 
 const initial = S.STORY.make(17);
 assert.equal(initial.phase, 'intro');
@@ -33,30 +36,64 @@ for (let i = 0; i < 12; i++) deathmatch.step();
 assert.equal(deathmatch.state, 'over', 'explicit deathmatch still ends when its timer expires');
 
 const game = S.createGame({ seed: 23, bots: 0, peds: 0, traffic: 0, police: false });
-const received = [];
+const received = [], teammateReceived = [];
 const connection = game.connect((message) => received.push(JSON.parse(message)));
+const teammate = game.connect((message) => teammateReceived.push(JSON.parse(message)));
 connection.message({ t: 'j', n: 'StoryTester', c: S.PLAYER_COLORS[0] });
+teammate.message({ t: 'j', n: 'StoryFriend', c: S.PLAYER_COLORS[1] });
 for (let i = 0; i < 24; i++) game.step();
+const latestStory = (messages) => messages.filter((message) => message.t === 's').at(-1).me.story;
 let snap = received.filter((message) => message.t === 's').at(-1);
 assert.ok(snap, 'the server should produce snapshots for a connected player');
 assert.equal(snap.g.md, 'free-roam');
 assert.equal(snap.me.story.phase, 'intro');
 assert.equal(snap.me.story.status, 'available');
+assert.deepEqual(latestStory(teammateReceived), snap.me.story, 'both online players should see one shared story state');
 connection.message({ t: 'a', a: 'I' });
 for (let i = 0; i < 2; i++) game.step();
 snap = received.filter((message) => message.t === 's').at(-1);
-assert.equal(snap.me.story.phase, 'free-roam', 'the intro skip action should advance the local story state');
+assert.equal(snap.me.story.phase, 'free-roam', 'the intro skip action should advance the shared story state');
+assert.equal(latestStory(teammateReceived).phase, 'free-roam', 'a friend sees the host player skip the shared intro');
 connection.message({ t: 'a', a: 'S' });
 for (let i = 0; i < 2; i++) game.step();
 snap = received.filter((message) => message.t === 's').at(-1);
-assert.equal(snap.me.story.status, 'active', 'the story-start action should activate the mission');
+assert.equal(snap.me.story.status, 'active', 'the story-start action should activate the shared mission');
+assert.equal(latestStory(teammateReceived).status, 'active', 'both players share the active mission state');
 assert.ok(received.some((message) => message.t === 's' && message.ev.some((event) => event[0] === 'st')),
   'story transitions should be emitted to the client');
-connection.player.ped.x = game.map.storySafehouse.x;
-connection.player.ped.y = game.map.storySafehouse.y;
+const friend = teammate.player;
+friend.ped.x = game.map.storySafehouse.x;
+friend.ped.y = game.map.storySafehouse.y;
 for (let i = 0; i < 2; i++) game.step();
 snap = received.filter((message) => message.t === 's').at(-1);
-assert.equal(snap.me.story.status, 'complete', 'reaching the safehouse should complete the active mission');
+assert.equal(snap.me.story.status, 'complete', 'either co-op player can complete the safehouse mission');
+assert.equal(latestStory(teammateReceived).status, 'complete', 'the other player immediately shares mission completion');
+
+teammate.message({ t: 'a', a: 'S' });
+for (let i = 0; i < 2; i++) game.step();
+assert.equal(latestStory(received).mission, 2, 'the next co-op mission advances for every player');
+assert.equal(latestStory(received).status, 'active');
+const player = connection.player;
+const shop = game.map.shops[0];
+const car = [...game.cars.values()].find((candidate) => candidate.t === 0 && !candidate.driver && !candidate.dead);
+assert.ok(shop && car, 'the city should provide a shop objective and a usable car');
+car.x = shop.x; car.y = shop.y; car.vx = car.vy = 0; car.z = car.vz = 0;
+car.driver = player.id; player.ped.car = car.id; player.ped.x = shop.x; player.ped.y = shop.y;
+for (let i = 0; i < 2; i++) game.step();
+assert.equal(latestStory(teammateReceived).status, 'complete', 'driving through a chop shop completes the shared second mission');
+
+teammate.message({ t: 'a', a: 'S' });
+for (let i = 0; i < 2; i++) game.step();
+assert.equal(latestStory(received).mission, 3, 'the story advances to the gang recruitment mission');
+car.driver = 0; player.ped.car = 0;
+car.x = game.map.spawns[0].x; car.y = game.map.spawns[0].y; car.a = 0; car.vx = car.vy = 0;
+const recruit = { id: 999999, kind: 2, x: car.x + 32, y: car.y, a: 0, hp: 60, sp: 80, mv: 0, dx: 0, dy: 0, panic: 0, fx: 0, fy: 0, fire: 0, kx: 0, ky: 0, idle: 0, cd: 0, gun: 0, owner: 0, foe: 0, foeT: 0 };
+game.npcs.set(recruit.id, recruit);
+car.driver = friend.id; friend.ped.car = car.id; friend.ped.x = car.x; friend.ped.y = car.y;
+teammate.message({ t: 'a', a: 'h' });
+for (let i = 0; i < 2; i++) game.step();
+assert.equal(recruit.owner, friend.id, 'a co-op player can recruit the nearby gang member');
+assert.equal(latestStory(received).status, 'complete', 'recruiting a gang member completes the shared third mission');
 
 function accessibleFrom(m, start) {
   const passable = (index) => m.tiles[index] !== T.WATER && m.tiles[index] !== T.BUILD;
@@ -73,10 +110,21 @@ function accessibleFrom(m, start) {
   }
   return seen;
 }
+let sawRiverEnd = false;
 for (let size = 0; size < 3; size++) for (let islands = 0; islands < 3; islands++) for (let seed = 1; seed <= 20; seed++) {
   const map = S.genMap(seed * 7919 + size * 13 + islands, { size, islands });
   const reach = accessibleFrom(map, map.spawns[0]);
   const indexAt = (point) => Math.floor(point.y / S.TILE) * map.w + Math.floor(point.x / S.TILE);
+  assert.equal(map.riverEndAt.size, map.riverEnds.length, 'the client lookup should include every generated waterfront road end');
+  sawRiverEnd ||= map.riverEnds.length > 0;
+  for (const end of map.riverEnds) {
+    const [dx, dy] = [[1, 0], [0, 1], [-1, 0], [0, -1]][end.d];
+    const key = end.y * map.w + end.x;
+    assert.equal(S.tile(map, end.x, end.y), T.ROAD, 'a road-end marker belongs on a road tile');
+    assert.equal(S.tile(map, end.x + dx, end.y + dy), T.WATER, 'waterfront roads terminate toward water');
+    assert.equal(map.riverEndAt.get(key), end.d, 'the rendered cap keeps its direction');
+    assert.equal(map.rampAt.has(key), false, 'a ramp is not also marked as a dead end');
+  }
   assert.ok(map.spawns.length > 0, 'map generation should provide player spawns');
   assert.ok(map.spawns.every((point) => reach[indexAt(point)]), `all spawn points should connect (size ${size}, islands ${islands}, seed ${seed})`);
   assert.ok(reach[indexAt(map.storySafehouse)], `the safehouse should be reachable (size ${size}, islands ${islands}, seed ${seed})`);
@@ -86,5 +134,6 @@ for (let size = 0; size < 3; size++) for (let islands = 0; islands < 3; islands+
   assert.ok(pickups.some((pickup) => pickup.k === 20) && pickups.some((pickup) => pickup.k === 21), 'health and armour crates remain');
   assert.ok(pickups.some((pickup) => pickup.k >= 30 && pickup.k <= 32), 'ordinary car-weapon pickups remain');
 }
+assert.ok(sawRiverEnd, 'the tested cities should include deliberate waterfront road ends');
 
-console.log('RoxTown story and map smoke tests passed (mission flow, mode gating, pickups, and 180 connected cities).');
+console.log('RoxTown story and map smoke tests passed (co-op mission chain, mode gating, pickups, road ends, and 180 connected cities).');
