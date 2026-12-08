@@ -1,37 +1,35 @@
 /* ============================================================
-   HF3D — ретранслятор Hunyuan3D-2.1 (v7).
+   HF3D — ретранслятор TRELLIS.2 (v8).
    Сейф-канал для сетей, где huggingface.co/hf.space недоступны
    напрямую. Ничего не хранит, секретов нет.
+   Апстрим: microsoft-trellis-2.hf.space (Space microsoft/TRELLIS.2,
+   MIT; RUNNING, zero-a10g). У Hunyuan3D /gradio_api/* — 404.
    ------------------------------------------------------------
-   Порядок работы:
-     1. generate: upload в Space → выясняем api_name и параметры
-        через /gradio_api/info → POST call/{api_name} → event_id.
-        Предпочтителен shape_generation: текстурный путь
-        (generation_all) на этом Space мёртв — texgen_worker
-        нигде не назначается, будет NameError после очереди.
-        Если info разобрать не удалось — та же сборка, но статически.
-     2. wait: SSE до 'event: complete' (кап ~110 с на вызов).
+   Порядок работы (зеркалит конвейер самого Space):
+     1. generate: upload в Space → preprocess_image (вырезает фон
+        через briaai RMBG, обрезает по объекту; если шаг упал —
+        работаем с исходным фото и помечаем degraded) → POST
+        call/generate_glb @ GPU(duration=240) → event_id.
+     2. wait: SSE до 'event: complete' (кап ~110 с на вызов; клиент
+        опрашивает повторно, генерация может занять до ~4 мин).
      3. file: байты .GLB (только файлы этого Space).
-   Апстримы: канонический hf.space первым, huggingface.co/spaces
-   запасным. generate возвращает рабочий upstream, клиент
-   пробрасывает его в wait (произвольную строку не принимаем).
+   generate возвращает рабочий upstream, клиент пробрасывает
+   его в wait (произвольную строку не принимаем).
    ============================================================ */
 
 const UPSTREAMS = [
-  'https://tencent-hunyuan3d-2-1.hf.space',        // 2.1 — живой: shape_generation @ GPU(duration=60)
-  'https://huggingface.co/spaces/tencent/Hunyuan3D-2.1',
-  'https://tencent-hunyuan3d-2.hf.space',          // 2.0 — мёртв (404), оставлен как быстрый отказ
-  'https://huggingface.co/spaces/tencent/Hunyuan3D-2',
+  'https://microsoft-trellis-2.hf.space',
+  'https://huggingface.co/spaces/microsoft/TRELLIS.2',
 ] as const;
 type Upstream = (typeof UPSTREAMS)[number];
 const WAIT_CAP_MS = 110_000;
-const STATIC_API = 'shape_generation'; // текстура на Space отключена — берём гарантированно рабочий путь
+const PRE_CAP_MS = 170_000;
+const STATIC_API = 'generate_glb'; // GPU duration=240; PBR-текстура, MIT
 
 function pickUpstream(v: unknown): Upstream | null {
   return typeof v === 'string' && (UPSTREAMS as readonly string[]).includes(v) ? (v as Upstream) : null;
 }
 function pickApiName(v: unknown): string | null {
-  // имя api_endpoint: только из известного набора или по жёсткой маске
   if (typeof v !== 'string') return null;
   const s = v.replace(/^\//, '');
   return /^[a-zA-Z0-9_]{1,60}$/.test(s) ? s : null;
@@ -97,6 +95,41 @@ async function readSse(resp: Response, capMs: number): Promise<string> {
   return out;
 }
 
+/* ---------- вызов endpoint'а и ожидание SSE ---------- */
+interface SseCallResult { outputs?: unknown[]; eventId?: string; error?: string }
+async function sseCall(base: string, api: string, data: unknown[], capMs: number): Promise<SseCallResult> {
+  let call: Response;
+  try {
+    call = await fetch(base + '/gradio_api/call/' + api, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ data }),
+      signal: AbortSignal.timeout(30_000),
+    });
+  } catch (e) {
+    return { error: 'call ' + String(e).slice(0, 120) };
+  }
+  if (!call.ok) return { error: 'call HTTP ' + call.status };
+  const callJson = await call.json().catch(() => ({} as Record<string, unknown>));
+  const eventId = callJson && (callJson as Record<string, unknown>).event_id ? String((callJson as Record<string, unknown>).event_id) : '';
+  if (!eventId) return { error: 'Space не выдал event_id (' + api + ')' };
+  let resp: Response;
+  try {
+    resp = await fetch(base + '/gradio_api/call/' + api + '/' + encodeURIComponent(eventId), {
+      signal: AbortSignal.timeout(capMs + 5_000),
+    });
+  } catch (e) {
+    return { error: 'sse ' + String(e).slice(0, 120), eventId };
+  }
+  if (!resp.ok) return { error: 'sse HTTP ' + resp.status, eventId };
+  const text = await readSse(resp, capMs);
+  try {
+    return { outputs: parseComplete(text), eventId };
+  } catch (e) {
+    return { error: (e as Error).message, eventId };
+  }
+}
+
 /* ---------- upload ---------- */
 interface GeneratedUpload { serverPath?: string; error?: string }
 async function tryUpload(base: string, bytes: Uint8Array, filename: string, contentType: string): Promise<GeneratedUpload> {
@@ -113,104 +146,17 @@ async function tryUpload(base: string, bytes: Uint8Array, filename: string, cont
   }
 }
 
-/* ---------- самонастройка по /gradio_api/info ---------- */
-interface CallPayload { data: unknown[]; apiName: string; fileIndex: number }
-function fileIndexFor(apiName: string): number {
-  // generation_all отдаёт [shape, textured, html, stats, seed] → берём [1];
-  // shape_generation отдаёт [shape, html, stats, seed] → берём [0]
-  return /generation_all/.test(apiName) ? 1 : 0;
-}
-interface InfoParam {
-  label?: string; component?: string; type?: string; default?: unknown;
-  python_type?: { type?: string };
-}
-
-function isImageParam(p: InfoParam): boolean {
-  const c = String(p.component || '').toLowerCase();
-  const t = String(p.type || '').toLowerCase();
-  const pt = String((p.python_type && p.python_type.type) || '').toLowerCase();
-  const l = String(p.label || '').toLowerCase();
-  if (c === 'image' || pt.includes('imagedata') || pt === 'filepath' || t === 'filepath') return true;
-  return /\bimage\b|изображение|фото/.test(l) && (c === 'file' || t === 'file');
-}
-
-async function buildPayloadFromInfo(base: string, serverPath: string, filename: string): Promise<CallPayload> {
-  const resp = await fetch(base + '/gradio_api/info', { signal: AbortSignal.timeout(15_000) });
-  if (!resp.ok) throw new Error('info HTTP ' + resp.status);
-  const info = await resp.json() as { named_endpoints?: Record<string, { parameters?: InfoParam[] }> };
-  const eps = info.named_endpoints || {};
-  const names = Object.keys(eps);
-  let ep = eps['/' + STATIC_API];
-  let apiKey = '/' + STATIC_API;
-  if (!ep) {
-    const k = names.find((n) => /shape_generation/i.test(n));
-    if (k) { ep = eps[k]; apiKey = k; }
-  }
-  if (!ep) {
-    const k = names.find((n) => /generation/i.test(n));
-    if (k) { ep = eps[k]; apiKey = k; }
-  }
-  if (!ep) {
-    const k = names.find((n) => Array.isArray(eps[n].parameters || []) && (eps[n].parameters || []).some(isImageParam));
-    if (k) { ep = eps[k]; apiKey = k; }
-  }
-  if (!ep || !Array.isArray(ep.parameters)) {
-    throw new Error('не нашёл image-to-3d endpoint (доступны: ' + names.join(', ') + ')');
-  }
-  const params = ep.parameters;
-  const imgIdx = params.findIndex(isImageParam);
-  if (imgIdx === -1) throw new Error('в endpoint нет image-параметра');
-  const data = params.map((p, i) => {
-    if (i === imgIdx) return { path: serverPath, orig_name: filename, meta: { _type: 'gradio.ImageData' } };
-    if (p.default !== undefined) return p.default;
-    return null;
-  });
-  const apiName = apiKey.replace(/^\//, '');
-  return { data, apiName, fileIndex: fileIndexFor(apiName) };
-}
-
-function staticPayload(serverPath: string, filename: string): CallPayload {
-  return {
-    apiName: STATIC_API,
-    fileIndex: 0,
-    data: [
-      null,
-      { path: serverPath, orig_name: filename, meta: { _type: 'gradio.ImageData' } },
-      null, null, null, null,
-      5, 5, 1234, 256, true, 8000, true,
-    ],
-  };
-}
-
-async function postCall(base: string, payload: CallPayload): Promise<{ event_id?: string; error?: string }> {
-  try {
-    const call = await fetch(base + '/gradio_api/call/' + payload.apiName, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ data: payload.data }),
-      signal: AbortSignal.timeout(30_000),
-    });
-    if (!call.ok) return { error: 'HTTP ' + call.status };
-    const callJson = await call.json();
-    return callJson.event_id ? { event_id: String(callJson.event_id) } : { error: 'Space не выдал event_id' };
-  } catch (e) {
-    return { error: String(e).slice(0, 120) };
-  }
-}
-
-async function tryCall(base: string, serverPath: string, filename: string): Promise<{ event_id?: string; error?: string; apiName?: string; fileIndex?: number }> {
-  const infoPayload = await buildPayloadFromInfo(base, serverPath, filename).catch((e) => ({ error: String(e).slice(0, 160) }));
-  if ('data' in infoPayload) {
-    const r = await postCall(base, infoPayload);
-    if (r.event_id) return { event_id: r.event_id, apiName: infoPayload.apiName, fileIndex: infoPayload.fileIndex };
-    // info-payload не сработал — пробуем исторический
-    const s = await postCall(base, staticPayload(serverPath, filename));
-    if (s.event_id) return { event_id: s.event_id, apiName: STATIC_API, fileIndex: 0 };
-    return { error: 'info: ' + (r.error || '?') + ' | static: ' + (s.error || '?') };
-  }
-  const s = await postCall(base, staticPayload(serverPath, filename));
-  if (s.event_id) return { event_id: s.event_id, apiName: STATIC_API, fileIndex: 0 };
-  return { error: 'info: ' + infoPayload.error + ' | static: ' + (s.error || '?') };
+function trellisPayload(imageData: unknown, seed: number): unknown[] {
+  return [
+    imageData,          // image (ImageData) — уже вырезанный объект
+    seed,               // seed
+    '1024',             // resolution: 512 | 1024 | 1536
+    7.5, 0.7, 12, 5.0,  // Stage 1 sparse structure
+    7.5, 0.5, 12, 3.0,  // Stage 2 shape
+    1.0, 0.0, 12, 3.0,  // Stage 3 material / PBR
+    300000,             // decimation_target
+    2048,               // texture_size
+  ];
 }
 
 async function handleGenerate(body: Record<string, unknown>, origin: string | null): Promise<Response> {
@@ -233,9 +179,39 @@ async function handleGenerate(body: Record<string, unknown>, origin: string | nu
   for (const base of UPSTREAMS) {
     const up = await tryUpload(base, bytes, filename, contentType);
     if (!up.serverPath) { errors.push(base + ' upload: ' + (up.error || '?')); continue; }
-    const call = await tryCall(base, up.serverPath, filename);
-    if (call.event_id) return json({ ok: true, event_id: call.event_id, upstream: base, api: call.apiName || STATIC_API, fileIndex: call.fileIndex ?? 0 }, 200, origin);
-    errors.push(base + ' call: ' + (call.error || '?'));
+    const imgdata = { path: up.serverPath, orig_name: filename, meta: { _type: 'gradio.ImageData' } };
+
+    // 2) preprocess: вырезание фона + обрезка по объекту (как в самом Space)
+    let imageForGen: unknown = imgdata;
+    let degraded = false;
+    const pre = await sseCall(base, 'preprocess_image', [imgdata], PRE_CAP_MS);
+    const preImg = pre.outputs && pre.outputs[0];
+    if (preImg && typeof preImg === 'object') {
+      imageForGen = preImg;
+    } else {
+      degraded = true;
+      errors.push(base + ' preprocess: ' + (pre.error || 'нет изображения в ответе') + ' (работаем с исходным фото)');
+    }
+
+    // 3) запуск GPU-генерации
+    const seed = Math.floor(Math.random() * 2147483647);
+    let call: Response;
+    try {
+      call = await fetch(base + '/gradio_api/call/' + STATIC_API, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ data: trellisPayload(imageForGen, seed) }),
+        signal: AbortSignal.timeout(30_000),
+      });
+    } catch (e) {
+      errors.push(base + ' call: ' + String(e).slice(0, 120));
+      continue;
+    }
+    if (!call.ok) { errors.push(base + ' call: HTTP ' + call.status); continue; }
+    const callJson = await call.json().catch(() => ({} as Record<string, unknown>));
+    const eventId = callJson && (callJson as Record<string, unknown>).event_id ? String((callJson as Record<string, unknown>).event_id) : '';
+    if (!eventId) { errors.push(base + ' call: Space не выдал event_id'); continue; }
+    return json({ ok: true, event_id: eventId, upstream: base, api: STATIC_API, fileIndex: 0, degraded }, 200, origin);
   }
   return json({ ok: false, error: 'Space недоступен (' + errors.join(' | ') + ')' }, 502, origin);
 }
@@ -275,7 +251,7 @@ async function handleWait(body: Record<string, unknown>, origin: string | null):
 function fileTarget(v: unknown): string | null {
   if (!v) return null;
   if (typeof v === 'string') {
-    if (/^https?:\/\/(tencent-hunyuan3d-2(-1)?\.hf\.space|huggingface\.co\/spaces\/tencent\/Hunyuan3D-2(\.1)?)\//.test(v)) return v;
+    if (/^https?:\/\/(microsoft-trellis-2\.hf\.space|huggingface\.co\/spaces\/microsoft\/TRELLIS(\.2)?)\//.test(v)) return v;
     if (v.startsWith('/gradio_api/')) return UPSTREAMS[0] + v;
     if (v.startsWith('gradio_api/')) return UPSTREAMS[0] + '/' + v;
     if (v.startsWith('/')) return UPSTREAMS[0] + '/gradio_api/file=' + encodeURIComponent(v);
@@ -296,7 +272,7 @@ async function handleFile(body: Record<string, unknown>, origin: string | null):
     status: 200,
     headers: {
       'Content-Type': up.headers.get('content-type') || 'model/gltf-binary',
-      'Content-Disposition': 'attachment; filename="hunyuan3d.glb"',
+      'Content-Disposition': 'attachment; filename="trellis2.glb"',
       ...cors(origin),
     },
   });

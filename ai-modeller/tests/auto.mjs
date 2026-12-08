@@ -4,7 +4,7 @@
    Мокаем: document/окно, fetch (Hugging Face Space API), скачивание.
    Проверяем:
      1. до предупреждения сеть НЕ трогается;
-     2. конвейер: upload → call/shape_generation → SSE → .GLB скачан;
+     2. конвейер: upload → call/preprocess_image → call/generate_glb → SSE → .GLB скачан;
      3. ошибка upload → понятное сообщение + ссылка на запасной путь;
      4. «Отмена» в диалоге тоже не ходит в сеть.
 
@@ -25,7 +25,7 @@ function check(name, condition, detail = '') {
 }
 
 /* ---------- сеть: мок Hugging Face Space ---------- */
-const SPACE = 'https://tencent-hunyuan3d-2-1.hf.space'; // живой Space 2.1
+const SPACE = 'https://microsoft-trellis-2.hf.space'; // живой Space TRELLIS.2 (Microsoft, MIT)
 const RELAY = 'https://cuhfnzgytndyntpbnbda.supabase.co/functions/v1/hf3d';
 const CDN_GLB = 'https://cdn.test/hunyuan3d.glb';
 const fetchCalls = [];
@@ -52,7 +52,7 @@ async function fetchMock(url, init = {}) {
   if (failRelay && u === RELAY) return jsonResponse({ ok: false, error: 'relay down' }, 500);
   if (u === RELAY) {
     const body = JSON.parse(init.body || '{}');
-    if (body.action === 'generate') return jsonResponse({ ok: true, event_id: 'evt-r1', upstream: SPACE, api: 'shape_generation', fileIndex: 0 });
+    if (body.action === 'generate') return jsonResponse({ ok: true, event_id: 'evt-r1', upstream: SPACE, api: 'generate_glb', fileIndex: 0 });
     if (body.action === 'wait') {
       const outputs = [
         { path: '/tmp/g/white_mesh.glb', url: '/tmp/g/white_mesh.glb' },
@@ -68,13 +68,15 @@ async function fetchMock(url, init = {}) {
   if (directNotFound && u === `${SPACE}/gradio_api/upload`) return jsonResponse({ error: 'not found' }, 404);
   if (failUpload && u === `${SPACE}/gradio_api/upload`) return jsonResponse({ error: 'busy' }, 503);
   if (u === `${SPACE}/gradio_api/upload`) return jsonResponse(['/tmp/gradio/abc/photo.png']);
-  if (u === `${SPACE}/gradio_api/call/shape_generation`) return jsonResponse({ event_id: 'evt-1' });
-  if (u === `${SPACE}/gradio_api/call/shape_generation/evt-1`) {
+  if (u === `${SPACE}/gradio_api/call/preprocess_image`) return jsonResponse({ event_id: 'evt-pre' });
+  if (u === `${SPACE}/gradio_api/call/preprocess_image/evt-pre`) {
+    const pre = [{ path: '/tmp/gradio/p/image.png', url: 'https://microsoft-trellis-2.hf.space/gradio_api/file=/tmp/gradio/p/image.png', meta: { _type: 'gradio.FileData' } }];
+    return { ok: true, status: 200, text: async () => `event: complete\ndata: ${JSON.stringify(pre)}\n\n` };
+  }
+  if (u === `${SPACE}/gradio_api/call/generate_glb`) return jsonResponse({ event_id: 'evt-1' });
+  if (u === `${SPACE}/gradio_api/call/generate_glb/evt-1`) {
     const outputs = [
-      { path: '/tmp/g/white_mesh.glb', url: CDN_GLB },
-      '<html></html>',
-      { faces: 10000 },
-      123456,
+      { path: '/tmp/g/trellis2.glb', url: CDN_GLB },
     ];
     return { ok: true, status: 200, text: async () => `event: complete\ndata: ${JSON.stringify(outputs)}\n\n` };
   }
@@ -164,7 +166,7 @@ check('диалог закрыт', elements.get('auto-modal').hidden === true);
 check('сеть по-прежнему пуста', fetchCalls.length === 0);
 
 /* ---------- 3. подтверждаем, выбираем фото — всё само ---------- */
-console.log('\n3. Конвейер upload → shape_generation → .GLB');
+console.log('\n3. Конвейер upload → preprocess_image → generate_glb → .GLB');
 elements.get('auto-make').click();
 elements.get('auto-confirm').click();
 check('диалог скрыт после «Начать»', elements.get('auto-modal').hidden === true);
@@ -176,9 +178,10 @@ photo.dispatch('change');
 await flush(60);
 
 check('фото ушло в upload', fetchCalls.some((c) => c.startsWith('POST') && c.endsWith('/gradio_api/upload')), fetchCalls.join(' | '));
-check('запущена shape_generation', fetchCalls.some((c) => c === `POST ${SPACE}/gradio_api/call/shape_generation`), fetchCalls.join(' | '));
-check('получен SSE-поток результата', fetchCalls.some((c) => c.endsWith('/call/shape_generation/evt-1')), fetchCalls.join(' | '));
-check('.GLB скачан', downloads.length === 1 && downloads[0].name === 'hunyuan3d.glb', JSON.stringify(downloads));
+check('запущена подготовка (preprocess_image)', fetchCalls.some((c) => c === `POST ${SPACE}/gradio_api/call/preprocess_image`), fetchCalls.join(' | '));
+check('запущена generate_glb', fetchCalls.some((c) => c === `POST ${SPACE}/gradio_api/call/generate_glb`), fetchCalls.join(' | '));
+check('получен SSE-поток результата', fetchCalls.some((c) => c.endsWith('/call/generate_glb/evt-1')), fetchCalls.join(' | '));
+check('.GLB скачан', downloads.length === 1 && downloads[0].name === 'trellis2.glb', JSON.stringify(downloads));
 check('статус «Готово»', /Готово/.test(elements.get('auto-status').textContent), elements.get('auto-status').textContent);
 check('прогресс скрыт в конце', elements.get('auto-progress').hidden === true);
 check('при рабочем прямом пути ретранслятор НЕ вызывался', !fetchCalls.some((c) => c.includes('supabase.co')), fetchCalls.join(' | '));
@@ -198,7 +201,7 @@ await flush(80);
 
 check('прямой upload пробовался первым', fetchCalls[0] && fetchCalls[0].includes('hf.space'), fetchCalls.join(' | '));
 check('ретранслятор вызван после 404', fetchCalls.some((c) => c === `POST ${RELAY}`), fetchCalls.join(' | '));
-check('.GLB скачан через ретранслятор', downloads.length === 1 && downloads[0].name === 'hunyuan3d.glb', JSON.stringify(downloads));
+check('.GLB скачан через ретранслятор', downloads.length === 1 && downloads[0].name === 'trellis2.glb', JSON.stringify(downloads));
 check('статус «Готово»', /Готово/.test(elements.get('auto-status').textContent), elements.get('auto-status').textContent);
 directNotFound = false;
 
@@ -216,7 +219,7 @@ photo.dispatch('change');
 await flush(80);
 
 check('ретранслятор вызван', fetchCalls.some((c) => c === `POST ${RELAY}`), fetchCalls.join(' | '));
-check('.GLB скачан через ретранслятор', downloads.length === 1 && downloads[0].name === 'hunyuan3d.glb', JSON.stringify(downloads));
+check('.GLB скачан через ретранслятор', downloads.length === 1 && downloads[0].name === 'trellis2.glb', JSON.stringify(downloads));
 check('статус «Готово»', /Готово/.test(elements.get('auto-status').textContent), elements.get('auto-status').textContent);
 
 /* ---------- 5. и прямой путь, и ретранслятор недоступны → честный текст ---------- */
