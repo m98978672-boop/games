@@ -310,6 +310,10 @@
     {
       "path": "youtube-bot/index.html",
       "reason": "Внешний Supabase-backed YouTube OAuth dashboard, не игровой раздел"
+    },
+    {
+      "path": "zimnik-game/index.html",
+      "reason": "Неизменённый исходный браузерный билд Zimnik; RatCore не внедряется, чтобы сохранить игру побайтно оригинальной"
     }
   ],
   "engineCore": [
