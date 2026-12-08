@@ -6,9 +6,9 @@
     "games": 237,
     "storefront": 21,
     "collection": 216,
-    "files": 2345,
-    "totalBytes": 85378107,
-    "chunks": 523,
+    "files": 2354,
+    "totalBytes": 87369573,
+    "chunks": 531,
     "blockedFiles": 5
   },
   "games": [
@@ -7621,16 +7621,31 @@
       "play": "rat-city/index.html",
       "cover": "rat-city/cover.svg",
       "dir": "rat-city",
-      "infoHash": "95aeba577f4ef2087b7bcc87b19c524011c6aaa281bbfa73b0c9171dc7259002",
-      "totalSize": 768689,
+      "infoHash": "656014237ccf07278369a61e0294ee155146eed384863f23f853c6623853946e",
+      "totalSize": 2760155,
       "chunkSize": 262144,
-      "chunkCount": 3,
-      "fileCount": 27,
+      "chunkCount": 11,
+      "fileCount": 36,
       "files": [
         {
           "path": ".gitignore",
           "size": 183,
           "sha256": "f934662a4988b70a2495fe6c33150ec2127085da2fb0aff362a37101ee2b4352"
+        },
+        {
+          "path": "assets/anywhere-city-collision.webp",
+          "size": 47442,
+          "sha256": "14e8c088e907a5f863bef0efef3b75db5770ea62a75828339e08d6f6b269004b"
+        },
+        {
+          "path": "assets/anywhere-city-gameplay.svg",
+          "size": 1846563,
+          "sha256": "4d8306472e2ff764b6b64b44aea60fdc027cd6edc125e5c12d09a0a6c0dd7703"
+        },
+        {
+          "path": "assets/anywhere-city-map-data.js",
+          "size": 6892,
+          "sha256": "8758d0e1e785884b4e18335ea896b99431d1bbac55eaba5efaf933e33f16cc05"
         },
         {
           "path": "assets/anywhere-city-map-reference.webp",
@@ -7641,6 +7656,26 @@
           "path": "assets/cover.webp",
           "size": 51964,
           "sha256": "4744b91b594608cdfe2ffc143754e7f8a19bb4d09f51cc4aa4e73927f201489e"
+        },
+        {
+          "path": "assets/texture-asphalt.webp",
+          "size": 12568,
+          "sha256": "aa1f1e9199e6735a71eb37df5c98a32c975c4c89f27bba14c24d56664ad02cb2"
+        },
+        {
+          "path": "assets/texture-grass.webp",
+          "size": 21174,
+          "sha256": "d08055fa214b4fd5d1c6e8b6f3239edce69f2d96095f4d8ddd9473c7d4a2b16f"
+        },
+        {
+          "path": "assets/texture-rooftop.webp",
+          "size": 7204,
+          "sha256": "5a5ec38b09454ab7df3c1a34043d525379d17840aab4a9cf16a2e7ca8047586d"
+        },
+        {
+          "path": "assets/texture-sidewalk.webp",
+          "size": 8484,
+          "sha256": "a43b9b5ec15d2d152c4cd9fff8badc0a9a1ccd4eabf78e652bf0beef65402845"
         },
         {
           "path": "bot/package.json",
@@ -7689,8 +7724,8 @@
         },
         {
           "path": "index.html",
-          "size": 18315,
-          "sha256": "4ec097d054372dea3746e0f9050e174b8752052aae72d4b2ac2957ab93289494"
+          "size": 19020,
+          "sha256": "2b79ea02dc166174d1db93cc64350277d47af9f47ff31836fe0cfa054490a20b"
         },
         {
           "path": "server/package.json",
@@ -7719,8 +7754,8 @@
         },
         {
           "path": "src/game.js",
-          "size": 110149,
-          "sha256": "200068964a132d10019b3e31c24e63a2ae930f201bdb8581924542730f0ff31b"
+          "size": 110455,
+          "sha256": "e7c9b817faf495208ea0719e66051bd0fac18a8a0e2f628df6ffe7e98fcabcd9"
         },
         {
           "path": "src/net.js",
@@ -7729,8 +7764,8 @@
         },
         {
           "path": "src/renderer2d.js",
-          "size": 106593,
-          "sha256": "a97b62da1ef6e7ce8c5221c15c1e449d6ab77fb1557e3043877db2c00b86b647"
+          "size": 117606,
+          "sha256": "c069972215b9caaf945374821fb4fcf904d482846454e76df666d39213ed4987"
         },
         {
           "path": "src/territory.js",
@@ -7744,8 +7779,8 @@
         },
         {
           "path": "src/world.js",
-          "size": 32019,
-          "sha256": "6addf52953fb8807cb1ad26ea456cd4e321ed3dff6a8684623d705da8241df15"
+          "size": 36833,
+          "sha256": "90dc18fbb51193db15717d7d424d0b8ca9a08b7e3f6a82911ea7acab8a00750b"
         },
         {
           "path": "start-bot.mjs",
@@ -7761,6 +7796,16 @@
           "path": "supabase/resolve-choice/index.ts",
           "size": 3755,
           "sha256": "117df371434e836fb672560a755aecdd768eba66a912c974c004cce659a6072e"
+        },
+        {
+          "path": "tools/requirements.txt",
+          "size": 53,
+          "sha256": "cd9d94952e28d38224b8da806e32ecdd381dda99fdf0472d644eb3e77c83d987"
+        },
+        {
+          "path": "tools/trace_anywhere_city.py",
+          "size": 24248,
+          "sha256": "3130df14b80f6b39e9ea0c37cef8f658ebda898bd14241a54ffba3b44fb8c803"
         }
       ],
       "blocked": [],
