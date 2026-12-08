@@ -19,7 +19,7 @@ const ruVoiceAssets = Object.fromEntries(Object.entries(ruVoiceFiles).map(([key,
   key, fs.readFileSync(path.join(__dirname, 'public', file)).toString('base64'),
 ]));
 const inlineVoiceAssets = `<script>window.CC_VOICE_RU_ASSETS=${JSON.stringify(ruVoiceAssets)};</script>`;
-const js = ['public/voices.js', 'public/voices-ru.js', 'shared/shared.js', 'shared/fight.js', 'shared/game.js', 'public/room.js', 'public/client.js'].map((f) => {
+const js = ['public/voices.js', 'public/voices-ru.js', 'public/i18n.js', 'shared/shared.js', 'shared/story.js', 'shared/fight.js', 'shared/game.js', 'public/room.js', 'public/client.js'].map((f) => {
   const src = source(f);
   if (/<\/script/i.test(src)) throw new Error(f + ' contains </script');
   return `<script>\n${src}\n</script>`;

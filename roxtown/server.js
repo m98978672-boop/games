@@ -8,6 +8,7 @@ const S = require('./shared/game.js');
 const PORT = +process.env.PORT || 8080;
 const LAG = +process.env.LAG || 0; // simulated one-way latency for testing (ms)
 const BASE = {
+  mode: String(process.env.MODE || 'free-roam').toLowerCase() === 'deathmatch' ? 'deathmatch' : 'free-roam',
   bots: process.env.BOTS !== undefined ? +process.env.BOTS : 0,
   frags: +process.env.FRAGS || 10,
   minutes: +process.env.MINUTES || 10,
@@ -116,6 +117,7 @@ const server = http.createServer((req, res) => {
     return;
   }
   if (url === '/shared.js') file = path.join(__dirname, 'shared', 'shared.js');
+  else if (url === '/story.js') file = path.join(__dirname, 'shared', 'story.js');
   else if (url === '/fight.js') file = path.join(__dirname, 'shared', 'fight.js');
   else if (url === '/game.js') file = path.join(__dirname, 'shared', 'game.js');
   else if (url === '/engine.js') file = path.resolve(__dirname, '..', 'shared', 'engine.js');
@@ -344,4 +346,4 @@ if (AUTO_RESTART) {
   for (const f of files) fs.watchFile(f, { interval: 4000 }, (cur, prev) => { if (cur.mtimeMs !== prev.mtimeMs || cur.size !== prev.size) changed(f); });
 }
 
-server.listen(PORT, () => console.log(`RoxTown Carnage running on http://localhost:${PORT}  (map seed ${game.seed}, ${S.MAP_SIZES[game.map.size].toLowerCase()} city, ${game.map.islands} island${game.map.islands === 1 ? '' : 's'})`));
+server.listen(PORT, '0.0.0.0', () => console.log(`RoxTown Carnage running on http://localhost:${PORT}  (map seed ${game.seed}, ${S.MAP_SIZES[game.map.size].toLowerCase()} city, ${game.map.islands} island${game.map.islands === 1 ? '' : 's'})`));
