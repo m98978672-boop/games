@@ -2208,3 +2208,16 @@ outputs `[file(white .glb), html, stats, seed]`. Текстура по-преж�
 «Открыть ↗» → кнопка «⚡ Сделать 3D одной кнопкой» → «Всё понятно» → фото.
 Дальше всё само. Очередь обычно 1–5 минут; результат — белая .GLB без текстуры
 (текстура — только через Tripo/Blender/Tencent веб).
+
+## Запись #041 — 2026-12-07 · «Сделай все автоматом»: TRELLIS.2 вместо мёртвого Hunyuan
+
+Продолжение #040. Снаружи (GitHub runners, прямой egress):
+- `tencent-hunyuan3d-2-1.hf.space` — `/gradio_api/info` **404**, `/gradio_api/upload` **404**; `/info` → 200 (legacy JSON, `/shape_generation` есть), но ZeroGPU-вызов падал мгновенно; у Hunyuan3D-2.0 то же самое (404 у обоих).
+- `microsoft-trellis-2.hf.space` — **живой**: RUNNING (zero-a10g), `/gradio_api/info` → 200, endpoints `/start_session`, `/preprocess_image`, `/start_generation`, `/generate_glb` (GPU duration=240, PBR). **MIT.**
+
+E2E с CI: upload → 200; `start_session` → complete; `preprocess_image` → complete (BRIA RMBG вырезал фон, вернул cropped PNG); `start_generation` → seed; `generate_glb` → **call принят (event_id), но SSE сразу `error`** — исчерпанная анонимная квота ZeroGPU на расшаренных Azure-IP (мгновенный отказ до вызова GPU).
+
+Что сделано:
+- «⚡ Сделать 3D одной кнопкой» теперь TRELLIS.2: `upload → preprocess_image (фон/обрезка) → generate_glb (1024 cascade, decimation 300k, texture 2048, случайный seed) → .GLB с PBR скачивается сам`. Прямой путь с телефона (квота домашнего IP) + ретранслятор `hf3d` **v8** (то же с сервера Supabase; при падении preprocess — degraded-режим с исходным фото).
+- Страница/iframe/тексты/README — на TRELLIS.2, MIT вместо «некоммерческой Tencent». Тесты 24/24 ✅.
+- Квота ZeroGPU для анонимов — единственная переменная, которую нельзя проверить заранее: на телефоне она обычно свежая (Azure-IP в CI выгорели). Если на телефоне тоже мгновенный `error` — остаются бесплатный ключ Tripo3D (раздел «С ключом») или окно iframe.
