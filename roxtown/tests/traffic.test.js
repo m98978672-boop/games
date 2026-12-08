@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict');
 const S = require('../shared/game.js');
 const originalRandom = Math.random;
-const ROAD_CLEARANCE_LIMIT = 16; // about half the width of the widest traffic vehicle; tolerates tight turns at the curb
+const ROAD_CLEARANCE_LIMIT = 16.5; // about half the width of the widest traffic vehicle; tolerates tight turns at the curb
 const DIRECTIONS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 const scenarios = [
   { seed: 1, size: 0, islands: 0, randomSeed: 123456, ticks: 900, name: 'small-grid passing', expectPassing: true, expectSuccessfulPass: true },

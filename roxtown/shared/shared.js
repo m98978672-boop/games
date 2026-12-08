@@ -107,7 +107,7 @@
   // the JavaScript engine, so a server and a browser would build different cities from the same seed.
   S.shuffle = (a, R) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; };
   // bumped with every release: a server still running older code builds a different city, so the page warns
-  S.VERSION = '2026.12.07k';
+  S.VERSION = '2026.12.07l';
   S.SEA = 15; // open water plus a six-tile wooded/wetland fringe around the city
   S.genMap = function (seed, o) {
     o = o || {};
@@ -155,7 +155,13 @@
       const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(RR() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
       const kx = pickIdx(cx.roads, 0.55, 0.8), rx = cx.roads[kx];
       let ky = -1, ry = -1;
-      if (islands > 1) { ky = pickIdx(cy.roads, 0.45, 0.75); ry = cy.roads[ky]; }
+      if (islands > 1) {
+        ky = pickIdx(cy.roads, 0.45, 0.75);
+        const [blockY, blockH] = cy.blocks[ky];
+        // Put the side channel through the middle of a block, not on top of a street.
+        // That leaves a nearby cross-street available for a real bridge over the main river.
+        ry = blockY + Math.floor((blockH - 2) / 2);
+      }
       for (let y = L - 1; y <= Hi + 1; y++) { set(rx, y, T.WATER); set(rx + 1, y, T.WATER); }
       roadCols.delete(rx); roadCols.delete(rx + 1);
       if (islands > 1) for (let x = L - 1; x < rx; x++) { set(x, ry, T.WATER); set(x, ry + 1, T.WATER); }
@@ -163,8 +169,11 @@
       const rows = []; for (let k = 1; k < cy.roads.length - 1; k++) if (k !== ky) rows.push(k);
       const vb = islands === 0 ? cy.roads.map((_, k) => k) : shuffle(rows.slice()).slice(0, size === 2 ? 3 : 2);
       if (islands > 1) {
-        if (!vb.some((k) => k < ky)) { const a = rows.filter((k) => k < ky); if (a.length) vb[0] = a[Math.floor(RR() * a.length)]; }
-        if (!vb.some((k) => k > ky)) { const a = rows.filter((k) => k > ky); if (a.length) vb[vb.length - 1] = a[Math.floor(RR() * a.length)]; }
+        // Guarantee a bridge on the road immediately north of the side-channel mouth.
+        // Otherwise that street used to stop at the main river with water on its far bank.
+        if (!vb.includes(ky)) vb.push(ky);
+        if (!vb.some((k) => k < ky)) { const a = rows.filter((k) => k < ky); if (a.length) vb.push(a[Math.floor(RR() * a.length)]); }
+        if (!vb.some((k) => k > ky)) { const a = rows.filter((k) => k > ky); if (a.length) vb.push(a[Math.floor(RR() * a.length)]); }
       }
       for (const k of new Set(vb)) bridges.push({ x: rx, y: cy.roads[k], v: 0 });
       if (islands > 1) {
@@ -205,6 +214,10 @@
     }
 
     const buildings = [], trees = [], lots = [];
+    const rectHasWater = (x, y, w, h) => {
+      for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (get(i, j) === T.WATER) return true;
+      return false;
+    };
     // A continuous outer greenbelt keeps the city from ending abruptly at pavement. Open sea remains beyond it.
     // The belt mixes clearings, stands of trees and wet ground, using its own RNG so street layouts stay stable.
     {
@@ -217,6 +230,22 @@
       }
     }
     function building(x, y, w, h) {
+      // A side channel can cut through a block. Split any footprint at its water rows so
+      // neither a building nor a parking lot is placed on top of the river.
+      const segments = []; let segmentY = y, cutByWater = false;
+      for (let j = y; j < y + h; j++) {
+        let wet = false;
+        for (let i = x; i < x + w; i++) if (get(i, j) === T.WATER) { wet = true; break; }
+        if (!wet) continue;
+        cutByWater = true;
+        if (j > segmentY) segments.push([segmentY, j - segmentY]);
+        segmentY = j + 1;
+      }
+      if (cutByWater) {
+        if (segmentY < y + h) segments.push([segmentY, y + h - segmentY]);
+        for (const [top, height] of segments) if (height >= 2) building(x, top, w, height);
+        return;
+      }
       if (R() < 0.08) { lots.push({ x, y, w, h }); return; }
       for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) set(i, j, T.BUILD);
       const lv = 1 + Math.floor(Math.pow(R(), 1.6) * 5);
@@ -247,7 +276,7 @@
       const [bx, bw] = cx.blocks[bi], [by, bh] = cy.blocks[bj], ix = bx + 1, iy = by + 1, iw = bw - 2, ih = bh - 2;
       const kind = forestBlocks.has(`${bi}:${bj}`) ? T.FOREST : marshBlocks.has(`${bi}:${bj}`) ? T.MARSH : 0;
       if (kind) {
-        for (let j = iy; j < iy + ih; j++) for (let i = ix; i < ix + iw; i++) set(i, j, kind);
+        for (let j = iy; j < iy + ih; j++) for (let i = ix; i < ix + iw; i++) if (get(i, j) !== T.WATER) set(i, j, kind);
         if (kind === T.FOREST) {
           const n = Math.max(2, Math.floor(iw * ih * 0.3));
           for (let k = 0; k < n; k++) trees.push({ x: (ix + 0.4 + R() * Math.max(0.2, iw - 0.8)) * TILE, y: (iy + 0.4 + R() * Math.max(0.2, ih - 0.8)) * TILE, r: 11 + R() * 12 });
@@ -256,10 +285,10 @@
       }
       const r = R();
       if (r < 0.13) {
-        for (let j = iy; j < iy + ih; j++) for (let i = ix; i < ix + iw; i++) set(i, j, T.GRASS);
+        for (let j = iy; j < iy + ih; j++) for (let i = ix; i < ix + iw; i++) if (get(i, j) !== T.WATER) set(i, j, T.GRASS);
         const n = Math.floor(iw * ih * 0.12);
         for (let k = 0; k < n; k++) trees.push({ x: (ix + 0.5 + R() * (iw - 1)) * TILE, y: (iy + 0.5 + R() * (ih - 1)) * TILE, r: 16 + R() * 10 });
-      } else if (r < 0.19) {
+      } else if (r < 0.19 && !rectHasWater(ix, iy, iw, ih)) {
         lots.push({ x: ix, y: iy, w: iw, h: ih });
       } else split(ix, iy, iw, ih, 0);
     }

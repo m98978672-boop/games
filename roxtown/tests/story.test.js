@@ -156,12 +156,24 @@ for (let size = 0; size < 3; size++) for (let islands = 0; islands < 3; islands+
   if (islands > 1) {
     const mainRiverX = map.bridges.find((bridge) => !bridge.v)?.x;
     assert.notEqual(mainRiverX, undefined, 'the main river should have at least one bridge');
-    const confluenceRows = [...map.roadRows].filter((y) =>
-      S.tile(map, mainRiverX - 1, y) === T.WATER && S.tile(map, mainRiverX + 2, y) === T.ROAD);
-    assert.equal(confluenceRows.length, 2, 'the secondary river should meet the main river across two road lanes');
-    for (const y of confluenceRows) {
-      assert.equal(map.riverEndAt.get(y * map.w + mainRiverX + 2), 2,
-        'the exposed eastern road at the river confluence must not end without a visible stop cap');
+    const cityLo = 4 + S.SEA, cityHi = map.w - 5 - S.SEA;
+    const sideRiverRows = [];
+    for (let y = cityLo; y <= cityHi; y++) {
+      if (S.tile(map, mainRiverX - 1, y) === T.WATER && S.tile(map, mainRiverX - 2, y) === T.WATER) sideRiverRows.push(y);
+    }
+    assert.equal(sideRiverRows.length, 2, 'the secondary channel should remain two tiles wide at its mouth');
+    assert.ok(sideRiverRows.every((y) => !map.roadRows.has(y)), 'the side channel must not erase a cross-street');
+    const nearestRoadStart = [...map.roadRows]
+      .filter((y) => y < sideRiverRows[0] && !map.roadRows.has(y - 1))
+      .sort((a, b) => b - a)[0];
+    assert.ok(map.bridges.some((bridge) => !bridge.v && bridge.y === nearestRoadStart),
+      'the cross-street immediately before the river mouth must have a real bridge over the main river');
+    assert.ok(map.bridges.some((bridge) => bridge.v && bridge.x < mainRiverX && bridge.y === sideRiverRows[0]),
+      'the side channel must retain a crossing bridge of its own');
+    for (const footprint of [...map.buildings, ...map.lots]) {
+      for (let y = footprint.y; y < footprint.y + footprint.h; y++) for (let x = footprint.x; x < footprint.x + footprint.w; x++) {
+        assert.notEqual(S.tile(map, x, y), T.WATER, 'buildings and parking lots must leave the side channel open');
+      }
     }
   }
   const assertWaterfrontLane = (end, ramps) => {
