@@ -3,12 +3,12 @@
   "generatedAt": "2026-11-18T00:00:00.000Z",
   "chunkSize": 262144,
   "stats": {
-    "games": 238,
-    "storefront": 22,
+    "games": 239,
+    "storefront": 23,
     "collection": 216,
-    "files": 2388,
-    "totalBytes": 90354077,
-    "chunks": 543,
+    "files": 2390,
+    "totalBytes": 92241669,
+    "chunks": 551,
     "blockedFiles": 5
   },
   "games": [
@@ -7605,6 +7605,37 @@
           "path": "style.css",
           "size": 14295,
           "sha256": "b5027536d1296ed079ded81f69f1ec827717c4f620c5b668a90bb2ed761320d0"
+        }
+      ],
+      "blocked": [],
+      "blockedCount": 0,
+      "blockedBytes": 0,
+      "addedAt": "2026-11-18T00:00:00.000Z"
+    },
+    {
+      "gameId": "zimnik",
+      "title": "ZIMNIK",
+      "subtitle": "Оригинальный 2D-симулятор дальних перевозок",
+      "accent": "#f0ad3a",
+      "version": "v0.9",
+      "play": "zimnik-game/index.html",
+      "cover": "zimnik-game/cover.png",
+      "dir": "zimnik-game",
+      "infoHash": "00cb8352d163c05cf2d1ef5b95c6e6b66b106ac9b9ba1491f6d79fea5fb08f63",
+      "totalSize": 1887592,
+      "chunkSize": 262144,
+      "chunkCount": 8,
+      "fileCount": 2,
+      "files": [
+        {
+          "path": "cover.png",
+          "size": 6370,
+          "sha256": "cfca6f8231b36071d7c4c18535a1f124c3e26184a6eba4145b4e5ca6d0b4e68b"
+        },
+        {
+          "path": "index.html",
+          "size": 1881222,
+          "sha256": "b6ce0c35b052ff95ef620b1a438ebe6f132f6b429c0fd85dba311dca06aaf14d"
         }
       ],
       "blocked": [],
