@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>МОСТ — телефон ↔ ИИ</title>
+<meta name="description" content="Гуморальная связь между телефоном и ассистентом: команды появляются здесь сами, выполняются только после твоего нажатия, отчёт уходит обратно автоматически. Бесплатно, без ключей.">
+<meta name="theme-color" content="#0d1017">
+<link rel="icon" href="icon-192.png" type="image/png" sizes="192x192">
+<link rel="icon" href="icon-512.png" type="image/png" sizes="512x512">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="МОСТ">
+<link rel="stylesheet" href="style.css?v=2">
+<script src="../shared/engine.js"></script>
+<script src="../shared/engine-bootstrap.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="pulse" aria-hidden="true"></span><div><strong>МОСТ</strong><small>телефон ↔ ИИ · гуморальная связь</small></div></div>
+  <div class="blood" role="status" aria-live="polite"><span class="dot" id="blood-dot" data-state="off"></span><span id="blood-text">Связываемся…</span></div>
+</header>
+
+<main>
+  <section class="panel check-panel">
+    <button class="big-btn" id="check" type="button">Проверить связь</button>
+    <button class="ghost-btn" id="notify" type="button">Разрешить уведомления</button>
+    <p class="fine" id="notify-state">Уведомления придут, когда страница открыта или добавлена на экран «Домой».</p>
+    <details class="install-hint"><summary>Как добавить на экран телефона</summary>
+      <p><b>iPhone:</b> в Safari нажми «Поделиться» → «На экран „Домой“».<br><b>Android:</b> в Chrome меню (⋮) → «Установить приложение» / «Добавить на главный экран».<br>Открытая «с экрана» страница выглядит как обычное приложение: своя иконка, свой запуск, офлайн открывается мгновенно (данные команд — только из сети).</p>
+    </details>
+  </section>
+
+  <section aria-labelledby="pending-title">
+    <h1 id="pending-title" class="section-title">Команды в крови</h1>
+    <div id="pending" class="pending"></div>
+  </section>
+
+  <section aria-labelledby="journal-title">
+    <h1 id="journal-title" class="section-title">Журнал — что было и чем закончилось</h1>
+    <p class="fine" id="journal-empty" hidden>Журнал пуст. После первой выполненной команды здесь появится запись.</p>
+    <ul id="journal" class="journal"></ul>
+  </section>
+
+  <section class="panel honesty" aria-labelledby="honesty-title">
+    <h1 id="honesty-title" class="section-title">Что мост умеет — и чего не умеет</h1>
+    <div class="columns">
+      <div>
+        <h2>Умеет</h2>
+        <ul>
+          <li>Получать от меня команды и показывать их карточками — само, без твоего участия.</li>
+          <li>Выполнять только то, что ты разрешил нажатием: открыть ссылку, скачать файл, скопировать текст, отметить «принято».</li>
+          <li>Отправлять мне отчёт («открыл», «скачал», «отклонил») — тоже само.</li>
+        </ul>
+      </div>
+      <div>
+        <h2>Не умеет — принципиально</h2>
+        <ul>
+          <li>Ничего не делает без твоего нажатия. Кнопка «Отклонить» — тоже отчёт мне.</li>
+          <li>Не открывает другие приложения, не читает SMS, фото, контакты и файлы телефона.</li>
+          <li>Не шлёт ничего никуда, кроме этого сайта и Supabase (бесплатный «кровоток»).</li>
+          <li>При закрытой странице не работает — когда откроешь, сама подхватит всё, что накопилось.</li>
+          <li>Ссылки принимаются только http/https — «самооткрывалки» вида javascript: не пройдут.</li>
+        </ul>
+      </div>
+    </div>
+    <p class="fine">Ключ в коде страницы — publishable-ключ Supabase: им можно только <b>читать команды</b> и <b>отмечать их выполнение</b>. Отправлять команды может только ассистент (ключ живёт у него и в приватной базе).</p>
+  </section>
+</main>
+
+<footer class="foot">
+  <span class="engine-hud-slot" data-engine-badge></span>
+  <span class="fine">Связь через бесплатный Supabase · доступы: чтение + отметка статуса · <a href="https://m98978672-boop.github.io/games/">все игры и инструменты</a></span>
+</footer>
+
+<script src="bridge.js?v=2" defer></script>
+</body>
+</html>

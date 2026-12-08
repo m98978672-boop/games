@@ -280,6 +280,14 @@
       "engine": "../shared/engine.js",
       "badge": "topbar",
       "note": "RAT CITY — онлайн-город крыс: большая карта, работа, банды, бизнесы и выборы за секунду (Telegram Mini App + сервер комнат)"
+    },
+    {
+      "id": "bridge",
+      "path": "bridge/index.html",
+      "kind": "department",
+      "engine": "../shared/engine.js",
+      "badge": "footer",
+      "note": "МОСТ — телефон ↔ ИИ: гуморальная связь через Supabase (карточки команд, кнопка «Выполнить», отчёт автоматически)"
     }
   ],
   "excluded": [
