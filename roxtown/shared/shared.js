@@ -107,7 +107,7 @@
   // the JavaScript engine, so a server and a browser would build different cities from the same seed.
   S.shuffle = (a, R) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; };
   // bumped with every release: a server still running older code builds a different city, so the page warns
-  S.VERSION = '2026.12.07j';
+  S.VERSION = '2026.12.07k';
   S.SEA = 15; // open water plus a six-tile wooded/wetland fringe around the city
   S.genMap = function (seed, o) {
     o = o || {};
@@ -193,7 +193,9 @@
         if (get(x, y) === T.ROAD && !rampKeys.has(y * W + x)) riverEnds.push({ x, y, d });
       };
       for (const r of cy.roads) {
-        if (r === ry || bRows.has(r)) continue;
+        if (bRows.has(r)) continue;
+        // At the river confluence, the western bank is water rather than road, but the eastern
+        // approach still ends at the main channel and needs the same visible stop treatment.
         for (const y of [r, r + 1]) { addRiverEnd(rx - 1, y, 0); addRiverEnd(rx + 2, y, 2); }
       }
       if (islands > 1) for (const c2 of cx.roads) {
