@@ -1,6 +1,6 @@
 // RoxTown Carnage — the authoritative game simulation. Runs in Node (server.js) or in a browser page (solo / room host).
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) { require('./fight.js'); module.exports = factory(require('./shared.js')); }
+  if (typeof module === 'object' && module.exports) { require('./fight.js'); require('./story.js'); module.exports = factory(require('./shared.js')); }
   else factory(root.S);
 })(typeof self !== 'undefined' ? self : this, function (S) {
   const { T, K, TILE, DT } = S;
@@ -9,20 +9,8 @@
   S.pickupDefs = function (map) {
     const out = [];
     map.pickupSpots.forEach((s, i) => out.push({ id: i, x: s.x, y: s.y, k: PK_POOL[i % PK_POOL.length] }));
-    map.cwSpots.forEach((s, i) => out.push({ id: out.length, x: s.x, y: s.y, k: 30 + (i % 4) }));
-    // a car jump on the road a little way back from every river jump (the roads that end at the water, with a ramp):
-    // without one you'd need a lot of speed to make it across
-    const TILE = S.TILE;
-    // ...and one on every other road that ends at the water, where there's no bridge and no ramp
-    for (const r of (map.ramps || []).concat(map.riverEnds || [])) {
-      const [ux, uy] = S.DIR4[r.d];
-      for (const back of [6, 5, 7, 4, 8]) {
-        const tx = r.x - ux * back, ty = r.y - uy * back;
-        if (map.tiles[ty * map.w + tx] !== S.T.ROAD) continue;
-        out.push({ id: out.length, x: (tx + 0.5) * TILE, y: (ty + 0.5) * TILE, k: 33 });
-        break;
-      }
-    }
+    // Keep the ordinary vehicle guns and utility crates; CAR JUMP (kind 33) is intentionally no longer placed.
+    map.cwSpots.forEach((s, i) => out.push({ id: out.length, x: s.x, y: s.y, k: 30 + (i % 3) }));
     return out;
   };
 
@@ -38,6 +26,7 @@
     { think: 0.15, err: 0.12, react: 0.4, sight: 700, dmg: 1 },
     { think: 0.1, err: 0.06, react: 0.25, sight: 780, dmg: 1.25 },
     { think: 0.06, err: 0.025, react: 0.12, sight: 850, dmg: 1.5 }]; // dmg: how hard a bot's hits land on players
+  const MODE = String(opts.mode || 'free-roam').toLowerCase() === 'deathmatch' ? 'deathmatch' : 'free-roam';
   const FRAG_LIMIT = opts.frags || 10;
   // lifetime stats for the leaderboard (people only, never bots): the server keeps them, by name
   const stat = (p, k, n = 1) => { if (p && !p.bot && opts.stat) try { opts.stat(p.name, k, n); } catch {} };
@@ -78,7 +67,7 @@
       x: spot.x, y: spot.y, a: spot.a, vx: 0, vy: 0, spin: 0, oil: 0, hp: S.CARS[t].hp,
       driver: 0, drv: false, dead: false, burn: 0, removeAt: 0, lastAtk: 0, lastAtkT: -99, lastDriver: 0, lastDriverT: -99, cws: [0, 0, 0, 0], cwk: 0, up: 0, z: 0, vz: 0,
     };
-    // here and there a car comes with one or two upgrades
+    // Some parked cars still spawn with a useful upgrade; the removed map pickups are specifically car-jump crates.
     if (rand() < 0.2) {
       const pool = [S.UP.TURBO, S.UP.ARMOR, S.UP.GRIP, S.UP.ARMED];
       const n = rand() < 0.3 ? 2 : 1;
@@ -288,7 +277,9 @@
       ped: null, inv: new Array(9).fill(0), w: 0, cd: 0, frags: 0, deaths: 0, score: 0,
       q: [], k: 0, curK: 0, lastSeq: 0, lastAct: time, view: 0, quad: 0, invis: 0, lastAtk: 0, lastAtkT: -99, fireBy: 0,
       bt: 0, target: 0, wp: null, aimErr: 0, seen: 0, lastPos: null, stuckT: 0, turnT: 0, turnDir: 1,
+      story: S.STORY.make(SEED, bot ? { phase: 'free-roam' } : undefined),
     };
+    p.story.phaseAt = time;
     players.set(p.id, p);
     return p;
   }
@@ -359,9 +350,9 @@
     q.heat = 0;
     stat(q, 'deaths');
     if (k && k !== q) { k.frags++; k.score += 1000 * (cause === 20 ? 2 : 1); stat(k, 'kills'); if (k.bot && rand() < 0.3) taunt(k); }
-    else if (cause !== 50 && cause !== 51 && cause !== 26 && cause !== 54) { q.frags--; q.score = Math.max(0, q.score - 500); }
+    else if (MODE === 'deathmatch' && cause !== 50 && cause !== 51 && cause !== 26 && cause !== 54) { q.frags--; q.score = Math.max(0, q.score - 500); }
     ev(['k', q.id, k && k !== q ? k.id : 0, cause, r1(ped.x), r1(ped.y), r3(ped.a)]);
-    if (state === 'play' && k && k !== q && k.frags >= FRAG_LIMIT) endMatch();
+    if (MODE === 'deathmatch' && state === 'play' && k && k !== q && k.frags >= FRAG_LIMIT) endMatch();
   }
   function damageCar(c, dmg, atk) {
     if (c.dead || c.duel || c.t === HELI) return;
@@ -726,7 +717,7 @@
       let col = c.col;
       while (col === c.col) col = Math.floor(rand() * S.CAR_COLORS.length);
       c.col = col;
-      const k = Math.floor(rand() * 4); // vehicle gun, oil, mines or car jump
+      const k = Math.floor(rand() * 3); // vehicle gun, oil or mines
       c.cws[k] = Math.min(999, c.cws[k] + Math.round(S.CARWEAPONS[k].pick * 1.5));
       c.cwk = k; p.footSel = false;
       p.heat = 0;
@@ -2026,7 +2017,7 @@
 
   // ------------------------------------------------------------------ pedestrians & police
   // Pedestrians stroll the pavements around the players and scatter when trouble starts.
-  // Crimes raise your wanted level; up to two (clumsy) cops come after the most wanted player.
+  // Crimes raise your wanted level; up to four increasingly fast-response cops come after the hottest target.
   // Stay out of their sight long enough and they lose interest.
   const npcs = new Map();
   let POLICE = opts.police !== undefined ? !!opts.police : true;
@@ -2048,6 +2039,14 @@
   const paveTiles = [];
   for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) if (S.tile(map, x, y) === T.PAVE) paveTiles.push([x, y]);
   const stars = (p) => { let n = 0; for (const t of STAR_AT) if ((p.heat || 0) >= t) n++; return n; };
+  function changeStory(p, action) {
+    if (!p || !p.story) return false;
+    const next = S.STORY.transition(p.story, action, time);
+    if (next === p.story) return false;
+    p.story = next;
+    ev(['st', p.id, S.STORY.phaseCode(next.phase), S.STORY.statusCode(next.status), next.mission]);
+    return true;
+  }
   function addHeat(p, n) { if (!p || !POLICE) return; p.heat = Math.min(220, (p.heat || 0) + n); p.crimeT = time; }
   function nearAnyone(x, y, r) { for (const p of players.values()) if (p.alive && Math.hypot(p.ped.x - x, p.ped.y - y) < r) return true; return false; }
   function spawnPed() {
@@ -2494,9 +2493,10 @@
       if (ts > L) p.heat = Math.max(0, p.heat - 30 * DT);
     }
     stepCopBoats();
-    if (POLICE && tick % 30 === 0 && time > nextCopT && copCount() < 2) {
-      const wanted = [...players.values()].filter((p) => p.alive && stars(p) > 0).sort((a, b) => b.heat - a.heat);
-      if (wanted.length && spawnCop(wanted[0])) nextCopT = time + 4;
+    const wanted = [...players.values()].filter((p) => p.alive && stars(p) > 0).sort((a, b) => b.heat - a.heat);
+    const heatStars = wanted.length ? stars(wanted[0]) : 0, copLimit = wanted.length ? Math.min(4, 1 + heatStars) : 0;
+    if (POLICE && tick % 30 === 0 && time > nextCopT && copCount() < copLimit) {
+      if (spawnCop(wanted[0])) nextCopT = time + Math.max(1.5, 4.3 - heatStars * 0.75);
     }
     // empty police cars are towed once nobody can see them
     if (tick % 60 === 0) for (const c of [...cars.values()]) {
@@ -2517,10 +2517,11 @@
     time += DT; tick++;
     if (tick % 60 === 0) idleKick();
     if (state === 'over' && time >= overUntil) newMatch();
-    if (state === 'play' && time >= matchEnd) endMatch();
+    if (MODE === 'deathmatch' && state === 'play' && time >= matchEnd) endMatch();
     const frozen = state !== 'play';
 
     for (const p of players.values()) {
+      changeStory(p, 'tick');
       if (p.bot && !p.duel && !p.brawl) botThink(p);
       let k = p.k;
       if (!p.bot && p.q.length) {
@@ -2539,6 +2540,7 @@
         p.guessed = Math.min(60, (p.guessed || 0) + 1); // no keys yet: keep doing what they were doing
       }
       if (frozen) k = 0;
+      if (p.story && p.story.phase !== 'free-roam') { k = 0; p.k = 0; p.q.length = 0; p.guessed = 0; }
       if (p.offer && p.alive) { // a fist fight on offer: you're paused (and can't be hurt) until you both answer
         k = 0; p.ped.mv = 0; p.ped.kx = p.ped.ky = 0;
         const oc = p.ped.car && cars.get(p.ped.car); if (oc && oc.driver === p.id) { oc.vx *= 0.8; oc.vy *= 0.8; oc.spin = 0; }
@@ -2620,7 +2622,10 @@
       else if (c.fadeAt && time >= c.fadeAt + ABANDON_FADE) dropAbandoned(c);
     }
     if (tick % 30 === 7) sweepAbandoned();
-    for (const q of players.values()) if (q.ped) recPos(q, q.ped.x, q.ped.y, q.ped.z || 0);
+    for (const p of players.values()) {
+      if (p.alive && p.story && p.story.status === 'active' && map.storySafehouse && Math.hypot(p.ped.x - map.storySafehouse.x, p.ped.y - map.storySafehouse.y) < 54) changeStory(p, 'complete');
+      if (p.ped) recPos(p, p.ped.x, p.ped.y, p.ped.z || 0);
+    }
     for (const n of npcs.values()) recPos(n, n.x, n.y, 0);
     for (const c of cars.values()) {
       if (!c.hist) c.hist = new Float64Array(HIST * 7);
@@ -2934,7 +2939,7 @@
 
   // ------------------------------------------------------------------ match flow
   function endMatch() {
-    if (state !== 'play') return;
+    if (MODE !== 'deathmatch' || state !== 'play') return;
     let best = null;
     for (const p of players.values()) if (!best || p.frags > best.frags) best = p;
     winner = best ? best.id : 0; state = 'over'; overUntil = time + 10;
@@ -3029,7 +3034,7 @@
             const beaten = [...players.values()].filter((o) => o !== p && o.race).length;
             p.frags += beaten;
             ev(['ra', 4, p.id, r1(q.x), r1(q.y), beaten]);
-            if (state === 'play' && beaten && p.frags >= FRAG_LIMIT) endMatch();
+            if (MODE === 'deathmatch' && state === 'play' && beaten && p.frags >= FRAG_LIMIT) endMatch();
             return;
           }
           r.next = 1; ev(['ra', 3, p.id, r.lap]);
@@ -3081,7 +3086,7 @@
     const N = [];
     for (const n of npcs.values()) N.push([n.id, r1(n.x), r1(n.y), r3(n.a), (n.kind === 1 ? 1 : 0) | (n.fire > 0 ? 2 : 0) | (n.panic > time ? 4 : 0) | (n.kind === 2 ? 8 : 0) | (n.kind === 2 && (n.owner || (n.foe && time < n.foeT)) ? 16 : 0) | (n.gun === 2 ? 32 : 0) | (n.swim ? 64 : 0), n.mv ? 1 : 0, n.owner || 0]);
     for (const h of hazards) PR.push([h.id, h.k, r1(h.x), r1(h.y), Math.ceil(Math.min(h.life, 9) * 10) / 10]);
-    const g = { st: state, tl: Math.max(0, Math.ceil((state === 'play' ? matchEnd : overUntil) - time)), fl: FRAG_LIMIT, win: winner, po: POLICE ? 1 : 0, bn: FILL_BOTS, bs: BOT_SKILL };
+    const g = { st: state, tl: MODE === 'deathmatch' ? Math.max(0, Math.ceil((state === 'play' ? matchEnd : overUntil) - time)) : 0, tm: Math.floor(time), fl: MODE === 'deathmatch' ? FRAG_LIMIT : 0, win: winner, po: POLICE ? 1 : 0, bn: FILL_BOTS, bs: BOT_SKILL, md: MODE };
     // race: [state, seconds left, winner, started by, laps, then id, lap, next checkpoint for each racer]
     if (cps.length) {
       g.rc = [RACE.st, Math.max(0, Math.ceil(RACE.t - time)), RACE.win, RACE.by, RACE.laps];
@@ -3096,13 +3101,13 @@
       for (const b of brawls.values()) { const row = [b.id, r1(b.x), r1(b.y), b.r, b.car, Math.max(0, Math.ceil(BR.TIME - (time - b.t0)))]; for (const m of b.m.values()) row.push(m.p.id, Math.round(m.hp), m.st); g.br.push(row); }
     }
     const base = { t: 's', tm: Math.round(time * 1000), P, C, PR, N, pk: pickups.map((p) => (p.active ? 1 : 0)).join(''), ev: events, g };
-    if (tick % 30 === 0) base.sb = [...players.values()].map((p) => [p.id, p.frags, p.deaths, p.score, p.ping || 0]);
+    if (tick % 30 === 0) base.sb = [...players.values()].map((p) => [p.id, p.frags, p.deaths, p.score, p.ping || 0, p.story ? p.story.mission : 0, p.story ? S.STORY.phaseCode(p.story.phase) : 0, p.story ? S.STORY.statusCode(p.story.status) : 0, p.story ? p.story.revision : 0]);
     // full-precision personal state for every human (used by local senders and the room host)
     const mes = [];
     for (const p of players.values()) {
       if (p.bot) continue;
       const d = p.ped;
-      const me = { cu: p.cuff && time < p.cuff.until ? Math.ceil((p.cuff.until - time) * 10) / 10 : 0, wl: stars(p), wi: Math.round(interest(p) * 100), al: p.alive ? 1 : 0, rs: p.alive ? 0 : Math.max(0, Math.ceil(p.respawnAt - time)), inv: p.inv.slice(), w: p.w, fr: p.frags, sc: p.score, q: Math.ceil(Math.max(0, p.quad)), iv: Math.ceil(Math.max(0, p.invis)) };
+      const me = { cu: p.cuff && time < p.cuff.until ? Math.ceil((p.cuff.until - time) * 10) / 10 : 0, wl: stars(p), wi: Math.round(interest(p) * 100), al: p.alive ? 1 : 0, rs: p.alive ? 0 : Math.max(0, Math.ceil(p.respawnAt - time)), inv: p.inv.slice(), w: p.w, fr: p.frags, sc: p.score, q: Math.ceil(Math.max(0, p.quad)), iv: Math.ceil(Math.max(0, p.invis)), story: p.story ? { mission: p.story.mission, phase: p.story.phase, status: p.story.status, revision: p.story.revision } : null };
       if (p.alive) {
         me.hp = Math.max(0, Math.ceil(d.hp)); me.ar = Math.ceil(d.ar);
         me.ped = [r3(d.x), r3(d.y), r3(d.a), r3(d.kx), r3(d.ky), r3(d.z), r3(d.vz), r3(d.jvx), r3(d.jvy), r3(d.gz), d.sl ? 1 : 0, r3(Math.max(0, d.nj || 0)), d.ch ? 1 : 0];
@@ -3111,7 +3116,7 @@
       }
       mes.push({ p, me, a: p.lastSeq + (p.guessed || 0) }); // ticks played on a guess count as done
     }
-    if (opts.onSnap) opts.onSnap({ tm: base.tm, P, C, PR, N, pk: base.pk, ev: events, g, sb: [...players.values()].map((p) => [p.id, p.frags, p.deaths, p.score, p.ping || 0]), mes });
+    if (opts.onSnap) opts.onSnap({ tm: base.tm, P, C, PR, N, pk: base.pk, ev: events, g, sb: [...players.values()].map((p) => [p.id, p.frags, p.deaths, p.score, p.ping || 0, p.story ? p.story.mission : 0, p.story ? S.STORY.phaseCode(p.story.phase) : 0, p.story ? S.STORY.statusCode(p.story.status) : 0, p.story ? p.story.revision : 0]), mes });
     events = [];
     delete base.C; delete base.PR; delete base.N;
     const head = JSON.stringify(base).slice(0, -1);
@@ -3142,7 +3147,10 @@
           const color = S.PLAYER_COLORS.includes(m.c) ? m.c : S.PLAYER_COLORS[0];
           p = newPlayer(name, color, false);
           p.send = sendFn; p.peer = m.peer || null;
-          if (m.carry) { p.frags = m.carry.fr | 0; p.deaths = m.carry.de | 0; p.score = m.carry.sc | 0; }
+          if (m.carry) {
+            p.frags = m.carry.fr | 0; p.deaths = m.carry.de | 0; p.score = m.carry.sc | 0;
+            if (m.carry.story) p.story = S.STORY.make(SEED, m.carry.story);
+          }
           send(p, { t: 'w', v: S.VERSION, id: p.id, seed: SEED, ms: map.size, is: map.islands, pk: pickups.map((q) => [q.id, q.x, q.y, q.k]) });
           syncBots(); sendRoster();
           if (!m.quiet) ev(['c', 0, name + ' joined the city']);
@@ -3161,6 +3169,9 @@
           else if (m.a === 'tn') taunt(p); // Tab, when it isn't turning a turret: a burp, a fart or a taunt
           else if (m.a === 'y' || m.a === 'q') answerFight(p, m.a === 'y');
           else if (m.a === 'fxd' || m.a === 'fxb') requestFight(p, m.a === 'fxb' ? 'b' : 'd');
+          else if (m.a === 'I') changeStory(p, 'skip-intro');
+          else if (m.a === 'F') changeStory(p, 'free-roam');
+          else if (m.a === 'S') changeStory(p, 'begin');
           // bots, from the menu: + / - how many, > / < how good. Anyone can change them, like the police
           else if ('+-<>'.includes(m.a) && m.a) {
             if (m.a === '+' || m.a === '-') { FILL_BOTS = Math.max(0, Math.min(8, FILL_BOTS + (m.a === '+' ? 1 : -1))); syncBots(); }
@@ -3212,7 +3223,9 @@
     _copDuel(pid) { const A = players.get(pid); if (![...npcs.values()].some((x) => x.kind === 1)) { A.heat = 200; for (let i = 0; i < 3; i++) spawnCop(A); } let n = null, bd = 1e9; for (const x of npcs.values()) if (x.kind === 1 && !x.duel) { const dd = Math.hypot(x.x - A.ped.x, x.y - A.ped.y); if (dd < bd) { bd = dd; n = x; } } let c = null; bd = 1e9; for (const x of cars.values()) { if (x.dead || x.duel || x.driver || x.t === HELI || x.t === BOAT) continue; const dd = Math.hypot(x.x - A.ped.x, x.y - A.ped.y); if (dd < bd) { bd = dd; c = x; } } if (n && c) { n.x = c.x + 20; n.y = c.y; startDuel(A, copFighter(n), c); return n.id; } return 0; },
     _brawlJoin(bid, pid) { const b = brawls.get(bid), q = players.get(pid); if (b && q) brawlJoin(b, q); },
     _duel(a, b) { const A = players.get(a), B = players.get(b); let c = null, bd = 1e9; for (const x of cars.values()) { if (x.dead || x.duel || x.driver || x.t === HELI || x.t === BOAT) continue; const dd = Math.hypot(x.x - A.ped.x, x.y - A.ped.y); if (dd < bd) { bd = dd; c = x; } } if (A && B && c) startDuel(A, B, c); },
-    timeLeft() { return Math.max(0, Math.ceil((state === 'play' ? matchEnd : overUntil) - time)); },
+    get mode() { return MODE; },
+    get state() { return state; },
+    timeLeft() { return MODE === 'deathmatch' ? Math.max(0, Math.ceil((state === 'play' ? matchEnd : overUntil) - time)) : 0; },
   };
 
   };

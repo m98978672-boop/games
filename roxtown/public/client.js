@@ -48,6 +48,8 @@
 
   // ================================================================ lobby
   const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+  const tr = (s, vars) => window.CC_I18N ? window.CC_I18N.t(s, vars) : String(s);
+  const localizedText = (s) => window.CC_I18N ? window.CC_I18N.text(s) : String(s);
   const nameEl = document.getElementById('name');
   nameEl.value = store.get('cc_name') || '';
   // a colour of your own, picked at random each time you start
@@ -55,28 +57,60 @@
   const ctrlMode = 'tank'; // classic: Left/Right turn, Up walks forward
   // INFO: the controls, hidden until you open them
   { const ib = document.getElementById('infobtn'), ke = document.getElementById('keys');
-    if (ib && ke) ib.onclick = () => { ke.hidden = !ke.hidden; ib.textContent = ke.hidden ? '⌨ HOW TO PLAY ▸' : '⌨ HOW TO PLAY ▾'; ib.setAttribute('aria-expanded', String(!ke.hidden)); }; }
-  // FULLSCREEN: the game fills the screen and locks the keyboard, so Chrome hands its shortcuts (Ctrl/Cmd+W, T, N,
-  // Esc...) to the game instead of acting on them. Hold Esc to get out. Browsers only allow the lock in fullscreen.
+    if (ib && ke) ib.onclick = () => { ke.hidden = !ke.hidden; ib.textContent = tr('⌨ HOW TO PLAY ▸').replace('▸', ke.hidden ? '▸' : '▾'); ib.setAttribute('aria-expanded', String(!ke.hidden)); }; }
+  // FULLSCREEN: request it directly from the player's click/tap (browsers reject scripted requests without a gesture).
+  // Escape exits; optional keyboard locking is best-effort and never blocks fullscreen itself.
   let fsMode = store.get('cc_fs') || 'full';
+  if (fsMode !== 'full' && fsMode !== 'win') fsMode = 'full';
   const fsEl = document.getElementById('fssel');
-  if (fsEl) {
-    const can = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen) && document.fullscreenEnabled !== false;
-    if (!can) { fsEl.style.display = 'none'; if (fsEl.previousElementSibling) fsEl.previousElementSibling.style.display = 'none'; fsMode = 'win'; }
-    [...fsEl.children].forEach((b) => {
-      b.className = b.dataset.v === fsMode ? 'on' : '';
-      b.onclick = () => { fsMode = b.dataset.v; store.set('cc_fs', fsMode); [...fsEl.children].forEach((x) => (x.className = x === b ? 'on' : '')); };
-    });
+  const fullElement = () => document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement || null;
+  const requestFullscreenMethod = () => document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen || document.documentElement.msRequestFullscreen;
+  const exitFullscreenMethod = () => document.exitFullscreen || document.webkitExitFullscreen || document.msExitFullscreen;
+  const fullscreenSupported = () => !!requestFullscreenMethod() && document.fullscreenEnabled !== false && document.webkitFullscreenEnabled !== false;
+  function syncFullscreenUI() {
+    if (fsEl) [...fsEl.children].forEach((b) => { b.className = b.dataset.v === fsMode ? 'on' : ''; });
+    const b = document.getElementById('mFull');
+    if (b) b.textContent = tr(fullElement() ? 'EXIT FULL SCREEN' : 'FULL SCREEN');
+  }
+  async function requestFullscreen() {
+    const req = requestFullscreenMethod();
+    if (!req || !fullscreenSupported()) throw new Error('fullscreen unavailable');
+    await req.call(document.documentElement, { navigationUI: 'hide' });
+    try { if (navigator.keyboard && navigator.keyboard.lock) await navigator.keyboard.lock(); } catch {}
+    return true;
+  }
+  async function exitFullscreen() {
+    const exit = exitFullscreenMethod();
+    if (fullElement() && exit) await exit.call(document);
+    try { if (navigator.keyboard && navigator.keyboard.unlock) navigator.keyboard.unlock(); } catch {}
+  }
+  function fullscreenNotice(message) {
+    if (typeof lowMsg !== 'undefined') lowMsg = { txt: message, t: 3.5, size: 18 };
   }
   function goFullscreen() {
-    const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
-    if (!req) return;
-    try {
-      Promise.resolve(req.call(el, { navigationUI: 'hide' }))
-        .then(() => navigator.keyboard && navigator.keyboard.lock ? navigator.keyboard.lock() : null)
-        .catch(() => {});
-    } catch {}
+    requestFullscreen().catch(() => {
+      fsMode = 'win'; store.set('cc_fs', fsMode); syncFullscreenUI();
+      fullscreenNotice(fullscreenSupported() ? 'Could not enter full screen. Use your browser’s full-screen control.' : 'Fullscreen is unavailable in this browser.');
+    });
   }
+  if (fsEl) {
+    if (!fullscreenSupported()) {
+      fsEl.style.display = 'none';
+      if (fsEl.previousElementSibling) fsEl.previousElementSibling.style.display = 'none';
+      fsMode = 'win'; store.set('cc_fs', fsMode);
+    }
+    [...fsEl.children].forEach((b) => (b.onclick = async () => {
+      fsMode = b.dataset.v; store.set('cc_fs', fsMode); syncFullscreenUI();
+      if (fsMode === 'full') goFullscreen();
+      else { try { await exitFullscreen(); } catch {} syncFullscreenUI(); }
+    }));
+    syncFullscreenUI();
+  }
+  for (const event of ['fullscreenchange', 'webkitfullscreenchange', 'MSFullscreenChange']) addEventListener(event, () => {
+    if (fullElement()) { fsMode = 'full'; store.set('cc_fs', fsMode); }
+    else if (joined) { fsMode = 'win'; store.set('cc_fs', fsMode); }
+    syncFullscreenUI();
+  });
   let todMode = store.get('cc_tod') || 'day'; // N in the game (or the menu) changes it
   // server version: the same city options as the artifact; whoever starts an empty server picks them
   const lobbyId = Math.random().toString(36).slice(2, 12);
@@ -96,14 +130,14 @@
     };
     const status = () => {
       if (!city) { stEl.textContent = ''; return; }
-      const L = lead(), sz = (o) => `${(S.MAP_SIZES[o.ms] || 'MEDIUM').toLowerCase()} city${o.is ? ` with ${o.is === 1 ? 'one island' : 'two islands'}` : ''}`;
-      const w = Math.max(0, (city.waiting || 0) - 1), more = w ? ` ${w} more ${w === 1 ? 'is' : 'are'} on the start screen.` : '';
-      if (L && L.run) stEl.textContent = `${city.humans} playing in a ${sz(L)}.${more}`;
-      else if (L) stEl.textContent = `${String(L.n).toUpperCase()} IS THE HOST and picks the city. You can hit the streets now or wait for them.`;
-      else stEl.textContent = w ? `YOU ARE THE HOST: your choices set the city for everyone.${more}` : 'The server is empty. You are the host: you pick the city.';
+      const L = lead(), sz = (o) => `${tr(`${(S.MAP_SIZES[o.ms] || 'MEDIUM').charAt(0)}${(S.MAP_SIZES[o.ms] || 'MEDIUM').slice(1).toLowerCase()} city`)}${o.is ? ` ${tr(o.is === 1 ? 'with one island' : 'with two islands')}` : ''}`;
+      const w = Math.max(0, (city.waiting || 0) - 1), more = w ? ` ${tr('{n} more waiting on the start screen.', { n: w })}` : '';
+      if (L && L.run) stEl.textContent = tr('{n} playing in a {city}.{waiting}', { n: city.humans, city: sz(L), waiting: more });
+      else if (L) stEl.textContent = tr('{host} IS THE HOST and picks the city. You can hit the streets now or wait for them.', { host: String(L.n).toUpperCase() });
+      else stEl.textContent = w ? `${tr('YOU ARE THE HOST: your choices set the city for everyone.')}${more}` : tr('The server is empty. You are the host: you pick the city.');
       for (const p of paints) p();
       if (city.v) versionWarn(city.v);
-      lobbyRunning(!!(L && L.run), city.humans ? `● ${city.humans} playing now${city.names && city.names.length ? ' · ' + city.names.join(', ') : ''}` : '');
+      lobbyRunning(!!(L && L.run), city.humans ? `● ${tr('{n} playing now', { n: city.humans })}${city.names && city.names.length ? ' · ' + city.names.join(', ') : ''}` : '');
     };
     const paints = [];
     const seg = (id, key, sk) => {
@@ -116,8 +150,8 @@
     seg('botsel', 'b', 'cc_bots_unused'); seg('msize', 'ms', 'cc_msize'); seg('islsel', 'is', 'cc_isl');
     { // bot skill slider
       const el = document.getElementById('skillsel'), nm = document.getElementById('skilln');
-      const paint = () => { const L = lead(), v = L ? (L.k || 3) : srvOpt.k; if (document.activeElement !== el || L) el.value = v; el.disabled = !!L; nm.textContent = S.BOT_SKILLS[+el.value]; };
-      el.oninput = () => { nm.textContent = S.BOT_SKILLS[+el.value]; };
+      const paint = () => { const L = lead(), v = L ? (L.k || 3) : srvOpt.k; if (document.activeElement !== el || L) el.value = v; el.disabled = !!L; nm.textContent = tr(S.BOT_SKILLS[+el.value]); };
+      el.oninput = () => { nm.textContent = tr(S.BOT_SKILLS[+el.value]); };
       el.onchange = () => { if (el.disabled) return; srvOpt.k = +el.value; store.set('cc_skill', el.value); paint(); pollNow(); };
       paints.push(paint); paint();
     }
@@ -146,13 +180,29 @@
   { const jc = document.getElementById('joincur'); if (jc) jc.onclick = () => join(); }
   window.CC_LOBBY_RUNNING = lobbyRunning; // the artifact's room script calls it too
   document.getElementById('go').onclick = join;
+  const inviteButton = document.getElementById('copyinvite');
+  if (inviteButton) inviteButton.onclick = async () => {
+    const url = new URL(location.href);
+    if (!url.searchParams.has('room')) url.searchParams.set('room', 'public');
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(url.href);
+      else {
+        const field = document.createElement('textarea'); field.value = url.href; field.style.position = 'fixed'; field.style.opacity = '0';
+        document.body.appendChild(field); field.select();
+        const copied = document.execCommand && document.execCommand('copy'); field.remove();
+        if (!copied) throw new Error('clipboard unavailable');
+      }
+      inviteButton.textContent = tr('Invite link copied');
+    } catch { inviteButton.textContent = tr('Could not copy invite link'); }
+    setTimeout(() => { inviteButton.textContent = tr('Copy invite link'); }, 2400);
+  };
   nameEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') join(); });
 
   // ================================================================ network state
   let net = null, myId = 0, map = null, pkDefs = [], pkActive = '';
   const roster = new Map();
   const scores = new Map();
-  let snaps = [], clockOff = null, me = null, game = { st: 'play', tl: 0, fl: 20, win: 0 };
+  let snaps = [], clockOff = null, me = null, storyState = null, game = { st: 'play', tl: 0, tm: 0, fl: 0, win: 0, md: 'free-roam' };
   let seq = 0, pending = [], outbox = [], ping = 0;
   let pred = { mode: 'none' };
   const off = { x: 0, y: 0, a: 0 };
@@ -189,7 +239,7 @@
     if (fsMode === 'full') goFullscreen();
     Audio.init();
     if ('ontouchstart' in window || navigator.maxTouchPoints > 0) setupTouch();
-    const onClose = (why) => { document.getElementById('msgt').textContent = why || 'DISCONNECTED'; document.getElementById('msg').style.display = 'flex'; };
+    const onClose = (why) => { document.getElementById('msgt').textContent = localizedText(why || 'DISCONNECTED'); document.getElementById('msg').style.display = 'flex'; };
     if (window.CC_TRANSPORT) {
       // in-page transport (solo game or shared room), supplied by the page
       net = window.CC_TRANSPORT({ name, color: myColor, onMsg, onClose });
@@ -210,13 +260,13 @@
         ws.onmessage = (e) => onMsg(JSON.parse(e.data));
         ws.onclose = (e) => {
           // 1006: the line just dropped (network, Wi-Fi, a proxy timing out); 1001/1012: the server went down or restarted
-          const why = e.code === 4000 ? 'GAME UPDATED' : e.code === 1001 || e.code === 1012 ? 'SERVER RESTARTED' : 'CONNECTION LOST';
+          const why = e.code === 4000 ? tr('GAME UPDATED') : e.code === 1001 || e.code === 1012 ? tr('SERVER RESTARTED') : tr('CONNECTION LOST');
           console.warn('[RoxTown] connection closed', e.code, e.reason || '');
           if (tries < 6) {
             const wait = [500, 1000, 2000, 3000, 5000, 8000][tries++];
-            msgT.textContent = why + ' · RECONNECTING…'; msgEl.style.display = 'flex'; msgEl.classList.add('soft');
+            msgT.textContent = tr('{reason} · RECONNECTING…', { reason: why }); msgEl.style.display = 'flex'; msgEl.classList.add('soft');
             setTimeout(open, wait);
-          } else { msgEl.classList.remove('soft'); onClose('DISCONNECTED (' + e.code + ')'); }
+          } else { msgEl.classList.remove('soft'); onClose(tr('DISCONNECTED ({code})', { code: e.code })); }
         };
       };
       open();
@@ -241,26 +291,33 @@
       el.style.cssText = 'position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:20;max-width:calc(100vw - 32px);background:#c4161c;color:#fff;font:600 14px/1.4 system-ui,sans-serif;padding:8px 14px;border:2px solid #000;box-shadow:3px 3px 0 #000;text-align:center';
       document.body.appendChild(el);
     }
-    const btn = 'margin-left:10px;padding:3px 10px;font:700 13px system-ui,sans-serif;background:#ffd21f;color:#000;border:2px solid #000;cursor:pointer';
+    const buttonStyle = 'margin-left:10px;padding:3px 10px;font:700 13px system-ui,sans-serif;background:#ffd21f;color:#000;border:2px solid #000;cursor:pointer';
+    const show = (message, label, action) => {
+      el.textContent = message;
+      if (!label) return;
+      const button = document.createElement('button');
+      button.style.cssText = buttonStyle; button.textContent = tr(label); button.onclick = action;
+      el.appendChild(document.createTextNode(' ')); el.appendChild(button);
+    };
     if (v && v > S.VERSION) {
-      el.innerHTML = '⚠ The game has been updated (' + v + '). <button style="' + btn + '">RELOAD</button>';
-      el.querySelector('button').onclick = () => location.reload();
+      show(`⚠ ${tr('The game has been updated ({version}).', { version: v })}`, 'RELOAD', () => location.reload());
       return;
     }
     // older code on the server: offer to restart it (it only restarts if newer files are actually waiting on disk)
     if (el.dataset.busy) return;
-    el.innerHTML = '⚠ The game server is running older code (' + (v || 'unknown') + ') than this page (' + S.VERSION + '), so the city will be wrong. <button style="' + btn + '">RESTART SERVER</button>';
-    el.querySelector('button').onclick = async () => {
+    show(`⚠ ${tr('The game server is running older code ({version}) than this page ({current}), so the city will be wrong.', { version: v || 'unknown', current: S.VERSION })}`, 'RESTART SERVER', async () => {
       el.dataset.busy = '1';
-      el.textContent = 'Asking the server to restart…';
+      el.textContent = tr('Asking the server to restart…');
       try {
         const r = await (await fetch('restart', { cache: 'no-store' })).json();
-        if (r.restarting) { el.textContent = 'Restarting the server with ' + r.disk + '… the page reloads in a moment.'; setTimeout(() => location.reload(), 5000); return; }
-        el.textContent = r.disk === r.running ? '⚠ The new files are not on the server yet (it has ' + r.disk + '): upload the zip first, then try again.'
-          : !r.auto ? '⚠ This server can\'t restart itself: restart it by hand.' : '⚠ A restart was just asked for: give it a few seconds, then reload.';
-      } catch { el.textContent = '⚠ This server is too old to restart from here: restart the app once in cPanel (Setup Node.js App → Restart).'; }
+        if (r.restarting) { el.textContent = `⚠ ${tr('Restarting the server with {version}… the page reloads in a moment.', { version: r.disk })}`; setTimeout(() => location.reload(), 5000); return; }
+        el.textContent = r.disk === r.running
+          ? `⚠ ${tr('The new files are not on the server yet (it has {version}): upload the zip first, then try again.', { version: r.disk })}`
+          : !r.auto ? `⚠ ${tr("This server can't restart itself: restart it by hand.")}`
+            : `⚠ ${tr('A restart was just asked for: give it a few seconds, then reload.')}`;
+      } catch { el.textContent = `⚠ ${tr('This server is too old to restart from here: restart the app once in cPanel (Setup Node.js App → Restart).')}`; }
       setTimeout(() => { delete el.dataset.busy; }, 8000);
-    };
+    });
   }
 
   function onMsg(m) {
@@ -269,7 +326,8 @@
       // (re)start: a new world, or the same city under a new host
       myId = m.id;
       versionWarn(m.v);
-      snaps = []; clockOff = null; pending = []; outbox = []; onSnap.n = 0; pred = { mode: 'none' }; me = null; deathCam = null;
+      snaps = []; clockOff = null; pending = []; outbox = []; onSnap.n = 0; pred = { mode: 'none' }; me = null; storyState = null; autoSkipSent = false; deathCam = null;
+      syncStoryUI();
       scores.clear(); feed.length = 0;
       fight.pred = fight.pv = fight.last = null; fight.id = 0;
       pkAnim = [];
@@ -277,6 +335,10 @@
       map = S.genMap(m.seed, { size: m.ms, islands: m.is }); sparkleTiles.clear();
       pkDefs = m.pk.map(([id, x, y, k]) => ({ id, x, y, k }));
       initWorld();
+      if (!announcerNoticeShown) {
+        lowMsg = { txt: 'Announcer speech can be turned off in Settings.', t: 5, size: 18 };
+        announcerNoticeShown = true;
+      }
     } else if (m.t === 'r') {
       roster.clear();
       for (const [id, name, color, bot] of m.l) roster.set(id, { name, color, bot });
@@ -310,7 +372,7 @@
     snaps.push(s);
     if (snaps.length > 40) snaps.shift();
     if (s.sb) for (const r of s.sb) scores.set(r[0], r);
-    game = s.g; pkActive = s.pk; me = s.me; brawlParse(s.g);
+    game = s.g; pkActive = s.pk; me = s.me; syncStoryUI(); brawlParse(s.g);
     // in a car fist fight? then the fight screen takes over (and there's nothing to predict)
     const myDu = myId && s.g.du ? s.g.du.find((r) => r[1] === myId || r[2] === myId) : null;
     for (const r of s.P) if (r[6]) lastCar.set(r[0], r[6]);
@@ -490,6 +552,13 @@
       else if (e.key === 'Escape') { chatEl.value = ''; chatEl.style.display = 'none'; chatEl.blur(); }
       return;
     }
+    if (storyState && storyState.phase !== 'free-roam') {
+      e.preventDefault();
+      if (e.repeat) return;
+      if (e.code === 'Escape') storyAction(storyState.phase === 'intro' ? 'I' : 'F');
+      else if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') storyAction(storyState.phase === 'intro' ? 'I' : 'S');
+      return;
+    }
     if (e.code === 'Escape' && offer && !menuOpen) { e.preventDefault(); if (!e.repeat) answerOffer(false); return; } // walk away from the fight
     if (e.code === 'Escape') { e.preventDefault(); if (!e.repeat) setMenu(!menuOpen); return; }
     if (e.ctrlKey || e.metaKey || e.altKey) e.preventDefault(); // keep the browser's own shortcuts out of the game where it lets us
@@ -518,6 +587,47 @@
   addEventListener('keyup', (e) => { keys.delete(e.code); });
   addEventListener('blur', () => keys.clear());
   function act(a) { sendNet({ t: 'a', a }); }
+  let storyPhaseView = '', storyShownAt = 0, storyCaptionIndex = -1, autoSkipSent = false;
+  const storyCinema = document.getElementById('story-cinema');
+  const storyCaption = document.getElementById('story-caption');
+  const storyTitleEl = document.getElementById('story-title');
+  const storyObjectiveEl = document.getElementById('story-objective');
+  const storySkipButton = document.getElementById('story-skip');
+  const storyStartButton = document.getElementById('story-start');
+  const storyFreeButton = document.getElementById('story-free');
+  function storyAction(action) { store.set('cc_intro_seen', '1'); act(action); }
+  if (storySkipButton) storySkipButton.onclick = () => storyAction(storyState && storyState.phase === 'intro' ? 'I' : 'F');
+  if (storyStartButton) storyStartButton.onclick = () => storyAction('S');
+  if (storyFreeButton) storyFreeButton.onclick = () => storyAction('F');
+  function syncStoryUI() {
+    const next = me && me.story || null;
+    storyState = next;
+    if (!next) { storyPhaseView = ''; storyCaptionIndex = -1; if (storyCinema) { storyCinema.hidden = true; storyCinema.classList.remove('show'); } return; }
+    if (next.phase === 'intro' && store.get('cc_intro_seen') === '1' && !autoSkipSent) { autoSkipSent = true; act('I'); }
+    if (next.phase !== storyPhaseView) { storyPhaseView = next.phase; storyShownAt = performance.now(); storyCaptionIndex = -1; }
+    if (next.phase !== 'intro') store.set('cc_intro_seen', '1');
+    const cinematic = next.phase === 'intro' || next.phase === 'briefing';
+    if (storyCinema) { storyCinema.hidden = !cinematic; storyCinema.classList.toggle('show', cinematic); }
+    if (!cinematic) return;
+    const briefing = next.phase === 'briefing';
+    const mission = S.STORY.missions[next.mission] || S.STORY.missions[1];
+    if (storyTitleEl) storyTitleEl.textContent = tr(briefing ? mission.title : 'ROXTOWN');
+    if (storyObjectiveEl) storyObjectiveEl.textContent = tr(briefing ? mission.objective : 'A PLACE TO START');
+    if (storySkipButton) { storySkipButton.hidden = briefing; storySkipButton.textContent = tr('SKIP INTRO'); }
+    if (storyStartButton) storyStartButton.textContent = tr('START STORY');
+    if (storyFreeButton) storyFreeButton.textContent = tr('FREE ROAM');
+    const actions = document.getElementById('story-actions'); if (actions) actions.classList.toggle('briefing', briefing);
+    if (briefing && storyCaption) storyCaption.textContent = tr('A PLACE TO START');
+  }
+  function animateStory() {
+    if (!storyState || storyState.phase !== 'intro' || !storyCaption) return;
+    const elapsed = (performance.now() - storyShownAt) / 1000, index = Math.min(2, Math.floor(elapsed / 4.25));
+    if (index === storyCaptionIndex) return;
+    storyCaptionIndex = index;
+    const lines = ['THE CITY DOES NOT ASK WHERE YOU CAME FROM.', 'THE DOCKS ARE WHERE YOU BEGIN AGAIN.', 'A PLACE TO START'];
+    storyCaption.textContent = tr(lines[index]);
+    storyCaption.classList.remove('reveal'); void storyCaption.offsetWidth; storyCaption.classList.add('reveal');
+  }
   // a fist fight on offer: both of you have to say yes
   let offer = null;
   const offEl = document.getElementById('offer'), offT = document.getElementById('offert'), offY = document.getElementById('offy'), offN = document.getElementById('offn'), offBar = document.querySelector('#offbar i');
@@ -525,10 +635,10 @@
   // 'asked' (someone challenged you from the menu)
   function showOffer(other, mode = 'd', kind = '') {
     offer = { other, until: performance.now() + 30000, wait: kind === 'wait' };
-    const what = mode === 'b' ? 'STREET BRAWL' : 'FIST FIGHT', who = nm(other).toUpperCase();
-    offT.textContent = kind === 'wait' ? `WAITING FOR ${who} TO TAKE ON A ${what}…` : kind === 'asked' ? `${who} CHALLENGES YOU TO A ${what}!` : `${what} WITH ${who}?`; // (you're both paused till you answer: Y to fight, Esc to walk away)
-    offY.style.display = kind === 'wait' ? 'none' : ''; offN.firstChild.textContent = kind === 'wait' ? 'CALL IT OFF ' : 'WALK AWAY ';
-    document.getElementById('offp').textContent = kind === 'wait' ? '⏸ BOTH PAUSED · THEY DECIDE' : '⏸ BOTH PAUSED · FIRST ANSWER DECIDES';
+    const what = (mode === 'b' ? localizedText('👊 STREET BRAWL') : localizedText('🥊 FIST FIGHT')).replace(/^[🥊👊]\s*/, ''), who = nm(other).toUpperCase();
+    offT.textContent = kind === 'wait' ? tr('WAITING FOR {name} TO TAKE ON A {what}…', { name: who, what }) : kind === 'asked' ? tr('{name} CHALLENGES YOU TO A {what}!', { name: who, what }) : tr('{what} WITH {name}?', { name: who, what }); // (you're both paused till you answer: Y to fight, Esc to walk away)
+    offY.style.display = kind === 'wait' ? 'none' : ''; offN.firstChild.textContent = kind === 'wait' ? `${tr('CALL IT OFF')} ` : `${tr('WALK AWAY')} `;
+    document.getElementById('offp').textContent = tr(kind === 'wait' ? '⏸ BOTH PAUSED · THEY DECIDE' : '⏸ BOTH PAUSED · FIRST ANSWER DECIDES');
     offY.disabled = offN.disabled = false; offEl.style.display = 'flex';
     Audio.play('ding');
   }
@@ -548,6 +658,7 @@
   let menuOpen = false, restartArm = 0;
   const TOD_NAMES = { day: 'DAY', night: 'NIGHT', cycle: 'DAY + NIGHT' };
   for (const [id, a] of [['mFightD', 'fxd'], ['mFightB', 'fxb']]) { const b = document.getElementById(id); if (b) b.addEventListener('click', () => { act(a); setMenu(false); }); }
+  if ($m('mStory')) $m('mStory').addEventListener('click', () => { storyAction('S'); setMenu(false); });
   function setMenu(open) {
     menuOpen = open; menuEl.hidden = !open; keys.clear(); touchKeys.clear();
     if (open) { restartArm = 0; wireVolume(); refreshMenu(); $m('mClose').focus({ preventScroll: true }); }
@@ -556,32 +667,41 @@
   const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   function refreshMenu() {
     if (!menuOpen) return;
-    const flip = (id, label, on) => { const b = $m(id); b.textContent = label + (on ? 'ON' : 'OFF'); b.classList.toggle('off', !on); };
-    flip('mSound', 'SOUND: ', !Audio.muted);
+    const flip = (id, onText, offText, on) => { const b = $m(id); b.textContent = tr(on ? onText : offText); b.classList.toggle('off', !on); };
+    flip('mSound', 'SOUND: ON', 'SOUND: OFF', !Audio.muted);
     const langButton = $m('mVoiceLang');
     if (langButton) {
       const isRussian = Audio.voiceLanguage() === 'ru';
-      langButton.textContent = 'VOICE LANGUAGE: ' + (isRussian ? 'РУССКИЙ' : 'ENGLISH');
+      langButton.textContent = tr(isRussian ? 'VOICE LANGUAGE: RUSSIAN' : 'VOICE LANGUAGE: ENGLISH');
       langButton.classList.toggle('off', !isRussian);
     }
-    flip('mRadio', 'CAR RADIO: ', Radio.isOn);
-    flip('mPolice', 'POLICE: ', !!game.po);
-    $m('mTod').textContent = 'TIME: ' + TOD_NAMES[todMode];
+    flip('mAnnouncer', 'ANNOUNCER: ON', 'ANNOUNCER: OFF', Audio.announcerEnabled());
+    flip('mRadio', 'CAR RADIO: ON', 'CAR RADIO: OFF', Radio.isOn);
+    flip('mPolice', 'POLICE: ON', 'POLICE: OFF', !!game.po);
+    $m('mTod').textContent = tr('TIME: ' + TOD_NAMES[todMode]);
     paintBots();
-    const fsOk = document.fullscreenEnabled || document.webkitFullscreenEnabled;
-    $m('mFull').hidden = !fsOk;
-    $m('mFull').textContent = document.fullscreenElement || document.webkitFullscreenElement ? 'EXIT FULL SCREEN' : 'FULL SCREEN';
+    $m('mFull').hidden = !fullscreenSupported();
+    syncFullscreenUI();
     const armed = performance.now() < restartArm;
-    $m('mRestart').textContent = armed ? 'CLICK AGAIN: RESTART FOR EVERYONE' : 'RESTART MATCH';
+    $m('mRestart').textContent = tr(armed ? 'CLICK AGAIN: RESTART FOR EVERYONE' : game.md === 'free-roam' ? 'RESET FREE ROAM' : 'RESTART MATCH');
     $m('mRestart').classList.toggle('arm', armed);
     const tl = game.tl, mm = Math.floor(tl / 60), ss = String(tl % 60).padStart(2, '0');
-    $m('mmatch').textContent = game.st === 'over' ? `NEXT MATCH IN ${tl}` : `${mm}:${ss} LEFT · FIRST TO ${game.fl} FRAGS`;
+    $m('mmatch').textContent = game.md === 'free-roam'
+      ? tr('FREE ROAM · NO TIME LIMIT')
+      : game.st === 'over' ? tr('NEXT MATCH IN {n}', { n: tl })
+        : tr('{time} LEFT · FIRST TO {frags} FRAGS', { time: `${mm}:${ss}`, frags: game.fl });
+    const storyButton = $m('mStory'), story = me && me.story;
+    if (storyButton) {
+      const status = story && story.status;
+      storyButton.textContent = tr(status === 'active' ? 'STORY MISSION ACTIVE' : status === 'complete' ? 'REPLAY STORY' : 'START STORY MISSION');
+      storyButton.disabled = status === 'active';
+    }
     const rows = [...roster.entries()].map(([id, r]) => ({ id, ...r, s: scores.get(id) || [id, 0, 0, 0, 0] }))
       .sort((a, b) => b.s[1] - a.s[1] || a.s[2] - b.s[2]);
     const top = rows.length ? rows[0].s[1] : 0;
     $m('mplayers').tBodies[0].innerHTML = rows.map((r) =>
       `<tr class="${r.id === myId ? 'me' : ''}"><td class="sw"><i style="background:${esc(r.color)}"></i></td><td>${esc(r.name)}</td>` +
-      `<td class="${r.s[1] === top && top > 0 ? 'lead' : ''}">${r.s[1]}</td><td>${r.s[2]}</td><td>${r.bot ? '<span class="bot">BOT</span>' : r.id === myId ? Math.round(ping) : r.s[4] || '-'}</td></tr>`).join('');
+      `<td class="${r.s[1] === top && top > 0 ? 'lead' : ''}">${r.s[1]}</td><td>${r.s[2]}</td><td>${r.bot ? '<span class="bot">' + esc(tr('BOT')) + '</span>' : r.id === myId ? Math.round(ping) : r.s[4] || '-'}</td></tr>`).join('');
   }
   // bots, from the menu: how many and how good, for everyone in the city (sent as one-step changes)
   let skillDrag = 0;
@@ -590,24 +710,27 @@
     $m('mBotsN').textContent = bn;
     $m('mBotsDn').disabled = bn <= 0; $m('mBotsUp').disabled = bn >= 8;
     if (performance.now() > skillDrag) $m('mSkill').value = bs;
-    $m('mSkillN').textContent = S.BOT_SKILLS[+$m('mSkill').value];
+    $m('mSkillN').textContent = tr(S.BOT_SKILLS[+$m('mSkill').value]);
   }
   $m('mBotsDn').onclick = () => { act('-'); game.bn = Math.max(0, (game.bn ?? 0) - 1); paintBots(); };
   $m('mBotsUp').onclick = () => { act('+'); game.bn = Math.min(8, (game.bn ?? 0) + 1); paintBots(); };
-  $m('mSkill').oninput = () => { skillDrag = performance.now() + 1500; $m('mSkillN').textContent = S.BOT_SKILLS[+$m('mSkill').value]; };
+  $m('mSkill').oninput = () => { skillDrag = performance.now() + 1500; $m('mSkillN').textContent = tr(S.BOT_SKILLS[+$m('mSkill').value]); };
   $m('mSkill').onchange = () => {
     const want = +$m('mSkill').value, have = game.bs || 3;
     for (let i = 0; i < Math.abs(want - have); i++) act(want > have ? '>' : '<');
     game.bs = want; skillDrag = performance.now() + 800; paintBots();
   };
   setInterval(refreshMenu, 250);
+  window.CC_REFRESH_UI = () => { if (window.CC_I18N) window.CC_I18N.apply(document); refreshMenu(); syncStoryUI(); storyCaptionIndex = -1; animateStory(); syncFullscreenUI(); if (window.CC_LOBBY_REFRESH) window.CC_LOBBY_REFRESH(); gfxUI(); };
+  addEventListener('cc-language-change', () => window.CC_REFRESH_UI());
   $m('mSound').onclick = () => { Audio.toggle(); refreshMenu(); };
   $m('mVoiceLang').onclick = () => { Audio.setVoiceLanguage(Audio.voiceLanguage() === 'ru' ? 'en' : 'ru'); refreshMenu(); };
+  $m('mAnnouncer').onclick = () => { Audio.setAnnouncerEnabled(!Audio.announcerEnabled()); refreshMenu(); };
   $m('mVoiceDemo').onclick = async () => {
     const button = $m('mVoiceDemo'), label = button.textContent;
-    button.disabled = true; button.textContent = 'PLAYING RUSSIAN VOICE DEMO…';
+    button.disabled = true; button.textContent = tr('🎙 PLAYING RUSSIAN VOICE DEMO…');
     const duration = await Audio.previewRussian();
-    if (!duration) button.textContent = 'RUSSIAN VOICES NOT READY';
+    if (!duration) button.textContent = tr('RUSSIAN VOICES NOT READY');
     setTimeout(() => { button.disabled = false; button.textContent = label; }, Math.max(900, duration * 1000 + 100));
   };
   // volume sliders: wired up the first time the menu opens (the sound system starts later than this)
@@ -624,12 +747,15 @@
   }
   $m('mRadio').onclick = () => { Radio.toggle(); refreshMenu(); };
   $m('mTod').onclick = () => { todMode = { day: 'night', night: 'cycle', cycle: 'day' }[todMode] || 'day'; store.set('cc_tod', todMode); refreshMenu(); };
-  $m('mFull').onclick = () => {
-    const de = document.documentElement;
-    try {
-      if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
-      else { const r = (de.requestFullscreen || de.webkitRequestFullscreen).call(de); if (r && r.catch) r.catch(() => {}); }
-    } catch {}
+  $m('mFull').onclick = async () => {
+    if (fullElement()) {
+      fsMode = 'win'; store.set('cc_fs', fsMode);
+      try { await exitFullscreen(); } catch {}
+    } else {
+      fsMode = 'full'; store.set('cc_fs', fsMode);
+      goFullscreen();
+    }
+    syncFullscreenUI();
     setTimeout(refreshMenu, 300);
   };
   $m('mRestart').onclick = () => {
@@ -1019,6 +1145,29 @@
         if (nt === T.ROAD) { edge(s, 5, '#c9c7bd'); edge(s, 1, '#5e5e58'); }
         else if (nt === T.WATER) { edge(s, 6, '#5a5248'); edge(s, 2, '#3a332b'); }
         else if (nt === T.BUILD) edge(s, 12, 'rgba(0,0,0,.28)');
+      });
+    } else if (t === T.FOREST) {
+      g.fillStyle = '#24452a'; g.fillRect(px, py, 64, 64);
+      speck(90, ['#315b32', '#1d3b27', '#42633a', '#294a2c']);
+      if (R() < 0.6) {
+        const x = px + 8 + R() * 48, y = py + 8 + R() * 48;
+        g.fillStyle = 'rgba(12,28,18,.42)'; g.beginPath(); g.ellipse(x + 4, y + 5, 12, 7, R() * 3, 0, 7); g.fill();
+        g.fillStyle = '#426943'; g.beginPath(); g.ellipse(x, y, 10 + R() * 4, 7 + R() * 3, R() * 3, 0, 7); g.fill();
+      }
+      [tl(tx, ty - 1), tl(tx + 1, ty), tl(tx, ty + 1), tl(tx - 1, ty)].forEach((nt, s) => {
+        if (nt !== T.FOREST) { g.fillStyle = 'rgba(18,36,22,.65)'; if (s === 0) g.fillRect(px, py, 64, 4); else if (s === 1) g.fillRect(px + 60, py, 4, 64); else if (s === 2) g.fillRect(px, py + 60, 64, 4); else g.fillRect(px, py, 4, 64); }
+      });
+    } else if (t === T.MARSH) {
+      g.fillStyle = '#555c38'; g.fillRect(px, py, 64, 64);
+      speck(100, ['#667044', '#414d37', '#73754a', '#394a3d']);
+      for (let i = 0; i < 3; i++) {
+        const x = px + 7 + R() * 50, y = py + 7 + R() * 50, w = 5 + R() * 12, h = 3 + R() * 7;
+        g.fillStyle = i === 0 ? 'rgba(45,91,86,.55)' : 'rgba(60,53,35,.46)';
+        g.beginPath(); g.ellipse(x, y, w, h, R() * 3, 0, 7); g.fill();
+        if (i !== 0) { g.strokeStyle = '#829055'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y + 3); g.lineTo(x + R() * 5 - 2, y - 8 - R() * 7); g.stroke(); }
+      }
+      [tl(tx, ty - 1), tl(tx + 1, ty), tl(tx, ty + 1), tl(tx - 1, ty)].forEach((nt, s) => {
+        if (nt !== T.MARSH) { g.fillStyle = 'rgba(34,46,35,.65)'; if (s === 0) g.fillRect(px, py, 64, 3); else if (s === 1) g.fillRect(px + 61, py, 3, 64); else if (s === 2) g.fillRect(px, py + 61, 64, 3); else g.fillRect(px, py, 3, 64); }
       });
     } else if (t === T.GRASS) {
       g.fillStyle = '#4b7d33'; g.fillRect(px, py, 64, 64);
@@ -1846,6 +1995,22 @@
     ctx.fillStyle = `rgba(${col},.9)`; ctx.font = 'bold 26px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(mine.next === 0 ? '🏁' : nx.w ? '🚤' + mine.next : String(mine.next), nx.x, nx.y);
   }
+  function drawStoryWorld(t, vis) {
+    const story = me && me.story, target = map && map.storySafehouse;
+    if (!story || story.status !== 'active' || !target || !vis(target.x, target.y, 120)) return;
+    const pulse = 0.5 + 0.5 * Math.sin(t * 4.5), radius = 34 + pulse * 7;
+    const glow = ctx.createRadialGradient(target.x, target.y, 4, target.x, target.y, 78);
+    glow.addColorStop(0, `rgba(255,210,31,${0.2 + 0.12 * pulse})`); glow.addColorStop(1, 'rgba(255,210,31,0)');
+    ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(target.x, target.y, 78, 0, 7); ctx.fill();
+    ctx.strokeStyle = `rgba(255,230,120,${0.55 + pulse * 0.4})`; ctx.lineWidth = 4; ctx.setLineDash([9, 7]); ctx.lineDashOffset = -t * 24;
+    ctx.beginPath(); ctx.arc(target.x, target.y, radius, 0, 7); ctx.stroke(); ctx.setLineDash([]); ctx.lineDashOffset = 0;
+    ctx.fillStyle = '#ffd21f'; ctx.strokeStyle = '#17110a'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(target.x, target.y, 8, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.font = 'bold 14px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    ctx.lineWidth = 4; ctx.strokeStyle = '#09090c'; ctx.strokeText(tr('SAFEHOUSE'), target.x, target.y - radius - 8);
+    ctx.fillStyle = '#fff3b0'; ctx.fillText(tr('SAFEHOUSE'), target.x, target.y - radius - 8);
+  }
+
   // champagne: the winner sprays it around for a few seconds
   function stepChampagne(dt) {
     const c = race.champ;
@@ -1951,7 +2116,7 @@
 
   // ================================================================ events
   const feed = [], chat = [];
-  let bigMsg = null, midMsg = null, lowMsg = null, radioMsg = null;
+  let bigMsg = null, midMsg = null, lowMsg = null, radioMsg = null, announcerNoticeShown = false;
   const VERB = { 52: 'won a fist fight against', 53: 'performed a FATALITY on', 25: 'pushed off a roof', 40: 'beat down', 0: 'shot', 1: 'popped', 2: 'riddled', 3: 'blasted', 4: 'fried', 5: 'toasted', 6: 'rocketed', 7: 'fragged', 8: 'torched', 20: 'flattened', 21: 'blew up', 22: 'roasted', 24: 'blew up', 30: 'gunned down' };
   const SELF = { 54: 'was finished off by the police', 26: 'got hit by traffic', 50: 'got busted', 51: 'was gunned down by the police', 25: 'fell off a roof', 21: 'blew themselves up', 22: 'burned to a crisp', 23: 'drowned', 24: 'went up with their car', 20: 'got run over' };
   const nm = (id) => (id < 0 ? 'OFFICER' : (roster.get(id) || { name: '?' }).name); // negative id: a cop (in a fist fight)
@@ -2234,7 +2399,8 @@
       case 'bo': { // someone changed the bots from the menu
         const [, n, k, by] = e, who = roster.get(by);
         game.bn = n; game.bs = k;
-        lowMsg = { txt: `${who && by !== myId ? who.name.toUpperCase() + ': ' : ''}BOTS ${n} · SKILL ${S.BOT_SKILLS[k]}`, t: 2.2 };
+        const prefix = who && by !== myId ? who.name.toUpperCase() + ': ' : '';
+        lowMsg = { txt: `${prefix}${tr('BOTS {n} · SKILL {skill}', { n, skill: tr(S.BOT_SKILLS[k]) })}`, t: 2.2 };
         break;
       }
       case 'cf': { const p = carPos(s, e[1]); if (p) Audio.play('ignite', p[0], p[1]); break; }
@@ -2265,6 +2431,13 @@
       case 'b': sparks(e[1], e[2], 8, '#fff'); Audio.play('crash', e[1], e[2], clamp(e[3] / 400, 0.3, 1)); break;
       case 'd': Audio.play('clunk', e[1], e[2]); break;
       case 'ra': raceEvent(e); break;
+      case 'st': {
+        if (e[1] !== myId) break;
+        const status = S.STORY.statusFromCode(e[3]), mission = S.STORY.missions[e[4]] || S.STORY.missions[1];
+        if (status === 'active') { midMsg = { txt: tr('STORY STARTED: {title}', { title: tr(mission.title) }), col: '#ffd21f', t: 3.2 }; Audio.play('ding'); }
+        else if (status === 'complete') { bigMsg = { txt: tr('MISSION COMPLETE'), col: '#ffd21f', t: 4.5 }; Audio.play('fanfare'); }
+        break;
+      }
       case 'o': bigMsg = { txt: e[1] === myId ? 'YOU WIN!' : nm(e[1]) + ' WINS', col: '#ffd21f', t: 9.5 }; Audio.play('fanfare'); if (e[1] === myId) Audio.announce('win', 'Winner!'); break;
       case 'n': midMsg = { txt: 'NEW MATCH - GO!', col: '#ffd21f', t: 2.5 }; feed.length = 0; Audio.announce('newmatch', 'New match. Go!'); break;
       case 'c': chat.push({ id: e[1], txt: e[2], t: 10 }); if (chat.length > 6) chat.shift(); break;
@@ -3143,7 +3316,7 @@
     for (const r of src.N || []) {
       const o = a.Nm && a.Nm.get(r[0]);
       if (!o || !b) { N.push(r); continue; }
-      N.push([r[0], lerp(o[1], r[1], t), lerp(o[2], r[2], t), lerpA(o[3], r[3], t), r[4], r[5]]);
+      N.push([r[0], lerp(o[1], r[1], t), lerp(o[2], r[2], t), lerpA(o[3], r[3], t), r[4], r[5], r[6]]);
     }
     return { P, C, PR, N };
   }
@@ -3242,7 +3415,9 @@
   function gfxUI() {
     for (const b of document.querySelectorAll('#gfx button')) b.classList.toggle('on', b.dataset.v === GFX);
     const n = document.getElementById('gfxnote');
-    if (n) n.textContent = GFX === 'auto' ? (autoScale < 1 ? 'running at ' + Math.round(autoScale * 100) + '% resolution to keep it smooth' : 'full resolution, drops it if frames start to stutter') : GFX === 'sharp' ? 'always full resolution' : 'low resolution, no water shimmer';
+    if (n) n.textContent = GFX === 'auto'
+      ? (autoScale < 1 ? tr('running at {percent}% resolution to keep it smooth', { percent: Math.round(autoScale * 100) }) : tr('full resolution, drops it if frames start to stutter'))
+      : GFX === 'sharp' ? tr('always full resolution') : tr('low resolution, no water shimmer');
   }
   for (const b of document.querySelectorAll('#gfx button')) b.addEventListener('click', () => { GFX = b.dataset.v; autoScale = 1; perf.wait = 20000; try { localStorage.setItem('cc_gfx', GFX); } catch {} resize(); gfxUI(); });
   setInterval(gfxUI, 2000);
@@ -3292,6 +3467,7 @@
 
   function render(dt) {
     frameNo++;
+    animateStory();
     const st = interp();
     if (!st) return;
     // decay prediction offset
@@ -3315,6 +3491,7 @@
     shake *= Math.exp(-dt * 6);
     cam.sx = (Math.random() - 0.5) * shake * DPR; cam.sy = (Math.random() - 0.5) * shake * DPR;
     Audio.listener(cam.x, cam.y);
+    ambientChatter(st);
     // engine
     engineSpeed += ((pred.mode === 'car' ? speed : -1) - engineSpeed) * Math.min(1, dt * 6);
     const inBoat = pred.mode === 'car' && pred.c.t === S.BOAT;
@@ -3377,6 +3554,7 @@
       }
     }
     drawRaceWorld(t, dt, vis);
+    drawStoryWorld(t, vis);
     stepChampagne(dt);
     // pickups
     for (let i = 0; i < pkDefs.length; i++) {
@@ -3868,7 +4046,7 @@
   function updateSun() {
     if (game.tl > sun.maxTl || game.tl > sun.lastTl + 5) sun.maxTl = game.tl;
     sun.lastTl = game.tl;
-    const p = game.st === 'over' ? 1 : clamp(1 - game.tl / Math.max(60, sun.maxTl), 0, 1);
+    const p = game.md === 'free-roam' ? ((game.tm || 0) / 1200) % 1 : game.st === 'over' ? 1 : clamp(1 - game.tl / Math.max(60, sun.maxTl), 0, 1);
     const hour = todMode === 'night' ? 0.5 + 2 * p : todMode === 'cycle' ? (17 + 24 * p) % 24 : 8 + 9.5 * p;
     sun.hour = hour;
     const el = Math.sin(((hour - 6) / 24) * Math.PI * 2); // -1 at midnight, 1 at noon
@@ -4582,6 +4760,7 @@
 
   // ================================================================ HUD
   function txt(s, x, y, size, col, align = 'left', stroke) {
+    s = localizedText(s);
     ctx.font = `${size}px Impact, 'Arial Black', sans-serif`;
     ctx.textAlign = align; ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
@@ -4612,7 +4791,7 @@
       txt(String(Math.round(hud.score)).padStart(7, '0'), 0, 0, 42 * u, '#ffd21f');
       ctx.restore();
     }
-    txt(`FRAGS ${me.fr} / ${game.fl}`, pad, pad + 58 * u, 20 * u, '#fff');
+    txt(game.md === 'free-roam' ? `FRAGS ${me.fr}` : `FRAGS ${me.fr} / ${game.fl}`, pad, pad + 58 * u, 20 * u, '#fff');
     // position
     const ranked = [...scores.values()].filter((r) => roster.has(r[0])).sort((a, b) => b[1] - a[1]);
     const pos = ranked.findIndex((r) => r[0] === myId) + 1;
@@ -4644,9 +4823,9 @@
         txt('LOSING THE POLICE', W / 2, by + 16 * u, 12 * u, '#9fc2ff', 'center');
       }
     }
-    // timer
+    // match clock for the optional legacy deathmatch; free roam has no countdown
     const tl = game.tl, mm = Math.floor(tl / 60), ss = String(tl % 60).padStart(2, '0');
-    txt(game.st === 'over' ? `NEXT MATCH ${tl}` : `${mm}:${ss}`, W / 2, pad + 16 * u, 26 * u, game.st === 'over' ? '#ffd21f' : '#fff', 'center');
+    txt(game.md === 'free-roam' ? 'FREE ROAM' : game.st === 'over' ? `NEXT MATCH ${tl}` : `${mm}:${ss}`, W / 2, pad + 16 * u, 26 * u, game.st === 'over' ? '#ffd21f' : '#fff', 'center');
     // weapon (top-right)
     const rx = W - pad;
     let wk = null, ammo = 0, wname = '';
@@ -4775,7 +4954,7 @@
       lowMsg.t -= dt; lowMsg.a = (lowMsg.a || 0) + dt;
       const k = E.outCubic(clamp(lowMsg.a / 0.3, 0, 1));
       ctx.globalAlpha = clamp(lowMsg.t * 2, 0, 1) * k;
-      txt(lowMsg.txt, W / 2, H - 70 * u + (1 - k) * 24 * u, 30 * u, '#fff', 'center');
+      txt(lowMsg.txt, W / 2, H - 70 * u + (1 - k) * 24 * u, (lowMsg.size || 30) * u, '#fff', 'center');
       ctx.globalAlpha = 1;
       if (lowMsg.t <= 0) lowMsg = null;
     }
@@ -4786,6 +4965,14 @@
       txt(radioMsg.txt, W / 2 + (1 - k) * 40 * u, H - 34 * u, 20 * u, '#9fd8ff', 'center');
       ctx.globalAlpha = 1;
       if (radioMsg.t <= 0) radioMsg = null;
+    }
+    if (me.story && me.story.status === 'active' && map.storySafehouse) {
+      const pos = myPos(), distance = pos ? Math.round(Math.hypot(pos.x - map.storySafehouse.x, pos.y - map.storySafehouse.y)) : null;
+      const cardW = Math.min(W - 2 * pad, 330 * u), cardH = 48 * u, cardX = (W - cardW) / 2, cardY = H - 145 * u;
+      ctx.fillStyle = 'rgba(5,7,10,.76)'; rr(ctx, cardX, cardY, cardW, cardH, 8 * u); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,210,31,.65)'; ctx.lineWidth = 1.5 * u; ctx.stroke();
+      txt('A PLACE TO START', W / 2, cardY + 15 * u, 14 * u, '#ffd21f', 'center');
+      txt(`${tr('SAFEHOUSE')} · ${distance == null ? '—' : `${distance} M`}`, W / 2, cardY + 34 * u, 15 * u, '#fff', 'center');
     }
     if (!me.al && game.st === 'play') txt(`RESPAWN IN ${me.rs}`, W / 2, H * 0.5, 26 * u, '#fff', 'center');
     if (pred.mode === 'ped' && performance.now() / 1000 % 1 < 2 && me.inv && me.inv.every((a) => !a)) txt('OUT OF AMMO: FISTS ONLY - FIND A CRATE', W / 2, H - 110 * u, 18 * u, '#ff9b9b', 'center');
@@ -4819,12 +5006,14 @@
   // and get duller and more echoey with distance. Voices are embedded clips (public/voices.js).
   const Audio = (() => {
     let ac = null, master = null, revIn = null, noise = null, brown = null;
-    let eng = null, skid = null, ann = null, boat = null, tank = null;
+    let eng = null, skid = null, boat = null, tank = null;
     let lx = 0, ly = 0;
-    const A = { muted: store.get('cc_mute') === '1' };
+    const A = { muted: store.get('cc_mute') === '1', announcer: store.get('cc_announcer') !== '0' };
     const RU = window.CC_VOICE_RU || null;
     let voiceLang = store.get('cc_voice_lang') === 'en' ? 'en' : 'ru';
     let ruLoadPromise = Promise.resolve(), demoSources = [];
+    let ruVoicesReady = false, announceSeq = 0;
+    let activeVoiceSource = null, activeVoiceRole = '', voiceBusyUntil = 0;
     const RUV = {};
     // volume mixer (menu sliders): master, effects, voices, radio; 0..1 each, remembered in this browser
     const VOL = {};
@@ -4869,7 +5058,7 @@
       }
     }
     async function loadRussianVoices() {
-      if (!RU || !RU.clipFiles || !ac) return;
+      if (!RU || !RU.clipFiles || !ac) { ruVoicesReady = true; return; }
       await Promise.all(Object.entries(RU.clipFiles).map(async ([key, file]) => {
         try {
           const embedded = window.CC_VOICE_RU_ASSETS && window.CC_VOICE_RU_ASSETS[key];
@@ -4883,36 +5072,18 @@
           RUV[key] = await ac.decodeAudioData(bytes);
         } catch (error) { console.warn('[RoxTown] Russian voice clip unavailable:', key, error && error.message || error); }
       }));
+      ruVoicesReady = true;
     }
-    function stopVoiceDemo() { for (const source of demoSources) { try { source.stop(); } catch {} } demoSources = []; }
-    function bestSpeechVoice(lang) {
-      try {
-        const prefix = lang === 'ru' ? 'ru' : 'en';
-        const voices = speechSynthesis.getVoices().filter((v) => String(v.lang || '').toLowerCase().startsWith(prefix));
-        return voices.find((v) => /natural|neural|enhanced|premium/i.test(v.name)) ||
-          voices.find((v) => /google|microsoft/i.test(v.name)) || voices[0] || null;
-      } catch { return null; }
+    function stopVoiceDemo() {
+      for (const source of demoSources) { try { source.stop(); } catch {} }
+      demoSources = [];
+      if (activeVoiceRole === 'demo') { activeVoiceSource = null; activeVoiceRole = ''; voiceBusyUntil = 0; }
     }
-    function speakLocalized(text, role = 'npc', who = 0) {
-      if (!window.speechSynthesis || !text || A.muted) return false;
-      const voice = bestSpeechVoice(voiceLang);
-      if (voiceLang === 'ru' && !voice) return false;
-      try {
-        speechSynthesis.cancel();
-        const utterance = new SpeechSynthesisUtterance(String(text));
-        utterance.lang = voice ? voice.lang : (voiceLang === 'ru' ? 'ru-RU' : 'en-US');
-        if (voice) utterance.voice = voice;
-        utterance.rate = role === 'announcer' ? 0.97 : role === 'cop' ? 0.9 : 1.02;
-        utterance.pitch = role === 'announcer' ? 0.9 : role === 'cop' ? 0.82 : clamp(0.93 + (((who | 0) % 5) - 2) * 0.06, 0.82, 1.18);
-        utterance.volume = clamp(VOL.voice * VOL.master, 0, 1);
-        speechSynthesis.speak(utterance);
-        return true;
-      } catch { return false; }
-    }
-    function localizedLine(group, key, who = 0) {
-      const set = RU && RU[group] && RU[group][key];
-      if (Array.isArray(set) && set.length) return set[Math.abs(who | 0) % set.length];
-      return typeof set === 'string' ? set : '';
+    function voiceIsBusy() { return !!ac && ac.currentTime < voiceBusyUntil; }
+    function stopVoicePlayback(role) {
+      if (role && activeVoiceRole !== role) return;
+      if (activeVoiceSource) { try { activeVoiceSource.stop(); } catch {} }
+      activeVoiceSource = null; activeVoiceRole = ''; voiceBusyUntil = 0;
     }
     A.init = () => {
       try {
@@ -4943,14 +5114,24 @@
       A.muted = !A.muted; store.set('cc_mute', A.muted ? '1' : '0');
       if (master) master.gain.value = A.muted ? 0 : 0.8 * VOL.master;
       Radio.setMuted(A.muted);
-      if (A.muted && window.speechSynthesis) speechSynthesis.cancel();
+      if (A.muted) { announceSeq++; stopVoiceDemo(); stopVoicePlayback(); }
+    };
+    A.announcerEnabled = () => A.announcer;
+    A.setAnnouncerEnabled = (enabled) => {
+      A.announcer = !!enabled; store.set('cc_announcer', A.announcer ? '1' : '0');
+      if (!A.announcer) {
+        announceSeq++;
+        stopVoicePlayback('announcer');
+      }
+      return A.announcer;
     };
     A.voiceLanguage = () => voiceLang;
     A.setVoiceLanguage = (lang) => {
       voiceLang = lang === 'en' ? 'en' : 'ru';
       store.set('cc_voice_lang', voiceLang);
+      announceSeq++;
       stopVoiceDemo();
-      if (window.speechSynthesis) speechSynthesis.cancel();
+      stopVoicePlayback();
       return voiceLang;
     };
     A.hasVoiceDemo = () => !!(RU && Array.isArray(RU.demo));
@@ -4962,6 +5143,7 @@
       await ruLoadPromise;
       if (!voiceG || !RU) return 0;
       stopVoiceDemo();
+      stopVoicePlayback();
       let at = ac.currentTime + 0.08;
       for (const [key] of RU.demo) {
         const buffer = RUV[key];
@@ -4969,6 +5151,7 @@
         const source = ac.createBufferSource(); source.buffer = buffer; source.connect(voiceG);
         source.start(at); demoSources.push(source); at += buffer.duration + 0.24;
       }
+      if (demoSources.length) { activeVoiceRole = 'demo'; voiceBusyUntil = at; }
       return demoSources.length ? at - ac.currentTime : 0;
     };
     A.ctx = () => ac; A.out = () => master; A.radioOut = () => radioG || master; A.noise = () => noise;
@@ -4994,6 +5177,24 @@
       out.connect(toBus || sfxG || master);
       const s = ac.createGain(); s.gain.value = send * ((toBus || sfxG) === voiceG ? VOL.voice : VOL.sfx); out.connect(s); s.connect(revIn);
       return inp;
+    }
+    function playVoiceBuffer(buffer, x, y, vol = 1, role = 'npc', rate = 1) {
+      if (!ac || !buffer || A.muted || voiceIsBusy()) return false;
+      const dst = bus(x, y, vol, voiceG);
+      if (!dst) return false;
+      const source = ac.createBufferSource(); source.buffer = buffer; source.playbackRate.value = rate;
+      if (role === 'cop') {
+        const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1700; bp.Q.value = 0.7;
+        source.connect(bp); bp.connect(dst);
+      } else source.connect(dst);
+      const startAt = ac.currentTime + 0.02;
+      source.onended = () => {
+        if (activeVoiceSource === source) { activeVoiceSource = null; activeVoiceRole = ''; }
+      };
+      source.start(startAt);
+      activeVoiceSource = source; activeVoiceRole = role;
+      voiceBusyUntil = startAt + buffer.duration / Math.max(0.01, rate) + 0.12;
+      return true;
     }
     function env(dst, t, a, d, peak) {
       const g = ac.createGain();
@@ -5326,48 +5527,44 @@
       for (const q of [o, j, flap, n]) { q.start(t); q.stop(t + len + 0.2); }
     };
     A.voice = (who, kind, x, y, vol = 1) => {
-      if (!ac || A.muted) return;
+      if (!ac || A.muted || voiceIsBusy()) return;
       if (voiceLang === 'ru') {
         const ruId = RU && RU.peopleClip && RU.peopleClip[kind];
         const ruBuffer = ruId && RUV[ruId];
-        if (ruBuffer) {
-          const d = bus(x, y, vol * 1.3, voiceG);
-          if (!d) return;
-          const s = ac.createBufferSource(); s.buffer = ruBuffer;
-          s.playbackRate.value = rnd(0.96, 1.05);
-          s.connect(d); s.start();
-          return;
-        }
-        if (speakLocalized(localizedLine('people', kind, who), 'npc', who)) return;
+        if (ruBuffer) { playVoiceBuffer(ruBuffer, x, y, vol * 1.3, 'npc', rnd(0.96, 1.05)); return; }
       }
       if (!VO.people.length) return;
       const set = VO.people[((who % VO.people.length) + VO.people.length) % VO.people.length][kind];
       if (!set || !set.length) return;
-      const d = bus(x, y, vol * 1.3, voiceG);
-      if (!d) return;
-      const s = ac.createBufferSource(); s.buffer = set[Math.floor(Math.random() * set.length)];
-      s.playbackRate.value = rnd(0.96, 1.05);
-      s.connect(d); s.start();
+      playVoiceBuffer(set[Math.floor(Math.random() * set.length)], x, y, vol * 1.3, 'npc', rnd(0.96, 1.05));
+    };
+    A.ambient = (who, x, y) => {
+      if (!ac || A.muted || A.hush || voiceIsBusy()) return false;
+      let buffer = null;
+      if (voiceLang === 'ru' && RU && RU.clipFiles) {
+        const key = Math.random() < 0.58 ? 'calm' : 'taunt';
+        buffer = RUV[key] || null;
+      }
+      if (!buffer && VO.people.length) {
+        const set = VO.people[((who % VO.people.length) + VO.people.length) % VO.people.length].taunt;
+        if (set && set.length) buffer = set[Math.floor(Math.random() * set.length)];
+      }
+      return buffer ? playVoiceBuffer(buffer, x, y, 0.045, 'ambient', rnd(0.985, 1.015)) : false;
     };
     let lastCop = 0;
     A.cop = (kind, x, y) => {
-      if (!ac || A.muted || performance.now() - lastCop < 900) return;
-      let ruBuffer = null;
+      if (!ac || A.muted || voiceIsBusy() || performance.now() - lastCop < 900) return;
+      let buffer = null;
       if (voiceLang === 'ru') {
         const ruId = RU && RU.copClip && RU.copClip[kind];
-        ruBuffer = ruId && RUV[ruId];
-        if (!ruBuffer && speakLocalized(localizedLine('cop', kind, 0), 'cop', 0)) { lastCop = performance.now(); return; }
+        buffer = ruId && RUV[ruId];
       }
-      const set = VO.cop[kind];
-      if (!ruBuffer && (!set || !set.length)) return;
-      lastCop = performance.now();
-      const d = bus(x, y, 1.3, voiceG);
-      if (!d) return;
-      const s = ac.createBufferSource();
-      s.buffer = ruBuffer || set[Math.floor(Math.random() * set.length)];
-      // a little radio crackle on the police voice
-      const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1700; bp.Q.value = 0.7;
-      s.connect(bp); bp.connect(d); s.start();
+      if (!buffer) {
+        const set = VO.cop[kind];
+        if (!set || !set.length) return;
+        buffer = set[Math.floor(Math.random() * set.length)];
+      }
+      if (playVoiceBuffer(buffer, x, y, 1.3, 'cop')) lastCop = performance.now();
     };
     let sir = null;
     let chop = null;
@@ -5408,25 +5605,17 @@
       sir.g.gain.setTargetAtTime(0.14 / (1 + Math.pow(d / 350, 1.6)), t, 0.1);
       if (sir.pn) sir.pn.pan.setTargetAtTime(clamp((pos[0] - lx) / 650, -0.9, 0.9), t, 0.1);
     };
-    A.announce = (key, text) => {
-      if (A.muted) return;
-      const translated = RU && RU.announcer && RU.announcer[key] || '';
-      let b = null;
-      if (voiceLang === 'ru') {
-        const ruId = RU && RU.announcerClip && RU.announcerClip[key];
-        b = ruId && RUV[ruId];
-        if (!b && speakLocalized(translated, 'announcer', 0)) return;
-      }
-      if (!b) b = VO.ann[key];
-      if (ac && b) {
-        if (ann) try { ann.stop(); } catch {}
-        const s = ac.createBufferSource(), g = ac.createGain();
-        s.buffer = b; g.gain.value = 1.1; s.connect(g); g.connect(voiceG || master);
-        s.start(ac.currentTime + 0.02); ann = s;
-        return;
-      }
-      const fallback = voiceLang === 'ru' ? translated : text && text.charAt(0) + text.slice(1).toLowerCase();
-      speakLocalized(fallback, 'announcer', 0);
+    A.announce = (key) => {
+      if (A.muted || !A.announcer) return;
+      const request = ++announceSeq;
+      const ruId = voiceLang === 'ru' && RU && RU.announcerClip && RU.announcerClip[key];
+      const play = () => {
+        if (request !== announceSeq || A.muted || !A.announcer) return;
+        const buffer = (voiceLang === 'ru' && ruId && RUV[ruId]) || VO.ann[key];
+        if (buffer) playVoiceBuffer(buffer, undefined, undefined, 1.1, 'announcer');
+      };
+      if (ruId && !ruVoicesReady) ruLoadPromise.then(play);
+      else play();
     };
 
     // ---------------- engine: firing pulses through gears, with intake noise
@@ -5579,6 +5768,29 @@
     };
     return A;
   })();
+
+  // Low-volume ambient pedestrian chatter: rare, spatialized, and limited to nearby civilian NPCs.
+  let ambientNextAt = 0, ambientLastId = null;
+  function ambientChatter(st) {
+    const now = performance.now();
+    if (!joined || menuOpen || fight.id || fight.pred || myBrawl || Audio.muted || !Audio.ctx()) return;
+    if (!ambientNextAt) { ambientNextAt = now + 16000 + Math.random() * 14000; return; }
+    if (now < ambientNextAt) return;
+    ambientNextAt = now + 28000 + Math.random() * 26000;
+    const nearby = [];
+    for (const row of st.N || []) {
+      const [id, x, y, angle, flags, moving, owner] = row;
+      if (flags & (1 | 2 | 4 | 8 | 16 | 32 | 64) || owner) continue; // only calm civilians: no cops, panic, gangs, weapons, fire, or swimmers
+      const d = Math.hypot(x - cam.x, y - cam.y);
+      if (d <= 300) nearby.push({ id, x, y, d });
+    }
+    if (!nearby.length) { ambientNextAt = now + 8000; return; }
+    nearby.sort((a, b) => a.d - b.d);
+    let options = nearby.slice(0, Math.min(5, nearby.length));
+    if (options.length > 1 && ambientLastId != null) options = options.filter((p) => p.id !== ambientLastId);
+    const npc = options[Math.floor(Math.random() * options.length)];
+    if (Audio.ambient(npc.id, npc.x, npc.y)) ambientLastId = npc.id;
+  }
 
   // ================================================================ car radio
   // Each car is tuned to its own station. The server version streams real internet radio

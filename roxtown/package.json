@@ -5,7 +5,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "build:artifact": "node build-artifact.js"
+    "build:artifact": "node build-artifact.js",
+    "test": "node tests/ui.test.js && node tests/story.test.js && node tests/multiplayer.test.js"
   },
   "author": "Rox Productions",
   "license": "MIT",

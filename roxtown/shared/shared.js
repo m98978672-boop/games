@@ -7,7 +7,7 @@
   const TILE = (S.TILE = 64);
   S.DT = 1 / 60;
   S.LEVEL = 30; // world units per storey
-  const T = (S.T = { ROAD: 0, PAVE: 1, GRASS: 2, BUILD: 3, WATER: 4 });
+  const T = (S.T = { ROAD: 0, PAVE: 1, GRASS: 2, BUILD: 3, WATER: 4, FOREST: 5, MARSH: 6 });
   // HAND is the Space key: handbrake in a car, jump on foot (as in GTA2)
   const K = (S.K = { UP: 1, DOWN: 2, LEFT: 4, RIGHT: 8, FIRE: 16, HAND: 32, ABS: 64, TUR: 128, BLOCK: 256, GRAB: 512 }); // BLOCK, GRAB: only in a street brawl // TUR: Tab held: Left/Right turn the turret (tank, boat)
   S.TUR_SPEED = 2.4; // how fast a turret turns, radians a second
@@ -103,8 +103,8 @@
   // the JavaScript engine, so a server and a browser would build different cities from the same seed.
   S.shuffle = (a, R) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; };
   // bumped with every release: a server still running older code builds a different city, so the page warns
-  S.VERSION = '2026.11.26a';
-  S.SEA = 9; // tiles of open sea beyond the old shoreline
+  S.VERSION = '2026.12.07f';
+  S.SEA = 15; // open water plus a six-tile wooded/wetland fringe around the city
   S.genMap = function (seed, o) {
     o = o || {};
     const size = Math.max(0, Math.min(2, o.size == null ? 1 : o.size | 0));
@@ -138,9 +138,10 @@
     for (const x of roadCols) for (let y = L; y <= Hi; y++) set(x, y, T.ROAD);
     for (const y of roadRows) for (let x = L; x <= Hi; x++) set(x, y, T.ROAD);
 
-    // rivers: replace a road with water; only a few bridges cross. Own RNG so the rest of the city doesn't change.
+    // A canal gives every map a waterfront landmark. With no isolated islands, every crossing is bridged;
+    // island settings retain the older limited-crossing layout. Own RNG keeps bridge picks reproducible.
     const bridges = [], rail = new Uint8Array(W * H), ramps = [], riverEnds = [];
-    if (islands) {
+    {
       const RR = S.rng((seed ^ 0x5bd1e995) >>> 0);
       const pickIdx = (roads, lo, hi) => {
         const c = []; for (let k = 1; k < roads.length - 1; k++) { const f = (roads[k] - L) / (Hi - L); if (f >= lo && f <= hi) c.push(k); }
@@ -156,7 +157,7 @@
       if (islands > 1) for (let x = L - 1; x < rx; x++) { set(x, ry, T.WATER); set(x, ry + 1, T.WATER); }
       // bridges over the east river: at least one each side of the second river
       const rows = []; for (let k = 1; k < cy.roads.length - 1; k++) if (k !== ky) rows.push(k);
-      const vb = shuffle(rows.slice()).slice(0, size === 2 ? 3 : 2);
+      const vb = islands === 0 ? cy.roads.map((_, k) => k) : shuffle(rows.slice()).slice(0, size === 2 ? 3 : 2);
       if (islands > 1) {
         if (!vb.some((k) => k < ky)) { const a = rows.filter((k) => k < ky); if (a.length) vb[0] = a[Math.floor(RR() * a.length)]; }
         if (!vb.some((k) => k > ky)) { const a = rows.filter((k) => k > ky); if (a.length) vb[vb.length - 1] = a[Math.floor(RR() * a.length)]; }
@@ -182,8 +183,7 @@
         const colsX = shuffle(cx.roads.filter((c2, k) => k > 0 && k < kx && !bCols.has(c2) && get(c2, ry - 1) === T.ROAD && get(c2, ry + 2) === T.ROAD)).slice(0, nJ);
         for (const c2 of colsX) { ramps.push({ x: c2, y: ry - 1, d: 1 }); ramps.push({ x: c2 + 1, y: ry + 2, d: 3 }); }
       }
-      // the other roads that dead-end at the water (no bridge, no ramp): they get a car-jump pickup instead (see
-      // S.pickupDefs), so every crossing has a way over. One per road end, in the lane heading for the water.
+      // Keep road ends as deliberate waterfront dead ends; ramps provide optional jumps, while bridges are the safe crossings.
       const rampRows = new Set(rowsX), rampCols = new Set();
       for (const r of ramps) if (r.d === 1 || r.d === 3) rampCols.add(r.d === 1 ? r.x : r.x - 1);
       for (const r of cy.roads) {
@@ -199,12 +199,24 @@
     }
 
     const buildings = [], trees = [], lots = [];
+    // A continuous outer greenbelt keeps the city from ending abruptly at pavement. Open sea remains beyond it.
+    // The belt mixes clearings, stands of trees and wet ground, using its own RNG so street layouts stay stable.
+    {
+      const RN = S.rng((seed ^ 0x71f00d31) >>> 0), lo = L - 7, hi = Hi + 7;
+      for (let y = Math.max(2, lo); y <= Math.min(H - 3, hi); y++) for (let x = Math.max(2, lo); x <= Math.min(W - 3, hi); x++) {
+        if (x >= L - 1 && x <= Hi + 1 && y >= L - 1 && y <= Hi + 1) continue;
+        const roll = RN(), biome = roll < 0.67 ? T.FOREST : roll < 0.88 ? T.MARSH : T.GRASS;
+        set(x, y, biome);
+        if (biome === T.FOREST && RN() < 0.16) trees.push({ x: (x + 0.2 + RN() * 0.6) * TILE, y: (y + 0.2 + RN() * 0.6) * TILE, r: 10 + RN() * 11 });
+      }
+    }
     function building(x, y, w, h) {
       if (R() < 0.08) { lots.push({ x, y, w, h }); return; }
       for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) set(i, j, T.BUILD);
       const lv = 1 + Math.floor(Math.pow(R(), 1.6) * 5);
       for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) heights[j * W + i] = lv * S.LEVEL;
-      buildings.push({ x, y, w, h, lv, st: Math.floor(R() * 8), sd: Math.floor(R() * 1e6) });
+      const useRoll = R(), use = useRoll < 0.58 ? 'home' : useRoll < 0.82 ? 'work' : 'leisure';
+      buildings.push({ x, y, w, h, lv, st: Math.floor(R() * 8), sd: Math.floor(R() * 1e6), use });
     }
     function split(x, y, w, h, d) {
       if (w <= 0 || h <= 0) return;
@@ -218,8 +230,24 @@
         split(x, y, w, c, d + 1); split(x, y + c + alley, w, h - c - alley, d + 1);
       }
     }
-    for (const [bx, bw] of cx.blocks) for (const [by, bh] of cy.blocks) {
-      const ix = bx + 1, iy = by + 1, iw = bw - 2, ih = bh - 2;
+    const edgeBlocks = [];
+    for (let i = 0; i < cx.blocks.length; i++) for (let j = 0; j < cy.blocks.length; j++) {
+      if (i === 0 || j === 0 || i === cx.blocks.length - 1 || j === cy.blocks.length - 1) edgeBlocks.push([i, j]);
+    }
+    S.shuffle(edgeBlocks, S.rng((seed ^ 0x3f4a91d7) >>> 0));
+    const forestBlocks = new Set(edgeBlocks.slice(0, [2, 4, 6][size]).map(([i, j]) => `${i}:${j}`));
+    const marshBlocks = new Set(edgeBlocks.slice(forestBlocks.size, forestBlocks.size + [1, 2, 3][size]).map(([i, j]) => `${i}:${j}`));
+    for (let bi = 0; bi < cx.blocks.length; bi++) for (let bj = 0; bj < cy.blocks.length; bj++) {
+      const [bx, bw] = cx.blocks[bi], [by, bh] = cy.blocks[bj], ix = bx + 1, iy = by + 1, iw = bw - 2, ih = bh - 2;
+      const kind = forestBlocks.has(`${bi}:${bj}`) ? T.FOREST : marshBlocks.has(`${bi}:${bj}`) ? T.MARSH : 0;
+      if (kind) {
+        for (let j = iy; j < iy + ih; j++) for (let i = ix; i < ix + iw; i++) set(i, j, kind);
+        if (kind === T.FOREST) {
+          const n = Math.max(2, Math.floor(iw * ih * 0.3));
+          for (let k = 0; k < n; k++) trees.push({ x: (ix + 0.4 + R() * Math.max(0.2, iw - 0.8)) * TILE, y: (iy + 0.4 + R() * Math.max(0.2, ih - 0.8)) * TILE, r: 11 + R() * 12 });
+        }
+        continue;
+      }
       const r = R();
       if (r < 0.13) {
         for (let j = iy; j < iy + ih; j++) for (let i = ix; i < ix + iw; i++) set(i, j, T.GRASS);
@@ -228,6 +256,13 @@
       } else if (r < 0.19) {
         lots.push({ x: ix, y: iy, w: iw, h: ih });
       } else split(ix, iy, iw, ih, 0);
+    }
+    const treeGrid = new Map();
+    for (const tr of trees) {
+      const tx = Math.floor(tr.x / TILE), ty = Math.floor(tr.y / TILE), idx = ty * W + tx;
+      if (get(tx, ty) !== T.FOREST) continue;
+      if (!treeGrid.has(idx)) treeGrid.set(idx, []);
+      treeGrid.get(idx).push(tr);
     }
 
     // hidden helicopters: on top of a few buildings taller than anything else in town (7 storeys: no chain of roof
@@ -293,6 +328,46 @@
       if (get(x, y) !== T.PAVE) continue;
       if (isRoad(x + 1, y) || isRoad(x - 1, y) || isRoad(x, y + 1) || isRoad(x, y - 1) || R() < 0.15) pave.push([x, y]);
     }
+    // Keep spawns, pickups and the story safehouse on the walkable landmass reached from the central street grid.
+    // This also avoids selecting an isolated sliver of waterfront pavement beyond a river dead end.
+    const walkable = (idx) => tiles[idx] !== T.WATER && tiles[idx] !== T.BUILD;
+    let anchor = -1, anchorD = 1e9;
+    for (const [x, y] of pave) {
+      if (!(isRoad(x + 1, y) || isRoad(x - 1, y) || isRoad(x, y + 1) || isRoad(x, y - 1))) continue;
+      const d = Math.abs(x - W / 2) + Math.abs(y - H / 2);
+      if (d < anchorD) { anchorD = d; anchor = y * W + x; }
+    }
+    if (anchor < 0 && pave.length) anchor = pave[0][1] * W + pave[0][0];
+    const walkReach = new Uint8Array(W * H), walkQueue = new Int32Array(W * H);
+    if (anchor >= 0) {
+      let head = 0, tail = 0;
+      walkReach[anchor] = 1; walkQueue[tail++] = anchor;
+      const addWalk = (idx) => { if (idx >= 0 && !walkReach[idx] && walkable(idx)) { walkReach[idx] = 1; walkQueue[tail++] = idx; } };
+      while (head < tail) {
+        const idx = walkQueue[head++], x = idx % W, y = (idx / W) | 0;
+        if (x > 0) addWalk(idx - 1); if (x + 1 < W) addWalk(idx + 1);
+        if (y > 0) addWalk(idx - W); if (y + 1 < H) addWalk(idx + W);
+      }
+      const reachablePave = pave.filter(([x, y]) => walkReach[y * W + x]);
+      pave.length = 0; pave.push(...reachablePave);
+    }
+    // A deterministic, per-city safehouse on the pavement outside a small residential building.
+    const safeCandidates = new Set();
+    for (const b of buildings) {
+      if (b.use !== 'home' || b.lv > 3) continue;
+      for (let x = b.x - 1; x <= b.x + b.w; x++) {
+        if (get(x, b.y - 1) === T.PAVE) safeCandidates.add((b.y - 1) * W + x);
+        if (get(x, b.y + b.h) === T.PAVE) safeCandidates.add((b.y + b.h) * W + x);
+      }
+      for (let y = b.y; y < b.y + b.h; y++) {
+        if (get(b.x - 1, y) === T.PAVE) safeCandidates.add(y * W + b.x - 1);
+        if (get(b.x + b.w, y) === T.PAVE) safeCandidates.add(y * W + b.x + b.w);
+      }
+    }
+    const safePool = [...safeCandidates].filter((idx) => walkReach[idx]);
+    S.shuffle(safePool, S.rng((seed ^ 0x6f4a7c15) >>> 0));
+    const safeIndex = safePool[0] ?? pave[0][1] * W + pave[0][0];
+    const storySafehouse = { x: ((safeIndex % W) + 0.5) * TILE, y: (Math.floor(safeIndex / W) + 0.5) * TILE };
     function pickSpots(list, n, minD) {
       const out = [], pool = list.slice();
       for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
@@ -427,7 +502,7 @@
       if (carSpots.length) { const s = carSpots[Math.floor(RB() * carSpots.length)]; tankSpot = { x: s.x, y: s.y, a: s.a }; }
     }
     return {
-      seed, size, islands, bridges, rail, ramps, riverEnds, helipads, tramps, shops, race, boats, tankSpot, rampAt: new Map(ramps.map((r) => [r.y * W + r.x, r.d])), w: W, h: H, tiles, heights, buildings, trees, lots, spawns, pickupSpots, carSpots, cwSpots,
+      seed, size, islands, bridges, rail, ramps, riverEnds, helipads, tramps, shops, race, boats, tankSpot, storySafehouse, treeGrid, rampAt: new Map(ramps.map((r) => [r.y * W + r.x, r.d])), w: W, h: H, tiles, heights, buildings, trees, lots, spawns, pickupSpots, carSpots, cwSpots,
       roadCols, roadRows, districts: dn.slice(0, 9),
     };
   };
@@ -440,6 +515,7 @@
   // ---------------------------------------------------------------- collision
   S.tile = (m, tx, ty) => (tx < 0 || ty < 0 || tx >= m.w || ty >= m.h ? T.WATER : m.tiles[ty * m.w + tx]);
   S.tileW = (m, x, y) => S.tile(m, Math.floor(x / TILE), Math.floor(y / TILE));
+  S.terrainFactor = (m, x, y) => { const t = S.tileW(m, x, y); return t === T.MARSH ? 0.55 : t === T.FOREST ? 0.76 : 1; };
   // drowning has a grace band along the shore: you only go under once you are this far out (about a car's width)
   S.SHORE = 24;
   S.deepWater = (m, x, y, g = S.SHORE) => {
@@ -474,17 +550,27 @@
       const x0 = Math.floor((o.x - r) / TILE), x1 = Math.floor((o.x + r) / TILE);
       const y0 = Math.floor((o.y - r) / TILE), y1 = Math.floor((o.y + r) / TILE);
       for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
-        const tt = S.tile(m, tx, ty);
-        if (tt === T.WATER ? !(m.rail && m.rail[ty * m.w + tx] && z < 40) : tt !== T.BUILD || m.heights[ty * m.w + tx] <= z + 6) continue;
-        const nx = Math.max(tx * TILE, Math.min(o.x, (tx + 1) * TILE));
-        const ny = Math.max(ty * TILE, Math.min(o.y, (ty + 1) * TILE));
-        const dx = o.x - nx, dy = o.y - ny, d2 = dx * dx + dy * dy;
-        if (d2 >= r * r) continue;
-        if (d2 > 1e-6) { const d = Math.sqrt(d2); o.x += (dx / d) * (r - d); o.y += (dy / d) * (r - d); }
-        else {
-          const cx = tx * TILE + TILE / 2, cy = ty * TILE + TILE / 2;
-          if (Math.abs(o.x - cx) > Math.abs(o.y - cy)) o.x = o.x > cx ? (tx + 1) * TILE + r : tx * TILE - r;
-          else o.y = o.y > cy ? (ty + 1) * TILE + r : ty * TILE - r;
+        const tt = S.tile(m, tx, ty), idx = ty * m.w + tx;
+        const treeList = tt === T.FOREST && m.treeGrid && m.treeGrid.get(idx);
+        const wall = tt === T.BUILD && m.heights[idx] > z + 6 || tt === T.WATER && !(m.rail && m.rail[idx] && z < 40);
+        if (wall) {
+          const nx = Math.max(tx * TILE, Math.min(o.x, (tx + 1) * TILE));
+          const ny = Math.max(ty * TILE, Math.min(o.y, (ty + 1) * TILE));
+          const dx = o.x - nx, dy = o.y - ny, d2 = dx * dx + dy * dy;
+          if (d2 < r * r) {
+            if (d2 > 1e-6) { const d = Math.sqrt(d2); o.x += (dx / d) * (r - d); o.y += (dy / d) * (r - d); }
+            else {
+              const cx = tx * TILE + TILE / 2, cy = ty * TILE + TILE / 2;
+              if (Math.abs(o.x - cx) > Math.abs(o.y - cy)) o.x = o.x > cx ? (tx + 1) * TILE + r : tx * TILE - r;
+              else o.y = o.y > cy ? (ty + 1) * TILE + r : ty * TILE - r;
+            }
+          }
+        }
+        if (treeList && z < 20) for (const tr of treeList) {
+          const dx = o.x - tr.x, dy = o.y - tr.y, d = Math.hypot(dx, dy), min = r + 5;
+          if (d >= min) continue;
+          const nx = d > 1e-5 ? dx / d : (o.x >= tr.x ? 1 : -1), ny = d > 1e-5 ? dy / d : 0;
+          o.x = tr.x + nx * min; o.y = tr.y + ny * min;
         }
       }
     }
@@ -548,6 +634,7 @@
       }
       vx = p.jvx; vy = p.jvy; p.mv = 0;
     }
+    if (!air && !slide) { const terrain = S.terrainFactor(m, p.x, p.y); vx *= terrain; vy *= terrain; }
     p.z += p.vz * dt; p.vz -= S.PED.grav * dt;
     if (p.z <= gz) { if (air && gz > 0) p.sl = 1; p.z = gz; if (p.vz < 0) p.vz = 0; }
     vx += p.kx; vy += p.ky;
@@ -567,10 +654,17 @@
     return !(m.bridges || []).some((b) => tx >= b.x && tx < b.x + 2 && ty >= b.y && ty < b.y + 2);
   };
   S.carHits = function (m, c) {
-    const C = S.CARS[c.t], ca = Math.cos(c.a), sa = Math.sin(c.a), boat = c.t === S.BOAT;
+    const C = S.CARS[c.t], ca = Math.cos(c.a), sa = Math.sin(c.a), boat = c.t === S.BOAT, z = c.z || 0;
     for (const [u, v] of CP) {
       const lx = u * C.len, ly = v * C.wid, px = c.x + lx * ca - ly * sa, py = c.y + lx * sa + ly * ca;
-      if (boat ? S.boatWall(m, px, py) : S.wall(m, px, py, c.z || 0)) return true;
+      if (boat ? S.boatWall(m, px, py) : S.wall(m, px, py, z)) return true;
+      if (!boat && z < 20 && m.treeGrid) {
+        const tx = Math.floor(px / TILE), ty = Math.floor(py / TILE);
+        for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
+          const list = m.treeGrid.get((ty + oy) * m.w + tx + ox);
+          if (list && list.some((tr) => Math.hypot(px - tr.x, py - tr.y) < 14)) return true;
+        }
+      }
     }
     return false;
   };
@@ -621,7 +715,7 @@
     if (c.t === S.HELI) return S.stepHeli(m, c, k, dt);
     // tank and boat: holding Tab, Left and Right turn the turret instead of steering (the game turns the turret)
     if ((k & K.TUR) && (c.t === S.TANK || c.t === S.BOAT || c.t === S.FIRE)) k &= ~(K.LEFT | K.RIGHT);
-    const C = S.carStats(c);
+    const C = S.carStats(c), terrain = S.terrainFactor(m, c.x, c.y), maxSpeed = C.max * terrain, accel = C.acc * terrain;
     // in the air (car jump): no grip and no steering, gravity like a person's jump
     if (S.carAir(m, c)) {
       c.vz -= S.CAR_GRAV * dt; c.z += c.vz * dt;
@@ -643,24 +737,24 @@
     const hb = drive && k & K.HAND;
     const sf = Math.max(-1, Math.min(1, vf / 120));
     const oa = c.a;
-    c.a = S.wrapA(c.a + (st * C.turn * (hb ? 1.4 : 1) * sf + (c.spin || 0)) * dt);
+    c.a = S.wrapA(c.a + (st * C.turn * terrain * (hb ? 1.4 : 1) * sf + (c.spin || 0)) * dt);
     if (c.spin) { c.spin *= Math.exp(-3 * dt); if (Math.abs(c.spin) < 0.05) c.spin = 0; }
     if (!stuck && S.carHits(m, c)) c.a = oa;
     ca = Math.cos(c.a); sa = Math.sin(c.a);
     vf = c.vx * ca + c.vy * sa;
     let vr = -c.vx * sa + c.vy * ca;
     if (drive && k & K.UP) {
-      if (vf < 0) vf += C.acc * 2.5 * dt;
-      else if (vf < C.max) vf = Math.min(C.max, vf + C.acc * dt * Math.max(0.3, 1 - vf / C.max));
+      if (vf < 0) vf += accel * 2.5 * dt;
+      else if (vf < maxSpeed) vf = Math.min(maxSpeed, vf + accel * dt * Math.max(0.3, 1 - vf / maxSpeed));
     } else if (drive && k & K.DOWN) {
-      if (vf > 10) vf -= C.acc * 2.2 * dt;
-      else vf = Math.max(-C.rev, vf - C.acc * 0.8 * dt);
+      if (vf > 10) vf -= accel * 2.2 * dt;
+      else vf = Math.max(-C.rev * terrain, vf - accel * 0.8 * dt);
     } else {
       vf -= vf * Math.min(1, (c.dead ? 2.5 : 0.6) * dt);
       if (Math.abs(vf) < 4) vf = 0;
     }
     if (hb) vf -= vf * Math.min(1, 1.1 * dt);
-    const grip = c.oil > 0 ? 0.35 : hb ? 1.5 : c.dead ? 5 : C.grip;
+    const grip = (c.oil > 0 ? 0.35 : hb ? 1.5 : c.dead ? 5 : C.grip) * terrain;
     vr -= vr * Math.min(1, grip * dt);
     if (c.oil > 0) c.oil = Math.max(0, c.oil - dt);
     c.vx = vf * ca - vr * sa; c.vy = vf * sa + vr * ca;

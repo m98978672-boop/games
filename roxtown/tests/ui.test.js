@@ -1,0 +1,143 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const root = path.join(__dirname, '..');
+const errors = [];
+const saved = new Map();
+const textNode = { nodeValue: 'JOIN THE CITY', parentElement: { closest: () => null } };
+const nameField = { dataset: { i18nPlaceholder: 'Your name' }, placeholder: '' };
+const document = {
+  documentElement: { lang: '' },
+  getElementById: () => null,
+  querySelectorAll: (selector) => selector === '[data-i18n-placeholder]' ? [nameField] : [],
+  createTreeWalker: () => {
+    let visited = false;
+    return { nextNode: () => { if (visited) return null; visited = true; return textNode; } };
+  },
+};
+const window = { dispatchEvent() {} };
+const context = {
+  document,
+  NodeFilter: { SHOW_TEXT: 4 },
+  window,
+  localStorage: {
+    getItem: (key) => saved.get(key) || null,
+    setItem: (key, value) => saved.set(key, String(value)),
+  },
+  location: { search: '' },
+  navigator: { languages: ['uk-UA'], language: 'uk-UA' },
+  URLSearchParams,
+  CustomEvent: function CustomEvent() {},
+  console: {
+    error: (...args) => errors.push(args.join(' ')),
+    warn() {},
+    log() {},
+  },
+};
+
+vm.runInNewContext(fs.readFileSync(path.join(root, 'public/i18n.js'), 'utf8'), context, {
+  filename: 'public/i18n.js',
+});
+const i18n = window.CC_I18N;
+assert.ok(i18n, 'localization API should be installed');
+assert.equal(i18n.language(), 'uk', 'browser locale should select the supported base language');
+assert.equal(document.documentElement.lang, 'uk');
+assert.equal(textNode.nodeValue, 'УВІЙТИ ДО МІСТА', 'DOM text nodes should be translated on load');
+assert.equal(nameField.placeholder, 'Ваше ім’я', 'input placeholders should be translated on load');
+assert.equal(i18n.languages.length, 20, 'all supported Slavic locale IDs should be selectable');
+assert.deepEqual(
+  Array.from(i18n.languages, (language) => language.id),
+  ['en', 'ru', 'uk', 'be', 'pl', 'cs', 'sk', 'bg', 'mk', 'sr-Cyrl', 'sr-Latn', 'hr', 'bs', 'sl', 'cnr', 'hsb', 'dsb', 'rue', 'csb', 'szl'],
+);
+assert.deepEqual(errors, [], 'translation packs must align exactly with their source keys');
+
+const critical = [
+  'YOUR NAME',
+  'JOIN THE CITY',
+  'ANNOUNCER: OFF',
+  'FULL SCREEN',
+  'Copy invite link',
+  'Street-fighter brawls',
+  'RESPAWN IN 4',
+  'NOBODY FINISHED: RACE OFF',
+  'A PUNCH · Z KICK · S BLOCK · X THROW · STAND STILL TO FACE THEM',
+  'THE POLICE LOST YOUR DESCRIPTION',
+  'GAME UPDATED',
+  'ROOKIE',
+  'EASY',
+  'STREETWISE',
+  'HARD',
+  'PSYCHO',
+  'A PLACE TO START',
+  'Find the safehouse marker.',
+  'SAFEHOUSE',
+  'START STORY MISSION',
+  'FREE ROAM · NO TIME LIMIT',
+];
+for (const language of i18n.languages) {
+  i18n.setLanguage(language.id);
+  if (language.id !== 'en') {
+    for (const source of critical) {
+      assert.notEqual(i18n.text(source), source, `${language.id} should translate ${source}`);
+    }
+  }
+}
+i18n.setLanguage('en');
+assert.equal(textNode.nodeValue, 'JOIN THE CITY', 'language switching should restore the source text');
+assert.equal(nameField.placeholder, 'Your name');
+assert.equal(i18n.text('unknown future label'), 'unknown future label', 'unknown strings should safely fall back to English');
+assert.equal(i18n.setLanguage('zz'), 'en', 'unsupported locale requests should not corrupt the current selection');
+assert.equal(saved.get('cc_ui_lang'), 'en', 'language choice should persist locally');
+
+i18n.setLanguage('ru');
+assert.equal(i18n.text('BOT'), 'БОТ');
+assert.equal(i18n.text('EASY'), 'ЛЁГКИЙ');
+assert.equal(textNode.nodeValue, 'ВОЙТИ В ГОРОД');
+assert.equal(nameField.placeholder, 'Ваше имя');
+assert.equal(i18n.text('RESPAWN IN 4'), 'ВОЗРОЖДЕНИЕ ЧЕРЕЗ 4');
+assert.equal(i18n.text('RADIO: Rox FM'), 'РАДИО: Rox FM');
+assert.equal(i18n.text('running at 72% resolution to keep it smooth'), 'разрешение 72%, чтобы игра не тормозила');
+assert.equal(i18n.text('3:21 LEFT · FIRST TO 20 FRAGS'), '3:21 ОСТАЛОСЬ · ДО 20 ФРАГОВ');
+assert.equal(i18n.text('BOTS 3 · SKILL EASY'), 'БОТЫ 3 · СЛОЖНОСТЬ EASY');
+assert.equal(i18n.text('REX WANTS A FIGHT'), 'REX ВЫЗЫВАЕТ ВАС НА ДРАКУ');
+assert.equal(i18n.t('{n} playing now', { n: 2 }), 'ИГРОКОВ СЕЙЧАС: 2');
+assert.equal(i18n.t('DISCONNECTED ({code})', { code: 1006 }), 'ОТКЛЮЧЕНО (1006)');
+
+const mainHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const publicHtml = fs.readFileSync(path.join(root, 'public/index.html'), 'utf8');
+const roomSource = fs.readFileSync(path.join(root, 'public/room.js'), 'utf8');
+const clientSource = fs.readFileSync(path.join(root, 'public/client.js'), 'utf8');
+assert.match(mainHtml, /public\/i18n\.js/);
+assert.match(publicHtml, /i18n\.js/);
+assert.match(mainHtml, /shared\/story\.js/);
+assert.match(publicHtml, /shared\/story\.js/);
+assert.match(mainHtml, /id="story-cinema"/);
+assert.match(publicHtml, /id="story-cinema"/);
+assert.match(clientSource, /syncStoryUI\(\)/);
+assert.match(roomSource, /me\.story =/);
+assert.match(roomSource, /snap\.g\.md === 'deathmatch'/);
+assert.match(mainHtml, /id="mAnnouncer"/);
+assert.match(publicHtml, /id="mAnnouncer"/);
+assert.doesNotMatch(`${mainHtml}\n${publicHtml}\n${roomSource}`, /supabase-room|CC_SUPABASE_ROOM|cuhfnzgytndyntpbnbda/i);
+assert.equal(fs.existsSync(path.join(root, 'public/supabase-room.js')), false, 'no unapproved room adapter should remain');
+assert.match(roomSource, /window\.claude\.use\('room'\)/, 'artifact rooms must use the built-in artifact capability only');
+assert.doesNotMatch(roomSource, /CC_SUPABASE_ROOM/);
+assert.match(clientSource, /cc_announcer/);
+assert.doesNotMatch(clientSource, /SpeechSynthesisUtterance|speechSynthesis/, 'voice audio must not fall back to browser-generated speech');
+assert.match(clientSource, /function playVoiceBuffer\(/, 'recorded voice lines should use the shared non-overlapping playback gate');
+assert.match(clientSource, /voiceIsBusy\(\)/, 'voice clips should not layer over another active line');
+for (const clip of ['voices.js.gz', 'ru-01-race-start.mp3', 'ru-02-victory.mp3', 'ru-03-police-warning.mp3', 'ru-04-killstreak.mp3', 'ru-05-carjacking.mp3', 'ru-06-panic.mp3', 'ru-07-taunt.mp3', 'ru-08-calm.mp3']) {
+  assert.ok(fs.existsSync(path.join(root, 'public', clip)), `existing voice clip ${clip} should remain available`);
+}
+assert.match(clientSource, /ambientChatter/);
+assert.match(clientSource, /r\[4\], r\[5\], r\[6\]/, 'NPC snapshot interpolation should preserve the owner field');
+assert.match(clientSource, /esc\(tr\('BOT'\)\)/, 'the HTML scoreboard bot label should be localized');
+assert.match(clientSource, /s = localizedText\(s\)/, 'canvas HUD strings should use the localization catalog');
+assert.match(clientSource, /requestFullscreen/);
+assert.match(fs.readFileSync(path.join(root, 'build-artifact.js'), 'utf8'), /public\/i18n\.js/);
+
+console.log(`RoxTown UI smoke test passed (${i18n.languages.length} locales, no Supabase room wiring).`);

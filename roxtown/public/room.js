@@ -9,6 +9,7 @@
   const dec = (s) => parseInt(s, 36) || 0;
   const clean = (t) => String(t).replace(/[\u0000-\u001f\u007f-\u009f\u00ad\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, '').slice(0, 120);
   const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+  const tr = (s, vars) => window.CC_I18N ? window.CC_I18N.t(s, vars) : String(s);
 
   // ---------------------------------------------------------------- lobby options
   const optEl = document.getElementById('artopts');
@@ -49,6 +50,14 @@
   seg('msize', 's', () => lobbySize, (v) => { lobbySize = +v; store.set('cc_msize', v); });
   seg('islsel', 'i', () => lobbyIsl, (v) => { lobbyIsl = +v; store.set('cc_isl', v); });
 
+  const canJoinArtifactRoom = !!(window.claude && typeof window.claude.use === 'function');
+  const hasNodeServer = !!window.CC_SERVER_TRANSPORT;
+  const transportUnavailable = !canJoinArtifactRoom && !hasNodeServer;
+  if (transportUnavailable) {
+    lobbyMode = 'solo'; store.set('cc_net', 'solo');
+    const onlineButton = document.querySelector('#netmode [data-v="online"]'); if (onlineButton) onlineButton.hidden = true;
+    const inviteButton = document.getElementById('copyinvite'); if (inviteButton) inviteButton.hidden = true;
+  }
   let room = null, roomState = 'wait'; // wait | ok | none
   let inGame = false, hostedWith = null;
   const myOpts = () => ({ b: lobbyBots, s: lobbySize, i: lobbyIsl, k: lobbySkill });
@@ -76,19 +85,23 @@
     return { me: !!lp.sameTab, run: false, n: clean(l.n || 'Someone'), b: l.b | 0, k: l.k || 3, s: l.s | 0, i: l.i | 0 };
   }
   const SIZE = (s) => (S.MAP_SIZES[s] || 'MEDIUM').toLowerCase();
-  const cityText = (L) => `${SIZE(L.s)} city${L.i ? ` with ${L.i === 1 ? 'one island' : 'two islands'}` : ''}, ${L.b ? `${L.b} ${L.b === 1 ? 'bot' : 'bots'} (${(S.BOT_SKILLS[L.k || 3] || '').toLowerCase()})` : 'no bots'}`;
+  const titleCase = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  const cityText = (L) => {
+    const size = tr(`${titleCase(SIZE(L.s))} city`);
+    const island = L.i ? ` ${tr(L.i === 1 ? 'with one island' : 'with two islands')}` : '';
+    const skill = L.b ? ` (${tr(S.BOT_SKILLS[L.k || 3] || '').toLowerCase()})` : '';
+    const bots = L.b ? `, ${L.b} ${tr(L.b === 1 ? 'bot' : 'bots')}${skill}` : `, ${tr('no bots')}`;
+    return size + island + bots;
+  };
   function lobbyStatus() {
-    if (lobbyMode === 'solo') { stEl.textContent = 'You against the bots, nobody else joins.'; return; }
-    if (roomState === 'wait') { stEl.textContent = 'Looking for other players…'; return; }
-    if (roomState === 'none') { stEl.textContent = 'Online play is not available in this view, so you will play solo against bots.'; return; }
-    const peers = room.peers();
-    const n = peers.filter((p) => p.presence && p.presence.g && !p.sameTab).length;
-    const w = peers.filter((p) => p.presence && p.presence.l && !p.presence.g && !p.sameTab).length;
+    if (transportUnavailable) { stEl.textContent = tr('Online play is not available in this view, so you will play solo against bots.'); return; }
+    if (lobbyMode === 'solo') { stEl.textContent = tr('You against the bots, nobody else joins.'); return; }
+    if (roomState === 'wait') { stEl.textContent = tr('Looking for other players…'); return; }
+    if (roomState === 'none') { stEl.textContent = tr('Online play is not available in this view, so you will play solo against bots.'); return; }
     const L = lobbyLead();
-    const waiting = w ? ` ${w} more ${w === 1 ? 'is' : 'are'} on the start screen.` : '';
-    if (L.run) stEl.textContent = `${n} ${n === 1 ? 'player is' : 'players are'} in ${L.n}'s ${cityText(L)}. You will join them.${waiting}`;
-    else if (L.me) stEl.textContent = w ? `YOU ARE THE HOST: your choices set the city for everyone.${waiting}` : 'Nobody else is here yet. You are the host: anyone who opens this page joins your city.';
-    else stEl.textContent = `${L.n.toUpperCase()} IS THE HOST and picks the city. You can hit the streets now or wait for them.`;
+    if (L.run) stEl.textContent = `${L.n} · ${cityText(L)} · ${tr('JOIN THE CITY')}`;
+    else if (L.me) stEl.textContent = tr('YOU ARE THE HOST: your choices set the city for everyone.');
+    else stEl.textContent = `${L.n.toUpperCase()} · ${tr('START A NEW CITY')}`;
   }
   function lobbyRefresh() {
     if (inGame) return;
@@ -96,22 +109,30 @@
     const L = lobbyLead(); // someone's already playing in this room: only "join current game"
     if (window.CC_LOBBY_RUNNING) {
       const ps = (room && roomState === 'ok' ? room.peers() : []).filter((p) => p.presence && p.presence.g && !p.sameTab), nm = ps.map((p) => clean(p.presence.n || p.name || '').slice(0, 16)).filter(Boolean).slice(0, 4);
-      window.CC_LOBBY_RUNNING(!!(L && L.run), ps.length ? `● ${ps.length} playing now${nm.length ? ' · ' + nm.join(', ') : ''}` : '');
+      window.CC_LOBBY_RUNNING(!!(L && L.run), ps.length ? `● ${tr('{n} playing now', { n: ps.length })}${nm.length ? ' · ' + nm.join(', ') : ''}` : '');
     }
   }
+  window.CC_LOBBY_REFRESH = lobbyRefresh;
   lobbyRefresh();
   nameEl.addEventListener('input', () => lobbyShare());
   document.addEventListener('visibilitychange', () => lobbyShare());
   const roomListeners = [];
-  if (window.claude && claude.use) {
-    claude.use('room').then((r) => {
-      if (!r) { roomState = 'none'; lobbyRefresh(); return; }
-      room = r; roomState = 'ok';
-      r.onPeers((ch) => { lobbyRefresh(); for (const f of roomListeners) f(ch); }, () => { roomState = 'none'; lobbyRefresh(); for (const f of roomListeners) f(null); });
-      lobbyShare(); lobbyRefresh();
-      setInterval(lobbyRefresh, 1000); // a host that quietly went away stops counting after 4 s
-    }).catch(() => { roomState = 'none'; lobbyRefresh(); });
-  } else { roomState = 'none'; lobbyRefresh(); }
+  let roomConnect;
+  try {
+    roomConnect = window.claude && typeof window.claude.use === 'function'
+      ? window.claude.use('room')
+      : Promise.resolve(null);
+  } catch (error) { roomConnect = Promise.reject(error); }
+  Promise.resolve(roomConnect).then((r) => {
+    if (!r) { roomState = 'none'; lobbyRefresh(); return; }
+    room = r; roomState = 'ok';
+    r.onPeers((ch) => { lobbyRefresh(); for (const f of roomListeners) f(ch); }, () => { roomState = 'none'; lobbyRefresh(); for (const f of roomListeners) f(null); });
+    lobbyShare(); lobbyRefresh();
+    setInterval(lobbyRefresh, 1000); // a host that quietly went away stops counting after 4 s
+  }).catch((error) => {
+    console.warn('[RoxTown] online room unavailable; using solo mode', error && error.message || error);
+    roomState = 'none'; lobbyRefresh();
+  });
 
   function runLoop(game, every) {
     let last = performance.now();
@@ -234,8 +255,19 @@
       // remember scores so the match carries on if the host leaves
       const sb = h.b.map((s) => s.split('.').map(dec));
       const g = h.g.split('.').map(dec);
-      carry = { seed: h.s, mo: h.mo, tl: g[0] ? 0 : g[1], bn: g[5], bs: g[6], byPeer: new Map() };
-      for (const r of F.roster) { const row = sb.find((x) => x[0] === r.id); if (r.peer && row) carry.byPeer.set(r.peer, { fr: row[1], de: row[2], sc: row[3] }); }
+      const mode = g.length > 7 ? (g[7] ? 'deathmatch' : 'free-roam') : 'deathmatch';
+      carry = { seed: h.s, mo: h.mo, tl: g[0] ? 0 : g[1], mode, bn: g[5], bs: g[6], byPeer: new Map() };
+      for (const r of F.roster) {
+        const row = sb.find((x) => x[0] === r.id);
+        if (!r.peer || !row) continue;
+        const story = row.length > 6 ? {
+          mission: row[4] || 1,
+          phase: S.STORY.phaseFromCode(row[5] || 0),
+          status: S.STORY.statusFromCode(row[6] || 0),
+          revision: row[7] || 0,
+        } : null;
+        carry.byPeer.set(r.peer, { fr: row[1], de: row[2], sc: row[3], ...(story ? { story } : {}) });
+      }
 
       for (const s of h.C) {
         const v = s.split('.').map(dec);
@@ -259,6 +291,7 @@
       const [, ack36, base, ped, car, cw] = mrow.split('|');
       const b = base.split('.').map(dec);
       const me = { al: b[0], rs: b[1], hp: b[2], ar: b[3], w: b[4], fr: b[5], sc: b[6], q: b[7], iv: b[8], inv: b.slice(9, 18), wl: b[19] || 0, wi: b[20] || 0, cu: (b[21] || 0) / 10, pp: b[22] || 0, cr: b[23] || 0 };
+      if (b.length > 24) me.story = { mission: b[24] || 1, phase: S.STORY.phaseFromCode(b[25] || 0), status: S.STORY.statusFromCode(b[26] || 0), revision: b[27] || 0 };
       if (ped) { const v = ped.split('.').map(dec); me.ped = [v[0] / 64, v[1] / 64, v[2] / 10000, v[3] / 16, v[4] / 16, v[5] / 64, v[6] / 16, v[7] / 16, v[8] / 16, v[9] / 64, v[10] || 0, (v[11] || 0) / 64, v[12] || 0]; }
       if (car) { const v = car.split('.').map(dec); me.car = [v[0] / 64, v[1] / 64, v[2] / 10000, v[3] / 16, v[4] / 16, v[5] / 1000, v[6] / 1000, v[7], v[8] || 0, (v[9] || 0) / 64, (v[10] || 0) / 16, v[11] || 0, v[12] == null ? 100 : v[12]]; }
       me.cw = cw ? cw.split('.').map(dec) : null;
@@ -270,7 +303,7 @@
         C: [...F.cars.values()],
         PR: h.R.map((s) => { const v = s.split('.').map(dec); return [v[0], v[1], v[2] / 2, v[3] / 2, v[4] === undefined ? 9 : v[4] / 10]; }),
         pk: h.k, ev: evs,
-        g: { st: g[0] ? 'over' : 'play', tl: g[1], fl: g[2], win: g[3], po: g[4] || 0, bn: g[5] || 0, bs: g[6] || 3, du: h.D && h.D.length ? h.D.map((s) => s.split('.').map(dec)) : undefined, rc: typeof h.RC === 'string' ? h.RC.split('.').map(dec) : undefined },
+        g: { st: g[0] ? 'over' : 'play', tl: g[1], fl: g[2], win: g[3], po: g[4] || 0, bn: g[5] || 0, bs: g[6] || 3, md: mode, tm: Math.floor(h.t / 1000), du: h.D && h.D.length ? h.D.map((s) => s.split('.').map(dec)) : undefined, rc: typeof h.RC === 'string' ? h.RC.split('.').map(dec) : undefined },
         N: (h.N || []).map((s) => { const v = s.split('.').map(dec); return [v[0], v[1] / 4, v[2] / 4, v[3] / 100, v[4], v[5], v[6] || 0]; }),
         sb: sb.map((r) => [r[0], r[1], r[2], r[3], 0]),
       });
@@ -285,6 +318,7 @@
       hostedWith = cr ? { ...pick, s: mapOpts(cr.mo).size, i: mapOpts(cr.mo).islands, ...(cr.bn != null ? { b: cr.bn, k: cr.bs } : {}) } : pick;
       const H = { epoch: Math.random().toString(36).slice(2, 8), remotes: new Map(), ring: [], evSeq: 0, latest: null, lastPub: 0, carSent: new Map(), rot: 0 };
       const game = S.createGame({
+        mode: cr ? cr.mode : 'free-roam',
         bots: hostedWith.b, botSkill: hostedWith.k || 3, peds: 14, seed: cr ? cr.seed : 0,
         mapSize: hostedWith.s, islands: hostedWith.i,
         traffic: [5, 7, 9][hostedWith.s], // a little lighter: every moving car has to fit in the host's presence
@@ -368,7 +402,9 @@
       const m = [];
       for (const { p, me, a } of snap.mes) {
         if (!p.peer || p.peer === myPeer) continue;
-        const base = [me.al, me.rs, me.hp || 0, me.ar || 0, me.w, me.fr, me.sc, me.q, me.iv, ...me.inv, 0, me.wl || 0, me.wi || 0, (me.cu || 0) * 10, me.pp || 0, me.cr || 0].map(enc).join('.');
+        const story = me.story || null;
+        const base = [me.al, me.rs, me.hp || 0, me.ar || 0, me.w, me.fr, me.sc, me.q, me.iv, ...me.inv, 0, me.wl || 0, me.wi || 0, (me.cu || 0) * 10, me.pp || 0, me.cr || 0,
+          story ? story.mission : 0, story ? S.STORY.phaseCode(story.phase) : 0, story ? S.STORY.statusCode(story.status) : 0, story ? story.revision || 0 : 0].map(enc).join('.');
         const ped = me.ped ? [me.ped[0] * 64, me.ped[1] * 64, me.ped[2] * 10000, me.ped[3] * 16, me.ped[4] * 16, me.ped[5] * 64, me.ped[6] * 16, me.ped[7] * 16, me.ped[8] * 16, me.ped[9] * 64, me.ped[10] || 0, (me.ped[11] || 0) * 64, me.ped[12] || 0].map(enc).join('.') : '';
         const car = me.car ? [me.car[0] * 64, me.car[1] * 64, me.car[2] * 10000, me.car[3] * 16, me.car[4] * 16, me.car[5] * 1000, me.car[6] * 1000, me.car[7], me.car[8] || 0, (me.car[9] || 0) * 64, (me.car[10] || 0) * 16, me.car[11] || 0, me.car[12] == null ? 100 : me.car[12]].map(enc).join('.') : '';
         const cw = me.cw ? me.cw.map(enc).join('.') : '';
@@ -377,10 +413,10 @@
       const ring = H.ring.slice();
       const h = {
         e: H.epoch, s: game.seed, mo: game.map.size * 4 + game.map.islands, t: snap.tm,
-        g: [snap.g.st === 'play' ? 0 : 1, snap.g.tl, snap.g.fl, snap.g.win, snap.g.po || 0, snap.g.bn || 0, snap.g.bs || 3].map(enc).join('.'),
+        g: [snap.g.st === 'play' ? 0 : 1, snap.g.tl, snap.g.fl, snap.g.win, snap.g.po || 0, snap.g.bn || 0, snap.g.bs || 3, snap.g.md === 'deathmatch' ? 1 : 0].map(enc).join('.'),
         N: snap.N.map((r) => [r[0], r[1] * 4, r[2] * 4, r[3] * 100, r[4], r[5], r[6] || 0].map(enc).join('.')),
         k: snap.pk, r: roster,
-        b: snap.sb.map((r) => [r[0], r[1], r[2], r[3]].map(enc).join('.')),
+        b: snap.sb.map((r) => [r[0], r[1], r[2], r[3], r[5] || 0, r[6] || 0, r[7] || 0, r[8] || 0].map(enc).join('.')),
         P, C: C.concat(rot), R: snap.PR.map((r) => [r[0], r[1], r[2] * 2, r[3] * 2, (r[4] === undefined ? 9 : r[4]) * 10].map(enc).join('.')),
         v: null, m,
       };
@@ -398,7 +434,8 @@
 
     // ---------------- transport API used by client.js
     return {
-      interp: 170,
+      interp: R.interp || 170,
+      minInterp: R.minInterp || 110,
       ok: () => true,
       leave() { try { R.presence({ g: null, h: null, i: null }).catch(() => {}); if (R.leave) R.leave(); } catch {} }, // quit: off the room's list at once
       send(msg) {
