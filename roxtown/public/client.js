@@ -551,13 +551,19 @@
   function setMenu(open) {
     menuOpen = open; menuEl.hidden = !open; keys.clear(); touchKeys.clear();
     if (open) { restartArm = 0; wireVolume(); refreshMenu(); $m('mClose').focus({ preventScroll: true }); }
-    else if (document.activeElement && menuEl.contains(document.activeElement)) document.activeElement.blur();
+    else if (document.activeElement && typeof menuEl.contains === 'function' && menuEl.contains(document.activeElement)) document.activeElement.blur();
   }
   const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   function refreshMenu() {
     if (!menuOpen) return;
     const flip = (id, label, on) => { const b = $m(id); b.textContent = label + (on ? 'ON' : 'OFF'); b.classList.toggle('off', !on); };
     flip('mSound', 'SOUND: ', !Audio.muted);
+    const langButton = $m('mVoiceLang');
+    if (langButton) {
+      const isRussian = Audio.voiceLanguage() === 'ru';
+      langButton.textContent = 'VOICE LANGUAGE: ' + (isRussian ? 'РУССКИЙ' : 'ENGLISH');
+      langButton.classList.toggle('off', !isRussian);
+    }
     flip('mRadio', 'CAR RADIO: ', Radio.isOn);
     flip('mPolice', 'POLICE: ', !!game.po);
     $m('mTod').textContent = 'TIME: ' + TOD_NAMES[todMode];
@@ -596,6 +602,14 @@
   };
   setInterval(refreshMenu, 250);
   $m('mSound').onclick = () => { Audio.toggle(); refreshMenu(); };
+  $m('mVoiceLang').onclick = () => { Audio.setVoiceLanguage(Audio.voiceLanguage() === 'ru' ? 'en' : 'ru'); refreshMenu(); };
+  $m('mVoiceDemo').onclick = async () => {
+    const button = $m('mVoiceDemo'), label = button.textContent;
+    button.disabled = true; button.textContent = 'PLAYING RUSSIAN VOICE DEMO…';
+    const duration = await Audio.previewRussian();
+    if (!duration) button.textContent = 'RUSSIAN VOICES NOT READY';
+    setTimeout(() => { button.disabled = false; button.textContent = label; }, Math.max(900, duration * 1000 + 100));
+  };
   // volume sliders: wired up the first time the menu opens (the sound system starts later than this)
   let volWired = false;
   function wireVolume() {
@@ -4808,6 +4822,10 @@
     let eng = null, skid = null, ann = null, boat = null, tank = null;
     let lx = 0, ly = 0;
     const A = { muted: store.get('cc_mute') === '1' };
+    const RU = window.CC_VOICE_RU || null;
+    let voiceLang = store.get('cc_voice_lang') === 'en' ? 'en' : 'ru';
+    let ruLoadPromise = Promise.resolve(), demoSources = [];
+    const RUV = {};
     // volume mixer (menu sliders): master, effects, voices, radio; 0..1 each, remembered in this browser
     const VOL = {};
     for (const k of ['master', 'sfx', 'voice', 'radio']) { const v = parseFloat(store.get('cc_vol_' + k)); VOL[k] = isFinite(v) ? clamp(v, 0, 1) : k === 'radio' ? 0.3 : 1; } // the radio starts at 30%
@@ -4850,6 +4868,52 @@
         VO.people.push(o);
       }
     }
+    async function loadRussianVoices() {
+      if (!RU || !RU.clipFiles || !ac) return;
+      await Promise.all(Object.entries(RU.clipFiles).map(async ([key, file]) => {
+        try {
+          const embedded = window.CC_VOICE_RU_ASSETS && window.CC_VOICE_RU_ASSETS[key];
+          let bytes;
+          if (embedded) bytes = b64(embedded);
+          else {
+            const response = await fetch(new URL(file, RU.baseUrl || location.href), { cache: 'force-cache' });
+            if (!response.ok) return;
+            bytes = await response.arrayBuffer();
+          }
+          RUV[key] = await ac.decodeAudioData(bytes);
+        } catch (error) { console.warn('[RoxTown] Russian voice clip unavailable:', key, error && error.message || error); }
+      }));
+    }
+    function stopVoiceDemo() { for (const source of demoSources) { try { source.stop(); } catch {} } demoSources = []; }
+    function bestSpeechVoice(lang) {
+      try {
+        const prefix = lang === 'ru' ? 'ru' : 'en';
+        const voices = speechSynthesis.getVoices().filter((v) => String(v.lang || '').toLowerCase().startsWith(prefix));
+        return voices.find((v) => /natural|neural|enhanced|premium/i.test(v.name)) ||
+          voices.find((v) => /google|microsoft/i.test(v.name)) || voices[0] || null;
+      } catch { return null; }
+    }
+    function speakLocalized(text, role = 'npc', who = 0) {
+      if (!window.speechSynthesis || !text || A.muted) return false;
+      const voice = bestSpeechVoice(voiceLang);
+      if (voiceLang === 'ru' && !voice) return false;
+      try {
+        speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(String(text));
+        utterance.lang = voice ? voice.lang : (voiceLang === 'ru' ? 'ru-RU' : 'en-US');
+        if (voice) utterance.voice = voice;
+        utterance.rate = role === 'announcer' ? 0.97 : role === 'cop' ? 0.9 : 1.02;
+        utterance.pitch = role === 'announcer' ? 0.9 : role === 'cop' ? 0.82 : clamp(0.93 + (((who | 0) % 5) - 2) * 0.06, 0.82, 1.18);
+        utterance.volume = clamp(VOL.voice * VOL.master, 0, 1);
+        speechSynthesis.speak(utterance);
+        return true;
+      } catch { return false; }
+    }
+    function localizedLine(group, key, who = 0) {
+      const set = RU && RU[group] && RU[group][key];
+      if (Array.isArray(set) && set.length) return set[Math.abs(who | 0) % set.length];
+      return typeof set === 'string' ? set : '';
+    }
     A.init = () => {
       try {
         ac = new (window.AudioContext || window.webkitAudioContext)();
@@ -4872,6 +4936,7 @@
         for (let i = 0; i < bd.length; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; bd[i] = last * 3.5; }
         buildEngine(); buildTank(); buildBoat(); buildSkid(); buildGuns();
         loadVoices();
+        ruLoadPromise = loadRussianVoices();
       } catch { ac = null; }
     };
     A.toggle = () => {
@@ -4879,6 +4944,32 @@
       if (master) master.gain.value = A.muted ? 0 : 0.8 * VOL.master;
       Radio.setMuted(A.muted);
       if (A.muted && window.speechSynthesis) speechSynthesis.cancel();
+    };
+    A.voiceLanguage = () => voiceLang;
+    A.setVoiceLanguage = (lang) => {
+      voiceLang = lang === 'en' ? 'en' : 'ru';
+      store.set('cc_voice_lang', voiceLang);
+      stopVoiceDemo();
+      if (window.speechSynthesis) speechSynthesis.cancel();
+      return voiceLang;
+    };
+    A.hasVoiceDemo = () => !!(RU && Array.isArray(RU.demo));
+    A.previewRussian = async () => {
+      if (A.muted || !A.hasVoiceDemo()) return 0;
+      if (!ac) A.init();
+      if (!ac) return 0;
+      try { if (ac.state === 'suspended') await ac.resume(); } catch {}
+      await ruLoadPromise;
+      if (!voiceG || !RU) return 0;
+      stopVoiceDemo();
+      let at = ac.currentTime + 0.08;
+      for (const [key] of RU.demo) {
+        const buffer = RUV[key];
+        if (!buffer) continue;
+        const source = ac.createBufferSource(); source.buffer = buffer; source.connect(voiceG);
+        source.start(at); demoSources.push(source); at += buffer.duration + 0.24;
+      }
+      return demoSources.length ? at - ac.currentTime : 0;
     };
     A.ctx = () => ac; A.out = () => master; A.radioOut = () => radioG || master; A.noise = () => noise;
     A.listener = (x, y) => { lx = x; ly = y; };
@@ -5235,7 +5326,21 @@
       for (const q of [o, j, flap, n]) { q.start(t); q.stop(t + len + 0.2); }
     };
     A.voice = (who, kind, x, y, vol = 1) => {
-      if (!ac || A.muted || !VO.people.length) return;
+      if (!ac || A.muted) return;
+      if (voiceLang === 'ru') {
+        const ruId = RU && RU.peopleClip && RU.peopleClip[kind];
+        const ruBuffer = ruId && RUV[ruId];
+        if (ruBuffer) {
+          const d = bus(x, y, vol * 1.3, voiceG);
+          if (!d) return;
+          const s = ac.createBufferSource(); s.buffer = ruBuffer;
+          s.playbackRate.value = rnd(0.96, 1.05);
+          s.connect(d); s.start();
+          return;
+        }
+        if (speakLocalized(localizedLine('people', kind, who), 'npc', who)) return;
+      }
+      if (!VO.people.length) return;
       const set = VO.people[((who % VO.people.length) + VO.people.length) % VO.people.length][kind];
       if (!set || !set.length) return;
       const d = bus(x, y, vol * 1.3, voiceG);
@@ -5246,12 +5351,20 @@
     };
     let lastCop = 0;
     A.cop = (kind, x, y) => {
+      if (!ac || A.muted || performance.now() - lastCop < 900) return;
+      let ruBuffer = null;
+      if (voiceLang === 'ru') {
+        const ruId = RU && RU.copClip && RU.copClip[kind];
+        ruBuffer = ruId && RUV[ruId];
+        if (!ruBuffer && speakLocalized(localizedLine('cop', kind, 0), 'cop', 0)) { lastCop = performance.now(); return; }
+      }
       const set = VO.cop[kind];
-      if (!ac || A.muted || !set || !set.length || performance.now() - lastCop < 900) return;
+      if (!ruBuffer && (!set || !set.length)) return;
       lastCop = performance.now();
-      const d = bus(x, y, 1.3);
+      const d = bus(x, y, 1.3, voiceG);
       if (!d) return;
-      const s = ac.createBufferSource(); s.buffer = set[Math.floor(Math.random() * set.length)];
+      const s = ac.createBufferSource();
+      s.buffer = ruBuffer || set[Math.floor(Math.random() * set.length)];
       // a little radio crackle on the police voice
       const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1700; bp.Q.value = 0.7;
       s.connect(bp); bp.connect(d); s.start();
@@ -5297,7 +5410,14 @@
     };
     A.announce = (key, text) => {
       if (A.muted) return;
-      const b = VO.ann[key];
+      const translated = RU && RU.announcer && RU.announcer[key] || '';
+      let b = null;
+      if (voiceLang === 'ru') {
+        const ruId = RU && RU.announcerClip && RU.announcerClip[key];
+        b = ruId && RUV[ruId];
+        if (!b && speakLocalized(translated, 'announcer', 0)) return;
+      }
+      if (!b) b = VO.ann[key];
       if (ac && b) {
         if (ann) try { ann.stop(); } catch {}
         const s = ac.createBufferSource(), g = ac.createGain();
@@ -5305,13 +5425,8 @@
         s.start(ac.currentTime + 0.02); ann = s;
         return;
       }
-      // clips not loaded yet: fall back to the browser's own speech
-      try {
-        if (!window.speechSynthesis || !text) return;
-        speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(text.charAt(0) + text.slice(1).toLowerCase());
-        u.rate = 1; u.pitch = 0.85; speechSynthesis.speak(u);
-      } catch {}
+      const fallback = voiceLang === 'ru' ? translated : text && text.charAt(0) + text.slice(1).toLowerCase();
+      speakLocalized(fallback, 'announcer', 0);
     };
 
     // ---------------- engine: firing pulses through gears, with intake noise
