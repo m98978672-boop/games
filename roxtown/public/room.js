@@ -302,6 +302,7 @@
         P: h.P.map((s) => { const v = s.split('.').map(dec); return [v[0], v[1] / 8, v[2] / 8, v[3] / 1000, v[4], v[5], v[6], v[7], v[8], v[9] / 4]; }),
         C: [...F.cars.values()],
         PR: h.R.map((s) => { const v = s.split('.').map(dec); return [v[0], v[1], v[2] / 2, v[3] / 2, v[4] === undefined ? 9 : v[4] / 10]; }),
+        wd: (h.WD || []).map((s) => { const v = s.split('.').map(dec); return [v[0], v[1], v[2], v[3] / 1000, v[4], v[5]]; }),
         pk: h.k, ev: evs,
         g: { st: g[0] ? 'over' : 'play', tl: g[1], fl: g[2], win: g[3], po: g[4] || 0, bn: g[5] || 0, bs: g[6] || 3, md: mode, tm: Math.floor(h.t / 1000), du: h.D && h.D.length ? h.D.map((s) => s.split('.').map(dec)) : undefined, rc: typeof h.RC === 'string' ? h.RC.split('.').map(dec) : undefined },
         N: (h.N || []).map((s) => { const v = s.split('.').map(dec); return [v[0], v[1] / 4, v[2] / 4, v[3] / 100, v[4], v[5], v[6] || 0]; }),
@@ -422,6 +423,7 @@
       };
       if (snap.g.du) h.D = snap.g.du.map((r) => r.map(enc).join('.')); // car fist fights in progress
       if (snap.g.rc) h.RC = snap.g.rc.map(enc).join('.'); // race mode
+      if (snap.wd && snap.wd.length) h.WD = snap.wd.map((r) => [r[0], r[1], r[2], Math.round(r[3] * 1000), r[4], r[5]].map(enc).join('.'));
       const setV = () => { h.v = [enc(ring.length ? ring[0].q : H.evSeq), ...ring.map((x) => x.s)]; };
       setV();
       // stay inside the 4 KiB presence budget: drop the rotation first, then the oldest events, then cars

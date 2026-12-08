@@ -110,6 +110,42 @@ function accessibleFrom(m, start) {
   }
   return seen;
 }
+function assertRoadGridGaps(map) {
+  const lo = 4 + S.SEA, hi = map.w - 5 - S.SEA;
+  const checkRuns = (lines, axis) => {
+    for (const fixed of lines) {
+      const getTile = (n) => axis === 'row' ? S.tile(map, n, fixed) : S.tile(map, fixed, n);
+      for (let n = lo; n <= hi;) {
+        if (getTile(n) !== T.WATER) { n++; continue; }
+        const start = n;
+        while (n <= hi && getTile(n) === T.WATER) n++;
+        const length = n - start;
+        if (length > 2) {
+          assert.ok(axis === 'row' && map.islands > 1, 'only the deliberately cut horizontal canal may span a street row');
+          continue;
+        }
+        const before = axis === 'row' ? { x: start - 1, y: fixed, d: 0 } : { x: fixed, y: start - 1, d: 1 };
+        const after = axis === 'row' ? { x: n, y: fixed, d: 2 } : { x: fixed, y: n, d: 3 };
+        for (const end of [before, after]) {
+          assert.equal(S.tile(map, end.x, end.y), T.ROAD, 'a two-tile river gap has road on both banks');
+          const key = end.y * map.w + end.x;
+          assert.ok(map.riverEndAt.get(key) === end.d || map.rampAt.get(key) === end.d,
+            'every short waterfront road break is explicitly capped or ramped');
+        }
+      }
+    }
+  };
+  for (const y of map.roadRows) for (let x = lo; x <= hi; x++) {
+    const tile = S.tile(map, x, y);
+    assert.ok(tile === T.ROAD || tile === T.WATER, 'street rows contain only road or deliberate canal water');
+  }
+  for (const x of map.roadCols) for (let y = lo; y <= hi; y++) {
+    const tile = S.tile(map, x, y);
+    assert.ok(tile === T.ROAD || tile === T.WATER, 'street columns contain only road or deliberate canal water');
+  }
+  checkRuns(map.roadRows, 'row');
+  checkRuns(map.roadCols, 'column');
+}
 let sawRiverEnd = false;
 for (let size = 0; size < 3; size++) for (let islands = 0; islands < 3; islands++) for (let seed = 1; seed <= 20; seed++) {
   const map = S.genMap(seed * 7919 + size * 13 + islands, { size, islands });
@@ -117,14 +153,28 @@ for (let size = 0; size < 3; size++) for (let islands = 0; islands < 3; islands+
   const indexAt = (point) => Math.floor(point.y / S.TILE) * map.w + Math.floor(point.x / S.TILE);
   assert.equal(map.riverEndAt.size, map.riverEnds.length, 'the client lookup should include every generated waterfront road end');
   sawRiverEnd ||= map.riverEnds.length > 0;
-  for (const end of map.riverEnds) {
+  const assertWaterfrontLane = (end, ramps) => {
     const [dx, dy] = [[1, 0], [0, 1], [-1, 0], [0, -1]][end.d];
     const key = end.y * map.w + end.x;
-    assert.equal(S.tile(map, end.x, end.y), T.ROAD, 'a road-end marker belongs on a road tile');
+    assert.equal(S.tile(map, end.x, end.y), T.ROAD, 'a waterfront marker belongs on a road tile');
     assert.equal(S.tile(map, end.x + dx, end.y + dy), T.WATER, 'waterfront roads terminate toward water');
-    assert.equal(map.riverEndAt.get(key), end.d, 'the rendered cap keeps its direction');
-    assert.equal(map.rampAt.has(key), false, 'a ramp is not also marked as a dead end');
-  }
+    if (ramps) {
+      assert.equal(map.rampAt.get(key), end.d, 'a jump ramp keeps its direction');
+      assert.equal(map.riverEndAt.has(key), false, 'a jump ramp is not also marked as a barrier');
+    } else {
+      assert.equal(map.riverEndAt.get(key), end.d, 'the rendered cap keeps its direction');
+      assert.equal(map.rampAt.has(key), false, 'a barrier is not also marked as a ramp');
+    }
+    const partner = end.d === 0 || end.d === 2
+      ? { x: end.x, y: map.roadRows.has(end.y - 1) ? end.y - 1 : end.y + 1 }
+      : { x: map.roadCols.has(end.x - 1) ? end.x - 1 : end.x + 1, y: end.y };
+    const partnerKey = partner.y * map.w + partner.x;
+    assert.equal(S.tile(map, partner.x, partner.y), T.ROAD, 'both lanes reach the waterfront');
+    assert.ok(map.riverEndAt.get(partnerKey) === end.d || map.rampAt.get(partnerKey) === end.d,
+      'the adjacent lane is capped or has its own jump ramp');
+  };
+  for (const end of map.riverEnds) assertWaterfrontLane(end, false);
+  for (const ramp of map.ramps) assertWaterfrontLane(ramp, true);
   assert.ok(map.spawns.length > 0, 'map generation should provide player spawns');
   assert.ok(map.spawns.every((point) => reach[indexAt(point)]), `all spawn points should connect (size ${size}, islands ${islands}, seed ${seed})`);
   assert.ok(reach[indexAt(map.storySafehouse)], `the safehouse should be reachable (size ${size}, islands ${islands}, seed ${seed})`);
