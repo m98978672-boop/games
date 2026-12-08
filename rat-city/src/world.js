@@ -158,10 +158,36 @@
     scrap: ['scrap', 'checker', 'panels'],
   };
 
+  /** Collect only objects in spatial-index cells touched by an axis-aligned query. */
+  function querySpatialIndex(index, left, top, right, bottom) {
+    if (!index || !index.cellSize || !index.buckets) return null;
+    var size = index.cellSize;
+    var gx0 = Math.floor(left / size), gx1 = Math.floor(right / size);
+    var gy0 = Math.floor(top / size), gy1 = Math.floor(bottom / size);
+    var seen = new Set(), found = [];
+    for (var gx = gx0; gx <= gx1; gx++) {
+      for (var gy = gy0; gy <= gy1; gy++) {
+        var bucket = index.buckets[gx + ':' + gy] || [];
+        for (var i = 0; i < bucket.length; i++) {
+          var item = bucket[i];
+          if (seen.has(item)) continue;
+          seen.add(item);
+          found.push(item);
+        }
+      }
+    }
+    return found;
+  }
+
   function roadCutsLot(x, y, w, h, roads, pad) {
     var margin = pad == null ? 22 : pad;
-    for (var i = 0; i < roads.length; i++) {
-      var road = roads[i];
+    // The road index includes each road's half-width; extending the query by
+    // the remaining lot margin preserves collisions without scanning every
+    // street thousands of times during city generation.
+    var candidates = querySpatialIndex(roads.spatialIndex,
+      x - margin, y - margin, x + w + margin, y + h + margin) || roads;
+    for (var i = 0; i < candidates.length; i++) {
+      var road = candidates[i];
       var half = road.width / 2 + (road.className === 'alley' ? Math.min(margin, 8) : margin);
       if (Math.abs(road.x2 - road.x1) < 1) {
         var rx = road.x1;
@@ -449,8 +475,10 @@
   }
 
   function insideAny(buildings, x, y, pad) {
-    for (var i = 0; i < buildings.length; i++) {
-      var b = buildings[i];
+    var candidates = querySpatialIndex(buildings.spatialIndex,
+      x - pad, y - pad, x + pad, y + pad) || buildings;
+    for (var i = 0; i < candidates.length; i++) {
+      var b = candidates[i];
       if (x > b.x - pad && x < b.x + b.w + pad && y > b.y - pad && y < b.y + b.h + pad) return true;
     }
     return false;
@@ -649,21 +677,25 @@
     var blocks = buildCityBlocks(r, grid);
     buildAlleys(r, blocks, roads);
     var neighborhoods = buildNeighborhoods(grid);
+    var spatialCellSize = Math.max(128, BLOCK_SIZE * 0.5);
+    // Build this once before placing footprints; roadCutsLot uses it to avoid
+    // doing a full-city scan for every lot. The same index is used by renderer.
+    attachSpatialIndex(roads, function (road) {
+      var pad = road.width / 2;
+      return { left: Math.min(road.x1, road.x2) - pad, top: Math.min(road.y1, road.y2) - pad,
+        right: Math.max(road.x1, road.x2) + pad, bottom: Math.max(road.y1, road.y2) + pad };
+    }, spatialCellSize);
     var buildings = buildBuildings(r, roads, blocks);
+    // Props and POI placement repeatedly test clear points. Index buildings
+    // now, before those searches, rather than after the expensive work is done.
+    buildBuildingIndex(buildings);
     var parks = buildParks(blocks, r);
     var props = buildProps(r, buildings, parks);
     var pois = buildPois(r, buildings, blocks);
     placePoisOnAuthoredMap(pois);
     var trafficRoutes = buildAuthoredTrafficRoutes();
-    var spatialCellSize = Math.max(128, BLOCK_SIZE * 0.5);
     attachSpatialIndex(blocks, function (block) {
       return { left: block.x, top: block.y, right: block.x + block.w, bottom: block.y + block.h };
-    }, spatialCellSize);
-    buildBuildingIndex(buildings);
-    attachSpatialIndex(roads, function (road) {
-      var pad = road.width / 2;
-      return { left: Math.min(road.x1, road.x2) - pad, top: Math.min(road.y1, road.y2) - pad,
-        right: Math.max(road.x1, road.x2) + pad, bottom: Math.max(road.y1, road.y2) + pad };
     }, spatialCellSize);
     attachSpatialIndex(parks, function (park) {
       return { left: park.x - park.w / 2, top: park.y - park.h / 2,

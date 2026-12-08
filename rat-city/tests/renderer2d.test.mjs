@@ -124,16 +124,18 @@ const gameplayVector = fs.readFileSync(path.join(ROOT, 'assets/anywhere-city-gam
 assert.match(gameplayVector, /width="4096" height="4108" viewBox="0 0 1024 1027"/,
   'игровая карта имеет векторное масштабирование от размеров исходного плана');
 const vectorLayers = gameplayVector.match(/<path\b/g) || [];
-const vectorCells = gameplayVector.match(/M\d+,\d+h/g) || [];
-assert.ok(vectorLayers.length >= 20 && vectorLayers.length <= 40,
+const vectorContours = gameplayVector.match(/[Mm]-?\d+,-?\d+h/g) || [];
+assert.ok(vectorLayers.length >= 18 && vectorLayers.length <= 24,
   'исходные цвета плана собраны в компактные векторные слои');
-assert.ok(vectorCells.length > 200000,
-  'карта перерисована более чем 200 тысячами точных пиксельных контуров');
+assert.ok(vectorContours.length > 130000,
+  'карта перерисована более чем 130 тысячами joined vector contours');
+assert.ok(Buffer.byteLength(gameplayVector, 'utf8') < 2 * 1024 * 1024,
+  'traced artwork stays under the 2 MiB standalone asset budget');
 assert.doesNotMatch(gameplayVector, /<image\b/i,
   'в SVG нет вставленной растровой подложки');
 assert.ok(fs.existsSync(path.join(ROOT, 'assets/anywhere-city-collision.webp')),
   'отображение и коллизии берутся из отдельной векторной карты и её маски');
-console.log('✓ Anywhere City: цветная векторная перерисовка точно сохраняет геометрию референса.');
+console.log('✓ Anywhere City: компактная векторная перерисовка сохраняет план улиц, зданий и районов.');
 
 const authoredMap = { width: 1024, height: 1027 };
 trafficWorld.mapArtworkId = 'gta2-anywhere-city';
@@ -232,7 +234,11 @@ assert.ok(fills.some(([, , w, h]) => Math.abs(w - 4.44) < 0.02 && Math.abs(h - 4
 trafficWorld.buildings = oldBuildings;
 console.log('✓ Blockout: большой монолитный куб и геометрическая фактура рисуются отдельным слоем.');
 
+const generationStartedAt = Date.now();
 const fullCity = sandbox.RatCityWorld.generate(2026);
+const generationElapsedMs = Date.now() - generationStartedAt;
+assert.ok(generationElapsedMs < 5000,
+  `64x64 city generation should stay comfortably below the VM script budget (took ${generationElapsedMs} ms)`);
 const overviewCanvas = { width: 960, height: 960, getContext: () => ctx };
 labels.length = 0; fills.length = 0; strokes.length = 0;
 render.renderMinimap({ world: fullCity, player: { x: 5000, y: 6000 }, remotes: [] }, overviewCanvas);

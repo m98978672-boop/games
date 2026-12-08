@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Redraw Anywhere City from its supplied plan as source-pixel vector paths.
+"""Redraw Anywhere City from its supplied plan as source-aligned vector paths.
 
 Map-only labels and service pins are removed. The cleaned, full-color city art
 is quantized to a compact palette and rebuilt as merged SVG vector rectangles;
@@ -212,10 +212,15 @@ def _water_mask(source: np.ndarray, gray: np.ndarray) -> np.ndarray:
 
 
 def _vectorize_gameplay_map(reference_rgb: np.ndarray) -> tuple[str, int]:
-    """Redraw every cleaned source pixel as joined vector rectangles, not an image tag."""
+    """Trace the cleaned map into color-layered vector contours, never an image tag."""
     height, width = reference_rgb.shape[:2]
-    quantized = Image.fromarray(reference_rgb, mode="RGB").quantize(
-        colors=32,
+    # Suppress single-pixel source speckle before palette reduction. At the
+    # native 1024px map this keeps roads and block outlines crisp while cutting
+    # hundreds of thousands of redundant path commands from the downloadable
+    # game asset.
+    filtered_rgb = cv2.medianBlur(reference_rgb, 3)
+    quantized = Image.fromarray(filtered_rgb, mode="RGB").quantize(
+        colors=20,
         method=Image.Quantize.MEDIANCUT,
         dither=Image.Dither.NONE,
     )
@@ -224,8 +229,9 @@ def _vectorize_gameplay_map(reference_rgb: np.ndarray) -> tuple[str, int]:
     rectangles: list[list[tuple[int, int, int, int]]] = [[] for _ in range(len(palette))]
     active: dict[tuple[int, int, int], int] = {}
 
-    # Join identical horizontal color runs from one row to the next. This keeps
-    # source-pixel boundaries exact but makes the downloadable SVG compact.
+    # Join identical horizontal color runs from one row to the next. This
+    # retains the supplied map's street/building geometry while reducing vector
+    # output to the boundaries of contiguous color regions.
     for y, row in enumerate(pixel_colors):
         edges = np.r_[0, np.flatnonzero(row[1:] != row[:-1]) + 1, width]
         current: set[tuple[int, int, int]] = set()
@@ -251,16 +257,40 @@ def _vectorize_gameplay_map(reference_rgb: np.ndarray) -> tuple[str, int]:
         if not color_rectangles:
             continue
         color = "#%02x%02x%02x" % tuple(int(value) for value in palette[color_index])
-        path_data = "".join(
-            f"M{x},{y}h{rect_width}v{rect_height}h-{rect_width}z"
-            for x, y, rect_width, rect_height in color_rectangles
-        )
-        parts.append(f'<path fill="{color}" d="{path_data}"/>')
+        # Relative move commands keep coordinates short in the large 1024px
+        # contour stream. Each closed rectangle returns the current point to
+        # its start, so the next move is the delta between rectangle origins.
+        color_rectangles.sort(key=lambda rect: (rect[1], rect[0]))
+        path_chunks = []
+        previous = None
+        for x, y, rect_width, rect_height in color_rectangles:
+            move = f"M{x},{y}" if previous is None else f"m{x - previous[0]},{y - previous[1]}"
+            path_chunks.append(f"{move}h{rect_width}v{rect_height}h-{rect_width}z")
+            previous = (x, y)
+        parts.append(f'<path fill="{color}" d="{"".join(path_chunks)}"/>')
     parts.append('</svg>')
     svg = "\n".join(parts)
     if "<image" in svg:
         raise RuntimeError("Gameplay SVG must contain traced paths, not an embedded bitmap")
     return svg, svg.count("<path")
+
+
+def _collision_atlas(artwork: np.ndarray) -> np.ndarray:
+    """Store only the three collision classes, losslessly and compactly."""
+    red, green, blue = [artwork[:, :, channel].astype(np.int16) for channel in range(3)]
+    luminance = red * 0.299 + green * 0.587 + blue * 0.114
+    water = ((red < 55) & (green > 75) & (blue > 130) &
+             (blue - red > 50) & (blue - green > 30) & (luminance > 70))
+    blocked = (luminance < 55) & ~water
+
+    # The renderer decodes these same three states: black blocks buildings,
+    # neutral gray is walkable ground, and blue marks water. This replaces an
+    # unnecessary full-color copy of the map with a lossless collision atlas.
+    atlas = np.empty_like(artwork, dtype=np.uint8)
+    atlas[:] = (128, 128, 128)
+    atlas[blocked] = (0, 0, 0)
+    atlas[water] = (20, 110, 190)
+    return atlas
 
 
 def _map_data_script(artwork: np.ndarray) -> str:
@@ -432,7 +462,9 @@ def build(source_path: Path, output_path: Path, data_output: Path | None = None,
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(vector_svg, encoding="utf-8")
     collision_output.parent.mkdir(parents=True, exist_ok=True)
-    Image.fromarray(artwork, mode="RGB").save(collision_output, "WEBP", quality=98, method=6)
+    collision_atlas = _collision_atlas(artwork)
+    Image.fromarray(collision_atlas, mode="RGB").save(
+        collision_output, "WEBP", lossless=True, method=6)
     if data_output:
         data_output.parent.mkdir(parents=True, exist_ok=True)
         data_output.write_text(_map_data_script(artwork), encoding="utf-8")
