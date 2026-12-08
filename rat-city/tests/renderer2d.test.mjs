@@ -14,7 +14,7 @@ const sandbox = { Math, Date, console };
 sandbox.window = sandbox;
 sandbox.globalThis = sandbox;
 vm.createContext(sandbox);
-for (const rel of ['src/core.js', 'src/world.js', 'src/avatar.js', 'src/renderer2d.js']) {
+for (const rel of ['src/core.js', 'assets/anywhere-city-map-data.js', 'src/world.js', 'src/avatar.js', 'src/renderer2d.js']) {
   vm.runInContext(fs.readFileSync(path.join(ROOT, rel), 'utf8'), sandbox, { filename: rel });
 }
 
@@ -120,20 +120,48 @@ assert.equal(houseAtStart[3], houseAfterMove[3], 'building height stays fixed wh
 assert.ok(Math.abs(houseAfterMove[0] - houseAtStart[0] + 20) < 0.01, 'building translates across the screen with the world camera');
 console.log('✓ Top-down: здания не меняют размер, карта прокручивается под камерой.');
 
+const gameplayVector = fs.readFileSync(path.join(ROOT, 'assets/anywhere-city-gameplay.svg'), 'utf8');
+assert.match(gameplayVector, /width="4096" height="4108" viewBox="0 0 1024 1027"/,
+  'игровая карта имеет векторное масштабирование от размеров исходного плана');
+const vectorLayers = gameplayVector.match(/<path\b/g) || [];
+const vectorContours = gameplayVector.match(/[Mm]-?\d+,-?\d+h/g) || [];
+assert.ok(vectorLayers.length >= 18 && vectorLayers.length <= 24,
+  'исходные цвета плана собраны в компактные векторные слои');
+assert.ok(vectorContours.length > 130000,
+  'карта перерисована более чем 130 тысячами joined vector contours');
+assert.ok(Buffer.byteLength(gameplayVector, 'utf8') < 2 * 1024 * 1024,
+  'traced artwork stays under the 2 MiB standalone asset budget');
+assert.doesNotMatch(gameplayVector, /<image\b/i,
+  'в SVG нет вставленной растровой подложки');
+assert.ok(fs.existsSync(path.join(ROOT, 'assets/anywhere-city-collision.webp')),
+  'отображение и коллизии берутся из отдельной векторной карты и её маски');
+console.log('✓ Anywhere City: компактная векторная перерисовка сохраняет план улиц, зданий и районов.');
+
 const authoredMap = { width: 1024, height: 1027 };
 trafficWorld.mapArtworkId = 'gta2-anywhere-city';
+trafficWorld.gameplayMapMode = 'procedural';
 trafficWorld.mapArtworkImage = authoredMap;
 imagesDrawn.length = 0;
 render.renderTopDown({ world: trafficWorld, trafficCars: [], simSec: 0, player: null, remotes: [] },
   { width: 400, height: 400, getContext: () => ctx }, { zoom: 0.13, camX: 500, camY: 500 });
-assert.ok(imagesDrawn.some(([image]) => image === authoredMap), 'игровая сцена рисует точную подложку Anywhere City');
+assert.ok(!imagesDrawn.some(([image]) => image === authoredMap), 'игровая сцена не растягивает план-картинку поверх текстурируемых кварталов');
 imagesDrawn.length = 0;
 render.renderMinimap({ world: trafficWorld, player: { x: 500, y: 500 }, remotes: [] },
   { width: 400, height: 400, getContext: () => ctx });
-assert.ok(imagesDrawn.some(([image]) => image === authoredMap), 'большая карта показывает тот же полный план города');
-console.log('✓ Anywhere City: одна карта используется и в игровой сцене, и на полном плане.');
+assert.ok(imagesDrawn.some(([image]) => image === authoredMap), 'полная карта по-прежнему показывает точный план Anywhere City');
+const gameplayAtlas = { width: 1024, height: 1027, traced: true };
+trafficWorld.gameplayMapMode = 'authored';
+trafficWorld.gameplayMapImage = gameplayAtlas;
+imagesDrawn.length = 0;
+render.renderTopDown({ world: trafficWorld, trafficCars: [], simSec: 0, player: null, remotes: [] },
+  { width: 400, height: 400, getContext: () => ctx }, { zoom: 0.16, camX: 500, camY: 500 });
+assert.ok(imagesDrawn.some(([image]) => image === gameplayAtlas), 'игровой кадр рисует отдельную очищенную карту, перерисованную из референса');
+assert.ok(!imagesDrawn.some(([image]) => image === authoredMap), 'игровая сцена не использует карту-план с подписями и значками как фон');
+console.log('✓ Anywhere City: top-down использует очищенную трассированную карту, а обзор — исходный план.');
 delete trafficWorld.mapArtworkId;
+delete trafficWorld.gameplayMapMode;
 delete trafficWorld.mapArtworkImage;
+delete trafficWorld.gameplayMapImage;
 
 const cars = render.trafficCars(trafficWorld, 0);
 assert.equal(cars.length, 10, 'на двух проспектах создано 10 движущихся машин');
@@ -206,7 +234,11 @@ assert.ok(fills.some(([, , w, h]) => Math.abs(w - 4.44) < 0.02 && Math.abs(h - 4
 trafficWorld.buildings = oldBuildings;
 console.log('✓ Blockout: большой монолитный куб и геометрическая фактура рисуются отдельным слоем.');
 
+const generationStartedAt = Date.now();
 const fullCity = sandbox.RatCityWorld.generate(2026);
+const generationElapsedMs = Date.now() - generationStartedAt;
+assert.ok(generationElapsedMs < 5000,
+  `64x64 city generation should stay comfortably below the VM script budget (took ${generationElapsedMs} ms)`);
 const overviewCanvas = { width: 960, height: 960, getContext: () => ctx };
 labels.length = 0; fills.length = 0; strokes.length = 0;
 render.renderMinimap({ world: fullCity, player: { x: 5000, y: 6000 }, remotes: [] }, overviewCanvas);
@@ -234,7 +266,7 @@ for (let y = 2; y <= 4; y++) for (let x = 2; x <= 4; x++) {
 }
 for (let y = 8; y < 24; y++) for (let x = 8; x < 24; x++) {
   const i = (y * maskWidth + x) * 4;
-  maskPixels[i] = 93; maskPixels[i + 1] = 122; maskPixels[i + 2] = 169;
+  maskPixels[i] = 30; maskPixels[i + 1] = 110; maskPixels[i + 2] = 180;
 }
 class RasterImageStub {
   constructor() {
@@ -270,4 +302,7 @@ assert.equal(maskRender.isMapBlocked(maskWorld, 6.5, 6.5, 0), false,
   'растровая карта оставляет открытый тротуар проходимым');
 assert.equal(maskRender.isMapBlocked(maskWorld, 16.5, 16.5, 0), true,
   'связная водная область блокирует путь, как в референсе');
-console.log('✓ Anywhere City: маска карты блокирует крыши и связную воду, оставляет улицу открытой.');
+maskWorld.gameplayMapMode = 'procedural';
+assert.equal(maskRender.isMapBlocked(maskWorld, 3.5, 3.5, 0), null,
+  'процедурная игровая сцена передаёт коллизии геометрии города, а не картинке-референсу');
+console.log('✓ Anywhere City: векторная карта, collision mask и полный обзор загружаются раздельно.');

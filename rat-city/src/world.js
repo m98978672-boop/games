@@ -1,9 +1,9 @@
 /* ============================================================
-   GTR — процедурный мир (src/world.js)
+   GTR — игровой мир (src/world.js)
    ------------------------------------------------------------
-   Координатный мир 32000 × 32000. Процедурные кварталы остаются резервной
-   геометрией для Node/тестов и игровых систем; основной вид использует полный
-   растр Anywhere City из assets/anywhere-city-map-reference.webp.
+   Координатный мир 32000 × 32000. Игровая сцена привязана к трассированной
+   карте Anywhere City; процедурные данные остаются fallback и поддерживают
+   механику территорий, POI, трафика и объектов.
 
    Всё детерминировано: один и тот же seed → одна и та же карта
    на сервере, в браузере и в тестах.
@@ -21,6 +21,7 @@
   var CORE = root && root.RatCityCore ? root.RatCityCore : (typeof require === 'function' ? require('./core.js') : null);
   var rng = CORE.rng;
   var MAP = CORE.MAP;
+  var MAP_DATA = root && root.RatCityMapData ? root.RatCityMapData : null;
 
   var SIZE = MAP.size;
   var WATER_TOP = SIZE * MAP.waterLine;
@@ -157,10 +158,36 @@
     scrap: ['scrap', 'checker', 'panels'],
   };
 
+  /** Collect only objects in spatial-index cells touched by an axis-aligned query. */
+  function querySpatialIndex(index, left, top, right, bottom) {
+    if (!index || !index.cellSize || !index.buckets) return null;
+    var size = index.cellSize;
+    var gx0 = Math.floor(left / size), gx1 = Math.floor(right / size);
+    var gy0 = Math.floor(top / size), gy1 = Math.floor(bottom / size);
+    var seen = new Set(), found = [];
+    for (var gx = gx0; gx <= gx1; gx++) {
+      for (var gy = gy0; gy <= gy1; gy++) {
+        var bucket = index.buckets[gx + ':' + gy] || [];
+        for (var i = 0; i < bucket.length; i++) {
+          var item = bucket[i];
+          if (seen.has(item)) continue;
+          seen.add(item);
+          found.push(item);
+        }
+      }
+    }
+    return found;
+  }
+
   function roadCutsLot(x, y, w, h, roads, pad) {
     var margin = pad == null ? 22 : pad;
-    for (var i = 0; i < roads.length; i++) {
-      var road = roads[i];
+    // The road index includes each road's half-width; extending the query by
+    // the remaining lot margin preserves collisions without scanning every
+    // street thousands of times during city generation.
+    var candidates = querySpatialIndex(roads.spatialIndex,
+      x - margin, y - margin, x + w + margin, y + h + margin) || roads;
+    for (var i = 0; i < candidates.length; i++) {
+      var road = candidates[i];
       var half = road.width / 2 + (road.className === 'alley' ? Math.min(margin, 8) : margin);
       if (Math.abs(road.x2 - road.x1) < 1) {
         var rx = road.x1;
@@ -448,8 +475,10 @@
   }
 
   function insideAny(buildings, x, y, pad) {
-    for (var i = 0; i < buildings.length; i++) {
-      var b = buildings[i];
+    var candidates = querySpatialIndex(buildings.spatialIndex,
+      x - pad, y - pad, x + pad, y + pad) || buildings;
+    for (var i = 0; i < candidates.length; i++) {
+      var b = candidates[i];
       if (x > b.x - pad && x < b.x + b.w + pad && y > b.y - pad && y < b.y + b.h + pad) return true;
     }
     return false;
@@ -557,6 +586,81 @@
     return null;
   }
 
+  function authoredWorldPoint(point) {
+    if (!MAP_DATA || !Array.isArray(point) || point.length < 2) return null;
+    var mapWidth = Number(MAP_DATA.width) || 1024;
+    var mapHeight = Number(MAP_DATA.height) || 1024;
+    return {
+      x: CORE.clamp(Number(point[0]) / mapWidth * SIZE, 0, SIZE),
+      y: CORE.clamp(Number(point[1]) / mapHeight * SIZE, 0, SIZE),
+    };
+  }
+
+  function placePoisOnAuthoredMap(pois) {
+    if (!MAP_DATA || !Array.isArray(MAP_DATA.poiAnchors) || !MAP_DATA.poiAnchors.length) return;
+    var anchors = MAP_DATA.poiAnchors.map(function (point, index) {
+      var pos = authoredWorldPoint(point);
+      if (!pos) return null;
+      pos.anchorIndex = index;
+      pos.districtId = CORE.districtAt(pos.x, pos.y, SIZE).id;
+      return pos;
+    }).filter(Boolean);
+    var queues = {};
+    anchors.forEach(function (anchor) {
+      (queues[anchor.districtId] || (queues[anchor.districtId] = [])).push(anchor);
+    });
+    var preferred = authoredWorldPoint(MAP_DATA.spawn) || { x: SIZE * 0.205, y: SIZE * 0.205 };
+    Object.keys(queues).forEach(function (districtId) {
+      queues[districtId].sort(function (a, b) {
+        var da = Math.hypot(a.x - preferred.x, a.y - preferred.y);
+        var db = Math.hypot(b.x - preferred.x, b.y - preferred.y);
+        return da - db || a.anchorIndex - b.anchorIndex;
+      });
+    });
+    var fallback = anchors.slice().sort(function (a, b) {
+      return a.anchorIndex - b.anchorIndex;
+    });
+    var used = Object.create(null);
+    function take(queue) {
+      while (queue && queue.length) {
+        var anchor = queue.shift();
+        if (used[anchor.anchorIndex]) continue;
+        used[anchor.anchorIndex] = true;
+        return anchor;
+      }
+      return null;
+    }
+    pois.forEach(function (poi) {
+      var anchor = take(queues[poi.districtId]);
+      if (!anchor) anchor = take(fallback);
+      if (!anchor) return;
+      poi.x = anchor.x;
+      poi.y = anchor.y;
+      poi.districtId = anchor.districtId;
+    });
+  }
+
+  function buildAuthoredTrafficRoutes() {
+    if (!MAP_DATA || !Array.isArray(MAP_DATA.trafficRoutes)) return [];
+    var scaleX = SIZE / (Number(MAP_DATA.width) || 1024);
+    var scaleY = SIZE / (Number(MAP_DATA.height) || 1024);
+    return MAP_DATA.trafficRoutes.map(function (route, index) {
+      return {
+        id: 'traced-route-' + index,
+        kind: 'avenue',
+        className: 'traced-road',
+        x1: Number(route[0]) * scaleX,
+        y1: Number(route[1]) * scaleY,
+        x2: Number(route[2]) * scaleX,
+        y2: Number(route[3]) * scaleY,
+        trafficCount: Math.max(1, Math.min(5, Number(route[4]) || 2)),
+        width: 72,
+      };
+    }).filter(function (route) {
+      return Math.hypot(route.x2 - route.x1, route.y2 - route.y1) >= SIZE / 1024 * 24;
+    });
+  }
+
   var cache = {};
 
   /**
@@ -573,19 +677,25 @@
     var blocks = buildCityBlocks(r, grid);
     buildAlleys(r, blocks, roads);
     var neighborhoods = buildNeighborhoods(grid);
-    var buildings = buildBuildings(r, roads, blocks);
-    var parks = buildParks(blocks, r);
-    var props = buildProps(r, buildings, parks);
-    var pois = buildPois(r, buildings, blocks);
     var spatialCellSize = Math.max(128, BLOCK_SIZE * 0.5);
-    attachSpatialIndex(blocks, function (block) {
-      return { left: block.x, top: block.y, right: block.x + block.w, bottom: block.y + block.h };
-    }, spatialCellSize);
-    buildBuildingIndex(buildings);
+    // Build this once before placing footprints; roadCutsLot uses it to avoid
+    // doing a full-city scan for every lot. The same index is used by renderer.
     attachSpatialIndex(roads, function (road) {
       var pad = road.width / 2;
       return { left: Math.min(road.x1, road.x2) - pad, top: Math.min(road.y1, road.y2) - pad,
         right: Math.max(road.x1, road.x2) + pad, bottom: Math.max(road.y1, road.y2) + pad };
+    }, spatialCellSize);
+    var buildings = buildBuildings(r, roads, blocks);
+    // Props and POI placement repeatedly test clear points. Index buildings
+    // now, before those searches, rather than after the expensive work is done.
+    buildBuildingIndex(buildings);
+    var parks = buildParks(blocks, r);
+    var props = buildProps(r, buildings, parks);
+    var pois = buildPois(r, buildings, blocks);
+    placePoisOnAuthoredMap(pois);
+    var trafficRoutes = buildAuthoredTrafficRoutes();
+    attachSpatialIndex(blocks, function (block) {
+      return { left: block.x, top: block.y, right: block.x + block.w, bottom: block.y + block.h };
     }, spatialCellSize);
     attachSpatialIndex(parks, function (park) {
       return { left: park.x - park.w / 2, top: park.y - park.h / 2,
@@ -601,8 +711,9 @@
         right: poi.x + poi.r, bottom: poi.y + poi.r };
     }, spatialCellSize);
     var world = {
-      schema: 'rat-city-world/2',
+      schema: 'rat-city-world/3',
       mapArtworkId: 'gta2-anywhere-city',
+      gameplayMapMode: MAP_DATA ? 'authored' : 'procedural',
       seed: s,
       size: SIZE,
       gridSize: GRID_SIZE,
@@ -617,6 +728,7 @@
       neighborhoods: neighborhoods,
       blocks: blocks,
       roads: roads,
+      trafficRoutes: trafficRoutes,
       buildings: buildings,
       trees: props.trees,
       lamps: props.lamps,
@@ -634,6 +746,8 @@
           bridges: BRIDGES.length,
           roads: roads.length,
           avenues: roads.filter(function (road) { return road.kind === 'avenue'; }).length,
+          gameplayMapMode: MAP_DATA ? 'authored' : 'procedural',
+          trafficRoutes: trafficRoutes.length,
           buildings: buildings.length,
           texturedBuildings: buildings.filter(function (b) { return !!b.texture; }).length,
           largeCubes: buildings.filter(function (b) { return b.form === 'landmark-cube'; }).length,
@@ -652,13 +766,11 @@
   }
 
   function findSpawn() {
-    // Spawn lands on the supplied Anywhere City atlas at an open street edge,
-    // in the blue northern district. Coordinates are tied to the reference map,
-    // not to the retired procedural grid.
-    return {
-      x: SIZE * (210.5 / 1024),
-      y: SIZE * (210.5 / 1027),
-    };
+    // The asset-build tracer selects the nearest clear point to the chosen
+    // northwest starting block, using the same mask as gameplay collision.
+    var authoredSpawn = MAP_DATA && authoredWorldPoint(MAP_DATA.spawn);
+    if (authoredSpawn) return { x: authoredSpawn.x, y: authoredSpawn.y };
+    return { x: SIZE * (210.5 / 1024), y: SIZE * (210.5 / 1027) };
   }
 
   function clearCache() {
