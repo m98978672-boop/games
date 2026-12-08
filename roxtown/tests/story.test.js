@@ -153,6 +153,17 @@ for (let size = 0; size < 3; size++) for (let islands = 0; islands < 3; islands+
   const indexAt = (point) => Math.floor(point.y / S.TILE) * map.w + Math.floor(point.x / S.TILE);
   assert.equal(map.riverEndAt.size, map.riverEnds.length, 'the client lookup should include every generated waterfront road end');
   sawRiverEnd ||= map.riverEnds.length > 0;
+  if (islands > 1) {
+    const mainRiverX = map.bridges.find((bridge) => !bridge.v)?.x;
+    assert.notEqual(mainRiverX, undefined, 'the main river should have at least one bridge');
+    const confluenceRows = [...map.roadRows].filter((y) =>
+      S.tile(map, mainRiverX - 1, y) === T.WATER && S.tile(map, mainRiverX + 2, y) === T.ROAD);
+    assert.equal(confluenceRows.length, 2, 'the secondary river should meet the main river across two road lanes');
+    for (const y of confluenceRows) {
+      assert.equal(map.riverEndAt.get(y * map.w + mainRiverX + 2), 2,
+        'the exposed eastern road at the river confluence must not end without a visible stop cap');
+    }
+  }
   const assertWaterfrontLane = (end, ramps) => {
     const [dx, dy] = [[1, 0], [0, 1], [-1, 0], [0, -1]][end.d];
     const key = end.y * map.w + end.x;
