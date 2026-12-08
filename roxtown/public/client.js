@@ -200,6 +200,7 @@
 
   // ================================================================ network state
   let net = null, myId = 0, map = null, pkDefs = [], pkActive = '';
+  let cityMapOpen = false;
   const roster = new Map();
   const scores = new Map();
   let snaps = [], clockOff = null, me = null, storyState = null, game = { st: 'play', tl: 0, tm: 0, fl: 0, win: 0, md: 'free-roam' };
@@ -233,6 +234,7 @@
   function join() {
     if (joined) return;
     joined = true; lastInput = performance.now();
+    if (gameTools) gameTools.hidden = false;
     const name = nameEl.value.trim() || 'Player' + Math.floor(Math.random() * 900 + 100);
     store.set('cc_name', name);
     document.getElementById('lobby').style.display = 'none';
@@ -552,6 +554,7 @@
       else if (e.key === 'Escape') { chatEl.value = ''; chatEl.style.display = 'none'; chatEl.blur(); }
       return;
     }
+    if (cityMapOpen) { if (e.code === 'Escape' || e.code === 'KeyG') { e.preventDefault(); setCityMap(false); } return; }
     if (storyState && storyState.phase !== 'free-roam') {
       e.preventDefault();
       if (e.repeat) return;
@@ -563,6 +566,9 @@
     if (e.code === 'Escape') { e.preventDefault(); if (!e.repeat) setMenu(!menuOpen); return; }
     if (e.ctrlKey || e.metaKey || e.altKey) e.preventDefault(); // keep the browser's own shortcuts out of the game where it lets us
     if (menuOpen) { if (e.code === 'KeyM' && !e.repeat) { Audio.toggle(); refreshMenu(); } return; }
+    if (e.code === 'KeyG') { e.preventDefault(); setCityMap(true); return; }
+    if (['Equal', 'NumpadAdd'].includes(e.code)) { e.preventDefault(); setCameraZoom(camZoom + 0.1); return; }
+    if (['Minus', 'NumpadSubtract'].includes(e.code)) { e.preventDefault(); setCameraZoom(camZoom - 0.1); return; }
     if (KEYMAP[e.code] !== undefined || e.code === 'Enter' || ((inFight() || inBrawl()) && FKEYS[e.code])) e.preventDefault();
     if (e.repeat) return;
     keys.add(e.code);
@@ -614,10 +620,10 @@
     if (storyTitleEl) storyTitleEl.textContent = tr(briefing ? mission.title : 'ROXTOWN');
     if (storyObjectiveEl) storyObjectiveEl.textContent = tr(briefing ? mission.objective : 'A PLACE TO START');
     if (storySkipButton) { storySkipButton.hidden = briefing; storySkipButton.textContent = tr('SKIP INTRO'); }
-    if (storyStartButton) storyStartButton.textContent = tr('START STORY');
+    if (storyStartButton) storyStartButton.textContent = tr(next.status === 'complete' ? 'NEXT STORY MISSION' : 'START STORY');
     if (storyFreeButton) storyFreeButton.textContent = tr('FREE ROAM');
     const actions = document.getElementById('story-actions'); if (actions) actions.classList.toggle('briefing', briefing);
-    if (briefing && storyCaption) storyCaption.textContent = tr('A PLACE TO START');
+    if (briefing && storyCaption) storyCaption.textContent = tr('SHARED STORY PROGRESSION');
   }
   function animateStory() {
     if (!storyState || storyState.phase !== 'intro' || !storyCaption) return;
@@ -659,6 +665,7 @@
   const TOD_NAMES = { day: 'DAY', night: 'NIGHT', cycle: 'DAY + NIGHT' };
   for (const [id, a] of [['mFightD', 'fxd'], ['mFightB', 'fxb']]) { const b = document.getElementById(id); if (b) b.addEventListener('click', () => { act(a); setMenu(false); }); }
   if ($m('mStory')) $m('mStory').addEventListener('click', () => { storyAction('S'); setMenu(false); });
+  if ($m('mMap')) $m('mMap').addEventListener('click', () => { setMenu(false); setCityMap(true); });
   function setMenu(open) {
     menuOpen = open; menuEl.hidden = !open; keys.clear(); touchKeys.clear();
     if (open) { restartArm = 0; wireVolume(); refreshMenu(); $m('mClose').focus({ preventScroll: true }); }
@@ -693,7 +700,7 @@
     const storyButton = $m('mStory'), story = me && me.story;
     if (storyButton) {
       const status = story && story.status;
-      storyButton.textContent = tr(status === 'active' ? 'STORY MISSION ACTIVE' : status === 'complete' ? 'REPLAY STORY' : 'START STORY MISSION');
+      storyButton.textContent = tr(status === 'active' ? 'STORY MISSION ACTIVE' : status === 'complete' ? 'NEXT STORY MISSION' : 'START STORY MISSION');
       storyButton.disabled = status === 'active';
     }
     const rows = [...roster.entries()].map(([id, r]) => ({ id, ...r, s: scores.get(id) || [id, 0, 0, 0, 0] }))
@@ -875,7 +882,7 @@
     }
     mk('FIRE', { right: '20px', bottom: '40px', width: '84px', height: '84px' }, ...hold(K.FIRE));
     mk('CAR', { right: '118px', bottom: '22px' }, () => act('e'));
-    mk('MENU', { right: '16px', top: '196px', width: '64px', height: '34px', borderRadius: '8px', fontSize: '13px' }, () => setMenu(!menuOpen));
+    mk('MENU', { right: '16px', top: '210px', width: '64px', height: '34px', borderRadius: '8px', fontSize: '13px' }, () => setMenu(!menuOpen));
     mk('JUMP', { right: '118px', bottom: '96px' }, ...hold(K.HAND));
     mk('Z', { right: '30px', bottom: '140px', width: '48px', height: '48px' }, () => act('p'));
     mk('X', { right: '88px', bottom: '170px', width: '48px', height: '48px' }, () => act('n'));
@@ -1092,6 +1099,21 @@
         if (map.roadCols.has(tx + 1) && !wet(tx + 1, ty)) for (let i = 0; i < 6; i++) g.fillRect(px + 37, py + 3 + i * 10, 24, 6);
       } else {
         g.fillStyle = 'rgba(0,0,0,.08)'; g.fillRect(px, py, 64, 64);
+      }
+      // Waterfront streets finish with a stop bar, reflective cap and bollards instead of an accidental-looking cutoff.
+      const endDir = map.riverEndAt && map.riverEndAt.get(ty * map.w + tx);
+      if (endDir !== undefined) {
+        g.save(); g.translate(px + 32, py + 32); g.rotate(endDir * Math.PI / 2);
+        g.fillStyle = 'rgba(245,242,224,.9)'; g.fillRect(7, -23, 3, 46);
+        g.fillStyle = '#17191c'; g.fillRect(19, -28, 8, 56);
+        g.fillStyle = '#e3bd3a'; g.fillRect(20, -26, 6, 52);
+        g.fillStyle = '#202226';
+        for (let sy = -32; sy < 30; sy += 14) { g.beginPath(); g.moveTo(20, sy + 7); g.lineTo(26, sy); g.lineTo(26, sy + 6); g.lineTo(20, sy + 13); g.closePath(); g.fill(); }
+        for (const sy of [-21, 0, 21]) {
+          g.fillStyle = '#151619'; g.beginPath(); g.arc(16, sy, 4.5, 0, 7); g.fill();
+          g.fillStyle = '#ffd54a'; g.beginPath(); g.arc(16, sy - 1, 2.3, 0, 7); g.fill();
+        }
+        g.restore();
       }
       // river jump ramp: a raised wedge with chevrons pointing at the water
       const rd = map.rampAt && map.rampAt.get(ty * map.w + tx);
@@ -1995,20 +2017,31 @@
     ctx.fillStyle = `rgba(${col},.9)`; ctx.font = 'bold 26px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(mine.next === 0 ? '🏁' : nx.w ? '🚤' + mine.next : String(mine.next), nx.x, nx.y);
   }
-  function drawStoryWorld(t, vis) {
-    const story = me && me.story, target = map && map.storySafehouse;
-    if (!story || story.status !== 'active' || !target || !vis(target.x, target.y, 120)) return;
-    const pulse = 0.5 + 0.5 * Math.sin(t * 4.5), radius = 34 + pulse * 7;
-    const glow = ctx.createRadialGradient(target.x, target.y, 4, target.x, target.y, 78);
-    glow.addColorStop(0, `rgba(255,210,31,${0.2 + 0.12 * pulse})`); glow.addColorStop(1, 'rgba(255,210,31,0)');
-    ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(target.x, target.y, 78, 0, 7); ctx.fill();
-    ctx.strokeStyle = `rgba(255,230,120,${0.55 + pulse * 0.4})`; ctx.lineWidth = 4; ctx.setLineDash([9, 7]); ctx.lineDashOffset = -t * 24;
-    ctx.beginPath(); ctx.arc(target.x, target.y, radius, 0, 7); ctx.stroke(); ctx.setLineDash([]); ctx.lineDashOffset = 0;
-    ctx.fillStyle = '#ffd21f'; ctx.strokeStyle = '#17110a'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(target.x, target.y, 8, 0, 7); ctx.fill(); ctx.stroke();
-    ctx.font = 'bold 14px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-    ctx.lineWidth = 4; ctx.strokeStyle = '#09090c'; ctx.strokeText(tr('SAFEHOUSE'), target.x, target.y - radius - 8);
-    ctx.fillStyle = '#fff3b0'; ctx.fillText(tr('SAFEHOUSE'), target.x, target.y - radius - 8);
+  function drawStoryWorld(t, vis, world) {
+    const story = me && me.story, mission = story && S.STORY.missions[story.mission];
+    if (!story || story.status !== 'active' || !mission) return;
+    let targets = [], label = 'MISSION TARGET';
+    if (mission.target === 'safehouse' && map.storySafehouse) { targets = [map.storySafehouse]; label = 'SAFEHOUSE'; }
+    else if (mission.target === 'chop-shop') { targets = map.shops || []; label = 'CHOP SHOP'; }
+    else if (mission.target === 'crew') {
+      targets = (world && world.N || []).filter((n) => (n[4] & 8) && !(n[4] & 16) && !n[6]).map((n) => ({ x: n[1], y: n[2] }));
+      label = 'GANG MEMBER';
+    }
+    const pulse = 0.5 + 0.5 * Math.sin(t * 4.5);
+    for (const target of targets) {
+      if (!vis(target.x, target.y, 120)) continue;
+      const radius = 30 + pulse * 7;
+      const glow = ctx.createRadialGradient(target.x, target.y, 4, target.x, target.y, 72);
+      glow.addColorStop(0, `rgba(255,210,31,${0.2 + 0.12 * pulse})`); glow.addColorStop(1, 'rgba(255,210,31,0)');
+      ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(target.x, target.y, 72, 0, 7); ctx.fill();
+      ctx.strokeStyle = `rgba(255,230,120,${0.55 + pulse * 0.4})`; ctx.lineWidth = 4; ctx.setLineDash([9, 7]); ctx.lineDashOffset = -t * 24;
+      ctx.beginPath(); ctx.arc(target.x, target.y, radius, 0, 7); ctx.stroke(); ctx.setLineDash([]); ctx.lineDashOffset = 0;
+      ctx.fillStyle = '#ffd21f'; ctx.strokeStyle = '#17110a'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(target.x, target.y, 8, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.font = 'bold 14px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      ctx.lineWidth = 4; ctx.strokeStyle = '#09090c'; ctx.strokeText(tr(label), target.x, target.y - radius - 8);
+      ctx.fillStyle = '#fff3b0'; ctx.fillText(tr(label), target.x, target.y - radius - 8);
+    }
   }
 
   // champagne: the winner sprays it around for a few seconds
@@ -2432,10 +2465,9 @@
       case 'd': Audio.play('clunk', e[1], e[2]); break;
       case 'ra': raceEvent(e); break;
       case 'st': {
-        if (e[1] !== myId) break;
         const status = S.STORY.statusFromCode(e[3]), mission = S.STORY.missions[e[4]] || S.STORY.missions[1];
-        if (status === 'active') { midMsg = { txt: tr('STORY STARTED: {title}', { title: tr(mission.title) }), col: '#ffd21f', t: 3.2 }; Audio.play('ding'); }
-        else if (status === 'complete') { bigMsg = { txt: tr('MISSION COMPLETE'), col: '#ffd21f', t: 4.5 }; Audio.play('fanfare'); }
+        if (status === 'active') { midMsg = { txt: tr('STORY STARTED: {title}', { title: tr(mission.title) }), col: '#ffd21f', t: 3.2 }; Audio.play('ding'); Audio.announce('go'); }
+        else if (status === 'complete') { bigMsg = { txt: tr('MISSION COMPLETE'), col: '#ffd21f', t: 4.5 }; Audio.play('fanfare'); Audio.announce('victory'); }
         break;
       }
       case 'o': bigMsg = { txt: e[1] === myId ? 'YOU WIN!' : nm(e[1]) + ' WINS', col: '#ffd21f', t: 9.5 }; Audio.play('fanfare'); if (e[1] === myId) Audio.announce('win', 'Winner!'); break;
@@ -3321,8 +3353,112 @@
     return { P, C, PR, N };
   }
 
+  // ================================================================ city map
+  const gameTools = document.getElementById('game-tools');
+  const cityMapOverlay = document.getElementById('city-map-overlay');
+  const cityMapCanvas = document.getElementById('city-map-canvas');
+  const cityMapOpenButton = document.getElementById('city-map-open');
+  const cityMapCloseButton = document.getElementById('city-map-close');
+  let cityMapBase = null, cityMapBaseKey = '', cityMapLayout = null;
+  function buildCityMapBase() {
+    if (!map || !cityMapCanvas) return false;
+    const base = document.createElement('canvas');
+    base.width = cityMapCanvas.width; base.height = cityMapCanvas.height;
+    const g = base.getContext('2d');
+    g.fillStyle = '#0b1118'; g.fillRect(0, 0, base.width, base.height);
+    const tilePx = Math.min((base.width - 64) / map.w, (base.height - 64) / map.h);
+    const mw = tilePx * map.w, mh = tilePx * map.h, x0 = (base.width - mw) / 2, y0 = (base.height - mh) / 2;
+    cityMapLayout = { x: x0, y: y0, tilePx };
+    const colors = {
+      [T.WATER]: '#173b52', [T.BUILD]: '#393c47', [T.PAVE]: '#88887e', [T.ROAD]: '#4b4e55',
+      [T.FOREST]: '#24482e', [T.MARSH]: '#46533a', [T.GRASS]: '#63764a',
+    };
+    for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) {
+      g.fillStyle = colors[map.tiles[y * map.w + x]] || '#111820';
+      g.fillRect(x0 + x * tilePx, y0 + y * tilePx, tilePx + 0.35, tilePx + 0.35);
+    }
+    // Highlight the deliberate waterfront termini on the city overview as well as in the street artwork.
+    g.save(); g.strokeStyle = 'rgba(255,210,31,.95)'; g.lineWidth = Math.max(1.4, tilePx * 0.16);
+    for (const end of map.riverEnds || []) {
+      const cx = x0 + (end.x + 0.5) * tilePx, cy = y0 + (end.y + 0.5) * tilePx;
+      g.save(); g.translate(cx, cy); g.rotate((end.d || 0) * Math.PI / 2);
+      g.beginPath(); g.moveTo(tilePx * 0.08, -tilePx * 0.34); g.lineTo(tilePx * 0.08, tilePx * 0.34); g.stroke();
+      g.restore();
+    }
+    g.restore();
+    cityMapBase = base; cityMapBaseKey = `${map.seed}:${map.size}:${map.islands}`;
+    return true;
+  }
+  function drawCityMap() {
+    if (!cityMapOpen || !map || !cityMapCanvas) return;
+    const key = `${map.seed}:${map.size}:${map.islands}`;
+    if (!cityMapBase || cityMapBaseKey !== key) buildCityMapBase();
+    if (!cityMapBase || !cityMapLayout) return;
+    const g = cityMapCanvas.getContext('2d'), { x: x0, y: y0, tilePx } = cityMapLayout;
+    g.clearRect(0, 0, cityMapCanvas.width, cityMapCanvas.height); g.drawImage(cityMapBase, 0, 0);
+    const point = (x, y) => [x0 + (x / TILE) * tilePx, y0 + (y / TILE) * tilePx];
+    const target = (x, y) => {
+      const [px, py] = point(x, y);
+      g.save(); g.translate(px, py); g.rotate(Math.PI / 4);
+      g.fillStyle = '#ffd21f'; g.strokeStyle = '#17140b'; g.lineWidth = 2;
+      g.fillRect(-6, -6, 12, 12); g.strokeRect(-6, -6, 12, 12);
+      g.restore();
+    };
+    const story = me && me.story, mission = story && S.STORY.missions[story.mission];
+    if (story && story.status === 'active' && mission) {
+      if (mission.target === 'safehouse' && map.storySafehouse) target(map.storySafehouse.x, map.storySafehouse.y);
+      else if (mission.target === 'chop-shop') for (const shop of map.shops || []) target(shop.x, shop.y);
+    }
+    const view = interp() || snaps[snaps.length - 1] || { P: [], N: [] };
+    if (story && story.status === 'active' && mission && mission.target === 'crew') {
+      for (const n of view.N || []) if ((n[4] & 8) && !(n[4] & 16) && !n[6]) target(n[1], n[2]);
+    }
+    const marker = (x, y, color, r) => {
+      const [px, py] = point(x, y);
+      g.beginPath(); g.arc(px, py, r + 2, 0, Math.PI * 2); g.fillStyle = '#0b1118'; g.fill();
+      g.beginPath(); g.arc(px, py, r, 0, Math.PI * 2); g.fillStyle = color; g.fill();
+    };
+    let foundMe = false;
+    for (const player of view.P || []) {
+      const own = player[0] === myId; foundMe ||= own;
+      marker(player[1], player[2], own ? '#fff' : '#5ed9ff', own ? 5 : 4);
+    }
+    if (!foundMe) { const p = myPos(); if (p) marker(p.x, p.y, '#fff', 5); }
+  }
+  function setCityMap(open) {
+    if (!cityMapOverlay) return;
+    if (open) {
+      if (!joined || !map) return;
+      cityMapOpen = true; cityMapOverlay.hidden = false; drawCityMap();
+      if (cityMapCloseButton) cityMapCloseButton.focus({ preventScroll: true });
+      return;
+    }
+    cityMapOpen = false; cityMapOverlay.hidden = true;
+    if (joined && cityMapOpenButton) cityMapOpenButton.focus({ preventScroll: true });
+  }
+  if (cityMapOpenButton) cityMapOpenButton.onclick = () => setCityMap(true);
+  if (cityMapCloseButton) cityMapCloseButton.onclick = () => setCityMap(false);
+  setInterval(() => { if (cityMapOpen) drawCityMap(); }, 250);
+
   // ================================================================ camera & projection
   const cam = { x: 0, y: 0, h: 560, ppu: 1, sx: 0, sy: 0 };
+  const CAM_ZOOM_MIN = 0.75, CAM_ZOOM_DEFAULT = 1.15, CAM_ZOOM_MAX = 1.35;
+  const savedCamZoom = parseFloat(store.get('cc_cam_zoom'));
+  let camZoom = clamp(Number.isFinite(savedCamZoom) ? savedCamZoom : CAM_ZOOM_DEFAULT, CAM_ZOOM_MIN, CAM_ZOOM_MAX);
+  const zoomValueEl = document.getElementById('zoom-value');
+  function setCameraZoom(value) {
+    camZoom = clamp(value, CAM_ZOOM_MIN, CAM_ZOOM_MAX);
+    store.set('cc_cam_zoom', camZoom.toFixed(2));
+    if (zoomValueEl) zoomValueEl.textContent = `${Math.round(camZoom * 100)}%`;
+  }
+  setCameraZoom(camZoom);
+  const zoomInButton = document.getElementById('zoom-in'), zoomOutButton = document.getElementById('zoom-out');
+  if (zoomInButton) zoomInButton.onclick = () => setCameraZoom(camZoom + 0.1);
+  if (zoomOutButton) zoomOutButton.onclick = () => setCameraZoom(camZoom - 0.1);
+  cv.addEventListener('wheel', (e) => {
+    if (!joined || cityMapOpen || menuOpen) return;
+    e.preventDefault(); setCameraZoom(camZoom + (e.deltaY < 0 ? 0.06 : -0.06));
+  }, { passive: false });
   let camLook = { x: 0, y: 0 };
   function proj(x, y, z) {
     const f = cam.h / (cam.h - z);
@@ -3480,7 +3616,7 @@
     else if (deathCam) { fx = deathCam.x; fy = deathCam.y; }
     else { fx = cam.x || map.w * TILE / 2; fy = cam.y || map.h * TILE / 2; }
     const inHeli = pred.mode === 'car' && pred.c.t === S.HELI && pred.c.z > 20;
-    const targetH = inHeli ? 1250 : myBrawl ? 390 : 560 + clamp(speed / 520, 0, 1) * 380;
+    const targetH = (inHeli ? 1250 : myBrawl ? 390 : 560 + clamp(speed / 520, 0, 1) * 380) / camZoom;
     cam.h += (targetH - cam.h) * (1 - Math.exp(-dt * 2));
     camLook.x += (vx * 0.35 - camLook.x) * (1 - Math.exp(-dt * 3));
     camLook.y += (vy * 0.35 - camLook.y) * (1 - Math.exp(-dt * 3));
@@ -3554,7 +3690,7 @@
       }
     }
     drawRaceWorld(t, dt, vis);
-    drawStoryWorld(t, vis);
+    drawStoryWorld(t, vis, st);
     stepChampagne(dt);
     // pickups
     for (let i = 0; i < pkDefs.length; i++) {
@@ -4966,13 +5102,14 @@
       ctx.globalAlpha = 1;
       if (radioMsg.t <= 0) radioMsg = null;
     }
-    if (me.story && me.story.status === 'active' && map.storySafehouse) {
-      const pos = myPos(), distance = pos ? Math.round(Math.hypot(pos.x - map.storySafehouse.x, pos.y - map.storySafehouse.y)) : null;
-      const cardW = Math.min(W - 2 * pad, 330 * u), cardH = 48 * u, cardX = (W - cardW) / 2, cardY = H - 145 * u;
-      ctx.fillStyle = 'rgba(5,7,10,.76)'; rr(ctx, cardX, cardY, cardW, cardH, 8 * u); ctx.fill();
-      ctx.strokeStyle = 'rgba(255,210,31,.65)'; ctx.lineWidth = 1.5 * u; ctx.stroke();
-      txt('A PLACE TO START', W / 2, cardY + 15 * u, 14 * u, '#ffd21f', 'center');
-      txt(`${tr('SAFEHOUSE')} · ${distance == null ? '—' : `${distance} M`}`, W / 2, cardY + 34 * u, 15 * u, '#fff', 'center');
+    if (me.story && me.story.status === 'active') {
+      const mission = S.STORY.missions[me.story.mission] || S.STORY.missions[1];
+      const cardW = Math.min(W - 2 * pad, 460 * u), cardH = 58 * u, cardX = (W - cardW) / 2, cardY = H - 154 * u;
+      ctx.fillStyle = 'rgba(5,7,10,.8)'; rr(ctx, cardX, cardY, cardW, cardH, 8 * u); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,210,31,.68)'; ctx.lineWidth = 1.5 * u; ctx.stroke();
+      txt(tr('SHARED STORY PROGRESSION'), W / 2, cardY + 13 * u, 10 * u, '#aaa', 'center');
+      txt(tr(mission.title), W / 2, cardY + 31 * u, 15 * u, '#ffd21f', 'center');
+      txt(tr(mission.objective), W / 2, cardY + 49 * u, 12 * u, '#fff', 'center');
     }
     if (!me.al && game.st === 'play') txt(`RESPAWN IN ${me.rs}`, W / 2, H * 0.5, 26 * u, '#fff', 'center');
     if (pred.mode === 'ped' && performance.now() / 1000 % 1 < 2 && me.inv && me.inv.every((a) => !a)) txt('OUT OF AMMO: FISTS ONLY - FIND A CRATE', W / 2, H - 110 * u, 18 * u, '#ff9b9b', 'center');
@@ -5186,6 +5323,13 @@
       if (role === 'cop') {
         const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1700; bp.Q.value = 0.7;
         source.connect(bp); bp.connect(dst);
+      } else if (role === 'announcer') {
+        // Existing announcer clips get a restrained radio edge; no speech is generated or layered.
+        const shaper = ac.createWaveShaper(), curve = new Float32Array(256), drive = 1.35;
+        for (let i = 0; i < curve.length; i++) { const x = (i * 2) / (curve.length - 1) - 1; curve[i] = Math.tanh(x * drive) / Math.tanh(drive); }
+        shaper.curve = curve; shaper.oversample = '2x';
+        const radio = ac.createBiquadFilter(); radio.type = 'bandpass'; radio.frequency.value = 2300; radio.Q.value = 0.35;
+        source.connect(shaper); shaper.connect(radio); radio.connect(dst);
       } else source.connect(dst);
       const startAt = ac.currentTime + 0.02;
       source.onended = () => {

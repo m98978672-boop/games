@@ -103,7 +103,7 @@
   // the JavaScript engine, so a server and a browser would build different cities from the same seed.
   S.shuffle = (a, R) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; };
   // bumped with every release: a server still running older code builds a different city, so the page warns
-  S.VERSION = '2026.12.07f';
+  S.VERSION = '2026.12.07g';
   S.SEA = 15; // open water plus a six-tile wooded/wetland fringe around the city
   S.genMap = function (seed, o) {
     o = o || {};
@@ -502,7 +502,7 @@
       if (carSpots.length) { const s = carSpots[Math.floor(RB() * carSpots.length)]; tankSpot = { x: s.x, y: s.y, a: s.a }; }
     }
     return {
-      seed, size, islands, bridges, rail, ramps, riverEnds, helipads, tramps, shops, race, boats, tankSpot, storySafehouse, treeGrid, rampAt: new Map(ramps.map((r) => [r.y * W + r.x, r.d])), w: W, h: H, tiles, heights, buildings, trees, lots, spawns, pickupSpots, carSpots, cwSpots,
+      seed, size, islands, bridges, rail, ramps, riverEnds, riverEndAt: new Map(riverEnds.map((r) => [r.y * W + r.x, r.d])), helipads, tramps, shops, race, boats, tankSpot, storySafehouse, treeGrid, rampAt: new Map(ramps.map((r) => [r.y * W + r.x, r.d])), w: W, h: H, tiles, heights, buildings, trees, lots, spawns, pickupSpots, carSpots, cwSpots,
       roadCols, roadRows, districts: dn.slice(0, 9),
     };
   };

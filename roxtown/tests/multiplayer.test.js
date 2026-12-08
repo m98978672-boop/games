@@ -142,10 +142,12 @@ async function stopProcess(child) {
     assert.equal(pong.c, 12345);
 
     const storySnapshotPromise = nextMessage(first, (m) => m.t === 's' && m.ev.some((event) => event[0] === 'st' && event[1] === firstWorld.id), 'story transition snapshot');
+    const teammateStoryPromise = nextMessage(second, (m) => m.t === 's' && m.me && m.me.story && m.me.story.phase === 'free-roam', 'shared co-op story state');
     first.send(JSON.stringify({ t: 'a', a: 'I' }));
-    const storySnapshot = await storySnapshotPromise;
+    const [storySnapshot, teammateStory] = await Promise.all([storySnapshotPromise, teammateStoryPromise]);
     assert.equal(storySnapshot.me.story.phase, 'free-roam', 'the WebSocket action should advance the story phase');
-    console.log('RoxTown multiplayer smoke test passed (story transport, two WebSocket players, shared roster and snapshots).');
+    assert.equal(teammateStory.me.story.phase, 'free-roam', 'the same story progression should reach the friend in the online city');
+    console.log('RoxTown multiplayer smoke test passed (shared co-op story progression, two WebSocket players, roster and snapshots).');
   } catch (error) {
     error.message += `\nServer output:\n${output}`;
     throw error;

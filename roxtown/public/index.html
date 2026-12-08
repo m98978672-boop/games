@@ -216,6 +216,28 @@
   #touch .b { position:absolute; pointer-events:auto; width:64px; height:64px; border-radius:50%; background:rgba(255,255,255,.14);
     border:2px solid rgba(255,255,255,.35); color:#fff; font: 15px Impact, sans-serif; display:flex; align-items:center; justify-content:center; user-select:none; -webkit-user-select:none; touch-action:none; }
   #touch .b.on { background:rgba(255,210,31,.45); }
+  #game-tools { position:fixed; z-index:4; top:12px; right:12px; display:flex; flex-direction:column; align-items:flex-end; gap:6px; pointer-events:none; }
+  #game-tools[hidden] { display:none !important; }
+  #game-tools button { pointer-events:auto; min-width:44px; height:34px; padding:0 10px; border:1px solid rgba(255,210,31,.8); border-radius:6px; background:rgba(5,7,10,.78); color:#fff; font:700 12px system-ui,sans-serif; letter-spacing:.08em; cursor:pointer; box-shadow:0 2px 8px rgba(0,0,0,.45); }
+  #game-tools button:hover,#game-tools button:focus-visible { background:#ffd21f; color:#111; outline:2px solid #fff; outline-offset:2px; }
+  .zoom-control { display:flex; align-items:center; gap:4px; padding:3px; border:1px solid rgba(255,255,255,.28); border-radius:7px; background:rgba(5,7,10,.72); pointer-events:auto; }
+  .zoom-control button { min-width:34px !important; width:34px; height:30px !important; padding:0 !important; font-size:19px !important; }
+  #zoom-label { padding:0 3px; color:#ddd; font:700 10px system-ui,sans-serif; letter-spacing:.08em; }
+  #zoom-value { min-width:32px; color:#ffd21f; font:600 10px system-ui,sans-serif; text-align:center; }
+  #city-map-overlay { position:fixed; inset:0; z-index:9; display:flex; align-items:center; justify-content:center; padding:12px; box-sizing:border-box; background:rgba(0,0,0,.86); font-family:system-ui,sans-serif; }
+  #city-map-overlay[hidden] { display:none !important; }
+  .city-map-panel { display:flex; flex-direction:column; gap:10px; width:min(1000px,96vw); max-height:96vh; box-sizing:border-box; padding:14px; border:2px solid var(--yel); background:rgba(10,12,17,.98); box-shadow:0 18px 70px #000; }
+  .city-map-head { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  .city-map-head h2 { margin:0; color:var(--yel); font:900 clamp(22px,4vw,34px)/1 Impact,'Arial Black',sans-serif; letter-spacing:.08em; }
+  .city-map-head button { padding:7px 12px; border:1px solid #777; border-radius:4px; background:#1b1d22; color:#fff; font:700 12px system-ui,sans-serif; cursor:pointer; }
+  #city-map-canvas { display:block; width:100%; height:auto; max-height:calc(91vh - 110px); object-fit:contain; border:1px solid #3b424c; background:#0b1118; }
+  .city-map-legend { display:flex; justify-content:center; flex-wrap:wrap; gap:18px; color:#ddd; font:600 12px system-ui,sans-serif; }
+  .city-map-legend span { display:inline-flex; align-items:center; gap:6px; }
+  .city-map-legend i { display:inline-block; width:10px; height:10px; border-radius:50%; background:#fff; box-shadow:0 0 8px currentColor; }
+  .city-map-legend .you { color:#fff; background:#fff; }
+  .city-map-legend .friends { color:#5ed9ff; background:#5ed9ff; }
+  .city-map-legend .target { color:#ffd21f; background:#ffd21f; border-radius:2px; transform:rotate(45deg); }
+  #city-map-hint { margin:0; text-align:center; color:#888; font:11px system-ui,sans-serif; }
   #story-cinema { position:fixed; inset:0; z-index:75; display:flex; align-items:center; justify-content:center; overflow:hidden; color:#fff; background:#03040a; font-family:system-ui,sans-serif; }
   #story-cinema[hidden] { display:none !important; }
   #story-cinema.show { display:flex; }
@@ -261,6 +283,18 @@
 </head>
 <body>
 <canvas id="game"></canvas>
+<div id="game-tools" hidden>
+  <button id="city-map-open" data-i18n-aria="CITY MAP" aria-label="CITY MAP">CITY MAP</button>
+  <div class="zoom-control"><button id="zoom-out" data-i18n-aria="ZOOM OUT" aria-label="ZOOM OUT">−</button><span id="zoom-label">ZOOM</span><span id="zoom-value">100%</span><button id="zoom-in" data-i18n-aria="ZOOM IN" aria-label="ZOOM IN">+</button></div>
+</div>
+<div id="city-map-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="city-map-title">
+  <section class="city-map-panel">
+    <header class="city-map-head"><h2 id="city-map-title">CITY MAP</h2><button id="city-map-close" data-i18n-aria="CLOSE MAP" aria-label="CLOSE MAP">CLOSE MAP</button></header>
+    <canvas id="city-map-canvas" width="1000" height="620" aria-label="CITY MAP" data-i18n-aria="CITY MAP"></canvas>
+    <div class="city-map-legend"><span><i class="you"></i>YOU</span><span><i class="friends"></i>FRIENDS</span><span><i class="target"></i>MISSION TARGET</span></div>
+    <p id="city-map-hint">G / ESC TO CLOSE THE MAP</p>
+  </section>
+</div>
 <div id="story-cinema" hidden role="dialog" aria-modal="true" aria-live="polite" aria-label="RoxTown story introduction">
   <div class="story-bg" aria-hidden="true">
     <div class="story-glow"></div><div class="story-skyline far"></div><div class="story-windows"></div><div class="story-skyline near"></div>
@@ -424,11 +458,11 @@
       <label class="fsl" for="uilang">UI LANGUAGE</label>
       <select id="uilang" aria-label="UI language" data-i18n-aria="UI LANGUAGE" data-i18n-ignore></select>
       <button id="copyinvite" class="infobtn">Copy invite link</button>
-      <span class="credit">Voices: original English + Russian AI dub · v<span id="ver">2026.12.07f</span></span>
+      <span class="credit">Voices: original English + Russian AI dub · v<span id="ver">2026.12.07g</span></span>
     </div>
     <div class="keys" id="keys" hidden>
       <b>Arrows</b> move / drive · <b>Ctrl</b> fire · <b>Space</b> jump, or handbrake in a car<br>
-      <b>Enter</b> get in/out of car · <b>Z / X</b> switch weapon, car weapons too · <b>H</b> horn · <b>R</b> next radio station · <b>K</b> radio on/off · <b>N</b> time of day<br>
+      <b>Enter</b> get in/out of car · <b>Z / X</b> switch weapon, car weapons too · <b>H</b> horn · <b>R</b> next radio station · <b>K</b> radio on/off · <b>N</b> time of day · <b>G</b> city map · <b>+ / −</b> camera zoom<br>
       <b>Esc</b> menu &amp; scores (hold it to leave fullscreen) · <b>Tab + ← →</b> turn the turret (tank, boat, fire truck) · <b>T</b> chat · <b>M</b> mute<br>
       Keep stealing the same car back and forth and it ends in a <b>fist fight</b>: best of three rounds
     </div>
@@ -449,6 +483,7 @@
       <button id="mRadio"></button>
       <button id="mTod"></button>
       <button id="mStory">START STORY MISSION</button>
+      <button id="mMap">CITY MAP</button>
       <button id="mPolice"></button>
       <button id="mFull">FULL SCREEN</button>
       <button id="mRestart" class="danger">RESTART MATCH</button>
@@ -483,6 +518,8 @@
         <dt><kbd>R</kbd></dt><dd>Next radio station</dd>
         <dt><kbd>K</kbd></dt><dd>Radio on / off</dd>
         <dt><kbd>N</kbd></dt><dd>Day / night / cycle</dd>
+        <dt><kbd>G</kbd></dt><dd>City map</dd>
+        <dt><kbd>+</kbd> / <kbd>−</kbd></dt><dd>Camera zoom</dd>
         <dt><kbd>M</kbd></dt><dd>Mute</dd>
         <dt><kbd>T</kbd></dt><dd>Chat</dd>
         <dt><kbd>Esc</kbd></dt><dd>This menu</dd>
@@ -517,15 +554,15 @@
 <div id="touch"></div>
 <div id="engine-badge-host" class="engine-hud-slot" data-engine-badge></div>
 <script>window.CC_SERVER_TRANSPORT = false;</script>
-<script src="voices.js?v=2026.12.07f"></script>
-<script src="voices-ru.js?v=2026.12.07f"></script>
-<script src="i18n.js?v=2026.12.07f"></script>
-<script src="../shared/shared.js?v=2026.12.07f"></script>
-<script src="../shared/story.js?v=2026.12.07f"></script>
-<script src="../shared/fight.js?v=2026.12.07f"></script>
-<script src="../shared/game.js?v=2026.12.07f"></script>
-<script src="room.js?v=2026.12.07f"></script>
-<script src="client.js?v=2026.12.07f"></script>
+<script src="voices.js?v=2026.12.07g"></script>
+<script src="voices-ru.js?v=2026.12.07g"></script>
+<script src="i18n.js?v=2026.12.07g"></script>
+<script src="../shared/shared.js?v=2026.12.07g"></script>
+<script src="../shared/story.js?v=2026.12.07g"></script>
+<script src="../shared/fight.js?v=2026.12.07g"></script>
+<script src="../shared/game.js?v=2026.12.07g"></script>
+<script src="room.js?v=2026.12.07g"></script>
+<script src="client.js?v=2026.12.07g"></script>
 <script src="../shared/engine-bootstrap.js" defer></script>
 </body>
 </html>
