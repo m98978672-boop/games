@@ -15,6 +15,7 @@ assert.ok(target, 'the test city should contain a regular vehicle');
 const carSpec = S.CARS[target.t], front = { x: target.x + Math.cos(target.a) * carSpec.len * 0.42, y: target.y + Math.sin(target.a) * carSpec.len * 0.42 };
 game._damageCar(target.id, 3, 0, { ...front, kind: 'shot', strength: 3 });
 assert.equal(target.dmgParts[0] & 3, 1, 'a front impact should persist on the front damage zone');
+assert.ok(target.dmgParts.every((part) => part < 36), 'damage variants should fit the room snapshot’s existing one-character base-36 packing');
 game.step(); game.step();
 const hitSnap = snapshots.at(-1), hitRow = hitSnap.C.find((r) => r[0] === target.id);
 assert.deepEqual(hitRow[14], target.dmgParts, 'full snapshots should synchronize persistent per-part damage');
