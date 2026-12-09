@@ -26,12 +26,18 @@ assert.deepEqual(repeatA, repeatB, 'store locations and IDs should be determinis
 
 const seed = 20261207;
 const game = S.createGame({ seed, mapSize: 0, islands: 0, bots: 0, peds: 0, traffic: 0, police: false });
+for (const car of game.cars.values()) if (car.t <= 7) {
+  assert.equal(car.cws.some((ammo) => ammo > 0), false, 'ordinary street cars must not spawn with random vehicle weapons');
+  assert.equal(car.up & S.UP.ARMED, 0, 'ordinary street cars must not spawn with a mounted-weapon upgrade');
+}
 const received = [];
 const connection = game.connect((message) => received.push(JSON.parse(message)));
 connection.message({ t: 'j', n: 'StoreTester' });
 for (let i = 0; i < 24; i++) game.step();
 const player = connection.player;
 assert.ok(player.alive && player.ped, 'a joined player should spawn before using stores');
+assert.ok(player.inv.every((amount) => amount === 0), 'free-roam players must buy their first firearm instead of spawning with a free pistol');
+assert.equal(player.w, S.FISTS, 'a new free-roam player starts unarmed with fists');
 assert.equal(player.cash, 1800, 'new players receive a spendable wallet separate from score');
 assert.equal(player.score, 0, 'initial cash must not be folded into match score');
 
@@ -91,10 +97,13 @@ const armory = game.map.stores.find((store) => store.type === 'armory');
 enter(armory);
 const pistolAmmo = player.inv[0];
 connection.message({ t: 'a', a: '0' });
-assert.equal(player.inv[0], pistolAmmo + 80, 'the armory delivers the listed pistol ammunition');
-assert.equal(player.cash, 1325, 'ammunition is charged to the separate cash balance');
+assert.equal(player.inv[0], pistolAmmo + 80, 'buying the pistol supplies its weapon and the listed rounds');
+assert.equal(player.w, 0, 'buying a weapon equips it immediately');
+assert.equal(player.cash, 1325, 'the pistol purchase is charged to the separate cash balance');
 const armoryItems = S.STORE_CATALOG.armory;
-assert.equal(armoryItems.length, 9, 'the armory should sell ammunition for all nine on-foot weapons');
+assert.equal(armoryItems.length, 9, 'the armory should sell all nine on-foot weapons');
+assert.ok(armoryItems.every((item) => item.kind === 'weapon'), 'armory entries must be weapon purchases, not ammo-only items');
+assert.deepEqual(armoryItems.map((item) => item.name === 'DUAL PISTOLS' ? 'DUAL PISTOL' : item.name), S.WEAPONS.map((weapon) => weapon.name), 'armory entries should name every weapon in slots 0 through 8');
 assert.deepEqual(armoryItems.map((item) => item.weapon), S.WEAPONS.map((_, index) => index), 'armory entries should cover weapon slots 0 through 8 in order');
 player.cash = 12000;
 for (let index = 1; index < armoryItems.length; index++) {
