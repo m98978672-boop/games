@@ -23,6 +23,14 @@
 html,body{margin:0;height:100%;background:#0d0b09;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;text-size-adjust:100%;-webkit-text-size-adjust:100%;font-family:'Barlow Condensed','Roboto Condensed','Arial Narrow',sans-serif;color:var(--txt)}
 button{font-family:inherit;color:inherit;border:0;padding:0;margin:0;background:none;cursor:pointer}
 #app{position:fixed;left:0;top:0;width:100%;height:100%;overflow:hidden;background:#0d0b09}
+#orientationNotice{position:absolute;z-index:1000;inset:0;display:flex;align-items:center;justify-content:center;padding:calc(24px + var(--st)) calc(22px + var(--sr)) calc(24px + var(--sb)) calc(22px + var(--sl));background:radial-gradient(ellipse at 50% 28%,#302a1e 0,#17130f 55%,#0d0b09 100%);text-align:center}
+.orientationCard{width:min(100%,430px);padding:clamp(22px,calc(var(--vw)*6),36px);border:1px solid rgba(240,173,58,.36);border-radius:18px;background:linear-gradient(180deg,rgba(55,49,40,.94),rgba(34,30,25,.96));box-shadow:0 18px 60px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.08)}
+.orientationMark{display:block;width:clamp(68px,calc(var(--vw)*20),92px);height:auto;margin:0 auto 22px;color:var(--amber)}
+#orientationTitle{margin:0;color:#f3ead7;font-weight:700;font-size:clamp(1.45rem,calc(var(--vw)*7),2.25rem);line-height:1.02;letter-spacing:.025em}
+#orientationNotice p{margin:14px 0 0;color:#d8cfbd;font-weight:500;font-size:clamp(1rem,calc(var(--vw)*4.5),1.3rem);line-height:1.3}
+#orientationAction{width:min(100%,290px);height:52px;margin-top:22px;font-size:clamp(1.05rem,calc(var(--vw)*4.5),1.25rem)}
+#orientationNotice .orientationHint{margin-top:16px;color:#c2b9a9;font-size:clamp(.875rem,calc(var(--vw)*3.7),1.05rem);line-height:1.25}
+#orientationAction:focus-visible{outline:3px solid #fff2d5;outline-offset:4px}
 #game{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
 #hud{position:absolute;inset:0;pointer-events:none}
 .pe{pointer-events:auto}
@@ -46,20 +54,25 @@ button{font-family:inherit;color:inherit;border:0;padding:0;margin:0;background:
 .chip{height:calc(var(--u)*7);padding:0 calc(var(--u)*2.6);border:calc(var(--u)*.6) solid var(--ink);border-radius:calc(var(--u)*1.4);background:linear-gradient(180deg,var(--plateA),var(--plateB));color:#2a2520;font-weight:700;font-size:calc(var(--u)*4);display:flex;align-items:center;white-space:nowrap}
 /* toasts */
 #toasts{position:absolute;left:50%;top:calc(var(--u)*15.5);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:calc(var(--u)*1.2)}
-.toast{padding:calc(var(--u)*1.2) calc(var(--u)*3);border:calc(var(--u)*.5) solid var(--ink);border-radius:calc(var(--u)*1.4);background:rgba(232,225,211,.7);color:#2a2520;font-weight:700;font-size:calc(var(--u)*4);white-space:nowrap;transition:opacity .4s,transform .4s; backdrop-filter:blur(2px)}
+.toast{padding:calc(var(--u)*1.2) calc(var(--u)*3);border:calc(var(--u)*.5) solid var(--ink);border-radius:calc(var(--u)*1.4);background:rgba(232,225,211,.7);color:#2a2520;font-weight:700;font-size:calc(var(--u)*4);max-width:calc(100vw - var(--u)*8);white-space:normal;overflow-wrap:anywhere;text-align:center;transition:opacity .4s,transform .4s;backdrop-filter:blur(2px)}
 .toast.warn{background:rgba(246,196,92,.7)}
+#soilStatus{position:absolute;z-index:3;left:50%;bottom:calc(var(--u)*34 + var(--sb));transform:translateX(-50%);display:flex;align-items:center;gap:calc(var(--u)*2);min-width:calc(var(--u)*58);max-width:calc(var(--vw)*55);padding:calc(var(--u)*1.2) calc(var(--u)*2.4);border:calc(var(--u)*.6) solid var(--ink);border-radius:calc(var(--u)*1.6);background:rgba(42,37,32,.94);color:#f3ead7;box-shadow:0 calc(var(--u)*.8) 0 rgba(0,0,0,.35);pointer-events:none}
+#soilStatusText{flex:0 0 auto;color:#f6c25b;font-size:calc(var(--u)*3.7);font-weight:700;letter-spacing:.04em;white-space:nowrap}
+.soilMeter{position:relative;flex:1 1 auto;min-width:calc(var(--u)*18);height:calc(var(--u)*2.6);border:calc(var(--u)*.45) solid var(--ink);border-radius:calc(var(--u)*.9);background:#1c1a17;overflow:hidden}
+#soilFill{display:block;width:0;height:100%;border-radius:inherit;background:linear-gradient(90deg,#e9b949,#e8725a);transition:width .16s linear}
+
 .toast.bad{background:rgba(222,104,80,.7);color:#2a0c05}
 .toast.good{background:rgba(160,214,120,.7);color:#14260a}
 .toast.out{opacity:0;transform:translateY(calc(var(--u)*-2))}
 /* fork card */
-#fork{position:absolute;left:calc(var(--u)*2.5 + var(--sl));top:calc(var(--u)*22 + var(--st));padding:calc(var(--u)*1.6) calc(var(--u)*1.8);border:calc(var(--u)*.6) solid var(--ink);border-radius:calc(var(--u)*2);background:linear-gradient(180deg,#4d4a43,#34312c);box-shadow:0 calc(var(--u)*1) 0 rgba(0,0,0,.35);max-width:calc(var(--vw)*96)}
-#fork .ttl{font-weight:700;font-size:calc(var(--u)*3.9);margin:0 0 calc(var(--u)*1.2) calc(var(--u)*.6);color:#f0e8d8}
-#fork .ttl small{font-weight:500;color:#cfc6b4;margin-left:calc(var(--u)*1.5)}
-#fork .opts{display:flex;flex-wrap:wrap;gap:calc(var(--u)*1.4);max-width:calc(var(--u)*142)}
-.fo{width:calc(var(--u)*29);text-align:left;padding:calc(var(--u)*1.2) calc(var(--u)*1.8);border:calc(var(--u)*.6) solid var(--ink);border-radius:calc(var(--u)*1.6);background:linear-gradient(180deg,var(--plateA),var(--plateB));color:#2a2520}
-.fo b{display:block;font-size:calc(var(--u)*4.0);font-weight:700;line-height:1.05}
-.fo span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:calc(var(--u)*2.95);font-weight:500;line-height:1.15;color:#4a443b}
-.fo em{display:block;font-style:normal;font-weight:700;font-size:calc(var(--u)*3.2);color:#6b4a14}
+#fork{position:absolute;z-index:4;left:calc(var(--u)*2.5 + var(--sl));top:calc(var(--u)*22 + var(--st));padding:calc(var(--u)*1.6) calc(var(--u)*1.8);border:calc(var(--u)*.6) solid var(--ink);border-radius:calc(var(--u)*2);background:linear-gradient(180deg,#4d4a43,#34312c);box-shadow:0 calc(var(--u)*1) 0 rgba(0,0,0,.35);max-width:calc(var(--vw)*96);max-height:calc(100% - var(--u)*58 - var(--st) - var(--sb));overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+#fork .ttl{max-width:100%;min-width:0;font-weight:700;font-size:calc(var(--u)*3.9);margin:0 0 calc(var(--u)*1.2) calc(var(--u)*.6);color:#f0e8d8;white-space:normal;overflow-wrap:anywhere;word-break:break-word}
+#fork .ttl small{display:block;max-width:100%;font-weight:500;color:#cfc6b4;margin-left:0;white-space:normal;overflow-wrap:anywhere;word-break:break-word}
+#fork .opts{display:flex;flex-wrap:wrap;align-items:stretch;gap:calc(var(--u)*1.4);max-width:calc(var(--u)*142);min-width:0}
+.fo{width:calc(var(--u)*29);max-width:100%;min-width:0;text-align:left;padding:calc(var(--u)*1.2) calc(var(--u)*1.8);border:calc(var(--u)*.6) solid var(--ink);border-radius:calc(var(--u)*1.6);background:linear-gradient(180deg,var(--plateA),var(--plateB));color:#2a2520;overflow-wrap:anywhere;word-break:break-word;white-space:normal;touch-action:pan-y}
+.fo b{display:block;max-width:100%;font-size:calc(var(--u)*4.0);font-weight:700;line-height:1.05;white-space:normal;overflow-wrap:anywhere;word-break:break-word}
+.fo span{display:block;max-width:100%;margin-top:calc(var(--u)*.45);font-size:calc(var(--u)*2.95);font-weight:500;line-height:1.18;color:#4a443b;white-space:normal;overflow-wrap:anywhere;word-break:break-word}
+.fo em{display:block;max-width:100%;font-style:normal;font-weight:700;font-size:calc(var(--u)*3.2);color:#6b4a14;white-space:normal;overflow-wrap:anywhere;word-break:break-word}
 .fo.secret{background:linear-gradient(180deg,#d6e6f0,#a9c1cf)}
 .fo.sel{outline:calc(var(--u)*.8) solid var(--amber)}
 /* bottom */
@@ -253,6 +266,7 @@ button{font-family:inherit;color:inherit;border:0;padding:0;margin:0;background:
     <button id="bMap" class="btn light pe">Map</button>
   </div>
   <div id="toasts"></div>
+  <div id="soilStatus" hidden role="status" aria-live="polite"><span id="soilStatusText">SINKING</span><div class="soilMeter" aria-hidden="true"><i id="soilFill"></i></div></div>
   <div id="fork" class="pe" hidden><div class="ttl"><span id="forkTtl">Junction ahead</span><small id="forkSub"></small></div><div class="opts" id="forkOpts"></div></div>
   <div id="act" class="pe" hidden><button id="bAct" class="btn amber">Unload</button></div>
   <div id="bottom">
@@ -277,6 +291,20 @@ button{font-family:inherit;color:inherit;border:0;padding:0;margin:0;background:
   <div id="gBottom" class="pe"><div id="gTabs"></div><div id="gCards"></div></div>
 </div>
 <div id="ov"></div>
+<div id="orientationNotice" hidden role="dialog" aria-modal="true" aria-labelledby="orientationTitle" aria-describedby="orientationCopy orientationHint">
+  <div class="orientationCard">
+    <svg class="orientationMark" viewBox="0 0 96 96" fill="none" aria-hidden="true">
+      <path d="M24 27a34 34 0 0 1 48-8" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>
+      <path d="m63 12 11 6-8 9" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+      <rect x="32" y="25" width="31" height="52" rx="6" stroke="#f3ead7" stroke-width="4"/>
+      <path d="M44 68h7" stroke="#f3ead7" stroke-width="3" stroke-linecap="round"/>
+    </svg>
+    <h1 id="orientationTitle">Zimnik is built for landscape</h1>
+    <p id="orientationCopy">Turn your phone sideways to play.</p>
+    <button id="orientationAction" class="btn amber" type="button" aria-describedby="orientationHint">Try landscape</button>
+    <p class="orientationHint" id="orientationHint">If the screen stays upright, rotate the phone manually.</p>
+  </div>
+</div>
 </div>
 <script>(function(global,factory){typeof exports==="object"&&typeof module!=="undefined"?factory(exports):typeof define==="function"&&define.amd?define(["exports"],factory):(global=typeof globalThis!=="undefined"?globalThis:global||self,factory(global.planck={}))})(this,function(exports2){"use strict";
 /**
@@ -356,27 +384,52 @@ const store = {
   load() { try { this.data = JSON.parse(localStorage.getItem(this.key) || '{}'); } catch (e) { this.data = {}; } return this.data; },
   save() { try { localStorage.setItem(this.key, JSON.stringify(this.data)); } catch (e) { } },
 };
-// landscape layout box; when the page is portrait (e.g. inside an app that won't rotate) the whole game is rotated 90°
-const VIEW = { w: 800, h: 360, rot: false };
+// Zimnik's controls are designed for landscape. Keep portrait browsers upright
+// and show an orientation prompt instead of rotating the entire interface.
+const VIEW = { w: 800, h: 360, rot: false, portrait: false };
 function layoutView() {
   const vv = window.visualViewport;
   const iw = vv && vv.width > 0 ? vv.width : window.innerWidth;
   const ih = vv && vv.height > 0 ? vv.height : window.innerHeight;
-  const rot = ih > iw * 1.05;
-  VIEW.rot = rot; VIEW.w = rot ? ih : iw; VIEW.h = rot ? iw : ih;
+  const portrait = ih > iw * 1.05;
+  VIEW.rot = false; VIEW.portrait = portrait; VIEW.w = iw; VIEW.h = ih;
   const root = document.documentElement;
   if (root && root.style) {
     root.style.setProperty('--vw', (VIEW.w / 100).toFixed(3) + 'px');
     root.style.setProperty('--vh', (VIEW.h / 100).toFixed(3) + 'px');
+    root.style.setProperty('--u', Math.min(VIEW.h / 100, VIEW.w / 190).toFixed(3) + 'px');
   }
   const app = document.getElementById('app');
   if (app) {
-    app.classList.toggle('rot', rot);
+    app.classList.toggle('rot', false);
+    app.classList.toggle('portrait', portrait);
     app.style.width = VIEW.w + 'px'; app.style.height = VIEW.h + 'px';
-    app.style.transformOrigin = '0 0';
-    app.style.transform = rot ? 'translateX(' + iw + 'px) rotate(90deg)' : '';
+    app.style.transformOrigin = '0 0'; app.style.transform = '';
+  }
+  const notice = document.getElementById('orientationNotice');
+  if (notice) {
+    const wasHidden = notice.hidden;
+    notice.hidden = !portrait;
+    if (portrait && wasHidden) {
+      const action = document.getElementById('orientationAction');
+      if (action && action.focus) { try { action.focus({ preventScroll: true }); } catch (_) { action.focus(); } }
+    }
+  }
+  for (const id of ['game', 'hud', 'garage', 'ov']) {
+    const el = document.getElementById(id);
+    if (el) el.inert = portrait;
   }
   return VIEW;
+}
+async function requestLandscape() {
+  const app = document.getElementById('app');
+  try {
+    if (app && app.requestFullscreen && !document.fullscreenElement) await app.requestFullscreen();
+  } catch (_) { }
+  try {
+    if (typeof screen !== 'undefined' && screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape');
+  } catch (_) { }
+  layoutView();
 }
 // fraction (0 = bottom, 1 = top) of a pointer along an element's own vertical axis, rotation-aware
 function fracUp(el, e) {
@@ -1104,6 +1157,11 @@ const I18N = (() => {
     ['HILLS', 'ХОЛМЫ', 'ПАГОРБИ', 'ПАГОРКІ', 'WZGÓRZA', 'KOPCE', 'KOPCE', 'ХЪЛМОВЕ', 'БРДА', 'BRDA', 'BRDA', 'BRDA', 'HRIBI', 'РИДОВИ'],
     ['ICE XING', 'ЛЕДОВАЯ ПЕРЕПРАВА', 'КРИЖАНА ПЕРЕПРАВА', 'ЛЯДОВАЯ ПЕРАПРАВА', 'PRZEPRAWA LODOWA', 'LEDOVÝ PŘEJEZD', 'ĽADOVÝ PREJAZD', 'ЛЕДЕН ПРЕХОД', 'ЛЕДЕНИ ПРЕЛАЗ', 'LEDENI PRELAZ', 'LEDENI PRIJELAZ', 'LEDENI PRELAZ', 'LEDENI PREHOD', 'ЛЕДЕН ПРЕМИН'],
     ['QRIDGE', 'КАРЬЕРНЫЙ ХРЕБЕТ', 'КАР’ЄРНИЙ ХРЕБЕТ', 'КАР’ЕРНЫ ХРЫБЕТ', 'GRZBIET KAMIENIOŁOMU', 'LOMOVÝ HŘEBEN', 'LOMOVÝ HREBEŇ', 'КАРИЕРЕН ХРЕБЕТ', 'КАМЕНОЛОМСКИ ГРЕБЕН', 'KAMENOLOMSKI GREBEN', 'KAMENOLOMSKI GREBEN', 'KAMENOLOMSKI GREBEN', 'KAMNOLOMSKI GREBEN', 'КАМЕНОЛОМСКИ ГРЕБЕН'],
+    ['Zimnik is built for landscape', 'Zimnik рассчитан на альбомную ориентацию', 'Zimnik створено для альбомної орієнтації', 'Zimnik створаны для альбомнай арыентацыі', 'Zimnik jest przeznaczony do widoku poziomego', 'Zimnik je navržený pro režim na šířku', 'Zimnik je navrhnutý pre režim na šírku', 'Zimnik е създадена за хоризонтален режим', 'Zimnik је направљен за водоравни приказ', 'Zimnik je napravljen za vodoravni prikaz', 'Zimnik je osmišljen za vodoravni prikaz', 'Zimnik je napravljen za vodoravni prikaz', 'Zimnik je zasnovan za ležeči način', 'Zimnik е создаден за хоризонтален приказ'],
+    ['Turn your phone sideways to play.', 'Поверните телефон горизонтально, чтобы играть.', 'Поверніть телефон горизонтально, щоб грати.', 'Павярніце тэлефон гарызантальна, каб гуляць.', 'Obróć telefon poziomo, aby zagrać.', 'Otoč telefon na šířku a můžeš hrát.', 'Otoč telefón na šírku a môžeš hrať.', 'Завъртете телефона хоризонтално, за да играете.', 'Окрените телефон водоравно да бисте играли.', 'Okrenite telefon vodoravno da biste igrali.', 'Okrenite telefon vodoravno da biste igrali.', 'Okrenite telefon vodoravno da biste igrali.', 'Obrnite telefon vodoravno, da lahko igrate.', 'Завртете го телефонот хоризонтално за да играте.'],
+    ['Try landscape', 'Перейти в альбомный режим', 'Увімкнути альбомний режим', 'Перайсці ў альбомны рэжым', 'Przejdź do widoku poziomego', 'Zkusit režim na šířku', 'Skúsiť režim na šírku', 'Опитай хоризонтален режим', 'Пробај водоравни приказ', 'Pokušaj vodoravni prikaz', 'Pokušaj vodoravni prikaz', 'Pokušaj vodoravni prikaz', 'Poskusi ležeči način', 'Пробај хоризонтален приказ'],
+    ['If the screen stays upright, rotate the phone manually.', 'Если экран не повернётся сам, поверните телефон вручную.', 'Якщо екран не повернеться сам, поверніть телефон вручну.', 'Калі экран не павернецца сам, павярніце тэлефон уручную.', 'Jeśli ekran się nie obróci, obróć telefon ręcznie.', 'Pokud se obraz neotočí, otoč telefon ručně.', 'Ak sa obraz neotočí, otoč telefón ručne.', 'Ако екранът не се завърти сам, завъртете телефона ръчно.', 'Ако се екран не окрене, окрените телефон ручно.', 'Ako se ekran ne okrene, okrenite telefon ručno.', 'Ako se zaslon ne okrene, zakrenite telefon ručno.', 'Ako se ekran ne okrene, okrenite telefon ručno.', 'Če se zaslon ne obrne, telefon obrnite ročno.', 'Ако екранот не се ротира сам, завртете го телефонот рачно.'],
+    ['SINKING', 'ЗАРЫВАЕТСЯ', 'ЗАРИВАЄТЬСЯ', 'ЗАРЫВАЕЦЦА', 'ZAPADA SIĘ', 'ZAPADÁ SE', 'ZAPADÁ SA', 'ЗАТЪВА', 'ТОНЕ', 'TONE', 'PROPADA', 'PROPADA', 'TONE', 'ТОНЕ'],
   ];
 
   const byLocale = Object.fromEntries(ids.map(id => [id, Object.create(null)]));
@@ -1825,6 +1883,7 @@ const SURF = [
   { id: 'mud', name: 'Mud', mu: 0.27, soft: 0.34, uneven: 0.62, roll: 0.058, band: 0.34 },
 ];
 const DB = 32; // decor bucket width (m)
+const TERRAIN_CHUNK = 24, TERRAIN_PAD = 1.5; // terrain cache width and its sample/height margin
 
 function trap(u, a) { // trapezoid-slope easing: 0..1, max slope = 1/(1-a)
   const s = 1 / (1 - a);
@@ -1840,18 +1899,19 @@ function stepsFn(t, n, r) {
 class Course {
   constructor(seed) {
     this.seed = seed; this.X0 = 0;
-    this.y = []; this.s = []; this.soft = []; this.under = []; this.vis = []; this.bot = [];
+    this.y = []; this.s = []; this.soft = []; this.under = []; this.vis = []; this.bot = []; this.rut = [];
     this.decor = []; this.buckets = new Map(); this.dn = 0; this.drm = 0;
     this.marks = {}; this.cur = 0;
     this.solids = []; this.bgZones = []; this.zones = []; this.legs = [];
     this.vers = []; this.ver = 0; this.dirtyFrom = 0;
+    this.localVers = new Map(); this.localStamp = null; this.localVersion = 0; this.localDirty = [];
   }
   get n() { return this.y.length; }
   get x() { return this.X0 + (this.y.length - 1) * DX; }
   get xEnd() { return this.x; }
-  start(y) { this.y = [y]; this.s = [S_RUTS]; this.soft = [0.06]; this.under = [0]; this.vis = [NaN]; this.bot = [0]; this.cur = y; }
+  start(y) { this.y = [y]; this.s = [S_RUTS]; this.soft = [0.06]; this.under = [0]; this.vis = [NaN]; this.bot = [0]; this.rut = [0]; this.localVers.clear(); this.localStamp = null; this.localVersion = 0; this.localDirty = []; this.cur = y; }
   // bot: 1 where deep snow has no firm base within a tyre's reach (only on the most hidden roads)
-  push(y, s, soft, under, vis, bot) { this.y.push(y); this.s.push(s); this.soft.push(soft); this.under.push(under || 0); this.vis.push(vis === undefined ? NaN : vis); this.bot.push(bot || 0); this.cur = y; }
+  push(y, s, soft, under, vis, bot) { this.y.push(y); this.s.push(s); this.soft.push(soft); this.under.push(under || 0); this.vis.push(vis === undefined ? NaN : vis); this.bot.push(bot || 0); this.rut.push(0); this.cur = y; }
   sec(len, dy, surf, o) {
     o = o || {};
     const steps = Math.round(len / DX), y0 = this.cur, x0 = this.x;
@@ -1889,6 +1949,46 @@ class Course {
   softAt(x) { return this.soft[this.ii(x)]; }
   botAt(x) { return this.bot[this.ii(x)] || 0; }
   visAt(x) { return this.vis[this.ii(x)]; }
+  rutAt(x) {
+    if (!this.rut || !this.rut.length) return 0;
+    const f = this.idx(x), i = Math.floor(f);
+    if (i < 0) return this.rut[0] || 0;
+    if (i >= this.n - 1) return this.rut[this.n - 1] || 0;
+    return lerp(this.rut[i] || 0, this.rut[i + 1] || 0, f - i);
+  }
+  markLocalEdit(i0, i1, stamp) {
+    if (stamp === undefined || stamp !== this.localStamp || this.localVersion !== this.ver) {
+      this.localStamp = stamp; this.localVersion = ++this.ver;
+    }
+    this.localDirty.push([i0, i1]);
+    const x0 = this.X0 + i0 * DX, x1 = this.X0 + i1 * DX;
+    for (let k = Math.floor((x0 - TERRAIN_PAD) / TERRAIN_CHUNK); k <= Math.floor((x1 + TERRAIN_PAD) / TERRAIN_CHUNK); k++) this.localVers.set(k, this.localVersion);
+  }
+  // Soft ground yields under a tyre. The rut is part of the terrain profile, not a decal:
+  // it is drawn, queried by the contact solver and rebuilt into only the affected collision segment.
+  deformAt(x, target, blend, radius, stamp) {
+    if (target <= 0 || blend <= 0 || this.n < 2) return 0;
+    const reach = Math.max(DX, radius || 0.55), i0 = clamp(Math.floor(this.idx(x - reach)), 0, this.n - 1), i1 = clamp(Math.ceil(this.idx(x + reach)), 0, this.n - 1);
+    let changed = 0, first = this.n, last = -1;
+    for (let i = i0; i <= i1; i++) {
+      const surface = this.s[i], soft = this.soft[i] || 0;
+      if (this.under[i] || soft < 0.02 || (surface !== S_SNOW && surface !== S_DEEP && surface !== S_RUTS && surface !== S_MUD)) continue;
+      const d = Math.abs(this.X0 + i * DX - x) / reach;
+      if (d >= 1) continue;
+      const shape = 0.5 + 0.5 * Math.cos(Math.PI * d);
+      const limit = surface === S_DEEP ? (this.bot[i] ? 0.30 : 0.12) : surface === S_MUD ? 0.34 : surface === S_RUTS ? 0.18 : 0.10;
+      const old = this.rut[i] || 0, wanted = Math.min(limit, target * shape);
+      if (wanted <= old + 0.00002) continue;
+      const next = old + (wanted - old) * clamp(blend, 0, 1), delta = next - old;
+      if (delta <= 0.00002) continue;
+      this.rut[i] = next; this.y[i] -= delta; changed = Math.max(changed, delta); first = Math.min(first, i); last = Math.max(last, i);
+    }
+    if (changed > 0) {
+      this.markLocalEdit(first, last, stamp);
+      if (last === this.n - 1) this.cur = this.y[this.n - 1];
+    }
+    return changed;
+  }
   // ---------- decor, bucketed by x so a long drive only touches what is near the camera ----------
   add(t, x, o) { const d = Object.assign({ t, x, z: 0, seed: (hashf(Math.round(x * 10), 77) * 1e6) | 0 }, o || {}); this.addDecor(d); return d; }
   addDecor(d) {
@@ -1914,11 +2014,16 @@ class Course {
   // ---------- editing ----------
   edit(x) { this.vers.push([x, ++this.ver]); this.dirtyFrom = Math.min(this.dirtyFrom, Math.max(0, Math.floor(this.idx(x)) - 1)); }
   // version of whatever lies in [x0, x1]: changes when that stretch is cut or extended
-  verAt(x0, x1) { let v = 0; for (const e of this.vers) if (e[0] <= x1 + 1.5 && e[1] > v) v = e[1]; return v; }
+  verAt(x0, x1) {
+    let v = 0; for (const e of this.vers) if (e[0] <= x1 + TERRAIN_PAD && e[1] > v) v = e[1];
+    const k0 = Math.floor(x0 / TERRAIN_CHUNK), k1 = Math.floor((x1 - 1e-9) / TERRAIN_CHUNK);
+    for (let k = k0; k <= k1; k++) v = Math.max(v, this.localVers.get(k) || 0);
+    return v;
+  }
   truncate(x) {
     const n = Math.max(2, Math.floor(this.idx(x)) + 1);
     if (n >= this.n) return;
-    for (const a of [this.y, this.s, this.soft, this.under, this.vis, this.bot]) if (a.length > n) a.length = n;
+    for (const a of [this.y, this.s, this.soft, this.under, this.vis, this.bot, this.rut]) if (a.length > n) a.length = n;
     this.cur = this.y[n - 1];
     const xe = this.x;
     for (const d of this.decor.slice()) if (Math.max(d.x, d.x1 === undefined ? d.x : d.x1) > xe) this.removeDecor(d);
@@ -3193,6 +3298,7 @@ const G = 9.81;
 const CAT_GROUND = 1, CAT_TRUCK = 2, CAT_WHEEL = 4, CAT_CARGO = 8;
 const V2 = (x, y) => planck.Vec2(x, y);
 const FUEL_SCALE = 10;
+const GROUND_SEG = 128, LOCAL_GROUND_SYNC = 0.05; // 64 m chain fixtures; batch small rut edits at 20 Hz
 const G_R0 = 0.575;
 const WM_SCRATCH = new planck.WorldManifold();   // reused for wheel contact points
 const NOINPUT = { throttle: 0, brake: 0 };
@@ -3222,21 +3328,32 @@ class Sim {
   constructor(course, env) {
     this.course = course; this.env = env;
     this.world = planck.World({ gravity: V2(0, -G) });
+    this.time = 0; this.lastRutSync = -Infinity; this.rutBucket = -1; this.stepToken = null;
     this.ground = null; this.buildGround();
-    this.vehicles = []; this.player = null; this.debris = []; this.events = []; this.time = 0; this.tow = null; this.groupN = 0;
+    this.vehicles = []; this.player = null; this.debris = []; this.events = []; this.tow = null; this.groupN = 0;
     this.world.on('pre-solve', c => this.preSolve(c));
     this.world.on('post-solve', (c, imp) => this.postSolve(c, imp));
   }
   get truck() { return this.player; }
   emit(type, msg, cls) { this.events.push({ type, msg, cls: cls || '' }); }
-  // the ground is a row of chain shapes, 200 m each, so a drive that grows only rebuilds its far end
+  // The ground is split into 64 m chain fixtures. Structural course edits rebuild the changed tail;
+  // local ruts replace only nearby fixtures, batched to keep the 120 Hz physics loop cheap.
   buildGround() {
     if (this.ground) this.world.destroyBody(this.ground);
     this.ground = this.world.createBody({ type: 'static' }); this.gsegs = []; this.gsolF = []; this.gSol = null;
-    this.course.dirtyFrom = 0; this.syncGround();
+    this.course.dirtyFrom = 0; if (this.course.localDirty) this.course.localDirty.length = 0; this.syncGround();
+  }
+  groundSegment(i0, SEG) {
+    const c = this.course, b = this.ground, i1 = Math.min(c.n - 1, i0 + SEG), verts = [];
+    for (let i = i0; i <= i1; i++) verts.push(V2(c.X0 + i * DX, c.y[i]));
+    const sh = planck.Chain(verts, false);
+    if (i0 > 0) sh.setPrevVertex(V2(c.X0 + (i0 - 1) * DX, c.y[i0 - 1]));
+    if (i1 < c.n - 1) sh.setNextVertex(V2(c.X0 + (i1 + 1) * DX, c.y[i1 + 1]));
+    const f = b.createFixture(sh, { friction: 0.9, filterCategoryBits: CAT_GROUND, userData: { k: 'ground' } });
+    return { i0, i1, f, next: i1 < c.n - 1 };
   }
   syncGround() {
-    const c = this.course, b = this.ground, SEG = 400, from = c.dirtyFrom;
+    const c = this.course, b = this.ground, SEG = GROUND_SEG, from = c.dirtyFrom;
     if (from !== Infinity) {
       let start = 0;
       while (this.gsegs.length) {
@@ -3244,16 +3361,28 @@ class Sim {
         if (s.i1 + 1 < from && s.next) { start = s.i1; break; }
         b.destroyFixture(s.f); this.gsegs.pop();
       }
-      for (let i0 = start; i0 < c.n - 1; i0 += SEG) {
-        const i1 = Math.min(c.n - 1, i0 + SEG), verts = [];
-        for (let i = i0; i <= i1; i++) verts.push(V2(c.X0 + i * DX, c.y[i]));
-        const sh = planck.Chain(verts, false);
-        if (i0 > 0) sh.setPrevVertex(V2(c.X0 + (i0 - 1) * DX, c.y[i0 - 1]));
-        if (i1 < c.n - 1) sh.setNextVertex(V2(c.X0 + (i1 + 1) * DX, c.y[i1 + 1]));
-        const f = b.createFixture(sh, { friction: 0.9, filterCategoryBits: CAT_GROUND, userData: { k: 'ground' } });
-        this.gsegs.push({ i0, i1, f, next: i1 < c.n - 1 });
-      }
+      for (let i0 = start; i0 < c.n - 1; i0 += SEG) this.gsegs.push(this.groundSegment(i0, SEG));
       c.dirtyFrom = Infinity;
+      if (c.localDirty) c.localDirty.length = 0;
+      this.lastRutSync = this.time;
+    } else if (c.localDirty && c.localDirty.length) {
+      const maxSeg = Math.max(0, Math.ceil((c.n - 1) / SEG) - 1), replace = new Set();
+      for (const [a, z] of c.localDirty) {
+        let first = Math.floor(a / SEG), last = Math.floor(z / SEG);
+        if (a > 0 && a % SEG <= 1) first--;
+        if (z % SEG >= SEG - 1) last++;
+        for (let i = clamp(first, 0, maxSeg); i <= clamp(last, 0, maxSeg); i++) replace.add(i);
+      }
+      if (replace.size) {
+        const keep = [];
+        for (const seg of this.gsegs) {
+          if (replace.has(Math.floor(seg.i0 / SEG))) b.destroyFixture(seg.f);
+          else keep.push(seg);
+        }
+        for (const i of replace) { const i0 = i * SEG; if (i0 < c.n - 1) keep.push(this.groundSegment(i0, SEG)); }
+        keep.sort((a, z) => a.i0 - z.i0); this.gsegs = keep;
+      }
+      c.localDirty.length = 0; this.lastRutSync = this.time;
     }
     // walls, fences and barriers at the closed end of a yard
     if (this.gSol !== c.solids || this.gSolN !== c.solids.length) {
@@ -3328,7 +3457,10 @@ class Sim {
     this.world.destroyJoint(this.tow.j); this.tow.a.towing = null; this.tow.b.towedBy = null; this.tow.b.extBrake = 0; this.tow = null;
   }
   step(dt, input) {
-    if (this.course.dirtyFrom !== Infinity || this.gSol !== this.course.solids) this.syncGround();
+    const localDue = this.course.localDirty && this.course.localDirty.length && this.time - this.lastRutSync >= LOCAL_GROUND_SYNC;
+    if (this.course.dirtyFrom !== Infinity || localDue || this.gSol !== this.course.solids) this.syncGround();
+    const bucket = Math.floor(this.time / LOCAL_GROUND_SYNC);
+    if (bucket !== this.rutBucket) { this.rutBucket = bucket; this.stepToken = {}; }
     for (let b = this.world.getBodyList(); b; b = b.getNext()) {
       if (!b.isDynamic()) continue;
       const p = b.getPosition(); b._px = p.x; b._py = p.y; b._pa = b.getAngle();
@@ -3373,7 +3505,7 @@ class Truck {
     this.thr = 0; this.brk = 0; this.thrIn = 0; this.brkIn = 0; this.extBrake = 0;
     this.shiftT = 0; this.shiftCd = 0; this.shifting = false; this.nextGear = null; this.upBlock = 0; this.derate = 1; this.tq = 1;
     this.Te = 0; this.Tw = 0; this.power = 0; this.vF = 0; this.acc = 0; this.speed = 0; this.dist = st.dist || 0;
-    this.sinkAvg = 0; this.bellyDrag = 0; this.crashT = 0; this.crashed = false; this.cabHit = false; this.stuckT = 0; this.windup = 0; this.tireHeat = 0; this.ctisDir = 0;
+    this.sinkAvg = 0; this.rutAvg = 0; this.soilActive = false; this.soilDig = 0; this.bellyDrag = 0; this.crashT = 0; this.crashed = false; this.cabHit = false; this.stuckT = 0; this.windup = 0; this.tireHeat = 0; this.ctisDir = 0;
     this.overRevT = 0; this.warned = {}; this.holding = false; this.holdT = 0; this.intake = st.intake || 0; this.hitT = 0; this.hitPoint = null; this.chainT = 0; this.bottomT = 0; this.joltT = 0;
     this.wear = st.wear || { engine: 0, gearbox: 0, tires: 0, springs: 0 };
     this.towing = null; this.towedBy = null; this.semi = null;
@@ -3450,7 +3582,7 @@ class Truck {
       wb.createFixture(planck.Circle(r), { density: this.wheelMass / (Math.PI * r * r), friction: 0.9, restitution: 0, filterGroupIndex: this.group, filterCategoryBits: CAT_WHEEL, filterMaskBits: CAT_GROUND, userData: { k: 'wheel', i, tr: this } });
       const j = w.createJoint(planck.WheelJoint({ frequencyHz: this.hz[i], dampingRatio: this.damp, enableMotor: false }, ch, wb, p, axis));
       const mass = wb.getMass(), I0 = wb.getInertia();
-      return { body: wb, joint: j, ax: axx, front: i === 0, touch: false, surf: S_SNOW, load: this.mass * G / s.axles.length, sink: 0, bc: 0, slip: 0, rollT: 0, omega: 0, vt: 0, vg: 0, bump: 0, mu: 0.4, trav: 0, mass, I0, Icur: I0, flat: false, punctured: false, shredded: false, pressure: this.pressure, tdmg: 0 };
+      return { body: wb, joint: j, ax: axx, front: i === 0, touch: false, surf: S_SNOW, load: this.mass * G / s.axles.length, sink: 0, rutDepth: 0, bc: 0, slip: 0, rollT: 0, omega: 0, vt: 0, vg: 0, bump: 0, mu: 0.4, trav: 0, mass, I0, Icur: I0, flat: false, punctured: false, shredded: false, pressure: this.pressure, tdmg: 0 };
     });
     this.drivenAll = this.wheels; this.drivenRear = this.wheels.filter(q => !q.front); this.driven = this.drivenRear;
     this.buildCargo(cargo, cargoLeft);
@@ -3594,7 +3726,7 @@ class Truck {
     let x = w.body.getPosition().x;
     if (contact.getManifold().pointCount > 0) { const wm = contact.getWorldManifold(WM_SCRATCH); if (wm && wm.points[0]) x = wm.points[0].x; }
     w.cpx = x;
-    const si = c.surfAt(x), env2 = env, pr = (3.2 - this.pressure) / 2.7, soft = c.softAt(x);
+    const si = c.surfAt(x), env2 = env, pr = (3.2 - this.pressure) / 2.7, soft = c.softAt(x), rut = c.rutAt ? c.rutAt(x) : 0;
     const muOf = k => {
       const S = SURF[k]; let mu = S.mu;
       if (k === S_ICE) mu = 0.055 + 0.0026 * clamp(-env2.temp, 0, 32);
@@ -3609,6 +3741,7 @@ class Truck {
       }
       mu *= this.tire.grip[k] === undefined ? 1 : this.tire.grip[k];
       mu *= soft > 0.05 ? 1 + 0.30 * pr : 1 - 0.04 * pr;
+      if (rut > 0.025 && soft > 0.05 && (k === S_DEEP || k === S_MUD || k === S_RUTS || k === S_SNOW)) mu *= 1 - 0.04 * clamp(rut / 0.38, 0, 1);
       if (!this.diff && (!w.front || this.awd) && this.thr > 0.05) mu *= 1 - 0.30 * S.uneven;
       return mu;
     };
@@ -3618,7 +3751,7 @@ class Truck {
     if (w.flat) mu *= 0.75;
     mu *= 0.86 + 0.14 * this.cond.tires;
     mu = Math.max(0.03, mu);
-    w.touch = true; w.surf = si; w.mu = mu;
+    w.touch = true; w.surf = si; w.mu = mu; w.rutDepth = rut;
     contact.setFriction(mu);
   }
   // a chassis hit on the ground or an obstacle wears the suspension and tires, and dents the body by impact severity
@@ -3848,7 +3981,7 @@ class Truck {
     if (this.diff) { const d = this.driven; let sum = 0; for (const w of d) sum += w.body.getAngularVelocity(); const avg = sum / d.length; for (const w of d) w.body.setAngularVelocity(avg); }
     if (this.coup === 'lock') { const dir = this.gear < 0 ? -1 : 1; let wf = 0; for (const w of this.driven) wf -= w.body.getAngularVelocity(); wf = wf / this.driven.length * dir; this.we = Math.max(0, wf * this.ratio()); this.rpm = this.we * RPM; }
     const axW = ch.getWorldVector(V2(0, 1)), fwd = ch.getWorldVector(V2(1, 0));
-    let sinkSum = 0, nt = 0, hardGrip = 0, nd = 0, spin = 0, chainHard = 0;
+    let sinkSum = 0, nt = 0, rutSum = 0, soilCount = 0, hardGrip = 0, nd = 0, spin = 0, chainHard = 0;
     for (const w of this.wheels) {
       const rf = w.joint.getReactionForce(inv);
       const spring = Math.abs(rf.x * axW.x + rf.y * axW.y) + Math.abs(w.bump || 0);
@@ -3876,21 +4009,33 @@ class Truck {
         let soft = sim.course.softAt(x);
         if (w.surf === S_MUD) soft += clamp(env.wet || 0, 0, 1) * 0.18;
         if (env.extraSnow && w.surf !== S_ICE) soft += env.extraSnow * (w.surf === S_WOOD || w.surf === S_SLABS || w.surf === S_ROCK ? 0.25 : 1);
+        const rut = sim.course.rutAt ? sim.course.rutAt(x) : 0;
+        w.rutDepth = rut;
         const pr = (3.2 - this.pressure) / 2.7, press = w.flat ? 0.8 : this.pressure;
         const sf = (0.38 + 0.62 * Math.pow(press / 3.2, 0.8)) * Math.pow(Math.max(0.2, w.load / 34000), 0.35) * Math.pow(G_R0 / this.r, 0.5);
-        // loose snow lies on a firm base: a tyre sinks at most down to it (the most hidden roads have none within reach).
-        // One that would sink further presses through and grips on the base; aired down, it floats on top instead.
+        // Loose snow and mud carry the tyre only so far; below that, the wheel cuts a real rut in the course.
+        // High tyre pressure, axle load and wheelspin deepen the cut. Braking while revving churns it much faster.
         const want = soft * sf, depth = sim.course.botAt(x) ? 1.2 : 0.1 + 0.4 * soft;
-        w.sink = lerp(w.sink, Math.min(want, depth), 0.2);
+        w.sink = lerp(w.sink, Math.min(want, depth), 0.25);
         w.bc = clamp((want - depth) / (0.6 * depth), 0, 1);
-        const crr = S.roll * this.tire.roll * (soft > 0.05 ? 1 : 1 + 0.9 * pr) * (w.flat ? 1.8 : 1) + 0.12 * w.sink * (1 - 0.25 * w.bc);
+        const deformable = soft > 0.035 && !sim.course.under[sim.course.ii(x)] && (w.surf === S_SNOW || w.surf === S_DEEP || w.surf === S_RUTS || w.surf === S_MUD);
+        if (deformable) {
+          soilCount++; rutSum += rut;
+          const spinF = clamp((Math.abs(w.slip) - 0.15) / 1.8, 0, 1), digging = this.thrIn > 0.35 && this.brkIn > 0.25;
+          const loadF = clamp(Math.sqrt(w.load / 18000), 0.65, 1.45), pressureF = clamp(Math.sqrt(press / 2.5), 0.65, 1.25);
+          const softF = clamp((soft - 0.035) / 0.48, 0, 1), target = (0.025 + 0.18 * softF) * loadF * pressureF * (1 + 0.75 * spinF + (digging ? 1.35 : 0));
+          const travel = Math.abs(w.vg || 0) * dt, churn = dt * (0.035 + spinF * 0.16 + (digging ? 0.34 : 0));
+          const blend = clamp((travel + churn) / 0.55, 0, 0.18);
+          if (sim.course.deformAt) sim.course.deformAt(x, target, blend, 0.62, sim.stepToken);
+        }
+        const crr = S.roll * this.tire.roll * (soft > 0.05 ? 1 : 1 + 0.9 * pr) * (w.flat ? 1.8 : 1) + 0.12 * w.sink * (1 - 0.25 * w.bc) + 0.03 * rut;
         w.rollT = crr * w.load * this.r;
         sinkSum += w.sink; nt++;
         if (!w.front || this.awd) { nd++; if (S.mu > 0.5 && soft < 0.05) hardGrip++; }
         if (w.surf === S_ROCK || w.surf === S_SLABS) chainHard++;
         spin += Math.max(0, Math.abs(w.slip) - 1.5);
         if (!w.flat && this.cond.tires < 0.25 && w.surf === S_ROCK && Math.abs(w.vt) > 3 && Math.random() < dt * (0.25 - this.cond.tires) * 0.4) { w.flat = true; if (this.isPlayer) sim.emit('flat', 'Puncture! The tires are worn out', 'bad'); }
-      } else { w.sink *= 0.92; w.rollT = 0; w.bc = 0; }
+      } else { w.sink *= 0.92; w.rutDepth = 0; w.rollT = 0; w.bc = 0; }
       if (Math.abs(w.bump) > 1e5) this.wear.springs += Math.abs(w.bump) / 1e5 * dt * 0.0005;
       // a bumpstop slammed home (a rock or a pothole taken too fast): that hurts the truck.
       // What damages is how fast the suspension is driven into its stops, not the force alone.
@@ -3915,6 +4060,9 @@ class Truck {
       }
     }
     this.sinkAvg = nt ? sinkSum / nt : 0; this.onGround = nt;
+    this.rutAvg = soilCount ? rutSum / soilCount : 0;
+    this.soilActive = soilCount > 0;
+    this.soilDig = this.soilActive && this.thrIn > 0.35 && this.brkIn > 0.25 ? clamp((this.sinkAvg + this.rutAvg * 0.8) / (this.clearance + 0.18), 0, 1) : 0;
     // chains, straps and cargo
     for (const it of this.items) {
       if (it.lost) continue;
@@ -4620,7 +4768,7 @@ function pathPts(ctx, pts) { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); 
 function fs(ctx, fill, stroke, lw) { if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || OUT; ctx.stroke(); } }
 function rr(ctx, x, y, w, h, r) { ctx.beginPath(); r = Math.min(r, w / 2, h / 2); ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.arcTo(x + w, y, x + w, y + r, r); ctx.lineTo(x + w, y + h - r); ctx.arcTo(x + w, y + h, x + w - r, y + h, r); ctx.lineTo(x + r, y + h); ctx.arcTo(x, y + h, x, y + h - r, r); ctx.lineTo(x, y + r); ctx.arcTo(x, y, x + r, y, r); ctx.closePath(); }
 const alignUp = (i, n) => i + ((n - (i % n)) % n); // first index >= i on a global grid of n
-const TCW = 24, TDEPTH = 5.5; // terrain chunk width and how deep under the surface it is drawn (m)
+const TCW = TERRAIN_CHUNK, TDEPTH = 5.5; // terrain chunk width and how deep under the surface it is drawn (m)
 const GROUND_DECOR = { bridge: 1, rbridge: 1, corduroy: 1 }; // baked into terrain chunks
 let DECOR_UID = 0;
 const DECOR_KEYS = ['h', 'z', 'w', 'n', 'r', 'x1', 'label', 'text', 'lean', 'kind', 'col', 'd', 'len', 'wall', 'sign', 'roof', 'door', 'win', 'lit', 'ice', 'icon', 'secret'];
@@ -4821,7 +4969,15 @@ class WorldRenderer {
     ctx.stroke();
   }
   // ---------- particles ----------
-  spawn(p) { if (this.parts.length < 320) this.parts.push(p); }
+  spawn(p) {
+    if (p.k === 'track') {
+      let count = 0, oldest = -1, age = -1;
+      for (let i = 0; i < this.parts.length; i++) if (this.parts[i].k === 'track') { count++; if (this.parts[i].t > age) { age = this.parts[i].t; oldest = i; } }
+      // Keep a rolling trail, but reserve most of the shared particle pool for spray, smoke and impacts.
+      if (count >= 160) { if (oldest >= 0) this.parts[oldest] = p; return; }
+    }
+    if (this.parts.length < 320) this.parts.push(p);
+  }
   updateParticles(dt, trucks, env, c) {
     const wind = env.wind || 0, cold = clamp(-(env.temp === undefined ? -15 : env.temp) / 25, 0, 1);
     for (const tr of trucks) {
@@ -4872,12 +5028,12 @@ class WorldRenderer {
         const S = w.surf, sp = Math.abs(w.slip), om = w.body.getAngularVelocity(), wr = tr.r, tread = Math.abs(om) * wr;
         const soft = S === S_SNOW || S === S_DEEP || S === S_RUTS || S === S_MUD, loose = soft || S === S_GRAVEL || S === S_ICE;
         const wet = clamp(env.wet || 0, 0, 1), muddy = S === S_MUD || (S === S_RUTS && wet > 0.45);
-        if (muddy && spd > 0.7) {
+        if (soft && spd > 0.7) {
           w._trackT = (w._trackT || 0) + dt * clamp(spd / 3, 0.6, 2.4);
           while (w._trackT > 0.22) {
             w._trackT -= 0.22;
             const tx = w.cpx !== undefined ? w.cpx : w.body.getPosition().x;
-            this.spawn({ k: 'track', x: tx - sgn(v.x) * 0.14, y: c.hAt(tx) - 0.018, vx: 0, vy: 0, r: 0.32, gr: 0, life: 24, t: 0, a: 0.42, drag: 0 });
+            this.spawn({ k: 'track', mat: muddy ? 'mud' : 'snow', x: tx - sgn(v.x) * 0.14, y: c.hAt(tx) - 0.018, vx: 0, vy: 0, r: 0.32, gr: 0, life: 24, t: 0, a: muddy ? 0.50 : 0.40, drag: 0 });
           }
         }
         if (!loose) continue;
@@ -4927,11 +5083,11 @@ class WorldRenderer {
       ctx.globalAlpha = Math.min(1, a); ctx.drawImage(img, p.x - p.r, p.y - p.r, p.r * 2, p.r * 2);
     }
     ctx.globalAlpha = 1;
-    // damp tread marks sit on the surface behind a wheel and fade with time
-    ctx.fillStyle = L('#4b392b');
+    // Compacted snow and wet mud leave short, contrasting marks on top of the physical rut.
     for (const p of ps) if (p.k === 'track') {
+      ctx.fillStyle = p.mat === 'mud' ? L('#3e2e24') : css(mixc(P.snowShade, [70, 82, 92], 0.42));
       ctx.globalAlpha = p.a * Math.max(0, 1 - p.t / p.life) * 0.9;
-      ctx.beginPath(); ctx.ellipse(p.x, p.y, p.r, 0.075, 0, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(p.x, p.y, p.r, p.mat === 'mud' ? 0.09 : 0.055, 0, 0, TAU); ctx.fill();
     }
     ctx.globalAlpha = 1;
     // clumps: flat squares batched per material
@@ -5733,7 +5889,9 @@ function snowAround(ctx, P, tr, w, p) {
   ctx.beginPath(); ctx.moveTo(x0, c.hAt(x0) + 0.01);
   for (let k = 1; k <= N; k++) { const u = k / N, x = x0 + (x1 - x0) * u; ctx.lineTo(x, c.hAt(x) + 0.01 + d * Math.pow(Math.sin(Math.PI * u), 0.7) * (0.96 + 0.08 * Math.sin(u * 7 + w.ax))); }
   for (let k = N; k >= 0; k--) { const x = x0 + (x1 - x0) * k / N; ctx.lineTo(x, c.hAt(x) - 0.03); }
-  ctx.closePath(); fs(ctx, css(P.snow), css(P.snowShade), 0.03);
+  ctx.closePath();
+  const muddy = w.surf === S_MUD || (w.surf === S_RUTS && (tr.sim.env.wet || 0) > 0.45);
+  fs(ctx, css(muddy ? P.soil : P.snow), css(muddy ? P.soilDeep : P.snowShade), 0.03);
 }
 // ---------- trucks drawn as pictures (ART_IMG, from tools/art) ----------
 // pictures decode in the background; until they are ready the truck is simply not drawn
@@ -5823,7 +5981,7 @@ class TruckArt {
   // stays with the truck, so the light on the tyre does not spin round with it.
   drawImg(ctx, R, P, tr, L, t, lights, fog) {
     const gk = tr.gk || tr.id, A = artImg(gk); if (!A) return;
-    const ppm = SPR.ppmQ(R.ppm), ver = R.palVer + '@' + ppm.toFixed(2), p = tr.cfg.paint || TRUCKS[tr.id].paint, f = fog ? ':f' : '', a = tr.addons || {}, G = tr.G;
+    const ppm = SPR.ppmQ(R.ppm), ver = R.palVer + '@' + ppm.toFixed(2), p = tr.cfg.paint || TRUCKS[tr.id].paint, f = fog ? ':f' : '', a = tr.addons || {}, G = tr.G, sb = tr.snowBuild || 0;
     const zoned = !!A.src.zones, look = zoned ? p.c1 + p.c2 + p.livery + p.num : p.c1;
     // a load in the bed sits behind the bed's near side: drawn first, the body covers its lower part
     for (const it of tr.items) if (!it.lost) this.cargo(ctx, R, P, it, L, ver, ppm, fog);
@@ -5863,6 +6021,7 @@ class TruckArt {
       ctx.restore();
     }
     if (a.beacon) { enter(ctx, tr.chassis); this.beaconFix(ctx, R, P, tr, L, t, ver, ppm, f); ctx.restore(); }
+    if (sb > 0.025) { enter(ctx, tr.chassis); this.snowOnArt(ctx, P, tr, sb); ctx.restore(); }
     enter(ctx, tr.chassis); this.impactMark(ctx, tr, L); ctx.restore();
     this.lightsOf(tr, P, t, lights);
   }
@@ -5895,7 +6054,7 @@ class TruckArt {
     const c = tr.cfg, p = c.paint || TRUCKS[tr.id].paint, a = tr.addons;
     let k = p.c1 + p.c2 + p.livery + p.rims + p.num + '|';
     for (const n in a) if (a[n]) k += n.slice(0, 3);
-    k += '|' + c.parts.tank + '|' + (tr.cargoType || '') + (tr.bulkUnits !== undefined ? tr.bulkUnits : '') + (tr.semi ? 's' : '') + '|' + Math.round((c.dirt || 0) * 16) + '|' + Math.round((tr.snowBuild || 0) * 8) + '|' + Math.round(tr.damage / 12) + '|' + (tr.lights ? 1 : 0);
+    k += '|' + c.parts.tank + '|' + (tr.cargoType || '') + (tr.bulkUnits !== undefined ? tr.bulkUnits : '') + (tr.semi ? 's' : '') + '|' + Math.round((c.dirt || 0) * 16) + '|' + Math.round((tr.snowBuild || 0) * 16) + '|' + Math.round(tr.damage / 12) + '|' + (tr.lights ? 1 : 0);
     if (tr.id === 'bars' && tr.cargoType === 'logs') k += '|' + this.logTop(tr);
     return k;
   }
@@ -5940,12 +6099,29 @@ class TruckArt {
     }
     ctx.restore();
   }
-  // snow lying on a roof or hood; ya/yb are the surface heights at both ends (hoods slope)
+  // Snow sits above the actual body line. The bright lip keeps it visible over paint, even at dusk.
   snowCap(ctx, P, x0, x1, ya, k, yb) {
-    if (k < 0.04) return; if (yb === undefined) yb = ya;
-    const h = 0.03 + 0.11 * k, m = (yb - ya) / (x1 - x0);
+    if (k < 0.04 || x1 - x0 < 0.12) return; if (yb === undefined) yb = ya;
+    const h = 0.035 + 0.22 * k, m = (yb - ya) / (x1 - x0);
     ctx.beginPath(); ctx.moveTo(x0, ya); ctx.quadraticCurveTo(x0 + 0.05, ya + h + m * 0.05, x0 + 0.2, ya + h + m * 0.2); ctx.lineTo(x1 - 0.2, yb + h * 0.9 - m * 0.2); ctx.quadraticCurveTo(x1 - 0.05, yb + h * 0.9 - m * 0.05, x1, yb); ctx.closePath();
-    fs(ctx, css(P.snow), css(P.snowShade), 0.03);
+    fs(ctx, css(P.snow), css(P.snowShade), 0.035);
+    ctx.strokeStyle = css(mixc(P.snow, [255, 255, 255], 0.55), 0.95); ctx.lineWidth = 0.035; ctx.beginPath();
+    ctx.moveTo(x0 + 0.12, ya + h * 0.72); ctx.quadraticCurveTo((x0 + x1) / 2, (ya + yb) / 2 + h * 0.94, x1 - 0.12, yb + h * 0.70); ctx.stroke();
+  }
+  snowOnArt(ctx, P, tr, amount) {
+    const roof = tr.G.roof;
+    if (roof && roof[1] - roof[0] > 0.3 && roof[2] > 0.35) this.snowCap(ctx, P, roof[0], roof[1], roof[2], amount);
+    const hood = (tr.G.fixtures || []).find(f => f[0] === 'poly' && f[f.length - 1] === 'hood');
+    if (hood) {
+      const points = hood[1], topY = Math.max(...points.map(p => p[1]));
+      const edge = points.filter(p => p[1] >= topY - 0.24).sort((a, b) => a[0] - b[0]);
+      if (edge.length > 1 && edge[edge.length - 1][0] - edge[0][0] > 0.3) this.snowCap(ctx, P, edge[0][0], edge[edge.length - 1][0], edge[0][1], amount * 0.82, edge[edge.length - 1][1]);
+    }
+    // The open pickup bed and flatbed deck collect a separate, unmistakable white cap when empty.
+    if (tr.id === 'cc' && !tr.items.length && tr.G.bed) {
+      const y = tr.G.bed.y + (tr.gk === 'ccf' ? 0.08 : 0.26);
+      this.snowCap(ctx, P, tr.G.bed.x0, tr.G.bed.x1, y, amount * 0.9);
+    }
   }
   rustSpots(ctx, pal, k, spots) { if (k < 0.05) return; ctx.fillStyle = pal.rust; ctx.globalAlpha = Math.min(0.85, 0.3 + k); ctx.beginPath(); for (const s of spots) { ctx.moveTo(s[0] + s[2] * (0.6 + k), s[1]); ctx.ellipse(s[0], s[1], s[2] * (0.6 + k), s[3] * (0.6 + k), s[4] || 0, 0, TAU); } ctx.fill(); ctx.globalAlpha = 1; }
   // ---------- POLARIS 750 '65 ----------
@@ -7088,7 +7264,7 @@ class MapView {
     return true;
   }
   // Convert a screen point back into this canvas's untransformed coordinate space.
-  // On phones in portrait, #app rotates the canvas clockwise, so the axes swap.
+  // The axes swap only if the app itself is rotated (VIEW.rot); portrait mode now stays upright.
   clientToPx(clientX, clientY) {
     const r = this.cv.getBoundingClientRect(), cw = this.cv.clientWidth || VIEW.w, ch = this.cv.clientHeight || VIEW.h;
     const x = VIEW.rot ? (clientY - r.top) * cw / Math.max(1, r.height) : (clientX - r.left) * cw / Math.max(1, r.width);
@@ -7711,7 +7887,9 @@ gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1
     this.resize(); this.lastDom = 0; this.lastG = 0; this.forkKey = ''; this.actKey = '';
   }
   resize() {
+    const wasPortrait = this.portrait;
     layoutView();
+    this.portrait = VIEW.portrait;
     const u = Math.min(VIEW.h / 100, VIEW.w / 190);
     document.documentElement.style.setProperty('--u', u.toFixed(3) + 'px');
     this.G.R.resize();
@@ -7719,6 +7897,7 @@ gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.gc.width = Math.max(1, Math.round(this.gc.offsetWidth * dpr)); this.gc.height = Math.max(1, Math.round(this.gc.offsetHeight * dpr));
     this.gKey = ''; if (this.knob) this.knob.resize(u);
+    if (wasPortrait === false && VIEW.portrait && this.G.state === 'drive' && !this.G.mapOpen) this.G.pause();
   }
   pedal(el, k) {
     let pid = null; const fill = el.querySelector('.fill');
@@ -7794,6 +7973,9 @@ gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1
     const waiting = !tr.hasCtis && Math.abs(tr.pTarget - tr.pressure) > 0.05 && Math.abs(tr.vF) > 0.3;
     put('tVal', 'html', waiting ? '<span style="color:#f0ad3a">STOP</span>' : tr.pressure.toFixed(1) + '<small> bar</small>');
     put('cash', 'text', money(G.cash));
+    const soil = clamp(tr.soilDig || 0, 0, 1), soilStatus = $('soilStatus'), soilVisible = soil > 0.04;
+    if (soilStatus.hidden === soilVisible) soilStatus.hidden = !soilVisible;
+    put('soilFill', 'width', (soil * 100).toFixed(0) + '%');
     const P = G.progress();
     put('progFill', 'width', (P.f * 100).toFixed(1) + '%');
     put('progTruck', 'left', (P.f * 100).toFixed(1) + '%');
@@ -7859,7 +8041,8 @@ gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1
     const box = this.$('forkOpts');
     box.innerHTML = card.opts.map(o => '<button class="fo ' + (o.secret ? 'secret ' : '') + (o.target ? 'target ' : '') + (o.best ? 'best' : '') + '" data-id="' + o.id + '"><em>' + o.km + '</em><b>' + o.name + '</b>' + (o.best ? '<i>shortest</i>' : '') + '<span>' + o.toward + (o.traits ? ' · ' + o.traits : '') + '</span>' +
       (o.target ? '<span style="color:#a8321f;font-weight:700">● ' + o.targetText + '</span>' : '') + (o.fuel ? '<span>' + o.fuel + '</span>' : '') + (o.service ? '<span style="color:#477345;font-weight:700">Services: ' + o.service + '</span>' : '') + (o.warn ? '<span style="color:#9a3b22;font-weight:700">⚠ ' + o.warn + '</span>' : '') + '</button>').join('');
-    box.querySelectorAll('.fo').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); this.G.chooseRoad(b.dataset.id); }));
+    // Select on click, not pointerdown: touch can then drag over a card to scroll the fork without choosing it.
+    box.querySelectorAll('.fo').forEach(b => b.addEventListener('click', e => { e.preventDefault(); this.G.chooseRoad(b.dataset.id); }));
     this.$('forkTtl').textContent = card.title; this.$('forkSub').textContent = card.sub || '';
     this.$('fork').hidden = false;
   }
@@ -8689,6 +8872,8 @@ class Game {
     for (const id in ART_IMG) artImg(id);   // start decoding drawn trucks now
     this.sound = new Sound(); this.sound.on = this.settings.sound;
     layoutView();
+    const orientationAction = document.getElementById('orientationAction');
+    if (orientationAction) orientationAction.addEventListener('click', requestLandscape);
     this.R = new Renderer(document.getElementById('game'));
     this.applyQuality();
     this.palVer = 0; this.palHourQ = null;
@@ -9481,9 +9666,9 @@ class Game {
       cfg.dirt = Math.min(1, (cfg.dirt || 0) + dt * 0.0011 * (soft ? 1.6 : 0.5) * (this.weather === 'thaw' ? 2 : 1) * (muddy ? 1.7 : 1) * (env.wet > 0.5 ? 1.3 : 1));
     }
     // fresh snow settles on the truck only in real snowfall (not sleet in the thaw); speed blows it off, a thaw melts it
-    if (env.part > 0 && !W.sleet && env.temp < -1 && spd < 7) tr.snowBuild = Math.min(1, (tr.snowBuild || 0) + dt * env.part * 0.006);
-    else if (spd > 10) tr.snowBuild = Math.max(0, (tr.snowBuild || 0) - dt * 0.004 * (spd - 10));
-    if (env.temp > -1 && tr.snowBuild > 0) tr.snowBuild = Math.max(0, tr.snowBuild - dt * 0.004);
+    if (env.part > 0 && !W.sleet && env.temp < -1 && spd < 7) tr.snowBuild = Math.min(1, (tr.snowBuild || 0) + dt * env.part * 0.035);
+    else if (spd > 10) tr.snowBuild = Math.max(0, (tr.snowBuild || 0) - dt * 0.007 * (spd - 10));
+    if (env.temp > -1 && tr.snowBuild > 0) tr.snowBuild = Math.max(0, tr.snowBuild - dt * 0.009);
     for (const e of this.sim.events) {
       if (e.type === 'sfx') { this.sound.sfx(e.msg); continue; }
       if (e.type === 'tow') { this.hud.toast('The tow bar snapped! Back up to the truck to put it back on', 'bad', 3.6); continue; }

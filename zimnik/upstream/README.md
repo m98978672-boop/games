@@ -89,6 +89,13 @@ track and the south bank track) have bottomless drifts. Trucks, trailers and loa
 which presses the tyres harder. Each tyre's grip and sinking are read where it actually touches the ground (the
 contact point), not straight under the axle, so on a slope or a crest the right patch of surface counts.
 
+Soft snow, loose frozen ruts and thaw mud also yield under the tires: wheelspin, load and high tire pressure churn
+deeper tracks, while airing down helps the truck float. The rut changes both the visible road profile and its collision
+surface, adds rolling drag and gradually costs grip; changes rebuild only the nearby physics segment. Holding the
+throttle and brake together while bogged down raises a sinking meter above the controls. Snowfall gradually coats a
+slow truck's cab, hood and empty bed (including the picture-rendered trucks); speed and warmer air clear it. Snow and
+mud also leave short-lived wheel marks behind the tires.
+
 ## Fuel
 Fuel stays in the tank between drives and is bought when you choose, as much as you choose (Fuel tab in the hub:
 presets and a slider). Nothing is charged at the end of a job. Pumps differ by place: the depot and the railhead are
@@ -186,14 +193,15 @@ Saves live in the WebView's localStorage under `zimnik.v2` (older saves are migr
 ## Tests
     node test/i18n.js && node test/language_persistence.js                          # translations, saved language preference and reload
     node test/expansion.js && node test/impact_visual.js                            # added routes/weather and pickup impact flash
-    node test/map_viewport.js                                                   # mobile and rotated-canvas map sizing
+    node test/soil_dynamics.js && node test/snow_visual.js && node test/ui_layout.js  # ruts, snow on picture trucks, mobile HUD
+    node test/map_viewport.js                                                   # upright portrait prompt and viewport/map sizing
     node test/sim_node.js route pass|river|zimnik cc|bars|sk pulp|logs|drums     # autopilot: camp to sawmill by that road
     node test/sim_node.js trip <from> <to> <truck> <cargo> "{parts}" "e15,e17"    # any trip, preferring those roads
     node test/sim_node.js launch cc "{gearbox:'g10cc'}"                           # hill start on the 26% pass
     node test/sim_node.js wall sk 40                                              # drive into a yard wall
     node test/sim_node.js hazards                                                 # potholes on all roads; rocks/holes: slow is safe, fast hurts
     node test/shots.js [names]                                                    # screenshots of yards, loads, rigs, map
-    node test/drive.js && node test/flow.js && node test/rotated.js               # touch path and the whole game flow
+    node test/drive.js && node test/flow.js && node test/rotated.js               # game flow, touch controls and orientation changes
     node test/fuel.js [16x9]                                                      # refuelling, fuel truck, credit, running dry
     node test/art.js                                                              # the drawn truck: garage, paint, driving, lighting
     node test/v06.js                                                              # old save, lamps, both exhausts, tyre shading, bridges, map

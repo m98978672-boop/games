@@ -4,7 +4,7 @@ function pathPts(ctx, pts) { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); 
 function fs(ctx, fill, stroke, lw) { if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || OUT; ctx.stroke(); } }
 function rr(ctx, x, y, w, h, r) { ctx.beginPath(); r = Math.min(r, w / 2, h / 2); ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.arcTo(x + w, y, x + w, y + r, r); ctx.lineTo(x + w, y + h - r); ctx.arcTo(x + w, y + h, x + w - r, y + h, r); ctx.lineTo(x + r, y + h); ctx.arcTo(x, y + h, x, y + h - r, r); ctx.lineTo(x, y + r); ctx.arcTo(x, y, x + r, y, r); ctx.closePath(); }
 const alignUp = (i, n) => i + ((n - (i % n)) % n); // first index >= i on a global grid of n
-const TCW = 24, TDEPTH = 5.5; // terrain chunk width and how deep under the surface it is drawn (m)
+const TCW = TERRAIN_CHUNK, TDEPTH = 5.5; // terrain chunk width and how deep under the surface it is drawn (m)
 const GROUND_DECOR = { bridge: 1, rbridge: 1, corduroy: 1 }; // baked into terrain chunks
 let DECOR_UID = 0;
 const DECOR_KEYS = ['h', 'z', 'w', 'n', 'r', 'x1', 'label', 'text', 'lean', 'kind', 'col', 'd', 'len', 'wall', 'sign', 'roof', 'door', 'win', 'lit', 'ice', 'icon', 'secret'];
@@ -205,7 +205,15 @@ class WorldRenderer {
     ctx.stroke();
   }
   // ---------- particles ----------
-  spawn(p) { if (this.parts.length < 320) this.parts.push(p); }
+  spawn(p) {
+    if (p.k === 'track') {
+      let count = 0, oldest = -1, age = -1;
+      for (let i = 0; i < this.parts.length; i++) if (this.parts[i].k === 'track') { count++; if (this.parts[i].t > age) { age = this.parts[i].t; oldest = i; } }
+      // Keep a rolling trail, but reserve most of the shared particle pool for spray, smoke and impacts.
+      if (count >= 160) { if (oldest >= 0) this.parts[oldest] = p; return; }
+    }
+    if (this.parts.length < 320) this.parts.push(p);
+  }
   updateParticles(dt, trucks, env, c) {
     const wind = env.wind || 0, cold = clamp(-(env.temp === undefined ? -15 : env.temp) / 25, 0, 1);
     for (const tr of trucks) {
@@ -256,12 +264,12 @@ class WorldRenderer {
         const S = w.surf, sp = Math.abs(w.slip), om = w.body.getAngularVelocity(), wr = tr.r, tread = Math.abs(om) * wr;
         const soft = S === S_SNOW || S === S_DEEP || S === S_RUTS || S === S_MUD, loose = soft || S === S_GRAVEL || S === S_ICE;
         const wet = clamp(env.wet || 0, 0, 1), muddy = S === S_MUD || (S === S_RUTS && wet > 0.45);
-        if (muddy && spd > 0.7) {
+        if (soft && spd > 0.7) {
           w._trackT = (w._trackT || 0) + dt * clamp(spd / 3, 0.6, 2.4);
           while (w._trackT > 0.22) {
             w._trackT -= 0.22;
             const tx = w.cpx !== undefined ? w.cpx : w.body.getPosition().x;
-            this.spawn({ k: 'track', x: tx - sgn(v.x) * 0.14, y: c.hAt(tx) - 0.018, vx: 0, vy: 0, r: 0.32, gr: 0, life: 24, t: 0, a: 0.42, drag: 0 });
+            this.spawn({ k: 'track', mat: muddy ? 'mud' : 'snow', x: tx - sgn(v.x) * 0.14, y: c.hAt(tx) - 0.018, vx: 0, vy: 0, r: 0.32, gr: 0, life: 24, t: 0, a: muddy ? 0.50 : 0.40, drag: 0 });
           }
         }
         if (!loose) continue;
@@ -311,11 +319,11 @@ class WorldRenderer {
       ctx.globalAlpha = Math.min(1, a); ctx.drawImage(img, p.x - p.r, p.y - p.r, p.r * 2, p.r * 2);
     }
     ctx.globalAlpha = 1;
-    // damp tread marks sit on the surface behind a wheel and fade with time
-    ctx.fillStyle = L('#4b392b');
+    // Compacted snow and wet mud leave short, contrasting marks on top of the physical rut.
     for (const p of ps) if (p.k === 'track') {
+      ctx.fillStyle = p.mat === 'mud' ? L('#3e2e24') : css(mixc(P.snowShade, [70, 82, 92], 0.42));
       ctx.globalAlpha = p.a * Math.max(0, 1 - p.t / p.life) * 0.9;
-      ctx.beginPath(); ctx.ellipse(p.x, p.y, p.r, 0.075, 0, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(p.x, p.y, p.r, p.mat === 'mud' ? 0.09 : 0.055, 0, 0, TAU); ctx.fill();
     }
     ctx.globalAlpha = 1;
     // clumps: flat squares batched per material

@@ -1,4 +1,4 @@
-// Regression checks for the map's logical canvas sizing and rotated mobile viewport.
+// Regression checks for upright portrait handling and canvas geometry in both orientations.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -6,7 +6,17 @@ const vm = require('node:vm');
 
 const viewState = { width: 390, height: 844 };
 const rootVars = {};
-const app = { classList: { toggle() {} }, style: {} };
+const classes = new Set();
+const app = {
+  classList: {
+    toggle(name, force) {
+      if (force) classes.add(name);
+      else classes.delete(name);
+    },
+  },
+  style: {},
+};
+const notice = { hidden: true };
 const ctx = vm.createContext({
   window: {
     innerWidth: 390,
@@ -19,7 +29,7 @@ const ctx = vm.createContext({
   },
   document: {
     documentElement: { style: { setProperty: (key, value) => { rootVars[key] = value; } } },
-    getElementById: id => id === 'app' ? app : null,
+    getElementById: id => id === 'app' ? app : id === 'orientationNotice' ? notice : null,
   },
   localStorage: { getItem: () => null, setItem() {} },
   performance: { now: () => 0 },
@@ -37,49 +47,49 @@ const view = () => JSON.parse(vm.runInContext('JSON.stringify(VIEW)', ctx));
 const layout = () => vm.runInContext('layoutView()', ctx);
 
 layout();
-assert.deepEqual(view(), { w: 844, h: 390, rot: true }, 'portrait devices use a logical landscape viewport');
-assert.equal(app.style.width, '844px');
-assert.equal(app.style.height, '390px');
-assert.equal(app.style.transform, 'translateX(390px) rotate(90deg)');
-assert.equal(rootVars['--vw'], '8.440px');
-assert.equal(rootVars['--vh'], '3.900px');
+assert.deepEqual(view(), { w: 390, h: 844, rot: false, portrait: true }, 'portrait devices retain their upright viewport');
+assert.equal(app.style.width, '390px');
+assert.equal(app.style.height, '844px');
+assert.equal(app.style.transform, '', 'portrait app is not CSS-rotated');
+assert.equal(classes.has('rot'), false);
+assert.equal(classes.has('portrait'), true);
+assert.equal(notice.hidden, false, 'portrait mode shows the rotate-device prompt');
+assert.equal(rootVars['--vw'], '3.900px');
+assert.equal(rootVars['--vh'], '8.440px');
+assert.equal(rootVars['--u'], '2.053px');
 
 const canvas = {
-  clientWidth: 844,
-  clientHeight: 390,
+  clientWidth: 390,
+  clientHeight: 844,
   width: 300,
   height: 150,
   getBoundingClientRect() {
     const v = view();
-    return v.rot
-      ? { left: 0, top: 0, right: v.h, bottom: v.w, width: v.h, height: v.w }
-      : { left: 0, top: 0, right: v.w, bottom: v.h, width: v.w, height: v.h };
+    return { left: 0, top: 0, right: v.w, bottom: v.h, width: v.w, height: v.h };
   },
 };
 const map = new MapView({});
 map.cv = canvas;
 assert.equal(map.resize(), true);
-assert.equal(map.W, 1688, 'canvas backing width uses its unrotated CSS width');
-assert.equal(map.H, 780, 'canvas backing height uses its unrotated CSS height');
+assert.equal(map.W, 780, 'portrait backing width follows the unrotated CSS canvas width');
+assert.equal(map.H, 1688, 'portrait backing height follows the unrotated CSS canvas height');
 map.fit();
 const bounds = [-1050, -1120, 4050, 1080];
 assert.equal(map.base, Math.min(map.W / (bounds[2] - bounds[0]), map.H / (bounds[3] - bounds[1])) * 1.02);
-assert.deepEqual(Array.from(map.clientToPx(195, 422)), [844, 390], 'portrait screen center maps to canvas center');
-const above = map.clientToPx(195, 420), below = map.clientToPx(195, 430), right = map.clientToPx(205, 422);
-assert.equal(below[0] - above[0], 20, 'portrait vertical movement maps to the canvas x-axis');
-assert.equal(right[1] - map.clientToPx(195, 422)[1], -20, 'portrait horizontal movement maps to the reversed canvas y-axis');
-
-const info = { getBoundingClientRect: () => ({ left: 0, top: 540, right: 390, bottom: 844, width: 390, height: 304 }) };
-assert.equal(map.rightInsetPx(info), 608, 'rotated info panel reserves its logical width');
+const center = map.clientToPx(195, 422);
+assert.deepEqual(Array.from(center), [390, 844], 'portrait screen center maps directly to canvas center');
+assert.equal(map.clientToPx(195, 432)[1] - center[1], 20, 'portrait vertical movement stays on canvas y-axis');
+assert.equal(map.clientToPx(205, 422)[0] - center[0], 20, 'portrait horizontal movement stays on canvas x-axis');
+const info = { getBoundingClientRect: () => ({ left: 190, top: 300, right: 390, bottom: 844, width: 200, height: 544 }) };
+assert.equal(map.rightInsetPx(info), 400, 'portrait map info panel reserves its right-side width');
 
 map.zoom = 2;
-viewState.height = 600; // the visible viewport shrinks while the browser chrome is present
+viewState.height = 600; // the visible viewport shrinks while browser chrome is present
 layout();
-canvas.clientWidth = 600;
-canvas.clientHeight = 390;
+canvas.clientHeight = 600;
 assert.equal(map.resize(), true, 'viewport changes resize the map canvas');
-assert.equal(map.W, 1200);
-assert.equal(map.H, 780);
+assert.equal(map.W, 780);
+assert.equal(map.H, 1200);
 assert.equal(map.zoom, 2, "resizing preserves the user's relative zoom");
 assert.equal(map.base, Math.min(map.W / (bounds[2] - bounds[0]), map.H / (bounds[3] - bounds[1])) * 1.02);
 assert.equal(map.resize(), false, 'unchanged viewports do not reset the canvas');
@@ -89,9 +99,14 @@ viewState.height = 390;
 ctx.window.innerWidth = 844;
 ctx.window.innerHeight = 390;
 layout();
+assert.deepEqual(view(), { w: 844, h: 390, rot: false, portrait: false }, 'landscape devices use their native viewport');
+assert.equal(app.style.width, '844px');
+assert.equal(app.style.height, '390px');
+assert.equal(app.style.transform, '');
+assert.equal(classes.has('portrait'), false);
+assert.equal(notice.hidden, true, 'landscape mode hides the rotate-device prompt');
 canvas.clientWidth = 844;
 canvas.clientHeight = 390;
-assert.deepEqual(view(), { w: 844, h: 390, rot: false }, 'landscape devices use the same logical canvas without rotation');
 assert.equal(map.resize(), true);
 assert.equal(map.W, 1688);
 assert.equal(map.H, 780);
@@ -102,6 +117,7 @@ ctx.window.visualViewport = null;
 ctx.window.innerWidth = 390;
 ctx.window.innerHeight = 844;
 layout();
-assert.deepEqual(view(), { w: 844, h: 390, rot: true }, 'older browsers fall back to innerWidth and innerHeight');
+assert.deepEqual(view(), { w: 390, h: 844, rot: false, portrait: true }, 'older browsers use the upright innerWidth/innerHeight fallback');
+assert.equal(notice.hidden, false);
 
-console.log('map viewport pass');
+console.log('upright portrait and landscape viewport pass');

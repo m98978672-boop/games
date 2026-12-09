@@ -65,7 +65,9 @@ gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1
     this.resize(); this.lastDom = 0; this.lastG = 0; this.forkKey = ''; this.actKey = '';
   }
   resize() {
+    const wasPortrait = this.portrait;
     layoutView();
+    this.portrait = VIEW.portrait;
     const u = Math.min(VIEW.h / 100, VIEW.w / 190);
     document.documentElement.style.setProperty('--u', u.toFixed(3) + 'px');
     this.G.R.resize();
@@ -73,6 +75,7 @@ gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.gc.width = Math.max(1, Math.round(this.gc.offsetWidth * dpr)); this.gc.height = Math.max(1, Math.round(this.gc.offsetHeight * dpr));
     this.gKey = ''; if (this.knob) this.knob.resize(u);
+    if (wasPortrait === false && VIEW.portrait && this.G.state === 'drive' && !this.G.mapOpen) this.G.pause();
   }
   pedal(el, k) {
     let pid = null; const fill = el.querySelector('.fill');
@@ -148,6 +151,9 @@ gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1
     const waiting = !tr.hasCtis && Math.abs(tr.pTarget - tr.pressure) > 0.05 && Math.abs(tr.vF) > 0.3;
     put('tVal', 'html', waiting ? '<span style="color:#f0ad3a">STOP</span>' : tr.pressure.toFixed(1) + '<small> bar</small>');
     put('cash', 'text', money(G.cash));
+    const soil = clamp(tr.soilDig || 0, 0, 1), soilStatus = $('soilStatus'), soilVisible = soil > 0.04;
+    if (soilStatus.hidden === soilVisible) soilStatus.hidden = !soilVisible;
+    put('soilFill', 'width', (soil * 100).toFixed(0) + '%');
     const P = G.progress();
     put('progFill', 'width', (P.f * 100).toFixed(1) + '%');
     put('progTruck', 'left', (P.f * 100).toFixed(1) + '%');
@@ -213,7 +219,8 @@ gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1
     const box = this.$('forkOpts');
     box.innerHTML = card.opts.map(o => '<button class="fo ' + (o.secret ? 'secret ' : '') + (o.target ? 'target ' : '') + (o.best ? 'best' : '') + '" data-id="' + o.id + '"><em>' + o.km + '</em><b>' + o.name + '</b>' + (o.best ? '<i>shortest</i>' : '') + '<span>' + o.toward + (o.traits ? ' · ' + o.traits : '') + '</span>' +
       (o.target ? '<span style="color:#a8321f;font-weight:700">● ' + o.targetText + '</span>' : '') + (o.fuel ? '<span>' + o.fuel + '</span>' : '') + (o.service ? '<span style="color:#477345;font-weight:700">Services: ' + o.service + '</span>' : '') + (o.warn ? '<span style="color:#9a3b22;font-weight:700">⚠ ' + o.warn + '</span>' : '') + '</button>').join('');
-    box.querySelectorAll('.fo').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); this.G.chooseRoad(b.dataset.id); }));
+    // Select on click, not pointerdown: touch can then drag over a card to scroll the fork without choosing it.
+    box.querySelectorAll('.fo').forEach(b => b.addEventListener('click', e => { e.preventDefault(); this.G.chooseRoad(b.dataset.id); }));
     this.$('forkTtl').textContent = card.title; this.$('forkSub').textContent = card.sub || '';
     this.$('fork').hidden = false;
   }

@@ -66,7 +66,9 @@ function snowAround(ctx, P, tr, w, p) {
   ctx.beginPath(); ctx.moveTo(x0, c.hAt(x0) + 0.01);
   for (let k = 1; k <= N; k++) { const u = k / N, x = x0 + (x1 - x0) * u; ctx.lineTo(x, c.hAt(x) + 0.01 + d * Math.pow(Math.sin(Math.PI * u), 0.7) * (0.96 + 0.08 * Math.sin(u * 7 + w.ax))); }
   for (let k = N; k >= 0; k--) { const x = x0 + (x1 - x0) * k / N; ctx.lineTo(x, c.hAt(x) - 0.03); }
-  ctx.closePath(); fs(ctx, css(P.snow), css(P.snowShade), 0.03);
+  ctx.closePath();
+  const muddy = w.surf === S_MUD || (w.surf === S_RUTS && (tr.sim.env.wet || 0) > 0.45);
+  fs(ctx, css(muddy ? P.soil : P.snow), css(muddy ? P.soilDeep : P.snowShade), 0.03);
 }
 // ---------- trucks drawn as pictures (ART_IMG, from tools/art) ----------
 // pictures decode in the background; until they are ready the truck is simply not drawn
@@ -156,7 +158,7 @@ class TruckArt {
   // stays with the truck, so the light on the tyre does not spin round with it.
   drawImg(ctx, R, P, tr, L, t, lights, fog) {
     const gk = tr.gk || tr.id, A = artImg(gk); if (!A) return;
-    const ppm = SPR.ppmQ(R.ppm), ver = R.palVer + '@' + ppm.toFixed(2), p = tr.cfg.paint || TRUCKS[tr.id].paint, f = fog ? ':f' : '', a = tr.addons || {}, G = tr.G;
+    const ppm = SPR.ppmQ(R.ppm), ver = R.palVer + '@' + ppm.toFixed(2), p = tr.cfg.paint || TRUCKS[tr.id].paint, f = fog ? ':f' : '', a = tr.addons || {}, G = tr.G, sb = tr.snowBuild || 0;
     const zoned = !!A.src.zones, look = zoned ? p.c1 + p.c2 + p.livery + p.num : p.c1;
     // a load in the bed sits behind the bed's near side: drawn first, the body covers its lower part
     for (const it of tr.items) if (!it.lost) this.cargo(ctx, R, P, it, L, ver, ppm, fog);
@@ -196,6 +198,7 @@ class TruckArt {
       ctx.restore();
     }
     if (a.beacon) { enter(ctx, tr.chassis); this.beaconFix(ctx, R, P, tr, L, t, ver, ppm, f); ctx.restore(); }
+    if (sb > 0.025) { enter(ctx, tr.chassis); this.snowOnArt(ctx, P, tr, sb); ctx.restore(); }
     enter(ctx, tr.chassis); this.impactMark(ctx, tr, L); ctx.restore();
     this.lightsOf(tr, P, t, lights);
   }
@@ -228,7 +231,7 @@ class TruckArt {
     const c = tr.cfg, p = c.paint || TRUCKS[tr.id].paint, a = tr.addons;
     let k = p.c1 + p.c2 + p.livery + p.rims + p.num + '|';
     for (const n in a) if (a[n]) k += n.slice(0, 3);
-    k += '|' + c.parts.tank + '|' + (tr.cargoType || '') + (tr.bulkUnits !== undefined ? tr.bulkUnits : '') + (tr.semi ? 's' : '') + '|' + Math.round((c.dirt || 0) * 16) + '|' + Math.round((tr.snowBuild || 0) * 8) + '|' + Math.round(tr.damage / 12) + '|' + (tr.lights ? 1 : 0);
+    k += '|' + c.parts.tank + '|' + (tr.cargoType || '') + (tr.bulkUnits !== undefined ? tr.bulkUnits : '') + (tr.semi ? 's' : '') + '|' + Math.round((c.dirt || 0) * 16) + '|' + Math.round((tr.snowBuild || 0) * 16) + '|' + Math.round(tr.damage / 12) + '|' + (tr.lights ? 1 : 0);
     if (tr.id === 'bars' && tr.cargoType === 'logs') k += '|' + this.logTop(tr);
     return k;
   }
@@ -273,12 +276,29 @@ class TruckArt {
     }
     ctx.restore();
   }
-  // snow lying on a roof or hood; ya/yb are the surface heights at both ends (hoods slope)
+  // Snow sits above the actual body line. The bright lip keeps it visible over paint, even at dusk.
   snowCap(ctx, P, x0, x1, ya, k, yb) {
-    if (k < 0.04) return; if (yb === undefined) yb = ya;
-    const h = 0.03 + 0.11 * k, m = (yb - ya) / (x1 - x0);
+    if (k < 0.04 || x1 - x0 < 0.12) return; if (yb === undefined) yb = ya;
+    const h = 0.035 + 0.22 * k, m = (yb - ya) / (x1 - x0);
     ctx.beginPath(); ctx.moveTo(x0, ya); ctx.quadraticCurveTo(x0 + 0.05, ya + h + m * 0.05, x0 + 0.2, ya + h + m * 0.2); ctx.lineTo(x1 - 0.2, yb + h * 0.9 - m * 0.2); ctx.quadraticCurveTo(x1 - 0.05, yb + h * 0.9 - m * 0.05, x1, yb); ctx.closePath();
-    fs(ctx, css(P.snow), css(P.snowShade), 0.03);
+    fs(ctx, css(P.snow), css(P.snowShade), 0.035);
+    ctx.strokeStyle = css(mixc(P.snow, [255, 255, 255], 0.55), 0.95); ctx.lineWidth = 0.035; ctx.beginPath();
+    ctx.moveTo(x0 + 0.12, ya + h * 0.72); ctx.quadraticCurveTo((x0 + x1) / 2, (ya + yb) / 2 + h * 0.94, x1 - 0.12, yb + h * 0.70); ctx.stroke();
+  }
+  snowOnArt(ctx, P, tr, amount) {
+    const roof = tr.G.roof;
+    if (roof && roof[1] - roof[0] > 0.3 && roof[2] > 0.35) this.snowCap(ctx, P, roof[0], roof[1], roof[2], amount);
+    const hood = (tr.G.fixtures || []).find(f => f[0] === 'poly' && f[f.length - 1] === 'hood');
+    if (hood) {
+      const points = hood[1], topY = Math.max(...points.map(p => p[1]));
+      const edge = points.filter(p => p[1] >= topY - 0.24).sort((a, b) => a[0] - b[0]);
+      if (edge.length > 1 && edge[edge.length - 1][0] - edge[0][0] > 0.3) this.snowCap(ctx, P, edge[0][0], edge[edge.length - 1][0], edge[0][1], amount * 0.82, edge[edge.length - 1][1]);
+    }
+    // The open pickup bed and flatbed deck collect a separate, unmistakable white cap when empty.
+    if (tr.id === 'cc' && !tr.items.length && tr.G.bed) {
+      const y = tr.G.bed.y + (tr.gk === 'ccf' ? 0.08 : 0.26);
+      this.snowCap(ctx, P, tr.G.bed.x0, tr.G.bed.x1, y, amount * 0.9);
+    }
   }
   rustSpots(ctx, pal, k, spots) { if (k < 0.05) return; ctx.fillStyle = pal.rust; ctx.globalAlpha = Math.min(0.85, 0.3 + k); ctx.beginPath(); for (const s of spots) { ctx.moveTo(s[0] + s[2] * (0.6 + k), s[1]); ctx.ellipse(s[0], s[1], s[2] * (0.6 + k), s[3] * (0.6 + k), s[4] || 0, 0, TAU); } ctx.fill(); ctx.globalAlpha = 1; }
   // ---------- POLARIS 750 '65 ----------

@@ -32,6 +32,13 @@ for (const [locale, label] of Object.entries(expected)) {
   assert.equal(i18n.normalize(locale), locale);
   i18n.setLocale(locale);
   assert.equal(i18n.translate('Settings'), label, `${locale} translates a primary menu label`);
+  if (locale === 'en') assert.equal(i18n.translate('SINKING'), 'SINKING', 'the soil warning keeps its English source label');
+  else assert.notEqual(i18n.translate('SINKING'), 'SINKING', `${locale} translates the soil warning`);
+  for (const copy of ['Zimnik is built for landscape', 'Turn your phone sideways to play.', 'Try landscape', 'If the screen stays upright, rotate the phone manually.']) {
+    const translated = i18n.translate(copy);
+    if (locale === 'en') assert.equal(translated, copy, 'English orientation prompt keeps its source copy');
+    else assert.notEqual(translated, copy, `${locale} translates orientation prompt copy`);
+  }
   if (locale !== 'en') {
     assert.equal(i18n.translate('No workshop here. Parts and repairs at Camp No 7 or Sawmill No 3').includes('No workshop here'), false, `${locale} translates a long warning`);
     assert.equal(i18n.translate('Tap a road or a place').includes('Tap a road'), false, `${locale} translates map guidance`);
