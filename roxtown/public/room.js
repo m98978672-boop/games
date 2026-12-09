@@ -21,68 +21,35 @@
     return out;
   };
   const clean = (t) => String(t).replace(/[\u0000-\u001f\u007f-\u009f\u00ad\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, '').slice(0, 120);
-  const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
   const tr = (s, vars) => window.CC_I18N ? window.CC_I18N.t(s, vars) : String(s);
 
-  // ---------------------------------------------------------------- lobby options
-  const optEl = document.getElementById('artopts');
-  optEl.hidden = false;
-  const stEl = document.getElementById('roomst');
-  let lobbyMode = store.get('cc_net') || 'online';
-  let lobbyBots = 0; // bots start OFF, every time; turn them on (one bot) here, more from the menu in the game
-  let lobbySkill = Math.max(1, Math.min(5, +(store.get('cc_skill') || 3)));
-  let lobbySize = +(store.get('cc_msize') ?? 1); if (!(lobbySize >= 0 && lobbySize <= 2)) lobbySize = 1;
-  let lobbyIsl = +(store.get('cc_isl') ?? 0); if (!(lobbyIsl >= 0 && lobbyIsl <= 2)) lobbyIsl = 0;
-  // Who hosts is settled on the start screen: while nobody is playing, the first player on the start screen (lowest
-  // room id, preferring a visible tab) hosts, picks the city, and everyone else sees their choices, locked. While a
-  // city is running its host's choices are shown instead. Each start screen shares its choices as presence `l`.
-  const nameEl = document.getElementById('name');
-  const segs = [];
-  function seg(id, key, get, set) {
-    const el = document.getElementById(id);
-    const paint = () => {
-      const L = lobbyLead(), v = key && L && !L.me ? L[key] : get();
-      [...el.children].forEach((b) => { b.className = b.dataset.v === String(v) ? 'on' : ''; b.disabled = !!(key && L && !L.me); });
-    };
-    [...el.children].forEach((b) => (b.onclick = () => { if (b.disabled) return; set(b.dataset.v); lobbyShare(); lobbyRefresh(); }));
-    segs.push(paint);
-  }
-  seg('netmode', null, () => lobbyMode, (v) => { lobbyMode = v; store.set('cc_net', v); });
-  seg('botsel', 'b', () => lobbyBots, (v) => { lobbyBots = +v; });
-  { // bot skill slider
-    const el = document.getElementById('skillsel'), nm = document.getElementById('skilln');
-    const paint = () => {
-      const L = lobbyLead(), lock = !!(L && !L.me);
-      if (lock || document.activeElement !== el) el.value = lock ? (L.k || 3) : lobbySkill;
-      el.disabled = lock; nm.textContent = S.BOT_SKILLS[+el.value];
-    };
-    el.oninput = () => { nm.textContent = S.BOT_SKILLS[+el.value]; };
-    el.onchange = () => { if (el.disabled) return; lobbySkill = +el.value; store.set('cc_skill', el.value); lobbyShare(); lobbyRefresh(); };
-    segs.push(paint);
-  }
-  seg('msize', 's', () => lobbySize, (v) => { lobbySize = +v; store.set('cc_msize', v); });
-  seg('islsel', 'i', () => lobbyIsl, (v) => { lobbyIsl = +v; store.set('cc_isl', v); });
-
+  // ---------------------------------------------------------------- automatic matchmaking
+  // One default city is created when no one is playing; if a live room exists the player joins it instead.
+  const stEl = document.getElementById('roomst'), nameEl = document.getElementById('name');
+  const lobbyBots = 0, lobbySkill = 3, lobbySize = 1, lobbyIsl = 0;
   const canJoinArtifactRoom = !!(window.claude && typeof window.claude.use === 'function');
   const hasNodeServer = !!window.CC_SERVER_TRANSPORT;
   const transportUnavailable = !canJoinArtifactRoom && !hasNodeServer;
-  if (transportUnavailable) {
-    lobbyMode = 'solo'; store.set('cc_net', 'solo');
-    const onlineButton = document.querySelector('#netmode [data-v="online"]'); if (onlineButton) onlineButton.hidden = true;
-    const inviteButton = document.getElementById('copyinvite'); if (inviteButton) inviteButton.hidden = true;
-  }
+  if (transportUnavailable) { const inviteButton = document.getElementById('copyinvite'); if (inviteButton) inviteButton.hidden = true; }
   let room = null, roomState = 'wait'; // wait | ok | none
   let inGame = false, hostedWith = null;
   const myOpts = () => ({ b: lobbyBots, s: lobbySize, i: lobbyIsl, k: lobbySkill });
-  // the start screen's choices, shared with everyone in the room (null when playing solo)
+  let settleTransportReady, transportReadySettled = false;
+  window.CC_TRANSPORT_STATE = 'waiting';
+  window.CC_TRANSPORT_READY = new Promise((resolve) => { settleTransportReady = resolve; });
+  const finishTransportDiscovery = (available) => {
+    if (transportReadySettled) return;
+    transportReadySettled = true; window.CC_TRANSPORT_STATE = available ? 'online' : 'solo'; settleTransportReady(!!available);
+  };
+  // Start screens share only presence and the fixed default; users no longer choose a map or transport mode.
   function lobbyShare() {
     if (!room || roomState !== 'ok') return;
-    const l = lobbyMode === 'online' ? { ...(hostedWith || myOpts()), n: clean(nameEl.value.trim() || 'Someone').slice(0, 16), z: document.hidden ? 0 : 1 } : null;
+    const l = { ...(hostedWith || myOpts()), n: clean(nameEl.value.trim() || 'Someone').slice(0, 16), z: document.hidden ? 0 : 1 };
     room.presence({ l }).catch(() => {});
   }
-  // who decides the city: { me, n, b, s, i, run } or null when the choice is this page's own (solo, or no room)
+  // who decides the city: { me, n, b, s, i, run } or null when no room leader exists
   function lobbyLead() {
-    if (lobbyMode !== 'online' || !room || roomState !== 'ok') return null;
+    if (!room || roomState !== 'ok') return null;
     const peers = room.peers(), now = Date.now();
     const h = peers.filter((p) => p.presence && p.presence.g && p.presence.h && now - p.updatedAt < 4000);
     if (h.length) { // a city is running: its host's choices
@@ -107,19 +74,16 @@
     return size + island + bots;
   };
   function lobbyStatus() {
-    if (transportUnavailable) { stEl.textContent = tr('Online play is not available in this view, so you will play solo against bots.'); return; }
-    if (lobbyMode === 'solo') { stEl.textContent = tr('You against the bots, nobody else joins.'); return; }
-    if (roomState === 'wait') { stEl.textContent = tr('Looking for other players…'); return; }
-    if (roomState === 'none') { stEl.textContent = tr('Online play is not available in this view, so you will play solo against bots.'); return; }
+    if (transportUnavailable || roomState === 'none') { stEl.textContent = tr('Online play is not available in this view, so you will play solo against bots.'); return; }
+    if (roomState === 'wait') { stEl.textContent = tr('Searching for the best available city…'); return; }
     const L = lobbyLead();
-    if (L.run) stEl.textContent = `${L.n} · ${cityText(L)} · ${tr('JOIN THE CITY')}`;
-    else if (L.me) stEl.textContent = tr('YOU ARE THE HOST: your choices set the city for everyone.');
-    else stEl.textContent = `${L.n.toUpperCase()} · ${tr('START A NEW CITY')}`;
+    if (L && L.run) stEl.textContent = `${L.n} · ${cityText(L)} · ${tr('JOIN THE CITY')}`;
+    else stEl.textContent = tr('No city is active yet. Press Play to start one.');
   }
   function lobbyRefresh() {
     if (inGame) return;
-    for (const p of segs) p(); lobbyStatus();
-    const L = lobbyLead(); // someone's already playing in this room: only "join current game"
+    lobbyStatus();
+    const L = lobbyLead();
     if (window.CC_LOBBY_RUNNING) {
       const ps = (room && roomState === 'ok' ? room.peers() : []).filter((p) => p.presence && p.presence.g && !p.sameTab), nm = ps.map((p) => clean(p.presence.n || p.name || '').slice(0, 16)).filter(Boolean).slice(0, 4);
       window.CC_LOBBY_RUNNING(!!(L && L.run), ps.length ? `● ${tr('{n} playing now', { n: ps.length })}${nm.length ? ' · ' + nm.join(', ') : ''}` : '');
@@ -137,14 +101,15 @@
       : Promise.resolve(null);
   } catch (error) { roomConnect = Promise.reject(error); }
   Promise.resolve(roomConnect).then((r) => {
-    if (!r) { roomState = 'none'; lobbyRefresh(); return; }
+    if (!r) { roomState = 'none'; finishTransportDiscovery(false); lobbyRefresh(); return; }
     room = r; roomState = 'ok';
-    r.onPeers((ch) => { lobbyRefresh(); for (const f of roomListeners) f(ch); }, () => { roomState = 'none'; lobbyRefresh(); for (const f of roomListeners) f(null); });
+    r.onPeers((ch) => { lobbyRefresh(); for (const f of roomListeners) f(ch); }, () => { roomState = 'none'; window.CC_TRANSPORT_STATE = 'solo'; lobbyRefresh(); for (const f of roomListeners) f(null); });
     lobbyShare(); lobbyRefresh();
     setInterval(lobbyRefresh, 1000); // a host that quietly went away stops counting after 4 s
+    finishTransportDiscovery(true);
   }).catch((error) => {
     console.warn('[RoxTown] online room unavailable; using solo mode', error && error.message || error);
-    roomState = 'none'; lobbyRefresh();
+    roomState = 'none'; finishTransportDiscovery(false); lobbyRefresh();
   });
 
   function runLoop(game, every) {
@@ -283,8 +248,8 @@
       }
 
       for (const s of h.C) {
-        const raw = s.split('.'), v = raw.slice(0, 14).map(dec), damage = decodeCarDamage(raw[14] || '');
-        F.cars.set(v[0], [v[0], v[1], v[2], v[3] / 8, v[4] / 8, v[5] / 1000, v[6] / 2, v[7] / 2, v[8], v[9], v[10], v[11] || 0, (v[12] || 0) / 4, (v[13] || 0) / 100, damage]);
+        const raw = s.split('.'), v = raw.slice(0, 14).map(dec), damage = decodeCarDamage(raw[14] || ''), fuel = raw[15] === undefined ? S.CAR_FUEL_MAX : dec(raw[15]) / 10, steer = raw[16] === undefined ? 0 : dec(raw[16]) / 1000;
+        F.cars.set(v[0], [v[0], v[1], v[2], v[3] / 8, v[4] / 8, v[5] / 1000, v[6] / 2, v[7] / 2, v[8], v[9], v[10], v[11] || 0, (v[12] || 0) / 4, (v[13] || 0) / 100, damage, fuel, steer]);
         F.seenAt.set(v[0], now);
       }
       const evs = [];
@@ -309,7 +274,7 @@
       if (b.length > 29) me.interior = b[29];
       if (b.length > 30) me.home = b[30];
       if (ped) { const v = ped.split('.').map(dec); me.ped = [v[0] / 64, v[1] / 64, v[2] / 10000, v[3] / 16, v[4] / 16, v[5] / 64, v[6] / 16, v[7] / 16, v[8] / 16, v[9] / 64, v[10] || 0, (v[11] || 0) / 64, v[12] || 0]; }
-      if (car) { const v = car.split('.').map(dec); me.car = [v[0] / 64, v[1] / 64, v[2] / 10000, v[3] / 16, v[4] / 16, v[5] / 1000, v[6] / 1000, v[7], v[8] || 0, (v[9] || 0) / 64, (v[10] || 0) / 16, v[11] || 0, v[12] == null ? 100 : v[12]]; }
+      if (car) { const v = car.split('.').map(dec); me.car = [v[0] / 64, v[1] / 64, v[2] / 10000, v[3] / 16, v[4] / 16, v[5] / 1000, v[6] / 1000, v[7], v[8] || 0, (v[9] || 0) / 64, (v[10] || 0) / 16, v[11] || 0, v[12] == null ? 100 : v[12], v[13] == null ? S.CAR_FUEL_MAX : v[13] / 10, v[14] == null ? 0 : v[14] / 1000]; }
       me.cw = cw ? cw.split('.').map(dec) : null;
       me.carws = carws ? carws.split('.').map(dec) : null;
       const ack = dec(ack36);
@@ -404,8 +369,8 @@
       const C = [], incl = new Set(), live = new Set();
       for (const r of snap.C) {
         live.add(r[0]);
-        const damage = encodeCarDamage(r[14]);
-        const s = [r[0], r[1], r[2], r[3] * 8, r[4] * 8, r[5] * 1000, r[6] * 2, r[7] * 2, r[8], r[9], r[10], r[11] || 0, (r[12] || 0) * 4, Math.round((r[13] || 0) * 100)].map(enc).join('.') + (damage ? '.' + damage : '');
+        const damage = encodeCarDamage(r[14]), fuel = Number.isFinite(r[15]) ? r[15] : S.CAR_FUEL_MAX, steer = Number.isFinite(r[16]) ? r[16] : 0;
+        const s = [r[0], r[1], r[2], r[3] * 8, r[4] * 8, r[5] * 1000, r[6] * 2, r[7] * 2, r[8], r[9], r[10], r[11] || 0, (r[12] || 0) * 4, Math.round((r[13] || 0) * 100)].map(enc).join('.') + '.' + damage + '.' + enc(Math.round(fuel * 10)) + '.' + enc(Math.round(steer * 1000));
         let cs = H.carSent.get(r[0]);
         if (!cs || cs.s !== s) { cs = { s, n: 4 }; H.carSent.set(r[0], cs); }
         if (cs.n > 0) { cs.n--; C.push(s); incl.add(r[0]); }
@@ -426,7 +391,7 @@
           story ? story.mission : 0, story ? S.STORY.phaseCode(story.phase) : 0, story ? S.STORY.statusCode(story.status) : 0, story ? story.revision || 0 : 0,
           me.cash || 0, me.interior == null ? -1 : me.interior, me.home == null ? -1 : me.home].map(enc).join('.');
         const ped = me.ped ? [me.ped[0] * 64, me.ped[1] * 64, me.ped[2] * 10000, me.ped[3] * 16, me.ped[4] * 16, me.ped[5] * 64, me.ped[6] * 16, me.ped[7] * 16, me.ped[8] * 16, me.ped[9] * 64, me.ped[10] || 0, (me.ped[11] || 0) * 64, me.ped[12] || 0].map(enc).join('.') : '';
-        const car = me.car ? [me.car[0] * 64, me.car[1] * 64, me.car[2] * 10000, me.car[3] * 16, me.car[4] * 16, me.car[5] * 1000, me.car[6] * 1000, me.car[7], me.car[8] || 0, (me.car[9] || 0) * 64, (me.car[10] || 0) * 16, me.car[11] || 0, me.car[12] == null ? 100 : me.car[12]].map(enc).join('.') : '';
+        const car = me.car ? [me.car[0] * 64, me.car[1] * 64, me.car[2] * 10000, me.car[3] * 16, me.car[4] * 16, me.car[5] * 1000, me.car[6] * 1000, me.car[7], me.car[8] || 0, (me.car[9] || 0) * 64, (me.car[10] || 0) * 16, me.car[11] || 0, me.car[12] == null ? 100 : me.car[12], Math.round((me.car[13] == null ? S.CAR_FUEL_MAX : me.car[13]) * 10), Math.round((me.car[14] || 0) * 1000)].map(enc).join('.') : '';
         const cw = me.cw ? me.cw.map(enc).join('.') : '';
         const carws = me.carws ? me.carws.map(enc).join('.') : '';
         m.push(`${p.peer}|${enc(a)}|${base}|${ped}|${car}|${cw}|${carws}`);
@@ -484,5 +449,5 @@
   }
 
   window.CC_ARTIFACT = true; // the artifact frame blocks outside audio, so the car radio is generated in-page
-  window.CC_TRANSPORT = (o) => (lobbyMode === 'online' && room && roomState === 'ok' ? roomTransport(o) : soloTransport(o));
+  window.CC_TRANSPORT = (o) => (room && roomState === 'ok' ? roomTransport(o) : soloTransport(o));
 })();

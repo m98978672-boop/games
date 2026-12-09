@@ -82,6 +82,7 @@
   S.FIRE = 12; // fire trucks: they come when a car's burning
   S.TOW = 13; // the tow truck: recovers wrecks and badly damaged cars
   S.REPAIR = 14; // repair vans: crews patch damaged exterior walls
+  S.CAR_FUEL_MAX = 100; // percentage gauge shared by every drivable vehicle
   // car upgrades, found on some cars around the city
   S.UP = { TURBO: 1, ARMOR: 2, GRIP: 4, ARMED: 8 };
   S.UP_NAMES = [[1, 'TURBO'], [2, 'ARMOUR'], [4, 'SPORT GRIP'], [8, 'MOUNTED WEAPON']];
@@ -151,8 +152,8 @@
   // the JavaScript engine, so a server and a browser would build different cities from the same seed.
   S.shuffle = (a, R) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; };
   // Game code version warns clients when a server is running old logic; map version changes only when generation/layout changes.
-  S.VERSION = '2026.12.07w';
-  S.MAP_VERSION = '2026.12.07r';
+  S.VERSION = '2026.12.07x';
+  S.MAP_VERSION = '2026.12.07s';
   S.SEA = 15; // open sea plus the wooded/wetland fringe around the original city
   S.genMap = function (seed, o) {
     o = o || {};
@@ -714,6 +715,31 @@
         approachTiles.push({ x: tx, y: ty });
         set(tx, ty, T.PAVE); baseAccessCells.add(ty * W + tx);
       }
+      // Two low, angular aircraft/vehicle hangars sit on the side opposite the gate. They use the same
+      // BUILD tiles and projected building pipeline as the city, not a separate painted texture.
+      const horizontalGate = g.side === 0 || g.side === 2;
+      const hangarW = horizontalGate ? Math.max(6, Math.min(7, Math.floor((bw - 8) / 2))) : Math.min(5, Math.floor((bw - 8) / 2));
+      const hangarH = horizontalGate ? Math.min(5, Math.floor((bh - 8) / 2)) : Math.max(5, Math.min(6, Math.floor((bh - 8) / 2)));
+      const hangarPlans = horizontalGate
+        ? [x + 2, x + bw - 2 - hangarW].map((hx) => ({ x: hx, y: g.side === 0 ? y + bh - 2 - hangarH : y + 2, w: hangarW, h: hangarH }))
+        : [y + 2, y + bh - 2 - hangarH].map((hy) => ({ x: g.side === 1 ? x + 2 : x + bw - 2 - hangarW, y: hy, w: hangarW, h: hangarH }));
+      const hangars = [];
+      for (const plan of hangarPlans) {
+        for (let hy = plan.y; hy < plan.y + plan.h; hy++) for (let hx = plan.x; hx < plan.x + plan.w; hx++) {
+          set(hx, hy, T.BUILD);
+          heights[hy * W + hx] = 2 * S.LEVEL;
+        }
+        const hangar = {
+          id: buildings.length, ...plan, lv: 2, st: 7,
+          sd: Math.floor(S.hash(plan.x, plan.y, seed ^ 0x48414e47) * 1e6),
+          use: 'hangar', ridgeAxis: horizontalGate ? 'x' : 'y', doorSide: ['north', 'east', 'south', 'west'][g.side],
+        };
+        buildings.push(hangar);
+        hangars.push(hangar);
+      }
+      const vehicleTx = horizontalGate ? x + Math.floor(bw / 2) : g.side === 1 ? x + 2 + hangarW + 1 : x + bw - 2 - hangarW - 1;
+      const vehicleTy = horizontalGate ? g.side === 0 ? hangarPlans[0].y - 1 : hangarPlans[0].y + hangarH : y + Math.floor(bh / 2);
+      const vehicleSpot = { x: (vehicleTx + 0.5) * TILE, y: (vehicleTy + 0.5) * TILE, a: [-Math.PI / 2, 0, Math.PI / 2, Math.PI][g.side] };
       // Clear trees from the yard and the short tank-width approach, then rebuild the collision grid.
       const clearTreeCells = new Set();
       for (let yy = y; yy < y + bh; yy++) for (let xx = x; xx < x + bw; xx++) clearTreeCells.add(yy * W + xx);
@@ -749,19 +775,33 @@
         { tx: x + bw - 4, ty: y + bh - 4, axis: [0, 1] },
       ];
       const guardSpots = [], usedGuards = new Set();
+      const nearestYardTile = (targetX, targetY, excluded = usedGuards) => {
+        let best = null, bestDistance = Infinity;
+        for (let ty = y + 2; ty <= y + bh - 3; ty++) for (let tx = x + 2; tx <= x + bw - 3; tx++) {
+          const key = tx + ':' + ty;
+          if (get(tx, ty) !== T.PAVE || excluded.has(key)) continue;
+          const dx = tx - targetX, dy = ty - targetY, distance = dx * dx + dy * dy;
+          if (distance < bestDistance) { best = { tx, ty }; bestDistance = distance; }
+        }
+        return best;
+      };
       for (const spec of guardSeeds) {
-        const tx = Math.max(x + 2, Math.min(x + bw - 3, spec.tx)), ty = Math.max(y + 2, Math.min(y + bh - 3, spec.ty));
-        const key = tx + ':' + ty;
-        if (usedGuards.has(key)) continue;
-        usedGuards.add(key);
+        const targetX = Math.max(x + 2, Math.min(x + bw - 3, spec.tx));
+        const targetY = Math.max(y + 2, Math.min(y + bh - 3, spec.ty));
+        const post = nearestYardTile(targetX, targetY);
+        if (!post) continue;
+        const { tx, ty } = post;
+        usedGuards.add(tx + ':' + ty);
         const [ax, ay] = spec.axis || [1, 0];
-        const patrol = [-2, 2].map((delta) => center(
-          Math.max(x + 2, Math.min(x + bw - 3, tx + ax * delta)),
-          Math.max(y + 2, Math.min(y + bh - 3, ty + ay * delta)),
-        ));
+        const patrol = [-2, 2].map((delta) => {
+          const px = Math.max(x + 2, Math.min(x + bw - 3, tx + ax * delta));
+          const py = Math.max(y + 2, Math.min(y + bh - 3, ty + ay * delta));
+          const waypoint = nearestYardTile(px, py, new Set());
+          return center(waypoint ? waypoint.tx : tx, waypoint ? waypoint.ty : ty);
+        });
         guardSpots.push({ ...center(tx, ty), a: Math.atan2(tankCenter.y - (ty + 0.5) * TILE, tankCenter.x - (tx + 0.5) * TILE), patrol });
       }
-      return { x, y, w: bw, h: bh, gate, approachTiles, tankSpot, guardSpots, label: 'ARMY BASE' };
+      return { x, y, w: bw, h: bh, gate, approachTiles, tankSpot, guardSpots, hangars, vehicleSpot, label: 'ARMY BASE' };
     })();
 
     // spawn & item spots
@@ -1246,7 +1286,9 @@
   // helicopters: modes 0 parked, 1 flying, 2 landing, 3 crashing (towards c.crashTo), 4 crashed
   S.HELI_ALT = 250; // cruising height: above every roof
   S.stepHeli = function (m, c, k, dt) {
-    const C = S.CARS[c.t], mode = c.hm || 0, ground = S.heightAt(m, c.x, c.y);
+    const C = S.CARS[c.t], ground = S.heightAt(m, c.x, c.y);
+    let mode = c.hm || 0;
+    if (mode === 1 && c.fuel <= 0) { c.hm = 2; c.exitOnLand = false; mode = 2; } // out of fuel: autorotate down and land
     if (mode === 0 || mode === 4) { c.vx = 0; c.vy = 0; c.vz = 0; return 0; }
     let ca = Math.cos(c.a), sa = Math.sin(c.a), vf = c.vx * ca + c.vy * sa, vr = -c.vx * sa + c.vy * ca;
     if (mode === 1) {
@@ -1283,12 +1325,25 @@
     return 0;
   };
   S.stepCar = function (m, c, k, dt) {
+    if (!Number.isFinite(c.fuel)) c.fuel = S.CAR_FUEL_MAX;
+    else c.fuel = Math.max(0, Math.min(S.CAR_FUEL_MAX, c.fuel));
+    const fuelStats = S.CARS[c.t], heliEngine = c.t !== S.HELI || c.hm === 1 || c.hm === 2;
+    if (c.drv && !c.dead && fuelStats && heliEngine && c.fuel > 0 && dt > 0) {
+      const speed = Math.hypot(c.vx || 0, c.vy || 0), speedRatio = Math.max(0, Math.min(1, speed / Math.max(1, fuelStats.max)));
+      const throttle = c.t === S.HELI && c.hm !== 1 ? 0 : k & K.UP ? 1 : k & K.DOWN ? (speed < 16 ? 0.7 : 0.2) : 0;
+      let rate = 0.012 + speedRatio * 0.022 + throttle * (0.045 + speedRatio * 0.035);
+      if (c.t === S.HELI) rate += c.hm === 1 ? 0.025 : 0.01;
+      if (c.t === S.TANK) rate *= 1.4;
+      else if (c.t === S.BOAT || c.t >= S.FIRE) rate *= 1.15;
+      c.fuel = Math.max(0, c.fuel - rate * dt);
+    }
     if (c.t === S.HELI) return S.stepHeli(m, c, k, dt);
     // tank and boat: holding Tab, Left and Right turn the turret instead of steering (the game turns the turret)
     if ((k & K.TUR) && (c.t === S.TANK || c.t === S.BOAT || c.t === S.FIRE)) k &= ~(K.LEFT | K.RIGHT);
     const C = S.carStats(c), terrain = S.terrainFactor(m, c.x, c.y), maxSpeed = C.max * terrain, accel = C.acc * terrain;
     // in the air (car jump): no grip and no steering, gravity like a person's jump
     if (S.carAir(m, c)) {
+      c.steer = (Number.isFinite(c.steer) ? c.steer : 0) * Math.exp(-12 * dt);
       c.vz -= S.CAR_GRAV * dt; c.z += c.vz * dt;
       const g = S.carGround(m, c);
       if (c.z <= g) { c.z = g; c.vz = 0; } // landed: on the street, or on a low roof
@@ -1300,26 +1355,32 @@
       if (S.carHits(m, c)) { c.y -= c.vy * dt; impact = Math.max(impact, Math.abs(c.vy)); c.vy *= -0.3; }
       return impact;
     }
-    const drive = !c.dead && c.drv;
+    const drive = !c.dead && c.drv, engine = drive && c.fuel > 0;
     const stuck = S.carHits(m, c);
     let ca = Math.cos(c.a), sa = Math.sin(c.a);
     let vf = c.vx * ca + c.vy * sa;
     const st = drive ? (k & K.RIGHT ? 1 : 0) - (k & K.LEFT ? 1 : 0) : 0;
     const hb = drive && k & K.HAND;
-    const sf = Math.max(-1, Math.min(1, vf / 120));
+    // Smooth digital steering into a short, predictable wheel ramp. Handbrake turns react faster; at speed
+    // the yaw rate eases down slightly so lane changes do not snap the car sideways.
+    const oldSteer = Number.isFinite(c.steer) ? Math.max(-1, Math.min(1, c.steer)) : 0;
+    c.steer = oldSteer + (st - oldSteer) * (1 - Math.exp(-(hb ? 18 : 12) * dt));
+    const sf = Math.max(-1, Math.min(1, vf / 160));
+    const speedTurn = 1 - 0.22 * Math.max(0, Math.min(1, Math.abs(vf) / Math.max(1, maxSpeed)));
     const oa = c.a;
-    c.a = S.wrapA(c.a + (st * C.turn * terrain * (hb ? 1.4 : 1) * sf + (c.spin || 0)) * dt);
+    c.a = S.wrapA(c.a + (c.steer * C.turn * terrain * speedTurn * (hb ? 1.4 : 1) * sf + (c.spin || 0)) * dt);
     if (c.spin) { c.spin *= Math.exp(-3 * dt); if (Math.abs(c.spin) < 0.05) c.spin = 0; }
     if (!stuck && S.carHits(m, c)) c.a = oa;
     ca = Math.cos(c.a); sa = Math.sin(c.a);
     vf = c.vx * ca + c.vy * sa;
     let vr = -c.vx * sa + c.vy * ca;
-    if (drive && k & K.UP) {
+    if (engine && k & K.UP) {
       if (vf < 0) vf += accel * 2.5 * dt;
       else if (vf < maxSpeed) vf = Math.min(maxSpeed, vf + accel * dt * Math.max(0.3, 1 - vf / maxSpeed));
     } else if (drive && k & K.DOWN) {
       if (vf > 10) vf -= accel * 2.2 * dt;
-      else vf = Math.max(-C.rev * terrain, vf - accel * 0.8 * dt);
+      else if (engine) vf = Math.max(-C.rev * terrain, vf - accel * 0.8 * dt);
+      else vf -= vf * Math.min(1, (c.dead ? 2.5 : 0.6) * dt);
     } else {
       vf -= vf * Math.min(1, (c.dead ? 2.5 : 0.6) * dt);
       if (Math.abs(vf) < 4) vf = 0;

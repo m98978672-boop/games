@@ -157,6 +157,7 @@ const critical = [
   'PRESS 1-4 TO BUY · ENTER OR ESC TO LEAVE',
   'PRESS 1-9 TO BUY · ENTER OR ESC TO LEAVE',
   '160 CHARGES',
+  'FUEL',
   '200 FUEL',
   '8 ROCKETS',
   '8 GRENADES',
@@ -221,6 +222,14 @@ const mapSource = fs.readFileSync(path.join(root, 'shared/shared.js'), 'utf8');
 const engineBootstrapSource = fs.readFileSync(path.join(root, '..', 'shared/engine-bootstrap.js'), 'utf8');
 const artifactBuildSource = fs.readFileSync(path.join(root, 'build-artifact.js'), 'utf8');
 const between = (source, start, end) => source.slice(source.indexOf(start), source.indexOf(end, source.indexOf(start)));
+assert.match(roomSource, /window\.CC_TRANSPORT_READY = new Promise/, 'Play should wait for room discovery when the artifact transport is present');
+assert.match(roomSource, /if \(!r\) \{ roomState = 'none'; finishTransportDiscovery\(false\)/, 'a missing room capability should resolve matchmaking to solo mode');
+assert.match(roomSource, /finishTransportDiscovery\(true\)/, 'a connected artifact room should release Play after its listeners are registered');
+assert.match(roomSource, /finishTransportDiscovery\(false\); lobbyRefresh\(\);/,
+  'room discovery failures should release Play so it can fall back to solo');
+assert.match(clientSource, /await window\.CC_TRANSPORT_READY/, 'the Play click should not race asynchronous room discovery');
+assert.match(clientSource, /defaultCity: true/, 'the single Play button should use the server-configured defaults instead of stale map-selector values');
+assert.doesNotMatch(roomSource, /lobbyMode|\bsegs\b/, 'the old online/solo selector should be fully removed from room startup');
 assert.equal(between(mainHtml, '  #city-map-overlay', '  #story-cinema'), between(publicHtml, '  #city-map-overlay', '  #story-cinema'), 'map styling should stay in sync between root and public pages');
 assert.equal(between(mainHtml, '<div id="city-map-overlay"', '<div id="story-cinema"'), between(publicHtml, '<div id="city-map-overlay"', '<div id="story-cinema"'), 'map markup should stay in sync while surrounding asset/transport differences remain');
 assert.match(mainHtml, /public\/i18n\.js/);
@@ -230,6 +239,12 @@ assert.match(publicHtml, /shared\/story\.js/);
 assert.match(mainHtml, /id="story-cinema"/);
 assert.match(publicHtml, /id="story-cinema"/);
 for (const html of [mainHtml, publicHtml]) {
+  assert.equal((html.match(/id="go"/g) || []).length, 1, 'the start screen should expose exactly one Play button');
+  assert.match(html, /id="go"[^>]*aria-busy="false"/, 'Play should report its connection-pending state accessibly');
+  assert.match(html, /id="joinsub"/, 'the single Play button should explain automatic matchmaking');
+  assert.match(html, /id="roomst"[^>]*aria-live="polite"/, 'matchmaking status should be announced to assistive technology');
+  assert.doesNotMatch(html, /id="joincur"|id="artopts"|id="cityopts"|id="netmode"|id="botsel"|id="msize"|id="islsel"/, 'obsolete lobby choice controls should be removed');
+  assert.match(html, /2026\.12\.07x/, 'cache-busted game assets and the visible version should match S.VERSION');
   assert.match(html, /<div id="game-tools" hidden>/, 'map/zoom controls stay out of the start screen');
   assert.match(html, /#game-tools\[hidden\]\s*\{\s*display:\s*none\s*!important/);
   assert.match(html, /id="city-map-open"/);
@@ -270,7 +285,20 @@ for (const html of [mainHtml, publicHtml]) {
 assert.match(clientSource, /syncStoryUI\(\)/);
 assert.match(clientSource, /gameTools\.hidden\s*=\s*false/, 'game map/zoom controls appear after joining');
 assert.match(clientSource, /CAM_ZOOM_DEFAULT\s*=\s*1\.15/, 'camera starts noticeably closer than the old default');
-assert.match(clientSource, /targetH\s*=\s*\(inHeli[\s\S]*?\/ camZoom/);
+assert.match(clientSource, /cameraZoomOffset = \(\) => touchDisplay\(\) && cameraLandscape\(\) \? 0\.2 : 0/, 'touch landscape mode should use an orientation-aware camera scale');
+assert.match(clientSource, /targetH\s*=\s*\(inHeli[\s\S]*?\/ cameraZoom/);
+assert.match(clientSource, /cameraViewportChanged\(\)/, 'orientation and viewport changes should re-evaluate the active camera scale');
+assert.match(clientSource, /if \(cameraZoomSnap\) \{ cam\.h = targetH; cameraZoomSnap = false; \}/, 'the camera should snap to the new framing after rotating the display');
+assert.match(clientSource, /function drawProjectedBarrier\(/, 'base fences and bridge parapets should use elevated projected geometry');
+assert.match(clientSource, /kind: 'barrier', style: 'bridge'/, 'every bridge edge bordering water should gain a raised rail');
+assert.match(clientSource, /function drawProjectedHangar\(/, 'military hangars should be rendered as full sloped-roof buildings');
+assert.match(clientSource, /b\.use === 'hangar'/, 'hangars should use their specialized roof/wall renderer inside the city building pipeline');
+assert.match(clientSource, /for \(const \[name, \[col, row\]\] of Object\.entries\(cells\)\) place/, 'touch controls should be rebuilt from the rotated viewport dimensions');
+assert.match(clientSource, /addEventListener\('orientationchange', \(\) => requestAnimationFrame\(layout\)/, 'touch buttons should relayout after screen rotation');
+assert.match(gameSource, /r3\(c\.steer \|\| 0\)/, 'authoritative snapshots should publish the smoothed steering value');
+assert.match(roomSource, /steer = raw\[16\] === undefined \? 0 : dec\(raw\[16\]\) \/ 1000/, 'room clients should preserve steering while remaining compatible with older peers');
+assert.match(roomSource, /Math\.round\(steer \* 1000\)/, 'room snapshots should encode normalized steering on the wire');
+assert.match(clientSource, /lerp\(o\[16\] \|\| 0, r\[16\] \|\| 0, t\)/, 'remote car steering should interpolate with the rest of the vehicle state');
 assert.match(clientSource, /function buildCityMapBase\(/);
 assert.match(clientSource, /drawCityMap\(\)/);
 assert.match(clientSource, /function cityMapViewport\(/, 'mobile map crops should be measured so off-screen marker arrows stay on the visible map');
@@ -296,6 +324,13 @@ assert.match(clientSource, /function syncWeaponButton\(/, 'the HUD weapon button
 assert.match(clientSource, /function syncStoreInteriorUI\(/, 'store panels should update from authoritative player snapshots');
 assert.match(clientSource, /function nearbyStoreForPrompt\(/, 'players should get a prompt at a nearby store entrance');
 assert.match(clientSource, /function drawStoreSign\(/, 'store types should be identifiable on their city buildings');
+assert.match(clientSource, /for \(const shop of map\.shops \|\| \[\]\) \{\s*marker\(shop\.x, shop\.y, '#ff9255', 8\)/, 'every chop shop should have a permanent city-map marker, not only a mission target');
+assert.match(clientSource, /label: tr\('CHOP SHOP'\), color: '#ff9255'/, 'chop-shop markers should have readable map callouts');
+assert.match(clientSource, /txt\(`\$\{tr\('FUEL'\)\} \$\{Math\.ceil\(fuel\)\}%`/, 'drivers should see their vehicle fuel level in the HUD');
+assert.match(clientSource, /const fuel = Number\.isFinite\(me\.car\[13\]\) \? me\.car\[13\] : S\.CAR_FUEL_MAX/, 'local car prediction should carry server fuel state');
+assert.match(clientSource, /spin, oil, fuel, steer, drv: true/, 'predicted vehicle physics should use the received fuel and steering state');
+assert.match(roomSource, /fuel = raw\[15\] === undefined \? S\.CAR_FUEL_MAX : dec\(raw\[15\]\) \/ 10/, 'room clients should decode vehicle fuel while older hosts default to full tanks');
+assert.match(roomSource, /Math\.round\(\(me\.car\[13\] == null \? S\.CAR_FUEL_MAX : me\.car\[13\]\) \* 10\)/, 'room personal snapshots should preserve fuel across host handoffs');
 assert.match(clientSource, /case 'bu'/, 'server purchase results should be shown in the store panel');
 assert.match(clientSource, /e\.code === 'Tab'[\s\S]*storeOverlay\.querySelectorAll/, 'keyboard focus should remain trapped inside the store dialog');
 assert.match(clientSource, /carws/);
@@ -314,6 +349,7 @@ assert.match(clientSource, /function drawCityMapLabel\(/, 'the city map should s
 assert.match(clientSource, /function drawRoadDetail\(/, 'roads should have small deterministic surface details');
 assert.match(clientSource, /S\.roadDetailAt\(map, tx, ty\)/, 'street dressing should be generated from the seeded tile without changing the world');
 assert.match(mapSource, /S\.roadSurfaceAt = /, 'street corridors should receive deterministic cosmetic road surfaces');
+assert.match(mapSource, /S\.MAP_VERSION = '2026\.12\.07s'/, 'structural map-generation changes should invalidate saves made from the prior layout');
 assert.match(clientSource, /S\.roadSurfaceAt\(map, tx, ty\)/, 'the renderer should distinguish asphalt, worn streets, concrete, and bridge decks');
 assert.match(clientSource, /function buildVisibleChunks\(/, 'visible map chunks should rasterize progressively instead of blocking on first use');
 assert.match(clientSource, /MAP_BUILD_BUDGET_MS/, 'map chunk rasterization should be limited to a small per-frame budget');

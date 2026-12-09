@@ -32,24 +32,14 @@
   #lobby input[type=text]:focus { border-color:var(--yel); }
   #lobby .card { display:flex; align-items:center; gap:16px; width:100%; margin-top:16px; border-radius:12px; padding:14px 18px; box-sizing:border-box; text-align:left; color:#fff; }
   #lobby .card.join { background:var(--red); border:3px solid #000; box-shadow:5px 5px 0 #000; cursor:pointer; font:inherit; }
-  #lobby #joincur { letter-spacing:0; text-shadow:none; padding:14px 18px; font-size:16px; }
-  #lobby #joincur .t { text-shadow: 2px 2px 0 #000; }
   #lobby .card.join:active { transform:translate(2px,2px); box-shadow:3px 3px 0 #000; }
   #lobby .card .grow { flex:1; display:block; }
   #lobby .card .t { display:block; font-family: Anton, Impact, sans-serif; font-size:28px; letter-spacing:1px; line-height:1.1; }
   #lobby .card .s { display:block; font: 600 13px system-ui, sans-serif; opacity:.92; margin-top:3px; }
   #lobby .card .arrow { font-family: Anton, Impact, sans-serif; font-size:30px; }
-  #lobby .card.new { display:block; background:#1a1622; border:1px solid #2e2838; }
-  #lobby .card.new[hidden] { display:none; }
-  #lobby .card.new .hd { font-family: Anton, Impact, sans-serif; font-size:22px; letter-spacing:1px; }
-  #lobby.running .card.new .hd { display:none; }
-  #lobby .card.new label { margin:12px 0 6px; }
   #lobby .seg { gap:6px; flex-wrap:wrap; }
   #lobby .seg button { flex:none; padding:7px 12px; font: 600 12px system-ui, sans-serif; letter-spacing:0; border-radius:8px; background:#25202e; border:0; color:#bbb; }
   #lobby .seg button.on { background:var(--yel); color:#000; }
-  #lobby .opts { display:grid; grid-template-columns: auto 1fr; gap:10px 16px; align-items:center; margin-top:12px; }
-  #lobby .opts label { margin:0; }
-  #lobby input.skill { max-width:220px; }
   #lobby #roomst { font: 13px/1.45 system-ui, sans-serif; color:#cfc8da; margin:12px 0 0; min-height:0; }
   #lobby #go { margin-top:14px; font-family: Anton, Impact, sans-serif; font-size:24px; border-radius:10px; padding:12px; }
   #lobby #go[hidden] { display:none; }
@@ -661,29 +651,11 @@
     <p class="sub">Steal cars, start fist fights, crush traffic with a tank.</p>
     <label for="name">YOUR NAME</label>
     <input id="name" type="text" maxlength="16" placeholder="Your name" data-i18n-placeholder="Your name" autocomplete="off">
-    <button id="joincur" class="card join" hidden><span class="grow"><span class="t">JOIN THE CITY</span><span class="s" id="joinsub">● Someone is playing right now</span></span><span class="arrow">▶</span></button>
-    <div id="artopts" class="card new" hidden>
-      <div class="hd" id="newhd">START A NEW CITY</div>
-      <label>GAME</label>
-      <div class="seg" id="netmode">
-        <button data-v="online">ONLINE ROOM</button>
-        <button data-v="solo">SOLO</button>
-      </div>
-      <div id="cityopts">
-        <div class="opts">
-          <label>BOTS</label>
-          <div class="seg" id="botsel"><button data-v="0">No bots</button><button data-v="1">With bots</button></div>
-          <label for="skillsel">SKILL</label>
-          <div><input id="skillsel" class="skill" type="range" min="1" max="5" step="1"> <b class="skn" id="skilln"></b></div>
-          <label>CITY</label>
-          <div class="seg" id="msize"><button data-v="0">Small</button><button data-v="1">Medium</button><button data-v="2">Large</button></div>
-          <label>ISLANDS</label>
-          <div class="seg" id="islsel"><button data-v="0">None</button><button data-v="1">One</button><button data-v="2">Two</button></div>
-        </div>
-      </div>
-      <div class="tag" id="roomst" role="status"></div>
-      <button id="go">HIT THE STREETS ▶</button>
-    </div>
+    <button id="go" class="card join" type="button" aria-busy="false">
+      <span class="grow"><span class="t" data-i18n="PLAY">PLAY</span><span class="s" id="joinsub" data-i18n="The active city will be joined automatically.">The active city will be joined automatically.</span></span>
+      <span class="arrow" aria-hidden="true">▶</span>
+    </button>
+    <div class="tag" id="roomst" role="status" aria-live="polite" data-i18n="Searching for the best available city…">Searching for the best available city…</div>
     <div class="foot">
       <button id="infobtn" class="infobtn" aria-expanded="false">⌨ HOW TO PLAY ▸</button>
       <button id="lbbtn" class="infobtn" hidden>🏆 LEADERBOARD</button>
@@ -692,7 +664,7 @@
       <label class="fsl" for="uilang">UI LANGUAGE</label>
       <select id="uilang" aria-label="UI language" data-i18n-aria="UI LANGUAGE" data-i18n-ignore></select>
       <button id="copyinvite" class="infobtn">Copy invite link</button>
-      <span class="credit">Voices: original English + Russian AI dub · v<span id="ver">2026.12.07u</span></span>
+      <span class="credit">Voices: original English + Russian AI dub · v<span id="ver">2026.12.07x</span></span>
     </div>
     <div class="keys" id="keys" hidden>
       <b>Arrows</b> move / drive · <b>Ctrl</b> fire · <b>Space</b> jump, or handbrake in a car<br>
@@ -795,16 +767,16 @@
 <div id="touch"></div>
 <div id="engine-badge-host" class="engine-hud-slot" data-engine-badge data-engine-badge-disabled></div>
 <script>window.CC_SERVER_TRANSPORT = false;</script>
-<script src="voices.js?v=2026.12.07u"></script>
-<script src="voices-ru.js?v=2026.12.07u"></script>
-<script src="i18n.js?v=2026.12.07u"></script>
-<script src="../shared/shared.js?v=2026.12.07u"></script>
-<script src="../shared/story.js?v=2026.12.07u"></script>
-<script src="../shared/fight.js?v=2026.12.07u"></script>
-<script src="../shared/game.js?v=2026.12.07u"></script>
-<script src="../shared/world-transfer.js?v=2026.12.07u"></script>
-<script src="room.js?v=2026.12.07u"></script>
-<script src="client.js?v=2026.12.07u"></script>
+<script src="voices.js?v=2026.12.07x"></script>
+<script src="voices-ru.js?v=2026.12.07x"></script>
+<script src="i18n.js?v=2026.12.07x"></script>
+<script src="../shared/shared.js?v=2026.12.07x"></script>
+<script src="../shared/story.js?v=2026.12.07x"></script>
+<script src="../shared/fight.js?v=2026.12.07x"></script>
+<script src="../shared/game.js?v=2026.12.07x"></script>
+<script src="../shared/world-transfer.js?v=2026.12.07x"></script>
+<script src="room.js?v=2026.12.07x"></script>
+<script src="client.js?v=2026.12.07x"></script>
 <script src="../shared/engine-bootstrap.js" defer></script>
 </body>
 </html>

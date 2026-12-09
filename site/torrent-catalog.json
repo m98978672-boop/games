@@ -7,7 +7,7 @@
     "storefront": 22,
     "collection": 216,
     "files": 2357,
-    "totalBytes": 90388196,
+    "totalBytes": 90402050,
     "chunks": 543,
     "blockedFiles": 5
   },
@@ -7648,12 +7648,12 @@
       "title": "ROXTOWN CARNAGE",
       "subtitle": "Городская криминальная песочница в духе GTA2",
       "accent": "#ffd21f",
-      "version": "2026.12.07n",
+      "version": "2026.12.07x",
       "play": "roxtown/",
       "cover": "roxtown/docs/screenshot.png",
       "dir": "roxtown",
-      "infoHash": "8bef52c77be6b83becf6138c7660ae26c01d79b8c3edd5d5bc71305c429ab996",
-      "totalSize": 3225268,
+      "infoHash": "122d5619616ea8b624ea5712184626e56a7a3a14ea6f0ef757f23cb1b9775426",
+      "totalSize": 3239122,
       "chunkSize": 262144,
       "chunkCount": 13,
       "fileCount": 37,
@@ -7690,13 +7690,13 @@
         },
         {
           "path": "index.html",
-          "size": 107685,
-          "sha256": "3d85acd17dd6bf2f23f6883f3ea1f72f5a8d890ed76544f2900e0edf6d544554"
+          "size": 106173,
+          "sha256": "7fcbcf67805e57df7c60299b0e7847a38827d98f669588b911bcbe7562da6ef1"
         },
         {
           "path": "package.json",
-          "size": 1045,
-          "sha256": "cadd8eeee6cacae8622096e55d7f467789b30bc8240334b2adf24eca31315fdb"
+          "size": 1110,
+          "sha256": "a9ed8092efba3b4489876c7c9ccdf1ed06dc5f2fee3803130ea7886637a42a20"
         },
         {
           "path": "public/alerts.html",
@@ -7705,23 +7705,23 @@
         },
         {
           "path": "public/client.js",
-          "size": 501201,
-          "sha256": "393a2635ff537871f723eb5d2e31ab8e972e615cbf5bc1e964f462ebf7dd16f9"
+          "size": 511621,
+          "sha256": "f6e4ee229b607765c9f4fca0934025af8607589bb4d53a22c72c211d220c84ee"
         },
         {
           "path": "public/i18n.js",
-          "size": 157127,
-          "sha256": "b1e971b8b869e0feb3d21bb1f6b8272c2f39567d48a33bf6ce137cf6e204988f"
+          "size": 160174,
+          "sha256": "c898fc7523366ed10bb99ba39a3d361316006057c3a657c25a3ddb845c6e86f1"
         },
         {
           "path": "public/index.html",
-          "size": 107548,
-          "sha256": "a5ae40227f0a80f2453384d4ef6e80a7d2c35f284985de3262b5f0f6ad55c5f1"
+          "size": 106036,
+          "sha256": "4e57072828455226fec3e6480b124a982ee53d107f35c55d29a3ed49cea54660"
         },
         {
           "path": "public/room.js",
-          "size": 29279,
-          "sha256": "99ca0471e6cdc8964bd26eb0890fc5b8b4dd624e21713dd757eb4d84a5aa634a"
+          "size": 27339,
+          "sha256": "aa5737334892c030bd91a6ae521b6bd78c3b0e62b029401d8f1bb6faffa4281b"
         },
         {
           "path": "public/ru-01-race-start.mp3",
@@ -7780,8 +7780,8 @@
         },
         {
           "path": "server.js",
-          "size": 26592,
-          "sha256": "59296b10f6002782d0f2c1f6ec450f405fa6f68803f7dae5977aeea78a41e197"
+          "size": 26790,
+          "sha256": "d7c6173c1e7caa10d3fbb21b5af6f390dcb55790aefc1811f93be9ae18b5fd6f"
         },
         {
           "path": "shared/fight.js",
@@ -7790,13 +7790,13 @@
         },
         {
           "path": "shared/game.js",
-          "size": 233256,
-          "sha256": "7e7116175c77775cea9673ba13ddcbc0d731f3456dcdaaaa2d1490de1c6e5d21"
+          "size": 233973,
+          "sha256": "622c08cb023b8ea13a8a962628d922d9864340360223a894bb929e54f431b63b"
         },
         {
           "path": "shared/shared.js",
-          "size": 87143,
-          "sha256": "7e2918e5ddf78e5ba748a2dae7d540aae787fd1bed1f71c827c8de680835e3a4"
+          "size": 91514,
+          "sha256": "31e3afc3e621373e3b04858149c3770f1e89ea0d12b938bc34cd1cfbe0f36e7d"
         },
         {
           "path": "shared/story.js",
