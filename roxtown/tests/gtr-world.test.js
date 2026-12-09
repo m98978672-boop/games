@@ -73,7 +73,45 @@ function assertMainlandRoadConnectivity(m, label) {
   for (let idx = 0; idx < m.bridgeWater.length; idx++) if (m.bridgeWater[idx]) {
     assert.equal(m.tiles[idx], T.ROAD, `${label}: water beneath a bridge deck must remain drivable road`);
   }
+
+  // Every two-lane street with a road on both banks of a canal should have a deck, not a jump or a dead end.
+  const cityBridges = m.bridges.filter((b) => !b.mainland), cityBounds = m.cityBounds;
+  const mainCrossing = cityBridges.find((b) => !b.v);
+  assert.ok(mainCrossing, `${label}: the city river should have a road bridge`);
+  const riverX = mainCrossing.x;
+  const rowStarts = [...m.roadRows].filter((y) => y >= cityBounds.y0 + 1 && y <= cityBounds.y1 - 1
+    && !m.roadRows.has(y - 1) && m.roadRows.has(y + 1));
+  for (const y of rowStarts) {
+    const through = S.tile(m, riverX - 1, y) === T.ROAD && S.tile(m, riverX - 1, y + 1) === T.ROAD
+      && S.tile(m, riverX + 2, y) === T.ROAD && S.tile(m, riverX + 2, y + 1) === T.ROAD;
+    if (!through) continue;
+    assert.ok(cityBridges.some((b) => !b.v && b.x === riverX && b.y === y), `${label}: through street row ${y} needs a bridge deck`);
+    for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) {
+      const idx = (y + dy) * m.w + riverX + dx;
+      assert.equal(m.tiles[idx], T.ROAD, `${label}: bridge deck row ${y} must remain drivable`);
+      assert.equal(m.bridgeWater[idx], 1, `${label}: bridge deck row ${y} must be marked over water`);
+    }
+  }
+  if (m.islands > 1) {
+    const sideCrossing = cityBridges.find((b) => b.v);
+    assert.ok(sideCrossing, `${label}: the side canal should have a road bridge`);
+    const riverY = sideCrossing.y;
+    const colStarts = [...m.roadCols].filter((x) => x >= cityBounds.x0 + 1 && x < riverX
+      && !m.roadCols.has(x - 1) && m.roadCols.has(x + 1));
+    for (const x of colStarts) {
+      const through = S.tile(m, x, riverY - 1) === T.ROAD && S.tile(m, x + 1, riverY - 1) === T.ROAD
+        && S.tile(m, x, riverY + 2) === T.ROAD && S.tile(m, x + 1, riverY + 2) === T.ROAD;
+      if (!through) continue;
+      assert.ok(cityBridges.some((b) => b.v && b.x === x && b.y === riverY), `${label}: through street column ${x} needs a side-canal bridge`);
+      for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) {
+        const idx = (riverY + dy) * m.w + x + dx;
+        assert.equal(m.tiles[idx], T.ROAD, `${label}: side bridge deck column ${x} must remain drivable`);
+        assert.equal(m.bridgeWater[idx], 1, `${label}: side bridge deck column ${x} must be marked over water`);
+      }
+    }
+  }
 }
+
 assertMainlandRoadConnectivity(map, 'main GTR fixture');
 for (const size of [0, 1, 2]) for (const islands of [0, 1, 2]) for (const probeSeed of [1, 42, 20261207, 949]) {
   assertMainlandRoadConnectivity(S.genMap(probeSeed, { size, islands }), `size ${size}, islands ${islands}, seed ${probeSeed}`);

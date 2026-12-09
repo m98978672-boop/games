@@ -416,6 +416,7 @@
     { const it = pending.find((i) => i.s === s.a); if (it && it.vt != null) { const v = clamp(s.tm - it.vt, 0, 1000); viewLag = viewLag == null ? v : viewLag + (v - viewLag) * 0.15; } }
     pending = pending.filter((i) => i.s > s.a);
     if (myDu || fight.id) fightSnap(myDu, s.a);
+    syncWeaponButton();
     const row = s.Pm.get(myId);
     if (!me.al || !row || myDu || (myBrawl && !bFree(myBrawlSt()))) pred = { mode: 'none' }; // knocked about in a brawl: just show where the game has you
     else if (me.car && row[6]) {
@@ -575,15 +576,173 @@
   if (keysEl && IS_MAC) keysEl.innerHTML = keysEl.innerHTML.replace('<b>Ctrl</b>', '<b>Ctrl / Option</b>');
   if (IS_MAC) document.querySelectorAll('.mac-opt').forEach((e) => { e.innerHTML = '/ <kbd>Option</kbd>'; });
   const chatEl = document.getElementById('chat');
+  const chatPanelEl = document.getElementById('chat-panel');
+  const chatLogEl = document.getElementById('chat-log');
+  const chatFormEl = document.getElementById('chat-form');
+  const chatOpenButton = document.getElementById('chat-open-button');
+  const chatCloseButton = document.getElementById('chat-close');
+  const weaponButton = document.getElementById('weapon-button');
+  const weaponButtonName = document.getElementById('weapon-button-name');
+  const weaponButtonAmmo = document.getElementById('weapon-button-ammo');
+  const weaponPicker = document.getElementById('weapon-picker');
+  const weaponPickerList = document.getElementById('weapon-picker-list');
+  const weaponPickerClose = document.getElementById('weapon-picker-close');
+  let weaponPickerOpen = false, weaponButtonState = '';
   let showScores = false;
+  function quickSelectCode(code) {
+    if (/^Digit[0-9]$/.test(code) || /^Numpad[0-9]$/.test(code)) return code.slice(-1);
+    return /^Key[A-E]$/.test(code) ? code.slice(-1) : '';
+  }
+  function currentWeaponInfo() {
+    if (!me || !me.al) return null;
+    const vt = me.car ? me.car[7] : -1;
+    if (vt === S.TANK && !me.cw) return { type: 'primary', id: 'tank', name: 'TANK CANNON', ammo: '∞' };
+    if (vt === S.FIRE && !me.cw) return { type: 'primary', id: 'water', name: 'WATER CANNON', ammo: '∞' };
+    if (me.car && me.cw) {
+      const k = me.cw[0], def = S.CARWEAPONS[k];
+      if (def) return { type: 'vehicle', id: k, name: vt === S.BOAT && k === 0 ? 'MINIGUN' : def.name,
+        ammo: vt === S.BOAT && k === 0 ? '∞' : me.cw[1] };
+    }
+    const w = Number.isInteger(me.w) ? me.w : 0;
+    if (me.inv && me.inv[w] > 0 && S.WEAPONS[w]) return { type: 'foot', id: w, name: S.WEAPONS[w].name, ammo: me.inv[w] };
+    return { type: 'foot', id: S.FISTS, name: 'FISTS', ammo: '' };
+  }
+  function syncWeaponButton(info = currentWeaponInfo()) {
+    if (!weaponButton) return;
+    const visible = !!(joined && me && me.al && info);
+    weaponButton.hidden = !visible;
+    if (!visible) { if (weaponPickerOpen) setWeaponPicker(false, false); return; }
+    const name = tr(info.name), ammo = info.ammo === '' ? tr('READY') : String(info.ammo);
+    const inventories = `${(me.inv || []).join(',')}/${(me.carws || []).join(',')}`;
+    const vehicleContext = me.car ? `${me.car[7]}:${me.cw ? me.cw[0] : 'foot'}` : 'on-foot';
+    const canSelect = !inFight() && !inBrawl();
+    const key = `${vehicleContext}:${info.type}:${info.id}:${name}:${ammo}:${inventories}:${canSelect}`;
+    if (key !== weaponButtonState) {
+      weaponButtonState = key;
+      if (weaponButtonName) weaponButtonName.textContent = name;
+      if (weaponButtonAmmo) weaponButtonAmmo.textContent = ammo;
+      weaponButton.setAttribute('aria-label', `${tr('CURRENT WEAPON')}: ${name} · ${ammo}`);
+      if (weaponPickerOpen) renderWeaponPicker();
+    }
+  }
+  function renderWeaponPicker() {
+    if (!weaponPickerList) return;
+    weaponPickerList.textContent = '';
+    if (!me || !me.al) return;
+    const current = currentWeaponInfo(), canSelect = !inFight() && !inBrawl();
+    const group = (label) => {
+      const title = document.createElement('div'); title.className = 'weapon-group-title'; title.textContent = tr(label); weaponPickerList.appendChild(title);
+    };
+    const entry = ({ name, state, code, enabled, current: active }) => {
+      const button = document.createElement('button'); button.type = 'button'; button.className = 'weapon-choice'; button.disabled = !enabled;
+      button.setAttribute('aria-pressed', String(!!active));
+      const label = document.createElement('span'); label.className = 'weapon-choice-name';
+      const text = document.createElement('span'); text.className = 'weapon-choice-name-text'; text.textContent = tr(name); label.appendChild(text);
+      if (code) { const key = document.createElement('kbd'); key.className = 'weapon-choice-key'; key.textContent = code; key.setAttribute('aria-hidden', 'true'); label.appendChild(key); }
+      const ammo = document.createElement('span'); ammo.className = 'weapon-choice-state'; ammo.textContent = state;
+      button.append(label, ammo);
+      if (enabled && code) button.addEventListener('click', () => {
+        if (inFight() || inBrawl()) { renderWeaponPicker(); return; }
+        sendNet({ t: 'a', a: code }); setWeaponPicker(false);
+      });
+      weaponPickerList.appendChild(button);
+    };
+    const vehicleMounted = !!(me.car && Array.isArray(me.carws) && me.carws.some((n) => n > 0));
+    group('ON FOOT');
+    for (let i = 0; i < S.WEAPONS.length; i++) {
+      const ammo = me.inv && Number(me.inv[i]) || 0, owns = ammo > 0, usable = !me.car || vehicleMounted;
+      let state = owns ? String(ammo) : tr('NO AMMO');
+      if (me.car && !usable) state = `${state} · ${tr('IN CAR')}`;
+      entry({ name: S.WEAPONS[i].name, state, code: String(i), enabled: canSelect && !!me.al && owns && usable,
+        current: current && current.type === 'foot' && current.id === i });
+    }
+    entry({ name: 'FISTS', state: tr('READY'), code: String(S.FISTS), enabled: canSelect && !!me.al && (!me.car || vehicleMounted),
+      current: current && current.type === 'foot' && current.id === S.FISTS });
+    group('VEHICLE WEAPONS');
+    if (me.car && !me.cw && (me.car[7] === S.TANK || me.car[7] === S.FIRE)) {
+      const primary = me.car[7] === S.TANK ? 'TANK CANNON' : 'WATER CANNON';
+      entry({ name: primary, state: '∞', enabled: false, current: current && current.type === 'primary' });
+    }
+    for (let i = 0; i < S.CARWEAPONS.length; i++) {
+      const ammo = me.car && Array.isArray(me.carws) ? Number(me.carws[i]) || 0 : null;
+      const owns = ammo !== null && ammo > 0, infinite = !!(me.car && me.car[7] === S.BOAT && i === 0);
+      entry({ name: S.CARWEAPONS[i].name, state: !me.car ? tr('IN CAR') : infinite ? '∞' : owns ? String(ammo) : tr('NO AMMO'),
+        code: String.fromCharCode(65 + i), enabled: canSelect && !!me.al && !!me.car && owns,
+        current: current && current.type === 'vehicle' && current.id === i });
+    }
+  }
+  function setWeaponPicker(open, returnFocus = true) {
+    if (!weaponPicker || !weaponButton) return;
+    const next = !!open && !!joined && !!me && !!me.al;
+    if (next === weaponPickerOpen && weaponPicker.hidden === !next) return;
+    weaponPickerOpen = next;
+    weaponPicker.hidden = !next;
+    weaponButton.setAttribute('aria-expanded', String(next));
+    if (next) {
+      renderWeaponPicker();
+      const first = weaponPickerList && weaponPickerList.querySelector('button:not(:disabled)');
+      (first || weaponPickerClose)?.focus({ preventScroll: true });
+    } else if (returnFocus && joined && !weaponButton.hidden) weaponButton.focus({ preventScroll: true });
+  }
+  function appendChatMessage(id, text) {
+    if (!chatLogEl) return;
+    const line = document.createElement('div'); line.className = `chat-line${id ? '' : ' system'}`;
+    if (id) {
+      const who = document.createElement('span'); who.className = 'chat-name'; who.style.color = nc(id); who.textContent = `${nm(id)}:`;
+      line.appendChild(who);
+    }
+    line.appendChild(document.createTextNode(String(text || '')));
+    chatLogEl.appendChild(line);
+    while (chatLogEl.children.length > 50) chatLogEl.removeChild(chatLogEl.firstChild);
+    chatLogEl.scrollTop = chatLogEl.scrollHeight;
+  }
+  function setChatOpen(open, returnFocus = true) {
+    if (!chatPanelEl) return;
+    const next = !!open && !!joined;
+    if (next) {
+      if (cityMapOpen) setCityMap(false);
+      setWeaponPicker(false, false);
+      chatPanelEl.hidden = false; keys.clear(); touchKeys.clear();
+      if (chatEl) chatEl.focus({ preventScroll: true });
+    } else {
+      chatPanelEl.hidden = true;
+      if (chatEl && document.activeElement === chatEl) chatEl.blur();
+      if (returnFocus && joined && chatOpenButton) chatOpenButton.focus({ preventScroll: true });
+    }
+  }
+  function submitChat() {
+    const message = chatEl ? chatEl.value.replace(/\s+/g, ' ').trim().slice(0, 120) : '';
+    if (message) sendNet({ t: 'c', m: message });
+    if (chatEl) { chatEl.value = ''; chatEl.focus({ preventScroll: true }); }
+  }
+  if (chatFormEl) chatFormEl.addEventListener('submit', (e) => { e.preventDefault(); submitChat(); });
+  if (chatOpenButton) chatOpenButton.addEventListener('click', () => setChatOpen(true));
+  if (chatCloseButton) chatCloseButton.addEventListener('click', () => setChatOpen(false));
+  if (weaponButton) weaponButton.addEventListener('click', () => setWeaponPicker(!weaponPickerOpen));
+  if (weaponPickerClose) weaponPickerClose.addEventListener('click', () => setWeaponPicker(false));
   addEventListener('keydown', (e) => {
     if (!joined) return;
     if (document.activeElement === chatEl) {
-      if (e.key === 'Enter') { const t = chatEl.value.trim(); if (t) sendNet({ t: 'c', m: t }); chatEl.value = ''; chatEl.style.display = 'none'; chatEl.blur(); }
-      else if (e.key === 'Escape') { chatEl.value = ''; chatEl.style.display = 'none'; chatEl.blur(); }
+      if (e.key === 'Enter') { e.preventDefault(); submitChat(); }
+      else if (e.key === 'Escape') { e.preventDefault(); chatEl.value = ''; setChatOpen(false); }
       return;
     }
-    if (cityMapOpen) { if (e.code === 'Escape' || e.code === 'KeyG') { e.preventDefault(); setCityMap(false); } return; }
+    if (!chatPanelEl.hidden) { if (e.code === 'Escape') { e.preventDefault(); setChatOpen(false); } return; }
+    if (weaponPickerOpen) {
+      if (e.code === 'Escape') { e.preventDefault(); setWeaponPicker(false); return; }
+      const quickSelect = quickSelectCode(e.code);
+      if (quickSelect && !inFight() && !inBrawl()) {
+        e.preventDefault();
+        if (!e.repeat) { act(quickSelect); setWeaponPicker(false); }
+        return;
+      }
+      if (!inFight() && !inBrawl()) return; // keep fight and brawl controls live even if the picker was opened first
+    }
+    if (cityMapOpen) {
+      const textEntry = document.activeElement && document.activeElement.matches('input:not([type="range"]),textarea,[contenteditable="true"]');
+      if (e.code === 'Escape' || (e.code === 'KeyG' && !textEntry)) { e.preventDefault(); setCityMap(false); }
+      return;
+    }
     if (storyState && storyState.phase !== 'free-roam') {
       e.preventDefault();
       if (e.repeat) return;
@@ -598,6 +757,8 @@
     if (e.code === 'KeyG') { e.preventDefault(); setCityMap(true); return; }
     if (['Equal', 'NumpadAdd'].includes(e.code)) { e.preventDefault(); setCameraZoom(camZoom + 0.1); return; }
     if (['Minus', 'NumpadSubtract'].includes(e.code)) { e.preventDefault(); setCameraZoom(camZoom - 0.1); return; }
+    const quickSelect = quickSelectCode(e.code);
+    if (quickSelect && !inFight() && !inBrawl()) { e.preventDefault(); if (!e.repeat) act(quickSelect); return; }
     if (KEYMAP[e.code] !== undefined || e.code === 'Enter' || ((inFight() || inBrawl()) && FKEYS[e.code])) e.preventDefault();
     if (e.repeat) return;
     keys.add(e.code);
@@ -617,7 +778,7 @@
       lowMsg = { txt: { day: 'DAYTIME', night: 'NIGHT TIME', cycle: 'DAY + NIGHT CYCLE' }[todMode], t: 2 };
     }
     else if (e.code === 'KeyM') Audio.toggle();
-    else if (e.code === 'KeyT') { e.preventDefault(); keys.clear(); chatEl.style.display = 'block'; setTimeout(() => chatEl.focus(), 0); }
+    else if (e.code === 'KeyT') { e.preventDefault(); keys.clear(); setChatOpen(true); }
   });
   addEventListener('keyup', (e) => { keys.delete(e.code); });
   addEventListener('blur', () => keys.clear());
@@ -690,15 +851,23 @@
   // ---------------------------------------------------------------- menu (Esc)
   const menuEl = document.getElementById('menu');
   const $m = (id) => document.getElementById(id);
+  const cityMapMenuSlot = document.getElementById('city-map-menu-slot');
+  const cityMapPlayersView = document.getElementById('city-map-players-view');
+  const nearbyEmpty = document.getElementById('nearby-empty');
+  if (menuEl && cityMapMenuSlot) { cityMapMenuSlot.appendChild(menuEl); menuEl.hidden = true; }
   let menuOpen = false, restartArm = 0;
   const TOD_NAMES = { day: 'DAY', night: 'NIGHT', cycle: 'DAY + NIGHT' };
   for (const [id, a] of [['mFightD', 'fxd'], ['mFightB', 'fxb']]) { const b = document.getElementById(id); if (b) b.addEventListener('click', () => { act(a); setMenu(false); }); }
   if ($m('mStory')) $m('mStory').addEventListener('click', () => { storyAction('S'); setMenu(false); });
-  if ($m('mMap')) $m('mMap').addEventListener('click', () => { setMenu(false); setCityMap(true); });
   function setMenu(open) {
-    menuOpen = open; menuEl.hidden = !open; keys.clear(); touchKeys.clear();
-    if (open) { restartArm = 0; wireVolume(); refreshMenu(); $m('mClose').focus({ preventScroll: true }); }
-    else if (document.activeElement && typeof menuEl.contains === 'function' && menuEl.contains(document.activeElement)) document.activeElement.blur();
+    keys.clear(); touchKeys.clear();
+    if (open) {
+      if (!joined || !map) return;
+      restartArm = 0; wireVolume();
+      setCityMap(true, 'menu'); refreshMenu();
+      $m('mClose').focus({ preventScroll: true });
+    } else if (cityMapOpen) setCityMap(false);
+    else { menuOpen = false; if (menuEl) menuEl.hidden = true; if (cityMapMenuSlot) cityMapMenuSlot.hidden = true; }
   }
   const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   function refreshMenu() {
@@ -732,12 +901,45 @@
       storyButton.textContent = tr(status === 'active' ? 'STORY MISSION ACTIVE' : status === 'complete' ? 'NEXT STORY MISSION' : 'START STORY MISSION');
       storyButton.disabled = status === 'active';
     }
+    refreshScoreboard();
+  }
+  function refreshScoreboard() {
+    const table = $m('mplayers'), body = table && table.tBodies[0];
+    if (!body) return;
     const rows = [...roster.entries()].map(([id, r]) => ({ id, ...r, s: scores.get(id) || [id, 0, 0, 0, 0] }))
       .sort((a, b) => b.s[1] - a.s[1] || a.s[2] - b.s[2]);
     const top = rows.length ? rows[0].s[1] : 0;
-    $m('mplayers').tBodies[0].innerHTML = rows.map((r) =>
+    body.innerHTML = rows.map((r) =>
       `<tr class="${r.id === myId ? 'me' : ''}"><td class="sw"><i style="background:${esc(r.color)}"></i></td><td>${esc(r.name)}</td>` +
-      `<td class="${r.s[1] === top && top > 0 ? 'lead' : ''}">${r.s[1]}</td><td>${r.s[2]}</td><td>${r.bot ? '<span class="bot">' + esc(tr('BOT')) + '</span>' : r.id === myId ? Math.round(ping) : r.s[4] || '-'}</td></tr>`).join('');
+      `<td class="${r.s[1] === top && top > 0 ? 'lead' : ''}">${r.s[1]}</td><td>${r.s[2]}</td>` +
+      `<td>${r.bot ? '<span class="bot">' + esc(tr('BOT')) + '</span>' : r.id === myId ? Math.round(ping) : r.s[4] || '-'}</td></tr>`).join('');
+  }
+  function refreshNearbyPlayers() {
+    const table = $m('nearby-players-table'), body = table && table.tBodies[0];
+    if (!body) return;
+    const view = interp() || snaps[snaps.length - 1] || { P: [] }, rows = view.P || [];
+    const own = myPos(), ownRow = rows.find((r) => r[0] === myId);
+    const origin = own || (ownRow ? { x: ownRow[1], y: ownRow[2] }
+      : me && me.ped ? { x: me.ped[0], y: me.ped[1] } : null);
+    const nearby = [];
+    if (origin) for (const r of rows) {
+      const id = r[0], info = roster.get(id);
+      if (!info) continue;
+      const d = id === myId ? 0 : Math.hypot(r[1] - origin.x, r[2] - origin.y);
+      if (id !== myId && d > 1800) continue;
+      nearby.push({ id, ...info, distance: d, s: scores.get(id) || [id, 0, 0, 0, 0] });
+    }
+    nearby.sort((a, b) => (a.id === myId ? -1 : b.id === myId ? 1 : a.distance - b.distance));
+    const visible = nearby.slice(0, 16), others = visible.filter((r) => r.id !== myId);
+    if (nearbyEmpty) nearbyEmpty.hidden = others.length > 0;
+    const top = visible.length ? Math.max(...visible.map((r) => r.s[1] || 0)) : 0;
+    body.innerHTML = visible.map((r) => {
+      const isMe = r.id === myId, distance = isMe ? '—' : `${Math.max(1, Math.round(r.distance / S.WORLD_UNITS_PER_METER))} m`;
+      const name = `${esc(r.name)}${isMe ? ' <span class="bot">(' + esc(tr('YOU')) + ')</span>' : ''}`;
+      const pingValue = r.bot ? '<span class="bot">' + esc(tr('BOT')) + '</span>' : isMe ? Math.round(ping) : r.s[4] || '-';
+      return `<tr class="${isMe ? 'me' : ''}"><td class="sw"><i style="background:${esc(r.color)}"></i></td><td>${name}</td>` +
+        `<td>${distance}</td><td class="${r.s[1] === top && top > 0 ? 'lead' : ''}">${r.s[1]}</td><td>${r.s[2]}</td><td>${pingValue}</td></tr>`;
+    }).join('');
   }
   // bots, from the menu: how many and how good, for everyone in the city (sent as one-step changes)
   let skillDrag = 0;
@@ -852,7 +1054,7 @@
     if (dd > b.r - 8) { p.x = b.x + (dx / dd) * (b.r - 8); p.y = b.y + (dy / dd) * (b.r - 8); }
   }
   function readKeys() {
-    if (document.activeElement === chatEl || menuOpen || offer) return 0; // (paused while a fist fight is on offer)
+    if (document.activeElement === chatEl || menuOpen || cityMapOpen || (weaponPickerOpen && !inFight() && !inBrawl()) || (chatPanelEl && !chatPanelEl.hidden) || offer) return 0; // keep inputs and overlays from leaking movement into the city
     if (inFight()) {
       let k = 0;
       for (const c of keys) { if (FKEYS[c]) k |= FKEYS[c]; else if (KEYMAP[c]) k |= KEYMAP[c] & 15; }
@@ -918,7 +1120,6 @@
     }
     mk('FIRE', { right: '20px', bottom: '40px', width: '84px', height: '84px' }, ...hold(K.FIRE));
     mk('CAR', { right: '118px', bottom: '22px' }, () => act('e'));
-    mk('MENU', { right: '16px', top: '210px', width: '64px', height: '34px', borderRadius: '8px', fontSize: '13px' }, () => setMenu(!menuOpen));
     mk('JUMP', { right: '118px', bottom: '96px' }, ...hold(K.HAND));
     mk('Z', { right: '30px', bottom: '140px', width: '48px', height: '48px' }, () => act('p'));
     mk('X', { right: '88px', bottom: '170px', width: '48px', height: '48px' }, () => act('n'));
@@ -959,15 +1160,8 @@
         cells = { CAR: [1, 0], FIRE: [2, 0], X: [0, 1], Z: [1, 1], JUMP: [2, 1], TURRET: [0, 2], HORN: [1, 2] };
       }
       for (const [name, [col, row]] of Object.entries(cells)) place(touchButtons[name], col, row, cols, rows);
-      const menu = touchButtons.MENU, gridW = cols * size + (cols - 1) * gap, gridH = rows * size + (rows - 1) * gap;
-      const controlLeft = w - rightPad - gridW, controlTop = h - bottomPad - gridH;
+      const gridH = rows * size + (rows - 1) * gap, controlTop = h - bottomPad - gridH;
       touchControlsTopCss = controlTop; touchStickTopCss = h - safe.bottom - 8 - stickSize;
-      if (menu) {
-        const mw = 64, mh = 34, toolsBottom = gameTools && !gameTools.hidden ? gameTools.getBoundingClientRect().bottom : safe.top + 12;
-        let mx = w - rightPad - mw, my = Math.max(safe.top + 12, toolsBottom + 8);
-        if (mx + mw > controlLeft && my + mh > controlTop) mx = safe.left + 12; // use the clear upper-left pocket on short screens
-        Object.assign(menu.style, { left: `${mx}px`, right: 'auto', top: `${my}px`, bottom: 'auto', width: `${mw}px`, height: `${mh}px`, borderRadius: '8px', fontSize: '12px' });
-      }
     };
     relayoutTouch = layout; layout();
     addEventListener('resize', layout, { passive: true });
@@ -2928,7 +3122,7 @@
       }
       case 'o': bigMsg = { txt: e[1] === myId ? 'YOU WIN!' : nm(e[1]) + ' WINS', col: '#ffd21f', t: 9.5 }; Audio.play('fanfare'); if (e[1] === myId) Audio.announce('win', 'Winner!'); break;
       case 'n': midMsg = { txt: 'NEW MATCH - GO!', col: '#ffd21f', t: 2.5 }; feed.length = 0; Audio.announce('newmatch', 'New match. Go!'); break;
-      case 'c': chat.push({ id: e[1], txt: e[2], t: 10 }); if (chat.length > 6) chat.shift(); break;
+      case 'c': chat.push({ id: e[1], txt: e[2], t: 10 }); appendChatMessage(e[1], e[2]); if (chat.length > 6) chat.shift(); break;
     }
   }
 
@@ -3818,6 +4012,9 @@
   const cityMapLabelInput = document.getElementById('city-map-label');
   const cityMapPlaceButton = document.getElementById('city-map-place');
   const cityMapTip = document.getElementById('city-map-tip');
+  const cityMapMapView = document.getElementById('city-map-map-view');
+  const cityMapTabButtons = [...document.querySelectorAll('[data-map-tab]')];
+  let cityMapTab = 'map';
   let cityMapBase = null, cityMapBaseKey = '', cityMapLayout = null;
   let cityMapMarkers = [], cityMapMarkersKey = '', cityMapPlaceMode = false;
   const cityMapMarkerKey = () => `cc_roxtown_markers_${map ? map.seed : 0}_${map ? map.size : 0}_${map ? map.islands : 0}`;
@@ -3946,18 +4143,47 @@
       drawCityMapLabel(g, custom.label, px, py + 15, clamp(tilePx * 3.1, 8, 11), Math.max(42, tilePx * 26), '#ffd0ed');
     }
   }
-  function setCityMap(open) {
+  function setCityMapTab(tab) {
+    const selected = ['map', 'menu', 'players'].includes(tab) ? tab : 'map';
+    cityMapTab = selected; menuOpen = selected === 'menu';
+    if (cityMapMapView) cityMapMapView.hidden = selected !== 'map';
+    if (cityMapPlayersView) cityMapPlayersView.hidden = selected !== 'players';
+    if (cityMapMenuSlot) cityMapMenuSlot.hidden = selected !== 'menu';
+    if (menuEl) menuEl.hidden = selected !== 'menu';
+    for (const button of cityMapTabButtons) {
+      const active = button.dataset.mapTab === selected;
+      button.setAttribute('aria-selected', String(active)); button.tabIndex = active ? 0 : -1;
+    }
+    if (selected === 'map') drawCityMap();
+    else if (selected === 'players') refreshNearbyPlayers();
+    else { restartArm = 0; wireVolume(); refreshMenu(); }
+  }
+  function setCityMap(open, tab = 'map') {
     if (!cityMapOverlay) return;
     if (open) {
       if (!joined || !map) return;
-      cityMapOpen = true; cityMapOverlay.hidden = false; drawCityMap();
-      if (cityMapCloseButton) cityMapCloseButton.focus({ preventScroll: true });
+      const wasOpen = cityMapOpen;
+      cityMapOpen = true; cityMapOverlay.hidden = false; keys.clear(); touchKeys.clear();
+      if (chatPanelEl && !chatPanelEl.hidden) setChatOpen(false, false);
+      setWeaponPicker(false, false); setCityMapTab(tab);
+      if (!wasOpen && cityMapCloseButton) cityMapCloseButton.focus({ preventScroll: true });
       return;
     }
-    cityMapOpen = false; cityMapOverlay.hidden = true;
+    cityMapOpen = false; cityMapOverlay.hidden = true; keys.clear(); touchKeys.clear();
+    setCityMapTab('map');
     if (joined && cityMapOpenButton) cityMapOpenButton.focus({ preventScroll: true });
   }
-  if (cityMapOpenButton) cityMapOpenButton.onclick = () => setCityMap(true);
+  for (const button of cityMapTabButtons) {
+    button.addEventListener('click', () => setCityMap(true, button.dataset.mapTab));
+    button.addEventListener('keydown', (e) => {
+      if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+      e.preventDefault();
+      const index = cityMapTabButtons.indexOf(button), step = e.key === 'ArrowRight' ? 1 : -1;
+      const next = cityMapTabButtons[(index + step + cityMapTabButtons.length) % cityMapTabButtons.length];
+      if (next) { next.focus(); next.click(); }
+    });
+  }
+  if (cityMapOpenButton) cityMapOpenButton.onclick = () => setCityMap(true, 'map');
   if (cityMapCloseButton) cityMapCloseButton.onclick = () => setCityMap(false);
   if (cityMapPlaceButton) cityMapPlaceButton.onclick = () => {
     const label = cityMapLabelInput ? cityMapLabelInput.value.replace(/\s+/g, ' ').trim().slice(0, 24) : '';
@@ -3984,11 +4210,14 @@
     });
     if (nearest >= 0) { markers.splice(nearest, 1); cityMapMarkers = markers; saveCityMapMarkers(); drawCityMap(); }
   });
+  setInterval(() => { if (cityMapOpen) { if (cityMapTab === 'map') drawCityMap(); else if (cityMapTab === 'players') refreshNearbyPlayers(); } }, 250);
   addEventListener('cc-language-change', () => {
     if (cityMapPlaceButton) cityMapPlaceButton.textContent = tr('PLACE MARKER');
     setCityMapPlaceMode(cityMapPlaceMode);
+    syncWeaponButton();
+    if (weaponPickerOpen) renderWeaponPicker();
+    if (cityMapTab === 'players') refreshNearbyPlayers();
   });
-  setInterval(() => { if (cityMapOpen) drawCityMap(); }, 250);
 
   // ================================================================ camera & projection
   const cam = { x: 0, y: 0, h: 560, ppu: 1, sx: 0, sy: 0 };
@@ -5637,7 +5866,8 @@
     }
     if (wk !== hud.wk) { hud.wk = wk; hud.wt = 0; }
     hud.wt += dt;
-    if (wk !== null) {
+    if (wk !== null && (!weaponButton || weaponButton.hidden)) {
+      // The HTML weapon button replaces this legacy canvas card while it's visible and remains clickable on touch.
       // the weapon card: a rounded pane of dark glass with a yellow edge; the gun slides in on a swap, the ammo
       // count turns red when it's running out, and the name sits small along the bottom
       const k = clamp(hud.wt / 0.32, 0, 1), slide = (1 - E.outBack(k)) * 70 * u, pop = 1 + 0.06 * (1 - E.outCubic(clamp(hud.wt / 0.25, 0, 1)));

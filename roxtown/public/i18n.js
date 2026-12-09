@@ -3207,6 +3207,62 @@ PONASTAVI PROSTO IGRO`,
     ['dsb', 'pl', (s) => s], ['rue', 'uk', (s) => s], ['csb', 'pl', (s) => s], ['szl', 'pl', (s) => s],
   ]) EXTRA[language] = { ...EXTRA[language], ...Object.fromEntries(CITY_STORY_KEYS.map((key) => [key, tweak(CITY_STORY_SOURCE[base][key])])) };
 
+  // Map/menu, quick-weapon, nearby-player, and in-game chat labels. Keep one
+  // translation per base locale; the closely related script/region variants
+  // below inherit the matching Serbian, Czech, Polish, or Ukrainian wording.
+  const GAME_UI_LANGUAGES = ['en', 'ru', 'uk', 'be', 'pl', 'cs', 'sk', 'bg', 'mk', 'sr-Cyrl', 'hr', 'sl'];
+  const GAME_UI_ROWS = [
+    ['MAP', 'MAP', 'КАРТА', 'КАРТА', 'КАРТА', 'MAPA', 'MAPA', 'MAPA', 'КАРТА', 'КАРТА', 'МАПА', 'KARTA', 'ZEMLJEVID'],
+    ['MENU', 'MENU', 'МЕНЮ', 'МЕНЮ', 'МЕНЮ', 'MENU', 'NABÍDKA', 'PONUKA', 'МЕНЮ', 'МЕНИ', 'МЕНИ', 'IZBORNIK', 'MENI'],
+    ['NEARBY PLAYERS', 'NEARBY PLAYERS', 'ИГРОКИ РЯДОМ', 'ГРАВЦІ ПОРУЧ', 'ГУЛЬНЯРЫ ПОРУЧ', 'GRACZE W POBLIŻU', 'HRÁČI V OKOLÍ', 'HRÁČI V BLÍZKOSTI', 'ИГРАЧИ НАБЛИЗО', 'ИГРАЧИ ВО БЛИЗИНА', 'ИГРАЧИ У БЛИЗИНИ', 'IGRAČI U BLIZINI', 'IGRALCI V BLIŽINI'],
+    ['CITY MAP SECTIONS', 'CITY MAP SECTIONS', 'РАЗДЕЛЫ КАРТЫ ГОРОДА', 'РОЗДІЛИ МАПИ МІСТА', 'РАЗДЗЕЛЫ КАРТЫ ГОРАДА', 'SEKCJE MAPY MIASTA', 'ČÁSTI MAPY MĚSTA', 'ČASTI MAPY MESTA', 'РАЗДЕЛИ НА ГРАДСКАТА КАРТА', 'ДЕЛОВИ НА ГРАДСКАТА МАПА', 'ДЕЛОВИ МАПЕ ГРАДА', 'ODJELJCI KARTE GRADA', 'RAZDELKI ZEMLJEVIDA MESTA'],
+    ['CURRENT WEAPON', 'CURRENT WEAPON', 'ТЕКУЩЕЕ ОРУЖИЕ', 'ПОТОЧНА ЗБРОЯ', 'ЦЯПЕРАШНЯЯ ЗБРОЯ', 'AKTUALNA BROŃ', 'AKTUÁLNÍ ZBRAŇ', 'AKTUÁLNA ZBRAŇ', 'ТЕКУЩО ОРЪЖИЕ', 'ТЕКОВНО ОРУЖЈЕ', 'ТРЕНУТНО ОРУЖЈЕ', 'TRENUTNO ORUŽJE', 'TRENUTNO OROŽJE'],
+    ['SELECT WEAPON', 'SELECT WEAPON', 'ВЫБРАТЬ ОРУЖИЕ', 'ВИБРАТИ ЗБРОЮ', 'АБРАЦЬ ЗБРОЮ', 'WYBIERZ BROŃ', 'VYBER ZBRAŇ', 'VYBER ZBRAŇ', 'ИЗБЕРИ ОРЪЖИЕ', 'ИЗБЕРИ ОРУЖЈЕ', 'ИЗАБЕРИ ОРУЖЈЕ', 'ODABERI ORUŽJE', 'IZBERI OROŽJE'],
+    ['Tap a weapon or press its key to equip it.', 'Tap a weapon or press its key to equip it.', 'Нажмите на оружие или его клавишу, чтобы выбрать его.', 'Торкніться зброї або натисніть її клавішу, щоб вибрати її.', 'Націсніце на зброю або яе клавішу, каб выбраць яе.', 'Kliknij broń lub naciśnij jej klawisz, aby ją wybrać.', 'Klikni na zbraň nebo stiskni její klávesu.', 'Ťukni na zbraň alebo stlač jej kláves.', 'Докосни оръжието или натисни неговия клавиш.', 'Допрете оружје или притиснете го копчето.', 'Додирни оружје или притисни његов тастер.', 'Dodirni oružje ili pritisni njegovu tipku.', 'Tapni orožje ali pritisni njegovo tipko.'],
+    ['ON FOOT', 'ON FOOT', 'ПЕШКОМ', 'ПІШКИ', 'ПЕШКІ', 'PIESZO', 'PĚŠKY', 'PEŠO', 'ПЕША', 'ПЕШ', 'ПЕШКЕ', 'PJEŠICE', 'PEŠ'],
+    ['VEHICLE WEAPONS', 'VEHICLE WEAPONS', 'ОРУЖИЕ В МАШИНЕ', 'ЗБРОЯ ТРАНСПОРТУ', 'ЗБРОЯ ТРАНСПАРТУ', 'BROŃ POJAZDU', 'ZBRANĚ VOZIDLA', 'ZBRANE VOZIDLA', 'ОРЪЖИЯ НА ПРЕВОЗНОТО СРЕДСТВО', 'ОРУЖЈА НА ВОЗИЛОТО', 'ОРУЖЈЕ ВОЗИЛА', 'ORUŽJE VOZILA', 'OROŽJE VOZILA'],
+    ['NO AMMO', 'NO AMMO', 'НЕТ БОЕПРИПАСОВ', 'НЕМАЄ НАБОЇВ', 'НЯМАЕ ПАТРОНАЎ', 'BRAK AMUNICJI', 'BEZ NÁBOJŮ', 'BEZ NÁBOJOV', 'НЯМА БОЕПРИПАСИ', 'НЕМА МУНИЦИЈА', 'НЕМА МУНИЦИЈЕ', 'NEMA STRELJIVA', 'NI STRELIVA'],
+    ['IN CAR', 'IN CAR', 'В МАШИНЕ', 'У МАШИНІ', 'У МАШЫНЕ', 'W POJEŹDZIE', 'VE VOZIDLE', 'VO VOZIDLE', 'В КОЛАТА', 'ВО ВОЗИЛО', 'У ВОЗИЛУ', 'U VOZILU', 'V VOZILU'],
+    ['READY', 'READY', 'ГОТОВО', 'ГОТОВО', 'ГАТОВА', 'GOTOWE', 'PŘIPRAVENO', 'PRIPRAVENÉ', 'ГОТОВО', 'ПОДГОТВЕНО', 'СПРЕМНО', 'SPREMNO', 'PRIPRAVLJENO'],
+    ['CLOSE', 'CLOSE', 'ЗАКРЫТЬ', 'ЗАКРИТИ', 'ЗАКРЫЦЬ', 'ZAMKNIJ', 'ZAVŘÍT', 'ZAVRIEŤ', 'ЗАТВОРИ', 'ЗАТВОРИ', 'ЗАТВОРИ', 'ZATVORI', 'ZAPRI'],
+    ['CLOSE CHAT', 'CLOSE CHAT', 'ЗАКРЫТЬ ЧАТ', 'ЗАКРИТИ ЧАТ', 'ЗАКРЫЦЬ ЧАТ', 'ZAMKNIJ CZAT', 'ZAVŘÍT CHAT', 'ZAVRIEŤ CHAT', 'ЗАТВОРИ ЧАТА', 'ЗАТВОРИ ГО ЧАТОТ', 'ЗАТВОРИ ЧЕТ', 'ZATVORI CHAT', 'ZAPRI KLEPET'],
+    ['SEND', 'SEND', 'ОТПРАВИТЬ', 'НАДІСЛАТИ', 'АДПРАВІЦЬ', 'WYŚLIJ', 'ODESLAT', 'ODOSLAŤ', 'ИЗПРАТИ', 'ИСПРАТИ', 'ПОШАЉИ', 'POŠALJI', 'POŠLJI'],
+    ['Enter to send · Esc to close', 'Enter to send · Esc to close', 'Enter — отправить · Esc — закрыть', 'Enter — надіслати · Esc — закрити', 'Enter — адправіць · Esc — закрыць', 'Enter — wyślij · Esc — zamknij', 'Enter — odeslat · Esc — zavřít', 'Enter — odoslať · Esc — zavrieť', 'Enter — изпрати · Esc — затвори', 'Enter — испрати · Esc — затвори', 'Enter — пошаљи · Esc — затвори', 'Enter — pošalji · Esc — zatvori', 'Enter — pošlji · Esc — zapri'],
+    ['No other players nearby.', 'No other players nearby.', 'Рядом нет других игроков.', 'Поруч немає інших гравців.', 'Побач няма іншых гульцоў.', 'W pobliżu nie ma innych graczy.', 'V okolí nejsou žádní další hráči.', 'V okolí nie sú žiadni ďalší hráči.', 'Няма други играчи наблизо.', 'Нема други играчи во близина.', 'Нема других играча у близини.', 'Nema drugih igrača u blizini.', 'V bližini ni drugih igralcev.'],
+    ['DISTANCE', 'DISTANCE', 'РАССТОЯНИЕ', 'ВІДСТАНЬ', 'АДЛЕГЛАСЦЬ', 'ODLEGŁOŚĆ', 'VZDÁLENOST', 'VZDIALENOSŤ', 'РАЗСТОЯНИЕ', 'РАСТОЈАНИЕ', 'УДАЉЕНОСТ', 'UDALJENOST', 'RAZDALJA'],
+    ['FISTS', 'FISTS', 'КУЛАКИ', 'КУЛАКИ', 'КУЛАКІ', 'PIĘŚCI', 'PĚSTI', 'PÄSTE', 'ЮМРУЦИ', 'ТУПАНИЦИ', 'ПЕСНИЦЕ', 'ŠAKE', 'PESTI'],
+    ['PISTOL', 'PISTOL', 'ПИСТОЛЕТ', 'ПІСТОЛЕТ', 'ПІСТАЛЕТ', 'PISTOLET', 'PISTOLE', 'PIŠTOĽ', 'ПИСТОЛЕТ', 'ПИШТОЛ', 'ПИШТОЉ', 'PIŠTOLJ', 'PIŠTOLA'],
+    ['DUAL PISTOL', 'DUAL PISTOL', 'ДВА ПИСТОЛЕТА', 'ПАРА ПІСТОЛЕТІВ', 'ДВА ПІСТАЛЕТЫ', 'PODWÓJNE PISTOLETY', 'DVOJITÉ PISTOLE', 'DVOJITÁ PIŠTOĽ', 'ДВА ПИСТОЛЕТА', 'ДВОЈНИ ПИШТОЛИ', 'ДВОСТРУКИ ПИШТОЉ', 'DVOSTRUKI PIŠTOLJI', 'DVOJNI PIŠTOLI'],
+    ['MACHINE GUN', 'MACHINE GUN', 'ПУЛЕМЁТ', 'КУЛЕМЕТ', 'КУЛЕМЁТ', 'KARABIN MASZYNOWY', 'KULOMET', 'GUĽOMET', 'КАРАБИНА', 'ПОЛУАВТОМАТСКА ПУШКА', 'АУТОМАТ', 'PUŠKOMITRALJEZ', 'MITRALJEZ'],
+    ['SHOTGUN', 'SHOTGUN', 'ДРОБОВИК', 'ДРОБОВИК', 'ДРАБАВІК', 'STRZELBA', 'BROKOVNICE', 'BROKOVNICA', 'ПУШКА', 'САЧМАРКА', 'САЧМАРИЦА', 'SAČMARICA', 'ŠIBRENICA'],
+    ['ELECTRO GUN', 'ELECTRO GUN', 'ЭЛЕКТРОПУШКА', 'ЕЛЕКТРОРУШНИЦЯ', 'ЭЛЕКТРАПУШКА', 'BROŃ ELEKTRYCZNA', 'ELEKTROZBRAŇ', 'ELEKTROZBRAŇ', 'ЕЛЕКТРООРЪЖИЕ', 'ЕЛЕКТРИЧНО ОРУЖЈЕ', 'ЕЛЕКТРИЧНО ОРУЖЈЕ', 'ELEKTRIČNO ORUŽJE', 'ELEKTRIČNO OROŽJE'],
+    ['FLAMETHROWER', 'FLAMETHROWER', 'ОГНЕМЁТ', 'ВОГНЕМЕТ', 'АГНЯМЁТ', 'MIOTACZ OGNIA', 'PLAMENOMET', 'PLAMEŇOMET', 'ОГНЕХВЪРГАЧКА', 'ПЛАМЕНОФРЛАЧ', 'БАЦАЧ ПЛАМЕНА', 'BACAČ PLAMENA', 'METALNIK PLAMENA'],
+    ['ROCKET LAUNCHER', 'ROCKET LAUNCHER', 'РАКЕТНИЦА', 'РАКЕТНА УСТАНОВКА', 'РАКЕТНАЯ УСТАНОЎКА', 'WYRZUTNIA RAKIET', 'RAKETOMET', 'RAKETOMET', 'РАКЕТОМЕТ', 'РАКЕТОФРЛАЧ', 'РАКЕТНИ БАЦАЧ', 'RAKETNI BACAČ', 'RAKETOMET'],
+    ['GRENADES', 'GRENADES', 'ГРАНАТЫ', 'ГРАНАТИ', 'ГРАНАТЫ', 'GRANATY', 'GRANÁTY', 'GRANÁTY', 'ГРАНАТИ', 'ГРАНАТИ', 'ГРАНАТЕ', 'GRANATE', 'GRANATE'],
+    ['MOLOTOVS', 'MOLOTOVS', 'КОКТЕЙЛИ МОЛОТОВА', 'КОКТЕЙЛІ МОЛОТОВА', 'КАКТЭЙЛІ МАЛОТАВА', 'MOŁOTOWY', 'MOLOTOVY', 'MOLOTOVY', 'КОКТЕЙЛИ МОЛОТОВ', 'МОЛОТОВИ КОКТЕЛИ', 'МОЛОТОВЉЕВИ КОКТЕЛИ', 'MOLOTOVLJEVI KOKTELI', 'MOLOTOVI KOKTAJLI'],
+    ['VEHICLE GUN', 'VEHICLE GUN', 'ПУЛЕМЁТ МАШИНЫ', 'КУЛЕМЕТ ТРАНСПОРТУ', 'КУЛЕМЁТ МАШЫНЫ', 'BROŃ POJAZDU', 'ZBRAŇ VOZIDLA', 'ZBRAŇ VOZIDLA', 'ОРЪЖИЕ НА ПРЕВОЗНОТО СРЕДСТВО', 'ОРУЖЈЕ НА ВОЗИЛОТО', 'ОРУЖЈЕ ВОЗИЛА', 'ORUŽJE VOZILA', 'OROŽJE VOZILA'],
+    ['OIL SLICK', 'OIL SLICK', 'МАСЛЯНАЯ ЛУЖА', 'МАСЛЯНА ПЛЯМА', 'АЛЕЙНАЯ ПЛЯМА', 'PLAMA OLEJU', 'OLEJOVÁ SKVRNA', 'OLEJOVÁ ŠKVRNA', 'МАСЛЕНА ПЛЯМА', 'МАСЛЕНА ДАМКА', 'УЛЈАНА МРЉА', 'ULJNA MRLJA', 'OLJNI MADEŽ'],
+    ['CAR MINES', 'CAR MINES', 'АВТОМОБИЛЬНЫЕ МИНЫ', 'АВТОМОБІЛЬНІ МІНИ', 'АЎТАМАБІЛЬНЫЯ МІНЫ', 'MINY SAMOCHODOWE', 'AUTOMOBILOVÉ MINY', 'AUTOMOBILOVÉ MÍNY', 'АВТОМОБИЛНИ МИНИ', 'АВТОМОБИЛСКИ МИНИ', 'АУТОМОБИЛСКЕ МИНЕ', 'AUTOMOBILSKE MINE', 'AVTOMOBILSKE MINE'],
+    ['CAR JUMP', 'CAR JUMP', 'ПРЫЖОК НА МАШИНЕ', 'СТРИБОК АВТОМОБІЛЯ', 'СКОК МАШЫНЫ', 'SKOK SAMOCHODEM', 'SKOK AUTEM', 'SKOK AUTOM', 'СКОК С КОЛАТА', 'СКОК СО КОЛА', 'СКОК АУТОМОБИЛА', 'SKOK AUTOMOBILOM', 'SKOK Z AVTOMOBILOM'],
+    ['MISSILES', 'MISSILES', 'РАКЕТЫ', 'РАКЕТИ', 'РАКЕТЫ', 'RAKIETY', 'RAKETY', 'RAKETY', 'РАКЕТИ', 'РАКЕТИ', 'РАКЕТЕ', 'RAKETE', 'RAKETE'],
+    ['TANK CANNON', 'TANK CANNON', 'ТАНКОВАЯ ПУШКА', 'ТАНКОВА ГАРМАТА', 'ТАНКАВАЯ ГАРМАТА', 'ARMATA CZOŁGOWA', 'TANKOVÉ DĚLO', 'TANKOVÉ DELO', 'ТАНКОВО ОРЪДИЕ', 'ТЕНКОВСКИ ТОП', 'ТЕНКОВСКИ ТОП', 'TENKOVSKI TOP', 'TANKOVSKI TOP'],
+    ['WATER CANNON', 'WATER CANNON', 'ВОДОМЁТ', 'ВОДОМЕТ', 'ВАДАМЁТ', 'ARMATKA WODNA', 'VODNÍ DĚLO', 'VODNÉ DELO', 'ВОДНО ОРЪДИЕ', 'ВОДЕН ТОП', 'ВОДЕНИ ТОП', 'VODENI TOP', 'VODNI TOP'],
+    ['MINIGUN', 'MINIGUN', 'МИНИГАН', 'МІНІГАН', 'МІНІГАН', 'MINIGUN', 'MINIGUN', 'MINIGUN', 'МИНИГЪН', 'МИНИГАН', 'МИНИГАН', 'MINIGUN', 'MINIGUN'],
+    ['CHAT', 'CHAT', 'ЧАТ', 'ЧАТ', 'ЧАТ', 'CZAT', 'CHAT', 'CHAT', 'ЧАТ', 'ЧАТ', 'ЧЕТ', 'ČAT', 'KLEPET'],
+  ];
+  for (const [key, ...values] of GAME_UI_ROWS) {
+    if (values.length !== GAME_UI_LANGUAGES.length) throw new Error(`[RoxTown i18n] bad game UI translation row: ${key}`);
+    values.forEach((value, index) => {
+      const language = GAME_UI_LANGUAGES[index];
+      EXTRA[language] = { ...EXTRA[language], [key]: value };
+    });
+    EXTRA.bs = { ...EXTRA.bs, [key]: EXTRA.hr[key] };
+  }
+  for (const [language, base, tweak] of [
+    ['sr-Latn', 'sr-Cyrl', toLatin], ['cnr', 'sr-Cyrl', toLatin], ['hsb', 'cs', (s) => s],
+    ['dsb', 'pl', (s) => s], ['rue', 'uk', (s) => s], ['csb', 'pl', (s) => s], ['szl', 'pl', (s) => s],
+  ]) EXTRA[language] = { ...EXTRA[language], ...Object.fromEntries(GAME_UI_ROWS.map(([key]) => [key, tweak(EXTRA[base][key])])) };
+
   const LANGUAGES = [
     ['en', 'English'], ['ru', 'Русский'], ['uk', 'Українська'], ['be', 'Беларуская'], ['pl', 'Polski'],
     ['cs', 'Čeština'], ['sk', 'Slovenčina'], ['bg', 'Български'], ['mk', 'Македонски'],
