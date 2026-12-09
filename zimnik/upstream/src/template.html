@@ -6,7 +6,6 @@
 <meta name="theme-color" content="#16120f">
 <title>Zimnik</title>
 <style>
-@font-face{font-family:'Barlow Condensed';font-style:normal;font-weight:500;src:url(data:font/woff2;base64,{{FONT500}}) format('woff2');}
 @font-face{font-family:'Barlow Condensed';font-style:normal;font-weight:600;src:url(data:font/woff2;base64,{{FONT600}}) format('woff2');}
 @font-face{font-family:'Barlow Condensed';font-style:normal;font-weight:700;src:url(data:font/woff2;base64,{{FONT700}}) format('woff2');}
 :root{color-scheme:dark;--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--vw:1vw;--vh:1vh;--u:4px;--u:min(calc(100vh/103),calc(100vw/229));--ink:#1d1814;--steelA:#5b574f;--steelB:#3e3b35;--plateA:#e4ded1;--plateB:#bbb3a3;--amber:#f0ad3a;--amberD:#7a4d0e;--grn:#7fd06a;--red:#d24a33;--txt:#ece6d8}
@@ -55,12 +54,17 @@ button{font-family:inherit;color:inherit;border:0;padding:0;margin:0;background:
 .fo.sel{outline:calc(var(--u)*.8) solid var(--amber)}
 /* bottom */
 #bottom{position:absolute;left:calc(var(--u)*2.5 + var(--sl));right:calc(var(--u)*2.5 + var(--sr));bottom:calc(var(--u)*2.5 + var(--sb));height:calc(var(--u)*30);display:flex;align-items:flex-end;justify-content:flex-start;gap:calc(var(--u)*2)}
-.pedal{position:relative;width:calc(var(--u)*21);height:calc(var(--u)*30);border:calc(var(--u)*.7) solid var(--ink);border-radius:calc(var(--u)*3);background:repeating-linear-gradient(180deg,#9b968c 0,#9b968c calc(var(--u)*2.2),#6f6a61 calc(var(--u)*2.2),#6f6a61 calc(var(--u)*3)),linear-gradient(180deg,#b9b4aa,#7a756c);box-shadow:inset 0 calc(var(--u)*.6) 0 rgba(255,255,255,.4),inset 0 calc(var(--u)*-1) 0 rgba(0,0,0,.3),0 calc(var(--u)*1) 0 rgba(0,0,0,.4);overflow:hidden;touch-action:none}
+.pedal{position:relative;width:calc(var(--u)*21);height:calc(var(--u)*30);border:calc(var(--u)*.7) solid var(--ink);border-radius:calc(var(--u)*3);background:repeating-linear-gradient(180deg,#9b968c 0,#9b968c calc(var(--u)*2.2),#6f6a61 calc(var(--u)*2.2),#6f6a61 calc(var(--u)*3)),linear-gradient(180deg,#b9b4aa,#7a756c);box-shadow:inset 0 calc(var(--u)*.6) 0 rgba(255,255,255,.4),inset 0 calc(var(--u)*-1) 0 rgba(0,0,0,.3),0 calc(var(--u)*1) 0 rgba(0,0,0,.4);overflow:hidden;touch-action:none;transition:transform .09s ease,filter .12s ease}
 #pGas{background:repeating-linear-gradient(90deg,#a5a097 0,#a5a097 calc(var(--u)*3),#6f6a61 calc(var(--u)*3),#6f6a61 calc(var(--u)*4.2)),linear-gradient(180deg,#b9b4aa,#7a756c)}
 .pedal .fill{position:absolute;left:0;right:0;bottom:0;height:0;background:rgba(240,173,58,.42);border-top:calc(var(--u)*.6) solid rgba(255,214,128,.9)}
 #pBrake .fill{background:rgba(210,74,51,.40);border-top-color:rgba(255,150,130,.9)}
 .pedal span{position:absolute;left:0;right:0;bottom:calc(var(--u)*1.4);text-align:center;font-weight:700;font-size:calc(var(--u)*3.6);color:#2a2520;opacity:.75}
 .pedal.on{transform:translateY(calc(var(--u)*.6)) scale(.985)}
+#steerWheel{position:absolute;left:50%;top:48%;width:min(20vw,17vh,190px);min-width:68px;aspect-ratio:1;transform:translateX(-50%) rotate(var(--wheel-turn,0deg));transform-origin:50% 50%;pointer-events:none;z-index:2;opacity:.92;filter:drop-shadow(0 calc(var(--u)*.8) calc(var(--u)*.8) rgba(0,0,0,.48));will-change:transform}
+#steerWheel svg{display:block;width:100%;height:100%;overflow:visible}
+.btn,.tg,.sb{transition:transform .1s ease,filter .12s ease}
+.btn.pressed,.tg.pressed,.sb.pressed{transform:translateY(calc(var(--u)*.65)) scale(.975);filter:brightness(1.17)}
+.tg.pressed{box-shadow:inset 0 calc(var(--u)*.5) 0 rgba(255,255,255,.55),0 0 calc(var(--u)*2) rgba(240,173,58,.62)}
 #left{display:flex;align-items:flex-end;gap:calc(var(--u)*1.6);height:100%}
 #toggles{display:grid;grid-template-columns:repeat(2,calc(var(--u)*12.5));grid-auto-rows:calc(var(--u)*12.5);gap:calc(var(--u)*1.4)}
 .tg{position:relative;border:calc(var(--u)*.6) solid var(--ink);border-radius:calc(var(--u)*1.8);background:linear-gradient(180deg,#e2dccf,#b4ac9c);color:#2b2621;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:700;font-size:calc(var(--u)*3.6);box-shadow:inset 0 calc(var(--u)*.5) 0 rgba(255,255,255,.55),inset 0 calc(var(--u)*-.7) 0 rgba(0,0,0,.18)}
@@ -242,6 +246,7 @@ button{font-family:inherit;color:inherit;border:0;padding:0;margin:0;background:
     <button id="bMap" class="btn light pe">Map</button>
   </div>
   <div id="toasts"></div>
+  <div id="steerWheel" aria-hidden="true"><svg viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="60" cy="60" r="48" fill="rgba(28,29,28,.3)" stroke="#171817" stroke-width="13"/><circle cx="60" cy="60" r="48" stroke="#73716a" stroke-opacity=".8" stroke-width="2"/><path d="M60 14v34M22 81l31-13M98 81 67 68" stroke="#171817" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="M60 17v30M25 80l27-11M95 80 68 69" stroke="#88877f" stroke-opacity=".7" stroke-width="2.2" stroke-linecap="round"/><circle cx="60" cy="59" r="14" fill="#353631" stroke="#141514" stroke-width="4"/><circle cx="60" cy="59" r="4" fill="#b9a36b"/><path d="M58 13h4" stroke="#d8c692" stroke-width="3" stroke-linecap="round"/></svg></div>
   <div id="fork" class="pe" hidden><div class="ttl"><span id="forkTtl">Junction ahead</span><small id="forkSub"></small></div><div class="opts" id="forkOpts"></div></div>
   <div id="act" class="pe" hidden><button id="bAct" class="btn amber">Unload</button></div>
   <div id="bottom">
