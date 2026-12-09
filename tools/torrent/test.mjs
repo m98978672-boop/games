@@ -82,6 +82,10 @@ if (staleCount > 0) {
   process.exit(1);
 }
 ok(true, 'размер и sha256 каждого файла в манифесте совпадают с диском');
+const runtimeLogs = catalog.games.flatMap((game) => (game.files || [])
+  .filter((file) => /(^|\/)(errors|plays)\.log$/i.test(file.path))
+  .map((file) => `${game.gameId}/${file.path}`));
+ok(runtimeLogs.length === 0, 'runtime server logs are excluded from torrent manifests');
 
 // ------------------------------------- 2. Куски читаются и совпадают
 console.log('\n[куски]');

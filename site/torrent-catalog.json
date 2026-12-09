@@ -3,12 +3,12 @@
   "generatedAt": "2026-11-18T00:00:00.000Z",
   "chunkSize": 262144,
   "stats": {
-    "games": 237,
-    "storefront": 21,
+    "games": 238,
+    "storefront": 22,
     "collection": 216,
-    "files": 2363,
-    "totalBytes": 87666216,
-    "chunks": 532,
+    "files": 2364,
+    "totalBytes": 89552621,
+    "chunks": 540,
     "blockedFiles": 5
   },
   "games": [
@@ -7613,6 +7613,37 @@
       "addedAt": "2026-11-18T00:00:00.000Z"
     },
     {
+      "gameId": "zimnik",
+      "title": "ZIMNIK",
+      "subtitle": "Оригинальный 2D-симулятор дальних перевозок",
+      "accent": "#f0ad3a",
+      "version": "v0.9",
+      "play": "zimnik-game/index.html",
+      "cover": "zimnik-game/cover.png",
+      "dir": "zimnik-game",
+      "infoHash": "9fa501c16baff19f3fe910cb3a6a12c98b628b265a79d0f381630fc408bad60a",
+      "totalSize": 1890455,
+      "chunkSize": 262144,
+      "chunkCount": 8,
+      "fileCount": 2,
+      "files": [
+        {
+          "path": "cover.png",
+          "size": 6370,
+          "sha256": "cfca6f8231b36071d7c4c18535a1f124c3e26184a6eba4145b4e5ca6d0b4e68b"
+        },
+        {
+          "path": "index.html",
+          "size": 1884085,
+          "sha256": "88a747387f3052ec46cf95a797acff804f7d3b0967f0b896b1da37c38b636c5c"
+        }
+      ],
+      "blocked": [],
+      "blockedCount": 0,
+      "blockedBytes": 0,
+      "addedAt": "2026-11-18T00:00:00.000Z"
+    },
+    {
       "gameId": "roxtown",
       "title": "ROXTOWN CARNAGE",
       "subtitle": "Городская криминальная песочница в духе GTA2",
@@ -7621,11 +7652,11 @@
       "play": "roxtown/",
       "cover": "roxtown/docs/screenshot.png",
       "dir": "roxtown",
-      "infoHash": "0286bf3ef143dd1f74ff1edfc46968aaad625a15845df64cdc4ba384546a2e77",
-      "totalSize": 3056798,
+      "infoHash": "6501fb924e119bf4a5e508f98b4f505bbea724dbe38ca8765b919056e701a6df",
+      "totalSize": 3052748,
       "chunkSize": 262144,
       "chunkCount": 12,
-      "fileCount": 45,
+      "fileCount": 44,
       "files": [
         {
           "path": ".gitattributes",
@@ -7661,11 +7692,6 @@
           "path": "error-alert-topic.txt",
           "size": 28,
           "sha256": "2f354d43ebf2621dc0c987e6e4e002f5b7dfa1c36cd9a68f599d740b3b8b9327"
-        },
-        {
-          "path": "errors.log",
-          "size": 4050,
-          "sha256": "b595e5fd0098955c9dbc7a9a639cdb7a4b43ca24edf0cd792dcef566c9195291"
         },
         {
           "path": "index.html",

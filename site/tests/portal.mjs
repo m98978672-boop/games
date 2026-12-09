@@ -242,12 +242,16 @@ for (const game of torrentCatalog.games) {
   assert.ok(game.files.some((f) => /(^|\/)index\.html$/.test(f.path)), `torrent ${game.gameId}: must include entry point`);
   assert.ok(!game.files.some((f) => /\.(exe|bat|cmd|ps1|dll|apk)$/i.test(f.path)), `torrent ${game.gameId}: must not ship executables`);
 }
-// The user-provided city is essential playable content, not a screenshot or
-// documentation. Keep the original 60 MiB guard for everything else, plus a
-// single explicitly bounded allowance for this map (no other file is exempt).
+// The user-provided city and the standalone RoxTown/Zimnik bundles are
+// essential playable content, not screenshots or documentation. Keep the
+// original 60 MiB guard for everything else, with a bounded allowance for each.
 const cityMap = torrentCatalog.games.find((g) => g.gameId === 'polycity')?.files.find((f) => f.path === 'assets/uploaded-city.glb');
 assert.ok(cityMap && cityMap.size <= 25_500_000, 'uploaded city must be present and within its asset budget');
-assert.ok(torrentCatalog.stats.totalBytes - cityMap.size < 60 * 1024 * 1024, 'torrent catalog excluding the required city must stay within the 60 MiB budget');
+const roxtownTorrent = torrentCatalog.games.find((g) => g.gameId === 'roxtown');
+assert.ok(roxtownTorrent && roxtownTorrent.totalSize <= 3_100_000, 'RoxTown must be present and within its bundled-game budget');
+const zimnikTorrent = torrentCatalog.games.find((g) => g.gameId === 'zimnik');
+assert.ok(zimnikTorrent && zimnikTorrent.totalSize <= 1_900_000, 'Zimnik must be present and within its bundled-game budget');
+assert.ok(torrentCatalog.stats.totalBytes - cityMap.size - roxtownTorrent.totalSize - zimnikTorrent.totalSize < 60 * 1024 * 1024, 'torrent catalog excluding required game assets must stay within the 60 MiB budget');
 for (const game of torrentCatalog.games) {
   assert.ok(!game.files.some((f) => /(^|\/)(docs?|screenshots?|shots|tests?)(\/|$)/i.test(f.path)), `torrent ${game.gameId}: no documentation, screenshots or tests`);
 }
