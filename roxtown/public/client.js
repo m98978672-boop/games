@@ -326,9 +326,9 @@
     if (storeRoomLabel) storeRoomLabel.textContent = tr(type.label);
     if (storeTitleEl) storeTitleEl.textContent = tr(type.label);
     if (storeRoomCaption) storeRoomCaption.textContent = `ROXTOWN · ${tr(type.label)}`;
-    if (storeHintEl) storeHintEl.textContent = tr('PRESS 1-4 TO BUY · ENTER OR ESC TO LEAVE');
-    if (storeCashEl) storeCashEl.textContent = storeCashText(me.cash);
     const items = storeItemsFor(currentStore);
+    if (storeHintEl) storeHintEl.textContent = tr(items.length > 4 ? 'PRESS 1-9 TO BUY · ENTER OR ESC TO LEAVE' : 'PRESS 1-4 TO BUY · ENTER OR ESC TO LEAVE');
+    if (storeCashEl) storeCashEl.textContent = storeCashText(me.cash);
     const key = `${currentStore.id}:${currentStore.type}:${me.home === currentStore.id ? 1 : 0}:${window.CC_I18N ? window.CC_I18N.language() : 'en'}`;
     if (key !== storeUiKey) buildStoreItems(currentStore, items);
     if (storeStatusEl) storeStatusEl.textContent = storeStatusKey ? tr(storeStatusKey) : '';
@@ -1712,6 +1712,27 @@
       [tl(tx, ty - 1), tl(tx + 1, ty), tl(tx, ty + 1), tl(tx - 1, ty)].forEach((nt, s) => {
         if (nt !== T.GRASS) { g.fillStyle = '#35602a'; if (s === 0) g.fillRect(px, py, 64, 3); else if (s === 1) g.fillRect(px + 61, py, 3, 64); else if (s === 2) g.fillRect(px, py + 61, 64, 3); else g.fillRect(px, py, 3, 64); }
       });
+    } else if (t === T.FENCE) {
+      const near = [tl(tx, ty - 1) === T.FENCE, tl(tx + 1, ty) === T.FENCE, tl(tx, ty + 1) === T.FENCE, tl(tx - 1, ty) === T.FENCE];
+      const alongX = near[1] || near[3], alongY = near[0] || near[2];
+      g.fillStyle = '#505644'; g.fillRect(px, py, 64, 64);
+      speck(26, ['rgba(20,25,20,.24)', 'rgba(196,191,153,.12)']);
+      g.fillStyle = 'rgba(0,0,0,.4)';
+      if (alongX) g.fillRect(px, py + 18, 64, 30);
+      if (alongY) g.fillRect(px + 18, py, 30, 64);
+      g.strokeStyle = 'rgba(183,190,157,.52)'; g.lineWidth = 1;
+      if (alongX) {
+        for (let x = -2; x < 72; x += 9) { g.beginPath(); g.moveTo(px + x, py + 21); g.lineTo(px + x + 14, py + 45); g.moveTo(px + x, py + 45); g.lineTo(px + x + 14, py + 21); g.stroke(); }
+        g.fillStyle = '#303631'; g.fillRect(px, py + 18, 64, 4); g.fillRect(px, py + 44, 64, 4);
+        g.fillStyle = '#a7a58f'; g.fillRect(px, py + 18, 64, 1.5); g.fillRect(px, py + 44, 64, 1.5);
+      }
+      if (alongY) {
+        for (let y = -2; y < 72; y += 9) { g.beginPath(); g.moveTo(px + 21, py + y); g.lineTo(px + 45, py + y + 14); g.moveTo(px + 45, py + y); g.lineTo(px + 21, py + y + 14); g.stroke(); }
+        g.fillStyle = '#303631'; g.fillRect(px + 18, py, 4, 64); g.fillRect(px + 44, py, 4, 64);
+        g.fillStyle = '#a7a58f'; g.fillRect(px + 18, py, 1.5, 64); g.fillRect(px + 44, py, 1.5, 64);
+      }
+      g.fillStyle = '#252a26';
+      for (const [ox, oy] of [[3, 3], [57, 3], [3, 57], [57, 57]]) g.fillRect(px + ox, py + oy, 4, 4);
     } else if (t === T.WATER) {
       // water by depth: bright turquoise over the shallows by the shore, down to deep navy out in the open,
       // smoothly (8 px steps, blended between tile centres)
@@ -3125,12 +3146,12 @@
         const lag = kid === myId ? 0 : -INTERP / 1000;
         if (cause !== 23) {
           blood(x, y, cause === 20 ? 22 : 9, true);
-          falls.push({ x, y, a, col: kind === 1 ? '#1d2b6b' : kind === 2 ? GANG_COL : PED_COLS[id % PED_COLS.length], t: lag });
+          falls.push({ x, y, a, col: kind === 1 ? '#1d2b6b' : kind === 2 ? GANG_COL : kind === 3 ? '#707943' : PED_COLS[id % PED_COLS.length], t: lag });
           pools.push({ x: x + rnd(-4, 4), y: y + rnd(-4, 4), r: rnd(11, 17), rot: rnd(0, 3), t: lag - 0.3 });
         }
         if (cause === 20) Audio.play('splat', x, y);
         if (kind === 1) Audio.cop('hurt', x, y); else Audio.voice(voiceOf(id), 'die', x, y);
-        if (kid === myId && pts) popups.push({ x, y, txt: '+' + pts, t: 0, col: kind === 1 ? '#7fb2ff' : '#ffd21f' });
+        if (kid === myId && pts) popups.push({ x, y, txt: '+' + pts, t: 0, col: kind === 1 ? '#7fb2ff' : kind === 3 ? '#d4dc91' : '#ffd21f' });
         if (kind === 1 && kid) { feed.push({ txt: `${nm(kid)} took out a cop`, t: 6, kid, vid: 0 }); if (feed.length > 6) feed.shift(); }
         if (kind === 2 && e[9] === myId) lowMsg = { txt: 'ONE OF YOUR CREW IS DOWN', t: 2.2 };
         break;
@@ -4332,7 +4353,7 @@
     const mw = tilePx * map.w, mh = tilePx * map.h, x0 = (base.width - mw) / 2, y0 = (base.height - mh) / 2;
     cityMapLayout = { x: x0, y: y0, tilePx };
     const colors = {
-      [T.WATER]: '#173b52', [T.BUILD]: '#393c47', [T.PAVE]: '#88887e', [T.ROAD]: '#4b4e55',
+      [T.WATER]: '#173b52', [T.BUILD]: '#393c47', [T.PAVE]: '#88887e', [T.ROAD]: '#4b4e55', [T.FENCE]: '#9b977a',
       [T.FOREST]: '#24482e', [T.MARSH]: '#46533a', [T.GRASS]: '#63764a', [T.FIELD]: '#887844',
     };
     for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) {
@@ -4363,6 +4384,11 @@
     for (const town of map.mainland && map.mainland.towns || []) {
       const x = x0 + (town.x / TILE) * tilePx, y = y0 + (town.y / TILE) * tilePx;
       drawCityMapLabel(g, town.name || 'MAINLAND SETTLEMENT', x, y, clamp(8 / Math.max(0.1, cityMapDisplayScale()), 7, 26), Math.max(34, tilePx * 27), '#ffe49a');
+    }
+    if (map.base) {
+      const x = x0 + (map.base.x + map.base.w / 2) * tilePx, y = y0 + (map.base.y + map.base.h / 2) * tilePx;
+      g.fillStyle = '#d5cf85'; g.beginPath(); g.arc(x, y, Math.max(2, tilePx * 1.2), 0, 7); g.fill();
+      drawCityMapLabel(g, tr(map.base.label || 'ARMY BASE'), x, y, clamp(8 / Math.max(0.1, cityMapDisplayScale()), 7, 26), Math.max(34, tilePx * 23), '#e5dc9d');
     }
     cityMapBase = base; cityMapBaseKey = `${map.seed}:${map.size}:${map.islands}`;
     return true;
@@ -5163,7 +5189,8 @@
       const d = Math.hypot(x - an.x, y - an.y);
       an.ph += d < 50 ? d * 0.28 : 0; an.x = x; an.y = y;
       an.amp = damp(an.amp, mv ? 1 : 0, 10, dt);
-      const cop = k & 1, gang = k & 8, armed = k & 16, owner = r[6] || 0, col = cop ? '#1d2b6b' : gang ? GANG_COL : PED_COLS[id % PED_COLS.length];
+      const cop = k & 1, gang = k & 8, army = k & 128, armed = k & 16, owner = r[6] || 0;
+      const col = army ? '#707943' : cop ? '#1d2b6b' : gang ? GANG_COL : PED_COLS[id % PED_COLS.length];
       if (k & 64) { drawSwimmer(x, y, a, col, cop, gang, an, mv, t, dt); continue; }
       const bcop = cop ? brawlMember.get(-id) : null;
       if (bcop) { // a cop fighting in a street brawl: fists, kicks, floored, flying
@@ -5184,7 +5211,10 @@
         ctx.strokeStyle = nc(owner); ctx.globalAlpha = owner === myId ? 0.95 : 0.7; ctx.lineWidth = 2.6;
         ctx.beginPath(); ctx.ellipse(x, y, 13.5, 12, 0, 0, 7); ctx.stroke(); ctx.globalAlpha = 1;
       }
-      drawPed(ctx, x, y, a, col, an.ph, an.amp, 1, cop ? 0 : gang && armed ? (k & 32 ? 2 : 0) : -1, false, cop ? 1.05 : gang ? 1.02 : 0.95, 1, 1, null, an.look || (an.look = Object.assign(pedLook(id + 1000), cop ? { pants: '#141c40', style: 0 } : gang ? { style: 0 } : {})), an, false);
+      const npcWeapon = cop ? 0 : army ? ((k & 32) ? 2 : 0) : gang && armed ? (k & 32 ? 2 : 0) : -1;
+      const uniform = cop ? { pants: '#141c40', style: 0 } : army ? { pants: '#343b28', style: 0 } : gang ? { style: 0 } : {};
+      drawPed(ctx, x, y, a, col, an.ph, an.amp, 1, npcWeapon, false, cop ? 1.05 : gang ? 1.02 : army ? 1.04 : 0.95, 1, 1, null,
+        an.look || (an.look = Object.assign(pedLook(id + 1000), uniform)), an, false);
       if (gang) {
         // red bandana knotted at the back of the head
         ctx.save(); ctx.translate(x, y); ctx.rotate(a);
@@ -5198,6 +5228,13 @@
         ctx.fillStyle = '#121a3d'; ctx.beginPath(); ctx.arc(0.6, 0, 4.6, 0, 7); ctx.fill();
         ctx.fillStyle = '#0b0f22'; ctx.fillRect(3.8, -3.2, 2.2, 6.4);
         ctx.fillStyle = '#e8c547'; ctx.fillRect(0, -0.9, 1.6, 1.8);
+        ctx.restore();
+      } else if (army) {
+        // olive steel helmet and a small brass badge distinguish the compound patrol from street gangs and police
+        ctx.save(); ctx.translate(x, y); ctx.rotate(a);
+        ctx.fillStyle = '#313827'; ctx.beginPath(); ctx.ellipse(0.5, 0, 5.3, 4.8, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = '#65713b'; ctx.beginPath(); ctx.ellipse(-0.3, -0.5, 4.6, 3.7, 0, Math.PI, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#d4bd5d'; ctx.fillRect(2.4, -1, 1.7, 1.8);
         ctx.restore();
       }
       if (k & 2 && Math.random() < dt * 30) fireP(x + rnd(-6, 6), y + rnd(-6, 6), rnd(4, 8));
@@ -6204,12 +6241,11 @@
       txt(amount, 0, 0, amountSize, '#ffd21f');
       ctx.restore();
     }
-    txt(game.md === 'free-roam' ? `FRAGS ${me.fr}` : `FRAGS ${me.fr} / ${game.fl}`, pad, pad + 62 * u, 20 * u, '#fff');
-    // position
+    // Keep the legacy frag counter off the wallet card; kills still count in the leaderboard, kill feed, and match.
     const ranked = [...scores.values()].filter((r) => roster.has(r[0])).sort((a, b) => b[1] - a[1]);
     const pos = ranked.findIndex((r) => r[0] === myId) + 1;
-    if (pos) txt(`${pos}${['', 'ST', 'ND', 'RD'][pos] || 'TH'} OF ${ranked.length}`, pad, pad + 84 * u, 16 * u, '#bbb');
-    txt(`${tr('SCORE')} ${Math.max(0, Math.round(me.sc || 0)).toLocaleString()}`, pad, pad + 106 * u, 14 * u, '#aaa');
+    if (pos) txt(`${pos}${['', 'ST', 'ND', 'RD'][pos] || 'TH'} OF ${ranked.length}`, pad, pad + 62 * u, 16 * u, '#bbb');
+    txt(`${tr('SCORE')} ${Math.max(0, Math.round(me.sc || 0)).toLocaleString()}`, pad, pad + 84 * u, 14 * u, '#aaa');
     // dragged out of your car by a cop: run, or take the car back and fight for it
     if (me.al && me.cu > 0) {
       const k = (performance.now() / 1000 * 4) % 1;
@@ -7209,7 +7245,7 @@
     const nearby = [];
     for (const row of st.N || []) {
       const [id, x, y, angle, flags, moving, owner] = row;
-      if (flags & (1 | 2 | 4 | 8 | 16 | 32 | 64) || owner) continue; // only calm civilians: no cops, panic, gangs, weapons, fire, or swimmers
+      if (flags & (1 | 2 | 4 | 8 | 16 | 32 | 64 | 128) || owner) continue; // only calm civilians: no cops, guards, panic, gangs, weapons, fire, or swimmers
       const d = Math.hypot(x - cam.x, y - cam.y);
       if (d <= 300) nearby.push({ id, x, y, d });
     }

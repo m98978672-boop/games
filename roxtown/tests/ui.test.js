@@ -6,6 +6,14 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const root = path.join(__dirname, '..');
+const gameClientSource = fs.readFileSync(path.join(root, 'public/client.js'), 'utf8');
+const gameServerSource = fs.readFileSync(path.join(root, 'shared/game.js'), 'utf8');
+assert.doesNotMatch(gameClientSource, /txt\(game\.md === 'free-roam' \? `FRAGS \$\{me\.fr\}`/,
+  'the old frag-count row should not sit below the wallet counter');
+assert.match(gameClientSource, /case 'k': \{/, 'the client should keep handling player-kill events');
+assert.match(gameClientSource, /case 'pk': \{/, 'the client should keep handling NPC-kill events');
+assert.match(gameServerSource, /function killPlayer\(q, atk, cause\)/, 'player and bot kill mechanics must remain enabled');
+assert.match(gameServerSource, /function killNpc\(n, atk, cause\)/, 'NPC kill mechanics must remain enabled');
 const transferContext = {};
 vm.runInNewContext(fs.readFileSync(path.join(root, 'shared/world-transfer.js'), 'utf8'), transferContext);
 assert.equal(typeof transferContext.WorldTransfer.decodeWallDamage, 'function', 'the browser-loaded transfer codec should expose its API without CommonJS');
@@ -147,6 +155,14 @@ const critical = [
   'PRESS ENTER TO ENTER',
   'TAP CAR TO ENTER',
   'PRESS 1-4 TO BUY · ENTER OR ESC TO LEAVE',
+  'PRESS 1-9 TO BUY · ENTER OR ESC TO LEAVE',
+  '160 CHARGES',
+  '200 FUEL',
+  '8 ROCKETS',
+  '8 GRENADES',
+  '8 MOLOTOVS',
+  'ARMY BASE',
+  'ARMY GUARD',
   'ZOOM IN',
   'ZOOM OUT',
   'YOU',

@@ -7,7 +7,7 @@
     "storefront": 22,
     "collection": 216,
     "files": 2357,
-    "totalBytes": 90287630,
+    "totalBytes": 90305941,
     "chunks": 543,
     "blockedFiles": 5
   },
@@ -7652,8 +7652,8 @@
       "play": "roxtown/",
       "cover": "roxtown/docs/screenshot.png",
       "dir": "roxtown",
-      "infoHash": "facc3edbcd193d82f84cf138d5e19a1fb854b6612e562f0c24fcdf6c2cae7d2d",
-      "totalSize": 3208051,
+      "infoHash": "a0f92f2fa543e293daaefdc2957403b14c850cae2d2f7c4c83db0a88b75880f3",
+      "totalSize": 3226362,
       "chunkSize": 262144,
       "chunkCount": 13,
       "fileCount": 37,
@@ -7695,8 +7695,8 @@
         },
         {
           "path": "package.json",
-          "size": 1013,
-          "sha256": "e40e34f167dc41b65ddf933dda4b391c87509ab1fe62dd621be423539fb5726d"
+          "size": 1045,
+          "sha256": "cadd8eeee6cacae8622096e55d7f467789b30bc8240334b2adf24eca31315fdb"
         },
         {
           "path": "public/alerts.html",
@@ -7705,13 +7705,13 @@
         },
         {
           "path": "public/client.js",
-          "size": 498420,
-          "sha256": "829163822af4d5e1fae08d326752143581211971d43e4c981da7733d039e32a6"
+          "size": 501199,
+          "sha256": "4fdbf40a671a46859ea44b634aab8e9515db8873f51c34c61a465f0719c2f123"
         },
         {
           "path": "public/i18n.js",
-          "size": 154364,
-          "sha256": "9608b79ba03f109dadc6e848cab3996ccf02fede816516ece22eb32a38ae2a64"
+          "size": 157127,
+          "sha256": "b1e971b8b869e0feb3d21bb1f6b8272c2f39567d48a33bf6ce137cf6e204988f"
         },
         {
           "path": "public/index.html",
@@ -7790,13 +7790,13 @@
         },
         {
           "path": "shared/game.js",
-          "size": 230198,
-          "sha256": "5691c778dbe85324aed2612b9f9ad3ddcc6f0f2a82cafbfec56f8b3af192f1db"
+          "size": 234443,
+          "sha256": "5d5e9d5c17b11682cf4b28cb2fc76aeb7b3f9eb796126f8123587457b11c9e1f"
         },
         {
           "path": "shared/shared.js",
-          "size": 78560,
-          "sha256": "9ce27ccd3dc2a226cc27a2ed07760b2043ed642ec2d81a69329550afe93fabf8"
+          "size": 87052,
+          "sha256": "3f732c2b2cb2140f369a398996c2fe5468fead13a2f855912db1fd6e33514c50"
         },
         {
           "path": "shared/story.js",

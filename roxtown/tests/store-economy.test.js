@@ -93,6 +93,16 @@ const pistolAmmo = player.inv[0];
 connection.message({ t: 'a', a: '0' });
 assert.equal(player.inv[0], pistolAmmo + 80, 'the armory delivers the listed pistol ammunition');
 assert.equal(player.cash, 1325, 'ammunition is charged to the separate cash balance');
+const armoryItems = S.STORE_CATALOG.armory;
+assert.equal(armoryItems.length, 9, 'the armory should sell ammunition for all nine on-foot weapons');
+assert.deepEqual(armoryItems.map((item) => item.weapon), S.WEAPONS.map((_, index) => index), 'armory entries should cover weapon slots 0 through 8 in order');
+player.cash = 12000;
+for (let index = 1; index < armoryItems.length; index++) {
+  const item = armoryItems[index], before = player.inv[item.weapon] || 0;
+  connection.message({ t: 'a', a: String(index) });
+  assert.equal(player.inv[item.weapon], Math.min(999, before + item.amount), `${item.name} ammunition should reach weapon slot ${item.weapon}`);
+  assert.equal(player.w, item.weapon, 'buying ammunition equips the weapon it belongs to');
+}
 connection.message({ t: 'a', a: 'e' });
 
 const dealer = game.map.stores.find((store) => store.type === 'dealer');

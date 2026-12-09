@@ -761,13 +761,13 @@
   function hitscan(p, ox, oy, a, range, dmg, w, ignoreCar, sz = 0) {
     const dx = Math.cos(a), dy = Math.sin(a);
     let best = range, kind = 0, hit = null, wallX = ox, wallY = oy;
-    const wall = (x, y) => S.heightAt(map, x, y) > sz + 10;
+    const wall = (x, y) => S.blocksShot(map, x, y, sz);
     if (!p.copN) noticeShot(p, ox, oy);
     if (wall(ox, oy)) { best = 0; kind = 3; }
     else for (let t = 6; t < range; t += 6) if (wall(ox + dx * t, oy + dy * t)) { best = t; kind = 3; wallX = ox + dx * t; wallY = oy + dy * t; break; }
     const back = shotBack(p);
     if (sz <= 20) for (const n of npcs.values()) {
-      if (p.copN && n.kind === 1) continue;
+      if (p.copN && (n.kind === 1 || n.kind === 3)) continue;
       if (n.owner && n.owner === p.id) continue; // your own crew: you shoot past them
       if (p.gangN && n.kind === 2 && !n.owner) continue; // nor at their own gang
       const o = seenAt(n, back, n.x, n.y, 0);
@@ -1829,7 +1829,7 @@
   // ------------------------------------------------------------------ bots
 
   // tile BFS for bots (walkable = not building, not water)
-  function walkable(tx, ty) { const t = S.tile(map, tx, ty); return t !== T.BUILD && t !== T.WATER; }
+  function walkable(tx, ty) { const t = S.tile(map, tx, ty); return t !== T.BUILD && t !== T.WATER && t !== T.FENCE; }
   function clearWalk(x0, y0, x1, y1) {
     // LOS with ped-width clearance, and no water on the way
     for (const o of [[-8, -8], [8, 8], [8, -8], [-8, 8]]) if (!S.los(map, x0 + o[0], y0 + o[1], x1 + o[0], y1 + o[1])) return false;
@@ -2578,6 +2578,13 @@
   // Crimes raise your wanted level; up to four increasingly fast-response cops come after the hottest target.
   // Stay out of their sight long enough and they lose interest.
   const npcs = new Map();
+  // A small permanent patrol secures the mainland compound; guards are neither civilians nor wanted-level police.
+  for (const [index, post] of (map.base && map.base.guardSpots || []).entries()) {
+    const guard = { id: nextId++, kind: 3, x: post.x, y: post.y, a: post.a, hp: 125, sp: 76, mv: 0, kx: 0, ky: 0,
+      fire: 0, gun: 2, cd: 0.6 + index * 0.18, target: 0, alertUntil: 0, post, patrolIndex: 0, pauseUntil: 0, path: null, pi: 0, repath: 0 };
+    S.collideCircle(map, guard, 8, 0);
+    npcs.set(guard.id, guard);
+  }
   // Ambient civilians and unowned gang members are parked in a chunk-indexed sleep set outside every player's
   // interest radius. Their lightweight 1 Hz wander keeps them alive without paying the full 60 Hz AI cost.
   const sleepingNpcs = new Map();
@@ -2598,7 +2605,10 @@
   const STAR_AT = [15, 45, 90, 150];
   let nextCopT = 0;
   const paveTiles = [];
-  for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) if (S.tile(map, x, y) === T.PAVE) paveTiles.push([x, y]);
+  for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) {
+    const inBaseYard = map.base && x >= map.base.x && x < map.base.x + map.base.w && y >= map.base.y && y < map.base.y + map.base.h;
+    if (!inBaseYard && S.tile(map, x, y) === T.PAVE) paveTiles.push([x, y]);
+  }
   const stars = (p) => { let n = 0; for (const t of STAR_AT) if ((p.heat || 0) >= t) n++; return n; };
   function syncStory(next) {
     storyRun = next;
@@ -2748,6 +2758,7 @@
     n.hp -= dmg;
     if (n.kind === 0) { n.panic = time + 4; n.fx = n.x - 1; n.fy = n.y; n.wx = undefined; }
     else if (n.kind === 2) { if (a) { n.foe = a.id; n.foeT = time + 12; } }
+    else if (n.kind === 3 && a) { addHeat(a, 8); n.target = a.id; n.alertUntil = time + 16; }
     else if (a) { addHeat(a, 6); n.target = a.id; if (n.hp > 0 && rand() < 0.35) ev(['cv', n.id, 3, r1(n.x), r1(n.y)]); }
     if (n.hp <= 0) killNpc(n, atk, cause);
   }
@@ -2756,7 +2767,10 @@
     if (!npcs.delete(n.id)) return;
     const k = atk ? players.get(atk) : null;
     let pts = 0;
-    if (k && !(n.owner && n.owner === k.id)) { pts = n.kind === 1 ? 30 : cause === 20 ? 20 : 10; streetPoints(k, pts); addHeat(k, n.kind === 1 ? 60 : 18); }
+    if (k && !(n.owner && n.owner === k.id)) {
+      pts = n.kind === 1 ? 30 : n.kind === 3 ? 25 : cause === 20 ? 20 : 10;
+      streetPoints(k, pts); addHeat(k, n.kind === 1 ? 60 : n.kind === 3 ? 45 : 18);
+    }
     ev(['pk', n.id, r1(n.x), r1(n.y), r3(n.a), cause, k ? k.id : 0, n.kind, pts, n.owner || 0]);
     alarm(n.x, n.y, 260);
     if (n.kind === 1) { const c = cars.get(n.car); if (c) c.siren = false; nextCopT = time + 6; }
@@ -2941,6 +2955,63 @@
       n.lpx = tp.x; n.lpy = tp.y; n.lpT = tick;
     } else chase(n, tp.x, tp.y, 30);
   }
+  function stepBaseGuard(n) {
+    const base = map.base, post = n.post;
+    if (!base || !post) { n.mv = 0; return; }
+    n.cd -= DT;
+    const x0 = base.x * TILE, y0 = base.y * TILE, x1 = (base.x + base.w) * TILE, y1 = (base.y + base.h) * TILE;
+    const positionOf = (p) => p && p.ped.car && cars.get(p.ped.car) || p && p.ped;
+    const valid = (p) => p && p.alive && p.interior == null && !p.duel && !p.brawl && (p.ped.z || 0) < 48;
+    const inCompound = (q) => q.x >= x0 && q.x < x1 && q.y >= y0 && q.y < y1;
+    const outsideDistance = (q) => Math.hypot(Math.max(x0 - q.x, 0, q.x - x1), Math.max(y0 - q.y, 0, q.y - y1));
+    let target = n.target ? players.get(n.target) : null;
+    let targetPosition = positionOf(target);
+    if (!valid(target) || !targetPosition) { target = null; n.target = 0; n.alertUntil = 0; }
+    if (!target || time >= n.alertUntil) {
+      target = null; targetPosition = null;
+      let nearest = Infinity;
+      for (const p of players.values()) {
+        if (!valid(p)) continue;
+        const q = positionOf(p);
+        if (!q) continue;
+        const d = Math.hypot(q.x - n.x, q.y - n.y), inside = inCompound(p.ped);
+        if (!inside && d > 320) continue;
+        if (p.invis > 0 && d > 36) continue;
+        if (d > 610 || !S.los(map, n.x, n.y, q.x, q.y) || d >= nearest) continue;
+        nearest = d; target = p; targetPosition = q;
+      }
+      if (target) { n.target = target.id; n.alertUntil = time + 1.4; }
+      else { n.target = 0; n.alertUntil = 0; }
+    }
+    if (target && targetPosition && time < n.alertUntil) {
+      const d = Math.hypot(targetPosition.x - n.x, targetPosition.y - n.y), edge = outsideDistance(target.ped);
+      if (d < 760 && edge < 520) {
+        const want = Math.atan2(targetPosition.y - n.y, targetPosition.x - n.x);
+        n.a = S.wrapA(n.a + Math.max(-4.2 * DT, Math.min(4.2 * DT, S.angDiff(want, n.a))));
+        const sees = d < 500 && S.los(map, n.x, n.y, targetPosition.x, targetPosition.y);
+        if (sees && d < 450 && n.cd <= 0 && Math.abs(S.angDiff(want, n.a)) < 0.18) {
+          n.cd = 0.82 + rand() * 0.3;
+          hitscan({ id: 0, copN: n }, n.x + Math.cos(n.a) * 12, n.y + Math.sin(n.a) * 12,
+            n.a + (rand() - 0.5) * 0.1, 470, 9, 51, 0, 0);
+        }
+        if ((!sees || d > 220) && edge < 390) chase(n, targetPosition.x, targetPosition.y, 190);
+        else n.mv = 0;
+        return;
+      }
+    }
+    n.target = 0; n.alertUntil = 0;
+    const patrol = post.patrol || [], index = n.patrolIndex % Math.max(1, patrol.length);
+    let waypoint = patrol[index] || post, distance = Math.hypot(waypoint.x - n.x, waypoint.y - n.y);
+    if (distance < 18) {
+      if (!n.pauseUntil) n.pauseUntil = time + 0.8 + (n.id % 4) * 0.22;
+      if (time < n.pauseUntil) { n.mv = 0; n.a = S.wrapA(n.a + (index ? -1 : 1) * DT * 0.22); return; }
+      n.pauseUntil = 0; n.patrolIndex = patrol.length ? (index + 1) % patrol.length : 0;
+      waypoint = patrol[n.patrolIndex] || post;
+      distance = Math.hypot(waypoint.x - n.x, waypoint.y - n.y);
+    }
+    if (distance > 18) chase(n, waypoint.x, waypoint.y, 12);
+    else { n.mv = 0; n.a = post.a; }
+  }
   // ------------------------------------------------------------------ gang members and your crew
   // Like GTA2's gang members who climb in when you pull up and sound the horn: a few gang members (green jackets,
   // red bandanas) hang around on the pavements. Stop next to them in a car and honk (H): up to as many as the car
@@ -3010,7 +3081,7 @@
     }
     for (const n of npcs.values()) {
       if (n.duel) continue;
-      if ((n.kind === 1 && n.target === owner.id) || (n.kind === 2 && n.owner && n.owner !== owner.id)) look(n.x, n.y, { x: n.x, y: n.y });
+      if (((n.kind === 1 || n.kind === 3) && n.target === owner.id) || (n.kind === 2 && n.owner && n.owner !== owner.id)) look(n.x, n.y, { x: n.x, y: n.y });
     }
     return best;
   }
@@ -3117,7 +3188,10 @@
       if (n.duel) { n.mv = 0; continue; }
       n.swim = S.tileW(map, n.x, n.y) === T.WATER; // in the water people swim (and a swimming cop can't shoot)
       if (npcDodge(n)) continue;
-      if (n.kind === 0) stepPedestrian(n); else if (n.kind === 2) stepGang(n); else stepCop(n);
+      if (n.kind === 0) stepPedestrian(n);
+      else if (n.kind === 1) stepCop(n);
+      else if (n.kind === 2) stepGang(n);
+      else if (n.kind === 3) stepBaseGuard(n);
     }
     stepRiders();
     stepOffers();
@@ -3720,7 +3794,10 @@
     }
     projs = []; hazards = [];
     for (const n of [...npcs.values()]) if (n.kind === 1) npcs.delete(n.id);
-    for (const n of npcs.values()) if (n.kind === 2) { n.owner = 0; n.foe = 0; }
+    for (const n of npcs.values()) {
+      if (n.kind === 2) { n.owner = 0; n.foe = 0; }
+      else if (n.kind === 3) { n.target = 0; n.alertUntil = 0; n.path = null; n.repath = 0; }
+    }
     for (const q of players.values()) q.ride = [];
     ev(['n']);
   }
@@ -3748,7 +3825,7 @@
     }
     for (const pr of projs) PR.push([pr.id, pr.k, r1(pr.x), r1(pr.y), r1(pr.z || 0)]);
     const N = [];
-    for (const n of npcs.values()) N.push([n.id, r1(n.x), r1(n.y), r3(n.a), (n.kind === 1 ? 1 : 0) | (n.fire > 0 ? 2 : 0) | (n.panic > time ? 4 : 0) | (n.kind === 2 ? 8 : 0) | (n.kind === 2 && (n.owner || (n.foe && time < n.foeT)) ? 16 : 0) | (n.gun === 2 ? 32 : 0) | (n.swim ? 64 : 0), n.mv ? 1 : 0, n.owner || 0]);
+    for (const n of npcs.values()) N.push([n.id, r1(n.x), r1(n.y), r3(n.a), (n.kind === 1 ? 1 : 0) | (n.fire > 0 ? 2 : 0) | (n.panic > time ? 4 : 0) | (n.kind === 2 ? 8 : 0) | (n.kind === 2 && (n.owner || (n.foe && time < n.foeT)) ? 16 : 0) | (n.gun === 2 ? 32 : 0) | (n.swim ? 64 : 0) | (n.kind === 3 ? 128 : 0), n.mv ? 1 : 0, n.owner || 0]);
     for (const h of hazards) PR.push([h.id, h.k, r1(h.x), r1(h.y), Math.ceil(Math.min(h.life, 9) * 10) / 10]);
     const g = { st: state, tl: MODE === 'deathmatch' ? Math.max(0, Math.ceil((state === 'play' ? matchEnd : overUntil) - time)) : 0, tm: Math.floor(time), fl: MODE === 'deathmatch' ? FRAG_LIMIT : 0, win: winner, po: POLICE ? 1 : 0, bn: FILL_BOTS, bs: BOT_SKILL, md: MODE };
     // race: [state, seconds left, winner, started by, laps, then id, lap, next checkpoint for each racer]
