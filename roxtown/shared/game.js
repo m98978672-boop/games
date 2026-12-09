@@ -77,7 +77,7 @@
     const t = requestedType == null ? pickCarType() : requestedType;
     const c = {
       id: nextId++, t, col: t === 3 ? 5 : Math.floor(rand() * S.CAR_COLORS.length),
-      x: spot.x, y: spot.y, a: spot.a, vx: 0, vy: 0, spin: 0, oil: 0, hp: S.CARS[t].hp,
+      x: spot.x, y: spot.y, a: spot.a, vx: 0, vy: 0, spin: 0, oil: 0, fuel: S.CAR_FUEL_MAX, hp: S.CARS[t].hp,
       driver: 0, drv: false, dead: false, burn: 0, removeAt: 0, lastAtk: 0, lastAtkT: -99, lastDriver: 0, lastDriverT: -99, cws: [0, 0, 0, 0], cwk: 0, up: 0, z: 0, vz: 0,
       dmgParts: new Array(CAR_DAMAGE_PART_COUNT).fill(0),
       ...(owner ? { owner } : {}),
@@ -124,7 +124,7 @@
   const heliRespawn = [];
   function spawnHeli(pi) {
     const pad = map.helipads[pi];
-    const c = { id: nextId++, t: HELI, col: [3, 1, 4, 0][pi % 4], x: pad.x, y: pad.y, a: pad.a, vx: 0, vy: 0, spin: 0, oil: 0, hp: 999,
+    const c = { id: nextId++, t: HELI, col: [3, 1, 4, 0][pi % 4], x: pad.x, y: pad.y, a: pad.a, vx: 0, vy: 0, spin: 0, oil: 0, fuel: S.CAR_FUEL_MAX, hp: 999,
       driver: 0, drv: false, dead: false, burn: 0, removeAt: 0, lastAtk: 0, lastAtkT: -99, lastDriver: 0, lastDriverT: -99,
       cws: [0, 0, 0, 0, S.CARWEAPONS[4].pick], cwk: 4, up: 0, z: pad.z, vz: 0, hm: 0, pad: pi, idleT: 0, dmgParts: new Array(CAR_DAMAGE_PART_COUNT).fill(0) };
     cars.set(c.id, c);
@@ -136,22 +136,27 @@
   const TANK = S.TANK, BOAT = S.BOAT, FIRE = S.FIRE, TOW = S.TOW, REPAIR = S.REPAIR;
   const homeRespawn = [];
   function special(t, x, y, a, extra) {
-    return Object.assign({ id: nextId++, t, col: 0, x, y, a, vx: 0, vy: 0, spin: 0, oil: 0, hp: S.CARS[t].hp, driver: 0, drv: false, dead: false, burn: 0, removeAt: 0,
+    return Object.assign({ id: nextId++, t, col: 0, x, y, a, vx: 0, vy: 0, spin: 0, oil: 0, fuel: S.CAR_FUEL_MAX, hp: S.CARS[t].hp, driver: 0, drv: false, dead: false, burn: 0, removeAt: 0,
       lastAtk: 0, lastAtkT: -99, lastDriver: 0, lastDriverT: -99, cws: [0, 0, 0, 0], cwk: 0, up: 0, z: 0, vz: 0, dmgParts: new Array(CAR_DAMAGE_PART_COUNT).fill(0) }, extra);
   }
+  function homeSpot(kind, i) {
+    return kind === 'tank' ? map.tankSpot : kind === 'baseTruck' ? map.base && map.base.vehicleSpot : map.boats[i];
+  }
   function spawnHome(kind, i) {
-    const s = kind === 'tank' ? map.tankSpot : map.boats[i];
+    const s = homeSpot(kind, i);
     if (!s) return false;
     const c = kind === 'tank' ? special(TANK, s.x, s.y, s.a, { home: 'tank', homeI: 0, col: 0 })
-      : special(BOAT, s.x, s.y, s.a, { home: 'boat', homeI: i, col: [0, 4, 2, 6][i % 4], cws: [999, 0, 0, 0], cwk: 0 }); // the boat's minigun never runs dry
+      : kind === 'boat' ? special(BOAT, s.x, s.y, s.a, { home: 'boat', homeI: i, col: [0, 4, 2, 6][i % 4], cws: [999, 0, 0, 0], cwk: 0 }) // the boat's minigun never runs dry
+        : special(4, s.x, s.y, s.a, { home: 'baseTruck', homeI: 0, col: 11, up: S.UP.ARMOR });
     if (S.carHits(map, c)) return false;
     for (const o of cars.values()) if (Math.hypot(o.x - c.x, o.y - c.y) < 60) return false;
     cars.set(c.id, c);
     return true;
   }
-  // at the start, parked cars make room for the tank and boats; anything still blocked waits in the respawn queue
+  // At the start, parked vehicles make room for the base tank, the utility truck and boats; anything blocked waits in the respawn queue.
   const clearHome = (s, r) => { if (s) for (const o of [...cars.values()]) if (!o.home && !o.driver && Math.hypot(o.x - s.x, o.y - s.y) < r) cars.delete(o.id); };
   if (map.tankSpot) { clearHome(map.tankSpot, 70); if (!spawnHome('tank', 0)) homeRespawn.push({ kind: 'tank', i: 0, at: 0 }); }
+  if (map.base && map.base.vehicleSpot) { clearHome(map.base.vehicleSpot, 70); if (!spawnHome('baseTruck', 0)) homeRespawn.push({ kind: 'baseTruck', i: 0, at: 0 }); }
   (map.boats || []).forEach((s, i) => { clearHome(s, 60); if (!spawnHome('boat', i)) homeRespawn.push({ kind: 'boat', i, at: 0 }); });
   // ---- the fire brigade: a car catches fire and a fire truck comes (out of sight, then up the road), parks near
   // it and hoses it down with its water cannon. Put out in time, the car survives as a smoking wreck. Then it drives
@@ -452,7 +457,7 @@
   }
   function stepHomeRespawn() {
     for (let i = homeRespawn.length - 1; i >= 0; i--) {
-      const r = homeRespawn[i], s = r.kind === 'tank' ? map.tankSpot : map.boats[r.i];
+      const r = homeRespawn[i], s = homeSpot(r.kind, r.i);
       if (time < r.at || !s || nearAnyone(s.x, s.y, 420)) continue;
       if ([...cars.values()].some((c) => c.home === r.kind && c.homeI === r.i)) { homeRespawn.splice(i, 1); continue; }
       if (spawnHome(r.kind, r.i)) homeRespawn.splice(i, 1);
@@ -2783,7 +2788,7 @@
       if (vert) sp.x += map.roadCols.has(tx + 1) ? -S.KERB : S.KERB; else sp.y += map.roadRows.has(ty + 1) ? -S.KERB : S.KERB;
       if (nearAnyone(sp.x, sp.y, 430)) continue;
       const C = S.CARS[8];
-      const c = { id: nextId++, t: 8, col: 2, x: sp.x, y: sp.y, a: sp.a, vx: 0, vy: 0, spin: 0, oil: 0, hp: C.hp, driver: 0, drv: false, dead: false, burn: 0, removeAt: 0,
+      const c = { id: nextId++, t: 8, col: 2, x: sp.x, y: sp.y, a: sp.a, vx: 0, vy: 0, spin: 0, oil: 0, fuel: S.CAR_FUEL_MAX, hp: C.hp, driver: 0, drv: false, dead: false, burn: 0, removeAt: 0,
         lastAtk: 0, lastAtkT: -99, lastDriver: 0, lastDriverT: -99, cws: [0, 0, 0, 0], cwk: 0, up: 0, cop: true, siren: true, z: 0, vz: 0, dmgParts: new Array(CAR_DAMAGE_PART_COUNT).fill(0) };
       if (S.carHits(map, c) || [...cars.values()].some((o) => Math.hypot(o.x - c.x, o.y - c.y) < 70)) continue;
       cars.set(c.id, c);
@@ -3702,7 +3707,7 @@
       const cq = at((i % 2 ? 1 : -1) * 32, 100 + Math.floor(i / 2) * 70);
       const t = [1, 7, 0][i % 3]; // speedster, bruiser, coupe
       const c = {
-        id: nextId++, t, col: Math.floor(rand() * S.CAR_COLORS.length), x: cq.x, y: cq.y, a: Math.atan2(fy, fx), vx: 0, vy: 0, spin: 0, oil: 0, hp: S.CARS[t].hp,
+        id: nextId++, t, col: Math.floor(rand() * S.CAR_COLORS.length), x: cq.x, y: cq.y, a: Math.atan2(fy, fx), vx: 0, vy: 0, spin: 0, oil: 0, fuel: S.CAR_FUEL_MAX, hp: S.CARS[t].hp,
         driver: 0, drv: false, dead: false, burn: 0, removeAt: 0, lastAtk: 0, lastAtkT: -99, lastDriver: 0, lastDriverT: -99, cws: [0, 0, 0, 0], cwk: 0, up: 0, z: 0, vz: 0,
         dmgParts: new Array(CAR_DAMAGE_PART_COUNT).fill(0),
       };
@@ -3808,7 +3813,8 @@
       const drv = c.driver ? players.get(c.driver) : null;
       const fl2 = fl | (drv && drv.ride ? Math.min(3, drv.ride.length) << 10 : 0); // passengers
       const dmgParts = c.dmgParts && c.dmgParts.some(Boolean) ? c.dmgParts.slice() : [];
-      C.push([c.id, c.t, c.col, r1(c.x), r1(c.y), r3(c.a), r1(c.vx), r1(c.vy), fl2, c.driver, drv ? drv.curK & (K.HAND | K.UP | K.DOWN) : c.ai ? c.ai.k & (K.UP | K.DOWN) : 0, (c.up & 7) | (c.t !== HELI && cwSel(c) >= 0 ? 8 : 0), r1(c.z || 0), c.tur ? r3(c.tur) : 0, dmgParts]);
+      const fuel = Number.isFinite(c.fuel) ? Math.max(0, Math.min(S.CAR_FUEL_MAX, c.fuel)) : S.CAR_FUEL_MAX;
+      C.push([c.id, c.t, c.col, r1(c.x), r1(c.y), r3(c.a), r1(c.vx), r1(c.vy), fl2, c.driver, drv ? drv.curK & (K.HAND | K.UP | K.DOWN) : c.ai ? c.ai.k & (K.UP | K.DOWN) : 0, (c.up & 7) | (c.t !== HELI && cwSel(c) >= 0 ? 8 : 0), r1(c.z || 0), c.tur ? r3(c.tur) : 0, dmgParts, r1(fuel), r3(c.steer || 0)]);
     }
     for (const pr of projs) PR.push([pr.id, pr.k, r1(pr.x), r1(pr.y), r1(pr.z || 0)]);
     const N = [];
@@ -3840,7 +3846,7 @@
       if (p.alive) {
         me.hp = Math.max(0, Math.ceil(d.hp)); me.ar = Math.ceil(d.ar);
         me.ped = [r3(d.x), r3(d.y), r3(d.a), r3(d.kx), r3(d.ky), r3(d.z), r3(d.vz), r3(d.jvx), r3(d.jvy), r3(d.gz), d.sl ? 1 : 0, r3(Math.max(0, d.nj || 0)), d.ch ? 1 : 0];
-        if (d.car) { const c = cars.get(d.car); if (c) { const k = cwSel(c); me.car = [r3(c.x), r3(c.y), r3(c.a), r3(c.vx), r3(c.vy), r3(c.spin), r3(c.oil), c.t, (c.up & 7) | (c.t !== HELI && k >= 0 ? 8 : 0), r3(c.z || 0), r3(c.vz || 0), c.hm || 0, c.dead ? 0 : Math.max(0, Math.min(100, Math.ceil((c.hp / S.carStats(c).hp) * 100)))]; me.cw = k >= 0 && !p.footSel ? [k, c.cws[k], c.cws.filter((n) => n > 0).length] : null; me.carws = Array.from({ length: S.CARWEAPONS.length }, (_, i) => Math.max(0, c.cws[i] | 0)); } }
+        if (d.car) { const c = cars.get(d.car); if (c) { const k = cwSel(c); me.car = [r3(c.x), r3(c.y), r3(c.a), r3(c.vx), r3(c.vy), r3(c.spin), r3(c.oil), c.t, (c.up & 7) | (c.t !== HELI && k >= 0 ? 8 : 0), r3(c.z || 0), r3(c.vz || 0), c.hm || 0, c.dead ? 0 : Math.max(0, Math.min(100, Math.ceil((c.hp / S.carStats(c).hp) * 100))), r1(Number.isFinite(c.fuel) ? c.fuel : S.CAR_FUEL_MAX), r3(c.steer || 0)]; me.cw = k >= 0 && !p.footSel ? [k, c.cws[k], c.cws.filter((n) => n > 0).length] : null; me.carws = Array.from({ length: S.CARWEAPONS.length }, (_, i) => Math.max(0, c.cws[i] | 0)); } }
         me.cr = crewOf(p);
       }
       mes.push({ p, me, a: p.lastSeq + (p.guessed || 0) }); // ticks played on a guess count as done

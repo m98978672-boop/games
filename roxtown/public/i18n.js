@@ -3212,6 +3212,10 @@ PONASTAVI PROSTO IGRO`,
   // below inherit the matching Serbian, Czech, Polish, or Ukrainian wording.
   const GAME_UI_LANGUAGES = ['en', 'ru', 'uk', 'be', 'pl', 'cs', 'sk', 'bg', 'mk', 'sr-Cyrl', 'hr', 'sl'];
   const GAME_UI_ROWS = [
+    ['PLAY', 'PLAY', 'ИГРАТЬ', 'ГРАТИ', 'ГУЛЬНЯЦЬ', 'GRAJ', 'HRÁT', 'HRAŤ', 'ИГРАЙ', 'ИГРАЈ', 'ИГРАЈ', 'IGRAJ', 'IGRAJ'],
+    ['Searching for the best available city…', 'Searching for the best available city…', 'Ищем лучший доступный город…', 'Шукаємо найкраще доступне місто…', 'Шукаем найлепшы даступны горад…', 'Szukamy najlepszego dostępnego miasta…', 'Hledáme nejlepší dostupné město…', 'Hľadáme najlepšie dostupné mesto…', 'Търсим най-подходящия достъпен град…', 'Го бараме најсоодветниот достапен град…', 'Тражимо најбољи доступни град…', 'Tražimo najbolji dostupan grad…', 'Iščemo najboljše razpoložljivo mesto…'],
+    ['The active city will be joined automatically.', 'The active city will be joined automatically.', 'Вы автоматически подключитесь к действующему городу.', 'Ви автоматично приєднаєтеся до активного міста.', 'Ты аўтаматычна далучышся да дзейнага горада.', 'Automatycznie dołączysz do aktywnego miasta.', 'Automaticky se připojíš k aktivnímu městu.', 'Automaticky sa pripojíš k aktívnemu mestu.', 'Ще се присъедините автоматично към активния град.', 'Автоматски ќе се приклучиш на активниот град.', 'Аутоматски се придружујеш активном граду.', 'Automatski se pridružuješ aktivnom gradu.', 'Samodejno se pridružiš aktivnemu mestu.'],
+    ['No city is active yet. Press Play to start one.', 'No city is active yet. Press Play to start one.', 'Сейчас нет активного города. Нажмите «Играть», чтобы создать его.', 'Зараз немає активного міста. Натисніть «Грати», щоб створити його.', 'Зараз няма дзейнага горада. Націсні «Гуляць», каб стварыць яго.', 'Nie ma aktywnego miasta. Naciśnij „Graj”, aby je uruchomić.', 'Žádné město není aktivní. Stiskni „Hrát“ a spusť ho.', 'Žiadne mesto nie je aktívne. Stlač „Hrať“ a spusti ho.', 'Няма активен град. Натиснете „Играй“, за да го стартирате.', 'Нема активен град. Притисни „Играј“ за да го започнеш.', 'Нема активног града. Притисни „Играј“ да га покренеш.', 'Nema aktivnog grada. Pritisni „Igraj” da ga pokreneš.', 'Ni aktivnega mesta. Pritisni »Igraj«, da ga zaženeš.'],
     ['MAP', 'MAP', 'КАРТА', 'КАРТА', 'КАРТА', 'MAPA', 'MAPA', 'MAPA', 'КАРТА', 'КАРТА', 'МАПА', 'KARTA', 'ZEMLJEVID'],
     ['MENU', 'MENU', 'МЕНЮ', 'МЕНЮ', 'МЕНЮ', 'MENU', 'NABÍDKA', 'PONUKA', 'МЕНЮ', 'МЕНИ', 'МЕНИ', 'IZBORNIK', 'MENI'],
     ['NEARBY PLAYERS', 'NEARBY PLAYERS', 'ИГРОКИ РЯДОМ', 'ГРАВЦІ ПОРУЧ', 'ГУЛЬНЯРЫ ПОРУЧ', 'GRACZE W POBLIŻU', 'HRÁČI V OKOLÍ', 'HRÁČI V BLÍZKOSTI', 'ИГРАЧИ НАБЛИЗО', 'ИГРАЧИ ВО БЛИЗИНА', 'ИГРАЧИ У БЛИЗИНИ', 'IGRAČI U BLIZINI', 'IGRALCI V BLIŽINI'],
@@ -3250,6 +3254,7 @@ PONASTAVI PROSTO IGRO`,
     ['MINIGUN', 'MINIGUN', 'МИНИГАН', 'МІНІГАН', 'МІНІГАН', 'MINIGUN', 'MINIGUN', 'MINIGUN', 'МИНИГЪН', 'МИНИГАН', 'МИНИГАН', 'MINIGUN', 'MINIGUN'],
     ['CHAT', 'CHAT', 'ЧАТ', 'ЧАТ', 'ЧАТ', 'CZAT', 'CHAT', 'CHAT', 'ЧАТ', 'ЧАТ', 'ЧЕТ', 'ČAT', 'KLEPET'],
     ['CASH', 'CASH', 'ДЕНЬГИ', 'ГРОШІ', 'ГРОШЫ', 'GOTÓWKA', 'PENÍZE', 'PENIAZE', 'ПАРИ', 'ПАРИ', 'НОВАЦ', 'NOVAC', 'DENAR'],
+    ['FUEL', 'FUEL', 'ТОПЛИВО', 'ПАЛИВО', 'ПАЛІВА', 'PALIWO', 'PALIVO', 'PALIVO', 'ГОРИВО', 'ГОРИВО', 'ГОРИВО', 'GORIVO', 'GORIVO'],
     ['STORE', 'STORE', 'МАГАЗИН', 'КРАМНИЦЯ', 'КРАМА', 'SKLEP', 'OBCHOD', 'OBCHOD', 'МАГАЗИН', 'ПРОДАВНИЦА', 'PRODAVNICA', 'TRGOVINA', 'TRGOVINA'],
     ['LEAVE', 'LEAVE', 'ВЫЙТИ', 'ВИЙТИ', 'ВЫЙСЦІ', 'WYJDŹ', 'ODEJÍT', 'ODÍSŤ', 'ИЗХОД', 'ИЗЛЕЗ', 'ИЗАЂИ', 'IZAĐI', 'ZAPUSTI'],
     ['BUY', 'BUY', 'КУПИТЬ', 'КУПИТИ', 'КУПІЦЬ', 'KUP', 'KOUPIT', 'KÚPIŤ', 'КУПИ', 'КУПИ', 'КУПИ', 'KUPI', 'KUPI'],

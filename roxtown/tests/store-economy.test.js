@@ -12,6 +12,12 @@ for (const seed of [17, 468201, 20261207]) {
         `seed ${seed}, size ${size}, islands ${islands}: every city should contain all five store types`);
       assert.deepEqual(map.stores.map((store) => store.id), map.stores.map((_, index) => index), 'store IDs should match the shared compact array');
       assert.equal(new Set(map.stores.map((store) => store.b)).size, 5, 'stores should use five different low-rise buildings');
+      assert.ok(map.shops.length > 0, 'every city should generate marked chop-shop businesses');
+      assert.equal(new Set(map.shops.map((shop) => shop.b)).size, map.shops.length, 'chop shops should each occupy a different building');
+      for (const shop of map.shops) {
+        assert.ok(map.buildings[shop.b], 'each chop shop should point to a real business building');
+        assert.equal(S.tileW(map, shop.x, shop.y), S.T.PAVE, 'each chop-shop marker should sit at its drive-in entrance');
+      }
       for (const store of map.stores) {
         assert.ok(map.buildings[store.b], `${store.type} should reference a real building`);
         assert.equal(S.tileW(map, store.x, store.y), S.T.PAVE, `${store.type} entrance should stand on reachable pavement`);
