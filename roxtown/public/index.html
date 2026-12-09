@@ -277,7 +277,14 @@
   #city-map-close:hover,#city-map-close:focus-visible { border-color:var(--yel); outline:2px solid rgba(255,210,31,.3); }
   .city-map-view { flex:1; min-height:0; }
   .city-map-map-view { display:flex; flex-direction:column; gap:8px; overflow:auto; }
-  #city-map-canvas { display:block; flex:0 1 auto; width:100%; height:auto; max-height:min(64dvh,calc(100dvh - 250px - var(--safe-top) - var(--safe-bottom))); object-fit:contain; border:1px solid #303a46; border-radius:9px; background:#0b1118; }
+  .city-map-canvas-frame { position:relative; display:flex; flex:0 1 auto; align-items:center; justify-content:center; min-width:0; overflow:hidden; border:1px solid #303a46; border-radius:9px; background:#0b1118; }
+  #city-map-canvas { display:block; flex:none; width:100%; height:auto; max-height:min(64dvh,calc(100dvh - 250px - var(--safe-top) - var(--safe-bottom))); object-fit:contain; touch-action:none; cursor:grab; }
+  #city-map-canvas.dragging { cursor:grabbing; }
+  .city-map-zoom-controls { position:absolute; z-index:2; top:8px; right:8px; display:flex; align-items:center; gap:5px; padding:4px; border:1px solid rgba(255,255,255,.22); border-radius:10px; background:rgba(7,10,15,.88); box-shadow:0 4px 14px rgba(0,0,0,.45); }
+  .city-map-zoom-controls button { width:40px; height:40px; padding:0; border:1px solid #596575; border-radius:7px; background:#1b222b; color:#fff; font:800 23px/1 system-ui,sans-serif; cursor:pointer; }
+  .city-map-zoom-controls button:disabled { opacity:.45; cursor:default; }
+  .city-map-zoom-controls button:hover:not(:disabled),.city-map-zoom-controls button:focus-visible { border-color:var(--yel); outline:2px solid rgba(255,210,31,.3); }
+  #city-map-zoom-value { min-width:48px; color:#ffe98e; font:800 11px system-ui,sans-serif; text-align:center; font-variant-numeric:tabular-nums; }
   .city-map-legend { display:flex; justify-content:center; flex-wrap:wrap; gap:7px 18px; color:#cbd3dc; font:600 11px system-ui,sans-serif; }
   .city-map-legend span { display:inline-flex; align-items:center; gap:6px; }
   .city-map-legend i { display:inline-block; width:9px; height:9px; border-radius:50%; background:#fff; box-shadow:0 0 8px currentColor; }
@@ -304,12 +311,15 @@
   #nearby-players-table td:nth-child(3) { color:#b6c0cb; font:600 12px system-ui,sans-serif; white-space:nowrap; }
   .city-map-menu-slot { display:flex; overflow:auto; overscroll-behavior:contain; }
   @media (max-width:600px) {
-    .city-map-panel { gap:8px; width:100%; max-height:calc(100dvh - 12px - var(--safe-top) - var(--safe-bottom)); padding:9px; border-radius:12px; }
+    #city-map-overlay { padding:calc(6px + var(--safe-top)) calc(6px + var(--safe-right)) calc(6px + var(--safe-bottom)) calc(6px + var(--safe-left)); }
+    .city-map-panel { gap:6px; width:100%; height:calc(100dvh - 12px - var(--safe-top) - var(--safe-bottom)); max-height:none; padding:7px; border-radius:10px; }
+    .city-map-map-view { gap:6px; overflow:hidden; }
+    .city-map-canvas-frame { flex:1 1 auto; width:100%; min-height:170px; height:min(58dvh,calc(100dvh - 290px - var(--safe-top) - var(--safe-bottom))); }
+    #city-map-canvas { width:auto; height:100%; max-width:none; max-height:none; }
     .city-map-head { grid-template-columns:minmax(0,1fr) auto; gap:7px; }
     .city-map-head h2 { font-size:22px; }
     .city-map-tabs { grid-column:1 / -1; grid-row:2; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
     .city-map-tab { min-height:38px; padding:7px 3px; font-size:9px; letter-spacing:.03em; }
-    #city-map-canvas { max-height:min(42dvh,calc(100dvh - 230px - var(--safe-top) - var(--safe-bottom))); }
     .city-map-legend { gap:6px 10px; font-size:9px; }
     .city-map-markers { gap:6px; }
     .city-map-markers input { flex:1; width:auto; min-width:110px; font-size:12px; }
@@ -394,7 +404,14 @@
       <button id="city-map-close" type="button" data-i18n-aria="CLOSE MAP" aria-label="CLOSE MAP">×</button>
     </header>
     <div id="city-map-map-view" class="city-map-view city-map-map-view" role="tabpanel" aria-labelledby="city-map-tab-map">
-      <canvas id="city-map-canvas" width="1000" height="620" aria-label="CITY MAP" data-i18n-aria="CITY MAP"></canvas>
+      <div id="city-map-canvas-frame" class="city-map-canvas-frame">
+        <canvas id="city-map-canvas" width="1000" height="620" aria-label="CITY MAP" data-i18n-aria="CITY MAP"></canvas>
+        <div class="city-map-zoom-controls" role="group" aria-label="ZOOM" data-i18n-aria="ZOOM">
+          <button id="city-map-zoom-out" type="button" aria-label="ZOOM OUT" data-i18n-aria="ZOOM OUT">−</button>
+          <span id="city-map-zoom-value" aria-live="polite">100%</span>
+          <button id="city-map-zoom-in" type="button" aria-label="ZOOM IN" data-i18n-aria="ZOOM IN">+</button>
+        </div>
+      </div>
       <div class="city-map-markers"><input id="city-map-label" type="text" maxlength="24" placeholder="MARKER NAME" data-i18n-placeholder="MARKER NAME" aria-label="MARKER NAME" data-i18n-aria="MARKER NAME"><button id="city-map-place" type="button" aria-pressed="false">PLACE MARKER</button></div>
       <div class="city-map-legend"><span><i class="you"></i>YOU</span><span><i class="friends"></i>FRIENDS</span><span><i class="target"></i>MISSION TARGET</span><span><i class="custom"></i>CUSTOM MARKER</span></div>
       <p id="city-map-tip">ENTER A LABEL, PLACE A MARKER, THEN TAP THE MAP. TAP YOUR MARKER TO DELETE IT.</p>

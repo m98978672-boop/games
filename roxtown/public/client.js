@@ -4007,6 +4007,10 @@
   const gameTools = document.getElementById('game-tools');
   const cityMapOverlay = document.getElementById('city-map-overlay');
   const cityMapCanvas = document.getElementById('city-map-canvas');
+  const cityMapCanvasFrame = document.getElementById('city-map-canvas-frame');
+  const cityMapZoomOutButton = document.getElementById('city-map-zoom-out');
+  const cityMapZoomInButton = document.getElementById('city-map-zoom-in');
+  const cityMapZoomValue = document.getElementById('city-map-zoom-value');
   const cityMapOpenButton = document.getElementById('city-map-open');
   const cityMapCloseButton = document.getElementById('city-map-close');
   const cityMapLabelInput = document.getElementById('city-map-label');
@@ -4017,7 +4021,66 @@
   let cityMapTab = 'map';
   let cityMapBase = null, cityMapBaseKey = '', cityMapLayout = null;
   let cityMapMarkers = [], cityMapMarkersKey = '', cityMapPlaceMode = false;
+  let cityMapZoom = 1, cityMapPanX = 0, cityMapPanY = 0, cityMapFocusPending = false;
+  let cityMapPointer = null, cityMapSuppressClick = false;
   const cityMapMarkerKey = () => `cc_roxtown_markers_${map ? map.seed : 0}_${map ? map.size : 0}_${map ? map.islands : 0}`;
+  function cityMapIsMobile() {
+    return window.matchMedia ? window.matchMedia('(max-width: 600px)').matches : viewportSize().width <= 600;
+  }
+  function cityMapDisplayScale() {
+    if (!cityMapCanvas) return 1;
+    const rect = cityMapCanvas.getBoundingClientRect();
+    return rect.width > 0 ? rect.width / cityMapCanvas.width : 1;
+  }
+  function cityMapViewport() {
+    if (!cityMapCanvas) return { left: 0, top: 0, right: 1000, bottom: 620 };
+    const canvasRect = cityMapCanvas.getBoundingClientRect(), frameRect = cityMapCanvasFrame && cityMapCanvasFrame.getBoundingClientRect();
+    if (!frameRect || !canvasRect.width || !canvasRect.height) return { left: 0, top: 0, right: cityMapCanvas.width, bottom: cityMapCanvas.height };
+    const sx = cityMapCanvas.width / canvasRect.width, sy = cityMapCanvas.height / canvasRect.height;
+    return {
+      left: clamp((frameRect.left - canvasRect.left) * sx, 0, cityMapCanvas.width),
+      top: clamp((frameRect.top - canvasRect.top) * sy, 0, cityMapCanvas.height),
+      right: clamp((frameRect.right - canvasRect.left) * sx, 0, cityMapCanvas.width),
+      bottom: clamp((frameRect.bottom - canvasRect.top) * sy, 0, cityMapCanvas.height),
+    };
+  }
+  function cityMapBasePoint(x, y) {
+    if (!cityMapLayout) return [0, 0];
+    return [cityMapLayout.x + (x / TILE) * cityMapLayout.tilePx, cityMapLayout.y + (y / TILE) * cityMapLayout.tilePx];
+  }
+  function cityMapProject(x, y) {
+    const [bx, by] = cityMapBasePoint(x, y), cx = cityMapCanvas.width / 2, cy = cityMapCanvas.height / 2;
+    return [cx + (bx - cx + cityMapPanX) * cityMapZoom, cy + (by - cy + cityMapPanY) * cityMapZoom];
+  }
+  function cityMapUnproject(x, y) {
+    const cx = cityMapCanvas.width / 2, cy = cityMapCanvas.height / 2;
+    return [(x - cx) / cityMapZoom + cx - cityMapPanX, (y - cy) / cityMapZoom + cy - cityMapPanY];
+  }
+  function cityMapZoomMin() { return cityMapIsMobile() ? 0.5 : 1; }
+  function syncCityMapZoomUI() {
+    const zoomLabel = `${Math.round(cityMapZoom * 100)}%`;
+    if (cityMapZoomValue && cityMapZoomValue.textContent !== zoomLabel) cityMapZoomValue.textContent = zoomLabel;
+    if (cityMapZoomOutButton) cityMapZoomOutButton.disabled = cityMapZoom <= cityMapZoomMin() + 0.001;
+    if (cityMapZoomInButton) cityMapZoomInButton.disabled = cityMapZoom >= 2.5 - 0.001;
+  }
+  function cityMapClampPan() {
+    if (!cityMapCanvas || !cityMapLayout || !map) return;
+    const visible = cityMapViewport(), cx = cityMapCanvas.width / 2, cy = cityMapCanvas.height / 2;
+    const scale = Math.max(0.1, cityMapDisplayScale()), margin = 18 / scale;
+    const clampAxis = (pan, start, end, viewStart, viewEnd, center) => {
+      const span = (end - start) * cityMapZoom, viewSpan = viewEnd - viewStart;
+      if (span <= viewSpan - margin * 2) return ((viewStart + viewEnd) / 2 - center) / cityMapZoom - ((start + end) / 2 - center);
+      const min = (viewEnd - margin - center) / cityMapZoom - end + center;
+      const max = (viewStart + margin - center) / cityMapZoom - start + center;
+      return clamp(pan, min, max);
+    };
+    cityMapPanX = clampAxis(cityMapPanX, cityMapLayout.x, cityMapLayout.x + cityMapLayout.tilePx * map.w, visible.left, visible.right, cx);
+    cityMapPanY = clampAxis(cityMapPanY, cityMapLayout.y, cityMapLayout.y + cityMapLayout.tilePx * map.h, visible.top, visible.bottom, cy);
+  }
+  function setCityMapZoom(next) {
+    cityMapZoom = clamp(next, cityMapZoomMin(), 2.5);
+    cityMapClampPan(); syncCityMapZoomUI(); drawCityMap();
+  }
   function readCityMapMarkers() {
     if (!map) return [];
     const key = cityMapMarkerKey();
@@ -4050,6 +4113,64 @@
     g.lineWidth = Math.max(2, fontSize * 0.24); g.strokeStyle = '#10151b'; g.fillStyle = color;
     lines.forEach((s, i) => { const yy = y + (i - (lines.length - 1) / 2) * lineH; g.strokeText(s, x, yy, maxWidth); g.fillText(s, x, yy, maxWidth); });
     g.restore();
+  }
+  function drawCityMapEdgeArrow(g, item, px, py, visible, unit) {
+    const pad = 16 * unit, cx = (visible.left + visible.right) / 2, cy = (visible.top + visible.bottom) / 2;
+    const dx = px - cx, dy = py - cy;
+    if (Math.abs(dx) + Math.abs(dy) < 0.01) return;
+    const tx = dx > 0 ? (visible.right - pad - cx) / dx : dx < 0 ? (visible.left + pad - cx) / dx : Infinity;
+    const ty = dy > 0 ? (visible.bottom - pad - cy) / dy : dy < 0 ? (visible.top + pad - cy) / dy : Infinity;
+    const t = Math.min(tx > 0 ? tx : Infinity, ty > 0 ? ty : Infinity);
+    if (!Number.isFinite(t)) return;
+    const ex = cx + dx * t, ey = cy + dy * t, length = Math.hypot(dx, dy), ux = dx / length, uy = dy / length;
+    const head = 12 * unit, wing = 6 * unit, bx = ex - ux * head, by = ey - uy * head;
+    g.save(); g.fillStyle = item.color || '#ffd21f'; g.strokeStyle = '#10151b'; g.lineWidth = 2 * unit;
+    g.beginPath(); g.moveTo(ex, ey); g.lineTo(bx - uy * wing, by + ux * wing); g.lineTo(bx + uy * wing, by - ux * wing); g.closePath(); g.fill(); g.stroke();
+    let lx = ex - ux * 46 * unit, ly = ey - uy * 34 * unit;
+    lx = clamp(lx, visible.left + 68 * unit, visible.right - 68 * unit);
+    ly = clamp(ly, visible.top + 16 * unit, visible.bottom - 16 * unit);
+    drawCityMapLabel(g, item.label, lx, ly, 10 * unit, Math.min(132 * unit, visible.right - visible.left - 24 * unit), item.color || '#ffe98e');
+    g.restore();
+  }
+  function drawCityMapCallouts(g, items) {
+    if (!items.length || !cityMapCanvas) return;
+    const visible = cityMapViewport(), scale = Math.max(0.1, cityMapDisplayScale()), unit = 1 / scale;
+    const pad = 9 * unit, labelH = 25 * unit, gap = 5 * unit, occupied = [];
+    let edgeCount = 0;
+    const sorted = [...items].sort((a, b) => a.priority - b.priority).slice(0, 14);
+    for (const item of sorted) {
+      const [px, py] = cityMapProject(item.x, item.y);
+      if (px < visible.left + 12 * unit || px > visible.right - 12 * unit || py < visible.top + 12 * unit || py > visible.bottom - 12 * unit) {
+        if (edgeCount++ < 6) drawCityMapEdgeArrow(g, item, px, py, visible, unit);
+        continue;
+      }
+      const label = String(item.label || '').trim().slice(0, 24);
+      if (!label) continue;
+      g.save(); g.font = `900 ${12 * unit}px system-ui,sans-serif`;
+      const maxW = Math.max(52 * unit, Math.min(176 * unit, visible.right - visible.left - pad * 2));
+      const boxW = Math.min(maxW, Math.max(52 * unit, g.measureText(label).width + 16 * unit));
+      const boxH = labelH, left = clamp(px - boxW / 2, visible.left + pad, visible.right - pad - boxW);
+      const positions = [];
+      for (let lane = 0; lane < 5; lane++) {
+        const top = py - 15 * unit - boxH - lane * (boxH + gap);
+        if (top >= visible.top + pad) positions.push({ top, above: true });
+      }
+      for (let lane = 0; lane < 4; lane++) {
+        const top = py + 15 * unit + lane * (boxH + gap);
+        if (top + boxH <= visible.bottom - pad) positions.push({ top, above: false });
+      }
+      let placement = positions.find(({ top }) => !occupied.some((box) => left < box.right + gap && left + boxW + gap > box.left && top < box.bottom + gap && top + boxH + gap > box.top));
+      if (!placement) { g.restore(); continue; }
+      const top = placement.top, color = item.color || '#ffd21f';
+      const startX = clamp(px, left + 8 * unit, left + boxW - 8 * unit), startY = placement.above ? top + boxH : top;
+      const vx = px - startX, vy = py - startY, length = Math.max(1, Math.hypot(vx, vy)), ux = vx / length, uy = vy / length;
+      const tipX = px - ux * 9 * unit, tipY = py - uy * 9 * unit, head = 7 * unit, wing = 4 * unit;
+      g.strokeStyle = color; g.lineWidth = 2 * unit; g.beginPath(); g.moveTo(startX, startY); g.lineTo(tipX - ux * head, tipY - uy * head); g.stroke();
+      g.fillStyle = color; g.beginPath(); g.moveTo(tipX, tipY); g.lineTo(tipX - ux * head - uy * wing, tipY - uy * head + ux * wing); g.lineTo(tipX - ux * head + uy * wing, tipY - uy * head - ux * wing); g.closePath(); g.fill();
+      g.fillStyle = 'rgba(4,7,11,.94)'; g.strokeStyle = color; g.lineWidth = 1.5 * unit; g.fillRect(left, top, boxW, boxH); g.strokeRect(left, top, boxW, boxH);
+      g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(label, left + boxW / 2, top + boxH / 2, boxW - 10 * unit);
+      occupied.push({ left, top, right: left + boxW, bottom: top + boxH }); g.restore();
+    }
   }
   function setCityMapPlaceMode(on) {
     cityMapPlaceMode = !!on;
@@ -4086,7 +4207,7 @@
     const city = map.cityBounds;
     if (city && map.districts) {
       const cellW = (city.x1 - city.x0 + 1) / 3, cellH = (city.y1 - city.y0 + 1) / 3;
-      const font = clamp(tilePx * 3.4, 7, 11);
+      const font = clamp(8 / Math.max(0.1, cityMapDisplayScale()), 7, 28);
       for (let row = 0; row < 3; row++) for (let col = 0; col < 3; col++) {
         const name = map.districts[row * 3 + col];
         if (!name) continue;
@@ -4097,7 +4218,7 @@
     }
     for (const town of map.mainland && map.mainland.towns || []) {
       const x = x0 + (town.x / TILE) * tilePx, y = y0 + (town.y / TILE) * tilePx;
-      drawCityMapLabel(g, town.name || 'MAINLAND SETTLEMENT', x, y, clamp(tilePx * 3.2, 7, 10), Math.max(34, tilePx * 27), '#ffe49a');
+      drawCityMapLabel(g, town.name || 'MAINLAND SETTLEMENT', x, y, clamp(8 / Math.max(0.1, cityMapDisplayScale()), 7, 26), Math.max(34, tilePx * 27), '#ffe49a');
     }
     cityMapBase = base; cityMapBaseKey = `${map.seed}:${map.size}:${map.islands}`;
     return true;
@@ -4105,43 +4226,76 @@
   function drawCityMap() {
     if (!cityMapOpen || !map || !cityMapCanvas) return;
     const key = `${map.seed}:${map.size}:${map.islands}`;
-    if (!cityMapBase || cityMapBaseKey !== key) buildCityMapBase();
+    if (!cityMapBase || cityMapBaseKey !== key) {
+      buildCityMapBase();
+      if (!cityMapFocusPending) cityMapClampPan();
+    }
     if (!cityMapBase || !cityMapLayout) return;
-    const g = cityMapCanvas.getContext('2d'), { x: x0, y: y0, tilePx } = cityMapLayout;
-    g.clearRect(0, 0, cityMapCanvas.width, cityMapCanvas.height); g.drawImage(cityMapBase, 0, 0);
-    const point = (x, y) => [x0 + (x / TILE) * tilePx, y0 + (y / TILE) * tilePx];
-    const target = (x, y) => {
-      const [px, py] = point(x, y);
+    if (cityMapFocusPending) {
+      cityMapFocusPending = false;
+      const view = interp() || snaps[snaps.length - 1] || { P: [] }, ownRow = (view.P || []).find((r) => r[0] === myId), own = myPos() || (ownRow ? { x: ownRow[1], y: ownRow[2] } : null);
+      if (own) {
+        const [bx, by] = cityMapBasePoint(own.x, own.y), visible = cityMapViewport(), cx = cityMapCanvas.width / 2, cy = cityMapCanvas.height / 2;
+        cityMapPanX = ((visible.left + visible.right) / 2 - cx) / cityMapZoom - (bx - cx);
+        cityMapPanY = ((visible.top + visible.bottom) / 2 - cy) / cityMapZoom - (by - cy);
+        cityMapClampPan();
+      }
+    }
+    syncCityMapZoomUI();
+    const g = cityMapCanvas.getContext('2d'), cx = cityMapCanvas.width / 2, cy = cityMapCanvas.height / 2;
+    const annotations = [], screenScale = Math.max(0.1, cityMapDisplayScale() * cityMapZoom);
+    g.clearRect(0, 0, cityMapCanvas.width, cityMapCanvas.height);
+    g.save(); g.translate(cx, cy); g.scale(cityMapZoom, cityMapZoom); g.translate(-cx + cityMapPanX, -cy + cityMapPanY);
+    g.drawImage(cityMapBase, 0, 0);
+    const point = cityMapBasePoint;
+    const target = (x, y, label = tr('MISSION TARGET'), annotate = true) => {
+      const [px, py] = point(x, y), half = 7 / screenScale;
       g.save(); g.translate(px, py); g.rotate(Math.PI / 4);
-      g.fillStyle = '#ffd21f'; g.strokeStyle = '#17140b'; g.lineWidth = 2;
-      g.fillRect(-6, -6, 12, 12); g.strokeRect(-6, -6, 12, 12);
+      g.fillStyle = '#ffd21f'; g.strokeStyle = '#17140b'; g.lineWidth = 2 / screenScale;
+      g.fillRect(-half, -half, half * 2, half * 2); g.strokeRect(-half, -half, half * 2, half * 2);
       g.restore();
+      if (annotate) annotations.push({ x, y, label, color: '#ffd21f', priority: 0 });
     };
-    const story = me && me.story, mission = story && S.STORY.missions[story.mission];
-    if (story && story.status === 'active' && mission) {
-      if (mission.target === 'safehouse' && map.storySafehouse) target(map.storySafehouse.x, map.storySafehouse.y);
-      else if (mission.target === 'chop-shop') for (const shop of map.shops || []) target(shop.x, shop.y);
-    }
-    const view = interp() || snaps[snaps.length - 1] || { P: [], N: [] };
-    if (story && story.status === 'active' && mission && mission.target === 'crew') {
-      for (const n of view.N || []) if ((n[4] & 8) && !(n[4] & 16) && !n[6]) target(n[1], n[2]);
-    }
-    const marker = (x, y, color, r) => {
-      const [px, py] = point(x, y);
-      g.beginPath(); g.arc(px, py, r + 2, 0, Math.PI * 2); g.fillStyle = '#0b1118'; g.fill();
+    const marker = (x, y, color, radiusCss = 8) => {
+      const [px, py] = point(x, y), r = radiusCss / screenScale;
+      g.beginPath(); g.arc(px, py, r + 2 / screenScale, 0, Math.PI * 2); g.fillStyle = '#0b1118'; g.fill();
       g.beginPath(); g.arc(px, py, r, 0, Math.PI * 2); g.fillStyle = color; g.fill();
     };
-    let foundMe = false;
+    const view = interp() || snaps[snaps.length - 1] || { P: [], N: [] };
+    const ownRow = (view.P || []).find((r) => r[0] === myId), origin = myPos() || (ownRow ? { x: ownRow[1], y: ownRow[2] } : null);
+    const story = me && me.story, mission = story && S.STORY.missions[story.mission];
+    if (story && story.status === 'active' && mission) {
+      if (mission.target === 'safehouse' && map.storySafehouse) target(map.storySafehouse.x, map.storySafehouse.y, tr('SAFEHOUSE'));
+      else if (mission.target === 'chop-shop') {
+        const shops = map.shops || [];
+        let nearest = null;
+        if (origin) for (const shop of shops) if (!nearest || Math.hypot(shop.x - origin.x, shop.y - origin.y) < Math.hypot(nearest.x - origin.x, nearest.y - origin.y)) nearest = shop;
+        for (const shop of shops) target(shop.x, shop.y, tr('CHOP SHOP'), shop === nearest || !nearest);
+      } else if (mission.target === 'crew') {
+        const crew = (view.N || []).filter((n) => (n[4] & 8) && !(n[4] & 16) && !n[6]);
+        let nearest = null;
+        if (origin) for (const n of crew) if (!nearest || Math.hypot(n[1] - origin.x, n[2] - origin.y) < Math.hypot(nearest[1] - origin.x, nearest[2] - origin.y)) nearest = n;
+        for (const n of crew) target(n[1], n[2], tr('GANG MEMBER'), n === nearest || !nearest);
+      }
+    }
+    let foundMe = false, friendLabels = 0;
     for (const player of view.P || []) {
-      const own = player[0] === myId; foundMe ||= own;
-      marker(player[1], player[2], own ? '#fff' : '#5ed9ff', own ? 5 : 4);
+      const own = player[0] === myId, info = roster.get(player[0]); foundMe ||= own;
+      marker(player[1], player[2], own ? '#fff' : '#5ed9ff', own ? 9 : 7);
+      if (own) annotations.push({ x: player[1], y: player[2], label: tr('YOU'), color: '#fff', priority: 1 });
+      else if (info && friendLabels++ < 3) annotations.push({ x: player[1], y: player[2], label: info.name, color: '#5ed9ff', priority: 2 });
     }
-    if (!foundMe) { const p = myPos(); if (p) marker(p.x, p.y, '#fff', 5); }
+    if (!foundMe && origin) {
+      marker(origin.x, origin.y, '#fff', 9);
+      annotations.push({ x: origin.x, y: origin.y, label: tr('YOU'), color: '#fff', priority: 1 });
+    }
     for (const custom of readCityMapMarkers()) {
-      const [px, py] = point(custom.x * TILE, custom.y * TILE);
-      marker(custom.x * TILE, custom.y * TILE, '#ff78d2', 5);
-      drawCityMapLabel(g, custom.label, px, py + 15, clamp(tilePx * 3.1, 8, 11), Math.max(42, tilePx * 26), '#ffd0ed');
+      const x = custom.x * TILE, y = custom.y * TILE;
+      marker(x, y, '#ff78d2', 8);
+      annotations.push({ x, y, label: custom.label, color: '#ff78d2', priority: 3 });
     }
+    g.restore();
+    drawCityMapCallouts(g, annotations);
   }
   function setCityMapTab(tab) {
     const selected = ['map', 'menu', 'players'].includes(tab) ? tab : 'map';
@@ -4163,14 +4317,18 @@
     if (open) {
       if (!joined || !map) return;
       const wasOpen = cityMapOpen;
+      if (!wasOpen) {
+        cityMapZoom = 1; cityMapPanX = 0; cityMapPanY = 0; cityMapFocusPending = cityMapIsMobile();
+      }
       cityMapOpen = true; cityMapOverlay.hidden = false; keys.clear(); touchKeys.clear();
       if (chatPanelEl && !chatPanelEl.hidden) setChatOpen(false, false);
-      setWeaponPicker(false, false); setCityMapTab(tab);
+      setWeaponPicker(false, false); setCityMapTab(tab); syncCityMapZoomUI();
       if (!wasOpen && cityMapCloseButton) cityMapCloseButton.focus({ preventScroll: true });
       return;
     }
     cityMapOpen = false; cityMapOverlay.hidden = true; keys.clear(); touchKeys.clear();
-    setCityMapTab('map');
+    cityMapZoom = 1; cityMapPanX = 0; cityMapPanY = 0; cityMapFocusPending = false;
+    setCityMapTab('map'); syncCityMapZoomUI();
     if (joined && cityMapOpenButton) cityMapOpenButton.focus({ preventScroll: true });
   }
   for (const button of cityMapTabButtons) {
@@ -4185,38 +4343,80 @@
   }
   if (cityMapOpenButton) cityMapOpenButton.onclick = () => setCityMap(true, 'map');
   if (cityMapCloseButton) cityMapCloseButton.onclick = () => setCityMap(false);
+  if (cityMapZoomOutButton) cityMapZoomOutButton.onclick = () => setCityMapZoom(cityMapZoom - 0.15);
+  if (cityMapZoomInButton) cityMapZoomInButton.onclick = () => setCityMapZoom(cityMapZoom + 0.15);
   if (cityMapPlaceButton) cityMapPlaceButton.onclick = () => {
     const label = cityMapLabelInput ? cityMapLabelInput.value.replace(/\s+/g, ' ').trim().slice(0, 24) : '';
     if (!label) { setCityMapPlaceMode(false); if (cityMapLabelInput) cityMapLabelInput.focus(); return; }
     setCityMapPlaceMode(!cityMapPlaceMode);
   };
   if (cityMapLabelInput) cityMapLabelInput.addEventListener('keydown', (e) => { if (e.key === 'Enter' && cityMapPlaceButton) { e.preventDefault(); cityMapPlaceButton.click(); } });
-  if (cityMapCanvas) cityMapCanvas.addEventListener('click', (e) => {
-    if (!cityMapOpen || !map || !cityMapLayout) return;
-    const rect = cityMapCanvas.getBoundingClientRect(), px = (e.clientX - rect.left) * cityMapCanvas.width / rect.width, py = (e.clientY - rect.top) * cityMapCanvas.height / rect.height;
-    const tileX = (px - cityMapLayout.x) / cityMapLayout.tilePx, tileY = (py - cityMapLayout.y) / cityMapLayout.tilePx;
-    if (tileX < 0 || tileY < 0 || tileX >= map.w || tileY >= map.h) return;
-    const markers = readCityMapMarkers();
-    if (cityMapPlaceMode) {
-      const label = cityMapLabelInput ? cityMapLabelInput.value.replace(/\s+/g, ' ').trim().slice(0, 24) : '';
-      if (!label) { setCityMapPlaceMode(false); return; }
-      markers.push({ x: Math.round(tileX * 10) / 10, y: Math.round(tileY * 10) / 10, label });
-      cityMapMarkers = markers.slice(-40); saveCityMapMarkers(); setCityMapPlaceMode(false); drawCityMap(); return;
-    }
-    let nearest = -1, best = 14 * 14;
-    markers.forEach((m, i) => {
-      const dx = px - (cityMapLayout.x + m.x * cityMapLayout.tilePx), dy = py - (cityMapLayout.y + m.y * cityMapLayout.tilePx), d = dx * dx + dy * dy;
-      if (d < best) { best = d; nearest = i; }
+  if (cityMapCanvas) {
+    cityMapCanvas.addEventListener('pointerdown', (e) => {
+      if (!cityMapOpen || !map || e.isPrimary === false || (e.button != null && e.button !== 0)) return;
+      cityMapPointer = { id: e.pointerId, x: e.clientX, y: e.clientY, panX: cityMapPanX, panY: cityMapPanY, moved: false };
+      cityMapCanvas.classList.add('dragging');
+      try { cityMapCanvas.setPointerCapture(e.pointerId); } catch {}
     });
-    if (nearest >= 0) { markers.splice(nearest, 1); cityMapMarkers = markers; saveCityMapMarkers(); drawCityMap(); }
-  });
+    cityMapCanvas.addEventListener('pointermove', (e) => {
+      if (!cityMapPointer || e.pointerId !== cityMapPointer.id) return;
+      const dx = e.clientX - cityMapPointer.x, dy = e.clientY - cityMapPointer.y;
+      if (!cityMapPointer.moved && Math.hypot(dx, dy) < 6) return;
+      cityMapPointer.moved = true;
+      const rect = cityMapCanvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      cityMapPanX = cityMapPointer.panX + dx * cityMapCanvas.width / rect.width / cityMapZoom;
+      cityMapPanY = cityMapPointer.panY + dy * cityMapCanvas.height / rect.height / cityMapZoom;
+      cityMapClampPan(); drawCityMap(); e.preventDefault();
+    });
+    const endCityMapPan = (e) => {
+      if (!cityMapPointer || e.pointerId !== cityMapPointer.id) return;
+      cityMapSuppressClick = cityMapPointer.moved; cityMapPointer = null;
+      cityMapCanvas.classList.remove('dragging');
+      if (cityMapSuppressClick) setTimeout(() => { cityMapSuppressClick = false; }, 0);
+    };
+    cityMapCanvas.addEventListener('pointerup', endCityMapPan);
+    cityMapCanvas.addEventListener('pointercancel', (e) => { endCityMapPan(e); cityMapSuppressClick = false; });
+    cityMapCanvas.addEventListener('click', (e) => {
+      if (cityMapSuppressClick) { cityMapSuppressClick = false; return; }
+      if (!cityMapOpen || !map || !cityMapLayout) return;
+      const rect = cityMapCanvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const px = (e.clientX - rect.left) * cityMapCanvas.width / rect.width, py = (e.clientY - rect.top) * cityMapCanvas.height / rect.height;
+      const [baseX, baseY] = cityMapUnproject(px, py);
+      const tileX = (baseX - cityMapLayout.x) / cityMapLayout.tilePx, tileY = (baseY - cityMapLayout.y) / cityMapLayout.tilePx;
+      if (tileX < 0 || tileY < 0 || tileX >= map.w || tileY >= map.h) return;
+      const markers = readCityMapMarkers();
+      if (cityMapPlaceMode) {
+        const label = cityMapLabelInput ? cityMapLabelInput.value.replace(/\s+/g, ' ').trim().slice(0, 24) : '';
+        if (!label) { setCityMapPlaceMode(false); return; }
+        markers.push({ x: Math.round(tileX * 10) / 10, y: Math.round(tileY * 10) / 10, label });
+        cityMapMarkers = markers.slice(-40); saveCityMapMarkers(); setCityMapPlaceMode(false); drawCityMap(); return;
+      }
+      let nearest = -1, best = Math.pow(20 / Math.max(0.1, cityMapDisplayScale() * cityMapZoom), 2);
+      markers.forEach((m, i) => {
+        const [mx, my] = cityMapBasePoint(m.x * TILE, m.y * TILE), dx = baseX - mx, dy = baseY - my, d = dx * dx + dy * dy;
+        if (d < best) { best = d; nearest = i; }
+      });
+      if (nearest >= 0) { markers.splice(nearest, 1); cityMapMarkers = markers; saveCityMapMarkers(); drawCityMap(); }
+    });
+  }
   setInterval(() => { if (cityMapOpen) { if (cityMapTab === 'map') drawCityMap(); else if (cityMapTab === 'players') refreshNearbyPlayers(); } }, 250);
+  const resizeCityMap = () => {
+    cityMapBase = null; cityMapBaseKey = '';
+    if (cityMapZoom < cityMapZoomMin()) { cityMapZoom = cityMapZoomMin(); cityMapPanX = 0; cityMapPanY = 0; }
+    syncCityMapZoomUI();
+    if (cityMapOpen && cityMapTab === 'map') drawCityMap();
+  };
+  addEventListener('resize', resizeCityMap, { passive: true });
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', resizeCityMap, { passive: true });
   addEventListener('cc-language-change', () => {
     if (cityMapPlaceButton) cityMapPlaceButton.textContent = tr('PLACE MARKER');
     setCityMapPlaceMode(cityMapPlaceMode);
     syncWeaponButton();
     if (weaponPickerOpen) renderWeaponPicker();
     if (cityMapTab === 'players') refreshNearbyPlayers();
+    else if (cityMapOpen && cityMapTab === 'map') drawCityMap();
   });
 
   // ================================================================ camera & projection
