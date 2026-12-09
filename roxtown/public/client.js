@@ -229,7 +229,116 @@
   const off = { x: 0, y: 0, a: 0 };
 
   let joined = false;
-  // idle: a minute without touching a key or the screen sends you back to the start page (the server does the same)
+  const storeOverlay = document.getElementById('store-interior');
+  const storeRoomEl = document.getElementById('store-room');
+  const storeRoomMark = document.getElementById('store-room-mark');
+  const storeRoomLabel = document.getElementById('store-room-sign-label');
+  const storeRoomCaption = document.getElementById('store-room-caption');
+  const storeTitleEl = document.getElementById('store-title');
+  const storeCashEl = document.getElementById('store-cash');
+  const storeStatusEl = document.getElementById('store-status');
+  const storeItemsEl = document.getElementById('store-items');
+  const storeHintEl = document.getElementById('store-hint');
+  const storeCloseButton = document.getElementById('store-close');
+  const storeLeaveButton = document.getElementById('store-leave');
+  const storeResultLabels = ['PURCHASE COMPLETE', 'NOT ENOUGH CASH', 'ITEM UNAVAILABLE', 'SAFEHOUSE ALREADY OWNED', 'NO CLEAR DELIVERY SPOT'];
+  let storeUiKey = '', storeStatusKey = '';
+  const storeCashText = (value) => `₽ ${Math.max(0, Math.floor(Number(value) || 0)).toLocaleString()}`;
+  function activeStore() {
+    const id = me && Number.isInteger(me.interior) ? me.interior : -1;
+    return joined && game.md === 'free-roam' && me && me.al && id >= 0 && map && (map.stores || []).find((entry) => entry.id === id) || null;
+  }
+  function nearbyStoreForPrompt() {
+    if (!joined || game.md !== 'free-roam' || !me || !me.al || me.car || me.interior >= 0 || pred.mode !== 'ped' || inFight() || inBrawl()) return null;
+    const position = myPos();
+    if (!position) return null;
+    let best = null, distance = 58;
+    for (const entry of map && map.stores || []) {
+      const d = Math.hypot(entry.x - position.x, entry.y - position.y);
+      if (d < distance) { best = entry; distance = d; }
+    }
+    return best;
+  }
+  function storeItemsFor(currentStore) {
+    if (currentStore.type === 'home' && me.home === currentStore.id) {
+      return [{ name: 'REST AT HOME', detail: 'RESTORE FULL HEALTH', price: 0, kind: 'rest', icon: 'H' }];
+    }
+    return S.STORE_CATALOG[currentStore.type] || [];
+  }
+  function storeItemUnavailable(item, currentStore) {
+    if (!me) return true;
+    if (item.kind === 'heal') return me.hp >= 100;
+    if (item.kind === 'armour') return me.ar >= 100;
+    if (item.kind === 'ammo') return (me.inv && me.inv[item.weapon] || 0) >= 999;
+    if (item.kind === 'home') return me.home >= 0 && me.home !== currentStore.id;
+    return false;
+  }
+  function buildStoreItems(currentStore, items) {
+    if (!storeItemsEl) return;
+    storeItemsEl.textContent = '';
+    items.forEach((item, index) => {
+      const row = document.createElement('article'); row.className = 'store-item'; row.setAttribute('role', 'listitem');
+      const icon = document.createElement('span'); icon.className = 'store-item-icon'; icon.textContent = item.icon || '•'; icon.setAttribute('aria-hidden', 'true');
+      const copy = document.createElement('span'); copy.className = 'store-item-copy';
+      const name = document.createElement('span'); name.className = 'store-item-name'; name.textContent = tr(item.name);
+      const detail = document.createElement('span'); detail.className = 'store-item-detail'; detail.textContent = tr(item.detail || '');
+      copy.append(name, detail);
+      const buy = document.createElement('span'); buy.className = 'store-item-buy';
+      const price = document.createElement('span'); price.className = 'store-item-price'; price.textContent = item.price ? storeCashText(item.price) : tr('FREE');
+      const button = document.createElement('button'); button.type = 'button'; button.textContent = `${index + 1} · ${tr(item.kind === 'rest' ? 'REST' : 'BUY')}`;
+      button.dataset.storeIndex = String(index);
+      button.setAttribute('aria-label', `${index + 1}. ${tr(item.kind === 'rest' ? 'REST' : 'BUY')} ${tr(item.name)} · ${price.textContent}`);
+      button.addEventListener('click', () => {
+        if (!me || me.interior !== currentStore.id || button.disabled) return;
+        storeStatusKey = ''; if (storeStatusEl) storeStatusEl.textContent = '';
+        act(String(index));
+      });
+      buy.append(price, button); row.append(icon, copy, buy); storeItemsEl.appendChild(row);
+    });
+    storeUiKey = `${currentStore.id}:${currentStore.type}:${me.home === currentStore.id ? 1 : 0}:${window.CC_I18N ? window.CC_I18N.language() : 'en'}`;
+  }
+  function updateStoreItemStates(currentStore, items) {
+    if (!storeItemsEl) return;
+    [...storeItemsEl.querySelectorAll('button[data-store-index]')].forEach((button) => {
+      const item = items[Number(button.dataset.storeIndex)];
+      button.disabled = !item || storeItemUnavailable(item, currentStore);
+    });
+  }
+  function syncStoreInteriorUI() {
+    if (!storeOverlay) return;
+    const currentStore = activeStore();
+    if (!currentStore) {
+      if (!storeOverlay.hidden) storeOverlay.hidden = true;
+      storeUiKey = ''; storeStatusKey = '';
+      return;
+    }
+    const wasHidden = storeOverlay.hidden;
+    if (wasHidden) {
+      if (cityMapOpen) setCityMap(false);
+      if (chatPanelEl && !chatPanelEl.hidden) setChatOpen(false, false);
+      setWeaponPicker(false, false);
+      keys.clear(); touchKeys.clear();
+      storeOverlay.hidden = false;
+    }
+    const type = S.STORE_TYPES[currentStore.type] || { label: currentStore.type.toUpperCase(), color: '#e2b84e', symbol: '?' };
+    if (storeRoomEl) storeRoomEl.style.setProperty('--store-accent', type.color);
+    if (storeRoomMark) storeRoomMark.textContent = type.symbol;
+    if (storeRoomLabel) storeRoomLabel.textContent = tr(type.label);
+    if (storeTitleEl) storeTitleEl.textContent = tr(type.label);
+    if (storeRoomCaption) storeRoomCaption.textContent = `ROXTOWN · ${tr(type.label)}`;
+    const items = storeItemsFor(currentStore);
+    if (storeHintEl) storeHintEl.textContent = tr(items.length > 4 ? 'PRESS 1-9 TO BUY · ENTER OR ESC TO LEAVE' : 'PRESS 1-4 TO BUY · ENTER OR ESC TO LEAVE');
+    if (storeCashEl) storeCashEl.textContent = storeCashText(me.cash);
+    const key = `${currentStore.id}:${currentStore.type}:${me.home === currentStore.id ? 1 : 0}:${window.CC_I18N ? window.CC_I18N.language() : 'en'}`;
+    if (key !== storeUiKey) buildStoreItems(currentStore, items);
+    if (storeStatusEl) storeStatusEl.textContent = storeStatusKey ? tr(storeStatusKey) : '';
+    updateStoreItemStates(currentStore, items);
+    if (wasHidden) (storeItemsEl && storeItemsEl.querySelector('button:not(:disabled)') || storeCloseButton)?.focus({ preventScroll: true });
+  }
+  if (storeCloseButton) storeCloseButton.addEventListener('click', () => act('e'));
+  if (storeLeaveButton) storeLeaveButton.addEventListener('click', () => act('e'));
+  addEventListener('cc-language-change', () => { if (storeOverlay && !storeOverlay.hidden) { storeUiKey = ''; syncStoreInteriorUI(); } });
+  // Idle: a minute without touching a key or the screen sends you back to the start page (the server does the same).
   const IDLE_MS = 60000;
   let lastInput = performance.now();
   for (const ev of ['keydown', 'pointerdown', 'touchstart', 'wheel']) addEventListener(ev, () => { lastInput = performance.now(); }, { capture: true, passive: true });
@@ -403,7 +512,7 @@
     snaps.push(s);
     if (snaps.length > 40) snaps.shift();
     if (s.sb) for (const r of s.sb) scores.set(r[0], r);
-    game = s.g; pkActive = s.pk; me = s.me; syncStoryUI(); brawlParse(s.g);
+    game = s.g; pkActive = s.pk; me = s.me; syncStoryUI(); brawlParse(s.g); syncStoreInteriorUI();
     // in a car fist fight? then the fight screen takes over (and there's nothing to predict)
     const myDu = myId && s.g.du ? s.g.du.find((r) => r[1] === myId || r[2] === myId) : null;
     for (const r of s.P) if (r[6]) lastCar.set(r[0], r[6]);
@@ -722,6 +831,28 @@
   if (weaponPickerClose) weaponPickerClose.addEventListener('click', () => setWeaponPicker(false));
   addEventListener('keydown', (e) => {
     if (!joined) return;
+    if (storeOverlay && !storeOverlay.hidden) {
+      if (e.code === 'Tab') {
+        const controls = [...storeOverlay.querySelectorAll('button:not(:disabled):not([hidden])')];
+        const current = controls.indexOf(document.activeElement);
+        if (controls.length && ((e.shiftKey && current <= 0) || (!e.shiftKey && current === controls.length - 1) || current < 0)) {
+          e.preventDefault(); (e.shiftKey ? controls[controls.length - 1] : controls[0]).focus({ preventScroll: true });
+        }
+        return;
+      }
+      if ((e.code === 'Escape' || e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'KeyF') && !((e.code === 'Enter' || e.code === 'NumpadEnter') && e.target && e.target.closest('button'))) {
+        e.preventDefault(); if (!e.repeat) act('e'); return;
+      }
+      if ((e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') && e.target && e.target.closest('button')) return;
+      const storeKey = quickSelectCode(e.code);
+      if (/^[1-9]$/.test(storeKey)) {
+        const index = Number(storeKey) - 1;
+        if (!e.repeat && storeItemsEl && index < storeItemsEl.querySelectorAll('button[data-store-index]').length) {
+          e.preventDefault(); act(String(index));
+        }
+      }
+      return;
+    }
     if (document.activeElement === chatEl) {
       if (e.key === 'Enter') { e.preventDefault(); submitChat(); }
       else if (e.key === 'Escape') { e.preventDefault(); chatEl.value = ''; setChatOpen(false); }
@@ -1196,6 +1327,12 @@
       const x0 = b.x * TILE, y0 = b.y * TILE, x1 = (b.x + b.w) * TILE, y1 = (b.y + b.h) * TILE;
       b.shop = Object.assign(sh, { vis: (c) => (sh.wx > 0 ? c.x < x0 : sh.wx < 0 ? c.x > x1 : sh.wy > 0 ? c.y < y0 : c.y > y1) });
     }
+    for (const entry of map.stores || []) {
+      const b = map.buildings[entry.b];
+      if (!b) continue;
+      const x0 = b.x * TILE, y0 = b.y * TILE, x1 = (b.x + b.w) * TILE, y1 = (b.y + b.h) * TILE;
+      b.store = { ...entry, vis: (c) => (entry.wx > 0 ? c.x < x0 : entry.wx < 0 ? c.x > x1 : entry.wy > 0 ? c.y < y0 : c.y > y1) };
+    }
     for (const t of map.trees) tallList.push({ kind: 't', z: 34, t });
     map.lamps = [];
     for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) {
@@ -1575,6 +1712,27 @@
       [tl(tx, ty - 1), tl(tx + 1, ty), tl(tx, ty + 1), tl(tx - 1, ty)].forEach((nt, s) => {
         if (nt !== T.GRASS) { g.fillStyle = '#35602a'; if (s === 0) g.fillRect(px, py, 64, 3); else if (s === 1) g.fillRect(px + 61, py, 3, 64); else if (s === 2) g.fillRect(px, py + 61, 64, 3); else g.fillRect(px, py, 3, 64); }
       });
+    } else if (t === T.FENCE) {
+      const near = [tl(tx, ty - 1) === T.FENCE, tl(tx + 1, ty) === T.FENCE, tl(tx, ty + 1) === T.FENCE, tl(tx - 1, ty) === T.FENCE];
+      const alongX = near[1] || near[3], alongY = near[0] || near[2];
+      g.fillStyle = '#505644'; g.fillRect(px, py, 64, 64);
+      speck(26, ['rgba(20,25,20,.24)', 'rgba(196,191,153,.12)']);
+      g.fillStyle = 'rgba(0,0,0,.4)';
+      if (alongX) g.fillRect(px, py + 18, 64, 30);
+      if (alongY) g.fillRect(px + 18, py, 30, 64);
+      g.strokeStyle = 'rgba(183,190,157,.52)'; g.lineWidth = 1;
+      if (alongX) {
+        for (let x = -2; x < 72; x += 9) { g.beginPath(); g.moveTo(px + x, py + 21); g.lineTo(px + x + 14, py + 45); g.moveTo(px + x, py + 45); g.lineTo(px + x + 14, py + 21); g.stroke(); }
+        g.fillStyle = '#303631'; g.fillRect(px, py + 18, 64, 4); g.fillRect(px, py + 44, 64, 4);
+        g.fillStyle = '#a7a58f'; g.fillRect(px, py + 18, 64, 1.5); g.fillRect(px, py + 44, 64, 1.5);
+      }
+      if (alongY) {
+        for (let y = -2; y < 72; y += 9) { g.beginPath(); g.moveTo(px + 21, py + y); g.lineTo(px + 45, py + y + 14); g.moveTo(px + 45, py + y); g.lineTo(px + 21, py + y + 14); g.stroke(); }
+        g.fillStyle = '#303631'; g.fillRect(px + 18, py, 4, 64); g.fillRect(px + 44, py, 4, 64);
+        g.fillStyle = '#a7a58f'; g.fillRect(px + 18, py, 1.5, 64); g.fillRect(px + 44, py, 1.5, 64);
+      }
+      g.fillStyle = '#252a26';
+      for (const [ox, oy] of [[3, 3], [57, 3], [3, 57], [57, 57]]) g.fillRect(px + ox, py + oy, 4, 4);
     } else if (t === T.WATER) {
       // water by depth: bright turquoise over the shallows by the shore, down to deep navy out in the open,
       // smoothly (8 px steps, blended between tile centres)
@@ -2988,12 +3146,12 @@
         const lag = kid === myId ? 0 : -INTERP / 1000;
         if (cause !== 23) {
           blood(x, y, cause === 20 ? 22 : 9, true);
-          falls.push({ x, y, a, col: kind === 1 ? '#1d2b6b' : kind === 2 ? GANG_COL : PED_COLS[id % PED_COLS.length], t: lag });
+          falls.push({ x, y, a, col: kind === 1 ? '#1d2b6b' : kind === 2 ? GANG_COL : kind === 3 ? '#707943' : PED_COLS[id % PED_COLS.length], t: lag });
           pools.push({ x: x + rnd(-4, 4), y: y + rnd(-4, 4), r: rnd(11, 17), rot: rnd(0, 3), t: lag - 0.3 });
         }
         if (cause === 20) Audio.play('splat', x, y);
         if (kind === 1) Audio.cop('hurt', x, y); else Audio.voice(voiceOf(id), 'die', x, y);
-        if (kid === myId && pts) popups.push({ x, y, txt: '+' + pts, t: 0, col: kind === 1 ? '#7fb2ff' : '#ffd21f' });
+        if (kid === myId && pts) popups.push({ x, y, txt: '+' + pts, t: 0, col: kind === 1 ? '#7fb2ff' : kind === 3 ? '#d4dc91' : '#ffd21f' });
         if (kind === 1 && kid) { feed.push({ txt: `${nm(kid)} took out a cop`, t: 6, kid, vid: 0 }); if (feed.length > 6) feed.shift(); }
         if (kind === 2 && e[9] === myId) lowMsg = { txt: 'ONE OF YOUR CREW IS DOWN', t: 2.2 };
         break;
@@ -3023,6 +3181,13 @@
       }
       case 'cv': Audio.cop(['spot', 'arrest', 'lost', 'hurt'][e[2]] || 'spot', e[3], e[4]); break;
       case 'sp': if (e[1] === myId) { deathCam = null; lowMsg = { txt: S.district(map, cam.x, cam.y), t: 3 }; } break;
+      case 'bu': {
+        if (e[1] === myId && me && me.interior === e[4]) {
+          storeStatusKey = storeResultLabels[Math.round(e[2] || 0)] || 'ITEM UNAVAILABLE';
+          if (storeStatusEl) storeStatusEl.textContent = tr(storeStatusKey);
+        }
+        break;
+      }
       case 'e': {
         const pid = e[1], cid = e[2] || lastCar.get(pid), cr = cid ? s.Cm.get(cid) : null;
         // others are drawn a little in the past (interpolation), so their animations start a little later
@@ -4188,7 +4353,7 @@
     const mw = tilePx * map.w, mh = tilePx * map.h, x0 = (base.width - mw) / 2, y0 = (base.height - mh) / 2;
     cityMapLayout = { x: x0, y: y0, tilePx };
     const colors = {
-      [T.WATER]: '#173b52', [T.BUILD]: '#393c47', [T.PAVE]: '#88887e', [T.ROAD]: '#4b4e55',
+      [T.WATER]: '#173b52', [T.BUILD]: '#393c47', [T.PAVE]: '#88887e', [T.ROAD]: '#4b4e55', [T.FENCE]: '#9b977a',
       [T.FOREST]: '#24482e', [T.MARSH]: '#46533a', [T.GRASS]: '#63764a', [T.FIELD]: '#887844',
     };
     for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) {
@@ -4219,6 +4384,11 @@
     for (const town of map.mainland && map.mainland.towns || []) {
       const x = x0 + (town.x / TILE) * tilePx, y = y0 + (town.y / TILE) * tilePx;
       drawCityMapLabel(g, town.name || 'MAINLAND SETTLEMENT', x, y, clamp(8 / Math.max(0.1, cityMapDisplayScale()), 7, 26), Math.max(34, tilePx * 27), '#ffe49a');
+    }
+    if (map.base) {
+      const x = x0 + (map.base.x + map.base.w / 2) * tilePx, y = y0 + (map.base.y + map.base.h / 2) * tilePx;
+      g.fillStyle = '#d5cf85'; g.beginPath(); g.arc(x, y, Math.max(2, tilePx * 1.2), 0, 7); g.fill();
+      drawCityMapLabel(g, tr(map.base.label || 'ARMY BASE'), x, y, clamp(8 / Math.max(0.1, cityMapDisplayScale()), 7, 26), Math.max(34, tilePx * 23), '#e5dc9d');
     }
     cityMapBase = base; cityMapBaseKey = `${map.seed}:${map.size}:${map.islands}`;
     return true;
@@ -4277,6 +4447,12 @@
         if (origin) for (const n of crew) if (!nearest || Math.hypot(n[1] - origin.x, n[2] - origin.y) < Math.hypot(nearest[1] - origin.x, nearest[2] - origin.y)) nearest = n;
         for (const n of crew) target(n[1], n[2], tr('GANG MEMBER'), n === nearest || !nearest);
       }
+    }
+    for (const shop of map.stores || []) {
+      const type = S.STORE_TYPES[shop.type];
+      if (!type) continue;
+      marker(shop.x, shop.y, type.color, 8);
+      annotations.push({ x: shop.x, y: shop.y, label: tr(type.label), color: type.color, priority: 2 });
     }
     let foundMe = false, friendLabels = 0;
     for (const player of view.P || []) {
@@ -4454,7 +4630,7 @@
   const carAnim = new Map(), doorAnim = new Map(), lastCar = new Map();
   const ghosts = [], falls = [], pools = [];
   let pkAnim = [];
-  const hud = { score: 0, wk: null, wt: 9, hurt: 0, death: 0, prevHp: null, pulse: 0 };
+  const hud = { cash: 0, wk: null, wt: 9, hurt: 0, death: 0, prevHp: null, pulse: 0 };
   let engineSpeed = 0;
   // fists: the arm animation, and your own punches start on the key press
   // (a cop in a brawl has a negative id: its NPC is drawn under the positive one)
@@ -5013,7 +5189,8 @@
       const d = Math.hypot(x - an.x, y - an.y);
       an.ph += d < 50 ? d * 0.28 : 0; an.x = x; an.y = y;
       an.amp = damp(an.amp, mv ? 1 : 0, 10, dt);
-      const cop = k & 1, gang = k & 8, armed = k & 16, owner = r[6] || 0, col = cop ? '#1d2b6b' : gang ? GANG_COL : PED_COLS[id % PED_COLS.length];
+      const cop = k & 1, gang = k & 8, army = k & 128, armed = k & 16, owner = r[6] || 0;
+      const col = army ? '#707943' : cop ? '#1d2b6b' : gang ? GANG_COL : PED_COLS[id % PED_COLS.length];
       if (k & 64) { drawSwimmer(x, y, a, col, cop, gang, an, mv, t, dt); continue; }
       const bcop = cop ? brawlMember.get(-id) : null;
       if (bcop) { // a cop fighting in a street brawl: fists, kicks, floored, flying
@@ -5034,7 +5211,10 @@
         ctx.strokeStyle = nc(owner); ctx.globalAlpha = owner === myId ? 0.95 : 0.7; ctx.lineWidth = 2.6;
         ctx.beginPath(); ctx.ellipse(x, y, 13.5, 12, 0, 0, 7); ctx.stroke(); ctx.globalAlpha = 1;
       }
-      drawPed(ctx, x, y, a, col, an.ph, an.amp, 1, cop ? 0 : gang && armed ? (k & 32 ? 2 : 0) : -1, false, cop ? 1.05 : gang ? 1.02 : 0.95, 1, 1, null, an.look || (an.look = Object.assign(pedLook(id + 1000), cop ? { pants: '#141c40', style: 0 } : gang ? { style: 0 } : {})), an, false);
+      const npcWeapon = cop ? 0 : army ? ((k & 32) ? 2 : 0) : gang && armed ? (k & 32 ? 2 : 0) : -1;
+      const uniform = cop ? { pants: '#141c40', style: 0 } : army ? { pants: '#343b28', style: 0 } : gang ? { style: 0 } : {};
+      drawPed(ctx, x, y, a, col, an.ph, an.amp, 1, npcWeapon, false, cop ? 1.05 : gang ? 1.02 : army ? 1.04 : 0.95, 1, 1, null,
+        an.look || (an.look = Object.assign(pedLook(id + 1000), uniform)), an, false);
       if (gang) {
         // red bandana knotted at the back of the head
         ctx.save(); ctx.translate(x, y); ctx.rotate(a);
@@ -5048,6 +5228,13 @@
         ctx.fillStyle = '#121a3d'; ctx.beginPath(); ctx.arc(0.6, 0, 4.6, 0, 7); ctx.fill();
         ctx.fillStyle = '#0b0f22'; ctx.fillRect(3.8, -3.2, 2.2, 6.4);
         ctx.fillStyle = '#e8c547'; ctx.fillRect(0, -0.9, 1.6, 1.8);
+        ctx.restore();
+      } else if (army) {
+        // olive steel helmet and a small brass badge distinguish the compound patrol from street gangs and police
+        ctx.save(); ctx.translate(x, y); ctx.rotate(a);
+        ctx.fillStyle = '#313827'; ctx.beginPath(); ctx.ellipse(0.5, 0, 5.3, 4.8, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = '#65713b'; ctx.beginPath(); ctx.ellipse(-0.3, -0.5, 4.6, 3.7, 0, Math.PI, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#d4bd5d'; ctx.fillRect(2.4, -1, 1.7, 1.8);
         ctx.restore();
       }
       if (k & 2 && Math.random() < dt * 30) fireP(x + rnd(-6, 6), y + rnd(-6, 6), rnd(4, 8));
@@ -5500,6 +5687,25 @@
     quad(-half * 0.1, h * 0.5, half * 0.75, h * 0.66, tint('#28dce6'));
     quad(-half, 0, half, 1.2, tint('#ffd21f'));
   }
+  function drawStoreSign(entry, zt) {
+    const type = S.STORE_TYPES[entry.type];
+    if (!type) return;
+    const tx = -entry.wy, ty = entry.wx, half = 25, x0 = entry.dx, y0 = entry.dy;
+    const P = (u, z) => proj(x0 + tx * u, y0 + ty * u, z);
+    const quad = (u0, z0, u1, z1, color) => {
+      const a = P(u0, z0), b = P(u1, z0), c = P(u1, z1), d = P(u0, z1);
+      ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(c[0], c[1]); ctx.lineTo(d[0], d[1]); ctx.closePath(); ctx.fill();
+    };
+    const doorH = Math.min(zt * 0.58, 20), signBottom = doorH + 2, signTop = signBottom + Math.min(12, zt * 0.22);
+    quad(-12, 0, 12, doorH, tint('#171a1f'));
+    quad(-half - 3, signBottom - 1, half + 3, signTop + 1, tint('#10151a'));
+    quad(-half, signBottom, half, signTop, tint(type.color));
+    quad(-half + 2, signBottom + 2, half - 2, signTop - 2, tint(shade(type.color, -0.28)));
+    const label = P(0, (signBottom + signTop) / 2), size = clamp(cam.ppu * 10, 7, 13);
+    ctx.save(); ctx.font = `900 ${size}px Impact,'Arial Black',sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineWidth = Math.max(1, size * 0.18); ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.strokeText(type.symbol, label[0], label[1]);
+    ctx.fillStyle = '#fff'; ctx.fillText(type.symbol, label[0], label[1]); ctx.restore();
+  }
   function drawTall() {
     const hw = W / 2, hh = H / 2;
     const onScreen = (ax, ay, bx, by) => !(bx < 0 || by < 0 || ax > W || ay > H);
@@ -5565,6 +5771,7 @@
       if (cam.y > y1) walls.push([x1, y1, x0, y1, wallLight(0, 1), 3]);
       for (const [ax, ay, bx, by, lt, face] of walls) drawWall(ax, ay, bx, by, z, b, pal, lt, face);
       if (b.shop && b.shop.vis(cam)) drawShopDoor(b.shop, Math.min(z, 34));
+      if (b.store && b.store.vis(cam)) drawStoreSign(b.store, Math.min(z, 34));
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(roofCanvas(b), ra, rb, rc - ra, rd - rb);
       ctx.imageSmoothingEnabled = true;
@@ -5985,14 +6192,30 @@
     if (fill > 0) { ctx.save(); ctx.clip(); ctx.fillStyle = '#e3262c'; ctx.fillRect(-10, -11, 20 * fill, 16); ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(-6, -7, 3, 3); ctx.restore(); }
     ctx.restore();
   }
+  function drawStorePrompt(u) {
+    const entry = nearbyStoreForPrompt();
+    if (!entry) return;
+    const type = S.STORE_TYPES[entry.type];
+    if (!type) return;
+    const text = `${tr(touchUi ? 'TAP CAR TO ENTER' : 'PRESS ENTER TO ENTER')} · ${tr(type.label)}`;
+    ctx.save(); ctx.font = `900 ${12 * u}px system-ui,sans-serif`;
+    const width = Math.min(W - 24 * DPR, ctx.measureText(text).width + 24 * u), height = 30 * u;
+    const y = touchUi ? Math.max(18 * DPR, touchControlsTopCss * DPR - 22 * u) : H * 0.73;
+    rr(ctx, W / 2 - width / 2, y - height / 2, width, height, 8 * u);
+    ctx.fillStyle = 'rgba(5,8,12,.82)'; ctx.fill();
+    ctx.strokeStyle = type.color; ctx.lineWidth = 1.4 * u; ctx.stroke();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 3 * u;
+    ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.strokeText(text, W / 2, y);
+    ctx.fillStyle = '#fff'; ctx.fillText(text, W / 2, y); ctx.restore();
+  }
   function drawHUD(dt) {
     const u = clamp(Math.min(W, H * 1.6) / 1100, 0.6, 2.2), safe = safeInsets();
     const pad = 18 * u + Math.max(safe.top, safe.right, safe.bottom, safe.left) * DPR;
     if (!me) return;
-    // Wallet styling wraps the existing score only; the game still has no spendable-money economy.
-    const before = Math.round(hud.score);
-    hud.score = Math.abs(me.sc - hud.score) < 1 ? me.sc : damp(hud.score, me.sc, 5, dt);
-    if (Math.round(hud.score) > before) hud.pulse = 1;
+    // The spendable wallet is distinct from score and frags, so store transactions never consume match points.
+    const cash = Math.max(0, Number(me.cash) || 0), before = Math.round(hud.cash);
+    hud.cash = Math.abs(cash - hud.cash) < 1 ? cash : damp(hud.cash, cash, 5, dt);
+    if (Math.round(hud.cash) > before) hud.pulse = 1;
     hud.pulse = damp(hud.pulse, 0, 8, dt);
     {
       const cardX = pad - 8 * u, cardY = pad - 8 * u, cardW = 196 * u, cardH = 54 * u;
@@ -6001,7 +6224,7 @@
       ctx.shadowColor = 'transparent'; ctx.lineWidth = 1.2 * u; ctx.strokeStyle = 'rgba(255,210,31,.7)'; ctx.stroke();
       ctx.fillStyle = 'rgba(255,210,31,.14)'; ctx.fillRect(cardX + 2 * u, cardY + cardH - 3 * u, cardW - 4 * u, 1.2 * u);
       ctx.restore();
-      txt('SCORE', pad, pad, 12 * u, '#ffe58a');
+      txt(tr('CASH'), pad, pad, 12 * u, '#ffe58a');
       const coinX = pad + 13 * u, coinY = pad + 28 * u;
       const coin = ctx.createLinearGradient(coinX, coinY - 11 * u, coinX, coinY + 11 * u);
       coin.addColorStop(0, '#fff0a0'); coin.addColorStop(0.48, '#ffd21f'); coin.addColorStop(1, '#c88711');
@@ -6010,7 +6233,7 @@
       ctx.font = `700 ${17 * u}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.lineWidth = 1.5 * u; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.strokeText('₽', coinX, coinY + 0.4 * u);
       ctx.fillStyle = '#17130b'; ctx.fillText('₽', coinX, coinY + 0.4 * u);
-      const amount = Math.max(0, Math.round(hud.score)).toLocaleString('ru-RU'), amountX = pad + 30 * u;
+      const amount = Math.max(0, Math.round(hud.cash)).toLocaleString(), amountX = pad + 30 * u;
       const amountRoom = Math.max(70 * u, cardW - 48 * u);
       const amountSize = Math.max(13 * u, Math.min(39 * u, amountRoom / Math.max(1, amount.length * 0.56)));
       const sc = 1 + 0.12 * hud.pulse;
@@ -6018,11 +6241,11 @@
       txt(amount, 0, 0, amountSize, '#ffd21f');
       ctx.restore();
     }
-    txt(game.md === 'free-roam' ? `FRAGS ${me.fr}` : `FRAGS ${me.fr} / ${game.fl}`, pad, pad + 62 * u, 20 * u, '#fff');
-    // position
+    // Keep the legacy frag counter off the wallet card; kills still count in the leaderboard, kill feed, and match.
     const ranked = [...scores.values()].filter((r) => roster.has(r[0])).sort((a, b) => b[1] - a[1]);
     const pos = ranked.findIndex((r) => r[0] === myId) + 1;
-    if (pos) txt(`${pos}${['', 'ST', 'ND', 'RD'][pos] || 'TH'} OF ${ranked.length}`, pad, pad + 84 * u, 16 * u, '#bbb');
+    if (pos) txt(`${pos}${['', 'ST', 'ND', 'RD'][pos] || 'TH'} OF ${ranked.length}`, pad, pad + 62 * u, 16 * u, '#bbb');
+    txt(`${tr('SCORE')} ${Math.max(0, Math.round(me.sc || 0)).toLocaleString()}`, pad, pad + 84 * u, 14 * u, '#aaa');
     // dragged out of your car by a cop: run, or take the car back and fight for it
     if (me.al && me.cu > 0) {
       const k = (performance.now() / 1000 * 4) % 1;
@@ -6212,6 +6435,7 @@
     const statusX = touchUi ? W / 2 : W - pad, statusY = H - pad - (touchUi ? 4 * u : 0), statusAlign = touchUi ? 'center' : 'right';
     txt(`${Math.round(ping)} ms`, statusX, statusY, 12 * u, '#888', statusAlign);
     if (Audio.muted) txt('MUTED', statusX, statusY - 18 * u, 12 * u, '#888', statusAlign);
+    drawStorePrompt(u);
     if (game.st === 'over' && !menuOpen) drawScores(u);
   }
   function drawScores(u) {
@@ -7021,7 +7245,7 @@
     const nearby = [];
     for (const row of st.N || []) {
       const [id, x, y, angle, flags, moving, owner] = row;
-      if (flags & (1 | 2 | 4 | 8 | 16 | 32 | 64) || owner) continue; // only calm civilians: no cops, panic, gangs, weapons, fire, or swimmers
+      if (flags & (1 | 2 | 4 | 8 | 16 | 32 | 64 | 128) || owner) continue; // only calm civilians: no cops, guards, panic, gangs, weapons, fire, or swimmers
       const d = Math.hypot(x - cam.x, y - cam.y);
       if (d <= 300) nearby.push({ id, x, y, d });
     }

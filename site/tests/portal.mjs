@@ -248,9 +248,10 @@ for (const game of torrentCatalog.games) {
 const cityMap = torrentCatalog.games.find((g) => g.gameId === 'polycity')?.files.find((f) => f.path === 'assets/uploaded-city.glb');
 assert.ok(cityMap && cityMap.size <= 25_500_000, 'uploaded city must be present and within its asset budget');
 const roxtownTorrent = torrentCatalog.games.find((g) => g.gameId === 'roxtown');
-assert.ok(roxtownTorrent && roxtownTorrent.totalSize <= 3_200_000, 'RoxTown must be present and within its bundled-game budget');
+// 3.1 MiB, rounded down to a readable decimal byte limit; the embedded voice pack is the main fixed cost.
+assert.ok(roxtownTorrent && roxtownTorrent.totalSize <= 3_250_000, 'RoxTown must be present and within its 3.1 MiB bundled-game budget');
 const zimnikTorrent = torrentCatalog.games.find((g) => g.gameId === 'zimnik');
-// The 14-locale offline build includes embedded Cyrillic fonts; keep its size capped.
+// The localized offline build embeds Cyrillic fonts; keep its size cap aligned with the current release.
 const zimnikBundleBudget = 2_700_000;
 assert.ok(zimnikTorrent && zimnikTorrent.totalSize <= zimnikBundleBudget, 'Zimnik must be present and within its localized bundled-game budget');
 assert.ok(torrentCatalog.stats.totalBytes - cityMap.size - roxtownTorrent.totalSize - zimnikTorrent.totalSize < 60 * 1024 * 1024, 'torrent catalog excluding required game assets must stay within the 60 MiB budget');

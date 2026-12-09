@@ -75,16 +75,17 @@
     const r = rand();
     return r < 0.2 ? 0 : r < 0.3 ? 1 : r < 0.48 ? 2 : r < 0.6 ? 3 : r < 0.72 ? 4 : r < 0.84 ? 5 : r < 0.9 ? 6 : 7;
   }
-  function makeCar(spot) {
-    const t = pickCarType();
+  function makeCar(spot, requestedType = null, owner = 0) {
+    const t = requestedType == null ? pickCarType() : requestedType;
     const c = {
       id: nextId++, t, col: t === 3 ? 5 : Math.floor(rand() * S.CAR_COLORS.length),
       x: spot.x, y: spot.y, a: spot.a, vx: 0, vy: 0, spin: 0, oil: 0, hp: S.CARS[t].hp,
       driver: 0, drv: false, dead: false, burn: 0, removeAt: 0, lastAtk: 0, lastAtkT: -99, lastDriver: 0, lastDriverT: -99, cws: [0, 0, 0, 0], cwk: 0, up: 0, z: 0, vz: 0,
       dmgParts: new Array(CAR_DAMAGE_PART_COUNT).fill(0),
+      ...(owner ? { owner } : {}),
     };
-    // Some parked cars still spawn with a useful upgrade; the removed map pickups are specifically car-jump crates.
-    if (rand() < 0.2) {
+    // Some parked cars still spawn with a useful upgrade; purchased deliveries are clean and ready to drive.
+    if (!owner && rand() < 0.2) {
       const pool = [S.UP.TURBO, S.UP.ARMOR, S.UP.GRIP, S.UP.ARMED];
       const n = rand() < 0.3 ? 2 : 1;
       for (let i = 0; i < n; i++) c.up |= pool[Math.floor(rand() * pool.length)];
@@ -97,6 +98,30 @@
     return c;
   }
   for (const s of map.carSpots) makeCar(s);
+  function spawnPurchasedCar(p, type) {
+    const C = S.CARS[type], ped = p && p.ped;
+    if (!C || !ped) return false;
+    let best = null, bd = 1500;
+    for (const spot of map.carSpots) {
+      const d = Math.hypot(spot.x - ped.x, spot.y - ped.y);
+      if (d >= bd) continue;
+      const candidate = { t: type, x: spot.x, y: spot.y, a: spot.a };
+      if (S.carHits(map, candidate)) continue;
+      let blocked = false;
+      for (const car of cars.values()) {
+        const other = S.CARS[car.t];
+        if (Math.hypot(car.x - spot.x, car.y - spot.y) < Math.max(70, C.len / 2 + other.len / 2 + 12)) { blocked = true; break; }
+      }
+      if (blocked) continue;
+      for (const other of players.values()) {
+        if (other === p || !other.alive || other.interior != null || other.ped.car) continue;
+        if (Math.hypot(other.ped.x - spot.x, other.ped.y - spot.y) < 76) { blocked = true; break; }
+      }
+      if (blocked) continue;
+      best = spot; bd = d;
+    }
+    return best ? makeCar(best, type, p.id) : null;
+  }
   // hidden helicopters on top of the tall buildings (see genMap); one comes back to its pad a while after it crashes
   const HELI = S.HELI;
   const heliRespawn = [];
@@ -482,8 +507,14 @@
   }
   // points for taking out people on the street add up (10 a pedestrian, 20 for a splat, 30 a cop): every 100 gives
   // +25 health, never past 100. Frags, car-jackings and fist-fight wins score too, but don't count towards health.
+  const CASH_CAP = 999999;
+  function awardCash(p, amount) {
+    if (!p || p.bot || !(amount > 0)) return;
+    p.cash = Math.min(CASH_CAP, Math.max(0, Math.floor(Number(p.cash) || 0)) + Math.max(0, Math.round(amount)));
+  }
   function streetPoints(p, pts) {
     p.score += pts;
+    awardCash(p, pts * 5);
     p.hpPts = (p.hpPts || 0) + pts;
     while (p.hpPts >= 100) {
       p.hpPts -= 100;
@@ -502,6 +533,7 @@
     const p = {
       id: nextId++, name, color, bot, send: null, peer: null, alive: false, respawnAt: time + 0.3,
       ped: null, inv: new Array(9).fill(0), w: 0, cd: 0, frags: 0, deaths: 0, score: 0,
+      cash: bot ? 0 : 1800, homeOwned: -1, interior: null,
       q: [], k: 0, curK: 0, lastSeq: 0, lastAct: time, view: 0, quad: 0, invis: 0, lastAtk: 0, lastAtkT: -99, fireBy: 0,
       bt: 0, target: 0, wp: null, aimErr: 0, seen: 0, lastPos: null, stuckT: 0, turnT: 0, turnDir: 1,
       story: bot ? S.STORY.make(SEED, { phase: 'free-roam' }) : storyRun || S.STORY.make(SEED),
@@ -522,6 +554,9 @@
       if (md > bd) { bd = md; best = s2; }
     }
     if (good.length) best = good[Math.floor(rand() * good.length)];
+    const home = !p.bot && p.homeOwned >= 0 && (map.stores || []).find((store) => store.id === p.homeOwned && store.type === 'home');
+    if (home) best = { x: home.x, y: home.y };
+    p.interior = null;
     p.ped = { x: best.x, y: best.y, a: rand() * Math.PI * 2 - Math.PI, kx: 0, ky: 0, hp: 100, ar: 0, fire: 0, car: 0, mv: 0, z: 0, vz: 0, jvx: 0, jvy: 0, gz: 0 };
     p.inv.fill(0); p.inv[0] = 50;
     if (p.bot && rand() < 0.75) { const w = 1 + Math.floor(rand() * 8); p.inv[w] = S.WEAPONS[w].pick; } // bots come back armed with something
@@ -552,7 +587,7 @@
 
   // ------------------------------------------------------------------ damage
   function damagePed(q, dmg, atk, cause) {
-    if (!q.alive || q.ped.car || q.duel || q.offer || q.brawl) return; // (in a brawl only fists count: see brawlHit)
+    if (!q.alive || q.interior != null || q.ped.car || q.duel || q.offer || q.brawl) return; // (in a brawl only fists count: see brawlHit)
     const ped = q.ped;
     if (atk) { const a = players.get(atk); if (a && a.quad > 0) dmg *= 2; if (a && a.bot && !q.bot) dmg *= SKILL[BOT_SKILL].dmg; }
     if (ped.ar > 0) { const ab = Math.min(ped.ar, dmg * 0.7); ped.ar -= ab; dmg -= ab; }
@@ -562,7 +597,7 @@
     if (ped.hp <= 0) killPlayer(q, atk, cause);
   }
   function killPlayer(q, atk, cause) {
-    if (!q.alive) return;
+    if (!q.alive || q.interior != null) return;
     if (q.duel && cause !== 52 && cause !== 53 && cause !== 50 && cause !== 54) return;
     if (q.brawl) return; // nobody gets killed from outside a brawl (the loser leaves the ring first)
     if (q.offer && cause !== 52 && cause !== 53) return; // paused, deciding about a fight
@@ -576,7 +611,7 @@
     const k = kid ? players.get(kid) : null;
     q.heat = 0;
     stat(q, 'deaths');
-    if (k && k !== q) { k.frags++; k.score += 1000 * (cause === 20 ? 2 : 1); stat(k, 'kills'); if (k.bot && rand() < 0.3) taunt(k); }
+    if (k && k !== q) { k.frags++; k.score += 1000 * (cause === 20 ? 2 : 1); awardCash(k, 250); stat(k, 'kills'); if (k.bot && rand() < 0.3) taunt(k); }
     else if (MODE === 'deathmatch' && cause !== 50 && cause !== 51 && cause !== 26 && cause !== 54) { q.frags--; q.score = Math.max(0, q.score - 500); }
     ev(['k', q.id, k && k !== q ? k.id : 0, cause, r1(ped.x), r1(ped.y), r3(ped.a)]);
     if (MODE === 'deathmatch' && state === 'play' && k && k !== q && k.frags >= FRAG_LIMIT) endMatch();
@@ -653,7 +688,7 @@
     const atk = tk.driver || 0;
     c.flat = 1; c.dead = true; c.burn = 0; c.hp = -1; c.removeAt = time + 40; c.cws = [0, 0, 0, 0]; c.vx = 0; c.vy = 0; c.spin = 0; c.ai = null; c.siren = 0; c.dmgStage = 4;
     if (c.driver) { const d = players.get(c.driver); c.driver = 0; if (d) killPlayer(d, atk, 20); }
-    if (atk) { const a = players.get(atk); if (a) a.score += 100; }
+    if (atk) { const a = players.get(atk); if (a) { a.score += 100; awardCash(a, 50); } }
     tk.vx *= 0.8; tk.vy *= 0.8;
     ev(['cr', c.id, r1(c.x), r1(c.y), atk]);
     ev(['cd', c.id, r1(c.x), r1(c.y), r3(c.a), 4, 1, c.t, c.col]);
@@ -726,13 +761,13 @@
   function hitscan(p, ox, oy, a, range, dmg, w, ignoreCar, sz = 0) {
     const dx = Math.cos(a), dy = Math.sin(a);
     let best = range, kind = 0, hit = null, wallX = ox, wallY = oy;
-    const wall = (x, y) => S.heightAt(map, x, y) > sz + 10;
+    const wall = (x, y) => S.blocksShot(map, x, y, sz);
     if (!p.copN) noticeShot(p, ox, oy);
     if (wall(ox, oy)) { best = 0; kind = 3; }
     else for (let t = 6; t < range; t += 6) if (wall(ox + dx * t, oy + dy * t)) { best = t; kind = 3; wallX = ox + dx * t; wallY = oy + dy * t; break; }
     const back = shotBack(p);
     if (sz <= 20) for (const n of npcs.values()) {
-      if (p.copN && n.kind === 1) continue;
+      if (p.copN && (n.kind === 1 || n.kind === 3)) continue;
       if (n.owner && n.owner === p.id) continue; // your own crew: you shoot past them
       if (p.gangN && n.kind === 2 && !n.owner) continue; // nor at their own gang
       const o = seenAt(n, back, n.x, n.y, 0);
@@ -1108,14 +1143,65 @@
     ped.a = c.a; ped.z = onto ? (onto.z || 0) + S.CARS[onto.t].h : z0; ped.vz = onto ? 60 : 0; ped.gz = 0; ped.jvx = 0; ped.jvy = 0; // up on a roof: you step out onto it
     S.collideCircle(map, ped, S.PED.r, ped.z || 0);
   }
+  function nearbyStore(p, radius = 68) {
+    if (!p || !p.alive || p.bot || p.ped.car || (p.ped.z || 0) > 12) return null;
+    let best = null, bd = radius;
+    for (const store of map.stores || []) {
+      const d = Math.hypot(store.x - p.ped.x, store.y - p.ped.y);
+      if (d < bd) { best = store; bd = d; }
+    }
+    return best;
+  }
+  function purchaseStoreItem(p, index) {
+    if (!p || !p.alive || p.bot || p.interior == null) return;
+    const store = (map.stores || [])[p.interior];
+    if (!store || store.id !== p.interior) return;
+    const ownedHome = store.type === 'home' && p.homeOwned === store.id;
+    const item = ownedHome
+      ? (index === 0 ? { name: 'REST AT HOME', price: 0, kind: 'rest' } : null)
+      : (S.STORE_CATALOG[store.type] || [])[index];
+    let result = 0;
+    if (!item) result = 2;
+    else if (item.kind === 'home' && p.homeOwned >= 0 && p.homeOwned !== store.id) result = 3;
+    else if (p.cash < item.price) result = 1;
+    else if (item.kind === 'heal' && p.ped.hp >= 100) result = 2;
+    else if (item.kind === 'armour' && p.ped.ar >= 100) result = 2;
+    else if (item.kind === 'ammo' && (p.inv[item.weapon] || 0) >= 999) result = 2;
+    else {
+      let delivered = true;
+      if (item.kind === 'heal') { p.ped.hp = Math.min(100, p.ped.hp + item.amount); p.ped.fire = 0; }
+      else if (item.kind === 'armour') p.ped.ar = Math.min(100, p.ped.ar + item.amount);
+      else if (item.kind === 'ammo') { p.inv[item.weapon] = Math.min(999, (p.inv[item.weapon] || 0) + item.amount); p.w = item.weapon; p.footSel = false; }
+      else if (item.kind === 'car') delivered = !!spawnPurchasedCar(p, item.car);
+      else if (item.kind === 'home') p.homeOwned = store.id;
+      else if (item.kind === 'rest') { p.ped.hp = 100; p.ped.ar = 100; p.ped.fire = 0; p.heat = 0; p.cuff = null; }
+      else delivered = false;
+      if (!delivered) result = 4;
+      else if (item.price > 0) p.cash = Math.max(0, p.cash - item.price);
+    }
+    ev(['bu', p.id, result, index, store.id]);
+  }
   function actEnter(p, only) { // only: a bot going for that one vehicle, and not whatever happens to be nearest
     if (!p.alive || state !== 'play' || p.duel || p.brawl) return;
     const ped = p.ped;
+    if (p.interior != null) {
+      p.interior = null; p.k = p.curK = 0; p.q.length = 0; p.guessed = 0;
+      ped.mv = 0; ped.kx = ped.ky = 0;
+      return;
+    }
     if (ped.car) {
       const hc = cars.get(ped.car);
       // in a flying helicopter, Enter sets it down (on whatever is below) and you get out once it has landed
       if (hc && hc.t === HELI && hc.hm !== 0) { /* shot up: you bail out by parachute; otherwise it lands first */ if (hc.hm === 1 && hc.rh) { exitCar(p, false); ev(['e', p.id, 0]); } else if (hc.hm === 1) { hc.hm = 2; hc.exitOnLand = true; } return; }
       exitCar(p, false); ev(['e', p.id, 0]); return;
+    }
+    if (MODE === 'free-roam') {
+      const store = nearbyStore(p);
+      if (store) {
+        p.interior = store.id; p.k = p.curK = 0; p.q.length = 0; p.guessed = 0;
+        ped.mv = 0; ped.kx = ped.ky = 0; ped.fire = 0; ped.hit = null;
+        return;
+      }
     }
     let best = null, bd = 1e9;
     for (const c of cars.values()) {
@@ -1133,7 +1219,7 @@
       const n = npcs.get(p.cuff.n);
       if (n && !n.duel && !p.bot && Math.hypot(n.x - best.x, n.y - best.y) < 160) { p.cuff = null; startDuel(p, copFighter(n), best); return; } // (bots never fight cops)
     }
-    if (best.ai) { const from = { x: ped.x, y: ped.y }; bailOut(best, from); ev(['j', p.id, 0]); p.score += 100; }
+    if (best.ai) { const from = { x: ped.x, y: ped.y }; bailOut(best, from); ev(['j', p.id, 0]); p.score += 100; awardCash(p, 75); }
     if (best.driver) {
       const v = players.get(best.driver);
       if (v && v !== p) {
@@ -1141,7 +1227,7 @@
         if (!best.jk || best.jk.pair !== pair || time - best.jk.t > 30) best.jk = { pair, n: 0, t: time };
         best.jk.n++; best.jk.t = time;
         if (best.jk.n >= S.Fight.DUEL_AT && !p.duel && !v.duel && !(p.bot && v.bot)) offerFight(p, v, best); // a bot can fight a person (never another bot, never a cop) // the jack goes ahead; a fist fight is offered to both
-        exitCar(v, true); ev(['j', p.id, v.id]); p.score += 100;
+        exitCar(v, true); ev(['j', p.id, v.id]); p.score += 100; awardCash(p, 75);
         for (const n of npcs.values()) if (n.owner === v.id) { n.foe = p.id; n.foeT = time + 12; } // your crew goes for whoever pulled you out
         v.ped.safeFrom = { car: best.id, until: time + 1.2 }; // thrown out beside their own car: it can't run them over
         if (v.bot) { v.want = { car: best.id, until: time + 8, after: time + 0.6 + rand() * 0.6 }; v.holdUntil = 0; } // a bot wants its car back
@@ -1412,7 +1498,7 @@
     if (c) { c.duel = 0; c.jk = null; }
     if (forfeit) { if (W.cop || players.has(W.id)) ev(['de', d.id, W.id, L.id, 0]); }
     else {
-      if (!W.cop) { W.score += d.fk ? 1500 : 500; stat(W, 'fights'); }
+      if (!W.cop) { W.score += d.fk ? 1500 : 500; awardCash(W, d.fk ? 300 : 150); stat(W, 'fights'); }
       ev(['de', d.id, W.id, L.id, d.fk]);
       if (L.cop) { killNpc(L.cop, W.id, d.fk ? 53 : 40); addHeat(W, 30); } // you beat up a cop: they won't like that
       else if (W.cop) { if (L.alive) killPlayer(L, 0, d.fk ? 54 : 50); } // the cop wins: busted (or worse)
@@ -1495,7 +1581,7 @@
     b.m.clear();
     ev(['be', b.id, W ? W.id : 0]);
     if (!W || !W.alive || !players.has(W.id)) return;
-    W.score += 500 + 250 * (n - 2); stat(W, 'fights');
+    W.score += 500 + 250 * (n - 2); awardCash(W, 200 + 50 * (n - 2)); stat(W, 'fights');
     if (c && !c.dead && !c.driver && state === 'play') {
       c.driver = W.id; W.ped.car = c.id; W.ped.fire = 0; W.footSel = false; W.ped.x = c.x; W.ped.y = c.y; W.ped.a = c.a;
       ev(['e', W.id, c.id]);
@@ -1743,7 +1829,7 @@
   // ------------------------------------------------------------------ bots
 
   // tile BFS for bots (walkable = not building, not water)
-  function walkable(tx, ty) { const t = S.tile(map, tx, ty); return t !== T.BUILD && t !== T.WATER; }
+  function walkable(tx, ty) { const t = S.tile(map, tx, ty); return t !== T.BUILD && t !== T.WATER && t !== T.FENCE; }
   function clearWalk(x0, y0, x1, y1) {
     // LOS with ped-width clearance, and no water on the way
     for (const o of [[-8, -8], [8, 8], [8, -8], [-8, 8]]) if (!S.los(map, x0 + o[0], y0 + o[1], x1 + o[0], y1 + o[1])) return false;
@@ -2492,6 +2578,13 @@
   // Crimes raise your wanted level; up to four increasingly fast-response cops come after the hottest target.
   // Stay out of their sight long enough and they lose interest.
   const npcs = new Map();
+  // A small permanent patrol secures the mainland compound; guards are neither civilians nor wanted-level police.
+  for (const [index, post] of (map.base && map.base.guardSpots || []).entries()) {
+    const guard = { id: nextId++, kind: 3, x: post.x, y: post.y, a: post.a, hp: 125, sp: 76, mv: 0, kx: 0, ky: 0,
+      fire: 0, gun: 2, cd: 0.6 + index * 0.18, target: 0, alertUntil: 0, post, patrolIndex: 0, pauseUntil: 0, path: null, pi: 0, repath: 0 };
+    S.collideCircle(map, guard, 8, 0);
+    npcs.set(guard.id, guard);
+  }
   // Ambient civilians and unowned gang members are parked in a chunk-indexed sleep set outside every player's
   // interest radius. Their lightweight 1 Hz wander keeps them alive without paying the full 60 Hz AI cost.
   const sleepingNpcs = new Map();
@@ -2512,7 +2605,10 @@
   const STAR_AT = [15, 45, 90, 150];
   let nextCopT = 0;
   const paveTiles = [];
-  for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) if (S.tile(map, x, y) === T.PAVE) paveTiles.push([x, y]);
+  for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) {
+    const inBaseYard = map.base && x >= map.base.x && x < map.base.x + map.base.w && y >= map.base.y && y < map.base.y + map.base.h;
+    if (!inBaseYard && S.tile(map, x, y) === T.PAVE) paveTiles.push([x, y]);
+  }
   const stars = (p) => { let n = 0; for (const t of STAR_AT) if ((p.heat || 0) >= t) n++; return n; };
   function syncStory(next) {
     storyRun = next;
@@ -2662,6 +2758,7 @@
     n.hp -= dmg;
     if (n.kind === 0) { n.panic = time + 4; n.fx = n.x - 1; n.fy = n.y; n.wx = undefined; }
     else if (n.kind === 2) { if (a) { n.foe = a.id; n.foeT = time + 12; } }
+    else if (n.kind === 3 && a) { addHeat(a, 8); n.target = a.id; n.alertUntil = time + 16; }
     else if (a) { addHeat(a, 6); n.target = a.id; if (n.hp > 0 && rand() < 0.35) ev(['cv', n.id, 3, r1(n.x), r1(n.y)]); }
     if (n.hp <= 0) killNpc(n, atk, cause);
   }
@@ -2670,7 +2767,10 @@
     if (!npcs.delete(n.id)) return;
     const k = atk ? players.get(atk) : null;
     let pts = 0;
-    if (k && !(n.owner && n.owner === k.id)) { pts = n.kind === 1 ? 30 : cause === 20 ? 20 : 10; streetPoints(k, pts); addHeat(k, n.kind === 1 ? 60 : 18); }
+    if (k && !(n.owner && n.owner === k.id)) {
+      pts = n.kind === 1 ? 30 : n.kind === 3 ? 25 : cause === 20 ? 20 : 10;
+      streetPoints(k, pts); addHeat(k, n.kind === 1 ? 60 : n.kind === 3 ? 45 : 18);
+    }
     ev(['pk', n.id, r1(n.x), r1(n.y), r3(n.a), cause, k ? k.id : 0, n.kind, pts, n.owner || 0]);
     alarm(n.x, n.y, 260);
     if (n.kind === 1) { const c = cars.get(n.car); if (c) c.siren = false; nextCopT = time + 6; }
@@ -2855,6 +2955,63 @@
       n.lpx = tp.x; n.lpy = tp.y; n.lpT = tick;
     } else chase(n, tp.x, tp.y, 30);
   }
+  function stepBaseGuard(n) {
+    const base = map.base, post = n.post;
+    if (!base || !post) { n.mv = 0; return; }
+    n.cd -= DT;
+    const x0 = base.x * TILE, y0 = base.y * TILE, x1 = (base.x + base.w) * TILE, y1 = (base.y + base.h) * TILE;
+    const positionOf = (p) => p && p.ped.car && cars.get(p.ped.car) || p && p.ped;
+    const valid = (p) => p && p.alive && p.interior == null && !p.duel && !p.brawl && (p.ped.z || 0) < 48;
+    const inCompound = (q) => q.x >= x0 && q.x < x1 && q.y >= y0 && q.y < y1;
+    const outsideDistance = (q) => Math.hypot(Math.max(x0 - q.x, 0, q.x - x1), Math.max(y0 - q.y, 0, q.y - y1));
+    let target = n.target ? players.get(n.target) : null;
+    let targetPosition = positionOf(target);
+    if (!valid(target) || !targetPosition) { target = null; n.target = 0; n.alertUntil = 0; }
+    if (!target || time >= n.alertUntil) {
+      target = null; targetPosition = null;
+      let nearest = Infinity;
+      for (const p of players.values()) {
+        if (!valid(p)) continue;
+        const q = positionOf(p);
+        if (!q) continue;
+        const d = Math.hypot(q.x - n.x, q.y - n.y), inside = inCompound(p.ped);
+        if (!inside && d > 320) continue;
+        if (p.invis > 0 && d > 36) continue;
+        if (d > 610 || !S.los(map, n.x, n.y, q.x, q.y) || d >= nearest) continue;
+        nearest = d; target = p; targetPosition = q;
+      }
+      if (target) { n.target = target.id; n.alertUntil = time + 1.4; }
+      else { n.target = 0; n.alertUntil = 0; }
+    }
+    if (target && targetPosition && time < n.alertUntil) {
+      const d = Math.hypot(targetPosition.x - n.x, targetPosition.y - n.y), edge = outsideDistance(target.ped);
+      if (d < 760 && edge < 520) {
+        const want = Math.atan2(targetPosition.y - n.y, targetPosition.x - n.x);
+        n.a = S.wrapA(n.a + Math.max(-4.2 * DT, Math.min(4.2 * DT, S.angDiff(want, n.a))));
+        const sees = d < 500 && S.los(map, n.x, n.y, targetPosition.x, targetPosition.y);
+        if (sees && d < 450 && n.cd <= 0 && Math.abs(S.angDiff(want, n.a)) < 0.18) {
+          n.cd = 0.82 + rand() * 0.3;
+          hitscan({ id: 0, copN: n }, n.x + Math.cos(n.a) * 12, n.y + Math.sin(n.a) * 12,
+            n.a + (rand() - 0.5) * 0.1, 470, 9, 51, 0, 0);
+        }
+        if ((!sees || d > 220) && edge < 390) chase(n, targetPosition.x, targetPosition.y, 190);
+        else n.mv = 0;
+        return;
+      }
+    }
+    n.target = 0; n.alertUntil = 0;
+    const patrol = post.patrol || [], index = n.patrolIndex % Math.max(1, patrol.length);
+    let waypoint = patrol[index] || post, distance = Math.hypot(waypoint.x - n.x, waypoint.y - n.y);
+    if (distance < 18) {
+      if (!n.pauseUntil) n.pauseUntil = time + 0.8 + (n.id % 4) * 0.22;
+      if (time < n.pauseUntil) { n.mv = 0; n.a = S.wrapA(n.a + (index ? -1 : 1) * DT * 0.22); return; }
+      n.pauseUntil = 0; n.patrolIndex = patrol.length ? (index + 1) % patrol.length : 0;
+      waypoint = patrol[n.patrolIndex] || post;
+      distance = Math.hypot(waypoint.x - n.x, waypoint.y - n.y);
+    }
+    if (distance > 18) chase(n, waypoint.x, waypoint.y, 12);
+    else { n.mv = 0; n.a = post.a; }
+  }
   // ------------------------------------------------------------------ gang members and your crew
   // Like GTA2's gang members who climb in when you pull up and sound the horn: a few gang members (green jackets,
   // red bandanas) hang around on the pavements. Stop next to them in a car and honk (H): up to as many as the car
@@ -2924,7 +3081,7 @@
     }
     for (const n of npcs.values()) {
       if (n.duel) continue;
-      if ((n.kind === 1 && n.target === owner.id) || (n.kind === 2 && n.owner && n.owner !== owner.id)) look(n.x, n.y, { x: n.x, y: n.y });
+      if (((n.kind === 1 || n.kind === 3) && n.target === owner.id) || (n.kind === 2 && n.owner && n.owner !== owner.id)) look(n.x, n.y, { x: n.x, y: n.y });
     }
     return best;
   }
@@ -3031,7 +3188,10 @@
       if (n.duel) { n.mv = 0; continue; }
       n.swim = S.tileW(map, n.x, n.y) === T.WATER; // in the water people swim (and a swimming cop can't shoot)
       if (npcDodge(n)) continue;
-      if (n.kind === 0) stepPedestrian(n); else if (n.kind === 2) stepGang(n); else stepCop(n);
+      if (n.kind === 0) stepPedestrian(n);
+      else if (n.kind === 1) stepCop(n);
+      else if (n.kind === 2) stepGang(n);
+      else if (n.kind === 3) stepBaseGuard(n);
     }
     stepRiders();
     stepOffers();
@@ -3107,6 +3267,11 @@
         continue;
       }
       p.curK = k;
+      if (p.interior != null) {
+        p.k = p.curK = 0; p.q.length = 0; p.guessed = 0;
+        p.ped.mv = 0; p.ped.kx = p.ped.ky = 0; p.ped.fire = 0; p.ped.hit = null;
+        continue; // shop panels are real, protected interiors: no city movement or combat until the player leaves
+      }
       if (p.brawl && p.alive) { p.dk = 0; stepBrawler(p, frozen ? K.ABS : k); continue; }
       if (!p.alive) { if (time >= p.respawnAt && !frozen) spawnPlayer(p); continue; }
       const ped = p.ped;
@@ -3280,7 +3445,7 @@
       }
     }
     // car vs ped
-    const peds = [...players.values()].filter((p) => p.alive && !p.ped.car && !p.duel);
+    const peds = [...players.values()].filter((p) => p.alive && p.interior == null && !p.ped.car && !p.duel);
     for (const q of peds) {
       const ped = q.ped;
       let gz = 0, roof = null;
@@ -3600,7 +3765,7 @@
         if (r.next === 0) {
           r.lap++;
           if (r.lap >= RACE.laps) {
-            RACE.st = 3; RACE.win = p.id; RACE.t = time + 8; p.score += 2500; stat(p, 'races');
+            RACE.st = 3; RACE.win = p.id; RACE.t = time + 8; p.score += 2500; awardCash(p, 750); stat(p, 'races');
             // the winner takes a frag for every other racer
             const beaten = [...players.values()].filter((o) => o !== p && o.race).length;
             p.frags += beaten;
@@ -3629,7 +3794,10 @@
     }
     projs = []; hazards = [];
     for (const n of [...npcs.values()]) if (n.kind === 1) npcs.delete(n.id);
-    for (const n of npcs.values()) if (n.kind === 2) { n.owner = 0; n.foe = 0; }
+    for (const n of npcs.values()) {
+      if (n.kind === 2) { n.owner = 0; n.foe = 0; }
+      else if (n.kind === 3) { n.target = 0; n.alertUntil = 0; n.path = null; n.repath = 0; }
+    }
     for (const q of players.values()) q.ride = [];
     ev(['n']);
   }
@@ -3640,7 +3808,7 @@
   function sendSnaps() {
     const P = [], C = [], PR = [];
     for (const p of players.values()) {
-      if (!p.alive) continue;
+      if (!p.alive || p.interior != null) continue;
       const d = p.ped;
       const fl = (d.fire > 0 ? 1 : 0) | (p.invis > 0 ? 2 : 0) | (p.quad > 0 ? 4 : 0) | (d.ar > 0 ? 8 : 0) | (p.curK & K.FIRE && !d.car ? 16 : 0) | (d.ch ? 32 : 0);
       P.push([p.id, r1(d.x), r1(d.y), r3(d.a), Math.max(0, Math.ceil(d.hp)), fl, d.car, p.w, d.mv ? 1 : 0, r1(d.z || 0)]);
@@ -3657,7 +3825,7 @@
     }
     for (const pr of projs) PR.push([pr.id, pr.k, r1(pr.x), r1(pr.y), r1(pr.z || 0)]);
     const N = [];
-    for (const n of npcs.values()) N.push([n.id, r1(n.x), r1(n.y), r3(n.a), (n.kind === 1 ? 1 : 0) | (n.fire > 0 ? 2 : 0) | (n.panic > time ? 4 : 0) | (n.kind === 2 ? 8 : 0) | (n.kind === 2 && (n.owner || (n.foe && time < n.foeT)) ? 16 : 0) | (n.gun === 2 ? 32 : 0) | (n.swim ? 64 : 0), n.mv ? 1 : 0, n.owner || 0]);
+    for (const n of npcs.values()) N.push([n.id, r1(n.x), r1(n.y), r3(n.a), (n.kind === 1 ? 1 : 0) | (n.fire > 0 ? 2 : 0) | (n.panic > time ? 4 : 0) | (n.kind === 2 ? 8 : 0) | (n.kind === 2 && (n.owner || (n.foe && time < n.foeT)) ? 16 : 0) | (n.gun === 2 ? 32 : 0) | (n.swim ? 64 : 0) | (n.kind === 3 ? 128 : 0), n.mv ? 1 : 0, n.owner || 0]);
     for (const h of hazards) PR.push([h.id, h.k, r1(h.x), r1(h.y), Math.ceil(Math.min(h.life, 9) * 10) / 10]);
     const g = { st: state, tl: MODE === 'deathmatch' ? Math.max(0, Math.ceil((state === 'play' ? matchEnd : overUntil) - time)) : 0, tm: Math.floor(time), fl: MODE === 'deathmatch' ? FRAG_LIMIT : 0, win: winner, po: POLICE ? 1 : 0, bn: FILL_BOTS, bs: BOT_SKILL, md: MODE };
     // race: [state, seconds left, winner, started by, laps, then id, lap, next checkpoint for each racer]
@@ -3675,13 +3843,13 @@
     }
     const wd = [...wallDamage.values()].map((q) => [q.id, q.bId, q.face, r3(q.u), q.floor, q.stage, Math.max(0, Math.min(100, Math.round(q.damage || 0)))]);
     const base = { t: 's', tm: Math.round(time * 1000), P, C, PR, N, wd, pk: pickups.map((p) => (p.active ? 1 : 0)).join(''), ev: events, g };
-    if (tick % 30 === 0) base.sb = [...players.values()].map((p) => [p.id, p.frags, p.deaths, p.score, p.ping || 0, p.story ? p.story.mission : 0, p.story ? S.STORY.phaseCode(p.story.phase) : 0, p.story ? S.STORY.statusCode(p.story.status) : 0, p.story ? p.story.revision : 0]);
+    if (tick % 30 === 0) base.sb = [...players.values()].map((p) => [p.id, p.frags, p.deaths, p.score, p.ping || 0, p.story ? p.story.mission : 0, p.story ? S.STORY.phaseCode(p.story.phase) : 0, p.story ? S.STORY.statusCode(p.story.status) : 0, p.story ? p.story.revision : 0, p.cash || 0, p.homeOwned == null ? -1 : p.homeOwned]);
     // full-precision personal state for every human (used by local senders and the room host)
     const mes = [];
     for (const p of players.values()) {
       if (p.bot) continue;
       const d = p.ped;
-      const me = { cu: p.cuff && time < p.cuff.until ? Math.ceil((p.cuff.until - time) * 10) / 10 : 0, wl: stars(p), wi: Math.round(interest(p) * 100), al: p.alive ? 1 : 0, rs: p.alive ? 0 : Math.max(0, Math.ceil(p.respawnAt - time)), inv: p.inv.slice(), w: p.w, fr: p.frags, sc: p.score, q: Math.ceil(Math.max(0, p.quad)), iv: Math.ceil(Math.max(0, p.invis)), story: p.story ? { mission: p.story.mission, phase: p.story.phase, status: p.story.status, revision: p.story.revision } : null };
+      const me = { cu: p.cuff && time < p.cuff.until ? Math.ceil((p.cuff.until - time) * 10) / 10 : 0, wl: stars(p), wi: Math.round(interest(p) * 100), al: p.alive ? 1 : 0, rs: p.alive ? 0 : Math.max(0, Math.ceil(p.respawnAt - time)), inv: p.inv.slice(), w: p.w, fr: p.frags, sc: p.score, cash: p.cash || 0, home: p.homeOwned == null ? -1 : p.homeOwned, interior: p.interior == null ? -1 : p.interior, q: Math.ceil(Math.max(0, p.quad)), iv: Math.ceil(Math.max(0, p.invis)), story: p.story ? { mission: p.story.mission, phase: p.story.phase, status: p.story.status, revision: p.story.revision } : null };
       if (p.alive) {
         me.hp = Math.max(0, Math.ceil(d.hp)); me.ar = Math.ceil(d.ar);
         me.ped = [r3(d.x), r3(d.y), r3(d.a), r3(d.kx), r3(d.ky), r3(d.z), r3(d.vz), r3(d.jvx), r3(d.jvy), r3(d.gz), d.sl ? 1 : 0, r3(Math.max(0, d.nj || 0)), d.ch ? 1 : 0];
@@ -3690,7 +3858,7 @@
       }
       mes.push({ p, me, a: p.lastSeq + (p.guessed || 0) }); // ticks played on a guess count as done
     }
-    if (opts.onSnap) opts.onSnap({ tm: base.tm, P, C, PR, N, wd, pk: base.pk, ev: events, g, sb: [...players.values()].map((p) => [p.id, p.frags, p.deaths, p.score, p.ping || 0, p.story ? p.story.mission : 0, p.story ? S.STORY.phaseCode(p.story.phase) : 0, p.story ? S.STORY.statusCode(p.story.status) : 0, p.story ? p.story.revision : 0]), mes });
+    if (opts.onSnap) opts.onSnap({ tm: base.tm, P, C, PR, N, wd, pk: base.pk, ev: events, g, sb: [...players.values()].map((p) => [p.id, p.frags, p.deaths, p.score, p.ping || 0, p.story ? p.story.mission : 0, p.story ? S.STORY.phaseCode(p.story.phase) : 0, p.story ? S.STORY.statusCode(p.story.status) : 0, p.story ? p.story.revision : 0, p.cash || 0, p.homeOwned == null ? -1 : p.homeOwned]), mes });
     events = [];
     delete base.C; delete base.PR; delete base.N;
     const head = JSON.stringify(base).slice(0, -1);
@@ -3724,6 +3892,8 @@
           p.send = sendFn; p.peer = m.peer || null;
           if (m.carry) {
             p.frags = m.carry.fr | 0; p.deaths = m.carry.de | 0; p.score = m.carry.sc | 0;
+            if (Number.isFinite(m.carry.cash)) p.cash = Math.max(0, Math.min(CASH_CAP, Math.floor(m.carry.cash)));
+            if (Number.isInteger(m.carry.home) && map.stores.some((store) => store.id === m.carry.home && store.type === 'home')) p.homeOwned = m.carry.home;
             if (restoreStory) syncStory(S.STORY.make(SEED, m.carry.story));
           }
           send(p, { t: 'w', v: S.VERSION, id: p.id, seed: SEED, ms: map.size, is: map.islands, pk: pickups.map((q) => [q.id, q.x, q.y, q.k]) });
@@ -3737,6 +3907,11 @@
           if (typeof m.v === 'number' && m.v >= 0) p.view = Math.min(LAG_MAX, m.v / 1000); // how old the cars on their screen are
         } else if (m.t === 'a') {
           p.lastAct = time;
+          if (p.interior != null) {
+            if (m.a === 'e') actEnter(p);
+            else if (p.alive && typeof m.a === 'string' && /^[0-9]$/.test(m.a)) purchaseStoreItem(p, m.a.charCodeAt(0) - 48);
+            return;
+          }
           if (m.a === 'e') actEnter(p);
           else if (m.a === 'n' && p.alive) cycleWeapon(p, 1);
           else if (m.a === 'p' && p.alive) cycleWeapon(p, -1);

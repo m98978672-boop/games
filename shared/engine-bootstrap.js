@@ -44,6 +44,7 @@
     var hosts = doc.querySelectorAll('[data-engine-badge]');
     for (var i = 0; i < hosts.length; i++) {
       var host = hosts[i];
+      if (host.hasAttribute('data-engine-badge-disabled')) continue;
       if (host.getAttribute('data-engine-badge-mounted') === 'true') continue;
       host.setAttribute('data-engine-badge-mounted', 'true');
       engine.badge({ mount: host, href: (host.getAttribute('data-engine-badge-href') || '../ratcore/README.md') });
