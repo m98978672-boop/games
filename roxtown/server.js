@@ -4,9 +4,35 @@ const fs = require('fs');
 const path = require('path');
 const { WebSocketServer } = require('ws');
 const S = require('./shared/game.js');
+const WorldStore = require('./shared/world-store.js');
 
 const PORT = +process.env.PORT || 8080;
+const WORLD_SAVE = process.env.WORLD_SAVE_PATH ? path.resolve(process.env.WORLD_SAVE_PATH) : path.join(__dirname, 'world-save.json');
+const SAVED_WORLD = WorldStore.load(WORLD_SAVE, S.MAP_VERSION);
 const LAG = +process.env.LAG || 0; // simulated one-way latency for testing (ms)
+const MAP_NAMES = ['small', 'medium', 'large'];
+const envSize = process.env.MAP_SIZE == null ? null : Math.max(0, MAP_NAMES.indexOf(String(process.env.MAP_SIZE).toLowerCase()));
+const mapSize = envSize == null ? (SAVED_WORLD ? SAVED_WORLD.size : 1) : envSize;
+const islands = process.env.ISLANDS == null ? (SAVED_WORLD ? SAVED_WORLD.islands : 0) : Math.max(0, Math.min(2, Number.parseInt(process.env.ISLANDS, 10) || 0));
+const requestedSeed = Number.parseInt(process.env.SEED, 10);
+const explicitSeed = Number.isInteger(requestedSeed) && requestedSeed > 0 && requestedSeed <= 0x7fffffff ? requestedSeed : 0;
+const seed = explicitSeed || (SAVED_WORLD ? SAVED_WORLD.seed : 0);
+const restoreWorld = !!SAVED_WORLD && SAVED_WORLD.seed === seed && SAVED_WORLD.size === mapSize && SAVED_WORLD.islands === islands;
+let game = null;
+let worldSaveSignature = '';
+let worldSaveTimer = null;
+function persistWorld(force = false) {
+  if (!game) return;
+  const signature = JSON.stringify(WorldStore.snapshot(game, S.MAP_VERSION));
+  if (!force && signature === worldSaveSignature) return;
+  try { WorldStore.save(WORLD_SAVE, game, S.MAP_VERSION); worldSaveSignature = signature; }
+  catch (error) { console.error('[RoxTown world persistence]', error); }
+}
+function scheduleWorldSave() {
+  if (worldSaveTimer) return;
+  worldSaveTimer = setTimeout(() => { worldSaveTimer = null; persistWorld(); }, 1000);
+  worldSaveTimer.unref();
+}
 const BASE = {
   mode: String(process.env.MODE || 'free-roam').toLowerCase() === 'deathmatch' ? 'deathmatch' : 'free-roam',
   bots: process.env.BOTS !== undefined ? +process.env.BOTS : 0,
@@ -14,14 +40,19 @@ const BASE = {
   minutes: +process.env.MINUTES || 10,
   arsenal: process.env.ARSENAL === '1',
   police: process.env.POLICE !== '0',
-  seed: +process.env.SEED || 0,
-  mapSize: Math.max(0, ['small', 'medium', 'large'].indexOf(String(process.env.MAP_SIZE || 'medium').toLowerCase())),
-  islands: Math.max(0, Math.min(2, +process.env.ISLANDS || 0)),
+  seed,
+  mapSize,
+  islands,
+  wallDamage: restoreWorld ? SAVED_WORLD.wallDamage : [],
+  onWorldChange: scheduleWorldSave,
   traffic: process.env.TRAFFIC !== undefined ? +process.env.TRAFFIC : undefined,
   stat: (n, k, v) => lbStat(n, k, v), // the leaderboard's totals
   idle: process.env.IDLE !== undefined ? +process.env.IDLE : 60, // seconds without touching anything before a player goes back to the start page; 0: never
 };
-let game = S.createGame(BASE);
+game = S.createGame(BASE);
+persistWorld(true);
+setInterval(() => persistWorld(), 15000).unref();
+process.on('exit', () => persistWorld(true));
 const humans = () => [...game.players.values()].filter((p) => !p.bot).length;
 // Who picks the city is settled on the start screen: each open start screen checks in with GET /city every second or
 // so, and while nobody is playing the one that has been waiting longest is the host. Everyone else sees the host's
@@ -42,8 +73,9 @@ function cityFor(o, lid) {
   if (lid) lobby.delete(lid);
   if (!o || humans() > 0) return;
   const { ms, is, b, k } = cleanOpts(h && h.id !== lid ? h.e.o : o); // someone else is hosting from the start screen: their city
-  if (ms !== game.map.size || is !== game.map.islands) game = S.createGame({ ...BASE, seed: 0, mapSize: ms, islands: is, bots: b });
+  if (ms !== game.map.size || is !== game.map.islands) game = S.createGame({ ...BASE, seed: 0, mapSize: ms, islands: is, bots: b, wallDamage: [] });
   game.setBots(b); game.setSkill(k);
+  persistWorld();
 }
 
 const PUB = path.join(__dirname, 'public');
@@ -68,7 +100,7 @@ const server = http.createServer((req, res) => {
     const h = humans() ? null : lobbyHost();
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     return res.end(JSON.stringify({
-      v: S.VERSION, humans: humans(), names: [...game.players.values()].filter((p) => !p.bot).map((p) => p.name).slice(0, 4), up: Math.round((Date.now() - STARTED) / 1000), tick: LAGW.last, ms: game.map.size, is: game.map.islands, ...game.botInfo(), waiting: lobby.size,
+      v: S.VERSION, seed: game.seed, humans: humans(), names: [...game.players.values()].filter((p) => !p.bot).map((p) => p.name).slice(0, 4), up: Math.round((Date.now() - STARTED) / 1000), tick: LAGW.last, ms: game.map.size, is: game.map.islands, ...game.botInfo(), waiting: lobby.size,
       host: h ? { me: h.id === lid, n: h.e.n, ...h.e.o } : null,
     }));
   }
@@ -120,6 +152,7 @@ const server = http.createServer((req, res) => {
   else if (url === '/story.js') file = path.join(__dirname, 'shared', 'story.js');
   else if (url === '/fight.js') file = path.join(__dirname, 'shared', 'fight.js');
   else if (url === '/game.js') file = path.join(__dirname, 'shared', 'game.js');
+  else if (url === '/world-transfer.js') file = path.join(__dirname, 'shared', 'world-transfer.js');
   else if (url === '/engine.js') file = path.resolve(__dirname, '..', 'shared', 'engine.js');
   else if (url === '/engine-bootstrap.js') file = path.resolve(__dirname, '..', 'shared', 'engine-bootstrap.js');
   else if (url === '/ratcore.bundle.js') file = path.resolve(__dirname, '..', 'ratcore', 'ratcore.bundle.js');

@@ -44,6 +44,16 @@
   const wallDamage = new Map(); // cosmetic exterior damage, synchronized to every client
   let nextWallDamageId = 1;
   const WALL_DAMAGE_LIMIT = 28;
+  if (Array.isArray(opts.wallDamage)) for (const saved of opts.wallDamage.slice(-WALL_DAMAGE_LIMIT)) {
+    if (!saved || !Number.isInteger(saved.id) || saved.id < 1 || !Number.isInteger(saved.bId) || !map.buildings[saved.bId]
+      || !Number.isInteger(saved.face) || saved.face < 0 || saved.face > 3 || !Number.isFinite(saved.u) || saved.u < 0 || saved.u > 1
+      || !Number.isInteger(saved.floor) || saved.floor < 0 || saved.floor >= map.buildings[saved.bId].lv
+      || !Number.isInteger(saved.stage) || saved.stage < 1 || saved.stage > 3) continue;
+    const mark = { id: saved.id, bId: saved.bId, face: saved.face, u: Math.max(0.03, Math.min(0.97, saved.u)), floor: saved.floor,
+      stage: saved.stage, damage: Math.max(0, Math.min(100, Number(saved.damage) || 0)), at: 0, hitAt: -99 };
+    wallDamage.set(mark.id, mark);
+    nextWallDamageId = Math.max(nextWallDamageId, mark.id + 1);
+  }
   let projs = [];
   let hazards = [];
   const pickups = [];
@@ -250,6 +260,7 @@
     if (time - mark.hitAt < 0.12) return mark;
     mark.hitAt = time;
     mark.damage = Math.min(100, mark.damage + Math.max(4, strength || 0));
+    if (typeof opts.onWorldChange === 'function') try { opts.onWorldChange(); } catch {}
     const old = mark.stage;
     mark.stage = mark.damage >= 72 ? 3 : mark.damage >= 38 ? 2 : 1;
     if (mark.stage > old) {
@@ -399,6 +410,7 @@
           ai.k = 0; c.vx *= 0.68; c.vy *= 0.68; c.a = Math.atan2(p.y - c.y, p.x - c.x); ai.workT += DT;
           if (ai.workT >= 3.2) {
             wallDamage.delete(mark.id);
+            if (typeof opts.onWorldChange === 'function') try { opts.onWorldChange(); } catch {}
             ev(['wr', mark.id, mark.bId, mark.face, r3(mark.u), mark.floor, r1(p.x), r1(p.y)]);
             leaveService(c, ai);
           }
@@ -1688,6 +1700,49 @@
     path.push([x1, y1]);
     return path;
   }
+  // Vehicle navigation uses a separate static road graph. Pedestrians may cross open land, but cars never route
+  // across lawns, fields or forest; bridges are ordinary ROAD nodes and remain valid shortest-path links.
+  const roadNodes = [], roadAdj = new Map();
+  for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) if (S.tile(map, x, y) === T.ROAD) roadNodes.push(y * map.w + x);
+  for (const idx of roadNodes) {
+    const x = idx % map.w, y = (idx / map.w) | 0, a = [];
+    if (x > 0 && S.tile(map, x - 1, y) === T.ROAD) a.push(idx - 1);
+    if (x + 1 < map.w && S.tile(map, x + 1, y) === T.ROAD) a.push(idx + 1);
+    if (y > 0 && S.tile(map, x, y - 1) === T.ROAD) a.push(idx - map.w);
+    if (y + 1 < map.h && S.tile(map, x, y + 1) === T.ROAD) a.push(idx + map.w);
+    roadAdj.set(idx, a);
+  }
+  function nearestRoad(x, y) {
+    let best = -1, bd = Infinity;
+    const tx = x / TILE, ty = y / TILE;
+    for (const idx of roadNodes) {
+      const dx = (idx % map.w + 0.5) - tx, dy = ((idx / map.w | 0) + 0.5) - ty, d = dx * dx + dy * dy;
+      if (d < bd) { bd = d; best = idx; }
+    }
+    return best;
+  }
+  function findRoadPath(x0, y0, x1, y1) {
+    const start = nearestRoad(x0, y0), goal = nearestRoad(x1, y1);
+    if (start < 0 || goal < 0) return null;
+    const prev = new Int32Array(map.w * map.h).fill(-1), q = new Int32Array(roadNodes.length);
+    let h = 0, t = 0; prev[start] = start; q[t++] = start;
+    while (h < t) {
+      const c = q[h++]; if (c === goal) break;
+      for (const n of roadAdj.get(c) || []) if (prev[n] === -1) { prev[n] = c; q[t++] = n; }
+    }
+    if (prev[goal] === -1) return null;
+    const path = [];
+    for (let c = goal; c !== start; c = prev[c]) path.push([(c % map.w + 0.5) * TILE, (((c / map.w) | 0) + 0.5) * TILE]);
+    if (start !== goal) path.push([(start % map.w + 0.5) * TILE, (((start / map.w) | 0) + 0.5) * TILE]);
+    path.reverse();
+    if (!path.length) path.push([(goal % map.w + 0.5) * TILE, (((goal / map.w) | 0) + 0.5) * TILE]);
+    return path;
+  }
+  function roadLine(x0, y0, x1, y1) {
+    const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 16);
+    for (let i = 0; i <= n; i++) if (S.tileW(map, x0 + (x1 - x0) * i / Math.max(1, n), y0 + (y1 - y0) * i / Math.max(1, n)) !== T.ROAD) return false;
+    return true;
+  }
   // Bots race: on GO they run for a car (the grid cars are right behind the line), then drive the course, following a
   // path over the street grid to the next checkpoint. Skill sets how hard they push. Out of the car, or stuck, they
   // sort themselves out; once the race is over they go back to fighting.
@@ -1719,16 +1774,17 @@
     const C = S.carStats(c), v = Math.hypot(c.vx, c.vy);
     b.rpT = (b.rpT || 0) - DT;
     if (!b.rpath || b.rpT <= 0 || Math.hypot(gx - b.rpGoal[0], gy - b.rpGoal[1]) > 128) {
-      b.rpath = findPath(c.x, c.y, gx, gy); b.rpi = 0; b.rpGoal = [gx, gy]; b.rpT = ram ? 0.8 : 1.5;
+      b.rpath = findRoadPath(c.x, c.y, gx, gy); b.rpi = 0; b.rpGoal = [gx, gy]; b.rpT = ram ? 0.8 : 1.5;
     }
-    let tx = gx, ty = gy, charge = false;
+    if (!b.rpath || !b.rpath.length) { b.lastK = 0; return 0; }
+    let tx = b.rpath[b.rpath.length - 1][0], ty = b.rpath[b.rpath.length - 1][1], charge = false;
     const dGoal = Math.hypot(gx - c.x, gy - c.y);
-    if (ram && dGoal < 380 && S.los(map, c.x, c.y, gx, gy)) charge = true;
-    else if (b.rpath && b.rpi < b.rpath.length) {
+    if (ram && dGoal < 380 && S.tileW(map, gx, gy) === T.ROAD && roadLine(c.x, c.y, gx, gy)) charge = true;
+    else if (b.rpi < b.rpath.length) {
       // aim for the furthest of the next few path points the car can see
       while (b.rpi < b.rpath.length && Math.hypot(b.rpath[b.rpi][0] - c.x, b.rpath[b.rpi][1] - c.y) < 70) b.rpi++;
       let j = b.rpi;
-      for (let n = b.rpi + 1; n < Math.min(b.rpath.length, b.rpi + 5); n++) if (S.los(map, c.x, c.y, b.rpath[n][0], b.rpath[n][1])) j = n; else break;
+      for (let n = b.rpi + 1; n < Math.min(b.rpath.length, b.rpi + 5); n++) if (roadLine(c.x, c.y, b.rpath[n][0], b.rpath[n][1])) j = n; else break;
       if (j < b.rpath.length) [tx, ty] = b.rpath[j];
     }
     const da = S.angDiff(Math.atan2(ty - c.y, tx - c.x), c.a), dist = Math.hypot(tx - c.x, ty - c.y);
@@ -2264,6 +2320,9 @@
   // Crimes raise your wanted level; up to four increasingly fast-response cops come after the hottest target.
   // Stay out of their sight long enough and they lose interest.
   const npcs = new Map();
+  // Ambient civilians and unowned gang members are parked in a chunk-indexed sleep set outside every player's
+  // interest radius. Their lightweight 1 Hz wander keeps them alive without paying the full 60 Hz AI cost.
+  const sleepingNpcs = new Map();
   let POLICE = opts.police !== undefined ? !!opts.police : true;
   // a player who touches nothing for this long goes back to the start page (0: never)
   const IDLE_KICK = +opts.idle || 0; // the Node server sets it (IDLE, 60 s); a room's players each time themselves out
@@ -2322,11 +2381,49 @@
       return;
     }
   }
+  const npcChunkKey = (x, y) => `${Math.floor(x / (S.CHUNK_TILES * TILE))},${Math.floor(y / (S.CHUNK_TILES * TILE))}`;
+  function parkNpc(n) {
+    npcs.delete(n.id); n.sleepT = time; const k = npcChunkKey(n.x, n.y);
+    let list = sleepingNpcs.get(k); if (!list) sleepingNpcs.set(k, list = []); list.push(n);
+  }
+  function wakeNpcs() {
+    const active = [...players.values()].filter((p) => p.alive);
+    if (!active.length) return;
+    for (const [key, list] of sleepingNpcs) {
+      if (!list.some((n) => active.some((p) => Math.hypot(p.ped.x - n.x, p.ped.y - n.y) < 2200))) continue;
+      sleepingNpcs.delete(key);
+      for (const n of list) { n.sleepT = 0; n.repath = 0; npcs.set(n.id, n); }
+    }
+  }
+  function simulateSleepingNpcs() {
+    const next = new Map();
+    for (const list of sleepingNpcs.values()) for (const n of list) {
+      if (time - (n.sleepT || 0) >= 1) {
+        n.sleepT = time;
+        // Low-cost deterministic stroll: one simple waypoint choice per second, then a slow collision-aware step.
+        if (!n.parkNext || Math.hypot(n.parkNext.x - n.x, n.parkNext.y - n.y) < 24) {
+          const [tx, ty] = [Math.floor(n.x / TILE), Math.floor(n.y / TILE)], options = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => [T.PAVE, T.GRASS, T.ROAD, T.FIELD].includes(S.tile(map, tx + dx, ty + dy)));
+          if (options.length) {
+            const [dx, dy] = options[(n.id + Math.floor(time) + (tx * 31 + ty * 17)) % options.length];
+            n.parkNext = { x: (tx + dx + 0.5) * TILE, y: (ty + dy + 0.5) * TILE };
+          }
+        }
+        if (n.parkNext) {
+          const dx = n.parkNext.x - n.x, dy = n.parkNext.y - n.y, d = Math.hypot(dx, dy), step = Math.min(d, 48);
+          if (d > 0) { const nx = n.x + dx / d * step, ny = n.y + dy / d * step; if (S.tileW(map, nx, ny) !== T.WATER && S.tileW(map, nx, ny) !== T.BUILD) { n.x = nx; n.y = ny; } else n.parkNext = null; }
+        }
+      }
+      const key = npcChunkKey(n.x, n.y), group = next.get(key) || [];
+      group.push(n); next.set(key, group);
+    }
+    sleepingNpcs.clear();
+    for (const [key, list] of next) sleepingNpcs.set(key, list);
+  }
   function pickWay(n, panic) {
     const tx = Math.floor(n.x / TILE), ty = Math.floor(n.y / TILE), opt = [];
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const t = S.tile(map, tx + dx, ty + dy);
-      if (!(t === T.PAVE || t === T.GRASS || (panic && t === T.ROAD))) continue;
+      if (!(t === T.PAVE || t === T.GRASS || t === T.FIELD || (panic && t === T.ROAD))) continue;
       let sc = rand();
       if (panic) sc = Math.hypot((tx + dx + 0.5) * TILE - n.fx, (ty + dy + 0.5) * TILE - n.fy) + rand() * 40;
       else { if (dx === n.dx && dy === n.dy) sc += 1.5; if (dx === -n.dx && dy === -n.dy) sc -= 2; }
@@ -2728,14 +2825,36 @@
       }
     }
   }
+  function constrainTrafficToRoads() {
+    for (const c of cars.values()) {
+      if (!c.ai || c.dead || c.ai.swerve > 0) continue; // passing deliberately uses the opposite lane, never clamp its maneuver
+      const tx = Math.floor(c.x / TILE), ty = Math.floor(c.y / TILE);
+      let best = null, bd = Infinity;
+      for (let y = ty - 2; y <= ty + 2; y++) for (let x = tx - 2; x <= tx + 2; x++) {
+        if (S.tile(map, x, y) !== T.ROAD) continue;
+        const px = Math.max(x * TILE + 1, Math.min((x + 1) * TILE - 1, c.x));
+        const py = Math.max(y * TILE + 1, Math.min((y + 1) * TILE - 1, c.y));
+        const dx = px - c.x, dy = py - c.y, d = dx * dx + dy * dy;
+        if (d < bd) { bd = d; best = [px, py, dx, dy]; }
+      }
+      if (!best || bd <= 16.5 * 16.5) continue;
+      const [x, y, dx, dy] = best;
+      c.x = x; c.y = y;
+      if (dx * c.vx < 0) c.vx *= 0.45;
+      if (dy * c.vy < 0) c.vy *= 0.45;
+    }
+  }
   function stepNpcs() {
+    wakeNpcs();
+    if (tick % 60 === 0) simulateSleepingNpcs();
     let peds = 0;
     let gang = 0;
     for (const n of npcs.values()) { if (n.kind === 0) peds++; else if (n.kind === 2 && !n.owner) gang++; }
+    for (const list of sleepingNpcs.values()) for (const n of list) { if (n.kind === 0) peds++; else if (n.kind === 2 && !n.owner) gang++; }
     if (peds < MAXPEDS && tick % 15 === 0) spawnPed();
     if (MAXPEDS > 0 && gang < GANG_MAX && tick % 40 === 7) spawnGang();
     for (const n of [...npcs.values()]) {
-      if ((n.kind === 0 || (n.kind === 2 && !n.owner)) && !nearAnyone(n.x, n.y, 1500)) { npcs.delete(n.id); continue; }
+      if ((n.kind === 0 || (n.kind === 2 && !n.owner)) && !nearAnyone(n.x, n.y, 2600)) { parkNpc(n); continue; }
       if (n.fire > 0) { n.fire -= DT; damageNpc(n, 26 * DT, n.fireBy, 22); if (!npcs.has(n.id)) continue; }
       if (n.duel) { n.mv = 0; continue; }
       n.swim = S.tileW(map, n.x, n.y) === T.WATER; // in the water people swim (and a swimming cop can't shoot)
@@ -2911,6 +3030,7 @@
 
     stepNpcs();
     collide();
+    constrainTrafficToRoads();
     stepProjectiles();
     stepHazards();
     stepPickups();
@@ -3371,7 +3491,7 @@
       g.br = [];
       for (const b of brawls.values()) { const row = [b.id, r1(b.x), r1(b.y), b.r, b.car, Math.max(0, Math.ceil(BR.TIME - (time - b.t0)))]; for (const m of b.m.values()) row.push(m.p.id, Math.round(m.hp), m.st); g.br.push(row); }
     }
-    const wd = [...wallDamage.values()].map((q) => [q.id, q.bId, q.face, r3(q.u), q.floor, q.stage]);
+    const wd = [...wallDamage.values()].map((q) => [q.id, q.bId, q.face, r3(q.u), q.floor, q.stage, Math.max(0, Math.min(100, Math.round(q.damage || 0)))]);
     const base = { t: 's', tm: Math.round(time * 1000), P, C, PR, N, wd, pk: pickups.map((p) => (p.active ? 1 : 0)).join(''), ev: events, g };
     if (tick % 30 === 0) base.sb = [...players.values()].map((p) => [p.id, p.frags, p.deaths, p.score, p.ping || 0, p.story ? p.story.mission : 0, p.story ? S.STORY.phaseCode(p.story.phase) : 0, p.story ? S.STORY.statusCode(p.story.status) : 0, p.story ? p.story.revision : 0]);
     // full-precision personal state for every human (used by local senders and the room host)
@@ -3415,7 +3535,7 @@
       message(m) {
         if (!m || typeof m !== 'object') return;
         if (m.t === 'j' && !p) {
-          const name = String(m.n || 'Player').replace(/[^\w \-.!?]/g, '').slice(0, 16) || 'Player';
+          const name = String(m.n || 'Player').replace(/[^\p{L}\p{M}\p{N} \-.!?']/gu, '').slice(0, 16) || 'Player';
           const color = S.PLAYER_COLORS.includes(m.c) ? m.c : S.PLAYER_COLORS[0];
           const restoreStory = !storyRun && m.carry && m.carry.story;
           p = newPlayer(name, color, false);
@@ -3487,10 +3607,12 @@
 
   return {
     map, seed: SEED, players, cars, duels, npcs, connect, advance, step,
+    _sleepingNpcs() { return [...sleepingNpcs.values()].flat(); },
     get time() { return time; },
     setBots(n) { FILL_BOTS = Math.max(0, Math.min(8, n | 0)); syncBots(); },
     setSkill(n) { BOT_SKILL = Math.max(1, Math.min(5, n | 0 || 3)); },
     botInfo() { return { b: FILL_BOTS, k: BOT_SKILL }; },
+    _roadPath(x0, y0, x1, y1) { return findRoadPath(x0, y0, x1, y1); },
     // for tests: start a fist fight between two players over the nearest free car
     get brawls() { return brawls; },
     get wallDamage() { return wallDamage; },

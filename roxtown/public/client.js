@@ -50,8 +50,16 @@
   const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
   const tr = (s, vars) => window.CC_I18N ? window.CC_I18N.t(s, vars) : String(s);
   const localizedText = (s) => window.CC_I18N ? window.CC_I18N.text(s) : String(s);
+  const telegramApp = window.Telegram && window.Telegram.WebApp;
+  if (telegramApp) try {
+    telegramApp.ready(); telegramApp.expand();
+    telegramApp.setHeaderColor('#0e0b14'); telegramApp.setBackgroundColor('#0e0b14');
+  } catch {}
+  // Telegram's initDataUnsafe is only a display-name convenience; it is never treated as authenticated identity.
+  const telegramUser = telegramApp && telegramApp.initDataUnsafe && telegramApp.initDataUnsafe.user;
+  const telegramName = telegramUser ? [telegramUser.first_name, telegramUser.last_name].filter((part) => typeof part === 'string').join(' ').replace(/[^\p{L}\p{M}\p{N} _.!?'-]/gu, '').slice(0, 16) : '';
   const nameEl = document.getElementById('name');
-  nameEl.value = store.get('cc_name') || '';
+  nameEl.value = store.get('cc_name') || telegramName;
   // a colour of your own, picked at random each time you start
   let myColor = S.PLAYER_COLORS[Math.floor(Math.random() * S.PLAYER_COLORS.length)];
   const ctrlMode = 'tank'; // classic: Left/Right turn, Up walks forward
@@ -60,7 +68,7 @@
     if (ib && ke) ib.onclick = () => { ke.hidden = !ke.hidden; ib.textContent = tr('⌨ HOW TO PLAY ▸').replace('▸', ke.hidden ? '▸' : '▾'); ib.setAttribute('aria-expanded', String(!ke.hidden)); }; }
   // FULLSCREEN: request it directly from the player's click/tap (browsers reject scripted requests without a gesture).
   // Escape exits; optional keyboard locking is best-effort and never blocks fullscreen itself.
-  let fsMode = store.get('cc_fs') || 'full';
+  let fsMode = store.get('cc_fs') || (telegramApp ? 'win' : 'full');
   if (fsMode !== 'full' && fsMode !== 'win') fsMode = 'full';
   const fsEl = document.getElementById('fssel');
   const fullElement = () => document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement || null;
@@ -1199,6 +1207,21 @@
       }
       [tl(tx, ty - 1), tl(tx + 1, ty), tl(tx, ty + 1), tl(tx - 1, ty)].forEach((nt, s) => {
         if (nt !== T.MARSH) { g.fillStyle = 'rgba(34,46,35,.65)'; if (s === 0) g.fillRect(px, py, 64, 3); else if (s === 1) g.fillRect(px + 61, py, 3, 64); else if (s === 2) g.fillRect(px, py + 61, 64, 3); else g.fillRect(px, py, 3, 64); }
+      });
+    } else if (t === T.FIELD) {
+      g.fillStyle = '#887844'; g.fillRect(px, py, 64, 64);
+      speck(45, ['rgba(38,47,26,.18)', 'rgba(222,195,108,.18)', 'rgba(50,60,29,.2)']);
+      g.strokeStyle = 'rgba(205,181,102,.7)'; g.lineWidth = 1.2;
+      for (let r = 0; r < 5; r++) {
+        const y = py + 9 + r * 11 + R() * 2;
+        g.beginPath(); g.moveTo(px + 3, y + R() * 2);
+        for (let x = 12; x <= 64; x += 12) g.lineTo(px + x, y + R() * 3 - 1.5);
+        g.stroke();
+      }
+      g.fillStyle = 'rgba(45,54,30,.32)';
+      for (let i = 0; i < 5; i++) { const x = px + 7 + R() * 50, y = py + 7 + R() * 50; g.fillRect(x, y, 2, 5); g.fillRect(x - 1, y + 1, 4, 1); }
+      [tl(tx, ty - 1), tl(tx + 1, ty), tl(tx, ty + 1), tl(tx - 1, ty)].forEach((nt, s) => {
+        if (nt !== T.FIELD) { g.fillStyle = 'rgba(79,67,37,.6)'; if (s === 0) g.fillRect(px, py, 64, 3); else if (s === 1) g.fillRect(px + 61, py, 3, 64); else if (s === 2) g.fillRect(px, py + 61, 64, 3); else g.fillRect(px, py, 3, 64); }
       });
     } else if (t === T.GRASS) {
       g.fillStyle = '#4b7d33'; g.fillRect(px, py, 64, 64);
@@ -3539,7 +3562,7 @@
     cityMapLayout = { x: x0, y: y0, tilePx };
     const colors = {
       [T.WATER]: '#173b52', [T.BUILD]: '#393c47', [T.PAVE]: '#88887e', [T.ROAD]: '#4b4e55',
-      [T.FOREST]: '#24482e', [T.MARSH]: '#46533a', [T.GRASS]: '#63764a',
+      [T.FOREST]: '#24482e', [T.MARSH]: '#46533a', [T.GRASS]: '#63764a', [T.FIELD]: '#887844',
     };
     for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) {
       g.fillStyle = colors[map.tiles[y * map.w + x]] || '#111820';

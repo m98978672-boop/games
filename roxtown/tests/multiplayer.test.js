@@ -112,6 +112,7 @@ async function stopProcess(child) {
     assert.match(html, /CC_SERVER_TRANSPORT = true;/, 'Node-served page should enable the RoxTown WebSocket transport');
     assert.match(html, /shared\/story\.js/, 'the Node-served page should load the story module');
     assert.match(await getAsset(port, 'story.js'), /S\.STORY/, 'the Node server should route the shared story module');
+    assert.match(await getAsset(port, 'world-transfer.js'), /decodeWallDamage/, 'the Node server should serve the artifact handoff codec');
 
     const url = `ws://127.0.0.1:${port}/`;
     const first = await openSocket(url); sockets.push(first);
@@ -126,11 +127,11 @@ async function stopProcess(child) {
     const second = await openSocket(url); sockets.push(second);
     const secondWorldPromise = nextMessage(second, (m) => m.t === 'w', 'second player world');
     const secondRosterPromise = nextMessage(second, (m) => m.t === 'r' && m.l.length === 2, 'second player roster');
-    second.send(JSON.stringify({ t: 'j', n: 'ArenaTwo', c: 1, o: { ms: 1, is: 0, b: 0, k: 3 } }));
+    second.send(JSON.stringify({ t: 'j', n: 'Ёжик', c: 1, o: { ms: 1, is: 0, b: 0, k: 3 } }));
     const [sharedRoster, secondWorld] = await Promise.all([firstSharedRosterPromise, secondWorldPromise]);
     await secondRosterPromise;
     assert.notEqual(secondWorld.id, firstWorld.id, 'each connected player should get a unique ID');
-    assert.deepEqual(sharedRoster.l.map((row) => row[1]).sort(), ['ArenaOne', 'ArenaTwo']);
+    assert.deepEqual(sharedRoster.l.map((row) => row[1]).sort(), ['ArenaOne', 'Ёжик']);
 
     const snapshotPromise = nextMessage(second, (m) => m.t === 's', 'shared world snapshot');
     const pongPromise = nextMessage(first, (m) => m.t === 'po' && m.c === 12345, 'WebSocket ping response');

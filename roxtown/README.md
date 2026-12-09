@@ -11,13 +11,14 @@
 - The default game is **free roam** with no match timer; the existing frag/time deathmatch is retained and can be enabled on the Node server with `MODE=deathmatch`. Story is an optional, room-wide three-mission co-op chain—find the safehouse, get a fresh paint job at a chop shop, then recruit a gang member. Either online player can advance or complete the shared objective; mission state is carried with the existing room handoff. A short cinematic leads into it: use **START STORY** or **FREE ROAM**, or press Esc to skip the intro.
 - Press **G** or use **CITY MAP** for an overview of streets, waterways, the co-op players and the active mission targets; **G** or Esc closes it. The camera starts 15% closer than before; zoom can be changed with **+ / −**, the mouse wheel, or the on-screen controls and is remembered in this browser. The mobile MENU control has moved slightly.
 - The city keeps its forest and marsh outskirts with tree collisions and terrain handling. Waterfront road ends now read as designed termini, with stop bars and reflective barricade caps; bridge crossings and optional jump ramps remain. On two-river maps, the side channel now joins the main canal between streets, leaving a real bridge on the nearest crossing instead of an exposed road end. Car-jump crates are no longer placed; ordinary weapon, health, armour, power-up and non-jump car-weapon pickups remain. Spawn/safehouse placement is restricted to the walkable connected city.
-- `npm test` checks the 20 UI locales, the shared co-op mission chain, both game modes, pickup scope, connected maps and road-end markers, plus two real WebSocket clients against a local RoxTown server. `npm run build:artifact` builds the self-contained artifact including the story module and existing English/Russian voice assets.
+- The GTR extension adds a seeded mainland of fields, marsh, forest, villages and road-linked bridge approaches while keeping the original city bounds, traffic routing and city RNG stream stable. Shoreline lots are replaced without reshuffling unrelated city features; AI traffic stays on asphalt except while passing.
+- `npm test` checks the 20 UI locales, the shared co-op mission chain, both game modes, pickup scope, connected maps and road-end markers, world-save/reload and artifact-room handoff state, the Telegram bot adapter (mocked API), plus real WebSocket clients against a local RoxTown server. `npm run build:artifact` builds the self-contained artifact including the story module and existing English/Russian voice assets.
 
 ### Multiplayer transport and static hosting
 
-RoxTown's approved multiplayer transports are the game's own Node.js/WebSocket server and, when published with the required capability, the artifact room (`claude.use('room')`). No Rat City/GTR Supabase project or adapter is used. A plain static-hosted page has no WebSocket server or artifact room capability, so it enters solo mode and hides the online/invite controls instead of suggesting that static hosting can provide multiplayer. For public multiplayer, run `npm start` on a Node 18+ host and send players that server's URL; see [Hosting it for friends over the internet](#hosting-it-for-friends-over-the-internet).
+RoxTown's multiplayer transports are the game's own Node.js/WebSocket server and, when published with the required capability, the artifact room (`claude.use('room')`). RoxTown does not use a Supabase Realtime adapter. The optional Telegram Mini App bot simply launches the same HTTPS-hosted game; multiplayer still runs through that host's WebSocket server. A plain static-hosted page has no WebSocket server or artifact room capability, so it enters solo mode and hides the online/invite controls instead of suggesting that static hosting can provide multiplayer. For public multiplayer, run `npm start` on a Node 18+ host and send players that server's URL; see [Hosting it for friends over the internet](#hosting-it-for-friends-over-the-internet).
 
-A top-down multiplayer crime sandbox for the browser, in the spirit of GTA2's deathmatch: overhead camera with leaning buildings, car-jacking, crates, frags and a lot of explosions. Play it with friends over a small Node.js server, or alone against bots. All art and sound effects are generated in code; the only external assets are the generated voice clips.
+A top-down multiplayer crime sandbox for the browser, in the spirit of GTA2's deathmatch: overhead camera with leaning buildings, car-jacking, crates, frags and a lot of explosions. Play it with friends over a small Node.js server, or alone against bots. All art and sound effects are generated in code; external runtime assets are the generated voice clips and Telegram's official Web App SDK for Mini App support.
 
 ![RoxTown Carnage: a bus with a mounted gun downtown, bots fighting in the street](docs/screenshot.png)
 
@@ -43,11 +44,17 @@ The server version is much snappier than the artifact room: everyone talks strai
 - **cPanel web hosting with "Setup Node.js App":** upload and extract the folder outside `public_html`, create a Node.js app (Node 18+, startup file `server.js`, application root = that folder, URL = a subdomain or a path like `/roxtown`), press *Run NPM Install*, then *Restart*. The game works at the site root or under a sub-folder. On hosts that run Node apps through CloudLinux Passenger (DirectAdmin, many cPanel hosts), the panel writes an `.htaccess` into the app folder; it's lost if the folder is deleted or replaced, and the game URL then answers 403 Forbidden. `.htaccess.example` shows what it looks like: copy it to `.htaccess` with your own paths (the panel shows them). To update, copy the new files over the old ones (keep `.htaccess`) and click *Restart*. The start screen shows the version number, so you can see the update arrived. If the page stays on CONNECTING…, the host isn't passing WebSockets through: ask them to enable WebSockets for Node.js apps.
 - **Same network (LAN party):** `http://<your-ip>:8080`, near-zero lag.
 
+### Persistent map saves and server migration
+
+The Node server writes `world-save.json` atomically. It keeps the current map seed, size, island count and up to 28 chunk-grouped damaged-wall marks, then restores them after a restart when the save's map version still matches. By default the file lives beside `server.js`; set `WORLD_SAVE_PATH` to a mounted persistent-volume path if the host's application directory is ephemeral. For a one-time move to another machine, stop the old server and copy this file to the new server (or set both to the same mounted file path with only one server process writing it).
+
+This is world persistence, not a distributed simulation: one Node process remains authoritative. Copying the save preserves the generated map and wall damage, but live connections, player positions, moving vehicles and NPCs do not migrate between Node servers. The separate artifact-room host handoff carries seed/options, scores, story progress and wall damage; moving cars and NPCs are rebuilt there.
+
 ## Play it as a claude.ai artifact (no server)
 
 `node build-artifact.js` builds `dist/crosstown-artifact.html`, a single self-contained page. Published as an artifact with the `room` capability, it runs the whole game in the browser:
 
-- **Online room:** everyone with the artifact open shares one city. The first player's page runs the game (the host). The others send their inputs through room presence and draw the host's snapshots, compressed to fit the 4 KiB presence limit. If the host leaves or hides their tab, another player takes over, keeping scores and the match clock. The city's cars reset when this happens.
+- **Online room:** everyone with the artifact open shares one city. The first player's page runs the game (the host). The others send their inputs through room presence and draw the host's snapshots, compressed to fit the 4 KiB presence limit. If the host leaves or hides their tab, another player takes over, keeping scores, story progress, map seed/options and damaged-wall state. Moving cars and NPCs are rebuilt on takeover.
 - **Solo:** you against bots, entirely in your page. Used automatically when online play isn't available, for example through a public link.
 
 The lobby also picks the map size (small, medium or large) and islands (none, one or two). The host is settled on the start screen, before anyone hits the streets: while nobody is playing, whoever has been on the start screen longest is the host and picks the city, and everyone else sees those choices locked (the status line says who is hosting). Whoever hits the streets first builds the host's city. Once a city is running, the start screen shows its options, locked, and you join it. This works the same in an online room and on the server, and the city stays the same if another player takes over as host.
@@ -62,6 +69,7 @@ The start screen has the same city options as the artifact: bots off or on (one 
 | Variable | Default | What it does |
 |---|---|---|
 | `PORT` | `8080` | HTTP/WebSocket port |
+| `WORLD_SAVE_PATH` | `world-save.json` beside `server.js` | Optional persistent save-file path; use a writable mounted volume when the app directory is ephemeral |
 | `MODE` | `free-roam` | `free-roam` (default, un-timed) or `deathmatch` (legacy frag/time match) |
 | `BOTS` | `0` | How many bots play while at least one person is in (`0` = no bots; change it in the game from the Esc menu) |
 | `FRAGS` | `10` | Frag limit when `MODE=deathmatch` |
@@ -80,6 +88,14 @@ The start screen has the same city options as the artifact: bots off or on (one 
 Example: `BOTS=6 FRAGS=30 SEED=4242 MAP_SIZE=large ISLANDS=2 npm start`
 
 **Phone alerts:** when someone joins an empty city, the server pings the Worms Rox! relay, which sends a push notification through [ntfy](https://ntfy.sh) to everyone subscribed to the topic `roxtown-carnage` (Worms Rox! uses `worms-rox`) in the free ntfy app. The start screen tells players the topic names. To test, open the game with `?testntfy` on the address (e.g. `…/games/crosstown/?testntfy`): joining then sends an alert straight away, skipping the 15-minute wait (the relay still allows only one test alert every 20 seconds). There's at most one alert every 15 minutes. Only the Node server sends alerts, not the claude.ai artifact.
+
+**Telegram Mini App bot (optional):** run the HTTPS-hosted game server, then start a separate bot poller with a BotFather token and the public HTTPS URL of that game:
+
+```bash
+TELEGRAM_BOT_TOKEN='your-token-from-BotFather' TELEGRAM_GAME_URL='https://your-host.example/roxtown/' npm run telegram:bot
+```
+
+The bot sets `/start`, `/play` and `/help`, adds a Telegram menu button, and replies with a Web App launch button in private chats. These commands and the menu button are changed for the whole bot, so use a dedicated BotFather token unless you deliberately want to repurpose an existing bot. The game calls Telegram's Web App `ready()`/`expand()` and uses the Telegram profile name only as a suggested display name; it is not an authenticated identity. The bot token stays in the process environment and must never be put in client files or Git. This poller cannot run at the same time as a webhook or another poller for the same bot; it fails closed rather than deleting an existing webhook. It only launches the game—the game server remains the multiplayer authority.
 
 ## Controls
 

@@ -6,6 +6,9 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const root = path.join(__dirname, '..');
+const transferContext = {};
+vm.runInNewContext(fs.readFileSync(path.join(root, 'shared/world-transfer.js'), 'utf8'), transferContext);
+assert.equal(typeof transferContext.WorldTransfer.decodeWallDamage, 'function', 'the browser-loaded transfer codec should expose its API without CommonJS');
 const errors = [];
 const saved = new Map();
 const textNode = { nodeValue: 'JOIN THE CITY', parentElement: { closest: () => null } };
@@ -166,8 +169,10 @@ assert.match(mapSource, /S\.REPAIR = 14/);
 assert.match(clientSource, /function spawnVehicleDamageFx\(/, 'vehicle damage should throw detachable parts');
 assert.match(clientSource, /function spawnWallDamageFx\(/, 'building hits should throw masonry and rooftop details');
 assert.match(clientSource, /ROX FIX/, 'repair vans should be visibly branded');
-assert.match(roomSource, /wd: \(h\.WD \|\| \[\]\)/, 'room clients should receive the host wall-damage table');
-assert.match(roomSource, /if \(snap\.wd && snap\.wd\.length\) h\.WD/, 'room hosts should serialize authoritative wall-damage state');
+assert.match(roomSource, /wd: WorldTransfer\.decodeWallDamage\(h\.WD \|\| \[\]\)/, 'room clients should receive the host wall-damage table');
+assert.match(roomSource, /if \(snap\.wd && snap\.wd\.length\) h\.WD = WorldTransfer\.encodeWallDamage\(snap\.wd\)/, 'room hosts should serialize authoritative wall state compactly');
+assert.match(roomSource, /wallDamage: WorldTransfer\.decodeWallDamage\(h\.WD \|\| \[\]\)/, 'room clients should retain wall state in the handoff snapshot');
+assert.match(roomSource, /wallDamage: cr \? cr\.wallDamage : \[\]/, 'a new room host should restore wall damage before simulation starts');
 assert.match(mapSource, /riverEndAt: new Map\(riverEnds/);
 assert.match(roomSource, /carry: H\.carryOf\(myPeer\)/, 'host handoffs must retain the existing serialized story carry-over');
 assert.match(clientSource, /map\.storySafehouse/);
@@ -176,9 +181,17 @@ assert.match(roomSource, /me\.story =/, 'the online room must restore story stat
 assert.match(roomSource, /S\.STORY\.statusFromCode/);
 assert.match(mainHtml, /id="mAnnouncer"/);
 assert.match(publicHtml, /id="mAnnouncer"/);
+assert.match(mainHtml, /telegram-web-app\.js/);
+assert.match(publicHtml, /telegram-web-app\.js/);
+assert.match(clientSource, /telegramApp\.ready\(\)/);
+assert.match(clientSource, /telegramApp\.expand\(\)/);
+assert.match(clientSource, /telegramUser\.first_name/);
 assert.doesNotMatch(`${mainHtml}\n${publicHtml}\n${roomSource}`, /supabase-room|CC_SUPABASE_ROOM|cuhfnzgytndyntpbnbda/i);
 assert.equal(fs.existsSync(path.join(root, 'public/supabase-room.js')), false, 'no unapproved room adapter should remain');
 assert.match(roomSource, /window\.claude\.use\('room'\)/, 'artifact rooms must use the built-in artifact capability only');
+assert.match(mainHtml, /shared\/world-transfer\.js/);
+assert.match(publicHtml, /shared\/world-transfer\.js/);
+assert.match(fs.readFileSync(path.join(root, 'build-artifact.js'), 'utf8'), /shared\/world-transfer\.js/);
 assert.doesNotMatch(roomSource, /CC_SUPABASE_ROOM/);
 assert.match(clientSource, /cc_announcer/);
 assert.doesNotMatch(clientSource, /SpeechSynthesisUtterance|speechSynthesis/, 'voice audio must not fall back to browser-generated speech');
@@ -193,5 +206,6 @@ assert.match(clientSource, /esc\(tr\('BOT'\)\)/, 'the HTML scoreboard bot label 
 assert.match(clientSource, /s = localizedText\(s\)/, 'canvas HUD strings should use the localization catalog');
 assert.match(clientSource, /requestFullscreen/);
 assert.match(fs.readFileSync(path.join(root, 'build-artifact.js'), 'utf8'), /public\/i18n\.js/);
+assert.match(fs.readFileSync(path.join(root, 'build-artifact.js'), 'utf8'), /telegram-web-app\.js/);
 
 console.log(`RoxTown UI smoke test passed (${i18n.languages.length} locales, no Supabase room wiring).`);
