@@ -134,6 +134,7 @@ const roomSource = fs.readFileSync(path.join(root, 'public/room.js'), 'utf8');
 const clientSource = fs.readFileSync(path.join(root, 'public/client.js'), 'utf8');
 const gameSource = fs.readFileSync(path.join(root, 'shared/game.js'), 'utf8');
 const mapSource = fs.readFileSync(path.join(root, 'shared/shared.js'), 'utf8');
+const artifactBuildSource = fs.readFileSync(path.join(root, 'build-artifact.js'), 'utf8');
 assert.match(mainHtml, /public\/i18n\.js/);
 assert.match(publicHtml, /i18n\.js/);
 assert.match(mainHtml, /shared\/story\.js/);
@@ -162,6 +163,31 @@ assert.match(clientSource, /addEventListener\('resize', layout/, 'touch controls
 assert.match(clientSource, /function setTouchFight\(/, 'touch controls should relayout when fist-fight mode starts or ends');
 assert.match(clientSource, /txt\('SCORE'/, 'the score counter should have an explicit HUD label');
 assert.match(clientSource, /function drawCityMapLabel\(/, 'the city map should show district and settlement labels');
+assert.match(clientSource, /function drawRoadDetail\(/, 'roads should have small deterministic surface details');
+assert.match(clientSource, /S\.roadDetailAt\(map, tx, ty\)/, 'street dressing should be generated from the seeded tile without changing the world');
+assert.match(mapSource, /S\.roadSurfaceAt = /, 'street corridors should receive deterministic cosmetic road surfaces');
+assert.match(clientSource, /S\.roadSurfaceAt\(map, tx, ty\)/, 'the renderer should distinguish asphalt, worn streets, concrete, and bridge decks');
+assert.match(clientSource, /function buildVisibleChunks\(/, 'visible map chunks should rasterize progressively instead of blocking on first use');
+assert.match(clientSource, /MAP_BUILD_BUDGET_MS/, 'map chunk rasterization should be limited to a small per-frame budget');
+assert.match(clientSource, /function viewportSize\(/, 'canvas sizing should follow the dynamic mobile viewport');
+assert.match(clientSource, /function safeInsets\(/, 'the HUD and touch controls should account for display cutouts');
+assert.match(clientSource, /toLocaleString\('ru-RU'\)/, 'the wallet-style score should group large values clearly');
+assert.match(clientSource, /fillText\('₽'/, 'the wallet-style score should show the ruble sign');
+assert.match(clientSource, /touchControlsTopCss \* DPR - cardH - 8 \* u/, 'the story toast should keep clear of touch controls');
+assert.match(clientSource, /const statusX = touchUi \? W \/ 2 : W - pad/, 'mobile connection status should remain visible between HUD and touch control edges');
+assert.match(clientSource, /buckled = impact && level >= 3/, 'severe vehicle impacts should render visibly distinct buckled-panel damage');
+assert.match(clientSource, /chipped = variant >= 7 && variant <= 8/, 'vehicle hits should render visibly distinct chipped-paint damage');
+assert.match(gameSource, /\? \[3, 4\]/, 'impact damage should select distinct dent variants');
+for (const html of [mainHtml, publicHtml]) {
+  assert.match(html, /viewport-fit=cover/);
+  assert.match(html, /--safe-top:env\(safe-area-inset-top/);
+  assert.match(html, /min-height:100dvh/);
+  assert.match(html, /#game-tools \{ position:fixed; z-index:4; top:calc\(max\(112px,22vh\)/, 'map controls should stay below the upper-left score HUD on touch screens');
+  assert.match(html, /safe-area-inset-bottom/);
+}
+assert.match(artifactBuildSource, /name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"/, 'the self-contained artifact should preserve the mobile viewport and safe-area metadata');
+assert.match(clientSource, /function drawPavementDetail\(/, 'sidewalks should include small deterministic litter details');
+assert.match(clientSource, /S\.pavementDetailAt\(map, tx, ty\)/, 'sidewalk details should use the same stable tile lookup');
 assert.match(clientSource, /cc_roxtown_markers_/, 'custom map markers should be saved per generated city');
 for (const html of [mainHtml, publicHtml]) {
   assert.match(html, /\.city-map-markers\s*\{/);

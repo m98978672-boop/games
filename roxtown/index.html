@@ -2,16 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>RoxTown Carnage</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect width=%2216%22 height=%2216%22 fill=%22%23ffd21f%22/%3E%3Crect x=%223%22 y=%224%22 width=%2210%22 height=%228%22 fill=%22%23e3262c%22/%3E%3C/svg%3E">
 <script src="../shared/engine.js"></script>
 <script>window.CC_SERVER_TRANSPORT = false;</script>
 <!-- ROXTOWN_SERVER_TRANSPORT -->
 <style>
-  :root { --yel:#ffd21f; --red:#e3262c; --ink:#0b0b0d; }
-  #engine-badge-host { position:fixed; right:12px; bottom:12px; z-index:70; pointer-events:none; }
-  html,body { margin:0; height:100%; background:#000; overflow:hidden; font-family: Impact, 'Arial Black', 'Helvetica Neue', sans-serif; color:#fff; }
+  :root { --yel:#ffd21f; --red:#e3262c; --ink:#0b0b0d; --safe-top:env(safe-area-inset-top,0px); --safe-right:env(safe-area-inset-right,0px); --safe-bottom:env(safe-area-inset-bottom,0px); --safe-left:env(safe-area-inset-left,0px); }
+  #engine-badge-host { position:fixed; right:calc(12px + var(--safe-right)); bottom:calc(12px + var(--safe-bottom)); z-index:70; pointer-events:none; }
+  html,body { margin:0; height:100%; min-height:100dvh; background:#000; overflow:hidden; font-family: Impact, 'Arial Black', 'Helvetica Neue', sans-serif; color:#fff; }
   canvas#game { position:fixed; inset:0; width:100%; height:100%; display:block; }
   #lobby { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; z-index:5;
     background: radial-gradient(ellipse at 50% 35%, rgba(40,20,10,.55), rgba(0,0,0,.92) 70%); }
@@ -20,7 +20,7 @@
   #lobby { display:block; background:#0e0b14; }
   #lobby #art { position:absolute; top:0; bottom:0; right:0; width:62%; overflow:hidden; clip-path: polygon(14% 0, 100% 0, 100% 100%, 0 100%); }
   #lobby #art svg { width:100%; height:100%; display:block; }
-  #lobby .side { position:absolute; top:0; bottom:0; left:0; width:46%; min-width:420px; background:#0e0b14; padding:48px 56px 28px 64px; box-sizing:border-box; overflow-y:auto; display:flex; flex-direction:column; }
+  #lobby .side { position:absolute; top:0; bottom:0; left:0; width:46%; min-width:420px; background:#0e0b14; padding:calc(48px + var(--safe-top)) calc(56px + var(--safe-right)) calc(28px + var(--safe-bottom)) calc(64px + var(--safe-left)); box-sizing:border-box; overflow-y:auto; display:flex; flex-direction:column; }
   #lobby .side::after { content:''; position:fixed; top:0; bottom:0; left:46%; width:6px; background:var(--yel); }
   #lobby .eyebrow { font: 800 12px system-ui, sans-serif; letter-spacing:3px; color:var(--yel); text-transform:uppercase; }
   #lobby .logo { font-family: Anton, Impact, 'Arial Black', sans-serif; text-transform:uppercase; line-height:.86; margin:12px 0 12px; font-size: clamp(64px, 7.2vw, 104px); font-weight:normal; letter-spacing:.5px; transform:none; }
@@ -60,7 +60,7 @@
   #lobby .foot .fsl { margin:0; letter-spacing:1px; }
   #lobby #uilang { max-width:190px; min-width:112px; font:600 12px system-ui,sans-serif; color:#ddd; background:#1a1622; border:1px solid #443b52; border-radius:7px; padding:6px 8px; }
   #lobby #copyinvite { margin:0; color:#ddd; letter-spacing:1px; }
-  #lobby .keys { position:absolute; left:64px; right:56px; bottom:64px; margin:0; padding:16px 18px; background:#16121e; border:1px solid #3a3346; border-radius:12px; box-shadow:0 18px 40px rgba(0,0,0,.6); color:#bbb; z-index:3; }
+  #lobby .keys { position:absolute; left:calc(64px + var(--safe-left)); right:calc(56px + var(--safe-right)); bottom:calc(64px + var(--safe-bottom)); margin:0; padding:16px 18px; background:#16121e; border:1px solid #3a3346; border-radius:12px; box-shadow:0 18px 40px rgba(0,0,0,.6); color:#bbb; z-index:3; }
   /* what's in the game: a quiet caption over the artwork, not something to click */
   #lobby .feats { position:absolute; left:calc(46% + 44px); top:34px; right:100px; display:flex; flex-wrap:wrap; align-items:center; gap:4px 0; pointer-events:none; user-select:none; }
   #lobby .feats span { font: 700 11px/1.6 system-ui, sans-serif; letter-spacing:2.5px; text-transform:uppercase; color:rgba(255,236,214,.78); text-shadow: 0 1px 2px rgba(0,0,0,.7); white-space:nowrap; }
@@ -68,9 +68,9 @@
   #lobby .credit, #lobby .alerts { margin:0; }
   @media (max-width: 860px) {
     #lobby #art { width:100%; clip-path:none; opacity:.28; }
-    #lobby .side { width:100%; min-width:0; background:rgba(14,11,20,.72); padding:28px 22px 22px; }
+    #lobby .side { width:100%; min-width:0; background:rgba(14,11,20,.72); padding:calc(28px + var(--safe-top)) calc(22px + var(--safe-right)) calc(22px + var(--safe-bottom)) calc(22px + var(--safe-left)); }
     #lobby .side::after, #lobby .feats { display:none; }
-    #lobby .keys { left:16px; right:16px; }
+    #lobby .keys { left:calc(16px + var(--safe-left)); right:calc(16px + var(--safe-right)); }
     #lobby .eyebrow { padding-right:64px; }
   }
   /* the artwork, slowly alive: layers drift at different speeds, follow the mouse a little (deeper = further),
@@ -112,7 +112,7 @@
   #lb tr:nth-child(1) td.rk { color:#ffd21f; } #lb tr:nth-child(2) td.rk { color:#d6dbe2; } #lb tr:nth-child(3) td.rk { color:#e0a26a; }
   #lb tr.me td.nm { color:var(--yel); }
   #lb .lbfoot { font: 12px system-ui, sans-serif; color:#6c6676; margin-top:8px; }
-  @media (max-width: 860px) { #lb { left:12px; right:12px; top:12px; bottom:12px; } }
+  @media (max-width: 860px) { #lb { left:calc(12px + var(--safe-left)); right:calc(12px + var(--safe-right)); top:calc(12px + var(--safe-top)); bottom:calc(12px + var(--safe-bottom)); } }
   #offp { font: 700 11px system-ui, sans-serif; letter-spacing:2px; color:#bbb; margin:-2px 0 8px; text-align:center; }
   #bell { position:absolute; top:16px; right:18px; width:52px; height:52px; border-radius:50%; border:3px solid #000; background:var(--yel); box-shadow: 3px 3px 0 #000;
     font-size:26px; line-height:46px; text-align:center; cursor:pointer; padding:0; transform-origin: 50% 10%; animation: bellring 7s ease-in-out infinite; z-index:2; }
@@ -123,7 +123,7 @@
     font: 13px/1.45 system-ui, sans-serif; opacity:0; pointer-events:none; transform: translateY(-6px); transition: opacity .15s, transform .15s; z-index:2; }
   #belltip b { color:var(--yel); }
   #bell:hover + #belltip, #belltip.show { opacity:1; transform:none; }
-  .panel { max-height: calc(100% - 24px); overflow-y:auto; box-sizing:border-box; width:min(460px, 92vw); padding:28px 28px 22px; background:rgba(12,12,14,.88); border:3px solid #000;
+  .panel { max-height: calc(100dvh - 24px - var(--safe-top) - var(--safe-bottom)); overflow-y:auto; box-sizing:border-box; width:min(460px, 92vw); padding:28px 28px 22px; background:rgba(12,12,14,.88); border:3px solid #000;
     box-shadow: 0 0 0 2px var(--yel), 0 18px 60px rgba(0,0,0,.8); }
   h1 { margin:0; font-size:52px; line-height:.9; letter-spacing:1px; color:var(--yel); text-transform:uppercase;
     -webkit-text-stroke: 2px #000; text-shadow: 4px 4px 0 var(--red), 7px 7px 0 #000; transform: rotate(-3deg); }
@@ -153,7 +153,7 @@
   .alerts { font-family: system-ui, sans-serif; font-size:13px; color:#ccc; margin-top:12px; line-height:1.5; }
   .alerts b { color:#ffd23f; user-select:all; }
   .credit { font-family: system-ui, sans-serif; font-size:10px; color:#777; margin-top:10px; }
-  #offer { position:fixed; left:50%; bottom:18%; transform:translateX(-50%); z-index:5; display:none; flex-direction:column; align-items:center; gap:10px; padding:14px 18px; background:rgba(10,10,12,.86); border:2px solid var(--yel); font: 20px Impact, 'Arial Black', sans-serif; letter-spacing:1px; color:#fff; text-align:center; max-width:calc(100vw - 32px); }
+  #offer { position:fixed; left:50%; bottom:calc(18% + var(--safe-bottom)); transform:translateX(-50%); z-index:5; display:none; flex-direction:column; align-items:center; gap:10px; padding:14px 18px; background:rgba(10,10,12,.86); border:2px solid var(--yel); font: 20px Impact, 'Arial Black', sans-serif; letter-spacing:1px; color:#fff; text-align:center; max-width:calc(100vw - 32px); }
   #offer .ob { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
   #offer button { font: 18px Impact, 'Arial Black', sans-serif; letter-spacing:1px; padding:8px 14px; background:#1b1b1f; color:#eee; border:2px solid #555; cursor:pointer; }
   #offer button#offy { background:var(--yel); color:#000; border-color:var(--yel); }
@@ -163,11 +163,11 @@
   #msg { position:fixed; inset:0; display:none; align-items:center; justify-content:center; z-index:6; background:rgba(0,0,0,.75); font-size:30px; flex-direction:column; gap:16px; }
   #msg.soft { background:rgba(0,0,0,.35); font-size:22px; } #msg.soft button { display:none; }
   #msg button { font: 22px Impact, sans-serif; padding:10px 24px; background:var(--yel); border:3px solid #000; cursor:pointer; }
-  #chat { position:fixed; left:16px; bottom:16px; width:min(420px,80vw); display:none; z-index:4; font: 16px system-ui, sans-serif;
+  #chat { position:fixed; left:calc(16px + var(--safe-left)); bottom:calc(16px + var(--safe-bottom)); width:min(420px,80vw); display:none; z-index:4; font: 16px system-ui, sans-serif;
     padding:8px 10px; background:rgba(0,0,0,.75); color:#fff; border:2px solid var(--yel); outline:none; }
   [hidden] { display:none !important; }
-  #menu { position:fixed; inset:0; z-index:7; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,.55); }
-  .mpanel { width:min(560px, 94vw); max-height:calc(100% - 24px); overflow-y:auto; box-sizing:border-box; padding:22px 24px 16px;
+  #menu { position:fixed; inset:0; z-index:7; display:flex; align-items:center; justify-content:center; padding:calc(12px + var(--safe-top)) calc(12px + var(--safe-right)) calc(12px + var(--safe-bottom)) calc(12px + var(--safe-left)); box-sizing:border-box; background:rgba(0,0,0,.55); }
+  .mpanel { width:min(560px, 94vw); max-height:calc(100dvh - 24px - var(--safe-top) - var(--safe-bottom)); overflow-y:auto; box-sizing:border-box; padding:22px 24px 16px;
     background:rgba(12,12,14,.94); border:3px solid #000; box-shadow:0 0 0 2px var(--yel), 0 18px 60px rgba(0,0,0,.8);
     animation: mIn .22s cubic-bezier(.34,1.56,.64,1); }
   @keyframes mIn { from { transform: scale(.88); opacity:0; } to { transform: none; opacity:1; } }
@@ -218,7 +218,8 @@
   #touch .b { position:absolute; pointer-events:auto; width:64px; height:64px; border-radius:50%; background:rgba(255,255,255,.14);
     border:2px solid rgba(255,255,255,.35); color:#fff; font: 15px Impact, sans-serif; display:flex; align-items:center; justify-content:center; user-select:none; -webkit-user-select:none; touch-action:none; }
   #touch .b.on { background:rgba(255,210,31,.45); }
-  #game-tools { position:fixed; z-index:4; top:12px; right:12px; display:flex; flex-direction:column; align-items:flex-end; gap:6px; pointer-events:none; }
+  #game-tools { position:fixed; z-index:4; top:calc(max(112px,22vh) + var(--safe-top)); left:calc(12px + var(--safe-left)); right:auto; display:flex; flex-direction:column; align-items:flex-start; gap:6px; pointer-events:none; }
+  @media (max-height:500px) { #game-tools { top:calc(80px + var(--safe-top)); } }
   #game-tools[hidden] { display:none !important; }
   #game-tools button { pointer-events:auto; min-width:44px; height:34px; padding:0 10px; border:1px solid rgba(255,210,31,.8); border-radius:6px; background:rgba(5,7,10,.78); color:#fff; font:700 12px system-ui,sans-serif; letter-spacing:.08em; cursor:pointer; box-shadow:0 2px 8px rgba(0,0,0,.45); }
   #game-tools button:hover,#game-tools button:focus-visible { background:#ffd21f; color:#111; outline:2px solid #fff; outline-offset:2px; }
@@ -226,9 +227,9 @@
   .zoom-control button { min-width:34px !important; width:34px; height:30px !important; padding:0 !important; font-size:19px !important; }
   #zoom-label { padding:0 3px; color:#ddd; font:700 10px system-ui,sans-serif; letter-spacing:.08em; }
   #zoom-value { min-width:32px; color:#ffd21f; font:600 10px system-ui,sans-serif; text-align:center; }
-  #city-map-overlay { position:fixed; inset:0; z-index:9; display:flex; align-items:center; justify-content:center; padding:12px; box-sizing:border-box; background:rgba(0,0,0,.86); font-family:system-ui,sans-serif; }
+  #city-map-overlay { position:fixed; inset:0; z-index:9; display:flex; align-items:center; justify-content:center; padding:calc(12px + var(--safe-top)) calc(12px + var(--safe-right)) calc(12px + var(--safe-bottom)) calc(12px + var(--safe-left)); box-sizing:border-box; background:rgba(0,0,0,.86); font-family:system-ui,sans-serif; }
   #city-map-overlay[hidden] { display:none !important; }
-  .city-map-panel { display:flex; flex-direction:column; gap:10px; width:min(1000px,96vw); max-height:96vh; box-sizing:border-box; padding:14px; border:2px solid var(--yel); background:rgba(10,12,17,.98); box-shadow:0 18px 70px #000; }
+  .city-map-panel { display:flex; flex-direction:column; gap:10px; width:min(1000px,96vw); max-height:calc(100dvh - 24px - var(--safe-top) - var(--safe-bottom)); box-sizing:border-box; padding:14px; border:2px solid var(--yel); background:rgba(10,12,17,.98); box-shadow:0 18px 70px #000; }
   .city-map-head { display:flex; align-items:center; justify-content:space-between; gap:12px; }
   .city-map-head h2 { margin:0; color:var(--yel); font:900 clamp(22px,4vw,34px)/1 Impact,'Arial Black',sans-serif; letter-spacing:.08em; }
   .city-map-head button { padding:7px 12px; border:1px solid #777; border-radius:4px; background:#1b1d22; color:#fff; font:700 12px system-ui,sans-serif; cursor:pointer; }
@@ -471,7 +472,7 @@
       <label class="fsl" for="uilang">UI LANGUAGE</label>
       <select id="uilang" aria-label="UI language" data-i18n-aria="UI LANGUAGE" data-i18n-ignore></select>
       <button id="copyinvite" class="infobtn">Copy invite link</button>
-      <span class="credit">Voices: original English + Russian AI dub · v<span id="ver">2026.12.07n</span></span>
+      <span class="credit">Voices: original English + Russian AI dub · v<span id="ver">2026.12.07r</span></span>
     </div>
     <div class="keys" id="keys" hidden>
       <b>Arrows</b> move / drive · <b>Ctrl</b> fire · <b>Space</b> jump, or handbrake in a car<br>
@@ -565,18 +566,18 @@
 <div id="msg"><div id="msgt">DISCONNECTED</div><button onclick="location.reload()">RECONNECT</button></div>
 <input id="chat" type="text" maxlength="120" placeholder="Say something… (Enter to send, Esc to cancel)" data-i18n-placeholder="Say something… (Enter to send, Esc to cancel)">
 <div id="touch"></div>
-<script src="public/voices.js?v=2026.12.07n"></script>
-<script src="public/voices-ru.js?v=2026.12.07n"></script>
-<script src="public/i18n.js?v=2026.12.07n"></script>
-<script src="shared/shared.js?v=2026.12.07n"></script>
-<script src="shared/story.js?v=2026.12.07n"></script>
-<script src="shared/fight.js?v=2026.12.07n"></script>
-<script src="shared/game.js?v=2026.12.07n"></script>
-<script src="shared/world-transfer.js?v=2026.12.07n"></script>
+<script src="public/voices.js?v=2026.12.07r"></script>
+<script src="public/voices-ru.js?v=2026.12.07r"></script>
+<script src="public/i18n.js?v=2026.12.07r"></script>
+<script src="shared/shared.js?v=2026.12.07r"></script>
+<script src="shared/story.js?v=2026.12.07r"></script>
+<script src="shared/fight.js?v=2026.12.07r"></script>
+<script src="shared/game.js?v=2026.12.07r"></script>
+<script src="shared/world-transfer.js?v=2026.12.07r"></script>
 <script>
-  if (!window.CC_SERVER_TRANSPORT) document.write('<scr' + 'ipt src="public/room.js?v=2026.12.07n"></scr' + 'ipt>');
+  if (!window.CC_SERVER_TRANSPORT) document.write('<scr' + 'ipt src="public/room.js?v=2026.12.07r"></scr' + 'ipt>');
 </script>
-<script src="public/client.js?v=2026.12.07n"></script>
+<script src="public/client.js?v=2026.12.07r"></script>
 <script src="../shared/engine-bootstrap.js" defer></script>
 </body>
 </html>
