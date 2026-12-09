@@ -6,7 +6,7 @@ const font = w => fs.readFileSync(path.join(root, 'node_modules/@fontsource/barl
 const planck = fs.readFileSync(path.join(root, 'node_modules/planck/dist/planck.min.js'), 'utf8').replace(/\/\/# sourceMappingURL=.*$/m, '');
 const files = fs.readdirSync(src).filter(f => /^\d\d_.*\.js$/.test(f)).sort();
 const game = '(function(){\n' + files.map(f => '// ---- ' + f + '\n' + fs.readFileSync(path.join(src, f), 'utf8')).join('\n') + '\n})();';
-html = html.replace('{{FONT500}}', font(500)).replace('{{FONT600}}', font(600)).replace('{{FONT700}}', font(700));
+html = html.replace('{{FONT600}}', font(600)).replace('{{FONT700}}', font(700));
 html = html.split('{{PLANCK}}').join(planck.replace(/<\/script>/g, '<\\/script>'));
 html = html.replace('{{GAME}}', () => game);
 fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
