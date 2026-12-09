@@ -234,9 +234,10 @@ for (let size = 0; size < 3; size++) for (let islands = 0; islands < 3; islands+
   assert.ok(reach[indexAt(map.storySafehouse)], `the safehouse should be reachable (size ${size}, islands ${islands}, seed ${seed})`);
   assert.equal(S.tile(map, Math.floor(map.storySafehouse.x / S.TILE), Math.floor(map.storySafehouse.y / S.TILE)), T.PAVE);
   const pickups = S.pickupDefs(map);
-  assert.ok(!pickups.some((pickup) => pickup.k === 33), 'car-jump crates should not be placed');
+  assert.ok(pickups.every((pickup) => pickup.k >= 20 && pickup.k <= 23), 'city streets should only have health, armour and power-up pickups');
+  assert.ok(!pickups.some((pickup) => pickup.k >= 0 && pickup.k <= 8), 'handheld weapon pickups must not spawn on city streets');
+  assert.ok(!pickups.some((pickup) => pickup.k >= 30 && pickup.k <= 32), 'vehicle weapon crates must not spawn on city streets');
   assert.ok(pickups.some((pickup) => pickup.k === 20) && pickups.some((pickup) => pickup.k === 21), 'health and armour crates remain');
-  assert.ok(pickups.some((pickup) => pickup.k >= 30 && pickup.k <= 32), 'ordinary car-weapon pickups remain');
 }
 assert.ok(sawRiverEnd, 'the tested cities should include deliberate waterfront road ends');
 
