@@ -85,6 +85,40 @@ const critical = [
   'SHARED STORY PROGRESSION',
   'CITY MAP',
   'CLOSE MAP',
+  'MAP',
+  'NEARBY PLAYERS',
+  'CITY MAP SECTIONS',
+  'CURRENT WEAPON',
+  'SELECT WEAPON',
+  'Tap a weapon or press its key to equip it.',
+  'ON FOOT',
+  'VEHICLE WEAPONS',
+  'NO AMMO',
+  'IN CAR',
+  'READY',
+  'CLOSE',
+  'CLOSE CHAT',
+  'SEND',
+  'Enter to send · Esc to close',
+  'No other players nearby.',
+  'DISTANCE',
+  'FISTS',
+  'PISTOL',
+  'DUAL PISTOL',
+  'MACHINE GUN',
+  'SHOTGUN',
+  'ELECTRO GUN',
+  'FLAMETHROWER',
+  'ROCKET LAUNCHER',
+  'GRENADES',
+  'MOLOTOVS',
+  'VEHICLE GUN',
+  'OIL SLICK',
+  'CAR MINES',
+  'CAR JUMP',
+  'MISSILES',
+  'TANK CANNON',
+  'WATER CANNON',
   'ZOOM IN',
   'ZOOM OUT',
   'YOU',
@@ -117,6 +151,12 @@ assert.equal(saved.get('cc_ui_lang'), 'en', 'language choice should persist loca
 i18n.setLanguage('ru');
 assert.equal(i18n.text('BOT'), 'БОТ');
 assert.equal(i18n.text('EASY'), 'ЛЁГКИЙ');
+assert.equal(i18n.text('CURRENT WEAPON'), 'ТЕКУЩЕЕ ОРУЖИЕ');
+assert.equal(i18n.text('NEARBY PLAYERS'), 'ИГРОКИ РЯДОМ');
+assert.equal(i18n.text('SELECT WEAPON'), 'ВЫБРАТЬ ОРУЖИЕ');
+assert.equal(i18n.text('MENU'), 'МЕНЮ');
+assert.equal(i18n.text('CHAT'), 'ЧАТ');
+assert.equal(i18n.text('MINIGUN'), 'МИНИГАН');
 assert.equal(textNode.nodeValue, 'ВОЙТИ В ГОРОД');
 assert.equal(nameField.placeholder, 'Ваше имя');
 assert.equal(i18n.text('RESPAWN IN 4'), 'ВОЗРОЖДЕНИЕ ЧЕРЕЗ 4');
@@ -149,7 +189,18 @@ for (const html of [mainHtml, publicHtml]) {
   assert.match(html, /id="city-map-canvas"/);
   assert.match(html, /id="zoom-in"/);
   assert.match(html, /id="zoom-out"/);
-  assert.match(html, /id="mMap"/);
+  assert.doesNotMatch(html, /id="mMap"/, 'the map tab replaces the standalone menu map shortcut');
+  for (const tab of ['map', 'menu', 'players']) assert.match(html, new RegExp(`data-map-tab="${tab}"`));
+  assert.match(html, /id="city-map-menu-slot"/);
+  assert.match(html, /id="nearby-table-slot"/);
+  assert.match(html, /id="nearby-players-table"/);
+  assert.match(html, /id="weapon-button"/);
+  assert.match(html, /id="weapon-picker-list"/);
+  assert.match(html, /id="chat-panel"/);
+  assert.match(html, /id="chat-log"/);
+  assert.match(html, /id="chat-form"/);
+  assert.match(html, /<div id="menu" hidden>[\s\S]*id="mplayers"/, 'the full scoreboard stays with the existing menu');
+  assert.match(html, /id="city-map-tab-menu"/);
   assert.match(html, /<kbd>G<\/kbd><\/dt><dd>City map<\/dd>/);
 }
 assert.match(clientSource, /syncStoryUI\(\)/);
@@ -158,7 +209,22 @@ assert.match(clientSource, /CAM_ZOOM_DEFAULT\s*=\s*1\.15/, 'camera starts notice
 assert.match(clientSource, /targetH\s*=\s*\(inHeli[\s\S]*?\/ camZoom/);
 assert.match(clientSource, /function buildCityMapBase\(/);
 assert.match(clientSource, /drawCityMap\(\)/);
-assert.match(clientSource, /top: '210px'/, 'the touch menu control should move slightly from its previous position');
+assert.match(clientSource, /function setCityMapTab\(/, 'the city map should own menu and nearby-player tabs');
+assert.match(clientSource, /appendChild\(menuEl\)/, 'the existing settings menu should move into the map overlay');
+assert.match(clientSource, /function refreshScoreboard\(/, 'the original full scoreboard remains available in the menu tab');
+assert.match(clientSource, /function refreshNearbyPlayers\(/, 'nearby players should be listed by distance');
+assert.match(clientSource, /function appendChatMessage\(/, 'network chat should populate the new chat panel');
+assert.match(clientSource, /function renderWeaponPicker\(/, 'the quick weapon picker should reflect the current inventory');
+assert.match(clientSource, /enabled: canSelect && !!me\.al/, 'picker entries should be disabled during a fist fight or street brawl');
+assert.match(clientSource, /if \(inFight\(\) \|\| inBrawl\(\)\) \{ renderWeaponPicker\(\); return; \}/, 'clicks cannot quick-select a weapon during a fight');
+assert.match(clientSource, /weapon-choice-key/, 'the picker should display each keyboard quick-select key');
+assert.match(clientSource, /function syncWeaponButton\(/, 'the HUD weapon button should update from authoritative snapshots');
+assert.match(clientSource, /carws/);
+assert.match(clientSource, /cityMapOpenButton\) cityMapOpenButton\.onclick = \(\) => setCityMap\(true, 'map'\)/, 'the existing touch/desktop map tool should open the shared map hub');
+assert.doesNotMatch(clientSource, /mk\('(MENU|MAP)'/, 'there should be no extra floating touch menu or map button');
+assert.match(clientSource, /function quickSelectCode\(/);
+assert.match(clientSource, /quickSelect && !inFight\(\) && !inBrawl\(\)/, 'weapon shortcuts should never shadow fight or brawl attacks');
+assert.match(clientSource, /weaponPickerOpen && !inFight\(\) && !inBrawl\(\)/, 'an open picker should not suppress fight controls');
 assert.match(clientSource, /addEventListener\('resize', layout/, 'touch controls should adapt when the viewport changes');
 assert.match(clientSource, /function setTouchFight\(/, 'touch controls should relayout when fist-fight mode starts or ends');
 assert.match(clientSource, /txt\('SCORE'/, 'the score counter should have an explicit HUD label');
@@ -212,6 +278,10 @@ assert.match(gameSource, /contactPoint\(A, nx, ny\)/, 'vehicle rams should recor
 assert.match(gameSource, /dmgParts = new Array\(CAR_DAMAGE_PART_COUNT\)\.fill\(0\)/, 'vehicle repairs should reset all persistent damage zones');
 assert.match(roomSource, /encodeCarDamage/);
 assert.match(roomSource, /decodeCarDamage/);
+assert.match(roomSource, /carws \? carws\.split\('\.'\)\.map\(dec\) : null/, 'vehicle weapon ammo should be present in the room snapshot');
+assert.match(roomSource, /\|\$\{carws\}`/, 'room presence should serialize vehicle weapon ammo');
+assert.match(gameSource, /function selectWeapon\(p, code\)/, 'the server should validate direct weapon-selection actions');
+assert.match(gameSource, /\^\[0-9A-E\]\$/, 'quick-select actions should only accept the documented weapon codes');
 assert.match(clientSource, /function spawnWallDamageFx\(/, 'building hits should throw masonry and rooftop details');
 assert.match(clientSource, /ROX FIX/, 'repair vans should be visibly branded');
 assert.match(roomSource, /wd: WorldTransfer\.decodeWallDamage\(h\.WD \|\| \[\]\)/, 'room clients should receive the host wall-damage table');

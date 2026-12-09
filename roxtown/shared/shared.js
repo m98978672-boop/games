@@ -113,8 +113,8 @@
   // the JavaScript engine, so a server and a browser would build different cities from the same seed.
   S.shuffle = (a, R) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; };
   // Game code version warns clients when a server is running old logic; map version changes only when generation/layout changes.
-  S.VERSION = '2026.12.07r';
-  S.MAP_VERSION = '2026.12.07o';
+  S.VERSION = '2026.12.07t';
+  S.MAP_VERSION = '2026.12.07p';
   S.SEA = 15; // open sea plus the wooded/wetland fringe around the original city
   S.genMap = function (seed, o) {
     o = o || {};
@@ -195,6 +195,24 @@
       if (islands > 1) {
         const cols = []; for (let k = 1; k < kx; k++) cols.push(k);
         for (const k of shuffle(cols).slice(0, size === 0 ? 1 : 2)) bridges.push({ x: cx.roads[k], y: ry, v: 1 });
+      }
+      // A street that reaches a canal on both banks is a through route, not a waterfront dead end.
+      // Keep every such two-lane crossing connected with a proper deck; the sparse bridges above still
+      // preserve the river's shape where no road continues through it.
+      const bridgeKeys = new Set(bridges.map((b) => `${b.x},${b.y},${b.v ? 1 : 0}`));
+      const addCrossing = (b) => {
+        const key = `${b.x},${b.y},${b.v ? 1 : 0}`;
+        if (!bridgeKeys.has(key)) { bridges.push(b); bridgeKeys.add(key); }
+      };
+      for (const r of cy.roads) {
+        if (get(rx, r) === T.WATER && get(rx + 1, r) === T.WATER
+          && get(rx - 1, r) === T.ROAD && get(rx - 1, r + 1) === T.ROAD
+          && get(rx + 2, r) === T.ROAD && get(rx + 2, r + 1) === T.ROAD) addCrossing({ x: rx, y: r, v: 0 });
+      }
+      if (islands > 1) for (const c of cx.roads) {
+        if (get(c, ry) === T.WATER && get(c + 1, ry) === T.WATER
+          && get(c, ry - 1) === T.ROAD && get(c + 1, ry - 1) === T.ROAD
+          && get(c, ry + 2) === T.ROAD && get(c + 1, ry + 2) === T.ROAD) addCrossing({ x: c, y: ry, v: 1 });
       }
       const gateRows = bridges.filter((b) => !b.v).map((b) => b.y);
       if (gateRows.length) mainlandGateY = gateRows.slice().sort((a, b) => Math.abs(a - (L + Hi) / 2) - Math.abs(b - (L + Hi) / 2))[0];

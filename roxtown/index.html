@@ -163,10 +163,24 @@
   #msg { position:fixed; inset:0; display:none; align-items:center; justify-content:center; z-index:6; background:rgba(0,0,0,.75); font-size:30px; flex-direction:column; gap:16px; }
   #msg.soft { background:rgba(0,0,0,.35); font-size:22px; } #msg.soft button { display:none; }
   #msg button { font: 22px Impact, sans-serif; padding:10px 24px; background:var(--yel); border:3px solid #000; cursor:pointer; }
-  #chat { position:fixed; left:calc(16px + var(--safe-left)); bottom:calc(16px + var(--safe-bottom)); width:min(420px,80vw); display:none; z-index:4; font: 16px system-ui, sans-serif;
-    padding:8px 10px; background:rgba(0,0,0,.75); color:#fff; border:2px solid var(--yel); outline:none; }
+  #chat-panel { position:fixed; left:calc(12px + var(--safe-left)); bottom:calc(12px + var(--safe-bottom)); z-index:5; display:flex; flex-direction:column; gap:10px; width:min(410px,calc(100vw - 24px - var(--safe-left) - var(--safe-right))); height:min(370px,58dvh); min-height:170px; box-sizing:border-box; padding:12px; border:1px solid rgba(255,210,31,.75); border-radius:12px; background:rgba(8,11,16,.96); color:#fff; box-shadow:0 18px 50px rgba(0,0,0,.6); font-family:system-ui,sans-serif; }
+  #chat-panel[hidden] { display:none !important; }
+  .chat-head { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  .chat-head h2 { margin:0; color:var(--yel); font:800 14px system-ui,sans-serif; letter-spacing:.14em; }
+  .chat-head button,#weapon-picker-close { width:36px; height:36px; border:1px solid #46505c; border-radius:8px; background:#171c23; color:#fff; font:22px system-ui,sans-serif; cursor:pointer; }
+  #chat-log { display:flex; flex:1; min-height:0; flex-direction:column; gap:6px; overflow-y:auto; padding:8px; border:1px solid #252d37; border-radius:8px; background:rgba(0,0,0,.3); font-size:13px; line-height:1.4; }
+  .chat-line { overflow-wrap:anywhere; }
+  .chat-line .chat-name { margin-right:6px; font-weight:800; }
+  .chat-line.system { color:#aab3bf; font-style:italic; }
+  .chat-form { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; }
+  #chat { position:static; display:block; width:100%; min-width:0; box-sizing:border-box; padding:10px 11px; border:1px solid #485360; border-radius:8px; background:#141a21; color:#fff; font:15px system-ui,sans-serif; outline:none; }
+  #chat:focus { border-color:var(--yel); box-shadow:0 0 0 2px rgba(255,210,31,.18); }
+  #chat-send { min-width:72px; padding:8px 12px; border:0; border-radius:8px; background:var(--yel); color:#15130b; font:800 12px system-ui,sans-serif; cursor:pointer; }
+  .chat-hint { margin:0; color:#77818d; font-size:10px; text-align:right; }
   [hidden] { display:none !important; }
-  #menu { position:fixed; inset:0; z-index:7; display:flex; align-items:center; justify-content:center; padding:calc(12px + var(--safe-top)) calc(12px + var(--safe-right)) calc(12px + var(--safe-bottom)) calc(12px + var(--safe-left)); box-sizing:border-box; background:rgba(0,0,0,.55); }
+  #menu { position:static; inset:auto; z-index:auto; display:flex; flex:1; min-height:0; width:100%; align-items:stretch; justify-content:center; box-sizing:border-box; padding:0; background:transparent; }
+  #menu[hidden] { display:none !important; }
+  #menu .mpanel { width:min(760px,100%); max-height:none; overflow:visible; padding:8px 10px 14px; border:0; background:transparent; box-shadow:none; animation:none; }
   .mpanel { width:min(560px, 94vw); max-height:calc(100dvh - 24px - var(--safe-top) - var(--safe-bottom)); overflow-y:auto; box-sizing:border-box; padding:22px 24px 16px;
     background:rgba(12,12,14,.94); border:3px solid #000; box-shadow:0 0 0 2px var(--yel), 0 18px 60px rgba(0,0,0,.8);
     animation: mIn .22s cubic-bezier(.34,1.56,.64,1); }
@@ -176,15 +190,16 @@
   .mtitle { font-size:26px; color:var(--yel); letter-spacing:1px; text-shadow:2px 2px 0 var(--red), 4px 4px 0 #000; }
   .mtitle b { color:#fff; font-weight:normal; margin-left:8px; }
   #mmatch { font-size:15px; color:#bbb; letter-spacing:1px; }
-  #mplayers { width:100%; border-collapse:collapse; font-size:17px; font-variant-numeric: tabular-nums; }
-  #mplayers th { font-weight:normal; color:var(--yel); font-size:13px; letter-spacing:2px; text-align:right; padding:4px 8px; border-bottom:2px solid #333; }
-  #mplayers th:nth-child(2) { text-align:left; }
-  #mplayers td { padding:6px 8px; text-align:right; border-bottom:1px solid #222; }
-  #mplayers td:nth-child(2) { text-align:left; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:220px; }
-  #mplayers td.sw { width:14px; padding-right:0; } #mplayers td.sw i { display:inline-block; width:14px; height:14px; border:2px solid #000; vertical-align:middle; }
-  #mplayers tr.me td { background:rgba(255,210,31,.14); }
-  #mplayers td.lead { color:var(--yel); }
-  #mplayers .bot { color:#777; font-size:13px; }
+  #mplayers,#nearby-players-table { width:100%; border-collapse:collapse; font-size:17px; font-variant-numeric:tabular-nums; }
+  #mplayers th,#nearby-players-table th { font-weight:normal; color:var(--yel); font-size:13px; letter-spacing:2px; text-align:right; padding:4px 8px; border-bottom:2px solid #333; }
+  #mplayers th:nth-child(2),#nearby-players-table th:nth-child(2) { text-align:left; }
+  #mplayers td,#nearby-players-table td { padding:6px 8px; text-align:right; border-bottom:1px solid #222; }
+  #mplayers td:nth-child(2),#nearby-players-table td:nth-child(2) { text-align:left; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:220px; }
+  #mplayers td.sw,#nearby-players-table td.sw { width:14px; padding-right:0; }
+  #mplayers td.sw i,#nearby-players-table td.sw i { display:inline-block; width:14px; height:14px; border:2px solid #000; vertical-align:middle; }
+  #mplayers tr.me td,#nearby-players-table tr.me td { background:rgba(255,210,31,.14); }
+  #mplayers td.lead,#nearby-players-table td.lead { color:var(--yel); }
+  #mplayers .bot,#nearby-players-table .bot { color:#777; font-size:13px; }
   .mbtns { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:16px; }
   .mbtns button { font: 17px Impact, 'Arial Black', sans-serif; letter-spacing:1px; padding:11px 8px; background:#1b1b1f; color:#eee; border:2px solid #444; cursor:pointer; }
   .mbtns button:hover, .mbtns button:focus-visible { border-color:var(--yel); outline:none; }
@@ -227,28 +242,88 @@
   .zoom-control button { min-width:34px !important; width:34px; height:30px !important; padding:0 !important; font-size:19px !important; }
   #zoom-label { padding:0 3px; color:#ddd; font:700 10px system-ui,sans-serif; letter-spacing:.08em; }
   #zoom-value { min-width:32px; color:#ffd21f; font:600 10px system-ui,sans-serif; text-align:center; }
-  #city-map-overlay { position:fixed; inset:0; z-index:9; display:flex; align-items:center; justify-content:center; padding:calc(12px + var(--safe-top)) calc(12px + var(--safe-right)) calc(12px + var(--safe-bottom)) calc(12px + var(--safe-left)); box-sizing:border-box; background:rgba(0,0,0,.86); font-family:system-ui,sans-serif; }
+  #weapon-button { position:fixed; z-index:4; top:calc(10px + var(--safe-top)); right:calc(10px + var(--safe-right)); display:flex; flex-direction:column; align-items:stretch; gap:3px; width:min(208px,48vw); min-height:56px; box-sizing:border-box; padding:8px 11px; border:1px solid rgba(255,210,31,.72); border-radius:10px; background:linear-gradient(135deg,rgba(15,19,27,.96),rgba(5,8,12,.88)); color:#fff; text-align:left; box-shadow:0 5px 18px rgba(0,0,0,.45); cursor:pointer; pointer-events:auto; }
+  #weapon-button[hidden] { display:none !important; }
+  #weapon-button:hover,#weapon-button:focus-visible { border-color:#fff; outline:2px solid var(--yel); outline-offset:2px; }
+  .weapon-button-kicker { color:#bdc4cd; font:700 9px system-ui,sans-serif; letter-spacing:.13em; }
+  .weapon-button-main { display:flex; align-items:center; justify-content:space-between; gap:8px; min-width:0; }
+  #weapon-button-name { overflow:hidden; color:#fff0a8; font:800 clamp(10px,1.3vw,13px) system-ui,sans-serif; letter-spacing:.04em; text-overflow:ellipsis; white-space:nowrap; }
+  #weapon-button-ammo { flex:none; color:#fff; font:900 18px/1 Impact,'Arial Black',sans-serif; font-variant-numeric:tabular-nums; }
+  .weapon-button-caret { position:absolute; right:8px; top:6px; color:var(--yel); font:12px system-ui,sans-serif; }
+  #weapon-picker { position:fixed; z-index:8; top:calc(76px + var(--safe-top)); right:calc(10px + var(--safe-right)); display:flex; flex-direction:column; gap:8px; width:min(360px,calc(100vw - 24px - var(--safe-left) - var(--safe-right))); max-height:calc(100dvh - 96px - var(--safe-top) - var(--safe-bottom)); box-sizing:border-box; padding:12px; overflow:hidden; border:1px solid rgba(255,210,31,.72); border-radius:12px; background:rgba(8,11,16,.98); color:#fff; box-shadow:0 18px 55px rgba(0,0,0,.68); font-family:system-ui,sans-serif; }
+  #weapon-picker[hidden] { display:none !important; }
+  .weapon-picker-head { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  .weapon-picker-head h2 { margin:0; color:var(--yel); font:800 13px system-ui,sans-serif; letter-spacing:.12em; }
+  #weapon-picker-list { display:flex; min-height:0; flex:1; flex-direction:column; gap:4px; overflow-y:auto; overscroll-behavior:contain; }
+  .weapon-group-title { margin:8px 0 2px; color:#8e9aa8; font:800 9px system-ui,sans-serif; letter-spacing:.14em; }
+  .weapon-choice { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:10px; min-height:42px; padding:6px 9px; border:1px solid #27303a; border-radius:8px; background:#121820; color:#e8edf3; text-align:left; cursor:pointer; }
+  .weapon-choice:hover:not(:disabled),.weapon-choice:focus-visible { border-color:var(--yel); outline:2px solid rgba(255,210,31,.25); }
+  .weapon-choice[aria-pressed="true"] { border-color:var(--yel); background:rgba(255,210,31,.11); }
+  .weapon-choice:disabled { color:#68717c; opacity:.7; cursor:not-allowed; }
+  .weapon-choice-name { display:flex; min-width:0; align-items:center; gap:8px; }
+  .weapon-choice-name-text { overflow:hidden; font:700 11px system-ui,sans-serif; text-overflow:ellipsis; white-space:nowrap; }
+  .weapon-choice-key { flex:none; padding:1px 5px; border:1px solid #46515e; border-bottom-width:2px; border-radius:4px; background:#202731; color:#c4ccd6; font:700 9px system-ui,sans-serif; }
+  .weapon-choice-state { color:#cbd4df; font:800 11px system-ui,sans-serif; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .weapon-choice:disabled .weapon-choice-state { color:#818995; }
+  #weapon-picker-hint { margin:0; color:#7f8994; font:10px/1.35 system-ui,sans-serif; }
+  #city-map-overlay { position:fixed; inset:0; z-index:9; display:flex; align-items:center; justify-content:center; padding:calc(12px + var(--safe-top)) calc(12px + var(--safe-right)) calc(12px + var(--safe-bottom)) calc(12px + var(--safe-left)); box-sizing:border-box; background:rgba(0,0,0,.78); font-family:system-ui,sans-serif; }
   #city-map-overlay[hidden] { display:none !important; }
-  .city-map-panel { display:flex; flex-direction:column; gap:10px; width:min(1000px,96vw); max-height:calc(100dvh - 24px - var(--safe-top) - var(--safe-bottom)); box-sizing:border-box; padding:14px; border:2px solid var(--yel); background:rgba(10,12,17,.98); box-shadow:0 18px 70px #000; }
-  .city-map-head { display:flex; align-items:center; justify-content:space-between; gap:12px; }
-  .city-map-head h2 { margin:0; color:var(--yel); font:900 clamp(22px,4vw,34px)/1 Impact,'Arial Black',sans-serif; letter-spacing:.08em; }
-  .city-map-head button { padding:7px 12px; border:1px solid #777; border-radius:4px; background:#1b1d22; color:#fff; font:700 12px system-ui,sans-serif; cursor:pointer; }
-  #city-map-canvas { display:block; width:100%; height:auto; max-height:calc(91vh - 110px); object-fit:contain; border:1px solid #3b424c; background:#0b1118; }
-  .city-map-legend { display:flex; justify-content:center; flex-wrap:wrap; gap:18px; color:#ddd; font:600 12px system-ui,sans-serif; }
+  .city-map-panel { display:flex; flex-direction:column; gap:10px; width:min(1080px,98vw); max-height:calc(100dvh - 24px - var(--safe-top) - var(--safe-bottom)); box-sizing:border-box; padding:clamp(10px,1.8vw,18px); overflow:hidden; border:1px solid rgba(255,255,255,.15); border-radius:14px; background:rgba(11,15,21,.98); box-shadow:0 18px 70px rgba(0,0,0,.8); }
+  .city-map-head { display:grid; grid-template-columns:minmax(120px,auto) minmax(0,1fr) auto; align-items:center; gap:12px; padding-bottom:9px; border-bottom:1px solid #28313c; }
+  .city-map-head h2 { margin:0; color:var(--yel); font:900 clamp(20px,3vw,28px)/1 Impact,'Arial Black',sans-serif; letter-spacing:.08em; }
+  .city-map-tabs { display:flex; justify-content:center; gap:4px; min-width:0; }
+  .city-map-tab { min-width:0; min-height:40px; padding:8px 14px; border:1px solid transparent; border-radius:8px; background:transparent; color:#aab3bf; font:800 11px system-ui,sans-serif; letter-spacing:.08em; cursor:pointer; }
+  .city-map-tab[aria-selected="true"] { border-color:rgba(255,210,31,.45); background:rgba(255,210,31,.1); color:#ffe98e; }
+  .city-map-tab:hover,.city-map-tab:focus-visible { border-color:#647080; outline:none; color:#fff; }
+  #city-map-close { width:40px; height:40px; padding:0; border:1px solid #485360; border-radius:8px; background:#171d25; color:#e9edf2; font:22px/1 system-ui,sans-serif; cursor:pointer; }
+  #city-map-close:hover,#city-map-close:focus-visible { border-color:var(--yel); outline:2px solid rgba(255,210,31,.3); }
+  .city-map-view { flex:1; min-height:0; }
+  .city-map-map-view { display:flex; flex-direction:column; gap:8px; overflow:auto; }
+  #city-map-canvas { display:block; flex:0 1 auto; width:100%; height:auto; max-height:min(64dvh,calc(100dvh - 250px - var(--safe-top) - var(--safe-bottom))); object-fit:contain; border:1px solid #303a46; border-radius:9px; background:#0b1118; }
+  .city-map-legend { display:flex; justify-content:center; flex-wrap:wrap; gap:7px 18px; color:#cbd3dc; font:600 11px system-ui,sans-serif; }
   .city-map-legend span { display:inline-flex; align-items:center; gap:6px; }
-  .city-map-legend i { display:inline-block; width:10px; height:10px; border-radius:50%; background:#fff; box-shadow:0 0 8px currentColor; }
+  .city-map-legend i { display:inline-block; width:9px; height:9px; border-radius:50%; background:#fff; box-shadow:0 0 8px currentColor; }
   .city-map-legend .you { color:#fff; background:#fff; }
   .city-map-legend .friends { color:#5ed9ff; background:#5ed9ff; }
   .city-map-legend .target { color:#ffd21f; background:#ffd21f; border-radius:2px; transform:rotate(45deg); }
   .city-map-legend .custom { color:#ff78d2; background:#ff78d2; }
   .city-map-markers { display:flex; justify-content:center; flex-wrap:wrap; gap:8px; }
-  .city-map-markers input { width:min(360px,58vw); min-width:140px; box-sizing:border-box; padding:8px 10px; border:1px solid #68717d; border-radius:4px; background:#11151b; color:#fff; font:600 13px system-ui,sans-serif; }
+  .city-map-markers input { width:min(360px,58vw); min-width:140px; box-sizing:border-box; padding:8px 10px; border:1px solid #485360; border-radius:7px; background:#141a21; color:#fff; font:600 13px system-ui,sans-serif; }
   .city-map-markers input:focus-visible { outline:2px solid var(--yel); outline-offset:2px; }
-  .city-map-markers button { padding:8px 12px; border:1px solid #777; border-radius:4px; background:#1b1d22; color:#fff; font:800 12px system-ui,sans-serif; cursor:pointer; }
+  .city-map-markers button { min-height:38px; padding:8px 12px; border:1px solid #46505c; border-radius:7px; background:#1b222b; color:#fff; font:800 11px system-ui,sans-serif; cursor:pointer; }
   .city-map-markers button[aria-pressed="true"] { border-color:#ff78d2; background:#512344; }
   .city-map-markers button:hover,.city-map-markers button:focus-visible { outline:2px solid #fff; outline-offset:2px; }
-  #city-map-tip { margin:0; text-align:center; color:#b2b6bd; font:11px/1.35 system-ui,sans-serif; }
-  #city-map-hint { margin:0; text-align:center; color:#888; font:11px system-ui,sans-serif; }
+  #city-map-tip { margin:0; text-align:center; color:#8f9aa7; font:10px/1.35 system-ui,sans-serif; }
+  #city-map-hint { margin:0; padding-top:5px; border-top:1px solid #28313c; text-align:center; color:#707c89; font:10px system-ui,sans-serif; }
+  .city-map-players-view { overflow:auto; padding:6px 2px; }
+  .nearby-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 0 10px; }
+  .nearby-head h3 { margin:0; color:#f4f6f8; font:800 15px system-ui,sans-serif; letter-spacing:.08em; }
+  .nearby-table-slot { width:100%; overflow:auto; }
+  #nearby-empty { margin:14px 0; padding:14px; border:1px dashed #3c4652; border-radius:8px; color:#8994a0; font:13px system-ui,sans-serif; text-align:center; }
+  #mplayers,#nearby-players-table { font-size:15px; }
+  #mplayers th,#nearby-players-table th { font-size:10px; letter-spacing:.12em; }
+  #mplayers td,#nearby-players-table td { padding:8px; }
+  #nearby-players-table td:nth-child(3) { color:#b6c0cb; font:600 12px system-ui,sans-serif; white-space:nowrap; }
+  .city-map-menu-slot { display:flex; overflow:auto; overscroll-behavior:contain; }
+  @media (max-width:600px) {
+    .city-map-panel { gap:8px; width:100%; max-height:calc(100dvh - 12px - var(--safe-top) - var(--safe-bottom)); padding:9px; border-radius:12px; }
+    .city-map-head { grid-template-columns:minmax(0,1fr) auto; gap:7px; }
+    .city-map-head h2 { font-size:22px; }
+    .city-map-tabs { grid-column:1 / -1; grid-row:2; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
+    .city-map-tab { min-height:38px; padding:7px 3px; font-size:9px; letter-spacing:.03em; }
+    #city-map-canvas { max-height:min(42dvh,calc(100dvh - 230px - var(--safe-top) - var(--safe-bottom))); }
+    .city-map-legend { gap:6px 10px; font-size:9px; }
+    .city-map-markers { gap:6px; }
+    .city-map-markers input { flex:1; width:auto; min-width:110px; font-size:12px; }
+    .city-map-markers button { padding:7px 8px; font-size:10px; }
+    #mplayers,#nearby-players-table { min-width:480px; font-size:13px; }
+    #mplayers td,#nearby-players-table td { padding:7px 5px; }
+    #menu .mpanel { padding:4px 2px 12px; }
+    .chat-hint { display:none; }
+    #chat-panel { width:min(410px,calc(100vw - 16px - var(--safe-left) - var(--safe-right))); left:calc(8px + var(--safe-left)); bottom:calc(8px + var(--safe-bottom)); }
+    #weapon-button { width:min(184px,48vw); min-height:50px; padding:7px 9px; }
+    #weapon-picker { top:calc(68px + var(--safe-top)); right:calc(8px + var(--safe-right)); max-height:calc(100dvh - 80px - var(--safe-top) - var(--safe-bottom)); padding:9px; }
+  }
   #story-cinema { position:fixed; inset:0; z-index:75; display:flex; align-items:center; justify-content:center; overflow:hidden; color:#fff; background:#03040a; font-family:system-ui,sans-serif; }
   #story-cinema[hidden] { display:none !important; }
   #story-cinema.show { display:flex; }
@@ -296,15 +371,47 @@
 <canvas id="game"></canvas>
 <div id="game-tools" hidden>
   <button id="city-map-open" data-i18n-aria="CITY MAP" aria-label="CITY MAP">CITY MAP</button>
+  <button id="chat-open-button" data-i18n-aria="CHAT" aria-label="CHAT">CHAT</button>
   <div class="zoom-control"><button id="zoom-out" data-i18n-aria="ZOOM OUT" aria-label="ZOOM OUT">−</button><span id="zoom-label">ZOOM</span><span id="zoom-value">100%</span><button id="zoom-in" data-i18n-aria="ZOOM IN" aria-label="ZOOM IN">+</button></div>
+</div>
+<button id="weapon-button" type="button" hidden aria-haspopup="dialog" aria-expanded="false">
+  <span class="weapon-button-kicker">CURRENT WEAPON</span>
+  <span class="weapon-button-main"><span id="weapon-button-name">PISTOL</span><span id="weapon-button-ammo"></span></span>
+  <span class="weapon-button-caret" aria-hidden="true">▾</span>
+</button>
+<div id="weapon-picker" hidden role="dialog" aria-modal="false" aria-labelledby="weapon-picker-title">
+  <header class="weapon-picker-head"><h2 id="weapon-picker-title">SELECT WEAPON</h2><button id="weapon-picker-close" type="button" data-i18n-aria="CLOSE" aria-label="CLOSE">×</button></header>
+  <div id="weapon-picker-list" class="weapon-picker-list"></div>
+  <p id="weapon-picker-hint">Tap a weapon or press its key to equip it.</p>
 </div>
 <div id="city-map-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="city-map-title">
   <section class="city-map-panel">
-    <header class="city-map-head"><h2 id="city-map-title">CITY MAP</h2><button id="city-map-close" data-i18n-aria="CLOSE MAP" aria-label="CLOSE MAP">CLOSE MAP</button></header>
-    <canvas id="city-map-canvas" width="1000" height="620" aria-label="CITY MAP" data-i18n-aria="CITY MAP"></canvas>
-    <div class="city-map-markers"><input id="city-map-label" type="text" maxlength="24" placeholder="MARKER NAME" data-i18n-placeholder="MARKER NAME" aria-label="MARKER NAME" data-i18n-aria="MARKER NAME"><button id="city-map-place" type="button" aria-pressed="false">PLACE MARKER</button></div>
-    <div class="city-map-legend"><span><i class="you"></i>YOU</span><span><i class="friends"></i>FRIENDS</span><span><i class="target"></i>MISSION TARGET</span><span><i class="custom"></i>CUSTOM MARKER</span></div>
-    <p id="city-map-tip">ENTER A LABEL, PLACE A MARKER, THEN TAP THE MAP. TAP YOUR MARKER TO DELETE IT.</p>
+    <header class="city-map-head">
+      <h2 id="city-map-title">CITY MAP</h2>
+      <nav class="city-map-tabs" role="tablist" aria-label="CITY MAP SECTIONS" data-i18n-aria="CITY MAP SECTIONS">
+        <button id="city-map-tab-map" class="city-map-tab" type="button" role="tab" aria-selected="true" aria-controls="city-map-map-view" data-map-tab="map">MAP</button>
+        <button id="city-map-tab-menu" class="city-map-tab" type="button" role="tab" aria-selected="false" aria-controls="city-map-menu-slot" data-map-tab="menu">MENU</button>
+        <button id="city-map-tab-players" class="city-map-tab" type="button" role="tab" aria-selected="false" aria-controls="city-map-players-view" data-map-tab="players">NEARBY PLAYERS</button>
+      </nav>
+      <button id="city-map-close" type="button" data-i18n-aria="CLOSE MAP" aria-label="CLOSE MAP">×</button>
+    </header>
+    <div id="city-map-map-view" class="city-map-view city-map-map-view" role="tabpanel" aria-labelledby="city-map-tab-map">
+      <canvas id="city-map-canvas" width="1000" height="620" aria-label="CITY MAP" data-i18n-aria="CITY MAP"></canvas>
+      <div class="city-map-markers"><input id="city-map-label" type="text" maxlength="24" placeholder="MARKER NAME" data-i18n-placeholder="MARKER NAME" aria-label="MARKER NAME" data-i18n-aria="MARKER NAME"><button id="city-map-place" type="button" aria-pressed="false">PLACE MARKER</button></div>
+      <div class="city-map-legend"><span><i class="you"></i>YOU</span><span><i class="friends"></i>FRIENDS</span><span><i class="target"></i>MISSION TARGET</span><span><i class="custom"></i>CUSTOM MARKER</span></div>
+      <p id="city-map-tip">ENTER A LABEL, PLACE A MARKER, THEN TAP THE MAP. TAP YOUR MARKER TO DELETE IT.</p>
+    </div>
+    <div id="city-map-players-view" class="city-map-view city-map-players-view" role="tabpanel" aria-labelledby="city-map-tab-players" hidden>
+      <div class="nearby-head"><h3>NEARBY PLAYERS</h3></div>
+      <div id="nearby-table-slot" class="nearby-table-slot">
+        <table id="nearby-players-table">
+          <thead><tr><th></th><th>PLAYER</th><th>DISTANCE</th><th>FRAGS</th><th>DEATHS</th><th>PING</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p id="nearby-empty" hidden>No other players nearby.</p>
+    </div>
+    <div id="city-map-menu-slot" class="city-map-view city-map-menu-slot" role="tabpanel" aria-labelledby="city-map-tab-menu" hidden></div>
     <p id="city-map-hint">G / ESC TO CLOSE THE MAP</p>
   </section>
 </div>
@@ -472,7 +579,7 @@
       <label class="fsl" for="uilang">UI LANGUAGE</label>
       <select id="uilang" aria-label="UI language" data-i18n-aria="UI LANGUAGE" data-i18n-ignore></select>
       <button id="copyinvite" class="infobtn">Copy invite link</button>
-      <span class="credit">Voices: original English + Russian AI dub · v<span id="ver">2026.12.07r</span></span>
+      <span class="credit">Voices: original English + Russian AI dub · v<span id="ver">2026.12.07t</span></span>
     </div>
     <div class="keys" id="keys" hidden>
       <b>Arrows</b> move / drive · <b>Ctrl</b> fire · <b>Space</b> jump, or handbrake in a car<br>
@@ -483,7 +590,7 @@
   </div>
 </div>
 <div id="menu" hidden>
-  <div class="mpanel" role="dialog" aria-label="Game menu">
+  <div class="mpanel" aria-label="Game menu">
     <div class="mhead"><span class="mtitle">ROXTOWN<b>CARNAGE</b></span><span id="mmatch"></span></div>
     <table id="mplayers">
       <thead><tr><th></th><th>PLAYER</th><th>FRAGS</th><th>DEATHS</th><th>PING</th></tr></thead>
@@ -497,7 +604,6 @@
       <button id="mRadio"></button>
       <button id="mTod"></button>
       <button id="mStory">START STORY MISSION</button>
-      <button id="mMap">CITY MAP</button>
       <button id="mPolice"></button>
       <button id="mFull">FULL SCREEN</button>
       <button id="mRestart" class="danger">RESTART MATCH</button>
@@ -564,20 +670,28 @@
 </div>
 <div id="offer" role="dialog" aria-live="assertive"><div id="offert">FIST FIGHT?</div><div id="offp">⏸ BOTH PAUSED · FIRST ANSWER DECIDES</div><div class="ob"><button id="offy">FIGHT <kbd>Y</kbd></button><button id="offn">WALK AWAY <kbd>Esc</kbd></button></div><div id="offbar"><i></i></div></div>
 <div id="msg"><div id="msgt">DISCONNECTED</div><button onclick="location.reload()">RECONNECT</button></div>
-<input id="chat" type="text" maxlength="120" placeholder="Say something… (Enter to send, Esc to cancel)" data-i18n-placeholder="Say something… (Enter to send, Esc to cancel)">
+<section id="chat-panel" hidden role="dialog" aria-labelledby="chat-title">
+  <header class="chat-head"><h2 id="chat-title">CHAT</h2><button id="chat-close" type="button" data-i18n-aria="CLOSE CHAT" aria-label="CLOSE CHAT">×</button></header>
+  <div id="chat-log" role="log" aria-live="polite" aria-relevant="additions"></div>
+  <form id="chat-form" class="chat-form">
+    <input id="chat" type="text" maxlength="120" autocomplete="off" placeholder="Say something… (Enter to send, Esc to cancel)" data-i18n-placeholder="Say something… (Enter to send, Esc to cancel)">
+    <button id="chat-send" type="submit">SEND</button>
+  </form>
+  <p class="chat-hint">Enter to send · Esc to close</p>
+</section>
 <div id="touch"></div>
-<script src="public/voices.js?v=2026.12.07r"></script>
-<script src="public/voices-ru.js?v=2026.12.07r"></script>
-<script src="public/i18n.js?v=2026.12.07r"></script>
-<script src="shared/shared.js?v=2026.12.07r"></script>
-<script src="shared/story.js?v=2026.12.07r"></script>
-<script src="shared/fight.js?v=2026.12.07r"></script>
-<script src="shared/game.js?v=2026.12.07r"></script>
-<script src="shared/world-transfer.js?v=2026.12.07r"></script>
+<script src="public/voices.js?v=2026.12.07t"></script>
+<script src="public/voices-ru.js?v=2026.12.07t"></script>
+<script src="public/i18n.js?v=2026.12.07t"></script>
+<script src="shared/shared.js?v=2026.12.07t"></script>
+<script src="shared/story.js?v=2026.12.07t"></script>
+<script src="shared/fight.js?v=2026.12.07t"></script>
+<script src="shared/game.js?v=2026.12.07t"></script>
+<script src="shared/world-transfer.js?v=2026.12.07t"></script>
 <script>
-  if (!window.CC_SERVER_TRANSPORT) document.write('<scr' + 'ipt src="public/room.js?v=2026.12.07r"></scr' + 'ipt>');
+  if (!window.CC_SERVER_TRANSPORT) document.write('<scr' + 'ipt src="public/room.js?v=2026.12.07t"></scr' + 'ipt>');
 </script>
-<script src="public/client.js?v=2026.12.07r"></script>
+<script src="public/client.js?v=2026.12.07t"></script>
 <script src="../shared/engine-bootstrap.js" defer></script>
 </body>
 </html>

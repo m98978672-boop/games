@@ -995,6 +995,25 @@
     const [car, v] = ring[(i + dir + ring.length) % ring.length];
     if (car) { c.cwk = v; p.footSel = false; } else { p.w = v; p.footSel = true; }
   }
+  // Direct quick-select actions are validated against the same inventories as the cycle controls.
+  // Digits 0-9 select on-foot weapons (9 is fists); A-E select a mounted vehicle weapon slot.
+  function selectWeapon(p, code) {
+    if (p.duel || p.brawl) return;
+    const c = p.ped.car ? cars.get(p.ped.car) : null;
+    if (code >= '0' && code <= '9') {
+      const w = code.charCodeAt(0) - 48;
+      if (w !== S.FISTS && (w >= S.WEAPONS.length || p.inv[w] <= 0)) return;
+      if (c && (!c.cws || !c.cws.some((ammo) => ammo > 0))) return;
+      p.w = w;
+      p.footSel = !!c;
+      return;
+    }
+    if (code >= 'A' && code <= 'E') {
+      const slot = code.charCodeAt(0) - 65;
+      if (!c || !c.cws || slot >= S.CARWEAPONS.length || !(c.cws[slot] > 0)) return;
+      c.cwk = slot; p.footSel = false;
+    }
+  }
 
   // secret chop shops: drive in slowly and you come out with a fresh paint job, a random car weapon, and the police
   // off your back. Each shop serves you once a minute.
@@ -3666,7 +3685,7 @@
       if (p.alive) {
         me.hp = Math.max(0, Math.ceil(d.hp)); me.ar = Math.ceil(d.ar);
         me.ped = [r3(d.x), r3(d.y), r3(d.a), r3(d.kx), r3(d.ky), r3(d.z), r3(d.vz), r3(d.jvx), r3(d.jvy), r3(d.gz), d.sl ? 1 : 0, r3(Math.max(0, d.nj || 0)), d.ch ? 1 : 0];
-        if (d.car) { const c = cars.get(d.car); if (c) { const k = cwSel(c); me.car = [r3(c.x), r3(c.y), r3(c.a), r3(c.vx), r3(c.vy), r3(c.spin), r3(c.oil), c.t, (c.up & 7) | (c.t !== HELI && k >= 0 ? 8 : 0), r3(c.z || 0), r3(c.vz || 0), c.hm || 0, c.dead ? 0 : Math.max(0, Math.min(100, Math.ceil((c.hp / S.carStats(c).hp) * 100)))]; me.cw = k >= 0 && !p.footSel ? [k, c.cws[k], c.cws.filter((n) => n > 0).length] : null; } }
+        if (d.car) { const c = cars.get(d.car); if (c) { const k = cwSel(c); me.car = [r3(c.x), r3(c.y), r3(c.a), r3(c.vx), r3(c.vy), r3(c.spin), r3(c.oil), c.t, (c.up & 7) | (c.t !== HELI && k >= 0 ? 8 : 0), r3(c.z || 0), r3(c.vz || 0), c.hm || 0, c.dead ? 0 : Math.max(0, Math.min(100, Math.ceil((c.hp / S.carStats(c).hp) * 100)))]; me.cw = k >= 0 && !p.footSel ? [k, c.cws[k], c.cws.filter((n) => n > 0).length] : null; me.carws = Array.from({ length: S.CARWEAPONS.length }, (_, i) => Math.max(0, c.cws[i] | 0)); } }
         me.cr = crewOf(p);
       }
       mes.push({ p, me, a: p.lastSeq + (p.guessed || 0) }); // ticks played on a guess count as done
@@ -3721,6 +3740,7 @@
           if (m.a === 'e') actEnter(p);
           else if (m.a === 'n' && p.alive) cycleWeapon(p, 1);
           else if (m.a === 'p' && p.alive) cycleWeapon(p, -1);
+          else if (p.alive && typeof m.a === 'string' && /^[0-9A-E]$/.test(m.a)) selectWeapon(p, m.a);
           else if (m.a === 'h' && p.alive && p.ped.car) { ev(['h', p.ped.car]); recruit(p); }
           else if (m.a === 'tn') taunt(p); // Tab, when it isn't turning a turret: a burp, a fart or a taunt
           else if (m.a === 'y' || m.a === 'q') answerFight(p, m.a === 'y');
