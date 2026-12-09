@@ -2,13 +2,13 @@
 // at a pump (presets, the slider), a fuel truck where the pump doesn't sell your fuel, credit for a nearly empty
 // tank, running dry on the road, job board estimates, and saving. node test/fuel.js [16x9]
 const puppeteer = require('puppeteer-core'), path = require('path');
-const OUT = '/tmp/claude-0/-home-claude/936babd9-14ae-5cd0-b1bf-6401ea6ac088/scratchpad/shots';
-const PROFILE = '/tmp/claude-0/-home-claude/936babd9-14ae-5cd0-b1bf-6401ea6ac088/scratchpad/chrome-fuel';
+const OUT = process.env.TEST_SHOTS_DIR || '/tmp/claude-0/-home-claude/936babd9-14ae-5cd0-b1bf-6401ea6ac088/scratchpad/shots';
+const PROFILE = process.env.TEST_CHROME_PROFILE || '/tmp/claude-0/-home-claude/936babd9-14ae-5cd0-b1bf-6401ea6ac088/scratchpad/chrome-fuel';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
   require('fs').rmSync(PROFILE, { recursive: true, force: true });
   const narrow = process.argv[2] === '16x9';
-  const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--use-gl=swiftshader'], userDataDir: PROFILE });
+  const b = await puppeteer.launch({ executablePath: process.env.CHROME_BIN || '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--use-gl=swiftshader'], userDataDir: PROFILE });
   const p = await b.newPage();
   await p.setViewport(narrow ? { width: 640, height: 360, deviceScaleFactor: 2, isMobile: true, hasTouch: true, isLandscape: true } : { width: 844, height: 390, deviceScaleFactor: 2, isMobile: true, hasTouch: true, isLandscape: true });
   const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
@@ -45,7 +45,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await shot('fuel_slider');
   const c1 = await ev(() => __game.cash), f1 = await ev(() => __game.cfg().fuel);
   await ev(() => document.getElementById('fBuy').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))); await sleep(300);
-  console.log('bought:', Math.round(await ev(() => __game.cfg().fuel) - f1), 'L for', Math.round(c1 - await ev(() => __game.cash)), '₽ | tab', await ev(() => document.querySelector('.gtab[data-k=fuel]').textContent));
+  console.log('bought:', Math.round(await ev(() => __game.cfg().fuel) - f1), 'L for', Math.round(c1 - await ev(() => __game.cash)), 'legacy balance units | tab', await ev(() => document.querySelector('.gtab[data-k=fuel]').textContent));
   // fill up
   await fuelTab(); await ev(() => document.getElementById('fBuy').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))); await sleep(300);
   console.log('filled:', await ev(() => __game.cfg().fuel), '| ui', JSON.stringify(await ui()));

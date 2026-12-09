@@ -1,9 +1,9 @@
 // Touch-input test: title -> garage -> job board -> drive, all by tapping
 const puppeteer = require('puppeteer-core'), path = require('path');
-const OUT = '/tmp/claude-0/-home-claude/936babd9-14ae-5cd0-b1bf-6401ea6ac088/scratchpad/shots';
+const OUT = process.env.TEST_SHOTS_DIR || '/tmp/claude-0/-home-claude/936babd9-14ae-5cd0-b1bf-6401ea6ac088/scratchpad/shots';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
-  const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--use-gl=swiftshader'] });
+  const b = await puppeteer.launch({ executablePath: process.env.CHROME_BIN || '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--use-gl=swiftshader'] });
   const p = await b.newPage();
   await p.setViewport({ width: 800, height: 360, deviceScaleFactor: 2, isMobile: true, hasTouch: true, isLandscape: true });
   const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });

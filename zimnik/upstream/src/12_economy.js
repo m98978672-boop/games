@@ -27,8 +27,9 @@ const ECON = {
   pit: { makes: ['gravel'], needs: { drums: 0.8, fuel: 0.5, crates: 0.3 } },
   pulp: { makes: ['crates'], needs: { pulp: 1.6, logs: 0.5, fuel: 0.8, coal: 0.8 }, process: { pulp: ['crates', 0.6] } },
   zar: { makes: ['pulp'], needs: { crates: 1, drums: 0.8, coal: 1, planks: 0.8, gravel: 0.6 } },
+  eastpost: { makes: [], needs: { drums: 0.9, crates: 0.7, fuel: 1, gravel: 0.35 } },
 };
-const WEATHER_PAY = { clear: 1, overcast: 1.05, snow: 1.2, blizzard: 1.6, fog: 1.25, thaw: 1.3 };
+const WEATHER_PAY = { clear: 1, overcast: 1.05, snow: 1.2, blizzard: 1.6, fog: 1.25, thaw: 1.3, rain: 1.22, hail: 1.48, hot: 1.08 };
 const TIME_PAY = { morning: 1, noon: 1, dusk: 1.1, night: 1.2 };
 const RESCUE_BASE = 2600, TOW_BASE = 1400;
 // The district savings desk: borrow against future hauls. The debt grows by LOAN_GROWTH every drive you finish
@@ -43,6 +44,7 @@ const PUMPS = {
   depot: { gas: 0.85, diesel: 0.85 }, rail: { gas: 1.0, diesel: 0.92 }, camp: { gas: 1.0, diesel: 1.0 }, mill: { gas: 1.05, diesel: 1.0 },
   port: { gas: 1.1, diesel: 1.05 }, pulp: { diesel: 1.08 }, mine: { diesel: 1.12 }, cut12: { diesel: 1.2 },
   lesnoy: { gas: 1.3, diesel: 1.3 }, sosn: { gas: 1.35, diesel: 1.35 }, zar: { gas: 1.4, diesel: 1.4 },
+  eastpost: { gas: 1.02, diesel: 1.0 },
 };
 const FUEL_TRUCK = { callout: 400, k: 1.6, max: 100 };
 const FUEL_RESERVE = 25;   // a nearly empty tank can always be filled this far, on credit if need be
@@ -97,7 +99,7 @@ class Economy {
     // breakdowns: a stranded truck out on the roads, towed to a workshop; or one in the yard here
     if (rnd() < 0.85) { const j = this.rescueJob(loc, rnd, found); if (j) pick.push(j); }
     if (!NODES[loc].garage && rnd() < 0.55) {
-      let best = null; for (const g of ['camp', 'mill']) { const r = route(loc, g, null, found); if (!best || r.d < best.d) best = { to: g, d: r.d }; }
+      let best = null; for (const g of WORKSHOPS) { const r = route(loc, g, null, found); if (!best || r.d < best.d) best = { to: g, d: r.d }; }
       if (best) pick.push({ id: 't' + this.W.day + loc, kind: 'tow', cargo: 'tow', from: loc, to: best.to, dist: best.d, dem: 0.5 });
     }
     this.W.boards[loc] = { day: this.W.day, jobs: pick };
@@ -117,7 +119,7 @@ class Economy {
       if (s === null) continue;
       // tow it to whichever workshop makes the shorter job from here
       let best = null;
-      for (const g of ['camp', 'mill']) for (const [p, q] of [[E.a, E.b], [E.b, E.a]]) {
+      for (const g of WORKSHOPS) for (const [p, q] of [[E.a, E.b], [E.b, E.a]]) {
         const r1 = route(loc, p, null, found), r2 = route(q, g, new Set([p]), found);
         const d = r1.d + E.len + r2.d; if (d < Infinity && (!best || d < best.d)) best = { to: g, d };
       }

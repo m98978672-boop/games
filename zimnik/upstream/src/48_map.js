@@ -3,7 +3,7 @@
 // enough meander to be as long on the map as it is to drive (yards and junction pads included). Landmarks sit at
 // their real distance along each road, and road statistics and profiles are read from the road pieces themselves.
 const MAP_ALT0 = 186;                                      // camp yard altitude, m above sea level
-const MAP_B = [-1050, -1120, 3350, 1080];                  // map extent in metres (x east, y north)
+const MAP_B = [-1050, -1120, 4050, 1080];                  // expanded east to include the Eastline relay and its new road loop
 // the river, west to east: it carries the ice road, the river road ice and both crossings
 const MAP_RIVER = [[-1100, -600], [-980, -640], [-850, -665], [-700, -612], [-560, -676], [-400, -640], [-240, -702], [-80, -770], [80, -796], [240, -766], [380, -722], [520, -655],
   [660, -612], [820, -652], [975, -612], [1110, -548], [1235, -526], [1330, -512], [1420, -541], [1500, -556], [1580, -531], [1640, -503], [1720, -524], [1800, -585], [1905, -648], [2030, -662],
@@ -23,12 +23,12 @@ const MAP_HILLS = [
   // x, y, half-length, half-width, height (m), angle, shape (1 round, 3 flat-topped)
   [100, 900, 520, 180, 62, -0.1, 1], [-300, 780, 300, 220, 52, 0.5, 1], [-470, 650, 230, 170, 30, 0.2, 1], [560, 740, 250, 190, 34, 0, 1],
   [-760, 860, 260, 180, 48, -0.3, 1], [1400, 1080, 640, 160, 56, 0.05, 1], [2200, 1050, 380, 150, 44, -0.2, 1],
-  [2420, 810, 300, 190, 34, -0.3, 1], [3020, 820, 420, 240, 40, 0.3, 1], [1600, -1020, 520, 170, 44, 0.05, 1], [2520, -1070, 420, 150, 38, -0.1, 1],
+  [2420, 810, 300, 190, 34, -0.3, 1], [3020, 820, 420, 240, 40, 0.3, 1], [3580, 570, 380, 250, 34, -0.35, 1], [1600, -1020, 520, 170, 44, 0.05, 1], [2520, -1070, 420, 150, 38, -0.1, 1],
   [-920, -40, 260, 300, 26, 0.4, 1], [3150, -200, 260, 300, 30, -0.4, 1], [700, 450, 200, 140, 18, 0.7, 1], [1850, 620, 260, 150, 24, -0.5, 1],
   [-200, -980, 420, 140, 30, 0.1, 1], [700, -1000, 300, 130, 26, -0.15, 1],
 ];
 const MAP_MINOR = ['warn', 'culvert', 'oldsign', 'corduroy', 'hut', 'ice', 'boat', 'ruin', 'fallen'];
-const MAP_SURF_COL = ['#f2f0ea', '#c9d6e6', '#8fc3dc', '#b7a58c', '#9b8463', '#7d7a76', '#b07a45', '#a9a9a2'];
+const MAP_SURF_COL = ['#f2f0ea', '#c9d6e6', '#8fc3dc', '#b7a58c', '#9b8463', '#7d7a76', '#b07a45', '#a9a9a2', '#725039'];
 const MAP_ROAD = { main: ['#f6e6b4', 1], pass: ['#e39a4c', 1], river: ['#f0e2c2', 1], zimnik: ['#e9f1f4', 0.8], ice: ['#ffffff', 0.85], track: ['#e3d3ae', 0.72] };
 const MAP_NOTES = {
   camp: 'Home base: the garage, the loader and the log piles. Logs and pulpwood go out from here.',
@@ -42,7 +42,9 @@ const MAP_NOTES = {
   rail: 'The railway siding: where lumber and coal leave the district and supplies arrive.',
   pit: 'The gravel pit above the sawmill. Short, heavy runs.',
   pulp: 'Zarechny pulp and paper mill. Hungry for pulpwood; makes paper goods from what it gets.',
-  zar: 'The village beyond the river, past the pulp mill: over the ice, or round by the east bridge.',
+  zar: 'The village beyond the river, past the pulp mill: over the ice, or round by the east bridge or Eastline.',
+  eastpost: 'A new relay yard on the east-bank road. Refuel petrol or diesel, repair damage, and fit upgrades before the long trail to Zarechye.',
+  eastj: 'The Eastline junction: the railhead road meets the relay spur and the east-bank trail.',
   xjct: 'The camp road splits: on to the fork, up to Cutting No 12, or down to the river landing.',
   fork: 'Three roads east: the Pass, the River road and, if you know about it, the old zimnik.',
   sjct: 'The east roads meet before the sawmill.',
@@ -438,7 +440,7 @@ class MapView {
     along('e25', 520, 'FOREST TRACK', '#3e5232');
     along('e26', 1000, 'SOUTH BANK TRACK', '#5a4a30');
     along('e30', 560, 'ICE CROSSING · ' + km(EDGES.e30.len) + ' km', '#3f6f86');
-    if (show) { along('e1', 250, 'CAMP ROAD', '#4a3f33'); along('e16', 600, 'RIDGE TRACK', '#5a4a30'); along('e9', 380, 'DEPOT ROAD', '#4a3f33'); along('e13', 560, 'LANDING ROAD', '#4a3f33'); along('e15', 520, 'CUTTING ROAD', '#4a3f33'); along('e10', 450, 'MINE ROAD', '#4a3f33'); along('e22', 520, 'PULP MILL ROAD', '#4a3f33'); along('e27', 1150, 'BRIDGE ROAD', '#4a3f33'); along('e28', 300, 'EAST BRIDGE ROAD', '#4a3f33'); along('e29', 480, 'HILL ROAD', '#8a4a18'); along('e31', 350, 'QUARRY RIDGE', '#5a4a30'); }
+    if (show) { along('e1', 250, 'CAMP ROAD', '#4a3f33'); along('e16', 600, 'RIDGE TRACK', '#5a4a30'); along('e9', 380, 'DEPOT ROAD', '#4a3f33'); along('e13', 560, 'LANDING ROAD', '#4a3f33'); along('e15', 520, 'CUTTING ROAD', '#4a3f33'); along('e10', 450, 'MINE ROAD', '#4a3f33'); along('e22', 520, 'PULP MILL ROAD', '#4a3f33'); along('e27', 1150, 'BRIDGE ROAD', '#4a3f33'); along('e28', 300, 'EAST BRIDGE ROAD', '#4a3f33'); along('e29', 480, 'HILL ROAD', '#8a4a18'); along('e31', 350, 'QUARRY RIDGE', '#5a4a30'); along('e32', 420, 'EASTLINE ROAD', '#4a3f33'); along('e33', 250, 'RELAY SPUR', '#4a3f33'); along('e34', 600, 'EAST BANK TRAIL', '#5a4a30'); }
     // terrain names
     // (drawn after the places, in icons(), so they can make way)
     const T = this.terr = [];
@@ -689,8 +691,9 @@ class MapView {
     if (p.node && NODES[p.node].kind === 'yard') {
       const E = ECON[p.node], jobs = G.econ.board(p.node, G), here = Object.keys(TRUCKS).filter(t => G.data.trucks[t].loc === p.node && !G.data.trucks[t].road).map(t => TRUCKS[t].name);
       const want = Object.keys(E.needs).sort((a, b) => G.econ.demand(p.node, b) - G.econ.demand(p.node, a)).map(c => CARGO[c].name.toLowerCase() + ' (' + G.econ.demandWord(G.econ.demand(p.node, c)) + ')');
+      const fuels = Object.keys(PUMPS[p.node] || {}).map(type => FUEL_NAME[type] + ' ' + moneyRate(G.econ.fuelPrice(p.node, type)) + '/L').join(', ') || 'no pump';
       extra += '<div class="mst"><span>Makes</span><span>' + (E.makes.length ? E.makes.map(c => CARGO[c].name).join(', ') : '—') + '</span><span>Needs</span><span>' + (want.slice(0, 3).join(', ') || '—') + '</span>' +
-        '<span>Workshop</span><span>' + (NODES[p.node].garage ? 'yes — parts and repairs' : 'no repairs here') + '</span>' + (here.length ? '<span>Parked here</span><span>' + here.join(', ') + '</span>' : '') + '</div>';
+        '<span>Workshop</span><span>' + (NODES[p.node].garage ? 'yes — parts and repairs' : 'no repairs here') + '</span><span>Fuel</span><span>' + fuels + '</span>' + (here.length ? '<span>Parked here</span><span>' + here.join(', ') + '</span>' : '') + '</div>';
       if (jobs.length) extra += '<h3>' + jobs.length + ' jobs here</h3>' + jobs.slice(0, 4).map(j => { const e = G.jobEstimate(j); return '<div class="mjob"><span>' + (j.kind === 'haul' ? CARGO[j.cargo].name + ' → ' + NODES[j.to].name : j.kind === 'rescue' ? 'Rescue on the ' + EDGES[j.edge].name : 'Tow to ' + NODES[j.to].name) + '</span><em>' + (e === null ? '—' : money(e)) + '</em></div>'; }).join('');
       const onRd = !this.here && G.roadOf();
       if (onRd) { const d = G.distFrom(p.node); if (d < Infinity) extra += '<p>From where your truck stands: ' + km(d) + ' km by road.</p>'; }
