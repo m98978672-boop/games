@@ -13,7 +13,7 @@ const game = S.createGame({ seed: 456, mapSize: 0, bots: 0, peds: 0, traffic: 0,
 const target = [...game.cars.values()].find((c) => c.t < S.HELI && !c.dead);
 assert.ok(target, 'the test city should contain a regular vehicle');
 
-game._damageCar(target.id, target.hp + 150, 0);
+game._damageCar(target.id, target.hp * 4, 0);
 assert.equal(target.dead, true, 'a severe hit should leave a recoverable wreck');
 let tow = [...game.cars.values()].find((c) => c.t === S.TOW && c.repairAI);
 assert.ok(tow, 'a tow truck should be dispatched to a wreck');

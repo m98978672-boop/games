@@ -256,7 +256,7 @@
       const sb = h.b.map((s) => s.split('.').map(dec));
       const g = h.g.split('.').map(dec);
       const mode = g.length > 7 ? (g[7] ? 'deathmatch' : 'free-roam') : 'deathmatch';
-      carry = { seed: h.s, mo: h.mo, tl: g[0] ? 0 : g[1], mode, bn: g[5], bs: g[6], byPeer: new Map() };
+      carry = { seed: h.s, mo: h.mo, tl: g[0] ? 0 : g[1], mode, bn: g[5], bs: g[6], wallDamage: WorldTransfer.decodeWallDamage(h.WD || []), byPeer: new Map() };
       for (const r of F.roster) {
         const row = sb.find((x) => x[0] === r.id);
         if (!r.peer || !row) continue;
@@ -302,7 +302,7 @@
         P: h.P.map((s) => { const v = s.split('.').map(dec); return [v[0], v[1] / 8, v[2] / 8, v[3] / 1000, v[4], v[5], v[6], v[7], v[8], v[9] / 4]; }),
         C: [...F.cars.values()],
         PR: h.R.map((s) => { const v = s.split('.').map(dec); return [v[0], v[1], v[2] / 2, v[3] / 2, v[4] === undefined ? 9 : v[4] / 10]; }),
-        wd: (h.WD || []).map((s) => { const v = s.split('.').map(dec); return [v[0], v[1], v[2], v[3] / 1000, v[4], v[5]]; }),
+        wd: WorldTransfer.decodeWallDamage(h.WD || []).map((w) => [w.id, w.bId, w.face, w.u, w.floor, w.stage, w.damage]),
         pk: h.k, ev: evs,
         g: { st: g[0] ? 'over' : 'play', tl: g[1], fl: g[2], win: g[3], po: g[4] || 0, bn: g[5] || 0, bs: g[6] || 3, md: mode, tm: Math.floor(h.t / 1000), du: h.D && h.D.length ? h.D.map((s) => s.split('.').map(dec)) : undefined, rc: typeof h.RC === 'string' ? h.RC.split('.').map(dec) : undefined },
         N: (h.N || []).map((s) => { const v = s.split('.').map(dec); return [v[0], v[1] / 4, v[2] / 4, v[3] / 100, v[4], v[5], v[6] || 0]; }),
@@ -323,7 +323,7 @@
         bots: hostedWith.b, botSkill: hostedWith.k || 3, peds: 14, seed: cr ? cr.seed : 0,
         mapSize: hostedWith.s, islands: hostedWith.i,
         traffic: [5, 7, 9][hostedWith.s], // a little lighter: every moving car has to fit in the host's presence
-        timeLeft: cr && cr.tl > 10 ? cr.tl : 0, queueMax: 45, queueKeep: 15,
+        timeLeft: cr && cr.tl > 10 ? cr.tl : 0, wallDamage: cr ? cr.wallDamage : [], queueMax: 45, queueKeep: 15,
         onSnap: (snap) => {
           H.latest = snap;
           const now = performance.now();
@@ -423,7 +423,7 @@
       };
       if (snap.g.du) h.D = snap.g.du.map((r) => r.map(enc).join('.')); // car fist fights in progress
       if (snap.g.rc) h.RC = snap.g.rc.map(enc).join('.'); // race mode
-      if (snap.wd && snap.wd.length) h.WD = snap.wd.map((r) => [r[0], r[1], r[2], Math.round(r[3] * 1000), r[4], r[5]].map(enc).join('.'));
+      if (snap.wd && snap.wd.length) h.WD = WorldTransfer.encodeWallDamage(snap.wd);
       const setV = () => { h.v = [enc(ring.length ? ring[0].q : H.evSeq), ...ring.map((x) => x.s)]; };
       setV();
       // stay inside the 4 KiB presence budget: drop the rotation first, then the oldest events, then cars

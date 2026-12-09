@@ -282,14 +282,6 @@
       "note": "RoxTown Carnage — полный MIT-порт: Canvas 2D, полиция, боты, машины, соло и Node.js/WebSocket-мультиплеер"
     },
     {
-      "id": "rat-city",
-      "path": "rat-city/index.html",
-      "kind": "game",
-      "engine": "../shared/engine.js",
-      "badge": "topbar",
-      "note": "RAT CITY — онлайн-город крыс: большая карта, работа, банды, бизнесы и выборы за секунду (Telegram Mini App + сервер комнат)"
-    },
-    {
       "id": "bridge",
       "path": "bridge/index.html",
       "kind": "department",
