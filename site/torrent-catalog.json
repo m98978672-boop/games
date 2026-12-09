@@ -7,7 +7,7 @@
     "storefront": 22,
     "collection": 216,
     "files": 2357,
-    "totalBytes": 89516599,
+    "totalBytes": 89556869,
     "chunks": 540,
     "blockedFiles": 5
   },
@@ -7652,8 +7652,8 @@
       "play": "roxtown/",
       "cover": "roxtown/docs/screenshot.png",
       "dir": "roxtown",
-      "infoHash": "61aa7a98035a96addb4b81c681524a811eb429064462e484028ec23ec37f5645",
-      "totalSize": 3016726,
+      "infoHash": "c57970685f43fd63fd1fdc37607a12b21239a9b96617f039efc6bc446d95cc46",
+      "totalSize": 3056996,
       "chunkSize": 262144,
       "chunkCount": 12,
       "fileCount": 37,
@@ -7690,8 +7690,8 @@
         },
         {
           "path": "index.html",
-          "size": 77960,
-          "sha256": "2ce77106e69172df8d48b67959c0ba81afeafb28be5592d62282637eaa2540a1"
+          "size": 79372,
+          "sha256": "c5bd59a695204dd35b5f61e76a17fd70ed361a8de22f3d579a84bcd1dec7a5bf"
         },
         {
           "path": "package.json",
@@ -7705,23 +7705,23 @@
         },
         {
           "path": "public/client.js",
-          "size": 433913,
-          "sha256": "619ab28151b95a8af738959e4df2d5eab367ec44e094a102088d8c5074987cc7"
+          "size": 447786,
+          "sha256": "a63a7a479cfea082ca8bdcc0396e8bae010f6e3beaa7b256f0479a05e5d7021c"
         },
         {
           "path": "public/i18n.js",
-          "size": 122449,
-          "sha256": "21c0609c086c081a44e348957212c3167e2bc55793d2ee84434cc3f224217dfe"
+          "size": 128539,
+          "sha256": "f513a6a153322ef5d50d29a83720717f0a6c75a44b9bea2fe6613be220e0761f"
         },
         {
           "path": "public/index.html",
-          "size": 77791,
-          "sha256": "8eed89d303ace77ca607750add39d6ce887b7d4bcc1f68734a9afaaac05a4662"
+          "size": 79203,
+          "sha256": "e40f8c80d62bc8d3593b5e4aa1549e5abcd87def1f3beed5cfe56fb9f751fff7"
         },
         {
           "path": "public/room.js",
-          "size": 28088,
-          "sha256": "df214e6e5eaa902da3e2defa11eac465be2a941f5f9bc2b98e58b3bf2e2f8b7c"
+          "size": 28813,
+          "sha256": "aa6698dc27b555d6c8fd6c84c194a0c7c674ab547718506e6cd3f2b155f1f8b8"
         },
         {
           "path": "public/ru-01-race-start.mp3",
@@ -7790,13 +7790,13 @@
         },
         {
           "path": "shared/game.js",
-          "size": 212578,
-          "sha256": "44c2770fd3fe82aeb66446cb1a8658b9bb2a4710c9656809741f4ef40a72eeeb"
+          "size": 222362,
+          "sha256": "aadc99c32134f085a88bb858f5eb30f798c9614602361e1bdb0c5daeb1b2ab8c"
         },
         {
           "path": "shared/shared.js",
-          "size": 62174,
-          "sha256": "2242845ac5c7542f041376a7bf440ae19e56cd46df2ece02fbca0740481bde52"
+          "size": 69148,
+          "sha256": "453b6388099104e7d4d3d41b58fd83f455010a4b493f4f6f5e789348f10c6f8f"
         },
         {
           "path": "shared/story.js",
