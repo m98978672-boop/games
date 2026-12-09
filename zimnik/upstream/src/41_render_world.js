@@ -160,6 +160,19 @@ class WorldRenderer {
       ctx.stroke();
       ctx.fillStyle = L('#7d7a73'); ctx.fillRect(X(a), c.y[a] - th - 0.08, X(b) - X(a), 0.08);
       poly(0.04); ctx.fillStyle = T('snow'); ctx.fill();
+    } else if (s === S_MUD) {
+      poly(th + 0.08); ctx.fillStyle = L('#3f3026'); ctx.fill();
+      poly(th); ctx.fillStyle = L('#725039'); ctx.fill();
+      ctx.strokeStyle = L('#3e2e24'); ctx.lineWidth = 0.07; ctx.globalAlpha = 0.82; ctx.beginPath();
+      for (let k = alignUp(a, 4); k < b; k += 4) {
+        const x = X(k), d = 0.12 + hashf(k, 87) * 0.16;
+        if (hashf(k, 88) < 0.26) continue;
+        ctx.moveTo(x, c.y[k] - 0.08); ctx.lineTo(x + 1.2, c.y[Math.min(k + 2, c.n - 1)] - d);
+      }
+      ctx.stroke(); ctx.globalAlpha = 1;
+      ctx.strokeStyle = L('#a17a57'); ctx.lineWidth = 0.035; ctx.globalAlpha = 0.55; ctx.beginPath();
+      for (let k = alignUp(a, 7); k < b; k += 7) { const x = X(k); ctx.moveTo(x, c.y[k] - 0.08); ctx.lineTo(x + 0.5, c.y[Math.min(k + 1, c.n - 1)] - 0.14); }
+      ctx.stroke(); ctx.globalAlpha = 1;
     }
   }
   // ---------- decor: one sprite per item, plus its moving bits and lights ----------
@@ -241,9 +254,18 @@ class WorldRenderer {
       for (const w of tr.wheels) {
         if (!w.touch) continue;
         const S = w.surf, sp = Math.abs(w.slip), om = w.body.getAngularVelocity(), wr = tr.r, tread = Math.abs(om) * wr;
-        const soft = S === S_SNOW || S === S_DEEP || S === S_RUTS, loose = soft || S === S_GRAVEL || S === S_ICE;
+        const soft = S === S_SNOW || S === S_DEEP || S === S_RUTS || S === S_MUD, loose = soft || S === S_GRAVEL || S === S_ICE;
+        const wet = clamp(env.wet || 0, 0, 1), muddy = S === S_MUD || (S === S_RUTS && wet > 0.45);
+        if (muddy && spd > 0.7) {
+          w._trackT = (w._trackT || 0) + dt * clamp(spd / 3, 0.6, 2.4);
+          while (w._trackT > 0.22) {
+            w._trackT -= 0.22;
+            const tx = w.cpx !== undefined ? w.cpx : w.body.getPosition().x;
+            this.spawn({ k: 'track', x: tx - sgn(v.x) * 0.14, y: c.hAt(tx) - 0.018, vx: 0, vy: 0, r: 0.32, gr: 0, life: 24, t: 0, a: 0.42, drag: 0 });
+          }
+        }
         if (!loose) continue;
-        const rate = (soft ? Math.max(0, tread - 1.5) * 1.6 : 0) + (sp > 0.8 ? sp * 7 : 0) + (S === S_DEEP && tread > 0.6 ? 8 : 0);
+        const rate = (soft ? Math.max(0, tread - 1.5) * (S === S_MUD ? 1.0 : 1.6) : 0) + (sp > 0.8 ? sp * 7 : 0) + (S === S_DEEP && tread > 0.6 ? 8 : 0);
         w._sp = (w._sp || 0) + rate * dt;
         const wp = ipos(w.body), wv = w.body.getLinearVelocity();
         while (w._sp > 1) {
@@ -252,7 +274,7 @@ class WorldRenderer {
           const th = (0.35 + 0.8 * Math.random()), rx = dir * Math.sin(th) * wr, ry = -Math.cos(th) * wr; // point behind and below the hub
           const tvx = -om * ry, tvy = om * rx; // tread velocity from rotation
           const eff = 0.45 + 0.4 * Math.random(), fine = soft && Math.random() < 0.55;
-          const col = S === S_GRAVEL ? 'gravel' : S === S_ICE ? 'ice' : 'snow';
+          const col = muddy ? 'mud' : S === S_GRAVEL ? 'gravel' : S === S_ICE ? 'ice' : 'snow';
           if (S === S_GRAVEL && !fine && Math.random() < 0.5) continue;
           this.spawn({ k: fine ? 'mist' : col, x: wp.x + rx * 0.9, y: wp.y + ry * 0.9, vx: wv.x + tvx * eff + (Math.random() - 0.5), vy: Math.max(0.4, wv.y + tvy * eff * 0.9) + Math.random(),
             r: fine ? 0.12 + Math.random() * 0.1 : 0.035 + Math.random() * 0.05, gr: fine ? 0.7 : 0, life: fine ? 0.5 + Math.random() * 0.5 : 0.6 + Math.random() * 0.5, t: 0,
@@ -289,8 +311,15 @@ class WorldRenderer {
       ctx.globalAlpha = Math.min(1, a); ctx.drawImage(img, p.x - p.r, p.y - p.r, p.r * 2, p.r * 2);
     }
     ctx.globalAlpha = 1;
+    // damp tread marks sit on the surface behind a wheel and fade with time
+    ctx.fillStyle = L('#4b392b');
+    for (const p of ps) if (p.k === 'track') {
+      ctx.globalAlpha = p.a * Math.max(0, 1 - p.t / p.life) * 0.9;
+      ctx.beginPath(); ctx.ellipse(p.x, p.y, p.r, 0.075, 0, 0, TAU); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
     // clumps: flat squares batched per material
-    for (const [kind, col] of [['snow', 'rgb(' + snowC + ')'], ['ice', css(mixc(P.ice, [255, 255, 255], 0.4))], ['gravel', css(mulc(hex('#6d655b'), amb))]]) {
+    for (const [kind, col] of [['snow', 'rgb(' + snowC + ')'], ['ice', css(mixc(P.ice, [255, 255, 255], 0.4))], ['gravel', css(mulc(hex('#6d655b'), amb))], ['mud', L('#725039')]]) {
       let any = false;
       for (const p of ps) { if (p.k !== kind) continue; if (!any) { ctx.beginPath(); any = true; } const s = p.r * (1 - 0.5 * p.t / p.life); ctx.rect(p.x - s, p.y - s, s * 2, s * 2); }
       if (any) { ctx.fillStyle = col; ctx.fill(); }
@@ -308,25 +337,28 @@ class WorldRenderer {
       for (let i = 0; i <= 8; i++) { const x = i / 8 * W; g.addColorStop(i / 8, css(P.fogc, a(x - tx))); }
       ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
     } else if (wash > 0) { ctx.fillStyle = css(P.fogc, wash); ctx.fillRect(0, 0, W, H); }
-    // in thick weather the fog hides most of the fall anyway: fewer, it reads the same
-    const want = Math.round(w.part * 300 * R.quality * (w.vis < 70 ? 0.6 : 1));
+    // rain and hail use the same capped screen-space pool as snow, but have different fall speeds and shapes
+    const rain = clamp(w.rain || 0, 0, 1), hail = clamp(w.hail || 0, 0, 1), snow = clamp(w.part || 0, 0, 1);
+    const want = Math.round(Math.max(snow, rain * 0.85, hail) * 300 * R.quality * (w.vis < 70 ? 0.6 : 1));
     const F = this.flakes; while (F.length < want) F.push({ x: Math.random() * W, y: Math.random() * H, z: 0.25 + Math.random() * 0.75, ph: Math.random() * TAU }); if (F.length > want) F.length = want;
     if (!F.length) return;
-    const wind = (env.wind || 0), sleet = !!w.sleet;
-    ctx.fillStyle = sleet ? 'rgba(220,232,240,0.75)' : css(mixc([255, 255, 255], P.fogc, 0.1 + P.dark * 0.5), 0.85);
+    const wind = (env.wind || 0), sleet = !!w.sleet, raining = rain > 0.28, hailing = hail > 0.28 && !raining;
+    ctx.fillStyle = raining ? 'rgba(137,157,170,0.72)' : sleet ? 'rgba(220,232,240,0.75)' : css(mixc([255, 255, 255], P.fogc, 0.1 + P.dark * 0.5), 0.85);
     ctx.strokeStyle = ctx.fillStyle;
-    const streak = Math.abs(wind) > 8;
-    ctx.lineWidth = 1.2 * R.k;
+    const streak = raining || sleet || (!hailing && Math.abs(wind) > 8);
+    ctx.lineWidth = (raining ? 1.4 : 1.2) * R.k;
     ctx.beginPath();
     for (const f of F) {
-      const sp = (sleet ? 260 : 55 + 70 * f.z) * R.k, vx = (wind * 18 * f.z - vxCam * f.z * 0.9) * R.k + Math.sin(t * 1.7 + f.ph) * 12 * R.k;
+      const sp = (raining ? 220 + 65 * f.z : hailing ? 290 + 120 * f.z : sleet ? 260 : 55 + 70 * f.z) * R.k;
+      const vx = (wind * 18 * f.z - vxCam * f.z * 0.9) * R.k + Math.sin(t * 1.7 + f.ph) * 12 * R.k;
       f.x += vx * dt; f.y += sp * dt;
       if (f.y > H) { f.y -= H + 10; f.x = Math.random() * W; } if (f.x < -20) f.x += W + 40; if (f.x > W + 20) f.x -= W + 40;
-      const sz = (1 + 2.2 * f.z) * R.k;
-      if (streak || sleet) { ctx.moveTo(f.x, f.y); ctx.lineTo(f.x - vx * 0.035, f.y - sp * 0.035); }
+      const sz = (hailing ? 0.8 + 1.8 * f.z : 1 + 2.2 * f.z) * R.k;
+      if (streak) { ctx.moveTo(f.x, f.y); ctx.lineTo(f.x - vx * 0.035, f.y - sp * 0.035); }
+      else if (hailing) { ctx.moveTo(f.x + sz, f.y); ctx.arc(f.x, f.y, sz, 0, TAU); }
       else ctx.rect(f.x, f.y, sz, sz);
     }
-    if (streak || sleet) ctx.stroke(); else ctx.fill();
+    if (streak) ctx.stroke(); else ctx.fill();
   }
   drawLight(ctx, R, P, lights) {
     const dark = P.dark;

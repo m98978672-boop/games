@@ -13,10 +13,11 @@ class Game {
   constructor() {
     this.loadSave();
     const D = this.data;
-    let language = D.settings && D.settings.language;
-    if (!language) { try { language = localStorage.getItem(LANGUAGE_KEY); } catch (_) { } }
-    this.settings = Object.assign({ sound: true, quality: 'auto', fps: 'auto', autoHold: true, knobLook: 'face', sk12: 'a', autoGear: true, language: I18N.normalize(language || 'en') }, D.settings || {});
-    this.settings.language = I18N.normalize(language || this.settings.language);
+    let storedLanguage = null;
+    try { storedLanguage = localStorage.getItem(LANGUAGE_KEY); } catch (_) { }
+    const language = I18N.preferredLocale(D.settings && D.settings.language, storedLanguage);
+    this.settings = Object.assign({ sound: true, quality: 'auto', fps: 'auto', autoHold: true, knobLook: 'face', sk12: 'a', autoGear: true, language }, D.settings || {});
+    this.settings.language = language;
     try { localStorage.setItem(LANGUAGE_KEY, this.settings.language); } catch (_) { }
     I18N.setLocale(this.settings.language);
     // the weather and the time of day run on their own now: cycling weather, flowing time
@@ -36,7 +37,7 @@ class Game {
     this.gid = TRUCKS[D.truck] ? D.truck : 'cc'; this.gTab = 'paint'; this.gSel = null;
     this.job = null; this.trip = null; this.jobSel = null;
     this.gpal = computePalette(12.5, 'clear'); this.gpal.amb = [1.0, 0.95, 0.88]; this.gpal.fogL = { far: 0, ridge: 0, mid: 0, near: 0, world: 0 }; this.gpal.fog = 0; this.glit = makeLit(this.gpal);
-    this.env = { temp: -20, wind: 0, fresh: 0, extraSnow: 0, part: 0 };
+    this.env = { temp: -20, wind: 0, fresh: 0, extraSnow: 0, part: 0, rain: 0, hail: 0, wet: 0 };
     this.W = WEATHER[this.weather]; this.wxInit();
     this.buildHub();
     this.hud = new Hud(this);
@@ -132,7 +133,7 @@ class Game {
   cfg(id) { return this.data.trucks[id || this.gid]; }
   addons() { return this.cfg().addons; }
   envFor() {
-    return { temp: -20, wind: 0, fresh: 0, extraSnow: 0, part: 0 };
+    return { temp: -20, wind: 0, fresh: 0, extraSnow: 0, part: 0, rain: 0, hail: 0, wet: 0 };
   }
   // soft: the weather is changing under way (the clock and the lights stay as they are, fresh snow keeps building)
   applyConditions(soft) {
@@ -140,13 +141,17 @@ class Game {
     if (this.settings.weatherMode !== 'random') this.W = WEATHER[this.weather] || WEATHER.clear;
     const W = this.W || WEATHER[this.weather];
     if (!soft) this.hour = TIMES[this.timeKey].h;
-    this.env.wind = W.wind; this.env.fresh = W.fresh || 0; this.env.part = W.part || 0;
-    if (!soft) this.env.extraSnow = W.accum ? 0.04 : 0;
+    this.env.wind = W.wind; this.env.fresh = W.fresh || 0; this.env.part = W.part || 0; this.env.rain = W.rain || 0; this.env.hail = W.hail || 0;
+    if (!soft) { this.env.extraSnow = W.accum ? 0.04 : 0; this.env.wet = W.wet || 0; }
     this.updateTemp();
     if (this.sim && this.sim.truck && this.state === 'drive') { if (!soft) this.truck.lights = sunElev(this.hour) < 2 || W.vis < 100; else if (W.vis < 100) this.truck.lights = true; }
     this.palDirty = true;
   }
-  updateTemp() { const W = this.W || WEATHER[this.weather], e = sunElev(this.hour); this.env.temp = W.temp + (this.weather === 'thaw' ? 0 : e < -6 ? -6 : e < 2 ? -3 : 0); }
+  updateTemp() {
+    const W = this.W || WEATHER[this.weather], e = sunElev(this.hour), diurnal = this.weather === 'thaw' ? 0 : e < -6 ? -6 : e < 2 ? -3 : 0;
+    const hotNight = (W.nightCool || 0) * clamp((8 - e) / 30, 0, 1);
+    this.env.temp = W.temp + diurnal - hotNight;
+  }
   // the flowing hour mapped back onto the four named times of day (pay, lights and the save all read timeKey)
   syncTimeKey() { const h = this.hour; this.timeKey = h >= 20 || h < 6 ? 'night' : h < 11.5 ? 'morning' : h < 15.5 ? 'noon' : 'dusk'; }
   setOption(k, v) {
@@ -307,7 +312,7 @@ class Game {
     if (!this.settings.autoGear) { tr.mode = 'M'; tr.gear = 0; }
     this.R.bg.setZones(T.c); this.R.wr.parts.length = 0;
     this.runT = 0; this.iceCrack = 0; this.iceWarned = false; this.thawWarned = false;
-    this.tows = 0; this.towCost = 0; this.fuelCost = 0; this.feeCost = 0; this.secretT = 0; this.hinted = {}; this.lostWarn = 0; this.zoneHinted = false; this.parkHint = null; this.leftAt = null; this.forkHold = false;
+    this.tows = 0; this.towCost = 0; this.fuelCost = 0; this.feeCost = 0; this.secretT = 0; this.hinted = {}; this.lostWarn = 0; this.autoDeliveryT = 0; this.zoneHinted = false; this.parkHint = null; this.leftAt = null; this.forkHold = false;
     this.applyConditions();
     for (let i = 0; i < 90; i++) this.sim.step(H_STEP, NOINPUT);
     if (J.kind === 'tow') this.hookBroken();
@@ -433,7 +438,7 @@ class Game {
       this.saveNow(); this.hud.renderGarage(); return;
     }
     if (!this.ownsTruck(this.gid)) return;
-    if (act !== 'paint' && act !== 'num' && act !== 'wash' && !this.workshopHere()) { this.hud.toast('No workshop here. Parts and repairs at Camp No 7 or Sawmill No 3', 'warn', 3); return; }
+    if (act !== 'paint' && act !== 'num' && act !== 'wash' && !this.workshopHere()) { this.hud.toast('No workshop here. Parts and repairs at ' + WORKSHOP_NAMES + '.', 'warn', 3); return; }
     if (act === 'buy') { const p = PARTCATS[cat][id]; if (this.cash < p.price) return; this.cash -= p.price; c.owned[cat + ':' + id] = 1; c.pcond[cat + ':' + id] = 1; c.parts[cat] = id; if (cat === 'cab') this.refitJob(this.gid); rebuild = true; this.sound.sfx('good'); }
     else if (act === 'fit') { c.parts[cat] = id; if (cat === 'cab') this.refitJob(this.gid); rebuild = true; this.sound.sfx('clunk'); }
     else if (act === 'addon') { c.addons[id] = !c.addons[id]; this.addonLinks(c, id); rebuild = true; this.sound.sfx('clunk'); }
@@ -463,12 +468,24 @@ class Game {
       return '';
     };
     const opts = p.opts.map((o, i) => {
-      const E = EDGES[o.edge];
-      return { id: o.edge, name: E.name, toward: 'to ' + NODES[o.other].name, km: T.dest ? km(o.d) + ' km to ' + NODES[T.dest].name : km(E.len) + ' km', traits: E.traits || '', warn: warn(E), secret: !!E.secret, best: i === 0 && !!T.dest, target: !!o.towards,
+      const E = EDGES[o.edge], found = k => this.secret(k), avoid = new Set(this.trip.visited || []);
+      if (this.closed) for (const id of this.closed) avoid.add(id);
+      const plan = T.dest ? route(o.other, T.dest, avoid, found) : null;
+      const stops = Array.from(new Set([p.node].concat(plan && plan.path ? plan.path : [o.other]))), fuelNeed = T.dest ? this.fuelNeed(o.d) : 0;
+      const type = this.fuelType(), service = [];
+      for (const id of stops) {
+        if (NODES[id].garage) service.push(NODES[id].name + ' workshop');
+        if (PUMPS[id] && PUMPS[id][type]) service.push(NODES[id].name + ' fuel');
+      }
+      const hasFuelStop = stops.some(id => PUMPS[id] && PUMPS[id][type]);
+      const fuelWarn = fuelNeed > Math.round(this.truck.fuel) && !hasFuelStop ? 'fuel short by about ' + (fuelNeed - Math.round(this.truck.fuel)) + ' L' : '';
+      const routeWarn = [warn(E), fuelWarn].filter(Boolean).join(' · ');
+      return { id: o.edge, name: E.name, toward: 'to ' + NODES[o.other].name, km: T.dest ? km(o.d) + ' km to ' + NODES[T.dest].name : km(E.len) + ' km', traits: E.traits || '', warn: routeWarn, secret: !!E.secret, best: i === 0 && !!T.dest, target: !!o.towards,
+        fuel: T.dest ? 'Fuel est. ' + fuelNeed + ' L · ' + Math.round(this.truck.fuel) + ' L aboard' : '', service: service.join(' → '),
         targetText: this.job && this.job.kind === 'recover' ? 'your ' + TRUCKS[this.job.truck].name.split(' ')[0] + ' is this way' : 'the stranded truck is this way' };
     });
     const first = N.kind === 'yard' && T.c.legs.length <= 1;
-    return { title: first ? 'Leaving ' + N.name + ': pick your road' : N.kind === 'yard' ? 'Through ' + N.name + ': pick your road' : N.name + ' ahead: pick your road', sub: T.dest ? '· shortest first' : '· free drive', opts };
+    return { title: first ? 'Leaving ' + N.name + ': pick your road' : N.kind === 'yard' ? 'Through ' + N.name + ': pick your road' : N.name + ' ahead: pick your road', sub: T.dest ? '· shortest first · fuel and service estimates' : '· free drive', opts };
   }
   chooseRoad(edge, auto) {
     const T = this.trip; if (!T || !T.pending) return;
@@ -793,11 +810,16 @@ class Game {
     } else this.stepSim(this.sim, dt, this.hud.readInput(), 'acc');
     this.runT += dt; this.clock += dt; this.wxStep(dt);
     const tr = this.truck, c = this.course, W = this.W, env = this.env, cfg = this.cfg(), T = this.trip;
+    const wetTarget = clamp(W.wet || 0, 0, 1), wetTau = wetTarget > env.wet ? 32 : 180;
+    env.wet = lerp(env.wet || 0, wetTarget, 1 - Math.exp(-dt / wetTau));
     if (W.accum) env.extraSnow = Math.min(0.3, env.extraSnow + W.accum * dt);
     if (this.weather === 'blizzard') env.wind = W.wind * (0.75 + 0.35 * Math.sin(this.t * 0.37) + 0.15 * Math.sin(this.t * 1.7));
     // dirt and snow on the truck
     const spd = Math.abs(tr.vF), soft = c.softAt(tr.x) > 0.05 || c.surfAt(tr.x) === S_RUTS;
-    if (spd > 1) cfg.dirt = Math.min(1, (cfg.dirt || 0) + dt * 0.0011 * (soft ? 1.6 : 0.5) * (this.weather === 'thaw' ? 2 : 1));
+    if (spd > 1) {
+      const muddy = c.surfAt(tr.x) === S_MUD || c.surfAt(tr.x) === S_RUTS && env.wet > 0.5;
+      cfg.dirt = Math.min(1, (cfg.dirt || 0) + dt * 0.0011 * (soft ? 1.6 : 0.5) * (this.weather === 'thaw' ? 2 : 1) * (muddy ? 1.7 : 1) * (env.wet > 0.5 ? 1.3 : 1));
+    }
     // fresh snow settles on the truck only in real snowfall (not sleet in the thaw); speed blows it off, a thaw melts it
     if (env.part > 0 && !W.sleet && env.temp < -1 && spd < 7) tr.snowBuild = Math.min(1, (tr.snowBuild || 0) + dt * env.part * 0.006);
     else if (spd > 10) tr.snowBuild = Math.max(0, (tr.snowBuild || 0) - dt * 0.004 * (spd - 10));
@@ -859,7 +881,15 @@ class Game {
     const J = this.job;
     if (J.kind === 'haul' && tr.loadAboard() === 0 && !this.lostWarn) { this.lostWarn = 1; this.hud.toast('All cargo lost. You can still finish the run', 'bad', 3.4); }
     const z = this.zoneHere();
-    if (z && z.role !== 'start' && this.parkHint !== z && !((J.kind === 'rescue' || J.kind === 'tow') && J.to !== z.node)) { this.parkHint = z; if (this.actionLabel()) this.sound.sfx('click'); }
+    if (z && z.role !== 'start' && this.parkHint !== z && !((J.kind === 'rescue' || J.kind === 'tow') && J.to !== z.node)) {
+      this.parkHint = z;
+      if (this.actionLabel()) this.sound.sfx('click');
+      if (J.kind === 'haul' && z.role === 'end' && z.node === J.to) this.hud.toast('Delivery yard reached — stop here and the cargo will unload automatically', 'good', 3.2);
+    }
+    if (J.kind === 'haul' && T.done && z && z.role === 'end' && z.node === J.to && !tr.crashed && this.stopped()) {
+      this.autoDeliveryT = (this.autoDeliveryT || 0) + dt;
+      if (this.autoDeliveryT >= 0.55) { this.sound.sfx('unload'); this.finish(true, 'Delivery completed automatically.', z.node); return; }
+    } else this.autoDeliveryT = 0;
   }
 }
 

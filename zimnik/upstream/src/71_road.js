@@ -1,24 +1,27 @@
 // ===== out on the road: the district clock, trucks left on the roads, tows, the changing weather =====
 // The clock (seconds, in the save) runs whenever one of your trucks is driving, and services add their time: the
 // tow truck coming out, a fuel truck. The weather turns on it; there are no deadlines.
-const TOW_SERVICE = { base: 900, perKm: 700, semi: 1.8, time: 360, timePerKm: 120 };   // the district tow truck: ₽, seconds
+const TOW_SERVICE = { base: 900, perKm: 700, semi: 1.8, time: 360, timePerKm: 120 };   // stored in legacy whole-unit balances; seconds
 const FUEL_CALL = { litres: 40, time: 240 };
 const ABANDON_FEE = 0.10;
 // the weather on its own: how long a spell lasts (seconds on the clock) and what tends to follow it
-const WX_SPELL = { clear: [360, 720], overcast: [300, 600], snow: [240, 480], blizzard: [120, 240], fog: [180, 360], thaw: [240, 480] };
+const WX_SPELL = { clear: [360, 720], overcast: [300, 600], snow: [240, 480], blizzard: [120, 240], fog: [180, 360], thaw: [240, 480], rain: [240, 480], hail: [90, 180], hot: [300, 600] };
 const WX_NEXT = {
-  clear: { overcast: 0.5, fog: 0.2, snow: 0.2, thaw: 0.1 },
-  overcast: { clear: 0.3, snow: 0.35, fog: 0.15, thaw: 0.1, blizzard: 0.1 },
-  snow: { overcast: 0.35, blizzard: 0.25, clear: 0.25, fog: 0.15 },
-  blizzard: { snow: 0.6, overcast: 0.4 },
-  fog: { clear: 0.4, overcast: 0.4, snow: 0.2 },
-  thaw: { overcast: 0.5, clear: 0.3, fog: 0.2 },
+  clear: { overcast: 0.38, fog: 0.16, snow: 0.16, rain: 0.18, thaw: 0.08, hot: 0.04 },
+  overcast: { clear: 0.22, snow: 0.22, fog: 0.12, thaw: 0.08, blizzard: 0.08, rain: 0.2, hail: 0.06, hot: 0.02 },
+  snow: { overcast: 0.32, blizzard: 0.22, clear: 0.2, fog: 0.12, thaw: 0.08, hail: 0.06 },
+  blizzard: { snow: 0.55, overcast: 0.35, clear: 0.1 },
+  fog: { clear: 0.32, overcast: 0.3, snow: 0.14, rain: 0.14, thaw: 0.1 },
+  thaw: { overcast: 0.35, clear: 0.2, fog: 0.12, rain: 0.25, snow: 0.08 },
+  rain: { overcast: 0.35, clear: 0.25, rain: 0.12, hail: 0.12, fog: 0.1, thaw: 0.06 },
+  hail: { rain: 0.45, overcast: 0.3, snow: 0.15, clear: 0.1 },
+  hot: { clear: 0.4, overcast: 0.28, rain: 0.2, hail: 0.04, fog: 0.08 },
 };
 const WX_BLEND = 90;   // seconds a change of weather takes
 function blendWeather(a, b, f) {
   if (f <= 0) return a; if (f >= 1) return b;
   const o = Object.assign({}, f < 0.5 ? a : b);
-  for (const k of ['fog', 'desat', 'dim', 'grey', 'part', 'wind', 'temp', 'fresh', 'clouds']) o[k] = lerp(a[k] || 0, b[k] || 0, f);
+  for (const k of ['fog', 'desat', 'dim', 'grey', 'part', 'rain', 'hail', 'wet', 'wind', 'temp', 'nightCool', 'fresh', 'clouds']) o[k] = lerp(a[k] || 0, b[k] || 0, f);
   o.accum = lerp(a.accum || 0, b.accum || 0, f);
   o.vis = Math.exp(lerp(Math.log(a.vis), Math.log(b.vis), f));
   o.sleet = (f < 0.5 ? a : b).sleet;
@@ -185,7 +188,7 @@ Object.assign(Game.prototype, {
       const R = this.roadOf(id); if (!R) continue;
       const E = EDGES[R.edge], cj = this.data.trucks[id].job, dests = [];
       if (cj && cj.kind === 'haul' && cj.to) dests.push([cj.to, 'its delivery']);
-      let ws = null; for (const g of ['camp', 'mill']) { const d = Math.min(R.s + route(E.a, g, null, found).d, E.len - R.s + route(E.b, g, null, found).d); if (!ws || d < ws.d) ws = { g, d }; }
+      let ws = null; for (const g of WORKSHOPS) { const d = Math.min(R.s + route(E.a, g, null, found).d, E.len - R.s + route(E.b, g, null, found).d); if (!ws || d < ws.d) ws = { g, d }; }
       if (ws && !dests.some(q => q[0] === ws.g)) dests.push([ws.g, 'the workshop']);
       for (const [to, why] of dests) {
         let best = Infinity;
@@ -216,7 +219,7 @@ Object.assign(Game.prototype, {
       const turning = this.wxF === 0 && q > 0 && !quiet && this.state === 'drive';
       this.wxF = q; this.weather = key; this.W = blendWeather(WEATHER[w.cur], WEATHER[w.next], q);
       this.applyConditions(true);
-      if (turning) this.hud.toast('The weather is turning: ' + WEATHER[w.next].name.toLowerCase() + ' coming' + (w.next === 'thaw' ? '. The ice will go soft' : ''), w.next === 'thaw' || w.next === 'blizzard' ? 'warn' : '', 3.6);
+      if (turning) this.hud.toast('The weather is turning: ' + WEATHER[w.next].name.toLowerCase() + ' coming' + (w.next === 'thaw' ? '. The ice will go soft' : w.next === 'hot' ? '. Watch the engine temperature' : w.next === 'hail' ? '. Visibility and grip will drop' : ''), ['thaw', 'blizzard', 'hail', 'hot'].includes(w.next) ? 'warn' : '', 3.6);
     }
   },
 });

@@ -82,8 +82,8 @@ class Sim {
   postSolve(contact, imp) {
     const ua = contact.getFixtureA().getUserData(), ub = contact.getFixtureB().getUserData();
     if (!ua || !ub) return;
-    if (ua.k === 'chassis' && ub.k === 'ground') ua.tr.impact(ua, imp);
-    else if (ub.k === 'chassis' && ua.k === 'ground') ub.tr.impact(ub, imp);
+    if (ua.k === 'chassis' && ub.k === 'ground') ua.tr.impact(ua, contact, imp);
+    else if (ub.k === 'chassis' && ua.k === 'ground') ub.tr.impact(ub, contact, imp);
   }
   addTruck(def, cfg, x, opts) {
     opts = Object.assign({}, opts || {}); opts.group = opts.group || -(++this.groupN);
@@ -184,7 +184,7 @@ class Truck {
     this.shiftT = 0; this.shiftCd = 0; this.shifting = false; this.nextGear = null; this.upBlock = 0; this.derate = 1; this.tq = 1;
     this.Te = 0; this.Tw = 0; this.power = 0; this.vF = 0; this.acc = 0; this.speed = 0; this.dist = st.dist || 0;
     this.sinkAvg = 0; this.bellyDrag = 0; this.crashT = 0; this.crashed = false; this.cabHit = false; this.stuckT = 0; this.windup = 0; this.tireHeat = 0; this.ctisDir = 0;
-    this.overRevT = 0; this.warned = {}; this.holding = false; this.holdT = 0; this.intake = st.intake || 0; this.hitT = 0; this.chainT = 0; this.bottomT = 0; this.joltT = 0;
+    this.overRevT = 0; this.warned = {}; this.holding = false; this.holdT = 0; this.intake = st.intake || 0; this.hitT = 0; this.hitPoint = null; this.chainT = 0; this.bottomT = 0; this.joltT = 0;
     this.wear = st.wear || { engine: 0, gearbox: 0, tires: 0, springs: 0 };
     this.towing = null; this.towedBy = null; this.semi = null;
     this.build(x, opts.cargo, st.cargoLeft, opts.kingpin);
@@ -410,7 +410,14 @@ class Truck {
       if (k === S_ICE) mu = 0.055 + 0.0026 * clamp(-env2.temp, 0, 32);
       if (env2.fresh && k !== S_ICE && k !== S_WOOD && k !== S_SLABS) mu -= 0.035 * env2.fresh;
       if ((k === S_WOOD || k === S_SLABS) && env2.fresh) mu -= 0.12 * env2.fresh;
-      mu *= this.tire.grip[k];
+      const wet = clamp(env2.wet || 0, 0, 1);
+      if (wet > 0) {
+        if (k === S_MUD) mu *= 1 - 0.34 * wet;
+        else if (k === S_SLABS || k === S_ROCK) mu *= 1 - 0.30 * wet;
+        else if (k === S_GRAVEL || k === S_RUTS) mu *= 1 - 0.18 * wet;
+        if (k === S_ICE && env2.temp > -3) mu *= 0.78;
+      }
+      mu *= this.tire.grip[k] === undefined ? 1 : this.tire.grip[k];
       mu *= soft > 0.05 ? 1 + 0.30 * pr : 1 - 0.04 * pr;
       if (!this.diff && (!w.front || this.awd) && this.thr > 0.05) mu *= 1 - 0.30 * S.uneven;
       return mu;
@@ -424,25 +431,27 @@ class Truck {
     w.touch = true; w.surf = si; w.mu = mu;
     contact.setFriction(mu);
   }
-  // a suspension/tire hit (pothole, rock, curb): damages springs and tires only, never the chassis body
-  impact(part, imp) {
-    let n = 0; const ni = imp.normalImpulses; for (let i = 0; i < ni.length; i++) n += ni[i];
+  // a chassis hit on the ground or an obstacle wears the suspension and tires, and dents the body by impact severity
+  impact(part, contact, impulse) {
+    let n = 0; const ni = impulse && impulse.normalImpulses || []; for (let i = 0; i < ni.length; i++) n += ni[i];
     const dv = n / this.mass;
     if (part.p === 'cab' && dv > 0.08) this.cabHit = true;
-    if (part.p === 'cab') return;   // the cab itself takes no damage
     if (dv > 0.6) {
       const front = part.p === 'hood' || part.p === 'bumper' || part.p === 'nose' || part.p === 'head';
       let d = (dv - 0.6) * 4.5;
       if (front && this.addons.bullbar) d *= 0.35;
-      // suspension wear instead of body damage
+      const wm = contact && contact.getWorldManifold ? contact.getWorldManifold(WM_SCRATCH) : null;
+      const point = wm && wm.points && wm.points[0];
+      const cx = point ? point.x : this.chassis.getPosition().x;
+      if (point) { const local = this.chassis.getLocalPoint(point); this.hitPoint = { x: local.x, y: local.y }; }
+      const bodyD = d * (part.p === 'cab' ? 0.16 : 0.12);
+      this.damage = Math.min(100, this.damage + bodyD);
       this.wear.springs = Math.min(1, this.wear.springs + d * 0.0015);
       this.hitT = 0.35;
-      // tire damage per wheel: figure out which wheel took the hit from the contact point
-      const cx = imp.bodyA === this.chassis ? imp.getWorldManifold(WM_SCRATCH).points[0].x : imp.getWorldManifold(WM_SCRATCH).points[0].x;
-      // nearest wheel to the impact
+      // nearest wheel to the impact point takes the tire hit
       let nearest = null, nd = 1e9;
       for (const w of this.wheels) { const dx = Math.abs(w.body.getPosition().x - cx); if (dx < nd) { nd = dx; nearest = w; } }
-      if (nearest) { this.tireHit(nearest, d); }
+      if (nearest) this.tireHit(nearest, d);
       if (this.isPlayer) this.sim.emit('sfx', 'thud');
     }
   }
@@ -675,6 +684,7 @@ class Truck {
       if (w.touch) {
         const S = SURF[w.surf], x = w.cpx !== undefined ? w.cpx : w.body.getPosition().x;
         let soft = sim.course.softAt(x);
+        if (w.surf === S_MUD) soft += clamp(env.wet || 0, 0, 1) * 0.18;
         if (env.extraSnow && w.surf !== S_ICE) soft += env.extraSnow * (w.surf === S_WOOD || w.surf === S_SLABS || w.surf === S_ROCK ? 0.25 : 1);
         const pr = (3.2 - this.pressure) / 2.7, press = w.flat ? 0.8 : this.pressure;
         const sf = (0.38 + 0.62 * Math.pow(press / 3.2, 0.8)) * Math.pow(Math.max(0.2, w.load / 34000), 0.35) * Math.pow(G_R0 / this.r, 0.5);

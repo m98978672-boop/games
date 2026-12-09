@@ -1,7 +1,14 @@
 // ===== HUD: controls, gauges, garage UI, overlays =====
 const TABS = [['paint', 'Paint'], ['body', 'Body'], ['engine', 'Engine'], ['gearbox', 'Gearbox'], ['wheels', 'Wheels'], ['chassis', 'Chassis'], ['service', 'Service'], ['fuel', 'Fuel'], ['bank', 'Bank']];
 const TAB_CATS = { engine: ['engine', 'tune', 'radiator'], gearbox: ['gearbox'], wheels: ['tires', 'lift', 'ctis'], chassis: ['springs', 'brakes', 'tank'] };
-const money = v => Math.round(v).toLocaleString('en-US') + ' ₽';
+const WORKSHOP_NAMES = WORKSHOPS.map(id => NODES[id].name).join(', ');
+// Economy data predates the USD display and is kept in legacy whole-unit balances for save compatibility.
+const RUB_PER_USD = 90;
+const money = v => {
+  const n = Number(v) / RUB_PER_USD, sign = n < 0 ? '−' : '';
+  return sign + '$' + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+};
+const moneyRate = v => '$' + (Number(v) / RUB_PER_USD).toFixed(2);
 function partSpec(cat, p) {
   if (cat === 'engine') return Math.round(peakPower(p.torque) / 745.7) + ' hp · ' + curveMax(p.torque) + ' Nm';
   if (cat === 'gearbox') { const nr = (gateOf(p).revs || [0]).length; return (p.type === 'tc' ? p.ratios.length + '-speed auto' : p.ratios.length + ' gears') + (nr > 1 ? ' · ' + nr + ' reverse' : ''); }
@@ -205,7 +212,7 @@ gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1
   showFork(card) {
     const box = this.$('forkOpts');
     box.innerHTML = card.opts.map(o => '<button class="fo ' + (o.secret ? 'secret ' : '') + (o.target ? 'target ' : '') + (o.best ? 'best' : '') + '" data-id="' + o.id + '"><em>' + o.km + '</em><b>' + o.name + '</b>' + (o.best ? '<i>shortest</i>' : '') + '<span>' + o.toward + (o.traits ? ' · ' + o.traits : '') + '</span>' +
-      (o.target ? '<span style="color:#a8321f;font-weight:700">● ' + o.targetText + '</span>' : '') + (o.warn ? '<span style="color:#9a3b22;font-weight:700">⚠ ' + o.warn + '</span>' : '') + '</button>').join('');
+      (o.target ? '<span style="color:#a8321f;font-weight:700">● ' + o.targetText + '</span>' : '') + (o.fuel ? '<span>' + o.fuel + '</span>' : '') + (o.service ? '<span style="color:#477345;font-weight:700">Services: ' + o.service + '</span>' : '') + (o.warn ? '<span style="color:#9a3b22;font-weight:700">⚠ ' + o.warn + '</span>' : '') + '</button>').join('');
     box.querySelectorAll('.fo').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); this.G.chooseRoad(b.dataset.id); }));
     this.$('forkTtl').textContent = card.title; this.$('forkSub').textContent = card.sub || '';
     this.$('fork').hidden = false;
@@ -298,7 +305,7 @@ gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1
       const what = j.kind === 'rescue' ? 'Stranded truck on the ' + EDGES[j.edge].name : 'Broken truck in the yard';
       return '<button class="job' + on + '" data-k="' + j.id + '"><em>~' + money(est) + '</em><b>' + what + '</b><span>Tow it to the workshop at ' + NODES[j.to].name + ' · about ' + km(j.dist) + ' km · ≈' + fneed(j.dist) + ' L' + (G.addons().beacon ? ' · beacon +10%' : '') + '</span><small>Hook up the tow bar and bring it in. A snapped bar can be put back on.</small>' + fwarn(j.dist) + '</button>';
     };
-    const tcard = q => '<button class="job' + ('go:' + q.n === G.jobSel ? ' on' : '') + '" data-k="go:' + q.n + '"><em>' + km(q.d) + ' km</em><b>To ' + NODES[q.n].name + '</b><span>' + NODES[q.n].sub + ' · ' + G.econ.board(q.n, G).length + ' jobs there · ≈' + fneed(q.d) + ' L of fuel · ' + (NODES[q.n].garage ? 'workshop there' : 'no repairs there') + '</span>' + fwarn(q.d) + '</button>';
+    const tcard = q => '<button class="job' + ('go:' + q.n === G.jobSel ? ' on' : '') + '" data-k="go:' + q.n + '"><em>' + km(q.d) + ' km</em><b>To ' + NODES[q.n].name + '</b><span>' + NODES[q.n].sub + '<wbr> · ' + G.econ.board(q.n, G).length + ' jobs there · ≈' + fneed(q.d) + ' L of fuel · ' + (NODES[q.n].garage ? 'workshop there' : 'no repairs there') + '</span>' + fwarn(q.d) + '</button>';
     const work = jobs.filter(j => j.kind !== 'recover'), mine = jobs.filter(j => j.kind === 'recover');
     const list = '<div class="jh">WORK FROM ' + N.name.toUpperCase() + '</div>' + (work.length ? work.map(card).join('') : '<p>Nothing to haul from here today.</p>') +
       (mine.length ? '<div class="jh">YOUR TRUCKS OUT ON THE ROADS</div>' + mine.map(card).join('') : '') +
@@ -497,7 +504,7 @@ gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1
     else if (G.gTab === 'fuel') box.innerHTML = this.fuelHTML();
     else if (G.gTab === 'bank') box.innerHTML = this.bankHTML();
     else box.innerHTML = TAB_CATS[G.gTab].map(cat => Object.keys(PARTCATS[cat]).filter(pid => PARTCATS[cat][pid].trucks.includes(id)).map(pid => this.partCard(cat, pid, cfg)).join('')).join('');
-    if (!G.workshopHere() && G.gTab !== 'paint' && G.gTab !== 'fuel' && G.gTab !== 'bank') box.innerHTML = '<div class="gnote">' + (R ? 'Out on the road: no workshop here.' : 'No workshop at ' + N.name + '.') + ' Parts and repairs at Camp No 7 or Sawmill No 3.</div>' + box.innerHTML;
+    if (!G.workshopHere() && G.gTab !== 'paint' && G.gTab !== 'fuel' && G.gTab !== 'bank') box.innerHTML = '<div class="gnote">' + (R ? 'Out on the road: no workshop here.' : 'No workshop at ' + N.name + '.') + ' Parts and repairs at ' + WORKSHOP_NAMES + '.</div>' + box.innerHTML;
     if (G.gTab === 'fuel') this.wireFuel(box);
     box.querySelectorAll('[data-act]').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); G.garageAct(b.dataset.act, b.dataset.cat, b.dataset.id); }));
     box.querySelectorAll('.gcard[data-cat]').forEach(b => b.addEventListener('pointerdown', e => { if (e.target.closest('[data-act]')) return; G.gSel = [b.dataset.cat, b.dataset.id]; this.renderStats(); box.querySelectorAll('.gcard').forEach(x => x.classList.toggle('sel', x === b)); }));
@@ -548,7 +555,7 @@ gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1
     rows.push('<div class="gcard"><span class="cat">WASH</span><b>Pressure wash</b>' + bar(1 - dirt) + '<p>' + (dirt > 0.05 ? 'Mud and slush ' + Math.round(dirt * 100) + '%' : 'Clean') + '</p><span class="ft"><span class="tag"></span>' + (dirt > 0.05 ? '<button class="sbtn gr" data-act="wash">Wash · ' + money(60) + '</button>' : '<span class="tag ok">Clean</span>') + '</span></div>');
     const all = WEARCATS.reduce((s, c) => s + G.repairCost(c), 0) + bcost;
     if (all > 0) rows.push('<div class="gcard"><span class="cat">SERVICE</span><b>Full service</b><p>Repair everything in one go.</p><span class="ft"><span class="tag"></span><button class="sbtn" data-act="repairall"' + rdis(all) + '>Repair all · ' + money(all) + '</button></span></div>');
-    if (!ws && all > 0) rows.push('<div class="gcard"><span class="cat">REPAIRS</span><b>No workshop here</b><p>Only the wash works out here. Parts and repairs at Lespromkhoz No 7 or Sawmill No 3.</p><span class="ft"><span class="tag"></span></span></div>');
+    if (!ws && all > 0) rows.push('<div class="gcard"><span class="cat">REPAIRS</span><b>No workshop here</b><p>Only the wash works out here. Parts and repairs at ' + WORKSHOP_NAMES + '.</p><span class="ft"><span class="tag"></span></span></div>');
     return rows.join('');
   }
   // ---------- bank: borrow against future hauls, interest ticks after every finished drive ----------
@@ -565,7 +572,7 @@ gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1
       const back = [LOAN_STEP, LOAN_MAX].map(a =>
         '<button class="sbtn gr" data-act="repay" data-id="' + a + '"' + (cash < 1 ? ' disabled' : '') + '>Repay · ' + money(Math.min(a, owes, Math.max(0, cash))) + '</button>').join('') +
         '<button class="sbtn gr" data-act="repay" data-id="all"' + (cash < 1 ? ' disabled' : '') + '>Repay all · ' + money(Math.min(owes, Math.max(0, cash))) + '</button>';
-      repay = '<div class="gcard"><span class="cat">PAY IT BACK</span><b>Settle the debt</b><p>Every rouble back stops its interest.</p><span class="ft">' + back + '</span></div>';
+      repay = '<div class="gcard"><span class="cat">PAY IT BACK</span><b>Settle the debt</b><p>Every dollar repaid cuts interest.</p><span class="ft">' + back + '</span></div>';
     }
     return status + borrow + repay;
   }
@@ -578,14 +585,14 @@ gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1
       '<div class="cond"><i class="' + (o.have < o.cap * 0.2 ? 'b' : o.have < o.cap * 0.4 ? 'w' : '') + '" style="width:' + pct(o.have) + '"></i></div>' +
       '<p>About ' + Math.floor(o.have / lpkm) + ' km left at ' + lpkm.toFixed(1) + ' L/km. ' + Math.round(o.have * FUEL_KG[o.type]) + ' kg of fuel aboard: less fuel, lighter truck.</p></div>';
     const head = o.pump ? 'PUMP · ' + N.name.toUpperCase() : 'FUEL TRUCK FROM THE DEPOT · UP TO ' + FUEL_TRUCK.max + ' L';
-    const what = o.pump ? T + ' · ' + o.unit.toFixed(1) + ' ₽/L' : o.other ? 'No ' + T.toLowerCase() + ' here' : 'No pump here';
-    const sub = o.pump ? G.econ.fuelWord(G.loc) : o.unit.toFixed(1) + ' ₽/L + ' + money(o.fee) + ' call-out';
+    const what = o.pump ? T + ' · ' + moneyRate(o.unit) + '/L' : o.other ? 'No ' + T.toLowerCase() + ' here' : 'No pump here';
+    const sub = o.pump ? G.econ.fuelWord(G.loc) : moneyRate(o.unit) + '/L + ' + money(o.fee) + ' call-out';
     const pre = [[25, '+25 L'], [50, '+50 L'], [100, '+100 L'], [o.max, o.pump ? 'Fill up' : 'Max']].map(([v, n]) => '<button class="sbtn gr fp" data-fl="' + Math.min(v, o.buyMax) + '"' + (o.buyMax <= 0 ? ' disabled' : '') + '>' + n + '</button>').join('');
     const pump = '<div class="gcard fuel"><span class="cat">' + head + '</span><b>' + what + ' <small>' + sub + '</small></b>' +
       '<div class="fpre">' + pre + '</div>' +
       '<div class="fsl" id="fSl"><i style="width:' + pct(o.have) + '"></i><em id="fSel"></em><u style="left:' + pct(Math.min(o.cap, o.have + o.buyMax)) + '"></u><span class="th" id="fTh"></span></div>' +
       '<span class="ft"><span class="tag" id="fTxt"></span><button class="sbtn" id="fBuy"></button></span></div>';
-    const near = G.nearestPumps(4).map(q => '<li><span>' + NODES[q.id].name + '</span><span>' + q.price.toFixed(1) + ' ₽/L · ' + km(q.d) + ' km</span></li>').join('');
+    const near = G.nearestPumps(4).map(q => '<li><span>' + NODES[q.id].name + '</span><span>' + moneyRate(q.price) + '/L · ' + km(q.d) + ' km</span></li>').join('');
     const pumps = '<div class="gcard near"><span class="cat">NEAREST ' + T.toUpperCase() + ' PUMPS</span><ul class="fnear">' + (near || '<li><span>None you can reach</span></li>') + '</ul></div>';
     return tank + pump + pumps;
   }

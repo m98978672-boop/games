@@ -184,6 +184,8 @@ Saves live in the WebView's localStorage under `zimnik.v2` (older saves are migr
     cd tools/apk && python3 build_apk.py ../../dist/index.html ../../icon.png zimnik.apk <versionCode> <versionName>
 
 ## Tests
+    node test/i18n.js && node test/language_persistence.js                          # translations, saved language preference and reload
+    node test/expansion.js && node test/impact_visual.js                            # added routes/weather and pickup impact flash
     node test/map_viewport.js                                                   # mobile and rotated-canvas map sizing
     node test/sim_node.js route pass|river|zimnik cc|bars|sk pulp|logs|drums     # autopilot: camp to sawmill by that road
     node test/sim_node.js trip <from> <to> <truck> <cargo> "{parts}" "e15,e17"    # any trip, preferring those roads

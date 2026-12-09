@@ -23,7 +23,7 @@ const ctx = vm.createContext({
   },
   localStorage: { getItem: () => null, setItem() {} },
   performance: { now: () => 0 },
-  MAP_B: [-1050, -1120, 3350, 1080],
+  MAP_B: [-1050, -1120, 4050, 1080],
 });
 
 const src = path.join(__dirname, '..', 'src');
@@ -62,7 +62,7 @@ assert.equal(map.resize(), true);
 assert.equal(map.W, 1688, 'canvas backing width uses its unrotated CSS width');
 assert.equal(map.H, 780, 'canvas backing height uses its unrotated CSS height');
 map.fit();
-const bounds = [-1050, -1120, 3350, 1080];
+const bounds = [-1050, -1120, 4050, 1080];
 assert.equal(map.base, Math.min(map.W / (bounds[2] - bounds[0]), map.H / (bounds[3] - bounds[1])) * 1.02);
 assert.deepEqual(Array.from(map.clientToPx(195, 422)), [844, 390], 'portrait screen center maps to canvas center');
 const above = map.clientToPx(195, 420), below = map.clientToPx(195, 430), right = map.clientToPx(205, 422);
