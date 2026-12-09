@@ -25,7 +25,6 @@ class Renderer {
   frame(G, dt, t) {
     SPR.beginFrame(G.state === 'drive' ? 2.5 : 6);
     if (G.scene() === 'garage') return this.frameGarage(G, dt, t);
-    if (G.state === 'drive' || G.state === 'pause' || G.state === 'results') return this.frameCab(G, dt, t);
     this.palVer = G.palVer;
     const ctx = this.ctx, P = G.pal, L = G.lit, cam = G.cam, W = this.W, H = this.H;
     const sim = G.sim, tr = sim.truck, course = sim.course; this.course = course;

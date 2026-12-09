@@ -37,13 +37,13 @@ class Hud {
   constructor(G) {
     this.G = G; const $ = id => document.getElementById(id); this.$ = $;
     this.root = $('hud'); this.ov = $('ov'); this.gc = $('gc'); this.toastBox = $('toasts'); this.gar = $('garage');
-    this.input = { throttle: 0, brake: 0 }; this.touchIn = { throttle: 0, brake: 0 }; this.keys = {}; this.fxTimers = new WeakMap();
+    this.input = { throttle: 0, brake: 0 }; this.touchIn = { throttle: 0, brake: 0 }; this.keys = {};
     this.pedal($('pGas'), 'throttle'); this.pedal($('pBrake'), 'brake');
-    const tap = (id, fn) => $(id).addEventListener('pointerdown', e => { e.preventDefault(); G.sound.init(); this.pressFX(id); if (G.state === 'drive') fn(); });
+    const tap = (id, fn) => $(id).addEventListener('pointerdown', e => { e.preventDefault(); G.sound.init(); if (G.state === 'drive') fn(); });
     tap('tAwd', () => G.truck.cmdAwd()); tap('tDiff', () => G.truck.cmdDiff()); tap('tLights', () => G.truck.cmdLights());
     this.knob = new Knob(this);
     tap('bMenu', () => G.pause()); tap('bMap', () => G.openDriveMap()); tap('bAct', () => G.doAction());
-    const gtap = (id, fn) => $(id).addEventListener('pointerdown', e => { e.preventDefault(); G.sound.init(); this.pressFX(id); fn(); });
+    const gtap = (id, fn) => $(id).addEventListener('pointerdown', e => { e.preventDefault(); G.sound.init(); fn(); });
 gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1)); gtap('gNext', () => G.switchTruck(1)); gtap('gGo', () => { if (!G.ownsTruck()) G.buyTruck(); else G.openJobs(); }); gtap('gMap', () => G.openMap('garage'));
     this.tireSlider();
     window.addEventListener('keydown', e => this.key(e, true)); window.addEventListener('keyup', e => this.key(e, false));
@@ -56,13 +56,6 @@ gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1
     if (window.visualViewport) window.visualViewport.addEventListener('resize', resize, { passive: true });
     document.addEventListener('contextmenu', e => e.preventDefault());
     this.resize(); this.lastDom = 0; this.lastG = 0; this.forkKey = ''; this.actKey = '';
-  }
-  pressFX(target) {
-    const el = typeof target === 'string' ? this.$(target) : target;
-    if (!el) return;
-    el.classList.remove('pressed'); void el.offsetWidth; el.classList.add('pressed');
-    const old = this.fxTimers.get(el); if (old) clearTimeout(old);
-    this.fxTimers.set(el, setTimeout(() => { el.classList.remove('pressed'); this.fxTimers.delete(el); }, 220));
   }
   resize() {
     layoutView();
@@ -77,7 +70,7 @@ gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1
   pedal(el, k) {
     let pid = null; const fill = el.querySelector('.fill');
     const upd = e => { const v = clamp(0.15 + fracUp(el, e) / 0.8 * 0.85, 0.15, 1); this.touchIn[k] = v; fill.style.height = (v * 100).toFixed(0) + '%'; };
-    el.addEventListener('pointerdown', e => { e.preventDefault(); this.G.sound.init(); this.pressFX(el); pid = e.pointerId; try { el.setPointerCapture(pid); } catch (er) { } el.classList.add('on'); upd(e); });
+    el.addEventListener('pointerdown', e => { e.preventDefault(); this.G.sound.init(); pid = e.pointerId; try { el.setPointerCapture(pid); } catch (er) { } el.classList.add('on'); upd(e); });
     el.addEventListener('pointermove', e => { if (e.pointerId === pid) upd(e); });
     const end = e => { if (e.pointerId !== pid) return; pid = null; this.touchIn[k] = 0; el.classList.remove('on'); fill.style.height = '0'; };
     el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end); el.addEventListener('lostpointercapture', end);
@@ -89,7 +82,7 @@ gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1
       const tr = this.G.truck; tr.setPressure(0.5 + f * 2.7);
       if (!tr.hasCtis && Math.abs(tr.vF) > 0.3 && !this.ctisHint) { this.ctisHint = true; this.toast('No tire inflation system fitted: stop to change pressure', 'warn', 3.4); }
     };
-    box.addEventListener('pointerdown', e => { e.preventDefault(); this.pressFX(box); pid = e.pointerId; try { box.setPointerCapture(pid); } catch (er) { } upd(e); });
+    box.addEventListener('pointerdown', e => { e.preventDefault(); pid = e.pointerId; try { box.setPointerCapture(pid); } catch (er) { } upd(e); });
     box.addEventListener('pointermove', e => { if (e.pointerId === pid) upd(e); });
     const end = e => { if (e.pointerId === pid) pid = null; };
     box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end);
@@ -98,17 +91,7 @@ gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1
     const G = this.G, k = e.key.toLowerCase();
     if (['arrowright', 'arrowleft', 'arrowup', 'arrowdown', ' '].includes(k)) e.preventDefault();
     this.keys[k] = down;
-    const gasKey = k === 'arrowright' || k === 'arrowup', brakeKey = k === 'arrowleft' || k === 'arrowdown' || k === ' ';
-    if (gasKey || brakeKey) {
-      const id = gasKey ? 'pGas' : 'pBrake', other = gasKey ? ['arrowright', 'arrowup'] : ['arrowleft', 'arrowdown', ' '], held = other.some(q => this.keys[q]);
-      const el = this.$(id), fill = el.querySelector('.fill');
-      if (held) { el.classList.add('on'); fill.style.height = '100%'; }
-      else if (!this.touchIn[gasKey ? 'throttle' : 'brake']) { el.classList.remove('on'); fill.style.height = '0'; }
-      if (down && !e.repeat) this.pressFX(el);
-    }
     if (!down || e.repeat) return;
-    const fx = { f: 'tAwd', g: 'tDiff', h: 'tLights', m: 'bMap', u: 'bAct', p: 'bMenu' }[k];
-    if (fx) this.pressFX(fx);
     if (k === 'escape' || k === 'p') { if (G.state === 'drive') G.pause(); else if (G.state === 'pause') G.resume(); return; }
     if (G.state !== 'drive') return;
     const t = G.truck, kb = this.knob;
