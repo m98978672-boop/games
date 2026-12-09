@@ -7,8 +7,8 @@
     "storefront": 22,
     "collection": 216,
     "files": 2357,
-    "totalBytes": 90208268,
-    "chunks": 542,
+    "totalBytes": 90225734,
+    "chunks": 543,
     "blockedFiles": 5
   },
   "games": [
@@ -7652,10 +7652,10 @@
       "play": "roxtown/",
       "cover": "roxtown/docs/screenshot.png",
       "dir": "roxtown",
-      "infoHash": "ae19df6938597930dc8c721e9c91c1bbf79f5b9d0b44b7b62e77efe45bb36cb2",
-      "totalSize": 3128689,
+      "infoHash": "933ec7e2e584dbc7238308a096498ef85f11390018257f55a7688d07180710a7",
+      "totalSize": 3146155,
       "chunkSize": 262144,
-      "chunkCount": 12,
+      "chunkCount": 13,
       "fileCount": 37,
       "files": [
         {
@@ -7690,8 +7690,8 @@
         },
         {
           "path": "index.html",
-          "size": 92863,
-          "sha256": "fd805eb2d1638618f9b1df8487c736f01db9d4e28f7eb7a049c7d55bb2f6762a"
+          "size": 94795,
+          "sha256": "64e6ec0c5a85d77d6658082b94a786f88c06f57ecf62351695acb3e8d2a35628"
         },
         {
           "path": "package.json",
@@ -7705,8 +7705,8 @@
         },
         {
           "path": "public/client.js",
-          "size": 473248,
-          "sha256": "b1eb67ce699778e98bf0d04c23b90769ceb246546d92dedc1db0fa854d96506d"
+          "size": 486850,
+          "sha256": "54d13759d5fdab88bdf73ec23497af345c63ef9106184aff7b27ff0ea20a21cd"
         },
         {
           "path": "public/i18n.js",
@@ -7715,8 +7715,8 @@
         },
         {
           "path": "public/index.html",
-          "size": 92693,
-          "sha256": "f93ddd3d46160c811cdaff45bffdeb63be995e4c871f8b9e08561b598715eef6"
+          "size": 94625,
+          "sha256": "d32aecbe717e7ee5b32b2c0ef560eedd54b1040d38f534316477800cc53ab1f2"
         },
         {
           "path": "public/room.js",
