@@ -6,8 +6,8 @@
     "games": 238,
     "storefront": 22,
     "collection": 216,
-    "files": 2364,
-    "totalBytes": 89552005,
+    "files": 2357,
+    "totalBytes": 89516599,
     "chunks": 540,
     "blockedFiles": 5
   },
@@ -7652,11 +7652,11 @@
       "play": "roxtown/",
       "cover": "roxtown/docs/screenshot.png",
       "dir": "roxtown",
-      "infoHash": "ce676ca98ce5ba3b9fb8bdd6e64f5fea24415541bae0fe449b14ac50e5d12281",
-      "totalSize": 3052132,
+      "infoHash": "61aa7a98035a96addb4b81c681524a811eb429064462e484028ec23ec37f5645",
+      "totalSize": 3016726,
       "chunkSize": 262144,
       "chunkCount": 12,
-      "fileCount": 44,
+      "fileCount": 37,
       "files": [
         {
           "path": ".gitattributes",
@@ -7689,19 +7689,9 @@
           "sha256": "760e05e7d53e25140896d63ab8bf8d0b1bd1718e2da31f208b3bdb1e1c328d20"
         },
         {
-          "path": "error-alert-topic.txt",
-          "size": 28,
-          "sha256": "2f354d43ebf2621dc0c987e6e4e002f5b7dfa1c36cd9a68f599d740b3b8b9327"
-        },
-        {
           "path": "index.html",
           "size": 77960,
           "sha256": "2ce77106e69172df8d48b67959c0ba81afeafb28be5592d62282637eaa2540a1"
-        },
-        {
-          "path": "log-key.txt",
-          "size": 13,
-          "sha256": "23df8589f27b678c5c08e168a00e134a1c48e708ed2336c7169d34968a173e56"
         },
         {
           "path": "package.json",
@@ -7829,26 +7819,6 @@
           "sha256": "8c05b3fac2d2956c820a363f549860d7a9617e6634613676199433a22d657e86"
         },
         {
-          "path": "tools/__pycache__/make_designed_voice.cpython-311.pyc",
-          "size": 7228,
-          "sha256": "dacfadf1db5edcb4a1a085b2752a1db0821a6711cba8ffe7050cd3f49c1ecc9c"
-        },
-        {
-          "path": "tools/__pycache__/make_southern_voices.cpython-311.pyc",
-          "size": 10814,
-          "sha256": "405424abc8ccfe91c4bf03f774d31924410acec39766c96c1c9788edeeab2544"
-        },
-        {
-          "path": "tools/__pycache__/make_voices.cpython-311.pyc",
-          "size": 14398,
-          "sha256": "d51be7c7b5caef29287885737fd5b05744085409d674790a1642f1aeee6413e3"
-        },
-        {
-          "path": "tools/__pycache__/voice_asset.cpython-311.pyc",
-          "size": 2826,
-          "sha256": "abd46c5b68c280ecda360e451da96dee79fb4677c882813fd082caa6083f1f3e"
-        },
-        {
           "path": "tools/make_designed_voice.py",
           "size": 4944,
           "sha256": "ad82c770cfc96fe9ce0594b8a4b4c59445266aa809799dc37ee961641cd46dd1"
@@ -7872,11 +7842,6 @@
           "path": "tools/voice_asset.py",
           "size": 1725,
           "sha256": "a97f0d9d80c9f4a974614f7b1b05394e6d862f40444d9493045be3bffed48c1e"
-        },
-        {
-          "path": "world-save.json",
-          "size": 99,
-          "sha256": "f814c38a9aac0a83d4bb0deac64db8bfc77ac9759b829c51a6c481eb83bd62f1"
         }
       ],
       "blocked": [],
