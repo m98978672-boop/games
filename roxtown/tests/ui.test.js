@@ -189,6 +189,8 @@ for (const html of [mainHtml, publicHtml]) {
   assert.match(html, /#game-tools\[hidden\]\s*\{\s*display:\s*none\s*!important/);
   assert.match(html, /id="city-map-open"/);
   assert.match(html, /id="city-map-overlay"/);
+  assert.match(html, /#engine-badge-host\s*\{\s*display:\s*none\s*!important;\s*\}/, 'the RatCore badge must not cover game controls');
+  assert.match(html, /id="engine-badge-host"[^>]*data-engine-badge/, 'the engine host remains available for the shared engine integration');
   assert.match(html, /id="city-map-canvas-frame"/);
   assert.match(html, /id="city-map-canvas"/);
   assert.match(html, /id="city-map-zoom-out"/);
