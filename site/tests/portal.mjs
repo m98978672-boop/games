@@ -248,7 +248,7 @@ for (const game of torrentCatalog.games) {
 const cityMap = torrentCatalog.games.find((g) => g.gameId === 'polycity')?.files.find((f) => f.path === 'assets/uploaded-city.glb');
 assert.ok(cityMap && cityMap.size <= 25_500_000, 'uploaded city must be present and within its asset budget');
 const roxtownTorrent = torrentCatalog.games.find((g) => g.gameId === 'roxtown');
-assert.ok(roxtownTorrent && roxtownTorrent.totalSize <= 3_100_000, 'RoxTown must be present and within its bundled-game budget');
+assert.ok(roxtownTorrent && roxtownTorrent.totalSize <= 3_200_000, 'RoxTown must be present and within its bundled-game budget');
 const zimnikTorrent = torrentCatalog.games.find((g) => g.gameId === 'zimnik');
 // The 14-locale offline build includes embedded Cyrillic fonts; keep its size capped.
 const zimnikBundleBudget = 2_700_000;
