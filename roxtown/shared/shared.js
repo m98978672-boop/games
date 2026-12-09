@@ -55,7 +55,7 @@
     { id: 'jump', name: 'CAR JUMP', rate: 0.35, pick: 5 },
     { id: 'missile', name: 'MISSILES', rate: 0.45, pick: 10 }, // helicopters only
   ];
-  // pickup kinds: 0..8 weapons, 20 health, 21 armour, 22 double damage, 23 invisibility, 30..32 car weapons
+  // pickup kinds: 0..8 handheld weapons (reserved for special drops, not street spawns), 20 health, 21 armour, 22 double damage, 23 invisibility, 30..32 car weapons (special drops only)
   S.PK_NAMES = { 20: 'HEALTH', 21: 'ARMOUR', 22: 'DOUBLE DAMAGE', 23: 'INVISIBILITY' };
   S.pickupName = (k) => (k < 20 ? S.WEAPONS[k].name : k >= 30 ? S.CARWEAPONS[k - 30].name : S.PK_NAMES[k]);
 
@@ -119,15 +119,15 @@
       Object.freeze({ name: 'ARMOUR PLATE', detail: 'ADD 40 ARMOUR', price: 260, kind: 'armour', amount: 40, icon: 'A' }),
     ]),
     armory: Object.freeze([
-      Object.freeze({ name: 'PISTOL AMMO', detail: '80 ROUNDS', price: 180, kind: 'ammo', weapon: 0, amount: 80, icon: 'P' }),
-      Object.freeze({ name: 'DUAL PISTOLS', detail: '60 ROUNDS', price: 550, kind: 'ammo', weapon: 1, amount: 60, icon: '2' }),
-      Object.freeze({ name: 'MACHINE GUN', detail: '120 ROUNDS', price: 1000, kind: 'ammo', weapon: 2, amount: 120, icon: 'G' }),
-      Object.freeze({ name: 'SHOTGUN', detail: '32 SHELLS', price: 850, kind: 'ammo', weapon: 3, amount: 32, icon: 'S' }),
-      Object.freeze({ name: 'ELECTRO GUN', detail: '160 CHARGES', price: 950, kind: 'ammo', weapon: 4, amount: 160, icon: 'E' }),
-      Object.freeze({ name: 'FLAMETHROWER', detail: '200 FUEL', price: 900, kind: 'ammo', weapon: 5, amount: 200, icon: 'F' }),
-      Object.freeze({ name: 'ROCKET LAUNCHER', detail: '8 ROCKETS', price: 1400, kind: 'ammo', weapon: 6, amount: 8, icon: 'R' }),
-      Object.freeze({ name: 'GRENADES', detail: '8 GRENADES', price: 650, kind: 'ammo', weapon: 7, amount: 8, icon: 'G' }),
-      Object.freeze({ name: 'MOLOTOVS', detail: '8 MOLOTOVS', price: 450, kind: 'ammo', weapon: 8, amount: 8, icon: 'M' }),
+      Object.freeze({ name: 'PISTOL', detail: '80 ROUNDS', price: 180, kind: 'weapon', weapon: 0, amount: 80, icon: 'P' }),
+      Object.freeze({ name: 'DUAL PISTOLS', detail: '60 ROUNDS', price: 550, kind: 'weapon', weapon: 1, amount: 60, icon: '2' }),
+      Object.freeze({ name: 'MACHINE GUN', detail: '120 ROUNDS', price: 1000, kind: 'weapon', weapon: 2, amount: 120, icon: 'G' }),
+      Object.freeze({ name: 'SHOTGUN', detail: '32 SHELLS', price: 850, kind: 'weapon', weapon: 3, amount: 32, icon: 'S' }),
+      Object.freeze({ name: 'ELECTRO GUN', detail: '160 CHARGES', price: 950, kind: 'weapon', weapon: 4, amount: 160, icon: 'E' }),
+      Object.freeze({ name: 'FLAMETHROWER', detail: '200 FUEL', price: 900, kind: 'weapon', weapon: 5, amount: 200, icon: 'F' }),
+      Object.freeze({ name: 'ROCKET LAUNCHER', detail: '8 ROCKETS', price: 1400, kind: 'weapon', weapon: 6, amount: 8, icon: 'R' }),
+      Object.freeze({ name: 'GRENADES', detail: '8 GRENADES', price: 650, kind: 'weapon', weapon: 7, amount: 8, icon: 'G' }),
+      Object.freeze({ name: 'MOLOTOVS', detail: '8 MOLOTOVS', price: 450, kind: 'weapon', weapon: 8, amount: 8, icon: 'M' }),
     ]),
     dealer: Object.freeze([
       Object.freeze({ name: 'COUPE', detail: 'READY TO DRIVE', price: 1500, kind: 'car', car: 0, icon: 'C' }),
@@ -151,7 +151,7 @@
   // the JavaScript engine, so a server and a browser would build different cities from the same seed.
   S.shuffle = (a, R) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; };
   // Game code version warns clients when a server is running old logic; map version changes only when generation/layout changes.
-  S.VERSION = '2026.12.07v';
+  S.VERSION = '2026.12.07w';
   S.MAP_VERSION = '2026.12.07r';
   S.SEA = 15; // open sea plus the wooded/wetland fringe around the original city
   S.genMap = function (seed, o) {

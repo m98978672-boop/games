@@ -4,13 +4,11 @@
   else factory(root.S);
 })(typeof self !== 'undefined' ? self : this, function (S) {
   const { T, K, TILE, DT } = S;
-  const PK_POOL = [1, 2, 2, 3, 3, 4, 5, 6, 6, 7, 8, 0, 20, 20, 21, 21, 22, 23];
-  // pickup crates are fixed per map, so clients can rebuild them from the seed
+  const PK_POOL = [20, 20, 21, 21, 22, 23]; // street health, armour and power-ups only; weapons are kept at shops/special points
+  // Pickup definitions are fixed per map, so clients can rebuild them from the seed.
   S.pickupDefs = function (map) {
     const out = [];
     map.pickupSpots.forEach((s, i) => out.push({ id: i, x: s.x, y: s.y, k: PK_POOL[i % PK_POOL.length] }));
-    // Keep the ordinary vehicle guns and utility crates; CAR JUMP (kind 33) is intentionally no longer placed.
-    map.cwSpots.forEach((s, i) => out.push({ id: out.length, x: s.x, y: s.y, k: 30 + (i % 3) }));
     return out;
   };
 
@@ -84,12 +82,11 @@
       dmgParts: new Array(CAR_DAMAGE_PART_COUNT).fill(0),
       ...(owner ? { owner } : {}),
     };
-    // Some parked cars still spawn with a useful upgrade; purchased deliveries are clean and ready to drive.
+    // Ordinary parked cars can spawn with handling/defence upgrades; weapon upgrades are reserved for special locations.
     if (!owner && rand() < 0.2) {
-      const pool = [S.UP.TURBO, S.UP.ARMOR, S.UP.GRIP, S.UP.ARMED];
+      const pool = [S.UP.TURBO, S.UP.ARMOR, S.UP.GRIP];
       const n = rand() < 0.3 ? 2 : 1;
       for (let i = 0; i < n; i++) c.up |= pool[Math.floor(rand() * pool.length)];
-      if (c.up & S.UP.ARMED) { const k = Math.floor(rand() * 3); c.cws[k] = Math.round(S.CARWEAPONS[k].pick * 1.5); c.cwk = k; }
       c.hp = S.carStats(c).hp;
     }
     if (S.carHits(map, c)) return null;
@@ -558,9 +555,13 @@
     if (home) best = { x: home.x, y: home.y };
     p.interior = null;
     p.ped = { x: best.x, y: best.y, a: rand() * Math.PI * 2 - Math.PI, kx: 0, ky: 0, hp: 100, ar: 0, fire: 0, car: 0, mv: 0, z: 0, vz: 0, jvx: 0, jvy: 0, gz: 0 };
-    p.inv.fill(0); p.inv[0] = 50;
-    if (p.bot && rand() < 0.75) { const w = 1 + Math.floor(rand() * 8); p.inv[w] = S.WEAPONS[w].pick; } // bots come back armed with something
-    if (ARSENAL) S.WEAPONS.forEach((w, i) => (p.inv[i] = Math.max(p.inv[i], w.pick))); p.w = 0; p.cd = 0.3; p.alive = true; p.quad = 0; p.invis = 0; p.lastAtk = 0;
+    p.inv.fill(0);
+    if (p.bot || MODE === 'deathmatch') {
+      p.inv[0] = 50; p.w = 0; // bots stay armed; legacy deathmatch keeps its starting pistol
+      if (p.bot && rand() < 0.75) { const w = 1 + Math.floor(rand() * 8); p.inv[w] = S.WEAPONS[w].pick; }
+    } else p.w = S.FISTS; // free-roam players buy guns at the armory
+    if (ARSENAL) { S.WEAPONS.forEach((w, i) => (p.inv[i] = Math.max(p.inv[i], w.pick))); p.w = 0; }
+    p.cd = 0.3; p.alive = true; p.quad = 0; p.invis = 0; p.lastAtk = 0;
     p.q.length = 0; p.heat = 0;
     ev(['sp', p.id]);
   }
@@ -1166,12 +1167,12 @@
     else if (p.cash < item.price) result = 1;
     else if (item.kind === 'heal' && p.ped.hp >= 100) result = 2;
     else if (item.kind === 'armour' && p.ped.ar >= 100) result = 2;
-    else if (item.kind === 'ammo' && (p.inv[item.weapon] || 0) >= 999) result = 2;
+    else if (item.kind === 'weapon' && (p.inv[item.weapon] || 0) >= 999) result = 2;
     else {
       let delivered = true;
       if (item.kind === 'heal') { p.ped.hp = Math.min(100, p.ped.hp + item.amount); p.ped.fire = 0; }
       else if (item.kind === 'armour') p.ped.ar = Math.min(100, p.ped.ar + item.amount);
-      else if (item.kind === 'ammo') { p.inv[item.weapon] = Math.min(999, (p.inv[item.weapon] || 0) + item.amount); p.w = item.weapon; p.footSel = false; }
+      else if (item.kind === 'weapon') { p.inv[item.weapon] = Math.min(999, (p.inv[item.weapon] || 0) + item.amount); p.w = item.weapon; p.footSel = false; }
       else if (item.kind === 'car') delivered = !!spawnPurchasedCar(p, item.car);
       else if (item.kind === 'home') p.homeOwned = store.id;
       else if (item.kind === 'rest') { p.ped.hp = 100; p.ped.ar = 100; p.ped.fire = 0; p.heat = 0; p.cuff = null; }
@@ -2250,10 +2251,8 @@
     b.k = k;
     return true;
   }
-  // Anti-aircraft: someone up in a helicopter makes a bot on foot go for a rocket launcher (the nearest one lying
-  // about, if it hasn't got one) and then try to shoot the helicopter down, leading it a little. How keen and how good
-  // it is goes with the skill setting. Rockets hit a flying helicopter where the shooter sees it, which from the
-  // ground is straight along the line to where it hovers, so aiming at that spot works.
+  // Anti-aircraft: an armed bot with a rocket launcher can target a helicopter and lead its shots a little. How keen
+  // and how good it is goes with the skill setting. Rockets hit where the shooter sees the helicopter from the ground.
   function botAntiAir(b) {
     const ped = b.ped;
     if (ped.car || b.race || state !== 'play') return false;
@@ -2269,30 +2268,18 @@
     }
     const aa = b.aa, c = aa && aa.keen && cars.get(aa.id);
     if (!c || !(c.hm >= 1 && c.hm <= 2)) return false;
+    if (!(b.inv[6] > 0)) return false; // there are no street weapon drops for bots to fetch
     let k = 0;
     const steer = (tx, ty, dz = 0.1) => { const d = S.angDiff(Math.atan2(ty - ped.y, tx - ped.x), ped.a); if (d > dz) k |= K.RIGHT; else if (d < -dz) k |= K.LEFT; return d; };
-    if (!(b.inv[6] > 0)) {
-      // fetch one: the nearest rocket launcher on the ground, along a path round the buildings
-      let pk = null, pd = 2200;
-      for (const q of pickups) if (q.active && q.k === 6) { const d = Math.hypot(q.x - ped.x, q.y - ped.y); if (d < pd) { pd = d; pk = q; } }
-      if (!pk) return false; // none about: carry on as usual
-      aa.pT -= DT;
-      if (!aa.path || aa.pT <= 0 || aa.pk !== pk.id) { aa.path = findPath(ped.x, ped.y, pk.x, pk.y) || [[pk.x, pk.y]]; aa.pi = 0; aa.pT = 2; aa.pk = pk.id; }
-      while (aa.pi + 1 < aa.path.length && S.los(map, ped.x, ped.y, aa.path[aa.pi + 1][0], aa.path[aa.pi + 1][1]) && clearWalk(ped.x, ped.y, aa.path[aa.pi + 1][0], aa.path[aa.pi + 1][1])) aa.pi++;
-      const [nx, ny] = aa.pi < aa.path.length ? aa.path[aa.pi] : [pk.x, pk.y];
-      if (Math.hypot(nx - ped.x, ny - ped.y) < 20) aa.pi++;
-      if (Math.abs(steer(nx, ny)) < 1.0) k |= K.UP;
-    } else {
-      b.w = 6; b.wKeep = time + 2;
-      const d = Math.hypot(c.x - ped.x, c.y - ped.y), lead = d / 640 * (0.4 + BOT_SKILL * 0.15);
-      const tx = c.x + c.vx * lead, ty = c.y + c.vy * lead;
-      if (d > 650) { if (Math.abs(steer(tx, ty)) < 1.0) k |= K.UP; }
-      else {
-        if (!aa.err || tick % 40 === b.id % 40) aa.err = (rand() - 0.5) * SKILL[BOT_SKILL].err * 1.4;
-        const da = steer(tx, ty, 0.03) + aa.err;
-        if (Math.abs(da) < 0.08 && d > 90) k |= K.FIRE;
-        if (d < 160) k |= K.DOWN; // right underneath: back off for a shot
-      }
+    b.w = 6; b.wKeep = time + 2;
+    const d = Math.hypot(c.x - ped.x, c.y - ped.y), lead = d / 640 * (0.4 + BOT_SKILL * 0.15);
+    const tx = c.x + c.vx * lead, ty = c.y + c.vy * lead;
+    if (d > 650) { if (Math.abs(steer(tx, ty)) < 1.0) k |= K.UP; }
+    else {
+      if (!aa.err || tick % 40 === b.id % 40) aa.err = (rand() - 0.5) * SKILL[BOT_SKILL].err * 1.4;
+      const da = steer(tx, ty, 0.03) + aa.err;
+      if (Math.abs(da) < 0.08 && d > 90) k |= K.FIRE;
+      if (d < 160) k |= K.DOWN; // right underneath: back off for a shot
     }
     const ax = ped.x + Math.cos(ped.a) * 34, ay = ped.y + Math.sin(ped.a) * 34;
     if (S.tileW(map, ax, ay) === T.WATER) { k &= ~K.UP; k |= K.RIGHT; aa.path = null; }

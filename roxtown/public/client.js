@@ -269,7 +269,7 @@
     if (!me) return true;
     if (item.kind === 'heal') return me.hp >= 100;
     if (item.kind === 'armour') return me.ar >= 100;
-    if (item.kind === 'ammo') return (me.inv && me.inv[item.weapon] || 0) >= 999;
+    if (item.kind === 'weapon') return (me.inv && me.inv[item.weapon] || 0) >= 999;
     if (item.kind === 'home') return me.home >= 0 && me.home !== currentStore.id;
     return false;
   }
