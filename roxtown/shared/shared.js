@@ -113,8 +113,8 @@
   // the JavaScript engine, so a server and a browser would build different cities from the same seed.
   S.shuffle = (a, R) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; };
   // Game code version warns clients when a server is running old logic; map version changes only when generation/layout changes.
-  S.VERSION = '2026.12.07p';
-  S.MAP_VERSION = '2026.12.07o';
+  S.VERSION = '2026.12.07t';
+  S.MAP_VERSION = '2026.12.07p';
   S.SEA = 15; // open sea plus the wooded/wetland fringe around the original city
   S.genMap = function (seed, o) {
     o = o || {};
@@ -195,6 +195,24 @@
       if (islands > 1) {
         const cols = []; for (let k = 1; k < kx; k++) cols.push(k);
         for (const k of shuffle(cols).slice(0, size === 0 ? 1 : 2)) bridges.push({ x: cx.roads[k], y: ry, v: 1 });
+      }
+      // A street that reaches a canal on both banks is a through route, not a waterfront dead end.
+      // Keep every such two-lane crossing connected with a proper deck; the sparse bridges above still
+      // preserve the river's shape where no road continues through it.
+      const bridgeKeys = new Set(bridges.map((b) => `${b.x},${b.y},${b.v ? 1 : 0}`));
+      const addCrossing = (b) => {
+        const key = `${b.x},${b.y},${b.v ? 1 : 0}`;
+        if (!bridgeKeys.has(key)) { bridges.push(b); bridgeKeys.add(key); }
+      };
+      for (const r of cy.roads) {
+        if (get(rx, r) === T.WATER && get(rx + 1, r) === T.WATER
+          && get(rx - 1, r) === T.ROAD && get(rx - 1, r + 1) === T.ROAD
+          && get(rx + 2, r) === T.ROAD && get(rx + 2, r + 1) === T.ROAD) addCrossing({ x: rx, y: r, v: 0 });
+      }
+      if (islands > 1) for (const c of cx.roads) {
+        if (get(c, ry) === T.WATER && get(c + 1, ry) === T.WATER
+          && get(c, ry - 1) === T.ROAD && get(c + 1, ry - 1) === T.ROAD
+          && get(c, ry + 2) === T.ROAD && get(c + 1, ry + 2) === T.ROAD) addCrossing({ x: c, y: ry, v: 1 });
       }
       const gateRows = bridges.filter((b) => !b.v).map((b) => b.y);
       if (gateRows.length) mainlandGateY = gateRows.slice().sort((a, b) => Math.abs(a - (L + Hi) / 2) - Math.abs(b - (L + Hi) / 2))[0];
@@ -801,9 +819,62 @@
     return m.districts[dy * 3 + dx];
   };
 
-  // ---------------------------------------------------------------- collision
+  // ---------------------------------------------------------------- collision and deterministic street surface dressing
   S.tile = (m, tx, ty) => (tx < 0 || ty < 0 || tx >= m.w || ty >= m.h ? T.WATER : m.tiles[ty * m.w + tx]);
   S.tileW = (m, x, y) => S.tile(m, Math.floor(x / TILE), Math.floor(y / TILE));
+  // Surface variants are cosmetic and stable per two-tile street corridor. The map stays one ROAD tile type,
+  // so route finding, traffic rules, saves, and collisions are unchanged.
+  S.roadSurfaceAt = (m, tx, ty) => {
+    if (!m || S.tile(m, tx, ty) !== T.ROAD) return null;
+    const idx = ty * m.w + tx;
+    if (m.bridgeWater && m.bridgeWater[idx]) return 'bridge';
+    const vertical = !!(m.roadCols && m.roadCols.has(tx)) && !(m.roadRows && m.roadRows.has(ty));
+    const horizontal = !!(m.roadRows && m.roadRows.has(ty)) && !(m.roadCols && m.roadCols.has(tx));
+    if (!vertical && !horizontal) return 'asphalt';
+    const set = vertical ? m.roadCols : m.roadRows, coord = vertical ? tx : ty;
+    const start = set.has(coord - 1) ? coord - 1 : coord;
+    const roll = S.hash(start, vertical ? 0 : 1, ((m.seed | 0) ^ 0x6d2b79f5) | 0);
+    return roll < 0.56 ? 'asphalt' : roll < 0.82 ? 'worn' : 'concrete';
+  };
+  // Visual details use tile hashes rather than the map RNG, so street dressing cannot reshuffle the city.
+  S.roadDetailAt = (m, tx, ty) => {
+    if (!m || S.tile(m, tx, ty) !== T.ROAD) return null;
+    const vertical = !!(m.roadCols && m.roadCols.has(tx)) && !(m.roadRows && m.roadRows.has(ty));
+    const horizontal = !!(m.roadRows && m.roadRows.has(ty)) && !(m.roadCols && m.roadCols.has(tx));
+    if (!vertical && !horizontal) return null; // keep markings off intersections
+    const idx = ty * m.w + tx;
+    if ((m.bridgeWater && m.bridgeWater[idx]) || (m.bridgeRail && m.bridgeRail[idx])
+      || (m.rampAt && m.rampAt.has(idx)) || (m.riverEndAt && m.riverEndAt.has(idx))) return null;
+    const salt = ((m.seed | 0) ^ 0x4d3c2b1a) | 0;
+    const kind = S.hash(tx, ty, salt);
+    const a = S.hash(tx, ty, salt ^ 0x2f6e2b1);
+    const b = S.hash(tx, ty, salt ^ 0x13579bdf);
+    if (kind < 0.028) return { kind: 'manhole', x: 25 + a * 14, y: 25 + b * 14, angle: S.hash(tx, ty, salt ^ 0x6c8e9cf5) * Math.PI };
+    if (kind < 0.088) {
+      const side = vertical ? (m.roadCols.has(tx + 1) ? 1 : -1) : (m.roadRows.has(ty + 1) ? 1 : -1);
+      return vertical
+        ? { kind: 'drain', x: side > 0 ? 12 : 52, y: 10 + a * 44, angle: Math.PI / 2 }
+        : { kind: 'drain', x: 10 + a * 44, y: side > 0 ? 12 : 52, angle: 0 };
+    }
+    if (kind < 0.218) return {
+      kind: 'patch', x: 17 + a * 30, y: 17 + b * 30,
+      rx: 5 + S.hash(tx, ty, salt ^ 0x9e3779b9) * 5,
+      ry: 2.5 + S.hash(tx, ty, salt ^ 0x7f4a7c15) * 3.5,
+      angle: S.hash(tx, ty, salt ^ 0x3c6ef372) * Math.PI,
+    };
+    return null;
+  };
+  S.pavementDetailAt = (m, tx, ty) => {
+    if (!m || S.tile(m, tx, ty) !== T.PAVE) return null;
+    const salt = ((m.seed | 0) ^ 0x165667b1) | 0;
+    const kind = S.hash(tx, ty, salt);
+    if (kind >= 0.1) return null;
+    const a = S.hash(tx, ty, salt ^ 0x27d4eb2d), b = S.hash(tx, ty, salt ^ 0x9e3779b9);
+    const detail = { kind: kind < 0.04 ? 'paper' : kind < 0.07 ? 'can' : 'flyer', x: 11 + a * 42, y: 11 + b * 42, angle: S.hash(tx, ty, salt ^ 0x85ebca6b) * Math.PI, scale: 0.8 + S.hash(tx, ty, salt ^ 0xc2b2ae35) * 0.45 };
+    if (detail.kind === 'can') detail.color = ['#b64d3e', '#397791', '#9b8334'][Math.floor(S.hash(tx, ty, salt ^ 0x165667b1) * 3)];
+    if (detail.kind === 'flyer') detail.color = ['#bd4540', '#315e83', '#b18d2a'][Math.floor(S.hash(tx, ty, salt ^ 0xd3a2646c) * 3)];
+    return detail;
+  };
   S.terrainFactor = (m, x, y) => { const t = S.tileW(m, x, y); return t === T.MARSH ? 0.55 : t === T.FOREST ? 0.76 : t === T.FIELD ? 0.88 : 1; };
   // drowning has a grace band along the shore: you only go under once you are this far out (about a car's width)
   S.SHORE = 24;

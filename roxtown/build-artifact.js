@@ -25,6 +25,7 @@ const js = ['public/voices.js', 'public/voices-ru.js', 'public/i18n.js', 'shared
   return `<script>\n${src}\n</script>`;
 }).join('\n');
 const out = `<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>RoxTown Carnage</title>
 <style>
 :root { color-scheme: dark; }

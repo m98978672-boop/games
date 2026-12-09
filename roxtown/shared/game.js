@@ -628,8 +628,9 @@
     const kind = impact && impact.kind || (atk ? 'shot' : 'wall'), energy = Math.max(Math.abs(dmg), Number(impact && impact.strength) || 0);
     const maxHp = S.carStats(c).hp, hardHit = energy >= maxHp * 0.15 || ((kind === 'ram' || kind === 'wall') && energy > 160);
     const nextLevel = Math.min(3, level + (hardHit ? 2 : 1));
-    const styles = kind === 'ram' || kind === 'wall' ? [3, 4] : kind === 'blast' || kind === 'fire' ? [5, 6] : [1, 2];
-    const variant = styles[S.hash(c.id, contact.zone * 31 + nextLevel * 17 + Math.floor(energy / 8), 0x51f15e) < 0.5 ? 0 : 1];
+    const styles = kind === 'ram' || kind === 'wall' ? [3, 4] : kind === 'blast' || kind === 'fire' ? [5, 6] : [1, 2, 7, 8];
+    const styleRoll = S.hash(c.id, contact.zone * 31 + nextLevel * 17 + Math.floor(energy / 8), 0x51f15e);
+    const variant = styles[Math.min(styles.length - 1, Math.floor(styleRoll * styles.length))];
     c.dmgParts[contact.zone] = nextLevel | (variant << 2);
     return { ...contact, level: nextLevel, variant, kind, strength: energy };
   }
@@ -993,6 +994,25 @@
     if (i < 0) i = 0;
     const [car, v] = ring[(i + dir + ring.length) % ring.length];
     if (car) { c.cwk = v; p.footSel = false; } else { p.w = v; p.footSel = true; }
+  }
+  // Direct quick-select actions are validated against the same inventories as the cycle controls.
+  // Digits 0-9 select on-foot weapons (9 is fists); A-E select a mounted vehicle weapon slot.
+  function selectWeapon(p, code) {
+    if (p.duel || p.brawl) return;
+    const c = p.ped.car ? cars.get(p.ped.car) : null;
+    if (code >= '0' && code <= '9') {
+      const w = code.charCodeAt(0) - 48;
+      if (w !== S.FISTS && (w >= S.WEAPONS.length || p.inv[w] <= 0)) return;
+      if (c && (!c.cws || !c.cws.some((ammo) => ammo > 0))) return;
+      p.w = w;
+      p.footSel = !!c;
+      return;
+    }
+    if (code >= 'A' && code <= 'E') {
+      const slot = code.charCodeAt(0) - 65;
+      if (!c || !c.cws || slot >= S.CARWEAPONS.length || !(c.cws[slot] > 0)) return;
+      c.cwk = slot; p.footSel = false;
+    }
   }
 
   // secret chop shops: drive in slowly and you come out with a fresh paint job, a random car weapon, and the police
@@ -1789,8 +1809,9 @@
     path.reverse(); path.push([x1, y1]);
     return path;
   }
-  // Vehicle navigation uses a separate static road graph. Pedestrians may cross open land, but cars never route
-  // across lawns, fields or forest; bridges are ordinary ROAD nodes and remain valid shortest-path links.
+  // Vehicle navigation uses a separate static road graph. Pedestrians may cross open land, but cars stay on roads.
+  // A small, vehicle-size-aware turn cost makes the route planner favour steady streets over a brittle tile-count
+  // shortest path; bridges remain ordinary ROAD links. Random traffic uses its own lane-following junction AI.
   const roadNodes = [], roadAdj = new Map();
   const ROAD_BUCKET_SIZE = 16, ROAD_BUCKET_COLS = Math.ceil(map.w / ROAD_BUCKET_SIZE), ROAD_BUCKET_ROWS = Math.ceil(map.h / ROAD_BUCKET_SIZE);
   const roadBuckets = new Map();
@@ -1843,36 +1864,48 @@
     }
     return best;
   }
-  const roadPrev = new Int32Array(WALK_SIZE), roadCost = new Int32Array(WALK_SIZE);
-  const roadSeen = new Uint32Array(WALK_SIZE), roadClosed = new Uint32Array(WALK_SIZE);
+  const ROAD_DIR_STATES = 5, ROAD_STEP_COST = 4;
+  const roadStateSize = WALK_SIZE * ROAD_DIR_STATES;
+  const roadPrev = new Int32Array(roadStateSize), roadCost = new Int32Array(roadStateSize);
+  const roadSeen = new Uint32Array(roadStateSize), roadClosed = new Uint32Array(roadStateSize);
   let roadEpoch = 0;
-  function findRoadPath(x0, y0, x1, y1) {
+  function findRoadPath(x0, y0, x1, y1, heading = null, turnCost = 6) {
     const start = nearestRoad(x0, y0), component = start >= 0 ? roadComponent[start] : -1;
     const goal = component >= 0 ? nearestRoad(x1, y1, component) : -1;
     if (start < 0 || goal < 0) return null;
     const sx = start % map.w, sy = (start / map.w) | 0, gx = goal % map.w, gy = (goal / map.w) | 0;
+    const initialDir = Number.isFinite(heading) ? ((Math.round(heading / (Math.PI / 2)) % 4) + 4) % 4 : 4;
+    const startState = start * ROAD_DIR_STATES + initialDir, turn = Math.max(4, Math.min(16, Math.round(turnCost))), reverse = turn * 2;
     if (roadEpoch >= 0xfffffffe) { roadSeen.fill(0); roadClosed.fill(0); roadEpoch = 0; }
     const epoch = ++roadEpoch, heap = [];
-    roadSeen[start] = epoch; roadCost[start] = 0; roadPrev[start] = start;
-    heapPush(heap, [Math.abs(gx - sx) + Math.abs(gy - sy), 0, start]);
+    roadSeen[startState] = epoch; roadCost[startState] = 0; roadPrev[startState] = startState;
+    heapPush(heap, [((Math.abs(gx - sx) + Math.abs(gy - sy)) * ROAD_STEP_COST), 0, startState]);
+    let goalState = -1;
     while (heap.length) {
-      const [, cost, c] = heapPop(heap);
-      if (roadClosed[c] === epoch || cost !== roadCost[c]) continue;
-      if (c === goal) break;
-      roadClosed[c] = epoch;
+      const [, cost, stateNode] = heapPop(heap);
+      if (roadClosed[stateNode] === epoch || cost !== roadCost[stateNode]) continue;
+      const c = (stateNode / ROAD_DIR_STATES) | 0, oldDir = stateNode % ROAD_DIR_STATES;
+      if (c === goal) { goalState = stateNode; break; }
+      roadClosed[stateNode] = epoch;
       for (const n of roadAdj.get(c) || []) {
         if (roadComponent[n] !== component) continue;
-        const next = cost + 1;
-        if (roadSeen[n] === epoch && next >= roadCost[n]) continue;
-        roadSeen[n] = epoch; roadCost[n] = next; roadPrev[n] = c;
+        const delta = n - c, dir = delta === 1 ? 0 : delta === map.w ? 1 : delta === -1 ? 2 : 3;
+        const extra = oldDir === 4 || oldDir === dir ? 0 : ((oldDir + 2) % 4 === dir ? reverse : turn);
+        const next = cost + ROAD_STEP_COST + extra, nextState = n * ROAD_DIR_STATES + dir;
+        if (roadSeen[nextState] === epoch && next >= roadCost[nextState]) continue;
+        roadSeen[nextState] = epoch; roadCost[nextState] = next; roadPrev[nextState] = stateNode;
         const nx = n % map.w, ny = (n / map.w) | 0;
-        heapPush(heap, [next + Math.abs(gx - nx) + Math.abs(gy - ny), next, n]);
+        const h = (Math.abs(gx - nx) + Math.abs(gy - ny)) * ROAD_STEP_COST;
+        heapPush(heap, [next + h, next, nextState]);
       }
     }
-    if (roadSeen[goal] !== epoch) return null;
+    if (goalState < 0) return null;
     const path = [];
-    for (let c = goal; c !== start; c = roadPrev[c]) path.push([(c % map.w + 0.5) * TILE, (((c / map.w) | 0) + 0.5) * TILE]);
-    path.push([(start % map.w + 0.5) * TILE, (((start / map.w) | 0) + 0.5) * TILE]);
+    for (let stateNode = goalState; stateNode !== startState; stateNode = roadPrev[stateNode]) {
+      const c = (stateNode / ROAD_DIR_STATES) | 0;
+      path.push([(c % map.w + 0.5) * TILE, (((c / map.w) | 0) + 0.5) * TILE]);
+    }
+    path.push([(start % map.w + 0.5) * TILE, (sy + 0.5) * TILE]);
     path.reverse();
     return path;
   }
@@ -1912,7 +1945,8 @@
     const C = S.carStats(c), v = Math.hypot(c.vx, c.vy);
     b.rpT = (b.rpT || 0) - DT;
     if (!b.rpath || b.rpT <= 0 || Math.hypot(gx - b.rpGoal[0], gy - b.rpGoal[1]) > 128) {
-      b.rpath = findRoadPath(c.x, c.y, gx, gy); b.rpi = 0; b.rpGoal = [gx, gy]; b.rpT = ram ? 0.8 : 1.5;
+      const turnCost = 5 + Math.round(Math.max(0, C.len - 46) / 9); // long service vehicles are less eager to cut tight corners
+      b.rpath = findRoadPath(c.x, c.y, gx, gy, c.a, turnCost); b.rpi = 0; b.rpGoal = [gx, gy]; b.rpT = ram ? 0.8 : 1.5;
     }
     if (!b.rpath || !b.rpath.length) { b.lastK = 0; return 0; }
     let tx = b.rpath[b.rpath.length - 1][0], ty = b.rpath[b.rpath.length - 1][1], charge = false;
@@ -3651,7 +3685,7 @@
       if (p.alive) {
         me.hp = Math.max(0, Math.ceil(d.hp)); me.ar = Math.ceil(d.ar);
         me.ped = [r3(d.x), r3(d.y), r3(d.a), r3(d.kx), r3(d.ky), r3(d.z), r3(d.vz), r3(d.jvx), r3(d.jvy), r3(d.gz), d.sl ? 1 : 0, r3(Math.max(0, d.nj || 0)), d.ch ? 1 : 0];
-        if (d.car) { const c = cars.get(d.car); if (c) { const k = cwSel(c); me.car = [r3(c.x), r3(c.y), r3(c.a), r3(c.vx), r3(c.vy), r3(c.spin), r3(c.oil), c.t, (c.up & 7) | (c.t !== HELI && k >= 0 ? 8 : 0), r3(c.z || 0), r3(c.vz || 0), c.hm || 0, c.dead ? 0 : Math.max(0, Math.min(100, Math.ceil((c.hp / S.carStats(c).hp) * 100)))]; me.cw = k >= 0 && !p.footSel ? [k, c.cws[k], c.cws.filter((n) => n > 0).length] : null; } }
+        if (d.car) { const c = cars.get(d.car); if (c) { const k = cwSel(c); me.car = [r3(c.x), r3(c.y), r3(c.a), r3(c.vx), r3(c.vy), r3(c.spin), r3(c.oil), c.t, (c.up & 7) | (c.t !== HELI && k >= 0 ? 8 : 0), r3(c.z || 0), r3(c.vz || 0), c.hm || 0, c.dead ? 0 : Math.max(0, Math.min(100, Math.ceil((c.hp / S.carStats(c).hp) * 100)))]; me.cw = k >= 0 && !p.footSel ? [k, c.cws[k], c.cws.filter((n) => n > 0).length] : null; me.carws = Array.from({ length: S.CARWEAPONS.length }, (_, i) => Math.max(0, c.cws[i] | 0)); } }
         me.cr = crewOf(p);
       }
       mes.push({ p, me, a: p.lastSeq + (p.guessed || 0) }); // ticks played on a guess count as done
@@ -3706,6 +3740,7 @@
           if (m.a === 'e') actEnter(p);
           else if (m.a === 'n' && p.alive) cycleWeapon(p, 1);
           else if (m.a === 'p' && p.alive) cycleWeapon(p, -1);
+          else if (p.alive && typeof m.a === 'string' && /^[0-9A-E]$/.test(m.a)) selectWeapon(p, m.a);
           else if (m.a === 'h' && p.alive && p.ped.car) { ev(['h', p.ped.car]); recruit(p); }
           else if (m.a === 'tn') taunt(p); // Tab, when it isn't turning a turret: a burp, a fart or a taunt
           else if (m.a === 'y' || m.a === 'q') answerFight(p, m.a === 'y');
@@ -3760,7 +3795,7 @@
     setBots(n) { FILL_BOTS = Math.max(0, Math.min(8, n | 0)); syncBots(); },
     setSkill(n) { BOT_SKILL = Math.max(1, Math.min(5, n | 0 || 3)); },
     botInfo() { return { b: FILL_BOTS, k: BOT_SKILL }; },
-    _roadPath(x0, y0, x1, y1) { return findRoadPath(x0, y0, x1, y1); },
+    _roadPath(x0, y0, x1, y1, heading = null, turnCost = 6) { return findRoadPath(x0, y0, x1, y1, heading, turnCost); },
     // for tests: start a fist fight between two players over the nearest free car
     get brawls() { return brawls; },
     get wallDamage() { return wallDamage; },

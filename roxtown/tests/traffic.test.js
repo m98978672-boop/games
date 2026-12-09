@@ -10,7 +10,7 @@ const scenarios = [
   { seed: 456, size: 0, islands: 2, randomSeed: 123456, ticks: 1200, name: 'the existing two-river route' },
   { seed: 42, size: 2, islands: 2, randomSeed: 314159, ticks: 1200, name: 'the existing large-city route' },
   { seed: 713, size: 0, islands: 0, randomSeed: 919191, ticks: 1200, name: 'small-grid waypoint control' },
-  { seed: 730, size: 0, islands: 1, randomSeed: 919192, ticks: 1200, name: 'the one-river waterfront regression', expectPassing: true, expectWaypoint: true, expectBridge: true, expectWaterfront: true },
+  { seed: 730, size: 0, islands: 1, randomSeed: 919192, ticks: 1200, name: 'the one-river bridge and waterfront-map regression', expectPassing: true, expectWaypoint: true, expectBridge: true, expectWaterfrontCaps: true },
   { seed: 747, size: 0, islands: 2, randomSeed: 919193, ticks: 1200, name: 'the two-river waterfront regression' },
   { seed: 814, size: 1, islands: 0, randomSeed: 919228, ticks: 1200, name: 'medium bridged-grid routing' },
   { seed: 831, size: 1, islands: 1, randomSeed: 919229, ticks: 1200, name: 'the medium one-river regression' },
@@ -53,7 +53,7 @@ try {
     const connection = game.connect(() => {});
     connection.message({ t: 'j', n: 'TrafficTest', c: S.PLAYER_COLORS[0] });
     let trafficFrames = 0, peakTraffic = 0;
-    let sawPassing = false, sawSuccessfulPass = false, sawWaypoint = false, sawBridge = false, sawWaterfront = false;
+    let sawPassing = false, sawSuccessfulPass = false, sawWaypoint = false, sawBridge = false;
     const previousWaypoint = new Map(), passByCar = new Map();
 
     for (let tick = 0; tick < scenario.ticks; tick++) {
@@ -98,7 +98,6 @@ try {
             S.T.ROAD,
             `traffic car ${car.id} planned a non-road waypoint [${x},${y}] while ${scenario.name} (tick ${tick})`,
           );
-          if ((game.map.riverEnds || []).some((end) => Math.abs(end.x - x) <= 1 && Math.abs(end.y - y) <= 1)) sawWaterfront = true;
         }
       }
       peakTraffic = Math.max(peakTraffic, traffic);
@@ -111,10 +110,18 @@ try {
     if (scenario.expectSuccessfulPass) assert.ok(sawSuccessfulPass, `traffic should clear a parked car while ${scenario.name}`);
     if (scenario.expectWaypoint) assert.ok(sawWaypoint, `traffic should advance its route waypoints while ${scenario.name}`);
     if (scenario.expectBridge) assert.ok(sawBridge, `traffic should cross a bridge while ${scenario.name}`);
-    if (scenario.expectWaterfront) assert.ok(sawWaterfront, `traffic should route up to a waterfront dead end while ${scenario.name}`);
+    if (scenario.expectWaterfrontCaps) {
+      const ends = game.map.riverEnds || [];
+      assert.ok(ends.length > 0, `the one-river map should retain explicit waterfront road caps while ${scenario.name}`);
+      for (const end of ends) {
+        assert.equal(S.tile(game.map, end.x, end.y), S.T.ROAD, 'each waterfront marker remains on its drivable road tile');
+        const [dx, dy] = DIRECTIONS[end.d];
+        assert.equal(S.tile(game.map, end.x + dx, end.y + dy), S.T.WATER, 'each waterfront cap faces an actual water tile');
+      }
+    }
   }
 } finally {
   Math.random = originalRandom;
 }
 
-console.log('RoxTown traffic tests passed (12 seeded routes, passing, waypoint progression, bridges, and waterfront ends).');
+console.log('RoxTown traffic tests passed (12 seeded routes, passing, waypoint progression, bridges, and waterfront caps).');
