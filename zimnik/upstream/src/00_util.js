@@ -52,8 +52,16 @@ const store = {
 // landscape layout box; when the page is portrait (e.g. inside an app that won't rotate) the whole game is rotated 90°
 const VIEW = { w: 800, h: 360, rot: false };
 function layoutView() {
-  const iw = window.innerWidth, ih = window.innerHeight, rot = ih > iw * 1.05;
+  const vv = window.visualViewport;
+  const iw = vv && vv.width > 0 ? vv.width : window.innerWidth;
+  const ih = vv && vv.height > 0 ? vv.height : window.innerHeight;
+  const rot = ih > iw * 1.05;
   VIEW.rot = rot; VIEW.w = rot ? ih : iw; VIEW.h = rot ? iw : ih;
+  const root = document.documentElement;
+  if (root && root.style) {
+    root.style.setProperty('--vw', (VIEW.w / 100).toFixed(3) + 'px');
+    root.style.setProperty('--vh', (VIEW.h / 100).toFixed(3) + 'px');
+  }
   const app = document.getElementById('app');
   if (app) {
     app.classList.toggle('rot', rot);

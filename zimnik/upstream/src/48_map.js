@@ -253,10 +253,37 @@ class MapView {
     this.resize(); this.fit(); this.render();
   }
   found(k) { return !k || this.hud.G.secret(k); }
-  resize() { const r = this.cv.getBoundingClientRect(); this.W = Math.max(2, Math.round(r.width * this.dpr)); this.H = Math.max(2, Math.round(r.height * this.dpr)); this.cv.width = this.W; this.cv.height = this.H; }
-  fit() {
+  resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(2, Math.round((this.cv.clientWidth || VIEW.w) * dpr));
+    const h = Math.max(2, Math.round((this.cv.clientHeight || VIEW.h) * dpr));
+    if (w === this.W && h === this.H && dpr === this.dpr && this.cv.width === w && this.cv.height === h) return false;
+    const fitted = this.base > 0;
+    this.dpr = dpr; this.W = w; this.H = h; this.cv.width = w; this.cv.height = h;
+    if (fitted) this.base = this.fitScale();
+    return true;
+  }
+  // Convert a screen point back into this canvas's untransformed coordinate space.
+  // On phones in portrait, #app rotates the canvas clockwise, so the axes swap.
+  clientToPx(clientX, clientY) {
+    const r = this.cv.getBoundingClientRect(), cw = this.cv.clientWidth || VIEW.w, ch = this.cv.clientHeight || VIEW.h;
+    const x = VIEW.rot ? (clientY - r.top) * cw / Math.max(1, r.height) : (clientX - r.left) * cw / Math.max(1, r.width);
+    const y = VIEW.rot ? (r.right - clientX) * ch / Math.max(1, r.width) : (clientY - r.top) * ch / Math.max(1, r.height);
+    return [x * this.dpr, y * this.dpr];
+  }
+  rightInsetPx(el) {
+    const r = el.getBoundingClientRect();
+    const x = VIEW.rot ? (r.left + r.right) / 2 : r.left;
+    const y = VIEW.rot ? r.top : (r.top + r.bottom) / 2;
+    const [left] = this.clientToPx(x, y);
+    return Math.max(0, Math.min(this.W, this.W - left));
+  }
+  fitScale() {
     const w = MAP_B[2] - MAP_B[0], h = MAP_B[3] - MAP_B[1];
-    this.base = Math.min(this.W / w, this.H / h) * 1.02; this.zoom = 1;
+    return Math.min(this.W / w, this.H / h) * 1.02;
+  }
+  fit() {
+    this.base = this.fitScale(); this.zoom = 1;
     this.cx = (MAP_B[0] + MAP_B[2]) / 2; this.cy = (MAP_B[1] + MAP_B[3]) / 2;
   }
   get sc() { return this.base * this.zoom; }
@@ -587,9 +614,17 @@ class MapView {
   // screen furniture that names should not hide under: the title and buttons (page elements), scale and north arrow
   furniture() {
     const u = this.u, out = [], d = this.dpr, cr = this.cv.getBoundingClientRect(), wrap = this.cv.parentNode;
+    const sx = (this.cv.clientWidth || VIEW.w) / Math.max(1, VIEW.rot ? cr.height : cr.width);
+    const sy = (this.cv.clientHeight || VIEW.h) / Math.max(1, VIEW.rot ? cr.width : cr.height);
     for (const q of ['.mtitle', '.mapbar']) {
       const el = wrap && wrap.querySelector(q); if (!el) continue;
-      const r = el.getBoundingClientRect(); if (r.width) out.push(mapBox(((r.left + r.right) / 2 - cr.left) * d, ((r.top + r.bottom) / 2 - cr.top) * d, r.width / 2 * d + u * 0.5, r.height / 2 * d + u * 0.5, 0, 'ui'));
+      const r = el.getBoundingClientRect();
+      if (r.width) {
+        const [x, y] = this.clientToPx((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+        const hw = (VIEW.rot ? r.height : r.width) * sx * d / 2 + u * 0.5;
+        const hh = (VIEW.rot ? r.width : r.height) * sy * d / 2 + u * 0.5;
+        out.push(mapBox(x, y, hw, hh, 0, 'ui'));
+      }
     }
     const { bw, x0, y0, nx, ny } = this.scaleBar();
     out.push(mapBox(x0 - u * 1.5 + (bw + u * 12) / 2, y0 - u * 0.25, (bw + u * 12) / 2, u * 4.25, 0, 'ui'), mapBox(nx, ny + u * 1.5, u * 2.2, u * 5, 0, 'ui'));
