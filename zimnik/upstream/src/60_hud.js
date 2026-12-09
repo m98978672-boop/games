@@ -47,7 +47,13 @@ class Hud {
 gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1)); gtap('gNext', () => G.switchTruck(1)); gtap('gGo', () => { if (!G.ownsTruck()) G.buyTruck(); else G.openJobs(); }); gtap('gMap', () => G.openMap('garage'));
     this.tireSlider();
     window.addEventListener('keydown', e => this.key(e, true)); window.addEventListener('keyup', e => this.key(e, false));
-    window.addEventListener('resize', () => this.resize());
+    const resize = () => {
+      if (this.resizeFrame !== undefined) return;
+      this.resizeFrame = requestAnimationFrame(() => { this.resizeFrame = undefined; this.resize(); });
+    };
+    window.addEventListener('resize', resize, { passive: true });
+    window.addEventListener('orientationchange', resize, { passive: true });
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', resize, { passive: true });
     document.addEventListener('contextmenu', e => e.preventDefault());
     this.resize(); this.lastDom = 0; this.lastG = 0; this.forkKey = ''; this.actKey = '';
   }
@@ -408,33 +414,47 @@ gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1
       mv.sel = sel;
       if (!sel) { info.hidden = true; mv.padR = 0; mv.clampView(); redraw(); return; }
       mv.render(); info.innerHTML = mv.infoHTML(sel) + '<button class="btn light mx" id="mX">Close</button>'; info.hidden = false; hint.hidden = true;
-      const ir = info.getBoundingClientRect(), cr = cv.getBoundingClientRect(); mv.padR = Math.max(0, (cr.right - ir.left) * mv.dpr); mv.reveal(sel); redraw();
+      mv.padR = mv.rightInsetPx(info); mv.reveal(sel); redraw();
       const pc = info.querySelector('.mprof'); if (pc && sel.road) mv.drawProfile(pc, sel.road);
       info.querySelector('#mX').addEventListener('pointerdown', e => { e.preventDefault(); select(null); });
       const go = info.querySelector('#mGo'); if (go) go.addEventListener('pointerdown', e => { e.preventDefault(); const p = mv.M.places.find(q => q.id === sel.place); G.mapOpen = false; this.mapResize = null; G.startTravel(p.node); });
     };
     // pan with one finger, pinch with two, tap to pick
+    const mapPoint = (x, y) => mv.clientToPx(x, y);
     const pts = new Map(); let start = null, moved = 0;
     cv.addEventListener('pointerdown', e => { e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (_) {} pts.set(e.pointerId, [e.clientX, e.clientY]); start = { cx: mv.cx, cy: mv.cy, z: mv.zoom, p: [...pts.values()].map(q => q.slice()) }; moved = 0; });
     cv.addEventListener('pointermove', e => {
       if (!pts.has(e.pointerId) || !start) return; pts.set(e.pointerId, [e.clientX, e.clientY]);
-      const P = [...pts.values()], d = mv.dpr;
-      if (P.length === 1 && start.p.length === 1) { const dx = (P[0][0] - start.p[0][0]) * d, dy = (P[0][1] - start.p[0][1]) * d; moved = Math.max(moved, Math.hypot(dx, dy)); mv.cx = start.cx - dx / mv.sc; mv.cy = start.cy + dy / mv.sc; mv.clampView(); soon(); }
-      else if (P.length >= 2 && start.p.length >= 2) {
+      const P = [...pts.values()];
+      if (P.length === 1 && start.p.length === 1) {
+        const [sx, sy] = mapPoint(start.p[0][0], start.p[0][1]), [ex, ey] = mapPoint(P[0][0], P[0][1]);
+        const dx = ex - sx, dy = ey - sy; moved = Math.max(moved, Math.hypot(dx, dy));
+        mv.cx = start.cx - dx / mv.sc; mv.cy = start.cy + dy / mv.sc; mv.clampView(); soon();
+      } else if (P.length >= 2 && start.p.length >= 2) {
         const d0 = Math.hypot(start.p[0][0] - start.p[1][0], start.p[0][1] - start.p[1][1]), d1 = Math.hypot(P[0][0] - P[1][0], P[0][1] - P[1][1]);
-        moved = 99; mv.cx = start.cx; mv.cy = start.cy; mv.zoom = start.z; mv.setZoom(start.z * d1 / Math.max(10, d0), (P[0][0] + P[1][0]) / 2 * d, (P[0][1] + P[1][1]) / 2 * d); soon();
+        const [mx, my] = mapPoint((P[0][0] + P[1][0]) / 2, (P[0][1] + P[1][1]) / 2);
+        moved = 99; mv.cx = start.cx; mv.cy = start.cy; mv.zoom = start.z; mv.setZoom(start.z * d1 / Math.max(10, d0), mx, my); soon();
       }
     });
     const up = e => {
       if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId);
-      if (moved < 8 * mv.dpr && start && start.p.length === 1 && pts.size === 0) { const r = cv.getBoundingClientRect(); select(mv.pick((e.clientX - r.left) * mv.dpr, (e.clientY - r.top) * mv.dpr)); }
+      if (moved < 8 * mv.dpr && start && start.p.length === 1 && pts.size === 0) { const [x, y] = mapPoint(e.clientX, e.clientY); select(mv.pick(x, y)); }
       start = pts.size ? { cx: mv.cx, cy: mv.cy, z: mv.zoom, p: [...pts.values()].map(q => q.slice()) } : null;
     };
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-    cv.addEventListener('wheel', e => { e.preventDefault(); const r = cv.getBoundingClientRect(); mv.setZoom(mv.zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15), (e.clientX - r.left) * mv.dpr, (e.clientY - r.top) * mv.dpr); soon(); }, { passive: false });
+    cv.addEventListener('wheel', e => { e.preventDefault(); const [x, y] = mapPoint(e.clientX, e.clientY); mv.setZoom(mv.zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15), x, y); soon(); }, { passive: false });
     this.btn('mIn', () => { mv.setZoom(mv.zoom * 1.5); redraw(); }); this.btn('mOut', () => { mv.setZoom(mv.zoom / 1.5); redraw(); });
     this.btn('mFit', () => { mv.fit(); redraw(); }); this.btn('mClose', () => G.closeMap());
-    this.mapResize = () => { mv.resize(); mv.clampView(); redraw(); };
+    let mapRot = VIEW.rot;
+    this.mapResize = () => {
+      const resized = mv.resize(), rotated = mapRot !== VIEW.rot;
+      if (!resized && !rotated) return;
+      mapRot = VIEW.rot;
+      mv.padR = mv.sel && !info.hidden ? mv.rightInsetPx(info) : 0;
+      mv.clampView();
+      if (mv.sel && !info.hidden) mv.reveal(mv.sel);
+      redraw();
+    };
   }
   showResults(r) {
     const G = this.G;
