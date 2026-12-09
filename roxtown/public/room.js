@@ -7,6 +7,19 @@
   const COLORS = S.PLAYER_COLORS;
   const enc = (v) => Math.round(v).toString(36);
   const dec = (s) => parseInt(s, 36) || 0;
+  const encodeCarDamage = (parts) => {
+    let out = '';
+    if (Array.isArray(parts)) for (let i = 0; i < Math.min(12, parts.length); i++) if (parts[i]) out += i.toString(36) + (parts[i] | 0).toString(36);
+    return out;
+  };
+  const decodeCarDamage = (packed) => {
+    const out = new Array(12).fill(0);
+    if (typeof packed === 'string') for (let i = 0; i + 1 < packed.length; i += 2) {
+      const zone = parseInt(packed[i], 36), value = parseInt(packed[i + 1], 36);
+      if (zone >= 0 && zone < out.length && value > 0) out[zone] = value;
+    }
+    return out;
+  };
   const clean = (t) => String(t).replace(/[\u0000-\u001f\u007f-\u009f\u00ad\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, '').slice(0, 120);
   const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
   const tr = (s, vars) => window.CC_I18N ? window.CC_I18N.t(s, vars) : String(s);
@@ -270,8 +283,8 @@
       }
 
       for (const s of h.C) {
-        const v = s.split('.').map(dec);
-        F.cars.set(v[0], [v[0], v[1], v[2], v[3] / 8, v[4] / 8, v[5] / 1000, v[6] / 2, v[7] / 2, v[8], v[9], v[10], v[11] || 0, (v[12] || 0) / 4, (v[13] || 0) / 100]);
+        const raw = s.split('.'), v = raw.slice(0, 14).map(dec), damage = decodeCarDamage(raw[14] || '');
+        F.cars.set(v[0], [v[0], v[1], v[2], v[3] / 8, v[4] / 8, v[5] / 1000, v[6] / 2, v[7] / 2, v[8], v[9], v[10], v[11] || 0, (v[12] || 0) / 4, (v[13] || 0) / 100, damage]);
         F.seenAt.set(v[0], now);
       }
       const evs = [];
@@ -387,7 +400,8 @@
       const C = [], incl = new Set(), live = new Set();
       for (const r of snap.C) {
         live.add(r[0]);
-        const s = [r[0], r[1], r[2], r[3] * 8, r[4] * 8, r[5] * 1000, r[6] * 2, r[7] * 2, r[8], r[9], r[10], r[11] || 0, (r[12] || 0) * 4, Math.round((r[13] || 0) * 100)].map(enc).join('.');
+        const damage = encodeCarDamage(r[14]);
+        const s = [r[0], r[1], r[2], r[3] * 8, r[4] * 8, r[5] * 1000, r[6] * 2, r[7] * 2, r[8], r[9], r[10], r[11] || 0, (r[12] || 0) * 4, Math.round((r[13] || 0) * 100)].map(enc).join('.') + (damage ? '.' + damage : '');
         let cs = H.carSent.get(r[0]);
         if (!cs || cs.s !== s) { cs = { s, n: 4 }; H.carSent.set(r[0], cs); }
         if (cs.n > 0) { cs.n--; C.push(s); incl.add(r[0]); }

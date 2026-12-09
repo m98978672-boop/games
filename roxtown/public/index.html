@@ -237,6 +237,14 @@
   .city-map-legend .you { color:#fff; background:#fff; }
   .city-map-legend .friends { color:#5ed9ff; background:#5ed9ff; }
   .city-map-legend .target { color:#ffd21f; background:#ffd21f; border-radius:2px; transform:rotate(45deg); }
+  .city-map-legend .custom { color:#ff78d2; background:#ff78d2; }
+  .city-map-markers { display:flex; justify-content:center; flex-wrap:wrap; gap:8px; }
+  .city-map-markers input { width:min(360px,58vw); min-width:140px; box-sizing:border-box; padding:8px 10px; border:1px solid #68717d; border-radius:4px; background:#11151b; color:#fff; font:600 13px system-ui,sans-serif; }
+  .city-map-markers input:focus-visible { outline:2px solid var(--yel); outline-offset:2px; }
+  .city-map-markers button { padding:8px 12px; border:1px solid #777; border-radius:4px; background:#1b1d22; color:#fff; font:800 12px system-ui,sans-serif; cursor:pointer; }
+  .city-map-markers button[aria-pressed="true"] { border-color:#ff78d2; background:#512344; }
+  .city-map-markers button:hover,.city-map-markers button:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+  #city-map-tip { margin:0; text-align:center; color:#b2b6bd; font:11px/1.35 system-ui,sans-serif; }
   #city-map-hint { margin:0; text-align:center; color:#888; font:11px system-ui,sans-serif; }
   #story-cinema { position:fixed; inset:0; z-index:75; display:flex; align-items:center; justify-content:center; overflow:hidden; color:#fff; background:#03040a; font-family:system-ui,sans-serif; }
   #story-cinema[hidden] { display:none !important; }
@@ -291,7 +299,9 @@
   <section class="city-map-panel">
     <header class="city-map-head"><h2 id="city-map-title">CITY MAP</h2><button id="city-map-close" data-i18n-aria="CLOSE MAP" aria-label="CLOSE MAP">CLOSE MAP</button></header>
     <canvas id="city-map-canvas" width="1000" height="620" aria-label="CITY MAP" data-i18n-aria="CITY MAP"></canvas>
-    <div class="city-map-legend"><span><i class="you"></i>YOU</span><span><i class="friends"></i>FRIENDS</span><span><i class="target"></i>MISSION TARGET</span></div>
+    <div class="city-map-markers"><input id="city-map-label" type="text" maxlength="24" placeholder="MARKER NAME" data-i18n-placeholder="MARKER NAME" aria-label="MARKER NAME" data-i18n-aria="MARKER NAME"><button id="city-map-place" type="button" aria-pressed="false">PLACE MARKER</button></div>
+    <div class="city-map-legend"><span><i class="you"></i>YOU</span><span><i class="friends"></i>FRIENDS</span><span><i class="target"></i>MISSION TARGET</span><span><i class="custom"></i>CUSTOM MARKER</span></div>
+    <p id="city-map-tip">ENTER A LABEL, PLACE A MARKER, THEN TAP THE MAP. TAP YOUR MARKER TO DELETE IT.</p>
     <p id="city-map-hint">G / ESC TO CLOSE THE MAP</p>
   </section>
 </div>

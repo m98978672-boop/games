@@ -38,6 +38,7 @@
   // ------------------------------------------------------------------ world
   const MAPO = { size: opts.mapSize == null ? 1 : opts.mapSize, islands: opts.islands | 0 };
   const map = S.genMap(SEED, MAPO);
+  const CAR_DAMAGE_PART_COUNT = 12; // front/rear panels, four side quarters, and six wheel/track positions
   let nextId = 1;
   const players = new Map();
   const cars = new Map();
@@ -80,6 +81,7 @@
       id: nextId++, t, col: t === 3 ? 5 : Math.floor(rand() * S.CAR_COLORS.length),
       x: spot.x, y: spot.y, a: spot.a, vx: 0, vy: 0, spin: 0, oil: 0, hp: S.CARS[t].hp,
       driver: 0, drv: false, dead: false, burn: 0, removeAt: 0, lastAtk: 0, lastAtkT: -99, lastDriver: 0, lastDriverT: -99, cws: [0, 0, 0, 0], cwk: 0, up: 0, z: 0, vz: 0,
+      dmgParts: new Array(CAR_DAMAGE_PART_COUNT).fill(0),
     };
     // Some parked cars still spawn with a useful upgrade; the removed map pickups are specifically car-jump crates.
     if (rand() < 0.2) {
@@ -102,7 +104,7 @@
     const pad = map.helipads[pi];
     const c = { id: nextId++, t: HELI, col: [3, 1, 4, 0][pi % 4], x: pad.x, y: pad.y, a: pad.a, vx: 0, vy: 0, spin: 0, oil: 0, hp: 999,
       driver: 0, drv: false, dead: false, burn: 0, removeAt: 0, lastAtk: 0, lastAtkT: -99, lastDriver: 0, lastDriverT: -99,
-      cws: [0, 0, 0, 0, S.CARWEAPONS[4].pick], cwk: 4, up: 0, z: pad.z, vz: 0, hm: 0, pad: pi, idleT: 0 };
+      cws: [0, 0, 0, 0, S.CARWEAPONS[4].pick], cwk: 4, up: 0, z: pad.z, vz: 0, hm: 0, pad: pi, idleT: 0, dmgParts: new Array(CAR_DAMAGE_PART_COUNT).fill(0) };
     cars.set(c.id, c);
     return c;
   }
@@ -113,7 +115,7 @@
   const homeRespawn = [];
   function special(t, x, y, a, extra) {
     return Object.assign({ id: nextId++, t, col: 0, x, y, a, vx: 0, vy: 0, spin: 0, oil: 0, hp: S.CARS[t].hp, driver: 0, drv: false, dead: false, burn: 0, removeAt: 0,
-      lastAtk: 0, lastAtkT: -99, lastDriver: 0, lastDriverT: -99, cws: [0, 0, 0, 0], cwk: 0, up: 0, z: 0, vz: 0 }, extra);
+      lastAtk: 0, lastAtkT: -99, lastDriver: 0, lastDriverT: -99, cws: [0, 0, 0, 0], cwk: 0, up: 0, z: 0, vz: 0, dmgParts: new Array(CAR_DAMAGE_PART_COUNT).fill(0) }, extra);
   }
   function spawnHome(kind, i) {
     const s = kind === 'tank' ? map.tankSpot : map.boats[i];
@@ -393,7 +395,7 @@
           if (ai.workT >= 3.4) {
             const oldX = target.x, oldY = target.y, C2 = S.carStats(target);
             target.dead = false; target.flat = 0; target.burn = 0; target.hp = Math.max(target.hp, C2.hp * 0.88);
-            target.removeAt = 0; target.vx = 0; target.vy = 0; target.spin = 0; target.dmgStage = 0; target.towRequested = false;
+            target.removeAt = 0; target.vx = 0; target.vy = 0; target.spin = 0; target.dmgStage = 0; target.dmgParts = new Array(CAR_DAMAGE_PART_COUNT).fill(0); target.towRequested = false;
             ev(['vr', target.id, r1(oldX), r1(oldY)]);
             leaveService(c, ai);
           }
@@ -579,11 +581,65 @@
     ev(['k', q.id, k && k !== q ? k.id : 0, cause, r1(ped.x), r1(ped.y), r3(ped.a)]);
     if (MODE === 'deathmatch' && state === 'play' && k && k !== q && k.frags >= FRAG_LIMIT) endMatch();
   }
-  function damageCar(c, dmg, atk) {
+  function carDamageContact(c, impact, atk) {
+    const C = S.CARS[c.t], ca = Math.cos(c.a), sa = Math.sin(c.a), hl = C.len / 2, hw = C.wid / 2;
+    let lx, ly, x, y;
+    const local = (wx, wy) => { const dx = wx - c.x, dy = wy - c.y; return [dx * ca + dy * sa, -dx * sa + dy * ca]; };
+    if (impact && Number.isFinite(impact.x) && Number.isFinite(impact.y)) {
+      x = impact.x; y = impact.y; [lx, ly] = local(x, y);
+    } else {
+      let sx = impact && impact.sourceX, sy = impact && impact.sourceY;
+      if ((!Number.isFinite(sx) || !Number.isFinite(sy)) && atk) {
+        const source = players.get(atk);
+        if (source && source.ped) { sx = source.ped.x; sy = source.ped.y; }
+      }
+      if (Number.isFinite(sx) && Number.isFinite(sy) && Math.hypot(sx - c.x, sy - c.y) > 1) {
+        const [tx, ty] = local(sx, sy), nx = Math.abs(tx) / hl, ny = Math.abs(ty) / hw;
+        if (nx >= ny) { lx = Math.sign(tx || 1) * hl * 0.96; ly = ty * (hl * 0.96 / (Math.abs(tx) || 1)); }
+        else { ly = Math.sign(ty || 1) * hw * 0.96; lx = tx * (hw * 0.96 / (Math.abs(ty) || 1)); }
+      } else {
+        const forward = c.vx * ca + c.vy * sa;
+        lx = forward < -10 ? -hl * 0.96 : hl * 0.96; ly = 0;
+      }
+      x = c.x + lx * ca - ly * sa; y = c.y + lx * sa + ly * ca;
+    }
+    const wheels = [];
+    if (C.kind === 'tank') {
+      wheels.push([0, -hw + 4, 6], [0, hw - 4, 7]);
+    } else if (C.kind !== 'boat' && C.kind !== 'heli') {
+      const axles = [hl - C.len * 0.22, -hl + C.len * 0.22];
+      if (C.kind === 'bus') axles.push(-hl + C.len * 0.36);
+      axles.forEach((wx, axle) => { for (const side of [-1, 1]) wheels.push([wx, side * (hw - 1.2), 6 + axle * 2 + (side > 0 ? 1 : 0)]); });
+    }
+    let wheel = null, wheelD = Infinity;
+    for (const [wx, wy, zone] of wheels) {
+      const d = Math.hypot(lx - wx, ly - wy);
+      if (d < wheelD) { wheelD = d; wheel = zone; }
+    }
+    if (wheel !== null && wheelD <= Math.max(8, C.wid * 0.34)) return { zone: wheel, x, y };
+    const nx = Math.abs(lx) / hl, ny = Math.abs(ly) / hw;
+    if (nx >= ny) return { zone: lx >= 0 ? 0 : 1, x, y };
+    return { zone: ly >= 0 ? (lx >= 0 ? 2 : 3) : (lx >= 0 ? 4 : 5), x, y };
+  }
+  function recordCarPartDamage(c, dmg, impact, atk) {
+    if (!Array.isArray(c.dmgParts) || c.dmgParts.length !== CAR_DAMAGE_PART_COUNT) c.dmgParts = new Array(CAR_DAMAGE_PART_COUNT).fill(0);
+    const contact = carDamageContact(c, impact, atk), old = c.dmgParts[contact.zone] | 0, level = old & 3;
+    if (level >= 3) return null;
+    const kind = impact && impact.kind || (atk ? 'shot' : 'wall'), energy = Math.max(Math.abs(dmg), Number(impact && impact.strength) || 0);
+    const maxHp = S.carStats(c).hp, hardHit = energy >= maxHp * 0.15 || ((kind === 'ram' || kind === 'wall') && energy > 160);
+    const nextLevel = Math.min(3, level + (hardHit ? 2 : 1));
+    const styles = kind === 'ram' || kind === 'wall' ? [3, 4] : kind === 'blast' || kind === 'fire' ? [5, 6] : [1, 2];
+    const variant = styles[S.hash(c.id, contact.zone * 31 + nextLevel * 17 + Math.floor(energy / 8), 0x51f15e) < 0.5 ? 0 : 1];
+    c.dmgParts[contact.zone] = nextLevel | (variant << 2);
+    return { ...contact, level: nextLevel, variant, kind, strength: energy };
+  }
+  function damageCar(c, dmg, atk, impact = null) {
     if (c.dead || c.duel || c.t === HELI) return;
     if (c.driver) { const dq = players.get(c.driver); if (dq && dq.offer) return; } // its driver is paused, deciding about a fight
     if (atk) { const a = players.get(atk); if (a && a.quad > 0) dmg *= 2; c.lastAtk = atk; c.lastAtkT = time; }
     if (c.up & S.UP.ARMOR) dmg *= 0.6;
+    const part = recordCarPartDamage(c, dmg, impact, atk);
+    if (part) ev(['ci', c.id, r1(part.x), r1(part.y), r3(c.a), part.zone, part.level, part.variant, c.t, c.col, Math.round(part.strength)]);
     c.hp -= dmg;
     if (c.ai && atk && c.hp < S.carStats(c).hp * 0.6) { const a = players.get(atk); bailOut(c, a && a.ped); }
     const maxHp = S.carStats(c).hp, tier = c.hp < maxHp * 0.25 ? 3 : c.hp < maxHp * 0.5 ? 2 : c.hp < maxHp * 0.8 ? 1 : 0;
@@ -640,7 +696,9 @@
       const f = 1 - d / R, m = S.carStats(c).mass;
       c.vx += ((dx / (d || 1)) * 260 * f) / m; c.vy += ((dy / (d || 1)) * 260 * f) / m; c.spin += ((rand() - 0.5) * 6 * f) / m;
       // a rocket: a direct hit does two thirds of what it takes to blow a car up, so the second one does it
-      damageCar(c, rocket && c.t !== TANK ? ((S.carStats(c).hp + 100) / 1.5 + 2) * Math.min(1, f * 1.15) : D * 1.2 * f, owner);
+      const ux = dx / (d || 1), uy = dy / (d || 1), C = S.CARS[c.t];
+      damageCar(c, rocket && c.t !== TANK ? ((S.carStats(c).hp + 100) / 1.5 + 2) * Math.min(1, f * 1.15) : D * 1.2 * f, owner,
+        { sourceX: x, sourceY: y, kind: 'blast', strength: D * f, x: c.x - ux * C.len * 0.48, y: c.y - uy * C.len * 0.48 });
     }
   }
 
@@ -694,7 +752,7 @@
       if (t !== null && t < best) { best = t; kind = 2; hit = c; }
     }
     if (kind === 1) { damagePed(hit, dmg, p.id, w); hit.ped.kx += dx * 40; hit.ped.ky += dy * 40; }
-    if (kind === 2) damageCar(hit, dmg * 0.6, p.id);
+    if (kind === 2) damageCar(hit, dmg * 0.6, p.id, { x: ox + dx * best, y: oy + dy * best, kind: 'shot', strength: dmg });
     if (kind === 4) { damageNpc(hit, dmg, p.id, w); hit.kx += dx * 40; hit.ky += dy * 40; }
     if (kind === 3) damageBuildingAt(wallX, wallY, sz, dmg * 0.55, 34);
     ev(['s', r1(ox), r1(oy), r1(ox + dx * best), r1(oy + dy * best), kind === 4 ? 1 : kind, w, p.id || 0]);
@@ -832,7 +890,7 @@
             pts.push(r1(tx), r1(ty));
             if (cur.n) { damageNpc(cur.n, j ? 6 : W.dmg, p.id, w); break; }
             if (cur.q) { hitSet.add(cur.q); damagePed(cur.q, j ? 6 : W.dmg, p.id, w); }
-            else damageCar(cur.c, j ? 4 : 6, p.id);
+            else damageCar(cur.c, j ? 4 : 6, p.id, { sourceX: ox, sourceY: oy, kind: 'shot', strength: j ? 4 : 6 });
             if (!cur.q) break;
             let nb = null, nd = 140;
             for (const q of players.values()) {
@@ -851,7 +909,7 @@
         for (const t of coneTargets(p, ox, oy, a, W.range, 0.3, ignoreCar, sz)) {
           if (t.q) { t.q.ped.fire = Math.max(t.q.ped.fire, 3); t.q.fireBy = p.id; damagePed(t.q, W.dmg, p.id, w); }
           else if (t.n) { t.n.fire = Math.max(t.n.fire, 3); t.n.fireBy = p.id; damageNpc(t.n, W.dmg, p.id, w); }
-          else damageCar(t.c, 2.6, p.id);
+          else damageCar(t.c, 2.6, p.id, { sourceX: ox, sourceY: oy, kind: 'fire', strength: 2.6 });
         }
         break;
       }
@@ -1635,7 +1693,7 @@
     if (c.hm === 4) {
       // crashed in the street: a fireball, the pilot crawls out, and the wreck is cleared away
       ev(['x', r1(c.x), r1(c.y), 110]);
-      for (const o of cars.values()) if (o !== c && Math.hypot(o.x - c.x, o.y - c.y) < 90) damageCar(o, 60, c.driver);
+      for (const o of cars.values()) if (o !== c && Math.hypot(o.x - c.x, o.y - c.y) < 90) damageCar(o, 60, c.driver, { sourceX: c.x, sourceY: c.y, kind: 'blast', strength: 60 });
       for (const q of players.values()) if (q.alive && !q.ped.car && Math.hypot(q.ped.x - c.x, q.ped.y - c.y) < 70) damagePed(q, 25, c.driver, 21);
       if (drv && drv.alive) { exitCar(drv, false); drv.ped.z = 0; drv.ped.kx = (rand() - 0.5) * 200; drv.ped.ky = (rand() - 0.5) * 200; ev(['e', drv.id, 0]); }
       else if (drv) drv.ped.car = 0;
@@ -1673,36 +1731,69 @@
     for (let i = 1; i <= n; i++) if (S.tileW(map, x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n) === T.WATER) return false;
     return true;
   }
+  function heapPush(heap, node) {
+    let i = heap.length; heap.push(node);
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (heap[p][0] <= node[0]) break;
+      heap[i] = heap[p]; i = p;
+    }
+    heap[i] = node;
+  }
+  function heapPop(heap) {
+    const first = heap[0], last = heap.pop();
+    if (heap.length) {
+      let i = 0;
+      while (true) {
+        const l = i * 2 + 1, r = l + 1;
+        if (l >= heap.length) break;
+        const c = r < heap.length && heap[r][0] < heap[l][0] ? r : l;
+        if (heap[c][0] >= last[0]) break;
+        heap[i] = heap[c]; i = c;
+      }
+      heap[i] = last;
+    }
+    return first;
+  }
+  const WALK_SIZE = map.w * map.h, walkPrev = new Int32Array(WALK_SIZE), walkCost = new Int32Array(WALK_SIZE);
+  const walkSeen = new Uint32Array(WALK_SIZE), walkClosed = new Uint32Array(WALK_SIZE);
+  let walkEpoch = 0;
   function findPath(x0, y0, x1, y1) {
     const Wm = map.w, Hm = map.h;
     const sx = Math.floor(x0 / TILE), sy = Math.floor(y0 / TILE), gx = Math.floor(x1 / TILE), gy = Math.floor(y1 / TILE);
-    if (!walkable(gx, gy)) return null;
-    const prev = new Int32Array(Wm * Hm).fill(-1), q = new Int32Array(Wm * Hm);
-    let h = 0, t = 0;
+    if (gx < 0 || gy < 0 || gx >= Wm || gy >= Hm || !walkable(gx, gy)) return null;
+    if (sx < 0 || sy < 0 || sx >= Wm || sy >= Hm) return null;
     const start = sy * Wm + sx, goal = gy * Wm + gx;
-    prev[start] = start; q[t++] = start;
-    while (h < t) {
-      const c = q[h++];
+    if (walkEpoch >= 0xfffffffe) { walkSeen.fill(0); walkClosed.fill(0); walkEpoch = 0; }
+    const epoch = ++walkEpoch, heap = [];
+    walkSeen[start] = epoch; walkCost[start] = 0; walkPrev[start] = start;
+    heapPush(heap, [Math.abs(gx - sx) + Math.abs(gy - sy), 0, start]);
+    while (heap.length) {
+      const [, cost, c] = heapPop(heap);
+      if (walkClosed[c] === epoch || cost !== walkCost[c]) continue;
       if (c === goal) break;
+      walkClosed[c] = epoch;
       const cx = c % Wm, cy = (c / Wm) | 0;
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         const nx = cx + dx, ny = cy + dy;
-        if (nx < 0 || ny < 0 || nx >= Wm || ny >= Hm) continue;
-        const n = ny * Wm + nx;
-        if (prev[n] !== -1 || !walkable(nx, ny)) continue;
-        prev[n] = c; q[t++] = n;
+        if (nx < 0 || ny < 0 || nx >= Wm || ny >= Hm || !walkable(nx, ny)) continue;
+        const n = ny * Wm + nx, next = cost + 1;
+        if (walkSeen[n] === epoch && next >= walkCost[n]) continue;
+        walkSeen[n] = epoch; walkCost[n] = next; walkPrev[n] = c;
+        heapPush(heap, [next + Math.abs(gx - nx) + Math.abs(gy - ny), next, n]);
       }
     }
-    if (prev[goal] === -1) return null;
+    if (walkSeen[goal] !== epoch) return null;
     const path = [];
-    for (let c = goal; c !== start; c = prev[c]) path.push([(c % Wm + 0.5) * TILE, (((c / Wm) | 0) + 0.5) * TILE]);
-    path.reverse();
-    path.push([x1, y1]);
+    for (let c = goal; c !== start; c = walkPrev[c]) path.push([(c % Wm + 0.5) * TILE, (((c / Wm) | 0) + 0.5) * TILE]);
+    path.reverse(); path.push([x1, y1]);
     return path;
   }
   // Vehicle navigation uses a separate static road graph. Pedestrians may cross open land, but cars never route
   // across lawns, fields or forest; bridges are ordinary ROAD nodes and remain valid shortest-path links.
   const roadNodes = [], roadAdj = new Map();
+  const ROAD_BUCKET_SIZE = 16, ROAD_BUCKET_COLS = Math.ceil(map.w / ROAD_BUCKET_SIZE), ROAD_BUCKET_ROWS = Math.ceil(map.h / ROAD_BUCKET_SIZE);
+  const roadBuckets = new Map();
   for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) if (S.tile(map, x, y) === T.ROAD) roadNodes.push(y * map.w + x);
   for (const idx of roadNodes) {
     const x = idx % map.w, y = (idx / map.w) | 0, a = [];
@@ -1711,31 +1802,78 @@
     if (y > 0 && S.tile(map, x, y - 1) === T.ROAD) a.push(idx - map.w);
     if (y + 1 < map.h && S.tile(map, x, y + 1) === T.ROAD) a.push(idx + map.w);
     roadAdj.set(idx, a);
+    const bucket = Math.floor(y / ROAD_BUCKET_SIZE) * ROAD_BUCKET_COLS + Math.floor(x / ROAD_BUCKET_SIZE);
+    if (!roadBuckets.has(bucket)) roadBuckets.set(bucket, []);
+    roadBuckets.get(bucket).push(idx);
   }
-  function nearestRoad(x, y) {
+  // Label connected streets once. A target on a tiny disconnected road stub is projected to the nearest
+  // reachable road instead of causing a bot to spin forever with a failed route.
+  const roadComponent = new Int32Array(WALK_SIZE).fill(-1), componentQueue = new Int32Array(roadNodes.length);
+  let roadComponentCount = 0;
+  for (const start of roadNodes) {
+    if (roadComponent[start] !== -1) continue;
+    let head = 0, tail = 0; componentQueue[tail++] = start; roadComponent[start] = roadComponentCount;
+    while (head < tail) {
+      const c = componentQueue[head++];
+      for (const n of roadAdj.get(c) || []) if (roadComponent[n] === -1) { roadComponent[n] = roadComponentCount; componentQueue[tail++] = n; }
+    }
+    roadComponentCount++;
+  }
+  function nearestRoad(x, y, component = -1) {
+    if (!roadNodes.length) return -1;
+    const tx = x / TILE, ty = y / TILE, bx0 = Math.floor(tx / ROAD_BUCKET_SIZE), by0 = Math.floor(ty / ROAD_BUCKET_SIZE);
     let best = -1, bd = Infinity;
-    const tx = x / TILE, ty = y / TILE;
-    for (const idx of roadNodes) {
-      const dx = (idx % map.w + 0.5) - tx, dy = ((idx / map.w | 0) + 0.5) - ty, d = dx * dx + dy * dy;
-      if (d < bd) { bd = d; best = idx; }
+    const maxRing = Math.max(ROAD_BUCKET_COLS, ROAD_BUCKET_ROWS);
+    for (let ring = 0; ring <= maxRing; ring++) {
+      for (let by = Math.max(0, by0 - ring); by <= Math.min(ROAD_BUCKET_ROWS - 1, by0 + ring); by++) {
+        for (let bx = Math.max(0, bx0 - ring); bx <= Math.min(ROAD_BUCKET_COLS - 1, bx0 + ring); bx++) {
+          if (ring && Math.abs(bx - bx0) !== ring && Math.abs(by - by0) !== ring) continue;
+          for (const idx of roadBuckets.get(by * ROAD_BUCKET_COLS + bx) || []) {
+            if (component >= 0 && roadComponent[idx] !== component) continue;
+            const dx = (idx % map.w + 0.5) - tx, dy = ((idx / map.w | 0) + 0.5) - ty, d = dx * dx + dy * dy;
+            if (d < bd) { bd = d; best = idx; }
+          }
+        }
+      }
+      if (best >= 0) {
+        const lower = Math.max(0, Math.min(tx - (bx0 - ring) * ROAD_BUCKET_SIZE, (bx0 + ring + 1) * ROAD_BUCKET_SIZE - tx,
+          ty - (by0 - ring) * ROAD_BUCKET_SIZE, (by0 + ring + 1) * ROAD_BUCKET_SIZE - ty));
+        if (bd <= lower * lower) break;
+      }
     }
     return best;
   }
+  const roadPrev = new Int32Array(WALK_SIZE), roadCost = new Int32Array(WALK_SIZE);
+  const roadSeen = new Uint32Array(WALK_SIZE), roadClosed = new Uint32Array(WALK_SIZE);
+  let roadEpoch = 0;
   function findRoadPath(x0, y0, x1, y1) {
-    const start = nearestRoad(x0, y0), goal = nearestRoad(x1, y1);
+    const start = nearestRoad(x0, y0), component = start >= 0 ? roadComponent[start] : -1;
+    const goal = component >= 0 ? nearestRoad(x1, y1, component) : -1;
     if (start < 0 || goal < 0) return null;
-    const prev = new Int32Array(map.w * map.h).fill(-1), q = new Int32Array(roadNodes.length);
-    let h = 0, t = 0; prev[start] = start; q[t++] = start;
-    while (h < t) {
-      const c = q[h++]; if (c === goal) break;
-      for (const n of roadAdj.get(c) || []) if (prev[n] === -1) { prev[n] = c; q[t++] = n; }
+    const sx = start % map.w, sy = (start / map.w) | 0, gx = goal % map.w, gy = (goal / map.w) | 0;
+    if (roadEpoch >= 0xfffffffe) { roadSeen.fill(0); roadClosed.fill(0); roadEpoch = 0; }
+    const epoch = ++roadEpoch, heap = [];
+    roadSeen[start] = epoch; roadCost[start] = 0; roadPrev[start] = start;
+    heapPush(heap, [Math.abs(gx - sx) + Math.abs(gy - sy), 0, start]);
+    while (heap.length) {
+      const [, cost, c] = heapPop(heap);
+      if (roadClosed[c] === epoch || cost !== roadCost[c]) continue;
+      if (c === goal) break;
+      roadClosed[c] = epoch;
+      for (const n of roadAdj.get(c) || []) {
+        if (roadComponent[n] !== component) continue;
+        const next = cost + 1;
+        if (roadSeen[n] === epoch && next >= roadCost[n]) continue;
+        roadSeen[n] = epoch; roadCost[n] = next; roadPrev[n] = c;
+        const nx = n % map.w, ny = (n / map.w) | 0;
+        heapPush(heap, [next + Math.abs(gx - nx) + Math.abs(gy - ny), next, n]);
+      }
     }
-    if (prev[goal] === -1) return null;
+    if (roadSeen[goal] !== epoch) return null;
     const path = [];
-    for (let c = goal; c !== start; c = prev[c]) path.push([(c % map.w + 0.5) * TILE, (((c / map.w) | 0) + 0.5) * TILE]);
-    if (start !== goal) path.push([(start % map.w + 0.5) * TILE, (((start / map.w) | 0) + 0.5) * TILE]);
+    for (let c = goal; c !== start; c = roadPrev[c]) path.push([(c % map.w + 0.5) * TILE, (((c / map.w) | 0) + 0.5) * TILE]);
+    path.push([(start % map.w + 0.5) * TILE, (((start / map.w) | 0) + 0.5) * TILE]);
     path.reverse();
-    if (!path.length) path.push([(goal % map.w + 0.5) * TILE, (((goal / map.w) | 0) + 0.5) * TILE]);
     return path;
   }
   function roadLine(x0, y0, x1, y1) {
@@ -2525,7 +2663,7 @@
       if (nearAnyone(sp.x, sp.y, 430)) continue;
       const C = S.CARS[8];
       const c = { id: nextId++, t: 8, col: 2, x: sp.x, y: sp.y, a: sp.a, vx: 0, vy: 0, spin: 0, oil: 0, hp: C.hp, driver: 0, drv: false, dead: false, burn: 0, removeAt: 0,
-        lastAtk: 0, lastAtkT: -99, lastDriver: 0, lastDriverT: -99, cws: [0, 0, 0, 0], cwk: 0, up: 0, cop: true, siren: true, z: 0, vz: 0 };
+        lastAtk: 0, lastAtkT: -99, lastDriver: 0, lastDriverT: -99, cws: [0, 0, 0, 0], cwk: 0, up: 0, cop: true, siren: true, z: 0, vz: 0, dmgParts: new Array(CAR_DAMAGE_PART_COUNT).fill(0) };
       if (S.carHits(map, c) || [...cars.values()].some((o) => Math.hypot(o.x - c.x, o.y - c.y) < 70)) continue;
       cars.set(c.id, c);
       const ox = c.x - Math.sin(c.a) * (C.wid / 2 + 14), oy = c.y + Math.cos(c.a) * (C.wid / 2 + 14);
@@ -2992,7 +3130,9 @@
       if (drv) drv.prevHand = !!(drv.curK & K.HAND);
       if (c.t === HELI) { stepHeliLife(c, drv); if (!cars.has(c.id)) continue; }
       if (imp > 160) {
-        damageCar(c, (imp - 160) * 0.1, 0);
+        const fwd = c.vx * Math.cos(c.a) + c.vy * Math.sin(c.a), face = fwd < -10 ? -1 : 1;
+        const C = S.CARS[c.t];
+        damageCar(c, (imp - 160) * 0.1, 0, { x: c.x + Math.cos(c.a) * C.len * 0.48 * face, y: c.y + Math.sin(c.a) * C.len * 0.48 * face, kind: 'wall', strength: imp });
         if (imp > 250) {
           const C = S.CARS[c.t], wx = c.x + Math.cos(c.a) * (C.len / 2 + 6), wy = c.y + Math.sin(c.a) * (C.len / 2 + 6);
           if (S.tileW(map, wx, wy) === T.BUILD) damageBuildingAt(wx, wy, c.z || 0, (imp - 160) * 0.12, 64);
@@ -3041,6 +3181,11 @@
     const cl = [...cars.values()];
     // car vs car: oriented boxes, pushed fully apart so they can never pass through each other
     const reach = Math.max(...S.CARS.map((C) => C.len)) + 2; // no two cars further apart than this along x can touch
+    const contactPoint = (c, nx, ny) => {
+      const C = S.CARS[c.t], ca = Math.cos(c.a), sa = Math.sin(c.a), lx = nx * ca + ny * sa, ly = -nx * sa + ny * ca;
+      const scale = Math.max(Math.abs(lx) / (C.len / 2), Math.abs(ly) / (C.wid / 2)) || 1, x = lx / scale, y = ly / scale;
+      return { x: c.x + x * ca - y * sa, y: c.y + x * sa + y * ca };
+    };
     for (let it = 0; it < 3; it++) {
       cl.sort((a, b) => a.x - b.x); // sweep along x: only near neighbours get the full test
       for (let i = 0; i < cl.length; i++) for (let j = i + 1; j < cl.length && cl[j].x - cl[i].x <= reach; j++) {
@@ -3072,6 +3217,7 @@
           if (tk && ot.t !== TANK && ot.t !== BOAT && !ot.duel && !tk.dead && Math.hypot(tk.vx, tk.vy) > 25) { if (!it) squash(ot, tk); continue; }
         }
         const { nx, ny, depth } = h, ma = CA.mass, mb = CB.mass, im = 1 / ma + 1 / mb;
+        const impactA = contactPoint(A, nx, ny), impactB = contactPoint(B, -nx, -ny);
         const da = (depth + 0.05) * (1 / ma) / im, db = (depth + 0.05) * (1 / mb) / im;
         A.x -= nx * da; A.y -= ny * da; B.x += nx * db; B.y += ny * db;
         // never push a car into a wall: the other one takes the whole push instead
@@ -3090,11 +3236,11 @@
         if (imp > 70) {
           // the lighter car takes more of the damage
           const dmg = (imp - 70) * 0.15;
-          damageCar(A, dmg * (mb / (ma + mb)) * 2, B.driver || 0);
-          damageCar(B, dmg * (ma / (ma + mb)) * 2, A.driver || 0);
+          damageCar(A, dmg * (mb / (ma + mb)) * 2, B.driver || 0, { ...impactA, kind: 'ram', strength: imp });
+          damageCar(B, dmg * (ma / (ma + mb)) * 2, A.driver || 0, { ...impactB, kind: 'ram', strength: imp });
           // the tank crushes whatever it rams
-          if (A.t === TANK && B.t !== TANK) damageCar(B, S.carStats(B).hp * 0.35, A.driver || 0);
-          if (B.t === TANK && A.t !== TANK) damageCar(A, S.carStats(A).hp * 0.35, B.driver || 0);
+          if (A.t === TANK && B.t !== TANK) damageCar(B, S.carStats(B).hp * 0.35, A.driver || 0, { ...impactB, kind: 'ram', strength: imp });
+          if (B.t === TANK && A.t !== TANK) damageCar(A, S.carStats(A).hp * 0.35, B.driver || 0, { ...impactA, kind: 'ram', strength: imp });
         }
         if (imp > 90) ev(['b', r1(cx), r1(cy), Math.round(imp), A.id, B.id]);
       }
@@ -3270,7 +3416,7 @@
           if (Math.hypot(q.ped.x - h.x, q.ped.y - h.y) < 20) { q.ped.fire = Math.max(q.ped.fire, 2.5); q.fireBy = h.owner; }
         }
         for (const n of npcs.values()) if (Math.hypot(n.x - h.x, n.y - h.y) < 20) { n.fire = Math.max(n.fire, 2.5); n.fireBy = h.owner; }
-        if (tick % 6 === 0) for (const c of cars.values()) if (Math.hypot(c.x - h.x, c.y - h.y) < 28) damageCar(c, 1.6, h.owner);
+        if (tick % 6 === 0) for (const c of cars.values()) if (Math.hypot(c.x - h.x, c.y - h.y) < 28) damageCar(c, 1.6, h.owner, { sourceX: h.x, sourceY: h.y, kind: 'fire', strength: 1.6 });
       } else if (h.k === 5) {
         for (const c of cars.values()) {
           if (Math.hypot(c.x - h.x, c.y - h.y) < 26 && !(c.z > 2)) {
@@ -3372,6 +3518,7 @@
       const c = {
         id: nextId++, t, col: Math.floor(rand() * S.CAR_COLORS.length), x: cq.x, y: cq.y, a: Math.atan2(fy, fx), vx: 0, vy: 0, spin: 0, oil: 0, hp: S.CARS[t].hp,
         driver: 0, drv: false, dead: false, burn: 0, removeAt: 0, lastAtk: 0, lastAtkT: -99, lastDriver: 0, lastDriverT: -99, cws: [0, 0, 0, 0], cwk: 0, up: 0, z: 0, vz: 0,
+        dmgParts: new Array(CAR_DAMAGE_PART_COUNT).fill(0),
       };
       if (!S.carHits(map, c)) cars.set(c.id, c);
     });
@@ -3471,7 +3618,8 @@
       const fl = (c.dead ? 1 : 0) | (c.flat ? 4096 : 0) | (c.burn > 0 ? 2 : 0) | (!c.dead && c.hp < C2.hp * 0.4 ? 4 : 0) | (c.oil > 0 ? 8 : 0) | (tier << 4) | (c.siren && !c.dead ? 64 : 0) | (c.t === HELI && c.hm >= 1 && c.hm <= 3 ? 128 : 0) | (c.hm === 3 ? 256 : 0) | (c.fadeAt ? 512 : 0) | (c.t === HELI && c.rh && c.hm !== 3 && c.hm !== 4 ? 8192 : 0) | (serviceWorking ? 16384 : 0);
       const drv = c.driver ? players.get(c.driver) : null;
       const fl2 = fl | (drv && drv.ride ? Math.min(3, drv.ride.length) << 10 : 0); // passengers
-      C.push([c.id, c.t, c.col, r1(c.x), r1(c.y), r3(c.a), r1(c.vx), r1(c.vy), fl2, c.driver, drv ? drv.curK & (K.HAND | K.UP | K.DOWN) : c.ai ? c.ai.k & (K.UP | K.DOWN) : 0, (c.up & 7) | (c.t !== HELI && cwSel(c) >= 0 ? 8 : 0), r1(c.z || 0), c.tur ? r3(c.tur) : 0]);
+      const dmgParts = c.dmgParts && c.dmgParts.some(Boolean) ? c.dmgParts.slice() : [];
+      C.push([c.id, c.t, c.col, r1(c.x), r1(c.y), r3(c.a), r1(c.vx), r1(c.vy), fl2, c.driver, drv ? drv.curK & (K.HAND | K.UP | K.DOWN) : c.ai ? c.ai.k & (K.UP | K.DOWN) : 0, (c.up & 7) | (c.t !== HELI && cwSel(c) >= 0 ? 8 : 0), r1(c.z || 0), c.tur ? r3(c.tur) : 0, dmgParts]);
     }
     for (const pr of projs) PR.push([pr.id, pr.k, r1(pr.x), r1(pr.y), r1(pr.z || 0)]);
     const N = [];
@@ -3616,7 +3764,7 @@
     // for tests: start a fist fight between two players over the nearest free car
     get brawls() { return brawls; },
     get wallDamage() { return wallDamage; },
-    _damageCar(id, dmg, atk = 0) { const c = cars.get(id); if (c) damageCar(c, dmg, atk); },
+    _damageCar(id, dmg, atk = 0, impact = null) { const c = cars.get(id); if (c) damageCar(c, dmg, atk, impact); },
     _damageBuilding(bId, face, u, floor, strength) { const mark = { bId, face, u, floor }; const p = wallPosition(mark); return p ? damageBuildingAt(p.x + p.nx * 3, p.y + p.ny * 3, p.z, strength, 18) : null; },
     _copDuel(pid) { const A = players.get(pid); if (![...npcs.values()].some((x) => x.kind === 1)) { A.heat = 200; for (let i = 0; i < 3; i++) spawnCop(A); } let n = null, bd = 1e9; for (const x of npcs.values()) if (x.kind === 1 && !x.duel) { const dd = Math.hypot(x.x - A.ped.x, x.y - A.ped.y); if (dd < bd) { bd = dd; n = x; } } let c = null; bd = 1e9; for (const x of cars.values()) { if (x.dead || x.duel || x.driver || x.t === HELI || x.t === BOAT) continue; const dd = Math.hypot(x.x - A.ped.x, x.y - A.ped.y); if (dd < bd) { bd = dd; c = x; } } if (n && c) { n.x = c.x + 20; n.y = c.y; startDuel(A, copFighter(n), c); return n.id; } return 0; },
     _brawlJoin(bid, pid) { const b = brawls.get(bid), q = players.get(pid); if (b && q) brawlJoin(b, q); },
