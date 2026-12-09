@@ -219,7 +219,8 @@ gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1
     const box = this.$('forkOpts');
     box.innerHTML = card.opts.map(o => '<button class="fo ' + (o.secret ? 'secret ' : '') + (o.target ? 'target ' : '') + (o.best ? 'best' : '') + '" data-id="' + o.id + '"><em>' + o.km + '</em><b>' + o.name + '</b>' + (o.best ? '<i>shortest</i>' : '') + '<span>' + o.toward + (o.traits ? ' · ' + o.traits : '') + '</span>' +
       (o.target ? '<span style="color:#a8321f;font-weight:700">● ' + o.targetText + '</span>' : '') + (o.fuel ? '<span>' + o.fuel + '</span>' : '') + (o.service ? '<span style="color:#477345;font-weight:700">Services: ' + o.service + '</span>' : '') + (o.warn ? '<span style="color:#9a3b22;font-weight:700">⚠ ' + o.warn + '</span>' : '') + '</button>').join('');
-    box.querySelectorAll('.fo').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); this.G.chooseRoad(b.dataset.id); }));
+    // Select on click, not pointerdown: touch can then drag over a card to scroll the fork without choosing it.
+    box.querySelectorAll('.fo').forEach(b => b.addEventListener('click', e => { e.preventDefault(); this.G.chooseRoad(b.dataset.id); }));
     this.$('forkTtl').textContent = card.title; this.$('forkSub').textContent = card.sub || '';
     this.$('fork').hidden = false;
   }
