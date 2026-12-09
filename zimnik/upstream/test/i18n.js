@@ -32,6 +32,8 @@ for (const [locale, label] of Object.entries(expected)) {
   assert.equal(i18n.normalize(locale), locale);
   i18n.setLocale(locale);
   assert.equal(i18n.translate('Settings'), label, `${locale} translates a primary menu label`);
+  assert.ok(i18n.translate('DIFF').length <= 5, `${locale} keeps the differential-lock control label compact`);
+  assert.ok(i18n.translate('TIRES').length <= 5, `${locale} keeps the tire-control label compact`);
   if (locale === 'en') assert.equal(i18n.translate('SINKING'), 'SINKING', 'the soil warning keeps its English source label');
   else assert.notEqual(i18n.translate('SINKING'), 'SINKING', `${locale} translates the soil warning`);
   for (const copy of ['Zimnik is built for landscape', 'Turn your phone sideways to play.', 'Try landscape', 'If the screen stays upright, rotate the phone manually.']) {
@@ -46,6 +48,7 @@ for (const [locale, label] of Object.entries(expected)) {
 }
 
 i18n.setLocale('ru');
+assert.equal(i18n.translate('DIFF'), 'ДИФФ.', 'the differential-lock label uses a compact Russian abbreviation');
 const dynamicSource = 'From QZ-17 [R]: 13.7 km by road.';
 const dynamicRussian = 'QZ-17 [R]: 13,7 км по дороге.'
 assert.equal(i18n.translate(dynamicSource), dynamicRussian, 'template matching preserves arbitrary placeholder values and translates the fixed text');

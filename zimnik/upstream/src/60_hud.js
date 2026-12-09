@@ -515,8 +515,15 @@ gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1
     }
     // the fuel tab shows what is in the tank, red when it is getting low
     const cap = G.tankCap(), fl = Math.min(cfg.fuel, cap), low = fl < cap * 0.2;
-    this.$('gTabs').innerHTML = TABS.map(([k, n]) => '<button class="gtab ' + (k === G.gTab ? 'on' : '') + (k === 'fuel' && low ? ' low' : '') + '" data-k="' + k + '">' + (k === 'fuel' ? n + ' · ' + Math.round(fl) + ' L' : n) + '</button>').join('');
-    this.$('gTabs').querySelectorAll('.gtab').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); if (b.dataset.k === 'fuel' && G.gTab !== 'fuel') G.fuelSel = null; G.gTab = b.dataset.k; G.gSel = null; this.renderGarage(); }));
+    const tabs = this.$('gTabs');
+    tabs.innerHTML = TABS.map(([k, n]) => '<button class="gtab ' + (k === G.gTab ? 'on' : '') + (k === 'fuel' && low ? ' low' : '') + '" data-k="' + k + '">' + (k === 'fuel' ? n + ' · ' + Math.round(fl) + ' L' : n) + '</button>').join('');
+    const activeTab = tabs.querySelector('.gtab.on');
+    if (activeTab) {
+      const box = tabs.getBoundingClientRect(), tab = activeTab.getBoundingClientRect();
+      if (tab.right > box.right) tabs.scrollLeft += tab.right - box.right;
+      else if (tab.left < box.left) tabs.scrollLeft -= box.left - tab.left;
+    }
+    tabs.querySelectorAll('.gtab').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); if (b.dataset.k === 'fuel' && G.gTab !== 'fuel') G.fuelSel = null; G.gTab = b.dataset.k; G.gSel = null; this.renderGarage(); }));
     if (G.gTab === 'paint') box.innerHTML = this.paintHTML(cfg);
     else if (G.gTab === 'body') box.innerHTML = (id === 'skt' ? '<div class="gnote">These work on the drawn 143H; only the beacon is drawn on it so far.</div>' : '') + Object.keys(CABS).filter(pid => CABS[pid].trucks.includes(id)).map(pid => this.partCard('cab', pid, cfg)).join('') + (Object.keys(ADDONS).filter(k => ADDONS[k].trucks.includes(id)).map(k => this.addonCard(k, cfg)).join('') || '<div class="gnote">No add-ons for this truck.</div>');
     else if (G.gTab === 'service') box.innerHTML = this.serviceHTML(cfg);
