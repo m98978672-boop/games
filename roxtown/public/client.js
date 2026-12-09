@@ -860,14 +860,18 @@
     if (ctrlMode === 'abs') k |= K.ABS;
     return k;
   }
+  const fightBtns = [], streetBtns = [];
+  const touchButtons = Object.create(null);
+  let touchFightMode = false, relayoutTouch = null;
   function setupTouch() {
     const el = document.getElementById('touch');
     el.style.display = 'block';
     const mk = (label, style, onDown, onUp, fightBtn) => {
       const b = document.createElement('div');
       (fightBtn ? fightBtns : streetBtns).push(b);
+      touchButtons[label] = b;
       if (fightBtn) b.style.display = 'none';
-      b.className = 'b'; b.textContent = label; Object.assign(b.style, style);
+      b.className = 'b'; b.dataset.control = label; b.textContent = label; Object.assign(b.style, style);
       b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.classList.add('on'); b.setPointerCapture(e.pointerId); onDown(); });
       const up = () => { b.classList.remove('on'); onUp && onUp(); };
       b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
@@ -876,8 +880,10 @@
     };
     const hold = (bit) => [() => touchKeys.add(bit), () => touchKeys.delete(bit)];
     // the joystick: a ring with a knob, bottom left; drag the knob the way you want to go
+    let R = 62, stickBase, stickKnob;
     {
-      const R = 62, base = document.createElement('div'), knob = document.createElement('div');
+      const base = document.createElement('div'), knob = document.createElement('div');
+      stickBase = base; stickKnob = knob;
       Object.assign(base.style, { position: 'absolute', left: '22px', bottom: '22px', width: R * 2 + 'px', height: R * 2 + 'px', borderRadius: '50%', background: 'rgba(255,255,255,.10)', border: '2px solid rgba(255,255,255,.35)', pointerEvents: 'auto', touchAction: 'none' });
       Object.assign(knob.style, { position: 'absolute', left: R - 28 + 'px', top: R - 28 + 'px', width: '56px', height: '56px', borderRadius: '50%', background: 'rgba(255,255,255,.35)', border: '2px solid rgba(255,255,255,.6)', pointerEvents: 'none' });
       base.appendChild(knob); el.appendChild(base);
@@ -907,14 +913,52 @@
     mk('HP', { right: '22px', bottom: '140px', ...fb, background: 'rgba(230,60,40,.35)' }, ...hold(S.Fight.HP), true);
     mk('LK', { right: '120px', bottom: '30px', ...fb }, ...hold(S.Fight.LK), true);
     mk('HK', { right: '30px', bottom: '50px', ...fb, background: 'rgba(230,60,40,.35)' }, ...hold(S.Fight.HK), true);
+    const layout = () => {
+      const w = Math.max(240, innerWidth), h = Math.max(220, innerHeight), short = Math.min(w, h);
+      R = clamp(Math.round(Math.min(w * 0.2, h * 0.18)), 42, 70);
+      const stickSize = R * 2 + 4;
+      Object.assign(stickBase.style, { left: '8px', bottom: '8px', width: `${stickSize}px`, height: `${stickSize}px` });
+      Object.assign(stickKnob.style, { left: `${R - 28}px`, top: `${R - 28}px` });
+      const size = clamp(Math.round(short * 0.14), 44, 64), gap = clamp(Math.round(size * 0.12), 5, 8);
+      const rightPad = clamp(Math.round(w * 0.025), 8, 18), bottomPad = clamp(Math.round(h * 0.025), 8, 18);
+      const place = (button, col, row, cols, rows) => {
+        if (!button) return;
+        Object.assign(button.style, {
+          left: 'auto', right: `${rightPad + (cols - 1 - col) * (size + gap)}px`, top: 'auto',
+          bottom: `${bottomPad + row * (size + gap)}px`, width: `${size}px`, height: `${size}px`,
+          borderRadius: '50%', fontSize: `${clamp(size * 0.22, 10, 14)}px`,
+        });
+      };
+      let cols, rows, cells;
+      if (touchFightMode) {
+        cols = 2; rows = 2;
+        cells = { LP: [0, 1], HP: [1, 1], LK: [0, 0], HK: [1, 0] };
+      } else if (w < 380) {
+        cols = 2; rows = 4;
+        cells = { CAR: [0, 0], FIRE: [1, 0], Z: [0, 1], JUMP: [1, 1], HORN: [0, 2], X: [1, 2], TURRET: [1, 3] };
+      } else {
+        cols = 3; rows = 3;
+        cells = { CAR: [1, 0], FIRE: [2, 0], X: [0, 1], Z: [1, 1], JUMP: [2, 1], TURRET: [0, 2], HORN: [1, 2] };
+      }
+      for (const [name, [col, row]] of Object.entries(cells)) place(touchButtons[name], col, row, cols, rows);
+      const menu = touchButtons.MENU, gridW = cols * size + (cols - 1) * gap, gridH = rows * size + (rows - 1) * gap;
+      const controlLeft = w - rightPad - gridW, controlTop = h - bottomPad - gridH;
+      if (menu) {
+        const mw = 64, mh = 34, toolsBottom = gameTools && !gameTools.hidden ? gameTools.getBoundingClientRect().bottom : 12;
+        let mx = w - rightPad - mw, my = Math.max(12, toolsBottom + 8);
+        if (mx + mw > controlLeft && my + mh > controlTop) mx = 12; // use the clear upper-left pocket on short screens
+        Object.assign(menu.style, { left: `${mx}px`, right: 'auto', top: `${my}px`, bottom: 'auto', width: `${mw}px`, height: `${mh}px`, borderRadius: '8px', fontSize: '12px' });
+      }
+    };
+    relayoutTouch = layout; layout();
+    addEventListener('resize', layout, { passive: true });
   }
-  const fightBtns = [], streetBtns = [];
-  let touchFightMode = false;
   function setTouchFight(on) {
     if (on === touchFightMode) return;
     touchFightMode = on; touchKeys.clear();
     for (const b of fightBtns) b.style.display = on ? '' : 'none';
     for (const b of streetBtns) if (!fightBtns.includes(b)) b.style.display = on ? 'none' : '';
+    if (relayoutTouch) relayoutTouch();
   }
 
   // ================================================================ world textures
@@ -1222,6 +1266,24 @@
     } else if (t === T.GRASS) {
       g.fillStyle = '#4b7d33'; g.fillRect(px, py, 64, 64);
       speck(140, ['#5a9140', '#3d6a29', '#558a3b', '#44752e']);
+      // Sparse country-side details keep open land from reading as an empty green sheet.
+      const landmarkRoll = S.hash(tx, ty, 0x521e7);
+      if (landmarkRoll < 0.055) {
+        g.fillStyle = 'rgba(32,39,27,.45)'; g.fillRect(px + 9, py + 42, 46, 5);
+        g.fillStyle = '#77715a'; g.fillRect(px + 11, py + 34, 42, 10);
+        g.fillStyle = '#b6a87c'; g.fillRect(px + 14, py + 36, 35, 2);
+        g.fillRect(px + 20, py + 38, 2, 3); g.fillRect(px + 40, py + 38, 2, 3);
+      } else if (landmarkRoll < 0.085) {
+        g.fillStyle = 'rgba(31,35,24,.38)'; g.fillRect(px + 11, py + 20, 42, 25);
+        g.fillStyle = '#625e4b'; g.fillRect(px + 10, py + 17, 44, 7);
+        g.fillStyle = '#a39a78'; g.fillRect(px + 15, py + 26, 34, 15);
+        g.fillStyle = '#3b4735'; g.fillRect(px + 22, py + 27, 4, 11); g.fillRect(px + 39, py + 27, 4, 11);
+      } else if (landmarkRoll < 0.19) {
+        g.fillStyle = '#6c6042'; g.fillRect(px + 9, py + 17, 46, 29);
+        g.fillStyle = '#b7a477'; g.fillRect(px + 12, py + 20, 40, 23);
+        g.fillStyle = '#514631'; g.fillRect(px + 16, py + 23, 32, 3);
+        for (let i = 0; i < 4; i++) g.fillRect(px + 17 + i * 8, py + 31 + (i % 2) * 3, 2, 3);
+      }
       if (R() < 0.3) speck(5, ['#e8d84a', '#f0f0f0', '#d65f8a'], 2);
       [tl(tx, ty - 1), tl(tx + 1, ty), tl(tx, ty + 1), tl(tx - 1, ty)].forEach((nt, s) => {
         if (nt !== T.GRASS) { g.fillStyle = '#35602a'; if (s === 0) g.fillRect(px, py, 64, 3); else if (s === 1) g.fillRect(px + 61, py, 3, 64); else if (s === 2) g.fillRect(px, py + 61, 64, 3); else g.fillRect(px, py, 3, 64); }
@@ -1909,6 +1971,47 @@
     const col = S.CAR_COLORS[row[2]] || '#c4302b', n = impact > 230 ? 3 : 1;
     for (let i = 0; i < n; i++) addCarPart(x + rnd(-5, 5), y + rnd(-5, 5), row[5], 'panel', col, rnd(5, 10), rnd(3, 6), impact * 0.18);
   }
+  function drawCarPartDamage(ctx, C, packed, ox = 0, oy = 0) {
+    if (!Array.isArray(packed) || !packed.length) return;
+    const hl = C.len / 2, hw = C.wid / 2, axles = [hl - C.len * 0.22, -hl + C.len * 0.22];
+    if (C.kind === 'bus') axles.push(-hl + C.len * 0.36);
+    ctx.save(); ctx.lineCap = 'round';
+    for (let zone = 0; zone < Math.min(12, packed.length); zone++) {
+      const code = packed[zone] | 0, level = code & 3, variant = code >> 2;
+      if (!level) continue;
+      let x = 0, y = 0, wheel = zone >= 6;
+      if (zone === 0) x = hl * 0.42;
+      else if (zone === 1) x = -hl * 0.42;
+      else if (zone < 6) { x = (zone === 2 || zone === 4 ? 1 : -1) * C.len * 0.22; y = (zone === 2 || zone === 3 ? 1 : -1) * hw * 0.72; }
+      else if (C.kind === 'tank') y = (zone === 6 ? -1 : 1) * (hw - 3);
+      else {
+        const wi = zone - 6, axle = axles[(wi / 2) | 0];
+        if (axle == null) continue;
+        x = axle; y = (wi % 2 ? 1 : -1) * (hw - 1.2);
+      }
+      const scale = 0.72 + level * 0.26, soot = variant >= 5, impact = variant >= 3 && variant <= 4;
+      ctx.save(); ctx.translate(x + ox, y + oy); ctx.scale(scale, scale);
+      if (soot) {
+        ctx.fillStyle = 'rgba(18,16,15,.7)'; ctx.beginPath(); ctx.ellipse(0, 0, wheel ? 5.5 : C.len * (zone < 2 ? 0.055 : 0.075), wheel ? 3.4 : C.wid * 0.12, variant % 2 ? -0.35 : 0.35, 0, Math.PI * 2); ctx.fill();
+        if (level >= 2) { ctx.fillStyle = 'rgba(255,110,35,.62)'; ctx.beginPath(); ctx.arc((variant % 2 ? -1 : 1) * 1.5, 0, 1.2, 0, Math.PI * 2); ctx.fill(); }
+      } else if (impact) {
+        ctx.fillStyle = 'rgba(12,15,18,.68)'; ctx.beginPath(); ctx.ellipse(0, 0, wheel ? 4.3 : C.len * (zone < 2 ? 0.05 : 0.065), wheel ? 2.7 : C.wid * 0.095, variant % 2 ? 0.55 : -0.55, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(220,226,226,.62)'; ctx.lineWidth = 0.75; ctx.beginPath(); ctx.moveTo(-2.4, -1.2); ctx.lineTo(0.5, 0); ctx.lineTo(2.7, 1.4); ctx.stroke();
+      } else {
+        ctx.strokeStyle = 'rgba(15,18,22,.78)'; ctx.lineWidth = level >= 3 ? 1.25 : 0.85;
+        const span = wheel ? 3.6 : Math.max(3, Math.min(8, C.len * 0.11));
+        for (let i = 0; i < (level >= 3 ? 3 : level >= 2 ? 2 : 1); i++) {
+          const shift = (i - 1) * 1.7, slant = variant % 2 ? 1 : -1;
+          ctx.beginPath(); ctx.moveTo(-span + shift, -slant * 1.4); ctx.lineTo(span + shift * 0.45, slant * 1.4); ctx.stroke();
+        }
+      }
+      if (wheel && level >= 2) {
+        ctx.fillStyle = 'rgba(230,235,235,.65)'; ctx.beginPath(); ctx.arc(0, 0, 1.2, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+  }
   function wallMarkPoint(mark) {
     const b = map && map.buildings[mark.bId];
     if (!b) return null;
@@ -2466,6 +2569,19 @@
         break;
       }
       case 'bl': Audio.play('land', e[2], e[3], 1); for (let i = 0; i < 6; i++) addP({ t: 'smoke', x: e[2] + rnd(-8, 8), y: e[3] + rnd(-8, 8), vx: rnd(-30, 30), vy: rnd(-30, 30), life: 0.5, max: 0.5, sz: 4, dark: 0.1 }); shake = Math.max(shake, 3); break;
+      case 'ci': {
+        const [, id, x, y, a, zone, level, variant, type, color, strength] = e;
+        if (Math.hypot(x - cam.x, y - cam.y) < 1250) {
+          const metal = variant >= 3 && variant <= 4, hot = variant >= 5;
+          sparks(x, y, level >= 3 ? 7 : level >= 2 ? 4 : 2, hot ? '#ff9a42' : metal ? '#ffd27b' : '#d9e5ed');
+          if (level >= 2) spawnImpactShards(id, x, y, s, strength || 0);
+          if (level >= 3) pulse(x, y, 58, hot ? '255,115,40' : '255,205,110', 0.16);
+          if (pred.mode === 'car' && pred.id === id && strength > 70) shake = Math.max(shake, 3);
+          if (strength > 110) Audio.play('crash', x, y, 0.45);
+          else if (level >= 2) Audio.play('clunk', x, y, 0.3);
+        }
+        break;
+      }
       case 'cd': { const [, id, x, y, a, stage, terminal, type, color] = e; spawnVehicleDamageFx(id, x, y, a, stage, !!terminal, s, type, color); break; }
       case 'wd': { const [, id, bId, face, u, floor, stage] = e, mark = wallDamage.get(id), p = wallMarkPoint(mark || { id, bId, face, u, floor }); spawnWallDamageFx(id, bId, face, u, floor, stage); if (p) Audio.play('clunk', p.x, p.y, 0.45); break; }
       case 'vr': {
@@ -3524,7 +3640,7 @@
     for (const r of src.C) {
       const o = a.Cm.get(r[0]);
       if (!o || !b) { C.push(r); continue; }
-      C.push([r[0], r[1], r[2], lerp(o[3], r[3], t), lerp(o[4], r[4], t), lerpA(o[5], r[5], t), r[6], r[7], r[8], r[9], r[10], r[11] || 0, lerp(o[12] || 0, r[12] || 0, t), lerpA(o[13] || 0, r[13] || 0, t)]);
+      C.push([r[0], r[1], r[2], lerp(o[3], r[3], t), lerp(o[4], r[4], t), lerpA(o[5], r[5], t), r[6], r[7], r[8], r[9], r[10], r[11] || 0, lerp(o[12] || 0, r[12] || 0, t), lerpA(o[13] || 0, r[13] || 0, t), Array.isArray(r[14]) ? r[14] : []]);
     }
     for (const r of src.PR) {
       const o = a.Rm.get(r[0]);
@@ -3546,7 +3662,51 @@
   const cityMapCanvas = document.getElementById('city-map-canvas');
   const cityMapOpenButton = document.getElementById('city-map-open');
   const cityMapCloseButton = document.getElementById('city-map-close');
+  const cityMapLabelInput = document.getElementById('city-map-label');
+  const cityMapPlaceButton = document.getElementById('city-map-place');
+  const cityMapTip = document.getElementById('city-map-tip');
   let cityMapBase = null, cityMapBaseKey = '', cityMapLayout = null;
+  let cityMapMarkers = [], cityMapMarkersKey = '', cityMapPlaceMode = false;
+  const cityMapMarkerKey = () => `cc_roxtown_markers_${map ? map.seed : 0}_${map ? map.size : 0}_${map ? map.islands : 0}`;
+  function readCityMapMarkers() {
+    if (!map) return [];
+    const key = cityMapMarkerKey();
+    if (cityMapMarkersKey === key) return cityMapMarkers;
+    cityMapMarkersKey = key; cityMapMarkers = [];
+    try {
+      const saved = JSON.parse(localStorage.getItem(key) || '[]');
+      if (Array.isArray(saved)) cityMapMarkers = saved.filter((m) => m && typeof m.label === 'string' && Number.isFinite(m.x) && Number.isFinite(m.y)
+        && m.x >= 0 && m.y >= 0 && m.x < map.w && m.y < map.h).slice(-40).map((m) => ({ x: m.x, y: m.y, label: m.label.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 24) })).filter((m) => m.label);
+    } catch {}
+    return cityMapMarkers;
+  }
+  function saveCityMapMarkers() {
+    if (!map) return;
+    try { localStorage.setItem(cityMapMarkerKey(), JSON.stringify(readCityMapMarkers())); } catch {}
+  }
+  function drawCityMapLabel(g, label, x, y, fontSize, maxWidth, color = '#e5e9ed') {
+    const words = String(label || '').trim().split(/\s+/).filter(Boolean);
+    if (!words.length) return;
+    g.save(); g.font = `800 ${fontSize}px system-ui,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const lines = []; let line = '';
+    for (const word of words) {
+      const test = line ? `${line} ${word}` : word;
+      if (line && g.measureText(test).width > maxWidth) { lines.push(line); line = word; } else line = test;
+    }
+    if (line) lines.push(line);
+    const lineH = fontSize * 1.12, textW = Math.min(maxWidth, Math.max(...lines.map((s) => g.measureText(s).width)));
+    const boxW = textW + fontSize * 0.8, boxH = lines.length * lineH + fontSize * 0.42;
+    g.fillStyle = 'rgba(4,7,11,.78)'; g.fillRect(x - boxW / 2, y - boxH / 2, boxW, boxH);
+    g.lineWidth = Math.max(2, fontSize * 0.24); g.strokeStyle = '#10151b'; g.fillStyle = color;
+    lines.forEach((s, i) => { const yy = y + (i - (lines.length - 1) / 2) * lineH; g.strokeText(s, x, yy, maxWidth); g.fillText(s, x, yy, maxWidth); });
+    g.restore();
+  }
+  function setCityMapPlaceMode(on) {
+    cityMapPlaceMode = !!on;
+    if (cityMapPlaceButton) cityMapPlaceButton.setAttribute('aria-pressed', String(cityMapPlaceMode));
+    if (cityMapCanvas) cityMapCanvas.style.cursor = cityMapPlaceMode ? 'crosshair' : '';
+    if (cityMapTip) cityMapTip.textContent = tr(cityMapPlaceMode ? 'TAP THE MAP TO PLACE THIS MARKER.' : 'ENTER A LABEL, PLACE A MARKER, THEN TAP THE MAP. TAP YOUR MARKER TO DELETE IT.');
+  }
   function buildCityMapBase() {
     if (!map || !cityMapCanvas) return false;
     const base = document.createElement('canvas');
@@ -3573,6 +3733,22 @@
       g.restore();
     }
     g.restore();
+    const city = map.cityBounds;
+    if (city && map.districts) {
+      const cellW = (city.x1 - city.x0 + 1) / 3, cellH = (city.y1 - city.y0 + 1) / 3;
+      const font = clamp(tilePx * 3.4, 7, 11);
+      for (let row = 0; row < 3; row++) for (let col = 0; col < 3; col++) {
+        const name = map.districts[row * 3 + col];
+        if (!name) continue;
+        const x = x0 + (city.x0 + (col + 0.5) * cellW) * tilePx;
+        const y = y0 + (city.y0 + (row + 0.5) * cellH) * tilePx;
+        drawCityMapLabel(g, name, x, y, font, Math.max(24, cellW * tilePx * 0.88), 'rgba(235,239,242,.9)');
+      }
+    }
+    for (const town of map.mainland && map.mainland.towns || []) {
+      const x = x0 + (town.x / TILE) * tilePx, y = y0 + (town.y / TILE) * tilePx;
+      drawCityMapLabel(g, town.name || 'MAINLAND SETTLEMENT', x, y, clamp(tilePx * 3.2, 7, 10), Math.max(34, tilePx * 27), '#ffe49a');
+    }
     cityMapBase = base; cityMapBaseKey = `${map.seed}:${map.size}:${map.islands}`;
     return true;
   }
@@ -3611,6 +3787,11 @@
       marker(player[1], player[2], own ? '#fff' : '#5ed9ff', own ? 5 : 4);
     }
     if (!foundMe) { const p = myPos(); if (p) marker(p.x, p.y, '#fff', 5); }
+    for (const custom of readCityMapMarkers()) {
+      const [px, py] = point(custom.x * TILE, custom.y * TILE);
+      marker(custom.x * TILE, custom.y * TILE, '#ff78d2', 5);
+      drawCityMapLabel(g, custom.label, px, py + 15, clamp(tilePx * 3.1, 8, 11), Math.max(42, tilePx * 26), '#ffd0ed');
+    }
   }
   function setCityMap(open) {
     if (!cityMapOverlay) return;
@@ -3625,6 +3806,35 @@
   }
   if (cityMapOpenButton) cityMapOpenButton.onclick = () => setCityMap(true);
   if (cityMapCloseButton) cityMapCloseButton.onclick = () => setCityMap(false);
+  if (cityMapPlaceButton) cityMapPlaceButton.onclick = () => {
+    const label = cityMapLabelInput ? cityMapLabelInput.value.replace(/\s+/g, ' ').trim().slice(0, 24) : '';
+    if (!label) { setCityMapPlaceMode(false); if (cityMapLabelInput) cityMapLabelInput.focus(); return; }
+    setCityMapPlaceMode(!cityMapPlaceMode);
+  };
+  if (cityMapLabelInput) cityMapLabelInput.addEventListener('keydown', (e) => { if (e.key === 'Enter' && cityMapPlaceButton) { e.preventDefault(); cityMapPlaceButton.click(); } });
+  if (cityMapCanvas) cityMapCanvas.addEventListener('click', (e) => {
+    if (!cityMapOpen || !map || !cityMapLayout) return;
+    const rect = cityMapCanvas.getBoundingClientRect(), px = (e.clientX - rect.left) * cityMapCanvas.width / rect.width, py = (e.clientY - rect.top) * cityMapCanvas.height / rect.height;
+    const tileX = (px - cityMapLayout.x) / cityMapLayout.tilePx, tileY = (py - cityMapLayout.y) / cityMapLayout.tilePx;
+    if (tileX < 0 || tileY < 0 || tileX >= map.w || tileY >= map.h) return;
+    const markers = readCityMapMarkers();
+    if (cityMapPlaceMode) {
+      const label = cityMapLabelInput ? cityMapLabelInput.value.replace(/\s+/g, ' ').trim().slice(0, 24) : '';
+      if (!label) { setCityMapPlaceMode(false); return; }
+      markers.push({ x: Math.round(tileX * 10) / 10, y: Math.round(tileY * 10) / 10, label });
+      cityMapMarkers = markers.slice(-40); saveCityMapMarkers(); setCityMapPlaceMode(false); drawCityMap(); return;
+    }
+    let nearest = -1, best = 14 * 14;
+    markers.forEach((m, i) => {
+      const dx = px - (cityMapLayout.x + m.x * cityMapLayout.tilePx), dy = py - (cityMapLayout.y + m.y * cityMapLayout.tilePx), d = dx * dx + dy * dy;
+      if (d < best) { best = d; nearest = i; }
+    });
+    if (nearest >= 0) { markers.splice(nearest, 1); cityMapMarkers = markers; saveCityMapMarkers(); drawCityMap(); }
+  });
+  addEventListener('cc-language-change', () => {
+    if (cityMapPlaceButton) cityMapPlaceButton.textContent = tr('PLACE MARKER');
+    setCityMapPlaceMode(cityMapPlaceMode);
+  });
   setInterval(() => { if (cityMapOpen) drawCityMap(); }, 250);
 
   // ================================================================ camera & projection
@@ -3916,6 +4126,7 @@
     };
     const drawCarRow = (r, late) => {
       let [id, ty, col, x, y, a, cvx, cvy, fl, drv, kb, up, cz, tur] = r;
+      const partDamage = Array.isArray(r[14]) ? r[14] : [];
       up = up || 0; cz = cz || 0;
       if (id === myCar) { x = pred.c.x + off.x; y = pred.c.y + off.y; a = pred.c.a + off.a; cvx = pred.c.vx; cvy = pred.c.vy; kb = readKeys(); cz = pred.c.z || 0; }
       if (ty === S.HELI) { helis.push({ id, col, x, y, a, z: cz, fl, vx: cvx, vy: cvy }); return; }
@@ -3983,9 +4194,12 @@
         let wheelIndex = 0;
         ax.forEach((wx, i) => {
           for (const side of [-1, 1]) {
-            if (missingWheels.has(wheelIndex++)) continue;
+            const wi = wheelIndex++, partLevel = (partDamage[6 + wi] || 0) & 3;
+            if (missingWheels.has(wi) || partLevel >= 3) continue;
             ctx.save(); ctx.translate(wx, side * (C.wid / 2 - 1.2)); if (i === 0) ctx.rotate(cs.steer);
-            rr(ctx, -4.6, -2.2, 9.2, 4.4, 1.5); ctx.fill(); ctx.restore();
+            rr(ctx, -4.6, -2.2, 9.2, 4.4, 1.5); ctx.fill();
+            if (partLevel === 2) { ctx.fillStyle = '#555'; ctx.fillRect(-2.3, -1.1, 4.6, 2.2); }
+            ctx.restore();
           }
         });
       }
@@ -4034,6 +4248,7 @@
         if (tier >= 3) { ctx.fillStyle = '#222'; ctx.fillRect(C.len / 2 - 3, -C.wid / 2 + 2, 3, 4.5); ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(-C.len / 2 + 2, -C.wid / 2 + 1, C.len * 0.3, C.wid - 2); }
         ctx.restore();
       }
+      drawCarPartDamage(ctx, C, partDamage, bodyX, bodyY);
       // the driver's door swings open and shut when someone gets in or out
       const dr = doorAnim.get(id);
       if (dr) {
@@ -5189,18 +5404,19 @@
     const u = clamp(Math.min(W, H * 1.6) / 1100, 0.6, 2.2);
     const pad = 18 * u;
     if (!me) return;
-    // score (top-left)
+    // The gold counter is score, not spendable cash; there is no money/economy model in this game.
     const before = Math.round(hud.score);
     hud.score = Math.abs(me.sc - hud.score) < 1 ? me.sc : damp(hud.score, me.sc, 5, dt);
     if (Math.round(hud.score) > before) hud.pulse = 1;
     hud.pulse = damp(hud.pulse, 0, 8, dt);
+    txt('SCORE', pad, pad, 12 * u, '#ffe58a');
     {
       const sc = 1 + 0.12 * hud.pulse;
-      ctx.save(); ctx.translate(pad, pad + 22 * u); ctx.scale(sc, sc);
+      ctx.save(); ctx.translate(pad, pad + 26 * u); ctx.scale(sc, sc);
       txt(String(Math.round(hud.score)).padStart(7, '0'), 0, 0, 42 * u, '#ffd21f');
       ctx.restore();
     }
-    txt(game.md === 'free-roam' ? `FRAGS ${me.fr}` : `FRAGS ${me.fr} / ${game.fl}`, pad, pad + 58 * u, 20 * u, '#fff');
+    txt(game.md === 'free-roam' ? `FRAGS ${me.fr}` : `FRAGS ${me.fr} / ${game.fl}`, pad, pad + 62 * u, 20 * u, '#fff');
     // position
     const ranked = [...scores.values()].filter((r) => roster.has(r[0])).sort((a, b) => b[1] - a[1]);
     const pos = ranked.findIndex((r) => r[0] === myId) + 1;

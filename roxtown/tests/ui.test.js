@@ -158,6 +158,18 @@ assert.match(clientSource, /targetH\s*=\s*\(inHeli[\s\S]*?\/ camZoom/);
 assert.match(clientSource, /function buildCityMapBase\(/);
 assert.match(clientSource, /drawCityMap\(\)/);
 assert.match(clientSource, /top: '210px'/, 'the touch menu control should move slightly from its previous position');
+assert.match(clientSource, /addEventListener\('resize', layout/, 'touch controls should adapt when the viewport changes');
+assert.match(clientSource, /function setTouchFight\(/, 'touch controls should relayout when fist-fight mode starts or ends');
+assert.match(clientSource, /txt\('SCORE'/, 'the score counter should have an explicit HUD label');
+assert.match(clientSource, /function drawCityMapLabel\(/, 'the city map should show district and settlement labels');
+assert.match(clientSource, /cc_roxtown_markers_/, 'custom map markers should be saved per generated city');
+for (const html of [mainHtml, publicHtml]) {
+  assert.match(html, /\.city-map-markers\s*\{/);
+  assert.match(html, /id="city-map-label"/);
+  assert.match(html, /id="city-map-place"/);
+  assert.match(html, /id="city-map-tip"/);
+  assert.match(html, /CUSTOM MARKER/);
+}
 assert.match(clientSource, /role === 'announcer'[\s\S]*createWaveShaper/);
 assert.match(clientSource, /Audio\.announce\('victory'\)/, 'shared story mission completion should reuse existing announcer clips');
 assert.match(gameSource, /function progressStory\(/);
@@ -167,6 +179,13 @@ assert.match(gameSource, /damageBuildingAt\(/, 'hits and blasts should leave rep
 assert.match(mapSource, /S\.TOW = 13/);
 assert.match(mapSource, /S\.REPAIR = 14/);
 assert.match(clientSource, /function spawnVehicleDamageFx\(/, 'vehicle damage should throw detachable parts');
+assert.match(clientSource, /function drawCarPartDamage\(/, 'zone damage should remain visible on the damaged vehicle');
+assert.match(clientSource, /case 'ci'/, 'clients should render authoritative zone-impact events');
+assert.match(clientSource, /Array\.isArray\(r\[14\]\)/, 'car damage state should survive snapshot interpolation');
+assert.match(gameSource, /contactPoint\(A, nx, ny\)/, 'vehicle rams should record their actual contact points');
+assert.match(gameSource, /dmgParts = new Array\(CAR_DAMAGE_PART_COUNT\)\.fill\(0\)/, 'vehicle repairs should reset all persistent damage zones');
+assert.match(roomSource, /encodeCarDamage/);
+assert.match(roomSource, /decodeCarDamage/);
 assert.match(clientSource, /function spawnWallDamageFx\(/, 'building hits should throw masonry and rooftop details');
 assert.match(clientSource, /ROX FIX/, 'repair vans should be visibly branded');
 assert.match(roomSource, /wd: WorldTransfer\.decodeWallDamage\(h\.WD \|\| \[\]\)/, 'room clients should receive the host wall-damage table');

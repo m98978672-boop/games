@@ -113,8 +113,8 @@
   // the JavaScript engine, so a server and a browser would build different cities from the same seed.
   S.shuffle = (a, R) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; };
   // Game code version warns clients when a server is running old logic; map version changes only when generation/layout changes.
-  S.VERSION = '2026.12.07n';
-  S.MAP_VERSION = '2026.12.07m';
+  S.VERSION = '2026.12.07p';
+  S.MAP_VERSION = '2026.12.07o';
   S.SEA = 15; // open sea plus the wooded/wetland fringe around the original city
   S.genMap = function (seed, o) {
     o = o || {};
@@ -153,7 +153,14 @@
 
     // A canal gives every map a waterfront landmark. With no isolated islands, every crossing is bridged;
     // island settings retain the older limited-crossing layout. Own RNG keeps bridge picks reproducible.
-    const bridges = [], rail = new Uint8Array(W * H), bridgeRail = new Uint8Array(W * H), ramps = [], riverEnds = [];
+    const bridges = [], rail = new Uint8Array(W * H), bridgeRail = new Uint8Array(W * H), bridgeWater = new Uint8Array(W * H), ramps = [], riverEnds = [];
+    const layBridgeDeck = (b) => {
+      for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) {
+        const x = b.x + i, y = b.y + j, idx = y * W + x;
+        if (get(x, y) === T.WATER) bridgeWater[idx] = 1;
+        set(x, y, T.ROAD);
+      }
+    };
     let mainlandGateY = cy.roads[Math.floor(cy.roads.length / 2)] || L;
     {
       const RR = S.rng((seed ^ 0x5bd1e995) >>> 0);
@@ -175,12 +182,11 @@
       for (let y = L - 1; y <= Hi + 1; y++) { set(rx, y, T.WATER); set(rx + 1, y, T.WATER); }
       roadCols.delete(rx); roadCols.delete(rx + 1);
       if (islands > 1) for (let x = L - 1; x < rx; x++) { set(x, ry, T.WATER); set(x, ry + 1, T.WATER); }
-      // bridges over the east river: at least one each side of the second river
+      // Bridges are sparse when islands are requested so the river still shapes the city, but the crossing
+      // network always includes the main gate and has links on both sides of the secondary channel.
       const rows = []; for (let k = 1; k < cy.roads.length - 1; k++) if (k !== ky) rows.push(k);
       const vb = islands === 0 ? cy.roads.map((_, k) => k) : shuffle(rows.slice()).slice(0, size === 2 ? 3 : 2);
       if (islands > 1) {
-        // Guarantee a bridge on the road immediately north of the side-channel mouth.
-        // Otherwise that street used to stop at the main river with water on its far bank.
         if (!vb.includes(ky)) vb.push(ky);
         if (!vb.some((k) => k < ky)) { const a = rows.filter((k) => k < ky); if (a.length) vb.push(a[Math.floor(RR() * a.length)]); }
         if (!vb.some((k) => k > ky)) { const a = rows.filter((k) => k > ky); if (a.length) vb.push(a[Math.floor(RR() * a.length)]); }
@@ -192,7 +198,7 @@
       }
       const gateRows = bridges.filter((b) => !b.v).map((b) => b.y);
       if (gateRows.length) mainlandGateY = gateRows.slice().sort((a, b) => Math.abs(a - (L + Hi) / 2) - Math.abs(b - (L + Hi) / 2))[0];
-      for (const b of bridges) for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) set(b.x + i, b.y + j, T.ROAD);
+      for (const b of bridges) layBridgeDeck(b);
       // railings along bridge decks and barriers where a road ends at the river: water next to road is a wall
       for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
         if (get(x, y) !== T.WATER) continue;
@@ -242,50 +248,159 @@
       }
     }
 
-    // The eastern annex is generated in 32-tile chunks from the world seed. Terrain is reproducible without storing
-    // every tile; the client already keeps only nearby rendered chunks in its bounded LRU cache.
+    // The eastern mainland has a deterministic, scalloped coastline rather than a rectangular cutout.
+    // Its biome remains seed/chunk reproducible; only the shoreline mask is new.
     const mainland = { x: MAINLAND_X, y: 4, w: MAINLAND_W, h: MAINLAND_H, chunkTiles: S.CHUNK_TILES };
     const mainlandRoadCols = [], mainlandRoadRows = [];
+    const coastSalt = (seed ^ 0x1f123bb5) | 0;
+    const mainlandLandAt = (x, y) => {
+      const nx = (x - (MAINLAND_X + MAINLAND_W * 0.5)) / (MAINLAND_W * 0.49);
+      const ny = (y - (4 + MAINLAND_H * 0.5)) / (MAINLAND_H * 0.49);
+      const angle = Math.atan2(ny, nx), sector = Math.floor((angle + Math.PI) * 32);
+      const scallop = (S.hash(sector, 0, coastSalt) - 0.5) * 0.22;
+      const cove = (S.hash(sector, 9, coastSalt ^ 0x45d9f3b) - 0.5) * 0.08;
+      return Math.hypot(nx, ny) <= 0.92 + scallop + cove;
+    };
     {
       const chunk = S.CHUNK_TILES, terrainSalt = (seed ^ 0x2f6e2b1) | 0, treeSalt = (seed ^ 0x13579bdf) | 0;
+      const mainlandBiomeAt = (x, y) => {
+        const coarse = S.hash(Math.floor((x - MAINLAND_X) / 8), Math.floor((y - 4) / 8), terrainSalt);
+        const detail = S.hash(x, y, terrainSalt ^ 0x45d9f3b), moisture = coarse * 0.72 + detail * 0.28;
+        return moisture < 0.19 ? T.MARSH : moisture < 0.46 ? T.FOREST : moisture < 0.74 ? T.FIELD : T.GRASS;
+      };
       for (let cy0 = 0; cy0 < Math.ceil(MAINLAND_H / chunk); cy0++) for (let cx0 = 0; cx0 < Math.ceil(MAINLAND_W / chunk); cx0++) {
         const x0 = MAINLAND_X + cx0 * chunk, y0 = 4 + cy0 * chunk;
         const x1 = Math.min(MAINLAND_X + MAINLAND_W, x0 + chunk), y1 = Math.min(4 + MAINLAND_H, y0 + chunk);
         for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
-          const coarse = S.hash(Math.floor((x - MAINLAND_X) / 8), Math.floor((y - 4) / 8), terrainSalt);
-          const detail = S.hash(x, y, terrainSalt ^ 0x45d9f3b);
-          const moisture = coarse * 0.72 + detail * 0.28;
-          const biome = moisture < 0.19 ? T.MARSH : moisture < 0.46 ? T.FOREST : moisture < 0.74 ? T.FIELD : T.GRASS;
+          if (!mainlandLandAt(x, y)) continue;
+          const biome = mainlandBiomeAt(x, y);
           set(x, y, biome);
-          if (biome === T.FOREST && S.hash(x, y, treeSalt) < 0.032) {
+          if (biome === T.FOREST && S.hash(x, y, treeSalt) < 0.042) {
             trees.push({ x: (x + 0.22 + S.hash(x, y, treeSalt ^ 7) * 0.56) * TILE, y: (y + 0.22 + S.hash(x, y, treeSalt ^ 11) * 0.56) * TILE, r: 12 + S.hash(x, y, treeSalt ^ 17) * 12 });
           }
         }
       }
       const roadY = mainlandGateY;
-      // One two-lane highway leaves the eastern city bank, crosses open water on a railed deck, and reaches the mainland.
-      for (let x = Hi + 1; x < MAINLAND_X + MAINLAND_W; x++) { set(x, roadY, T.ROAD); set(x, roadY + 1, T.ROAD); }
+      const roadLand = (x) => mainlandLandAt(x, roadY) && mainlandLandAt(x, roadY + 1);
+      let roadEndX = MAINLAND_X + MAINLAND_W - 1;
+      while (roadEndX > MAINLAND_X + 4 && !roadLand(roadEndX)) roadEndX--;
+      mainland.roadEndX = roadEndX;
+      // The two-lane highway crosses the ocean on bridge decks, follows the island's terrain, and ends
+      // at a protected coastal turnout instead of continuing into the world boundary.
+      for (let x = Hi + 1; x <= roadEndX; x++) for (const y of [roadY, roadY + 1]) {
+        const idx = y * W + x;
+        if (get(x, y) === T.WATER) bridgeWater[idx] = 1;
+        set(x, y, T.ROAD);
+      }
       for (let x = Hi + 2; x < MAINLAND_X; x += 2) {
         bridges.push({ x, y: roadY, v: 0, mainland: 1 });
         for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) set(x + i, roadY + j, T.ROAD);
       }
-      // Long cross-roads make the continent navigable; roads align on two-tile lanes for the existing traffic router.
-      for (let x = MAINLAND_X + 24; x + 2 < MAINLAND_X + MAINLAND_W - 2; x += 28) {
+      // Any water inlet along the mainland approach is bridged too (a segment may overlap one dry tile
+      // so the two-lane deck remains continuous on the 2x2 bridge grid).
+      let waterRun = -1;
+      for (let x = MAINLAND_X; x <= roadEndX + 1; x++) {
+        const wet = x <= roadEndX && !roadLand(x);
+        if (wet && waterRun < 0) waterRun = x;
+        if (!wet && waterRun >= 0) {
+          for (let bx = waterRun; bx <= x - 1; bx += 2) bridges.push({ x: bx, y: roadY, v: 0, mainland: 1, coast: 1 });
+          waterRun = -1;
+        }
+      }
+      // Long country roads follow the island mask and stop at the coast; none are painted over water.
+      for (let x = MAINLAND_X + 24; x + 2 < roadEndX - 2; x += 28) {
         mainlandRoadCols.push(x); roadCols.add(x); roadCols.add(x + 1);
-        for (let y = 4; y < 4 + MAINLAND_H; y++) { set(x, y, T.ROAD); set(x + 1, y, T.ROAD); }
+        for (let y = 4; y < 4 + MAINLAND_H; y++) if (mainlandLandAt(x, y) && mainlandLandAt(x + 1, y)) {
+          set(x, y, T.ROAD); set(x + 1, y, T.ROAD);
+        }
       }
       for (let y = Hi + 16; y + 2 < 4 + MAINLAND_H - 2; y += 26) {
         if (Math.abs(y - roadY) < 3) continue;
         mainlandRoadRows.push(y); roadRows.add(y); roadRows.add(y + 1);
-        for (let x = MAINLAND_X; x < MAINLAND_X + MAINLAND_W; x++) { set(x, y, T.ROAD); set(x, y + 1, T.ROAD); }
+        for (let x = MAINLAND_X; x < MAINLAND_X + MAINLAND_W; x++) if (mainlandLandAt(x, y) && mainlandLandAt(x, y + 1)) {
+          set(x, y, T.ROAD); set(x, y + 1, T.ROAD);
+        }
       }
-      // Every road deck gets a distinct collision mask. Ordinary waterfront ramps remain separate from guarded bridges.
+      // A jagged shoreline can cut a one- or two-tile notch into a country road. Keep roads
+      // continuous only where land resumes on the far side, and deck every such water crossing.
+      const bridgeInlandGaps = (lines, horizontal, lo, hi) => {
+        for (const line of lines) {
+          const roadPair = (p) => horizontal
+            ? get(p, line) === T.ROAD && get(p, line + 1) === T.ROAD
+            : get(line, p) === T.ROAD && get(line + 1, p) === T.ROAD;
+          for (let p = lo; p <= hi;) {
+            if (roadPair(p)) { p++; continue; }
+            const start = p;
+            while (p <= hi && !roadPair(p)) p++;
+            if (start <= lo || p > hi || !roadPair(start - 1) || !roadPair(p)) continue;
+            for (let q = start; q < p; q++) for (let lane = 0; lane < 2; lane++) {
+              const x = horizontal ? q : line + lane, y = horizontal ? line + lane : q, idx = y * W + x;
+              if (get(x, y) === T.WATER) bridgeWater[idx] = 1;
+              set(x, y, T.ROAD);
+            }
+            for (let q = start; q < p; q += 2) bridges.push(horizontal
+              ? { x: q, y: line, v: 0, mainland: 1, coast: 1 }
+              : { x: line, y: q, v: 1, mainland: 1, coast: 1 });
+          }
+        }
+      };
+      bridgeInlandGaps([roadY, ...mainlandRoadRows], true, MAINLAND_X, roadEndX);
+      bridgeInlandGaps(mainlandRoadCols, false, 4, 4 + MAINLAND_H - 1);
+      // Remove isolated coastal road stubs that don't meet the mainland grid. The terrain below is
+      // restored from its deterministic biome stream, while true water-deck cells return to water.
+      const roadReach = new Uint8Array(W * H), roadQueue = new Int32Array(W * H), roadStart = roadY * W + Hi + 1;
+      if (get(Hi + 1, roadY) === T.ROAD) {
+        let head = 0, tail = 0; roadReach[roadStart] = 1; roadQueue[tail++] = roadStart;
+        while (head < tail) {
+          const idx = roadQueue[head++], x = idx % W, y = (idx / W) | 0;
+          for (const n of [x > 0 ? idx - 1 : -1, x + 1 < W ? idx + 1 : -1, y > 0 ? idx - W : -1, y + 1 < H ? idx + W : -1]) {
+            if (n >= 0 && !roadReach[n] && tiles[n] === T.ROAD) { roadReach[n] = 1; roadQueue[tail++] = n; }
+          }
+        }
+      }
+      for (let y = 4; y < 4 + MAINLAND_H; y++) for (let x = MAINLAND_X; x < MAINLAND_X + MAINLAND_W; x++) {
+        const idx = y * W + x;
+        if (tiles[idx] !== T.ROAD || roadReach[idx]) continue;
+        set(x, y, bridgeWater[idx] ? T.WATER : mainlandBiomeAt(x, y));
+        heights[idx] = 0; bridgeWater[idx] = 0; bridgeRail[idx] = 0; rail[idx] = 0;
+      }
+      for (let i = bridges.length - 1; i >= 0; i--) {
+        const b = bridges[i]; let active = false;
+        for (let j = 0; j < 2; j++) for (let k = 0; k < 2; k++) if (get(b.x + k, b.y + j) === T.ROAD) active = true;
+        if (!active) bridges.splice(i, 1);
+      }
+      // Guard rails protect every water-facing edge, including roads created after the city/canal pass above.
+      for (const b of bridges) layBridgeDeck(b);
       for (const b of bridges) for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) {
         const x = b.x + i, y = b.y + j;
         for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
           const nx = x + dx, ny = y + dy, idx = ny * W + nx;
           if (get(nx, ny) === T.WATER) { bridgeRail[idx] = 1; rail[idx] = 1; }
         }
+      }
+      for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) if (get(x, y) === T.WATER) {
+        if (get(x + 1, y) === T.ROAD || get(x - 1, y) === T.ROAD || get(x, y + 1) === T.ROAD || get(x, y - 1) === T.ROAD) rail[y * W + x] = 1;
+      }
+      // Road ends on the island get a visible stop cap when both lanes meet the water together.
+      const endDirs = new Map(riverEnds.map((r) => [r.y * W + r.x, r.d]));
+      const addCoastPair = (x0, y0, d, vertical) => {
+        const cells = vertical ? [[x0, y0], [x0 + 1, y0]] : [[x0, y0], [x0, y0 + 1]];
+        const keys = cells.map(([x, y]) => y * W + x);
+        if (keys.some((key) => endDirs.has(key) && endDirs.get(key) !== d)) return;
+        for (let i = 0; i < cells.length; i++) {
+          const [x, y] = cells[i], key = keys[i];
+          if (get(x, y) === T.ROAD && !endDirs.has(key)) { riverEnds.push({ x, y, d }); endDirs.set(key, d); }
+        }
+      };
+      for (const y0 of [roadY, ...mainlandRoadRows]) for (let x = MAINLAND_X; x <= roadEndX; x++) {
+        if (get(x, y0) !== T.ROAD || get(x, y0 + 1) !== T.ROAD) continue;
+        if (get(x + 1, y0) === T.WATER && get(x + 1, y0 + 1) === T.WATER && get(x - 1, y0) === T.ROAD && get(x - 1, y0 + 1) === T.ROAD) addCoastPair(x, y0, 0, false);
+        if (get(x - 1, y0) === T.WATER && get(x - 1, y0 + 1) === T.WATER && get(x + 1, y0) === T.ROAD && get(x + 1, y0 + 1) === T.ROAD) addCoastPair(x, y0, 2, false);
+      }
+      for (const x0 of mainlandRoadCols) for (let y = 4; y < 4 + MAINLAND_H; y++) {
+        if (get(x0, y) !== T.ROAD || get(x0 + 1, y) !== T.ROAD) continue;
+        if (get(x0, y + 1) === T.WATER && get(x0 + 1, y + 1) === T.WATER && get(x0, y - 1) === T.ROAD && get(x0 + 1, y - 1) === T.ROAD) addCoastPair(x0, y, 1, true);
+        if (get(x0, y - 1) === T.WATER && get(x0 + 1, y - 1) === T.WATER && get(x0, y + 1) === T.ROAD && get(x0 + 1, y + 1) === T.ROAD) addCoastPair(x0, y, 3, true);
       }
     }
     function building(x, y, w, h) {
@@ -438,6 +553,7 @@
     // A few small villages grow along the mainland road grid. They share the city building renderer but use an
     // independent seed so the existing city, bridge choices, landmarks and special vehicles remain stable.
     const towns = [];
+    const TOWN_NAMES = ['PINEWATCH', 'REED CROSSING', 'MILLFORD', 'NORTH MILE', 'FOXBRIDGE', 'MOSSY BANK', 'EASTHAVEN', 'OLD QUARRY', 'WINDMILL POINT', 'GREEN HOLLOW', 'FARPOINT', 'RIVERGLASS'];
     {
       const RN = S.rng((seed ^ 0x62b38f51) >>> 0);
       const xs = [MAINLAND_X, ...mainlandRoadCols, MAINLAND_X + MAINLAND_W].sort((a, b) => a - b);
@@ -458,15 +574,15 @@
       for (let yi = 0; yi + 1 < ys.length; yi++) for (let xi = 0; xi + 1 < xs.length; xi++) {
         const x0 = xs[xi] + 2, x1 = xs[xi + 1] - 1, y0 = ys[yi] + 2, y1 = ys[yi + 1] - 1;
         const salt = (xi * 4099 + yi * 65537 + seed) | 0;
-        if (x1 - x0 < 8 || y1 - y0 < 7 || S.hash(xi, yi, (seed ^ 0x5591b3) | 0) > 0.24) continue;
+        if (x1 - x0 < 8 || y1 - y0 < 7 || S.hash(xi, yi, (seed ^ 0x5591b3) | 0) > 0.38) continue;
         const tx = x0 + Math.floor(RN() * Math.max(1, x1 - x0 - 5)), ty = y0 + Math.floor(RN() * Math.max(1, y1 - y0 - 5));
-        const count = RN() < 0.35 ? 2 : 1;
+        const count = 1 + Math.floor(RN() * 3);
         let made = 0;
         for (let n = 0; n < count; n++) {
           const bx = tx + n * 5, by = ty + (n % 2) * 4, bw = 2 + Math.floor(RN() * 3), bh = 2 + Math.floor(RN() * 3);
           if (bx + bw < x1 && by + bh < y1 && addTownBuilding(bx, by, bw, bh, salt + n)) made++;
         }
-        if (made) towns.push({ x: (tx + 2.5) * TILE, y: (ty + 2.5) * TILE });
+        if (made) towns.push({ x: (tx + 2.5) * TILE, y: (ty + 2.5) * TILE, name: TOWN_NAMES[towns.length % TOWN_NAMES.length] });
       }
     }
 
@@ -663,7 +779,7 @@
       if (cityCarSpots.length) { const s = cityCarSpots[Math.floor(RB() * cityCarSpots.length)]; tankSpot = { x: s.x, y: s.y, a: s.a }; }
     }
     return {
-      seed, size, islands, bridges, rail, bridgeRail, ramps, riverEnds, riverEndAt: new Map(riverEnds.map((r) => [r.y * W + r.x, r.d])),
+      seed, size, islands, bridges, rail, bridgeRail, bridgeWater, ramps, riverEnds, riverEndAt: new Map(riverEnds.map((r) => [r.y * W + r.x, r.d])),
       helipads, tramps, shops, race, boats, tankSpot, storySafehouse, treeGrid, rampAt: new Map(ramps.map((r) => [r.y * W + r.x, r.d])),
       w: W, h: H, tiles, heights, buildings, trees, lots, spawns, pickupSpots, carSpots, cwSpots,
       roadCols, roadRows, districts: dn.slice(0, 9), cityBounds: { x0: L - 1, y0: L - 1, x1: Hi + 1, y1: Hi + 1 },

@@ -15,8 +15,8 @@ for (const biome of [T.FOREST, T.MARSH, T.FIELD, T.GRASS]) assert.ok(tileCount(b
 assert.ok(map.mainland.towns.length > 0, 'sparse settlements should appear along the mainland grid');
 
 // The two road lanes leave the original city, cross the water on a marked deck, and enter the mainland.
-const gate = map.mainland.gateY, mainX = map.mainland.x;
-for (let x = map.cityBounds.x1; x < mainX + map.mainland.w; x++) {
+const gate = map.mainland.gateY, mainX = map.mainland.x, roadEnd = map.mainland.roadEndX;
+for (let x = map.cityBounds.x1; x <= roadEnd; x++) {
   assert.equal(S.tile(map, x, gate), T.ROAD, `north highway lane should be continuous at x=${x}`);
   assert.equal(S.tile(map, x, gate + 1), T.ROAD, `south highway lane should be continuous at x=${x}`);
 }
@@ -56,6 +56,28 @@ const path = game._roadPath(start.x, start.y, goal.x, goal.y);
 assert.ok(path && path.length > 0, 'the road graph should connect the city to the mainland');
 for (const [x, y] of path) assert.equal(S.tileW(map, x, y), T.ROAD, 'vehicle shortest paths must never include non-road terrain');
 assert.ok(path.some(([x, y]) => x >= mainX * S.TILE), 'the route should reach the mainland road grid');
+function assertMainlandRoadConnectivity(m, label) {
+  const roadReach = new Uint8Array(m.w * m.h), roadQueue = new Int32Array(m.w * m.h), roadStart = m.mainland.gateY * m.w + m.cityBounds.x1;
+  assert.equal(m.tiles[roadStart], T.ROAD, `${label}: the city-to-mainland highway should start on a road tile`);
+  roadReach[roadStart] = 1; roadQueue[0] = roadStart;
+  for (let head = 0, tail = 1; head < tail; head++) {
+    const idx = roadQueue[head], x = idx % m.w, y = (idx / m.w) | 0;
+    for (const next of [x > 0 ? idx - 1 : -1, x + 1 < m.w ? idx + 1 : -1, y > 0 ? idx - m.w : -1, y + 1 < m.h ? idx + m.w : -1]) {
+      if (next >= 0 && !roadReach[next] && m.tiles[next] === T.ROAD) { roadReach[next] = 1; roadQueue[tail++] = next; }
+    }
+  }
+  for (let y = m.mainland.y; y < m.mainland.y + m.mainland.h; y++) for (let x = m.mainland.x; x < m.mainland.x + m.mainland.w; x++) {
+    const idx = y * m.w + x;
+    if (m.tiles[idx] === T.ROAD) assert.equal(roadReach[idx], 1, `${label}: mainland road at ${x},${y} must connect to the highway network`);
+  }
+  for (let idx = 0; idx < m.bridgeWater.length; idx++) if (m.bridgeWater[idx]) {
+    assert.equal(m.tiles[idx], T.ROAD, `${label}: water beneath a bridge deck must remain drivable road`);
+  }
+}
+assertMainlandRoadConnectivity(map, 'main GTR fixture');
+for (const size of [0, 1, 2]) for (const islands of [0, 1, 2]) for (const probeSeed of [1, 42, 20261207, 949]) {
+  assertMainlandRoadConnectivity(S.genMap(probeSeed, { size, islands }), `size ${size}, islands ${islands}, seed ${probeSeed}`);
+}
 
 // Tank throttle regression: the server/shared physics must make forward progress from a cold stop on asphalt.
 const road = map.tiles.findIndex((t) => t === T.ROAD), tx = road % map.w, ty = (road / map.w) | 0;

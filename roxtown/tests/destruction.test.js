@@ -12,6 +12,13 @@ const snapshots = [];
 const game = S.createGame({ seed: 456, mapSize: 0, bots: 0, peds: 0, traffic: 0, police: false, onSnap: (s) => snapshots.push(s) });
 const target = [...game.cars.values()].find((c) => c.t < S.HELI && !c.dead);
 assert.ok(target, 'the test city should contain a regular vehicle');
+const carSpec = S.CARS[target.t], front = { x: target.x + Math.cos(target.a) * carSpec.len * 0.42, y: target.y + Math.sin(target.a) * carSpec.len * 0.42 };
+game._damageCar(target.id, 3, 0, { ...front, kind: 'shot', strength: 3 });
+assert.equal(target.dmgParts[0] & 3, 1, 'a front impact should persist on the front damage zone');
+game.step(); game.step();
+const hitSnap = snapshots.at(-1), hitRow = hitSnap.C.find((r) => r[0] === target.id);
+assert.deepEqual(hitRow[14], target.dmgParts, 'full snapshots should synchronize persistent per-part damage');
+assert.ok(hitSnap.ev.some((e) => e[0] === 'ci' && e[1] === target.id && e[5] === 0 && e[6] === 1), 'part impacts should emit a client-renderable damage event');
 
 game._damageCar(target.id, target.hp * 4, 0);
 assert.equal(target.dead, true, 'a severe hit should leave a recoverable wreck');
@@ -26,6 +33,7 @@ tow.repairAI.state = 'work'; tow.repairAI.workT = 3.39;
 game.step();
 assert.equal(target.dead, false, 'the tow crew should recover an exploded vehicle');
 assert.ok(target.hp >= S.carStats(target).hp * 0.85, 'the recovered vehicle should be roadworthy again');
+assert.ok(target.dmgParts.every((part) => part === 0), 'repairs should clear the persistent per-zone damage state');
 
 const building = game.map.buildings[0];
 const mark = game._damageBuilding(building.id, 0, 0.5, 0, 100);
