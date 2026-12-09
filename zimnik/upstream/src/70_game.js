@@ -2,6 +2,7 @@
 function iceCapacity(T) { return T >= 0 ? 5 : T > -4 ? lerp(5, 12, -T / 4) : T > -15 ? lerp(12, 30, (-T - 4) / 11) : 30; }
 function fmtTime(s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
 const SAVE_KEY = 'zimnik.v2';
+const LANGUAGE_KEY = 'zimnik.language';
 const REPAIR_BASE = { engine: 6000, gearbox: 3600, tires: 2200, springs: 1600, body: 4500 };
 const H_STEP = 1 / 120;
 const FORK_BRAKE = { throttle: 0, brake: 1 };   // standing on the brake while the junction card waits
@@ -12,7 +13,12 @@ class Game {
   constructor() {
     this.loadSave();
     const D = this.data;
-    this.settings = Object.assign({ sound: true, quality: 'auto', fps: 'auto', autoHold: true, knobLook: 'face', sk12: 'a', autoGear: true }, D.settings || {});
+    let language = D.settings && D.settings.language;
+    if (!language) { try { language = localStorage.getItem(LANGUAGE_KEY); } catch (_) { } }
+    this.settings = Object.assign({ sound: true, quality: 'auto', fps: 'auto', autoHold: true, knobLook: 'face', sk12: 'a', autoGear: true, language: I18N.normalize(language || 'en') }, D.settings || {});
+    this.settings.language = I18N.normalize(language || this.settings.language);
+    try { localStorage.setItem(LANGUAGE_KEY, this.settings.language); } catch (_) { }
+    I18N.setLocale(this.settings.language);
     // the weather and the time of day run on their own now: cycling weather, flowing time
     this.settings.weatherMode = 'random';
     KNOB_PREF.sk12 = this.settings.sk12 === 'b' ? 'b' : 'a';
@@ -144,7 +150,10 @@ class Game {
   // the flowing hour mapped back onto the four named times of day (pay, lights and the save all read timeKey)
   syncTimeKey() { const h = this.hour; this.timeKey = h >= 20 || h < 6 ? 'night' : h < 11.5 ? 'morning' : h < 15.5 ? 'noon' : 'dusk'; }
   setOption(k, v) {
-    if (k === 'knob') this.settings.knobLook = v;
+    if (k === 'language') {
+      this.settings.language = I18N.setLocale(v);
+      try { localStorage.setItem(LANGUAGE_KEY, this.settings.language); } catch (_) { }
+    } else if (k === 'knob') this.settings.knobLook = v;
     else if (k === 'gear') this.settings.autoGear = v === 'auto';
     else if (k === 'sk12') {
       this.settings.sk12 = v; KNOB_PREF.sk12 = v;
