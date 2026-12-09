@@ -17,6 +17,7 @@ const SURF = [
   { id: 'mud', name: 'Mud', mu: 0.27, soft: 0.34, uneven: 0.62, roll: 0.058, band: 0.34 },
 ];
 const DB = 32; // decor bucket width (m)
+const TERRAIN_CHUNK = 24, TERRAIN_PAD = 1.5; // terrain cache width and its sample/height margin
 
 function trap(u, a) { // trapezoid-slope easing: 0..1, max slope = 1/(1-a)
   const s = 1 / (1 - a);
@@ -32,18 +33,19 @@ function stepsFn(t, n, r) {
 class Course {
   constructor(seed) {
     this.seed = seed; this.X0 = 0;
-    this.y = []; this.s = []; this.soft = []; this.under = []; this.vis = []; this.bot = [];
+    this.y = []; this.s = []; this.soft = []; this.under = []; this.vis = []; this.bot = []; this.rut = [];
     this.decor = []; this.buckets = new Map(); this.dn = 0; this.drm = 0;
     this.marks = {}; this.cur = 0;
     this.solids = []; this.bgZones = []; this.zones = []; this.legs = [];
     this.vers = []; this.ver = 0; this.dirtyFrom = 0;
+    this.localVers = new Map(); this.localStamp = null; this.localVersion = 0; this.localDirty = [];
   }
   get n() { return this.y.length; }
   get x() { return this.X0 + (this.y.length - 1) * DX; }
   get xEnd() { return this.x; }
-  start(y) { this.y = [y]; this.s = [S_RUTS]; this.soft = [0.06]; this.under = [0]; this.vis = [NaN]; this.bot = [0]; this.cur = y; }
+  start(y) { this.y = [y]; this.s = [S_RUTS]; this.soft = [0.06]; this.under = [0]; this.vis = [NaN]; this.bot = [0]; this.rut = [0]; this.localVers.clear(); this.localStamp = null; this.localVersion = 0; this.localDirty = []; this.cur = y; }
   // bot: 1 where deep snow has no firm base within a tyre's reach (only on the most hidden roads)
-  push(y, s, soft, under, vis, bot) { this.y.push(y); this.s.push(s); this.soft.push(soft); this.under.push(under || 0); this.vis.push(vis === undefined ? NaN : vis); this.bot.push(bot || 0); this.cur = y; }
+  push(y, s, soft, under, vis, bot) { this.y.push(y); this.s.push(s); this.soft.push(soft); this.under.push(under || 0); this.vis.push(vis === undefined ? NaN : vis); this.bot.push(bot || 0); this.rut.push(0); this.cur = y; }
   sec(len, dy, surf, o) {
     o = o || {};
     const steps = Math.round(len / DX), y0 = this.cur, x0 = this.x;
@@ -81,6 +83,46 @@ class Course {
   softAt(x) { return this.soft[this.ii(x)]; }
   botAt(x) { return this.bot[this.ii(x)] || 0; }
   visAt(x) { return this.vis[this.ii(x)]; }
+  rutAt(x) {
+    if (!this.rut || !this.rut.length) return 0;
+    const f = this.idx(x), i = Math.floor(f);
+    if (i < 0) return this.rut[0] || 0;
+    if (i >= this.n - 1) return this.rut[this.n - 1] || 0;
+    return lerp(this.rut[i] || 0, this.rut[i + 1] || 0, f - i);
+  }
+  markLocalEdit(i0, i1, stamp) {
+    if (stamp === undefined || stamp !== this.localStamp || this.localVersion !== this.ver) {
+      this.localStamp = stamp; this.localVersion = ++this.ver;
+    }
+    this.localDirty.push([i0, i1]);
+    const x0 = this.X0 + i0 * DX, x1 = this.X0 + i1 * DX;
+    for (let k = Math.floor((x0 - TERRAIN_PAD) / TERRAIN_CHUNK); k <= Math.floor((x1 + TERRAIN_PAD) / TERRAIN_CHUNK); k++) this.localVers.set(k, this.localVersion);
+  }
+  // Soft ground yields under a tyre. The rut is part of the terrain profile, not a decal:
+  // it is drawn, queried by the contact solver and rebuilt into only the affected collision segment.
+  deformAt(x, target, blend, radius, stamp) {
+    if (target <= 0 || blend <= 0 || this.n < 2) return 0;
+    const reach = Math.max(DX, radius || 0.55), i0 = clamp(Math.floor(this.idx(x - reach)), 0, this.n - 1), i1 = clamp(Math.ceil(this.idx(x + reach)), 0, this.n - 1);
+    let changed = 0, first = this.n, last = -1;
+    for (let i = i0; i <= i1; i++) {
+      const surface = this.s[i], soft = this.soft[i] || 0;
+      if (this.under[i] || soft < 0.02 || (surface !== S_SNOW && surface !== S_DEEP && surface !== S_RUTS && surface !== S_MUD)) continue;
+      const d = Math.abs(this.X0 + i * DX - x) / reach;
+      if (d >= 1) continue;
+      const shape = 0.5 + 0.5 * Math.cos(Math.PI * d);
+      const limit = surface === S_DEEP ? (this.bot[i] ? 0.30 : 0.12) : surface === S_MUD ? 0.34 : surface === S_RUTS ? 0.18 : 0.10;
+      const old = this.rut[i] || 0, wanted = Math.min(limit, target * shape);
+      if (wanted <= old + 0.00002) continue;
+      const next = old + (wanted - old) * clamp(blend, 0, 1), delta = next - old;
+      if (delta <= 0.00002) continue;
+      this.rut[i] = next; this.y[i] -= delta; changed = Math.max(changed, delta); first = Math.min(first, i); last = Math.max(last, i);
+    }
+    if (changed > 0) {
+      this.markLocalEdit(first, last, stamp);
+      if (last === this.n - 1) this.cur = this.y[this.n - 1];
+    }
+    return changed;
+  }
   // ---------- decor, bucketed by x so a long drive only touches what is near the camera ----------
   add(t, x, o) { const d = Object.assign({ t, x, z: 0, seed: (hashf(Math.round(x * 10), 77) * 1e6) | 0 }, o || {}); this.addDecor(d); return d; }
   addDecor(d) {
@@ -106,11 +148,16 @@ class Course {
   // ---------- editing ----------
   edit(x) { this.vers.push([x, ++this.ver]); this.dirtyFrom = Math.min(this.dirtyFrom, Math.max(0, Math.floor(this.idx(x)) - 1)); }
   // version of whatever lies in [x0, x1]: changes when that stretch is cut or extended
-  verAt(x0, x1) { let v = 0; for (const e of this.vers) if (e[0] <= x1 + 1.5 && e[1] > v) v = e[1]; return v; }
+  verAt(x0, x1) {
+    let v = 0; for (const e of this.vers) if (e[0] <= x1 + TERRAIN_PAD && e[1] > v) v = e[1];
+    const k0 = Math.floor(x0 / TERRAIN_CHUNK), k1 = Math.floor((x1 - 1e-9) / TERRAIN_CHUNK);
+    for (let k = k0; k <= k1; k++) v = Math.max(v, this.localVers.get(k) || 0);
+    return v;
+  }
   truncate(x) {
     const n = Math.max(2, Math.floor(this.idx(x)) + 1);
     if (n >= this.n) return;
-    for (const a of [this.y, this.s, this.soft, this.under, this.vis, this.bot]) if (a.length > n) a.length = n;
+    for (const a of [this.y, this.s, this.soft, this.under, this.vis, this.bot, this.rut]) if (a.length > n) a.length = n;
     this.cur = this.y[n - 1];
     const xe = this.x;
     for (const d of this.decor.slice()) if (Math.max(d.x, d.x1 === undefined ? d.x : d.x1) > xe) this.removeDecor(d);

@@ -266,7 +266,7 @@ class MapView {
     return true;
   }
   // Convert a screen point back into this canvas's untransformed coordinate space.
-  // On phones in portrait, #app rotates the canvas clockwise, so the axes swap.
+  // The axes swap only if the app itself is rotated (VIEW.rot); portrait mode now stays upright.
   clientToPx(clientX, clientY) {
     const r = this.cv.getBoundingClientRect(), cw = this.cv.clientWidth || VIEW.w, ch = this.cv.clientHeight || VIEW.h;
     const x = VIEW.rot ? (clientY - r.top) * cw / Math.max(1, r.height) : (clientX - r.left) * cw / Math.max(1, r.width);

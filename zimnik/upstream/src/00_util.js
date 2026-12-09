@@ -49,27 +49,52 @@ const store = {
   load() { try { this.data = JSON.parse(localStorage.getItem(this.key) || '{}'); } catch (e) { this.data = {}; } return this.data; },
   save() { try { localStorage.setItem(this.key, JSON.stringify(this.data)); } catch (e) { } },
 };
-// landscape layout box; when the page is portrait (e.g. inside an app that won't rotate) the whole game is rotated 90°
-const VIEW = { w: 800, h: 360, rot: false };
+// Zimnik's controls are designed for landscape. Keep portrait browsers upright
+// and show an orientation prompt instead of rotating the entire interface.
+const VIEW = { w: 800, h: 360, rot: false, portrait: false };
 function layoutView() {
   const vv = window.visualViewport;
   const iw = vv && vv.width > 0 ? vv.width : window.innerWidth;
   const ih = vv && vv.height > 0 ? vv.height : window.innerHeight;
-  const rot = ih > iw * 1.05;
-  VIEW.rot = rot; VIEW.w = rot ? ih : iw; VIEW.h = rot ? iw : ih;
+  const portrait = ih > iw * 1.05;
+  VIEW.rot = false; VIEW.portrait = portrait; VIEW.w = iw; VIEW.h = ih;
   const root = document.documentElement;
   if (root && root.style) {
     root.style.setProperty('--vw', (VIEW.w / 100).toFixed(3) + 'px');
     root.style.setProperty('--vh', (VIEW.h / 100).toFixed(3) + 'px');
+    root.style.setProperty('--u', Math.min(VIEW.h / 100, VIEW.w / 190).toFixed(3) + 'px');
   }
   const app = document.getElementById('app');
   if (app) {
-    app.classList.toggle('rot', rot);
+    app.classList.toggle('rot', false);
+    app.classList.toggle('portrait', portrait);
     app.style.width = VIEW.w + 'px'; app.style.height = VIEW.h + 'px';
-    app.style.transformOrigin = '0 0';
-    app.style.transform = rot ? 'translateX(' + iw + 'px) rotate(90deg)' : '';
+    app.style.transformOrigin = '0 0'; app.style.transform = '';
+  }
+  const notice = document.getElementById('orientationNotice');
+  if (notice) {
+    const wasHidden = notice.hidden;
+    notice.hidden = !portrait;
+    if (portrait && wasHidden) {
+      const action = document.getElementById('orientationAction');
+      if (action && action.focus) { try { action.focus({ preventScroll: true }); } catch (_) { action.focus(); } }
+    }
+  }
+  for (const id of ['game', 'hud', 'garage', 'ov']) {
+    const el = document.getElementById(id);
+    if (el) el.inert = portrait;
   }
   return VIEW;
+}
+async function requestLandscape() {
+  const app = document.getElementById('app');
+  try {
+    if (app && app.requestFullscreen && !document.fullscreenElement) await app.requestFullscreen();
+  } catch (_) { }
+  try {
+    if (typeof screen !== 'undefined' && screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape');
+  } catch (_) { }
+  layoutView();
 }
 // fraction (0 = bottom, 1 = top) of a pointer along an element's own vertical axis, rotation-aware
 function fracUp(el, e) {

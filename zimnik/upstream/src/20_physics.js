@@ -3,6 +3,7 @@ const G = 9.81;
 const CAT_GROUND = 1, CAT_TRUCK = 2, CAT_WHEEL = 4, CAT_CARGO = 8;
 const V2 = (x, y) => planck.Vec2(x, y);
 const FUEL_SCALE = 10;
+const GROUND_SEG = 128, LOCAL_GROUND_SYNC = 0.05; // 64 m chain fixtures; batch small rut edits at 20 Hz
 const G_R0 = 0.575;
 const WM_SCRATCH = new planck.WorldManifold();   // reused for wheel contact points
 const NOINPUT = { throttle: 0, brake: 0 };
@@ -32,21 +33,32 @@ class Sim {
   constructor(course, env) {
     this.course = course; this.env = env;
     this.world = planck.World({ gravity: V2(0, -G) });
+    this.time = 0; this.lastRutSync = -Infinity; this.rutBucket = -1; this.stepToken = null;
     this.ground = null; this.buildGround();
-    this.vehicles = []; this.player = null; this.debris = []; this.events = []; this.time = 0; this.tow = null; this.groupN = 0;
+    this.vehicles = []; this.player = null; this.debris = []; this.events = []; this.tow = null; this.groupN = 0;
     this.world.on('pre-solve', c => this.preSolve(c));
     this.world.on('post-solve', (c, imp) => this.postSolve(c, imp));
   }
   get truck() { return this.player; }
   emit(type, msg, cls) { this.events.push({ type, msg, cls: cls || '' }); }
-  // the ground is a row of chain shapes, 200 m each, so a drive that grows only rebuilds its far end
+  // The ground is split into 64 m chain fixtures. Structural course edits rebuild the changed tail;
+  // local ruts replace only nearby fixtures, batched to keep the 120 Hz physics loop cheap.
   buildGround() {
     if (this.ground) this.world.destroyBody(this.ground);
     this.ground = this.world.createBody({ type: 'static' }); this.gsegs = []; this.gsolF = []; this.gSol = null;
-    this.course.dirtyFrom = 0; this.syncGround();
+    this.course.dirtyFrom = 0; if (this.course.localDirty) this.course.localDirty.length = 0; this.syncGround();
+  }
+  groundSegment(i0, SEG) {
+    const c = this.course, b = this.ground, i1 = Math.min(c.n - 1, i0 + SEG), verts = [];
+    for (let i = i0; i <= i1; i++) verts.push(V2(c.X0 + i * DX, c.y[i]));
+    const sh = planck.Chain(verts, false);
+    if (i0 > 0) sh.setPrevVertex(V2(c.X0 + (i0 - 1) * DX, c.y[i0 - 1]));
+    if (i1 < c.n - 1) sh.setNextVertex(V2(c.X0 + (i1 + 1) * DX, c.y[i1 + 1]));
+    const f = b.createFixture(sh, { friction: 0.9, filterCategoryBits: CAT_GROUND, userData: { k: 'ground' } });
+    return { i0, i1, f, next: i1 < c.n - 1 };
   }
   syncGround() {
-    const c = this.course, b = this.ground, SEG = 400, from = c.dirtyFrom;
+    const c = this.course, b = this.ground, SEG = GROUND_SEG, from = c.dirtyFrom;
     if (from !== Infinity) {
       let start = 0;
       while (this.gsegs.length) {
@@ -54,16 +66,28 @@ class Sim {
         if (s.i1 + 1 < from && s.next) { start = s.i1; break; }
         b.destroyFixture(s.f); this.gsegs.pop();
       }
-      for (let i0 = start; i0 < c.n - 1; i0 += SEG) {
-        const i1 = Math.min(c.n - 1, i0 + SEG), verts = [];
-        for (let i = i0; i <= i1; i++) verts.push(V2(c.X0 + i * DX, c.y[i]));
-        const sh = planck.Chain(verts, false);
-        if (i0 > 0) sh.setPrevVertex(V2(c.X0 + (i0 - 1) * DX, c.y[i0 - 1]));
-        if (i1 < c.n - 1) sh.setNextVertex(V2(c.X0 + (i1 + 1) * DX, c.y[i1 + 1]));
-        const f = b.createFixture(sh, { friction: 0.9, filterCategoryBits: CAT_GROUND, userData: { k: 'ground' } });
-        this.gsegs.push({ i0, i1, f, next: i1 < c.n - 1 });
-      }
+      for (let i0 = start; i0 < c.n - 1; i0 += SEG) this.gsegs.push(this.groundSegment(i0, SEG));
       c.dirtyFrom = Infinity;
+      if (c.localDirty) c.localDirty.length = 0;
+      this.lastRutSync = this.time;
+    } else if (c.localDirty && c.localDirty.length) {
+      const maxSeg = Math.max(0, Math.ceil((c.n - 1) / SEG) - 1), replace = new Set();
+      for (const [a, z] of c.localDirty) {
+        let first = Math.floor(a / SEG), last = Math.floor(z / SEG);
+        if (a > 0 && a % SEG <= 1) first--;
+        if (z % SEG >= SEG - 1) last++;
+        for (let i = clamp(first, 0, maxSeg); i <= clamp(last, 0, maxSeg); i++) replace.add(i);
+      }
+      if (replace.size) {
+        const keep = [];
+        for (const seg of this.gsegs) {
+          if (replace.has(Math.floor(seg.i0 / SEG))) b.destroyFixture(seg.f);
+          else keep.push(seg);
+        }
+        for (const i of replace) { const i0 = i * SEG; if (i0 < c.n - 1) keep.push(this.groundSegment(i0, SEG)); }
+        keep.sort((a, z) => a.i0 - z.i0); this.gsegs = keep;
+      }
+      c.localDirty.length = 0; this.lastRutSync = this.time;
     }
     // walls, fences and barriers at the closed end of a yard
     if (this.gSol !== c.solids || this.gSolN !== c.solids.length) {
@@ -138,7 +162,10 @@ class Sim {
     this.world.destroyJoint(this.tow.j); this.tow.a.towing = null; this.tow.b.towedBy = null; this.tow.b.extBrake = 0; this.tow = null;
   }
   step(dt, input) {
-    if (this.course.dirtyFrom !== Infinity || this.gSol !== this.course.solids) this.syncGround();
+    const localDue = this.course.localDirty && this.course.localDirty.length && this.time - this.lastRutSync >= LOCAL_GROUND_SYNC;
+    if (this.course.dirtyFrom !== Infinity || localDue || this.gSol !== this.course.solids) this.syncGround();
+    const bucket = Math.floor(this.time / LOCAL_GROUND_SYNC);
+    if (bucket !== this.rutBucket) { this.rutBucket = bucket; this.stepToken = {}; }
     for (let b = this.world.getBodyList(); b; b = b.getNext()) {
       if (!b.isDynamic()) continue;
       const p = b.getPosition(); b._px = p.x; b._py = p.y; b._pa = b.getAngle();
@@ -183,7 +210,7 @@ class Truck {
     this.thr = 0; this.brk = 0; this.thrIn = 0; this.brkIn = 0; this.extBrake = 0;
     this.shiftT = 0; this.shiftCd = 0; this.shifting = false; this.nextGear = null; this.upBlock = 0; this.derate = 1; this.tq = 1;
     this.Te = 0; this.Tw = 0; this.power = 0; this.vF = 0; this.acc = 0; this.speed = 0; this.dist = st.dist || 0;
-    this.sinkAvg = 0; this.bellyDrag = 0; this.crashT = 0; this.crashed = false; this.cabHit = false; this.stuckT = 0; this.windup = 0; this.tireHeat = 0; this.ctisDir = 0;
+    this.sinkAvg = 0; this.rutAvg = 0; this.soilActive = false; this.soilDig = 0; this.bellyDrag = 0; this.crashT = 0; this.crashed = false; this.cabHit = false; this.stuckT = 0; this.windup = 0; this.tireHeat = 0; this.ctisDir = 0;
     this.overRevT = 0; this.warned = {}; this.holding = false; this.holdT = 0; this.intake = st.intake || 0; this.hitT = 0; this.hitPoint = null; this.chainT = 0; this.bottomT = 0; this.joltT = 0;
     this.wear = st.wear || { engine: 0, gearbox: 0, tires: 0, springs: 0 };
     this.towing = null; this.towedBy = null; this.semi = null;
@@ -260,7 +287,7 @@ class Truck {
       wb.createFixture(planck.Circle(r), { density: this.wheelMass / (Math.PI * r * r), friction: 0.9, restitution: 0, filterGroupIndex: this.group, filterCategoryBits: CAT_WHEEL, filterMaskBits: CAT_GROUND, userData: { k: 'wheel', i, tr: this } });
       const j = w.createJoint(planck.WheelJoint({ frequencyHz: this.hz[i], dampingRatio: this.damp, enableMotor: false }, ch, wb, p, axis));
       const mass = wb.getMass(), I0 = wb.getInertia();
-      return { body: wb, joint: j, ax: axx, front: i === 0, touch: false, surf: S_SNOW, load: this.mass * G / s.axles.length, sink: 0, bc: 0, slip: 0, rollT: 0, omega: 0, vt: 0, vg: 0, bump: 0, mu: 0.4, trav: 0, mass, I0, Icur: I0, flat: false, punctured: false, shredded: false, pressure: this.pressure, tdmg: 0 };
+      return { body: wb, joint: j, ax: axx, front: i === 0, touch: false, surf: S_SNOW, load: this.mass * G / s.axles.length, sink: 0, rutDepth: 0, bc: 0, slip: 0, rollT: 0, omega: 0, vt: 0, vg: 0, bump: 0, mu: 0.4, trav: 0, mass, I0, Icur: I0, flat: false, punctured: false, shredded: false, pressure: this.pressure, tdmg: 0 };
     });
     this.drivenAll = this.wheels; this.drivenRear = this.wheels.filter(q => !q.front); this.driven = this.drivenRear;
     this.buildCargo(cargo, cargoLeft);
@@ -404,7 +431,7 @@ class Truck {
     let x = w.body.getPosition().x;
     if (contact.getManifold().pointCount > 0) { const wm = contact.getWorldManifold(WM_SCRATCH); if (wm && wm.points[0]) x = wm.points[0].x; }
     w.cpx = x;
-    const si = c.surfAt(x), env2 = env, pr = (3.2 - this.pressure) / 2.7, soft = c.softAt(x);
+    const si = c.surfAt(x), env2 = env, pr = (3.2 - this.pressure) / 2.7, soft = c.softAt(x), rut = c.rutAt ? c.rutAt(x) : 0;
     const muOf = k => {
       const S = SURF[k]; let mu = S.mu;
       if (k === S_ICE) mu = 0.055 + 0.0026 * clamp(-env2.temp, 0, 32);
@@ -419,6 +446,7 @@ class Truck {
       }
       mu *= this.tire.grip[k] === undefined ? 1 : this.tire.grip[k];
       mu *= soft > 0.05 ? 1 + 0.30 * pr : 1 - 0.04 * pr;
+      if (rut > 0.025 && soft > 0.05 && (k === S_DEEP || k === S_MUD || k === S_RUTS || k === S_SNOW)) mu *= 1 - 0.04 * clamp(rut / 0.38, 0, 1);
       if (!this.diff && (!w.front || this.awd) && this.thr > 0.05) mu *= 1 - 0.30 * S.uneven;
       return mu;
     };
@@ -428,7 +456,7 @@ class Truck {
     if (w.flat) mu *= 0.75;
     mu *= 0.86 + 0.14 * this.cond.tires;
     mu = Math.max(0.03, mu);
-    w.touch = true; w.surf = si; w.mu = mu;
+    w.touch = true; w.surf = si; w.mu = mu; w.rutDepth = rut;
     contact.setFriction(mu);
   }
   // a chassis hit on the ground or an obstacle wears the suspension and tires, and dents the body by impact severity
@@ -658,7 +686,7 @@ class Truck {
     if (this.diff) { const d = this.driven; let sum = 0; for (const w of d) sum += w.body.getAngularVelocity(); const avg = sum / d.length; for (const w of d) w.body.setAngularVelocity(avg); }
     if (this.coup === 'lock') { const dir = this.gear < 0 ? -1 : 1; let wf = 0; for (const w of this.driven) wf -= w.body.getAngularVelocity(); wf = wf / this.driven.length * dir; this.we = Math.max(0, wf * this.ratio()); this.rpm = this.we * RPM; }
     const axW = ch.getWorldVector(V2(0, 1)), fwd = ch.getWorldVector(V2(1, 0));
-    let sinkSum = 0, nt = 0, hardGrip = 0, nd = 0, spin = 0, chainHard = 0;
+    let sinkSum = 0, nt = 0, rutSum = 0, soilCount = 0, hardGrip = 0, nd = 0, spin = 0, chainHard = 0;
     for (const w of this.wheels) {
       const rf = w.joint.getReactionForce(inv);
       const spring = Math.abs(rf.x * axW.x + rf.y * axW.y) + Math.abs(w.bump || 0);
@@ -686,21 +714,33 @@ class Truck {
         let soft = sim.course.softAt(x);
         if (w.surf === S_MUD) soft += clamp(env.wet || 0, 0, 1) * 0.18;
         if (env.extraSnow && w.surf !== S_ICE) soft += env.extraSnow * (w.surf === S_WOOD || w.surf === S_SLABS || w.surf === S_ROCK ? 0.25 : 1);
+        const rut = sim.course.rutAt ? sim.course.rutAt(x) : 0;
+        w.rutDepth = rut;
         const pr = (3.2 - this.pressure) / 2.7, press = w.flat ? 0.8 : this.pressure;
         const sf = (0.38 + 0.62 * Math.pow(press / 3.2, 0.8)) * Math.pow(Math.max(0.2, w.load / 34000), 0.35) * Math.pow(G_R0 / this.r, 0.5);
-        // loose snow lies on a firm base: a tyre sinks at most down to it (the most hidden roads have none within reach).
-        // One that would sink further presses through and grips on the base; aired down, it floats on top instead.
+        // Loose snow and mud carry the tyre only so far; below that, the wheel cuts a real rut in the course.
+        // High tyre pressure, axle load and wheelspin deepen the cut. Braking while revving churns it much faster.
         const want = soft * sf, depth = sim.course.botAt(x) ? 1.2 : 0.1 + 0.4 * soft;
-        w.sink = lerp(w.sink, Math.min(want, depth), 0.2);
+        w.sink = lerp(w.sink, Math.min(want, depth), 0.25);
         w.bc = clamp((want - depth) / (0.6 * depth), 0, 1);
-        const crr = S.roll * this.tire.roll * (soft > 0.05 ? 1 : 1 + 0.9 * pr) * (w.flat ? 1.8 : 1) + 0.12 * w.sink * (1 - 0.25 * w.bc);
+        const deformable = soft > 0.035 && !sim.course.under[sim.course.ii(x)] && (w.surf === S_SNOW || w.surf === S_DEEP || w.surf === S_RUTS || w.surf === S_MUD);
+        if (deformable) {
+          soilCount++; rutSum += rut;
+          const spinF = clamp((Math.abs(w.slip) - 0.15) / 1.8, 0, 1), digging = this.thrIn > 0.35 && this.brkIn > 0.25;
+          const loadF = clamp(Math.sqrt(w.load / 18000), 0.65, 1.45), pressureF = clamp(Math.sqrt(press / 2.5), 0.65, 1.25);
+          const softF = clamp((soft - 0.035) / 0.48, 0, 1), target = (0.025 + 0.18 * softF) * loadF * pressureF * (1 + 0.75 * spinF + (digging ? 1.35 : 0));
+          const travel = Math.abs(w.vg || 0) * dt, churn = dt * (0.035 + spinF * 0.16 + (digging ? 0.34 : 0));
+          const blend = clamp((travel + churn) / 0.55, 0, 0.18);
+          if (sim.course.deformAt) sim.course.deformAt(x, target, blend, 0.62, sim.stepToken);
+        }
+        const crr = S.roll * this.tire.roll * (soft > 0.05 ? 1 : 1 + 0.9 * pr) * (w.flat ? 1.8 : 1) + 0.12 * w.sink * (1 - 0.25 * w.bc) + 0.03 * rut;
         w.rollT = crr * w.load * this.r;
         sinkSum += w.sink; nt++;
         if (!w.front || this.awd) { nd++; if (S.mu > 0.5 && soft < 0.05) hardGrip++; }
         if (w.surf === S_ROCK || w.surf === S_SLABS) chainHard++;
         spin += Math.max(0, Math.abs(w.slip) - 1.5);
         if (!w.flat && this.cond.tires < 0.25 && w.surf === S_ROCK && Math.abs(w.vt) > 3 && Math.random() < dt * (0.25 - this.cond.tires) * 0.4) { w.flat = true; if (this.isPlayer) sim.emit('flat', 'Puncture! The tires are worn out', 'bad'); }
-      } else { w.sink *= 0.92; w.rollT = 0; w.bc = 0; }
+      } else { w.sink *= 0.92; w.rutDepth = 0; w.rollT = 0; w.bc = 0; }
       if (Math.abs(w.bump) > 1e5) this.wear.springs += Math.abs(w.bump) / 1e5 * dt * 0.0005;
       // a bumpstop slammed home (a rock or a pothole taken too fast): that hurts the truck.
       // What damages is how fast the suspension is driven into its stops, not the force alone.
@@ -725,6 +765,9 @@ class Truck {
       }
     }
     this.sinkAvg = nt ? sinkSum / nt : 0; this.onGround = nt;
+    this.rutAvg = soilCount ? rutSum / soilCount : 0;
+    this.soilActive = soilCount > 0;
+    this.soilDig = this.soilActive && this.thrIn > 0.35 && this.brkIn > 0.25 ? clamp((this.sinkAvg + this.rutAvg * 0.8) / (this.clearance + 0.18), 0, 1) : 0;
     // chains, straps and cargo
     for (const it of this.items) {
       if (it.lost) continue;

@@ -29,6 +29,8 @@ class Game {
     for (const id in ART_IMG) artImg(id);   // start decoding drawn trucks now
     this.sound = new Sound(); this.sound.on = this.settings.sound;
     layoutView();
+    const orientationAction = document.getElementById('orientationAction');
+    if (orientationAction) orientationAction.addEventListener('click', requestLandscape);
     this.R = new Renderer(document.getElementById('game'));
     this.applyQuality();
     this.palVer = 0; this.palHourQ = null;
@@ -821,9 +823,9 @@ class Game {
       cfg.dirt = Math.min(1, (cfg.dirt || 0) + dt * 0.0011 * (soft ? 1.6 : 0.5) * (this.weather === 'thaw' ? 2 : 1) * (muddy ? 1.7 : 1) * (env.wet > 0.5 ? 1.3 : 1));
     }
     // fresh snow settles on the truck only in real snowfall (not sleet in the thaw); speed blows it off, a thaw melts it
-    if (env.part > 0 && !W.sleet && env.temp < -1 && spd < 7) tr.snowBuild = Math.min(1, (tr.snowBuild || 0) + dt * env.part * 0.006);
-    else if (spd > 10) tr.snowBuild = Math.max(0, (tr.snowBuild || 0) - dt * 0.004 * (spd - 10));
-    if (env.temp > -1 && tr.snowBuild > 0) tr.snowBuild = Math.max(0, tr.snowBuild - dt * 0.004);
+    if (env.part > 0 && !W.sleet && env.temp < -1 && spd < 7) tr.snowBuild = Math.min(1, (tr.snowBuild || 0) + dt * env.part * 0.035);
+    else if (spd > 10) tr.snowBuild = Math.max(0, (tr.snowBuild || 0) - dt * 0.007 * (spd - 10));
+    if (env.temp > -1 && tr.snowBuild > 0) tr.snowBuild = Math.max(0, tr.snowBuild - dt * 0.009);
     for (const e of this.sim.events) {
       if (e.type === 'sfx') { this.sound.sfx(e.msg); continue; }
       if (e.type === 'tow') { this.hud.toast('The tow bar snapped! Back up to the truck to put it back on', 'bad', 3.6); continue; }
