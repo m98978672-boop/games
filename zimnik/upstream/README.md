@@ -2,6 +2,13 @@
 
 Offline 2D trucking game for Android (HTML5 canvas + planck.js physics, wrapped in a tiny WebView app).
 
+## First-person cab view
+Driving uses a forward-facing 2D windshield view with a snowy road, distant ridges and spruce, a moving steering wheel,
+animated wipers, drifting flakes and fog. Rough ground and wheelspin jolt the cab; when the truck digs in, snow churns
+at the windscreen, and pulling free throws a burst of snow past the glass. Pedals, switches and buttons give a brief
+pressed-state animation. The game stays entirely 2D: the view is a canvas projection, not a 3D scene, and the existing
+side-on physics, truck handling and mobile map remain in place.
+
 ## Starting out
 The start screen is a full-screen menu: **Continue**, **Start new game** (double-tap: it wipes the save) and
 **Settings**. The gear knob choices live in Settings: start in AUTO or in neutral and manual, the knob's look
@@ -184,6 +191,8 @@ Saves live in the WebView's localStorage under `zimnik.v2` (older saves are migr
     cd tools/apk && python3 build_apk.py ../../dist/index.html ../../icon.png zimnik.apk <versionCode> <versionName>
 
 ## Tests
+    node test/map_viewport.js                                                   # mobile and rotated-canvas map sizing
+    node test/cab_view.js                                                       # first-person road projection and cab-view wiring
     node test/sim_node.js route pass|river|zimnik cc|bars|sk pulp|logs|drums     # autopilot: camp to sawmill by that road
     node test/sim_node.js trip <from> <to> <truck> <cargo> "{parts}" "e15,e17"    # any trip, preferring those roads
     node test/sim_node.js launch cc "{gearbox:'g10cc'}"                           # hill start on the 26% pass
