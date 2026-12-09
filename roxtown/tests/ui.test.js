@@ -6,6 +6,14 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const root = path.join(__dirname, '..');
+const gameClientSource = fs.readFileSync(path.join(root, 'public/client.js'), 'utf8');
+const gameServerSource = fs.readFileSync(path.join(root, 'shared/game.js'), 'utf8');
+assert.doesNotMatch(gameClientSource, /txt\(game\.md === 'free-roam' \? `FRAGS \$\{me\.fr\}`/,
+  'the old frag-count row should not sit below the wallet counter');
+assert.match(gameClientSource, /case 'k': \{/, 'the client should keep handling player-kill events');
+assert.match(gameClientSource, /case 'pk': \{/, 'the client should keep handling NPC-kill events');
+assert.match(gameServerSource, /function killPlayer\(q, atk, cause\)/, 'player and bot kill mechanics must remain enabled');
+assert.match(gameServerSource, /function killNpc\(n, atk, cause\)/, 'NPC kill mechanics must remain enabled');
 const transferContext = {};
 vm.runInNewContext(fs.readFileSync(path.join(root, 'shared/world-transfer.js'), 'utf8'), transferContext);
 assert.equal(typeof transferContext.WorldTransfer.decodeWallDamage, 'function', 'the browser-loaded transfer codec should expose its API without CommonJS');
@@ -119,6 +127,42 @@ const critical = [
   'MISSILES',
   'TANK CANNON',
   'WATER CANNON',
+  'CASH',
+  'STORE',
+  'LEAVE',
+  'BUY',
+  'REST',
+  'FREE',
+  'PURCHASE COMPLETE',
+  'NOT ENOUGH CASH',
+  'ITEM UNAVAILABLE',
+  'SAFEHOUSE ALREADY OWNED',
+  'NO CLEAR DELIVERY SPOT',
+  'MARKET',
+  'CLINIC',
+  'GUN SHOP',
+  'CAR DEALER',
+  'SAFEHOUSE',
+  'SNACK',
+  'MEDKIT',
+  'ARMOUR PLATE',
+  'FIRST AID KIT',
+  'PISTOL AMMO',
+  'DUAL PISTOLS',
+  'COUPE',
+  'SPEEDSTER',
+  'APARTMENT',
+  'PRESS ENTER TO ENTER',
+  'TAP CAR TO ENTER',
+  'PRESS 1-4 TO BUY · ENTER OR ESC TO LEAVE',
+  'PRESS 1-9 TO BUY · ENTER OR ESC TO LEAVE',
+  '160 CHARGES',
+  '200 FUEL',
+  '8 ROCKETS',
+  '8 GRENADES',
+  '8 MOLOTOVS',
+  'ARMY BASE',
+  'ARMY GUARD',
   'ZOOM IN',
   'ZOOM OUT',
   'YOU',
@@ -174,6 +218,7 @@ const roomSource = fs.readFileSync(path.join(root, 'public/room.js'), 'utf8');
 const clientSource = fs.readFileSync(path.join(root, 'public/client.js'), 'utf8');
 const gameSource = fs.readFileSync(path.join(root, 'shared/game.js'), 'utf8');
 const mapSource = fs.readFileSync(path.join(root, 'shared/shared.js'), 'utf8');
+const engineBootstrapSource = fs.readFileSync(path.join(root, '..', 'shared/engine-bootstrap.js'), 'utf8');
 const artifactBuildSource = fs.readFileSync(path.join(root, 'build-artifact.js'), 'utf8');
 const between = (source, start, end) => source.slice(source.indexOf(start), source.indexOf(end, source.indexOf(start)));
 assert.equal(between(mainHtml, '  #city-map-overlay', '  #story-cinema'), between(publicHtml, '  #city-map-overlay', '  #story-cinema'), 'map styling should stay in sync between root and public pages');
@@ -189,8 +234,13 @@ for (const html of [mainHtml, publicHtml]) {
   assert.match(html, /#game-tools\[hidden\]\s*\{\s*display:\s*none\s*!important/);
   assert.match(html, /id="city-map-open"/);
   assert.match(html, /id="city-map-overlay"/);
+  assert.match(html, /id="store-interior" hidden role="dialog" aria-modal="true" aria-labelledby="store-title"/, 'the city should include an accessible store interior overlay');
+  assert.match(html, /id="store-items" class="store-items" role="list"/, 'store products should have a dedicated accessible list');
+  assert.match(html, /id="store-cash"/, 'the store panel should display the spendable balance');
   assert.match(html, /#engine-badge-host\s*\{\s*display:\s*none\s*!important;\s*\}/, 'the RatCore badge must not cover game controls');
   assert.match(html, /id="engine-badge-host"[^>]*data-engine-badge/, 'the engine host remains available for the shared engine integration');
+  assert.match(html, /id="engine-badge-host"[^>]*data-engine-badge-disabled/, 'RoxTown disables the RatCore badge at the host element');
+  assert.doesNotMatch(html, /aria-label="RatCore game engine"/, 'the disabled badge should not remain exposed in the accessibility tree');
   assert.match(html, /id="city-map-canvas-frame"/);
   assert.match(html, /id="city-map-canvas"/);
   assert.match(html, /id="city-map-zoom-out"/);
@@ -243,6 +293,11 @@ assert.match(clientSource, /enabled: canSelect && !!me\.al/, 'picker entries sho
 assert.match(clientSource, /if \(inFight\(\) \|\| inBrawl\(\)\) \{ renderWeaponPicker\(\); return; \}/, 'clicks cannot quick-select a weapon during a fight');
 assert.match(clientSource, /weapon-choice-key/, 'the picker should display each keyboard quick-select key');
 assert.match(clientSource, /function syncWeaponButton\(/, 'the HUD weapon button should update from authoritative snapshots');
+assert.match(clientSource, /function syncStoreInteriorUI\(/, 'store panels should update from authoritative player snapshots');
+assert.match(clientSource, /function nearbyStoreForPrompt\(/, 'players should get a prompt at a nearby store entrance');
+assert.match(clientSource, /function drawStoreSign\(/, 'store types should be identifiable on their city buildings');
+assert.match(clientSource, /case 'bu'/, 'server purchase results should be shown in the store panel');
+assert.match(clientSource, /e\.code === 'Tab'[\s\S]*storeOverlay\.querySelectorAll/, 'keyboard focus should remain trapped inside the store dialog');
 assert.match(clientSource, /carws/);
 assert.match(clientSource, /cityMapOpenButton\) cityMapOpenButton\.onclick = \(\) => setCityMap\(true, 'map'\)/, 'the existing touch/desktop map tool should open the shared map hub');
 assert.doesNotMatch(clientSource, /mk\('(MENU|MAP)'/, 'there should be no extra floating touch menu or map button');
@@ -251,7 +306,10 @@ assert.match(clientSource, /quickSelect && !inFight\(\) && !inBrawl\(\)/, 'weapo
 assert.match(clientSource, /weaponPickerOpen && !inFight\(\) && !inBrawl\(\)/, 'an open picker should not suppress fight controls');
 assert.match(clientSource, /addEventListener\('resize', layout/, 'touch controls should adapt when the viewport changes');
 assert.match(clientSource, /function setTouchFight\(/, 'touch controls should relayout when fist-fight mode starts or ends');
-assert.match(clientSource, /txt\('SCORE'/, 'the score counter should have an explicit HUD label');
+assert.match(clientSource, /txt\(tr\('CASH'\)/, 'the HUD wallet should have an explicit cash label');
+assert.match(clientSource, /txt\(`\$\{tr\('SCORE'\)\}/, 'spendable cash should remain distinct from the score counter');
+assert.match(clientSource, /const cash = Math\.max\(0, Number\(me\.cash\)/, 'the wallet should use the authoritative spendable balance');
+assert.doesNotMatch(clientSource, /hud\.score/, 'cash should never be presented as match score');
 assert.match(clientSource, /function drawCityMapLabel\(/, 'the city map should show district and settlement labels');
 assert.match(clientSource, /function drawRoadDetail\(/, 'roads should have small deterministic surface details');
 assert.match(clientSource, /S\.roadDetailAt\(map, tx, ty\)/, 'street dressing should be generated from the seeded tile without changing the world');
@@ -261,8 +319,8 @@ assert.match(clientSource, /function buildVisibleChunks\(/, 'visible map chunks 
 assert.match(clientSource, /MAP_BUILD_BUDGET_MS/, 'map chunk rasterization should be limited to a small per-frame budget');
 assert.match(clientSource, /function viewportSize\(/, 'canvas sizing should follow the dynamic mobile viewport');
 assert.match(clientSource, /function safeInsets\(/, 'the HUD and touch controls should account for display cutouts');
-assert.match(clientSource, /toLocaleString\('ru-RU'\)/, 'the wallet-style score should group large values clearly');
-assert.match(clientSource, /fillText\('₽'/, 'the wallet-style score should show the ruble sign');
+assert.match(clientSource, /Math\.round\(hud\.cash\)\)\.toLocaleString\(\)/, 'the wallet should group the spendable balance clearly');
+assert.match(clientSource, /fillText\('₽'/, 'the wallet should show the ruble sign');
 assert.match(clientSource, /touchControlsTopCss \* DPR - cardH - 8 \* u/, 'the story toast should keep clear of touch controls');
 assert.match(clientSource, /const statusX = touchUi \? W \/ 2 : W - pad/, 'mobile connection status should remain visible between HUD and touch control edges');
 assert.match(clientSource, /buckled = impact && level >= 3/, 'severe vehicle impacts should render visibly distinct buckled-panel damage');
@@ -312,6 +370,11 @@ assert.match(roomSource, /wd: WorldTransfer\.decodeWallDamage\(h\.WD \|\| \[\]\)
 assert.match(roomSource, /if \(snap\.wd && snap\.wd\.length\) h\.WD = WorldTransfer\.encodeWallDamage\(snap\.wd\)/, 'room hosts should serialize authoritative wall state compactly');
 assert.match(roomSource, /wallDamage: WorldTransfer\.decodeWallDamage\(h\.WD \|\| \[\]\)/, 'room clients should retain wall state in the handoff snapshot');
 assert.match(roomSource, /wallDamage: cr \? cr\.wallDamage : \[\]/, 'a new room host should restore wall damage before simulation starts');
+assert.match(roomSource, /row\.length > 9 \? \{ cash: row\[8\], home: row\[9\] \}/, 'host migration carries both the wallet and owned safehouse');
+assert.match(roomSource, /me\.cash \|\| 0, me\.interior == null \? -1 : me\.interior, me\.home == null \? -1 : me\.home/, 'room snapshots serialize the wallet, current interior, and home ownership');
+assert.match(roomSource, /if \(b\.length > 28\) me\.cash = b\[28\]/, 'room clients decode the transferred wallet');
+assert.match(roomSource, /if \(b\.length > 29\) me\.interior = b\[29\]/, 'room clients decode interior state');
+assert.match(engineBootstrapSource, /host\.hasAttribute\('data-engine-badge-disabled'\)\) continue/, 'the shared bootstrap must not mount a disabled RatCore badge');
 assert.match(mapSource, /riverEndAt: new Map\(riverEnds/);
 assert.match(roomSource, /carry: H\.carryOf\(myPeer\)/, 'host handoffs must retain the existing serialized story carry-over');
 assert.match(clientSource, /map\.storySafehouse/);

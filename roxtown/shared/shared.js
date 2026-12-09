@@ -13,7 +13,7 @@
   S.SHORE_BUFFER_METERS = 2.5;
   S.SHORE_BUFFER_UNITS = Math.round(S.WORLD_UNITS_PER_METER * S.SHORE_BUFFER_METERS);
   S.CHUNK_TILES = 32;
-  const T = (S.T = { ROAD: 0, PAVE: 1, GRASS: 2, BUILD: 3, WATER: 4, FOREST: 5, MARSH: 6, FIELD: 7 });
+  const T = (S.T = { ROAD: 0, PAVE: 1, GRASS: 2, BUILD: 3, WATER: 4, FOREST: 5, MARSH: 6, FIELD: 7, FENCE: 8 });
   // HAND is the Space key: handbrake in a car, jump on foot (as in GTA2)
   const K = (S.K = { UP: 1, DOWN: 2, LEFT: 4, RIGHT: 8, FIRE: 16, HAND: 32, ABS: 64, TUR: 128, BLOCK: 256, GRAB: 512 }); // BLOCK, GRAB: only in a street brawl // TUR: Tab held: Left/Right turn the turret (tank, boat)
   S.TUR_SPEED = 2.4; // how fast a turret turns, radians a second
@@ -100,6 +100,44 @@
   S.CAR_COLORS = ['#c4302b', '#2f5fb3', '#e8e6df', '#26282b', '#3d8b45', '#e2b021', '#7b3fa0', '#e07126', '#9aa3ab', '#1f9a96', '#8a2d2d', '#5f7f3a'];
   S.PLAYER_COLORS = ['#e53935', '#1e88e5', '#43a047', '#fdd835', '#8e24aa', '#fb8c00', '#00acc1', '#f06292', '#eeeeee', '#6d4c41'];
   S.DISTRICTS = ['RUST QUARTER', 'LOW HOLLOW', 'NEON ROW', 'CANAL HEIGHTS', 'OLD DOCKS', 'BRICKWORKS', 'SAINT VALE', 'GLASS MILE', 'PALM CROSS', 'IRON YARDS', 'MIDTOWN', 'SOUTH BEND'];
+  // The same restrained, flat-shaded material palette is used by the city signs and the matching shop interiors.
+  S.STORE_TYPES = Object.freeze({
+    market: Object.freeze({ label: 'MARKET', color: '#e2b84e', symbol: 'M' }),
+    clinic: Object.freeze({ label: 'CLINIC', color: '#5fd0c2', symbol: '+' }),
+    armory: Object.freeze({ label: 'GUN SHOP', color: '#ef775d', symbol: 'A' }),
+    dealer: Object.freeze({ label: 'CAR DEALER', color: '#68aef2', symbol: 'V' }),
+    home: Object.freeze({ label: 'SAFEHOUSE', color: '#bc91e8', symbol: 'H' }),
+  });
+  S.STORE_CATALOG = Object.freeze({
+    market: Object.freeze([
+      Object.freeze({ name: 'SNACK', detail: 'RESTORE 25 HEALTH', price: 75, kind: 'heal', amount: 25, icon: '+' }),
+      Object.freeze({ name: 'MEDKIT', detail: 'RESTORE 70 HEALTH', price: 260, kind: 'heal', amount: 70, icon: '+' }),
+      Object.freeze({ name: 'ARMOUR PLATE', detail: 'ADD 40 ARMOUR', price: 220, kind: 'armour', amount: 40, icon: 'A' }),
+    ]),
+    clinic: Object.freeze([
+      Object.freeze({ name: 'FIRST AID KIT', detail: 'RESTORE FULL HEALTH', price: 360, kind: 'heal', amount: 100, icon: '+' }),
+      Object.freeze({ name: 'ARMOUR PLATE', detail: 'ADD 40 ARMOUR', price: 260, kind: 'armour', amount: 40, icon: 'A' }),
+    ]),
+    armory: Object.freeze([
+      Object.freeze({ name: 'PISTOL AMMO', detail: '80 ROUNDS', price: 180, kind: 'ammo', weapon: 0, amount: 80, icon: 'P' }),
+      Object.freeze({ name: 'DUAL PISTOLS', detail: '60 ROUNDS', price: 550, kind: 'ammo', weapon: 1, amount: 60, icon: '2' }),
+      Object.freeze({ name: 'MACHINE GUN', detail: '120 ROUNDS', price: 1000, kind: 'ammo', weapon: 2, amount: 120, icon: 'G' }),
+      Object.freeze({ name: 'SHOTGUN', detail: '32 SHELLS', price: 850, kind: 'ammo', weapon: 3, amount: 32, icon: 'S' }),
+      Object.freeze({ name: 'ELECTRO GUN', detail: '160 CHARGES', price: 950, kind: 'ammo', weapon: 4, amount: 160, icon: 'E' }),
+      Object.freeze({ name: 'FLAMETHROWER', detail: '200 FUEL', price: 900, kind: 'ammo', weapon: 5, amount: 200, icon: 'F' }),
+      Object.freeze({ name: 'ROCKET LAUNCHER', detail: '8 ROCKETS', price: 1400, kind: 'ammo', weapon: 6, amount: 8, icon: 'R' }),
+      Object.freeze({ name: 'GRENADES', detail: '8 GRENADES', price: 650, kind: 'ammo', weapon: 7, amount: 8, icon: 'G' }),
+      Object.freeze({ name: 'MOLOTOVS', detail: '8 MOLOTOVS', price: 450, kind: 'ammo', weapon: 8, amount: 8, icon: 'M' }),
+    ]),
+    dealer: Object.freeze([
+      Object.freeze({ name: 'COUPE', detail: 'READY TO DRIVE', price: 1500, kind: 'car', car: 0, icon: 'C' }),
+      Object.freeze({ name: 'SPEEDSTER', detail: 'FAST CITY CAR', price: 3200, kind: 'car', car: 1, icon: 'S' }),
+      Object.freeze({ name: 'PICKUP', detail: 'UTILITY VEHICLE', price: 2500, kind: 'car', car: 4, icon: 'P' }),
+    ]),
+    home: Object.freeze([
+      Object.freeze({ name: 'APARTMENT', detail: 'OWN A SAFEHOUSE · RESPAWN HERE', price: 4500, kind: 'home', icon: 'H' }),
+    ]),
+  });
 
   // ---------------------------------------------------------------- map
   // o.size: 0 small, 1 medium, 2 large. o.islands: 0-2 areas cut off by rivers, reachable only over bridges
@@ -113,8 +151,8 @@
   // the JavaScript engine, so a server and a browser would build different cities from the same seed.
   S.shuffle = (a, R) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; };
   // Game code version warns clients when a server is running old logic; map version changes only when generation/layout changes.
-  S.VERSION = '2026.12.07t';
-  S.MAP_VERSION = '2026.12.07p';
+  S.VERSION = '2026.12.07v';
+  S.MAP_VERSION = '2026.12.07r';
   S.SEA = 15; // open sea plus the wooded/wetland fringe around the original city
   S.genMap = function (seed, o) {
     o = o || {};
@@ -604,18 +642,141 @@
       }
     }
 
+      // A deterministic mainland army compound. Its search uses an isolated random stream so adding the base never
+      // reshuffles the city's roads, pickups, shops or settlements. The two-tile gate lines up with a nearby road.
+      const baseAccessCells = new Set();
+      const mainlandBase = (() => {
+      const natural = (t) => t === T.GRASS || t === T.FIELD || t === T.FOREST || t === T.MARSH;
+      const layouts = [[24, 20], [22, 18], [20, 16]];
+      let chosen = null;
+      for (const [bw, bh] of layouts) {
+        let bestDistance = Infinity;
+        const candidates = [];
+        for (let y = mainland.y + 2; y + bh <= mainland.y + mainland.h - 2; y++) {
+          for (let x = mainland.x + 2; x + bw <= mainland.x + mainland.w - 2; x++) {
+            let clear = true;
+            for (let yy = y; yy < y + bh && clear; yy++) for (let xx = x; xx < x + bw; xx++) {
+              if (!natural(get(xx, yy))) { clear = false; break; }
+            }
+            if (!clear) continue;
+            let siteGate = null, siteOffsetBias = Infinity;
+            for (let side = 0; side < 4; side++) {
+              const span = side === 0 || side === 2 ? bw : bh;
+              for (let offset = 2; offset <= span - 4; offset++) {
+                for (let distance = 1; distance <= 10; distance++) {
+                  const lane = (n) => side === 0 ? [x + offset + n, y - distance]
+                    : side === 1 ? [x + bw - 1 + distance, y + offset + n]
+                      : side === 2 ? [x + offset + n, y + bh - 1 + distance]
+                        : [x - distance, y + offset + n];
+                  const a = lane(0), b = lane(1), ta = get(a[0], a[1]), tb = get(b[0], b[1]);
+                  if (ta === T.ROAD && tb === T.ROAD) {
+                    const bias = Math.abs(offset + 1 - span / 2);
+                    if (distance < (siteGate ? siteGate.distance : Infinity)
+                      || (distance === siteGate.distance && bias < siteOffsetBias)) {
+                      siteGate = { side, offset, distance, road: [a, b] };
+                      siteOffsetBias = bias;
+                    }
+                    break;
+                  }
+                  if (!natural(ta) || !natural(tb)) break;
+                }
+              }
+            }
+            if (!siteGate) continue;
+            const plan = { x, y, w: bw, h: bh, gate: siteGate, tie: S.hash(x, y, seed ^ 0x4d494c49) };
+            if (siteGate.distance < bestDistance) { bestDistance = siteGate.distance; candidates.length = 0; }
+            if (siteGate.distance === bestDistance) candidates.push(plan);
+          }
+        }
+        if (candidates.length) {
+          const pick = S.rng((seed ^ 0x7a1b3c5d ^ (bw << 8) ^ bh) >>> 0);
+          candidates.sort((a, b) => a.tie - b.tie);
+          chosen = candidates[Math.floor(pick() * candidates.length)];
+          break;
+        }
+      }
+      if (!chosen) return null;
+      const { x, y, w: bw, h: bh, gate: g } = chosen;
+      const gateX = g.side === 1 ? x + bw - 1 : g.side === 3 ? x : x + g.offset;
+      const gateY = g.side === 0 ? y : g.side === 2 ? y + bh - 1 : y + g.offset;
+      const gate = { x: gateX, y: gateY, w: g.side === 0 || g.side === 2 ? 2 : 1, h: g.side === 1 || g.side === 3 ? 2 : 1,
+        side: g.side, offset: g.offset, roadDistance: g.distance, road: g.road.map(([tx, ty]) => ({ x: tx, y: ty })) };
+      const isGate = (tx, ty) => tx >= gate.x && tx < gate.x + gate.w && ty >= gate.y && ty < gate.y + gate.h;
+      for (let yy = y; yy < y + bh; yy++) for (let xx = x; xx < x + bw; xx++) {
+        const boundary = xx === x || xx === x + bw - 1 || yy === y || yy === y + bh - 1;
+        if (boundary && !isGate(xx, yy)) set(xx, yy, T.FENCE);
+        else { set(xx, yy, T.PAVE); baseAccessCells.add(yy * W + xx); }
+      }
+      const approachTiles = [];
+      for (let distance = 1; distance < g.distance; distance++) for (let lane = 0; lane < 2; lane++) {
+        const tx = g.side === 0 ? x + g.offset + lane : g.side === 1 ? x + bw - 1 + distance : g.side === 2 ? x + g.offset + lane : x - distance;
+        const ty = g.side === 0 ? y - distance : g.side === 1 ? y + g.offset + lane : g.side === 2 ? y + bh - 1 + distance : y + g.offset + lane;
+        approachTiles.push({ x: tx, y: ty });
+        set(tx, ty, T.PAVE); baseAccessCells.add(ty * W + tx);
+      }
+      // Clear trees from the yard and the short tank-width approach, then rebuild the collision grid.
+      const clearTreeCells = new Set();
+      for (let yy = y; yy < y + bh; yy++) for (let xx = x; xx < x + bw; xx++) clearTreeCells.add(yy * W + xx);
+      for (const tile of approachTiles) for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
+        const tx = tile.x + ox, ty = tile.y + oy;
+        if (tx >= 0 && ty >= 0 && tx < W && ty < H) clearTreeCells.add(ty * W + tx);
+      }
+      for (let i = trees.length - 1; i >= 0; i--) {
+        const tx = Math.floor(trees[i].x / TILE), ty = Math.floor(trees[i].y / TILE);
+        if (clearTreeCells.has(ty * W + tx)) trees.splice(i, 1);
+      }
+      treeGrid.clear();
+      for (const tr of trees) {
+        const tx = Math.floor(tr.x / TILE), ty = Math.floor(tr.y / TILE), idx = ty * W + tx;
+        if (get(tx, ty) !== T.FOREST) continue;
+        if (!treeGrid.has(idx)) treeGrid.set(idx, []);
+        treeGrid.get(idx).push(tr);
+      }
+      const tankTx = x + Math.floor(bw / 2), tankTy = y + Math.floor(bh / 2);
+      const center = (tx, ty) => ({ x: (tx + 0.5) * TILE, y: (ty + 0.5) * TILE });
+      const gateCenter = { x: (gate.x + gate.w / 2) * TILE, y: (gate.y + gate.h / 2) * TILE };
+      const tankCenter = center(tankTx, tankTy);
+      const tankSpot = { ...tankCenter, a: Math.atan2(gateCenter.y - tankCenter.y, gateCenter.x - tankCenter.x) };
+      let gateGuard, gateAxis;
+      if (g.side === 0) { gateGuard = { tx: x + g.offset + 1, ty: y + 3 }; gateAxis = [1, 0]; }
+      else if (g.side === 1) { gateGuard = { tx: x + bw - 4, ty: y + g.offset + 1 }; gateAxis = [0, 1]; }
+      else if (g.side === 2) { gateGuard = { tx: x + g.offset + 1, ty: y + bh - 4 }; gateAxis = [1, 0]; }
+      else { gateGuard = { tx: x + 3, ty: y + g.offset + 1 }; gateAxis = [0, 1]; }
+      const guardSeeds = [
+        { ...gateGuard, axis: gateAxis },
+        { tx: tankTx - 3, ty: tankTy + 2, axis: [1, 0] },
+        { tx: x + 3, ty: y + 3, axis: [0, 1] },
+        { tx: x + bw - 4, ty: y + bh - 4, axis: [0, 1] },
+      ];
+      const guardSpots = [], usedGuards = new Set();
+      for (const spec of guardSeeds) {
+        const tx = Math.max(x + 2, Math.min(x + bw - 3, spec.tx)), ty = Math.max(y + 2, Math.min(y + bh - 3, spec.ty));
+        const key = tx + ':' + ty;
+        if (usedGuards.has(key)) continue;
+        usedGuards.add(key);
+        const [ax, ay] = spec.axis || [1, 0];
+        const patrol = [-2, 2].map((delta) => center(
+          Math.max(x + 2, Math.min(x + bw - 3, tx + ax * delta)),
+          Math.max(y + 2, Math.min(y + bh - 3, ty + ay * delta)),
+        ));
+        guardSpots.push({ ...center(tx, ty), a: Math.atan2(tankCenter.y - (ty + 0.5) * TILE, tankCenter.x - (tx + 0.5) * TILE), patrol });
+      }
+      return { x, y, w: bw, h: bh, gate, approachTiles, tankSpot, guardSpots, label: 'ARMY BASE' };
+    })();
+
     // spawn & item spots
     const isRoad = (x, y) => get(x, y) === T.ROAD;
     const pave = [], legacyPave = [], shoreLotSet = new Set(shoreLotPaveCells);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const idx = y * W + x, shoreLot = shoreLotSet.has(idx);
-      if (get(x, y) !== T.PAVE && !shoreLot) continue;
+      // Newly paved compound tiles were natural terrain before the base existed; do not consume the city RNG for them.
+      if (baseAccessCells.has(idx) || (get(x, y) !== T.PAVE && !shoreLot)) continue;
       const besideRoad = isRoad(x + 1, y) || isRoad(x - 1, y) || isRoad(x, y + 1) || isRoad(x, y - 1);
       if (besideRoad || R() < 0.15) { legacyPave.push([x, y]); if (!shoreLot) pave.push([x, y]); }
     }
     // Keep spawns, pickups and the story safehouse on the walkable landmass reached from the central street grid.
     // This also avoids selecting an isolated sliver of waterfront pavement beyond a river dead end.
-    const walkable = (idx) => tiles[idx] !== T.WATER && tiles[idx] !== T.BUILD;
+    const walkable = (idx) => tiles[idx] !== T.WATER && tiles[idx] !== T.BUILD && tiles[idx] !== T.FENCE;
     let anchor = -1, anchorD = 1e9;
     for (const [x, y] of pave) {
       if (!(isRoad(x + 1, y) || isRoad(x - 1, y) || isRoad(x, y + 1) || isRoad(x, y - 1))) continue;
@@ -656,6 +817,49 @@
     S.shuffle(safePool, S.rng((seed ^ 0x6f4a7c15) >>> 0));
     const safeIndex = safePool[0] ?? pave[0][1] * W + pave[0][0];
     const storySafehouse = { x: ((safeIndex % W) + 0.5) * TILE, y: (Math.floor(safeIndex / W) + 0.5) * TILE };
+    // A handful of low-rise storefronts and one home are reachable from their pavement doors. This uses its own
+    // random stream so adding interiors cannot reshuffle the existing city, traffic, pickups, or landmarks.
+    const storeEntrances = [], usedStoreBuildings = new Set((shops || []).map((shop) => shop.b));
+    for (let bi = 0; bi < buildings.length; bi++) {
+      const b = buildings[bi];
+      if (b.x > Hi || b.pad || b.lv > 3 || usedStoreBuildings.has(bi)) continue;
+      const spots = [];
+      for (let x = b.x; x < b.x + b.w; x++) { spots.push([x, b.y - 1, 0, 1]); spots.push([x, b.y + b.h, 0, -1]); }
+      for (let y = b.y; y < b.y + b.h; y++) { spots.push([b.x - 1, y, 1, 0]); spots.push([b.x + b.w, y, -1, 0]); }
+      for (const [x, y, wx, wy] of spots) {
+        if (get(x, y) !== T.PAVE || !walkReach[y * W + x] || get(x - wx, y - wy) !== T.ROAD
+          || get(x - wy, y + wx) === T.BUILD || get(x + wy, y - wx) === T.BUILD) continue;
+        storeEntrances.push({ b: bi, use: b.use, x, y, wx, wy });
+      }
+    }
+    const storeRng = S.rng((seed ^ 0x51f15e5d) >>> 0);
+    S.shuffle(storeEntrances, storeRng);
+    const stores = [];
+    for (const type of ['market', 'clinic', 'armory', 'dealer', 'home']) {
+      let options = storeEntrances.filter((entry) => !usedStoreBuildings.has(entry.b));
+      if (type === 'home') {
+        const residential = options.filter((entry) => entry.use === 'home');
+        if (residential.length) options = residential;
+      } else {
+        const commercial = options.filter((entry) => entry.use !== 'home');
+        if (commercial.length) options = commercial;
+      }
+      const ranked = options.map((entry, order) => {
+        const x = (entry.x + 0.5) * TILE, y = (entry.y + 0.5) * TILE;
+        const spacing = stores.length ? Math.min(...stores.map((store) => Math.hypot(store.x - x, store.y - y))) : Infinity;
+        return { entry, order, spacing };
+      }).sort((a, b) => b.spacing - a.spacing || a.order - b.order);
+      const chosen = ranked.find((candidate) => candidate.spacing >= 10 * TILE) || ranked[0];
+      if (!chosen) continue;
+      const entry = chosen.entry;
+      const store = {
+        id: stores.length, type, b: entry.b,
+        x: (entry.x + 0.5) * TILE + entry.wx * 14, y: (entry.y + 0.5) * TILE + entry.wy * 14,
+        dx: (entry.x + 0.5) * TILE + entry.wx * 32, dy: (entry.y + 0.5) * TILE + entry.wy * 32,
+        wx: entry.wx, wy: entry.wy,
+      };
+      stores.push(store); usedStoreBuildings.add(entry.b);
+    }
     function pickSpots(list, n, minD, random = R) {
       const out = [], pool = list.slice();
       for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
@@ -794,11 +998,12 @@
         boats.push({ x: (x + 0.5) * TILE + dx * 6, y: (y + 0.5) * TILE + dy * 6, a: Math.atan2(dx, -dy) }); // moored against the shore, nose along it
       }
       const cityCarSpots = carSpots.filter((s) => s.x < MAINLAND_X * TILE);
-      if (cityCarSpots.length) { const s = cityCarSpots[Math.floor(RB() * cityCarSpots.length)]; tankSpot = { x: s.x, y: s.y, a: s.a }; }
+      if (mainlandBase) tankSpot = { ...mainlandBase.tankSpot };
+      else if (cityCarSpots.length) { const s = cityCarSpots[Math.floor(RB() * cityCarSpots.length)]; tankSpot = { x: s.x, y: s.y, a: s.a }; }
     }
     return {
       seed, size, islands, bridges, rail, bridgeRail, bridgeWater, ramps, riverEnds, riverEndAt: new Map(riverEnds.map((r) => [r.y * W + r.x, r.d])),
-      helipads, tramps, shops, race, boats, tankSpot, storySafehouse, treeGrid, rampAt: new Map(ramps.map((r) => [r.y * W + r.x, r.d])),
+      helipads, tramps, shops, stores, race, boats, tankSpot, base: mainlandBase, storySafehouse, treeGrid, rampAt: new Map(ramps.map((r) => [r.y * W + r.x, r.d])),
       w: W, h: H, tiles, heights, buildings, trees, lots, spawns, pickupSpots, carSpots, cwSpots,
       roadCols, roadRows, districts: dn.slice(0, 9), cityBounds: { x0: L - 1, y0: L - 1, x1: Hi + 1, y1: Hi + 1 },
       mainland: { ...mainland, towns, gateY: mainlandGateY, bridgeTiles: MAINLAND_X - (Hi + 2), chunkSize: S.CHUNK_TILES },
@@ -884,10 +1089,13 @@
       if (S.tileW(m, x + dx, y + dy) !== T.WATER) return false;
     return true;
   };
-  S.solid = (m, x, y) => S.tileW(m, x, y) === T.BUILD;
-  // walls for cars: buildings plus bridge railings
+  S.solid = (m, x, y) => { const t = S.tileW(m, x, y); return t === T.BUILD || t === T.FENCE; };
+  // A compound fence blocks bullets and sight at street level; buildings still respect roof height.
+  S.blocksShot = (m, x, y, z = 0) => S.tileW(m, x, y) === T.FENCE || S.heightAt(m, x, y) > z + 10;
+  // walls for cars: buildings, compound fences, plus bridge railings
   S.wall = (m, x, y, z = 0) => {
     const tx = Math.floor(x / TILE), ty = Math.floor(y / TILE), t = S.tile(m, tx, ty), idx = ty * m.w + tx;
+    if (t === T.FENCE) return true;
     if (t === T.BUILD) return m.heights[idx] > z + 6; // a low roof is no wall once a jumping car is up level with it
     if (t !== T.WATER) return false;
     if (m.bridgeRail && m.bridgeRail[idx]) return true; // bridge parapets stop cars even when they are airborne
@@ -915,7 +1123,7 @@
         const tt = S.tile(m, tx, ty), idx = ty * m.w + tx;
         const treeList = tt === T.FOREST && m.treeGrid && m.treeGrid.get(idx);
         const bridgeEdge = !!(m.bridgeRail && m.bridgeRail[idx]);
-        const wall = tt === T.BUILD && m.heights[idx] > z + 6 || tt === T.WATER && (bridgeEdge || !(m.rail && m.rail[idx] && z < 40));
+        const wall = tt === T.FENCE || tt === T.BUILD && m.heights[idx] > z + 6 || tt === T.WATER && (bridgeEdge || !(m.rail && m.rail[idx] && z < 40));
         if (wall) {
           const nx = Math.max(tx * TILE, Math.min(o.x, (tx + 1) * TILE));
           const ny = Math.max(ty * TILE, Math.min(o.y, (ty + 1) * TILE));
