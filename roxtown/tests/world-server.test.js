@@ -92,7 +92,7 @@ async function stopServer(child) {
   const prepared = S.createGame({ seed, mapSize: 1, islands: 1, bots: 0, peds: 0, traffic: 0, police: false, wallDamage: [wall] });
   assert.equal(prepared.wallDamage.size, 1, 'the test fixture must contain a valid wall record');
   WorldStore.save(savePath, prepared, S.MAP_VERSION);
-  let first, second, socket;
+  let first, second, configured, socket, configuredSocket;
   try {
     const firstPort = await freePort();
     first = startServer(firstPort, savePath, { SEED: String(seed), MAP_SIZE: 'medium', ISLANDS: '1' });
@@ -116,18 +116,38 @@ async function stopServer(child) {
     await new Promise((resolve, reject) => { socket.once('open', resolve); socket.once('error', reject); });
     const welcome = waitForMessage(socket, (message) => message.t === 'w', 'restored world welcome');
     const snapshot = waitForMessage(socket, (message) => message.t === 's' && Array.isArray(message.wd) && message.wd.length > 0, 'restored wall snapshot');
-    socket.send(JSON.stringify({ t: 'j', n: 'Persisted', c: 0, o: { ms: 1, is: 1, b: 0, k: 3 } }));
+    socket.send(JSON.stringify({ t: 'j', n: 'Persisted', c: 0, o: { ms: 0, is: 0, b: 2, k: 5 }, defaultCity: true }));
     await welcome;
     const worldState = await snapshot;
     assert.deepEqual(worldState.wd[0], [12, 0, 2, 0.42, 0, 2, 50], 'the restarted simulation should publish its restored wall state to clients');
-    console.log('RoxTown server persistence test passed (map identity and wall damage survive process migration/restart).');
+    const activeCity = await getCity(secondPort);
+    assert.equal(activeCity.ms, before.ms, 'a one-button client should retain the server/persisted map size instead of overriding it with baked-in UI defaults');
+    assert.equal(activeCity.is, before.is, 'a one-button client should preserve the server/persisted island count');
+    assert.equal(activeCity.b, 0, 'the server-configured default bot count should survive automatic join');
+
+    const configuredPort = await freePort(), configuredSave = path.join(dir, 'configured-default.json');
+    configured = startServer(configuredPort, configuredSave, { MAP_SIZE: 'small', ISLANDS: '2', BOTS: '1' });
+    const configuredInitial = await getCity(configuredPort);
+    assert.equal(configuredInitial.ms, 0); assert.equal(configuredInitial.is, 2); assert.equal(configuredInitial.b, 1);
+    configuredSocket = new WebSocket(`ws://127.0.0.1:${configuredPort}/`);
+    await new Promise((resolve, reject) => { configuredSocket.once('open', resolve); configuredSocket.once('error', reject); });
+    const configuredWelcome = waitForMessage(configuredSocket, (message) => message.t === 'w', 'configured-default welcome');
+    configuredSocket.send(JSON.stringify({ t: 'j', n: 'Defaults', c: 0, o: { ms: 1, is: 0, b: 0, k: 3 }, defaultCity: true }));
+    await configuredWelcome;
+    const configuredActive = await getCity(configuredPort);
+    assert.equal(configuredActive.ms, 0, 'Play should retain MAP_SIZE from the server environment');
+    assert.equal(configuredActive.is, 2, 'Play should retain ISLANDS from the server environment');
+    assert.equal(configuredActive.b, 1, 'Play should retain BOTS from the server environment');
+    console.log('RoxTown server persistence/matchmaking test passed (world state survives restart and Play keeps configured city defaults).');
   } catch (error) {
-    error.message += `\nFirst server:\n${first && first.output || ''}\nSecond server:\n${second && second.output || ''}`;
+    error.message += `\nFirst server:\n${first && first.output || ''}\nSecond server:\n${second && second.output || ''}\nConfigured server:\n${configured && configured.output || ''}`;
     throw error;
   } finally {
     if (socket && socket.readyState === WebSocket.OPEN) socket.close();
+    if (configuredSocket && configuredSocket.readyState === WebSocket.OPEN) configuredSocket.close();
     await stopServer(first && first.child);
     await stopServer(second && second.child);
+    await stopServer(configured && configured.child);
     fs.rmSync(dir, { recursive: true, force: true });
   }
 })().catch((error) => {

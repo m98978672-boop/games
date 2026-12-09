@@ -132,72 +132,40 @@
     requestAnimationFrame(() => { resize(); if (relayoutTouch) relayoutTouch(); });
   });
   let todMode = store.get('cc_tod') || 'day'; // N in the game (or the menu) changes it
-  // server version: the same city options as the artifact; whoever starts an empty server picks them
+  // One predictable default for a brand-new city; the start screen no longer asks the player to choose a map.
   const lobbyId = Math.random().toString(36).slice(2, 12);
-  const srvOpt = { b: 0, k: Math.max(1, Math.min(5, +(store.get('cc_skill') || 3))), ms: +(store.get('cc_msize') ?? 1), is: +(store.get('cc_isl') ?? 0) };
+  const srvOpt = { b: 0, k: 3, ms: 1, is: 0 };
   setTimeout(() => {
-    if (window.CC_TRANSPORT) return; // the artifact's room script runs its own lobby
-    const optEl = document.getElementById('artopts'), stEl = document.getElementById('roomst'), nm = document.getElementById('netmode');
-    if (!optEl) return;
-    optEl.hidden = false;
-    if (nm) { nm.style.display = 'none'; if (nm.previousElementSibling) nm.previousElementSibling.style.display = 'none'; }
-    let city = null;
-    // who picks the city: the server names a host while nobody is playing; once a city runs, it is the city's
-    const lead = () => {
-      if (!city) return null;
-      if (city.humans) return { me: false, run: true, ms: city.ms, is: city.is, b: city.b ? 1 : 0, k: city.k };
-      return city.host && !city.host.me ? city.host : null;
-    };
+    if (window.CC_TRANSPORT) return; // the artifact's room script discovers its active room and host
+    const stEl = document.getElementById('roomst');
+    if (!stEl) return;
+    let city = null, timer = 0;
     const status = () => {
-      if (!city) { stEl.textContent = ''; return; }
-      const L = lead(), sz = (o) => `${tr(`${(S.MAP_SIZES[o.ms] || 'MEDIUM').charAt(0)}${(S.MAP_SIZES[o.ms] || 'MEDIUM').slice(1).toLowerCase()} city`)}${o.is ? ` ${tr(o.is === 1 ? 'with one island' : 'with two islands')}` : ''}`;
-      const w = Math.max(0, (city.waiting || 0) - 1), more = w ? ` ${tr('{n} more waiting on the start screen.', { n: w })}` : '';
-      if (L && L.run) stEl.textContent = tr('{n} playing in a {city}.{waiting}', { n: city.humans, city: sz(L), waiting: more });
-      else if (L) stEl.textContent = tr('{host} IS THE HOST and picks the city. You can hit the streets now or wait for them.', { host: String(L.n).toUpperCase() });
-      else stEl.textContent = w ? `${tr('YOU ARE THE HOST: your choices set the city for everyone.')}${more}` : tr('The server is empty. You are the host: you pick the city.');
-      for (const p of paints) p();
+      if (!city) { stEl.textContent = tr('Searching for the best available city…'); lobbyRunning(false, ''); return; }
+      const waiting = Math.max(0, (city.waiting || 0) - 1);
+      if (city.humans > 0) {
+        const active = `${tr('{n} playing now', { n: city.humans })}${city.names && city.names.length ? ' · ' + city.names.join(', ') : ''}`;
+        stEl.textContent = `${active} · ${tr('The active city will be joined automatically.')}`;
+      } else if (waiting) stEl.textContent = `${tr('{n} more waiting on the start screen.', { n: waiting })} · ${tr('The active city will be joined automatically.')}`;
+      else stEl.textContent = tr('No city is active yet. Press Play to start one.');
       if (city.v) versionWarn(city.v);
-      lobbyRunning(!!(L && L.run), city.humans ? `● ${tr('{n} playing now', { n: city.humans })}${city.names && city.names.length ? ' · ' + city.names.join(', ') : ''}` : '');
+      lobbyRunning(city.humans > 0, city.humans > 0 ? `● ${tr('{n} playing now', { n: city.humans })}${city.names && city.names.length ? ' · ' + city.names.join(', ') : ''}` : '');
     };
-    const paints = [];
-    const seg = (id, key, sk) => {
-      const el = document.getElementById(id);
-      if (!el) return;
-      const paint = () => { const L = lead(), v = L ? L[key] : srvOpt[key]; [...el.children].forEach((b) => { b.className = b.dataset.v === String(v) ? 'on' : ''; b.disabled = !!L; }); };
-      [...el.children].forEach((b) => (b.onclick = () => { if (b.disabled) return; srvOpt[key] = +b.dataset.v; store.set(sk, b.dataset.v); paint(); pollNow(); }));
-      paints.push(paint); paint();
-    };
-    seg('botsel', 'b', 'cc_bots_unused'); seg('msize', 'ms', 'cc_msize'); seg('islsel', 'is', 'cc_isl');
-    { // bot skill slider
-      const el = document.getElementById('skillsel'), nm = document.getElementById('skilln');
-      const paint = () => { const L = lead(), v = L ? (L.k || 3) : srvOpt.k; if (document.activeElement !== el || L) el.value = v; el.disabled = !!L; nm.textContent = tr(S.BOT_SKILLS[+el.value]); };
-      el.oninput = () => { nm.textContent = tr(S.BOT_SKILLS[+el.value]); };
-      el.onchange = () => { if (el.disabled) return; srvOpt.k = +el.value; store.set('cc_skill', el.value); paint(); pollNow(); };
-      paints.push(paint); paint();
-    }
-    let timer = 0;
     const pollNow = () => {
       clearTimeout(timer);
       if (joined) return;
-      const q = new URLSearchParams({ l: lobbyId, n: nameEl.value.trim() || 'Someone', b: srvOpt.b, k: srvOpt.k, ms: srvOpt.ms, is: srvOpt.is });
-      fetch('city?' + q, { cache: 'no-store' }).then((r) => r.json()).then((c) => { if (!joined) { city = c; status(); } }).catch(() => {});
+      const q = new URLSearchParams({ l: lobbyId, n: nameEl.value.trim() || 'Someone', ...srvOpt });
+      fetch('city?' + q, { cache: 'no-store' }).then((r) => r.json()).then((c) => { if (!joined) { city = c; status(); } }).catch(() => { city = null; status(); });
       timer = setTimeout(pollNow, 1200);
     };
-    const poll = pollNow;
     nameEl.addEventListener('change', pollNow);
-    poll();
+    pollNow();
   }, 0);
-  // while someone is already playing, the start screen only offers to join them: the city options are theirs
-  // a game going on: JOIN CURRENT GAME right under the name, and nothing to choose about the city
   function lobbyRunning(run, sub) {
-    const co = document.getElementById('cityopts'), go = document.getElementById('go'), jc = document.getElementById('joincur'), js = document.getElementById('joinsub'), lb = document.getElementById('lobby');
+    const js = document.getElementById('joinsub'), lb = document.getElementById('lobby');
     if (lb) lb.classList.toggle('running', !!run);
-    if (js && sub) js.textContent = sub;
-    if (co) co.hidden = !!run;
-    if (go) go.hidden = !!run;
-    if (jc) jc.hidden = !run;
+    if (js) js.textContent = sub || tr('The active city will be joined automatically.');
   }
-  { const jc = document.getElementById('joincur'); if (jc) jc.onclick = () => join(); }
   window.CC_LOBBY_RUNNING = lobbyRunning; // the artifact's room script calls it too
   document.getElementById('go').onclick = join;
   const inviteButton = document.getElementById('copyinvite');
@@ -228,7 +196,7 @@
   let pred = { mode: 'none' };
   const off = { x: 0, y: 0, a: 0 };
 
-  let joined = false;
+  let joined = false, joinPending = false;
   const storeOverlay = document.getElementById('store-interior');
   const storeRoomEl = document.getElementById('store-room');
   const storeRoomMark = document.getElementById('store-room-mark');
@@ -360,8 +328,18 @@
     }
   }
 
-  function join() {
+  async function join() {
+    if (joined || joinPending) return;
+    joinPending = true;
+    const goButton = document.getElementById('go'), joinSub = document.getElementById('joinsub');
+    if (window.CC_TRANSPORT_READY) {
+      if (goButton) { goButton.disabled = true; goButton.setAttribute('aria-busy', 'true'); }
+      if (joinSub) joinSub.textContent = tr('Searching for the best available city…');
+      try { await window.CC_TRANSPORT_READY; } catch {}
+    }
+    joinPending = false;
     if (joined) return;
+    if (goButton) { goButton.disabled = false; goButton.removeAttribute('aria-busy'); }
     joined = true; lastInput = performance.now();
     if (gameTools) gameTools.hidden = false;
     const name = nameEl.value.trim() || 'Player' + Math.floor(Math.random() * 900 + 100);
@@ -386,7 +364,7 @@
         ws.onopen = () => {
           if (everOpen) { lowMsg = { txt: 'RECONNECTED', t: 2.5 }; }
           everOpen = true; tries = 0; msgEl.style.display = 'none';
-          ws.send(JSON.stringify({ t: 'j', n: name, c: myColor, o: srvOpt, l: lobbyId, tn: /[?&]testntfy\b/.test(location.search) ? 1 : 0, tz: (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return ''; } })() }));
+          ws.send(JSON.stringify({ t: 'j', n: name, c: myColor, o: srvOpt, l: lobbyId, defaultCity: true, tn: /[?&]testntfy\b/.test(location.search) ? 1 : 0, tz: (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return ''; } })() }));
         };
         ws.onmessage = (e) => onMsg(JSON.parse(e.data));
         ws.onclose = (e) => {
@@ -530,7 +508,9 @@
     if (!me.al || !row || myDu || (myBrawl && !bFree(myBrawlSt()))) pred = { mode: 'none' }; // knocked about in a brawl: just show where the game has you
     else if (me.car && row[6]) {
       const [x, y, a, vx, vy, spin, oil, t, up, z, vz, hm] = me.car;
-      const fresh = { t, up: up || 0, x, y, a, vx, vy, spin, oil, drv: true, dead: false, z: z || 0, vz: vz || 0, hm: hm || 0 };
+      const fuel = Number.isFinite(me.car[13]) ? me.car[13] : S.CAR_FUEL_MAX;
+      const steer = Number.isFinite(me.car[14]) ? me.car[14] : 0;
+      const fresh = { t, up: up || 0, x, y, a, vx, vy, spin, oil, fuel, steer, drv: true, dead: false, z: z || 0, vz: vz || 0, hm: hm || 0 };
       for (const i of pending) {
         if (i.j && !S.carAir(map, fresh)) { fresh.vz = S.CAR_JUMP; fresh.z += 0.01; } // a car jump you pressed that the game hasn't seen yet
         S.stepCar(map, fresh, i.k, DT); pushOffCars(fresh, row[6], s);
@@ -886,8 +866,8 @@
     if (e.ctrlKey || e.metaKey || e.altKey) e.preventDefault(); // keep the browser's own shortcuts out of the game where it lets us
     if (menuOpen) { if (e.code === 'KeyM' && !e.repeat) { Audio.toggle(); refreshMenu(); } return; }
     if (e.code === 'KeyG') { e.preventDefault(); setCityMap(true); return; }
-    if (['Equal', 'NumpadAdd'].includes(e.code)) { e.preventDefault(); setCameraZoom(camZoom + 0.1); return; }
-    if (['Minus', 'NumpadSubtract'].includes(e.code)) { e.preventDefault(); setCameraZoom(camZoom - 0.1); return; }
+    if (['Equal', 'NumpadAdd'].includes(e.code)) { e.preventDefault(); setCameraZoom(activeCameraZoom() + 0.1); return; }
+    if (['Minus', 'NumpadSubtract'].includes(e.code)) { e.preventDefault(); setCameraZoom(activeCameraZoom() - 0.1); return; }
     const quickSelect = quickSelectCode(e.code);
     if (quickSelect && !inFight() && !inBrawl()) { e.preventDefault(); if (!e.repeat) act(quickSelect); return; }
     if (KEYMAP[e.code] !== undefined || e.code === 'Enter' || ((inFight() || inBrawl()) && FKEYS[e.code])) e.preventDefault();
@@ -1320,6 +1300,39 @@
     chunks.clear();
     tallList = [];
     for (const b of map.buildings) tallList.push({ kind: 'b', z: b.lv * S.LEVEL, b });
+    if (map.base) {
+      const base = map.base, gate = base.gate;
+      const isGate = (tx, ty) => tx >= gate.x && tx < gate.x + gate.w && ty >= gate.y && ty < gate.y + gate.h;
+      const fencePanel = (ax, ay, bx, by) => tallList.push({ kind: 'barrier', style: 'fence', ax, ay, bx, by, z: 27 });
+      for (let tx = base.x; tx < base.x + base.w; tx++) {
+        if (!isGate(tx, base.y)) fencePanel(tx * TILE, (base.y + 0.5) * TILE, (tx + 1) * TILE, (base.y + 0.5) * TILE);
+        const sy = base.y + base.h - 1;
+        if (!isGate(tx, sy)) fencePanel(tx * TILE, (sy + 0.5) * TILE, (tx + 1) * TILE, (sy + 0.5) * TILE);
+      }
+      for (let ty = base.y; ty < base.y + base.h; ty++) {
+        if (!isGate(base.x, ty)) fencePanel((base.x + 0.5) * TILE, ty * TILE, (base.x + 0.5) * TILE, (ty + 1) * TILE);
+        const sx = base.x + base.w - 1;
+        if (!isGate(sx, ty)) fencePanel((sx + 0.5) * TILE, ty * TILE, (sx + 0.5) * TILE, (ty + 1) * TILE);
+      }
+    }
+    {
+      const seenEdges = new Set(), directions = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+      for (const bridge of map.bridges || []) for (let ty = bridge.y; ty < bridge.y + 2; ty++) for (let tx = bridge.x; tx < bridge.x + 2; tx++) {
+        for (const [dx, dy] of directions) {
+          if (S.tile(map, tx + dx, ty + dy) !== T.WATER) continue;
+          let ax, ay, bx, by;
+          if (dy < 0) { ax = tx * TILE; ay = ty * TILE; bx = (tx + 1) * TILE; by = ay; }
+          else if (dx > 0) { ax = (tx + 1) * TILE; ay = ty * TILE; bx = ax; by = (ty + 1) * TILE; }
+          else if (dy > 0) { ax = tx * TILE; ay = (ty + 1) * TILE; bx = (tx + 1) * TILE; by = ay; }
+          else { ax = tx * TILE; ay = ty * TILE; bx = ax; by = (ty + 1) * TILE; }
+          const edge = [[ax, ay], [bx, by]].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+          const key = edge.map((point) => point.join(',')).join(':');
+          if (seenEdges.has(key)) continue;
+          seenEdges.add(key);
+          tallList.push({ kind: 'barrier', style: 'bridge', ax, ay, bx, by, z: 17 });
+        }
+      }
+    }
     // chop shop doors, drawn on the building's wall when that wall faces the camera
     for (const sh of map.shops || []) {
       const b = map.buildings[sh.b];
@@ -1620,8 +1633,8 @@
             if (sd === 0) g.fillRect(px, py + o, 64, w); else if (sd === 1) g.fillRect(px + 64 - o - w, py, w, 64);
             else if (sd === 2) g.fillRect(px, py + 64 - o - w, 64, w); else g.fillRect(px + o, py, w, 64);
           };
-          rect(0, 9, '#9a978c'); rect(0, 2, '#5d5b54'); rect(7, 2, '#cfccc0'); rect(9, 3, 'rgba(0,0,0,.22)');
-          g.fillStyle = '#6e6b62';
+          rect(0, 9, '#4b5557'); rect(0, 2, '#283236'); rect(7, 2, '#adb5ae'); rect(9, 3, 'rgba(0,0,0,.24)');
+          g.fillStyle = '#687578';
           for (let i = 4; i < 64; i += 15) {
             if (sd === 0) g.fillRect(px + i, py + 1, 4, 7); else if (sd === 2) g.fillRect(px + i, py + 56, 4, 7);
             else if (sd === 1) g.fillRect(px + 56, py + i, 7, 4); else g.fillRect(px + 1, py + i, 7, 4);
@@ -1715,24 +1728,17 @@
     } else if (t === T.FENCE) {
       const near = [tl(tx, ty - 1) === T.FENCE, tl(tx + 1, ty) === T.FENCE, tl(tx, ty + 1) === T.FENCE, tl(tx - 1, ty) === T.FENCE];
       const alongX = near[1] || near[3], alongY = near[0] || near[2];
-      g.fillStyle = '#505644'; g.fillRect(px, py, 64, 64);
-      speck(26, ['rgba(20,25,20,.24)', 'rgba(196,191,153,.12)']);
-      g.fillStyle = 'rgba(0,0,0,.4)';
-      if (alongX) g.fillRect(px, py + 18, 64, 30);
-      if (alongY) g.fillRect(px + 18, py, 30, 64);
-      g.strokeStyle = 'rgba(183,190,157,.52)'; g.lineWidth = 1;
-      if (alongX) {
-        for (let x = -2; x < 72; x += 9) { g.beginPath(); g.moveTo(px + x, py + 21); g.lineTo(px + x + 14, py + 45); g.moveTo(px + x, py + 45); g.lineTo(px + x + 14, py + 21); g.stroke(); }
-        g.fillStyle = '#303631'; g.fillRect(px, py + 18, 64, 4); g.fillRect(px, py + 44, 64, 4);
-        g.fillStyle = '#a7a58f'; g.fillRect(px, py + 18, 64, 1.5); g.fillRect(px, py + 44, 64, 1.5);
-      }
-      if (alongY) {
-        for (let y = -2; y < 72; y += 9) { g.beginPath(); g.moveTo(px + 21, py + y); g.lineTo(px + 45, py + y + 14); g.moveTo(px + 45, py + y); g.lineTo(px + 21, py + y + 14); g.stroke(); }
-        g.fillStyle = '#303631'; g.fillRect(px + 18, py, 4, 64); g.fillRect(px + 44, py, 4, 64);
-        g.fillStyle = '#a7a58f'; g.fillRect(px + 18, py, 1.5, 64); g.fillRect(px + 44, py, 1.5, 64);
-      }
-      g.fillStyle = '#252a26';
-      for (const [ox, oy] of [[3, 3], [57, 3], [3, 57], [57, 57]]) g.fillRect(px + ox, py + oy, 4, 4);
+      g.fillStyle = '#414a43'; g.fillRect(px, py, 64, 64);
+      speck(22, ['rgba(20,25,20,.22)', 'rgba(196,191,153,.1)']);
+      // Flat footing on the ground; the raised modular mesh is drawn from the same projected geometry as the buildings.
+      g.fillStyle = '#252e2b';
+      if (alongX) g.fillRect(px, py + 27, 64, 10);
+      if (alongY) g.fillRect(px + 27, py, 10, 64);
+      g.fillStyle = '#808779';
+      if (alongX) { g.fillRect(px, py + 28, 64, 1.5); g.fillRect(px, py + 35, 64, 1.2); }
+      if (alongY) { g.fillRect(px + 28, py, 1.5, 64); g.fillRect(px + 35, py, 1.2, 64); }
+      g.fillStyle = '#343c39';
+      for (const [ox, oy] of [[4, 4], [56, 4], [4, 56], [56, 56]]) g.fillRect(px + ox, py + oy, 4, 4);
     } else if (t === T.WATER) {
       // water by depth: bright turquoise over the shallows by the shore, down to deep navy out in the open,
       // smoothly (8 px steps, blended between tile centres)
@@ -4152,7 +4158,7 @@
     for (const r of src.C) {
       const o = a.Cm.get(r[0]);
       if (!o || !b) { C.push(r); continue; }
-      C.push([r[0], r[1], r[2], lerp(o[3], r[3], t), lerp(o[4], r[4], t), lerpA(o[5], r[5], t), r[6], r[7], r[8], r[9], r[10], r[11] || 0, lerp(o[12] || 0, r[12] || 0, t), lerpA(o[13] || 0, r[13] || 0, t), Array.isArray(r[14]) ? r[14] : []]);
+      C.push([r[0], r[1], r[2], lerp(o[3], r[3], t), lerp(o[4], r[4], t), lerpA(o[5], r[5], t), r[6], r[7], r[8], r[9], r[10], r[11] || 0, lerp(o[12] || 0, r[12] || 0, t), lerpA(o[13] || 0, r[13] || 0, t), Array.isArray(r[14]) ? r[14] : [], lerp(o[15] == null ? S.CAR_FUEL_MAX : o[15], r[15] == null ? S.CAR_FUEL_MAX : r[15], t), lerp(o[16] || 0, r[16] || 0, t)]);
     }
     for (const r of src.PR) {
       const o = a.Rm.get(r[0]);
@@ -4434,13 +4440,22 @@
     const view = interp() || snaps[snaps.length - 1] || { P: [], N: [] };
     const ownRow = (view.P || []).find((r) => r[0] === myId), origin = myPos() || (ownRow ? { x: ownRow[1], y: ownRow[2] } : null);
     const story = me && me.story, mission = story && S.STORY.missions[story.mission];
+    const shopLabels = new Map();
+    for (const shop of map.shops || []) {
+      marker(shop.x, shop.y, '#ff9255', 8);
+      const label = { x: shop.x, y: shop.y, label: tr('CHOP SHOP'), color: '#ff9255', priority: 2 };
+      annotations.push(label); shopLabels.set(shop, label);
+    }
     if (story && story.status === 'active' && mission) {
       if (mission.target === 'safehouse' && map.storySafehouse) target(map.storySafehouse.x, map.storySafehouse.y, tr('SAFEHOUSE'));
       else if (mission.target === 'chop-shop') {
         const shops = map.shops || [];
         let nearest = null;
         if (origin) for (const shop of shops) if (!nearest || Math.hypot(shop.x - origin.x, shop.y - origin.y) < Math.hypot(nearest.x - origin.x, nearest.y - origin.y)) nearest = shop;
-        for (const shop of shops) target(shop.x, shop.y, tr('CHOP SHOP'), shop === nearest || !nearest);
+        for (const shop of shops) {
+          target(shop.x, shop.y, tr('CHOP SHOP'), false);
+          if (shop === nearest && shopLabels.has(shop)) shopLabels.get(shop).priority = 0;
+        }
       } else if (mission.target === 'crew') {
         const crew = (view.N || []).filter((n) => (n[4] & 8) && !(n[4] & 16) && !n[6]);
         let nearest = null;
@@ -4601,18 +4616,35 @@
   const savedCamZoom = parseFloat(store.get('cc_cam_zoom'));
   let camZoom = clamp(Number.isFinite(savedCamZoom) ? savedCamZoom : CAM_ZOOM_DEFAULT, CAM_ZOOM_MIN, CAM_ZOOM_MAX);
   const zoomValueEl = document.getElementById('zoom-value');
-  function setCameraZoom(value) {
-    camZoom = clamp(value, CAM_ZOOM_MIN, CAM_ZOOM_MAX);
-    store.set('cc_cam_zoom', camZoom.toFixed(2));
-    if (zoomValueEl) zoomValueEl.textContent = `${Math.round(camZoom * 100)}%`;
+  const touchDisplay = () => ('ontouchstart' in window) || (navigator.maxTouchPoints || 0) > 0;
+  const cameraLandscape = () => { const view = viewportSize(); return view.width > view.height; };
+  const cameraZoomOffset = () => touchDisplay() && cameraLandscape() ? 0.2 : 0;
+  const activeCameraZoom = () => clamp(camZoom + cameraZoomOffset(), CAM_ZOOM_MIN, CAM_ZOOM_MAX);
+  function updateCameraZoomUI() {
+    if (zoomValueEl) zoomValueEl.textContent = `${Math.round(activeCameraZoom() * 100)}%`;
   }
-  setCameraZoom(camZoom);
+  let lastActiveCameraZoom = activeCameraZoom(), cameraZoomSnap = false;
+  function cameraViewportChanged() {
+    const next = activeCameraZoom();
+    if (Math.abs(next - lastActiveCameraZoom) > 0.001) { lastActiveCameraZoom = next; cameraZoomSnap = true; }
+    updateCameraZoomUI();
+  }
+  addEventListener('resize', cameraViewportChanged, { passive: true });
+  addEventListener('orientationchange', () => requestAnimationFrame(cameraViewportChanged), { passive: true });
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', cameraViewportChanged, { passive: true });
+  function setCameraZoom(value) {
+    camZoom = clamp(value - cameraZoomOffset(), CAM_ZOOM_MIN, CAM_ZOOM_MAX);
+    store.set('cc_cam_zoom', camZoom.toFixed(2));
+    lastActiveCameraZoom = activeCameraZoom();
+    updateCameraZoomUI();
+  }
+  updateCameraZoomUI();
   const zoomInButton = document.getElementById('zoom-in'), zoomOutButton = document.getElementById('zoom-out');
-  if (zoomInButton) zoomInButton.onclick = () => setCameraZoom(camZoom + 0.1);
-  if (zoomOutButton) zoomOutButton.onclick = () => setCameraZoom(camZoom - 0.1);
+  if (zoomInButton) zoomInButton.onclick = () => setCameraZoom(activeCameraZoom() + 0.1);
+  if (zoomOutButton) zoomOutButton.onclick = () => setCameraZoom(activeCameraZoom() - 0.1);
   cv.addEventListener('wheel', (e) => {
     if (!joined || cityMapOpen || menuOpen) return;
-    e.preventDefault(); setCameraZoom(camZoom + (e.deltaY < 0 ? 0.06 : -0.06));
+    e.preventDefault(); setCameraZoom(activeCameraZoom() + (e.deltaY < 0 ? 0.06 : -0.06));
   }, { passive: false });
   let camLook = { x: 0, y: 0 };
   function proj(x, y, z) {
@@ -4771,8 +4803,10 @@
     else if (deathCam) { fx = deathCam.x; fy = deathCam.y; }
     else { fx = cam.x || map.w * TILE / 2; fy = cam.y || map.h * TILE / 2; }
     const inHeli = pred.mode === 'car' && pred.c.t === S.HELI && pred.c.z > 20;
-    const targetH = (inHeli ? 1250 : myBrawl ? 390 : 560 + clamp(speed / 520, 0, 1) * 380) / camZoom;
-    cam.h += (targetH - cam.h) * (1 - Math.exp(-dt * 2));
+    const cameraZoom = activeCameraZoom();
+    const targetH = (inHeli ? 1250 : myBrawl ? 390 : 560 + clamp(speed / 520, 0, 1) * 380) / cameraZoom;
+    if (cameraZoomSnap) { cam.h = targetH; cameraZoomSnap = false; }
+    else cam.h += (targetH - cam.h) * (1 - Math.exp(-dt * 2));
     camLook.x += (vx * 0.35 - camLook.x) * (1 - Math.exp(-dt * 3));
     camLook.y += (vy * 0.35 - camLook.y) * (1 - Math.exp(-dt * 3));
     if (!cam.x) { cam.x = fx; cam.y = fy; }
@@ -5706,6 +5740,135 @@
     ctx.lineWidth = Math.max(1, size * 0.18); ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.strokeText(type.symbol, label[0], label[1]);
     ctx.fillStyle = '#fff'; ctx.fillText(type.symbol, label[0], label[1]); ctx.restore();
   }
+  function drawProjectedBarrier(barrier) {
+    const { ax, ay, bx, by, z, style } = barrier;
+    const point = (t, height) => proj(ax + (bx - ax) * t, ay + (by - ay) * t, height);
+    const quad = (t0, z0, t1, z1, color, alpha = 1) => {
+      const pts = [point(t0, z0), point(t1, z0), point(t1, z1), point(t0, z1)];
+      ctx.save(); ctx.globalAlpha = alpha; ctx.fillStyle = tint(color); ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+      ctx.closePath(); ctx.fill(); ctx.restore();
+    };
+    const line = (t0, z0, t1, z1, color, width = 1.5, dash = null) => {
+      const a = point(t0, z0), b = point(t1, z1);
+      ctx.strokeStyle = tint(color); ctx.lineWidth = Math.max(1, cam.ppu * width); ctx.lineCap = 'square';
+      ctx.setLineDash(dash ? dash.map((n) => Math.max(1, cam.ppu * n)) : []);
+      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); ctx.setLineDash([]); ctx.lineCap = 'butt';
+    };
+    if (style === 'fence') {
+      quad(0, 0, 1, z, '#34413d', 0.38);
+      quad(0, 0, 1, 2.8, '#4d5750');
+      line(0, 3, 1, 3, '#222a28', 3.2); line(0, 3.8, 1, 3.8, '#a0a88e', 1.1);
+      line(0, z * 0.48, 1, z * 0.48, '#3a4540', 2.2);
+      line(0, z - 2.2, 1, z - 2.2, '#252e2c', 3.2); line(0, z - 1.4, 1, z - 1.4, '#b1b59a', 1.1);
+      for (let t = 0.08; t < 0.96; t += 0.22) {
+        line(t, 4, Math.min(1, t + 0.22), z - 3, '#9aa38e', 0.9);
+        line(t, z - 3, Math.min(1, t + 0.22), 4, '#9aa38e', 0.9);
+      }
+      for (const t of [0, 1]) {
+        line(t, 0, t, z + 1.5, '#202826', 5.2);
+        line(t, 1, t, z - 1, '#a5ab93', 1.25);
+        line(t, z - 3, t, z + 2, '#d0ad45', 1.1);
+      }
+    } else {
+      quad(0, 0, 1, 5.5, '#454d50');
+      line(0, 2, 1, 2, '#242d31', 2.8);
+      line(0, 6.5, 1, 6.5, '#2d373a', 3.2);
+      line(0, 7.3, 1, 7.3, '#a7b0ad', 1.1);
+      line(0, 12, 1, 12, '#2b3538', 2.5);
+      line(0, 12.8, 1, 12.8, '#9ca7a4', 1.1);
+      line(0, z - 1, 1, z - 1, '#283235', 3.1);
+      line(0, z - 0.3, 1, z - 0.3, '#d0ad45', 1.25, [7, 6]);
+      for (const t of [0, 0.5, 1]) {
+        line(t, 0, t, z + 1, '#252e31', 4.5);
+        line(t, 6, t, z - 1, '#a7b0ad', 1.2);
+      }
+    }
+  }
+  function drawProjectedHangar(b) {
+    const x0 = b.x * TILE, y0 = b.y * TILE, x1 = (b.x + b.w) * TILE, y1 = (b.y + b.h) * TILE;
+    const eave = Math.min(38, b.lv * S.LEVEL - 12), ridge = b.lv * S.LEVEL, midX = (x0 + x1) / 2, midY = (y0 + y1) / 2;
+    const axis = b.ridgeAxis || 'x', doorSide = b.doorSide || 'south';
+    const point = (x, y, z) => proj(x, y, z);
+    const polygon = (points, color, edge = null) => {
+      const screen = points.map(([x, y, z]) => point(x, y, z));
+      ctx.fillStyle = tint(color); ctx.beginPath(); ctx.moveTo(screen[0][0], screen[0][1]);
+      for (let i = 1; i < screen.length; i++) ctx.lineTo(screen[i][0], screen[i][1]);
+      ctx.closePath(); ctx.fill();
+      if (edge) { ctx.strokeStyle = tint(edge); ctx.lineWidth = Math.max(1, cam.ppu * 1.8); ctx.stroke(); }
+    };
+    const line3 = (a, c, color, width = 1.4) => {
+      const p = point(a[0], a[1], a[2]), q = point(c[0], c[1], c[2]);
+      ctx.strokeStyle = tint(color); ctx.lineWidth = Math.max(1, cam.ppu * width); ctx.lineCap = 'square';
+      ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); ctx.lineCap = 'butt';
+    };
+    const drawWall = (ax, ay, bx, by, face, light, gableApex = null) => {
+      const col = shade('#78837e', Math.min(0.18, light - 1));
+      polygon([[ax, ay, 0], [bx, by, 0], [bx, by, eave], [ax, ay, eave]], col, '#293438');
+      const length = Math.hypot(bx - ax, by - ay), panels = Math.max(3, Math.floor(length / 38));
+      for (let i = 1; i < panels; i++) {
+        const u = i / panels, wx = ax + (bx - ax) * u, wy = ay + (by - ay) * u;
+        line3([wx, wy, 2], [wx, wy, eave - 2], '#465450', 1.2);
+      }
+      for (const z of [5, eave - 3]) line3([ax, ay, z], [bx, by, z], z < 8 ? '#303a3b' : '#9ca79c', z < 8 ? 1.4 : 1.1);
+      if (gableApex) {
+        polygon([[ax, ay, eave], [bx, by, eave], [gableApex[0], gableApex[1], gableApex[2]]], col, '#293438');
+        line3([ax, ay, eave], gableApex, '#56625d', 1.2);
+        line3([bx, by, eave], gableApex, '#56625d', 1.2);
+      }
+      if (doorSide === face) {
+        const tHalf = Math.min(0.31, 190 / Math.max(1, length)), t0 = 0.5 - tHalf, t1 = 0.5 + tHalf, doorH = Math.min(29, eave - 5);
+        const at = (u, z) => [ax + (bx - ax) * u, ay + (by - ay) * u, z];
+        polygon([at(t0, 0), at(t1, 0), at(t1, doorH), at(t0, doorH)], '#29343a', '#d0ad45');
+        for (let z = 4; z < doorH - 1; z += 4) line3(at(t0, z), at(t1, z), '#657175', 1.1);
+        const center = at(0.5, doorH * 0.52), mark = point(center[0], center[1], center[2]);
+        ctx.fillStyle = '#d0ad45'; ctx.fillRect(mark[0] - Math.max(1, cam.ppu * 2), mark[1] - Math.max(1, cam.ppu * 2), Math.max(2, cam.ppu * 4), Math.max(2, cam.ppu * 4));
+      }
+    };
+
+    if (axis === 'x') {
+      if (cam.y < y0) drawWall(x0, y0, x1, y0, 'north', wallLight(0, -1));
+      if (cam.y > y1) drawWall(x1, y1, x0, y1, 'south', wallLight(0, 1));
+      if (cam.x < x0) drawWall(x0, y1, x0, y0, 'west', wallLight(-1, 0), [x0, midY, ridge]);
+      if (cam.x > x1) drawWall(x1, y0, x1, y1, 'east', wallLight(1, 0), [x1, midY, ridge]);
+      polygon([[x0, y0, eave], [x1, y0, eave], [x1, midY, ridge], [x0, midY, ridge]], '#687478', '#293438');
+      polygon([[x0, midY, ridge], [x1, midY, ridge], [x1, y1, eave], [x0, y1, eave]], '#515f62', '#293438');
+      const ribCount = Math.max(8, Math.floor((x1 - x0) / 26));
+      for (let i = 1; i < ribCount; i++) {
+        const x = x0 + (x1 - x0) * i / ribCount;
+        line3([x, y0, eave], [x, midY, ridge], i % 2 ? '#9da9a8' : '#3b494e', 1.15);
+        line3([x, midY, ridge], [x, y1, eave], i % 2 ? '#899696' : '#364348', 1.15);
+      }
+      line3([x0, midY, ridge + 1.4], [x1, midY, ridge + 1.4], '#c0c5b7', 2.2);
+      line3([x0, y0, eave], [x1, y0, eave], '#252f33', 1.8);
+      line3([x0, y1, eave], [x1, y1, eave], '#252f33', 1.8);
+    } else {
+      if (cam.x < x0) drawWall(x0, y1, x0, y0, 'west', wallLight(-1, 0));
+      if (cam.x > x1) drawWall(x1, y0, x1, y1, 'east', wallLight(1, 0));
+      if (cam.y < y0) drawWall(x0, y0, x1, y0, 'north', wallLight(0, -1), [midX, y0, ridge]);
+      if (cam.y > y1) drawWall(x1, y1, x0, y1, 'south', wallLight(0, 1), [midX, y1, ridge]);
+      polygon([[x0, y0, eave], [x0, y1, eave], [midX, y1, ridge], [midX, y0, ridge]], '#687478', '#293438');
+      polygon([[midX, y0, ridge], [midX, y1, ridge], [x1, y1, eave], [x1, y0, eave]], '#515f62', '#293438');
+      const ribCount = Math.max(8, Math.floor((y1 - y0) / 26));
+      for (let i = 1; i < ribCount; i++) {
+        const y = y0 + (y1 - y0) * i / ribCount;
+        line3([x0, y, eave], [midX, y, ridge], i % 2 ? '#9da9a8' : '#3b494e', 1.15);
+        line3([midX, y, ridge], [x1, y, eave], i % 2 ? '#899696' : '#364348', 1.15);
+      }
+      line3([midX, y0, ridge + 1.4], [midX, y1, ridge + 1.4], '#c0c5b7', 2.2);
+      line3([x0, y0, eave], [x0, y1, eave], '#252f33', 1.8);
+      line3([x1, y0, eave], [x1, y1, eave], '#252f33', 1.8);
+    }
+    // An angular warning chevron over the garage door reads cleanly at the same scale as the city facades.
+    const doorVisible = doorSide === 'north' ? cam.y < y0 : doorSide === 'south' ? cam.y > y1 : doorSide === 'west' ? cam.x < x0 : cam.x > x1;
+    if (doorVisible) {
+      const doorCenter = doorSide === 'north' ? [midX, y0, 13] : doorSide === 'south' ? [midX, y1, 13]
+        : doorSide === 'west' ? [x0, midY, 13] : [x1, midY, 13];
+      const sign = point(doorCenter[0], doorCenter[1], doorCenter[2]);
+      ctx.fillStyle = tint('#d0ad45'); ctx.beginPath(); ctx.moveTo(sign[0] - 5 * cam.ppu, sign[1]);
+      ctx.lineTo(sign[0], sign[1] - 4 * cam.ppu); ctx.lineTo(sign[0] + 5 * cam.ppu, sign[1]); ctx.lineTo(sign[0], sign[1] + 4 * cam.ppu); ctx.closePath(); ctx.fill();
+    }
+  }
   function drawTall() {
     const hw = W / 2, hh = H / 2;
     const onScreen = (ax, ay, bx, by) => !(bx < 0 || by < 0 || ax > W || ay > H);
@@ -5715,7 +5878,11 @@
       let d;
       if (it.kind === 't') d = Math.hypot(it.t.x - cam.x, it.t.y - cam.y) - it.t.r;
       else if (it.kind === 'l') { if (Math.abs(it.l.x - cam.x) > 1800 || Math.abs(it.l.y - cam.y) > 1300) continue; d = Math.hypot(it.l.x - cam.x, it.l.y - cam.y); }
-      else {
+      else if (it.kind === 'barrier') {
+        const mx = (it.ax + it.bx) / 2, my = (it.ay + it.by) / 2;
+        if (Math.abs(mx - cam.x) > 2600 || Math.abs(my - cam.y) > 2000) continue;
+        d = Math.hypot(mx - cam.x, my - cam.y);
+      } else {
         const b = it.b, x0 = b.x * TILE, y0 = b.y * TILE, x1 = x0 + b.w * TILE, y1 = y0 + b.h * TILE;
         if (x1 < cam.x - 2600 || x0 > cam.x + 2600 || y1 < cam.y - 1800 || y0 > cam.y + 1800) continue;
         d = Math.hypot(Math.max(x0 - cam.x, 0, cam.x - x1), Math.max(y0 - cam.y, 0, cam.y - y1));
@@ -5758,11 +5925,13 @@
         }
         continue;
       }
+      if (it.kind === 'barrier') { drawProjectedBarrier(it); continue; }
       const b = it.b, z = it.z;
       const x0 = b.x * TILE, y0 = b.y * TILE, x1 = (b.x + b.w) * TILE, y1 = (b.y + b.h) * TILE;
       const [ga, gb] = proj(x0, y0, 0), [gc, gd] = proj(x1, y1, 0);
       const [ra, rb] = proj(x0, y0, z), [rc, rd] = proj(x1, y1, z);
       if (!onScreen(Math.min(ga, ra), Math.min(gb, rb), Math.max(gc, rc), Math.max(gd, rd))) continue;
+      if (b.use === 'hangar') { drawProjectedHangar(b); continue; }
       const pal = ROOFS[b.st];
       const walls = [];
       if (cam.x < x0) walls.push([x0, y1, x0, y0, wallLight(-1, 0), 0]);
@@ -6346,6 +6515,15 @@
       if (me.car && me.car[8]) {
         const ups = S.UP_NAMES.filter(([b]) => me.car[8] & b).map(([, n]) => n);
         if (ups.length) { txt(ups.join(' · '), rx, iy, 15 * u, '#ff9c2b', 'right'); iy += 22 * u; }
+      }
+      if (me.car) {
+        const fuel = clamp(Number.isFinite(me.car[13]) ? me.car[13] : S.CAR_FUEL_MAX, 0, S.CAR_FUEL_MAX);
+        const color = fuel <= 15 ? '#ff5959' : fuel <= 35 ? '#ffd21f' : '#8be0a2';
+        txt(`${tr('FUEL')} ${Math.ceil(fuel)}%`, rx, iy + 5 * u, 13 * u, color, 'right');
+        const barW = 100 * u, barH = 5 * u, barX = rx - barW, barY = iy + 15 * u;
+        ctx.fillStyle = 'rgba(0,0,0,.7)'; ctx.fillRect(barX, barY, barW, barH);
+        ctx.fillStyle = color; ctx.fillRect(barX, barY, barW * fuel / S.CAR_FUEL_MAX, barH);
+        iy += 28 * u;
       }
       if (me.q) { txt(`DOUBLE DAMAGE ${me.q}`, rx, iy, 16 * u, '#ff4b4b', 'right'); iy += 22 * u; }
       if (me.iv) { txt(`INVISIBLE ${me.iv}`, rx, iy, 16 * u, '#9fd8ff', 'right'); iy += 22 * u; }

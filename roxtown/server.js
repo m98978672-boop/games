@@ -54,9 +54,9 @@ persistWorld(true);
 setInterval(() => persistWorld(), 15000).unref();
 process.on('exit', () => persistWorld(true));
 const humans = () => [...game.players.values()].filter((p) => !p.bot).length;
-// Who picks the city is settled on the start screen: each open start screen checks in with GET /city every second or
-// so, and while nobody is playing the one that has been waiting longest is the host. Everyone else sees the host's
-// choices, locked, and whoever hits the streets first builds the host's city.
+// Start screens check in with GET /city so they can report whether a city is active. The one-button client does not
+// negotiate map selectors: its first join uses this server's configured defaults. Older clients may still submit
+// explicit city options, and those are kept for compatibility.
 const lobby = new Map(); // start-screen id -> { since, seen, n, o }
 const cleanOpts = (o) => ({ ms: Math.max(0, Math.min(2, o.ms | 0)), is: Math.max(0, Math.min(2, o.is | 0)), b: Math.max(0, Math.min(8, o.b | 0)), k: Math.max(1, Math.min(5, o.k | 0 || 3)) });
 function lobbyHost() {
@@ -68,11 +68,12 @@ function lobbyHost() {
   }
   return best;
 }
-function cityFor(o, lid) {
+function cityFor(o, lid, useServerDefaults = false) {
   const h = lobbyHost();
   if (lid) lobby.delete(lid);
-  if (!o || humans() > 0) return;
-  const { ms, is, b, k } = cleanOpts(h && h.id !== lid ? h.e.o : o); // someone else is hosting from the start screen: their city
+  if ((!o && !useServerDefaults) || humans() > 0) return;
+  const requested = useServerDefaults ? { ms: BASE.mapSize, is: BASE.islands, b: BASE.bots, k: 3 } : h && h.id !== lid ? h.e.o : o;
+  const { ms, is, b, k } = cleanOpts(requested); // modern one-button clients use server defaults; legacy lobbies keep their selected city
   if (ms !== game.map.size || is !== game.map.islands) game = S.createGame({ ...BASE, seed: 0, mapSize: ms, islands: is, bots: b, wallDamage: [] });
   game.setBots(b); game.setSkill(k);
   persistWorld();
@@ -320,7 +321,7 @@ wss.on('connection', (ws, req) => {
       if (m.t !== 'j') return;
       if (m.tn) playAlert(m.n, true); // ?testntfy on the address: alert now, no waiting
       else if (humans() === 0 && !m.carry) playAlert(m.n);
-      cityFor(m.o, m.l);
+      cityFor(m.o, m.l, m.defaultCity === true);
       conn = game.connect(LAG ? (s) => setTimeout(() => out(s), LAG) : out);
       play = { t0: Date.now(), n: String(m.n || '').slice(0, 16), dev: device(req && req.headers['user-agent']), tz: String(m.tz || '').slice(0, 40), peak: humans() + 1, conn };
       openPlays.add(play);

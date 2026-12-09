@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>37-й микрорайон — карта</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#e8ece7}
+.map{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(100vw,166.6667vh);height:min(100vh,57.6923vw);overflow:hidden}
+#base{position:absolute;left:0;top:-23.333333%;width:100%;height:auto;display:block;z-index:1}
+.marker{position:absolute;z-index:2;display:flex;align-items:center;gap:6px;transform:translate(-50%,-50%);pointer-events:none;font:700 13px/1.15 Arial,sans-serif}
+.dot{width:29px;height:29px;flex:0 0 29px;border:2px solid #fff;border-radius:50%;display:grid;place-items:center;color:white;box-shadow:0 2px 7px #0006;font-size:13px}
+.label{padding:5px 7px;border-radius:6px;background:#fff;box-shadow:0 2px 7px #0005;color:#17262d;white-space:nowrap}
+.m1 .dot{background:#c7463f}.m2 .dot{background:#168a68}.m3 .dot,.m4 .dot{background:#2876be}.m5 .dot{background:#7550a4}
+.m1{flex-direction:row-reverse;transform:translate(-100%,-50%)}
+.m2{transform:translate(0,-50%)}
+</style>
+</head>
+<body>
+<main class="map" id="map" aria-label="Карта 37-го микрорайона Волжского">
+<img id="base" alt="Карта Яндекса — 37-й микрорайон Волжского" src="https://static-maps.yandex.ru/1.x/?api_key=01931952-3aef-4eba-951a-8afd26933ad6&amp;theme=light&amp;lang=en_US&amp;size=520%2C440&amp;l=map&amp;z=16&amp;ll=44.827200%2C48.754500&amp;lg=0&amp;cr=0&amp;signature=-beE-j1UJT40f8VhxhlAGbguQDhi_IChTXtwwV5F8h8=" onerror="this.alt='Карта не загрузилась';this.style.display='none'">
+</main>
+<script>
+const center={lon:44.8272,lat:48.7545},zoom=16,fullWidth=520,fullHeight=440,cropTop=70,viewHeight=300;
+function merc(lon,lat){const s=Math.sin(lat*Math.PI/180),k=256*Math.pow(2,zoom);return{x:(lon+180)/360*k,y:(.5-Math.log((1+s)/(1-s))/(4*Math.PI))*k}}
+function marker(cls,title,n,lon,lat,anchor='center'){
+ const p=merc(lon,lat),c=merc(center.lon,center.lat),x=(fullWidth/2+p.x-c.x)/fullWidth*100,y=(fullHeight/2+p.y-c.y-cropTop)/viewHeight*100;
+ const el=document.createElement('div');el.className='marker '+cls;el.style.left=anchor==='left'?`calc(${x}% - 14.5px)`:anchor==='right'?`calc(${x}% + 14.5px)`:`${x}%`;el.style.top=y+'%';
+ el.innerHTML=`<span class="dot">${n}</span><span class="label">${title}</span>`;document.getElementById('map').appendChild(el)
+}
+marker('m1','Школа № 5','1',44.831781,48.754139,'right');
+marker('m2','ФОК «Русь»','2',44.822156,48.756132,'left');
+marker('m3','Остановка «37-й микрорайон»','3',44.8246743,48.7528601);
+marker('m4','Остановка у ФОК','4',44.8226322,48.7546632,'left');
+marker('m5','МедЛАВТ','5',44.824181,48.753795);
+</script>
+</body>
+</html>
