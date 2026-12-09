@@ -979,7 +979,7 @@ const I18N = (() => {
     ['Delivery yard reached — stop here and the cargo will unload automatically', 'Вы прибыли к месту доставки. Остановитесь — груз разгрузится автоматически.'],
     ['Delivery completed automatically.', 'Доставка завершена автоматически.'],
     ['Stopped at the junction — pick your road', 'Остановились на перекрёстке — выберите дорогу'],
-    ['Leaving {place}: pick your road', 'Выезд из {place}: выберите дорогу'], ['Through {place}: pick your road', 'Через {place}: выберите дорогу'],
+    ['Leaving {place}: pick your road', 'Выбор дороги · {place}'], ['Through {place}: pick your road', 'Через {place}: выберите дорогу'],
     ['{place} ahead: pick your road', 'Впереди {place}: выберите дорогу'],
     ['· shortest first · fuel and service estimates', '· сначала короткие · оценка топлива и обслуживания'],
     ['· free drive', '· свободная поездка'], ['to {place}', 'в сторону {place}'], ['km to {place}', 'км до {place}'],

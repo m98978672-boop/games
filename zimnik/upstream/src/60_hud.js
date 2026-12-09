@@ -43,7 +43,8 @@ function truckStats(id, cfg) {
 class Hud {
   constructor(G) {
     this.G = G; const $ = id => document.getElementById(id); this.$ = $;
-    this.root = $('hud'); this.ov = $('ov'); this.gc = $('gc'); this.toastBox = $('toasts'); this.gar = $('garage');
+    this.app = $('app'); this.root = $('hud'); this.ov = $('ov'); this.gc = $('gc'); this.toastBox = $('toasts'); this.gar = $('garage');
+    $('fork').addEventListener('scroll', () => this.updateForkHint(), { passive: true });
     this.input = { throttle: 0, brake: 0 }; this.touchIn = { throttle: 0, brake: 0 }; this.keys = {};
     this.pedal($('pGas'), 'throttle'); this.pedal($('pBrake'), 'brake');
     const tap = (id, fn) => $(id).addEventListener('pointerdown', e => { e.preventDefault(); G.sound.init(); if (G.state === 'drive') fn(); });
@@ -75,6 +76,7 @@ gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.gc.width = Math.max(1, Math.round(this.gc.offsetWidth * dpr)); this.gc.height = Math.max(1, Math.round(this.gc.offsetHeight * dpr));
     this.gKey = ''; if (this.knob) this.knob.resize(u);
+    this.updateForkHint();
     if (wasPortrait === false && VIEW.portrait && this.G.state === 'drive' && !this.G.mapOpen) this.G.pause();
   }
   pedal(el, k) {
@@ -217,14 +219,24 @@ gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1
   // ---------- junction card ----------
   showFork(card) {
     const box = this.$('forkOpts');
-    box.innerHTML = card.opts.map(o => '<button class="fo ' + (o.secret ? 'secret ' : '') + (o.target ? 'target ' : '') + (o.best ? 'best' : '') + '" data-id="' + o.id + '"><em>' + o.km + '</em><b>' + o.name + '</b>' + (o.best ? '<i>shortest</i>' : '') + '<span>' + o.toward + (o.traits ? ' · ' + o.traits : '') + '</span>' +
-      (o.target ? '<span style="color:#a8321f;font-weight:700">● ' + o.targetText + '</span>' : '') + (o.fuel ? '<span>' + o.fuel + '</span>' : '') + (o.service ? '<span style="color:#477345;font-weight:700">Services: ' + o.service + '</span>' : '') + (o.warn ? '<span style="color:#9a3b22;font-weight:700">⚠ ' + o.warn + '</span>' : '') + '</button>').join('');
+    box.innerHTML = card.opts.map(o => '<button class="fo ' + (o.secret ? 'secret ' : '') + (o.target ? 'target ' : '') + (o.best ? 'best' : '') + '" data-id="' + o.id + '"><em>' + o.km + '</em><b>' + o.name + '</b>' + (o.best ? '<i>shortest</i>' : '') + '<span><span class="fo-dir">' + o.toward + '</span>' + (o.traits ? ' · ' + o.traits : '') + '</span>' +
+      (o.target ? '<span style="color:#a8321f;font-weight:700">● ' + o.targetText + '</span>' : '') + (o.fuel ? '<span>' + o.fuel + '</span>' : '') + (o.service ? '<span style="color:#477345;font-weight:700"><span class="fo-label">Services:</span> ' + o.service + '</span>' : '') + (o.warn ? '<span style="color:#9a3b22;font-weight:700">⚠ ' + o.warn + '</span>' : '') + '</button>').join('');
     // Select on click, not pointerdown: touch can then drag over a card to scroll the fork without choosing it.
     box.querySelectorAll('.fo').forEach(b => b.addEventListener('click', e => { e.preventDefault(); this.G.chooseRoad(b.dataset.id); }));
     this.$('forkTtl').textContent = card.title; this.$('forkSub').textContent = card.sub || '';
-    this.$('fork').hidden = false;
+    const fork = this.$('fork'); fork.classList.remove('has-overflow', 'at-bottom'); fork.scrollTop = 0;
+    this.app.classList.add('fork-open');
+    this.app.classList.toggle('fork-waiting', !!this.G.forkHold);
+    fork.hidden = false; this.updateForkHint();
   }
-  hideFork() { this.$('fork').hidden = true; }
+  updateForkHint() {
+    const fork = this.$('fork'); if (fork.hidden) return;
+    const over = fork.scrollHeight > fork.clientHeight + 2;
+    fork.classList.toggle('has-overflow', over);
+    fork.classList.toggle('at-bottom', over && fork.scrollTop + fork.clientHeight >= fork.scrollHeight - 2);
+  }
+  setForkWaiting(waiting) { this.app.classList.toggle('fork-waiting', !!waiting && !this.$('fork').hidden); this.updateForkHint(); }
+  hideFork() { const fork = this.$('fork'); fork.hidden = true; fork.classList.remove('has-overflow', 'at-bottom'); this.app.classList.remove('fork-open', 'fork-waiting'); }
   // ---------- screens ----------
   show(which) {
     this.root.hidden = which !== 'drive'; this.gar.hidden = which !== 'garage';
