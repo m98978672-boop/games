@@ -86,6 +86,11 @@ const runtimeLogs = catalog.games.flatMap((game) => (game.files || [])
   .filter((file) => /(^|\/)(errors|plays)\.log$/i.test(file.path))
   .map((file) => `${game.gameId}/${file.path}`));
 ok(runtimeLogs.length === 0, 'runtime server logs are excluded from torrent manifests');
+const localStateFiles = catalog.games.flatMap((game) => (game.files || [])
+  .filter((file) => /(^|\/)__pycache__(\/|$)/i.test(file.path)
+    || /(^|\/)(?:errors-browser\.jsonl|errors-seen\.json|log-key\.txt|error-alert-topic\.txt|leaderboard\.json[^/]*|world-save\.json[^/]*)$/i.test(file.path))
+  .map((file) => `${game.gameId}/${file.path}`));
+ok(localStateFiles.length === 0, 'credentials, save data, browser-error state and Python caches are excluded from torrent manifests');
 
 // ------------------------------------- 2. Куски читаются и совпадают
 console.log('\n[куски]');
