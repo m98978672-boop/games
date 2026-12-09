@@ -4,7 +4,7 @@
 // the junction is cut off and the chosen road is appended. Everything that caches terrain (physics ground, terrain
 // chunks) looks at the edit list to find out what changed.
 const DX = 0.5;
-const S_SNOW = 0, S_DEEP = 1, S_ICE = 2, S_GRAVEL = 3, S_RUTS = 4, S_ROCK = 5, S_WOOD = 6, S_SLABS = 7;
+const S_SNOW = 0, S_DEEP = 1, S_ICE = 2, S_GRAVEL = 3, S_RUTS = 4, S_ROCK = 5, S_WOOD = 6, S_SLABS = 7, S_MUD = 8;
 const SURF = [
   { id: 'snow', name: 'Packed snow', mu: 0.36, soft: 0.04, uneven: 0.25, roll: 0.028, band: 0.34 },
   { id: 'deep', name: 'Deep snow', mu: 0.33, soft: 0.45, uneven: 0.55, roll: 0.040, band: 0.62 },
@@ -14,6 +14,7 @@ const SURF = [
   { id: 'rock', name: 'Rock', mu: 0.62, soft: 0.0, uneven: 0.50, roll: 0.018, band: 0.22 },
   { id: 'wood', name: 'Timber', mu: 0.42, soft: 0.0, uneven: 0.10, roll: 0.014, band: 0.26 },
   { id: 'slabs', name: 'Concrete slabs', mu: 0.60, soft: 0.0, uneven: 0.10, roll: 0.012, band: 0.24 },
+  { id: 'mud', name: 'Mud', mu: 0.27, soft: 0.34, uneven: 0.62, roll: 0.058, band: 0.34 },
 ];
 const DB = 32; // decor bucket width (m)
 

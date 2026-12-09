@@ -56,7 +56,7 @@ const I18N = (() => {
     ['30 fps · battery', '30 кадр/с · экономия батареи', '30 кадр/с · економія заряду', '30 кадр/с · эканомія батарэі', '30 kl./s · oszczędzanie baterii', '30 sn./s · úspora baterie', '30 sn./s · úspora batérie', '30 кадъра/сек · пестене на батерия', '30 к/с · уштеда батерије', '30 k/s · ušteda baterije', '30 sličica/s · štednja baterije', '30 sličica/s · ušteda baterije', '30 sličic/s · varčevanje z baterijo', '30 кадри/с · штедење батерија'],
     ['Auto-hold on', 'Автоудержание включено', 'Автоутримання увімкнено', 'Аўтаўтрыманне ўключана', 'Auto-hold włączony', 'Automatické držení zapnuto', 'Automatické držanie zapnuté', 'Автоматично задържане включено', 'Ауто-задржавање укључено', 'Auto-zadržavanje uključeno', 'Automatsko zadržavanje uključeno', 'Automatsko zadržavanje uključeno', 'Samodejno zadržanje vklopljeno', 'Автоматското задржување е вклучено'],
     ['Auto-hold off', 'Автоудержание выключено', 'Автоутримання вимкнено', 'Аўтаўтрыманне выключана', 'Auto-hold wyłączony', 'Automatické držení vypnuto', 'Automatické držanie vypnuté', 'Автоматично задържане изключено', 'Ауто-задржавање искључено', 'Auto-zadržavanje isključeno', 'Automatsko zadržavanje isključeno', 'Automatsko zadržavanje isključeno', 'Samodejno zadržanje izklopljeno', 'Автоматското задржување е исклучено'],
-    ['Start in AUTO', 'Стартовать в режиме AUTO', 'Стартувати в режимі AUTO', 'Стартаваць у рэжыме AUTO', 'Uruchom w trybie AUTO', 'Spustit v režimu AUTO', 'Spustiť v režime AUTO', 'Стартирай в режим AUTO', 'Покрени у режиму AUTO', 'Pokreni u režimu AUTO', 'Pokreni u načinu AUTO', 'Pokreni u načinu AUTO', 'Začni v načinu AUTO', 'Стартувај во режим AUTO'],
+    ['Start in AUTO', 'Старт с автоматическим переключением передач', 'Стартувати в режимі AUTO', 'Стартаваць у рэжыме AUTO', 'Uruchom w trybie AUTO', 'Spustit v režimu AUTO', 'Spustiť v režime AUTO', 'Стартирай в режим AUTO', 'Покрени у режиму AUTO', 'Pokreni u režimu AUTO', 'Pokreni u načinu AUTO', 'Pokreni u načinu AUTO', 'Začni v načinu AUTO', 'Стартувај во режим AUTO'],
     ['Start in neutral, manual', 'Стартовать на нейтрали, ручной режим', 'Стартувати на нейтралі, ручний режим', 'Стартаваць на нейтралі, ручны рэжым', 'Uruchom na luzie, tryb ręczny', 'Spustit na neutrál, ruční režim', 'Spustiť na neutráli, manuálny režim', 'Стартирай на неутрална, ръчен режим', 'Покрени у неутралном, ручни режим', 'Pokreni u leru, ručni režim', 'Pokreni u leru, ručni način', 'Pokreni u leru, ručni način', 'Začni v prostem teku, ročni način', 'Стартувај во лер, рачен режим'],
     ['Pattern on the knob', 'Схема на рукоятке', 'Схема на важелі', 'Схема на рычагу', 'Układ na dźwigni', 'Schéma na páce', 'Schéma na páke', 'Схема върху лоста', 'Распоред на ручици', 'Raspored na ručici', 'Raspored na ručici', 'Raspored na ručici', 'Vzorec na ročici', 'Шема на рачката'],
     ['Lever in a gate', 'Рычаг в прорези', 'Важіль у кулісі', 'Рычаг у кулісе', 'Dźwignia w bramce', 'Páka v kulise', 'Páka v kulise', 'Лост в селектора', 'Ручица у прорезу', 'Ručica u prorezu', 'Ručica u utoru', 'Ručica u utoru', 'Ročica v reži', 'Рачка во шема'],
@@ -248,7 +248,8 @@ const I18N = (() => {
     ['No debt', 'Долгов нет', 'Боргів немає', 'Даўгоў няма', 'Brak długu', 'Bez dluhu', 'Bez dlhu', 'Няма дълг', 'Нема дуга', 'Nema duga', 'Nema duga', 'Nema duga', 'Brez dolga', 'Нема долг'],
     ['DISTRICT SAVINGS DESK', 'РАЙОННАЯ СБЕРКАССА', 'РАЙОННА ОЩАДКАСА', 'РАЁННАЯ ЭКАНОМКА', 'OKRĘGOWA KASA OSZCZĘDNOŚCI', 'OKRESNÍ SPOŘITELNA', 'OKRESNÁ SPORITEĽŇA', 'ОБЛАСТНА СПЕСТОВНА КАСА', 'ОКРУЖНА ШТЕДИОНИЦА', 'OKRUŽNA ŠTEDIONICA', 'OKRUŽNA ŠTEDIONICA', 'OKRUŽNA ŠTEDIONICA', 'OKROŽNA HRANILNICA', 'ОКРУЖНА ШТЕДИЛНИЦА'],
     ['Settle the debt', 'Погасить долг', 'Погасити борг', 'Пагасіць доўг', 'Spłać dług', 'Splatit dluh', 'Splatiť dlh', 'Погаси дълга', 'Врати дуг', 'Vrati dug', 'Vrati dug', 'Vrati dug', 'Odplačaj dolg', 'Исплати го долгот'],
-    ['Every rouble back stops its interest.', 'Каждый возвращённый рубль уменьшает проценты.', 'Кожна повернена гривня зменшує відсотки.', 'Кожны вернуты рубель спыняе налічэнне працэнтаў.', 'Każdy zwrócony rubel zatrzymuje naliczanie odsetek.', 'Každý vrácený rubl zastaví úročení.', 'Každý vrátený rubeľ zastaví úročenie.', 'Всеки върнат лев спира лихвата.', 'Сваки враћени рубаљ зауставља камату.', 'Svaki vraćeni rublja zaustavlja kamatu.', 'Svaka vraćena marka zaustavlja kamatu.', 'Svaka vraćena marka zaustavlja kamatu.', 'Vsak vrnjen rubelj ustavi obresti.', 'Секој вратен денар ги запира каматите.'],
+    ['Every dollar repaid cuts interest.', 'Каждый возвращённый доллар уменьшает проценты.', 'Кожен повернений долар зменшує відсотки.', 'Кожны вернуты долар спыняе налічэнне працэнтаў.', 'Każdy spłacony dolar zmniejsza odsetki.', 'Každý splacený dolar snižuje úroky.', 'Každý splatený dolár znižuje úroky.', 'Всеки върнат долар намалява лихвата.', 'Сваки враћени долар смањује камату.', 'Svaki vraćeni dolar smanjuje kamatu.', 'Svaki vraćeni dolar smanjuje kamatu.', 'Svaki vraćeni dolar smanjuje kamatu.', 'Vsak vrnjeni dolar zmanjša obresti.', 'Секој вратен долар ја намалува каматата.'],
+    ['No workshop here. Parts and repairs at {workshops}.', 'Здесь нет мастерской. Запчасти и ремонт: {workshops}.', 'Тут немає майстерні. Запчастини й ремонт: {workshops}.', 'Тут няма майстэрні. Запчасткі і рамонт: {workshops}.', 'Nie ma tu warsztatu. Części i naprawy: {workshops}.', 'Tady není dílna. Díly a opravy: {workshops}.', 'Tu nie je dielňa. Diely a opravy: {workshops}.', 'Тук няма сервиз. Части и ремонт: {workshops}.', 'Овде нема радионице. Делови и поправке: {workshops}.', 'Ovde nema radionice. Delovi i popravke: {workshops}.', 'Ovdje nema radionice. Dijelovi i popravci: {workshops}.', 'Ovdje nema radionice. Dijelovi i popravke: {workshops}.', 'Tukaj ni delavnice. Deli in popravila: {workshops}.', 'Тука нема работилница. Делови и поправки: {workshops}.'],
     ['No workshop needed.', 'Мастерская не нужна.', 'Майстерня не потрібна.', 'Майстэрня не патрэбна.', 'Warsztat nie jest potrzebny.', 'Dílna není potřeba.', 'Dielňa nie je potrebná.', 'Не е нужен сервиз.', 'Радионица није потребна.', 'Radionica nije potrebna.', 'Radionica nije potrebna.', 'Radionica nije potrebna.', 'Delavnica ni potrebna.', 'Не е потребна работилница.'],
     ['None you can reach', 'Нет доступных заправок', 'Немає доступних заправок', 'Няма даступных заправачных станцый', 'Brak dostępnych stacji', 'Žádná dostupná pumpa', 'Žiadna dostupná pumpa', 'Няма достижими бензиностанции', 'Нема доступних пумпи', 'Nema dostupnih pumpi', 'Nema dostupnih pumpi', 'Nema dostupnih pumpi', 'Ni dosegljivih črpalk', 'Нема достапни пумпи'],
     ['OR', 'ИЛИ', 'АБО', 'АБО', 'LUB', 'NEBO', 'ALEBO', 'ИЛИ', 'ИЛИ', 'ILI', 'ILI', 'ILI', 'ALI', 'ИЛИ'],
@@ -309,7 +310,7 @@ const I18N = (() => {
     ['Rock', 'Скала', 'Скеля', 'Скала', 'Skała', 'Skála', 'Skala', 'Скала', 'Стена', 'Stena', 'Stijena', 'Stijena', 'Skala', 'Карпа'],
     ['Timber', 'Деревянный настил', 'Дерев’яний настил', 'Драўляны насціл', 'Drewniana nawierzchnia', 'Dřevěný povrch', 'Drevený povrch', 'Дървена настилка', 'Дрвена подлога', 'Drvena podloga', 'Drvena podloga', 'Drvena podloga', 'Lesena podlaga', 'Дрвена подлога'],
     ['Concrete slabs', 'Бетонные плиты', 'Бетонні плити', 'Бетонныя пліты', 'Płyty betonowe', 'Betonové panely', 'Betónové panely', 'Бетонни плочи', 'Бетонске плоче', 'Betonske ploče', 'Betonske ploče', 'Betonske ploče', 'Betonske plošče', 'Бетонски плочи'],
-    ['Pulpwood', 'Балансы', 'Балансова деревина', 'Балансная драўніна', 'Papierówka', 'Vláknina', 'Vláknina', 'Технологична дървесина', 'Целулозно дрво', 'Celulozno drvo', 'Celulozno drvo', 'Celulozno drvo', 'Celulozni les', 'Дрвна маса'],
+    ['Pulpwood', 'Балансовая древесина', 'Балансова деревина', 'Балансная драўніна', 'Papierówka', 'Vláknina', 'Vláknina', 'Технологична дървесина', 'Целулозно дрво', 'Celulozno drvo', 'Celulozno drvo', 'Celulozno drvo', 'Celulozni les', 'Дрвна маса'],
     ['Logs', 'Брёвна', 'Колоди', 'Бярвенні', 'Kłody', 'Klády', 'Kláty', 'Трупи', 'Трупци', 'Trupci', 'Trupci', 'Trupci', 'Hlodi', 'Трупци'],
     ['Fuel drums', 'Бочки с топливом', 'Бочки з паливом', 'Бочкі з палівам', 'Beczki z paliwem', 'Sudy s palivem', 'Sudy s palivom', 'Варели с гориво', 'Бурад са горивом', 'Burad sa gorivom', 'Bačve s gorivom', 'Bačve s gorivom', 'Sodi z gorivom', 'Буриња со гориво'],
     ['Supplies', 'Припасы', 'Припаси', 'Прыпасы', 'Zaopatrzenie', 'Zásoby', 'Zásoby', 'Запаси', 'Залихе', 'Zalihe', 'Zalihe', 'Zalihe', 'Zaloge', 'Залихи'],
@@ -333,7 +334,7 @@ const I18N = (() => {
     ['packs', 'пакеты', 'пакети', 'пакеты', 'paczki', 'balíky', 'balíky', 'пакети', 'пакети', 'paketi', 'paketi', 'paketi', 'paketi', 'пакети'],
     ['pack', 'пакет', 'пакет', 'пакет', 'paczka', 'balík', 'balík', 'пакет', 'пакет', 'paket', 'paket', 'paket', 'paket', 'пакет'],
     ['Contours every 10 m', 'Горизонтали через 10 м', 'Горизонталі через 10 м', 'Гарызанталі праз 10 м', 'Poziomice co 10 m', 'Vrstevnice po 10 m', 'Vrstevnice každých 10 m', 'Хоризонтали през 10 м', 'Изохипсе на сваких 10 м', 'Izohipse na svakih 10 m', 'Izohipse svakih 10 m', 'Izohipse svakih 10 m', 'Plastnice na 10 m', 'Изохипси на секои 10 м'],
-    ['ZIMNYAYA DISTRICT', 'ЗИМНЯЯ ОКРУГА', 'ЗИМНЯ ОКРУГА', 'ЗІМНІЙСКАЯ АКРУГА', 'OKRĘG ZIMNYAYA', 'OKRES ZIMNYAYA', 'OKRES ZIMNYAYA', 'ОКРЪГ ЗИМНЯЯ', 'ОКРУГ ЗИМЊАЈА', 'OKRUG ZIMNJAJA', 'OKRUG ZIMNJAJA', 'OKRUG ZIMNJAJA', 'OKROŽJE ZIMNYAYA', 'ОКРУГ ЗИМЊАЈА'],
+    ['ZIMNYAYA DISTRICT', 'ЗИМНИЙ РАЙОН', 'ЗИМНЯ ОКРУГА', 'ЗІМНІЙСКАЯ АКРУГА', 'OKRĘG ZIMNYAYA', 'OKRES ZIMNYAYA', 'OKRES ZIMNYAYA', 'ОКРЪГ ЗИМНЯЯ', 'ОКРУГ ЗИМЊАЈА', 'OKRUG ZIMNJAJA', 'OKRUG ZIMNJAJA', 'OKRUG ZIMNJAJA', 'OKROŽJE ZIMNYAYA', 'ОКРУГ ЗИМЊАЈА'],
     ['Forest road past the creek culvert', 'Лесная дорога мимо водопропускной трубы у ручья', 'Лісова дорога повз водопропускну трубу біля струмка', 'Лясная дарога міма трубы пад дарогай каля ручая', 'Leśna droga obok przepustu przy strumieniu', 'Lesní cesta kolem propustku u potoka', 'Lesná cesta okolo priepustu pri potoku', 'Горски път покрай водосток при потока', 'Шумски пут поред пропуста код потока', 'Šumski put pored propusta kod potoka', 'Šumska cesta pokraj propusta uz potok', 'Šumski put pored propusta kod potoka', 'Gozdna cesta mimo prepusta ob potoku', 'Шумски пат покрај пропустот кај потокот'],
     ['Forest road to the fork', 'Лесная дорога к развилке', 'Лісова дорога до розвилки', 'Лясная дарога да развілкі', 'Leśna droga do rozwidlenia', 'Lesní cesta k rozcestí', 'Lesná cesta k rázcestiu', 'Горски път към разклона', 'Шумски пут до раскрснице', 'Šumski put do raskrsnice', 'Šumska cesta do raskrižja', 'Šumski put do raskrsnice', 'Gozdna cesta do razcepa', 'Шумски пат до раскрсницата'],
     ['Shortest proper road · climbs up to 26% · deep snow on top', 'Самая короткая нормальная дорога · подъёмы до 26% · наверху глубокий снег', 'Найкоротша справжня дорога · підйоми до 26% · нагорі глибокий сніг', 'Найкарацейшая прыстойная дарога · уздымы да 26% · наверсе глыбокі снег', 'Najkrótsza porządna droga · podjazdy do 26% · na górze głęboki śnieg', 'Nejkratší pořádná cesta · stoupání až 26 % · nahoře hluboký sníh', 'Najkratšia poriadna cesta · stúpania až 26 % · hore hlboký sneh', 'Най-късият добър път · наклони до 26% · горе има дълбок сняг', 'Најкраћи добар пут · успони до 26% · на врху дубок снег', 'Najkraći pravi put · usponi do 26% · dubok snijeg na vrhu', 'Najkraća prava cesta · usponi do 26% · dubok snijeg na vrhu', 'Najkraća prava cesta · usponi do 26% · dubok snijeg na vrhu', 'Najkrajša prava cesta · vzponi do 26% · na vrhu je globok sneg', 'Најкраткиот добар пат · нагорнини до 26% · горе има длабок снег'],
@@ -450,6 +451,15 @@ const I18N = (() => {
     ['No workshop here. Parts and repairs at Camp No 7 or Sawmill No 3', 'Здесь нет мастерской. Запчасти и ремонт — в лагере № 7 или на лесопилке № 3', 'Тут немає майстерні. Запчастини й ремонт — у таборі № 7 або на лісопильні № 3', 'Тут няма майстэрні. Запчасткі і рамонт — у лагеры № 7 або на пілараме № 3', 'Nie ma tu warsztatu. Części i naprawy: obóz nr 7 lub tartak nr 3', 'Tady není dílna. Díly a opravy: tábor č. 7 nebo pila č. 3', 'Tu nie je dielňa. Diely a opravy: tábor č. 7 alebo píla č. 3', 'Тук няма сервиз. Части и ремонт: лагер № 7 или дъскорезница № 3', 'Овде нема радионице. Делови и поправке: камп бр. 7 или пилана бр. 3', 'Ovde nema radionice. Delovi i popravke: kamp br. 7 ili pilana br. 3', 'Ovdje nema radionice. Dijelovi i popravci: kamp br. 7 ili pilana br. 3', 'Ovdje nema radionice. Dijelovi i popravke: kamp br. 7 ili pilana br. 3', 'Tukaj ni delavnice. Deli in popravila: tabor št. 7 ali žaga št. 3', 'Тука нема работилница. Делови и поправки: камп бр. 7 или пилана бр. 3'],
     ['The ice is cracking!', 'Лёд трещит!', 'Лід тріщить!', 'Лёд трэскаецца!', 'Lód pęka!', 'Led praská!', 'Ľad praská!', 'Ледът се пропуква!', 'Лед пуца!', 'Led puca!', 'Led puca!', 'Led puca!', 'Led poka!', 'Мразот пука!'],
     ['Soft ice in the thaw. Keep moving, don\'t stop!', 'Во время оттепели лёд мягкий. Не останавливайтесь!', 'Під час відлиги лід м’який. Продовжуйте рух, не зупиняйтеся!', 'Падчас адлігі лёд мяккі. Рухайцеся, не спыняйцеся!', 'Podczas odwilży lód jest miękki. Jedź dalej, nie zatrzymuj się!', 'Při oblevě je led měkký. Jeď dál, nezastavuj!', 'Počas odmäku je ľad mäkký. Pokračuj, nezastavuj!', 'При размразяване ледът е мек. Продължавай, не спирай!', 'Током отопљења лед је мек. Настави да возиш, не стај!', 'Tokom otapanja led je mekan. Nastavi da voziš, ne staj!', 'Tijekom odmrzavanja led je mekan. Nastavi voziti, ne staj!', 'Tokom otapanja led je mekan. Nastavi voziti, ne staj!', 'Med odjugo je led mehak. Nadaljuj, ne ustavljaj se!', 'При затоплување мразот е мек. Продолжи да возиш, не застанувај!'],
+    ['Mud', 'Грязь', 'Бруд', 'Бруд', 'Błoto', 'Bláto', 'Blato', 'Кал', 'Блато', 'Blato', 'Blato', 'Blato', 'Blato', 'Кал'],
+    ['Rain', 'Дождь', 'Дощ', 'Дождж', 'Deszcz', 'Déšť', 'Dážď', 'Дъжд', 'Киша', 'Kiša', 'Kiša', 'Kiša', 'Dež', 'Дожд'],
+    ['Hail', 'Град', 'Град', 'Град', 'Grad', 'Kroupy', 'Krúpy', 'Градушка', 'Град', 'Grad', 'Tuča', 'Tuča', 'Toča', 'Град'],
+    ['Heatwave', 'Жара', 'Спека', 'Спёка', 'Fala upałów', 'Vlna veder', 'Vlna horúčav', 'Гореща вълна', 'Топлотни талас', 'Toplotni talas', 'Toplinski val', 'Toplotni talas', 'Vročinski val', 'Топлотен бран'],
+    ['Eastline Service Yard', 'Сервисная база Истлайн', 'Сервісна база Істлайн', 'Сэрвісная база Істлайн', 'Baza serwisowa Eastline', 'Servisní dvůr Eastline', 'Servisný dvor Eastline', 'Сервизна база Истлайн', 'Сервисни пункт Истлајн', 'Servisni punkt Istlajn', 'Servisni punkt Eastline', 'Servisni punkt Eastline', 'Servisno dvorišče Eastline', 'Сервисен пункт Истлајн'],
+    ['Eastline junction', 'Развилка Истлайн', 'Розвилка Істлайн', 'Развілка Істлайн', 'Węzeł Eastline', 'Křižovatka Eastline', 'Križovatka Eastline', 'Кръстовище Истлайн', 'Раскрсница Истлајн', 'Raskrsnica Istlajn', 'Raskrižje Eastline', 'Raskrsnica Eastline', 'Križišče Eastline', 'Раскрсница Истлајн'],
+    ['Eastline road', 'Дорога Истлайн', 'Дорога Істлайн', 'Дарога Істлайн', 'Droga Eastline', 'Silnice Eastline', 'Cesta Eastline', 'Път Истлайн', 'Пут Истлајн', 'Put Istlajn', 'Cesta Eastline', 'Put Eastline', 'Cesta Eastline', 'Пат Истлајн'],
+    ['Relay spur', 'Ответвление к ретранслятору', 'Відгалуження до ретранслятора', 'Адгалінаванне да рэтранслятара', 'Odgałęzienie do stacji', 'Odbočka k vysílači', 'Odbočka k vysielaču', 'Отклонение към ретранслатора', 'Огранак ка релеју', 'Ogranak ka releju', 'Odvojak do releja', 'Odvojak do releja', 'Odcep do relejne postaje', 'Крак до релејот'],
+    ['East bank road', 'Дорога по восточному берегу', 'Дорога східним берегом', 'Дарога ўздоўж усходняга берага', 'Droga wschodnim brzegiem', 'Silnice po východním břehu', 'Cesta po východnom brehu', 'Път по източния бряг', 'Пут источном обалом', 'Put istočnom obalom', 'Cesta istočnom obalom', 'Put istočnom obalom', 'Cesta po vzhodnem bregu', 'Пат по источниот брег'],
     // Map detail cards and complete dynamic map notes.
     ['Length', 'Длина', 'Довжина', 'Даўжыня', 'Długość', 'Délka', 'Dĺžka', 'Дължина', 'Дужина', 'Dužina', 'Duljina', 'Dužina', 'Dolžina', 'Должина'],
     ['Altitude', 'Высота', 'Висота', 'Вышыня', 'Wysokość', 'Nadmořská výška', 'Nadmorská výška', 'Надморска височина', 'Надморска висина', 'Nadmorska visina', 'Nadmorska visina', 'Nadmorska visina', 'Nadmorska višina', 'Надморска височина'],
@@ -588,7 +598,7 @@ const I18N = (() => {
     ['Grip −{wear}%, punctures', 'Сцепление −{wear}%, проколы', 'Зчеплення −{wear}%, проколи', 'Счапленне −{wear}%, праколы', 'Przyczepność −{wear}%, przebicia', 'Přilnavost −{wear}%, defekty', 'Priľnavosť −{wear}%, defekty', 'Сцепление −{wear}%, спуквания', 'Приањање −{wear}%, пробушене гуме', 'Prijanjanje −{wear}%, bušenje guma', 'Prijanjanje −{wear}%, bušenje guma', 'Prijanjanje −{wear}%, bušenje guma', 'Oprijem −{wear}%, predrtje', 'Прилепување −{wear}%, дупнати гуми'],
     ['Damping −{wear}%', 'Демпфирование −{wear}%', 'Демпфування −{wear}%', 'Дэмпфіраванне −{wear}%', 'Tłumienie −{wear}%', 'Tlumení −{wear}%', 'Tlmenie −{wear}%', 'Демпфиране −{wear}%', 'Пригушење −{wear}%', 'Prigušenje −{wear}%', 'Prigušenje −{wear}%', 'Prigušenje −{wear}%', 'Dušenje −{wear}%', 'Амортизација −{wear}%'],
     ['Mud and slush {percent}%', 'Грязь и слякоть {percent}%', 'Бруд і сльота {percent}%', 'Бруд і гразь {percent}%', 'Błoto i breja {percent}%', 'Bláto a břečka {percent}%', 'Blato a kaša {percent}%', 'Кал и киша {percent}%', 'Блато и расквашени снег {percent}%', 'Blato i raskvašeni sneg {percent}%', 'Blato i raskvašeni snijeg {percent}%', 'Blato i raskvašeni snijeg {percent}%', 'Blato in brozga {percent}%', 'Кал и лапавица {percent}%'],
-    ['No workshop at {place}. Parts and repairs at Camp No 7 or Sawmill No 3.', '{place}: мастерской нет. Запчасти и ремонт — в лагере № 7 или на лесопилке № 3.', '{place}: майстерні немає. Запчастини й ремонт — у таборі № 7 або на лісопильні № 3.', '{place}: майстэрні няма. Запчасткі і рамонт — у лагеры № 7 або на пілараме № 3.', '{place}: brak warsztatu. Części i naprawy: obóz nr 7 lub tartak nr 3.', '{place}: dílna tu není. Díly a opravy: tábor č. 7 nebo pila č. 3.', '{place}: nie je tu dielňa. Diely a opravy: tábor č. 7 alebo píla č. 3.', '{place}: няма сервиз. Части и ремонт: лагер № 7 или дъскорезница № 3.', '{place}: нема радионице. Делови и поправке: камп бр. 7 или пилана бр. 3.', '{place}: nema radionice. Delovi i popravke: kamp br. 7 ili pilana br. 3.', '{place}: nema radionice. Dijelovi i popravci: kamp br. 7 ili pilana br. 3.', '{place}: nema radionice. Dijelovi i popravke: kamp br. 7 ili pilana br. 3.', '{place}: ni delavnice. Deli in popravila: tabor št. 7 ali žaga št. 3.', '{place}: нема работилница. Делови и поправки: камп бр. 7 или пилана бр. 3.'],
+    ['No workshop at {place}. Parts and repairs at Camp No 7 or Sawmill No 3.', '{place}: здесь нет мастерской. Запчасти и ремонт — в лагере № 7 или на лесопилке № 3.', '{place}: майстерні немає. Запчастини й ремонт — у таборі № 7 або на лісопильні № 3.', '{place}: майстэрні няма. Запчасткі і рамонт — у лагеры № 7 або на пілараме № 3.', '{place}: brak warsztatu. Części i naprawy: obóz nr 7 lub tartak nr 3.', '{place}: dílna tu není. Díly a opravy: tábor č. 7 nebo pila č. 3.', '{place}: nie je tu dielňa. Diely a opravy: tábor č. 7 alebo píla č. 3.', '{place}: няма сервиз. Части и ремонт: лагер № 7 или дъскорезница № 3.', '{place}: нема радионице. Делови и поправке: камп бр. 7 или пилана бр. 3.', '{place}: nema radionice. Delovi i popravke: kamp br. 7 ili pilana br. 3.', '{place}: nema radionice. Dijelovi i popravci: kamp br. 7 ili pilana br. 3.', '{place}: nema radionice. Dijelovi i popravke: kamp br. 7 ili pilana br. 3.', '{place}: ni delavnice. Deli in popravila: tabor št. 7 ali žaga št. 3.', '{place}: нема работилница. Делови и поправки: камп бр. 7 или пилана бр. 3.'],
     ['Only the wash works out here. Parts and repairs at Lespromkhoz No 7 or Sawmill No 3.', 'Здесь можно только помыть грузовик. Запчасти и ремонт — в леспромхозе № 7 или на лесопилке № 3.', 'Тут можна лише помити вантажівку. Запчастини й ремонт — у лісгоспі № 7 або на лісопильні № 3.', 'Тут можна толькі памыць грузавік. Запчасткі і рамонт — у леспрамгасе № 7 або на пілараме № 3.', 'Tutaj można tylko umyć pojazd. Części i naprawy: leśny obóz nr 7 lub tartak nr 3.', 'Tady lze jen umýt vůz. Díly a opravy: tábor č. 7 nebo pila č. 3.', 'Tu sa dá len umyť vozidlo. Diely a opravy: tábor č. 7 alebo píla č. 3.', 'Тук може само да измиеш камиона. Части и ремонт: лагер № 7 или дъскорезница № 3.', 'Овде можеш само да опереш камион. Делови и поправке: камп бр. 7 или пилана бр. 3.', 'Ovde možeš samo da opereš kamion. Delovi i popravke: kamp br. 7 ili pilana br. 3.', 'Ovdje možeš samo oprati kamion. Dijelovi i popravci: kamp br. 7 ili pilana br. 3.', 'Ovdje možeš samo oprati kamion. Dijelovi i popravke: kamp br. 7 ili pilana br. 3.', 'Tukaj lahko tovornjak le opereš. Deli in popravila: tabor št. 7 ali žaga št. 3.', 'Тука може само да го измиеш камионот. Делови и поправки: камп бр. 7 или пилана бр. 3.'],
     // Simulation warnings and transmission/gearbox messages.
     ['The tow bar snapped!', 'Буксирная сцепка лопнула!', 'Буксирна зчіпка луснула!', 'Буксіровачная сцэпка лопнула!', 'Dyszel holowniczy pękł!', 'Tažná tyč praskla!', 'Ťažná tyč praskla!', 'Тегличът се скъса!', 'Руда за вучу је пукла!', 'Ruda za vuču je pukla!', 'Ruda za vuču je pukla!', 'Ruda za vuču je pukla!', 'Vlečna oje se je zlomila!', 'Влечната шипка се скрши!'],
@@ -722,6 +732,305 @@ const I18N = (() => {
       }
     });
   }
+  // Russian copy for strings introduced by the expanded UI and simulation. Other
+  // locales keep their existing dictionaries; these entries ensure Russian never
+  // falls back to English for the visible menus, map, garage, jobs, events or results.
+  const russianRows = [
+    // Short labels, units and compact instrument-panel text.
+    ['LOADING', 'ЗАГРУЗКА'], ['TEMP', 'ТЕМП'], ['HOLD', 'УДЕРЖ'], ['HOT', 'ЖАР'], ['AIR', 'ВОЗД'], ['AWD', '4×4'], ['Snow', 'Снег'], ['Stiffer', 'Жёстче'],
+    ['RPM ×100', 'ОБ/МИН ×100'], ['km/h', 'км/ч'], ['km', 'км'], ['rpm', 'об/мин'],
+    ['FOR SALE', 'В ПРОДАЖЕ'], ['DISTRICT SAVINGS DESK', 'РАЙОННАЯ СБЕРКАССА'], ['PAY IT BACK', 'ПОГАШЕНИЕ ДОЛГА'],
+    ['BORROW', 'КРЕДИТ'], ['TANK', 'БАК'], ['PUMP', 'ЗАПРАВКА'], ['NEAREST', 'БЛИЖАЙШИЕ'], ['PUMPS', 'ЗАПРАВКИ'],
+    ['Makes', 'Производит'], ['Needs', 'Нужно'], ['Workshop', 'Мастерская'], ['Fuel', 'Топливо'], ['Roads', 'Дороги'],
+    ['Altitude', 'Высота'], ['Parked here', 'Припарковано здесь'], ['shortest', 'короче'], ['Services:', 'Услуги:'],
+    ['English', 'English'], ['Shorter', 'Короче'], ['Services', 'Услуги'], ['Jobs here', 'Работа здесь'],
+    ['Your load', 'Ваш груз'], ['On the road', 'В пути'], ['Delivery waiting', 'Ожидает разгрузки'],
+    ['Drive on', 'Продолжить путь'], ['DRIVE ON', 'ПРОДОЛЖИТЬ ПУТЬ'], ['THE JOB', 'ЗАДАНИЕ'], ['OR', 'ИЛИ'],
+    ['WORK FROM', 'РАБОТА:'], ['YOUR TRUCKS OUT ON THE ROADS', 'ВАШИ ГРУЗОВИКИ В ПУТИ'],
+    ['DRIVE EMPTY', 'ПОЕЗДКА ПОРОЖНЯКОМ'], ['Free drive', 'Свободная поездка'], ['Free drive', 'Свободная поездка'],
+    ['Nothing to haul from here today.', 'Сегодня отсюда нечего перевозить.'],
+    ['Tap again', 'Нажмите ещё раз'], ['Tap again to be sure', 'Нажмите ещё раз для подтверждения'],
+    ['Tap a place or a road', 'Нажмите на место или дорогу'], ['Tap a road or a place', 'Нажмите на дорогу или место'],
+    ['Your drive so far', 'Ваш маршрут'], ['Fit map', 'Вся карта'], ['Close', 'Закрыть'], ['Drive here', 'Поехать сюда'],
+    ['You are here', 'Вы здесь'], ['Contours every 10 m', 'Горизонтали через 10 м'],
+    ['Body colour', 'Цвет кузова'], ['Trim colour', 'Цвет отделки'], ['Livery', 'Расцветка'], ['Rims', 'Диски'],
+    ['Door number', 'Номер на двери'], ['Paint and liveries are free.', 'Покраска и расцветка бесплатны.'],
+    ['Plain', 'Однотонная'], ['Two-tone', 'Двухцветная'], ['Two-tone lower', 'Двухцветная, нижняя часть'],
+    ['Door band', 'Полоса на двери'], ['Side stripe', 'Боковая полоса'], ['Company', 'Компания'], ['Rescue', 'Спасательная служба'],
+    ['Polished alloy', 'Полированный сплав'], ['White steel', 'Белая сталь'], ['Black steel', 'Чёрная сталь'],
+    ['Army green', 'Армейский зелёный'], ['Bronze steel', 'Бронзовая сталь'],
+    ['Power −{wear}%', 'Мощность −{wear}%'], ['Slow shifts, misses gears', 'Медленное переключение, передачи пропускаются'],
+    ['Shifts {wear}% slower', 'Переключение медленнее на {wear}%'], ['Grip −{wear}%', 'Сцепление −{wear}%'],
+    ['Damping −{wear}%', 'Демпфирование −{wear}%'],
+    ['{percent}% · Power −{wear}%', '{percent}% · Мощность −{wear}%'],
+    ['{percent}% · Grip −{wear}%', '{percent}% · Сцепление −{wear}%'],
+    ['{percent}% · Damping −{wear}%', '{percent}% · Демпфирование −{wear}%'],
+    ['Like new', 'Как новый'], ['Clean', 'Чистый'],
+    ['Cab and frame', 'Кабина и рама'], ['Rusty and bent', 'Ржавчина и деформация'], ['Dents and scrapes', 'Вмятины и царапины'],
+    ['Pressure wash', 'Мойка под давлением'], ['Full service', 'Полное обслуживание'], ['Repair everything in one go.', 'Отремонтировать всё сразу.'],
+    ['No workshop here', 'Здесь нет мастерской'], ['No workshop at {place}. Parts and repairs at {workshops}.', 'В {place} нет мастерской. Запчасти и ремонт — в {workshops}.'],
+    ['Out on the road: no workshop here. Parts and repairs at {workshops}.', 'В пути мастерской нет. Запчасти и ремонт — в {workshops}.'],
+    ['Only the wash works out here. Parts and repairs at {workshops}.', 'Здесь доступна только мойка. Запчасти и ремонт — в {workshops}.'],
+    ['For sale', 'В продаже'], ['for sale', 'в продаже'], ['Fitted ✓', 'Установлено ✓'], ['Owned', 'Куплено'], ['Salvaged', 'Найдено'],
+    ['Needs {part}', 'Нужен компонент: {part}'], ['Fit', 'Установить'], ['Remove', 'Снять'], ['Buy', 'Купить'], ['Repair', 'Ремонт'],
+    ['Wash', 'Помыть'], ['Repair all', 'Отремонтировать всё'], ['If you fit: {part}', 'Если установить: {part}'], ['Truck stats', 'Характеристики грузовика'],
+
+    // Part names and descriptions that were previously left in English.
+    ['Stock', 'Штатная комплектация'], ['Stock springs', 'Штатные пружины'], ['Stock brakes', 'Штатные тормоза'],
+    ['Stock tune', 'Заводская настройка'], ['Stock radiator', 'Штатный радиатор'], ['Stock cooling.', 'Штатная система охлаждения.'],
+    ['Standard tank', 'Стандартный бак'],
+    ['{weight} kg · {length} m bed · {size}" tyres', '{weight} кг · платформа {length} м · шины {size}″'],
+    ['{weight} kg · {length} m deck · {size}" tyres', '{weight} кг · платформа {length} м · шины {size}″'],
+    ['7.5 V8 big-block', '7,5 V8 с увеличенным блоком'],
+    ['8.3 turbo diesel I6', '8,3-литровый турбодизель I6'], ['5-speed manual', '5-ступенчатая механическая КПП'],
+    ['10-speed range-splitter', '10-ступенчатая КПП с делителем диапазонов'],
+    ['5-speed + 2-speed axle', '5-ступенчатая КПП с 2-ступенчатой раздаткой'],
+    ['12-speed range-splitter', '12-ступенчатая КПП с делителем диапазонов'],
+    ['12-speed + 2 crawlers', '12-ступенчатая КПП и 2 понижающие передачи'],
+    ['6-speed automatic', '6-ступенчатая автоматическая КПП'], ['6-speed auto', '6-ступенчатая АКПП'],
+    ['{count} gears · {reverse} reverse', '{count} передач вперёд · {reverse} передачи заднего хода'],
+    ['{count} gears', '{count} передач'], ['{count} reverse', 'Задний ход: {count}'], ['stage {number}', 'этап {number}'],
+    ['Needs {stage}', 'Требуется: {stage}'], ['Needs the {part}', 'Требуется: {part}'],
+    ['+{amount}% force', '+{amount}% к тормозному усилию'], ['+{amount}% torque', '+{amount}% крутящего момента'],
+    ['Softer, more travel', 'Мягче, больше ход подвески'], ['Stop to adjust', 'Остановитесь для регулировки'],
+    ['Adjust while driving', 'Регулировка на ходу'], ['+{amount}% cooling', '+{amount}% охлаждения'],
+    ['Deep lugs bite mud, deep snow and ruts. Poor on ice.', 'Высокие грунтозацепы держат на грязи, глубоком снегу и в колее, но плохо — на льду.'],
+    ['Studs grip ice. Average in deep snow and mud.', 'Шипы цепляются за лёд, но на глубоком снегу и в грязи сцепление среднее.'],
+    ['Best on ice and snow; improved bite in mud. Over 45 km/h on rock or concrete they tear.', 'Лучше всего держат на льду и снегу, улучшают сцепление в грязи. На камнях и бетоне быстрее 45 км/ч рвутся.'],
+    ['Stock cooling', 'Штатное охлаждение'], ['Standard tank', 'Стандартный бак'],
+
+    // Map labels, road names, point descriptions and map-card terminology.
+    ['ZIMNYAYA DISTRICT', 'ЗИМНИЙ РАЙОН'], ['R. Zimnyaya', 'р. Зимняя'], ['Gnilaya swamp', 'Гнилое болото'],
+    ['no way through', 'Проезда нет'], ['Zarechnye sopki', 'Заречные сопки'], ['Medvezhya hill', 'Медвежья гора'],
+    ['Kamenny ridge', 'Каменный хребет'], ['Glukhoy forest', 'Глухой лес'], ['Lysye hills', 'Лысые холмы'],
+    ['Karier hill', 'Карьерная гора'], ['Severny ridge', 'Северный хребет'], ['Stranded truck', 'Застрявший грузовик'],
+    ['Zarechye crossing', 'Переправа у Заречья'], ['EAST BANK', 'ВОСТОЧНЫЙ БЕРЕГ'],
+    ['turn for the relay yard', 'поворот к базе связи'], ['Central tire inflation kit', 'Система централизованной подкачки шин'],
+    ['8.3 turbo diesel (worn)', 'Турбодизель 8,3 л (изношен)'], ['Lift kit + 43" tires', 'Лифт-комплект и шины 43 дюйма'],
+    ['5-speed with 2-speed axle', '5-ступенчатая КПП с 2-ступенчатой раздаткой'], ['Extra fuel tank', 'Дополнительный топливный бак'],
+    ['Fast ridge road east from the railway siding', 'Быстрая дорога по хребту к востоку от железнодорожного разъезда'],
+    ['Short spur to the fuel and repair station', 'Короткий съезд к топливной и ремонтной базе'],
+    ['Rutted east-bank trail to Zarechye · muddy in the thaw', 'Разбитая дорога по восточному берегу до Заречья · в оттепель грязно'],
+    ['Forest track · deep snow and a muddy thaw bog · log crossing over a creek', 'Лесная дорога · глубокий снег и раскисшее болото · бревенчатый настил через ручей'],
+    ['The village beyond the river, past the pulp mill: over the ice, or round by the east bridge or Eastline.', 'Деревня за рекой, за целлюлозным комбинатом: через лёд или в объезд по восточному мосту и дороге к Истлайн.'],
+    ['A new relay yard on the east-bank road. Refuel petrol or diesel, repair damage, and fit upgrades before the long trail to Zarechye.', 'Новая база Истлайн на восточном берегу. Здесь можно заправиться бензином или дизелем, отремонтировать грузовик и установить улучшения перед долгой дорогой до Заречья.'],
+    ['The Eastline junction: the railhead road meets the relay spur and the east-bank trail.', 'Развилка Истлайн: здесь сходятся дорога от железнодорожного разъезда, подъезд к базе и путь вдоль восточного берега.'],
+    ['Home base: the garage, the loader and the log piles. Logs and pulpwood go out from here.', 'Главная база: гараж, погрузчик и штабеля брёвен. Отсюда отправляют брёвна и балансовую древесину.'],
+    ['Sawmill No 3 cuts logs into lumber, and has a workshop. It can only ship lumber it has logs for.', 'Лесопилка № 3 перерабатывает брёвна в пиломатериалы и принимает их в мастерской. Отправить можно только тот объём пиломатериалов, который удаётся произвести из привезённых брёвен.'],
+    ['The fuel depot. Drums and tanker loads of diesel for everyone in the district.', 'Топливная база. Здесь готовят к отправке бочки и цистерны дизельного топлива для всего района.'],
+    ['Winter port on the river. Supplies come in here; the ice road starts at the quay.', 'Зимний порт на реке. Сюда доставляют припасы; от причала начинается ледовая дорога.'],
+    ['Fresh fellings in the hills. Logs and pulpwood, a long way from anywhere.', 'Свежая вырубка в холмах. Брёвна и балансовая древесина — далеко от остальных поселений.'],
+    ['Coal mine in the western hills. Needs pit props, fuel and supplies; ships coal by tipper.', 'Угольная шахта в западных холмах. Нуждается в крепёжном лесе, топливе и припасах; уголь вывозят самосвалами.'],
+    ['A forest village on the western track.', 'Лесная деревня у западной дороги.'],
+    ['A village on the far bank, reached over the ice, or the long way round by the steel bridge.', 'Деревня на дальнем берегу. Можно проехать по льду или в объезд по длинной дороге через стальной мост.'],
+    ['The railway siding: where lumber and coal leave the district and supplies arrive.', 'Железнодорожный разъезд: отсюда вывозят пиломатериалы и уголь, сюда доставляют припасы.'],
+    ['The gravel pit above the sawmill. Short, heavy runs.', 'Гравийный карьер выше лесопилки. Короткие рейсы с тяжёлым грузом.'],
+    ['Zarechny pulp and paper mill. Hungry for pulpwood; makes paper goods from what it gets.', 'Зареченский целлюлозно-бумажный комбинат. Нуждается в балансовой древесине и производит бумажную продукцию из привезённого сырья.'],
+    ['The village beyond the river, past the pulp mill: over the ice, or round by the east bridge or Eastline.', 'Деревня за рекой, за целлюлозным комбинатом: через лёд или в объезд по восточному мосту и дороге к Истлайн.'],
+    ['A new relay yard on the east-bank road. Refuel petrol or diesel, repair damage, and fit upgrades before the long trail to Zarechye.', 'Новая база Истлайн на восточном берегу. Здесь можно заправиться, отремонтировать грузовик и установить улучшения перед долгой дорогой до Заречья.'],
+    ['The Eastline junction: the railhead road meets the relay spur and the east-bank trail.', 'Развилка Истлайн: здесь сходятся дорога от железнодорожного разъезда, подъезд к базе и путь вдоль восточного берега.'],
+    ['The camp road splits: on to the fork, up to Cutting No 12, or down to the river landing.', 'Дорога от лагеря расходится: дальше на развилку, вверх к вырубке № 12 или вниз к речной пристани.'],
+    ['Three roads east: the Pass, the River road and, if you know about it, the old zimnik.', 'На восток ведут три дороги: через перевал, вдоль реки и, если вы его нашли, по старому зимнику.'],
+    ['The east roads meet before the sawmill.', 'Восточные дороги сходятся перед лесопилкой.'],
+    ['Out on the river ice: the ice road west, the river road east, the crossing to Sosnovka.', 'На льду реки: зимник уходит на запад, речная дорога — на восток, переправа ведёт в Сосновку.'],
+    ['Past the old bridge: the river road climbs to the mill junction, a gravel road runs to the pulp mill, and the bridge road crosses to the far bank.', 'За старым мостом речная дорога поднимается к перекрёстку у лесопилки, гравийная ведёт к целлюлозному комбинату, а мостовая переправа — на дальний берег.'],
+    ['Makes', 'Производит'], ['Needs', 'Требуется'], ['Workshop', 'Мастерская'], ['Fuel', 'Топливо'], ['Parked here', 'Припарковано здесь'],
+    ['Road', 'Дорога'], ['Altitude', 'Высота'], ['Roads', 'Дороги'], ['yes — parts and repairs', 'есть — запчасти и ремонт'],
+    ['no repairs here', 'ремонта нет'], ['no pump', 'нет заправки'], ['no pump here', 'Здесь нет заправки'], ['No pump here', 'Здесь нет заправки'], ['None you can reach', 'Нет доступных заправок'],
+    ['{count} jobs here', 'Заданий: {count}'], ['From where your truck stands: {distance} km by road.', 'От грузовика: {distance} км по дороге.'],
+    ['From {place}: {distance} km by road.', 'От {place}: {distance} км по дороге.'], ['Drive here', 'Поехать сюда'],
+    ['✓ Already salvaged: {part}', '✓ Уже найдено: {part}'], ['Not picked up yet. Stop by the crate.', 'Ещё не забрано. Остановитесь у ящика.'],
+    ['Rescue on the {road}', 'Спасение на дороге «{road}»'], ['{distance} m', '{distance} м'], ['{distance} km', '{distance} км'],
+
+    // Garage, fuel, bank and job-board copy, including values inserted at runtime.
+    ['The district motor pool asks {price} for it — you have {cash}. Parts, fuel and repairs are extra once it is yours.', 'Районный автопарк просит за него {price} — у вас {cash}. Запчасти, топливо и ремонт оплачиваются отдельно.'],
+    ['Buy · {price}', 'Купить · {price}'], ['at {place} · workshop', 'в {place} · мастерская'], ['at {place}', 'в {place}'],
+    ['On the road ▶', 'В пути ▶'], ['Unload here ▶', 'Разгрузить здесь ▶'], ['Your load ▶', 'Ваш груз ▶'], ['Jobs here ▶', 'Работа здесь ▶'],
+    ['· owes {amount}', '· долг {amount}'], ['FOR SALE', 'В ПРОДАЖЕ'],
+    ['The magenta parts of the drawing take this colour.', 'Фиолетовые части рисунка окрашиваются в этот цвет.'],
+    ['Drawn truck: the magenta parts of the drawing take this colour.', 'Для этого грузовика: фиолетовые части рисунка окрашиваются в выбранный цвет.'],
+    ['Cash wired wherever you park. Interest +{rate}% per finished drive.', 'Деньги доступны в любом дворе. После каждой завершённой поездки начисляется {rate}% процентов.'],
+    ['Interest +{rate}% after every finished drive — about {amount} next time.', 'Проценты {rate}% начисляются после каждой завершённой поездки — в следующий раз примерно {amount}.'],
+    ['No debt', 'Долгов нет'], ['You owe {amount}', 'Вы должны {amount}'], ['{amount} in hand', 'Наличные: {amount}'],
+    ['Draw a loan', 'Взять кредит'], ['At most {amount} on the books. No workshop needed.', 'Максимальный долг — {amount}. Мастерская не нужна.'],
+    ['Borrow · {amount}', 'Взять в долг · {amount}'], ['Repay · {amount}', 'Вернуть · {amount}'], ['Repay all · {amount}', 'Погасить весь долг · {amount}'],
+    ['Settle the debt', 'Погасить долг'], ['Every dollar repaid cuts interest.', 'Каждый возвращённый доллар уменьшает проценты.'],
+    ['TANK · {fuel}', 'БАК · {fuel}'], ['About {range} km left at {rate} L/km. {mass} kg of fuel aboard: less fuel, lighter truck.', 'Запас хода — около {range} км при расходе {rate} л/км. Топлива на борту: {mass} кг; меньше топлива — легче грузовик.'],
+    ['PUMP · {place}', 'ЗАПРАВКА · {place}'], ['FUEL TRUCK FROM THE DEPOT · UP TO {amount} L', 'ТОПЛИВОЗАПРАВЩИК С БАЗЫ · ДО {amount} Л'],
+    ['No {fuel} here', 'Здесь нет топлива «{fuel}»'], ['{fuel} · {price}/L', '{fuel} · {price}/л'],
+    ['{price}/L + {fee} call-out', '{price}/л + {fee} за выезд'], ['{price}/L', '{price}/л'],
+    ['NEAREST {fuel} PUMPS', 'БЛИЖАЙШИЕ ЗАПРАВКИ: {fuel}'], ['{place} · {price}/L · {distance} km', '{place} · {price}/л · {distance} км'],
+    ['About {range} km left at {rate} L/km.', 'Запас хода — около {range} км при расходе {rate} л/км.'],
+    ['Tank full', 'Бак полон'], ['on credit', 'в долг'], ['Fill up', 'Заправить'], ['Full', 'Полный бак'], ['Refuel', 'Заправиться'], ['Order', 'Заказать'],
+    ['steady supply', 'стабильный запас'], ['running low', 'запас заканчивается'], ['normal supply', 'обычный запас'], ['well stocked', 'запас пополнен'],
+    ['call-out', 'выезд'], ['At most {amount}', 'Максимум: {amount}'],
+    ['WORK FROM {place}', 'РАБОТА: {place}'], ['To {place}', 'МАРШРУТ: {place}'], ['To: {place}', 'МЕСТО: {place}'],
+    ['· {count} jobs there · ≈{fuel} L of fuel · workshop there', '· заданий: {count} · ≈{fuel} л топлива · есть мастерская'],
+    ['· {count} jobs there · ≈{fuel} L of fuel · no repairs there', '· заданий: {count} · ≈{fuel} л топлива · ремонта нет'],
+    ['· {count} jobs there · ≈{fuel} L of fuel', '· заданий: {count} · ≈{fuel} л топлива'],
+    ['{place} · {count} jobs there · ≈{fuel} L of fuel · workshop there', '{place} · заданий: {count} · ≈{fuel} л топлива · есть мастерская'],
+    ['{place} · {count} jobs there · ≈{fuel} L of fuel · no repairs there', '{place} · заданий: {count} · ≈{fuel} л топлива · ремонта нет'],
+    ['{place} · {count} jobs there · ≈{fuel} L of fuel', '{place} · заданий: {count} · ≈{fuel} л топлива'],
+    ['{place} · {count} jobs there · ≈{fuel} L of fuel', '{place} · заданий: {count} · ≈{fuel} л топлива'],
+    ['· {count} t in stock', '· на складе: {count} т'], ['· in stock', '· на складе'],
+    ['Bulk load in a trailer · heavy on hills and ice', 'Насыпной груз в прицепе · тяжёлый на подъёмах и льду'],
+    ['Fragile load · paid per {unit} delivered', 'Хрупкий груз · оплата за доставленную единицу'],
+    ['Heavy load · paid per {unit} delivered', 'Тяжёлый груз · оплата за доставленную единицу'],
+    ['Fuel: about {needed} L needed, {remaining} L in the tank', 'Топлива нужно около {needed} л, в баке — {remaining} л'],
+    ['Not for the {truck} · fits: {trucks}', 'Не подходит для {truck} · перевозят: {trucks}'],
+    ['Fetch your {truck}', 'Забрать свой грузовик: {truck}'], ['Your own truck · hook up the tow bar and bring it in', 'Ваш грузовик · прицепите буксирную сцепку и доставьте его'],
+    ['Tow it to the workshop at {place} · about {distance} km · ≈{fuel} L', 'Доставьте в мастерскую {place} · примерно {distance} км · ≈{fuel} л топлива'],
+    ['Hook up the tow bar and bring it in. A snapped bar can be put back on.', 'Прицепите буксирную сцепку и доставьте грузовик. Сцепку после обрыва можно восстановить.'],
+    ['Stranded truck on the {road}', 'Застрявший грузовик на дороге «{road}»'], ['Broken truck in the yard', 'Сломанный грузовик во дворе'],
+    ['· beacon +10%', '· маяк: +10%'], ['Tow it to the workshop at {place}', 'Доставьте в мастерскую {place}'],
+    ['{place} · {count} jobs there', '{place} · заданий: {count}'], ['workshop there', 'есть мастерская'], ['no repairs there', 'ремонта нет'],
+    ['Nothing left aboard: the job is off.', 'Груз закончился: задание снято.'],
+    ['The district clock moves while you drive, and tows and fuel calls add their time.', 'Пока вы едете, районное время идёт; буксировка и вызов топливозаправщика тоже занимают время.'],
+    ['Pay for these conditions:', 'Оплата с учётом условий:'],
+    ['Pulpwood to {place}', 'Балансовая древесина → {place}'],
+    ['{cargo} → {place}', '{cargo} → {place}'], ['{cargo}: {from} → {to}', 'Груз: {cargo} · маршрут: {from} → {to}'],
+    ['Carry on to {place}', 'Продолжить путь: {place}'], ['Drive on to {place}', 'Ехать: {place}'], ['Free drive', 'Свободная поездка'],
+    ['Explore the roads, look for salvage and park in any yard you like', 'Исследуйте дороги, ищите запчасти и паркуйтесь в любом дворе'],
+    ['{cargo}: {from} → {to}', 'Груз: {cargo} · маршрут: {from} → {to}'],
+    ['Fetch the {truck} → {place}', 'Забрать {truck} → {place}'], ['Rescue → {place}', 'Спасение → {place}'], ['Tow → {place}', 'Буксировка → {place}'],
+    ['Driving to {place}', 'Еду: {place}'], ['{truck} · {where} · {time} driving', '{truck} · {where} · в пути {time}'],
+    ['The job carries on from {place}.', 'Задание продолжится из {place}.'], ['The job carries on from there.', 'Задание продолжится оттуда.'],
+    ['Carry on to {place} · your truck stays where it is', 'Продолжить путь до {place} · грузовик остаётся на месте'],
+    ['· there you drive in and unload yourself', '· там заезжайте во двор и разгружайтесь'],
+    ['· the job carries on from there', '· задание продолжится оттуда'], ['· on the clock', '· по времени'],
+    ['{time} on the clock', '{time} по времени'], ['on the clock', 'по времени'],
+    ['Park it here', 'Оставить здесь'], ['Leave it here', 'Оставить здесь'], ['Unhook and leave the truck where it is', 'Отцепить грузовик и оставить на месте'],
+    ['The drive ends in {place}', 'Поездка закончится: {place}'], ['The job waits with the truck', 'Задание останется с грузовиком'],
+    ['It waits at the roadside', 'Он останется у дороги'], ['It waits there with whatever it carries.', 'Он останется там вместе со всем грузом.'],
+    ['load and all', 'вместе со всем грузом'], ['on its side', 'на боку'], ['· on its side', '· на боку'],
+    ['Drive it on later, or fetch it with another of your trucks', 'Позже продолжите путь или заберите его на другом грузовике'],
+    ['Call a tow to {place}', 'Вызвать эвакуатор: {place}'], ['Tow to {place}', 'Эвакуация: {place}'],
+    ['It drops you at the gate: drive in and finish the job yourself', 'Эвакуатор доставит к воротам: заезжайте во двор и завершите задание'],
+    ['The drive ends there; the job carries on from there', 'Поездка закончится там, задание продолжится позже'],
+    ['The drive ends there', 'Поездка закончится там'], ['Call a fuel truck', 'Вызвать топливозаправщик'],
+    ['{amount} L brought out to you, at fuel-truck prices', 'Вам привезут {amount} л по цене топливозаправщика'],
+    ['Give it up and drive on', 'Отказаться и продолжить путь'], ['Abandon the job', 'Отказаться от задания'],
+    ['A {fee}% fee. The load goes back to the sender and you drive on empty', 'Комиссия — {fee}%. Груз вернётся отправителю, дальше вы едете порожняком'],
+    ['A {fee}% fee. The load goes back to {place} and you drive on empty', 'Комиссия — {fee}%. Груз вернётся в {place}, дальше вы едете порожняком'],
+    ['The load goes back to the sender and you drive on empty', 'Груз вернётся отправителю, дальше вы едете порожняком'],
+    ['A {fee}% fee. The load goes back to {place} and the truck stays {where}, empty', 'Комиссия — {fee}%. Груз вернётся в {place}, грузовик останется {where} без груза'],
+    ['your truck stays where it is', 'грузовик остаётся на месте'], ['where it is', 'на месте'],
+    ['Fetch the', 'Забрать'], ['Pick up:', 'Забрать:'], ['Pull the stuck driver out', 'Вытащить застрявшего водителя'],
+    ['Hook up tow bar', 'Прицепить буксирную сцепку'], ['Drop off the truck', 'Отцепить грузовик'],
+    ['Re-attach tow bar', 'Снова прицепить буксирную сцепку'], ['Park here', 'Припарковаться здесь'],
+    ['Rescue → {place}', 'Спасение → {place}'], ['Tow → {place}', 'Буксировка → {place}'],
+    ['. Fits {trucks}', '. Подходит для: {trucks}'], ['Fits {trucks}', 'Подходит для: {trucks}'],
+    ['The gear knob and gearbox layouts are set on the start screen.', 'Схемы рычага и коробки передач настраиваются на стартовом экране.'],
+    ['Wrecked', 'Разбит'], ['Through the ice', 'Провалились под лёд'], ['Left on the road', 'Оставлен на дороге'],
+    ['Towed to {place}', 'Доставлен эвакуатором в {place}'], ['Rescue complete!', 'Спасение завершено!'], ['Tow job done!', 'Буксировка завершена!'],
+    ['Truck recovered!', 'Грузовик эвакуирован!'], ['Delivered, partly', 'Доставлено не всё'], ['Nothing delivered', 'Ничего не доставлено'],
+    ['Delivered!', 'Доставлено!'], ['Parked at {place}', 'Припаркован: {place}'], ['Job', 'Задание'], ['Roads', 'Дороги'],
+    ['Conditions', 'Условия'], ['Truck towed', 'Грузовик отбуксирован'], ['No', 'Нет'], ['Salvage found', 'Найдено запчастей'],
+    ['Damage', 'Повреждения'], ['used {used} L · {remaining} L left', 'израсходовано {used} л · осталось {remaining} л'],
+    ['Truck now', 'Грузовик сейчас'], ['Loan', 'Долг'], ['owed', 'долг'], ['interest +{amount}', 'проценты +{amount}'],
+    ['Delivery', 'Доставка'], ['Rescue', 'Спасение'], ['Tow job', 'Буксировка'], ['Fuel truck', 'Топливозаправщик'],
+    ['Tow truck', 'Эвакуатор'], ['Abandon fee', 'Штраф за отказ'], ['Total', 'Итого'], ['Distance', 'Расстояние'],
+    ['Load', 'Груз'], ['Time', 'Время'], ['Wear this run: {wear}. Repair it in a workshop.', 'Износ за поездку: {wear}. Отремонтируйте грузовик в мастерской.'],
+    ['Wear this run: {wear}.', 'Износ за поездку: {wear}.'], ['Wear this run: {wear}', 'Износ за поездку: {wear}'], ['Continue', 'Продолжить'], ['Back to the yard', 'Во двор'], ['Jobs here', 'Работа здесь'], ['Try again', 'Попробовать снова'],
+
+    // Dynamic messages, prompts and weather/event text.
+    ['Refuelled: +{amount} L · −{cost}', 'Заправлено: +{amount} л · −{cost}'],
+    ['The fuel truck brought {amount} L · −{cost}', 'Топливозаправщик привёз {amount} л · −{cost}'],
+    ['A fuel truck brought {amount} L · −{cost} · +{time}', 'Топливозаправщик привёз {amount} л · −{cost} · +{time}'],
+    ['Loan drawn · +{amount} · you owe {owed}', 'Кредит получен · +{amount} · долг {owed}'],
+    ['Paid back {amount} · still owe {owed}', 'Возвращено {amount} · осталось выплатить {owed}'],
+    ['Debt clear · −{amount}', 'Долг погашен · −{amount}'],
+    ['Not your truck yet: buy it in the workshop first', 'Это не ваш грузовик. Сначала купите его в мастерской.'],
+    ['This truck can\'t carry that', 'Этот грузовик не может перевезти такой груз'],
+    ['This truck has a load aboard: deliver it or give the job up first', 'В кузове груз. Сначала доставьте его или откажитесь от задания.'],
+    ['It is on its side out there: call a tow, or fetch it with another truck', 'Грузовик лежит на боку. Вызовите эвакуатор или заберите его на другом грузовике.'],
+    ['The truck is wrecked — repair it in the workshop first', 'Грузовик разбит. Сначала отремонтируйте его в мастерской.'],
+    ['No workshop here. Parts and repairs at {workshops}.', 'Здесь нет мастерской. Запчасти и ремонт — в {workshops}.'],
+    ['The truck is yours · −{price}', 'Грузовик ваш · −{price}'], ['Refuelled: +{amount}', 'Заправлено: +{amount}'],
+    ['A truck broke down on the {road}', 'Грузовик сломался на дороге «{road}»'],
+    ['Tow the broken truck to {place}', 'Отбуксируйте сломанный грузовик в {place}'],
+    ['The tow truck took it to {place} (−{cost}, {time} on the clock).', 'Эвакуатор доставил грузовик: {place} (−{cost}, {time} по времени).'],
+    ['The tow truck took it to {place} (−{cost}, {time} on the clock). The job carries on from there.', 'Эвакуатор доставил грузовик в {place} (−{cost}, {time} по времени). Задание продолжится оттуда.'],
+    ['Driving empty to {place}', 'Еду порожняком в {place}'],
+    ['Word in the yard: the {place}', 'Говорят на базе: {place}'], ['{place} is snowed in — closed. You will have to go round', '{place} занесло снегом, дорога закрыта. Придётся ехать в объезд'],
+    ['A driver on the CB is stuck in a drift on the {road}', 'Водитель по рации сообщил: на дороге «{road}» грузовик застрял в сугробе'],
+    ['{amount} · you owe {owed}', '{amount} · долг {owed}'], ['{amount} · still owe {owed}', '{amount} · осталось выплатить {owed}'],
+    ['is this way', 'в этом направлении'], ['the stranded truck is this way', 'застрявший грузовик — в этом направлении'],
+    ['your {truck} is this way', 'ваш грузовик {truck} — в этом направлении'],
+    ['Taking the {road}', 'Едем по дороге «{road}»'], ['You pull them out of the drift. They press {amount} on you · +{time} on the clock', 'Вы вытащили водителя из сугроба. Он заплатил {amount} · +{time} ко времени'],
+    ['Hooked up! Tow it to {place}. Trailer and all: take it easy', 'Прицепили! Отбуксируйте в {place}. Вместе с прицепом — осторожно'],
+    ['Pulled out, towed to {place}', 'Вытащен и доставлен в {place}'], ['Pulled out and towed to {place}', 'Вытащен и отбуксирован в {place}'],
+    ['Towed to {place} — repair the truck in the workshop', 'Отбуксирован в {place} — отремонтируйте грузовик в мастерской'],
+    ['The truck is wrecked — it will not run again', 'Грузовик разбит и больше не поедет'],
+    ['The tow bar snapped! Back up to the truck to put it back on', 'Буксирная сцепка лопнула! Сдайте назад к грузовику, чтобы снова прицепить её'],
+    ['An old sign back there… stop by it to read it', 'Позади старый указатель… остановитесь и прочитайте'],
+    ['Smoke from the fishing hut. Someone is in. Stop by?', 'Из рыбацкой избушки идёт дым. Кто-то дома. Остановиться?'],
+    ['A notice board back there. Worth a stop', 'Позади доска объявлений. Стоит остановиться'],
+    ['The old sign back there… stop by it to read it', 'Позади старый указатель… остановитесь и прочитайте'],
+    ['The weather is turning: {weather} coming{extra}', 'Погода меняется: приближается {weather}{extra}'],
+    ['The weather is turning:', 'Погода меняется:'], ['. The ice will go soft', '. Лёд станет непрочным'],
+    ['. Watch the engine temperature', '. Следите за температурой двигателя'], ['. Visibility and grip will drop', '. Ухудшатся видимость и сцепление'],
+    ['The ice gave way under {mass} t. Right now it holds about {capacity} t. A road on land would have been safer.', 'Лёд не выдержал груз {mass} т. Сейчас он выдерживает около {capacity} т. По суше ехать было бы безопаснее.'],
+    ['Delivery yard reached — stop here and the cargo will unload automatically', 'Вы прибыли к месту доставки. Остановитесь — груз разгрузится автоматически.'],
+    ['Delivery completed automatically.', 'Доставка завершена автоматически.'],
+    ['Stopped at the junction — pick your road', 'Остановились на перекрёстке — выберите дорогу'],
+    ['Leaving {place}: pick your road', 'Выезд из {place}: выберите дорогу'], ['Through {place}: pick your road', 'Через {place}: выберите дорогу'],
+    ['{place} ahead: pick your road', 'Впереди {place}: выберите дорогу'],
+    ['· shortest first · fuel and service estimates', '· сначала короткие · оценка топлива и обслуживания'],
+    ['· free drive', '· свободная поездка'], ['to {place}', 'в сторону {place}'], ['km to {place}', 'км до {place}'],
+    ['Fuel est. {amount} L · {remaining} L aboard', 'Расход топлива: {amount} л · в баке {remaining} л'],
+    ['fuel short by about {amount} L', 'не хватает примерно {amount} л топлива'],
+    ['ice is soft in the thaw', 'лёд ослаб во время оттепели'], ['deep drifts in this weather', 'в такую погоду глубокие сугробы'],
+    ['very steep for a loaded {drive}', 'крутой подъём для гружёного грузовика с приводом {drive}'],
+    ['long stretch on the ice: mind the weight', 'длинный участок по льду: следите за массой'],
+    ['rock gardens on this road: crawl them', 'на дороге каменные россыпи: проезжайте медленно'], ['boulders on the road', 'на дороге валуны'],
+    ['Soft ice in the thaw. Keep moving, don\'t stop!', 'Во время оттепели лёд непрочный. Продолжайте движение, не останавливайтесь!'],
+    ['The ice is cracking!', 'Лёд трещит!'], ['All cargo lost. You can still finish the run', 'Весь груз потерян. Поездку всё ещё можно завершить'],
+
+    // Physics, gearbox and truck feedback that can appear as toasts.
+    ['Missed a gear! The gearbox is worn', 'Передача не включилась: коробка изношена'], ['Stop before going forward', 'Остановитесь перед включением передней передачи'],
+    ['Stop before reverse', 'Остановитесь перед включением задней передачи'], ['No gear there', 'В этой позиции нет передачи'],
+    ['Over-revving! Shift up', 'Перекрут двигателя! Переключитесь выше'],
+    ['Over-revved to {rpm} rpm · engine −{damage}%', 'Перекрут до {rpm} об/мин · износ двигателя −{damage}%'],
+    ['Front axle engaged ({drive})', 'Передний мост подключён ({drive})'], ['Rear drive only', 'Только задний привод'],
+    ['No front drive on this truck ({drive})', 'У этого грузовика нет переднего привода ({drive})'],
+    ['Diff lock ON', 'Блокировка дифференциала включена'], ['Diff lock off', 'Блокировка дифференциала выключена'],
+    ['Puncture! {axle} wheel losing pressure', 'Прокол! Спускает {axle} колесо'],
+    ['Flat tire! {axle} wheel pressure near zero', 'Спущено колесо! Давление почти на нуле ({axle})'],
+    ['Puncture! The tires are worn out', 'Прокол! Шины изношены'], ['Puncture! The tire hit a rock', 'Прокол! Шина пробита камнем'],
+    ['Puncture in a pothole! The tires are tired', 'Прокол в яме! Шины изношены'], ['Tire shredded! Needs replacement', 'Шина разорвана! Требуется замена'],
+    ['Bottomed out on the {obstacle}! Damage {damage}%', 'Удар днищем о {obstacle}! Повреждения: {damage}%'],
+    ['A pothole at speed! Tires and springs suffer', 'На скорости попали в яму! Шины и подвеска повреждены'],
+    ['A strap snapped! The load is loose', 'Сорвался ремень крепления! Груз болтается'], ['A chain snapped!', 'Оборвалась цепь!'],
+    ['A drum fell off the truck!', 'Бочка выпала из кузова!'], ['Pulpwood fell off the truck!', 'Балансовая древесина выпала из кузова!'],
+    ['A crate fell off the truck!', 'Ящик выпал из кузова!'], ['A pack of lumber fell off!', 'Пачка пиломатериалов выпала!'],
+    ['Logs fell off the truck!', 'Брёвна выпали из кузова!'], ['Out of fuel!', 'Топливо закончилось!'],
+    ['Fuel low: {amount} L left', 'Мало топлива: осталось {amount} л'], ['Engine overheating!', 'Двигатель перегревается!'],
+    ['Snow is clogging the air filter. Power down', 'Снег забивает воздушный фильтр. Мощность снижена'],
+    ['Driveline binding on hard ground. Unlock diff/AWD', 'Трансмиссию закусывает на твёрдом покрытии. Отключите блокировку дифференциала или полный привод'],
+    ['Tires overheating. Inflate above 1.3 bar', 'Шины перегреваются. Снизьте давление ниже 1,3 бара'],
+    ['Too fast on chains on hard ground! Keep under {speed} km/h', 'Слишком быстро едете на цепях по твёрдому покрытию! Не превышайте {speed} км/ч'],
+    ['Rolled over! Menu: tow to the closest place', 'Перевернулись! Откройте меню, чтобы вызвать эвакуатор'],
+    ['Stuck? Try AWD, diff lock, a lower gear or lower tire pressure', 'Застряли? Включите полный привод, блокировку дифференциала, пониженную передачу или снизьте давление в шинах'],
+    ['Range {range} set: it goes in with the next slot', 'Диапазон {range} выбран: он включится при следующем переключении'],
+    ['Nothing in that slot in {range}', 'В этой позиции нет передачи диапазона {range}'],
+    ['Too fast for {gear} · {rpm} rpm. Push again to force it', 'Слишком быстро для {gear} · {rpm} об/мин. Нажмите ещё раз, чтобы включить передачу'],
+    ['Too fast for {gear}. Flip again to force it', 'Слишком быстро для {gear}. Переключите ещё раз, чтобы включить передачу'],
+    ['Too fast for {gear}. Tap again to force it', 'Слишком быстро для {gear}. Нажмите ещё раз, чтобы включить передачу'],
+    ['M: holds the gear, + and − change it', 'М: удерживает передачу, + и − переключают её'], ['D: shifts by itself', 'D: автоматическое переключение'],
+    ['AUTO: the truck shifts, the knob follows', 'АВТО: грузовик переключает передачи сам, рычаг движется вслед за ним'],
+    ['Manual', 'Ручной режим'], ['{gear} · {amount} rpm', '{gear} · {amount} об/мин'],
+    ['max 20 t · no stopping', 'не более 20 т · остановка запрещена'],
+  ];
+  for (const [source, value] of russianRows) {
+    // Keep the established dictionary entry whenever it already exists; the
+    // supplemental list only fills gaps and must not shadow tested templates.
+    if (byLocale.ru[source] === undefined) {
+      byLocale.ru[source] = value;
+      if (reverse.ru[value] === undefined) reverse.ru[value] = source;
+    }
+  }
+
   const sourceNodes = new WeakMap(), sourceAttrs = new WeakMap();
   const forwardKeys = new WeakMap(), reverseKeys = new WeakMap(), termMatchers = new WeakMap();
   const forwardTemplates = new WeakMap(), reverseTemplates = new WeakMap();
@@ -764,15 +1073,19 @@ const I18N = (() => {
       templates = [];
       for (const key of Object.keys(dict)) {
         const names = [], re = /\{([A-Za-z][A-Za-z0-9_]*)\}/g;
-        let match, last = 0, pattern = '^', literal = 0;
+        let match, last = 0, body = '', literal = 0;
         while ((match = re.exec(key))) {
           const fixed = key.slice(last, match.index);
-          pattern += escapeRe(fixed) + '([\\s\\S]*?)'; literal += fixed.length;
+          body += escapeRe(fixed) + '([\\s\\S]*?)'; literal += fixed.length;
           names.push(match[1]); last = re.lastIndex;
         }
         if (!names.length) continue;
-        const tail = key.slice(last); pattern += escapeRe(tail) + '$'; literal += tail.length;
-        templates.push({ re: new RegExp(pattern, 'i'), names, value: dict[key], literal });
+        const tail = key.slice(last); body += escapeRe(tail); literal += tail.length;
+        templates.push({
+          re: new RegExp('^' + body + '$', 'i'),
+          embeddedRe: new RegExp('(^|[^A-Za-z0-9])(?:' + body + ')(?=$|[^A-Za-z0-9/])', 'gi'),
+          names, value: dict[key], literal,
+        });
       }
       templates.sort((a, b) => b.literal - a.literal);
       cache.set(dict, templates);
@@ -782,19 +1095,48 @@ const I18N = (() => {
   function matchesTemplate(text, dict, restoring) {
     return templatesFor(dict, restoring).some(template => template.re.test(text));
   }
+  function formatTemplate(template, captures, restoring) {
+    const values = Object.create(null);
+    template.names.forEach((name, index) => { if (values[name] === undefined) values[name] = captures[index]; });
+    return template.value.replace(/\{([A-Za-z][A-Za-z0-9_]*)\}/g, (field, name) => {
+      const value = values[name];
+      if (value === undefined) return field;
+      return restoring ? restore(value) : translate(value);
+    });
+  }
   function matchTemplate(text, dict, restoring) {
     for (const template of templatesFor(dict, restoring)) {
       const match = template.re.exec(text);
-      if (!match) continue;
-      const values = Object.create(null);
-      template.names.forEach((name, index) => { if (values[name] === undefined) values[name] = match[index + 1]; });
-      return template.value.replace(/\{([A-Za-z][A-Za-z0-9_]*)\}/g, (field, name) => {
-        const value = values[name];
-        if (value === undefined) return field;
-        return restoring ? restore(value) : translate(value);
-      });
+      if (match) return formatTemplate(template, template.names.map((_, index) => match[index + 1]), restoring);
     }
     return null;
+  }
+  function replaceTemplates(text, dict, restoring) {
+    for (const template of templatesFor(dict, restoring)) {
+      // Very short templates such as "To {place}" are appropriate as complete
+      // labels but ambiguous inside prose (they can consume "to you" or "to the").
+      if (template.literal < 10) continue;
+      template.embeddedRe.lastIndex = 0;
+      text = text.replace(template.embeddedRe, (whole, before, ...args) => {
+        const captures = args.slice(0, template.names.length);
+        return before + formatTemplate(template, captures, restoring);
+      });
+    }
+    return text;
+  }
+  function replaceRussianUnits(text) {
+    if (locale !== 'ru') return text;
+    const units = [
+      ['km/h', 'км/ч', 'gi'], ['km', 'км', 'gi'], ['rpm', 'об/мин', 'gi'],
+      ['hp', 'л.с.', 'gi'], ['Nm', 'Н·м', 'gi'], ['kN', 'кН', 'gi'],
+      ['kg', 'кг', 'gi'], ['cm', 'см', 'gi'], ['bar', 'бар', 'gi'],
+      ['L', 'л', 'g'], ['m', 'м', 'g'], ['t', 'т', 'g'],
+    ];
+    for (const [unit, value, flags] of units) {
+      const re = new RegExp('(^|[^A-Za-z0-9])(' + escapeRe(unit) + ')(?=$|[^A-Za-z0-9])', flags);
+      text = text.replace(re, (whole, before) => before + value);
+    }
+    return text.replace(/(\d)\.(\d+)(?=\s*(?:км\/ч|км|кг|см|м|л|об\/мин|Н·м|кН|бар|т)(?![A-Za-zА-Яа-яЁё0-9]))/g, '$1,$2');
   }
   function restore(text) {
     text = String(text);
@@ -809,15 +1151,16 @@ const I18N = (() => {
   }
   function translate(text) {
     if (typeof text !== 'string' || locale === 'en') return text;
-    const dict = byLocale[locale];
-    if (dict[text] !== undefined) return dict[text];
+    const dict = byLocale[locale], finish = value => replaceRussianUnits(value);
+    if (dict[text] !== undefined) return finish(dict[text]);
     const directTemplate = matchTemplate(text, dict, false);
-    if (directTemplate !== null) return directTemplate;
+    if (directTemplate !== null) return finish(directTemplate);
     const source = restore(text);
-    if (dict[source] !== undefined) return dict[source];
+    if (dict[source] !== undefined) return finish(dict[source]);
     const template = matchTemplate(source, dict, false);
-    if (template !== null) return template;
-    return replaceTerms(source, dict, keysFor(dict, false));
+    if (template !== null) return finish(template);
+    const embedded = replaceTemplates(source, dict, false);
+    return finish(replaceTerms(embedded, dict, keysFor(dict, false)));
   }
   function translateNode(node) {
     const source = sourceNodes.has(node) ? sourceNodes.get(node) : restore(node.nodeValue);
@@ -850,6 +1193,7 @@ const I18N = (() => {
     }
   }
   function normalize(id) { return ids.includes(id) ? id : 'en'; }
+  function preferredLocale(saved, stored) { return normalize(stored || saved || 'en'); }
   function setLocale(id) {
     locale = normalize(id);
     if (typeof document !== 'undefined' && document.documentElement) document.documentElement.lang = locale;
@@ -891,5 +1235,5 @@ const I18N = (() => {
     } catch (_) { }
   }
   install();
-  return Object.freeze({ languages, normalize, locale: () => locale, setLocale, translate, apply, optionsHTML });
+  return Object.freeze({ languages, normalize, preferredLocale, locale: () => locale, setLocale, translate, apply, optionsHTML });
 })();

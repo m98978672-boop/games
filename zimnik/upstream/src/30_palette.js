@@ -38,12 +38,15 @@ const P_NIGHT = {
 };
 const TOD_KEYS = [[-17, P_NIGHT], [-8, P_TWI], [-2.5, P_DUSK], [4.5, P_GOLD], [13, P_DAY]];
 const WEATHER = {
-  clear: { name: 'Clear', fog: 0.0, desat: 0.0, dim: 1, grey: 0, part: 0, wind: 0, vis: 999, temp: -20, fresh: 0, clouds: 0.25 },
-  overcast: { name: 'Overcast', fog: 0.28, desat: 0.55, dim: 0.86, grey: 0.85, part: 0, wind: -2, vis: 500, temp: -12, fresh: 0, clouds: 1 },
-  snow: { name: 'Snowfall', fog: 0.45, desat: 0.62, dim: 0.86, grey: 0.92, part: 0.45, wind: -3, vis: 160, temp: -9, fresh: 0.7, accum: 0.0012, clouds: 1 },
-  blizzard: { name: 'Blizzard', fog: 0.78, desat: 0.72, dim: 0.9, grey: 1, part: 1, wind: -15, vis: 38, temp: -27, fresh: 1, accum: 0.0028, clouds: 1 },
-  fog: { name: 'Fog', fog: 0.86, desat: 0.5, dim: 0.95, grey: 1, part: 0, wind: 0, vis: 48, temp: -5, fresh: 0.2, clouds: 1 },
-  thaw: { name: 'Thaw', fog: 0.32, desat: 0.4, dim: 0.9, grey: 0.75, part: 0.18, sleet: 1, wind: -2, vis: 260, temp: -2, fresh: 0.5, clouds: 1 },
+  clear: { name: 'Clear', fog: 0.0, desat: 0.0, dim: 1, grey: 0, part: 0, rain: 0, hail: 0, wet: 0, wind: 0, vis: 999, temp: -20, fresh: 0, clouds: 0.25 },
+  overcast: { name: 'Overcast', fog: 0.28, desat: 0.55, dim: 0.86, grey: 0.85, part: 0, rain: 0, hail: 0, wet: 0.08, wind: -2, vis: 500, temp: -12, fresh: 0, clouds: 1 },
+  snow: { name: 'Snowfall', fog: 0.45, desat: 0.62, dim: 0.86, grey: 0.92, part: 0.45, rain: 0, hail: 0, wet: 0.08, wind: -3, vis: 160, temp: -9, fresh: 0.7, accum: 0.0012, clouds: 1 },
+  blizzard: { name: 'Blizzard', fog: 0.78, desat: 0.72, dim: 0.9, grey: 1, part: 1, rain: 0, hail: 0, wet: 0.06, wind: -15, vis: 38, temp: -27, fresh: 1, accum: 0.0028, clouds: 1 },
+  fog: { name: 'Fog', fog: 0.86, desat: 0.5, dim: 0.95, grey: 1, part: 0, rain: 0, hail: 0, wet: 0.18, wind: 0, vis: 48, temp: -5, fresh: 0.2, clouds: 1 },
+  thaw: { name: 'Thaw', fog: 0.32, desat: 0.4, dim: 0.9, grey: 0.75, part: 0.18, rain: 0.12, hail: 0, wet: 0.62, sleet: 1, wind: -2, vis: 260, temp: -2, fresh: 0.5, clouds: 1 },
+  rain: { name: 'Rain', fog: 0.42, desat: 0.38, dim: 0.82, grey: 0.88, part: 0, rain: 0.9, hail: 0, wet: 1, wind: -5, vis: 145, temp: 7, fresh: 0, clouds: 1 },
+  hail: { name: 'Hail', fog: 0.5, desat: 0.45, dim: 0.82, grey: 0.92, part: 0, rain: 0.15, hail: 0.95, wet: 0.9, wind: -9, vis: 110, temp: 3, fresh: 0, clouds: 1 },
+  hot: { name: 'Heatwave', fog: 0.12, desat: 0.08, dim: 1, grey: 0.12, part: 0, rain: 0, hail: 0, wet: 0, wind: 1, vis: 700, temp: 34, nightCool: 14, fresh: 0, clouds: 0.12 },
 };
 const TIMES = { morning: { name: 'Morning', h: 9.0 }, noon: { name: 'Noon', h: 12.5 }, dusk: { name: 'Dusk', h: 17.4 }, night: { name: 'Night', h: 22.0 } };
 function sunElev(h) { return 22 * Math.cos((h - 12.5) * Math.PI / 12) - 8; }

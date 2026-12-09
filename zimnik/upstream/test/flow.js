@@ -1,13 +1,13 @@
 // Game flow in a real browser: secrets, salvage, deliveries, trucks staying where they finish, travel, rescue with a
 // snapped and re-attached tow bar, ice failure, workshops, the tractor, persistence. node test/flow.js
 const puppeteer = require('puppeteer-core'), path = require('path');
-const OUT = '/tmp/claude-0/-home-claude/936babd9-14ae-5cd0-b1bf-6401ea6ac088/scratchpad/shots';
+const OUT = process.env.TEST_SHOTS_DIR || '/tmp/claude-0/-home-claude/936babd9-14ae-5cd0-b1bf-6401ea6ac088/scratchpad/shots';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const PROFILE = '/tmp/claude-0/-home-claude/936babd9-14ae-5cd0-b1bf-6401ea6ac088/scratchpad/chrome-profile';
+const PROFILE = process.env.TEST_CHROME_PROFILE || '/tmp/claude-0/-home-claude/936babd9-14ae-5cd0-b1bf-6401ea6ac088/scratchpad/chrome-profile';
 (async () => {
   // fresh profile each run: the game saves when the page is hidden, so clearing storage and navigating would re-save the old state
   require('fs').rmSync(PROFILE, { recursive: true, force: true });
-  const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--use-gl=swiftshader'], userDataDir: PROFILE });
+  const b = await puppeteer.launch({ executablePath: process.env.CHROME_BIN || '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--use-gl=swiftshader'], userDataDir: PROFILE });
   const p = await b.newPage();
   await p.setViewport({ width: 800, height: 360, deviceScaleFactor: 2, isMobile: true, hasTouch: true, isLandscape: true });
   const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
@@ -29,7 +29,9 @@ const PROFILE = '/tmp/claude-0/-home-claude/936babd9-14ae-5cd0-b1bf-6401ea6ac088
   console.log('ctis owned:', await ev(() => !!__game.data.trucks.cc.owned['ctis:ctis']), 'bars owned:', await ev(() => !!__game.data.trucks.bars.owned['ctis:ctis']));
   // 3) pulpwood to the sawmill: the truck stays there
   await ev(() => { __z.start({ truck: 'cc', job: 'pulp', to: 'mill', auto: true }); }); await zone(-1); await settle(1600);
-  console.log('zone action:', await ev(() => __game.actionLabel()));
+  const autoDelivered = await ev(() => __game.state === 'results' && /Delivered/.test((document.querySelector('#ov h1') || {}).textContent || ''));
+  console.log('automatic delivery:', autoDelivered, 'zone action:', await ev(() => __game.actionLabel()));
+  if (!autoDelivered) { await b.close(); throw new Error('delivery did not complete automatically after stopping in the destination yard'); }
   await ev(() => __game.doAction()); await sleep(300);
   console.log('after delivery:', await ev(() => __game.state), 'cash', await ev(() => Math.round(__game.cash)), 'title', await ev(() => document.querySelector('#ov h1').textContent), 'truck at', await ev(() => __game.loc));
   await p.screenshot({ path: OUT + '/flow_results.png' });

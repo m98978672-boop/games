@@ -241,7 +241,7 @@ button{font-family:inherit;color:inherit;border:0;padding:0;margin:0;background:
   <div id="top">
     <button id="bMenu" class="btn light pe">Menu</button>
     <div id="prog"><div id="progBar"><div id="progFill"></div><div id="progMarks"></div><div id="progTruck"></div></div><div id="progLbl"></div></div>
-    <div id="cash" class="chip">0 ₽</div>
+    <div id="cash" class="chip">$0.00</div>
     <button id="bMap" class="btn light pe">Map</button>
   </div>
   <div id="toasts"></div>
@@ -264,7 +264,7 @@ button{font-family:inherit;color:inherit;border:0;padding:0;margin:0;background:
 </div>
 <div id="garage" hidden>
   <div id="gTop"><div id="gTruck" class="pe"><button id="gBack" class="arr">←</button><button class="arr" id="gPrev" aria-label="Previous truck">◀</button><div class="nm"><b id="gName"></b><span id="gCls"></span></div><button class="arr" id="gNext" aria-label="Next truck">▶</button></div>
-  <div id="gLoc" class="chip"></div><div class="sp"></div><button id="gMap" class="btn light pe">Map</button><div id="gCash" class="chip">0 ₽</div><button id="gGo" class="btn amber pe">Jobs here ▶</button></div>
+  <div id="gLoc" class="chip"></div><div class="sp"></div><button id="gMap" class="btn light pe">Map</button><div id="gCash" class="chip">$0.00</div><button id="gGo" class="btn amber pe">Jobs here ▶</button></div>
   <div id="gStats" class="pe"></div>
   <div id="gBottom" class="pe"><div id="gTabs"></div><div id="gCards"></div></div>
 </div>
@@ -435,7 +435,7 @@ const I18N = (() => {
     ['30 fps · battery', '30 кадр/с · экономия батареи', '30 кадр/с · економія заряду', '30 кадр/с · эканомія батарэі', '30 kl./s · oszczędzanie baterii', '30 sn./s · úspora baterie', '30 sn./s · úspora batérie', '30 кадъра/сек · пестене на батерия', '30 к/с · уштеда батерије', '30 k/s · ušteda baterije', '30 sličica/s · štednja baterije', '30 sličica/s · ušteda baterije', '30 sličic/s · varčevanje z baterijo', '30 кадри/с · штедење батерија'],
     ['Auto-hold on', 'Автоудержание включено', 'Автоутримання увімкнено', 'Аўтаўтрыманне ўключана', 'Auto-hold włączony', 'Automatické držení zapnuto', 'Automatické držanie zapnuté', 'Автоматично задържане включено', 'Ауто-задржавање укључено', 'Auto-zadržavanje uključeno', 'Automatsko zadržavanje uključeno', 'Automatsko zadržavanje uključeno', 'Samodejno zadržanje vklopljeno', 'Автоматското задржување е вклучено'],
     ['Auto-hold off', 'Автоудержание выключено', 'Автоутримання вимкнено', 'Аўтаўтрыманне выключана', 'Auto-hold wyłączony', 'Automatické držení vypnuto', 'Automatické držanie vypnuté', 'Автоматично задържане изключено', 'Ауто-задржавање искључено', 'Auto-zadržavanje isključeno', 'Automatsko zadržavanje isključeno', 'Automatsko zadržavanje isključeno', 'Samodejno zadržanje izklopljeno', 'Автоматското задржување е исклучено'],
-    ['Start in AUTO', 'Стартовать в режиме AUTO', 'Стартувати в режимі AUTO', 'Стартаваць у рэжыме AUTO', 'Uruchom w trybie AUTO', 'Spustit v režimu AUTO', 'Spustiť v režime AUTO', 'Стартирай в режим AUTO', 'Покрени у режиму AUTO', 'Pokreni u režimu AUTO', 'Pokreni u načinu AUTO', 'Pokreni u načinu AUTO', 'Začni v načinu AUTO', 'Стартувај во режим AUTO'],
+    ['Start in AUTO', 'Старт с автоматическим переключением передач', 'Стартувати в режимі AUTO', 'Стартаваць у рэжыме AUTO', 'Uruchom w trybie AUTO', 'Spustit v režimu AUTO', 'Spustiť v režime AUTO', 'Стартирай в режим AUTO', 'Покрени у режиму AUTO', 'Pokreni u režimu AUTO', 'Pokreni u načinu AUTO', 'Pokreni u načinu AUTO', 'Začni v načinu AUTO', 'Стартувај во режим AUTO'],
     ['Start in neutral, manual', 'Стартовать на нейтрали, ручной режим', 'Стартувати на нейтралі, ручний режим', 'Стартаваць на нейтралі, ручны рэжым', 'Uruchom na luzie, tryb ręczny', 'Spustit na neutrál, ruční režim', 'Spustiť na neutráli, manuálny režim', 'Стартирай на неутрална, ръчен режим', 'Покрени у неутралном, ручни режим', 'Pokreni u leru, ručni režim', 'Pokreni u leru, ručni način', 'Pokreni u leru, ručni način', 'Začni v prostem teku, ročni način', 'Стартувај во лер, рачен режим'],
     ['Pattern on the knob', 'Схема на рукоятке', 'Схема на важелі', 'Схема на рычагу', 'Układ na dźwigni', 'Schéma na páce', 'Schéma na páke', 'Схема върху лоста', 'Распоред на ручици', 'Raspored na ručici', 'Raspored na ručici', 'Raspored na ručici', 'Vzorec na ročici', 'Шема на рачката'],
     ['Lever in a gate', 'Рычаг в прорези', 'Важіль у кулісі', 'Рычаг у кулісе', 'Dźwignia w bramce', 'Páka v kulise', 'Páka v kulise', 'Лост в селектора', 'Ручица у прорезу', 'Ručica u prorezu', 'Ručica u utoru', 'Ručica u utoru', 'Ročica v reži', 'Рачка во шема'],
@@ -627,7 +627,8 @@ const I18N = (() => {
     ['No debt', 'Долгов нет', 'Боргів немає', 'Даўгоў няма', 'Brak długu', 'Bez dluhu', 'Bez dlhu', 'Няма дълг', 'Нема дуга', 'Nema duga', 'Nema duga', 'Nema duga', 'Brez dolga', 'Нема долг'],
     ['DISTRICT SAVINGS DESK', 'РАЙОННАЯ СБЕРКАССА', 'РАЙОННА ОЩАДКАСА', 'РАЁННАЯ ЭКАНОМКА', 'OKRĘGOWA KASA OSZCZĘDNOŚCI', 'OKRESNÍ SPOŘITELNA', 'OKRESNÁ SPORITEĽŇA', 'ОБЛАСТНА СПЕСТОВНА КАСА', 'ОКРУЖНА ШТЕДИОНИЦА', 'OKRUŽNA ŠTEDIONICA', 'OKRUŽNA ŠTEDIONICA', 'OKRUŽNA ŠTEDIONICA', 'OKROŽNA HRANILNICA', 'ОКРУЖНА ШТЕДИЛНИЦА'],
     ['Settle the debt', 'Погасить долг', 'Погасити борг', 'Пагасіць доўг', 'Spłać dług', 'Splatit dluh', 'Splatiť dlh', 'Погаси дълга', 'Врати дуг', 'Vrati dug', 'Vrati dug', 'Vrati dug', 'Odplačaj dolg', 'Исплати го долгот'],
-    ['Every rouble back stops its interest.', 'Каждый возвращённый рубль уменьшает проценты.', 'Кожна повернена гривня зменшує відсотки.', 'Кожны вернуты рубель спыняе налічэнне працэнтаў.', 'Każdy zwrócony rubel zatrzymuje naliczanie odsetek.', 'Každý vrácený rubl zastaví úročení.', 'Každý vrátený rubeľ zastaví úročenie.', 'Всеки върнат лев спира лихвата.', 'Сваки враћени рубаљ зауставља камату.', 'Svaki vraćeni rublja zaustavlja kamatu.', 'Svaka vraćena marka zaustavlja kamatu.', 'Svaka vraćena marka zaustavlja kamatu.', 'Vsak vrnjen rubelj ustavi obresti.', 'Секој вратен денар ги запира каматите.'],
+    ['Every dollar repaid cuts interest.', 'Каждый возвращённый доллар уменьшает проценты.', 'Кожен повернений долар зменшує відсотки.', 'Кожны вернуты долар спыняе налічэнне працэнтаў.', 'Każdy spłacony dolar zmniejsza odsetki.', 'Každý splacený dolar snižuje úroky.', 'Každý splatený dolár znižuje úroky.', 'Всеки върнат долар намалява лихвата.', 'Сваки враћени долар смањује камату.', 'Svaki vraćeni dolar smanjuje kamatu.', 'Svaki vraćeni dolar smanjuje kamatu.', 'Svaki vraćeni dolar smanjuje kamatu.', 'Vsak vrnjeni dolar zmanjša obresti.', 'Секој вратен долар ја намалува каматата.'],
+    ['No workshop here. Parts and repairs at {workshops}.', 'Здесь нет мастерской. Запчасти и ремонт: {workshops}.', 'Тут немає майстерні. Запчастини й ремонт: {workshops}.', 'Тут няма майстэрні. Запчасткі і рамонт: {workshops}.', 'Nie ma tu warsztatu. Części i naprawy: {workshops}.', 'Tady není dílna. Díly a opravy: {workshops}.', 'Tu nie je dielňa. Diely a opravy: {workshops}.', 'Тук няма сервиз. Части и ремонт: {workshops}.', 'Овде нема радионице. Делови и поправке: {workshops}.', 'Ovde nema radionice. Delovi i popravke: {workshops}.', 'Ovdje nema radionice. Dijelovi i popravci: {workshops}.', 'Ovdje nema radionice. Dijelovi i popravke: {workshops}.', 'Tukaj ni delavnice. Deli in popravila: {workshops}.', 'Тука нема работилница. Делови и поправки: {workshops}.'],
     ['No workshop needed.', 'Мастерская не нужна.', 'Майстерня не потрібна.', 'Майстэрня не патрэбна.', 'Warsztat nie jest potrzebny.', 'Dílna není potřeba.', 'Dielňa nie je potrebná.', 'Не е нужен сервиз.', 'Радионица није потребна.', 'Radionica nije potrebna.', 'Radionica nije potrebna.', 'Radionica nije potrebna.', 'Delavnica ni potrebna.', 'Не е потребна работилница.'],
     ['None you can reach', 'Нет доступных заправок', 'Немає доступних заправок', 'Няма даступных заправачных станцый', 'Brak dostępnych stacji', 'Žádná dostupná pumpa', 'Žiadna dostupná pumpa', 'Няма достижими бензиностанции', 'Нема доступних пумпи', 'Nema dostupnih pumpi', 'Nema dostupnih pumpi', 'Nema dostupnih pumpi', 'Ni dosegljivih črpalk', 'Нема достапни пумпи'],
     ['OR', 'ИЛИ', 'АБО', 'АБО', 'LUB', 'NEBO', 'ALEBO', 'ИЛИ', 'ИЛИ', 'ILI', 'ILI', 'ILI', 'ALI', 'ИЛИ'],
@@ -688,7 +689,7 @@ const I18N = (() => {
     ['Rock', 'Скала', 'Скеля', 'Скала', 'Skała', 'Skála', 'Skala', 'Скала', 'Стена', 'Stena', 'Stijena', 'Stijena', 'Skala', 'Карпа'],
     ['Timber', 'Деревянный настил', 'Дерев’яний настил', 'Драўляны насціл', 'Drewniana nawierzchnia', 'Dřevěný povrch', 'Drevený povrch', 'Дървена настилка', 'Дрвена подлога', 'Drvena podloga', 'Drvena podloga', 'Drvena podloga', 'Lesena podlaga', 'Дрвена подлога'],
     ['Concrete slabs', 'Бетонные плиты', 'Бетонні плити', 'Бетонныя пліты', 'Płyty betonowe', 'Betonové panely', 'Betónové panely', 'Бетонни плочи', 'Бетонске плоче', 'Betonske ploče', 'Betonske ploče', 'Betonske ploče', 'Betonske plošče', 'Бетонски плочи'],
-    ['Pulpwood', 'Балансы', 'Балансова деревина', 'Балансная драўніна', 'Papierówka', 'Vláknina', 'Vláknina', 'Технологична дървесина', 'Целулозно дрво', 'Celulozno drvo', 'Celulozno drvo', 'Celulozno drvo', 'Celulozni les', 'Дрвна маса'],
+    ['Pulpwood', 'Балансовая древесина', 'Балансова деревина', 'Балансная драўніна', 'Papierówka', 'Vláknina', 'Vláknina', 'Технологична дървесина', 'Целулозно дрво', 'Celulozno drvo', 'Celulozno drvo', 'Celulozno drvo', 'Celulozni les', 'Дрвна маса'],
     ['Logs', 'Брёвна', 'Колоди', 'Бярвенні', 'Kłody', 'Klády', 'Kláty', 'Трупи', 'Трупци', 'Trupci', 'Trupci', 'Trupci', 'Hlodi', 'Трупци'],
     ['Fuel drums', 'Бочки с топливом', 'Бочки з паливом', 'Бочкі з палівам', 'Beczki z paliwem', 'Sudy s palivem', 'Sudy s palivom', 'Варели с гориво', 'Бурад са горивом', 'Burad sa gorivom', 'Bačve s gorivom', 'Bačve s gorivom', 'Sodi z gorivom', 'Буриња со гориво'],
     ['Supplies', 'Припасы', 'Припаси', 'Прыпасы', 'Zaopatrzenie', 'Zásoby', 'Zásoby', 'Запаси', 'Залихе', 'Zalihe', 'Zalihe', 'Zalihe', 'Zaloge', 'Залихи'],
@@ -712,7 +713,7 @@ const I18N = (() => {
     ['packs', 'пакеты', 'пакети', 'пакеты', 'paczki', 'balíky', 'balíky', 'пакети', 'пакети', 'paketi', 'paketi', 'paketi', 'paketi', 'пакети'],
     ['pack', 'пакет', 'пакет', 'пакет', 'paczka', 'balík', 'balík', 'пакет', 'пакет', 'paket', 'paket', 'paket', 'paket', 'пакет'],
     ['Contours every 10 m', 'Горизонтали через 10 м', 'Горизонталі через 10 м', 'Гарызанталі праз 10 м', 'Poziomice co 10 m', 'Vrstevnice po 10 m', 'Vrstevnice každých 10 m', 'Хоризонтали през 10 м', 'Изохипсе на сваких 10 м', 'Izohipse na svakih 10 m', 'Izohipse svakih 10 m', 'Izohipse svakih 10 m', 'Plastnice na 10 m', 'Изохипси на секои 10 м'],
-    ['ZIMNYAYA DISTRICT', 'ЗИМНЯЯ ОКРУГА', 'ЗИМНЯ ОКРУГА', 'ЗІМНІЙСКАЯ АКРУГА', 'OKRĘG ZIMNYAYA', 'OKRES ZIMNYAYA', 'OKRES ZIMNYAYA', 'ОКРЪГ ЗИМНЯЯ', 'ОКРУГ ЗИМЊАЈА', 'OKRUG ZIMNJAJA', 'OKRUG ZIMNJAJA', 'OKRUG ZIMNJAJA', 'OKROŽJE ZIMNYAYA', 'ОКРУГ ЗИМЊАЈА'],
+    ['ZIMNYAYA DISTRICT', 'ЗИМНИЙ РАЙОН', 'ЗИМНЯ ОКРУГА', 'ЗІМНІЙСКАЯ АКРУГА', 'OKRĘG ZIMNYAYA', 'OKRES ZIMNYAYA', 'OKRES ZIMNYAYA', 'ОКРЪГ ЗИМНЯЯ', 'ОКРУГ ЗИМЊАЈА', 'OKRUG ZIMNJAJA', 'OKRUG ZIMNJAJA', 'OKRUG ZIMNJAJA', 'OKROŽJE ZIMNYAYA', 'ОКРУГ ЗИМЊАЈА'],
     ['Forest road past the creek culvert', 'Лесная дорога мимо водопропускной трубы у ручья', 'Лісова дорога повз водопропускну трубу біля струмка', 'Лясная дарога міма трубы пад дарогай каля ручая', 'Leśna droga obok przepustu przy strumieniu', 'Lesní cesta kolem propustku u potoka', 'Lesná cesta okolo priepustu pri potoku', 'Горски път покрай водосток при потока', 'Шумски пут поред пропуста код потока', 'Šumski put pored propusta kod potoka', 'Šumska cesta pokraj propusta uz potok', 'Šumski put pored propusta kod potoka', 'Gozdna cesta mimo prepusta ob potoku', 'Шумски пат покрај пропустот кај потокот'],
     ['Forest road to the fork', 'Лесная дорога к развилке', 'Лісова дорога до розвилки', 'Лясная дарога да развілкі', 'Leśna droga do rozwidlenia', 'Lesní cesta k rozcestí', 'Lesná cesta k rázcestiu', 'Горски път към разклона', 'Шумски пут до раскрснице', 'Šumski put do raskrsnice', 'Šumska cesta do raskrižja', 'Šumski put do raskrsnice', 'Gozdna cesta do razcepa', 'Шумски пат до раскрсницата'],
     ['Shortest proper road · climbs up to 26% · deep snow on top', 'Самая короткая нормальная дорога · подъёмы до 26% · наверху глубокий снег', 'Найкоротша справжня дорога · підйоми до 26% · нагорі глибокий сніг', 'Найкарацейшая прыстойная дарога · уздымы да 26% · наверсе глыбокі снег', 'Najkrótsza porządna droga · podjazdy do 26% · na górze głęboki śnieg', 'Nejkratší pořádná cesta · stoupání až 26 % · nahoře hluboký sníh', 'Najkratšia poriadna cesta · stúpania až 26 % · hore hlboký sneh', 'Най-късият добър път · наклони до 26% · горе има дълбок сняг', 'Најкраћи добар пут · успони до 26% · на врху дубок снег', 'Najkraći pravi put · usponi do 26% · dubok snijeg na vrhu', 'Najkraća prava cesta · usponi do 26% · dubok snijeg na vrhu', 'Najkraća prava cesta · usponi do 26% · dubok snijeg na vrhu', 'Najkrajša prava cesta · vzponi do 26% · na vrhu je globok sneg', 'Најкраткиот добар пат · нагорнини до 26% · горе има длабок снег'],
@@ -829,6 +830,15 @@ const I18N = (() => {
     ['No workshop here. Parts and repairs at Camp No 7 or Sawmill No 3', 'Здесь нет мастерской. Запчасти и ремонт — в лагере № 7 или на лесопилке № 3', 'Тут немає майстерні. Запчастини й ремонт — у таборі № 7 або на лісопильні № 3', 'Тут няма майстэрні. Запчасткі і рамонт — у лагеры № 7 або на пілараме № 3', 'Nie ma tu warsztatu. Części i naprawy: obóz nr 7 lub tartak nr 3', 'Tady není dílna. Díly a opravy: tábor č. 7 nebo pila č. 3', 'Tu nie je dielňa. Diely a opravy: tábor č. 7 alebo píla č. 3', 'Тук няма сервиз. Части и ремонт: лагер № 7 или дъскорезница № 3', 'Овде нема радионице. Делови и поправке: камп бр. 7 или пилана бр. 3', 'Ovde nema radionice. Delovi i popravke: kamp br. 7 ili pilana br. 3', 'Ovdje nema radionice. Dijelovi i popravci: kamp br. 7 ili pilana br. 3', 'Ovdje nema radionice. Dijelovi i popravke: kamp br. 7 ili pilana br. 3', 'Tukaj ni delavnice. Deli in popravila: tabor št. 7 ali žaga št. 3', 'Тука нема работилница. Делови и поправки: камп бр. 7 или пилана бр. 3'],
     ['The ice is cracking!', 'Лёд трещит!', 'Лід тріщить!', 'Лёд трэскаецца!', 'Lód pęka!', 'Led praská!', 'Ľad praská!', 'Ледът се пропуква!', 'Лед пуца!', 'Led puca!', 'Led puca!', 'Led puca!', 'Led poka!', 'Мразот пука!'],
     ['Soft ice in the thaw. Keep moving, don\'t stop!', 'Во время оттепели лёд мягкий. Не останавливайтесь!', 'Під час відлиги лід м’який. Продовжуйте рух, не зупиняйтеся!', 'Падчас адлігі лёд мяккі. Рухайцеся, не спыняйцеся!', 'Podczas odwilży lód jest miękki. Jedź dalej, nie zatrzymuj się!', 'Při oblevě je led měkký. Jeď dál, nezastavuj!', 'Počas odmäku je ľad mäkký. Pokračuj, nezastavuj!', 'При размразяване ледът е мек. Продължавай, не спирай!', 'Током отопљења лед је мек. Настави да возиш, не стај!', 'Tokom otapanja led je mekan. Nastavi da voziš, ne staj!', 'Tijekom odmrzavanja led je mekan. Nastavi voziti, ne staj!', 'Tokom otapanja led je mekan. Nastavi voziti, ne staj!', 'Med odjugo je led mehak. Nadaljuj, ne ustavljaj se!', 'При затоплување мразот е мек. Продолжи да возиш, не застанувај!'],
+    ['Mud', 'Грязь', 'Бруд', 'Бруд', 'Błoto', 'Bláto', 'Blato', 'Кал', 'Блато', 'Blato', 'Blato', 'Blato', 'Blato', 'Кал'],
+    ['Rain', 'Дождь', 'Дощ', 'Дождж', 'Deszcz', 'Déšť', 'Dážď', 'Дъжд', 'Киша', 'Kiša', 'Kiša', 'Kiša', 'Dež', 'Дожд'],
+    ['Hail', 'Град', 'Град', 'Град', 'Grad', 'Kroupy', 'Krúpy', 'Градушка', 'Град', 'Grad', 'Tuča', 'Tuča', 'Toča', 'Град'],
+    ['Heatwave', 'Жара', 'Спека', 'Спёка', 'Fala upałów', 'Vlna veder', 'Vlna horúčav', 'Гореща вълна', 'Топлотни талас', 'Toplotni talas', 'Toplinski val', 'Toplotni talas', 'Vročinski val', 'Топлотен бран'],
+    ['Eastline Service Yard', 'Сервисная база Истлайн', 'Сервісна база Істлайн', 'Сэрвісная база Істлайн', 'Baza serwisowa Eastline', 'Servisní dvůr Eastline', 'Servisný dvor Eastline', 'Сервизна база Истлайн', 'Сервисни пункт Истлајн', 'Servisni punkt Istlajn', 'Servisni punkt Eastline', 'Servisni punkt Eastline', 'Servisno dvorišče Eastline', 'Сервисен пункт Истлајн'],
+    ['Eastline junction', 'Развилка Истлайн', 'Розвилка Істлайн', 'Развілка Істлайн', 'Węzeł Eastline', 'Křižovatka Eastline', 'Križovatka Eastline', 'Кръстовище Истлайн', 'Раскрсница Истлајн', 'Raskrsnica Istlajn', 'Raskrižje Eastline', 'Raskrsnica Eastline', 'Križišče Eastline', 'Раскрсница Истлајн'],
+    ['Eastline road', 'Дорога Истлайн', 'Дорога Істлайн', 'Дарога Істлайн', 'Droga Eastline', 'Silnice Eastline', 'Cesta Eastline', 'Път Истлайн', 'Пут Истлајн', 'Put Istlajn', 'Cesta Eastline', 'Put Eastline', 'Cesta Eastline', 'Пат Истлајн'],
+    ['Relay spur', 'Ответвление к ретранслятору', 'Відгалуження до ретранслятора', 'Адгалінаванне да рэтранслятара', 'Odgałęzienie do stacji', 'Odbočka k vysílači', 'Odbočka k vysielaču', 'Отклонение към ретранслатора', 'Огранак ка релеју', 'Ogranak ka releju', 'Odvojak do releja', 'Odvojak do releja', 'Odcep do relejne postaje', 'Крак до релејот'],
+    ['East bank road', 'Дорога по восточному берегу', 'Дорога східним берегом', 'Дарога ўздоўж усходняга берага', 'Droga wschodnim brzegiem', 'Silnice po východním břehu', 'Cesta po východnom brehu', 'Път по източния бряг', 'Пут источном обалом', 'Put istočnom obalom', 'Cesta istočnom obalom', 'Put istočnom obalom', 'Cesta po vzhodnem bregu', 'Пат по источниот брег'],
     // Map detail cards and complete dynamic map notes.
     ['Length', 'Длина', 'Довжина', 'Даўжыня', 'Długość', 'Délka', 'Dĺžka', 'Дължина', 'Дужина', 'Dužina', 'Duljina', 'Dužina', 'Dolžina', 'Должина'],
     ['Altitude', 'Высота', 'Висота', 'Вышыня', 'Wysokość', 'Nadmořská výška', 'Nadmorská výška', 'Надморска височина', 'Надморска висина', 'Nadmorska visina', 'Nadmorska visina', 'Nadmorska visina', 'Nadmorska višina', 'Надморска височина'],
@@ -967,7 +977,7 @@ const I18N = (() => {
     ['Grip −{wear}%, punctures', 'Сцепление −{wear}%, проколы', 'Зчеплення −{wear}%, проколи', 'Счапленне −{wear}%, праколы', 'Przyczepność −{wear}%, przebicia', 'Přilnavost −{wear}%, defekty', 'Priľnavosť −{wear}%, defekty', 'Сцепление −{wear}%, спуквания', 'Приањање −{wear}%, пробушене гуме', 'Prijanjanje −{wear}%, bušenje guma', 'Prijanjanje −{wear}%, bušenje guma', 'Prijanjanje −{wear}%, bušenje guma', 'Oprijem −{wear}%, predrtje', 'Прилепување −{wear}%, дупнати гуми'],
     ['Damping −{wear}%', 'Демпфирование −{wear}%', 'Демпфування −{wear}%', 'Дэмпфіраванне −{wear}%', 'Tłumienie −{wear}%', 'Tlumení −{wear}%', 'Tlmenie −{wear}%', 'Демпфиране −{wear}%', 'Пригушење −{wear}%', 'Prigušenje −{wear}%', 'Prigušenje −{wear}%', 'Prigušenje −{wear}%', 'Dušenje −{wear}%', 'Амортизација −{wear}%'],
     ['Mud and slush {percent}%', 'Грязь и слякоть {percent}%', 'Бруд і сльота {percent}%', 'Бруд і гразь {percent}%', 'Błoto i breja {percent}%', 'Bláto a břečka {percent}%', 'Blato a kaša {percent}%', 'Кал и киша {percent}%', 'Блато и расквашени снег {percent}%', 'Blato i raskvašeni sneg {percent}%', 'Blato i raskvašeni snijeg {percent}%', 'Blato i raskvašeni snijeg {percent}%', 'Blato in brozga {percent}%', 'Кал и лапавица {percent}%'],
-    ['No workshop at {place}. Parts and repairs at Camp No 7 or Sawmill No 3.', '{place}: мастерской нет. Запчасти и ремонт — в лагере № 7 или на лесопилке № 3.', '{place}: майстерні немає. Запчастини й ремонт — у таборі № 7 або на лісопильні № 3.', '{place}: майстэрні няма. Запчасткі і рамонт — у лагеры № 7 або на пілараме № 3.', '{place}: brak warsztatu. Części i naprawy: obóz nr 7 lub tartak nr 3.', '{place}: dílna tu není. Díly a opravy: tábor č. 7 nebo pila č. 3.', '{place}: nie je tu dielňa. Diely a opravy: tábor č. 7 alebo píla č. 3.', '{place}: няма сервиз. Части и ремонт: лагер № 7 или дъскорезница № 3.', '{place}: нема радионице. Делови и поправке: камп бр. 7 или пилана бр. 3.', '{place}: nema radionice. Delovi i popravke: kamp br. 7 ili pilana br. 3.', '{place}: nema radionice. Dijelovi i popravci: kamp br. 7 ili pilana br. 3.', '{place}: nema radionice. Dijelovi i popravke: kamp br. 7 ili pilana br. 3.', '{place}: ni delavnice. Deli in popravila: tabor št. 7 ali žaga št. 3.', '{place}: нема работилница. Делови и поправки: камп бр. 7 или пилана бр. 3.'],
+    ['No workshop at {place}. Parts and repairs at Camp No 7 or Sawmill No 3.', '{place}: здесь нет мастерской. Запчасти и ремонт — в лагере № 7 или на лесопилке № 3.', '{place}: майстерні немає. Запчастини й ремонт — у таборі № 7 або на лісопильні № 3.', '{place}: майстэрні няма. Запчасткі і рамонт — у лагеры № 7 або на пілараме № 3.', '{place}: brak warsztatu. Części i naprawy: obóz nr 7 lub tartak nr 3.', '{place}: dílna tu není. Díly a opravy: tábor č. 7 nebo pila č. 3.', '{place}: nie je tu dielňa. Diely a opravy: tábor č. 7 alebo píla č. 3.', '{place}: няма сервиз. Части и ремонт: лагер № 7 или дъскорезница № 3.', '{place}: нема радионице. Делови и поправке: камп бр. 7 или пилана бр. 3.', '{place}: nema radionice. Delovi i popravke: kamp br. 7 ili pilana br. 3.', '{place}: nema radionice. Dijelovi i popravci: kamp br. 7 ili pilana br. 3.', '{place}: nema radionice. Dijelovi i popravke: kamp br. 7 ili pilana br. 3.', '{place}: ni delavnice. Deli in popravila: tabor št. 7 ali žaga št. 3.', '{place}: нема работилница. Делови и поправки: камп бр. 7 или пилана бр. 3.'],
     ['Only the wash works out here. Parts and repairs at Lespromkhoz No 7 or Sawmill No 3.', 'Здесь можно только помыть грузовик. Запчасти и ремонт — в леспромхозе № 7 или на лесопилке № 3.', 'Тут можна лише помити вантажівку. Запчастини й ремонт — у лісгоспі № 7 або на лісопильні № 3.', 'Тут можна толькі памыць грузавік. Запчасткі і рамонт — у леспрамгасе № 7 або на пілараме № 3.', 'Tutaj można tylko umyć pojazd. Części i naprawy: leśny obóz nr 7 lub tartak nr 3.', 'Tady lze jen umýt vůz. Díly a opravy: tábor č. 7 nebo pila č. 3.', 'Tu sa dá len umyť vozidlo. Diely a opravy: tábor č. 7 alebo píla č. 3.', 'Тук може само да измиеш камиона. Части и ремонт: лагер № 7 или дъскорезница № 3.', 'Овде можеш само да опереш камион. Делови и поправке: камп бр. 7 или пилана бр. 3.', 'Ovde možeš samo da opereš kamion. Delovi i popravke: kamp br. 7 ili pilana br. 3.', 'Ovdje možeš samo oprati kamion. Dijelovi i popravci: kamp br. 7 ili pilana br. 3.', 'Ovdje možeš samo oprati kamion. Dijelovi i popravke: kamp br. 7 ili pilana br. 3.', 'Tukaj lahko tovornjak le opereš. Deli in popravila: tabor št. 7 ali žaga št. 3.', 'Тука може само да го измиеш камионот. Делови и поправки: камп бр. 7 или пилана бр. 3.'],
     // Simulation warnings and transmission/gearbox messages.
     ['The tow bar snapped!', 'Буксирная сцепка лопнула!', 'Буксирна зчіпка луснула!', 'Буксіровачная сцэпка лопнула!', 'Dyszel holowniczy pękł!', 'Tažná tyč praskla!', 'Ťažná tyč praskla!', 'Тегличът се скъса!', 'Руда за вучу је пукла!', 'Ruda za vuču je pukla!', 'Ruda za vuču je pukla!', 'Ruda za vuču je pukla!', 'Vlečna oje se je zlomila!', 'Влечната шипка се скрши!'],
@@ -1101,6 +1111,305 @@ const I18N = (() => {
       }
     });
   }
+  // Russian copy for strings introduced by the expanded UI and simulation. Other
+  // locales keep their existing dictionaries; these entries ensure Russian never
+  // falls back to English for the visible menus, map, garage, jobs, events or results.
+  const russianRows = [
+    // Short labels, units and compact instrument-panel text.
+    ['LOADING', 'ЗАГРУЗКА'], ['TEMP', 'ТЕМП'], ['HOLD', 'УДЕРЖ'], ['HOT', 'ЖАР'], ['AIR', 'ВОЗД'], ['AWD', '4×4'], ['Snow', 'Снег'], ['Stiffer', 'Жёстче'],
+    ['RPM ×100', 'ОБ/МИН ×100'], ['km/h', 'км/ч'], ['km', 'км'], ['rpm', 'об/мин'],
+    ['FOR SALE', 'В ПРОДАЖЕ'], ['DISTRICT SAVINGS DESK', 'РАЙОННАЯ СБЕРКАССА'], ['PAY IT BACK', 'ПОГАШЕНИЕ ДОЛГА'],
+    ['BORROW', 'КРЕДИТ'], ['TANK', 'БАК'], ['PUMP', 'ЗАПРАВКА'], ['NEAREST', 'БЛИЖАЙШИЕ'], ['PUMPS', 'ЗАПРАВКИ'],
+    ['Makes', 'Производит'], ['Needs', 'Нужно'], ['Workshop', 'Мастерская'], ['Fuel', 'Топливо'], ['Roads', 'Дороги'],
+    ['Altitude', 'Высота'], ['Parked here', 'Припарковано здесь'], ['shortest', 'короче'], ['Services:', 'Услуги:'],
+    ['English', 'English'], ['Shorter', 'Короче'], ['Services', 'Услуги'], ['Jobs here', 'Работа здесь'],
+    ['Your load', 'Ваш груз'], ['On the road', 'В пути'], ['Delivery waiting', 'Ожидает разгрузки'],
+    ['Drive on', 'Продолжить путь'], ['DRIVE ON', 'ПРОДОЛЖИТЬ ПУТЬ'], ['THE JOB', 'ЗАДАНИЕ'], ['OR', 'ИЛИ'],
+    ['WORK FROM', 'РАБОТА:'], ['YOUR TRUCKS OUT ON THE ROADS', 'ВАШИ ГРУЗОВИКИ В ПУТИ'],
+    ['DRIVE EMPTY', 'ПОЕЗДКА ПОРОЖНЯКОМ'], ['Free drive', 'Свободная поездка'], ['Free drive', 'Свободная поездка'],
+    ['Nothing to haul from here today.', 'Сегодня отсюда нечего перевозить.'],
+    ['Tap again', 'Нажмите ещё раз'], ['Tap again to be sure', 'Нажмите ещё раз для подтверждения'],
+    ['Tap a place or a road', 'Нажмите на место или дорогу'], ['Tap a road or a place', 'Нажмите на дорогу или место'],
+    ['Your drive so far', 'Ваш маршрут'], ['Fit map', 'Вся карта'], ['Close', 'Закрыть'], ['Drive here', 'Поехать сюда'],
+    ['You are here', 'Вы здесь'], ['Contours every 10 m', 'Горизонтали через 10 м'],
+    ['Body colour', 'Цвет кузова'], ['Trim colour', 'Цвет отделки'], ['Livery', 'Расцветка'], ['Rims', 'Диски'],
+    ['Door number', 'Номер на двери'], ['Paint and liveries are free.', 'Покраска и расцветка бесплатны.'],
+    ['Plain', 'Однотонная'], ['Two-tone', 'Двухцветная'], ['Two-tone lower', 'Двухцветная, нижняя часть'],
+    ['Door band', 'Полоса на двери'], ['Side stripe', 'Боковая полоса'], ['Company', 'Компания'], ['Rescue', 'Спасательная служба'],
+    ['Polished alloy', 'Полированный сплав'], ['White steel', 'Белая сталь'], ['Black steel', 'Чёрная сталь'],
+    ['Army green', 'Армейский зелёный'], ['Bronze steel', 'Бронзовая сталь'],
+    ['Power −{wear}%', 'Мощность −{wear}%'], ['Slow shifts, misses gears', 'Медленное переключение, передачи пропускаются'],
+    ['Shifts {wear}% slower', 'Переключение медленнее на {wear}%'], ['Grip −{wear}%', 'Сцепление −{wear}%'],
+    ['Damping −{wear}%', 'Демпфирование −{wear}%'],
+    ['{percent}% · Power −{wear}%', '{percent}% · Мощность −{wear}%'],
+    ['{percent}% · Grip −{wear}%', '{percent}% · Сцепление −{wear}%'],
+    ['{percent}% · Damping −{wear}%', '{percent}% · Демпфирование −{wear}%'],
+    ['Like new', 'Как новый'], ['Clean', 'Чистый'],
+    ['Cab and frame', 'Кабина и рама'], ['Rusty and bent', 'Ржавчина и деформация'], ['Dents and scrapes', 'Вмятины и царапины'],
+    ['Pressure wash', 'Мойка под давлением'], ['Full service', 'Полное обслуживание'], ['Repair everything in one go.', 'Отремонтировать всё сразу.'],
+    ['No workshop here', 'Здесь нет мастерской'], ['No workshop at {place}. Parts and repairs at {workshops}.', 'В {place} нет мастерской. Запчасти и ремонт — в {workshops}.'],
+    ['Out on the road: no workshop here. Parts and repairs at {workshops}.', 'В пути мастерской нет. Запчасти и ремонт — в {workshops}.'],
+    ['Only the wash works out here. Parts and repairs at {workshops}.', 'Здесь доступна только мойка. Запчасти и ремонт — в {workshops}.'],
+    ['For sale', 'В продаже'], ['for sale', 'в продаже'], ['Fitted ✓', 'Установлено ✓'], ['Owned', 'Куплено'], ['Salvaged', 'Найдено'],
+    ['Needs {part}', 'Нужен компонент: {part}'], ['Fit', 'Установить'], ['Remove', 'Снять'], ['Buy', 'Купить'], ['Repair', 'Ремонт'],
+    ['Wash', 'Помыть'], ['Repair all', 'Отремонтировать всё'], ['If you fit: {part}', 'Если установить: {part}'], ['Truck stats', 'Характеристики грузовика'],
+
+    // Part names and descriptions that were previously left in English.
+    ['Stock', 'Штатная комплектация'], ['Stock springs', 'Штатные пружины'], ['Stock brakes', 'Штатные тормоза'],
+    ['Stock tune', 'Заводская настройка'], ['Stock radiator', 'Штатный радиатор'], ['Stock cooling.', 'Штатная система охлаждения.'],
+    ['Standard tank', 'Стандартный бак'],
+    ['{weight} kg · {length} m bed · {size}" tyres', '{weight} кг · платформа {length} м · шины {size}″'],
+    ['{weight} kg · {length} m deck · {size}" tyres', '{weight} кг · платформа {length} м · шины {size}″'],
+    ['7.5 V8 big-block', '7,5 V8 с увеличенным блоком'],
+    ['8.3 turbo diesel I6', '8,3-литровый турбодизель I6'], ['5-speed manual', '5-ступенчатая механическая КПП'],
+    ['10-speed range-splitter', '10-ступенчатая КПП с делителем диапазонов'],
+    ['5-speed + 2-speed axle', '5-ступенчатая КПП с 2-ступенчатой раздаткой'],
+    ['12-speed range-splitter', '12-ступенчатая КПП с делителем диапазонов'],
+    ['12-speed + 2 crawlers', '12-ступенчатая КПП и 2 понижающие передачи'],
+    ['6-speed automatic', '6-ступенчатая автоматическая КПП'], ['6-speed auto', '6-ступенчатая АКПП'],
+    ['{count} gears · {reverse} reverse', '{count} передач вперёд · {reverse} передачи заднего хода'],
+    ['{count} gears', '{count} передач'], ['{count} reverse', 'Задний ход: {count}'], ['stage {number}', 'этап {number}'],
+    ['Needs {stage}', 'Требуется: {stage}'], ['Needs the {part}', 'Требуется: {part}'],
+    ['+{amount}% force', '+{amount}% к тормозному усилию'], ['+{amount}% torque', '+{amount}% крутящего момента'],
+    ['Softer, more travel', 'Мягче, больше ход подвески'], ['Stop to adjust', 'Остановитесь для регулировки'],
+    ['Adjust while driving', 'Регулировка на ходу'], ['+{amount}% cooling', '+{amount}% охлаждения'],
+    ['Deep lugs bite mud, deep snow and ruts. Poor on ice.', 'Высокие грунтозацепы держат на грязи, глубоком снегу и в колее, но плохо — на льду.'],
+    ['Studs grip ice. Average in deep snow and mud.', 'Шипы цепляются за лёд, но на глубоком снегу и в грязи сцепление среднее.'],
+    ['Best on ice and snow; improved bite in mud. Over 45 km/h on rock or concrete they tear.', 'Лучше всего держат на льду и снегу, улучшают сцепление в грязи. На камнях и бетоне быстрее 45 км/ч рвутся.'],
+    ['Stock cooling', 'Штатное охлаждение'], ['Standard tank', 'Стандартный бак'],
+
+    // Map labels, road names, point descriptions and map-card terminology.
+    ['ZIMNYAYA DISTRICT', 'ЗИМНИЙ РАЙОН'], ['R. Zimnyaya', 'р. Зимняя'], ['Gnilaya swamp', 'Гнилое болото'],
+    ['no way through', 'Проезда нет'], ['Zarechnye sopki', 'Заречные сопки'], ['Medvezhya hill', 'Медвежья гора'],
+    ['Kamenny ridge', 'Каменный хребет'], ['Glukhoy forest', 'Глухой лес'], ['Lysye hills', 'Лысые холмы'],
+    ['Karier hill', 'Карьерная гора'], ['Severny ridge', 'Северный хребет'], ['Stranded truck', 'Застрявший грузовик'],
+    ['Zarechye crossing', 'Переправа у Заречья'], ['EAST BANK', 'ВОСТОЧНЫЙ БЕРЕГ'],
+    ['turn for the relay yard', 'поворот к базе связи'], ['Central tire inflation kit', 'Система централизованной подкачки шин'],
+    ['8.3 turbo diesel (worn)', 'Турбодизель 8,3 л (изношен)'], ['Lift kit + 43" tires', 'Лифт-комплект и шины 43 дюйма'],
+    ['5-speed with 2-speed axle', '5-ступенчатая КПП с 2-ступенчатой раздаткой'], ['Extra fuel tank', 'Дополнительный топливный бак'],
+    ['Fast ridge road east from the railway siding', 'Быстрая дорога по хребту к востоку от железнодорожного разъезда'],
+    ['Short spur to the fuel and repair station', 'Короткий съезд к топливной и ремонтной базе'],
+    ['Rutted east-bank trail to Zarechye · muddy in the thaw', 'Разбитая дорога по восточному берегу до Заречья · в оттепель грязно'],
+    ['Forest track · deep snow and a muddy thaw bog · log crossing over a creek', 'Лесная дорога · глубокий снег и раскисшее болото · бревенчатый настил через ручей'],
+    ['The village beyond the river, past the pulp mill: over the ice, or round by the east bridge or Eastline.', 'Деревня за рекой, за целлюлозным комбинатом: через лёд или в объезд по восточному мосту и дороге к Истлайн.'],
+    ['A new relay yard on the east-bank road. Refuel petrol or diesel, repair damage, and fit upgrades before the long trail to Zarechye.', 'Новая база Истлайн на восточном берегу. Здесь можно заправиться бензином или дизелем, отремонтировать грузовик и установить улучшения перед долгой дорогой до Заречья.'],
+    ['The Eastline junction: the railhead road meets the relay spur and the east-bank trail.', 'Развилка Истлайн: здесь сходятся дорога от железнодорожного разъезда, подъезд к базе и путь вдоль восточного берега.'],
+    ['Home base: the garage, the loader and the log piles. Logs and pulpwood go out from here.', 'Главная база: гараж, погрузчик и штабеля брёвен. Отсюда отправляют брёвна и балансовую древесину.'],
+    ['Sawmill No 3 cuts logs into lumber, and has a workshop. It can only ship lumber it has logs for.', 'Лесопилка № 3 перерабатывает брёвна в пиломатериалы и принимает их в мастерской. Отправить можно только тот объём пиломатериалов, который удаётся произвести из привезённых брёвен.'],
+    ['The fuel depot. Drums and tanker loads of diesel for everyone in the district.', 'Топливная база. Здесь готовят к отправке бочки и цистерны дизельного топлива для всего района.'],
+    ['Winter port on the river. Supplies come in here; the ice road starts at the quay.', 'Зимний порт на реке. Сюда доставляют припасы; от причала начинается ледовая дорога.'],
+    ['Fresh fellings in the hills. Logs and pulpwood, a long way from anywhere.', 'Свежая вырубка в холмах. Брёвна и балансовая древесина — далеко от остальных поселений.'],
+    ['Coal mine in the western hills. Needs pit props, fuel and supplies; ships coal by tipper.', 'Угольная шахта в западных холмах. Нуждается в крепёжном лесе, топливе и припасах; уголь вывозят самосвалами.'],
+    ['A forest village on the western track.', 'Лесная деревня у западной дороги.'],
+    ['A village on the far bank, reached over the ice, or the long way round by the steel bridge.', 'Деревня на дальнем берегу. Можно проехать по льду или в объезд по длинной дороге через стальной мост.'],
+    ['The railway siding: where lumber and coal leave the district and supplies arrive.', 'Железнодорожный разъезд: отсюда вывозят пиломатериалы и уголь, сюда доставляют припасы.'],
+    ['The gravel pit above the sawmill. Short, heavy runs.', 'Гравийный карьер выше лесопилки. Короткие рейсы с тяжёлым грузом.'],
+    ['Zarechny pulp and paper mill. Hungry for pulpwood; makes paper goods from what it gets.', 'Зареченский целлюлозно-бумажный комбинат. Нуждается в балансовой древесине и производит бумажную продукцию из привезённого сырья.'],
+    ['The village beyond the river, past the pulp mill: over the ice, or round by the east bridge or Eastline.', 'Деревня за рекой, за целлюлозным комбинатом: через лёд или в объезд по восточному мосту и дороге к Истлайн.'],
+    ['A new relay yard on the east-bank road. Refuel petrol or diesel, repair damage, and fit upgrades before the long trail to Zarechye.', 'Новая база Истлайн на восточном берегу. Здесь можно заправиться, отремонтировать грузовик и установить улучшения перед долгой дорогой до Заречья.'],
+    ['The Eastline junction: the railhead road meets the relay spur and the east-bank trail.', 'Развилка Истлайн: здесь сходятся дорога от железнодорожного разъезда, подъезд к базе и путь вдоль восточного берега.'],
+    ['The camp road splits: on to the fork, up to Cutting No 12, or down to the river landing.', 'Дорога от лагеря расходится: дальше на развилку, вверх к вырубке № 12 или вниз к речной пристани.'],
+    ['Three roads east: the Pass, the River road and, if you know about it, the old zimnik.', 'На восток ведут три дороги: через перевал, вдоль реки и, если вы его нашли, по старому зимнику.'],
+    ['The east roads meet before the sawmill.', 'Восточные дороги сходятся перед лесопилкой.'],
+    ['Out on the river ice: the ice road west, the river road east, the crossing to Sosnovka.', 'На льду реки: зимник уходит на запад, речная дорога — на восток, переправа ведёт в Сосновку.'],
+    ['Past the old bridge: the river road climbs to the mill junction, a gravel road runs to the pulp mill, and the bridge road crosses to the far bank.', 'За старым мостом речная дорога поднимается к перекрёстку у лесопилки, гравийная ведёт к целлюлозному комбинату, а мостовая переправа — на дальний берег.'],
+    ['Makes', 'Производит'], ['Needs', 'Требуется'], ['Workshop', 'Мастерская'], ['Fuel', 'Топливо'], ['Parked here', 'Припарковано здесь'],
+    ['Road', 'Дорога'], ['Altitude', 'Высота'], ['Roads', 'Дороги'], ['yes — parts and repairs', 'есть — запчасти и ремонт'],
+    ['no repairs here', 'ремонта нет'], ['no pump', 'нет заправки'], ['no pump here', 'Здесь нет заправки'], ['No pump here', 'Здесь нет заправки'], ['None you can reach', 'Нет доступных заправок'],
+    ['{count} jobs here', 'Заданий: {count}'], ['From where your truck stands: {distance} km by road.', 'От грузовика: {distance} км по дороге.'],
+    ['From {place}: {distance} km by road.', 'От {place}: {distance} км по дороге.'], ['Drive here', 'Поехать сюда'],
+    ['✓ Already salvaged: {part}', '✓ Уже найдено: {part}'], ['Not picked up yet. Stop by the crate.', 'Ещё не забрано. Остановитесь у ящика.'],
+    ['Rescue on the {road}', 'Спасение на дороге «{road}»'], ['{distance} m', '{distance} м'], ['{distance} km', '{distance} км'],
+
+    // Garage, fuel, bank and job-board copy, including values inserted at runtime.
+    ['The district motor pool asks {price} for it — you have {cash}. Parts, fuel and repairs are extra once it is yours.', 'Районный автопарк просит за него {price} — у вас {cash}. Запчасти, топливо и ремонт оплачиваются отдельно.'],
+    ['Buy · {price}', 'Купить · {price}'], ['at {place} · workshop', 'в {place} · мастерская'], ['at {place}', 'в {place}'],
+    ['On the road ▶', 'В пути ▶'], ['Unload here ▶', 'Разгрузить здесь ▶'], ['Your load ▶', 'Ваш груз ▶'], ['Jobs here ▶', 'Работа здесь ▶'],
+    ['· owes {amount}', '· долг {amount}'], ['FOR SALE', 'В ПРОДАЖЕ'],
+    ['The magenta parts of the drawing take this colour.', 'Фиолетовые части рисунка окрашиваются в этот цвет.'],
+    ['Drawn truck: the magenta parts of the drawing take this colour.', 'Для этого грузовика: фиолетовые части рисунка окрашиваются в выбранный цвет.'],
+    ['Cash wired wherever you park. Interest +{rate}% per finished drive.', 'Деньги доступны в любом дворе. После каждой завершённой поездки начисляется {rate}% процентов.'],
+    ['Interest +{rate}% after every finished drive — about {amount} next time.', 'Проценты {rate}% начисляются после каждой завершённой поездки — в следующий раз примерно {amount}.'],
+    ['No debt', 'Долгов нет'], ['You owe {amount}', 'Вы должны {amount}'], ['{amount} in hand', 'Наличные: {amount}'],
+    ['Draw a loan', 'Взять кредит'], ['At most {amount} on the books. No workshop needed.', 'Максимальный долг — {amount}. Мастерская не нужна.'],
+    ['Borrow · {amount}', 'Взять в долг · {amount}'], ['Repay · {amount}', 'Вернуть · {amount}'], ['Repay all · {amount}', 'Погасить весь долг · {amount}'],
+    ['Settle the debt', 'Погасить долг'], ['Every dollar repaid cuts interest.', 'Каждый возвращённый доллар уменьшает проценты.'],
+    ['TANK · {fuel}', 'БАК · {fuel}'], ['About {range} km left at {rate} L/km. {mass} kg of fuel aboard: less fuel, lighter truck.', 'Запас хода — около {range} км при расходе {rate} л/км. Топлива на борту: {mass} кг; меньше топлива — легче грузовик.'],
+    ['PUMP · {place}', 'ЗАПРАВКА · {place}'], ['FUEL TRUCK FROM THE DEPOT · UP TO {amount} L', 'ТОПЛИВОЗАПРАВЩИК С БАЗЫ · ДО {amount} Л'],
+    ['No {fuel} here', 'Здесь нет топлива «{fuel}»'], ['{fuel} · {price}/L', '{fuel} · {price}/л'],
+    ['{price}/L + {fee} call-out', '{price}/л + {fee} за выезд'], ['{price}/L', '{price}/л'],
+    ['NEAREST {fuel} PUMPS', 'БЛИЖАЙШИЕ ЗАПРАВКИ: {fuel}'], ['{place} · {price}/L · {distance} km', '{place} · {price}/л · {distance} км'],
+    ['About {range} km left at {rate} L/km.', 'Запас хода — около {range} км при расходе {rate} л/км.'],
+    ['Tank full', 'Бак полон'], ['on credit', 'в долг'], ['Fill up', 'Заправить'], ['Full', 'Полный бак'], ['Refuel', 'Заправиться'], ['Order', 'Заказать'],
+    ['steady supply', 'стабильный запас'], ['running low', 'запас заканчивается'], ['normal supply', 'обычный запас'], ['well stocked', 'запас пополнен'],
+    ['call-out', 'выезд'], ['At most {amount}', 'Максимум: {amount}'],
+    ['WORK FROM {place}', 'РАБОТА: {place}'], ['To {place}', 'МАРШРУТ: {place}'], ['To: {place}', 'МЕСТО: {place}'],
+    ['· {count} jobs there · ≈{fuel} L of fuel · workshop there', '· заданий: {count} · ≈{fuel} л топлива · есть мастерская'],
+    ['· {count} jobs there · ≈{fuel} L of fuel · no repairs there', '· заданий: {count} · ≈{fuel} л топлива · ремонта нет'],
+    ['· {count} jobs there · ≈{fuel} L of fuel', '· заданий: {count} · ≈{fuel} л топлива'],
+    ['{place} · {count} jobs there · ≈{fuel} L of fuel · workshop there', '{place} · заданий: {count} · ≈{fuel} л топлива · есть мастерская'],
+    ['{place} · {count} jobs there · ≈{fuel} L of fuel · no repairs there', '{place} · заданий: {count} · ≈{fuel} л топлива · ремонта нет'],
+    ['{place} · {count} jobs there · ≈{fuel} L of fuel', '{place} · заданий: {count} · ≈{fuel} л топлива'],
+    ['{place} · {count} jobs there · ≈{fuel} L of fuel', '{place} · заданий: {count} · ≈{fuel} л топлива'],
+    ['· {count} t in stock', '· на складе: {count} т'], ['· in stock', '· на складе'],
+    ['Bulk load in a trailer · heavy on hills and ice', 'Насыпной груз в прицепе · тяжёлый на подъёмах и льду'],
+    ['Fragile load · paid per {unit} delivered', 'Хрупкий груз · оплата за доставленную единицу'],
+    ['Heavy load · paid per {unit} delivered', 'Тяжёлый груз · оплата за доставленную единицу'],
+    ['Fuel: about {needed} L needed, {remaining} L in the tank', 'Топлива нужно около {needed} л, в баке — {remaining} л'],
+    ['Not for the {truck} · fits: {trucks}', 'Не подходит для {truck} · перевозят: {trucks}'],
+    ['Fetch your {truck}', 'Забрать свой грузовик: {truck}'], ['Your own truck · hook up the tow bar and bring it in', 'Ваш грузовик · прицепите буксирную сцепку и доставьте его'],
+    ['Tow it to the workshop at {place} · about {distance} km · ≈{fuel} L', 'Доставьте в мастерскую {place} · примерно {distance} км · ≈{fuel} л топлива'],
+    ['Hook up the tow bar and bring it in. A snapped bar can be put back on.', 'Прицепите буксирную сцепку и доставьте грузовик. Сцепку после обрыва можно восстановить.'],
+    ['Stranded truck on the {road}', 'Застрявший грузовик на дороге «{road}»'], ['Broken truck in the yard', 'Сломанный грузовик во дворе'],
+    ['· beacon +10%', '· маяк: +10%'], ['Tow it to the workshop at {place}', 'Доставьте в мастерскую {place}'],
+    ['{place} · {count} jobs there', '{place} · заданий: {count}'], ['workshop there', 'есть мастерская'], ['no repairs there', 'ремонта нет'],
+    ['Nothing left aboard: the job is off.', 'Груз закончился: задание снято.'],
+    ['The district clock moves while you drive, and tows and fuel calls add their time.', 'Пока вы едете, районное время идёт; буксировка и вызов топливозаправщика тоже занимают время.'],
+    ['Pay for these conditions:', 'Оплата с учётом условий:'],
+    ['Pulpwood to {place}', 'Балансовая древесина → {place}'],
+    ['{cargo} → {place}', '{cargo} → {place}'], ['{cargo}: {from} → {to}', 'Груз: {cargo} · маршрут: {from} → {to}'],
+    ['Carry on to {place}', 'Продолжить путь: {place}'], ['Drive on to {place}', 'Ехать: {place}'], ['Free drive', 'Свободная поездка'],
+    ['Explore the roads, look for salvage and park in any yard you like', 'Исследуйте дороги, ищите запчасти и паркуйтесь в любом дворе'],
+    ['{cargo}: {from} → {to}', 'Груз: {cargo} · маршрут: {from} → {to}'],
+    ['Fetch the {truck} → {place}', 'Забрать {truck} → {place}'], ['Rescue → {place}', 'Спасение → {place}'], ['Tow → {place}', 'Буксировка → {place}'],
+    ['Driving to {place}', 'Еду: {place}'], ['{truck} · {where} · {time} driving', '{truck} · {where} · в пути {time}'],
+    ['The job carries on from {place}.', 'Задание продолжится из {place}.'], ['The job carries on from there.', 'Задание продолжится оттуда.'],
+    ['Carry on to {place} · your truck stays where it is', 'Продолжить путь до {place} · грузовик остаётся на месте'],
+    ['· there you drive in and unload yourself', '· там заезжайте во двор и разгружайтесь'],
+    ['· the job carries on from there', '· задание продолжится оттуда'], ['· on the clock', '· по времени'],
+    ['{time} on the clock', '{time} по времени'], ['on the clock', 'по времени'],
+    ['Park it here', 'Оставить здесь'], ['Leave it here', 'Оставить здесь'], ['Unhook and leave the truck where it is', 'Отцепить грузовик и оставить на месте'],
+    ['The drive ends in {place}', 'Поездка закончится: {place}'], ['The job waits with the truck', 'Задание останется с грузовиком'],
+    ['It waits at the roadside', 'Он останется у дороги'], ['It waits there with whatever it carries.', 'Он останется там вместе со всем грузом.'],
+    ['load and all', 'вместе со всем грузом'], ['on its side', 'на боку'], ['· on its side', '· на боку'],
+    ['Drive it on later, or fetch it with another of your trucks', 'Позже продолжите путь или заберите его на другом грузовике'],
+    ['Call a tow to {place}', 'Вызвать эвакуатор: {place}'], ['Tow to {place}', 'Эвакуация: {place}'],
+    ['It drops you at the gate: drive in and finish the job yourself', 'Эвакуатор доставит к воротам: заезжайте во двор и завершите задание'],
+    ['The drive ends there; the job carries on from there', 'Поездка закончится там, задание продолжится позже'],
+    ['The drive ends there', 'Поездка закончится там'], ['Call a fuel truck', 'Вызвать топливозаправщик'],
+    ['{amount} L brought out to you, at fuel-truck prices', 'Вам привезут {amount} л по цене топливозаправщика'],
+    ['Give it up and drive on', 'Отказаться и продолжить путь'], ['Abandon the job', 'Отказаться от задания'],
+    ['A {fee}% fee. The load goes back to the sender and you drive on empty', 'Комиссия — {fee}%. Груз вернётся отправителю, дальше вы едете порожняком'],
+    ['A {fee}% fee. The load goes back to {place} and you drive on empty', 'Комиссия — {fee}%. Груз вернётся в {place}, дальше вы едете порожняком'],
+    ['The load goes back to the sender and you drive on empty', 'Груз вернётся отправителю, дальше вы едете порожняком'],
+    ['A {fee}% fee. The load goes back to {place} and the truck stays {where}, empty', 'Комиссия — {fee}%. Груз вернётся в {place}, грузовик останется {where} без груза'],
+    ['your truck stays where it is', 'грузовик остаётся на месте'], ['where it is', 'на месте'],
+    ['Fetch the', 'Забрать'], ['Pick up:', 'Забрать:'], ['Pull the stuck driver out', 'Вытащить застрявшего водителя'],
+    ['Hook up tow bar', 'Прицепить буксирную сцепку'], ['Drop off the truck', 'Отцепить грузовик'],
+    ['Re-attach tow bar', 'Снова прицепить буксирную сцепку'], ['Park here', 'Припарковаться здесь'],
+    ['Rescue → {place}', 'Спасение → {place}'], ['Tow → {place}', 'Буксировка → {place}'],
+    ['. Fits {trucks}', '. Подходит для: {trucks}'], ['Fits {trucks}', 'Подходит для: {trucks}'],
+    ['The gear knob and gearbox layouts are set on the start screen.', 'Схемы рычага и коробки передач настраиваются на стартовом экране.'],
+    ['Wrecked', 'Разбит'], ['Through the ice', 'Провалились под лёд'], ['Left on the road', 'Оставлен на дороге'],
+    ['Towed to {place}', 'Доставлен эвакуатором в {place}'], ['Rescue complete!', 'Спасение завершено!'], ['Tow job done!', 'Буксировка завершена!'],
+    ['Truck recovered!', 'Грузовик эвакуирован!'], ['Delivered, partly', 'Доставлено не всё'], ['Nothing delivered', 'Ничего не доставлено'],
+    ['Delivered!', 'Доставлено!'], ['Parked at {place}', 'Припаркован: {place}'], ['Job', 'Задание'], ['Roads', 'Дороги'],
+    ['Conditions', 'Условия'], ['Truck towed', 'Грузовик отбуксирован'], ['No', 'Нет'], ['Salvage found', 'Найдено запчастей'],
+    ['Damage', 'Повреждения'], ['used {used} L · {remaining} L left', 'израсходовано {used} л · осталось {remaining} л'],
+    ['Truck now', 'Грузовик сейчас'], ['Loan', 'Долг'], ['owed', 'долг'], ['interest +{amount}', 'проценты +{amount}'],
+    ['Delivery', 'Доставка'], ['Rescue', 'Спасение'], ['Tow job', 'Буксировка'], ['Fuel truck', 'Топливозаправщик'],
+    ['Tow truck', 'Эвакуатор'], ['Abandon fee', 'Штраф за отказ'], ['Total', 'Итого'], ['Distance', 'Расстояние'],
+    ['Load', 'Груз'], ['Time', 'Время'], ['Wear this run: {wear}. Repair it in a workshop.', 'Износ за поездку: {wear}. Отремонтируйте грузовик в мастерской.'],
+    ['Wear this run: {wear}.', 'Износ за поездку: {wear}.'], ['Wear this run: {wear}', 'Износ за поездку: {wear}'], ['Continue', 'Продолжить'], ['Back to the yard', 'Во двор'], ['Jobs here', 'Работа здесь'], ['Try again', 'Попробовать снова'],
+
+    // Dynamic messages, prompts and weather/event text.
+    ['Refuelled: +{amount} L · −{cost}', 'Заправлено: +{amount} л · −{cost}'],
+    ['The fuel truck brought {amount} L · −{cost}', 'Топливозаправщик привёз {amount} л · −{cost}'],
+    ['A fuel truck brought {amount} L · −{cost} · +{time}', 'Топливозаправщик привёз {amount} л · −{cost} · +{time}'],
+    ['Loan drawn · +{amount} · you owe {owed}', 'Кредит получен · +{amount} · долг {owed}'],
+    ['Paid back {amount} · still owe {owed}', 'Возвращено {amount} · осталось выплатить {owed}'],
+    ['Debt clear · −{amount}', 'Долг погашен · −{amount}'],
+    ['Not your truck yet: buy it in the workshop first', 'Это не ваш грузовик. Сначала купите его в мастерской.'],
+    ['This truck can\'t carry that', 'Этот грузовик не может перевезти такой груз'],
+    ['This truck has a load aboard: deliver it or give the job up first', 'В кузове груз. Сначала доставьте его или откажитесь от задания.'],
+    ['It is on its side out there: call a tow, or fetch it with another truck', 'Грузовик лежит на боку. Вызовите эвакуатор или заберите его на другом грузовике.'],
+    ['The truck is wrecked — repair it in the workshop first', 'Грузовик разбит. Сначала отремонтируйте его в мастерской.'],
+    ['No workshop here. Parts and repairs at {workshops}.', 'Здесь нет мастерской. Запчасти и ремонт — в {workshops}.'],
+    ['The truck is yours · −{price}', 'Грузовик ваш · −{price}'], ['Refuelled: +{amount}', 'Заправлено: +{amount}'],
+    ['A truck broke down on the {road}', 'Грузовик сломался на дороге «{road}»'],
+    ['Tow the broken truck to {place}', 'Отбуксируйте сломанный грузовик в {place}'],
+    ['The tow truck took it to {place} (−{cost}, {time} on the clock).', 'Эвакуатор доставил грузовик: {place} (−{cost}, {time} по времени).'],
+    ['The tow truck took it to {place} (−{cost}, {time} on the clock). The job carries on from there.', 'Эвакуатор доставил грузовик в {place} (−{cost}, {time} по времени). Задание продолжится оттуда.'],
+    ['Driving empty to {place}', 'Еду порожняком в {place}'],
+    ['Word in the yard: the {place}', 'Говорят на базе: {place}'], ['{place} is snowed in — closed. You will have to go round', '{place} занесло снегом, дорога закрыта. Придётся ехать в объезд'],
+    ['A driver on the CB is stuck in a drift on the {road}', 'Водитель по рации сообщил: на дороге «{road}» грузовик застрял в сугробе'],
+    ['{amount} · you owe {owed}', '{amount} · долг {owed}'], ['{amount} · still owe {owed}', '{amount} · осталось выплатить {owed}'],
+    ['is this way', 'в этом направлении'], ['the stranded truck is this way', 'застрявший грузовик — в этом направлении'],
+    ['your {truck} is this way', 'ваш грузовик {truck} — в этом направлении'],
+    ['Taking the {road}', 'Едем по дороге «{road}»'], ['You pull them out of the drift. They press {amount} on you · +{time} on the clock', 'Вы вытащили водителя из сугроба. Он заплатил {amount} · +{time} ко времени'],
+    ['Hooked up! Tow it to {place}. Trailer and all: take it easy', 'Прицепили! Отбуксируйте в {place}. Вместе с прицепом — осторожно'],
+    ['Pulled out, towed to {place}', 'Вытащен и доставлен в {place}'], ['Pulled out and towed to {place}', 'Вытащен и отбуксирован в {place}'],
+    ['Towed to {place} — repair the truck in the workshop', 'Отбуксирован в {place} — отремонтируйте грузовик в мастерской'],
+    ['The truck is wrecked — it will not run again', 'Грузовик разбит и больше не поедет'],
+    ['The tow bar snapped! Back up to the truck to put it back on', 'Буксирная сцепка лопнула! Сдайте назад к грузовику, чтобы снова прицепить её'],
+    ['An old sign back there… stop by it to read it', 'Позади старый указатель… остановитесь и прочитайте'],
+    ['Smoke from the fishing hut. Someone is in. Stop by?', 'Из рыбацкой избушки идёт дым. Кто-то дома. Остановиться?'],
+    ['A notice board back there. Worth a stop', 'Позади доска объявлений. Стоит остановиться'],
+    ['The old sign back there… stop by it to read it', 'Позади старый указатель… остановитесь и прочитайте'],
+    ['The weather is turning: {weather} coming{extra}', 'Погода меняется: приближается {weather}{extra}'],
+    ['The weather is turning:', 'Погода меняется:'], ['. The ice will go soft', '. Лёд станет непрочным'],
+    ['. Watch the engine temperature', '. Следите за температурой двигателя'], ['. Visibility and grip will drop', '. Ухудшатся видимость и сцепление'],
+    ['The ice gave way under {mass} t. Right now it holds about {capacity} t. A road on land would have been safer.', 'Лёд не выдержал груз {mass} т. Сейчас он выдерживает около {capacity} т. По суше ехать было бы безопаснее.'],
+    ['Delivery yard reached — stop here and the cargo will unload automatically', 'Вы прибыли к месту доставки. Остановитесь — груз разгрузится автоматически.'],
+    ['Delivery completed automatically.', 'Доставка завершена автоматически.'],
+    ['Stopped at the junction — pick your road', 'Остановились на перекрёстке — выберите дорогу'],
+    ['Leaving {place}: pick your road', 'Выезд из {place}: выберите дорогу'], ['Through {place}: pick your road', 'Через {place}: выберите дорогу'],
+    ['{place} ahead: pick your road', 'Впереди {place}: выберите дорогу'],
+    ['· shortest first · fuel and service estimates', '· сначала короткие · оценка топлива и обслуживания'],
+    ['· free drive', '· свободная поездка'], ['to {place}', 'в сторону {place}'], ['km to {place}', 'км до {place}'],
+    ['Fuel est. {amount} L · {remaining} L aboard', 'Расход топлива: {amount} л · в баке {remaining} л'],
+    ['fuel short by about {amount} L', 'не хватает примерно {amount} л топлива'],
+    ['ice is soft in the thaw', 'лёд ослаб во время оттепели'], ['deep drifts in this weather', 'в такую погоду глубокие сугробы'],
+    ['very steep for a loaded {drive}', 'крутой подъём для гружёного грузовика с приводом {drive}'],
+    ['long stretch on the ice: mind the weight', 'длинный участок по льду: следите за массой'],
+    ['rock gardens on this road: crawl them', 'на дороге каменные россыпи: проезжайте медленно'], ['boulders on the road', 'на дороге валуны'],
+    ['Soft ice in the thaw. Keep moving, don\'t stop!', 'Во время оттепели лёд непрочный. Продолжайте движение, не останавливайтесь!'],
+    ['The ice is cracking!', 'Лёд трещит!'], ['All cargo lost. You can still finish the run', 'Весь груз потерян. Поездку всё ещё можно завершить'],
+
+    // Physics, gearbox and truck feedback that can appear as toasts.
+    ['Missed a gear! The gearbox is worn', 'Передача не включилась: коробка изношена'], ['Stop before going forward', 'Остановитесь перед включением передней передачи'],
+    ['Stop before reverse', 'Остановитесь перед включением задней передачи'], ['No gear there', 'В этой позиции нет передачи'],
+    ['Over-revving! Shift up', 'Перекрут двигателя! Переключитесь выше'],
+    ['Over-revved to {rpm} rpm · engine −{damage}%', 'Перекрут до {rpm} об/мин · износ двигателя −{damage}%'],
+    ['Front axle engaged ({drive})', 'Передний мост подключён ({drive})'], ['Rear drive only', 'Только задний привод'],
+    ['No front drive on this truck ({drive})', 'У этого грузовика нет переднего привода ({drive})'],
+    ['Diff lock ON', 'Блокировка дифференциала включена'], ['Diff lock off', 'Блокировка дифференциала выключена'],
+    ['Puncture! {axle} wheel losing pressure', 'Прокол! Спускает {axle} колесо'],
+    ['Flat tire! {axle} wheel pressure near zero', 'Спущено колесо! Давление почти на нуле ({axle})'],
+    ['Puncture! The tires are worn out', 'Прокол! Шины изношены'], ['Puncture! The tire hit a rock', 'Прокол! Шина пробита камнем'],
+    ['Puncture in a pothole! The tires are tired', 'Прокол в яме! Шины изношены'], ['Tire shredded! Needs replacement', 'Шина разорвана! Требуется замена'],
+    ['Bottomed out on the {obstacle}! Damage {damage}%', 'Удар днищем о {obstacle}! Повреждения: {damage}%'],
+    ['A pothole at speed! Tires and springs suffer', 'На скорости попали в яму! Шины и подвеска повреждены'],
+    ['A strap snapped! The load is loose', 'Сорвался ремень крепления! Груз болтается'], ['A chain snapped!', 'Оборвалась цепь!'],
+    ['A drum fell off the truck!', 'Бочка выпала из кузова!'], ['Pulpwood fell off the truck!', 'Балансовая древесина выпала из кузова!'],
+    ['A crate fell off the truck!', 'Ящик выпал из кузова!'], ['A pack of lumber fell off!', 'Пачка пиломатериалов выпала!'],
+    ['Logs fell off the truck!', 'Брёвна выпали из кузова!'], ['Out of fuel!', 'Топливо закончилось!'],
+    ['Fuel low: {amount} L left', 'Мало топлива: осталось {amount} л'], ['Engine overheating!', 'Двигатель перегревается!'],
+    ['Snow is clogging the air filter. Power down', 'Снег забивает воздушный фильтр. Мощность снижена'],
+    ['Driveline binding on hard ground. Unlock diff/AWD', 'Трансмиссию закусывает на твёрдом покрытии. Отключите блокировку дифференциала или полный привод'],
+    ['Tires overheating. Inflate above 1.3 bar', 'Шины перегреваются. Снизьте давление ниже 1,3 бара'],
+    ['Too fast on chains on hard ground! Keep under {speed} km/h', 'Слишком быстро едете на цепях по твёрдому покрытию! Не превышайте {speed} км/ч'],
+    ['Rolled over! Menu: tow to the closest place', 'Перевернулись! Откройте меню, чтобы вызвать эвакуатор'],
+    ['Stuck? Try AWD, diff lock, a lower gear or lower tire pressure', 'Застряли? Включите полный привод, блокировку дифференциала, пониженную передачу или снизьте давление в шинах'],
+    ['Range {range} set: it goes in with the next slot', 'Диапазон {range} выбран: он включится при следующем переключении'],
+    ['Nothing in that slot in {range}', 'В этой позиции нет передачи диапазона {range}'],
+    ['Too fast for {gear} · {rpm} rpm. Push again to force it', 'Слишком быстро для {gear} · {rpm} об/мин. Нажмите ещё раз, чтобы включить передачу'],
+    ['Too fast for {gear}. Flip again to force it', 'Слишком быстро для {gear}. Переключите ещё раз, чтобы включить передачу'],
+    ['Too fast for {gear}. Tap again to force it', 'Слишком быстро для {gear}. Нажмите ещё раз, чтобы включить передачу'],
+    ['M: holds the gear, + and − change it', 'М: удерживает передачу, + и − переключают её'], ['D: shifts by itself', 'D: автоматическое переключение'],
+    ['AUTO: the truck shifts, the knob follows', 'АВТО: грузовик переключает передачи сам, рычаг движется вслед за ним'],
+    ['Manual', 'Ручной режим'], ['{gear} · {amount} rpm', '{gear} · {amount} об/мин'],
+    ['max 20 t · no stopping', 'не более 20 т · остановка запрещена'],
+  ];
+  for (const [source, value] of russianRows) {
+    // Keep the established dictionary entry whenever it already exists; the
+    // supplemental list only fills gaps and must not shadow tested templates.
+    if (byLocale.ru[source] === undefined) {
+      byLocale.ru[source] = value;
+      if (reverse.ru[value] === undefined) reverse.ru[value] = source;
+    }
+  }
+
   const sourceNodes = new WeakMap(), sourceAttrs = new WeakMap();
   const forwardKeys = new WeakMap(), reverseKeys = new WeakMap(), termMatchers = new WeakMap();
   const forwardTemplates = new WeakMap(), reverseTemplates = new WeakMap();
@@ -1143,15 +1452,19 @@ const I18N = (() => {
       templates = [];
       for (const key of Object.keys(dict)) {
         const names = [], re = /\{([A-Za-z][A-Za-z0-9_]*)\}/g;
-        let match, last = 0, pattern = '^', literal = 0;
+        let match, last = 0, body = '', literal = 0;
         while ((match = re.exec(key))) {
           const fixed = key.slice(last, match.index);
-          pattern += escapeRe(fixed) + '([\\s\\S]*?)'; literal += fixed.length;
+          body += escapeRe(fixed) + '([\\s\\S]*?)'; literal += fixed.length;
           names.push(match[1]); last = re.lastIndex;
         }
         if (!names.length) continue;
-        const tail = key.slice(last); pattern += escapeRe(tail) + '$'; literal += tail.length;
-        templates.push({ re: new RegExp(pattern, 'i'), names, value: dict[key], literal });
+        const tail = key.slice(last); body += escapeRe(tail); literal += tail.length;
+        templates.push({
+          re: new RegExp('^' + body + '$', 'i'),
+          embeddedRe: new RegExp('(^|[^A-Za-z0-9])(?:' + body + ')(?=$|[^A-Za-z0-9/])', 'gi'),
+          names, value: dict[key], literal,
+        });
       }
       templates.sort((a, b) => b.literal - a.literal);
       cache.set(dict, templates);
@@ -1161,19 +1474,48 @@ const I18N = (() => {
   function matchesTemplate(text, dict, restoring) {
     return templatesFor(dict, restoring).some(template => template.re.test(text));
   }
+  function formatTemplate(template, captures, restoring) {
+    const values = Object.create(null);
+    template.names.forEach((name, index) => { if (values[name] === undefined) values[name] = captures[index]; });
+    return template.value.replace(/\{([A-Za-z][A-Za-z0-9_]*)\}/g, (field, name) => {
+      const value = values[name];
+      if (value === undefined) return field;
+      return restoring ? restore(value) : translate(value);
+    });
+  }
   function matchTemplate(text, dict, restoring) {
     for (const template of templatesFor(dict, restoring)) {
       const match = template.re.exec(text);
-      if (!match) continue;
-      const values = Object.create(null);
-      template.names.forEach((name, index) => { if (values[name] === undefined) values[name] = match[index + 1]; });
-      return template.value.replace(/\{([A-Za-z][A-Za-z0-9_]*)\}/g, (field, name) => {
-        const value = values[name];
-        if (value === undefined) return field;
-        return restoring ? restore(value) : translate(value);
-      });
+      if (match) return formatTemplate(template, template.names.map((_, index) => match[index + 1]), restoring);
     }
     return null;
+  }
+  function replaceTemplates(text, dict, restoring) {
+    for (const template of templatesFor(dict, restoring)) {
+      // Very short templates such as "To {place}" are appropriate as complete
+      // labels but ambiguous inside prose (they can consume "to you" or "to the").
+      if (template.literal < 10) continue;
+      template.embeddedRe.lastIndex = 0;
+      text = text.replace(template.embeddedRe, (whole, before, ...args) => {
+        const captures = args.slice(0, template.names.length);
+        return before + formatTemplate(template, captures, restoring);
+      });
+    }
+    return text;
+  }
+  function replaceRussianUnits(text) {
+    if (locale !== 'ru') return text;
+    const units = [
+      ['km/h', 'км/ч', 'gi'], ['km', 'км', 'gi'], ['rpm', 'об/мин', 'gi'],
+      ['hp', 'л.с.', 'gi'], ['Nm', 'Н·м', 'gi'], ['kN', 'кН', 'gi'],
+      ['kg', 'кг', 'gi'], ['cm', 'см', 'gi'], ['bar', 'бар', 'gi'],
+      ['L', 'л', 'g'], ['m', 'м', 'g'], ['t', 'т', 'g'],
+    ];
+    for (const [unit, value, flags] of units) {
+      const re = new RegExp('(^|[^A-Za-z0-9])(' + escapeRe(unit) + ')(?=$|[^A-Za-z0-9])', flags);
+      text = text.replace(re, (whole, before) => before + value);
+    }
+    return text.replace(/(\d)\.(\d+)(?=\s*(?:км\/ч|км|кг|см|м|л|об\/мин|Н·м|кН|бар|т)(?![A-Za-zА-Яа-яЁё0-9]))/g, '$1,$2');
   }
   function restore(text) {
     text = String(text);
@@ -1188,15 +1530,16 @@ const I18N = (() => {
   }
   function translate(text) {
     if (typeof text !== 'string' || locale === 'en') return text;
-    const dict = byLocale[locale];
-    if (dict[text] !== undefined) return dict[text];
+    const dict = byLocale[locale], finish = value => replaceRussianUnits(value);
+    if (dict[text] !== undefined) return finish(dict[text]);
     const directTemplate = matchTemplate(text, dict, false);
-    if (directTemplate !== null) return directTemplate;
+    if (directTemplate !== null) return finish(directTemplate);
     const source = restore(text);
-    if (dict[source] !== undefined) return dict[source];
+    if (dict[source] !== undefined) return finish(dict[source]);
     const template = matchTemplate(source, dict, false);
-    if (template !== null) return template;
-    return replaceTerms(source, dict, keysFor(dict, false));
+    if (template !== null) return finish(template);
+    const embedded = replaceTemplates(source, dict, false);
+    return finish(replaceTerms(embedded, dict, keysFor(dict, false)));
   }
   function translateNode(node) {
     const source = sourceNodes.has(node) ? sourceNodes.get(node) : restore(node.nodeValue);
@@ -1229,6 +1572,7 @@ const I18N = (() => {
     }
   }
   function normalize(id) { return ids.includes(id) ? id : 'en'; }
+  function preferredLocale(saved, stored) { return normalize(stored || saved || 'en'); }
   function setLocale(id) {
     locale = normalize(id);
     if (typeof document !== 'undefined' && document.documentElement) document.documentElement.lang = locale;
@@ -1270,13 +1614,13 @@ const I18N = (() => {
     } catch (_) { }
   }
   install();
-  return Object.freeze({ languages, normalize, locale: () => locale, setLocale, translate, apply, optionsHTML });
+  return Object.freeze({ languages, normalize, preferredLocale, locale: () => locale, setLocale, translate, apply, optionsHTML });
 })();
 
 // ---- 05_data.js
 // ===== data: parts, trucks, jobs, finds =====
 const RPM = 60 / TAU; // rad/s -> rpm
-// surface order for grip tables: snow, deep, ice, gravel, ruts, rock, wood, slabs
+// surface order for grip tables: snow, deep, ice, gravel, ruts, rock, wood, slabs, mud
 
 const ENGINES = {
   zil60: { name: '6.0 V8 petrol', trucks: ['bars'], price: 0, fuel: 'gas', idle: 650, red: 3200, I: 1.0, f0: 26, f1: 0.042, stall: 1700,
@@ -1339,12 +1683,12 @@ const GATES = {
 function gateOf(gb) { const id = gb.id || gb; return GATES[id] || GATES[id + '_' + KNOB_PREF.sk12] || GATES.g5cc; }
 function revLabel(gate, i) { const n = gate.revs ? gate.revs.length : 1; return gate.revLabels ? gate.revLabels[i] : n > 1 ? 'R' + (i + 1) : 'R'; }
 const TIRES = {
-  mil: { name: 'Military cross-country', trucks: ['bars'], price: 0, grip: [1.05, 1.10, 0.95, 0.98, 1.08, 1.0, 1.0, 0.95], roll: 1.05, wear: 1.0, durability: 12, look: 'mil', desc: 'Stock. Good all round in snow.' },
-  at: { name: 'All-terrain', trucks: ['cc', 'sk'], price: 0, grip: [1, 1, 1, 1, 1, 1, 1, 1], roll: 1, wear: 1, durability: 10, look: 'at', desc: 'Stock. Balanced everywhere.' },
-  mt: { name: 'Mud-terrain', trucks: ['cc', 'bars', 'sk'], price: 2200, grip: [1.08, 1.18, 0.85, 0.95, 1.14, 1.06, 0.98, 0.92], roll: 1.15, wear: 1.2, durability: 14, look: 'mt', desc: 'Big lugs bite deep snow and ruts. Poor on ice.' },
-  win: { name: 'Studded winter', trucks: ['cc', 'bars', 'sk'], price: 2600, grip: [1.06, 1.0, 2.1, 0.96, 1.0, 0.94, 1.05, 1.0], roll: 1.05, wear: 1.1, durability: 8, look: 'win', desc: 'Studs grip ice. Average in deep snow.' },
-  hwy: { name: 'Highway', trucks: ['cc', 'sk'], price: 1200, grip: [0.86, 0.8, 0.92, 1.08, 0.85, 1.0, 1.05, 1.12], roll: 0.85, wear: 0.8, durability: 6, look: 'hwy', desc: 'Low rolling resistance, weak off-road.' },
-  chains: { name: 'Snow chains', trucks: ['cc', 'bars', 'sk'], price: 900, grip: [1.2, 1.15, 2.8, 0.9, 1.15, 0.86, 0.9, 0.8], roll: 1.25, wear: 2.5, durability: 5, look: 'chain', maxKmh: 45, desc: 'Best on ice and snow. Over 45 km/h on rock or concrete they tear.' },
+  mil: { name: 'Military cross-country', trucks: ['bars'], price: 0, grip: [1.05, 1.10, 0.95, 0.98, 1.08, 1.0, 1.0, 0.95, 0.96], roll: 1.05, wear: 1.0, durability: 12, look: 'mil', desc: 'Stock. Good all round in snow.' },
+  at: { name: 'All-terrain', trucks: ['cc', 'sk'], price: 0, grip: [1, 1, 1, 1, 1, 1, 1, 1, 1], roll: 1, wear: 1, durability: 10, look: 'at', desc: 'Stock. Balanced everywhere.' },
+  mt: { name: 'Mud-terrain', trucks: ['cc', 'bars', 'sk'], price: 2200, grip: [1.08, 1.18, 0.85, 0.95, 1.14, 1.06, 0.98, 0.92, 1.28], roll: 1.15, wear: 1.2, durability: 14, look: 'mt', desc: 'Deep lugs bite mud, deep snow and ruts. Poor on ice.' },
+  win: { name: 'Studded winter', trucks: ['cc', 'bars', 'sk'], price: 2600, grip: [1.06, 1.0, 2.1, 0.96, 1.0, 0.94, 1.05, 1.0, 0.88], roll: 1.05, wear: 1.1, durability: 8, look: 'win', desc: 'Studs grip ice. Average in deep snow and mud.' },
+  hwy: { name: 'Highway', trucks: ['cc', 'sk'], price: 1200, grip: [0.86, 0.8, 0.92, 1.08, 0.85, 1.0, 1.05, 1.12, 0.72], roll: 0.85, wear: 0.8, durability: 6, look: 'hwy', desc: 'Low rolling resistance, weak off-road.' },
+  chains: { name: 'Snow chains', trucks: ['cc', 'bars', 'sk'], price: 900, grip: [1.2, 1.15, 2.8, 0.9, 1.15, 0.86, 0.9, 0.8, 1.05], roll: 1.25, wear: 2.5, durability: 5, look: 'chain', maxKmh: 45, desc: 'Best on ice and snow; improved bite in mud. Over 45 km/h on rock or concrete they tear.' },
 };
 const LIFTS = {
   // dr: tire radius added to the stock size (Polaris pickup 35", flatbed 37.5"); on the pickup a lift brings the
@@ -1460,7 +1804,7 @@ function stockCfg(id) { const d = TRUCKS[id]; return { parts: Object.assign({}, 
 // the junction is cut off and the chosen road is appended. Everything that caches terrain (physics ground, terrain
 // chunks) looks at the edit list to find out what changed.
 const DX = 0.5;
-const S_SNOW = 0, S_DEEP = 1, S_ICE = 2, S_GRAVEL = 3, S_RUTS = 4, S_ROCK = 5, S_WOOD = 6, S_SLABS = 7;
+const S_SNOW = 0, S_DEEP = 1, S_ICE = 2, S_GRAVEL = 3, S_RUTS = 4, S_ROCK = 5, S_WOOD = 6, S_SLABS = 7, S_MUD = 8;
 const SURF = [
   { id: 'snow', name: 'Packed snow', mu: 0.36, soft: 0.04, uneven: 0.25, roll: 0.028, band: 0.34 },
   { id: 'deep', name: 'Deep snow', mu: 0.33, soft: 0.45, uneven: 0.55, roll: 0.040, band: 0.62 },
@@ -1470,6 +1814,7 @@ const SURF = [
   { id: 'rock', name: 'Rock', mu: 0.62, soft: 0.0, uneven: 0.50, roll: 0.018, band: 0.22 },
   { id: 'wood', name: 'Timber', mu: 0.42, soft: 0.0, uneven: 0.10, roll: 0.014, band: 0.26 },
   { id: 'slabs', name: 'Concrete slabs', mu: 0.60, soft: 0.0, uneven: 0.10, roll: 0.012, band: 0.24 },
+  { id: 'mud', name: 'Mud', mu: 0.27, soft: 0.34, uneven: 0.62, roll: 0.058, band: 0.34 },
 ];
 const DB = 32; // decor bucket width (m)
 
@@ -1644,6 +1989,7 @@ const NODES = {
   mill: { name: 'Sawmill No 3', sub: 'sawmill · workshop', kind: 'yard', at: [2160, 300], alt: 10, icon: 'mill', garage: true },
   icej: { name: 'Ice junction', sub: 'on the river ice', kind: 'jct', at: [1330, -510], alt: -6, pad: 'ice' },
   bridgej: { name: 'Bridge junction', sub: 'past the old bridge', kind: 'jct', at: [1880, -60], alt: 13.2, pad: 'gravel' },
+  eastj: { name: 'Eastline junction', sub: 'turn for the relay yard', kind: 'jct', at: [3320, -45], alt: 10, pad: 'gravel' },
   depot: { name: 'Fuel depot', sub: 'Neftebaza', kind: 'yard', at: [-600, -260], alt: -2, icon: 'tank' },
   port: { name: 'River landing', sub: 'winter port', kind: 'yard', at: [230, -690], alt: -4, icon: 'port' },
   cut12: { name: 'Cutting No 12', sub: 'logging site', kind: 'yard', at: [560, 800], alt: 30, icon: 'cut' },
@@ -1654,7 +2000,9 @@ const NODES = {
   pit: { name: 'Gravel pit', sub: 'quarry', kind: 'yard', at: [2330, 700], alt: 18, icon: 'pit' },
   pulp: { name: 'Zarechny pulp mill', sub: 'pulp and paper', kind: 'yard', at: [2620, -360], alt: 4, icon: 'pulp' },
   zar: { name: 'Zarechye', sub: 'village beyond the river', kind: 'yard', at: [2990, -650], alt: -2, icon: 'village' },
+  eastpost: { name: 'Eastline Service Yard', sub: 'workshop · petrol · diesel', kind: 'yard', at: [3760, -180], alt: 7, icon: 'tank', garage: true },
 };
+const WORKSHOPS = Object.keys(NODES).filter(id => NODES[id].garage);
 // kind: map style (main road, pass, river road, winter road, ice road, track). secret: found how (see SECRETS)
 const EDGES = {
   e1: { a: 'camp', b: 'xjct', name: 'Camp road', short: 'CAMP RD', kind: 'main', len: 380, forest: 'taiga', way: [[-40, -6], [150, 62], [320, 42]],
@@ -1768,10 +2116,11 @@ const EDGES = {
       P.poles(10, 800, 44);
     } },
   e11: { a: 'depot', b: 'lesnoy', name: 'Western track', short: 'LESNOY', kind: 'track', len: 560, forest: 'dense', way: [[-600, -260], [-690, -110], [-740, 40], [-760, 170]],
-    traits: 'Forest track · deep snow · log crossing over a creek',
+    traits: 'Forest track · deep snow and a muddy thaw bog · log crossing over a creek',
     build(c, P) {
       c.sec(150, 4, S_SNOW, { amp: 0.5, wl: 30, rough: 0.045 });
-      c.sec(200, 6, S_DEEP, { amp: 0.7, wl: 30, rough: 0.06, softFn: deepSoft });
+      c.sec(150, 6, S_DEEP, { amp: 0.7, wl: 30, rough: 0.06, softFn: deepSoft });
+      c.sec(50, -1, S_MUD, { amp: 0.24, wl: 16, rough: 0.055, softFn: () => 0.38 });
       c.sec(40, -3, S_RUTS, { shape: 'ramp', amp: 0.1, rough: 0.05 });
       const cx = c.x; c.sec(30, 0, S_WOOD, { shape: 'l', amp: 0, rough: 0 }); for (let i = c.ii(cx); i <= c.ii(cx + 30); i++) c.under[i] = 1;
       c.add('corduroy', cx, { x1: cx + 30 }); P.block(cx - 8, cx + 38);
@@ -1902,7 +2251,8 @@ const EDGES = {
       c.sec(160, 2, S_SNOW, { amp: 0.6, wl: 26, rough: 0.05, surfFn: (t, x) => fbm1(x / 18, 67, 2) > 0.2 ? S_DEEP : S_SNOW, softFn: deepSoft });
       const cx = c.x; c.sec(30, 0, S_WOOD, { shape: 'l', amp: 0 }); c.add('corduroy', cx, { x1: cx + 30 }); P.block(cx - 6, cx + 36);
       c.sec(250, -3, S_DEEP, { amp: 0.7, wl: 26, rough: 0.06, softFn: deepSoft });
-      c.sec(120, -10, S_RUTS, { shape: 'steps', n: 2, r: 0.8, amp: 0.12, rough: 0.05 });
+      c.sec(80, -7, S_MUD, { shape: 'steps', n: 2, r: 0.8, amp: 0.18, rough: 0.055, softFn: () => 0.42 });
+      c.sec(40, -3, S_RUTS, { shape: 'steps', n: 2, r: 0.8, amp: 0.12, rough: 0.05 });
       c.sec(200, -2, S_SNOW, { amp: 0.3, rough: 0.035 });
       P.fallen(30, 900, 0.35); P.zone(900, 960, 'none');
     } },
@@ -1990,6 +2340,33 @@ const EDGES = {
       c.sec(100, -2, S_SNOW, { amp: 0.3, wl: 30, rough: 0.03 });
       for (let x = 260; x < 470; x += 26) c.add('snowpole', x);
     } },
+  // New east loop extends the district beyond the railhead; the relay yard is a working refuel and repair stop.
+  e32: { a: 'rail', b: 'eastj', name: 'Eastline road', short: 'EASTLINE', kind: 'main', len: 700, forest: 'sparse', way: [[2840, 450], [3010, 360], [3170, 155], [3320, -45]],
+    traits: 'Fast ridge road east from the railway siding',
+    build(c, P) {
+      c.sec(180, -2, S_GRAVEL, { amp: 0.35, wl: 42, rough: 0.025 });
+      c.sec(190, -7, S_GRAVEL, { shape: 'ramp', amp: 0.4, wl: 36, rough: 0.03 });
+      c.sec(180, -3, S_RUTS, { amp: 0.22, wl: 24, rough: 0.04 });
+      c.sec(150, 13, S_SNOW, { amp: 0.3, wl: 32, rough: 0.03 });
+      P.poles(20, 680, 44);
+    } },
+  e33: { a: 'eastj', b: 'eastpost', name: 'Relay spur', short: 'RELAY', kind: 'main', len: 500, forest: 'sparse', way: [[3320, -45], [3500, -105], [3760, -180]],
+    traits: 'Short spur to the fuel and repair station',
+    build(c, P) {
+      c.sec(160, -3, S_GRAVEL, { amp: 0.28, wl: 34, rough: 0.025 });
+      c.sec(180, -4, S_MUD, { amp: 0.24, wl: 20, rough: 0.045, softFn: () => 0.36 });
+      c.sec(160, 7, S_SLABS, { amp: 0.1, wl: 32, rough: 0.02 });
+      P.poles(16, 480, 42);
+    } },
+  e34: { a: 'eastpost', b: 'zar', name: 'East bank road', short: 'EAST BANK', kind: 'track', len: 1120, forest: 'birch', way: [[3760, -180], [3740, -350], [3530, -510], [3300, -635], [2990, -650]],
+    traits: 'Rutted east-bank trail to Zarechye · muddy in the thaw',
+    build(c, P) {
+      c.sec(280, -3, S_MUD, { amp: 0.35, wl: 22, rough: 0.055, softFn: (t, x) => 0.36 + 0.08 * fbm1(x / 13, 73, 2) });
+      c.sec(240, -6, S_RUTS, { shape: 'ramp', amp: 0.22, wl: 24, rough: 0.05, softFn: () => 0.22 });
+      c.sec(300, -4, S_GRAVEL, { amp: 0.45, wl: 42, rough: 0.035 });
+      c.sec(300, 13, S_SNOW, { amp: 0.32, wl: 30, rough: 0.035, surfFn: (t, x) => fbm1(x / 18, 79, 2) > 0.15 ? S_RUTS : S_SNOW });
+      P.poles(18, 1090, 42);
+    } },
 };
 // how the secret roads are found: stop by these roadside things
 const SECRETS = {
@@ -2024,6 +2401,8 @@ const YARDS = {
     items: [['sign', 6, { kind: 'board', text: ['ZARECHNY', 'PULP MILL'] }], ['lamp', 12], ['logpile', 22, { n: 9, len: 7 }], ['logpile', 31, { n: 7, len: 6 }], ['lamp', 94], ['bldg', 116, { w: 30, h: 10, wall: '#8f8a80', roof: 'flat', door: 'big', win: 6, sign: 'ZARECHNY TsBK', lit: true }]] },
   zar: { len: 100, surf: S_SNOW, zone: [40, 80], zk: 'posts', spawn: 60, wall: 'fence', forest: 'birch', bg: [['village', 2, 22, 50]],
     items: [['sign', 6, { kind: 'board', text: ['ZARECHYE', 'VILLAGE'] }], ['izba', 16], ['church', 30], ['izba', 86, { w: 7 }], ['well', 93]] },
+  eastpost: { len: 132, surf: S_SLABS, zone: [40, 88], zk: 'posts', spawn: 66, wall: 'concrete', bg: [['tanks', 2, 18, 50]],
+    items: [['sign', 6, { kind: 'board', text: ['EASTLINE RELAY', 'FUEL · REPAIRS'] }], ['lamp', 14], ['tank', 24, { d: 7, h: 6 }], ['pump', 39], ['bldg', 83, { w: 15, h: 5.3, wall: '#87908c', roof: 'gable', door: 'big', win: 3, sign: 'SERVICE', lit: true }], ['lamp', 112], ['barrels', 122]] },
 };
 // salvage hidden along the roads (s: metres along the road from its a end)
 const FINDS = [
@@ -2106,7 +2485,7 @@ function buildPiece(forest, seed, fill) {
   return { y: c.y, s: c.s, soft: c.soft, under: c.under, vis: c.vis, bot: c.bot, decor: c.decor, marks: c.marks, solids: c.solids, bgZones: c.bgZones, len: c.x, n: c.n };
 }
 function pieceStats(P) {
-  const mix = new Array(8).fill(0); let up = 0, down = 0, maxG = 0, lo = 1e9, hi = -1e9, ice = 0, deep = 0, last = P.y[0];
+  const mix = new Array(SURF.length).fill(0); let up = 0, down = 0, maxG = 0, lo = 1e9, hi = -1e9, ice = 0, deep = 0, last = P.y[0];
   for (let i = 0; i < P.n; i += 4) { const h = P.y[i]; mix[P.s[i]] += 2; if (P.s[i] === S_ICE && P.under[i]) ice += 2; if (P.s[i] === S_DEEP) deep += 2; if (h > last) up += h - last; else down += last - h; last = h; lo = Math.min(lo, h); hi = Math.max(hi, h); }
   for (let i = 0; i + 40 < P.n; i += 10) maxG = Math.max(maxG, Math.abs(P.y[i + 40] - P.y[i]) / 20);
   return { mix, up, down, maxG, lo, hi, ice, deep };
@@ -2472,8 +2851,9 @@ const ECON = {
   pit: { makes: ['gravel'], needs: { drums: 0.8, fuel: 0.5, crates: 0.3 } },
   pulp: { makes: ['crates'], needs: { pulp: 1.6, logs: 0.5, fuel: 0.8, coal: 0.8 }, process: { pulp: ['crates', 0.6] } },
   zar: { makes: ['pulp'], needs: { crates: 1, drums: 0.8, coal: 1, planks: 0.8, gravel: 0.6 } },
+  eastpost: { makes: [], needs: { drums: 0.9, crates: 0.7, fuel: 1, gravel: 0.35 } },
 };
-const WEATHER_PAY = { clear: 1, overcast: 1.05, snow: 1.2, blizzard: 1.6, fog: 1.25, thaw: 1.3 };
+const WEATHER_PAY = { clear: 1, overcast: 1.05, snow: 1.2, blizzard: 1.6, fog: 1.25, thaw: 1.3, rain: 1.22, hail: 1.48, hot: 1.08 };
 const TIME_PAY = { morning: 1, noon: 1, dusk: 1.1, night: 1.2 };
 const RESCUE_BASE = 2600, TOW_BASE = 1400;
 // The district savings desk: borrow against future hauls. The debt grows by LOAN_GROWTH every drive you finish
@@ -2488,6 +2868,7 @@ const PUMPS = {
   depot: { gas: 0.85, diesel: 0.85 }, rail: { gas: 1.0, diesel: 0.92 }, camp: { gas: 1.0, diesel: 1.0 }, mill: { gas: 1.05, diesel: 1.0 },
   port: { gas: 1.1, diesel: 1.05 }, pulp: { diesel: 1.08 }, mine: { diesel: 1.12 }, cut12: { diesel: 1.2 },
   lesnoy: { gas: 1.3, diesel: 1.3 }, sosn: { gas: 1.35, diesel: 1.35 }, zar: { gas: 1.4, diesel: 1.4 },
+  eastpost: { gas: 1.02, diesel: 1.0 },
 };
 const FUEL_TRUCK = { callout: 400, k: 1.6, max: 100 };
 const FUEL_RESERVE = 25;   // a nearly empty tank can always be filled this far, on credit if need be
@@ -2542,7 +2923,7 @@ class Economy {
     // breakdowns: a stranded truck out on the roads, towed to a workshop; or one in the yard here
     if (rnd() < 0.85) { const j = this.rescueJob(loc, rnd, found); if (j) pick.push(j); }
     if (!NODES[loc].garage && rnd() < 0.55) {
-      let best = null; for (const g of ['camp', 'mill']) { const r = route(loc, g, null, found); if (!best || r.d < best.d) best = { to: g, d: r.d }; }
+      let best = null; for (const g of WORKSHOPS) { const r = route(loc, g, null, found); if (!best || r.d < best.d) best = { to: g, d: r.d }; }
       if (best) pick.push({ id: 't' + this.W.day + loc, kind: 'tow', cargo: 'tow', from: loc, to: best.to, dist: best.d, dem: 0.5 });
     }
     this.W.boards[loc] = { day: this.W.day, jobs: pick };
@@ -2562,7 +2943,7 @@ class Economy {
       if (s === null) continue;
       // tow it to whichever workshop makes the shorter job from here
       let best = null;
-      for (const g of ['camp', 'mill']) for (const [p, q] of [[E.a, E.b], [E.b, E.a]]) {
+      for (const g of WORKSHOPS) for (const [p, q] of [[E.a, E.b], [E.b, E.a]]) {
         const r1 = route(loc, p, null, found), r2 = route(q, g, new Set([p]), found);
         const d = r1.d + E.len + r2.d; if (d < Infinity && (!best || d < best.d)) best = { to: g, d };
       }
@@ -2883,8 +3264,8 @@ class Sim {
   postSolve(contact, imp) {
     const ua = contact.getFixtureA().getUserData(), ub = contact.getFixtureB().getUserData();
     if (!ua || !ub) return;
-    if (ua.k === 'chassis' && ub.k === 'ground') ua.tr.impact(ua, imp);
-    else if (ub.k === 'chassis' && ua.k === 'ground') ub.tr.impact(ub, imp);
+    if (ua.k === 'chassis' && ub.k === 'ground') ua.tr.impact(ua, contact, imp);
+    else if (ub.k === 'chassis' && ua.k === 'ground') ub.tr.impact(ub, contact, imp);
   }
   addTruck(def, cfg, x, opts) {
     opts = Object.assign({}, opts || {}); opts.group = opts.group || -(++this.groupN);
@@ -2985,7 +3366,7 @@ class Truck {
     this.shiftT = 0; this.shiftCd = 0; this.shifting = false; this.nextGear = null; this.upBlock = 0; this.derate = 1; this.tq = 1;
     this.Te = 0; this.Tw = 0; this.power = 0; this.vF = 0; this.acc = 0; this.speed = 0; this.dist = st.dist || 0;
     this.sinkAvg = 0; this.bellyDrag = 0; this.crashT = 0; this.crashed = false; this.cabHit = false; this.stuckT = 0; this.windup = 0; this.tireHeat = 0; this.ctisDir = 0;
-    this.overRevT = 0; this.warned = {}; this.holding = false; this.holdT = 0; this.intake = st.intake || 0; this.hitT = 0; this.chainT = 0; this.bottomT = 0; this.joltT = 0;
+    this.overRevT = 0; this.warned = {}; this.holding = false; this.holdT = 0; this.intake = st.intake || 0; this.hitT = 0; this.hitPoint = null; this.chainT = 0; this.bottomT = 0; this.joltT = 0;
     this.wear = st.wear || { engine: 0, gearbox: 0, tires: 0, springs: 0 };
     this.towing = null; this.towedBy = null; this.semi = null;
     this.build(x, opts.cargo, st.cargoLeft, opts.kingpin);
@@ -3211,7 +3592,14 @@ class Truck {
       if (k === S_ICE) mu = 0.055 + 0.0026 * clamp(-env2.temp, 0, 32);
       if (env2.fresh && k !== S_ICE && k !== S_WOOD && k !== S_SLABS) mu -= 0.035 * env2.fresh;
       if ((k === S_WOOD || k === S_SLABS) && env2.fresh) mu -= 0.12 * env2.fresh;
-      mu *= this.tire.grip[k];
+      const wet = clamp(env2.wet || 0, 0, 1);
+      if (wet > 0) {
+        if (k === S_MUD) mu *= 1 - 0.34 * wet;
+        else if (k === S_SLABS || k === S_ROCK) mu *= 1 - 0.30 * wet;
+        else if (k === S_GRAVEL || k === S_RUTS) mu *= 1 - 0.18 * wet;
+        if (k === S_ICE && env2.temp > -3) mu *= 0.78;
+      }
+      mu *= this.tire.grip[k] === undefined ? 1 : this.tire.grip[k];
       mu *= soft > 0.05 ? 1 + 0.30 * pr : 1 - 0.04 * pr;
       if (!this.diff && (!w.front || this.awd) && this.thr > 0.05) mu *= 1 - 0.30 * S.uneven;
       return mu;
@@ -3225,25 +3613,27 @@ class Truck {
     w.touch = true; w.surf = si; w.mu = mu;
     contact.setFriction(mu);
   }
-  // a suspension/tire hit (pothole, rock, curb): damages springs and tires only, never the chassis body
-  impact(part, imp) {
-    let n = 0; const ni = imp.normalImpulses; for (let i = 0; i < ni.length; i++) n += ni[i];
+  // a chassis hit on the ground or an obstacle wears the suspension and tires, and dents the body by impact severity
+  impact(part, contact, impulse) {
+    let n = 0; const ni = impulse && impulse.normalImpulses || []; for (let i = 0; i < ni.length; i++) n += ni[i];
     const dv = n / this.mass;
     if (part.p === 'cab' && dv > 0.08) this.cabHit = true;
-    if (part.p === 'cab') return;   // the cab itself takes no damage
     if (dv > 0.6) {
       const front = part.p === 'hood' || part.p === 'bumper' || part.p === 'nose' || part.p === 'head';
       let d = (dv - 0.6) * 4.5;
       if (front && this.addons.bullbar) d *= 0.35;
-      // suspension wear instead of body damage
+      const wm = contact && contact.getWorldManifold ? contact.getWorldManifold(WM_SCRATCH) : null;
+      const point = wm && wm.points && wm.points[0];
+      const cx = point ? point.x : this.chassis.getPosition().x;
+      if (point) { const local = this.chassis.getLocalPoint(point); this.hitPoint = { x: local.x, y: local.y }; }
+      const bodyD = d * (part.p === 'cab' ? 0.16 : 0.12);
+      this.damage = Math.min(100, this.damage + bodyD);
       this.wear.springs = Math.min(1, this.wear.springs + d * 0.0015);
       this.hitT = 0.35;
-      // tire damage per wheel: figure out which wheel took the hit from the contact point
-      const cx = imp.bodyA === this.chassis ? imp.getWorldManifold(WM_SCRATCH).points[0].x : imp.getWorldManifold(WM_SCRATCH).points[0].x;
-      // nearest wheel to the impact
+      // nearest wheel to the impact point takes the tire hit
       let nearest = null, nd = 1e9;
       for (const w of this.wheels) { const dx = Math.abs(w.body.getPosition().x - cx); if (dx < nd) { nd = dx; nearest = w; } }
-      if (nearest) { this.tireHit(nearest, d); }
+      if (nearest) this.tireHit(nearest, d);
       if (this.isPlayer) this.sim.emit('sfx', 'thud');
     }
   }
@@ -3476,6 +3866,7 @@ class Truck {
       if (w.touch) {
         const S = SURF[w.surf], x = w.cpx !== undefined ? w.cpx : w.body.getPosition().x;
         let soft = sim.course.softAt(x);
+        if (w.surf === S_MUD) soft += clamp(env.wet || 0, 0, 1) * 0.18;
         if (env.extraSnow && w.surf !== S_ICE) soft += env.extraSnow * (w.surf === S_WOOD || w.surf === S_SLABS || w.surf === S_ROCK ? 0.25 : 1);
         const pr = (3.2 - this.pressure) / 2.7, press = w.flat ? 0.8 : this.pressure;
         const sf = (0.38 + 0.62 * Math.pow(press / 3.2, 0.8)) * Math.pow(Math.max(0.2, w.load / 34000), 0.35) * Math.pow(G_R0 / this.r, 0.5);
@@ -3629,12 +4020,15 @@ const P_NIGHT = {
 };
 const TOD_KEYS = [[-17, P_NIGHT], [-8, P_TWI], [-2.5, P_DUSK], [4.5, P_GOLD], [13, P_DAY]];
 const WEATHER = {
-  clear: { name: 'Clear', fog: 0.0, desat: 0.0, dim: 1, grey: 0, part: 0, wind: 0, vis: 999, temp: -20, fresh: 0, clouds: 0.25 },
-  overcast: { name: 'Overcast', fog: 0.28, desat: 0.55, dim: 0.86, grey: 0.85, part: 0, wind: -2, vis: 500, temp: -12, fresh: 0, clouds: 1 },
-  snow: { name: 'Snowfall', fog: 0.45, desat: 0.62, dim: 0.86, grey: 0.92, part: 0.45, wind: -3, vis: 160, temp: -9, fresh: 0.7, accum: 0.0012, clouds: 1 },
-  blizzard: { name: 'Blizzard', fog: 0.78, desat: 0.72, dim: 0.9, grey: 1, part: 1, wind: -15, vis: 38, temp: -27, fresh: 1, accum: 0.0028, clouds: 1 },
-  fog: { name: 'Fog', fog: 0.86, desat: 0.5, dim: 0.95, grey: 1, part: 0, wind: 0, vis: 48, temp: -5, fresh: 0.2, clouds: 1 },
-  thaw: { name: 'Thaw', fog: 0.32, desat: 0.4, dim: 0.9, grey: 0.75, part: 0.18, sleet: 1, wind: -2, vis: 260, temp: -2, fresh: 0.5, clouds: 1 },
+  clear: { name: 'Clear', fog: 0.0, desat: 0.0, dim: 1, grey: 0, part: 0, rain: 0, hail: 0, wet: 0, wind: 0, vis: 999, temp: -20, fresh: 0, clouds: 0.25 },
+  overcast: { name: 'Overcast', fog: 0.28, desat: 0.55, dim: 0.86, grey: 0.85, part: 0, rain: 0, hail: 0, wet: 0.08, wind: -2, vis: 500, temp: -12, fresh: 0, clouds: 1 },
+  snow: { name: 'Snowfall', fog: 0.45, desat: 0.62, dim: 0.86, grey: 0.92, part: 0.45, rain: 0, hail: 0, wet: 0.08, wind: -3, vis: 160, temp: -9, fresh: 0.7, accum: 0.0012, clouds: 1 },
+  blizzard: { name: 'Blizzard', fog: 0.78, desat: 0.72, dim: 0.9, grey: 1, part: 1, rain: 0, hail: 0, wet: 0.06, wind: -15, vis: 38, temp: -27, fresh: 1, accum: 0.0028, clouds: 1 },
+  fog: { name: 'Fog', fog: 0.86, desat: 0.5, dim: 0.95, grey: 1, part: 0, rain: 0, hail: 0, wet: 0.18, wind: 0, vis: 48, temp: -5, fresh: 0.2, clouds: 1 },
+  thaw: { name: 'Thaw', fog: 0.32, desat: 0.4, dim: 0.9, grey: 0.75, part: 0.18, rain: 0.12, hail: 0, wet: 0.62, sleet: 1, wind: -2, vis: 260, temp: -2, fresh: 0.5, clouds: 1 },
+  rain: { name: 'Rain', fog: 0.42, desat: 0.38, dim: 0.82, grey: 0.88, part: 0, rain: 0.9, hail: 0, wet: 1, wind: -5, vis: 145, temp: 7, fresh: 0, clouds: 1 },
+  hail: { name: 'Hail', fog: 0.5, desat: 0.45, dim: 0.82, grey: 0.92, part: 0, rain: 0.15, hail: 0.95, wet: 0.9, wind: -9, vis: 110, temp: 3, fresh: 0, clouds: 1 },
+  hot: { name: 'Heatwave', fog: 0.12, desat: 0.08, dim: 1, grey: 0.12, part: 0, rain: 0, hail: 0, wet: 0, wind: 1, vis: 700, temp: 34, nightCool: 14, fresh: 0, clouds: 0.12 },
 };
 const TIMES = { morning: { name: 'Morning', h: 9.0 }, noon: { name: 'Noon', h: 12.5 }, dusk: { name: 'Dusk', h: 17.4 }, night: { name: 'Night', h: 22.0 } };
 function sunElev(h) { return 22 * Math.cos((h - 12.5) * Math.PI / 12) - 8; }
@@ -4374,6 +4768,19 @@ class WorldRenderer {
       ctx.stroke();
       ctx.fillStyle = L('#7d7a73'); ctx.fillRect(X(a), c.y[a] - th - 0.08, X(b) - X(a), 0.08);
       poly(0.04); ctx.fillStyle = T('snow'); ctx.fill();
+    } else if (s === S_MUD) {
+      poly(th + 0.08); ctx.fillStyle = L('#3f3026'); ctx.fill();
+      poly(th); ctx.fillStyle = L('#725039'); ctx.fill();
+      ctx.strokeStyle = L('#3e2e24'); ctx.lineWidth = 0.07; ctx.globalAlpha = 0.82; ctx.beginPath();
+      for (let k = alignUp(a, 4); k < b; k += 4) {
+        const x = X(k), d = 0.12 + hashf(k, 87) * 0.16;
+        if (hashf(k, 88) < 0.26) continue;
+        ctx.moveTo(x, c.y[k] - 0.08); ctx.lineTo(x + 1.2, c.y[Math.min(k + 2, c.n - 1)] - d);
+      }
+      ctx.stroke(); ctx.globalAlpha = 1;
+      ctx.strokeStyle = L('#a17a57'); ctx.lineWidth = 0.035; ctx.globalAlpha = 0.55; ctx.beginPath();
+      for (let k = alignUp(a, 7); k < b; k += 7) { const x = X(k); ctx.moveTo(x, c.y[k] - 0.08); ctx.lineTo(x + 0.5, c.y[Math.min(k + 1, c.n - 1)] - 0.14); }
+      ctx.stroke(); ctx.globalAlpha = 1;
     }
   }
   // ---------- decor: one sprite per item, plus its moving bits and lights ----------
@@ -4455,9 +4862,18 @@ class WorldRenderer {
       for (const w of tr.wheels) {
         if (!w.touch) continue;
         const S = w.surf, sp = Math.abs(w.slip), om = w.body.getAngularVelocity(), wr = tr.r, tread = Math.abs(om) * wr;
-        const soft = S === S_SNOW || S === S_DEEP || S === S_RUTS, loose = soft || S === S_GRAVEL || S === S_ICE;
+        const soft = S === S_SNOW || S === S_DEEP || S === S_RUTS || S === S_MUD, loose = soft || S === S_GRAVEL || S === S_ICE;
+        const wet = clamp(env.wet || 0, 0, 1), muddy = S === S_MUD || (S === S_RUTS && wet > 0.45);
+        if (muddy && spd > 0.7) {
+          w._trackT = (w._trackT || 0) + dt * clamp(spd / 3, 0.6, 2.4);
+          while (w._trackT > 0.22) {
+            w._trackT -= 0.22;
+            const tx = w.cpx !== undefined ? w.cpx : w.body.getPosition().x;
+            this.spawn({ k: 'track', x: tx - sgn(v.x) * 0.14, y: c.hAt(tx) - 0.018, vx: 0, vy: 0, r: 0.32, gr: 0, life: 24, t: 0, a: 0.42, drag: 0 });
+          }
+        }
         if (!loose) continue;
-        const rate = (soft ? Math.max(0, tread - 1.5) * 1.6 : 0) + (sp > 0.8 ? sp * 7 : 0) + (S === S_DEEP && tread > 0.6 ? 8 : 0);
+        const rate = (soft ? Math.max(0, tread - 1.5) * (S === S_MUD ? 1.0 : 1.6) : 0) + (sp > 0.8 ? sp * 7 : 0) + (S === S_DEEP && tread > 0.6 ? 8 : 0);
         w._sp = (w._sp || 0) + rate * dt;
         const wp = ipos(w.body), wv = w.body.getLinearVelocity();
         while (w._sp > 1) {
@@ -4466,7 +4882,7 @@ class WorldRenderer {
           const th = (0.35 + 0.8 * Math.random()), rx = dir * Math.sin(th) * wr, ry = -Math.cos(th) * wr; // point behind and below the hub
           const tvx = -om * ry, tvy = om * rx; // tread velocity from rotation
           const eff = 0.45 + 0.4 * Math.random(), fine = soft && Math.random() < 0.55;
-          const col = S === S_GRAVEL ? 'gravel' : S === S_ICE ? 'ice' : 'snow';
+          const col = muddy ? 'mud' : S === S_GRAVEL ? 'gravel' : S === S_ICE ? 'ice' : 'snow';
           if (S === S_GRAVEL && !fine && Math.random() < 0.5) continue;
           this.spawn({ k: fine ? 'mist' : col, x: wp.x + rx * 0.9, y: wp.y + ry * 0.9, vx: wv.x + tvx * eff + (Math.random() - 0.5), vy: Math.max(0.4, wv.y + tvy * eff * 0.9) + Math.random(),
             r: fine ? 0.12 + Math.random() * 0.1 : 0.035 + Math.random() * 0.05, gr: fine ? 0.7 : 0, life: fine ? 0.5 + Math.random() * 0.5 : 0.6 + Math.random() * 0.5, t: 0,
@@ -4503,8 +4919,15 @@ class WorldRenderer {
       ctx.globalAlpha = Math.min(1, a); ctx.drawImage(img, p.x - p.r, p.y - p.r, p.r * 2, p.r * 2);
     }
     ctx.globalAlpha = 1;
+    // damp tread marks sit on the surface behind a wheel and fade with time
+    ctx.fillStyle = L('#4b392b');
+    for (const p of ps) if (p.k === 'track') {
+      ctx.globalAlpha = p.a * Math.max(0, 1 - p.t / p.life) * 0.9;
+      ctx.beginPath(); ctx.ellipse(p.x, p.y, p.r, 0.075, 0, 0, TAU); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
     // clumps: flat squares batched per material
-    for (const [kind, col] of [['snow', 'rgb(' + snowC + ')'], ['ice', css(mixc(P.ice, [255, 255, 255], 0.4))], ['gravel', css(mulc(hex('#6d655b'), amb))]]) {
+    for (const [kind, col] of [['snow', 'rgb(' + snowC + ')'], ['ice', css(mixc(P.ice, [255, 255, 255], 0.4))], ['gravel', css(mulc(hex('#6d655b'), amb))], ['mud', L('#725039')]]) {
       let any = false;
       for (const p of ps) { if (p.k !== kind) continue; if (!any) { ctx.beginPath(); any = true; } const s = p.r * (1 - 0.5 * p.t / p.life); ctx.rect(p.x - s, p.y - s, s * 2, s * 2); }
       if (any) { ctx.fillStyle = col; ctx.fill(); }
@@ -4522,25 +4945,28 @@ class WorldRenderer {
       for (let i = 0; i <= 8; i++) { const x = i / 8 * W; g.addColorStop(i / 8, css(P.fogc, a(x - tx))); }
       ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
     } else if (wash > 0) { ctx.fillStyle = css(P.fogc, wash); ctx.fillRect(0, 0, W, H); }
-    // in thick weather the fog hides most of the fall anyway: fewer, it reads the same
-    const want = Math.round(w.part * 300 * R.quality * (w.vis < 70 ? 0.6 : 1));
+    // rain and hail use the same capped screen-space pool as snow, but have different fall speeds and shapes
+    const rain = clamp(w.rain || 0, 0, 1), hail = clamp(w.hail || 0, 0, 1), snow = clamp(w.part || 0, 0, 1);
+    const want = Math.round(Math.max(snow, rain * 0.85, hail) * 300 * R.quality * (w.vis < 70 ? 0.6 : 1));
     const F = this.flakes; while (F.length < want) F.push({ x: Math.random() * W, y: Math.random() * H, z: 0.25 + Math.random() * 0.75, ph: Math.random() * TAU }); if (F.length > want) F.length = want;
     if (!F.length) return;
-    const wind = (env.wind || 0), sleet = !!w.sleet;
-    ctx.fillStyle = sleet ? 'rgba(220,232,240,0.75)' : css(mixc([255, 255, 255], P.fogc, 0.1 + P.dark * 0.5), 0.85);
+    const wind = (env.wind || 0), sleet = !!w.sleet, raining = rain > 0.28, hailing = hail > 0.28 && !raining;
+    ctx.fillStyle = raining ? 'rgba(137,157,170,0.72)' : sleet ? 'rgba(220,232,240,0.75)' : css(mixc([255, 255, 255], P.fogc, 0.1 + P.dark * 0.5), 0.85);
     ctx.strokeStyle = ctx.fillStyle;
-    const streak = Math.abs(wind) > 8;
-    ctx.lineWidth = 1.2 * R.k;
+    const streak = raining || sleet || (!hailing && Math.abs(wind) > 8);
+    ctx.lineWidth = (raining ? 1.4 : 1.2) * R.k;
     ctx.beginPath();
     for (const f of F) {
-      const sp = (sleet ? 260 : 55 + 70 * f.z) * R.k, vx = (wind * 18 * f.z - vxCam * f.z * 0.9) * R.k + Math.sin(t * 1.7 + f.ph) * 12 * R.k;
+      const sp = (raining ? 220 + 65 * f.z : hailing ? 290 + 120 * f.z : sleet ? 260 : 55 + 70 * f.z) * R.k;
+      const vx = (wind * 18 * f.z - vxCam * f.z * 0.9) * R.k + Math.sin(t * 1.7 + f.ph) * 12 * R.k;
       f.x += vx * dt; f.y += sp * dt;
       if (f.y > H) { f.y -= H + 10; f.x = Math.random() * W; } if (f.x < -20) f.x += W + 40; if (f.x > W + 20) f.x -= W + 40;
-      const sz = (1 + 2.2 * f.z) * R.k;
-      if (streak || sleet) { ctx.moveTo(f.x, f.y); ctx.lineTo(f.x - vx * 0.035, f.y - sp * 0.035); }
+      const sz = (hailing ? 0.8 + 1.8 * f.z : 1 + 2.2 * f.z) * R.k;
+      if (streak) { ctx.moveTo(f.x, f.y); ctx.lineTo(f.x - vx * 0.035, f.y - sp * 0.035); }
+      else if (hailing) { ctx.moveTo(f.x + sz, f.y); ctx.arc(f.x, f.y, sz, 0, TAU); }
       else ctx.rect(f.x, f.y, sz, sz);
     }
-    if (streak || sleet) ctx.stroke(); else ctx.fill();
+    if (streak) ctx.stroke(); else ctx.fill();
   }
   drawLight(ctx, R, P, lights) {
     const dark = P.dark;
@@ -5373,6 +5799,17 @@ const ART_BITS = {
 };
 class TruckArt {
   constructor() { }
+  impactMark(ctx, tr, L) {
+    if (!(tr.hitT > 0) || !tr.hitPoint) return;
+    const f = clamp(tr.hitT / 0.35, 0, 1), p = tr.hitPoint;
+    const trace = () => {
+      ctx.beginPath(); ctx.arc(p.x, p.y, 0.10 + 0.13 * (1 - f), 0, TAU);
+      ctx.moveTo(p.x - 0.16, p.y); ctx.lineTo(p.x + 0.16, p.y);
+      ctx.moveTo(p.x, p.y - 0.16); ctx.lineTo(p.x, p.y + 0.16);
+    };
+    ctx.save(); ctx.globalAlpha = 0.78 * f; ctx.strokeStyle = L('#24170e'); ctx.lineWidth = 0.10; trace(); ctx.stroke();
+    ctx.strokeStyle = L('#ffe17a'); ctx.lineWidth = 0.045; trace(); ctx.stroke(); ctx.restore();
+  }
   // a drawn truck: the body in the chassis frame, then each wheel's own picture turning with its wheel. The shading
   // Lucas drew on the tyres was taken out of the turning picture and laid back on top as a separate layer that
   // stays with the truck, so the light on the tyre does not spin round with it.
@@ -5418,6 +5855,7 @@ class TruckArt {
       ctx.restore();
     }
     if (a.beacon) { enter(ctx, tr.chassis); this.beaconFix(ctx, R, P, tr, L, t, ver, ppm, f); ctx.restore(); }
+    enter(ctx, tr.chassis); this.impactMark(ctx, tr, L); ctx.restore();
     this.lightsOf(tr, P, t, lights);
   }
   // the door number, the company mark, RESCUE: drawn onto the painted picture where the geometry says
@@ -5720,6 +6158,7 @@ class TruckArt {
   dyn(ctx, P, tr, L, t, ol) {
     if (tr.isTrailer) return;
     const G = tr.G, an = G.antenna, sway = 0.03 * Math.sin(t * 3), bend = Math.min(0.35, Math.abs(tr.vF) * 0.015);
+    this.impactMark(ctx, tr, L);
     ctx.strokeStyle = L('#222'); ctx.lineWidth = 0.02; ctx.beginPath();
     ctx.moveTo(an[0], an[1]); ctx.quadraticCurveTo(an[0] - 0.08, an[1] + 0.44 + sway, an[0] - 0.15 - bend, an[1] + 0.84); ctx.stroke();
     if (tr.addons.beacon) { if (artFix('beacon') && this.fxR) this.beaconFix(ctx, this.fxR, P, tr, L, t, this.fxVer, this.fxPpm, ''); else this.beacon(ctx, L, ol, G.beaconAt[0], G.beaconAt[1], t, tr.lights); }
@@ -6378,7 +6817,7 @@ const BG_PANO_B = { src: 'data:image/webp;base64,UklGRlZMAQBXRUJQVlA4WAoAAAAgAAA
 // enough meander to be as long on the map as it is to drive (yards and junction pads included). Landmarks sit at
 // their real distance along each road, and road statistics and profiles are read from the road pieces themselves.
 const MAP_ALT0 = 186;                                      // camp yard altitude, m above sea level
-const MAP_B = [-1050, -1120, 3350, 1080];                  // map extent in metres (x east, y north)
+const MAP_B = [-1050, -1120, 4050, 1080];                  // expanded east to include the Eastline relay and its new road loop
 // the river, west to east: it carries the ice road, the river road ice and both crossings
 const MAP_RIVER = [[-1100, -600], [-980, -640], [-850, -665], [-700, -612], [-560, -676], [-400, -640], [-240, -702], [-80, -770], [80, -796], [240, -766], [380, -722], [520, -655],
   [660, -612], [820, -652], [975, -612], [1110, -548], [1235, -526], [1330, -512], [1420, -541], [1500, -556], [1580, -531], [1640, -503], [1720, -524], [1800, -585], [1905, -648], [2030, -662],
@@ -6398,12 +6837,12 @@ const MAP_HILLS = [
   // x, y, half-length, half-width, height (m), angle, shape (1 round, 3 flat-topped)
   [100, 900, 520, 180, 62, -0.1, 1], [-300, 780, 300, 220, 52, 0.5, 1], [-470, 650, 230, 170, 30, 0.2, 1], [560, 740, 250, 190, 34, 0, 1],
   [-760, 860, 260, 180, 48, -0.3, 1], [1400, 1080, 640, 160, 56, 0.05, 1], [2200, 1050, 380, 150, 44, -0.2, 1],
-  [2420, 810, 300, 190, 34, -0.3, 1], [3020, 820, 420, 240, 40, 0.3, 1], [1600, -1020, 520, 170, 44, 0.05, 1], [2520, -1070, 420, 150, 38, -0.1, 1],
+  [2420, 810, 300, 190, 34, -0.3, 1], [3020, 820, 420, 240, 40, 0.3, 1], [3580, 570, 380, 250, 34, -0.35, 1], [1600, -1020, 520, 170, 44, 0.05, 1], [2520, -1070, 420, 150, 38, -0.1, 1],
   [-920, -40, 260, 300, 26, 0.4, 1], [3150, -200, 260, 300, 30, -0.4, 1], [700, 450, 200, 140, 18, 0.7, 1], [1850, 620, 260, 150, 24, -0.5, 1],
   [-200, -980, 420, 140, 30, 0.1, 1], [700, -1000, 300, 130, 26, -0.15, 1],
 ];
 const MAP_MINOR = ['warn', 'culvert', 'oldsign', 'corduroy', 'hut', 'ice', 'boat', 'ruin', 'fallen'];
-const MAP_SURF_COL = ['#f2f0ea', '#c9d6e6', '#8fc3dc', '#b7a58c', '#9b8463', '#7d7a76', '#b07a45', '#a9a9a2'];
+const MAP_SURF_COL = ['#f2f0ea', '#c9d6e6', '#8fc3dc', '#b7a58c', '#9b8463', '#7d7a76', '#b07a45', '#a9a9a2', '#725039'];
 const MAP_ROAD = { main: ['#f6e6b4', 1], pass: ['#e39a4c', 1], river: ['#f0e2c2', 1], zimnik: ['#e9f1f4', 0.8], ice: ['#ffffff', 0.85], track: ['#e3d3ae', 0.72] };
 const MAP_NOTES = {
   camp: 'Home base: the garage, the loader and the log piles. Logs and pulpwood go out from here.',
@@ -6417,7 +6856,9 @@ const MAP_NOTES = {
   rail: 'The railway siding: where lumber and coal leave the district and supplies arrive.',
   pit: 'The gravel pit above the sawmill. Short, heavy runs.',
   pulp: 'Zarechny pulp and paper mill. Hungry for pulpwood; makes paper goods from what it gets.',
-  zar: 'The village beyond the river, past the pulp mill: over the ice, or round by the east bridge.',
+  zar: 'The village beyond the river, past the pulp mill: over the ice, or round by the east bridge or Eastline.',
+  eastpost: 'A new relay yard on the east-bank road. Refuel petrol or diesel, repair damage, and fit upgrades before the long trail to Zarechye.',
+  eastj: 'The Eastline junction: the railhead road meets the relay spur and the east-bank trail.',
   xjct: 'The camp road splits: on to the fork, up to Cutting No 12, or down to the river landing.',
   fork: 'Three roads east: the Pass, the River road and, if you know about it, the old zimnik.',
   sjct: 'The east roads meet before the sawmill.',
@@ -6813,7 +7254,7 @@ class MapView {
     along('e25', 520, 'FOREST TRACK', '#3e5232');
     along('e26', 1000, 'SOUTH BANK TRACK', '#5a4a30');
     along('e30', 560, 'ICE CROSSING · ' + km(EDGES.e30.len) + ' km', '#3f6f86');
-    if (show) { along('e1', 250, 'CAMP ROAD', '#4a3f33'); along('e16', 600, 'RIDGE TRACK', '#5a4a30'); along('e9', 380, 'DEPOT ROAD', '#4a3f33'); along('e13', 560, 'LANDING ROAD', '#4a3f33'); along('e15', 520, 'CUTTING ROAD', '#4a3f33'); along('e10', 450, 'MINE ROAD', '#4a3f33'); along('e22', 520, 'PULP MILL ROAD', '#4a3f33'); along('e27', 1150, 'BRIDGE ROAD', '#4a3f33'); along('e28', 300, 'EAST BRIDGE ROAD', '#4a3f33'); along('e29', 480, 'HILL ROAD', '#8a4a18'); along('e31', 350, 'QUARRY RIDGE', '#5a4a30'); }
+    if (show) { along('e1', 250, 'CAMP ROAD', '#4a3f33'); along('e16', 600, 'RIDGE TRACK', '#5a4a30'); along('e9', 380, 'DEPOT ROAD', '#4a3f33'); along('e13', 560, 'LANDING ROAD', '#4a3f33'); along('e15', 520, 'CUTTING ROAD', '#4a3f33'); along('e10', 450, 'MINE ROAD', '#4a3f33'); along('e22', 520, 'PULP MILL ROAD', '#4a3f33'); along('e27', 1150, 'BRIDGE ROAD', '#4a3f33'); along('e28', 300, 'EAST BRIDGE ROAD', '#4a3f33'); along('e29', 480, 'HILL ROAD', '#8a4a18'); along('e31', 350, 'QUARRY RIDGE', '#5a4a30'); along('e32', 420, 'EASTLINE ROAD', '#4a3f33'); along('e33', 250, 'RELAY SPUR', '#4a3f33'); along('e34', 600, 'EAST BANK TRAIL', '#5a4a30'); }
     // terrain names
     // (drawn after the places, in icons(), so they can make way)
     const T = this.terr = [];
@@ -7064,8 +7505,9 @@ class MapView {
     if (p.node && NODES[p.node].kind === 'yard') {
       const E = ECON[p.node], jobs = G.econ.board(p.node, G), here = Object.keys(TRUCKS).filter(t => G.data.trucks[t].loc === p.node && !G.data.trucks[t].road).map(t => TRUCKS[t].name);
       const want = Object.keys(E.needs).sort((a, b) => G.econ.demand(p.node, b) - G.econ.demand(p.node, a)).map(c => CARGO[c].name.toLowerCase() + ' (' + G.econ.demandWord(G.econ.demand(p.node, c)) + ')');
+      const fuels = Object.keys(PUMPS[p.node] || {}).map(type => FUEL_NAME[type] + ' ' + moneyRate(G.econ.fuelPrice(p.node, type)) + '/L').join(', ') || 'no pump';
       extra += '<div class="mst"><span>Makes</span><span>' + (E.makes.length ? E.makes.map(c => CARGO[c].name).join(', ') : '—') + '</span><span>Needs</span><span>' + (want.slice(0, 3).join(', ') || '—') + '</span>' +
-        '<span>Workshop</span><span>' + (NODES[p.node].garage ? 'yes — parts and repairs' : 'no repairs here') + '</span>' + (here.length ? '<span>Parked here</span><span>' + here.join(', ') + '</span>' : '') + '</div>';
+        '<span>Workshop</span><span>' + (NODES[p.node].garage ? 'yes — parts and repairs' : 'no repairs here') + '</span><span>Fuel</span><span>' + fuels + '</span>' + (here.length ? '<span>Parked here</span><span>' + here.join(', ') + '</span>' : '') + '</div>';
       if (jobs.length) extra += '<h3>' + jobs.length + ' jobs here</h3>' + jobs.slice(0, 4).map(j => { const e = G.jobEstimate(j); return '<div class="mjob"><span>' + (j.kind === 'haul' ? CARGO[j.cargo].name + ' → ' + NODES[j.to].name : j.kind === 'rescue' ? 'Rescue on the ' + EDGES[j.edge].name : 'Tow to ' + NODES[j.to].name) + '</span><em>' + (e === null ? '—' : money(e)) + '</em></div>'; }).join('');
       const onRd = !this.here && G.roadOf();
       if (onRd) { const d = G.distFrom(p.node); if (d < Infinity) extra += '<p>From where your truck stands: ' + km(d) + ' km by road.</p>'; }
@@ -7197,7 +7639,14 @@ class Sound {
 // ===== HUD: controls, gauges, garage UI, overlays =====
 const TABS = [['paint', 'Paint'], ['body', 'Body'], ['engine', 'Engine'], ['gearbox', 'Gearbox'], ['wheels', 'Wheels'], ['chassis', 'Chassis'], ['service', 'Service'], ['fuel', 'Fuel'], ['bank', 'Bank']];
 const TAB_CATS = { engine: ['engine', 'tune', 'radiator'], gearbox: ['gearbox'], wheels: ['tires', 'lift', 'ctis'], chassis: ['springs', 'brakes', 'tank'] };
-const money = v => Math.round(v).toLocaleString('en-US') + ' ₽';
+const WORKSHOP_NAMES = WORKSHOPS.map(id => NODES[id].name).join(', ');
+// Economy data predates the USD display and is kept in legacy whole-unit balances for save compatibility.
+const RUB_PER_USD = 90;
+const money = v => {
+  const n = Number(v) / RUB_PER_USD, sign = n < 0 ? '−' : '';
+  return sign + '$' + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+};
+const moneyRate = v => '$' + (Number(v) / RUB_PER_USD).toFixed(2);
 function partSpec(cat, p) {
   if (cat === 'engine') return Math.round(peakPower(p.torque) / 745.7) + ' hp · ' + curveMax(p.torque) + ' Nm';
   if (cat === 'gearbox') { const nr = (gateOf(p).revs || [0]).length; return (p.type === 'tc' ? p.ratios.length + '-speed auto' : p.ratios.length + ' gears') + (nr > 1 ? ' · ' + nr + ' reverse' : ''); }
@@ -7401,7 +7850,7 @@ gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1
   showFork(card) {
     const box = this.$('forkOpts');
     box.innerHTML = card.opts.map(o => '<button class="fo ' + (o.secret ? 'secret ' : '') + (o.target ? 'target ' : '') + (o.best ? 'best' : '') + '" data-id="' + o.id + '"><em>' + o.km + '</em><b>' + o.name + '</b>' + (o.best ? '<i>shortest</i>' : '') + '<span>' + o.toward + (o.traits ? ' · ' + o.traits : '') + '</span>' +
-      (o.target ? '<span style="color:#a8321f;font-weight:700">● ' + o.targetText + '</span>' : '') + (o.warn ? '<span style="color:#9a3b22;font-weight:700">⚠ ' + o.warn + '</span>' : '') + '</button>').join('');
+      (o.target ? '<span style="color:#a8321f;font-weight:700">● ' + o.targetText + '</span>' : '') + (o.fuel ? '<span>' + o.fuel + '</span>' : '') + (o.service ? '<span style="color:#477345;font-weight:700">Services: ' + o.service + '</span>' : '') + (o.warn ? '<span style="color:#9a3b22;font-weight:700">⚠ ' + o.warn + '</span>' : '') + '</button>').join('');
     box.querySelectorAll('.fo').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); this.G.chooseRoad(b.dataset.id); }));
     this.$('forkTtl').textContent = card.title; this.$('forkSub').textContent = card.sub || '';
     this.$('fork').hidden = false;
@@ -7494,7 +7943,7 @@ gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1
       const what = j.kind === 'rescue' ? 'Stranded truck on the ' + EDGES[j.edge].name : 'Broken truck in the yard';
       return '<button class="job' + on + '" data-k="' + j.id + '"><em>~' + money(est) + '</em><b>' + what + '</b><span>Tow it to the workshop at ' + NODES[j.to].name + ' · about ' + km(j.dist) + ' km · ≈' + fneed(j.dist) + ' L' + (G.addons().beacon ? ' · beacon +10%' : '') + '</span><small>Hook up the tow bar and bring it in. A snapped bar can be put back on.</small>' + fwarn(j.dist) + '</button>';
     };
-    const tcard = q => '<button class="job' + ('go:' + q.n === G.jobSel ? ' on' : '') + '" data-k="go:' + q.n + '"><em>' + km(q.d) + ' km</em><b>To ' + NODES[q.n].name + '</b><span>' + NODES[q.n].sub + ' · ' + G.econ.board(q.n, G).length + ' jobs there · ≈' + fneed(q.d) + ' L of fuel · ' + (NODES[q.n].garage ? 'workshop there' : 'no repairs there') + '</span>' + fwarn(q.d) + '</button>';
+    const tcard = q => '<button class="job' + ('go:' + q.n === G.jobSel ? ' on' : '') + '" data-k="go:' + q.n + '"><em>' + km(q.d) + ' km</em><b>To ' + NODES[q.n].name + '</b><span>' + NODES[q.n].sub + '<wbr> · ' + G.econ.board(q.n, G).length + ' jobs there · ≈' + fneed(q.d) + ' L of fuel · ' + (NODES[q.n].garage ? 'workshop there' : 'no repairs there') + '</span>' + fwarn(q.d) + '</button>';
     const work = jobs.filter(j => j.kind !== 'recover'), mine = jobs.filter(j => j.kind === 'recover');
     const list = '<div class="jh">WORK FROM ' + N.name.toUpperCase() + '</div>' + (work.length ? work.map(card).join('') : '<p>Nothing to haul from here today.</p>') +
       (mine.length ? '<div class="jh">YOUR TRUCKS OUT ON THE ROADS</div>' + mine.map(card).join('') : '') +
@@ -7693,7 +8142,7 @@ gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1
     else if (G.gTab === 'fuel') box.innerHTML = this.fuelHTML();
     else if (G.gTab === 'bank') box.innerHTML = this.bankHTML();
     else box.innerHTML = TAB_CATS[G.gTab].map(cat => Object.keys(PARTCATS[cat]).filter(pid => PARTCATS[cat][pid].trucks.includes(id)).map(pid => this.partCard(cat, pid, cfg)).join('')).join('');
-    if (!G.workshopHere() && G.gTab !== 'paint' && G.gTab !== 'fuel' && G.gTab !== 'bank') box.innerHTML = '<div class="gnote">' + (R ? 'Out on the road: no workshop here.' : 'No workshop at ' + N.name + '.') + ' Parts and repairs at Camp No 7 or Sawmill No 3.</div>' + box.innerHTML;
+    if (!G.workshopHere() && G.gTab !== 'paint' && G.gTab !== 'fuel' && G.gTab !== 'bank') box.innerHTML = '<div class="gnote">' + (R ? 'Out on the road: no workshop here.' : 'No workshop at ' + N.name + '.') + ' Parts and repairs at ' + WORKSHOP_NAMES + '.</div>' + box.innerHTML;
     if (G.gTab === 'fuel') this.wireFuel(box);
     box.querySelectorAll('[data-act]').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); G.garageAct(b.dataset.act, b.dataset.cat, b.dataset.id); }));
     box.querySelectorAll('.gcard[data-cat]').forEach(b => b.addEventListener('pointerdown', e => { if (e.target.closest('[data-act]')) return; G.gSel = [b.dataset.cat, b.dataset.id]; this.renderStats(); box.querySelectorAll('.gcard').forEach(x => x.classList.toggle('sel', x === b)); }));
@@ -7744,7 +8193,7 @@ gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1
     rows.push('<div class="gcard"><span class="cat">WASH</span><b>Pressure wash</b>' + bar(1 - dirt) + '<p>' + (dirt > 0.05 ? 'Mud and slush ' + Math.round(dirt * 100) + '%' : 'Clean') + '</p><span class="ft"><span class="tag"></span>' + (dirt > 0.05 ? '<button class="sbtn gr" data-act="wash">Wash · ' + money(60) + '</button>' : '<span class="tag ok">Clean</span>') + '</span></div>');
     const all = WEARCATS.reduce((s, c) => s + G.repairCost(c), 0) + bcost;
     if (all > 0) rows.push('<div class="gcard"><span class="cat">SERVICE</span><b>Full service</b><p>Repair everything in one go.</p><span class="ft"><span class="tag"></span><button class="sbtn" data-act="repairall"' + rdis(all) + '>Repair all · ' + money(all) + '</button></span></div>');
-    if (!ws && all > 0) rows.push('<div class="gcard"><span class="cat">REPAIRS</span><b>No workshop here</b><p>Only the wash works out here. Parts and repairs at Lespromkhoz No 7 or Sawmill No 3.</p><span class="ft"><span class="tag"></span></span></div>');
+    if (!ws && all > 0) rows.push('<div class="gcard"><span class="cat">REPAIRS</span><b>No workshop here</b><p>Only the wash works out here. Parts and repairs at ' + WORKSHOP_NAMES + '.</p><span class="ft"><span class="tag"></span></span></div>');
     return rows.join('');
   }
   // ---------- bank: borrow against future hauls, interest ticks after every finished drive ----------
@@ -7761,7 +8210,7 @@ gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1
       const back = [LOAN_STEP, LOAN_MAX].map(a =>
         '<button class="sbtn gr" data-act="repay" data-id="' + a + '"' + (cash < 1 ? ' disabled' : '') + '>Repay · ' + money(Math.min(a, owes, Math.max(0, cash))) + '</button>').join('') +
         '<button class="sbtn gr" data-act="repay" data-id="all"' + (cash < 1 ? ' disabled' : '') + '>Repay all · ' + money(Math.min(owes, Math.max(0, cash))) + '</button>';
-      repay = '<div class="gcard"><span class="cat">PAY IT BACK</span><b>Settle the debt</b><p>Every rouble back stops its interest.</p><span class="ft">' + back + '</span></div>';
+      repay = '<div class="gcard"><span class="cat">PAY IT BACK</span><b>Settle the debt</b><p>Every dollar repaid cuts interest.</p><span class="ft">' + back + '</span></div>';
     }
     return status + borrow + repay;
   }
@@ -7774,14 +8223,14 @@ gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1
       '<div class="cond"><i class="' + (o.have < o.cap * 0.2 ? 'b' : o.have < o.cap * 0.4 ? 'w' : '') + '" style="width:' + pct(o.have) + '"></i></div>' +
       '<p>About ' + Math.floor(o.have / lpkm) + ' km left at ' + lpkm.toFixed(1) + ' L/km. ' + Math.round(o.have * FUEL_KG[o.type]) + ' kg of fuel aboard: less fuel, lighter truck.</p></div>';
     const head = o.pump ? 'PUMP · ' + N.name.toUpperCase() : 'FUEL TRUCK FROM THE DEPOT · UP TO ' + FUEL_TRUCK.max + ' L';
-    const what = o.pump ? T + ' · ' + o.unit.toFixed(1) + ' ₽/L' : o.other ? 'No ' + T.toLowerCase() + ' here' : 'No pump here';
-    const sub = o.pump ? G.econ.fuelWord(G.loc) : o.unit.toFixed(1) + ' ₽/L + ' + money(o.fee) + ' call-out';
+    const what = o.pump ? T + ' · ' + moneyRate(o.unit) + '/L' : o.other ? 'No ' + T.toLowerCase() + ' here' : 'No pump here';
+    const sub = o.pump ? G.econ.fuelWord(G.loc) : moneyRate(o.unit) + '/L + ' + money(o.fee) + ' call-out';
     const pre = [[25, '+25 L'], [50, '+50 L'], [100, '+100 L'], [o.max, o.pump ? 'Fill up' : 'Max']].map(([v, n]) => '<button class="sbtn gr fp" data-fl="' + Math.min(v, o.buyMax) + '"' + (o.buyMax <= 0 ? ' disabled' : '') + '>' + n + '</button>').join('');
     const pump = '<div class="gcard fuel"><span class="cat">' + head + '</span><b>' + what + ' <small>' + sub + '</small></b>' +
       '<div class="fpre">' + pre + '</div>' +
       '<div class="fsl" id="fSl"><i style="width:' + pct(o.have) + '"></i><em id="fSel"></em><u style="left:' + pct(Math.min(o.cap, o.have + o.buyMax)) + '"></u><span class="th" id="fTh"></span></div>' +
       '<span class="ft"><span class="tag" id="fTxt"></span><button class="sbtn" id="fBuy"></button></span></div>';
-    const near = G.nearestPumps(4).map(q => '<li><span>' + NODES[q.id].name + '</span><span>' + q.price.toFixed(1) + ' ₽/L · ' + km(q.d) + ' km</span></li>').join('');
+    const near = G.nearestPumps(4).map(q => '<li><span>' + NODES[q.id].name + '</span><span>' + moneyRate(q.price) + '/L · ' + km(q.d) + ' km</span></li>').join('');
     const pumps = '<div class="gcard near"><span class="cat">NEAREST ' + T.toUpperCase() + ' PUMPS</span><ul class="fnear">' + (near || '<li><span>None you can reach</span></li>') + '</ul></div>';
     return tank + pump + pumps;
   }
@@ -8216,10 +8665,11 @@ class Game {
   constructor() {
     this.loadSave();
     const D = this.data;
-    let language = D.settings && D.settings.language;
-    if (!language) { try { language = localStorage.getItem(LANGUAGE_KEY); } catch (_) { } }
-    this.settings = Object.assign({ sound: true, quality: 'auto', fps: 'auto', autoHold: true, knobLook: 'face', sk12: 'a', autoGear: true, language: I18N.normalize(language || 'en') }, D.settings || {});
-    this.settings.language = I18N.normalize(language || this.settings.language);
+    let storedLanguage = null;
+    try { storedLanguage = localStorage.getItem(LANGUAGE_KEY); } catch (_) { }
+    const language = I18N.preferredLocale(D.settings && D.settings.language, storedLanguage);
+    this.settings = Object.assign({ sound: true, quality: 'auto', fps: 'auto', autoHold: true, knobLook: 'face', sk12: 'a', autoGear: true, language }, D.settings || {});
+    this.settings.language = language;
     try { localStorage.setItem(LANGUAGE_KEY, this.settings.language); } catch (_) { }
     I18N.setLocale(this.settings.language);
     // the weather and the time of day run on their own now: cycling weather, flowing time
@@ -8239,7 +8689,7 @@ class Game {
     this.gid = TRUCKS[D.truck] ? D.truck : 'cc'; this.gTab = 'paint'; this.gSel = null;
     this.job = null; this.trip = null; this.jobSel = null;
     this.gpal = computePalette(12.5, 'clear'); this.gpal.amb = [1.0, 0.95, 0.88]; this.gpal.fogL = { far: 0, ridge: 0, mid: 0, near: 0, world: 0 }; this.gpal.fog = 0; this.glit = makeLit(this.gpal);
-    this.env = { temp: -20, wind: 0, fresh: 0, extraSnow: 0, part: 0 };
+    this.env = { temp: -20, wind: 0, fresh: 0, extraSnow: 0, part: 0, rain: 0, hail: 0, wet: 0 };
     this.W = WEATHER[this.weather]; this.wxInit();
     this.buildHub();
     this.hud = new Hud(this);
@@ -8335,7 +8785,7 @@ class Game {
   cfg(id) { return this.data.trucks[id || this.gid]; }
   addons() { return this.cfg().addons; }
   envFor() {
-    return { temp: -20, wind: 0, fresh: 0, extraSnow: 0, part: 0 };
+    return { temp: -20, wind: 0, fresh: 0, extraSnow: 0, part: 0, rain: 0, hail: 0, wet: 0 };
   }
   // soft: the weather is changing under way (the clock and the lights stay as they are, fresh snow keeps building)
   applyConditions(soft) {
@@ -8343,13 +8793,17 @@ class Game {
     if (this.settings.weatherMode !== 'random') this.W = WEATHER[this.weather] || WEATHER.clear;
     const W = this.W || WEATHER[this.weather];
     if (!soft) this.hour = TIMES[this.timeKey].h;
-    this.env.wind = W.wind; this.env.fresh = W.fresh || 0; this.env.part = W.part || 0;
-    if (!soft) this.env.extraSnow = W.accum ? 0.04 : 0;
+    this.env.wind = W.wind; this.env.fresh = W.fresh || 0; this.env.part = W.part || 0; this.env.rain = W.rain || 0; this.env.hail = W.hail || 0;
+    if (!soft) { this.env.extraSnow = W.accum ? 0.04 : 0; this.env.wet = W.wet || 0; }
     this.updateTemp();
     if (this.sim && this.sim.truck && this.state === 'drive') { if (!soft) this.truck.lights = sunElev(this.hour) < 2 || W.vis < 100; else if (W.vis < 100) this.truck.lights = true; }
     this.palDirty = true;
   }
-  updateTemp() { const W = this.W || WEATHER[this.weather], e = sunElev(this.hour); this.env.temp = W.temp + (this.weather === 'thaw' ? 0 : e < -6 ? -6 : e < 2 ? -3 : 0); }
+  updateTemp() {
+    const W = this.W || WEATHER[this.weather], e = sunElev(this.hour), diurnal = this.weather === 'thaw' ? 0 : e < -6 ? -6 : e < 2 ? -3 : 0;
+    const hotNight = (W.nightCool || 0) * clamp((8 - e) / 30, 0, 1);
+    this.env.temp = W.temp + diurnal - hotNight;
+  }
   // the flowing hour mapped back onto the four named times of day (pay, lights and the save all read timeKey)
   syncTimeKey() { const h = this.hour; this.timeKey = h >= 20 || h < 6 ? 'night' : h < 11.5 ? 'morning' : h < 15.5 ? 'noon' : 'dusk'; }
   setOption(k, v) {
@@ -8510,7 +8964,7 @@ class Game {
     if (!this.settings.autoGear) { tr.mode = 'M'; tr.gear = 0; }
     this.R.bg.setZones(T.c); this.R.wr.parts.length = 0;
     this.runT = 0; this.iceCrack = 0; this.iceWarned = false; this.thawWarned = false;
-    this.tows = 0; this.towCost = 0; this.fuelCost = 0; this.feeCost = 0; this.secretT = 0; this.hinted = {}; this.lostWarn = 0; this.zoneHinted = false; this.parkHint = null; this.leftAt = null; this.forkHold = false;
+    this.tows = 0; this.towCost = 0; this.fuelCost = 0; this.feeCost = 0; this.secretT = 0; this.hinted = {}; this.lostWarn = 0; this.autoDeliveryT = 0; this.zoneHinted = false; this.parkHint = null; this.leftAt = null; this.forkHold = false;
     this.applyConditions();
     for (let i = 0; i < 90; i++) this.sim.step(H_STEP, NOINPUT);
     if (J.kind === 'tow') this.hookBroken();
@@ -8636,7 +9090,7 @@ class Game {
       this.saveNow(); this.hud.renderGarage(); return;
     }
     if (!this.ownsTruck(this.gid)) return;
-    if (act !== 'paint' && act !== 'num' && act !== 'wash' && !this.workshopHere()) { this.hud.toast('No workshop here. Parts and repairs at Camp No 7 or Sawmill No 3', 'warn', 3); return; }
+    if (act !== 'paint' && act !== 'num' && act !== 'wash' && !this.workshopHere()) { this.hud.toast('No workshop here. Parts and repairs at ' + WORKSHOP_NAMES + '.', 'warn', 3); return; }
     if (act === 'buy') { const p = PARTCATS[cat][id]; if (this.cash < p.price) return; this.cash -= p.price; c.owned[cat + ':' + id] = 1; c.pcond[cat + ':' + id] = 1; c.parts[cat] = id; if (cat === 'cab') this.refitJob(this.gid); rebuild = true; this.sound.sfx('good'); }
     else if (act === 'fit') { c.parts[cat] = id; if (cat === 'cab') this.refitJob(this.gid); rebuild = true; this.sound.sfx('clunk'); }
     else if (act === 'addon') { c.addons[id] = !c.addons[id]; this.addonLinks(c, id); rebuild = true; this.sound.sfx('clunk'); }
@@ -8666,12 +9120,24 @@ class Game {
       return '';
     };
     const opts = p.opts.map((o, i) => {
-      const E = EDGES[o.edge];
-      return { id: o.edge, name: E.name, toward: 'to ' + NODES[o.other].name, km: T.dest ? km(o.d) + ' km to ' + NODES[T.dest].name : km(E.len) + ' km', traits: E.traits || '', warn: warn(E), secret: !!E.secret, best: i === 0 && !!T.dest, target: !!o.towards,
+      const E = EDGES[o.edge], found = k => this.secret(k), avoid = new Set(this.trip.visited || []);
+      if (this.closed) for (const id of this.closed) avoid.add(id);
+      const plan = T.dest ? route(o.other, T.dest, avoid, found) : null;
+      const stops = Array.from(new Set([p.node].concat(plan && plan.path ? plan.path : [o.other]))), fuelNeed = T.dest ? this.fuelNeed(o.d) : 0;
+      const type = this.fuelType(), service = [];
+      for (const id of stops) {
+        if (NODES[id].garage) service.push(NODES[id].name + ' workshop');
+        if (PUMPS[id] && PUMPS[id][type]) service.push(NODES[id].name + ' fuel');
+      }
+      const hasFuelStop = stops.some(id => PUMPS[id] && PUMPS[id][type]);
+      const fuelWarn = fuelNeed > Math.round(this.truck.fuel) && !hasFuelStop ? 'fuel short by about ' + (fuelNeed - Math.round(this.truck.fuel)) + ' L' : '';
+      const routeWarn = [warn(E), fuelWarn].filter(Boolean).join(' · ');
+      return { id: o.edge, name: E.name, toward: 'to ' + NODES[o.other].name, km: T.dest ? km(o.d) + ' km to ' + NODES[T.dest].name : km(E.len) + ' km', traits: E.traits || '', warn: routeWarn, secret: !!E.secret, best: i === 0 && !!T.dest, target: !!o.towards,
+        fuel: T.dest ? 'Fuel est. ' + fuelNeed + ' L · ' + Math.round(this.truck.fuel) + ' L aboard' : '', service: service.join(' → '),
         targetText: this.job && this.job.kind === 'recover' ? 'your ' + TRUCKS[this.job.truck].name.split(' ')[0] + ' is this way' : 'the stranded truck is this way' };
     });
     const first = N.kind === 'yard' && T.c.legs.length <= 1;
-    return { title: first ? 'Leaving ' + N.name + ': pick your road' : N.kind === 'yard' ? 'Through ' + N.name + ': pick your road' : N.name + ' ahead: pick your road', sub: T.dest ? '· shortest first' : '· free drive', opts };
+    return { title: first ? 'Leaving ' + N.name + ': pick your road' : N.kind === 'yard' ? 'Through ' + N.name + ': pick your road' : N.name + ' ahead: pick your road', sub: T.dest ? '· shortest first · fuel and service estimates' : '· free drive', opts };
   }
   chooseRoad(edge, auto) {
     const T = this.trip; if (!T || !T.pending) return;
@@ -8996,11 +9462,16 @@ class Game {
     } else this.stepSim(this.sim, dt, this.hud.readInput(), 'acc');
     this.runT += dt; this.clock += dt; this.wxStep(dt);
     const tr = this.truck, c = this.course, W = this.W, env = this.env, cfg = this.cfg(), T = this.trip;
+    const wetTarget = clamp(W.wet || 0, 0, 1), wetTau = wetTarget > env.wet ? 32 : 180;
+    env.wet = lerp(env.wet || 0, wetTarget, 1 - Math.exp(-dt / wetTau));
     if (W.accum) env.extraSnow = Math.min(0.3, env.extraSnow + W.accum * dt);
     if (this.weather === 'blizzard') env.wind = W.wind * (0.75 + 0.35 * Math.sin(this.t * 0.37) + 0.15 * Math.sin(this.t * 1.7));
     // dirt and snow on the truck
     const spd = Math.abs(tr.vF), soft = c.softAt(tr.x) > 0.05 || c.surfAt(tr.x) === S_RUTS;
-    if (spd > 1) cfg.dirt = Math.min(1, (cfg.dirt || 0) + dt * 0.0011 * (soft ? 1.6 : 0.5) * (this.weather === 'thaw' ? 2 : 1));
+    if (spd > 1) {
+      const muddy = c.surfAt(tr.x) === S_MUD || c.surfAt(tr.x) === S_RUTS && env.wet > 0.5;
+      cfg.dirt = Math.min(1, (cfg.dirt || 0) + dt * 0.0011 * (soft ? 1.6 : 0.5) * (this.weather === 'thaw' ? 2 : 1) * (muddy ? 1.7 : 1) * (env.wet > 0.5 ? 1.3 : 1));
+    }
     // fresh snow settles on the truck only in real snowfall (not sleet in the thaw); speed blows it off, a thaw melts it
     if (env.part > 0 && !W.sleet && env.temp < -1 && spd < 7) tr.snowBuild = Math.min(1, (tr.snowBuild || 0) + dt * env.part * 0.006);
     else if (spd > 10) tr.snowBuild = Math.max(0, (tr.snowBuild || 0) - dt * 0.004 * (spd - 10));
@@ -9062,7 +9533,15 @@ class Game {
     const J = this.job;
     if (J.kind === 'haul' && tr.loadAboard() === 0 && !this.lostWarn) { this.lostWarn = 1; this.hud.toast('All cargo lost. You can still finish the run', 'bad', 3.4); }
     const z = this.zoneHere();
-    if (z && z.role !== 'start' && this.parkHint !== z && !((J.kind === 'rescue' || J.kind === 'tow') && J.to !== z.node)) { this.parkHint = z; if (this.actionLabel()) this.sound.sfx('click'); }
+    if (z && z.role !== 'start' && this.parkHint !== z && !((J.kind === 'rescue' || J.kind === 'tow') && J.to !== z.node)) {
+      this.parkHint = z;
+      if (this.actionLabel()) this.sound.sfx('click');
+      if (J.kind === 'haul' && z.role === 'end' && z.node === J.to) this.hud.toast('Delivery yard reached — stop here and the cargo will unload automatically', 'good', 3.2);
+    }
+    if (J.kind === 'haul' && T.done && z && z.role === 'end' && z.node === J.to && !tr.crashed && this.stopped()) {
+      this.autoDeliveryT = (this.autoDeliveryT || 0) + dt;
+      if (this.autoDeliveryT >= 0.55) { this.sound.sfx('unload'); this.finish(true, 'Delivery completed automatically.', z.node); return; }
+    } else this.autoDeliveryT = 0;
   }
 }
 
@@ -9102,24 +9581,27 @@ window.addEventListener('load', () => { window.__game = new Game(); });
 // ===== out on the road: the district clock, trucks left on the roads, tows, the changing weather =====
 // The clock (seconds, in the save) runs whenever one of your trucks is driving, and services add their time: the
 // tow truck coming out, a fuel truck. The weather turns on it; there are no deadlines.
-const TOW_SERVICE = { base: 900, perKm: 700, semi: 1.8, time: 360, timePerKm: 120 };   // the district tow truck: ₽, seconds
+const TOW_SERVICE = { base: 900, perKm: 700, semi: 1.8, time: 360, timePerKm: 120 };   // stored in legacy whole-unit balances; seconds
 const FUEL_CALL = { litres: 40, time: 240 };
 const ABANDON_FEE = 0.10;
 // the weather on its own: how long a spell lasts (seconds on the clock) and what tends to follow it
-const WX_SPELL = { clear: [360, 720], overcast: [300, 600], snow: [240, 480], blizzard: [120, 240], fog: [180, 360], thaw: [240, 480] };
+const WX_SPELL = { clear: [360, 720], overcast: [300, 600], snow: [240, 480], blizzard: [120, 240], fog: [180, 360], thaw: [240, 480], rain: [240, 480], hail: [90, 180], hot: [300, 600] };
 const WX_NEXT = {
-  clear: { overcast: 0.5, fog: 0.2, snow: 0.2, thaw: 0.1 },
-  overcast: { clear: 0.3, snow: 0.35, fog: 0.15, thaw: 0.1, blizzard: 0.1 },
-  snow: { overcast: 0.35, blizzard: 0.25, clear: 0.25, fog: 0.15 },
-  blizzard: { snow: 0.6, overcast: 0.4 },
-  fog: { clear: 0.4, overcast: 0.4, snow: 0.2 },
-  thaw: { overcast: 0.5, clear: 0.3, fog: 0.2 },
+  clear: { overcast: 0.38, fog: 0.16, snow: 0.16, rain: 0.18, thaw: 0.08, hot: 0.04 },
+  overcast: { clear: 0.22, snow: 0.22, fog: 0.12, thaw: 0.08, blizzard: 0.08, rain: 0.2, hail: 0.06, hot: 0.02 },
+  snow: { overcast: 0.32, blizzard: 0.22, clear: 0.2, fog: 0.12, thaw: 0.08, hail: 0.06 },
+  blizzard: { snow: 0.55, overcast: 0.35, clear: 0.1 },
+  fog: { clear: 0.32, overcast: 0.3, snow: 0.14, rain: 0.14, thaw: 0.1 },
+  thaw: { overcast: 0.35, clear: 0.2, fog: 0.12, rain: 0.25, snow: 0.08 },
+  rain: { overcast: 0.35, clear: 0.25, rain: 0.12, hail: 0.12, fog: 0.1, thaw: 0.06 },
+  hail: { rain: 0.45, overcast: 0.3, snow: 0.15, clear: 0.1 },
+  hot: { clear: 0.4, overcast: 0.28, rain: 0.2, hail: 0.04, fog: 0.08 },
 };
 const WX_BLEND = 90;   // seconds a change of weather takes
 function blendWeather(a, b, f) {
   if (f <= 0) return a; if (f >= 1) return b;
   const o = Object.assign({}, f < 0.5 ? a : b);
-  for (const k of ['fog', 'desat', 'dim', 'grey', 'part', 'wind', 'temp', 'fresh', 'clouds']) o[k] = lerp(a[k] || 0, b[k] || 0, f);
+  for (const k of ['fog', 'desat', 'dim', 'grey', 'part', 'rain', 'hail', 'wet', 'wind', 'temp', 'nightCool', 'fresh', 'clouds']) o[k] = lerp(a[k] || 0, b[k] || 0, f);
   o.accum = lerp(a.accum || 0, b.accum || 0, f);
   o.vis = Math.exp(lerp(Math.log(a.vis), Math.log(b.vis), f));
   o.sleet = (f < 0.5 ? a : b).sleet;
@@ -9286,7 +9768,7 @@ Object.assign(Game.prototype, {
       const R = this.roadOf(id); if (!R) continue;
       const E = EDGES[R.edge], cj = this.data.trucks[id].job, dests = [];
       if (cj && cj.kind === 'haul' && cj.to) dests.push([cj.to, 'its delivery']);
-      let ws = null; for (const g of ['camp', 'mill']) { const d = Math.min(R.s + route(E.a, g, null, found).d, E.len - R.s + route(E.b, g, null, found).d); if (!ws || d < ws.d) ws = { g, d }; }
+      let ws = null; for (const g of WORKSHOPS) { const d = Math.min(R.s + route(E.a, g, null, found).d, E.len - R.s + route(E.b, g, null, found).d); if (!ws || d < ws.d) ws = { g, d }; }
       if (ws && !dests.some(q => q[0] === ws.g)) dests.push([ws.g, 'the workshop']);
       for (const [to, why] of dests) {
         let best = Infinity;
@@ -9317,7 +9799,7 @@ Object.assign(Game.prototype, {
       const turning = this.wxF === 0 && q > 0 && !quiet && this.state === 'drive';
       this.wxF = q; this.weather = key; this.W = blendWeather(WEATHER[w.cur], WEATHER[w.next], q);
       this.applyConditions(true);
-      if (turning) this.hud.toast('The weather is turning: ' + WEATHER[w.next].name.toLowerCase() + ' coming' + (w.next === 'thaw' ? '. The ice will go soft' : ''), w.next === 'thaw' || w.next === 'blizzard' ? 'warn' : '', 3.6);
+      if (turning) this.hud.toast('The weather is turning: ' + WEATHER[w.next].name.toLowerCase() + ' coming' + (w.next === 'thaw' ? '. The ice will go soft' : w.next === 'hot' ? '. Watch the engine temperature' : w.next === 'hail' ? '. Visibility and grip will drop' : ''), ['thaw', 'blizzard', 'hail', 'hot'].includes(w.next) ? 'warn' : '', 3.6);
     }
   },
 });

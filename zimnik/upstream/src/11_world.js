@@ -11,6 +11,7 @@ const NODES = {
   mill: { name: 'Sawmill No 3', sub: 'sawmill · workshop', kind: 'yard', at: [2160, 300], alt: 10, icon: 'mill', garage: true },
   icej: { name: 'Ice junction', sub: 'on the river ice', kind: 'jct', at: [1330, -510], alt: -6, pad: 'ice' },
   bridgej: { name: 'Bridge junction', sub: 'past the old bridge', kind: 'jct', at: [1880, -60], alt: 13.2, pad: 'gravel' },
+  eastj: { name: 'Eastline junction', sub: 'turn for the relay yard', kind: 'jct', at: [3320, -45], alt: 10, pad: 'gravel' },
   depot: { name: 'Fuel depot', sub: 'Neftebaza', kind: 'yard', at: [-600, -260], alt: -2, icon: 'tank' },
   port: { name: 'River landing', sub: 'winter port', kind: 'yard', at: [230, -690], alt: -4, icon: 'port' },
   cut12: { name: 'Cutting No 12', sub: 'logging site', kind: 'yard', at: [560, 800], alt: 30, icon: 'cut' },
@@ -21,7 +22,9 @@ const NODES = {
   pit: { name: 'Gravel pit', sub: 'quarry', kind: 'yard', at: [2330, 700], alt: 18, icon: 'pit' },
   pulp: { name: 'Zarechny pulp mill', sub: 'pulp and paper', kind: 'yard', at: [2620, -360], alt: 4, icon: 'pulp' },
   zar: { name: 'Zarechye', sub: 'village beyond the river', kind: 'yard', at: [2990, -650], alt: -2, icon: 'village' },
+  eastpost: { name: 'Eastline Service Yard', sub: 'workshop · petrol · diesel', kind: 'yard', at: [3760, -180], alt: 7, icon: 'tank', garage: true },
 };
+const WORKSHOPS = Object.keys(NODES).filter(id => NODES[id].garage);
 // kind: map style (main road, pass, river road, winter road, ice road, track). secret: found how (see SECRETS)
 const EDGES = {
   e1: { a: 'camp', b: 'xjct', name: 'Camp road', short: 'CAMP RD', kind: 'main', len: 380, forest: 'taiga', way: [[-40, -6], [150, 62], [320, 42]],
@@ -135,10 +138,11 @@ const EDGES = {
       P.poles(10, 800, 44);
     } },
   e11: { a: 'depot', b: 'lesnoy', name: 'Western track', short: 'LESNOY', kind: 'track', len: 560, forest: 'dense', way: [[-600, -260], [-690, -110], [-740, 40], [-760, 170]],
-    traits: 'Forest track · deep snow · log crossing over a creek',
+    traits: 'Forest track · deep snow and a muddy thaw bog · log crossing over a creek',
     build(c, P) {
       c.sec(150, 4, S_SNOW, { amp: 0.5, wl: 30, rough: 0.045 });
-      c.sec(200, 6, S_DEEP, { amp: 0.7, wl: 30, rough: 0.06, softFn: deepSoft });
+      c.sec(150, 6, S_DEEP, { amp: 0.7, wl: 30, rough: 0.06, softFn: deepSoft });
+      c.sec(50, -1, S_MUD, { amp: 0.24, wl: 16, rough: 0.055, softFn: () => 0.38 });
       c.sec(40, -3, S_RUTS, { shape: 'ramp', amp: 0.1, rough: 0.05 });
       const cx = c.x; c.sec(30, 0, S_WOOD, { shape: 'l', amp: 0, rough: 0 }); for (let i = c.ii(cx); i <= c.ii(cx + 30); i++) c.under[i] = 1;
       c.add('corduroy', cx, { x1: cx + 30 }); P.block(cx - 8, cx + 38);
@@ -269,7 +273,8 @@ const EDGES = {
       c.sec(160, 2, S_SNOW, { amp: 0.6, wl: 26, rough: 0.05, surfFn: (t, x) => fbm1(x / 18, 67, 2) > 0.2 ? S_DEEP : S_SNOW, softFn: deepSoft });
       const cx = c.x; c.sec(30, 0, S_WOOD, { shape: 'l', amp: 0 }); c.add('corduroy', cx, { x1: cx + 30 }); P.block(cx - 6, cx + 36);
       c.sec(250, -3, S_DEEP, { amp: 0.7, wl: 26, rough: 0.06, softFn: deepSoft });
-      c.sec(120, -10, S_RUTS, { shape: 'steps', n: 2, r: 0.8, amp: 0.12, rough: 0.05 });
+      c.sec(80, -7, S_MUD, { shape: 'steps', n: 2, r: 0.8, amp: 0.18, rough: 0.055, softFn: () => 0.42 });
+      c.sec(40, -3, S_RUTS, { shape: 'steps', n: 2, r: 0.8, amp: 0.12, rough: 0.05 });
       c.sec(200, -2, S_SNOW, { amp: 0.3, rough: 0.035 });
       P.fallen(30, 900, 0.35); P.zone(900, 960, 'none');
     } },
@@ -357,6 +362,33 @@ const EDGES = {
       c.sec(100, -2, S_SNOW, { amp: 0.3, wl: 30, rough: 0.03 });
       for (let x = 260; x < 470; x += 26) c.add('snowpole', x);
     } },
+  // New east loop extends the district beyond the railhead; the relay yard is a working refuel and repair stop.
+  e32: { a: 'rail', b: 'eastj', name: 'Eastline road', short: 'EASTLINE', kind: 'main', len: 700, forest: 'sparse', way: [[2840, 450], [3010, 360], [3170, 155], [3320, -45]],
+    traits: 'Fast ridge road east from the railway siding',
+    build(c, P) {
+      c.sec(180, -2, S_GRAVEL, { amp: 0.35, wl: 42, rough: 0.025 });
+      c.sec(190, -7, S_GRAVEL, { shape: 'ramp', amp: 0.4, wl: 36, rough: 0.03 });
+      c.sec(180, -3, S_RUTS, { amp: 0.22, wl: 24, rough: 0.04 });
+      c.sec(150, 13, S_SNOW, { amp: 0.3, wl: 32, rough: 0.03 });
+      P.poles(20, 680, 44);
+    } },
+  e33: { a: 'eastj', b: 'eastpost', name: 'Relay spur', short: 'RELAY', kind: 'main', len: 500, forest: 'sparse', way: [[3320, -45], [3500, -105], [3760, -180]],
+    traits: 'Short spur to the fuel and repair station',
+    build(c, P) {
+      c.sec(160, -3, S_GRAVEL, { amp: 0.28, wl: 34, rough: 0.025 });
+      c.sec(180, -4, S_MUD, { amp: 0.24, wl: 20, rough: 0.045, softFn: () => 0.36 });
+      c.sec(160, 7, S_SLABS, { amp: 0.1, wl: 32, rough: 0.02 });
+      P.poles(16, 480, 42);
+    } },
+  e34: { a: 'eastpost', b: 'zar', name: 'East bank road', short: 'EAST BANK', kind: 'track', len: 1120, forest: 'birch', way: [[3760, -180], [3740, -350], [3530, -510], [3300, -635], [2990, -650]],
+    traits: 'Rutted east-bank trail to Zarechye · muddy in the thaw',
+    build(c, P) {
+      c.sec(280, -3, S_MUD, { amp: 0.35, wl: 22, rough: 0.055, softFn: (t, x) => 0.36 + 0.08 * fbm1(x / 13, 73, 2) });
+      c.sec(240, -6, S_RUTS, { shape: 'ramp', amp: 0.22, wl: 24, rough: 0.05, softFn: () => 0.22 });
+      c.sec(300, -4, S_GRAVEL, { amp: 0.45, wl: 42, rough: 0.035 });
+      c.sec(300, 13, S_SNOW, { amp: 0.32, wl: 30, rough: 0.035, surfFn: (t, x) => fbm1(x / 18, 79, 2) > 0.15 ? S_RUTS : S_SNOW });
+      P.poles(18, 1090, 42);
+    } },
 };
 // how the secret roads are found: stop by these roadside things
 const SECRETS = {
@@ -391,6 +423,8 @@ const YARDS = {
     items: [['sign', 6, { kind: 'board', text: ['ZARECHNY', 'PULP MILL'] }], ['lamp', 12], ['logpile', 22, { n: 9, len: 7 }], ['logpile', 31, { n: 7, len: 6 }], ['lamp', 94], ['bldg', 116, { w: 30, h: 10, wall: '#8f8a80', roof: 'flat', door: 'big', win: 6, sign: 'ZARECHNY TsBK', lit: true }]] },
   zar: { len: 100, surf: S_SNOW, zone: [40, 80], zk: 'posts', spawn: 60, wall: 'fence', forest: 'birch', bg: [['village', 2, 22, 50]],
     items: [['sign', 6, { kind: 'board', text: ['ZARECHYE', 'VILLAGE'] }], ['izba', 16], ['church', 30], ['izba', 86, { w: 7 }], ['well', 93]] },
+  eastpost: { len: 132, surf: S_SLABS, zone: [40, 88], zk: 'posts', spawn: 66, wall: 'concrete', bg: [['tanks', 2, 18, 50]],
+    items: [['sign', 6, { kind: 'board', text: ['EASTLINE RELAY', 'FUEL · REPAIRS'] }], ['lamp', 14], ['tank', 24, { d: 7, h: 6 }], ['pump', 39], ['bldg', 83, { w: 15, h: 5.3, wall: '#87908c', roof: 'gable', door: 'big', win: 3, sign: 'SERVICE', lit: true }], ['lamp', 112], ['barrels', 122]] },
 };
 // salvage hidden along the roads (s: metres along the road from its a end)
 const FINDS = [
@@ -473,7 +507,7 @@ function buildPiece(forest, seed, fill) {
   return { y: c.y, s: c.s, soft: c.soft, under: c.under, vis: c.vis, bot: c.bot, decor: c.decor, marks: c.marks, solids: c.solids, bgZones: c.bgZones, len: c.x, n: c.n };
 }
 function pieceStats(P) {
-  const mix = new Array(8).fill(0); let up = 0, down = 0, maxG = 0, lo = 1e9, hi = -1e9, ice = 0, deep = 0, last = P.y[0];
+  const mix = new Array(SURF.length).fill(0); let up = 0, down = 0, maxG = 0, lo = 1e9, hi = -1e9, ice = 0, deep = 0, last = P.y[0];
   for (let i = 0; i < P.n; i += 4) { const h = P.y[i]; mix[P.s[i]] += 2; if (P.s[i] === S_ICE && P.under[i]) ice += 2; if (P.s[i] === S_DEEP) deep += 2; if (h > last) up += h - last; else down += last - h; last = h; lo = Math.min(lo, h); hi = Math.max(hi, h); }
   for (let i = 0; i + 40 < P.n; i += 10) maxG = Math.max(maxG, Math.abs(P.y[i + 40] - P.y[i]) / 20);
   return { mix, up, down, maxG, lo, hi, ice, deep };

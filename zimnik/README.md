@@ -9,7 +9,7 @@
 - **Источник:** [github.com/MrBugray/Zimnik](https://github.com/MrBugray/Zimnik)
 - **Снимок исходного проекта:** `e17e62b09b514209ee3286105be5197a9e55fa13` (2 декабря 2026).
 - **SHA-256 исходной сборки до мобильной адаптации:** `b6ce0c35b052ff95ef620b1a438ebe6f132f6b429c0fd85dba311dca06aaf14d`.
-- **SHA-256 текущей сборки:** `4a0856c55bfe58318877b70bc838685f8bd0d756c7527ac83f276f68f6d55caf` (`upstream/dist/index.html` и `zimnik-game/index.html`).
+- **SHA-256 текущей сборки:** `fb04c53afce4358381e97be3add72a56daa7be2eea51d27b13799e4eabc71b38` (`upstream/dist/index.html` и `zimnik-game/index.html`).
 
 `upstream/dist/index.html` и игровая страница собираются из сохранённых upstream-исходников. В `upstream/package.json` указана лицензия ISC; отдельного файла `LICENSE` в снимке репозитория нет. Размещение на сайте выполнено с разрешения, подтверждённого владельцем.
 

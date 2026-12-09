@@ -140,6 +140,17 @@ const ART_BITS = {
 };
 class TruckArt {
   constructor() { }
+  impactMark(ctx, tr, L) {
+    if (!(tr.hitT > 0) || !tr.hitPoint) return;
+    const f = clamp(tr.hitT / 0.35, 0, 1), p = tr.hitPoint;
+    const trace = () => {
+      ctx.beginPath(); ctx.arc(p.x, p.y, 0.10 + 0.13 * (1 - f), 0, TAU);
+      ctx.moveTo(p.x - 0.16, p.y); ctx.lineTo(p.x + 0.16, p.y);
+      ctx.moveTo(p.x, p.y - 0.16); ctx.lineTo(p.x, p.y + 0.16);
+    };
+    ctx.save(); ctx.globalAlpha = 0.78 * f; ctx.strokeStyle = L('#24170e'); ctx.lineWidth = 0.10; trace(); ctx.stroke();
+    ctx.strokeStyle = L('#ffe17a'); ctx.lineWidth = 0.045; trace(); ctx.stroke(); ctx.restore();
+  }
   // a drawn truck: the body in the chassis frame, then each wheel's own picture turning with its wheel. The shading
   // Lucas drew on the tyres was taken out of the turning picture and laid back on top as a separate layer that
   // stays with the truck, so the light on the tyre does not spin round with it.
@@ -185,6 +196,7 @@ class TruckArt {
       ctx.restore();
     }
     if (a.beacon) { enter(ctx, tr.chassis); this.beaconFix(ctx, R, P, tr, L, t, ver, ppm, f); ctx.restore(); }
+    enter(ctx, tr.chassis); this.impactMark(ctx, tr, L); ctx.restore();
     this.lightsOf(tr, P, t, lights);
   }
   // the door number, the company mark, RESCUE: drawn onto the painted picture where the geometry says
@@ -487,6 +499,7 @@ class TruckArt {
   dyn(ctx, P, tr, L, t, ol) {
     if (tr.isTrailer) return;
     const G = tr.G, an = G.antenna, sway = 0.03 * Math.sin(t * 3), bend = Math.min(0.35, Math.abs(tr.vF) * 0.015);
+    this.impactMark(ctx, tr, L);
     ctx.strokeStyle = L('#222'); ctx.lineWidth = 0.02; ctx.beginPath();
     ctx.moveTo(an[0], an[1]); ctx.quadraticCurveTo(an[0] - 0.08, an[1] + 0.44 + sway, an[0] - 0.15 - bend, an[1] + 0.84); ctx.stroke();
     if (tr.addons.beacon) { if (artFix('beacon') && this.fxR) this.beaconFix(ctx, this.fxR, P, tr, L, t, this.fxVer, this.fxPpm, ''); else this.beacon(ctx, L, ol, G.beaconAt[0], G.beaconAt[1], t, tr.lights); }
