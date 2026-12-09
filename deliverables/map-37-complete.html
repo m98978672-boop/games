@@ -11,12 +11,12 @@
 </style>
 </head>
 <body><main>
-<h1>37-й микрорайон Волжского</h1><p class="sub">Карта Яндекса: здания и улицы показаны на подложке; метки указывают объекты микрорайона.</p>
-<div class="topnote">Цветные номера — школа, ФОК, остановки и медицинский центр. Контуры зданий оставлены с карты Яндекса, не перерисованы по схеме.</div>
+<h1>37-й микрорайон Волжского</h1><p class="sub">Крупный план только 37-го микрорайона на карте Яндекса.</p>
+<div class="topnote">Цветные номера отмечают объекты внутри 37-го микрорайона. Контуры зданий и улицы взяты с карты Яндекса.</div>
 <div class="layout">
 <section class="map-card"><div class="map" id="map">
 <div class="loading" id="loading">Загружается карта…</div>
-<img id="base" alt="Карта Яндекс с дорогами и зданиями 37-го микрорайона" src="https://static-maps.yandex.ru/1.x/?api_key=01931952-3aef-4eba-951a-8afd26933ad6&amp;theme=light&amp;lang=en_US&amp;size=520%2C440&amp;l=map&amp;z=15&amp;ll=44.827200%2C48.754500&amp;lg=0&amp;cr=0&amp;signature=KPfzOCyRKxbgVWFORM8IWsa8W3o6CNADa4rMoAB0pO0=" onload="document.getElementById('loading').style.display='none'" onerror="document.getElementById('loading').textContent='Карта не загрузилась. Открой Яндекс.Карты по ссылке ниже.'">
+<img id="base" alt="Карта Яндекс с дорогами и зданиями 37-го микрорайона" src="https://static-maps.yandex.ru/1.x/?api_key=01931952-3aef-4eba-951a-8afd26933ad6&amp;theme=light&amp;lang=en_US&amp;size=520%2C440&amp;l=map&amp;z=16&amp;ll=44.827200%2C48.754500&amp;lg=0&amp;cr=0&amp;signature=-beE-j1UJT40f8VhxhlAGbguQDhi_IChTXtwwV5F8h8=" onload="document.getElementById('loading').style.display='none'" onerror="document.getElementById('loading').textContent='Карта не загрузилась. Открой Яндекс.Карты по ссылке ниже.'">
 </div><div class="source">Картографическая подложка: Яндекс.Карты. Маркеры наложены по координатам учреждений; снимок карты может обновляться у Яндекса.</div></section>
 <aside class="panel">
 <h2>Объекты на карте</h2>
@@ -25,9 +25,6 @@
 <div class="entry"><span class="badge b3">3</span><div><b>Остановка «37-й микрорайон»</b><small>ул. Мира, 137 · маршруты 2у, 6, 14, 24, 30, 41, 42, 51, 55, 105а, 260</small></div></div>
 <div class="entry"><span class="badge b4">4</span><div><b>Остановка «ФОК „Русь“»</b><small>маршруты 6, 14, 16, 24, 105а, 260</small></div></div>
 <div class="entry"><span class="badge b5">5</span><div><b>Медицинский центр «МедЛАВТ»</b><small>ул. Мира, 131, помещение 6</small></div></div>
-<h2 class="section">Рядом с микрорайоном</h2>
-<div class="entry"><div><b>Детская поликлиника № 2</b><small>ул. Оломоуцкая, 29А; маршруты № 14, 16 или 24 до остановки «Техномаркет».</small></div></div>
-<div class="entry"><div><b>Центр развития «Талисман»</b><small>в соседнем 30-м микрорайоне.</small></div></div>
 <h2 class="section">Предлагаемые улучшения</h2>
 <div class="proposal-row"><strong>A</strong> — безопасный переход и знак «Дети» у школы.</div>
 <div class="proposal-row"><strong>B</strong> — навес, скамейка и расписание у остановки.</div>
@@ -35,10 +32,10 @@
 </aside>
 </div>
 <div class="bottom"><b>Вывод по заданию:</b> школа, ФОК, медицинский центр и остановки обслуживают жителей микрорайона. Чтобы сделать услуги доступнее школьникам, предлагается улучшить переходы и тротуары, добавить освещение и удобное оснащение остановок. Метки A–C — предложения, не утверждение о существующих знаках.</div>
-<div class="buttons"><a href="https://yandex.ru/maps/10951/volzhskiy/?ll=44.8272%2C48.7545&z=15">Открыть интерактивную карту Яндекса</a><a href="https://2gis.ru/volzhsky/firm/70000001077250353">Школа № 5 в 2ГИС</a><a href="https://2gis.ru/volzhsky/firm/4644865396971583">ФОК «Русь» в 2ГИС</a></div>
+<div class="buttons"><a href="https://yandex.ru/maps/10951/volzhskiy/?ll=44.8272%2C48.7545&z=16">Открыть интерактивную карту Яндекса</a><a href="https://2gis.ru/volzhsky/firm/70000001077250353">Школа № 5 в 2ГИС</a><a href="https://2gis.ru/volzhsky/firm/4644865396971583">ФОК «Русь» в 2ГИС</a></div>
 </main>
 <script>
-const center={lon:44.8272,lat:48.7545},z=15,w=520,h=440;
+const center={lon:44.8272,lat:48.7545},z=16,w=520,h=440;
 function merc(lon,lat){const s=Math.sin(lat*Math.PI/180),k=256*Math.pow(2,z);return{x:(lon+180)/360*k,y:(.5-Math.log((1+s)/(1-s))/(4*Math.PI))*k}}
 function mark(cls,title,n,lon,lat,dx=0,dy=0){const p=merc(lon,lat),c=merc(center.lon,center.lat),el=document.createElement('div');el.className='marker '+cls;el.style.left=((w/2+p.x-c.x)/w*100+dx)+'%';el.style.top=((h/2+p.y-c.y)/h*100+dy)+'%';el.innerHTML=`<span class="dot">${n}</span><span>${title}</span>`;document.getElementById('map').appendChild(el)}
 function proposal(letter,lon,lat){const p=merc(lon,lat),c=merc(center.lon,center.lat),el=document.createElement('div');el.className='proposal';el.style.left=((w/2+p.x-c.x)/w*100)+'%';el.style.top=((h/2+p.y-c.y)/h*100)+'%';el.textContent=letter;document.getElementById('map').appendChild(el)}
