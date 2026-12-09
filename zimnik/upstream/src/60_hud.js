@@ -257,6 +257,7 @@ gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1
   showSettings() {
     const G = this.G, s = G.settings, gap = '<div style="height:calc(var(--u)*1.5)"></div>';
     this.ov.innerHTML = '<div class="panel full"><div class="tfill"><h1 style="font-size:calc(var(--u)*9)">Settings</h1><div class="tcol">' +
+      '<label class="langpick"><span>Language</span><select id="langSelect" aria-label="Language">' + I18N.optionsHTML() + '</select></label>' +
       '<h2>Gear knob</h2>' + this.segs('gear', s.autoGear ? 'auto' : 'man', [['auto', 'Start in AUTO'], ['man', 'Start in neutral, manual']]) +
       gap + this.segs('knob', s.knobLook === 'gate' ? 'gate' : 'face', [['face', 'Pattern on the knob'], ['gate', 'Lever in a gate']]) +
       gap + this.segs('sk12', s.sk12 === 'b' ? 'b' : 'a', [['a', 'Skinnerd 12: LO · INT · DIR'], ['b', 'Skinnerd 12: range + splitter']]) +
@@ -267,6 +268,8 @@ gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1
       '<div class="row" style="justify-content:center"><button class="btn amber" id="oBack">Back</button></div></div></div></div>';
     this.ov.hidden = false;
     this.wireSegs();
+    const lang = this.$('langSelect');
+    lang.addEventListener('change', () => { G.setOption('language', lang.value); this.showSettings(); });
     this.btn('oBack', () => this.showTitle());
   }
   // the board at the truck's yard: hauls, breakdowns, and driving empty to somewhere else
@@ -400,7 +403,7 @@ gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1
   showMap(here) {
     const G = this.G;
     this.ov.innerHTML = '<div class="mapwrap"><canvas id="mapCv"></canvas>' +
-      '<div class="mapbar"><button class="btn light mz" id="mIn">+</button><button class="btn light mz" id="mOut">−</button><button class="btn light" id="mFit">Fit</button><button class="btn amber" id="mClose">Back</button></div>' +
+      '<div class="mapbar"><button class="btn light mz" id="mIn">+</button><button class="btn light mz" id="mOut">−</button><button class="btn light" id="mFit">Fit map</button><button class="btn amber" id="mClose">Back</button></div>' +
       '<div class="mtitle"><b>ZIMNYAYA DISTRICT</b><span>' + (here ? 'Your drive so far' : 'Tap a place or a road') + '</span></div>' +
       '<div class="mapinfo" id="mInfo" hidden></div><div class="mhint" id="mHint">Tap a road or a place</div></div>';
     this.ov.hidden = false; this.gar.hidden = true; this.root.hidden = true;
