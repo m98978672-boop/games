@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>37-й микрорайон Волжского — карта объектов</title>
+<style>
+:root{--ink:#1d3039;--muted:#5c7078;--red:#c7463f;--green:#168a68;--blue:#2876be;--purple:#7550a4;--orange:#dc8b23;--paper:#f2f5f1}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.4 Arial,sans-serif}main{max-width:1280px;margin:22px auto;padding:0 18px}h1{font-size:34px;margin:0 0 4px}.sub{margin:0 0 16px;color:var(--muted)}.topnote{padding:10px 14px;margin:14px 0 18px;border-radius:12px;background:#fff0d5;font-weight:700}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:16px;align-items:start}.map-card,.panel{background:#fff;border:1px solid #dce4df;border-radius:18px;box-shadow:0 7px 24px #20343c12}.map-card{padding:12px}.map{position:relative;width:100%;aspect-ratio:520/440;overflow:hidden;border-radius:11px;background:#e6e9e4}.map img{width:100%;height:100%;display:block;object-fit:cover}.marker{position:absolute;z-index:2;transform:translate(-50%,-50%);display:flex;align-items:center;gap:7px;pointer-events:none}.dot{width:31px;height:31px;border-radius:50%;display:grid;place-items:center;color:#fff;border:2px solid white;box-shadow:0 2px 8px #0006;font-weight:800}.marker span:last-child{background:#fff;padding:4px 7px;border-radius:7px;box-shadow:0 2px 7px #0003;font-size:13px;font-weight:700;white-space:nowrap}.m1 .dot{background:var(--red)}.m2 .dot{background:var(--green)}.m3 .dot,.m4 .dot{background:var(--blue)}.m5 .dot{background:var(--purple)}.proposal{position:absolute;z-index:3;transform:translate(-50%,-50%);width:26px;height:26px;border-radius:50%;background:var(--orange);color:white;display:grid;place-items:center;font-weight:800;border:2px solid white;box-shadow:0 2px 6px #0005}.source{font-size:12px;color:#748187;margin:8px 3px 0}.panel{padding:16px}.panel h2{font-size:20px;margin:0 0 12px}.entry{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid #edf0ed}.badge{width:28px;height:28px;flex:none;border-radius:50%;display:grid;place-items:center;color:white;font-weight:800}.b1{background:var(--red)}.b2{background:var(--green)}.b3,.b4{background:var(--blue)}.b5{background:var(--purple)}.entry b{display:block}.entry small{display:block;color:var(--muted);margin-top:2px}.panel .section{margin-top:16px}.proposal-row{margin:8px 0;color:#475b62}.proposal-row strong{color:var(--orange)}.bottom{margin-top:16px;padding:16px 18px;background:#e7efe8;border-radius:15px}.bottom b{color:#244b38}.buttons{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}.buttons a{color:#1767a8}.loading{position:absolute;inset:0;background:#e7eae4;display:grid;place-items:center;color:#52656c;z-index:0}.map img{position:relative;z-index:1}
+@media(max-width:900px){.layout{grid-template-columns:1fr}.panel{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}.panel h2{grid-column:1/-1}}@media(max-width:560px){h1{font-size:26px}.panel{display:block}.marker span:last-child{font-size:10px}.dot{width:25px;height:25px;font-size:12px}}
+</style>
+</head>
+<body><main>
+<h1>37-й микрорайон Волжского</h1><p class="sub">Карта Яндекса: здания и улицы показаны на подложке; метки указывают объекты микрорайона.</p>
+<div class="topnote">Цветные номера — школа, ФОК, остановки и медицинский центр. Контуры зданий оставлены с карты Яндекса, не перерисованы по схеме.</div>
+<div class="layout">
+<section class="map-card"><div class="map" id="map">
+<div class="loading" id="loading">Загружается карта…</div>
+<img id="base" alt="Карта Яндекс с дорогами и зданиями 37-го микрорайона" src="https://static-maps.yandex.ru/1.x/?api_key=01931952-3aef-4eba-951a-8afd26933ad6&amp;theme=light&amp;lang=en_US&amp;size=520%2C440&amp;l=map&amp;z=15&amp;ll=44.827200%2C48.754500&amp;lg=0&amp;cr=0&amp;signature=KPfzOCyRKxbgVWFORM8IWsa8W3o6CNADa4rMoAB0pO0=" onload="document.getElementById('loading').style.display='none'" onerror="document.getElementById('loading').textContent='Карта не загрузилась. Открой Яндекс.Карты по ссылке ниже.'">
+</div><div class="source">Картографическая подложка: Яндекс.Карты. Маркеры наложены по координатам учреждений; снимок карты может обновляться у Яндекса.</div></section>
+<aside class="panel">
+<h2>Объекты на карте</h2>
+<div class="entry"><span class="badge b1">1</span><div><b>Средняя школа № 5</b><small>ул. С. Р. Медведева, 79</small></div></div>
+<div class="entry"><span class="badge b2">2</span><div><b>ФОК «Русь»</b><small>ул. Мира, 127Б</small></div></div>
+<div class="entry"><span class="badge b3">3</span><div><b>Остановка «37-й микрорайон»</b><small>ул. Мира, 137 · маршруты 2у, 6, 14, 24, 30, 41, 42, 51, 55, 105а, 260</small></div></div>
+<div class="entry"><span class="badge b4">4</span><div><b>Остановка «ФОК „Русь“»</b><small>маршруты 6, 14, 16, 24, 105а, 260</small></div></div>
+<div class="entry"><span class="badge b5">5</span><div><b>Медицинский центр «МедЛАВТ»</b><small>ул. Мира, 131, помещение 6</small></div></div>
+<h2 class="section">Рядом с микрорайоном</h2>
+<div class="entry"><div><b>Детская поликлиника № 2</b><small>ул. Оломоуцкая, 29А; маршруты № 14, 16 или 24 до остановки «Техномаркет».</small></div></div>
+<div class="entry"><div><b>Центр развития «Талисман»</b><small>в соседнем 30-м микрорайоне.</small></div></div>
+<h2 class="section">Предлагаемые улучшения</h2>
+<div class="proposal-row"><strong>A</strong> — безопасный переход и знак «Дети» у школы.</div>
+<div class="proposal-row"><strong>B</strong> — навес, скамейка и расписание у остановки.</div>
+<div class="proposal-row"><strong>C</strong> — освещение пешеходных связей школа—ФОК—остановки.</div>
+</aside>
+</div>
+<div class="bottom"><b>Вывод по заданию:</b> школа, ФОК, медицинский центр и остановки обслуживают жителей микрорайона. Чтобы сделать услуги доступнее школьникам, предлагается улучшить переходы и тротуары, добавить освещение и удобное оснащение остановок. Метки A–C — предложения, не утверждение о существующих знаках.</div>
+<div class="buttons"><a href="https://yandex.ru/maps/10951/volzhskiy/?ll=44.8272%2C48.7545&z=15">Открыть интерактивную карту Яндекса</a><a href="https://2gis.ru/volzhsky/firm/70000001077250353">Школа № 5 в 2ГИС</a><a href="https://2gis.ru/volzhsky/firm/4644865396971583">ФОК «Русь» в 2ГИС</a></div>
+</main>
+<script>
+const center={lon:44.8272,lat:48.7545},z=15,w=520,h=440;
+function merc(lon,lat){const s=Math.sin(lat*Math.PI/180),k=256*Math.pow(2,z);return{x:(lon+180)/360*k,y:(.5-Math.log((1+s)/(1-s))/(4*Math.PI))*k}}
+function mark(cls,title,n,lon,lat,dx=0,dy=0){const p=merc(lon,lat),c=merc(center.lon,center.lat),el=document.createElement('div');el.className='marker '+cls;el.style.left=((w/2+p.x-c.x)/w*100+dx)+'%';el.style.top=((h/2+p.y-c.y)/h*100+dy)+'%';el.innerHTML=`<span class="dot">${n}</span><span>${title}</span>`;document.getElementById('map').appendChild(el)}
+function proposal(letter,lon,lat){const p=merc(lon,lat),c=merc(center.lon,center.lat),el=document.createElement('div');el.className='proposal';el.style.left=((w/2+p.x-c.x)/w*100)+'%';el.style.top=((h/2+p.y-c.y)/h*100)+'%';el.textContent=letter;document.getElementById('map').appendChild(el)}
+mark('m1','Школа № 5','1',44.831781,48.754139,-5,0);
+mark('m2','ФОК «Русь»','2',44.822156,48.756132,2,0);
+mark('m3','Остановка 37-й мкр.','3',44.824674,48.752860,4,0);
+mark('m4','Остановка у ФОК','4',44.822632,48.754663,4,0);
+mark('m5','МедЛАВТ','5',44.824181,48.753795,5,0);
+// Only existing, mapped services are overlaid; proposals are kept separate from the map.
+</script>
+</body></html>
