@@ -7,7 +7,7 @@
     "storefront": 22,
     "collection": 216,
     "files": 2364,
-    "totalBytes": 89552621,
+    "totalBytes": 89552005,
     "chunks": 540,
     "blockedFiles": 5
   },
@@ -7652,8 +7652,8 @@
       "play": "roxtown/",
       "cover": "roxtown/docs/screenshot.png",
       "dir": "roxtown",
-      "infoHash": "6501fb924e119bf4a5e508f98b4f505bbea724dbe38ca8765b919056e701a6df",
-      "totalSize": 3052748,
+      "infoHash": "ce676ca98ce5ba3b9fb8bdd6e64f5fea24415541bae0fe449b14ac50e5d12281",
+      "totalSize": 3052132,
       "chunkSize": 262144,
       "chunkCount": 12,
       "fileCount": 44,
@@ -7680,8 +7680,8 @@
         },
         {
           "path": "build-artifact.js",
-          "size": 2059,
-          "sha256": "7f4f5de62b07cf613adfd4f3e6270b3f3c9b59b9e24dc9710c8305689c6d204b"
+          "size": 1991,
+          "sha256": "34c8644daaadc49126ce3e703842d6fb0c7f9cf8cf60431306cca8561129641a"
         },
         {
           "path": "errlog.js",
@@ -7695,8 +7695,8 @@
         },
         {
           "path": "index.html",
-          "size": 78028,
-          "sha256": "fc95dbf003aa69cf7394569143c115e1b36fc6d63c980cec5577f40d8bebd2aa"
+          "size": 77960,
+          "sha256": "2ce77106e69172df8d48b67959c0ba81afeafb28be5592d62282637eaa2540a1"
         },
         {
           "path": "log-key.txt",
@@ -7715,8 +7715,8 @@
         },
         {
           "path": "public/client.js",
-          "size": 434325,
-          "sha256": "640f4334f03059519d8943ea5a35ab38e1055c15ccdf23788ec4f28bbb5da288"
+          "size": 433913,
+          "sha256": "619ab28151b95a8af738959e4df2d5eab367ec44e094a102088d8c5074987cc7"
         },
         {
           "path": "public/i18n.js",
@@ -7725,8 +7725,8 @@
         },
         {
           "path": "public/index.html",
-          "size": 77859,
-          "sha256": "4cf2cd7b6db6cf31b76d8ce28aaae3c94bc1c91458ca634da53c67cfbfcd9cab"
+          "size": 77791,
+          "sha256": "8eed89d303ace77ca607750add39d6ce887b7d4bcc1f68734a9afaaac05a4662"
         },
         {
           "path": "public/room.js",

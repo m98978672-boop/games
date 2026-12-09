@@ -31,7 +31,6 @@ const out = `<meta charset="utf-8">
 ${style}
 </style>
 ${body.trim()}
-<script src="https://telegram.org/js/telegram-web-app.js"></script>
 ${inlineVoiceAssets}
 ${js}
 `;

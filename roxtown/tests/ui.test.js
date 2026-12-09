@@ -181,11 +181,10 @@ assert.match(roomSource, /me\.story =/, 'the online room must restore story stat
 assert.match(roomSource, /S\.STORY\.statusFromCode/);
 assert.match(mainHtml, /id="mAnnouncer"/);
 assert.match(publicHtml, /id="mAnnouncer"/);
-assert.match(mainHtml, /telegram-web-app\.js/);
-assert.match(publicHtml, /telegram-web-app\.js/);
-assert.match(clientSource, /telegramApp\.ready\(\)/);
-assert.match(clientSource, /telegramApp\.expand\(\)/);
-assert.match(clientSource, /telegramUser\.first_name/);
+assert.doesNotMatch([mainHtml, publicHtml].join('\n'), /telegram-web-app[.]js/, 'Mini App launch must not load a remote Telegram SDK');
+assert.doesNotMatch(clientSource, /telegramApp|telegramUser|initDataUnsafe/, 'the client must not depend on Telegram profile metadata');
+assert.match(clientSource, /telegramLaunchParams\.has\('tgWebAppData'\)/, 'Telegram launch context should only tune fullscreen preference');
+assert.match(clientSource, /inTelegramWebApp \? 'win' : 'full'/, 'Telegram Mini Apps should not request a second fullscreen transition');
 assert.doesNotMatch(`${mainHtml}\n${publicHtml}\n${roomSource}`, /supabase-room|CC_SUPABASE_ROOM|cuhfnzgytndyntpbnbda/i);
 assert.equal(fs.existsSync(path.join(root, 'public/supabase-room.js')), false, 'no unapproved room adapter should remain');
 assert.match(roomSource, /window\.claude\.use\('room'\)/, 'artifact rooms must use the built-in artifact capability only');
@@ -206,6 +205,6 @@ assert.match(clientSource, /esc\(tr\('BOT'\)\)/, 'the HTML scoreboard bot label 
 assert.match(clientSource, /s = localizedText\(s\)/, 'canvas HUD strings should use the localization catalog');
 assert.match(clientSource, /requestFullscreen/);
 assert.match(fs.readFileSync(path.join(root, 'build-artifact.js'), 'utf8'), /public\/i18n\.js/);
-assert.match(fs.readFileSync(path.join(root, 'build-artifact.js'), 'utf8'), /telegram-web-app\.js/);
+assert.doesNotMatch(fs.readFileSync(path.join(root, 'build-artifact.js'), 'utf8'), /telegram-web-app[.]js/, 'the self-contained artifact must not load the Telegram SDK remotely');
 
 console.log(`RoxTown UI smoke test passed (${i18n.languages.length} locales, no Supabase room wiring).`);

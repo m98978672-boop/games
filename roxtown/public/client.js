@@ -50,16 +50,12 @@
   const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
   const tr = (s, vars) => window.CC_I18N ? window.CC_I18N.t(s, vars) : String(s);
   const localizedText = (s) => window.CC_I18N ? window.CC_I18N.text(s) : String(s);
-  const telegramApp = window.Telegram && window.Telegram.WebApp;
-  if (telegramApp) try {
-    telegramApp.ready(); telegramApp.expand();
-    telegramApp.setHeaderColor('#0e0b14'); telegramApp.setBackgroundColor('#0e0b14');
-  } catch {}
-  // Telegram's initDataUnsafe is only a display-name convenience; it is never treated as authenticated identity.
-  const telegramUser = telegramApp && telegramApp.initDataUnsafe && telegramApp.initDataUnsafe.user;
-  const telegramName = telegramUser ? [telegramUser.first_name, telegramUser.last_name].filter((part) => typeof part === 'string').join(' ').replace(/[^\p{L}\p{M}\p{N} _.!?'-]/gu, '').slice(0, 16) : '';
+  const telegramLaunchParams = new URLSearchParams(location.hash.slice(1));
+  const inTelegramWebApp = /Telegram/i.test(navigator.userAgent || '')
+    || telegramLaunchParams.has('tgWebAppData')
+    || telegramLaunchParams.has('tgWebAppVersion');
   const nameEl = document.getElementById('name');
-  nameEl.value = store.get('cc_name') || telegramName;
+  nameEl.value = store.get('cc_name') || '';
   // a colour of your own, picked at random each time you start
   let myColor = S.PLAYER_COLORS[Math.floor(Math.random() * S.PLAYER_COLORS.length)];
   const ctrlMode = 'tank'; // classic: Left/Right turn, Up walks forward
@@ -68,7 +64,7 @@
     if (ib && ke) ib.onclick = () => { ke.hidden = !ke.hidden; ib.textContent = tr('⌨ HOW TO PLAY ▸').replace('▸', ke.hidden ? '▸' : '▾'); ib.setAttribute('aria-expanded', String(!ke.hidden)); }; }
   // FULLSCREEN: request it directly from the player's click/tap (browsers reject scripted requests without a gesture).
   // Escape exits; optional keyboard locking is best-effort and never blocks fullscreen itself.
-  let fsMode = store.get('cc_fs') || (telegramApp ? 'win' : 'full');
+  let fsMode = store.get('cc_fs') || (inTelegramWebApp ? 'win' : 'full');
   if (fsMode !== 'full' && fsMode !== 'win') fsMode = 'full';
   const fsEl = document.getElementById('fssel');
   const fullElement = () => document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement || null;
