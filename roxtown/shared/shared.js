@@ -100,6 +100,39 @@
   S.CAR_COLORS = ['#c4302b', '#2f5fb3', '#e8e6df', '#26282b', '#3d8b45', '#e2b021', '#7b3fa0', '#e07126', '#9aa3ab', '#1f9a96', '#8a2d2d', '#5f7f3a'];
   S.PLAYER_COLORS = ['#e53935', '#1e88e5', '#43a047', '#fdd835', '#8e24aa', '#fb8c00', '#00acc1', '#f06292', '#eeeeee', '#6d4c41'];
   S.DISTRICTS = ['RUST QUARTER', 'LOW HOLLOW', 'NEON ROW', 'CANAL HEIGHTS', 'OLD DOCKS', 'BRICKWORKS', 'SAINT VALE', 'GLASS MILE', 'PALM CROSS', 'IRON YARDS', 'MIDTOWN', 'SOUTH BEND'];
+  // The same restrained, flat-shaded material palette is used by the city signs and the matching shop interiors.
+  S.STORE_TYPES = Object.freeze({
+    market: Object.freeze({ label: 'MARKET', color: '#e2b84e', symbol: 'M' }),
+    clinic: Object.freeze({ label: 'CLINIC', color: '#5fd0c2', symbol: '+' }),
+    armory: Object.freeze({ label: 'GUN SHOP', color: '#ef775d', symbol: 'A' }),
+    dealer: Object.freeze({ label: 'CAR DEALER', color: '#68aef2', symbol: 'V' }),
+    home: Object.freeze({ label: 'SAFEHOUSE', color: '#bc91e8', symbol: 'H' }),
+  });
+  S.STORE_CATALOG = Object.freeze({
+    market: Object.freeze([
+      Object.freeze({ name: 'SNACK', detail: 'RESTORE 25 HEALTH', price: 75, kind: 'heal', amount: 25, icon: '+' }),
+      Object.freeze({ name: 'MEDKIT', detail: 'RESTORE 70 HEALTH', price: 260, kind: 'heal', amount: 70, icon: '+' }),
+      Object.freeze({ name: 'ARMOUR PLATE', detail: 'ADD 40 ARMOUR', price: 220, kind: 'armour', amount: 40, icon: 'A' }),
+    ]),
+    clinic: Object.freeze([
+      Object.freeze({ name: 'FIRST AID KIT', detail: 'RESTORE FULL HEALTH', price: 360, kind: 'heal', amount: 100, icon: '+' }),
+      Object.freeze({ name: 'ARMOUR PLATE', detail: 'ADD 40 ARMOUR', price: 260, kind: 'armour', amount: 40, icon: 'A' }),
+    ]),
+    armory: Object.freeze([
+      Object.freeze({ name: 'PISTOL AMMO', detail: '80 ROUNDS', price: 180, kind: 'ammo', weapon: 0, amount: 80, icon: 'P' }),
+      Object.freeze({ name: 'DUAL PISTOLS', detail: '60 ROUNDS', price: 550, kind: 'ammo', weapon: 1, amount: 60, icon: '2' }),
+      Object.freeze({ name: 'MACHINE GUN', detail: '120 ROUNDS', price: 1000, kind: 'ammo', weapon: 2, amount: 120, icon: 'G' }),
+      Object.freeze({ name: 'SHOTGUN', detail: '32 SHELLS', price: 850, kind: 'ammo', weapon: 3, amount: 32, icon: 'S' }),
+    ]),
+    dealer: Object.freeze([
+      Object.freeze({ name: 'COUPE', detail: 'READY TO DRIVE', price: 1500, kind: 'car', car: 0, icon: 'C' }),
+      Object.freeze({ name: 'SPEEDSTER', detail: 'FAST CITY CAR', price: 3200, kind: 'car', car: 1, icon: 'S' }),
+      Object.freeze({ name: 'PICKUP', detail: 'UTILITY VEHICLE', price: 2500, kind: 'car', car: 4, icon: 'P' }),
+    ]),
+    home: Object.freeze([
+      Object.freeze({ name: 'APARTMENT', detail: 'OWN A SAFEHOUSE · RESPAWN HERE', price: 4500, kind: 'home', icon: 'H' }),
+    ]),
+  });
 
   // ---------------------------------------------------------------- map
   // o.size: 0 small, 1 medium, 2 large. o.islands: 0-2 areas cut off by rivers, reachable only over bridges
@@ -113,8 +146,8 @@
   // the JavaScript engine, so a server and a browser would build different cities from the same seed.
   S.shuffle = (a, R) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; };
   // Game code version warns clients when a server is running old logic; map version changes only when generation/layout changes.
-  S.VERSION = '2026.12.07t';
-  S.MAP_VERSION = '2026.12.07p';
+  S.VERSION = '2026.12.07u';
+  S.MAP_VERSION = '2026.12.07q';
   S.SEA = 15; // open sea plus the wooded/wetland fringe around the original city
   S.genMap = function (seed, o) {
     o = o || {};
@@ -656,6 +689,49 @@
     S.shuffle(safePool, S.rng((seed ^ 0x6f4a7c15) >>> 0));
     const safeIndex = safePool[0] ?? pave[0][1] * W + pave[0][0];
     const storySafehouse = { x: ((safeIndex % W) + 0.5) * TILE, y: (Math.floor(safeIndex / W) + 0.5) * TILE };
+    // A handful of low-rise storefronts and one home are reachable from their pavement doors. This uses its own
+    // random stream so adding interiors cannot reshuffle the existing city, traffic, pickups, or landmarks.
+    const storeEntrances = [], usedStoreBuildings = new Set((shops || []).map((shop) => shop.b));
+    for (let bi = 0; bi < buildings.length; bi++) {
+      const b = buildings[bi];
+      if (b.x > Hi || b.pad || b.lv > 3 || usedStoreBuildings.has(bi)) continue;
+      const spots = [];
+      for (let x = b.x; x < b.x + b.w; x++) { spots.push([x, b.y - 1, 0, 1]); spots.push([x, b.y + b.h, 0, -1]); }
+      for (let y = b.y; y < b.y + b.h; y++) { spots.push([b.x - 1, y, 1, 0]); spots.push([b.x + b.w, y, -1, 0]); }
+      for (const [x, y, wx, wy] of spots) {
+        if (get(x, y) !== T.PAVE || !walkReach[y * W + x] || get(x - wx, y - wy) !== T.ROAD
+          || get(x - wy, y + wx) === T.BUILD || get(x + wy, y - wx) === T.BUILD) continue;
+        storeEntrances.push({ b: bi, use: b.use, x, y, wx, wy });
+      }
+    }
+    const storeRng = S.rng((seed ^ 0x51f15e5d) >>> 0);
+    S.shuffle(storeEntrances, storeRng);
+    const stores = [];
+    for (const type of ['market', 'clinic', 'armory', 'dealer', 'home']) {
+      let options = storeEntrances.filter((entry) => !usedStoreBuildings.has(entry.b));
+      if (type === 'home') {
+        const residential = options.filter((entry) => entry.use === 'home');
+        if (residential.length) options = residential;
+      } else {
+        const commercial = options.filter((entry) => entry.use !== 'home');
+        if (commercial.length) options = commercial;
+      }
+      const ranked = options.map((entry, order) => {
+        const x = (entry.x + 0.5) * TILE, y = (entry.y + 0.5) * TILE;
+        const spacing = stores.length ? Math.min(...stores.map((store) => Math.hypot(store.x - x, store.y - y))) : Infinity;
+        return { entry, order, spacing };
+      }).sort((a, b) => b.spacing - a.spacing || a.order - b.order);
+      const chosen = ranked.find((candidate) => candidate.spacing >= 10 * TILE) || ranked[0];
+      if (!chosen) continue;
+      const entry = chosen.entry;
+      const store = {
+        id: stores.length, type, b: entry.b,
+        x: (entry.x + 0.5) * TILE + entry.wx * 14, y: (entry.y + 0.5) * TILE + entry.wy * 14,
+        dx: (entry.x + 0.5) * TILE + entry.wx * 32, dy: (entry.y + 0.5) * TILE + entry.wy * 32,
+        wx: entry.wx, wy: entry.wy,
+      };
+      stores.push(store); usedStoreBuildings.add(entry.b);
+    }
     function pickSpots(list, n, minD, random = R) {
       const out = [], pool = list.slice();
       for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
@@ -798,7 +874,7 @@
     }
     return {
       seed, size, islands, bridges, rail, bridgeRail, bridgeWater, ramps, riverEnds, riverEndAt: new Map(riverEnds.map((r) => [r.y * W + r.x, r.d])),
-      helipads, tramps, shops, race, boats, tankSpot, storySafehouse, treeGrid, rampAt: new Map(ramps.map((r) => [r.y * W + r.x, r.d])),
+      helipads, tramps, shops, stores, race, boats, tankSpot, storySafehouse, treeGrid, rampAt: new Map(ramps.map((r) => [r.y * W + r.x, r.d])),
       w: W, h: H, tiles, heights, buildings, trees, lots, spawns, pickupSpots, carSpots, cwSpots,
       roadCols, roadRows, districts: dn.slice(0, 9), cityBounds: { x0: L - 1, y0: L - 1, x1: Hi + 1, y1: Hi + 1 },
       mainland: { ...mainland, towns, gateY: mainlandGateY, bridgeTiles: MAINLAND_X - (Hi + 2), chunkSize: S.CHUNK_TILES },

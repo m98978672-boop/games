@@ -9,6 +9,7 @@
 <style>
   :root { --yel:#ffd21f; --red:#e3262c; --ink:#0b0b0d; --safe-top:env(safe-area-inset-top,0px); --safe-right:env(safe-area-inset-right,0px); --safe-bottom:env(safe-area-inset-bottom,0px); --safe-left:env(safe-area-inset-left,0px); }
   #engine-badge-host { display:none !important; }
+  .engine-status-bar { display:none !important; } /* fallback for an older cached bootstrap; the badge is disabled at its source below */
   html,body { margin:0; height:100%; min-height:100dvh; background:#000; overflow:hidden; font-family: Impact, 'Arial Black', 'Helvetica Neue', sans-serif; color:#fff; }
   canvas#game { position:fixed; inset:0; width:100%; height:100%; display:block; }
   #lobby { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; z-index:5;
@@ -332,6 +333,85 @@
     #weapon-button { width:min(184px,48vw); min-height:50px; padding:7px 9px; }
     #weapon-picker { top:calc(68px + var(--safe-top)); right:calc(8px + var(--safe-right)); max-height:calc(100dvh - 80px - var(--safe-top) - var(--safe-bottom)); padding:9px; }
   }
+  #store-interior { position:fixed; inset:0; z-index:90; display:grid; grid-template-columns:minmax(0,1fr) minmax(330px,420px); gap:clamp(10px,2vw,24px); padding:calc(18px + var(--safe-top)) calc(18px + var(--safe-right)) calc(18px + var(--safe-bottom)) calc(18px + var(--safe-left)); box-sizing:border-box; color:#e8edf2; background:radial-gradient(ellipse at 35% 28%,rgba(45,59,71,.78),rgba(3,6,10,.97) 72%); font-family:system-ui,sans-serif; }
+  #store-interior[hidden] { display:none !important; }
+  .store-interior-room { --store-accent:#e2b84e; position:relative; min-width:0; min-height:0; overflow:hidden; border:1px solid rgba(255,255,255,.18); border-radius:14px; background:#151b22; box-shadow:0 18px 60px rgba(0,0,0,.55); isolation:isolate; }
+  .store-room-wall { position:absolute; inset:0 0 31%; background:linear-gradient(180deg,#252c35 0%,#3b4148 72%,#272e36 100%); }
+  .store-room-wall::before { content:''; position:absolute; inset:0; opacity:.4; background:repeating-linear-gradient(0deg,transparent 0 29px,rgba(7,11,16,.45) 29px 31px),repeating-linear-gradient(90deg,transparent 0 74px,rgba(6,10,14,.36) 74px 77px); }
+  .store-room-wall::after { content:''; position:absolute; inset:0; background:radial-gradient(ellipse at 50% 20%,rgba(255,255,255,.11),transparent 58%); }
+  .store-room-floor { position:absolute; z-index:0; left:-5%; right:-5%; bottom:-14%; height:53%; transform:perspective(420px) rotateX(18deg); transform-origin:top center; border-top:3px solid rgba(255,255,255,.08); background:repeating-linear-gradient(90deg,#222831 0 62px,#2a3039 62px 64px),repeating-linear-gradient(0deg,transparent 0 38px,rgba(0,0,0,.18) 38px 40px); box-shadow:inset 0 28px 40px rgba(0,0,0,.3); }
+  .store-room-light { position:absolute; z-index:1; top:-18%; left:50%; width:min(52vw,600px); aspect-ratio:1; transform:translateX(-50%); pointer-events:none; background:radial-gradient(circle,rgba(255,244,211,.16),rgba(255,244,211,.03) 38%,transparent 69%); }
+  .store-room-window { position:absolute; z-index:2; top:17%; right:10%; width:22%; height:25%; border:7px solid #171d24; border-radius:3px; background:linear-gradient(145deg,#668397,#324b5e 55%,#1e303d); box-shadow:0 0 0 2px rgba(255,255,255,.16),inset 0 0 24px rgba(0,0,0,.5); }
+  .store-room-window::before,.store-room-window::after { content:''; position:absolute; background:rgba(8,14,20,.76); }
+  .store-room-window::before { top:0; bottom:0; left:48%; width:4px; }
+  .store-room-window::after { left:0; right:0; top:48%; height:4px; }
+  .store-room-sign { position:absolute; z-index:5; top:9%; left:8%; display:flex; align-items:center; gap:10px; padding:8px 12px; border:1px solid color-mix(in srgb,var(--store-accent) 75%,#fff 25%); border-radius:7px; background:rgba(7,11,16,.9); box-shadow:0 5px 18px rgba(0,0,0,.4),0 0 16px color-mix(in srgb,var(--store-accent) 25%,transparent); }
+  .store-room-sign i { display:grid; width:28px; height:28px; place-items:center; border-radius:5px; background:var(--store-accent); color:#101419; font:900 16px Impact,'Arial Black',sans-serif; font-style:normal; }
+  .store-room-sign span { color:#fff; font:900 12px system-ui,sans-serif; letter-spacing:.13em; text-shadow:0 2px 4px #000; }
+  .store-room-shelf { position:absolute; z-index:3; top:42%; width:25%; height:29%; border:3px solid #171c22; border-bottom-width:5px; background:repeating-linear-gradient(0deg,rgba(10,14,19,.94) 0 8px,rgba(98,108,115,.8) 8px 11px,rgba(20,25,31,.97) 11px 33px); box-shadow:6px 8px 0 rgba(0,0,0,.34); }
+  .store-room-shelf.left { left:9%; }
+  .store-room-shelf.right { right:9%; top:48%; transform:scale(.84); transform-origin:top right; }
+  .store-room-shelf i { position:relative; display:inline-block; width:15%; height:23%; margin:5% 3% 0; border:1px solid rgba(255,255,255,.34); border-radius:2px 2px 1px 1px; background:var(--store-accent); box-shadow:inset 0 3px rgba(255,255,255,.24),0 3px 3px rgba(0,0,0,.5); }
+  .store-room-shelf i:nth-child(3n) { height:28%; background:#b45d47; }
+  .store-room-shelf i:nth-child(3n + 1) { background:#657b92; }
+  .store-room-counter { position:absolute; z-index:4; right:22%; bottom:20%; width:42%; height:18%; border:2px solid #11171d; border-radius:4px 4px 2px 2px; background:linear-gradient(180deg,#68717a 0%,#363e47 24%,#242a31 25%,#11161c 100%); box-shadow:8px 12px 0 rgba(0,0,0,.38); }
+  .store-room-counter::before { content:''; position:absolute; left:8%; right:8%; top:-18%; height:20%; border:2px solid #171c22; border-radius:3px; background:linear-gradient(180deg,#9ba4a8,#434c54); }
+  .store-room-counter::after { content:''; position:absolute; right:12%; top:-31%; width:16%; height:18%; border:2px solid #11171d; border-radius:3px; background:linear-gradient(135deg,#263b47,#121a20); box-shadow:0 0 10px color-mix(in srgb,var(--store-accent) 50%,transparent); }
+  .store-room-door { position:absolute; z-index:2; left:43%; top:33%; width:13%; height:38%; border:5px solid #141a20; background:linear-gradient(90deg,#17212a,#36424b 50%,#17212a); box-shadow:inset 0 0 0 2px rgba(255,255,255,.1),8px 8px 0 rgba(0,0,0,.23); }
+  .store-room-door::after { content:''; position:absolute; right:12%; top:50%; width:5px; height:5px; border-radius:50%; background:var(--store-accent); box-shadow:0 0 8px var(--store-accent); }
+  .store-room-caption { position:absolute; z-index:6; left:12px; bottom:12px; padding:6px 9px; border:1px solid rgba(255,255,255,.12); border-radius:5px; background:rgba(5,8,12,.76); color:#aeb7c1; font:700 9px system-ui,sans-serif; letter-spacing:.16em; }
+  .store-panel { display:flex; min-height:0; flex-direction:column; gap:12px; padding:16px; overflow:hidden; border:1px solid rgba(255,255,255,.16); border-radius:14px; background:rgba(10,14,20,.98); box-shadow:0 18px 60px rgba(0,0,0,.65); }
+  .store-panel-head { display:grid; grid-template-columns:minmax(0,1fr) 42px; align-items:center; gap:10px; padding-bottom:12px; border-bottom:1px solid #29333e; }
+  .store-brand { margin:0 0 5px; color:var(--store-accent); font:800 9px system-ui,sans-serif; letter-spacing:.2em; }
+  .store-panel-head h2 { margin:0; color:#f4f6f8; font:900 clamp(20px,2.4vw,27px)/1 Impact,'Arial Black',sans-serif; letter-spacing:.07em; }
+  #store-close { width:40px; height:40px; padding:0; border:1px solid #46515e; border-radius:8px; background:#171e27; color:#fff; font:23px/1 system-ui,sans-serif; cursor:pointer; }
+  #store-close:hover,#store-close:focus-visible { border-color:var(--store-accent); outline:2px solid color-mix(in srgb,var(--store-accent) 35%,transparent); }
+  .store-wallet { display:flex; min-height:56px; align-items:center; justify-content:space-between; gap:10px; padding:8px 11px; border:1px solid #2b3540; border-radius:8px; background:linear-gradient(120deg,rgba(255,210,31,.09),rgba(19,25,32,.86) 62%); }
+  .store-wallet-label { display:block; margin-bottom:2px; color:#98a4af; font:800 9px system-ui,sans-serif; letter-spacing:.16em; }
+  #store-cash { color:#ffd21f; font:900 20px/1 Impact,'Arial Black',sans-serif; font-variant-numeric:tabular-nums; }
+  #store-status { max-width:54%; margin:0; color:#a9b4bf; font:700 10px/1.3 system-ui,sans-serif; text-align:right; }
+  .store-items { display:flex; min-height:0; flex:1; flex-direction:column; gap:8px; overflow:auto; overscroll-behavior:contain; padding:1px 3px 1px 1px; }
+  .store-item { display:grid; grid-template-columns:42px minmax(0,1fr) auto; align-items:center; gap:10px; min-height:64px; padding:8px; border:1px solid #2d3742; border-radius:9px; background:linear-gradient(120deg,#19212a,#11171e); transition:border-color .14s,transform .14s,background .14s; }
+  .store-item:hover { border-color:color-mix(in srgb,var(--store-accent) 68%,#536070); transform:translateY(-1px); background:linear-gradient(120deg,#202a35,#121922); }
+  .store-item-icon { display:grid; width:40px; height:40px; place-items:center; border:1px solid color-mix(in srgb,var(--store-accent) 62%,#25303b); border-radius:8px; background:color-mix(in srgb,var(--store-accent) 13%,#111821); color:var(--store-accent); font:900 17px Impact,'Arial Black',sans-serif; box-shadow:inset 0 1px rgba(255,255,255,.14); }
+  .store-item-copy { min-width:0; }
+  .store-item-name { display:block; overflow:hidden; color:#f3f5f7; font:900 11px/1.2 system-ui,sans-serif; letter-spacing:.04em; text-overflow:ellipsis; white-space:nowrap; }
+  .store-item-detail { display:block; margin-top:4px; color:#909da9; font:600 9px/1.25 system-ui,sans-serif; }
+  .store-item-buy { display:flex; align-items:flex-end; flex-direction:column; gap:5px; }
+  .store-item-price { color:#ffe087; font:800 11px system-ui,sans-serif; white-space:nowrap; }
+  .store-item-buy button { min-width:62px; min-height:30px; padding:5px 8px; border:1px solid color-mix(in srgb,var(--store-accent) 75%,#fff 25%); border-radius:6px; background:var(--store-accent); color:#101419; font:900 9px system-ui,sans-serif; letter-spacing:.08em; cursor:pointer; }
+  .store-item-buy button:hover:not(:disabled),.store-item-buy button:focus-visible { outline:2px solid #fff; outline-offset:2px; filter:brightness(1.12); }
+  .store-item-buy button:disabled { border-color:#3c4651; background:#343b43; color:#929ba4; cursor:default; opacity:.75; }
+  .store-panel-foot { display:flex; align-items:center; justify-content:space-between; gap:8px; padding-top:10px; border-top:1px solid #29333e; }
+  #store-hint { margin:0; color:#778491; font:700 9px/1.35 system-ui,sans-serif; letter-spacing:.06em; }
+  #store-leave { flex:none; min-height:38px; padding:8px 14px; border:1px solid #4b5663; border-radius:7px; background:#1b232c; color:#eef1f4; font:800 10px system-ui,sans-serif; letter-spacing:.09em; cursor:pointer; }
+  #store-leave:hover,#store-leave:focus-visible { border-color:var(--store-accent); outline:2px solid color-mix(in srgb,var(--store-accent) 30%,transparent); }
+  @media (max-width:760px) {
+    #store-interior { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(160px,31dvh) minmax(0,1fr); gap:8px; padding:calc(7px + var(--safe-top)) calc(7px + var(--safe-right)) calc(7px + var(--safe-bottom)) calc(7px + var(--safe-left)); }
+    .store-interior-room { border-radius:10px; }
+    .store-room-shelf { top:37%; height:40%; }
+    .store-room-shelf.right { top:42%; }
+    .store-room-counter { right:22%; bottom:17%; height:20%; }
+    .store-panel { gap:8px; padding:10px; border-radius:10px; }
+    .store-panel-head { padding-bottom:8px; }
+    .store-panel-head h2 { font-size:21px; }
+    .store-wallet { min-height:48px; }
+    #store-cash { font-size:18px; }
+    .store-item { min-height:58px; gap:8px; padding:6px; }
+    .store-item-icon { width:36px; height:36px; }
+    .store-item-name { font-size:10px; }
+    .store-item-detail { font-size:8px; }
+    .store-item-buy button { min-width:56px; min-height:28px; padding:4px 6px; }
+  }
+  @media (max-height:460px) and (min-width:761px) {
+    #store-interior { padding-top:calc(8px + var(--safe-top)); padding-bottom:calc(8px + var(--safe-bottom)); }
+    .store-panel { gap:6px; padding:9px; }
+    .store-panel-head { padding-bottom:6px; }
+    .store-wallet { min-height:42px; }
+    .store-item { min-height:52px; padding:5px; }
+    .store-item-icon { width:32px; height:32px; }
+    .store-panel-foot { padding-top:5px; }
+  }
   #story-cinema { position:fixed; inset:0; z-index:75; display:flex; align-items:center; justify-content:center; overflow:hidden; color:#fff; background:#03040a; font-family:system-ui,sans-serif; }
   #story-cinema[hidden] { display:none !important; }
   #story-cinema.show { display:flex; }
@@ -430,6 +510,25 @@
     <p id="city-map-hint">G / ESC TO CLOSE THE MAP</p>
   </section>
 </div>
+<section id="store-interior" hidden role="dialog" aria-modal="true" aria-labelledby="store-title">
+  <div id="store-room" class="store-interior-room" aria-hidden="true">
+    <div class="store-room-wall"></div><div class="store-room-floor"></div><div class="store-room-light"></div>
+    <div class="store-room-window"></div><div class="store-room-door"></div>
+    <div class="store-room-sign"><i id="store-room-mark">M</i><span id="store-room-sign-label">MARKET</span></div>
+    <div class="store-room-shelf left"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="store-room-shelf right"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="store-room-counter"></div><div id="store-room-caption" class="store-room-caption">ROXTOWN · INTERIOR</div>
+  </div>
+  <section class="store-panel" aria-label="STORE" data-i18n-aria="STORE">
+    <header class="store-panel-head">
+      <div><p class="store-brand">ROXTOWN · STREET TRADE</p><h2 id="store-title">MARKET</h2></div>
+      <button id="store-close" type="button" aria-label="CLOSE" data-i18n-aria="CLOSE">×</button>
+    </header>
+    <div class="store-wallet"><div><span class="store-wallet-label">CASH</span><strong id="store-cash">₽ 1 800</strong></div><p id="store-status" role="status" aria-live="polite"></p></div>
+    <div id="store-items" class="store-items" role="list"></div>
+    <footer class="store-panel-foot"><p id="store-hint">PRESS ENTER OR ESC TO LEAVE</p><button id="store-leave" type="button">LEAVE</button></footer>
+  </section>
+</section>
 <div id="story-cinema" hidden role="dialog" aria-modal="true" aria-live="polite" aria-label="RoxTown story introduction">
   <div class="story-bg" aria-hidden="true">
     <div class="story-glow"></div><div class="story-skyline far"></div><div class="story-windows"></div><div class="story-skyline near"></div>
@@ -593,7 +692,7 @@
       <label class="fsl" for="uilang">UI LANGUAGE</label>
       <select id="uilang" aria-label="UI language" data-i18n-aria="UI LANGUAGE" data-i18n-ignore></select>
       <button id="copyinvite" class="infobtn">Copy invite link</button>
-      <span class="credit">Voices: original English + Russian AI dub · v<span id="ver">2026.12.07t</span></span>
+      <span class="credit">Voices: original English + Russian AI dub · v<span id="ver">2026.12.07u</span></span>
     </div>
     <div class="keys" id="keys" hidden>
       <b>Arrows</b> move / drive · <b>Ctrl</b> fire · <b>Space</b> jump, or handbrake in a car<br>
@@ -694,18 +793,18 @@
   <p class="chat-hint">Enter to send · Esc to close</p>
 </section>
 <div id="touch"></div>
-<div id="engine-badge-host" class="engine-hud-slot" data-engine-badge></div>
+<div id="engine-badge-host" class="engine-hud-slot" data-engine-badge data-engine-badge-disabled></div>
 <script>window.CC_SERVER_TRANSPORT = false;</script>
-<script src="voices.js?v=2026.12.07t"></script>
-<script src="voices-ru.js?v=2026.12.07t"></script>
-<script src="i18n.js?v=2026.12.07t"></script>
-<script src="../shared/shared.js?v=2026.12.07t"></script>
-<script src="../shared/story.js?v=2026.12.07t"></script>
-<script src="../shared/fight.js?v=2026.12.07t"></script>
-<script src="../shared/game.js?v=2026.12.07t"></script>
-<script src="../shared/world-transfer.js?v=2026.12.07t"></script>
-<script src="room.js?v=2026.12.07t"></script>
-<script src="client.js?v=2026.12.07t"></script>
+<script src="voices.js?v=2026.12.07u"></script>
+<script src="voices-ru.js?v=2026.12.07u"></script>
+<script src="i18n.js?v=2026.12.07u"></script>
+<script src="../shared/shared.js?v=2026.12.07u"></script>
+<script src="../shared/story.js?v=2026.12.07u"></script>
+<script src="../shared/fight.js?v=2026.12.07u"></script>
+<script src="../shared/game.js?v=2026.12.07u"></script>
+<script src="../shared/world-transfer.js?v=2026.12.07u"></script>
+<script src="room.js?v=2026.12.07u"></script>
+<script src="client.js?v=2026.12.07u"></script>
 <script src="../shared/engine-bootstrap.js" defer></script>
 </body>
 </html>
