@@ -36,7 +36,8 @@ const CHUNK_SIZE = 256 * 1024;
 // Файлы, которые не нужны внутри раздачи игры (ломают запуск после распаковки
 // или являются служебными для репозитория, но не для игры).
 const EXCLUDE_DIRS = new Set(['.git', 'node_modules', '.arena', 'dist', 'build', 'out', 'target', '.cache']);
-const EXCLUDE_FILE_RE = /(^|\/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|\.env(\..*)?|manifest\.json)$/i;
+// Runtime server logs are ignored local state, not distributable game content.
+const EXCLUDE_FILE_RE = /(^|\/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|\.env(\..*)?|manifest\.json|errors\.log|plays\.log)$/i;
 // Раздача — это ИГРА, а не git-копия папки: тяжёлые скриншоты документации,
 // тесты и служебные файлы репозитория игре для запуска не нужны. Это не
 // «плохие файлы» (их автоочистка не трогает), а просто лишний вес — поэтому

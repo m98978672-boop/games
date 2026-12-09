@@ -111,7 +111,9 @@ function accessibleFrom(m, start) {
   return seen;
 }
 function assertRoadGridGaps(map) {
-  const lo = 4 + S.SEA, hi = map.w - 5 - S.SEA;
+  const lo = map.cityBounds.x0 + 1, hi = map.cityBounds.x1 - 1;
+  const cityRows = [...map.roadRows].filter((y) => y >= lo && y <= hi + 1);
+  const cityCols = [...map.roadCols].filter((x) => x >= lo && x <= hi + 1);
   const checkRuns = (lines, axis) => {
     for (const fixed of lines) {
       const getTile = (n) => axis === 'row' ? S.tile(map, n, fixed) : S.tile(map, fixed, n);
@@ -135,16 +137,16 @@ function assertRoadGridGaps(map) {
       }
     }
   };
-  for (const y of map.roadRows) for (let x = lo; x <= hi; x++) {
+  for (const y of cityRows) for (let x = lo; x <= hi; x++) {
     const tile = S.tile(map, x, y);
-    assert.ok(tile === T.ROAD || tile === T.WATER, 'street rows contain only road or deliberate canal water');
+    assert.ok(tile === T.ROAD || tile === T.WATER, 'city street rows contain only road or deliberate canal water');
   }
-  for (const x of map.roadCols) for (let y = lo; y <= hi; y++) {
+  for (const x of cityCols) for (let y = lo; y <= hi; y++) {
     const tile = S.tile(map, x, y);
-    assert.ok(tile === T.ROAD || tile === T.WATER, 'street columns contain only road or deliberate canal water');
+    assert.ok(tile === T.ROAD || tile === T.WATER, 'city street columns contain only road or deliberate canal water');
   }
-  checkRuns(map.roadRows, 'row');
-  checkRuns(map.roadCols, 'column');
+  checkRuns(cityRows, 'row');
+  checkRuns(cityCols, 'column');
 }
 let sawRiverEnd = false;
 for (let size = 0; size < 3; size++) for (let islands = 0; islands < 3; islands++) for (let seed = 1; seed <= 20; seed++) {
@@ -156,7 +158,7 @@ for (let size = 0; size < 3; size++) for (let islands = 0; islands < 3; islands+
   if (islands > 1) {
     const mainRiverX = map.bridges.find((bridge) => !bridge.v)?.x;
     assert.notEqual(mainRiverX, undefined, 'the main river should have at least one bridge');
-    const cityLo = 4 + S.SEA, cityHi = map.w - 5 - S.SEA;
+    const cityLo = map.cityBounds.y0 + 1, cityHi = map.cityBounds.y1 - 1;
     const sideRiverRows = [];
     for (let y = cityLo; y <= cityHi; y++) {
       if (S.tile(map, mainRiverX - 1, y) === T.WATER && S.tile(map, mainRiverX - 2, y) === T.WATER) sideRiverRows.push(y);
