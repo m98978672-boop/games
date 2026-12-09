@@ -165,6 +165,7 @@ const I18N = (() => {
     ['normal supply', 'обычные запасы', 'звичайні запаси', 'звычайныя запасы', 'normalne zapasy', 'běžné zásoby', 'bežné zásoby', 'нормални запаси', 'уобичајено снабдевање', 'uobičajeno snabdevanje', 'uobičajena opskrba', 'uobičajeno snabdijevanje', 'običajna oskrba', 'нормални залихи'],
     ['well stocked', 'запасы пополнены', 'запаси поповнені', 'запасы папоўненыя', 'dobrze zaopatrzone', 'dobře zásobeno', 'dobre zásobené', 'добре заредено', 'добро снабдевено', 'dobro snabdeveno', 'dobro opskrbljeno', 'dobro snabdjeveno', 'dobro založeno', 'добро снабдено'],
     ['Fuel', 'Топливо', 'Паливо', 'Паліва', 'Paliwo', 'Palivo', 'Palivo', 'Гориво', 'Гориво', 'Gorivo', 'Gorivo', 'Gorivo', 'Gorivo', 'Гориво'],
+    ['TANK', 'БАК', 'БАК', 'БАК', 'BAK', 'NÁDRŽ', 'NÁDRŽ', 'БАК', 'РЕЗ.', 'REZ.', 'REZ.', 'REZ.', 'REZ.', 'РЕЗ.'],
     ['Bank', 'Банк', 'Банк', 'Банк', 'Bank', 'Banka', 'Banka', 'Банка', 'Банка', 'Banka', 'Banka', 'Banka', 'Banka', 'Банка'],
     ['Lift & tire size', 'Лифт и размер шин', 'Ліфт і розмір шин', 'Ліфт і памер шын', 'Lift i rozmiar opon', 'Zdvih a rozměr pneumatik', 'Zdvih a rozmer pneumatík', 'Повдигане и размер на гумите', 'Подизање и величина гума', 'Podizanje i veličina guma', 'Podizanje i veličina guma', 'Podizanje i veličina guma', 'Dvig in velikost pnevmatik', 'Подигнување и големина на гумите'],
     ['Springs', 'Пружины', 'Пружини', 'Пружыны', 'Sprężyny', 'Pružiny', 'Pružiny', 'Пружини', 'Опруге', 'Opruge', 'Opruge', 'Opruge', 'Vzmeti', 'Пружини'],
@@ -742,10 +743,10 @@ const I18N = (() => {
   // falls back to English for the visible menus, map, garage, jobs, events or results.
   const russianRows = [
     // Short labels, units and compact instrument-panel text.
-    ['LOADING', 'ЗАГРУЗКА'], ['TEMP', 'ТЕМП'], ['HOLD', 'УДЕРЖ'], ['HOT', 'ЖАР'], ['AIR', 'ВОЗД'], ['AWD', '4×4'], ['Snow', 'Снег'], ['Stiffer', 'Жёстче'],
+    ['LOADING', 'ЗАГРУЗКА'], ['TEMP', 'ТЕМП'], ['HOLD', 'УД.'], ['HOT', 'ЖАР'], ['AIR', 'ВОЗД'], ['AWD', '4×4'], ['Snow', 'Снег'], ['Stiffer', 'Жёстче'],
     ['RPM ×100', 'ОБ/МИН ×100'], ['km/h', 'км/ч'], ['km', 'км'], ['rpm', 'об/мин'],
     ['FOR SALE', 'В ПРОДАЖЕ'], ['DISTRICT SAVINGS DESK', 'РАЙОННАЯ СБЕРКАССА'], ['PAY IT BACK', 'ПОГАШЕНИЕ ДОЛГА'],
-    ['BORROW', 'КРЕДИТ'], ['TANK', 'БАК'], ['PUMP', 'ЗАПРАВКА'], ['NEAREST', 'БЛИЖАЙШИЕ'], ['PUMPS', 'ЗАПРАВКИ'],
+    ['BORROW', 'КРЕДИТ'], ['PUMP', 'ЗАПРАВКА'], ['NEAREST', 'БЛИЖАЙШИЕ'], ['PUMPS', 'ЗАПРАВКИ'],
     ['Makes', 'Производит'], ['Needs', 'Нужно'], ['Workshop', 'Мастерская'], ['Fuel', 'Топливо'], ['Roads', 'Дороги'],
     ['Altitude', 'Высота'], ['Parked here', 'Припарковано здесь'], ['shortest', 'короче'], ['Services:', 'Услуги:'],
     ['English', 'English'], ['Shorter', 'Короче'], ['Services', 'Услуги'], ['Jobs here', 'Работа здесь'],

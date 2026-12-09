@@ -17,6 +17,16 @@ const sleepFrame = page => page.evaluate(() => new Promise(resolve => requestAni
     const page = await browser.newPage();
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
+    await page.evaluateOnNewDocument(() => {
+      const native = CanvasRenderingContext2D.prototype.fillText;
+      CanvasRenderingContext2D.prototype.fillText = function (text, x, y, ...args) {
+        if (this.canvas && this.canvas.id === 'gc') {
+          const label = String(text);
+          (window.__gcTextCalls || (window.__gcTextCalls = [])).push({ text: label, x, y, width: this.measureText(label).width, align: this.textAlign });
+        }
+        return native.call(this, text, x, y, ...args);
+      };
+    });
     await page.setViewport({ width: 667, height: 375, deviceScaleFactor: 2, isMobile: true, hasTouch: true, isLandscape: true });
     await page.goto('file://' + path.join(__dirname, '..', 'dist', 'index.html'));
     await page.waitForFunction(() => window.__game && window.__game.hud && window.__z);
@@ -47,6 +57,27 @@ const sleepFrame = page => page.evaluate(() => new Promise(resolve => requestAni
         });
       });
       assert.deepEqual(bad, [], `${locale}/${screen}: every visible button label must stay inside its button`);
+    };
+    const auditCluster = async locale => {
+      const layout = await page.evaluate(() => {
+        window.__gcTextCalls = [];
+        __game.hud.drawGauges(__game.truck);
+        const canvas = __game.hud.gc;
+        return { width: canvas.width, height: canvas.height, calls: window.__gcTextCalls };
+      });
+      const u = layout.height / 100, barLabels = layout.calls.filter(call => call.align === 'left');
+      assert.equal(barLabels.length, 2, `${locale}/dashboard: both compact gauge labels are drawn`);
+      for (const label of barLabels) {
+        const value = layout.calls.find(call => call.align === 'right' && Math.abs(call.y - label.y) < 0.01);
+        assert.ok(value, `${locale}/dashboard: gauge value shares a row with ${label.text}`);
+        const gap = value.x - value.width - label.x - label.width;
+        assert.ok(gap >= 3 * u - 1, `${locale}/dashboard: ${label.text} and its value do not collide`);
+      }
+      const lampY = layout.height * 0.875 + 0.4 * u;
+      const lamps = layout.calls.filter(call => call.align === 'center' && Math.abs(call.y - lampY) < 0.01);
+      assert.equal(lamps.length, 4, `${locale}/dashboard: all warning lamps are labelled`);
+      const maxLampWidth = layout.width * 0.2 * 1.3 / 4 * 0.86 - 2 * u;
+      for (const lamp of lamps) assert.ok(lamp.width <= maxLampWidth + 0.5, `${locale}/dashboard: ${lamp.text} stays inside its indicator`);
     };
 
     for (const locale of locales) {
@@ -81,6 +112,7 @@ const sleepFrame = page => page.evaluate(() => new Promise(resolve => requestAni
         if (__game.trip.pending) __game.hud.showFork(__game.junctionCard(__game.trip.pending));
       });
       await audit(locale, 'drive');
+      await auditCluster(locale);
       await page.evaluate(() => __game.pause());
       await audit(locale, 'pause');
       await page.evaluate(() => __game.hud.showResults({ title: 'Delivered!', pay: [], rows: [], total: 0, ok: true }));
@@ -92,7 +124,7 @@ const sleepFrame = page => page.evaluate(() => new Promise(resolve => requestAni
     }
 
     assert.deepEqual(errors, [], 'no browser exceptions occur while switching locales and screens');
-    console.log(`Button text fits its controls on title, settings, garage, jobs, drive, pause, results and map screens in all ${locales.length} locales at 667×375.`);
+    console.log(`Button labels and instrument text fit at 667×375 on title, settings, garage, jobs, drive, pause, results and map screens in all ${locales.length} locales.`);
   } finally {
     await browser.close();
   }

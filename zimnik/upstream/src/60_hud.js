@@ -181,21 +181,35 @@ gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1
     ctx.fillText(gtxt, cx, gy + gh / 2 + u);
     const bar = (y, label, v, col, txt) => {
       const bx = cx - gw * 0.62, bw = gw * 1.24, bh = 7 * u;
-      ctx.font = '600 ' + (8.5 * u).toFixed(1) + 'px "Barlow Condensed",sans-serif'; ctx.fillStyle = '#d9d1c1'; ctx.textAlign = 'left'; ctx.fillText(label, bx, y - 5.5 * u);
+      const visibleLabel = I18N.translate(label), visibleValue = I18N.translate(txt), maxTextWidth = bw - 3 * u;
+      let fontSize = 8.5 * u;
+      while (fontSize > 4.5 * u) {
+        ctx.font = '600 ' + fontSize.toFixed(1) + 'px "Barlow Condensed",sans-serif';
+        if (ctx.measureText(visibleLabel).width + ctx.measureText(visibleValue).width <= maxTextWidth) break;
+        fontSize = Math.max(4.5 * u, fontSize - 0.25 * u);
+      }
+      ctx.font = '600 ' + fontSize.toFixed(1) + 'px "Barlow Condensed",sans-serif'; ctx.fillStyle = '#d9d1c1'; ctx.textAlign = 'left'; ctx.fillText(label, bx, y - 5.5 * u);
       ctx.textAlign = 'right'; ctx.fillText(txt, bx + bw, y - 5.5 * u);
       this.rrect(ctx, bx, y, bw, bh, 2 * u); ctx.fillStyle = '#1c1a17'; ctx.fill();
       this.rrect(ctx, bx, y, bw * clamp(v, 0, 1), bh, 2 * u); ctx.fillStyle = col; ctx.fill();
       this.rrect(ctx, bx, y, bw, bh, 2 * u); ctx.lineWidth = 1.6 * u; ctx.strokeStyle = '#141210'; ctx.stroke();
     };
-    bar(h * 0.5, 'FUEL', tr.fuel / tr.tank, tr.fuel < 15 ? '#e0583c' : '#e9b949', Math.round(tr.fuel) + ' L');
+    bar(h * 0.5, 'TANK', tr.fuel / tr.tank, tr.fuel < 15 ? '#e0583c' : '#e9b949', Math.round(tr.fuel) + ' L');
     bar(h * 0.69, 'TEMP', (tr.temp - 30) / 85, tr.temp > 104 ? '#e0583c' : tr.temp < 60 ? '#7fb4d8' : '#a8d07a', Math.round(tr.temp) + '°');
     const blink = Date.now() % 600 < 380;
     const lamps = [['CTIS', tr.ctisDir !== 0 && blink, '#7fd0f0'], ['HOLD', tr.holding, '#e0583c'], ['HOT', tr.temp > 104, '#e0583c'], ['AIR', tr.intake > 0.35, '#f0ad3a']];
     // warning lamps as small pills that light up, so the labels never run into each other
     const span = gw * 1.3, lw = span / lamps.length, ph = 9.5 * u, py = h * 0.875 - ph / 2;
-    ctx.font = '700 ' + (6.9 * u).toFixed(1) + 'px "Barlow Condensed",sans-serif'; ctx.textAlign = 'center';
+    ctx.textAlign = 'center';
     lamps.forEach((l, i) => {
-      const px = cx - span / 2 + lw * i + lw * 0.07, pw = lw * 0.86;
+      const px = cx - span / 2 + lw * i + lw * 0.07, pw = lw * 0.86, label = I18N.translate(l[0]), maxLabelWidth = pw - 2 * u;
+      let fontSize = 6.9 * u;
+      while (fontSize > 3.5 * u) {
+        ctx.font = '700 ' + fontSize.toFixed(1) + 'px "Barlow Condensed",sans-serif';
+        if (ctx.measureText(label).width <= maxLabelWidth) break;
+        fontSize = Math.max(3.5 * u, fontSize - 0.25 * u);
+      }
+      ctx.font = '700 ' + fontSize.toFixed(1) + 'px "Barlow Condensed",sans-serif';
       this.rrect(ctx, px, py, pw, ph, 2.5 * u); ctx.fillStyle = l[1] ? l[2] : '#1c1a17'; ctx.fill();
       ctx.lineWidth = 1.2 * u; ctx.strokeStyle = '#141210'; ctx.stroke();
       ctx.fillStyle = l[1] ? '#1a1612' : '#5a544a'; ctx.fillText(l[0], px + pw / 2, py + ph / 2 + 0.4 * u);
