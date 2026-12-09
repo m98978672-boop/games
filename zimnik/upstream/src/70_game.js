@@ -482,7 +482,7 @@ class Game {
       const hasFuelStop = stops.some(id => PUMPS[id] && PUMPS[id][type]);
       const fuelWarn = fuelNeed > Math.round(this.truck.fuel) && !hasFuelStop ? 'fuel short by about ' + (fuelNeed - Math.round(this.truck.fuel)) + ' L' : '';
       const routeWarn = [warn(E), fuelWarn].filter(Boolean).join(' · ');
-      return { id: o.edge, name: E.name, toward: 'to ' + NODES[o.other].name, km: T.dest ? km(o.d) + ' km to ' + NODES[T.dest].name : km(E.len) + ' km', traits: E.traits || '', warn: routeWarn, secret: !!E.secret, best: i === 0 && !!T.dest, target: !!o.towards,
+      return { id: o.edge, name: E.name, toward: 'to ' + NODES[o.other].name, km: T.dest ? km(o.d) + ' km · ' + NODES[T.dest].name : km(E.len) + ' km', traits: E.traits || '', warn: routeWarn, secret: !!E.secret, best: i === 0 && !!T.dest, target: !!o.towards,
         fuel: T.dest ? 'Fuel est. ' + fuelNeed + ' L · ' + Math.round(this.truck.fuel) + ' L aboard' : '', service: service.join(' → '),
         targetText: this.job && this.job.kind === 'recover' ? 'your ' + TRUCKS[this.job.truck].name.split(' ')[0] + ' is this way' : 'the stranded truck is this way' };
     });
@@ -805,6 +805,7 @@ class Game {
       this.stepSim(this.sim, dt, FORK_BRAKE, 'acc');
       if (Math.abs(this.truck.vF) < 0.4) {
         this.forkHold = true;
+        this.hud.setForkWaiting(true);
         if (!pu.shown) { pu.shown = true; this.hud.showFork(this.junctionCard(pu)); pu.opts.forEach((o, i) => setTimeout(() => edgePiece(o.edge), 120 + i * 90)); }
         this.hud.toast('Stopped at the junction — pick your road', '', 3);
         return;
