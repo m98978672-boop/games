@@ -132,14 +132,18 @@ h1, h2, h3 { color: #fff; margin: 0; }
 /* Карточка-капсула */
 .capsule {
   background: var(--panel); border: 1px solid var(--line-soft); border-radius: 4px; overflow: hidden;
-  text-decoration: none; color: var(--text); transition: transform .18s, box-shadow .18s, border-color .18s;
+  color: var(--text); transition: transform .18s, box-shadow .18s, border-color .18s;
   display: flex; flex-direction: column; position: relative;
 }
 .capsule:hover { transform: translateY(-3px); border-color: var(--accent-deep); box-shadow: 0 10px 34px rgba(0,0,0,.55), 0 0 0 1px var(--accent-deep); }
-.capsule-cover { aspect-ratio: 460/215; display: flex; align-items: center; justify-content: center; font-size: 2.6rem; position: relative; }
-.capsule-genre { position: absolute; left: 8px; top: 8px; font-size: .62rem; letter-spacing: .12em; text-transform: uppercase; color: rgba(255,255,255,.85); background: rgba(0,0,0,.4); border-radius: 3px; padding: 2px 8px; }
+.capsule-cover { aspect-ratio: 460/215; display: flex; align-items: center; justify-content: center; font-size: 2.6rem; position: relative; text-decoration: none; overflow: hidden; }
+.capsule-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.capsule-genre { position: absolute; left: 8px; top: 8px; z-index: 1; font-size: .62rem; letter-spacing: .12em; text-transform: uppercase; color: rgba(255,255,255,.9); background: rgba(0,0,0,.45); border-radius: 3px; padding: 2px 8px; }
+.capsule-play { position: absolute; right: 10px; bottom: 10px; z-index: 1; width: 40px; height: 40px; border-radius: 50%; background: rgba(8,20,31,.65); color: var(--accent); display: flex; align-items: center; justify-content: center; font-size: 1.05rem; opacity: 0; transform: scale(.7); transition: opacity .18s, transform .18s; border: 1px solid var(--accent-deep); }
+.capsule:hover .capsule-play { opacity: 1; transform: scale(1); }
 .capsule-body { padding: 10px 11px 12px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
-.capsule-title { color: #fff; font-weight: 700; font-size: .92rem; line-height: 1.25; }
+.capsule-title { color: #fff; font-weight: 700; font-size: .92rem; line-height: 1.25; text-decoration: none; }
+.capsule-title:hover { color: var(--accent); }
 .capsule-meta { color: var(--text-dim); font-size: .72rem; }
 .capsule-fav {
   position: absolute; top: 6px; right: 6px; width: 34px; height: 34px; border-radius: 3px; border: 0;

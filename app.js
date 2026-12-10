@@ -74,15 +74,17 @@ const capsuleCard = (g, { filled } = {}) => {
   const cat = GENRE_BY_ID[g.genre];
   const hue = genreHue(g.genre);
   const fav = state.favorites.has(g.id);
+  const url = g.url || '#';
   return `
     <article class="capsule" data-id="${esc(g.id)}">
-      <div class="capsule-cover" style="background:linear-gradient(140deg, hsl(${hue} 45% 22%), hsl(${hue} 55% 12%))">
+      <a class="capsule-cover" href="${esc(url)}" aria-label="Запустить ${esc(g.title || 'игру')}">
         <span class="capsule-genre">${cat ? esc(cat.name) : 'Игра'}</span>
-        ${g.cover ? `<img src="${esc(g.cover)}" alt="" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:3px 3px 0 0">` : (cat ? cat.icon : '🎮')}
-        <button class="capsule-fav ${fav ? 'on' : ''}" type="button" data-fav="${esc(g.id)}" aria-label="${fav ? 'Убрать из' : 'Добавить в'} желаемое" aria-pressed="${fav}">★</button>
-      </div>
+        ${g.cover ? `<img src="${esc(g.cover)}" alt="" loading="lazy">` : (cat ? cat.icon : '🎮')}
+        <span class="capsule-play" aria-hidden="true">▶</span>
+      </a>
+      <button class="capsule-fav ${fav ? 'on' : ''}" type="button" data-fav="${esc(g.id)}" aria-label="${fav ? 'Убрать из' : 'Добавить в'} желаемое" aria-pressed="${fav}">★</button>
       <div class="capsule-body">
-        <span class="capsule-title">${esc(g.title || 'Без названия')}</span>
+        <a class="capsule-title" href="${esc(url)}">${esc(g.title || 'Без названия')}</a>
         <span class="capsule-meta">${cat ? esc(cat.icon + ' ' + cat.name) : ''}</span>
       </div>
     </article>`;

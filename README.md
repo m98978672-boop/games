@@ -9,7 +9,7 @@ git checkout -b restore archive/full-games-2026-12-10                # всё ц
 
 ## Что осталось в репозитории
 
-- **GAMES·HUB** — витрина с поиском, категориями и избранным. `games.json` содержит RoxTown Carnage (`/games/roxtown/`) и Zimnik (`/games/zimnik-game/`).
+- **GAMES·HUB** — вид «Магазин / Библиотека» в тёмной теме Steam: hero, полки категорий, поиск, ★ желаемое; избранное хранится в браузере и показывается во вкладке «Библиотека». Каталог (`games.json`): RoxTown Carnage (`/games/roxtown/`) и Zimnik (`/games/zimnik-game/`).
 - **AI-инструменты и программы** — нетронуты: `ratcore/`, `ai-modeller/`, `mesh-studio/`, `qwen-home/`, `frontline-command/`, `tools/`, `youtube-bot/`, `supabase/`, `antiblock/`, `vpn/`, `bridge/`, `cloud-play/`, `ratmes/`, `route-engine/`, `folder-os/`, `assets-vault/`, `docs/`, `deliverables/`.
 - **AI-житель «Квени»** — тоже остался: `kvenya/`, `qwen-home/`, `sw.js` (переписан под витрину), workflows `kvenya-*`. Она часть AI-хозяйства, а не игры.
 - **CI**: `validate.yml` очищен от тестов удалённых игр; убраны только workflows самих игр (auto-news, razlom-web, supertuxkart-*, voxel-survival, minecraft-classic, seams и т.п.).
