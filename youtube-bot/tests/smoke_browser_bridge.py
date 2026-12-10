@@ -1,6 +1,7 @@
 """Drive a test HTML game through the actual network-less Docker bridge."""
 import base64
 import io
+import os
 import sys
 import tempfile
 from pathlib import Path
