@@ -738,7 +738,6 @@ const I18N = (() => {
     ['Cold (<0 °C)', 'Холод ниже 0 °C', 'Холод нижче 0 °C', 'Холад ніжэй за 0 °C', 'Zimno (poniżej 0 °C)', 'Chladno (pod 0 °C)', 'Chladno (pod 0 °C)', 'Студено (под 0 °C)', 'Хладно (испод 0 °C)', 'Hladno (ispod 0 °C)', 'Hladno (ispod 0 °C)', 'Hladno (ispod 0 °C)', 'Mraz (pod 0 °C)', 'Студено (под 0 °C)'],
     ['Rain / sleet', 'Дождь / мокрый снег', 'Дощ / мокрий сніг', 'Дождж / мокры снег', 'Deszcz / deszcz ze śniegiem', 'Déšť / déšť se sněhem', 'Dážď / dážď so snehom', 'Дъжд / суграшица', 'Киша / суснежица', 'Kiša / susnežica', 'Kiša / susnježica', 'Kiša / susnježica', 'Dež / sodra', 'Дожд / лапавица'],
     ['Start drive · Route {number}', 'Начать поездку · маршрут {number}', 'Почати поїздку · маршрут {number}', 'Пачаць паездку · маршрут {number}', 'Rozpocznij jazdę · trasa {number}', 'Vyjet · trasa {number}', 'Vyraziť · trasa {number}', 'Започни · маршрут {number}', 'Започни вожњу · рута {number}', 'Započni vožnju · ruta {number}', 'Započni vožnju · ruta {number}', 'Započni vožnju · ruta {number}', 'Začni vožnjo · pot {number}', 'Започни возење · рута {number}'],
-    ['SINKING', 'ЗАРЫВАЕТСЯ', 'ЗАРИВАЄТЬСЯ', 'ЗАРЫВАЕЦЦА', 'ZAPADA SIĘ', 'ZAPADÁ SE', 'ZAPADÁ SA', 'ЗАТЪВА', 'ТОНЕ', 'TONE', 'PROPADA', 'PROPADA', 'TONE', 'ТОНЕ'],
   ];
 
   const byLocale = Object.fromEntries(ids.map(id => [id, Object.create(null)]));

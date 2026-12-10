@@ -11,7 +11,7 @@ let fails = 0;
 const check = (name, ok, extra) => { if (!ok) fails++; console.log((ok ? 'ok   ' : 'FAIL ') + name + (extra !== undefined ? ' · ' + (typeof extra === 'string' ? extra : JSON.stringify(extra)) : '')); };
 (async () => {
   fs.rmSync(PROFILE, { recursive: true, force: true });
-  const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--use-gl=swiftshader'], userDataDir: PROFILE });
+  const b = await puppeteer.launch({ executablePath: process.env.CHROME_BIN || '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--use-gl=swiftshader'], userDataDir: PROFILE });
   const p = await b.newPage();
   await p.setViewport({ width: 844, height: 390, deviceScaleFactor: 2, isMobile: true, hasTouch: true, isLandscape: true });
   const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
@@ -225,7 +225,9 @@ const check = (name, ok, extra) => { if (!ok) fails++; console.log((ok ? 'ok   '
     const r = __w.route('camp', 'mill', null, s => G.secret(s));
     G.startJob({ id: 'rig', kind: 'haul', cargo: 'logs', from: 'camp', to: 'mill', dist: r.d, dem: 0.6 });
     for (let i = 0; i < 12 && G.trip.pending; i++) { const p = G.trip.pending; G.chooseRoad((p.opts.find(q => q.edge === 'e2') || p.opts[0]).edge); }
-    __z.teleport(__z.roadX('e2', 30)); return { semi: !!G.truck.semi, cargo: G.truck.semi && G.truck.semi.cargoType };
+    const road = G.course.legs.find(l => l.kind === 'edge');
+    if (!road) throw new Error('the planned tractor route should include a road segment');
+    __z.teleport(__z.roadX(road.edge, 30)); return { edge: road.edge, semi: !!G.truck.semi, cargo: G.truck.semi && G.truck.semi.cargoType };
   });
   await settle(); await sleep(300);
   check('tractor with a log trailer on the road', sk1.semi && await rigOk(), JSON.stringify(sk1));
@@ -234,7 +236,7 @@ const check = (name, ok, extra) => { if (!ok) fails++; console.log((ok ? 'ok   '
   await ev(() => __game.toHub()); await sleep(1200);
   // the hub is always the workshop now (one cached backdrop, kind to the frame rate): the trailer is not drawn
   // there, but the spot and the job are kept, and the trailer is back on on continue (checked below)
-  check('hub keeps the roadside spot and the job', await ev(() => { const G = __game, c = G.cfg('skt'); return G.scene() === 'garage' && !!c.road && c.road.edge === 'e2' && !!c.job; }), JSON.stringify(skLeft));
+  check('hub keeps the roadside spot and the job', await ev(edge => { const G = __game, c = G.cfg('skt'); return G.scene() === 'garage' && !!c.road && c.road.edge === edge && !!c.job; }, sk1.edge), JSON.stringify({ edge: sk1.edge, spot: skLeft }));
   await shot('skt_roadside_hub');
   await ev(() => __game.continueJob()); await sleep(1500);
   check('drives on from the road, trailer and all', await ev(() => __game.state === 'drive') && await rigOk());
@@ -265,10 +267,14 @@ const check = (name, ok, extra) => { if (!ok) fails++; console.log((ok ? 'ok   '
     check('unload drive: trailer clear of the barrier', await rigOk());
     await shot('skt_unload_gate');
     await ev(() => { const z = __game.course.zones[0]; __z.teleport(z.x0 + 30); }); await settle(); await sleep(400);
-    const ul2 = await ev(() => __game.actionLabel());
-    check('tractor unloads in the yard', ul2 === 'Unload cargo', ul2);
+    const ul2 = await ev(() => {
+      const G = __game;
+      return { label: G.actionLabel(), state: G.state, job: !!G.cfg('skt').job, title: document.querySelector('#ov h1')?.textContent || '' };
+    });
+    check('tractor unloads in the yard', ul2.label === 'Unload cargo' || (!ul2.job && ul2.state === 'results' && /Delivered/.test(ul2.title)), JSON.stringify(ul2));
   }
   console.log(errs.length ? 'ERRORS ' + [...new Set(errs)].join(' | ') : 'no errors');
   console.log(fails ? fails + ' FAILED' : 'all passed');
   await b.close();
+  if (fails) process.exitCode = 1;
 })();

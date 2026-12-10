@@ -152,9 +152,6 @@ gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1
     const waiting = !tr.hasCtis && Math.abs(tr.pTarget - tr.pressure) > 0.05 && Math.abs(tr.vF) > 0.3;
     put('tVal', 'html', waiting ? '<span style="color:#f0ad3a">STOP</span>' : tr.pressure.toFixed(1) + '<small> bar</small>');
     put('cash', 'text', money(G.cash));
-    const soil = clamp(tr.soilDig || 0, 0, 1), soilStatus = $('soilStatus'), soilVisible = soil > 0.04;
-    if (soilStatus.hidden === soilVisible) soilStatus.hidden = !soilVisible;
-    put('soilFill', 'width', (soil * 100).toFixed(0) + '%');
     const P = G.progress();
     put('progFill', 'width', (P.f * 100).toFixed(1) + '%');
     put('progTruck', 'left', (P.f * 100).toFixed(1) + '%');
@@ -474,7 +471,7 @@ gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1
       info.querySelector('#mX').addEventListener('pointerdown', e => { e.preventDefault(); select(null); });
       const go = info.querySelector('#mGo'); if (go) go.addEventListener('pointerdown', e => { e.preventDefault(); const p = mv.M.places.find(q => q.id === sel.place); if (p) G.openRoutePlanner({ kind: 'travel', to: p.node, from: G.loc, mult: 1 }); });
     };
-    if (mv.plan) { info.innerHTML = mv.planHTML(); info.hidden = false; bindPlan(); mv.padR = mv.rightInsetPx(info); mv.focusPlan(); redraw(); }
+    if (mv.plan) { info.classList.add('plan'); info.innerHTML = mv.planHTML(); info.hidden = false; bindPlan(); mv.padR = mv.rightInsetPx(info); mv.focusPlan(); redraw(); }
     // pan with one finger, pinch with two, tap to pick
     const mapPoint = (x, y) => mv.clientToPx(x, y);
     const pts = new Map(); let start = null, moved = 0;

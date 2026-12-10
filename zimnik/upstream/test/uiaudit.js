@@ -1,14 +1,16 @@
 // throwaway UI audit: screenshots of the main screens at S24-Ultra landscape size
-const puppeteer = require('puppeteer-core');
-const exe = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+const puppeteer = require('puppeteer-core'), path = require('path');
+const fs = require('fs'), OUT = process.env.UIAUDIT_DIR || '/tmp/uishots';
+fs.mkdirSync(OUT, { recursive: true });
+const exe = process.env.CHROME_BIN || (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : '/usr/bin/google-chrome');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
   const b = await puppeteer.launch({ executablePath: exe, headless: 'new', args: ['--no-sandbox'] });
   const p = await b.newPage();
   await p.setViewport({ width: 915, height: 412, deviceScaleFactor: 2, isMobile: true, hasTouch: true, isLandscape: true });
-  const url = 'http://127.0.0.1:8931/index.html';
+  const url = 'file://' + path.join(__dirname, '..', 'dist', 'index.html');
   await p.goto(url); await p.evaluate(() => localStorage.clear()); await p.goto(url); await sleep(1500);
-  const shot = n => p.screenshot({ path: '/tmp/uishots/' + n + '.png' });
+  const shot = n => p.screenshot({ path: path.join(OUT, n + '.png') });
   const vis = id => p.evaluate(i => { const e = document.getElementById(i); if (!e) return 'missing'; const r = e.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), vh: window.innerHeight, visible: r.bottom <= window.innerHeight && r.top >= 0 }; }, id);
   await shot('01_title');
   await p.tap('#oSet'); await sleep(500); await shot('02_settings');

@@ -1,12 +1,13 @@
 // The drawn Skinnerd 143H tractor in a real browser: garage, paint, driving, the pass, night, an outdoor yard, frame time.
 // node test/art.js
 const puppeteer = require('puppeteer-core'), path = require('path');
-const OUT = '/tmp/claude-0/-home-claude/936babd9-14ae-5cd0-b1bf-6401ea6ac088/scratchpad/shots';
-const PROFILE = '/tmp/claude-0/-home-claude/936babd9-14ae-5cd0-b1bf-6401ea6ac088/scratchpad/chrome-art';
+const fs = require('fs');
+const OUT = process.env.SHOTS || '/tmp/zimnik-art-shots';
+const PROFILE = process.env.TEST_CHROME_PROFILE || '/tmp/zimnik-art-profile';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
-  require('fs').rmSync(PROFILE, { recursive: true, force: true });
-  const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--use-gl=swiftshader'], userDataDir: PROFILE });
+  fs.mkdirSync(OUT, { recursive: true }); fs.rmSync(PROFILE, { recursive: true, force: true });
+  const b = await puppeteer.launch({ executablePath: process.env.CHROME_BIN || '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--use-gl=swiftshader'], userDataDir: PROFILE });
   const p = await b.newPage();
   await p.setViewport({ width: 844, height: 390, deviceScaleFactor: 2, isMobile: true, hasTouch: true, isLandscape: true });
   const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });

@@ -760,9 +760,9 @@ class MapView {
         '</button>';
     }).join('');
     const origin = plan.startSpot.edge ? 'From the ' + EDGES[plan.startSpot.edge].name : 'From ' + NODES[plan.from].name;
-    return '<h2>Plan to ' + NODES[plan.to].name + '</h2><div class="msub">' + origin + ' · Current weather: ' + current + '</div>' +
+    return '<div class="mplan-content"><h2>Plan to ' + NODES[plan.to].name + '</h2><div class="msub">' + origin + ' · Current weather: ' + current + '</div>' +
       '<p class="mplan-help">Tap a colored route or its pin to choose it. Forecasts are estimates based on your current weather and estimated winter-road time.</p>' +
-      '<div class="mroute-list">' + cards + '</div>' +
+      '<div class="mroute-list">' + cards + '</div></div>' +
       '<div class="mgo"><button class="btn amber" id="mPlanStart">Start drive · Route {number}</button></div>'.replace('{number}', plan.selected + 1);
   }
   // ---------- info card ----------
