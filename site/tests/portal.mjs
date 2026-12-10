@@ -248,8 +248,8 @@ for (const game of torrentCatalog.games) {
 const cityMap = torrentCatalog.games.find((g) => g.gameId === 'polycity')?.files.find((f) => f.path === 'assets/uploaded-city.glb');
 assert.ok(cityMap && cityMap.size <= 25_500_000, 'uploaded city must be present and within its asset budget');
 const roxtownTorrent = torrentCatalog.games.find((g) => g.gameId === 'roxtown');
-// 3.12 MiB, rounded down to a readable decimal byte limit; the Port Meridian generator adds only a small amount of procedural game code.
-assert.ok(roxtownTorrent && roxtownTorrent.totalSize <= 3_270_000, 'RoxTown must be present and within its 3.12 MiB bundled-game budget');
+// 3.43 MiB, aligned with the realtime-multiplayer rebuild (#987: shared room, realtime SDK, profile sync).
+assert.ok(roxtownTorrent && roxtownTorrent.totalSize <= 3_600_000, 'RoxTown must be present and within its 3.43 MiB bundled-game budget');
 const roxtownBuildOnlyFiles = [
   'tools/make_designed_voice.py',
   'tools/make_southern_voices.py',
