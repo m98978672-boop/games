@@ -2,6 +2,7 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const puppeteer = require('puppeteer-core');
+const settle = page => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 
 (async () => {
   const browser = await puppeteer.launch({
@@ -176,8 +177,43 @@ const puppeteer = require('puppeteer-core');
     const swipe = await page.evaluate(() => ({ scrollTop: document.getElementById('fork').scrollTop, chosen: window.__chosenRoadCount }));
     assert.ok(swipe.scrollTop > 0, 'swiping over a route card scrolls the overflow list');
     assert.equal(swipe.chosen, 0, 'a scroll gesture does not accidentally choose the road');
-    assert.deepEqual(errors, [], 'no browser exceptions occur while laying out or scrolling route cards');
-    console.log(`Mobile fork panels: ${layout.fork.clientHeight}px at 844×390 and ${Math.round(compact.controlsTop - compact.forkBottom)}px clearance at 667×375; all ${layout.spans.length} detail lines readable and touch-scrollable.`);
+
+    await page.evaluate(() => __game.hud.hideFork());
+    const testedSizes = [[568, 320], [667, 375], [844, 390], [1024, 768], [1568, 704], [1920, 1080]];
+    for (const [width, height] of testedSizes) {
+      await page.setViewport({ width, height, deviceScaleFactor: 2, isMobile: true, hasTouch: true, isLandscape: true });
+      await settle(page);
+      const fit = await page.evaluate(() => {
+        const rect = id => {
+          const box = document.getElementById(id).getBoundingClientRect();
+          return { left: box.left, top: box.top, right: box.right, bottom: box.bottom, width: box.width, height: box.height };
+        };
+        __game.updateCamera(20);
+        const renderer = __game.R, truck = __game.truck, app = rect('app');
+        const cameraTarget = app.height / 12.5 * (truck.semi ? 0.7 : __game.sim.tow ? 0.82 : 1) * (1 - Math.min(Math.abs(__game.vSm) / 50, 0.16));
+        return {
+          app, top: rect('top'), bottom: rect('bottom'), canvas: rect('game'),
+          unit: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--u')),
+          view: [renderer.cssW, renderer.cssH], backing: [renderer.W, renderer.H],
+          camera: __game.cam.ppm, cameraTarget,
+        };
+      });
+      const expectedUnit = Math.min(height / 100, width / 190);
+      assert.ok(Math.abs(fit.unit - expectedUnit) < 0.01, `${width}×${height}: UI unit fits the viewport`);
+      assert.equal(fit.app.width, width, `${width}×${height}: app width tracks viewport`);
+      assert.equal(fit.app.height, height, `${width}×${height}: app height tracks viewport`);
+      assert.deepEqual(fit.view, [width, height], `${width}×${height}: game renderer uses the current CSS viewport`);
+      assert.equal(fit.canvas.width, width, `${width}×${height}: game canvas fills the app width`);
+      assert.equal(fit.canvas.height, height, `${width}×${height}: game canvas fills the app height`);
+      assert.ok(fit.bottom.left >= -0.5 && fit.bottom.right <= width + 0.5, `${width}×${height}: control bar stays on screen`);
+      assert.ok(fit.bottom.bottom <= height + 0.5, `${width}×${height}: control bar stays above the viewport edge`);
+      assert.ok(fit.top.top >= -0.5 && fit.top.right <= width + 0.5, `${width}×${height}: top HUD stays on screen`);
+      assert.ok(fit.top.bottom < fit.bottom.top, `${width}×${height}: top HUD and controls do not overlap`);
+      assert.ok(Math.abs(fit.camera - fit.cameraTarget) < 0.01, `${width}×${height}: world camera scale follows viewport height`);
+      assert.ok(fit.backing[0] * fit.backing[1] <= 2_405_000, `${width}×${height}: high-DPI canvas stays within the pixel budget`);
+    }
+    assert.deepEqual(errors, [], 'no browser exceptions occur while laying out, scrolling, or resizing');
+    console.log(`Responsive HUD/canvas fit: ${testedSizes.map(([w, h]) => `${w}×${h}`).join(', ')}; fork detail text remains readable and touch-scrollable.`);
   } finally {
     await browser.close();
   }

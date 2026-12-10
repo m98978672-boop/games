@@ -69,8 +69,7 @@ gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1
     const wasPortrait = this.portrait;
     layoutView();
     this.portrait = VIEW.portrait;
-    const u = Math.min(VIEW.h / 100, VIEW.w / 190);
-    document.documentElement.style.setProperty('--u', u.toFixed(3) + 'px');
+    const u = VIEW.u;
     this.G.R.resize();
     if (this.mapResize && this.ov.querySelector('#mapCv')) this.mapResize();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);

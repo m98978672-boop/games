@@ -203,6 +203,8 @@ class Truck {
     this.digRadius = clamp((axleHi - axleLo) * 0.8 + 1.1, 2.6, 4.0);
     this.towed = !!opts.towed; this.group = opts.group || -1; this.isPlayer = !!opts.player; this.isTrailer = !!opts.trailer; this.reports = !!(opts.player || opts.trailer);
     const st = opts.state || {};
+    this.cfg.dirt = clamp(st.dirt !== undefined ? st.dirt : (this.cfg.dirt || 0), 0, 1);
+    this.snowBuild = clamp(st.snowBuild || 0, 0, 1); this.snowSplash = clamp(st.snowSplash || 0, 0, 1);
     this.applyParts(st.fuel);
     this.fuel = st.fuel !== undefined ? clamp(st.fuel, 0, this.tank) : this.tank; this.fuelUsed = st.fuelUsed || 0;
     this.damage = st.damage !== undefined ? st.damage : Math.round((1 - (cfg.body !== undefined ? cfg.body : 1)) * 100);
@@ -350,7 +352,8 @@ class Truck {
   }
   snapshot() {
     return { fuel: this.fuel, fuelUsed: this.fuelUsed, damage: this.damage, temp: this.temp, awd: this.awd, lights: this.lights,
-      pressure: this.pressure, pTarget: this.pTarget, autoHold: this.autoHold, dist: this.dist, cargoLeft: this.bulkUnits !== undefined ? this.bulkUnits : this.itemsOn(), wear: this.wear, intake: this.intake };
+      pressure: this.pressure, pTarget: this.pTarget, autoHold: this.autoHold, dist: this.dist, cargoLeft: this.bulkUnits !== undefined ? this.bulkUnits : this.itemsOn(), wear: this.wear, intake: this.intake,
+      dirt: this.cfg.dirt || 0, snowBuild: this.snowBuild || 0, snowSplash: this.snowSplash || 0 };
   }
   destroy(debris) {
     const w = this.sim.world;
@@ -715,6 +718,51 @@ class Truck {
       this.softGroundSupport(w, hadContact, hadSoftContact);
     }
   }
+  collectAdhesion(dt, env) {
+    const wet = clamp(env.wet || 0, 0, 1), temp = env.temp === undefined ? -15 : env.temp, speed = Math.abs(this.vF || 0);
+    let contacts = 0, mud = 0, snow = 0, dust = 0, maxTread = 0;
+    for (const w of this.wheels) {
+      if (!w.touch) continue;
+      contacts++;
+      const tread = Math.max(Math.abs(w.vt || 0), Math.abs(w.vg || 0));
+      maxTread = Math.max(maxTread, tread);
+      const slip = clamp(Math.abs(w.slip || 0) / 2.2, 0, 1);
+      const fling = 0.42 + 0.38 * clamp(tread / 5, 0, 1.5) + 0.58 * slip;
+      if (w.surf === S_MUD) mud += (0.55 + 0.55 * wet) * fling;
+      else if (w.surf === S_RUTS) {
+        if (wet > 0.28) mud += clamp((wet - 0.12) * 1.1, 0, 0.82) * fling;
+        else { dust += 0.12 * fling; if (temp < 0) snow += 0.12 * fling; }
+      } else if (w.surf === S_DEEP) {
+        snow += 0.82 * fling;
+        if (wet > 0.4 || temp > -1) mud += (0.08 + 0.20 * wet) * fling;
+      } else if (w.surf === S_SNOW) {
+        snow += 0.34 * fling;
+        if (wet > 0.4 || temp > -1) mud += 0.12 * wet * fling;
+      } else if (w.surf === S_GRAVEL) dust += 0.42 * fling;
+      else if (w.surf === S_ROCK || w.surf === S_SLABS) dust += 0.08 * fling;
+      else if (w.surf === S_ICE && temp < 0) snow += 0.06 * fling;
+    }
+    const dirt = clamp(this.cfg.dirt || 0, 0, 1);
+    let dirtNext = dirt;
+    if (contacts) {
+      const motion = Math.max(clamp(speed / 4, 0, 1.5), clamp(maxTread / 4, 0, 1.5) * 0.55);
+      const mudDose = mud / contacts, dustDose = dust / contacts;
+      if (motion > 0.05) dirtNext += dt * motion * (0.00012 + mudDose * 0.0022 + dustDose * 0.0013);
+    }
+    dirtNext -= dt * ((env.rain || 0) * 0.00022 + (env.hail || 0) * 0.00008);
+    const snowMotion = Math.max(clamp(speed / 3, 0, 1.4), clamp(maxTread / 4, 0, 1.4) * 0.6);
+    const snowDose = contacts ? snow / contacts : 0;
+    if (temp > -1) this.snowSplash = Math.max(0, (this.snowSplash || 0) - dt * 0.014);
+    else if (snowMotion > 0.05 && snowDose > 0) this.snowSplash = clamp((this.snowSplash || 0) + dt * snowMotion * snowDose * 0.016, 0, 1);
+    else this.snowSplash = Math.max(0, (this.snowSplash || 0) - dt * 0.0012);
+    if (speed > 10) this.snowSplash = Math.max(0, this.snowSplash - dt * 0.0015 * (speed - 10));
+    this.cfg.dirt = clamp(dirtNext, 0, 1);
+
+    // Snowfall coats every rig, including an attached trailer. Sleet does not stick, and speed strips loose cover.
+    if ((env.part || 0) > 0 && !env.sleet && temp < -1 && speed < 7) this.snowBuild = clamp((this.snowBuild || 0) + dt * env.part * 0.035, 0, 1);
+    else if (speed > 10) this.snowBuild = Math.max(0, (this.snowBuild || 0) - dt * 0.007 * (speed - 10));
+    if (temp > -1) this.snowBuild = Math.max(0, (this.snowBuild || 0) - dt * 0.009);
+  }
   postStep(dt) {
     const s = this.G, ch = this.chassis, sim = this.sim, env = sim.env, inv = 1 / dt;
     if (this.diff) { const d = this.driven; let sum = 0; for (const w of d) sum += w.body.getAngularVelocity(); const avg = sum / d.length; for (const w of d) w.body.setAngularVelocity(avg); }
@@ -806,6 +854,7 @@ class Truck {
         if (!w.flat && this.cond.tires < 0.5 && Math.random() < 0.08) { w.flat = true; if (this.isPlayer) sim.emit('flat', 'Puncture in a pothole! The tires are tired', 'bad'); }
       }
     }
+    this.collectAdhesion(dt, env);
     this.sinkAvg = nt ? sinkSum / nt : 0; this.onGround = nt;
     this.rutAvg = soilCount ? rutSum / soilCount : 0;
     this.soilActive = soilCount > 0;

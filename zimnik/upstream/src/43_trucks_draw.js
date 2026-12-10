@@ -44,6 +44,25 @@ const BARS_HOOD = (() => { const p = new Path2D(); p.moveTo(2.46, 0.12); p.lineT
 const ART_BOUNDS = { cc: [-3.9, -1.02, 3.72, 2.36], bars: [-3.6, -1.0, 4.1, 2.12], sk: [-5.3, -1.1, 4.5, 2.7], skt: [-3.15, -1.1, 4.5, 2.7],
   tr_flat: [-11.5, -1.45, 1.25, 0.75], tr_logs: [-11.3, -1.45, 1.05, 2.45], tr_tank: [-11.4, -1.45, 1.05, 2.3], tr_tip: [-9.35, -1.45, 1.1, 2.7] };
 const ART_PREFIX = { cc: 'pl', bars: 'bars', sk: 'sk', skt: 'skt', tr_flat: 'trf', tr_logs: 'trl', tr_tank: 'trt', tr_tip: 'trp' };
+const BODY_COAT_SHAPES = new Map();
+function bodyCoatShape(tr) {
+  const key = tr.gk || tr.id; let shape = BODY_COAT_SHAPES.get(key); if (shape) return shape;
+  const path = new Path2D(); let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const f of tr.G.fixtures || []) {
+    if (f[0] === 'box') {
+      const [hw, hh, x, y] = f.slice(1, 5);
+      path.rect(x - hw, y - hh, hw * 2, hh * 2);
+      x0 = Math.min(x0, x - hw); x1 = Math.max(x1, x + hw); y0 = Math.min(y0, y - hh); y1 = Math.max(y1, y + hh);
+    } else if (f[0] === 'poly' && f[1] && f[1].length) {
+      const pts = f[1]; path.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) path.lineTo(pts[i][0], pts[i][1]);
+      path.closePath();
+      for (const p of pts) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
+    }
+  }
+  if (!Number.isFinite(x0)) { x0 = -4; x1 = 4; y0 = -1; y1 = 2; path.rect(x0, y0, x1 - x0, y1 - y0); }
+  shape = { path, x0, y0, x1, y1 }; BODY_COAT_SHAPES.set(key, shape); return shape;
+}
 // Skinnerd 143H outlines: sleeper cab with a step skirt cut by the front arch, roof spoiler, short bonnet
 const SK_ARC = [3.0, -0.54, 0.74];
 const SK_CAB = new Path2D();
@@ -198,6 +217,7 @@ class TruckArt {
       ctx.restore();
     }
     if (a.beacon) { enter(ctx, tr.chassis); this.beaconFix(ctx, R, P, tr, L, t, ver, ppm, f); ctx.restore(); }
+    this.coating(ctx, R, P, tr);
     if (sb > 0.025) { enter(ctx, tr.chassis); this.snowOnArt(ctx, P, tr, sb); ctx.restore(); }
     enter(ctx, tr.chassis); this.impactMark(ctx, tr, L); ctx.restore();
     this.lightsOf(tr, P, t, lights);
@@ -248,6 +268,7 @@ class TruckArt {
     enter(ctx, tr.chassis); blit(ctx, layer('Front')); this.dyn(ctx, P, tr, L, t, ol); ctx.restore();
     for (const w of tr.wheels) this.wheel(ctx, R, P, w, tr, L, ol, ver, ppm);
     enter(ctx, tr.chassis); blit(ctx, layer('Over')); ctx.restore();
+    this.coating(ctx, R, P, tr);
     this.lightsOf(tr, P, t, lights);
   }
   paintSet(tr, L) {
@@ -258,23 +279,56 @@ class TruckArt {
   // night glass: dark with a faint warm dash glow, not a lit-up cabin
   glassCol(P, pal) { return P.dark > 0.12 ? css(mixc(hex('#3a4656'), hex('#9ec0cc'), clamp(1 - P.dark * 1.5, 0, 1))) : pal.glass; }
   // ---------- dirt, snow, rust ----------
-  dirt(ctx, path, y0, y1, level, seed) {
+  dirt(ctx, path, y0, y1, level, seed, span0, span1) {
     if (level < 0.03) return;
+    const x0 = span0 === undefined ? -6 : span0, x1 = span1 === undefined ? 6 : span1, step = Math.max(0.14, (x1 - x0) / 60);
     ctx.save(); ctx.clip(path);
     const top = y0 + (y1 - y0) * level;
     const g = ctx.createLinearGradient(0, y0, 0, top);
     g.addColorStop(0, 'rgba(66,52,38,' + (0.55 + 0.3 * level).toFixed(2) + ')'); g.addColorStop(0.7, 'rgba(78,63,47,' + (0.3 + 0.2 * level).toFixed(2) + ')'); g.addColorStop(1, 'rgba(78,63,47,0)');
     ctx.fillStyle = g;
-    ctx.beginPath(); ctx.moveTo(-6, y0 - 1);
-    for (let x = -6; x <= 6; x += 0.2) ctx.lineTo(x, top + 0.1 * noise1(x * 1.7, seed) + 0.05 * noise1(x * 5.3, seed + 3));
-    ctx.lineTo(6, y0 - 1); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x0, y0 - 1);
+    for (let x = x0; x <= x1; x += step) ctx.lineTo(x, top + 0.1 * noise1(x * 1.7, seed) + 0.05 * noise1(x * 5.3, seed + 3));
+    ctx.lineTo(x1, y0 - 1); ctx.closePath(); ctx.fill();
     ctx.fillStyle = 'rgba(58,46,34,' + (0.35 + 0.3 * level).toFixed(2) + ')';
     for (let i = 0; i < 60; i++) {
-      const x = -5 + hashf(i, seed) * 10, y = y0 + Math.pow(hashf(i, seed + 1), 0.6) * (top - y0) * 1.25;
+      const x = x0 + hashf(i, seed) * (x1 - x0), y = y0 + Math.pow(hashf(i, seed + 1), 0.6) * (top - y0) * 1.25;
       const r = 0.012 + 0.03 * hashf(i, seed + 2);
       ctx.beginPath(); ctx.ellipse(x, y, r * 1.6, r, 0.3, 0, TAU); ctx.fill();
     }
     ctx.restore();
+  }
+  // Wheel spray stays on the lower body: grime darkens the underside while packed snow forms pale fender clumps.
+  coating(ctx, R, P, tr) {
+    const dirt = clamp(tr.cfg.dirt || 0, 0, 1), snow = clamp(tr.snowSplash || 0, 0, 1);
+    if (dirt < 0.025 && snow < 0.025) return;
+    const shape = bodyCoatShape(tr), bounds = ART_BOUNDS[tr.id] || [shape.x0, shape.y0, shape.x1, shape.y1];
+    const ppm = SPR.ppmQ(R.ppm), qd = Math.round(dirt * 16), qs = Math.round(snow * 16);
+    const ver = R.palVer + '@' + ppm.toFixed(2) + ':coat:' + qd + ':' + qs, key = 'coat:' + (tr.gk || tr.id);
+    const sprite = SPR.get(key, ver, bounds, ppm, g => {
+      g.save(); g.clip(shape.path);
+      if (dirt >= 0.025) this.dirt(g, shape.path, Math.max(shape.y0, -0.24), Math.min(shape.y1, tr.isTrailer ? 1.25 : 1.05), dirt, (tr.gk || tr.id).length * 17 + 9, shape.x0, shape.x1);
+      if (snow >= 0.025) this.snowSplash(g, P, tr, snow);
+      g.restore();
+    });
+    enter(ctx, tr.chassis); blit(ctx, sprite); ctx.restore();
+  }
+  snowSplash(ctx, P, tr, amount) {
+    const h = 0.055 + 0.20 * amount, y0 = tr.isTrailer ? -0.22 : -0.16;
+    ctx.fillStyle = css(P.snowShade); ctx.strokeStyle = css(P.snow); ctx.lineWidth = 0.025;
+    ctx.globalAlpha = 0.30 + 0.46 * amount;
+    for (const w of tr.wheels) {
+      const x = w.ax, r = tr.r, wide = r * (0.85 + amount * 0.38);
+      ctx.beginPath(); ctx.moveTo(x - wide, y0);
+      ctx.quadraticCurveTo(x - wide * 0.75, y0 + h * 0.58, x - wide * 0.18, y0 + h * 0.72);
+      ctx.quadraticCurveTo(x, y0 + h * 1.35, x + wide * 0.27, y0 + h * 0.75);
+      ctx.quadraticCurveTo(x + wide * 0.72, y0 + h * 0.60, x + wide, y0);
+      ctx.quadraticCurveTo(x, y0 - 0.045, x - wide, y0); ctx.closePath(); ctx.fill();
+      ctx.globalAlpha = 0.42 + 0.48 * amount; ctx.beginPath();
+      ctx.moveTo(x - wide * 0.54, y0 + h * 0.54); ctx.quadraticCurveTo(x, y0 + h * 1.08, x + wide * 0.56, y0 + h * 0.56); ctx.stroke();
+      ctx.globalAlpha = 0.30 + 0.46 * amount;
+    }
+    ctx.globalAlpha = 1;
   }
   // Snow sits above the actual body line. The bright lip keeps it visible over paint, even at dusk.
   snowCap(ctx, P, x0, x1, ya, k, yb) {
@@ -718,7 +772,9 @@ class TruckArt {
     ctx.beginPath(); ctx.rect(0.85, 0.12, 0.1, 0.62); fs(ctx, pal.steel, ol, 0.03); ctx.beginPath(); ctx.rect(0.7, 0.68, 0.3, 0.07); fs(ctx, pal.steel, ol, 0.025);
     this.trRear(ctx, pal, ol, L, -11.2, 0.12); this.trMarkers(ctx, L, ol, -0.4, -10.8, -0.16);
     wtxt(ctx, R, -4.8, -0.32, 'ZIMNIK HAULAGE', 0.15, L('#e9e6de'));
-    if (!tr.items.length) this.snowCap(ctx, P, -11.1, 0.9, 0.12, (tr.snowBuild || 0.5) * 0.9);
+    const snow = tr.snowBuild || 0;
+    if (!tr.items.length) this.snowCap(ctx, P, -11.1, 0.9, 0.12, snow * 0.9);
+    else this.snowCap(ctx, P, -11.1, -9.5, 0.12, snow * 0.75); // exposed deck at the rear, even with cargo aboard
   }
   trfOver(ctx, R, P, tr, L, ol, pal) { this.trMudflaps(ctx, pal, -10.95); }
   trlBack(ctx, R, P, tr, L, ol, pal) {
@@ -730,7 +786,7 @@ class TruckArt {
   trlFront(ctx, R, P, tr, L, ol, pal) {
     for (const x of [-0.35, -4.3, -5.8, -9.95]) { ctx.beginPath(); ctx.rect(x - 0.05, 0.2, 0.1, 1.95); fs(ctx, pal.steelL, ol, 0.03); ctx.beginPath(); ctx.rect(x - 0.08, 2.08, 0.16, 0.07); fs(ctx, pal.steel, ol, 0.025); }
     this.trRear(ctx, pal, ol, L, -10.9, 0.0); this.trMarkers(ctx, L, ol, -0.8, -10.5, -0.16);
-    if (!tr.items.length) for (const x of [-0.35, -4.3, -5.8, -9.95]) this.snowCap(ctx, P, x - 0.2, x + 0.2, 0.2, 0.5);
+    for (const x of [-0.35, -4.3, -5.8, -9.95]) this.snowCap(ctx, P, x - 0.2, x + 0.2, 2.15, (tr.snowBuild || 0) * 0.75);
   }
   trlOver(ctx, R, P, tr, L, ol, pal) { this.trMudflaps(ctx, pal, -10.75); }
   trtBack(ctx, R, P, tr, L, ol, pal) { this.trBeam(ctx, pal, ol, -11.0, 0.3); }
@@ -748,7 +804,7 @@ class TruckArt {
     wtxt(ctx, R, -4.2, 1.25, 'DIESEL', 0.42, L('#3a3632'));
     ctx.beginPath(); ctx.rect(-8.7, -0.36, 1.3, 0.36); fs(ctx, L('#5a5f63'), ol, 0.03);
     this.trRear(ctx, pal, ol, L, -11.0, 0.0); this.trMarkers(ctx, L, ol, -0.6, -10.6, -0.12);
-    this.snowCap(ctx, P, -10.5, -0.2, 2.05, (tr.snowBuild || 0.4) * 0.8);
+    this.snowCap(ctx, P, -10.5, -0.2, 2.05, (tr.snowBuild || 0) * 0.8);
   }
   trtOver(ctx, R, P, tr, L, ol, pal) { this.trMudflaps(ctx, pal, -10.55); }
   trpBack(ctx, R, P, tr, L, ol, pal) {
@@ -769,7 +825,8 @@ class TruckArt {
     ctx.fillStyle = 'rgba(0,0,0,0.15)'; ctx.fillRect(-8.6, 1.45, 9.1, 0.22);
     ctx.beginPath(); ctx.rect(-9.05, 0.15, 0.22, 1.5); fs(ctx, dk, ol, 0.03);
     this.trRear(ctx, pal, ol, L, -8.9, 0.05); this.trMarkers(ctx, L, ol, -0.5, -8.5, -0.14);
-    if (!n) this.snowCap(ctx, P, -8.7, 0.6, 1.75, 0.4);
+    if (!n) this.snowCap(ctx, P, -8.7, 0.6, 1.75, (tr.snowBuild || 0) * 0.9);
+    else this.snowCap(ctx, P, -8.6, 0.5, 1.75 + 0.55 * n / 16, (tr.snowBuild || 0) * 0.55);
   }
   trpOver(ctx, R, P, tr, L, ol, pal) { this.trMudflaps(ctx, pal, -8.45); }
   skLivery(ctx, pal, path) {

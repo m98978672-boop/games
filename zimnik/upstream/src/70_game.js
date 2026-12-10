@@ -135,7 +135,7 @@ class Game {
   cfg(id) { return this.data.trucks[id || this.gid]; }
   addons() { return this.cfg().addons; }
   envFor() {
-    return { temp: -20, wind: 0, fresh: 0, extraSnow: 0, part: 0, rain: 0, hail: 0, wet: 0 };
+    return { temp: -20, wind: 0, fresh: 0, extraSnow: 0, part: 0, rain: 0, hail: 0, wet: 0, sleet: false };
   }
   // soft: the weather is changing under way (the clock and the lights stay as they are, fresh snow keeps building)
   applyConditions(soft) {
@@ -143,7 +143,7 @@ class Game {
     if (this.settings.weatherMode !== 'random') this.W = WEATHER[this.weather] || WEATHER.clear;
     const W = this.W || WEATHER[this.weather];
     if (!soft) this.hour = TIMES[this.timeKey].h;
-    this.env.wind = W.wind; this.env.fresh = W.fresh || 0; this.env.part = W.part || 0; this.env.rain = W.rain || 0; this.env.hail = W.hail || 0;
+    this.env.wind = W.wind; this.env.fresh = W.fresh || 0; this.env.part = W.part || 0; this.env.rain = W.rain || 0; this.env.hail = W.hail || 0; this.env.sleet = !!W.sleet;
     if (!soft) { this.env.extraSnow = W.accum ? 0.04 : 0; this.env.wet = W.wet || 0; }
     this.updateTemp();
     if (this.sim && this.sim.truck && this.state === 'drive') { if (!soft) this.truck.lights = sunElev(this.hour) < 2 || W.vis < 100; else if (W.vis < 100) this.truck.lights = true; }
@@ -812,21 +812,12 @@ class Game {
       }
     } else this.stepSim(this.sim, dt, this.hud.readInput(), 'acc');
     this.runT += dt; this.clock += dt; this.wxStep(dt);
-    const tr = this.truck, c = this.course, W = this.W, env = this.env, cfg = this.cfg(), T = this.trip;
+    const tr = this.truck, c = this.course, W = this.W, env = this.env, T = this.trip;
     const wetTarget = clamp(W.wet || 0, 0, 1), wetTau = wetTarget > env.wet ? 32 : 180;
     env.wet = lerp(env.wet || 0, wetTarget, 1 - Math.exp(-dt / wetTau));
     if (W.accum) env.extraSnow = Math.min(0.3, env.extraSnow + W.accum * dt);
     if (this.weather === 'blizzard') env.wind = W.wind * (0.75 + 0.35 * Math.sin(this.t * 0.37) + 0.15 * Math.sin(this.t * 1.7));
-    // dirt and snow on the truck
-    const spd = Math.abs(tr.vF), soft = c.softAt(tr.x) > 0.05 || c.surfAt(tr.x) === S_RUTS;
-    if (spd > 1) {
-      const muddy = c.surfAt(tr.x) === S_MUD || c.surfAt(tr.x) === S_RUTS && env.wet > 0.5;
-      cfg.dirt = Math.min(1, (cfg.dirt || 0) + dt * 0.0011 * (soft ? 1.6 : 0.5) * (this.weather === 'thaw' ? 2 : 1) * (muddy ? 1.7 : 1) * (env.wet > 0.5 ? 1.3 : 1));
-    }
-    // fresh snow settles on the truck only in real snowfall (not sleet in the thaw); speed blows it off, a thaw melts it
-    if (env.part > 0 && !W.sleet && env.temp < -1 && spd < 7) tr.snowBuild = Math.min(1, (tr.snowBuild || 0) + dt * env.part * 0.035);
-    else if (spd > 10) tr.snowBuild = Math.max(0, (tr.snowBuild || 0) - dt * 0.007 * (spd - 10));
-    if (env.temp > -1 && tr.snowBuild > 0) tr.snowBuild = Math.max(0, tr.snowBuild - dt * 0.009);
+    // Wheel-contact deposits are updated in Truck.postStep for every rig, not only the player tractor.
     for (const e of this.sim.events) {
       if (e.type === 'sfx') { this.sound.sfx(e.msg); continue; }
       if (e.type === 'tow') { this.hud.toast('The tow bar snapped! Back up to the truck to put it back on', 'bad', 3.6); continue; }
