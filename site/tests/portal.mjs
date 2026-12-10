@@ -248,8 +248,8 @@ for (const game of torrentCatalog.games) {
 const cityMap = torrentCatalog.games.find((g) => g.gameId === 'polycity')?.files.find((f) => f.path === 'assets/uploaded-city.glb');
 assert.ok(cityMap && cityMap.size <= 25_500_000, 'uploaded city must be present and within its asset budget');
 const roxtownTorrent = torrentCatalog.games.find((g) => g.gameId === 'roxtown');
-// 3.1 MiB, rounded down to a readable decimal byte limit; the embedded voice pack is the main fixed cost.
-assert.ok(roxtownTorrent && roxtownTorrent.totalSize <= 3_250_000, 'RoxTown must be present and within its 3.1 MiB bundled-game budget');
+// 3.12 MiB, rounded down to a readable decimal byte limit; the Port Meridian generator adds only a small amount of procedural game code.
+assert.ok(roxtownTorrent && roxtownTorrent.totalSize <= 3_270_000, 'RoxTown must be present and within its 3.12 MiB bundled-game budget');
 const roxtownBuildOnlyFiles = [
   'tools/make_designed_voice.py',
   'tools/make_southern_voices.py',
