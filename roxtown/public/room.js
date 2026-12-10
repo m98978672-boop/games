@@ -244,7 +244,8 @@
           status: S.STORY.statusFromCode(row[6] || 0),
           revision: row[7] || 0,
         } : null;
-        carry.byPeer.set(r.peer, { fr: row[1], de: row[2], sc: row[3], ...(story ? { story } : {}), ...(row.length > 9 ? { cash: row[8], home: row[9] } : {}) });
+        const jail = row.length > 11 && row[10] > 0 ? { left: row[10] / 10, bail: row[11] || 0 } : null;
+        carry.byPeer.set(r.peer, { fr: row[1], de: row[2], sc: row[3], ...(story ? { story } : {}), ...(row.length > 9 ? { cash: row[8], home: row[9] } : {}), ...(jail ? { jail } : {}) });
       }
 
       for (const s of h.C) {
@@ -273,6 +274,7 @@
       if (b.length > 28) me.cash = b[28];
       if (b.length > 29) me.interior = b[29];
       if (b.length > 30) me.home = b[30];
+      if (b.length > 31 && b[31] > 0) me.jail = { left: b[31] / 10, bail: b[32] || 0 };
       if (ped) { const v = ped.split('.').map(dec); me.ped = [v[0] / 64, v[1] / 64, v[2] / 10000, v[3] / 16, v[4] / 16, v[5] / 64, v[6] / 16, v[7] / 16, v[8] / 16, v[9] / 64, v[10] || 0, (v[11] || 0) / 64, v[12] || 0]; }
       if (car) { const v = car.split('.').map(dec); me.car = [v[0] / 64, v[1] / 64, v[2] / 10000, v[3] / 16, v[4] / 16, v[5] / 1000, v[6] / 1000, v[7], v[8] || 0, (v[9] || 0) / 64, (v[10] || 0) / 16, v[11] || 0, v[12] == null ? 100 : v[12], v[13] == null ? S.CAR_FUEL_MAX : v[13] / 10, v[14] == null ? 0 : v[14] / 1000]; }
       me.cw = cw ? cw.split('.').map(dec) : null;
@@ -389,7 +391,7 @@
         const story = me.story || null;
         const base = [me.al, me.rs, me.hp || 0, me.ar || 0, me.w, me.fr, me.sc, me.q, me.iv, ...me.inv, 0, me.wl || 0, me.wi || 0, (me.cu || 0) * 10, me.pp || 0, me.cr || 0,
           story ? story.mission : 0, story ? S.STORY.phaseCode(story.phase) : 0, story ? S.STORY.statusCode(story.status) : 0, story ? story.revision || 0 : 0,
-          me.cash || 0, me.interior == null ? -1 : me.interior, me.home == null ? -1 : me.home].map(enc).join('.');
+          me.cash || 0, me.interior == null ? -1 : me.interior, me.home == null ? -1 : me.home, me.jail ? Math.ceil((me.jail.left || 0) * 10) : 0, me.jail ? me.jail.bail || 0 : 0].map(enc).join('.');
         const ped = me.ped ? [me.ped[0] * 64, me.ped[1] * 64, me.ped[2] * 10000, me.ped[3] * 16, me.ped[4] * 16, me.ped[5] * 64, me.ped[6] * 16, me.ped[7] * 16, me.ped[8] * 16, me.ped[9] * 64, me.ped[10] || 0, (me.ped[11] || 0) * 64, me.ped[12] || 0].map(enc).join('.') : '';
         const car = me.car ? [me.car[0] * 64, me.car[1] * 64, me.car[2] * 10000, me.car[3] * 16, me.car[4] * 16, me.car[5] * 1000, me.car[6] * 1000, me.car[7], me.car[8] || 0, (me.car[9] || 0) * 64, (me.car[10] || 0) * 16, me.car[11] || 0, me.car[12] == null ? 100 : me.car[12], Math.round((me.car[13] == null ? S.CAR_FUEL_MAX : me.car[13]) * 10), Math.round((me.car[14] || 0) * 1000)].map(enc).join('.') : '';
         const cw = me.cw ? me.cw.map(enc).join('.') : '';
@@ -402,7 +404,7 @@
         g: [snap.g.st === 'play' ? 0 : 1, snap.g.tl, snap.g.fl, snap.g.win, snap.g.po || 0, snap.g.bn || 0, snap.g.bs || 3, snap.g.md === 'deathmatch' ? 1 : 0].map(enc).join('.'),
         N: snap.N.map((r) => [r[0], r[1] * 4, r[2] * 4, r[3] * 100, r[4], r[5], r[6] || 0].map(enc).join('.')),
         k: snap.pk, r: roster,
-        b: snap.sb.map((r) => [r[0], r[1], r[2], r[3], r[5] || 0, r[6] || 0, r[7] || 0, r[8] || 0, r[9] || 0, r[10] == null ? -1 : r[10]].map(enc).join('.')),
+        b: snap.sb.map((r) => [r[0], r[1], r[2], r[3], r[5] || 0, r[6] || 0, r[7] || 0, r[8] || 0, r[9] || 0, r[10] == null ? -1 : r[10], Math.ceil((r[11] || 0) * 10), r[12] || 0].map(enc).join('.')),
         P, C: C.concat(rot), R: snap.PR.map((r) => [r[0], r[1], r[2] * 2, r[3] * 2, (r[4] === undefined ? 9 : r[4]) * 10].map(enc).join('.')),
         v: null, m,
       };

@@ -198,6 +198,11 @@
 
   let joined = false, joinPending = false;
   const storeOverlay = document.getElementById('store-interior');
+  const jailOverlay = document.getElementById('jail-interior');
+  const jailTimerEl = document.getElementById('jail-timer');
+  const jailStatusEl = document.getElementById('jail-status');
+  const jailBailButton = document.getElementById('jail-bail');
+  let jailUiUntil = 0;
   const storeRoomEl = document.getElementById('store-room');
   const storeRoomMark = document.getElementById('store-room-mark');
   const storeRoomLabel = document.getElementById('store-room-sign-label');
@@ -226,6 +231,50 @@
       if (d < distance) { best = entry; distance = d; }
     }
     return best;
+  }
+  function nearbyPlayerForRobPrompt() {
+    if (!joined || game.md !== 'free-roam' || !me || !me.al || me.jail || me.car || me.interior >= 0 || me.cu || (me.story && me.story.phase !== 'free-roam') || offer || myRace() || pred.mode !== 'ped' || inFight() || inBrawl()) return null;
+    const position = myPos() || (me.ped ? { x: me.ped[0], y: me.ped[1] } : null);
+    const snapshot = snaps.length ? snaps[snaps.length - 1] : null;
+    if (!position || !snapshot) return null;
+    let best = null, distance = 72;
+    for (const row of snapshot.P || []) {
+      if (row[0] === myId || row[6] || Math.abs((row[9] || 0) - (me.ped ? me.ped[5] || 0 : 0)) > 20) continue;
+      const d = Math.hypot(row[1] - position.x, row[2] - position.y);
+      if (d < distance && S.los(map, position.x, position.y, row[1], row[2])) { best = { id: row[0], distance: d }; distance = d; }
+    }
+    return best;
+  }
+  function updateJailTimer() {
+    if (!jailOverlay || jailOverlay.hidden || !jailTimerEl) return;
+    const seconds = Math.ceil(Math.max(0, (jailUiUntil - performance.now()) / 1000));
+    jailTimerEl.textContent = tr('SENTENCE · {time} SEC', { time: seconds });
+  }
+  function syncJailUI() {
+    if (!jailOverlay) return;
+    const jail = joined && me && me.jail && Number(me.jail.left) > 0 ? me.jail : null;
+    if (!jail) {
+      jailUiUntil = 0;
+      if (!jailOverlay.hidden) jailOverlay.hidden = true;
+      return;
+    }
+    const wasHidden = jailOverlay.hidden;
+    if (wasHidden) {
+      if (cityMapOpen) setCityMap(false);
+      if (chatPanelEl && !chatPanelEl.hidden) setChatOpen(false, false);
+      setWeaponPicker(false, false);
+      keys.clear(); touchKeys.clear();
+      jailOverlay.hidden = false;
+    }
+    jailUiUntil = performance.now() + Math.max(0, Number(jail.left) || 0) * 1000;
+    const bail = Math.max(0, Math.floor(Number(jail.bail) || 0)), cash = Math.max(0, Math.floor(Number(me.cash) || 0));
+    if (jailBailButton) {
+      jailBailButton.textContent = tr('POST BAIL · ₽{amount}', { amount: bail.toLocaleString() });
+      jailBailButton.disabled = cash < bail;
+    }
+    if (jailStatusEl) jailStatusEl.textContent = tr(cash < bail ? 'NOT ENOUGH CASH FOR BAIL' : 'PRESS B OR ENTER TO POST BAIL');
+    if (wasHidden) (jailBailButton && !jailBailButton.disabled ? jailBailButton : jailOverlay).focus({ preventScroll: true });
+    updateJailTimer();
   }
   function storeItemsFor(currentStore) {
     if (currentStore.type === 'home' && me.home === currentStore.id) {
@@ -305,7 +354,9 @@
   }
   if (storeCloseButton) storeCloseButton.addEventListener('click', () => act('e'));
   if (storeLeaveButton) storeLeaveButton.addEventListener('click', () => act('e'));
+  if (jailBailButton) jailBailButton.addEventListener('click', () => act('b'));
   addEventListener('cc-language-change', () => { if (storeOverlay && !storeOverlay.hidden) { storeUiKey = ''; syncStoreInteriorUI(); } });
+  addEventListener('cc-language-change', () => { if (jailOverlay && !jailOverlay.hidden) syncJailUI(); });
   // Idle: a minute without touching a key or the screen sends you back to the start page (the server does the same).
   const IDLE_MS = 60000;
   let lastInput = performance.now();
@@ -490,7 +541,7 @@
     snaps.push(s);
     if (snaps.length > 40) snaps.shift();
     if (s.sb) for (const r of s.sb) scores.set(r[0], r);
-    game = s.g; pkActive = s.pk; me = s.me; syncStoryUI(); brawlParse(s.g); syncStoreInteriorUI();
+    game = s.g; pkActive = s.pk; me = s.me; syncStoryUI(); brawlParse(s.g); syncStoreInteriorUI(); syncJailUI();
     // in a car fist fight? then the fight screen takes over (and there's nothing to predict)
     const myDu = myId && s.g.du ? s.g.du.find((r) => r[1] === myId || r[2] === myId) : null;
     for (const r of s.P) if (r[6]) lastCar.set(r[0], r[6]);
@@ -811,6 +862,13 @@
   if (weaponPickerClose) weaponPickerClose.addEventListener('click', () => setWeaponPicker(false));
   addEventListener('keydown', (e) => {
     if (!joined) return;
+    if (jailOverlay && !jailOverlay.hidden) {
+      if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space' || e.code === 'KeyB') {
+        e.preventDefault(); if (!e.repeat) act('b'); return;
+      }
+      e.preventDefault();
+      return; // custody is a modal: controls, menu, and movement stay locked
+    }
     if (storeOverlay && !storeOverlay.hidden) {
       if (e.code === 'Tab') {
         const controls = [...storeOverlay.querySelectorAll('button:not(:disabled):not([hidden])')];
@@ -870,6 +928,7 @@
     if (['Minus', 'NumpadSubtract'].includes(e.code)) { e.preventDefault(); setCameraZoom(activeCameraZoom() - 0.1); return; }
     const quickSelect = quickSelectCode(e.code);
     if (quickSelect && !inFight() && !inBrawl()) { e.preventDefault(); if (!e.repeat) act(quickSelect); return; }
+    if (e.code === 'KeyV' && !inFight() && !inBrawl()) { e.preventDefault(); if (!e.repeat) act('v'); return; }
     if (KEYMAP[e.code] !== undefined || e.code === 'Enter' || ((inFight() || inBrawl()) && FKEYS[e.code])) e.preventDefault();
     if (e.repeat) return;
     keys.add(e.code);
@@ -1070,7 +1129,7 @@
     game.bs = want; skillDrag = performance.now() + 800; paintBots();
   };
   setInterval(refreshMenu, 250);
-  window.CC_REFRESH_UI = () => { if (window.CC_I18N) window.CC_I18N.apply(document); refreshMenu(); syncStoryUI(); storyCaptionIndex = -1; animateStory(); syncFullscreenUI(); if (window.CC_LOBBY_REFRESH) window.CC_LOBBY_REFRESH(); gfxUI(); };
+  window.CC_REFRESH_UI = () => { if (window.CC_I18N) window.CC_I18N.apply(document); refreshMenu(); syncStoryUI(); syncJailUI(); storyCaptionIndex = -1; animateStory(); syncFullscreenUI(); if (window.CC_LOBBY_REFRESH) window.CC_LOBBY_REFRESH(); gfxUI(); };
   addEventListener('cc-language-change', () => window.CC_REFRESH_UI());
   $m('mSound').onclick = () => { Audio.toggle(); refreshMenu(); };
   $m('mVoiceLang').onclick = () => { Audio.setVoiceLanguage(Audio.voiceLanguage() === 'ru' ? 'en' : 'ru'); refreshMenu(); };
@@ -1206,6 +1265,7 @@
       const up = () => { b.classList.remove('on'); onUp && onUp(); };
       b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
       el.appendChild(b);
+      if (window.CC_I18N) window.CC_I18N.apply(b); // controls are created after the initial document localization pass
       return b;
     };
     const hold = (bit) => [() => touchKeys.add(bit), () => touchKeys.delete(bit)];
@@ -1235,6 +1295,7 @@
     mk('Z', { right: '30px', bottom: '140px', width: '48px', height: '48px' }, () => act('p'));
     mk('X', { right: '88px', bottom: '170px', width: '48px', height: '48px' }, () => act('n'));
     mk('HORN', { right: '146px', bottom: '170px', width: '56px', height: '48px', fontSize: '12px' }, () => act('h'));
+    mk('ROB', { right: '208px', bottom: '96px', width: '56px', height: '48px', fontSize: '12px' }, () => act('v'));
     mk('TURRET', { right: '208px', bottom: '22px', width: '64px', height: '48px', borderRadius: '10px', fontSize: '12px' }, ...hold(K.TUR)); // hold: the stick aims the tank's or boat's gun
     // in a fist fight: four attack buttons instead (punches on top, kicks below, light on the left)
     const fb = { width: '72px', height: '72px', fontSize: '15px' };
@@ -1265,10 +1326,10 @@
         cells = { LP: [0, 1], HP: [1, 1], LK: [0, 0], HK: [1, 0] };
       } else if (w < 380) {
         cols = 2; rows = 4;
-        cells = { CAR: [0, 0], FIRE: [1, 0], Z: [0, 1], JUMP: [1, 1], HORN: [0, 2], X: [1, 2], TURRET: [1, 3] };
+        cells = { CAR: [0, 0], FIRE: [1, 0], Z: [0, 1], JUMP: [1, 1], HORN: [0, 2], X: [1, 2], ROB: [0, 3], TURRET: [1, 3] };
       } else {
         cols = 3; rows = 3;
-        cells = { CAR: [1, 0], FIRE: [2, 0], X: [0, 1], Z: [1, 1], JUMP: [2, 1], TURRET: [0, 2], HORN: [1, 2] };
+        cells = { CAR: [1, 0], FIRE: [2, 0], X: [0, 1], Z: [1, 1], JUMP: [2, 1], TURRET: [0, 2], HORN: [1, 2], ROB: [2, 2] };
       }
       for (const [name, [col, row]] of Object.entries(cells)) place(touchButtons[name], col, row, cols, rows);
       const gridH = rows * size + (rows - 1) * gap, controlTop = h - bottomPad - gridH;
@@ -2960,6 +3021,19 @@
   function carPos(s, id) { const r = s.Cm.get(id); return r ? [r[3], r[4]] : null; }
   function handleEvent(e, s) {
     switch (e[0]) {
+      case 'rb': {
+        const [, robber, victim, amount, reason] = e;
+        if (robber === myId) {
+          if (amount > 0) { midMsg = { txt: tr('YOU HELD UP {name} · +₽{amount}', { name: nm(victim).toUpperCase(), amount: Number(amount).toLocaleString() }), col: '#ffd21f', t: 2.4 }; Audio.play('pickup', cam.x, cam.y, 0.8); }
+          else lowMsg = { txt: tr(reason === 1 ? 'YOUR WALLET IS FULL' : victim ? 'TARGET HAS NO CASH' : 'NO ONE TO ROB IN RANGE'), t: 1.8 };
+        } else if (victim === myId && amount > 0) {
+          midMsg = { txt: tr('YOU WERE ROBBED · −₽{amount}', { amount: Number(amount).toLocaleString() }), col: '#ff9b2b', t: 2.8 }; Audio.play('clunk', cam.x, cam.y, 0.8);
+        }
+        break;
+      }
+      case 'jl': if (e[1] === myId) { bigMsg = { txt: 'ARRESTED', col: '#4f8dff', t: 2.2 }; Audio.announce('busted', 'Busted!'); } break;
+      case 'jb': if (e[1] === myId) lowMsg = { txt: tr('NOT ENOUGH CASH FOR BAIL · ₽{amount}', { amount: Number(e[3] || 0).toLocaleString() }), t: 2.2 }; break;
+      case 'jr': if (e[1] === myId) midMsg = { txt: tr(e[2] ? 'BAIL POSTED · RELEASED' : 'SENTENCE SERVED · RELEASED'), col: '#a8f4ae', t: 2.6 }; break;
       case 's': {
         let [, x, y, ex, ey, kind, w, by] = e;
         const mine = by === myId && w <= 3; // already flashed and banged when you pressed fire
@@ -5362,7 +5436,7 @@
     const curCar = pred.mode === 'car' ? pred.id : 0;
     if (curCar !== render.radioCar) { render.radioCar = curCar; if (curCar) Radio.enter(curCar); else Radio.exit(); }
     // wasted: the colour drains out; hit: red flash at the edges
-    hud.death = damp(hud.death, me && !me.al ? 1 : 0, me && !me.al ? 1.6 : 5, dt);
+    hud.death = damp(hud.death, me && !me.al && !me.jail ? 1 : 0, me && !me.al && !me.jail ? 1.6 : 5, dt);
     if (hud.death > 0.01) {
       ctx.globalCompositeOperation = 'saturation'; ctx.fillStyle = `rgba(128,128,128,${(hud.death * 0.9).toFixed(3)})`; ctx.fillRect(0, 0, W, H);
       ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = `rgba(215,150,150,${(hud.death * 0.45).toFixed(3)})`; ctx.fillRect(0, 0, W, H);
@@ -6361,6 +6435,20 @@
     if (fill > 0) { ctx.save(); ctx.clip(); ctx.fillStyle = '#e3262c'; ctx.fillRect(-10, -11, 20 * fill, 16); ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(-6, -7, 3, 3); ctx.restore(); }
     ctx.restore();
   }
+  function drawRobPrompt(u) {
+    const target = nearbyPlayerForRobPrompt();
+    if (!target) return;
+    const text = `${tr(touchUi ? 'TAP ROB' : 'PRESS V TO ROB')} · ${nm(target.id).toUpperCase()}`;
+    ctx.save(); ctx.font = `900 ${12 * u}px system-ui,sans-serif`;
+    const width = Math.min(W - 24 * DPR, ctx.measureText(text).width + 24 * u), height = 30 * u;
+    const y = touchUi ? Math.max(18 * DPR, touchControlsTopCss * DPR - 56 * u) : H * 0.66;
+    rr(ctx, W / 2 - width / 2, y - height / 2, width, height, 8 * u);
+    ctx.fillStyle = 'rgba(5,8,12,.86)'; ctx.fill();
+    ctx.strokeStyle = '#ffb84c'; ctx.lineWidth = 1.4 * u; ctx.stroke();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 3 * u;
+    ctx.strokeStyle = 'rgba(0,0,0,.9)'; ctx.strokeText(text, W / 2, y);
+    ctx.fillStyle = '#fff'; ctx.fillText(text, W / 2, y); ctx.restore();
+  }
   function drawStorePrompt(u) {
     const entry = nearbyStoreForPrompt();
     if (!entry) return;
@@ -6608,12 +6696,14 @@
       txt(tr(mission.title), W / 2, cardY + 31 * u, 15 * u, '#ffd21f', 'center');
       txt(tr(mission.objective), W / 2, cardY + 49 * u, 12 * u, '#fff', 'center');
     }
-    if (!me.al && game.st === 'play') txt(`RESPAWN IN ${me.rs}`, W / 2, H * 0.5, 26 * u, '#fff', 'center');
+    if (!me.al && !me.jail && game.st === 'play') txt(`RESPAWN IN ${me.rs}`, W / 2, H * 0.5, 26 * u, '#fff', 'center');
     if (pred.mode === 'ped' && performance.now() / 1000 % 1 < 2 && me.inv && me.inv.every((a) => !a)) txt('OUT OF AMMO: FISTS ONLY - FIND A CRATE', W / 2, H - 110 * u, 18 * u, '#ff9b9b', 'center');
     const statusX = touchUi ? W / 2 : W - pad, statusY = H - pad - (touchUi ? 4 * u : 0), statusAlign = touchUi ? 'center' : 'right';
     txt(`${Math.round(ping)} ms`, statusX, statusY, 12 * u, '#888', statusAlign);
     if (Audio.muted) txt('MUTED', statusX, statusY - 18 * u, 12 * u, '#888', statusAlign);
+    drawRobPrompt(u);
     drawStorePrompt(u);
+    updateJailTimer();
     if (game.st === 'over' && !menuOpen) drawScores(u);
   }
   function drawScores(u) {
