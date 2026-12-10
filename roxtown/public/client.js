@@ -79,7 +79,9 @@
     if (ib && ke) ib.onclick = () => { ke.hidden = !ke.hidden; ib.textContent = tr('⌨ HOW TO PLAY ▸').replace('▸', ke.hidden ? '▸' : '▾'); ib.setAttribute('aria-expanded', String(!ke.hidden)); }; }
   // FULLSCREEN: request it directly from the player's click/tap (browsers reject scripted requests without a gesture).
   // Escape exits; optional keyboard locking is best-effort and never blocks fullscreen itself.
-  let fsMode = store.get('cc_fs') || (inTelegramWebApp ? 'win' : 'full');
+  // v2 starts clean after the old code persisted failed fullscreen attempts as a window preference.
+  const fsPreferenceKey = 'cc_fs_v2';
+  let fsMode = store.get(fsPreferenceKey) || (inTelegramWebApp ? 'win' : 'full');
   if (fsMode !== 'full' && fsMode !== 'win') fsMode = 'full';
   const fsEl = document.getElementById('fssel');
   const fullElement = () => document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement || null;
@@ -108,7 +110,8 @@
   }
   function goFullscreen() {
     requestFullscreen().catch(() => {
-      fsMode = 'win'; store.set('cc_fs', fsMode); syncFullscreenUI();
+      // A denied request is not a player preference; allow the next Play gesture to retry.
+      fsMode = 'win'; syncFullscreenUI();
       fullscreenNotice(fullscreenSupported() ? 'Could not enter full screen. Use your browser’s full-screen control.' : 'Fullscreen is unavailable in this browser.');
     });
   }
@@ -116,18 +119,18 @@
     if (!fullscreenSupported()) {
       fsEl.style.display = 'none';
       if (fsEl.previousElementSibling) fsEl.previousElementSibling.style.display = 'none';
-      fsMode = 'win'; store.set('cc_fs', fsMode);
+      fsMode = 'win';
     }
     [...fsEl.children].forEach((b) => (b.onclick = async () => {
-      fsMode = b.dataset.v; store.set('cc_fs', fsMode); syncFullscreenUI();
+      fsMode = b.dataset.v; store.set(fsPreferenceKey, fsMode); syncFullscreenUI();
       if (fsMode === 'full') goFullscreen();
       else { try { await exitFullscreen(); } catch {} syncFullscreenUI(); }
     }));
     syncFullscreenUI();
   }
   for (const event of ['fullscreenchange', 'webkitfullscreenchange', 'MSFullscreenChange']) addEventListener(event, () => {
-    if (fullElement()) { fsMode = 'full'; store.set('cc_fs', fsMode); }
-    else if (joined) { fsMode = 'win'; store.set('cc_fs', fsMode); }
+    if (fullElement()) { fsMode = 'full'; store.set(fsPreferenceKey, fsMode); }
+    else if (joined) { fsMode = 'win'; store.set(fsPreferenceKey, fsMode); }
     syncFullscreenUI();
     requestAnimationFrame(() => { resize(); if (relayoutTouch) relayoutTouch(); });
   });
@@ -381,6 +384,8 @@
 
   async function join() {
     if (joined || joinPending) return;
+    // Keep the browser's transient user activation: room setup below may await transport discovery.
+    if (fsMode === 'full') goFullscreen();
     joinPending = true;
     const goButton = document.getElementById('go'), joinSub = document.getElementById('joinsub');
     if (window.CC_TRANSPORT_READY) {
@@ -396,7 +401,6 @@
     const name = nameEl.value.trim() || 'Player' + Math.floor(Math.random() * 900 + 100);
     store.set('cc_name', name);
     document.getElementById('lobby').style.display = 'none';
-    if (fsMode === 'full') goFullscreen();
     Audio.init();
     if ('ontouchstart' in window || navigator.maxTouchPoints > 0) setupTouch();
     const onClose = (why) => { document.getElementById('msgt').textContent = localizedText(why || 'DISCONNECTED'); document.getElementById('msg').style.display = 'flex'; };
@@ -1157,10 +1161,10 @@
   $m('mTod').onclick = () => { todMode = { day: 'night', night: 'cycle', cycle: 'day' }[todMode] || 'day'; store.set('cc_tod', todMode); refreshMenu(); };
   $m('mFull').onclick = async () => {
     if (fullElement()) {
-      fsMode = 'win'; store.set('cc_fs', fsMode);
+      fsMode = 'win'; store.set(fsPreferenceKey, fsMode);
       try { await exitFullscreen(); } catch {}
     } else {
-      fsMode = 'full'; store.set('cc_fs', fsMode);
+      fsMode = 'full'; store.set(fsPreferenceKey, fsMode);
       goFullscreen();
     }
     syncFullscreenUI();
@@ -4269,8 +4273,10 @@
   let cityMapZoom = 1, cityMapPanX = 0, cityMapPanY = 0, cityMapFocusPending = false;
   let cityMapPointer = null, cityMapSuppressClick = false;
   const cityMapMarkerKey = () => `cc_roxtown_markers_${map ? map.seed : 0}_${map ? map.size : 0}_${map ? map.islands : 0}`;
-  function cityMapIsMobile() {
-    return window.matchMedia ? window.matchMedia('(max-width: 600px)').matches : viewportSize().width <= 600;
+  function cityMapIsCompact() {
+    if (window.matchMedia) return window.matchMedia('(max-width: 600px), (max-height: 520px)').matches;
+    const size = viewportSize();
+    return size.width <= 600 || size.height <= 520;
   }
   function cityMapDisplayScale() {
     if (!cityMapCanvas) return 1;
@@ -4301,7 +4307,7 @@
     const cx = cityMapCanvas.width / 2, cy = cityMapCanvas.height / 2;
     return [(x - cx) / cityMapZoom + cx - cityMapPanX, (y - cy) / cityMapZoom + cy - cityMapPanY];
   }
-  function cityMapZoomMin() { return cityMapIsMobile() ? 0.5 : 1; }
+  function cityMapZoomMin() { return cityMapIsCompact() ? 0.5 : 1; }
   function syncCityMapZoomUI() {
     const zoomLabel = `${Math.round(cityMapZoom * 100)}%`;
     if (cityMapZoomValue && cityMapZoomValue.textContent !== zoomLabel) cityMapZoomValue.textContent = zoomLabel;
@@ -4583,7 +4589,8 @@
       if (!joined || !map) return;
       const wasOpen = cityMapOpen;
       if (!wasOpen) {
-        cityMapZoom = 1; cityMapPanX = 0; cityMapPanY = 0; cityMapFocusPending = cityMapIsMobile();
+        cityMapZoom = cityMapIsCompact() ? 1.5 : 1;
+        cityMapPanX = 0; cityMapPanY = 0; cityMapFocusPending = cityMapIsCompact();
       }
       cityMapOpen = true; cityMapOverlay.hidden = false; keys.clear(); touchKeys.clear();
       if (chatPanelEl && !chatPanelEl.hidden) setChatOpen(false, false);

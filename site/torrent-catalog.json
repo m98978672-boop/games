@@ -7,7 +7,7 @@
     "storefront": 22,
     "collection": 216,
     "files": 2352,
-    "totalBytes": 90412647,
+    "totalBytes": 90415412,
     "chunks": 543,
     "blockedFiles": 5
   },
@@ -7652,8 +7652,8 @@
       "play": "roxtown/",
       "cover": "roxtown/docs/screenshot.png",
       "dir": "roxtown",
-      "infoHash": "43887d64d5444091007601c73ffff495fc5c611e49e361c04090545660976ed1",
-      "totalSize": 3243087,
+      "infoHash": "7bf64a0747ebbc8517caa642c5b8f5d8d2639358c38bff14e6eb51ce35fb340f",
+      "totalSize": 3245852,
       "chunkSize": 262144,
       "chunkCount": 13,
       "fileCount": 32,
@@ -7690,8 +7690,8 @@
         },
         {
           "path": "index.html",
-          "size": 110560,
-          "sha256": "efbc0d876e6344f0ea65f125a7a0dab6e5f3ecb739a210262f7a217a924bcf63"
+          "size": 111722,
+          "sha256": "445ff67814276b8096809b1121a06389aa4ed795b02c594ea0f01253dd44feb5"
         },
         {
           "path": "package.json",
@@ -7705,8 +7705,8 @@
         },
         {
           "path": "public/client.js",
-          "size": 517355,
-          "sha256": "175bce097779080650fc45892f121f88af16fa674ffed47c2462af7e7ab4ba82"
+          "size": 517796,
+          "sha256": "b4dba3bcbc025c50ad53f0f720aa2cab00294520911fcad45d25f6a8caf98796"
         },
         {
           "path": "public/i18n.js",
@@ -7715,8 +7715,8 @@
         },
         {
           "path": "public/index.html",
-          "size": 110423,
-          "sha256": "e598601a7afbdf43eb5cd3e42516ba4762631459ff1211b96c91e9ec6d5a7352"
+          "size": 111585,
+          "sha256": "a0b24facf20d5be7c35fa557a6562311fe6b8e0f8d53d93a735daedb03f1778e"
         },
         {
           "path": "public/room.js",
@@ -7796,7 +7796,7 @@
         {
           "path": "shared/shared.js",
           "size": 91514,
-          "sha256": "47d7e39e66ee1475bbf32ea83a2a87f9a3a6a3ff1fcd836f6ab44a3686f3bc42"
+          "sha256": "38da17cdc0f8aab612873ca48946005e64acae5941154834803c939c87f32795"
         },
         {
           "path": "shared/story.js",

@@ -233,6 +233,10 @@ assert.match(roomSource, /finishTransportDiscovery\(true\)/, 'a connected artifa
 assert.match(roomSource, /finishTransportDiscovery\(false\); lobbyRefresh\(\);/,
   'room discovery failures should release Play so it can fall back to solo');
 assert.match(clientSource, /await window\.CC_TRANSPORT_READY/, 'the Play click should not race asynchronous room discovery');
+const joinSource = between(clientSource, '  async function join() {', '  const sendNet = ');
+const fullscreenRequestAtJoin = joinSource.indexOf("if (fsMode === 'full') goFullscreen();");
+const transportWaitAtJoin = joinSource.indexOf('await window.CC_TRANSPORT_READY');
+assert.ok(fullscreenRequestAtJoin >= 0 && transportWaitAtJoin > fullscreenRequestAtJoin, 'fullscreen must be requested during the Play gesture, before asynchronous room setup');
 assert.match(clientSource, /defaultCity: true/, 'the single Play button should use the server-configured defaults instead of stale map-selector values');
 assert.doesNotMatch(roomSource, /lobbyMode|\bsegs\b/, 'the old online/solo selector should be fully removed from room startup');
 assert.equal(between(mainHtml, '  #city-map-overlay', '  #story-cinema'), between(publicHtml, '  #city-map-overlay', '  #story-cinema'), 'map styling should stay in sync between root and public pages');
@@ -258,7 +262,7 @@ for (const html of [mainHtml, publicHtml]) {
   assert.match(html, /id="joinsub"/, 'the single Play button should explain automatic matchmaking');
   assert.match(html, /id="roomst"[^>]*aria-live="polite"/, 'matchmaking status should be announced to assistive technology');
   assert.doesNotMatch(html, /id="joincur"|id="artopts"|id="cityopts"|id="netmode"|id="botsel"|id="msize"|id="islsel"/, 'obsolete lobby choice controls should be removed');
-  assert.match(html, /2026\.12\.07y/, 'cache-busted game assets and the visible version should match S.VERSION');
+  assert.match(html, /2026\.12\.07z/, 'cache-busted game assets and the visible version should match S.VERSION');
   assert.match(html, /<div id="game-tools" hidden>/, 'map/zoom controls stay out of the start screen');
   assert.match(html, /#game-tools\[hidden\]\s*\{\s*display:\s*none\s*!important/);
   assert.match(html, /id="city-map-open"/);
@@ -280,6 +284,8 @@ for (const html of [mainHtml, publicHtml]) {
   assert.match(html, /#city-map-canvas\s*\{[^}]*touch-action:none/);
   assert.match(html, /\.city-map-canvas-frame\s*\{[^}]*height:min\(58dvh/);
   assert.match(html, /#city-map-canvas\s*\{[^}]*width:auto; height:100%; max-width:none/);
+  assert.match(html, /@media \(max-height:520px\)[\s\S]*?\.city-map-canvas-frame\s*\{[^}]*flex:1 1 0; min-height:0; height:auto/, 'short landscape screens should give the map canvas the remaining panel height');
+  assert.match(html, /@media \(max-height:520px\)[\s\S]*?#city-map-tip,#city-map-hint \{ display:none; \}/, 'short map views should hide nonessential instructions to preserve map area');
   assert.match(html, /id="zoom-in"/);
   assert.match(html, /id="zoom-out"/);
   assert.doesNotMatch(html, /id="mMap"/, 'the map tab replaces the standalone menu map shortcut');
@@ -320,7 +326,9 @@ assert.match(clientSource, /function cityMapProject\(/);
 assert.match(clientSource, /function cityMapUnproject\(/, 'taps must still map to world coordinates after zooming and panning');
 assert.match(clientSource, /function drawCityMapCallouts\(/, 'important markers should have readable labels and arrows pointing down to them');
 assert.match(clientSource, /function drawCityMapEdgeArrow\(/, 'markers outside the zoomed mobile view should still have directional arrows');
-assert.match(clientSource, /cityMapFocusPending = cityMapIsMobile\(\)/, 'the phone map should open centered on the player');
+assert.match(clientSource, /function cityMapIsCompact\(\)[\s\S]*?max-height: 520px/, 'short landscape viewports should receive the same map layout as phones');
+assert.match(clientSource, /cityMapZoom = cityMapIsCompact\(\) \? 1\.5 : 1;/, 'compact screens should open the map closer to the player');
+assert.match(clientSource, /cityMapFocusPending = cityMapIsCompact\(\)/, 'the compact map should open centered on the player');
 assert.match(clientSource, /function setCityMapZoom\(/, 'mobile and desktop players should be able to zoom the map');
 assert.match(clientSource, /pointerdown/);
 assert.match(clientSource, /cityMapCanvas\.classList\.add\('dragging'\)/, 'the zoomed map should be draggable on touch screens');
@@ -456,6 +464,9 @@ assert.match(clientSource, /r\[4\], r\[5\], r\[6\]/, 'NPC snapshot interpolation
 assert.match(clientSource, /esc\(tr\('BOT'\)\)/, 'the HTML scoreboard bot label should be localized');
 assert.match(clientSource, /s = localizedText\(s\)/, 'canvas HUD strings should use the localization catalog');
 assert.match(clientSource, /requestFullscreen/);
+assert.match(clientSource, /const fsPreferenceKey = 'cc_fs_v2'/, 'the fullscreen fix should reset stale window-mode values from older failed requests');
+const fullscreenFailureSource = between(clientSource, '  function goFullscreen() {', '  if (fsEl) {');
+assert.doesNotMatch(fullscreenFailureSource, /store\.set\(fsPreferenceKey/, 'a denied fullscreen request must not be saved as a player preference');
 assert.match(fs.readFileSync(path.join(root, 'build-artifact.js'), 'utf8'), /public\/i18n\.js/);
 assert.doesNotMatch(fs.readFileSync(path.join(root, 'build-artifact.js'), 'utf8'), /telegram-web-app[.]js/, 'the self-contained artifact must not load the Telegram SDK remotely');
 
