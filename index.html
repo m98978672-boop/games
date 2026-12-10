@@ -1,167 +1,118 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ru">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="GAMES·HUB — каталог браузерных игр. Играйте в RoxTown Carnage и Zimnik — зимний симулятор грузоперевозок.">
-<meta name="theme-color" content="#0b0f1a">
-<title>GAMES — витрина игр</title>
-<link rel="icon" type="image/svg+xml" href="favicon.svg">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="styles.css">
-<script src="app.js" defer></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111116">
+  <meta name="description" content="PLAYVERSE — каталог браузерных игр и Telegram Mini Apps. Выбирай игру и запускай прямо в браузере.">
+  <title>PLAYVERSE — играй где угодно</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
 </head>
 <body>
-<div class="bg-grid" aria-hidden="true"></div>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Главное меню">
+      <a class="brand" href="#home" aria-label="PLAYVERSE — на главную">
+        <span class="brand-symbol" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M7 4h20a7 7 0 0 1 7 7v18a7 7 0 0 1-7 7H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3Z"/><path d="m16 12 12 8-12 8V12Z"/></svg></span>
+        <span class="brand-name">PLAY<span>VERSE</span></span>
+      </a>
 
-<header class="topbar">
-  <a class="logo" href="./">
-    <svg class="logo-mark" viewBox="0 0 64 64" width="34" height="34" aria-hidden="true">
-      <rect x="2" y="2" width="60" height="60" rx="14" fill="#141a2e" stroke="#00e5ff" stroke-width="3"/>
-      <path d="M18 37c0-6 4.6-9 9-9h10c4.4 0 9 3 9 9 0 9-8 13-12 7h-4c-4 6-12 2-12-7z" fill="none" stroke="#00e5ff" stroke-width="3.2" stroke-linejoin="round"/>
-      <circle cx="24.5" cy="38" r="2.6" fill="#00e5ff"/>
-      <circle cx="39.5" cy="35" r="2.6" fill="#ff3df2"/>
-      <circle cx="39.5" cy="41" r="2.6" fill="#ff3df2"/>
-    </svg>
-    <span class="logo-word">GAMES<span class="logo-dot">·</span>HUB</span>
-  </a>
-  <nav class="nav" aria-label="Разделы">
-    <a href="#catalog">Каталог</a>
-    <a href="#chat" data-portal-tab="chat">💬 Общение</a>
-    <a href="#categories">Категории</a>
-    <a href="#favorites">Избранное</a>
-    <a href="#how">Переезд</a>
-  </nav>
-  <a class="btn btn-ghost" href="https://github.com/m98978672-boop/games/tree/archive/full-games-2026-12-10" target="_blank" rel="noopener">📦 Архив</a>
-</header>
+      <div class="side-label">МЕНЮ</div>
+      <nav class="side-nav" aria-label="Разделы каталога">
+        <a class="side-link active" href="#home" data-view="home"><span class="nav-icon">⌂</span>Главная</a>
+        <a class="side-link" href="#discover" data-view="all"><span class="nav-icon">◈</span>Все игры</a>
+        <a class="side-link" href="#favorites" data-view="favorites"><span class="nav-icon">♡</span>Избранное <span class="nav-count" id="favoriteCount">0</span></a>
+        <a class="side-link" href="#community" data-portal-tab="chat"><span class="nav-icon">◉</span>Сообщество</a>
+        <a class="side-link" href="#telegram" data-action="share"><span class="nav-icon telegram-icon">➤</span>В Telegram</a>
+      </nav>
 
-<main>
-  <section class="hero">
-    <div class="hero-copy">
-      <span class="eyebrow">🎮 Новый дом игр</span>
-      <h1>GAMES<span class="neon">·</span>HUB<br><small>витрина игр в одном месте</small></h1>
-      <p class="lead">Ищите игры по названию, категории или тегам, сохраняйте избранное и запускайте прямо из каталога. В каталоге уже доступны RoxTown Carnage и Zimnik — зимний симулятор грузоперевозок.</p>
-      <div class="hero-actions">
-        <a class="btn btn-primary" href="#catalog">Открыть каталог</a>
-        <a class="btn btn-ghost" href="#how">Как переедут игры →</a>
+      <div class="side-label category-label">ЖАНРЫ</div>
+      <nav class="genre-nav" id="genreNav" aria-label="Жанры игр"></nav>
+
+      <div class="sidebar-spacer"></div>
+      <div class="telegram-card">
+        <div class="telegram-orb">✈</div>
+        <strong>Игры с собой</strong>
+        <p>Открывай каталог в Telegram и делись играми с друзьями.</p>
+        <button class="mini-button" type="button" data-action="share">Поделиться <span>↗</span></button>
       </div>
-      <dl class="stats" id="stats">
-        <div><dt>Игр в каталоге</dt><dd data-stat="games">0</dd></div>
-        <div><dt>Категорий</dt><dd data-stat="cats">12</dd></div>
-        <div><dt>Статус</dt><dd class="ok">Каталог открыт</dd></div>
-      </dl>
-    </div>
-    <div class="hero-panel" aria-hidden="true">
-      <div class="panel">
-        <div class="panel-head"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><em>games.json — каталог витрины</em></div>
-        <pre class="panel-body"><code>{
-  "version": 1,
-  "updated": "2026-12-08",
-  "games": [
-    { "id": "roxtown", "url": "roxtown/" },
-    { "id": "zimnik", "url": "zimnik-game/" }
-  ]
-}</code></pre>
-        <div class="panel-foot"><span class="pulse"></span> каталог синхронизирован с витриной</div>
-      </div>
-    </div>
-  </section>
+      <div class="side-foot"><span class="online-dot"></span> WEB · TELEGRAM <span class="side-version">BETA</span></div>
+    </aside>
 
-  <section id="catalog" class="catalog">
-    <div class="section-head">
-      <h2>Каталог игр</h2>
-      <p>Запускайте игру прямо из карточки. Сейчас в каталоге — RoxTown Carnage и Zimnik; новые игры будут добавляться отдельно.</p>
-    </div>
-
-    <div class="controls" role="search">
-      <label class="search">
-        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M21 21l-4.3-4.3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        <input id="searchInput" type="search" placeholder="Поиск игры по названию…" autocomplete="off" aria-label="Поиск игр">
-      </label>
-      <select id="genreSelect" aria-label="Фильтр по категории"></select>
-      <select id="sortSelect" aria-label="Сортировка">
-        <option value="name">По названию (А–Я)</option>
-        <option value="added">Сначала новые</option>
-        <option value="genre">По категориям</option>
-      </select>
-      <button id="favToggle" class="btn btn-toggle" aria-pressed="false">★ Только избранное</button>
-    </div>
-
-    <div id="genreChips" class="chips" role="list"></div>
-
-    <div class="grid-wrap">
-      <div id="gameGrid" class="grid" aria-live="polite"></div>
-      <div id="emptyState" class="empty" hidden>
-        <div class="empty-art">🕹️</div>
-        <h3>Каталог пока пуст</h3>
-        <p>Список игр не загрузился или пока не содержит записей. Доступные игры и ссылки на запуск перечислены в <code>games.json</code>.</p>
-        <div class="empty-actions">
-          <a class="btn btn-primary" href="#how">Как устроен переезд</a>
-          <a class="btn btn-ghost" href="https://github.com/m98978672-boop/games/tree/archive/full-games-2026-12-10" target="_blank" rel="noopener">Открыть архив на GitHub</a>
+    <main class="main-content" id="home">
+      <header class="topbar">
+        <div class="mobile-brand"><span class="brand-symbol" aria-hidden="true">▶</span> PLAYVERSE</div>
+        <div class="breadcrumb"><span>ИГРОВОЙ ПОРТАЛ</span><b>/</b><strong id="breadcrumbTitle">ГЛАВНАЯ</strong></div>
+        <div class="topbar-actions">
+          <label class="search-box" aria-label="Поиск по каталогу">
+            <span>⌕</span><input id="searchInput" type="search" placeholder="Найти игру..." autocomplete="off"><kbd>⌘ K</kbd>
+          </label>
+          <button class="telegram-share" type="button" data-action="share" aria-label="Поделиться каталогом в Telegram"><span>➤</span><b>Telegram</b></button>
+          <div class="user-chip"><span class="user-avatar" id="userAvatar">G</span><span class="user-name" id="userName">Игрок</span></div>
         </div>
+      </header>
+
+      <div class="page-wrap">
+        <section class="hero" aria-labelledby="heroTitle">
+          <div class="hero-copy">
+            <div class="hero-kicker"><span class="live-dot"></span> ТВОЯ ИГРОВАЯ ВСЕЛЕННАЯ <span class="hero-kicker-line"></span></div>
+            <h1 id="heroTitle">Мир игр.<br><span>Без границ.</span></h1>
+            <p>Открывай новые миры, запускай игры в браузере и возвращайся к ним из Telegram. Никаких установок — только выбери, во что играть.</p>
+            <div class="hero-buttons">
+              <a href="#discover" class="button button-lime">Исследовать игры <span>↗</span></a>
+              <button type="button" class="button button-glass" data-action="share"><span class="telegram-plane">➤</span> Позвать друзей</button>
+            </div>
+            <div class="hero-footnote"><span class="shield-icon">✓</span> Мгновенный запуск <i></i> Играется в браузере <i></i> Дружит с Telegram</div>
+          </div>
+          <div class="hero-art" aria-label="Избранная игра RoxTown Carnage">
+            <img src="roxtown/docs/screenshot.png" alt="Вид сверху на улицы и машины в RoxTown Carnage" class="hero-image">
+            <div class="art-shade"></div>
+            <div class="art-grid"></div>
+            <div class="art-topline"><span class="art-badge"><span class="live-dot"></span> ВЫБОР PLAYVERSE</span><button class="hero-favorite" type="button" data-fav="roxtown" aria-label="Добавить RoxTown Carnage в избранное">♡</button></div>
+            <div class="art-content"><span class="art-category">MULTIPLAYER · OPEN WORLD</span><h2>ROXTOWN<br><em>CARNAGE</em></h2><p>Большой город. Быстрые тачки. Твоя история.</p><a class="art-play" href="roxtown/">Играть сейчас <span>→</span></a></div>
+            <div class="art-index"><span>01</span><i></i><span>ИЗ ИГРЫ В БРАУЗЕРЕ</span></div>
+          </div>
+        </section>
+
+        <section class="quick-stats" aria-label="Сводка портала">
+          <div class="stat-item"><span class="stat-icon">▦</span><span><b id="gameTotal">0</b><small>игр в каталоге</small></span></div>
+          <div class="stat-item"><span class="stat-icon stat-purple">◉</span><span><b>БРАУЗЕР</b><small>без скачивания</small></span></div>
+          <div class="stat-item"><span class="stat-icon stat-blue">➤</span><span><b>TELEGRAM</b><small>играй и делись</small></span></div>
+          <div class="stat-note"><span class="pulse-ring"></span> Выбери игру — и погнали</div>
+        </section>
+
+        <section class="catalog-section" id="discover" aria-labelledby="catalogTitle">
+          <div class="section-heading">
+            <div><div class="section-eyebrow">ТВОЙ СЛЕДУЮЩИЙ МИР</div><h2 id="catalogTitle">Игры для тебя <span class="heading-spark">✳</span></h2><p id="catalogSubtitle">Популярные игры, в которые можно играть прямо сейчас.</p></div>
+            <a href="#discover" class="see-all" data-view="all">Весь каталог <span>→</span></a>
+          </div>
+          <div class="catalog-tools">
+            <div class="filter-pills" id="filterPills" role="group" aria-label="Фильтр по жанру"></div>
+            <label class="sort-wrap"><span>СОРТИРОВКА</span><select id="sortSelect" aria-label="Сортировка игр"><option value="featured">Рекомендуем</option><option value="name">По названию</option><option value="newest">Сначала новые</option></select></label>
+          </div>
+          <div class="game-grid" id="gameGrid" aria-live="polite"></div>
+          <div class="empty-state" id="emptyState" hidden><div class="empty-emoji">🪐</div><h3>Пока здесь тихо</h3><p>Попробуй другой поиск или жанр — новые миры уже на подходе.</p><button class="button button-outline" type="button" id="resetFilters">Сбросить фильтры</button></div>
+        </section>
+
+        <section class="creator-banner" aria-label="Добавить игру в каталог">
+          <div class="creator-icon">✦</div><div><span class="section-eyebrow">ДЛЯ СОЗДАТЕЛЕЙ</span><h2>Твоя игра — следующий мир?</h2><p>PLAYVERSE создан для веб-игр и Telegram Mini Apps. Каталог пополняется новыми проектами.</p></div>
+          <a class="button button-dark" href="https://github.com/m98978672-boop/games" target="_blank" rel="noopener">Предложить игру <span>↗</span></a>
+        </section>
+
+        <footer class="page-footer"><a class="footer-brand" href="#home">PLAYVERSE<span>®</span></a><span>Играй где угодно. Создавай что угодно.</span><div><a href="ratmes/">Сообщество</a><a href="https://github.com/m98978672-boop/games" target="_blank" rel="noopener">О проекте ↗</a></div></footer>
       </div>
-    </div>
-  </section>
-
-  <section id="categories" class="categories">
-    <div class="section-head">
-      <h2>Категории витрины</h2>
-      <p>12 полок под игры. Любая карточка каталога всегда попадёт на одну из них.</p>
-    </div>
-    <div id="categoryBoard" class="board"></div>
-  </section>
-
-  <section id="favorites" class="favorites">
-    <div class="section-head">
-      <h2>Избранное</h2>
-      <p>Отмечайте игры звёздочкой — они сохраняются в браузере и ждут своего часа.</p>
-    </div>
-    <div class="fav-card">
-      <div class="fav-counter"><span id="favCount">0</span><small>в избранном</small></div>
-      <div class="fav-note">
-        <strong>Ничего не потеряется.</strong>
-        <p>Избранное хранится в <code>localStorage</code> вашего браузера, а каталог игр — в <code>games.json</code>. Новые карточки и ссылки появляются автоматически после обновления каталога.</p>
-      </div>
-    </div>
-  </section>
-
-  <section id="how" class="how">
-    <div class="section-head">
-      <h2>Как переедут игры</h2>
-      <p>RoxTown Carnage и Zimnik уже доступны в каталоге. Остальные игры возвращаются отдельно, чтобы витрина оставалась проверенной и рабочей.</p>
-    </div>
-    <ol class="steps">
-      <li><b>Архив остаётся целым.</b><span>Тег <code>archive/full-games-2026-12-10</code> хранит прежний срез сайта и игр; RoxTown и Zimnik отдельно восстановлены в текущем каталоге.</span></li>
-      <li><b>Каталог — один файл.</b><span>Добавить игру = внести в <code>games.json</code> название, категорию, обложку и относительную ссылку на запуск. Карточка появится автоматически.</span></li>
-      <li><b>Обложки рядом с играми.</b><span>Каталог может ссылаться на изображение из общей папки <code>assets/covers/</code> или из папки самой игры.</span></li>
-      <li><b>Перенос отдельными пачками.</b><span>Игры переезжают не «все сразу», а по категориям — так витрина всегда остаётся рабочей.</span></li>
-    </ol>
-  </section>
-</main>
-
-<!-- Вкладка «Общение» — встроенный мессенджер RatMes (единый режим портала) -->
-<section id="portal-chat-panel" class="portal-chat-panel" hidden aria-label="Вкладка Общение — RatMes">
-  <div class="portal-chat-bar">
-    <div class="portal-chat-bar-left">
-      <button type="button" class="btn btn-ghost portal-back-btn" data-portal-tab="games">← К витрине</button>
-      <span class="portal-chat-badge">RatMes · встроен в портал</span>
-    </div>
-    <a class="btn btn-ghost" href="ratmes/index.html" target="_blank" rel="noopener">Отдельное окно ↗</a>
+    </main>
   </div>
-  <div class="portal-chat-frame-wrap">
-    <iframe id="ratmesEmbedFrame" class="portal-chat-frame" title="RatMes — вкладка Общение портала GAMES·HUB" data-src="ratmes/index.html?embed=games" allow="microphone; clipboard-read; clipboard-write"></iframe>
-  </div>
-</section>
-
-<footer class="footer">
-  <div>
-    <strong>GAMES·HUB</strong>
-    <span>В каталоге доступны RoxTown Carnage и Zimnik. Остальные игры прежнего сайта сохранены в теге <code>archive/full-games-2026-12-10</code>.</span>
-  </div>
-  <div class="footer-links">
-    <a href="https://github.com/m98978672-boop/games" target="_blank" rel="noopener">Репозиторий</a>
-    <a href="https://github.com/m98978672-boop/games/tree/archive/full-games-2026-12-10" target="_blank" rel="noopener">Архив (тег)</a>
-  </div>
-</footer>
+  <section id="portal-chat-panel" class="portal-chat-panel" hidden aria-label="Сообщество PLAYVERSE — RatMes">
+    <div class="portal-chat-bar">
+      <button class="portal-back" type="button" data-portal-tab="games">← <span>К играм</span></button>
+      <div class="portal-chat-title"><span class="community-dot"></span><strong>PLAYVERSE COMMUNITY</strong><small>RatMes · общение</small></div>
+      <a class="portal-chat-open" href="ratmes/index.html" target="_blank" rel="noopener">Открыть отдельно ↗</a>
+    </div>
+    <div class="portal-chat-frame-wrap"><iframe id="ratmesEmbedFrame" class="portal-chat-frame" title="RatMes — сообщество PLAYVERSE" data-src="ratmes/index.html?embed=games" allow="microphone; clipboard-read; clipboard-write"></iframe></div>
+  </section>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body>
 </html>

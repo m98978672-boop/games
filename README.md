@@ -1,6 +1,8 @@
-# GAMES · HUB — новый дом игр
+# PLAYVERSE — игры для браузера и Telegram
 
-Это витрина GAMES·HUB с каталогом из `games.json`. **RoxTown Carnage** и **Zimnik** доступны в каталоге по ссылкам `roxtown/` и `zimnik-game/`; остальные прежние игры и сайт сохранены в бэкап-теге `archive/full-games-2026-12-10` на предыдущем состоянии `main` (6742 файла, дерево хеш-в-хеш с ним) и в истории репозитория. Восстановить любой другой проект из архива можно одной командой:
+Главная страница — PLAYVERSE: каталог веб-игр с адаптивной витриной, поиском, жанрами, избранным и быстрым запуском. Сейчас в каталоге **RoxTown Carnage** и **Zimnik**; записи и относительные ссылки хранятся в `games.json`. Сайт подготовлен к запуску внутри Telegram Mini App (использует Telegram WebApp API, если он предоставлен) и умеет делиться ссылкой в Telegram. Для прямого запуска как Mini App нужен опубликованный HTTPS-адрес и настроенный бот Telegram; сам бот/его токен не входят в статическую витрину.
+
+Публикация из интерфейса, аккаунты игроков, загрузка пользовательских игр, серверная статистика и платежи пока не реализованы. Добавление карточек выполняется через `games.json`; игровой сервер/хостинг и Telegram-бот настраиваются отдельно. Другие прежние игры и старая витрина сохранены в бэкап-теге `archive/full-games-2026-12-10` на предыдущем состоянии `main` (6742 файла, дерево хеш-в-хеш с ним) и в истории репозитория. Восстановить любой другой проект из архива можно одной командой:
 
 ```bash
 git checkout archive/full-games-2026-12-10 -- путь/к/файлу <путь>   # один файл/папка
@@ -9,7 +11,7 @@ git checkout -b restore archive/full-games-2026-12-10                # всё ц
 
 ## Что осталось в репозитории
 
-- **GAMES·HUB** — витрина с поиском, категориями и избранным. `games.json` содержит RoxTown Carnage (`/games/roxtown/`) и Zimnik (`/games/zimnik-game/`).
+- **PLAYVERSE** — главная витрина с поиском, жанрами, избранным, Telegram share link и готовностью к Telegram Mini Apps. `games.json` содержит RoxTown Carnage (`roxtown/`) и Zimnik (`zimnik-game/`).
 - **AI-инструменты и программы** — нетронуты: `ratcore/`, `ai-modeller/`, `mesh-studio/`, `qwen-home/`, `frontline-command/`, `tools/`, `youtube-bot/`, `supabase/`, `antiblock/`, `vpn/`, `bridge/`, `cloud-play/`, `ratmes/`, `route-engine/`, `folder-os/`, `assets-vault/`, `docs/`, `deliverables/`.
 - **AI-житель «Квени»** — тоже остался: `kvenya/`, `qwen-home/`, `sw.js` (переписан под витрину), workflows `kvenya-*`. Она часть AI-хозяйства, а не игры.
 - **CI**: `validate.yml` очищен от тестов удалённых игр; убраны только workflows самих игр (auto-news, razlom-web, supertuxkart-*, voxel-survival, minecraft-classic, seams и т.п.).
