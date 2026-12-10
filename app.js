@@ -1,4 +1,4 @@
-/* GAMES·HUB — витрина игр. Каталог живёт в games.json (пуст до переезда игр из архива). */
+/* GAMES·HUB — витрина игр. Каталог и относительные ссылки на запуск живут в games.json. */
 const CATEGORIES = [
   { id: 'arcade',    name: 'Аркады',        icon: '🕹️' },
   { id: 'racing',    name: 'Гонки и авто',  icon: '🏎️' },
@@ -55,6 +55,14 @@ const filteredGames = () => {
 };
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safeGameUrl = (value) => {
+  const raw = String(value ?? '').trim();
+  if (!raw) return '';
+  try {
+    const url = new URL(raw, document.baseURI);
+    return url.protocol === 'http:' || url.protocol === 'https:' ? raw : '';
+  } catch { return ''; }
+};
 const saveFavs = () => localStorage.setItem('games-hub:favs', JSON.stringify([...state.favorites]));
 
 function renderControls() {
@@ -75,18 +83,27 @@ function renderGrid() {
   const list = filteredGames();
   grid.hidden = list.length === 0;
   empty.hidden = list.length !== 0;
-  grid.innerHTML = list.map(g => `
+  grid.innerHTML = list.map(g => {
+    const title = esc(g.title), href = safeGameUrl(g.url);
+    const launch = href
+      ? `<a class="play-link" href="${esc(href)}" aria-label="Играть в ${title}">Играть <span aria-hidden="true">→</span></a>`
+      : '';
+    return `
     <article class="card" data-id="${esc(g.id)}">
-      <div class="cover">${g.cover ? `<img src="${esc(g.cover)}" alt="Обложка ${esc(g.title)}" style="width:100%;height:100%;object-fit:cover">` : '🎮'}</div>
+      <div class="cover">${g.cover ? `<img src="${esc(g.cover)}" alt="Обложка ${title}" style="width:100%;height:100%;object-fit:cover">` : '🎮'}</div>
       <div class="card-body">
-        <div class="card-title">${esc(g.title)}</div>
+        <div class="card-title">${href ? `<a href="${esc(href)}">${title}</a>` : title}</div>
         <div class="card-meta">${esc((CATEGORIES.find(c => c.id === g.genre) || {}).name || g.genre || 'Без категории')}${g.added ? ` · ${esc(g.added)}` : ''}</div>
         <div class="card-foot">
           <span class="pill">${esc(g.status || 'в каталоге')}</span>
-          <button class="star ${state.favorites.has(g.id) ? 'on' : ''}" data-fav="${esc(g.id)}" aria-label="В избранное">★</button>
+          <div class="card-actions">
+            ${launch}
+            <button class="star ${state.favorites.has(g.id) ? 'on' : ''}" data-fav="${esc(g.id)}" aria-label="В избранное">★</button>
+          </div>
         </div>
       </div>
-    </article>`).join('');
+    </article>`;
+  }).join('');
 }
 
 function renderCategories() {
