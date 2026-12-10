@@ -198,7 +198,9 @@ class Truck {
     opts = opts || {};
     this.sim = sim; this.def = def; this.id = def.id; this.cfg = cfg; this.gk = geomKey(def.id, cfg.parts); this.G = GEOM[this.gk];
     const axleLo = Math.min.apply(null, this.G.axles), axleHi = Math.max.apply(null, this.G.axles);
-    this.digRadius = clamp((axleHi - axleLo) * 0.8 + 1.1, 2.6, 6.0);
+    // The road is a 1D heightfield, so distribute axle settlement over a finite shoulder to avoid vertical rut walls.
+    // The soil model separates compaction from removed mass; cap the influence radius so larger trucks cannot sink a whole road section.
+    this.digRadius = clamp((axleHi - axleLo) * 0.8 + 1.1, 2.6, 4.0);
     this.towed = !!opts.towed; this.group = opts.group || -1; this.isPlayer = !!opts.player; this.isTrailer = !!opts.trailer; this.reports = !!(opts.player || opts.trailer);
     const st = opts.state || {};
     this.applyParts(st.fuel);
@@ -289,7 +291,7 @@ class Truck {
       wb.createFixture(planck.Circle(r), { density: this.wheelMass / (Math.PI * r * r), friction: 0.9, restitution: 0, filterGroupIndex: this.group, filterCategoryBits: CAT_WHEEL, filterMaskBits: CAT_GROUND, userData: { k: 'wheel', i, tr: this } });
       const j = w.createJoint(planck.WheelJoint({ frequencyHz: this.hz[i], dampingRatio: this.damp, enableMotor: false }, ch, wb, p, axis));
       const mass = wb.getMass(), I0 = wb.getInertia();
-      return { body: wb, joint: j, ax: axx, front: i === 0, touch: false, surf: S_SNOW, load: this.mass * G / s.axles.length, sink: 0, rutDepth: 0, bc: 0, slip: 0, rollT: 0, omega: 0, vt: 0, vg: 0, bump: 0, mu: 0.4, trav: 0, mass, I0, Icur: I0, flat: false, punctured: false, shredded: false, pressure: this.pressure, tdmg: 0 };
+      return { body: wb, joint: j, ax: axx, front: i === 0, touch: false, softContact: false, surf: S_SNOW, load: this.mass * G / s.axles.length, sink: 0, rutDepth: 0, bc: 0, slip: 0, rollT: 0, omega: 0, vt: 0, vg: 0, bump: 0, mu: 0.4, trav: 0, mass, I0, Icur: I0, flat: false, punctured: false, shredded: false, pressure: this.pressure, tdmg: 0 };
     });
     this.drivenAll = this.wheels; this.drivenRear = this.wheels.filter(q => !q.front); this.driven = this.drivenRear;
     this.buildCargo(cargo, cargoLeft);
@@ -427,39 +429,67 @@ class Truck {
     else this.ctisDir = 0;
   }
   // ---------- contacts ----------
+  wheelGrip(w, surface, soft, rut) {
+    const env = this.sim.env, S = SURF[surface], soil = SOIL_BEHAVIOR[surface];
+    let mu = S.mu;
+    if (surface === S_ICE) mu = 0.055 + 0.0026 * clamp(-env.temp, 0, 32);
+    if (env.fresh && surface !== S_ICE && surface !== S_WOOD && surface !== S_SLABS) mu -= 0.035 * env.fresh;
+    if ((surface === S_WOOD || surface === S_SLABS) && env.fresh) mu -= 0.12 * env.fresh;
+    const wet = clamp(env.wet || 0, 0, 1);
+    if (wet > 0) {
+      if (surface === S_MUD) mu *= 1 - 0.34 * wet;
+      else if (surface === S_SLABS || surface === S_ROCK) mu *= 1 - 0.30 * wet;
+      else if (surface === S_GRAVEL || surface === S_RUTS) mu *= 1 - 0.18 * wet;
+      if (surface === S_ICE && env.temp > -3) mu *= 0.78;
+    }
+    mu *= this.tire.grip[surface] === undefined ? 1 : this.tire.grip[surface];
+    const pr = (3.2 - this.pressure) / 2.7;
+    mu *= soft > 0.05 ? 1 + 0.30 * pr : 1 - 0.04 * pr;
+    if (rut > 0.025 && soil && soil.deformable) mu *= 1 - soil.gripLoss * clamp(rut / 0.55, 0, 1);
+    if (!this.diff && (!w.front || this.awd) && this.thr > 0.05) mu *= 1 - 0.30 * S.uneven;
+    if (w.flat) mu *= 0.75;
+    return Math.max(0.03, mu * (0.86 + 0.14 * this.cond.tires));
+  }
   wheelContact(i, contact) {
-    const w = this.wheels[i], c = this.sim.course, env = this.sim.env;
+    const w = this.wheels[i], c = this.sim.course;
     // the ground the tyre actually touches: on a slope, a crest or an edge that is not the ground straight below the axle
     let x = w.body.getPosition().x;
     if (contact.getManifold().pointCount > 0) { const wm = contact.getWorldManifold(WM_SCRATCH); if (wm && wm.points[0]) x = wm.points[0].x; }
     w.cpx = x;
-    const si = c.surfAt(x), env2 = env, pr = (3.2 - this.pressure) / 2.7, soft = c.softAt(x), rut = c.rutAt ? c.rutAt(x) : 0;
-    const muOf = k => {
-      const S = SURF[k]; let mu = S.mu;
-      if (k === S_ICE) mu = 0.055 + 0.0026 * clamp(-env2.temp, 0, 32);
-      if (env2.fresh && k !== S_ICE && k !== S_WOOD && k !== S_SLABS) mu -= 0.035 * env2.fresh;
-      if ((k === S_WOOD || k === S_SLABS) && env2.fresh) mu -= 0.12 * env2.fresh;
-      const wet = clamp(env2.wet || 0, 0, 1);
-      if (wet > 0) {
-        if (k === S_MUD) mu *= 1 - 0.34 * wet;
-        else if (k === S_SLABS || k === S_ROCK) mu *= 1 - 0.30 * wet;
-        else if (k === S_GRAVEL || k === S_RUTS) mu *= 1 - 0.18 * wet;
-        if (k === S_ICE && env2.temp > -3) mu *= 0.78;
-      }
-      mu *= this.tire.grip[k] === undefined ? 1 : this.tire.grip[k];
-      mu *= soft > 0.05 ? 1 + 0.30 * pr : 1 - 0.04 * pr;
-      if (rut > 0.025 && soft > 0.05 && (k === S_DEEP || k === S_MUD || k === S_RUTS || k === S_SNOW)) mu *= 1 - 0.04 * clamp(rut / 0.38, 0, 1);
-      if (!this.diff && (!w.front || this.awd) && this.thr > 0.05) mu *= 1 - 0.30 * S.uneven;
-      return mu;
-    };
-    let mu = muOf(si);
-    // deep snow lies on a firm base: a tyre heavy enough to press through to it grips like packed snow (see postStep)
-    if (si === S_DEEP && w.bc > 0) mu = lerp(mu, Math.max(mu, muOf(S_SNOW)), w.bc);
-    if (w.flat) mu *= 0.75;
-    mu *= 0.86 + 0.14 * this.cond.tires;
-    mu = Math.max(0.03, mu);
-    w.touch = true; w.surf = si; w.mu = mu; w.rutDepth = rut;
+    const si = c.surfAt(x), soft = c.softAt(x), rut = c.rutAt ? c.rutAt(x) : 0;
+    let mu = this.wheelGrip(w, si, soft, rut);
+    // Deep snow over a firm base supports a loaded tire like packed snow.
+    if (si === S_DEEP && w.bc > 0) mu = lerp(mu, Math.max(mu, this.wheelGrip(w, S_SNOW, soft, rut)), w.bc);
+    w.touch = true; w.softContact = false; w.surf = si; w.mu = mu; w.rutDepth = rut;
     contact.setFriction(mu);
+  }
+  // Soft ground has a compliant tire reaction independent of Planck's one-sided Chain contact cache. When a local
+  // terrain edit outruns contact regeneration, this load-backed support keeps the wheel on the actual heightfield.
+  softGroundSupport(w, hadContact, hadSoftContact) {
+    if (w.pressure < 0.5 || (hadContact && !hadSoftContact)) return;
+    const c = this.sim.course, env = this.sim.env, p = w.body.getPosition(), x = p.x, i = c.ii(x);
+    const mat = c.surfAt(x), soil = SOIL_BEHAVIOR[mat], pile = c.spoilHeightAtIndex ? c.spoilHeightAtIndex(i) : 0;
+    const disturbed = pile > 0.1 || ((c.rut[i] || 0) > 1.0 && (c.compaction[i] || 0) > 0.05);
+    if (!soil || !soil.deformable || !disturbed || (c.under[i] && pile <= 0.01)) return;
+    const soft = soilSoftness(mat, c.softAt(x), env);
+    if (soft <= soil.minSoft && pile <= 0.01) return;
+    const slope = c.slopeAt(x), norm = Math.sqrt(1 + slope * slope), nx = -slope / norm, ny = 1 / norm;
+    const gap = (p.y - c.hAt(x)) / norm - this.r;
+    if (gap > 0.32 || gap < -0.8) return;
+    const nvel = w.body.getLinearVelocity(), vn = nvel.x * nx + nvel.y * ny;
+    const baseLoad = Math.max(0, w.load) + this.wheelMass * G;
+    const normal = clamp(baseLoad + Math.max(0, -gap) * 90000 - vn * 2400, 0, Math.max(50000, baseLoad * 3));
+    const contact = V2(p.x - nx * this.r, p.y - ny * this.r);
+    w.body.applyForce(V2(nx * normal, ny * normal), contact, true);
+    const rut = c.rutAt(x);
+    let mu = this.wheelGrip(w, mat, soft, rut);
+    if (mat === S_DEEP && w.bc > 0) mu = lerp(mu, Math.max(mu, this.wheelGrip(w, S_SNOW, soft, rut)), w.bc);
+    w.touch = true; w.softContact = true; w.cpx = x; w.surf = mat; w.rutDepth = rut; w.mu = mu;
+    const fwd = this.chassis.getWorldVector(V2(1, 0)), va = this.chassis.getLinearVelocityFromWorldPoint(p);
+    const vg = (nvel.x - va.x) * fwd.x + (nvel.y - va.y) * fwd.y;
+    const slip = -w.body.getAngularVelocity() * this.r - vg;
+    const shear = clamp(slip * 9000, -w.mu * normal, w.mu * normal), tx = 1 / norm, ty = slope / norm;
+    w.body.applyForce(V2(tx * shear, ty * shear), contact, true);
   }
   // a chassis hit on the ground or an obstacle wears the suspension and tires, and dents the body by impact severity
   impact(part, contact, impulse) {
@@ -680,7 +710,9 @@ class Truck {
       else if (t < -this.down) F = (-this.down - t) * 420000 + Math.max(0, -sp) * 26000;
       w.bump = F; w.bumpSp = F ? Math.abs(sp) : 0; w.spd = sp;
       if (F) { w.body.applyForceToCenter(V2(axW.x * F, axW.y * F), true); ch.applyForce(V2(-axW.x * F, -axW.y * F), pw, true); }
-      w.touch = false;
+      const hadContact = w.touch, hadSoftContact = w.softContact;
+      w.touch = false; w.softContact = false;
+      this.softGroundSupport(w, hadContact, hadSoftContact);
     }
   }
   postStep(dt) {
@@ -713,19 +745,19 @@ class Truck {
       }
       if (w.touch) {
         const S = SURF[w.surf], x = w.cpx !== undefined ? w.cpx : w.body.getPosition().x;
-        let soft = sim.course.softAt(x);
-        if (w.surf === S_MUD) soft += clamp(env.wet || 0, 0, 1) * 0.18;
-        if (env.extraSnow && w.surf !== S_ICE) soft += env.extraSnow * (w.surf === S_WOOD || w.surf === S_SLABS || w.surf === S_ROCK ? 0.25 : 1);
+        const soil = SOIL_BEHAVIOR[w.surf], pileHeight = sim.course.spoilHeightAtIndex ? sim.course.spoilHeightAtIndex(sim.course.ii(x)) : 0;
+        const soft = soilSoftness(w.surf, sim.course.softAt(x), env);
         const rut = sim.course.rutAt ? sim.course.rutAt(x) : 0;
         w.rutDepth = rut;
         const pr = (3.2 - this.pressure) / 2.7, press = w.flat ? 0.8 : this.pressure;
         const sf = (0.38 + 0.62 * Math.pow(press / 3.2, 0.8)) * Math.pow(Math.max(0.2, w.load / 34000), 0.35) * Math.pow(G_R0 / this.r, 0.5);
-        // Loose snow and mud carry the tyre only so far; below that, the wheel cuts a real rut in the course.
-        // High tyre pressure, axle load and wheelspin deepen the cut. Braking while revving churns it much faster.
+        // Bearing, compaction and shear are material-specific; the load and inflation pressure set the stress,
+        // while slip supplies the shear that actually throws loose soil out of the tread.
         const want = soft * sf, depth = sim.course.botAt(x) ? 1.2 : 0.1 + 0.4 * soft;
         w.sink = lerp(w.sink, Math.min(want, depth), 0.25);
         w.bc = clamp((want - depth) / (0.6 * depth), 0, 1);
-        const deformable = soft > 0.035 && !sim.course.under[sim.course.ii(x)] && (w.surf === S_SNOW || w.surf === S_DEEP || w.surf === S_RUTS || w.surf === S_MUD);
+        const under = sim.course.under[sim.course.ii(x)];
+        const deformable = soil && soil.deformable && (soft > soil.minSoft || pileHeight > 0.01) && (!under || pileHeight > 0.01);
         if (deformable) {
           soilCount++; rutSum += rut;
           const spinF = clamp((Math.abs(w.slip) - 0.15) / 1.8, 0, 1), drivenWheel = this.driven.includes(w);
@@ -733,15 +765,15 @@ class Truck {
           const digging = this.thrIn > 0.35 && (this.brkIn > 0.25 || wheelspinDig);
           if (wheelspinDig) soilSpin = Math.max(soilSpin, spinF);
           const loadF = clamp(Math.sqrt(w.load / 18000), 0.65, 1.45), pressureF = clamp(Math.sqrt(press / 2.5), 0.65, 1.25);
-          const softF = clamp((soft - 0.035) / 0.48, 0, 1), target = (0.025 + 0.18 * softF) * loadF * pressureF * (1 + 0.75 * spinF + (digging ? 1.35 : 0));
+          const softF = clamp((soft - soil.minSoft) / soil.softRange, 0, 1), target = (0.025 + 0.18 * softF) * loadF * pressureF * (1 + 0.75 * spinF + (digging ? 1.35 : 0));
           const travel = Math.abs(w.vg || 0) * dt, churn = dt * (0.035 + spinF * 0.16 + (digging ? 0.34 : 0));
           const blend = clamp((travel + churn) / 0.55, 0, 0.18);
-          // Throttle against the brake or a spinning driven wheel cuts continuously, not just toward a shallow
-          // target. This is a per-step excavation rate, scaled by slip, load, tire pressure and soil softness.
+          // Excavation needs torque plus brake or real wheelspin; the course then applies each material's density,
+          // shear resistance and moisture response before moving the cut mass into a collision-backed spoil heap.
           const activeCut = throttleDig && (this.brkIn > 0.25 || spinF > 0.15);
           const cutRate = (this.brkIn > 0.25 ? 0.32 : 0.12) + 0.45 * spinF;
-          const digIncrement = activeCut ? dt * cutRate * loadF * pressureF * softF : 0;
-          if (sim.course.deformAt) sim.course.deformAt(x, target, blend, this.digRadius, sim.stepToken, digIncrement);
+          const digIncrement = activeCut ? dt * cutRate * loadF * pressureF : 0;
+          if (sim.course.deformAt) sim.course.deformAt(x, target, blend, this.digRadius, sim.stepToken, digIncrement, { wet: env.wet || 0, extraSnow: env.extraSnow || 0, temp: env.temp, loadF, pressureF });
         }
         const crr = S.roll * this.tire.roll * (soft > 0.05 ? 1 : 1 + 0.9 * pr) * (w.flat ? 1.8 : 1) + 0.12 * w.sink * (1 - 0.25 * w.bc) + 0.03 * rut;
         w.rollT = crr * w.load * this.r;

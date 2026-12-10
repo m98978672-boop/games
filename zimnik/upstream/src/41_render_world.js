@@ -107,6 +107,7 @@ class WorldRenderer {
       this.band(ctx, c, P, L, T, s, Math.max(i0, i - 1), Math.min(i1, j + 1), X);
       i = j;
     }
+    this.drawSpoil(ctx, c, P, L, T, i0, i1, X);
     const extra = env.extraSnow || 0;
     if (extra > 0.01) {
       ctx.beginPath(); ctx.moveTo(X(i0), c.y[i0]);
@@ -120,6 +121,37 @@ class WorldRenderer {
     // bridges and corduroy belong to the ground
     const Rk = { ol: css(P.outline), snow: css(P.fogL.world > 0 ? mixc(P.snow, P.fogc, P.fogL.world) : P.snow), ppm: R.ppm };
     for (const d of c.decorIn(cx0 - 2, cx1 + 2)) if (GROUND_DECOR[d.t] && d.x1 > cx0 - 2 && d.x < cx1 + 2) DECOR[d.t](ctx, d, c.hAt(d.x), L, P, c, 0, [], Rk);
+  }
+  drawSpoil(ctx, c, P, L, T, i0, i1, X) {
+    const base = i => c.y[i] - c.spoilHeightAtIndex(i);
+    let i = i0;
+    while (i <= i1) {
+      const mat = c.spoilMatAtIndex(i), h = c.spoilHeightAtIndex(i);
+      if (mat < 0 || h < 0.004) { i++; continue; }
+      let j = i;
+      while (j + 1 <= i1 && c.spoilMatAtIndex(j + 1) === mat && c.spoilHeightAtIndex(j + 1) >= 0.004) j++;
+      ctx.beginPath(); ctx.moveTo(X(i), c.y[i]);
+      for (let k = i + 1; k <= j; k++) ctx.lineTo(X(k), c.y[k]);
+      for (let k = j; k >= i; k--) ctx.lineTo(X(k), base(k));
+      ctx.closePath();
+      const fill = mat === S_MUD ? L('#725039') : mat === S_GRAVEL ? L('#8a8177') : mat === S_RUTS ? L('#d0d0cc') : T('snow');
+      const edge = mat === S_MUD ? L('#3e2e24') : mat === S_GRAVEL ? L('#5f5850') : mat === S_RUTS ? L('#6b6258') : T('snowShade');
+      ctx.fillStyle = fill; ctx.fill();
+      ctx.strokeStyle = edge; ctx.lineWidth = 0.035; ctx.lineJoin = 'round'; ctx.stroke();
+      if (mat === S_GRAVEL || mat === S_RUTS) {
+        ctx.fillStyle = edge; ctx.beginPath();
+        for (let k = alignUp(i, 3); k <= j; k += 3) {
+          const x = X(k) + hashf(k, mat + 51) * 0.22, y = c.y[k] - 0.035 - hashf(k, mat + 52) * Math.min(0.14, c.spoilHeightAtIndex(k) * 0.55);
+          ctx.ellipse(x, y, mat === S_GRAVEL ? 0.09 : 0.14, 0.035, 0, 0, TAU);
+        }
+        ctx.fill();
+      } else if (mat === S_SNOW || mat === S_DEEP) {
+        ctx.strokeStyle = css(mixc(P.snow, [255, 255, 255], 0.58), 0.78); ctx.lineWidth = 0.028; ctx.beginPath();
+        for (let k = i; k <= j; k++) { const y = c.y[k] - 0.025; k === i ? ctx.moveTo(X(k), y) : ctx.lineTo(X(k), y); }
+        ctx.stroke();
+      }
+      i = j + 1;
+    }
   }
   band(ctx, c, P, L, T, s, a, b, X) {
     const S = SURF[s], th = S.band;
