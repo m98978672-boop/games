@@ -44,7 +44,11 @@ const BASE = {
   mapSize,
   islands,
   wallDamage: restoreWorld ? SAVED_WORLD.wallDamage : [],
+  vehicles: restoreWorld ? SAVED_WORLD.vehicles : null,
+  profiles: restoreWorld ? SAVED_WORLD.profiles : [],
+  story: restoreWorld ? SAVED_WORLD.story : null,
   onWorldChange: scheduleWorldSave,
+  onPersistenceChange: scheduleWorldSave,
   traffic: process.env.TRAFFIC !== undefined ? +process.env.TRAFFIC : undefined,
   stat: (n, k, v) => lbStat(n, k, v), // the leaderboard's totals
   idle: process.env.IDLE !== undefined ? +process.env.IDLE : 60, // seconds without touching anything before a player goes back to the start page; 0: never
@@ -74,7 +78,7 @@ function cityFor(o, lid, useServerDefaults = false) {
   if ((!o && !useServerDefaults) || humans() > 0) return;
   const requested = useServerDefaults ? { ms: BASE.mapSize, is: BASE.islands, b: BASE.bots, k: 3 } : h && h.id !== lid ? h.e.o : o;
   const { ms, is, b, k } = cleanOpts(requested); // modern one-button clients use server defaults; legacy lobbies keep their selected city
-  if (ms !== game.map.size || is !== game.map.islands) game = S.createGame({ ...BASE, seed: 0, mapSize: ms, islands: is, bots: b, wallDamage: [] });
+  if (ms !== game.map.size || is !== game.map.islands) game = S.createGame({ ...BASE, seed: 0, mapSize: ms, islands: is, bots: b, wallDamage: [], vehicles: null, profiles: [], story: null });
   game.setBots(b); game.setSkill(k);
   persistWorld();
 }
@@ -83,7 +87,7 @@ const PUB = path.join(__dirname, 'public');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ico': 'image/x-icon', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg' };
 const server = http.createServer((req, res) => {
   let url = decodeURIComponent(req.url.split('?')[0]);
-  // opened as /games/crosstown (no slash): add it, or the page would look for its scripts one folder up
+  // opened as /games/roxtown (no slash): add it, or the page would look for its scripts one folder up
   const last = url.split('/').pop();
   if (url.length > 1 && last && !last.includes('.') && last !== 'city' && last !== 'restart' && last !== 'log' && last !== 'leaders' && last !== 'err' && last !== 'errors') { res.writeHead(301, { Location: req.url.replace(/^([^?]*)/, '$1/') }); return res.end(); }
   // works at the site root or under a sub-folder (cPanel can mount the app at e.g. /roxtown): everything is
@@ -99,7 +103,7 @@ const server = http.createServer((req, res) => {
       lobby.set(lid, e);
     }
     const h = humans() ? null : lobbyHost();
-    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' });
     return res.end(JSON.stringify({
       v: S.VERSION, seed: game.seed, humans: humans(), names: [...game.players.values()].filter((p) => !p.bot).map((p) => p.name).slice(0, 4), up: Math.round((Date.now() - STARTED) / 1000), tick: LAGW.last, ms: game.map.size, is: game.map.islands, ...game.botInfo(), waiting: lobby.size,
       host: h ? { me: h.id === lid, n: h.e.n, ...h.e.o } : null,
@@ -209,7 +213,7 @@ function playAlert(name, test) {
   const direct = () => {
     try {
       const rq = https.request('https://ntfy.sh/' + (process.env.NTFY_TOPIC || 'roxtown-carnage'), { method: 'POST', timeout: 8000, headers: {
-        Title: 'RoxTown Carnage - game on!', Tags: 'video_game', Priority: 'high', Click: 'https://roxproductions.se/games/crosstown/' } }, (r) => {
+        Title: 'RoxTown Carnage - game on!', Tags: 'video_game', Priority: 'high', Click: 'https://m98978672-boop.github.io/games/roxtown/' } }, (r) => {
         r.resume(); if (r.statusCode >= 300) logError('alert', new Error('ntfy.sh answered ' + r.statusCode));
       });
       rq.on('error', (e) => logError('alert', e)).on('timeout', function () { this.destroy(new Error('ntfy timed out')); });

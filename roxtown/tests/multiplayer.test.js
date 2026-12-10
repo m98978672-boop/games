@@ -148,7 +148,30 @@ async function stopProcess(child) {
     const [storySnapshot, teammateStory] = await Promise.all([storySnapshotPromise, teammateStoryPromise]);
     assert.equal(storySnapshot.me.story.phase, 'free-roam', 'the WebSocket action should advance the story phase');
     assert.equal(teammateStory.me.story.phase, 'free-roam', 'the same story progression should reach the friend in the online city');
-    console.log('RoxTown multiplayer smoke test passed (shared co-op story progression, two WebSocket players, roster and snapshots).');
+
+    const firstReady = nextMessage(first, (m) => m.t === 's' && m.me && m.me.al && m.me.story && m.me.story.phase === 'free-roam', 'first player spawn in free roam');
+    await firstReady;
+    const jobSnapshotPromise = nextMessage(first, (m) => m.t === 's' && m.me && m.me.job && m.me.job.type === 1, 'WebSocket city-job snapshot');
+    const teammateJobPromise = nextMessage(second, (m) => m.t === 's' && m.ev.some((event) => event[0] === 'jw' && event[1] === firstWorld.id && event[2] === 1 && event[3] === 0), 'teammate city-job event');
+    first.send(JSON.stringify({ t: 'a', a: 'job:1' }));
+    const [jobSnapshot] = await Promise.all([jobSnapshotPromise, teammateJobPromise]);
+    assert.equal(jobSnapshot.me.job.reward, 350, 'the authoritative WebSocket snapshot should include the courier reward');
+
+    const cancelledJobPromise = nextMessage(first, (m) => m.t === 's' && m.me && !m.me.job && m.ev.some((event) => event[0] === 'jw' && event[1] === firstWorld.id && event[2] === 1 && event[3] === 2), 'WebSocket city-job cancellation');
+    first.send(JSON.stringify({ t: 'a', a: 'job:1' }));
+    await cancelledJobPromise;
+
+    const rosterAfterLeavePromise = nextMessage(second, (m) => m.t === 'r' && m.l.length === 1 && m.l[0][0] === secondWorld.id, 'roster after WebSocket disconnect');
+    first.close(1000, 'test disconnect');
+    await rosterAfterLeavePromise;
+    const returned = await openSocket(url); sockets.push(returned);
+    const returnedWorldPromise = nextMessage(returned, (m) => m.t === 'w', 'returning player world');
+    const returnedRosterPromise = nextMessage(returned, (m) => m.t === 'r' && m.l.length === 2, 'returning player roster');
+    const friendReturnRosterPromise = nextMessage(second, (m) => m.t === 'r' && m.l.length === 2 && m.l.some((row) => row[1] === 'ArenaBack'), 'friend sees returning player');
+    returned.send(JSON.stringify({ t: 'j', n: 'ArenaBack', c: 2, o: { ms: 1, is: 0, b: 0, k: 3 } }));
+    const [returnedWorld] = await Promise.all([returnedWorldPromise, returnedRosterPromise, friendReturnRosterPromise]);
+    assert.notEqual(returnedWorld.id, firstWorld.id, 'a reconnect returns as a fresh player with a new server ID');
+    console.log('RoxTown multiplayer smoke test passed (shared story and city-job actions, roster, snapshots, disconnect and return).');
   } catch (error) {
     error.message += `\nServer output:\n${output}`;
     throw error;

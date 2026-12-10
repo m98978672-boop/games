@@ -39,7 +39,7 @@ module.exports = function errlog({ dir, S, LOG, getKey }) {
     const now = Date.now(); pushes = pushes.filter((t) => now - t < 86400000);
     if (pushes.length >= 12 || !topic) return; pushes.push(now);
     try {
-      const rq = https.request('https://ntfy.sh/' + topic, { method: 'POST', timeout: 8000, headers: { Title: title.replace(/[^\x20-\x7e]/g, ''), Tags: 'warning', Priority: 'default', Click: 'https://roxproductions.se/games/crosstown/errors?k=' + encodeURIComponent(getKey()) } }, (r) => r.resume());
+      const rq = https.request('https://ntfy.sh/' + topic, { method: 'POST', timeout: 8000, headers: { Title: title.replace(/[^\x20-\x7e]/g, ''), Tags: 'warning', Priority: 'default', Click: 'https://roxproductions.se/games/roxtown/errors?k=' + encodeURIComponent(getKey()) } }, (r) => r.resume());
       rq.on('error', () => {}).on('timeout', function () { this.destroy(); });
       rq.end(body.slice(0, 600));
     } catch {}
