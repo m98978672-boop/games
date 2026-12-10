@@ -290,6 +290,9 @@ assert.equal(i18n.t('DRIVING ASSIST: centre on roads and auto-brake'),
 const mainHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const publicHtml = fs.readFileSync(path.join(root, 'public/index.html'), 'utf8');
 const roomSource = fs.readFileSync(path.join(root, 'public/room.js'), 'utf8');
+const realtimeRoomSource = fs.readFileSync(path.join(root, 'public/realtime-room.js'), 'utf8');
+const realtimeSdkEntry = fs.readFileSync(path.join(root, 'public/realtime-sdk-entry.js'), 'utf8');
+const serverConfigSource = fs.readFileSync(path.join(root, 'public/server-config.js'), 'utf8');
 const clientSource = fs.readFileSync(path.join(root, 'public/client.js'), 'utf8');
 const gameSource = fs.readFileSync(path.join(root, 'shared/game.js'), 'utf8');
 const mapSource = fs.readFileSync(path.join(root, 'shared/shared.js'), 'utf8');
@@ -345,10 +348,10 @@ for (const html of [mainHtml, publicHtml]) {
   assert.match(html, /id="joinsub"/, 'the single Play button should explain automatic matchmaking');
   assert.match(html, /id="roomst"[^>]*aria-live="polite"/, 'matchmaking status should be announced to assistive technology');
   assert.doesNotMatch(html, /id="joincur"|id="artopts"|id="cityopts"|id="netmode"|id="botsel"|id="msize"|id="islsel"/, 'obsolete lobby choice controls should be removed');
-  assert.match(html, /2026\.12\.10b/, 'cache-busted game assets and the visible version should match S.VERSION');
+  assert.match(html, /2026\.12\.10d/, 'cache-busted game assets and the visible version should match S.VERSION');
   assert.doesNotMatch(html, /2026\.12\.10a/, 'the prior page and asset cache key should be fully retired');
   const assetVersions = [...html.matchAll(/(?:src|href)="[^"]+\?v=([^"]+)"/g)].map((match) => match[1]);
-  assert.ok(assetVersions.length >= 9 && assetVersions.every((version) => version === '2026.12.10b'),
+  assert.ok(assetVersions.length >= 9 && assetVersions.every((version) => version === '2026.12.10d'),
     'every versioned game asset should use the current cache-busting version');
   assert.match(html, /<kbd>Shift<\/kbd><\/dt><dd>DRIVING ASSIST: centre on roads and auto-brake<\/dd>/,
     'the full controls menu should explain the new keyboard assist');
@@ -365,6 +368,8 @@ for (const html of [mainHtml, publicHtml]) {
   assert.doesNotMatch(html, /aria-label="RatCore game engine"/, 'the disabled badge should not remain exposed in the accessibility tree');
   assert.match(html, /id="city-map-canvas-frame"/);
   assert.match(html, /id="city-map-canvas"/);
+  assert.match(clientSource, /function fitCityMapCanvasFrame\(/, 'the map viewport should tightly fit the rendered canvas on wide landscape screens');
+  assert.match(clientSource, /cityMapZoomControls\.style\.right =/, 'map zoom controls should stay anchored to the actual canvas bounds');
   assert.match(html, /id="city-map-zoom-out"/);
   assert.match(html, /id="city-map-zoom-in"/);
   assert.match(html, /id="city-map-zoom-value"/);
@@ -551,9 +556,36 @@ assert.doesNotMatch([mainHtml, publicHtml].join('\n'), /telegram-web-app[.]js/, 
 assert.doesNotMatch(clientSource, /telegramApp|telegramUser|initDataUnsafe/, 'the client must not depend on Telegram profile metadata');
 assert.match(clientSource, /telegramLaunchParams\.has\('tgWebAppData'\)/, 'Telegram launch context should only tune fullscreen preference');
 assert.match(clientSource, /inTelegramWebApp \? 'win' : 'full'/, 'Telegram Mini Apps should not request a second fullscreen transition');
-assert.doesNotMatch(`${mainHtml}\n${publicHtml}\n${roomSource}`, /supabase-room|CC_SUPABASE_ROOM|cuhfnzgytndyntpbnbda/i);
-assert.equal(fs.existsSync(path.join(root, 'public/supabase-room.js')), false, 'no unapproved room adapter should remain');
-assert.match(roomSource, /window\.claude\.use\('room'\)/, 'artifact rooms must use the built-in artifact capability only');
+assert.match(serverConfigSource, /window\.CC_GAME_SERVER_URL = ''/, 'static frontends should have an explicit, empty-by-default shared WSS endpoint');
+assert.match(serverConfigSource, /window\.CC_GAME_SERVER_HTTP_URL = ''/, 'the optional cross-origin lobby HTTP endpoint should remain separate from secrets');
+assert.ok(mainHtml.indexOf('public/server-config.js') < mainHtml.indexOf('!window.CC_SERVER_TRANSPORT && !window.CC_GAME_SERVER_URL'),
+  'the root page should load its shared-server config before choosing its transport');
+assert.ok(publicHtml.indexOf('server-config.js') < publicHtml.indexOf('if (!window.CC_GAME_SERVER_URL)'),
+  'the public page should load its shared-server config before choosing its transport');
+assert.match(clientSource, /const configuredUrl = String\(window\.CC_GAME_SERVER_URL \|\| ''\)\.trim\(\)/,
+  'all remote frontends should be able to connect to one canonical WebSocket authority');
+assert.match(clientSource, /window\.CC_GAME_SERVER_HTTP_URL/,
+  'the lobby status should be polled from the same shared server when frontends are hosted elsewhere');
+assert.match(serverConfigSource, /window\.CC_SUPABASE_REALTIME_URL = 'https:\/\/cuhfnzgytndyntpbnbda\.supabase\.co'/,
+  'static frontends should use the already-connected shared Realtime project');
+assert.match(serverConfigSource, /window\.CC_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_[A-Za-z0-9_-]+'/,
+  'the browser should receive only a publishable Realtime key, never a privileged secret');
+assert.match(serverConfigSource, /window\.CC_SUPABASE_ROOM_TOPIC = 'roxtown-public-city-v1'/,
+  'all frontend origins should join one stable shared city room');
+assert.match(realtimeRoomSource, /if \(window\.CC_SERVER_TRANSPORT \|\| String\(window\.CC_GAME_SERVER_URL \|\| ''\)\.trim\(\)\) return;/,
+  'an explicitly configured authoritative Node server must take precedence over the browser room');
+assert.match(realtimeRoomSource, /private: false/,
+  'the anonymous shared room should use public Realtime presence without database policies or leaked service keys');
+assert.match(realtimeRoomSource, /UPDATE_INTERVAL_MS = 100/,
+  'presence snapshots should be coalesced to cap Realtime messages at ten updates per second per player');
+assert.match(realtimeRoomSource, /reconnectAfterMs:/, 'the shared browser room should reconnect after a temporary transport drop');
+assert.match(realtimeSdkEntry, /@supabase\/realtime-js/, 'the public room must use the official Supabase Realtime client');
+assert.match(roomSource, /window\.claude\.use\('room'\)/, 'artifact rooms should preserve the existing room transport interface');
+for (const html of [mainHtml, publicHtml]) {
+  assert.ok(html.indexOf('realtime-sdk.js') < html.indexOf('realtime-room.js') && html.indexOf('realtime-room.js') < html.indexOf('room.js'),
+    'static pages should load the official Realtime client, its room adapter, and then the shared transport in order');
+}
+assert.ok(fs.existsSync(path.join(root, 'public/realtime-sdk.js')), 'the browser Realtime SDK bundle should be built and publishable');
 assert.match(mainHtml, /shared\/world-transfer\.js/);
 assert.match(publicHtml, /shared\/world-transfer\.js/);
 assert.match(fs.readFileSync(path.join(root, 'build-artifact.js'), 'utf8'), /shared\/world-transfer\.js/);
@@ -576,4 +608,4 @@ assert.doesNotMatch(fullscreenFailureSource, /store\.set\(fsPreferenceKey/, 'a d
 assert.match(fs.readFileSync(path.join(root, 'build-artifact.js'), 'utf8'), /public\/i18n\.js/);
 assert.doesNotMatch(fs.readFileSync(path.join(root, 'build-artifact.js'), 'utf8'), /telegram-web-app[.]js/, 'the self-contained artifact must not load the Telegram SDK remotely');
 
-console.log(`RoxTown UI smoke test passed (${i18n.languages.length} locales, no Supabase room wiring).`);
+console.log(`RoxTown UI smoke test passed (${i18n.languages.length} locales, shared WSS authority and public Realtime room fallback).`);
