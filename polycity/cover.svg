@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360">
-<defs><linearGradient id="sky" x2="1" y2="1"><stop stop-color="#15282e"/><stop offset="1" stop-color="#4f7979"/></linearGradient><pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M28 0H0v28" fill="none" stroke="#c0e0d6" stroke-opacity=".12"/></pattern></defs>
-<path fill="url(#sky)" d="M0 0h640v360H0z"/><path fill="url(#grid)" d="M0 0h640v360H0z"/>
-<path d="M286 274 465 168l175 100-154 92H436z" fill="#607d77"/><path d="m375 322 181-102 16 8-180 104z" fill="#253e44"/>
-<g stroke="#263f42" stroke-width="2" stroke-linejoin="round"><path d="m446 126 47-27 57 32-48 28z" fill="#dedec1"/><path d="M446 126v118l56 32V159z" fill="#7bafab"/><path d="M502 159v117l48-28V131z" fill="#4f777b"/><path d="m340 176 42-25 46 27-42 25z" fill="#e3ba7b"/><path d="M340 176v76l46 27v-76z" fill="#b98468"/><path d="M386 203v76l42-24v-77z" fill="#83635d"/><path d="m505 227 38-23 66 38-39 23z" fill="#d7f58a"/><path d="M505 227v29l65 38v-29z" fill="#b4ca75"/><path d="M570 265v29l39-23v-29z" fill="#819758"/></g>
-<path stroke="#32555c" stroke-width="5" d="m451 150 45 26m-45-11 45 26m-45-11 45 26m-45-11 45 26m-45-11 45 26m-45-11 45 26m-45-11 45 26m-111-62 34 20m-34-5 34 20m-34-5 34 20"/>
-<path d="M48 49h29" stroke="#d7f58a"/><text x="86" y="53" font-family="monospace" font-size="12" fill="#d7f58a">ИНТЕРАКТИВНЫЙ 3D-МИР</text><text x="44" y="143" font-family="Arial,sans-serif" font-weight="900" font-size="55" fill="#edf0e7">ПОЛИС<tspan fill="#d7f58a"> / 32</tspan></text><text x="47" y="177" font-family="Arial,sans-serif" font-size="20" fill="#bdcdbe">Город геометрии</text>
-</svg>

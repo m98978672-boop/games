@@ -210,27 +210,6 @@ jobs:
           if [ "$result" -ne 0 ]; then python youtube-bot/tests/smoke_annotation.py "$RUNNER_TEMP/repair.log"; fi
           exit "$result"
 
-  minecraft-one-off:
-    # Explicit dispatch only: user requested a single Minecraft Classic probe.
-    if: ${{ false }} # Previous one-off Minecraft Classic probe is finished.
-    permissions:
-      contents: read
-    uses: ./.github/workflows/minecraft-classic-experiment.yml
-
-  voxel-survival-one-off:
-    # One explicitly requested test; independent game, not official Minecraft.
-    if: ${{ github.event_name == 'workflow_dispatch' && !inputs.comments_probe }}
-    permissions:
-      contents: read
-    uses: ./.github/workflows/voxel-survival-experiment.yml
-
-  finite-adventure-one-off:
-    # Private, bounded, finite game; never uploads or pads a short session.
-    if: ${{ github.event_name == 'workflow_dispatch' && !inputs.comments_probe }}
-    permissions:
-      contents: read
-    uses: ./.github/workflows/adventure-experiment.yml
-
   comments-oauth-probe:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.comments_probe }}
     runs-on: ubuntu-latest
