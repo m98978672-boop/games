@@ -4596,10 +4596,12 @@ function computePalette(hour, wkey, wobj) {
   P.cloudA = W.clouds;
   return P;
 }
-// Lit material colour for foreground objects. Painted vehicles keep a little more of their local colour
-// at dusk and night; the landscape still gets the stronger silhouette tint used to build depth.
+// Lit material colour for foreground objects. A cool moonlit fill keeps vehicles readable with their lamps off;
+// the landscape keeps its stronger silhouette tint so the night scene retains depth.
 function makeLit(P, vehicle) {
-  const cache = new Map(), amb = P.amb, sil = P.sil * (vehicle ? 0.5 : 1), silc = mixc(P.nearTree, P.outline, 0.3), fogw = P.fogL.world, fogc = P.fogc, W = P.w;
+  const cache = new Map(), nightFill = vehicle ? clamp(P.dark * 1.6, 0, 0.8) : 0;
+  const amb = nightFill ? mixc(P.amb, [0.62, 0.64, 0.72], nightFill) : P.amb;
+  const sil = P.sil * (vehicle ? 0.32 : 1), silc = mixc(P.nearTree, P.outline, 0.3), fogw = P.fogL.world, fogc = P.fogc, W = P.w;
   return function L(h, extraFog) {
     const key = extraFog ? h + '|' + extraFog : h;
     let s = cache.get(key); if (s) return s;
@@ -9898,7 +9900,7 @@ class Game {
     this.placeStranded(); this.placeRoadside();
     const p = tr.chassis.getPosition();
     this.cam.x = p.x; this.cam.y = p.y + 0.6; this.camRefY = this.cam.y; this.cam.ppm = VIEW.h / 12.5; this.vSm = 0;
-    this.state = 'drive'; this.hud.show('drive'); this.sound.init();
+    this.state = 'drive'; this.applyConditions(); this.hud.show('drive'); this.sound.init();
     const to = J.to ? NODES[J.to].name : '';
     const dist = J.dist || (J.to ? route(T.start, J.to, null, s => this.secret(s)).d : 0), need = dist && !inYard ? this.fuelNeed(dist) : 0, tight = need && tr.fuel < need;
     this.hud.toast((inYard ? 'Drive in and unload: ' + CARGO[J.cargo].name + ' for ' + to : J.kind === 'rescue' ? 'A truck broke down on the ' + EDGES[J.edge].name + '. Tow it to ' + to
