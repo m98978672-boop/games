@@ -103,7 +103,7 @@ const server = http.createServer((req, res) => {
       lobby.set(lid, e);
     }
     const h = humans() ? null : lobbyHost();
-    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' });
     return res.end(JSON.stringify({
       v: S.VERSION, seed: game.seed, humans: humans(), names: [...game.players.values()].filter((p) => !p.bot).map((p) => p.name).slice(0, 4), up: Math.round((Date.now() - STARTED) / 1000), tick: LAGW.last, ms: game.map.size, is: game.map.islands, ...game.botInfo(), waiting: lobby.size,
       host: h ? { me: h.id === lid, n: h.e.n, ...h.e.o } : null,

@@ -21,11 +21,12 @@ async function freePort() {
   return port;
 }
 
-function getCity(port, timeoutMs = 12000) {
+function getCity(port, timeoutMs = 12000, origin = null) {
   const started = Date.now();
   return new Promise((resolve, reject) => {
     const attempt = () => {
-      const req = http.get(`http://127.0.0.1:${port}/city`, (res) => {
+      const req = http.get(`http://127.0.0.1:${port}/city`, origin ? { headers: { Origin: origin } } : {}, (res) => {
+        if (origin && res.headers['access-control-allow-origin'] !== '*') return reject(new Error('Cross-origin /city must allow public frontend hosts'));
         let body = '';
         res.setEncoding('utf8');
         res.on('data', (chunk) => { body += chunk; });
@@ -101,7 +102,7 @@ async function stopServer(child) {
   purchasedCar.owner = `id:${identity}`; purchasedCar.stolen = true; purchasedCar.theftCount = 3;
   const purchasedPose = { id: purchasedCar.id, x: purchasedCar.x, y: purchasedCar.y };
   WorldStore.save(savePath, prepared, S.MAP_VERSION);
-  let first, second, configured, socket, configuredSocket;
+  let first, second, configured, socket, crossOriginSocket, configuredSocket;
   try {
     const firstPort = await freePort();
     first = startServer(firstPort, savePath, { SEED: String(seed), MAP_SIZE: 'medium', ISLANDS: '1' });
@@ -147,6 +148,17 @@ async function stopServer(child) {
     assert.equal(activeCity.is, before.is, 'a one-button client should preserve the server/persisted island count');
     assert.equal(activeCity.b, 0, 'the server-configured default bot count should survive automatic join');
 
+    const frontendOrigin = 'https://m98978672-boop.github.io';
+    const crossOriginCity = await getCity(secondPort, 12000, frontendOrigin);
+    assert.equal(crossOriginCity.humans, 1, 'a static frontend on another origin should read the shared city lobby');
+    crossOriginSocket = new WebSocket(`ws://127.0.0.1:${secondPort}/games/roxtown/`, { headers: { Origin: frontendOrigin } });
+    await new Promise((resolve, reject) => { crossOriginSocket.once('open', resolve); crossOriginSocket.once('error', reject); });
+    const firstSeesCrossOriginPlayer = waitForMessage(socket, (message) => message.t === 'r' && message.l.some((player) => player[1] === 'Front-end B'), 'cross-origin player on first frontend');
+    const crossOriginWelcome = waitForMessage(crossOriginSocket, (message) => message.t === 'w', 'cross-origin frontend welcome');
+    const crossOriginRoster = waitForMessage(crossOriginSocket, (message) => message.t === 'r' && message.l.some((player) => player[1] === 'Persisted'), 'shared roster on cross-origin frontend');
+    crossOriginSocket.send(JSON.stringify({ t: 'j', n: 'Front-end B', c: 1, defaultCity: true }));
+    await Promise.all([crossOriginWelcome, firstSeesCrossOriginPlayer, crossOriginRoster]);
+
     const configuredPort = await freePort(), configuredSave = path.join(dir, 'configured-default.json');
     configured = startServer(configuredPort, configuredSave, { MAP_SIZE: 'small', ISLANDS: '2', BOTS: '1' });
     const configuredInitial = await getCity(configuredPort);
@@ -166,6 +178,7 @@ async function stopServer(child) {
     throw error;
   } finally {
     if (socket && socket.readyState === WebSocket.OPEN) socket.close();
+    if (crossOriginSocket && crossOriginSocket.readyState === WebSocket.OPEN) crossOriginSocket.close();
     if (configuredSocket && configuredSocket.readyState === WebSocket.OPEN) configuredSocket.close();
     await stopServer(first && first.child);
     await stopServer(second && second.child);

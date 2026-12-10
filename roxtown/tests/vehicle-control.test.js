@@ -25,8 +25,9 @@ const airborne = { ...car, z: 40, vz: 0, steer: 0.75 };
 S.stepCar(map, airborne, S.K.RIGHT, S.DT);
 assert.ok(airborne.steer < 0.75, 'steering input should decay while airborne instead of rotating the car in mid-air');
 
-assert.deepEqual(S.CARS.slice(15).map((car) => car.name), ['RALLY', 'GT COUPE', 'ROADSTER', 'OFF-ROADER'],
-  'the new civilian models should remain appended after established vehicle IDs');
+assert.deepEqual(S.CARS.slice(15).map(({ name, kind }) => [name, kind]), [
+  ['RALLY', 'rally'], ['GT COUPE', 'hyper'], ['ROADSTER', 'classic'], ['OFF-ROADER', 'offroad'],
+], 'the new civilian models should stay appended in the same order as their dedicated sprites');
 assert.deepEqual(S.STORE_CATALOG.dealer.filter((item) => item.car >= 15).map((item) => item.car), [15, 16, 17, 18],
   'all four appended models should remain purchasable from the dealer');
 const savedRandom = Math.random;
