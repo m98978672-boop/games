@@ -87,19 +87,10 @@ async function stopServer(child) {
 (async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'roxtown-server-world-'));
   const savePath = path.join(dir, 'persistent-world.json');
-  const seed = 468201, identity = 'b72f3180a4c659e2d1930f7b5a6c8241';
+  const seed = 468201;
   const wall = { id: 12, bId: 0, face: 2, u: 0.42, floor: 0, stage: 2, damage: 50 };
-  const profileSpawn = S.genMap(seed, { size: 1, islands: 1 }).spawns[0];
-  const prepared = S.createGame({ seed, mapSize: 1, islands: 1, bots: 0, peds: 0, traffic: 0, police: false, wallDamage: [wall],
-    profiles: [{ id: identity, cash: 4321, frags: 8, deaths: 2, score: 7600, home: -1, w: S.FISTS, inv: [25, 4, 0, 0, 0, 0, 0, 0, 0], position: profileSpawn }],
-    story: { run: 11, mission: 2, phase: 'free-roam', status: 'active', revision: 5 },
-  });
+  const prepared = S.createGame({ seed, mapSize: 1, islands: 1, bots: 0, peds: 0, traffic: 0, police: false, wallDamage: [wall] });
   assert.equal(prepared.wallDamage.size, 1, 'the test fixture must contain a valid wall record');
-  const purchasedCar = [...prepared.cars.values()].filter((car) => !car.home && car.t < S.CARS.length)
-    .sort((a, b) => Math.hypot(a.x - profileSpawn.x, a.y - profileSpawn.y) - Math.hypot(b.x - profileSpawn.x, b.y - profileSpawn.y))[0];
-  assert.ok(purchasedCar, 'the restart fixture needs a parked vehicle');
-  purchasedCar.owner = `id:${identity}`; purchasedCar.stolen = true; purchasedCar.theftCount = 3;
-  const purchasedPose = { id: purchasedCar.id, x: purchasedCar.x, y: purchasedCar.y };
   WorldStore.save(savePath, prepared, S.MAP_VERSION);
   let first, second, configured, socket, configuredSocket;
   try {
@@ -110,13 +101,9 @@ async function stopServer(child) {
     assert.equal(before.ms, 1);
     assert.equal(before.is, 1);
     await stopServer(first.child);
-    const persisted = WorldStore.load(savePath, S.MAP_VERSION);
-    assert.ok(persisted, 'the live server should retain a readable world save');
-    assert.equal(persisted.seed, seed); assert.equal(persisted.size, 1); assert.equal(persisted.islands, 1);
-    assert.deepEqual(persisted.wallDamage, [wall], 'the live server should retain wall state for migration/restart');
-    assert.equal(persisted.profiles.find((profile) => profile.id === identity).cash, 4321, 'server startup must preserve saved player profiles');
-    const savedCar = persisted.vehicles.find((car) => car.id === purchasedPose.id);
-    assert.ok(savedCar && savedCar.owner === `id:${identity}` && savedCar.stolen, 'server startup must preserve purchased-car ownership/theft state');
+    assert.deepEqual(WorldStore.load(savePath, S.MAP_VERSION), {
+      format: WorldStore.FORMAT, version: S.MAP_VERSION, seed, size: 1, islands: 1, wallDamage: [wall],
+    }, 'the live server should atomically retain map identity and wall state for migration/restart');
 
     const secondPort = await freePort();
     second = startServer(secondPort, savePath, {}, ['SEED', 'MAP_SIZE', 'ISLANDS']);
@@ -129,19 +116,10 @@ async function stopServer(child) {
     await new Promise((resolve, reject) => { socket.once('open', resolve); socket.once('error', reject); });
     const welcome = waitForMessage(socket, (message) => message.t === 'w', 'restored world welcome');
     const snapshot = waitForMessage(socket, (message) => message.t === 's' && Array.isArray(message.wd) && message.wd.length > 0, 'restored wall snapshot');
-    const profileSnapshot = waitForMessage(socket, (message) => message.t === 's' && message.me && message.me.al && message.me.cash === 4321
-      && Array.isArray(message.me.lost) && message.me.lost.some((car) => car[0] === purchasedPose.id), 'restored player profile and stolen car pointer');
-    socket.send(JSON.stringify({ t: 'j', n: 'Persisted', c: 0, identity, o: { ms: 0, is: 0, b: 2, k: 5 }, defaultCity: true }));
+    socket.send(JSON.stringify({ t: 'j', n: 'Persisted', c: 0, o: { ms: 0, is: 0, b: 2, k: 5 }, defaultCity: true }));
     await welcome;
-    const [worldState, playerState] = await Promise.all([snapshot, profileSnapshot]);
+    const worldState = await snapshot;
     assert.deepEqual(worldState.wd[0], [12, 0, 2, 0.42, 0, 2, 50], 'the restarted simulation should publish its restored wall state to clients');
-    assert.equal(playerState.me.story.phase, 'free-roam', 'the saved shared story state should be restored into the live city');
-    assert.equal(playerState.me.story.mission, 2); assert.equal(playerState.me.story.status, 'active');
-    assert.equal(playerState.me.w, S.FISTS, 'the returning profile should retain its selected fists slot');
-    assert.equal(playerState.me.inv[0], 25, 'the returning profile should retain its weapon inventory');
-    assert.ok(Math.hypot(playerState.me.ped[0] - profileSpawn.x, playerState.me.ped[1] - profileSpawn.y) < 20, 'the returning player should respawn near its saved position');
-    const lostCar = playerState.me.lost.find((car) => car[0] === purchasedPose.id);
-    assert.ok(Math.abs(lostCar[1] - purchasedPose.x) < 0.1 && Math.abs(lostCar[2] - purchasedPose.y) < 0.1, 'the live owner pointer should report the persisted vehicle position');
     const activeCity = await getCity(secondPort);
     assert.equal(activeCity.ms, before.ms, 'a one-button client should retain the server/persisted map size instead of overriding it with baked-in UI defaults');
     assert.equal(activeCity.is, before.is, 'a one-button client should preserve the server/persisted island count');
@@ -160,7 +138,7 @@ async function stopServer(child) {
     assert.equal(configuredActive.ms, 0, 'Play should retain MAP_SIZE from the server environment');
     assert.equal(configuredActive.is, 2, 'Play should retain ISLANDS from the server environment');
     assert.equal(configuredActive.b, 1, 'Play should retain BOTS from the server environment');
-    console.log('RoxTown server persistence/matchmaking test passed (walls, profiles, story, vehicle ownership/location and city defaults survive restart).');
+    console.log('RoxTown server persistence/matchmaking test passed (world state survives restart and Play keeps configured city defaults).');
   } catch (error) {
     error.message += `\nFirst server:\n${first && first.output || ''}\nSecond server:\n${second && second.output || ''}\nConfigured server:\n${configured && configured.output || ''}`;
     throw error;

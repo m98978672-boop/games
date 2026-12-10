@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>GT Rating</title>
+<title>RoxTown Carnage</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect width=%2216%22 height=%2216%22 fill=%22%23ffd21f%22/%3E%3Crect x=%223%22 y=%224%22 width=%2210%22 height=%228%22 fill=%22%23e3262c%22/%3E%3C/svg%3E">
 <script src="../shared/engine.js"></script>
 <script>window.CC_SERVER_TRANSPORT = false;</script>
@@ -303,44 +303,6 @@
   #mplayers td,#nearby-players-table td { padding:8px; }
   #nearby-players-table td:nth-child(3) { color:#b6c0cb; font:600 12px system-ui,sans-serif; white-space:nowrap; }
   .city-map-menu-slot { display:flex; overflow:auto; overscroll-behavior:contain; }
-  .city-work { margin-top:14px; padding:12px; border:1px solid #333c47; border-radius:9px; background:rgba(6,9,13,.62); }
-  .city-work-head { display:flex; align-items:baseline; justify-content:space-between; gap:10px; margin-bottom:9px; }
-  .city-work-head h3 { margin:0; color:var(--yel); font:900 13px system-ui,sans-serif; letter-spacing:.12em; }
-  .city-work-head span { color:#73808e; font:700 9px system-ui,sans-serif; letter-spacing:.1em; }
-  .city-work-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; }
-  .city-work-grid button { min-height:42px; padding:8px 7px; border:1px solid #485360; border-radius:7px; background:#161c23; color:#f4f6f8; font:800 10px/1.25 system-ui,sans-serif; letter-spacing:.04em; cursor:pointer; }
-  .city-work-grid button:hover:not(:disabled),.city-work-grid button:focus-visible { border-color:var(--yel); outline:2px solid rgba(255,210,31,.2); }
-  .city-work-grid button[aria-pressed="true"] { border-color:#ffbd54; background:#382917; color:#ffe3a4; }
-  .city-work-grid button:disabled { opacity:.42; cursor:not-allowed; }
-  #city-job-menu-status { min-height:1.3em; margin:9px 0 0; color:#98a3af; font:11px/1.4 system-ui,sans-serif; }
-  #city-job-hud { position:fixed; z-index:4; top:calc(10px + var(--safe-top)); left:calc(10px + var(--safe-left)); width:min(280px,44vw); box-sizing:border-box; padding:9px 11px; border:1px solid rgba(255,210,31,.62); border-radius:9px; background:rgba(7,10,15,.88); color:#fff; box-shadow:0 5px 18px rgba(0,0,0,.38); pointer-events:auto; }
-  #city-job-hud[hidden] { display:none !important; }
-  .city-job-hud-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
-  #city-job-hud-title { color:#ffe28a; font:900 11px system-ui,sans-serif; letter-spacing:.1em; }
-  #city-job-hud-copy { margin:5px 0 0; color:#d2d9e1; font:600 10px/1.35 system-ui,sans-serif; }
-  #city-job-hud-cancel { flex:none; width:25px; height:25px; padding:0; border:1px solid #46505c; border-radius:6px; background:#171d25; color:#fff; font:18px/1 system-ui,sans-serif; cursor:pointer; }
-  #city-job-hud-cancel:hover,#city-job-hud-cancel:focus-visible { border-color:var(--yel); outline:2px solid rgba(255,210,31,.25); }
-  #stolen-car-pointer { position:fixed; z-index:4; top:calc(74px + var(--safe-top)); right:calc(10px + var(--safe-right)); display:flex; align-items:stretch; gap:5px; width:min(250px,52vw); box-sizing:border-box; padding:5px; border:1px solid rgba(255,91,78,.78); border-radius:9px; background:rgba(14,8,10,.92); color:#fff; box-shadow:0 5px 18px rgba(0,0,0,.48); }
-  #stolen-car-pointer[hidden] { display:none !important; }
-  #stolen-car-pointer-target { display:flex; min-width:0; flex:1; align-items:center; gap:9px; padding:5px 7px; border:0; border-radius:5px; background:transparent; color:#fff; text-align:left; cursor:pointer; }
-  #stolen-car-pointer-target:hover,#stolen-car-pointer-target:focus-visible { background:rgba(255,91,78,.16); outline:2px solid #ff7469; }
-  #stolen-car-pointer-arrow { flex:none; color:#ff7469; font:900 26px/1 system-ui,sans-serif; }
-  #stolen-car-pointer-copy { min-width:0; color:#ffe0dc; font:800 10px/1.35 system-ui,sans-serif; letter-spacing:.04em; }
-  #stolen-car-pointer-hide { flex:none; align-self:flex-start; width:28px; height:28px; padding:0; border:1px solid #75433f; border-radius:6px; background:#211416; color:#fff; font:20px/1 system-ui,sans-serif; cursor:pointer; }
-  #stolen-car-pointer-hide:hover,#stolen-car-pointer-hide:focus-visible { border-color:#ff7469; outline:2px solid rgba(255,116,105,.3); }
-  #ride-offer { position:fixed; z-index:7; left:50%; bottom:calc(20% + var(--safe-bottom)); transform:translateX(-50%); width:min(390px,calc(100vw - 28px)); box-sizing:border-box; padding:14px; border:1px solid #68d8ff; border-radius:12px; background:rgba(6,13,20,.96); color:#fff; box-shadow:0 12px 38px rgba(0,0,0,.65); text-align:center; font-family:system-ui,sans-serif; }
-  #ride-offer[hidden] { display:none !important; }
-  #ride-offer-copy { margin:0 0 12px; font-size:14px; font-weight:800; }
-  .ride-offer-actions { display:flex; justify-content:center; flex-wrap:wrap; gap:8px; }
-  .ride-offer-actions button { min-height:38px; padding:8px 13px; border:1px solid #536270; border-radius:7px; background:#17212b; color:#fff; font:800 11px system-ui,sans-serif; cursor:pointer; }
-  .ride-offer-actions button:first-child { background:#ffd21f; border-color:#ffd21f; color:#17140b; }
-  .ride-offer-actions button:hover,.ride-offer-actions button:focus-visible { outline:2px solid #fff; outline-offset:2px; }
-  .nearby-actions { display:flex; justify-content:flex-start; flex-wrap:wrap; gap:4px; min-width:145px; }
-  .nearby-actions button { min-height:27px; padding:4px 6px; border:1px solid #394552; border-radius:5px; background:#151b22; color:#e7edf3; font:800 9px system-ui,sans-serif; cursor:pointer; white-space:nowrap; }
-  .nearby-actions button:hover:not(:disabled),.nearby-actions button:focus-visible { border-color:var(--yel); outline:1px solid rgba(255,210,31,.35); }
-  .nearby-actions button:disabled { opacity:.5; cursor:default; }
-  #nearby-players-table { min-width:650px; }
-  #nearby-players-table td:last-child { text-align:left; }
   @media (max-width:600px) {
     #city-map-overlay { padding:calc(6px + var(--safe-top)) calc(6px + var(--safe-right)) calc(6px + var(--safe-bottom)) calc(6px + var(--safe-left)); }
     .city-map-panel { gap:6px; width:100%; height:calc(100dvh - 12px - var(--safe-top) - var(--safe-bottom)); max-height:none; padding:7px; border-radius:10px; }
@@ -356,11 +318,6 @@
     .city-map-markers input { flex:1; width:auto; min-width:110px; font-size:12px; }
     .city-map-markers button { padding:7px 8px; font-size:10px; }
     #mplayers,#nearby-players-table { min-width:480px; font-size:13px; }
-    #nearby-players-table { min-width:650px; }
-    .city-work-grid { grid-template-columns:1fr; }
-    #city-job-hud { width:min(245px,54vw); padding:8px; }
-    #stolen-car-pointer { top:calc(68px + var(--safe-top)); right:calc(8px + var(--safe-right)); width:min(225px,58vw); }
-    #stolen-car-pointer-copy { font-size:9px; }
     #mplayers td,#nearby-players-table td { padding:7px 5px; }
     #menu .mpanel { padding:4px 2px 12px; }
     .chat-hint { display:none; }
@@ -533,16 +490,6 @@
   <button id="chat-open-button" data-i18n-aria="CHAT" aria-label="CHAT">CHAT</button>
   <div class="zoom-control"><button id="zoom-out" data-i18n-aria="ZOOM OUT" aria-label="ZOOM OUT">−</button><span id="zoom-label">ZOOM</span><span id="zoom-value">100%</span><button id="zoom-in" data-i18n-aria="ZOOM IN" aria-label="ZOOM IN">+</button></div>
 </div>
-<section id="city-job-hud" hidden aria-live="polite" aria-labelledby="city-job-hud-title">
-  <div class="city-job-hud-head"><strong id="city-job-hud-title"></strong><button id="city-job-hud-cancel" type="button" aria-label="CANCEL ACTIVE SHIFT">×</button></div>
-  <p id="city-job-hud-copy"></p>
-</section>
-<section id="stolen-car-pointer" hidden aria-live="polite" aria-label="STOLEN CAR POINTER" data-i18n-aria="STOLEN CAR POINTER">
-  <button id="stolen-car-pointer-target" type="button" aria-label="SHOW STOLEN CAR ON CITY MAP" data-i18n-aria="SHOW STOLEN CAR ON CITY MAP">
-    <span id="stolen-car-pointer-arrow" aria-hidden="true">↗</span><span id="stolen-car-pointer-copy"></span>
-  </button>
-  <button id="stolen-car-pointer-hide" type="button" aria-label="HIDE CAR POINTER" data-i18n-aria="HIDE CAR POINTER">×</button>
-</section>
 <button id="weapon-button" type="button" hidden aria-haspopup="dialog" aria-expanded="false">
   <span class="weapon-button-kicker">CURRENT WEAPON</span>
   <span class="weapon-button-main"><span id="weapon-button-name">PISTOL</span><span id="weapon-button-ammo"></span></span>
@@ -581,7 +528,7 @@
       <div class="nearby-head"><h3>NEARBY PLAYERS</h3></div>
       <div id="nearby-table-slot" class="nearby-table-slot">
         <table id="nearby-players-table">
-          <thead><tr><th></th><th>PLAYER</th><th>DISTANCE</th><th>FRAGS</th><th>DEATHS</th><th>PING</th><th>INTERACT</th></tr></thead>
+          <thead><tr><th></th><th>PLAYER</th><th>DISTANCE</th><th>FRAGS</th><th>DEATHS</th><th>PING</th></tr></thead>
           <tbody></tbody>
         </table>
       </div>
@@ -751,7 +698,7 @@
   </div>
   <div class="side">
     <div class="eyebrow">Multiplayer mayhem · in your browser</div>
-    <h1 class="logo"><span class="a">GT</span><span class="b">Rating</span></h1>
+    <h1 class="logo"><span class="a">RoxTown</span><span class="b">Carnage</span></h1>
     <p class="sub">Steal cars, start fist fights, crush traffic with a tank.</p>
     <label for="name">YOUR NAME</label>
     <input id="name" type="text" maxlength="16" placeholder="Your name" data-i18n-placeholder="Your name" autocomplete="off">
@@ -768,10 +715,10 @@
       <label class="fsl" for="uilang">UI LANGUAGE</label>
       <select id="uilang" aria-label="UI language" data-i18n-aria="UI LANGUAGE" data-i18n-ignore></select>
       <button id="copyinvite" class="infobtn">Copy invite link</button>
-      <span class="credit">Voices: original English + Russian AI dub · v<span id="ver">2026.12.10b</span></span>
+      <span class="credit">Voices: original English + Russian AI dub · v<span id="ver">2026.12.10a</span></span>
     </div>
     <div class="keys" id="keys" hidden>
-      <b>Arrows</b> move / drive · <b>Ctrl</b> fire · <b>Space</b> jump, or handbrake in a car · <b>Shift</b> DRIVING ASSIST: centre on roads and auto-brake<br>
+      <b>Arrows</b> move / drive · <b>Ctrl</b> fire · <b>Space</b> jump, or handbrake in a car<br>
       <b>Enter</b> get in/out of car · <b>V</b> <span>ROB A NEARBY PLAYER</span> · <b>Z / X</b> switch weapon, car weapons too · <b>H</b> horn · <b>R</b> next radio station · <b>K</b> radio on/off · <b>N</b> time of day · <b>G</b> city map · <b>+ / −</b> camera zoom<br>
       <b>Esc</b> menu &amp; scores (hold it to leave fullscreen) · <b>Tab + ← →</b> turn the turret (tank, boat, fire truck) · <b>T</b> chat · <b>M</b> mute<br>
       Keep stealing the same car back and forth and it ends in a <b>fist fight</b>: best of three rounds
@@ -780,7 +727,7 @@
 </div>
 <div id="menu" hidden>
   <div class="mpanel" aria-label="Game menu">
-    <div class="mhead"><span class="mtitle">GT<b>RATING</b></span><span id="mmatch"></span></div>
+    <div class="mhead"><span class="mtitle">ROXTOWN<b>CARNAGE</b></span><span id="mmatch"></span></div>
     <table id="mplayers">
       <thead><tr><th></th><th>PLAYER</th><th>FRAGS</th><th>DEATHS</th><th>PING</th></tr></thead>
       <tbody></tbody>
@@ -801,15 +748,6 @@
       <button id="mFightB" title="Challenge the nearest player to a street brawl: top-down, in a ring, anyone can walk in and join">👊 STREET BRAWL</button>
       <button id="mClose" class="go">BACK TO THE STREETS</button>
     </div>
-    <section class="city-work" aria-labelledby="city-work-title">
-      <div class="city-work-head"><h3 id="city-work-title">CITY JOBS</h3><span>MAKE CASH WITH OTHER PLAYERS</span></div>
-      <div class="city-work-grid">
-        <button type="button" data-city-job="1">COURIER RUN · ₽350</button>
-        <button type="button" data-city-job="2">TAXI DRIVER · ₽500</button>
-        <button type="button" data-city-job="3">ROADSIDE MECHANIC · ₽600</button>
-      </div>
-      <p id="city-job-menu-status" role="status" aria-live="polite">Choose a shift to earn cash. Taxi and roadside jobs need a car.</p>
-    </section>
     <div class="mbots">
       <span class="ml">BOTS</span>
       <span class="step"><button id="mBotsDn" aria-label="Fewer bots">&minus;</button><b id="mBotsN">0</b><button id="mBotsUp" aria-label="More bots">+</button></span>
@@ -827,7 +765,6 @@
       <h3>KEYS</h3>
       <dl>
         <dt><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd></dt><dd>Walk / drive</dd>
-        <dt><kbd>Shift</kbd></dt><dd>DRIVING ASSIST: centre on roads and auto-brake</dd>
         <dt><kbd>Ctrl</kbd> <span class="mac-opt"></span></dt><dd>Fire</dd>
         <dt><kbd>Space</kbd></dt><dd>Jump / handbrake</dd>
         <dt><kbd>Enter</kbd></dt><dd>Get in / out, car-jack</dd>
@@ -869,10 +806,6 @@
   </div>
 </div>
 <div id="offer" role="dialog" aria-live="assertive"><div id="offert">FIST FIGHT?</div><div id="offp">⏸ BOTH PAUSED · FIRST ANSWER DECIDES</div><div class="ob"><button id="offy">FIGHT <kbd>Y</kbd></button><button id="offn">WALK AWAY <kbd>Esc</kbd></button></div><div id="offbar"><i></i></div></div>
-<section id="ride-offer" hidden role="dialog" aria-labelledby="ride-offer-copy" aria-live="assertive">
-  <p id="ride-offer-copy">Someone is asking to ride with you.</p>
-  <div class="ride-offer-actions"><button id="ride-offer-accept" type="button">ACCEPT RIDE</button><button id="ride-offer-decline" type="button">DECLINE</button></div>
-</section>
 <div id="msg"><div id="msgt">DISCONNECTED</div><button onclick="location.reload()">RECONNECT</button></div>
 <section id="chat-panel" hidden role="dialog" aria-labelledby="chat-title">
   <header class="chat-head"><h2 id="chat-title">CHAT</h2><button id="chat-close" type="button" data-i18n-aria="CLOSE CHAT" aria-label="CLOSE CHAT">×</button></header>
@@ -884,18 +817,18 @@
   <p class="chat-hint">Enter to send · Esc to close</p>
 </section>
 <div id="touch"></div>
-<script src="public/voices.js?v=2026.12.10b"></script>
-<script src="public/voices-ru.js?v=2026.12.10b"></script>
-<script src="public/i18n.js?v=2026.12.10b"></script>
-<script src="shared/shared.js?v=2026.12.10b"></script>
-<script src="shared/story.js?v=2026.12.10b"></script>
-<script src="shared/fight.js?v=2026.12.10b"></script>
-<script src="shared/game.js?v=2026.12.10b"></script>
-<script src="shared/world-transfer.js?v=2026.12.10b"></script>
+<script src="public/voices.js?v=2026.12.10a"></script>
+<script src="public/voices-ru.js?v=2026.12.10a"></script>
+<script src="public/i18n.js?v=2026.12.10a"></script>
+<script src="shared/shared.js?v=2026.12.10a"></script>
+<script src="shared/story.js?v=2026.12.10a"></script>
+<script src="shared/fight.js?v=2026.12.10a"></script>
+<script src="shared/game.js?v=2026.12.10a"></script>
+<script src="shared/world-transfer.js?v=2026.12.10a"></script>
 <script>
-  if (!window.CC_SERVER_TRANSPORT) document.write('<scr' + 'ipt src="public/room.js?v=2026.12.10b"></scr' + 'ipt>');
+  if (!window.CC_SERVER_TRANSPORT) document.write('<scr' + 'ipt src="public/room.js?v=2026.12.10a"></scr' + 'ipt>');
 </script>
-<script src="public/client.js?v=2026.12.10b"></script>
+<script src="public/client.js?v=2026.12.10a"></script>
 <script src="../shared/engine-bootstrap.js" defer></script>
 </body>
 </html>

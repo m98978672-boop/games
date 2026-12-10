@@ -52,6 +52,10 @@ button{font-family:inherit;color:inherit;border:0;padding:0;margin:0;background:
 #toasts{position:absolute;left:50%;top:calc(var(--u)*15.5);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:calc(var(--u)*1.2)}
 .toast{padding:calc(var(--u)*1.2) calc(var(--u)*3);border:calc(var(--u)*.5) solid var(--ink);border-radius:calc(var(--u)*1.4);background:rgba(232,225,211,.7);color:#2a2520;font-weight:700;font-size:calc(var(--u)*4);max-width:calc(100vw - var(--u)*8);white-space:normal;overflow-wrap:anywhere;text-align:center;transition:opacity .4s,transform .4s;backdrop-filter:blur(2px)}
 .toast.warn{background:rgba(246,196,92,.7)}
+#soilStatus{position:absolute;z-index:3;left:50%;bottom:calc(var(--u)*34 + var(--sb));transform:translateX(-50%);display:flex;align-items:center;gap:calc(var(--u)*2);min-width:calc(var(--u)*58);max-width:calc(var(--vw)*55);padding:calc(var(--u)*1.2) calc(var(--u)*2.4);border:calc(var(--u)*.6) solid var(--ink);border-radius:calc(var(--u)*1.6);background:rgba(42,37,32,.94);color:#f3ead7;box-shadow:0 calc(var(--u)*.8) 0 rgba(0,0,0,.35);pointer-events:none}
+#soilStatusText{flex:0 0 auto;color:#f6c25b;font-size:calc(var(--u)*3.7);font-weight:700;letter-spacing:.04em;white-space:nowrap}
+.soilMeter{position:relative;flex:1 1 auto;min-width:calc(var(--u)*18);height:calc(var(--u)*2.6);border:calc(var(--u)*.45) solid var(--ink);border-radius:calc(var(--u)*.9);background:#1c1a17;overflow:hidden}
+#soilFill{display:block;width:0;height:100%;border-radius:inherit;background:linear-gradient(90deg,#e9b949,#e8725a);transition:width .16s linear}
 
 .toast.bad{background:rgba(222,104,80,.7);color:#2a0c05}
 .toast.good{background:rgba(160,214,120,.7);color:#14260a}
@@ -71,7 +75,7 @@ button{font-family:inherit;color:inherit;border:0;padding:0;margin:0;background:
 #forkHint{position:sticky;bottom:0;display:none;z-index:2;height:calc(var(--u)*5);margin-top:calc(var(--u)*-5);margin-left:calc(var(--u)*-1.8);margin-right:calc(var(--u)*-1.8);line-height:calc(var(--u)*5);text-align:center;font-size:calc(var(--u)*4);font-weight:700;color:#f6c25b;text-shadow:0 1px 2px #000;background:linear-gradient(transparent,rgba(52,49,44,.96));pointer-events:none}
 #fork.has-overflow:not(.at-bottom) #forkHint{display:block}
 #app.fork-open #toasts{display:none}
-#app.fork-waiting #bottom,#app.fork-waiting #act{visibility:hidden}
+#app.fork-waiting #bottom,#app.fork-waiting #act,#app.fork-waiting #soilStatus{visibility:hidden}
 #app.fork-waiting #fork{max-height:calc(100% - var(--u)*25 - var(--st) - var(--sb))}
 /* bottom */
 #bottom{position:absolute;left:calc(var(--u)*2.5 + var(--sl));right:calc(var(--u)*2.5 + var(--sr));bottom:calc(var(--u)*2.5 + var(--sb));height:calc(var(--u)*30);display:flex;align-items:flex-end;justify-content:flex-start;gap:calc(var(--u)*2)}
@@ -114,23 +118,11 @@ button{font-family:inherit;color:inherit;border:0;padding:0;margin:0;background:
 .mapbar .btn{height:auto;min-height:calc(var(--u)*6.6);min-width:calc(var(--u)*11);padding:calc(var(--u)*.6) calc(var(--u)*2.2);font-size:calc(var(--u)*3.5);line-height:1.05;border-width:calc(var(--u)*.45);border-radius:calc(var(--u)*1.3)}
 .mapbar .mz{min-width:calc(var(--u)*6.8);padding:0;font-size:calc(var(--u)*4.6)}
 .mapinfo .mgo{display:flex;gap:calc(var(--u)*1.4);flex-wrap:wrap;margin-top:calc(var(--u)*2)}.mapinfo .mgo .btn{height:auto;min-height:calc(var(--u)*8);min-width:calc(var(--u)*16)}
-.mplan-help{padding:calc(var(--u)*1.2);border-left:calc(var(--u)*.8) solid var(--amber);background:rgba(255,255,255,.06);color:#ded5c5}
-.mroute-list{display:flex;flex-direction:column;gap:calc(var(--u)*1)}
-.mapinfo .mroute{display:block;width:100%;padding:calc(var(--u)*1.15) calc(var(--u)*1.5);border:calc(var(--u)*.45) solid rgba(12,10,8,.8);border-left:calc(var(--u)*1.1) solid var(--route-color);border-radius:calc(var(--u)*1.2);background:rgba(20,18,15,.34);color:#e2dacb;text-align:left;font:600 calc(var(--u)*3.25) 'Barlow Condensed','Roboto Condensed',sans-serif;line-height:1.1}
-.mapinfo .mroute.on{background:linear-gradient(180deg,rgba(246,194,91,.22),rgba(210,143,34,.12));box-shadow:inset 0 0 0 calc(var(--u)*.35) var(--amber)}
-.mroute .mrhead{display:flex;align-items:baseline;justify-content:space-between;gap:calc(var(--u)*1)}.mrhead b{font-size:calc(var(--u)*3.8);color:#f3ead7}.mrhead em{font-style:normal;color:#f6c25b;white-space:nowrap}
-.mroute .mvia,.mroute .mrmeta{display:block;margin-top:calc(var(--u)*.55);font-size:calc(var(--u)*2.95);color:#cfc5b2}.mroute .mvia{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mroute .mrisk{display:grid;grid-template-columns:1fr auto 1fr auto;gap:calc(var(--u)*.25) calc(var(--u)*.8);align-items:baseline;margin-top:calc(var(--u)*.65);padding-top:calc(var(--u)*.55);border-top:1px solid rgba(236,231,218,.2);font-size:calc(var(--u)*2.85)}
-.mroute .mrisk b{color:#f3ead7;text-align:right;font-variant-numeric:tabular-nums}
-.mapinfo #mPlanStart{width:100%;font-size:calc(var(--u)*3.7)}
 .mjob{display:grid;grid-template-columns:1fr auto;gap:0 calc(var(--u)*2);font-size:calc(var(--u)*3.3);margin:calc(var(--u)*.4) 0}.mjob em{font-style:normal;color:var(--amber);font-weight:700}
 .mtitle{position:absolute;left:calc(var(--u)*3 + var(--sl));top:calc(var(--u)*2.4 + var(--st));padding:calc(var(--u)*1.4) calc(var(--u)*2.6);border:calc(var(--u)*.5) solid var(--ink);border-radius:calc(var(--u)*1.4);background:rgba(236,231,218,.94);color:#2a2520;pointer-events:none}
 .mtitle b{display:block;font-size:calc(var(--u)*5);letter-spacing:.05em;line-height:1}.mtitle span{font-size:calc(var(--u)*3.3);font-weight:600;color:#5a5044}
 .mhint{position:absolute;left:50%;top:calc(var(--u)*4.2 + var(--st));transform:translateX(-50%);padding:calc(var(--u)*1) calc(var(--u)*3);border-radius:calc(var(--u)*1.4);background:rgba(42,37,32,.78);color:#efe7d6;font-weight:600;font-size:calc(var(--u)*3.4);pointer-events:none}
 .mapinfo{position:absolute;right:calc(var(--u)*2.5 + var(--sr));top:calc(var(--u)*13.5 + var(--st));bottom:calc(var(--u)*2.5 + var(--sb));width:min(calc(var(--vw)*42),calc(var(--u)*78));overflow:auto;padding:calc(var(--u)*2.4) calc(var(--u)*3);border:calc(var(--u)*.6) solid var(--ink);border-radius:calc(var(--u)*2.2);background:linear-gradient(180deg,#4a463f,#2f2c27);color:#e2dacb;box-shadow:0 calc(var(--u)*1) 0 rgba(0,0,0,.3)}
-.mapinfo.plan{display:flex;flex-direction:column;overflow:hidden}
-.mapinfo.plan .mplan-content{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
-.mapinfo.plan .mgo{flex:0 0 auto;position:sticky;bottom:0;margin:calc(var(--u)*1.4) calc(var(--u)*-3) calc(var(--u)*-2.4);padding:calc(var(--u)*1.1) calc(var(--u)*3) calc(var(--u)*1.2);border-top:1px solid rgba(236,231,218,.18);background:linear-gradient(180deg,rgba(47,44,39,.7),#2f2c27 35%)}
 .mapinfo h2{margin:0;font-size:calc(var(--u)*5.4);color:#f3ead7;line-height:1}.mapinfo h3{margin:calc(var(--u)*2) 0 calc(var(--u)*.6);font-size:calc(var(--u)*3.8);color:#d8cfbd}
 .mapinfo p{margin:calc(var(--u)*1.2) 0;font-size:calc(var(--u)*3.5);line-height:1.25}.mapinfo .mplan{color:var(--amber)}
 .msub{font-size:calc(var(--u)*3.4);color:#cfc5b2;margin:calc(var(--u)*.6) 0 calc(var(--u)*1.4)}
@@ -275,6 +267,7 @@ button{font-family:inherit;color:inherit;border:0;padding:0;margin:0;background:
     <button id="bMap" class="btn light pe">Map</button>
   </div>
   <div id="toasts"></div>
+  <div id="soilStatus" hidden role="status" aria-live="polite"><span id="soilStatusText">SINKING</span><div class="soilMeter" aria-hidden="true"><i id="soilFill"></i></div></div>
   <div id="fork" class="pe" hidden><div class="ttl"><span id="forkTtl">Junction ahead</span><small id="forkSub"></small></div><div class="opts" id="forkOpts"></div><div id="forkHint" aria-hidden="true">↕</div></div>
   <div id="act" class="pe" hidden><button id="bAct" class="btn amber">Unload</button></div>
   <div id="bottom">
@@ -1173,22 +1166,7 @@ const I18N = (() => {
     ['Turn your phone sideways to play.', 'Поверните телефон горизонтально, чтобы играть.', 'Поверніть телефон горизонтально, щоб грати.', 'Павярніце тэлефон гарызантальна, каб гуляць.', 'Obróć telefon poziomo, aby zagrać.', 'Otoč telefon na šířku a můžeš hrát.', 'Otoč telefón na šírku a môžeš hrať.', 'Завъртете телефона хоризонтално, за да играете.', 'Окрените телефон водоравно да бисте играли.', 'Okrenite telefon vodoravno da biste igrali.', 'Okrenite telefon vodoravno da biste igrali.', 'Okrenite telefon vodoravno da biste igrali.', 'Obrnite telefon vodoravno, da lahko igrate.', 'Завртете го телефонот хоризонтално за да играте.'],
     ['Try landscape', 'Перейти в альбомный режим', 'Увімкнути альбомний режим', 'Перайсці ў альбомны рэжым', 'Przejdź do widoku poziomego', 'Zkusit režim na šířku', 'Skúsiť režim na šírku', 'Опитай хоризонтален режим', 'Пробај водоравни приказ', 'Pokušaj vodoravni prikaz', 'Pokušaj vodoravni prikaz', 'Pokušaj vodoravni prikaz', 'Poskusi ležeči način', 'Пробај хоризонтален приказ'],
     ['If the screen stays upright, rotate the phone manually.', 'Если экран не повернётся сам, поверните телефон вручную.', 'Якщо екран не повернеться сам, поверніть телефон вручну.', 'Калі экран не павернецца сам, павярніце тэлефон уручную.', 'Jeśli ekran się nie obróci, obróć telefon ręcznie.', 'Pokud se obraz neotočí, otoč telefon ručně.', 'Ak sa obraz neotočí, otoč telefón ručne.', 'Ако екранът не се завърти сам, завъртете телефона ръчно.', 'Ако се екран не окрене, окрените телефон ручно.', 'Ako se ekran ne okrene, okrenite telefon ručno.', 'Ako se zaslon ne okrene, zakrenite telefon ručno.', 'Ako se ekran ne okrene, okrenite telefon ručno.', 'Če se zaslon ne obrne, telefon obrnite ročno.', 'Ако екранот не се ротира сам, завртете го телефонот рачно.'],
-    ['Plan route', 'Проложить маршрут', 'Прокласти маршрут', 'Пабудаваць маршрут', 'Zaplanuj trasę', 'Naplánovat trasu', 'Naplánovať trasu', 'Планирай маршрут', 'Изабери руту', 'Izaberi rutu', 'Isplaniraj rutu', 'Isplaniraj rutu', 'Načrtuj pot', 'Планирај рута'],
-    ['Start free drive', 'Начать свободную поездку', 'Почати вільну поїздку', 'Пачаць вольную паездку', 'Rozpocznij swobodną jazdę', 'Začít volnou jízdu', 'Začať voľnú jazdu', 'Започни свободно каране', 'Започни слободну вожњу', 'Započni slobodnu vožnju', 'Započni slobodnu vožnju', 'Započni slobodnu vožnju', 'Začni prosto vožnjo', 'Започни слободно возење'],
-    ['Fit route', 'Показать маршрут', 'Показати маршрут', 'Паказаць маршрут', 'Pokaż trasę', 'Zobrazit trasu', 'Zobraziť trasu', 'Покажи маршрута', 'Прикажи руту', 'Prikaži rutu', 'Prikaži rutu', 'Prikaži rutu', 'Prikaži pot', 'Прикажи ја рутата'],
-    ['Drive in and unload', 'Заехать и разгрузиться', 'Заїхати й розвантажитися', 'Заехаць і разгрузіцца', 'Wjedź i rozładuj', 'Zajeď a vylož', 'Zájdi a vylož', 'Влез и разтовари', 'Увези и истовари', 'Uvezi i istovari', 'Uvezi i istovari', 'Uvezi i istovari', 'Zapelji in razloži', 'Влези и истовари'],
-    ['Plan to {place}', 'Маршрут до {place}', 'Маршрут до {place}', 'Маршрут да {place}', 'Trasa do: {place}', 'Trasa do: {place}', 'Trasa do: {place}', 'Маршрут до {place}', 'Рута до: {place}', 'Ruta do: {place}', 'Ruta do: {place}', 'Ruta do: {place}', 'Pot do: {place}', 'Рута до: {place}'],
-    ['From {place}', 'Откуда: {place}', 'Звідки: {place}', 'Адкуль: {place}', 'Z: {place}', 'Odkud: {place}', 'Odkiaľ: {place}', 'От: {place}', 'Од: {place}', 'Od: {place}', 'Od: {place}', 'Od: {place}', 'Od: {place}', 'Од: {place}'],
-    ['From the {road}', 'С дороги «{road}»', 'З дороги «{road}»', 'З дарогі «{road}»', 'Z drogi: {road}', 'Ze silnice: {road}', 'Z cesty: {road}', 'От пътя {road}', 'Са пута: {road}', 'Sa puta: {road}', 'S ceste: {road}', 'S puta: {road}', 'S ceste: {road}', 'Од патот: {road}'],
-    ['Current weather: {weather}', 'Сейчас: {weather}', 'Зараз: {weather}', 'Зараз: {weather}', 'Teraz: {weather}', 'Nyní: {weather}', 'Teraz: {weather}', 'Сега: {weather}', 'Сада: {weather}', 'Sada: {weather}', 'Sada: {weather}', 'Sada: {weather}', 'Zdaj: {weather}', 'Сега: {weather}'],
-    ['Tap a colored route or its pin to choose it. Forecasts are estimates based on your current weather and estimated winter-road time.', 'Нажмите на цветной маршрут или его метку. Прогноз примерный: он учитывает текущую погоду и расчётное время зимней поездки.', 'Торкніться кольорового маршруту або його позначки. Прогноз приблизний: враховано поточну погоду й орієнтовний час зимової поїздки.', 'Націсніце на каляровы маршрут або яго пазнаку. Прагноз прыблізны: улічваюцца цяперашняе надвор’е і разліковы час зімовай паездкі.', 'Dotknij kolorowej trasy lub jej pinezki. Prognoza jest przybliżona i uwzględnia bieżącą pogodę oraz szacowany czas zimowej jazdy.', 'Klepni na barevnou trasu nebo její špendlík. Předpověď je přibližná a vychází z aktuálního počasí a odhadované doby zimní jízdy.', 'Ťukni na farebnú trasu alebo jej špendlík. Predpoveď je približná a vychádza z aktuálneho počasia a odhadovaného času zimnej jazdy.', 'Докосни цветен маршрут или неговата игла. Прогнозата е ориентировъчна и отчита текущото време и очакваното време за зимно пътуване.', 'Додирни обојену руту или њену чиоду. Прогноза је оквирна и заснива се на тренутном времену и процењеном трајању зимске вожње.', 'Dodirni obojenu rutu ili njenu iglu. Prognoza je okvirna i zasniva se na trenutnom vremenu i procenjenom trajanju zimske vožnje.', 'Dodirni obojenu rutu ili njezinu iglu. Prognoza je okvirna i temelji se na trenutačnom vremenu i procijenjenom trajanju zimske vožnje.', 'Dodirni obojenu rutu ili njenu iglu. Prognoza je okvirna i temelji se na trenutnom vremenu i procijenjenom trajanju zimske vožnje.', 'Tapni barvno pot ali njen žebljiček. Napoved je okvirna ter temelji na trenutnem vremenu in ocenjenem trajanju zimske vožnje.', 'Допрете обоена рута или нејзината игла. Прогнозата е приближна и се темели на тековното време и проценетото времетраење на зимското возење.'],
-    ['Route {number} · shortest', 'Маршрут {number} · кратчайший', 'Маршрут {number} · найкоротший', 'Маршрут {number} · найкарацейшы', 'Trasa {number} · najkrótsza', 'Trasa {number} · nejkratší', 'Trasa {number} · najkratšia', 'Маршрут {number} · най-кратък', 'Рута {number} · најкраћа', 'Ruta {number} · najkraća', 'Ruta {number} · najkraća', 'Ruta {number} · najkraća', 'Pot {number} · najkrajša', 'Рута {number} · најкратка'],
-    ['Route {number}', 'Маршрут {number}', 'Маршрут {number}', 'Маршрут {number}', 'Trasa {number}', 'Trasa {number}', 'Trasa {number}', 'Маршрут {number}', 'Рута {number}', 'Ruta {number}', 'Ruta {number}', 'Ruta {number}', 'Pot {number}', 'Рута {number}'],
-    ['via {places}', 'через: {places}', 'через: {places}', 'праз: {places}', 'przez: {places}', 'přes: {places}', 'cez: {places}', 'през: {places}', 'преко: {places}', 'preko: {places}', 'preko: {places}', 'preko: {places}', 'prek: {places}', 'преку: {places}'],
-    ['Approx. {minutes} min · {distance} km', 'Примерно {minutes} мин · {distance} км', 'Приблизно {minutes} хв · {distance} км', 'Прыкладна {minutes} хв · {distance} км', 'Około {minutes} min · {distance} km', 'Přibl. {minutes} min · {distance} km', 'Pribl. {minutes} min · {distance} km', 'Около {minutes} мин · {distance} км', 'Око {minutes} мин · {distance} km', 'Oko {minutes} min · {distance} km', 'Oko {minutes} min · {distance} km', 'Oko {minutes} min · {distance} km', 'Pribl. {minutes} min · {distance} km', 'Околу {minutes} мин · {distance} km'],
-    ['Cold (<0 °C)', 'Холод ниже 0 °C', 'Холод нижче 0 °C', 'Холад ніжэй за 0 °C', 'Zimno (poniżej 0 °C)', 'Chladno (pod 0 °C)', 'Chladno (pod 0 °C)', 'Студено (под 0 °C)', 'Хладно (испод 0 °C)', 'Hladno (ispod 0 °C)', 'Hladno (ispod 0 °C)', 'Hladno (ispod 0 °C)', 'Mraz (pod 0 °C)', 'Студено (под 0 °C)'],
-    ['Rain / sleet', 'Дождь / мокрый снег', 'Дощ / мокрий сніг', 'Дождж / мокры снег', 'Deszcz / deszcz ze śniegiem', 'Déšť / déšť se sněhem', 'Dážď / dážď so snehom', 'Дъжд / суграшица', 'Киша / суснежица', 'Kiša / susnežica', 'Kiša / susnježica', 'Kiša / susnježica', 'Dež / sodra', 'Дожд / лапавица'],
-    ['Start drive · Route {number}', 'Начать поездку · маршрут {number}', 'Почати поїздку · маршрут {number}', 'Пачаць паездку · маршрут {number}', 'Rozpocznij jazdę · trasa {number}', 'Vyjet · trasa {number}', 'Vyraziť · trasa {number}', 'Започни · маршрут {number}', 'Започни вожњу · рута {number}', 'Započni vožnju · ruta {number}', 'Započni vožnju · ruta {number}', 'Započni vožnju · ruta {number}', 'Začni vožnjo · pot {number}', 'Започни возење · рута {number}'],
+    ['SINKING', 'ЗАРЫВАЕТСЯ', 'ЗАРИВАЄТЬСЯ', 'ЗАРЫВАЕЦЦА', 'ZAPADA SIĘ', 'ZAPADÁ SE', 'ZAPADÁ SA', 'ЗАТЪВА', 'ТОНЕ', 'TONE', 'PROPADA', 'PROPADA', 'TONE', 'ТОНЕ'],
   ];
 
   const byLocale = Object.fromEntries(ids.map(id => [id, Object.create(null)]));
@@ -1786,9 +1764,9 @@ const TIRES = {
 const LIFTS = {
   // dr: tire radius added to the stock size (Polaris pickup 35", flatbed 37.5"); on the pickup a lift brings the
   // lugged off-road tyres (the picture changes too)
-  l0: { name: 'Stock height', trucks: ['cc', 'bars', 'sk'], price: 0, lift: 0, dr: 0, travel: 0, desc: 'Stock ride height and tire size.' },
-  l2: { name: 'Lift + 2" bigger tires', trucks: ['cc'], price: 2400, lift: 0.06, dr: 0.025, travel: 0.035, desc: 'Lugged tyres, 5 cm taller; more clearance, extra bump travel and slightly taller gearing.' },
-  l4: { name: 'Lift + 4" bigger tires', trucks: ['cc'], price: 4200, lift: 0.12, dr: 0.05, travel: 0.07, desc: 'Largest tyres, max clearance and extra bump travel; higher centre of gravity.' },
+  l0: { name: 'Stock height', trucks: ['cc', 'bars', 'sk'], price: 0, lift: 0, dr: 0, desc: 'Stock ride height and tire size.' },
+  l2: { name: 'Lift + 2" bigger tires', trucks: ['cc'], price: 2400, lift: 0.06, dr: 0.025, desc: 'Lugged off-road tyres, 5 cm taller. More clearance, slightly taller gearing.' },
+  l4: { name: 'Lift + 4" bigger tires', trucks: ['cc'], price: 4200, lift: 0.12, dr: 0.05, desc: 'The biggest lugged tyres. Most clearance, higher centre of gravity.' },
 };
 const SPRINGS = {
   s0: { name: 'Stock springs', trucks: ['cc', 'bars', 'sk'], price: 0, hz: 0, damp: 0, travel: 1, desc: 'Stock.' },
@@ -2109,11 +2087,8 @@ class Course {
         for (let i = a; i <= b; i++) {
           const distance = Math.abs(this.X0 + i * DX - x);
           if (distance < inner - DX * 0.55 || distance > outer + DX * 0.55) continue;
-          const t = clamp((distance - inner) / spread, 0, 1), taper = Math.sin(Math.PI * t);
-          // A squared sine has a zero slope and zero height at both toes: loose spoil fades into the native profile
-          // instead of leaving a raised shelf at the edge of its spread.
-          const weight = taper * taper;
-          if (weight > 1e-8) out.push({ i, weight });
+          const t = clamp((distance - inner) / spread, 0, 1);
+          out.push({ i, weight: 0.08 + Math.sin(Math.PI * t) });
         }
         return out;
       };
@@ -2790,59 +2765,6 @@ function route(from, to, avoid, found) {
   const path = [to], edges = []; let n = to; while (prev[n]) { edges.unshift(prev[n][1]); n = prev[n][0]; path.unshift(n); }
   return { d: dist[to], path, edges };
 }
-// K shortest loopless routes, using the same distance and secret-road rules as route().
-// `avoid` may contain either road ids or node ids (used for the root/spur searches).
-function routeAlternatives(from, to, found, max, avoid) {
-  found = found || (() => true); max = clamp(Math.floor(max || 3), 1, 5);
-  const baseAvoid = avoid ? new Set(avoid) : new Set(), first = route(from, to, baseAvoid, found);
-  if (!(first.d < Infinity)) return [];
-  const distance = (path, edges) => edges.reduce((d, id, i) => d + EDGES[id].len + (path[i + 1] === to ? 0 : nodeLen(path[i + 1])), 0);
-  const key = r => r.edges.join('>'), accepted = [first], acceptedKeys = new Set([key(first)]), candidates = new Map();
-  while (accepted.length < max) {
-    const prev = accepted[accepted.length - 1];
-    for (let i = 0; i < prev.edges.length; i++) {
-      const rootPath = prev.path.slice(0, i + 1), rootEdges = prev.edges.slice(0, i), spur = rootPath[rootPath.length - 1], blocked = new Set(baseAvoid);
-      for (const n of rootPath.slice(0, -1)) blocked.add(n);
-      for (const r of accepted) {
-        let same = r.edges.length > i;
-        for (let k = 0; same && k < i; k++) if (r.edges[k] !== rootEdges[k]) same = false;
-        if (same) blocked.add(r.edges[i]);
-      }
-      const tail = route(spur, to, blocked, found); if (!(tail.d < Infinity)) continue;
-      const path = rootPath.slice(0, -1).concat(tail.path), edges = rootEdges.concat(tail.edges);
-      if (new Set(path).size !== path.length) continue;
-      const candidate = { d: distance(path, edges), path, edges }, sig = key(candidate);
-      if (!acceptedKeys.has(sig) && !candidates.has(sig)) candidates.set(sig, candidate);
-    }
-    if (!candidates.size) break;
-    const next = Array.from(candidates.values()).sort((a, b) => a.d - b.d || key(a).localeCompare(key(b)))[0];
-    candidates.delete(key(next)); accepted.push(next); acceptedKeys.add(key(next));
-  }
-  return accepted;
-}
-// Routes for recovery/rescue jobs must pass over the stranded truck's road before reaching the destination.
-function routeAlternativesViaEdge(from, to, edge, found, max, avoid) {
-  const E = EDGES[edge]; if (!E) return [];
-  found = found || (() => true); max = clamp(Math.floor(max || 3), 1, 5);
-  const results = new Map(), baseAvoid = avoid ? new Set(avoid) : new Set(); baseAvoid.add(edge);
-  for (const [p, q] of [[E.a, E.b], [E.b, E.a]]) {
-    const prefixes = routeAlternatives(from, p, found, max, baseAvoid);
-    for (const prefix of prefixes) {
-      if (prefix.path.includes(q)) continue;
-      if (from !== to && prefix.path.includes(to)) continue; // don't arrive at the destination before the recovery
-      const blocked = new Set(baseAvoid);
-      for (const n of prefix.path) if (n !== to) blocked.add(n);
-      const suffixes = routeAlternatives(q, to, found, max, blocked);
-      for (const suffix of suffixes) {
-        const path = prefix.path.concat(suffix.path), edges = prefix.edges.concat(edge, suffix.edges);
-        const d = edges.reduce((sum, id, i) => sum + EDGES[id].len + (path[i + 1] === to ? 0 : nodeLen(path[i + 1])), 0);
-        const candidate = { d, path, edges }, sig = edges.join('>');
-        if (!results.has(sig)) results.set(sig, candidate);
-      }
-    }
-  }
-  return Array.from(results.values()).sort((a, b) => a.d - b.d || a.edges.join('>').localeCompare(b.edges.join('>'))).slice(0, max);
-}
 
 // ---------- pieces: side-on profiles of roads, pads and yards, built once and reused ----------
 const PIECES = new Map();
@@ -2942,17 +2864,17 @@ function edgePiece(id) {
       // no drawn scar: the dip itself, in the ground material, is what you see and feel
       hz.holes++;
     }
-    // Boulders are occasional, broad humps rather than frequent sharp ledges; the tyre still has to climb them.
-    if (hard >= 0.9) for (let x = 80 + rnd() * 120; x < len - 60; x += 280 + rnd() * 420 / hard) {
+    // boulders on the rough roads: climb them slowly, or feel it in the suspension
+    if (hard >= 0.9) for (let x = 70 + rnd() * 90; x < len - 60; x += 190 + rnd() * 300 / hard) {
       const i = Math.round(x / DX), sf = P.s[i];
       if (!drive(i) || sf === S_ICE || sf === S_SLABS || sf === S_DEEP || Math.abs(slopeAtI(i)) > 0.22) continue;
-      const hw = 0.55 + rnd() * 0.5, h = 0.08 + rnd() * 0.10 * Math.min(1.5, hard);
+      const hw = 0.45 + rnd() * 0.4, h = 0.12 + rnd() * 0.15 * Math.min(1.5, hard);
       bump(x, hw, h, true);
       P.decor.push({ t: 'rock', x, r: Math.min(0.9, h * 2.6), z: 0, seed: (rnd() * 1e6) | 0 });
       hz.rocks++;
     }
-    // Rock gardens are sparse and rounded; a slow crawl still matters on the hardest roads.
-    if (hard >= 1.3) for (let x = 160 + rnd() * 180; x < len - 180; x += 520 + rnd() * 620) {
+    // rock gardens on the hardest roads: a crawl over bare stone
+    if (hard >= 1.3) for (let x = 120 + rnd() * 160; x < len - 140; x += 340 + rnd() * 420) {
       const gl = 13 + rnd() * 13, i0 = Math.round(x / DX), i1 = Math.round((x + gl) / DX);
       let ok = i1 < n - 2;
       for (let q = Math.max(1, i0 - 2); ok && q <= i1 + 2; q++) if (!drive(q) || P.s[q] === S_ICE || P.s[q] === S_DEEP) ok = false;
@@ -2960,8 +2882,8 @@ function edgePiece(id) {
       let g = 0; for (let q = i0; q <= i1; q++) if (Math.abs(slopeAtI(q)) > 0.2) g++;
       if (g > (i1 - i0) / 3) continue;
       for (let q = i0; q <= i1; q++) { P.s[q] = S_ROCK; P.soft[q] = 0; }
-      for (let rx = x + 1 + rnd() * 2; rx < x + gl - 1; rx += 2.0 + rnd() * 3.0) {
-        const hw = 0.5 + rnd() * 0.3, h = 0.06 + rnd() * 0.09;
+      for (let rx = x + 1 + rnd() * 2; rx < x + gl - 1; rx += 1.3 + rnd() * 2.4) {
+        const hw = 0.4 + rnd() * 0.35, h = 0.09 + rnd() * 0.14;
         bump(rx, hw, h, true);
         if (rnd() < 0.6) P.decor.push({ t: 'rock', x: rx, r: Math.min(0.7, h * 2.6), z: 0, seed: (rnd() * 1e6) | 0 });
       }
@@ -3807,9 +3729,9 @@ class Truck {
     this.r = G.r + (lift.dr || 0); this.lift = lift.lift; this.anchorY = G.anchorY - lift.lift;
     // where each axle hangs (a drawn truck sets them one by one, so the wheels rest where the picture has them)
     this.anchorYs = G.axles.map((_, i) => (G.anchorYs ? G.anchorYs[i] : G.anchorY) - lift.lift);
-    this.clearance = G.clearance + (this.r - G.r) + lift.lift;
+    this.clearance = G.clearance + (this.r - G.r) + lift.lift * 0.5;
     this.hz = G.hz.map(h => Math.max(2.5, h + spr.hz)); this.damp = Math.max(0.3, G.damp + spr.damp);
-    this.up = (G.up + (lift.travel || 0)) * spr.travel; this.down = (G.down + (lift.travel || 0) * 0.5) * spr.travel;
+    this.up = G.up * spr.travel; this.down = G.down * spr.travel;
     this.brakeT = G.brakeT * BRAKES[p.brakes].k; this.radK = RADIATORS[p.radiator].k;
     this.hasCtis = p.ctis === 'ctis'; this.tank = G.tank + TANKS[p.tank].extra + addonFuel(a);   // jerry cans on the rack, the sliders' side tank
     const c = k => { const v = pc[k + ':' + p[k]]; return v === undefined ? 1 : clamp(v, 0, 1); };
@@ -4588,12 +4510,9 @@ function computePalette(hour, wkey, wobj) {
   P.cloudA = W.clouds;
   return P;
 }
-// A cool moonlit fill keeps vehicle paint and tyre detail readable at night, even with the lamps off.
-// It is deliberately isolated from landscape lighting so the forest and ridges keep their silhouette depth.
-function makeLit(P, vehicle) {
-  const cache = new Map(), nightFill = vehicle ? clamp(P.dark * 2, 0, 0.92) : 0;
-  const amb = nightFill ? mixc(P.amb, [0.76, 0.78, 0.86], nightFill) : P.amb;
-  const sil = P.sil * (vehicle ? 0.12 : 1), silc = mixc(P.nearTree, P.outline, 0.3), fogw = P.fogL.world, fogc = P.fogc, W = P.w;
+// lit material colour for objects in the world (truck, decor)
+function makeLit(P) {
+  const cache = new Map(), amb = P.amb, sil = P.sil, silc = mixc(P.nearTree, P.outline, 0.3), fogw = P.fogL.world, fogc = P.fogc, W = P.w;
   return function L(h, extraFog) {
     const key = extraFog ? h + '|' + extraFog : h;
     let s = cache.get(key); if (s) return s;
@@ -5154,7 +5073,7 @@ class WorldRenderer {
     const x1 = coverRange ? Math.min(R.vx1 + 0.5, coverRange[1]) : R.vx1 + 0.5;
     if (x1 <= x0) return;
     const k0 = Math.floor(x0 / TCW), k1 = Math.floor(x1 / TCW);
-    const ppm = SPR.ppmQ(R.ppm), ver = R.palVer + '@' + ppm.toFixed(2) + ':' + Math.round((env.extraSnow || 0) * 20);
+    const ppm = SPR.ppmQ(R.ppm), ver = R.palVer + '@' + ppm.toFixed(2) + ':' + Math.round((env.extraSnow || 0) * 6);
     if (!c.uid) c.uid = ++DECOR_UID;
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (coverRange) {
@@ -5174,27 +5093,6 @@ class WorldRenderer {
     }
     ctx.restore();
   }
-  // Fresh snow fades into the existing surface so packed snow and the material beneath it read as one ground layer.
-  // The tint is clipped to each terrain interval and fades to transparent at its buried edge; there is no hard seam.
-  drawSnowCover(ctx, c, P, i0, i1, X, amount) {
-    const depth = clamp(amount || 0, 0, 0.25);
-    if (depth <= 0.01) return;
-    const snow = P.fogL && P.fogL.world > 0 ? mixc(P.snow, P.fogc, P.fogL.world) : P.snow;
-    const tint = alpha => css(snow, alpha);
-    for (let i = i0; i < i1; i++) {
-      const x0 = X(i), x1 = X(i + 1), y0 = c.y[i], y1 = c.y[i + 1];
-      const dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy) || 1;
-      const nx = -dy / len, ny = dx / len;
-      const d0 = depth * (c.s[i] === S_ICE ? 0.4 : 1), d1 = depth * (c.s[i + 1] === S_ICE ? 0.4 : 1);
-      if (Math.max(d0, d1) <= 0.01) continue;
-      const bx0 = x0 - nx * d0, by0 = y0 - ny * d0, bx1 = x1 - nx * d1, by1 = y1 - ny * d1;
-      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineTo(bx1, by1); ctx.lineTo(bx0, by0); ctx.closePath();
-      const mx = (x0 + x1) * 0.5, my = (y0 + y1) * 0.5, md = (d0 + d1) * 0.5;
-      const fade = ctx.createLinearGradient(mx - nx * md, my - ny * md, mx, my);
-      fade.addColorStop(0, tint(0)); fade.addColorStop(0.48, tint(0.28)); fade.addColorStop(1, tint(0.92));
-      ctx.fillStyle = fade; ctx.fill();
-    }
-  }
   // a chunk is keyed by the course and by the last edit that touched it, so extending a drive only redraws its end
   chunkKey(c, k) { if (!c.uid) c.uid = ++DECOR_UID; return 'tc:' + c.uid + ':' + k + ':' + c.verAt(k * TCW, (k + 1) * TCW); }
   terrainSprite(R, P, c, L, env, k, ppm, ver) {
@@ -5206,7 +5104,7 @@ class WorldRenderer {
   // render the chunk the camera is heading into while this frame still has budget left, so it never pops in mid-frame
   prefetch(R, P, c, L, env, dir) {
     if (SPR.spent > SPR.budgetMs * 0.5) return;
-    const ppm = SPR.ppmQ(R.ppm), ver = R.palVer + '@' + ppm.toFixed(2) + ':' + Math.round((env.extraSnow || 0) * 20);
+    const ppm = SPR.ppmQ(R.ppm), ver = R.palVer + '@' + ppm.toFixed(2) + ':' + Math.round((env.extraSnow || 0) * 6);
     const k = dir >= 0 ? Math.floor((R.vx1 + 0.5) / TCW) + 1 : Math.floor((R.vx0 - 0.5) / TCW) - 1;
     if (!SPR.has(this.chunkKey(c, k), ver)) this.terrainSprite(R, P, c, L, env, k, ppm, ver);
   }
@@ -5266,7 +5164,13 @@ class WorldRenderer {
       i = j;
     }
     this.drawSpoil(ctx, c, P, L, T, i0, i1, X);
-    this.drawSnowCover(ctx, c, P, i0, i1, X, env.extraSnow || 0);
+    const extra = env.extraSnow || 0;
+    if (extra > 0.01) {
+      ctx.beginPath(); ctx.moveTo(X(i0), c.y[i0]);
+      for (let i = i0; i <= i1; i++) ctx.lineTo(X(i), c.y[i]);
+      for (let i = i1; i >= i0; i--) ctx.lineTo(X(i), c.y[i] - Math.min(0.25, extra) * (c.s[i] === S_ICE ? 0.4 : 1));
+      ctx.closePath(); ctx.fillStyle = T('snow'); ctx.fill();
+    }
     ctx.beginPath(); ctx.moveTo(X(i0), c.y[i0]);
     for (let i = i0 + 1; i <= i1; i++) ctx.lineTo(X(i), c.y[i]);
     ctx.strokeStyle = css(P.outline); ctx.lineWidth = OUT * 1.15; ctx.lineJoin = 'round'; ctx.stroke();
@@ -5288,9 +5192,8 @@ class WorldRenderer {
       ctx.closePath();
       const fill = mat === S_MUD ? L('#725039') : mat === S_GRAVEL ? L('#8a8177') : mat === S_RUTS ? L('#d0d0cc') : T('snow');
       const edge = mat === S_MUD ? L('#3e2e24') : mat === S_GRAVEL ? L('#5f5850') : mat === S_RUTS ? L('#6b6258') : T('snowShade');
-      // Spoil is a volume in the shared heightfield, not a separate prop. The height tapers to zero at the toes,
-      // so leave its base unoutlined; the single terrain contour drawn below defines the visible crown.
       ctx.fillStyle = fill; ctx.fill();
+      ctx.strokeStyle = edge; ctx.lineWidth = 0.035; ctx.lineJoin = 'round'; ctx.stroke();
       if (mat === S_GRAVEL || mat === S_RUTS) {
         ctx.fillStyle = edge; ctx.beginPath();
         for (let k = alignUp(i, 3); k <= j; k += 3) {
@@ -6358,42 +6261,18 @@ function artFix(k) {
 // With livery zones (the Polaris) the second colour goes on the roof, the lower body, the band or the crease stripe.
 // The zones picture: red roof, green lower body, blue 255 the band and 128 the stripe.
 const ZONE_OF = { two: [0, 128, 256], lower: [1, 128, 256], band: [2, 192, 256], stripe: [2, 64, 192], company: [2, 192, 256], rescue: [1, 128, 256] };
-// The source sheet's blue-128 stripe mask is a broad livery band. Find the actual painted crease edge inside it,
-// column by column, so the selectable side stripe follows the drawn body line rather than painting a flat rectangle.
-function artCrease(px, zd, w, h) {
-  const yAt = new Int16Array(w); yAt.fill(-1);
-  for (let x = 0; x < w; x++) {
-    let y0 = -1, y1 = -1;
-    for (let y = 0; y < h; y++) { const z = zd[(y * w + x) * 4 + 2]; if (z >= 64 && z < 192) { if (y0 < 0) y0 = y; y1 = y; } }
-    if (y0 < 0) continue;
-    let best = 18, edge = -1;
-    for (let y = y0 + 1; y <= y1; y++) {
-      const a = ((y - 1) * w + x) * 4, b = (y * w + x) * 4;
-      const ma = (px[a] < px[a + 2] ? px[a] : px[a + 2]) - px[a + 1], mb = (px[b] < px[b + 2] ? px[b] : px[b + 2]) - px[b + 1];
-      if (px[a + 3] < 128 || px[b + 3] < 128 || ma <= 3 || mb <= 3) continue;
-      const drop = px[a + 1] - px[b + 1]; if (drop > best) { best = drop; edge = y; }
-    }
-    if (edge >= 0) yAt[x] = edge;
-  }
-  return yAt;
-}
 function artPainted(A, name, c1, c2, livery) {
   const C = A.paint || (A.paint = new Map()), key = name + c1 + (c2 || '') + (livery || ''); let c = C.get(key); if (c) return c;
   const im = A.img[name]; c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
   const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0);
   const d = g.getImageData(0, 0, c.width, c.height), px = d.data, p1 = hex(c1), p2 = c2 ? hex(c2) : p1;
-  const hasZones = name === 'body' && A.img.zones && c2, Z = hasZones ? ZONE_OF[livery] : null;
-  let zd = null, crease = null;
+  const Z = name === 'body' && A.img.zones && c2 ? ZONE_OF[livery] : null;
+  let zd = null;
   if (Z) { const zc = document.createElement('canvas'); zc.width = c.width; zc.height = c.height; const zg = zc.getContext('2d', { willReadFrequently: true }); zg.imageSmoothingEnabled = false; zg.drawImage(A.img.zones, 0, 0, c.width, c.height); zd = zg.getImageData(0, 0, c.width, c.height).data; }
-  if (zd && livery === 'stripe') crease = artCrease(px, zd, c.width, c.height);
   for (let i = 0; i < px.length; i += 4) {
     const R = px[i], G = px[i + 1], B = px[i + 2], m = (R < B ? R : B) - G;
     if (m > 3) {
-      const j = i >> 2, x = j % c.width, y = (j / c.width) | 0, z = zd ? zd[i + 2] : 0;
-      const cy = crease ? crease[x] : -1, onCrease = cy >= 0 && z >= 64 && z < 192 && y >= cy - 1 && y <= cy + 7;
-      const stripe = livery === 'stripe' && onCrease;
-      const p = livery === 'stripe' ? (stripe ? p2 : p1) : zd && Z && z >= Z[1] && z < Z[2] ? p2 : p1;
-      const k = m / 255;
+      const k = m / 255, z = zd ? zd[i + Z[0]] : 0, p = zd && z >= Z[1] && z < Z[2] ? p2 : p1;
       px[i] = G + k * p[0]; px[i + 1] = G + k * p[1]; px[i + 2] = G + k * p[2];
     }
   }
@@ -7320,7 +7199,7 @@ class Renderer {
     SPR.beginFrame(G.state === 'drive' ? 2.5 : 6);
     if (G.scene() === 'garage') return this.frameGarage(G, dt, t);
     this.palVer = G.palVer;
-    const ctx = this.ctx, P = G.pal, L = G.lit, VL = G.vehicleLit || L, cam = G.cam, W = this.W, H = this.H;
+    const ctx = this.ctx, P = G.pal, L = G.lit, cam = G.cam, W = this.W, H = this.H;
     const sim = G.sim, tr = sim.truck, course = sim.course; this.course = course;
     this.view(cam, G.state === 'drive' || G.state === 'pause' || G.state === 'results' ? 0.47 : 0.565); this.camDy = cam.y - G.camRefY;
     this.snow = css(P.fogL.world > 0 ? mixc(P.snow, P.fogc, P.fogL.world) : P.snow);
@@ -7341,18 +7220,17 @@ class Renderer {
     this.bg.drawLayers(ctx, this, P, t);
     this.worldTf(ctx);
     const lights = [];
-    if (G.stranded && G.stranded.ditch) this.drawDitch(ctx, P, VL, t, lights, G.stranded);
-    if (G.stuck) this.drawDitch(ctx, P, VL, t, lights, G.stuck);
-    if (G.roadside) for (const q of G.roadside) if (q.truck) this.drawDitch(ctx, P, VL, t, lights, q);
+    if (G.stranded && G.stranded.ditch) this.drawDitch(ctx, P, L, t, lights, G.stranded);
+    if (G.stuck) this.drawDitch(ctx, P, L, t, lights, G.stuck);
+    if (G.roadside) for (const q of G.roadside) if (q.truck) this.drawDitch(ctx, P, L, t, lights, q);
     this.wr.drawTerrain(ctx, this, P, course, L, sim.env);
     if (G.iceCrack > 0.05) this.drawCracks(ctx, G, P, tr);
     this.wr.drawDecor(ctx, this, P, course, L, t, lights);
-    for (const v of sim.vehicles) if (!v.ditch) this.drawVehicleShadow(ctx, P, v);
     for (const b of sim.debris) this.art.cargo(ctx, this, P, b, L, this.ol);
     for (const v of sim.vehicles) for (const it of v.items) if (it.lost) this.art.cargo(ctx, this, P, it, L, this.ol);
-    for (const v of sim.vehicles) if (v !== tr && !v.ditch) this.art.draw(ctx, this, P, v, VL, t, lights);
+    for (const v of sim.vehicles) if (v !== tr && !v.ditch) this.art.draw(ctx, this, P, v, L, t, lights);
     if (sim.tow) this.drawTowBar(ctx, P, L, sim.tow);
-    this.art.draw(ctx, this, P, tr, VL, t, lights);
+    this.art.draw(ctx, this, P, tr, L, t, lights);
     // Once the rut is deep, redraw only the strip around the truck from the terrain cache. The near earth surface
     // occludes the lower body just as it would in front of a genuinely buried vehicle; shallow ruts keep the fast path.
     const truckX = ipos(tr.chassis).x, rutHere = course.rutAt(truckX);
@@ -7369,22 +7247,6 @@ class Renderer {
     this.wr.drawGrade(ctx, this, P);
     this.wr.prefetch(this, P, course, L, sim.env, this.camDir);
     this.bg.prefetch();
-  }
-  // A soft contact patch under each tyre keeps heavy vehicles visually planted on uneven ground, without a hard oval
-  // that would float above a rut or crest. It follows the same interpolated wheel position and course profile as the art.
-  drawVehicleShadow(ctx, P, tr) {
-    const c = tr.sim.course;
-    ctx.save();
-    for (const w of tr.wheels) {
-      const p = ipos(w.body), x = w.cpx !== undefined && Math.abs(w.cpx - p.x) < tr.r ? w.cpx : p.x, y = c.hAt(x);
-      const gap = Math.max(0, p.y - tr.r - y), contact = clamp(1 - gap * 2.2, 0, 1);
-      if (contact < 0.04) continue;
-      const snow = w.surf === S_SNOW || w.surf === S_DEEP || w.surf === S_RUTS;
-      ctx.globalAlpha = 0.19 * contact;
-      ctx.fillStyle = css(snow ? mixc(P.snowShade, P.outline, 0.35) : mixc(P.soilDeep, P.outline, 0.35));
-      ctx.beginPath(); ctx.ellipse(x, y + 0.012, tr.r * 0.92, 0.055 + Math.min(0.25, w.sink || 0) * 0.08, 0, 0, TAU); ctx.fill();
-    }
-    ctx.restore();
   }
   drawDitch(ctx, P, L, t, lights, st) {
     const tr = st.truck, p = ipos(tr.chassis), y0 = st.groundY;
@@ -7563,7 +7425,6 @@ const MAP_HILLS = [
 const MAP_MINOR = ['warn', 'culvert', 'oldsign', 'corduroy', 'hut', 'ice', 'boat', 'ruin', 'fallen'];
 const MAP_SURF_COL = ['#f2f0ea', '#c9d6e6', '#8fc3dc', '#b7a58c', '#9b8463', '#7d7a76', '#b07a45', '#a9a9a2', '#725039'];
 const MAP_ROAD = { main: ['#f6e6b4', 1], pass: ['#e39a4c', 1], river: ['#f0e2c2', 1], zimnik: ['#e9f1f4', 0.8], ice: ['#ffffff', 0.85], track: ['#e3d3ae', 0.72] };
-const MAP_PLAN_COLORS = ['#c64d37', '#247d91', '#63883a', '#af7a20'];
 const MAP_NOTES = {
   camp: 'Home base: the garage, the loader and the log piles. Logs and pulpwood go out from here.',
   mill: 'Sawmill No 3 cuts logs into lumber, and has a workshop. It can only ship lumber it has logs for.',
@@ -7782,9 +7643,9 @@ function mapBoxHit(A, B) {
   return true;
 }
 class MapView {
-  constructor(hud) { this.hud = hud; this.sel = null; this.plan = null; this.planHits = []; this.zoom = 1; this.cx = null; this.cy = null; this.padR = 0; }
-  open(cv, here, plan) {
-    this.cv = cv; this.here = here; this.plan = plan || null; this.planHits = []; this.M = mapModel();
+  constructor(hud) { this.hud = hud; this.sel = null; this.zoom = 1; this.cx = null; this.cy = null; this.padR = 0; }
+  open(cv, here) {
+    this.cv = cv; this.here = here; this.M = mapModel();
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.resize(); this.fit(); this.render();
   }
@@ -7821,20 +7682,6 @@ class MapView {
   fit() {
     this.base = this.fitScale(); this.zoom = 1;
     this.cx = (MAP_B[0] + MAP_B[2]) / 2; this.cy = (MAP_B[1] + MAP_B[3]) / 2;
-  }
-  focusPlan() {
-    if (!this.plan || !this.plan.routes.length) { this.fit(); return; }
-    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-    const include = p => { if (!p) return; x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); };
-    for (const r of this.plan.routes) for (const n of r.path) if (NODES[n]) include(NODES[n].at);
-    const start = this.M.locate(this.plan.startSpot); if (start) include([start.x, start.y]);
-    if (!(x0 < Infinity)) { this.fit(); return; }
-    const pad = 180, w = Math.max(180, x1 - x0 + pad * 2), h = Math.max(180, y1 - y0 + pad * 2);
-    const aw = Math.max(this.W * 0.35, this.W - this.padR - this.u * 12), ah = Math.max(1, this.H - this.u * 14);
-    const targetScale = Math.min(aw / w, ah / h);
-    this.zoom = clamp(targetScale / this.base, 1, 6);
-    this.cx = (x0 + x1) / 2 + this.padR / (2 * this.sc); this.cy = (y0 + y1) / 2;
-    this.clampView();
   }
   get sc() { return this.base * this.zoom; }
   toPx(x, y) { return [this.W / 2 + (x - this.cx) * this.sc, this.H / 2 - (y - this.cy) * this.sc]; }
@@ -7915,11 +7762,9 @@ class MapView {
       }
     }
     if (this.sel && this.sel.road) { const r = R[this.sel.road]; this.poly(g, r.geo.pts); g.strokeStyle = 'rgba(240,173,58,0.55)'; g.lineWidth = roadW * 2.2; g.stroke(); this.poly(g, r.geo.pts); g.strokeStyle = MAP_ROAD[r.kind][0]; g.lineWidth = fillW; g.stroke(); }
-    if (this.plan) this.drawPlan(g, roadW);
     g.setTransform(1, 0, 0, 1, 0, 0);
     this.labels(g);
     this.icons(g);
-    if (this.plan) this.drawPlanPins(g);
     this.chrome(g);
     const sn = this.snap || (this.snap = { cv: document.createElement('canvas') });
     if (sn.cv.width !== this.W || sn.cv.height !== this.H) { sn.cv.width = this.W; sn.cv.height = this.H; }
@@ -7928,67 +7773,11 @@ class MapView {
   // roads to light up: the drive so far (pause), or the way from the truck to the selected place
   highlight() {
     const h = this.here, G = this.hud.G;
-    if (this.plan) return null;
     if (h && h.legs) return h.legs.filter(l => l.kind === 'edge').map(l => [l.edge, 'rgba(240,173,58,0.42)']);
     const s = this.sel; if (!s || !s.place) return null;
     const p = this.M.places.find(q => q.id === s.place); if (!p || !p.node || NODES[p.node].kind !== 'yard' || p.node === G.loc) return null;
     const r = route(G.loc, p.node, null, k => G.secret(k)); this.selRoute = r;
     return r.edges.map(e => [e, 'rgba(110,170,80,0.5)']);
-  }
-  drawPlan(g, roadW) {
-    const routes = this.plan.routes, selected = this.plan.selected, order = routes.map((_, i) => i).filter(i => i !== selected).concat(selected);
-    for (const i of order) {
-      const active = i === selected, color = MAP_PLAN_COLORS[i % MAP_PLAN_COLORS.length];
-      g.save(); g.globalAlpha = active ? 0.98 : 0.58;
-      for (const id of routes[i].edges) {
-        const r = this.M.roads[id]; if (!r || !this.roadVisible(r)) continue;
-        this.poly(g, r.geo.pts); g.strokeStyle = 'rgba(31,28,24,0.88)'; g.lineWidth = roadW * (active ? 2.45 : 1.9); g.stroke();
-        this.poly(g, r.geo.pts); g.strokeStyle = color; g.lineWidth = roadW * (active ? 1.72 : 1.18); g.stroke();
-      }
-      g.restore();
-    }
-  }
-  drawPlanPins(g) {
-    const plan = this.plan, routes = plan.routes, u = this.u; this.planHits = [];
-    const pin = (x, y, label, color, route, active) => {
-      const r = u * (active ? 2.9 : 2.5), cy = y - u * 1.1;
-      g.save(); g.globalAlpha = active ? 1 : 0.86; g.shadowColor = 'rgba(20,16,12,0.48)'; g.shadowBlur = u * 1.2; g.shadowOffsetY = u * 0.6;
-      g.beginPath(); g.moveTo(x - r * 0.48, cy + r * 0.48); g.lineTo(x, y + u * 2.3); g.lineTo(x + r * 0.48, cy + r * 0.48); g.closePath(); g.fillStyle = color; g.fill();
-      g.beginPath(); g.arc(x, cy, r, 0, TAU); g.fillStyle = color; g.fill(); g.lineWidth = u * 0.45; g.strokeStyle = '#2a2520'; g.stroke();
-      g.beginPath(); g.arc(x, cy, r * 0.68, 0, TAU); g.fillStyle = '#f5efdf'; g.fill();
-      g.shadowColor = 'transparent'; g.fillStyle = '#2a2520'; g.font = '700 ' + (u * 2.7).toFixed(1) + 'px "Barlow Condensed",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(label), x, cy + u * 0.05);
-      g.restore();
-      if (route !== null) this.planHits.push({ x, y: cy, r: u * 5.3, route });
-    };
-    for (let i = 0; i < routes.length; i++) {
-      const r = routes[i], others = routes.filter((_, j) => j !== i), used = new Set(others.flatMap(q => q.edges));
-      let edge = r.edges.find(id => !used.has(id));
-      if (!edge) {
-        const at = r.edges.findIndex((id, k) => others.some(q => q.edges[k] !== id));
-        edge = r.edges[Math.max(0, at)];
-      }
-      if (edge && this.M.roads[edge]) {
-        const q = this.M.onRoad(edge, EDGES[edge].len * 0.5), [x, y] = this.toPx(q.x, q.y);
-        pin(x, y, i + 1, MAP_PLAN_COLORS[i % MAP_PLAN_COLORS.length], i, i === plan.selected);
-      }
-    }
-    const start = this.M.locate(plan.startSpot), dest = NODES[plan.to] && NODES[plan.to].at;
-    for (const [p, label, color] of [[start && [start.x, start.y], 'S', '#514b42'], [dest, 'D', '#c64d37']]) if (p) {
-      const [x, y] = this.toPx(p[0], p[1]);
-      g.beginPath(); g.arc(x, y, u * 2.7, 0, TAU); g.fillStyle = color; g.fill(); g.lineWidth = u * 0.45; g.strokeStyle = '#2a2520'; g.stroke();
-      g.fillStyle = '#fff8e8'; g.font = '700 ' + (u * 2.5).toFixed(1) + 'px "Barlow Condensed",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(label, x, y + u * 0.1);
-    }
-  }
-  planRouteAt(px, py) {
-    if (!this.plan) return null;
-    const [mx, my] = this.toMap(px, py), tol = this.u * 4.8 / this.sc;
-    let best = Infinity, index = null;
-    for (let i = 0; i < this.plan.routes.length; i++) for (const id of this.plan.routes[i].edges) {
-      const road = this.M.roads[id]; if (!road || !this.roadVisible(road)) continue;
-      const d = mapDistSeg(mx, my, road.geo.pts.filter((_, k) => k % 4 === 0)).d;
-      if (d < best - 1e-6 || (Math.abs(d - best) <= 1e-6 && i === this.plan.selected)) { best = d; index = i; }
-    }
-    return best <= tol ? index : null;
   }
   forestLayer(sc) {
     const W = this.W, H = this.H, M = this.M;
@@ -8266,10 +8055,6 @@ class MapView {
   }
   // what is under a tap
   pick(px, py) {
-    if (this.plan) {
-      for (const h of this.planHits) if (Math.hypot(px - h.x, py - h.y) < h.r) return { route: h.route };
-      const route = this.planRouteAt(px, py); if (route !== null) return { route };
-    }
     for (const h of this.hit) if (Math.hypot(px - h.x, py - h.y) < h.r) return { place: h.place };
     const [mx, my] = this.toMap(px, py), tol = this.u * 4 / this.sc;
     let best = null, bd = tol;
@@ -8278,25 +8063,6 @@ class MapView {
       const d = mapDistSeg(mx, my, r.geo.pts.filter((_, i) => i % 4 === 0)).d; if (d < bd) { bd = d; best = { road: id }; }
     }
     return best;
-  }
-  // The plan card stays open while the player compares options. Tapping a card, route line or numbered pin selects it.
-  planHTML() {
-    const plan = this.plan, G = this.hud.G, current = (WEATHER[G.weather] || WEATHER.clear).name;
-    const cards = plan.routes.map((r, i) => {
-      const via = r.path.slice(1, -1).filter(n => n !== plan.from).map(n => NODES[n].name).filter((n, k, all) => all.indexOf(n) === k).slice(0, 3);
-      const wx = r.weather, mins = Math.max(1, Math.round(r.etaSeconds / 60));
-      return '<button type="button" class="mroute' + (i === plan.selected ? ' on' : '') + '" data-route="' + i + '" style="--route-color:' + MAP_PLAN_COLORS[i % MAP_PLAN_COLORS.length] + '">' +
-        '<span class="mrhead"><b>' + (i === 0 ? 'Route {number} · shortest' : 'Route {number}').replace('{number}', i + 1) + '</b><em>' + km(r.d) + ' km</em></span>' +
-        (via.length ? '<span class="mvia">via ' + via.join(' → ') + '</span>' : '') +
-        '<span class="mrmeta">Approx. ' + mins + ' min · ' + km(r.d) + ' km</span>' +
-        '<span class="mrisk"><span>Cold (&lt;0 °C)</span><b>' + wx.cold + '%</b><span>Rain / sleet</span><b>' + wx.rain + '%</b></span>' +
-        '</button>';
-    }).join('');
-    const origin = plan.startSpot.edge ? 'From the ' + EDGES[plan.startSpot.edge].name : 'From ' + NODES[plan.from].name;
-    return '<div class="mplan-content"><h2>Plan to ' + NODES[plan.to].name + '</h2><div class="msub">' + origin + ' · Current weather: ' + current + '</div>' +
-      '<p class="mplan-help">Tap a colored route or its pin to choose it. Forecasts are estimates based on your current weather and estimated winter-road time.</p>' +
-      '<div class="mroute-list">' + cards + '</div></div>' +
-      '<div class="mgo"><button class="btn amber" id="mPlanStart">Start drive · Route {number}</button></div>'.replace('{number}', plan.selected + 1);
   }
   // ---------- info card ----------
   infoHTML(sel) {
@@ -8490,7 +8256,7 @@ function truckStats(id, cfg) {
   let v = 5; for (let i = 0; i < 40; i++) { const need = (0.022 * m * 9.81 + 0.5 * 1.25 * Gm.cd * Gm.area * v * v) * v; v *= Math.pow(pw * Gm.eff / need, 0.33); }
   const crawl = E.red / RPM / (GB.ratios[0] * Gm.final) * r;
   const pull = tq * first * Gm.final * Gm.eff / r;
-  return { hp: pw / 745.7, tq, gears: GB.ratios.length, auto: GB.type === 'tc', vmax: Math.min(vRed, v) * 3.6, crawl: crawl * 3.6, pull: pull / 1000, mass: m, clear: (Gm.clearance + (r - Gm.r) + lift.lift) * 100, tank: cap };
+  return { hp: pw / 745.7, tq, gears: GB.ratios.length, auto: GB.type === 'tc', vmax: Math.min(vRed, v) * 3.6, crawl: crawl * 3.6, pull: pull / 1000, mass: m, clear: (Gm.clearance + (r - Gm.r) + lift.lift * 0.5) * 100, tank: cap };
 }
 
 class Hud {
@@ -8605,6 +8371,9 @@ gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1
     const waiting = !tr.hasCtis && Math.abs(tr.pTarget - tr.pressure) > 0.05 && Math.abs(tr.vF) > 0.3;
     put('tVal', 'html', waiting ? '<span style="color:#f0ad3a">STOP</span>' : tr.pressure.toFixed(1) + '<small> bar</small>');
     put('cash', 'text', money(G.cash));
+    const soil = clamp(tr.soilDig || 0, 0, 1), soilStatus = $('soilStatus'), soilVisible = soil > 0.04;
+    if (soilStatus.hidden === soilVisible) soilStatus.hidden = !soilVisible;
+    put('soilFill', 'width', (soil * 100).toFixed(0) + '%');
     const P = G.progress();
     put('progFill', 'width', (P.f * 100).toFixed(1) + '%');
     put('progTruck', 'left', (P.f * 100).toFixed(1) + '%');
@@ -8796,7 +8565,7 @@ gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1
     const mult = G.payMult();
     this.ov.innerHTML = '<div class="panel"><h1 style="font-size:calc(var(--u)*8)">' + N.name + '</h1><div class="sub">' + N.sub + ' · ' + TRUCKS[id].name + ' · ' + truckCls(id, G.cfg(id).parts) + '</div><div class="cols"><div><div class="jobs">' + list + '</div></div><div>' +
       this.conditionsHTML() + '<p style="margin-top:calc(var(--u)*2.2)">Pay for these conditions: <b style="color:var(--amber)">×' + mult.toFixed(2) + '</b></p>' +
-      '<div class="row"><button class="btn amber" id="oStart" style="height:calc(var(--u)*10);font-size:calc(var(--u)*5);padding:0 calc(var(--u)*6)">' + (G.jobSel === 'free' ? 'Start free drive' : 'Plan route') + '</button><button class="btn light" id="oMap">Map</button><button class="btn light" id="oBack">Back</button></div></div></div></div>';
+      '<div class="row"><button class="btn amber" id="oStart" style="height:calc(var(--u)*10);font-size:calc(var(--u)*5);padding:0 calc(var(--u)*6)">Start</button><button class="btn light" id="oMap">Map</button><button class="btn light" id="oBack">Back</button></div></div></div></div>';
     this.ov.hidden = false; this.gar.hidden = true;
     this.wireSegs(() => this.showJobs());
     const jl = this.ov.querySelector('.jobs'); if (this.jobScroll) jl.scrollTop = this.jobScroll;
@@ -8804,9 +8573,8 @@ gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1
     jl.addEventListener('pointerdown', () => { this.jobDrag = false; this.jobY = jl.scrollTop; }); jl.addEventListener('scroll', () => { if (Math.abs(jl.scrollTop - (this.jobY || 0)) > 6) this.jobDrag = true; });
     this.btn('oStart', () => {
       const k = G.jobSel; this.jobScroll = 0;
-      if (k === 'free') G.startTravel(null);
-      else if (k.indexOf('go:') === 0) G.openRoutePlanner({ kind: 'travel', to: k.slice(3), from: G.loc, mult: 1 });
-      else { const j = jobs.find(q => q.id === k); if (j && G.jobEstimate(j) !== null) G.openRoutePlanner(j); else this.toast('This truck can\'t carry that', 'warn'); }
+      if (k === 'free') G.startTravel(null); else if (k.indexOf('go:') === 0) G.startTravel(k.slice(3));
+      else { const j = jobs.find(q => q.id === k); if (j && G.jobEstimate(j) !== null) G.startJob(j); else this.toast('This truck can\'t carry that', 'warn'); }
     });
     this.btn('oMap', () => G.openMap('jobs')); this.btn('oBack', () => G.toHub());
   }
@@ -8839,15 +8607,15 @@ gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1
       (J ? '<p class="jnote">Deliver this load or give the job up to take other work.</p>' : '');
     this.ov.innerHTML = '<div class="panel"><h1 style="font-size:calc(var(--u)*8)">' + head + '</h1><div class="sub">' + TRUCKS[id].name + ' · ' + G.whereText() + (R && R.crashed ? ' · on its side' : '') + '</div><div class="cols"><div><div class="jobs">' + list + '</div></div><div>' +
       this.conditionsHTML() + '<p style="margin-top:calc(var(--u)*2.2)">The district clock moves while you drive, and tows and fuel calls add their time.</p>' +
-      '<div class="row"><button class="btn amber" id="oStart" style="height:calc(var(--u)*10);font-size:calc(var(--u)*5);padding:0 calc(var(--u)*6)">' + (G.jobSel === 'unload' ? 'Drive in and unload' : G.jobSel === 'free' ? 'Start free drive' : 'Plan route') + '</button><button class="btn light" id="oMap">Map</button><button class="btn light" id="oBack">Back</button></div></div></div></div>';
+      '<div class="row"><button class="btn amber" id="oStart" style="height:calc(var(--u)*10);font-size:calc(var(--u)*5);padding:0 calc(var(--u)*6)">Start</button><button class="btn light" id="oMap">Map</button><button class="btn light" id="oBack">Back</button></div></div></div></div>';
     this.ov.hidden = false; this.gar.hidden = true;
     this.wireSegs(() => this.showMyJob());
     this.ov.querySelectorAll('.job:not(.act)').forEach(b => b.addEventListener('pointerup', e => { e.preventDefault(); G.jobSel = b.dataset.k; this.showMyJob(); }));
     this.confirm('j_tow', () => G.towFromRoad()); this.confirm('j_abandon', () => G.abandonParked());
     this.btn('oStart', () => {
       const k = G.jobSel;
-      if (k === 'go') G.openRoutePlanner(J); else if (k === 'unload') G.unloadHere();
-      else if (k === 'free') G.startTravel(null); else if (k.indexOf('go:') === 0) G.openRoutePlanner({ kind: 'travel', to: k.slice(3), from: G.loc, mult: 1 });
+      if (k === 'go') G.continueJob(); else if (k === 'unload') G.unloadHere();
+      else if (k === 'free') G.startTravel(null); else if (k.indexOf('go:') === 0) G.startTravel(k.slice(3));
     });
     this.btn('oMap', () => G.openMap('jobs')); this.btn('oBack', () => G.toHub());
   }
@@ -8890,41 +8658,28 @@ gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1
   }
   uPx() { return parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--u')) || 4; }
   // ---------- region map ----------
-  showMap(here, plan) {
+  showMap(here) {
     const G = this.G;
     this.ov.innerHTML = '<div class="mapwrap"><canvas id="mapCv"></canvas>' +
-      '<div class="mapbar"><button class="btn light mz" id="mIn">+</button><button class="btn light mz" id="mOut">−</button><button class="btn light" id="mFit">' + (plan ? 'Fit route' : 'Fit map') + '</button><button class="btn amber" id="mClose">Back</button></div>' +
-      '<div class="mtitle"><b>ZIMNYAYA DISTRICT</b><span>' + (plan ? 'Plan to ' + NODES[plan.to].name : here ? 'Your drive so far' : 'Tap a place or a road') + '</span></div>' +
+      '<div class="mapbar"><button class="btn light mz" id="mIn">+</button><button class="btn light mz" id="mOut">−</button><button class="btn light" id="mFit">Fit map</button><button class="btn amber" id="mClose">Back</button></div>' +
+      '<div class="mtitle"><b>ZIMNYAYA DISTRICT</b><span>' + (here ? 'Your drive so far' : 'Tap a place or a road') + '</span></div>' +
       '<div class="mapinfo" id="mInfo" hidden></div><div class="mhint" id="mHint">Tap a road or a place</div></div>';
     this.ov.hidden = false; this.gar.hidden = true; this.root.hidden = true;
     const cv = this.ov.querySelector('#mapCv'), mv = this.mapView || (this.mapView = new MapView(this));
-    mv.sel = null; mv.open(cv, here, plan);
+    mv.sel = null; mv.open(cv, here);
     const redraw = () => { mv.render(); };
     let raf = 0; const soon = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; mv.quick(); }); };
     const info = this.ov.querySelector('#mInfo'), hint = this.ov.querySelector('#mHint');
     mv.padR = 0; setTimeout(() => { hint.hidden = true; }, 3500);
-    const bindPlan = () => {
-      if (!mv.plan) return;
-      info.querySelectorAll('.mroute').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); selectRoute(+b.dataset.route); }));
-      const start = info.querySelector('#mPlanStart');
-      if (start) start.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); G.startPlannedRoute(mv.plan.selected); });
-    };
-    const selectRoute = index => {
-      if (!mv.plan || !mv.plan.routes[index]) return;
-      mv.plan.selected = index; mv.sel = null; info.innerHTML = mv.planHTML(); info.hidden = false; hint.hidden = true; bindPlan();
-      mv.padR = mv.rightInsetPx(info); mv.clampView(); redraw();
-    };
     const select = sel => {
-      if (mv.plan) { if (sel && Number.isInteger(sel.route)) selectRoute(sel.route); return; }
       mv.sel = sel;
       if (!sel) { info.hidden = true; mv.padR = 0; mv.clampView(); redraw(); return; }
       mv.render(); info.innerHTML = mv.infoHTML(sel) + '<button class="btn light mx" id="mX">Close</button>'; info.hidden = false; hint.hidden = true;
       mv.padR = mv.rightInsetPx(info); mv.reveal(sel); redraw();
       const pc = info.querySelector('.mprof'); if (pc && sel.road) mv.drawProfile(pc, sel.road);
       info.querySelector('#mX').addEventListener('pointerdown', e => { e.preventDefault(); select(null); });
-      const go = info.querySelector('#mGo'); if (go) go.addEventListener('pointerdown', e => { e.preventDefault(); const p = mv.M.places.find(q => q.id === sel.place); if (p) G.openRoutePlanner({ kind: 'travel', to: p.node, from: G.loc, mult: 1 }); });
+      const go = info.querySelector('#mGo'); if (go) go.addEventListener('pointerdown', e => { e.preventDefault(); const p = mv.M.places.find(q => q.id === sel.place); G.mapOpen = false; this.mapResize = null; G.startTravel(p.node); });
     };
-    if (mv.plan) { info.classList.add('plan'); info.innerHTML = mv.planHTML(); info.hidden = false; bindPlan(); mv.padR = mv.rightInsetPx(info); mv.focusPlan(); redraw(); }
     // pan with one finger, pinch with two, tap to pick
     const mapPoint = (x, y) => mv.clientToPx(x, y);
     const pts = new Map(); let start = null, moved = 0;
@@ -8950,14 +8705,15 @@ gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
     cv.addEventListener('wheel', e => { e.preventDefault(); const [x, y] = mapPoint(e.clientX, e.clientY); mv.setZoom(mv.zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15), x, y); soon(); }, { passive: false });
     this.btn('mIn', () => { mv.setZoom(mv.zoom * 1.5); redraw(); }); this.btn('mOut', () => { mv.setZoom(mv.zoom / 1.5); redraw(); });
-    this.btn('mFit', () => { mv.plan ? mv.focusPlan() : mv.fit(); redraw(); }); this.btn('mClose', () => G.closeMap());
+    this.btn('mFit', () => { mv.fit(); redraw(); }); this.btn('mClose', () => G.closeMap());
     let mapRot = VIEW.rot;
     this.mapResize = () => {
       const resized = mv.resize(), rotated = mapRot !== VIEW.rot;
       if (!resized && !rotated) return;
       mapRot = VIEW.rot;
-      mv.padR = !info.hidden && (mv.plan || mv.sel) ? mv.rightInsetPx(info) : 0;
-      if (mv.plan) mv.focusPlan(); else { mv.clampView(); if (mv.sel && !info.hidden) mv.reveal(mv.sel); }
+      mv.padR = mv.sel && !info.hidden ? mv.rightInsetPx(info) : 0;
+      mv.clampView();
+      if (mv.sel && !info.hidden) mv.reveal(mv.sel);
       redraw();
     };
   }
@@ -9521,35 +9277,8 @@ const SAVE_KEY = 'zimnik.v2';
 const LANGUAGE_KEY = 'zimnik.language';
 const REPAIR_BASE = { engine: 6000, gearbox: 3600, tires: 2200, springs: 1600, body: 4500 };
 const H_STEP = 1 / 120;
-const FORK_BRAKE = { throttle: 0, brake: 1 };   // legacy/test-only hold while a manual junction choice waits
+const FORK_BRAKE = { throttle: 0, brake: 1 };   // standing on the brake while the junction card waits
 const TOWBACK = 400;
-function defaultForkOption(trip) {
-  const pending = trip && trip.pending;
-  if (!pending || !pending.opts || !pending.opts.length) return null;
-  // Destination-bound options are already ordered by remaining distance; free drives keep the network's stable road order.
-  return pending.opts[0];
-}
-function createTripRouteFollower(selectedRoute) {
-  const edges = Array.isArray(selectedRoute) ? selectedRoute : [];
-  let index = 0, following = edges.length > 0;
-  return {
-    onEdge(option) {
-      if (!following) return;
-      if (edges[index] === option.edge) index++;
-      else following = false;
-    },
-    choose(trip) {
-      const pending = trip && trip.pending;
-      if (!pending) return false;
-      const planned = following ? pending.opts.find(option => option.edge === edges[index]) : null;
-      const option = planned || defaultForkOption(trip);
-      if (!planned && edges.length) following = false;
-      return !!(option && trip.choose(option.edge));
-    },
-    get index() { return index; },
-    get following() { return following; },
-  };
-}
 const WRECK_TOW = 5000;   // flat rate when the truck dies at 100% damage: dragged to the nearest workshop
 
 class Game {
@@ -9580,7 +9309,7 @@ class Game {
     this.cam = { x: 0, y: 0, ppm: 30 }; this.camVx = 0; this.camRefY = 0; this.vSm = 0;
     this.state = 'title'; this.t = 0; this.acc = 0; this.gacc = 0; this.lastTs = 0;
     this.gid = TRUCKS[D.truck] ? D.truck : 'cc'; this.gTab = 'paint'; this.gSel = null;
-    this.job = null; this.trip = null; this.routePlan = null; this.plannedRoute = null; this.testManualForks = false; this.jobSel = null;
+    this.job = null; this.trip = null; this.jobSel = null;
     this.gpal = computePalette(12.5, 'clear'); this.gpal.amb = [1.0, 0.95, 0.88]; this.gpal.fogL = { far: 0, ridge: 0, mid: 0, near: 0, world: 0 }; this.gpal.fog = 0; this.glit = makeLit(this.gpal);
     this.env = { temp: -20, wind: 0, fresh: 0, extraSnow: 0, part: 0, rain: 0, hail: 0, wet: 0 };
     this.W = WEATHER[this.weather]; this.wxInit();
@@ -9740,7 +9469,7 @@ class Game {
   // frame rate wherever the truck is parked); the flag still says whether THIS place has a real workshop ----------
   scene() { return (this.state === 'hub' || this.state === 'jobs' || this.state === 'title') ? 'garage' : 'world'; }
   toHub() {
-    this.state = 'hub'; this.job = null; this.trip = null; this.routePlan = null; this.plannedRoute = null; this.testManualForks = false; this.gSel = null; this.fuelSel = null; this.stranded = null; this.strandAt = null; this.roadside = []; this.mapOpen = false;
+    this.state = 'hub'; this.job = null; this.trip = null; this.gSel = null; this.fuelSel = null; this.stranded = null; this.strandAt = null; this.roadside = []; this.mapOpen = false;
     this.buildHub(); this.hud.show('garage'); this.hud.renderGarage(); this.saveNow();
     // get the map ready while nothing is moving, so opening it later is quick
     if (!MAP_MODEL) setTimeout(() => { if (!MAP_MODEL && this.state !== 'drive') mapModel(); }, 2500);
@@ -9797,46 +9526,8 @@ class Game {
     return out.sort((a, b) => a.d - b.d).slice(0, n || 4);
   }
   openJobs() { if (!this.ownsTruck()) { this.hud.toast('Not your truck yet: buy it in the workshop first', 'warn', 3); return; } this.state = 'jobs'; this.hud.showJobs(); }
-  // ---------- plan the route before a destination-bound drive ----------
-  routePlanCandidates(job) {
-    const found = s => this.secret(s), R = this.roadOf(), targetEdge = ['rescue', 'recover'].includes(job.kind) && job.edge ? job.edge : null;
-    let routes;
-    if (R) {
-      const dir = this.roadDir(R, job.to), E = EDGES[R.edge], start = dir > 0 ? E.a : E.b, end = dir > 0 ? E.b : E.a;
-      const remaining = dir > 0 ? E.len - R.s : R.s, avoid = new Set([R.edge, start]);
-      const target = targetEdge && targetEdge !== R.edge ? targetEdge : null;
-      const tails = target ? routeAlternativesViaEdge(end, job.to, target, found, 3, avoid) : routeAlternatives(end, job.to, found, 3, avoid);
-      routes = tails.map(r => ({ d: remaining + (end === job.to ? 0 : nodeLen(end) + r.d), path: [start].concat(r.path), edges: [R.edge].concat(r.edges) }));
-    } else routes = targetEdge ? routeAlternativesViaEdge(this.loc, job.to, targetEdge, found, 3) : routeAlternatives(this.loc, job.to, found, 3);
-    return routes.filter(r => r.d < Infinity).slice(0, 3);
-  }
-  openRoutePlanner(job) {
-    this.testManualForks = false;
-    if (!this.ownsTruck()) { this.hud.toast('Not your truck yet: buy it in the workshop first', 'warn', 3); return; }
-    if (!job || !job.to || !NODES[job.to]) return;
-    if (this.onItsSide()) return;
-    const resume = job === this.cfg().job, J = Object.assign({}, job), routes = this.routePlanCandidates(J);
-    if (!routes.length) { this.hud.toast('No open route to that destination', 'warn', 3); return; }
-    for (const r of routes) {
-      r.etaSeconds = Math.max(60, r.d / 3.5); // roughly 12.6 km/h on winter roads; forecast horizon only, not a deadline
-      r.weather = this.forecastWeather(r.etaSeconds);
-    }
-    const R = this.roadOf();
-    this.routePlan = { from: this.loc, to: J.to, job: J, resume, startSpot: R ? { edge: R.edge, s: R.s, dir: this.roadDir(R, J.to) } : { node: this.loc }, routes, selected: 0 };
-    this.jobScroll = 0;
-    this.openMap('plan');
-  }
-  startPlannedRoute(index) {
-    const plan = this.routePlan, selected = plan && plan.routes[index === undefined ? plan.selected : index];
-    if (!plan || !selected) return;
-    this.testManualForks = false;
-    this.routePlan = null; this.mapOpen = false; this.hud.mapResize = null;
-    if (plan.resume) { this.job = this.cfg().job; this.plannedRoute = selected.edges.slice(); this.launch(); }
-    else if (plan.job.kind === 'travel') this.startTravel(plan.job.to, selected.edges);
-    else this.startJob(plan.job, selected.edges);
-  }
   // ---------- starting a drive ----------
-  startJob(j, plannedRoute) {
+  startJob(j) {
     if (!this.ownsTruck()) { this.hud.toast('Not your truck yet: buy it in the workshop first', 'warn', 3); return; }
     const J = Object.assign({}, j), id = this.gid;
     if (J.kind === 'haul') {
@@ -9848,16 +9539,13 @@ class Game {
     J.mult = this.payMult(); J.beacon = !!this.addons().beacon; J.from = this.loc;
     this.job = J;
     if (J.kind === 'haul') this.cfg().job = J;
-    this.plannedRoute = Array.isArray(plannedRoute) ? plannedRoute.slice() : null;
     this.launch();
   }
-  startTravel(to, plannedRoute) {
+  startTravel(to) {
     if (!this.ownsTruck()) { this.hud.toast('Not your truck yet: buy it in the workshop first', 'warn', 3); return; }
     if (this.cfg().job) { this.hud.toast('This truck has a load aboard: deliver it or give the job up first', 'warn', 3); return; }
     if (this.onItsSide()) return;
-    this.job = { kind: to ? 'travel' : 'free', to: to || null, from: this.loc, mult: 1 };
-    this.plannedRoute = Array.isArray(plannedRoute) ? plannedRoute.slice() : null;
-    this.launch();
+    this.job = { kind: to ? 'travel' : 'free', to: to || null, from: this.loc, mult: 1 }; this.launch();
   }
   // carry on with the job this truck has (from a yard on the way, or the road where it was left)
   continueJob() { const J = this.cfg().job; if (!J || this.onItsSide()) return; this.job = J; this.launch(); }
@@ -9870,7 +9558,7 @@ class Game {
     // a recover job goes to wherever that truck is now; once it is off the road there is nothing to fetch
     if (J.kind === 'recover') { const RR = this.roadOf(J.truck); if (!RR) { this.toHub(); return; } J.edge = RR.edge; J.s = RR.s; }
     let R = cfg.road; if (R && J.to) R = Object.assign({}, R, { dir: this.roadDir(R, J.to) });
-    this.stranded = null; this.strandAt = null; this.roadside = []; this.mapOpen = false; this.hud.hideFork();
+    this.stranded = null; this.strandAt = null; this.roadside = []; this.mapOpen = false;
     this.legFrom = R ? null : this.loc;
     const rigNow = this.gid === 'skt' && J.kind === 'haul' ? TRAILER_FOR[J.cargo] : null;
     // road events: about one drive in ten has something waiting out there — a road snowed in and closed,
@@ -9884,21 +9572,10 @@ class Game {
         else this.stuckEvent = { edge: pick, s: Math.round(60 + Math.random() * Math.max(10, EDGES[pick].len - 120)) };
       }
     }
-    const selectedRoute = this.plannedRoute; this.plannedRoute = null;
-    const follower = createTripRouteFollower(selectedRoute);
-    // Building the course calls onEdge before the new Sim exists. Clear the old Sim so those callbacks only cache
-    // roadside items; the finished course places them once the new truck is ready.
-    this.sim = null;
     const T = this.trip = new Trip(R ? null : this.loc, {
       dest: J.to, mode: J.kind === 'free' ? 'free' : J.kind === 'travel' ? 'travel' : 'job', onRoad: R ? { edge: R.edge, s: R.s, dir: R.dir } : null, inYard: !!inYard, tail: rigNow ? 16 : 0,
-      rescue: J.kind === 'rescue' || J.kind === 'recover' ? { edge: J.edge, s: J.s } : null, found: s => this.secret(s), closed: this.closed,
-      onEdge: (o, r, tp) => { this.onEdge(o, r, tp); follower.onEdge(o); },
+      rescue: J.kind === 'rescue' || J.kind === 'recover' ? { edge: J.edge, s: J.s } : null, found: s => this.secret(s), closed: this.closed, onEdge: (o, r, tp) => this.onEdge(o, r, tp),
     });
-    // Destination-bound drives follow the selected map route (or the shortest open alternative). Free drives choose
-    // one branch at a time in the network's stable order, so the truck never brakes for a surprise fork card.
-    const resolveLimit = this.testManualForks ? 0 : J.to ? 128 : 1;
-    let guard = 0;
-    while (T.pending && guard++ < resolveLimit) if (!follower.choose(T)) break;
     this.course = T.c;
     this.env = this.envFor(); this.applyConditions();
     this.sim = new Sim(T.c, this.env);
@@ -9916,7 +9593,7 @@ class Game {
     this.placeStranded(); this.placeRoadside();
     const p = tr.chassis.getPosition();
     this.cam.x = p.x; this.cam.y = p.y + 0.6; this.camRefY = this.cam.y; this.cam.ppm = VIEW.h / 12.5; this.vSm = 0;
-    this.state = 'drive'; this.applyConditions(); this.hud.show('drive'); this.sound.init();
+    this.state = 'drive'; this.hud.show('drive'); this.sound.init();
     const to = J.to ? NODES[J.to].name : '';
     const dist = J.dist || (J.to ? route(T.start, J.to, null, s => this.secret(s)).d : 0), need = dist && !inYard ? this.fuelNeed(dist) : 0, tight = need && tr.fuel < need;
     this.hud.toast((inYard ? 'Drive in and unload: ' + CARGO[J.cargo].name + ' for ' + to : J.kind === 'rescue' ? 'A truck broke down on the ' + EDGES[J.edge].name + '. Tow it to ' + to
@@ -9975,10 +9652,9 @@ class Game {
       here = { at: T.locate(x), legs: T.c.legs, trip: T, job: J };
       if (this.stranded && this.stranded.ditch) { here.stranded = T.locate(this.stranded.x); here.strandName = this.stranded.own ? 'Your ' + TRUCKS[this.stranded.id].name.split(' ')[0] : 'Stranded truck'; }
     }
-    this.hud.showMap(here, from === 'plan' ? this.routePlan : null);
+    this.hud.showMap(here);
   }
   closeMap() {
-    if (this.mapFrom === 'plan') this.routePlan = null;
     this.mapOpen = false; this.hud.mapResize = null;
     if (this.mapFrom === 'drive' && this.state === 'pause') { this.state = 'drive'; this.hud.show('drive'); }
     else if (this.mapFrom === 'pause' && this.state === 'pause') this.hud.showPause();
@@ -10093,17 +9769,6 @@ class Game {
     this.hud.toast('Taking the ' + EDGES[edge].name, 'good');
     this.sound.sfx('click');
     this.placeStranded();
-  }
-  autoChooseFork() {
-    const T = this.trip; if (!T || !T.pending) return false;
-    const option = defaultForkOption(T);
-    if (!option || !T.choose(option.edge)) {
-      const pending = T.pending;
-      T.pending = null; T.c.truncate(pending.x); T.deadEnd();
-    }
-    this.forkHold = false;
-    this.R.bg.setZones(T.c); this.hud.hideFork();
-    return true;
   }
   // ---------- breakdowns ----------
   otherTruck() { return this.gid === 'cc' ? 'bars' : 'cc'; }
@@ -10254,11 +9919,7 @@ class Game {
     if (this.data.secrets[k]) return;
     this.data.secrets[k] = true; this.saveNow();
     this.hud.toast(SECRETS[k].msg, 'good', 4); this.sound.sfx('good');
-    if (this.trip && this.trip.refresh() && this.trip.pending) {
-      const p = this.trip.pending;
-      if (this.testManualForks) { if (this.truck.x >= p.show) { p.shown = true; this.hud.showFork(this.junctionCard(p)); } }
-      else this.autoChooseFork();
-    }
+    if (this.trip && this.trip.refresh() && this.trip.pending) { const p = this.trip.pending; if (this.truck.x >= p.show) { p.shown = true; this.hud.showFork(this.junctionCard(p)); } }
   }
   progress() {
     const T = this.trip, x = this.truck.x, J = this.job, done = x - T.spawnX, rem = T.remaining(x), tot = Math.max(1, done + rem);
@@ -10382,7 +10043,7 @@ class Game {
     // the palette moves in 15-minute steps of game time, so cached art is redrawn every few seconds, not every frame
     const hq = Math.round(this.hour * 4) / 4;
     if (hq !== this.palHourQ) { this.palHourQ = hq; this.palDirty = true; }
-    if (this.palDirty || !this.pal) { this.pal = computePalette(hq, this.weather, this.W); this.lit = makeLit(this.pal); this.vehicleLit = makeLit(this.pal, true); this.palDirty = false; this.palVer++; }
+    if (this.palDirty || !this.pal) { this.pal = computePalette(hq, this.weather, this.W); this.lit = makeLit(this.pal); this.palDirty = false; this.palVer++; }
     const sim = garage ? this.gsim : this.sim;
     if (this.state !== 'pause') this.R.wr.updateParticles(this.state === 'drive' ? dt : dt * 0.5, sim.vehicles, sim.env, sim.course);
     if (!this.mapOpen) this.R.frame(this, dt, this.t);
@@ -10407,27 +10068,21 @@ class Game {
   }
   update(dt) {
     const tp = this.trip;
-    if (this.testManualForks) {
-      // Explicit test mode preserves the old safe stop so the junction-card regression can still be exercised.
-      if (this.forkHold) { if (tp && tp.pending) return; this.forkHold = false; }
-      const pu = tp && tp.pending;
-      if (pu && this.truck.x >= pu.auto - 30 && this.truck.x > tp.spawnX + 10) {
-        this.stepSim(this.sim, dt, FORK_BRAKE, 'acc');
-        if (Math.abs(this.truck.vF) < 0.4) {
-          this.forkHold = true;
-          this.hud.setForkWaiting(true);
-          if (!pu.shown) { pu.shown = true; this.hud.showFork(this.junctionCard(pu)); pu.opts.forEach((o, i) => setTimeout(() => edgePiece(o.edge), 120 + i * 90)); }
-          this.hud.toast('Stopped at the junction — pick your road', '', 3);
-          return;
-        }
-      } else this.stepSim(this.sim, dt, this.hud.readInput(), 'acc');
-    } else {
-      // Normal play never stops for a route card: map-planned roads were preselected, and any fallback fork
-      // is settled automatically before the next physics step.
-      this.forkHold = false;
-      if (tp && tp.pending) this.autoChooseFork();
-      this.stepSim(this.sim, dt, this.hud.readInput(), 'acc');
-    }
+    // the drive waits at a junction until a road is picked: no clock, no weather, no rolling on
+    if (this.forkHold) { if (tp && tp.pending) return; this.forkHold = false; }
+    // no road picked by the end of the pad: brake to a stop there and hold the drive for the choice
+    // (never right at the spawn: leaving a yard, you get to roll up to the gate first)
+    const pu = tp && tp.pending;
+    if (pu && this.truck.x >= pu.auto - 30 && this.truck.x > tp.spawnX + 10) {
+      this.stepSim(this.sim, dt, FORK_BRAKE, 'acc');
+      if (Math.abs(this.truck.vF) < 0.4) {
+        this.forkHold = true;
+        this.hud.setForkWaiting(true);
+        if (!pu.shown) { pu.shown = true; this.hud.showFork(this.junctionCard(pu)); pu.opts.forEach((o, i) => setTimeout(() => edgePiece(o.edge), 120 + i * 90)); }
+        this.hud.toast('Stopped at the junction — pick your road', '', 3);
+        return;
+      }
+    } else this.stepSim(this.sim, dt, this.hud.readInput(), 'acc');
     this.runT += dt; this.clock += dt; this.wxStep(dt);
     const tr = this.truck, c = this.course, W = this.W, env = this.env, T = this.trip;
     const wetTarget = clamp(W.wet || 0, 0, 1), wetTau = wetTarget > env.wet ? 32 : 180;
@@ -10454,9 +10109,9 @@ class Game {
     }
     if (tr.dead) { tr.engineOn = false; if (Math.abs(tr.vF) < 0.5 && this.state === 'drive') { this.wreck(); return; } }
     const x = tr.x;
-    // In the explicit regression mode, the legacy card is shown before the pad; normal play has already auto-routed.
+    // junctions: the card comes up well before the pad; past it the truck stops and waits (above)
     const p = T.pending;
-    if (this.testManualForks && p && !p.shown && x >= p.show) {
+    if (p && !p.shown && x >= p.show) {
       p.shown = true; this.hud.showFork(this.junctionCard(p));
       // build the roads on offer now, a little at a time, so taking one later doesn't stall a frame
       p.opts.forEach((o, i) => setTimeout(() => edgePiece(o.edge), 120 + i * 90));
@@ -10506,11 +10161,9 @@ class Game {
 
 window.__z = {
   get G() { return window.__game; },
-  // test hook: o = { truck, job (cargo name, 'rescue', 'tow', 'travel', 'free'), to, at, weather, time, roads, fuel, manualForks }
+  // test hook: o = { truck, job (cargo name, 'rescue', 'tow', 'travel', 'free'), to, at (start location), weather, time, roads: [edge ids to prefer], fuel (litres) }
   start(o) {
     const G = window.__game; o = o || {};
-    G.testManualForks = !!o.manualForks; // only opt in when a regression explicitly exercises the legacy safe-wait card
-    const plannedRoute = Array.isArray(o.roads) ? o.roads.slice() : null;
     if (o.truck) { G.gid = o.truck; (G.data.ownedTrucks = G.data.ownedTrucks || {})[o.truck] = 1; } // tests may drive any truck
     if (o.time) G.timeKey = o.time;
     if (o.weather) { G.weather = o.weather; G.settings.weatherMode = 'fixed'; G.data.wx = null; G.W = WEATHER[o.weather]; }
@@ -10520,13 +10173,13 @@ window.__z = {
     G.applyConditions();
     const from = G.loc, to = o.to || (from === 'mill' ? 'camp' : 'mill');
     const r = route(from, to, null, s => G.secret(s));
-    if (o.job === 'travel' || o.job === 'free') G.startTravel(o.job === 'free' ? null : to, plannedRoute);
-    else if (o.job === 'rescue') { const edge = o.edge || 'e3'; G.startJob({ kind: 'rescue', cargo: 'tow', from, to, dist: r.d, dem: 0.6, edge, s: o.s || Math.round(EDGES[edge].len * 0.42) }, plannedRoute); }
-    else if (o.job === 'tow') G.startJob({ kind: 'tow', cargo: 'tow', from, to, dist: r.d, dem: 0.5 }, plannedRoute);
-    else { const cargo = o.job || (capOf(G.gid, 'pulp') ? 'pulp' : 'logs'); G.startJob({ kind: 'haul', cargo, from, to, dist: r.d, dem: 0.6 }, plannedRoute); }
+    if (o.job === 'travel' || o.job === 'free') G.startTravel(o.job === 'free' ? null : to);
+    else if (o.job === 'rescue') { const edge = o.edge || 'e3'; G.startJob({ kind: 'rescue', cargo: 'tow', from, to, dist: r.d, dem: 0.6, edge, s: o.s || Math.round(EDGES[edge].len * 0.42) }); }
+    else if (o.job === 'tow') G.startJob({ kind: 'tow', cargo: 'tow', from, to, dist: r.d, dem: 0.5 });
+    else { const cargo = o.job || (capOf(G.gid, 'pulp') ? 'pulp' : 'logs'); G.startJob({ kind: 'haul', cargo, from, to, dist: r.d, dem: 0.6 }); }
     G.prefer = o.roads || [];
-    // Explicitly manual test cases can still drive the junction card; normal launches resolve forks before driving.
-    if ((o.roads || o.auto) && G.testManualForks) for (let i = 0; i < 12 && G.trip.pending; i++) { const p = G.trip.pending, q = p.opts.find(q => (o.roads || []).includes(q.edge)) || (o.auto ? defaultForkOption(G.trip) : null); if (!q) break; G.chooseRoad(q.edge); }
+    // roads: take these where offered; auto: then take the default everywhere else (the whole drive is built now)
+    if (o.roads || o.auto) for (let i = 0; i < 12 && G.trip.pending; i++) { const p = G.trip.pending, q = p.opts.find(q => (o.roads || []).includes(q.edge)) || (o.auto ? p.opts[0] : null); if (!q) break; G.chooseRoad(q.edge); }
     return true;
   },
   // x along a road of the current drive (edge id and metres from where that road starts in this drive)
@@ -10535,7 +10188,7 @@ window.__z = {
   state() { const G = window.__game, t = G.truck; return { x: t.x, v: t.vF, gear: t.gear, rpm: t.rpm, items: t.itemsOn(), dmg: t.damage, fuel: t.fuel, state: G.state, coup: t.coup, loc: G.loc }; },
 };
 window.__SPR = SPR; // test hook: sprite cache stats
-window.__w = { EDGES, NODES, YARDS, route, routeAlternatives, routeAlternativesViaEdge, capOf, CARGO, ART_BOUNDS, artImg, GEARBOXES, GATES, gateOf, revLabel, KNOB_PREF, WEATHER, hasTransfers: typeof TRANSFERS !== 'undefined' }; // test hook: the world data
+window.__w = { EDGES, NODES, YARDS, route, capOf, CARGO, ART_BOUNDS, artImg, GEARBOXES, GATES, gateOf, revLabel, KNOB_PREF, WEATHER, hasTransfers: typeof TRANSFERS !== 'undefined' }; // test hook: the world data
 window.addEventListener('load', () => { window.__game = new Game(); });
 
 // ---- 71_road.js
@@ -10690,10 +10343,7 @@ Object.assign(Game.prototype, {
     this.job = { kind: 'free', from: J.from, to: null, mult: 1 };
     // the rest of the drive is a free drive: every road is on offer at the next junction
     const T = this.trip; T.mode = 'free'; T.dest = null; T.rescue = null;
-    if (T.pending) {
-      T.refresh(); this.hud.hideFork();
-      if (!this.testManualForks) this.autoChooseFork();
-    }
+    if (T.pending) { T.refresh(); this.hud.hideFork(); }
     this.state = 'drive'; this.hud.show('drive');
     this.hud.toast('Job abandoned' + (fee ? ' · −' + money(fee) + ' fee' : '') + '. Park in any yard', 'warn', 3.4);
   },
@@ -10751,49 +10401,6 @@ Object.assign(Game.prototype, {
   },
   wxSpell(k) { const r = WX_SPELL[k] || [300, 600]; return r[0] + Math.random() * (r[1] - r[0]); },
   wxPick(k) { const T = WX_NEXT[k] || WX_NEXT.clear; let r = Math.random(), last = 'overcast'; for (const n in T) { last = n; if ((r -= T[n]) <= 0) return n; } return last; },
-  // Monte Carlo the same WX_NEXT transitions, spell lengths and 90 s blend used by wxStep().
-  // The seed is tied to the current saved forecast state, so reopening the route map doesn't reshuffle it.
-  forecastWeather(seconds) {
-    const horizon = Math.max(0, Number(seconds) || 0), current = this.W || WEATHER[this.weather] || WEATHER.clear;
-    const fixed = this.settings.weatherMode !== 'random';
-    if (fixed || horizon === 0) return { cold: current.temp < 0 ? 100 : 0, rain: (current.rain || 0) >= 0.1 ? 100 : 0, samples: 0, current: this.weather, horizon };
-    const wx = this.data.wx;
-    if (!wx || !WEATHER[wx.cur] || !WEATHER[wx.next] || !Number.isFinite(wx.at)) return { cold: current.temp < 0 ? 100 : 0, rain: (current.rain || 0) >= 0.1 ? 100 : 0, samples: 0, current: this.weather, horizon };
-    const sampleNext = (key, rnd) => {
-      const table = WX_NEXT[key] || WX_NEXT.clear; let x = rnd(), last = 'overcast';
-      for (const next in table) { last = next; if ((x -= table[next]) <= 0) return next; }
-      return last;
-    };
-    const sampleSpell = (key, rnd) => { const span = WX_SPELL[key] || [300, 600]; return span[0] + rnd() * (span[1] - span[0]); };
-    let seed = 2166136261;
-    for (const ch of [wx.cur, wx.next, Math.round(wx.at * 10), Math.round(this.clock * 10)].join('|')) seed = Math.imul(seed ^ String(ch).charCodeAt(0), 16777619);
-    const samples = 512; let cold = 0, rain = 0;
-    for (let trial = 0; trial < samples; trial++) {
-      const rnd = mulberry32(seed ^ Math.imul(trial + 1, 0x9e3779b9));
-      let cur = wx.cur, next = wx.next, at = wx.at - this.clock, t = 0, hitCold = false, hitRain = false;
-      const stable = key => { const w = WEATHER[key]; if (!w) return; if (w.temp < 0) hitCold = true; if ((w.rain || 0) >= 0.1) hitRain = true; };
-      const blend = (a, b, f0, f1) => {
-        const A = WEATHER[a], B = WEATHER[b]; if (!A || !B) return;
-        const t0 = lerp(A.temp, B.temp, f0), t1 = lerp(A.temp, B.temp, f1);
-        const r0 = lerp(A.rain || 0, B.rain || 0, f0), r1 = lerp(A.rain || 0, B.rain || 0, f1);
-        if (Math.min(t0, t1) < 0) hitCold = true;
-        if (Math.max(r0, r1) >= 0.1) hitRain = true;
-      };
-      for (let step = 0; step < 256 && t < horizon && !(hitCold && hitRain); step++) {
-        if (at > t) {
-          if (Math.min(horizon, at) > t) stable(cur);
-          if (horizon <= at) break;
-          t = at;
-        }
-        const end = Math.min(horizon, at + WX_BLEND);
-        if (end > t) blend(cur, next, clamp((t - at) / WX_BLEND, 0, 1), clamp((end - at) / WX_BLEND, 0, 1));
-        if (horizon <= at + WX_BLEND) break;
-        t = at + WX_BLEND; cur = next; next = sampleNext(cur, rnd); at = t + sampleSpell(cur, rnd);
-      }
-      if (hitCold) cold++; if (hitRain) rain++;
-    }
-    return { cold: Math.round(cold / samples * 100), rain: Math.round(rain / samples * 100), samples, current: this.weather, horizon };
-  },
   wxStep(dt, quiet) {
     if (this.settings.weatherMode !== 'random') return;
     const D = this.data, w = D.wx; if (!w) return;
@@ -10810,7 +10417,7 @@ Object.assign(Game.prototype, {
     }
   },
 });
-Object.assign(window.__w, { ABANDON_FEE, TOW_SERVICE, WX_NEXT, WX_SPELL, WX_BLEND });   // test hook
+Object.assign(window.__w, { ABANDON_FEE, TOW_SERVICE });   // test hook
 
 })();
 </script>

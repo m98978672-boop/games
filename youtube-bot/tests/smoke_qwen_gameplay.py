@@ -62,28 +62,15 @@ with tempfile.TemporaryDirectory(prefix='qwen-game-') as temp:
         print('QWEN_GAMEPLAY_REPORT=' + json.dumps(report, ensure_ascii=True))
         print(f"::notice title=Qwen gameplay test::{json.dumps(report, ensure_ascii=True)}")
 
-# Also try one model-selected action on the Night Taxi driving game. A visual
+# Also try one model-selected action on the repository's driving game. A visual
 # change alone is not proof that the model has learned to drive or opened it.
-# Night Taxi is an archived game (tag archive/full-games-2026-12-10-2) and does
-# not live in the Games branch anymore; CI fetches it into a temp dir and points
-# NIGHT_TAXI_ROOT at it. Without it this part of the smoke test is skipped, not
-# failed — the branch legitimately has no games.
 import shutil
 from PIL import ImageChops, ImageStat
 repo = Path(__file__).resolve().parents[2]
-night_taxi = os.environ.get('NIGHT_TAXI_ROOT')
-if not night_taxi:
-    candidate = repo / 'night-taxi'
-    night_taxi = str(candidate) if candidate.is_dir() else None
-if not night_taxi:
-    skipped = {'outcome': 'night_taxi_not_in_games_branch', 'qwen_actions': [], 'model_variant': 'home-adapter' if os.environ.get('QWEN_GAME_ADAPTER_PATH') else 'base', 'last_model_response': None, 'published': False, 'note': 'игра в архиве (тег archive/full-games-2026-12-10-2); nightly smoke её докачивает'}
-    print('QWEN_NIGHT_TAXI_REPORT=' + json.dumps(skipped, ensure_ascii=True))
-    print('::notice title=Qwen Night Taxi test::пропущено: night-taxi не в ветке Games')
-else:
-  with tempfile.TemporaryDirectory(prefix='qwen-taxi-') as temp:
+with tempfile.TemporaryDirectory(prefix='qwen-taxi-') as temp:
     root = Path(temp) / 'public'
     root.mkdir()
-    shutil.copytree(night_taxi, root / 'night-taxi', ignore=shutil.ignore_patterns('node_modules', 'tests', 'src', 'package*.json'))
+    shutil.copytree(repo / 'night-taxi', root / 'night-taxi', ignore=shutil.ignore_patterns('node_modules', 'tests', 'src', 'package*.json'))
     shutil.copytree(repo / 'shared', root / 'shared')
     agent = QwenVisionAgent('In Night Taxi open the driver tablet. TABLET presses the tablet key; WAIT does nothing.', ('TABLET', 'WAIT'))
     with BrowserBridge(root, rights_acknowledged=True, entry='night-taxi/index.html') as bridge:

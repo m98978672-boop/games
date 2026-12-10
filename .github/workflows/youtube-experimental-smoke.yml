@@ -55,16 +55,7 @@ jobs:
         run: node youtube-bot/gameplay/test-frame-timing.cjs
       - name: Build isolated recording container
         run: docker build -t games-playthrough-2048-experiment:1 youtube-bot/gameplay
-      - name: Fetch archived fixtures into a temp dir (Night Taxi + collection)
-        run: |
-          set -e
-          git fetch --depth=1 origin tag archive/full-games-2026-12-10-2
-          mkdir -p "$RUNNER_TEMP/night-taxi-src" "$RUNNER_TEMP/collection-src"
-          git archive archive/full-games-2026-12-10-2 night-taxi | tar -x -C "$RUNNER_TEMP/night-taxi-src"
-          git archive archive/full-games-2026-12-10-2 collection | tar -x -C "$RUNNER_TEMP/collection-src"
       - name: Compare finite game browser timing with and without recording
-        env:
-          COLLECTION_ROOT: ${{ runner.temp }}/collection-src/collection
         run: python youtube-bot/tests/smoke_browser_performance.py --output "$RUNNER_TEMP/browser-performance.json"
       - name: Save private performance baseline
         uses: actions/upload-artifact@v4
@@ -73,8 +64,6 @@ jobs:
           path: ${{ runner.temp }}/browser-performance.json
           retention-days: 3
       - name: Test vision-action bridge against a sandboxed browser game
-        env:
-          NIGHT_TAXI_ROOT: ${{ runner.temp }}/night-taxi-src/night-taxi
         run: python youtube-bot/tests/smoke_browser_bridge.py
 
   review-video:
@@ -157,17 +146,10 @@ jobs:
         run: pip install -r youtube-bot/requirements-autopilot.txt "torchvision>=0.20,<1.0" "transformers==5.5.4" "peft==0.19.1" "accelerate==1.13.0"
       - name: Build isolated browser bridge
         run: docker build -t games-playthrough-2048-experiment:1 youtube-bot/gameplay
-      - name: Fetch archived Night Taxi into a temp dir (drive-by check)
-        run: |
-          set -e
-          git fetch --depth=1 origin tag archive/full-games-2026-12-10-2
-          mkdir -p "$RUNNER_TEMP/night-taxi-src"
-          git archive archive/full-games-2026-12-10-2 night-taxi | tar -x -C "$RUNNER_TEMP/night-taxi-src"
       - name: Let real Qwen control the visual test game
         env:
           OMP_NUM_THREADS: '2'
           MKL_NUM_THREADS: '2'
-          NIGHT_TAXI_ROOT: ${{ runner.temp }}/night-taxi-src/night-taxi
         shell: bash
         run: |
           set +e
@@ -190,7 +172,6 @@ jobs:
           OMP_NUM_THREADS: '2'
           MKL_NUM_THREADS: '2'
           QWEN_GAME_ADAPTER_PATH: ${{ runner.temp }}/kvenya-adapter
-          NIGHT_TAXI_ROOT: ${{ runner.temp }}/night-taxi-src/night-taxi
         shell: bash
         run: |
           set +e
@@ -228,6 +209,27 @@ jobs:
           cat "$RUNNER_TEMP/repair.log"
           if [ "$result" -ne 0 ]; then python youtube-bot/tests/smoke_annotation.py "$RUNNER_TEMP/repair.log"; fi
           exit "$result"
+
+  minecraft-one-off:
+    # Explicit dispatch only: user requested a single Minecraft Classic probe.
+    if: ${{ false }} # Previous one-off Minecraft Classic probe is finished.
+    permissions:
+      contents: read
+    uses: ./.github/workflows/minecraft-classic-experiment.yml
+
+  voxel-survival-one-off:
+    # One explicitly requested test; independent game, not official Minecraft.
+    if: ${{ github.event_name == 'workflow_dispatch' && !inputs.comments_probe }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/voxel-survival-experiment.yml
+
+  finite-adventure-one-off:
+    # Private, bounded, finite game; never uploads or pads a short session.
+    if: ${{ github.event_name == 'workflow_dispatch' && !inputs.comments_probe }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/adventure-experiment.yml
 
   comments-oauth-probe:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.comments_probe }}

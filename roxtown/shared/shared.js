@@ -15,7 +15,7 @@
   S.CHUNK_TILES = 32;
   const T = (S.T = { ROAD: 0, PAVE: 1, GRASS: 2, BUILD: 3, WATER: 4, FOREST: 5, MARSH: 6, FIELD: 7, FENCE: 8 });
   // HAND is the Space key: handbrake in a car, jump on foot (as in GTA2)
-  const K = (S.K = { UP: 1, DOWN: 2, LEFT: 4, RIGHT: 8, FIRE: 16, HAND: 32, ABS: 64, TUR: 128, BLOCK: 256, GRAB: 512, ASSIST: 1024 }); // BLOCK/GRAB: street brawl // TUR: turret // ASSIST: road-centering + collision braking
+  const K = (S.K = { UP: 1, DOWN: 2, LEFT: 4, RIGHT: 8, FIRE: 16, HAND: 32, ABS: 64, TUR: 128, BLOCK: 256, GRAB: 512 }); // BLOCK, GRAB: only in a street brawl // TUR: Tab held: Left/Right turn the turret (tank, boat)
   S.TUR_SPEED = 2.4; // how fast a turret turns, radians a second
 
   S.rng = function (a) {
@@ -60,26 +60,21 @@
   S.pickupName = (k) => (k < 20 ? S.WEAPONS[k].name : k >= 30 ? S.CARWEAPONS[k - 30].name : S.PK_NAMES[k]);
 
   S.CARS = [
-    { name: 'COUPE', h: 16, kind: 'car', len: 46, wid: 22, max: 430, acc: 330, rev: 150, turn: 2.7, grip: 7.5, brake: 720, hp: 255, mass: 1 },
-    { name: 'SPEEDSTER', h: 13, kind: 'sports', len: 47, wid: 22, max: 560, acc: 430, rev: 160, turn: 2.9, grip: 8, brake: 900, hp: 215, mass: 0.9 },
-    { name: 'SEDAN', h: 17, kind: 'car', len: 50, wid: 24, max: 400, acc: 290, rev: 140, turn: 2.5, grip: 7, brake: 650, hp: 295, mass: 1.1 },
-    { name: 'CAB', h: 17, kind: 'taxi', len: 50, wid: 24, max: 410, acc: 300, rev: 140, turn: 2.5, grip: 7, brake: 660, hp: 295, mass: 1.1 },
-    { name: 'PICKUP', h: 18, kind: 'pickup', len: 54, wid: 25, max: 380, acc: 270, rev: 140, turn: 2.3, grip: 6.5, brake: 620, hp: 365, mass: 1.3 },
-    { name: 'BOX VAN', h: 27, kind: 'van', len: 58, wid: 27, max: 330, acc: 230, rev: 120, turn: 2.1, grip: 6, brake: 590, hp: 445, mass: 1.6 },
-    { name: 'CITY BUS', h: 32, kind: 'bus', len: 100, wid: 31, max: 270, acc: 170, rev: 100, turn: 1.45, grip: 5.5, brake: 520, hp: 700, mass: 3 },
-    { name: 'BRUISER', h: 15, kind: 'muscle', len: 50, wid: 24, max: 500, acc: 400, rev: 150, turn: 2.6, grip: 6.8, brake: 780, hp: 325, mass: 1.25 },
-    { name: 'POLICE CAR', h: 17, kind: 'police', len: 50, wid: 24, max: 470, acc: 360, rev: 150, turn: 2.6, grip: 7.6, brake: 790, hp: 350, mass: 1.2 },
-    { name: 'HELICOPTER', h: 20, kind: 'heli', len: 56, wid: 22, max: 380, acc: 280, rev: 160, turn: 2.3, grip: 3, brake: 620, hp: 999, mass: 2 },
-    { name: 'TANK', h: 22, kind: 'tank', len: 64, wid: 36, max: 220, acc: 220, rev: 110, turn: 1.7, grip: 10, brake: 440, hp: 2400, mass: 7 },
-    { name: 'SPEEDBOAT', h: 12, kind: 'boat', len: 54, wid: 22, max: 440, acc: 300, rev: 120, turn: 2.1, grip: 2.4, brake: 580, hp: 420, mass: 1.2 },
-    { name: 'FIRE TRUCK', h: 30, kind: 'firetruck', len: 80, wid: 30, max: 360, acc: 240, rev: 110, turn: 1.8, grip: 6.5, brake: 560, hp: 900, mass: 3 },
-    { name: 'TOW TRUCK', h: 22, kind: 'towtruck', len: 70, wid: 28, max: 285, acc: 190, rev: 95, turn: 2, grip: 6, brake: 500, hp: 620, mass: 2.2 },
-    { name: 'REPAIR VAN', h: 25, kind: 'repairvan', len: 58, wid: 27, max: 320, acc: 215, rev: 110, turn: 2.1, grip: 6.2, brake: 560, hp: 520, mass: 1.8 },
-    // New civilian cars append after all established vehicle IDs: multiplayer saves, AI, and special vehicles stay aligned.
-    { name: 'RALLY', h: 15, kind: 'rally', len: 49, wid: 23, max: 505, acc: 385, rev: 170, turn: 2.85, grip: 9.1, brake: 820, hp: 320, mass: 1.08 },
-    { name: 'GT COUPE', h: 13, kind: 'hyper', len: 51, wid: 23, max: 610, acc: 455, rev: 180, turn: 3.05, grip: 8.6, brake: 940, hp: 255, mass: 1.02 },
-    { name: 'ROADSTER', h: 17, kind: 'classic', len: 48, wid: 22, max: 455, acc: 330, rev: 150, turn: 2.55, grip: 7.1, brake: 735, hp: 290, mass: 1.08 },
-    { name: 'OFF-ROADER', h: 20, kind: 'offroad', len: 56, wid: 27, max: 415, acc: 345, rev: 165, turn: 2.4, grip: 8, brake: 770, hp: 455, mass: 1.58 },
+    { name: 'COUPE', h: 16, kind: 'car', len: 46, wid: 22, max: 430, acc: 330, rev: 150, turn: 2.7, grip: 7.5, hp: 255, mass: 1 },
+    { name: 'SPEEDSTER', h: 13, kind: 'sports', len: 47, wid: 22, max: 560, acc: 430, rev: 160, turn: 2.9, grip: 8, hp: 215, mass: 0.9 },
+    { name: 'SEDAN', h: 17, kind: 'car', len: 50, wid: 24, max: 400, acc: 290, rev: 140, turn: 2.5, grip: 7, hp: 295, mass: 1.1 },
+    { name: 'CAB', h: 17, kind: 'taxi', len: 50, wid: 24, max: 410, acc: 300, rev: 140, turn: 2.5, grip: 7, hp: 295, mass: 1.1 },
+    { name: 'PICKUP', h: 18, kind: 'pickup', len: 54, wid: 25, max: 380, acc: 270, rev: 140, turn: 2.3, grip: 6.5, hp: 365, mass: 1.3 },
+    { name: 'BOX VAN', h: 27, kind: 'van', len: 58, wid: 27, max: 330, acc: 230, rev: 120, turn: 2.1, grip: 6, hp: 445, mass: 1.6 },
+    { name: 'CITY BUS', h: 32, kind: 'bus', len: 100, wid: 31, max: 270, acc: 170, rev: 100, turn: 1.45, grip: 5.5, hp: 700, mass: 3 },
+    { name: 'BRUISER', h: 15, kind: 'muscle', len: 50, wid: 24, max: 500, acc: 400, rev: 150, turn: 2.6, grip: 6.8, hp: 325, mass: 1.25 },
+    { name: 'POLICE CAR', h: 17, kind: 'police', len: 50, wid: 24, max: 470, acc: 360, rev: 150, turn: 2.6, grip: 7.6, hp: 350, mass: 1.2 },
+    { name: 'HELICOPTER', h: 20, kind: 'heli', len: 56, wid: 22, max: 380, acc: 280, rev: 160, turn: 2.3, grip: 3, hp: 999, mass: 2 },
+    { name: 'TANK', h: 22, kind: 'tank', len: 64, wid: 36, max: 220, acc: 220, rev: 110, turn: 1.7, grip: 10, hp: 2400, mass: 7 },
+    { name: 'SPEEDBOAT', h: 12, kind: 'boat', len: 54, wid: 22, max: 440, acc: 300, rev: 120, turn: 2.1, grip: 2.4, hp: 420, mass: 1.2 },
+    { name: 'FIRE TRUCK', h: 30, kind: 'firetruck', len: 80, wid: 30, max: 360, acc: 240, rev: 110, turn: 1.8, grip: 6.5, hp: 900, mass: 3 },
+    { name: 'TOW TRUCK', h: 22, kind: 'towtruck', len: 70, wid: 28, max: 285, acc: 190, rev: 95, turn: 2, grip: 6, hp: 620, mass: 2.2 },
+    { name: 'REPAIR VAN', h: 25, kind: 'repairvan', len: 58, wid: 27, max: 320, acc: 215, rev: 110, turn: 2.1, grip: 6.2, hp: 520, mass: 1.8 },
   ];
   S.HELI = 9; // index of the helicopter in S.CARS
   S.TANK = 10; // the army tank: one per city
@@ -100,25 +95,8 @@
     const C = Object.assign({}, S.CARS[c.t]);
     if (up & 1) { C.max *= 1.25; C.acc *= 1.45; }
     if (up & 4) { C.grip *= 1.45; C.turn *= 1.15; }
-    if (up & 2) { C.hp *= 1.8; C.mass *= 1.35; C.max *= 0.95; C.acc *= 0.9; C.brake *= 0.96; }
+    if (up & 2) { C.hp *= 1.8; C.mass *= 1.35; C.max *= 0.95; C.acc *= 0.9; }
     return (statCache[key] = C);
-  };
-  // Persistent wheel and chassis damage now has handling consequences as well as dents, smoke, and missing parts.
-  S.carDriveStats = function (c) {
-    const base = S.carStats(c), parts = Array.isArray(c && c.dmgParts) ? c.dmgParts : [];
-    const health = Math.max(0, Math.min(1, Number.isFinite(c && c.hp) ? c.hp / base.hp : 1));
-    let wheelDamage = 0, frontDamage = 0;
-    for (let i = 6; i < 10; i++) wheelDamage += parts[i] & 3;
-    frontDamage = (parts[0] & 3) + (parts[4] & 3);
-    const engine = health < 0.2 ? 0.62 : health < 0.4 ? 0.78 : health < 0.65 ? 0.9 : 1;
-    const tire = Math.max(0.52, 1 - wheelDamage * 0.075);
-    return Object.assign({}, base, {
-      max: base.max * engine,
-      acc: base.acc * engine,
-      brake: base.brake * Math.max(0.68, 1 - frontDamage * 0.035 - wheelDamage * 0.018),
-      turn: base.turn * Math.max(0.76, 1 - wheelDamage * 0.025),
-      grip: base.grip * tire,
-    });
   };
   S.CAR_COLORS = ['#c4302b', '#2f5fb3', '#e8e6df', '#26282b', '#3d8b45', '#e2b021', '#7b3fa0', '#e07126', '#9aa3ab', '#1f9a96', '#8a2d2d', '#5f7f3a'];
   S.PLAYER_COLORS = ['#e53935', '#1e88e5', '#43a047', '#fdd835', '#8e24aa', '#fb8c00', '#00acc1', '#f06292', '#eeeeee', '#6d4c41'];
@@ -156,10 +134,6 @@
       Object.freeze({ name: 'COUPE', detail: 'READY TO DRIVE', price: 1500, kind: 'car', car: 0, icon: 'C' }),
       Object.freeze({ name: 'SPEEDSTER', detail: 'FAST CITY CAR', price: 3200, kind: 'car', car: 1, icon: 'S' }),
       Object.freeze({ name: 'PICKUP', detail: 'UTILITY VEHICLE', price: 2500, kind: 'car', car: 4, icon: 'P' }),
-      Object.freeze({ name: 'RALLY', detail: 'GRIP AND BRAKES', price: 4200, kind: 'car', car: 15, icon: 'R' }),
-      Object.freeze({ name: 'GT COUPE', detail: 'HIGH SPEED · SHARP BRAKES', price: 6200, kind: 'car', car: 16, icon: 'G' }),
-      Object.freeze({ name: 'ROADSTER', detail: 'LIGHT CLASSIC', price: 2300, kind: 'car', car: 17, icon: 'O' }),
-      Object.freeze({ name: 'OFF-ROADER', detail: 'TOUGH · HEAVY', price: 3900, kind: 'car', car: 18, icon: '4' }),
     ]),
     home: Object.freeze([
       Object.freeze({ name: 'APARTMENT', detail: 'OWN A SAFEHOUSE · RESPAWN HERE', price: 4500, kind: 'home', icon: 'H' }),
@@ -178,8 +152,8 @@
   // the JavaScript engine, so a server and a browser would build different cities from the same seed.
   S.shuffle = (a, R) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; };
   // Game code version warns clients when a server is running old logic; map version changes only when generation/layout changes.
-  S.VERSION = '2026.12.10b';
-  S.MAP_VERSION = '2026.12.10b';
+  S.VERSION = '2026.12.10a';
+  S.MAP_VERSION = '2026.12.10a';
   S.SEA = 15; // open sea plus the wooded/wetland fringe around the original city
   S.genMap = function (seed, o) {
     o = o || {};
@@ -1196,7 +1170,7 @@
         center: { x: (bounds.x0 + bounds.x1 + 1) * 0.5 * TILE, y: (bounds.y0 + bounds.y1 + 1) * 0.5 * TILE } };
       const natural = (tile) => tile === T.GRASS || tile === T.FIELD || tile === T.FOREST || tile === T.MARSH;
       const buildingsBefore = buildings.length;
-      const addCityBuilding = (x, y, w, h, salt, forcedUse = null) => {
+      const addCityBuilding = (x, y, w, h, salt) => {
         if (x < bounds.x0 + 1 || y < bounds.y0 + 1 || x + w >= bounds.x1 || y + h >= bounds.y1) return false;
         for (let yy = y - 1; yy <= y + h; yy++) for (let xx = x - 1; xx <= x + w; xx++) {
           if (!landAt(xx, yy) || !natural(get(xx, yy)) || treeGrid.has(yy * W + xx)) return false;
@@ -1208,7 +1182,7 @@
         const lv = 1 + Math.floor(Math.pow(S.hash(x, y, salt ^ 0x11f3), 1.35) * 5);
         for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) heights[yy * W + xx] = lv * S.LEVEL;
         buildings.push({ id: buildings.length, x, y, w, h, lv, st: Math.floor(S.hash(x, y, salt ^ 0x913) * 8),
-          sd: Math.floor(S.hash(x, y, salt ^ 0x33d) * 1e6), use: forcedUse || (S.hash(x, y, salt ^ 0x4ac) < 0.58 ? 'home' : 'work') });
+          sd: Math.floor(S.hash(x, y, salt ^ 0x33d) * 1e6), use: S.hash(x, y, salt ^ 0x4ac) < 0.58 ? 'home' : 'work' });
         return true;
       };
       const cuts = (start, end, lines) => {
@@ -1220,94 +1194,14 @@
       for (let yi = 0; yi + 1 < yCuts.length; yi++) for (let xi = 0; xi + 1 < xCuts.length; xi++) {
         const x0 = xCuts[xi] + 1, x1 = xCuts[xi + 1] - 1, y0 = yCuts[yi] + 1, y1 = yCuts[yi + 1] - 1;
         if (x1 - x0 < 10 || y1 - y0 < 10) continue;
-        const cols = Math.max(1, Math.floor((x1 - x0) / 3)), rows = Math.max(1, Math.floor((y1 - y0) / 3));
-        let slot = 0;
-        for (let gy = 0; gy < 3; gy++) for (let gx = 0; gx < 3; gx++, slot++) {
-          const x = x0 + 1 + gx * cols, y = y0 + 1 + gy * rows;
-          const salt = (seed ^ 0x4d455249 ^ (xi * 4099) ^ (yi * 65537) ^ (slot * 0x1f123bb5)) | 0;
-          if (S.hash(x, y, salt ^ 0x7074) < 0.09) continue;
+        const xMid = x0 + Math.floor((x1 - x0) / 2), yMid = y0 + Math.floor((y1 - y0) / 2);
+        const slots = [[x0 + 1, y0 + 1], [xMid, y0 + 1], [x0 + 1, yMid], [xMid, yMid]];
+        for (let slot = 0; slot < slots.length; slot++) {
+          const [x, y] = slots[slot], salt = (seed ^ 0x4d455249 ^ (xi * 4099) ^ (yi * 65537) ^ (slot * 0x1f123bb5)) | 0;
+          if (S.hash(x, y, salt ^ 0x7074) < 0.16) continue;
           const w = 3 + Math.floor(S.hash(x, y, salt ^ 0x2c1b) * 3), h = 3 + Math.floor(S.hash(x, y, salt ^ 0x4b31) * 3);
           addCityBuilding(x, y, w, h, salt);
         }
-      }
-
-      // Port Meridian has its own walk-in market, clinic, armory, dealer, and safehouse. The island uses
-      // deterministic placement so every service is present for every player sharing this generated map.
-      const islandEntrances = [];
-      for (let bi = buildingsBefore; bi < buildings.length; bi++) {
-        const b = buildings[bi];
-        if (b.x < bounds.x0 || b.x > bounds.x1 || b.pad || usedStoreBuildings.has(bi)) continue;
-        const spots = [];
-        for (let x = b.x; x < b.x + b.w; x++) { spots.push([x, b.y - 1, 0, 1]); spots.push([x, b.y + b.h, 0, -1]); }
-        for (let y = b.y; y < b.y + b.h; y++) { spots.push([b.x - 1, y, 1, 0]); spots.push([b.x + b.w, y, -1, 0]); }
-        for (const [x, y, wx, wy] of spots) {
-          if (get(x, y) !== T.PAVE || get(x - wx, y - wy) !== T.ROAD
-            || get(x - wy, y + wx) === T.BUILD || get(x + wy, y - wx) === T.BUILD) continue;
-          islandEntrances.push({ b: bi, use: b.use, x, y, wx, wy });
-        }
-      }
-      const islandStoreRng = S.rng((seed ^ 0x504d5354) >>> 0);
-      S.shuffle(islandEntrances, islandStoreRng);
-      const storeTypes = ['market', 'clinic', 'armory', 'dealer', 'home'];
-      const plotW = 4, plotH = 4, islandStorePlots = [];
-      const plotFits = (x, y) => {
-        if (x < bounds.x0 + 1 || y < bounds.y0 + 1 || x + plotW >= bounds.x1 || y + plotH >= bounds.y1) return false;
-        for (let yy = y - 1; yy <= y + plotH; yy++) for (let xx = x - 1; xx <= x + plotW; xx++) {
-          if (!landAt(xx, yy) || !natural(get(xx, yy)) || treeGrid.has(yy * W + xx)) return false;
-        }
-        return true;
-      };
-      // A few generated blocks can leave no building with a front door directly on a street. Reserve a small
-      // roadside lot for any missing service rather than silently shipping a city without a dealer or safehouse.
-      for (let y = bounds.y0 + 2; y + plotH < bounds.y1; y++) for (let x = bounds.x0 + 2; x + plotW < bounds.x1; x++) {
-        if (!plotFits(x, y)) continue;
-        const fronts = [
-          { x: x + 1, y: y - 1, wx: 0, wy: 1, rx: x + 1, ry: y - 2 },
-          { x: x + 1, y: y + plotH, wx: 0, wy: -1, rx: x + 1, ry: y + plotH + 1 },
-          { x: x - 1, y: y + 1, wx: 1, wy: 0, rx: x - 2, ry: y + 1 },
-          { x: x + plotW, y: y + 1, wx: -1, wy: 0, rx: x + plotW + 1, ry: y + 1 },
-        ];
-        for (const front of fronts) if (get(front.rx, front.ry) === T.ROAD) {
-          const { rx, ry, ...entry } = front;
-          islandStorePlots.push({ x, y, w: plotW, h: plotH, entry });
-        }
-      }
-      const islandStores = () => stores.filter((store) => store.district === 'PORT MERIDIAN');
-      for (let typeIndex = 0; typeIndex < storeTypes.length; typeIndex++) {
-        const type = storeTypes[typeIndex];
-        let options = islandEntrances.filter((entry) => !usedStoreBuildings.has(entry.b));
-        if (type === 'home') {
-          const residential = options.filter((entry) => entry.use === 'home');
-          if (residential.length) options = residential;
-        } else {
-          const commercial = options.filter((entry) => entry.use !== 'home');
-          if (commercial.length) options = commercial;
-        }
-        const rank = (entry, order) => {
-          const x = (entry.x + 0.5) * TILE, y = (entry.y + 0.5) * TILE, occupied = islandStores();
-          const spacing = occupied.length ? Math.min(...occupied.map((store) => Math.hypot(store.x - x, store.y - y))) : Infinity;
-          return { entry, order, spacing };
-        };
-        const ranked = options.map(rank).sort((a, b) => b.spacing - a.spacing || a.order - b.order);
-        let entry = (ranked.find((candidate) => candidate.spacing >= 8 * TILE) || ranked[0] || {}).entry;
-        if (!entry) {
-          const rankedPlots = islandStorePlots.map((plot, order) => ({ plot, order, spacing: rank(plot.entry, order).spacing }))
-            .sort((a, b) => b.spacing - a.spacing || a.order - b.order);
-          const candidates = rankedPlots.filter((candidate) => candidate.spacing >= 8 * TILE);
-          for (const candidate of candidates.length ? candidates : rankedPlots) {
-            const plot = candidate.plot, use = type === 'home' ? 'home' : 'work';
-            const salt = (seed ^ 0x50535452 ^ ((typeIndex + 1) * 0x1f123bb5) ^ (plot.x * 4099) ^ (plot.y * 65537)) | 0;
-            if (!addCityBuilding(plot.x, plot.y, plot.w, plot.h, salt, use)) continue;
-            entry = { ...plot.entry, b: buildings.length - 1, use };
-            break;
-          }
-        }
-        if (!entry) continue;
-        const px = (entry.x + 0.5) * TILE, py = (entry.y + 0.5) * TILE;
-        stores.push({ id: stores.length, type, b: entry.b,
-          x: px + entry.wx * 14, y: py + entry.wy * 14, dx: px + entry.wx * 32, dy: py + entry.wy * 32,
-          wx: entry.wx, wy: entry.wy, district: 'PORT MERIDIAN' });
-        usedStoreBuildings.add(entry.b);
       }
 
       const roadTiles = [];
@@ -1624,37 +1518,6 @@
     c.y = Math.max(TILE, Math.min(m.h * TILE - TILE, c.y + c.vy * dt));
     return 0;
   };
-  S.canDriveAssist = function (c) {
-    const kind = c && S.CARS[c.t] && S.CARS[c.t].kind;
-    return !!kind && !['heli', 'tank', 'boat', 'firetruck', 'towtruck', 'repairvan'].includes(kind);
-  };
-  // A gentle lane-keeping helper for player cars. It only acts on straight, two-lane streets and yields at junctions.
-  // The signed result is a steering-wheel correction, not a turn-rate shortcut, so prediction and server replay match.
-  S.driveAssist = function (m, c, vf) {
-    if (!m || !S.canDriveAssist(c) || S.carAir(m, c) || S.tileW(m, c.x, c.y) !== T.ROAD) return 0;
-    const tx = Math.floor(c.x / TILE), ty = Math.floor(c.y / TILE), cols = m.roadCols, rows = m.roadRows;
-    const pairStart = (set, n) => set && set.has(n) && set.has(n - 1) ? n - 1 : set && set.has(n) && set.has(n + 1) ? n : null;
-    const col = pairStart(cols, tx), row = pairStart(rows, ty);
-    if (col !== null && row !== null) return 0; // don't fight a driver's choice at an intersection
-    if (col === null && row === null) return 0;
-    const heading = Math.abs(vf || 0) > 20 ? c.a + (vf < 0 ? Math.PI : 0) : c.a;
-    const forward = col !== null ? Math.sin(heading) : Math.cos(heading);
-    if (Math.abs(forward) < 0.25) return 0; // don't yank a car sideways if it is crossing the street
-    const positive = forward >= 0;
-    const reverse = vf < -20 ? -1 : 1;
-    let targetA, targetX = c.x, targetY = c.y;
-    if (col !== null) {
-      targetA = positive ? Math.PI / 2 : -Math.PI / 2;
-      targetX = (col + (positive ? 0.5 : 1.5)) * TILE + (positive ? -S.KERB : S.KERB);
-    } else {
-      targetA = positive ? 0 : Math.PI;
-      targetY = (row + (positive ? 1.5 : 0.5)) * TILE + (positive ? S.KERB : -S.KERB);
-    }
-    const rightX = -Math.sin(c.a), rightY = Math.cos(c.a);
-    const lateral = (targetX - c.x) * rightX + (targetY - c.y) * rightY;
-    const align = S.angDiff(targetA + (reverse < 0 ? Math.PI : 0), c.a);
-    return Math.max(-0.72, Math.min(0.72, reverse * (align * 0.9 + lateral / 105)));
-  };
   S.stepCar = function (m, c, k, dt) {
     if (!Number.isFinite(c.fuel)) c.fuel = S.CAR_FUEL_MAX;
     else c.fuel = Math.max(0, Math.min(S.CAR_FUEL_MAX, c.fuel));
@@ -1665,13 +1528,13 @@
       let rate = 0.012 + speedRatio * 0.022 + throttle * (0.045 + speedRatio * 0.035);
       if (c.t === S.HELI) rate += c.hm === 1 ? 0.025 : 0.01;
       if (c.t === S.TANK) rate *= 1.4;
-      else if (c.t === S.BOAT || c.t === S.FIRE || c.t === S.TOW || c.t === S.REPAIR) rate *= 1.15;
+      else if (c.t === S.BOAT || c.t >= S.FIRE) rate *= 1.15;
       c.fuel = Math.max(0, c.fuel - rate * dt);
     }
     if (c.t === S.HELI) return S.stepHeli(m, c, k, dt);
-    // tank, boat, and fire truck: holding Tab, Left and Right turn the turret instead of steering
+    // tank and boat: holding Tab, Left and Right turn the turret instead of steering (the game turns the turret)
     if ((k & K.TUR) && (c.t === S.TANK || c.t === S.BOAT || c.t === S.FIRE)) k &= ~(K.LEFT | K.RIGHT);
-    const C = S.carDriveStats(c), terrain = S.terrainFactor(m, c.x, c.y), maxSpeed = C.max * terrain, accel = C.acc * terrain, brake = C.brake * terrain;
+    const C = S.carStats(c), terrain = S.terrainFactor(m, c.x, c.y), maxSpeed = C.max * terrain, accel = C.acc * terrain;
     // in the air (car jump): no grip and no steering, gravity like a person's jump
     if (S.carAir(m, c)) {
       c.steer = (Number.isFinite(c.steer) ? c.steer : 0) * Math.exp(-12 * dt);
@@ -1687,18 +1550,10 @@
       return impact;
     }
     const drive = !c.dead && c.drv, engine = drive && c.fuel > 0;
-    const assist = drive && !!(k & K.ASSIST) && S.canDriveAssist(c);
     const stuck = S.carHits(m, c);
     let ca = Math.cos(c.a), sa = Math.sin(c.a);
     let vf = c.vx * ca + c.vy * sa;
-    if (assist && !stuck && Math.abs(vf) > 100) {
-      const travel = c.a + (vf < 0 ? Math.PI : 0), look = C.len / 2 + Math.max(48, Math.min(200, Math.abs(vf) * 0.38));
-      const probe = { ...c, x: c.x + Math.cos(travel) * look, y: c.y + Math.sin(travel) * look };
-      if (S.carHits(m, probe)) k = (k & ~K.UP) | K.DOWN; // brake before a building, tree, or dead end
-    }
-    const driverSteer = drive ? (k & K.RIGHT ? 1 : 0) - (k & K.LEFT ? 1 : 0) : 0;
-    const assistSteer = assist ? S.driveAssist(m, c, vf) : 0;
-    const st = Math.max(-1, Math.min(1, driverSteer + assistSteer * (driverSteer ? 0.28 : 1)));
+    const st = drive ? (k & K.RIGHT ? 1 : 0) - (k & K.LEFT ? 1 : 0) : 0;
     const hb = drive && k & K.HAND;
     // Smooth digital steering into a short, predictable wheel ramp. Handbrake turns react faster; at speed
     // the yaw rate eases down slightly so lane changes do not snap the car sideways.
@@ -1714,14 +1569,11 @@
     vf = c.vx * ca + c.vy * sa;
     let vr = -c.vx * sa + c.vy * ca;
     if (engine && k & K.UP) {
-      if (vf < -6) vf = Math.min(0, vf + brake * dt);
-      else {
-        vf = Math.max(0, vf);
-        if (vf < maxSpeed) vf = Math.min(maxSpeed, vf + accel * dt * Math.max(0.3, 1 - vf / maxSpeed));
-      }
+      if (vf < 0) vf += accel * 2.5 * dt;
+      else if (vf < maxSpeed) vf = Math.min(maxSpeed, vf + accel * dt * Math.max(0.3, 1 - vf / maxSpeed));
     } else if (drive && k & K.DOWN) {
-      if (vf > 6) vf = Math.max(0, vf - brake * dt);
-      else if (engine) vf = Math.max(-C.rev * terrain, Math.min(0, vf) - accel * 0.8 * dt);
+      if (vf > 10) vf -= accel * 2.2 * dt;
+      else if (engine) vf = Math.max(-C.rev * terrain, vf - accel * 0.8 * dt);
       else vf -= vf * Math.min(1, (c.dead ? 2.5 : 0.6) * dt);
     } else {
       vf -= vf * Math.min(1, (c.dead ? 2.5 : 0.6) * dt);

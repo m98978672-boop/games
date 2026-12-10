@@ -1,0 +1,9 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {inspectGlb} from '../tools/inspect-city-glb.mjs';
+function fixture(indices=[0,1,2]){
+ const bin=Buffer.alloc(48);[0,0,0,1,0,0,0,0,1].forEach((n,i)=>bin.writeFloatLE(n,i*4));indices.forEach((n,i)=>bin.writeUInt32LE(n,36+i*4));
+ const json={asset:{version:'2.0'},buffers:[{byteLength:bin.length}],bufferViews:[{buffer:0,byteOffset:0,byteLength:36},{buffer:0,byteOffset:36,byteLength:12}],accessors:[{bufferView:0,componentType:5126,count:3,type:'VEC3'},{bufferView:1,componentType:5125,count:3,type:'SCALAR'}],meshes:[{primitives:[{attributes:{POSITION:0},indices:1}]}],nodes:[{mesh:0}],scenes:[{nodes:[0]}]};
+ const source=Buffer.from(JSON.stringify(json));const pad=(4-source.length%4)%4;const text=Buffer.concat([source,Buffer.alloc(pad,32)]),out=Buffer.alloc(12+8+text.length+8+bin.length);
+ out.write('glTF');out.writeUInt32LE(2,4);out.writeUInt32LE(out.length,8);out.writeUInt32LE(text.length,12);out.writeUInt32LE(0x4e4f534a,16);text.copy(out,20);let off=20+text.length;out.writeUInt32LE(bin.length,off);out.writeUInt32LE(0x004e4942,off+4);bin.copy(out,off+8);return out;
+}
+test('проверка GLB считает геометрию и не изменяет вход',()=>{const src=fixture(),copy=Buffer.from(src),r=inspectGlb(src);assert.deepEqual(src,copy);assert.equal(r.vertices,3);assert.equal(r.triangles,1);assert.equal(r.invalidIndices,0);assert.equal(r.degenerate,0);assert.deepEqual(r.bounds,{min:[0,0,0],max:[1,0,1]});});
+test('проверка выявляет повреждённые индексы, вырожденные грани и заголовки',()=>{assert.equal(inspectGlb(fixture([0,1,5])).invalidIndices,1);assert.equal(inspectGlb(fixture([0,1,1])).degenerate,1);const src=fixture();src.writeUInt32LE(999,8);assert.throws(()=>inspectGlb(src));assert.throws(()=>inspectGlb(Buffer.alloc(10)));});

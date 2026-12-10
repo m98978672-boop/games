@@ -17,7 +17,7 @@ from script_contract import _extract_json, generate_with_qwen
 from speech_policy import speech_excerpt
 
 ROOT = Path(__file__).resolve().parents[1]
-CATALOG_PATH = ROOT / "youtube-bot" / "community-games.json"
+CATALOG_PATH = ROOT / "site" / "community-games.json"
 SYSTEM_PROMPT = """Ты — редактор русскоязычного канала об играх из Steam и других внешних источников.
 Выбери одну реальную игру из переданного списка Steam и ровно две особенности (только точные
 feature_id из внешних источников). Не выдумывай игровой процесс, отзывы, производительность,
@@ -84,7 +84,7 @@ def load_game_catalog(path: Path = CATALOG_PATH) -> list[dict[str, Any]]:
             "description": str(entry.get("description", ""))[:1400],
             "version": str(entry.get("version", ""))[:80],
             "features": clean_features[:12],
-            "source": f"youtube-bot/community-games.json#{game_id}",
+            "source": f"site/community-games.json#{game_id}",
             "public_url": f"https://m98978672-boop.github.io/games/{game_id}/",
         })
     if not result:

@@ -73,30 +73,6 @@ function soilRun(surface, softness, pressure, startX, digSeconds, brakeInput, we
 ({ soilRun, snow: S_SNOW, deep: S_DEEP, ice: S_ICE, gravel: S_GRAVEL, ruts: S_RUTS, rock: S_ROCK, wood: S_WOOD, slabs: S_SLABS, mud: S_MUD });
 `, ctx);
 const soilRun = run.soilRun;
-const bermProfile = vm.runInContext(`(() => {
-  const course = new Course(93); course.X0 = 0; course.start(0);
-  course.sec(120, 0, S_MUD, { amp: 0, rough: 0, shape: 'l', softFn: () => 0.42 });
-  const x = 50, reach = 1.5, mass = 5000, inner = reach + 0.25, outer = inner + SOIL_BEHAVIOR[S_MUD].spread;
-  course._depositSpoil(x, reach, new Map([[S_MUD, mass]]));
-  let peak = 0, leftPeak = 0, rightPeak = 0;
-  for (let i = 0; i < course.n; i++) {
-    const xi = course.X0 + i * DX, h = course.spoilHeightAtIndex(i);
-    if (Math.abs(xi - x) < inner || Math.abs(xi - x) > outer) continue;
-    peak = Math.max(peak, h);
-    if (xi < x) leftPeak = Math.max(leftPeak, h); else rightPeak = Math.max(rightPeak, h);
-  }
-  const tailX = outer - DX * 0.5;
-  return {
-    peak, leftPeak, rightPeak,
-    leftTail: course.spoilHeightAtIndex(course.ii(x - tailX)),
-    rightTail: course.spoilHeightAtIndex(course.ii(x + tailX)),
-    mass: course.materialMass(), expectedMass: mass,
-  };
-})()`, ctx);
-assert.ok(bermProfile.peak > 0.02, 'a spoil berm has a visible central rise');
-assert.ok(bermProfile.leftTail < bermProfile.peak * 0.08 && bermProfile.rightTail < bermProfile.peak * 0.08, 'both berm toes taper down instead of leaving raised shelves');
-assert.ok(Math.abs(bermProfile.leftPeak - bermProfile.rightPeak) < 1e-9, 'the bank is smooth and balanced on both sides of the rut');
-assert.ok(Math.abs(bermProfile.mass - bermProfile.expectedMass) < 1e-6, 'smoothing the berm preserves the excavated soil mass');
 
 const mud = soilRun(run.mud, 0.42);
 const dryMud = soilRun(run.mud, 0.42, undefined, undefined, 5, 1, 0);

@@ -73,9 +73,9 @@ const TIRES = {
 const LIFTS = {
   // dr: tire radius added to the stock size (Polaris pickup 35", flatbed 37.5"); on the pickup a lift brings the
   // lugged off-road tyres (the picture changes too)
-  l0: { name: 'Stock height', trucks: ['cc', 'bars', 'sk'], price: 0, lift: 0, dr: 0, travel: 0, desc: 'Stock ride height and tire size.' },
-  l2: { name: 'Lift + 2" bigger tires', trucks: ['cc'], price: 2400, lift: 0.06, dr: 0.025, travel: 0.035, desc: 'Lugged tyres, 5 cm taller; more clearance, extra bump travel and slightly taller gearing.' },
-  l4: { name: 'Lift + 4" bigger tires', trucks: ['cc'], price: 4200, lift: 0.12, dr: 0.05, travel: 0.07, desc: 'Largest tyres, max clearance and extra bump travel; higher centre of gravity.' },
+  l0: { name: 'Stock height', trucks: ['cc', 'bars', 'sk'], price: 0, lift: 0, dr: 0, desc: 'Stock ride height and tire size.' },
+  l2: { name: 'Lift + 2" bigger tires', trucks: ['cc'], price: 2400, lift: 0.06, dr: 0.025, desc: 'Lugged off-road tyres, 5 cm taller. More clearance, slightly taller gearing.' },
+  l4: { name: 'Lift + 4" bigger tires', trucks: ['cc'], price: 4200, lift: 0.12, dr: 0.05, desc: 'The biggest lugged tyres. Most clearance, higher centre of gravity.' },
 };
 const SPRINGS = {
   s0: { name: 'Stock springs', trucks: ['cc', 'bars', 'sk'], price: 0, hz: 0, damp: 0, travel: 1, desc: 'Stock.' },

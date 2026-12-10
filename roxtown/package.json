@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "build:artifact": "node build-artifact.js",
-    "test": "node tests/ui.test.js && node tests/city-jobs.test.js && node tests/road-details.test.js && node tests/navigation.test.js && node tests/story.test.js && node tests/traffic.test.js && node tests/gtr-world.test.js && node tests/army-base.test.js && node tests/port-meridian-stores.test.js && node tests/vehicle-control.test.js && node tests/store-economy.test.js && node tests/vehicle-ownership.test.js && node tests/crime-custody.test.js && node tests/fuel.test.js && node tests/world-store.test.js && node tests/world-transfer.test.js && node tests/world-server.test.js && node tests/telegram.test.js && node tests/destruction.test.js && node tests/room-transport.test.js && node tests/multiplayer.test.js",
+    "test": "node tests/ui.test.js && node tests/road-details.test.js && node tests/navigation.test.js && node tests/story.test.js && node tests/traffic.test.js && node tests/gtr-world.test.js && node tests/army-base.test.js && node tests/vehicle-control.test.js && node tests/store-economy.test.js && node tests/crime-custody.test.js && node tests/fuel.test.js && node tests/world-store.test.js && node tests/world-transfer.test.js && node tests/world-server.test.js && node tests/telegram.test.js && node tests/destruction.test.js && node tests/multiplayer.test.js",
     "telegram:bot": "node telegram-bot.js"
   },
   "author": "Rox Productions",

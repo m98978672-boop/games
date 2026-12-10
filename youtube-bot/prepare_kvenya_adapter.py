@@ -5,7 +5,7 @@ import tarfile
 from pathlib import Path
 import sys
 
-SHA256 = '77220c32eead7b3f7b6e5c9573b0e3895ba994973ceb548bb4403f8102d11111'
+SHA256 = '58d698b482124ea9147c2a50cbe99be82612dd6b2ab263997dd7436cbcfa4916'
 FILES = {'adapter/adapter_config.json', 'adapter/adapter_model.safetensors'}
 
 def extract(archive: Path, destination: Path) -> None:

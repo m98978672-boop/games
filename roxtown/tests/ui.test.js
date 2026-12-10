@@ -14,14 +14,6 @@ assert.match(gameClientSource, /case 'k': \{/, 'the client should keep handling 
 assert.match(gameClientSource, /case 'pk': \{/, 'the client should keep handling NPC-kill events');
 assert.match(gameServerSource, /function killPlayer\(q, atk, cause\)/, 'player and bot kill mechanics must remain enabled');
 assert.match(gameServerSource, /function killNpc\(n, atk, cause\)/, 'NPC kill mechanics must remain enabled');
-assert.match(gameClientSource, /cc_player_identity/, 'a persistent anonymous player key should be saved separately from the typed display name');
-assert.match(gameClientSource, /hiddenStolenVehicleMarkers\.add/, 'players should be able to dismiss a stolen-car pointer with its hide control');
-const rootHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-const html = fs.readFileSync(path.join(root, 'public', 'index.html'), 'utf8');
-for (const page of [rootHtml, html]) {
-  assert.match(page, /id="stolen-car-pointer"/, 'both served pages should provide the private lost-vehicle pointer');
-  assert.match(page, /id="stolen-car-pointer-hide"[^>]*>×/, 'both lost-vehicle pointers should expose the requested × hide button');
-}
 const transferContext = {};
 vm.runInNewContext(fs.readFileSync(path.join(root, 'shared/world-transfer.js'), 'utf8'), transferContext);
 assert.equal(typeof transferContext.WorldTransfer.decodeWallDamage, 'function', 'the browser-loaded transfer codec should expose its API without CommonJS');
@@ -136,12 +128,6 @@ const critical = [
   'TANK CANNON',
   'WATER CANNON',
   'CASH',
-  'STOLEN CAR POINTER',
-  'SHOW STOLEN CAR ON CITY MAP',
-  'HIDE CAR POINTER',
-  'YOUR CAR WAS STOLEN',
-  '{distance} BLOCKS AWAY',
-  'YOUR STOLEN CAR',
   'STORE',
   'LEAVE',
   'BUY',
@@ -191,58 +177,6 @@ const critical = [
   'G / ESC TO CLOSE THE MAP',
   'START STORY MISSION',
   'FREE ROAM · NO TIME LIMIT',
-  'CITY JOBS',
-  'MAKE CASH WITH OTHER PLAYERS',
-  'COURIER RUN',
-  'TAXI DRIVER',
-  'ROADSIDE MECHANIC',
-  'COURIER RUN · ₽350',
-  'TAXI DRIVER · ₽500',
-  'ROADSIDE MECHANIC · ₽600',
-  'Choose a shift to earn cash. Taxi and roadside jobs need a car.',
-  'City jobs are available in free roam.',
-  'CANCEL ACTIVE SHIFT',
-  'END SHIFT',
-  'CITY JOB',
-  'WAITING FOR A PASSENGER',
-  'DELIVER THE PACKAGE',
-  'RIDE TO THE DROP-OFF',
-  'DRIVE YOUR PASSENGER TO THE DROP-OFF',
-  'REACH THE SERVICE POINT',
-  'ACTIVE SHIFT',
-  'TAXI SHIFT ACTIVE · FIND A PASSENGER',
-  'SHIFT STARTED · FOLLOW THE CITY MAP TARGET',
-  'PASSENGER JOINED · DRIVE TO THE DROP-OFF',
-  'SHIFT COMPLETE · +₽{amount}',
-  'SHIFT CANCELLED',
-  'CANNOT START THAT SHIFT · CHECK THE REQUIREMENTS',
-  'COURIER TARGET',
-  'TAXI DROP-OFF',
-  'MECHANIC CALL-OUT',
-  'WAVE',
-  'HIGH-FIVE',
-  'RIDE',
-  'REQUEST SENT',
-  'CHALLENGE',
-  'INTERACT',
-  'Someone is asking to ride with you.',
-  'ACCEPT RIDE',
-  'DECLINE',
-  'A player',
-  '{name} is asking to ride with you.',
-  'RIDE REQUEST SENT · WAIT FOR THE DRIVER',
-  'RIDE ACCEPTED · HOP IN',
-  'RIDE REQUEST DECLINED',
-  'RIDE REQUEST EXPIRED OR UNAVAILABLE',
-  '{name} is riding with you',
-  '{name} declined the ride',
-  'PLAYER IS TOO FAR AWAY OR BUSY',
-  'HIGH-FIVE WITH {name} · +₽25',
-  '{name} HIGH-FIVED YOU · +₽25',
-  'YOU WAVED AT {name}',
-  '{name} WAVED AT YOU',
-  'ASSIST',
-  'DRIVING ASSIST: centre on roads and auto-brake',
 ];
 for (const language of i18n.languages) {
   i18n.setLanguage(language.id);
@@ -283,9 +217,6 @@ assert.equal(i18n.t('POST BAIL · ₽{amount}', { amount: 600 }), 'ЗАПЛАТ�
 assert.equal(i18n.t('SENTENCE · {time} SEC', { time: 12 }), 'СРОК · 12 СЕК', 'the jail countdown should translate while interpolating the timer');
 assert.equal(i18n.t('ROB A NEARBY PLAYER'), 'ОГРАБЬТЕ ИГРОКА РЯДОМ', 'the new hold-up control should be localized');
 assert.equal(i18n.t('YOUR WALLET IS FULL'), 'ВАШ КОШЕЛЁК ПОЛОН', 'robbery failures should explain a capped wallet instead of blaming the target');
-assert.equal(i18n.t('ASSIST'), 'АССИСТЕНТ', 'the mobile driving-assist control should be localized');
-assert.equal(i18n.t('DRIVING ASSIST: centre on roads and auto-brake'),
-  'ПОМОЩЬ В УПРАВЛЕНИИ: держитесь дороги и тормозите перед препятствиями', 'the new keyboard hint should be localized');
 
 const mainHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const publicHtml = fs.readFileSync(path.join(root, 'public/index.html'), 'utf8');
@@ -294,13 +225,6 @@ const clientSource = fs.readFileSync(path.join(root, 'public/client.js'), 'utf8'
 const gameSource = fs.readFileSync(path.join(root, 'shared/game.js'), 'utf8');
 const mapSource = fs.readFileSync(path.join(root, 'shared/shared.js'), 'utf8');
 const engineBootstrapSource = fs.readFileSync(path.join(root, '..', 'shared/engine-bootstrap.js'), 'utf8');
-assert.match(clientSource, /ShiftLeft:\s*K\.ASSIST,\s*ShiftRight:\s*K\.ASSIST/, 'both Shift keys should send the shared driving-assist bit');
-assert.match(clientSource, /function syncTouchDriveControl\([\s\S]*?S\.canDriveAssist\(pred\.c\)/, 'the touch control should label itself from the current vehicle capability');
-assert.match(mapSource, /S\.canDriveAssist = function \(c\)/, 'the shared simulation should identify eligible road vehicles');
-assert.match(mapSource, /const assist = drive && !!\(k & K\.ASSIST\) && S\.canDriveAssist\(c\)/, 'Shift assist should affect only supported road vehicles');
-for (const kind of ['rally', 'hyper', 'classic', 'offroad']) {
-  assert.match(clientSource, new RegExp(`k === '${kind}'`), `the top-down car renderer should give ${kind} a distinct body treatment`);
-}
 const artifactBuildSource = fs.readFileSync(path.join(root, 'build-artifact.js'), 'utf8');
 const between = (source, start, end) => source.slice(source.indexOf(start), source.indexOf(end, source.indexOf(start)));
 assert.match(roomSource, /window\.CC_TRANSPORT_READY = new Promise/, 'Play should wait for room discovery when the artifact transport is present');
@@ -309,11 +233,6 @@ assert.match(roomSource, /finishTransportDiscovery\(true\)/, 'a connected artifa
 assert.match(roomSource, /finishTransportDiscovery\(false\); lobbyRefresh\(\);/,
   'room discovery failures should release Play so it can fall back to solo');
 assert.match(clientSource, /await window\.CC_TRANSPORT_READY/, 'the Play click should not race asynchronous room discovery');
-const reconnectSource = clientSource.slice(clientSource.indexOf('let ws = null, tries = 0, everOpen = false, retryTimer = null, stopped = false;'), clientSource.indexOf('  const sendNet = '));
-assert.match(reconnectSource, /retryTimer = setTimeout\(open, wait\)/, 'a dropped WebSocket should retain its scheduled reconnect handle');
-assert.match(reconnectSource, /if \(retryTimer\) \{ clearTimeout\(retryTimer\); retryTimer = null; \}/, 'leaving should cancel a pending reconnect timer');
-assert.match(reconnectSource, /stopped = true/, 'an intentional leave should mark the reconnect loop as stopped');
-assert.match(reconnectSource, /const open = \(\) => \{\s*if \(stopped\) return;/, 'a queued retry must not open a socket after leaving');
 const joinSource = between(clientSource, '  async function join() {', '  const sendNet = ');
 const fullscreenRequestAtJoin = joinSource.indexOf("if (fsMode === 'full') goFullscreen();");
 const transportWaitAtJoin = joinSource.indexOf('await window.CC_TRANSPORT_READY');
@@ -324,8 +243,6 @@ assert.equal(between(mainHtml, '  #city-map-overlay', '  #story-cinema'), betwee
 assert.equal(between(mainHtml, '  #jail-interior {', '  #store-interior {'), between(publicHtml, '  #jail-interior {', '  #store-interior {'), 'custody styling should stay in sync between root and public pages');
 assert.equal(between(mainHtml, '<section id="jail-interior"', '<section id="store-interior"'), between(publicHtml, '<section id="jail-interior"', '<section id="store-interior"'), 'custody markup should stay in sync between root and public pages');
 assert.equal(between(mainHtml, '<div id="city-map-overlay"', '<div id="story-cinema"'), between(publicHtml, '<div id="city-map-overlay"', '<div id="story-cinema"'), 'map markup should stay in sync while surrounding asset/transport differences remain');
-assert.equal(between(mainHtml, '  .city-work {', '  @media (max-width:600px)'), between(publicHtml, '  .city-work {', '  @media (max-width:600px)'), 'city-job and interaction styling should stay in sync between pages');
-assert.equal(between(mainHtml, '<section class="city-work"', '<div class="mbots">'), between(publicHtml, '<section class="city-work"', '<div class="mbots">'), 'city-job menu markup should stay in sync between pages');
 assert.match(gameSource, /function enterJail\(/, 'free-roam arrests should use the dedicated custody state');
 assert.match(gameSource, /function payBail\(/, 'a jailed player should be able to pay a server-validated release fee');
 assert.match(gameSource, /function robPlayer\(/, 'robbery should be resolved authoritatively by the simulation');
@@ -345,13 +262,7 @@ for (const html of [mainHtml, publicHtml]) {
   assert.match(html, /id="joinsub"/, 'the single Play button should explain automatic matchmaking');
   assert.match(html, /id="roomst"[^>]*aria-live="polite"/, 'matchmaking status should be announced to assistive technology');
   assert.doesNotMatch(html, /id="joincur"|id="artopts"|id="cityopts"|id="netmode"|id="botsel"|id="msize"|id="islsel"/, 'obsolete lobby choice controls should be removed');
-  assert.match(html, /2026\.12\.10b/, 'cache-busted game assets and the visible version should match S.VERSION');
-  assert.doesNotMatch(html, /2026\.12\.10a/, 'the prior page and asset cache key should be fully retired');
-  const assetVersions = [...html.matchAll(/(?:src|href)="[^"]+\?v=([^"]+)"/g)].map((match) => match[1]);
-  assert.ok(assetVersions.length >= 9 && assetVersions.every((version) => version === '2026.12.10b'),
-    'every versioned game asset should use the current cache-busting version');
-  assert.match(html, /<kbd>Shift<\/kbd><\/dt><dd>DRIVING ASSIST: centre on roads and auto-brake<\/dd>/,
-    'the full controls menu should explain the new keyboard assist');
+  assert.match(html, /2026\.12\.10a/, 'cache-busted game assets and the visible version should match S.VERSION');
   assert.match(html, /<div id="game-tools" hidden>/, 'map/zoom controls stay out of the start screen');
   assert.match(html, /#game-tools\[hidden\]\s*\{\s*display:\s*none\s*!important/);
   assert.match(html, /id="city-map-open"/);
@@ -382,14 +293,6 @@ for (const html of [mainHtml, publicHtml]) {
   assert.match(html, /id="city-map-menu-slot"/);
   assert.match(html, /id="nearby-table-slot"/);
   assert.match(html, /id="nearby-players-table"/);
-  assert.match(html, /<th>INTERACT<\/th>/, 'nearby players should have an interaction column');
-  assert.match(html, /<title>GT Rating<\/title>/, 'the page title should use the new GT Rating name');
-  assert.match(html, /class="logo"><span class="a">GT<\/span><span class="b">Rating<\/span>/, 'the start screen should show the renamed GT Rating logo');
-  assert.match(html, /id="city-job-hud" hidden aria-live="polite"/);
-  assert.match(html, /data-city-job="1"/);
-  assert.match(html, /data-city-job="2"/);
-  assert.match(html, /data-city-job="3"/);
-  assert.match(html, /id="ride-offer" hidden role="dialog"/);
   assert.match(html, /id="weapon-button"/);
   assert.match(html, /id="weapon-picker-list"/);
   assert.match(html, /id="chat-panel"/);
@@ -447,11 +350,8 @@ assert.match(clientSource, /for \(const shop of map\.shops \|\| \[\]\) \{\s*mark
 assert.match(clientSource, /label: tr\('CHOP SHOP'\), color: '#ff9255'/, 'chop-shop markers should have readable map callouts');
 assert.match(clientSource, /txt\(`\$\{tr\('FUEL'\)\} \$\{Math\.ceil\(fuel\)\}%`/, 'drivers should see their vehicle fuel level in the HUD');
 assert.match(clientSource, /const fuel = Number\.isFinite\(me\.car\[13\]\) \? me\.car\[13\] : S\.CAR_FUEL_MAX/, 'local car prediction should carry server fuel state');
-assert.match(clientSource, /spin, oil, fuel, steer, hp, dmgParts, drv: true/, 'prediction should use the received fuel, health, wheel damage, and steering');
+assert.match(clientSource, /spin, oil, fuel, steer, drv: true/, 'predicted vehicle physics should use the received fuel and steering state');
 assert.match(roomSource, /fuel = raw\[15\] === undefined \? S\.CAR_FUEL_MAX : dec\(raw\[15\]\) \/ 10/, 'room clients should decode vehicle fuel while older hosts default to full tanks');
-assert.match(roomSource, /if \(raw\.length > 15\) me\.car\[15\] = v\[15\] \/ 1000/, 'room clients should preserve actual vehicle health for damage-aware prediction');
-assert.match(roomSource, /if \(raw\.length > 16\) me\.car\[16\] = decodeCarDamage\(raw\[16\]\)/, 'room clients should preserve wheel damage for damage-aware prediction');
-assert.match(roomSource, /encodeCarDamage\(me\.car\[16\]\)/, 'room snapshots should pack personal damage without enlarging the text format excessively');
 assert.match(roomSource, /Math\.round\(\(me\.car\[13\] == null \? S\.CAR_FUEL_MAX : me\.car\[13\]\) \* 10\)/, 'room personal snapshots should preserve fuel across host handoffs');
 assert.match(clientSource, /case 'bu'/, 'server purchase results should be shown in the store panel');
 assert.match(clientSource, /e\.code === 'Tab'[\s\S]*storeOverlay\.querySelectorAll/, 'keyboard focus should remain trapped inside the store dialog');
@@ -472,7 +372,7 @@ assert.match(clientSource, /showAllLabels = cityMapZoom <= 1\.15/, 'dense store 
 assert.match(clientSource, /function drawRoadDetail\(/, 'roads should have small deterministic surface details');
 assert.match(clientSource, /S\.roadDetailAt\(map, tx, ty\)/, 'street dressing should be generated from the seeded tile without changing the world');
 assert.match(mapSource, /S\.roadSurfaceAt = /, 'street corridors should receive deterministic cosmetic road surfaces');
-assert.match(mapSource, /S\.MAP_VERSION = '2026\.12\.10b'/, 'structural map-generation changes should invalidate saves made from the prior layout');
+assert.match(mapSource, /S\.MAP_VERSION = '2026\.12\.10a'/, 'structural map-generation changes should invalidate saves made from the prior layout');
 assert.match(clientSource, /S\.roadSurfaceAt\(map, tx, ty\)/, 'the renderer should distinguish asphalt, worn streets, concrete, and bridge decks');
 assert.match(clientSource, /function buildVisibleChunks\(/, 'visible map chunks should rasterize progressively instead of blocking on first use');
 assert.match(clientSource, /MAP_BUILD_BUDGET_MS/, 'map chunk rasterization should be limited to a small per-frame budget');
@@ -531,11 +431,6 @@ assert.match(roomSource, /wallDamage: WorldTransfer\.decodeWallDamage\(h\.WD \|\
 assert.match(roomSource, /wallDamage: cr \? cr\.wallDamage : \[\]/, 'a new room host should restore wall damage before simulation starts');
 assert.match(roomSource, /row\.length > 9 \? \{ cash: row\[8\], home: row\[9\] \}/, 'host migration carries both the wallet and owned safehouse');
 assert.match(roomSource, /me\.cash \|\| 0, me\.interior == null \? -1 : me\.interior, me\.home == null \? -1 : me\.home/, 'room snapshots serialize the wallet, current interior, and home ownership');
-assert.match(roomSource, /me\.job \? me\.job\.type \|\| 0 : 0, me\.job \? \(me\.job\.x \|\| 0\) \* 8/, 'room snapshots serialize the active city job for host-migrated players');
-assert.match(roomSource, /if \(b\.length > 33 && b\[33\] > 0\) me\.job = \{ type: b\[33\]/, 'room clients decode the active job and its objective');
-assert.match(roomSource, /extendedActions\.push\(\{ seq: \+\+xseq, command: encodeURIComponent\(action\) \}\)/, 'the room relay transports multi-character job and ride actions');
-assert.match(roomSource, /decodeURIComponent\(commands\[j\]\)/, 'the room host restores the original extended action command');
-assert.match(clientSource, /case 'jw':[\s\S]*case 'ri':[\s\S]*case 'hi':/, 'the client handles job, ride-request, and social-action event streams');
 assert.match(roomSource, /if \(b\.length > 28\) me\.cash = b\[28\]/, 'room clients decode the transferred wallet');
 assert.match(roomSource, /if \(b\.length > 29\) me\.interior = b\[29\]/, 'room clients decode interior state');
 assert.match(engineBootstrapSource, /host\.hasAttribute\('data-engine-badge-disabled'\)\) continue/, 'the shared bootstrap must not mount a disabled RatCore badge');

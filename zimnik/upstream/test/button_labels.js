@@ -108,7 +108,7 @@ const sleepFrame = page => page.evaluate(() => new Promise(resolve => requestAni
       await page.evaluate(() => __game.openJobs());
       await audit(locale, 'jobs');
       await page.evaluate(() => {
-        __z.start({ truck: 'cc', job: 'pulp', to: 'mill', manualForks: true });
+        __z.start({ truck: 'cc', job: 'pulp', to: 'mill' });
         if (__game.trip.pending) __game.hud.showFork(__game.junctionCard(__game.trip.pending));
       });
       await audit(locale, 'drive');

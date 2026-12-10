@@ -63,19 +63,6 @@
 
   // ================================================================ lobby
   const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
-  function persistentPlayerId() {
-    const key = 'cc_player_identity', valid = (value) => typeof value === 'string' && /^[a-f0-9]{32}$/.test(value);
-    const saved = store.get(key);
-    if (valid(saved)) return saved;
-    try {
-      const bytes = new Uint8Array(16);
-      window.crypto.getRandomValues(bytes);
-      const id = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
-      store.set(key, id);
-      return store.get(key) === id ? id : null;
-    } catch { return null; }
-  }
-  const playerIdentity = persistentPlayerId();
   const tr = (s, vars) => window.CC_I18N ? window.CC_I18N.t(s, vars) : String(s);
   const localizedText = (s) => window.CC_I18N ? window.CC_I18N.text(s) : String(s);
   const telegramLaunchParams = new URLSearchParams(location.hash.slice(1));
@@ -207,7 +194,6 @@
   let cityMapOpen = false;
   const roster = new Map();
   const scores = new Map();
-  let ridePendingId = 0, ridePrompt = null, cityJobNotice = '', cityJobNoticeUntil = 0;
   let snaps = [], clockOff = null, me = null, storyState = null, game = { st: 'play', tl: 0, tm: 0, fl: 0, win: 0, md: 'free-roam' };
   let seq = 0, pending = [], outbox = [], ping = 0;
   let pred = { mode: 'none' };
@@ -420,44 +406,36 @@
     const onClose = (why) => { document.getElementById('msgt').textContent = localizedText(why || 'DISCONNECTED'); document.getElementById('msg').style.display = 'flex'; };
     if (window.CC_TRANSPORT) {
       // in-page transport (solo game or shared room), supplied by the page
-      net = window.CC_TRANSPORT({ name, color: myColor, identity: playerIdentity, onMsg, onClose });
+      net = window.CC_TRANSPORT({ name, color: myColor, onMsg, onClose });
       INTERP = net.interp || INTERP;
     } else {
       // A dropped connection reconnects by itself a few times before it gives up and shows the button. You come back
       // into the same city as a new arrival (your score starts again); if the server itself restarted, it's a new city.
-      let ws = null, tries = 0, everOpen = false, retryTimer = null, stopped = false;
+      let ws = null, tries = 0, everOpen = false;
       const url = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + location.pathname.replace(/[^/]*$/, '');
       const msgEl = document.getElementById('msg'), msgT = document.getElementById('msgt');
       const open = () => {
-        if (stopped) return;
-        retryTimer = null;
         ws = new WebSocket(url);
         ws.onopen = () => {
-          if (stopped) { ws.close(1000, 'quit'); return; }
           if (everOpen) { lowMsg = { txt: 'RECONNECTED', t: 2.5 }; }
           everOpen = true; tries = 0; msgEl.style.display = 'none';
-          ws.send(JSON.stringify({ t: 'j', n: name, c: myColor, identity: playerIdentity, o: srvOpt, l: lobbyId, defaultCity: true, tn: /[?&]testntfy\b/.test(location.search) ? 1 : 0, tz: (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return ''; } })() }));
+          ws.send(JSON.stringify({ t: 'j', n: name, c: myColor, o: srvOpt, l: lobbyId, defaultCity: true, tn: /[?&]testntfy\b/.test(location.search) ? 1 : 0, tz: (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return ''; } })() }));
         };
         ws.onmessage = (e) => onMsg(JSON.parse(e.data));
         ws.onclose = (e) => {
           // 1006: the line just dropped (network, Wi-Fi, a proxy timing out); 1001/1012: the server went down or restarted
           const why = e.code === 4000 ? tr('GAME UPDATED') : e.code === 1001 || e.code === 1012 ? tr('SERVER RESTARTED') : tr('CONNECTION LOST');
           console.warn('[RoxTown] connection closed', e.code, e.reason || '');
-          if (stopped) return;
           if (tries < 6) {
             const wait = [500, 1000, 2000, 3000, 5000, 8000][tries++];
             msgT.textContent = tr('{reason} · RECONNECTING…', { reason: why }); msgEl.style.display = 'flex'; msgEl.classList.add('soft');
-            retryTimer = setTimeout(open, wait);
+            setTimeout(open, wait);
           } else { msgEl.classList.remove('soft'); onClose(tr('DISCONNECTED ({code})', { code: e.code })); }
         };
       };
       open();
-      net = { send: (o) => { if (!stopped && ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }, ok: () => !stopped && ws && ws.readyState === 1, interp: 90, minInterp: 70, // buffer adapts to each player's connection
-        leave: () => {
-          stopped = true;
-          if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
-          try { if (ws) { ws.onclose = null; if (ws.readyState === 1) ws.send(JSON.stringify({ t: 'q' })); ws.close(1000, 'quit'); } } catch {}
-        } };
+      net = { send: (o) => ws.send(JSON.stringify(o)), ok: () => ws && ws.readyState === 1, interp: 90, minInterp: 70, // buffer adapts to each player's connection
+        leave: () => { try { ws.onclose = null; if (ws.readyState === 1) ws.send(JSON.stringify({ t: 'q' })); ws.close(1000, 'quit'); } catch {} } };
     }
   }
   const sendNet = (o) => { if (net && net.ok()) net.send(o); };
@@ -514,8 +492,7 @@
       versionWarn(m.v);
       snaps = []; clockOff = null; pending = []; outbox = []; onSnap.n = 0; pred = { mode: 'none' }; me = null; storyState = null; autoSkipSent = false; deathCam = null;
       syncStoryUI();
-      scores.clear(); ridePendingId = 0; ridePrompt = null; cityJobNotice = ''; cityJobNoticeUntil = 0; feed.length = 0;
-      syncRideUI(); syncCityJobUI();
+      scores.clear(); feed.length = 0;
       fight.pred = fight.pv = fight.last = null; fight.id = 0;
       pkAnim = [];
       carDamageStages.clear(); carFxStages.clear(); wallDamage.clear(); wallFxStages.clear(); repairFlashes.clear();
@@ -568,7 +545,7 @@
     snaps.push(s);
     if (snaps.length > 40) snaps.shift();
     if (s.sb) for (const r of s.sb) scores.set(r[0], r);
-    game = s.g; pkActive = s.pk; me = s.me; syncStolenVehiclePointer(); syncStoryUI(); brawlParse(s.g); syncStoreInteriorUI(); syncJailUI(); syncCityJobUI(); syncRideUI();
+    game = s.g; pkActive = s.pk; me = s.me; syncStoryUI(); brawlParse(s.g); syncStoreInteriorUI(); syncJailUI();
     // in a car fist fight? then the fight screen takes over (and there's nothing to predict)
     const myDu = myId && s.g.du ? s.g.du.find((r) => r[1] === myId || r[2] === myId) : null;
     for (const r of s.P) if (r[6]) lastCar.set(r[0], r[6]);
@@ -588,9 +565,7 @@
       const [x, y, a, vx, vy, spin, oil, t, up, z, vz, hm] = me.car;
       const fuel = Number.isFinite(me.car[13]) ? me.car[13] : S.CAR_FUEL_MAX;
       const steer = Number.isFinite(me.car[14]) ? me.car[14] : 0;
-      const hp = Number.isFinite(me.car[15]) ? me.car[15] : S.carStats({ t, up: up || 0 }).hp;
-      const dmgParts = Array.isArray(me.car[16]) ? me.car[16].slice() : [];
-      const fresh = { t, up: up || 0, x, y, a, vx, vy, spin, oil, fuel, steer, hp, dmgParts, drv: true, dead: false, z: z || 0, vz: vz || 0, hm: hm || 0 };
+      const fresh = { t, up: up || 0, x, y, a, vx, vy, spin, oil, fuel, steer, drv: true, dead: false, z: z || 0, vz: vz || 0, hm: hm || 0 };
       for (const i of pending) {
         if (i.j && !S.carAir(map, fresh)) { fresh.vz = S.CAR_JUMP; fresh.z += 0.01; } // a car jump you pressed that the game hasn't seen yet
         S.stepCar(map, fresh, i.k, DT); pushOffCars(fresh, row[6], s);
@@ -598,11 +573,6 @@
       if (pred.mode === 'car' && pred.id === row[6]) { off.x += pred.c.x - fresh.x; off.y += pred.c.y - fresh.y; off.a += S.angDiff(pred.c.a, fresh.a); }
       else { off.x = off.y = off.a = 0; }
       pred = { mode: 'car', id: row[6], c: fresh };
-    } else if ((row[5] & 64) && row[6] && me.ped) {
-      const [x, y, a, kx, ky, z, vz, jvx, jvy, gz, sl, nj, ch] = me.ped;
-      const fresh = { x, y, a, kx, ky, z: z || 0, vz: vz || 0, jvx: jvx || 0, jvy: jvy || 0, gz: gz || 0, sl: sl || 0, mv: 0, nj: nj || 0, ch: ch || 0 };
-      off.x = off.y = off.a = 0;
-      pred = { mode: 'passenger', id: row[6], p: fresh };
     } else if (me.ped) {
       const [x, y, a, kx, ky, z, vz, jvx, jvy, gz, sl, nj, ch] = me.ped;
       const fresh = { x, y, a, kx, ky, z: z || 0, vz: vz || 0, jvx: jvx || 0, jvy: jvy || 0, gz: gz || 0, sl: sl || 0, mv: 0, nj: nj || 0, ch: ch || 0 };
@@ -669,13 +639,13 @@
         let res = t.trim();
         if (res === 'failed') { // the relay couldn't get through to ntfy: send it from this browser instead
           const d = await fetch('https://ntfy.sh/roxtown-carnage', { method: 'POST', body: who() + " wants a game. Who's in? Come play!",
-            headers: { Title: 'RoxTown Carnage - anyone up for a game?', Tags: 'bell,video_game', Priority: 'high', Click: 'https://m98978672-boop.github.io/games/roxtown/' } }).catch(() => null);
+            headers: { Title: 'RoxTown Carnage - anyone up for a game?', Tags: 'bell,video_game', Priority: 'high', Click: 'https://roxproductions.se/games/crosstown/' } }).catch(() => null);
           res = d && d.ok ? 'sent' : 'failed';
         }
         if (res === 'sent') showTip('<b>🔔 Alert sent!</b> Everyone following roxtown-carnage just got a ping. Jump in and wait for them.', 4000);
         else if (res === 'failed') showTip("<b>Couldn't reach ntfy just now.</b> Try again in a minute.", 4000);
         else showTip('<b>Someone just rang the bell.</b> One alert every 2 minutes: try again in a moment.', 3500);
-      } catch (e) { showTip("<b>Couldn't send the alert from here.</b> Try again from the published RoxTown page.", 4000); }
+      } catch (e) { showTip("<b>Couldn't send the alert from here.</b> Try from roxproductions.se/games/crosstown.", 4000); }
       busy = false;
     });
   })();
@@ -719,7 +689,7 @@
   // the touch joystick: which way it's pushed (screen = world: up is north) and how far (0..1)
   const stick = { on: false, a: 0, m: 0 };
   // turn the stick into keys. On foot: walk that way (8 directions). In a vehicle: steer towards where it points and
-  // drive, or back up if it points behind you. Holding TURRET (tank, boat, fire truck): it aims the gun instead.
+  // drive, or back up if it points behind you. Holding TURRET (tank, boat): it aims the gun instead.
   function stickKeys() {
     if (!stick.on || stick.m < 0.28) return 0;
     let k = 0;
@@ -743,7 +713,7 @@
   const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
   const KEYMAP = {
     ArrowUp: K.UP, ArrowDown: K.DOWN, ArrowLeft: K.LEFT, ArrowRight: K.RIGHT,
-    ControlLeft: K.FIRE, ControlRight: K.FIRE, Space: K.HAND, Tab: K.TUR, ShiftLeft: K.ASSIST, ShiftRight: K.ASSIST,
+    ControlLeft: K.FIRE, ControlRight: K.FIRE, Space: K.HAND, Tab: K.TUR,
   };
   if (IS_MAC) { KEYMAP.AltLeft = K.FIRE; KEYMAP.AltRight = K.FIRE; }
   const keysEl = document.querySelector('.keys');
@@ -1058,12 +1028,6 @@
   const cityMapMenuSlot = document.getElementById('city-map-menu-slot');
   const cityMapPlayersView = document.getElementById('city-map-players-view');
   const nearbyEmpty = document.getElementById('nearby-empty');
-  const cityJobHud = document.getElementById('city-job-hud'), cityJobHudTitle = document.getElementById('city-job-hud-title');
-  const cityJobHudCopy = document.getElementById('city-job-hud-copy'), cityJobHudCancel = document.getElementById('city-job-hud-cancel');
-  const cityJobMenuStatus = document.getElementById('city-job-menu-status');
-  const rideOffer = document.getElementById('ride-offer'), rideOfferCopy = document.getElementById('ride-offer-copy');
-  const rideOfferAccept = document.getElementById('ride-offer-accept'), rideOfferDecline = document.getElementById('ride-offer-decline');
-  const cityJobButtons = [...document.querySelectorAll('[data-city-job]')];
   if (menuEl && cityMapMenuSlot) { cityMapMenuSlot.appendChild(menuEl); menuEl.hidden = true; }
   let menuOpen = false, restartArm = 0;
   const TOD_NAMES = { day: 'DAY', night: 'NIGHT', cycle: 'DAY + NIGHT' };
@@ -1079,74 +1043,6 @@
     } else if (cityMapOpen) setCityMap(false);
     else { menuOpen = false; if (menuEl) menuEl.hidden = true; if (cityMapMenuSlot) cityMapMenuSlot.hidden = true; }
   }
-  const CITY_JOB_LABELS = { 1: 'COURIER RUN', 2: 'TAXI DRIVER', 3: 'ROADSIDE MECHANIC' };
-  const CITY_JOB_REWARDS = { 1: 350, 2: 500, 3: 600 };
-  function announceCityJob(message) {
-    cityJobNotice = message; cityJobNoticeUntil = performance.now() + 4200; syncCityJobUI();
-    setTimeout(() => { if (performance.now() >= cityJobNoticeUntil) { cityJobNotice = ''; syncCityJobUI(); } }, 4300);
-  }
-  function syncCityJobUI() {
-    const job = me && me.job, ownRow = snaps.length && snaps[snaps.length - 1].Pm ? snaps[snaps.length - 1].Pm.get(myId) : null;
-    const riding = rowIsPassenger(ownRow);
-    const outsideInterior = !!me && (me.interior == null || me.interior < 0);
-    const canWork = !!(joined && game.md === 'free-roam' && me && me.al && !me.jail && outsideInterior && !riding
-      && (me.story == null || me.story.phase === 'free-roam'));
-    if (cityJobHud) cityJobHud.hidden = !job || !joined || !me || !me.al;
-    if (job) {
-      const label = tr(CITY_JOB_LABELS[job.type] || 'CITY JOB');
-      const passenger = rowIsPassenger(ownRow);
-      const objective = job.type === 2 && job.waiting ? tr('WAITING FOR A PASSENGER')
-        : job.type === 1 ? tr('DELIVER THE PACKAGE')
-          : job.type === 2 ? tr(passenger ? 'RIDE TO THE DROP-OFF' : 'DRIVE YOUR PASSENGER TO THE DROP-OFF')
-            : tr('REACH THE SERVICE POINT');
-      let distance = '';
-      const pos = myPos();
-      if (!job.waiting && pos && Number.isFinite(job.x) && Number.isFinite(job.y) && (job.x || job.y)) {
-        const meters = Math.max(1, Math.round(Math.hypot(job.x - pos.x, job.y - pos.y) / S.WORLD_UNITS_PER_METER));
-        distance = ` · ${meters} m`;
-      }
-      if (cityJobHudTitle) cityJobHudTitle.textContent = label;
-      if (cityJobHudCopy) cityJobHudCopy.textContent = `${objective} · ${storeCashText(job.reward || CITY_JOB_REWARDS[job.type] || 0)}${distance}`;
-      if (cityJobHudCancel) cityJobHudCancel.setAttribute('aria-label', tr('CANCEL ACTIVE SHIFT'));
-      if (cityJobMenuStatus) cityJobMenuStatus.textContent = `${tr('ACTIVE SHIFT')}: ${label} · ${storeCashText(job.reward || CITY_JOB_REWARDS[job.type] || 0)}${distance}`;
-    } else if (cityJobMenuStatus) {
-      cityJobMenuStatus.textContent = cityJobNotice && performance.now() < cityJobNoticeUntil
-        ? cityJobNotice
-        : tr(game.md === 'free-roam' ? 'Choose a shift to earn cash. Taxi and roadside jobs need a car.' : 'City jobs are available in free roam.');
-    }
-    const carType = me && me.car ? me.car[7] : -1;
-    const taxiSeats = [1, 1, 3, 3, 2, 2, 3, 1, 3, 0, 0, 1, 2][carType] || 0;
-    for (const button of cityJobButtons) {
-      const type = Number(button.dataset.cityJob) | 0, active = !!(job && job.type === type);
-      const needsCar = type === 2 || type === 3;
-      const canDriveJob = !needsCar || (!!me && !!me.car && carType !== S.HELI && !(type === 2 && !taxiSeats) && !(type === 3 && carType === S.BOAT));
-      button.textContent = active ? `${tr('END SHIFT')} · ${tr(CITY_JOB_LABELS[type])}`
-        : `${tr(CITY_JOB_LABELS[type])} · ${storeCashText(CITY_JOB_REWARDS[type] || 0)}`;
-      button.disabled = active ? !joined || !me || !me.al : !canWork || !!job || !canDriveJob;
-      button.setAttribute('aria-pressed', String(active));
-    }
-  }
-  function syncRideUI() {
-    if (ridePrompt && performance.now() >= ridePrompt.until) ridePrompt = null;
-    if (rideOffer) rideOffer.hidden = !ridePrompt || !joined || !me || !me.al;
-    if (ridePrompt && rideOfferCopy) {
-      const info = roster.get(ridePrompt.from) || { name: tr('A player') };
-      rideOfferCopy.textContent = tr('{name} is asking to ride with you.', { name: info.name });
-    }
-  }
-  for (const button of cityJobButtons) button.addEventListener('click', () => {
-    const type = Number(button.dataset.cityJob) | 0;
-    if (type) act(`job:${type}`);
-  });
-  if (cityJobHudCancel) cityJobHudCancel.addEventListener('click', () => { if (me && me.job) act(`job:${me.job.type}`); });
-  if (rideOfferAccept) rideOfferAccept.addEventListener('click', () => {
-    if (!ridePrompt) return;
-    act(`ride-answer:${ridePrompt.from}:1`); ridePrompt = null; syncRideUI();
-  });
-  if (rideOfferDecline) rideOfferDecline.addEventListener('click', () => {
-    if (!ridePrompt) return;
-    act(`ride-answer:${ridePrompt.from}:0`); ridePrompt = null; syncRideUI();
-  });
   const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   function refreshMenu() {
     if (!menuOpen) return;
@@ -1179,7 +1075,6 @@
       storyButton.textContent = tr(status === 'active' ? 'STORY MISSION ACTIVE' : status === 'complete' ? 'NEXT STORY MISSION' : 'START STORY MISSION');
       storyButton.disabled = status === 'active';
     }
-    syncCityJobUI();
     refreshScoreboard();
   }
   function refreshScoreboard() {
@@ -1212,33 +1107,14 @@
     const visible = nearby.slice(0, 16), others = visible.filter((r) => r.id !== myId);
     if (nearbyEmpty) nearbyEmpty.hidden = others.length > 0;
     const top = visible.length ? Math.max(...visible.map((r) => r.s[1] || 0)) : 0;
-    const ownCar = !!(ownRow && ownRow[6]);
     body.innerHTML = visible.map((r) => {
       const isMe = r.id === myId, distance = isMe ? '—' : `${Math.max(1, Math.round(r.distance / S.WORLD_UNITS_PER_METER))} m`;
       const name = `${esc(r.name)}${isMe ? ' <span class="bot">(' + esc(tr('YOU')) + ')</span>' : ''}`;
       const pingValue = r.bot ? '<span class="bot">' + esc(tr('BOT')) + '</span>' : isMe ? Math.round(ping) : r.s[4] || '-';
-      const row = rows.find((entry) => entry[0] === r.id), targetCar = !!(row && row[6] && !(row[5] & 64));
-      const actions = isMe || r.bot ? '' : `<span class="nearby-actions">` +
-        `<button type="button" data-player-action="wave" data-player-id="${r.id}">${esc(tr('WAVE'))}</button>` +
-        `${!ownCar && row && !row[6] && r.distance < 64 ? `<button type="button" data-player-action="highfive" data-player-id="${r.id}">${esc(tr('HIGH-FIVE'))}</button>` : ''}` +
-        `${targetCar && !ownCar && !rowIsPassenger(ownRow) && r.distance < 280 ? `<button type="button" data-player-action="ride" data-player-id="${r.id}" ${ridePendingId === r.id ? 'disabled' : ''}>${esc(tr(ridePendingId === r.id ? 'REQUEST SENT' : 'RIDE'))}</button>` : ''}` +
-        `${r.distance < 900 ? `<button type="button" data-player-action="fight" data-player-id="${r.id}">${esc(tr('CHALLENGE'))}</button>` : ''}</span>`;
       return `<tr class="${isMe ? 'me' : ''}"><td class="sw"><i style="background:${esc(r.color)}"></i></td><td>${name}</td>` +
-        `<td>${distance}</td><td class="${r.s[1] === top && top > 0 ? 'lead' : ''}">${r.s[1]}</td><td>${r.s[2]}</td><td>${pingValue}</td><td>${actions}</td></tr>`;
+        `<td>${distance}</td><td class="${r.s[1] === top && top > 0 ? 'lead' : ''}">${r.s[1]}</td><td>${r.s[2]}</td><td>${pingValue}</td></tr>`;
     }).join('');
   }
-  function rowIsPassenger(row) { return !!(row && (row[5] & 64)); }
-  const nearbyPlayersTable = document.getElementById('nearby-players-table');
-  if (nearbyPlayersTable) nearbyPlayersTable.addEventListener('click', (event) => {
-    const button = event.target.closest('[data-player-action]');
-    if (!button || !nearbyPlayersTable.contains(button) || button.disabled) return;
-    const id = Number(button.dataset.playerId) | 0;
-    if (!id || id === myId) return;
-    if (button.dataset.playerAction === 'wave') act(`wave:${id}`);
-    else if (button.dataset.playerAction === 'highfive') act(`highfive:${id}`);
-    else if (button.dataset.playerAction === 'ride') { ridePendingId = id; act(`ride:${id}`); refreshNearbyPlayers(); }
-    else if (button.dataset.playerAction === 'fight') act(`fight:${id}`);
-  });
   // bots, from the menu: how many and how good, for everyone in the city (sent as one-step changes)
   let skillDrag = 0;
   function paintBots() {
@@ -1257,7 +1133,7 @@
     game.bs = want; skillDrag = performance.now() + 800; paintBots();
   };
   setInterval(refreshMenu, 250);
-  window.CC_REFRESH_UI = () => { if (window.CC_I18N) window.CC_I18N.apply(document); refreshMenu(); syncCityJobUI(); syncRideUI(); syncStoryUI(); syncJailUI(); storyCaptionIndex = -1; animateStory(); syncFullscreenUI(); if (window.CC_LOBBY_REFRESH) window.CC_LOBBY_REFRESH(); gfxUI(); };
+  window.CC_REFRESH_UI = () => { if (window.CC_I18N) window.CC_I18N.apply(document); refreshMenu(); syncStoryUI(); syncJailUI(); storyCaptionIndex = -1; animateStory(); syncFullscreenUI(); if (window.CC_LOBBY_REFRESH) window.CC_LOBBY_REFRESH(); gfxUI(); };
   addEventListener('cc-language-change', () => window.CC_REFRESH_UI());
   $m('mSound').onclick = () => { Audio.toggle(); refreshMenu(); };
   $m('mVoiceLang').onclick = () => { Audio.setVoiceLanguage(Audio.voiceLanguage() === 'ru' ? 'en' : 'ru'); refreshMenu(); };
@@ -1328,7 +1204,6 @@
     else if (inFight()) bits.push('in a one-on-one fight');
     else if (myBrawl) bits.push('in a street brawl (' + myBrawl.m.size + ' fighters)');
     else if (pred.mode === 'car') { const C = S.CARS[pred.c.t]; bits.push('driving ' + (C && C.name ? C.name : 'vehicle ' + pred.c.t)); }
-    else if (pred.mode === 'passenger') bits.push('riding with another player');
     else if (pred.mode === 'ped') bits.push('on foot');
     try { if (me && myRace()) bits.push('in a race'); } catch {}
     try { bits.push((game && game.P ? game.P.length : '?') + ' people in the city'); } catch {}
@@ -1353,7 +1228,6 @@
     if (dd > b.r - 8) { p.x = b.x + (dx / dd) * (b.r - 8); p.y = b.y + (dy / dd) * (b.r - 8); }
   }
   function readKeys() {
-    syncTouchDriveControl();
     if (document.activeElement === chatEl || menuOpen || cityMapOpen || (weaponPickerOpen && !inFight() && !inBrawl()) || (chatPanelEl && !chatPanelEl.hidden) || offer) return 0; // keep inputs and overlays from leaking movement into the city
     if (inFight()) {
       let k = 0;
@@ -1381,13 +1255,6 @@
   const fightBtns = [], streetBtns = [];
   const touchButtons = Object.create(null);
   let touchFightMode = false, relayoutTouch = null, touchUi = false, touchControlsTopCss = 0, touchStickTopCss = 0;
-  function syncTouchDriveControl() {
-    const button = touchButtons.TURRET;
-    if (!button) return;
-    const label = pred.mode === 'car' && S.canDriveAssist(pred.c) ? 'ASSIST' : 'TURRET';
-    const text = window.CC_I18N ? window.CC_I18N.t(label) : label;
-    if (button.textContent !== text) button.textContent = text;
-  }
   function setupTouch() {
     const el = document.getElementById('touch');
     touchUi = true;
@@ -1433,9 +1300,7 @@
     mk('X', { right: '88px', bottom: '170px', width: '48px', height: '48px' }, () => act('n'));
     mk('HORN', { right: '146px', bottom: '170px', width: '56px', height: '48px', fontSize: '12px' }, () => act('h'));
     mk('ROB', { right: '208px', bottom: '96px', width: '56px', height: '48px', fontSize: '12px' }, () => act('v'));
-    mk('TURRET', { right: '208px', bottom: '22px', width: '64px', height: '48px', borderRadius: '10px', fontSize: '12px' },
-      () => touchKeys.add(pred.mode === 'car' && S.canDriveAssist(pred.c) ? K.ASSIST : K.TUR),
-      () => { touchKeys.delete(K.TUR); touchKeys.delete(K.ASSIST); }); // context-sensitive hold: lane assist on road cars, turret on special vehicles
+    mk('TURRET', { right: '208px', bottom: '22px', width: '64px', height: '48px', borderRadius: '10px', fontSize: '12px' }, ...hold(K.TUR)); // hold: the stick aims the tank's or boat's gun
     // in a fist fight: four attack buttons instead (punches on top, kicks below, light on the left)
     const fb = { width: '72px', height: '72px', fontSize: '15px' };
     mk('LP', { right: '104px', bottom: '118px', ...fb }, ...hold(S.Fight.LP), true);
@@ -2247,7 +2112,7 @@
     const glass = wreck ? '#151515' : '#1c2938';
     const R = S.rng(key);
     if (C.kind === 'tank' || C.kind === 'boat') { drawSpecialSprite(g, C, hl, hw, L, Wd, body, dark, light, glass, wreck, R); carCache.set(key, c); return c; }
-    const k0 = C.kind, boxy = k0 === 'bus' || k0 === 'van' || k0 === 'repairvan' || k0 === 'firetruck' || k0 === 'towtruck' || k0 === 'offroad';
+    const k0 = C.kind, boxy = k0 === 'bus' || k0 === 'van' || k0 === 'repairvan' || k0 === 'firetruck' || k0 === 'towtruck';
     // the body's outline: cars are rounded off at the nose and tail; the bus, van and fire engine stay boxy
     const outline = () => {
       if (boxy) { rr(g, -hl, -hw, L, Wd, 3); return; }
@@ -2293,47 +2158,7 @@
       g.fillStyle = body; g.fillRect(f0 - 1, -hw - 1.5, 2, 2); g.fillRect(f0 - 1, hw - 0.5, 2, 2);
     };
     const k = C.kind;
-    if (k === 'rally') {
-      cabin(L * 0.08, L * 0.22, -L * 0.12, -L * 0.21, light);
-      g.fillStyle = wreck ? '#171717' : '#ece9df';
-      g.fillRect(-hl + 3, -hw + 3, L - 6, 2.1); g.fillRect(-hl + 3, hw - 5.1, L - 6, 2.1);
-      g.fillStyle = dark; g.fillRect(hl - 12, -hw + 5, 5, 2); g.fillRect(hl - 12, hw - 7, 5, 2); // bonnet vents
-      if (!wreck) {
-        g.fillStyle = '#202329'; g.fillRect(-hl + 3, -hw + 1, 4, Wd - 2); // compact rear spoiler
-        g.fillStyle = '#f8f4e8'; g.beginPath(); g.arc(-L * 0.025, 0, 3.7, 0, 7); g.fill();
-        g.fillStyle = '#26364a'; g.font = 'bold 4px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('R', -L * 0.025, 0.2);
-      }
-    } else if (k === 'hyper') {
-      cabin(L * 0.16, L * 0.31, L * 0.015, -L * 0.13, light);
-      g.fillStyle = dark; g.fillRect(-hl + 3, -hw + 3, 6, Wd - 6); // vented mid-engine tail
-      if (!wreck) {
-        g.fillStyle = '#edf0ec'; g.fillRect(-hl + 8, -3.6, L - 16, 1.5); g.fillRect(-hl + 8, 2.1, L - 16, 1.5);
-        g.fillStyle = '#22252a'; g.fillRect(-hl + 2, -hw - 1, 7, Wd + 2); // wide rear wing
-        g.fillRect(hl - 2, -hw - 1, 4, Wd + 2); // low front splitter
-      }
-    } else if (k === 'classic') {
-      quad([L * 0.37, -hw + 3, L * 0.37, hw - 3, L * 0.25, hw - 2, L * 0.25, -hw + 2], glass); // short windscreen
-      g.fillStyle = shade(body, -0.42); rr(g, -L * 0.16, -hw + 3, L * 0.42, Wd - 6, 3); g.fill(); // open cockpit
-      g.fillStyle = wreck ? '#111' : '#273544'; rr(g, -L * 0.13, -hw + 4, L * 0.36, Wd - 8, 2); g.fill();
-      g.fillStyle = wreck ? '#292725' : '#56504a'; rr(g, -L * 0.08, -hw + 5, L * 0.13, Wd - 10, 2); g.fill(); // two low seats
-      g.fillStyle = wreck ? '#292725' : '#56504a'; rr(g, L * 0.07, -hw + 5, L * 0.13, Wd - 10, 2); g.fill();
-      g.strokeStyle = wreck ? '#222' : '#d5d0c3'; g.lineWidth = 1.3; g.beginPath(); g.moveTo(-L * 0.16, -hw + 3); g.lineTo(-L * 0.16, hw - 3); g.stroke(); // chrome roll hoop
-      if (!wreck) {
-        g.fillStyle = '#f4eee1'; g.beginPath(); g.arc(hl - 7, -hw + 5, 2.3, 0, 7); g.arc(hl - 7, hw - 5, 2.3, 0, 7); g.fill();
-        g.fillStyle = dark; g.fillRect(-hl + 2, -2, 7, 4); // exposed rear spare / luggage rail
-      }
-    } else if (k === 'offroad') {
-      cabin(L * 0.2, L * 0.36, L * 0.06, -L * 0.035, light);
-      g.fillStyle = dark;
-      for (const side of [-1, 1]) g.fillRect(-hl + 7, side * (hw - 2.5) - 2, L - 14, 5); // pronounced wheel-arch flares
-      if (!wreck) {
-        g.fillStyle = '#21262b'; rr(g, -L * 0.12, -hw + 4, L * 0.26, Wd - 8, 2); g.fill(); // roof rack
-        g.strokeStyle = '#25292c'; g.lineWidth = 1.8; g.strokeRect(-L * 0.14, -hw + 5, L * 0.3, Wd - 10);
-        g.fillStyle = '#25292c'; g.beginPath(); g.arc(-hl + 9, 0, 4.5, 0, 7); g.fill();
-        g.fillStyle = '#788087'; g.beginPath(); g.arc(-hl + 9, 0, 2.1, 0, 7); g.fill(); // rear-mounted spare
-        g.fillStyle = '#25292c'; g.strokeStyle = '#111'; g.lineWidth = 1.5; g.strokeRect(hl - 3, -hw - 1, 6, Wd + 2); // bull bar
-      }
-    } else if (k === 'car' || k === 'taxi' || k === 'muscle' || k === 'police') {
+    if (k === 'car' || k === 'taxi' || k === 'muscle' || k === 'police') {
       if (k === 'police' && !wreck) { g.fillStyle = '#16181c'; g.fillRect(L * 0.24, -hw + 1, hl - L * 0.24 - 1, Wd - 2); g.fillRect(-hl + 1, -hw + 1, hl * 0.4, Wd - 2); }
       cabin(L * 0.1, L * 0.24, -L * 0.2, -L * 0.3, light);
       if (k === 'police' && !wreck) {
@@ -2941,7 +2766,7 @@
   }
   function myPos() {
     if (pred.mode === 'car') return { x: pred.c.x + off.x, y: pred.c.y + off.y };
-    if (pred.mode === 'ped' || pred.mode === 'passenger') return { x: pred.p.x + off.x, y: pred.p.y + off.y };
+    if (pred.mode === 'ped') return { x: pred.p.x + off.x, y: pred.p.y + off.y };
     return null;
   }
   // everyone's place: laps done, checkpoints done, then who's closer to their next one
@@ -3200,64 +3025,6 @@
   function carPos(s, id) { const r = s.Cm.get(id); return r ? [r[3], r[4]] : null; }
   function handleEvent(e, s) {
     switch (e[0]) {
-      case 'jw': {
-        const [, id, type, status, amount, x, y, partner] = e;
-        if (id === myId && me) {
-          if (status === 0) me.job = { type, x: x || 0, y: y || 0, reward: amount || CITY_JOB_REWARDS[type] || 0, partner: partner || 0, waiting: type === 2, remaining: 0 };
-          else if (status === 4) me.job = { ...(me.job || {}), type, x: x || 0, y: y || 0, reward: amount || 0, partner: partner || 0, waiting: false };
-          else if (status === 1 || status === 2 || (status === 3 && (!me.job || me.job.type === type))) me.job = null;
-        }
-        if (id === myId) {
-          if (status === 0) announceCityJob(tr(type === 2 ? 'TAXI SHIFT ACTIVE · FIND A PASSENGER' : 'SHIFT STARTED · FOLLOW THE CITY MAP TARGET'));
-          else if (status === 4) announceCityJob(tr('PASSENGER JOINED · DRIVE TO THE DROP-OFF'));
-          else if (status === 1) announceCityJob(tr('SHIFT COMPLETE · +₽{amount}', { amount: Number(amount || 0).toLocaleString() }));
-          else if (status === 2) announceCityJob(tr('SHIFT CANCELLED'));
-          else if (status === 3) lowMsg = { txt: tr('CANNOT START THAT SHIFT · CHECK THE REQUIREMENTS'), t: 2.4 };
-        }
-        syncCityJobUI();
-        if (cityMapOpen && cityMapTab === 'map') drawCityMap();
-        break;
-      }
-      case 'ri': {
-        const [, from, driver, status] = e;
-        if (status === 0 && driver === myId) {
-          ridePrompt = { from, until: performance.now() + 14000 }; syncRideUI(); Audio.play('ding');
-        } else if (status !== 0 && driver === myId) { ridePrompt = null; syncRideUI(); }
-        if (from === myId && status === 0) {
-          ridePendingId = driver;
-          midMsg = { txt: tr('RIDE REQUEST SENT · WAIT FOR THE DRIVER'), col: '#7fe6ff', t: 2.8 };
-        } else if (from === myId && status === 1) {
-          ridePendingId = 0; midMsg = { txt: tr('RIDE ACCEPTED · HOP IN'), col: '#7dff8a', t: 2.8 }; Audio.play('pickup');
-        } else if (from === myId && status === 2) {
-          ridePendingId = 0; lowMsg = { txt: tr('RIDE REQUEST DECLINED'), t: 2.5 };
-        } else if (from === myId && status === 3) {
-          ridePendingId = 0; lowMsg = { txt: tr('RIDE REQUEST EXPIRED OR UNAVAILABLE'), t: 2.5 };
-        } else if (driver === myId && status === 1) {
-          midMsg = { txt: tr('{name} is riding with you', { name: nm(from) }), col: '#7dff8a', t: 2.8 };
-        } else if (driver === myId && status === 2) {
-          lowMsg = { txt: tr('{name} declined the ride', { name: nm(from) }), t: 2.5 };
-        }
-        refreshNearbyPlayers(); syncRideUI();
-        break;
-      }
-      case 'hi': {
-        const [, from, to, highfive, ok] = e;
-        if (!ok) {
-          if (from === myId) lowMsg = { txt: tr('PLAYER IS TOO FAR AWAY OR BUSY'), t: 2.2 };
-          break;
-        }
-        const name = nm(from === myId ? to : from);
-        if (highfive) {
-          if (from === myId) midMsg = { txt: tr('HIGH-FIVE WITH {name} · +₽25', { name }), col: '#ffd21f', t: 2.5 };
-          else if (to === myId) midMsg = { txt: tr('{name} HIGH-FIVED YOU · +₽25', { name }), col: '#ffd21f', t: 2.5 };
-          Audio.play('pickup', cam.x, cam.y, 0.75);
-        } else {
-          if (from === myId) lowMsg = { txt: tr('YOU WAVED AT {name}', { name }), t: 2.2 };
-          else if (to === myId) lowMsg = { txt: tr('{name} WAVED AT YOU', { name }), t: 2.2 };
-          Audio.play('ding', cam.x, cam.y, 0.45);
-        }
-        break;
-      }
       case 'rb': {
         const [, robber, victim, amount, reason] = e;
         if (robber === myId) {
@@ -4495,33 +4262,6 @@
   const cityMapZoomValue = document.getElementById('city-map-zoom-value');
   const cityMapOpenButton = document.getElementById('city-map-open');
   const cityMapCloseButton = document.getElementById('city-map-close');
-  const stolenCarPointer = document.getElementById('stolen-car-pointer');
-  const stolenCarPointerCopy = document.getElementById('stolen-car-pointer-copy');
-  const stolenCarPointerArrow = document.getElementById('stolen-car-pointer-arrow');
-  const stolenCarPointerTarget = document.getElementById('stolen-car-pointer-target');
-  const stolenCarPointerHide = document.getElementById('stolen-car-pointer-hide');
-  const hiddenStolenVehicleMarkers = new Set();
-  let currentStolenVehicleMarker = '';
-  function visibleStolenVehicleMarkers() {
-    return (me && Array.isArray(me.lost) ? me.lost : []).filter((car) => Array.isArray(car) && Number.isInteger(car[0]) && car[0] > 0
-      && Number.isFinite(car[1]) && Number.isFinite(car[2]) && Number.isInteger(car[4]) && !hiddenStolenVehicleMarkers.has(`${car[0]}:${car[4]}`));
-  }
-  function syncStolenVehiclePointer() {
-    if (!stolenCarPointer) return;
-    const markers = visibleStolenVehicleMarkers(), pos = myPos();
-    let target = markers[0] || null;
-    if (pos && markers.length > 1) target = markers.reduce((best, car) => Math.hypot(car[1] - pos.x, car[2] - pos.y) < Math.hypot(best[1] - pos.x, best[2] - pos.y) ? car : best);
-    if (!target) { stolenCarPointer.hidden = true; currentStolenVehicleMarker = ''; return; }
-    currentStolenVehicleMarker = `${target[0]}:${target[4]}`;
-    const directionGlyphs = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'];
-    const dx = pos ? target[1] - pos.x : 1, dy = pos ? target[2] - pos.y : -1;
-    const direction = directionGlyphs[(Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) + 8) % 8];
-    if (stolenCarPointerArrow) stolenCarPointerArrow.textContent = direction;
-    const distance = pos ? Math.max(1, Math.round(Math.hypot(dx, dy) / TILE)) : null;
-    if (stolenCarPointerCopy) stolenCarPointerCopy.textContent = distance == null
-      ? tr('YOUR CAR WAS STOLEN') : `${tr('YOUR CAR WAS STOLEN')} · ${tr('{distance} BLOCKS AWAY', { distance })}`;
-    stolenCarPointer.hidden = false;
-  }
   const cityMapLabelInput = document.getElementById('city-map-label');
   const cityMapPlaceButton = document.getElementById('city-map-place');
   const cityMapTip = document.getElementById('city-map-tip');
@@ -4611,7 +4351,6 @@
   function drawCityMapLabel(g, label, x, y, fontSize, maxWidth, color = '#e5e9ed') {
     const words = String(label || '').trim().split(/\s+/).filter(Boolean);
     if (!words.length) return;
-    fontSize *= 0.8; // keep the city overview legible without labels crowding out the streets
     g.save(); g.font = `800 ${fontSize}px system-ui,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
     const lines = []; let line = '';
     for (const word of words) {
@@ -4647,7 +4386,7 @@
   function drawCityMapCallouts(g, items) {
     if (!items.length || !cityMapCanvas) return;
     const visible = cityMapViewport(), scale = Math.max(0.1, cityMapDisplayScale()), unit = 1 / scale;
-    const pad = 8 * unit, labelH = 20 * unit, gap = 4 * unit, occupied = [];
+    const pad = 9 * unit, labelH = 25 * unit, gap = 5 * unit, occupied = [];
     let edgeCount = 0;
     // At close zoom, keep only the player's position, mission objectives and personal labels.
     // Store and district names return when zoomed out, so the map stays readable on phones.
@@ -4662,9 +4401,9 @@
       }
       const label = String(item.label || '').trim().slice(0, 24);
       if (!label) continue;
-      g.save(); g.font = `900 ${10 * unit}px system-ui,sans-serif`;
-      const maxW = Math.max(46 * unit, Math.min(158 * unit, visible.right - visible.left - pad * 2));
-      const boxW = Math.min(maxW, Math.max(46 * unit, g.measureText(label).width + 12 * unit));
+      g.save(); g.font = `900 ${12 * unit}px system-ui,sans-serif`;
+      const maxW = Math.max(52 * unit, Math.min(176 * unit, visible.right - visible.left - pad * 2));
+      const boxW = Math.min(maxW, Math.max(52 * unit, g.measureText(label).width + 16 * unit));
       const boxH = labelH, left = clamp(px - boxW / 2, visible.left + pad, visible.right - pad - boxW);
       const positions = [];
       for (let lane = 0; lane < 5; lane++) {
@@ -4805,20 +4544,11 @@
         for (const n of crew) target(n[1], n[2], tr('GANG MEMBER'), n === nearest || !nearest);
       }
     }
-    for (const car of visibleStolenVehicleMarkers()) {
-      marker(car[1], car[2], '#ff5b52', 10);
-      annotations.push({ x: car[1], y: car[2], label: tr('YOUR STOLEN CAR'), color: '#ff847b', priority: 0 });
-    }
     for (const shop of map.stores || []) {
       const type = S.STORE_TYPES[shop.type];
       if (!type) continue;
       marker(shop.x, shop.y, type.color, 8);
       annotations.push({ x: shop.x, y: shop.y, label: tr(type.label), color: type.color, priority: 2 });
-    }
-    const job = me && me.job;
-    if (job && !job.waiting && Number.isFinite(job.x) && Number.isFinite(job.y) && (job.x || job.y)) {
-      const label = tr(job.type === 1 ? 'COURIER TARGET' : job.type === 2 ? 'TAXI DROP-OFF' : 'MECHANIC CALL-OUT');
-      target(job.x, job.y, label);
     }
     let foundMe = false, friendLabels = 0;
     for (const player of view.P || []) {
@@ -4884,12 +4614,6 @@
       if (next) { next.focus(); next.click(); }
     });
   }
-  if (stolenCarPointerTarget) stolenCarPointerTarget.onclick = () => setCityMap(true, 'map');
-  if (stolenCarPointerHide) stolenCarPointerHide.onclick = () => {
-    if (currentStolenVehicleMarker) hiddenStolenVehicleMarkers.add(currentStolenVehicleMarker);
-    syncStolenVehiclePointer();
-    if (cityMapOpen) drawCityMap();
-  };
   if (cityMapOpenButton) cityMapOpenButton.onclick = () => setCityMap(true, 'map');
   if (cityMapCloseButton) cityMapCloseButton.onclick = () => setCityMap(false);
   if (cityMapZoomOutButton) cityMapZoomOutButton.onclick = () => setCityMapZoom(cityMapZoom - 0.15);
@@ -5156,12 +4880,8 @@
     off.x *= fo; off.y *= fo; off.a *= fo;
     // focus
     let fx, fy, speed = 0, vx = 0, vy = 0;
-    const passengerCar = pred.mode === 'passenger' ? st.C.find((row) => row[0] === pred.id) : null;
     if (pred.mode === 'car') { fx = pred.c.x + off.x; fy = pred.c.y + off.y; vx = pred.c.vx; vy = pred.c.vy; speed = Math.hypot(vx, vy); }
-    else if (pred.mode === 'ped' || pred.mode === 'passenger') {
-      fx = pred.p.x + off.x; fy = pred.p.y + off.y;
-      if (passengerCar) { vx = passengerCar[6]; vy = passengerCar[7]; speed = Math.hypot(vx, vy); }
-    }
+    else if (pred.mode === 'ped') { fx = pred.p.x + off.x; fy = pred.p.y + off.y; }
     else if (deathCam) { fx = deathCam.x; fy = deathCam.y; }
     else { fx = cam.x || map.w * TILE / 2; fy = cam.y || map.h * TILE / 2; }
     const inHeli = pred.mode === 'car' && pred.c.t === S.HELI && pred.c.z > 20;
@@ -5180,11 +4900,10 @@
     Audio.listener(cam.x, cam.y);
     ambientChatter(st);
     // engine
-    const localCarType = pred.mode === 'car' ? pred.c.t : passengerCar ? passengerCar[1] : -1;
-    engineSpeed += ((localCarType >= 0 ? speed : -1) - engineSpeed) * Math.min(1, dt * 6);
-    const inBoat = localCarType === S.BOAT;
-    const inTank = localCarType === S.TANK, kk = readKeys();
-    Audio.engine(localCarType >= 0 && localCarType !== S.HELI && !inBoat && !inTank, engineSpeed, !!(kk & K.UP));
+    engineSpeed += ((pred.mode === 'car' ? speed : -1) - engineSpeed) * Math.min(1, dt * 6);
+    const inBoat = pred.mode === 'car' && pred.c.t === S.BOAT;
+    const inTank = pred.mode === 'car' && pred.c.t === S.TANK, kk = readKeys();
+    Audio.engine(pred.mode === 'car' && pred.c.t !== S.HELI && !inBoat && !inTank, engineSpeed, !!(kk & K.UP));
     if (Audio.tank) Audio.tank(inTank, Math.max(0, engineSpeed), !!(kk & (K.UP | K.DOWN)), !!(kk & (K.LEFT | K.RIGHT)) && !(kk & K.TUR));
     Audio.boat(inBoat, engineSpeed, !!(readKeys() & (K.UP | K.DOWN)));
     {
@@ -5508,24 +5227,7 @@
     const onRoofs = [];
     const drawOnePed = (r, late) => {
       let [id, x, y, a, hp, fl, car, w, mv, z] = r;
-      if (car) {
-        if (!(fl & 64)) return; // the driver is represented by the car itself
-        const vehicle = st.C.find((entry) => entry[0] === car);
-        if (!vehicle || !vis(vehicle[3], vehicle[4])) return;
-        const vehicleZ = vehicle[12] || 0;
-        if (!late && vehicleZ >= 24) { onRoofs.push(r); return; }
-        const type = S.CARS[vehicle[1]] || S.CARS[0], occupants = st.P
-          .filter((entry) => entry[6] === car && (entry[5] & 64)).sort((u, v) => u[0] - v[0]);
-        const seat = Math.max(0, occupants.findIndex((entry) => entry[0] === id));
-        const seats = [[type.len * 0.1, type.wid * 0.23], [-type.len * 0.18, -type.wid * 0.23], [-type.len * 0.18, type.wid * 0.23]];
-        const [sx, sy] = seats[seat] || seats[0], ca = Math.cos(vehicle[5]), sa = Math.sin(vehicle[5]);
-        x = vehicle[3] + sx * ca - sy * sa; y = vehicle[4] + sx * sa + sy * ca; a = vehicle[5];
-        const info = roster.get(id) || { color: '#ccc' };
-        if (vehicleZ > 0.5) setWorld(vehicleZ);
-        drawPed(ctx, x, y, a, info.color, 0, 0, fl & 2 ? 0.25 : 1, -1, false, 0.52);
-        if (vehicleZ > 0.5) setWorld(0);
-        return;
-      }
+      if (car) return;
       z = z || 0;
       if (id === myId && pred.mode === 'ped') { x = pred.p.x + off.x; y = pred.p.y + off.y; a = pred.p.a + off.a; mv = pred.p.mv; z = pred.p.z || 0; }
       if (!late && z >= 24) { onRoofs.push(r); return; }
@@ -5739,7 +5441,7 @@
       if (!inAir && render.air) { Audio.play('land'); for (let i = 0; i < 5; i++) smoke(pred.p.x, pred.p.y, 4, 0.05); }
       render.air = inAir;
     } else render.air = false;
-    const curCar = pred.mode === 'car' || passengerCar ? pred.id : 0;
+    const curCar = pred.mode === 'car' ? pred.id : 0;
     if (curCar !== render.radioCar) { render.radioCar = curCar; if (curCar) Radio.enter(curCar); else Radio.exit(); }
     // wasted: the colour drains out; hit: red flash at the edges
     hud.death = damp(hud.death, me && !me.al && !me.jail ? 1 : 0, me && !me.al && !me.jail ? 1.6 : 5, dt);

@@ -12,7 +12,6 @@
     return out;
   };
 
-  let gameInstanceCounter = 0;
   S.createGame = function (opts = {}) {
   let FILL_BOTS = opts.bots !== undefined ? Math.max(0, Math.min(8, opts.bots | 0)) : 1; // how many bots play (with at least one human in)
   let BOT_SKILL = Math.max(1, Math.min(5, opts.botSkill | 0 || 3)); // 1 rookie .. 5 psycho
@@ -27,32 +26,6 @@
     { think: 0.06, err: 0.025, react: 0.12, sight: 850, dmg: 1.5 }]; // dmg: how hard a bot's hits land on players
   const MODE = String(opts.mode || 'free-roam').toLowerCase() === 'deathmatch' ? 'deathmatch' : 'free-roam';
   const FRAG_LIMIT = opts.frags || 10;
-  const CASH_CAP = 999999;
-  const PLAYER_KEY_RE = /^[a-f0-9]{32}$/;
-  const profiles = new Map();
-  const cleanSavedProfile = (raw) => {
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-    const int = (value, min, max, fallback = min) => Number.isSafeInteger(value) && value >= min && value <= max ? value : fallback;
-    const inv = Array.isArray(raw.inv) ? raw.inv : [];
-    const profile = {
-      cash: int(raw.cash, 0, CASH_CAP, 1800), frags: int(raw.frags, 0, 0x7fffffff),
-      deaths: int(raw.deaths, 0, 0x7fffffff), score: int(raw.score, 0, 0x7fffffff),
-      home: int(raw.home, -1, 100000, -1), w: int(raw.w, 0, S.FISTS),
-      inv: Array.from({ length: 9 }, (_, i) => int(inv[i], 0, 999)),
-    };
-    if (raw.position && Number.isFinite(raw.position.x) && Number.isFinite(raw.position.y) && Number.isFinite(raw.position.a)
-      && raw.position.x >= 0 && raw.position.y >= 0 && raw.position.x <= 1e7 && raw.position.y <= 1e7)
-      profile.position = { x: raw.position.x, y: raw.position.y, a: raw.position.a };
-    if (raw.jail && Number.isFinite(raw.jail.remaining) && raw.jail.remaining > 0)
-      profile.jail = { remaining: Math.min(3600, raw.jail.remaining), bail: int(raw.jail.bail, 0, CASH_CAP) };
-    return profile;
-  };
-  if (Array.isArray(opts.profiles)) for (const value of opts.profiles.slice(-5000)) {
-    if (!value || typeof value.id !== 'string' || !PLAYER_KEY_RE.test(value.id)) continue;
-    const profile = cleanSavedProfile(value);
-    if (profile) profiles.set(value.id, profile);
-  }
-  const persistenceChanged = () => { if (typeof opts.onPersistenceChange === 'function') try { opts.onPersistenceChange(); } catch {} };
   // lifetime stats for the leaderboard (people only, never bots): the server keeps them, by name
   const stat = (p, k, n = 1) => { if (p && !p.bot && opts.stat) try { opts.stat(p.name, k, n); } catch {} };
   const TIME_LIMIT = (opts.minutes || 10) * 60;
@@ -64,17 +37,9 @@
   const MAPO = { size: opts.mapSize == null ? 1 : opts.mapSize, islands: opts.islands | 0 };
   const map = S.genMap(SEED, MAPO);
   const CAR_DAMAGE_PART_COUNT = 12; // front/rear panels, four side quarters, and six wheel/track positions
-  const SEATS = [1, 1, 3, 3, 2, 2, 3, 1, 3, 0, 0, 1, 2, 0, 0, 1, 1, 1, 2]; // player and gang passenger seats per vehicle type
   let nextId = 1;
   const players = new Map();
   const cars = new Map();
-  let restoredRegularCars = null;
-  const sessionOwnerNamespace = `${Date.now().toString(36)}-${(++gameInstanceCounter).toString(36)}`;
-  const playerVehicleKey = (p) => {
-    if (p && p.identity && PLAYER_KEY_RE.test(p.identity)) return `id:${p.identity}`;
-    return p ? `session:${sessionOwnerNamespace}:${p.id}` : '';
-  };
-  const isVehicleOwner = (p, c) => !!(p && c && c.owner && c.owner === playerVehicleKey(p));
   const wallDamage = new Map(); // cosmetic exterior damage, synchronized to every client
   let nextWallDamageId = 1;
   const WALL_DAMAGE_LIMIT = 28;
@@ -93,7 +58,7 @@
   const pickups = [];
   let events = [];
   let time = 0, tick = 0;
-  let storyRun = opts.story ? S.STORY.make(SEED, opts.story) : null;
+  let storyRun = null;
   let state = 'play', matchEnd = opts.timeLeft || TIME_LIMIT, overUntil = 0, winner = 0;
   const rand = Math.random;
   const r1 = (v) => Math.round(v * 10) / 10;
@@ -105,11 +70,8 @@
 
   // cars
   function pickCarType() {
-    // Keep established IDs intact, while letting the four new civilian models join parked cars and traffic.
     const r = rand();
-    return r < 0.168 ? 0 : r < 0.252 ? 1 : r < 0.4032 ? 2 : r < 0.504 ? 3
-      : r < 0.6048 ? 4 : r < 0.7056 ? 5 : r < 0.756 ? 6 : r < 0.84 ? 7
-        : r < 0.88 ? 15 : r < 0.92 ? 16 : r < 0.96 ? 17 : 18;
+    return r < 0.2 ? 0 : r < 0.3 ? 1 : r < 0.48 ? 2 : r < 0.6 ? 3 : r < 0.72 ? 4 : r < 0.84 ? 5 : r < 0.9 ? 6 : 7;
   }
   function makeCar(spot, requestedType = null, owner = 0) {
     const t = requestedType == null ? pickCarType() : requestedType;
@@ -132,7 +94,7 @@
     cars.set(c.id, c);
     return c;
   }
-  if (!Array.isArray(opts.vehicles)) for (const s of map.carSpots) makeCar(s);
+  for (const s of map.carSpots) makeCar(s);
   function spawnPurchasedCar(p, type) {
     const C = S.CARS[type], ped = p && p.ped;
     if (!C || !ped) return false;
@@ -155,7 +117,7 @@
       if (blocked) continue;
       best = spot; bd = d;
     }
-    return best ? makeCar(best, type, playerVehicleKey(p)) : null;
+    return best ? makeCar(best, type, p.id) : null;
   }
   // hidden helicopters on top of the tall buildings (see genMap); one comes back to its pad a while after it crashes
   const HELI = S.HELI;
@@ -196,65 +158,6 @@
   if (map.tankSpot) { clearHome(map.tankSpot, 70); if (!spawnHome('tank', 0)) homeRespawn.push({ kind: 'tank', i: 0, at: 0 }); }
   if (map.base && map.base.vehicleSpot) { clearHome(map.base.vehicleSpot, 70); if (!spawnHome('baseTruck', 0)) homeRespawn.push({ kind: 'baseTruck', i: 0, at: 0 }); }
   (map.boats || []).forEach((s, i) => { clearHome(s, 60); if (!spawnHome('boat', i)) homeRespawn.push({ kind: 'boat', i, at: 0 }); });
-  function restorePersistedVehicles(saved) {
-    if (!Array.isArray(saved)) return;
-    cars.clear(); homeRespawn.length = 0; heliRespawn.length = 0;
-    const buckets = new Map(), seen = new Set();
-    const cellSize = 150;
-    let regular = 0;
-    for (const raw of saved.slice(-3000)) {
-      if (!raw || !Number.isInteger(raw.id) || raw.id < 1 || raw.id > 0x7fffffff || seen.has(raw.id)
-        || !Number.isInteger(raw.t) || !S.CARS[raw.t] || !Number.isFinite(raw.x) || !Number.isFinite(raw.y) || !Number.isFinite(raw.a)
-        || raw.x < 0 || raw.y < 0 || raw.x > map.w * TILE || raw.y > map.h * TILE) continue;
-      const homeKind = ['tank', 'boat', 'baseTruck'].includes(raw.home) ? raw.home : '';
-      const homeIndex = Number.isInteger(raw.homeI) ? raw.homeI : 0;
-      const homeValid = homeKind === 'tank' ? !!map.tankSpot
-        : homeKind === 'baseTruck' ? !!(map.base && map.base.vehicleSpot)
-          : homeKind === 'boat' ? !!map.boats[homeIndex] : false;
-      const pad = Number.isInteger(raw.pad) ? raw.pad : 0;
-      if (raw.t === HELI && !map.helipads[pad]) continue;
-      const c = {
-        id: raw.id, t: raw.t, col: Number.isInteger(raw.col) ? Math.max(0, Math.min(S.CAR_COLORS.length - 1, raw.col)) : 0,
-        x: raw.x, y: raw.y, a: raw.a, vx: Number.isFinite(raw.vx) ? raw.vx : 0, vy: Number.isFinite(raw.vy) ? raw.vy : 0,
-        spin: 0, oil: Number.isFinite(raw.oil) ? Math.max(0, raw.oil) : 0,
-        fuel: Number.isFinite(raw.fuel) ? Math.max(0, Math.min(S.CAR_FUEL_MAX, raw.fuel)) : S.CAR_FUEL_MAX,
-        hp: Number.isFinite(raw.hp) ? raw.hp : S.CARS[raw.t].hp,
-        driver: 0, drv: false, dead: !!raw.dead, burn: Number.isFinite(raw.burn) ? Math.max(0, raw.burn) : 0,
-        removeAt: raw.dead ? time + Math.max(0, Number(raw.removeIn) || 0) : 0,
-        lastAtk: 0, lastAtkT: -99, lastDriver: 0, lastDriverT: -99,
-        cws: Array.from({ length: 4 }, (_, i) => Array.isArray(raw.cws) && Number.isFinite(raw.cws[i]) ? Math.max(0, raw.cws[i] | 0) : 0),
-        cwk: Number.isInteger(raw.cwk) ? Math.max(0, Math.min(4, raw.cwk)) : 0,
-        up: Number.isInteger(raw.up) ? Math.max(0, raw.up & 255) : 0,
-        z: Number.isFinite(raw.z) ? raw.z : 0, vz: Number.isFinite(raw.vz) ? raw.vz : 0,
-        dmgParts: Array.from({ length: CAR_DAMAGE_PART_COUNT }, (_, i) => Array.isArray(raw.dmgParts) && Number.isFinite(raw.dmgParts[i]) ? Math.max(0, Math.min(10, raw.dmgParts[i] | 0)) : 0),
-        flat: !!raw.flat, burnT: Number.isFinite(raw.burnT) ? Math.max(0, raw.burnT) : 0,
-        hm: Number.isInteger(raw.hm) ? Math.max(0, Math.min(4, raw.hm)) : 0, pad, homeI: homeIndex,
-        tur: Number.isFinite(raw.tur) ? raw.tur : 0, steer: Number.isFinite(raw.steer) ? raw.steer : 0,
-        stolen: !!raw.stolen, theftCount: Number.isInteger(raw.theftCount) ? Math.max(0, raw.theftCount) : 0,
-        cop: !!raw.cop, siren: !!raw.siren, wasTraffic: !!raw.wasTraffic,
-      };
-      if (typeof raw.owner === 'string' && /^[a-zA-Z0-9:_-]{1,128}$/.test(raw.owner)) c.owner = raw.owner;
-      if (homeValid) c.home = homeKind;
-      if (S.carHits(map, c)) continue;
-      const bx = Math.floor(c.x / cellSize), by = Math.floor(c.y / cellSize);
-      let blocked = false;
-      for (let ox = -1; ox <= 1 && !blocked; ox++) for (let oy = -1; oy <= 1 && !blocked; oy++) {
-        for (const other of buckets.get(`${bx + ox},${by + oy}`) || []) if (Math.hypot(other.x - c.x, other.y - c.y) < 28) { blocked = true; break; }
-      }
-      if (blocked) continue;
-      seen.add(c.id); nextId = Math.max(nextId, c.id + 1); cars.set(c.id, c);
-      const key = `${bx},${by}`;
-      if (!buckets.has(key)) buckets.set(key, []);
-      buckets.get(key).push(c);
-      if (!c.home && c.t !== HELI && !c.owner) regular++;
-    }
-    restoredRegularCars = regular;
-    for (let i = 0; i < map.helipads.length; i++) if (![...cars.values()].some((car) => car.t === HELI && car.pad === i)) heliRespawn.push({ pad: i, at: 0 });
-    for (const [kind, count] of [['tank', map.tankSpot ? 1 : 0], ['baseTruck', map.base && map.base.vehicleSpot ? 1 : 0], ['boat', (map.boats || []).length]]) {
-      for (let i = 0; i < count; i++) if (![...cars.values()].some((car) => car.home === kind && car.homeI === i)) homeRespawn.push({ kind, i, at: 0 });
-    }
-  }
-  restorePersistedVehicles(opts.vehicles);
   // ---- the fire brigade: a car catches fire and a fire truck comes (out of sight, then up the road), parks near
   // it and hoses it down with its water cannon. Put out in time, the car survives as a smoking wreck. Then it drives
   // off. The water cannon knocks people over (and puts them out if they're burning). Jack a fire truck and the
@@ -560,7 +463,7 @@
       if (spawnHome(r.kind, r.i)) homeRespawn.splice(i, 1);
     }
   }
-  let carRespawnQueue = restoredRegularCars === null ? 0 : Math.max(0, map.carSpots.length - restoredRegularCars);
+  let carRespawnQueue = 0;
   // Cars someone drove and then left behind fade out after a minute; cars still in their parked spot stay.
   const ABANDON = 60, ABANDON_FADE = 2;
   // Lag compensation: each car remembers where it was over the last second, so the host can judge a
@@ -594,7 +497,6 @@
     for (const d of duels.values()) busy.add(d.car);
     for (const p of players.values()) if (p.cuff && time < p.cuff.until) busy.add(p.cuff.car);
     for (const c of cars.values()) {
-      if (c.owner) { c.usedT = time; c.fadeAt = 0; continue; } // bought vehicles belong to their owner, even when parked far away
       if (c.driver || c.ai || c.fireAI || c.repairAI || busy.has(c.id) || c.dead || c.t === HELI) { c.usedT = time; c.fadeAt = 0; continue; }
       if (!(c.lastDriverT > -50 || c.cop || c.wasTraffic)) continue; // never moved: still a parked car
       const last = Math.max(c.lastDriverT, c.usedT || 0);
@@ -602,18 +504,17 @@
     }
   }
   function dropAbandoned(c) {
-    if (c.owner) { c.fadeAt = 0; c.usedT = time; return; }
     if ((c.cop || c.wasTraffic) && !c.home) { cars.delete(c.id); ev(['rc', c.id]); }
     else removeCar(c); // a fresh parked car turns up somewhere out of sight
   }
   // points for taking out people on the street add up (10 a pedestrian, 20 for a splat, 30 a cop): every 100 gives
   // +25 health, never past 100. Frags, car-jackings and fist-fight wins score too, but don't count towards health.
+  const CASH_CAP = 999999;
   const JAIL_BASE = 15, JAIL_PER_STAR = 12, JAIL_BAIL_BASE = 350, JAIL_BAIL_PER_STAR = 250;
   const ROB_RADIUS = 72, ROB_MAX = 500, ROB_SHARE = 0.25, ROB_COOLDOWN = 4, ROB_VICTIM_COOLDOWN = 20;
   function awardCash(p, amount) {
     if (!p || p.bot || !(amount > 0)) return;
     p.cash = Math.min(CASH_CAP, Math.max(0, Math.floor(Number(p.cash) || 0)) + Math.max(0, Math.round(amount)));
-    persistenceChanged();
   }
   function streetPoints(p, pts) {
     p.score += pts;
@@ -625,53 +526,17 @@
     }
   }
   function removeCar(c) {
-    releasePassengers(c, true);
     cars.delete(c.id); ev(['rc', c.id]);
-    if (c.owner) persistenceChanged();
     if (c.home) homeRespawn.push({ kind: c.home, i: c.homeI, at: time + (c.home === 'tank' ? 45 : 30) }); // back at its spot later
-    else if (!c.owner && c.t !== FIRE) carRespawnQueue++;
+    else if (c.t !== FIRE) carRespawnQueue++;
   }
 
   // ------------------------------------------------------------------ players
   const BOT_NAMES = ['Rico', 'Slim', 'Duke', 'Moose', 'Vito', 'Ziggy', 'Lefty', 'Spud', 'Dino', 'Gus', 'Weasel', 'Boomer'];
-  function profileSnapshot(p) {
-    const profile = {
-      cash: Math.max(0, Math.min(CASH_CAP, Math.floor(Number(p.cash) || 0))),
-      frags: Math.max(0, p.frags | 0), deaths: Math.max(0, p.deaths | 0), score: Math.max(0, p.score | 0),
-      home: p.homeOwned == null ? -1 : p.homeOwned | 0, w: p.w | 0, inv: Array.isArray(p.inv) ? p.inv.slice(0, 9) : new Array(9).fill(0),
-    };
-    while (profile.inv.length < 9) profile.inv.push(0);
-    if (p.ped && Number.isFinite(p.ped.x) && Number.isFinite(p.ped.y) && Number.isFinite(p.ped.a))
-      profile.position = { x: p.ped.x, y: p.ped.y, a: p.ped.a };
-    if (p.jail && p.jail.until > time) profile.jail = { remaining: Math.max(0, p.jail.until - time), bail: Math.max(0, Math.min(CASH_CAP, p.jail.bail | 0)) };
-    return profile;
-  }
-  function rememberProfile(p) {
-    if (!p || p.bot || !p.identity || !PLAYER_KEY_RE.test(p.identity)) return false;
-    profiles.delete(p.identity);
-    profiles.set(p.identity, profileSnapshot(p));
-    while (profiles.size > 5000) profiles.delete(profiles.keys().next().value);
-    persistenceChanged();
-    return true;
-  }
-  function restoreProfile(p) {
-    const saved = p && p.identity && profiles.get(p.identity), profile = cleanSavedProfile(saved);
-    if (!profile) return false;
-    p.cash = profile.cash; p.frags = profile.frags; p.deaths = profile.deaths; p.score = profile.score;
-    p.w = profile.w; p.inv = profile.inv.slice();
-    p.homeOwned = profile.home >= 0 && (map.stores || []).some((store) => store.id === profile.home && store.type === 'home') ? profile.home : -1;
-    p.restorePosition = profile.position || null;
-    if (profile.jail) {
-      p.jail = { until: time + profile.jail.remaining, bail: profile.jail.bail };
-      p.respawnAt = p.jail.until;
-    }
-    p.profileRestored = true;
-    return true;
-  }
   function newPlayer(name, color, bot) {
     const p = {
-      id: nextId++, name, color, bot, send: null, peer: null, identity: null, alive: false, respawnAt: time + 0.3,
-      ped: null, passengerCar: 0, rideRequest: null, job: null, inv: new Array(9).fill(0), w: 0, cd: 0, frags: 0, deaths: 0, score: 0,
+      id: nextId++, name, color, bot, send: null, peer: null, alive: false, respawnAt: time + 0.3,
+      ped: null, inv: new Array(9).fill(0), w: 0, cd: 0, frags: 0, deaths: 0, score: 0,
       cash: bot ? 0 : 1800, homeOwned: -1, interior: null, jail: null, robbedAt: -99, robAt: 0,
       q: [], k: 0, curK: 0, lastSeq: 0, lastAct: time, view: 0, quad: 0, invis: 0, lastAtk: 0, lastAtkT: -99, fireBy: 0,
       bt: 0, target: 0, wp: null, aimErr: 0, seen: 0, lastPos: null, stuckT: 0, turnT: 0, turnDir: 1,
@@ -694,33 +559,17 @@
     }
     if (good.length) best = good[Math.floor(rand() * good.length)];
     const home = !p.bot && p.homeOwned >= 0 && (map.stores || []).find((store) => store.id === p.homeOwned && store.type === 'home');
-    const restoredPosition = p.restorePosition; p.restorePosition = null;
     if (home) best = { x: home.x, y: home.y };
-    if (restoredPosition && restoredPosition.x >= 0 && restoredPosition.y >= 0
-      && restoredPosition.x <= map.w * TILE && restoredPosition.y <= map.h * TILE) {
-      const saved = { x: restoredPosition.x, y: restoredPosition.y, a: restoredPosition.a, z: 0 };
-      S.collideCircle(map, saved, S.PED.r, 0);
-      if (Math.hypot(saved.x - restoredPosition.x, saved.y - restoredPosition.y) < 80 && !S.deepWater(map, saved.x, saved.y)) best = saved;
-    }
-    p.interior = null; p.passengerCar = 0; p.rideRequest = null; p.job = null;
-    p.ped = { x: best.x, y: best.y, a: Number.isFinite(best.a) ? best.a : rand() * Math.PI * 2 - Math.PI, kx: 0, ky: 0, hp: 100, ar: 0, fire: 0, car: 0, mv: 0, z: 0, vz: 0, jvx: 0, jvy: 0, gz: 0 };
-    const keepRestoredLoadout = !!p.profileRestored;
-    p.profileRestored = false;
-    if (!keepRestoredLoadout) {
-      p.inv.fill(0);
-      if (p.bot || MODE === 'deathmatch') {
-        p.inv[0] = 50; p.w = 0; // bots stay armed; legacy deathmatch keeps its starting pistol
-        if (p.bot && rand() < 0.75) { const w = 1 + Math.floor(rand() * 8); p.inv[w] = S.WEAPONS[w].pick; }
-      } else p.w = S.FISTS; // free-roam players buy guns at the armory
-    }
+    p.interior = null;
+    p.ped = { x: best.x, y: best.y, a: rand() * Math.PI * 2 - Math.PI, kx: 0, ky: 0, hp: 100, ar: 0, fire: 0, car: 0, mv: 0, z: 0, vz: 0, jvx: 0, jvy: 0, gz: 0 };
+    p.inv.fill(0);
+    if (p.bot || MODE === 'deathmatch') {
+      p.inv[0] = 50; p.w = 0; // bots stay armed; legacy deathmatch keeps its starting pistol
+      if (p.bot && rand() < 0.75) { const w = 1 + Math.floor(rand() * 8); p.inv[w] = S.WEAPONS[w].pick; }
+    } else p.w = S.FISTS; // free-roam players buy guns at the armory
     if (ARSENAL) { S.WEAPONS.forEach((w, i) => (p.inv[i] = Math.max(p.inv[i], w.pick))); p.w = 0; }
     p.cd = 0.3; p.alive = true; p.quad = 0; p.invis = 0; p.lastAtk = 0;
     p.q.length = 0; p.heat = 0;
-    const handoffJob = p.handoffJob; p.handoffJob = null;
-    if (handoffJob && handoffJob.type === 1 && handoffJob.remaining > 0) {
-      p.job = { type: 1, x: handoffJob.x, y: handoffJob.y, reward: 350, until: time + handoffJob.remaining, waiting: false };
-      ev(['jw', p.id, 1, 0, p.job.reward, r1(p.job.x), r1(p.job.y)]);
-    }
     ev(['sp', p.id]);
   }
   function syncBots() {
@@ -738,14 +587,7 @@
     if (changed) sendRoster();
   }
   function removePlayer(p) {
-    clearRideRequest(p, 3); cancelCityJob(p, 2);
-    if (p.passengerCar) exitPassenger(p, false);
-    else if (p.alive && p.ped.car) {
-      const c = cars.get(p.ped.car);
-      if (c && c.driver === p.id) { c.driver = 0; c.lastDriver = 0; c.lastDriverT = time; releasePassengers(c, true); dropRiders(p, c); }
-      p.ped.car = 0;
-    }
-    rememberProfile(p);
+    if (p.alive && p.ped.car) { const c = cars.get(p.ped.car); if (c) { c.driver = 0; c.lastDriver = 0; c.lastDriverT = time; } }
     players.delete(p.id);
     if (p.duel) { const d = duels.get(p.duel); if (d) endDuel(d, d.A === p ? 1 : 0, true); }
     if (p.brawl) { const b = brawls.get(p.brawl); if (b) brawlLeave(b, p); }
@@ -753,7 +595,7 @@
 
   // ------------------------------------------------------------------ damage
   function damagePed(q, dmg, atk, cause) {
-    if (!q.alive || q.interior != null || q.ped.car || q.passengerCar || q.duel || q.offer || q.brawl) return; // (in a brawl only fists count: see brawlHit)
+    if (!q.alive || q.interior != null || q.ped.car || q.duel || q.offer || q.brawl) return; // (in a brawl only fists count: see brawlHit)
     const ped = q.ped;
     if (atk) { const a = players.get(atk); if (a && a.quad > 0) dmg *= 2; if (a && a.bot && !q.bot) dmg *= SKILL[BOT_SKILL].dmg; }
     if (ped.ar > 0) { const ab = Math.min(ped.ar, dmg * 0.7); ped.ar -= ab; dmg -= ab; }
@@ -770,11 +612,9 @@
     q.cuff = null;
     if (cause === 50 && MODE === 'free-roam') { enterJail(q); return; }
     const ped = q.ped;
-    cancelCityJob(q, 2); clearRideRequest(q, 3);
     q.alive = false; q.respawnAt = time + 3.5; q.deaths++;
     if (q.ride && q.ride.length) { for (const r of q.ride) ev(['pk', r.id, r1(ped.x), r1(ped.y), 0, 21, 0, 2, 0]); q.ride = []; } // your crew goes down with the car
-    if (q.passengerCar) exitPassenger(q, true);
-    else if (ped.car) { const c = cars.get(ped.car); if (c && c.driver === q.id) { c.driver = 0; c.lastDriver = q.id; c.lastDriverT = time; releasePassengers(c, true); } ped.car = 0; }
+    if (ped.car) { const c = cars.get(ped.car); if (c && c.driver === q.id) { c.driver = 0; c.lastDriver = q.id; c.lastDriverT = time; } ped.car = 0; }
     let kid = atk;
     if ((!kid || kid === q.id) && q.lastAtk && time - q.lastAtkT < 6) kid = q.lastAtk;
     const k = kid ? players.get(kid) : null;
@@ -856,7 +696,6 @@
   function squash(c, tk) {
     const atk = tk.driver || 0;
     c.flat = 1; c.dead = true; c.burn = 0; c.hp = -1; c.removeAt = time + 40; c.cws = [0, 0, 0, 0]; c.vx = 0; c.vy = 0; c.spin = 0; c.ai = null; c.siren = 0; c.dmgStage = 4;
-    releasePassengers(c, true);
     if (c.driver) { const d = players.get(c.driver); c.driver = 0; if (d) killPlayer(d, atk, 20); }
     if (atk) { const a = players.get(atk); if (a) { a.score += 100; awardCash(a, 50); } }
     tk.vx *= 0.8; tk.vy *= 0.8;
@@ -870,7 +709,6 @@
     c.dead = true; c.burn = 0; c.removeAt = time + 30; c.cws = [0, 0, 0, 0]; c.dmgStage = 4;
     c.vx *= 0.4; c.vy *= 0.4; c.spin = (rand() - 0.5) * 3;
     const atk = c.lastAtk && time - c.lastAtkT < 10 ? c.lastAtk : 0;
-    releasePassengers(c, true);
     if (c.driver) { const d = players.get(c.driver); c.driver = 0; if (d) killPlayer(d, atk, 24); }
     ev(['cd', c.id, r1(c.x), r1(c.y), r3(c.a), 4, 1, c.t, c.col]);
     callTowTruck(c);
@@ -1246,239 +1084,12 @@
     }
   }
 
-  // ------------------------------------------------------------------ shared rides and city jobs
-  function passengersIn(c, includeDead = false) {
-    return c ? [...players.values()].filter((p) => p.passengerCar === c.id && (includeDead || p.alive)) : [];
-  }
-  function passengerCount(c) {
-    const driver = c && players.get(c.driver);
-    return passengersIn(c).length + (driver && driver.ride ? driver.ride.length : 0);
-  }
-  function clearRideRequest(p, status = 3) {
-    if (!p || !p.rideRequest) return false;
-    const from = p.rideRequest.from;
-    p.rideRequest = null;
-    ev(['ri', from || 0, p.id, status]);
-    return true;
-  }
-  function cityJobTarget(p) {
-    const origin = p && p.ped ? p.ped : { x: map.w * TILE / 2, y: map.h * TILE / 2 };
-    const points = [...(map.stores || []), ...(map.shops || [])]
-      .filter((q) => Number.isFinite(q.x) && Number.isFinite(q.y));
-    const distant = points.filter((q) => Math.hypot(q.x - origin.x, q.y - origin.y) > 460);
-    const pool = distant.length ? distant : points;
-    if (pool.length) {
-      const q = pool[Math.floor(rand() * pool.length)];
-      return { x: q.x, y: q.y };
-    }
-    const spawns = map.spawns || [];
-    if (spawns.length) {
-      const q = spawns.reduce((best, v) => !best || Math.hypot(v.x - origin.x, v.y - origin.y) > Math.hypot(best.x - origin.x, best.y - origin.y) ? v : best, null);
-      return q ? { x: q.x, y: q.y } : null;
-    }
-    return null;
-  }
-  function cancelCityJob(p, reason = 0) {
-    if (!p || !p.job) return false;
-    const job = p.job, partnerId = job.type === 2 ? job.partner : 0;
-    p.job = null;
-    ev(['jw', p.id, job.type, 2, reason | 0]);
-    const partner = partnerId && players.get(partnerId);
-    if (partner && partner.job && partner.job.type === 2 && partner.job.partner === p.id) {
-      const other = partner.job;
-      partner.job = null;
-      ev(['jw', partner.id, other.type, 2, reason | 0]);
-    }
-    return true;
-  }
-  function canParticipateInCityJob(p) {
-    return !!(p && !p.bot && p.alive && state === 'play' && MODE === 'free-roam' && !p.jail && p.interior == null
-      && !p.duel && !p.brawl && !p.offer && !p.cuff && !p.race && !p.raceGrid
-      && (!p.story || p.story.phase === 'free-roam'));
-  }
-  function canWorkCityJob(p) {
-    return canParticipateInCityJob(p) && !p.passengerCar;
-  }
-  function drivenCar(p, allowBoat = true) {
-    const c = p && p.ped && p.ped.car ? cars.get(p.ped.car) : null;
-    return c && c.driver === p.id && !c.dead && c.burn <= 0 && !c.duel && !c.brawl
-      && c.t !== HELI && (allowBoat || c.t !== BOAT) ? c : null;
-  }
-  function startTaxiDestination(driver, passenger) {
-    const job = driver && driver.job, target = cityJobTarget(driver);
-    if (!job || job.type !== 2 || !passenger || !target) return false;
-    job.x = target.x; job.y = target.y; job.waiting = false; job.partner = passenger.id; job.until = time + 105;
-    passenger.job = { type: 2, x: job.x, y: job.y, reward: 150, until: job.until, partner: driver.id, waiting: false };
-    ev(['jw', driver.id, 2, 4, 500, r1(job.x), r1(job.y), passenger.id]);
-    ev(['jw', passenger.id, 2, 4, 150, r1(job.x), r1(job.y), driver.id]);
-    return true;
-  }
-  function startCityJob(p, type) {
-    type = Math.floor(Number(type) || 0);
-    if (!canWorkCityJob(p) || p.job || ![1, 2, 3].includes(type)) { ev(['jw', p && p.id || 0, type, 3, 0]); return false; }
-    if (type === 1) {
-      const target = cityJobTarget(p);
-      if (!target) { ev(['jw', p.id, type, 3, 0]); return false; }
-      p.job = { type, x: target.x, y: target.y, reward: 350, until: time + 100, waiting: false };
-    } else if (type === 2) {
-      const c = drivenCar(p);
-      if (!c || passengerCount(c) >= (SEATS[c.t] || 0)) { ev(['jw', p.id, type, 3, 0]); return false; }
-      p.job = { type, reward: 500, until: time + 90, partner: 0, waiting: true };
-    } else {
-      const c = drivenCar(p, false), target = cityJobTarget(p);
-      if (!c || !target) { ev(['jw', p.id, type, 3, 0]); return false; }
-      p.job = { type, x: target.x, y: target.y, reward: 600, until: time + 105, car: c.id, waiting: false };
-    }
-    ev(['jw', p.id, type, 0, p.job.reward, r1(p.job.x || 0), r1(p.job.y || 0)]);
-    if (type === 2) {
-      const c = drivenCar(p), passenger = c && passengersIn(c).find((q) => !q.bot && !q.job);
-      if (passenger) startTaxiDestination(p, passenger);
-    }
-    return true;
-  }
-  function completeCityJob(p, amount) {
-    if (!p || !p.job) return;
-    const type = p.job.type;
-    p.job = null; p.score += Math.max(0, amount | 0); awardCash(p, amount);
-    ev(['jw', p.id, type, 1, amount]);
-  }
-  function completeTaxiJob(driver, passenger) {
-    const driverJob = driver && driver.job;
-    if (!driverJob || driverJob.type !== 2) return;
-    driver.job = null; driver.score += 500; awardCash(driver, 500);
-    ev(['jw', driver.id, 2, 1, 500]);
-    if (passenger && passenger.job && passenger.job.type === 2 && passenger.job.partner === driver.id) {
-      passenger.job = null; passenger.score += 150; awardCash(passenger, 150);
-      ev(['jw', passenger.id, 2, 1, 150]);
-    }
-  }
-  function stepCityJobs() {
-    for (const p of players.values()) {
-      const request = p.rideRequest;
-      if (request) {
-        const from = players.get(request.from), c = drivenCar(p);
-        if (time >= request.until || !canBoardVehicle(from, c) || !c || Math.hypot(from.ped.x - c.x, from.ped.y - c.y) > 280 || passengerCount(c) >= (SEATS[c.t] || 0)) clearRideRequest(p, 3);
-      }
-    }
-    for (const p of players.values()) {
-      const job = p.job;
-      if (!job) continue;
-      const taxiPassenger = job.type === 2 && !!job.partner && !!p.passengerCar;
-      if (!(taxiPassenger ? canParticipateInCityJob(p) : canWorkCityJob(p)) || time >= job.until) { cancelCityJob(p, 2); continue; }
-      if (job.type === 1) {
-        if (Math.hypot(p.ped.x - job.x, p.ped.y - job.y) < 82) completeCityJob(p, job.reward);
-      } else if (job.type === 2 && job.waiting) {
-        const c = drivenCar(p);
-        if (!c || passengerCount(c) >= (SEATS[c.t] || 0)) cancelCityJob(p, 2);
-      } else if (job.type === 2 && job.partner && p.passengerCar) {
-        const driver = players.get(job.partner), c = cars.get(p.passengerCar);
-        if (!driver || !driver.job || driver.job.type !== 2 || driver.job.partner !== p.id || !c || c.driver !== driver.id) cancelCityJob(p, 2);
-      } else if (job.type === 2 && job.partner) {
-        const c = drivenCar(p), passenger = players.get(job.partner);
-        if (!c || !passenger || !passenger.alive || passenger.passengerCar !== c.id) { cancelCityJob(p, 2); continue; }
-        if (Math.hypot(c.x - job.x, c.y - job.y) < 105 && Math.hypot(c.vx, c.vy) < 120) completeTaxiJob(p, passenger);
-      } else if (job.type === 3) {
-        const c = drivenCar(p, false);
-        if (!c || c.id !== job.car) { cancelCityJob(p, 2); continue; }
-        if (Math.hypot(c.x - job.x, c.y - job.y) < 105 && Math.hypot(c.vx, c.vy) < 140) {
-          const maxHp = S.carStats(c).hp;
-          c.hp = Math.min(maxHp, c.hp + maxHp * 0.35);
-          c.dmgStage = c.hp < maxHp * 0.25 ? 3 : c.hp < maxHp * 0.5 ? 2 : c.hp < maxHp * 0.8 ? 1 : 0;
-          completeCityJob(p, job.reward);
-        }
-      }
-    }
-  }
-  function requestRide(from, driver, targetId = 0) {
-    const c = driver && driver.ped && driver.ped.car ? cars.get(driver.ped.car) : null;
-    if (!from || !driver || driver.bot || driver === from || (driver.job && driver.job.type !== 2) || !canBoardVehicle(from, c) || !c
-      || Math.hypot(from.ped.x - c.x, from.ped.y - c.y) > 280 || driver.rideRequest) {
-      if (from) ev(['ri', from.id, driver ? driver.id : Number(targetId) | 0, 3]);
-      return false;
-    }
-    driver.rideRequest = { from: from.id, until: time + 14 };
-    ev(['ri', from.id, driver.id, 0]);
-    return true;
-  }
-  function respondRide(driver, fromId, accept) {
-    const request = driver && driver.rideRequest;
-    if (!request || request.from !== (Number(fromId) | 0)) return false;
-    const from = players.get(request.from), c = drivenCar(driver);
-    if (!accept || time >= request.until || !canBoardVehicle(from, c) || !c || passengerCount(c) >= (SEATS[c.t] || 0)) {
-      clearRideRequest(driver, accept ? 3 : 2);
-      return false;
-    }
-    driver.rideRequest = null;
-    if (!boardPassenger(from, c)) { ev(['ri', from.id, driver.id, 3]); return false; }
-    ev(['ri', from.id, driver.id, 1]);
-    return true;
-  }
-  function exitPassenger(p, thrown = false) {
-    if (!p) return false;
-    const ped = p.ped, carId = p.passengerCar || (ped && ped.car), c = carId && cars.get(carId);
-    const riders = passengersIn(c, true), index = Math.max(0, riders.indexOf(p));
-    const driver = c && players.get(c.driver);
-    if (p.job && p.job.type === 2 && p.job.partner !== p.id) cancelCityJob(p, 2);
-    else if (driver && driver.job && driver.job.type === 2 && driver.job.partner === p.id) cancelCityJob(driver, 2);
-    p.passengerCar = 0;
-    if (ped) ped.car = 0;
-    if (!c || !ped) { ev(['e', p.id, 0, 1]); return false; }
-    const C = S.CARS[c.t], side = index % 2 ? 1 : -1, back = (index >> 1) * 18;
-    const rx = -Math.sin(c.a), ry = Math.cos(c.a), ca = Math.cos(c.a), sa = Math.sin(c.a);
-    let x = c.x + rx * side * (C.wid / 2 + 14) - ca * back;
-    let y = c.y + ry * side * (C.wid / 2 + 14) - sa * back;
-    if (c.t === BOAT) {
-      let best = null;
-      for (let r = C.wid / 2 + 10; r < 170 && !best; r += 10) for (let i = 0; i < 24; i++) {
-        const an = (i / 24) * Math.PI * 2, px = c.x + Math.cos(an) * r, py = c.y + Math.sin(an) * r;
-        if (S.tileW(map, px, py) !== T.WATER && !S.solid(map, px, py) && !S.solid(map, px + 8, py) && !S.solid(map, px - 8, py) && !S.solid(map, px, py + 8) && !S.solid(map, px, py - 8)) { best = { x: px, y: py }; break; }
-      }
-      if (best) { x = best.x; y = best.y; }
-    } else if (c.t !== HELI) {
-      const candidates = [
-        [x, y], [c.x - ca * (C.len / 2 + 14), c.y - sa * (C.len / 2 + 14)],
-        [c.x + ca * (C.len / 2 + 14), c.y + sa * (C.len / 2 + 14)],
-      ];
-      const z0 = c.z || 0, solid = (px, py) => S.solid(map, px, py) && S.heightAt(map, px, py) > z0 + 6;
-      const spot = candidates.find(([px, py]) => !solid(px, py) && !solid(px + 8, py) && !solid(px - 8, py) && !solid(px, py + 8) && !solid(px, py - 8));
-      if (spot) { x = spot[0]; y = spot[1]; }
-    }
-    ped.x = x; ped.y = y; ped.a = c.a; ped.z = c.t === BOAT ? 0 : c.z || 0;
-    ped.vz = 0; ped.gz = 0; ped.jvx = 0; ped.jvy = 0; ped.mv = 0; ped.fire = 0; ped.hit = null;
-    ped.kx = c.vx * 0.35 + (thrown ? rx * side * 140 : 0); ped.ky = c.vy * 0.35 + (thrown ? ry * side * 140 : 0);
-    S.collideCircle(map, ped, S.PED.r, ped.z || 0);
-    ev(['e', p.id, 0, 1]);
-    return true;
-  }
-  function releasePassengers(c, thrown = false) {
-    for (const p of passengersIn(c, true)) exitPassenger(p, thrown);
-  }
-  function canBoardVehicle(p, c) {
-    const driver = c && players.get(c.driver);
-    return !!(p && p.ped && !p.bot && c && driver && driver !== p && !driver.bot && driver.alive && !driver.offer && !driver.duel && !driver.brawl && !driver.cuff
-      && (!driver.job || driver.job.type === 2) && p.alive && !p.job && !p.jail && p.interior == null && !p.passengerCar && !p.ped.car && !p.duel && !p.brawl && !p.offer && !p.cuff && !p.race && !p.raceGrid
-      && state === 'play' && !c.dead && c.burn <= 0 && !c.duel && !c.brawl && c.t !== HELI
-      && Math.hypot(c.vx, c.vy) < 140 && passengerCount(c) < (SEATS[c.t] || 0));
-  }
-  function boardPassenger(p, c) {
-    if (!canBoardVehicle(p, c)) return false;
-    const driver = players.get(c.driver);
-    p.passengerCar = c.id; p.ped.car = c.id; p.ped.x = c.x; p.ped.y = c.y; p.ped.a = c.a; p.ped.z = c.z || 0;
-    p.ped.mv = 0; p.ped.fire = 0; p.ped.hit = null; p.ped.kx = p.ped.ky = 0;
-    p.k = p.curK = 0; p.q.length = 0; p.guessed = 0; p.footSel = true;
-    c.usedT = time; c.fadeAt = 0;
-    if (driver.job && driver.job.type === 2 && driver.job.waiting) startTaxiDestination(driver, p);
-    ev(['e', p.id, c.id, 1]);
-    return true;
-  }
   // ------------------------------------------------------------------ cars: enter/exit
   function exitCar(p, thrown) {
-    if (p && p.passengerCar) { exitPassenger(p, thrown); return; }
     const ped = p.ped, c = cars.get(ped.car);
     ped.car = 0;
     if (!c) return;
     c.driver = 0; c.lastDriver = p.id; c.lastDriverT = time;
-    releasePassengers(c, false);
     dropRiders(p, c);
     const C = S.CARS[c.t], rx = -Math.sin(c.a), ry = Math.cos(c.a);
     if (c.t === HELI && (c.hm === 1 || c.hm === 2) && (c.z || 0) > S.heightAt(map, c.x, c.y) + 40) {
@@ -1578,26 +1189,6 @@
       else if (item.price > 0) p.cash = Math.max(0, p.cash - item.price);
     }
     ev(['bu', p.id, result, index, store.id]);
-    if (result === 0) persistenceChanged();
-  }
-  const HOTWIRE_REQUIRED = 4, HOTWIRE_INTERVAL = 0.65, HOTWIRE_WINDOW = 8;
-  function tryHotwire(p, c) {
-    if (!c.owner || isVehicleOwner(p, c)) { c.hotwire = null; return true; }
-    if (p.bot) return false;
-    let attempt = c.hotwire;
-    if (!attempt || attempt.player !== p.id || time - attempt.last > HOTWIRE_WINDOW) attempt = { player: p.id, count: 0, last: -99 };
-    if (time - attempt.last < HOTWIRE_INTERVAL) {
-      ev(['vl', p.id, c.id, attempt.count, HOTWIRE_REQUIRED]);
-      return false;
-    }
-    attempt.count++; attempt.last = time;
-    if (attempt.count < HOTWIRE_REQUIRED) {
-      c.hotwire = attempt;
-      ev(['vl', p.id, c.id, attempt.count, HOTWIRE_REQUIRED]);
-      return false;
-    }
-    c.hotwire = null;
-    return true;
   }
   function actEnter(p, only) { // only: a bot going for that one vehicle, and not whatever happens to be nearest
     if (!p.alive || state !== 'play' || p.duel || p.brawl) return;
@@ -1608,7 +1199,6 @@
       return;
     }
     if (ped.car) {
-      if (p.passengerCar) { exitPassenger(p, false); return; }
       const hc = cars.get(ped.car);
       // in a flying helicopter, Enter sets it down (on whatever is below) and you get out once it has landed
       if (hc && hc.t === HELI && hc.hm !== 0) { /* shot up: you bail out by parachute; otherwise it lands first */ if (hc.hm === 1 && hc.rh) { exitCar(p, false); ev(['e', p.id, 0]); } else if (hc.hm === 1) { hc.hm = 2; hc.exitOnLand = true; } return; }
@@ -1624,7 +1214,7 @@
     }
     let best = null, bd = 1e9;
     for (const c of cars.values()) {
-      if (c.dead || c.burn > 0 || c.duel || c.repairAI || (only && c !== only) || (p.bot && c.owner && !isVehicleOwner(p, c))) continue;
+      if (c.dead || c.burn > 0 || c.duel || c.repairAI || (only && c !== only)) continue;
       // heights: you can jack a car while you're in the middle of a jump, or grab one that's jumping past you, but
       // not one up on a roof while you're down in the street (the helicopter on its roof needs you up there)
       const dz = (ped.z || 0) - (c.z || 0);
@@ -1634,7 +1224,6 @@
       if (d < C.len / 2 + 80 + Math.min(50, sp * 0.2) && d < bd && sp < (air ? 420 : 200)) { bd = d; best = c; }
     }
     if (!best) return;
-    if (best.owner && !isVehicleOwner(p, best) && !tryHotwire(p, best)) return;
     if (p.cuff && time < p.cuff.until && best.id === p.cuff.car) {
       const n = npcs.get(p.cuff.n);
       if (n && !n.duel && !p.bot && Math.hypot(n.x - best.x, n.y - best.y) < 160) { p.cuff = null; startDuel(p, copFighter(n), best); return; } // (bots never fight cops)
@@ -1652,12 +1241,6 @@
         v.ped.safeFrom = { car: best.id, until: time + 1.2 }; // thrown out beside their own car: it can't run them over
         if (v.bot) { v.want = { car: best.id, until: time + 8, after: time + 0.6 + rand() * 0.6 }; v.holdUntil = 0; } // a bot wants its car back
       }
-    }
-    if (best.owner) {
-      if (isVehicleOwner(p, best)) best.stolen = false;
-      else if (!best.stolen) { best.stolen = true; best.theftCount = Math.min(0x7fffffff, (best.theftCount | 0) + 1); }
-      best.hotwire = null;
-      persistenceChanged();
     }
     best.driver = p.id; ped.car = best.id; ped.fire = 0; p.footSel = false; best.fadeAt = 0; best.usedT = time; best.fireAI = null; if (best.copAI) { best.copAI = null; best.siren = false; }
     if (best.t === HELI) { best.hm = 1; best.exitOnLand = false; best.idleT = 0; }
@@ -1858,47 +1441,9 @@
     if (!c && mode === 'd') { ev(['fn', 0, p.id]); return; }
     offerFight(p, best, c, mode, true);
   }
-  function requestFightWith(p, targetId) {
-    const q = players.get(Number(targetId) | 0);
-    const busy = (v) => !v || !v.alive || v.jail || v.interior != null || v.duel || v.brawl || v.offer || v.race || v.raceGrid;
-    if (state !== 'play' || !p || p.bot || busy(p) || busy(q) || q === p || Math.hypot(q.ped.x - p.ped.x, q.ped.y - p.ped.y) > 900) {
-      if (p) ev(['fn', 0, p.id]);
-      return false;
-    }
-    let car = null, bestDistance = Infinity;
-    for (const candidate of cars.values()) {
-      if (candidate.dead || candidate.duel || candidate.brawl || candidate.t === HELI || candidate.t === BOAT || candidate.t === TANK
-        || (candidate.driver && candidate.driver !== p.id && candidate.driver !== q.id)) continue;
-      const d = Math.min(Math.hypot(candidate.x - p.ped.x, candidate.y - p.ped.y), Math.hypot(candidate.x - q.ped.x, candidate.y - q.ped.y));
-      if (d < bestDistance) { bestDistance = d; car = candidate; }
-    }
-    if (!car) { ev(['fn', 0, p.id]); return false; }
-    offerFight(p, q, car, 'd', true);
-    return true;
-  }
-  const socialAt = new Map();
-  function interactPlayer(p, targetId, kind) {
-    const q = players.get(Number(targetId) | 0), valid = (v) => v && !v.bot && v.alive && !v.jail && v.interior == null && !v.duel && !v.brawl && !v.offer && !v.cuff
-      && (!v.story || v.story.phase === 'free-roam');
-    if (!p || p.bot || !p.alive || !valid(p) || !valid(q) || q === p || state !== 'play' || MODE !== 'free-roam') {
-      if (p && q) ev(['hi', p.id, q.id, kind === 'highfive' ? 1 : 0, 0]);
-      return false;
-    }
-    const distance = Math.hypot(p.ped.x - q.ped.x, p.ped.y - q.ped.y);
-    const pair = Math.min(p.id, q.id) + ':' + Math.max(p.id, q.id);
-    if (time < (socialAt.get(pair) || 0)) { ev(['hi', p.id, q.id, kind === 'highfive' ? 1 : 0, 0]); return false; }
-    if (kind === 'highfive' ? (p.ped.car || q.ped.car || distance > 64) : (distance > 900 || !S.los(map, p.ped.x, p.ped.y, q.ped.x, q.ped.y))) {
-      ev(['hi', p.id, q.id, kind === 'highfive' ? 1 : 0, 0]); return false;
-    }
-    socialAt.set(pair, time + (kind === 'highfive' ? 25 : 3));
-    if (socialAt.size > 600) for (const [key, until] of socialAt) if (until < time) socialAt.delete(key);
-    if (kind === 'highfive') { awardCash(p, 25); awardCash(q, 25); }
-    ev(['hi', p.id, q.id, kind === 'highfive' ? 1 : 0, 1]);
-    return true;
-  }
   // a street brawl started from the menu: a ring beside the car, both of them dropped into it
   function brawlStart(A, B, c) {
-    for (const q of [A, B]) { cancelCityJob(q, 2); clearRideRequest(q, 3); if (q.ped.car) exitCar(q, false); }
+    for (const q of [A, B]) if (q.ped.car) exitCar(q, false);
     let cx = A.ped.x, cy = A.ped.y;
     if (c) { const nx = -Math.sin(c.a), ny = Math.cos(c.a), off = S.CARS[c.t].wid / 2 + 40; cx = c.x + nx * off; cy = c.y + ny * off; c.driver = 0; c.vx = c.vy = 0; c.brawl = 0; }
     const b = { id: nextId++, x: cx, y: cy, r: BR.R, car: c ? c.id : 0, m: new Map(), t0: time, dents: 0 };
@@ -1939,7 +1484,6 @@
     }
   }
   function startDuel(a, b, c) {
-    cancelCityJob(a, 2); cancelCityJob(b, 2); clearRideRequest(a, 3); clearRideRequest(b, 3);
     if (a.ped.car) exitCar(a, false);
     if (b.ped.car) exitCar(b, false);
     const d = S.Fight.create(nextId++);
@@ -2493,7 +2037,7 @@
   // a bot behind the wheel heading for (gx, gy): follows a path over the streets, eases off for corners, backs out
   // when stuck. ram: once it can see the goal close by, it floors it straight at it.
   function botDrive(b, c, gx, gy, pace, ram) {
-    const C = S.carDriveStats(c), v = Math.hypot(c.vx, c.vy);
+    const C = S.carStats(c), v = Math.hypot(c.vx, c.vy);
     b.rpT = (b.rpT || 0) - DT;
     if (!b.rpath || b.rpT <= 0 || Math.hypot(gx - b.rpGoal[0], gy - b.rpGoal[1]) > 128) {
       const turnCost = 5 + Math.round(Math.max(0, C.len - 46) / 9); // long service vehicles are less eager to cut tight corners
@@ -2582,7 +2126,7 @@
     return true;
   }
   function botBoat(b, c, gx, gy, pace) {
-    const C = S.carDriveStats(c), v = Math.hypot(c.vx, c.vy);
+    const C = S.carStats(c), v = Math.hypot(c.vx, c.vy);
     b.wpT = (b.wpT || 0) - DT;
     if (!b.wpath || b.wpT <= 0 || Math.hypot(gx - b.wpGoal[0], gy - b.wpGoal[1]) > 128) { b.wpath = waterPath(c.x, c.y, gx, gy); b.wpi = 0; b.wpGoal = [gx, gy]; b.wpT = 1.5; }
     let tx = gx, ty = gy;
@@ -3062,10 +2606,8 @@
   }
   const stars = (p) => { let n = 0; for (const t of STAR_AT) if ((p.heat || 0) >= t) n++; return n; };
   function syncStory(next) {
-    if (next === storyRun) return;
     storyRun = next;
     for (const player of players.values()) if (!player.bot) player.story = next;
-    persistenceChanged();
   }
   function publishStory(next, actorId = 0) {
     syncStory(next);
@@ -3088,11 +2630,9 @@
   function addHeat(p, n) { if (!p || !POLICE) return; p.heat = Math.min(220, (p.heat || 0) + n); p.crimeT = time; }
   function enterJail(p) {
     const level = Math.max(1, stars(p)), duration = JAIL_BASE + level * JAIL_PER_STAR;
-    cancelCityJob(p, 2); clearRideRequest(p, 3);
-    if (p.passengerCar) exitPassenger(p, false);
-    else if (p.ped.car) {
+    if (p.ped.car) {
       const c = cars.get(p.ped.car);
-      if (c && c.driver === p.id) { c.driver = 0; c.lastDriver = p.id; c.lastDriverT = time; releasePassengers(c, true); dropRiders(p, c); }
+      if (c && c.driver === p.id) { c.driver = 0; c.lastDriver = p.id; c.lastDriverT = time; dropRiders(p, c); }
       p.ped.car = 0;
     }
     if (p.ride && p.ride.length) { for (const r of p.ride) ev(['pk', r.id, r1(p.ped.x), r1(p.ped.y), 0, 21, 0, 2, 0]); p.ride = []; }
@@ -3115,7 +2655,6 @@
     const fee = Math.max(0, Math.floor(p.jail.bail || 0));
     if (p.cash < fee) { ev(['jb', p.id, 0, fee]); return false; }
     p.cash = Math.max(0, p.cash - fee);
-    persistenceChanged();
     return releaseFromJail(p, true);
   }
   function robPlayer(p) {
@@ -3137,7 +2676,6 @@
     if (!room) { ev(['rb', p.id, target.id, 0, 1]); return; }
     const amount = Math.min(ROB_MAX, Math.max(1, Math.ceil(wallet * ROB_SHARE)), room);
     target.cash = wallet - amount; p.cash = Math.min(CASH_CAP, Math.max(0, Math.floor(Number(p.cash) || 0)) + amount);
-    persistenceChanged();
     target.robbedAt = time; addHeat(p, 25); alarm(target.ped.x, target.ped.y, 220);
     ev(['rb', p.id, target.id, amount]);
   }
@@ -3529,6 +3067,7 @@
   // Leave them standing on the street, they wander off after a while. Shoot one that isn't yours and its friends
   // fight back.
   const GANG_MAX = 5, CREW_MAX = 3;
+  const SEATS = [1, 1, 3, 3, 2, 2, 3, 1, 3, 0, 0, 1, 2]; // passenger seats per car type (tank: none)
   function spawnGang() {
     const live = [...players.values()].filter((p) => p.alive && !p.bot);
     if (!live.length || !paveTiles.length) return;
@@ -3550,7 +3089,7 @@
     if (!c || c.dead || c.t === HELI || c.duel || Math.hypot(c.vx, c.vy) > 90) return;
     p.ride = p.ride || [];
     const seats = SEATS[c.t] || 0;
-    let n0 = crewOf(p) + passengersIn(c).length;
+    let n0 = crewOf(p);
     const crewBefore = n0;
     const near = [...npcs.values()].filter((n) => n.kind === 2 && !n.duel && (n.owner === p.id || (!n.owner && !(n.foe === p.id && time < n.foeT)))
       && Math.hypot(n.x - c.x, n.y - c.y) < 170 && S.los(map, n.x, n.y, c.x, c.y)).sort((u, v) => Math.hypot(u.x - c.x, u.y - c.y) - Math.hypot(v.x - c.x, v.y - c.y));
@@ -3606,7 +3145,7 @@
       const c = cars.get(owner.ped.car);
       if (c && !c.dead && c.t !== HELI) {
         const C = S.CARS[c.t], d = Math.hypot(c.x - n.x, c.y - n.y);
-        if (d < C.len / 2 + 22 && Math.hypot(c.vx, c.vy) < 110 && passengerCount(c) < Math.min(CREW_MAX, SEATS[c.t] || 0)) {
+        if (d < C.len / 2 + 22 && Math.hypot(c.vx, c.vy) < 110 && (owner.ride || []).length < Math.min(CREW_MAX, SEATS[c.t] || 0)) {
           owner.ride = owner.ride || [];
           owner.ride.push({ id: n.id, hp: n.hp, gun: n.gun, cd: 0.5 + rand() * 0.5 });
           npcs.delete(n.id); ev(['cb', n.id, c.id]);
@@ -3762,7 +3301,6 @@
       }
       if (frozen) k = 0;
       if (p.story && p.story.phase !== 'free-roam') { k = 0; p.k = 0; p.q.length = 0; p.guessed = 0; }
-      if (p.passengerCar) { k = 0; p.k = 0; } // passengers cannot steer or fire the vehicle
       if (p.offer && p.alive) { // a fist fight on offer: you're paused (and can't be hurt) until you both answer
         k = 0; p.ped.mv = 0; p.ped.kx = p.ped.ky = 0;
         const oc = p.ped.car && cars.get(p.ped.car); if (oc && oc.driver === p.id) { oc.vx *= 0.8; oc.vy *= 0.8; oc.spin = 0; }
@@ -3850,8 +3388,7 @@
           if (S.tileW(map, wx, wy) === T.BUILD) damageBuildingAt(wx, wy, c.z || 0, (imp - 160) * 0.12, 64);
         }
       }
-      if (drv && drv.alive) { drv.ped.x = c.x; drv.ped.y = c.y; drv.ped.a = c.a; drv.ped.z = c.z || 0; }
-      for (const rider of passengersIn(c)) { rider.ped.x = c.x; rider.ped.y = c.y; rider.ped.a = c.a; rider.ped.z = c.z || 0; rider.ped.mv = 0; rider.ped.fire = 0; }
+      if (drv && drv.alive) { drv.ped.x = c.x; drv.ped.y = c.y; drv.ped.a = c.a; }
       if (c.burn > 0) { c.burn -= DT; if (c.burn <= 0) explodeCar(c); }
       if (S.deepWater(map, c.x, c.y) && !(c.z > 0) && c.t !== HELI && c.t !== BOAT) {
         ev(['w', r1(c.x), r1(c.y)]);
@@ -3887,7 +3424,6 @@
     stepProjectiles();
     stepHazards();
     stepPickups();
-    stepCityJobs();
     if (tick % 2 === 0) sendSnaps();
   }
 
@@ -4305,7 +3841,6 @@
     state = 'play'; matchEnd = time + TIME_LIMIT; winner = 0;
     cancelDuels(); cancelBrawls();
     for (const p of players.values()) {
-      clearRideRequest(p, 3); cancelCityJob(p, 2);
       if (p.alive && p.ped.car) exitCar(p, false);
       p.frags = 0; p.deaths = 0; p.score = 0; p.hpPts = 0; p.alive = false; p.jail = null; p.respawnAt = time + 0.5;
     }
@@ -4327,7 +3862,7 @@
     for (const p of players.values()) {
       if (!p.alive || p.jail || p.interior != null) continue;
       const d = p.ped;
-      const fl = (d.fire > 0 ? 1 : 0) | (p.invis > 0 ? 2 : 0) | (p.quad > 0 ? 4 : 0) | (d.ar > 0 ? 8 : 0) | (p.curK & K.FIRE && !d.car ? 16 : 0) | (d.ch ? 32 : 0) | (p.passengerCar ? 64 : 0);
+      const fl = (d.fire > 0 ? 1 : 0) | (p.invis > 0 ? 2 : 0) | (p.quad > 0 ? 4 : 0) | (d.ar > 0 ? 8 : 0) | (p.curK & K.FIRE && !d.car ? 16 : 0) | (d.ch ? 32 : 0);
       P.push([p.id, r1(d.x), r1(d.y), r3(d.a), Math.max(0, Math.ceil(d.hp)), fl, d.car, p.w, d.mv ? 1 : 0, r1(d.z || 0)]);
     }
     for (const c of cars.values()) {
@@ -4336,7 +3871,7 @@
       const serviceWorking = c.repairAI && c.repairAI.state === 'work' && (c.repairAI.kind === 'wall' || (() => { const q = cars.get(c.repairAI.target); return q && q.burn <= 0; })());
       const fl = (c.dead ? 1 : 0) | (c.flat ? 4096 : 0) | (c.burn > 0 ? 2 : 0) | (!c.dead && c.hp < C2.hp * 0.4 ? 4 : 0) | (c.oil > 0 ? 8 : 0) | (tier << 4) | (c.siren && !c.dead ? 64 : 0) | (c.t === HELI && c.hm >= 1 && c.hm <= 3 ? 128 : 0) | (c.hm === 3 ? 256 : 0) | (c.fadeAt ? 512 : 0) | (c.t === HELI && c.rh && c.hm !== 3 && c.hm !== 4 ? 8192 : 0) | (serviceWorking ? 16384 : 0);
       const drv = c.driver ? players.get(c.driver) : null;
-      const fl2 = fl | (drv && drv.ride ? Math.min(3, drv.ride.length) << 10 : 0); // NPC crew; player riders have their own P rows
+      const fl2 = fl | (drv && drv.ride ? Math.min(3, drv.ride.length) << 10 : 0); // passengers
       const dmgParts = c.dmgParts && c.dmgParts.some(Boolean) ? c.dmgParts.slice() : [];
       const fuel = Number.isFinite(c.fuel) ? Math.max(0, Math.min(S.CAR_FUEL_MAX, c.fuel)) : S.CAR_FUEL_MAX;
       C.push([c.id, c.t, c.col, r1(c.x), r1(c.y), r3(c.a), r1(c.vx), r1(c.vy), fl2, c.driver, drv ? drv.curK & (K.HAND | K.UP | K.DOWN) : c.ai ? c.ai.k & (K.UP | K.DOWN) : 0, (c.up & 7) | (c.t !== HELI && cwSel(c) >= 0 ? 8 : 0), r1(c.z || 0), c.tur ? r3(c.tur) : 0, dmgParts, r1(fuel), r3(c.steer || 0)]);
@@ -4367,17 +3902,11 @@
     for (const p of players.values()) {
       if (p.bot) continue;
       const d = p.ped;
-      const lost = [];
-      const ownerKey = playerVehicleKey(p);
-      for (const c of cars.values()) if (c.owner === ownerKey && c.stolen && !c.dead && c.burn <= 0) {
-        lost.push([c.id, r1(c.x), r1(c.y), c.t, c.theftCount | 0]);
-        if (lost.length >= 3) break;
-      }
-      const me = { cu: p.cuff && time < p.cuff.until ? Math.ceil((p.cuff.until - time) * 10) / 10 : 0, wl: stars(p), wi: Math.round(interest(p) * 100), al: p.alive ? 1 : 0, rs: p.alive ? 0 : Math.max(0, Math.ceil(p.respawnAt - time)), inv: p.inv.slice(), w: p.w, fr: p.frags, sc: p.score, cash: p.cash || 0, home: p.homeOwned == null ? -1 : p.homeOwned, interior: p.interior == null ? -1 : p.interior, jail: p.jail ? { left: Math.max(0, r3(p.jail.until - time)), bail: p.jail.bail } : null, job: p.job ? { type: p.job.type, x: p.job.x || 0, y: p.job.y || 0, reward: p.job.reward || 0, partner: p.job.partner || 0, waiting: !!p.job.waiting, remaining: Math.max(0, r1(p.job.until - time)) } : null, q: Math.ceil(Math.max(0, p.quad)), iv: Math.ceil(Math.max(0, p.invis)), story: p.story ? { mission: p.story.mission, phase: p.story.phase, status: p.story.status, revision: p.story.revision } : null, lost };
+      const me = { cu: p.cuff && time < p.cuff.until ? Math.ceil((p.cuff.until - time) * 10) / 10 : 0, wl: stars(p), wi: Math.round(interest(p) * 100), al: p.alive ? 1 : 0, rs: p.alive ? 0 : Math.max(0, Math.ceil(p.respawnAt - time)), inv: p.inv.slice(), w: p.w, fr: p.frags, sc: p.score, cash: p.cash || 0, home: p.homeOwned == null ? -1 : p.homeOwned, interior: p.interior == null ? -1 : p.interior, jail: p.jail ? { left: Math.max(0, r3(p.jail.until - time)), bail: p.jail.bail } : null, q: Math.ceil(Math.max(0, p.quad)), iv: Math.ceil(Math.max(0, p.invis)), story: p.story ? { mission: p.story.mission, phase: p.story.phase, status: p.story.status, revision: p.story.revision } : null };
       if (p.alive) {
         me.hp = Math.max(0, Math.ceil(d.hp)); me.ar = Math.ceil(d.ar);
         me.ped = [r3(d.x), r3(d.y), r3(d.a), r3(d.kx), r3(d.ky), r3(d.z), r3(d.vz), r3(d.jvx), r3(d.jvy), r3(d.gz), d.sl ? 1 : 0, r3(Math.max(0, d.nj || 0)), d.ch ? 1 : 0];
-        if (d.car) { const c = cars.get(d.car); if (c && c.driver === p.id) { const k = cwSel(c); me.car = [r3(c.x), r3(c.y), r3(c.a), r3(c.vx), r3(c.vy), r3(c.spin), r3(c.oil), c.t, (c.up & 7) | (c.t !== HELI && k >= 0 ? 8 : 0), r3(c.z || 0), r3(c.vz || 0), c.hm || 0, c.dead ? 0 : Math.max(0, Math.min(100, Math.ceil((c.hp / S.carStats(c).hp) * 100))), r1(Number.isFinite(c.fuel) ? c.fuel : S.CAR_FUEL_MAX), r3(c.steer || 0), r3(Number.isFinite(c.hp) ? c.hp : S.carStats(c).hp), c.dmgParts && c.dmgParts.some(Boolean) ? c.dmgParts.slice() : []]; me.cw = k >= 0 && !p.footSel ? [k, c.cws[k], c.cws.filter((n) => n > 0).length] : null; me.carws = Array.from({ length: S.CARWEAPONS.length }, (_, i) => Math.max(0, c.cws[i] | 0)); } }
+        if (d.car) { const c = cars.get(d.car); if (c) { const k = cwSel(c); me.car = [r3(c.x), r3(c.y), r3(c.a), r3(c.vx), r3(c.vy), r3(c.spin), r3(c.oil), c.t, (c.up & 7) | (c.t !== HELI && k >= 0 ? 8 : 0), r3(c.z || 0), r3(c.vz || 0), c.hm || 0, c.dead ? 0 : Math.max(0, Math.min(100, Math.ceil((c.hp / S.carStats(c).hp) * 100))), r1(Number.isFinite(c.fuel) ? c.fuel : S.CAR_FUEL_MAX), r3(c.steer || 0)]; me.cw = k >= 0 && !p.footSel ? [k, c.cws[k], c.cws.filter((n) => n > 0).length] : null; me.carws = Array.from({ length: S.CARWEAPONS.length }, (_, i) => Math.max(0, c.cws[i] | 0)); } }
         me.cr = crewOf(p);
       }
       mes.push({ p, me, a: p.lastSeq + (p.guessed || 0) }); // ticks played on a guess count as done
@@ -4413,9 +3942,7 @@
           const color = S.PLAYER_COLORS.includes(m.c) ? m.c : S.PLAYER_COLORS[0];
           const restoreStory = !storyRun && m.carry && m.carry.story;
           p = newPlayer(name, color, false);
-          p.send = sendFn; p.peer = typeof m.peer === 'string' ? m.peer.slice(0, 64) : null;
-          p.identity = typeof m.identity === 'string' && PLAYER_KEY_RE.test(m.identity) ? m.identity : null;
-          if (p.identity) restoreProfile(p);
+          p.send = sendFn; p.peer = m.peer || null;
           if (m.carry) {
             p.frags = m.carry.fr | 0; p.deaths = m.carry.de | 0; p.score = m.carry.sc | 0;
             if (Number.isFinite(m.carry.cash)) p.cash = Math.max(0, Math.min(CASH_CAP, Math.floor(m.carry.cash)));
@@ -4423,12 +3950,6 @@
             if (m.carry.jail && Number.isFinite(m.carry.jail.left) && m.carry.jail.left > 0) {
               p.jail = { until: time + Math.min(120, m.carry.jail.left), bail: Math.max(0, Math.min(CASH_CAP, Math.floor(Number(m.carry.jail.bail) || 0))) };
               p.respawnAt = p.jail.until;
-            }
-            const carriedJob = m.carry.job;
-            if (carriedJob && carriedJob.type === 1 && Number.isFinite(carriedJob.x) && Number.isFinite(carriedJob.y)
-              && carriedJob.x >= 0 && carriedJob.x <= map.w * TILE && carriedJob.y >= 0 && carriedJob.y <= map.h * TILE
-              && Number.isFinite(carriedJob.remaining) && carriedJob.remaining > 0) {
-              p.handoffJob = { type: 1, x: carriedJob.x, y: carriedJob.y, remaining: Math.min(100, carriedJob.remaining) };
             }
             if (restoreStory) syncStory(S.STORY.make(SEED, m.carry.story));
           }
@@ -4449,18 +3970,7 @@
             else if (p.alive && typeof m.a === 'string' && /^[0-9]$/.test(m.a)) purchaseStoreItem(p, m.a.charCodeAt(0) - 48);
             return;
           }
-          if (typeof m.a === 'string' && m.a.startsWith('job:')) {
-            const type = Number(m.a.slice(4));
-            if (p.job && p.job.type === type) cancelCityJob(p, 0); else startCityJob(p, type);
-          }
-          else if (typeof m.a === 'string' && m.a.startsWith('ride-answer:')) {
-            const [, id, accept] = m.a.split(':'); respondRide(p, Number(id), accept === '1');
-          }
-          else if (typeof m.a === 'string' && m.a.startsWith('ride:')) { const id = Number(m.a.slice(5)) | 0; requestRide(p, players.get(id), id); }
-          else if (typeof m.a === 'string' && m.a.startsWith('wave:')) interactPlayer(p, m.a.slice(5), 'wave');
-          else if (typeof m.a === 'string' && m.a.startsWith('highfive:')) interactPlayer(p, m.a.slice(9), 'highfive');
-          else if (typeof m.a === 'string' && m.a.startsWith('fight:')) requestFightWith(p, m.a.slice(6));
-          else if (m.a === 'v') robPlayer(p);
+          if (m.a === 'v') robPlayer(p);
           else if (m.a === 'e') actEnter(p);
           else if (m.a === 'n' && p.alive) cycleWeapon(p, 1);
           else if (m.a === 'p' && p.alive) cycleWeapon(p, -1);
@@ -4513,8 +4023,7 @@
   }
 
   return {
-    map, seed: SEED, players, cars, duels, npcs, profiles, profileSnapshot, connect, advance, step,
-    get story() { return storyRun; },
+    map, seed: SEED, players, cars, duels, npcs, connect, advance, step,
     _sleepingNpcs() { return [...sleepingNpcs.values()].flat(); },
     get time() { return time; },
     setBots(n) { FILL_BOTS = Math.max(0, Math.min(8, n | 0)); syncBots(); },

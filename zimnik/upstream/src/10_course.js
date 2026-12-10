@@ -216,11 +216,8 @@ class Course {
         for (let i = a; i <= b; i++) {
           const distance = Math.abs(this.X0 + i * DX - x);
           if (distance < inner - DX * 0.55 || distance > outer + DX * 0.55) continue;
-          const t = clamp((distance - inner) / spread, 0, 1), taper = Math.sin(Math.PI * t);
-          // A squared sine has a zero slope and zero height at both toes: loose spoil fades into the native profile
-          // instead of leaving a raised shelf at the edge of its spread.
-          const weight = taper * taper;
-          if (weight > 1e-8) out.push({ i, weight });
+          const t = clamp((distance - inner) / spread, 0, 1);
+          out.push({ i, weight: 0.08 + Math.sin(Math.PI * t) });
         }
         return out;
       };

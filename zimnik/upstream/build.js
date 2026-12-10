@@ -17,9 +17,6 @@ html = html.split('{{PLANCK}}').join(planck.replace(/<\/script>/g, '<\\/script>'
 html = html.replace('{{GAME}}', () => game);
 fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
 fs.writeFileSync(path.join(root, 'dist', 'index.html'), html);
-// Keep the standalone GitHub Pages launcher in sync with the tested bundle.
-const publicGamePage = path.resolve(root, '..', '..', 'zimnik-game', 'index.html');
-if (fs.existsSync(path.dirname(publicGamePage))) fs.writeFileSync(publicGamePage, html);
 // artifact variant: the host wraps the page in its own document skeleton
 let art = html.replace(/<!doctype html>\s*/i, '').replace(/<html[^>]*>\s*/i, '').replace(/<head>\s*/i, '').replace(/<\/head>\s*/i, '')
   .replace(/<body>\s*/i, '').replace(/<\/body>\s*/i, '').replace(/<\/html>\s*/i, '')
