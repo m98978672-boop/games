@@ -4,7 +4,8 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
   <meta name="theme-color" content="#f3f5f7"><meta name="description" content="MiniForge Worlds — 3D-миры, игры и друзья в Telegram.">
   <title>MiniForge Worlds</title><link rel="stylesheet" href="worlds.css">
-  <script src="https://telegram.org/js/telegram-web-app.js"></script><script type="module" src="worlds.js"></script>
+  <!-- Telegram WebApp bridge подключается не внешним скриптом (bughunt #609, конвенция roxtown): window.Telegram?.WebApp остаётся опциональным, игра работает и без него -->
+  <script type="module" src="worlds.js"></script>
 </head>
 <body>
   <header class="topbar"><a class="brand" href="../index.html"><span class="brand-mark">M</span><span><b>MiniForge</b><small>WORLDS</small></span></a><div class="world-title"><span class="world-live"></span><div><b id="activeWorldName">Площадь друзей</b><small id="activeWorldTag">ОБЩИЙ МИР · ПУБЛИЧНАЯ КОМНАТА</small></div></div><div class="top-right"><span class="online-pill"><i></i><b id="onlineCount">1</b> игроков</span><button id="profileButton" class="profile-button"><span id="avatarInitial">И</span><span id="profileName">Игрок</span></button><button id="exitButton" class="exit-button">Выйти</button></div></header>
