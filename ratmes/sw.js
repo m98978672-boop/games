@@ -1,6 +1,6 @@
 // Service Worker для RatMes — Network-First с немедленным обновлением кэша без устаревших стилей.
 
-const CACHE_NAME = 'ratmes-shell-v18';
+const CACHE_NAME = 'ratmes-shell-v19';
 // Не сносить кэш живой Квени: там скачанная модель, она должна оставаться.
 const PRESERVED_CACHES = new Set([CACHE_NAME, 'transformers-cache']);
 

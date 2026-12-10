@@ -3,10 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#131720">
-  <title>RatMes</title>
+  <meta name="theme-color" content="#f3f5f7">
+  <meta name="description" content="MiniForge Community на RatMes — чаты игроков и команды разработчиков.">
+  <title>MiniForge Community · RatMes</title>
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./styles.css?v=18">
+  <link rel="stylesheet" href="./styles.css?v=19">
+  <link rel="stylesheet" href="./miniforge-theme.css?v=1">
 </head>
 <body>
   <!-- Полоса подключения к облаку: видна только во время загрузки или при ошибке, после подключения полностью скрывается -->
@@ -26,6 +28,7 @@
     <!-- Левая колонка: чистый список чатов и людей (как в Telegram) -->
     <aside class="sidebar" id="sidebarPanel">
       <header class="brand-bar">
+        <a class="miniforge-brand" href="../index.html" aria-label="Вернуться в MiniForge"><span class="miniforge-mark">M</span><span class="miniforge-wordmark">MiniForge<small>COMMUNITY</small></span></a>
         <button type="button" class="profile-main" id="btnEditProfile" title="Профиль и имя">
           <span class="profile-avatar" id="myProfileAvatar">Я</span>
           <span class="profile-text">
