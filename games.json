@@ -1,8 +1,21 @@
 {
   "version": 1,
-  "updated": "2026-12-08",
+  "updated": "2026-12-10",
   "comment": "Каталог доступных игр. URL — относительный путь от корня сайта; обложка — путь к изображению. Остальные прежние игры из тега archive/full-games-2026-12-10 добавляются отдельно.",
   "games": [
+    {
+      "id": "miniforge-worlds",
+      "title": "MiniForge Worlds",
+      "genre": "sandbox",
+      "added": "2026-12",
+      "status": "в каталоге",
+      "cover": "assets/covers/miniforge-worlds.svg",
+      "url": "worlds/",
+      "description": "Исследуй трёхмерные игровые миры, собирай кристаллы, играй вместе и строй собственный остров. Работает на телефоне, ПК и в Telegram.",
+      "authors": ["MiniForge"],
+      "sourceUrl": "https://github.com/m98978672-boop/games/tree/main/worlds",
+      "tags": ["3D", "sandbox", "telegram", "строительство", "мультиплеер", "worlds"]
+    },
     {
       "id": "roxtown",
       "title": "RoxTown Carnage",
@@ -11,6 +24,9 @@
       "status": "в каталоге",
       "cover": "roxtown/docs/screenshot.png",
       "url": "roxtown/",
+      "description": "Открытый городской экшен: исследуй улицы, садись за руль, выполняй задания и играй с друзьями или ботами.",
+      "authors": ["roxproductions"],
+      "sourceUrl": "https://github.com/roxproductions/roxtown-carnage",
       "tags": ["RoxTown", "multiplayer", "open world", "cars", "город", "машины"]
     },
     {
@@ -21,6 +37,9 @@
       "status": "в каталоге",
       "cover": "zimnik-game/cover.png",
       "url": "zimnik-game/",
+      "description": "Зимний симулятор грузоперевозок: доставляй грузы по заснеженным дорогам и выбирай маршрут через суровую погоду.",
+      "authors": [],
+      "sourceUrl": "https://github.com/m98978672-boop/games/tree/main/zimnik-game",
       "tags": ["симулятор", "дальнобой", "зима", "грузовики", "truck", "trucking", "winter driving"]
     }
   ]
