@@ -306,6 +306,10 @@
     {
       "path": "zimnik-game/index.html",
       "reason": "Неизменённый исходный браузерный билд Zimnik; RatCore не внедряется, чтобы сохранить игру побайтно оригинальной"
+    },
+    {
+      "path": "worlds/index.html",
+      "reason": "MiniForge Worlds (2026-12): 3D sandbox на Three.js из #991, не мигрирован на RatCore; исключён до отдельной миграции"
     }
   ],
   "engineCore": [
