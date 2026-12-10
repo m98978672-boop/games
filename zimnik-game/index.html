@@ -58,10 +58,6 @@ button{font-family:inherit;color:inherit;border:0;padding:0;margin:0;background:
 #toasts{position:absolute;left:50%;top:calc(var(--u)*15.5);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:calc(var(--u)*1.2)}
 .toast{padding:calc(var(--u)*1.2) calc(var(--u)*3);border:calc(var(--u)*.5) solid var(--ink);border-radius:calc(var(--u)*1.4);background:rgba(232,225,211,.7);color:#2a2520;font-weight:700;font-size:calc(var(--u)*4);max-width:calc(100vw - var(--u)*8);white-space:normal;overflow-wrap:anywhere;text-align:center;transition:opacity .4s,transform .4s;backdrop-filter:blur(2px)}
 .toast.warn{background:rgba(246,196,92,.7)}
-#soilStatus{position:absolute;z-index:3;left:50%;bottom:calc(var(--u)*34 + var(--sb));transform:translateX(-50%);display:flex;align-items:center;gap:calc(var(--u)*2);min-width:calc(var(--u)*58);max-width:calc(var(--vw)*55);padding:calc(var(--u)*1.2) calc(var(--u)*2.4);border:calc(var(--u)*.6) solid var(--ink);border-radius:calc(var(--u)*1.6);background:rgba(42,37,32,.94);color:#f3ead7;box-shadow:0 calc(var(--u)*.8) 0 rgba(0,0,0,.35);pointer-events:none}
-#soilStatusText{flex:0 0 auto;color:#f6c25b;font-size:calc(var(--u)*3.7);font-weight:700;letter-spacing:.04em;white-space:nowrap}
-.soilMeter{position:relative;flex:1 1 auto;min-width:calc(var(--u)*18);height:calc(var(--u)*2.6);border:calc(var(--u)*.45) solid var(--ink);border-radius:calc(var(--u)*.9);background:#1c1a17;overflow:hidden}
-#soilFill{display:block;width:0;height:100%;border-radius:inherit;background:linear-gradient(90deg,#e9b949,#e8725a);transition:width .16s linear}
 
 .toast.bad{background:rgba(222,104,80,.7);color:#2a0c05}
 .toast.good{background:rgba(160,214,120,.7);color:#14260a}
@@ -81,7 +77,7 @@ button{font-family:inherit;color:inherit;border:0;padding:0;margin:0;background:
 #forkHint{position:sticky;bottom:0;display:none;z-index:2;height:calc(var(--u)*5);margin-top:calc(var(--u)*-5);margin-left:calc(var(--u)*-1.8);margin-right:calc(var(--u)*-1.8);line-height:calc(var(--u)*5);text-align:center;font-size:calc(var(--u)*4);font-weight:700;color:#f6c25b;text-shadow:0 1px 2px #000;background:linear-gradient(transparent,rgba(52,49,44,.96));pointer-events:none}
 #fork.has-overflow:not(.at-bottom) #forkHint{display:block}
 #app.fork-open #toasts{display:none}
-#app.fork-waiting #bottom,#app.fork-waiting #act,#app.fork-waiting #soilStatus{visibility:hidden}
+#app.fork-waiting #bottom,#app.fork-waiting #act{visibility:hidden}
 #app.fork-waiting #fork{max-height:calc(100% - var(--u)*25 - var(--st) - var(--sb))}
 /* bottom */
 #bottom{position:absolute;left:calc(var(--u)*2.5 + var(--sl));right:calc(var(--u)*2.5 + var(--sr));bottom:calc(var(--u)*2.5 + var(--sb));height:calc(var(--u)*30);display:flex;align-items:flex-end;justify-content:flex-start;gap:calc(var(--u)*2)}
@@ -138,6 +134,9 @@ button{font-family:inherit;color:inherit;border:0;padding:0;margin:0;background:
 .mtitle b{display:block;font-size:calc(var(--u)*5);letter-spacing:.05em;line-height:1}.mtitle span{font-size:calc(var(--u)*3.3);font-weight:600;color:#5a5044}
 .mhint{position:absolute;left:50%;top:calc(var(--u)*4.2 + var(--st));transform:translateX(-50%);padding:calc(var(--u)*1) calc(var(--u)*3);border-radius:calc(var(--u)*1.4);background:rgba(42,37,32,.78);color:#efe7d6;font-weight:600;font-size:calc(var(--u)*3.4);pointer-events:none}
 .mapinfo{position:absolute;right:calc(var(--u)*2.5 + var(--sr));top:calc(var(--u)*13.5 + var(--st));bottom:calc(var(--u)*2.5 + var(--sb));width:min(calc(var(--vw)*42),calc(var(--u)*78));overflow:auto;padding:calc(var(--u)*2.4) calc(var(--u)*3);border:calc(var(--u)*.6) solid var(--ink);border-radius:calc(var(--u)*2.2);background:linear-gradient(180deg,#4a463f,#2f2c27);color:#e2dacb;box-shadow:0 calc(var(--u)*1) 0 rgba(0,0,0,.3)}
+.mapinfo.plan{display:flex;flex-direction:column;overflow:hidden}
+.mapinfo.plan .mplan-content{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+.mapinfo.plan .mgo{flex:0 0 auto;position:sticky;bottom:0;margin:calc(var(--u)*1.4) calc(var(--u)*-3) calc(var(--u)*-2.4);padding:calc(var(--u)*1.1) calc(var(--u)*3) calc(var(--u)*1.2);border-top:1px solid rgba(236,231,218,.18);background:linear-gradient(180deg,rgba(47,44,39,.7),#2f2c27 35%)}
 .mapinfo h2{margin:0;font-size:calc(var(--u)*5.4);color:#f3ead7;line-height:1}.mapinfo h3{margin:calc(var(--u)*2) 0 calc(var(--u)*.6);font-size:calc(var(--u)*3.8);color:#d8cfbd}
 .mapinfo p{margin:calc(var(--u)*1.2) 0;font-size:calc(var(--u)*3.5);line-height:1.25}.mapinfo .mplan{color:var(--amber)}
 .msub{font-size:calc(var(--u)*3.4);color:#cfc5b2;margin:calc(var(--u)*.6) 0 calc(var(--u)*1.4)}
@@ -284,7 +283,6 @@ button{font-family:inherit;color:inherit;border:0;padding:0;margin:0;background:
     <button id="bMap" class="btn light pe">Map</button>
   </div>
   <div id="toasts"></div>
-  <div id="soilStatus" hidden role="status" aria-live="polite"><span id="soilStatusText">SINKING</span><div class="soilMeter" aria-hidden="true"><i id="soilFill"></i></div></div>
   <div id="fork" class="pe" hidden><div class="ttl"><span id="forkTtl">Junction ahead</span><small id="forkSub"></small></div><div class="opts" id="forkOpts"></div><div id="forkHint" aria-hidden="true">↕</div></div>
   <div id="act" class="pe" hidden><button id="bAct" class="btn amber">Unload</button></div>
   <div id="bottom">
@@ -1199,7 +1197,6 @@ const I18N = (() => {
     ['Cold (<0 °C)', 'Холод ниже 0 °C', 'Холод нижче 0 °C', 'Холад ніжэй за 0 °C', 'Zimno (poniżej 0 °C)', 'Chladno (pod 0 °C)', 'Chladno (pod 0 °C)', 'Студено (под 0 °C)', 'Хладно (испод 0 °C)', 'Hladno (ispod 0 °C)', 'Hladno (ispod 0 °C)', 'Hladno (ispod 0 °C)', 'Mraz (pod 0 °C)', 'Студено (под 0 °C)'],
     ['Rain / sleet', 'Дождь / мокрый снег', 'Дощ / мокрий сніг', 'Дождж / мокры снег', 'Deszcz / deszcz ze śniegiem', 'Déšť / déšť se sněhem', 'Dážď / dážď so snehom', 'Дъжд / суграшица', 'Киша / суснежица', 'Kiša / susnežica', 'Kiša / susnježica', 'Kiša / susnježica', 'Dež / sodra', 'Дожд / лапавица'],
     ['Start drive · Route {number}', 'Начать поездку · маршрут {number}', 'Почати поїздку · маршрут {number}', 'Пачаць паездку · маршрут {number}', 'Rozpocznij jazdę · trasa {number}', 'Vyjet · trasa {number}', 'Vyraziť · trasa {number}', 'Започни · маршрут {number}', 'Започни вожњу · рута {number}', 'Započni vožnju · ruta {number}', 'Započni vožnju · ruta {number}', 'Započni vožnju · ruta {number}', 'Začni vožnjo · pot {number}', 'Започни возење · рута {number}'],
-    ['SINKING', 'ЗАРЫВАЕТСЯ', 'ЗАРИВАЄТЬСЯ', 'ЗАРЫВАЕЦЦА', 'ZAPADA SIĘ', 'ZAPADÁ SE', 'ZAPADÁ SA', 'ЗАТЪВА', 'ТОНЕ', 'TONE', 'PROPADA', 'PROPADA', 'TONE', 'ТОНЕ'],
   ];
 
   const byLocale = Object.fromEntries(ids.map(id => [id, Object.create(null)]));
@@ -5163,7 +5160,7 @@ class WorldRenderer {
     const x1 = coverRange ? Math.min(R.vx1 + 0.5, coverRange[1]) : R.vx1 + 0.5;
     if (x1 <= x0) return;
     const k0 = Math.floor(x0 / TCW), k1 = Math.floor(x1 / TCW);
-    const ppm = SPR.ppmQ(R.ppm), ver = R.palVer + '@' + ppm.toFixed(2) + ':' + Math.round((env.extraSnow || 0) * 6);
+    const ppm = SPR.ppmQ(R.ppm), ver = R.palVer + '@' + ppm.toFixed(2) + ':' + Math.round((env.extraSnow || 0) * 20);
     if (!c.uid) c.uid = ++DECOR_UID;
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (coverRange) {
@@ -5183,6 +5180,27 @@ class WorldRenderer {
     }
     ctx.restore();
   }
+  // Fresh snow fades into the existing surface so packed snow and the material beneath it read as one ground layer.
+  // The tint is clipped to each terrain interval and fades to transparent at its buried edge; there is no hard seam.
+  drawSnowCover(ctx, c, P, i0, i1, X, amount) {
+    const depth = clamp(amount || 0, 0, 0.25);
+    if (depth <= 0.01) return;
+    const snow = P.fogL && P.fogL.world > 0 ? mixc(P.snow, P.fogc, P.fogL.world) : P.snow;
+    const tint = alpha => css(snow, alpha);
+    for (let i = i0; i < i1; i++) {
+      const x0 = X(i), x1 = X(i + 1), y0 = c.y[i], y1 = c.y[i + 1];
+      const dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy) || 1;
+      const nx = -dy / len, ny = dx / len;
+      const d0 = depth * (c.s[i] === S_ICE ? 0.4 : 1), d1 = depth * (c.s[i + 1] === S_ICE ? 0.4 : 1);
+      if (Math.max(d0, d1) <= 0.01) continue;
+      const bx0 = x0 - nx * d0, by0 = y0 - ny * d0, bx1 = x1 - nx * d1, by1 = y1 - ny * d1;
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineTo(bx1, by1); ctx.lineTo(bx0, by0); ctx.closePath();
+      const mx = (x0 + x1) * 0.5, my = (y0 + y1) * 0.5, md = (d0 + d1) * 0.5;
+      const fade = ctx.createLinearGradient(mx - nx * md, my - ny * md, mx, my);
+      fade.addColorStop(0, tint(0)); fade.addColorStop(0.48, tint(0.28)); fade.addColorStop(1, tint(0.92));
+      ctx.fillStyle = fade; ctx.fill();
+    }
+  }
   // a chunk is keyed by the course and by the last edit that touched it, so extending a drive only redraws its end
   chunkKey(c, k) { if (!c.uid) c.uid = ++DECOR_UID; return 'tc:' + c.uid + ':' + k + ':' + c.verAt(k * TCW, (k + 1) * TCW); }
   terrainSprite(R, P, c, L, env, k, ppm, ver) {
@@ -5194,7 +5212,7 @@ class WorldRenderer {
   // render the chunk the camera is heading into while this frame still has budget left, so it never pops in mid-frame
   prefetch(R, P, c, L, env, dir) {
     if (SPR.spent > SPR.budgetMs * 0.5) return;
-    const ppm = SPR.ppmQ(R.ppm), ver = R.palVer + '@' + ppm.toFixed(2) + ':' + Math.round((env.extraSnow || 0) * 6);
+    const ppm = SPR.ppmQ(R.ppm), ver = R.palVer + '@' + ppm.toFixed(2) + ':' + Math.round((env.extraSnow || 0) * 20);
     const k = dir >= 0 ? Math.floor((R.vx1 + 0.5) / TCW) + 1 : Math.floor((R.vx0 - 0.5) / TCW) - 1;
     if (!SPR.has(this.chunkKey(c, k), ver)) this.terrainSprite(R, P, c, L, env, k, ppm, ver);
   }
@@ -5254,13 +5272,7 @@ class WorldRenderer {
       i = j;
     }
     this.drawSpoil(ctx, c, P, L, T, i0, i1, X);
-    const extra = env.extraSnow || 0;
-    if (extra > 0.01) {
-      ctx.beginPath(); ctx.moveTo(X(i0), c.y[i0]);
-      for (let i = i0; i <= i1; i++) ctx.lineTo(X(i), c.y[i]);
-      for (let i = i1; i >= i0; i--) ctx.lineTo(X(i), c.y[i] - Math.min(0.25, extra) * (c.s[i] === S_ICE ? 0.4 : 1));
-      ctx.closePath(); ctx.fillStyle = T('snow'); ctx.fill();
-    }
+    this.drawSnowCover(ctx, c, P, i0, i1, X, env.extraSnow || 0);
     ctx.beginPath(); ctx.moveTo(X(i0), c.y[i0]);
     for (let i = i0 + 1; i <= i1; i++) ctx.lineTo(X(i), c.y[i]);
     ctx.strokeStyle = css(P.outline); ctx.lineWidth = OUT * 1.15; ctx.lineJoin = 'round'; ctx.stroke();
@@ -8263,9 +8275,9 @@ class MapView {
         '</button>';
     }).join('');
     const origin = plan.startSpot.edge ? 'From the ' + EDGES[plan.startSpot.edge].name : 'From ' + NODES[plan.from].name;
-    return '<h2>Plan to ' + NODES[plan.to].name + '</h2><div class="msub">' + origin + ' · Current weather: ' + current + '</div>' +
+    return '<div class="mplan-content"><h2>Plan to ' + NODES[plan.to].name + '</h2><div class="msub">' + origin + ' · Current weather: ' + current + '</div>' +
       '<p class="mplan-help">Tap a colored route or its pin to choose it. Forecasts are estimates based on your current weather and estimated winter-road time.</p>' +
-      '<div class="mroute-list">' + cards + '</div>' +
+      '<div class="mroute-list">' + cards + '</div></div>' +
       '<div class="mgo"><button class="btn amber" id="mPlanStart">Start drive · Route {number}</button></div>'.replace('{number}', plan.selected + 1);
   }
   // ---------- info card ----------
@@ -8575,9 +8587,6 @@ gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1
     const waiting = !tr.hasCtis && Math.abs(tr.pTarget - tr.pressure) > 0.05 && Math.abs(tr.vF) > 0.3;
     put('tVal', 'html', waiting ? '<span style="color:#f0ad3a">STOP</span>' : tr.pressure.toFixed(1) + '<small> bar</small>');
     put('cash', 'text', money(G.cash));
-    const soil = clamp(tr.soilDig || 0, 0, 1), soilStatus = $('soilStatus'), soilVisible = soil > 0.04;
-    if (soilStatus.hidden === soilVisible) soilStatus.hidden = !soilVisible;
-    put('soilFill', 'width', (soil * 100).toFixed(0) + '%');
     const P = G.progress();
     put('progFill', 'width', (P.f * 100).toFixed(1) + '%');
     put('progTruck', 'left', (P.f * 100).toFixed(1) + '%');
@@ -8897,7 +8906,7 @@ gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1
       info.querySelector('#mX').addEventListener('pointerdown', e => { e.preventDefault(); select(null); });
       const go = info.querySelector('#mGo'); if (go) go.addEventListener('pointerdown', e => { e.preventDefault(); const p = mv.M.places.find(q => q.id === sel.place); if (p) G.openRoutePlanner({ kind: 'travel', to: p.node, from: G.loc, mult: 1 }); });
     };
-    if (mv.plan) { info.innerHTML = mv.planHTML(); info.hidden = false; bindPlan(); mv.padR = mv.rightInsetPx(info); mv.focusPlan(); redraw(); }
+    if (mv.plan) { info.classList.add('plan'); info.innerHTML = mv.planHTML(); info.hidden = false; bindPlan(); mv.padR = mv.rightInsetPx(info); mv.focusPlan(); redraw(); }
     // pan with one finger, pinch with two, tap to pick
     const mapPoint = (x, y) => mv.clientToPx(x, y);
     const pts = new Map(); let start = null, moved = 0;
