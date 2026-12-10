@@ -50,9 +50,11 @@ The server version is much snappier than the artifact room: everyone talks strai
 
 ### Persistent map saves and server migration
 
-The Node server writes `world-save.json` atomically. It keeps the current map seed, size, island count and up to 28 chunk-grouped damaged-wall marks, then restores them after a restart when the save's map version still matches. By default the file lives beside `server.js`; set `WORLD_SAVE_PATH` to a mounted persistent-volume path if the host's application directory is ephemeral. For a one-time move to another machine, stop the old server and copy this file to the new server (or set both to the same mounted file path with only one server process writing it).
+The Node server writes `world-save.json` atomically. It keeps the current map seed, size, island count, up to 28 chunk-grouped damaged-wall marks, up to 3,000 non-AI vehicles (including purchased-car ownership, position, upgrades and damage), up to 5,000 player profiles, and shared story progress. A save is restored after restart only when its map version, seed and dimensions still match. By default the file lives beside `server.js`; set `WORLD_SAVE_PATH` to a mounted persistent-volume path if the host's application directory is ephemeral. For a one-time move to another machine, stop the old server and copy this file to the new server (or set both to the same mounted file path with only one server process writing it).
 
-This is world persistence, not a distributed simulation: one Node process remains authoritative. Copying the save preserves the generated map and wall damage, but live connections, player positions, moving vehicles and NPCs do not migrate between Node servers. The separate artifact-room host handoff carries seed/options, scores, cash, story progress, home/jail state, courier destinations and wall damage; moving cars and NPCs are rebuilt there, so taxi/mechanic jobs and shared-ride passenger seats are cleared.
+Profiles use a cryptographically random 128-bit anonymous browser ID stored in that site's `localStorage`, not the player's display name, transient game ID or room peer. This keeps cash, stats, inventory, weapon selection, safehouse, last position and jail state across reconnects and server restarts in the same browser profile. It is not an account or an identity-verification service: clearing site storage, changing browsers/devices, or using a browser that blocks local storage creates a new profile; there is no account recovery. The server validates the ID format, and players should not share their browser storage.
+
+This is world persistence, not a distributed simulation: one Node process remains authoritative. Parked vehicles and player-owned vehicles are restored at their saved positions; transient AI traffic, NPCs and live connections are rebuilt. Purchased cars are protected from abandoned-car cleanup. Another player can still hotwire one by pressing Enter four times; the owner gets a private map pointer to a stolen car and can dismiss it with ×. The separate artifact-room host handoff still carries scores, cash, story progress, home/jail state, courier destinations and wall damage, but it rebuilds cars and NPCs; taxi/mechanic jobs and shared-ride passenger seats are cleared there.
 
 ## Play it as a claude.ai artifact (no server)
 
@@ -93,13 +95,13 @@ Example: `BOTS=6 FRAGS=30 SEED=4242 MAP_SIZE=large ISLANDS=2 npm start`
 
 **Phone alerts:** when someone joins an empty city, the server pings the Worms Rox! relay, which sends a push notification through [ntfy](https://ntfy.sh) to everyone subscribed to the topic `roxtown-carnage` (Worms Rox! uses `worms-rox`) in the free ntfy app. The start screen tells players the topic names. To test, open the game with `?testntfy` on the address (e.g. `…/games/roxtown/?testntfy`): joining then sends an alert straight away, skipping the 15-minute wait (the relay still allows only one test alert every 20 seconds). There's at most one alert every 15 minutes. Only the Node server sends alerts, not the claude.ai artifact.
 
-**Telegram Mini App bot (optional):** run the HTTPS-hosted game server, then start a separate bot poller with a BotFather token and the public HTTPS URL of that game:
+**Telegram Mini App and in-chat info buttons (optional):** set the Mini App domain with @BotFather (`/setdomain`; for the GitHub Pages URL below, use `m98978672-boop.github.io`), then run the poller on an always-on Node.js 18+ host. Configure `TELEGRAM_BOT_TOKEN` as a host secret after creating or rotating it with BotFather, and set `TELEGRAM_GAME_URL` to the public HTTPS game URL:
 
 ```bash
-TELEGRAM_BOT_TOKEN='your-token-from-BotFather' TELEGRAM_GAME_URL='https://your-host.example/roxtown/' npm run telegram:bot
+TELEGRAM_BOT_TOKEN='set-this-in-your-host-secret-store' TELEGRAM_GAME_URL='https://m98978672-boop.github.io/games/roxtown/' npm run telegram:bot
 ```
 
-The bot sets `/start`, `/play` and `/help`, adds a Telegram menu button, and replies with a Web App launch button in private chats. These commands and the menu button are changed for the whole bot, so use a dedicated BotFather token unless you deliberately want to repurpose an existing bot. Telegram opens the HTTPS page inside its app; the game does not load Telegram-hosted JavaScript or read Telegram profile data, and the Mini App launch is not an authenticated game identity. The bot token stays in the process environment and must never be put in client files or Git. This poller cannot run at the same time as a webhook or another poller for the same bot; it fails closed rather than deleting an existing webhook. It only launches the game—the game server remains the multiplayer authority.
+In private chats, `/start` and `/play` show a **Play RoxTown** Mini App button plus inline **About**, **How to play**, and **Controls** buttons. Tapping an info button edits the bot's message in the chat (English or Russian based on Telegram's language setting); `/info`, `/controls`, and `/help` open the same information directly. The persistent Telegram menu button also launches the Mini App. The GitHub Pages URL runs the static solo version; use the HTTPS URL of the Node game server when you want online multiplayer. These commands and the menu button are changed for the whole bot, so use a dedicated BotFather token unless you deliberately want to repurpose an existing bot. The game page does not load Telegram-hosted JavaScript or use Telegram profile data as an account identity. Store the bot token only in a host secret store or process environment—never in chat, client files, or Git. This poller cannot run at the same time as a webhook or another poller for the same bot; it fails closed rather than deleting an existing webhook. It only launches the Mini App—the game server remains the multiplayer authority.
 
 ## Controls
 
@@ -120,12 +122,13 @@ GTA2-style layout:
 | + / − | Zoom camera in / out (mouse wheel and on-screen buttons work too) |
 | R | Next radio station (in a car) |
 | K | Radio on/off |
-| Tab + ← → | Turn the turret on the tank or the boat: hold Tab and the arrows swing the gun round instead of steering |
+| Tab + ← → | Turn the turret on the tank, boat, or fire truck: hold Tab and the arrows swing the gun round instead of steering |
+| Shift | Road-centering and automatic braking in supported road cars; the same control is available on touch screens |
 | Esc | Menu: players and frags, sound, radio, time of day, police on/off, full screen, restart match, quit, FIST FIGHT and STREET BRAWL buttons (challenge the nearest player, wherever they are), Graphics (Auto / Sharp / Fast), volume sliders (master, effects, voices, radio), and a list of all keys including the fist fight moves (Tab or Esc closes it) |
 | T | Chat |
 | M | Mute |
 
-On phones and tablets, touch controls appear automatically: a joystick bottom left (on foot you walk the way you push it; in a vehicle you push towards where you want to go and it steers and drives there, pull it back to reverse), buttons for FIRE, JUMP, CAR, the horn and weapons, plus on-screen CITY MAP and zoom controls. Hold TURRET in the tank or a boat and the joystick aims the gun instead.
+On phones and tablets, touch controls appear automatically: a joystick bottom left (on foot you walk the way you push it; in a vehicle you push towards where you want to go and it steers and drives there, pull it back to reverse), buttons for FIRE, JUMP, CAR, the horn and weapons, plus on-screen CITY MAP and zoom controls. In a supported road car, the context-sensitive TURRET/ASSIST button enables lane-centering and collision braking; in the tank, boat, or fire truck it switches the joystick to turret aiming.
 
 ## What's in it
 
