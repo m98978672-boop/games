@@ -6,8 +6,8 @@
     "games": 238,
     "storefront": 22,
     "collection": 216,
-    "files": 2357,
-    "totalBytes": 90432066,
+    "files": 2352,
+    "totalBytes": 90451478,
     "chunks": 543,
     "blockedFiles": 5
   },
@@ -7652,11 +7652,11 @@
       "play": "roxtown/",
       "cover": "roxtown/docs/screenshot.png",
       "dir": "roxtown",
-      "infoHash": "122d5619616ea8b624ea5712184626e56a7a3a14ea6f0ef757f23cb1b9775426",
-      "totalSize": 3239122,
+      "infoHash": "a656864a6b3c21f41eeb85aa9c5bdb397c8d00c0fd931f01f7d9206a5f323319",
+      "totalSize": 3258534,
       "chunkSize": 262144,
       "chunkCount": 13,
-      "fileCount": 37,
+      "fileCount": 32,
       "files": [
         {
           "path": ".gitattributes",
@@ -7690,13 +7690,13 @@
         },
         {
           "path": "index.html",
-          "size": 106173,
-          "sha256": "7fcbcf67805e57df7c60299b0e7847a38827d98f669588b911bcbe7562da6ef1"
+          "size": 111722,
+          "sha256": "81d331753e64f54f105527af501052ec06f709a656aed085981a4aadaa73625e"
         },
         {
           "path": "package.json",
-          "size": 1110,
-          "sha256": "a9ed8092efba3b4489876c7c9ccdf1ed06dc5f2fee3803130ea7886637a42a20"
+          "size": 1146,
+          "sha256": "3699ccfa3df2d1af90f4650bb16d196a5f94559276c05ff54b4cca38b1e17c43"
         },
         {
           "path": "public/alerts.html",
@@ -7705,23 +7705,23 @@
         },
         {
           "path": "public/client.js",
-          "size": 511621,
-          "sha256": "f6e4ee229b607765c9f4fca0934025af8607589bb4d53a22c72c211d220c84ee"
+          "size": 517881,
+          "sha256": "fd2843dfbd61f3618ac1b5fe226808bb02213742a2c80edcebdf8af278e7518a"
         },
         {
           "path": "public/i18n.js",
-          "size": 160174,
-          "sha256": "c898fc7523366ed10bb99ba39a3d361316006057c3a657c25a3ddb845c6e86f1"
+          "size": 171516,
+          "sha256": "2023413d6718775c02b7e09a9ff025ddca8539c6f388663f776415e96d0c30db"
         },
         {
           "path": "public/index.html",
-          "size": 106036,
-          "sha256": "4e57072828455226fec3e6480b124a982ee53d107f35c55d29a3ed49cea54660"
+          "size": 111585,
+          "sha256": "31444dc078f950761897bf5d751a21fe81649a1dfd4e75ed996f4368af07029d"
         },
         {
           "path": "public/room.js",
-          "size": 27339,
-          "sha256": "aa5737334892c030bd91a6ae521b6bd78c3b0e62b029401d8f1bb6faffa4281b"
+          "size": 27685,
+          "sha256": "b26420566281dc054d66aadb76d93fb5de503263911039401438892e8cb2b515"
         },
         {
           "path": "public/ru-01-race-start.mp3",
@@ -7790,13 +7790,13 @@
         },
         {
           "path": "shared/game.js",
-          "size": 233973,
-          "sha256": "622c08cb023b8ea13a8a962628d922d9864340360223a894bb929e54f431b63b"
+          "size": 238146,
+          "sha256": "62393483e98443fcfc67b5aa5118096f31a7688fb92ee4494dbdba2bdc8ac7b8"
         },
         {
           "path": "shared/shared.js",
-          "size": 91514,
-          "sha256": "31e3afc3e621373e3b04858149c3770f1e89ea0d12b938bc34cd1cfbe0f36e7d"
+          "size": 104111,
+          "sha256": "5d0fbd1735f8033df4d405723d5583a8bd8c75ce2579f5aeeb5e16d8671ca377"
         },
         {
           "path": "shared/story.js",
@@ -7817,31 +7817,6 @@
           "path": "telegram-bot.js",
           "size": 5032,
           "sha256": "8c05b3fac2d2956c820a363f549860d7a9617e6634613676199433a22d657e86"
-        },
-        {
-          "path": "tools/make_designed_voice.py",
-          "size": 4944,
-          "sha256": "ad82c770cfc96fe9ce0594b8a4b4c59445266aa809799dc37ee961641cd46dd1"
-        },
-        {
-          "path": "tools/make_southern_voices.py",
-          "size": 5366,
-          "sha256": "08acfca0bc5076b1775c397348489bdcf1d9cd58561c8bbbac965c4dfa5a770a"
-        },
-        {
-          "path": "tools/make_voices.py",
-          "size": 9350,
-          "sha256": "9601e2df1e0f7e06a98904cd0178668a957cebe884e94a30fb2879dc7317701e"
-        },
-        {
-          "path": "tools/southern_lines.py",
-          "size": 5055,
-          "sha256": "77ed10f13c86cb122e23f7318c98cee439324f4a70212f8a30f1f4ec34438b61"
-        },
-        {
-          "path": "tools/voice_asset.py",
-          "size": 1725,
-          "sha256": "a97f0d9d80c9f4a974614f7b1b05394e6d862f40444d9493045be3bffed48c1e"
         }
       ],
       "blocked": [],

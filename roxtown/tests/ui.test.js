@@ -212,6 +212,11 @@ assert.equal(i18n.text('BOTS 3 · SKILL EASY'), 'БОТЫ 3 · СЛОЖНОСТ�
 assert.equal(i18n.text('REX WANTS A FIGHT'), 'REX ВЫЗЫВАЕТ ВАС НА ДРАКУ');
 assert.equal(i18n.t('{n} playing now', { n: 2 }), 'ИГРОКОВ СЕЙЧАС: 2');
 assert.equal(i18n.t('DISCONNECTED ({code})', { code: 1006 }), 'ОТКЛЮЧЕНО (1006)');
+assert.equal(i18n.t('IN CUSTODY'), 'ПОД СТРАЖЕЙ', 'custody headings should follow the selected interface language');
+assert.equal(i18n.t('POST BAIL · ₽{amount}', { amount: 600 }), 'ЗАПЛАТИТЬ ЗАЛОГ · ₽600', 'the bail control should retain translated text and dynamic price');
+assert.equal(i18n.t('SENTENCE · {time} SEC', { time: 12 }), 'СРОК · 12 СЕК', 'the jail countdown should translate while interpolating the timer');
+assert.equal(i18n.t('ROB A NEARBY PLAYER'), 'ОГРАБЬТЕ ИГРОКА РЯДОМ', 'the new hold-up control should be localized');
+assert.equal(i18n.t('YOUR WALLET IS FULL'), 'ВАШ КОШЕЛЁК ПОЛОН', 'robbery failures should explain a capped wallet instead of blaming the target');
 
 const mainHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const publicHtml = fs.readFileSync(path.join(root, 'public/index.html'), 'utf8');
@@ -228,10 +233,23 @@ assert.match(roomSource, /finishTransportDiscovery\(true\)/, 'a connected artifa
 assert.match(roomSource, /finishTransportDiscovery\(false\); lobbyRefresh\(\);/,
   'room discovery failures should release Play so it can fall back to solo');
 assert.match(clientSource, /await window\.CC_TRANSPORT_READY/, 'the Play click should not race asynchronous room discovery');
+const joinSource = between(clientSource, '  async function join() {', '  const sendNet = ');
+const fullscreenRequestAtJoin = joinSource.indexOf("if (fsMode === 'full') goFullscreen();");
+const transportWaitAtJoin = joinSource.indexOf('await window.CC_TRANSPORT_READY');
+assert.ok(fullscreenRequestAtJoin >= 0 && transportWaitAtJoin > fullscreenRequestAtJoin, 'fullscreen must be requested during the Play gesture, before asynchronous room setup');
 assert.match(clientSource, /defaultCity: true/, 'the single Play button should use the server-configured defaults instead of stale map-selector values');
 assert.doesNotMatch(roomSource, /lobbyMode|\bsegs\b/, 'the old online/solo selector should be fully removed from room startup');
 assert.equal(between(mainHtml, '  #city-map-overlay', '  #story-cinema'), between(publicHtml, '  #city-map-overlay', '  #story-cinema'), 'map styling should stay in sync between root and public pages');
+assert.equal(between(mainHtml, '  #jail-interior {', '  #store-interior {'), between(publicHtml, '  #jail-interior {', '  #store-interior {'), 'custody styling should stay in sync between root and public pages');
+assert.equal(between(mainHtml, '<section id="jail-interior"', '<section id="store-interior"'), between(publicHtml, '<section id="jail-interior"', '<section id="store-interior"'), 'custody markup should stay in sync between root and public pages');
 assert.equal(between(mainHtml, '<div id="city-map-overlay"', '<div id="story-cinema"'), between(publicHtml, '<div id="city-map-overlay"', '<div id="story-cinema"'), 'map markup should stay in sync while surrounding asset/transport differences remain');
+assert.match(gameSource, /function enterJail\(/, 'free-roam arrests should use the dedicated custody state');
+assert.match(gameSource, /function payBail\(/, 'a jailed player should be able to pay a server-validated release fee');
+assert.match(gameSource, /function robPlayer\(/, 'robbery should be resolved authoritatively by the simulation');
+assert.match(roomSource, /me\.jail \? Math\.ceil\(\(me\.jail\.left \|\| 0\) \* 10\)/, 'room personal snapshots should preserve jail timer state');
+assert.match(roomSource, /row\.length > 11 && row\[10\] > 0 \? \{ left: row\[10\] \/ 10, bail: row\[11\] \|\| 0 \}/, 'room handoffs should carry both sentence time and bail');
+assert.match(clientSource, /function syncJailUI\(/, 'the client should show an interactive custody dialog from authoritative state');
+assert.match(clientSource, /case 'rb'/, 'the client should report robbery outcomes to both players');
 assert.match(mainHtml, /public\/i18n\.js/);
 assert.match(publicHtml, /i18n\.js/);
 assert.match(mainHtml, /shared\/story\.js/);
@@ -244,7 +262,7 @@ for (const html of [mainHtml, publicHtml]) {
   assert.match(html, /id="joinsub"/, 'the single Play button should explain automatic matchmaking');
   assert.match(html, /id="roomst"[^>]*aria-live="polite"/, 'matchmaking status should be announced to assistive technology');
   assert.doesNotMatch(html, /id="joincur"|id="artopts"|id="cityopts"|id="netmode"|id="botsel"|id="msize"|id="islsel"/, 'obsolete lobby choice controls should be removed');
-  assert.match(html, /2026\.12\.07x/, 'cache-busted game assets and the visible version should match S.VERSION');
+  assert.match(html, /2026\.12\.10a/, 'cache-busted game assets and the visible version should match S.VERSION');
   assert.match(html, /<div id="game-tools" hidden>/, 'map/zoom controls stay out of the start screen');
   assert.match(html, /#game-tools\[hidden\]\s*\{\s*display:\s*none\s*!important/);
   assert.match(html, /id="city-map-open"/);
@@ -266,6 +284,8 @@ for (const html of [mainHtml, publicHtml]) {
   assert.match(html, /#city-map-canvas\s*\{[^}]*touch-action:none/);
   assert.match(html, /\.city-map-canvas-frame\s*\{[^}]*height:min\(58dvh/);
   assert.match(html, /#city-map-canvas\s*\{[^}]*width:auto; height:100%; max-width:none/);
+  assert.match(html, /@media \(max-height:520px\)[\s\S]*?\.city-map-canvas-frame\s*\{[^}]*flex:1 1 0; min-height:0; height:auto/, 'short landscape screens should give the map canvas the remaining panel height');
+  assert.match(html, /@media \(max-height:520px\)[\s\S]*?#city-map-tip,#city-map-hint \{ display:none; \}/, 'short map views should hide nonessential instructions to preserve map area');
   assert.match(html, /id="zoom-in"/);
   assert.match(html, /id="zoom-out"/);
   assert.doesNotMatch(html, /id="mMap"/, 'the map tab replaces the standalone menu map shortcut');
@@ -306,7 +326,9 @@ assert.match(clientSource, /function cityMapProject\(/);
 assert.match(clientSource, /function cityMapUnproject\(/, 'taps must still map to world coordinates after zooming and panning');
 assert.match(clientSource, /function drawCityMapCallouts\(/, 'important markers should have readable labels and arrows pointing down to them');
 assert.match(clientSource, /function drawCityMapEdgeArrow\(/, 'markers outside the zoomed mobile view should still have directional arrows');
-assert.match(clientSource, /cityMapFocusPending = cityMapIsMobile\(\)/, 'the phone map should open centered on the player');
+assert.match(clientSource, /function cityMapIsCompact\(\)[\s\S]*?max-height: 520px/, 'short landscape viewports should receive the same map layout as phones');
+assert.match(clientSource, /cityMapZoom = cityMapIsCompact\(\) \? 1\.5 : 1;/, 'compact screens should open the map closer to the player');
+assert.match(clientSource, /cityMapFocusPending = cityMapIsCompact\(\)/, 'the compact map should open centered on the player');
 assert.match(clientSource, /function setCityMapZoom\(/, 'mobile and desktop players should be able to zoom the map');
 assert.match(clientSource, /pointerdown/);
 assert.match(clientSource, /cityMapCanvas\.classList\.add\('dragging'\)/, 'the zoomed map should be draggable on touch screens');
@@ -345,11 +367,12 @@ assert.match(clientSource, /txt\(tr\('CASH'\)/, 'the HUD wallet should have an e
 assert.match(clientSource, /txt\(`\$\{tr\('SCORE'\)\}/, 'spendable cash should remain distinct from the score counter');
 assert.match(clientSource, /const cash = Math\.max\(0, Number\(me\.cash\)/, 'the wallet should use the authoritative spendable balance');
 assert.doesNotMatch(clientSource, /hud\.score/, 'cash should never be presented as match score');
-assert.match(clientSource, /function drawCityMapLabel\(/, 'the city map should show district and settlement labels');
+assert.match(clientSource, /function drawCityMapRegionLabels\(g\)[\s\S]*?cityMapZoom > 1\.15[\s\S]*?city\.name/, 'Port Meridian should be named only when the player zooms out to a readable overview');
+assert.match(clientSource, /showAllLabels = cityMapZoom <= 1\.15/, 'dense store and district callouts should be hidden at close zoom');
 assert.match(clientSource, /function drawRoadDetail\(/, 'roads should have small deterministic surface details');
 assert.match(clientSource, /S\.roadDetailAt\(map, tx, ty\)/, 'street dressing should be generated from the seeded tile without changing the world');
 assert.match(mapSource, /S\.roadSurfaceAt = /, 'street corridors should receive deterministic cosmetic road surfaces');
-assert.match(mapSource, /S\.MAP_VERSION = '2026\.12\.07s'/, 'structural map-generation changes should invalidate saves made from the prior layout');
+assert.match(mapSource, /S\.MAP_VERSION = '2026\.12\.10a'/, 'structural map-generation changes should invalidate saves made from the prior layout');
 assert.match(clientSource, /S\.roadSurfaceAt\(map, tx, ty\)/, 'the renderer should distinguish asphalt, worn streets, concrete, and bridge decks');
 assert.match(clientSource, /function buildVisibleChunks\(/, 'visible map chunks should rasterize progressively instead of blocking on first use');
 assert.match(clientSource, /MAP_BUILD_BUDGET_MS/, 'map chunk rasterization should be limited to a small per-frame budget');
@@ -442,6 +465,9 @@ assert.match(clientSource, /r\[4\], r\[5\], r\[6\]/, 'NPC snapshot interpolation
 assert.match(clientSource, /esc\(tr\('BOT'\)\)/, 'the HTML scoreboard bot label should be localized');
 assert.match(clientSource, /s = localizedText\(s\)/, 'canvas HUD strings should use the localization catalog');
 assert.match(clientSource, /requestFullscreen/);
+assert.match(clientSource, /const fsPreferenceKey = 'cc_fs_v2'/, 'the fullscreen fix should reset stale window-mode values from older failed requests');
+const fullscreenFailureSource = between(clientSource, '  function goFullscreen() {', '  if (fsEl) {');
+assert.doesNotMatch(fullscreenFailureSource, /store\.set\(fsPreferenceKey/, 'a denied fullscreen request must not be saved as a player preference');
 assert.match(fs.readFileSync(path.join(root, 'build-artifact.js'), 'utf8'), /public\/i18n\.js/);
 assert.doesNotMatch(fs.readFileSync(path.join(root, 'build-artifact.js'), 'utf8'), /telegram-web-app[.]js/, 'the self-contained artifact must not load the Telegram SDK remotely');
 

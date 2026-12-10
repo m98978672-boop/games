@@ -152,19 +152,21 @@
   // the JavaScript engine, so a server and a browser would build different cities from the same seed.
   S.shuffle = (a, R) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; };
   // Game code version warns clients when a server is running old logic; map version changes only when generation/layout changes.
-  S.VERSION = '2026.12.07x';
-  S.MAP_VERSION = '2026.12.07s';
+  S.VERSION = '2026.12.10a';
+  S.MAP_VERSION = '2026.12.10a';
   S.SEA = 15; // open sea plus the wooded/wetland fringe around the original city
   S.genMap = function (seed, o) {
     o = o || {};
     const size = Math.max(0, Math.min(2, o.size == null ? 1 : o.size | 0));
     const islands = Math.max(0, Math.min(2, o.islands | 0));
     const R = S.rng(seed);
-    // Keep the original city footprint and its coordinates stable; the new mainland is an eastern annex.
+    // Keep the original city footprint and its coordinates stable; the eastern annex remains, with a new city island beyond it.
     const SEA = S.SEA, CW = [64, 88, 116][size], CITY_W = CW + SEA * 2, CITY_H = CITY_W;
     const L = 4 + SEA, Hi = CITY_W - 5 - SEA;
     const MAINLAND_X = Hi + 20, MAINLAND_W = 128 + size * 24, MAINLAND_H = 160 + size * 24;
-    const W = MAINLAND_X + MAINLAND_W + 3, H = Math.max(CITY_H, MAINLAND_H + 8);
+    const CITY_ISLAND_GAP = 24, CITY_ISLAND_X = MAINLAND_X + MAINLAND_W + CITY_ISLAND_GAP;
+    const CITY_ISLAND_W = 124 + size * 20, CITY_ISLAND_H = 124 + size * 20;
+    const W = CITY_ISLAND_X + CITY_ISLAND_W + 3, H = Math.max(CITY_H, MAINLAND_H + 8, CITY_ISLAND_H + 8);
     const NB = [4, 6, 8][size], SC = (a) => a[size];
     const tiles = new Uint8Array(W * H).fill(T.WATER);
     const heights = new Float32Array(W * H); // roof height of each building tile
@@ -1041,15 +1043,207 @@
       if (mainlandBase) tankSpot = { ...mainlandBase.tankSpot };
       else if (cityCarSpots.length) { const s = cityCarSpots[Math.floor(RB() * cityCarSpots.length)]; tankSpot = { x: s.x, y: s.y, a: s.a }; }
     }
+
+    // A second, genuinely separate island grows into Port Meridian. The two-lane causeway continues from
+    // the eastern annex, so every new street is reachable by road without changing the original city layout.
+    const cityIsland = (() => {
+      const islandY = Math.max(4, Math.min(H - CITY_ISLAND_H - 4, Math.round(mainlandGateY - CITY_ISLAND_H * 0.42)));
+      const island = { x: CITY_ISLAND_X, y: islandY, w: CITY_ISLAND_W, h: CITY_ISLAND_H, chunkTiles: S.CHUNK_TILES };
+      const centerX = island.x + island.w * 0.5, centerY = island.y + island.h * 0.5;
+      const shoreSalt = (seed ^ 0x5a17c9e3) | 0;
+      const landAt = (x, y) => {
+        if (x < island.x || y < island.y || x >= island.x + island.w || y >= island.y + island.h) return false;
+        const nx = (x - centerX) / (island.w * 0.49), ny = (y - centerY) / (island.h * 0.49);
+        const angle = Math.atan2(ny, nx), sector = Math.floor((angle + Math.PI) * 28);
+        const scallop = (S.hash(sector, 0, shoreSalt) - 0.5) * 0.16;
+        const cove = (S.hash(sector, 9, shoreSalt ^ 0x45d9f3b) - 0.5) * 0.05;
+        return Math.hypot(nx, ny) <= 0.91 + scallop + cove;
+      };
+      const terrainSalt = (seed ^ 0x3e6f2a91) | 0, treeSalt = (seed ^ 0x6a09e667) | 0;
+      for (let y = island.y; y < island.y + island.h; y++) for (let x = island.x; x < island.x + island.w; x++) {
+        if (!landAt(x, y)) continue;
+        const nx = (x - centerX) / (island.w * 0.5), ny = (y - centerY) / (island.h * 0.5);
+        const edge = Math.hypot(nx, ny), climate = S.hash(x, y, terrainSalt);
+        const biome = edge > 0.68 ? climate < 0.58 ? T.FOREST : climate < 0.77 ? T.MARSH : T.GRASS
+          : climate < 0.54 ? T.FIELD : T.GRASS;
+        set(x, y, biome);
+        if (biome === T.FOREST && S.hash(x, y, treeSalt) < 0.035) {
+          const tree = { x: (x + 0.22 + S.hash(x, y, treeSalt ^ 7) * 0.56) * TILE,
+            y: (y + 0.22 + S.hash(x, y, treeSalt ^ 11) * 0.56) * TILE,
+            r: 12 + S.hash(x, y, treeSalt ^ 17) * 12 };
+          trees.push(tree);
+          const idx = y * W + x;
+          if (!treeGrid.has(idx)) treeGrid.set(idx, []);
+          treeGrid.get(idx).push(tree);
+        }
+      }
+
+      const roadY = mainlandGateY;
+      const cityWaterRows = new Set();
+      for (let y = L - 1; y <= Hi + 1; y++) {
+        let waterTiles = 0;
+        for (let x = L - 1; x <= Hi + 1; x++) if (get(x, y) === T.WATER) waterTiles++;
+        if (waterTiles >= 4) cityWaterRows.add(y);
+      }
+      const roadPairOnIsland = (x) => landAt(x, roadY) && landAt(x, roadY + 1);
+      let roadStartX = island.x, roadEndX = island.x + island.w - 1;
+      while (roadStartX <= roadEndX && !roadPairOnIsland(roadStartX)) roadStartX++;
+      while (roadEndX >= roadStartX && !roadPairOnIsland(roadEndX)) roadEndX--;
+      if (roadStartX > roadEndX) throw new Error('Port Meridian island does not meet its causeway');
+
+      const islandRoadCols = [], islandRoadRows = [], reservedRoadRows = [...cy.roads, ...mainlandRoadRows];
+      const addRoadColumn = (x) => {
+        if (x < island.x + 8 || x + 2 >= island.x + island.w - 8 || islandRoadCols.includes(x)) return;
+        islandRoadCols.push(x); roadCols.add(x); roadCols.add(x + 1);
+        for (let y = island.y; y < island.y + island.h; y++) if (landAt(x, y) && landAt(x + 1, y)) { set(x, y, T.ROAD); set(x + 1, y, T.ROAD); }
+      };
+      const addRoadRow = (y) => {
+        if (y < island.y + 8 || y + 2 >= island.y + island.h - 8 || islandRoadRows.includes(y)
+          || cityWaterRows.has(y) || cityWaterRows.has(y + 1)) return;
+        const overlapsStreet = [...reservedRoadRows, ...islandRoadRows].some((line) => line !== y && Math.abs(line - y) < 3);
+        if (overlapsStreet) return;
+        islandRoadRows.push(y); roadRows.add(y); roadRows.add(y + 1);
+        for (let x = island.x; x < island.x + island.w; x++) if (landAt(x, y) && landAt(x, y + 1)) { set(x, y, T.ROAD); set(x, y + 1, T.ROAD); }
+      };
+      addRoadRow(roadY);
+      for (let x = island.x + 24; x + 2 < island.x + island.w - 8; x += 28) addRoadColumn(x);
+      addRoadColumn(island.x + Math.floor((island.w - 2) / 2)); // one continuous spine ties every cross-street to the causeway
+      for (let y = island.y + 24; y + 2 < island.y + island.h - 8; y += 26) addRoadRow(y);
+
+      // Lay a marked 2x2 bridge deck across the ocean gap and continue both highway lanes onto the island.
+      const bridgeStartX = mainland.roadEndX + 1, newBridges = [];
+      for (let x = bridgeStartX; x <= roadStartX; x += 2) {
+        const bridge = { x, y: roadY, v: 0, mainland: 1, cityIsland: 1 };
+        bridges.push(bridge); newBridges.push(bridge);
+        for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) {
+          const tx = x + i, ty = roadY + j, idx = ty * W + tx;
+          if (get(tx, ty) === T.WATER) bridgeWater[idx] = 1;
+          set(tx, ty, T.ROAD);
+        }
+      }
+      for (let x = mainland.roadEndX; x <= roadEndX; x++) for (const y of [roadY, roadY + 1]) {
+        const idx = y * W + x;
+        if (get(x, y) === T.WATER) bridgeWater[idx] = 1;
+        set(x, y, T.ROAD);
+      }
+      // The old eastern highway end is now the causeway approach, not a waterfront dead end.
+      for (let i = riverEnds.length - 1; i >= 0; i--) {
+        const end = riverEnds[i];
+        if (end.x === mainland.roadEndX && end.d === 0 && (end.y === roadY || end.y === roadY + 1)) riverEnds.splice(i, 1);
+      }
+      // Coastline scallops can leave a short road spur detached from the grid. Keep only streets
+      // reachable from RoxTown, then restore those stubs to the island's natural grass/field palette.
+      const roadReach = new Uint8Array(W * H), roadQueue = new Int32Array(W * H), roadStart = roadY * W + Hi + 1;
+      if (get(Hi + 1, roadY) === T.ROAD) {
+        let head = 0, tail = 0; roadReach[roadStart] = 1; roadQueue[tail++] = roadStart;
+        while (head < tail) {
+          const idx = roadQueue[head++], x = idx % W, y = (idx / W) | 0;
+          for (const next of [x > 0 ? idx - 1 : -1, x + 1 < W ? idx + 1 : -1, y > 0 ? idx - W : -1, y + 1 < H ? idx + W : -1]) {
+            if (next >= 0 && !roadReach[next] && tiles[next] === T.ROAD) { roadReach[next] = 1; roadQueue[tail++] = next; }
+          }
+        }
+      }
+      for (let y = island.y; y < island.y + island.h; y++) for (let x = island.x; x < island.x + island.w; x++) {
+        const idx = y * W + x;
+        if (tiles[idx] !== T.ROAD || roadReach[idx]) continue;
+        set(x, y, S.hash(x, y, terrainSalt ^ 0x45d9f3b) < 0.5 ? T.FIELD : T.GRASS);
+        bridgeWater[idx] = 0; bridgeRail[idx] = 0; rail[idx] = 0;
+      }
+      for (const bridge of newBridges) for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) {
+        const tx = bridge.x + i, ty = bridge.y + j;
+        for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
+          const nx = tx + dx, ny = ty + dy, idx = ny * W + nx;
+          if (get(nx, ny) === T.WATER) { bridgeRail[idx] = 1; rail[idx] = 1; }
+        }
+      }
+      // New city streets stop safely at the irregular shoreline just like the older city roads.
+      for (let y = Math.max(1, island.y - 1); y < Math.min(H - 1, island.y + island.h + 1); y++) {
+        for (let x = Math.max(1, bridgeStartX - 1); x < Math.min(W - 1, island.x + island.w + 1); x++) {
+          if (get(x, y) !== T.WATER) continue;
+          if (get(x + 1, y) === T.ROAD || get(x - 1, y) === T.ROAD || get(x, y + 1) === T.ROAD || get(x, y - 1) === T.ROAD) rail[y * W + x] = 1;
+        }
+      }
+
+      const districts = ['NORTH QUAY', 'SIGNAL HILL', 'OLD HARBOR', 'FERRY WARD', 'MARKET DOCKS', 'PORT MERIDIAN', 'LIGHTHOUSE ROW', 'COPPER POINT', 'SOUTH PIER'];
+      const bounds = { x0: island.x + 10, y0: island.y + 10, x1: island.x + island.w - 11, y1: island.y + island.h - 11 };
+      const city = { name: 'PORT MERIDIAN', bounds, districts,
+        center: { x: (bounds.x0 + bounds.x1 + 1) * 0.5 * TILE, y: (bounds.y0 + bounds.y1 + 1) * 0.5 * TILE } };
+      const natural = (tile) => tile === T.GRASS || tile === T.FIELD || tile === T.FOREST || tile === T.MARSH;
+      const buildingsBefore = buildings.length;
+      const addCityBuilding = (x, y, w, h, salt) => {
+        if (x < bounds.x0 + 1 || y < bounds.y0 + 1 || x + w >= bounds.x1 || y + h >= bounds.y1) return false;
+        for (let yy = y - 1; yy <= y + h; yy++) for (let xx = x - 1; xx <= x + w; xx++) {
+          if (!landAt(xx, yy) || !natural(get(xx, yy)) || treeGrid.has(yy * W + xx)) return false;
+        }
+        for (let yy = y - 1; yy <= y + h; yy++) for (let xx = x - 1; xx <= x + w; xx++) {
+          if (xx < x || xx >= x + w || yy < y || yy >= y + h) set(xx, yy, T.PAVE);
+          else set(xx, yy, T.BUILD);
+        }
+        const lv = 1 + Math.floor(Math.pow(S.hash(x, y, salt ^ 0x11f3), 1.35) * 5);
+        for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) heights[yy * W + xx] = lv * S.LEVEL;
+        buildings.push({ id: buildings.length, x, y, w, h, lv, st: Math.floor(S.hash(x, y, salt ^ 0x913) * 8),
+          sd: Math.floor(S.hash(x, y, salt ^ 0x33d) * 1e6), use: S.hash(x, y, salt ^ 0x4ac) < 0.58 ? 'home' : 'work' });
+        return true;
+      };
+      const cuts = (start, end, lines) => {
+        const values = new Set([start, end + 1]);
+        for (const line of lines) if (line > start && line + 2 <= end) { values.add(line); values.add(line + 2); }
+        return [...values].sort((a, b) => a - b);
+      };
+      const xCuts = cuts(bounds.x0, bounds.x1, islandRoadCols), yCuts = cuts(bounds.y0, bounds.y1, islandRoadRows);
+      for (let yi = 0; yi + 1 < yCuts.length; yi++) for (let xi = 0; xi + 1 < xCuts.length; xi++) {
+        const x0 = xCuts[xi] + 1, x1 = xCuts[xi + 1] - 1, y0 = yCuts[yi] + 1, y1 = yCuts[yi + 1] - 1;
+        if (x1 - x0 < 10 || y1 - y0 < 10) continue;
+        const xMid = x0 + Math.floor((x1 - x0) / 2), yMid = y0 + Math.floor((y1 - y0) / 2);
+        const slots = [[x0 + 1, y0 + 1], [xMid, y0 + 1], [x0 + 1, yMid], [xMid, yMid]];
+        for (let slot = 0; slot < slots.length; slot++) {
+          const [x, y] = slots[slot], salt = (seed ^ 0x4d455249 ^ (xi * 4099) ^ (yi * 65537) ^ (slot * 0x1f123bb5)) | 0;
+          if (S.hash(x, y, salt ^ 0x7074) < 0.16) continue;
+          const w = 3 + Math.floor(S.hash(x, y, salt ^ 0x2c1b) * 3), h = 3 + Math.floor(S.hash(x, y, salt ^ 0x4b31) * 3);
+          addCityBuilding(x, y, w, h, salt);
+        }
+      }
+
+      const roadTiles = [];
+      for (let y = island.y + 2; y < island.y + island.h - 2; y++) for (let x = island.x + 2; x < island.x + island.w - 2; x++) {
+        if (get(x, y) !== T.ROAD) continue;
+        const vertical = roadCols.has(x), horizontal = roadRows.has(y);
+        if (vertical === horizontal) continue;
+        let nearIntersection = false;
+        for (let d = -2; d <= 2; d++) if ((vertical && roadRows.has(y + d)) || (horizontal && roadCols.has(x + d))) nearIntersection = true;
+        if (!nearIntersection) roadTiles.push([x, y]);
+      }
+      const cityCarRng = S.rng((seed ^ 0x4d435350) >>> 0);
+      const cityCarTiles = pickSpots(roadTiles, [4, 6, 8][size], 14, cityCarRng);
+      for (const [x, y] of cityCarTiles) {
+        let a, ox = 0, oy = 0;
+        if (roadCols.has(x)) { a = roadCols.has(x + 1) ? Math.PI / 2 : -Math.PI / 2; ox = roadCols.has(x + 1) ? -S.KERB : S.KERB; }
+        else { a = roadRows.has(y + 1) ? Math.PI : 0; oy = roadRows.has(y + 1) ? -S.KERB : S.KERB; }
+        carSpots.push({ x: (x + 0.5) * TILE + ox, y: (y + 0.5) * TILE + oy, a });
+      }
+      return { ...island, name: city.name, city, roadY, roadStartX, roadEndX,
+        bridgeStartX, bridgeTiles: Math.max(0, roadStartX - bridgeStartX), roadCols: islandRoadCols, roadRows: islandRoadRows,
+        buildingCount: buildings.length - buildingsBefore };
+    })();
     return {
       seed, size, islands, bridges, rail, bridgeRail, bridgeWater, ramps, riverEnds, riverEndAt: new Map(riverEnds.map((r) => [r.y * W + r.x, r.d])),
       helipads, tramps, shops, stores, race, boats, tankSpot, base: mainlandBase, storySafehouse, treeGrid, rampAt: new Map(ramps.map((r) => [r.y * W + r.x, r.d])),
       w: W, h: H, tiles, heights, buildings, trees, lots, spawns, pickupSpots, carSpots, cwSpots,
       roadCols, roadRows, districts: dn.slice(0, 9), cityBounds: { x0: L - 1, y0: L - 1, x1: Hi + 1, y1: Hi + 1 },
-      mainland: { ...mainland, towns, gateY: mainlandGateY, bridgeTiles: MAINLAND_X - (Hi + 2), chunkSize: S.CHUNK_TILES },
+      mainland: { ...mainland, towns, gateY: mainlandGateY, bridgeTiles: MAINLAND_X - (Hi + 2), chunkSize: S.CHUNK_TILES }, cityIsland,
     };
   };
   S.district = (m, x, y) => {
+    const islandCity = m.cityIsland && m.cityIsland.city;
+    if (islandCity && S.tileW(m, x, y) !== T.WATER) {
+      const b = islandCity.bounds, x0 = b.x0 * TILE, y0 = b.y0 * TILE;
+      const w = (b.x1 - b.x0 + 1) * TILE, h = (b.y1 - b.y0 + 1) * TILE;
+      if (x >= x0 && y >= y0 && x < x0 + w && y < y0 + h) {
+        const dx = Math.max(0, Math.min(2, Math.floor((x - x0) / (w / 3))));
+        const dy = Math.max(0, Math.min(2, Math.floor((y - y0) / (h / 3))));
+        return islandCity.districts[dy * 3 + dx] || islandCity.name;
+      }
+    }
     if (m.mainland && x >= m.mainland.x * TILE && S.tileW(m, x, y) !== T.WATER) return 'THE MAINLAND';
     const b = m.cityBounds;
     if (b) {

@@ -79,7 +79,9 @@
     if (ib && ke) ib.onclick = () => { ke.hidden = !ke.hidden; ib.textContent = tr('⌨ HOW TO PLAY ▸').replace('▸', ke.hidden ? '▸' : '▾'); ib.setAttribute('aria-expanded', String(!ke.hidden)); }; }
   // FULLSCREEN: request it directly from the player's click/tap (browsers reject scripted requests without a gesture).
   // Escape exits; optional keyboard locking is best-effort and never blocks fullscreen itself.
-  let fsMode = store.get('cc_fs') || (inTelegramWebApp ? 'win' : 'full');
+  // v2 starts clean after the old code persisted failed fullscreen attempts as a window preference.
+  const fsPreferenceKey = 'cc_fs_v2';
+  let fsMode = store.get(fsPreferenceKey) || (inTelegramWebApp ? 'win' : 'full');
   if (fsMode !== 'full' && fsMode !== 'win') fsMode = 'full';
   const fsEl = document.getElementById('fssel');
   const fullElement = () => document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement || null;
@@ -108,7 +110,8 @@
   }
   function goFullscreen() {
     requestFullscreen().catch(() => {
-      fsMode = 'win'; store.set('cc_fs', fsMode); syncFullscreenUI();
+      // A denied request is not a player preference; allow the next Play gesture to retry.
+      fsMode = 'win'; syncFullscreenUI();
       fullscreenNotice(fullscreenSupported() ? 'Could not enter full screen. Use your browser’s full-screen control.' : 'Fullscreen is unavailable in this browser.');
     });
   }
@@ -116,18 +119,18 @@
     if (!fullscreenSupported()) {
       fsEl.style.display = 'none';
       if (fsEl.previousElementSibling) fsEl.previousElementSibling.style.display = 'none';
-      fsMode = 'win'; store.set('cc_fs', fsMode);
+      fsMode = 'win';
     }
     [...fsEl.children].forEach((b) => (b.onclick = async () => {
-      fsMode = b.dataset.v; store.set('cc_fs', fsMode); syncFullscreenUI();
+      fsMode = b.dataset.v; store.set(fsPreferenceKey, fsMode); syncFullscreenUI();
       if (fsMode === 'full') goFullscreen();
       else { try { await exitFullscreen(); } catch {} syncFullscreenUI(); }
     }));
     syncFullscreenUI();
   }
   for (const event of ['fullscreenchange', 'webkitfullscreenchange', 'MSFullscreenChange']) addEventListener(event, () => {
-    if (fullElement()) { fsMode = 'full'; store.set('cc_fs', fsMode); }
-    else if (joined) { fsMode = 'win'; store.set('cc_fs', fsMode); }
+    if (fullElement()) { fsMode = 'full'; store.set(fsPreferenceKey, fsMode); }
+    else if (joined) { fsMode = 'win'; store.set(fsPreferenceKey, fsMode); }
     syncFullscreenUI();
     requestAnimationFrame(() => { resize(); if (relayoutTouch) relayoutTouch(); });
   });
@@ -198,6 +201,11 @@
 
   let joined = false, joinPending = false;
   const storeOverlay = document.getElementById('store-interior');
+  const jailOverlay = document.getElementById('jail-interior');
+  const jailTimerEl = document.getElementById('jail-timer');
+  const jailStatusEl = document.getElementById('jail-status');
+  const jailBailButton = document.getElementById('jail-bail');
+  let jailUiUntil = 0;
   const storeRoomEl = document.getElementById('store-room');
   const storeRoomMark = document.getElementById('store-room-mark');
   const storeRoomLabel = document.getElementById('store-room-sign-label');
@@ -226,6 +234,50 @@
       if (d < distance) { best = entry; distance = d; }
     }
     return best;
+  }
+  function nearbyPlayerForRobPrompt() {
+    if (!joined || game.md !== 'free-roam' || !me || !me.al || me.jail || me.car || me.interior >= 0 || me.cu || (me.story && me.story.phase !== 'free-roam') || offer || myRace() || pred.mode !== 'ped' || inFight() || inBrawl()) return null;
+    const position = myPos() || (me.ped ? { x: me.ped[0], y: me.ped[1] } : null);
+    const snapshot = snaps.length ? snaps[snaps.length - 1] : null;
+    if (!position || !snapshot) return null;
+    let best = null, distance = 72;
+    for (const row of snapshot.P || []) {
+      if (row[0] === myId || row[6] || Math.abs((row[9] || 0) - (me.ped ? me.ped[5] || 0 : 0)) > 20) continue;
+      const d = Math.hypot(row[1] - position.x, row[2] - position.y);
+      if (d < distance && S.los(map, position.x, position.y, row[1], row[2])) { best = { id: row[0], distance: d }; distance = d; }
+    }
+    return best;
+  }
+  function updateJailTimer() {
+    if (!jailOverlay || jailOverlay.hidden || !jailTimerEl) return;
+    const seconds = Math.ceil(Math.max(0, (jailUiUntil - performance.now()) / 1000));
+    jailTimerEl.textContent = tr('SENTENCE · {time} SEC', { time: seconds });
+  }
+  function syncJailUI() {
+    if (!jailOverlay) return;
+    const jail = joined && me && me.jail && Number(me.jail.left) > 0 ? me.jail : null;
+    if (!jail) {
+      jailUiUntil = 0;
+      if (!jailOverlay.hidden) jailOverlay.hidden = true;
+      return;
+    }
+    const wasHidden = jailOverlay.hidden;
+    if (wasHidden) {
+      if (cityMapOpen) setCityMap(false);
+      if (chatPanelEl && !chatPanelEl.hidden) setChatOpen(false, false);
+      setWeaponPicker(false, false);
+      keys.clear(); touchKeys.clear();
+      jailOverlay.hidden = false;
+    }
+    jailUiUntil = performance.now() + Math.max(0, Number(jail.left) || 0) * 1000;
+    const bail = Math.max(0, Math.floor(Number(jail.bail) || 0)), cash = Math.max(0, Math.floor(Number(me.cash) || 0));
+    if (jailBailButton) {
+      jailBailButton.textContent = tr('POST BAIL · ₽{amount}', { amount: bail.toLocaleString() });
+      jailBailButton.disabled = cash < bail;
+    }
+    if (jailStatusEl) jailStatusEl.textContent = tr(cash < bail ? 'NOT ENOUGH CASH FOR BAIL' : 'PRESS B OR ENTER TO POST BAIL');
+    if (wasHidden) (jailBailButton && !jailBailButton.disabled ? jailBailButton : jailOverlay).focus({ preventScroll: true });
+    updateJailTimer();
   }
   function storeItemsFor(currentStore) {
     if (currentStore.type === 'home' && me.home === currentStore.id) {
@@ -305,7 +357,9 @@
   }
   if (storeCloseButton) storeCloseButton.addEventListener('click', () => act('e'));
   if (storeLeaveButton) storeLeaveButton.addEventListener('click', () => act('e'));
+  if (jailBailButton) jailBailButton.addEventListener('click', () => act('b'));
   addEventListener('cc-language-change', () => { if (storeOverlay && !storeOverlay.hidden) { storeUiKey = ''; syncStoreInteriorUI(); } });
+  addEventListener('cc-language-change', () => { if (jailOverlay && !jailOverlay.hidden) syncJailUI(); });
   // Idle: a minute without touching a key or the screen sends you back to the start page (the server does the same).
   const IDLE_MS = 60000;
   let lastInput = performance.now();
@@ -330,6 +384,8 @@
 
   async function join() {
     if (joined || joinPending) return;
+    // Keep the browser's transient user activation: room setup below may await transport discovery.
+    if (fsMode === 'full') goFullscreen();
     joinPending = true;
     const goButton = document.getElementById('go'), joinSub = document.getElementById('joinsub');
     if (window.CC_TRANSPORT_READY) {
@@ -345,7 +401,6 @@
     const name = nameEl.value.trim() || 'Player' + Math.floor(Math.random() * 900 + 100);
     store.set('cc_name', name);
     document.getElementById('lobby').style.display = 'none';
-    if (fsMode === 'full') goFullscreen();
     Audio.init();
     if ('ontouchstart' in window || navigator.maxTouchPoints > 0) setupTouch();
     const onClose = (why) => { document.getElementById('msgt').textContent = localizedText(why || 'DISCONNECTED'); document.getElementById('msg').style.display = 'flex'; };
@@ -490,7 +545,7 @@
     snaps.push(s);
     if (snaps.length > 40) snaps.shift();
     if (s.sb) for (const r of s.sb) scores.set(r[0], r);
-    game = s.g; pkActive = s.pk; me = s.me; syncStoryUI(); brawlParse(s.g); syncStoreInteriorUI();
+    game = s.g; pkActive = s.pk; me = s.me; syncStoryUI(); brawlParse(s.g); syncStoreInteriorUI(); syncJailUI();
     // in a car fist fight? then the fight screen takes over (and there's nothing to predict)
     const myDu = myId && s.g.du ? s.g.du.find((r) => r[1] === myId || r[2] === myId) : null;
     for (const r of s.P) if (r[6]) lastCar.set(r[0], r[6]);
@@ -811,6 +866,13 @@
   if (weaponPickerClose) weaponPickerClose.addEventListener('click', () => setWeaponPicker(false));
   addEventListener('keydown', (e) => {
     if (!joined) return;
+    if (jailOverlay && !jailOverlay.hidden) {
+      if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space' || e.code === 'KeyB') {
+        e.preventDefault(); if (!e.repeat) act('b'); return;
+      }
+      e.preventDefault();
+      return; // custody is a modal: controls, menu, and movement stay locked
+    }
     if (storeOverlay && !storeOverlay.hidden) {
       if (e.code === 'Tab') {
         const controls = [...storeOverlay.querySelectorAll('button:not(:disabled):not([hidden])')];
@@ -870,6 +932,7 @@
     if (['Minus', 'NumpadSubtract'].includes(e.code)) { e.preventDefault(); setCameraZoom(activeCameraZoom() - 0.1); return; }
     const quickSelect = quickSelectCode(e.code);
     if (quickSelect && !inFight() && !inBrawl()) { e.preventDefault(); if (!e.repeat) act(quickSelect); return; }
+    if (e.code === 'KeyV' && !inFight() && !inBrawl()) { e.preventDefault(); if (!e.repeat) act('v'); return; }
     if (KEYMAP[e.code] !== undefined || e.code === 'Enter' || ((inFight() || inBrawl()) && FKEYS[e.code])) e.preventDefault();
     if (e.repeat) return;
     keys.add(e.code);
@@ -1070,7 +1133,7 @@
     game.bs = want; skillDrag = performance.now() + 800; paintBots();
   };
   setInterval(refreshMenu, 250);
-  window.CC_REFRESH_UI = () => { if (window.CC_I18N) window.CC_I18N.apply(document); refreshMenu(); syncStoryUI(); storyCaptionIndex = -1; animateStory(); syncFullscreenUI(); if (window.CC_LOBBY_REFRESH) window.CC_LOBBY_REFRESH(); gfxUI(); };
+  window.CC_REFRESH_UI = () => { if (window.CC_I18N) window.CC_I18N.apply(document); refreshMenu(); syncStoryUI(); syncJailUI(); storyCaptionIndex = -1; animateStory(); syncFullscreenUI(); if (window.CC_LOBBY_REFRESH) window.CC_LOBBY_REFRESH(); gfxUI(); };
   addEventListener('cc-language-change', () => window.CC_REFRESH_UI());
   $m('mSound').onclick = () => { Audio.toggle(); refreshMenu(); };
   $m('mVoiceLang').onclick = () => { Audio.setVoiceLanguage(Audio.voiceLanguage() === 'ru' ? 'en' : 'ru'); refreshMenu(); };
@@ -1098,10 +1161,10 @@
   $m('mTod').onclick = () => { todMode = { day: 'night', night: 'cycle', cycle: 'day' }[todMode] || 'day'; store.set('cc_tod', todMode); refreshMenu(); };
   $m('mFull').onclick = async () => {
     if (fullElement()) {
-      fsMode = 'win'; store.set('cc_fs', fsMode);
+      fsMode = 'win'; store.set(fsPreferenceKey, fsMode);
       try { await exitFullscreen(); } catch {}
     } else {
-      fsMode = 'full'; store.set('cc_fs', fsMode);
+      fsMode = 'full'; store.set(fsPreferenceKey, fsMode);
       goFullscreen();
     }
     syncFullscreenUI();
@@ -1206,6 +1269,7 @@
       const up = () => { b.classList.remove('on'); onUp && onUp(); };
       b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
       el.appendChild(b);
+      if (window.CC_I18N) window.CC_I18N.apply(b); // controls are created after the initial document localization pass
       return b;
     };
     const hold = (bit) => [() => touchKeys.add(bit), () => touchKeys.delete(bit)];
@@ -1235,6 +1299,7 @@
     mk('Z', { right: '30px', bottom: '140px', width: '48px', height: '48px' }, () => act('p'));
     mk('X', { right: '88px', bottom: '170px', width: '48px', height: '48px' }, () => act('n'));
     mk('HORN', { right: '146px', bottom: '170px', width: '56px', height: '48px', fontSize: '12px' }, () => act('h'));
+    mk('ROB', { right: '208px', bottom: '96px', width: '56px', height: '48px', fontSize: '12px' }, () => act('v'));
     mk('TURRET', { right: '208px', bottom: '22px', width: '64px', height: '48px', borderRadius: '10px', fontSize: '12px' }, ...hold(K.TUR)); // hold: the stick aims the tank's or boat's gun
     // in a fist fight: four attack buttons instead (punches on top, kicks below, light on the left)
     const fb = { width: '72px', height: '72px', fontSize: '15px' };
@@ -1265,10 +1330,10 @@
         cells = { LP: [0, 1], HP: [1, 1], LK: [0, 0], HK: [1, 0] };
       } else if (w < 380) {
         cols = 2; rows = 4;
-        cells = { CAR: [0, 0], FIRE: [1, 0], Z: [0, 1], JUMP: [1, 1], HORN: [0, 2], X: [1, 2], TURRET: [1, 3] };
+        cells = { CAR: [0, 0], FIRE: [1, 0], Z: [0, 1], JUMP: [1, 1], HORN: [0, 2], X: [1, 2], ROB: [0, 3], TURRET: [1, 3] };
       } else {
         cols = 3; rows = 3;
-        cells = { CAR: [1, 0], FIRE: [2, 0], X: [0, 1], Z: [1, 1], JUMP: [2, 1], TURRET: [0, 2], HORN: [1, 2] };
+        cells = { CAR: [1, 0], FIRE: [2, 0], X: [0, 1], Z: [1, 1], JUMP: [2, 1], TURRET: [0, 2], HORN: [1, 2], ROB: [2, 2] };
       }
       for (const [name, [col, row]] of Object.entries(cells)) place(touchButtons[name], col, row, cols, rows);
       const gridH = rows * size + (rows - 1) * gap, controlTop = h - bottomPad - gridH;
@@ -2960,6 +3025,19 @@
   function carPos(s, id) { const r = s.Cm.get(id); return r ? [r[3], r[4]] : null; }
   function handleEvent(e, s) {
     switch (e[0]) {
+      case 'rb': {
+        const [, robber, victim, amount, reason] = e;
+        if (robber === myId) {
+          if (amount > 0) { midMsg = { txt: tr('YOU HELD UP {name} · +₽{amount}', { name: nm(victim).toUpperCase(), amount: Number(amount).toLocaleString() }), col: '#ffd21f', t: 2.4 }; Audio.play('pickup', cam.x, cam.y, 0.8); }
+          else lowMsg = { txt: tr(reason === 1 ? 'YOUR WALLET IS FULL' : victim ? 'TARGET HAS NO CASH' : 'NO ONE TO ROB IN RANGE'), t: 1.8 };
+        } else if (victim === myId && amount > 0) {
+          midMsg = { txt: tr('YOU WERE ROBBED · −₽{amount}', { amount: Number(amount).toLocaleString() }), col: '#ff9b2b', t: 2.8 }; Audio.play('clunk', cam.x, cam.y, 0.8);
+        }
+        break;
+      }
+      case 'jl': if (e[1] === myId) { bigMsg = { txt: 'ARRESTED', col: '#4f8dff', t: 2.2 }; Audio.announce('busted', 'Busted!'); } break;
+      case 'jb': if (e[1] === myId) lowMsg = { txt: tr('NOT ENOUGH CASH FOR BAIL · ₽{amount}', { amount: Number(e[3] || 0).toLocaleString() }), t: 2.2 }; break;
+      case 'jr': if (e[1] === myId) midMsg = { txt: tr(e[2] ? 'BAIL POSTED · RELEASED' : 'SENTENCE SERVED · RELEASED'), col: '#a8f4ae', t: 2.6 }; break;
       case 's': {
         let [, x, y, ex, ey, kind, w, by] = e;
         const mine = by === myId && w <= 3; // already flashed and banged when you pressed fire
@@ -4195,8 +4273,10 @@
   let cityMapZoom = 1, cityMapPanX = 0, cityMapPanY = 0, cityMapFocusPending = false;
   let cityMapPointer = null, cityMapSuppressClick = false;
   const cityMapMarkerKey = () => `cc_roxtown_markers_${map ? map.seed : 0}_${map ? map.size : 0}_${map ? map.islands : 0}`;
-  function cityMapIsMobile() {
-    return window.matchMedia ? window.matchMedia('(max-width: 600px)').matches : viewportSize().width <= 600;
+  function cityMapIsCompact() {
+    if (window.matchMedia) return window.matchMedia('(max-width: 600px), (max-height: 520px)').matches;
+    const size = viewportSize();
+    return size.width <= 600 || size.height <= 520;
   }
   function cityMapDisplayScale() {
     if (!cityMapCanvas) return 1;
@@ -4227,7 +4307,7 @@
     const cx = cityMapCanvas.width / 2, cy = cityMapCanvas.height / 2;
     return [(x - cx) / cityMapZoom + cx - cityMapPanX, (y - cy) / cityMapZoom + cy - cityMapPanY];
   }
-  function cityMapZoomMin() { return cityMapIsMobile() ? 0.5 : 1; }
+  function cityMapZoomMin() { return cityMapIsCompact() ? 0.5 : 1; }
   function syncCityMapZoomUI() {
     const zoomLabel = `${Math.round(cityMapZoom * 100)}%`;
     if (cityMapZoomValue && cityMapZoomValue.textContent !== zoomLabel) cityMapZoomValue.textContent = zoomLabel;
@@ -4308,7 +4388,11 @@
     const visible = cityMapViewport(), scale = Math.max(0.1, cityMapDisplayScale()), unit = 1 / scale;
     const pad = 9 * unit, labelH = 25 * unit, gap = 5 * unit, occupied = [];
     let edgeCount = 0;
-    const sorted = [...items].sort((a, b) => a.priority - b.priority).slice(0, 14);
+    // At close zoom, keep only the player's position, mission objectives and personal labels.
+    // Store and district names return when zoomed out, so the map stays readable on phones.
+    const showAllLabels = cityMapZoom <= 1.15;
+    const sorted = [...items].filter((item) => showAllLabels || item.priority <= 1 || item.priority >= 3)
+      .sort((a, b) => a.priority - b.priority).slice(0, 14);
     for (const item of sorted) {
       const [px, py] = cityMapProject(item.x, item.y);
       if (px < visible.left + 12 * unit || px > visible.right - 12 * unit || py < visible.top + 12 * unit || py > visible.bottom - 12 * unit) {
@@ -4375,29 +4459,25 @@
       g.restore();
     }
     g.restore();
-    const city = map.cityBounds;
-    if (city && map.districts) {
-      const cellW = (city.x1 - city.x0 + 1) / 3, cellH = (city.y1 - city.y0 + 1) / 3;
-      const font = clamp(8 / Math.max(0.1, cityMapDisplayScale()), 7, 28);
-      for (let row = 0; row < 3; row++) for (let col = 0; col < 3; col++) {
-        const name = map.districts[row * 3 + col];
-        if (!name) continue;
-        const x = x0 + (city.x0 + (col + 0.5) * cellW) * tilePx;
-        const y = y0 + (city.y0 + (row + 0.5) * cellH) * tilePx;
-        drawCityMapLabel(g, name, x, y, font, Math.max(24, cellW * tilePx * 0.88), 'rgba(235,239,242,.9)');
-      }
-    }
-    for (const town of map.mainland && map.mainland.towns || []) {
-      const x = x0 + (town.x / TILE) * tilePx, y = y0 + (town.y / TILE) * tilePx;
-      drawCityMapLabel(g, town.name || 'MAINLAND SETTLEMENT', x, y, clamp(8 / Math.max(0.1, cityMapDisplayScale()), 7, 26), Math.max(34, tilePx * 27), '#ffe49a');
-    }
     if (map.base) {
       const x = x0 + (map.base.x + map.base.w / 2) * tilePx, y = y0 + (map.base.y + map.base.h / 2) * tilePx;
       g.fillStyle = '#d5cf85'; g.beginPath(); g.arc(x, y, Math.max(2, tilePx * 1.2), 0, 7); g.fill();
-      drawCityMapLabel(g, tr(map.base.label || 'ARMY BASE'), x, y, clamp(8 / Math.max(0.1, cityMapDisplayScale()), 7, 26), Math.max(34, tilePx * 23), '#e5dc9d');
+    }
+    if (map.cityIsland && map.cityIsland.city) {
+      const [x, y] = cityMapBasePoint(map.cityIsland.city.center.x, map.cityIsland.city.center.y);
+      const r = Math.max(2, tilePx * 1.3);
+      g.fillStyle = '#10151b'; g.beginPath(); g.arc(x, y, r + 1.5, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#ffd21f'; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
     }
     cityMapBase = base; cityMapBaseKey = `${map.seed}:${map.size}:${map.islands}`;
     return true;
+  }
+  function drawCityMapRegionLabels(g) {
+    if (cityMapZoom > 1.15 || !map.cityIsland || !map.cityIsland.city || !cityMapLayout) return;
+    const city = map.cityIsland.city, scale = Math.max(0.1, cityMapDisplayScale() * cityMapZoom);
+    const [x, y] = cityMapBasePoint(city.center.x, city.center.y);
+    const maxWidth = Math.max(90 / scale, map.cityIsland.w * cityMapLayout.tilePx * 0.58);
+    drawCityMapLabel(g, city.name, x, y, 9 / scale, maxWidth, '#ffe28a');
   }
   function drawCityMap() {
     if (!cityMapOpen || !map || !cityMapCanvas) return;
@@ -4423,6 +4503,7 @@
     g.clearRect(0, 0, cityMapCanvas.width, cityMapCanvas.height);
     g.save(); g.translate(cx, cy); g.scale(cityMapZoom, cityMapZoom); g.translate(-cx + cityMapPanX, -cy + cityMapPanY);
     g.drawImage(cityMapBase, 0, 0);
+    drawCityMapRegionLabels(g);
     const point = cityMapBasePoint;
     const target = (x, y, label = tr('MISSION TARGET'), annotate = true) => {
       const [px, py] = point(x, y), half = 7 / screenScale;
@@ -4509,7 +4590,8 @@
       if (!joined || !map) return;
       const wasOpen = cityMapOpen;
       if (!wasOpen) {
-        cityMapZoom = 1; cityMapPanX = 0; cityMapPanY = 0; cityMapFocusPending = cityMapIsMobile();
+        cityMapZoom = cityMapIsCompact() ? 1.5 : 1;
+        cityMapPanX = 0; cityMapPanY = 0; cityMapFocusPending = cityMapIsCompact();
       }
       cityMapOpen = true; cityMapOverlay.hidden = false; keys.clear(); touchKeys.clear();
       if (chatPanelEl && !chatPanelEl.hidden) setChatOpen(false, false);
@@ -5362,7 +5444,7 @@
     const curCar = pred.mode === 'car' ? pred.id : 0;
     if (curCar !== render.radioCar) { render.radioCar = curCar; if (curCar) Radio.enter(curCar); else Radio.exit(); }
     // wasted: the colour drains out; hit: red flash at the edges
-    hud.death = damp(hud.death, me && !me.al ? 1 : 0, me && !me.al ? 1.6 : 5, dt);
+    hud.death = damp(hud.death, me && !me.al && !me.jail ? 1 : 0, me && !me.al && !me.jail ? 1.6 : 5, dt);
     if (hud.death > 0.01) {
       ctx.globalCompositeOperation = 'saturation'; ctx.fillStyle = `rgba(128,128,128,${(hud.death * 0.9).toFixed(3)})`; ctx.fillRect(0, 0, W, H);
       ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = `rgba(215,150,150,${(hud.death * 0.45).toFixed(3)})`; ctx.fillRect(0, 0, W, H);
@@ -6361,6 +6443,20 @@
     if (fill > 0) { ctx.save(); ctx.clip(); ctx.fillStyle = '#e3262c'; ctx.fillRect(-10, -11, 20 * fill, 16); ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(-6, -7, 3, 3); ctx.restore(); }
     ctx.restore();
   }
+  function drawRobPrompt(u) {
+    const target = nearbyPlayerForRobPrompt();
+    if (!target) return;
+    const text = `${tr(touchUi ? 'TAP ROB' : 'PRESS V TO ROB')} · ${nm(target.id).toUpperCase()}`;
+    ctx.save(); ctx.font = `900 ${12 * u}px system-ui,sans-serif`;
+    const width = Math.min(W - 24 * DPR, ctx.measureText(text).width + 24 * u), height = 30 * u;
+    const y = touchUi ? Math.max(18 * DPR, touchControlsTopCss * DPR - 56 * u) : H * 0.66;
+    rr(ctx, W / 2 - width / 2, y - height / 2, width, height, 8 * u);
+    ctx.fillStyle = 'rgba(5,8,12,.86)'; ctx.fill();
+    ctx.strokeStyle = '#ffb84c'; ctx.lineWidth = 1.4 * u; ctx.stroke();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 3 * u;
+    ctx.strokeStyle = 'rgba(0,0,0,.9)'; ctx.strokeText(text, W / 2, y);
+    ctx.fillStyle = '#fff'; ctx.fillText(text, W / 2, y); ctx.restore();
+  }
   function drawStorePrompt(u) {
     const entry = nearbyStoreForPrompt();
     if (!entry) return;
@@ -6608,12 +6704,14 @@
       txt(tr(mission.title), W / 2, cardY + 31 * u, 15 * u, '#ffd21f', 'center');
       txt(tr(mission.objective), W / 2, cardY + 49 * u, 12 * u, '#fff', 'center');
     }
-    if (!me.al && game.st === 'play') txt(`RESPAWN IN ${me.rs}`, W / 2, H * 0.5, 26 * u, '#fff', 'center');
+    if (!me.al && !me.jail && game.st === 'play') txt(`RESPAWN IN ${me.rs}`, W / 2, H * 0.5, 26 * u, '#fff', 'center');
     if (pred.mode === 'ped' && performance.now() / 1000 % 1 < 2 && me.inv && me.inv.every((a) => !a)) txt('OUT OF AMMO: FISTS ONLY - FIND A CRATE', W / 2, H - 110 * u, 18 * u, '#ff9b9b', 'center');
     const statusX = touchUi ? W / 2 : W - pad, statusY = H - pad - (touchUi ? 4 * u : 0), statusAlign = touchUi ? 'center' : 'right';
     txt(`${Math.round(ping)} ms`, statusX, statusY, 12 * u, '#888', statusAlign);
     if (Audio.muted) txt('MUTED', statusX, statusY - 18 * u, 12 * u, '#888', statusAlign);
+    drawRobPrompt(u);
     drawStorePrompt(u);
+    updateJailTimer();
     if (game.st === 'over' && !menuOpen) drawScores(u);
   }
   function drawScores(u) {

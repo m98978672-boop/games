@@ -18,25 +18,25 @@
       "id": "game-maker",
       "title": "Сборщик игр",
       "reward": "право придумывать следующий шаблон самой",
-      "at": "2026-12-08"
+      "at": "2026-12-09"
     },
     {
       "id": "game-smith",
       "title": "Игровых дел мастер",
       "reward": "своя полка игр в мире Квени",
-      "at": "2026-12-08"
+      "at": "2026-12-09"
     },
     {
       "id": "first-episode",
       "title": "Первый выпуск",
       "reward": "студия открывает второй сезон",
-      "at": "2026-12-08"
+      "at": "2026-12-09"
     },
     {
       "id": "director",
       "title": "Режиссёр",
       "reward": "блог выходит по расписанию",
-      "at": "2026-12-08"
+      "at": "2026-12-09"
     }
   ],
   "pendingDuties": [],
@@ -123,7 +123,7 @@
   "gamesMade": 3,
   "episodesMade": 7,
   "ownWantsDone": 0,
-  "updatedAt": "2026-12-08 19:38 UTC",
+  "updatedAt": "2026-12-09 22:33 UTC",
   "seenJournal": [
     "20261122-2158-ellisonleao-github-io:played",
     "20261122-2158-ellisonleao-github-io:video",

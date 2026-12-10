@@ -9,6 +9,14 @@ const map = S.genMap(seed, { size: 1, islands: 2 });
 assert.ok(map.mainland, 'the generated map should publish its mainland/chunk metadata');
 assert.equal(map.mainland.chunkSize, S.CHUNK_TILES, 'mainland and simulation use the shared chunk size');
 assert.ok(map.mainland.w > 100 && map.mainland.h > 100, 'the annex is substantially larger than the original city');
+assert.ok(map.cityIsland, 'the generated world should add a second, separate island city');
+assert.equal(map.cityIsland.name, 'PORT MERIDIAN', 'the new city should have a stable name');
+assert.ok(map.cityIsland.x - (map.mainland.x + map.mainland.w) >= 20, 'a visible sea gap should separate Port Meridian from the eastern annex');
+assert.ok(map.cityIsland.buildingCount >= 20, 'Port Meridian should generate a real street grid and dense urban blocks');
+assert.ok(map.bridges.some((bridge) => bridge.cityIsland), 'a marked causeway should connect the city island to the world road network');
+assert.ok(map.cityIsland.bridgeTiles >= 20, 'the second island should be reached by a substantial bridge across open water');
+assert.ok(map.cityIsland.city.districts.includes(S.district(map, map.cityIsland.city.center.x, map.cityIsland.city.center.y)),
+  'district lookup should recognize the new island city');
 
 const tileCount = (t) => map.tiles.reduce((n, v) => n + (v === t ? 1 : 0), 0);
 for (const biome of [T.FOREST, T.MARSH, T.FIELD, T.GRASS]) assert.ok(tileCount(biome) > 0, `mainland should include biome ${biome}`);
@@ -56,6 +64,11 @@ const path = game._roadPath(start.x, start.y, goal.x, goal.y);
 assert.ok(path && path.length > 0, 'the road graph should connect the city to the mainland');
 for (const [x, y] of path) assert.equal(S.tileW(map, x, y), T.ROAD, 'vehicle shortest paths must never include non-road terrain');
 assert.ok(path.some(([x, y]) => x >= mainX * S.TILE), 'the route should reach the mainland road grid');
+const islandGoal = map.cityIsland.city.center;
+const islandPath = game._roadPath(start.x, start.y, islandGoal.x, islandGoal.y);
+assert.ok(islandPath && islandPath.length > 0, 'the road graph should connect RoxTown to Port Meridian');
+assert.ok(islandPath.some(([x]) => x >= map.cityIsland.x * S.TILE), 'the vehicle route should cross the causeway and reach the new island');
+for (const [x, y] of islandPath) assert.equal(S.tileW(map, x, y), T.ROAD, 'the Port Meridian route must remain on drivable streets');
 function assertMainlandRoadConnectivity(m, label) {
   const roadReach = new Uint8Array(m.w * m.h), roadQueue = new Int32Array(m.w * m.h), roadStart = m.mainland.gateY * m.w + m.cityBounds.x1;
   assert.equal(m.tiles[roadStart], T.ROAD, `${label}: the city-to-mainland highway should start on a road tile`);
@@ -69,6 +82,10 @@ function assertMainlandRoadConnectivity(m, label) {
   for (let y = m.mainland.y; y < m.mainland.y + m.mainland.h; y++) for (let x = m.mainland.x; x < m.mainland.x + m.mainland.w; x++) {
     const idx = y * m.w + x;
     if (m.tiles[idx] === T.ROAD) assert.equal(roadReach[idx], 1, `${label}: mainland road at ${x},${y} must connect to the highway network`);
+  }
+  for (let y = m.cityIsland.y; y < m.cityIsland.y + m.cityIsland.h; y++) for (let x = m.cityIsland.x; x < m.cityIsland.x + m.cityIsland.w; x++) {
+    const idx = y * m.w + x;
+    if (m.tiles[idx] === T.ROAD) assert.equal(roadReach[idx], 1, `${label}: Port Meridian road at ${x},${y} must connect across the causeway`);
   }
   for (let idx = 0; idx < m.bridgeWater.length; idx++) if (m.bridgeWater[idx]) {
     assert.equal(m.tiles[idx], T.ROAD, `${label}: water beneath a bridge deck must remain drivable road`);
@@ -152,5 +169,6 @@ assert.equal(npcGame._sleepingNpcs().some((n) => n.id === sleeping.id), false, '
 const reload = S.genMap(seed, { size: 1, islands: 2 });
 assert.deepEqual(reload.tiles, map.tiles, 'the same version/seed/options should reload identical terrain');
 assert.deepEqual(reload.mainland.towns, map.mainland.towns, 'mainland settlements should be stable across reloads');
+assert.deepEqual(reload.cityIsland, map.cityIsland, 'the new island, city grid, and buildings should be stable across reloads');
 
 console.log('RoxTown GTR world tests passed (mainland, bridge rails, shoreline, road-only routes, tank throttle, deterministic reload).');
