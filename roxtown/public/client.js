@@ -4388,7 +4388,11 @@
     const visible = cityMapViewport(), scale = Math.max(0.1, cityMapDisplayScale()), unit = 1 / scale;
     const pad = 9 * unit, labelH = 25 * unit, gap = 5 * unit, occupied = [];
     let edgeCount = 0;
-    const sorted = [...items].sort((a, b) => a.priority - b.priority).slice(0, 14);
+    // At close zoom, keep only the player's position, mission objectives and personal labels.
+    // Store and district names return when zoomed out, so the map stays readable on phones.
+    const showAllLabels = cityMapZoom <= 1.15;
+    const sorted = [...items].filter((item) => showAllLabels || item.priority <= 1 || item.priority >= 3)
+      .sort((a, b) => a.priority - b.priority).slice(0, 14);
     for (const item of sorted) {
       const [px, py] = cityMapProject(item.x, item.y);
       if (px < visible.left + 12 * unit || px > visible.right - 12 * unit || py < visible.top + 12 * unit || py > visible.bottom - 12 * unit) {
@@ -4455,29 +4459,25 @@
       g.restore();
     }
     g.restore();
-    const city = map.cityBounds;
-    if (city && map.districts) {
-      const cellW = (city.x1 - city.x0 + 1) / 3, cellH = (city.y1 - city.y0 + 1) / 3;
-      const font = clamp(8 / Math.max(0.1, cityMapDisplayScale()), 7, 28);
-      for (let row = 0; row < 3; row++) for (let col = 0; col < 3; col++) {
-        const name = map.districts[row * 3 + col];
-        if (!name) continue;
-        const x = x0 + (city.x0 + (col + 0.5) * cellW) * tilePx;
-        const y = y0 + (city.y0 + (row + 0.5) * cellH) * tilePx;
-        drawCityMapLabel(g, name, x, y, font, Math.max(24, cellW * tilePx * 0.88), 'rgba(235,239,242,.9)');
-      }
-    }
-    for (const town of map.mainland && map.mainland.towns || []) {
-      const x = x0 + (town.x / TILE) * tilePx, y = y0 + (town.y / TILE) * tilePx;
-      drawCityMapLabel(g, town.name || 'MAINLAND SETTLEMENT', x, y, clamp(8 / Math.max(0.1, cityMapDisplayScale()), 7, 26), Math.max(34, tilePx * 27), '#ffe49a');
-    }
     if (map.base) {
       const x = x0 + (map.base.x + map.base.w / 2) * tilePx, y = y0 + (map.base.y + map.base.h / 2) * tilePx;
       g.fillStyle = '#d5cf85'; g.beginPath(); g.arc(x, y, Math.max(2, tilePx * 1.2), 0, 7); g.fill();
-      drawCityMapLabel(g, tr(map.base.label || 'ARMY BASE'), x, y, clamp(8 / Math.max(0.1, cityMapDisplayScale()), 7, 26), Math.max(34, tilePx * 23), '#e5dc9d');
+    }
+    if (map.cityIsland && map.cityIsland.city) {
+      const [x, y] = cityMapBasePoint(map.cityIsland.city.center.x, map.cityIsland.city.center.y);
+      const r = Math.max(2, tilePx * 1.3);
+      g.fillStyle = '#10151b'; g.beginPath(); g.arc(x, y, r + 1.5, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#ffd21f'; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
     }
     cityMapBase = base; cityMapBaseKey = `${map.seed}:${map.size}:${map.islands}`;
     return true;
+  }
+  function drawCityMapRegionLabels(g) {
+    if (cityMapZoom > 1.15 || !map.cityIsland || !map.cityIsland.city || !cityMapLayout) return;
+    const city = map.cityIsland.city, scale = Math.max(0.1, cityMapDisplayScale() * cityMapZoom);
+    const [x, y] = cityMapBasePoint(city.center.x, city.center.y);
+    const maxWidth = Math.max(90 / scale, map.cityIsland.w * cityMapLayout.tilePx * 0.58);
+    drawCityMapLabel(g, city.name, x, y, 9 / scale, maxWidth, '#ffe28a');
   }
   function drawCityMap() {
     if (!cityMapOpen || !map || !cityMapCanvas) return;
@@ -4503,6 +4503,7 @@
     g.clearRect(0, 0, cityMapCanvas.width, cityMapCanvas.height);
     g.save(); g.translate(cx, cy); g.scale(cityMapZoom, cityMapZoom); g.translate(-cx + cityMapPanX, -cy + cityMapPanY);
     g.drawImage(cityMapBase, 0, 0);
+    drawCityMapRegionLabels(g);
     const point = cityMapBasePoint;
     const target = (x, y, label = tr('MISSION TARGET'), annotate = true) => {
       const [px, py] = point(x, y), half = 7 / screenScale;

@@ -262,7 +262,7 @@ for (const html of [mainHtml, publicHtml]) {
   assert.match(html, /id="joinsub"/, 'the single Play button should explain automatic matchmaking');
   assert.match(html, /id="roomst"[^>]*aria-live="polite"/, 'matchmaking status should be announced to assistive technology');
   assert.doesNotMatch(html, /id="joincur"|id="artopts"|id="cityopts"|id="netmode"|id="botsel"|id="msize"|id="islsel"/, 'obsolete lobby choice controls should be removed');
-  assert.match(html, /2026\.12\.07z/, 'cache-busted game assets and the visible version should match S.VERSION');
+  assert.match(html, /2026\.12\.10a/, 'cache-busted game assets and the visible version should match S.VERSION');
   assert.match(html, /<div id="game-tools" hidden>/, 'map/zoom controls stay out of the start screen');
   assert.match(html, /#game-tools\[hidden\]\s*\{\s*display:\s*none\s*!important/);
   assert.match(html, /id="city-map-open"/);
@@ -367,11 +367,12 @@ assert.match(clientSource, /txt\(tr\('CASH'\)/, 'the HUD wallet should have an e
 assert.match(clientSource, /txt\(`\$\{tr\('SCORE'\)\}/, 'spendable cash should remain distinct from the score counter');
 assert.match(clientSource, /const cash = Math\.max\(0, Number\(me\.cash\)/, 'the wallet should use the authoritative spendable balance');
 assert.doesNotMatch(clientSource, /hud\.score/, 'cash should never be presented as match score');
-assert.match(clientSource, /function drawCityMapLabel\(/, 'the city map should show district and settlement labels');
+assert.match(clientSource, /function drawCityMapRegionLabels\(g\)[\s\S]*?cityMapZoom > 1\.15[\s\S]*?city\.name/, 'Port Meridian should be named only when the player zooms out to a readable overview');
+assert.match(clientSource, /showAllLabels = cityMapZoom <= 1\.15/, 'dense store and district callouts should be hidden at close zoom');
 assert.match(clientSource, /function drawRoadDetail\(/, 'roads should have small deterministic surface details');
 assert.match(clientSource, /S\.roadDetailAt\(map, tx, ty\)/, 'street dressing should be generated from the seeded tile without changing the world');
 assert.match(mapSource, /S\.roadSurfaceAt = /, 'street corridors should receive deterministic cosmetic road surfaces');
-assert.match(mapSource, /S\.MAP_VERSION = '2026\.12\.07s'/, 'structural map-generation changes should invalidate saves made from the prior layout');
+assert.match(mapSource, /S\.MAP_VERSION = '2026\.12\.10a'/, 'structural map-generation changes should invalidate saves made from the prior layout');
 assert.match(clientSource, /S\.roadSurfaceAt\(map, tx, ty\)/, 'the renderer should distinguish asphalt, worn streets, concrete, and bridge decks');
 assert.match(clientSource, /function buildVisibleChunks\(/, 'visible map chunks should rasterize progressively instead of blocking on first use');
 assert.match(clientSource, /MAP_BUILD_BUDGET_MS/, 'map chunk rasterization should be limited to a small per-frame budget');
