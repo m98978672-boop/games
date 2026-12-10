@@ -99,9 +99,11 @@ class Course {
     for (let k = Math.floor((x0 - TERRAIN_PAD) / TERRAIN_CHUNK); k <= Math.floor((x1 + TERRAIN_PAD) / TERRAIN_CHUNK); k++) this.localVers.set(k, this.localVersion);
   }
   // Soft ground yields under a tyre. The rut is part of the terrain profile, not a decal:
-  // it is drawn, queried by the contact solver and rebuilt into only the affected collision segment.
-  deformAt(x, target, blend, radius, stamp) {
-    if (target <= 0 || blend <= 0 || this.n < 2) return 0;
+  // it is drawn, queried by the contact solver and rebuilt into only the affected collision segment. Ordinary
+  // wheel travel makes shallow tracks; deliberate throttle + brake keeps cutting a wider, deeper pit.
+  deformAt(x, target, blend, radius, stamp, digIncrement) {
+    const cut = Math.max(0, digIncrement || 0);
+    if ((target <= 0 && cut <= 0) || blend <= 0 || this.n < 2) return 0;
     const reach = Math.max(DX, radius || 0.55), i0 = clamp(Math.floor(this.idx(x - reach)), 0, this.n - 1), i1 = clamp(Math.ceil(this.idx(x + reach)), 0, this.n - 1);
     let changed = 0, first = this.n, last = -1;
     for (let i = i0; i <= i1; i++) {
@@ -110,10 +112,11 @@ class Course {
       const d = Math.abs(this.X0 + i * DX - x) / reach;
       if (d >= 1) continue;
       const shape = 0.5 + 0.5 * Math.cos(Math.PI * d);
-      const limit = surface === S_DEEP ? (this.bot[i] ? 0.30 : 0.12) : surface === S_MUD ? 0.34 : surface === S_RUTS ? 0.18 : 0.10;
-      const old = this.rut[i] || 0, wanted = Math.min(limit, target * shape);
-      if (wanted <= old + 0.00002) continue;
-      const next = old + (wanted - old) * clamp(blend, 0, 1), delta = next - old;
+      const softScale = 0.72 + 0.28 * clamp(soft / 0.38, 0, 1);
+      const limit = (surface === S_DEEP ? (this.bot[i] ? 3.8 : 2.7) : surface === S_MUD ? 3.5 : surface === S_RUTS ? 1.55 : 0.65) * softScale;
+      const old = this.rut[i] || 0, wanted = Math.min(limit, Math.max(0, target) * shape);
+      const compacted = old + Math.max(0, wanted - old) * clamp(blend, 0, 1);
+      const next = Math.min(limit, Math.max(compacted, old + cut * shape)), delta = next - old;
       if (delta <= 0.00002) continue;
       this.rut[i] = next; this.y[i] -= delta; changed = Math.max(changed, delta); first = Math.min(first, i); last = Math.max(last, i);
     }

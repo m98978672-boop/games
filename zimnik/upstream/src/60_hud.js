@@ -43,7 +43,8 @@ function truckStats(id, cfg) {
 class Hud {
   constructor(G) {
     this.G = G; const $ = id => document.getElementById(id); this.$ = $;
-    this.root = $('hud'); this.ov = $('ov'); this.gc = $('gc'); this.toastBox = $('toasts'); this.gar = $('garage');
+    this.app = $('app'); this.root = $('hud'); this.ov = $('ov'); this.gc = $('gc'); this.toastBox = $('toasts'); this.gar = $('garage');
+    $('fork').addEventListener('scroll', () => this.updateForkHint(), { passive: true });
     this.input = { throttle: 0, brake: 0 }; this.touchIn = { throttle: 0, brake: 0 }; this.keys = {};
     this.pedal($('pGas'), 'throttle'); this.pedal($('pBrake'), 'brake');
     const tap = (id, fn) => $(id).addEventListener('pointerdown', e => { e.preventDefault(); G.sound.init(); if (G.state === 'drive') fn(); });
@@ -75,6 +76,7 @@ gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.gc.width = Math.max(1, Math.round(this.gc.offsetWidth * dpr)); this.gc.height = Math.max(1, Math.round(this.gc.offsetHeight * dpr));
     this.gKey = ''; if (this.knob) this.knob.resize(u);
+    this.updateForkHint();
     if (wasPortrait === false && VIEW.portrait && this.G.state === 'drive' && !this.G.mapOpen) this.G.pause();
   }
   pedal(el, k) {
@@ -179,21 +181,35 @@ gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1
     ctx.fillText(gtxt, cx, gy + gh / 2 + u);
     const bar = (y, label, v, col, txt) => {
       const bx = cx - gw * 0.62, bw = gw * 1.24, bh = 7 * u;
-      ctx.font = '600 ' + (8.5 * u).toFixed(1) + 'px "Barlow Condensed",sans-serif'; ctx.fillStyle = '#d9d1c1'; ctx.textAlign = 'left'; ctx.fillText(label, bx, y - 5.5 * u);
+      const visibleLabel = I18N.translate(label), visibleValue = I18N.translate(txt), maxTextWidth = bw - 3 * u;
+      let fontSize = 8.5 * u;
+      while (fontSize > 4.5 * u) {
+        ctx.font = '600 ' + fontSize.toFixed(1) + 'px "Barlow Condensed",sans-serif';
+        if (ctx.measureText(visibleLabel).width + ctx.measureText(visibleValue).width <= maxTextWidth) break;
+        fontSize = Math.max(4.5 * u, fontSize - 0.25 * u);
+      }
+      ctx.font = '600 ' + fontSize.toFixed(1) + 'px "Barlow Condensed",sans-serif'; ctx.fillStyle = '#d9d1c1'; ctx.textAlign = 'left'; ctx.fillText(label, bx, y - 5.5 * u);
       ctx.textAlign = 'right'; ctx.fillText(txt, bx + bw, y - 5.5 * u);
       this.rrect(ctx, bx, y, bw, bh, 2 * u); ctx.fillStyle = '#1c1a17'; ctx.fill();
       this.rrect(ctx, bx, y, bw * clamp(v, 0, 1), bh, 2 * u); ctx.fillStyle = col; ctx.fill();
       this.rrect(ctx, bx, y, bw, bh, 2 * u); ctx.lineWidth = 1.6 * u; ctx.strokeStyle = '#141210'; ctx.stroke();
     };
-    bar(h * 0.5, 'FUEL', tr.fuel / tr.tank, tr.fuel < 15 ? '#e0583c' : '#e9b949', Math.round(tr.fuel) + ' L');
+    bar(h * 0.5, 'TANK', tr.fuel / tr.tank, tr.fuel < 15 ? '#e0583c' : '#e9b949', Math.round(tr.fuel) + ' L');
     bar(h * 0.69, 'TEMP', (tr.temp - 30) / 85, tr.temp > 104 ? '#e0583c' : tr.temp < 60 ? '#7fb4d8' : '#a8d07a', Math.round(tr.temp) + '°');
     const blink = Date.now() % 600 < 380;
     const lamps = [['CTIS', tr.ctisDir !== 0 && blink, '#7fd0f0'], ['HOLD', tr.holding, '#e0583c'], ['HOT', tr.temp > 104, '#e0583c'], ['AIR', tr.intake > 0.35, '#f0ad3a']];
     // warning lamps as small pills that light up, so the labels never run into each other
     const span = gw * 1.3, lw = span / lamps.length, ph = 9.5 * u, py = h * 0.875 - ph / 2;
-    ctx.font = '700 ' + (6.9 * u).toFixed(1) + 'px "Barlow Condensed",sans-serif'; ctx.textAlign = 'center';
+    ctx.textAlign = 'center';
     lamps.forEach((l, i) => {
-      const px = cx - span / 2 + lw * i + lw * 0.07, pw = lw * 0.86;
+      const px = cx - span / 2 + lw * i + lw * 0.07, pw = lw * 0.86, label = I18N.translate(l[0]), maxLabelWidth = pw - 2 * u;
+      let fontSize = 6.9 * u;
+      while (fontSize > 3.5 * u) {
+        ctx.font = '700 ' + fontSize.toFixed(1) + 'px "Barlow Condensed",sans-serif';
+        if (ctx.measureText(label).width <= maxLabelWidth) break;
+        fontSize = Math.max(3.5 * u, fontSize - 0.25 * u);
+      }
+      ctx.font = '700 ' + fontSize.toFixed(1) + 'px "Barlow Condensed",sans-serif';
       this.rrect(ctx, px, py, pw, ph, 2.5 * u); ctx.fillStyle = l[1] ? l[2] : '#1c1a17'; ctx.fill();
       ctx.lineWidth = 1.2 * u; ctx.strokeStyle = '#141210'; ctx.stroke();
       ctx.fillStyle = l[1] ? '#1a1612' : '#5a544a'; ctx.fillText(l[0], px + pw / 2, py + ph / 2 + 0.4 * u);
@@ -217,14 +233,24 @@ gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1
   // ---------- junction card ----------
   showFork(card) {
     const box = this.$('forkOpts');
-    box.innerHTML = card.opts.map(o => '<button class="fo ' + (o.secret ? 'secret ' : '') + (o.target ? 'target ' : '') + (o.best ? 'best' : '') + '" data-id="' + o.id + '"><em>' + o.km + '</em><b>' + o.name + '</b>' + (o.best ? '<i>shortest</i>' : '') + '<span>' + o.toward + (o.traits ? ' · ' + o.traits : '') + '</span>' +
-      (o.target ? '<span style="color:#a8321f;font-weight:700">● ' + o.targetText + '</span>' : '') + (o.fuel ? '<span>' + o.fuel + '</span>' : '') + (o.service ? '<span style="color:#477345;font-weight:700">Services: ' + o.service + '</span>' : '') + (o.warn ? '<span style="color:#9a3b22;font-weight:700">⚠ ' + o.warn + '</span>' : '') + '</button>').join('');
+    box.innerHTML = card.opts.map(o => '<button class="fo ' + (o.secret ? 'secret ' : '') + (o.target ? 'target ' : '') + (o.best ? 'best' : '') + '" data-id="' + o.id + '"><em>' + o.km + '</em><b>' + o.name + '</b>' + (o.best ? '<i>shortest</i>' : '') + '<span><span class="fo-dir">' + o.toward + '</span>' + (o.traits ? ' · ' + o.traits : '') + '</span>' +
+      (o.target ? '<span style="color:#a8321f;font-weight:700">● ' + o.targetText + '</span>' : '') + (o.fuel ? '<span>' + o.fuel + '</span>' : '') + (o.service ? '<span style="color:#477345;font-weight:700"><span class="fo-label">Services:</span> ' + o.service + '</span>' : '') + (o.warn ? '<span style="color:#9a3b22;font-weight:700">⚠ ' + o.warn + '</span>' : '') + '</button>').join('');
     // Select on click, not pointerdown: touch can then drag over a card to scroll the fork without choosing it.
     box.querySelectorAll('.fo').forEach(b => b.addEventListener('click', e => { e.preventDefault(); this.G.chooseRoad(b.dataset.id); }));
     this.$('forkTtl').textContent = card.title; this.$('forkSub').textContent = card.sub || '';
-    this.$('fork').hidden = false;
+    const fork = this.$('fork'); fork.classList.remove('has-overflow', 'at-bottom'); fork.scrollTop = 0;
+    this.app.classList.add('fork-open');
+    this.app.classList.toggle('fork-waiting', !!this.G.forkHold);
+    fork.hidden = false; this.updateForkHint();
   }
-  hideFork() { this.$('fork').hidden = true; }
+  updateForkHint() {
+    const fork = this.$('fork'); if (fork.hidden) return;
+    const over = fork.scrollHeight > fork.clientHeight + 2;
+    fork.classList.toggle('has-overflow', over);
+    fork.classList.toggle('at-bottom', over && fork.scrollTop + fork.clientHeight >= fork.scrollHeight - 2);
+  }
+  setForkWaiting(waiting) { this.app.classList.toggle('fork-waiting', !!waiting && !this.$('fork').hidden); this.updateForkHint(); }
+  hideFork() { const fork = this.$('fork'); fork.hidden = true; fork.classList.remove('has-overflow', 'at-bottom'); this.app.classList.remove('fork-open', 'fork-waiting'); }
   // ---------- screens ----------
   show(which) {
     this.root.hidden = which !== 'drive'; this.gar.hidden = which !== 'garage';
@@ -503,8 +529,15 @@ gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1
     }
     // the fuel tab shows what is in the tank, red when it is getting low
     const cap = G.tankCap(), fl = Math.min(cfg.fuel, cap), low = fl < cap * 0.2;
-    this.$('gTabs').innerHTML = TABS.map(([k, n]) => '<button class="gtab ' + (k === G.gTab ? 'on' : '') + (k === 'fuel' && low ? ' low' : '') + '" data-k="' + k + '">' + (k === 'fuel' ? n + ' · ' + Math.round(fl) + ' L' : n) + '</button>').join('');
-    this.$('gTabs').querySelectorAll('.gtab').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); if (b.dataset.k === 'fuel' && G.gTab !== 'fuel') G.fuelSel = null; G.gTab = b.dataset.k; G.gSel = null; this.renderGarage(); }));
+    const tabs = this.$('gTabs');
+    tabs.innerHTML = TABS.map(([k, n]) => '<button class="gtab ' + (k === G.gTab ? 'on' : '') + (k === 'fuel' && low ? ' low' : '') + '" data-k="' + k + '">' + (k === 'fuel' ? n + ' · ' + Math.round(fl) + ' L' : n) + '</button>').join('');
+    const activeTab = tabs.querySelector('.gtab.on');
+    if (activeTab) {
+      const box = tabs.getBoundingClientRect(), tab = activeTab.getBoundingClientRect();
+      if (tab.right > box.right) tabs.scrollLeft += tab.right - box.right;
+      else if (tab.left < box.left) tabs.scrollLeft -= box.left - tab.left;
+    }
+    tabs.querySelectorAll('.gtab').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); if (b.dataset.k === 'fuel' && G.gTab !== 'fuel') G.fuelSel = null; G.gTab = b.dataset.k; G.gSel = null; this.renderGarage(); }));
     if (G.gTab === 'paint') box.innerHTML = this.paintHTML(cfg);
     else if (G.gTab === 'body') box.innerHTML = (id === 'skt' ? '<div class="gnote">These work on the drawn 143H; only the beacon is drawn on it so far.</div>' : '') + Object.keys(CABS).filter(pid => CABS[pid].trucks.includes(id)).map(pid => this.partCard('cab', pid, cfg)).join('') + (Object.keys(ADDONS).filter(k => ADDONS[k].trucks.includes(id)).map(k => this.addonCard(k, cfg)).join('') || '<div class="gnote">No add-ons for this truck.</div>');
     else if (G.gTab === 'service') box.innerHTML = this.serviceHTML(cfg);
