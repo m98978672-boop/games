@@ -11,11 +11,12 @@ git checkout -b restore archive/full-games-2026-12-10                # всё ц
 
 - **GAMES·HUB** — эта витрина: поиск, категории, избранное, каталог из `games.json` (пуст).
 - **AI-инструменты и программы** — нетронуты: `ratcore/`, `ai-modeller/`, `mesh-studio/`, `qwen-home/`, `frontline-command/`, `tools/`, `youtube-bot/`, `supabase/`, `antiblock/`, `vpn/`, `bridge/`, `cloud-play/`, `ratmes/`, `route-engine/`, `folder-os/`, `assets-vault/`, `docs/`, `deliverables/`.
-- **CI**: `validate.yml` очищен от тестов удалённых игр; убраны только workflows самих игр (auto-news, kvenya-*, razlom-web, supertuxkart-*, voxel-survival, minecraft-classic, seams и т.п.).
+- **AI-житель «Квени»** — тоже остался: `kvenya/`, `qwen-home/`, `sw.js` (переписан под витрину), workflows `kvenya-*`. Она часть AI-хозяйства, а не игры.
+- **CI**: `validate.yml` очищен от тестов удалённых игр; убраны только workflows самих игр (auto-news, razlom-web, supertuxkart-*, voxel-survival, minecraft-classic, seams и т.п.).
 
 ## Что ушло в бэкап (архив-тег)
 
-Витрина старого сайта (`index.html`, `sw.js`, `site/`, `shared/`, `news/`, `developers/`, `torrent/`), все игры (`boris`, `razlom`, `polycity`, `country-atlas`, `road-tycoon`, `truck-showroom`, `shooter*`, `dead-district`, `warehouse-crew`, `kvenya`, `roxtown`, `zimnik*`, `collection`, `game-base` и др.), игровые workflows и шаблоны issue/PR. Ничего не утеряно — всё лежит в теге.
+Витрина старого сайта (`index.html`, `site/`, `news/`, `developers/`, `torrent/`), все игры (`boris`, `razlom`, `polycity`, `country-atlas`, `road-tycoon`, `truck-showroom`, `shooter*`, `dead-district`, `warehouse-crew`, `kvenya`, `roxtown`, `zimnik*`, `collection`, `game-base` и др.), игровые workflows и шаблоны issue/PR. Ничего не утеряно — всё лежит в теге.
 
 ## Как добавить игру (когда придёт время переезда)
 
