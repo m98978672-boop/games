@@ -162,10 +162,15 @@ function latestRoster(client) { return client.messages.filter((m) => m.t === 'r'
     const taxi = [...oldGame.cars.values()].find((car) => car.t === 2 && !car.dead && !car.driver && !car.ai);
     assert.ok(taxi, 'the room host should have a parked sedan suitable for a shared ride');
     Object.assign(taxi, { x: safeSpot.x, y: safeSpot.y, a: 0, vx: 0, vy: 0, driver: oldDriverPlayer.id, dead: false, burn: 0, ai: null, fadeAt: 0 });
+    taxi.hp = S.carStats(taxi).hp * 0.73; taxi.dmgParts[6] = 2;
     oldDriverPlayer.passengerCar = 0; oldDriverPlayer.rideRequest = null; oldDriverPlayer.job = null;
     Object.assign(oldDriverPlayer.ped, { x: safeSpot.x, y: safeSpot.y, z: 0, car: taxi.id, kx: 0, ky: 0 });
     oldRemotePlayer.passengerCar = 0; oldRemotePlayer.job = null;
     Object.assign(oldRemotePlayer.ped, { x: safeSpot.x + 30, y: safeSpot.y, z: 0, car: 0, kx: 0, ky: 0 });
+    await pumpUntil(() => b.messages.some((m) => m.t === 's' && m.me && m.me.car && Array.isArray(m.me.car[16]) && m.me.car[16][6] === 2),
+      1500, 'room personal car health and wheel-damage snapshot');
+    const driverCarState = b.messages.filter((m) => m.t === 's' && m.me && m.me.car && Array.isArray(m.me.car[16]) && m.me.car[16][6] === 2).at(-1).me.car;
+    assert.ok(driverCarState[15] < S.carStats(taxi).hp, 'room prediction snapshots should retain the damaged vehicle health');
     b.net.send({ t: 'a', a: 'job:2' });
     await pumpUntil(() => oldDriverPlayer.job && oldDriverPlayer.job.type === 2 && oldDriverPlayer.job.waiting, 1200, 'relayed taxi-shift start');
     c.net.send({ t: 'a', a: `ride:${oldDriverPlayer.id}` });

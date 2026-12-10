@@ -63,6 +63,19 @@
 
   // ================================================================ lobby
   const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+  function persistentPlayerId() {
+    const key = 'cc_player_identity', valid = (value) => typeof value === 'string' && /^[a-f0-9]{32}$/.test(value);
+    const saved = store.get(key);
+    if (valid(saved)) return saved;
+    try {
+      const bytes = new Uint8Array(16);
+      window.crypto.getRandomValues(bytes);
+      const id = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+      store.set(key, id);
+      return store.get(key) === id ? id : null;
+    } catch { return null; }
+  }
+  const playerIdentity = persistentPlayerId();
   const tr = (s, vars) => window.CC_I18N ? window.CC_I18N.t(s, vars) : String(s);
   const localizedText = (s) => window.CC_I18N ? window.CC_I18N.text(s) : String(s);
   const telegramLaunchParams = new URLSearchParams(location.hash.slice(1));
@@ -407,7 +420,7 @@
     const onClose = (why) => { document.getElementById('msgt').textContent = localizedText(why || 'DISCONNECTED'); document.getElementById('msg').style.display = 'flex'; };
     if (window.CC_TRANSPORT) {
       // in-page transport (solo game or shared room), supplied by the page
-      net = window.CC_TRANSPORT({ name, color: myColor, onMsg, onClose });
+      net = window.CC_TRANSPORT({ name, color: myColor, identity: playerIdentity, onMsg, onClose });
       INTERP = net.interp || INTERP;
     } else {
       // A dropped connection reconnects by itself a few times before it gives up and shows the button. You come back
@@ -423,7 +436,7 @@
           if (stopped) { ws.close(1000, 'quit'); return; }
           if (everOpen) { lowMsg = { txt: 'RECONNECTED', t: 2.5 }; }
           everOpen = true; tries = 0; msgEl.style.display = 'none';
-          ws.send(JSON.stringify({ t: 'j', n: name, c: myColor, o: srvOpt, l: lobbyId, defaultCity: true, tn: /[?&]testntfy\b/.test(location.search) ? 1 : 0, tz: (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return ''; } })() }));
+          ws.send(JSON.stringify({ t: 'j', n: name, c: myColor, identity: playerIdentity, o: srvOpt, l: lobbyId, defaultCity: true, tn: /[?&]testntfy\b/.test(location.search) ? 1 : 0, tz: (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return ''; } })() }));
         };
         ws.onmessage = (e) => onMsg(JSON.parse(e.data));
         ws.onclose = (e) => {
@@ -555,7 +568,7 @@
     snaps.push(s);
     if (snaps.length > 40) snaps.shift();
     if (s.sb) for (const r of s.sb) scores.set(r[0], r);
-    game = s.g; pkActive = s.pk; me = s.me; syncStoryUI(); brawlParse(s.g); syncStoreInteriorUI(); syncJailUI(); syncCityJobUI(); syncRideUI();
+    game = s.g; pkActive = s.pk; me = s.me; syncStolenVehiclePointer(); syncStoryUI(); brawlParse(s.g); syncStoreInteriorUI(); syncJailUI(); syncCityJobUI(); syncRideUI();
     // in a car fist fight? then the fight screen takes over (and there's nothing to predict)
     const myDu = myId && s.g.du ? s.g.du.find((r) => r[1] === myId || r[2] === myId) : null;
     for (const r of s.P) if (r[6]) lastCar.set(r[0], r[6]);
@@ -575,7 +588,9 @@
       const [x, y, a, vx, vy, spin, oil, t, up, z, vz, hm] = me.car;
       const fuel = Number.isFinite(me.car[13]) ? me.car[13] : S.CAR_FUEL_MAX;
       const steer = Number.isFinite(me.car[14]) ? me.car[14] : 0;
-      const fresh = { t, up: up || 0, x, y, a, vx, vy, spin, oil, fuel, steer, drv: true, dead: false, z: z || 0, vz: vz || 0, hm: hm || 0 };
+      const hp = Number.isFinite(me.car[15]) ? me.car[15] : S.carStats({ t, up: up || 0 }).hp;
+      const dmgParts = Array.isArray(me.car[16]) ? me.car[16].slice() : [];
+      const fresh = { t, up: up || 0, x, y, a, vx, vy, spin, oil, fuel, steer, hp, dmgParts, drv: true, dead: false, z: z || 0, vz: vz || 0, hm: hm || 0 };
       for (const i of pending) {
         if (i.j && !S.carAir(map, fresh)) { fresh.vz = S.CAR_JUMP; fresh.z += 0.01; } // a car jump you pressed that the game hasn't seen yet
         S.stepCar(map, fresh, i.k, DT); pushOffCars(fresh, row[6], s);
@@ -704,7 +719,7 @@
   // the touch joystick: which way it's pushed (screen = world: up is north) and how far (0..1)
   const stick = { on: false, a: 0, m: 0 };
   // turn the stick into keys. On foot: walk that way (8 directions). In a vehicle: steer towards where it points and
-  // drive, or back up if it points behind you. Holding TURRET (tank, boat): it aims the gun instead.
+  // drive, or back up if it points behind you. Holding TURRET (tank, boat, fire truck): it aims the gun instead.
   function stickKeys() {
     if (!stick.on || stick.m < 0.28) return 0;
     let k = 0;
@@ -728,7 +743,7 @@
   const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
   const KEYMAP = {
     ArrowUp: K.UP, ArrowDown: K.DOWN, ArrowLeft: K.LEFT, ArrowRight: K.RIGHT,
-    ControlLeft: K.FIRE, ControlRight: K.FIRE, Space: K.HAND, Tab: K.TUR,
+    ControlLeft: K.FIRE, ControlRight: K.FIRE, Space: K.HAND, Tab: K.TUR, ShiftLeft: K.ASSIST, ShiftRight: K.ASSIST,
   };
   if (IS_MAC) { KEYMAP.AltLeft = K.FIRE; KEYMAP.AltRight = K.FIRE; }
   const keysEl = document.querySelector('.keys');
@@ -1338,6 +1353,7 @@
     if (dd > b.r - 8) { p.x = b.x + (dx / dd) * (b.r - 8); p.y = b.y + (dy / dd) * (b.r - 8); }
   }
   function readKeys() {
+    syncTouchDriveControl();
     if (document.activeElement === chatEl || menuOpen || cityMapOpen || (weaponPickerOpen && !inFight() && !inBrawl()) || (chatPanelEl && !chatPanelEl.hidden) || offer) return 0; // keep inputs and overlays from leaking movement into the city
     if (inFight()) {
       let k = 0;
@@ -1365,6 +1381,13 @@
   const fightBtns = [], streetBtns = [];
   const touchButtons = Object.create(null);
   let touchFightMode = false, relayoutTouch = null, touchUi = false, touchControlsTopCss = 0, touchStickTopCss = 0;
+  function syncTouchDriveControl() {
+    const button = touchButtons.TURRET;
+    if (!button) return;
+    const label = pred.mode === 'car' && S.canDriveAssist(pred.c) ? 'ASSIST' : 'TURRET';
+    const text = window.CC_I18N ? window.CC_I18N.t(label) : label;
+    if (button.textContent !== text) button.textContent = text;
+  }
   function setupTouch() {
     const el = document.getElementById('touch');
     touchUi = true;
@@ -1410,7 +1433,9 @@
     mk('X', { right: '88px', bottom: '170px', width: '48px', height: '48px' }, () => act('n'));
     mk('HORN', { right: '146px', bottom: '170px', width: '56px', height: '48px', fontSize: '12px' }, () => act('h'));
     mk('ROB', { right: '208px', bottom: '96px', width: '56px', height: '48px', fontSize: '12px' }, () => act('v'));
-    mk('TURRET', { right: '208px', bottom: '22px', width: '64px', height: '48px', borderRadius: '10px', fontSize: '12px' }, ...hold(K.TUR)); // hold: the stick aims the tank's or boat's gun
+    mk('TURRET', { right: '208px', bottom: '22px', width: '64px', height: '48px', borderRadius: '10px', fontSize: '12px' },
+      () => touchKeys.add(pred.mode === 'car' && S.canDriveAssist(pred.c) ? K.ASSIST : K.TUR),
+      () => { touchKeys.delete(K.TUR); touchKeys.delete(K.ASSIST); }); // context-sensitive hold: lane assist on road cars, turret on special vehicles
     // in a fist fight: four attack buttons instead (punches on top, kicks below, light on the left)
     const fb = { width: '72px', height: '72px', fontSize: '15px' };
     mk('LP', { right: '104px', bottom: '118px', ...fb }, ...hold(S.Fight.LP), true);
@@ -2222,7 +2247,7 @@
     const glass = wreck ? '#151515' : '#1c2938';
     const R = S.rng(key);
     if (C.kind === 'tank' || C.kind === 'boat') { drawSpecialSprite(g, C, hl, hw, L, Wd, body, dark, light, glass, wreck, R); carCache.set(key, c); return c; }
-    const k0 = C.kind, boxy = k0 === 'bus' || k0 === 'van' || k0 === 'repairvan' || k0 === 'firetruck' || k0 === 'towtruck';
+    const k0 = C.kind, boxy = k0 === 'bus' || k0 === 'van' || k0 === 'repairvan' || k0 === 'firetruck' || k0 === 'towtruck' || k0 === 'offroad';
     // the body's outline: cars are rounded off at the nose and tail; the bus, van and fire engine stay boxy
     const outline = () => {
       if (boxy) { rr(g, -hl, -hw, L, Wd, 3); return; }
@@ -2268,7 +2293,47 @@
       g.fillStyle = body; g.fillRect(f0 - 1, -hw - 1.5, 2, 2); g.fillRect(f0 - 1, hw - 0.5, 2, 2);
     };
     const k = C.kind;
-    if (k === 'car' || k === 'taxi' || k === 'muscle' || k === 'police') {
+    if (k === 'rally') {
+      cabin(L * 0.08, L * 0.22, -L * 0.12, -L * 0.21, light);
+      g.fillStyle = wreck ? '#171717' : '#ece9df';
+      g.fillRect(-hl + 3, -hw + 3, L - 6, 2.1); g.fillRect(-hl + 3, hw - 5.1, L - 6, 2.1);
+      g.fillStyle = dark; g.fillRect(hl - 12, -hw + 5, 5, 2); g.fillRect(hl - 12, hw - 7, 5, 2); // bonnet vents
+      if (!wreck) {
+        g.fillStyle = '#202329'; g.fillRect(-hl + 3, -hw + 1, 4, Wd - 2); // compact rear spoiler
+        g.fillStyle = '#f8f4e8'; g.beginPath(); g.arc(-L * 0.025, 0, 3.7, 0, 7); g.fill();
+        g.fillStyle = '#26364a'; g.font = 'bold 4px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('R', -L * 0.025, 0.2);
+      }
+    } else if (k === 'hyper') {
+      cabin(L * 0.16, L * 0.31, L * 0.015, -L * 0.13, light);
+      g.fillStyle = dark; g.fillRect(-hl + 3, -hw + 3, 6, Wd - 6); // vented mid-engine tail
+      if (!wreck) {
+        g.fillStyle = '#edf0ec'; g.fillRect(-hl + 8, -3.6, L - 16, 1.5); g.fillRect(-hl + 8, 2.1, L - 16, 1.5);
+        g.fillStyle = '#22252a'; g.fillRect(-hl + 2, -hw - 1, 7, Wd + 2); // wide rear wing
+        g.fillRect(hl - 2, -hw - 1, 4, Wd + 2); // low front splitter
+      }
+    } else if (k === 'classic') {
+      quad([L * 0.37, -hw + 3, L * 0.37, hw - 3, L * 0.25, hw - 2, L * 0.25, -hw + 2], glass); // short windscreen
+      g.fillStyle = shade(body, -0.42); rr(g, -L * 0.16, -hw + 3, L * 0.42, Wd - 6, 3); g.fill(); // open cockpit
+      g.fillStyle = wreck ? '#111' : '#273544'; rr(g, -L * 0.13, -hw + 4, L * 0.36, Wd - 8, 2); g.fill();
+      g.fillStyle = wreck ? '#292725' : '#56504a'; rr(g, -L * 0.08, -hw + 5, L * 0.13, Wd - 10, 2); g.fill(); // two low seats
+      g.fillStyle = wreck ? '#292725' : '#56504a'; rr(g, L * 0.07, -hw + 5, L * 0.13, Wd - 10, 2); g.fill();
+      g.strokeStyle = wreck ? '#222' : '#d5d0c3'; g.lineWidth = 1.3; g.beginPath(); g.moveTo(-L * 0.16, -hw + 3); g.lineTo(-L * 0.16, hw - 3); g.stroke(); // chrome roll hoop
+      if (!wreck) {
+        g.fillStyle = '#f4eee1'; g.beginPath(); g.arc(hl - 7, -hw + 5, 2.3, 0, 7); g.arc(hl - 7, hw - 5, 2.3, 0, 7); g.fill();
+        g.fillStyle = dark; g.fillRect(-hl + 2, -2, 7, 4); // exposed rear spare / luggage rail
+      }
+    } else if (k === 'offroad') {
+      cabin(L * 0.2, L * 0.36, L * 0.06, -L * 0.035, light);
+      g.fillStyle = dark;
+      for (const side of [-1, 1]) g.fillRect(-hl + 7, side * (hw - 2.5) - 2, L - 14, 5); // pronounced wheel-arch flares
+      if (!wreck) {
+        g.fillStyle = '#21262b'; rr(g, -L * 0.12, -hw + 4, L * 0.26, Wd - 8, 2); g.fill(); // roof rack
+        g.strokeStyle = '#25292c'; g.lineWidth = 1.8; g.strokeRect(-L * 0.14, -hw + 5, L * 0.3, Wd - 10);
+        g.fillStyle = '#25292c'; g.beginPath(); g.arc(-hl + 9, 0, 4.5, 0, 7); g.fill();
+        g.fillStyle = '#788087'; g.beginPath(); g.arc(-hl + 9, 0, 2.1, 0, 7); g.fill(); // rear-mounted spare
+        g.fillStyle = '#25292c'; g.strokeStyle = '#111'; g.lineWidth = 1.5; g.strokeRect(hl - 3, -hw - 1, 6, Wd + 2); // bull bar
+      }
+    } else if (k === 'car' || k === 'taxi' || k === 'muscle' || k === 'police') {
       if (k === 'police' && !wreck) { g.fillStyle = '#16181c'; g.fillRect(L * 0.24, -hw + 1, hl - L * 0.24 - 1, Wd - 2); g.fillRect(-hl + 1, -hw + 1, hl * 0.4, Wd - 2); }
       cabin(L * 0.1, L * 0.24, -L * 0.2, -L * 0.3, light);
       if (k === 'police' && !wreck) {
@@ -4430,6 +4495,33 @@
   const cityMapZoomValue = document.getElementById('city-map-zoom-value');
   const cityMapOpenButton = document.getElementById('city-map-open');
   const cityMapCloseButton = document.getElementById('city-map-close');
+  const stolenCarPointer = document.getElementById('stolen-car-pointer');
+  const stolenCarPointerCopy = document.getElementById('stolen-car-pointer-copy');
+  const stolenCarPointerArrow = document.getElementById('stolen-car-pointer-arrow');
+  const stolenCarPointerTarget = document.getElementById('stolen-car-pointer-target');
+  const stolenCarPointerHide = document.getElementById('stolen-car-pointer-hide');
+  const hiddenStolenVehicleMarkers = new Set();
+  let currentStolenVehicleMarker = '';
+  function visibleStolenVehicleMarkers() {
+    return (me && Array.isArray(me.lost) ? me.lost : []).filter((car) => Array.isArray(car) && Number.isInteger(car[0]) && car[0] > 0
+      && Number.isFinite(car[1]) && Number.isFinite(car[2]) && Number.isInteger(car[4]) && !hiddenStolenVehicleMarkers.has(`${car[0]}:${car[4]}`));
+  }
+  function syncStolenVehiclePointer() {
+    if (!stolenCarPointer) return;
+    const markers = visibleStolenVehicleMarkers(), pos = myPos();
+    let target = markers[0] || null;
+    if (pos && markers.length > 1) target = markers.reduce((best, car) => Math.hypot(car[1] - pos.x, car[2] - pos.y) < Math.hypot(best[1] - pos.x, best[2] - pos.y) ? car : best);
+    if (!target) { stolenCarPointer.hidden = true; currentStolenVehicleMarker = ''; return; }
+    currentStolenVehicleMarker = `${target[0]}:${target[4]}`;
+    const directionGlyphs = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'];
+    const dx = pos ? target[1] - pos.x : 1, dy = pos ? target[2] - pos.y : -1;
+    const direction = directionGlyphs[(Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) + 8) % 8];
+    if (stolenCarPointerArrow) stolenCarPointerArrow.textContent = direction;
+    const distance = pos ? Math.max(1, Math.round(Math.hypot(dx, dy) / TILE)) : null;
+    if (stolenCarPointerCopy) stolenCarPointerCopy.textContent = distance == null
+      ? tr('YOUR CAR WAS STOLEN') : `${tr('YOUR CAR WAS STOLEN')} · ${tr('{distance} BLOCKS AWAY', { distance })}`;
+    stolenCarPointer.hidden = false;
+  }
   const cityMapLabelInput = document.getElementById('city-map-label');
   const cityMapPlaceButton = document.getElementById('city-map-place');
   const cityMapTip = document.getElementById('city-map-tip');
@@ -4713,6 +4805,10 @@
         for (const n of crew) target(n[1], n[2], tr('GANG MEMBER'), n === nearest || !nearest);
       }
     }
+    for (const car of visibleStolenVehicleMarkers()) {
+      marker(car[1], car[2], '#ff5b52', 10);
+      annotations.push({ x: car[1], y: car[2], label: tr('YOUR STOLEN CAR'), color: '#ff847b', priority: 0 });
+    }
     for (const shop of map.stores || []) {
       const type = S.STORE_TYPES[shop.type];
       if (!type) continue;
@@ -4788,6 +4884,12 @@
       if (next) { next.focus(); next.click(); }
     });
   }
+  if (stolenCarPointerTarget) stolenCarPointerTarget.onclick = () => setCityMap(true, 'map');
+  if (stolenCarPointerHide) stolenCarPointerHide.onclick = () => {
+    if (currentStolenVehicleMarker) hiddenStolenVehicleMarkers.add(currentStolenVehicleMarker);
+    syncStolenVehiclePointer();
+    if (cityMapOpen) drawCityMap();
+  };
   if (cityMapOpenButton) cityMapOpenButton.onclick = () => setCityMap(true, 'map');
   if (cityMapCloseButton) cityMapCloseButton.onclick = () => setCityMap(false);
   if (cityMapZoomOutButton) cityMapZoomOutButton.onclick = () => setCityMapZoom(cityMapZoom - 0.15);

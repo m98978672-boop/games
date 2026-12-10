@@ -44,7 +44,11 @@ const BASE = {
   mapSize,
   islands,
   wallDamage: restoreWorld ? SAVED_WORLD.wallDamage : [],
+  vehicles: restoreWorld ? SAVED_WORLD.vehicles : null,
+  profiles: restoreWorld ? SAVED_WORLD.profiles : [],
+  story: restoreWorld ? SAVED_WORLD.story : null,
   onWorldChange: scheduleWorldSave,
+  onPersistenceChange: scheduleWorldSave,
   traffic: process.env.TRAFFIC !== undefined ? +process.env.TRAFFIC : undefined,
   stat: (n, k, v) => lbStat(n, k, v), // the leaderboard's totals
   idle: process.env.IDLE !== undefined ? +process.env.IDLE : 60, // seconds without touching anything before a player goes back to the start page; 0: never
@@ -74,7 +78,7 @@ function cityFor(o, lid, useServerDefaults = false) {
   if ((!o && !useServerDefaults) || humans() > 0) return;
   const requested = useServerDefaults ? { ms: BASE.mapSize, is: BASE.islands, b: BASE.bots, k: 3 } : h && h.id !== lid ? h.e.o : o;
   const { ms, is, b, k } = cleanOpts(requested); // modern one-button clients use server defaults; legacy lobbies keep their selected city
-  if (ms !== game.map.size || is !== game.map.islands) game = S.createGame({ ...BASE, seed: 0, mapSize: ms, islands: is, bots: b, wallDamage: [] });
+  if (ms !== game.map.size || is !== game.map.islands) game = S.createGame({ ...BASE, seed: 0, mapSize: ms, islands: is, bots: b, wallDamage: [], vehicles: null, profiles: [], story: null });
   game.setBots(b); game.setSkill(k);
   persistWorld();
 }

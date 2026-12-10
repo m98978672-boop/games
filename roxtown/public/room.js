@@ -128,7 +128,7 @@
     const game = S.createGame({ bots: lobbyBots, botSkill: lobbySkill, mapSize: lobbySize, islands: lobbyIsl });
     if (/[?&]debug\b/.test(location.search)) window.__game = game;
     const conn = game.connect((str) => o.onMsg(JSON.parse(str)));
-    conn.message({ t: 'j', n: o.name, c: o.color });
+    conn.message({ t: 'j', n: o.name, c: o.color, identity: o.identity });
     runLoop(game);
     return { send: (m) => conn.message(m), ok: () => true };
   }
@@ -172,7 +172,7 @@
     const inputs = [], actions = [], extendedActions = [], sentAt = new Map();
     let aseq = 0, xseq = 0, cseq = 0;
     const pres = (patch) => R.presence(patch).catch(() => {});
-    pres({ g: 1, n: o.name, c: Math.max(0, COLORS.indexOf(o.color)), z: document.hidden ? 0 : 1, h: null, i: null, ac: null, ax: null, ch: null });
+    pres({ g: 1, n: o.name, c: Math.max(0, COLORS.indexOf(o.color)), identity: o.identity, z: document.hidden ? 0 : 1, h: null, i: null, ac: null, ax: null, ch: null });
     document.addEventListener('visibilitychange', () => {
       hiddenSince = document.hidden ? performance.now() : 0;
       pres({ z: document.hidden ? 0 : 1 });
@@ -302,8 +302,16 @@
       if (b.length > 30) me.home = b[30];
       if (b.length > 31 && b[31] > 0) me.jail = { left: b[31] / 10, bail: b[32] || 0 };
       if (b.length > 33 && b[33] > 0) me.job = { type: b[33], x: (b[34] || 0) / 8, y: (b[35] || 0) / 8, reward: b[36] || 0, partner: b[37] || 0, waiting: !!b[38], remaining: (b[39] || 0) / 10 };
+      if (b.length > 44 && b[40] > 0) me.lost = [[b[40], (b[41] || 0) / 8, (b[42] || 0) / 8, b[43] || 0, b[44] || 0]];
       if (ped) { const v = ped.split('.').map(dec); me.ped = [v[0] / 64, v[1] / 64, v[2] / 10000, v[3] / 16, v[4] / 16, v[5] / 64, v[6] / 16, v[7] / 16, v[8] / 16, v[9] / 64, v[10] || 0, (v[11] || 0) / 64, v[12] || 0]; }
-      if (car) { const v = car.split('.').map(dec); me.car = [v[0] / 64, v[1] / 64, v[2] / 10000, v[3] / 16, v[4] / 16, v[5] / 1000, v[6] / 1000, v[7], v[8] || 0, (v[9] || 0) / 64, (v[10] || 0) / 16, v[11] || 0, v[12] == null ? 100 : v[12], v[13] == null ? S.CAR_FUEL_MAX : v[13] / 10, v[14] == null ? 0 : v[14] / 1000]; }
+      if (car) {
+        const raw = car.split('.'), v = raw.map(dec);
+        me.car = [v[0] / 64, v[1] / 64, v[2] / 10000, v[3] / 16, v[4] / 16, v[5] / 1000, v[6] / 1000, v[7], v[8] || 0,
+          (v[9] || 0) / 64, (v[10] || 0) / 16, v[11] || 0, v[12] == null ? 100 : v[12],
+          v[13] == null ? S.CAR_FUEL_MAX : v[13] / 10, v[14] == null ? 0 : v[14] / 1000];
+        if (raw.length > 15) me.car[15] = v[15] / 1000;
+        if (raw.length > 16) me.car[16] = decodeCarDamage(raw[16]);
+      }
       me.cw = cw ? cw.split('.').map(dec) : null;
       me.carws = carws ? carws.split('.').map(dec) : null;
       const ack = dec(ack36);
@@ -346,7 +354,7 @@
       if (/[?&]debug\b/.test(location.search)) window.__game = game;
       H.carryOf = (peer) => (cr && cr.byPeer.get(peer)) || null;
       H.local = game.connect((str) => o.onMsg(JSON.parse(str)));
-      H.local.message({ t: 'j', n: o.name, c: o.color, peer: myPeer, carry: H.carryOf(myPeer), quiet: !!cr });
+      H.local.message({ t: 'j', n: o.name, c: o.color, identity: o.identity, peer: myPeer, carry: H.carryOf(myPeer), quiet: !!cr });
       H.stop = runLoop(game, (now) => { if (now - H.lastPub >= 50 && H.latest) { H.lastPub = now; publish(); } });
       host = H;
       hostPeers(R.peers(), true);
@@ -370,7 +378,8 @@
           r = { conn: H.game.connect(null), pres: null, lastI: skipBufferedInputs ? inputEnd(pz.i) : -1, lastA: -1, lastX: -1, lastCh: -1 };
           H.remotes.set(pr.peer, r);
           const c = H.carryOf(pr.peer);
-          r.conn.message({ t: 'j', n: clean(pz.n || 'Player'), c: COLORS[pz.c | 0] || COLORS[0], peer: pr.peer, carry: c, quiet: !!c });
+          const identity = typeof pz.identity === 'string' && /^[a-f0-9]{32}$/.test(pz.identity) ? pz.identity : null;
+          r.conn.message({ t: 'j', n: clean(pz.n || 'Player'), c: COLORS[pz.c | 0] || COLORS[0], identity, peer: pr.peer, carry: c, quiet: !!c });
           if (typeof pz.ac === 'string') { const [f, codes] = pz.ac.split(':'); r.lastA = dec(f) + (codes || '').length - 1; }
           if (typeof pz.ax === 'string') { const [f, body] = pz.ax.split(':'); r.lastX = dec(f) + (body ? body.split('~').filter(Boolean).length : 0) - 1; }
           if (Array.isArray(pz.ch)) r.lastCh = pz.ch[0] | 0;
@@ -425,14 +434,21 @@
       const m = [];
       for (const { p, me, a } of snap.mes) {
         if (!p.peer || p.peer === myPeer) continue;
-        const story = me.story || null;
+        const story = me.story || null, lost = me.lost && me.lost[0] || null;
         const base = [me.al, me.rs, me.hp || 0, me.ar || 0, me.w, me.fr, me.sc, me.q, me.iv, ...me.inv, 0, me.wl || 0, me.wi || 0, (me.cu || 0) * 10, me.pp || 0, me.cr || 0,
           story ? story.mission : 0, story ? S.STORY.phaseCode(story.phase) : 0, story ? S.STORY.statusCode(story.status) : 0, story ? story.revision || 0 : 0,
           me.cash || 0, me.interior == null ? -1 : me.interior, me.home == null ? -1 : me.home, me.jail ? Math.ceil((me.jail.left || 0) * 10) : 0, me.jail ? me.jail.bail || 0 : 0,
           me.job ? me.job.type || 0 : 0, me.job ? (me.job.x || 0) * 8 : 0, me.job ? (me.job.y || 0) * 8 : 0, me.job ? me.job.reward || 0 : 0,
-          me.job ? me.job.partner || 0 : 0, me.job && me.job.waiting ? 1 : 0, me.job ? (me.job.remaining || 0) * 10 : 0].map(enc).join('.');
+          me.job ? me.job.partner || 0 : 0, me.job && me.job.waiting ? 1 : 0, me.job ? (me.job.remaining || 0) * 10 : 0,
+          lost ? lost[0] : 0, lost ? lost[1] * 8 : 0, lost ? lost[2] * 8 : 0, lost ? lost[3] : 0, lost ? lost[4] : 0].map(enc).join('.');
         const ped = me.ped ? [me.ped[0] * 64, me.ped[1] * 64, me.ped[2] * 10000, me.ped[3] * 16, me.ped[4] * 16, me.ped[5] * 64, me.ped[6] * 16, me.ped[7] * 16, me.ped[8] * 16, me.ped[9] * 64, me.ped[10] || 0, (me.ped[11] || 0) * 64, me.ped[12] || 0].map(enc).join('.') : '';
-        const car = me.car ? [me.car[0] * 64, me.car[1] * 64, me.car[2] * 10000, me.car[3] * 16, me.car[4] * 16, me.car[5] * 1000, me.car[6] * 1000, me.car[7], me.car[8] || 0, (me.car[9] || 0) * 64, (me.car[10] || 0) * 16, me.car[11] || 0, me.car[12] == null ? 100 : me.car[12], Math.round((me.car[13] == null ? S.CAR_FUEL_MAX : me.car[13]) * 10), Math.round((me.car[14] || 0) * 1000)].map(enc).join('.') : '';
+        const car = me.car ? (() => {
+          const base = [me.car[0] * 64, me.car[1] * 64, me.car[2] * 10000, me.car[3] * 16, me.car[4] * 16, me.car[5] * 1000, me.car[6] * 1000,
+            me.car[7], me.car[8] || 0, (me.car[9] || 0) * 64, (me.car[10] || 0) * 16, me.car[11] || 0, me.car[12] == null ? 100 : me.car[12],
+            Math.round((me.car[13] == null ? S.CAR_FUEL_MAX : me.car[13]) * 10), Math.round((me.car[14] || 0) * 1000)].map(enc).join('.');
+          const hp = Number.isFinite(me.car[15]) ? me.car[15] : S.carStats({ t: me.car[7], up: me.car[8] || 0 }).hp;
+          return `${base}.${enc(Math.round(hp * 1000))}.${encodeCarDamage(me.car[16])}`;
+        })() : '';
         const cw = me.cw ? me.cw.map(enc).join('.') : '';
         const carws = me.carws ? me.carws.map(enc).join('.') : '';
         m.push(`${p.peer}|${enc(a)}|${base}|${ped}|${car}|${cw}|${carws}`);
