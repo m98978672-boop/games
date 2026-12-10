@@ -325,6 +325,24 @@
     #weapon-button { width:min(184px,48vw); min-height:50px; padding:7px 9px; }
     #weapon-picker { top:calc(68px + var(--safe-top)); right:calc(8px + var(--safe-right)); max-height:calc(100dvh - 80px - var(--safe-top) - var(--safe-bottom)); padding:9px; }
   }
+  @media (max-height:520px) {
+    #city-map-overlay { padding:calc(4px + var(--safe-top)) calc(4px + var(--safe-right)) calc(4px + var(--safe-bottom)) calc(4px + var(--safe-left)); }
+    .city-map-panel { gap:5px; width:100%; height:calc(100dvh - 8px - var(--safe-top) - var(--safe-bottom)); max-height:none; padding:6px; border-radius:8px; }
+    .city-map-head { gap:6px; padding-bottom:4px; }
+    .city-map-head h2 { font-size:22px; }
+    .city-map-tab { min-height:32px; padding:4px 8px; }
+    #city-map-close { width:34px; height:34px; }
+    .city-map-map-view { gap:4px; overflow:hidden; }
+    .city-map-canvas-frame { flex:1 1 0; min-height:0; height:auto; }
+    #city-map-canvas { width:auto; height:100%; max-width:100%; max-height:100%; }
+    .city-map-zoom-controls { top:4px; right:4px; gap:3px; padding:3px; }
+    .city-map-zoom-controls button { width:36px; height:36px; }
+    .city-map-markers { gap:4px; }
+    .city-map-markers input { min-height:32px; padding:5px 8px; }
+    .city-map-markers button { min-height:32px; padding:5px 8px; }
+    .city-map-legend { gap:3px 8px; font-size:9px; }
+    #city-map-tip,#city-map-hint { display:none; }
+  }
   #jail-interior { position:fixed; inset:0; z-index:110; display:grid; place-items:center; overflow:hidden; box-sizing:border-box; padding:calc(18px + var(--safe-top)) calc(18px + var(--safe-right)) calc(18px + var(--safe-bottom)) calc(18px + var(--safe-left)); color:#e9edf1; background:radial-gradient(ellipse at 50% 40%,rgba(50,62,72,.8),rgba(3,6,10,.98) 72%); font-family:system-ui,sans-serif; }
   #jail-interior[hidden] { display:none !important; }
   .jail-cell-art { position:absolute; inset:0; overflow:hidden; background:linear-gradient(180deg,#242a31 0%,#394049 46%,#151a20 47%,#090d12 100%); }
@@ -697,7 +715,7 @@
       <label class="fsl" for="uilang">UI LANGUAGE</label>
       <select id="uilang" aria-label="UI language" data-i18n-aria="UI LANGUAGE" data-i18n-ignore></select>
       <button id="copyinvite" class="infobtn">Copy invite link</button>
-      <span class="credit">Voices: original English + Russian AI dub · v<span id="ver">2026.12.07y</span></span>
+      <span class="credit">Voices: original English + Russian AI dub · v<span id="ver">2026.12.07z</span></span>
     </div>
     <div class="keys" id="keys" hidden>
       <b>Arrows</b> move / drive · <b>Ctrl</b> fire · <b>Space</b> jump, or handbrake in a car<br>
@@ -799,18 +817,18 @@
   <p class="chat-hint">Enter to send · Esc to close</p>
 </section>
 <div id="touch"></div>
-<script src="public/voices.js?v=2026.12.07y"></script>
-<script src="public/voices-ru.js?v=2026.12.07y"></script>
-<script src="public/i18n.js?v=2026.12.07y"></script>
-<script src="shared/shared.js?v=2026.12.07y"></script>
-<script src="shared/story.js?v=2026.12.07y"></script>
-<script src="shared/fight.js?v=2026.12.07y"></script>
-<script src="shared/game.js?v=2026.12.07y"></script>
-<script src="shared/world-transfer.js?v=2026.12.07y"></script>
+<script src="public/voices.js?v=2026.12.07z"></script>
+<script src="public/voices-ru.js?v=2026.12.07z"></script>
+<script src="public/i18n.js?v=2026.12.07z"></script>
+<script src="shared/shared.js?v=2026.12.07z"></script>
+<script src="shared/story.js?v=2026.12.07z"></script>
+<script src="shared/fight.js?v=2026.12.07z"></script>
+<script src="shared/game.js?v=2026.12.07z"></script>
+<script src="shared/world-transfer.js?v=2026.12.07z"></script>
 <script>
-  if (!window.CC_SERVER_TRANSPORT) document.write('<scr' + 'ipt src="public/room.js?v=2026.12.07y"></scr' + 'ipt>');
+  if (!window.CC_SERVER_TRANSPORT) document.write('<scr' + 'ipt src="public/room.js?v=2026.12.07z"></scr' + 'ipt>');
 </script>
-<script src="public/client.js?v=2026.12.07y"></script>
+<script src="public/client.js?v=2026.12.07z"></script>
 <script src="../shared/engine-bootstrap.js" defer></script>
 </body>
 </html>
