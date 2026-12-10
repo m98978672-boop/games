@@ -1,5 +1,5 @@
 /* MiniForge — лёгкий Service Worker для мгновенного старта и офлайн-витрины. */
-const CACHE_NAME = 'miniforge-v1';
+const CACHE_NAME = 'miniforge-v2';
 // Кэш той самой витрины (archive/full-games-2026-12-10) в этот CACHE_NAME не попадает:
 // префикс другой, а activate чистит всё, кроме PRESERVED_CACHES.
 // Кэш живой Квени нельзя сносить: там её модель на ~400 МБ.
