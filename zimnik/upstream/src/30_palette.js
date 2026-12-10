@@ -80,12 +80,12 @@ function computePalette(hour, wkey, wobj) {
   P.cloudA = W.clouds;
   return P;
 }
-// Lit material colour for foreground objects. A cool moonlit fill keeps vehicles readable with their lamps off;
-// the landscape keeps its stronger silhouette tint so the night scene retains depth.
+// A cool moonlit fill keeps vehicle paint and tyre detail readable at night, even with the lamps off.
+// It is deliberately isolated from landscape lighting so the forest and ridges keep their silhouette depth.
 function makeLit(P, vehicle) {
-  const cache = new Map(), nightFill = vehicle ? clamp(P.dark * 1.6, 0, 0.8) : 0;
-  const amb = nightFill ? mixc(P.amb, [0.62, 0.64, 0.72], nightFill) : P.amb;
-  const sil = P.sil * (vehicle ? 0.32 : 1), silc = mixc(P.nearTree, P.outline, 0.3), fogw = P.fogL.world, fogc = P.fogc, W = P.w;
+  const cache = new Map(), nightFill = vehicle ? clamp(P.dark * 2, 0, 0.92) : 0;
+  const amb = nightFill ? mixc(P.amb, [0.76, 0.78, 0.86], nightFill) : P.amb;
+  const sil = P.sil * (vehicle ? 0.12 : 1), silc = mixc(P.nearTree, P.outline, 0.3), fogw = P.fogL.world, fogc = P.fogc, W = P.w;
   return function L(h, extraFog) {
     const key = extraFog ? h + '|' + extraFog : h;
     let s = cache.get(key); if (s) return s;

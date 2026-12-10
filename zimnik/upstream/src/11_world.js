@@ -625,17 +625,17 @@ function edgePiece(id) {
       // no drawn scar: the dip itself, in the ground material, is what you see and feel
       hz.holes++;
     }
-    // boulders on the rough roads: climb them slowly, or feel it in the suspension
-    if (hard >= 0.9) for (let x = 70 + rnd() * 90; x < len - 60; x += 190 + rnd() * 300 / hard) {
+    // Boulders are occasional, broad humps rather than frequent sharp ledges; the tyre still has to climb them.
+    if (hard >= 0.9) for (let x = 80 + rnd() * 120; x < len - 60; x += 280 + rnd() * 420 / hard) {
       const i = Math.round(x / DX), sf = P.s[i];
       if (!drive(i) || sf === S_ICE || sf === S_SLABS || sf === S_DEEP || Math.abs(slopeAtI(i)) > 0.22) continue;
-      const hw = 0.45 + rnd() * 0.4, h = 0.12 + rnd() * 0.15 * Math.min(1.5, hard);
+      const hw = 0.55 + rnd() * 0.5, h = 0.08 + rnd() * 0.10 * Math.min(1.5, hard);
       bump(x, hw, h, true);
       P.decor.push({ t: 'rock', x, r: Math.min(0.9, h * 2.6), z: 0, seed: (rnd() * 1e6) | 0 });
       hz.rocks++;
     }
-    // rock gardens on the hardest roads: a crawl over bare stone
-    if (hard >= 1.3) for (let x = 120 + rnd() * 160; x < len - 140; x += 340 + rnd() * 420) {
+    // Rock gardens are sparse and rounded; a slow crawl still matters on the hardest roads.
+    if (hard >= 1.3) for (let x = 160 + rnd() * 180; x < len - 180; x += 520 + rnd() * 620) {
       const gl = 13 + rnd() * 13, i0 = Math.round(x / DX), i1 = Math.round((x + gl) / DX);
       let ok = i1 < n - 2;
       for (let q = Math.max(1, i0 - 2); ok && q <= i1 + 2; q++) if (!drive(q) || P.s[q] === S_ICE || P.s[q] === S_DEEP) ok = false;
@@ -643,8 +643,8 @@ function edgePiece(id) {
       let g = 0; for (let q = i0; q <= i1; q++) if (Math.abs(slopeAtI(q)) > 0.2) g++;
       if (g > (i1 - i0) / 3) continue;
       for (let q = i0; q <= i1; q++) { P.s[q] = S_ROCK; P.soft[q] = 0; }
-      for (let rx = x + 1 + rnd() * 2; rx < x + gl - 1; rx += 1.3 + rnd() * 2.4) {
-        const hw = 0.4 + rnd() * 0.35, h = 0.09 + rnd() * 0.14;
+      for (let rx = x + 1 + rnd() * 2; rx < x + gl - 1; rx += 2.0 + rnd() * 3.0) {
+        const hw = 0.5 + rnd() * 0.3, h = 0.06 + rnd() * 0.09;
         bump(rx, hw, h, true);
         if (rnd() < 0.6) P.decor.push({ t: 'rock', x: rx, r: Math.min(0.7, h * 2.6), z: 0, seed: (rnd() * 1e6) | 0 });
       }

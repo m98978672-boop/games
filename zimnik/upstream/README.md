@@ -200,6 +200,7 @@ Saves live in the WebView's localStorage under `zimnik.v2` (older saves are migr
     node test/sim_node.js launch cc "{gearbox:'g10cc'}"                           # hill start on the 26% pass
     node test/sim_node.js wall sk 40                                              # drive into a yard wall
     node test/sim_node.js hazards                                                 # potholes on all roads; rocks/holes: slow is safe, fast hurts
+    node test/rock_clearance.js                                                   # lift kits clear bumps; rock density stays bounded
     node test/shots.js [names]                                                    # screenshots of yards, loads, rigs, map
     node test/drive.js && node test/flow.js && node test/rotated.js               # game flow, touch controls and orientation changes
     node test/fuel.js [16x9]                                                      # refuelling, fuel truck, credit, running dry

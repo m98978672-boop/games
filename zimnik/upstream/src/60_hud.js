@@ -37,7 +37,7 @@ function truckStats(id, cfg) {
   let v = 5; for (let i = 0; i < 40; i++) { const need = (0.022 * m * 9.81 + 0.5 * 1.25 * Gm.cd * Gm.area * v * v) * v; v *= Math.pow(pw * Gm.eff / need, 0.33); }
   const crawl = E.red / RPM / (GB.ratios[0] * Gm.final) * r;
   const pull = tq * first * Gm.final * Gm.eff / r;
-  return { hp: pw / 745.7, tq, gears: GB.ratios.length, auto: GB.type === 'tc', vmax: Math.min(vRed, v) * 3.6, crawl: crawl * 3.6, pull: pull / 1000, mass: m, clear: (Gm.clearance + (r - Gm.r) + lift.lift * 0.5) * 100, tank: cap };
+  return { hp: pw / 745.7, tq, gears: GB.ratios.length, auto: GB.type === 'tc', vmax: Math.min(vRed, v) * 3.6, crawl: crawl * 3.6, pull: pull / 1000, mass: m, clear: (Gm.clearance + (r - Gm.r) + lift.lift) * 100, tank: cap };
 }
 
 class Hud {
