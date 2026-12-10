@@ -12,11 +12,19 @@ const DECOR_KEYS = ['h', 'z', 'w', 'n', 'r', 'x1', 'label', 'text', 'lean', 'kin
 class WorldRenderer {
   constructor() { this.parts = []; this.flakes = []; }
   // ---------- terrain: cached 24 m chunks blitted at whole pixels ----------
-  drawTerrain(ctx, R, P, c, L, env) {
-    const x0 = R.vx0 - 0.5, x1 = R.vx1 + 0.5, k0 = Math.floor(x0 / TCW), k1 = Math.floor(x1 / TCW);
+  drawTerrain(ctx, R, P, c, L, env, coverRange) {
+    const x0 = coverRange ? Math.max(R.vx0 - 0.5, coverRange[0]) : R.vx0 - 0.5;
+    const x1 = coverRange ? Math.min(R.vx1 + 0.5, coverRange[1]) : R.vx1 + 0.5;
+    if (x1 <= x0) return;
+    const k0 = Math.floor(x0 / TCW), k1 = Math.floor(x1 / TCW);
     const ppm = SPR.ppmQ(R.ppm), ver = R.palVer + '@' + ppm.toFixed(2) + ':' + Math.round((env.extraSnow || 0) * 6);
     if (!c.uid) c.uid = ++DECOR_UID;
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (coverRange) {
+      const sx0 = Math.max(0, (x0 - R.camX) * R.ppm + R.W / 2), sx1 = Math.min(R.W, (x1 - R.camX) * R.ppm + R.W / 2);
+      if (sx1 <= sx0) { ctx.restore(); return; }
+      ctx.beginPath(); ctx.rect(sx0, 0, sx1 - sx0, R.H); ctx.clip();
+    }
     ctx.fillStyle = this.tcol(P, 'soilDeep');
     for (let k = k0; k <= k1; k++) {
       const cx0 = k * TCW, cx1 = cx0 + TCW;

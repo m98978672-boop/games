@@ -58,6 +58,14 @@ class Renderer {
     for (const v of sim.vehicles) if (v !== tr && !v.ditch) this.art.draw(ctx, this, P, v, L, t, lights);
     if (sim.tow) this.drawTowBar(ctx, P, L, sim.tow);
     this.art.draw(ctx, this, P, tr, L, t, lights);
+    // Once the rut is deep, redraw only the strip around the truck from the terrain cache. The near earth surface
+    // occludes the lower body just as it would in front of a genuinely buried vehicle; shallow ruts keep the fast path.
+    const truckX = ipos(tr.chassis).x, rutHere = course.rutAt(truckX);
+    if (rutHere > 0.6) {
+      const B = ART_BOUNDS[tr.id], a = Math.abs(iang(tr.chassis));
+      const half = B ? Math.max(Math.abs(B[0]), Math.abs(B[2])) * Math.abs(Math.cos(a)) + Math.max(Math.abs(B[1]), Math.abs(B[3])) * Math.abs(Math.sin(a)) + 0.35 : tr.digRadius;
+      this.wr.drawTerrain(ctx, this, P, course, L, sim.env, [truckX - half, truckX + half]);
+    }
     this.wr.drawParticles(ctx, P, L);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     this.wr.drawWeather(ctx, this, P, sim.env, dt, t, G.camVx * this.ppm);
