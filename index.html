@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="GAMES — витрина и каталог игр. Новый дом игр: поиск, категории, избранное. Сейчас каталог пуст, игры переезжают из архива.">
+<meta name="theme-color" content="#0b0f1a">
+<title>GAMES — витрина игр</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="styles.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<div class="bg-grid" aria-hidden="true"></div>
+
+<header class="topbar">
+  <a class="logo" href="./">
+    <svg class="logo-mark" viewBox="0 0 64 64" width="34" height="34" aria-hidden="true">
+      <rect x="2" y="2" width="60" height="60" rx="14" fill="#141a2e" stroke="#00e5ff" stroke-width="3"/>
+      <path d="M18 37c0-6 4.6-9 9-9h10c4.4 0 9 3 9 9 0 9-8 13-12 7h-4c-4 6-12 2-12-7z" fill="none" stroke="#00e5ff" stroke-width="3.2" stroke-linejoin="round"/>
+      <circle cx="24.5" cy="38" r="2.6" fill="#00e5ff"/>
+      <circle cx="39.5" cy="35" r="2.6" fill="#ff3df2"/>
+      <circle cx="39.5" cy="41" r="2.6" fill="#ff3df2"/>
+    </svg>
+    <span class="logo-word">GAMES<span class="logo-dot">·</span>HUB</span>
+  </a>
+  <nav class="nav" aria-label="Разделы">
+    <a href="#catalog">Каталог</a>
+    <a href="#categories">Категории</a>
+    <a href="#favorites">Избранное</a>
+    <a href="#how">Переезд</a>
+  </nav>
+  <a class="btn btn-ghost" href="https://github.com/m98978672-boop/games/tree/main" target="_blank" rel="noopener">📦 Архив</a>
+</header>
+
+<main>
+  <!-- HERO -->
+  <section class="hero">
+    <div class="hero-copy">
+      <span class="eyebrow">🎮 Новый дом игр</span>
+      <h1>GAMES<span class="neon">·</span>HUB<br><small>витрина игр в одном месте</small></h1>
+      <p class="lead">Каталог, где каждая игра найдёт свой слот: поиск, категории, избранное и быстрый запуск. Сейчас витрина пуста — игры переезжают сюда из большого архива, поэтому здесь только самое удобное и ничего лишнего.</p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="#catalog">Открыть каталог</a>
+        <a class="btn btn-ghost" href="#how">Как переедут игры →</a>
+      </div>
+      <dl class="stats" id="stats">
+        <div><dt>Игр в каталоге</dt><dd data-stat="games">0</dd></div>
+        <div><dt>Категорий</dt><dd data-stat="cats">12</dd></div>
+        <div><dt>Статус</dt><dd class="ok">Готов к переезду</dd></div>
+      </dl>
+    </div>
+    <div class="hero-panel" aria-hidden="true">
+      <div class="panel">
+        <div class="panel-head"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><em>games.json — каталог витрины</em></div>
+        <pre class="panel-body"><code>{
+  "version": 1,
+  "updated": "2026-12-10",
+  "games": [
+<span class="comment">    // сюда переедут игры из архива.
+    // пока — ничего лишнего.</span>
+  ]
+}</code></pre>
+        <div class="panel-foot"><span class="pulse"></span> каталог синхронизирован с витриной</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CONTROLS -->
+  <section id="catalog" class="catalog">
+    <div class="section-head">
+      <h2>Каталог игр</h2>
+      <p>Игры появятся здесь после переезда. Ниже — готовые инструменты, чтобы каталог был удобным с первого дня.</p>
+    </div>
+
+    <div class="controls" role="search">
+      <label class="search">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M21 21l-4.3-4.3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <input id="searchInput" type="search" placeholder="Поиск игры по названию…" autocomplete="off" aria-label="Поиск игр">
+      </label>
+      <select id="genreSelect" aria-label="Фильтр по категории"></select>
+      <select id="sortSelect" aria-label="Сортировка">
+        <option value="name">По названию (А–Я)</option>
+        <option value="added">Сначала новые</option>
+        <option value="genre">По категориям</option>
+      </select>
+      <button id="favToggle" class="btn btn-toggle" aria-pressed="false">★ Только избранное</button>
+    </div>
+
+    <div id="genreChips" class="chips" role="list"></div>
+
+    <div class="grid-wrap">
+      <div id="gameGrid" class="grid" aria-live="polite"></div>
+      <div id="emptyState" class="empty" hidden>
+        <div class="empty-art">🕹️</div>
+        <h3>Витрина пока пуста</h3>
+        <p>Игры хранятся в архиве <code>main</code> этого репозитория и ещё не перенесены. Как только переезд начнётся, карточки появятся здесь автоматически из <code>games.json</code> — без ручной вёрстки.</p>
+        <div class="empty-actions">
+          <a class="btn btn-primary" href="#how">Как устроен переезд</a>
+          <a class="btn btn-ghost" href="https://github.com/m98978672-boop/games/tree/main" target="_blank" rel="noopener">Открыть архив на GitHub</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CATEGORIES -->
+  <section id="categories" class="categories">
+    <div class="section-head">
+      <h2>Категории витрины</h2>
+      <p>12 полок под игры. Любая карточка каталога всегда попадёт на одну из них.</p>
+    </div>
+    <div id="categoryBoard" class="board"></div>
+  </section>
+
+  <!-- FAVORITES -->
+  <section id="favorites" class="favorites">
+    <div class="section-head">
+      <h2>Избранное</h2>
+      <p>Отмечайте игры звёздочкой — они сохраняются в браузере и ждут своего часа.</p>
+    </div>
+    <div class="fav-card">
+      <div class="fav-counter"><span id="favCount">0</span><small>в избранном</small></div>
+      <div class="fav-note">
+        <strong>Ничего не потеряется.</strong>
+        <p>Избранное живёт в <code>localStorage</code> вашего браузера, а сам каталог — в <code>games.json</code>. После переезда игр всё подтянется автоматически.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- HOW -->
+  <section id="how" class="how">
+    <div class="section-head">
+      <h2>Как переедут игры</h2>
+      <p>Ничего не переносится само по себе. Переезд — отдельная история, по одному шагу за раз.</p>
+    </div>
+    <ol class="steps">
+      <li><b>Архив остаётся целым.</b><span>Ветка <code>main</code> и теги хранят все игры, AI-инструменты и программы в неизменном виде. Текущая витрина — ветка <code>games-v2</code>.</span></li>
+      <li><b>Каталог — один файл.</b><span>Добавить игру = вписать запись в <code>games.json</code>: название, категория, путь к обложке и ссылка на запуск. Больше ничего редактировать не нужно.</span></li>
+      <li><b>Обложки складываются в <code>assets/covers/</code>.</b><span>Единый стиль обложек — половина удобства витрины. Каждая карточка берёт картинку оттуда.</span></li>
+      <li><b>Перенос отдельными пачками.</b><span>Игры переезжают не «все сразу», а по категориям — так витрина всегда остаётся рабочей.</span></li>
+    </ol>
+  </section>
+</main>
+
+<footer class="footer">
+  <div>
+    <strong>GAMES·HUB</strong>
+    <span>Новая витрина игр. Архив и история — в ветке <code>main</code>.</span>
+  </div>
+  <div class="footer-links">
+    <a href="https://github.com/m98978672-boop/games" target="_blank" rel="noopener">Репозиторий</a>
+    <a href="https://github.com/m98978672-boop/games/tree/main" target="_blank" rel="noopener">Архив (main)</a>
+    <a href="https://github.com/m98978672-boop/games/tree/games-v2" target="_blank" rel="noopener">Витрина (games-v2)</a>
+  </div>
+</footer>
+</body>
+</html>

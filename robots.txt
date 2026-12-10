@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://m98978672-boop.github.io/games/sitemap.xml
