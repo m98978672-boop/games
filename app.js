@@ -121,3 +121,25 @@ $('#favToggle').addEventListener('click', e => {
 });
 
 (async () => { await loadCatalog(); renderAll(); })();
+
+/* Вкладка «Общение» — RatMes поверх витрины (единый режим портала). */
+const chatPanel = document.getElementById('portal-chat-panel');
+const ratmesFrame = document.getElementById('ratmesEmbedFrame');
+function openChatPortal() {
+  if (!chatPanel) return;
+  if (ratmesFrame && !ratmesFrame.src && ratmesFrame.dataset.src) ratmesFrame.src = ratmesFrame.dataset.src;
+  chatPanel.hidden = false;
+  document.body.classList.add('portal-chat-open');
+}
+function closeChatPortal() {
+  if (!chatPanel) return;
+  chatPanel.hidden = true;
+  document.body.classList.remove('portal-chat-open');
+}
+document.querySelectorAll('[data-portal-tab]').forEach((el) => {
+  el.addEventListener('click', (e) => {
+    e.preventDefault();
+    if (el.dataset.portalTab === 'chat') openChatPortal(); else closeChatPortal();
+  });
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeChatPortal(); });

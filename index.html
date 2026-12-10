@@ -27,6 +27,7 @@
   </a>
   <nav class="nav" aria-label="Разделы">
     <a href="#catalog">Каталог</a>
+    <a href="#chat" data-portal-tab="chat">💬 Общение</a>
     <a href="#categories">Категории</a>
     <a href="#favorites">Избранное</a>
     <a href="#how">Переезд</a>
@@ -134,6 +135,20 @@
     </ol>
   </section>
 </main>
+
+<!-- Вкладка «Общение» — встроенный мессенджер RatMes (единый режим портала) -->
+<section id="portal-chat-panel" class="portal-chat-panel" hidden aria-label="Вкладка Общение — RatMes">
+  <div class="portal-chat-bar">
+    <div class="portal-chat-bar-left">
+      <button type="button" class="btn btn-ghost portal-back-btn" data-portal-tab="games">← К витрине</button>
+      <span class="portal-chat-badge">RatMes · встроен в портал</span>
+    </div>
+    <a class="btn btn-ghost" href="ratmes/index.html" target="_blank" rel="noopener">Отдельное окно ↗</a>
+  </div>
+  <div class="portal-chat-frame-wrap">
+    <iframe id="ratmesEmbedFrame" class="portal-chat-frame" title="RatMes — вкладка Общение портала GAMES·HUB" data-src="ratmes/index.html?embed=games" allow="microphone; clipboard-read; clipboard-write"></iframe>
+  </div>
+</section>
 
 <footer class="footer">
   <div>
