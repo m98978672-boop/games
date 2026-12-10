@@ -510,6 +510,8 @@
   // points for taking out people on the street add up (10 a pedestrian, 20 for a splat, 30 a cop): every 100 gives
   // +25 health, never past 100. Frags, car-jackings and fist-fight wins score too, but don't count towards health.
   const CASH_CAP = 999999;
+  const JAIL_BASE = 15, JAIL_PER_STAR = 12, JAIL_BAIL_BASE = 350, JAIL_BAIL_PER_STAR = 250;
+  const ROB_RADIUS = 72, ROB_MAX = 500, ROB_SHARE = 0.25, ROB_COOLDOWN = 4, ROB_VICTIM_COOLDOWN = 20;
   function awardCash(p, amount) {
     if (!p || p.bot || !(amount > 0)) return;
     p.cash = Math.min(CASH_CAP, Math.max(0, Math.floor(Number(p.cash) || 0)) + Math.max(0, Math.round(amount)));
@@ -535,7 +537,7 @@
     const p = {
       id: nextId++, name, color, bot, send: null, peer: null, alive: false, respawnAt: time + 0.3,
       ped: null, inv: new Array(9).fill(0), w: 0, cd: 0, frags: 0, deaths: 0, score: 0,
-      cash: bot ? 0 : 1800, homeOwned: -1, interior: null,
+      cash: bot ? 0 : 1800, homeOwned: -1, interior: null, jail: null, robbedAt: -99, robAt: 0,
       q: [], k: 0, curK: 0, lastSeq: 0, lastAct: time, view: 0, quad: 0, invis: 0, lastAtk: 0, lastAtkT: -99, fireBy: 0,
       bt: 0, target: 0, wp: null, aimErr: 0, seen: 0, lastPos: null, stuckT: 0, turnT: 0, turnDir: 1,
       story: bot ? S.STORY.make(SEED, { phase: 'free-roam' }) : storyRun || S.STORY.make(SEED),
@@ -546,7 +548,7 @@
   }
   function spawnPlayer(p) {
     // spawn near the action, but not on top of anyone: nearest rival 450..1300 units away if possible
-    const others = [...players.values()].filter((q) => q.alive && q !== p);
+    const others = [...players.values()].filter((q) => q.alive && !q.jail && q !== p);
     const good = [];
     let best = null, bd = -1;
     for (const s2 of map.spawns) {
@@ -608,6 +610,7 @@
     if (q.brawl) return; // nobody gets killed from outside a brawl (the loser leaves the ring first)
     if (q.offer && cause !== 52 && cause !== 53) return; // paused, deciding about a fight
     q.cuff = null;
+    if (cause === 50 && MODE === 'free-roam') { enterJail(q); return; }
     const ped = q.ped;
     q.alive = false; q.respawnAt = time + 3.5; q.deaths++;
     if (q.ride && q.ride.length) { for (const r of q.ride) ev(['pk', r.id, r1(ped.x), r1(ped.y), 0, 21, 0, 2, 0]); q.ride = []; } // your crew goes down with the car
@@ -2625,6 +2628,57 @@
     return true;
   }
   function addHeat(p, n) { if (!p || !POLICE) return; p.heat = Math.min(220, (p.heat || 0) + n); p.crimeT = time; }
+  function enterJail(p) {
+    const level = Math.max(1, stars(p)), duration = JAIL_BASE + level * JAIL_PER_STAR;
+    if (p.ped.car) {
+      const c = cars.get(p.ped.car);
+      if (c && c.driver === p.id) { c.driver = 0; c.lastDriver = p.id; c.lastDriverT = time; dropRiders(p, c); }
+      p.ped.car = 0;
+    }
+    if (p.ride && p.ride.length) { for (const r of p.ride) ev(['pk', r.id, r1(p.ped.x), r1(p.ped.y), 0, 21, 0, 2, 0]); p.ride = []; }
+    p.ped.kx = p.ped.ky = 0; p.ped.vz = 0; p.ped.z = 0; p.ped.fire = 0; p.ped.hit = null; p.ped.mv = 0;
+    p.cuff = null; p.heat = 0; p.alive = false; p.respawnAt = time + duration;
+    p.jail = { until: p.respawnAt, bail: JAIL_BAIL_BASE + level * JAIL_BAIL_PER_STAR };
+    p.race = null; p.raceGrid = null;
+    p.k = p.curK = 0; p.q.length = 0; p.guessed = 0;
+    ev(['jl', p.id, duration, p.jail.bail, level]);
+  }
+  function releaseFromJail(p, byBail) {
+    if (!p || !p.jail) return false;
+    const fee = p.jail.bail; p.jail = null;
+    spawnPlayer(p);
+    ev(['jr', p.id, byBail ? 1 : 0, byBail ? fee : 0]);
+    return true;
+  }
+  function payBail(p) {
+    if (!p || !p.jail) return false;
+    const fee = Math.max(0, Math.floor(p.jail.bail || 0));
+    if (p.cash < fee) { ev(['jb', p.id, 0, fee]); return false; }
+    p.cash = Math.max(0, p.cash - fee);
+    return releaseFromJail(p, true);
+  }
+  function robPlayer(p) {
+    if (!p || !p.alive || p.bot || MODE !== 'free-roam' || p.jail || p.interior != null || p.ped.car || p.duel || p.brawl || p.offer || p.cuff || p.race || (p.story && p.story.phase !== 'free-roam')) return;
+    if (time < (p.robAt || 0)) return;
+    p.robAt = time + ROB_COOLDOWN;
+    let target = null, best = ROB_RADIUS;
+    for (const q of players.values()) {
+      if (q === p || q.bot || !q.alive || q.jail || q.interior != null || q.ped.car || q.duel || q.brawl || q.offer || q.cuff || q.race
+        || (q.story && q.story.phase !== 'free-roam') || (q.robbedAt != null && time - q.robbedAt < ROB_VICTIM_COOLDOWN)) continue;
+      const d = Math.hypot(q.ped.x - p.ped.x, q.ped.y - p.ped.y);
+      if (d >= best || Math.abs((q.ped.z || 0) - (p.ped.z || 0)) > 20 || !S.los(map, p.ped.x, p.ped.y, q.ped.x, q.ped.y)) continue;
+      target = q; best = d;
+    }
+    if (!target) { ev(['rb', p.id, 0, 0]); return; }
+    const wallet = Math.max(0, Math.floor(Number(target.cash) || 0));
+    const room = Math.max(0, CASH_CAP - Math.max(0, Math.floor(Number(p.cash) || 0)));
+    if (!wallet) { ev(['rb', p.id, target.id, 0, 0]); return; }
+    if (!room) { ev(['rb', p.id, target.id, 0, 1]); return; }
+    const amount = Math.min(ROB_MAX, Math.max(1, Math.ceil(wallet * ROB_SHARE)), room);
+    target.cash = wallet - amount; p.cash = Math.min(CASH_CAP, Math.max(0, Math.floor(Number(p.cash) || 0)) + amount);
+    target.robbedAt = time; addHeat(p, 25); alarm(target.ped.x, target.ped.y, 220);
+    ev(['rb', p.id, target.id, amount]);
+  }
   function nearAnyone(x, y, r) { for (const p of players.values()) if (p.alive && Math.hypot(p.ped.x - x, p.ped.y - y) < r) return true; return false; }
   function spawnPed() {
     const live = [...players.values()].filter((p) => p.alive), hum = live.filter((p) => !p.bot);
@@ -3259,6 +3313,11 @@
         continue;
       }
       p.curK = k;
+      if (p.jail) {
+        p.k = p.curK = 0; p.q.length = 0; p.guessed = 0;
+        if (time >= p.jail.until && !frozen) releaseFromJail(p, false);
+        continue;
+      }
       if (p.interior != null) {
         p.k = p.curK = 0; p.q.length = 0; p.guessed = 0;
         p.ped.mv = 0; p.ped.kx = p.ped.ky = 0; p.ped.fire = 0; p.ped.hit = null;
@@ -3731,7 +3790,7 @@
         const q = racePos(p);
         if (!q || p.bot || Math.hypot(q.x - st.x, q.y - st.y) > 44 || (q.z || 0) > 20) continue;
         RACE.st = 1; RACE.t = time + 3.5; RACE.by = p.id; RACE.win = 0;
-        for (const r of players.values()) r.race = { lap: 0, next: 1 }; // bots race too
+        for (const r of players.values()) r.race = r.jail ? null : { lap: 0, next: 1 }; // bots race too; custody keeps you out
         raceLineUp();
         ev(['ra', 0, p.id]);
         return;
@@ -3748,6 +3807,7 @@
       }
       if (time >= RACE.t || state !== 'play') { RACE.st = 4; RACE.t = time + RACE_BACK; ev(['ra', 5]); for (const p of players.values()) p.race = null; return; }
       for (const p of players.values()) {
+        if (p.jail) { p.race = null; continue; }
         if (!p.race) p.race = { lap: 0, next: 1 }; // joined mid-race: still in it
         const q = racePos(p), r = p.race;
         if (!q) continue;
@@ -3782,7 +3842,7 @@
     cancelDuels(); cancelBrawls();
     for (const p of players.values()) {
       if (p.alive && p.ped.car) exitCar(p, false);
-      p.frags = 0; p.deaths = 0; p.score = 0; p.hpPts = 0; p.alive = false; p.respawnAt = time + 0.5;
+      p.frags = 0; p.deaths = 0; p.score = 0; p.hpPts = 0; p.alive = false; p.jail = null; p.respawnAt = time + 0.5;
     }
     projs = []; hazards = [];
     for (const n of [...npcs.values()]) if (n.kind === 1) npcs.delete(n.id);
@@ -3800,7 +3860,7 @@
   function sendSnaps() {
     const P = [], C = [], PR = [];
     for (const p of players.values()) {
-      if (!p.alive || p.interior != null) continue;
+      if (!p.alive || p.jail || p.interior != null) continue;
       const d = p.ped;
       const fl = (d.fire > 0 ? 1 : 0) | (p.invis > 0 ? 2 : 0) | (p.quad > 0 ? 4 : 0) | (d.ar > 0 ? 8 : 0) | (p.curK & K.FIRE && !d.car ? 16 : 0) | (d.ch ? 32 : 0);
       P.push([p.id, r1(d.x), r1(d.y), r3(d.a), Math.max(0, Math.ceil(d.hp)), fl, d.car, p.w, d.mv ? 1 : 0, r1(d.z || 0)]);
@@ -3836,13 +3896,13 @@
     }
     const wd = [...wallDamage.values()].map((q) => [q.id, q.bId, q.face, r3(q.u), q.floor, q.stage, Math.max(0, Math.min(100, Math.round(q.damage || 0)))]);
     const base = { t: 's', tm: Math.round(time * 1000), P, C, PR, N, wd, pk: pickups.map((p) => (p.active ? 1 : 0)).join(''), ev: events, g };
-    if (tick % 30 === 0) base.sb = [...players.values()].map((p) => [p.id, p.frags, p.deaths, p.score, p.ping || 0, p.story ? p.story.mission : 0, p.story ? S.STORY.phaseCode(p.story.phase) : 0, p.story ? S.STORY.statusCode(p.story.status) : 0, p.story ? p.story.revision : 0, p.cash || 0, p.homeOwned == null ? -1 : p.homeOwned]);
+    if (tick % 30 === 0) base.sb = [...players.values()].map((p) => [p.id, p.frags, p.deaths, p.score, p.ping || 0, p.story ? p.story.mission : 0, p.story ? S.STORY.phaseCode(p.story.phase) : 0, p.story ? S.STORY.statusCode(p.story.status) : 0, p.story ? p.story.revision : 0, p.cash || 0, p.homeOwned == null ? -1 : p.homeOwned, p.jail ? Math.max(0, r3(p.jail.until - time)) : 0, p.jail ? p.jail.bail : 0]);
     // full-precision personal state for every human (used by local senders and the room host)
     const mes = [];
     for (const p of players.values()) {
       if (p.bot) continue;
       const d = p.ped;
-      const me = { cu: p.cuff && time < p.cuff.until ? Math.ceil((p.cuff.until - time) * 10) / 10 : 0, wl: stars(p), wi: Math.round(interest(p) * 100), al: p.alive ? 1 : 0, rs: p.alive ? 0 : Math.max(0, Math.ceil(p.respawnAt - time)), inv: p.inv.slice(), w: p.w, fr: p.frags, sc: p.score, cash: p.cash || 0, home: p.homeOwned == null ? -1 : p.homeOwned, interior: p.interior == null ? -1 : p.interior, q: Math.ceil(Math.max(0, p.quad)), iv: Math.ceil(Math.max(0, p.invis)), story: p.story ? { mission: p.story.mission, phase: p.story.phase, status: p.story.status, revision: p.story.revision } : null };
+      const me = { cu: p.cuff && time < p.cuff.until ? Math.ceil((p.cuff.until - time) * 10) / 10 : 0, wl: stars(p), wi: Math.round(interest(p) * 100), al: p.alive ? 1 : 0, rs: p.alive ? 0 : Math.max(0, Math.ceil(p.respawnAt - time)), inv: p.inv.slice(), w: p.w, fr: p.frags, sc: p.score, cash: p.cash || 0, home: p.homeOwned == null ? -1 : p.homeOwned, interior: p.interior == null ? -1 : p.interior, jail: p.jail ? { left: Math.max(0, r3(p.jail.until - time)), bail: p.jail.bail } : null, q: Math.ceil(Math.max(0, p.quad)), iv: Math.ceil(Math.max(0, p.invis)), story: p.story ? { mission: p.story.mission, phase: p.story.phase, status: p.story.status, revision: p.story.revision } : null };
       if (p.alive) {
         me.hp = Math.max(0, Math.ceil(d.hp)); me.ar = Math.ceil(d.ar);
         me.ped = [r3(d.x), r3(d.y), r3(d.a), r3(d.kx), r3(d.ky), r3(d.z), r3(d.vz), r3(d.jvx), r3(d.jvy), r3(d.gz), d.sl ? 1 : 0, r3(Math.max(0, d.nj || 0)), d.ch ? 1 : 0];
@@ -3851,7 +3911,7 @@
       }
       mes.push({ p, me, a: p.lastSeq + (p.guessed || 0) }); // ticks played on a guess count as done
     }
-    if (opts.onSnap) opts.onSnap({ tm: base.tm, P, C, PR, N, wd, pk: base.pk, ev: events, g, sb: [...players.values()].map((p) => [p.id, p.frags, p.deaths, p.score, p.ping || 0, p.story ? p.story.mission : 0, p.story ? S.STORY.phaseCode(p.story.phase) : 0, p.story ? S.STORY.statusCode(p.story.status) : 0, p.story ? p.story.revision : 0, p.cash || 0, p.homeOwned == null ? -1 : p.homeOwned]), mes });
+    if (opts.onSnap) opts.onSnap({ tm: base.tm, P, C, PR, N, wd, pk: base.pk, ev: events, g, sb: [...players.values()].map((p) => [p.id, p.frags, p.deaths, p.score, p.ping || 0, p.story ? p.story.mission : 0, p.story ? S.STORY.phaseCode(p.story.phase) : 0, p.story ? S.STORY.statusCode(p.story.status) : 0, p.story ? p.story.revision : 0, p.cash || 0, p.homeOwned == null ? -1 : p.homeOwned, p.jail ? Math.max(0, r3(p.jail.until - time)) : 0, p.jail ? p.jail.bail : 0]), mes });
     events = [];
     delete base.C; delete base.PR; delete base.N;
     const head = JSON.stringify(base).slice(0, -1);
@@ -3887,6 +3947,10 @@
             p.frags = m.carry.fr | 0; p.deaths = m.carry.de | 0; p.score = m.carry.sc | 0;
             if (Number.isFinite(m.carry.cash)) p.cash = Math.max(0, Math.min(CASH_CAP, Math.floor(m.carry.cash)));
             if (Number.isInteger(m.carry.home) && map.stores.some((store) => store.id === m.carry.home && store.type === 'home')) p.homeOwned = m.carry.home;
+            if (m.carry.jail && Number.isFinite(m.carry.jail.left) && m.carry.jail.left > 0) {
+              p.jail = { until: time + Math.min(120, m.carry.jail.left), bail: Math.max(0, Math.min(CASH_CAP, Math.floor(Number(m.carry.jail.bail) || 0))) };
+              p.respawnAt = p.jail.until;
+            }
             if (restoreStory) syncStory(S.STORY.make(SEED, m.carry.story));
           }
           send(p, { t: 'w', v: S.VERSION, id: p.id, seed: SEED, ms: map.size, is: map.islands, pk: pickups.map((q) => [q.id, q.x, q.y, q.k]) });
@@ -3900,12 +3964,14 @@
           if (typeof m.v === 'number' && m.v >= 0) p.view = Math.min(LAG_MAX, m.v / 1000); // how old the cars on their screen are
         } else if (m.t === 'a') {
           p.lastAct = time;
+          if (p.jail) { if (m.a === 'b') payBail(p); return; }
           if (p.interior != null) {
             if (m.a === 'e') actEnter(p);
             else if (p.alive && typeof m.a === 'string' && /^[0-9]$/.test(m.a)) purchaseStoreItem(p, m.a.charCodeAt(0) - 48);
             return;
           }
-          if (m.a === 'e') actEnter(p);
+          if (m.a === 'v') robPlayer(p);
+          else if (m.a === 'e') actEnter(p);
           else if (m.a === 'n' && p.alive) cycleWeapon(p, 1);
           else if (m.a === 'p' && p.alive) cycleWeapon(p, -1);
           else if (p.alive && typeof m.a === 'string' && /^[0-9A-E]$/.test(m.a)) selectWeapon(p, m.a);

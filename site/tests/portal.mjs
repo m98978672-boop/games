@@ -250,6 +250,17 @@ assert.ok(cityMap && cityMap.size <= 25_500_000, 'uploaded city must be present 
 const roxtownTorrent = torrentCatalog.games.find((g) => g.gameId === 'roxtown');
 // 3.1 MiB, rounded down to a readable decimal byte limit; the embedded voice pack is the main fixed cost.
 assert.ok(roxtownTorrent && roxtownTorrent.totalSize <= 3_250_000, 'RoxTown must be present and within its 3.1 MiB bundled-game budget');
+const roxtownBuildOnlyFiles = [
+  'tools/make_designed_voice.py',
+  'tools/make_southern_voices.py',
+  'tools/make_voices.py',
+  'tools/southern_lines.py',
+  'tools/voice_asset.py',
+];
+assert.ok(
+  roxtownBuildOnlyFiles.every((file) => !roxtownTorrent.files.some((entry) => entry.path === file)),
+  'RoxTown torrent should include the committed voice assets, not the source scripts that generate them',
+);
 const zimnikTorrent = torrentCatalog.games.find((g) => g.gameId === 'zimnik');
 // The localized offline build embeds Cyrillic fonts; keep its size cap aligned with the current release.
 const zimnikBundleBudget = 2_700_000;

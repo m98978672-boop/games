@@ -325,6 +325,24 @@
     #weapon-button { width:min(184px,48vw); min-height:50px; padding:7px 9px; }
     #weapon-picker { top:calc(68px + var(--safe-top)); right:calc(8px + var(--safe-right)); max-height:calc(100dvh - 80px - var(--safe-top) - var(--safe-bottom)); padding:9px; }
   }
+  #jail-interior { position:fixed; inset:0; z-index:110; display:grid; place-items:center; overflow:hidden; box-sizing:border-box; padding:calc(18px + var(--safe-top)) calc(18px + var(--safe-right)) calc(18px + var(--safe-bottom)) calc(18px + var(--safe-left)); color:#e9edf1; background:radial-gradient(ellipse at 50% 40%,rgba(50,62,72,.8),rgba(3,6,10,.98) 72%); font-family:system-ui,sans-serif; }
+  #jail-interior[hidden] { display:none !important; }
+  .jail-cell-art { position:absolute; inset:0; overflow:hidden; background:linear-gradient(180deg,#242a31 0%,#394049 46%,#151a20 47%,#090d12 100%); }
+  .jail-cell-art::before { content:''; position:absolute; left:12%; right:12%; top:17%; height:31%; border:9px solid #171d24; background:linear-gradient(145deg,#516679,#293c4c 62%,#1e2b36); box-shadow:0 0 0 2px rgba(255,255,255,.1),inset 0 0 35px rgba(0,0,0,.7); }
+  .jail-cell-art::after { content:''; position:absolute; left:8%; right:8%; bottom:17%; height:10%; border:3px solid #14191f; border-radius:4px; background:linear-gradient(180deg,#626b73,#2c333a 40%,#151a1f 42%); box-shadow:0 18px 24px rgba(0,0,0,.45); }
+  .jail-bars { position:absolute; z-index:1; inset:-4%; opacity:.88; background:repeating-linear-gradient(90deg,transparent 0 8.1%,rgba(11,15,20,.96) 8.2% 8.8%,rgba(162,174,182,.7) 8.85% 9.05%,rgba(17,22,27,.98) 9.1% 9.7%,transparent 9.8% 18%); pointer-events:none; }
+  .jail-bars::after { content:''; position:absolute; left:0; right:0; top:55%; height:10px; border-top:3px solid rgba(182,192,198,.62); border-bottom:5px solid rgba(7,10,14,.96); background:rgba(21,27,33,.9); }
+  .jail-panel { position:relative; z-index:2; display:flex; width:min(480px,calc(100vw - 28px - var(--safe-left) - var(--safe-right))); box-sizing:border-box; flex-direction:column; align-items:center; gap:12px; padding:clamp(20px,4vw,34px); border:1px solid rgba(255,255,255,.2); border-radius:14px; background:rgba(7,11,16,.94); box-shadow:0 22px 75px rgba(0,0,0,.68); text-align:center; }
+  .jail-brand { margin:0; color:#ff9a53; font:800 10px system-ui,sans-serif; letter-spacing:.22em; }
+  #jail-title { margin:0; color:#fff; font:900 clamp(30px,7vw,50px)/.95 Impact,'Arial Black',sans-serif; letter-spacing:.08em; text-shadow:0 4px 0 #111; }
+  .jail-copy { max-width:340px; margin:0; color:#b7c0c8; font:600 12px/1.45 system-ui,sans-serif; }
+  #jail-timer { display:block; margin:3px 0 0; color:#ffd21f; font:900 clamp(19px,4vw,26px)/1 Impact,'Arial Black',sans-serif; letter-spacing:.08em; font-variant-numeric:tabular-nums; }
+  #jail-status { min-height:17px; margin:0; color:#ffbd83; font:800 10px/1.4 system-ui,sans-serif; letter-spacing:.08em; }
+  #jail-bail { min-height:46px; width:min(300px,100%); padding:10px 16px; border:1px solid #ffe083; border-radius:7px; background:linear-gradient(180deg,#ffd952,#d89b19); color:#17130b; font:900 12px system-ui,sans-serif; letter-spacing:.09em; box-shadow:0 4px 0 #68450c; cursor:pointer; }
+  #jail-bail:hover:not(:disabled),#jail-bail:focus-visible { outline:2px solid #fff; outline-offset:3px; filter:brightness(1.1); }
+  #jail-bail:disabled { border-color:#565c60; background:#41484e; color:#adb4b9; box-shadow:0 4px 0 #20252a; cursor:default; }
+  .jail-hint { margin:2px 0 0; color:#818d98; font:700 9px/1.4 system-ui,sans-serif; letter-spacing:.12em; }
+  @media (max-width:600px) { #jail-interior { padding:calc(10px + var(--safe-top)) calc(10px + var(--safe-right)) calc(10px + var(--safe-bottom)) calc(10px + var(--safe-left)); } .jail-panel { gap:10px; padding:20px 16px; border-radius:10px; } .jail-copy { font-size:11px; } }
   #store-interior { position:fixed; inset:0; z-index:90; display:grid; grid-template-columns:minmax(0,1fr) minmax(330px,420px); gap:clamp(10px,2vw,24px); padding:calc(18px + var(--safe-top)) calc(18px + var(--safe-right)) calc(18px + var(--safe-bottom)) calc(18px + var(--safe-left)); box-sizing:border-box; color:#e8edf2; background:radial-gradient(ellipse at 35% 28%,rgba(45,59,71,.78),rgba(3,6,10,.97) 72%); font-family:system-ui,sans-serif; }
   #store-interior[hidden] { display:none !important; }
   .store-interior-room { --store-accent:#e2b84e; position:relative; min-width:0; min-height:0; overflow:hidden; border:1px solid rgba(255,255,255,.18); border-radius:14px; background:#151b22; box-shadow:0 18px 60px rgba(0,0,0,.55); isolation:isolate; }
@@ -502,6 +520,18 @@
     <p id="city-map-hint">G / ESC TO CLOSE THE MAP</p>
   </section>
 </div>
+<section id="jail-interior" hidden role="dialog" aria-modal="true" aria-labelledby="jail-title" aria-describedby="jail-copy" tabindex="-1">
+  <div class="jail-cell-art" aria-hidden="true"><div class="jail-bars"></div></div>
+  <div class="jail-panel">
+    <p class="jail-brand">ROXTOWN POLICE · CENTRAL HOLDING</p>
+    <h2 id="jail-title">IN CUSTODY</h2>
+    <p id="jail-copy" class="jail-copy">WAIT OUT THE CLOCK OR PAY TO LEAVE EARLY</p>
+    <output id="jail-timer" aria-live="polite">SENTENCE · 0 SEC</output>
+    <p id="jail-status"></p>
+    <button id="jail-bail" type="button">POST BAIL</button>
+    <p class="jail-hint">PRESS B OR ENTER TO POST BAIL</p>
+  </div>
+</section>
 <section id="store-interior" hidden role="dialog" aria-modal="true" aria-labelledby="store-title">
   <div id="store-room" class="store-interior-room" aria-hidden="true">
     <div class="store-room-wall"></div><div class="store-room-floor"></div><div class="store-room-light"></div>
@@ -667,11 +697,11 @@
       <label class="fsl" for="uilang">UI LANGUAGE</label>
       <select id="uilang" aria-label="UI language" data-i18n-aria="UI LANGUAGE" data-i18n-ignore></select>
       <button id="copyinvite" class="infobtn">Copy invite link</button>
-      <span class="credit">Voices: original English + Russian AI dub · v<span id="ver">2026.12.07x</span></span>
+      <span class="credit">Voices: original English + Russian AI dub · v<span id="ver">2026.12.07y</span></span>
     </div>
     <div class="keys" id="keys" hidden>
       <b>Arrows</b> move / drive · <b>Ctrl</b> fire · <b>Space</b> jump, or handbrake in a car<br>
-      <b>Enter</b> get in/out of car · <b>Z / X</b> switch weapon, car weapons too · <b>H</b> horn · <b>R</b> next radio station · <b>K</b> radio on/off · <b>N</b> time of day · <b>G</b> city map · <b>+ / −</b> camera zoom<br>
+      <b>Enter</b> get in/out of car · <b>V</b> <span>ROB A NEARBY PLAYER</span> · <b>Z / X</b> switch weapon, car weapons too · <b>H</b> horn · <b>R</b> next radio station · <b>K</b> radio on/off · <b>N</b> time of day · <b>G</b> city map · <b>+ / −</b> camera zoom<br>
       <b>Esc</b> menu &amp; scores (hold it to leave fullscreen) · <b>Tab + ← →</b> turn the turret (tank, boat, fire truck) · <b>T</b> chat · <b>M</b> mute<br>
       Keep stealing the same car back and forth and it ends in a <b>fist fight</b>: best of three rounds
     </div>
@@ -720,6 +750,7 @@
         <dt><kbd>Ctrl</kbd> <span class="mac-opt"></span></dt><dd>Fire</dd>
         <dt><kbd>Space</kbd></dt><dd>Jump / handbrake</dd>
         <dt><kbd>Enter</kbd></dt><dd>Get in / out, car-jack</dd>
+        <dt><kbd>V</kbd></dt><dd>Rob a nearby player on foot</dd>
         <dt><kbd>Z</kbd><kbd>X</kbd></dt><dd>Previous / next weapon (fists too), car weapons too</dd>
         <dt><kbd>Y</kbd><kbd>Q</kbd></dt><dd>Accept / turn down a fist fight when you're offered one</dd>
         <dt><kbd>H</kbd></dt><dd>Horn (next to gang members: pick them up for your crew)</dd>
@@ -768,18 +799,18 @@
   <p class="chat-hint">Enter to send · Esc to close</p>
 </section>
 <div id="touch"></div>
-<script src="public/voices.js?v=2026.12.07x"></script>
-<script src="public/voices-ru.js?v=2026.12.07x"></script>
-<script src="public/i18n.js?v=2026.12.07x"></script>
-<script src="shared/shared.js?v=2026.12.07x"></script>
-<script src="shared/story.js?v=2026.12.07x"></script>
-<script src="shared/fight.js?v=2026.12.07x"></script>
-<script src="shared/game.js?v=2026.12.07x"></script>
-<script src="shared/world-transfer.js?v=2026.12.07x"></script>
+<script src="public/voices.js?v=2026.12.07y"></script>
+<script src="public/voices-ru.js?v=2026.12.07y"></script>
+<script src="public/i18n.js?v=2026.12.07y"></script>
+<script src="shared/shared.js?v=2026.12.07y"></script>
+<script src="shared/story.js?v=2026.12.07y"></script>
+<script src="shared/fight.js?v=2026.12.07y"></script>
+<script src="shared/game.js?v=2026.12.07y"></script>
+<script src="shared/world-transfer.js?v=2026.12.07y"></script>
 <script>
-  if (!window.CC_SERVER_TRANSPORT) document.write('<scr' + 'ipt src="public/room.js?v=2026.12.07x"></scr' + 'ipt>');
+  if (!window.CC_SERVER_TRANSPORT) document.write('<scr' + 'ipt src="public/room.js?v=2026.12.07y"></scr' + 'ipt>');
 </script>
-<script src="public/client.js?v=2026.12.07x"></script>
+<script src="public/client.js?v=2026.12.07y"></script>
 <script src="../shared/engine-bootstrap.js" defer></script>
 </body>
 </html>
