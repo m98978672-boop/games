@@ -197,6 +197,8 @@ class Truck {
   constructor(sim, def, cfg, x, opts) {
     opts = opts || {};
     this.sim = sim; this.def = def; this.id = def.id; this.cfg = cfg; this.gk = geomKey(def.id, cfg.parts); this.G = GEOM[this.gk];
+    const axleLo = Math.min.apply(null, this.G.axles), axleHi = Math.max.apply(null, this.G.axles);
+    this.digRadius = clamp((axleHi - axleLo) * 0.8 + 1.1, 2.6, 6.0);
     this.towed = !!opts.towed; this.group = opts.group || -1; this.isPlayer = !!opts.player; this.isTrailer = !!opts.trailer; this.reports = !!(opts.player || opts.trailer);
     const st = opts.state || {};
     this.applyParts(st.fuel);
@@ -686,7 +688,7 @@ class Truck {
     if (this.diff) { const d = this.driven; let sum = 0; for (const w of d) sum += w.body.getAngularVelocity(); const avg = sum / d.length; for (const w of d) w.body.setAngularVelocity(avg); }
     if (this.coup === 'lock') { const dir = this.gear < 0 ? -1 : 1; let wf = 0; for (const w of this.driven) wf -= w.body.getAngularVelocity(); wf = wf / this.driven.length * dir; this.we = Math.max(0, wf * this.ratio()); this.rpm = this.we * RPM; }
     const axW = ch.getWorldVector(V2(0, 1)), fwd = ch.getWorldVector(V2(1, 0));
-    let sinkSum = 0, nt = 0, rutSum = 0, soilCount = 0, hardGrip = 0, nd = 0, spin = 0, chainHard = 0;
+    let sinkSum = 0, nt = 0, rutSum = 0, soilCount = 0, soilSpin = 0, hardGrip = 0, nd = 0, spin = 0, chainHard = 0;
     for (const w of this.wheels) {
       const rf = w.joint.getReactionForce(inv);
       const spring = Math.abs(rf.x * axW.x + rf.y * axW.y) + Math.abs(w.bump || 0);
@@ -726,12 +728,20 @@ class Truck {
         const deformable = soft > 0.035 && !sim.course.under[sim.course.ii(x)] && (w.surf === S_SNOW || w.surf === S_DEEP || w.surf === S_RUTS || w.surf === S_MUD);
         if (deformable) {
           soilCount++; rutSum += rut;
-          const spinF = clamp((Math.abs(w.slip) - 0.15) / 1.8, 0, 1), digging = this.thrIn > 0.35 && this.brkIn > 0.25;
+          const spinF = clamp((Math.abs(w.slip) - 0.15) / 1.8, 0, 1), drivenWheel = this.driven.includes(w);
+          const throttleDig = this.thrIn > 0.35 && drivenWheel, wheelspinDig = throttleDig && spinF > 0.25;
+          const digging = this.thrIn > 0.35 && (this.brkIn > 0.25 || wheelspinDig);
+          if (wheelspinDig) soilSpin = Math.max(soilSpin, spinF);
           const loadF = clamp(Math.sqrt(w.load / 18000), 0.65, 1.45), pressureF = clamp(Math.sqrt(press / 2.5), 0.65, 1.25);
           const softF = clamp((soft - 0.035) / 0.48, 0, 1), target = (0.025 + 0.18 * softF) * loadF * pressureF * (1 + 0.75 * spinF + (digging ? 1.35 : 0));
           const travel = Math.abs(w.vg || 0) * dt, churn = dt * (0.035 + spinF * 0.16 + (digging ? 0.34 : 0));
           const blend = clamp((travel + churn) / 0.55, 0, 0.18);
-          if (sim.course.deformAt) sim.course.deformAt(x, target, blend, 0.62, sim.stepToken);
+          // Throttle against the brake or a spinning driven wheel cuts continuously, not just toward a shallow
+          // target. This is a per-step excavation rate, scaled by slip, load, tire pressure and soil softness.
+          const activeCut = throttleDig && (this.brkIn > 0.25 || spinF > 0.15);
+          const cutRate = (this.brkIn > 0.25 ? 0.32 : 0.12) + 0.45 * spinF;
+          const digIncrement = activeCut ? dt * cutRate * loadF * pressureF * softF : 0;
+          if (sim.course.deformAt) sim.course.deformAt(x, target, blend, this.digRadius, sim.stepToken, digIncrement);
         }
         const crr = S.roll * this.tire.roll * (soft > 0.05 ? 1 : 1 + 0.9 * pr) * (w.flat ? 1.8 : 1) + 0.12 * w.sink * (1 - 0.25 * w.bc) + 0.03 * rut;
         w.rollT = crr * w.load * this.r;
@@ -767,7 +777,7 @@ class Truck {
     this.sinkAvg = nt ? sinkSum / nt : 0; this.onGround = nt;
     this.rutAvg = soilCount ? rutSum / soilCount : 0;
     this.soilActive = soilCount > 0;
-    this.soilDig = this.soilActive && this.thrIn > 0.35 && this.brkIn > 0.25 ? clamp((this.sinkAvg + this.rutAvg * 0.8) / (this.clearance + 0.18), 0, 1) : 0;
+    this.soilDig = this.soilActive && this.thrIn > 0.35 && (this.brkIn > 0.25 || soilSpin > 0.25) ? clamp((this.sinkAvg + this.rutAvg * 0.8) / (this.clearance + 0.18), 0, 1) : 0;
     // chains, straps and cargo
     for (const it of this.items) {
       if (it.lost) continue;
