@@ -1,6 +1,7 @@
 """Drive a test HTML game through the actual network-less Docker bridge."""
 import base64
 import io
+import os
 import sys
 import tempfile
 from pathlib import Path
@@ -71,15 +72,26 @@ with tempfile.TemporaryDirectory(prefix='bridge-test-') as temp:
     assert result == {'steps': 2, 'status': 'agent_stopped', 'uploaded': False}, result
 print('Browser bridge: screenshot, keyboard, mouse and invalid actions passed in isolated container')
 
-# A second test uses an actual, more complex repository game, not the toy fixture.
+# A second test uses an actual, more complex game, not the toy fixture.
 # Copy only its public assets and shared scripts: never mount the whole checkout.
+# Night Taxi is an archived game (tag archive/full-games-2026-12-10-2) and does
+# not live in the Games branch anymore; CI fetches it into a temp dir and points
+# NIGHT_TAXI_ROOT at it. Without it this part of the smoke test is skipped, not
+# failed — the branch legitimately has no games.
 import shutil
 from PIL import ImageChops, ImageStat
 repo = Path(__file__).resolve().parents[2]
-with tempfile.TemporaryDirectory(prefix='bridge-taxi-') as temp:
+night_taxi = os.environ.get('NIGHT_TAXI_ROOT')
+if not night_taxi:
+    candidate = repo / 'night-taxi'
+    night_taxi = str(candidate) if candidate.is_dir() else None
+if not night_taxi:
+    print('Night Taxi fixture skipped: night-taxi is not in the Games branch (archived). The toy fixture above already proved the bridge.')
+else:
+  with tempfile.TemporaryDirectory(prefix='bridge-taxi-') as temp:
     root = Path(temp) / 'public'
     root.mkdir()
-    shutil.copytree(repo / 'night-taxi', root / 'night-taxi', ignore=shutil.ignore_patterns('node_modules', 'tests', 'src', 'package*.json'))
+    shutil.copytree(night_taxi, root / 'night-taxi', ignore=shutil.ignore_patterns('node_modules', 'tests', 'src', 'package*.json'))
     shutil.copytree(repo / 'shared', root / 'shared')
     with BrowserBridge(root, rights_acknowledged=True, entry='night-taxi/index.html') as bridge:
         initial = bridge.receive(timeout=60)

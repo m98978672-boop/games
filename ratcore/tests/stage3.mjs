@@ -7,7 +7,7 @@ import vm from 'node:vm';
 import { createEngine, RATCORE_VERSION, encodeInput12, decodeInput12, fnv1a32Bytes } from '../ratcore.js';
 
 function loadGamesAntivirus() {
-  const code = fs.readFileSync(new URL('../../site/game-antivirus.js', import.meta.url), 'utf8');
+  const code = fs.readFileSync(new URL('../../tools/antivirus/game-antivirus.js', import.meta.url), 'utf8');
   const sandbox = { window: {}, URL, TextEncoder, Uint8Array, ArrayBuffer, Math, Date, RegExp, Object, Array, String, Number, Set, Map, JSON };
   sandbox.self = sandbox.window;
   vm.runInNewContext(code, sandbox);
