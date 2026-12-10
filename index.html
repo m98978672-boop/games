@@ -34,7 +34,8 @@
   <main id="top" class="page-shell">
     <nav class="section-bar" aria-label="Основные разделы">
       <div class="section-tabs">
-        <a class="section-tab active" href="#games" data-scroll="games"><span>🎮</span> Игры</a>
+        <a class="section-tab active" href="#games" data-scroll="games"><span>🛒</span> Магазин</a>
+        <button class="section-tab" type="button" data-action="library"><span>📚</span> Библиотека</button>
         <a class="section-tab" href="#friends" data-scroll="friends"><span>👥</span> Друзья</a>
         <button class="section-tab" type="button" data-action="studio"><span>⬡</span> Студия</button>
         <button class="section-tab" type="button" data-action="settings"><span>⚙</span> Настройки</button>
@@ -61,7 +62,7 @@
 
     <section class="games-panel panel" id="games" aria-labelledby="gamesTitle">
       <div class="panel-heading games-heading">
-        <div><h2 id="gamesTitle"><span class="heading-icon">🎮</span> Игры</h2><p>Открывай миры и запускай в браузере</p></div>
+        <div><h2 id="gamesTitle"><span class="heading-icon">🛒</span> Магазин</h2><p>Открывай миры и запускай в браузере</p></div>
         <div class="game-tools"><div class="category-pills" id="filterPills" aria-label="Фильтр жанра"></div><label class="sort-label"><span>Сортировка</span><select id="sortSelect" aria-label="Сортировка игр"><option value="featured">Рекомендуем</option><option value="name">По названию</option><option value="newest">Сначала новые</option></select></label></div>
       </div>
       <div class="games-grid" id="gameGrid" aria-live="polite"></div>
@@ -93,6 +94,22 @@
   <dialog class="modal settings-modal" id="settingsModal" aria-labelledby="settingsTitle"><form method="dialog" class="modal-close-form"><button class="modal-close" aria-label="Закрыть">×</button></form><div class="modal-eyebrow">ПЕРСОНАЛИЗАЦИЯ</div><h2 id="settingsTitle">Настройки</h2><p class="modal-intro">Параметры сохраняются на этом устройстве.</p><label class="setting-row"><span><b>Тёмная тема</b><small>Переключить оформление портала</small></span><input id="darkModeToggle" type="checkbox"></label><label class="setting-row"><span><b>Уведомления</b><small>Показывать события и приглашения</small></span><input id="noticeToggle" type="checkbox" checked></label><div class="settings-footnote">Аккаунт, облачная синхронизация и публикация проектов потребуют подключённого сервера.</div></dialog>
 
   <section id="portal-chat-panel" class="portal-chat-panel" hidden aria-label="Сообщество MiniForge — RatMes"><div class="portal-chat-bar"><button class="portal-back" type="button" data-portal-tab="games">← К играм</button><div class="portal-chat-title"><span class="community-dot"></span><strong>MINIFORGE COMMUNITY</strong><small>RatMes · общение</small></div><a href="ratmes/index.html" target="_blank" rel="noopener">Открыть отдельно ↗</a></div><div class="portal-chat-frame-wrap"><iframe id="ratmesEmbedFrame" title="RatMes — сообщество MiniForge" data-src="ratmes/index.html?embed=games" allow="microphone; clipboard-read; clipboard-write"></iframe></div></section>
+    <section id="libraryPanel" class="library-panel" hidden aria-label="Библиотека MiniForge">
+    <div class="library-bar">
+      <button class="portal-back" type="button" data-action="close-library">← К играм</button>
+      <div class="portal-chat-title"><span class="library-book" aria-hidden="true">📚</span><strong>MINIFORGE · БИБЛИОТЕКА</strong><small>ваши игры на этом устройстве</small></div>
+      <span class="library-count-pill"><span id="libraryCount">0</span>&nbsp;игр</span>
+    </div>
+    <div class="library-shell">
+      <aside class="library-sidebar" aria-label="Список ваших игр">
+        <label class="library-filter" for="librarySearch"><span aria-hidden="true">⌕</span><input id="librarySearch" type="search" placeholder="Фильтр библиотеки…" autocomplete="off" spellcheck="false"></label>
+        <ul class="library-list" id="libraryList" aria-live="polite"></ul>
+        <p id="libraryEmptyNote" class="library-empty-note" hidden>Ничего не нашлось. Попробуйте другое название.</p>
+        <div class="library-side-foot"><span>LOCAL · витрина MiniForge</span><span class="library-side-total"><span id="librarySideCount">0</span> в библиотеке</span></div>
+      </aside>
+      <div class="library-detail" id="libraryDetail"></div>
+    </div>
+  </section>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body>
 </html>
