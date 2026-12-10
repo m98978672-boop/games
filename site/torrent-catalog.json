@@ -6,9 +6,9 @@
     "games": 238,
     "storefront": 22,
     "collection": 216,
-    "files": 2352,
-    "totalBytes": 90451478,
-    "chunks": 543,
+    "files": 2357,
+    "totalBytes": 90653630,
+    "chunks": 544,
     "blockedFiles": 5
   },
   "games": [
@@ -7621,8 +7621,8 @@
       "play": "zimnik-game/index.html",
       "cover": "zimnik-game/cover.png",
       "dir": "zimnik-game",
-      "infoHash": "dead92eaab0a4f6abc6b1f326cdbb5c0db6d31ceccadcf7010208f603b404a0b",
-      "totalSize": 2583526,
+      "infoHash": "f368ea33ac1ab290c788cf9ac631280c7101dcec9af91c656567f6db45bdb498",
+      "totalSize": 2616148,
       "chunkSize": 262144,
       "chunkCount": 10,
       "fileCount": 2,
@@ -7634,8 +7634,8 @@
         },
         {
           "path": "index.html",
-          "size": 2577156,
-          "sha256": "33ffa1744148d3f088c139f922b6d3ba2f70e36690cbcae5e6c70426bd3968dc"
+          "size": 2609778,
+          "sha256": "db93766ed9e6699f47f551c6495763b8e5f7ad3ed113e71d1e27e2ed5444bb9e"
         }
       ],
       "blocked": [],
@@ -7652,11 +7652,11 @@
       "play": "roxtown/",
       "cover": "roxtown/docs/screenshot.png",
       "dir": "roxtown",
-      "infoHash": "a656864a6b3c21f41eeb85aa9c5bdb397c8d00c0fd931f01f7d9206a5f323319",
-      "totalSize": 3258534,
+      "infoHash": "bba52a1a502b4bfb2f1cdc0681df73948fd29f2a52d3e63f27edee2aba64260a",
+      "totalSize": 3428064,
       "chunkSize": 262144,
-      "chunkCount": 13,
-      "fileCount": 32,
+      "chunkCount": 14,
+      "fileCount": 37,
       "files": [
         {
           "path": ".gitattributes",
@@ -7685,18 +7685,18 @@
         },
         {
           "path": "errlog.js",
-          "size": 12811,
-          "sha256": "760e05e7d53e25140896d63ab8bf8d0b1bd1718e2da31f208b3bdb1e1c328d20"
+          "size": 12809,
+          "sha256": "e381e32602883292a840fdef8d14bf272115cab81adadd48ab7ee0fb9fae5c1c"
         },
         {
           "path": "index.html",
-          "size": 111722,
-          "sha256": "81d331753e64f54f105527af501052ec06f709a656aed085981a4aadaa73625e"
+          "size": 119566,
+          "sha256": "fe148418b9092539887548edb81f09202d34c3dfefaf6ad50520bf3bdb940ed6"
         },
         {
           "path": "package.json",
-          "size": 1146,
-          "sha256": "3699ccfa3df2d1af90f4650bb16d196a5f94559276c05ff54b4cca38b1e17c43"
+          "size": 1489,
+          "sha256": "62cc1c0ddc5ffaf1ecd6edcf44e566de7d529233e7502d352f18580e7f0833f0"
         },
         {
           "path": "public/alerts.html",
@@ -7705,23 +7705,38 @@
         },
         {
           "path": "public/client.js",
-          "size": 517881,
-          "sha256": "fd2843dfbd61f3618ac1b5fe226808bb02213742a2c80edcebdf8af278e7518a"
+          "size": 542376,
+          "sha256": "4ca5dfacb92978160c6609a3a255e089f9632261d4c052cd67075cfce8664eec"
         },
         {
           "path": "public/i18n.js",
-          "size": 171516,
-          "sha256": "2023413d6718775c02b7e09a9ff025ddca8539c6f388663f776415e96d0c30db"
+          "size": 203598,
+          "sha256": "995a007cce6ada64f8c9f9049e26101e7f96ea84855858efbb9eed0fc3a946ea"
         },
         {
           "path": "public/index.html",
-          "size": 111585,
-          "sha256": "31444dc078f950761897bf5d751a21fe81649a1dfd4e75ed996f4368af07029d"
+          "size": 119460,
+          "sha256": "b36801091f4a27dec7133d92aa5b738dbc824b50a285b85e6a703303df0a8ec2"
+        },
+        {
+          "path": "public/realtime-room.js",
+          "size": 7696,
+          "sha256": "3f15f234b1100a034e2a558fae23cea589683444db4577abf6e9e874c1f235db"
+        },
+        {
+          "path": "public/realtime-sdk-entry.js",
+          "size": 311,
+          "sha256": "84b4759cc7d5306d5ac254dc14f5a29eeb394c0f89bfa86b7d8134daebc7fa57"
+        },
+        {
+          "path": "public/realtime-sdk.js",
+          "size": 31006,
+          "sha256": "7d9d67e9192fcb8a84cb983ff28b53d95cc12089302fa3c383ddb50bf36c0df6"
         },
         {
           "path": "public/room.js",
-          "size": 27685,
-          "sha256": "b26420566281dc054d66aadb76d93fb5de503263911039401438892e8cb2b515"
+          "size": 31909,
+          "sha256": "84896db041c8a1871f1e4acd22c80ec1575cee461afdc03a38ce8a3b8e2557c4"
         },
         {
           "path": "public/ru-01-race-start.mp3",
@@ -7764,6 +7779,11 @@
           "sha256": "98750c355cd688a4a0aab673eae2d788d3b09d3825e7a3a15ee95675bd57bcff"
         },
         {
+          "path": "public/server-config.js",
+          "size": 903,
+          "sha256": "3ff02413a8ab94999171513bb5bad3000785b6bed9f947fd1d1843049d607845"
+        },
+        {
           "path": "public/voices-ru.js",
           "size": 4394,
           "sha256": "3179a833f9c07574b20d11f0e1a7e87bbe0fd75844d4cfe0167a2b1962ffb34f"
@@ -7780,8 +7800,8 @@
         },
         {
           "path": "server.js",
-          "size": 26790,
-          "sha256": "d7c6173c1e7caa10d3fbb21b5af6f390dcb55790aefc1811f93be9ae18b5fd6f"
+          "size": 27074,
+          "sha256": "ae69ac82be62a20f5d0db95fac0632bce39249ad0a1f5288d11491d1cdd1e9c6"
         },
         {
           "path": "shared/fight.js",
@@ -7790,13 +7810,13 @@
         },
         {
           "path": "shared/game.js",
-          "size": 238146,
-          "sha256": "62393483e98443fcfc67b5aa5118096f31a7688fb92ee4494dbdba2bdc8ac7b8"
+          "size": 267672,
+          "sha256": "e087c2e711b5cb78004edf39c235bcb4103fe42edcd563d2f966fe198d99d1d1"
         },
         {
           "path": "shared/shared.js",
-          "size": 104111,
-          "sha256": "5d0fbd1735f8033df4d405723d5583a8bd8c75ce2579f5aeeb5e16d8671ca377"
+          "size": 114171,
+          "sha256": "0364d183582871b5387ab2e735cbda34422dcc1d256cdf0de17a95045beed6ee"
         },
         {
           "path": "shared/story.js",
@@ -7805,8 +7825,8 @@
         },
         {
           "path": "shared/world-store.js",
-          "size": 3648,
-          "sha256": "d1ac59059cb4bd023f58dc8006be900de66e9f15e964ef8d55d4890b98f32660"
+          "size": 9903,
+          "sha256": "4292ce9bfb8b69f004edfb16c3452c586d58a592307d34a8b04305a329c8ce70"
         },
         {
           "path": "shared/world-transfer.js",
@@ -7815,8 +7835,13 @@
         },
         {
           "path": "telegram-bot.js",
-          "size": 5032,
-          "sha256": "8c05b3fac2d2956c820a363f549860d7a9617e6634613676199433a22d657e86"
+          "size": 11143,
+          "sha256": "b497859727b5ab8bc7b7c76519a6a670aef259a5907fa0a2f45f5367cd5a2911"
+        },
+        {
+          "path": "tools/build-realtime-client.mjs",
+          "size": 517,
+          "sha256": "d50fbb8211f05ad3bfc694c4fb714f8cf2d0013f94d7fca07e5986bc00aff5f7"
         }
       ],
       "blocked": [],

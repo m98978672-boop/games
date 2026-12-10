@@ -16,5 +16,15 @@
   </main>
   <dialog id="worldDialog"><form method="dialog" class="dialog-close"><button aria-label="Закрыть">×</button></form><span class="eyebrow">НОВЫЙ МИР</span><h2>Дай миру имя</h2><label>Название<input id="newWorldName" maxlength="40" placeholder="Мой остров"></label><button id="createWorldConfirm" class="primary-button">Создать мир</button></dialog>
   <dialog id="profileDialog"><form method="dialog" class="dialog-close"><button aria-label="Закрыть">×</button></form><span class="eyebrow">ПЕРСОНАЖ</span><h2>Как тебя называть?</h2><label>Имя игрока<input id="profileNameInput" maxlength="32" autocomplete="nickname"></label><button id="saveProfileName" class="primary-button">Сохранить</button></dialog>
+  <dialog id="finaleDialog" class="finale-dialog" aria-labelledby="finaleTitle">
+    <form method="dialog" class="dialog-close"><button aria-label="Закрыть">×</button></form>
+    <span class="eyebrow">ФИНАЛ ОСТРОВА</span>
+    <h2 id="finaleTitle">Все 5 кристаллов собраны!</h2>
+    <p id="finaleText">Ты исследовал остров целиком.</p>
+    <div class="finale-actions">
+      <button id="finaleContinue" class="primary-button">Продолжить свободно</button>
+      <button id="finaleRestart" class="finale-restart">Играть снова</button>
+    </div>
+  </dialog>
   <dialog id="helpDialog"><form method="dialog" class="dialog-close"><button aria-label="Закрыть">×</button></form><span class="eyebrow">УПРАВЛЕНИЕ</span><h2>Как играть</h2><div class="help-row"><b>W A S D</b><span>Ходить по миру</span></div><div class="help-row"><b>Пробел</b><span>Прыжок</span></div><div class="help-row"><b>Мышь</b><span>Повернуть камеру</span></div><div class="help-row"><b>Мобильный экран</b><span>Экранные кнопки движения</span></div><p>В режиме «Строить» выбирай куб и ставь блоки щелчком по земле. Миры сохраняются в этом браузере; экспортируй файл, чтобы перенести их на другое устройство.</p></dialog>
 </body></html>
