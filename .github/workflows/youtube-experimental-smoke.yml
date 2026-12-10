@@ -55,13 +55,16 @@ jobs:
         run: node youtube-bot/gameplay/test-frame-timing.cjs
       - name: Build isolated recording container
         run: docker build -t games-playthrough-2048-experiment:1 youtube-bot/gameplay
-      - name: Fetch archived Night Taxi into a temp dir (fixture check)
+      - name: Fetch archived fixtures into a temp dir (Night Taxi + collection)
         run: |
           set -e
           git fetch --depth=1 origin tag archive/full-games-2026-12-10-2
-          mkdir -p "$RUNNER_TEMP/night-taxi-src"
+          mkdir -p "$RUNNER_TEMP/night-taxi-src" "$RUNNER_TEMP/collection-src"
           git archive archive/full-games-2026-12-10-2 night-taxi | tar -x -C "$RUNNER_TEMP/night-taxi-src"
+          git archive archive/full-games-2026-12-10-2 collection | tar -x -C "$RUNNER_TEMP/collection-src"
       - name: Compare finite game browser timing with and without recording
+        env:
+          COLLECTION_ROOT: ${{ runner.temp }}/collection-src/collection
         run: python youtube-bot/tests/smoke_browser_performance.py --output "$RUNNER_TEMP/browser-performance.json"
       - name: Save private performance baseline
         uses: actions/upload-artifact@v4

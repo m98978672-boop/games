@@ -6,6 +6,7 @@ contention or prove improvement. Only local reviewed game fixtures are used.
 """
 import argparse
 import json
+import os
 import statistics
 import sys
 import tempfile
@@ -19,8 +20,15 @@ parser.add_argument('--voxel', type=Path)
 parser.add_argument('--output', type=Path, required=True)
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[2]
-games = [('adventure', root/'collection/adventure-game', {}),
-         ('puzzle', root/'collection/16-puzzle', {'telemetry':'puzzle'})]
+collection = Path(os.environ.get('COLLECTION_ROOT') or (root/'collection'))
+fixtures = [('adventure', collection/'adventure-game', {}),
+            ('puzzle', collection/'16-puzzle', {'telemetry':'puzzle'})]
+games = [(n, p, o) for n, p, o in fixtures if p.is_dir()]
+if not games:
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(json.dumps([{'skipped': True, 'reason': 'fixture games are archived (tag archive/full-games-2026-12-10-2); CI докачивает их через COLLECTION_ROOT'}], indent=2), encoding='utf-8')
+    print('::notice title=Browser timing::fixtures archived; timing baseline skipped (see COLLECTION_ROOT)')
+    sys.exit(0)
 if args.voxel:
     games.append(('voxel', args.voxel, {'telemetry':'voxel', 'bootstrap':'voxel', 'voxel_fast':True}))
 results = []
