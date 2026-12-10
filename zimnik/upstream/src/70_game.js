@@ -5,35 +5,8 @@ const SAVE_KEY = 'zimnik.v2';
 const LANGUAGE_KEY = 'zimnik.language';
 const REPAIR_BASE = { engine: 6000, gearbox: 3600, tires: 2200, springs: 1600, body: 4500 };
 const H_STEP = 1 / 120;
-const FORK_BRAKE = { throttle: 0, brake: 1 };   // legacy/test-only hold while a manual junction choice waits
+const FORK_BRAKE = { throttle: 0, brake: 1 };   // standing on the brake while the junction card waits
 const TOWBACK = 400;
-function defaultForkOption(trip) {
-  const pending = trip && trip.pending;
-  if (!pending || !pending.opts || !pending.opts.length) return null;
-  // Destination-bound options are already ordered by remaining distance; free drives keep the network's stable road order.
-  return pending.opts[0];
-}
-function createTripRouteFollower(selectedRoute) {
-  const edges = Array.isArray(selectedRoute) ? selectedRoute : [];
-  let index = 0, following = edges.length > 0;
-  return {
-    onEdge(option) {
-      if (!following) return;
-      if (edges[index] === option.edge) index++;
-      else following = false;
-    },
-    choose(trip) {
-      const pending = trip && trip.pending;
-      if (!pending) return false;
-      const planned = following ? pending.opts.find(option => option.edge === edges[index]) : null;
-      const option = planned || defaultForkOption(trip);
-      if (!planned && edges.length) following = false;
-      return !!(option && trip.choose(option.edge));
-    },
-    get index() { return index; },
-    get following() { return following; },
-  };
-}
 const WRECK_TOW = 5000;   // flat rate when the truck dies at 100% damage: dragged to the nearest workshop
 
 class Game {
@@ -64,7 +37,7 @@ class Game {
     this.cam = { x: 0, y: 0, ppm: 30 }; this.camVx = 0; this.camRefY = 0; this.vSm = 0;
     this.state = 'title'; this.t = 0; this.acc = 0; this.gacc = 0; this.lastTs = 0;
     this.gid = TRUCKS[D.truck] ? D.truck : 'cc'; this.gTab = 'paint'; this.gSel = null;
-    this.job = null; this.trip = null; this.routePlan = null; this.plannedRoute = null; this.testManualForks = false; this.jobSel = null;
+    this.job = null; this.trip = null; this.jobSel = null;
     this.gpal = computePalette(12.5, 'clear'); this.gpal.amb = [1.0, 0.95, 0.88]; this.gpal.fogL = { far: 0, ridge: 0, mid: 0, near: 0, world: 0 }; this.gpal.fog = 0; this.glit = makeLit(this.gpal);
     this.env = { temp: -20, wind: 0, fresh: 0, extraSnow: 0, part: 0, rain: 0, hail: 0, wet: 0 };
     this.W = WEATHER[this.weather]; this.wxInit();
@@ -224,7 +197,7 @@ class Game {
   // frame rate wherever the truck is parked); the flag still says whether THIS place has a real workshop ----------
   scene() { return (this.state === 'hub' || this.state === 'jobs' || this.state === 'title') ? 'garage' : 'world'; }
   toHub() {
-    this.state = 'hub'; this.job = null; this.trip = null; this.routePlan = null; this.plannedRoute = null; this.testManualForks = false; this.gSel = null; this.fuelSel = null; this.stranded = null; this.strandAt = null; this.roadside = []; this.mapOpen = false;
+    this.state = 'hub'; this.job = null; this.trip = null; this.gSel = null; this.fuelSel = null; this.stranded = null; this.strandAt = null; this.roadside = []; this.mapOpen = false;
     this.buildHub(); this.hud.show('garage'); this.hud.renderGarage(); this.saveNow();
     // get the map ready while nothing is moving, so opening it later is quick
     if (!MAP_MODEL) setTimeout(() => { if (!MAP_MODEL && this.state !== 'drive') mapModel(); }, 2500);
@@ -281,46 +254,8 @@ class Game {
     return out.sort((a, b) => a.d - b.d).slice(0, n || 4);
   }
   openJobs() { if (!this.ownsTruck()) { this.hud.toast('Not your truck yet: buy it in the workshop first', 'warn', 3); return; } this.state = 'jobs'; this.hud.showJobs(); }
-  // ---------- plan the route before a destination-bound drive ----------
-  routePlanCandidates(job) {
-    const found = s => this.secret(s), R = this.roadOf(), targetEdge = ['rescue', 'recover'].includes(job.kind) && job.edge ? job.edge : null;
-    let routes;
-    if (R) {
-      const dir = this.roadDir(R, job.to), E = EDGES[R.edge], start = dir > 0 ? E.a : E.b, end = dir > 0 ? E.b : E.a;
-      const remaining = dir > 0 ? E.len - R.s : R.s, avoid = new Set([R.edge, start]);
-      const target = targetEdge && targetEdge !== R.edge ? targetEdge : null;
-      const tails = target ? routeAlternativesViaEdge(end, job.to, target, found, 3, avoid) : routeAlternatives(end, job.to, found, 3, avoid);
-      routes = tails.map(r => ({ d: remaining + (end === job.to ? 0 : nodeLen(end) + r.d), path: [start].concat(r.path), edges: [R.edge].concat(r.edges) }));
-    } else routes = targetEdge ? routeAlternativesViaEdge(this.loc, job.to, targetEdge, found, 3) : routeAlternatives(this.loc, job.to, found, 3);
-    return routes.filter(r => r.d < Infinity).slice(0, 3);
-  }
-  openRoutePlanner(job) {
-    this.testManualForks = false;
-    if (!this.ownsTruck()) { this.hud.toast('Not your truck yet: buy it in the workshop first', 'warn', 3); return; }
-    if (!job || !job.to || !NODES[job.to]) return;
-    if (this.onItsSide()) return;
-    const resume = job === this.cfg().job, J = Object.assign({}, job), routes = this.routePlanCandidates(J);
-    if (!routes.length) { this.hud.toast('No open route to that destination', 'warn', 3); return; }
-    for (const r of routes) {
-      r.etaSeconds = Math.max(60, r.d / 3.5); // roughly 12.6 km/h on winter roads; forecast horizon only, not a deadline
-      r.weather = this.forecastWeather(r.etaSeconds);
-    }
-    const R = this.roadOf();
-    this.routePlan = { from: this.loc, to: J.to, job: J, resume, startSpot: R ? { edge: R.edge, s: R.s, dir: this.roadDir(R, J.to) } : { node: this.loc }, routes, selected: 0 };
-    this.jobScroll = 0;
-    this.openMap('plan');
-  }
-  startPlannedRoute(index) {
-    const plan = this.routePlan, selected = plan && plan.routes[index === undefined ? plan.selected : index];
-    if (!plan || !selected) return;
-    this.testManualForks = false;
-    this.routePlan = null; this.mapOpen = false; this.hud.mapResize = null;
-    if (plan.resume) { this.job = this.cfg().job; this.plannedRoute = selected.edges.slice(); this.launch(); }
-    else if (plan.job.kind === 'travel') this.startTravel(plan.job.to, selected.edges);
-    else this.startJob(plan.job, selected.edges);
-  }
   // ---------- starting a drive ----------
-  startJob(j, plannedRoute) {
+  startJob(j) {
     if (!this.ownsTruck()) { this.hud.toast('Not your truck yet: buy it in the workshop first', 'warn', 3); return; }
     const J = Object.assign({}, j), id = this.gid;
     if (J.kind === 'haul') {
@@ -332,16 +267,13 @@ class Game {
     J.mult = this.payMult(); J.beacon = !!this.addons().beacon; J.from = this.loc;
     this.job = J;
     if (J.kind === 'haul') this.cfg().job = J;
-    this.plannedRoute = Array.isArray(plannedRoute) ? plannedRoute.slice() : null;
     this.launch();
   }
-  startTravel(to, plannedRoute) {
+  startTravel(to) {
     if (!this.ownsTruck()) { this.hud.toast('Not your truck yet: buy it in the workshop first', 'warn', 3); return; }
     if (this.cfg().job) { this.hud.toast('This truck has a load aboard: deliver it or give the job up first', 'warn', 3); return; }
     if (this.onItsSide()) return;
-    this.job = { kind: to ? 'travel' : 'free', to: to || null, from: this.loc, mult: 1 };
-    this.plannedRoute = Array.isArray(plannedRoute) ? plannedRoute.slice() : null;
-    this.launch();
+    this.job = { kind: to ? 'travel' : 'free', to: to || null, from: this.loc, mult: 1 }; this.launch();
   }
   // carry on with the job this truck has (from a yard on the way, or the road where it was left)
   continueJob() { const J = this.cfg().job; if (!J || this.onItsSide()) return; this.job = J; this.launch(); }
@@ -354,7 +286,7 @@ class Game {
     // a recover job goes to wherever that truck is now; once it is off the road there is nothing to fetch
     if (J.kind === 'recover') { const RR = this.roadOf(J.truck); if (!RR) { this.toHub(); return; } J.edge = RR.edge; J.s = RR.s; }
     let R = cfg.road; if (R && J.to) R = Object.assign({}, R, { dir: this.roadDir(R, J.to) });
-    this.stranded = null; this.strandAt = null; this.roadside = []; this.mapOpen = false; this.hud.hideFork();
+    this.stranded = null; this.strandAt = null; this.roadside = []; this.mapOpen = false;
     this.legFrom = R ? null : this.loc;
     const rigNow = this.gid === 'skt' && J.kind === 'haul' ? TRAILER_FOR[J.cargo] : null;
     // road events: about one drive in ten has something waiting out there — a road snowed in and closed,
@@ -368,21 +300,10 @@ class Game {
         else this.stuckEvent = { edge: pick, s: Math.round(60 + Math.random() * Math.max(10, EDGES[pick].len - 120)) };
       }
     }
-    const selectedRoute = this.plannedRoute; this.plannedRoute = null;
-    const follower = createTripRouteFollower(selectedRoute);
-    // Building the course calls onEdge before the new Sim exists. Clear the old Sim so those callbacks only cache
-    // roadside items; the finished course places them once the new truck is ready.
-    this.sim = null;
     const T = this.trip = new Trip(R ? null : this.loc, {
       dest: J.to, mode: J.kind === 'free' ? 'free' : J.kind === 'travel' ? 'travel' : 'job', onRoad: R ? { edge: R.edge, s: R.s, dir: R.dir } : null, inYard: !!inYard, tail: rigNow ? 16 : 0,
-      rescue: J.kind === 'rescue' || J.kind === 'recover' ? { edge: J.edge, s: J.s } : null, found: s => this.secret(s), closed: this.closed,
-      onEdge: (o, r, tp) => { this.onEdge(o, r, tp); follower.onEdge(o); },
+      rescue: J.kind === 'rescue' || J.kind === 'recover' ? { edge: J.edge, s: J.s } : null, found: s => this.secret(s), closed: this.closed, onEdge: (o, r, tp) => this.onEdge(o, r, tp),
     });
-    // Destination-bound drives follow the selected map route (or the shortest open alternative). Free drives choose
-    // one branch at a time in the network's stable order, so the truck never brakes for a surprise fork card.
-    const resolveLimit = this.testManualForks ? 0 : J.to ? 128 : 1;
-    let guard = 0;
-    while (T.pending && guard++ < resolveLimit) if (!follower.choose(T)) break;
     this.course = T.c;
     this.env = this.envFor(); this.applyConditions();
     this.sim = new Sim(T.c, this.env);
@@ -400,7 +321,7 @@ class Game {
     this.placeStranded(); this.placeRoadside();
     const p = tr.chassis.getPosition();
     this.cam.x = p.x; this.cam.y = p.y + 0.6; this.camRefY = this.cam.y; this.cam.ppm = VIEW.h / 12.5; this.vSm = 0;
-    this.state = 'drive'; this.applyConditions(); this.hud.show('drive'); this.sound.init();
+    this.state = 'drive'; this.hud.show('drive'); this.sound.init();
     const to = J.to ? NODES[J.to].name : '';
     const dist = J.dist || (J.to ? route(T.start, J.to, null, s => this.secret(s)).d : 0), need = dist && !inYard ? this.fuelNeed(dist) : 0, tight = need && tr.fuel < need;
     this.hud.toast((inYard ? 'Drive in and unload: ' + CARGO[J.cargo].name + ' for ' + to : J.kind === 'rescue' ? 'A truck broke down on the ' + EDGES[J.edge].name + '. Tow it to ' + to
@@ -459,10 +380,9 @@ class Game {
       here = { at: T.locate(x), legs: T.c.legs, trip: T, job: J };
       if (this.stranded && this.stranded.ditch) { here.stranded = T.locate(this.stranded.x); here.strandName = this.stranded.own ? 'Your ' + TRUCKS[this.stranded.id].name.split(' ')[0] : 'Stranded truck'; }
     }
-    this.hud.showMap(here, from === 'plan' ? this.routePlan : null);
+    this.hud.showMap(here);
   }
   closeMap() {
-    if (this.mapFrom === 'plan') this.routePlan = null;
     this.mapOpen = false; this.hud.mapResize = null;
     if (this.mapFrom === 'drive' && this.state === 'pause') { this.state = 'drive'; this.hud.show('drive'); }
     else if (this.mapFrom === 'pause' && this.state === 'pause') this.hud.showPause();
@@ -577,17 +497,6 @@ class Game {
     this.hud.toast('Taking the ' + EDGES[edge].name, 'good');
     this.sound.sfx('click');
     this.placeStranded();
-  }
-  autoChooseFork() {
-    const T = this.trip; if (!T || !T.pending) return false;
-    const option = defaultForkOption(T);
-    if (!option || !T.choose(option.edge)) {
-      const pending = T.pending;
-      T.pending = null; T.c.truncate(pending.x); T.deadEnd();
-    }
-    this.forkHold = false;
-    this.R.bg.setZones(T.c); this.hud.hideFork();
-    return true;
   }
   // ---------- breakdowns ----------
   otherTruck() { return this.gid === 'cc' ? 'bars' : 'cc'; }
@@ -738,11 +647,7 @@ class Game {
     if (this.data.secrets[k]) return;
     this.data.secrets[k] = true; this.saveNow();
     this.hud.toast(SECRETS[k].msg, 'good', 4); this.sound.sfx('good');
-    if (this.trip && this.trip.refresh() && this.trip.pending) {
-      const p = this.trip.pending;
-      if (this.testManualForks) { if (this.truck.x >= p.show) { p.shown = true; this.hud.showFork(this.junctionCard(p)); } }
-      else this.autoChooseFork();
-    }
+    if (this.trip && this.trip.refresh() && this.trip.pending) { const p = this.trip.pending; if (this.truck.x >= p.show) { p.shown = true; this.hud.showFork(this.junctionCard(p)); } }
   }
   progress() {
     const T = this.trip, x = this.truck.x, J = this.job, done = x - T.spawnX, rem = T.remaining(x), tot = Math.max(1, done + rem);
@@ -866,7 +771,7 @@ class Game {
     // the palette moves in 15-minute steps of game time, so cached art is redrawn every few seconds, not every frame
     const hq = Math.round(this.hour * 4) / 4;
     if (hq !== this.palHourQ) { this.palHourQ = hq; this.palDirty = true; }
-    if (this.palDirty || !this.pal) { this.pal = computePalette(hq, this.weather, this.W); this.lit = makeLit(this.pal); this.vehicleLit = makeLit(this.pal, true); this.palDirty = false; this.palVer++; }
+    if (this.palDirty || !this.pal) { this.pal = computePalette(hq, this.weather, this.W); this.lit = makeLit(this.pal); this.palDirty = false; this.palVer++; }
     const sim = garage ? this.gsim : this.sim;
     if (this.state !== 'pause') this.R.wr.updateParticles(this.state === 'drive' ? dt : dt * 0.5, sim.vehicles, sim.env, sim.course);
     if (!this.mapOpen) this.R.frame(this, dt, this.t);
@@ -891,27 +796,21 @@ class Game {
   }
   update(dt) {
     const tp = this.trip;
-    if (this.testManualForks) {
-      // Explicit test mode preserves the old safe stop so the junction-card regression can still be exercised.
-      if (this.forkHold) { if (tp && tp.pending) return; this.forkHold = false; }
-      const pu = tp && tp.pending;
-      if (pu && this.truck.x >= pu.auto - 30 && this.truck.x > tp.spawnX + 10) {
-        this.stepSim(this.sim, dt, FORK_BRAKE, 'acc');
-        if (Math.abs(this.truck.vF) < 0.4) {
-          this.forkHold = true;
-          this.hud.setForkWaiting(true);
-          if (!pu.shown) { pu.shown = true; this.hud.showFork(this.junctionCard(pu)); pu.opts.forEach((o, i) => setTimeout(() => edgePiece(o.edge), 120 + i * 90)); }
-          this.hud.toast('Stopped at the junction — pick your road', '', 3);
-          return;
-        }
-      } else this.stepSim(this.sim, dt, this.hud.readInput(), 'acc');
-    } else {
-      // Normal play never stops for a route card: map-planned roads were preselected, and any fallback fork
-      // is settled automatically before the next physics step.
-      this.forkHold = false;
-      if (tp && tp.pending) this.autoChooseFork();
-      this.stepSim(this.sim, dt, this.hud.readInput(), 'acc');
-    }
+    // the drive waits at a junction until a road is picked: no clock, no weather, no rolling on
+    if (this.forkHold) { if (tp && tp.pending) return; this.forkHold = false; }
+    // no road picked by the end of the pad: brake to a stop there and hold the drive for the choice
+    // (never right at the spawn: leaving a yard, you get to roll up to the gate first)
+    const pu = tp && tp.pending;
+    if (pu && this.truck.x >= pu.auto - 30 && this.truck.x > tp.spawnX + 10) {
+      this.stepSim(this.sim, dt, FORK_BRAKE, 'acc');
+      if (Math.abs(this.truck.vF) < 0.4) {
+        this.forkHold = true;
+        this.hud.setForkWaiting(true);
+        if (!pu.shown) { pu.shown = true; this.hud.showFork(this.junctionCard(pu)); pu.opts.forEach((o, i) => setTimeout(() => edgePiece(o.edge), 120 + i * 90)); }
+        this.hud.toast('Stopped at the junction — pick your road', '', 3);
+        return;
+      }
+    } else this.stepSim(this.sim, dt, this.hud.readInput(), 'acc');
     this.runT += dt; this.clock += dt; this.wxStep(dt);
     const tr = this.truck, c = this.course, W = this.W, env = this.env, T = this.trip;
     const wetTarget = clamp(W.wet || 0, 0, 1), wetTau = wetTarget > env.wet ? 32 : 180;
@@ -938,9 +837,9 @@ class Game {
     }
     if (tr.dead) { tr.engineOn = false; if (Math.abs(tr.vF) < 0.5 && this.state === 'drive') { this.wreck(); return; } }
     const x = tr.x;
-    // In the explicit regression mode, the legacy card is shown before the pad; normal play has already auto-routed.
+    // junctions: the card comes up well before the pad; past it the truck stops and waits (above)
     const p = T.pending;
-    if (this.testManualForks && p && !p.shown && x >= p.show) {
+    if (p && !p.shown && x >= p.show) {
       p.shown = true; this.hud.showFork(this.junctionCard(p));
       // build the roads on offer now, a little at a time, so taking one later doesn't stall a frame
       p.opts.forEach((o, i) => setTimeout(() => edgePiece(o.edge), 120 + i * 90));
@@ -990,11 +889,9 @@ class Game {
 
 window.__z = {
   get G() { return window.__game; },
-  // test hook: o = { truck, job (cargo name, 'rescue', 'tow', 'travel', 'free'), to, at, weather, time, roads, fuel, manualForks }
+  // test hook: o = { truck, job (cargo name, 'rescue', 'tow', 'travel', 'free'), to, at (start location), weather, time, roads: [edge ids to prefer], fuel (litres) }
   start(o) {
     const G = window.__game; o = o || {};
-    G.testManualForks = !!o.manualForks; // only opt in when a regression explicitly exercises the legacy safe-wait card
-    const plannedRoute = Array.isArray(o.roads) ? o.roads.slice() : null;
     if (o.truck) { G.gid = o.truck; (G.data.ownedTrucks = G.data.ownedTrucks || {})[o.truck] = 1; } // tests may drive any truck
     if (o.time) G.timeKey = o.time;
     if (o.weather) { G.weather = o.weather; G.settings.weatherMode = 'fixed'; G.data.wx = null; G.W = WEATHER[o.weather]; }
@@ -1004,13 +901,13 @@ window.__z = {
     G.applyConditions();
     const from = G.loc, to = o.to || (from === 'mill' ? 'camp' : 'mill');
     const r = route(from, to, null, s => G.secret(s));
-    if (o.job === 'travel' || o.job === 'free') G.startTravel(o.job === 'free' ? null : to, plannedRoute);
-    else if (o.job === 'rescue') { const edge = o.edge || 'e3'; G.startJob({ kind: 'rescue', cargo: 'tow', from, to, dist: r.d, dem: 0.6, edge, s: o.s || Math.round(EDGES[edge].len * 0.42) }, plannedRoute); }
-    else if (o.job === 'tow') G.startJob({ kind: 'tow', cargo: 'tow', from, to, dist: r.d, dem: 0.5 }, plannedRoute);
-    else { const cargo = o.job || (capOf(G.gid, 'pulp') ? 'pulp' : 'logs'); G.startJob({ kind: 'haul', cargo, from, to, dist: r.d, dem: 0.6 }, plannedRoute); }
+    if (o.job === 'travel' || o.job === 'free') G.startTravel(o.job === 'free' ? null : to);
+    else if (o.job === 'rescue') { const edge = o.edge || 'e3'; G.startJob({ kind: 'rescue', cargo: 'tow', from, to, dist: r.d, dem: 0.6, edge, s: o.s || Math.round(EDGES[edge].len * 0.42) }); }
+    else if (o.job === 'tow') G.startJob({ kind: 'tow', cargo: 'tow', from, to, dist: r.d, dem: 0.5 });
+    else { const cargo = o.job || (capOf(G.gid, 'pulp') ? 'pulp' : 'logs'); G.startJob({ kind: 'haul', cargo, from, to, dist: r.d, dem: 0.6 }); }
     G.prefer = o.roads || [];
-    // Explicitly manual test cases can still drive the junction card; normal launches resolve forks before driving.
-    if ((o.roads || o.auto) && G.testManualForks) for (let i = 0; i < 12 && G.trip.pending; i++) { const p = G.trip.pending, q = p.opts.find(q => (o.roads || []).includes(q.edge)) || (o.auto ? defaultForkOption(G.trip) : null); if (!q) break; G.chooseRoad(q.edge); }
+    // roads: take these where offered; auto: then take the default everywhere else (the whole drive is built now)
+    if (o.roads || o.auto) for (let i = 0; i < 12 && G.trip.pending; i++) { const p = G.trip.pending, q = p.opts.find(q => (o.roads || []).includes(q.edge)) || (o.auto ? p.opts[0] : null); if (!q) break; G.chooseRoad(q.edge); }
     return true;
   },
   // x along a road of the current drive (edge id and metres from where that road starts in this drive)
@@ -1019,5 +916,5 @@ window.__z = {
   state() { const G = window.__game, t = G.truck; return { x: t.x, v: t.vF, gear: t.gear, rpm: t.rpm, items: t.itemsOn(), dmg: t.damage, fuel: t.fuel, state: G.state, coup: t.coup, loc: G.loc }; },
 };
 window.__SPR = SPR; // test hook: sprite cache stats
-window.__w = { EDGES, NODES, YARDS, route, routeAlternatives, routeAlternativesViaEdge, capOf, CARGO, ART_BOUNDS, artImg, GEARBOXES, GATES, gateOf, revLabel, KNOB_PREF, WEATHER, hasTransfers: typeof TRANSFERS !== 'undefined' }; // test hook: the world data
+window.__w = { EDGES, NODES, YARDS, route, capOf, CARGO, ART_BOUNDS, artImg, GEARBOXES, GATES, gateOf, revLabel, KNOB_PREF, WEATHER, hasTransfers: typeof TRANSFERS !== 'undefined' }; // test hook: the world data
 window.addEventListener('load', () => { window.__game = new Game(); });

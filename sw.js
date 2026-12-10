@@ -1,17 +1,22 @@
-/* MiniForge — лёгкий Service Worker для мгновенного старта и офлайн-витрины. */
-const CACHE_NAME = 'miniforge-v2';
-// Кэш той самой витрины (archive/full-games-2026-12-10) в этот CACHE_NAME не попадает:
-// префикс другой, а activate чистит всё, кроме PRESERVED_CACHES.
-// Кэш живой Квени нельзя сносить: там её модель на ~400 МБ.
+/* Games — лёгкий Service Worker для мгновенного старта и офлайн-витрины. */
+const CACHE_NAME = 'games-store-v11';
+// Кэш живой Квени нельзя сносить при обновлении витрины: там её модель
+// на ~400 МБ, и пользователь специально скачивал её один раз.
 const PRESERVED_CACHES = new Set([CACHE_NAME, 'transformers-cache', 'most-shell-v2']);
 const PRECACHE = [
   './',
   './index.html',
-  './styles.css',
-  './app.js',
-  './games.json',
-  './manifest.webmanifest',
-  './favicon.svg',
+  './site/site.css',
+  './site/games-data.js',
+  './site/game-antivirus.js',
+  './site/portal.js',
+  './site/games-tabs.js',
+  './site/user-games.js',
+  './site/community-games.js',
+  './site/telegram-auth.js',
+  './site/community-games.json',
+  './site/site.webmanifest',
+  './site/assets/icon.svg',
 ];
 
 self.addEventListener('install', (event) => {
@@ -35,14 +40,14 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.includes('/ratmes/') || url.pathname.includes('/kvenya/')) return;
+  if (url.pathname.includes('/ratmes/') || url.pathname.includes('/news/')) return;
 
   const isHtmlDoc =
     req.mode === 'navigate' ||
     url.pathname.endsWith('/index.html') ||
     url.pathname.endsWith('/');
 
-  // Network-First для HTML — свежие версии подтягиваются с первого открытия
+  // Network-First для HTML — чтобы новые вкладки и обновления появлялись с первого открытия
   if (isHtmlDoc) {
     event.respondWith(
       fetch(req)
@@ -58,7 +63,9 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Stale-While-Revalidate для статических ресурсов витрины
+  // Stale-While-Revalidate для статических ассетов витрины
+  if (!url.pathname.includes('/site/')) return;
+
   event.respondWith(
     caches.open(CACHE_NAME).then((cache) =>
       cache.match(req).then((cached) => {

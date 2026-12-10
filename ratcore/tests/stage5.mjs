@@ -292,7 +292,7 @@ let studioSummary;
   assert.equal(exported.ok, true);
   assert.ok(exported.data.sizeBytes < 300 * 1024 && exported.data.under300KB === true);
 
-  const avCode = fs.readFileSync(path.join(repoRoot, 'tools/antivirus/game-antivirus.js'), 'utf8');
+  const avCode = fs.readFileSync(path.join(repoRoot, 'site/game-antivirus.js'), 'utf8');
   const sandbox = { window: {} };
   vm.runInNewContext(avCode, sandbox);
   const scan = sandbox.window.GamesAntivirus.scanGameSync({

@@ -1,19 +1,21 @@
 // Fork hold (the drive waits at a junction for a choice) and the random road events (Windows: Chrome/Edge)
-const puppeteer = require('puppeteer-core'), path = require('path');
-const exe = process.env.CHROME_BIN || (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : '/usr/bin/google-chrome');
+const puppeteer = require('puppeteer-core');
+const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+const fs = require('fs');
+const exe = fs.existsSync(CHROME) ? CHROME : 'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
   const b = await puppeteer.launch({ executablePath: exe, headless: 'new', args: ['--no-sandbox'] });
   const p = await b.newPage();
   await p.setViewport({ width: 900, height: 420, deviceScaleFactor: 1, isMobile: true, hasTouch: true, isLandscape: true });
   const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
-  const url = 'file://' + path.join(__dirname, '..', 'dist', 'index.html');
+  const url = 'http://127.0.0.1:8931/index.html';
   await p.goto(url); await p.evaluate(() => localStorage.clear()); await p.goto(url); await sleep(1200);
   const ev = (f, a) => p.evaluate(f, a);
   await p.tap('#oCont'); await sleep(500);
 
   // ---- 1) fork hold: no road picked, the truck brakes to a stop at the pad and the drive waits ----
-  await ev(() => { __z.start({ truck: 'cc', job: 'travel', to: 'mill', weather: 'clear', manualForks: true }); });
+  await ev(() => { __z.start({ truck: 'cc', job: 'travel', to: 'mill', weather: 'clear' }); });
   const hold = await ev(async () => {
     const G = __game, pn = G.trip.pending, sleep = ms => new Promise(r => setTimeout(r, ms));
     __z.teleport(pn.auto - 8);

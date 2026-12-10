@@ -17,8 +17,8 @@ const PROFILE = process.env.TEST_CHROME_PROFILE || '/tmp/claude-0/-home-claude/9
   const settle = async ms => { await sleep(500); await ev(() => { __game.hud.touchIn.brake = 1; }); await sleep(ms || 700); await ev(() => { __game.hud.touchIn.brake = 0; }); await sleep(300); };
   const zone = dx => ev(dx => { const G = __game, z = G.course.zones[G.course.zones.length - 1]; __z.teleport((z.x0 + z.x1) / 2 + dx); }, dx || 0);
   console.log('start cash', await ev(() => __game.cash), 'state', await ev(() => __game.state), 'locs', await ev(() => Object.keys(__game.data.trucks).map(k => k + '@' + __game.data.trucks[k].loc).join(' ')));
-  // 1) the old sign reveals the zimnik; explicit manual-fork mode keeps this legacy junction-card regression focused
-  await ev(() => { __z.start({ truck: 'cc', job: 'pulp', to: 'mill', weather: 'clear', time: 'noon', roads: ['e1'], manualForks: true }); __z.teleport(__z.roadX('e1', 297)); }); await sleep(2600);
+  // 1) the old sign on the camp road reveals the zimnik; the fork then offers it
+  await ev(() => { __z.start({ truck: 'cc', job: 'pulp', to: 'mill', weather: 'clear', time: 'noon', roads: ['e1'] }); __z.teleport(__z.roadX('e1', 297)); }); await sleep(2600);
   console.log('zimnik found:', await ev(() => __game.secret('zimnik')));
   await ev(() => __game.chooseRoad('e2'));
   console.log('fork options:', await ev(() => __game.trip.pending.opts.map(o => __w.EDGES[o.edge].name).join(', ')));
