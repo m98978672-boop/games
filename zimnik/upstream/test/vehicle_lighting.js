@@ -1,4 +1,4 @@
-// Foreground vehicle paint stays visible under moonlight with lamps off, without changing daytime colours.
+// Vehicle paint and tyre detail stay clearly readable under moonlight, without changing daytime colours.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -21,8 +21,8 @@ assert.deepEqual(result.day.vehiclePaint, result.day.paint, 'daylight paint is u
 assert.deepEqual(result.day.vehicleTyre, result.day.tyre, 'daylight tyres are unchanged');
 assert.ok(average(result.dusk.vehiclePaint) > average(result.dusk.paint) + 5, 'paint stays legible in dusk silhouette lighting');
 assert.ok(average(result.dusk.vehicleTyre) > average(result.dusk.tyre) + 5, 'tyre shading retains detail at dusk');
-assert.ok(average(result.night.vehiclePaint) >= 50, 'the stock rust-orange paint remains visible under moonlight with the lamps off');
-assert.ok(average(result.night.vehiclePaint) > average(result.night.paint) + 15, 'vehicle paint is not crushed to a near-black silhouette at night');
-assert.ok(average(result.night.vehicleTyre) > average(result.night.tyre) + 15, 'tyre shading remains readable under moonlight');
+assert.ok(average(result.night.vehiclePaint) >= 75, 'the stock rust-orange paint is clearly readable under moonlight with lamps off');
+assert.ok(average(result.night.vehiclePaint) > average(result.night.paint) + 35, 'vehicle paint is lifted well clear of the near-black landscape silhouette at night');
+assert.ok(average(result.night.vehicleTyre) > average(result.night.tyre) + 25, 'tyre shading retains visible detail under moonlight');
 assert.ok(average(result.night.vehiclePaint) < average(result.day.paint), 'vehicles remain darker than daylight under night lighting');
 console.log(`Vehicle lighting: dusk paint ${Math.round(average(result.dusk.paint))} → ${Math.round(average(result.dusk.vehiclePaint))}, night ${Math.round(average(result.night.paint))} → ${Math.round(average(result.night.vehiclePaint))}.`);

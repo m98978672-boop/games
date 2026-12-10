@@ -233,9 +233,9 @@ class Truck {
     this.r = G.r + (lift.dr || 0); this.lift = lift.lift; this.anchorY = G.anchorY - lift.lift;
     // where each axle hangs (a drawn truck sets them one by one, so the wheels rest where the picture has them)
     this.anchorYs = G.axles.map((_, i) => (G.anchorYs ? G.anchorYs[i] : G.anchorY) - lift.lift);
-    this.clearance = G.clearance + (this.r - G.r) + lift.lift * 0.5;
+    this.clearance = G.clearance + (this.r - G.r) + lift.lift;
     this.hz = G.hz.map(h => Math.max(2.5, h + spr.hz)); this.damp = Math.max(0.3, G.damp + spr.damp);
-    this.up = G.up * spr.travel; this.down = G.down * spr.travel;
+    this.up = (G.up + (lift.travel || 0)) * spr.travel; this.down = (G.down + (lift.travel || 0) * 0.5) * spr.travel;
     this.brakeT = G.brakeT * BRAKES[p.brakes].k; this.radK = RADIATORS[p.radiator].k;
     this.hasCtis = p.ctis === 'ctis'; this.tank = G.tank + TANKS[p.tank].extra + addonFuel(a);   // jerry cans on the rack, the sliders' side tank
     const c = k => { const v = pc[k + ':' + p[k]]; return v === undefined ? 1 : clamp(v, 0, 1); };

@@ -60,7 +60,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await tap('#oAbandon'); console.log('after abandon:', await st(), await p.evaluate(() => __game.job.kind + ' cargo ' + __game.truck.cargoType + ' fee ' + __game.feeCost));
   await tap('#bMenu'); await tap('#oLeave'); console.log('after leave:', await st(), await p.evaluate(() => document.querySelector('#ov h1').textContent));
   await tap('#oGar'); console.log('after continue:', await st(), await p.evaluate(() => __game.whereText() + ' | go: ' + document.getElementById('gGo').textContent));
-  const ft = await p.evaluate(() => { __z.start({ truck: 'cc', job: 'pulp', to: 'mill', weather: 'snow', time: 'dusk', roads: ['e1', 'e2', 'e3'] }); __z.teleport(__z.roadX('e3', 500)); return new Promise(res => { let n = 0, t0 = performance.now(); const f = () => { if (++n < 90) requestAnimationFrame(f); else res((performance.now() - t0) / n); }; requestAnimationFrame(f); }); });
+  const ft = await p.evaluate(() => { __z.start({ truck: 'cc', job: 'pulp', to: 'mill', at: 'camp', weather: 'snow', time: 'dusk', roads: ['e1', 'e2', 'e3'] }); __z.teleport(__z.roadX('e3', 500)); return new Promise(res => { let n = 0, t0 = performance.now(); const f = () => { if (++n < 90) requestAnimationFrame(f); else res((performance.now() - t0) / n); }; requestAnimationFrame(f); }); });
   console.log('avg frame ms (software rendering):', ft.toFixed(1));
   console.log(errs.length ? 'ERRORS ' + [...new Set(errs)].join(' | ') : 'no errors');
   await b.close();
