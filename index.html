@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="GAMES·HUB — каталог браузерных игр. Играйте в RoxTown Carnage: открытый город, машины и мультиплеер.">
+<meta name="description" content="GAMES·HUB — каталог браузерных игр. Играйте в RoxTown Carnage и Zimnik — зимний симулятор грузоперевозок.">
 <meta name="theme-color" content="#0b0f1a">
 <title>GAMES — витрина игр</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
@@ -40,7 +40,7 @@
     <div class="hero-copy">
       <span class="eyebrow">🎮 Новый дом игр</span>
       <h1>GAMES<span class="neon">·</span>HUB<br><small>витрина игр в одном месте</small></h1>
-      <p class="lead">Ищите игры по названию, категории или тегам, сохраняйте избранное и запускайте прямо из каталога. Сейчас доступна RoxTown Carnage; остальные игры будут возвращаться сюда отдельно.</p>
+      <p class="lead">Ищите игры по названию, категории или тегам, сохраняйте избранное и запускайте прямо из каталога. В каталоге уже доступны RoxTown Carnage и Zimnik — зимний симулятор грузоперевозок.</p>
       <div class="hero-actions">
         <a class="btn btn-primary" href="#catalog">Открыть каталог</a>
         <a class="btn btn-ghost" href="#how">Как переедут игры →</a>
@@ -56,8 +56,11 @@
         <div class="panel-head"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><em>games.json — каталог витрины</em></div>
         <pre class="panel-body"><code>{
   "version": 1,
-  "updated": "2026-12-07",
-  "games": [{ "id": "roxtown", "url": "roxtown/" }]
+  "updated": "2026-12-08",
+  "games": [
+    { "id": "roxtown", "url": "roxtown/" },
+    { "id": "zimnik", "url": "zimnik-game/" }
+  ]
 }</code></pre>
         <div class="panel-foot"><span class="pulse"></span> каталог синхронизирован с витриной</div>
       </div>
@@ -67,7 +70,7 @@
   <section id="catalog" class="catalog">
     <div class="section-head">
       <h2>Каталог игр</h2>
-      <p>Запускайте игру прямо из карточки. Сейчас в каталоге — RoxTown Carnage; новые игры будут добавляться отдельно.</p>
+      <p>Запускайте игру прямо из карточки. Сейчас в каталоге — RoxTown Carnage и Zimnik; новые игры будут добавляться отдельно.</p>
     </div>
 
     <div class="controls" role="search">
@@ -125,10 +128,10 @@
   <section id="how" class="how">
     <div class="section-head">
       <h2>Как переедут игры</h2>
-      <p>RoxTown уже доступна в каталоге. Остальные игры возвращаются отдельно, чтобы витрина оставалась проверенной и рабочей.</p>
+      <p>RoxTown Carnage и Zimnik уже доступны в каталоге. Остальные игры возвращаются отдельно, чтобы витрина оставалась проверенной и рабочей.</p>
     </div>
     <ol class="steps">
-      <li><b>Архив остаётся целым.</b><span>Тег <code>archive/full-games-2026-12-10</code> хранит прежний срез сайта и игр; RoxTown отдельно восстановлена в текущем каталоге.</span></li>
+      <li><b>Архив остаётся целым.</b><span>Тег <code>archive/full-games-2026-12-10</code> хранит прежний срез сайта и игр; RoxTown и Zimnik отдельно восстановлены в текущем каталоге.</span></li>
       <li><b>Каталог — один файл.</b><span>Добавить игру = внести в <code>games.json</code> название, категорию, обложку и относительную ссылку на запуск. Карточка появится автоматически.</span></li>
       <li><b>Обложки рядом с играми.</b><span>Каталог может ссылаться на изображение из общей папки <code>assets/covers/</code> или из папки самой игры.</span></li>
       <li><b>Перенос отдельными пачками.</b><span>Игры переезжают не «все сразу», а по категориям — так витрина всегда остаётся рабочей.</span></li>
@@ -153,7 +156,7 @@
 <footer class="footer">
   <div>
     <strong>GAMES·HUB</strong>
-    <span>В каталоге уже доступна RoxTown Carnage. Остальные игры прежнего сайта сохранены в теге <code>archive/full-games-2026-12-10</code>.</span>
+    <span>В каталоге доступны RoxTown Carnage и Zimnik. Остальные игры прежнего сайта сохранены в теге <code>archive/full-games-2026-12-10</code>.</span>
   </div>
   <div class="footer-links">
     <a href="https://github.com/m98978672-boop/games" target="_blank" rel="noopener">Репозиторий</a>

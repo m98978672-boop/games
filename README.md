@@ -1,6 +1,6 @@
 # GAMES · HUB — новый дом игр
 
-Это витрина GAMES·HUB с каталогом из `games.json`. **RoxTown Carnage** возвращена в каталог как первая доступная игра и запускается по ссылке `roxtown/`; остальные прежние игры и сайт сохранены в бэкап-теге `archive/full-games-2026-12-10` на предыдущем состоянии `main` (6742 файла, дерево хеш-в-хеш с ним) и в истории репозитория. Восстановить любой другой проект из архива можно одной командой:
+Это витрина GAMES·HUB с каталогом из `games.json`. **RoxTown Carnage** и **Zimnik** доступны в каталоге по ссылкам `roxtown/` и `zimnik-game/`; остальные прежние игры и сайт сохранены в бэкап-теге `archive/full-games-2026-12-10` на предыдущем состоянии `main` (6742 файла, дерево хеш-в-хеш с ним) и в истории репозитория. Восстановить любой другой проект из архива можно одной командой:
 
 ```bash
 git checkout archive/full-games-2026-12-10 -- путь/к/файлу <путь>   # один файл/папка
@@ -9,14 +9,14 @@ git checkout -b restore archive/full-games-2026-12-10                # всё ц
 
 ## Что осталось в репозитории
 
-- **GAMES·HUB** — витрина с поиском, категориями и избранным. `games.json` сейчас содержит RoxTown Carnage, доступную по адресу `/games/roxtown/`.
+- **GAMES·HUB** — витрина с поиском, категориями и избранным. `games.json` содержит RoxTown Carnage (`/games/roxtown/`) и Zimnik (`/games/zimnik-game/`).
 - **AI-инструменты и программы** — нетронуты: `ratcore/`, `ai-modeller/`, `mesh-studio/`, `qwen-home/`, `frontline-command/`, `tools/`, `youtube-bot/`, `supabase/`, `antiblock/`, `vpn/`, `bridge/`, `cloud-play/`, `ratmes/`, `route-engine/`, `folder-os/`, `assets-vault/`, `docs/`, `deliverables/`.
 - **AI-житель «Квени»** — тоже остался: `kvenya/`, `qwen-home/`, `sw.js` (переписан под витрину), workflows `kvenya-*`. Она часть AI-хозяйства, а не игры.
 - **CI**: `validate.yml` очищен от тестов удалённых игр; убраны только workflows самих игр (auto-news, razlom-web, supertuxkart-*, voxel-survival, minecraft-classic, seams и т.п.).
 
 ## Что ушло в бэкап (архив-тег)
 
-Витрина прежнего сайта (`site/`, `news/`, `developers/`, `torrent/`), остальные игры (`boris`, `razlom`, `polycity`, `country-atlas`, `road-tycoon`, `truck-showroom`, `shooter*`, `dead-district`, `warehouse-crew`, `kvenya`, `zimnik*`, `collection`, `game-base` и др.), игровые workflows и шаблоны issue/PR. RoxTown Carnage восстановлена отдельно. Ничего не утеряно — архивный срез остаётся в теге.
+Витрина прежнего сайта (`site/`, `news/`, `developers/`, `torrent/`), остальные игры (`boris`, `razlom`, `polycity`, `country-atlas`, `road-tycoon`, `truck-showroom`, `shooter*`, `dead-district`, `warehouse-crew`, `kvenya`, `collection`, `game-base` и др.), игровые workflows и шаблоны issue/PR. RoxTown Carnage и Zimnik восстановлены отдельно в каталоге. Ничего не утеряно — архивный срез остаётся в теге.
 
 ## Как добавить игру в каталог
 
