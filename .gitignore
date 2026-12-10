@@ -1,6 +1,5 @@
 
 # артефакты рендера
-truck-showroom/preview.png
 
 # отчёты бота-багоискателя
 tools/bughunt/report.md
@@ -15,15 +14,8 @@ tools/training/__pycache__/
 /.venv/
 
 # сборка раздачи для Dropbox (не в git)
-/warehouse-crew.zip
 /START-HERE.txt
 
-# промежуточные файлы сборки видео «Борис»
-/boris/build/
-/boris/audio/*.wav
-/boris/audio_shorts/*.wav
-/boris/audio_pro/*.wav
-/boris/audio_pro/sfx/
 
 # python-кэш
 __pycache__/
@@ -33,9 +25,3 @@ node_modules/
 youtube-bot/data/*.sqlite3
 youtube-bot/data/*.sqlite3-journal
 youtube-bot/data/help-cache.json
-/boris/audio_ep2/*.wav
-/boris/audio_ep3/*.wav
-/boris/audio_ep3p2/*.wav
-/kvenya/letsplay/build/
-/kvenya/letsplay/audio/*.wav
-/kvenya/letsplay/*.mp4
