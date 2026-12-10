@@ -1,4 +1,4 @@
-// Browser regression: the sinking meter and fork cards stay readable above the driving controls on mobile.
+// Browser regression: the driving view stays clear of a sinking banner, and fork cards remain usable on mobile.
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const puppeteer = require('puppeteer-core');
@@ -25,26 +25,20 @@ const settle = page => page.evaluate(() => new Promise(resolve => requestAnimati
     assert.ok(generatedDistances.length > 0, 'the test trip exposes its first junction');
     assert.ok(generatedDistances.every(label => !/\bto\b/i.test(label) && label.includes(' km · ')), 'generated Russian-route source labels separate distance from the destination');
     const soil = await page.evaluate(() => {
-      const status = document.getElementById('soilStatus'), initiallyHidden = status.hidden;
       __game.truck.soilDig = 0.68;
       __game.hud.update(performance.now() / 1000 + 3);
-      const r = status.getBoundingClientRect(), controls = document.getElementById('bottom').getBoundingClientRect();
       const result = {
-        initiallyHidden, visible: !status.hidden, display: getComputedStyle(status).display,
-        fill: document.getElementById('soilFill').style.width,
-        label: document.getElementById('soilStatusText').textContent.trim(),
-        bottom: r.bottom, controlsTop: controls.top,
+        panelPresent: !!document.getElementById('soilStatus'),
+        meterPresent: !!document.getElementById('soilFill'),
+        soilDig: __game.truck.soilDig,
       };
       __game.truck.soilDig = 0;
       __game.hud.update(performance.now() / 1000 + 4);
       return result;
     });
-    assert.equal(soil.initiallyHidden, true, 'the soil warning starts hidden during ordinary driving');
-    assert.equal(soil.visible, true, 'the sinking warning appears when soilDig rises');
-    assert.equal(soil.display, 'flex', 'the warning is visible despite its hidden attribute toggling');
-    assert.equal(soil.fill, '68%', 'the meter reflects the truck soil stress');
-    assert.equal(soil.label, 'ЗАРЫВАЕТСЯ', 'the warning label follows the selected language');
-    assert.ok(soil.bottom < soil.controlsTop, 'the warning stays above the mobile driving controls');
+    assert.equal(soil.panelPresent, false, 'the sinking banner is removed from the driving view');
+    assert.equal(soil.meterPresent, false, 'no meter can cover terrain while the truck digs');
+    assert.equal(soil.soilDig, 0.68, 'the soil-state value remains available to physics and tests');
 
     await page.evaluate(() => {
       __game.hud.showFork({

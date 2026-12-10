@@ -40,8 +40,6 @@ for (const [locale, label] of Object.entries(expected)) {
     if (locale === 'en') assert.equal(translated, label, 'route-planning labels retain their English source copy');
     else assert.notEqual(translated, label, `${locale} translates route-planning label: ${label}`);
   }
-  if (locale === 'en') assert.equal(i18n.translate('SINKING'), 'SINKING', 'the soil warning keeps its English source label');
-  else assert.notEqual(i18n.translate('SINKING'), 'SINKING', `${locale} translates the soil warning`);
   for (const copy of ['Zimnik is built for landscape', 'Turn your phone sideways to play.', 'Try landscape', 'If the screen stays upright, rotate the phone manually.']) {
     const translated = i18n.translate(copy);
     if (locale === 'en') assert.equal(translated, copy, 'English orientation prompt keeps its source copy');

@@ -42,14 +42,14 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
     assert.ok(graph.rescue.length && graph.rescue.every(r => r.edges.includes('e3')), 'rescue routes pass over the required road');
 
     const forecasts = await page.evaluate(() => {
-      const G = __game;
-      G.settings.weatherMode = 'fixed'; G.weather = 'hot'; G.W = WEATHER.hot;
+      const G = __game, W = __w.WEATHER;
+      G.settings.weatherMode = 'fixed'; G.weather = 'hot'; G.W = W.hot;
       const hot = G.forecastWeather(3600);
-      G.weather = 'snow'; G.W = WEATHER.snow;
+      G.weather = 'snow'; G.W = W.snow;
       const snow = G.forecastWeather(3600);
-      G.weather = 'rain'; G.W = WEATHER.rain;
+      G.weather = 'rain'; G.W = W.rain;
       const rain = G.forecastWeather(3600);
-      G.settings.weatherMode = 'random'; G.weather = 'hot'; G.W = WEATHER.hot;
+      G.settings.weatherMode = 'random'; G.weather = 'hot'; G.W = W.hot;
       G.data.wx = { cur: 'hot', next: 'clear', at: G.clock + 180 };
       const short = G.forecastWeather(1200), long = G.forecastWeather(7200), again = G.forecastWeather(7200);
       return { hot, snow, rain, short, long, again };
@@ -63,7 +63,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
     await page.evaluate(() => {
       const G = __game;
       Math.random = () => 0.99; // avoid a surprise closed-road event in this deterministic UI check
-      G.weather = 'clear'; G.W = WEATHER.clear; G.data.wx = { cur: 'clear', next: 'overcast', at: G.clock + 120 };
+      G.weather = 'clear'; G.W = __w.WEATHER.clear; G.data.wx = { cur: 'clear', next: 'overcast', at: G.clock + 120 };
       G.settings.weatherMode = 'random'; G.state = 'hub'; G.openJobs(); G.jobSel = 'go:mill'; G.hud.showJobs();
     });
     assert.match(await page.$eval('#oStart', e => e.textContent), /Plan route/, 'destination jobs explicitly invite route planning');

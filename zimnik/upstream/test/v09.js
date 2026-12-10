@@ -11,7 +11,7 @@ let fails = 0;
 const check = (name, ok, extra) => { if (!ok) fails++; console.log((ok ? 'ok   ' : 'FAIL ') + name + (extra !== undefined ? ' · ' + (typeof extra === 'string' ? extra : JSON.stringify(extra)) : '')); };
 (async () => {
   fs.rmSync(PROFILE, { recursive: true, force: true });
-  const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--use-gl=swiftshader'], userDataDir: PROFILE });
+  const b = await puppeteer.launch({ executablePath: process.env.CHROME_BIN || '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--use-gl=swiftshader'], userDataDir: PROFILE });
   const p = await b.newPage();
   await p.setViewport({ width: 844, height: 390, deviceScaleFactor: 2, isMobile: true, hasTouch: true, isLandscape: true });
   const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
@@ -116,4 +116,5 @@ const check = (name, ok, extra) => { if (!ok) fails++; console.log((ok ? 'ok   '
   console.log(errs.length ? 'ERRORS ' + [...new Set(errs)].join(' | ') : 'no errors');
   console.log(fails ? fails + ' FAILED' : 'all passed');
   await b.close();
+  if (fails) process.exitCode = 1;
 })();
