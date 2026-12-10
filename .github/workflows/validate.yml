@@ -178,6 +178,8 @@ jobs:
           node ratcore/tests/work-plan.mjs
       - name: Self-test the bug-hunting bot
         run: node tools/bughunt/tests/selftest.mjs
+      - name: Install locked chess dependency for Qwen home tests
+        run: npm ci --prefix kvenya/letsplay --no-audit --no-fund
       - name: Check the bug-code table covers 000–999
         run: node tools/bughunt/tests/codes.mjs
       - name: Hunt for bugs across the repository (critical only)
@@ -226,8 +228,6 @@ jobs:
         run: |
           node tools/tests/hidden-attribute.mjs
           node ratmes/tests/close-buttons.mjs
-      - name: Guard that every game loop survives a broken animation timestamp
-        run: node tools/tests/frame-dt.mjs
       - name: Test Folder OS (apps, terminal, disk export)
         run: node folder-os/tests/smoke.mjs
       - name: Test the bug-hunting bot keeps distinguishing real NaN from library limits

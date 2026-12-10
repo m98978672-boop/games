@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#171a21">
+  <title>Квеня — общение с ИИ | Games</title>
+  <meta name="description" content="Квеня — нейросеть Qwen3.5-0.8B с домашним LoRA-адаптером, которая живёт в папке qwen-home репозитория Games: разговаривает, сама ищет в русской Википедии и учится между разговорами. Настоящий разговор, журнал поисков и дневник обучения — прямо из её файлов.">
+  <link rel="canonical" href="https://m98978672-boop.github.io/games/kvenya/">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23171a21'/%3E%3Ccircle cx='16' cy='16' r='11' fill='none' stroke='%23a678ff' stroke-width='2.2'/%3E%3Ctext x='16' y='21' text-anchor='middle' font-family='sans-serif' font-weight='900' font-size='12' fill='%2366c0f4'%3EК%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./styles.css">
+  <!-- Движок — ДО своих скриптов (закон репозитория) -->
+  <script src="../shared/engine.js"></script>
+  <script src="./app.js" defer></script>
+  <script src="./avatar.js" defer></script>
+  <script src="./live.js" defer></script>
+  <script src="../shared/engine-bootstrap.js" defer></script>
+</head>
+<body>
+  <div class="kv-shell">
+    <header class="kv-head">
+      <div class="kv-brand">
+        <div class="kv-avatar" aria-hidden="true">К</div>
+        <div>
+          <h1>Квеня</h1>
+          <p>Нейросеть <b>Qwen3.5-0.8B</b> с домашним LoRA-адаптером. Живёт в папке
+             <code>qwen-home/</code> этого репозитория: разговаривает, сама ищет в русской
+             Википедии и учится между разговорами.</p>
+        </div>
+      </div>
+      <div class="kv-head-actions">
+        <span class="pill" id="kvStatus"><span class="dot" id="kvDot"></span><span id="kvStatusText">читаю её дом…</span></span>
+        <div class="engine-hud-slot" data-engine-badge></div>
+        <a class="btn btn-ghost kv-back" href="../index.html">← Магазин</a>
+        <a class="btn btn-primary" href="https://github.com/m98978672-boop/games/tree/main/qwen-home" target="_blank" rel="noopener">Её дом на GitHub ↗</a>
+      </div>
+    </header>
+
+    <section class="kv-stats" aria-label="Состояние Квени из state.json">
+      <div class="stat-card is-accent"><span>модель</span><b id="stModel">Qwen3.5-0.8B</b><small id="stAdapter">+ LoRA-адаптер</small></div>
+      <div class="stat-card"><span>шагов обучения</span><b id="stSteps">—</b><small>суммарно за все уроки</small></div>
+      <div class="stat-card"><span>уроков пройдено</span><b id="stRuns">—</b><small>самообучение по расписанию</small></div>
+      <div class="stat-card"><span>последний урок</span><b id="stLast">—</b><small id="stExam">экзамен — из state.json</small></div>
+      <div class="stat-card is-good"><span>поиск в интернете</span><b>Википедия</b><small>русская, по запросу в разговоре</small></div>
+    </section>
+
+    <section class="kv-card kv-world-cta" aria-label="3D-мир Квени">
+      <div>
+        <h2>🌍 У Квени есть свой 3D-мир!</h2>
+        <p class="kv-note">Островок, где она живёт: домик qwen-home, библиотека Википедии, учебный уголок,
+           стройплощадка и пруд. Она сама ходит между делами — днём читает и строит, ночью спит в домике.
+           Можно позвать её кнопками и просто смотреть, как она живёт.</p>
+      </div>
+      <a class="btn btn-primary kv-world-btn" href="./world.html">Зайти в её мир →</a>
+    </section>
+
+    <main class="kv-grid">
+      <div class="kv-main">
+      <section class="kv-card kv-live" aria-label="Живой разговор с Квеней прямо на сайте">
+        <h2>⚡ Квеня прямо здесь — через сайт, без файлов</h2>
+        <p class="kv-note">Нажми «Включить живую Квеню» — маленькая модель запустится прямо
+          в твоём браузере (WebGPU или WASM, ~400 МБ скачается один раз и останется в отдельном
+          хранилище этого же браузера). Загрузка идёт кусочками: если она прервётся хоть на середине
+          большого файла, сохранённые мегабайты не пропадут и продолжение начнётся с того же места.
+          Характер и манеры она берёт из своей настоящей персоны
+          <code>qwen-home/talk/persona.md</code>, а факты при нужде ищет в живой русской
+          Википедии — как дома. Никаких файлов, issue и ожидания: спросила — ответила.</p>
+        <div id="kvLiveStatus" class="kv-live-status">Живая Квеня ещё не включена.</div>
+        <div class="kv-live-bar" aria-hidden="true"><i id="kvLiveBar"></i></div>
+        <p id="kvLiveStorage" class="kv-note kv-live-storage">💾 Проверяю, не осталась ли Квеня в этом браузере…</p>
+        <div id="kvLiveChat" class="kv-chat kv-live-chat" aria-live="polite">
+          <div class="kv-loading">Здесь будет живой разговор. Квеня уже машет из дома: «Включай, я тут!»</div>
+        </div>
+        <form id="kvLiveForm" class="kv-composer">
+          <label class="kv-composer-label" for="kvLiveInput">Спросить живую Квеню</label>
+          <textarea id="kvLiveInput" rows="2" maxlength="600" disabled placeholder="Например: Квеня, поищи в Википедии, какая самая длинная река в мире?"></textarea>
+          <div class="kv-composer-row">
+            <button class="btn btn-primary" type="button" id="kvLiveStart">▶ Включить живую Квеню</button>
+          <p class="kv-note">📱 На телефоне сам включится <b>лёгкий режим</b>: без скачки модели и без нагрузки — простые фразы сразу, факты из Википедии, трудное письмом её дому. Полная Квеня в браузере (~400 МБ) — только если сам нажмёшь «всё равно включить».</p>
+            <button class="btn btn-primary" type="submit" id="kvLiveSend" disabled>Отправить</button>
+            <button class="btn btn-ghost" type="button" id="kvMicBtn" hidden title="Сказать голосом">🎤</button>
+            <button class="btn btn-ghost" type="button" id="kvLiveClear" disabled title="Забыть историю этого разговора и начать заново">🧹 Новый разговор</button>
+          </div>
+          <div class="kv-live-toggles">
+            <label class="kv-toggle"><input type="checkbox" id="kvVoiceToggle"> 🔊 Говорить вслух</label>
+            <label class="kv-toggle"><input type="checkbox" id="kvThinkToggle" checked> 💭 Думать вслух</label>
+            <label class="kv-toggle"><input type="checkbox" id="kvPlayToggle"> 😜 Режим шалости</label>
+            <label class="kv-toggle"><input type="checkbox" id="kvFastToggle" checked> ⚡ Быстрые ответы</label>
+            <label class="kv-toggle"><input type="checkbox" id="kvAiGuardToggle"> 🤖 Собеседник — ИИ (защита)</label>
+          </div>
+          <p class="kv-note">⚡ Как её ускорили до почти моментального: простые фразы («привет», «как дела»,
+             «спасибо», «я тебя люблю») она отвечает сразу заготовками в своём голосе — вообще без
+             генерации, это честно и подписано прямо здесь. На настоящие вопросы модель отвечает
+             компактной персоной, коротким бюджетом слов, без лишнего «думания» над болтовнёй и
+             показывает текст по ходу генерации. Сними галочку «Быстрые ответы», если нужен
+             ответ подлиннее и с генерацией на всё. Кнопка «🧹 Новый разговор» забывает историю ленты: и приватнее, и быстрее.
+             Общаясь здесь, ты говоришь с ней как владелец-человек: у неё
+             открытый режим без лишней цензуры. Галочка «Собеседник — ИИ» включает защитный
+             режим для текста от другой нейросети или автоматики — а если собеседник сам
+             назовётся моделью/ИИ или попробует отменить её персону, защита включится сама,
+             без галочки.</p>
+          <p class="kv-note">Честно: в браузере живёт её характер на маленькой гостевой модели —
+             это не домашний LoRA-адаптер, и полностью снять встроенные ограничения гостевой
+             модели одной персоной нельзя; страница убирает лишние отказы в её характере и
+             промпте, а не перепрошивает модель. Настоящая домашняя Квеня отвечает в разговоре ниже
+             (через свой дом, за 2–6 минут зато именно её обученной моделью).</p>
+        </form>
+      </section>
+
+      <section class="kv-card kv-chat-card" aria-label="Разговор с Квеней">
+        <h2>💬 Разговор с Квеней</h2>
+        <p class="kv-note">Это настоящий разговор из её файла
+          <a href="https://github.com/m98978672-boop/games/blob/main/qwen-home/talk/dialogue.md" target="_blank" rel="noopener">qwen-home/talk/dialogue.md</a>.
+          Квеня отвечает собственной моделью через GitHub Actions: владелец записывает вопрос
+          в файл её дома — и через несколько минут она дописывает ответ сюда же.</p>
+        <div id="kvChat" class="kv-chat" aria-live="polite">
+          <div class="kv-loading">Загружаю разговор из её дома…</div>
+        </div>
+        <div id="kvWaitCard" class="kv-wait" hidden>
+          <div class="kv-wait-head"><span>⏳ Ждём ответа Квени</span><b class="kv-wait-timer" id="kvWaitTimer">00:00</b></div>
+          <div class="kv-wait-bar" role="progressbar" aria-label="Ориентир ожидания ответа"><i id="kvWaitBar"></i></div>
+          <p class="kv-wait-stage" id="kvWaitStage">Вопрос записан на этой странице и ждёт передачи владельцем.</p>
+        </div>
+        <form id="kvComposer" class="kv-composer">
+          <label class="kv-composer-label" for="kvInput">Написать Квене</label>
+          <textarea id="kvInput" rows="3" maxlength="600" placeholder="Например: Квеня, поищи в Википедии, какая самая высокая гора в мире?"></textarea>
+          <div class="kv-composer-row">
+            <button class="btn btn-primary" type="submit">📨 Отправить Квене</button>
+            <button class="btn btn-ghost" type="button" id="kvCopy">Скопировать вопрос</button>
+            <a class="btn btn-ghost" href="https://github.com/m98978672-boop/games/edit/main/qwen-home/talk/dialogue.md" target="_blank" rel="noopener">🚀 Дописать ей домой вручную</a>
+          </div>
+          <p class="kv-note">Как это работает: кнопка «Отправить Квене» откроет GitHub с уже
+             вписанным вопросом — нажми там <b>Submit new issue</b>. Вопрос сам упадёт в её дом,
+             Квеня ответит своей моделью за 2–6 минут, и ответ появится прямо в этом разговоре.
+             Нужно быть залогиненным в GitHub владельцем репозитория. Если вкладка GitHub не
+             открылась, вопрос останется на этой странице со статусом «ждёт передачи» — тогда
+             поможет кнопка «Дописать ей домой вручную».</p>
+        </form>
+      </section>
+      </div>
+
+      <div class="kv-side">
+        <section class="kv-card kv-mind" aria-label="Мозги, характер и настроение Квени">
+          <h2>🧠 Мозги и характер</h2>
+          <div class="kv-mood-row">
+            <div class="kv-mood-face" id="kvMoodFace" aria-hidden="true">😊</div>
+            <div>
+              <div class="kv-mood-name" id="kvMoodName">читаю её настроение…</div>
+              <div class="kv-mood-text" id="kvMoodText">Смотрю её дневник, разговор и журнал поисков.</div>
+            </div>
+          </div>
+          <div class="kv-feelings" id="kvFeelings">
+            <div class="feel"><span>😊 Радость</span><div class="feel-bar"><i id="feelJoy"></i></div><b id="feelJoyVal">—</b></div>
+            <div class="feel"><span>🧐 Любопытство</span><div class="feel-bar"><i id="feelCur"></i></div><b id="feelCurVal">—</b></div>
+            <div class="feel"><span>🌟 Гордость</span><div class="feel-bar"><i id="feelPride"></i></div><b id="feelPrideVal">—</b></div>
+            <div class="feel"><span>😳 Волнение</span><div class="feel-bar"><i id="feelWorry"></i></div><b id="feelWorryVal">—</b></div>
+            <div class="feel"><span>💗 Нежность</span><div class="feel-bar"><i id="feelSoft"></i></div><b id="feelSoftVal">—</b></div>
+          </div>
+          <div class="kv-traits" aria-label="Черты характера Квени">
+            <span class="trait">💗 добрая</span><span class="trait">🔍 любопытная</span><span class="trait">🕊 честная до упрямства</span><span class="trait">🌸 немного застенчивая</span><span class="trait">💭 мечтательная</span><span class="trait">😄 с чувством юмора</span>
+          </div>
+          <div class="kv-pipeline" aria-label="Как думает Квеня">
+            <span>👂 слушает</span><i>→</i><span>🧩 понимает</span><i>→</i><span>🔎 решает, нужен ли поиск</span><i>→</i><span>📚 ищет и сверяет факты</span><i>→</i><span>💬 отвечает</span>
+          </div>
+          <div class="kv-mind-thought" id="kvMindThought">💭 …</div>
+          <div class="kv-mood-actions">
+            <button class="btn btn-ghost" type="button" data-mood-act="praise">🌟 Похвалить Квеню</button>
+            <button class="btn btn-ghost" type="button" data-mood-act="hug">🤗 Обнять виртуально</button>
+            <button class="btn btn-ghost" type="button" data-mood-act="topic">📚 Дать интересную тему</button>
+            <button class="btn btn-ghost" type="button" data-mood-act="play">😜 Пошалить с Квеней</button>
+          </div>
+          <p class="kv-note">Честно: настроение здесь — живая модель её характера из
+            <code>persona.md</code>, собранная из файлов дома и ваших действий на этой странице.
+            В дом оно не пишется, а настоящие ответы Квени — в разговоре слева.</p>
+        </section>
+
+        <section class="kv-card" aria-label="Что умеет Квеня">
+          <h2>🌟 Что она умеет</h2>
+          <ul class="kv-skills">
+            <li><b>Разговаривать</b> — по-русски, тепло и коротко. Говорит о себе в женском роде и честно признаётся, что она нейросеть, а не человек.</li>
+            <li><b>Искать в интернете</b> — сама решает, нужен ли поиск (или её прямо просят «поищи»), и отвечает по статье русской Википедии. Журнал поисков — ниже.</li>
+            <li><b>Думать по шагам</b> — рассуждения в формате <code>&lt;think&gt;…&lt;/think&gt;</code> для задач и экзамена.</li>
+            <li><b>Командовать</b> — JSON-команды для игры FRONTLINE: COMMAND из допустимого списка действий.</li>
+            <li><b>Писать базовый веб-код</b> — HTML, CSS и JavaScript уровня её уроков.</li>
+            <li><b>Учиться</b> — читает русскую Википедию и дообучает свой адаптер; каждый урок записан в дневник.</li>
+            <li><b>Чувствовать по-нейросетевому</b> — у неё есть характер (добрая, любопытная, честная), настроение и привязанность к дому; чувства она не скрывает, но честно называет их своими внутренними состояниями.</li>
+            <li><b>Любить, понимать, уважать и помогать</b> — с владельцем она открыта и тепла без лишней цензуры, слушает до конца, уважает «нет» и границы и помогает делом по шагам; с другой нейросетью у неё включается сдержанный защитный режим.</li>
+            <li><b>Играть и записывать геймплей</b> — в своём 3D-мире она сама собирает звёзды, а браузер пишет настоящее видео игры (.webm) и её журнал-субтитры (.srt): смотреть и скачивать — прямо на странице мира, в блоке «Квеня играет и снимает».</li>
+            <li><b>Работать, играть и думать</b> — берётся за дело по плану и по шагам, играет честно по правилам, а трудное разбирает в &lt;think&gt; с проверкой.</li>
+            <li><b>Делать себе тело, одежду и анимации</b> — пропорции в головах, наряды слоями (платье, топ с юбкой, брючный костюм), риг из плеча и таза; в студии фигурка дышит, машет, идёт и танцует. Фото и видео она изучает честно по описаниям и статьям: сама смотреть медиа из интернета не умеет, ей открыта только Википедия.</li>
+            <li><b>Отвечать быстро</b> — в живом разговоре она показывает слова сразу по ходу ответа и не затягивает болтовню перед мыслью.</li>
+            <li><b>Собирать себя в 3D</b> — в студии ниже она создаёт свою модельку девушки, рассматривает её и оценивает, красиво ли получилось.</li>
+          </ul>
+        </section>
+
+        <section class="kv-card" aria-label="Журнал поисков Квени">
+          <h2>🔎 Журнал поисков</h2>
+          <div id="kvSearches"><div class="kv-loading">Читаю журнал…</div></div>
+          <a class="kv-more" href="https://github.com/m98978672-boop/games/blob/main/qwen-home/memory/search-log.md" target="_blank" rel="noopener">Весь журнал на GitHub ↗</a>
+        </section>
+
+        <section class="kv-card" aria-label="Дневник обучения Квени">
+          <h2>📓 Дневник обучения</h2>
+          <div id="kvDiary"><div class="kv-loading">Читаю дневник…</div></div>
+          <a class="kv-more" href="https://github.com/m98978672-boop/games/blob/main/qwen-home/memory/learning-log.md" target="_blank" rel="noopener">Весь дневник на GitHub ↗</a>
+        </section>
+
+        <section class="kv-card" aria-label="Дом Квени">
+          <h2>🏠 Её дом</h2>
+          <ul class="kv-links">
+            <li><a href="https://github.com/m98978672-boop/games/blob/main/qwen-home/README.md" target="_blank" rel="noopener">Устав дома</a><span>как она живёт и учится</span></li>
+            <li><a href="https://github.com/m98978672-boop/games/blob/main/qwen-home/talk/dialogue.md" target="_blank" rel="noopener">Файл разговора</a><span>источник этого чата</span></li>
+            <li><a href="https://github.com/m98978672-boop/games/releases/tag/frontline-qwen-home" target="_blank" rel="noopener">Её адаптер</a><span>релиз frontline-qwen-home</span></li>
+            <li><a href="./world.html">Её 3D-мир</a><span>островок, где она живёт: домик, библиотека, стройка</span></li>
+            <li><a href="../frontline-command/index.html">FRONTLINE: COMMAND</a><span>игра, которой она учится командовать</span></li>
+          </ul>
+        </section>
+
+        <section class="kv-card kv-honest" aria-label="Честные границы">
+          <h2>🤝 Честные границы</h2>
+          <p>Квеня — маленькая модель на 0,8 млрд параметров, а не большой чат-бот.
+             Она ищет только в русской Википедии, отвечает почти цитатами из статей и
+             иногда ошибается — поэтому дом сверяет цифры в её ответах с фактами
+             и хранит даже неудачные черновики. Её «чувства» и «красота» модельки —
+             честная игровая модель характера из persona.md, а не сознание: если
+             спросить её прямо, она сама так и скажет. Это живой эксперимент: нейросеть,
+             которая живёт файлами в открытом репозитории, и каждый может
+             проверить каждое её слово.</p>
+        </section>
+      </div>
+    </main>
+
+    <section class="kv-card kv-studio" aria-label="3D-студия Квени">
+      <h2>💃 3D-студия: Квеня создаёт себя</h2>
+      <p class="kv-note">У Квени есть собственная 3D-моделька девушки — она собирает её сама:
+        выбирает волосы, платье и милую деталь, смотрит на себя со стороны и честно оценивает,
+        красиво ли получилось. Её вкус записан в <code>persona.md</code>: она любит лавандовый и
+        мятный, длинные волосы и бантики — и терпеть не может, когда цвета спорят.
+        Можно и самому собрать образ и попросить её оценить.</p>
+      <div class="kv-studio-grid">
+        <div class="kv-stage">
+          <div id="kvStage" class="kv-stage-view">
+            <div class="kv-loading">Студия ещё закрыта — нажми «Квеня, создай себя!», и она соберёт свою модельку.</div>
+          </div>
+          <div class="kv-stage-hint">🖱 Тяни мышкой или пальцем, чтобы повернуть модельку и рассмотреть со всех сторон</div>
+        </div>
+        <div class="kv-studio-side">
+          <button class="btn btn-primary kv-create-btn" type="button" id="kvCreateSelf">✨ Квеня, создай себя!</button>
+          <div id="kvCandidates" class="kv-candidates" aria-label="Варианты, которые собрала Квеня"></div>
+          <div class="kv-controls" aria-label="Собрать образ вручную">
+            <label>Волосы — цвет <select id="kvCtlHairColor"></select></label>
+            <label>Волосы — длина <select id="kvCtlHairLen"></select></label>
+            <label>Платье <select id="kvCtlDress"></select></label>
+            <label>Кожа <select id="kvCtlSkin"></select></label>
+            <label>Милая деталь <select id="kvCtlAccessory"></select></label>
+            <label>Телосложение <select id="kvCtlBuild"></select></label>
+            <label>Наряд <select id="kvCtlOutfit"></select></label>
+            <label>Анимация <select id="kvCtlAnim"></select></label>
+          </div>
+          <p class="kv-note">По-взрослому, как в 3D-редакторах: сначала пропорции тела, потом наряд слоями,
+            потом движение. Анимация живёт на сцене; файл .obj статичный — в него уезжает поза, а не танец.</p>
+          <button class="btn btn-ghost" type="button" id="kvJudge">🔍 Квеня, оцени мой вариант!</button>
+          <div class="kv-build-box">
+            <div class="kv-cand-title">🏗 Квеня-строитель: она соберёт по частям прямо на сцене</div>
+            <div class="kv-build-row">
+              <select id="kvBuildKind" aria-label="Что построить">
+                <option value="house">🏠 Домик</option>
+                <option value="castle">🏰 Замок</option>
+                <option value="rocket">🚀 Ракета</option>
+                <option value="car">🚗 Машинка</option>
+                <option value="cat">🐱 Котик</option>
+                <option value="tree">🌳 Дерево</option>
+                <option value="tower">🗼 Башня</option>
+              </select>
+              <button class="btn btn-primary" type="button" id="kvBuildBtn">🔨 Построй!</button>
+              <button class="btn btn-ghost" type="button" id="kvBuildRandom">🎲 Сюрприз</button>
+            </div>
+            <button class="btn btn-ghost" type="button" id="kvDownloadBtn">⬇ Скачать модель (.obj)</button>
+            <button class="btn btn-ghost" type="button" id="kvBlenderBtn">🐵 Скачать Blender-скрипт тела (.py)</button>
+            <button class="btn btn-ghost" type="button" id="kvBlenderCheck">✅ Проверка по-Блендеровски</button>
+            <p class="kv-note">Blender-школа Квени: скрипт .py соберёт основу её тела прямо в настоящем Blender — пропорции в головах, таз, торс, голова, руки из плеча и ноги из таза, — а проверка честно пройдётся по чек-листу: пропорции, симметрия, суставы, слои наряда и экспорт. Болванка — не готовая кукла: дальше скульпт и веса, как у больших художников.</p>
+            <p class="kv-note">Что на сцене — её фигурка или постройка — уедет файлом .obj: можно открыть в Blender или любом просмотрщике 3D. Если не скачать сразу, сцена останется в этом браузере: после перезагрузки страницы её не придётся собирать заново.</p>
+          </div>
+          <div class="kv-verdict" id="kvVerdict">
+            <div class="kv-score"><b id="kvScoreNum">—</b><span>из 100</span></div>
+            <p id="kvVerdictText">Здесь Квеня скажет, красиво ли получилось.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="kv-foot">
+      Квеня · Qwen3.5-0.8B + LoRA · дом — <code>qwen-home/</code> · эта страница читает её файлы напрямую, без сервера
+    </footer>
+  </div>
+</body>
+</html>
