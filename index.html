@@ -22,7 +22,8 @@
       <div class="side-label">МЕНЮ</div>
       <nav class="side-nav" aria-label="Разделы каталога">
         <a class="side-link active" href="#home" data-view="home"><span class="nav-icon">⌂</span>Главная</a>
-        <a class="side-link" href="#discover" data-view="all"><span class="nav-icon">◈</span>Все игры</a>
+        <a class="side-link" href="#store" data-view="store"><span class="nav-icon">◈</span>Магазин</a>
+        <a class="side-link" href="#library" data-view="library"><span class="nav-icon">▤</span>Библиотека</a>
         <a class="side-link" href="#favorites" data-view="favorites"><span class="nav-icon">♡</span>Избранное <span class="nav-count" id="favoriteCount">0</span></a>
         <a class="side-link" href="#community" data-portal-tab="chat"><span class="nav-icon">◉</span>Сообщество</a>
         <a class="side-link" href="#telegram" data-action="share"><span class="nav-icon telegram-icon">➤</span>В Telegram</a>
@@ -55,6 +56,7 @@
       </header>
 
       <div class="page-wrap">
+        <div id="storeView">
         <section class="hero" aria-labelledby="heroTitle">
           <div class="hero-copy">
             <div class="hero-kicker"><span class="live-dot"></span> ТВОЯ ИГРОВАЯ ВСЕЛЕННАЯ <span class="hero-kicker-line"></span></div>
@@ -86,7 +88,7 @@
         <section class="catalog-section" id="discover" aria-labelledby="catalogTitle">
           <div class="section-heading">
             <div><div class="section-eyebrow">ТВОЙ СЛЕДУЮЩИЙ МИР</div><h2 id="catalogTitle">Игры для тебя <span class="heading-spark">✳</span></h2><p id="catalogSubtitle">Популярные игры, в которые можно играть прямо сейчас.</p></div>
-            <a href="#discover" class="see-all" data-view="all">Весь каталог <span>→</span></a>
+            <a href="#store" class="see-all" data-view="store">Весь магазин <span>→</span></a>
           </div>
           <div class="catalog-tools">
             <div class="filter-pills" id="filterPills" role="group" aria-label="Фильтр по жанру"></div>
@@ -99,6 +101,23 @@
         <section class="creator-banner" aria-label="Добавить игру в каталог">
           <div class="creator-icon">✦</div><div><span class="section-eyebrow">ДЛЯ СОЗДАТЕЛЕЙ</span><h2>Твоя игра — следующий мир?</h2><p>PLAYVERSE создан для веб-игр и Telegram Mini Apps. Каталог пополняется новыми проектами.</p></div>
           <a class="button button-dark" href="https://github.com/m98978672-boop/games" target="_blank" rel="noopener">Предложить игру <span>↗</span></a>
+        </section>
+
+        </div>
+
+        <section id="libraryView" class="library-view" hidden aria-label="Ваша библиотека">
+          <aside class="library-sidebar" aria-label="Список ваших игр">
+            <div class="library-side-head">
+              <div class="section-eyebrow">БИБЛИОТЕКА</div>
+              <h2>Ваши игры</h2>
+              <p class="library-side-sub">Всё, что стоит на полках PLAYVERSE, уже в вашей библиотеке — выбирайте и запускайте.</p>
+            </div>
+            <label class="library-filter" for="librarySearch"><span aria-hidden="true">⌕</span><input id="librarySearch" type="search" placeholder="Фильтр библиотеки…" autocomplete="off" spellcheck="false"></label>
+            <ul class="library-list" id="libraryList" aria-live="polite"></ul>
+            <p id="libraryEmptyNote" class="library-empty-note" hidden>Ничего не нашлось. Попробуйте другое название.</p>
+            <div class="library-side-foot"><span class="online-dot"></span><span id="libraryCount">0</span>&nbsp;игр в библиотеке</div>
+          </aside>
+          <div class="library-detail" id="libraryDetail"></div>
         </section>
 
         <footer class="page-footer"><a class="footer-brand" href="#home">PLAYVERSE<span>®</span></a><span>Играй где угодно. Создавай что угодно.</span><div><a href="ratmes/">Сообщество</a><a href="https://github.com/m98978672-boop/games" target="_blank" rel="noopener">О проекте ↗</a></div></footer>

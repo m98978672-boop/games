@@ -12,3 +12,44 @@
 @media(max-width:760px){:root{--sidebar:0px}.sidebar{inset:auto 0 0;width:100%;height:66px;padding:5px 10px calc(5px + env(safe-area-inset-bottom));border-top:1px solid #e8e8e3;border-right:0;background:rgba(255,255,255,.96);backdrop-filter:blur(15px)}.brand,.side-label,.genre-nav,.telegram-card,.side-foot,.sidebar-spacer{display:none}.side-nav{height:100%;display:grid;grid-template-columns:repeat(5,1fr);gap:2px}.side-link{height:100%;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:3px;padding:3px 2px;border-radius:9px;font-size:9px}.side-link.active{background:#f1f6e5}.side-link .nav-icon{font-size:17px}.nav-count{display:none}.main-content{margin-left:0;padding-bottom:calc(68px + env(safe-area-inset-bottom))}.topbar{height:62px;padding:0 16px;gap:10px}.breadcrumb{display:none}.mobile-brand{display:flex;align-items:center;gap:7px;font-family:'Space Grotesk',sans-serif;font-size:14px;font-weight:700;letter-spacing:-.5px;white-space:nowrap}.mobile-brand .brand-symbol{display:grid;place-items:center;width:27px;height:27px;border-radius:8px;background:#17171a;color:var(--lime);font-size:13px}.topbar-actions{gap:9px}.search-box{width:min(38vw,190px);height:34px;padding:0 8px;gap:5px}.search-box input{font-size:10px}.search-box kbd{display:none}.telegram-share{padding:0}.telegram-share span{width:29px;height:29px}.user-chip{gap:0;padding-left:9px}.user-avatar{width:29px;height:29px}.user-name{display:none}.page-wrap{padding:0 16px}.hero{grid-template-columns:1fr;gap:18px;min-height:0;padding:30px 0 19px}.hero-copy{padding:0}.hero h1{margin:15px 0 11px;font-size:clamp(45px,12vw,64px);letter-spacing:-3.5px}.hero-copy>p{font-size:12px;max-width:470px}.hero-buttons{margin:18px 0 14px}.button{min-height:40px;padding:0 13px;font-size:10px}.hero-footnote{font-size:8px;gap:7px}.hero-art{min-height:300px}.art-content{left:23px;bottom:27px}.art-content h2{font-size:48px}.quick-stats{display:grid;grid-template-columns:1fr 1fr;gap:13px 9px;min-height:auto;margin:0 0 30px;padding:14px}.stat-item{gap:8px}.stat-icon{width:30px;height:30px;border-radius:9px;font-size:14px}.stat-item b{font-size:9px}.stat-item small{font-size:8px}.stat-note{grid-column:1/-1;margin:1px 0 0;padding-top:10px;border-top:1px solid #f0f0ed;font-size:9px}.catalog-section{padding-bottom:30px}.section-heading{align-items:flex-end;margin-bottom:15px}.section-heading h2{font-size:23px}.section-heading p{max-width:250px;font-size:10px;line-height:1.5}.see-all{gap:5px;font-size:9px;white-space:nowrap}.catalog-tools{display:block;margin-bottom:13px}.filter-pills{flex-wrap:nowrap;overflow-x:auto;padding-bottom:7px;scrollbar-width:none}.filter-pills::-webkit-scrollbar{display:none}.filter-pill{flex:none;min-height:30px;padding:0 10px;font-size:8px}.sort-wrap{justify-content:flex-end;margin-top:6px}.sort-wrap select{padding:7px 20px 7px 8px}.game-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.game-cover{aspect-ratio:1.23}.game-type{top:7px;left:7px;padding:6px;font-size:6px;letter-spacing:.4px}.game-card-info{padding:10px 9px 9px}.game-title{font-size:12px}.game-subtitle{font-size:8px}.favorite-button{width:26px;height:26px;font-size:15px}.game-card-bottom{margin-top:10px;padding-top:8px}.genre-tag{max-width:95px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:7px}.play-button{gap:7px;padding:7px 8px;font-size:8px}.cover-arrow{display:none}.creator-banner{align-items:flex-start;flex-wrap:wrap;gap:11px;margin-bottom:20px;padding:16px}.creator-icon{width:35px;height:35px;border-radius:10px;font-size:18px}.creator-banner>div:nth-child(2){flex:1;min-width:180px}.creator-banner h2{font-size:15px}.creator-banner p{font-size:9px;line-height:1.5}.button-dark{margin-left:46px;min-height:34px}.page-footer{flex-wrap:wrap;gap:8px;padding:12px 0 5px;font-size:8px}.page-footer>span{order:3;width:100%}.page-footer>div{gap:12px}.toast{right:12px;bottom:calc(78px + env(safe-area-inset-bottom))}}
 @media(max-width:390px){.topbar{padding:0 11px}.mobile-brand{font-size:12px}.topbar-actions{gap:6px}.search-box{width:34vw}.telegram-share b{display:none}.user-chip{padding-left:6px}.hero-art{min-height:260px}.art-content h2{font-size:41px}.hero-footnote{font-size:7px}.game-card-bottom{align-items:flex-end}.play-button{gap:4px;padding:7px 6px}.game-subtitle{min-height:20px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+/* ── Магазин / Библиотека (Steam-подобные виды) ───────────── */
+.library-view{padding:26px 0 46px;display:grid;grid-template-columns:minmax(260px,340px) 1fr;gap:20px;align-items:start}
+.library-view[hidden]{display:none}
+#storeView[hidden]{display:none}
+.library-sidebar{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:18px 16px;position:sticky;top:92px}
+.library-side-head h2{font-family:'Space Grotesk',sans-serif;font-size:24px;letter-spacing:-.8px;margin:6px 0 4px}
+.library-side-sub{color:var(--muted);font-size:11px;line-height:1.55;margin:0 0 12px}
+.library-filter{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:#fbfbf9;border-radius:11px;padding:10px 11px;color:#a3a3a6;margin-bottom:10px}
+.library-filter input{border:0;outline:0;background:transparent;width:100%;font-size:12px;color:var(--ink)}
+.library-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:52vh;overflow:auto}
+.library-item{width:100%;display:flex;align-items:center;gap:11px;border:1px solid transparent;background:#fbfbf9;border-radius:13px;padding:8px 9px;cursor:pointer;text-align:left;transition:border-color .16s,background .16s}
+.library-item:hover{border-color:#dcdcd6}
+.library-item.selected{border-color:#cfe6a8;background:#f4fbe4}
+.library-item-icon{display:grid;place-items:center;width:44px;height:44px;border-radius:11px;background:#f0f0ec;font-size:21px;flex:none}
+.library-item-text{min-width:0;flex:1}
+.library-item-title{display:block;font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.library-item-genre{display:block;color:#9a9aa0;font-size:9px;margin-top:2px}
+.library-item-caret{color:#b9b9bd;font-size:15px}
+.library-item.selected .library-item-caret{color:#6d9414}
+.library-empty-note{color:#9a9aa0;font-size:11px;text-align:center;border:1px dashed var(--line);border-radius:12px;padding:14px 10px;margin:8px 0 0}
+.library-empty-note[hidden]{display:none}
+.library-side-foot{display:flex;align-items:center;gap:7px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line);color:#9a9a9f;font-size:10px;font-weight:700;letter-spacing:.4px}
+.library-detail{min-width:0}
+.library-hero{position:relative;min-height:300px;border-radius:var(--radius);overflow:hidden;background:#24242a center/cover no-repeat;display:flex;align-items:flex-end;border:1px solid #1c1c20}
+.library-hero-copy{position:relative;padding:26px;max-width:480px;color:#fff}
+.art-kicker{color:#d1f88a;font-size:9px;font-weight:800;letter-spacing:1.6px}
+.library-hero-copy h2{font-family:'Space Grotesk',sans-serif;font-size:clamp(30px,4vw,46px);letter-spacing:-1.6px;margin:10px 0 6px;color:#fff}
+.library-hero-copy p{color:#d7d7d7;font-size:12px;margin:0 0 16px}
+.library-hero-actions{display:flex;gap:10px;flex-wrap:wrap}
+.button-big{min-height:46px;padding:0 20px;font-size:12px}
+.button-ghost{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.3);color:#fff;backdrop-filter:blur(6px)}
+.button-ghost:hover{background:rgba(255,255,255,.22)}
+.library-meta-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px;padding:12px 16px;background:#fff;border:1px solid var(--line);border-radius:14px}
+.library-meta{color:#8b8b91;font-size:10px}
+.library-pad{background:#fff;border:1px dashed var(--line);border-radius:var(--radius);text-align:center;padding:60px 24px}
+.library-pad-glyph{font-size:52px;opacity:.85}
+.library-pad h3{font-family:'Space Grotesk',sans-serif;margin:12px 0 6px}
+.library-pad p{color:var(--muted);font-size:12px;margin:0 0 16px}
+@media(max-width:960px){.library-view{grid-template-columns:1fr}.library-sidebar{position:static}.library-list{max-height:none}}
+@media(max-width:760px){.side-nav{grid-template-columns:repeat(6,1fr)}.side-link{font-size:8px}.library-view{padding:16px 16px 34px}.library-hero{min-height:230px}.library-hero-copy{padding:18px}.library-side-head h2{font-size:20px}}

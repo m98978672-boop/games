@@ -23,7 +23,7 @@ const GAME_COPY = {
   roxtown: { subtitle: 'Большой город · машины · экшен', label: 'ГОРОДСКОЙ ЭКШЕН', color: 'orange', icon: '🏙️' },
   zimnik: { subtitle: 'Снежные трассы · грузовики · доставка', label: 'ЗИМНИЙ СИМУЛЯТОР', color: 'ice', icon: '🚚' },
 };
-const state = { games: [], query: '', genre: 'all', view: 'all', sort: 'featured', favorites: readFavorites() };
+const state = { games: [], query: '', genre: 'all', view: 'home', sort: 'featured', favorites: readFavorites(), libraryQuery: '', librarySelected: null };
 const $ = (selector, root = document) => root.querySelector(selector);
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 
@@ -111,15 +111,77 @@ function renderGames() {
     : `${games.length} ${games.length === 1 ? 'игра' : games.length > 1 && games.length < 5 ? 'игры' : 'игр'} доступно в каталоге.`;
 }
 
+const VIEW_BREADCRUMB = { home: 'ГЛАВНАЯ', store: 'МАГАЗИН', favorites: 'ИЗБРАННОЕ', library: 'БИБЛИОТЕКА' };
 function renderNav() {
-  document.querySelectorAll('[data-view]').forEach(link => link.classList.toggle('active', link.dataset.view === state.view || (link.dataset.view === 'home' && state.view === 'all')));
-  const breadcrumb = state.view === 'favorites' ? 'ИЗБРАННОЕ' : state.genre === 'all' ? 'ГЛАВНАЯ' : 'КАТАЛОГ';
-  $('#breadcrumbTitle').textContent = breadcrumb;
+  document.querySelectorAll('[data-view]').forEach(link => link.classList.toggle('active', link.dataset.view === state.view));
+  $('#breadcrumbTitle').textContent = VIEW_BREADCRUMB[state.view] || (state.genre === 'all' ? 'МАГАЗИН' : 'КАТАЛОГ');
+}
+
+const libraryGames = () => {
+  const q = state.libraryQuery;
+  return state.games.filter(game => {
+    if (!q) return true;
+    const haystack = [game.title, game.genre, ...(game.tags || [])].join(' ').toLocaleLowerCase('ru');
+    return haystack.includes(q);
+  });
+};
+
+function renderLibrary() {
+  const games = libraryGames();
+  const list = $('#libraryList');
+  const note = $('#libraryEmptyNote');
+  $('#libraryCount').textContent = String(state.games.length);
+  note.hidden = games.length !== 0;
+  if (state.librarySelected && !games.some(g => g.id === state.librarySelected)) state.librarySelected = null;
+  if (!state.librarySelected && games.length) state.librarySelected = games[0].id;
+  list.innerHTML = games.map(game => {
+    const copy = GAME_COPY[game.id] || { icon: '🎮' };
+    const category = CATEGORY_LABELS[game.genre] || game.genre || 'Игра';
+    const selected = game.id === state.librarySelected;
+    return `<li><button class="library-item ${selected ? 'selected' : ''}" type="button" data-library-select="${esc(game.id)}" aria-pressed="${selected}"><span class="library-item-icon">${copy.icon}</span><span class="library-item-text"><span class="library-item-title">${esc(game.title)}</span><span class="library-item-genre">${esc(category)}</span></span><span class="library-item-caret" aria-hidden="true">→</span></button></li>`;
+  }).join('');
+  const detail = $('#libraryDetail');
+  const current = state.games.find(g => g.id === state.librarySelected);
+  if (!current && state.libraryQuery) {
+    detail.innerHTML = `<div class="library-pad"><div class="library-pad-glyph">⌕</div><h3>Ничего не нашлось</h3><p>По фильтру «${esc(state.libraryQuery)}» в библиотеке пусто.</p><button class="button button-outline" type="button" data-library-clear>Сбросить фильтр</button></div>`;
+    return;
+  }
+  if (!state.games.length) {
+    detail.innerHTML = `<div class="library-pad"><div class="library-pad-glyph">🎮</div><h3>В библиотеке пусто</h3><p>В каталоге пока нет игр — они появятся здесь автоматически.</p><button class="button button-lime" type="button" data-view="store">Открыть магазин <span>↗</span></button></div>`;
+    return;
+  }
+  if (!current) { detail.innerHTML = ''; return; }
+  const copy = GAME_COPY[current.id] || { subtitle: 'Открой этот игровой мир', label: 'БРАУЗЕРНАЯ ИГРА', icon: '🎮' };
+  const cover = safeUrl(current.cover);
+  const href = safeUrl(current.url);
+  const category = CATEGORY_LABELS[current.genre] || current.genre || 'Игра';
+  const liked = state.favorites.has(current.id);
+  detail.innerHTML = `
+    <div class="library-hero" ${cover ? `style="background-image:linear-gradient(100deg,rgba(23,23,26,.88),rgba(23,23,26,.35) 55%,transparent),url('${esc(cover)}')"` : ''}>
+      <div class="library-hero-copy">
+        <span class="art-kicker">${esc(copy.label)}</span>
+        <h2>${esc(current.title)}</h2>
+        <p>${esc(copy.subtitle)}</p>
+        <div class="library-hero-actions">
+          <a class="button button-lime button-big" href="${esc(href || '#store')}">Играть сейчас <span>→</span></a>
+          <button class="button button-ghost" type="button" data-fav="${esc(current.id)}" aria-pressed="${liked}">${liked ? '♥ В избранном' : '♡ В избранное'}</button>
+        </div>
+      </div>
+    </div>
+    <div class="library-meta-row">
+      <span class="genre-tag">${esc(category)}</span>
+      ${current.added ? `<span class="library-meta">В каталоге с ${esc(current.added)}</span>` : ''}
+      <span class="library-meta">Запускается в браузере, ничего устанавливать не нужно</span>
+    </div>`;
 }
 function render() {
+  const isLibrary = state.view === 'library';
+  $('#storeView').hidden = isLibrary;
+  $('#libraryView').hidden = !isLibrary;
   renderGenres();
   renderGames();
   renderNav();
+  renderLibrary();
   const heroFavorite = $('.hero-favorite');
   if (heroFavorite) {
     const liked = state.favorites.has('roxtown');
@@ -178,7 +240,7 @@ function syncTelegramApp() {
 
 $('#searchInput').addEventListener('input', event => { state.query = event.target.value.trim().toLocaleLowerCase('ru'); renderGames(); });
 $('#sortSelect').addEventListener('change', event => { state.sort = event.target.value; renderGames(); });
-$('#resetFilters').addEventListener('click', () => { state.query = ''; state.genre = 'all'; state.view = 'all'; $('#searchInput').value = ''; render(); });
+$('#resetFilters').addEventListener('click', () => { state.query = ''; state.genre = 'all'; state.view = 'store'; $('#searchInput').value = ''; render(); });
 document.addEventListener('click', event => {
   const community = event.target.closest('[data-portal-tab]');
   if (community) {
@@ -194,18 +256,24 @@ document.addEventListener('click', event => {
     state.favorites.has(id) ? state.favorites.delete(id) : state.favorites.add(id);
     saveFavorites(); render(); return;
   }
+  const libraryClear = event.target.closest('[data-library-clear]');
+  if (libraryClear) { state.libraryQuery = ''; $('#librarySearch').value = ''; renderLibrary(); return; }
+  const libraryItem = event.target.closest('[data-library-select]');
+  if (libraryItem) { state.librarySelected = libraryItem.dataset.librarySelect; renderLibrary(); return; }
   const genre = event.target.closest('[data-genre]');
-  if (genre) { state.genre = genre.dataset.genre; state.view = 'all'; render(); $('#discover').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+  if (genre) { state.genre = genre.dataset.genre; if (state.view === 'home' || state.view === 'library') state.view = 'store'; render(); $('#discover').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
   const viewLink = event.target.closest('[data-view]');
   if (viewLink) {
     event.preventDefault();
-    state.view = viewLink.dataset.view === 'favorites' ? 'favorites' : 'all';
-    if (state.view === 'all') state.genre = 'all';
+    const next = viewLink.dataset.view;
+    state.view = ['home', 'store', 'favorites', 'library'].includes(next) ? next : 'home';
     render();
-    if (viewLink.dataset.view === 'home') window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (state.view === 'home') window.scrollTo({ top: 0, behavior: 'smooth' });
+    else if (state.view === 'library') window.scrollTo({ top: 0, behavior: 'smooth' });
     else $('#discover').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 });
+$('#librarySearch').addEventListener('input', event => { state.libraryQuery = event.target.value.trim().toLocaleLowerCase('ru'); renderLibrary(); });
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape') closeCommunity();
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); $('#searchInput').focus(); }
