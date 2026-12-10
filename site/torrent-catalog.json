@@ -7,7 +7,7 @@
     "storefront": 22,
     "collection": 216,
     "files": 2352,
-    "totalBytes": 90428094,
+    "totalBytes": 90451478,
     "chunks": 543,
     "blockedFiles": 5
   },
@@ -7621,8 +7621,8 @@
       "play": "zimnik-game/index.html",
       "cover": "zimnik-game/cover.png",
       "dir": "zimnik-game",
-      "infoHash": "2f9e691fae719d04dfad710c08b9812dc35f261ac6883d39a4d53e81ef302ad0",
-      "totalSize": 2560142,
+      "infoHash": "dead92eaab0a4f6abc6b1f326cdbb5c0db6d31ceccadcf7010208f603b404a0b",
+      "totalSize": 2583526,
       "chunkSize": 262144,
       "chunkCount": 10,
       "fileCount": 2,
@@ -7634,8 +7634,8 @@
         },
         {
           "path": "index.html",
-          "size": 2553772,
-          "sha256": "55409b3c4edc98ebcb71070dca78cf6bbf924e4ea4d2915e61449d54d003ba30"
+          "size": 2577156,
+          "sha256": "33ffa1744148d3f088c139f922b6d3ba2f70e36690cbcae5e6c70426bd3968dc"
         }
       ],
       "blocked": [],

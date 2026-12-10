@@ -51,18 +51,21 @@ const store = {
 };
 // Zimnik's controls are designed for landscape. Keep portrait browsers upright
 // and show an orientation prompt instead of rotating the entire interface.
-const VIEW = { w: 800, h: 360, rot: false, portrait: false };
+// The 100×190 unit grid fits the HUD to the available viewport without distorting it.
+const UI_UNIT_HEIGHT = 100, UI_UNIT_WIDTH = 190;
+function uiUnit(w, h) { return Math.min(h / UI_UNIT_HEIGHT, w / UI_UNIT_WIDTH); }
+const VIEW = { w: 800, h: 360, u: 3.6, rot: false, portrait: false };
 function layoutView() {
   const vv = window.visualViewport;
   const iw = vv && vv.width > 0 ? vv.width : window.innerWidth;
   const ih = vv && vv.height > 0 ? vv.height : window.innerHeight;
   const portrait = ih > iw * 1.05;
-  VIEW.rot = false; VIEW.portrait = portrait; VIEW.w = iw; VIEW.h = ih;
+  VIEW.rot = false; VIEW.portrait = portrait; VIEW.w = iw; VIEW.h = ih; VIEW.u = uiUnit(iw, ih);
   const root = document.documentElement;
   if (root && root.style) {
     root.style.setProperty('--vw', (VIEW.w / 100).toFixed(3) + 'px');
     root.style.setProperty('--vh', (VIEW.h / 100).toFixed(3) + 'px');
-    root.style.setProperty('--u', Math.min(VIEW.h / 100, VIEW.w / 190).toFixed(3) + 'px');
+    root.style.setProperty('--u', VIEW.u.toFixed(3) + 'px');
   }
   const app = document.getElementById('app');
   if (app) {

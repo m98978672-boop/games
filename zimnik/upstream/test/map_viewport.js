@@ -47,7 +47,7 @@ const view = () => JSON.parse(vm.runInContext('JSON.stringify(VIEW)', ctx));
 const layout = () => vm.runInContext('layoutView()', ctx);
 
 layout();
-assert.deepEqual(view(), { w: 390, h: 844, rot: false, portrait: true }, 'portrait devices retain their upright viewport');
+assert.deepEqual(view(), { w: 390, h: 844, u: 390 / 190, rot: false, portrait: true }, 'portrait devices retain their upright viewport and use the width-fitted UI scale');
 assert.equal(app.style.width, '390px');
 assert.equal(app.style.height, '844px');
 assert.equal(app.style.transform, '', 'portrait app is not CSS-rotated');
@@ -99,7 +99,7 @@ viewState.height = 390;
 ctx.window.innerWidth = 844;
 ctx.window.innerHeight = 390;
 layout();
-assert.deepEqual(view(), { w: 844, h: 390, rot: false, portrait: false }, 'landscape devices use their native viewport');
+assert.deepEqual(view(), { w: 844, h: 390, u: 3.9, rot: false, portrait: false }, 'landscape devices use their native viewport and height-fitted UI scale');
 assert.equal(app.style.width, '844px');
 assert.equal(app.style.height, '390px');
 assert.equal(app.style.transform, '');
@@ -117,7 +117,19 @@ ctx.window.visualViewport = null;
 ctx.window.innerWidth = 390;
 ctx.window.innerHeight = 844;
 layout();
-assert.deepEqual(view(), { w: 390, h: 844, rot: false, portrait: true }, 'older browsers use the upright innerWidth/innerHeight fallback');
+assert.deepEqual(view(), { w: 390, h: 844, u: 390 / 190, rot: false, portrait: true }, 'older browsers use the upright innerWidth/innerHeight fallback and the same UI scale');
 assert.equal(notice.hidden, false);
 
-console.log('upright portrait and landscape viewport pass');
+for (const [w, h] of [[568, 320], [667, 375], [844, 390], [1024, 768], [1568, 704], [1920, 1080]]) {
+  ctx.window.innerWidth = w;
+  ctx.window.innerHeight = h;
+  layout();
+  const expectedUnit = Math.min(h / 100, w / 190);
+  assert.equal(view().u, expectedUnit, `${w}×${h} gets the smaller width/height fit scale`);
+  assert.equal(rootVars['--u'], expectedUnit.toFixed(3) + 'px', `${w}×${h} publishes the same unit to CSS`);
+  assert.equal(app.style.width, w + 'px');
+  assert.equal(app.style.height, h + 'px');
+  assert.equal(notice.hidden, true, `${w}×${h} landscape viewport keeps gameplay available`);
+}
+
+console.log('responsive UI units and upright portrait/landscape viewports pass');
