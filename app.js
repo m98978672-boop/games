@@ -1,29 +1,38 @@
-/* GAMES·HUB — витрина игр. Каталог и относительные ссылки на запуск живут в games.json. */
+/* GAMES·HUB — Магазин и Библиотека в стиле Steam.
+   Каталог живёт в games.json (сейчас пуст), избранное — в localStorage. */
 const CATEGORIES = [
-  { id: 'arcade',    name: 'Аркады',        icon: '🕹️' },
-  { id: 'racing',    name: 'Гонки и авто',  icon: '🏎️' },
-  { id: 'truck',     name: 'Грузовики',     icon: '🚚' },
-  { id: 'puzzle',    name: 'Головоломки',   icon: '🧩' },
-  { id: 'shooter',   name: 'Шутеры',        icon: '🎯' },
-  { id: 'strategy',  name: 'Стратегии',     icon: '♟️' },
-  { id: 'adventure', name: 'Приключения',   icon: '🗺️' },
-  { id: 'survival',  name: 'Выживание',     icon: '🔥' },
-  { id: 'sports',    name: 'Спорт',         icon: '⚽' },
-  { id: 'sandbox',   name: 'Песочницы',     icon: '🏗️' },
-  { id: 'horror',    name: 'Хоррор',        icon: '👻' },
-  { id: 'multiplayer', name: 'Мультиплеер', icon: '🌐' },
+  { id: 'arcade',      name: 'Аркады',         icon: '🕹️', hue: 190 },
+  { id: 'racing',      name: 'Гонки и авто',   icon: '🏎️', hue: 24  },
+  { id: 'truck',       name: 'Грузовики',      icon: '🚚', hue: 36  },
+  { id: 'puzzle',      name: 'Головоломки',    icon: '🧩', hue: 95  },
+  { id: 'shooter',     name: 'Шутеры',         icon: '🎯', hue: 0   },
+  { id: 'strategy',    name: 'Стратегии',      icon: '♟️', hue: 265 },
+  { id: 'adventure',   name: 'Приключения',    icon: '🗺️', hue: 140 },
+  { id: 'survival',    name: 'Выживание',      icon: '🔥', hue: 14  },
+  { id: 'sports',      name: 'Спорт',          icon: '⚽', hue: 115 },
+  { id: 'sandbox',     name: 'Песочницы',      icon: '🏗️', hue: 55  },
+  { id: 'horror',      name: 'Хоррор',         icon: '👻', hue: 280 },
+  { id: 'multiplayer', name: 'Мультиплеер',    icon: '🌐', hue: 210 },
 ];
+const GENRE_BY_ID = Object.fromEntries(CATEGORIES.map(c => [c.id, c]));
 
+const FAVS_KEY = 'games-hub:favs';
 const state = {
   games: [],
   query: '',
   genre: 'all',
   sort: 'name',
   favOnly: false,
-  favorites: new Set(JSON.parse(localStorage.getItem('games-hub:favs') || '[]')),
+  libraryQuery: '',
+  favorites: new Set(JSON.parse(localStorage.getItem(FAVS_KEY) || '[]')),
+  view: 'store',
 };
 
 const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const saveFavs = () => localStorage.setItem(FAVS_KEY, JSON.stringify([...state.favorites]));
+const genreHue = (id) => (GENRE_BY_ID[id]?.hue ?? 210);
 
 async function loadCatalog() {
   try {
@@ -43,10 +52,11 @@ const filteredGames = () => {
     added: (a, b) => String(b.added || '').localeCompare(String(a.added || '')),
     genre: (a, b) => String(a.genre || '').localeCompare(String(b.genre || '')),
   };
+  const q = state.query.trim().toLowerCase();
   const list = state.games.filter(g => {
-    const matchesQuery = !state.query ||
-      (g.title || '').toLowerCase().includes(state.query) ||
-      (g.tags || []).some(t => String(t).toLowerCase().includes(state.query));
+    const matchesQuery = !q ||
+      (g.title || '').toLowerCase().includes(q) ||
+      (g.tags || []).some(t => String(t).toLowerCase().includes(q));
     const matchesGenre = state.genre === 'all' || g.genre === state.genre;
     const matchesFav = !state.favOnly || state.favorites.has(g.id);
     return matchesQuery && matchesGenre && matchesFav;
@@ -54,92 +64,122 @@ const filteredGames = () => {
   return [...list].sort(by[state.sort] || by.name);
 };
 
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const safeGameUrl = (value) => {
-  const raw = String(value ?? '').trim();
-  if (!raw) return '';
-  try {
-    const url = new URL(raw, document.baseURI);
-    return url.protocol === 'http:' || url.protocol === 'https:' ? raw : '';
-  } catch { return ''; }
+const favoriteGames = () => {
+  const q = state.libraryQuery.trim().toLowerCase();
+  return state.games.filter(g => state.favorites.has(g.id) &&
+    (!q || (g.title || '').toLowerCase().includes(q)));
 };
-const saveFavs = () => localStorage.setItem('games-hub:favs', JSON.stringify([...state.favorites]));
 
-function renderControls() {
+const capsuleCard = (g, { filled } = {}) => {
+  const cat = GENRE_BY_ID[g.genre];
+  const hue = genreHue(g.genre);
+  const fav = state.favorites.has(g.id);
+  return `
+    <article class="capsule" data-id="${esc(g.id)}">
+      <div class="capsule-cover" style="background:linear-gradient(140deg, hsl(${hue} 45% 22%), hsl(${hue} 55% 12%))">
+        <span class="capsule-genre">${cat ? esc(cat.name) : 'Игра'}</span>
+        ${g.cover ? `<img src="${esc(g.cover)}" alt="" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:3px 3px 0 0">` : (cat ? cat.icon : '🎮')}
+        <button class="capsule-fav ${fav ? 'on' : ''}" type="button" data-fav="${esc(g.id)}" aria-label="${fav ? 'Убрать из' : 'Добавить в'} желаемое" aria-pressed="${fav}">★</button>
+      </div>
+      <div class="capsule-body">
+        <span class="capsule-title">${esc(g.title || 'Без названия')}</span>
+        <span class="capsule-meta">${cat ? esc(cat.icon + ' ' + cat.name) : ''}</span>
+      </div>
+    </article>`;
+};
+
+function renderChipsAndSelect() {
   const select = $('#genreSelect');
-  select.innerHTML = `<option value="all">Все категории (${state.games.length})</option>` +
+  select.innerHTML = `<option value="all">Все полки (${state.games.length})</option>` +
     CATEGORIES.map(c => {
       const n = state.games.filter(g => g.genre === c.id).length;
       return `<option value="${c.id}">${c.icon} ${esc(c.name)} (${n})</option>`;
     }).join('');
   select.value = state.genre;
-  $('#genreChips').innerHTML = [`<button class="chip ${state.genre === 'all' ? 'active' : ''}" data-genre="all">Все</button>`,
+  $('#genreChips').innerHTML = [`<button class="chip ${state.genre === 'all' ? 'active' : ''}" data-genre="all">Все полки</button>`,
     ...CATEGORIES.map(c => `<button class="chip ${state.genre === c.id ? 'active' : ''}" data-genre="${c.id}">${c.icon} ${esc(c.name)}</button>`)].join('');
 }
 
-function renderGrid() {
+function renderStore() {
+  renderChipsAndSelect();
+  const list = filteredGames();
+  $('#resultCount').textContent = String(list.length);
   const grid = $('#gameGrid');
   const empty = $('#emptyState');
-  const list = filteredGames();
   grid.hidden = list.length === 0;
   empty.hidden = list.length !== 0;
-  grid.innerHTML = list.map(g => {
-    const title = esc(g.title), href = safeGameUrl(g.url);
-    const launch = href
-      ? `<a class="play-link" href="${esc(href)}" aria-label="Играть в ${title}">Играть <span aria-hidden="true">→</span></a>`
-      : '';
+  grid.innerHTML = list.map(g => capsuleCard(g)).join('');
+}
+
+function renderLibrary() {
+  const all = favoriteGames();
+  const list = $('#libraryList');
+  const emptyNote = $('#libraryEmptyNote');
+  const pad = $('#libraryPad');
+  const grid = $('#libraryGrid');
+  emptyNote.hidden = all.length !== 0;
+  pad.hidden = all.length !== 0;
+  grid.hidden = all.length === 0;
+  list.innerHTML = all.map(g => {
+    const cat = GENRE_BY_ID[g.genre];
+    const hue = genreHue(g.genre);
     return `
-    <article class="card" data-id="${esc(g.id)}">
-      <div class="cover">${g.cover ? `<img src="${esc(g.cover)}" alt="Обложка ${title}" style="width:100%;height:100%;object-fit:cover">` : '🎮'}</div>
-      <div class="card-body">
-        <div class="card-title">${href ? `<a href="${esc(href)}">${title}</a>` : title}</div>
-        <div class="card-meta">${esc((CATEGORIES.find(c => c.id === g.genre) || {}).name || g.genre || 'Без категории')}${g.added ? ` · ${esc(g.added)}` : ''}</div>
-        <div class="card-foot">
-          <span class="pill">${esc(g.status || 'в каталоге')}</span>
-          <div class="card-actions">
-            ${launch}
-            <button class="star ${state.favorites.has(g.id) ? 'on' : ''}" data-fav="${esc(g.id)}" aria-label="В избранное">★</button>
-          </div>
-        </div>
-      </div>
-    </article>`;
+      <li class="library-item" data-id="${esc(g.id)}">
+        <span class="library-item-icon" style="background:linear-gradient(140deg, hsl(${hue} 45% 22%), hsl(${hue} 55% 12%))">${cat ? cat.icon : '🎮'}</span>
+        <span class="library-item-text">
+          <span class="library-item-title">${esc(g.title || 'Без названия')}</span>
+          <span class="library-item-genre">${cat ? esc(cat.name) : ''}</span>
+        </span>
+        <button class="library-item-remove" type="button" data-fav="${esc(g.id)}" aria-label="Убрать из библиотеки">✕</button>
+      </li>`;
   }).join('');
+  grid.innerHTML = all.map(g => capsuleCard(g)).join('');
 }
 
-function renderCategories() {
-  $('#categoryBoard').innerHTML = CATEGORIES.map(c => {
-    const n = state.games.filter(g => g.genre === c.id).length;
-    return `<div class="cat"><span class="count">${n}</span><span class="ico">${c.icon}</span><b>${esc(c.name)}</b><small>полка витрины</small></div>`;
-  }).join('');
+function renderAll() { renderStore(); renderLibrary(); }
+
+function showView(name) {
+  state.view = name;
+  $('#view-store').hidden = name !== 'store';
+  $('#view-library').hidden = name !== 'library';
+  $$('.mainnav-btn[data-view]').forEach(btn => {
+    const active = btn.dataset.view === name;
+    btn.classList.toggle('is-active', active);
+    if (active) btn.setAttribute('aria-current', 'page'); else btn.removeAttribute('aria-current');
+  });
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-function renderFavorites() { $('#favCount').textContent = state.favorites.size; }
-function renderStats() { $('[data-stat="games"]').textContent = state.games.length; $('[data-stat="cats"]').textContent = CATEGORIES.length; }
-function renderAll() { renderControls(); renderGrid(); renderCategories(); renderFavorites(); renderStats(); }
+function toggleFavorite(id) {
+  if (state.favorites.has(id)) state.favorites.delete(id); else state.favorites.add(id);
+  saveFavs();
+  renderAll();
+}
 
-document.addEventListener('click', e => {
-  const chip = e.target.closest('.chip');
-  if (chip) { state.genre = chip.dataset.genre; renderAll(); return; }
-  const star = e.target.closest('[data-fav]');
-  if (star) {
-    const id = star.dataset.fav;
-    state.favorites.has(id) ? state.favorites.delete(id) : state.favorites.add(id);
-    saveFavs(); renderAll();
-  }
-});
-
-$('#searchInput').addEventListener('input', e => { state.query = e.target.value.trim().toLowerCase(); renderGrid(); });
-$('#genreSelect').addEventListener('change', e => { state.genre = e.target.value; renderAll(); });
-$('#sortSelect').addEventListener('change', e => { state.sort = e.target.value; renderGrid(); });
-$('#favToggle').addEventListener('click', e => {
+/* ── События ── */
+$('#searchInput').addEventListener('input', (e) => { state.query = e.target.value; renderStore(); });
+$('#librarySearch').addEventListener('input', (e) => { state.libraryQuery = e.target.value; renderLibrary(); });
+$('#genreSelect').addEventListener('change', (e) => { state.genre = e.target.value; renderAll(); });
+$('#sortSelect').addEventListener('change', (e) => { state.sort = e.target.value; renderStore(); });
+$('#favToggle').addEventListener('click', () => {
   state.favOnly = !state.favOnly;
-  e.currentTarget.setAttribute('aria-pressed', String(state.favOnly));
-  renderGrid();
+  $('#favToggle').setAttribute('aria-pressed', String(state.favOnly));
+  renderStore();
+});
+$('#genreChips').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-genre]'); if (!btn) return;
+  state.genre = btn.dataset.genre; renderAll();
+});
+document.addEventListener('click', (e) => {
+  const favBtn = e.target.closest('[data-fav]');
+  if (favBtn) { e.preventDefault(); toggleFavorite(favBtn.dataset.fav); return; }
+  const viewBtn = e.target.closest('[data-view]');
+  if (viewBtn) { showView(viewBtn.dataset.view); return; }
+  const goto = e.target.closest('[data-goto-view]');
+  if (goto) { showView(goto.dataset.gotoView); return; }
 });
 
-(async () => { await loadCatalog(); renderAll(); })();
-
-/* Вкладка «Общение» — RatMes поверх витрины (единый режим портала). */
+/* ── Вкладка «Общение» — RatMes поверх витрины ── */
 const chatPanel = document.getElementById('portal-chat-panel');
 const ratmesFrame = document.getElementById('ratmesEmbedFrame');
 function openChatPortal() {
@@ -160,3 +200,6 @@ document.querySelectorAll('[data-portal-tab]').forEach((el) => {
   });
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeChatPortal(); });
+
+/* ── Старт ── */
+loadCatalog().then(renderAll);
