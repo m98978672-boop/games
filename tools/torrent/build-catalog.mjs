@@ -52,7 +52,19 @@ const EXCLUDE_FILE_RE = /(^|\/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|\.
 //     сторонние ресурсы (Kenney и т.п.).
 const DOCS_ONLY_RE = /(?:^|\/)README\.md$|(?:^|\/)LICENSE(?:\.[a-z]+)?$/i;
 const NOT_FOR_PLAY_RE = /(^|\/)(docs?|screenshots?|shots|assets\/shots|tests?)(\/|$)/i;
-function notForPlay(relPath) {
+// RoxTown's checked-in voice-generation helpers only produce assets already
+// present under public/; they are development inputs, not part of the playable download.
+const SOURCE_ONLY_GAME_FILES = new Map([
+  ['roxtown', new Set([
+    'tools/make_designed_voice.py',
+    'tools/make_southern_voices.py',
+    'tools/make_voices.py',
+    'tools/southern_lines.py',
+    'tools/voice_asset.py',
+  ])],
+]);
+function notForPlay(relPath, gameId) {
+  if (SOURCE_ONLY_GAME_FILES.get(gameId)?.has(relPath)) return true;
   if (NOT_FOR_PLAY_RE.test(relPath)) return true;
   if (/\.(md|markdown|rst)$/i.test(relPath) && !(/(^|\/)assets\//i.test(relPath) && DOCS_ONLY_RE.test(relPath))) return true;
   return false;
@@ -70,7 +82,7 @@ function sha256(buffer) {
   return crypto.createHash('sha256').update(buffer).digest('hex');
 }
 
-async function walk(dir, base, acc) {
+async function walk(dir, base, acc, gameId) {
   let entries;
   try {
     entries = await readdir(dir, { withFileTypes: true });
@@ -94,12 +106,12 @@ async function walk(dir, base, acc) {
     }
     if (entry.isDirectory()) {
       if (EXCLUDE_DIRS.has(entry.name)) continue;
-      await walk(abs, rel, acc);
+      await walk(abs, rel, acc, gameId);
     } else if (entry.isFile()) {
       if (EXCLUDE_FILE_RE.test(rel)) continue;
       // Скриншоты и документация не нужны для запуска игры — но НЕ удаляем
       // их из репозитория, просто не включаем в раздачу.
-      if (notForPlay(rel)) continue;
+      if (notForPlay(rel, gameId)) continue;
       // Крупные картинки вне игровых папок (docs, превью) — тоже мимо.
       if (/\.(png|jpe?g|webp|gif)$/i.test(rel) && /(^|\/)(docs|preview|previews|shots)(\/|$)/i.test(rel)) continue;
       acc.push(rel);
@@ -109,7 +121,7 @@ async function walk(dir, base, acc) {
 }
 
 async function collectFiles(gameDir, gameId, opts) {
-  const files = await walk(path.join(repoRoot, gameDir), '', []);
+  const files = await walk(path.join(repoRoot, gameDir), '', [], gameId);
   const out = [];
   for (const rel of files.sort()) {
     const abs = path.join(repoRoot, gameDir, rel);
