@@ -12,9 +12,19 @@
       "cover": "assets/covers/miniforge-worlds.svg",
       "url": "worlds/",
       "description": "Исследуй трёхмерные игровые миры, собирай кристаллы, играй вместе и строй собственный остров. Работает на телефоне, ПК и в Telegram.",
-      "authors": ["MiniForge"],
+      "authors": [
+        "MiniForge"
+      ],
       "sourceUrl": "https://github.com/m98978672-boop/games/tree/main/worlds",
-      "tags": ["3D", "sandbox", "telegram", "строительство", "мультиплеер", "worlds"]
+      "tags": [
+        "3D",
+        "sandbox",
+        "telegram",
+        "строительство",
+        "мультиплеер",
+        "worlds"
+      ],
+      "description_en": "Explore 3D worlds, collect crystals, play together, and build your own island. Works on mobile, PC, and Telegram."
     },
     {
       "id": "roxtown",
@@ -25,9 +35,19 @@
       "cover": "roxtown/docs/screenshot.png",
       "url": "roxtown/",
       "description": "Открытый городской экшен: исследуй улицы, садись за руль, выполняй задания и играй с друзьями или ботами.",
-      "authors": ["roxproductions"],
+      "authors": [
+        "roxproductions"
+      ],
       "sourceUrl": "https://github.com/roxproductions/roxtown-carnage",
-      "tags": ["RoxTown", "multiplayer", "open world", "cars", "город", "машины"]
+      "tags": [
+        "RoxTown",
+        "multiplayer",
+        "open world",
+        "cars",
+        "город",
+        "машины"
+      ],
+      "description_en": "Open-world urban action: explore the streets, drive cars, complete missions, and play with friends or bots."
     },
     {
       "id": "zimnik",
@@ -40,7 +60,16 @@
       "description": "Зимний симулятор грузоперевозок: доставляй грузы по заснеженным дорогам и выбирай маршрут через суровую погоду.",
       "authors": [],
       "sourceUrl": "https://github.com/m98978672-boop/games/tree/main/zimnik-game",
-      "tags": ["симулятор", "дальнобой", "зима", "грузовики", "truck", "trucking", "winter driving"]
+      "tags": [
+        "симулятор",
+        "дальнобой",
+        "зима",
+        "грузовики",
+        "truck",
+        "trucking",
+        "winter driving"
+      ],
+      "description_en": "A winter trucking sim: deliver cargo along snowy roads and plan routes through severe weather."
     }
   ]
 }

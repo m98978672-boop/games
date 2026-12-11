@@ -6,3 +6,68 @@
 /* Live MiniForge player directory and truthful empty notifications. */
 .notification-empty{display:flex;align-items:center;gap:10px;padding:15px 4px;color:#7e838c}.notification-empty>span{display:grid;place-items:center;width:29px;height:29px;border-radius:50%;background:#edf5dd;color:#61852a;font-weight:900}.notification-empty b,.notification-empty small{display:block}.notification-empty b{font-size:10px;color:#444851}.notification-empty small{margin-top:4px;font-size:9px}.friend-actions{display:flex;align-items:center;justify-content:center;gap:5px;width:100%;margin-top:auto}.friend-actions .friend-join{margin-top:0}.friend-remove{width:22px;height:22px;border:0;border-radius:6px;background:#f4f5f7;color:#a55e61;font-size:14px;cursor:pointer}.friend-empty{display:flex;flex:0 0 min(360px,80vw);flex-direction:column;align-items:center;justify-content:center;min-height:138px;padding:14px;border:1px dashed #dfe2e7;border-radius:13px;color:#858a93;text-align:center;scroll-snap-align:start}.friend-empty>span{font-size:22px;color:#91b34e}.friend-empty b{margin-top:5px;color:#555963;font-size:9px}.friend-empty small{max-width:260px;margin-top:5px;font-size:8px;line-height:1.4}.setting-row input[type=text]{width:min(180px,46%);height:32px;padding:0 8px;border:1px solid #e1e4e8;border-radius:7px;background:var(--paper);color:var(--ink);font-size:10px}
 @media(max-width:700px){.friend-empty{flex-basis:min(290px,80vw);min-height:125px}.setting-row input[type=text]{width:42%}}
+
+/* Compact friends strip, alternate palettes, and appearance controls. */
+.friends-panel{padding:9px 12px 7px}
+.friends-panel .panel-heading h2{font-size:15px}
+.friends-panel .panel-heading p{margin-top:2px;font-size:8px}
+.friends-track{gap:6px;padding:3px 1px 2px}
+.friend-tile{flex:0 0 132px;min-height:76px;max-height:76px;padding:4px 6px;border-radius:10px}
+.friend-avatar{width:30px;height:30px;margin:0 auto 2px;border-width:2px;font-size:12px}
+.friend-tile>strong{font-size:8px}
+.friend-tile>small{gap:3px;margin-top:1px;font-size:7px}
+.friend-actions{gap:3px}
+.friend-join{min-height:18px;padding:2px 7px;font-size:7px}
+.friend-remove{width:18px;height:18px;font-size:12px}
+.invite-avatar{width:28px;height:28px;margin:0 auto 2px;font-size:16px}
+.invite-tile>small{display:none}
+.friend-empty{flex-basis:min(360px,80vw);min-height:72px;max-height:72px;padding:5px 8px}
+.friend-empty>span{font-size:16px}
+.friend-empty b{margin-top:2px;font-size:8px}
+.friend-empty small{margin-top:2px;font-size:7px;line-height:1.25}
+.friends-note{display:none}
+.setting-row select{width:min(180px,46%);min-height:32px;padding:0 8px;border:1px solid #e1e4e8;border-radius:7px;background:var(--paper);color:var(--ink);font-size:10px}
+
+body[data-theme="dark"]{--bg:#141820;--paper:#1e2530;--ink:#f2f5fa;--muted:#a6afbd;--line:#343e4e;--lime:#c9ef66;--green:#a3cc53;--soft:#2c3a24;--shadow:0 5px 18px rgba(0,0,0,.2)}
+body[data-theme="forest"]{--bg:#111a15;--paper:#1b2820;--ink:#eff8ef;--muted:#a5b8a8;--line:#34473a;--lime:#c2ef76;--green:#9acb68;--soft:#2c422f;--shadow:0 5px 18px rgba(0,0,0,.22)}
+body[data-theme="ocean"]{--bg:#111b25;--paper:#1b2936;--ink:#edf6ff;--muted:#a8b9c9;--line:#34495b;--lime:#67d9e7;--green:#53b9c8;--soft:#203c48;--shadow:0 5px 18px rgba(0,0,0,.22)}
+.dark-mode .topbar,.dark-mode .portal-chat-bar{background:color-mix(in srgb,var(--paper) 94%,transparent);border-color:var(--line)}
+.dark-mode .search-box,.dark-mode .icon-button,.dark-mode .settings-button,.dark-mode .modal-close{background:color-mix(in srgb,var(--paper) 78%,var(--bg));border-color:var(--line);color:var(--ink)}
+.dark-mode .search-box kbd{background:var(--paper);border-color:var(--line);color:var(--muted)}
+.dark-mode .create-button,.dark-mode .modal-play{background:linear-gradient(120deg,var(--lime),var(--green));color:#142019}
+.dark-mode .notification-strip{background:color-mix(in srgb,var(--paper) 78%,var(--bg));border-color:var(--line);color:var(--ink)}
+.dark-mode .notification-strip strong,.dark-mode .friend-tile>strong,.dark-mode .game-title,.dark-mode .studio-teaser-copy h2,.dark-mode .game-facts dd{color:var(--ink)}
+.dark-mode .notification-empty>span,.dark-mode .friend-join{background:var(--soft);color:var(--lime)}
+.dark-mode .friend-tile,.dark-mode .recent-empty,.dark-mode .settings-footnote{background:color-mix(in srgb,var(--paper) 85%,var(--bg));border-color:var(--line);color:var(--muted)}
+.dark-mode .friend-remove{background:var(--bg);color:#ff9aa3}
+.dark-mode .setting-row input[type=text],.dark-mode .setting-row select{border-color:var(--line)}
+.dark-mode .game-facts,.dark-mode .setting-row{border-color:var(--line)}
+.dark-mode .game-facts a,.dark-mode .portal-chat-bar a,.dark-mode .game-facts dt{color:var(--lime)}
+.dark-mode .notification-popover,.dark-mode .modal{background:var(--paper);color:var(--ink);border-color:var(--line)}
+.dark-mode .game-cover,.dark-mode .game-modal-cover{background:var(--bg)}
+body[data-theme="forest"] .hello-dot{background:#9bd66e;box-shadow:0 0 0 5px #9bd66e24}
+body[data-theme="forest"] .community-dot{background:#9bd66e}
+body[data-theme="ocean"] .hello-dot{background:#67d9e7;box-shadow:0 0 0 5px #67d9e724}
+body[data-theme="ocean"] .community-dot{background:#67d9e7}
+body[data-theme="ocean"] .game-facts a,body[data-theme="ocean"] .modal-eyebrow{color:#67d9e7}
+
+@media(max-width:700px){
+  .friends-panel{padding:7px 8px 6px}
+  .friends-panel .panel-heading h2{font-size:13px}
+  .friends-panel .panel-heading p{margin-top:1px;font-size:7px}
+  .friends-heading-actions{gap:6px}
+  .friends-track{gap:5px;padding:2px 1px}
+  .friend-tile{flex-basis:96px;min-height:69px;max-height:69px;padding:3px 4px;border-radius:9px}
+  .friend-avatar{width:27px;height:27px;margin-bottom:1px;font-size:11px}
+  .friend-tile>strong{font-size:7px}
+  .friend-tile>small{font-size:6px}
+  .friend-join{min-height:16px;padding:1px 6px;font-size:6px}
+  .friend-remove{width:16px;height:16px;font-size:11px}
+  .invite-avatar{width:25px;height:25px;margin-bottom:1px;font-size:14px}
+  .invite-tile>strong{font-size:7px}
+  .friend-empty{flex-basis:min(290px,80vw);min-height:65px;max-height:65px;padding:4px}
+  .friend-empty>span{font-size:14px}
+  .friend-empty b{font-size:7px}
+  .friend-empty small{font-size:6px}
+  .setting-row select{width:42%}
+}

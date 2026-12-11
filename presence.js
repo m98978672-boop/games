@@ -1,6 +1,7 @@
 import { SUPABASE_PUBLIC_CONFIG } from './ratmes/src/engine/cloud-hub.mjs';
 
 const $ = (selector) => document.querySelector(selector);
+const t = (key, values) => window.MiniForgeLocale?.t(key, values) || key;
 const peerKey = 'ratmes-games-peer-id-v1';
 const nameKey = 'miniforge:player-name';
 const friendsKey = 'miniforge:friends';
@@ -25,7 +26,7 @@ function peerId() {
 function currentName() {
   const telegram = window.Telegram?.WebApp?.initDataUnsafe?.user;
   const stored = read(nameKey) || read('ratmes-cloud-display-name');
-  return String(stored || telegram?.username || telegram?.first_name || `Игрок-${peerId().slice(-4)}`).trim().slice(0, 32);
+  return String(stored || telegram?.username || telegram?.first_name || `${t('player_default')}-${peerId().slice(-4)}`).trim().slice(0, 32);
 }
 function friends() { try { const value = JSON.parse(read(friendsKey, '[]')); return Array.isArray(value) ? value.filter(x => x && typeof x.id === 'string') : []; } catch { return []; } }
 function safe(value) { return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -59,7 +60,7 @@ function render() {
   const online = peers.filter(p => p.peer_id !== self && p.status !== 'offline');
   $('#onlineCount').textContent = String(online.length);
   const status = $('#presenceStatus');
-  if (status) status.textContent = failed ? 'Не удалось подключиться к списку сообщества.' : online.length ? 'Участники сообщества RatMes' : 'Сейчас другие игроки не в сети';
+  if (status) status.textContent = failed ? t('presence_failed') : online.length ? t('presence_community') : t('presence_none');
   const saved = friends();
   const byId = new Map(online.map(p => [p.peer_id, p]));
   const contacts = saved.map(f => ({ ...f, online: byId.get(f.id) || null }));
@@ -67,22 +68,22 @@ function render() {
   const cards = contacts.map((f, i) => personCard(f.online || f, i, true));
   online.filter(p => !shown.has(p.peer_id)).forEach((p, i) => cards.push(personCard(p, i + saved.length, false)));
   if (cards.length === 0) {
-    const text = failed ? 'Проверь подключение и обнови страницу.' : 'Как только игроки сообщества войдут в MiniForge или RatMes, они появятся здесь.';
-    cards.push(`<div class="friend-empty"><span>◎</span><b>${failed ? 'Список игроков временно недоступен' : 'Пока никого нет онлайн'}</b><small>${safe(text)}</small></div>`);
+    const text = failed ? t('empty_presence_retry') : t('empty_presence_hint');
+    cards.push(`<div class="friend-empty"><span>◎</span><b>${failed ? t('empty_presence_failed') : t('empty_presence_title')}</b><small>${safe(text)}</small></div>`);
   }
-  cards.push('<button class="friend-tile invite-tile" type="button" data-action="share"><span class="invite-avatar">+</span><strong>Пригласить друга</strong><small>Поделиться MiniForge</small></button>');
+  cards.push(`<button class="friend-tile invite-tile" type="button" data-action="share"><span class="invite-avatar">+</span><strong>${t('invite_friend')}</strong><small>${t('invite_hint')}</small></button>`);
   track.innerHTML = cards.join('');
 }
 function personCard(person, index, isFriend) {
   const online = !!(person.online || (person.status !== 'offline' && person.last_seen && Date.now() - new Date(person.last_seen).getTime() < 120_000));
-  const name = person.display_name || person.name || 'Игрок';
+  const name = person.display_name || person.name || t('player_default');
   const id = person.peer_id || person.id;
   const className = COLORS[index % COLORS.length];
   const initial = [...name][0]?.toLocaleUpperCase('ru') || 'И';
-  const statusText = online ? 'В сети' : 'Не в сети';
+  const statusText = online ? t('status_online') : t('status_offline');
   const action = isFriend
-    ? `<a class="friend-join" href="ratmes/index.html?dm=${encodeURIComponent(id)}" target="_blank" rel="noopener">Написать</a><button class="friend-remove" type="button" data-remove-friend="${safe(id)}" aria-label="Удалить из друзей">×</button>`
-    : `<button class="friend-join" type="button" data-add-friend="${safe(id)}" data-name="${safe(name)}">Добавить</button>`;
+    ? `<a class="friend-join" href="ratmes/index.html?dm=${encodeURIComponent(id)}" target="_blank" rel="noopener">${t('write_friend')}</a><button class="friend-remove" type="button" data-remove-friend="${safe(id)}" aria-label="${t('remove_friend')}">×</button>`
+    : `<button class="friend-join" type="button" data-add-friend="${safe(id)}" data-name="${safe(name)}">${t('add_friend')}</button>`;
   return `<article class="friend-tile"><div class="friend-avatar ${className}">${safe(initial)}<span class="presence ${online ? '' : 'offline'}"></span></div><strong>${safe(name)}</strong><small><i class="presence-dot ${online ? '' : 'offline'}"></i> ${statusText}</small><div class="friend-actions">${action}</div></article>`;
 }
 function updateHeader() {
@@ -98,7 +99,7 @@ $('#friendsTrack')?.addEventListener('click', event => {
   if (add) {
     const id = add.dataset.addFriend;
     const list = friends();
-    if (!list.some(f => f.id === id)) list.push({ id, name: add.dataset.name || 'Игрок' });
+    if (!list.some(f => f.id === id)) list.push({ id, name: add.dataset.name || t('player_default') });
     write(friendsKey, JSON.stringify(list)); render(); return;
   }
   const remove = event.target.closest('[data-remove-friend]');
@@ -115,6 +116,7 @@ $('#sharePresenceToggle')?.addEventListener('change', async event => {
 window.addEventListener('storage', event => { if ([nameKey, visibleKey, friendsKey].includes(event.key)) { updateHeader(); if (event.key === visibleKey || event.key === nameKey) updatePresence(); fetchPeers(); } });
 window.addEventListener('pagehide', () => { if (isSharing()) updatePresence('offline'); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { updatePresence(); fetchPeers(); } });
+window.addEventListener('miniforge:localechange', () => { updateHeader(); render(); });
 updateHeader();
 fetchPeers();
 setInterval(() => { updatePresence(); fetchPeers(); }, 35_000);

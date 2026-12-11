@@ -9,6 +9,7 @@ const PRECACHE = [
   './manifest.webmanifest',
   './favicon.svg',
   './presence.js',
+  './i18n.js',
   './ratmes/src/engine/cloud-hub.mjs',
   './studio/index.html',
   './studio/studio.css',
