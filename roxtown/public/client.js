@@ -428,10 +428,23 @@
     document.getElementById('lobby').style.display = 'none';
     Audio.init();
     if ('ontouchstart' in window || navigator.maxTouchPoints > 0) setupTouch();
-    const onClose = (why) => { document.getElementById('msgt').textContent = localizedText(why || 'DISCONNECTED'); document.getElementById('msg').style.display = 'flex'; };
+    const msgEl = document.getElementById('msg'), msgT = document.getElementById('msgt');
+    const onClose = (why) => {
+      msgEl.classList.remove('soft');
+      msgT.textContent = localizedText(why || 'DISCONNECTED');
+      msgEl.style.display = 'flex';
+    };
+    const onStatus = (status) => {
+      if (status === 'reconnecting') {
+        msgT.textContent = tr('{reason} · RECONNECTING…', { reason: tr('CONNECTION LOST') });
+        msgEl.classList.add('soft'); msgEl.style.display = 'flex';
+      } else if (status === 'connected' && msgEl.classList.contains('soft')) {
+        msgEl.style.display = 'none'; msgEl.classList.remove('soft');
+      }
+    };
     if (window.CC_TRANSPORT) {
       // in-page transport (solo game or shared room), supplied by the page
-      net = window.CC_TRANSPORT({ name, color: myColor, identity: playerIdentity, onMsg, onClose });
+      net = window.CC_TRANSPORT({ name, color: myColor, identity: playerIdentity, onMsg, onClose, onStatus });
       INTERP = net.interp || INTERP;
     } else {
       // A dropped connection reconnects by itself a few times before it gives up and shows the button. You come back
@@ -4593,7 +4606,7 @@
   let cityMapBase = null, cityMapBaseKey = '', cityMapLayout = null;
   let cityMapMarkers = [], cityMapMarkersKey = '', cityMapPlaceMode = false;
   let cityMapZoom = 1, cityMapPanX = 0, cityMapPanY = 0, cityMapFocusPending = false;
-  let cityMapPointer = null, cityMapSuppressClick = false;
+  let cityMapPointer = null, cityMapSuppressClick = false, cityMapFitFrame = 0;
   const cityMapMarkerKey = () => `cc_roxtown_markers_${map ? map.seed : 0}_${map ? map.size : 0}_${map ? map.islands : 0}`;
   function cityMapIsCompact() {
     if (window.matchMedia) return window.matchMedia('(max-width: 600px), (max-height: 520px)').matches;
@@ -4607,19 +4620,35 @@
   }
   function fitCityMapCanvasFrame() {
     if (!cityMapCanvas || !cityMapCanvasFrame) return;
-    // In a wide Telegram WebView the canvas is height-limited and naturally much narrower than its
-    // full-width frame. Shrink the frame to the actual canvas so its border and zoom controls stay
-    // attached to the map instead of floating at the far edge of a large empty rectangle.
+    // The canvas's height comes from a flex layout on short Telegram screens. Measure after that
+    // layout has settled; measuring synchronously on open can mistake the full-width flex box for
+    // the canvas and pin the frame/zoom controls to the far edge of a blank panel.
     cityMapCanvasFrame.style.width = '';
-    const canvasRect = cityMapCanvas.getBoundingClientRect();
-    if (!canvasRect.width) return;
-    cityMapCanvasFrame.style.width = `${Math.ceil(canvasRect.width)}px`;
-    if (cityMapZoomControls) {
-      const frameRect = cityMapCanvasFrame.getBoundingClientRect();
-      const fittedCanvas = cityMapCanvas.getBoundingClientRect();
-      cityMapZoomControls.style.right = `${Math.max(4, Math.round(frameRect.right - fittedCanvas.right + 8))}px`;
-      cityMapZoomControls.style.top = `${Math.max(4, Math.round(fittedCanvas.top - frameRect.top + 8))}px`;
-    }
+    if (cityMapFitFrame) cancelAnimationFrame(cityMapFitFrame);
+    cityMapFitFrame = requestAnimationFrame(() => {
+      cityMapFitFrame = requestAnimationFrame(() => {
+        cityMapFitFrame = 0;
+        if (!cityMapOpen || cityMapTab !== 'map') return;
+        const canvasRect = cityMapCanvas.getBoundingClientRect();
+        const viewRect = cityMapMapView && cityMapMapView.getBoundingClientRect();
+        if (!canvasRect.width || !viewRect || !viewRect.width) return;
+        const targetWidth = Math.min(Math.ceil(canvasRect.width), Math.floor(viewRect.width));
+        const frameWidth = cityMapCanvasFrame.getBoundingClientRect().width;
+        if (targetWidth > 0 && Math.abs(frameWidth - targetWidth) > 1) cityMapCanvasFrame.style.width = `${targetWidth}px`;
+        cityMapFitFrame = requestAnimationFrame(() => {
+          cityMapFitFrame = 0;
+          if (!cityMapOpen || cityMapTab !== 'map') return;
+          if (cityMapZoomControls) {
+            const frameRect = cityMapCanvasFrame.getBoundingClientRect();
+            const fittedCanvas = cityMapCanvas.getBoundingClientRect();
+            cityMapZoomControls.style.right = `${Math.max(4, Math.round(frameRect.right - fittedCanvas.right + 8))}px`;
+            cityMapZoomControls.style.top = `${Math.max(4, Math.round(fittedCanvas.top - frameRect.top + 8))}px`;
+          }
+          cityMapClampPan();
+          drawCityMap();
+        });
+      });
+    });
   }
   function cityMapViewport() {
     if (!cityMapCanvas) return { left: 0, top: 0, right: 1000, bottom: 620 };
