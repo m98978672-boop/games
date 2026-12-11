@@ -1786,9 +1786,9 @@ const TIRES = {
 const LIFTS = {
   // dr: tire radius added to the stock size (Polaris pickup 35", flatbed 37.5"); on the pickup a lift brings the
   // lugged off-road tyres (the picture changes too)
-  l0: { name: 'Stock height', trucks: ['cc', 'bars', 'sk'], price: 0, lift: 0, dr: 0, desc: 'Stock ride height and tire size.' },
-  l2: { name: 'Lift + 2" bigger tires', trucks: ['cc'], price: 2400, lift: 0.06, dr: 0.025, desc: 'Lugged off-road tyres, 5 cm taller. More clearance, slightly taller gearing.' },
-  l4: { name: 'Lift + 4" bigger tires', trucks: ['cc'], price: 4200, lift: 0.12, dr: 0.05, desc: 'The biggest lugged tyres. Most clearance, higher centre of gravity.' },
+  l0: { name: 'Stock height', trucks: ['cc', 'bars', 'sk'], price: 0, lift: 0, dr: 0, travel: 0, desc: 'Stock ride height and tire size.' },
+  l2: { name: 'Lift + 2" bigger tires', trucks: ['cc'], price: 2400, lift: 0.06, dr: 0.025, travel: 0.035, desc: 'Lugged tyres, 5 cm taller; more clearance, extra bump travel and slightly taller gearing.' },
+  l4: { name: 'Lift + 4" bigger tires', trucks: ['cc'], price: 4200, lift: 0.12, dr: 0.05, travel: 0.07, desc: 'Largest tyres, max clearance and extra bump travel; higher centre of gravity.' },
 };
 const SPRINGS = {
   s0: { name: 'Stock springs', trucks: ['cc', 'bars', 'sk'], price: 0, hz: 0, damp: 0, travel: 1, desc: 'Stock.' },
@@ -2942,17 +2942,17 @@ function edgePiece(id) {
       // no drawn scar: the dip itself, in the ground material, is what you see and feel
       hz.holes++;
     }
-    // boulders on the rough roads: climb them slowly, or feel it in the suspension
-    if (hard >= 0.9) for (let x = 70 + rnd() * 90; x < len - 60; x += 190 + rnd() * 300 / hard) {
+    // Boulders are occasional, broad humps rather than frequent sharp ledges; the tyre still has to climb them.
+    if (hard >= 0.9) for (let x = 80 + rnd() * 120; x < len - 60; x += 280 + rnd() * 420 / hard) {
       const i = Math.round(x / DX), sf = P.s[i];
       if (!drive(i) || sf === S_ICE || sf === S_SLABS || sf === S_DEEP || Math.abs(slopeAtI(i)) > 0.22) continue;
-      const hw = 0.45 + rnd() * 0.4, h = 0.12 + rnd() * 0.15 * Math.min(1.5, hard);
+      const hw = 0.55 + rnd() * 0.5, h = 0.08 + rnd() * 0.10 * Math.min(1.5, hard);
       bump(x, hw, h, true);
       P.decor.push({ t: 'rock', x, r: Math.min(0.9, h * 2.6), z: 0, seed: (rnd() * 1e6) | 0 });
       hz.rocks++;
     }
-    // rock gardens on the hardest roads: a crawl over bare stone
-    if (hard >= 1.3) for (let x = 120 + rnd() * 160; x < len - 140; x += 340 + rnd() * 420) {
+    // Rock gardens are sparse and rounded; a slow crawl still matters on the hardest roads.
+    if (hard >= 1.3) for (let x = 160 + rnd() * 180; x < len - 180; x += 520 + rnd() * 620) {
       const gl = 13 + rnd() * 13, i0 = Math.round(x / DX), i1 = Math.round((x + gl) / DX);
       let ok = i1 < n - 2;
       for (let q = Math.max(1, i0 - 2); ok && q <= i1 + 2; q++) if (!drive(q) || P.s[q] === S_ICE || P.s[q] === S_DEEP) ok = false;
@@ -2960,8 +2960,8 @@ function edgePiece(id) {
       let g = 0; for (let q = i0; q <= i1; q++) if (Math.abs(slopeAtI(q)) > 0.2) g++;
       if (g > (i1 - i0) / 3) continue;
       for (let q = i0; q <= i1; q++) { P.s[q] = S_ROCK; P.soft[q] = 0; }
-      for (let rx = x + 1 + rnd() * 2; rx < x + gl - 1; rx += 1.3 + rnd() * 2.4) {
-        const hw = 0.4 + rnd() * 0.35, h = 0.09 + rnd() * 0.14;
+      for (let rx = x + 1 + rnd() * 2; rx < x + gl - 1; rx += 2.0 + rnd() * 3.0) {
+        const hw = 0.5 + rnd() * 0.3, h = 0.06 + rnd() * 0.09;
         bump(rx, hw, h, true);
         if (rnd() < 0.6) P.decor.push({ t: 'rock', x: rx, r: Math.min(0.7, h * 2.6), z: 0, seed: (rnd() * 1e6) | 0 });
       }
@@ -3807,9 +3807,9 @@ class Truck {
     this.r = G.r + (lift.dr || 0); this.lift = lift.lift; this.anchorY = G.anchorY - lift.lift;
     // where each axle hangs (a drawn truck sets them one by one, so the wheels rest where the picture has them)
     this.anchorYs = G.axles.map((_, i) => (G.anchorYs ? G.anchorYs[i] : G.anchorY) - lift.lift);
-    this.clearance = G.clearance + (this.r - G.r) + lift.lift * 0.5;
+    this.clearance = G.clearance + (this.r - G.r) + lift.lift;
     this.hz = G.hz.map(h => Math.max(2.5, h + spr.hz)); this.damp = Math.max(0.3, G.damp + spr.damp);
-    this.up = G.up * spr.travel; this.down = G.down * spr.travel;
+    this.up = (G.up + (lift.travel || 0)) * spr.travel; this.down = (G.down + (lift.travel || 0) * 0.5) * spr.travel;
     this.brakeT = G.brakeT * BRAKES[p.brakes].k; this.radK = RADIATORS[p.radiator].k;
     this.hasCtis = p.ctis === 'ctis'; this.tank = G.tank + TANKS[p.tank].extra + addonFuel(a);   // jerry cans on the rack, the sliders' side tank
     const c = k => { const v = pc[k + ':' + p[k]]; return v === undefined ? 1 : clamp(v, 0, 1); };
@@ -4588,12 +4588,12 @@ function computePalette(hour, wkey, wobj) {
   P.cloudA = W.clouds;
   return P;
 }
-// Lit material colour for foreground objects. A cool moonlit fill keeps vehicles readable with their lamps off;
-// the landscape keeps its stronger silhouette tint so the night scene retains depth.
+// A cool moonlit fill keeps vehicle paint and tyre detail readable at night, even with the lamps off.
+// It is deliberately isolated from landscape lighting so the forest and ridges keep their silhouette depth.
 function makeLit(P, vehicle) {
-  const cache = new Map(), nightFill = vehicle ? clamp(P.dark * 1.6, 0, 0.8) : 0;
-  const amb = nightFill ? mixc(P.amb, [0.62, 0.64, 0.72], nightFill) : P.amb;
-  const sil = P.sil * (vehicle ? 0.32 : 1), silc = mixc(P.nearTree, P.outline, 0.3), fogw = P.fogL.world, fogc = P.fogc, W = P.w;
+  const cache = new Map(), nightFill = vehicle ? clamp(P.dark * 2, 0, 0.92) : 0;
+  const amb = nightFill ? mixc(P.amb, [0.76, 0.78, 0.86], nightFill) : P.amb;
+  const sil = P.sil * (vehicle ? 0.12 : 1), silc = mixc(P.nearTree, P.outline, 0.3), fogw = P.fogL.world, fogc = P.fogc, W = P.w;
   return function L(h, extraFog) {
     const key = extraFog ? h + '|' + extraFog : h;
     let s = cache.get(key); if (s) return s;
@@ -6355,21 +6355,22 @@ function artFix(k) {
   return F.ready ? F : null;
 }
 // paint: each pixel is a grey part (its green channel) plus an amount of magenta, and the magenta becomes the colour.
-// With livery zones (the Polaris) the second colour goes on the roof, the lower body, the band or the crease stripe.
-// The zones picture: red roof, green lower body, blue 255 the band and 128 the stripe.
-const ZONE_OF = { two: [0, 128, 256], lower: [1, 128, 256], band: [2, 192, 256], stripe: [2, 64, 192], company: [2, 192, 256], rescue: [1, 128, 256] };
+// Polaris's Side stripe livery intentionally has no body-zone mapping, so its contrasting stripe stays invisible.
+const ZONE_OF = { two: [0, 128, 256], lower: [1, 128, 256], band: [2, 192, 256], company: [2, 192, 256], rescue: [1, 128, 256] };
 function artPainted(A, name, c1, c2, livery) {
   const C = A.paint || (A.paint = new Map()), key = name + c1 + (c2 || '') + (livery || ''); let c = C.get(key); if (c) return c;
   const im = A.img[name]; c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
   const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0);
   const d = g.getImageData(0, 0, c.width, c.height), px = d.data, p1 = hex(c1), p2 = c2 ? hex(c2) : p1;
-  const Z = name === 'body' && A.img.zones && c2 ? ZONE_OF[livery] : null;
+  const hasZones = name === 'body' && A.img.zones && c2, Z = hasZones ? ZONE_OF[livery] : null;
   let zd = null;
   if (Z) { const zc = document.createElement('canvas'); zc.width = c.width; zc.height = c.height; const zg = zc.getContext('2d', { willReadFrequently: true }); zg.imageSmoothingEnabled = false; zg.drawImage(A.img.zones, 0, 0, c.width, c.height); zd = zg.getImageData(0, 0, c.width, c.height).data; }
   for (let i = 0; i < px.length; i += 4) {
     const R = px[i], G = px[i + 1], B = px[i + 2], m = (R < B ? R : B) - G;
     if (m > 3) {
-      const k = m / 255, z = zd ? zd[i + Z[0]] : 0, p = zd && z >= Z[1] && z < Z[2] ? p2 : p1;
+      const z = zd ? zd[i + 2] : 0;
+      const p = zd && Z && z >= Z[1] && z < Z[2] ? p2 : p1;
+      const k = m / 255;
       px[i] = G + k * p[0]; px[i + 1] = G + k * p[1]; px[i + 2] = G + k * p[2];
     }
   }
@@ -6525,7 +6526,7 @@ class TruckArt {
   }
   paintSet(tr, L) {
     const p = tr.cfg.paint || TRUCKS[tr.id].paint;
-    return { c1: L(p.c1), c1d: L(shadeHex(p.c1, -0.2)), c1l: L(shadeHex(p.c1, 0.14)), c2: L(p.c2), c2d: L(shadeHex(p.c2, -0.2)), livery: p.livery, rims: p.rims, num: p.num, hex1: p.c1,
+    return { c1: L(p.c1), c1d: L(shadeHex(p.c1, -0.2)), c1l: L(shadeHex(p.c1, 0.14)), c2: L(p.c2), livery: p.livery, rims: p.rims, num: p.num, hex1: p.c1,
       steel: L('#3a3834'), steelL: L('#4d4a44'), chrome: L('#c9ced0'), chromeD: L('#8d9396'), alu: L('#9aa1a4'), rust: L('#7a4a2c'), glass: L('#9ec0cc'), black: L('#232120'), wood: L('#7a5a3c') };
   }
   // night glass: dark with a faint warm dash glow, not a lit-up cabin
@@ -6744,7 +6745,6 @@ class TruckArt {
     if (pal.livery === 'two') { ctx.fillStyle = L2; if (isCab) ctx.fillRect(-0.5, 0.90, 2.6, 0.8); else ctx.fillRect(1.9, 0.75, 1.5, 0.2); }
     else if (pal.livery === 'lower') { ctx.fillStyle = L2; ctx.fillRect(-0.5, -0.3, 4.0, 0.78); }
     else if (pal.livery === 'band') { if (isCab) { ctx.fillStyle = L2; ctx.fillRect(-0.34, 0.14, 1.16, 0.26); ctx.fillRect(0.88, 0.14, 1.07, 0.26); } }
-    else if (pal.livery === 'stripe') { ctx.fillStyle = L2; ctx.fillRect(-0.5, 0.51, 4.0, 0.12); ctx.fillStyle = pal.c2d; ctx.fillRect(-0.5, 0.505, 4.0, 0.025); }
     else if (pal.livery === 'company') { ctx.fillStyle = L2; ctx.fillRect(-0.5, -0.2, 4.0, 0.26); }
     else if (pal.livery === 'rescue') {
       ctx.fillStyle = L2; ctx.fillRect(-0.5, -0.2, 4.0, 0.34);
@@ -8466,7 +8466,7 @@ function truckStats(id, cfg) {
   let v = 5; for (let i = 0; i < 40; i++) { const need = (0.022 * m * 9.81 + 0.5 * 1.25 * Gm.cd * Gm.area * v * v) * v; v *= Math.pow(pw * Gm.eff / need, 0.33); }
   const crawl = E.red / RPM / (GB.ratios[0] * Gm.final) * r;
   const pull = tq * first * Gm.final * Gm.eff / r;
-  return { hp: pw / 745.7, tq, gears: GB.ratios.length, auto: GB.type === 'tc', vmax: Math.min(vRed, v) * 3.6, crawl: crawl * 3.6, pull: pull / 1000, mass: m, clear: (Gm.clearance + (r - Gm.r) + lift.lift * 0.5) * 100, tank: cap };
+  return { hp: pw / 745.7, tq, gears: GB.ratios.length, auto: GB.type === 'tc', vmax: Math.min(vRed, v) * 3.6, crawl: crawl * 3.6, pull: pull / 1000, mass: m, clear: (Gm.clearance + (r - Gm.r) + lift.lift) * 100, tank: cap };
 }
 
 class Hud {

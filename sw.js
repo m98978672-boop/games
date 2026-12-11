@@ -1,9 +1,5 @@
-/* MiniForge — лёгкий Service Worker для мгновенного старта и офлайн-витрины. */
-const CACHE_NAME = 'miniforge-v2';
-// Кэш той самой витрины (archive/full-games-2026-12-10) в этот CACHE_NAME не попадает:
-// префикс другой, а activate чистит всё, кроме PRESERVED_CACHES.
-// Кэш живой Квени нельзя сносить: там её модель на ~400 МБ.
-const PRESERVED_CACHES = new Set([CACHE_NAME, 'transformers-cache', 'most-shell-v2']);
+/* MiniForge shell cache. Keep unrelated application/model caches untouched. */
+const CACHE_NAME = 'miniforge-shell-v3';
 const PRECACHE = [
   './',
   './index.html',
@@ -17,66 +13,60 @@ const PRECACHE = [
   './studio/index.html',
   './studio/studio.css',
   './studio/studio.js',
+  './worlds/index.html',
+  './worlds/worlds.css',
+  './worlds/worlds.js',
+  './ai-modeller/vendor/three.module.js',
+  './assets/covers/miniforge-worlds.svg',
+  './site/site.css',
+  './site/games-data.js',
+  './site/game-antivirus.js',
+  './site/portal.js',
+  './site/games-tabs.js',
+  './site/user-games.js',
+  './site/community-games.js',
+  './site/telegram-auth.js',
+  './site/community-games.json',
 ];
+const CACHEABLE_PATHS = new Set(PRECACHE.map(path => new URL(path, self.registration.scope).pathname));
 
-self.addEventListener('install', (event) => {
+self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(PRECACHE).catch((err) => err))
+      .then(cache => cache.addAll(PRECACHE).catch(() => Promise.all(PRECACHE.map(path => cache.add(path).catch(() => {})))) )
       .then(() => self.skipWaiting())
   );
 });
 
-self.addEventListener('activate', (event) => {
+self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => !PRESERVED_CACHES.has(k)).map((k) => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(key => key.startsWith('miniforge-shell-') && key !== CACHE_NAME).map(key => caches.delete(key))))
       .then(() => self.clients.claim())
   );
 });
 
-self.addEventListener('fetch', (event) => {
-  const req = event.request;
-  if (req.method !== 'GET') return;
-  const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
-  if (url.pathname.includes('/ratmes/') || url.pathname.includes('/kvenya/')) return;
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin || url.pathname.includes('/ratmes/') || url.pathname.includes('/news/')) return;
 
-  const isHtmlDoc =
-    req.mode === 'navigate' ||
-    url.pathname.endsWith('/index.html') ||
-    url.pathname.endsWith('/');
-
-  // Network-First для HTML — свежие версии подтягиваются с первого открытия
-  if (isHtmlDoc) {
-    event.respondWith(
-      fetch(req)
-        .then((res) => {
-          if (res && res.ok && res.type === 'basic') {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy).catch((err) => err));
-          }
-          return res;
-        })
-        .catch(() => caches.match(req))
-    );
+  const isHtml = request.mode === 'navigate' || url.pathname.endsWith('/index.html') || url.pathname.endsWith('/');
+  if (isHtml) {
+    event.respondWith(fetch(request).then(response => {
+      if (response.ok && response.type === 'basic') caches.open(CACHE_NAME).then(cache => cache.put(request, response.clone()).catch(() => {}));
+      return response;
+    }).catch(() => caches.match(request)));
     return;
   }
 
-  // Stale-While-Revalidate для статических ресурсов витрины
-  event.respondWith(
-    caches.open(CACHE_NAME).then((cache) =>
-      cache.match(req).then((cached) => {
-        const fetched = fetch(req)
-          .then((res) => {
-            if (res && res.ok && res.type === 'basic') {
-              cache.put(req, res.clone()).catch((err) => err);
-            }
-            return res;
-          })
-          .catch(() => cached);
-        return cached || fetched;
-      })
-    )
-  );
+  if (!CACHEABLE_PATHS.has(url.pathname)) return;
+  event.respondWith(caches.open(CACHE_NAME).then(cache => cache.match(request).then(cached => {
+    const update = fetch(request).then(response => {
+      if (response.ok && response.type === 'basic') cache.put(request, response.clone()).catch(() => {});
+      return response;
+    }).catch(() => cached);
+    return cached || update;
+  })));
 });

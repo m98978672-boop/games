@@ -149,10 +149,7 @@ Object.assign(Game.prototype, {
     this.job = { kind: 'free', from: J.from, to: null, mult: 1 };
     // the rest of the drive is a free drive: every road is on offer at the next junction
     const T = this.trip; T.mode = 'free'; T.dest = null; T.rescue = null;
-    if (T.pending) {
-      T.refresh(); this.hud.hideFork();
-      if (!this.testManualForks) this.autoChooseFork();
-    }
+    if (T.pending) { T.refresh(); this.hud.hideFork(); }
     this.state = 'drive'; this.hud.show('drive');
     this.hud.toast('Job abandoned' + (fee ? ' · −' + money(fee) + ' fee' : '') + '. Park in any yard', 'warn', 3.4);
   },
@@ -210,49 +207,6 @@ Object.assign(Game.prototype, {
   },
   wxSpell(k) { const r = WX_SPELL[k] || [300, 600]; return r[0] + Math.random() * (r[1] - r[0]); },
   wxPick(k) { const T = WX_NEXT[k] || WX_NEXT.clear; let r = Math.random(), last = 'overcast'; for (const n in T) { last = n; if ((r -= T[n]) <= 0) return n; } return last; },
-  // Monte Carlo the same WX_NEXT transitions, spell lengths and 90 s blend used by wxStep().
-  // The seed is tied to the current saved forecast state, so reopening the route map doesn't reshuffle it.
-  forecastWeather(seconds) {
-    const horizon = Math.max(0, Number(seconds) || 0), current = this.W || WEATHER[this.weather] || WEATHER.clear;
-    const fixed = this.settings.weatherMode !== 'random';
-    if (fixed || horizon === 0) return { cold: current.temp < 0 ? 100 : 0, rain: (current.rain || 0) >= 0.1 ? 100 : 0, samples: 0, current: this.weather, horizon };
-    const wx = this.data.wx;
-    if (!wx || !WEATHER[wx.cur] || !WEATHER[wx.next] || !Number.isFinite(wx.at)) return { cold: current.temp < 0 ? 100 : 0, rain: (current.rain || 0) >= 0.1 ? 100 : 0, samples: 0, current: this.weather, horizon };
-    const sampleNext = (key, rnd) => {
-      const table = WX_NEXT[key] || WX_NEXT.clear; let x = rnd(), last = 'overcast';
-      for (const next in table) { last = next; if ((x -= table[next]) <= 0) return next; }
-      return last;
-    };
-    const sampleSpell = (key, rnd) => { const span = WX_SPELL[key] || [300, 600]; return span[0] + rnd() * (span[1] - span[0]); };
-    let seed = 2166136261;
-    for (const ch of [wx.cur, wx.next, Math.round(wx.at * 10), Math.round(this.clock * 10)].join('|')) seed = Math.imul(seed ^ String(ch).charCodeAt(0), 16777619);
-    const samples = 512; let cold = 0, rain = 0;
-    for (let trial = 0; trial < samples; trial++) {
-      const rnd = mulberry32(seed ^ Math.imul(trial + 1, 0x9e3779b9));
-      let cur = wx.cur, next = wx.next, at = wx.at - this.clock, t = 0, hitCold = false, hitRain = false;
-      const stable = key => { const w = WEATHER[key]; if (!w) return; if (w.temp < 0) hitCold = true; if ((w.rain || 0) >= 0.1) hitRain = true; };
-      const blend = (a, b, f0, f1) => {
-        const A = WEATHER[a], B = WEATHER[b]; if (!A || !B) return;
-        const t0 = lerp(A.temp, B.temp, f0), t1 = lerp(A.temp, B.temp, f1);
-        const r0 = lerp(A.rain || 0, B.rain || 0, f0), r1 = lerp(A.rain || 0, B.rain || 0, f1);
-        if (Math.min(t0, t1) < 0) hitCold = true;
-        if (Math.max(r0, r1) >= 0.1) hitRain = true;
-      };
-      for (let step = 0; step < 256 && t < horizon && !(hitCold && hitRain); step++) {
-        if (at > t) {
-          if (Math.min(horizon, at) > t) stable(cur);
-          if (horizon <= at) break;
-          t = at;
-        }
-        const end = Math.min(horizon, at + WX_BLEND);
-        if (end > t) blend(cur, next, clamp((t - at) / WX_BLEND, 0, 1), clamp((end - at) / WX_BLEND, 0, 1));
-        if (horizon <= at + WX_BLEND) break;
-        t = at + WX_BLEND; cur = next; next = sampleNext(cur, rnd); at = t + sampleSpell(cur, rnd);
-      }
-      if (hitCold) cold++; if (hitRain) rain++;
-    }
-    return { cold: Math.round(cold / samples * 100), rain: Math.round(rain / samples * 100), samples, current: this.weather, horizon };
-  },
   wxStep(dt, quiet) {
     if (this.settings.weatherMode !== 'random') return;
     const D = this.data, w = D.wx; if (!w) return;
@@ -269,4 +223,4 @@ Object.assign(Game.prototype, {
     }
   },
 });
-Object.assign(window.__w, { ABANDON_FEE, TOW_SERVICE, WX_NEXT, WX_SPELL, WX_BLEND });   // test hook
+Object.assign(window.__w, { ABANDON_FEE, TOW_SERVICE });   // test hook

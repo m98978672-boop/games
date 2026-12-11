@@ -14,6 +14,14 @@ assert.match(gameClientSource, /case 'k': \{/, 'the client should keep handling 
 assert.match(gameClientSource, /case 'pk': \{/, 'the client should keep handling NPC-kill events');
 assert.match(gameServerSource, /function killPlayer\(q, atk, cause\)/, 'player and bot kill mechanics must remain enabled');
 assert.match(gameServerSource, /function killNpc\(n, atk, cause\)/, 'NPC kill mechanics must remain enabled');
+assert.match(gameClientSource, /cc_player_identity/, 'a persistent anonymous player key should be saved separately from the typed display name');
+assert.match(gameClientSource, /hiddenStolenVehicleMarkers\.add/, 'players should be able to dismiss a stolen-car pointer with its hide control');
+const rootHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const html = fs.readFileSync(path.join(root, 'public', 'index.html'), 'utf8');
+for (const page of [rootHtml, html]) {
+  assert.match(page, /id="stolen-car-pointer"/, 'both served pages should provide the private lost-vehicle pointer');
+  assert.match(page, /id="stolen-car-pointer-hide"[^>]*>×/, 'both lost-vehicle pointers should expose the requested × hide button');
+}
 const transferContext = {};
 vm.runInNewContext(fs.readFileSync(path.join(root, 'shared/world-transfer.js'), 'utf8'), transferContext);
 assert.equal(typeof transferContext.WorldTransfer.decodeWallDamage, 'function', 'the browser-loaded transfer codec should expose its API without CommonJS');
@@ -128,6 +136,12 @@ const critical = [
   'TANK CANNON',
   'WATER CANNON',
   'CASH',
+  'STOLEN CAR POINTER',
+  'SHOW STOLEN CAR ON CITY MAP',
+  'HIDE CAR POINTER',
+  'YOUR CAR WAS STOLEN',
+  '{distance} BLOCKS AWAY',
+  'YOUR STOLEN CAR',
   'STORE',
   'LEAVE',
   'BUY',
@@ -227,6 +241,8 @@ const critical = [
   '{name} HIGH-FIVED YOU · +₽25',
   'YOU WAVED AT {name}',
   '{name} WAVED AT YOU',
+  'ASSIST',
+  'DRIVING ASSIST: centre on roads and auto-brake',
 ];
 for (const language of i18n.languages) {
   i18n.setLanguage(language.id);
@@ -267,14 +283,27 @@ assert.equal(i18n.t('POST BAIL · ₽{amount}', { amount: 600 }), 'ЗАПЛАТ�
 assert.equal(i18n.t('SENTENCE · {time} SEC', { time: 12 }), 'СРОК · 12 СЕК', 'the jail countdown should translate while interpolating the timer');
 assert.equal(i18n.t('ROB A NEARBY PLAYER'), 'ОГРАБЬТЕ ИГРОКА РЯДОМ', 'the new hold-up control should be localized');
 assert.equal(i18n.t('YOUR WALLET IS FULL'), 'ВАШ КОШЕЛЁК ПОЛОН', 'robbery failures should explain a capped wallet instead of blaming the target');
+assert.equal(i18n.t('ASSIST'), 'АССИСТЕНТ', 'the mobile driving-assist control should be localized');
+assert.equal(i18n.t('DRIVING ASSIST: centre on roads and auto-brake'),
+  'ПОМОЩЬ В УПРАВЛЕНИИ: держитесь дороги и тормозите перед препятствиями', 'the new keyboard hint should be localized');
 
 const mainHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const publicHtml = fs.readFileSync(path.join(root, 'public/index.html'), 'utf8');
 const roomSource = fs.readFileSync(path.join(root, 'public/room.js'), 'utf8');
+const realtimeRoomSource = fs.readFileSync(path.join(root, 'public/realtime-room.js'), 'utf8');
+const realtimeSdkEntry = fs.readFileSync(path.join(root, 'public/realtime-sdk-entry.js'), 'utf8');
+const serverConfigSource = fs.readFileSync(path.join(root, 'public/server-config.js'), 'utf8');
 const clientSource = fs.readFileSync(path.join(root, 'public/client.js'), 'utf8');
 const gameSource = fs.readFileSync(path.join(root, 'shared/game.js'), 'utf8');
 const mapSource = fs.readFileSync(path.join(root, 'shared/shared.js'), 'utf8');
 const engineBootstrapSource = fs.readFileSync(path.join(root, '..', 'shared/engine-bootstrap.js'), 'utf8');
+assert.match(clientSource, /ShiftLeft:\s*K\.ASSIST,\s*ShiftRight:\s*K\.ASSIST/, 'both Shift keys should send the shared driving-assist bit');
+assert.match(clientSource, /function syncTouchDriveControl\([\s\S]*?S\.canDriveAssist\(pred\.c\)/, 'the touch control should label itself from the current vehicle capability');
+assert.match(mapSource, /S\.canDriveAssist = function \(c\)/, 'the shared simulation should identify eligible road vehicles');
+assert.match(mapSource, /const assist = drive && !!\(k & K\.ASSIST\) && S\.canDriveAssist\(c\)/, 'Shift assist should affect only supported road vehicles');
+for (const kind of ['rally', 'hyper', 'classic', 'offroad']) {
+  assert.match(clientSource, new RegExp(`k === '${kind}'`), `the top-down car renderer should give ${kind} a distinct body treatment`);
+}
 const artifactBuildSource = fs.readFileSync(path.join(root, 'build-artifact.js'), 'utf8');
 const between = (source, start, end) => source.slice(source.indexOf(start), source.indexOf(end, source.indexOf(start)));
 assert.match(roomSource, /window\.CC_TRANSPORT_READY = new Promise/, 'Play should wait for room discovery when the artifact transport is present');
@@ -319,7 +348,13 @@ for (const html of [mainHtml, publicHtml]) {
   assert.match(html, /id="joinsub"/, 'the single Play button should explain automatic matchmaking');
   assert.match(html, /id="roomst"[^>]*aria-live="polite"/, 'matchmaking status should be announced to assistive technology');
   assert.doesNotMatch(html, /id="joincur"|id="artopts"|id="cityopts"|id="netmode"|id="botsel"|id="msize"|id="islsel"/, 'obsolete lobby choice controls should be removed');
-  assert.match(html, /2026\.12\.10a/, 'cache-busted game assets and the visible version should match S.VERSION');
+  assert.match(html, /2026\.12\.10d/, 'cache-busted game assets and the visible version should match S.VERSION');
+  assert.doesNotMatch(html, /2026\.12\.10a/, 'the prior page and asset cache key should be fully retired');
+  const assetVersions = [...html.matchAll(/(?:src|href)="[^"]+\?v=([^"]+)"/g)].map((match) => match[1]);
+  assert.ok(assetVersions.length >= 9 && assetVersions.every((version) => version === '2026.12.10d'),
+    'every versioned game asset should use the current cache-busting version');
+  assert.match(html, /<kbd>Shift<\/kbd><\/dt><dd>DRIVING ASSIST: centre on roads and auto-brake<\/dd>/,
+    'the full controls menu should explain the new keyboard assist');
   assert.match(html, /<div id="game-tools" hidden>/, 'map/zoom controls stay out of the start screen');
   assert.match(html, /#game-tools\[hidden\]\s*\{\s*display:\s*none\s*!important/);
   assert.match(html, /id="city-map-open"/);
@@ -333,6 +368,8 @@ for (const html of [mainHtml, publicHtml]) {
   assert.doesNotMatch(html, /aria-label="RatCore game engine"/, 'the disabled badge should not remain exposed in the accessibility tree');
   assert.match(html, /id="city-map-canvas-frame"/);
   assert.match(html, /id="city-map-canvas"/);
+  assert.match(clientSource, /function fitCityMapCanvasFrame\(/, 'the map viewport should tightly fit the rendered canvas on wide landscape screens');
+  assert.match(clientSource, /cityMapZoomControls\.style\.right =/, 'map zoom controls should stay anchored to the actual canvas bounds');
   assert.match(html, /id="city-map-zoom-out"/);
   assert.match(html, /id="city-map-zoom-in"/);
   assert.match(html, /id="city-map-zoom-value"/);
@@ -415,8 +452,11 @@ assert.match(clientSource, /for \(const shop of map\.shops \|\| \[\]\) \{\s*mark
 assert.match(clientSource, /label: tr\('CHOP SHOP'\), color: '#ff9255'/, 'chop-shop markers should have readable map callouts');
 assert.match(clientSource, /txt\(`\$\{tr\('FUEL'\)\} \$\{Math\.ceil\(fuel\)\}%`/, 'drivers should see their vehicle fuel level in the HUD');
 assert.match(clientSource, /const fuel = Number\.isFinite\(me\.car\[13\]\) \? me\.car\[13\] : S\.CAR_FUEL_MAX/, 'local car prediction should carry server fuel state');
-assert.match(clientSource, /spin, oil, fuel, steer, drv: true/, 'predicted vehicle physics should use the received fuel and steering state');
+assert.match(clientSource, /spin, oil, fuel, steer, hp, dmgParts, drv: true/, 'prediction should use the received fuel, health, wheel damage, and steering');
 assert.match(roomSource, /fuel = raw\[15\] === undefined \? S\.CAR_FUEL_MAX : dec\(raw\[15\]\) \/ 10/, 'room clients should decode vehicle fuel while older hosts default to full tanks');
+assert.match(roomSource, /if \(raw\.length > 15\) me\.car\[15\] = v\[15\] \/ 1000/, 'room clients should preserve actual vehicle health for damage-aware prediction');
+assert.match(roomSource, /if \(raw\.length > 16\) me\.car\[16\] = decodeCarDamage\(raw\[16\]\)/, 'room clients should preserve wheel damage for damage-aware prediction');
+assert.match(roomSource, /encodeCarDamage\(me\.car\[16\]\)/, 'room snapshots should pack personal damage without enlarging the text format excessively');
 assert.match(roomSource, /Math\.round\(\(me\.car\[13\] == null \? S\.CAR_FUEL_MAX : me\.car\[13\]\) \* 10\)/, 'room personal snapshots should preserve fuel across host handoffs');
 assert.match(clientSource, /case 'bu'/, 'server purchase results should be shown in the store panel');
 assert.match(clientSource, /e\.code === 'Tab'[\s\S]*storeOverlay\.querySelectorAll/, 'keyboard focus should remain trapped inside the store dialog');
@@ -437,7 +477,7 @@ assert.match(clientSource, /showAllLabels = cityMapZoom <= 1\.15/, 'dense store 
 assert.match(clientSource, /function drawRoadDetail\(/, 'roads should have small deterministic surface details');
 assert.match(clientSource, /S\.roadDetailAt\(map, tx, ty\)/, 'street dressing should be generated from the seeded tile without changing the world');
 assert.match(mapSource, /S\.roadSurfaceAt = /, 'street corridors should receive deterministic cosmetic road surfaces');
-assert.match(mapSource, /S\.MAP_VERSION = '2026\.12\.10a'/, 'structural map-generation changes should invalidate saves made from the prior layout');
+assert.match(mapSource, /S\.MAP_VERSION = '2026\.12\.10b'/, 'structural map-generation changes should invalidate saves made from the prior layout');
 assert.match(clientSource, /S\.roadSurfaceAt\(map, tx, ty\)/, 'the renderer should distinguish asphalt, worn streets, concrete, and bridge decks');
 assert.match(clientSource, /function buildVisibleChunks\(/, 'visible map chunks should rasterize progressively instead of blocking on first use');
 assert.match(clientSource, /MAP_BUILD_BUDGET_MS/, 'map chunk rasterization should be limited to a small per-frame budget');
@@ -516,9 +556,36 @@ assert.doesNotMatch([mainHtml, publicHtml].join('\n'), /telegram-web-app[.]js/, 
 assert.doesNotMatch(clientSource, /telegramApp|telegramUser|initDataUnsafe/, 'the client must not depend on Telegram profile metadata');
 assert.match(clientSource, /telegramLaunchParams\.has\('tgWebAppData'\)/, 'Telegram launch context should only tune fullscreen preference');
 assert.match(clientSource, /inTelegramWebApp \? 'win' : 'full'/, 'Telegram Mini Apps should not request a second fullscreen transition');
-assert.doesNotMatch(`${mainHtml}\n${publicHtml}\n${roomSource}`, /supabase-room|CC_SUPABASE_ROOM|cuhfnzgytndyntpbnbda/i);
-assert.equal(fs.existsSync(path.join(root, 'public/supabase-room.js')), false, 'no unapproved room adapter should remain');
-assert.match(roomSource, /window\.claude\.use\('room'\)/, 'artifact rooms must use the built-in artifact capability only');
+assert.match(serverConfigSource, /window\.CC_GAME_SERVER_URL = ''/, 'static frontends should have an explicit, empty-by-default shared WSS endpoint');
+assert.match(serverConfigSource, /window\.CC_GAME_SERVER_HTTP_URL = ''/, 'the optional cross-origin lobby HTTP endpoint should remain separate from secrets');
+assert.ok(mainHtml.indexOf('public/server-config.js') < mainHtml.indexOf('!window.CC_SERVER_TRANSPORT && !window.CC_GAME_SERVER_URL'),
+  'the root page should load its shared-server config before choosing its transport');
+assert.ok(publicHtml.indexOf('server-config.js') < publicHtml.indexOf('if (!window.CC_GAME_SERVER_URL)'),
+  'the public page should load its shared-server config before choosing its transport');
+assert.match(clientSource, /const configuredUrl = String\(window\.CC_GAME_SERVER_URL \|\| ''\)\.trim\(\)/,
+  'all remote frontends should be able to connect to one canonical WebSocket authority');
+assert.match(clientSource, /window\.CC_GAME_SERVER_HTTP_URL/,
+  'the lobby status should be polled from the same shared server when frontends are hosted elsewhere');
+assert.match(serverConfigSource, /window\.CC_SUPABASE_REALTIME_URL = 'https:\/\/cuhfnzgytndyntpbnbda\.supabase\.co'/,
+  'static frontends should use the already-connected shared Realtime project');
+assert.match(serverConfigSource, /window\.CC_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_[A-Za-z0-9_-]+'/,
+  'the browser should receive only a publishable Realtime key, never a privileged secret');
+assert.match(serverConfigSource, /window\.CC_SUPABASE_ROOM_TOPIC = 'roxtown-public-city-v1'/,
+  'all frontend origins should join one stable shared city room');
+assert.match(realtimeRoomSource, /if \(window\.CC_SERVER_TRANSPORT \|\| String\(window\.CC_GAME_SERVER_URL \|\| ''\)\.trim\(\)\) return;/,
+  'an explicitly configured authoritative Node server must take precedence over the browser room');
+assert.match(realtimeRoomSource, /private: false/,
+  'the anonymous shared room should use public Realtime presence without database policies or leaked service keys');
+assert.match(realtimeRoomSource, /UPDATE_INTERVAL_MS = 100/,
+  'presence snapshots should be coalesced to cap Realtime messages at ten updates per second per player');
+assert.match(realtimeRoomSource, /reconnectAfterMs:/, 'the shared browser room should reconnect after a temporary transport drop');
+assert.match(realtimeSdkEntry, /@supabase\/realtime-js/, 'the public room must use the official Supabase Realtime client');
+assert.match(roomSource, /window\.claude\.use\('room'\)/, 'artifact rooms should preserve the existing room transport interface');
+for (const html of [mainHtml, publicHtml]) {
+  assert.ok(html.indexOf('realtime-sdk.js') < html.indexOf('realtime-room.js') && html.indexOf('realtime-room.js') < html.indexOf('room.js'),
+    'static pages should load the official Realtime client, its room adapter, and then the shared transport in order');
+}
+assert.ok(fs.existsSync(path.join(root, 'public/realtime-sdk.js')), 'the browser Realtime SDK bundle should be built and publishable');
 assert.match(mainHtml, /shared\/world-transfer\.js/);
 assert.match(publicHtml, /shared\/world-transfer\.js/);
 assert.match(fs.readFileSync(path.join(root, 'build-artifact.js'), 'utf8'), /shared\/world-transfer\.js/);
@@ -541,4 +608,4 @@ assert.doesNotMatch(fullscreenFailureSource, /store\.set\(fsPreferenceKey/, 'a d
 assert.match(fs.readFileSync(path.join(root, 'build-artifact.js'), 'utf8'), /public\/i18n\.js/);
 assert.doesNotMatch(fs.readFileSync(path.join(root, 'build-artifact.js'), 'utf8'), /telegram-web-app[.]js/, 'the self-contained artifact must not load the Telegram SDK remotely');
 
-console.log(`RoxTown UI smoke test passed (${i18n.languages.length} locales, no Supabase room wiring).`);
+console.log(`RoxTown UI smoke test passed (${i18n.languages.length} locales, shared WSS authority and public Realtime room fallback).`);

@@ -268,7 +268,7 @@
   #city-map-close:hover,#city-map-close:focus-visible { border-color:var(--yel); outline:2px solid rgba(255,210,31,.3); }
   .city-map-view { flex:1; min-height:0; }
   .city-map-map-view { display:flex; flex-direction:column; gap:8px; overflow:auto; }
-  .city-map-canvas-frame { position:relative; display:flex; flex:0 1 auto; align-items:center; justify-content:center; min-width:0; overflow:hidden; border:1px solid #303a46; border-radius:9px; background:#0b1118; }
+  .city-map-canvas-frame { position:relative; display:flex; flex:0 1 auto; align-items:center; justify-content:center; min-width:0; max-width:100%; overflow:hidden; border:1px solid #303a46; border-radius:9px; background:#0b1118; }
   #city-map-canvas { display:block; flex:none; width:100%; height:auto; max-height:min(64dvh,calc(100dvh - 250px - var(--safe-top) - var(--safe-bottom))); object-fit:contain; touch-action:none; cursor:grab; }
   #city-map-canvas.dragging { cursor:grabbing; }
   .city-map-zoom-controls { position:absolute; z-index:2; top:8px; right:8px; display:flex; align-items:center; gap:5px; padding:4px; border:1px solid rgba(255,255,255,.22); border-radius:10px; background:rgba(7,10,15,.88); box-shadow:0 4px 14px rgba(0,0,0,.45); }
@@ -318,6 +318,14 @@
   #city-job-hud-copy { margin:5px 0 0; color:#d2d9e1; font:600 10px/1.35 system-ui,sans-serif; }
   #city-job-hud-cancel { flex:none; width:25px; height:25px; padding:0; border:1px solid #46505c; border-radius:6px; background:#171d25; color:#fff; font:18px/1 system-ui,sans-serif; cursor:pointer; }
   #city-job-hud-cancel:hover,#city-job-hud-cancel:focus-visible { border-color:var(--yel); outline:2px solid rgba(255,210,31,.25); }
+  #stolen-car-pointer { position:fixed; z-index:4; top:calc(74px + var(--safe-top)); right:calc(10px + var(--safe-right)); display:flex; align-items:stretch; gap:5px; width:min(250px,52vw); box-sizing:border-box; padding:5px; border:1px solid rgba(255,91,78,.78); border-radius:9px; background:rgba(14,8,10,.92); color:#fff; box-shadow:0 5px 18px rgba(0,0,0,.48); }
+  #stolen-car-pointer[hidden] { display:none !important; }
+  #stolen-car-pointer-target { display:flex; min-width:0; flex:1; align-items:center; gap:9px; padding:5px 7px; border:0; border-radius:5px; background:transparent; color:#fff; text-align:left; cursor:pointer; }
+  #stolen-car-pointer-target:hover,#stolen-car-pointer-target:focus-visible { background:rgba(255,91,78,.16); outline:2px solid #ff7469; }
+  #stolen-car-pointer-arrow { flex:none; color:#ff7469; font:900 26px/1 system-ui,sans-serif; }
+  #stolen-car-pointer-copy { min-width:0; color:#ffe0dc; font:800 10px/1.35 system-ui,sans-serif; letter-spacing:.04em; }
+  #stolen-car-pointer-hide { flex:none; align-self:flex-start; width:28px; height:28px; padding:0; border:1px solid #75433f; border-radius:6px; background:#211416; color:#fff; font:20px/1 system-ui,sans-serif; cursor:pointer; }
+  #stolen-car-pointer-hide:hover,#stolen-car-pointer-hide:focus-visible { border-color:#ff7469; outline:2px solid rgba(255,116,105,.3); }
   #ride-offer { position:fixed; z-index:7; left:50%; bottom:calc(20% + var(--safe-bottom)); transform:translateX(-50%); width:min(390px,calc(100vw - 28px)); box-sizing:border-box; padding:14px; border:1px solid #68d8ff; border-radius:12px; background:rgba(6,13,20,.96); color:#fff; box-shadow:0 12px 38px rgba(0,0,0,.65); text-align:center; font-family:system-ui,sans-serif; }
   #ride-offer[hidden] { display:none !important; }
   #ride-offer-copy { margin:0 0 12px; font-size:14px; font-weight:800; }
@@ -349,6 +357,8 @@
     #nearby-players-table { min-width:650px; }
     .city-work-grid { grid-template-columns:1fr; }
     #city-job-hud { width:min(245px,54vw); padding:8px; }
+    #stolen-car-pointer { top:calc(68px + var(--safe-top)); right:calc(8px + var(--safe-right)); width:min(225px,58vw); }
+    #stolen-car-pointer-copy { font-size:9px; }
     #mplayers td,#nearby-players-table td { padding:7px 5px; }
     #menu .mpanel { padding:4px 2px 12px; }
     .chat-hint { display:none; }
@@ -524,6 +534,12 @@
 <section id="city-job-hud" hidden aria-live="polite" aria-labelledby="city-job-hud-title">
   <div class="city-job-hud-head"><strong id="city-job-hud-title"></strong><button id="city-job-hud-cancel" type="button" aria-label="CANCEL ACTIVE SHIFT">×</button></div>
   <p id="city-job-hud-copy"></p>
+</section>
+<section id="stolen-car-pointer" hidden aria-live="polite" aria-label="STOLEN CAR POINTER" data-i18n-aria="STOLEN CAR POINTER">
+  <button id="stolen-car-pointer-target" type="button" aria-label="SHOW STOLEN CAR ON CITY MAP" data-i18n-aria="SHOW STOLEN CAR ON CITY MAP">
+    <span id="stolen-car-pointer-arrow" aria-hidden="true">↗</span><span id="stolen-car-pointer-copy"></span>
+  </button>
+  <button id="stolen-car-pointer-hide" type="button" aria-label="HIDE CAR POINTER" data-i18n-aria="HIDE CAR POINTER">×</button>
 </section>
 <button id="weapon-button" type="button" hidden aria-haspopup="dialog" aria-expanded="false">
   <span class="weapon-button-kicker">CURRENT WEAPON</span>
@@ -749,10 +765,10 @@
       <label class="fsl" for="uilang">UI LANGUAGE</label>
       <select id="uilang" aria-label="UI language" data-i18n-aria="UI LANGUAGE" data-i18n-ignore></select>
       <button id="copyinvite" class="infobtn">Copy invite link</button>
-      <span class="credit">Voices: original English + Russian AI dub · v<span id="ver">2026.12.10a</span></span>
+      <span class="credit">Voices: original English + Russian AI dub · v<span id="ver">2026.12.10d</span></span>
     </div>
     <div class="keys" id="keys" hidden>
-      <b>Arrows</b> move / drive · <b>Ctrl</b> fire · <b>Space</b> jump, or handbrake in a car<br>
+      <b>Arrows</b> move / drive · <b>Ctrl</b> fire · <b>Space</b> jump, or handbrake in a car · <b>Shift</b> DRIVING ASSIST: centre on roads and auto-brake<br>
       <b>Enter</b> get in/out of car · <b>V</b> <span>ROB A NEARBY PLAYER</span> · <b>Z / X</b> switch weapon, car weapons too · <b>H</b> horn · <b>R</b> next radio station · <b>K</b> radio on/off · <b>N</b> time of day · <b>G</b> city map · <b>+ / −</b> camera zoom<br>
       <b>Esc</b> menu &amp; scores (hold it to leave fullscreen) · <b>Tab + ← →</b> turn the turret (tank, boat, fire truck) · <b>T</b> chat · <b>M</b> mute<br>
       Keep stealing the same car back and forth and it ends in a <b>fist fight</b>: best of three rounds
@@ -808,6 +824,7 @@
       <h3>KEYS</h3>
       <dl>
         <dt><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd></dt><dd>Walk / drive</dd>
+        <dt><kbd>Shift</kbd></dt><dd>DRIVING ASSIST: centre on roads and auto-brake</dd>
         <dt><kbd>Ctrl</kbd> <span class="mac-opt"></span></dt><dd>Fire</dd>
         <dt><kbd>Space</kbd></dt><dd>Jump / handbrake</dd>
         <dt><kbd>Enter</kbd></dt><dd>Get in / out, car-jack</dd>
@@ -866,16 +883,23 @@
 <div id="touch"></div>
 <div id="engine-badge-host" class="engine-hud-slot" data-engine-badge data-engine-badge-disabled></div>
 <script>window.CC_SERVER_TRANSPORT = false;</script>
-<script src="voices.js?v=2026.12.10a"></script>
-<script src="voices-ru.js?v=2026.12.10a"></script>
-<script src="i18n.js?v=2026.12.10a"></script>
-<script src="../shared/shared.js?v=2026.12.10a"></script>
-<script src="../shared/story.js?v=2026.12.10a"></script>
-<script src="../shared/fight.js?v=2026.12.10a"></script>
-<script src="../shared/game.js?v=2026.12.10a"></script>
-<script src="../shared/world-transfer.js?v=2026.12.10a"></script>
-<script src="room.js?v=2026.12.10a"></script>
-<script src="client.js?v=2026.12.10a"></script>
+<script src="server-config.js?v=2026.12.10d"></script>
+<script src="voices.js?v=2026.12.10d"></script>
+<script src="voices-ru.js?v=2026.12.10d"></script>
+<script src="i18n.js?v=2026.12.10d"></script>
+<script src="../shared/shared.js?v=2026.12.10d"></script>
+<script src="../shared/story.js?v=2026.12.10d"></script>
+<script src="../shared/fight.js?v=2026.12.10d"></script>
+<script src="../shared/game.js?v=2026.12.10d"></script>
+<script src="../shared/world-transfer.js?v=2026.12.10d"></script>
+<script>
+  if (!window.CC_GAME_SERVER_URL) {
+    document.write('<scr' + 'ipt src="realtime-sdk.js?v=2026.12.10d"></scr' + 'ipt>');
+    document.write('<scr' + 'ipt src="realtime-room.js?v=2026.12.10d"></scr' + 'ipt>');
+    document.write('<scr' + 'ipt src="room.js?v=2026.12.10d"></scr' + 'ipt>');
+  }
+</script>
+<script src="client.js?v=2026.12.10d"></script>
 <script src="../shared/engine-bootstrap.js" defer></script>
 </body>
 </html>

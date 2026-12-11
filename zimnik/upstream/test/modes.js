@@ -1,13 +1,15 @@
 // Title screen (start new / continue / settings) + truck buying flow check (Windows: uses Chrome/Edge)
 const puppeteer = require('puppeteer-core'), path = require('path');
-const exe = process.env.CHROME_BIN || (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : '/usr/bin/google-chrome');
+const EDGE = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+const fs = require('fs');
+const exe = fs.existsSync(EDGE) ? EDGE : 'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
   const b = await puppeteer.launch({ executablePath: exe, headless: 'new', args: ['--no-sandbox'] });
   const p = await b.newPage();
   await p.setViewport({ width: 900, height: 420, deviceScaleFactor: 1, isMobile: true, hasTouch: true, isLandscape: true });
   const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
-  const url = 'file://' + path.join(__dirname, '..', 'dist', 'index.html');
+  const url = 'http://127.0.0.1:8931/index.html';
   await p.goto(url); await p.evaluate(() => localStorage.clear()); await p.goto(url); await sleep(1200);
   const ev = (f, a) => p.evaluate(f, a);
   console.log('title state:', await ev(() => __game.state), 'start btn:', await ev(() => { const b = document.getElementById('oCont'); return b && b.textContent; }));

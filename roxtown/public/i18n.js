@@ -3254,6 +3254,12 @@ PONASTAVI PROSTO IGRO`,
     ['MINIGUN', 'MINIGUN', 'МИНИГАН', 'МІНІГАН', 'МІНІГАН', 'MINIGUN', 'MINIGUN', 'MINIGUN', 'МИНИГЪН', 'МИНИГАН', 'МИНИГАН', 'MINIGUN', 'MINIGUN'],
     ['CHAT', 'CHAT', 'ЧАТ', 'ЧАТ', 'ЧАТ', 'CZAT', 'CHAT', 'CHAT', 'ЧАТ', 'ЧАТ', 'ЧЕТ', 'ČAT', 'KLEPET'],
     ['CASH', 'CASH', 'ДЕНЬГИ', 'ГРОШІ', 'ГРОШЫ', 'GOTÓWKA', 'PENÍZE', 'PENIAZE', 'ПАРИ', 'ПАРИ', 'НОВАЦ', 'NOVAC', 'DENAR'],
+    ['STOLEN CAR POINTER', 'STOLEN CAR POINTER', 'УКАЗАТЕЛЬ УГНАННОЙ МАШИНЫ', 'ВКАЗІВНИК ВИКРАДЕНОГО АВТО', 'УКАЗАЛЬНІК СКРАДЗЕНАЙ МАШЫНЫ', 'WSKAŹNIK SKRADZIONEGO AUTA', 'UKAZATEL ODCIZENÉHO AUTA', 'UKAZOVATEĽ ODCUDZENÉHO AUTA', 'МАРКЕР ЗА ОТКРАДНАТА КОЛА', 'ПОКАЗУВАЧ УКРАДЕНОГ ВОЗИЛА', 'POKAZIVAČ UKRADENOG AUTA', 'POKAZIVAČ UKRADENOG AUTA', 'KAZALNIK UKRADENEGA AVTA'],
+    ['SHOW STOLEN CAR ON CITY MAP', 'SHOW STOLEN CAR ON CITY MAP', 'ПОКАЗАТЬ УГНАННУЮ МАШИНУ НА КАРТЕ', 'ПОКАЗАТИ ВИКРАДЕНЕ АВТО НА МАПІ', 'ПАКАЗАЦЬ СКРАДЗЕНУЮ МАШЫНУ НА КАРЦЕ', 'POKAŻ SKRADZIONE AUTO NA MAPIE', 'ZOBRAZIT ODCIZENÉ AUTO NA MAPĚ', 'ZOBRAZIŤ ODCUDZENÉ AUTO NA MAPE', 'ПОКАЖИ ОТКРАДНАТАТА КОЛА НА КАРТАТА', 'ПРИКАЖИ ГО УКРАДЕНОТО ВОЗИЛО НА МАПАТА', 'PRIKAŽI UKRADENI AUTO NA KARTI', 'PRIKAŽI UKRADENI AUTO NA KARTI', 'POKAŽI UKRADENI AVTO NA ZEMLJEVIDU'],
+    ['HIDE CAR POINTER', 'HIDE CAR POINTER', 'СКРЫТЬ УКАЗАТЕЛЬ МАШИНЫ', 'ПРИХОВАТИ ВКАЗІВНИК АВТО', 'СХАВАЦЬ УКАЗАЛЬНІК МАШЫНЫ', 'UKRYJ WSKAŹNIK AUTA', 'SKRÝT UKAZATEL AUTA', 'SKRYŤ UKAZOVATEĽ AUTA', 'СКРИЙ МАРКЕРА ЗА КОЛАТА', 'СКРИЈ ГО ПОКАЗУВАЧОТ НА ВОЗИЛОТО', 'SAKRIJ POKAZIVAČ AUTA', 'SAKRIJ POKAZIVAČ AUTA', 'SKRIJ KAZALNIK AVTA'],
+    ['YOUR CAR WAS STOLEN', 'YOUR CAR WAS STOLEN', 'ВАШУ МАШИНУ УГНАЛИ', 'ВАШЕ АВТО ВИКРАЛИ', 'ТВАЮ МАШЫНУ СКРАЛІ', 'SKRADZIONO TWOJE AUTO', 'TVOJE AUTO BYLO UKRADENO', 'TVOJE AUTO UKRADLI', 'ОТКРАДНАХА КОЛАТА ТИ', 'ТИ ГО УКРАДОА ВОЗИЛОТО', 'UKRALI SU TI AUTO', 'UKRALI SU TI AUTO', 'UKRADLI SO TI AVTO'],
+    ['{distance} BLOCKS AWAY', '{distance} BLOCKS AWAY', 'В {distance} КВАРТАЛАХ ОТСЮДА', 'ЗА {distance} КВАРТАЛІВ', 'ЗА {distance} КВАРТАЛАЎ', '{distance} KWARTAŁY DALEJ', '{distance} BLOKŮ ODTUD', '{distance} BLOKOV ODTIAĽTO', '{distance} КВАРТАЛА ОТТУК', 'НА {distance} БЛОКА ОДТУКА', '{distance} BLOKOVA DALJE', '{distance} BLOKA DALJE', '{distance} BLOKOV STRAN'],
+    ['YOUR STOLEN CAR', 'YOUR STOLEN CAR', 'ВАША УГНАННАЯ МАШИНА', 'ВАШЕ ВИКРАДЕНЕ АВТО', 'ТВАЯ СКРАДЗЕНАЯ МАШЫНА', 'TWOJE SKRADZIONE AUTO', 'TVOJE UKRADENÉ AUTO', 'TVOJE ODCUDZENÉ AUTO', 'ТВОЯТА ОТКРАДНАТА КОЛА', 'ТВОЕТО УКРАДЕНО ВОЗИЛО', 'TVOJ UKRADENI AUTO', 'TVOJ UKRADENI AUTO', 'TVOJ UKRADENI AVTO'],
     ['FUEL', 'FUEL', 'ТОПЛИВО', 'ПАЛИВО', 'ПАЛІВА', 'PALIWO', 'PALIVO', 'PALIVO', 'ГОРИВО', 'ГОРИВО', 'ГОРИВО', 'GORIVO', 'GORIVO'],
     ['STORE', 'STORE', 'МАГАЗИН', 'КРАМНИЦЯ', 'КРАМА', 'SKLEP', 'OBCHOD', 'OBCHOD', 'МАГАЗИН', 'ПРОДАВНИЦА', 'PRODAVNICA', 'TRGOVINA', 'TRGOVINA'],
     ['LEAVE', 'LEAVE', 'ВЫЙТИ', 'ВИЙТИ', 'ВЫЙСЦІ', 'WYJDŹ', 'ODEJÍT', 'ODÍSŤ', 'ИЗХОД', 'ИЗЛЕЗ', 'ИЗАЂИ', 'IZAĐI', 'ZAPUSTI'],
@@ -3539,6 +3545,25 @@ PONASTAVI PROSTO IGRO`,
     A:'А', B:'Б', C:'Ц', Č:'Ч', Ć:'Ћ', D:'Д', E:'Е', F:'Ф', G:'Г', H:'Х', I:'И', J:'Ј', K:'К', L:'Л', M:'М', N:'Н', O:'О', P:'П', R:'Р', S:'С', Š:'Ш', T:'Т', U:'У', V:'В', Z:'З', Ž:'Ж', Đ:'Ђ',
     a:'а', b:'б', c:'ц', č:'ч', ć:'ћ', d:'д', e:'е', f:'ф', g:'г', h:'х', i:'и', j:'ј', k:'к', l:'л', m:'м', n:'н', o:'о', p:'п', r:'р', s:'с', š:'ш', t:'т', u:'у', v:'в', z:'з', ž:'ж', đ:'ђ',
   }[ch] || ch));
+  const DRIVE_ASSIST_UI = {
+    en: { ASSIST: 'ASSIST', 'DRIVING ASSIST: centre on roads and auto-brake': 'DRIVING ASSIST: centre on roads and auto-brake' },
+    ru: { ASSIST: 'АССИСТЕНТ', 'DRIVING ASSIST: centre on roads and auto-brake': 'ПОМОЩЬ В УПРАВЛЕНИИ: держитесь дороги и тормозите перед препятствиями' },
+    uk: { ASSIST: 'АСИСТ', 'DRIVING ASSIST: centre on roads and auto-brake': 'АСИСТ КЕРУВАННЯ: тримайтеся дороги й гальмуйте перед перешкодами' },
+    be: { ASSIST: 'ДАПАМОГА', 'DRIVING ASSIST: centre on roads and auto-brake': 'ДАПАМОГА КІРАВАННЯ: трымайцеся дарогі і тармазіце перад перашкодамі' },
+    pl: { ASSIST: 'ASYSTA', 'DRIVING ASSIST: centre on roads and auto-brake': 'ASYSTA JAZDY: trzymaj się drogi i hamuj przed przeszkodami' },
+    cs: { ASSIST: 'ASISTENT', 'DRIVING ASSIST: centre on roads and auto-brake': 'ASISTENT ŘÍZENÍ: pomáhá držet vůz na silnici a brzdit před překážkami' },
+    sk: { ASSIST: 'ASISTENT', 'DRIVING ASSIST: centre on roads and auto-brake': 'ASISTENT RIADENIA: pomáha držať sa cesty a brzdiť pred prekážkami' },
+    bg: { ASSIST: 'АСИСТЕНТ', 'DRIVING ASSIST: centre on roads and auto-brake': 'ПОМОЩ ПРИ ШОФИРАНЕ: държи колата на пътя и спира пред препятствия' },
+    mk: { ASSIST: 'АСИСТЕНТ', 'DRIVING ASSIST: centre on roads and auto-brake': 'ПОМОШ ЗА ВОЗЕЊЕ: држи ја колата на патот и сопира пред пречки' },
+    hr: { ASSIST: 'ASISTENT', 'DRIVING ASSIST: centre on roads and auto-brake': 'POMOĆ U VOŽNJI: drži auto na cesti i koči pred preprekama' },
+    bs: { ASSIST: 'ASISTENT', 'DRIVING ASSIST: centre on roads and auto-brake': 'POMOĆ U VOŽNJI: drži auto na cesti i koči pred preprekama' },
+    sl: { ASSIST: 'ASISTENT', 'DRIVING ASSIST: centre on roads and auto-brake': 'POMOČ PRI VOŽNJI: drži avto na cesti in zavira pred ovirami' },
+  };
+  for (const [language, values] of Object.entries(DRIVE_ASSIST_UI)) EXTRA[language] = { ...EXTRA[language], ...values };
+  for (const [language, base, tweak] of [
+    ['sr-Cyrl', 'hr', toCyrillic], ['sr-Latn', 'hr', toLatin], ['cnr', 'hr', (s) => s],
+    ['hsb', 'cs', (s) => s], ['dsb', 'pl', (s) => s], ['rue', 'uk', (s) => s], ['csb', 'pl', (s) => s], ['szl', 'pl', (s) => s],
+  ]) EXTRA[language] = { ...EXTRA[language], ...Object.fromEntries(Object.entries(DRIVE_ASSIST_UI[base]).map(([key, value]) => [key, tweak(value)])) };
   for (const [language, values] of Object.entries(CITY_JOB_UI)) EXTRA[language] = { ...EXTRA[language], ...values };
   for (const [language, base, tweak] of [
     ['sk', 'cs', (s) => s.replace(/práci/g, 'prácu').replace(/cestujícího/g, 'cestujúceho').replace(/ŘIDIČ/g, 'VODIČ')],

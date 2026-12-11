@@ -26,7 +26,7 @@ class Renderer {
     SPR.beginFrame(G.state === 'drive' ? 2.5 : 6);
     if (G.scene() === 'garage') return this.frameGarage(G, dt, t);
     this.palVer = G.palVer;
-    const ctx = this.ctx, P = G.pal, L = G.lit, VL = G.vehicleLit || L, cam = G.cam, W = this.W, H = this.H;
+    const ctx = this.ctx, P = G.pal, L = G.lit, cam = G.cam, W = this.W, H = this.H;
     const sim = G.sim, tr = sim.truck, course = sim.course; this.course = course;
     this.view(cam, G.state === 'drive' || G.state === 'pause' || G.state === 'results' ? 0.47 : 0.565); this.camDy = cam.y - G.camRefY;
     this.snow = css(P.fogL.world > 0 ? mixc(P.snow, P.fogc, P.fogL.world) : P.snow);
@@ -47,18 +47,17 @@ class Renderer {
     this.bg.drawLayers(ctx, this, P, t);
     this.worldTf(ctx);
     const lights = [];
-    if (G.stranded && G.stranded.ditch) this.drawDitch(ctx, P, VL, t, lights, G.stranded);
-    if (G.stuck) this.drawDitch(ctx, P, VL, t, lights, G.stuck);
-    if (G.roadside) for (const q of G.roadside) if (q.truck) this.drawDitch(ctx, P, VL, t, lights, q);
+    if (G.stranded && G.stranded.ditch) this.drawDitch(ctx, P, L, t, lights, G.stranded);
+    if (G.stuck) this.drawDitch(ctx, P, L, t, lights, G.stuck);
+    if (G.roadside) for (const q of G.roadside) if (q.truck) this.drawDitch(ctx, P, L, t, lights, q);
     this.wr.drawTerrain(ctx, this, P, course, L, sim.env);
     if (G.iceCrack > 0.05) this.drawCracks(ctx, G, P, tr);
     this.wr.drawDecor(ctx, this, P, course, L, t, lights);
-    for (const v of sim.vehicles) if (!v.ditch) this.drawVehicleShadow(ctx, P, v);
     for (const b of sim.debris) this.art.cargo(ctx, this, P, b, L, this.ol);
     for (const v of sim.vehicles) for (const it of v.items) if (it.lost) this.art.cargo(ctx, this, P, it, L, this.ol);
-    for (const v of sim.vehicles) if (v !== tr && !v.ditch) this.art.draw(ctx, this, P, v, VL, t, lights);
+    for (const v of sim.vehicles) if (v !== tr && !v.ditch) this.art.draw(ctx, this, P, v, L, t, lights);
     if (sim.tow) this.drawTowBar(ctx, P, L, sim.tow);
-    this.art.draw(ctx, this, P, tr, VL, t, lights);
+    this.art.draw(ctx, this, P, tr, L, t, lights);
     // Once the rut is deep, redraw only the strip around the truck from the terrain cache. The near earth surface
     // occludes the lower body just as it would in front of a genuinely buried vehicle; shallow ruts keep the fast path.
     const truckX = ipos(tr.chassis).x, rutHere = course.rutAt(truckX);
@@ -75,22 +74,6 @@ class Renderer {
     this.wr.drawGrade(ctx, this, P);
     this.wr.prefetch(this, P, course, L, sim.env, this.camDir);
     this.bg.prefetch();
-  }
-  // A soft contact patch under each tyre keeps heavy vehicles visually planted on uneven ground, without a hard oval
-  // that would float above a rut or crest. It follows the same interpolated wheel position and course profile as the art.
-  drawVehicleShadow(ctx, P, tr) {
-    const c = tr.sim.course;
-    ctx.save();
-    for (const w of tr.wheels) {
-      const p = ipos(w.body), x = w.cpx !== undefined && Math.abs(w.cpx - p.x) < tr.r ? w.cpx : p.x, y = c.hAt(x);
-      const gap = Math.max(0, p.y - tr.r - y), contact = clamp(1 - gap * 2.2, 0, 1);
-      if (contact < 0.04) continue;
-      const snow = w.surf === S_SNOW || w.surf === S_DEEP || w.surf === S_RUTS;
-      ctx.globalAlpha = 0.19 * contact;
-      ctx.fillStyle = css(snow ? mixc(P.snowShade, P.outline, 0.35) : mixc(P.soilDeep, P.outline, 0.35));
-      ctx.beginPath(); ctx.ellipse(x, y + 0.012, tr.r * 0.92, 0.055 + Math.min(0.25, w.sink || 0) * 0.08, 0, 0, TAU); ctx.fill();
-    }
-    ctx.restore();
   }
   drawDitch(ctx, P, L, t, lights, st) {
     const tr = st.truck, p = ipos(tr.chassis), y0 = st.groundY;

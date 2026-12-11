@@ -301,7 +301,7 @@
     "bridge": "shared/engine.js",
     "bootstrap": "shared/engine-bootstrap.js",
     "registry": "shared/engine-registry.json",
-    "coverageTest": null,
+    "coverageTest": "game-base/tests/engine.mjs",
     "sections": 21,
     "externalEngineBridges": [
       "route-engine/src/ratcore-bridge.mjs",

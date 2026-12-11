@@ -473,59 +473,6 @@ function route(from, to, avoid, found) {
   const path = [to], edges = []; let n = to; while (prev[n]) { edges.unshift(prev[n][1]); n = prev[n][0]; path.unshift(n); }
   return { d: dist[to], path, edges };
 }
-// K shortest loopless routes, using the same distance and secret-road rules as route().
-// `avoid` may contain either road ids or node ids (used for the root/spur searches).
-function routeAlternatives(from, to, found, max, avoid) {
-  found = found || (() => true); max = clamp(Math.floor(max || 3), 1, 5);
-  const baseAvoid = avoid ? new Set(avoid) : new Set(), first = route(from, to, baseAvoid, found);
-  if (!(first.d < Infinity)) return [];
-  const distance = (path, edges) => edges.reduce((d, id, i) => d + EDGES[id].len + (path[i + 1] === to ? 0 : nodeLen(path[i + 1])), 0);
-  const key = r => r.edges.join('>'), accepted = [first], acceptedKeys = new Set([key(first)]), candidates = new Map();
-  while (accepted.length < max) {
-    const prev = accepted[accepted.length - 1];
-    for (let i = 0; i < prev.edges.length; i++) {
-      const rootPath = prev.path.slice(0, i + 1), rootEdges = prev.edges.slice(0, i), spur = rootPath[rootPath.length - 1], blocked = new Set(baseAvoid);
-      for (const n of rootPath.slice(0, -1)) blocked.add(n);
-      for (const r of accepted) {
-        let same = r.edges.length > i;
-        for (let k = 0; same && k < i; k++) if (r.edges[k] !== rootEdges[k]) same = false;
-        if (same) blocked.add(r.edges[i]);
-      }
-      const tail = route(spur, to, blocked, found); if (!(tail.d < Infinity)) continue;
-      const path = rootPath.slice(0, -1).concat(tail.path), edges = rootEdges.concat(tail.edges);
-      if (new Set(path).size !== path.length) continue;
-      const candidate = { d: distance(path, edges), path, edges }, sig = key(candidate);
-      if (!acceptedKeys.has(sig) && !candidates.has(sig)) candidates.set(sig, candidate);
-    }
-    if (!candidates.size) break;
-    const next = Array.from(candidates.values()).sort((a, b) => a.d - b.d || key(a).localeCompare(key(b)))[0];
-    candidates.delete(key(next)); accepted.push(next); acceptedKeys.add(key(next));
-  }
-  return accepted;
-}
-// Routes for recovery/rescue jobs must pass over the stranded truck's road before reaching the destination.
-function routeAlternativesViaEdge(from, to, edge, found, max, avoid) {
-  const E = EDGES[edge]; if (!E) return [];
-  found = found || (() => true); max = clamp(Math.floor(max || 3), 1, 5);
-  const results = new Map(), baseAvoid = avoid ? new Set(avoid) : new Set(); baseAvoid.add(edge);
-  for (const [p, q] of [[E.a, E.b], [E.b, E.a]]) {
-    const prefixes = routeAlternatives(from, p, found, max, baseAvoid);
-    for (const prefix of prefixes) {
-      if (prefix.path.includes(q)) continue;
-      if (from !== to && prefix.path.includes(to)) continue; // don't arrive at the destination before the recovery
-      const blocked = new Set(baseAvoid);
-      for (const n of prefix.path) if (n !== to) blocked.add(n);
-      const suffixes = routeAlternatives(q, to, found, max, blocked);
-      for (const suffix of suffixes) {
-        const path = prefix.path.concat(suffix.path), edges = prefix.edges.concat(edge, suffix.edges);
-        const d = edges.reduce((sum, id, i) => sum + EDGES[id].len + (path[i + 1] === to ? 0 : nodeLen(path[i + 1])), 0);
-        const candidate = { d, path, edges }, sig = edges.join('>');
-        if (!results.has(sig)) results.set(sig, candidate);
-      }
-    }
-  }
-  return Array.from(results.values()).sort((a, b) => a.d - b.d || a.edges.join('>').localeCompare(b.edges.join('>'))).slice(0, max);
-}
 
 // ---------- pieces: side-on profiles of roads, pads and yards, built once and reused ----------
 const PIECES = new Map();
