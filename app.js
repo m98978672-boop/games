@@ -24,10 +24,24 @@ function showToast(message) {
   const toast = $('#toast'); toast.textContent = message; toast.classList.add('visible');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => toast.classList.remove('visible'), 3800);
 }
+let presenceLoading = false;
+function loadPresence() {
+  if (presenceLoading) return;
+  presenceLoading = true;
+  import('./presence.js').catch(() => { $('#presenceStatus').textContent = t('presence_failed'); });
+}
+function observeFriends() {
+  const section = $('#friends'); if (!section) return;
+  if (!('IntersectionObserver' in window)) { setTimeout(loadPresence, 250); return; }
+  const observer = new IntersectionObserver(entries => {
+    if (entries.some(entry => entry.isIntersecting)) { observer.disconnect(); loadPresence(); }
+  }, { rootMargin: '120px 0px' });
+  observer.observe(section);
+}
 
 async function loadCatalog() {
   try {
-    const response = await fetch('games.json', { cache: 'no-store' });
+    const response = await fetch('games.json');
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const data = await response.json(); state.games = Array.isArray(data.games) ? data.games : [];
   } catch (error) { console.warn('Каталог MiniForge недоступен:', error); state.games = []; }
@@ -43,7 +57,7 @@ function renderGames() {
     return `<article class="game-card" data-game-card="${esc(game.id)}">
       <button type="button" class="game-card-open" data-details="${esc(game.id)}" aria-label="${esc(t('details_game', { title: game.title }))}">
         <span class="game-title">${title}</span>
-        <span class="game-cover">${cover ? `<img src="${esc(cover)}" alt="Обложка ${title}" loading="lazy">` : '<span class="cover-placeholder">🎮</span>'}<span class="game-type">${categoryName(game)}</span></span>
+        <span class="game-cover">${cover ? `<img src="${esc(cover)}" alt="${esc(t('cover_title', { title: game.title }))}" loading="lazy" decoding="async" fetchpriority="low">` : '<span class="cover-placeholder">🎮</span>'}<span class="game-type">${categoryName(game)}</span></span>
         <span class="game-summary">${esc(gameDescription(game))}</span>
       </button>
       <div class="game-actions"><span class="game-author-hint">${(game.authors || []).length ? esc(t('author_prefix', { name: game.authors[0] })) : t('author_unknown')}</span><button type="button" class="game-play-small" data-play-game="${esc(game.id)}">${esc(t('play'))}</button></div>
@@ -64,7 +78,7 @@ function renderHistory() {
   const track = $('#recentTrack'), empty = $('#recentEmpty'), clear = $('#clearHistory');
   track.innerHTML = history.map(entry => {
     const game = byId(entry.id), cover = safeUrl(game.cover);
-    return `<button type="button" class="recent-card" data-play-game="${esc(game.id)}" aria-label="${esc(t('continue_game', { title: game.title }))}">${cover ? `<img src="${esc(cover)}" alt="" loading="lazy">` : ''}<span class="recent-card-copy"><strong>${esc(game.title)}</strong><small>${formatDate(entry.playedAt)}</small></span><span class="recent-card-play">▶</span></button>`;
+    return `<button type="button" class="recent-card" data-play-game="${esc(game.id)}" aria-label="${esc(t('continue_game', { title: game.title }))}">${cover ? `<img src="${esc(cover)}" alt="" loading="lazy" decoding="async" fetchpriority="low">` : ''}<span class="recent-card-copy"><strong>${esc(game.title)}</strong><small>${formatDate(entry.playedAt)}</small></span><span class="recent-card-play">▶</span></button>`;
   }).join('');
   track.hidden = history.length === 0;
   empty.hidden = history.length > 0;
@@ -160,7 +174,7 @@ document.addEventListener('click', event => {
   const action = event.target.closest('[data-action]')?.dataset.action;
   if (action === 'notifications') { toggleNotifications(); return; }
   if (action === 'close-notifications') { toggleNotifications(false); return; }
-  if (action === 'settings') { $('#settingsModal').showModal(); return; }
+  if (action === 'settings') { loadPresence(); $('#settingsModal').showModal(); return; }
   if (action === 'share') { shareToTelegram(); return; }
   if (action === 'open-studio') { window.location.href = 'studio/index.html?new=1'; return; }
   const portal = event.target.closest('[data-portal-tab]');
@@ -182,4 +196,5 @@ document.addEventListener('keydown', event => {
 window.addEventListener('focus', updateVisitReturn);
 document.addEventListener('visibilitychange', updateVisitReturn);
 syncTelegram();
+observeFriends();
 loadCatalog();

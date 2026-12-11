@@ -34,7 +34,7 @@
       launch_unavailable: 'Ссылка на эту игру пока не настроена.', popup_blocked: 'Браузер заблокировал новую вкладку. Разреши всплывающие окна для MiniForge.',
       launch_success: 'Открыл игру «{game}» в новой вкладке. История обновлена; закрой вкладку игры, чтобы вернуться.',
       game_returned: 'Ты вышел из игры «{game}». Запись в истории сохранена.', history_cleared: 'История игр очищена.',
-      recently: 'Недавно', source_code: 'Исходный код', details_game: 'Подробнее об игре {title}', favorite_add: 'Добавить в избранное', favorite_remove: 'Убрать из избранного', play_game: 'Играть: {title}', continue_game: 'Продолжить {title}', player_default: 'Игрок',
+      recently: 'Недавно', source_code: 'Исходный код', details_game: 'Подробнее об игре {title}', cover_title: 'Обложка {title}', favorite_add: 'Добавить в избранное', favorite_remove: 'Убрать из избранного', play_game: 'Играть: {title}', continue_game: 'Продолжить {title}', player_default: 'Игрок',
     },
     en: {
       home_aria: 'MiniForge — home', brand_subtitle: 'TELEGRAM · GITHUB · GAMES', page_description: 'MiniForge — browser games, friends, play history, and community projects.', search_aria: 'Search games', search_placeholder: 'Search games...', notifications: 'Notifications',
@@ -70,7 +70,7 @@
       launch_unavailable: 'This game does not have a launch link yet.', popup_blocked: 'The browser blocked the new tab. Allow pop-ups for MiniForge.',
       launch_success: 'Opened “{game}” in a new tab. History updated; close the game tab to return.',
       game_returned: 'You left “{game}”. Your play history is saved.', history_cleared: 'Play history cleared.',
-      recently: 'Recently', source_code: 'Source code', details_game: 'Details for {title}', favorite_add: 'Add to favorites', favorite_remove: 'Remove from favorites', play_game: 'Play: {title}', continue_game: 'Continue {title}', player_default: 'Player',
+      recently: 'Recently', source_code: 'Source code', details_game: 'Details for {title}', cover_title: 'Cover art: {title}', favorite_add: 'Add to favorites', favorite_remove: 'Remove from favorites', play_game: 'Play: {title}', continue_game: 'Continue {title}', player_default: 'Player',
     },
   };
 
