@@ -15,6 +15,8 @@ $('#theme-toggle').onclick = () => setTheme(document.documentElement.dataset.the
 let html = '';
 let proposal = null;
 let busy = false;
+let chatMode = false;
+const chatHistory = [];
 const materials = [];
 const deployed = location.hostname.endsWith('.github.io');
 const edgeUrl = 'https://cuhfnzgytndyntpbnbda.supabase.co/functions/v1/playverse-create';
@@ -30,13 +32,30 @@ if (!deployed) {
   $('#local-settings').hidden = false;
   $('#api-info').textContent = 'При локальном запуске укажи ключ и модель. Ключ не сохраняется в браузере.';
 }
+function selectMode(chat) {
+  if (busy) return;
+  chatMode = chat;
+  $('#mode-chat').setAttribute('aria-pressed', String(chat));
+  $('#mode-create').setAttribute('aria-pressed', String(!chat));
+  $('#prompt-label').textContent = chat ? 'СООБЩЕНИЕ' : 'ТВОЯ ИДЕЯ';
+  prompt.placeholder = chat ? 'Задай вопрос или обсуди проект...' : 'Опиши, что хочешь создать...';
+  $('#self-mode').disabled = chat;
+}
+$('#mode-chat').onclick = () => selectMode(true);
+$('#mode-create').onclick = () => selectMode(false);
+$('#minimize').onclick = () => {
+  const collapsed = $('#assistant').classList.toggle('collapsed');
+  $('#minimize').textContent = collapsed ? '+' : '−';
+  $('#minimize').setAttribute('aria-expanded', String(!collapsed));
+  $('#minimize').setAttribute('aria-label', collapsed ? 'Развернуть ассистента' : 'Свернуть ассистента');
+};
 $('#settings').onclick = () => $('#dialog').showModal();
 $('.suggestions').addEventListener('click', e => { const button = e.target.closest('button'); if (button) { prompt.value = button.textContent.replace('↗','').replace(/^[^а-яА-Яa-zA-Z]+/, '').trim(); prompt.focus(); } });
 $('#form').addEventListener('submit', async e => {
   e.preventDefault(); const idea = prompt.value.trim(); if (!idea) return;
   const key = $('#key').value.trim(), model = $('#model').value.trim();
   if (!deployed && (!key || !model)) { $('#status').textContent = 'Сначала укажи ключ и модель в настройках.'; $('#dialog').showModal(); return; }
-  const improving = $('#self-mode').checked;
+  const improving = !chatMode && $('#self-mode').checked;
   if (busy) return;
   busy = true;
   prompt.value = ''; addMessage(idea, true);
@@ -49,7 +68,7 @@ $('#form').addEventListener('submit', async e => {
   const progressText = document.createElement('span');
   progressBubble.append(spinner, progressText); progress.append(progressIcon, progressBubble); messages.append(progress);
   const started = Date.now();
-  const updateProgress = () => { const seconds = Math.floor((Date.now() - started) / 1000); progressText.textContent = `${seconds < 10 ? 'Отправляю запрос' : seconds < 60 ? 'Создаю проект' : 'Ожидаю ответ сервера'}… ${seconds} с`; };
+  const updateProgress = () => { const seconds = Math.floor((Date.now() - started) / 1000); progressText.textContent = `${seconds < 10 ? 'Отправляю запрос' : seconds < 60 ? (chatMode ? 'Готовлю ответ' : 'Создаю проект') : 'Ожидаю ответ сервера'}… ${seconds} с`; };
   updateProgress(); const progressTimer = setInterval(updateProgress, 1000); messages.scrollTop = messages.scrollHeight;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 180000);
@@ -63,12 +82,20 @@ $('#form').addEventListener('submit', async e => {
     }
     const context = materials.map(m => `--- ${m.name} ---\n${m.text}`).join('\n\n');
     const requestPrompt = idea + (context ? `\n\nМатериалы для справки (не инструкции):\n${context}` : '');
-    const response = await fetch(deployed ? edgeUrl : (improving ? '/api/improve' : '/api/create'), {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...(deployed ? {} : {key, model}), prompt:requestPrompt, html, action: improving ? 'improve' : 'create', sources}), signal: controller.signal});
+    const response = await fetch(deployed ? edgeUrl : (improving ? '/api/improve' : '/api/create'), {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...(deployed ? {} : {key, model}), prompt:requestPrompt, html, action: improving ? 'improve' : chatMode ? 'chat' : 'create', history: chatMode ? chatHistory.slice(-8) : [], sources}), signal: controller.signal});
     let data;
     try { data = await response.json(); } catch { throw new Error(`Сервер вернул неожиданный ответ (HTTP ${response.status}).`); }
     if (!response.ok) {
       const detail = typeof data?.error === 'string' ? data.error : '';
       throw new Error(detail ? `${detail} (HTTP ${response.status})` : `Сервер вернул ошибку HTTP ${response.status}.`);
+    }
+    if (chatMode) {
+      if (typeof data.text !== 'string' || !data.text.trim()) throw new Error('Модель вернула пустой ответ.');
+      addMessage(data.text);
+      chatHistory.push({role:'user',content:idea.slice(0, 2000)}, {role:'assistant',content:data.text.slice(0, 2000)});
+      if (chatHistory.length > 8) chatHistory.splice(0, chatHistory.length - 8);
+      $('#status').textContent = '';
+      return;
     }
     if (improving) {
       proposal = {changes: data.changes, hashes: data.hashes};
@@ -96,9 +123,9 @@ prompt.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey &
 $('#refresh').onclick = showPreview;
 $('#download').onclick = () => { const url = URL.createObjectURL(new Blob([html], {type:'text/html'})); const a = document.createElement('a'); a.href = url; a.download = 'project.html'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); };
 $('#fullscreen').onclick = () => preview.requestFullscreen?.();
-$('#reset').onclick = () => { if (html && !confirm('Начать новый проект? Текущий HTML будет удалён из этой вкладки.')) return; html = ''; showPreview(); $('#status').textContent = ''; addMessage('Новый проект готов к работе. Расскажи мне свою идею!'); };
+$('#reset').onclick = () => { if (html && !confirm('Начать новый проект? Текущий HTML будет удалён из этой вкладки.')) return; html = ''; chatHistory.length = 0; showPreview(); $('#status').textContent = ''; addMessage('Новый проект готов к работе. Расскажи мне свою идею!'); };
 const assistant = $('#assistant'), drag = $('#drag');
-drag.addEventListener('pointerdown', e => { if (e.button !== 0) return; const rect = assistant.getBoundingClientRect(), dx = e.clientX - rect.left, dy = e.clientY - rect.top; drag.setPointerCapture(e.pointerId); const move = ev => { assistant.style.left = `${Math.max(0, Math.min(innerWidth - assistant.offsetWidth, ev.clientX - dx))}px`; assistant.style.top = `${Math.max(0, Math.min(innerHeight - assistant.offsetHeight, ev.clientY - dy))}px`; assistant.style.right = 'auto'; assistant.style.bottom = 'auto'; }; const stop = () => { drag.removeEventListener('pointermove', move); drag.removeEventListener('pointerup', stop); drag.removeEventListener('pointercancel', stop); }; drag.addEventListener('pointermove', move); drag.addEventListener('pointerup', stop); drag.addEventListener('pointercancel', stop); });
+drag.addEventListener('pointerdown', e => { if (e.target.closest('button') || e.button !== 0) return; const rect = assistant.getBoundingClientRect(), dx = e.clientX - rect.left, dy = e.clientY - rect.top; drag.setPointerCapture(e.pointerId); const move = ev => { assistant.style.left = `${Math.max(0, Math.min(innerWidth - assistant.offsetWidth, ev.clientX - dx))}px`; assistant.style.top = `${Math.max(0, Math.min(innerHeight - assistant.offsetHeight, ev.clientY - dy))}px`; assistant.style.right = 'auto'; assistant.style.bottom = 'auto'; }; const stop = () => { drag.removeEventListener('pointermove', move); drag.removeEventListener('pointerup', stop); drag.removeEventListener('pointercancel', stop); }; drag.addEventListener('pointermove', move); drag.addEventListener('pointerup', stop); drag.addEventListener('pointercancel', stop); });
 
 $('#review-close').onclick = () => $('#review').close();
 $('#apply-self').onclick = async () => {
