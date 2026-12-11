@@ -4,95 +4,71 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f4f5f7">
-  <meta name="description" content="MiniForge — браузерные игры, Telegram Mini Apps и студия создания проектов.">
-  <title>MiniForge — игры и проекты</title>
+  <meta name="description" content="MiniForge — браузерные игры, друзья, история запусков и проекты сообщества.">
+  <title>MiniForge — игры и друзья</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="styles.css">
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script src="app.js" defer></script>
+  <script type="module" src="presence.js"></script>
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="#top" aria-label="MiniForge — главная">
-      <span class="brand-mark" aria-hidden="true">M</span>
-      <span><strong>MiniForge</strong><small>TELEGRAM · GITHUB · ИГРЫ</small></span>
-    </a>
-    <label class="search-box" aria-label="Поиск игр и проектов"><span class="search-icon" aria-hidden="true">⌕</span><input id="searchInput" type="search" placeholder="Поиск игр и проектов..." autocomplete="off"><kbd>⌘ K</kbd></label>
+    <a class="brand" href="#top" aria-label="MiniForge — главная"><span class="brand-mark">M</span><span><strong>MiniForge</strong><small>TELEGRAM · GITHUB · ИГРЫ</small></span></a>
+    <label class="search-box" aria-label="Поиск игр"><span class="search-icon">⌕</span><input id="searchInput" type="search" placeholder="Поиск игр..." autocomplete="off"><kbd>⌘ K</kbd></label>
     <div class="top-actions">
-      <button class="icon-button notification-button" type="button" data-action="notifications" aria-label="Уведомления, 3 новых"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><b id="notificationBadge">3</b></button>
-      <button class="profile-button" type="button" aria-label="Профиль игрока"><span class="profile-avatar" id="userAvatar">A</span><span id="userName">Алекс</span><span aria-hidden="true">⌄</span></button>
+      <button class="icon-button notification-button" type="button" data-action="notifications" aria-label="Уведомления"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><b id="notificationBadge" hidden></b></button>
+      <button class="profile-button" type="button" data-action="settings" aria-label="Профиль игрока и настройки"><span class="profile-avatar" id="userAvatar">И</span><span id="userName">Игрок</span><span aria-hidden="true">⌄</span></button>
     </div>
     <div class="notification-popover" id="notificationPopover" hidden>
       <div class="popover-heading"><strong>Уведомления</strong><button type="button" data-action="close-notifications" aria-label="Закрыть">×</button></div>
-      <p class="popover-demo-label">ПРИМЕР УВЕДОМЛЕНИЙ</p>
-      <div class="notification-item"><span class="notice-avatar purple">М</span><div><b>Маша приглашает</b><small>Зайти в RoxTown Carnage</small></div><time>2м</time></div>
-      <div class="notification-item"><span class="notice-avatar green">✦</span><div><b>Новый мир в каталоге</b><small>Открой игру Zimnik</small></div><time>1ч</time></div>
-      <div class="notification-item"><span class="notice-avatar blue">К</span><div><b>Кирилл сейчас онлайн</b><small>Он играет в Zimnik</small></div><time>3ч</time></div>
+      <div class="notification-empty"><span>✓</span><div><b>Новых уведомлений нет</b><small>Здесь появятся обновления и приглашения.</small></div></div>
     </div>
   </header>
 
   <main id="top" class="page-shell">
-    <nav class="section-bar" aria-label="Основные разделы">
-      <div class="section-tabs">
-        <a class="section-tab active" href="#games" data-scroll="games"><span>🎮</span> Игры</a>
-        <a class="section-tab" href="#friends" data-scroll="friends"><span>👥</span> Друзья</a>
-        <button class="section-tab" type="button" data-action="studio"><span>⬡</span> Студия</button>
-        <button class="section-tab" type="button" data-action="settings"><span>⚙</span> Настройки</button>
-      </div>
-      <button class="create-button" type="button" data-action="create"><span>+</span> Создать проект</button>
-    </nav>
+    <section class="action-bar" aria-label="Действия портала">
+      <div class="action-copy"><span class="hello-dot"></span><div><strong>Играй вместе</strong><small>Находи друзей и возвращайся в недавние игры</small></div></div>
+      <div class="action-buttons"><button class="settings-button" type="button" data-action="settings"><span aria-hidden="true">⚙</span> Настройки</button><a class="create-button" href="studio/index.html?new=1"><span>+</span> Создать проект</a></div>
+    </section>
 
-    <button class="notification-strip" type="button" data-action="notifications">
-      <svg class="strip-bell" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><strong>Уведомления</strong><span class="strip-separator">·</span><span>3 новых</span><span class="strip-spacer"></span><span class="strip-arrow">⌃</span>
-    </button>
+    <button class="notification-strip" type="button" data-action="notifications"><svg class="strip-bell" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><strong>Уведомления</strong><span class="strip-separator">·</span><span>Новых нет</span><span class="strip-spacer"></span><span class="strip-arrow">⌃</span></button>
 
     <section class="friends-panel panel" id="friends" aria-labelledby="friendsTitle">
-      <div class="panel-heading">
-        <div><h2 id="friendsTitle"><span class="heading-icon">👥</span> Друзья</h2><p>Смотри, во что они играют</p></div>
-        <div class="friends-heading-actions"><span class="online-count"><i></i>3 онлайн</span><button class="chat-link" type="button" data-portal-tab="chat">Общение <span>↗</span></button></div>
-      </div>
-      <div class="friends-grid" id="friendsGrid">
-        <article class="friend-card"><div class="friend-avatar avatar-purple">B<span class="presence"></span></div><div class="friend-copy"><strong>Blocker_OK</strong><small><i class="presence-dot"></i> Играет в RoxTown Carnage</small></div><a href="roxtown/" class="friend-join">Зайти</a></article>
-        <article class="friend-card"><div class="friend-avatar avatar-blue">F<span class="presence"></span></div><div class="friend-copy"><strong>FrostyCube</strong><small><i class="presence-dot"></i> Играет в Zimnik</small></div><a href="zimnik-game/" class="friend-join">Зайти</a></article>
-        <article class="friend-card"><div class="friend-avatar avatar-orange">S<span class="presence offline"></span></div><div class="friend-copy"><strong>StroyMaster</strong><small><i class="presence-dot offline"></i> В Студии</small></div><button class="friend-join" type="button" data-action="studio">Профиль</button></article>
-      </div>
-      <div class="demo-note">Демо-активность для макета · реальные друзья появятся после подключения профилей</div>
+      <div class="panel-heading"><div><h2 id="friendsTitle">Друзья и игроки</h2><p id="presenceStatus">Подключаем список игроков сообщества…</p></div><div class="friends-heading-actions"><span class="online-count"><i></i><b id="onlineCount">0</b> онлайн</span><button class="chat-link" type="button" data-portal-tab="chat">Общение <span>↗</span></button></div></div>
+      <div class="friends-track" id="friendsTrack" aria-live="polite"></div>
+      <p class="friends-note" id="friendsNote">Статус игроков обновляется через сообщество RatMes. Добавленные друзья сохраняются в этом браузере.</p>
     </section>
 
     <section class="games-panel panel" id="games" aria-labelledby="gamesTitle">
-      <div class="panel-heading games-heading">
-        <div><h2 id="gamesTitle"><span class="heading-icon">🎮</span> Игры</h2><p>Открывай миры и запускай в браузере</p></div>
-        <div class="game-tools"><div class="category-pills" id="filterPills" aria-label="Фильтр жанра"></div><label class="sort-label"><span>Сортировка</span><select id="sortSelect" aria-label="Сортировка игр"><option value="featured">Рекомендуем</option><option value="name">По названию</option><option value="newest">Сначала новые</option></select></label></div>
-      </div>
-      <div class="games-grid" id="gameGrid" aria-live="polite"></div>
-      <div class="empty-state" id="emptyState" hidden><div>🪐</div><h3>Ничего не найдено</h3><p>Попробуй поменять запрос или жанр.</p><button type="button" id="resetFilters">Сбросить фильтры</button></div>
+      <div class="panel-heading"><div><h2 id="gamesTitle">Игры</h2><p>Нажми на игру, чтобы открыть описание и авторов</p></div><div class="carousel-controls"><button type="button" data-scroll-track="gameGrid" data-direction="left" aria-label="Прокрутить игры влево">←</button><button type="button" data-scroll-track="gameGrid" data-direction="right" aria-label="Прокрутить игры вправо">→</button></div></div>
+      <div class="games-track" id="gameGrid" aria-live="polite"></div>
+      <div class="empty-state" id="emptyState" hidden><div>🪐</div><h3>Игры не найдены</h3><p>Проверь запрос или очисти поиск.</p><button type="button" id="resetFilters">Очистить поиск</button></div>
     </section>
 
-    <section class="continue-panel panel" aria-labelledby="continueTitle">
-      <div class="panel-heading continue-heading"><div><h2 id="continueTitle"><span class="heading-icon">◷</span> Продолжить игру</h2><p>Вернись туда, где остановился</p></div><span class="last-played">ПОСЛЕДНЯЯ ИГРА</span></div>
-      <a class="continue-card" href="roxtown/">
-        <img src="roxtown/docs/screenshot.png" alt="Городской мир RoxTown Carnage" loading="lazy">
-        <span class="continue-overlay"></span>
-        <span class="continue-copy"><small>ПОСЛЕДНЯЯ ИГРА</small><strong>RoxTown Carnage</strong><span>Городской хаос и перестрелки</span><b>▶ Продолжить</b></span>
-      </a>
+    <section class="recent-panel panel" aria-labelledby="recentTitle">
+      <div class="panel-heading"><div><h2 id="recentTitle">История игр</h2><p>Недавно запускал</p></div><div class="carousel-controls"><button type="button" data-scroll-track="recentTrack" data-direction="left" aria-label="Прокрутить историю влево">←</button><button type="button" data-scroll-track="recentTrack" data-direction="right" aria-label="Прокрутить историю вправо">→</button></div></div>
+      <div class="recent-track" id="recentTrack"></div>
+      <div class="recent-empty" id="recentEmpty"><span>◷</span><div><strong>Здесь появятся недавние игры</strong><small>Запусти игру — MiniForge сохранит её в истории этого браузера.</small></div></div>
+      <button type="button" class="clear-history" id="clearHistory" hidden>Очистить историю</button>
     </section>
 
-    <section class="studio-teaser panel">
-      <div class="studio-mark">M</div><div class="studio-teaser-copy"><small>MINIFORGE STUDIO</small><h2>Всё для создания своих игр</h2><p>Проекты · Код · Алгоритмы · 3D-модели</p></div><button type="button" class="studio-open" data-action="studio">Открыть Студию <span>→</span></button>
-    </section>
-    <footer class="footer"><a href="#top">MiniForge</a><span>Играй · Создавай · Делись</span><a href="https://github.com/m98978672-boop/games" target="_blank" rel="noopener">Открытый проект на GitHub ↗</a></footer>
+    <footer class="footer"><a href="#top">MiniForge</a><span>Играй · Создавай · Делись</span><a href="https://github.com/m98978672-boop/games" target="_blank" rel="noopener">Исходный код на GitHub ↗</a></footer>
   </main>
 
-  <dialog class="modal" id="studioModal" aria-labelledby="studioModalTitle">
+  <dialog class="modal game-modal" id="gameModal" aria-labelledby="gameModalTitle">
     <form method="dialog" class="modal-close-form"><button class="modal-close" aria-label="Закрыть">×</button></form>
-    <div class="modal-eyebrow">MINIFORGE STUDIO</div><h2 id="studioModalTitle">Студия создания проектов</h2><p class="modal-intro">Всё, что связано с разработкой, собрано здесь.</p>
-    <div class="studio-tools-grid"><article><span>⌘</span><b>Код</b><small>Редактор и скрипты</small></article><article><span>↗</span><b>Алгоритмы</b><small>Логика и блок-схемы</small></article><article><span>⬡</span><b>3D-модели</b><small>Миры и объекты</small></article><article><span>▦</span><b>Мои проекты</b><small id="draftCount">Черновики на устройстве</small></article></div>
-    <form id="createProjectForm" class="create-form"><label for="projectName">Название проекта</label><div class="create-input-row"><input id="projectName" name="projectName" maxlength="48" placeholder="Например, Мой мини-мир" required><button class="create-button" type="submit"><span>+</span> Создать</button></div><small class="form-hint">Пока создаётся локальный черновик в этом браузере.</small></form>
+    <img class="game-modal-cover" id="gameModalCover" src="" alt="">
+    <div class="modal-eyebrow" id="gameModalGenre">ИГРА</div><h2 id="gameModalTitle"></h2><p class="modal-description" id="gameModalDescription"></p>
+    <dl class="game-facts"><div><dt>Автор</dt><dd id="gameModalAuthors"></dd></div><div><dt>Исходники</dt><dd><a id="gameModalSource" href="#" target="_blank" rel="noopener">Открыть GitHub ↗</a></dd></div></dl>
+    <p class="launch-note">Игра откроется в новой вкладке. Чтобы вернуться сюда, закрой вкладку игры.</p>
+    <button class="modal-play" id="gameModalPlay" type="button">▶ Играть</button>
   </dialog>
 
-  <dialog class="modal settings-modal" id="settingsModal" aria-labelledby="settingsTitle"><form method="dialog" class="modal-close-form"><button class="modal-close" aria-label="Закрыть">×</button></form><div class="modal-eyebrow">ПЕРСОНАЛИЗАЦИЯ</div><h2 id="settingsTitle">Настройки</h2><p class="modal-intro">Параметры сохраняются на этом устройстве.</p><label class="setting-row"><span><b>Тёмная тема</b><small>Переключить оформление портала</small></span><input id="darkModeToggle" type="checkbox"></label><label class="setting-row"><span><b>Уведомления</b><small>Показывать события и приглашения</small></span><input id="noticeToggle" type="checkbox" checked></label><div class="settings-footnote">Аккаунт, облачная синхронизация и публикация проектов потребуют подключённого сервера.</div></dialog>
+  <dialog class="modal settings-modal" id="settingsModal" aria-labelledby="settingsTitle"><form method="dialog" class="modal-close-form"><button class="modal-close" aria-label="Закрыть">×</button></form><div class="modal-eyebrow">ПЕРСОНАЛИЗАЦИЯ</div><h2 id="settingsTitle">Настройки</h2><p class="modal-intro">Параметры сохраняются в этом браузере.</p><label class="setting-row"><span><b>Имя игрока</b><small>Будет видно другим участникам RatMes</small></span><input id="playerDisplayName" type="text" maxlength="32" value="Игрок"></label><label class="setting-row"><span><b>Показывать меня онлайн</b><small>Разрешить показывать имя и статус в общем списке</small></span><input id="sharePresenceToggle" type="checkbox"></label><label class="setting-row"><span><b>Тёмная тема</b><small>Изменить оформление портала</small></span><input id="darkModeToggle" type="checkbox"></label><label class="setting-row"><span><b>Панель уведомлений</b><small>Показывать состояние новых событий</small></span><input id="noticeToggle" type="checkbox" checked></label><div class="settings-footnote">Настройки аккаунта появятся после подключения профилей и сервера.</div></dialog>
 
-  <section id="portal-chat-panel" class="portal-chat-panel" hidden aria-label="Сообщество MiniForge — RatMes"><div class="portal-chat-bar"><button class="portal-back" type="button" data-portal-tab="games">← К играм</button><div class="portal-chat-title"><span class="community-dot"></span><strong>MINIFORGE COMMUNITY</strong><small>RatMes · общение</small></div><a href="ratmes/index.html" target="_blank" rel="noopener">Открыть отдельно ↗</a></div><div class="portal-chat-frame-wrap"><iframe id="ratmesEmbedFrame" title="RatMes — сообщество MiniForge" data-src="ratmes/index.html?embed=games" allow="microphone; clipboard-read; clipboard-write"></iframe></div></section>
+  <section id="portal-chat-panel" class="portal-chat-panel" hidden aria-label="Сообщество MiniForge — RatMes"><div class="portal-chat-bar"><button class="portal-back" type="button" data-portal-tab="games">← Назад</button><div class="portal-chat-title"><span class="community-dot"></span><strong>MINIFORGE COMMUNITY</strong><small>RatMes · общение</small></div><a href="ratmes/index.html" target="_blank" rel="noopener">Открыть отдельно ↗</a></div><div class="portal-chat-frame-wrap"><iframe id="ratmesEmbedFrame" title="RatMes — сообщество MiniForge" data-src="ratmes/index.html?embed=games" allow="microphone; clipboard-read; clipboard-write"></iframe></div></section>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body>
 </html>
