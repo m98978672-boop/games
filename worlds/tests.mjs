@@ -13,6 +13,10 @@ for (const feature of ['WebGLRenderer','PerspectiveCamera','makeAvatar','createW
 assert.match(css,/max-width:700px/);assert.match(css,/\.touch-controls/);assert.doesNotMatch(js,/ratmes_presence|RatMes/,'world client uses its own MiniForge presence API');
 const three = await import(pathToFileURL(new URL('../ai-modeller/vendor/three.module.js', import.meta.url).pathname));
 assert.ok(Number(three.REVISION) >= 150, '3D engine module loads');
+// Coin geometry is constructed during the first scene build. Polyhedron subdivision
+// requires an integer detail level; a fractional value crashes with "reading x".
+assert.match(js, /new THREE\.OctahedronGeometry\(\.42,\s*\d+\)/, 'coin geometry uses an integer subdivision detail');
+assert.doesNotThrow(() => new three.OctahedronGeometry(.42, 1), 'coin geometry can be created without a Three.js runtime exception');
 const game = JSON.parse(await readFile(new URL('../games.json', import.meta.url), 'utf8')).games.find(item => item.id === 'miniforge-worlds');
 assert.equal(game?.url,'worlds/');assert.equal(game?.cover,'assets/covers/miniforge-worlds.svg');await stat(new URL('../assets/covers/miniforge-worlds.svg',import.meta.url));
 const migration=await readFile(new URL('../supabase/migrations/20261210215100_miniforge_world_presence.sql',import.meta.url),'utf8');
