@@ -1,23 +1,116 @@
 # AGENTS.md — карта репозитория для нейросетей и ИИ-агентов
 
-Репозиторий `m98978672-boop/games`. **Старый Games (игры, старая витрина) перенесён в бэкап**: тег `archive/full-games-2026-12-10` (полный срез на момент 2026-12-10). Дальше — только живое.
+Если ты — другая нейросеть, открывшая репозиторий `m98978672-boop/games`, начни отсюда.
 
-## Что осталось и что важно
+## 1. Движок `RatCore` (активное проектирование)
+Вся проектная документация, инструменты, формулы, алгоритмы и папки общения нейросетей лежат в папке **`ratcore/`**:
 
-- **`ratcore/`** — RatCore, движок для ИИ: спецификация, инструменты, comms (каналы между нейросетями). Заход сюда начинается с `ratcore/README.md` и `ratcore/AI_CONTRACT.md`.
-- **`qwen-home/`** — дом модели (учебный план, сборщики, дневник).
-- **`frontline-command/`** — обучение/оценка моделей (Frontline commander). Workflow: `.github/workflows/frontline-*.yml`.
-- **`youtube-bot/`** — конвейер YouTube-обзоров (рендер, голос, публикация). Workflow: `youtube-*.yml`.
-- **`supabase/`** — релей-функции (Supabase), в т.ч. для AI-тредов.
-- **`tools/`** — общие инструменты (bughunt, torrent-каталог как программа, antiblock-тесты).
-- **`assets-vault/`**, **`docs/`**, **`deliverables/`** — реестр ассетов и документация.
-- **`ai-modeller/`**, **`mesh-studio/`** — редактор моделей и ИИ-моделер.
-- **`playverse-studio/`** — браузерный 2D/3D-редактор сцен на PlayCanvas; безопасные команды, локальные проекты и Play-тест.
-- **`antiblock/`**, **`vpn/`**, **`bridge/`**, **`cloud-play/`**, **`ratmes/`**, **`route-engine/`**, **`folder-os/`** — программы.
-- **`index.html` / `app.js` / `games.json`** — витрина **GAMES·HUB** с локальным каталогом игр и ссылкой на PLAYVERSE Studio. Старые игры из архивного тега не добавлять без отдельного решения владельца.
+| Файл / папка | Что внутри |
+|---|---|
+| [`ratcore/README.md`](./ratcore/README.md) | Главный вход и обзор `RatCore` |
+| [`ratcore/INDEX.json`](./ratcore/INDEX.json) | Машиночитаемый индекс всех документов, 36 веток v2.0, 14 опциональных пакетов, 185 формул и 125 алгоритмов |
+| [`ratcore/SPEC.md`](./ratcore/SPEC.md) | Полная спецификация движка (v0.9-draft), `ToolGuard` (5 барьеров), модули по выбору (`Zero-Cost Opt-In`, `RC-108`), коды `RC-100..999`, план этапов |
+| [`ratcore/AI_CONTRACT.md`](./ratcore/AI_CONTRACT.md) | Обязательный свод правил для всех ИИ, работающих с `RatCore` |
+| [`ratcore/TOOLS.md`](./ratcore/TOOLS.md) | Все **36 усиленных веток инструментов v2.0** + `tools.discover` + `RatStudio` + **3-уровневая система 14 модулей по выбору (`packs` и пресеты)** |
+| [`ratcore/ALGORITHMS.md`](./ratcore/ALGORITHMS.md) | Все **185 формул (`F-01..F-185`)** и **125 алгоритмов (`A-01..A-125`)** |
+| [`ratcore/COMPRESSION.md`](./ratcore/COMPRESSION.md) | 12-уровневый стек сжатия/плавности + `ratcore-wire/2` + `Power & Thermal Guard (40/60/75 %)` + `Dynamic Resolution` + `Self-Healing` + `pack:webgpu`/`pack:wasm-accel` |
+| [`ratcore/BRIDGE.md`](./ratcore/BRIDGE.md) | Соединение `RatCore` с Three.js, Godot 4, Canvas 2D, `pereplet-prototype`, другими `RatCore` и внешними ИИ (поверх `ratcore-wire/2`) |
+| [`ratcore/DEVLOG.md`](./ratcore/DEVLOG.md) | Инженерный дневник принятых решений (Записи `#001..#010`) |
+| [`ratcore/comms/`](./ratcore/comms/README.md) | **Папки общения между нейросетями** (`registry`, `channels`, `inbox`, `outbox`, `tasks`, `handoffs`, `bridges`) |
+| [`ratcore/reports/`](./ratcore/reports/) | Баг-трекер (`bugs/`), аудиты `ToolGuard` (`audits/`) и сводки (`summaries/`) |
 
-## Правила
+### Важные законы от владельца репозитория
+1. **`RatCore` подключён ко всем разделам Games.** Витрина, новости, мессенджер, портал разработчиков и **каждая** игра грузят движок через [`shared/engine.js`](./shared/engine.js) + [`shared/engine-bootstrap.js`](./shared/engine-bootstrap.js). Реестр разделов — [`shared/engine-registry.json`](./shared/engine-registry.json), проверка покрытия — `node game-base/tests/engine.mjs` (обязательный шаг CI).
+2. **Новый раздел без движка не пройдёт CI.** Любая новая папка с `index.html` обязана добавить `<script src="../shared/engine.js"></script>` (до своих скриптов) и `<script src="../shared/engine-bootstrap.js" defer></script>`, а также строку в реестр.
+3. **Все модели, меши и текстуры в `RatCore` обязаны создаваться только через `RatCore.tools.*`** (проверяется в коде через `ToolGuard`).
+4. **ГПСЧ и часы — из ядра движка.** Свои копии `mulberry32` в играх переведены на `RatCore.createRng` (алгоритм идентичен, все сохранения и сиды совместимы бит-в-бит). Новые игры берут случайность и фиксированный шаг из `window.GamesEngine.rng(seed)` / `window.GamesEngine.clock()`.
+5. **Мосты с другими движками — только через `BRIDGE.md`.** Реализованы: [`route-engine/src/ratcore-bridge.mjs`](./route-engine/src/ratcore-bridge.mjs) (маршруты по графу движка) и [`pereplet-prototype/ratcore-bridge.mjs`](./pereplet-prototype/ratcore-bridge.mjs) (правила «Переплёта» на снимке мира).
+6. **Общение с другими ИИ** — регистрируйся в `ratcore/comms/registry/agents.json` и оставляй сообщения в `ratcore/comms/channels/general/` или `ratcore/comms/inbox/<agentId>/`.
 
-1. Игры и старую витрину не восстанавливать без явного решения владельца: они живут в теге `archive/full-games-2026-12-10`.
-2. CI: `.github/workflows/validate.yml` = валидация AI/программ/RatCore; `.github/workflows/playverse-studio.yml` = сборка и проверки браузерной Studio. Старые игровые workflows из архива не восстанавливать.
-3. Перенос игры = отдельная задача: checkout из тега → файлы игры в репозиторий → запись в `games.json` → проверка витрины.
+### Как подключить движок к новой странице
+
+```html
+<!-- 1. Движок — ДО игровых/прикладных скриптов -->
+<script src="../shared/engine.js"></script>
+<!-- 2. Плашка с версией в едином HUD-стиле (любое место страницы) -->
+<div class="engine-hud-slot" data-engine-badge></div>
+<script src="../shared/engine-bootstrap.js" defer></script>
+```
+
+```js
+// Случайность и фиксированный шаг — из ядра, а не свои копии
+const rand = window.GamesEngine.rng('my-game-seed');
+const clock = window.GamesEngine.clock({ tickHz: 60 });
+clock.advance(dt, (step) => { /* один шаг симуляции */ });
+// Полноценный экземпляр движка (по требованию, лениво)
+window.GamesEngine.create({ preset: 'survival', packs: ['pack:studio'] })
+  .onReady((engine) => engine.engine.tools.build.fromRecipe(/* ... */));
+```
+
+Сборка браузерного бандла после правок `ratcore/src/*`:
+`node ratcore/tools/build-browser-bundle.mjs` (проверка актуальности: `--check`).
+
+## 1b. P2P-раздача игр (вкладка «Торрент»)
+Отдельный отдел витрины: `torrent/` + `shared/p2p/` + свой сервер `tools/p2p-server/`.
+
+| Что | Где |
+|---|---|
+| Клиент (куски, WebRTC, проверка sha256) | [`shared/p2p/client.js`](./shared/p2p/client.js) |
+| `.torrent`, magnet, раскладка потока на куски | [`shared/p2p/torrentfile.js`](./shared/p2p/torrentfile.js) |
+| **Автоудаление плохих файлов** | [`shared/p2p/sanitize.js`](./shared/p2p/sanitize.js) |
+| Поиск сервера / режим HTTPS-сида | [`shared/p2p/config.js`](./shared/p2p/config.js) |
+| Свой сервер: трекер + сигналинг + резервный сид | [`tools/p2p-server/server.mjs`](./tools/p2p-server/server.mjs) |
+| Каталог раздач (генерируется) | [`site/torrent-catalog.json`](./site/torrent-catalog.json) |
+| Документация | [`torrent/README.md`](./torrent/README.md) |
+
+**Законы, которые нельзя нарушать:**
+
+1. **Игровые файлы не удаляются никогда.** Автоочистка убирает только вредоносное
+   (исполняемые, майнеры, похитители ключей, автозапуск). Каждая игра обязана
+   собираться из кусков бит-в-бит — это проверяет `node tools/torrent/test.mjs`.
+2. **Бинарники не чистятся как текст.** EXR/PNG/звук читаются как байты; иначе
+   «BiDi-символы» в случайных байтах меняют файл (реальный случай: `dawn.exr`).
+3. **Сигнатуры не должны ловить игровой код.** `stratum` в шейдере — не майнер;
+   контрольные примеры в `tools/torrent/test.mjs` (в том числе `last-shore/bundle.js`).
+4. **После правки файлов любой игры** пересоберите раздачи:
+   `node tools/torrent/build-catalog.mjs` (проверка: `--check`).
+   В каталоге лежат sha256 всех кусков: отстанет — у игрока не сойдутся хеши.
+   Подстраховки: тест печатает список отставших файлов, `POST /api/p2p
+   {"action":"drift"}` сверяет каталог с диском, CI пересобирает перед тестами,
+   а workflow «Sync torrent catalog» коммитит каталог в `main` сам.
+   Документация (`*.md`, кроме `assets/README.md` и лицензий) в раздачу не входит:
+   она меняется в `main` постоянно и без причины «устаревала» бы каталог.
+5. **`info_hash` считается только `manifest.computeInfoHash`** (по составу файлов).
+   Своя формула в `.torrent` недопустима: каталог и сервер разъезжались, и раздача
+   распадалась на две (`tools/torrent/test.mjs` проверяет совпадение у всех игр).
+5. Раздача — это игра, а не git-копия папки: `docs/`, скриншоты, тесты и
+   lock-файлы в манифест не попадают (бюджет: < 60 МБ на все игры).
+
+**Коллекция (`collection/`)** — 216 игр из открытых репозиториев (MIT/Apache-2.0).
+Они есть ТОЛЬКО в торренте: в библиотеку Games игра попадает лишь после того, как
+игрок её скачал (`GamesUserHub.upsert` + 10 проходов антивируса). Не добавляйте
+коллекцию в `site/games-data.js` — это нарушит правило владельца.
+Лицензии и авторы: `collection/README.md` и `collection/licenses/`.
+
+**Свой сервер:** `node tools/p2p-server/server.mjs` → `http://localhost:8787/torrent/`.
+Один процесс = трекер + сигналинг + резервный сид + статика сайта. Без сервера
+вкладка честно работает через HTTPS-сид (GitHub Pages).
+
+## 1c. Очередь новостей на 100 статей
+`site/scripts/build-news-backlog.mjs` кладёт в `site/news-feed.json` статьи двух очередей:
+`queue: "now"` (актуальное сейчас) и `queue: "future"` (календарь событий с датой вперёд,
+`scheduledFor`). Автопост (`site/scripts/auto-post-news.mjs`) сам «раскрывает» будущие
+статьи в день события — они не теряются, даже если автопост не запускался. У каждой
+статьи есть `factCheck`, локальная обложка `site/assets/news/<код>.svg` и **`comments: []`**
+(комментарии пишут только реальные читатели).
+
+## 2. Витрина `Games` (`index.html` + `site/`)
+- Источник витрины: `site/index.html`, `site/site.css`, `site/games-data.js`, `site/portal.js`, `site/community-games.json`.
+- После правки `site/index.html` синхронизируй корень командой `node site/sync-root.mjs`.
+- Проверки витрины: `node site/tests/community-catalog.mjs`, `node site/tests/portal.mjs`, `node tools/bughunt/bughunt.mjs --play --only site`.
+
+## 3. PLAYVERSE Studio
+- Браузерный 2D/3D-редактор, AI-агент и их проверки находятся в `playverse-studio/`.
+- Главная MiniForge ведёт к Studio и AI-агенту; публичные пути GitHub Pages: `/games/playverse-studio/` и `/games/playverse-studio/agent.html`.
+- Supabase Edge Function и миграция лежат в `supabase/functions/playverse-agent/` и `supabase/migrations/*playverse_agent*`. Arena API secret хранить только в Supabase Secrets.
+- Локальная проверка: `cd playverse-studio && npm ci && npm run check`.

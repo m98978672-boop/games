@@ -3,115 +3,89 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#111116">
-  <meta name="description" content="PLAYVERSE — каталог браузерных игр и Telegram Mini Apps. Выбирай игру и запускай прямо в браузере.">
-  <title>PLAYVERSE — играй где угодно</title>
+  <meta name="theme-color" content="#f4f5f7">
+  <meta name="description" content="MiniForge — браузерные игры, друзья, история запусков и проекты сообщества.">
+  <title>MiniForge — игры и друзья</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="styles.css">
+  <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
+  <script src="i18n.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
-  <div class="app-shell">
-    <aside class="sidebar" aria-label="Главное меню">
-      <a class="brand" href="#home" aria-label="PLAYVERSE — на главную">
-        <span class="brand-symbol" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M7 4h20a7 7 0 0 1 7 7v18a7 7 0 0 1-7 7H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3Z"/><path d="m16 12 12 8-12 8V12Z"/></svg></span>
-        <span class="brand-name">PLAY<span>VERSE</span></span>
-      </a>
-
-      <div class="side-label">МЕНЮ</div>
-      <nav class="side-nav" aria-label="Разделы каталога">
-        <a class="side-link active" href="#home" data-view="home"><span class="nav-icon">⌂</span>Главная</a>
-        <a class="side-link" href="#discover" data-view="all"><span class="nav-icon">◈</span>Все игры</a>
-        <a class="side-link" href="#favorites" data-view="favorites"><span class="nav-icon">♡</span>Избранное <span class="nav-count" id="favoriteCount">0</span></a>
-        <a class="side-link" href="#community" data-portal-tab="chat"><span class="nav-icon">◉</span>Сообщество</a>
-        <a class="side-link" href="#telegram" data-action="share"><span class="nav-icon telegram-icon">➤</span>В Telegram</a>
-      </nav>
-
-      <div class="side-label category-label">ЖАНРЫ</div>
-      <nav class="genre-nav" id="genreNav" aria-label="Жанры игр"></nav>
-
-      <div class="sidebar-spacer"></div>
-      <div class="telegram-card">
-        <div class="telegram-orb">✈</div>
-        <strong>Игры с собой</strong>
-        <p>Открывай каталог в Telegram и делись играми с друзьями.</p>
-        <button class="mini-button" type="button" data-action="share">Поделиться <span>↗</span></button>
-      </div>
-      <div class="side-foot"><span class="online-dot"></span> WEB · TELEGRAM <span class="side-version">BETA</span></div>
-    </aside>
-
-    <main class="main-content" id="home">
-      <header class="topbar">
-        <div class="mobile-brand"><span class="brand-symbol" aria-hidden="true">▶</span> PLAYVERSE</div>
-        <div class="breadcrumb"><span>ИГРОВОЙ ПОРТАЛ</span><b>/</b><strong id="breadcrumbTitle">ГЛАВНАЯ</strong></div>
-        <div class="topbar-actions">
-          <label class="search-box" aria-label="Поиск по каталогу">
-            <span>⌕</span><input id="searchInput" type="search" placeholder="Найти игру..." autocomplete="off"><kbd>⌘ K</kbd>
-          </label>
-          <button class="telegram-share" type="button" data-action="share" aria-label="Поделиться каталогом в Telegram"><span>➤</span><b>Telegram</b></button>
-          <div class="user-chip"><span class="user-avatar" id="userAvatar">G</span><span class="user-name" id="userName">Игрок</span></div>
-        </div>
-      </header>
-
-      <div class="page-wrap">
-        <section class="hero" aria-labelledby="heroTitle">
-          <div class="hero-copy">
-            <div class="hero-kicker"><span class="live-dot"></span> ТВОЯ ИГРОВАЯ ВСЕЛЕННАЯ <span class="hero-kicker-line"></span></div>
-            <h1 id="heroTitle">Мир игр.<br><span>Без границ.</span></h1>
-            <p>Открывай новые миры, запускай игры в браузере и возвращайся к ним из Telegram. Никаких установок — только выбери, во что играть.</p>
-            <div class="hero-buttons">
-              <a href="#discover" class="button button-lime">Исследовать игры <span>↗</span></a>
-              <button type="button" class="button button-glass" data-action="share"><span class="telegram-plane">➤</span> Позвать друзей</button>
-            </div>
-            <div class="hero-footnote"><span class="shield-icon">✓</span> Мгновенный запуск <i></i> Играется в браузере <i></i> Дружит с Telegram</div>
-          </div>
-          <div class="hero-art" aria-label="Избранная игра RoxTown Carnage">
-            <img src="roxtown/docs/screenshot.png" alt="Вид сверху на улицы и машины в RoxTown Carnage" class="hero-image">
-            <div class="art-shade"></div>
-            <div class="art-grid"></div>
-            <div class="art-topline"><span class="art-badge"><span class="live-dot"></span> ВЫБОР PLAYVERSE</span><button class="hero-favorite" type="button" data-fav="roxtown" aria-label="Добавить RoxTown Carnage в избранное">♡</button></div>
-            <div class="art-content"><span class="art-category">MULTIPLAYER · OPEN WORLD</span><h2>ROXTOWN<br><em>CARNAGE</em></h2><p>Большой город. Быстрые тачки. Твоя история.</p><a class="art-play" href="roxtown/">Играть сейчас <span>→</span></a></div>
-            <div class="art-index"><span>01</span><i></i><span>ИЗ ИГРЫ В БРАУЗЕРЕ</span></div>
-          </div>
-        </section>
-
-        <section class="quick-stats" aria-label="Сводка портала">
-          <div class="stat-item"><span class="stat-icon">▦</span><span><b id="gameTotal">0</b><small>игр в каталоге</small></span></div>
-          <div class="stat-item"><span class="stat-icon stat-purple">◉</span><span><b>БРАУЗЕР</b><small>без скачивания</small></span></div>
-          <div class="stat-item"><span class="stat-icon stat-blue">➤</span><span><b>TELEGRAM</b><small>играй и делись</small></span></div>
-          <div class="stat-note"><span class="pulse-ring"></span> Выбери игру — и погнали</div>
-        </section>
-
-        <section class="catalog-section" id="discover" aria-labelledby="catalogTitle">
-          <div class="section-heading">
-            <div><div class="section-eyebrow">ТВОЙ СЛЕДУЮЩИЙ МИР</div><h2 id="catalogTitle">Игры для тебя <span class="heading-spark">✳</span></h2><p id="catalogSubtitle">Популярные игры, в которые можно играть прямо сейчас.</p></div>
-            <a href="#discover" class="see-all" data-view="all">Весь каталог <span>→</span></a>
-          </div>
-          <div class="catalog-tools">
-            <div class="filter-pills" id="filterPills" role="group" aria-label="Фильтр по жанру"></div>
-            <label class="sort-wrap"><span>СОРТИРОВКА</span><select id="sortSelect" aria-label="Сортировка игр"><option value="featured">Рекомендуем</option><option value="name">По названию</option><option value="newest">Сначала новые</option></select></label>
-          </div>
-          <div class="game-grid" id="gameGrid" aria-live="polite"></div>
-          <div class="empty-state" id="emptyState" hidden><div class="empty-emoji">🪐</div><h3>Пока здесь тихо</h3><p>Попробуй другой поиск или жанр — новые миры уже на подходе.</p><button class="button button-outline" type="button" id="resetFilters">Сбросить фильтры</button></div>
-        </section>
-
-        <section class="creator-banner" aria-label="Создать игру в PLAYVERSE Studio">
-          <div class="creator-icon">✦</div><div><span class="section-eyebrow">ДЛЯ СОЗДАТЕЛЕЙ</span><h2>Собери свой игровой мир</h2><p>Открой браузерную студию, создай 2D- или 3D-сцену, добавь безопасную игровую логику и запусти тест.</p></div>
-          <div class="creator-actions"><a class="button button-dark" href="playverse-studio/">Открыть Studio <span>↗</span></a><a class="button button-lime" href="playverse-studio/agent.html">Открыть AI-агента <span>✦</span></a></div>
-        </section>
-
-        <footer class="page-footer"><a class="footer-brand" href="#home">PLAYVERSE<span>®</span></a><span>Играй где угодно. Создавай что угодно.</span><div><a href="ratmes/">Сообщество</a><a href="https://github.com/m98978672-boop/games" target="_blank" rel="noopener">О проекте ↗</a></div></footer>
-      </div>
-    </main>
-  </div>
-  <section id="portal-chat-panel" class="portal-chat-panel" hidden aria-label="Сообщество PLAYVERSE — RatMes">
-    <div class="portal-chat-bar">
-      <button class="portal-back" type="button" data-portal-tab="games">← <span>К играм</span></button>
-      <div class="portal-chat-title"><span class="community-dot"></span><strong>PLAYVERSE COMMUNITY</strong><small>RatMes · общение</small></div>
-      <a class="portal-chat-open" href="ratmes/index.html" target="_blank" rel="noopener">Открыть отдельно ↗</a>
+  <header class="topbar">
+    <a class="brand" href="#top" aria-label="MiniForge — главная" data-i18n-aria="home_aria"><span class="brand-mark">M</span><span><strong>MiniForge</strong><small data-i18n="brand_subtitle">TELEGRAM · GITHUB · ИГРЫ</small></span></a>
+    <label class="search-box" aria-label="Поиск игр" data-i18n-aria="search_aria"><span class="search-icon">⌕</span><input id="searchInput" type="search" placeholder="Поиск игр..." data-i18n-placeholder="search_placeholder" autocomplete="off"><kbd>⌘ K</kbd></label>
+    <div class="top-actions">
+      <button class="icon-button notification-button" type="button" data-action="notifications" aria-label="Уведомления" data-i18n-aria="notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><b id="notificationBadge" hidden></b></button>
+      <button class="profile-button" type="button" data-action="settings" aria-label="Профиль игрока и настройки" data-i18n-aria="profile_settings"><span class="profile-avatar" id="userAvatar">И</span><span id="userName">Игрок</span><span aria-hidden="true">⌄</span></button>
     </div>
-    <div class="portal-chat-frame-wrap"><iframe id="ratmesEmbedFrame" class="portal-chat-frame" title="RatMes — сообщество PLAYVERSE" data-src="ratmes/index.html?embed=games" allow="microphone; clipboard-read; clipboard-write"></iframe></div>
+    <div class="notification-popover" id="notificationPopover" hidden>
+      <div class="popover-heading"><strong data-i18n="notifications_title">Уведомления</strong><button type="button" data-action="close-notifications" aria-label="Закрыть" data-i18n-aria="close">×</button></div>
+      <div class="notification-empty"><span>✓</span><div><b data-i18n="notifications_empty">Новых уведомлений нет</b><small data-i18n="notifications_hint">Здесь появятся обновления и приглашения.</small></div></div>
+    </div>
+  </header>
+
+  <main id="top" class="page-shell">
+    <section class="action-bar" aria-label="Действия портала" data-i18n-aria="portal_actions">
+      <div class="action-copy"><span class="hello-dot"></span><div><strong data-i18n="play_together">Играй вместе</strong><small data-i18n="welcome_subtitle">Находи друзей и возвращайся в недавние игры</small></div></div>
+      <div class="action-buttons"><button class="settings-button" type="button" data-action="settings"><span aria-hidden="true">⚙</span><span data-i18n="settings">Настройки</span></button><a class="create-button" href="studio/index.html?new=1"><span aria-hidden="true">+</span><span data-i18n="create_project">Создать проект</span></a></div>
+    </section>
+
+    <button class="notification-strip" type="button" data-action="notifications"><svg class="strip-bell" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><strong data-i18n="notifications_title">Уведомления</strong><span class="strip-separator">·</span><span data-i18n="notifications_none">Новых нет</span><span class="strip-spacer"></span><span class="strip-arrow">⌃</span></button>
+
+    <section class="friends-panel panel" id="friends" aria-labelledby="friendsTitle">
+      <div class="panel-heading"><div><h2 id="friendsTitle" data-i18n="friends_title">Друзья и игроки</h2><p id="presenceStatus" data-i18n="presence_connecting">Подключаем список игроков сообщества…</p></div><div class="friends-heading-actions"><span class="online-count"><i></i><b id="onlineCount">0</b><span data-i18n="online">онлайн</span></span><button class="chat-link" type="button" data-portal-tab="chat"><span data-i18n="chat">Общение</span> <span aria-hidden="true">↗</span></button></div></div>
+      <div class="friends-track" id="friendsTrack" aria-live="polite"></div>
+      <p class="friends-note" id="friendsNote" data-i18n="friends_note">Статус игроков обновляется через сообщество RatMes. Добавленные друзья сохраняются в этом браузере.</p>
+    </section>
+
+    <section class="games-panel panel" id="games" aria-labelledby="gamesTitle">
+      <div class="panel-heading"><div><h2 id="gamesTitle" data-i18n="games_title">Игры</h2><p data-i18n="games_hint">Нажми на игру, чтобы открыть описание и авторов</p></div><div class="carousel-controls"><button type="button" data-scroll-track="gameGrid" data-direction="left" aria-label="Прокрутить игры влево" data-i18n-aria="scroll_left_games">←</button><button type="button" data-scroll-track="gameGrid" data-direction="right" aria-label="Прокрутить игры вправо" data-i18n-aria="scroll_right_games">→</button></div></div>
+      <div class="games-track" id="gameGrid" aria-live="polite"></div>
+      <div class="empty-state" id="emptyState" hidden><div>🪐</div><h3 data-i18n="games_not_found">Игры не найдены</h3><p data-i18n="games_not_found_hint">Проверь запрос или очисти поиск.</p><button type="button" id="resetFilters" data-i18n="clear_search">Очистить поиск</button></div>
+    </section>
+
+    <section class="recent-panel panel" aria-labelledby="recentTitle">
+      <div class="panel-heading"><div><h2 id="recentTitle" data-i18n="history_title">История игр</h2><p data-i18n="history_subtitle">Недавно запускал</p></div><div class="carousel-controls"><button type="button" data-scroll-track="recentTrack" data-direction="left" aria-label="Прокрутить историю влево" data-i18n-aria="scroll_left_history">←</button><button type="button" data-scroll-track="recentTrack" data-direction="right" aria-label="Прокрутить историю вправо" data-i18n-aria="scroll_right_history">→</button></div></div>
+      <div class="recent-track" id="recentTrack"></div>
+      <div class="recent-empty" id="recentEmpty"><span>◷</span><div><strong data-i18n="history_empty">Здесь появятся недавние игры</strong><small data-i18n="history_empty_hint">Запусти игру — MiniForge сохранит её в истории этого браузера.</small></div></div>
+      <button type="button" class="clear-history" id="clearHistory" hidden data-i18n="clear_history">Очистить историю</button>
+    </section>
+
+    <section class="studio-teaser panel" aria-label="PLAYVERSE Studio">
+      <div class="studio-mark" aria-hidden="true">✦</div>
+      <div class="studio-teaser-copy"><small>PLAYVERSE STUDIO</small><h2>Создавай игровые миры</h2><p>Браузерный 2D/3D-редактор и AI-агент с поиском GitHub.</p></div>
+      <div class="studio-teaser-actions"><a class="studio-open" href="playverse-studio/">Открыть Studio ↗</a><a class="studio-open" href="playverse-studio/agent.html">AI-агент ✦</a></div>
+    </section>
+
+    <footer class="footer"><a href="#top">MiniForge</a><span data-i18n="footer_tagline">Играй · Создавай · Делись</span><a href="https://github.com/m98978672-boop/games" target="_blank" rel="noopener" data-i18n="github_source">Исходный код на GitHub ↗</a></footer>
+  </main>
+
+  <dialog class="modal game-modal" id="gameModal" aria-labelledby="gameModalTitle">
+    <form method="dialog" class="modal-close-form"><button class="modal-close" aria-label="Закрыть" data-i18n-aria="close">×</button></form>
+    <img class="game-modal-cover" id="gameModalCover" src="" alt="">
+    <div class="modal-eyebrow" id="gameModalGenre" data-i18n="game_label">ИГРА</div><h2 id="gameModalTitle"></h2><p class="modal-description" id="gameModalDescription"></p>
+    <dl class="game-facts"><div><dt data-i18n="author">Автор</dt><dd id="gameModalAuthors"></dd></div><div><dt data-i18n="source">Исходники</dt><dd><a id="gameModalSource" href="#" target="_blank" rel="noopener" data-i18n="open_github">Открыть GitHub ↗</a></dd></div></dl>
+    <p class="launch-note" data-i18n="launch_note">Игра откроется в новой вкладке. Чтобы вернуться сюда, закрой вкладку игры.</p>
+    <button class="modal-play" id="gameModalPlay" type="button" data-i18n="play">▶ Играть</button>
+  </dialog>
+
+  <dialog class="modal settings-modal" id="settingsModal" aria-labelledby="settingsTitle">
+    <form method="dialog" class="modal-close-form"><button class="modal-close" aria-label="Закрыть" data-i18n-aria="close">×</button></form>
+    <div class="modal-eyebrow" data-i18n="personalization">ПЕРСОНАЛИЗАЦИЯ</div><h2 id="settingsTitle" data-i18n="settings">Настройки</h2><p class="modal-intro" data-i18n="settings_intro">Параметры сохраняются в этом браузере.</p>
+    <label class="setting-row"><span><b data-i18n="player_name">Имя игрока</b><small data-i18n="player_name_hint">Будет видно другим участникам RatMes</small></span><input id="playerDisplayName" type="text" maxlength="32" value="Игрок"></label>
+    <label class="setting-row"><span><b data-i18n="show_online">Показывать меня онлайн</b><small data-i18n="show_online_hint">Разрешить показывать имя и статус в общем списке</small></span><input id="sharePresenceToggle" type="checkbox"></label>
+    <label class="setting-row"><span><b data-i18n="language">Язык интерфейса</b><small data-i18n="language_hint">Выбери язык меню</small></span><select id="languageSelect" aria-label="Язык интерфейса" data-i18n-aria="language"><option value="ru">Русский</option><option value="en">English</option></select></label>
+    <label class="setting-row"><span><b data-i18n="theme">Тема оформления</b><small data-i18n="theme_hint">Выбери цветовую палитру</small></span><select id="themeSelect" aria-label="Тема оформления" data-i18n-aria="theme"><option value="light" data-i18n="theme_light">Светлая</option><option value="dark" data-i18n="theme_dark">Тёмная</option><option value="forest" data-i18n="theme_forest">Лес</option><option value="ocean" data-i18n="theme_ocean">Океан</option></select></label>
+    <label class="setting-row"><span><b data-i18n="notifications_setting">Панель уведомлений</b><small data-i18n="notifications_setting_hint">Показывать состояние новых событий</small></span><input id="noticeToggle" type="checkbox" checked></label>
+    <div class="settings-footnote" data-i18n="settings_note">Настройки аккаунта появятся после подключения профилей и сервера.</div>
+  </dialog>
+
+  <section id="portal-chat-panel" class="portal-chat-panel" hidden aria-label="Сообщество MiniForge — RatMes" data-i18n-aria="community">
+    <div class="portal-chat-bar"><button class="portal-back" type="button" data-portal-tab="games"><span aria-hidden="true">←</span> <span data-i18n="back">Назад</span></button><div class="portal-chat-title"><span class="community-dot"></span><strong>MINIFORGE COMMUNITY</strong><small>RatMes · <span data-i18n="chat">общение</span></small></div><a href="ratmes/index.html" target="_blank" rel="noopener" data-i18n="open_separately">Открыть отдельно ↗</a></div>
+    <div class="portal-chat-frame-wrap"><iframe id="ratmesEmbedFrame" title="RatMes — сообщество MiniForge" data-i18n-title="community" data-src="ratmes/index.html?embed=games" allow="microphone; clipboard-read; clipboard-write"></iframe></div>
   </section>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body>
