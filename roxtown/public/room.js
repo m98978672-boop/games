@@ -229,7 +229,7 @@
       }
     };
     const transportStatus = (status) => {
-      if (typeof o.onStatus === 'function' && (status === 'reconnecting' || status === 'connected')) o.onStatus(status);
+      if (typeof o.onStatus === 'function' && (status === 'reconnecting' || status === 'connected' || status === 'failed')) o.onStatus(status);
     };
     roomListeners.push(peerUpdate);
     roomStatusListeners.push(transportStatus);
