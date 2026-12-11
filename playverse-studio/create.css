@@ -8,3 +8,27 @@
 [hidden]{display:none!important}
 
 .progress-bubble{display:flex;align-items:center;gap:9px;color:#725dc4;min-height:42px}.spinner{width:15px;height:15px;border:2px solid #d9d1f5;border-top-color:#8062ec;border-radius:50%;display:inline-block;flex-shrink:0;animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}#status.working{color:#7864be}#status.error{color:#b13e59;background:#fff1f3;padding:8px;border-radius:7px}#send:disabled{opacity:.65;cursor:wait}@media(prefers-reduced-motion:reduce){.spinner{animation:none;border-top-color:#8062ec}}
+
+/* Dark workspace; generated projects keep their own design inside the sandbox. */
+html[data-theme="dark"]{color-scheme:dark;color:#eeedf7;background:#0c0b10}
+html[data-theme="dark"] body{background:#0c0b10;color:#eeedf7}
+html[data-theme="dark"] .top,html[data-theme="dark"] .canvas,html[data-theme="dark"] .assistant,html[data-theme="dark"] dialog{background:#17161e;border-color:#302e3a;color:#eeedf7}
+html[data-theme="dark"] .logo,html[data-theme="dark"] .canvas-title strong,html[data-theme="dark"] .assistant-head strong,html[data-theme="dark"] h1,html[data-theme="dark"] h2{color:#f4f2fa}
+html[data-theme="dark"] .top-divider,html[data-theme="dark"] .assistant-head,html[data-theme="dark"] .composer{border-color:#302e3a}
+html[data-theme="dark"] .preview-wrap{background:#111016;border-color:#302e3a}
+html[data-theme="dark"] .empty{background:radial-gradient(ellipse at center,#282039 0%,#17141f 50%,#111016 100%)}
+html[data-theme="dark"] .orbit{border-color:#554a70}
+html[data-theme="dark"] .art-window,html[data-theme="dark"] .tags span,html[data-theme="dark"] .suggestions button,html[data-theme="dark"] .button.subtle{background:#25232e;border-color:#3a3746;color:#d3cede}
+html[data-theme="dark"] .art-top{border-color:#393544}
+html[data-theme="dark"] .art-shape,html[data-theme="dark"] .canvas-icon,html[data-theme="dark"] .mini-bot,html[data-theme="dark"] .connector-row button{background:#342b4e;color:#c4b1ff}
+html[data-theme="dark"] .art-line{background:#494357}
+html[data-theme="dark"] .message{background:#282532;color:#e4deed}
+html[data-theme="dark"] .message-row.user .message{background:#41335d;color:#eee7ff}
+html[data-theme="dark"] .input-wrap,html[data-theme="dark"] dialog input{background:#111016;border-color:#413d4c;color:#f0edf7}
+html[data-theme="dark"] .input-wrap textarea{background:transparent;color:#f0edf7}
+html[data-theme="dark"] #review pre{background:#24212c;color:#eae4f5}
+html[data-theme="dark"] .dialog-head button{color:#eee}
+html[data-theme="dark"] .button.dark{background:#8669ef;border-color:#8669ef;color:white}
+html[data-theme="dark"] #status.error{background:#3a222c;color:#ffb1c0}
+html[data-theme="dark"] #status.working,html[data-theme="dark"] .progress-bubble{color:#cebfff}
+html[data-theme="dark"] .top-name,html[data-theme="dark"] .workspace-top p,html[data-theme="dark"] .empty p,html[data-theme="dark"] .canvas-title small{color:#aaa4b7}

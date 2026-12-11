@@ -1,4 +1,17 @@
 const $ = (s) => document.querySelector(s);
+function setTheme(theme) {
+  const dark = theme !== 'light';
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  const toggle = $('#theme-toggle');
+  toggle.textContent = dark ? '☀' : '☾';
+  toggle.setAttribute('aria-pressed', String(dark));
+  toggle.setAttribute('aria-label', dark ? 'Включить светлую тему' : 'Включить тёмную тему');
+  try { localStorage.setItem('playverse-create-theme', dark ? 'dark' : 'light'); } catch {}
+}
+let savedTheme = 'dark';
+try { savedTheme = localStorage.getItem('playverse-create-theme') || 'dark'; } catch {}
+setTheme(savedTheme);
+$('#theme-toggle').onclick = () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
 let html = '';
 let proposal = null;
 let busy = false;
