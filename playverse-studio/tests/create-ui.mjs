@@ -12,6 +12,7 @@ class Element {
 }
 const elements = new Map();
 const document = {
+  documentElement: {dataset:{}},
   querySelector(selector) { if (!elements.has(selector)) elements.set(selector, new Element()); return elements.get(selector); },
   createElement() { return new Element(); },
 };
@@ -19,6 +20,9 @@ let resolveFetch;
 const fetch = () => new Promise(resolve => { resolveFetch = resolve; });
 const context = vm.createContext({document, location:{hostname:'m98978672-boop.github.io'}, fetch, AbortController, setTimeout, clearTimeout, setInterval, clearInterval, Date, URL, Blob, confirm:()=>true, innerWidth:800, innerHeight:800});
 vm.runInContext(await readFile(new URL('../create.js', import.meta.url), 'utf8'), context);
+assert.equal(document.documentElement.dataset.theme, 'dark');
+document.querySelector('#theme-toggle').onclick();
+assert.equal(document.documentElement.dataset.theme, 'light');
 const form = document.querySelector('#form'), prompt = document.querySelector('#prompt'), status = document.querySelector('#status'), send = document.querySelector('#send'), messages = document.querySelector('#messages');
 prompt.value = 'Создай игру';
 const first = form.listeners.submit({preventDefault(){}});
