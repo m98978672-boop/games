@@ -125,6 +125,10 @@ for (const entry of readdirSync(ROOT)) {
 }
 const missing = htmlFiles.filter((f) => !excluded.has(f) && !registered.has(f));
 ok(missing.length === 0, 'нет разделов без движка' + (missing.length ? ': ' + missing.join(', ') : ' (' + htmlFiles.length + ' разделов проверено)'));
+for (const item of registry.excluded || []) {
+  ok(existsSync(join(ROOT, item.path)), `исключение из реестра существует: ${item.path}`);
+  ok(typeof item.reason === 'string' && item.reason.trim().length > 0, `исключение ${item.path} имеет объяснение`);
+}
 
 for (const section of registry.sections) {
   const html = read(section.path);
@@ -203,4 +207,4 @@ if (failed) {
   console.error(`\n✗ Провалено проверок: ${failed}`);
   process.exit(1);
 }
-console.log('\n✓ Движок подключён везде: витрина, новости, мессенджер, портал разработчиков и все игры.');
+console.log(`\n✓ Движок подключён во всех ${registry.sections.length} зарегистрированных разделах; явные исключения задокументированы.`);

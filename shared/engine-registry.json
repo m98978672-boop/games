@@ -8,7 +8,7 @@
     "bridge": "shared/engine.js",
     "bootstrap": "shared/engine-bootstrap.js",
     "modules": 82,
-    "sections": 36
+    "sections": 35
   },
   "rules": [
     "Каждый раздел Games подключает движок через ../shared/engine.js (или shared/engine.js в корне).",
@@ -24,14 +24,6 @@
       "engine": "../shared/engine.js",
       "badge": "footer",
       "note": "Полис / 32 — геометрический город на RatCore и WebGL 2"
-    },
-    {
-      "id": "storefront",
-      "path": "index.html",
-      "kind": "portal",
-      "engine": "shared/engine.js",
-      "badge": "footer",
-      "note": "Витрина Games: пункт «⚙️ Движок» в ленте + версия в футере"
     },
     {
       "id": "news",
@@ -310,6 +302,14 @@
     {
       "path": "worlds/index.html",
       "reason": "MiniForge Worlds (2026-12): 3D sandbox на Three.js из #991, не мигрирован на RatCore; исключён до отдельной миграции"
+    },
+    {
+      "path": "index.html",
+      "reason": "Главный MiniForge портал — lightweight витрина игр; не запускает игровой runtime RatCore и намеренно не загружает тяжёлый engine bundle."
+    },
+    {
+      "path": "studio/index.html",
+      "reason": "MiniForge Studio — standalone canvas-based editor; создаваемые игры запускаются отдельно, редактор не является игровым разделом каталога."
     }
   ],
   "engineCore": [
