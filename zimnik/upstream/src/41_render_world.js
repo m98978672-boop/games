@@ -17,7 +17,7 @@ class WorldRenderer {
     const x1 = coverRange ? Math.min(R.vx1 + 0.5, coverRange[1]) : R.vx1 + 0.5;
     if (x1 <= x0) return;
     const k0 = Math.floor(x0 / TCW), k1 = Math.floor(x1 / TCW);
-    const ppm = SPR.ppmQ(R.ppm), ver = R.palVer + '@' + ppm.toFixed(2) + ':' + Math.round((env.extraSnow || 0) * 20);
+    const ppm = SPR.ppmQ(R.ppm), ver = R.palVer + '@' + ppm.toFixed(2) + ':' + Math.round((env.extraSnow || 0) * 6);
     if (!c.uid) c.uid = ++DECOR_UID;
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (coverRange) {
@@ -37,27 +37,6 @@ class WorldRenderer {
     }
     ctx.restore();
   }
-  // Fresh snow fades into the existing surface so packed snow and the material beneath it read as one ground layer.
-  // The tint is clipped to each terrain interval and fades to transparent at its buried edge; there is no hard seam.
-  drawSnowCover(ctx, c, P, i0, i1, X, amount) {
-    const depth = clamp(amount || 0, 0, 0.25);
-    if (depth <= 0.01) return;
-    const snow = P.fogL && P.fogL.world > 0 ? mixc(P.snow, P.fogc, P.fogL.world) : P.snow;
-    const tint = alpha => css(snow, alpha);
-    for (let i = i0; i < i1; i++) {
-      const x0 = X(i), x1 = X(i + 1), y0 = c.y[i], y1 = c.y[i + 1];
-      const dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy) || 1;
-      const nx = -dy / len, ny = dx / len;
-      const d0 = depth * (c.s[i] === S_ICE ? 0.4 : 1), d1 = depth * (c.s[i + 1] === S_ICE ? 0.4 : 1);
-      if (Math.max(d0, d1) <= 0.01) continue;
-      const bx0 = x0 - nx * d0, by0 = y0 - ny * d0, bx1 = x1 - nx * d1, by1 = y1 - ny * d1;
-      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineTo(bx1, by1); ctx.lineTo(bx0, by0); ctx.closePath();
-      const mx = (x0 + x1) * 0.5, my = (y0 + y1) * 0.5, md = (d0 + d1) * 0.5;
-      const fade = ctx.createLinearGradient(mx - nx * md, my - ny * md, mx, my);
-      fade.addColorStop(0, tint(0)); fade.addColorStop(0.48, tint(0.28)); fade.addColorStop(1, tint(0.92));
-      ctx.fillStyle = fade; ctx.fill();
-    }
-  }
   // a chunk is keyed by the course and by the last edit that touched it, so extending a drive only redraws its end
   chunkKey(c, k) { if (!c.uid) c.uid = ++DECOR_UID; return 'tc:' + c.uid + ':' + k + ':' + c.verAt(k * TCW, (k + 1) * TCW); }
   terrainSprite(R, P, c, L, env, k, ppm, ver) {
@@ -69,7 +48,7 @@ class WorldRenderer {
   // render the chunk the camera is heading into while this frame still has budget left, so it never pops in mid-frame
   prefetch(R, P, c, L, env, dir) {
     if (SPR.spent > SPR.budgetMs * 0.5) return;
-    const ppm = SPR.ppmQ(R.ppm), ver = R.palVer + '@' + ppm.toFixed(2) + ':' + Math.round((env.extraSnow || 0) * 20);
+    const ppm = SPR.ppmQ(R.ppm), ver = R.palVer + '@' + ppm.toFixed(2) + ':' + Math.round((env.extraSnow || 0) * 6);
     const k = dir >= 0 ? Math.floor((R.vx1 + 0.5) / TCW) + 1 : Math.floor((R.vx0 - 0.5) / TCW) - 1;
     if (!SPR.has(this.chunkKey(c, k), ver)) this.terrainSprite(R, P, c, L, env, k, ppm, ver);
   }
@@ -129,7 +108,13 @@ class WorldRenderer {
       i = j;
     }
     this.drawSpoil(ctx, c, P, L, T, i0, i1, X);
-    this.drawSnowCover(ctx, c, P, i0, i1, X, env.extraSnow || 0);
+    const extra = env.extraSnow || 0;
+    if (extra > 0.01) {
+      ctx.beginPath(); ctx.moveTo(X(i0), c.y[i0]);
+      for (let i = i0; i <= i1; i++) ctx.lineTo(X(i), c.y[i]);
+      for (let i = i1; i >= i0; i--) ctx.lineTo(X(i), c.y[i] - Math.min(0.25, extra) * (c.s[i] === S_ICE ? 0.4 : 1));
+      ctx.closePath(); ctx.fillStyle = T('snow'); ctx.fill();
+    }
     ctx.beginPath(); ctx.moveTo(X(i0), c.y[i0]);
     for (let i = i0 + 1; i <= i1; i++) ctx.lineTo(X(i), c.y[i]);
     ctx.strokeStyle = css(P.outline); ctx.lineWidth = OUT * 1.15; ctx.lineJoin = 'round'; ctx.stroke();
@@ -151,9 +136,8 @@ class WorldRenderer {
       ctx.closePath();
       const fill = mat === S_MUD ? L('#725039') : mat === S_GRAVEL ? L('#8a8177') : mat === S_RUTS ? L('#d0d0cc') : T('snow');
       const edge = mat === S_MUD ? L('#3e2e24') : mat === S_GRAVEL ? L('#5f5850') : mat === S_RUTS ? L('#6b6258') : T('snowShade');
-      // Spoil is a volume in the shared heightfield, not a separate prop. The height tapers to zero at the toes,
-      // so leave its base unoutlined; the single terrain contour drawn below defines the visible crown.
       ctx.fillStyle = fill; ctx.fill();
+      ctx.strokeStyle = edge; ctx.lineWidth = 0.035; ctx.lineJoin = 'round'; ctx.stroke();
       if (mat === S_GRAVEL || mat === S_RUTS) {
         ctx.fillStyle = edge; ctx.beginPath();
         for (let k = alignUp(i, 3); k <= j; k += 3) {

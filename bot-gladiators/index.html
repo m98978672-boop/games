@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>ГЛАДИАТОРЫ 3D — Битвы Роботов, Готовые Бойцы, Верёвочки и ИИ</title>
+<meta name="description" content="Выбери готового 3D-бота или собери своего, управляй сам, соединяй таблички верёвочками или прокачивай ИИ на 3D-арене с лавой и пилами!">
+<meta name="theme-color" content="#070d19">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23070d19'/%3E%3Ccircle cx='16' cy='16' r='9' fill='%23f59e0b'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css?v=7.2">
+</head>
+<body>
+<!-- Полноэкранная 3D-сцена Колизея + 2D-слой плавающих полосок ХП и урона над роботами -->
+<div class="bg-root">
+  <canvas id="scene3d" aria-label="3D Арена Роботов-Гладиаторов"></canvas>
+  <canvas id="hud2d" aria-hidden="true"></canvas>
+
+  <!-- Верхняя компактная панель -->
+  <header class="bg-topbar">
+    <div class="bg-brand">
+      <span class="bg-logo" aria-hidden="true">⚔️</span>
+      <div>
+        <div class="bg-title">ГЛАДИАТОРЫ 3D</div>
+        <div id="top-subtitle" class="bg-sub">Живая 3D-арена · Выбери готового бота внизу и жми «В БОЙ!»</div>
+      </div>
+    </div>
+
+    <div class="bg-top-pills">
+      <button id="btn-open-ladder" type="button" class="bg-pill bg-pill-btn" title="Открыть карту всех 5 Лиг Колизея">🏆 <b id="stat-league">Лига 1/5 · Бой 1</b> ▾</button>
+      <span class="bg-pill hide-xs">🧠 ИИ: <b id="stat-ai-power">68%</b></span>
+    </div>
+
+    <div class="bg-top-actions">
+      <div class="engine-hud-slot" data-engine-badge></div>
+      <button id="btn-cam" type="button" class="bg-btn" title="Сменить ракурс 3D-камеры [C]">🎥 Арена</button>
+      <button id="btn-zoom-out" type="button" class="bg-btn hide-xs" title="Отдалить 3D-камеру [−]">−</button>
+      <button id="btn-zoom-in" type="button" class="bg-btn hide-xs" title="Приблизить 3D-камеру [+]">+</button>
+      <button id="btn-quality" type="button" class="bg-btn" title="Оптимизация 3D и батареи: Авто / 60 FPS / Макс [G]">⚡ Авто</button>
+      <button id="btn-showmatch" type="button" class="bg-btn hide-xs" title="Смотреть живую битву ботов">🍿 Шоу-бой</button>
+      <button id="btn-lang" type="button" class="bg-btn hide-xs" title="RU / EN">🌐 RU</button>
+      <button id="btn-fullscreen" type="button" class="bg-btn" title="Полный экран [F]">⛶</button>
+      <button id="btn-sound" type="button" class="bg-btn" title="Звук [M]">🔊</button>
+      <a id="link-publish-hub" class="bg-btn accent-blue hide-xs" href="publish.html" data-hide-in-portal>🚀 Публикация</a>
+      <a class="bg-btn" href="../index.html" data-hide-in-portal>← Игры</a>
+    </div>
+  </header>
+
+  <!-- Боевой HUD (полоски жизней, нагрев, переключение руля на лету и таймер) -->
+  <section id="combat-hud" class="bg-combat-hud" hidden aria-label="Здоровье бойцов">
+    <div class="bg-hp-box player">
+      <div class="bg-hp-row">
+        <strong id="hud-p-name">🐂 БУЛЬДОЗЕР</strong>
+        <span id="hud-p-hp">195 HP</span>
+      </div>
+      <div class="bg-bar"><div id="bar-p-hp" class="bg-bar-fill blue" style="width:100%"></div></div>
+      <div class="bg-bar thin"><div id="bar-p-shield" class="bg-bar-fill cyan" style="width:0%"></div></div>
+      <div class="bg-bar thin"><div id="bar-p-heat" class="bg-bar-fill orange" style="width:0%"></div></div>
+      <div class="bg-hud-pilot-row">
+        <span id="hud-p-mode" class="bg-rule-tag">🤖 Авто-бой</span>
+        <span class="bg-live-switch">
+          <button type="button" class="bg-mini-mode" data-mode="manual" title="Взять руль самому [1]">🕹️</button>
+          <button type="button" class="bg-mini-mode" data-mode="neural" title="Включить ИИ [2]">🤖</button>
+          <button type="button" class="bg-mini-mode" data-mode="ropes" title="По верёвочкам [3]">🧶</button>
+        </span>
+      </div>
+    </div>
+
+    <div class="bg-vs-center">
+      <div id="hud-timer" class="bg-timer">48</div>
+      <div class="bg-vs-btns">
+        <button id="btn-pause" type="button" class="bg-btn mini" title="Пауза и свободный осмотр 3D-арены [P]">⏸</button>
+        <button id="btn-speed" type="button" class="bg-btn mini" title="Скорость боя: 1× / 2× / 4×">⏩ 1×</button>
+        <button id="btn-stop-fight" type="button" class="bg-btn mini">🏳️ Меню</button>
+      </div>
+    </div>
+
+    <div class="bg-hp-box enemy">
+      <div class="bg-hp-row">
+        <strong id="hud-e-name">🟥 СОПЕРНИК</strong>
+        <span id="hud-e-hp">140 HP</span>
+      </div>
+      <div class="bg-bar"><div id="bar-e-hp" class="bg-bar-fill red" style="width:100%"></div></div>
+      <div class="bg-bar thin"><div id="bar-e-shield" class="bg-bar-fill cyan" style="width:0%"></div></div>
+      <div id="hud-arena-name" class="bg-rule-tag right">Арена Колизея</div>
+    </div>
+  </section>
+
+  <!-- Плашка подсказки + живые кнопки оружия и спецприёма при ручном управлении (ПК + телефон) -->
+  <div id="manual-hint" class="bg-manual-hint" hidden>
+    🕹️ <b>WASD / Стрелки</b> или <b>зажми ЛКМ по арене</b> — ехать и бить · <b>ПКМ / Shift</b> — спецприём!
+  </div>
+
+  <!-- Живая панель способностей на ПК (в ручном бою можно кликать мышью или жать Пробел / Shift) -->
+  <div id="combat-ability-bar" class="bg-ability-bar" hidden>
+    <button id="btn-act-fire" type="button" class="bg-ability-btn fire" data-hold="attack" title="Огонь и ближний удар [Пробел / ЛКМ]">
+      <span class="bg-ab-icon">🔥</span>
+      <span class="bg-ab-meta">
+        <strong id="lbl-act-fire">УДАР + ЗАЛП</strong>
+        <small id="cd-act-fire">ГОТОВО · Пробел / ЛКМ</small>
+      </span>
+    </button>
+    <button id="btn-act-util" type="button" class="bg-ability-btn util" data-hold="utility" title="Спецмодуль [Shift / E / ПКМ]">
+      <span id="ico-act-util" class="bg-ab-icon">⚡</span>
+      <span class="bg-ab-meta">
+        <strong id="lbl-act-util">СПЕЦПРИЁМ</strong>
+        <small id="cd-act-util">ГОТОВ · Shift / ПКМ</small>
+      </span>
+    </button>
+  </div>
+
+  <!-- Сенсорный аналоговый стик + крупные кнопки боя для телефона и планшета -->
+  <div id="touch-controls" class="bg-touch-controls" hidden>
+    <div id="touch-stick" class="bg-stick-zone" aria-label="Джойстик движения 360°">
+      <div class="bg-stick-ring">
+        <div id="touch-stick-knob" class="bg-stick-knob">🕹️</div>
+      </div>
+      <span class="bg-stick-caption">ТЯНИ В ЛЮБУЮ СТОРОНУ</span>
+    </div>
+    <div class="bg-attack-pad">
+      <button type="button" class="bg-tbtn util" data-hold="utility">
+        <span id="touch-util-ico">⚡</span>
+        <small id="touch-util-cd">СПЕЦ</small>
+      </button>
+      <button type="button" class="bg-tbtn fire" data-hold="attack">
+        <span>🔥</span>
+        <small>УДАР!</small>
+      </button>
+    </div>
+  </div>
+
+  <!-- ГЛАВНЫЙ НИЖНИЙ ПУЛЬТ: 6 ГОТОВЫХ БОТОВ + БОЛЬШАЯ КНОПКА «В БОЙ!» -->
+  <footer id="lobby-dock" class="bg-dock">
+    <div class="bg-dock-header">
+      <span class="bg-dock-label">🤖 ВЫБЕРИ ГОТОВОГО 3D-БОТА (КЛИКНИ ПО АКТИВНОМУ — СРАЗУ В БОЙ!):</span>
+      <div class="bg-dock-head-right">
+        <span class="bg-orbit-tip hide-xs">🖱️ Вращай 3D мышью / 2 пальцами зум</span>
+        <button id="btn-random-bot" type="button" class="bg-btn mini" title="Случайный готовый бот [R]">🎲 Случайный</button>
+        <button id="btn-demo-strike" type="button" class="bg-btn mini accent-fire" title="Показать удар и выстрел выбранного 3D-робота крупным планом">🎬 Показать удар</button>
+        <button id="btn-toggle-dock" type="button" class="bg-btn mini" title="Свернуть панель, чтобы смотреть 3D во весь экран">▾ Свернуть</button>
+      </div>
+    </div>
+
+    <div id="dock-body">
+      <!-- 6 карточек готовых ботов -->
+      <div id="ready-bots-strip" class="bg-bots-strip"></div>
+
+      <!-- Нижний ряд: Кто рулит + В БОЙ! + Свалка 4 ботов + Детали / Верёвочки / Школа ИИ -->
+      <div class="bg-action-row">
+        <div class="bg-mode-switch" role="group" aria-label="Режим управления">
+          <button type="button" class="bg-mode-btn" data-mode="manual">🕹️ Сам</button>
+          <button type="button" class="bg-mode-btn active" data-mode="neural">🤖 ИИ бота</button>
+          <button type="button" class="bg-mode-btn" data-mode="ropes">🧶 Верёвочки</button>
+        </div>
+
+        <div class="bg-fight-group">
+          <button id="btn-fight-main" type="button" class="bg-fight-cta">⚔️ В БОЙ!</button>
+          <button id="btn-rumble4" type="button" class="bg-btn big accent-fire" title="Королевская битва 4 3D-роботов одновременно!">🔥 Свалка 4 ботов</button>
+          <button id="btn-open-duel" type="button" class="bg-btn big" title="Выбрать любого бота в соперники или код ДНК">🎯 Дуэль</button>
+        </div>
+
+        <div class="bg-tools-group">
+          <button id="btn-open-parts" type="button" class="bg-btn big">🔧 Детали и цвет</button>
+          <button id="btn-open-ropes" type="button" class="bg-btn big">🧶 Верёвочки</button>
+          <button id="btn-open-ai" type="button" class="bg-btn big accent-purple">🧠 Школа ИИ</button>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ОКНО 1: ПРОСТАЯ СМЕНА ДЕТАЛЕЙ И ЦВЕТА (все 6 узлов бесплатны, 3D меняется сразу!) -->
+  <div id="drawer-parts" class="bg-drawer" hidden>
+    <div class="bg-drawer-card">
+      <div class="bg-drawer-head">
+        <div>
+          <h3>🔧 Конструктор 3D-робота</h3>
+          <p>Любая деталь и окраска ставятся на твоего 3D-робота мгновенно — сохраняй любимые сборки в 3 слота!</p>
+        </div>
+        <div class="bg-head-actions">
+          <button id="btn-random-loadout" type="button" class="bg-btn" title="Собрать случайную комбинацию из всех 6 узлов">🎲 Случайные детали</button>
+          <button type="button" class="bg-btn accent-fire" data-start-ladder="1">⚔️ Сразу в бой!</button>
+          <button type="button" class="bg-close-btn" data-close="drawer-parts">✕ Готово</button>
+        </div>
+      </div>
+      <div id="parts-stats-bar" class="bg-stats-strip"></div>
+      <div class="bg-slots-bar" id="custom-slots-bar">
+        <span>💾 Мои сборки:</span>
+        <button type="button" class="bg-btn mini" data-load-slot="0">Слот 1</button>
+        <button type="button" class="bg-btn mini" data-save-slot="0" title="Сохранить текущую сборку в Слот 1">📥 Сохр. 1</button>
+        <button type="button" class="bg-btn mini" data-load-slot="1">Слот 2</button>
+        <button type="button" class="bg-btn mini" data-save-slot="1" title="Сохранить текущую сборку в Слот 2">📥 Сохр. 2</button>
+        <button type="button" class="bg-btn mini" data-load-slot="2">Слот 3</button>
+        <button type="button" class="bg-btn mini" data-save-slot="2" title="Сохранить текущую сборку в Слот 3">📥 Сохр. 3</button>
+      </div>
+      <div class="bg-name-paint-row">
+        <label class="bg-name-box">✏️ Имя бота:
+          <input id="inp-bot-name" type="text" maxlength="18" class="bg-input" placeholder="БУЛЬДОЗЕР">
+        </label>
+        <div id="paint-picker-bar" class="bg-paint-strip"></div>
+      </div>
+      <div id="parts-grid-simple" class="bg-parts-simple"></div>
+    </div>
+  </div>
+
+  <!-- ОКНО 2: ТАБЛИЧКИ НА ВЕРЁВОЧКАХ (крупно, понятно, с готовыми схемами) -->
+  <div id="drawer-ropes" class="bg-drawer" hidden>
+    <div class="bg-drawer-card wide">
+      <div class="bg-drawer-head">
+        <div>
+          <h3>🧶 Автоматизация: таблички на верёвочках</h3>
+          <p>Тяни верёвочку от правого кружка датчика к левому кружку действия. Клик по узелку верёвочки — разрезать.</p>
+        </div>
+        <div class="bg-head-actions">
+          <button type="button" class="bg-btn accent-fire" data-start-ladder="1">⚔️ Сразу в бой!</button>
+          <button type="button" class="bg-close-btn" data-close="drawer-ropes">✕ Готово</button>
+        </div>
+      </div>
+
+      <div class="bg-rope-toolbar">
+        <span>Готовые схемы:</span>
+        <button type="button" class="bg-btn" data-rope-preset="brawler">🐂 Таран и сброс</button>
+        <button type="button" class="bg-btn" data-rope-preset="sniper">🎯 Дистанция</button>
+        <button type="button" class="bg-btn" data-rope-preset="hybrid">🧠 Гибрид с ИИ</button>
+        <button id="btn-tidy-ropes" type="button" class="bg-btn" title="Аккуратно разложить все таблички по колонкам без наложений">✨ Авто-порядок</button>
+        <span style="margin-left:auto;display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap">
+          <select id="sel-new-card" class="bg-select">
+            <option value="enemy_close">🟢 Враг вплотную (&lt;3.4 м)</option>
+            <option value="enemy_mid">🟢 Враг на прицеле (&lt;11 м)</option>
+            <option value="enemy_far">🟢 Враг далеко (&gt;8.5 м)</option>
+            <option value="edge_near">🟢 Край / Лава (&lt;3.6 м)</option>
+            <option value="hazard_near">🟢 Пилы арены рядом</option>
+            <option value="enemy_at_edge">🟢 Враг у края пропасти!</option>
+            <option value="low_hp">🟢 Моя броня &lt; 40%</option>
+            <option value="overheat">🟢 Перегрев &gt; 72%</option>
+            <option value="always">🟢 Всегда (базовый ход)</option>
+            <option value="gate_and">🟡 И (оба сигнала)</option>
+            <option value="gate_or">🟡 ИЛИ (любой сигнал)</option>
+            <option value="gate_not">🟡 НЕ (инвертор)</option>
+            <option value="act_escape_edge">🔵 От края в центр + Рывок</option>
+            <option value="act_ring_out">🔴 Столкнуть врага в лаву!</option>
+            <option value="act_ram_melee">🔴 Таран + Носовое орудие</option>
+            <option value="act_harpoon_combo">🔴 Гарпун / Залп сближения</option>
+            <option value="act_kite_turret">🔵 Держать дистанцию + Турель</option>
+            <option value="act_circle_flank">🔵 Кружить во фланг + Огонь</option>
+            <option value="act_retreat_util">🔵 Отойти + Спецмодуль</option>
+            <option value="act_neural_pilot">🟣 ПИЛОТ: МОЯ НЕЙРОСЕТЬ</option>
+          </select>
+          <button id="btn-add-card" type="button" class="bg-btn accent-blue">＋ Табличка</button>
+        </span>
+      </div>
+
+      <div class="bg-rope-stage">
+        <canvas id="rope-canvas" width="760" height="360"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- ОКНО 3: ШКОЛА САМООБУЧАЮЩЕГОСЯ ИИ (стиль боя + мгновенные спарринги + обучение по твоей игре) -->
+  <div id="drawer-ai" class="bg-drawer" hidden>
+    <div class="bg-drawer-card">
+      <div class="bg-drawer-head">
+        <div>
+          <h3>🧠 Школа ИИ твоего робота</h3>
+          <p>Нейросеть сама изучает физику именно твоей текущей сборки в сверхбыстрых спаррингах и запоминает твои ручные приёмы!</p>
+        </div>
+        <div class="bg-head-actions">
+          <button type="button" class="bg-btn accent-fire" data-start-ladder="1">⚔️ Сразу в бой!</button>
+          <button type="button" class="bg-close-btn" data-close="drawer-ai">✕ Готово</button>
+        </div>
+      </div>
+
+      <div id="ai-school-stats" class="bg-stats-strip"></div>
+
+      <div class="bg-part-row-title">1. Выбери характер ИИ под своего робота:</div>
+      <div class="bg-part-cards" style="margin-bottom:14px">
+        <button type="button" class="bg-part-item selected" data-ai-style="brawler">
+          <b>🐂 Таран и Ближний Бой</b>
+          <span>Рвётся в клинч, зажимает пилой и молотом</span>
+        </button>
+        <button type="button" class="bg-part-item" data-ai-style="sumo">
+          <b>🌋 Охотник за Обрывом</b>
+          <span>Занимает центр и вышвыривает врагов в лаву</span>
+        </button>
+        <button type="button" class="bg-part-item" data-ai-style="sniper">
+          <b>🎯 Снайпер-Карусель</b>
+          <span>Держит дистанцию, кружит и расстреливает</span>
+        </button>
+        <button type="button" class="bg-part-item" data-ai-style="survivor">
+          <b>🛡️ Железный Выживальщик</b>
+          <span>Бережёт броню, обходит пилы и ловит на ошибках</span>
+        </button>
+      </div>
+
+      <div class="bg-part-row-title">2. Прогнать серию скоростных спаррингов (×250 скорость):</div>
+      <div class="bg-ai-actions">
+        <button id="btn-quick-ai" type="button" class="bg-btn big accent-purple">⚡ +15 поколений спаррингов</button>
+        <button id="btn-turbo-ai" type="button" class="bg-btn big accent-blue">🔥 Турбо-лагерь (+35 поколений)</button>
+        <button id="btn-demo-ai" type="button" class="bg-btn big">🕹️ Перенять приёмы моей ручной игры</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ОКНО 4: ВЫБОР ЛЮБОГО ГОТОВОГО ВРАГА ДЛЯ БЫСТРОЙ ДУЭЛИ + КОД ДНК -->
+  <div id="drawer-duel" class="bg-drawer" hidden>
+    <div class="bg-drawer-card">
+      <div class="bg-drawer-head">
+        <div>
+          <h3>🎯 Выбери соперника на 3D-арену</h3>
+          <p>Сразись с любым готовым ботом прямо сейчас или вставь код ДНК чужого робота!</p>
+        </div>
+        <button type="button" class="bg-close-btn" data-close="drawer-duel">✕ Закрыть</button>
+      </div>
+      <div id="duel-opponents-grid" class="bg-duel-grid"></div>
+      <div class="bg-dna-bar">
+        <input id="inp-dna" type="text" class="bg-input" placeholder="Код ДНК робота (BG1:...) — скопируй свой или вставь чужой">
+        <button id="btn-copy-dna" type="button" class="bg-btn">📋 Скопировать ДНК моего бота</button>
+        <button id="btn-fight-dna" type="button" class="bg-btn accent-blue">⚔️ Бой с этим ДНК</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ОКНО 5: КАРТА ЧЕМПИОНАТА — ВСЕ 5 ЛИГ И 15 БОЁВ ДО БОССА АРХИТЕКТОРА ОМЕГА -->
+  <div id="drawer-ladder" class="bg-drawer" hidden>
+    <div class="bg-drawer-card">
+      <div class="bg-drawer-head">
+        <div>
+          <h3>🏆 Путь Чемпиона Колизея (5 Лиг · 15 Боёв)</h3>
+          <p>Пройди все 5 арен Колизея и победи финального босса — <b>👑 АРХИТЕКТОРА ОМЕГА</b>!</p>
+        </div>
+        <button type="button" class="bg-close-btn" data-close="drawer-ladder">✕ Закрыть</button>
+      </div>
+      <div id="ladder-summary-bar" class="bg-stats-strip"></div>
+      <div id="ladder-leagues-list" class="bg-parts-simple"></div>
+    </div>
+  </div>
+
+  <!-- МОДАЛКА ИТОГА БОЯ И ПОБЕДЫ В ЧЕМПИОНАТЕ -->
+  <div id="modal-result" class="bg-modal-backdrop" hidden>
+    <div class="bg-modal">
+      <div id="res-icon" class="bg-res-icon">🏆</div>
+      <h2 id="res-title">ПОБЕДА!</h2>
+      <p id="res-desc">Вражеский гладиатор повержен на арене Колизея!</p>
+      <div class="bg-modal-actions">
+        <button id="btn-next-fight" type="button" class="bg-fight-cta">⚔️ СЛЕДУЮЩИЙ БОЙ! [Enter]</button>
+        <button id="btn-rematch-same" type="button" class="bg-btn big">🔄 Реванш с этим же соперником</button>
+        <button id="btn-rematch-rumble" type="button" class="bg-btn big accent-fire">🔥 Ещё свалка 4 ботов!</button>
+        <button id="btn-result-parts" type="button" class="bg-btn big">🔧 Подкрутить детали / ИИ</button>
+        <button id="btn-card-png" type="button" class="bg-btn big accent-blue">📸 Скачать карточку моего бота (.png)</button>
+        <button id="btn-endless-mode" type="button" class="bg-btn big accent-purple" hidden>♾️ Бесконечный Колизей</button>
+        <button id="btn-back-lobby" type="button" class="bg-btn big">🤖 К выбору ботов</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="bg-toast" hidden></div>
+</div>
+
+<!-- Движок RatCore + Three.js 3D-сцена + логика роботов, верёвочек и ИИ -->
+<script src="../ratcore/ratcore.bundle.js"></script>
+<script src="../shared/engine.js"></script>
+<script src="../shared/engine-bootstrap.js" defer></script>
+<script src="src/i18n.js?v=7.2"></script>
+<script src="src/platform-sdk.js?v=7.2"></script>
+<script src="src/parts.js?v=7.2"></script>
+<script src="src/brain.js?v=7.2"></script>
+<script src="src/arena-sim.js?v=7.2"></script>
+<script src="src/rope-board-ui.js?v=7.2"></script>
+<script src="src/stage3d.bundle.js?v=7.2"></script>
+<script src="src/main.js?v=7.2"></script>
+</body>
+</html>

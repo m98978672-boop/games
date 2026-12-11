@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Пульт публикации — ГЛАДИАТОРЫ: ЖЕЛЕЗО И РАЗУМ 3D</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23090f1d'/%3E%3Ccircle cx='16' cy='16' r='9' fill='%23f59e0b'/%3E%3C/svg%3E">
+<style>
+  @import url("../shared/tokens.css");
+  [hidden] { display: none !important; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #070c18; color: #f1f5f9; font-family: system-ui, -apple-system, sans-serif; line-height: 1.45; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 18px 14px 56px; display: flex; flex-direction: column; gap: 16px; }
+  .card { background: #10192d; border: 1px solid rgba(56,189,248,0.28); border-radius: 15px; padding: 18px; }
+  h1 { margin: 0 0 6px; font-size: 24px; }
+  h2 { margin: 0 0 10px; font-size: 18px; color: #fde047; }
+  .btn { appearance: none; border: 1px solid rgba(56,189,248,0.4); background: #182644; color: #fff; border-radius: 10px; padding: 9px 14px; font-size: 13px; font-weight: 700; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+  .btn.gold { background: linear-gradient(135deg, #f59e0b, #dc2626); border-color: #fde047; }
+  .btn.blue { background: linear-gradient(135deg, #0284c7, #2563eb); }
+  .grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
+  .step { display: flex; gap: 9px; align-items: flex-start; background: #0b1222; padding: 9px 12px; border-radius: 9px; margin-bottom: 7px; font-size: 13.5px; }
+  .copy-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 10px; margin-top: 10px; }
+  .copy-box { background: #0b1222; border: 1px solid rgba(148,163,184,0.22); border-radius: 10px; padding: 9px; }
+  .copy-box textarea { width: 100%; background: #060a14; color: #e2e8f0; border: 1px solid rgba(148,163,184,0.2); border-radius: 7px; padding: 7px; font-family: inherit; font-size: 12px; margin-top: 5px; }
+  iframe { width: 100%; height: 510px; border: 1px solid rgba(56,189,248,0.4); border-radius: 12px; background: #050914; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="card" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;border-color:rgba(245,158,11,0.55)">
+    <div>
+      <h1>⚔️ ГЛАДИАТОРЫ: ЖЕЛЕЗО И РАЗУМ 3D — Пульт выкладки в 1 клик</h1>
+      <div style="color:#94a3b8;font-size:13.5px">Игра + готовые ZIP под <b>Яндекс Игры</b>, <b>itch.io</b>, <b>CrazyGames</b>, <b>VK Play</b> + все картинки нужных пикселей + тексты без воды.</div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <div class="engine-hud-slot" data-engine-badge></div>
+      <a class="btn gold" href="./index.html" target="_blank" rel="noopener">▶ ИГРАТЬ НА ВЕСЬ ЭКРАН</a>
+      <a class="btn" href="../index.html">← Витрина</a>
+    </div>
+  </header>
+
+  <section class="card">
+    <h2>Шаг 1. Нажми и скачай готовые файлы</h2>
+    <div class="grid3">
+      <button id="dl-ya-zip" type="button" class="btn gold">📦 1. ZIP для Яндекс Игр (с /sdk.js)</button>
+      <button id="dl-portal-zip" type="button" class="btn blue">🌍 2. ZIP для itch.io / CrazyGames / VK</button>
+      <button id="dl-one-html" type="button" class="btn">📄 3. Одним файлом (.html) друзьям</button>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:7px;margin-top:10px">
+      <button id="dl-all-png" type="button" class="btn gold">🖼️ Скачать ВСЕ 7 обложек и скриншотов сразу</button>
+      <button type="button" class="btn" data-promo="icon512">Иконка 512×512 (без текста)</button>
+      <button type="button" class="btn" data-promo="yaRu">Обложка 800×470 RU</button>
+      <button type="button" class="btn" data-promo="yaEn">Обложка 800×470 EN</button>
+      <button type="button" class="btn" data-promo="itch">Обложка 630×500 itch.io</button>
+      <button type="button" class="btn" data-promo="shot1">Скрин ПК #1 (1920×1080)</button>
+      <button type="button" class="btn" data-promo="shot2">Скрин ПК #2 (1920×1080)</button>
+      <button type="button" class="btn" data-promo="shotMob">Скрин Моб (1080×1920)</button>
+    </div>
+    <div id="hub-status" style="margin-top:8px;font-size:13px;font-weight:700;color:#34d399">Нажми кнопки выше — архивы соберутся прямо в браузере.</div>
+  </section>
+
+  <section class="card">
+    <h2>Шаг 2. Куда нажать, чтобы игру увидели люди (коротко по пунктам)</h2>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+      <a class="btn blue" href="https://itch.io/game/new" target="_blank" rel="noopener">↗ 1. Выложить на itch.io (живая ссылка за 2 мин)</a>
+      <a class="btn gold" href="https://games.yandex.ru/console/" target="_blank" rel="noopener">↗ 2. Консоль Яндекс Игр (главный РУ-трафик)</a>
+      <a class="btn" href="https://developer.crazygames.com/" target="_blank" rel="noopener">↗ 3. CrazyGames</a>
+      <a class="btn" href="https://vkplay.ru/developers" target="_blank" rel="noopener">↗ 4. VK Play</a>
+    </div>
+
+    <label class="step"><input type="checkbox" data-step="s1"><span><b>itch.io (2 мин):</b> Открой <code>itch.io/game/new</code> → Kind of project: <b>HTML</b> → загрузи <code>bot-gladiators-web-portals.zip</code> → галочка <b>This file will be played in the browser</b> (Viewport <code>960×540</code> + Fullscreen + Mobile friendly) → обложка <code>630×500</code> → <b>Public → Save</b>.</span></label>
+    <label class="step"><input type="checkbox" data-step="s2"><span><b>Яндекс Игры (5 мин):</b> Открой Консоль → <b>Добавить приложение</b> → скопируй поля RU/EN ниже (Жанры: <b>Экшен + Стратегии</b>, возраст <b>6+</b>) → загрузи <code>icon-512x512-no-text.png</code>, <code>cover-yandex-800x470-ru.png</code> и скриншоты → загрузи <code>bot-gladiators-yandex-games.zip</code> → <b>На модерацию</b>.</span></label>
+
+    <div class="copy-row">
+      <div class="copy-box">
+        <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;color:#fde047"><span>Название RU (Яндекс / VK)</span><button type="button" class="btn" style="padding:3px 8px;font-size:11px" data-copy="c-ru-title">Копировать</button></div>
+        <textarea id="c-ru-title" rows="1" readonly>Гладиаторы 3D: Собери Робота и ИИ</textarea>
+      </div>
+      <div class="copy-box">
+        <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;color:#fde047"><span>Title EN (itch.io / CrazyGames / Яндекс EN)</span><button type="button" class="btn" style="padding:3px 8px;font-size:11px" data-copy="c-en-title">Копировать</button></div>
+        <textarea id="c-en-title" rows="1" readonly>Bot Gladiators 3D: Build, Wire &amp; Train AI</textarea>
+      </div>
+      <div class="copy-box">
+        <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;color:#fde047"><span>Описание RU</span><button type="button" class="btn" style="padding:3px 8px;font-size:11px" data-copy="c-ru-desc">Копировать</button></div>
+        <textarea id="c-ru-desc" rows="4" readonly>Выбери одного из 6 готовых 3D-ботов или собери своего по 6 узлам (гусеницы с бегущими траками, паучьи лапы, ховер, пневмо-подъёмник, сейсмо-молот, гарпун, рельсотрон, ЭМИ и нано-дрон)! Рули сам, свяжи таблички действий верёвочками или прокачай самообучающийся ИИ. Сражайся в 5 Лигах Колизея со сбросом врагов в кипящую лаву и в режиме «Свалка 4 ботов»!</textarea>
+      </div>
+      <div class="copy-box">
+        <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;color:#fde047"><span>Description EN</span><button type="button" class="btn" style="padding:3px 8px;font-size:11px" data-copy="c-en-desc">Копировать</button></div>
+        <textarea id="c-en-desc" rows="4" readonly>Pick from 6 ready-to-fight 3D robots or build your own across 6 modular slots (animated tank tracks, spider mech legs, mag-lev hover, pneumatic flipper, rocket hammer, harpoon, railgun, EMP &amp; repair drone)! Pilot manually, wire visual logic cards with ropes, or train a self-learning AI. Conquer 5 Colosseum Leagues with lava ring-outs and 4-Bot Royal Rumble!</textarea>
+      </div>
+      <div class="copy-box">
+        <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;color:#fde047"><span>Как играть (Яндекс Игры)</span><button type="button" class="btn" style="padding:3px 8px;font-size:11px" data-copy="c-howto">Копировать</button></div>
+        <textarea id="c-howto" rows="3" readonly>Собери робота в ангаре, настрой схему верёвочек или нажми «Прокачать ИИ» и выходи на 3D-арену! Переключай режимы на лету: [1] Ручное управление (WASD + Мышь / Сенсорные кнопки), [2] Таблички на верёвочках, [3] Обученная Нейросеть. Цель — победить во всех 5 Лигах и одолеть босса Архитектора Омега.</textarea>
+      </div>
+      <div class="copy-box">
+        <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;color:#fde047"><span>Теги (RU / EN)</span><button type="button" class="btn" style="padding:3px 8px;font-size:11px" data-copy="c-tags">Копировать</button></div>
+        <textarea id="c-tags" rows="3" readonly>роботы, 3d, бои роботов, конструктор, ии, арена, экшен, стратегия, симулятор, нейросеть</textarea>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Живая игра прямо здесь</h2>
+    <iframe src="./index.html" title="ГЛАДИАТОРЫ: ЖЕЛЕЗО И РАЗУМ 3D" allow="autoplay; fullscreen"></iframe>
+  </section>
+</div>
+
+<script src="../ratcore/ratcore.bundle.js"></script>
+<script src="../shared/engine.js"></script>
+<script src="src/publisher-hub.js"></script>
+<script src="../shared/engine-bootstrap.js" defer></script>
+</body>
+</html>

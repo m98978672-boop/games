@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>КАСКАД: Живая Вода v0.6 — Единая постройка «Целая ГЭС», поиск створов, каналы, квартальная 3D-архитектура и логика городов</title>
+  <meta name="description" content="Оптимизированный 3D-симулятор гидрокаскада v0.6: единая постройка целой ГЭС без лишних турбин, разведка перепада высот ΔH и прокладка каналов, чистые прямоугольные городские кварталы с яркими 3D-зданиями и живая логика 8 городов.">
+  <link rel="stylesheet" href="style.css?v=0.6.1-202611201057">
+</head>
+<body>
+<div class="engine-hud-slot" data-engine-badge aria-label="Движок игры"></div>
+<div id="app">
+  <canvas id="scene"></canvas>
+  <div id="city-markers-layer" class="city-markers-layer"></div>
+
+  <!-- ЭКРАН ПРЕДВАРИТЕЛЬНОЙ ЗАГРУЗКИ, ВЫБОРА МАСШТАБА (0.8 / 5×5 / 10×10 КМ) И ДОЛИНЫ -->
+  <div id="map-loader" class="loader-backdrop">
+    <div class="loader-card">
+      <div class="loader-top">
+        <div class="loader-brand">
+          <span class="brand-dot"></span>
+          <div>
+            <h1>КАСКАД: Живая Вода <small class="ver-pill">v0.6.1</small></h1>
+            <p>Единая постройка «Целая ГЭС» [2], прокладка каналов [3], живые городские кварталы без лишней разметки и система логики 8 городов</p>
+          </div>
+        </div>
+        <a class="gh-site-link" href="https://m98978672-boop.github.io/games/" target="_blank" rel="noopener">↗ Все игры на GitHub</a>
+      </div>
+
+      <!-- Шаг 1: Выбор масштаба бассейна (0.8×0.8 км, 5×5 км, 10×10 км) -->
+      <div class="loader-section-label">1. Выберите масштаб речного бассейна:</div>
+      <div class="scale-grid" id="scale-grid">
+        <button class="scale-card" data-scale="compact">
+          <div class="scale-size">0.8 × 0.8 км</div>
+          <div class="scale-sub">0.6 км² · Камерный каньон</div>
+          <div class="scale-note">Плотный полигон для быстрых экспериментов с каналами и струями.</div>
+        </button>
+        <button class="scale-card active" data-scale="km5">
+          <div class="scale-size">5 × 5 км</div>
+          <div class="scale-sub">25 км² · Региональный каскад ★</div>
+          <div class="scale-note">Широкое водохранилище, снежные пики, судоходство, 8 городов и ГАЭС.</div>
+        </button>
+        <button class="scale-card" data-scale="km10">
+          <div class="scale-size">10 × 10 км</div>
+          <div class="scale-sub">100 км² · Континентальный бассейн</div>
+          <div class="scale-note">Грандиозный масштаб великих сибирских и альпийских гидроузлов на 60 FPS!</div>
+        </button>
+      </div>
+
+      <!-- Шаг 2: Выбор рельефа речной долины -->
+      <div class="loader-section-label">2. Выберите топографию долины:</div>
+      <div class="scenario-grid" id="scenario-grid">
+        <button class="scenario-card active" data-preset="bystritsa">
+          <div class="scen-badge">Рекомендуется · Обучение</div>
+          <div class="scen-title">Долина «Большая Быстрица»</div>
+          <div class="scen-meta" id="scen-meta-bystritsa">5×5 км · 3 реки · Ледники и каньон</div>
+          <div class="scen-desc">Гранитная теснина «Ворота Грома», деривационное плато «Подкова», Алюмград, ЦОД ИИ и Агродолина.</div>
+        </button>
+        <button class="scenario-card" data-preset="rapids">
+          <div class="scen-badge">Высокий напор · ГАЭС</div>
+          <div class="scen-title">Каскад «Северные Пороги»</div>
+          <div class="scen-meta" id="scen-meta-rapids">5×5 км · Двойной каньон · Крутой уклон</div>
+          <div class="scen-desc">Два глубоких скальных ущелья подряд для ступенчатого каскада плотин с контрфорсами и ГАЭС.</div>
+        </button>
+        <button class="scenario-card" data-preset="delta">
+          <div class="scen-badge">Шлюзы, флот и рыбхозы</div>
+          <div class="scen-title">Пойма «Зеркальная Дельта»</div>
+          <div class="scen-meta" id="scen-meta-delta">5×5 км · Широкий плёс · Судоходство</div>
+          <div class="scen-desc">Полноводная судоходная артерия: идеальна для шлюзов, яхт-марин, рыбхозов и длинных каналов.</div>
+        </button>
+      </div>
+
+      <!-- Опции режима перед стартом -->
+      <div class="loader-options">
+        <label class="opt-check">
+          <input type="checkbox" id="chk-start-tutorial" checked>
+          <span><strong>Школа Гидроинженера v0.6 (10 шагов)</strong> — от запуска стартовой Целой ГЭС-1 подводящим каналом [3] и поиска перепадов ΔH [1] до постройки новых Целых ГЭС [2] и управления городами (+55 000 ₽ премий)</span>
+        </label>
+        <div class="opt-mode-row">
+          <span>Режим строительства:</span>
+          <button class="mode-pill active" data-mode="standard" id="pill-mode-std">Инженерный (3 этапа + бюджет)</button>
+          <button class="mode-pill" data-mode="creative" id="pill-mode-cre">Песочница-креатив (∞ бюджет)</button>
+        </div>
+      </div>
+
+      <!-- Шкала генерации рельефа, 432 текстур, рек и шейдеров -->
+      <div class="loader-progress-wrap">
+        <div class="loader-status-row">
+          <span id="loader-stage">Подготовка геодезической сетки бассейна…</span>
+          <strong id="loader-pct">0%</strong>
+        </div>
+        <div class="loader-bar-track">
+          <div class="loader-bar-fill" id="loader-bar-fill" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <div class="loader-actions">
+        <a class="gh-btn gh-btn-sec" href="../index.html">← На витрину игр</a>
+        <button class="gh-btn hidden" id="btn-load-saved" type="button">▶ Продолжить сохранение</button>
+        <button class="enter-valley-btn" id="btn-enter-valley" disabled>Загрузка карты долины…</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ВЕРХНЯЯ ДИСПЕТЧЕРСКАЯ ПАНЕЛЬ ГЭС/ГАЭС -->
+  <header class="topbar">
+    <div class="brand-chip" title="КАСКАД: Живая Вода v0.3">
+      <a class="back-link" href="../index.html" title="Локальная витрина игр">← Витрина</a>
+      <span class="brand-dot"></span>
+      <strong>КАСКАД</strong>
+      <small id="hud-scale-badge">5×5 км</small>
+      <a class="gh-site-link" href="https://m98978672-boop.github.io/games/" target="_blank" rel="noopener" title="Открыть сайт на GitHub Pages — там много браузерных игр!">↗ GitHub Игры</a>
+    </div>
+
+    <div class="stat-chip stat-cash">
+      <span class="stat-label">Казна и 12 доходов</span>
+      <span class="stat-value" id="hud-cash">68 000 ₽</span>
+      <span class="stat-sub" id="hud-net">+0 ₽/с</span>
+    </div>
+
+    <div class="stat-chip stat-power">
+      <span class="stat-label">Генерация ГЭС / ГАЭС</span>
+      <span class="stat-value" id="hud-mw">0.0 МВт</span>
+      <span class="stat-sub" id="hud-demand">Сеть: 0.0 МВт · Потери 6%</span>
+    </div>
+
+    <div class="stat-chip stat-tariff" id="chip-tariff">
+      <span class="stat-label">Энергорынок ОРЭМ</span>
+      <span class="stat-value" id="hud-clock">День 1 · 08:30</span>
+      <span class="stat-sub" id="hud-tariff">Утренний пик ×1.62</span>
+    </div>
+
+    <div class="stat-chip stat-hydro">
+      <span class="stat-label">Водный баланс и склады</span>
+      <span class="stat-value" id="hud-weather">◈ Нормальный сток</span>
+      <span class="stat-sub" id="hud-stockpile">Приток: 0 · Испар.: 0 м³/с</span>
+    </div>
+
+    <div class="top-controls">
+      <button class="ctrl-btn" id="btn-speed" title="Скорость симуляции (V или Пробел)">▶ ×1</button>
+      <button class="ctrl-btn" id="btn-tutorial" title="Открыть пошаговое обучение инженера (T)">
+        <svg class="btn-svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2L1.5 5.3 8 8.6l5.2-2.64V10.5h1.3V5.3L8 2zm-4.2 5.4v3.1c0 1.3 1.9 2.4 4.2 2.4s4.2-1.1 4.2-2.4V7.4L8 9.6 3.8 7.4z" fill="currentColor"/></svg>
+        Обучение
+      </button>
+      <button class="ctrl-btn" id="btn-open-loader" title="Выбрать масштаб (0.8 / 5×5 / 10×10 км) или другую долину">
+        <svg class="btn-svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 3.4L5.8 2l4.4 1.6L14.5 2v10.6L10.2 14 5.8 12.4 1.5 14V3.4zm4.8.1v7.6l3.4 1.2V4.7L6.3 3.5z" fill="currentColor"/></svg>
+        Карта
+      </button>
+      <button class="ctrl-btn" id="btn-contours" title="Геодезические изолинии высот (C)">≡ Высоты</button>
+      <button class="ctrl-btn" id="btn-weather-cycle" title="Сменить погоду / проверить паводок">≈ Погода</button>
+      <button class="ctrl-btn" id="btn-creative" title="Инженерная песочница без лимита бюджета (K)">★ Креатив</button>
+      <button class="ctrl-btn" id="btn-save-game" title="Сохранить данные каскада, каналы, ГЭС и города в браузере">◈ Сохранить</button>
+      <button class="ctrl-btn" id="btn-quality" title="Профиль графики и сетки воды">⚙ Графика</button>
+      <button class="ctrl-btn" id="btn-mute" title="Звук реки и турбин (M)">♪ Звук</button>
+      <button class="ctrl-btn" id="btn-help" title="Инженерная памятка по гидрологии и ГЭС (H)">? Справка</button>
+    </div>
+  </header>
+
+  <!-- Быстрые ориентиры выбранной долины -->
+  <nav class="landmarks-bar" id="landmarks-bar" aria-label="Ключевые створы долины"></nav>
+
+  <!-- КАРТОЧКА ПОШАГОВОГО ОБУЧЕНИЯ ГЛАВНОГО ИНЖЕНЕРА -->
+  <section id="tutorial-card" class="tutorial-card hidden" aria-live="polite">
+    <div class="tut-head">
+      <span class="tut-badge" id="tut-step-badge">ОБУЧЕНИЕ · ШАГ 1 ИЗ 8</span>
+      <button class="icon-btn" id="tut-close" title="Скрыть обучение">✕</button>
+    </div>
+    <h3 class="tut-title" id="tut-title">Разведка ущелья</h3>
+    <div class="tut-body" id="tut-body"></div>
+    <div class="tut-prog-wrap">
+      <div class="progress-track">
+        <div class="progress-fill" id="tut-prog-fill" style="width: 0%"></div>
+      </div>
+      <div class="tut-prog-meta">
+        <span id="tut-prog-text">—</span>
+        <strong id="tut-reward">+2 000 ₽</strong>
+      </div>
+    </div>
+    <div class="tut-actions">
+      <button class="tut-btn tut-primary" id="tut-btn-fly">⌖ Показать место</button>
+      <button class="tut-btn" id="tut-btn-equip">Выбрать инструмент</button>
+      <button class="tut-btn tut-ghost" id="tut-btn-skip">Пропустить ▸</button>
+    </div>
+  </section>
+
+  <!-- Всплывающие уведомления -->
+  <div id="toast-stack" class="toast-stack"></div>
+
+  <!-- Диагностика F3 -->
+  <pre id="diag-panel" class="diag-panel hidden"></pre>
+
+  <!-- ПРАВАЯ МНОГОВКЛАДОЧНАЯ ПАНЕЛЬ: 8 ГОРОДОВ · НАУЧНЫЙ БАЛАНС ВОДЫ · 12 ДОХОДОВ · МИР 300/432 -->
+  <aside class="side-panel" id="side-panel">
+    <div class="panel-header">
+      <div>
+        <h2>◆ Диспетчерская Каскада</h2>
+        <p id="hud-pop-total">8 городов · 10 380 жит.</p>
+      </div>
+      <button class="icon-btn" id="btn-toggle-panel" title="Свернуть/развернуть панель">▾</button>
+    </div>
+
+    <div class="side-tabs" id="side-tabs">
+      <button class="side-tab active" data-tab="cities">Города (8)</button>
+      <button class="side-tab" data-tab="water">Вода и Климат</button>
+      <button class="side-tab" data-tab="revenue">Доходы (12)</button>
+      <button class="side-tab" data-tab="world">300 / 480</button>
+    </div>
+
+    <div id="panel-body" class="panel-body">
+      <div id="dam-health-banner" class="dam-health-banner">
+        <span id="hud-dam-status">Стройплощадка в норме · ОРУ: 0</span>
+      </div>
+
+      <!-- ВКЛАДКА 1: 8 ГОРОДОВ, ГРАНТЫ И ОБЛИГАЦИИ -->
+      <div id="tab-pane-cities" class="tab-pane">
+        <div id="cities-list" class="cities-list"></div>
+
+        <div class="milestone-box" id="milestone-box">
+          <div class="ms-head">★ Текущий грант Минэнерго</div>
+          <div class="ms-title" id="ms-title">—</div>
+          <div class="ms-desc" id="ms-desc">—</div>
+        </div>
+
+        <div class="finance-row">
+          <button class="fin-btn" id="btn-loan">+ Облигации 30 000 ₽</button>
+          <button class="fin-btn fin-secondary" id="btn-repay">Погасить долг</button>
+        </div>
+        <div class="loan-note" id="hud-loan">Долг по облигациям: 0 ₽</div>
+      </div>
+
+      <!-- ВКЛАДКА 2: ПОЛНАЯ НАУЧНАЯ ЛОГИКА ВОДЫ (ОТКУДА, КУДА, КОГДА, ЗАЧЕМ И ПОЧЕМУ) -->
+      <div id="tab-pane-water" class="tab-pane hidden">
+        <div class="wb-why-box" id="wb-why-note">
+          Дневной прогрев: солнце растапливает ледники хребта, одновременно усиливая испарение с зеркала бьефа.
+        </div>
+        <div class="wb-meteo-strip" id="wb-meteo-strip">
+          Воздух +18°C · Горы +6°C · Влажн. 55% · Зеркало 0 га
+        </div>
+
+        <div class="wb-section-title good">▾ ПРИШЛО И НАКАПАЛО (Откуда в бассейне вода):</div>
+        <div class="wb-table" id="wb-in-table"></div>
+
+        <div class="wb-section-title warn">▴ УШЛО, ИСПАРИЛОСЬ И ВПИТАЛОСЬ (Куда уходит):</div>
+        <div class="wb-table" id="wb-out-table"></div>
+
+        <div class="wb-section-title info">◈ ОБОРОТ ГИДРОУЗЛА (Верхний → Нижний бьеф):</div>
+        <div class="wb-table" id="wb-node-table"></div>
+      </div>
+
+      <!-- ВКЛАДКА 3: 12 РАЗНООБРАЗНЫХ ИСТОЧНИКОВ ЗАРАБОТКА -->
+      <div id="tab-pane-revenue" class="tab-pane hidden">
+        <div class="rev-summary-note" id="rev-summary-note">
+          Активны 12 экономических контуров гидроузла (ОРЭМ, ГАЭС, PPA, шлюзы, рыбхозы, щебень, CO₂).
+        </div>
+        <div class="wb-table" id="revenue-streams-list"></div>
+        <button class="connect-btn" id="btn-sell-aggregate">▲ Продать партию гранитного щебня со склада</button>
+      </div>
+
+      <!-- ВКЛАДКА 4: КАТАЛОГ 300 АНИМАЦИЙ И 480 ТЕКСТУР / ОТТЕНКОВ -->
+      <div id="tab-pane-world" class="tab-pane hidden">
+        <div class="wb-why-box" id="world-stats-box">
+          Активно 300 анимаций (InstancedMesh + GPU) и 480 пресетов текстур, фасадов 1024px и оттенков.
+        </div>
+        <div class="wb-section-title info">▸ 11 подсистем живых анимаций (300 пресетов):</div>
+        <div class="wb-table" id="anim-groups-list"></div>
+        <div class="wb-section-title good">▸ 10 семейств текстур, площадей и льда (480 пресетов):</div>
+        <div class="wb-table" id="tex-families-list"></div>
+      </div>
+
+      <a class="gh-panel-btn" href="https://m98978672-boop.github.io/games/" target="_blank" rel="noopener">
+        ★ Другие игры на сайте GitHub ↗
+      </a>
+    </div>
+  </aside>
+
+  <!-- ИНСПЕКТОР ГИДРОАГРЕГАТА ГЭС / ГАЭС ИЛИ ВОДОСБРОСА -->
+  <section id="struct-inspector" class="inspector-card hidden">
+    <div class="insp-header">
+      <strong id="insp-title">Гидроагрегат</strong>
+      <button class="icon-btn" id="insp-close">✕</button>
+    </div>
+    <div class="insp-metrics" id="insp-metrics"></div>
+    <div class="insp-controls">
+      <label class="slider-row">
+        <span id="insp-slider-label">Открытие направляющего аппарата: 100%</span>
+        <input type="range" id="insp-slider" min="0" max="100" value="100">
+      </label>
+      <label class="check-row">
+        <input type="checkbox" id="insp-auto">
+        <span id="insp-auto-label">Авто-диспетчер по пикам ОРЭМ</span>
+      </label>
+      <label class="check-row" id="insp-gaes-row">
+        <input type="checkbox" id="insp-gaes">
+        <span>Ночной насосный режим ГАЭС (00:00–06:00 закачка в ВБ)</span>
+      </label>
+      <button class="size-btn hidden" id="insp-clean-btn">Промыть сороудерживающую решётку</button>
+    </div>
+  </section>
+
+  <!-- НИЖНЯЯ ИНЖЕНЕРНАЯ ДОК-ПАНЕЛЬ: ГИДРОПОСТ + ТОНКАЯ СТРОЙКА 3D-ПЛОТИНЫ + 17 ИНСТРУМЕНТОВ -->
+  <footer class="bottom-dock">
+    <div class="probe-bar" id="probe-bar">
+      <span id="probe-readout">Наведите курсор на реку, ледниковый исток, каньон или створ плотины для гидрологического замера</span>
+      <div class="brush-controls">
+        <span title="Горячие клавиши [ и ]">Кисть:</span>
+        <button class="size-btn" data-size-idx="0" id="brush-btn-0" title="Ювелирная тонкая кисть ([)">16м</button>
+        <button class="size-btn active" data-size-idx="1" id="brush-btn-1" title="Средняя рабочая кисть">30м</button>
+        <button class="size-btn" data-size-idx="2" id="brush-btn-2" title="Широкая кисть">52м</button>
+        <button class="size-btn" data-size-idx="3" id="brush-btn-3" title="Массивная кисть (])">88м</button>
+        <span class="sep-dot">·</span>
+        <span>Ярус 3D:</span>
+        <button class="size-btn tier-btn" data-tier="0" id="tier-btn-0" title="Точная доводка гребня">+7м</button>
+        <button class="size-btn tier-btn active" data-tier="1" id="tier-btn-1" title="Низконапорный ярус">+15м</button>
+        <button class="size-btn tier-btn" data-tier="2" id="tier-btn-2" title="Средненапорная плотина">+26м</button>
+        <button class="size-btn tier-btn" data-tier="3" id="tier-btn-3" title="Высокая плотина каньона">+38м</button>
+        <button class="size-btn" id="btn-rotate" title="Точный поворот створа на 15° (R, сброс Shift+R)">↻ 15° [R]</button>
+      </div>
+    </div>
+
+    <div class="hotbar" id="hotbar"></div>
+    <div class="tool-hint" id="tool-hint">Выберите [2] Целая ГЭС для постройки гидроэлектростанции, [3] Копать канал для подвода воды или кликните по плашке города!</div>
+  </footer>
+
+  <!-- СПРАВОЧНОЕ РУКОВОДСТВО ПО ГЭС, ФИЗИКЕ КЛИМАТА И ТОНКОМУ СТРОИТЕЛЬСТВУ -->
+  <div id="help-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>✦ Инженерное руководство «КАСКАД: Живая Вода v0.6»</h2>
+        <button class="icon-btn" id="help-close">✕</button>
+      </div>
+      <div class="modal-content">
+        <p><strong>Единая постройка «Целая ГЭС», поиск створов с перепадом высот ΔH, прокладка каналов, квартальная 3D-архитектура и логика 8 городов:</strong> доступны бассейны <b>0.8×0.8</b>, <b>5×5 км (25 км²)</b> и <b>10×10 км (100 км²)</b>!</p>
+        <ul>
+          <li><strong>Единая отдельная постройка «Целая ГЭС» [2] (без лишних отдельных турбин!):</strong> кнопка <b>[2] Целая ГЭС</b> возводит в 1 клик полноценный комплекс гидроэлектростанции: бетонную плотину с автодорогой, приёмную аванкамеру под канал, встроенный 2-пролётный водосброс, 4 стальных водовода, машзал, трансформаторы ОРУ и ночной режим ГАЭС! Ваша задача — искать перепады высот <b>[1]</b> и подводить воду <b>[3] Каналом</b>.</li>
+          <li><strong>Чистые городские кварталы и яркие 3D-здания:</strong> в каждом городе выстроена аккуратная прямоугольная сетка улиц с тротуарами строго между кварталами (никаких растянутых кругов разметки под домами!), 12–16 выразительных многосоставных 3D-зданий со скатными черепичными/медными крышами, зелёными дворами, портиками, витринами, небоскрёбами и трубами заводов!</li>
+          <li><strong>Интерактивная логика 8 городов в 1 клик:</strong> кликните прямо по плашке над любым городом в 3D (или с инструментом <b>[1]</b> по городу), чтобы открыть 5 контуров жизни города (свет <b>[7]</b>, вода <b>[3]/[8]</b> с премией <b>+7 500 ₽</b>, дороги и стройбаза <b>[9]</b>, баланс района, экология) и указы мэрии!</li>
+          <li><strong>Управление:</strong> <code>WASD</code> / стрелки / СКМ — полёт, <code>ПКМ</code> или <code>Q/E</code> — поворот камеры, <code>[ / ]</code> — размер кисти, <code>R</code> — угол 15°, <code>T</code> — Школа Гидроинженера, <code>F3</code> — диагностика FPS.</li>
+        </ul>
+        <div class="gh-modal-banner">
+          <div>
+            <strong>Больше браузерных игр на сайте GitHub:</strong><br>
+            <span>LAST SHORE, Линия Фронта: Сталь и Дроны, Folder OS и другие игры коллекции.</span>
+          </div>
+          <div class="gh-modal-links">
+            <a class="gh-btn" href="https://m98978672-boop.github.io/games/" target="_blank" rel="noopener">Сайт игр GitHub Pages ↗</a>
+            <a class="gh-btn gh-btn-sec" href="https://github.com/m98978672-boop/games" target="_blank" rel="noopener">Репозиторий GitHub ↗</a>
+          </div>
+        </div>
+        <button class="primary-btn" id="help-start-btn">Понятно, за работу!</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Заглушка WebGL -->
+  <!-- ======================= Финал: каскад построен ======================= -->
+  <div id="finale-modal" class="modal-backdrop hidden">
+    <div class="modal-card finale-card">
+      <div class="finale-hero">
+        <span class="finale-badge">каскад сдан в эксплуатацию</span>
+        <h2>Флагман национальной гидроэнергетики</h2>
+        <p class="finale-sub">Все восемь государственных вех пройдены. Бассейн дал ток, города подключены, вода работает на людей.</p>
+      </div>
+      <div class="finale-grid" id="finale-grid"></div>
+      <p class="finale-verdict" id="finale-verdict"></p>
+      <div class="modal-actions">
+        <button class="btn" data-finale="continue">Продолжить развивать каскад</button>
+        <button class="btn btn-ghost" data-finale="restart">Новый бассейн</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="nogl-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h2>Не удалось запустить WebGL</h2>
+      <p id="nogl-reason">Включите аппаратное ускорение в настройках браузера.</p>
+    </div>
+  </div>
+</div>
+
+<script src="../shared/engine.js"></script>
+<script src="bundle.js?v=0.6.1-202611201057"></script>
+<script src="../shared/engine-bootstrap.js" defer></script>
+</body>
+</html>

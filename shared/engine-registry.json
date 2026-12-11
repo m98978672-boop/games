@@ -1,5 +1,5 @@
 {
-  "schema": "games-engine-registry/2",
+  "schema": "games-engine-registry/1",
   "engine": {
     "name": "RatCore",
     "version": "1.0.0",
@@ -8,24 +8,318 @@
     "bridge": "shared/engine.js",
     "bootstrap": "shared/engine-bootstrap.js",
     "modules": 82,
-    "sections": 9
+    "sections": 36
   },
   "rules": [
-    "Каждый раздел репозитория подключает движок через ../shared/engine.js (или shared/engine.js в корне).",
-    "engine.js подключается ДО собственных скриптов, engine-bootstrap.js — после.",
-    "Проверка актуальности бандла движка — шаг «RatCore browser bundle» в .github/workflows/validate.yml.",
-    "Движок работает и с file://: это классический скрипт, без type=module.",
-    "Прежние игровые проекты и старая витрина сохранены в archive/full-games-2026-12-10; RoxTown Carnage вновь доступна в актуальном каталоге."
+    "Каждый раздел Games подключает движок через ../shared/engine.js (или shared/engine.js в корне).",
+    "move_engine_js подключается ДО игровых скриптов, bootstrap — после.",
+    "Новый раздел без строки подключения не пройдёт тест game-base/tests/engine.mjs.",
+    "Движок работает и с file://: это классический скрипт, без type=module."
   ],
   "sections": [
-    { "id": "frontline-command", "path": "frontline-command/index.html", "kind": "tool", "engine": "../shared/engine.js", "badge": "footer", "note": "Frontline Command — тренировка моделей на движке" },
-    { "id": "ratmes", "path": "ratmes/index.html", "kind": "messenger", "engine": "../shared/engine.js", "badge": "auto", "note": "Мессенджер RatMes" },
-    { "id": "bridge", "path": "bridge/index.html", "kind": "shell", "engine": "../shared/engine.js", "badge": "auto", "note": "Мост (Мост PWA) для облачной игры" },
-    { "id": "cloud-play", "path": "cloud-play/index.html", "kind": "shell", "engine": "../shared/engine.js", "badge": "auto", "note": "PLAYBRIDGE — оболочка облачной игры" },
-    { "id": "folder-os", "path": "folder-os/index.html", "kind": "tool", "engine": "../shared/engine.js", "badge": "auto", "note": "Folder OS — эмулятор ОС" },
-    { "id": "antiblock", "path": "antiblock/index.html", "kind": "tool", "engine": "../shared/engine.js", "badge": "auto", "note": "Антиблок — доступ к сервисам" },
-    { "id": "ai-modeller", "path": "ai-modeller/index.html", "kind": "tool", "engine": "../shared/engine.js", "badge": "footer", "note": "ИИ-моделер — генерация 3D-моделей" },
-    { "id": "mesh-studio", "path": "mesh-studio/index.html", "kind": "tool", "engine": "../shared/engine.js", "badge": "footer", "note": "Меш-Студия — редактор моделей на движке" },
-    { "id": "roxtown", "path": "roxtown/index.html", "kind": "game", "engine": "../shared/engine.js", "badge": "disabled", "note": "RoxTown Carnage — браузерная игра" }
+    {
+      "id": "polycity",
+      "path": "polycity/index.html",
+      "kind": "game",
+      "engine": "../shared/engine.js",
+      "badge": "footer",
+      "note": "Полис / 32 — геометрический город на RatCore и WebGL 2"
+    },
+    {
+      "id": "storefront",
+      "path": "index.html",
+      "kind": "portal",
+      "engine": "shared/engine.js",
+      "badge": "footer",
+      "note": "Витрина Games: пункт «⚙️ Движок» в ленте + версия в футере"
+    },
+    {
+      "id": "news",
+      "path": "news/index.html",
+      "kind": "department",
+      "engine": "../shared/engine.js",
+      "badge": "auto",
+      "note": "Отдел новостей Games News"
+    },
+    {
+      "id": "ratmes",
+      "path": "ratmes/index.html",
+      "kind": "messenger",
+      "engine": "../shared/engine.js",
+      "badge": "auto",
+      "note": "Мессенджер RatMes"
+    },
+    {
+      "id": "developers",
+      "path": "developers/index.html",
+      "kind": "portal",
+      "engine": "../shared/engine.js",
+      "badge": "auto",
+      "note": "Портал разработчиков"
+    },
+    {
+      "id": "game-base",
+      "path": "game-base/index.html",
+      "kind": "game",
+      "engine": "../shared/engine.js",
+      "badge": "topbar",
+      "note": "Шаблон всех игр: здесь движок обязателен по умолчанию"
+    },
+    {
+      "id": "1in8b",
+      "path": "1in8b/index.html",
+      "kind": "game",
+      "engine": "../shared/engine.js",
+      "badge": "topbar"
+    },
+    {
+      "id": "cascade-hydro",
+      "path": "cascade-hydro/index.html",
+      "kind": "game",
+      "engine": "../shared/engine.js",
+      "badge": "topbar"
+    },
+    {
+      "id": "cloud-play",
+      "path": "cloud-play/index.html",
+      "kind": "game",
+      "engine": "../shared/engine.js",
+      "badge": "topbar"
+    },
+    {
+      "id": "country-atlas",
+      "path": "country-atlas/index.html",
+      "kind": "game",
+      "engine": "../shared/engine.js",
+      "badge": "topbar"
+    },
+    {
+      "id": "dead-district",
+      "path": "dead-district/index.html",
+      "kind": "game",
+      "engine": "../shared/engine.js",
+      "badge": "topbar"
+    },
+    {
+      "id": "euro-haul",
+      "path": "euro-haul/index.html",
+      "kind": "game",
+      "engine": "../shared/engine.js",
+      "badge": "topbar"
+    },
+    {
+      "id": "folder-os",
+      "path": "folder-os/index.html",
+      "kind": "game",
+      "engine": "../shared/engine.js",
+      "badge": "topbar"
+    },
+    {
+      "id": "frontline-command",
+      "path": "frontline-command/index.html",
+      "kind": "game",
+      "engine": "../shared/engine.js",
+      "badge": "topbar"
+    },
+    {
+      "id": "frontline-steel-and-drones",
+      "path": "frontline-steel-and-drones/index.html",
+      "kind": "game",
+      "engine": "../shared/engine.js",
+      "badge": "topbar"
+    },
+    {
+      "id": "last-shore",
+      "path": "last-shore/index.html",
+      "kind": "game",
+      "engine": "../shared/engine.js",
+      "badge": "topbar"
+    },
+    {
+      "id": "night-taxi",
+      "path": "night-taxi/index.html",
+      "kind": "game",
+      "engine": "../shared/engine.js",
+      "badge": "topbar"
+    },
+    {
+      "id": "road-tycoon",
+      "path": "road-tycoon/index.html",
+      "kind": "game",
+      "engine": "../shared/engine.js",
+      "badge": "topbar"
+    },
+    {
+      "id": "shooter",
+      "path": "shooter/index.html",
+      "kind": "game",
+      "engine": "../shared/engine.js",
+      "badge": "topbar"
+    },
+    {
+      "id": "shooter-2",
+      "path": "shooter-2/index.html",
+      "kind": "game",
+      "engine": "../shared/engine.js",
+      "badge": "topbar"
+    },
+    {
+      "id": "truck-haul",
+      "path": "truck-haul/index.html",
+      "kind": "game",
+      "engine": "../shared/engine.js",
+      "badge": "topbar"
+    },
+    {
+      "id": "truck-showroom",
+      "path": "truck-showroom/index.html",
+      "kind": "game",
+      "engine": "../shared/engine.js",
+      "badge": "topbar"
+    },
+    {
+      "id": "mesh-studio",
+      "path": "mesh-studio/index.html",
+      "kind": "tool",
+      "engine": "../shared/engine.js",
+      "badge": "topbar",
+      "note": "Редактор 3D-моделей на движке RatCore: примитивы, вращение, экструзия, воксели, сохранение проекта"
+    },
+    {
+      "id": "ai-modeller",
+      "path": "ai-modeller/index.html",
+      "kind": "tool",
+      "engine": "../shared/engine.js",
+      "badge": "topbar",
+      "note": "ИИ-МОДЕЛЕР — 3D-модели по тексту и по фото на движке RatCore: одна страница, всё локально в браузере (build.auto / build.photo / engine.call threejs exportGltf|exportObj)"
+    },
+    {
+      "id": "torrent",
+      "path": "torrent/index.html",
+      "kind": "department",
+      "engine": "../shared/engine.js",
+      "badge": "auto",
+      "note": "Вкладка «Торрент» — P2P-раздача игр (трекер, сигналинг, автоудаление плохих файлов)"
+    },
+    {
+      "id": "kvenya",
+      "path": "kvenya/index.html",
+      "kind": "ai-companion",
+      "engine": "../shared/engine.js",
+      "badge": "auto",
+      "note": "Вкладка «Общение с ИИ» — Квеня (Qwen3.5-0.8B + LoRA из папки qwen-home): разговор, журнал поисков в Википедии и дневник обучения читаются из её файлов"
+    },
+    {
+      "id": "youtube-bot",
+      "path": "youtube-bot/index.html",
+      "kind": "tool",
+      "engine": "../shared/engine.js",
+      "badge": "auto",
+      "note": "YouTube Bot — планирование публикаций видео (подключён к движку задним числом: раздел появился без строки в реестре и ронял проверку покрытия)"
+    },
+    {
+      "id": "razlom",
+      "path": "razlom/index.html",
+      "kind": "portal",
+      "engine": "../shared/engine.js",
+      "badge": "auto",
+      "note": "Страница исходного Godot-прототипа; не браузерная игра"
+    },
+    {
+      "id": "boris",
+      "path": "boris/index.html",
+      "kind": "department",
+      "engine": "../shared/engine.js",
+      "badge": "auto",
+      "note": "Видеосериал про кота Бориса: страница эпизода и голосования зрителей"
+    },
+    {
+      "id": "warehouse-crew",
+      "path": "warehouse-crew/index.html",
+      "kind": "game",
+      "engine": "../shared/engine.js",
+      "badge": "topbar",
+      "note": "Склад с живыми рабочими: три обученных мозга (958 параметров), органы и гормоны, пульт управления бригадой, 3D-разрез тела"
+    },
+    {
+      "id": "bot-gladiators",
+      "path": "bot-gladiators/index.html",
+      "kind": "game",
+      "engine": "../shared/engine.js",
+      "badge": "topbar",
+      "note": "ГЛАДИАТОРЫ: ЖЕЛЕЗО И РАЗУМ 3D — 3D-конструктор боевых роботов, доска алгоритмов «Таблички на верёвочках» и обучаемая нейросеть на RatCore v1.0.0 + Пульт публикации (publish.html)"
+    },
+    {
+      "id": "antiblock",
+      "path": "antiblock/index.html",
+      "kind": "department",
+      "engine": "../shared/engine.js",
+      "badge": "topbar",
+      "note": "Антиблок: автоматический выбор рабочего способа доступа к YouTube, Telegram и другим сервисам (проверка из браузера пользователя, без сервера)"
+    },
+    {
+      "id": "vpn",
+      "path": "vpn/index.html",
+      "kind": "department",
+      "engine": "../shared/engine.js",
+      "badge": "topbar",
+      "note": "Свой VPN: бесплатный скрипт установки WireGuard на free-tier VPS, генератор конфигов в браузере и список бесплатных VPN-приложений"
+    },
+    {
+      "id": "afterdark",
+      "path": "afterdark/index.html",
+      "kind": "department",
+      "engine": "../shared/engine.js",
+      "badge": "auto",
+      "note": "AfterDark 18+ — быстрый видеокаталог: поиск, превью, плеер, localStorage-библиотека"
+    },
+    {
+      "id": "roxtown",
+      "path": "roxtown/index.html",
+      "kind": "game",
+      "engine": "../shared/engine.js",
+      "badge": "topbar",
+      "note": "RoxTown Carnage — полный MIT-порт: Canvas 2D, полиция, боты, машины, соло и Node.js/WebSocket-мультиплеер"
+    },
+    {
+      "id": "bridge",
+      "path": "bridge/index.html",
+      "kind": "department",
+      "engine": "../shared/engine.js",
+      "badge": "footer",
+      "note": "МОСТ — телефон ↔ ИИ: гуморальная связь через Supabase (карточки команд, кнопка «Выполнить», отчёт автоматически)"
+    }
+  ],
+  "excluded": [
+    {
+      "path": "ratcore/playground/index.html",
+      "reason": "Это сам движок: он подключает ES-модули напрямую"
+    },
+    {
+      "path": "ratcore/demos/citadel-watch/index.html",
+      "reason": "Демо движка, грузит ES-модули напрямую"
+    },
+    {
+      "path": "youtube-bot/index.html",
+      "reason": "Внешний Supabase-backed YouTube OAuth dashboard, не игровой раздел"
+    },
+    {
+      "path": "zimnik-game/index.html",
+      "reason": "Неизменённый исходный браузерный билд Zimnik; RatCore не внедряется, чтобы сохранить игру побайтно оригинальной"
+    },
+    {
+      "path": "worlds/index.html",
+      "reason": "MiniForge Worlds (2026-12): 3D sandbox на Three.js из #991, не мигрирован на RatCore; исключён до отдельной миграции"
+    }
+  ],
+  "engineCore": [
+    "road-tycoon/src/util.js",
+    "1in8b/src/algo.js",
+    "1in8b/src/model.js",
+    "dead-district/web/core.js",
+    "frontline-command/src/core/rng.js",
+    "euro-haul/src/core/math.js",
+    "country-atlas/src/transport2d.js",
+    "last-shore/src/noise.js"
   ]
 }

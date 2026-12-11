@@ -35,11 +35,8 @@ for (const [locale, label] of Object.entries(expected)) {
   assert.ok(i18n.translate('DIFF').length <= 5, `${locale} keeps the differential-lock control label compact`);
   assert.ok(i18n.translate('TIRES').length <= 5, `${locale} keeps the tire-control label compact`);
   assert.ok(i18n.translate('TANK').length <= 5, `${locale} keeps the instrument-panel fuel label compact`);
-  for (const label of ['Plan route', 'Start free drive', 'Fit route', 'Start drive · Route 2', 'Route 2 · shortest', 'Approx. 7 min · 2.4 km', 'Cold (<0 °C)', 'Rain / sleet']) {
-    const translated = i18n.translate(label);
-    if (locale === 'en') assert.equal(translated, label, 'route-planning labels retain their English source copy');
-    else assert.notEqual(translated, label, `${locale} translates route-planning label: ${label}`);
-  }
+  if (locale === 'en') assert.equal(i18n.translate('SINKING'), 'SINKING', 'the soil warning keeps its English source label');
+  else assert.notEqual(i18n.translate('SINKING'), 'SINKING', `${locale} translates the soil warning`);
   for (const copy of ['Zimnik is built for landscape', 'Turn your phone sideways to play.', 'Try landscape', 'If the screen stays upright, rotate the phone manually.']) {
     const translated = i18n.translate(copy);
     if (locale === 'en') assert.equal(translated, copy, 'English orientation prompt keeps its source copy');

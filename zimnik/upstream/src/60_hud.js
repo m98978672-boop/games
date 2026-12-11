@@ -37,7 +37,7 @@ function truckStats(id, cfg) {
   let v = 5; for (let i = 0; i < 40; i++) { const need = (0.022 * m * 9.81 + 0.5 * 1.25 * Gm.cd * Gm.area * v * v) * v; v *= Math.pow(pw * Gm.eff / need, 0.33); }
   const crawl = E.red / RPM / (GB.ratios[0] * Gm.final) * r;
   const pull = tq * first * Gm.final * Gm.eff / r;
-  return { hp: pw / 745.7, tq, gears: GB.ratios.length, auto: GB.type === 'tc', vmax: Math.min(vRed, v) * 3.6, crawl: crawl * 3.6, pull: pull / 1000, mass: m, clear: (Gm.clearance + (r - Gm.r) + lift.lift) * 100, tank: cap };
+  return { hp: pw / 745.7, tq, gears: GB.ratios.length, auto: GB.type === 'tc', vmax: Math.min(vRed, v) * 3.6, crawl: crawl * 3.6, pull: pull / 1000, mass: m, clear: (Gm.clearance + (r - Gm.r) + lift.lift * 0.5) * 100, tank: cap };
 }
 
 class Hud {
@@ -152,6 +152,9 @@ gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1
     const waiting = !tr.hasCtis && Math.abs(tr.pTarget - tr.pressure) > 0.05 && Math.abs(tr.vF) > 0.3;
     put('tVal', 'html', waiting ? '<span style="color:#f0ad3a">STOP</span>' : tr.pressure.toFixed(1) + '<small> bar</small>');
     put('cash', 'text', money(G.cash));
+    const soil = clamp(tr.soilDig || 0, 0, 1), soilStatus = $('soilStatus'), soilVisible = soil > 0.04;
+    if (soilStatus.hidden === soilVisible) soilStatus.hidden = !soilVisible;
+    put('soilFill', 'width', (soil * 100).toFixed(0) + '%');
     const P = G.progress();
     put('progFill', 'width', (P.f * 100).toFixed(1) + '%');
     put('progTruck', 'left', (P.f * 100).toFixed(1) + '%');
@@ -343,7 +346,7 @@ gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1
     const mult = G.payMult();
     this.ov.innerHTML = '<div class="panel"><h1 style="font-size:calc(var(--u)*8)">' + N.name + '</h1><div class="sub">' + N.sub + ' · ' + TRUCKS[id].name + ' · ' + truckCls(id, G.cfg(id).parts) + '</div><div class="cols"><div><div class="jobs">' + list + '</div></div><div>' +
       this.conditionsHTML() + '<p style="margin-top:calc(var(--u)*2.2)">Pay for these conditions: <b style="color:var(--amber)">×' + mult.toFixed(2) + '</b></p>' +
-      '<div class="row"><button class="btn amber" id="oStart" style="height:calc(var(--u)*10);font-size:calc(var(--u)*5);padding:0 calc(var(--u)*6)">' + (G.jobSel === 'free' ? 'Start free drive' : 'Plan route') + '</button><button class="btn light" id="oMap">Map</button><button class="btn light" id="oBack">Back</button></div></div></div></div>';
+      '<div class="row"><button class="btn amber" id="oStart" style="height:calc(var(--u)*10);font-size:calc(var(--u)*5);padding:0 calc(var(--u)*6)">Start</button><button class="btn light" id="oMap">Map</button><button class="btn light" id="oBack">Back</button></div></div></div></div>';
     this.ov.hidden = false; this.gar.hidden = true;
     this.wireSegs(() => this.showJobs());
     const jl = this.ov.querySelector('.jobs'); if (this.jobScroll) jl.scrollTop = this.jobScroll;
@@ -351,9 +354,8 @@ gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1
     jl.addEventListener('pointerdown', () => { this.jobDrag = false; this.jobY = jl.scrollTop; }); jl.addEventListener('scroll', () => { if (Math.abs(jl.scrollTop - (this.jobY || 0)) > 6) this.jobDrag = true; });
     this.btn('oStart', () => {
       const k = G.jobSel; this.jobScroll = 0;
-      if (k === 'free') G.startTravel(null);
-      else if (k.indexOf('go:') === 0) G.openRoutePlanner({ kind: 'travel', to: k.slice(3), from: G.loc, mult: 1 });
-      else { const j = jobs.find(q => q.id === k); if (j && G.jobEstimate(j) !== null) G.openRoutePlanner(j); else this.toast('This truck can\'t carry that', 'warn'); }
+      if (k === 'free') G.startTravel(null); else if (k.indexOf('go:') === 0) G.startTravel(k.slice(3));
+      else { const j = jobs.find(q => q.id === k); if (j && G.jobEstimate(j) !== null) G.startJob(j); else this.toast('This truck can\'t carry that', 'warn'); }
     });
     this.btn('oMap', () => G.openMap('jobs')); this.btn('oBack', () => G.toHub());
   }
@@ -386,15 +388,15 @@ gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1
       (J ? '<p class="jnote">Deliver this load or give the job up to take other work.</p>' : '');
     this.ov.innerHTML = '<div class="panel"><h1 style="font-size:calc(var(--u)*8)">' + head + '</h1><div class="sub">' + TRUCKS[id].name + ' · ' + G.whereText() + (R && R.crashed ? ' · on its side' : '') + '</div><div class="cols"><div><div class="jobs">' + list + '</div></div><div>' +
       this.conditionsHTML() + '<p style="margin-top:calc(var(--u)*2.2)">The district clock moves while you drive, and tows and fuel calls add their time.</p>' +
-      '<div class="row"><button class="btn amber" id="oStart" style="height:calc(var(--u)*10);font-size:calc(var(--u)*5);padding:0 calc(var(--u)*6)">' + (G.jobSel === 'unload' ? 'Drive in and unload' : G.jobSel === 'free' ? 'Start free drive' : 'Plan route') + '</button><button class="btn light" id="oMap">Map</button><button class="btn light" id="oBack">Back</button></div></div></div></div>';
+      '<div class="row"><button class="btn amber" id="oStart" style="height:calc(var(--u)*10);font-size:calc(var(--u)*5);padding:0 calc(var(--u)*6)">Start</button><button class="btn light" id="oMap">Map</button><button class="btn light" id="oBack">Back</button></div></div></div></div>';
     this.ov.hidden = false; this.gar.hidden = true;
     this.wireSegs(() => this.showMyJob());
     this.ov.querySelectorAll('.job:not(.act)').forEach(b => b.addEventListener('pointerup', e => { e.preventDefault(); G.jobSel = b.dataset.k; this.showMyJob(); }));
     this.confirm('j_tow', () => G.towFromRoad()); this.confirm('j_abandon', () => G.abandonParked());
     this.btn('oStart', () => {
       const k = G.jobSel;
-      if (k === 'go') G.openRoutePlanner(J); else if (k === 'unload') G.unloadHere();
-      else if (k === 'free') G.startTravel(null); else if (k.indexOf('go:') === 0) G.openRoutePlanner({ kind: 'travel', to: k.slice(3), from: G.loc, mult: 1 });
+      if (k === 'go') G.continueJob(); else if (k === 'unload') G.unloadHere();
+      else if (k === 'free') G.startTravel(null); else if (k.indexOf('go:') === 0) G.startTravel(k.slice(3));
     });
     this.btn('oMap', () => G.openMap('jobs')); this.btn('oBack', () => G.toHub());
   }
@@ -437,41 +439,28 @@ gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1
   }
   uPx() { return parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--u')) || 4; }
   // ---------- region map ----------
-  showMap(here, plan) {
+  showMap(here) {
     const G = this.G;
     this.ov.innerHTML = '<div class="mapwrap"><canvas id="mapCv"></canvas>' +
-      '<div class="mapbar"><button class="btn light mz" id="mIn">+</button><button class="btn light mz" id="mOut">−</button><button class="btn light" id="mFit">' + (plan ? 'Fit route' : 'Fit map') + '</button><button class="btn amber" id="mClose">Back</button></div>' +
-      '<div class="mtitle"><b>ZIMNYAYA DISTRICT</b><span>' + (plan ? 'Plan to ' + NODES[plan.to].name : here ? 'Your drive so far' : 'Tap a place or a road') + '</span></div>' +
+      '<div class="mapbar"><button class="btn light mz" id="mIn">+</button><button class="btn light mz" id="mOut">−</button><button class="btn light" id="mFit">Fit map</button><button class="btn amber" id="mClose">Back</button></div>' +
+      '<div class="mtitle"><b>ZIMNYAYA DISTRICT</b><span>' + (here ? 'Your drive so far' : 'Tap a place or a road') + '</span></div>' +
       '<div class="mapinfo" id="mInfo" hidden></div><div class="mhint" id="mHint">Tap a road or a place</div></div>';
     this.ov.hidden = false; this.gar.hidden = true; this.root.hidden = true;
     const cv = this.ov.querySelector('#mapCv'), mv = this.mapView || (this.mapView = new MapView(this));
-    mv.sel = null; mv.open(cv, here, plan);
+    mv.sel = null; mv.open(cv, here);
     const redraw = () => { mv.render(); };
     let raf = 0; const soon = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; mv.quick(); }); };
     const info = this.ov.querySelector('#mInfo'), hint = this.ov.querySelector('#mHint');
     mv.padR = 0; setTimeout(() => { hint.hidden = true; }, 3500);
-    const bindPlan = () => {
-      if (!mv.plan) return;
-      info.querySelectorAll('.mroute').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); selectRoute(+b.dataset.route); }));
-      const start = info.querySelector('#mPlanStart');
-      if (start) start.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); G.startPlannedRoute(mv.plan.selected); });
-    };
-    const selectRoute = index => {
-      if (!mv.plan || !mv.plan.routes[index]) return;
-      mv.plan.selected = index; mv.sel = null; info.innerHTML = mv.planHTML(); info.hidden = false; hint.hidden = true; bindPlan();
-      mv.padR = mv.rightInsetPx(info); mv.clampView(); redraw();
-    };
     const select = sel => {
-      if (mv.plan) { if (sel && Number.isInteger(sel.route)) selectRoute(sel.route); return; }
       mv.sel = sel;
       if (!sel) { info.hidden = true; mv.padR = 0; mv.clampView(); redraw(); return; }
       mv.render(); info.innerHTML = mv.infoHTML(sel) + '<button class="btn light mx" id="mX">Close</button>'; info.hidden = false; hint.hidden = true;
       mv.padR = mv.rightInsetPx(info); mv.reveal(sel); redraw();
       const pc = info.querySelector('.mprof'); if (pc && sel.road) mv.drawProfile(pc, sel.road);
       info.querySelector('#mX').addEventListener('pointerdown', e => { e.preventDefault(); select(null); });
-      const go = info.querySelector('#mGo'); if (go) go.addEventListener('pointerdown', e => { e.preventDefault(); const p = mv.M.places.find(q => q.id === sel.place); if (p) G.openRoutePlanner({ kind: 'travel', to: p.node, from: G.loc, mult: 1 }); });
+      const go = info.querySelector('#mGo'); if (go) go.addEventListener('pointerdown', e => { e.preventDefault(); const p = mv.M.places.find(q => q.id === sel.place); G.mapOpen = false; this.mapResize = null; G.startTravel(p.node); });
     };
-    if (mv.plan) { info.classList.add('plan'); info.innerHTML = mv.planHTML(); info.hidden = false; bindPlan(); mv.padR = mv.rightInsetPx(info); mv.focusPlan(); redraw(); }
     // pan with one finger, pinch with two, tap to pick
     const mapPoint = (x, y) => mv.clientToPx(x, y);
     const pts = new Map(); let start = null, moved = 0;
@@ -497,14 +486,15 @@ gtap('gBack', () => { this.showTitle(); }); gtap('gPrev', () => G.switchTruck(-1
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
     cv.addEventListener('wheel', e => { e.preventDefault(); const [x, y] = mapPoint(e.clientX, e.clientY); mv.setZoom(mv.zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15), x, y); soon(); }, { passive: false });
     this.btn('mIn', () => { mv.setZoom(mv.zoom * 1.5); redraw(); }); this.btn('mOut', () => { mv.setZoom(mv.zoom / 1.5); redraw(); });
-    this.btn('mFit', () => { mv.plan ? mv.focusPlan() : mv.fit(); redraw(); }); this.btn('mClose', () => G.closeMap());
+    this.btn('mFit', () => { mv.fit(); redraw(); }); this.btn('mClose', () => G.closeMap());
     let mapRot = VIEW.rot;
     this.mapResize = () => {
       const resized = mv.resize(), rotated = mapRot !== VIEW.rot;
       if (!resized && !rotated) return;
       mapRot = VIEW.rot;
-      mv.padR = !info.hidden && (mv.plan || mv.sel) ? mv.rightInsetPx(info) : 0;
-      if (mv.plan) mv.focusPlan(); else { mv.clampView(); if (mv.sel && !info.hidden) mv.reveal(mv.sel); }
+      mv.padR = mv.sel && !info.hidden ? mv.rightInsetPx(info) : 0;
+      mv.clampView();
+      if (mv.sel && !info.hidden) mv.reveal(mv.sel);
       redraw();
     };
   }

@@ -103,21 +103,22 @@ function artFix(k) {
   return F.ready ? F : null;
 }
 // paint: each pixel is a grey part (its green channel) plus an amount of magenta, and the magenta becomes the colour.
-// With livery zones (the Polaris) the second colour goes on the roof, the lower body, the band or the crease stripe.
-// The zones picture: red roof, green lower body, blue 255 the band and 128 the stripe.
-const ZONE_OF = { two: [0, 128, 256], lower: [1, 128, 256], band: [2, 192, 256], stripe: [2, 64, 192], company: [2, 192, 256], rescue: [1, 128, 256] };
+// Polaris's Side stripe livery intentionally has no body-zone mapping, so its contrasting stripe stays invisible.
+const ZONE_OF = { two: [0, 128, 256], lower: [1, 128, 256], band: [2, 192, 256], company: [2, 192, 256], rescue: [1, 128, 256] };
 function artPainted(A, name, c1, c2, livery) {
   const C = A.paint || (A.paint = new Map()), key = name + c1 + (c2 || '') + (livery || ''); let c = C.get(key); if (c) return c;
   const im = A.img[name]; c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
   const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0);
   const d = g.getImageData(0, 0, c.width, c.height), px = d.data, p1 = hex(c1), p2 = c2 ? hex(c2) : p1;
-  const Z = name === 'body' && A.img.zones && c2 ? ZONE_OF[livery] : null;
+  const hasZones = name === 'body' && A.img.zones && c2, Z = hasZones ? ZONE_OF[livery] : null;
   let zd = null;
   if (Z) { const zc = document.createElement('canvas'); zc.width = c.width; zc.height = c.height; const zg = zc.getContext('2d', { willReadFrequently: true }); zg.imageSmoothingEnabled = false; zg.drawImage(A.img.zones, 0, 0, c.width, c.height); zd = zg.getImageData(0, 0, c.width, c.height).data; }
   for (let i = 0; i < px.length; i += 4) {
     const R = px[i], G = px[i + 1], B = px[i + 2], m = (R < B ? R : B) - G;
     if (m > 3) {
-      const k = m / 255, z = zd ? zd[i + Z[0]] : 0, p = zd && z >= Z[1] && z < Z[2] ? p2 : p1;
+      const z = zd ? zd[i + 2] : 0;
+      const p = zd && Z && z >= Z[1] && z < Z[2] ? p2 : p1;
+      const k = m / 255;
       px[i] = G + k * p[0]; px[i + 1] = G + k * p[1]; px[i + 2] = G + k * p[2];
     }
   }
@@ -273,7 +274,7 @@ class TruckArt {
   }
   paintSet(tr, L) {
     const p = tr.cfg.paint || TRUCKS[tr.id].paint;
-    return { c1: L(p.c1), c1d: L(shadeHex(p.c1, -0.2)), c1l: L(shadeHex(p.c1, 0.14)), c2: L(p.c2), c2d: L(shadeHex(p.c2, -0.2)), livery: p.livery, rims: p.rims, num: p.num, hex1: p.c1,
+    return { c1: L(p.c1), c1d: L(shadeHex(p.c1, -0.2)), c1l: L(shadeHex(p.c1, 0.14)), c2: L(p.c2), livery: p.livery, rims: p.rims, num: p.num, hex1: p.c1,
       steel: L('#3a3834'), steelL: L('#4d4a44'), chrome: L('#c9ced0'), chromeD: L('#8d9396'), alu: L('#9aa1a4'), rust: L('#7a4a2c'), glass: L('#9ec0cc'), black: L('#232120'), wood: L('#7a5a3c') };
   }
   // night glass: dark with a faint warm dash glow, not a lit-up cabin
@@ -492,7 +493,6 @@ class TruckArt {
     if (pal.livery === 'two') { ctx.fillStyle = L2; if (isCab) ctx.fillRect(-0.5, 0.90, 2.6, 0.8); else ctx.fillRect(1.9, 0.75, 1.5, 0.2); }
     else if (pal.livery === 'lower') { ctx.fillStyle = L2; ctx.fillRect(-0.5, -0.3, 4.0, 0.78); }
     else if (pal.livery === 'band') { if (isCab) { ctx.fillStyle = L2; ctx.fillRect(-0.34, 0.14, 1.16, 0.26); ctx.fillRect(0.88, 0.14, 1.07, 0.26); } }
-    else if (pal.livery === 'stripe') { ctx.fillStyle = L2; ctx.fillRect(-0.5, 0.51, 4.0, 0.12); ctx.fillStyle = pal.c2d; ctx.fillRect(-0.5, 0.505, 4.0, 0.025); }
     else if (pal.livery === 'company') { ctx.fillStyle = L2; ctx.fillRect(-0.5, -0.2, 4.0, 0.26); }
     else if (pal.livery === 'rescue') {
       ctx.fillStyle = L2; ctx.fillRect(-0.5, -0.2, 4.0, 0.34);

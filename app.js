@@ -1,215 +1,200 @@
-/* PLAYVERSE — catalog UI. Games remain the source of truth in games.json. */
-const GENRES = [
-  { id: 'all', label: 'Все игры', icon: '✳' },
-  { id: 'multiplayer', label: 'Мультиплеер', icon: '◎' },
-  { id: 'racing', label: 'Гонки', icon: '↗' },
-  { id: 'truck', label: 'Симуляторы', icon: '▰' },
-  { id: 'adventure', label: 'Приключения', icon: '⌁' },
-  { id: 'arcade', label: 'Аркады', icon: '✦' },
-  { id: 'sandbox', label: 'Песочницы', icon: '▦' },
-  { id: 'puzzle', label: 'Головоломки', icon: '◇' },
-  { id: 'shooter', label: 'Шутеры', icon: '⊕' },
-  { id: 'strategy', label: 'Стратегии', icon: '♟' },
-  { id: 'survival', label: 'Выживание', icon: '⌁' },
-  { id: 'sports', label: 'Спорт', icon: '◉' },
-  { id: 'horror', label: 'Хоррор', icon: '☾' },
-];
-const CATEGORY_LABELS = {
-  arcade: 'Аркады', racing: 'Гонки и авто', truck: 'Симуляторы', puzzle: 'Головоломки',
-  shooter: 'Шутеры', strategy: 'Стратегии', adventure: 'Приключения', survival: 'Выживание',
-  sports: 'Спорт', sandbox: 'Песочницы', horror: 'Хоррор', multiplayer: 'Мультиплеер',
-};
-const GAME_COPY = {
-  roxtown: { subtitle: 'Большой город · машины · экшен', label: 'ГОРОДСКОЙ ЭКШЕН', color: 'orange', icon: '🏙️' },
-  zimnik: { subtitle: 'Снежные трассы · грузовики · доставка', label: 'ЗИМНИЙ СИМУЛЯТОР', color: 'ice', icon: '🚚' },
-};
-const state = { games: [], query: '', genre: 'all', view: 'all', sort: 'featured', favorites: readFavorites() };
+/* MiniForge catalog, friend activity preview, game detail dialogs, and local play history. */
 const $ = (selector, root = document) => root.querySelector(selector);
-const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+const t = (key, values) => window.MiniForgeLocale?.t(key, values) || key;
+const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[ch]));
+const state = { games: [], query: '', favorites: readSet('miniforge:favorites'), activeGame: null };
+let toastTimer;
 
-function readFavorites() {
-  try { return new Set(JSON.parse(localStorage.getItem('playverse:favorites') || '[]')); }
-  catch { return new Set(); }
-}
-function saveFavorites() {
-  try { localStorage.setItem('playverse:favorites', JSON.stringify([...state.favorites])); }
-  catch { showToast('Избранное не удалось сохранить в этом браузере.'); }
-}
+function readSet(key) { try { return new Set(JSON.parse(localStorage.getItem(key) || '[]')); } catch { return new Set(); } }
+function readHistory() { try { const value = JSON.parse(localStorage.getItem('miniforge:history') || '[]'); return Array.isArray(value) ? value : []; } catch { return []; } }
 function safeUrl(value) {
-  try {
-    const url = new URL(String(value || ''), document.baseURI);
-    return ['http:', 'https:'].includes(url.protocol) ? url.href : '';
-  } catch { return ''; }
+  try { const url = new URL(String(value || ''), document.baseURI); return ['https:', 'http:'].includes(url.protocol) ? url.href : ''; }
+  catch { return ''; }
+}
+function byId(id) { return state.games.find(game => game.id === id); }
+function categoryName(game) {
+  const keys = { multiplayer: 'category_multiplayer', truck: 'category_truck', racing: 'category_racing', adventure: 'category_adventure', arcade: 'category_arcade', sandbox: 'category_sandbox' };
+  return t(keys[game.genre] || 'category_game');
+}
+function gameDescription(game) {
+  const english = window.MiniForgeLocale?.getLanguage() === 'en';
+  return (english ? game.description_en : game.description) || game.description || t('description_missing');
+}
+function showToast(message) {
+  const toast = $('#toast'); toast.textContent = message; toast.classList.add('visible');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => toast.classList.remove('visible'), 3800);
+}
+let presenceLoading = false;
+function loadPresence() {
+  if (presenceLoading) return;
+  presenceLoading = true;
+  import('./presence.js').catch(() => { $('#presenceStatus').textContent = t('presence_failed'); });
+}
+function observeFriends() {
+  const section = $('#friends'); if (!section) return;
+  if (!('IntersectionObserver' in window)) { setTimeout(loadPresence, 250); return; }
+  const observer = new IntersectionObserver(entries => {
+    if (entries.some(entry => entry.isIntersecting)) { observer.disconnect(); loadPresence(); }
+  }, { rootMargin: '120px 0px' });
+  observer.observe(section);
 }
 
-async function loadGames() {
+async function loadCatalog() {
   try {
-    const response = await fetch('games.json', { cache: 'no-store' });
+    const response = await fetch('games.json');
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const data = await response.json();
-    state.games = Array.isArray(data.games) ? data.games : [];
-  } catch (error) {
-    console.warn('Не удалось загрузить каталог PLAYVERSE:', error);
-    state.games = [];
-  }
-  render();
+    const data = await response.json(); state.games = Array.isArray(data.games) ? data.games : [];
+  } catch (error) { console.warn('Каталог MiniForge недоступен:', error); state.games = []; }
+  renderGames(); renderHistory();
 }
-
-function filteredGames() {
-  const games = state.games.filter(game => {
-    const copy = GAME_COPY[game.id] || {};
-    const haystack = [game.title, game.genre, copy.subtitle, ...(game.tags || [])].join(' ').toLocaleLowerCase('ru');
-    return (!state.query || haystack.includes(state.query)) &&
-      (state.genre === 'all' || game.genre === state.genre) &&
-      (state.view !== 'favorites' || state.favorites.has(game.id));
-  });
-  const sorters = {
-    featured: (a, b) => (a.id === 'roxtown' ? -1 : 0) - (b.id === 'roxtown' ? -1 : 0),
-    name: (a, b) => String(a.title).localeCompare(String(b.title), 'ru'),
-    newest: (a, b) => String(b.added || '').localeCompare(String(a.added || '')),
-  };
-  return games.sort(sorters[state.sort] || sorters.featured);
-}
-
-function renderGenres() {
-  const present = GENRES.filter(item => item.id !== 'all' && state.games.some(game => game.genre === item.id));
-  const unknown = [...new Set(state.games.map(game => game.genre).filter(id => id && !GENRES.some(item => item.id === id)))].map(id => ({ id, label: CATEGORY_LABELS[id] || id, icon: '✦' }));
-  const genres = [...present, ...unknown];
-  $('#genreNav').innerHTML = genres.map(item => {
-    const count = state.games.filter(game => game.genre === item.id).length;
-    return `<button class="genre-link ${state.genre === item.id ? 'selected' : ''}" type="button" data-genre="${esc(item.id)}"><span>${item.icon}</span>${esc(item.label)}<small>${count}</small></button>`;
-  }).join('');
-  $('#filterPills').innerHTML = [GENRES[0], ...genres].map(item => `<button type="button" class="filter-pill ${state.genre === item.id ? 'selected' : ''}" data-genre="${esc(item.id)}">${item.icon} ${esc(item.label)}</button>`).join('');
-}
-
 function renderGames() {
-  const games = filteredGames();
-  const grid = $('#gameGrid');
-  grid.hidden = !games.length;
-  $('#emptyState').hidden = games.length > 0;
-  grid.innerHTML = games.map((game, index) => {
-    const copy = GAME_COPY[game.id] || { subtitle: 'Открой этот игровой мир', label: 'БРАУЗЕРНАЯ ИГРА', color: 'violet', icon: '🎮' };
-    const cover = safeUrl(game.cover);
-    const href = safeUrl(game.url);
-    const category = CATEGORY_LABELS[game.genre] || game.genre || 'Игра';
-    const liked = state.favorites.has(game.id);
-    return `<article class="game-card ${copy.color}" style="--card-order:${index}" data-id="${esc(game.id)}">
-      <a class="game-cover" href="${esc(href || '#discover')}" aria-label="Открыть игру ${esc(game.title)}">
-        ${cover ? `<img src="${esc(cover)}" alt="Обложка игры ${esc(game.title)}" loading="lazy">` : `<div class="cover-placeholder">${copy.icon}</div>`}
-        <span class="cover-glow"></span><span class="game-type"><i></i>${esc(copy.label)}</span>
-        <span class="cover-arrow" aria-hidden="true">↗</span>
-      </a>
-      <div class="game-card-info"><div class="game-card-heading"><div><a class="game-title" href="${esc(href || '#discover')}">${esc(game.title)}</a><div class="game-subtitle">${esc(copy.subtitle)}</div></div>
-        <button type="button" class="favorite-button ${liked ? 'liked' : ''}" data-fav="${esc(game.id)}" aria-label="${liked ? 'Убрать из' : 'Добавить в'} избранное" aria-pressed="${liked}">${liked ? '♥' : '♡'}</button></div>
-        <div class="game-card-bottom"><span class="genre-tag">${esc(category)}</span><a class="play-button" href="${esc(href || '#discover')}">Играть <span>→</span></a></div>
-      </div>
+  const list = state.games.filter(game => {
+    const haystack = [game.title, game.description, game.description_en, game.genre, ...(game.tags || [])].join(' ').toLowerCase();
+    return !state.query || haystack.includes(state.query);
+  });
+  const track = $('#gameGrid'); track.innerHTML = list.map(game => {
+    const cover = safeUrl(game.cover), title = esc(game.title), liked = state.favorites.has(game.id);
+    return `<article class="game-card" data-game-card="${esc(game.id)}">
+      <button type="button" class="game-card-open" data-details="${esc(game.id)}" aria-label="${esc(t('details_game', { title: game.title }))}">
+        <span class="game-title">${title}</span>
+        <span class="game-cover">${cover ? `<img src="${esc(cover)}" alt="${esc(t('cover_title', { title: game.title }))}" loading="lazy" decoding="async" fetchpriority="low">` : '<span class="cover-placeholder">🎮</span>'}<span class="game-type">${categoryName(game)}</span></span>
+        <span class="game-summary">${esc(gameDescription(game))}</span>
+      </button>
+      <div class="game-actions"><span class="game-author-hint">${(game.authors || []).length ? esc(t('author_prefix', { name: game.authors[0] })) : t('author_unknown')}</span><button type="button" class="game-play-small" data-play-game="${esc(game.id)}">${esc(t('play'))}</button></div>
+      <button type="button" class="favorite-button ${liked ? 'active' : ''}" data-fav="${esc(game.id)}" aria-label="${liked ? t('favorite_remove') : t('favorite_add')}" aria-pressed="${liked}">${liked ? '♥' : '♡'}</button>
     </article>`;
   }).join('');
-  $('#catalogTitle').textContent = state.view === 'favorites' ? 'Твоё избранное' : state.genre === 'all' ? 'Игры для тебя' : (GENRES.find(g => g.id === state.genre)?.label || 'Игры');
-  $('#catalogSubtitle').textContent = state.view === 'favorites'
-    ? 'Сохранённые игры всегда под рукой на этом устройстве.'
-    : `${games.length} ${games.length === 1 ? 'игра' : games.length > 1 && games.length < 5 ? 'игры' : 'игр'} доступно в каталоге.`;
+  track.hidden = list.length === 0;
+  $('#emptyState').hidden = list.length > 0;
+  document.querySelectorAll('.friend-tile[data-friend]').forEach(tile => { tile.hidden = !!state.query && !tile.textContent.toLowerCase().includes(state.query); });
 }
-
-function renderNav() {
-  document.querySelectorAll('[data-view]').forEach(link => link.classList.toggle('active', link.dataset.view === state.view || (link.dataset.view === 'home' && state.view === 'all')));
-  const breadcrumb = state.view === 'favorites' ? 'ИЗБРАННОЕ' : state.genre === 'all' ? 'ГЛАВНАЯ' : 'КАТАЛОГ';
-  $('#breadcrumbTitle').textContent = breadcrumb;
+function formatDate(time) {
+  const date = new Date(time || Date.now());
+  const locale = window.MiniForgeLocale?.getLanguage() === 'en' ? 'en-US' : 'ru-RU';
+  return `${t('recently')} · ${date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}`;
 }
-function render() {
-  renderGenres();
-  renderGames();
-  renderNav();
-  const heroFavorite = $('.hero-favorite');
-  if (heroFavorite) {
-    const liked = state.favorites.has('roxtown');
-    heroFavorite.classList.toggle('is-favorite', liked);
-    heroFavorite.setAttribute('aria-pressed', String(liked));
-    heroFavorite.setAttribute('aria-label', `${liked ? 'Убрать RoxTown Carnage из' : 'Добавить RoxTown Carnage в'} избранное`);
-    heroFavorite.textContent = liked ? '♥' : '♡';
-  }
-  $('#gameTotal').textContent = String(state.games.length).padStart(2, '0');
-  $('#favoriteCount').textContent = String(state.favorites.size);
+function renderHistory() {
+  const history = readHistory().filter(entry => byId(entry.id));
+  const track = $('#recentTrack'), empty = $('#recentEmpty'), clear = $('#clearHistory');
+  track.innerHTML = history.map(entry => {
+    const game = byId(entry.id), cover = safeUrl(game.cover);
+    return `<button type="button" class="recent-card" data-play-game="${esc(game.id)}" aria-label="${esc(t('continue_game', { title: game.title }))}">${cover ? `<img src="${esc(cover)}" alt="" loading="lazy" decoding="async" fetchpriority="low">` : ''}<span class="recent-card-copy"><strong>${esc(game.title)}</strong><small>${formatDate(entry.playedAt)}</small></span><span class="recent-card-play">▶</span></button>`;
+  }).join('');
+  track.hidden = history.length === 0;
+  empty.hidden = history.length > 0;
+  clear.hidden = history.length === 0;
 }
-
-let toastTimer;
-function showToast(message) {
-  const toast = $('#toast');
-  toast.textContent = message;
-  toast.classList.add('visible');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toast.classList.remove('visible'), 3200);
+function savePlay(game) {
+  const history = readHistory().filter(item => item.id !== game.id);
+  history.unshift({ id: game.id, playedAt: Date.now() });
+  try {
+    localStorage.setItem('miniforge:history', JSON.stringify(history.slice(0, 12)));
+    localStorage.setItem('miniforge:active-play', JSON.stringify({ id: game.id, openedAt: Date.now() }));
+  } catch {}
+  renderHistory();
+}
+function launchGame(id) {
+  const game = byId(id), url = game && safeUrl(game.url);
+  if (!game || !url) { showToast(t('launch_unavailable')); return; }
+  savePlay(game);
+  const opened = window.open(url, '_blank');
+  if (!opened) showToast(t('popup_blocked'));
+  else { opened.opener = null; showToast(t('launch_success', { game: game.title })); }
+}
+function showGameDetails(id) {
+  const game = byId(id); if (!game) return;
+  $('#gameModalCover').src = safeUrl(game.cover) || '';
+  $('#gameModalCover').alt = t('details_game', { title: game.title });
+  $('#gameModalGenre').textContent = categoryName(game);
+  $('#gameModalTitle').textContent = game.title;
+  $('#gameModalDescription').textContent = gameDescription(game);
+  const authors = Array.isArray(game.authors) && game.authors.length ? game.authors.join(', ') : t('author_not_listed');
+  $('#gameModalAuthors').textContent = authors;
+  $('#gameModalSource').href = safeUrl(game.sourceUrl) || 'https://github.com/m98978672-boop/games';
+  $('#gameModalPlay').dataset.playGame = game.id;
+  const dialog = $('#gameModal'); if (!dialog.open) dialog.showModal();
+}
+function toggleNotifications(force) {
+  const popover = $('#notificationPopover');
+  const open = typeof force === 'boolean' ? force : popover.hidden;
+  popover.hidden = !open;
 }
 function shareToTelegram() {
-  const url = `https://t.me/share/url?url=${encodeURIComponent(location.href.split('#')[0])}&text=${encodeURIComponent('Зацени PLAYVERSE — браузерные игры и Telegram Mini Apps 🎮')}`;
-  const webApp = window.Telegram?.WebApp;
-  if (webApp?.openTelegramLink) webApp.openTelegramLink(url);
+  const url = `https://t.me/share/url?url=${encodeURIComponent(location.href.split('#')[0])}&text=${encodeURIComponent('Залетай в MiniForge — выбирай игру и присоединяйся!')}`;
+  if (window.Telegram?.WebApp?.openTelegramLink) window.Telegram.WebApp.openTelegramLink(url);
   else window.open(url, '_blank', 'noopener,noreferrer');
 }
 function openCommunity() {
-  const panel = $('#portal-chat-panel');
-  const frame = $('#ratmesEmbedFrame');
+  const panel = $('#portal-chat-panel'), frame = $('#ratmesEmbedFrame');
   if (!panel) return;
-  if (frame && !frame.src && frame.dataset.src) frame.src = frame.dataset.src;
-  panel.hidden = false;
-  document.body.classList.add('portal-chat-open');
+  if (!frame.src && frame.dataset.src) frame.src = frame.dataset.src;
+  panel.hidden = false; document.body.classList.add('community-open');
 }
 function closeCommunity() {
-  const panel = $('#portal-chat-panel');
-  if (!panel) return;
-  panel.hidden = true;
-  document.body.classList.remove('portal-chat-open');
+  const panel = $('#portal-chat-panel'); if (!panel) return;
+  panel.hidden = true; document.body.classList.remove('community-open');
 }
-function syncTelegramApp() {
-  const webApp = window.Telegram?.WebApp;
-  if (!webApp) return;
-  try {
-    webApp.ready();
-    webApp.expand();
-    webApp.setHeaderColor?.('#111116');
-    webApp.setBackgroundColor?.('#111116');
-    const firstName = webApp.initDataUnsafe?.user?.first_name;
-    if (firstName) {
-      $('#userName').textContent = firstName;
-      $('#userAvatar').textContent = [...firstName][0].toLocaleUpperCase('ru');
-    }
-  } catch (error) { console.debug('Telegram WebApp не инициализирован:', error); }
+function syncTelegram() {
+  const webApp = window.Telegram?.WebApp; if (!webApp) return;
+  try { webApp.ready(); webApp.expand(); webApp.setHeaderColor?.('#f3f5f7'); webApp.setBackgroundColor?.('#f3f5f7'); const name = webApp.initDataUnsafe?.user?.first_name; if (name) { $('#userName').textContent = name; $('#userAvatar').textContent = [...name][0].toLocaleUpperCase('ru'); } } catch (e) { console.debug('Telegram WebApp bridge unavailable:', e); }
+}
+function updateVisitReturn() {
+  if (document.visibilityState !== 'visible') return;
+  let active;
+  try { active = JSON.parse(localStorage.getItem('miniforge:active-play') || 'null'); } catch {}
+  if (!active || Date.now() - active.openedAt < 2500) return;
+  const game = byId(active.id); if (!game) return;
+  try { localStorage.removeItem('miniforge:active-play'); } catch {}
+  const history = readHistory();
+  const entry = history.find(item => item.id === active.id);
+  if (entry) { entry.returnedAt = Date.now(); try { localStorage.setItem('miniforge:history', JSON.stringify(history)); } catch {} }
+  renderHistory(); showToast(t('game_returned', { game: game.title }));
 }
 
-$('#searchInput').addEventListener('input', event => { state.query = event.target.value.trim().toLocaleLowerCase('ru'); renderGames(); });
-$('#sortSelect').addEventListener('change', event => { state.sort = event.target.value; renderGames(); });
-$('#resetFilters').addEventListener('click', () => { state.query = ''; state.genre = 'all'; state.view = 'all'; $('#searchInput').value = ''; render(); });
+$('#searchInput').addEventListener('input', event => { state.query = event.target.value.trim().toLowerCase(); renderGames(); });
+$('#resetFilters').addEventListener('click', () => { $('#searchInput').value = ''; state.query = ''; renderGames(); });
+const THEME_COLORS = { light: '#f4f5f7', dark: '#17191e', forest: '#152019', ocean: '#14212c' };
+function applyTheme(theme, persist = false) {
+  const allowed = Object.hasOwn(THEME_COLORS, theme) ? theme : 'light';
+  document.body.dataset.theme = allowed;
+  document.body.classList.toggle('dark-mode', allowed !== 'light');
+  const picker = $('#themeSelect'); if (picker) picker.value = allowed;
+  const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.content = THEME_COLORS[allowed];
+  if (persist) { try { localStorage.setItem('miniforge:theme', allowed); } catch {} }
+}
+let savedTheme = 'light';
+try { savedTheme = localStorage.getItem('miniforge:theme') || (localStorage.getItem('miniforge:dark-mode') === 'true' ? 'dark' : 'light'); } catch {}
+applyTheme(savedTheme);
+$('#themeSelect').addEventListener('change', event => applyTheme(event.target.value, true));
+$('#noticeToggle').addEventListener('change', event => { $('.notification-strip').hidden = !event.target.checked; if (!event.target.checked) toggleNotifications(false); });
+window.addEventListener('miniforge:localechange', () => { renderGames(); renderHistory(); });
+$('#clearHistory').addEventListener('click', () => { try { localStorage.removeItem('miniforge:history'); localStorage.removeItem('miniforge:active-play'); } catch {} renderHistory(); showToast(t('history_cleared')); });
+
 document.addEventListener('click', event => {
-  const community = event.target.closest('[data-portal-tab]');
-  if (community) {
-    event.preventDefault();
-    community.dataset.portalTab === 'chat' ? openCommunity() : closeCommunity();
-    return;
-  }
-  const share = event.target.closest('[data-action="share"]');
-  if (share) { event.preventDefault(); shareToTelegram(); return; }
+  const action = event.target.closest('[data-action]')?.dataset.action;
+  if (action === 'notifications') { toggleNotifications(); return; }
+  if (action === 'close-notifications') { toggleNotifications(false); return; }
+  if (action === 'settings') { loadPresence(); $('#settingsModal').showModal(); return; }
+  if (action === 'share') { shareToTelegram(); return; }
+  if (action === 'open-studio') { window.location.href = 'studio/index.html?new=1'; return; }
+  const portal = event.target.closest('[data-portal-tab]');
+  if (portal) { event.preventDefault(); portal.dataset.portalTab === 'chat' ? openCommunity() : closeCommunity(); return; }
+  const scroller = event.target.closest('[data-scroll-track]');
+  if (scroller) { const track = document.getElementById(scroller.dataset.scrollTrack); track?.scrollBy({ left: (scroller.dataset.direction === 'left' ? -1 : 1) * track.clientWidth * .8, behavior: 'smooth' }); return; }
   const favorite = event.target.closest('[data-fav]');
-  if (favorite) {
-    const id = favorite.dataset.fav;
-    state.favorites.has(id) ? state.favorites.delete(id) : state.favorites.add(id);
-    saveFavorites(); render(); return;
-  }
-  const genre = event.target.closest('[data-genre]');
-  if (genre) { state.genre = genre.dataset.genre; state.view = 'all'; render(); $('#discover').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
-  const viewLink = event.target.closest('[data-view]');
-  if (viewLink) {
-    event.preventDefault();
-    state.view = viewLink.dataset.view === 'favorites' ? 'favorites' : 'all';
-    if (state.view === 'all') state.genre = 'all';
-    render();
-    if (viewLink.dataset.view === 'home') window.scrollTo({ top: 0, behavior: 'smooth' });
-    else $('#discover').scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
+  if (favorite) { const id = favorite.dataset.fav; state.favorites.has(id) ? state.favorites.delete(id) : state.favorites.add(id); try { localStorage.setItem('miniforge:favorites', JSON.stringify([...state.favorites])); } catch {} renderGames(); return; }
+  const play = event.target.closest('[data-play-game]');
+  if (play) { event.preventDefault(); const modal = $('#gameModal'); if (modal.open) modal.close(); launchGame(play.dataset.playGame); return; }
+  const details = event.target.closest('[data-details]');
+  if (details) { showGameDetails(details.dataset.details); return; }
+  if (!event.target.closest('.notification-popover') && !event.target.closest('[data-action="notifications"]')) toggleNotifications(false);
 });
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape') closeCommunity();
-  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); $('#searchInput').focus(); }
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); $('#searchInput').focus(); }
 });
-
-syncTelegramApp();
-loadGames();
+window.addEventListener('focus', updateVisitReturn);
+document.addEventListener('visibilitychange', updateVisitReturn);
+syncTelegram();
+observeFriends();
+loadCatalog();

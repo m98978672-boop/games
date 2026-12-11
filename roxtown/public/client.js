@@ -171,7 +171,18 @@
       clearTimeout(timer);
       if (joined) return;
       const q = new URLSearchParams({ l: lobbyId, n: nameEl.value.trim() || 'Someone', ...srvOpt });
-      fetch('city?' + q, { cache: 'no-store' }).then((r) => r.json()).then((c) => { if (!joined) { city = c; status(); } }).catch(() => { city = null; status(); });
+      let cityUrl = 'city?' + q;
+      try {
+        const httpBase = String(window.CC_GAME_SERVER_HTTP_URL || '').trim();
+        const wsBase = String(window.CC_GAME_SERVER_URL || '').trim();
+        if (httpBase || wsBase) {
+          const endpoint = new URL(httpBase || wsBase, location.href);
+          if (!httpBase) endpoint.protocol = endpoint.protocol === 'wss:' ? 'https:' : 'http:';
+          endpoint.pathname = '/city'; endpoint.search = q.toString(); endpoint.hash = '';
+          cityUrl = endpoint.href;
+        }
+      } catch { /* keep the same-origin status poll if the optional endpoint is not configured */ }
+      fetch(cityUrl, { cache: 'no-store' }).then((r) => r.json()).then((c) => { if (!joined) { city = c; status(); } }).catch(() => { city = null; status(); });
       timer = setTimeout(pollNow, 1200);
     };
     nameEl.addEventListener('change', pollNow);
@@ -417,17 +428,50 @@
     document.getElementById('lobby').style.display = 'none';
     Audio.init();
     if ('ontouchstart' in window || navigator.maxTouchPoints > 0) setupTouch();
-    const onClose = (why) => { document.getElementById('msgt').textContent = localizedText(why || 'DISCONNECTED'); document.getElementById('msg').style.display = 'flex'; };
+    const msgEl = document.getElementById('msg'), msgT = document.getElementById('msgt');
+    const onClose = (why) => {
+      msgEl.classList.remove('soft', 'room-offline');
+      msgT.textContent = localizedText(why || 'DISCONNECTED');
+      msgEl.style.display = 'flex';
+    };
+    const onStatus = (status) => {
+      if (status === 'reconnecting') {
+        msgT.textContent = tr('{reason} · RECONNECTING…', { reason: tr('CONNECTION LOST') });
+        msgEl.classList.remove('room-offline');
+        msgEl.classList.add('soft'); msgEl.style.display = 'flex';
+      } else if (status === 'failed') {
+        msgT.textContent = tr('CONNECTION LOST');
+        msgEl.classList.remove('soft'); msgEl.classList.add('room-offline');
+        msgEl.style.display = 'flex';
+      } else if (status === 'connected' && (msgEl.classList.contains('soft') || msgEl.classList.contains('room-offline'))) {
+        msgEl.style.display = 'none'; msgEl.classList.remove('soft', 'room-offline');
+      }
+    };
     if (window.CC_TRANSPORT) {
       // in-page transport (solo game or shared room), supplied by the page
-      net = window.CC_TRANSPORT({ name, color: myColor, identity: playerIdentity, onMsg, onClose });
+      net = window.CC_TRANSPORT({ name, color: myColor, identity: playerIdentity, onMsg, onClose, onStatus });
       INTERP = net.interp || INTERP;
     } else {
       // A dropped connection reconnects by itself a few times before it gives up and shows the button. You come back
       // into the same city as a new arrival (your score starts again); if the server itself restarted, it's a new city.
       let ws = null, tries = 0, everOpen = false, retryTimer = null, stopped = false;
-      const url = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + location.pathname.replace(/[^/]*$/, '');
       const msgEl = document.getElementById('msg'), msgT = document.getElementById('msgt');
+      const defaultUrl = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + location.pathname.replace(/[^/]*$/, '');
+      let url = defaultUrl;
+      const configuredUrl = String(window.CC_GAME_SERVER_URL || '').trim();
+      if (configuredUrl) {
+        try {
+          const endpoint = new URL(configuredUrl, location.href);
+          if (!['ws:', 'wss:'].includes(endpoint.protocol) || (location.protocol === 'https:' && endpoint.protocol !== 'wss:') || endpoint.username || endpoint.password) {
+            throw new Error('CC_GAME_SERVER_URL must be a credential-free WSS URL on HTTPS pages');
+          }
+          url = endpoint.href;
+        } catch (error) {
+          console.error('[RoxTown] invalid public game server URL', error);
+          onClose('CONNECTION LOST');
+          return;
+        }
+      }
       const open = () => {
         if (stopped) return;
         retryTimer = null;
@@ -2250,8 +2294,25 @@
     const k0 = C.kind, boxy = k0 === 'bus' || k0 === 'van' || k0 === 'repairvan' || k0 === 'firetruck' || k0 === 'towtruck' || k0 === 'offroad';
     // the body's outline: cars are rounded off at the nose and tail; the bus, van and fire engine stay boxy
     const outline = () => {
-      if (boxy) { rr(g, -hl, -hw, L, Wd, 3); return; }
-      const nose = 0.86, tail = 0.9;
+      if (boxy) { rr(g, -hl, -hw, L, Wd, k0 === 'offroad' ? 4.5 : 3); return; }
+      if (k0 === 'rally') { // a compact hatchback: broad, almost-flat tail and a short tapered bonnet
+        g.beginPath();
+        g.moveTo(-hl + 3, -hw * 0.78);
+        g.quadraticCurveTo(-hl, -hw * 0.76, -hl, -hw * 0.48);
+        g.lineTo(-hl, hw * 0.48);
+        g.quadraticCurveTo(-hl, hw * 0.76, -hl + 3, hw * 0.78);
+        g.quadraticCurveTo(-hl + 7, hw, -hl + 14, hw);
+        g.lineTo(hl * 0.52, hw);
+        g.quadraticCurveTo(hl, hw * 0.94, hl, hw * 0.58);
+        g.lineTo(hl, -hw * 0.58);
+        g.quadraticCurveTo(hl, -hw * 0.94, hl * 0.52, -hw);
+        g.lineTo(-hl + 14, -hw);
+        g.quadraticCurveTo(-hl + 7, -hw, -hl + 3, -hw * 0.78);
+        g.closePath();
+        return;
+      }
+      const nose = k0 === 'hyper' ? 0.66 : k0 === 'classic' ? 0.95 : 0.86;
+      const tail = k0 === 'classic' ? 0.96 : 0.9;
       g.beginPath();
       g.moveTo(-hl + 4, -hw * tail);
       g.quadraticCurveTo(-hl * 0.2, -hw * 1.02, hl * 0.55, -hw);
@@ -2294,22 +2355,31 @@
     };
     const k = C.kind;
     if (k === 'rally') {
+      const stripe = wreck ? '#171717' : shade(body, -0.48);
+      g.fillStyle = stripe;
+      for (const y of [-2.8, 1.9]) {
+        g.fillRect(L * 0.24, y, hl - L * 0.29, 0.95); // twin bonnet stripes
+        g.fillRect(-hl + 4, y, L * 0.18, 0.95); // matching hatch stripes
+      }
       cabin(L * 0.08, L * 0.22, -L * 0.12, -L * 0.21, light);
-      g.fillStyle = wreck ? '#171717' : '#ece9df';
-      g.fillRect(-hl + 3, -hw + 3, L - 6, 2.1); g.fillRect(-hl + 3, hw - 5.1, L - 6, 2.1);
       g.fillStyle = dark; g.fillRect(hl - 12, -hw + 5, 5, 2); g.fillRect(hl - 12, hw - 7, 5, 2); // bonnet vents
       if (!wreck) {
-        g.fillStyle = '#202329'; g.fillRect(-hl + 3, -hw + 1, 4, Wd - 2); // compact rear spoiler
-        g.fillStyle = '#f8f4e8'; g.beginPath(); g.arc(-L * 0.025, 0, 3.7, 0, 7); g.fill();
-        g.fillStyle = '#26364a'; g.font = 'bold 4px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('R', -L * 0.025, 0.2);
+        g.fillStyle = '#202329'; g.fillRect(-hl + 1.5, -hw + 2, 2.5, Wd - 4); // compact hatch spoiler
       }
     } else if (k === 'hyper') {
+      const stripe = wreck ? '#171717' : 'rgba(245,247,245,.86)';
+      g.fillStyle = stripe;
+      for (const y of [-3.2, 2.2]) {
+        g.fillRect(-hl + 9, y, L * 0.19, 0.9); // engine-cover accents
+        g.fillRect(L * 0.32, y, L * 0.14, 0.9); // short bonnet accents
+      }
       cabin(L * 0.16, L * 0.31, L * 0.015, -L * 0.13, light);
-      g.fillStyle = dark; g.fillRect(-hl + 3, -hw + 3, 6, Wd - 6); // vented mid-engine tail
+      g.fillStyle = dark;
+      g.fillRect(-hl + 4, -hw + 4, 4, Wd - 8); // compact mid-engine grille
+      for (let x = -hl + 10; x < -hl + 15; x += 2) g.fillRect(x, -hw + 5, 0.8, Wd - 10);
       if (!wreck) {
-        g.fillStyle = '#edf0ec'; g.fillRect(-hl + 8, -3.6, L - 16, 1.5); g.fillRect(-hl + 8, 2.1, L - 16, 1.5);
-        g.fillStyle = '#22252a'; g.fillRect(-hl + 2, -hw - 1, 7, Wd + 2); // wide rear wing
-        g.fillRect(hl - 2, -hw - 1, 4, Wd + 2); // low front splitter
+        g.fillStyle = '#22252a'; g.fillRect(-hl + 2, -hw + 3, 3, Wd - 6); // tidy rear wing
+        g.fillRect(hl - 2, -hw + 3, 2, Wd - 6); // flush front splitter
       }
     } else if (k === 'classic') {
       quad([L * 0.37, -hw + 3, L * 0.37, hw - 3, L * 0.25, hw - 2, L * 0.25, -hw + 2], glass); // short windscreen
@@ -2318,18 +2388,21 @@
       g.fillStyle = wreck ? '#292725' : '#56504a'; rr(g, -L * 0.08, -hw + 5, L * 0.13, Wd - 10, 2); g.fill(); // two low seats
       g.fillStyle = wreck ? '#292725' : '#56504a'; rr(g, L * 0.07, -hw + 5, L * 0.13, Wd - 10, 2); g.fill();
       g.strokeStyle = wreck ? '#222' : '#d5d0c3'; g.lineWidth = 1.3; g.beginPath(); g.moveTo(-L * 0.16, -hw + 3); g.lineTo(-L * 0.16, hw - 3); g.stroke(); // chrome roll hoop
-      if (!wreck) {
-        g.fillStyle = '#f4eee1'; g.beginPath(); g.arc(hl - 7, -hw + 5, 2.3, 0, 7); g.arc(hl - 7, hw - 5, 2.3, 0, 7); g.fill();
-        g.fillStyle = dark; g.fillRect(-hl + 2, -2, 7, 4); // exposed rear spare / luggage rail
-      }
     } else if (k === 'offroad') {
       cabin(L * 0.2, L * 0.36, L * 0.06, -L * 0.035, light);
-      g.fillStyle = dark;
-      for (const side of [-1, 1]) g.fillRect(-hl + 7, side * (hw - 2.5) - 2, L - 14, 5); // pronounced wheel-arch flares
+      // Short, body-coloured arch flares sit over each tyre instead of running as black rails along the sides.
+      g.fillStyle = shade(body, wreck ? -0.58 : -0.38);
+      for (const x of [-L * 0.22, L * 0.22]) for (const side of [-1, 1]) {
+        const y = side > 0 ? hw - 4.4 : -hw + 0.8;
+        rr(g, x - 6, y, 12, 3.6, 1.5); g.fill();
+      }
       if (!wreck) {
-        g.fillStyle = '#21262b'; rr(g, -L * 0.12, -hw + 4, L * 0.26, Wd - 8, 2); g.fill(); // roof rack
-        g.strokeStyle = '#25292c'; g.lineWidth = 1.8; g.strokeRect(-L * 0.14, -hw + 5, L * 0.3, Wd - 10);
+        // A thin roof basket follows the cabin roof; the crossbars leave the paint and glazing readable.
+        g.strokeStyle = '#25292c'; g.lineWidth = 1.1;
+        rr(g, L * 0.07, -hw + 5, L * 0.13, Wd - 10, 1.5); g.stroke();
+        for (const x of [L * 0.09, L * 0.18]) { g.beginPath(); g.moveTo(x, -hw + 6); g.lineTo(x, hw - 6); g.stroke(); }
         g.fillStyle = '#25292c'; g.beginPath(); g.arc(-hl + 9, 0, 4.5, 0, 7); g.fill();
+        g.strokeStyle = '#111'; g.lineWidth = 0.8; g.beginPath(); g.arc(-hl + 9, 0, 3.4, 0, 7); g.stroke();
         g.fillStyle = '#788087'; g.beginPath(); g.arc(-hl + 9, 0, 2.1, 0, 7); g.fill(); // rear-mounted spare
         g.fillStyle = '#25292c'; g.strokeStyle = '#111'; g.lineWidth = 1.5; g.strokeRect(hl - 3, -hw - 1, 6, Wd + 2); // bull bar
       }
@@ -2422,10 +2495,16 @@
     if (!wreck) {
       // headlights with a glow, tail lights glowing red, wing mirrors
       for (const sgn of [-1, 1]) {
-        const hy = sgn * (hw - 4.2);
-        const gh = g.createRadialGradient(hl, hy, 0.3, hl, hy, 5); gh.addColorStop(0, 'rgba(255,250,220,.6)'); gh.addColorStop(1, 'rgba(255,250,220,0)');
-        g.fillStyle = gh; g.fillRect(hl - 5, hy - 5, 10, 10);
-        g.fillStyle = '#fffbe8'; rr(g, hl - 2.6, hy - 2, 2.6, 4, 1); g.fill();
+        const headX = k0 === 'classic' ? hl - 3.5 : hl;
+        const hy = sgn * (hw - (k0 === 'classic' ? 5.5 : 4.2));
+        const gh = g.createRadialGradient(headX, hy, 0.3, headX, hy, 5); gh.addColorStop(0, 'rgba(255,250,220,.6)'); gh.addColorStop(1, 'rgba(255,250,220,0)');
+        g.fillStyle = gh; g.fillRect(headX - 5, hy - 5, 10, 10);
+        if (k0 === 'classic') {
+          g.fillStyle = '#45413b'; g.beginPath(); g.arc(headX, hy, 2.7, 0, 7); g.fill();
+          g.fillStyle = '#fff2c6'; g.beginPath(); g.arc(headX, hy, 1.8, 0, 7); g.fill();
+        } else {
+          g.fillStyle = '#fffbe8'; rr(g, headX - 2.6, hy - 2, 2.6, 4, 1); g.fill();
+        }
         g.fillStyle = 'rgba(255,60,40,.3)'; g.fillRect(-hl - 1, sgn * (hw - 4) - 2.6, 3, 5.2);
         g.fillStyle = '#ff2b1c'; rr(g, -hl + 0.1, sgn * (hw - 4) - 2, 1.9, 4, 0.8); g.fill();
         if (!boxy) { g.fillStyle = shade(body, -0.15); rr(g, L * 0.08, sgn * (hw + 0.4) - 1, 2.6, 2, 0.8); g.fill(); }
@@ -4493,6 +4572,7 @@
   const cityMapZoomOutButton = document.getElementById('city-map-zoom-out');
   const cityMapZoomInButton = document.getElementById('city-map-zoom-in');
   const cityMapZoomValue = document.getElementById('city-map-zoom-value');
+  const cityMapZoomControls = document.querySelector('.city-map-zoom-controls');
   const cityMapOpenButton = document.getElementById('city-map-open');
   const cityMapCloseButton = document.getElementById('city-map-close');
   const stolenCarPointer = document.getElementById('stolen-car-pointer');
@@ -4531,7 +4611,7 @@
   let cityMapBase = null, cityMapBaseKey = '', cityMapLayout = null;
   let cityMapMarkers = [], cityMapMarkersKey = '', cityMapPlaceMode = false;
   let cityMapZoom = 1, cityMapPanX = 0, cityMapPanY = 0, cityMapFocusPending = false;
-  let cityMapPointer = null, cityMapSuppressClick = false;
+  let cityMapPointer = null, cityMapSuppressClick = false, cityMapFitFrame = 0;
   const cityMapMarkerKey = () => `cc_roxtown_markers_${map ? map.seed : 0}_${map ? map.size : 0}_${map ? map.islands : 0}`;
   function cityMapIsCompact() {
     if (window.matchMedia) return window.matchMedia('(max-width: 600px), (max-height: 520px)').matches;
@@ -4542,6 +4622,38 @@
     if (!cityMapCanvas) return 1;
     const rect = cityMapCanvas.getBoundingClientRect();
     return rect.width > 0 ? rect.width / cityMapCanvas.width : 1;
+  }
+  function fitCityMapCanvasFrame() {
+    if (!cityMapCanvas || !cityMapCanvasFrame) return;
+    // The canvas's height comes from a flex layout on short Telegram screens. Measure after that
+    // layout has settled; measuring synchronously on open can mistake the full-width flex box for
+    // the canvas and pin the frame/zoom controls to the far edge of a blank panel.
+    cityMapCanvasFrame.style.width = '';
+    if (cityMapFitFrame) cancelAnimationFrame(cityMapFitFrame);
+    cityMapFitFrame = requestAnimationFrame(() => {
+      cityMapFitFrame = requestAnimationFrame(() => {
+        cityMapFitFrame = 0;
+        if (!cityMapOpen || cityMapTab !== 'map') return;
+        const canvasRect = cityMapCanvas.getBoundingClientRect();
+        const viewRect = cityMapMapView && cityMapMapView.getBoundingClientRect();
+        if (!canvasRect.width || !viewRect || !viewRect.width) return;
+        const targetWidth = Math.min(Math.ceil(canvasRect.width), Math.floor(viewRect.width));
+        const frameWidth = cityMapCanvasFrame.getBoundingClientRect().width;
+        if (targetWidth > 0 && Math.abs(frameWidth - targetWidth) > 1) cityMapCanvasFrame.style.width = `${targetWidth}px`;
+        cityMapFitFrame = requestAnimationFrame(() => {
+          cityMapFitFrame = 0;
+          if (!cityMapOpen || cityMapTab !== 'map') return;
+          if (cityMapZoomControls) {
+            const frameRect = cityMapCanvasFrame.getBoundingClientRect();
+            const fittedCanvas = cityMapCanvas.getBoundingClientRect();
+            cityMapZoomControls.style.right = `${Math.max(4, Math.round(frameRect.right - fittedCanvas.right + 8))}px`;
+            cityMapZoomControls.style.top = `${Math.max(4, Math.round(fittedCanvas.top - frameRect.top + 8))}px`;
+          }
+          cityMapClampPan();
+          drawCityMap();
+        });
+      });
+    });
   }
   function cityMapViewport() {
     if (!cityMapCanvas) return { left: 0, top: 0, right: 1000, bottom: 620 };
@@ -4850,7 +4962,7 @@
       const active = button.dataset.mapTab === selected;
       button.setAttribute('aria-selected', String(active)); button.tabIndex = active ? 0 : -1;
     }
-    if (selected === 'map') drawCityMap();
+    if (selected === 'map') { fitCityMapCanvasFrame(); drawCityMap(); }
     else if (selected === 'players') refreshNearbyPlayers();
     else { restartArm = 0; wireVolume(); refreshMenu(); }
   }
@@ -4864,8 +4976,10 @@
         cityMapPanX = 0; cityMapPanY = 0; cityMapFocusPending = cityMapIsCompact();
       }
       cityMapOpen = true; cityMapOverlay.hidden = false; keys.clear(); touchKeys.clear();
+      fitCityMapCanvasFrame();
       if (chatPanelEl && !chatPanelEl.hidden) setChatOpen(false, false);
       setWeaponPicker(false, false); setCityMapTab(tab); syncCityMapZoomUI();
+      if (cityMapTab === 'map') { cityMapClampPan(); drawCityMap(); }
       if (!wasOpen && cityMapCloseButton) cityMapCloseButton.focus({ preventScroll: true });
       return;
     }
@@ -4954,8 +5068,9 @@
   const resizeCityMap = () => {
     cityMapBase = null; cityMapBaseKey = '';
     if (cityMapZoom < cityMapZoomMin()) { cityMapZoom = cityMapZoomMin(); cityMapPanX = 0; cityMapPanY = 0; }
+    if (cityMapOpen && cityMapTab === 'map') fitCityMapCanvasFrame();
     syncCityMapZoomUI();
-    if (cityMapOpen && cityMapTab === 'map') drawCityMap();
+    if (cityMapOpen && cityMapTab === 'map') { cityMapClampPan(); drawCityMap(); }
   };
   addEventListener('resize', resizeCityMap, { passive: true });
   if (window.visualViewport) window.visualViewport.addEventListener('resize', resizeCityMap, { passive: true });

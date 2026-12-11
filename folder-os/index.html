@@ -262,8 +262,8 @@ const defaultFS={
     '/home/user/documents':{type:'dir',name:'documents',path:'/home/user/documents',children:[],mtime:Date.now()},
     '/home/user/downloads':{type:'dir',name:'downloads',path:'/home/user/downloads',children:[],mtime:Date.now()},
     '/home/user/Games':{type:'dir',name:'Games',path:'/home/user/Games',children:['lastshore','frontline'],mtime:Date.now()},
-    '/home/user/Games/lastshore':{type:'file',name:'lastshore',path:'/home/user/Games/lastshore',content:'game: LAST SHORE (архив)\nurl: https://github.com/m98978672-boop/games/tree/archive/full-games-2026-12-10/last-shore\ntype: external\ndesc: 3D-выживание — игра уехала в архив-тег',mtime:Date.now()},
-    '/home/user/Games/frontline':{type:'file',name:'frontline',path:'/home/user/Games/frontline',content:'game: Линия Фронта (архив)\nurl: https://github.com/m98978672-boop/games/tree/archive/full-games-2026-12-10/frontline-steel-and-drones\ntype: external\ndesc: Стратегия — игра уехала в архив-тег',mtime:Date.now()},
+    '/home/user/Games/lastshore':{type:'file',name:'lastshore',path:'/home/user/Games/lastshore',content:'game: LAST SHORE\nurl: ../last-shore/index.html\ntype: internal\ndesc: 3D-выживание на необитаемом острове',mtime:Date.now()},
+    '/home/user/Games/frontline':{type:'file',name:'frontline',path:'/home/user/Games/frontline',content:'game: Линия Фронта\nurl: ../frontline-steel-and-drones/play.html\ntype: internal\ndesc: Стратегия современной войны в реальном времени',mtime:Date.now()},
     '/home/user/readme.txt':{type:'file',name:'readme.txt',path:'/home/user/readme.txt',content:'Добро пожаловать в Folder OS 3.2!\n\nАрхитектура:\n  /sys/kernel  - активное ядро (папка, читает файлы, принимает решения)\n  /sys/cpu/coreN  - ядер-папки процессора (inbox, out, status, load, current)\n  /ram  - оперативная память (временная, очищается при ребуте)\n  /proc/PID  - папка процесса с файлами состояния\n  /home/user/Games  - папка с играми\n\nПопробуйте:\n  cat /sys/kernel/scheduler/state\n  cat /sys/cpu/core0/status\n  ls /home/user/Games\n  play lastshore\n  play frontline\n  help\n',mtime:Date.now()},
     '/proc':{type:'dir',name:'proc',path:'/proc',children:[],mtime:Date.now()},
     '/ram':{type:'dir',name:'ram',path:'/ram',children:[],mtime:Date.now()},
@@ -317,8 +317,8 @@ const defaultFS={
     '/usr/apps/settings.app':{type:'file',name:'settings.app',path:'/usr/apps/settings.app',content:'app: settings\nicon: ⚙️\ndesc: Настройки системы',mtime:Date.now()},
     '/usr/apps/about.app':{type:'file',name:'about.app',path:'/usr/apps/about.app',content:'app: about\nicon: ℹ️\ndesc: О системе Folder OS',mtime:Date.now()},
     '/games':{type:'dir',name:'games',path:'/games',children:['lastshore','frontline'],mtime:Date.now()},
-    '/games/lastshore':{type:'file',name:'lastshore',path:'/games/lastshore',content:'game: LAST SHORE (архив)\nurl: https://github.com/m98978672-boop/games/tree/archive/full-games-2026-12-10/last-shore\ntype: external\ndesc: 3D-выживание — игра уехала в архив-тег',mtime:Date.now()},
-    '/games/frontline':{type:'file',name:'frontline',path:'/games/frontline',content:'game: Линия Фронта (архив)\nurl: https://github.com/m98978672-boop/games/tree/archive/full-games-2026-12-10/frontline-steel-and-drones\ntype: external\ndesc: Стратегия — игра уехала в архив-тег',mtime:Date.now()}
+    '/games/lastshore':{type:'file',name:'lastshore',path:'/games/lastshore',content:'game: LAST SHORE\nurl: ../last-shore/index.html\ntype: internal\ndesc: 3D-выживание на необитаемом острове',mtime:Date.now()},
+    '/games/frontline':{type:'file',name:'frontline',path:'/games/frontline',content:'game: Линия Фронта\nurl: ../frontline-steel-and-drones/play.html\ntype: internal\ndesc: Стратегия современной войны в реальном времени',mtime:Date.now()}
   },
   cwd:'/home/user'
 };
@@ -531,8 +531,9 @@ class Taskbar{
 
 /* ===================== GAMES ===================== */
 const GAMES=[
-  {id:'lastshore',title:'LAST SHORE (архив)',icon:'🏝️',url:'https://github.com/m98978672-boop/games/tree/archive/full-games-2026-12-10/last-shore',type:'external',desc:'3D-выживание — в архиве-теге'},
-  {id:'frontline',title:'Линия Фронта (архив)',icon:'🎯',url:'https://github.com/m98978672-boop/games/tree/archive/full-games-2026-12-10/frontline-steel-and-drones',type:'external',desc:'Стратегия — в архиве-теге'},
+  {id:'cascade',title:'КАСКАД: ГЭС',icon:'⚡',url:'../cascade-hydro/index.html',type:'internal',desc:'3D-симулятор ГЭС, каналов и живой воды'},
+  {id:'lastshore',title:'LAST SHORE',icon:'🏝️',url:'../last-shore/index.html',type:'internal',desc:'3D-выживание на необитаемом острове'},
+  {id:'frontline',title:'Линия Фронта',icon:'🎯',url:'../frontline-steel-and-drones/play.html',type:'internal',desc:'Стратегия современной войны'},
   {id:'ghhub',title:'Игры на GitHub',icon:'🌐',url:'https://m98978672-boop.github.io/games/',type:'external',desc:'Все браузерные игры на сайте GitHub Pages'},
   {id:'tetris',title:'Тетрис',icon:'🧱',url:'https://tetris.com/',type:'external',desc:'Классический Тетрис'},
   {id:'2048',title:'2048',icon:'🔢',url:'https://gabrielecirulli.github.io/2048/',type:'external',desc:'Головоломка 2048'},

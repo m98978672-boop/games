@@ -473,59 +473,6 @@ function route(from, to, avoid, found) {
   const path = [to], edges = []; let n = to; while (prev[n]) { edges.unshift(prev[n][1]); n = prev[n][0]; path.unshift(n); }
   return { d: dist[to], path, edges };
 }
-// K shortest loopless routes, using the same distance and secret-road rules as route().
-// `avoid` may contain either road ids or node ids (used for the root/spur searches).
-function routeAlternatives(from, to, found, max, avoid) {
-  found = found || (() => true); max = clamp(Math.floor(max || 3), 1, 5);
-  const baseAvoid = avoid ? new Set(avoid) : new Set(), first = route(from, to, baseAvoid, found);
-  if (!(first.d < Infinity)) return [];
-  const distance = (path, edges) => edges.reduce((d, id, i) => d + EDGES[id].len + (path[i + 1] === to ? 0 : nodeLen(path[i + 1])), 0);
-  const key = r => r.edges.join('>'), accepted = [first], acceptedKeys = new Set([key(first)]), candidates = new Map();
-  while (accepted.length < max) {
-    const prev = accepted[accepted.length - 1];
-    for (let i = 0; i < prev.edges.length; i++) {
-      const rootPath = prev.path.slice(0, i + 1), rootEdges = prev.edges.slice(0, i), spur = rootPath[rootPath.length - 1], blocked = new Set(baseAvoid);
-      for (const n of rootPath.slice(0, -1)) blocked.add(n);
-      for (const r of accepted) {
-        let same = r.edges.length > i;
-        for (let k = 0; same && k < i; k++) if (r.edges[k] !== rootEdges[k]) same = false;
-        if (same) blocked.add(r.edges[i]);
-      }
-      const tail = route(spur, to, blocked, found); if (!(tail.d < Infinity)) continue;
-      const path = rootPath.slice(0, -1).concat(tail.path), edges = rootEdges.concat(tail.edges);
-      if (new Set(path).size !== path.length) continue;
-      const candidate = { d: distance(path, edges), path, edges }, sig = key(candidate);
-      if (!acceptedKeys.has(sig) && !candidates.has(sig)) candidates.set(sig, candidate);
-    }
-    if (!candidates.size) break;
-    const next = Array.from(candidates.values()).sort((a, b) => a.d - b.d || key(a).localeCompare(key(b)))[0];
-    candidates.delete(key(next)); accepted.push(next); acceptedKeys.add(key(next));
-  }
-  return accepted;
-}
-// Routes for recovery/rescue jobs must pass over the stranded truck's road before reaching the destination.
-function routeAlternativesViaEdge(from, to, edge, found, max, avoid) {
-  const E = EDGES[edge]; if (!E) return [];
-  found = found || (() => true); max = clamp(Math.floor(max || 3), 1, 5);
-  const results = new Map(), baseAvoid = avoid ? new Set(avoid) : new Set(); baseAvoid.add(edge);
-  for (const [p, q] of [[E.a, E.b], [E.b, E.a]]) {
-    const prefixes = routeAlternatives(from, p, found, max, baseAvoid);
-    for (const prefix of prefixes) {
-      if (prefix.path.includes(q)) continue;
-      if (from !== to && prefix.path.includes(to)) continue; // don't arrive at the destination before the recovery
-      const blocked = new Set(baseAvoid);
-      for (const n of prefix.path) if (n !== to) blocked.add(n);
-      const suffixes = routeAlternatives(q, to, found, max, blocked);
-      for (const suffix of suffixes) {
-        const path = prefix.path.concat(suffix.path), edges = prefix.edges.concat(edge, suffix.edges);
-        const d = edges.reduce((sum, id, i) => sum + EDGES[id].len + (path[i + 1] === to ? 0 : nodeLen(path[i + 1])), 0);
-        const candidate = { d, path, edges }, sig = edges.join('>');
-        if (!results.has(sig)) results.set(sig, candidate);
-      }
-    }
-  }
-  return Array.from(results.values()).sort((a, b) => a.d - b.d || a.edges.join('>').localeCompare(b.edges.join('>'))).slice(0, max);
-}
 
 // ---------- pieces: side-on profiles of roads, pads and yards, built once and reused ----------
 const PIECES = new Map();
@@ -625,17 +572,17 @@ function edgePiece(id) {
       // no drawn scar: the dip itself, in the ground material, is what you see and feel
       hz.holes++;
     }
-    // Boulders are occasional, broad humps rather than frequent sharp ledges; the tyre still has to climb them.
-    if (hard >= 0.9) for (let x = 80 + rnd() * 120; x < len - 60; x += 280 + rnd() * 420 / hard) {
+    // boulders on the rough roads: climb them slowly, or feel it in the suspension
+    if (hard >= 0.9) for (let x = 70 + rnd() * 90; x < len - 60; x += 190 + rnd() * 300 / hard) {
       const i = Math.round(x / DX), sf = P.s[i];
       if (!drive(i) || sf === S_ICE || sf === S_SLABS || sf === S_DEEP || Math.abs(slopeAtI(i)) > 0.22) continue;
-      const hw = 0.55 + rnd() * 0.5, h = 0.08 + rnd() * 0.10 * Math.min(1.5, hard);
+      const hw = 0.45 + rnd() * 0.4, h = 0.12 + rnd() * 0.15 * Math.min(1.5, hard);
       bump(x, hw, h, true);
       P.decor.push({ t: 'rock', x, r: Math.min(0.9, h * 2.6), z: 0, seed: (rnd() * 1e6) | 0 });
       hz.rocks++;
     }
-    // Rock gardens are sparse and rounded; a slow crawl still matters on the hardest roads.
-    if (hard >= 1.3) for (let x = 160 + rnd() * 180; x < len - 180; x += 520 + rnd() * 620) {
+    // rock gardens on the hardest roads: a crawl over bare stone
+    if (hard >= 1.3) for (let x = 120 + rnd() * 160; x < len - 140; x += 340 + rnd() * 420) {
       const gl = 13 + rnd() * 13, i0 = Math.round(x / DX), i1 = Math.round((x + gl) / DX);
       let ok = i1 < n - 2;
       for (let q = Math.max(1, i0 - 2); ok && q <= i1 + 2; q++) if (!drive(q) || P.s[q] === S_ICE || P.s[q] === S_DEEP) ok = false;
@@ -643,8 +590,8 @@ function edgePiece(id) {
       let g = 0; for (let q = i0; q <= i1; q++) if (Math.abs(slopeAtI(q)) > 0.2) g++;
       if (g > (i1 - i0) / 3) continue;
       for (let q = i0; q <= i1; q++) { P.s[q] = S_ROCK; P.soft[q] = 0; }
-      for (let rx = x + 1 + rnd() * 2; rx < x + gl - 1; rx += 2.0 + rnd() * 3.0) {
-        const hw = 0.5 + rnd() * 0.3, h = 0.06 + rnd() * 0.09;
+      for (let rx = x + 1 + rnd() * 2; rx < x + gl - 1; rx += 1.3 + rnd() * 2.4) {
+        const hw = 0.4 + rnd() * 0.35, h = 0.09 + rnd() * 0.14;
         bump(rx, hw, h, true);
         if (rnd() < 0.6) P.decor.push({ t: 'rock', x: rx, r: Math.min(0.7, h * 2.6), z: 0, seed: (rnd() * 1e6) | 0 });
       }

@@ -30,7 +30,6 @@ const MAP_HILLS = [
 const MAP_MINOR = ['warn', 'culvert', 'oldsign', 'corduroy', 'hut', 'ice', 'boat', 'ruin', 'fallen'];
 const MAP_SURF_COL = ['#f2f0ea', '#c9d6e6', '#8fc3dc', '#b7a58c', '#9b8463', '#7d7a76', '#b07a45', '#a9a9a2', '#725039'];
 const MAP_ROAD = { main: ['#f6e6b4', 1], pass: ['#e39a4c', 1], river: ['#f0e2c2', 1], zimnik: ['#e9f1f4', 0.8], ice: ['#ffffff', 0.85], track: ['#e3d3ae', 0.72] };
-const MAP_PLAN_COLORS = ['#c64d37', '#247d91', '#63883a', '#af7a20'];
 const MAP_NOTES = {
   camp: 'Home base: the garage, the loader and the log piles. Logs and pulpwood go out from here.',
   mill: 'Sawmill No 3 cuts logs into lumber, and has a workshop. It can only ship lumber it has logs for.',
@@ -249,9 +248,9 @@ function mapBoxHit(A, B) {
   return true;
 }
 class MapView {
-  constructor(hud) { this.hud = hud; this.sel = null; this.plan = null; this.planHits = []; this.zoom = 1; this.cx = null; this.cy = null; this.padR = 0; }
-  open(cv, here, plan) {
-    this.cv = cv; this.here = here; this.plan = plan || null; this.planHits = []; this.M = mapModel();
+  constructor(hud) { this.hud = hud; this.sel = null; this.zoom = 1; this.cx = null; this.cy = null; this.padR = 0; }
+  open(cv, here) {
+    this.cv = cv; this.here = here; this.M = mapModel();
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.resize(); this.fit(); this.render();
   }
@@ -288,20 +287,6 @@ class MapView {
   fit() {
     this.base = this.fitScale(); this.zoom = 1;
     this.cx = (MAP_B[0] + MAP_B[2]) / 2; this.cy = (MAP_B[1] + MAP_B[3]) / 2;
-  }
-  focusPlan() {
-    if (!this.plan || !this.plan.routes.length) { this.fit(); return; }
-    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-    const include = p => { if (!p) return; x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); };
-    for (const r of this.plan.routes) for (const n of r.path) if (NODES[n]) include(NODES[n].at);
-    const start = this.M.locate(this.plan.startSpot); if (start) include([start.x, start.y]);
-    if (!(x0 < Infinity)) { this.fit(); return; }
-    const pad = 180, w = Math.max(180, x1 - x0 + pad * 2), h = Math.max(180, y1 - y0 + pad * 2);
-    const aw = Math.max(this.W * 0.35, this.W - this.padR - this.u * 12), ah = Math.max(1, this.H - this.u * 14);
-    const targetScale = Math.min(aw / w, ah / h);
-    this.zoom = clamp(targetScale / this.base, 1, 6);
-    this.cx = (x0 + x1) / 2 + this.padR / (2 * this.sc); this.cy = (y0 + y1) / 2;
-    this.clampView();
   }
   get sc() { return this.base * this.zoom; }
   toPx(x, y) { return [this.W / 2 + (x - this.cx) * this.sc, this.H / 2 - (y - this.cy) * this.sc]; }
@@ -382,11 +367,9 @@ class MapView {
       }
     }
     if (this.sel && this.sel.road) { const r = R[this.sel.road]; this.poly(g, r.geo.pts); g.strokeStyle = 'rgba(240,173,58,0.55)'; g.lineWidth = roadW * 2.2; g.stroke(); this.poly(g, r.geo.pts); g.strokeStyle = MAP_ROAD[r.kind][0]; g.lineWidth = fillW; g.stroke(); }
-    if (this.plan) this.drawPlan(g, roadW);
     g.setTransform(1, 0, 0, 1, 0, 0);
     this.labels(g);
     this.icons(g);
-    if (this.plan) this.drawPlanPins(g);
     this.chrome(g);
     const sn = this.snap || (this.snap = { cv: document.createElement('canvas') });
     if (sn.cv.width !== this.W || sn.cv.height !== this.H) { sn.cv.width = this.W; sn.cv.height = this.H; }
@@ -395,67 +378,11 @@ class MapView {
   // roads to light up: the drive so far (pause), or the way from the truck to the selected place
   highlight() {
     const h = this.here, G = this.hud.G;
-    if (this.plan) return null;
     if (h && h.legs) return h.legs.filter(l => l.kind === 'edge').map(l => [l.edge, 'rgba(240,173,58,0.42)']);
     const s = this.sel; if (!s || !s.place) return null;
     const p = this.M.places.find(q => q.id === s.place); if (!p || !p.node || NODES[p.node].kind !== 'yard' || p.node === G.loc) return null;
     const r = route(G.loc, p.node, null, k => G.secret(k)); this.selRoute = r;
     return r.edges.map(e => [e, 'rgba(110,170,80,0.5)']);
-  }
-  drawPlan(g, roadW) {
-    const routes = this.plan.routes, selected = this.plan.selected, order = routes.map((_, i) => i).filter(i => i !== selected).concat(selected);
-    for (const i of order) {
-      const active = i === selected, color = MAP_PLAN_COLORS[i % MAP_PLAN_COLORS.length];
-      g.save(); g.globalAlpha = active ? 0.98 : 0.58;
-      for (const id of routes[i].edges) {
-        const r = this.M.roads[id]; if (!r || !this.roadVisible(r)) continue;
-        this.poly(g, r.geo.pts); g.strokeStyle = 'rgba(31,28,24,0.88)'; g.lineWidth = roadW * (active ? 2.45 : 1.9); g.stroke();
-        this.poly(g, r.geo.pts); g.strokeStyle = color; g.lineWidth = roadW * (active ? 1.72 : 1.18); g.stroke();
-      }
-      g.restore();
-    }
-  }
-  drawPlanPins(g) {
-    const plan = this.plan, routes = plan.routes, u = this.u; this.planHits = [];
-    const pin = (x, y, label, color, route, active) => {
-      const r = u * (active ? 2.9 : 2.5), cy = y - u * 1.1;
-      g.save(); g.globalAlpha = active ? 1 : 0.86; g.shadowColor = 'rgba(20,16,12,0.48)'; g.shadowBlur = u * 1.2; g.shadowOffsetY = u * 0.6;
-      g.beginPath(); g.moveTo(x - r * 0.48, cy + r * 0.48); g.lineTo(x, y + u * 2.3); g.lineTo(x + r * 0.48, cy + r * 0.48); g.closePath(); g.fillStyle = color; g.fill();
-      g.beginPath(); g.arc(x, cy, r, 0, TAU); g.fillStyle = color; g.fill(); g.lineWidth = u * 0.45; g.strokeStyle = '#2a2520'; g.stroke();
-      g.beginPath(); g.arc(x, cy, r * 0.68, 0, TAU); g.fillStyle = '#f5efdf'; g.fill();
-      g.shadowColor = 'transparent'; g.fillStyle = '#2a2520'; g.font = '700 ' + (u * 2.7).toFixed(1) + 'px "Barlow Condensed",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(label), x, cy + u * 0.05);
-      g.restore();
-      if (route !== null) this.planHits.push({ x, y: cy, r: u * 5.3, route });
-    };
-    for (let i = 0; i < routes.length; i++) {
-      const r = routes[i], others = routes.filter((_, j) => j !== i), used = new Set(others.flatMap(q => q.edges));
-      let edge = r.edges.find(id => !used.has(id));
-      if (!edge) {
-        const at = r.edges.findIndex((id, k) => others.some(q => q.edges[k] !== id));
-        edge = r.edges[Math.max(0, at)];
-      }
-      if (edge && this.M.roads[edge]) {
-        const q = this.M.onRoad(edge, EDGES[edge].len * 0.5), [x, y] = this.toPx(q.x, q.y);
-        pin(x, y, i + 1, MAP_PLAN_COLORS[i % MAP_PLAN_COLORS.length], i, i === plan.selected);
-      }
-    }
-    const start = this.M.locate(plan.startSpot), dest = NODES[plan.to] && NODES[plan.to].at;
-    for (const [p, label, color] of [[start && [start.x, start.y], 'S', '#514b42'], [dest, 'D', '#c64d37']]) if (p) {
-      const [x, y] = this.toPx(p[0], p[1]);
-      g.beginPath(); g.arc(x, y, u * 2.7, 0, TAU); g.fillStyle = color; g.fill(); g.lineWidth = u * 0.45; g.strokeStyle = '#2a2520'; g.stroke();
-      g.fillStyle = '#fff8e8'; g.font = '700 ' + (u * 2.5).toFixed(1) + 'px "Barlow Condensed",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(label, x, y + u * 0.1);
-    }
-  }
-  planRouteAt(px, py) {
-    if (!this.plan) return null;
-    const [mx, my] = this.toMap(px, py), tol = this.u * 4.8 / this.sc;
-    let best = Infinity, index = null;
-    for (let i = 0; i < this.plan.routes.length; i++) for (const id of this.plan.routes[i].edges) {
-      const road = this.M.roads[id]; if (!road || !this.roadVisible(road)) continue;
-      const d = mapDistSeg(mx, my, road.geo.pts.filter((_, k) => k % 4 === 0)).d;
-      if (d < best - 1e-6 || (Math.abs(d - best) <= 1e-6 && i === this.plan.selected)) { best = d; index = i; }
-    }
-    return best <= tol ? index : null;
   }
   forestLayer(sc) {
     const W = this.W, H = this.H, M = this.M;
@@ -733,10 +660,6 @@ class MapView {
   }
   // what is under a tap
   pick(px, py) {
-    if (this.plan) {
-      for (const h of this.planHits) if (Math.hypot(px - h.x, py - h.y) < h.r) return { route: h.route };
-      const route = this.planRouteAt(px, py); if (route !== null) return { route };
-    }
     for (const h of this.hit) if (Math.hypot(px - h.x, py - h.y) < h.r) return { place: h.place };
     const [mx, my] = this.toMap(px, py), tol = this.u * 4 / this.sc;
     let best = null, bd = tol;
@@ -745,25 +668,6 @@ class MapView {
       const d = mapDistSeg(mx, my, r.geo.pts.filter((_, i) => i % 4 === 0)).d; if (d < bd) { bd = d; best = { road: id }; }
     }
     return best;
-  }
-  // The plan card stays open while the player compares options. Tapping a card, route line or numbered pin selects it.
-  planHTML() {
-    const plan = this.plan, G = this.hud.G, current = (WEATHER[G.weather] || WEATHER.clear).name;
-    const cards = plan.routes.map((r, i) => {
-      const via = r.path.slice(1, -1).filter(n => n !== plan.from).map(n => NODES[n].name).filter((n, k, all) => all.indexOf(n) === k).slice(0, 3);
-      const wx = r.weather, mins = Math.max(1, Math.round(r.etaSeconds / 60));
-      return '<button type="button" class="mroute' + (i === plan.selected ? ' on' : '') + '" data-route="' + i + '" style="--route-color:' + MAP_PLAN_COLORS[i % MAP_PLAN_COLORS.length] + '">' +
-        '<span class="mrhead"><b>' + (i === 0 ? 'Route {number} · shortest' : 'Route {number}').replace('{number}', i + 1) + '</b><em>' + km(r.d) + ' km</em></span>' +
-        (via.length ? '<span class="mvia">via ' + via.join(' → ') + '</span>' : '') +
-        '<span class="mrmeta">Approx. ' + mins + ' min · ' + km(r.d) + ' km</span>' +
-        '<span class="mrisk"><span>Cold (&lt;0 °C)</span><b>' + wx.cold + '%</b><span>Rain / sleet</span><b>' + wx.rain + '%</b></span>' +
-        '</button>';
-    }).join('');
-    const origin = plan.startSpot.edge ? 'From the ' + EDGES[plan.startSpot.edge].name : 'From ' + NODES[plan.from].name;
-    return '<div class="mplan-content"><h2>Plan to ' + NODES[plan.to].name + '</h2><div class="msub">' + origin + ' · Current weather: ' + current + '</div>' +
-      '<p class="mplan-help">Tap a colored route or its pin to choose it. Forecasts are estimates based on your current weather and estimated winter-road time.</p>' +
-      '<div class="mroute-list">' + cards + '</div></div>' +
-      '<div class="mgo"><button class="btn amber" id="mPlanStart">Start drive · Route {number}</button></div>'.replace('{number}', plan.selected + 1);
   }
   // ---------- info card ----------
   infoHTML(sel) {
