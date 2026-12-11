@@ -53,6 +53,16 @@ class CreateServerTests(unittest.TestCase):
         self.assertEqual((server.EDIT_DIR / 'create.css').read_text(), 'improved css')
         self.assertEqual(self.post('/api/apply', payload)[0], 409)
 
+    def test_chat_returns_text_and_history(self):
+        body = {'choices': [{'message': {'content': 'Ответ без HTML'}}]}
+        history = [{'role': 'user', 'content': 'Привет'}, {'role': 'assistant', 'content': 'Здравствуйте'}]
+        with patch.object(server, 'urlopen', return_value=io.BytesIO(json.dumps(body).encode())) as call:
+            status, result = self.post('/api/create', {'key': 'key', 'model': 'model', 'prompt': 'Объясни', 'action': 'chat', 'history': history})
+        self.assertEqual(status, 200)
+        self.assertEqual(result['text'], 'Ответ без HTML')
+        request = json.loads(call.call_args.args[0].data)
+        self.assertEqual(request['messages'][1:3], history)
+
     def test_rejects_unapproved_file(self):
         payload = {'token': 'x' * 32, 'changes': {'../bad': 'bad'}, 'hashes': {'../bad': 'x'}}
         self.assertEqual(self.post('/api/apply', payload)[0], 400)

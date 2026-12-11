@@ -16,8 +16,8 @@ const document = {
   querySelector(selector) { if (!elements.has(selector)) elements.set(selector, new Element()); return elements.get(selector); },
   createElement() { return new Element(); },
 };
-let resolveFetch;
-const fetch = () => new Promise(resolve => { resolveFetch = resolve; });
+let resolveFetch, lastPayload;
+const fetch = (_url, options) => { lastPayload = JSON.parse(options.body); return new Promise(resolve => { resolveFetch = resolve; }); };
 const context = vm.createContext({document, location:{hostname:'m98978672-boop.github.io'}, fetch, AbortController, setTimeout, clearTimeout, setInterval, clearInterval, Date, URL, Blob, confirm:()=>true, innerWidth:800, innerHeight:800});
 vm.runInContext(await readFile(new URL('../create.js', import.meta.url), 'utf8'), context);
 assert.equal(document.documentElement.dataset.theme, 'dark');
@@ -43,4 +43,17 @@ await second;
 assert.match(document.querySelector('#preview').srcdoc, /Готово/);
 assert.equal(status.textContent, '');
 assert.equal(send.disabled, false);
-console.log('create-ui: progress, errors, retry and preview OK');
+document.querySelector('#mode-chat').onclick();
+prompt.value = 'Объясни идею';
+const third = form.listeners.submit({preventDefault(){}});
+assert.equal(lastPayload.action, 'chat');
+resolveFetch({ok:true,status:200,json:async()=>({text:'Привет! Вот объяснение.'})});
+await third;
+assert.match(messages.children.at(-1).children.at(-1).textContent, /Вот объяснение/);
+assert.match(document.querySelector('#preview').srcdoc, /Готово/);
+prompt.value = 'Продолжи';
+const fourth = form.listeners.submit({preventDefault(){}});
+assert.equal(lastPayload.history.length, 2);
+resolveFetch({ok:true,status:200,json:async()=>({text:'Продолжение.'})});
+await fourth;
+console.log('create-ui: theme, progress, errors, chat and preview OK');
