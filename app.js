@@ -1,5 +1,6 @@
 /* MiniForge catalog, friend activity preview, game detail dialogs, and local play history. */
 const $ = (selector, root = document) => root.querySelector(selector);
+const t = (key, values) => window.MiniForgeLocale?.t(key, values) || key;
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[ch]));
 const state = { games: [], query: '', favorites: readSet('miniforge:favorites'), activeGame: null };
 let toastTimer;
@@ -12,8 +13,12 @@ function safeUrl(value) {
 }
 function byId(id) { return state.games.find(game => game.id === id); }
 function categoryName(game) {
-  const names = { multiplayer: 'МУЛЬТИПЛЕЕР', truck: 'СИМУЛЯТОР', racing: 'ГОНКИ', adventure: 'ПРИКЛЮЧЕНИЕ', arcade: 'АРКАДА' };
-  return names[game.genre] || 'БРАУЗЕРНАЯ ИГРА';
+  const keys = { multiplayer: 'category_multiplayer', truck: 'category_truck', racing: 'category_racing', adventure: 'category_adventure', arcade: 'category_arcade', sandbox: 'category_sandbox' };
+  return t(keys[game.genre] || 'category_game');
+}
+function gameDescription(game) {
+  const english = window.MiniForgeLocale?.getLanguage() === 'en';
+  return (english ? game.description_en : game.description) || game.description || t('description_missing');
 }
 function showToast(message) {
   const toast = $('#toast'); toast.textContent = message; toast.classList.add('visible');
@@ -30,19 +35,19 @@ async function loadCatalog() {
 }
 function renderGames() {
   const list = state.games.filter(game => {
-    const haystack = [game.title, game.description, game.genre, ...(game.tags || [])].join(' ').toLowerCase();
+    const haystack = [game.title, game.description, game.description_en, game.genre, ...(game.tags || [])].join(' ').toLowerCase();
     return !state.query || haystack.includes(state.query);
   });
   const track = $('#gameGrid'); track.innerHTML = list.map(game => {
     const cover = safeUrl(game.cover), title = esc(game.title), liked = state.favorites.has(game.id);
     return `<article class="game-card" data-game-card="${esc(game.id)}">
-      <button type="button" class="game-card-open" data-details="${esc(game.id)}" aria-label="Подробнее об игре ${title}">
+      <button type="button" class="game-card-open" data-details="${esc(game.id)}" aria-label="${esc(t('details_game', { title: game.title }))}">
         <span class="game-title">${title}</span>
         <span class="game-cover">${cover ? `<img src="${esc(cover)}" alt="Обложка ${title}" loading="lazy">` : '<span class="cover-placeholder">🎮</span>'}<span class="game-type">${categoryName(game)}</span></span>
-        <span class="game-summary">${esc(game.description || 'Открой новый игровой мир')}</span>
+        <span class="game-summary">${esc(gameDescription(game))}</span>
       </button>
-      <div class="game-actions"><span class="game-author-hint">${(game.authors || []).length ? `Автор: ${esc(game.authors[0])}` : 'Автор не указан'}</span><button type="button" class="game-play-small" data-play-game="${esc(game.id)}">▶ Играть</button></div>
-      <button type="button" class="favorite-button ${liked ? 'active' : ''}" data-fav="${esc(game.id)}" aria-label="${liked ? 'Убрать из избранного' : 'В избранное'}" aria-pressed="${liked}">${liked ? '♥' : '♡'}</button>
+      <div class="game-actions"><span class="game-author-hint">${(game.authors || []).length ? esc(t('author_prefix', { name: game.authors[0] })) : t('author_unknown')}</span><button type="button" class="game-play-small" data-play-game="${esc(game.id)}">${esc(t('play'))}</button></div>
+      <button type="button" class="favorite-button ${liked ? 'active' : ''}" data-fav="${esc(game.id)}" aria-label="${liked ? t('favorite_remove') : t('favorite_add')}" aria-pressed="${liked}">${liked ? '♥' : '♡'}</button>
     </article>`;
   }).join('');
   track.hidden = list.length === 0;
@@ -51,14 +56,15 @@ function renderGames() {
 }
 function formatDate(time) {
   const date = new Date(time || Date.now());
-  return `Недавно · ${date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}`;
+  const locale = window.MiniForgeLocale?.getLanguage() === 'en' ? 'en-US' : 'ru-RU';
+  return `${t('recently')} · ${date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}`;
 }
 function renderHistory() {
   const history = readHistory().filter(entry => byId(entry.id));
   const track = $('#recentTrack'), empty = $('#recentEmpty'), clear = $('#clearHistory');
   track.innerHTML = history.map(entry => {
     const game = byId(entry.id), cover = safeUrl(game.cover);
-    return `<button type="button" class="recent-card" data-play-game="${esc(game.id)}" aria-label="Продолжить ${esc(game.title)}">${cover ? `<img src="${esc(cover)}" alt="" loading="lazy">` : ''}<span class="recent-card-copy"><strong>${esc(game.title)}</strong><small>${formatDate(entry.playedAt)}</small></span><span class="recent-card-play">▶</span></button>`;
+    return `<button type="button" class="recent-card" data-play-game="${esc(game.id)}" aria-label="${esc(t('continue_game', { title: game.title }))}">${cover ? `<img src="${esc(cover)}" alt="" loading="lazy">` : ''}<span class="recent-card-copy"><strong>${esc(game.title)}</strong><small>${formatDate(entry.playedAt)}</small></span><span class="recent-card-play">▶</span></button>`;
   }).join('');
   track.hidden = history.length === 0;
   empty.hidden = history.length > 0;
@@ -75,20 +81,20 @@ function savePlay(game) {
 }
 function launchGame(id) {
   const game = byId(id), url = game && safeUrl(game.url);
-  if (!game || !url) { showToast('Ссылка на эту игру пока не настроена.'); return; }
+  if (!game || !url) { showToast(t('launch_unavailable')); return; }
   savePlay(game);
   const opened = window.open(url, '_blank');
-  if (!opened) showToast('Браузер заблокировал новую вкладку. Разреши всплывающие окна для MiniForge.');
-  else { opened.opener = null; showToast(`Открыл ${game.title} в новой вкладке. История обновлена; закрой вкладку игры, чтобы вернуться.`); }
+  if (!opened) showToast(t('popup_blocked'));
+  else { opened.opener = null; showToast(t('launch_success', { game: game.title })); }
 }
 function showGameDetails(id) {
   const game = byId(id); if (!game) return;
   $('#gameModalCover').src = safeUrl(game.cover) || '';
-  $('#gameModalCover').alt = `Обложка ${game.title}`;
-  $('#gameModalGenre').textContent = categoryName(game).replaceAll('МУЛЬТИПЛЕЕР','МУЛЬТИПЛЕЕР').toLocaleUpperCase('ru');
+  $('#gameModalCover').alt = t('details_game', { title: game.title });
+  $('#gameModalGenre').textContent = categoryName(game);
   $('#gameModalTitle').textContent = game.title;
-  $('#gameModalDescription').textContent = game.description || 'Описание пока не добавлено.';
-  const authors = Array.isArray(game.authors) && game.authors.length ? game.authors.join(', ') : 'Не указан в каталоге';
+  $('#gameModalDescription').textContent = gameDescription(game);
+  const authors = Array.isArray(game.authors) && game.authors.length ? game.authors.join(', ') : t('author_not_listed');
   $('#gameModalAuthors').textContent = authors;
   $('#gameModalSource').href = safeUrl(game.sourceUrl) || 'https://github.com/m98978672-boop/games';
   $('#gameModalPlay').dataset.playGame = game.id;
@@ -128,15 +134,27 @@ function updateVisitReturn() {
   const history = readHistory();
   const entry = history.find(item => item.id === active.id);
   if (entry) { entry.returnedAt = Date.now(); try { localStorage.setItem('miniforge:history', JSON.stringify(history)); } catch {} }
-  renderHistory(); showToast(`Ты вышел из ${game.title}. Запись в истории сохранена.`);
+  renderHistory(); showToast(t('game_returned', { game: game.title }));
 }
 
 $('#searchInput').addEventListener('input', event => { state.query = event.target.value.trim().toLowerCase(); renderGames(); });
 $('#resetFilters').addEventListener('click', () => { $('#searchInput').value = ''; state.query = ''; renderGames(); });
-$('#darkModeToggle').addEventListener('change', event => { document.body.classList.toggle('dark-mode', event.target.checked); try { localStorage.setItem('miniforge:dark-mode', String(event.target.checked)); } catch {} });
+const THEME_COLORS = { light: '#f4f5f7', dark: '#17191e', forest: '#152019', ocean: '#14212c' };
+function applyTheme(theme, persist = false) {
+  const allowed = Object.hasOwn(THEME_COLORS, theme) ? theme : 'light';
+  document.body.dataset.theme = allowed;
+  document.body.classList.toggle('dark-mode', allowed !== 'light');
+  const picker = $('#themeSelect'); if (picker) picker.value = allowed;
+  const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.content = THEME_COLORS[allowed];
+  if (persist) { try { localStorage.setItem('miniforge:theme', allowed); } catch {} }
+}
+let savedTheme = 'light';
+try { savedTheme = localStorage.getItem('miniforge:theme') || (localStorage.getItem('miniforge:dark-mode') === 'true' ? 'dark' : 'light'); } catch {}
+applyTheme(savedTheme);
+$('#themeSelect').addEventListener('change', event => applyTheme(event.target.value, true));
 $('#noticeToggle').addEventListener('change', event => { $('.notification-strip').hidden = !event.target.checked; if (!event.target.checked) toggleNotifications(false); });
-try { $('#darkModeToggle').checked = localStorage.getItem('miniforge:dark-mode') === 'true'; document.body.classList.toggle('dark-mode', $('#darkModeToggle').checked); } catch {}
-$('#clearHistory').addEventListener('click', () => { try { localStorage.removeItem('miniforge:history'); localStorage.removeItem('miniforge:active-play'); } catch {} renderHistory(); showToast('История игр очищена.'); });
+window.addEventListener('miniforge:localechange', () => { renderGames(); renderHistory(); });
+$('#clearHistory').addEventListener('click', () => { try { localStorage.removeItem('miniforge:history'); localStorage.removeItem('miniforge:active-play'); } catch {} renderHistory(); showToast(t('history_cleared')); });
 
 document.addEventListener('click', event => {
   const action = event.target.closest('[data-action]')?.dataset.action;
