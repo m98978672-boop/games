@@ -19,6 +19,7 @@ const PRECACHE = [
   './worlds/worlds.js',
   './ai-modeller/vendor/three.module.js',
   './assets/covers/miniforge-worlds.svg',
+  './shared/telegram-webapp.js',
   './site/site.css',
   './site/games-data.js',
   './site/game-antivirus.js',
@@ -28,6 +29,9 @@ const PRECACHE = [
   './site/community-games.js',
   './site/telegram-auth.js',
   './site/community-games.json',
+  './site/site.webmanifest',
+  './site/assets/icon.svg',
+  './opensearch.xml',
 ];
 const CACHEABLE_PATHS = new Set(PRECACHE.map(path => new URL(path, self.registration.scope).pathname));
 
