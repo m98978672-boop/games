@@ -310,6 +310,14 @@
     {
       "path": "worlds/index.html",
       "reason": "MiniForge Worlds (2026-12): 3D sandbox на Three.js из #991, не мигрирован на RatCore; исключён до отдельной миграции"
+    },
+    {
+      "path": "studio/index.html",
+      "reason": "Отдельный редактор MiniForge Studio, не игровой раздел RatCore"
+    },
+    {
+      "path": "playverse-studio/index.html",
+      "reason": "Отдельная браузерная PLAYVERSE Studio, не игровой раздел RatCore"
     }
   ],
   "engineCore": [
