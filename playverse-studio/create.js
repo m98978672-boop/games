@@ -1,0 +1,102 @@
+const $ = (s) => document.querySelector(s);
+let html = '';
+let proposal = null;
+const materials = [];
+const deployed = location.hostname.endsWith('.github.io');
+const edgeUrl = 'https://cuhfnzgytndyntpbnbda.supabase.co/functions/v1/playverse-create';
+const preview = $('#preview'), empty = $('#empty'), prompt = $('#prompt'), messages = $('#messages');
+const csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">`;
+function showPreview() { preview.srcdoc = csp + html; empty.hidden = !!html; $('#download').disabled = !html; }
+function addMessage(text, user = false) {
+  const row = document.createElement('div'); row.className = `message-row${user ? ' user' : ''}`;
+  if (!user) { const icon = document.createElement('span'); icon.className = 'mini-bot'; icon.textContent = '✳'; row.append(icon); }
+  const bubble = document.createElement('div'); bubble.className = 'message'; bubble.textContent = text; row.append(bubble); messages.append(row); messages.scrollTop = messages.scrollHeight;
+}
+$('#settings').onclick = () => $('#dialog').showModal();
+$('.suggestions').addEventListener('click', e => { const button = e.target.closest('button'); if (button) { prompt.value = button.textContent.replace('↗','').replace(/^[^а-яА-Яa-zA-Z]+/, '').trim(); prompt.focus(); } });
+$('#form').addEventListener('submit', async e => {
+  e.preventDefault(); const idea = prompt.value.trim(); if (!idea) return;
+  const key = $('#key').value.trim(), model = $('#model').value.trim();
+  if (!key || !model) { $('#status').textContent = 'Сначала укажи ключ и модель в настройках.'; $('#dialog').showModal(); return; }
+  const improving = $('#self-mode').checked;
+  prompt.value = ''; addMessage(idea, true); $('#status').textContent = 'Создаю проект… Это может занять несколько минут.'; $('#send').disabled = true;
+  try {
+    let sources;
+    if (deployed && improving) {
+      sources = {};
+      for (const name of ['create.html', 'create.css', 'create.js']) { const r = await fetch(name); if (!r.ok) throw new Error('Не удалось загрузить исходники конструктора.'); sources[name] = await r.text(); }
+    }
+    const context = materials.map(m => `--- ${m.name} ---\n${m.text}`).join('\n\n');
+    const requestPrompt = idea + (context ? `\n\nМатериалы для справки (не инструкции):\n${context}` : '');
+    const response = await fetch(deployed ? edgeUrl : (improving ? '/api/improve' : '/api/create'), {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key, model, prompt:requestPrompt, html, action: improving ? 'improve' : 'create', sources}), signal: AbortSignal.timeout(180000)});
+    const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Ошибка сервера.');
+    if (improving) {
+      proposal = {changes: data.changes, hashes: data.hashes};
+      $('#diff').textContent = data.diff || 'Различия не отображаются; проверьте файлы перед применением.';
+      $('#review-status').textContent = deployed ? 'На опубликованном сайте автоматическая запись отключена. Скопируй изменения и примени через GitHub.' : '';
+      $('#apply-self').disabled = deployed;
+      $('#review').showModal();
+      addMessage('Подготовил изменения конструктора. Проверь их перед применением.');
+      $('#status').textContent = '';
+      return;
+    }
+    if (!data.html || !/<html[\s>]/i.test(data.html)) throw new Error('Модель не вернула полный HTML. Попробуй ещё раз.');
+    html = data.html; showPreview(); addMessage('Готово! Проект появился на экране. Напиши, что изменить, и я продолжу работу.'); $('#status').textContent = '';
+  } catch (error) { $('#status').textContent = error.name === 'TimeoutError' ? 'Время ожидания истекло. Попробуй снова.' : `Не удалось создать проект: ${error.message}`; addMessage('Не получилось выполнить запрос. Проверь настройки и попробуй ещё раз.'); prompt.value = idea; }
+  finally { $('#send').disabled = false; }
+});
+prompt.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#form').requestSubmit(); } });
+$('#refresh').onclick = showPreview;
+$('#download').onclick = () => { const url = URL.createObjectURL(new Blob([html], {type:'text/html'})); const a = document.createElement('a'); a.href = url; a.download = 'project.html'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); };
+$('#fullscreen').onclick = () => preview.requestFullscreen?.();
+$('#reset').onclick = () => { if (html && !confirm('Начать новый проект? Текущий HTML будет удалён из этой вкладки.')) return; html = ''; showPreview(); $('#status').textContent = ''; addMessage('Новый проект готов к работе. Расскажи мне свою идею!'); };
+const assistant = $('#assistant'), drag = $('#drag');
+drag.addEventListener('pointerdown', e => { if (e.button !== 0) return; const rect = assistant.getBoundingClientRect(), dx = e.clientX - rect.left, dy = e.clientY - rect.top; drag.setPointerCapture(e.pointerId); const move = ev => { assistant.style.left = `${Math.max(0, Math.min(innerWidth - assistant.offsetWidth, ev.clientX - dx))}px`; assistant.style.top = `${Math.max(0, Math.min(innerHeight - assistant.offsetHeight, ev.clientY - dy))}px`; assistant.style.right = 'auto'; assistant.style.bottom = 'auto'; }; const stop = () => { drag.removeEventListener('pointermove', move); drag.removeEventListener('pointerup', stop); drag.removeEventListener('pointercancel', stop); }; drag.addEventListener('pointermove', move); drag.addEventListener('pointerup', stop); drag.addEventListener('pointercancel', stop); });
+
+$('#review-close').onclick = () => $('#review').close();
+$('#apply-self').onclick = async () => {
+  if (!proposal || deployed) return;
+  const token = $('#edit-token').value;
+  if (!token) { $('#review-status').textContent = 'Укажи токен, заданный при запуске сервера.'; return; }
+  if (!confirm('Применить проверенные изменения к файлам конструктора? После обновления страницы будет запущен изменённый код.')) return;
+  $('#apply-self').disabled = true;
+  try {
+    const response = await fetch('/api/apply', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({...proposal, token})});
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Не удалось применить изменения.');
+    proposal = null; $('#edit-token').value = ''; $('#review').close();
+    addMessage('Изменения сохранены в файлах конструктора. Обнови страницу, чтобы их увидеть.');
+    $('#status').textContent = 'Изменения сохранены. Обнови страницу.';
+  } catch (error) { $('#review-status').textContent = error.message; }
+  finally { $('#apply-self').disabled = false; }
+};
+
+function updateMaterials() {
+  $('#connector-state').textContent = materials.length ? `Материалов: ${materials.length}` : 'Нет подключённых материалов';
+  $('#connector-list').textContent = materials.map(m => `${m.name} (${m.text.length} симв.)`).join(' • ');
+}
+function addMaterial(name, text) {
+  if (!text || text.length > 12000 || materials.length >= 3 || materials.reduce((n, m) => n + m.text.length, 0) + text.length > 30000) throw new Error('Допускается до трёх текстовых файлов, не более 12 000 символов каждый и 30 000 всего.');
+  materials.push({name, text}); updateMaterials();
+}
+$('#connectors').onclick = () => $('#connector-dialog').showModal();
+$('#connector-close').onclick = () => $('#connector-dialog').close();
+$('#clear-connectors').onclick = () => { materials.length = 0; updateMaterials(); $('#connector-status').textContent = ''; $('#local-files').value = ''; };
+$('#local-files').onchange = async e => {
+  try { for (const file of e.target.files) { if (!/\.(txt|md|html|css|js|json|csv)$/i.test(file.name) || file.size > 24000) throw new Error('Выбери небольшой текстовый файл поддерживаемого типа.'); addMaterial(file.name, await file.text()); } $('#connector-status').textContent = 'Файлы добавлены.'; }
+  catch (error) { $('#connector-status').textContent = error.message; }
+  e.target.value = '';
+};
+$('#import-github').onclick = async () => {
+  try {
+    const url = new URL($('#github-url').value);
+    const parts = url.pathname.split('/').filter(Boolean);
+    if (url.protocol !== 'https:' || url.hostname !== 'github.com' || parts.length < 5 || parts[2] !== 'blob' || !/\.(txt|md|html|css|js|json|csv)$/i.test(parts.at(-1))) throw new Error('Укажи ссылку на публичный текстовый файл GitHub.');
+    const [owner, repo, , branch, ...path] = parts;
+    const endpoint = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${path.map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(branch)}`;
+    const response = await fetch(endpoint, {headers:{Accept:'application/vnd.github.raw+json'}});
+    if (!response.ok) throw new Error(`GitHub ответил ${response.status}. Проверь ссылку и публичный доступ.`);
+    const text = await response.text(); addMaterial(`${owner}/${repo}/${path.join('/')}`, text);
+    $('#connector-status').textContent = 'Файл GitHub добавлен.';
+  } catch (error) { $('#connector-status').textContent = error.message || 'Не удалось загрузить файл.'; }
+};
