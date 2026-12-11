@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 
-const [html, source, css] = await Promise.all([
+const [html, source, css, app] = await Promise.all([
   readFile(new URL('../index.html', import.meta.url), 'utf8'),
   readFile(new URL('../i18n.js', import.meta.url), 'utf8'),
   readFile(new URL('../styles.css', import.meta.url), 'utf8'),
+  readFile(new URL('../app.js', import.meta.url), 'utf8'),
 ]);
 const translated = [...html.matchAll(/data-i18n="([^"]+)"/g)].map(([, key]) => ({ dataset: { i18n: key }, textContent: '' }));
 const placeholders = [...html.matchAll(/data-i18n-placeholder="([^"]+)"/g)].map(([, key]) => ({ dataset: { i18nPlaceholder: key }, placeholder: '' }));
@@ -46,4 +47,9 @@ assert.match(css, /\.friend-tile\{[^}]*min-height:76px/);
 assert.match(css, /\.friend-tile\{flex-basis:96px;min-height:69px;max-height:69px/);
 assert.match(css, /body\[data-theme="forest"\]/);
 assert.match(css, /body\[data-theme="ocean"\]/);
-console.log('MiniForge portal UI: RU/EN localization, preference persistence, theme selectors, and compact friends strip passed.');
+assert.match(app, /import\('\.\/presence\.js'\)/, 'community module should be loaded on demand');
+assert.match(app, /new IntersectionObserver/);
+assert.match(app, /decoding="async" fetchpriority="low"/);
+assert.doesNotMatch(html, /type="module" src="presence\.js"/, 'do not load the presence module before it is needed');
+assert.match(css, /content-visibility:auto/);
+console.log('MiniForge portal UI: RU/EN localization, theme preferences, compact friends strip, and deferred community assets passed.');

@@ -71,3 +71,6 @@ body[data-theme="ocean"] .game-facts a,body[data-theme="ocean"] .modal-eyebrow{c
   .friend-empty small{font-size:6px}
   .setting-row select{width:42%}
 }
+
+/* Skip rendering off-screen shelves until the user approaches them. */
+.games-panel,.recent-panel{content-visibility:auto;contain-intrinsic-size:auto 320px}
