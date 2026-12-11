@@ -8,6 +8,7 @@ const { webcrypto } = require('node:crypto');
 
 const root = path.join(__dirname, '..');
 const source = fs.readFileSync(path.join(root, 'public/realtime-room.js'), 'utf8');
+assert.match(source, /const RECONNECT_GRACE_MS = 120_000/, 'a mobile background pause should not permanently close the room after a brief timeout');
 const hub = { topics: new Map() };
 const copy = (value) => JSON.parse(JSON.stringify(value));
 
@@ -35,6 +36,14 @@ class FakeChannel {
     callback('SUBSCRIBED');
     this.notifyTopic();
     return this;
+  }
+  emitStatus(status, error) {
+    if (status === 'CLOSED') {
+      this.subscribed = false;
+      hub.topics.get(this.topic)?.delete(this);
+      this.notifyTopic();
+    }
+    this.statusCallback?.(status, error);
   }
   presenceState() {
     const state = {};
@@ -132,9 +141,19 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   assert.equal(constructed[0].channels[0].options.config.private, false,
     'the browser room must not require a privileged database credential');
 
-  let updatesA = 0, updatesB = 0;
-  roomA.onPeers(({ peers }) => { updatesA++; assert.ok(Array.isArray(peers)); }, () => assert.fail('page A should stay connected'));
+  let updatesA = 0, updatesB = 0, errorsA = 0;
+  const statusesA = [];
+  roomA.onPeers(({ peers }) => { updatesA++; assert.ok(Array.isArray(peers)); }, () => { errorsA++; }, (status) => statusesA.push(status));
   roomB.onPeers(({ peers }) => { updatesB++; assert.ok(Array.isArray(peers)); }, () => assert.fail('page B should stay connected'));
+  await wait(0);
+  assert.equal(statusesA.at(-1), 'connected', 'the transport should report its initial ready state');
+  const firstChannelA = constructed[0].channels[0];
+  firstChannelA.emitStatus('CHANNEL_ERROR', new Error('short network pause'));
+  assert.equal(statusesA.at(-1), 'reconnecting', 'a transient room disconnect should surface a nonfatal reconnect status');
+  firstChannelA.emitStatus('SUBSCRIBED');
+  await wait(20);
+  assert.equal(statusesA.at(-1), 'connected', 'a recovered Realtime channel should clear reconnect status');
+  assert.equal(errorsA, 0, 'a recovered transport must not close the game room');
   await Promise.all([
     roomA.presence({ n: 'Alice', l: { n: 'Alice', z: 1 } }),
     roomB.presence({ n: 'Bob', l: { n: 'Bob', z: 1 } }),
@@ -156,6 +175,15 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   assert.equal(hostedAlice.presence.l.n, 'Alice', 'partial updates must preserve the player lobby presence');
   assert.ok(hostedAlice.updatedAt > 0, 'host heartbeat timestamps should support stale-host election');
 
+  firstChannelA.emitStatus('CLOSED', new Error('server closed the channel'));
+  assert.equal(statusesA.at(-1), 'reconnecting', 'a server-closed channel should enter recovery instead of showing a blocking disconnect');
+  await wait(1150);
+  assert.equal(constructed[0].channels.length, 2, 'a closed channel should be replaced on the existing client');
+  assert.equal(statusesA.at(-1), 'connected', 'the replacement channel should restore the same room session');
+  await wait(140);
+  assert.ok(roomB.peers().some((peer) => peer.name === 'Alice'), 'a replacement channel should republish the existing player presence');
+  assert.equal(errorsA, 0, 'a channel replacement should not require a page reload');
+
   await roomA.leave();
   await wait(10);
   assert.equal(roomB.peers().some((peer) => peer.name === 'Alice'), false,
@@ -167,7 +195,7 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const wssPage = makePage('https://pages.example', { CC_GAME_SERVER_URL: 'wss://game.example/' });
   assert.equal(wssPage.claude, undefined, 'an explicitly configured Node authority must bypass the browser relay');
 
-  console.log('RoxTown shared Realtime room tests passed (cross-origin roster, lobby presence, host snapshots, leave and Node precedence).');
+  console.log('RoxTown shared Realtime room tests passed (cross-origin roster, reconnect recovery, host snapshots, leave and Node precedence).');
 })().catch((error) => {
   console.error(error.stack || error);
   process.exitCode = 1;
