@@ -12,11 +12,12 @@
 - **`tools/`** — общие инструменты (bughunt, torrent-каталог как программа, antiblock-тесты).
 - **`assets-vault/`**, **`docs/`**, **`deliverables/`** — реестр ассетов и документация.
 - **`ai-modeller/`**, **`mesh-studio/`** — редактор моделей и ИИ-моделер.
+- **`playverse-studio/`** — браузерный 2D/3D-редактор сцен на PlayCanvas; безопасные команды, локальные проекты и Play-тест.
 - **`antiblock/`**, **`vpn/`**, **`bridge/`**, **`cloud-play/`**, **`ratmes/`**, **`route-engine/`**, **`folder-os/`** — программы.
-- **`index.html` / `app.js` / `games.json`** — новая пустая витрина **GAMES·HUB** (каталог пуст до отдельного решения владельца о переезде игр из архива-тега).
+- **`index.html` / `app.js` / `games.json`** — витрина **GAMES·HUB** с локальным каталогом игр и ссылкой на PLAYVERSE Studio. Старые игры из архивного тега не добавлять без отдельного решения владельца.
 
 ## Правила
 
 1. Игры и старую витрину не восстанавливать без явного решения владельца: они живут в теге `archive/full-games-2026-12-10`.
-2. CI: `.github/workflows/validate.yml` = валидация AI/программ/RatCore. Игровые workflows удалены вместе с играми.
+2. CI: `.github/workflows/validate.yml` = валидация AI/программ/RatCore; `.github/workflows/playverse-studio.yml` = сборка и проверки браузерной Studio. Старые игровые workflows из архива не восстанавливать.
 3. Перенос игры = отдельная задача: checkout из тега → файлы игры в репозиторий → запись в `games.json` → проверка витрины.

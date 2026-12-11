@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#11151c">
+  <meta name="description" content="PLAYVERSE Studio — браузерная студия для создания 2D- и 3D-миров.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+  <title>PLAYVERSE Studio — создание миров</title>
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <link rel="stylesheet" href="studio.css">
+  <script type="module" src="app.bundle.js"></script>
+</head>
+<body>
+  <div class="studio-shell">
+    <header class="topbar">
+      <a class="brand" href="../index.html" aria-label="Вернуться в PLAYVERSE">
+        <span class="brand-mark" aria-hidden="true">▶</span>
+        <span class="brand-word">PLAYVERSE <b>STUDIO</b></span>
+      </a>
+      <span class="top-divider" aria-hidden="true"></span>
+      <label class="project-title-wrap" for="project-name">
+        <span class="sr-only">Название проекта</span>
+        <input id="project-name" class="project-title" value="Новый мир" maxlength="60" spellcheck="false" aria-label="Название проекта">
+        <span class="save-state" id="save-state">Сохранено локально</span>
+      </label>
+      <div class="top-actions" role="toolbar" aria-label="Проект и история">
+        <button class="icon-button" id="new-project" type="button" title="Новый проект" aria-label="Новый проект">＋</button>
+        <button class="icon-button" id="open-project-button" type="button" title="Открыть JSON-проект" aria-label="Открыть JSON-проект">↥</button>
+        <input id="open-project" type="file" accept=".json,application/json" hidden>
+        <button class="icon-button" id="save-project" type="button" title="Скачать проект JSON" aria-label="Скачать проект">↓</button>
+        <a class="icon-button" href="agent.html" title="Найти игру на GitHub и открыть AI-агента" aria-label="AI-агент по GitHub">✦</a>
+        <span class="toolbar-divider" aria-hidden="true"></span>
+        <button class="icon-button" id="undo" type="button" title="Отменить (Ctrl+Z)" aria-label="Отменить" disabled>↶</button>
+        <button class="icon-button" id="redo" type="button" title="Повторить (Ctrl+Shift+Z)" aria-label="Повторить" disabled>↷</button>
+      </div>
+      <div class="run-actions">
+        <div class="mode-switch" role="group" aria-label="Режим сцены">
+          <button id="mode-3d" type="button" aria-pressed="true">3D</button>
+          <button id="mode-2d" type="button" aria-pressed="false">2D</button>
+        </div>
+        <button class="play-button" id="play-toggle" type="button" aria-pressed="false"><span class="play-glyph">▶</span><span id="play-label">Играть</span></button>
+      </div>
+    </header>
+
+    <main class="studio-layout">
+      <aside class="left-dock" aria-label="Инструменты">
+        <div class="dock-tabs" role="tablist" aria-label="Панели редактора">
+          <button class="dock-tab is-active" type="button" data-panel="create" role="tab" aria-selected="true">Создать</button>
+          <button class="dock-tab" type="button" data-panel="bots" role="tab" aria-selected="false">Боты</button>
+          <button class="dock-tab" type="button" data-panel="script" role="tab" aria-selected="false">Скрипт</button>
+          <button class="dock-tab" type="button" data-panel="assets" role="tab" aria-selected="false">Объекты</button>
+        </div>
+
+        <section class="dock-panel is-active" id="panel-create" data-panel-content="create" role="tabpanel">
+          <div class="panel-heading">
+            <span class="eyebrow">СТАРТ СЦЕНЫ</span>
+            <h2>Добавить объект</h2>
+            <p>Создай основу мира или добавь деталь из библиотеки.</p>
+          </div>
+          <div class="create-group">
+            <h3>3D-объекты</h3>
+            <div class="asset-grid" role="group" aria-label="Создать 3D-объект">
+              <button class="asset-tile" type="button" data-object-type="box"><span class="tile-icon cube">▰</span><b>Блок</b><small>Куб</small></button>
+              <button class="asset-tile" type="button" data-object-type="sphere"><span class="tile-icon sphere">●</span><b>Сфера</b><small>Шар</small></button>
+              <button class="asset-tile" type="button" data-object-type="cylinder"><span class="tile-icon cylinder">▤</span><b>Цилиндр</b><small>Опора</small></button>
+              <button class="asset-tile" type="button" data-object-type="cone"><span class="tile-icon cone">▲</span><b>Конус</b><small>Маркер</small></button>
+              <button class="asset-tile" type="button" data-object-type="capsule"><span class="tile-icon capsule">⬭</span><b>Капсула</b><small>Персонаж</small></button>
+              <button class="asset-tile" type="button" data-object-type="plane"><span class="tile-icon plane">▱</span><b>Плоскость</b><small>Поверхность</small></button>
+              <button class="asset-tile" type="button" data-object-type="wedge"><span class="tile-icon wedge-icon">◢</span><b>Скос</b><small>Wedge</small></button>
+              <button class="asset-tile" type="button" data-object-type="truss"><span class="tile-icon truss-icon">▦</span><b>Ферма</b><small>Truss</small></button>
+            </div>
+            <button class="wide-create npc-create" type="button" data-object-type="bot"><span class="wide-create-icon bot-icon">◎</span><span><b>NPC с алгоритмом</b><small>Управляемый бот-противник или помощник</small></span><span class="wide-arrow">＋</span></button>
+          </div>
+          <div class="create-group">
+            <h3>2D-объекты</h3>
+            <button class="wide-create" type="button" data-object-type="sprite"><span class="wide-create-icon">▧</span><span><b>Цветная карточка</b><small>Плоский спрайт на сцене</small></span><span class="wide-arrow">＋</span></button>
+          </div>
+          <div class="create-group">
+            <h3>Инструмент трансформации</h3>
+            <div class="tool-grid" role="group" aria-label="Инструмент трансформации">
+              <button class="tool-button is-active" type="button" data-tool="select" aria-pressed="true"><span>↖</span>Выбрать</button>
+              <button class="tool-button" type="button" data-tool="move" aria-pressed="false"><span>✥</span>Двигать</button>
+              <button class="tool-button" type="button" data-tool="rotate" aria-pressed="false"><span>⟳</span>Крутить</button>
+              <button class="tool-button" type="button" data-tool="scale" aria-pressed="false"><span>⤢</span>Масштаб</button>
+            </div>
+            <p class="microcopy">Q — выбор · W — перемещение · E — поворот · R — размер. Перетаскивай с правой кнопкой, чтобы вращать камеру.</p>
+            <div class="snap-controls">
+              <label class="snap-toggle"><input id="snap-enabled" type="checkbox" checked><span class="toggle-ui"></span><span>Привязка к сетке</span></label>
+              <label>Шаг перемещения <span>stud</span><input id="snap-move" type="number" min="0.1" max="20" step="0.1" value="1"></label>
+              <label>Угол поворота <span>°</span><input id="snap-rotate" type="number" min="1" max="90" step="1" value="15"></label>
+              <label>Шаг масштаба <span>stud</span><input id="snap-scale" type="number" min="0.01" max="5" step="0.05" value="0.25"></label>
+            </div>
+          </div>
+          <div class="dock-spacer"></div>
+          <div class="security-card">
+            <div class="security-icon">✓</div>
+            <div><b>Безопасный режим скриптов</b><small>Код запускается только через разрешённые команды.</small></div>
+          </div>
+        </section>
+
+        <section class="dock-panel bot-panel" id="panel-bots" data-panel-content="bots" role="tabpanel" hidden>
+          <div class="panel-heading">
+            <span class="eyebrow">NPC BEHAVIOR LAB</span>
+            <h2>Алгоритм бота</h2>
+            <p>Собирай правила сверху вниз. Первое подходящее условие задаёт действие — без выполнения произвольного кода.</p>
+          </div>
+          <div id="bot-empty" class="bot-empty">
+            <span class="bot-empty-icon">◎</span>
+            <b>Выбери NPC на сцене</b>
+            <small>Добавь бота, чтобы настроить зрение, скорость и порядок правил.</small>
+            <button class="small-button primary-small" id="create-bot" type="button">＋ Создать NPC</button>
+          </div>
+          <div id="bot-controls" hidden>
+            <div class="bot-target"><span class="bot-target-dot"></span><span id="bot-target-name">NPC</span><span class="bot-active-label">АКТИВЕН В PLAY</span></div>
+            <label class="bot-slider"><span>Скорость <b id="bot-speed-value">3</b></span><input id="bot-speed" type="range" min="0.1" max="20" step="0.1"></label>
+            <label class="bot-slider"><span>Радиус зрения <b id="bot-view-value">12</b> stud</span><input id="bot-view" type="range" min="1" max="100" step="1"></label>
+            <label class="bot-slider"><span>Радиус патруля <b id="bot-radius-value">6</b> stud</span><input id="bot-radius" type="range" min="0.5" max="100" step="0.5"></label>
+            <label class="bot-slider"><span>Частота решения <b id="bot-rate-value">10</b> Гц</span><input id="bot-rate" type="range" min="1" max="30" step="1"></label>
+            <label class="bot-slider"><span>Задержка реакции <b id="bot-delay-value">0.25</b> сек</span><input id="bot-delay" type="range" min="0" max="3" step="0.05"></label>
+            <div class="algorithm-heading"><div><b>Правила поведения</b><small>Сверху — самый высокий приоритет</small></div><span id="bot-rule-count">0/8</span></div>
+            <div class="bot-rules" id="bot-rules"></div>
+            <button class="small-button add-rule-button" id="add-bot-rule" type="button">＋ Добавить правило</button>
+            <div class="bot-runtime-status" id="bot-runtime-status" role="status" aria-live="polite">Настройка применяется при следующем запуске теста.</div>
+          </div>
+          <div class="security-notice bot-security"><b>Ограниченный AI</b><p>Бот использует только проверенные условия и действия. Никаких сетевых запросов, eval, загрузки кода или скрытых скриптов.</p></div>
+        </section>
+
+        <section class="dock-panel script-panel" id="panel-script" data-panel-content="script" role="tabpanel" hidden>
+          <div class="panel-heading">
+            <span class="eyebrow">ЛОГИКА МИРА</span>
+            <h2>Безопасный скрипт</h2>
+            <p>Мини-язык команд: без JavaScript, сети, файлов и доступа к браузеру.</p>
+          </div>
+          <label class="script-label" for="script-source">Скрипт выбранного объекта</label>
+          <textarea id="script-source" spellcheck="false" autocomplete="off" autocapitalize="off" maxlength="12000" aria-describedby="script-help"># Команды применятся при нажатии «Играть»
+rotate("Baseplate", 0, 0, 0)
+spin("Куб", 0, 45, 0)
+color("Куб", "#8cd6ff")</textarea>
+          <div class="script-actions">
+            <button class="small-button" id="scan-script" type="button">Проверить скрипт</button>
+            <button class="small-button primary-small" id="apply-script" type="button">Сохранить</button>
+          </div>
+          <div class="scan-result" id="scan-result" data-state="idle" role="status" aria-live="polite">
+            <span class="scan-dot"></span><span id="scan-message">Проверка запускается перед каждым Play.</span>
+          </div>
+          <div class="script-help" id="script-help">
+            <b>Разрешённые команды</b>
+            <code>move("Имя", x, y, z)</code>
+            <code>rotate("Имя", x, y, z)</code>
+            <code>scale("Имя", размер)</code>
+            <code>color("Имя", "#RRGGBB")</code>
+            <code>spin("Имя", x, y, z)</code>
+            <code>log("сообщение")</code>
+          </div>
+          <div class="security-notice"><b>Фильтр подозрительных строк</b><p>Блокируются eval/Function, импорты, сеть, DOM, хранилища и неизвестные команды. Произвольный JavaScript не исполняется. Это защита скриптового песочника, а не антивирус для всего устройства.</p></div>
+        </section>
+
+        <section class="dock-panel" id="panel-assets" data-panel-content="assets" role="tabpanel" hidden>
+          <div class="panel-heading">
+            <span class="eyebrow">БИБЛИОТЕКА СЦЕНЫ</span>
+            <h2>Объекты проекта</h2>
+            <p>Быстро добавляй части сцены. Выбери объект здесь или в дереве справа.</p>
+          </div>
+          <div class="assets-summary" id="assets-summary"></div>
+          <button class="wide-create" type="button" data-object-type="player"><span class="wide-create-icon player-icon">●</span><span><b>Точка появления</b><small>Капсула игрока для теста WASD</small></span><span class="wide-arrow">＋</span></button>
+          <div class="library-note"><b>Как сохранить</b><p>«Скачать проект» создаёт JSON со сценой и безопасными скриптами. Бинарные модели и сетевые ассеты не запускаются автоматически.</p></div>
+          <div class="dock-spacer"></div>
+          <button class="danger-outline" id="clear-scene" type="button">Очистить сцену</button>
+        </section>
+      </aside>
+
+      <section class="viewport-area" aria-label="Редактор сцены">
+        <div class="viewport-toolbar">
+          <div class="viewport-label"><span class="live-indicator"></span><span id="viewport-mode-label">3D · РЕДАКТОР</span></div>
+          <div class="viewport-tools" role="group" aria-label="Управление камерой">
+            <button type="button" id="camera-home" title="Сбросить камеру">⌂</button>
+            <button type="button" id="camera-grid" aria-pressed="true" title="Показать или скрыть сетку">▦</button>
+            <button type="button" id="camera-focus" title="Сфокусироваться на выборе">◎</button>
+          </div>
+        </div>
+        <div class="canvas-wrap" id="canvas-wrap">
+          <canvas id="world-canvas" tabindex="0" aria-label="Сцена. Правая кнопка мыши или Alt плюс перетаскивание вращает камеру; колесо меняет масштаб."></canvas>
+          <div class="viewport-badges">
+            <span class="axis-badge"><i class="axis-x"></i>X</span><span class="axis-badge"><i class="axis-y"></i>Y</span><span class="axis-badge"><i class="axis-z"></i>Z</span>
+          </div>
+          <div class="canvas-empty" id="canvas-error" hidden><b>Не удалось запустить 3D-движок</b><span id="canvas-error-message">Проверь WebGL 2 и перезагрузи страницу. Проект можно сохранить в JSON.</span></div>
+          <div class="play-overlay" id="play-overlay" hidden><span class="playing-pill"><i></i> ТЕСТ МИРА</span><span>W A S D — двигаться · Пробел — прыжок · Esc — остановить</span></div>
+          <div class="canvas-coordinates" id="selection-hint">Выбери объект в сцене или в дереве</div>
+        </div>
+        <div class="viewport-footer">
+          <span id="engine-backend">Запуск PlayCanvas…</span>
+          <span class="footer-separator"></span>
+          <span id="scene-fps">60 FPS</span>
+          <span class="footer-separator"></span>
+          <span id="scene-object-count">0 объектов</span>
+          <span class="footer-spacer"></span>
+          <span class="safe-badge"><i>✓</i> SCRIPT GUARD</span>
+        </div>
+      </section>
+
+      <aside class="right-dock" aria-label="Сцена и свойства">
+        <section class="hierarchy-panel">
+          <div class="section-title-row"><div><span class="eyebrow">ИЕРАРХИЯ</span><h2>Сцена <span class="count-pill" id="hierarchy-count">0</span></h2></div><div class="hierarchy-actions"><button class="icon-button compact-icon" id="duplicate-object" type="button" title="Дублировать выбранный объект">⧉</button><button class="icon-button compact-icon delete-icon" id="delete-selected" type="button" title="Удалить выбранный объект">×</button><button class="icon-button compact-icon" id="add-object-menu" type="button" title="Добавить объект">＋</button></div></div>
+          <label class="tree-search"><span>⌕</span><input id="tree-filter" type="search" placeholder="Найти объект" autocomplete="off"></label>
+          <ul class="object-tree" id="object-tree" aria-label="Объекты сцены"></ul>
+        </section>
+        <section class="inspector-panel">
+          <div class="section-title-row"><div><span class="eyebrow">СВОЙСТВА</span><h2>Инспектор</h2></div><span class="inspector-kind" id="inspector-kind">—</span></div>
+          <div class="inspector-empty" id="inspector-empty"><span>◇</span><p>Выбери объект, чтобы редактировать его свойства.</p></div>
+          <form class="inspector-form" id="inspector-form" hidden autocomplete="off">
+            <label class="property-field"><span>Имя объекта</span><input id="prop-name" type="text" maxlength="60"></label>
+            <div class="property-section">
+              <div class="property-title"><b>Положение</b><span>XYZ</span></div>
+              <div class="vector-fields"><label><i class="axis-x">X</i><input id="pos-x" type="number" step="0.1"></label><label><i class="axis-y">Y</i><input id="pos-y" type="number" step="0.1"></label><label><i class="axis-z">Z</i><input id="pos-z" type="number" step="0.1"></label></div>
+            </div>
+            <div class="property-section">
+              <div class="property-title"><b>Поворот</b><span>градусы</span></div>
+              <div class="vector-fields"><label><i class="axis-x">X</i><input id="rot-x" type="number" step="1"></label><label><i class="axis-y">Y</i><input id="rot-y" type="number" step="1"></label><label><i class="axis-z">Z</i><input id="rot-z" type="number" step="1"></label></div>
+            </div>
+            <div class="property-section">
+              <div class="property-title"><b>Размер</b><span>XYZ</span></div>
+              <div class="vector-fields"><label><i class="axis-x">X</i><input id="scale-x" type="number" min="0.01" step="0.1"></label><label><i class="axis-y">Y</i><input id="scale-y" type="number" min="0.01" step="0.1"></label><label><i class="axis-z">Z</i><input id="scale-z" type="number" min="0.01" step="0.1"></label></div>
+            </div>
+            <div class="property-section material-row">
+              <label class="property-field"><span>Цвет материала</span><div class="color-control"><input id="prop-color" type="color" value="#8cd6ff"><code id="color-value">#8CD6FF</code></div></label>
+              <label class="visibility-toggle"><input id="prop-visible" type="checkbox" checked><span class="toggle-ui"></span><span>Видимый</span></label>
+            </div>
+            <div class="property-section surface-section">
+              <label class="property-field"><span>Материал детали</span><select id="prop-surface"><option value="plastic">Пластик</option><option value="metal">Металл</option><option value="neon">Неон</option><option value="glass">Стекло</option></select></label>
+              <div class="surface-values"><label>Прозрачность<input id="prop-transparency" type="number" min="0" max="1" step="0.05"></label><label>Отражение<input id="prop-reflectance" type="number" min="0" max="1" step="0.05"></label></div>
+            </div>
+            <div class="property-section role-section">
+              <label class="property-field"><span>Роль объекта</span><select id="prop-role"><option value="object">Обычный объект</option><option value="player">Игрок для теста</option><option value="bot">NPC-бот</option><option value="ground">Основание</option></select></label>
+            </div>
+          </form>
+        </section>
+      </aside>
+    </main>
+
+    <footer class="statusbar">
+      <span class="status-dot"></span><span id="status-message" role="status" aria-live="polite">Готово. Сцена сохранена в этом браузере.</span>
+      <span class="status-spacer"></span><span class="shortcut">Ctrl+S скачать</span><span class="shortcut">Ctrl+D дублировать</span><span class="shortcut">Ctrl+Z отменить</span><span class="shortcut">Del удалить</span>
+    </footer>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

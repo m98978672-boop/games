@@ -4,3 +4,6 @@
 qwen-home/talk/dialogue.md merge=union
 qwen-home/memory/search-log.md merge=union
 qwen-home/memory/learning-log.md merge=union
+
+# PlayCanvas embeds shader source in the generated bundle; preserve its whitespace.
+playverse-studio/app.bundle.js whitespace=-blank-at-eol

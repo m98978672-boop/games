@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#11151c">
+  <meta name="description" content="Собери ссылку, которая создаёт игровой промт по публичному GitHub-репозиторию.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+  <title>GitHub → игровой промт · PLAYVERSE Studio</title>
+  <link rel="stylesheet" href="prompt-link.css">
+  <script type="module" src="prompt-link.js"></script>
+</head>
+<body>
+  <main class="prompt-shell">
+    <header class="topline">
+      <a class="back-link" href="index.html">← <span>В Studio</span></a>
+      <a class="wordmark" href="../index.html"><span>▶</span> PLAYVERSE <b>STUDIO</b></a>
+      <span class="badge">GITHUB PROMPT BUILDER</span>
+    </header>
+    <section class="intro">
+      <div class="eyebrow">ПОДЕЛИСЬ ИДЕЕЙ · НЕ КОДОМ</div>
+      <h1>GitHub → <em>игровой промт</em></h1>
+      <p>Укажи публичный репозиторий и идею. Сервис соберёт текст промта и ссылку: получатель откроет эту страницу с уже заполненными полями.</p>
+    </section>
+    <section class="builder-grid">
+      <form class="card input-card" id="prompt-form">
+        <div class="card-heading"><span>01</span><div><b>Источник и идея</b><small>Ссылка на публичный GitHub-репозиторий</small></div></div>
+        <label class="field"><span>GitHub repository URL</span><input id="repo-url" type="url" placeholder="https://github.com/owner/repository" autocomplete="url" required></label>
+        <label class="field"><span>Название моего проекта</span><input id="project-name" type="text" maxlength="80" value="PLAYVERSE Studio" autocomplete="off"></label>
+        <label class="field"><span>Какую игру создать?</span><textarea id="game-idea" rows="4" maxlength="1000" placeholder="Например: кооперативная игра про исследование затерянного города…"></textarea></label>
+        <button class="primary-button" id="generate-button" type="submit">Собрать промт и ссылку <span>→</span></button>
+        <p class="fine-print">Никакие файлы не запускаются и не клонируются. Ссылка содержит только URL репозитория, название проекта и твою идею.</p>
+      </form>
+      <section class="card output-card" aria-label="Результаты генерации">
+        <div class="card-heading"><span>02</span><div><b>Готово к отправке</b><small>Промт можно скопировать, ссылку — отправить человеку</small></div></div>
+        <label class="field output-field"><span>Игровой промт</span><textarea id="prompt-output" rows="13" readonly placeholder="Заполни источник и идею, затем собери промт."></textarea></label>
+        <button class="secondary-button" id="copy-prompt" type="button" disabled>Копировать промт</button>
+        <label class="field output-field share-field"><span>Ссылка для приглашения</span><input id="share-url" type="url" readonly placeholder="Появится после генерации"></label>
+        <button class="secondary-button" id="copy-link" type="button" disabled>Копировать ссылку</button>
+        <div class="notice" id="notice" role="status" aria-live="polite">Промт описывает репозиторий как источник для изучения. Проверь лицензию GitHub-проекта до использования его кода или ассетов.</div>
+      </section>
+    </section>
+    <footer><span>PLAYVERSE STUDIO</span><span>Ссылка формирует промт, но не загружает репозиторий.</span><a href="../index.html">На главную ↗</a></footer>
+  </main>
+</body>
+</html>

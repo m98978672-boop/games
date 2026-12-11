@@ -1,0 +1,33 @@
+#!/usr/bin/env python3
+"""Minimal same-origin preview server; opens the Studio at the preview root."""
+
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+import os
+
+REPOSITORY_ROOT = Path(__file__).resolve().parent.parent
+PORT = int(os.environ.get("PORT", "4173"))
+
+
+class PreviewHandler(SimpleHTTPRequestHandler):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=str(REPOSITORY_ROOT), **kwargs)
+
+    def do_GET(self):
+        if self.path.split("?", 1)[0] == "/":
+            self.send_response(302)
+            self.send_header("Location", "/playverse-studio/")
+            self.end_headers()
+            return
+        super().do_GET()
+
+
+if __name__ == "__main__":
+    server = ThreadingHTTPServer(("0.0.0.0", PORT), PreviewHandler)
+    print(f"PLAYVERSE Studio preview: http://0.0.0.0:{PORT}/playverse-studio/", flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
