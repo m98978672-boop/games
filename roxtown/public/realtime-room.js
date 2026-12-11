@@ -7,6 +7,7 @@
   // Mobile browsers can suspend WebSockets while the app is backgrounded. Keep the SDK's
   // automatic reconnect loop alive long enough for the page to resume and resubscribe.
   const RECONNECT_GRACE_MS = 120_000;
+  const MAX_TRACK_RETRY_MS = 15_000;
   const SDK = window.CC_REALTIME_SDK;
   const projectUrl = String(window.CC_SUPABASE_REALTIME_URL || '').trim();
   const publishableKey = String(window.CC_SUPABASE_PUBLISHABLE_KEY || '').trim();
@@ -47,15 +48,16 @@
     };
     let channel = client.channel(topic, channelOptions);
 
-    let connected = false, closed = false, settled = false, dirty = false, pulse = 0;
+    let connected = false, closed = false, settled = false, dirty = false, tracking = false, pulse = 0;
     let flushTimer = null, graceTimer = null, joinTimer = null, rejoinTimer = null, rejoinAttempt = 0;
+    let trackRetryMs = 0, resumeListener = null, visibilityListener = null;
     let resolveRoom = () => {};
-    let onUpdate = () => {}, onError = () => {}, onStatus = () => {};
+    let onUpdate = () => {}, onStatus = () => {};
     let reportedStatus = '';
     let lastTrackAt = 0;
     const localPresence = { peer: peerId };
     const observed = new Map(), stablePresence = new Map();
-    const UPDATE_INTERVAL_MS = 100; // cap the public relay at 10 presence writes per player per second
+    const UPDATE_INTERVAL_MS = 150; // keep the public presence relay below seven writes per player per second
     const emptyPeers = () => ({ peers: [] });
 
     const reportStatus = (status) => {
@@ -68,6 +70,13 @@
       closed = true; connected = false;
       clearTimeout(flushTimer); clearTimeout(graceTimer); clearTimeout(joinTimer); clearTimeout(rejoinTimer);
       flushTimer = graceTimer = joinTimer = rejoinTimer = null;
+      if (resumeListener && typeof window.removeEventListener === 'function') {
+        window.removeEventListener('online', resumeListener);
+        window.removeEventListener('pageshow', resumeListener);
+      }
+      if (visibilityListener && typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+        document.removeEventListener('visibilitychange', visibilityListener);
+      }
       try {
         Promise.resolve(client.removeChannel(channel)).catch(() => {}).finally(() => {
           try { client.disconnect(); } catch {}
@@ -76,12 +85,6 @@
         try { client.disconnect(); } catch {}
       }
     };
-    const fail = (error) => {
-      if (closed) return;
-      onError(error || new Error('Realtime room disconnected'));
-      stop();
-    };
-
     function peers() {
       if (!connected || closed) return [];
       let state = {};
@@ -122,21 +125,37 @@
     }
 
     function scheduleFlush() {
-      if (closed || !connected || !dirty || flushTimer) return;
-      const wait = Math.max(0, UPDATE_INTERVAL_MS - (Date.now() - lastTrackAt));
+      if (closed || !connected || !dirty || tracking || flushTimer) return;
+      const hiddenDelay = typeof document !== 'undefined' && document.hidden ? 1000 : UPDATE_INTERVAL_MS;
+      const wait = Math.max(trackRetryMs, hiddenDelay - (Date.now() - lastTrackAt), 0);
       flushTimer = setTimeout(() => {
         flushTimer = null;
-        if (closed || !connected || !dirty) return;
+        if (closed || !connected || !dirty || tracking) return;
         dirty = false;
+        tracking = true;
         lastTrackAt = Date.now();
+        const target = channel;
         const payload = { ...localPresence, peer: peerId, _ccPulse: ++pulse };
-        Promise.resolve(channel.track(payload, { timeout: 5000 })).then((status) => {
-          if (status !== 'ok' && !closed) {
+        const retryTrack = () => {
+          dirty = true;
+          trackRetryMs = Math.min(trackRetryMs ? trackRetryMs * 2 : 500, MAX_TRACK_RETRY_MS);
+        };
+        Promise.resolve().then(() => target.track(payload, { timeout: 5000 })).then((status) => {
+          tracking = false;
+          if (closed) return;
+          if (target !== channel) {
             dirty = true;
-            scheduleFlush();
+          } else if (status === 'ok') {
+            trackRetryMs = 0;
+          } else {
+            retryTrack();
           }
+          scheduleFlush();
         }).catch(() => {
-          if (!closed) { dirty = true; scheduleFlush(); }
+          tracking = false;
+          if (closed) return;
+          retryTrack();
+          scheduleFlush();
         });
       }, wait);
     }
@@ -153,9 +172,8 @@
         scheduleFlush();
         return Promise.resolve('queued');
       },
-      onPeers(update, error, status) {
+      onPeers(update, _error, status) {
         onUpdate = typeof update === 'function' ? update : () => {};
-        onError = typeof error === 'function' ? error : () => {};
         onStatus = typeof status === 'function' ? status : () => {};
         if (!closed) queueMicrotask(() => {
           try { onStatus(connected ? 'connected' : 'reconnecting'); } catch {}
@@ -184,10 +202,41 @@
         subscribeChannel(channel);
       }, wait);
     };
+    const resumeRoom = () => {
+      if (closed || !settled) return;
+      let socketConnected = false;
+      try { socketConnected = typeof client.isConnected === 'function' && client.isConnected(); } catch {}
+      if (socketConnected) {
+        if (connected) { dirty = true; scheduleFlush(); }
+        return;
+      }
+      if (reportedStatus !== 'failed') reportStatus('reconnecting');
+      try {
+        if (typeof client.isConnecting !== 'function' || !client.isConnecting()) client.connect();
+      } catch {
+        scheduleChannelRejoin();
+      }
+    };
+    resumeListener = resumeRoom;
+    visibilityListener = () => {
+      if (typeof document !== 'undefined' && !document.hidden) {
+        if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
+        resumeRoom();
+        if (connected) { dirty = true; scheduleFlush(); }
+      }
+    };
+    if (typeof window.addEventListener === 'function') {
+      window.addEventListener('online', resumeListener);
+      window.addEventListener('pageshow', resumeListener);
+    }
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('visibilitychange', visibilityListener);
+    }
     const handleChannelStatus = (target, status, error) => {
       if (closed || target !== channel) return;
       if (status === 'SUBSCRIBED') {
         connected = true;
+        trackRetryMs = 0;
         rejoinAttempt = 0;
         clearTimeout(rejoinTimer); rejoinTimer = null;
         clearTimeout(graceTimer); graceTimer = null;
@@ -211,8 +260,15 @@
         if (status === 'CLOSED') scheduleChannelRejoin();
         return;
       }
-      reportStatus('reconnecting');
-      if (!graceTimer) graceTimer = setTimeout(() => fail(error), RECONNECT_GRACE_MS);
+      if (reportedStatus !== 'failed') {
+        reportStatus('reconnecting');
+        if (!graceTimer) graceTimer = setTimeout(() => {
+          graceTimer = null;
+          // Do not tear down a room that the SDK is still retrying. Surface a persistent warning,
+          // but leave the channel alive so a late network recovery can restore the running match.
+          if (!closed && !connected) reportStatus('failed');
+        }, RECONNECT_GRACE_MS);
+      }
       if (status === 'CLOSED') scheduleChannelRejoin();
     };
     bindChannel(channel);

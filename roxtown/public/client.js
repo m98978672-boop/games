@@ -430,16 +430,21 @@
     if ('ontouchstart' in window || navigator.maxTouchPoints > 0) setupTouch();
     const msgEl = document.getElementById('msg'), msgT = document.getElementById('msgt');
     const onClose = (why) => {
-      msgEl.classList.remove('soft');
+      msgEl.classList.remove('soft', 'room-offline');
       msgT.textContent = localizedText(why || 'DISCONNECTED');
       msgEl.style.display = 'flex';
     };
     const onStatus = (status) => {
       if (status === 'reconnecting') {
         msgT.textContent = tr('{reason} · RECONNECTING…', { reason: tr('CONNECTION LOST') });
+        msgEl.classList.remove('room-offline');
         msgEl.classList.add('soft'); msgEl.style.display = 'flex';
-      } else if (status === 'connected' && msgEl.classList.contains('soft')) {
-        msgEl.style.display = 'none'; msgEl.classList.remove('soft');
+      } else if (status === 'failed') {
+        msgT.textContent = tr('CONNECTION LOST');
+        msgEl.classList.remove('soft'); msgEl.classList.add('room-offline');
+        msgEl.style.display = 'flex';
+      } else if (status === 'connected' && (msgEl.classList.contains('soft') || msgEl.classList.contains('room-offline'))) {
+        msgEl.style.display = 'none'; msgEl.classList.remove('soft', 'room-offline');
       }
     };
     if (window.CC_TRANSPORT) {

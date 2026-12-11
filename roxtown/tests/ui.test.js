@@ -316,8 +316,8 @@ assert.match(roomSource, /finishTransportDiscovery\(false\); lobbyRefresh\(\);/,
   'room discovery failures should release Play so it can fall back to solo');
 assert.match(clientSource, /await window\.CC_TRANSPORT_READY/, 'the Play click should not race asynchronous room discovery');
 assert.match(roomSource, /o\.onClose\('CONNECTION LOST'\)/, 'room disconnect copy should use a localized catalog key');
-assert.match(clientSource, /const onStatus = \(status\) => \{[\s\S]*?RECONNECTING…[\s\S]*?msgEl\.classList\.remove\('soft'\)/,
-  'temporary Realtime interruptions should show a nonblocking reconnect notice that clears on recovery');
+assert.match(clientSource, /const onStatus = \(status\) => \{[\s\S]*?RECONNECTING…[\s\S]*?status === 'failed'[\s\S]*?tr\('CONNECTION LOST'\)[\s\S]*?status === 'connected'[\s\S]*?msgEl\.classList\.remove\('soft', 'room-offline'\)/,
+  'temporary Realtime interruptions should remain recoverable, show a localized long-outage warning, and clear after recovery');
 const reconnectSource = clientSource.slice(clientSource.indexOf('let ws = null, tries = 0, everOpen = false, retryTimer = null, stopped = false;'), clientSource.indexOf('  const sendNet = '));
 assert.match(reconnectSource, /retryTimer = setTimeout\(open, wait\)/, 'a dropped WebSocket should retain its scheduled reconnect handle');
 assert.match(reconnectSource, /if \(retryTimer\) \{ clearTimeout\(retryTimer\); retryTimer = null; \}/, 'leaving should cancel a pending reconnect timer');
@@ -354,10 +354,10 @@ for (const html of [mainHtml, publicHtml]) {
   assert.match(html, /id="joinsub"/, 'the single Play button should explain automatic matchmaking');
   assert.match(html, /id="roomst"[^>]*aria-live="polite"/, 'matchmaking status should be announced to assistive technology');
   assert.doesNotMatch(html, /id="joincur"|id="artopts"|id="cityopts"|id="netmode"|id="botsel"|id="msize"|id="islsel"/, 'obsolete lobby choice controls should be removed');
-  assert.match(html, /2026\.12\.10e/, 'cache-busted game assets and the visible version should match S.VERSION');
+  assert.match(html, /2026\.12\.11a/, 'cache-busted game assets and the visible version should match S.VERSION');
   assert.doesNotMatch(html, /2026\.12\.10a/, 'the prior page and asset cache key should be fully retired');
   const assetVersions = [...html.matchAll(/(?:src|href)="[^"]+\?v=([^"]+)"/g)].map((match) => match[1]);
-  assert.ok(assetVersions.length >= 9 && assetVersions.every((version) => version === '2026.12.10e'),
+  assert.ok(assetVersions.length >= 9 && assetVersions.every((version) => version === '2026.12.11a'),
     'every versioned game asset should use the current cache-busting version');
   assert.match(html, /<kbd>Shift<\/kbd><\/dt><dd>DRIVING ASSIST: centre on roads and auto-brake<\/dd>/,
     'the full controls menu should explain the new keyboard assist');
@@ -583,10 +583,20 @@ assert.match(realtimeRoomSource, /if \(window\.CC_SERVER_TRANSPORT \|\| String\(
   'an explicitly configured authoritative Node server must take precedence over the browser room');
 assert.match(realtimeRoomSource, /private: false/,
   'the anonymous shared room should use public Realtime presence without database policies or leaked service keys');
-assert.match(realtimeRoomSource, /UPDATE_INTERVAL_MS = 100/,
-  'presence snapshots should be coalesced to cap Realtime messages at ten updates per second per player');
+assert.match(realtimeRoomSource, /UPDATE_INTERVAL_MS = 150/,
+  'presence snapshots should be coalesced to keep Realtime writes below seven per second per player');
+assert.match(realtimeRoomSource, /MAX_TRACK_RETRY_MS = 15_000/,
+  'presence failures should use bounded exponential backoff instead of retrying at the normal game rate');
+assert.match(realtimeRoomSource, /if \(target !== channel\)[\s\S]*?trackRetryMs = 0/,
+  'in-flight writes from an obsolete channel should not overwrite the replacement channel state');
 assert.match(realtimeRoomSource, /reconnectAfterMs:/, 'the shared browser room should reconnect after a temporary transport drop');
-assert.match(realtimeRoomSource, /RECONNECT_GRACE_MS = 120_000/, 'mobile background pauses should have time to reconnect before failing the room');
+assert.match(realtimeRoomSource, /RECONNECT_GRACE_MS = 120_000/, 'mobile background pauses should show a persistent warning only after two minutes');
+assert.match(realtimeRoomSource, /window\.addEventListener\('online'[\s\S]*?window\.addEventListener\('pageshow'/,
+  'network and page resumes should prompt a socket reconnect without waiting for the full backoff');
+assert.match(realtimeRoomSource, /document\.addEventListener\('visibilitychange'/,
+  'returning to the foreground should immediately resync room presence');
+assert.match(realtimeRoomSource, /if \(!closed && !connected\) reportStatus\('failed'\)/,
+  'a prolonged outage should warn without disposing the SDK client that can still recover');
 assert.match(realtimeRoomSource, /status === 'CLOSED'[\s\S]*?scheduleChannelRejoin\(\)/,
   'a server-closed channel should be replaced without reloading the entire game');
 assert.match(realtimeSdkEntry, /@supabase\/realtime-js/, 'the public room must use the official Supabase Realtime client');
