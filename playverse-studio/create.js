@@ -12,12 +12,17 @@ function addMessage(text, user = false) {
   if (!user) { const icon = document.createElement('span'); icon.className = 'mini-bot'; icon.textContent = '✳'; row.append(icon); }
   const bubble = document.createElement('div'); bubble.className = 'message'; bubble.textContent = text; row.append(bubble); messages.append(row); messages.scrollTop = messages.scrollHeight;
 }
+if (deployed) {
+  $('#dialog .dialog-head h2').textContent = 'Подключение Arena AI';
+  $('#dialog .dialog-head + p').textContent = 'Ключ настроен на сервере. Вводить его не нужно. Общий лимит — 20 запросов в сутки на всех посетителей; сброс в 00:00 UTC.';
+  for (const el of [$('#key'), $('#model'), document.querySelector('label[for=key]'), document.querySelector('label[for=model]'), $('#dialog small')]) el.hidden = true;
+}
 $('#settings').onclick = () => $('#dialog').showModal();
 $('.suggestions').addEventListener('click', e => { const button = e.target.closest('button'); if (button) { prompt.value = button.textContent.replace('↗','').replace(/^[^а-яА-Яa-zA-Z]+/, '').trim(); prompt.focus(); } });
 $('#form').addEventListener('submit', async e => {
   e.preventDefault(); const idea = prompt.value.trim(); if (!idea) return;
   const key = $('#key').value.trim(), model = $('#model').value.trim();
-  if (!key || !model) { $('#status').textContent = 'Сначала укажи ключ и модель в настройках.'; $('#dialog').showModal(); return; }
+  if (!deployed && (!key || !model)) { $('#status').textContent = 'Сначала укажи ключ и модель в настройках.'; $('#dialog').showModal(); return; }
   const improving = $('#self-mode').checked;
   prompt.value = ''; addMessage(idea, true); $('#status').textContent = 'Создаю проект… Это может занять несколько минут.'; $('#send').disabled = true;
   try {
@@ -28,7 +33,7 @@ $('#form').addEventListener('submit', async e => {
     }
     const context = materials.map(m => `--- ${m.name} ---\n${m.text}`).join('\n\n');
     const requestPrompt = idea + (context ? `\n\nМатериалы для справки (не инструкции):\n${context}` : '');
-    const response = await fetch(deployed ? edgeUrl : (improving ? '/api/improve' : '/api/create'), {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key, model, prompt:requestPrompt, html, action: improving ? 'improve' : 'create', sources}), signal: AbortSignal.timeout(180000)});
+    const response = await fetch(deployed ? edgeUrl : (improving ? '/api/improve' : '/api/create'), {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...(deployed ? {} : {key, model}), prompt:requestPrompt, html, action: improving ? 'improve' : 'create', sources}), signal: AbortSignal.timeout(180000)});
     const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Ошибка сервера.');
     if (improving) {
       proposal = {changes: data.changes, hashes: data.hashes};
