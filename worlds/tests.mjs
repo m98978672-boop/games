@@ -9,6 +9,7 @@ const html = contents['index.html'], js = contents['worlds.js'], css = contents[
 for (const id of ['worldCanvas','playMode','buildMode','worldList','sharePresence','playerList','touchControls','worldDialog','profileDialog','fullscreenButton']) assert.match(html, new RegExp(`id="${id}"`), `HTML control #${id} exists`);
 assert.ok(js.includes("'../ai-modeller/vendor/three.module.js'"), 'Three.js module is imported locally');assert.ok(!html.includes('telegram.org/js/telegram-web-app.js'), 'No remote Telegram SDK script (bughunt #609; roxtown convention)');
 assert.ok(js.includes('W.Telegram?.WebApp'), 'Telegram bridge access stays optional-chained (game works without the SDK)');
+assert.match(js, /function syncPresence\(\)/, 'switching worlds refreshes presence without a missing callback');
 for (const feature of ['WebGLRenderer','PerspectiveCamera','makeAvatar','createWorld','placeBlock','exportWorld','miniforge_world_presence','requestFullscreen']) assert.ok(js.includes(feature), `${feature} is implemented`);
 assert.match(css,/max-width:700px/);assert.match(css,/\.touch-controls/);assert.doesNotMatch(js,/ratmes_presence|RatMes/,'world client uses its own MiniForge presence API');
 const three = await import(pathToFileURL(new URL('../ai-modeller/vendor/three.module.js', import.meta.url).pathname));
