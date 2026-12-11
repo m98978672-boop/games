@@ -278,6 +278,9 @@ assert.equal(i18n.text('BOTS 3 · SKILL EASY'), 'БОТЫ 3 · СЛОЖНОСТ�
 assert.equal(i18n.text('REX WANTS A FIGHT'), 'REX ВЫЗЫВАЕТ ВАС НА ДРАКУ');
 assert.equal(i18n.t('{n} playing now', { n: 2 }), 'ИГРОКОВ СЕЙЧАС: 2');
 assert.equal(i18n.t('DISCONNECTED ({code})', { code: 1006 }), 'ОТКЛЮЧЕНО (1006)');
+assert.equal(i18n.t('CONNECTION LOST'), 'СОЕДИНЕНИЕ ПОТЕРЯНО', 'the room reconnect fallback should be localized in Russian');
+assert.equal(i18n.t('{reason} · RECONNECTING…', { reason: i18n.t('CONNECTION LOST') }),
+  'СОЕДИНЕНИЕ ПОТЕРЯНО · ПОВТОРНОЕ ПОДКЛЮЧЕНИЕ…', 'the non-blocking room reconnect notice should remain localized end to end');
 assert.equal(i18n.t('IN CUSTODY'), 'ПОД СТРАЖЕЙ', 'custody headings should follow the selected interface language');
 assert.equal(i18n.t('POST BAIL · ₽{amount}', { amount: 600 }), 'ЗАПЛАТИТЬ ЗАЛОГ · ₽600', 'the bail control should retain translated text and dynamic price');
 assert.equal(i18n.t('SENTENCE · {time} SEC', { time: 12 }), 'СРОК · 12 СЕК', 'the jail countdown should translate while interpolating the timer');
