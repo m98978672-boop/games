@@ -74,3 +74,7 @@ body[data-theme="ocean"] .game-facts a,body[data-theme="ocean"] .modal-eyebrow{c
 
 /* Skip rendering off-screen shelves until the user approaches them. */
 .games-panel,.recent-panel{content-visibility:auto;contain-intrinsic-size:auto 320px}
+
+.studio-teaser-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.studio-teaser-actions .studio-open{white-space:nowrap}
+@media(max-width:700px){.studio-teaser{flex-wrap:wrap;gap:8px}.studio-teaser-actions{width:100%;margin-left:41px}.studio-teaser-actions .studio-open{padding:8px 9px}}
