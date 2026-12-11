@@ -41,6 +41,9 @@ class FakeChannel {
     if (status === 'CLOSED') {
       this.subscribed = false;
       hub.topics.get(this.topic)?.delete(this);
+      // The Supabase SDK removes CLOSED channels from its client registry before channel(topic)
+      // is called again, allowing the new call to return a genuinely fresh channel object.
+      this.client.channels = this.client.channels.filter((channel) => channel !== this);
       this.notifyTopic();
     }
     this.statusCallback?.(status, error);
@@ -67,6 +70,7 @@ class FakeChannel {
     this.subscribed = false;
     const peers = hub.topics.get(this.topic);
     if (peers) peers.delete(this);
+    this.client.channels = this.client.channels.filter((channel) => channel !== this);
     this.notifyTopic();
     return 'ok';
   }
@@ -87,6 +91,8 @@ class FakeRealtimeClient {
     constructed.push(this);
   }
   channel(topic, options) {
+    const existing = this.channels.find((channel) => channel.topic === topic);
+    if (existing) return existing;
     const channel = new FakeChannel(this, topic, options);
     this.channels.push(channel);
     return channel;
@@ -178,7 +184,8 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   firstChannelA.emitStatus('CLOSED', new Error('server closed the channel'));
   assert.equal(statusesA.at(-1), 'reconnecting', 'a server-closed channel should enter recovery instead of showing a blocking disconnect');
   await wait(1150);
-  assert.equal(constructed[0].channels.length, 2, 'a closed channel should be replaced on the existing client');
+  assert.equal(constructed[0].channels.length, 1, 'the SDK client should retain only the active replacement channel');
+  assert.notEqual(constructed[0].channels[0], firstChannelA, 'the replacement should be a fresh channel, not the SDK cached CLOSED one');
   assert.equal(statusesA.at(-1), 'connected', 'the replacement channel should restore the same room session');
   await wait(140);
   assert.ok(roomB.peers().some((peer) => peer.name === 'Alice'), 'a replacement channel should republish the existing player presence');
