@@ -1,0 +1,18 @@
+{
+  "name": "playverse-studio",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Browser-based 2D/3D world editor built on PlayCanvas with a restricted, sandboxed command language.",
+  "scripts": {
+    "build": "esbuild studio.js --bundle --minify --format=esm --target=es2022 --outfile=app.bundle.js",
+    "test": "node tests/security.mjs && node tests/project.mjs && node tests/ai-model.mjs && node tests/prompt-builder.mjs && node tests/agent-core.mjs && esbuild ../supabase/functions/playverse-agent/index.ts --format=esm --outfile=/tmp/playverse-agent-check.js && node tests/engine-contract.mjs && node tests/static.mjs",
+    "check": "npm run build && npm test"
+  },
+  "dependencies": {
+    "playcanvas": "2.24.4"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

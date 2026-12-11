@@ -1,0 +1,38 @@
+name: Validate PLAYVERSE Studio
+
+on:
+  pull_request:
+    paths:
+      - 'playverse-studio/**'
+      - 'supabase/functions/playverse-agent/**'
+      - 'supabase/migrations/*playverse_agent*'
+      - '.github/workflows/playverse-studio.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'playverse-studio/**'
+      - 'supabase/functions/playverse-agent/**'
+      - 'supabase/migrations/*playverse_agent*'
+      - '.github/workflows/playverse-studio.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  studio:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: playverse-studio/package-lock.json
+      - name: Install dependencies
+        working-directory: playverse-studio
+        run: npm ci
+      - name: Build and test the browser studio
+        working-directory: playverse-studio
+        run: npm run check

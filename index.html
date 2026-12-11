@@ -9,9 +9,11 @@
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="styles.css">
-  <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
+  <script src="shared/engine.js" defer></script>
+  <script src="shared/telegram-webapp.js" defer></script>
   <script src="i18n.js" defer></script>
   <script src="app.js" defer></script>
+  <script src="shared/engine-bootstrap.js" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -54,7 +56,13 @@
       <button type="button" class="clear-history" id="clearHistory" hidden data-i18n="clear_history">Очистить историю</button>
     </section>
 
-    <footer class="footer"><a href="#top">MiniForge</a><span data-i18n="footer_tagline">Играй · Создавай · Делись</span><a href="https://github.com/m98978672-boop/games" target="_blank" rel="noopener" data-i18n="github_source">Исходный код на GitHub ↗</a></footer>
+    <section class="studio-teaser panel" aria-labelledby="studio-teaser-title">
+      <div class="studio-mark" aria-hidden="true">✦</div>
+      <div class="studio-teaser-copy"><small>PLAYVERSE STUDIO</small><h2 id="studio-teaser-title">Создавай игровые миры</h2><p>Браузерная 2D/3D-студия и AI-агент с поиском игр на GitHub.</p></div>
+      <div class="studio-teaser-actions"><a class="studio-open" href="playverse-studio/">Открыть Studio ↗</a><a class="studio-open" href="playverse-studio/agent.html">AI-агент ✦</a></div>
+    </section>
+
+    <footer class="footer"><a href="#top">MiniForge</a><span data-i18n="footer_tagline">Играй · Создавай · Делись</span><span class="engine-hud-slot" data-engine-badge aria-label="Движок"></span><a href="https://github.com/m98978672-boop/games" target="_blank" rel="noopener" data-i18n="github_source">Исходный код на GitHub ↗</a></footer>
   </main>
 
   <dialog class="modal game-modal" id="gameModal" aria-labelledby="gameModalTitle">

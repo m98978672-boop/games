@@ -309,7 +309,11 @@
     },
     {
       "path": "studio/index.html",
-      "reason": "MiniForge Studio — standalone canvas-based editor; создаваемые игры запускаются отдельно, редактор не является игровым разделом каталога."
+      "reason": "Отдельный редактор MiniForge Studio, не игровой раздел RatCore"
+    },
+    {
+      "path": "playverse-studio/index.html",
+      "reason": "Отдельная браузерная PLAYVERSE Studio, не игровой раздел RatCore"
     }
   ],
   "engineCore": [

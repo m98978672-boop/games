@@ -108,3 +108,9 @@ window.GamesEngine.create({ preset: 'survival', packs: ['pack:studio'] })
 - Источник витрины: `site/index.html`, `site/site.css`, `site/games-data.js`, `site/portal.js`, `site/community-games.json`.
 - После правки `site/index.html` синхронизируй корень командой `node site/sync-root.mjs`.
 - Проверки витрины: `node site/tests/community-catalog.mjs`, `node site/tests/portal.mjs`, `node tools/bughunt/bughunt.mjs --play --only site`.
+
+## 3. PLAYVERSE Studio
+- Браузерный 2D/3D-редактор, AI-агент и проверки находятся в `playverse-studio/`.
+- Главная MiniForge ведёт к Studio и AI-агенту; GitHub Pages URL-пути: `/games/playverse-studio/` и `/games/playverse-studio/agent.html`.
+- Edge Function и миграция лежат в `supabase/functions/playverse-agent/` и `supabase/migrations/*playverse_agent*`. Arena API secret хранить только в Supabase Secrets.
+- Локальная проверка: `cd playverse-studio && npm ci && npm run check`.

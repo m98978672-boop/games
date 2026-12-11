@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#11151c">
+  <meta name="description" content="Найди игру на GitHub, выбери референс и создай оригинальную HTML-игру с Arena API в PLAYVERSE Studio.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com https://*.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'self' data: blob:'>
+  <title>AI Agent · PLAYVERSE Studio</title>
+  <link rel="stylesheet" href="agent.css">
+  <script src="agent-config.js"></script>
+  <script type="module" src="agent.js"></script>
+</head>
+<body>
+  <main class="agent-shell">
+    <header class="agent-topbar">
+      <a class="back-link" href="index.html">← <span>В Studio</span></a>
+      <a class="wordmark" href="../index.html"><span>▶</span> PLAYVERSE <b>STUDIO</b></a>
+      <span class="agent-mode-badge"><i></i> ARENA API AGENT</span>
+    </header>
+
+    <section class="agent-hero">
+      <div class="eyebrow">ПОИСК → ВЫБОР → ПЕРЕДЕЛКА</div>
+      <h1>Найди игру. <em>Собери свою.</em></h1>
+      <p>Опиши игру — поиск найдёт похожие публичные GitHub-проекты. Выбери референс, проверь лицензию и подтверди запуск. Агент создаст новую самодостаточную HTML-игру и покажет её в песочнице.</p>
+      <div class="pipeline" aria-label="Этапы работы агента">
+        <span><i>01</i> Идея</span><b>→</b><span><i>02</i> GitHub</span><b>→</b><span><i>03</i> Подтверждение</span><b>→</b><span><i>04</i> HTML-превью</span>
+      </div>
+    </section>
+
+    <section class="agent-grid">
+      <div class="agent-column">
+        <section class="panel idea-panel" aria-labelledby="idea-title">
+          <div class="panel-heading"><span class="step-number">01</span><div><h2 id="idea-title">Какую игру ищем?</h2><p>Напиши жанр, механику или название. Короткий запрос обычно ищется точнее.</p></div></div>
+          <label class="field-label" for="game-idea">Описание игры</label>
+          <textarea id="game-idea" maxlength="1200" rows="4" placeholder="Например: пиксельный платформер с исследованием пещер и сбором кристаллов…"></textarea>
+          <div class="form-row"><small><span id="idea-count">0</span>/1200 · Ищи по названию, жанру или механике</small><button id="search-games" class="primary-button" type="button">Найти на GitHub <span>→</span></button></div>
+          <div class="agent-notice" id="search-notice" role="status" aria-live="polite">Поиск выполняется через публичный GitHub API. Репозитории не клонируются и код не запускается.</div>
+          <div class="search-results" id="search-results" aria-live="polite"></div>
+        </section>
+
+        <section class="panel selected-panel" id="selected-panel" hidden aria-labelledby="selected-title">
+          <div class="panel-heading"><span class="step-number">02</span><div><h2 id="selected-title">Выбранный референс</h2><p>Проверь источник и лицензию. Переделка начинается только после твоего подтверждения.</p></div></div>
+          <div id="selected-repository" class="selected-repository"></div>
+          <label class="consent-row"><input id="approve-remake" type="checkbox"><span>Я согласен начать переделку. Создать оригинальную HTML-игру по моей идее; не запускать исходный код и не копировать ассеты.</span></label>
+          <button id="start-remake" class="primary-button start-button" type="button" disabled>Согласен — начать переделку <span>✦</span></button>
+          <p class="fine-print">Запрос к Arena API может расходовать баланс твоего Arena workspace. Для проекта создаётся отдельный код доступа; ссылка с этим кодом даёт возможность открыть и менять этот проект.</p>
+        </section>
+
+        <section class="panel project-panel" id="project-panel" hidden aria-labelledby="project-title">
+          <div class="panel-heading"><span class="step-number">03</span><div><h2 id="project-title">Проект агента</h2><p>Код постоянный для этого проекта и подходит для продолжения правок.</p></div></div>
+          <div class="project-code-row"><div><small>КОД ПРОЕКТА</small><code id="project-code">—</code></div><button id="copy-project-code" class="secondary-button" type="button">Копировать код</button></div>
+          <div class="share-row"><label class="field-label" for="project-link">Ссылка с автозагрузкой проекта</label><div><input id="project-link" type="url" readonly placeholder="Создай проект, чтобы получить ссылку"><button id="copy-project-link" class="secondary-button" type="button" disabled>Копировать ссылку</button></div></div>
+          <div class="project-summary" id="project-summary" role="status" aria-live="polite"></div>
+        </section>
+      </div>
+
+      <div class="agent-column result-column">
+        <section class="panel preview-panel" id="preview-panel" aria-labelledby="preview-title">
+          <div class="panel-heading preview-heading"><span class="step-number">04</span><div><h2 id="preview-title">HTML-игра и предпросмотр</h2><p>Созданная игра запускается в изолированной iframe-песочнице.</p></div><button id="download-html" class="secondary-button" type="button" disabled>Скачать HTML</button></div>
+          <iframe id="game-preview" title="Предпросмотр HTML-игры" sandbox="allow-scripts" srcdoc="<!doctype html><html lang='ru'><body style='font:16px sans-serif;color:#a8b6c8;background:#11151c;padding:32px'>После подтверждения GitHub-референса здесь появится игра.</body></html>"></iframe>
+          <details class="code-details"><summary>Показать HTML-код</summary><textarea id="html-code" rows="14" readonly spellcheck="false" placeholder="После генерации код появится здесь."></textarea></details>
+          <div class="revision-area">
+            <label class="field-label" for="change-request">Что изменить в проекте?</label>
+            <textarea id="change-request" rows="3" maxlength="1000" placeholder="Например: добавь второй уровень, увеличь скорость игрока и добавь экран победы…" disabled></textarea>
+            <div class="form-row"><small>Правки сохраняются под тем же кодом проекта.</small><button id="apply-change" class="primary-button" type="button" disabled>Передать правку <span>↗</span></button></div>
+          </div>
+          <div class="agent-notice" id="agent-status" role="status" aria-live="polite">Проверяю подключение к агенту…</div>
+        </section>
+        <div class="security-note"><b>Ограничения песочницы</b><span>HTML показывается с sandbox и CSP: без сетевых запросов, внешних библиотек и доступа к локальным файлам. Это снижает риски, но не является антивирусной проверкой.</span></div>
+      </div>
+    </section>
+
+    <footer class="agent-footer"><span>PLAYVERSE STUDIO · AI AGENT</span><span>Ключ Arena хранится только на сервере, не в браузере.</span><a href="https://arena.ai/agent" target="_blank" rel="noopener noreferrer">Открыть Arena Agent Mode ↗</a></footer>
+  </main>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

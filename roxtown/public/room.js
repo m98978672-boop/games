@@ -94,6 +94,8 @@
   nameEl.addEventListener('input', () => lobbyShare());
   document.addEventListener('visibilitychange', () => lobbyShare());
   const roomListeners = [];
+  const roomStatusListeners = [];
+  let roomConnectionStatus = 'connected';
   let roomConnect;
   try {
     roomConnect = window.claude && typeof window.claude.use === 'function'
@@ -103,7 +105,7 @@
   Promise.resolve(roomConnect).then((r) => {
     if (!r) { roomState = 'none'; finishTransportDiscovery(false); lobbyRefresh(); return; }
     room = r; roomState = 'ok';
-    r.onPeers((ch) => { lobbyRefresh(); for (const f of roomListeners) f(ch); }, () => { roomState = 'none'; window.CC_TRANSPORT_STATE = 'solo'; lobbyRefresh(); for (const f of roomListeners) f(null); });
+    r.onPeers((ch) => { lobbyRefresh(); for (const f of roomListeners) f(ch); }, () => { roomState = 'none'; roomConnectionStatus = 'failed'; window.CC_TRANSPORT_STATE = 'solo'; lobbyRefresh(); for (const f of roomListeners) f(null); }, (status) => { roomConnectionStatus = status; for (const f of roomStatusListeners) f(status); });
     lobbyShare(); lobbyRefresh();
     setInterval(lobbyRefresh, 1000); // a host that quietly went away stops counting after 4 s
     finishTransportDiscovery(true);
@@ -218,14 +220,20 @@
     }
     const electId = setInterval(elect, 200);
 
-    roomListeners.push((ch) => {
-      if (!ch) { clearInterval(electId); if (host) host.stop(); o.onClose('LOST THE CONNECTION TO THE ROOM'); return; }
+    const peerUpdate = (ch) => {
+      if (!ch) { clearInterval(electId); if (host) host.stop(); o.onClose('CONNECTION LOST'); return; }
       if (role === 'host') hostPeers(ch.peers);
       else if (F.peer) {
         const hp = ch.peers.find((p) => p.peer === F.peer);
         if (hp && hp.presence.h && hp.presence !== F.pres) { F.pres = hp.presence; follow(hp.presence.h); }
       }
-    });
+    };
+    const transportStatus = (status) => {
+      if (typeof o.onStatus === 'function' && (status === 'reconnecting' || status === 'connected' || status === 'failed')) o.onStatus(status);
+    };
+    roomListeners.push(peerUpdate);
+    roomStatusListeners.push(transportStatus);
+    if (roomConnectionStatus === 'reconnecting') transportStatus('reconnecting');
 
     // ---------------- client side: decode the host's snapshot
     function follow(h) {
@@ -481,7 +489,14 @@
       interp: R.interp || 170,
       minInterp: R.minInterp || 110,
       ok: () => true,
-      leave() { try { R.presence({ g: null, h: null, i: null }).catch(() => {}); if (R.leave) R.leave(); } catch {} }, // quit: off the room's list at once
+      leave() {
+        clearInterval(electId);
+        const peerIndex = roomListeners.indexOf(peerUpdate), statusIndex = roomStatusListeners.indexOf(transportStatus);
+        if (peerIndex >= 0) roomListeners.splice(peerIndex, 1);
+        if (statusIndex >= 0) roomStatusListeners.splice(statusIndex, 1);
+        if (host) { host.stop(); host = null; }
+        try { R.presence({ g: null, h: null, i: null }).catch(() => {}); if (R.leave) R.leave(); } catch {}
+      }, // quit: off the room's list at once
       send(msg) {
         if (role === 'host' && host) { host.local.message(msg); return; }
         if (msg.t === 'i') {
