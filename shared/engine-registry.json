@@ -8,7 +8,7 @@
     "bridge": "shared/engine.js",
     "bootstrap": "shared/engine-bootstrap.js",
     "modules": 82,
-    "sections": 36
+    "sections": 37
   },
   "rules": [
     "Каждый раздел Games подключает движок через ../shared/engine.js (или shared/engine.js в корне).",
@@ -176,6 +176,14 @@
       "kind": "game",
       "engine": "../shared/engine.js",
       "badge": "topbar"
+    },
+    {
+      "id": "studio",
+      "path": "studio/index.html",
+      "kind": "tool",
+      "engine": "../shared/engine.js",
+      "badge": "footer",
+      "note": "MiniForge Studio — редактор игр на движке RatCore: сцена, правила, JavaScript, экспорт самодостаточного HTML"
     },
     {
       "id": "mesh-studio",

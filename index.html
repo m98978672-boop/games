@@ -11,6 +11,8 @@
   <link rel="stylesheet" href="styles.css">
   <script src="shared/telegram-webapp.js" defer></script>
   <script src="i18n.js" defer></script>
+  <script src="shared/engine.js" defer></script>
+  <script src="shared/engine-bootstrap.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
@@ -54,7 +56,7 @@
       <button type="button" class="clear-history" id="clearHistory" hidden data-i18n="clear_history">Очистить историю</button>
     </section>
 
-    <footer class="footer"><a href="#top">MiniForge</a><span data-i18n="footer_tagline">Играй · Создавай · Делись</span><a href="https://github.com/m98978672-boop/games" target="_blank" rel="noopener" data-i18n="github_source">Исходный код на GitHub ↗</a></footer>
+    <footer class="footer"><a href="#top">MiniForge</a><span data-i18n="footer_tagline">Играй · Создавай · Делись</span><a href="https://github.com/m98978672-boop/games" target="_blank" rel="noopener" data-i18n="github_source">Исходный код на GitHub ↗</a><small data-engine-version style="opacity:.6;font-size:10px;margin-left:10px"></small><span data-engine-badge data-engine-badge-href="ratcore/README.md" style="display:inline-block;opacity:.6;font-size:10px;margin-left:6px" aria-label="Движок"></span></footer>
   </main>
 
   <dialog class="modal game-modal" id="gameModal" aria-labelledby="gameModalTitle">

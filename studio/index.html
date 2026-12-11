@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#17191e">
-  <title>MiniForge Studio — создание игр</title><link rel="stylesheet" href="studio.css"><script src="studio.js" defer></script>
+  <title>MiniForge Studio — создание игр</title><link rel="stylesheet" href="studio.css"><script src="../shared/engine.js" defer></script><script src="../shared/engine-bootstrap.js" defer></script><script src="studio.js" defer></script>
 </head>
 <body>
 <header class="topbar"><a class="brand" href="../index.html"><span class="mark">M</span><span><b>MiniForge</b><small>STUDIO</small></span></a><a class="back" href="../index.html">← Каталог</a><div class="project-name"><i></i><input id="projectTitle" maxlength="60" aria-label="Название проекта"></div><div class="top-actions"><span id="saveStatus">Сохранено</span><button id="saveButton" class="button subtle">Сохранить</button><button id="projectExport" class="button subtle">Скачать проект</button><button id="gameExport" class="button subtle">Экспорт HTML</button><button id="playButton" class="button primary">▶ Играть</button></div></header>
@@ -18,4 +18,5 @@
 </div>
 <dialog id="newProjectDialog" class="dialog"><form method="dialog" class="close-form"><button aria-label="Закрыть">×</button></form><span class="eyebrow">НОВЫЙ ПРОЕКТ</span><h2>Создай свою игру</h2><label>Название<input id="newProjectName" maxlength="60" placeholder="Моя игра"></label><label>Начать с<select id="newProjectTemplate"><option value="platformer">Платформер с монетами</option><option value="collector">Сбор предметов</option><option value="empty">Пустой уровень</option></select></label><button id="createProject" class="button primary full">Создать и открыть редактор</button></dialog>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
+<small data-engine-badge data-engine-badge-href="../ratcore/README.md" style="display:inline-block;margin:6px 8px;opacity:.55;font-size:10px" aria-label="Движок"></small>
 </body></html>
