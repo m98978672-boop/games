@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import vm from 'node:vm';
+
+class Element {
+  constructor() { this.value = ''; this.textContent = ''; this.children = []; this.listeners = {}; this.checked = false; this.className = ''; this.disabled = false; this.scrollHeight = 0; }
+  addEventListener(name, fn) { this.listeners[name] = fn; }
+  append(...nodes) { this.children.push(...nodes); }
+  setAttribute() {}
+  remove() { this.removed = true; }
+  focus() {}
+}
+const elements = new Map();
+const document = {
+  querySelector(selector) { if (!elements.has(selector)) elements.set(selector, new Element()); return elements.get(selector); },
+  createElement() { return new Element(); },
+};
+let resolveFetch;
+const fetch = () => new Promise(resolve => { resolveFetch = resolve; });
+const context = vm.createContext({document, location:{hostname:'m98978672-boop.github.io'}, fetch, AbortController, setTimeout, clearTimeout, setInterval, clearInterval, Date, URL, Blob, confirm:()=>true, innerWidth:800, innerHeight:800});
+vm.runInContext(await readFile(new URL('../create.js', import.meta.url), 'utf8'), context);
+const form = document.querySelector('#form'), prompt = document.querySelector('#prompt'), status = document.querySelector('#status'), send = document.querySelector('#send'), messages = document.querySelector('#messages');
+prompt.value = 'Создай игру';
+const first = form.listeners.submit({preventDefault(){}});
+assert.equal(send.disabled, true);
+const pending = messages.children.at(-1);
+assert.equal(pending.className, 'message-row progress-row');
+assert.match(pending.children[1].children[1].textContent, /Отправляю запрос/);
+resolveFetch({ok:false,status:429,json:async()=>({error:'Общий лимит исчерпан.'})});
+await first;
+assert.equal(send.disabled, false);
+assert.equal(pending.removed, true);
+assert.match(status.textContent, /Общий лимит исчерпан.*429/);
+assert.equal(prompt.value, 'Создай игру');
+assert.match(messages.children.at(-1).children.at(-1).textContent, /Общий лимит исчерпан/);
+const second = form.listeners.submit({preventDefault(){}});
+resolveFetch({ok:true,status:200,json:async()=>({html:'<!doctype html><html><body>Готово</body></html>'})});
+await second;
+assert.match(document.querySelector('#preview').srcdoc, /Готово/);
+assert.equal(status.textContent, '');
+assert.equal(send.disabled, false);
+console.log('create-ui: progress, errors, retry and preview OK');

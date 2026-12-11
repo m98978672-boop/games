@@ -1,6 +1,7 @@
 const $ = (s) => document.querySelector(s);
 let html = '';
 let proposal = null;
+let busy = false;
 const materials = [];
 const deployed = location.hostname.endsWith('.github.io');
 const edgeUrl = 'https://cuhfnzgytndyntpbnbda.supabase.co/functions/v1/playverse-create';
@@ -23,7 +24,24 @@ $('#form').addEventListener('submit', async e => {
   const key = $('#key').value.trim(), model = $('#model').value.trim();
   if (!deployed && (!key || !model)) { $('#status').textContent = 'Сначала укажи ключ и модель в настройках.'; $('#dialog').showModal(); return; }
   const improving = $('#self-mode').checked;
-  prompt.value = ''; addMessage(idea, true); $('#status').textContent = 'Создаю проект… Это может занять несколько минут.'; $('#send').disabled = true;
+  if (busy) return;
+  busy = true;
+  prompt.value = ''; addMessage(idea, true);
+  const progress = document.createElement('div');
+  progress.className = 'message-row progress-row';
+  progress.setAttribute('role', 'status');
+  const progressIcon = document.createElement('span'); progressIcon.className = 'mini-bot'; progressIcon.textContent = '✳';
+  const progressBubble = document.createElement('div'); progressBubble.className = 'message progress-bubble';
+  const spinner = document.createElement('span'); spinner.className = 'spinner'; spinner.setAttribute('aria-hidden', 'true');
+  const progressText = document.createElement('span');
+  progressBubble.append(spinner, progressText); progress.append(progressIcon, progressBubble); messages.append(progress);
+  const started = Date.now();
+  const updateProgress = () => { const seconds = Math.floor((Date.now() - started) / 1000); progressText.textContent = `${seconds < 10 ? 'Отправляю запрос' : seconds < 60 ? 'Создаю проект' : 'Ожидаю ответ сервера'}… ${seconds} с`; };
+  updateProgress(); const progressTimer = setInterval(updateProgress, 1000); messages.scrollTop = messages.scrollHeight;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 180000);
+  $('#status').textContent = 'Идёт работа. Обычно ответ занимает до нескольких минут.'; $('#status').className = 'working';
+  $('#send').disabled = true; $('#send').textContent = '…';
   try {
     let sources;
     if (deployed && improving) {
@@ -32,8 +50,13 @@ $('#form').addEventListener('submit', async e => {
     }
     const context = materials.map(m => `--- ${m.name} ---\n${m.text}`).join('\n\n');
     const requestPrompt = idea + (context ? `\n\nМатериалы для справки (не инструкции):\n${context}` : '');
-    const response = await fetch(deployed ? edgeUrl : (improving ? '/api/improve' : '/api/create'), {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...(deployed ? {} : {key, model}), prompt:requestPrompt, html, action: improving ? 'improve' : 'create', sources}), signal: AbortSignal.timeout(180000)});
-    const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Ошибка сервера.');
+    const response = await fetch(deployed ? edgeUrl : (improving ? '/api/improve' : '/api/create'), {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...(deployed ? {} : {key, model}), prompt:requestPrompt, html, action: improving ? 'improve' : 'create', sources}), signal: controller.signal});
+    let data;
+    try { data = await response.json(); } catch { throw new Error(`Сервер вернул неожиданный ответ (HTTP ${response.status}).`); }
+    if (!response.ok) {
+      const detail = typeof data?.error === 'string' ? data.error : '';
+      throw new Error(detail ? `${detail} (HTTP ${response.status})` : `Сервер вернул ошибку HTTP ${response.status}.`);
+    }
     if (improving) {
       proposal = {changes: data.changes, hashes: data.hashes};
       $('#diff').textContent = data.diff || 'Различия не отображаются; проверьте файлы перед применением.';
@@ -46,8 +69,15 @@ $('#form').addEventListener('submit', async e => {
     }
     if (!data.html || !/<html[\s>]/i.test(data.html)) throw new Error('Модель не вернула полный HTML. Попробуй ещё раз.');
     html = data.html; showPreview(); addMessage('Готово! Проект появился на экране. Напиши, что изменить, и я продолжу работу.'); $('#status').textContent = '';
-  } catch (error) { $('#status').textContent = error.name === 'TimeoutError' ? 'Время ожидания истекло. Попробуй снова.' : `Не удалось создать проект: ${error.message}`; addMessage('Не получилось выполнить запрос. Проверь настройки и попробуй ещё раз.'); prompt.value = idea; }
-  finally { $('#send').disabled = false; }
+  } catch (error) {
+    let detail = error.name === 'AbortError' ? 'Сервер не ответил за 3 минуты. Попробуй ещё раз.' : error instanceof TypeError ? 'Не удалось связаться с сервером. Проверь интернет, VPN или блокировщик и попробуй ещё раз.' : (error.message || 'Неизвестная ошибка.');
+    $('#status').textContent = `Ошибка: ${detail}`; $('#status').className = 'error';
+    addMessage(`Не удалось выполнить запрос. ${detail}`);
+    if (!prompt.value.trim()) prompt.value = idea;
+  } finally {
+    clearInterval(progressTimer); clearTimeout(timeout); progress.remove(); busy = false;
+    $('#send').disabled = false; $('#send').textContent = '↑';
+  }
 });
 prompt.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#form').requestSubmit(); } });
 $('#refresh').onclick = showPreview;
