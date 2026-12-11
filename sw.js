@@ -29,6 +29,9 @@ const PRECACHE = [
   './site/community-games.js',
   './site/telegram-auth.js',
   './site/community-games.json',
+  './site/site.webmanifest',
+  './site/assets/icon.svg',
+  './opensearch.xml',
 ];
 const CACHEABLE_PATHS = new Set(PRECACHE.map(path => new URL(path, self.registration.scope).pathname));
 
