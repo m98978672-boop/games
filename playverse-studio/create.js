@@ -12,10 +12,9 @@ function addMessage(text, user = false) {
   if (!user) { const icon = document.createElement('span'); icon.className = 'mini-bot'; icon.textContent = '✳'; row.append(icon); }
   const bubble = document.createElement('div'); bubble.className = 'message'; bubble.textContent = text; row.append(bubble); messages.append(row); messages.scrollTop = messages.scrollHeight;
 }
-if (deployed) {
-  $('#dialog .dialog-head h2').textContent = 'Подключение Arena AI';
-  $('#dialog .dialog-head + p').textContent = 'Ключ настроен на сервере. Вводить его не нужно. Общий лимит — 20 запросов в сутки на всех посетителей; сброс в 00:00 UTC.';
-  for (const el of [$('#key'), $('#model'), document.querySelector('label[for=key]'), document.querySelector('label[for=model]'), $('#dialog small')]) el.hidden = true;
+if (!deployed) {
+  $('#local-settings').hidden = false;
+  $('#api-info').textContent = 'При локальном запуске укажи ключ и модель. Ключ не сохраняется в браузере.';
 }
 $('#settings').onclick = () => $('#dialog').showModal();
 $('.suggestions').addEventListener('click', e => { const button = e.target.closest('button'); if (button) { prompt.value = button.textContent.replace('↗','').replace(/^[^а-яА-Яa-zA-Z]+/, '').trim(); prompt.focus(); } });
