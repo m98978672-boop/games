@@ -25,6 +25,8 @@ jobs:
           node site/tests/news-and-antivirus.mjs
           node site/tests/news-covers.mjs
           node site/scripts/scan-submission-antivirus.mjs
+          node site/tests/game-health.mjs
+          node site/scripts/check-game-health.mjs
       - name: Set up Python for YouTube review policy tests
         uses: actions/setup-python@v5
         with:

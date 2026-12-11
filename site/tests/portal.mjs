@@ -4,14 +4,17 @@ import { access, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
-import { renderRootIndex } from '../sync-root.mjs';
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
-// 1. Синхронность site/index.html и корневого index.html
+// 1. The Games storefront remains available under /site/, while the root is MiniForge.
 const siteHtml = await readFile(path.join(repositoryRoot, 'site/index.html'), 'utf8');
 const rootHtml = await readFile(path.join(repositoryRoot, 'index.html'), 'utf8');
-assert.equal(rootHtml, renderRootIndex(siteHtml), 'root index.html must stay in sync with site/index.html (run: node site/sync-root.mjs)');
+assert.ok(rootHtml.includes('id="gameGrid"'), 'root homepage must render the MiniForge games carousel');
+assert.ok(rootHtml.includes('src="i18n.js"'), 'root homepage must include its localization bundle');
+assert.ok(rootHtml.includes('studio/index.html?new=1'), 'root homepage must link to Studio');
+const rootGameCatalog = JSON.parse(await readFile(path.join(repositoryRoot, 'games.json'), 'utf8'));
+assert.ok(rootGameCatalog.games.some((game) => game.id === 'miniforge-worlds' && game.url === 'worlds/'), 'root catalog must keep MiniForge Worlds available');
 
 // 2. Валидация site/games-data.js и всех локальных путей
 const dataCode = await readFile(path.join(repositoryRoot, 'site/games-data.js'), 'utf8');
@@ -76,7 +79,6 @@ for (const id of [
   'av-partners-grid',
 ]) {
   assert.ok(siteHtml.includes(`id="${id}"`), `site/index.html must contain #${id}`);
-  assert.ok(rootHtml.includes(`id="${id}"`), `index.html must contain #${id}`);
 }
 
 // 4. Проверка 10-кратного антивируса (site/game-antivirus.js) и движка пользовательских игр (site/user-games.js)
@@ -285,14 +287,14 @@ for (const game of catalog) {
 
 const opensearchXml = await readFile(path.join(repositoryRoot, 'opensearch.xml'), 'utf8');
 assert.ok(opensearchXml.includes('template="https://m98978672-boop.github.io/games/?q={searchTerms}"'), 'opensearch.xml must target ?q={searchTerms}');
-assert.ok(rootHtml.includes('href="opensearch.xml"'), 'root index.html must link opensearch.xml');
-assert.ok(rootHtml.includes('property="og:image" content="https://m98978672-boop.github.io/games/'), 'og:image must be an absolute URL');
+assert.ok(siteHtml.includes('href="../opensearch.xml"'), 'standalone storefront must link opensearch.xml');
+assert.ok(siteHtml.includes('property="og:image" content="https://m98978672-boop.github.io/games/'), 'og:image must be an absolute URL');
 
-const ldMatch = rootHtml.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
-assert.ok(ldMatch, 'index.html must include JSON-LD structured data');
+const ldMatch = siteHtml.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
+assert.ok(ldMatch, 'site/index.html must include JSON-LD structured data');
 const ldJson = JSON.parse(ldMatch[1]);
 const webSiteNode = ldJson['@graph']?.find((n) => n['@type'] === 'WebSite');
 assert.ok(webSiteNode, 'JSON-LD must contain WebSite node');
 assert.ok(Array.isArray(webSiteNode.alternateName) && webSiteNode.alternateName.includes('Библиотека игр') && webSiteNode.alternateName.includes('Библ Игры'), 'JSON-LD WebSite must declare alternateName aliases');
 
-console.log(`Portal checks passed (${catalog.length} games, ${spotlightIds.length} spotlight items, root/site synced, SEO/sitemap/JSON-LD, 10-pass antivirus & user-games verified).`);
+console.log(`Portal checks passed (${catalog.length} games, ${spotlightIds.length} spotlight items, standalone storefront SEO/sitemap/JSON-LD, MiniForge root, 10-pass antivirus & user-games verified).`);

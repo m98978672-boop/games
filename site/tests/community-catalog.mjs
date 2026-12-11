@@ -33,13 +33,15 @@ assert.match(browserScript, /textContent/);
 assert.match(browserScript, /candidate\.cover/);
 assert.match(browserScript, /repositoryRoot\.origin/);
 
-for (const [file, scriptPath] of [['index.html', 'site/community-games.js'], ['site/index.html', '../site/community-games.js']]) {
-  const html = await readFile(path.join(repositoryRoot, file), 'utf8');
-  assert.ok(html.includes(`src="${scriptPath}"`), `${file} must load the community catalog script`);
-  assert.ok(html.includes('id="community-game-grid"'), `${file} must contain the community game grid`);
-  assert.ok(html.includes('id="report-bug"'), `${file} must contain the bug-report panel`);
-  assert.ok(html.includes('template=bug-report.yml'), `${file} must link to the bug-report Issue Form`);
-}
+const storefrontHtml = await readFile(path.join(repositoryRoot, 'site/index.html'), 'utf8');
+assert.ok(storefrontHtml.includes('src="../site/community-games.js"'), 'site storefront must load the community catalog script');
+assert.ok(storefrontHtml.includes('id="community-game-grid"'), 'site storefront must contain the community game grid');
+assert.ok(storefrontHtml.includes('id="report-bug"'), 'site storefront must contain the bug-report panel');
+assert.ok(storefrontHtml.includes('template=bug-report.yml'), 'site storefront must link to the bug-report Issue Form');
+const rootHtml = await readFile(path.join(repositoryRoot, 'index.html'), 'utf8');
+const rootApp = await readFile(path.join(repositoryRoot, 'app.js'), 'utf8');
+assert.ok(rootHtml.includes('id="gameGrid"'), 'root MiniForge homepage must retain its game carousel');
+assert.ok(rootApp.includes("fetch('games.json')"), 'root MiniForge app must load its catalog');
 
 const bugForm = await readFile(path.join(repositoryRoot, '.github/ISSUE_TEMPLATE/bug-report.yml'), 'utf8');
 assert.match(bugForm, /name: Сообщить об ошибке/);
@@ -52,6 +54,8 @@ for (const template of ['game-submission.yml', 'collaborate.yml']) {
 const validationWorkflow = await readFile(path.join(repositoryRoot, '.github/workflows/validate.yml'), 'utf8');
 assert.match(validationWorkflow, /malware-scan:/);
 assert.match(validationWorkflow, /clamscan/);
+assert.match(validationWorkflow, /node site\/scripts\/check-game-health\.mjs/, 'CI must smoke-test community game entry pages');
+assert.match(validationWorkflow, /node site\/scripts\/scan-submission-antivirus\.mjs/, 'CI must run the static submission antivirus');
 const developerPage = await readFile(path.join(repositoryRoot, 'developers/index.html'), 'utf8');
 const shareScript = await readFile(path.join(repositoryRoot, 'developers/share.js'), 'utf8');
 assert.ok(developerPage.includes('id="share-invite"'), 'developer page must offer a share action');
