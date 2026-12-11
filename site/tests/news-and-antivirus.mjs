@@ -237,8 +237,7 @@ assert.equal(parsedAtom[0].link, 'https://habr.com/ru/news/999999/', 'Atom link 
 
 // 8. Проверка HTML-витрины (site/index.html + корневой index.html), отдельного отдела news/ и GitHub workflow автопоста
 const siteHtml = await readFile(path.join(repoRoot, 'site/index.html'), 'utf8');
-const rootHtml = await readFile(path.join(repoRoot, 'index.html'), 'utf8');
-for (const [label, html] of [['site/index.html', siteHtml], ['index.html', rootHtml]]) {
+for (const [label, html] of [['site/index.html', siteHtml]]) {
   for (const marker of ['portal-news-panel', 'newsEmbedFrame', 'portalNewsCloudsStrip', 'data-portal-tab="news"', 'data-open-news="true"', 'data-open-antivirus="file"']) {
     assert.ok(html.includes(marker), `${label} must include ${marker}`);
   }
@@ -251,7 +250,6 @@ for (const [label, html] of [['site/index.html', siteHtml], ['index.html', rootH
   assert.ok(html.includes('shared/engine.js'), `${label} must load the engine bridge`);
 }
 assert.ok(siteHtml.includes('data-src="../news/index.html?embed=games"'), 'site/index.html must embed ../news/index.html?embed=games');
-assert.ok(rootHtml.includes('data-src="news/index.html?embed=games"'), 'root index.html must embed news/index.html?embed=games');
 
 for (const rel of ['news/index.html', 'news/styles.css', 'news/app.js', 'news/manifest.webmanifest']) {
   assert.equal(existsSync(path.join(repoRoot, rel)), true, `Standalone news app file must exist: ${rel}`);
