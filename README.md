@@ -12,9 +12,13 @@ MiniForge — игровая платформа для браузера и Teleg
 - **Mesh Studio:** `mesh-studio/` — отдельный редактор 3D-моделей.
 - **Каталог:** `games.json` задаёт карточки игр и пути запуска.
 
+## Классическая Games (Steam-витрина) — отдельно от MiniForge
+
+Классическая библиотека никуда не делась: она живёт как отдельное приложение на адресе `…/games/site/` (`site/index.html`), со своим каталогом, поиском, избранным и историей запусков. Главная `/` — MiniForge-хаб; CI (community-catalog) требует именно такую раскладку, поэтому классика не сражается за корень с MiniForge, а поставляется отдельно.
+
 ## Telegram
 
-Главная и Worlds подключают Telegram WebApp SDK и вызывают API Mini App, если страница открыта внутри Telegram. Для запуска продукта как Mini App нужен HTTPS-сайт и настройка ссылки/бота через BotFather. Публичная веб-версия доступна по ссылке выше.
+Главная, классика и Worlds подключают **локальный** мост `shared/telegram-webapp.js` (замена внешнему `telegram-web-app.js`, bughunt #609): разбирает `tgWebAppData` из адреса и шлёт `web_app_ready`/expand/BackButton в родителя. Внутри Telegram API Mini App доступен; подпись `initDataUnsafe` на статике не проверяется — только отображаемое имя/аватар. Классика подключает `site/telegram-auth.js`: авто-вход по `initDataUnsafe.user` внутри Mini App + официальный виджет Telegram Login в обычном браузере (бот через @BotFather, `/setdomain` → `m98978672-boop.github.io`, имя бота в `site/telegram-auth.js` → `GAMES_TELEGRAM_BOT`). Публичная веб-версия доступна по ссылке выше.
 
 ## Ограничения текущей версии
 
