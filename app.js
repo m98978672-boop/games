@@ -2,7 +2,7 @@
 const $ = (selector, root = document) => root.querySelector(selector);
 const t = (key, values) => window.MiniForgeLocale?.t(key, values) || key;
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[ch]));
-const state = { games: [], query: '', favorites: readSet('miniforge:favorites'), activeGame: null };
+const state = { games: [], query: '', favorites: readSet('miniforge:favorites'), activeGame: null, ratings: new Map(), ratingApi: null, ratingLoading: false };
 let toastTimer;
 
 function readSet(key) { try { return new Set(JSON.parse(localStorage.getItem(key) || '[]')); } catch { return new Set(); } }
@@ -39,28 +39,63 @@ function observeFriends() {
   observer.observe(section);
 }
 
+async function verifyLaunchPage(game) {
+  const url = safeUrl(game.url);
+  if (!url) return false;
+  const parsed = new URL(url);
+  if (parsed.origin !== location.origin) return false;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 6000);
+  try {
+    const response = await fetch(url, { cache: 'no-store', redirect: 'follow', signal: controller.signal });
+    if (!response.ok || !/text\/html/i.test(response.headers.get('content-type') || '')) return false;
+    const html = await response.text();
+    return html.length > 80 && /<(?:!doctype\s+html|html|body)\b/i.test(html);
+  } catch { return false; }
+  finally { clearTimeout(timeout); }
+}
+async function loadRatings() {
+  try {
+    const module = await import('./game-ratings.js');
+    state.ratingApi = module;
+    const rows = await module.loadGameRatings();
+    state.ratings = new Map(rows.map(row => [row.gameId, row]));
+  } catch (error) { console.warn('Оценки игр временно недоступны:', error); }
+  renderGames();
+  if (state.activeGame) renderGameRating(state.activeGame);
+}
 async function loadCatalog() {
   try {
     const response = await fetch('games.json');
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const data = await response.json(); state.games = Array.isArray(data.games) ? data.games : [];
+    const data = await response.json();
+    const catalog = Array.isArray(data.games) ? data.games : [];
+    const availability = await Promise.all(catalog.map(verifyLaunchPage));
+    const rejected = catalog.filter((_, index) => !availability[index]);
+    if (rejected.length) console.warn('Скрыты игры: страница запуска недоступна или не является HTML:', rejected.map(game => game.id));
+    state.games = catalog.filter((_, index) => availability[index]);
   } catch (error) { console.warn('Каталог MiniForge недоступен:', error); state.games = []; }
   renderGames(); renderHistory();
+  void loadRatings();
 }
 function renderGames() {
   const list = state.games.filter(game => {
     const haystack = [game.title, game.description, game.description_en, game.genre, ...(game.tags || [])].join(' ').toLowerCase();
     return !state.query || haystack.includes(state.query);
   });
-  const track = $('#gameGrid'); track.innerHTML = list.map(game => {
+  const ranked = state.ratingApi ? state.ratingApi.sortGamesByCommunityRating(list, state.ratings) : list;
+  const track = $('#gameGrid'); track.innerHTML = ranked.map(game => {
     const cover = safeUrl(game.cover), title = esc(game.title), liked = state.favorites.has(game.id);
+    const stats = state.ratings.get(game.id) || { likes: 0, dislikes: 0 };
+    const rating = state.ratingApi?.positiveRating(stats);
+    const ratingText = rating === null || rating === undefined ? '—' : `${rating}%`;
     return `<article class="game-card" data-game-card="${esc(game.id)}">
       <button type="button" class="game-card-open" data-details="${esc(game.id)}" aria-label="${esc(t('details_game', { title: game.title }))}">
         <span class="game-title">${title}</span>
         <span class="game-cover">${cover ? `<img src="${esc(cover)}" alt="${esc(t('cover_title', { title: game.title }))}" loading="lazy" decoding="async" fetchpriority="low">` : '<span class="cover-placeholder">🎮</span>'}<span class="game-type">${categoryName(game)}</span></span>
         <span class="game-summary">${esc(gameDescription(game))}</span>
       </button>
-      <div class="game-actions"><span class="game-author-hint">${(game.authors || []).length ? esc(t('author_prefix', { name: game.authors[0] })) : t('author_unknown')}</span><button type="button" class="game-play-small" data-play-game="${esc(game.id)}">${esc(t('play'))}</button></div>
+      <div class="game-actions"><span class="game-author-hint">${(game.authors || []).length ? esc(t('author_prefix', { name: game.authors[0] })) : t('author_unknown')}</span><span class="game-rating-chip" title="${esc(t('player_rating'))}">👍 ${ratingText}</span><button type="button" class="game-play-small" data-play-game="${esc(game.id)}">${esc(t('play'))}</button></div>
       <button type="button" class="favorite-button ${liked ? 'active' : ''}" data-fav="${esc(game.id)}" aria-label="${liked ? t('favorite_remove') : t('favorite_add')}" aria-pressed="${liked}">${liked ? '♥' : '♡'}</button>
     </article>`;
   }).join('');
@@ -103,6 +138,7 @@ function launchGame(id) {
 }
 function showGameDetails(id) {
   const game = byId(id); if (!game) return;
+  state.activeGame = id;
   $('#gameModalCover').src = safeUrl(game.cover) || '';
   $('#gameModalCover').alt = t('details_game', { title: game.title });
   $('#gameModalGenre').textContent = categoryName(game);
@@ -112,7 +148,22 @@ function showGameDetails(id) {
   $('#gameModalAuthors').textContent = authors;
   $('#gameModalSource').href = safeUrl(game.sourceUrl) || 'https://github.com/m98978672-boop/games';
   $('#gameModalPlay').dataset.playGame = game.id;
+  renderGameRating(id);
   const dialog = $('#gameModal'); if (!dialog.open) dialog.showModal();
+}
+function renderGameRating(gameId) {
+  const stats = state.ratings.get(gameId) || { likes: 0, dislikes: 0, myVote: 0 };
+  const total = stats.likes + stats.dislikes;
+  const percent = state.ratingApi?.positiveRating(stats);
+  $('#gameRatingPercent').textContent = percent === null || percent === undefined ? '—' : `${percent}%`;
+  $('#gameRatingCount').textContent = total ? t('rating_votes_count', { count: total }) : t('rating_no_votes');
+  $('#gameLikes').textContent = String(stats.likes);
+  $('#gameDislikes').textContent = String(stats.dislikes);
+  document.querySelectorAll('#gameModal [data-vote]').forEach(button => {
+    const vote = Number(button.dataset.vote);
+    button.setAttribute('aria-pressed', String(stats.myVote === vote));
+    button.disabled = state.ratingLoading || !state.ratingApi;
+  });
 }
 function toggleNotifications(force) {
   const popover = $('#notificationPopover');
@@ -170,7 +221,7 @@ $('#noticeToggle').addEventListener('change', event => { $('.notification-strip'
 window.addEventListener('miniforge:localechange', () => { renderGames(); renderHistory(); });
 $('#clearHistory').addEventListener('click', () => { try { localStorage.removeItem('miniforge:history'); localStorage.removeItem('miniforge:active-play'); } catch {} renderHistory(); showToast(t('history_cleared')); });
 
-document.addEventListener('click', event => {
+document.addEventListener('click', async event => {
   const action = event.target.closest('[data-action]')?.dataset.action;
   if (action === 'notifications') { toggleNotifications(); return; }
   if (action === 'close-notifications') { toggleNotifications(false); return; }
@@ -183,6 +234,22 @@ document.addEventListener('click', event => {
   if (scroller) { const track = document.getElementById(scroller.dataset.scrollTrack); track?.scrollBy({ left: (scroller.dataset.direction === 'left' ? -1 : 1) * track.clientWidth * .8, behavior: 'smooth' }); return; }
   const favorite = event.target.closest('[data-fav]');
   if (favorite) { const id = favorite.dataset.fav; state.favorites.has(id) ? state.favorites.delete(id) : state.favorites.add(id); try { localStorage.setItem('miniforge:favorites', JSON.stringify([...state.favorites])); } catch {} renderGames(); return; }
+  const voteButton = event.target.closest('#gameModal [data-vote]');
+  if (voteButton) {
+    const gameId = state.activeGame;
+    if (!gameId || !state.ratingApi || state.ratingLoading) return;
+    const current = state.ratings.get(gameId)?.myVote || 0;
+    const vote = Number(voteButton.dataset.vote);
+    state.ratingLoading = true; renderGameRating(gameId);
+    try {
+      const stats = await state.ratingApi.voteForGame(gameId, current === vote ? 0 : vote);
+      state.ratings.set(gameId, stats);
+      renderGames(); renderGameRating(gameId);
+      showToast(t('rating_vote_saved'));
+    } catch (error) { console.warn('Не удалось сохранить оценку игры:', error); showToast(t('rating_failed')); }
+    finally { state.ratingLoading = false; renderGameRating(gameId); }
+    return;
+  }
   const play = event.target.closest('[data-play-game]');
   if (play) { event.preventDefault(); const modal = $('#gameModal'); if (modal.open) modal.close(); launchGame(play.dataset.playGame); return; }
   const details = event.target.closest('[data-details]');

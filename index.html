@@ -61,7 +61,14 @@
     <form method="dialog" class="modal-close-form"><button class="modal-close" aria-label="Закрыть" data-i18n-aria="close">×</button></form>
     <img class="game-modal-cover" id="gameModalCover" src="" alt="">
     <div class="modal-eyebrow" id="gameModalGenre" data-i18n="game_label">ИГРА</div><h2 id="gameModalTitle"></h2><p class="modal-description" id="gameModalDescription"></p>
-    <dl class="game-facts"><div><dt data-i18n="author">Автор</dt><dd id="gameModalAuthors"></dd></div><div><dt data-i18n="source">Исходники</dt><dd><a id="gameModalSource" href="#" target="_blank" rel="noopener" data-i18n="open_github">Открыть GitHub ↗</a></dd></div></dl>
+    <dl class="game-facts"><div><dt data-i18n="developer">Разработчик</dt><dd id="gameModalAuthors"></dd></div><div><dt data-i18n="source">Исходники</dt><dd><a id="gameModalSource" href="#" target="_blank" rel="noopener" data-i18n="open_github">Открыть GitHub ↗</a></dd></div></dl>
+    <section class="game-rating" aria-label="Оценка игроков">
+      <div class="game-rating-summary"><strong id="gameRatingPercent">—</strong><span><b data-i18n="player_rating">Оценка игроков</b><small id="gameRatingCount" data-i18n="rating_no_votes">Пока нет оценок</small></span></div>
+      <div class="game-vote-actions">
+        <button type="button" class="game-vote-button" data-vote="1" aria-pressed="false"><span aria-hidden="true">👍</span><b id="gameLikes">0</b><small data-i18n="rating_like">Нравится</small></button>
+        <button type="button" class="game-vote-button" data-vote="-1" aria-pressed="false"><span aria-hidden="true">👎</span><b id="gameDislikes">0</b><small data-i18n="rating_dislike">Не нравится</small></button>
+      </div>
+    </section>
     <p class="launch-note" data-i18n="launch_note">Игра откроется в новой вкладке. Чтобы вернуться сюда, закрой вкладку игры.</p>
     <button class="modal-play" id="gameModalPlay" type="button" data-i18n="play">▶ Играть</button>
   </dialog>

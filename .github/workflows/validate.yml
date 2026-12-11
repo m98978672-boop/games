@@ -18,6 +18,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Validate MiniForge game detail menu and ratings
+        run: node tests/game-ratings.mjs
       - name: Validate community catalog, storefront portal, news hub and 10-pass antivirus shield
         run: |
           node site/tests/community-catalog.mjs
