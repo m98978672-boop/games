@@ -33,7 +33,7 @@ export async function ruleSyntax(root, p) {
   for (const file of p.js) {
     const src = read(root, file);
     if (src == null) continue;
-    if (/\.mjs$/.test(file) || /^\s*(import|export)\s/m.test(src)) { mjs.push(file); continue; }
+    if (/\.mjs$/.test(file) || /^\s*(import|export)\s/m.test(src) || /\bimport\.meta\b/.test(src)) { mjs.push(file); continue; }
     try {
       new vm.Script(src, { filename: file });
     } catch (e) {
