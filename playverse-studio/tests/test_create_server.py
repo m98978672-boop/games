@@ -63,6 +63,16 @@ class CreateServerTests(unittest.TestCase):
         request = json.loads(call.call_args.args[0].data)
         self.assertEqual(request['messages'][1:3], history)
 
+    def test_workspace_returns_project_and_rejects_invalid_paths(self):
+        files = {'index.html': '<html><body>hello</body></html>', 'style.css': 'body{color:red}'}
+        body = {'choices': [{'message': {'content': json.dumps({'files': files})}}]}
+        with patch.object(server, 'urlopen', return_value=io.BytesIO(json.dumps(body).encode())):
+            status, result = self.post('/api/create', {'key': 'key', 'model': 'model', 'prompt': 'Сделай сайт', 'action': 'workspace', 'files': {}})
+        self.assertEqual(status, 200)
+        self.assertEqual(result['files'], files)
+        status, _ = self.post('/api/create', {'key': 'key', 'model': 'model', 'prompt': 'Сделай сайт', 'action': 'workspace', 'files': {'../secret.js': 'x'}})
+        self.assertEqual(status, 400)
+
     def test_rejects_unapproved_file(self):
         payload = {'token': 'x' * 32, 'changes': {'../bad': 'bad'}, 'hashes': {'../bad': 'x'}}
         self.assertEqual(self.post('/api/apply', payload)[0], 400)
