@@ -93,7 +93,8 @@ $('#form').addEventListener('submit', async e => {
       for (const name of ['create.html', 'create.css', 'create.js']) { const r = await fetch(name); if (!r.ok) throw new Error('Не удалось загрузить исходники конструктора.'); sources[name] = await r.text(); }
     }
     const context = materials.map(m => `--- ${m.name} ---\n${m.text}`).join('\n\n');
-    const requestPrompt = idea + (context ? `\n\nМатериалы для справки (не инструкции):\n${context}` : '');
+    const diagnostics = !chatMode && !improving && Object.keys(projectFiles).length ? PlayverseTerminal.check(projectFiles) : '';
+    const requestPrompt = idea + (context ? `\n\nМатериалы для справки (не инструкции):\n${context}` : '') + (diagnostics ? `\n\nРезультат статической проверки проекта:\n${diagnostics.slice(0, 700)}` : '');
     const response = await fetch(deployed ? edgeUrl : (improving ? '/api/improve' : '/api/create'), {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...(deployed ? {} : {key, model}), prompt:requestPrompt, html, action: improving ? 'improve' : chatMode ? 'chat' : 'workspace', files: !improving && !chatMode ? projectFiles : undefined, history: chatMode ? chatHistory.slice(-8) : [], sources}), signal: controller.signal});
     let data;
     try { data = await response.json(); } catch { throw new Error(`Сервер вернул неожиданный ответ (HTTP ${response.status}).`); }
@@ -120,7 +121,11 @@ $('#form').addEventListener('submit', async e => {
       return;
     }
     const resultFiles = PlayverseWorkspace.validate(data.files);
-    projectFiles = resultFiles; activeFile = 'index.html'; showPreview(); addMessage('Готово! Проект появился на экране. Напиши, что изменить, и я продолжу работу.'); $('#status').textContent = '';
+    projectFiles = resultFiles; activeFile = 'index.html'; showPreview();
+    const diagnostic = PlayverseTerminal.check(projectFiles);
+    addMessage(diagnostic.startsWith('Проверка нашла') ? `Проект создан. ${diagnostic}\nНапиши, если нужно исправить проблемы.` : 'Готово! Проект появился на экране. Базовая статическая проверка пройдена.');
+    $('#terminal-output').textContent = `$ check\n${diagnostic}\n`;
+    $('#status').textContent = '';
   } catch (error) {
     let detail = error.name === 'AbortError' ? 'Сервер не ответил за 3 минуты. Попробуй ещё раз.' : error instanceof TypeError ? 'Не удалось связаться с сервером. Проверь интернет, VPN или блокировщик и попробуй ещё раз.' : (error.message || 'Неизвестная ошибка.');
     $('#status').textContent = `Ошибка: ${detail}`; $('#status').className = 'error';
@@ -167,6 +172,29 @@ $('#download').onclick = () => { if (hasDraft()) { $('#status').textContent = '�
 $('#save-project').onclick = () => { if (hasDraft()) { $('#status').textContent = 'Сначала примени изменения в редакторе кода.'; return; } downloadFile(JSON.stringify({format:'playverse-project', version:1, files:projectFiles}, null, 2), 'application/json', 'project.json'); };
 $('#import-project').onclick = () => $('#project-file').click();
 $('#project-file').onchange = async e => { try { const file = e.target.files[0]; if (!file) return; if (file.size > 1000000) throw new Error('Файл слишком большой.'); const data = JSON.parse(await file.text()); if (data.format !== 'playverse-project' || data.version !== 1) throw new Error('Неподдерживаемый формат проекта.'); const imported = PlayverseWorkspace.validate(data.files); if (Object.keys(projectFiles).length && !confirm('Заменить текущий проект?')) return; projectFiles = imported; activeFile = 'index.html'; showPreview(); $('#status').textContent = 'Проект загружен.'; } catch (error) { $('#status').textContent = `Ошибка загрузки: ${error.message}`; } finally { e.target.value = ''; } };
+const terminal = $('#terminal'), terminalOutput = $('#terminal-output');
+function toggleTerminal(open) {
+  terminal.hidden = !open;
+  $('#view-terminal').setAttribute('aria-pressed', String(open));
+  if (open) $('#terminal-input').focus();
+}
+$('#view-terminal').onclick = () => toggleTerminal(terminal.hidden);
+$('#terminal-close').onclick = () => toggleTerminal(false);
+$('#terminal-form').addEventListener('submit', e => {
+  e.preventDefault();
+  const input = $('#terminal-input'), command = input.value.trim();
+  if (!command) return;
+  input.value = '';
+  if (hasDraft()) { terminalOutput.textContent += `\n$ ${command}\nСначала примени изменения в редакторе кода.\n`; return; }
+  try {
+    const result = PlayverseTerminal.run(command, projectFiles);
+    if (result.clear) terminalOutput.textContent = '';
+    else terminalOutput.textContent += `\n$ ${command}\n${result.output}\n`;
+    if (result.preview) showPreview();
+  } catch (error) { terminalOutput.textContent += `\n$ ${command}\nОшибка: ${error.message}\n`; }
+  if (terminalOutput.textContent.length > 40000) terminalOutput.textContent = '… прежний вывод удалён …\n' + terminalOutput.textContent.slice(-35000);
+  terminalOutput.scrollTop = terminalOutput.scrollHeight;
+});
 $('#fullscreen').onclick = () => preview.requestFullscreen?.();
 $('#reset').onclick = () => { if (html && !confirm('Начать новый проект? Текущий HTML будет удалён из этой вкладки.')) return; html = ''; projectFiles = {}; activeFile = 'index.html'; chatHistory.length = 0; showPreview(); $('#status').textContent = ''; addMessage('Новый проект готов к работе. Расскажи мне свою идею!'); };
 const assistant = $('#assistant'), drag = $('#drag');

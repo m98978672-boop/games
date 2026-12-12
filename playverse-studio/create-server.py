@@ -41,7 +41,7 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_response(302)
             self.send_header('Location', '/playverse-studio/create.html')
             self.end_headers()
-        elif self.path.split('?', 1)[0] in {'/playverse-studio/create.html', '/playverse-studio/create.css', '/playverse-studio/create.js', '/playverse-studio/workspace.js', '/shared/engine.js', '/shared/engine-bootstrap.js'}:
+        elif self.path.split('?', 1)[0] in {'/playverse-studio/create.html', '/playverse-studio/create.css', '/playverse-studio/create.js', '/playverse-studio/workspace.js', '/playverse-studio/virtual-terminal.js', '/shared/engine.js', '/shared/engine-bootstrap.js'}:
             super().do_GET()
         else:
             self.send_error(404)

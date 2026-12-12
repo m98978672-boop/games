@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+await import('../virtual-terminal.js');
+const terminal = globalThis.PlayverseTerminal;
+const files = {'index.html':'<html><script src="app.js"></script></html>', 'app.js':'console.log("ok")', 'src/readme.txt':'hello\nworld'};
+assert.match(terminal.run('ls', files).output, /app.js/);
+assert.equal(terminal.run('cat src/readme.txt', files).output, 'hello\nworld');
+assert.equal(terminal.run('grep "hello" src/readme.txt', files).output, '1: hello');
+assert.match(terminal.run('check', files).output, /Проверка пройдена/);
+assert.match(terminal.run('check', {...files, 'app.js':'function ('}).output, /синтаксическая ошибка/);
+assert.match(terminal.run('check', {'index.html':'<script src="missing.js"></script>'}).output, /Не найден файл/);
+assert.match(terminal.run('check', {'index.html':'<script src="https://example.com/a.js"></script>'}).output, /Внешний ресурс/);
+assert.throws(() => terminal.run('rm -rf /', files), /Неизвестная команда/);
+assert.throws(() => terminal.run('cat "oops', files), /Незакрытая/);
+assert.equal(terminal.run('preview', files).preview, true);
+console.log('virtual-terminal: inspection, diagnostics and command isolation OK');
