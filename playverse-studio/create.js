@@ -22,7 +22,7 @@ const deployed = location.hostname.endsWith('.github.io');
 const edgeUrl = 'https://cuhfnzgytndyntpbnbda.supabase.co/functions/v1/playverse-create';
 const preview = $('#preview'), empty = $('#empty'), prompt = $('#prompt'), messages = $('#messages');
 const csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">`;
-function showPreview() { preview.srcdoc = csp + html; empty.hidden = !!html; $('#download').disabled = !html; }
+function showPreview() { preview.srcdoc = csp + html; $('#code').value = html; empty.hidden = !!html || !$('#editor').hidden; $('#download').disabled = !html; }
 function addMessage(text, user = false) {
   const row = document.createElement('div'); row.className = `message-row${user ? ' user' : ''}`;
   if (!user) { const icon = document.createElement('span'); icon.className = 'mini-bot'; icon.textContent = '✳'; row.append(icon); }
@@ -57,6 +57,7 @@ $('#form').addEventListener('submit', async e => {
   if (!deployed && (!key || !model)) { $('#status').textContent = 'Сначала укажи ключ и модель в настройках.'; $('#dialog').showModal(); return; }
   const improving = !chatMode && $('#self-mode').checked;
   if (busy) return;
+  if (!$('#editor').hidden && $('#code').value !== html) { $('#status').textContent = 'Сначала примени изменения в редакторе кода.'; return; }
   busy = true;
   prompt.value = ''; addMessage(idea, true);
   const progress = document.createElement('div');
@@ -120,7 +121,21 @@ $('#form').addEventListener('submit', async e => {
   }
 });
 prompt.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#form').requestSubmit(); } });
-$('#refresh').onclick = showPreview;
+$('#view-code').onclick = () => {
+  const opening = $('#editor').hidden;
+  if (!opening && $('#code').value !== html && !confirm('Закрыть редактор без применения изменений?')) return;
+  $('#editor').hidden = !opening;
+  $('#view-code').setAttribute('aria-pressed', String(opening));
+  if (opening) { $('#code').value = html; empty.hidden = true; }
+  else { empty.hidden = !!html; }
+};
+$('#run-code').onclick = () => {
+  const source = $('#code').value;
+  if (!source.trim()) { $('#status').textContent = 'Напиши HTML-код перед запуском.'; return; }
+  html = source; showPreview(); $('#editor').hidden = true; $('#view-code').setAttribute('aria-pressed', 'false');
+  $('#status').textContent = 'Код применён к предпросмотру.';
+};
+$('#refresh').onclick = () => { if (!$('#editor').hidden && $('#code').value !== html) { $('#status').textContent = 'Сначала примени изменения в редакторе кода.'; return; } showPreview(); };
 $('#download').onclick = () => { const url = URL.createObjectURL(new Blob([html], {type:'text/html'})); const a = document.createElement('a'); a.href = url; a.download = 'project.html'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); };
 $('#fullscreen').onclick = () => preview.requestFullscreen?.();
 $('#reset').onclick = () => { if (html && !confirm('Начать новый проект? Текущий HTML будет удалён из этой вкладки.')) return; html = ''; chatHistory.length = 0; showPreview(); $('#status').textContent = ''; addMessage('Новый проект готов к работе. Расскажи мне свою идею!'); };
