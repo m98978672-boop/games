@@ -6,6 +6,7 @@ class Element {
   constructor() { this.value = ''; this.textContent = ''; this.children = []; this.listeners = {}; this.checked = false; this.className = ''; this.disabled = false; this.scrollHeight = 0; }
   addEventListener(name, fn) { this.listeners[name] = fn; }
   append(...nodes) { this.children.push(...nodes); }
+  replaceChildren(...nodes) { this.children = nodes; }
   setAttribute() {}
   remove() { this.removed = true; }
   focus() {}
@@ -19,6 +20,7 @@ const document = {
 let resolveFetch, lastPayload;
 const fetch = (_url, options) => { lastPayload = JSON.parse(options.body); return new Promise(resolve => { resolveFetch = resolve; }); };
 const context = vm.createContext({document, location:{hostname:'m98978672-boop.github.io'}, fetch, AbortController, setTimeout, clearTimeout, setInterval, clearInterval, Date, URL, Blob, confirm:()=>true, innerWidth:800, innerHeight:800});
+vm.runInContext(await readFile(new URL('../workspace.js', import.meta.url), 'utf8'), context);
 vm.runInContext(await readFile(new URL('../create.js', import.meta.url), 'utf8'), context);
 assert.equal(document.documentElement.dataset.theme, 'dark');
 document.querySelector('#theme-toggle').onclick();
@@ -39,7 +41,7 @@ assert.match(status.textContent, /Общий лимит исчерпан.*429/);
 assert.equal(prompt.value, 'Создай игру');
 assert.match(messages.children.at(-1).children.at(-1).textContent, /Общий лимит исчерпан/);
 const second = form.listeners.submit({preventDefault(){}});
-resolveFetch({ok:true,status:200,json:async()=>({html:'<!doctype html><html><body>Готово</body></html>'})});
+resolveFetch({ok:true,status:200,json:async()=>({files:{'index.html':'<!doctype html><html><body>Готово</body></html>'}})});
 await second;
 assert.match(document.querySelector('#preview').srcdoc, /Готово/);
 assert.equal(status.textContent, '');
@@ -61,6 +63,5 @@ document.querySelector('#view-code').onclick();
 assert.equal(document.querySelector('#editor').hidden, false);
 document.querySelector('#code').value = '<html><body>Ручная правка</body></html>';
 document.querySelector('#run-code').onclick();
-assert.equal(document.querySelector('#editor').hidden, true);
 assert.match(document.querySelector('#preview').srcdoc, /Ручная правка/);
 console.log('create-ui: theme, progress, errors, chat, editor and preview OK');

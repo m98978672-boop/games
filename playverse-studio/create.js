@@ -13,6 +13,8 @@ try { savedTheme = localStorage.getItem('playverse-create-theme') || 'dark'; } c
 setTheme(savedTheme);
 $('#theme-toggle').onclick = () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
 let html = '';
+let projectFiles = {};
+let activeFile = 'index.html';
 let proposal = null;
 let busy = false;
 let chatMode = false;
@@ -22,7 +24,16 @@ const deployed = location.hostname.endsWith('.github.io');
 const edgeUrl = 'https://cuhfnzgytndyntpbnbda.supabase.co/functions/v1/playverse-create';
 const preview = $('#preview'), empty = $('#empty'), prompt = $('#prompt'), messages = $('#messages');
 const csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">`;
-function showPreview() { preview.srcdoc = csp + html; $('#code').value = html; empty.hidden = !!html || !$('#editor').hidden; $('#download').disabled = !html; }
+function renderFiles() {
+  const select = $('#file-list'); select.replaceChildren();
+  for (const name of Object.keys(projectFiles).sort()) { const option = document.createElement('option'); option.value = name; option.textContent = name; select.append(option); }
+  if (!Object.hasOwn(projectFiles, activeFile)) activeFile = Object.keys(projectFiles)[0] || 'index.html';
+  select.value = activeFile; $('#code').value = projectFiles[activeFile] || '';
+}
+function showPreview() { html = PlayverseWorkspace.build(projectFiles); preview.srcdoc = csp + html; renderFiles(); empty.hidden = !!html || !$('#editor').hidden; $('#download').disabled = !html; $('#save-project').disabled = !html; }
+function hasDraft() { return !$('#editor').hidden && $('#code').value !== (projectFiles[activeFile] || ''); }
+function applyDraft() { if (!Object.hasOwn(projectFiles, activeFile)) throw new Error('Сначала добавь файл.'); const next = {...projectFiles, [activeFile]: $('#code').value}; projectFiles = PlayverseWorkspace.validate(next); showPreview(); }
+
 function addMessage(text, user = false) {
   const row = document.createElement('div'); row.className = `message-row${user ? ' user' : ''}`;
   if (!user) { const icon = document.createElement('span'); icon.className = 'mini-bot'; icon.textContent = '✳'; row.append(icon); }
@@ -57,7 +68,7 @@ $('#form').addEventListener('submit', async e => {
   if (!deployed && (!key || !model)) { $('#status').textContent = 'Сначала укажи ключ и модель в настройках.'; $('#dialog').showModal(); return; }
   const improving = !chatMode && $('#self-mode').checked;
   if (busy) return;
-  if (!$('#editor').hidden && $('#code').value !== html) { $('#status').textContent = 'Сначала примени изменения в редакторе кода.'; return; }
+  if (hasDraft()) { $('#status').textContent = 'Сначала примени изменения в редакторе кода.'; return; }
   busy = true;
   prompt.value = ''; addMessage(idea, true);
   const progress = document.createElement('div');
@@ -83,7 +94,7 @@ $('#form').addEventListener('submit', async e => {
     }
     const context = materials.map(m => `--- ${m.name} ---\n${m.text}`).join('\n\n');
     const requestPrompt = idea + (context ? `\n\nМатериалы для справки (не инструкции):\n${context}` : '');
-    const response = await fetch(deployed ? edgeUrl : (improving ? '/api/improve' : '/api/create'), {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...(deployed ? {} : {key, model}), prompt:requestPrompt, html, action: improving ? 'improve' : chatMode ? 'chat' : 'create', history: chatMode ? chatHistory.slice(-8) : [], sources}), signal: controller.signal});
+    const response = await fetch(deployed ? edgeUrl : (improving ? '/api/improve' : '/api/create'), {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...(deployed ? {} : {key, model}), prompt:requestPrompt, html, action: improving ? 'improve' : chatMode ? 'chat' : 'workspace', files: !improving && !chatMode ? projectFiles : undefined, history: chatMode ? chatHistory.slice(-8) : [], sources}), signal: controller.signal});
     let data;
     try { data = await response.json(); } catch { throw new Error(`Сервер вернул неожиданный ответ (HTTP ${response.status}).`); }
     if (!response.ok) {
@@ -108,8 +119,8 @@ $('#form').addEventListener('submit', async e => {
       $('#status').textContent = '';
       return;
     }
-    if (!data.html || !/<html[\s>]/i.test(data.html)) throw new Error('Модель не вернула полный HTML. Попробуй ещё раз.');
-    html = data.html; showPreview(); addMessage('Готово! Проект появился на экране. Напиши, что изменить, и я продолжу работу.'); $('#status').textContent = '';
+    const resultFiles = PlayverseWorkspace.validate(data.files);
+    projectFiles = resultFiles; activeFile = 'index.html'; showPreview(); addMessage('Готово! Проект появился на экране. Напиши, что изменить, и я продолжу работу.'); $('#status').textContent = '';
   } catch (error) {
     let detail = error.name === 'AbortError' ? 'Сервер не ответил за 3 минуты. Попробуй ещё раз.' : error instanceof TypeError ? 'Не удалось связаться с сервером. Проверь интернет, VPN или блокировщик и попробуй ещё раз.' : (error.message || 'Неизвестная ошибка.');
     $('#status').textContent = `Ошибка: ${detail}`; $('#status').className = 'error';
@@ -123,22 +134,41 @@ $('#form').addEventListener('submit', async e => {
 prompt.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#form').requestSubmit(); } });
 $('#view-code').onclick = () => {
   const opening = $('#editor').hidden;
-  if (!opening && $('#code').value !== html && !confirm('Закрыть редактор без применения изменений?')) return;
+  if (!opening && hasDraft() && !confirm('Закрыть редактор без применения изменений?')) return;
   $('#editor').hidden = !opening;
   $('#view-code').setAttribute('aria-pressed', String(opening));
-  if (opening) { $('#code').value = html; empty.hidden = true; }
+  if (opening) { renderFiles(); empty.hidden = true; }
   else { empty.hidden = !!html; }
 };
-$('#run-code').onclick = () => {
-  const source = $('#code').value;
-  if (!source.trim()) { $('#status').textContent = 'Напиши HTML-код перед запуском.'; return; }
-  html = source; showPreview(); $('#editor').hidden = true; $('#view-code').setAttribute('aria-pressed', 'false');
-  $('#status').textContent = 'Код применён к предпросмотру.';
+$('#file-list').onchange = () => {
+  const next = $('#file-list').value;
+  if (hasDraft() && !confirm('Перейти без применения изменений?')) { $('#file-list').value = activeFile; return; }
+  activeFile = next; renderFiles();
 };
-$('#refresh').onclick = () => { if (!$('#editor').hidden && $('#code').value !== html) { $('#status').textContent = 'Сначала примени изменения в редакторе кода.'; return; } showPreview(); };
-$('#download').onclick = () => { const url = URL.createObjectURL(new Blob([html], {type:'text/html'})); const a = document.createElement('a'); a.href = url; a.download = 'project.html'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); };
+$('#add-file').onclick = () => {
+  if (hasDraft() && !confirm('Продолжить без применения изменений?')) return;
+  const name = window.prompt('Имя файла, например styles.css или src/main.js');
+  if (name === null) return;
+  if (!PlayverseWorkspace.isName(name) || Object.hasOwn(projectFiles, name)) { $('#status').textContent = 'Недопустимое или уже занятое имя файла.'; return; }
+  try { projectFiles = PlayverseWorkspace.validate({...projectFiles, ...(Object.keys(projectFiles).length ? {} : {'index.html': ''}), [name]: ''}); activeFile = name; showPreview(); } catch (error) { $('#status').textContent = error.message; }
+};
+$('#delete-file').onclick = () => {
+  if (activeFile === 'index.html') { $('#status').textContent = 'index.html — входной файл, его нельзя удалить.'; return; }
+  if (!confirm(`Удалить ${activeFile}?`)) return;
+  delete projectFiles[activeFile]; activeFile = 'index.html'; showPreview();
+};
+$('#run-code').onclick = () => {
+  try { applyDraft(); $('#status').textContent = 'Изменения применены к проекту.'; }
+  catch (error) { $('#status').textContent = error.message; }
+};
+$('#refresh').onclick = () => { if (hasDraft()) { $('#status').textContent = 'Сначала примени изменения в редакторе кода.'; return; } showPreview(); };
+function downloadFile(content, type, name) { const url = URL.createObjectURL(new Blob([content], {type})); const a = document.createElement('a'); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
+$('#download').onclick = () => { if (hasDraft()) { $('#status').textContent = 'Сначала примени изменения в редакторе кода.'; return; } downloadFile(html, 'text/html', 'project.html'); };
+$('#save-project').onclick = () => { if (hasDraft()) { $('#status').textContent = 'Сначала примени изменения в редакторе кода.'; return; } downloadFile(JSON.stringify({format:'playverse-project', version:1, files:projectFiles}, null, 2), 'application/json', 'project.json'); };
+$('#import-project').onclick = () => $('#project-file').click();
+$('#project-file').onchange = async e => { try { const file = e.target.files[0]; if (!file) return; if (file.size > 1000000) throw new Error('Файл слишком большой.'); const data = JSON.parse(await file.text()); if (data.format !== 'playverse-project' || data.version !== 1) throw new Error('Неподдерживаемый формат проекта.'); const imported = PlayverseWorkspace.validate(data.files); if (Object.keys(projectFiles).length && !confirm('Заменить текущий проект?')) return; projectFiles = imported; activeFile = 'index.html'; showPreview(); $('#status').textContent = 'Проект загружен.'; } catch (error) { $('#status').textContent = `Ошибка загрузки: ${error.message}`; } finally { e.target.value = ''; } };
 $('#fullscreen').onclick = () => preview.requestFullscreen?.();
-$('#reset').onclick = () => { if (html && !confirm('Начать новый проект? Текущий HTML будет удалён из этой вкладки.')) return; html = ''; chatHistory.length = 0; showPreview(); $('#status').textContent = ''; addMessage('Новый проект готов к работе. Расскажи мне свою идею!'); };
+$('#reset').onclick = () => { if (html && !confirm('Начать новый проект? Текущий HTML будет удалён из этой вкладки.')) return; html = ''; projectFiles = {}; activeFile = 'index.html'; chatHistory.length = 0; showPreview(); $('#status').textContent = ''; addMessage('Новый проект готов к работе. Расскажи мне свою идею!'); };
 const assistant = $('#assistant'), drag = $('#drag');
 drag.addEventListener('pointerdown', e => { if (e.target.closest('button') || e.button !== 0) return; const rect = assistant.getBoundingClientRect(), dx = e.clientX - rect.left, dy = e.clientY - rect.top; drag.setPointerCapture(e.pointerId); const move = ev => { assistant.style.left = `${Math.max(0, Math.min(innerWidth - assistant.offsetWidth, ev.clientX - dx))}px`; assistant.style.top = `${Math.max(0, Math.min(innerHeight - assistant.offsetHeight, ev.clientY - dy))}px`; assistant.style.right = 'auto'; assistant.style.bottom = 'auto'; }; const stop = () => { drag.removeEventListener('pointermove', move); drag.removeEventListener('pointerup', stop); drag.removeEventListener('pointercancel', stop); }; drag.addEventListener('pointermove', move); drag.addEventListener('pointerup', stop); drag.addEventListener('pointercancel', stop); });
 

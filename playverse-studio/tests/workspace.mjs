@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+await import('../workspace.js');
+const w = globalThis.PlayverseWorkspace;
+const files = {'index.html':'<!doctype html><html><head><link rel="stylesheet" href="style.css"></head><body><script src="app.js"></script></body></html>','style.css':'body{color:red}','app.js':'document.body.textContent="hi"'};
+assert.deepEqual(w.validate(files), files);
+const html = w.build(files);
+assert.match(html, /<style>body\{color:red\}<\/style>/);
+assert.match(html, /<script\s*>document\.body\.textContent="hi"<\/script>/);
+assert.throws(() => w.validate({'../bad.js':'test','index.html':'x'}));
+assert.throws(() => w.validate({'test.js':'x'}));
+assert.throws(() => w.validate({'index.html':'x'.repeat(100001)}));
+console.log('workspace: validation and sandbox bundling OK');
