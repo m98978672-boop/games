@@ -2,20 +2,20 @@
    ИЗОСИТИ — главный модуль: сцена, изометрическая камера, UI
    ------------------------------------------------------------
    Камера — ортографическая, классический изометрический угол:
-   азимут 45°, высота atan(1/√2) ≈ 35.264°. Вращение — шагами
-   по 45°, зум — изменением фрустума, панорама — перетаскиванием.
+   азимут 45°, наклон 65° помогает видеть машину за зданиями. Вращение — шагами
+   по 45°, зум — изменением фрустума, цель всегда у грузовика.
 
    Случайность и фиксированный шаг симуляции — из ядра RatCore
    через window.GamesEngine (rng/clock), как требует AGENTS.md.
    ============================================================ */
 
 import * as THREE from '../vendor/three.module.js';
-import { buildCity, updateTrafficLights, CITY_SIZE } from './city.js';
-import { Traffic, setVehicleNight } from './traffic.js';
-import { buildVehicle, setNightMode, BUILDING_KINDS } from './models.js';
-import { createDriver } from './driver.js';
-import { cameraBounds } from './responsive.js';
-import { savedCity } from './world.js';
+import { buildCity, updateTrafficLights, CITY_SIZE } from './city.js?v=truck-camera-1';
+import { Traffic, setVehicleNight } from './traffic.js?v=truck-camera-1';
+import { buildVehicle, setNightMode, BUILDING_KINDS } from './models.js?v=truck-camera-1';
+import { createDriver } from './driver.js?v=truck-camera-1';
+import { cameraBounds, truckCameraZoom } from './responsive.js?v=truck-camera-1';
+import { savedCity } from './world.js?v=truck-camera-1';
 
 /* ---------------------------------------------------------- движок RatCore */
 const rng = window.GamesEngine.rng(20261213);
@@ -102,12 +102,12 @@ try { startingCity = savedCity(JSON.parse(localStorage.getItem('isocity-driver-v
 switchCity(startingCity);
 
 /* ---------------------------------------------------------- изометрическая камера */
-const ISO_EL = Math.atan(1 / Math.SQRT2); /* 35.264° — настоящая изометрия */
+const FOLLOW_EL = 65 * Math.PI / 180; // Взгляд сверху помогает не терять грузовик за зданиями.
 const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 1200);
 const cam = {
   target: new THREE.Vector3(0, 0, 0),
   az: Math.PI / 4, azTarget: Math.PI / 4,
-  el: ISO_EL, elTarget: ISO_EL,
+  el: FOLLOW_EL, elTarget: FOLLOW_EL,
   view: CITY_SIZE * 0.58,
 };
 const CAM_DIST = 420;
@@ -166,23 +166,15 @@ canvas.addEventListener('pointermove', (e) => {
     const [a, b] = [...pointers.values()];
     const d = Math.hypot(a.x - b.x, a.y - b.y);
     if (pinchDist > 0 && d > 0) {
-      cam.view = THREE.MathUtils.clamp(cam.view * (pinchDist / d), 26, CITY_SIZE * 1.4);
+      cam.view = truckCameraZoom(cam.view, pinchDist / d);
       resize();
     }
     pinchDist = d;
     return;
   }
 
-  if (Math.abs(dx) + Math.abs(dy) > 0) driver.stopFollow();
-  /* панорама по земле: двигаем цель вдоль осей камеры */
-  const worldPerPx = (camera.top - camera.bottom) / Math.max(1, viewport.clientHeight);
-  const fwd = new THREE.Vector3(-Math.cos(cam.az), 0, -Math.sin(cam.az));
-  const right = new THREE.Vector3(-Math.sin(cam.az), 0, Math.cos(cam.az));
-  cam.target.addScaledVector(right, -dx * worldPerPx);
-  cam.target.addScaledVector(fwd, dy * worldPerPx);
-  const lim = CITY_SIZE * 0.85;
-  cam.target.x = THREE.MathUtils.clamp(cam.target.x, -lim, lim);
-  cam.target.z = THREE.MathUtils.clamp(cam.target.z, -lim, lim);
+  // Перетаскивание вращает обзор вокруг машины, не смещая цель камеры.
+  cam.azTarget -= dx * 0.008;
 });
 
 function endPointer(e) {
@@ -197,7 +189,7 @@ canvas.addEventListener('pointercancel', (e) => { pointers.delete(e.pointerId); 
 
 canvas.addEventListener('wheel', (e) => {
   e.preventDefault();
-  cam.view = THREE.MathUtils.clamp(cam.view * (e.deltaY > 0 ? 1.12 : 0.89), 26, CITY_SIZE * 1.4);
+  cam.view = truckCameraZoom(cam.view, e.deltaY > 0 ? 1.12 : 0.89);
   resize();
 }, { passive: false });
 
@@ -215,16 +207,16 @@ $('rotR').addEventListener('click', () => rotateCam(1));
 let topView = false;
 $('topView').addEventListener('click', () => {
   topView = !topView;
-  cam.elTarget = topView ? Math.PI / 2 - 0.02 : ISO_EL;
+  cam.elTarget = topView ? Math.PI / 2 - 0.02 : FOLLOW_EL;
   $('topView').classList.toggle('active', topView);
-  toast(topView ? 'Вид сверху' : 'Изометрический вид');
+  toast(topView ? 'Вид сверху' : 'Наклонный вид');
 });
 
 /* ---------------------------------------------------------- режимы и клики */
 let mode = 'select';
 let buildKind = 'house';
 const MODE_HINTS = {
-  select: 'Клик по машине или зданию — информация. Перетаскивание — панорама, колесо — масштаб.',
+  select: 'Камера следует за грузовиком. Перетаскивание — вращение, колесо — масштаб.',
   car: 'Клик по дороге — добавить машину.',
   truck: 'Клик по дороге — добавить грузовик.',
   build: 'Клик по кварталу — построить здание.',
@@ -420,7 +412,6 @@ function animate(now) {
   /* плавный поворот камеры */
   cam.az += (cam.azTarget - cam.az) * Math.min(1, dt * 5);
   cam.el += (cam.elTarget - cam.el) * Math.min(1, dt * 5);
-  applyCamera();
 
   if (!paused) {
     const step = (s) => {
@@ -436,6 +427,7 @@ function animate(now) {
     }
   }
 
+  applyCamera();
   if (selBox && selected) selBox.update();
 
   /* статистика */

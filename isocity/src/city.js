@@ -16,9 +16,9 @@
    ============================================================ */
 
 import * as THREE from '../vendor/three.module.js';
-import { buildBuilding, buildTree, buildLamp, buildTrafficLight, setTrafficLight, mat } from './models.js';
-import { terrainBoundary, urbanCell } from './world.js';
-import { segmentType, roadTypeAt } from './road-rules.js';
+import { buildBuilding, buildTree, buildLamp, buildTrafficLight, setTrafficLight, mat } from './models.js?v=truck-camera-1';
+import { terrainBoundary, urbanCell } from './world.js?v=truck-camera-1';
+import { segmentType, roadTypeAt } from './road-rules.js?v=truck-camera-1';
 
 export const BLOCKS = 11;        // кварталов по каждой оси
 export const BLOCK = 14;        // размер квартала
