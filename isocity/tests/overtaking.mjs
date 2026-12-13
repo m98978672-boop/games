@@ -41,6 +41,8 @@ assert.ok(follower.pos.x + follower.v.length/2 < player.pos.x - player.v.length/
 const roadTraffic=new HighwayTraffic(city,new THREE.Group(),rng), roadFollower=roadTraffic.spawn('car',x);
 roadFollower.pos.set(x,0,z+1.7);roadFollower.direction=1;roadFollower.heading=0;roadFollower.speed=8;roadFollower.v.maxSpeed=8;
 const roadPlayer={...player,pos:{x:x+13,z:z+1.7}};roadTraffic.getPlayer=()=>roadPlayer;roadTraffic.target=1;
+city.network.junctions.push({x:x+25}); // здесь обгон запрещён
 for(let i=0;i<160;i++)roadTraffic.update(.02);
+city.network.junctions.pop();
 assert.ok(roadFollower.pos.x + roadFollower.v.length/2 < roadPlayer.pos.x - roadPlayer.v.length/2, 'бот трассы должен видеть игрока');
 console.log('Обгон, встречная и задняя дистанция, городские полосы и физические выезды проверены');

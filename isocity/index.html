@@ -18,10 +18,10 @@
       var attempt = Number(link.dataset.attempt || 0) + 1;
       if (attempt > 3) { this.styleFailed = true; this.showError(); return; }
       link.dataset.attempt = attempt;
-      link.href = 'style.css?v=realism-speed-1&retry=' + Date.now() + '-' + attempt;
+      link.href = 'style.css?v=proper-speeds-1&retry=' + Date.now() + '-' + attempt;
     };
   </script>
-  <link rel="stylesheet" href="style.css?v=realism-speed-1" onerror="window.isocityStartup.retryStyle(this)">
+  <link rel="stylesheet" href="style.css?v=proper-speeds-1" onerror="window.isocityStartup.retryStyle(this)">
   <script src="../shared/engine.js"></script>
 </head>
 <body>
@@ -55,9 +55,10 @@
     <section class="driver-hud" id="driverHud" aria-label="Карьера водителя">
       <div class="driver-title">КАРЬЕРА ВОДИТЕЛЯ <span>● В РЕЙСЕ</span></div>
       <div id="driverCity" class="driver-city"></div>
-      <div class="vehicle-status release-note">11 городов · умный разгон · гаражи</div>
+      <div class="vehicle-status release-note">11 городов · трасса до 90 км/ч</div>
       <strong id="driverSummary"></strong>
       <div id="vehicleStatus" class="vehicle-status"></div>
+      <div id="speedReason" class="speed-reason"></div>
       <div class="driver-route"><span id="routeArrow" aria-hidden="true">↑</span><span id="driverGoal"></span></div>
       <div class="driver-buttons">
         <button id="ordersButton">Заказы</button><button id="citiesButton">Города</button><button id="mapButton">Карта</button><button id="serviceButton">Сервис</button><button id="dealerButton">Дилер</button>
@@ -160,7 +161,7 @@
     <div class="help-row"><b>АЗС и сервис</b><span>Следите за топливом и состоянием грузовика. Заправка и ремонт доступны у зелёного маркера в каждом городе.</span></div>
     <div class="help-row"><b>Участки дороги</b><span>Стрелки в карточке водителя перемещают грузовик на соседний участок с анимацией. На трассе 45 участков с полями, лесами, реками, горами и редкими деревнями. На развязках сворачивайте к фермам и удалённым базам; местные дороги показаны на карте.</span></div>
     <div class="help-row"><b>Карта</b><span>Кнопка «Карта» показывает все города, трассы, биомы и ваше положение; нажмите на город, чтобы проложить маршрут.</span></div>
-    <div class="help-row"><b>Разгон</b><span>В автоматической поездке грузовик набирает допустимую скорость, когда дорога свободна. Перед красным сигналом, поворотом и другими машинами он замедляется, а после снова разгоняется.</span></div>
+    <div class="help-row"><b>Разгон</b><span>На свободной трассе исправный пикап разгоняется до 90 км/ч. В городе предел 60 км/ч, на грунтовой дороге 40 км/ч, на мосту 60 км/ч. Светофор, трафик и состояние машины могут снизить скорость; причину видно под спидометром.</span></div>
     <div class="help-row"><b>Гаражи и транспорт</b><span>Гаражи с воротами встречаются в городе и доступны в списке строительства. Пока это внешние модели: заезжать внутрь нельзя.</span></div>
     <div class="help-row"><b>Обгон</b><span>На прямой трассе во время движения нажмите «Обогнать». Машина проверит запас дороги и встречную полосу, затем вернётся вправо. Если места нет, дождитесь безопасного участка.</span></div>
     <div class="help-row"><b>Поездка без пропуска</b><span>Выберите город или заказ и нажмите «Ехать к цели». Машина сама едет по дороге, а камера показывает поездку через поля, леса, реки и горы. В любой момент можно остановиться и снова управлять стрелками.</span></div>
@@ -199,7 +200,7 @@
         bootstrap.src = '../shared/engine-bootstrap.js';
         document.body.appendChild(bootstrap);
       }
-      await import('./src/main.js?v=realism-speed-1');
+      await import('./src/main.js?v=proper-speeds-1');
     }
     const reloadKey = 'isocity-startup-retries';
     startGame().then(() => {

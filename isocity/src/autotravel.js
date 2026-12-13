@@ -12,7 +12,7 @@ export function highwayCruiseTarget(city, position, target, direction) {
 }
 
 // Автоматически держим дистанцию; ручной режим по-прежнему не управляет за игрока.
-export function trafficSpeedLimit(position, heading, length, width, traffic) {
+export function trafficSpeedLimit(position, heading, length, width, traffic, selfSpeed = 0) {
   const fx = Math.cos(heading), fz = Math.sin(heading);
   let limit = Infinity;
   for (const other of traffic) {
@@ -20,10 +20,15 @@ export function trafficSpeedLimit(position, heading, length, width, traffic) {
     const ahead = dx * fx + dz * fz;
     const side = Math.abs(-dx * fz + dz * fx);
     const otherWidth = other.v.category === 'truck' || other.v.kind === 'bus' ? 2.3 : 1.9;
-    if (ahead <= 0 || ahead > 32 || side > (width + otherWidth) / 2 + .5) continue;
+    if (ahead <= 0 || ahead > 100 || side > (width + otherWidth) / 2 + .5) continue;
     const gap = Math.max(0, ahead - (length + other.v.length) / 2 - 1.5);
-    const leadSpeed = Math.max(0, other.speed * Math.cos(other.heading - heading));
-    limit = Math.min(limit, Math.sqrt(16 * gap), Math.max(0, leadSpeed + (gap - 3) * 1.2));
+    const relativeHeadingSpeed = other.speed * Math.cos(other.heading - heading);
+    const leadSpeed = Math.max(0, relativeHeadingSpeed), closing = Math.max(0, -relativeHeadingSpeed);
+    // При движущейся впереди машине учитываем её скорость, а не тормозим
+    // так, будто перед нами неподвижная стена. Запас — около секунды пути.
+    const braking = closing ? Math.sqrt(closing * closing + 16 * gap) - closing : Math.sqrt(leadSpeed * leadSpeed + 16 * gap);
+    const headway = Math.max(0, leadSpeed - closing + (gap - 3 - Math.max(0, selfSpeed) * .8) * 1.2);
+    limit = Math.min(limit, braking, headway);
   }
   return limit;
 }

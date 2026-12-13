@@ -191,19 +191,19 @@ function finishVehicle(group, meta, wheels) {
 }
 
 export const VEHICLE_KINDS = {
-  sedan:    { name: 'Седан', category: 'car', maxSpeed: 11, build: (rng, color) => buildSedan(rng, color) },
-  hatch:    { name: 'Хэтчбек', category: 'car', maxSpeed: 10, build: (rng, color) => buildHatch(rng, color) },
-  taxi:     { name: 'Такси', category: 'car', maxSpeed: 10, build: (rng, color) => buildTaxi(rng, color) },
-  police:   { name: 'Полицейская машина', category: 'car', maxSpeed: 13, build: (rng, color) => buildPolice(rng, color) },
-  sport:    { name: 'Спорткар', category: 'car', maxSpeed: 15, build: (rng, color) => buildSport(rng, color) },
-  van:      { name: 'Фургон', category: 'car', maxSpeed: 9, build: (rng, color) => buildVan(rng, color) },
-  bus:      { name: 'Автобус', category: 'car', maxSpeed: 8, build: (rng, color) => buildBus(rng, color) },
-  box:      { name: 'Фургон-грузовик', category: 'truck', maxSpeed: 8, build: (rng, color) => buildBoxTruck(rng, color) },
-  semi:     { name: 'Седельный тягач', category: 'truck', maxSpeed: 8, build: (rng, color) => buildSemi(rng, color) },
-  pickup:   { name: 'Пикап', category: 'truck', maxSpeed: 10, build: (rng, color) => buildPickup(rng, color) },
-  fire:     { name: 'Пожарная машина', category: 'truck', maxSpeed: 12, build: (rng, color) => buildFire(rng, color) },
-  dump:     { name: 'Самосвал', category: 'truck', maxSpeed: 8, build: (rng, color) => buildDump(rng, color) },
-  tanker:   { name: 'Бензовоз', category: 'truck', maxSpeed: 8, build: (rng, color) => buildTanker(rng, color) },
+  sedan:    { name: 'Седан', category: 'car', maxSpeed: 115 / 3.6, build: (rng, color) => buildSedan(rng, color) },
+  hatch:    { name: 'Хэтчбек', category: 'car', maxSpeed: 105 / 3.6, build: (rng, color) => buildHatch(rng, color) },
+  taxi:     { name: 'Такси', category: 'car', maxSpeed: 110 / 3.6, build: (rng, color) => buildTaxi(rng, color) },
+  police:   { name: 'Полицейская машина', category: 'car', maxSpeed: 140 / 3.6, build: (rng, color) => buildPolice(rng, color) },
+  sport:    { name: 'Спорткар', category: 'car', maxSpeed: 160 / 3.6, build: (rng, color) => buildSport(rng, color) },
+  van:      { name: 'Фургон', category: 'car', maxSpeed: 100 / 3.6, build: (rng, color) => buildVan(rng, color) },
+  bus:      { name: 'Автобус', category: 'car', maxSpeed: 85 / 3.6, build: (rng, color) => buildBus(rng, color) },
+  box:      { name: 'Фургон-грузовик', category: 'truck', maxSpeed: 90 / 3.6, build: (rng, color) => buildBoxTruck(rng, color) },
+  semi:     { name: 'Седельный тягач', category: 'truck', maxSpeed: 90 / 3.6, build: (rng, color) => buildSemi(rng, color) },
+  pickup:   { name: 'Пикап', category: 'truck', maxSpeed: 110 / 3.6, build: (rng, color) => buildPickup(rng, color) },
+  fire:     { name: 'Пожарная машина', category: 'truck', maxSpeed: 100 / 3.6, build: (rng, color) => buildFire(rng, color) },
+  dump:     { name: 'Самосвал', category: 'truck', maxSpeed: 80 / 3.6, build: (rng, color) => buildDump(rng, color) },
+  tanker:   { name: 'Бензовоз', category: 'truck', maxSpeed: 90 / 3.6, build: (rng, color) => buildTanker(rng, color) },
 };
 
 function pick(rng, arr) { return arr[Math.floor(rng.next() * arr.length)]; }
@@ -214,7 +214,7 @@ function buildSedan(rng, color) {
   carBody(g, 4.2, 1.8, c);
   cabin(g, 2.1, 1.8, -0.15, 0.9, 0.55, c);
   const wheels = addWheels(g, [[1.35, 0.85, true], [1.35, -0.85, true], [-1.35, 0.85, false], [-1.35, -0.85, false]], 0.33, 0.24);
-  return finishVehicle(g, { kind: 'sedan', name: 'Седан', category: 'car', maxSpeed: 11, length: 4.4, color: c }, wheels);
+  return finishVehicle(g, { kind: 'sedan', name: 'Седан', category: 'car', maxSpeed: 115 / 3.6, length: 4.4, color: c }, wheels);
 }
 
 function buildHatch(rng, color) {
@@ -224,7 +224,7 @@ function buildHatch(rng, color) {
   cabin(g, 2.3, 1.75, 0.25, 0.9, 0.5, c);
   box(g, 0.5, 0.08, 1.5, mat(0x2b2e33), -1.85, 1.05, 0); /* спойлер */
   const wheels = addWheels(g, [[1.25, 0.82, true], [1.25, -0.82, true], [-1.25, 0.82, false], [-1.25, -0.82, false]], 0.32, 0.24);
-  return finishVehicle(g, { kind: 'hatch', name: 'Хэтчбек', category: 'car', maxSpeed: 10, length: 4.1, color: c }, wheels);
+  return finishVehicle(g, { kind: 'hatch', name: 'Хэтчбек', category: 'car', maxSpeed: 105 / 3.6, length: 4.1, color: c }, wheels);
 }
 
 function buildTaxi(rng, color) {
@@ -239,7 +239,7 @@ function buildTaxi(rng, color) {
     box(g, 0.28, 0.1, 0.03, mat(i % 2 ? 0x1c1e20 : 0xf2ecdf), -1.6 + i * 0.55, 0.62, -0.92);
   }
   const wheels = addWheels(g, [[1.35, 0.85, true], [1.35, -0.85, true], [-1.35, 0.85, false], [-1.35, -0.85, false]], 0.33, 0.24);
-  return finishVehicle(g, { kind: 'taxi', name: 'Такси', category: 'car', maxSpeed: 10, length: 4.4, color: c }, wheels);
+  return finishVehicle(g, { kind: 'taxi', name: 'Такси', category: 'car', maxSpeed: 110 / 3.6, length: 4.4, color: c }, wheels);
 }
 
 function buildPolice(rng, color) {
@@ -255,7 +255,7 @@ function buildPolice(rng, color) {
   red.castShadow = blue.castShadow = false;
   g.add(bar);
   const wheels = addWheels(g, [[1.35, 0.85, true], [1.35, -0.85, true], [-1.35, 0.85, false], [-1.35, -0.85, false]], 0.33, 0.24);
-  const v = finishVehicle(g, { kind: 'police', name: 'Полицейская машина', category: 'car', maxSpeed: 13, length: 4.4, color: c }, wheels);
+  const v = finishVehicle(g, { kind: 'police', name: 'Полицейская машина', category: 'car', maxSpeed: 140 / 3.6, length: 4.4, color: c }, wheels);
   v.lightbar = { red, blue };
   return v;
 }
@@ -268,7 +268,7 @@ function buildSport(rng, color) {
   box(g, 0.6, 0.08, 1.7, mat(0x1c1e20), -2.05, 0.95, 0); /* спойлер */
   box(g, 0.5, 0.06, 1.5, mat(0x1c1e20), 0.6, 0.79, 0); /* полоса */
   const wheels = addWheels(g, [[1.45, 0.88, true], [1.45, -0.88, true], [-1.45, 0.88, false], [-1.45, -0.88, false]], 0.34, 0.28);
-  return finishVehicle(g, { kind: 'sport', name: 'Спорткар', category: 'car', maxSpeed: 15, length: 4.6, color: c }, wheels);
+  return finishVehicle(g, { kind: 'sport', name: 'Спорткар', category: 'car', maxSpeed: 160 / 3.6, length: 4.6, color: c }, wheels);
 }
 
 function buildVan(rng, color) {
@@ -281,7 +281,7 @@ function buildVan(rng, color) {
     box(g, .045, .55, .04, mat(0x343c3f), 1.1, 1.34, side*.987);
   }
   const wheels = addWheels(g, [[1.5, 0.88, true], [1.5, -0.88, true], [-1.5, 0.88, false], [-1.5, -0.88, false]], 0.35, 0.26);
-  return finishVehicle(g, { kind: 'van', name: 'Фургон', category: 'car', maxSpeed: 9, length: 4.8, color: c }, wheels);
+  return finishVehicle(g, { kind: 'van', name: 'Фургон', category: 'car', maxSpeed: 100 / 3.6, length: 4.8, color: c }, wheels);
 }
 
 function buildBus(rng, color) {
@@ -306,7 +306,7 @@ function buildBus(rng, color) {
   addLights(g, -4.52, 1.0, 0.85, 0.06, 0.2, 0.4, glowMats.taillight);
   addLights(g, -4.52, 1.0, -0.85, 0.06, 0.2, 0.4, glowMats.taillight);
   const wheels = addWheels(g, [[3.1, 1.05, true], [3.1, -1.05, true], [-3.1, 1.05, false], [-3.1, -1.05, false]], 0.45, 0.3);
-  return finishVehicle(g, { kind: 'bus', name: 'Автобус', category: 'car', maxSpeed: 8, length: 9.2, color: c }, wheels);
+  return finishVehicle(g, { kind: 'bus', name: 'Автобус', category: 'car', maxSpeed: 85 / 3.6, length: 9.2, color: c }, wheels);
 }
 
 /* Кабина грузовика (общая для грузовых моделей) */
@@ -343,7 +343,7 @@ function buildBoxTruck(rng, color) {
   box(g, 5.62, 0.3, 2.42, mat(c, { roughness: 0.5 }), -0.6, 0.75, 0); /* юбка */
   cargoRear(g, -3.4, 2.4);
   const wheels = addWheels(g, [[3.4, 1.0, true], [3.4, -1.0, true], [-2.6, 1.0, false], [-2.6, -1.0, false]], 0.45, 0.32);
-  return finishVehicle(g, { kind: 'box', name: 'Фургон-грузовик', category: 'truck', maxSpeed: 8, length: 7.9, color: c }, wheels);
+  return finishVehicle(g, { kind: 'box', name: 'Фургон-грузовик', category: 'truck', maxSpeed: 90 / 3.6, length: 7.9, color: c }, wheels);
 }
 
 function buildSemi(rng, color) {
@@ -377,7 +377,7 @@ function buildSemi(rng, color) {
   g.add(trailer);
   cargoRear(g, -5.8, 2.5);
   const wheels = addWheels(g, [[4.6, 1.0, true], [4.6, -1.0, true], [-4.4, 1.0, false], [-4.4, -1.0, false], [-5.4, 1.0, false], [-5.4, -1.0, false]], 0.46, 0.34);
-  return finishVehicle(g, { kind: 'semi', name: 'Седельный тягач', category: 'truck', maxSpeed: 8, length: 11.4, color: c }, wheels);
+  return finishVehicle(g, { kind: 'semi', name: 'Седельный тягач', category: 'truck', maxSpeed: 90 / 3.6, length: 11.4, color: c }, wheels);
 }
 
 function buildPickup(rng, color) {
@@ -391,7 +391,7 @@ function buildPickup(rng, color) {
   for (const side of [-1,1]) box(g, 2.0, .33, .08, mat(c), -1.3, 1.04, side*.9);
   box(g, .08, .33, 1.8, mat(c), -2.3, 1.04, 0);
   const wheels = addWheels(g, [[1.55, 0.88, true], [1.55, -0.88, true], [-1.55, 0.88, false], [-1.55, -0.88, false]], 0.38, 0.28);
-  return finishVehicle(g, { kind: 'pickup', name: 'Пикап', category: 'truck', maxSpeed: 10, length: 5.0, color: c }, wheels);
+  return finishVehicle(g, { kind: 'pickup', name: 'Пикап', category: 'truck', maxSpeed: 110 / 3.6, length: 5.0, color: c }, wheels);
 }
 
 function buildFire(rng, color) {
@@ -409,7 +409,7 @@ function buildFire(rng, color) {
   red.castShadow = blue.castShadow = false;
   g.add(bar);
   const wheels = addWheels(g, [[3.6, 1.0, true], [3.6, -1.0, true], [-2.8, 1.0, false], [-2.8, -1.0, false]], 0.45, 0.32);
-  const v = finishVehicle(g, { kind: 'fire', name: 'Пожарная машина', category: 'truck', maxSpeed: 12, length: 8.1, color: c }, wheels);
+  const v = finishVehicle(g, { kind: 'fire', name: 'Пожарная машина', category: 'truck', maxSpeed: 100 / 3.6, length: 8.1, color: c }, wheels);
   v.lightbar = { red, blue };
   return v;
 }
@@ -429,7 +429,7 @@ function buildDump(rng, color) {
   g.add(bed);
   cargoRear(g, -3.5, 2.3);
   const wheels = addWheels(g, [[3.2, 1.0, true], [3.2, -1.0, true], [-2.4, 1.0, false], [-2.4, -1.0, false]], 0.45, 0.32);
-  return finishVehicle(g, { kind: 'dump', name: 'Самосвал', category: 'truck', maxSpeed: 8, length: 7.8, color: c }, wheels);
+  return finishVehicle(g, { kind: 'dump', name: 'Самосвал', category: 'truck', maxSpeed: 80 / 3.6, length: 7.8, color: c }, wheels);
 }
 
 function buildTanker(rng, color) {
@@ -443,7 +443,7 @@ function buildTanker(rng, color) {
   box(g, 5.6, 0.25, 1.2, mat(0x2b2e33), -0.8, 0.62, 0);
   cargoRear(g, -3.6, 2.3);
   const wheels = addWheels(g, [[3.6, 1.0, true], [3.6, -1.0, true], [-2.8, 1.0, false], [-2.8, -1.0, false]], 0.45, 0.32);
-  return finishVehicle(g, { kind: 'tanker', name: 'Бензовоз', category: 'truck', maxSpeed: 8, length: 8.3, color: c }, wheels);
+  return finishVehicle(g, { kind: 'tanker', name: 'Бензовоз', category: 'truck', maxSpeed: 90 / 3.6, length: 8.3, color: c }, wheels);
 }
 
 export function buildVehicle(kind, rng, color) {

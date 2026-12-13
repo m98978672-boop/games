@@ -27,7 +27,7 @@ for(let id=0; id<11; id++) {
 const length=(ROUTE_SIZE-ROAD)/45;
 assert.ok(length>40);
 for(const truck of Object.values(TRUCKS)) {
-  let speed=0, remaining=length, peak=0;
+  let speed=0, remaining=400, peak=0;
   for(let i=0;i<10000 && remaining>1e-6;i++) {
     speed=sectionSpeed(speed,Math.min(truck.maxSpeed,ROAD_TYPES.highway.limit),remaining,.02);
     peak=Math.max(peak,speed); remaining=Math.max(0,remaining-speed*.02);

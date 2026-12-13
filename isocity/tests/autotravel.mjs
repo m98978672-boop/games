@@ -21,7 +21,7 @@ assert.equal(highwayCruiseTarget(city, {...start,x:site.x-1}, site, 1), null);
 assert.equal(highwayCruiseTarget(city, start, {...site,edge:1}, 1), null);
 const vehicle = {pos:{x:15,z:-8.8}, heading:0, speed:7, v:{length:4,category:'car'}};
 assert.ok(trafficSpeedLimit({x:0,z:-8.8}, 0, 4, 1.9, []) === Infinity);
-assert.ok(trafficSpeedLimit({x:0,z:-8.8}, 0, 4, 1.9, [vehicle]) < 13, 'дистанция до транспорта впереди');
+assert.ok(trafficSpeedLimit({x:0,z:-8.8}, 0, 4, 1.9, [vehicle], 13) < 13, 'дистанция до транспорта впереди');
 assert.equal(trafficSpeedLimit({x:0,z:-12.2}, 0, 4, 1.9, [vehicle]), Infinity, 'встречная полоса не тормозит грузовик');
 assert.equal(trafficSpeedLimit({x:20,z:-8.8}, 0, 4, 1.9, [vehicle]), Infinity, 'транспорт позади не тормозит');
 assert.equal(trafficSpeedLimit({x:9,z:-8.8}, 0, 4, 1.9, [{...vehicle,speed:0}]), 0, 'остановка перед препятствием');
