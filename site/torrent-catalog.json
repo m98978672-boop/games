@@ -7,7 +7,7 @@
     "storefront": 23,
     "collection": 216,
     "files": 2383,
-    "totalBytes": 93042064,
+    "totalBytes": 93050744,
     "chunks": 554,
     "blockedFiles": 5
   },
@@ -21,8 +21,8 @@
       "play": "isocity/index.html",
       "cover": "isocity/cover.svg",
       "dir": "isocity",
-      "infoHash": "41fe18f8f0dcaad42c9fa794ce8d310a3217a17dc9299a2e95d3f616be7518cd",
-      "totalSize": 2381349,
+      "infoHash": "7dd9b9dac59e58a2067c2fbabebad930442ccd2e90721f60bcd922cf54176cd8",
+      "totalSize": 2390029,
       "chunkSize": 262144,
       "chunkCount": 10,
       "fileCount": 26,
@@ -34,8 +34,8 @@
         },
         {
           "path": "index.html",
-          "size": 18049,
-          "sha256": "eced5dfb2c6d36bcc74a29cf4cd9e96663aad30f42342103c0dbf8500a0c8b25"
+          "size": 18778,
+          "sha256": "5ef5cb7be9b936d58b51533f5a975974cc93860361d970777916c2747f08ca77"
         },
         {
           "path": "src/autotravel.js",
@@ -44,18 +44,18 @@
         },
         {
           "path": "src/city.js",
-          "size": 20655,
-          "sha256": "6c3c28a4e32c56b88e4cacdf50887f538c6fbf3ffa54904d4da965335ac11b6a"
+          "size": 20669,
+          "sha256": "3060c6d09af19587980cfd6d41dbea3e97e573ef642311d626bf886a58bfbaac"
         },
         {
           "path": "src/countryside.js",
-          "size": 15841,
-          "sha256": "a5e0b800ea4a036d4aabee31d6b8a5970b303d3e173eca71e579e9522f895387"
+          "size": 15847,
+          "sha256": "7cf7c9b90115424ac9235517accc9a4b67bb2a42854c35ecbb8aaf55c8405cbb"
         },
         {
           "path": "src/driver.js",
-          "size": 42926,
-          "sha256": "ad8d6829e1e2f5f076b786529024df4efea38597fdc737feb8e4926cc82bf42d"
+          "size": 44259,
+          "sha256": "3f0d31da9fcc2142f5e492d96c67057929c174d7b25c382d2702200074a0ce7c"
         },
         {
           "path": "src/incidents.js",
@@ -69,28 +69,28 @@
         },
         {
           "path": "src/logistics.js",
-          "size": 12754,
-          "sha256": "7196f0b9a47459e697fd78b060b2a8d88f02a363eee692d5aa29d07c4c338242"
+          "size": 12757,
+          "sha256": "72137439322eef38aee0af2228ae4de676c25a197191a0a7220529e86d69079b"
         },
         {
           "path": "src/main.js",
-          "size": 19898,
-          "sha256": "6cb0be11be2daf0c6c492fc3a6015bf25006d15ac85d517019872c6be23854cd"
+          "size": 19905,
+          "sha256": "140e4567244d2014b06c6534acfb7ad1f7ee3db938efa8c8d1ac14dcf5cdfec0"
         },
         {
           "path": "src/models.js",
-          "size": 36309,
-          "sha256": "0ee7e2629fdab2f463426b6e8257343c8786b9e162d13e51e8bead1cb1fef385"
+          "size": 42619,
+          "sha256": "3b9ae3832735142d32d668717ce199d52c0a823868dfa8e2f0c37e8b474995b7"
         },
         {
           "path": "src/motion.js",
-          "size": 375,
-          "sha256": "c4d750ecc6a3d045941a432ba578b2a0bac0f0474f8b13a32994b50e7d31c8a7"
+          "size": 692,
+          "sha256": "1bc46bd22da6d363c49db0122b85a2d4e92281bde9471ec50cde361e304227a2"
         },
         {
           "path": "src/navigation.js",
-          "size": 2887,
-          "sha256": "fc2743b39b78f08b7bcef0eed2f3dbdc957049be7a58bedb768e3da96eb551f8"
+          "size": 2890,
+          "sha256": "c8adb3822f5cc0db935800aaa2fb4f513511755d21d87ea6908d3f1bfea3c4ec"
         },
         {
           "path": "src/overtaking.js",
@@ -109,13 +109,13 @@
         },
         {
           "path": "src/routes.js",
-          "size": 982,
-          "sha256": "6ba26ed2932e7297bd1bc25db03b9ade804cafadfa20cc43f6b6a021a390fd42"
+          "size": 984,
+          "sha256": "bac4bf132144ab8c021ae9f4faa70f1d78dcb52e97f3fcfb7465b31fa0effa14"
         },
         {
           "path": "src/rural.js",
-          "size": 6097,
-          "sha256": "8a0764148b5849fb22f79e69281ea89016c08bd4b1b5e92a923f28f4c6b7a058"
+          "size": 6099,
+          "sha256": "f10939ccf8419143005958089233e83de12f0cb22a65906ad3d757c336a95c3d"
         },
         {
           "path": "src/signals.js",
@@ -124,13 +124,13 @@
         },
         {
           "path": "src/traffic.js",
-          "size": 19033,
-          "sha256": "7983e45f0d9ab84fbca67ad60046b335d5750437a16d6b8d67500b722aa0d7c5"
+          "size": 18982,
+          "sha256": "06b2f14115891c54ad6f47b6329566938a5ecfc0fc788e5a4bc24bd566592e80"
         },
         {
           "path": "src/world-map.js",
-          "size": 10909,
-          "sha256": "0aecc42d3ed98c231c534c84b1a2e0edcf70f8be359216478e804d9e2b6565ac"
+          "size": 10914,
+          "sha256": "353a330e2f6f95e2cc51d0d672f6059a478b0dac7946e95fb2fb79b7415d7013"
         },
         {
           "path": "src/world.js",

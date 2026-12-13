@@ -10,13 +10,13 @@
    ============================================================ */
 
 import * as THREE from '../vendor/three.module.js';
-import { buildVehicle, VEHICLE_KINDS, glowMats } from './models.js?v=traffic-pass-1';
-import { BLOCKS, PITCH } from './city.js?v=traffic-pass-1';
-import { ROAD_TYPES } from './road-rules.js?v=traffic-pass-1';
-import { STOP_LINE_OFFSET } from './signals.js?v=traffic-pass-1';
-import { trafficSpeedLimit } from './autotravel.js?v=traffic-pass-1';
-import { passingCandidate, canReturn, passingLaneStep } from './overtaking.js?v=traffic-pass-1';
-import { rectanglesOverlap } from './incidents.js?v=traffic-pass-1';
+import { buildVehicle, VEHICLE_KINDS, glowMats } from './models.js?v=realism-speed-1';
+import { BLOCKS, PITCH } from './city.js?v=realism-speed-1';
+import { ROAD_TYPES } from './road-rules.js?v=realism-speed-1';
+import { STOP_LINE_OFFSET } from './signals.js?v=realism-speed-1';
+import { trafficSpeedLimit } from './autotravel.js?v=realism-speed-1';
+import { passingCandidate, canReturn, passingLaneStep } from './overtaking.js?v=realism-speed-1';
+import { rectanglesOverlap } from './incidents.js?v=realism-speed-1';
 
 export const TRAFFIC_PROFILES = {
   mixed: ['sedan', 'sedan', 'hatch', 'taxi', 'sport', 'van', 'bus', 'box', 'semi', 'pickup', 'dump', 'tanker', 'police', 'fire'],
@@ -112,7 +112,7 @@ export class Traffic {
       const agent = {
         v, pos, heading, speed: 0, traveled: t * EDGE_LEN,
         from: a, to: b, path: pts, pathIdx: 1,
-        axis: this.axisOf(a, b), maxSpeed: v.maxSpeed * (0.75 + rng.next() * 0.45),
+        axis: this.axisOf(a, b), maxSpeed: v.maxSpeed,
       };
       this.vehicles.push(agent);
       return agent;
@@ -163,7 +163,7 @@ export class Traffic {
     const agent = {
       v, pos, heading, speed: 0, traveled: t * EDGE_LEN,
       from: a, to: b, path: pts, pathIdx: 1,
-      axis: this.axisOf(a, b), maxSpeed: v.maxSpeed * (0.75 + rng.next() * 0.45),
+      axis: this.axisOf(a, b), maxSpeed: v.maxSpeed,
     };
     this.vehicles.push(agent);
     return agent;

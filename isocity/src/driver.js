@@ -1,20 +1,20 @@
 import * as THREE from '../vendor/three.module.js';
-import { buildVehicle } from './models.js?v=traffic-pass-1';
-import { CITY_SIZE, ROAD, BLOCKS } from './city.js?v=traffic-pass-1';
-import { CITIES, GATE_ROW, CITY_EXIT_LENGTH, neighbour, directionTo, exitDirection, nextLocation, routeDirection, BIOME_NAMES, SECTIONS_PER_BIOME, routeSectionAt, citySectionTarget } from './world.js?v=traffic-pass-1';
-import { ROAD_TYPES } from './road-rules.js?v=traffic-pass-1';
-import { followTruck } from './responsive.js?v=traffic-pass-1';
-import { worldMapData, renderWorldMap, renderLocalMap } from './world-map.js?v=traffic-pass-1';
-import { ROUTE_SIZE, migrateRoutePosition } from './routes.js?v=traffic-pass-1';
-import { ruralNetwork, ruralSitePosition, ruralStep } from './rural.js?v=traffic-pass-1';
-import { passingCandidate, canReturn, passingLaneStep } from './overtaking.js?v=traffic-pass-1';
-import { highwayCruiseTarget, trafficSpeedLimit } from './autotravel.js?v=traffic-pass-1';
-import { sectionSpeed } from './motion.js?v=traffic-pass-1';
-import { signalStep } from './signals.js?v=traffic-pass-1';
-import { guidance, remoteExit } from './navigation.js?v=traffic-pass-1';
-import { nearestRoadLine, laneCenter, alignSavedPosition, lanePoint, intersectionAnchor } from './lanes.js?v=traffic-pass-1';
-import { massOf, impactEnergy, accidentKind, rectanglesOverlap } from './incidents.js?v=traffic-pass-1';
-import { TRUCKS, DEPOTS, DEALER, SERVICE, FUEL_PRICE, REPAIR_PRICE, initialState, restoreState, offers, takeJob, jobInfo, startCargoOperation, advanceCargoOperation, cancelJob, acquireTruck, advanceOrder, collectTruck, switchTruck, vehicleStatus, burnFuel, refuel, repair, emergencyFuel, recordAccident } from './logistics.js?v=traffic-pass-1';
+import { buildVehicle } from './models.js?v=realism-speed-1';
+import { CITY_SIZE, ROAD, BLOCKS, PITCH } from './city.js?v=realism-speed-1';
+import { CITIES, GATE_ROW, CITY_EXIT_LENGTH, neighbour, directionTo, exitDirection, nextLocation, routeDirection, BIOME_NAMES, SECTIONS_PER_BIOME, routeSectionAt, citySectionTarget } from './world.js?v=realism-speed-1';
+import { ROAD_TYPES } from './road-rules.js?v=realism-speed-1';
+import { followTruck } from './responsive.js?v=realism-speed-1';
+import { worldMapData, renderWorldMap, renderLocalMap } from './world-map.js?v=realism-speed-1';
+import { ROUTE_SIZE, migrateRoutePosition } from './routes.js?v=realism-speed-1';
+import { ruralNetwork, ruralSitePosition, ruralStep } from './rural.js?v=realism-speed-1';
+import { passingCandidate, canReturn, passingLaneStep } from './overtaking.js?v=realism-speed-1';
+import { highwayCruiseTarget, trafficSpeedLimit } from './autotravel.js?v=realism-speed-1';
+import { sectionSpeed, continueStraight } from './motion.js?v=realism-speed-1';
+import { signalStep, stopCenter } from './signals.js?v=realism-speed-1';
+import { guidance, remoteExit } from './navigation.js?v=realism-speed-1';
+import { nearestRoadLine, laneCenter, alignSavedPosition, lanePoint, intersectionAnchor } from './lanes.js?v=realism-speed-1';
+import { massOf, impactEnergy, accidentKind, rectanglesOverlap } from './incidents.js?v=realism-speed-1';
+import { TRUCKS, DEPOTS, DEALER, SERVICE, FUEL_PRICE, REPAIR_PRICE, initialState, restoreState, offers, takeJob, jobInfo, startCargoOperation, advanceCargoOperation, cancelJob, acquireTruck, advanceOrder, collectTruck, switchTruck, vehicleStatus, burnFuel, refuel, repair, emergencyFuel, recordAccident } from './logistics.js?v=realism-speed-1';
 
 const SAVE = 'isocity-driver-v1';
 const money = n => `${Math.round(n).toLocaleString('ru-RU')} ₽`;
@@ -442,16 +442,32 @@ export function createDriver({ scene, city, rng, camera, cam, resize, notify, on
     const surfaceType = city.roadTypeAt(position.x, position.z);
     const max = Math.min(TRUCKS[state.truck].maxSpeed * (0.45 + 0.55 * status.condition / 100), ROAD_TYPES[surfaceType].limit);
     if (sectionMove && status.fuel <= 0) { sectionMove = null; autoDriving = false; playerPass = null; speed = 0; notify('Топливо закончилось: вызовите помощь через «Сервис»'); render(); }
-    let nx = position.x, nz = position.z;
+    let nx = position.x, nz = position.z, through = false;
     if (sectionMove) {
       heading = sectionMove.axis === 'x' ? (sectionMove.direction > 0 ? 0 : Math.PI) : (sectionMove.direction > 0 ? Math.PI / 2 : -Math.PI / 2);
       const remaining = Math.abs(sectionMove.target - position[sectionMove.axis]);
       const followingLimit = autoDriving ? trafficSpeedLimit(position, heading, vehicle.length, state.truck === 'pickup' ? 1.9 : 2.2, getTraffic().vehicles) : Infinity;
-      speed = sectionSpeed(speed, Math.min(max, followingLimit), remaining, dt);
-      let coordinate = position[sectionMove.axis] + sectionMove.direction * speed * dt;
-      const signal = signalStep(sectionMove, position[sectionMove.axis], coordinate, sectionMove.signal?.phase, vehicle.length);
-      coordinate = signal.coordinate; sectionMove.crossedStop = signal.crossed; sectionMove.waiting = signal.waiting;
-      if (signal.waiting) speed = 0;
+      // В автопоездке на прямой не тормозим до нуля на каждом перекрёстке.
+      // Следующий участок всё равно начинается отдельно и имеет свой светофор.
+      if (autoDriving && !city.isRoute && !playerPass) {
+        const dest = currentTarget();
+        const end = { ...position, [sectionMove.axis]: sectionMove.target,
+          [sectionMove.axis === 'x' ? 'z' : 'x']: sectionMove.lane };
+        const next = dest && guidance(city, end, { ...dest, ...point(dest) }, city.size, ROAD);
+        through = continueStraight(sectionMove, next, true);
+      }
+      const signal = sectionMove.signal;
+      let signalLimit = Infinity;
+      if (signal && !sectionMove.crossedStop && signal.phase !== (sectionMove.axis === 'x' ? 'EW' : 'NS')) {
+        const stop = stopCenter(sectionMove.target, sectionMove.direction, vehicle.length);
+        const gap = (stop - position[sectionMove.axis]) * sectionMove.direction;
+        if ((stop - sectionMove.start) * sectionMove.direction >= -.01) signalLimit = Math.sqrt(18 * Math.max(0, gap));
+      }
+      speed = sectionSpeed(speed, Math.min(max, followingLimit, signalLimit), remaining + (through ? PITCH : 0), dt);
+      let coordinate = position[sectionMove.axis] + sectionMove.direction * Math.min(remaining, speed * dt);
+      const signalResult = signalStep(sectionMove, position[sectionMove.axis], coordinate, sectionMove.signal?.phase, vehicle.length);
+      coordinate = signalResult.coordinate; sectionMove.crossedStop = signalResult.crossed; sectionMove.waiting = signalResult.waiting;
+      if (signalResult.waiting) speed = 0;
       ({ x: nx, z: nz } = lanePoint(sectionMove, coordinate));
       if (playerPass) {
         const pass = playerPass; pass.pos.x = position.x; pass.pos.z = position.z;
@@ -524,7 +540,7 @@ export function createDriver({ scene, city, rng, camera, cam, resize, notify, on
     if (sectionMove) {
       el('sectionProgress').value = Math.min(1, Math.abs(position[sectionMove.axis] - sectionMove.start) / sectionMove.distance);
       if (Math.abs(position[sectionMove.axis] - sectionMove.target) < 0.001) {
-        sectionMove = null; speed = 0; save(); render();
+        sectionMove = null; if (!through) speed = 0; save(); render();
       }
     }
     vehicle.group.position.set(position.x, 0.2, position.z); vehicle.group.rotation.y = -heading;

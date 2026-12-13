@@ -16,10 +16,10 @@
    ============================================================ */
 
 import * as THREE from '../vendor/three.module.js';
-import { buildBuilding, buildTree, buildLamp, buildTrafficLight, setTrafficLight, mat } from './models.js?v=traffic-pass-1';
-import { terrainBoundary, urbanCell, GATE_ROW, CITY_EXIT_LENGTH } from './world.js?v=traffic-pass-1';
-import { STOP_LINE_OFFSET } from './signals.js?v=traffic-pass-1';
-import { segmentType, roadTypeAt } from './road-rules.js?v=traffic-pass-1';
+import { buildBuilding, buildTree, buildLamp, buildTrafficLight, setTrafficLight, mat } from './models.js?v=realism-speed-1';
+import { terrainBoundary, urbanCell, GATE_ROW, CITY_EXIT_LENGTH } from './world.js?v=realism-speed-1';
+import { STOP_LINE_OFFSET } from './signals.js?v=realism-speed-1';
+import { segmentType, roadTypeAt } from './road-rules.js?v=realism-speed-1';
 
 export const BLOCKS = 11;        // кварталов по каждой оси
 export const BLOCK = 14;        // размер квартала
@@ -334,7 +334,7 @@ export function buildCity(scene, rng, cityId = 0) {
         plantTrees(5 + Math.floor(rng.next() * 3));
       } else if (type === 'industrial') {
         // Крупные объекты (в особенности АЗС) занимают квартал целиком.
-        const kinds = ['warehouse', 'gas', 'parking', 'warehouse'];
+        const kinds = ['warehouse', 'gas', 'parking', 'garage', 'warehouse'];
         const b = buildBuilding(kinds[Math.floor(rng.next() * kinds.length)], rng, { w: 9, d: 6 });
         b.group.position.set(0, 0.18, 0);
         b.group.rotation.y = Math.floor(rng.next() * 4) * Math.PI / 2;
