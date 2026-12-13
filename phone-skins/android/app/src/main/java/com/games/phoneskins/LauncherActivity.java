@@ -1050,7 +1050,7 @@ public class LauncherActivity extends Activity {
         box.addView(iv, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         box.setLayoutParams(new LinearLayout.LayoutParams(px, px));
-        return iv;
+        return box;
     }
 
     private TextView folderAppLabel(AppRepository.AppItem app, int color) {
