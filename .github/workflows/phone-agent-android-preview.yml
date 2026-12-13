@@ -37,11 +37,11 @@ jobs:
       - name: Install Android SDK command-line tools
         uses: android-actions/setup-android@v4
 
-      - name: Install Android API 36 platform
-        run: sdkmanager --install 'platforms;android-36'
+      - name: Install Android API 37.0 platform
+        run: sdkmanager --install 'platforms;android-37.0'
 
-      - name: Install Android Build Tools 36
-        run: sdkmanager --install 'build-tools;36.0.0'
+      - name: Install Android Build Tools 37
+        run: sdkmanager --install 'build-tools;37.0.0'
 
       - name: Install Android NDK
         run: sdkmanager --install 'ndk;27.1.12297006'
@@ -81,7 +81,7 @@ jobs:
             echo '## Android build stopped before Gradle started' >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          diagnostics="$(grep -Ei 'FAILURE:|What went wrong|Execution failed|Could not resolve|Could not find|error:|Exception|Caused by:|Task .* FAILED|AAR metadata|requires|compileSdk' "$log" | tail -n 40 || true)"
+          diagnostics="$(grep -Ei 'FAILURE:|What went wrong|Execution failed|Could not resolve|Could not find|error:|Exception|Caused by:|Task .* FAILED|AAR metadata|requires|compileSdk|compile against|Android APIs|version [0-9]+' "$log" | tail -n 40 || true)"
           if [[ -z "$diagnostics" ]]; then
             diagnostics="$(tail -n 25 "$log")"
           fi
