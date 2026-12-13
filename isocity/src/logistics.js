@@ -1,12 +1,12 @@
-import { CITIES } from './world.js?v=realism-speed-1';
-import { severity } from './incidents.js?v=realism-speed-1';
-import { ROAD_TYPES } from './road-rules.js?v=realism-speed-1';
+import { CITIES } from './world.js?v=proper-speeds-1';
+import { severity } from './incidents.js?v=proper-speeds-1';
+import { ROAD_TYPES } from './road-rules.js?v=proper-speeds-1';
 // Игровые правила перевозок без зависимости от браузера и Three.js.
 export const TRUCKS = {
-  pickup: { name: 'Пикап', capacity: 3, price: 0, maxSpeed: 13 },
-  box: { name: 'Фургон-грузовик', capacity: 8, price: 6000, maxSpeed: 11 },
-  dump: { name: 'Самосвал', capacity: 12, price: 11000, maxSpeed: 10 },
-  semi: { name: 'Седельный тягач', capacity: 20, price: 19000, maxSpeed: 10, reputation: 30, delay: 40 },
+  pickup: { name: 'Пикап', capacity: 3, price: 0, maxSpeed: 110 / 3.6 },
+  box: { name: 'Фургон-грузовик', capacity: 8, price: 6000, maxSpeed: 90 / 3.6 },
+  dump: { name: 'Самосвал', capacity: 12, price: 11000, maxSpeed: 80 / 3.6 },
+  semi: { name: 'Седельный тягач', capacity: 20, price: 19000, maxSpeed: 90 / 3.6, reputation: 30, delay: 40 },
 };
 export const DEPOTS = [
   { id: 'warehouse', name: 'Северный склад', i: 3, j: 3 },

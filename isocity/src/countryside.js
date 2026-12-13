@@ -1,11 +1,11 @@
 /* Проезжая трасса между соседними городами, одна и та же с обеих сторон. */
 import * as THREE from '../vendor/three.module.js';
-import { buildBuilding, mat } from './models.js?v=realism-speed-1';
-import { BLOCKS, CITY_SIZE, ROAD, PITCH } from './city.js?v=realism-speed-1';
-import { ruralNetwork, ruralOnRoad, ruralSitePosition, RURAL_SPAN } from './rural.js?v=realism-speed-1';
-import { DEPOTS } from './logistics.js?v=realism-speed-1';
-import { ROUTE_SIZE } from './routes.js?v=realism-speed-1';
-import { GATE_ROW, routeBiomes, routeBiomeAt } from './world.js?v=realism-speed-1';
+import { buildBuilding, mat } from './models.js?v=proper-speeds-1';
+import { BLOCKS, CITY_SIZE, ROAD, PITCH } from './city.js?v=proper-speeds-1';
+import { ruralNetwork, ruralOnRoad, ruralSitePosition, RURAL_SPAN } from './rural.js?v=proper-speeds-1';
+import { DEPOTS } from './logistics.js?v=proper-speeds-1';
+import { ROUTE_SIZE } from './routes.js?v=proper-speeds-1';
+import { GATE_ROW, routeBiomes, routeBiomeAt } from './world.js?v=proper-speeds-1';
 
 const GATE_Z = -CITY_SIZE / 2 + ROAD / 2 + GATE_ROW * PITCH;
 function plane(w, d, color, x, z, y = 0.02) {

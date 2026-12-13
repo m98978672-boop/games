@@ -404,3 +404,5 @@ dialog { max-height: calc(100dvh - 24px); overflow: auto; }
 
 .overtake { width:100%; margin:0 0 5px; padding:6px; border:1px solid #b2d4cb; border-radius:7px; background:#244a40; color:#edfff8; font-size:12px; font-weight:700; cursor:pointer; }
 .overtake:disabled { opacity:.45; cursor:not-allowed; }
+
+.speed-reason { margin-top:2px; color:#f3d28b; font-size:11px; line-height:1.25; }

@@ -10,13 +10,13 @@
    ============================================================ */
 
 import * as THREE from '../vendor/three.module.js';
-import { buildVehicle, VEHICLE_KINDS, glowMats } from './models.js?v=realism-speed-1';
-import { BLOCKS, PITCH } from './city.js?v=realism-speed-1';
-import { ROAD_TYPES } from './road-rules.js?v=realism-speed-1';
-import { STOP_LINE_OFFSET } from './signals.js?v=realism-speed-1';
-import { trafficSpeedLimit } from './autotravel.js?v=realism-speed-1';
-import { passingCandidate, canReturn, passingLaneStep } from './overtaking.js?v=realism-speed-1';
-import { rectanglesOverlap } from './incidents.js?v=realism-speed-1';
+import { buildVehicle, VEHICLE_KINDS, glowMats } from './models.js?v=proper-speeds-1';
+import { BLOCKS, PITCH } from './city.js?v=proper-speeds-1';
+import { ROAD_TYPES } from './road-rules.js?v=proper-speeds-1';
+import { STOP_LINE_OFFSET } from './signals.js?v=proper-speeds-1';
+import { trafficSpeedLimit } from './autotravel.js?v=proper-speeds-1';
+import { passingCandidate, canReturn, passingLaneStep } from './overtaking.js?v=proper-speeds-1';
+import { rectanglesOverlap } from './incidents.js?v=proper-speeds-1';
 
 export const TRAFFIC_PROFILES = {
   mixed: ['sedan', 'sedan', 'hatch', 'taxi', 'sport', 'van', 'bus', 'box', 'semi', 'pickup', 'dump', 'tanker', 'police', 'fire'],
@@ -266,7 +266,7 @@ export class Traffic {
     const others = this.vehicles.filter(o => o !== a);
     const player = this.getPlayer?.(); if (player?.v) others.push(player);
     const axisHeading = Math.atan2(dz, dx);
-    want = Math.min(want, trafficSpeedLimit(a.pos, axisHeading, a.v.length, a.v.category === 'truck' || a.v.kind === 'bus' ? 2.3 : 1.9, others));
+    want = Math.min(want, trafficSpeedLimit(a.pos, axisHeading, a.v.length, a.v.category === 'truck' || a.v.kind === 'bus' ? 2.3 : 1.9, others, a.speed));
 
     /* разгон/торможение */
     const accel = want > a.speed ? 3.5 : 9;
@@ -368,7 +368,7 @@ export class HighwayTraffic {
         }
       }
       // В том числе встречные машины и управляемый грузовик.
-      let speed = Math.min(a.maxSpeed, trafficSpeedLimit(a.pos, a.heading, a.v.length, a.v.category === 'truck' || a.v.kind === 'bus' ? 2.3 : 1.9, others));
+      let speed = Math.min(a.maxSpeed, trafficSpeedLimit(a.pos, a.heading, a.v.length, a.v.category === 'truck' || a.v.kind === 'bus' ? 2.3 : 1.9, others, a.speed));
       speed = Math.min(speed, a.speed + 4 * dt);
       const proposed = { x:a.pos.x + a.direction * speed * dt, z:a.pos.z, heading:a.heading, length:a.v.length, width:a.v.category === 'truck' || a.v.kind === 'bus' ? 2.3 : 1.9 };
       if (others.some(o => rectanglesOverlap(proposed, {x:o.pos.x,z:o.pos.z,heading:o.heading,length:o.v.length,width:o.v.category === 'truck' || o.v.kind === 'bus' ? 2.3 : 1.9}))) speed = 0;

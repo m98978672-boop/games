@@ -9,7 +9,7 @@ export function passingCandidate(self, vehicles, junctions, roadZ, roadEnd) {
   const gap = (lead.pos.x-self.pos.x)*self.direction - (lead.v.length+self.v.length)/2;
   if (gap < 3 || gap > 24 || self.maxSpeed - lead.speed < 1.5) return null;
   // Консервативный расчёт времени манёвра, включая выезд и возвращение.
-  const time = 2.5 + (gap + (self.v.length + lead.v.length) / 2 + 6) / (self.maxSpeed - lead.speed);
+  const time = 3.2 + (gap + (self.v.length + lead.v.length) / 2 + 6) / (self.maxSpeed - lead.speed);
   if (time > 16) return null;
   const distance = Math.max(55, self.maxSpeed * time + 10);
   if (roadEnd - self.direction * self.pos.x < distance) return null;
@@ -27,6 +27,6 @@ export function canReturn(self, vehicles, roadZ) {
 export function passingLaneStep(agent, dt, roadZ) {
   const goal = roadZ + agent.direction * ((agent.pass?.phase ?? agent.phase) === 'return' ? 1.7 : -1.7);
   const d = goal - agent.pos.z;
-  agent.pos.z += Math.sign(d) * Math.min(Math.abs(d), 1.1 * dt);
+  agent.pos.z += Math.sign(d) * Math.min(Math.abs(d), 2.4 * dt);
   return Math.abs(goal-agent.pos.z) < .001;
 }
