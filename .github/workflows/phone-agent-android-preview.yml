@@ -67,7 +67,28 @@ jobs:
 
       - name: Build installable debug APK
         working-directory: phone-agent/mobile/android
-        run: ./gradlew --no-daemon -PreactNativeArchitectures=arm64-v8a,x86_64 assembleDebug
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon --console=plain --stacktrace \
+            -PreactNativeArchitectures=arm64-v8a,x86_64 \
+            assembleDebug 2>&1 | tee "$RUNNER_TEMP/phone-agent-gradle-build.log"
+
+      - name: Surface Gradle failure in the check summary
+        if: failure()
+        run: |
+          log="$RUNNER_TEMP/phone-agent-gradle-build.log"
+          if [[ ! -f "$log" ]]; then
+            echo '## Android build stopped before Gradle started' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          diagnostics="$(grep -Ei 'FAILURE:|What went wrong|Execution failed|Could not resolve|Could not find|error:|Exception|Caused by:|Task .* FAILED' "$log" | tail -n 25 || true)"
+          if [[ -z "$diagnostics" ]]; then
+            diagnostics="$(tail -n 25 "$log")"
+          fi
+          printf '%s\n' "$diagnostics" >> "$GITHUB_STEP_SUMMARY"
+          message="$(printf '%s\n' "$diagnostics" | paste -sd ' ' - | cut -c1-4000)"
+          message="${message//'%'/'%25'}"
+          echo "::error title=Phone Agent Gradle failure::${message}"
 
       - name: Prepare APK and checksum
         id: apk
