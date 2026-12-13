@@ -66,7 +66,20 @@ jobs:
 
       - name: Сборка APK (debug-подпись, файл сразу ставится на телефон)
         working-directory: phone-skins/android
-        run: gradle assembleDebug --no-daemon --stacktrace
+        run: |
+          gradle assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log
+          test ${PIPESTATUS[0]} -eq 0
+
+      - name: Ошибки сборки — в аннотации и сводку задания
+        if: always()
+        run: |
+          {
+            echo '## Phone Skins: хвост лога сборки'
+            echo '```text'
+            tail -n 250 phone-skins/android/build.log 2>/dev/null || echo '(лога нет)'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          grep -E "error:|FAILURE|What went wrong|Could not|Execution failed|Caused by" phone-skins/android/build.log 2>/dev/null | head -30 | while IFS= read -r line; do echo "::error::$line"; done || true
 
       - name: Подготовка phone-skins.apk
         run: |
