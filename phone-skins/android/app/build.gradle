@@ -1,0 +1,44 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.games.phoneskins'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.games.phoneskins'
+        minSdk 24
+        targetSdk 34
+        // versionCode дублируется в теге релиза: phone-skins-v<versionName>-<versionCode>.
+        // Приложение сравнивает его с последним релизом на GitHub и предлагает обнову.
+        versionCode 1
+        versionName '1.0.0'
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    packaging {
+        resources {
+            excludes += '/META-INF/{AL2.0,LGPL2.1}'
+        }
+    }
+}
+
+dependencies {
+    // Нужен только FileProvider (установка скачанной обновы по ссылке из приложения).
+    implementation 'androidx.core:core:1.13.1'
+}

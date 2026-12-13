@@ -1,0 +1,5 @@
+// Phone Skins — корневой build.gradle (версия AGP закреплена здесь,
+// в CI используется Gradle 8.9: gradle/actions/setup-gradle).
+plugins {
+    id 'com.android.application' version '8.7.3' apply false
+}

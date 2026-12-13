@@ -75,6 +75,10 @@
           <button class="btn" id="btn-upload-img" type="button">🖼 Мод из картинки-обоев</button>
           <button class="btn ghost" id="btn-template" type="button">⬇ Шаблон мода (.json)</button>
         </div>
+        <div class="url-row">
+          <input type="url" id="mod-url" placeholder="Ссылка на JSON-мод (например, raw с GitHub)…" aria-label="Ссылка на JSON-мод">
+          <button class="btn" id="btn-fetch-mod" type="button">⬇ Мод по ссылке</button>
+        </div>
         <input type="file" id="file-mod" accept=".json,application/json" hidden>
         <input type="file" id="file-img" accept="image/*" hidden>
         <p class="cur">Сейчас активен: <b id="cur-name">—</b> <span id="cur-meta"></span></p>
@@ -86,6 +90,10 @@
       <div class="catalog" id="catalog"></div>
 
       <h3 class="hist-title">Снимки и откат <span>(15 минут на быстрый откат)</span></h3>
+      <div style="margin-bottom:10px">
+        <button class="btn warn" id="btn-factory" type="button">↩ К заводской внешности</button>
+        <span class="fact-note">заводская = код, текстуры и файлы как в поставке, без сброса телефона</span>
+      </div>
       <div class="snapshots" id="snapshots">
         <p class="empty">Снимков пока нет. Перед каждой установкой модов мы автоматически
           сохраняем снимок текущей внешности — вернуться можно в один тап.</p>

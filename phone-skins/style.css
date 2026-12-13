@@ -196,6 +196,10 @@ button{font-family:inherit;cursor:pointer}
 .btn.warn{background:var(--warn);border-color:var(--warn);color:#231800}
 .btn.ghost{background:transparent}
 .btn:disabled{opacity:.45;cursor:not-allowed}
+.url-row{display:flex;gap:8px;margin-bottom:12px}
+.url-row input{flex:1;min-width:0;background:var(--card2);border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:9px 12px;font:inherit;font-size:13px}
+.url-row input::placeholder{color:var(--dim)}
+.fact-note{color:var(--dim);font-size:12px;margin-left:8px}
 .cur{font-size:15px;margin-bottom:6px}
 .cur span{color:var(--dim);font-size:13px}
 .cur-note{color:var(--dim);font-size:13px;line-height:1.5;margin-bottom:14px}

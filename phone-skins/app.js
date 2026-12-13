@@ -306,9 +306,26 @@ if (typeof document !== 'undefined') (function () {
   if (!state.customMods || typeof state.customMods !== 'object') state.customMods = {};
   if (!Array.isArray(state.snapshots)) state.snapshots = [];
 
+  /* Мост к нативному слою APK (window.AndroidSkin). В браузере его нет. */
+  var nativeBridge = (typeof window !== 'undefined' && window.AndroidSkin) ? window.AndroidSkin : null;
+  if (nativeBridge && nativeBridge.getStateJson && !localStorage.getItem(LS_KEY)) {
+    try {
+      var bs = JSON.parse(nativeBridge.getStateJson() || 'null');
+      if (bs && typeof bs === 'object') {
+        if (typeof bs.currentId === 'string') state.currentId = bs.currentId;
+        if (bs.customMods && typeof bs.customMods === 'object') state.customMods = bs.customMods;
+        if (Array.isArray(bs.snapshots)) state.snapshots = bs.snapshots;
+      }
+    } catch (e) { /* стартуем как обычно */ }
+  }
+
   function saveState() {
     try { localStorage.setItem(LS_KEY, JSON.stringify(state)); }
     catch (e) { toast('Браузер не сохранил состояние: хранилище переполнено (тяжёлые обои?).', 'err'); }
+    /* В APK то же состояние дублируется в файлы приложения — часть снимка. */
+    if (nativeBridge && nativeBridge.saveStateJson) {
+      try { nativeBridge.saveStateJson(JSON.stringify(state)); } catch (e) { /* ignore */ }
+    }
   }
   function getThemeById(id) { return PRESETS.find(function (p) { return p.id === id; }) || state.customMods[id] || null; }
   function currentTheme() { return getThemeById(state.currentId) || STOCK_THEME; }
@@ -672,6 +689,11 @@ if (typeof document !== 'undefined') (function () {
     var snap = state.snapshots.find(function (s) { return s.id === snapId; });
     if (!snap) return;
     var target = JSON.parse(JSON.stringify(snap.theme));
+    /* APK: сначала нативно восстанавливаем всю папку снимка (код, текстуры,
+       изображения — всё как было в момент снимка), потом тему из снимка. */
+    if (nativeBridge && snap.nativeId && nativeBridge.restoreDir) {
+      try { nativeBridge.restoreDir(snap.nativeId); } catch (e) { /* ignore */ }
+    }
     installWithOverlay(target, 'Перед откатом на «' + target.name + '»', function () {
       toast('Откат выполнен: вернули внешность «' + target.name + '». Сам откат тоже сохранился снимком — можно передумать обратно.');
     });
@@ -679,6 +701,28 @@ if (typeof document !== 'undefined') (function () {
   $('#btn-rollback').addEventListener('click', function () {
     if (state.snapshots.length) rollbackTo(state.snapshots[0].id);
   });
+
+  /* Возврат к заводской внешности — НЕ сброс телефона: в вебе это снимок +
+     заводская тема, в APK нативный слой ещё и переписывает всю рабочую
+     папку из эталонной копии в APK (код, текстуры, картинки — байт-в-байт),
+     а сама заводская копия внутри APK никогда не меняется модами. */
+  function resetToFactory() {
+    if (nativeBridge && nativeBridge.factoryReset) {
+      pushSnapshot(currentTheme(), 'Перед возвратом к заводской внешности');
+      state.currentId = 'stock';
+      state.customMods = {};
+      saveState();
+      try { nativeBridge.factoryReset(); } catch (e) { /* ignore */ }
+      toast('Возвращаем заводскую внешность целиком из APK…');
+      setTimeout(function () { location.reload(); }, 700);
+      return;
+    }
+    installWithOverlay(STOCK_THEME, 'Перед возвратом к заводской', function () {
+      toast('Заводская внешность возвращена. Снимок прошлого мода сохранён — можно откатиться обратно.');
+    });
+  }
+  var btnFactory = $('#btn-factory');
+  if (btnFactory) btnFactory.addEventListener('click', resetToFactory);
 
   /* ---------- установка с оверлеем на телефоне ---------- */
   function installTheme(theme, label) {
@@ -841,21 +885,42 @@ if (typeof document !== 'undefined') (function () {
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
   }
+  function handleModText(text, sourceName) {
+    var raw;
+    try { raw = JSON.parse(text); }
+    catch (e) { showUploadError(['Не удалось прочитать JSON: ' + e.message]); return; }
+    var res = validateMod(raw, currentTheme(), sourceName);
+    if (!res.ok) { showUploadError(res.errors); return; }
+    registerCustom(res.theme);
+    renderCatalog();
+    toast('Мод «' + res.theme.name + '» добавлен в каталог. Показываем превью…');
+    openPreview(res.theme);
+  }
   function handleModFile(file) {
     if (!file) return;
     showUploadError([]);
-    file.text().then(function (text) {
-      var raw;
-      try { raw = JSON.parse(text); }
-      catch (e) { showUploadError(['Не удалось прочитать JSON: ' + e.message]); return; }
-      var res = validateMod(raw, currentTheme(), file.name);
-      if (!res.ok) { showUploadError(res.errors); return; }
-      registerCustom(res.theme);
-      renderCatalog();
-      toast('Мод «' + res.theme.name + '» добавлен в каталог. Показываем превью…');
-      openPreview(res.theme);
-    }).catch(function () { showUploadError(['Файл не прочитался. Попробуйте ещё раз.']); });
+    file.text().then(function (text) { handleModText(text, file.name); })
+      .catch(function () { showUploadError(['Файл не прочитался. Попробуйте ещё раз.']); });
   }
+  function fetchModByLink() {
+    var input = $('#mod-url');
+    var url = input.value.trim();
+    if (!url) { showUploadError(['Вставьте ссылку на JSON-мод.']); return; }
+    showUploadError([]);
+    toast('Скачиваем мод по ссылке…');
+    fetch(url).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.text();
+    }).then(function (text) {
+      handleModText(text, url.split('/').pop().split('?')[0] || 'mod.json');
+    }).catch(function (e) {
+      showUploadError(['Не удалось скачать мод по ссылке: ' + e.message + ' (нужен прямой URL на JSON, например raw.githubusercontent.com)']);
+    });
+  }
+  var btnFetchMod = $('#btn-fetch-mod');
+  if (btnFetchMod) btnFetchMod.addEventListener('click', fetchModByLink);
+  var modUrlInput = $('#mod-url');
+  if (modUrlInput) modUrlInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') fetchModByLink(); });
   function handleImageFile(file) {
     if (!file || file.type.indexOf('image/') !== 0) { showUploadError(['Нужен файл картинки (png/jpg/webp).']); return; }
     showUploadError([]);
@@ -919,6 +984,18 @@ if (typeof document !== 'undefined') (function () {
   setInterval(updateCountdowns, 1000);
 
   /* ---------- старт ---------- */
+  /* APK сам при входе скачивает с GitHub пак модов (packs/catalog.json) —
+     подмешиваем новые моды в каталог, не трогая уже установленные. */
+  if (nativeBridge && nativeBridge.getPacksJson) {
+    try {
+      var packs = JSON.parse(nativeBridge.getPacksJson() || 'null');
+      var packMods = packs && Array.isArray(packs.mods) ? packs.mods : [];
+      packMods.forEach(function (m) {
+        var r = validateMod(m, STOCK_THEME, null);
+        if (r.ok && !getThemeById(r.theme.id)) registerCustom(r.theme);
+      });
+    } catch (e) { /* паки с GitHub не скачались — каталог как был */ }
+  }
   applyTheme(currentTheme(), false);
   renderCatalog();
   renderSnapshots();

@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="description" content="Phone Skins — внешность телефона модами прямо в браузере: рабочий экран, папки, механика окон и анимации меняются одним файлом, всё откатывается за 15 минут по снимку.">
+<title>Phone Skins — моды внешности телефона</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="page">
+  <header class="top">
+    <a class="back" href="../index.html">← Games</a>
+    <div class="brand">
+      <span class="logo" aria-hidden="true">📱</span>
+      <div>
+        <h1>Phone Skins</h1>
+        <p>Внешность телефона — модами: рабочий экран, папки, окна и анимации меняются целиком,
+           а откат делается за 15 минут одной кнопкой по снимку.</p>
+      </div>
+    </div>
+    <div class="engine-hud-slot" data-engine-badge></div>
+  </header>
+
+  <div class="layout">
+    <!-- ===================== Виртуальный телефон ===================== -->
+    <section class="stage" aria-label="Виртуальный телефон">
+      <div class="phone-wrap">
+        <div class="phone" id="phone">
+          <div class="notch" aria-hidden="true"></div>
+          <div class="statusbar">
+            <span id="sb-time">9:41</span>
+            <span class="sb-icons" aria-hidden="true">📶 🔋</span>
+          </div>
+
+          <div class="widget" id="widget" hidden>
+            <div class="widget-time" id="widget-time">9:41</div>
+            <div class="widget-date" id="widget-date"></div>
+          </div>
+
+          <div class="home-grid" id="home-grid" role="navigation" aria-label="Рабочий экран"></div>
+          <div class="dock" id="dock" aria-label="Панель быстрого запуска"></div>
+
+          <div class="folder-sheet" id="folder-sheet" hidden></div>
+          <div class="wins" id="wins"></div>
+
+          <div class="phone-overlay" id="phone-overlay" hidden>
+            <div class="po-spinner" aria-hidden="true"></div>
+            <div class="po-title" id="po-title">Устанавливаем мод…</div>
+            <div class="po-step" id="po-step">Готовимся</div>
+            <div class="po-bar"><div class="po-fill" id="po-fill"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="rollback-bar" id="rollback-bar" hidden>
+        <span class="rb-text" id="rb-text">Снимок предыдущей внешности сохранён.</span>
+        <span class="rb-count" id="rb-count"></span>
+        <button class="btn warn" id="btn-rollback" type="button">↩ Откатить</button>
+      </div>
+
+      <p class="hint">Нажимайте на иконки и папки: окна открываются с анимацией текущего мода,
+        таскаются за заголовок, ▢ — развернуть, ✕ — закрыть.</p>
+    </section>
+
+    <!-- ===================== Панель модов ===================== -->
+    <aside class="panel" id="panel">
+      <div class="panel-head">
+        <h2>Моды внешности</h2>
+        <div class="mod-actions">
+          <button class="btn primary" id="btn-upload" type="button">➕ Добавить мод</button>
+          <button class="btn" id="btn-upload-img" type="button">🖼 Мод из картинки-обоев</button>
+          <button class="btn ghost" id="btn-template" type="button">⬇ Шаблон мода (.json)</button>
+        </div>
+        <div class="url-row">
+          <input type="url" id="mod-url" placeholder="Ссылка на JSON-мод (например, raw с GitHub)…" aria-label="Ссылка на JSON-мод">
+          <button class="btn" id="btn-fetch-mod" type="button">⬇ Мод по ссылке</button>
+        </div>
+        <input type="file" id="file-mod" accept=".json,application/json" hidden>
+        <input type="file" id="file-img" accept="image/*" hidden>
+        <p class="cur">Сейчас активен: <b id="cur-name">—</b> <span id="cur-meta"></span></p>
+        <p class="cur-note">Нажмите «Превью» на моде — покажем, как будет выглядеть телефон,
+          и что именно изменится. Установка — только после подтверждения доступов.</p>
+        <div class="upload-error" id="upload-error" hidden></div>
+      </div>
+
+      <div class="catalog" id="catalog"></div>
+
+      <h3 class="hist-title">Снимки и откат <span>(15 минут на быстрый откат)</span></h3>
+      <div style="margin-bottom:10px">
+        <button class="btn warn" id="btn-factory" type="button">↩ К заводской внешности</button>
+        <span class="fact-note">заводская = код, текстуры и файлы как в поставке, без сброса телефона</span>
+      </div>
+      <div class="snapshots" id="snapshots">
+        <p class="empty">Снимков пока нет. Перед каждой установкой модов мы автоматически
+          сохраняем снимок текущей внешности — вернуться можно в один тап.</p>
+      </div>
+
+      <div class="howto">
+        <h3>Как сделать свой мод</h3>
+        <ol>
+          <li>Скачайте <b>шаблон мода</b> — это JSON с полями темы: обои, форма иконок,
+              вид папок, анимация и оформление окон, док, цвета и шрифт.</li>
+          <li>Поправьте значения (разрешённые перечислены в шаблоне) и нажмите
+              <b>«➕ Добавить мод»</b>, выбрав свой файл.</li>
+          <li>Откроется превью с перечнем изменений — подтвердите скачивание и доступы.
+              Не понравилось? «Откатить» вернёт всё как было.</li>
+        </ol>
+        <p>Мод — это чистые данные темы: код он выполнять не может, поэтому «доступы» —
+          просто список частей телефона, которые мод собирается перекрасить.</p>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<!-- ===================== Модалка: превью / скачивание / доступы ===================== -->
+<div class="modal-back" id="modal-back" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <button class="modal-x" id="modal-x" type="button" aria-label="Закрыть">✕</button>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
