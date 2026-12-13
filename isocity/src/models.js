@@ -111,8 +111,10 @@ function addWheels(group, positions, r, w) {
     const holder = new THREE.Group();
     holder.position.set(x, r, z);
     const tire = mesh(wheelGeo(r, w), tireMat);
-    const hub = mesh(wheelGeo(r * 0.55, w + 0.02), hubMat);
-    holder.add(tire, hub);
+    // Диски на внешних торцах шины: небольшая воздушная щель исключает мерцание.
+    const hub = mesh(wheelGeo(r * 0.55, 0.025), hubMat, 0, 0, (z < 0 ? -1 : 1) * (w / 2 + .016));
+    const cap = mesh(wheelGeo(r * .16, .028), mat(0x59636b, { metalness:.5 }), 0, 0, (z < 0 ? -1 : 1) * (w / 2 + .045));
+    holder.add(tire, hub, cap);
     group.add(holder);
     wheels.push({ mesh: holder, r, steer });
   }
@@ -146,6 +148,13 @@ function carBody(group, L, W, bodyColor, opts = {}) {
   addLights(group, L / 2 + 0.02, headY, -W / 2 + 0.32, 0.06, 0.14, 0.34, glowMats.headlight);
   addLights(group, -L / 2 - 0.02, headY, W / 2 - 0.32, 0.06, 0.12, 0.3, glowMats.taillight);
   addLights(group, -L / 2 - 0.02, headY, -W / 2 + 0.32, 0.06, 0.12, 0.3, glowMats.taillight);
+  // Решётка и небольшие ручки вынесены за поверхность кузова, а не
+  // лежат в той же плоскости, что и краска.
+  box(group, .025, .14, W * .36, mat(0x20282d, { metalness:.3 }), L / 2 + .016, bodyY - .05, 0);
+  for (const side of [-1, 1]) {
+    box(group, .25, .045, .025, mat(0xc7cdd0, { metalness:.55 }), -.25, bodyY + .06, side * (W / 2 + .016));
+    box(group, L * .32, .025, .025, mat(0x2b2e33), -.1, bodyY - .13, side * (W / 2 + .016));
+  }
   /* зеркала */
   box(group, 0.08, 0.1, 0.22, mat(0x2b2e33), L * 0.28, bodyY + bodyH / 2 + 0.12, W / 2 + 0.06);
   box(group, 0.08, 0.1, 0.22, mat(0x2b2e33), L * 0.28, bodyY + bodyH / 2 + 0.12, -W / 2 - 0.06);
@@ -272,12 +281,27 @@ function buildBus(rng, color) {
 /* Кабина грузовика (общая для грузовых моделей) */
 function truckCab(g, color, x = 0) {
   box(g, 2.0, 1.5, 2.2, mat(color, { roughness: 0.4, metalness: 0.15 }), x, 1.55, 0);
-  box(g, 1.2, 0.6, 2.0, glowMats.windowGlass, x + 0.35, 2.0, 0);
+  // Стёкла — отдельные тонкие панели снаружи кабины, без общей грани.
+  box(g, .025, .48, 1.7, glowMats.windowGlass, x + 1.016, 2.03, 0);
+  for (const side of [-1, 1]) {
+    box(g, .95, .48, .025, glowMats.windowGlass, x + .2, 2.03, side * 1.116);
+    box(g, .27, .045, .025, mat(0xc7cdd0, {metalness:.5}), x - .25, 1.5, side * 1.116);
+  }
+  box(g, .025, .20, 1.0, mat(0x283238, {metalness:.35}), x + 1.016, 1.25, 0);
   box(g, 2.05, 0.35, 2.25, mat(0x2b2e33, { roughness: 0.6 }), x, 0.75, 0); /* бампер/шасси */
   addLights(g, x + 1.02, 1.1, 0.8, 0.06, 0.2, 0.4, glowMats.headlight);
   addLights(g, x + 1.02, 1.1, -0.8, 0.06, 0.2, 0.4, glowMats.headlight);
   box(g, 0.08, 0.12, 0.3, mat(0x2b2e33), x + 0.8, 2.1, 1.15);
   box(g, 0.08, 0.12, 0.3, mat(0x2b2e33), x + 0.8, 2.1, -1.15);
+}
+
+// Задние фонари кузовов стоят чуть снаружи торца и не совпадают с его плоскостью.
+function cargoRear(g, x, width) {
+  for (const side of [-1, 1]) {
+    addLights(g, x - .035, .9, side * (width / 2 - .28), .025, .18, .32, glowMats.taillight);
+    box(g, .025, .10, .22, mat(0xe1d6a6), x - .035, .68, side * (width / 2 - .28));
+  }
+  box(g, .025, .16, .52, mat(0xddd9c4), x - .035, .86, 0);
 }
 
 function buildBoxTruck(rng, color) {
@@ -286,6 +310,7 @@ function buildBoxTruck(rng, color) {
   truckCab(g, c, 3.4);
   box(g, 5.6, 2.6, 2.4, mat(0xf2ecdf, { roughness: 0.55 }), -0.6, 1.9, 0); /* кузов */
   box(g, 5.62, 0.3, 2.42, mat(c, { roughness: 0.5 }), -0.6, 0.75, 0); /* юбка */
+  cargoRear(g, -3.4, 2.4);
   const wheels = addWheels(g, [[3.4, 1.0, true], [3.4, -1.0, true], [-2.6, 1.0, false], [-2.6, -1.0, false]], 0.45, 0.32);
   return finishVehicle(g, { kind: 'box', name: 'Фургон-грузовик', category: 'truck', maxSpeed: 8, length: 7.9, color: c }, wheels);
 }
@@ -300,6 +325,7 @@ function buildSemi(rng, color) {
   box(trailer, 8.4, 2.8, 2.5, mat(pick(rng, [0xf2ecdf, 0xd8d3c8, 0x5aa9e6, 0xe2604f]), { roughness: 0.5 }), 0, 2.0, 0);
   box(trailer, 8.42, 0.35, 2.52, mat(c, { roughness: 0.5 }), 0, 0.8, 0);
   g.add(trailer);
+  cargoRear(g, -5.8, 2.5);
   const wheels = addWheels(g, [[4.6, 1.0, true], [4.6, -1.0, true], [-4.4, 1.0, false], [-4.4, -1.0, false], [-5.4, 1.0, false], [-5.4, -1.0, false]], 0.46, 0.34);
   return finishVehicle(g, { kind: 'semi', name: 'Седельный тягач', category: 'truck', maxSpeed: 8, length: 11.4, color: c }, wheels);
 }
@@ -325,6 +351,7 @@ function buildFire(rng, color) {
   box(g, 5.4, 1.9, 2.3, mat(c, { roughness: 0.4 }), -0.7, 1.65, 0);
   box(g, 5.0, 0.12, 1.6, mat(0xb9bec4, { metalness: 0.6, roughness: 0.3 }), -0.7, 2.7, 0); /* лестница */
   for (let i = 0; i < 7; i++) box(g, 0.08, 0.08, 1.5, mat(0xb9bec4, { metalness: 0.6, roughness: 0.3 }), -3.1 + i * 0.8, 2.78, 0);
+  cargoRear(g, -3.4, 2.3);
   const bar = new THREE.Group();
   bar.position.set(3.6, 2.45, 0);
   const red = box(bar, 0.5, 0.18, 0.55, glowMats.policeRed, 0, 0, 0.3);
@@ -350,6 +377,7 @@ function buildDump(rng, color) {
   box(bed, 0.1, 0.9, 2.3, mat(c, { roughness: 0.5 }), -2.6, 0.5, 0);
   box(bed, 4.6, 0.5, 1.9, mat(0x8a6f4d, { roughness: 1 }), 0, 0.75, 0); /* груз */
   g.add(bed);
+  cargoRear(g, -3.5, 2.3);
   const wheels = addWheels(g, [[3.2, 1.0, true], [3.2, -1.0, true], [-2.4, 1.0, false], [-2.4, -1.0, false]], 0.45, 0.32);
   return finishVehicle(g, { kind: 'dump', name: 'Самосвал', category: 'truck', maxSpeed: 8, length: 7.8, color: c }, wheels);
 }
@@ -363,6 +391,7 @@ function buildTanker(rng, color) {
   const tank = mesh(tankGeo, mat(0xd8d3c8, { roughness: 0.3, metalness: 0.5 }), -0.8, 1.7, 0);
   g.add(tank);
   box(g, 5.6, 0.25, 1.2, mat(0x2b2e33), -0.8, 0.62, 0);
+  cargoRear(g, -3.6, 2.3);
   const wheels = addWheels(g, [[3.6, 1.0, true], [3.6, -1.0, true], [-2.8, 1.0, false], [-2.8, -1.0, false]], 0.45, 0.32);
   return finishVehicle(g, { kind: 'tanker', name: 'Бензовоз', category: 'truck', maxSpeed: 8, length: 8.3, color: c }, wheels);
 }

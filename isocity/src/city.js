@@ -16,10 +16,10 @@
    ============================================================ */
 
 import * as THREE from '../vendor/three.module.js';
-import { buildBuilding, buildTree, buildLamp, buildTrafficLight, setTrafficLight, mat } from './models.js?v=auto-drive-1';
-import { terrainBoundary, urbanCell } from './world.js?v=auto-drive-1';
-import { STOP_LINE_OFFSET } from './signals.js?v=auto-drive-1';
-import { segmentType, roadTypeAt } from './road-rules.js?v=auto-drive-1';
+import { buildBuilding, buildTree, buildLamp, buildTrafficLight, setTrafficLight, mat } from './models.js?v=traffic-pass-1';
+import { terrainBoundary, urbanCell, GATE_ROW, CITY_EXIT_LENGTH } from './world.js?v=traffic-pass-1';
+import { STOP_LINE_OFFSET } from './signals.js?v=traffic-pass-1';
+import { segmentType, roadTypeAt } from './road-rules.js?v=traffic-pass-1';
 
 export const BLOCKS = 11;        // кварталов по каждой оси
 export const BLOCK = 14;        // размер квартала
@@ -142,6 +142,30 @@ export function buildCity(scene, rng, cityId = 0) {
       horizontal.userData.roadType = type;
       group.add(horizontal);
     }
+  }
+
+  // Настоящие подъезды за городской сеткой: асфальт продолжается к трассе,
+  // а не заканчивается на границе последнего перекрёстка.
+  for (const end of [-1, 1]) {
+    const gateZ = roadZ[GATE_ROW], center = end * (CITY_SIZE / 2 + CITY_EXIT_LENGTH / 2);
+    const field = plane(CITY_EXIT_LENGTH + 24, 170, mat(0x7aa75d), center, -0.01, gateZ);
+    field.userData.cityExitLandscape = true; group.add(field);
+    const road = plane(CITY_EXIT_LENGTH, ROAD, mat(0x343a3d), center, 0.05, gateZ);
+    road.userData.cityExitRoad = end; group.add(road);
+    const marking = new THREE.MeshBasicMaterial({color:0xe8d29b});
+    const edgeMark = new THREE.MeshBasicMaterial({color:0xe8e7dd});
+    for (let n = 3; n < CITY_EXIT_LENGTH; n += 8)
+      group.add(plane(4, .13, marking, end * (CITY_SIZE/2 + n), .066, gateZ));
+    for (const side of [-1, 1])
+      group.add(plane(CITY_EXIT_LENGTH, .12, edgeMark, center, .066, gateZ + side * (ROAD/2 - .3)));
+
+    for (const side of [-1, 1]) for (let n = 0; n < 4; n++) {
+      const tree = buildTree(rng); tree.position.set(end * (CITY_SIZE / 2 + 9 + n * 14), 0, gateZ + side * (10 + (n % 2) * 7)); group.add(tree);
+    }
+    const pole = new THREE.Mesh(new THREE.BoxGeometry(.2, 3, .2), mat(0x8e9896));
+    pole.position.set(end * (CITY_SIZE / 2 + 10), 1.5, gateZ + end * 5); group.add(pole);
+    const sign = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.1, .18), mat(0x3876a0));
+    sign.position.set(end * (CITY_SIZE / 2 + 10), 3, gateZ + end * 5); sign.userData.exitSign = true; group.add(sign);
   }
 
   // Вода под настилом и барьеры вдоль моста, без совпадающих плоскостей.

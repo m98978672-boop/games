@@ -401,3 +401,6 @@ dialog { max-height: calc(100dvh - 24px); overflow: auto; }
 .driver-hud.touring .driver-route, .driver-hud.touring .driver-buttons,
 .driver-hud.touring .navigation-hint, .driver-hud.touring .section-buttons { display:none; }
 .driver-hud.touring .auto-drive { background:#b24a37; color:#fff; border-color:#ffb4a5; }
+
+.overtake { width:100%; margin:0 0 5px; padding:6px; border:1px solid #b2d4cb; border-radius:7px; background:#244a40; color:#edfff8; font-size:12px; font-weight:700; cursor:pointer; }
+.overtake:disabled { opacity:.45; cursor:not-allowed; }

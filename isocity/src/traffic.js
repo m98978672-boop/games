@@ -10,10 +10,13 @@
    ============================================================ */
 
 import * as THREE from '../vendor/three.module.js';
-import { buildVehicle, VEHICLE_KINDS, glowMats } from './models.js?v=auto-drive-1';
-import { BLOCKS, PITCH } from './city.js?v=auto-drive-1';
-import { ROAD_TYPES } from './road-rules.js?v=auto-drive-1';
-import { STOP_LINE_OFFSET } from './signals.js?v=auto-drive-1';
+import { buildVehicle, VEHICLE_KINDS, glowMats } from './models.js?v=traffic-pass-1';
+import { BLOCKS, PITCH } from './city.js?v=traffic-pass-1';
+import { ROAD_TYPES } from './road-rules.js?v=traffic-pass-1';
+import { STOP_LINE_OFFSET } from './signals.js?v=traffic-pass-1';
+import { trafficSpeedLimit } from './autotravel.js?v=traffic-pass-1';
+import { passingCandidate, canReturn, passingLaneStep } from './overtaking.js?v=traffic-pass-1';
+import { rectanglesOverlap } from './incidents.js?v=traffic-pass-1';
 
 export const TRAFFIC_PROFILES = {
   mixed: ['sedan', 'sedan', 'hatch', 'taxi', 'sport', 'van', 'bus', 'box', 'semi', 'pickup', 'dump', 'tanker', 'police', 'fire'],
@@ -24,13 +27,6 @@ export const TRAFFIC_PROFILES = {
 
 const LANE = 1.7;          // смещение полосы от оси дороги
 const EDGE_LEN = PITCH;       // длина ребра = шаг решётки (BLOCK + ROAD)
-
-function angleLerp(a, b, maxStep) {
-  let d = b - a;
-  while (d > Math.PI) d -= Math.PI * 2;
-  while (d < -Math.PI) d += Math.PI * 2;
-  return a + THREE.MathUtils.clamp(d, -maxStep, maxStep);
-}
 
 export class Traffic {
   constructor(city, scene, rng) {
@@ -98,7 +94,9 @@ export class Traffic {
       const t = 0.15 + rng.next() * 0.5;
       const pos = pts[0].clone().lerp(pts[1], t);
       /* не спавним вплотную к другой машине */
-      if (this.vehicles.some((v) => v.pos.distanceTo(pos) < 7)) continue;
+      if (this.vehicles.some((v) => v.pos.distanceTo(pos) < 12)) continue;
+      const player = this.getPlayer?.();
+      if (player && Math.hypot((player.pos ?? player).x-pos.x, (player.pos ?? player).z-pos.z) < 16) continue;
 
       let kindName = kind;
       if (!kindName || kindName === 'any') kindName = this.randomKind();
@@ -128,6 +126,10 @@ export class Traffic {
     if (idx >= 0) this.vehicles.splice(idx, 1);
   }
 
+  clearNear(x, z) {
+    for (const a of [...this.vehicles]) if (Math.hypot(a.pos.x - x, a.pos.z - z) < 18) this.remove(a);
+  }
+
   /* Спавн на ближайшем к точке (x, z) ребре дороги */
   spawnNear(x, z, category) {
     const rng = this.rng;
@@ -148,7 +150,9 @@ export class Traffic {
     const pts = this.lanePoints(a, b);
     const t = 0.3 + rng.next() * 0.4;
     const pos = pts[0].clone().lerp(pts[1], t);
-    if (this.vehicles.some((v) => v.pos.distanceTo(pos) < 7)) return null;
+    if (this.vehicles.some((v) => v.pos.distanceTo(pos) < 12)) return null;
+    const player = this.getPlayer?.();
+    if (player && Math.hypot((player.pos ?? player).x-pos.x, (player.pos ?? player).z-pos.z) < 16) return null;
     const kinds = Object.keys(VEHICLE_KINDS).filter((k) => !category || VEHICLE_KINDS[k].category === category);
     const kindName = kinds[Math.floor(rng.next() * kinds.length)];
     const v = buildVehicle(kindName, rng);
@@ -194,7 +198,7 @@ export class Traffic {
     agent.from = at;
     agent.to = chosen;
     agent.path = this.lanePoints(at, chosen);
-    agent.pathIdx = 1;
+    agent.pathIdx = 0; // сначала вход в полосу у перекрёстка, затем прямо по ней
     agent.traveled = 0;
     agent.axis = this.axisOf(at, chosen);
     agent.enteredSignal = undefined;
@@ -227,11 +231,11 @@ export class Traffic {
     const target = a.path[a.pathIdx];
     const dx = target.x - a.pos.x, dz = target.z - a.pos.z;
     const dist = Math.hypot(dx, dz);
-    if (dist < 1.1) { a.pathIdx++; return; }
+    if (dist < 0.02) { a.pos.copy(target); a.pathIdx++; return; }
 
     const desired = Math.atan2(dz, dx);
     const prevHeading = a.heading;
-    a.heading = angleLerp(a.heading, desired, 2.4 * dt);
+    a.heading = desired;
     const steer = THREE.MathUtils.clamp((a.heading - prevHeading) / Math.max(dt, 1e-4) * 0.12, -0.5, 0.5);
 
     /* --- желаемая скорость --- */
@@ -258,19 +262,11 @@ export class Traffic {
       if (red) want = Math.min(want, Math.sqrt(18 * Math.max(0, stopGap)));
     }
 
-    /* дистанция до машины впереди */
-    const fx = Math.cos(a.heading), fz = Math.sin(a.heading);
-    for (const o of this.vehicles) {
-      if (o === a) continue;
-      const rx = o.pos.x - a.pos.x, rz = o.pos.z - a.pos.z;
-      const d = Math.hypot(rx, rz);
-      if (d > 10 || d < 1e-4) continue;
-      const dot = (rx * fx + rz * fz) / d;
-      if (dot > 0.8) {
-        const gap = a.v.length / 2 + o.v.length / 2 + 1.4;
-        if (d < gap + 3.5) want = Math.min(want, Math.max(0, (d - gap) * 1.6));
-      }
-    }
+    // Учитываем машины на своей полосе и игрока: тормозим до контакта.
+    const others = this.vehicles.filter(o => o !== a);
+    const player = this.getPlayer?.(); if (player?.v) others.push(player);
+    const axisHeading = Math.atan2(dz, dx);
+    want = Math.min(want, trafficSpeedLimit(a.pos, axisHeading, a.v.length, a.v.category === 'truck' || a.v.kind === 'bus' ? 2.3 : 1.9, others));
 
     /* разгон/торможение */
     const accel = want > a.speed ? 3.5 : 9;
@@ -282,6 +278,11 @@ export class Traffic {
       travel = Math.min(travel, Math.max(0, stopGap) / projection);
       if (stopGap - travel * projection < 0.001) a.speed = 0;
     } else if (Number.isFinite(stopGap) && projection > 0 && stopGap - travel * projection <= 0) a.enteredSignal = true;
+    const proposed = { x: a.pos.x + dx / dist * travel, z: a.pos.z + dz / dist * travel, heading: desired, length: a.v.length, width: a.v.category === 'truck' || a.v.kind === 'bus' ? 2.3 : 1.9 };
+    // На перекрёстке пропускаем уже занятый габарит, а не проезжаем сквозь него.
+    if (others.some(o => rectanglesOverlap(proposed, { x:o.pos.x, z:o.pos.z, heading:o.heading, length:o.v.length, width:o.v.category === 'truck' || o.v.kind === 'bus' ? 2.3 : 1.9 }))) {
+      travel = 0; a.speed = 0;
+    }
     a.pos.x += dx / dist * travel;
     a.pos.z += dz / dist * travel;
     a.traveled += travel;
@@ -318,9 +319,9 @@ export class HighwayTraffic {
   spawn(category, x) {
     const rng = this.rng, direction = rng.next() < 0.5 ? -1 : 1;
     const px = Number.isFinite(x) ? x : (rng.next() - 0.5) * (this.city.size || 220);
-    const z = this.city.roadZ[0] + direction * 2.3;
+    const z = this.city.roadZ[0] + direction * LANE;
     const player = this.getPlayer?.();
-    if (player && Math.hypot(player.x - px, player.z - z) < 18) return null;
+    if (player && Math.hypot((player.pos ?? player).x - px, (player.pos ?? player).z - z) < 18) return null;
     if (this.vehicles.some(a => Math.hypot(a.pos.x - px, a.pos.z - z) < 12)) return null;
     let kinds = TRAFFIC_PROFILES[this.profile];
     if (category === 'car' || category === 'truck') kinds = Object.keys(VEHICLE_KINDS).filter(k => VEHICLE_KINDS[k].category === category);
@@ -344,19 +345,39 @@ export class HighwayTraffic {
     if (this.vehicles.length < this.target) this.spawn();
     else if (this.vehicles.length > this.target) this.remove(this.vehicles[0]);
     for (const a of this.vehicles) {
+      const player = this.getPlayer?.();
+      const others = this.vehicles.filter(o => o !== a); if (player?.v) others.push(player);
+      const roadZ = this.city.roadZ[0];
       const limit = ROAD_TYPES[this.city.roadTypeAt(a.pos.x, a.pos.z)].limit;
-      let speed = Math.min(a.v.maxSpeed, limit);
-      for (const other of this.vehicles) {
-        const gap = (other.pos.x - a.pos.x) * a.direction;
-        if (other !== a && other.direction === a.direction && gap > 0 && gap < 12) speed = Math.min(speed, Math.max(0, (gap - 6) * 1.5));
+      a.maxSpeed = Math.min(a.v.maxSpeed, limit);
+      if (!a.pass) {
+        const lead = passingCandidate(a, others, this.city.network.junctions, roadZ, this.city.size/2 - 12);
+        if (lead) a.pass = { lead, phase:'out' };
       }
+      if (a.pass) {
+        const lead = others.find(o => o === a.pass.lead || o.v === a.pass.lead.v);
+        const danger = others.some(o => o !== lead && Math.abs(o.pos.z - (roadZ-a.direction*LANE)) < 2 &&
+          (o.pos.x-a.pos.x)*a.direction > 0 && (o.pos.x-a.pos.x)*a.direction < 35 && o.direction !== a.direction);
+        if (lead) a.pass.lead = lead;
+        if (a.pass.phase !== 'return' && (!lead || danger || a.pass.phase === 'pass' && (a.pos.x-lead.pos.x)*a.direction > (a.v.length+lead.v.length)/2+7) && canReturn(a, others, roadZ)) a.pass.phase = 'return';
+        if (a.pass.phase !== 'pass') {
+          const before = a.pos.z, complete = passingLaneStep(a, dt, roadZ);
+          const rect = {x:a.pos.x,z:a.pos.z,heading:a.heading,length:a.v.length,width:a.v.category === 'truck' || a.v.kind === 'bus' ? 2.3 : 1.9};
+          if (others.some(o => rectanglesOverlap(rect, {x:o.pos.x,z:o.pos.z,heading:o.heading,length:o.v.length,width:o.v.category === 'truck' || o.v.kind === 'bus' ? 2.3 : 1.9}))) a.pos.z = before;
+          else if (complete) { if (a.pass.phase === 'out') a.pass.phase = 'pass'; else a.pass = null; }
+        }
+      }
+      // В том числе встречные машины и управляемый грузовик.
+      let speed = Math.min(a.maxSpeed, trafficSpeedLimit(a.pos, a.heading, a.v.length, a.v.category === 'truck' || a.v.kind === 'bus' ? 2.3 : 1.9, others));
+      speed = Math.min(speed, a.speed + 4 * dt);
+      const proposed = { x:a.pos.x + a.direction * speed * dt, z:a.pos.z, heading:a.heading, length:a.v.length, width:a.v.category === 'truck' || a.v.kind === 'bus' ? 2.3 : 1.9 };
+      if (others.some(o => rectanglesOverlap(proposed, {x:o.pos.x,z:o.pos.z,heading:o.heading,length:o.v.length,width:o.v.category === 'truck' || o.v.kind === 'bus' ? 2.3 : 1.9}))) speed = 0;
       a.speed = speed; a.pos.x += a.direction * speed * dt;
       const half = (this.city.size || 238) / 2;
       if (a.pos.x > half + 5 || a.pos.x < -half - 5) {
         const nextX = a.pos.x > 0 ? -half - 5 : half + 5;
-        const player = this.getPlayer?.();
-        if (player && Math.hypot(player.x - nextX, player.z - a.pos.z) < 18) { this.remove(a); continue; }
-        a.pos.x = nextX;
+        if (player && Math.hypot((player.pos ?? player).x - nextX, (player.pos ?? player).z - a.pos.z) < 18) { this.remove(a); continue; }
+        a.pos.x = nextX; a.pass = null; a.pos.z = roadZ + a.direction * LANE;
       }
       a.v.group.position.copy(a.pos);
       for (const wheel of a.v.wheels) wheel.mesh.rotation.z -= speed / wheel.r * dt;

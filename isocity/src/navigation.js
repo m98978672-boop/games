@@ -1,6 +1,6 @@
-import { routeSectionAt, directionTo, neighbour, CITY_COUNT } from './world.js?v=auto-drive-1';
-import { ruralGuide } from './rural.js?v=auto-drive-1';
-import { nearestRoadLine } from './lanes.js?v=auto-drive-1';
+import { routeSectionAt, directionTo, neighbour, CITY_COUNT } from './world.js?v=traffic-pass-1';
+import { ruralGuide } from './rural.js?v=traffic-pass-1';
+import { nearestRoadLine } from './lanes.js?v=traffic-pass-1';
 
 // На какой конец трассы выгоднее сначала попасть из города.
 export function remoteExit(cityId, edge) {
@@ -30,6 +30,8 @@ export function guidance(city, position, target, size, roadWidth) {
     }
     return pick('x', target.direction);
   }
+  if (target.gate && Math.abs(position.x) > size/2 - 3.5 && Math.abs(position.z-city.roadZ[5]) < roadWidth/2 - .25)
+    return pick('x', target.direction);
   const x = nearestRoadLine(city.roadX, position.x), z = nearestRoadLine(city.roadZ, position.z);
   // После старого сохранения или ДТП грузовик может стоять между перекрёстками.
   // Сначала доводим его до ближайшего перекрёстка по текущей дороге.
