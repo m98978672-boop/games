@@ -6,6 +6,7 @@ on:
       - arena/51334623-games
     paths:
       - 'phone-agent/**'
+      - '!phone-agent/**/*.md'
       - '.github/workflows/phone-agent-android-preview.yml'
   workflow_dispatch:
 
