@@ -1,8 +1,8 @@
 /* Проезжая трасса между соседними городами, одна и та же с обеих сторон. */
 import * as THREE from '../vendor/three.module.js';
-import { buildBuilding, buildTree, mat } from './models.js?v=sections-1';
-import { BLOCKS, CITY_SIZE, ROAD, PITCH } from './city.js?v=sections-1';
-import { GATE_ROW, routeBiomes, routeBiomeAt } from './world.js?v=sections-1';
+import { buildBuilding, buildTree, mat } from './models.js?v=lane-map-1';
+import { BLOCKS, CITY_SIZE, ROAD, PITCH } from './city.js?v=lane-map-1';
+import { GATE_ROW, routeBiomes, routeBiomeAt } from './world.js?v=lane-map-1';
 
 const GATE_Z = -CITY_SIZE / 2 + ROAD / 2 + GATE_ROW * PITCH;
 function plane(w, d, color, x, z, y = 0.02) {

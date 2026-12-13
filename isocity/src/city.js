@@ -16,9 +16,9 @@
    ============================================================ */
 
 import * as THREE from '../vendor/three.module.js';
-import { buildBuilding, buildTree, buildLamp, buildTrafficLight, setTrafficLight, mat } from './models.js?v=sections-1';
-import { terrainBoundary, urbanCell } from './world.js?v=sections-1';
-import { segmentType, roadTypeAt } from './road-rules.js?v=sections-1';
+import { buildBuilding, buildTree, buildLamp, buildTrafficLight, setTrafficLight, mat } from './models.js?v=lane-map-1';
+import { terrainBoundary, urbanCell } from './world.js?v=lane-map-1';
+import { segmentType, roadTypeAt } from './road-rules.js?v=lane-map-1';
 
 export const BLOCKS = 11;        // кварталов по каждой оси
 export const BLOCK = 14;        // размер квартала
@@ -156,8 +156,8 @@ export function buildCity(scene, rng, cityId = 0) {
       post.position.set(bridgeX + offset, 0.4, bridgeZ + side * (ROAD / 2 + 0.12)); group.add(post);
     }
   }
-  // Дорожные работы занимают одну полосу грунтовой дороги, вторую можно объехать.
-  const hazards = [{ x: (roadX[4] + roadX[5]) / 2, z: roadZ[2] + 1.7, radius: 0.7, kind: 'Дорожные работы' }];
+  // Конус на осевой линии не перекрывает ни одну из двух полос.
+  const hazards = [{ x: (roadX[4] + roadX[5]) / 2, z: roadZ[2], radius: 0.35, kind: 'Дорожные работы' }];
   for (const h of hazards) {
     const cone = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.3, 8), mat(0xf07a36));
     cone.position.set(h.x, 0.7, h.z); cone.castShadow = true; group.add(cone);

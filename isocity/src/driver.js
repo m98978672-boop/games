@@ -1,11 +1,13 @@
 import * as THREE from '../vendor/three.module.js';
-import { buildVehicle } from './models.js?v=sections-1';
-import { CITY_SIZE, ROAD, BLOCKS } from './city.js?v=sections-1';
-import { CITIES, GATE_ROW, neighbour, directionTo, exitDirection, nextLocation, routeDirection, BIOME_NAMES, SECTIONS_PER_BIOME, routeSectionAt, routeSectionTarget, citySectionTarget } from './world.js?v=sections-1';
-import { ROAD_TYPES } from './road-rules.js?v=sections-1';
-import { followTruck } from './responsive.js?v=sections-1';
-import { massOf, impactEnergy, accidentKind, rectanglesOverlap } from './incidents.js?v=sections-1';
-import { TRUCKS, DEPOTS, DEALER, SERVICE, FUEL_PRICE, REPAIR_PRICE, initialState, restoreState, offers, takeJob, jobInfo, advanceJob, cancelJob, acquireTruck, advanceOrder, collectTruck, switchTruck, vehicleStatus, burnFuel, refuel, repair, emergencyFuel, recordAccident } from './logistics.js?v=sections-1';
+import { buildVehicle } from './models.js?v=lane-map-1';
+import { CITY_SIZE, ROAD, BLOCKS } from './city.js?v=lane-map-1';
+import { CITIES, GATE_ROW, neighbour, directionTo, exitDirection, nextLocation, routeDirection, BIOME_NAMES, SECTIONS_PER_BIOME, routeSectionAt, routeSectionTarget, citySectionTarget } from './world.js?v=lane-map-1';
+import { ROAD_TYPES } from './road-rules.js?v=lane-map-1';
+import { followTruck } from './responsive.js?v=lane-map-1';
+import { worldMapData, renderWorldMap, renderLocalMap } from './world-map.js?v=lane-map-1';
+import { nearestRoadLine, laneCenter, alignSavedPosition, lanePoint, intersectionAnchor } from './lanes.js?v=lane-map-1';
+import { massOf, impactEnergy, accidentKind, rectanglesOverlap } from './incidents.js?v=lane-map-1';
+import { TRUCKS, DEPOTS, DEALER, SERVICE, FUEL_PRICE, REPAIR_PRICE, initialState, restoreState, offers, takeJob, jobInfo, advanceJob, cancelJob, acquireTruck, advanceOrder, collectTruck, switchTruck, vehicleStatus, burnFuel, refuel, repair, emergencyFuel, recordAccident } from './logistics.js?v=lane-map-1';
 
 const SAVE = 'isocity-driver-v1';
 const money = n => `${Math.round(n).toLocaleString('ru-RU')} ₽`;
@@ -18,10 +20,9 @@ export function createDriver({ scene, city, rng, camera, cam, resize, notify, on
   const point = site => ({ x: city.roadX[site.i], z: city.roadZ[site.j] });
   const dealerPos = point(DEALER);
   const coordsValid = saved?.position && Number.isFinite(saved.position.x) && Number.isFinite(saved.position.z) && Math.abs(saved.position.x) <= CITY_SIZE / 2 && Math.abs(saved.position.z) <= CITY_SIZE / 2;
-  const position = coordsValid ? { x: saved.position.x, z: saved.position.z } : { ...dealerPos };
   let heading = coordsValid && Number.isFinite(saved.heading) ? saved.heading : 0;
+  const position = alignSavedPosition(coordsValid ? saved.position : dealerPos, heading, city);
   let speed = 0, vehicle, navigateDealer = false, navigateService = false, navigateCity = null, refreshTimer = 0, saveTimer = 0, collisionCooldown = 0, lastAccident = null, fuelEmptyNotified = false;
-  const keys = new Set();
   let sectionMove = null;
   const markerGroup = new THREE.Group();
   scene.add(markerGroup);
@@ -202,6 +203,42 @@ export function createDriver({ scene, city, rng, camera, cam, resize, notify, on
   }
   el('ordersButton').addEventListener('click', () => openPanel('orders'));
   el('citiesButton').addEventListener('click', () => openPanel('cities'));
+  el('mapButton').addEventListener('click', () => {
+    const dialog = el('worldMapDialog');
+    const location = city.isRoute ? { type: 'route', edge: city.edge } : { type: 'city', id: city.id };
+    const data = worldMapData(location, position, CITY_SIZE, ROAD, navigateCity);
+    const chooseCity = id => {
+      if (!city.isRoute && city.id === id) {
+        navigateCity = null; notify(`Вы уже в городе ${CITIES[id]}`);
+      } else {
+        navigateCity = id; navigateDealer = false; navigateService = false;
+        notify(`Маршрут: ${CITIES[id]}`);
+      }
+      panel.hidden = true; dialog.close(); render();
+    };
+    renderWorldMap(el('worldMap'), data, chooseCity);
+    const list = el('mapCityList'); list.replaceChildren();
+    CITIES.forEach((name, id) => list.append(button(name, () => chooseCity(id))));
+    el('worldMap').classList.remove('zoomed'); el('worldMap').scrollLeft = 0;
+    el('mapZoom').setAttribute('aria-pressed', 'false'); el('mapZoom').textContent = 'Увеличить карту';
+    const sites = city.isRoute ? [] : [SERVICE, ...(city.id === 0 ? [DEALER] : []), ...DEPOTS.filter(site => (site.city ?? 0) === city.id)];
+    renderLocalMap(el('localMap'), city, position, sites, CITY_SIZE, ROAD);
+    if (city.isRoute) {
+      const section = routeSectionAt(city.edge, position.x, CITY_SIZE, ROAD);
+      el('localMapTitle').textContent = `${CITIES[city.edge]} ↔ ${CITIES[neighbour(city.edge, 1)]}`;
+      el('localMapInfo').textContent = `${BIOME_NAMES[section.biome]} · участок ${section.inBiome}/${SECTIONS_PER_BIOME} · трасса ${section.index + 1}/${section.total}. Голубая стрелка — вы.`;
+    } else {
+      el('localMapTitle').textContent = `Улицы: ${CITIES[city.id]}`;
+      el('localMapInfo').textContent = 'Голубая точка — вы, жёлтые — склады, зелёная — сервис.' + (city.id === 0 ? ' Голубой маркер — дилер.' : '');
+    }
+    panel.hidden = true;
+    dialog.showModal();
+  });
+  el('mapZoom').addEventListener('click', () => {
+    const enlarged = el('worldMap').classList.toggle('zoomed');
+    el('mapZoom').setAttribute('aria-pressed', String(enlarged));
+    el('mapZoom').textContent = enlarged ? 'Показать всю карту' : 'Увеличить карту';
+  });
   el('serviceButton').addEventListener('click', () => openPanel('service'));
   el('dealerButton').addEventListener('click', () => openPanel('dealer'));
   el('driverClose').addEventListener('click', () => { panel.hidden = true; });
@@ -220,32 +257,23 @@ export function createDriver({ scene, city, rng, camera, cam, resize, notify, on
         notify('Повернуть можно на перекрёстке'); return;
       }
       const lines = axis === 'x' ? city.roadX : city.roadZ;
-      target = citySectionTarget(position[axis], lines, direction);
+      target = citySectionTarget(intersectionAnchor(position, axis, city.roadX, city.roadZ, ROAD), lines, direction);
       if (target === null && axis === 'x' && Math.abs(position.z - city.roadZ[GATE_ROW]) < ROAD / 2 - 0.25)
         target = direction * (CITY_SIZE / 2 - 3);
       if (target === null) { notify('Здесь край дороги'); return; }
     }
     const start = position[axis], distance = Math.abs(target - start);
     if (distance < 0.001) return;
-    keys.clear();
-    sectionMove = { axis, direction, target, start, distance };
+    const crossAxis = axis === 'x' ? 'z' : 'x';
+    const crossLines = axis === 'x' ? city.roadZ : city.roadX;
+    const lane = laneCenter(axis, direction, nearestRoadLine(crossLines, position[crossAxis]));
+    sectionMove = { axis, direction, target, start, distance, crossStart: position[crossAxis], lane };
     render();
   }
   el('sectionWest').addEventListener('click', () => travelSection('x', -1));
   el('sectionEast').addEventListener('click', () => travelSection('x', 1));
   el('sectionNorth').addEventListener('click', () => travelSection('z', -1));
   el('sectionSouth').addEventListener('click', () => travelSection('z', 1));
-  window.addEventListener('keydown', e => {
-    if (/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName || '') || document.querySelector('dialog[open]')) return;
-    if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'Space'].includes(e.code)) { e.preventDefault(); keys.add(e.code); }
-  });
-  window.addEventListener('keyup', e => keys.delete(e.code));
-  window.addEventListener('blur', () => keys.clear());
-  for (const b of document.querySelectorAll('[data-drive]')) {
-    const key = b.dataset.drive;
-    b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); keys.add(key); });
-    for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(event, () => keys.delete(key));
-  }
   function accident(name, joules) {
     if (collisionCooldown > 0 || joules < 1500) return false;
     collisionCooldown = 4;
@@ -258,28 +286,18 @@ export function createDriver({ scene, city, rng, camera, cam, resize, notify, on
   }
   function update(dt) {
     collisionCooldown = Math.max(0, collisionCooldown - dt);
-    let throttle = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
-    const steer = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
     const status = vehicleStatus(state);
     const surfaceType = city.roadTypeAt(position.x, position.z);
     const max = Math.min(TRUCKS[state.truck].maxSpeed * (0.45 + 0.55 * status.condition / 100), ROAD_TYPES[surfaceType].limit);
-    if (sectionMove && keys.size) { sectionMove = null; render(); }
     if (sectionMove && status.fuel <= 0) { sectionMove = null; speed = 0; notify('Топливо закончилось: вызовите помощь через «Сервис»'); render(); }
+    let nx = position.x, nz = position.z;
     if (sectionMove) {
       heading = sectionMove.axis === 'x' ? (sectionMove.direction > 0 ? 0 : Math.PI) : (sectionMove.direction > 0 ? Math.PI / 2 : -Math.PI / 2);
       const remaining = Math.abs(sectionMove.target - position[sectionMove.axis]);
       speed = Math.min(max, 9, remaining / Math.max(dt, 0.0001));
-    } else {
-      if (status.fuel <= 0) throttle = 0;
-      if (throttle) speed = THREE.MathUtils.clamp(speed + throttle * 8 * dt, -max * 0.4, max);
-      else speed *= Math.exp((status.fuel <= 0 ? -5 : -2.2) * dt);
-      speed = THREE.MathUtils.clamp(speed, -max * 0.4, max);
-      if (keys.has('Space')) speed *= Math.exp(-8 * dt);
-      if (Math.abs(speed) < 0.03) speed = 0;
-      heading += steer * Math.min(1, Math.abs(speed) / 3) * Math.sign(speed) * 1.45 * dt;
-    }
-    const nx = THREE.MathUtils.clamp(position.x + Math.cos(heading) * speed * dt, -CITY_SIZE / 2 + 3, CITY_SIZE / 2 - 3);
-    const nz = THREE.MathUtils.clamp(position.z + Math.sin(heading) * speed * dt, -CITY_SIZE / 2 + 3, CITY_SIZE / 2 - 3);
+      const coordinate = position[sectionMove.axis] + sectionMove.direction * speed * dt;
+      ({ x: nx, z: nz } = lanePoint(sectionMove, coordinate));
+    } else speed = 0;
     // Машина остаётся на дорожной сети, а не проезжает сквозь кварталы.
     const onRoad = (x, z) => city.isRoute ? city.onRoad(x, z) : city.roadX.some(r => Math.abs(x - r) < ROAD / 2 - 0.25) || city.roadZ.some(r => Math.abs(z - r) < ROAD / 2 - 0.25);
     if (onRoad(nx, nz)) {
@@ -325,7 +343,7 @@ export function createDriver({ scene, city, rng, camera, cam, resize, notify, on
       city = onTravel(location, direction);
       if (sectionMove) { sectionMove = null; speed = 0; }
       position.x = direction > 0 ? city.roadX[0] + 2 : city.roadX[BLOCKS] - 2;
-      position.z = city.roadZ[GATE_ROW];
+      position.z = laneCenter('x', direction, city.roadZ[GATE_ROW]);
       followTruck(cam.target, position);
       if (!city.isRoute && navigateCity === city.id) navigateCity = null;
       notify(city.isRoute ? `Трасса: ${CITIES[city.edge]} ↔ ${CITIES[neighbour(city.edge, 1)]}` : `Вы въехали в город ${CITIES[city.id]}`);
@@ -338,7 +356,7 @@ export function createDriver({ scene, city, rng, camera, cam, resize, notify, on
       }
     }
     vehicle.group.position.set(position.x, 0.2, position.z); vehicle.group.rotation.y = -heading;
-    for (const wheel of vehicle.wheels) { wheel.mesh.rotation.z -= speed / wheel.r * dt; if (wheel.steer) wheel.mesh.rotation.y = -steer * 0.35; }
+    for (const wheel of vehicle.wheels) { wheel.mesh.rotation.z -= speed / wheel.r * dt; if (wheel.steer) wheel.mesh.rotation.y = 0; }
     followTruck(cam.target, position);
     advanceOrder(state, dt);
     if (!city.isRoute && Math.abs(speed) < 1.5) {
