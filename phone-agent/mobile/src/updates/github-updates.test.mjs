@@ -97,3 +97,234 @@ test('reports GitHub HTTP failures and unexpected payloads', async () => {
     /unexpected release list/,
   );
 });
+
+// ---- verified auto-download and one-button install ----
+
+import { createHash } from 'node:crypto';
+import {
+  downloadVerifiedPhoneAgentUpdate,
+  installDownloadedPhoneAgentUpdate,
+  parsePhoneAgentChecksumFile,
+  PhoneAgentUpdateError,
+  PHONE_AGENT_CHECKSUM_ASSET,
+} from './github-updates.mjs';
+
+const APK_DOWNLOAD_URL = 'https://github.com/m98978672-boop/games/releases/download/phone-agent-preview-14-1/PhoneAgent-Android-preview.apk';
+const SUMS_DOWNLOAD_URL = 'https://github.com/m98978672-boop/games/releases/download/phone-agent-preview-14-1/SHA256SUMS.txt';
+
+function sha256Hex(bytes) {
+  return createHash('sha256').update(bytes).digest('hex');
+}
+
+function sumsFile(digest, name = PHONE_AGENT_APK_ASSET) {
+  return `${digest}  ${name}\n`;
+}
+
+function utf8Bytes(value) {
+  return new TextEncoder().encode(value);
+}
+
+function fakeFileSystem({ downloads = {} } = {}) {
+  const files = new Map();
+  const directories = new Set(['file:///data/app/PhoneAgentUpdates/']);
+  const requested = [];
+  const documentDirectory = 'file:///data/app/';
+
+  function write(uri, bytes) {
+    files.set(uri, bytes instanceof Uint8Array ? bytes : utf8Bytes(String(bytes)));
+  }
+
+  async function fetchBytes(url) {
+    requested.push(url);
+    const payload = downloads[url];
+    if (payload === undefined) {
+      const error = new Error('network down');
+      error.name = 'TypeError';
+      throw error;
+    }
+    return payload;
+  }
+
+  return {
+    documentDirectory,
+    files,
+    requested,
+    write,
+    async makeDirectoryAsync(dir) {
+      directories.add(dir.endsWith('/') ? dir : `${dir}/`);
+    },
+    async getInfoAsync(uri) {
+      if (files.has(uri)) return { exists: true, isDirectory: false, size: files.get(uri).byteLength };
+      if (uri.endsWith('/') && directories.has(uri)) return { exists: true, isDirectory: true };
+      return { exists: false };
+    },
+    async deleteAsync(uri) {
+      files.delete(uri);
+    },
+    async moveAsync({ from, to }) {
+      files.set(to, files.get(from));
+      files.delete(from);
+    },
+    async readAsStringAsync(uri, { encoding = 'utf8', position = 0, length } = {}) {
+      const bytes = files.get(uri);
+      if (!bytes) throw new Error('missing file');
+      const slice = bytes.slice(position, length === undefined ? undefined : position + length);
+      if (encoding === 'base64') return Buffer.from(slice).toString('base64');
+      return new TextDecoder().decode(slice);
+    },
+    async downloadAsync(url, destination) {
+      const bytes = await fetchBytes(url);
+      write(destination, bytes);
+      return { status: 200 };
+    },
+    createDownloadResumable(url, destination, _options, onProgress) {
+      return {
+        async downloadAsync() {
+          const bytes = await fetchBytes(url);
+          onProgress?.({ totalBytesWritten: 0, totalBytesExpectedToWrite: bytes.byteLength });
+          write(destination, bytes);
+          onProgress?.({ totalBytesWritten: bytes.byteLength, totalBytesExpectedToWrite: bytes.byteLength });
+          return { status: 200 };
+        },
+      };
+    },
+    async getContentUriAsync(uri) {
+      return `content://com.phoneagent.fileprovider${uri.replace('file:///data/app', '')}`;
+    },
+  };
+}
+
+function updateResult(overrides = {}) {
+  return {
+    supported: true,
+    available: true,
+    currentTag: 'phone-agent-preview-13-1',
+    currentVersionLabel: '13.1',
+    latestTag: 'phone-agent-preview-14-1',
+    versionLabel: '14.1',
+    releaseUrl: 'https://github.com/m98978672-boop/games/releases/tag/phone-agent-preview-14-1',
+    apkUrl: APK_DOWNLOAD_URL,
+    apkSizeBytes: null,
+    checksumUrl: SUMS_DOWNLOAD_URL,
+    publishedAt: '2026-12-13T22:06:21Z',
+    ...overrides,
+  };
+}
+
+test('parses the release checksum file and rejects malformed or wrong entries', () => {
+  const digest = 'a'.repeat(64);
+  assert.equal(parsePhoneAgentChecksumFile(sumsFile(digest)), digest);
+  assert.equal(parsePhoneAgentChecksumFile(`${digest.toUpperCase()} *${PHONE_AGENT_APK_ASSET}\n\n`), digest);
+  assert.throws(() => parsePhoneAgentChecksumFile(''), PhoneAgentUpdateError);
+  assert.throws(() => parsePhoneAgentChecksumFile(sumsFile(digest, 'other.apk')), /does not pin the APK/);
+  assert.throws(() => parsePhoneAgentChecksumFile(`${sumsFile(digest)}${sumsFile('b'.repeat(64))}`), /exactly once/);
+  assert.throws(() => parsePhoneAgentChecksumFile('not a checksum line'), /malformed/);
+});
+
+test('downloads the update and verifies it against the release SHA-256 before exposing it', async () => {
+  const apkBytes = utf8Bytes('fake-apk-payload');
+  const fileSystem = fakeFileSystem({
+    downloads: {
+      [APK_DOWNLOAD_URL]: apkBytes,
+      [SUMS_DOWNLOAD_URL]: utf8Bytes(sumsFile(sha256Hex(apkBytes))),
+    },
+  });
+  const phases = [];
+  const result = await downloadVerifiedPhoneAgentUpdate({
+    update: updateResult({ apkSizeBytes: apkBytes.byteLength }),
+    fileSystem,
+    onProgress: (event) => phases.push(event.phase),
+  });
+
+  assert.equal(result.tag, 'phone-agent-preview-14-1');
+  assert.equal(result.versionLabel, '14.1');
+  assert.equal(result.bytes, apkBytes.byteLength);
+  assert.ok(result.apkUri.endsWith('/PhoneAgentUpdates/update-phone-agent-preview-14-1.apk'));
+  assert.ok(fileSystem.files.has(result.apkUri));
+  assert.ok(phases.includes('download') && phases.includes('verify') && phases.includes('ready'));
+  assert.deepEqual(fileSystem.requested, [SUMS_DOWNLOAD_URL, APK_DOWNLOAD_URL]);
+});
+
+test('deletes a tampered update and refuses to expose it when the SHA-256 check fails', async () => {
+  const apkBytes = utf8Bytes('tampered-apk-payload');
+  const fileSystem = fakeFileSystem({
+    downloads: {
+      [APK_DOWNLOAD_URL]: apkBytes,
+      [SUMS_DOWNLOAD_URL]: utf8Bytes(sumsFile('c'.repeat(64))),
+    },
+  });
+  await assert.rejects(
+    downloadVerifiedPhoneAgentUpdate({
+      update: updateResult({ apkSizeBytes: apkBytes.byteLength }),
+      fileSystem,
+    }),
+    (error) => error instanceof PhoneAgentUpdateError && error.code === 'checksum-mismatch',
+  );
+  for (const uri of fileSystem.files.keys()) {
+    assert.ok(!uri.endsWith('.apk') && !uri.endsWith('.partial'), `unverified file must be deleted: ${uri}`);
+  }
+});
+
+test('refuses a release that does not publish its checksum file, before any APK download', async () => {
+  const fileSystem = fakeFileSystem({ downloads: { [APK_DOWNLOAD_URL]: utf8Bytes('apk') } });
+  await assert.rejects(
+    downloadVerifiedPhoneAgentUpdate({ update: updateResult({ checksumUrl: null }), fileSystem }),
+    (error) => error instanceof PhoneAgentUpdateError && error.code === 'checksum-missing',
+  );
+  assert.deepEqual(fileSystem.requested, []);
+});
+
+test('rejects update download URLs outside the verified GitHub release', async () => {
+  for (const apkUrl of [
+    'http://github.com/m98978672-boop/games/releases/download/phone-agent-preview-14-1/PhoneAgent-Android-preview.apk',
+    'https://evil.example.com/PhoneAgent-Android-preview.apk',
+    'https://github.com/m98978672-boop/games/releases/download/phone-agent-preview-15-1/PhoneAgent-Android-preview.apk',
+  ]) {
+    const fileSystem = fakeFileSystem();
+    await assert.rejects(
+      downloadVerifiedPhoneAgentUpdate({ update: updateResult({ apkUrl }), fileSystem }),
+      (error) => error instanceof PhoneAgentUpdateError && error.code === 'download-url-invalid',
+    );
+    assert.deepEqual(fileSystem.requested, []);
+  }
+});
+
+test('reuses an already verified update file after an interruption instead of downloading again', async () => {
+  const apkBytes = utf8Bytes('already-downloaded-apk');
+  const fileSystem = fakeFileSystem({
+    downloads: { [SUMS_DOWNLOAD_URL]: utf8Bytes(sumsFile(sha256Hex(apkBytes))) },
+  });
+  fileSystem.write('file:///data/app/PhoneAgentUpdates/update-phone-agent-preview-14-1.apk', apkBytes);
+  const result = await downloadVerifiedPhoneAgentUpdate({
+    update: updateResult({ apkSizeBytes: apkBytes.byteLength }),
+    fileSystem,
+  });
+  assert.equal(result.bytes, apkBytes.byteLength);
+  assert.ok(result.apkUri.endsWith('update-phone-agent-preview-14-1.apk'));
+  assert.ok(!fileSystem.requested.includes(APK_DOWNLOAD_URL));
+});
+
+test('hands the verified APK to the Android system installer with read permission only', async () => {
+  const launches = [];
+  await installDownloadedPhoneAgentUpdate({
+    apkUri: 'file:///data/app/PhoneAgentUpdates/update-phone-agent-preview-14-1.apk',
+    fileSystem: fakeFileSystem(),
+    intentLauncher: {
+      startActivityAsync: async (action, params) => launches.push({ action, params }),
+    },
+  });
+  assert.equal(launches.length, 1);
+  assert.equal(launches[0].action, 'android.intent.action.VIEW');
+  assert.equal(launches[0].params.type, 'application/vnd.android.package-archive');
+  assert.equal(launches[0].params.flags, 1);
+  assert.ok(launches[0].params.data.startsWith('content://'));
+
+  await assert.rejects(
+    installDownloadedPhoneAgentUpdate({
+      apkUri: 'file:///data/app/PhoneAgentUpdates/update-phone-agent-preview-14-1.apk',
+      fileSystem: fakeFileSystem(),
+      intentLauncher: { startActivityAsync: async () => { throw new Error('no installer'); } },
+    }),
+    (error) => error instanceof PhoneAgentUpdateError && error.code === 'install-failed',
+  );
+});

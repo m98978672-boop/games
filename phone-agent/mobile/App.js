@@ -21,6 +21,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Crypto from 'expo-crypto';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
+import * as IntentLauncher from 'expo-intent-launcher';
 import * as SecureStore from 'expo-secure-store';
 import { MobileAgent } from './src/agent/mobile-agent.mjs';
 import { LlamaRnRuntime } from './src/models/llama-rn-runtime.mjs';
@@ -32,9 +33,13 @@ import {
 } from './src/models/openrouter-worker.mjs';
 import { inspectPickedModel, copyPickedModelToAppStorage } from './src/models/model-file-picker.mjs';
 import { createSqlCipherKeyValueStorage } from './src/storage/sqlcipher-kv.mjs';
-import { checkForPhoneAgentUpdate } from './src/updates/github-updates.mjs';
+import {
+  checkForPhoneAgentUpdate,
+  downloadVerifiedPhoneAgentUpdate,
+  installDownloadedPhoneAgentUpdate,
+} from './src/updates/github-updates.mjs';
 
-const UPDATE_CHECK_COOLDOWN_MS = 6 * 60 * 60 * 1_000;
+const UPDATE_CHECK_COOLDOWN_MS = 60 * 60 * 1_000;
 
 const COLORS = {
   ink: '#18332E',
@@ -68,7 +73,8 @@ const STATUS_LABELS = {
 };
 
 function formatBytes(bytes) {
-  if (!Number.isFinite(bytes) || bytes <= 0) return 'Размер не определён';
+  if (bytes === 0) return '0 KB';
+  if (!Number.isFinite(bytes) || bytes < 0) return 'Размер не определён';
   if (bytes >= 1_000_000_000) return `${(bytes / 1_000_000_000).toFixed(2)} GB`;
   if (bytes >= 1_000_000) return `${(bytes / 1_000_000).toFixed(1)} MB`;
   return `${Math.round(bytes / 1_000)} KB`;
@@ -508,9 +514,15 @@ export default function App() {
   const [sourceUrl, setSourceUrl] = useState('');
   const [licenseVerified, setLicenseVerified] = useState(false);
   const [updateStatus, setUpdateStatus] = useState({ checking: false, result: null, error: '' });
+  const [updateDownload, setUpdateDownloadState] = useState({ tag: '', phase: 'idle', bytesWritten: 0, bytesExpected: 0, apkUri: '', error: '' });
   const updateCheckInProgressRef = useRef(false);
   const lastUpdateCheckAtRef = useRef(0);
-  const lastPromptedUpdateTagRef = useRef(null);
+  const updateDownloadInFlightRef = useRef(false);
+  const updateDownloadRef = useRef(updateDownload);
+  const setUpdateDownload = useCallback((next) => {
+    updateDownloadRef.current = typeof next === 'function' ? next(updateDownloadRef.current) : next;
+    setUpdateDownloadState(updateDownloadRef.current);
+  }, []);
 
   const openUpdateRelease = useCallback(async (release) => {
     try {
@@ -523,6 +535,74 @@ export default function App() {
     }
   }, []);
 
+  const downloadUpdate = useCallback(async (release) => {
+    if (Platform.OS !== 'android' || !release?.available) return;
+    const current = updateDownloadRef.current;
+    if (current.phase === 'downloading' || current.phase === 'verifying') return;
+    if (current.phase === 'ready' && current.tag === release.latestTag) return;
+
+    updateDownloadInFlightRef.current = true;
+    setUpdateDownload({
+      tag: release.latestTag,
+      phase: 'downloading',
+      bytesWritten: 0,
+      bytesExpected: release.apkSizeBytes ?? 0,
+      apkUri: '',
+      error: '',
+    });
+    try {
+      const downloaded = await downloadVerifiedPhoneAgentUpdate({
+        update: release,
+        fileSystem: FileSystem,
+        onProgress: ({ phase, bytesWritten, bytesExpected }) => {
+          setUpdateDownload((state) => ({
+            ...state,
+            phase: phase === 'verify' ? 'verifying' : phase === 'ready' ? 'ready' : 'downloading',
+            bytesWritten,
+            bytesExpected,
+          }));
+        },
+      });
+      setUpdateDownload({
+        tag: downloaded.tag,
+        phase: 'ready',
+        bytesWritten: downloaded.bytes,
+        bytesExpected: downloaded.bytes,
+        apkUri: downloaded.apkUri,
+        error: '',
+      });
+    } catch (error) {
+      setUpdateDownload({
+        tag: release.latestTag,
+        phase: 'failed',
+        bytesWritten: 0,
+        bytesExpected: 0,
+        apkUri: '',
+        error: error?.safeMessage || 'Не удалось скачать обновление. Проверьте подключение к интернету и попробуйте ещё раз.',
+      });
+    } finally {
+      updateDownloadInFlightRef.current = false;
+    }
+  }, [setUpdateDownload]);
+
+  const installUpdate = useCallback(async () => {
+    const ready = updateDownloadRef.current;
+    if (ready.phase !== 'ready' || !ready.apkUri) return;
+    try {
+      await installDownloadedPhoneAgentUpdate({
+        apkUri: ready.apkUri,
+        fileSystem: FileSystem,
+        intentLauncher: IntentLauncher,
+      });
+    } catch (error) {
+      setUpdateDownload((state) => ({
+        ...state,
+        phase: 'failed',
+        error: error?.safeMessage || 'Не удалось открыть установщик Android.',
+      }));
+    }
+  }, [setUpdateDownload]);
+
   const checkForUpdates = useCallback(async ({ force = false } = {}) => {
     if (Platform.OS !== 'android' || updateCheckInProgressRef.current) return;
     const now = Date.now();
@@ -534,17 +614,7 @@ export default function App() {
     try {
       const result = await checkForPhoneAgentUpdate({ platform: Platform.OS });
       setUpdateStatus({ checking: false, result, error: '' });
-      if (result.available && lastPromptedUpdateTagRef.current !== result.latestTag) {
-        lastPromptedUpdateTagRef.current = result.latestTag;
-        Alert.alert(
-          'Доступно обновление Phone Agent',
-          `Найдена версия ${result.versionLabel}. Открыть страницу GitHub, чтобы скачать APK? После загрузки Android попросит подтвердить установку.`,
-          [
-            { text: 'Позже', style: 'cancel' },
-            { text: 'Открыть релиз', onPress: () => { void openUpdateRelease(result); } },
-          ],
-        );
-      }
+      if (result.available) void downloadUpdate(result);
     } catch {
       setUpdateStatus((current) => ({
         ...current,
@@ -554,7 +624,7 @@ export default function App() {
     } finally {
       updateCheckInProgressRef.current = false;
     }
-  }, [openUpdateRelease]);
+  }, [downloadUpdate]);
 
   useEffect(() => {
     if (!ready || Platform.OS !== 'android') return undefined;
@@ -866,22 +936,58 @@ export default function App() {
           </View>
 
           <View style={ui.updateStrip}>
-            <View style={{ flex: 1 }}>
+            <View style={{ flex: 1, gap: 6 }}>
               <Text style={ui.updateStripTitle}>
                 {updateStatus.error
                   || (Platform.OS === 'android'
                     ? updateStatus.checking
                       ? 'Проверяем обновления Android…'
-                      : updateStatus.result?.available
-                        ? `Доступна версия ${updateStatus.result.versionLabel}`
-                        : updateStatus.result
-                          ? `Phone Agent ${updateStatus.result.currentVersionLabel} · актуально`
-                          : 'Android preview · автообновление проверяется'
+                      : updateDownload.phase === 'downloading'
+                        ? `Скачиваем обновление ${updateStatus.result?.versionLabel ?? ''}…`
+                        : updateDownload.phase === 'verifying'
+                          ? 'Проверяем SHA-256 обновления…'
+                          : updateDownload.phase === 'ready'
+                            ? `Обновление ${updateStatus.result?.versionLabel ?? ''} скачано и проверено`
+                            : updateDownload.phase === 'failed'
+                              ? updateDownload.error
+                              : updateStatus.result?.available
+                                ? `Доступна версия ${updateStatus.result.versionLabel} · скачиваем…`
+                                : updateStatus.result
+                                  ? `Phone Agent ${updateStatus.result.currentVersionLabel} · актуально`
+                                  : 'Android preview · автообновление проверяется'
                     : 'iOS · отдельный канал обновлений')}
               </Text>
+              {updateDownload.phase === 'downloading' || updateDownload.phase === 'verifying' ? (
+                <View style={ui.progressWrap}>
+                  <View style={ui.progressTrack}>
+                    <View
+                      style={[
+                        ui.progressFill,
+                        {
+                          width: `${Math.min(100, Math.round(((updateDownload.bytesWritten ?? 0) / Math.max(updateDownload.bytesExpected ?? 1, 1)) * 100))}%`,
+                        },
+                      ]}
+                    />
+                  </View>
+                  <Text style={ui.progressText}>
+                    {updateDownload.phase === 'verifying'
+                      ? `Проверяем SHA-256… ${formatBytes(updateDownload.bytesWritten)}`
+                      : `${formatBytes(updateDownload.bytesWritten)} из ${formatBytes(updateDownload.bytesExpected)}`}
+                  </Text>
+                </View>
+              ) : null}
+              {updateDownload.phase === 'ready' ? (
+                <PrimaryButton
+                  title={`Установить обновление ${updateStatus.result?.versionLabel ?? ''}`.trim()}
+                  onPress={installUpdate}
+                />
+              ) : null}
+              {updateDownload.phase === 'failed' && updateStatus.result?.available ? (
+                <PrimaryButton title="Повторить загрузку" secondary onPress={() => { void downloadUpdate(updateStatus.result); }} disabled={updateStatus.checking} />
+              ) : null}
               {Platform.OS === 'android' && updateStatus.result?.available ? (
                 <Pressable accessibilityRole="link" onPress={() => { void openUpdateRelease(updateStatus.result); }}>
-                  <Text style={ui.linkText}>Открыть релиз и скачать APK ↗</Text>
+                  <Text style={ui.linkText}>Открыть релиз на GitHub ↗</Text>
                 </Pressable>
               ) : null}
             </View>
