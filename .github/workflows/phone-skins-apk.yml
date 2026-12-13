@@ -58,7 +58,7 @@ jobs:
       - name: Синхронизация заводских ассетов из веба
         run: node phone-skins/android/tools/sync-factory-assets.mjs
 
-      - name: Сборка APK (debug-подпись: файл сразу ставится на телефон)
+      - name: Сборка APK (debug-подпись, файл сразу ставится на телефон)
         working-directory: phone-skins/android
         run: gradle assembleDebug --no-daemon --stacktrace
 
