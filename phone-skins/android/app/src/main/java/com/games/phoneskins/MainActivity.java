@@ -8,7 +8,7 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import androidx.webkit.WebViewAssetLoader;
-import android.webkit.WebViewAssetResponse;
+import androidx.webkit.WebViewAssetResponse;
 import android.webkit.WebViewClient;
 
 public class MainActivity extends Activity {
