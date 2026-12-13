@@ -1,14 +1,13 @@
 package com.games.phoneskins;
 
 import android.app.Activity;
-import android.net.Uri;
 import android.os.Bundle;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import androidx.webkit.WebViewAssetLoader;
-import androidx.webkit.WebViewAssetResponse;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebViewClient;
 
 public class MainActivity extends Activity {
@@ -46,8 +45,8 @@ public class MainActivity extends Activity {
                 .build();
         webView.setWebViewClient(new WebViewClient() {
             @Override
-            public WebViewAssetResponse shouldInterceptRequest(WebView view, String url) {
-                return loader.shouldInterceptRequest(Uri.parse(url));
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                return loader.shouldInterceptRequest(request.getUrl());
             }
 
             @Override
