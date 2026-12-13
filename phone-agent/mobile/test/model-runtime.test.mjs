@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createLocalModelWorker, validateLocalModelRegistration } from '../src/models/local-model-worker.mjs';
 import { LlamaRnRuntime } from '../src/models/llama-rn-runtime.mjs';
-import { inspectPickedModel, copyPickedModelToAppCache } from '../src/models/model-file-picker.mjs';
+import { inspectPickedModel, copyPickedModelToAppStorage } from '../src/models/model-file-picker.mjs';
+import { createRecommendedModelRegistration, RECOMMENDED_LOCAL_MODEL } from '../src/models/curated-model.mjs';
 
 const validModel = (overrides = {}) => ({
   id: 'small-open-model',
@@ -17,9 +18,19 @@ const validModel = (overrides = {}) => ({
 test('local model worker requires an approved license, source and explicit user verification', () => {
   assert.equal(validateLocalModelRegistration(validModel()).id, 'small-open-model');
   assert.throws(() => validateLocalModelRegistration(validModel({ license: 'LicenseRef-Unknown' })), /allowlist/);
-  assert.throws(() => validateLocalModelRegistration(validModel({ licenseVerifiedByUser: false })), /explicitly verified/);
+  assert.throws(() => validateLocalModelRegistration(validModel({ licenseVerifiedByUser: false })), /verified by the app catalog or explicitly by the user/);
   assert.throws(() => validateLocalModelRegistration(validModel({ sourceUrl: 'http://example.test/model' })), /HTTPS/);
   assert.throws(() => validateLocalModelRegistration(validModel({ modelBytes: 40_000_000_000 })), /smaller than 40/);
+});
+
+test('the app-curated Qwen registration is accepted only with its pinned model hash and license metadata', () => {
+  const curated = createRecommendedModelRegistration('file:///models/qwen.gguf');
+  assert.equal(curated.id, RECOMMENDED_LOCAL_MODEL.id);
+  assert.equal(validateLocalModelRegistration(curated).sha256, RECOMMENDED_LOCAL_MODEL.sha256);
+  assert.throws(() => validateLocalModelRegistration({
+    ...curated,
+    sha256: '0'.repeat(64),
+  }), /verified by the app catalog or explicitly by the user/);
 });
 
 test('local model descriptor is a device worker and never declares a cloud route', async () => {
@@ -100,10 +111,10 @@ test('model picker rejects non-GGUF and at-or-above-40-GB files before installat
   }), /40 decimal GB/);
 });
 
-test('a selected GGUF is copied to app cache and its actual byte size is rechecked', async () => {
+test('a selected GGUF is copied to persistent app storage and its actual byte size is rechecked', async () => {
   const calls = [];
   const fileSystem = {
-    cacheDirectory: 'file:///app/cache/',
+    documentDirectory: 'file:///app/documents/',
     async getInfoAsync(uri) {
       if (uri.endsWith('/PhoneAgentModels/')) return { exists: true, isDirectory: true };
       return { exists: true, size: 4096 };
@@ -111,14 +122,14 @@ test('a selected GGUF is copied to app cache and its actual byte size is recheck
     async copyAsync(copy) { calls.push(copy); },
     async makeDirectoryAsync() { throw new Error('directory should already exist'); },
   };
-  const result = await copyPickedModelToAppCache({
+  const result = await copyPickedModelToAppStorage({
     selected: { asset: { uri: 'file:///cache/model.gguf' }, fileName: 'model.gguf', bytes: 4096 },
     fileSystem,
     now: () => 10,
     suffix: () => 'abc123',
   });
   assert.deepEqual(result, {
-    modelPath: 'file:///app/cache/PhoneAgentModels/10-abc123-model.gguf',
+    modelPath: 'file:///app/documents/PhoneAgentModels/10-abc123-model.gguf',
     modelBytes: 4096,
     fileName: 'model.gguf',
   });

@@ -27,17 +27,17 @@ export async function inspectPickedModel({ picker, fileSystem } = {}) {
   return { asset, fileName, bytes };
 }
 
-export async function copyPickedModelToAppCache({ selected, fileSystem, now = Date.now, suffix = () => Math.random().toString(36).slice(2, 8) } = {}) {
+export async function copyPickedModelToAppStorage({ selected, fileSystem, now = Date.now, suffix = () => Math.random().toString(36).slice(2, 8) } = {}) {
   if (typeof selected?.asset?.uri !== 'string' || !selected.asset.uri || !Number.isFinite(selected.bytes) || selected.bytes <= 0) {
     throw new TypeError('A previously inspected GGUF file is required.');
   }
   const fileName = safeFileName(selected.fileName);
   if (selected.bytes >= MAX_LOCAL_MODEL_BYTES) throw new RangeError('Files at or above 40 decimal GB are not accepted.');
-  if (typeof fileSystem?.cacheDirectory !== 'string' || typeof fileSystem.copyAsync !== 'function') {
-    throw new TypeError('An app cache directory and copyAsync are required.');
+  if (typeof fileSystem?.documentDirectory !== 'string' || typeof fileSystem.copyAsync !== 'function') {
+    throw new TypeError('Persistent app storage and copyAsync are required.');
   }
 
-  const directory = `${fileSystem.cacheDirectory.replace(/\/+$/, '')}/PhoneAgentModels/`;
+  const directory = `${fileSystem.documentDirectory.replace(/\/+$/, '')}/PhoneAgentModels/`;
   const directoryInfo = await fileSystem.getInfoAsync(directory);
   if (!directoryInfo?.exists) await fileSystem.makeDirectoryAsync(directory, { intermediates: true });
   const destination = `${directory}${now()}-${suffix()}-${fileName}`;
@@ -59,4 +59,6 @@ export async function copyPickedModelToAppCache({ selected, fileSystem, now = Da
   };
 }
 
+// Kept as a compatibility alias for callers that used the previous helper name.
+export const copyPickedModelToAppCache = copyPickedModelToAppStorage;
 export const LOCAL_MODEL_FILE_LIMIT_BYTES = MAX_LOCAL_MODEL_BYTES;

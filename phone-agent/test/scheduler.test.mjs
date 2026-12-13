@@ -50,6 +50,23 @@ function gpu(id, overrides = {}) {
   };
 }
 
+function cloud(id, overrides = {}) {
+  return {
+    id,
+    type: 'cloud',
+    status: 'online',
+    capabilities: ['text-reasoning'],
+    availableSlots: 1,
+    openWeightsVerified: true,
+    openWeightsLicense: 'Apache-2.0',
+    freeTierVerified: true,
+    quotaRemainingRequests: 20,
+    estimatedTotalMs: 20_000,
+    modelId: 'qwen/qwen3.8-27b:free',
+    ...overrides,
+  };
+}
+
 test('local-only tasks are routed to the device even if a cloud worker is faster', () => {
   const result = routeTask(task(), [device(), gpu('cloud-fast', { estimatedTotalMs: 1 })]);
   assert.equal(result.status, 'routed');
@@ -96,6 +113,44 @@ test('a cloud task with unknown GPU cost is not submitted', () => {
   }), [gpu('cloud')]);
   assert.equal(result.status, 'queued');
   assert.equal(result.reason, 'no-eligible-free-open-model-worker');
+});
+
+test('explicit cloud and local route preferences cannot silently switch destinations', () => {
+  const cloudTask = task({
+    dataClass: 'cloud-allowed', cloudConsent: true, routePreference: 'cloud',
+  });
+  const routedCloud = routeTask(cloudTask, [device(), cloud('openrouter')]);
+  assert.deepEqual(routedCloud.target, { workerId: 'openrouter', type: 'cloud' });
+
+  const localTask = task({ dataClass: 'cloud-allowed', routePreference: 'local' });
+  const routedLocal = routeTask(localTask, [device(), cloud('openrouter')]);
+  assert.deepEqual(routedLocal.target, { workerId: 'phone', type: 'device' });
+});
+
+test('OpenRouter-style workers need a verified free open model and a known remaining request quota', () => {
+  const cloudTask = task({ dataClass: 'cloud-allowed', cloudConsent: true, routePreference: 'cloud' });
+  const result = routeTask(cloudTask, [
+    cloud('good'),
+    cloud('closed', { openWeightsVerified: false }),
+    cloud('paid', { freeTierVerified: false }),
+    cloud('unknown-quota', { quotaRemainingRequests: null }),
+    cloud('exhausted', { quotaRemainingRequests: 0 }),
+  ]);
+  assert.deepEqual(result.target, { workerId: 'good', type: 'cloud' });
+
+  const noQuota = routeTask(cloudTask, [cloud('empty', { quotaRemainingRequests: 0 })]);
+  assert.equal(noQuota.status, 'queued');
+  assert.equal(noQuota.reason, 'no-eligible-free-open-model-worker');
+});
+
+test('cloud request reservations cannot spend the same remaining request twice', () => {
+  const tasks = [
+    task({ id: 'cloud-a', dataClass: 'cloud-allowed', cloudConsent: true, routePreference: 'cloud' }),
+    task({ id: 'cloud-b', dataClass: 'cloud-allowed', cloudConsent: true, routePreference: 'cloud' }),
+  ];
+  const result = scheduleReadyTasks(tasks, [cloud('one-request', { availableSlots: 2, quotaRemainingRequests: 1 })]);
+  assert.equal(result.plans[0].status, 'routed');
+  assert.equal(result.plans[1].status, 'queued');
 });
 
 test('local model files at or above 40 decimal GB are rejected', () => {

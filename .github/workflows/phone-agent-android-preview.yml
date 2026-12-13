@@ -150,8 +150,8 @@ jobs:
 
           - Install the APK manually on Android and allow installation from the browser/file manager when Android asks.
           - Existing Android preview installs check GitHub Releases on launch/return and offer the release page for a newer APK; downloading and installation remain user-controlled.
-          - The APK contains no model weights. To try local inference, import a GGUF model smaller than 40,000,000,000 bytes and verify its upstream and quantized-model license.
-          - No cloud GPU worker is configured; prompts are not uploaded by this build.
+          - The APK contains no model weights. For local inference you can download the app-curated Qwen2.5 0.5B GGUF (SHA-256 checked, stays in app storage) or import your own GGUF smaller than 40,000,000,000 bytes after verifying its upstream and quantized-model license.
+          - Prompts are processed on the device by default. An optional OpenRouter cloud route (pinned to the free Nemotron 3.5 Lightning listing) can be connected with your own API key; every cloud prompt needs a separate in-app confirmation, the key stays in Android Keystore, and no paid fallback model is ever used.
           - The available device action is the system share sheet and it requires an in-app confirmation.
           - The build targets the current Expo SDK 58 Android baseline; it has not been validated on a specific phone model.
 

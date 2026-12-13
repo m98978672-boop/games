@@ -21,36 +21,43 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Crypto from 'expo-crypto';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
+import * as SecureStore from 'expo-secure-store';
 import { MobileAgent } from './src/agent/mobile-agent.mjs';
 import { LlamaRnRuntime } from './src/models/llama-rn-runtime.mjs';
 import { APPROVED_OPEN_MODEL_LICENSES } from './src/models/local-model-worker.mjs';
-import { inspectPickedModel, copyPickedModelToAppCache } from './src/models/model-file-picker.mjs';
+import { downloadRecommendedLocalModel, RECOMMENDED_LOCAL_MODEL } from './src/models/curated-model.mjs';
+import {
+  OPENROUTER_MODEL_NAME,
+  OPENROUTER_MODEL_PAGE_URL,
+} from './src/models/openrouter-worker.mjs';
+import { inspectPickedModel, copyPickedModelToAppStorage } from './src/models/model-file-picker.mjs';
 import { createSqlCipherKeyValueStorage } from './src/storage/sqlcipher-kv.mjs';
 import { checkForPhoneAgentUpdate } from './src/updates/github-updates.mjs';
 
 const UPDATE_CHECK_COOLDOWN_MS = 6 * 60 * 60 * 1_000;
 
 const COLORS = {
-  ink: '#13211F',
-  muted: '#687774',
-  page: '#F4F6F4',
-  surface: '#FFFFFF',
-  line: '#DDE5E0',
-  green: '#176B55',
-  greenDark: '#104E3F',
-  mint: '#E3F4EC',
+  ink: '#18332E',
+  muted: '#667771',
+  page: '#F4F3ED',
+  surface: '#FFFEFA',
+  line: '#DDE4DC',
+  green: '#1B654E',
+  greenDark: '#124435',
+  mint: '#E5F3E9',
+  lime: '#C5F07D',
   orange: '#9B4B19',
   orangeBg: '#FFF1E4',
   red: '#9D3434',
   redBg: '#FCEAEA',
-  charcoal: '#13211F',
+  charcoal: '#102E29',
   white: '#FFFFFF',
 };
 
 const STATUS_LABELS = {
   pending: 'Готово к запуску',
   queued: 'В локальной очереди',
-  'awaiting-consent': 'Ждёт согласия на облако',
+  'awaiting-consent': 'Ждёт разрешения на отправку',
   'awaiting-confirmation': 'Ждёт вашего подтверждения',
   running: 'Выполняется',
   succeeded: 'Готово',
@@ -127,11 +134,26 @@ function SectionTitle({ eyebrow, title, right }) {
   );
 }
 
+function OrbitArt() {
+  return (
+    <View accessibilityElementsHidden style={ui.orbitArt}>
+      <View style={ui.orbitRingOuter} />
+      <View style={ui.orbitRingInner} />
+      <View style={ui.orbitCore}><Text style={ui.orbitGlyph}>✦</Text></View>
+      <View style={ui.orbitDotOne} />
+      <View style={ui.orbitDotTwo} />
+    </View>
+  );
+}
+
 function TaskCard({ task, onApprove, onDeny, onCancel, busy }) {
   const waitingApproval = task.state === 'awaiting-confirmation';
   const waitingConsent = task.state === 'awaiting-consent';
   const blocked = task.state === 'blocked';
-  const taskTitle = task.kind === 'native-action' ? 'Передача через системное меню' : 'Локальный запрос';
+  const cloudTask = task.kind === 'model' && task.routePreference === 'cloud';
+  const taskTitle = task.kind === 'native-action'
+    ? 'Передача через системное меню'
+    : cloudTask ? `Запрос · ${OPENROUTER_MODEL_NAME}` : 'Локальный запрос';
   return (
     <View style={[ui.taskCard, waitingApproval && ui.taskCardApproval, blocked && ui.taskCardBlocked]}>
       <View style={ui.taskTopline}>
@@ -150,7 +172,13 @@ function TaskCard({ task, onApprove, onDeny, onCancel, busy }) {
       {task.kind === 'model' && task.payload?.prompt ? (
         <Text style={ui.taskBody} numberOfLines={3}>{task.payload.prompt}</Text>
       ) : null}
-      {waitingConsent ? <Text style={ui.blockedNote}>Облачный маршрут в этой сборке выключен. Задача не будет отправлена; согласие здесь недоступно.</Text> : null}
+      {waitingConsent ? (
+        <Text style={ui.blockedNote}>
+          {cloudTask
+            ? 'После перезапуска требуется новое разрешение. Если продолжить, этот точный текст уйдёт в OpenRouter; провайдер обработки может быть за пределами ЕС. Не отправляйте секретные или чувствительные данные.'
+            : 'Для этой задачи требуется отдельное разрешение на облачную обработку.'}
+        </Text>
+      ) : null}
       {task.kind === 'native-action' && task.state === 'succeeded' ? (
         <Text style={ui.helperText}>
           {task.result?.status === 'native-share-sheet-dismissed'
@@ -160,7 +188,7 @@ function TaskCard({ task, onApprove, onDeny, onCancel, busy }) {
       ) : null}
       {typeof task.result?.text === 'string' ? (
         <View style={ui.resultBox}>
-          <Text style={ui.resultLabel}>ОТВЕТ НА УСТРОЙСТВЕ</Text>
+          <Text style={ui.resultLabel}>{cloudTask ? `ОТВЕТ ИЗ ОБЛАКА · ${OPENROUTER_MODEL_NAME}` : 'ОТВЕТ НА УСТРОЙСТВЕ'}</Text>
           <Text selectable style={ui.resultText}>{task.result.text}</Text>
         </View>
       ) : null}
@@ -172,7 +200,18 @@ function TaskCard({ task, onApprove, onDeny, onCancel, busy }) {
         </View>
       ) : waitingConsent ? (
         <View style={ui.taskActions}>
-          <PrimaryButton title="Отменить (облако выключено)" onPress={() => onDeny(task.id)} danger secondary disabled={busy} />
+          <PrimaryButton
+            title={cloudTask ? 'Разрешить и отправить' : 'Разрешить задачу'}
+            onPress={() => onApprove(task.id)}
+            busy={busy}
+          />
+          <PrimaryButton
+            title={cloudTask ? 'Не отправлять' : 'Отменить задачу'}
+            onPress={() => onDeny(task.id)}
+            danger
+            secondary
+            disabled={busy}
+          />
         </View>
       ) : ['pending', 'queued'].includes(task.state) || (task.state === 'running' && task.kind === 'model') ? (
         <View style={ui.taskActions}>
@@ -298,7 +337,144 @@ function ModelSetupModal({
             busy={busy}
             disabled={!selectedFile || !modelId.trim() || !license || !sourceUrl.trim() || !licenseVerified}
           />
-          <Text style={ui.modalFootnote}>Файл модели останется на устройстве. До подключения отдельного GPU-worker никакой запрос не отправляется в облако.</Text>
+          <Text style={ui.modalFootnote}>Файл модели останется на устройстве. Локальные запросы никогда не отправляются в облако; облачный маршрут выбирается отдельно и требует подтверждения каждого запроса.</Text>
+        </ScrollView>
+      </SafeAreaView>
+    </Modal>
+  );
+}
+
+function CloudSetupModal({ visible, onClose, onConnect, busy }) {
+  const [apiKey, setApiKey] = useState('');
+  const [connectionError, setConnectionError] = useState('');
+
+  const connect = async () => {
+    setConnectionError('');
+    const result = await onConnect(apiKey);
+    if (result?.ok) {
+      setApiKey('');
+      setConnectionError('');
+    } else {
+      setConnectionError(result?.message ?? 'Не удалось проверить ключ. Проверьте его и повторите попытку.');
+    }
+  };
+
+  const openKeys = async () => {
+    try {
+      await Linking.openURL('https://openrouter.ai/keys');
+    } catch {
+      setConnectionError('Не удалось открыть страницу ключей OpenRouter.');
+    }
+  };
+
+  const close = () => {
+    setApiKey('');
+    setConnectionError('');
+    onClose();
+  };
+
+  return (
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={close}>
+      <SafeAreaView style={ui.modalSafeArea} edges={['top', 'bottom']}>
+        <ScrollView contentContainerStyle={ui.modalContent} keyboardShouldPersistTaps="handled">
+          <View style={ui.modalHeader}>
+            <View style={{ flex: 1 }}>
+              <Text style={ui.eyebrow}>ОБЛАЧНЫЙ РЕЖИМ · ПО ЖЕЛАНИЮ</Text>
+              <Text style={ui.modalTitle}>Подключить OpenRouter</Text>
+            </View>
+            <Pressable accessibilityRole="button" onPress={close} style={ui.closeButton}>
+              <Text style={ui.closeButtonText}>Закрыть</Text>
+            </Pressable>
+          </View>
+
+          <View style={ui.providerModelCard}>
+            <View style={ui.modelIcon}><Text style={ui.modelIconText}>N</Text></View>
+            <View style={{ flex: 1 }}>
+              <Text style={ui.cardEyebrow}>ЗАКРЕПЛЁННАЯ МОДЕЛЬ</Text>
+              <Text style={ui.modelTitle}>{OPENROUTER_MODEL_NAME}</Text>
+              <Text style={ui.modelInfo}>NVIDIA · OpenMDW-1.1 · бесплатная версия</Text>
+            </View>
+          </View>
+
+          <Text style={ui.bodyText}>
+            Создайте собственный API-ключ OpenRouter. Ключ хранится только в Android Keystore / iOS Keychain; в APK и обычной очереди его нет. Приложение перед каждым облачным запросом проверяет бесплатную цену и доступный дневной лимит.
+          </Text>
+          <Pressable accessibilityRole="link" onPress={openKeys} style={ui.externalLink}>
+            <Text style={ui.linkText}>Создать API-ключ на OpenRouter ↗</Text>
+          </Pressable>
+
+          <View style={ui.formGroup}>
+            <Text style={ui.inputLabel}>API-ключ OpenRouter</Text>
+            <TextInput
+              value={apiKey}
+              onChangeText={(value) => { setApiKey(value); setConnectionError(''); }}
+              placeholder="sk-or-v1-…"
+              placeholderTextColor="#87938F"
+              style={ui.textField}
+              autoCapitalize="none"
+              autoCorrect={false}
+              secureTextEntry
+              textContentType="password"
+              editable={!busy}
+              accessibilityLabel="OpenRouter API key"
+            />
+          </View>
+
+          <View style={ui.privacyNotice}>
+            <Text style={ui.privacyNoticeTitle}>Передача данных — только после подтверждения</Text>
+            <Text style={ui.privacyNoticeText}>
+              Отправляемый текст виден OpenRouter и выбранному им inference-провайдеру. Условия хранения и расположение обработки зависят от провайдера; регион ЕС не гарантируется. Не отправляйте пароли, медицинские, финансовые или другие чувствительные данные.
+            </Text>
+            <Text style={ui.privacyNoticeText}>
+              Модель сейчас указана как бесплатная; доступность и лимиты могут меняться. Запрос содержит только модель с суффиксом :free, без платных fallback-моделей.
+            </Text>
+          </View>
+
+          {connectionError ? <View style={ui.errorBox}><Text style={ui.errorText}>{connectionError}</Text></View> : null}
+          <PrimaryButton title="Проверить ключ и подключить" onPress={connect} busy={busy} disabled={!apiKey.trim()} />
+          <Text style={ui.modalFootnote}>Ваш ключ не включён в отправляемый prompt и не выводится в логи. Отключить облако можно в карточке OpenRouter.</Text>
+        </ScrollView>
+      </SafeAreaView>
+    </Modal>
+  );
+}
+
+function CloudConsentModal({ visible, prompt, onCancel, onConfirm, busy }) {
+  return (
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onCancel}>
+      <SafeAreaView style={ui.modalSafeArea} edges={['top', 'bottom']}>
+        <ScrollView contentContainerStyle={ui.modalContent} keyboardShouldPersistTaps="handled">
+          <View style={ui.modalHeader}>
+            <View style={{ flex: 1 }}>
+              <Text style={ui.eyebrow}>ПРОВЕРЬТЕ ПЕРЕД ОТПРАВКОЙ</Text>
+              <Text style={ui.modalTitle}>Отправить в облако?</Text>
+            </View>
+            <Pressable accessibilityRole="button" onPress={onCancel} style={ui.closeButton}>
+              <Text style={ui.closeButtonText}>Назад</Text>
+            </Pressable>
+          </View>
+          <View style={ui.cloudPayloadBox}>
+            <Text style={ui.previewLabel}>ЭТОТ ТЕКСТ БУДЕТ ПЕРЕДАН</Text>
+            <Text selectable style={ui.previewText}>{prompt}</Text>
+          </View>
+          <View style={ui.providerModelCard}>
+            <View style={ui.modelIcon}><Text style={ui.modelIconText}>N</Text></View>
+            <View style={{ flex: 1 }}>
+              <Text style={ui.cardEyebrow}>OPENROUTER</Text>
+              <Text style={ui.modelTitle}>{OPENROUTER_MODEL_NAME} · free</Text>
+            </View>
+          </View>
+          <View style={ui.privacyNotice}>
+            <Text style={ui.privacyNoticeTitle}>Важно</Text>
+            <Text style={ui.privacyNoticeText}>
+              Текст уйдёт OpenRouter и стороннему inference-провайдеру. Провайдер может обрабатывать данные вне ЕС; бесплатный endpoint NVIDIA логирует сессии для безопасности и улучшения сервиса. Не отправляйте секретные или чувствительные данные.
+            </Text>
+            <Text style={ui.privacyNoticeText}>
+              Перед отправкой приложение повторно проверит бесплатную цену и квоту. Если бесплатная модель недоступна, запрос остановится — платная модель не будет выбрана автоматически.
+            </Text>
+          </View>
+          <PrimaryButton title="Подтвердить и отправить" onPress={onConfirm} busy={busy} disabled={!prompt?.trim()} />
+          <PrimaryButton title="Не отправлять" onPress={onCancel} secondary disabled={busy} />
         </ScrollView>
       </SafeAreaView>
     </Modal>
@@ -313,6 +489,12 @@ export default function App() {
   const [tasks, setTasks] = useState([]);
   const [configuredModel, setConfiguredModel] = useState(null);
   const [loadedModelId, setLoadedModelId] = useState(null);
+  const [modelDownload, setModelDownload] = useState(null);
+  const [cloudConnected, setCloudConnected] = useState(false);
+  const [cloudQuota, setCloudQuota] = useState(null);
+  const [promptMode, setPromptMode] = useState('local');
+  const [cloudSetupVisible, setCloudSetupVisible] = useState(false);
+  const [cloudConfirmPrompt, setCloudConfirmPrompt] = useState('');
   const [prompt, setPrompt] = useState('');
   const [shareDraft, setShareDraft] = useState('');
   const [busy, setBusy] = useState(false);
@@ -393,6 +575,7 @@ export default function App() {
         storage,
         shareApi: Share,
         localModelRuntime: runtime,
+        secureStore: SecureStore,
         idFactory: () => Crypto.randomUUID(),
       });
       agentRef.current = agent;
@@ -404,6 +587,7 @@ export default function App() {
       setTasks(initialized.tasks);
       setConfiguredModel(initialized.configuredModel);
       setLoadedModelId(agent.getLoadedModelId());
+      setCloudConnected(initialized.cloudConfigured);
       setReady(true);
     })().catch((error) => {
       if (!cancelled) setBootError(safeErrorMessage(error));
@@ -424,6 +608,7 @@ export default function App() {
     setTasks(currentTasks);
     setConfiguredModel(agent.getConfiguredModel());
     setLoadedModelId(agent.getLoadedModelId());
+    setCloudConnected(agent.getCloudConnectionStatus().configured);
   };
 
   const dispatchInBackground = () => {
@@ -461,7 +646,7 @@ export default function App() {
   const pickAndInstallModel = async () => {
     const selected = selectedModelFile;
     if (!selected) throw new Error('Сначала выберите GGUF-файл.');
-    const imported = await copyPickedModelToAppCache({ selected, fileSystem: FileSystem });
+    const imported = await copyPickedModelToAppStorage({ selected, fileSystem: FileSystem });
     try {
       const normalizedId = modelId.trim().replace(/\s+/g, '-').slice(0, 80);
       const model = {
@@ -482,15 +667,95 @@ export default function App() {
     }
   };
 
+  const onDownloadRecommendedModel = () => {
+    void perform(async () => {
+      setModelDownload({ phase: 'download', bytesWritten: 0, bytesExpected: RECOMMENDED_LOCAL_MODEL.fileBytes });
+      try {
+        const model = await downloadRecommendedLocalModel({
+          fileSystem: FileSystem,
+          onProgress: (progress) => setModelDownload(progress),
+        });
+        setModelDownload({ phase: 'load', bytesWritten: model.modelBytes, bytesExpected: model.modelBytes });
+        await agentRef.current.loadLocalModel(model);
+        setNotice(`${RECOMMENDED_LOCAL_MODEL.name} загружена, проверена по SHA-256 и работает локально.`);
+      } finally {
+        setModelDownload(null);
+      }
+    });
+  };
+
+  const connectOpenRouter = async (apiKey) => {
+    setError('');
+    setNotice('');
+    setBusy(true);
+    try {
+      const connection = await agentRef.current.connectCloudApiKey(apiKey);
+      setCloudConnected(true);
+      setCloudQuota({ remaining: connection.quotaRemainingRequests, limit: connection.dailyRequestLimit });
+      setPromptMode('cloud');
+      setCloudSetupVisible(false);
+      setNotice(`OpenRouter подключён · бесплатная квота: ${connection.quotaRemainingRequests} из ${connection.dailyRequestLimit} запросов сегодня.`);
+      await refresh();
+      return { ok: true };
+    } catch (error) {
+      const message = safeErrorMessage(error);
+      setError(message);
+      return { ok: false, message };
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const disconnectOpenRouter = () => {
+    Alert.alert(
+      'Отключить OpenRouter?',
+      'Ключ будет удалён из защищённого хранилища. Незавершённые облачные задачи будут отменены; уже отправленный провайдеру текст нельзя отозвать.',
+      [
+        { text: 'Оставить подключённым', style: 'cancel' },
+        {
+          text: 'Отключить',
+          style: 'destructive',
+          onPress: () => perform(async () => {
+            await agentRef.current.disconnectCloud();
+            setCloudConnected(false);
+            setCloudQuota(null);
+            setPromptMode('local');
+            setNotice('OpenRouter отключён. Ключ удалён из защищённого хранилища.');
+          }),
+        },
+      ],
+    );
+  };
+
   const onAsk = () => {
     const value = prompt.trim();
     if (!value) return;
+    if (promptMode === 'cloud') {
+      if (!cloudConnected) {
+        setCloudSetupVisible(true);
+        return;
+      }
+      setCloudConfirmPrompt(value);
+      return;
+    }
     perform(async () => {
       await agentRef.current.queueLocalPrompt(value);
       setPrompt('');
       if (!agentRef.current.getLoadedModelId()) {
         setNotice('Запрос сохранён только в локальной очереди. Загрузите совместимую модель, чтобы выполнить его.');
       }
+      dispatchInBackground();
+    });
+  };
+
+  const confirmCloudPrompt = () => {
+    const value = cloudConfirmPrompt.trim();
+    if (!value) return;
+    perform(async () => {
+      await agentRef.current.queueCloudPrompt(value, { consentConfirmed: true });
+      setPrompt('');
+      setCloudConfirmPrompt('');
+      setNotice('Запрос одобрен и будет отправлен только в OpenRouter. Можно отменить его, пока он выполняется.');
       dispatchInBackground();
     });
   };
@@ -580,56 +845,51 @@ export default function App() {
             <Pill tone={loadedModelId ? 'green' : 'orange'}>{loadedModelId ? 'НА УСТРОЙСТВЕ' : 'НАСТРОЙКА'}</Pill>
           </View>
 
-          <View style={ui.updateCard}>
-            <View style={ui.updateCardHeader}>
-              <View style={{ flex: 1 }}>
-                <Text style={ui.cardEyebrow}>ОБНОВЛЕНИЕ ПРИЛОЖЕНИЯ</Text>
-                <Text style={ui.updateTitle}>{Platform.OS === 'android' ? 'Версии Android' : 'Версии iOS'}</Text>
+          <View style={ui.hero}>
+            <View style={ui.heroTop}>
+              <View style={ui.heroCopy}>
+                <Text style={ui.heroEyebrow}>ПРИВАТНО ПО УМОЛЧАНИЮ</Text>
+                <Text style={ui.heroTitle}>Умный помощник. Ваши правила.</Text>
+                <Text style={ui.heroBody}>Работайте локально или подключите мощную облачную модель. Каждая отправка — только после просмотра и подтверждения.</Text>
               </View>
-              {Platform.OS === 'android' && updateStatus.checking ? <ActivityIndicator color={COLORS.green} size="small" /> : null}
+              <OrbitArt />
             </View>
-            {Platform.OS === 'android' ? (
-              <Text style={ui.updateBody}>
-                {updateStatus.error
-                  || (updateStatus.checking
-                    ? 'Проверяем GitHub Releases…'
-                    : updateStatus.result?.available
-                      ? `Доступно обновление ${updateStatus.result.versionLabel}. Установка будет подтверждена системным установщиком Android.`
-                      : updateStatus.result
-                        ? `Установлена последняя найденная версия ${updateStatus.result.currentVersionLabel}.`
-                        : 'Проверяем новые версии автоматически при запуске и возвращении в приложение.')}
+            <View style={ui.heroStatusRow}>
+              <View style={[ui.statusDot, cloudConnected && ui.statusDotCloud]} />
+              <Text style={ui.heroStatusText}>
+                {loadedModelId
+                  ? `Локальная модель активна · ${cloudConnected ? 'облако по запросу' : 'текст остаётся на телефоне'}`
+                  : cloudConnected ? 'Локальная модель не установлена · OpenRouter подключён' : 'Установите модель · подключайте облако по желанию'}
               </Text>
-            ) : (
-              <Text style={ui.updateBody}>
-                APK из GitHub Releases предназначены только для Android. Обновления iOS распространяются отдельно.
-              </Text>
-            )}
-            {Platform.OS === 'android' ? (
-              <View style={ui.updateActions}>
-                <PrimaryButton
-                  title="Проверить обновления"
-                  onPress={() => { void checkForUpdates({ force: true }); }}
-                  busy={updateStatus.checking}
-                  secondary
-                />
-                {updateStatus.result?.available ? (
-                  <PrimaryButton
-                    title="Открыть страницу релиза"
-                    onPress={() => { void openUpdateRelease(updateStatus.result); }}
-                  />
-                ) : null}
-              </View>
-            ) : null}
+              <Text style={ui.heroStatusIcon}>✦</Text>
+            </View>
           </View>
 
-          <View style={ui.hero}>
-            <Text style={ui.heroEyebrow}>ЛОКАЛЬНО ПО УМОЛЧАНИЮ</Text>
-            <Text style={ui.heroTitle}>Помощник,{ '\n' }который ждёт вашего решения.</Text>
-            <Text style={ui.heroBody}>Локальные запросы и действия остаются на телефоне. Каждая передача текста и рискованное действие требуют отдельного подтверждения.</Text>
-            <View style={ui.heroStatusRow}>
-              <View style={ui.statusDot} />
-              <Text style={ui.heroStatusText}>Облачный worker не подключён · ничего не отправляется в облако</Text>
+          <View style={ui.updateStrip}>
+            <View style={{ flex: 1 }}>
+              <Text style={ui.updateStripTitle}>
+                {updateStatus.error
+                  || (Platform.OS === 'android'
+                    ? updateStatus.checking
+                      ? 'Проверяем обновления Android…'
+                      : updateStatus.result?.available
+                        ? `Доступна версия ${updateStatus.result.versionLabel}`
+                        : updateStatus.result
+                          ? `Phone Agent ${updateStatus.result.currentVersionLabel} · актуально`
+                          : 'Android preview · автообновление проверяется'
+                    : 'iOS · отдельный канал обновлений')}
+              </Text>
+              {Platform.OS === 'android' && updateStatus.result?.available ? (
+                <Pressable accessibilityRole="link" onPress={() => { void openUpdateRelease(updateStatus.result); }}>
+                  <Text style={ui.linkText}>Открыть релиз и скачать APK ↗</Text>
+                </Pressable>
+              ) : null}
             </View>
+            {Platform.OS === 'android' ? (
+              <Pressable accessibilityRole="button" onPress={() => { void checkForUpdates({ force: true }); }} disabled={updateStatus.checking} style={ui.updateRefreshButton}>
+                {updateStatus.checking ? <ActivityIndicator color={COLORS.green} size="small" /> : <Text style={ui.updateRefreshGlyph}>↻</Text>}
+              </Pressable>
+            ) : null}
           </View>
 
           <View style={ui.modelCard}>
@@ -644,11 +904,11 @@ export default function App() {
             {configuredModel ? (
                 <Text style={ui.modelInfo}>{configuredModel.license} · {formatBytes(configuredModel.modelBytes)} · кэш приложения (ОС может очистить)</Text>
             ) : (
-              <Text style={ui.modelInfo}>Импортируйте GGUF с проверенной открытой лицензией. Приложение не скачивает веса самостоятельно.</Text>
+              <Text style={ui.modelInfo}>Скачайте рекомендованную модель ниже или импортируйте свой GGUF с проверенной открытой лицензией.</Text>
             )}
             <View style={ui.modelActions}>
               {!configuredModel ? (
-                <PrimaryButton title="Добавить локальную модель" onPress={() => { setError(''); setModelModalVisible(true); }} />
+                <PrimaryButton title="Добавить свой GGUF-файл" onPress={() => { setError(''); setModelModalVisible(true); }} />
               ) : loadedModelId ? (
                 <>
                   <PrimaryButton title="Выгрузить из памяти" onPress={onUnloadModel} secondary disabled={busy} />
@@ -666,26 +926,133 @@ export default function App() {
             ) : null}
           </View>
 
-          <SectionTitle eyebrow="СПРОСИТЬ ЛОКАЛЬНО" title="Новый запрос" />
+          <View style={ui.curatedCard}>
+            <View style={ui.modelCardTop}>
+              <View style={ui.modelIcon}><Text style={ui.modelIconText}>Q</Text></View>
+              <View style={{ flex: 1 }}>
+                <Text style={ui.cardEyebrow}>РЕКОМЕНДОВАННАЯ МОДЕЛЬ · СКАЧАТЬ</Text>
+                <Text style={ui.modelTitle}>{RECOMMENDED_LOCAL_MODEL.name}</Text>
+              </View>
+              <Pill tone={configuredModel?.id === RECOMMENDED_LOCAL_MODEL.id ? 'green' : 'neutral'}>
+                {configuredModel?.id === RECOMMENDED_LOCAL_MODEL.id ? 'УСТАНОВЛЕНА' : '398 MB'}
+              </Pill>
+            </View>
+            <Text style={ui.modelInfo}>
+              {RECOMMENDED_LOCAL_MODEL.license} · {formatBytes(RECOMMENDED_LOCAL_MODEL.fileBytes)} · SHA-256 {RECOMMENDED_LOCAL_MODEL.sha256.slice(0, 12)}…
+            </Text>
+            <Text style={ui.helperText}>
+              Скачивается с Hugging Face, проверяется по SHA-256 и работает полностью на устройстве. Рекомендуется Wi-Fi.
+            </Text>
+            {modelDownload ? (
+              <View style={ui.progressWrap}>
+                <View style={ui.progressTrack}>
+                  <View
+                    style={[
+                      ui.progressFill,
+                      {
+                        width: `${Math.min(100, Math.round(((modelDownload.bytesWritten ?? 0) / Math.max(modelDownload.bytesExpected ?? 1, 1)) * 100))}%`,
+                      },
+                    ]}
+                  />
+                </View>
+                <Text style={ui.progressText}>
+                  {modelDownload.phase === 'verify'
+                    ? `Проверяем SHA-256… ${formatBytes(modelDownload.bytesWritten)} из ${formatBytes(modelDownload.bytesExpected)}`
+                    : modelDownload.phase === 'load'
+                      ? 'Загружаем модель в память…'
+                      : `Скачиваем… ${formatBytes(modelDownload.bytesWritten)} из ${formatBytes(modelDownload.bytesExpected)}`}
+                </Text>
+              </View>
+            ) : configuredModel?.id === RECOMMENDED_LOCAL_MODEL.id ? (
+              <Text style={ui.helperText}>Рекомендованная модель уже установлена и проверена. Загрузите её выше, чтобы начать.</Text>
+            ) : (
+              <PrimaryButton
+                title="Скачать и проверить модель"
+                onPress={onDownloadRecommendedModel}
+                busy={busy}
+                disabled={busy}
+              />
+            )}
+          </View>
+
+          <View style={ui.cloudCard}>
+            <View style={ui.modelCardTop}>
+              <View style={ui.modelIcon}><Text style={ui.modelIconText}>☁</Text></View>
+              <View style={{ flex: 1 }}>
+                <Text style={ui.cardEyebrow}>ОБЛАЧНЫЙ РЕЖИМ · ПО ЖЕЛАНИЮ</Text>
+                <Text style={ui.modelTitle}>OpenRouter · {OPENROUTER_MODEL_NAME}</Text>
+              </View>
+              <Pill tone={cloudConnected ? 'green' : 'neutral'}>{cloudConnected ? 'ПОДКЛЮЧЕНО' : 'ВЫКЛЮЧЕНО'}</Pill>
+            </View>
+            <Text style={ui.modelInfo}>
+              {cloudConnected
+                ? `Бесплатная модель ${OPENROUTER_MODEL_ID}${cloudQuota ? ` · квота сегодня: ${cloudQuota.remaining} из ${cloudQuota.limit} запросов` : ''}. Каждый запрос отправляется только после вашего подтверждения.`
+                : 'Мощная облачная модель для сложных запросов. Текст уйдёт OpenRouter и провайдеру обработки — только после подтверждения каждого запроса.'}
+            </Text>
+            <View style={ui.modelActions}>
+              {cloudConnected ? (
+                <>
+                  <PrimaryButton title="Отключить OpenRouter" onPress={disconnectOpenRouter} danger secondary disabled={busy} />
+                  <Pressable accessibilityRole="link" onPress={() => { void Linking.openURL(OPENROUTER_MODEL_PAGE_URL).catch(() => {}); }}>
+                    <Text style={ui.linkText}>Страница модели ↗</Text>
+                  </Pressable>
+                </>
+              ) : (
+                <PrimaryButton title="Подключить OpenRouter" onPress={() => { setError(''); setCloudSetupVisible(true); }} />
+              )}
+            </View>
+          </View>
+
+          <SectionTitle eyebrow={promptMode === 'cloud' ? 'СПРОСИТЬ В ОБЛАКЕ' : 'СПРОСИТЬ ЛОКАЛЬНО'} title="Новый запрос" />
           <View style={ui.composerCard}>
+            <View style={ui.routeSelector}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setPromptMode('local')}
+                style={[ui.routeOption, promptMode === 'local' && ui.routeOptionActive]}
+              >
+                <Text style={[ui.routeOptionText, promptMode === 'local' && ui.routeOptionTextActive]}>На устройстве</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setPromptMode('cloud')}
+                style={[ui.routeOption, promptMode === 'cloud' && ui.routeOptionActive]}
+              >
+                <Text style={[ui.routeOptionText, promptMode === 'cloud' && ui.routeOptionTextActive]}>Облако · OpenRouter</Text>
+              </Pressable>
+            </View>
+            {promptMode === 'cloud' && !cloudConnected ? (
+              <View style={ui.cloudHint}>
+                <Text style={ui.helperText}>Сначала подключите OpenRouter — ключ хранится только в защищённом хранилище устройства.</Text>
+                <PrimaryButton title="Подключить OpenRouter" onPress={() => setCloudSetupVisible(true)} secondary />
+              </View>
+            ) : null}
             <TextInput
               value={prompt}
               onChangeText={setPrompt}
-              placeholder={loadedModelId ? 'Что нужно сделать или объяснить?' : 'Сначала добавьте и загрузите локальную модель'}
+              placeholder={promptMode === 'cloud'
+                ? 'Что спросить у облачной модели?'
+                : loadedModelId ? 'Что нужно сделать или объяснить?' : 'Сначала добавьте и загрузите локальную модель'}
               placeholderTextColor="#87938F"
               multiline
-              editable={Boolean(loadedModelId) && !busy}
+              editable={((promptMode === 'cloud' && cloudConnected) || (promptMode === 'local' && Boolean(loadedModelId))) && !busy}
               maxLength={8_000}
-              style={[ui.composerInput, !loadedModelId && ui.inputDisabled]}
+              style={[ui.composerInput, !((promptMode === 'cloud' && cloudConnected) || (promptMode === 'local' && Boolean(loadedModelId))) && ui.inputDisabled]}
               textAlignVertical="top"
             />
             <View style={ui.composerFooter}>
-              <Text style={ui.helperText}>{prompt.length}/8000 · local-only</Text>
+              <Text style={ui.helperText}>
+                {prompt.length}/8000 · {promptMode === 'cloud' ? 'cloud · подтверждение перед отправкой' : 'local-only · без интернета'}
+              </Text>
               <Pressable
                 accessibilityRole="button"
                 onPress={onAsk}
-                disabled={!loadedModelId || !prompt.trim() || busy}
-                style={({ pressed }) => [ui.sendButton, (!loadedModelId || !prompt.trim() || busy) && ui.sendButtonDisabled, pressed && ui.buttonPressed]}
+                disabled={busy || !prompt.trim() || (promptMode === 'cloud' ? !cloudConnected : !loadedModelId)}
+                style={({ pressed }) => [
+                  ui.sendButton,
+                  (busy || !prompt.trim() || (promptMode === 'cloud' ? !cloudConnected : !loadedModelId)) && ui.sendButtonDisabled,
+                  pressed && ui.buttonPressed,
+                ]}
               >
                 {busy ? <ActivityIndicator size="small" color={COLORS.white} /> : <Text style={ui.sendGlyph}>↑</Text>}
               </Pressable>
@@ -733,7 +1100,7 @@ export default function App() {
           <SectionTitle
             eyebrow="ЗАШИФРОВАННАЯ ОЧЕРЕДЬ"
             title="Задачи"
-            right={tasks.some((task) => task.state === 'queued') && loadedModelId ? (
+            right={tasks.some((task) => task.state === 'queued') && (loadedModelId || cloudConnected) ? (
               <Pressable accessibilityRole="button" onPress={dispatchInBackground} disabled={busy}>
                 <Text style={ui.linkText}>Запустить ожидание</Text>
               </Pressable>
@@ -788,6 +1155,21 @@ export default function App() {
         busy={busy}
         setError={setError}
       />
+
+      <CloudSetupModal
+        visible={cloudSetupVisible}
+        onClose={() => setCloudSetupVisible(false)}
+        onConnect={connectOpenRouter}
+        busy={busy}
+      />
+
+      <CloudConsentModal
+        visible={Boolean(cloudConfirmPrompt)}
+        prompt={cloudConfirmPrompt}
+        onCancel={() => setCloudConfirmPrompt('')}
+        onConfirm={confirmCloudPrompt}
+        busy={busy}
+      />
     </SafeAreaView>
   );
 }
@@ -813,14 +1195,24 @@ const ui = StyleSheet.create({
   heroEyebrow: { color: '#93D6BA', fontSize: 10, letterSpacing: 1.4, fontWeight: '900' },
   heroTitle: { color: COLORS.white, fontSize: 29, lineHeight: 34, letterSpacing: -0.8, fontWeight: '800' },
   heroBody: { color: '#D5E0DB', fontSize: 14, lineHeight: 21 },
+  heroTop: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  heroCopy: { flex: 1, gap: 8 },
+  orbitArt: { width: 104, height: 104, alignItems: 'center', justifyContent: 'center' },
+  orbitRingOuter: { position: 'absolute', width: 104, height: 104, borderRadius: 52, borderWidth: 1.5, borderColor: '#3D5A50' },
+  orbitRingInner: { position: 'absolute', width: 66, height: 66, borderRadius: 33, borderWidth: 1.5, borderColor: '#4C6E62' },
+  orbitCore: { width: 40, height: 40, borderRadius: 20, backgroundColor: COLORS.lime, alignItems: 'center', justifyContent: 'center' },
+  orbitGlyph: { color: COLORS.charcoal, fontSize: 18, fontWeight: '900' },
+  orbitDotOne: { position: 'absolute', top: 8, right: 14, width: 9, height: 9, borderRadius: 5, backgroundColor: '#93D6BA' },
+  orbitDotTwo: { position: 'absolute', bottom: 12, left: 10, width: 7, height: 7, borderRadius: 4, backgroundColor: COLORS.lime },
   heroStatusRow: { flexDirection: 'row', alignItems: 'center', gap: 8, borderTopWidth: 1, borderTopColor: '#31443E', paddingTop: 12, marginTop: 2 },
   statusDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#84DBA7' },
+  statusDotCloud: { backgroundColor: COLORS.lime },
   heroStatusText: { flex: 1, color: '#D5E0DB', fontSize: 11, lineHeight: 16 },
-  updateCard: { backgroundColor: COLORS.surface, borderRadius: 20, padding: 16, borderWidth: 1, borderColor: COLORS.line, gap: 12 },
-  updateCardHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  updateTitle: { color: COLORS.ink, fontSize: 15, fontWeight: '800', marginTop: 3 },
-  updateBody: { color: COLORS.muted, fontSize: 12, lineHeight: 18 },
-  updateActions: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
+  heroStatusIcon: { color: '#93D6BA', fontSize: 13 },
+  updateStrip: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: COLORS.surface, borderRadius: 16, padding: 13, borderWidth: 1, borderColor: COLORS.line },
+  updateStripTitle: { color: COLORS.ink, fontSize: 12, fontWeight: '700', lineHeight: 17 },
+  updateRefreshButton: { width: 38, height: 38, borderRadius: 13, backgroundColor: COLORS.mint, alignItems: 'center', justifyContent: 'center' },
+  updateRefreshGlyph: { color: COLORS.greenDark, fontSize: 18, fontWeight: '800' },
   modelCard: { backgroundColor: COLORS.surface, borderRadius: 22, padding: 18, borderWidth: 1, borderColor: COLORS.line, gap: 14 },
   modelCardTop: { flexDirection: 'row', alignItems: 'center', gap: 11 },
   modelIcon: { width: 42, height: 42, borderRadius: 15, backgroundColor: COLORS.mint, alignItems: 'center', justifyContent: 'center' },
@@ -828,7 +1220,25 @@ const ui = StyleSheet.create({
   cardEyebrow: { color: COLORS.muted, fontSize: 9, letterSpacing: 1.1, fontWeight: '900' },
   modelTitle: { color: COLORS.ink, fontSize: 15, fontWeight: '800', marginTop: 3 },
   modelInfo: { color: COLORS.muted, fontSize: 12, lineHeight: 18 },
-  modelActions: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
+  modelActions: { flexDirection: 'row', gap: 8, flexWrap: 'wrap', alignItems: 'center' },
+  curatedCard: { backgroundColor: COLORS.surface, borderRadius: 22, padding: 18, borderWidth: 1, borderColor: '#C7E3D5', gap: 12 },
+  cloudCard: { backgroundColor: COLORS.surface, borderRadius: 22, padding: 18, borderWidth: 1, borderColor: COLORS.line, gap: 12 },
+  progressWrap: { gap: 8 },
+  progressTrack: { height: 10, borderRadius: 5, backgroundColor: '#E9EEEB', overflow: 'hidden' },
+  progressFill: { height: 10, borderRadius: 5, backgroundColor: COLORS.green },
+  progressText: { color: COLORS.greenDark, fontSize: 11, fontWeight: '700', lineHeight: 16 },
+  routeSelector: { flexDirection: 'row', gap: 6, backgroundColor: '#EEF2EF', borderRadius: 14, padding: 4, marginBottom: 12 },
+  routeOption: { flex: 1, paddingVertical: 10, borderRadius: 10, alignItems: 'center' },
+  routeOptionActive: { backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.line },
+  routeOptionText: { color: COLORS.muted, fontSize: 12, fontWeight: '800' },
+  routeOptionTextActive: { color: COLORS.greenDark },
+  cloudHint: { gap: 8, padding: 12, borderRadius: 12, backgroundColor: COLORS.orangeBg, marginBottom: 12 },
+  providerModelCard: { flexDirection: 'row', alignItems: 'center', gap: 11, backgroundColor: COLORS.surface, borderRadius: 16, padding: 14, borderWidth: 1, borderColor: COLORS.line },
+  externalLink: { paddingVertical: 4 },
+  privacyNotice: { gap: 6, padding: 14, borderRadius: 14, backgroundColor: COLORS.orangeBg, borderWidth: 1, borderColor: '#F0D9BE' },
+  privacyNoticeTitle: { color: COLORS.orange, fontSize: 12, fontWeight: '900' },
+  privacyNoticeText: { color: '#7A5A3A', fontSize: 12, lineHeight: 18 },
+  cloudPayloadBox: { padding: 14, borderRadius: 14, backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.line, gap: 8 },
   sectionHeading: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 4 },
   eyebrow: { color: COLORS.green, fontSize: 9, letterSpacing: 1.2, fontWeight: '900', marginBottom: 5 },
   sectionTitle: { color: COLORS.ink, fontSize: 20, letterSpacing: -0.35, fontWeight: '800' },

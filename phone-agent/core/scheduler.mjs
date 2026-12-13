@@ -3,7 +3,8 @@ export const MAX_LOCAL_MODEL_BYTES = 40_000_000_000;
 
 const TASK_KINDS = new Set(['model', 'native-action']);
 const DATA_CLASSES = new Set(['local-only', 'cloud-allowed']);
-const WORKER_TYPES = new Set(['device', 'gpu']);
+const WORKER_TYPES = new Set(['device', 'gpu', 'cloud']);
+const ROUTE_PREFERENCES = new Set(['local', 'cloud']);
 const TASK_STATES = new Set([
   'pending', 'queued', 'awaiting-consent', 'awaiting-confirmation',
   'running', 'succeeded', 'failed', 'cancelled', 'expired', 'blocked',
@@ -34,6 +35,15 @@ export function validateTask(task) {
     throw new TypeError('task.capability is required');
   }
   if (!DATA_CLASSES.has(task.dataClass)) throw new TypeError(`unsupported dataClass: ${task.dataClass}`);
+  if (task.routePreference !== undefined && !ROUTE_PREFERENCES.has(task.routePreference)) {
+    throw new TypeError('task.routePreference must be local or cloud');
+  }
+  if (task.routePreference !== undefined && task.kind !== 'model') {
+    throw new TypeError('routePreference is only valid for model tasks');
+  }
+  if (task.routePreference === 'cloud' && task.dataClass !== 'cloud-allowed') {
+    throw new TypeError('cloud-routed model tasks must be marked cloud-allowed');
+  }
   if (task.dependencies !== undefined && (!Array.isArray(task.dependencies) || task.dependencies.some((id) => typeof id !== 'string'))) {
     throw new TypeError('task.dependencies must be an array of task ids');
   }
@@ -81,6 +91,9 @@ function workerRejection(worker, task) {
   if (worker.availableSlots < 1) return 'worker-at-capacity';
   if (!worker.capabilities.includes(task.capability)) return 'capability-mismatch';
 
+  if (task.routePreference === 'local' && worker.type !== 'device') return 'explicit-local-route-required';
+  if (task.routePreference === 'cloud' && worker.type === 'device') return 'explicit-cloud-route-required';
+
   if (task.kind === 'native-action') {
     if (worker.type !== 'device') return 'device-actions-never-run-in-cloud';
     if (!Array.isArray(worker.allowedActionIds) || !worker.allowedActionIds.includes(task.actionId)) {
@@ -103,6 +116,13 @@ function workerRejection(worker, task) {
   if (task.dataClass !== 'cloud-allowed') return 'local-only-data';
   if (task.cloudConsent !== true) return 'cloud-consent-required';
   if (worker.freeTierVerified !== true) return 'free-tier-not-verified';
+
+  if (worker.type === 'cloud') {
+    if (!Number.isInteger(worker.quotaRemainingRequests) || worker.quotaRemainingRequests < 0) return 'free-quota-unknown';
+    if (worker.quotaRemainingRequests < 1) return 'free-quota-insufficient';
+    return null;
+  }
+
   if (!Number.isFinite(task.estimatedGpuSeconds) || task.estimatedGpuSeconds <= 0) return 'gpu-cost-not-estimated';
   if (!Number.isFinite(worker.quotaRemainingGpuSeconds) || worker.quotaRemainingGpuSeconds < 0) return 'free-quota-unknown';
   if (worker.quotaRemainingGpuSeconds < task.estimatedGpuSeconds) return 'free-quota-insufficient';
@@ -110,9 +130,14 @@ function workerRejection(worker, task) {
 }
 
 function estimatedRouteScore(worker, task, quotaPenaltyMs) {
-  const fallbackEstimate = worker.type === 'gpu' ? 120_000 : 5_000;
+  const fallbackEstimate = worker.type === 'gpu' ? 120_000 : worker.type === 'cloud' ? 30_000 : 5_000;
   const latency = finiteNonNegative(worker.estimatedTotalMs) ? worker.estimatedTotalMs : fallbackEstimate;
-  if (worker.type !== 'gpu') return latency;
+  if (worker.type === 'device') return latency;
+
+  if (worker.type === 'cloud') {
+    const quota = worker.quotaRemainingRequests;
+    return latency + (1 / Math.max(quota, 1)) * quotaPenaltyMs;
+  }
 
   const quota = worker.quotaRemainingGpuSeconds;
   const fractionConsumed = task.estimatedGpuSeconds / Math.max(quota, task.estimatedGpuSeconds);
@@ -155,7 +180,7 @@ export function routeTask(task, workers, options = {}) {
     const hasEligibleCloudWorker = task.kind === 'model'
       && task.dataClass === 'cloud-allowed'
       && task.cloudConsent !== true
-      && workers.some((worker) => worker.type === 'gpu'
+      && workers.some((worker) => ['gpu', 'cloud'].includes(worker.type)
         && workerRejection(worker, { ...task, cloudConsent: true }) === null);
     if (hasEligibleCloudWorker) {
       return routeResult('needs-consent', task, { reason: 'no-local-route-and-cloud-consent-not-granted' });
@@ -251,10 +276,13 @@ export function scheduleReadyTasks(tasks, workers, options = {}) {
     }
 
     const availableWorkers = workers.map((worker) => {
-      const reserved = reservations.get(worker.id) ?? { slots: 0, gpuSeconds: 0 };
+      const reserved = reservations.get(worker.id) ?? { slots: 0, gpuSeconds: 0, cloudRequests: 0 };
       const clone = { ...worker, availableSlots: Math.max(0, worker.availableSlots - reserved.slots) };
       if (worker.type === 'gpu' && Number.isFinite(worker.quotaRemainingGpuSeconds)) {
         clone.quotaRemainingGpuSeconds = Math.max(0, worker.quotaRemainingGpuSeconds - reserved.gpuSeconds);
+      }
+      if (worker.type === 'cloud' && Number.isInteger(worker.quotaRemainingRequests)) {
+        clone.quotaRemainingRequests = Math.max(0, worker.quotaRemainingRequests - reserved.cloudRequests);
       }
       return clone;
     });
@@ -263,9 +291,10 @@ export function scheduleReadyTasks(tasks, workers, options = {}) {
     plans.push(plan);
     if (plan.status !== 'routed') continue;
 
-    const reserved = reservations.get(plan.target.workerId) ?? { slots: 0, gpuSeconds: 0 };
+    const reserved = reservations.get(plan.target.workerId) ?? { slots: 0, gpuSeconds: 0, cloudRequests: 0 };
     reserved.slots += 1;
     if (plan.target.type === 'gpu') reserved.gpuSeconds += task.estimatedGpuSeconds;
+    if (plan.target.type === 'cloud') reserved.cloudRequests += 1;
     reservations.set(plan.target.workerId, reserved);
   }
 

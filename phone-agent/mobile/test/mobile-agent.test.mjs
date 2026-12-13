@@ -2,12 +2,49 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MobileAgent } from '../src/agent/mobile-agent.mjs';
 import { JsonTaskStore } from '../../core/task-store.mjs';
+import { OPENROUTER_MODEL_ID } from '../src/models/openrouter-worker.mjs';
 
 class MemoryStorage {
   values = new Map();
   async getItem(key) { return this.values.get(key) ?? null; }
   async setItem(key, value) { this.values.set(key, value); }
   async removeItem(key) { this.values.delete(key); }
+}
+
+class MemorySecureStore {
+  WHEN_UNLOCKED = 'WHEN_UNLOCKED';
+  values = new Map();
+  async getItemAsync(key) { return this.values.get(key) ?? null; }
+  async setItemAsync(key, value) { this.values.set(key, value); }
+  async deleteItemAsync(key) { this.values.delete(key); }
+}
+
+function cloudWorkerFactory(calls, { quotaRemainingRequests = 8 } = {}) {
+  return ({ tokenProvider }) => ({
+    descriptor: { id: 'openrouter-nemotron-free' },
+    async describe() {
+      const token = await tokenProvider();
+      if (!token) throw Object.assign(new Error('missing'), { safeMessage: 'Connect OpenRouter.' });
+      calls.push(['describe']);
+      return {
+        id: 'openrouter-nemotron-free',
+        type: 'cloud',
+        status: 'online',
+        capabilities: ['text-reasoning'],
+        availableSlots: 1,
+        openWeightsVerified: true,
+        openWeightsLicense: 'Apache-2.0',
+        freeTierVerified: true,
+        quotaRemainingRequests,
+        estimatedTotalMs: 10_000,
+        modelId: OPENROUTER_MODEL_ID,
+      };
+    },
+    async execute(task) {
+      calls.push(['execute', task.payload.prompt]);
+      return { text: `cloud: ${task.payload.prompt}`, modelId: OPENROUTER_MODEL_ID };
+    },
+  });
 }
 
 function localModel(overrides = {}) {
@@ -22,7 +59,14 @@ function localModel(overrides = {}) {
   };
 }
 
-function makeAgent({ storage = new MemoryStorage(), idFactory, runtimeCalls = [], shareCalls = [] } = {}) {
+function makeAgent({
+  storage = new MemoryStorage(),
+  secureStore,
+  cloudWorkerFactory,
+  idFactory,
+  runtimeCalls = [],
+  shareCalls = [],
+} = {}) {
   const runtime = {
     loaded: null,
     async loadModel(model) { this.loaded = model.id; runtimeCalls.push(['load', model.id]); },
@@ -37,6 +81,8 @@ function makeAgent({ storage = new MemoryStorage(), idFactory, runtimeCalls = []
     storage,
     shareApi: { async share(value) { shareCalls.push(value); return {}; } },
     localModelRuntime: runtime,
+    secureStore,
+    cloudWorkerFactory,
     idFactory: idFactory ?? (() => `task-${Math.random().toString(36).slice(2)}`),
   });
   return { agent, storage, runtime };
@@ -120,4 +166,82 @@ test('saved local model configuration is not loaded until the user asks to load 
   assert.equal(restarted.getLoadedModelId(), null);
   await restarted.loadConfiguredModel();
   assert.equal(restarted.getLoadedModelId(), 'open-small-1');
+});
+
+test('OpenRouter keys are verified, stored only in OS-secure storage, and cloud prompts need per-request consent', async () => {
+  const storage = new MemoryStorage();
+  const secureStore = new MemorySecureStore();
+  const cloudCalls = [];
+  const apiKey = `sk-or-v1-${'a'.repeat(48)}`;
+  const { agent } = makeAgent({
+    storage,
+    secureStore,
+    cloudWorkerFactory: cloudWorkerFactory(cloudCalls),
+    idFactory: () => 'cloud-prompt-1',
+  });
+  await agent.initialize();
+  const connection = await agent.connectCloudApiKey(apiKey);
+
+  assert.equal(connection.modelId, OPENROUTER_MODEL_ID);
+  assert.equal(connection.quotaRemainingRequests, 8);
+  assert.equal(agent.getCloudConnectionStatus().configured, true);
+  assert.ok([...secureStore.values.values()].includes(apiKey));
+  assert.equal(JSON.stringify([...storage.values.values()]).includes(apiKey), false);
+
+  await assert.rejects(agent.queueCloudPrompt('Not approved', { consentConfirmed: false }), /consent/);
+  assert.deepEqual(await agent.listTasks(), []);
+  assert.equal(cloudCalls.filter(([kind]) => kind === 'execute').length, 0);
+
+  const staged = await agent.queueCloudPrompt('Public text only', { consentConfirmed: true });
+  assert.equal(staged.state, 'pending');
+  assert.equal(staged.cloudConsent, true);
+  assert.equal(staged.routePreference, 'cloud');
+  assert.equal(staged.dataClass, 'cloud-allowed');
+  assert.equal(cloudCalls.filter(([kind]) => kind === 'execute').length, 0);
+
+  await agent.runQueuedTasks();
+  const finished = await agent.listTasks();
+  assert.equal(finished[0].state, 'succeeded');
+  assert.equal(finished[0].result.text, 'cloud: Public text only');
+  assert.deepEqual(cloudCalls.filter(([kind]) => kind === 'execute'), [['execute', 'Public text only']]);
+});
+
+test('a cloud approval is reset after restart and cannot dispatch without another confirmation', async () => {
+  const storage = new MemoryStorage();
+  const secureStore = new MemorySecureStore();
+  await secureStore.setItemAsync('phone-agent.openrouter-api-key.v1', `sk-or-v1-${'b'.repeat(48)}`);
+  const store = new JsonTaskStore(storage);
+  await store.insert({
+    id: 'cloud-restart',
+    kind: 'model',
+    capability: 'text-reasoning',
+    dataClass: 'cloud-allowed',
+    routePreference: 'cloud',
+    cloudConsent: true,
+    state: 'queued',
+    payload: { prompt: 'Previously approved public text' },
+  });
+  const cloudCalls = [];
+  const { agent } = makeAgent({ storage, secureStore, cloudWorkerFactory: cloudWorkerFactory(cloudCalls) });
+
+  const initialized = await agent.initialize();
+  assert.equal(initialized.tasks[0].state, 'awaiting-consent');
+  assert.equal(initialized.tasks[0].cloudConsent, false);
+  await agent.runQueuedTasks();
+  assert.equal((await agent.listTasks())[0].state, 'awaiting-consent');
+  assert.equal(cloudCalls.filter(([kind]) => kind === 'execute').length, 0);
+});
+
+test('disconnecting OpenRouter removes the protected key and disables cloud routing', async () => {
+  const secureStore = new MemorySecureStore();
+  const cloudCalls = [];
+  const { agent } = makeAgent({
+    secureStore,
+    cloudWorkerFactory: cloudWorkerFactory(cloudCalls),
+  });
+  await agent.initialize();
+  await agent.connectCloudApiKey(`sk-or-v1-${'c'.repeat(48)}`);
+  await agent.disconnectCloud();
+  assert.equal(agent.getCloudConnectionStatus().configured, false);
+  assert.equal(secureStore.values.size, 0);
 });

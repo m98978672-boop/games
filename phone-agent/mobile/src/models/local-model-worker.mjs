@@ -1,4 +1,5 @@
 import { MAX_LOCAL_MODEL_BYTES } from '../../../core/scheduler.mjs';
+import { RECOMMENDED_LOCAL_MODEL } from './curated-model.mjs';
 
 export const APPROVED_OPEN_MODEL_LICENSES = Object.freeze([
   'Apache-2.0',
@@ -34,8 +35,15 @@ export function validateLocalModelRegistration(model) {
   if (source.protocol !== 'https:' || source.username || source.password) {
     throw new TypeError('model.sourceUrl must use HTTPS and must not contain credentials');
   }
-  if (model.licenseVerifiedByUser !== true) {
-    throw new TypeError('The model and quantized file license must be explicitly verified by the user.');
+  const appVerified = model.licenseVerifiedByApp === RECOMMENDED_LOCAL_MODEL.verificationId
+    && model.id === RECOMMENDED_LOCAL_MODEL.id
+    && model.modelBytes === RECOMMENDED_LOCAL_MODEL.fileBytes
+    && model.license === RECOMMENDED_LOCAL_MODEL.license
+    && model.sourceUrl === RECOMMENDED_LOCAL_MODEL.sourceUrl
+    && model.licenseUrl === RECOMMENDED_LOCAL_MODEL.licenseUrl
+    && model.sha256 === RECOMMENDED_LOCAL_MODEL.sha256;
+  if (model.licenseVerifiedByUser !== true && !appVerified) {
+    throw new TypeError('The model and quantized file license must be verified by the app catalog or explicitly by the user.');
   }
   return {
     id: model.id.trim(),
@@ -43,7 +51,13 @@ export function validateLocalModelRegistration(model) {
     modelBytes: model.modelBytes,
     license: model.license,
     sourceUrl: source.href,
-    licenseVerifiedByUser: true,
+    ...(appVerified
+      ? {
+          licenseUrl: RECOMMENDED_LOCAL_MODEL.licenseUrl,
+          sha256: RECOMMENDED_LOCAL_MODEL.sha256,
+          licenseVerifiedByApp: RECOMMENDED_LOCAL_MODEL.verificationId,
+        }
+      : { licenseVerifiedByUser: true }),
   };
 }
 
