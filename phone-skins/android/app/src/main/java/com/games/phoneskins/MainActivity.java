@@ -7,7 +7,7 @@ import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
-import android.webkit.WebViewAssetLoader;
+import androidx.webkit.WebViewAssetLoader;
 import android.webkit.WebViewClient;
 
 public class MainActivity extends Activity {
