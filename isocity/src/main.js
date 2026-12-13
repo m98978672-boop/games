@@ -10,12 +10,13 @@
    ============================================================ */
 
 import * as THREE from '../vendor/three.module.js';
-import { buildCity, updateTrafficLights, CITY_SIZE } from './city.js?v=truck-camera-1';
-import { Traffic, setVehicleNight } from './traffic.js?v=truck-camera-1';
-import { buildVehicle, setNightMode, BUILDING_KINDS } from './models.js?v=truck-camera-1';
-import { createDriver } from './driver.js?v=truck-camera-1';
-import { cameraBounds, truckCameraZoom } from './responsive.js?v=truck-camera-1';
-import { savedCity } from './world.js?v=truck-camera-1';
+import { buildCity, updateTrafficLights, CITY_SIZE, BLOCKS } from './city.js?v=sections-1';
+import { Traffic, HighwayTraffic, setVehicleNight } from './traffic.js?v=sections-1';
+import { buildVehicle, setNightMode, BUILDING_KINDS } from './models.js?v=sections-1';
+import { createDriver } from './driver.js?v=sections-1';
+import { cameraBounds, truckCameraZoom } from './responsive.js?v=sections-1';
+import { savedLocation, GATE_ROW } from './world.js?v=sections-1';
+import { buildCountryside } from './countryside.js?v=sections-1';
 
 /* ---------------------------------------------------------- движок RatCore */
 const rng = window.GamesEngine.rng(20261213);
@@ -69,37 +70,43 @@ scene.add(sun.target);
 /* Города создаются по мере посещения и сохраняются в памяти до закрытия вкладки. */
 const cityCache = new Map();
 let city, traffic;
-function switchCity(id) {
+function switchLocation(location) {
   if (city) city.group.visible = false;
-  if (!cityCache.has(id)) {
-    const cityRng = id === 0 ? rng : window.GamesEngine.rng(20261213 + id * 1009);
-    const nextCity = buildCity(scene, cityRng, id);
+  const isRoute = location.type === 'route';
+  const id = isRoute ? location.edge : location.id;
+  const key = `${location.type}:${id}`;
+  if (!cityCache.has(key)) {
+    const localRng = !isRoute && id === 0 ? rng : window.GamesEngine.rng(20261213 + id * 1009 + (isRoute ? 50000 : 0));
+    const nextCity = isRoute ? buildCountryside(scene, localRng, id) : buildCity(scene, localRng, id);
     const trafficGroup = new THREE.Group();
     nextCity.group.add(trafficGroup);
-    const nextTraffic = new Traffic(nextCity, trafficGroup, cityRng);
+    const nextTraffic = isRoute ? new HighwayTraffic(nextCity, trafficGroup, localRng) : new Traffic(nextCity, trafficGroup, localRng);
     nextTraffic.setTarget(Number($('density').value));
     nextTraffic.setProfile($('trafficProfile').value);
-    for (let i = 0; i < nextTraffic.target; i++) nextTraffic.spawn();
-    for (const block of nextCity.blocks) {
+    // Трасса создаётся до водителя при загрузке сохранения: поток спавнится
+    // в следующих кадрах и не возникает вплотную к управляемой машине.
+    if (isRoute) nextTraffic.getPlayer = () => driver.player.position;
+    else for (let i = 0; i < nextTraffic.target; i++) nextTraffic.spawn();
+    if (!isRoute) for (const block of nextCity.blocks) {
       const parking = block.buildings.find((b) => b.kind === 'parking');
       if (!parking) continue;
       for (const z of [-1.3, 1.3]) {
-        const v = buildVehicle(cityRng.next() < 0.7 ? 'sedan' : 'hatch', cityRng);
+        const v = buildVehicle(localRng.next() < 0.7 ? 'sedan' : 'hatch', localRng);
         v.group.position.set(0, 3.4, z);
         parking.group.add(v.group);
       }
     }
-    cityCache.set(id, { city: nextCity, traffic: nextTraffic });
+    cityCache.set(key, { city: nextCity, traffic: nextTraffic });
   }
-  ({ city, traffic } = cityCache.get(id));
+  ({ city, traffic } = cityCache.get(key));
   city.group.visible = true;
   traffic.setTarget(Number($('density').value));
   if (traffic.profile !== $('trafficProfile').value) traffic.setProfile($('trafficProfile').value, true);
   return city;
 }
-let startingCity = 0;
-try { startingCity = savedCity(JSON.parse(localStorage.getItem('isocity-driver-v1'))); } catch { /* первый запуск */ }
-switchCity(startingCity);
+let startingLocation = { type: 'city', id: 0 };
+try { startingLocation = savedLocation(JSON.parse(localStorage.getItem('isocity-driver-v1'))); } catch { /* первый запуск */ }
+switchLocation(startingLocation);
 
 /* ---------------------------------------------------------- изометрическая камера */
 const FOLLOW_EL = 65 * Math.PI / 180; // Взгляд сверху помогает не терять грузовик за зданиями.
@@ -133,8 +140,8 @@ window.addEventListener('resize', resize);
 // Размер сцены может измениться и без resize окна, например при изменении HUD.
 if (typeof ResizeObserver !== 'undefined') new ResizeObserver(resize).observe(viewport);
 if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
-const driver = createDriver({ scene, city, rng, camera, cam, resize, notify: toast, getTraffic: () => traffic,
-  onTravel(id) { hideInfo(); const destination = switchCity(id); setNightMode(night); return destination; }
+const driver = createDriver({ scene, city, rng, camera, cam, resize, notify: toast, getTraffic: () => traffic, isPaused: () => paused,
+  onTravel(location, direction) { hideInfo(); const destination = switchLocation(location); if (destination.isRoute) traffic.clearNear(direction > 0 ? destination.roadX[0] + 2 : destination.roadX[BLOCKS] - 2, destination.roadZ[GATE_ROW]); setNightMode(night); return destination; }
 });
 window.addEventListener('pagehide', () => driver.save());
 
@@ -262,7 +269,7 @@ function handleClick(e) {
 
   if (mode === 'car' || mode === 'truck') {
     const a = traffic.spawnNear(point.x, point.z, mode);
-    if (a) { traffic.setTarget(traffic.count()); $('density').value = traffic.target; }
+    if (a) { traffic.setTarget(city.isRoute ? traffic.count() * 4 : traffic.count()); $('density').value = city.isRoute ? traffic.target * 4 : traffic.target; }
     toast(a ? `${a.v.name} добавлен на дорогу` : 'Выберите свободный участок дороги');
     return;
   }

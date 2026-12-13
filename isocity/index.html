@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b0d0c">
   <meta name="description" content="ИЗОСИТИ — изометрический 3D-город: управляй грузовиком, доставляй грузы, зарабатывай репутацию и покупай новую технику у дилера.">
   <title>ИЗОСИТИ — изометрический город: машины, грузовики, здания</title>
-  <link rel="stylesheet" href="style.css?v=truck-camera-1">
+  <link rel="stylesheet" href="style.css?v=sections-1">
   <script src="../shared/engine.js"></script>
 </head>
 <body>
@@ -35,12 +35,22 @@
     <section class="driver-hud" aria-label="Карьера водителя">
       <div class="driver-title">КАРЬЕРА ВОДИТЕЛЯ <span>● В РЕЙСЕ</span></div>
       <div id="driverCity" class="driver-city"></div>
-      <div class="vehicle-status">11 городов · дороги и ДТП</div>
+      <div class="vehicle-status release-note">11 городов · трассы и биомы</div>
       <strong id="driverSummary"></strong>
       <div id="vehicleStatus" class="vehicle-status"></div>
       <div class="driver-route"><span id="routeArrow" aria-hidden="true">↑</span><span id="driverGoal"></span></div>
       <div class="driver-buttons">
         <button id="ordersButton">Заказы</button><button id="citiesButton">Города</button><button id="serviceButton">Сервис</button><button id="dealerButton">Дилер</button>
+      </div>
+      <div class="section-nav" aria-label="Переезд по участкам дороги">
+        <div id="sectionLabel" class="section-label" aria-live="polite">Участки дороги</div>
+        <div class="section-buttons">
+          <button id="sectionWest" aria-label="Участок на запад">←</button>
+          <button id="sectionNorth" aria-label="Участок на север">↑</button>
+          <button id="sectionSouth" aria-label="Участок на юг">↓</button>
+          <button id="sectionEast" aria-label="Участок на восток">→</button>
+        </div>
+        <progress id="sectionProgress" max="1" value="0" aria-label="Переезд на соседний участок" hidden></progress>
       </div>
     </section>
     <aside class="driver-panel" id="driverPanel" hidden aria-label="Карьера водителя">
@@ -95,7 +105,8 @@
     <div class="help-row"><b>Заказы и дилер</b><span>Возьмите заказ, остановитесь у жёлтых маркеров погрузки и доставки. Голубой маркер — дилер. Репутация открывает спецзаказ тягача.</span></div>
     <div class="help-row"><b>Дороги и аварии</b><span>На грунте и мостах скорость ниже. При столкновении учитываются масса и энергия удара: грузовик повреждается, а водитель платит штраф.</span></div>
     <div class="help-row"><b>АЗС и сервис</b><span>Следите за топливом и состоянием грузовика. Заправка и ремонт доступны у зелёного маркера в каждом городе.</span></div>
-    <div class="help-row"><b>Города</b><span>Выберите город в меню и следуйте к отмеченному восточному или западному выезду. Всего 11 городов.</span></div>
+    <div class="help-row"><b>Участки дороги</b><span>Стрелки в карточке водителя перемещают грузовик на соседний участок с анимацией. На трассе доступны стрелки влево и вправо; в каждом биоме по девять участков.</span></div>
+    <div class="help-row"><b>Города</b><span>Выберите город и следуйте к выезду. Между городами нужно проехать по трассе через поля, леса, реки и горы; иногда встречаются деревни.</span></div>
     <div class="help-row"><b>Перетаскивание</b><span>Вращение камеры вокруг грузовика</span></div>
     <div class="help-row"><b>Колесо / щипок</b><span>Масштаб камеры</span></div>
     <div class="help-row"><b>Q / E или ⟲ ⟳</b><span>Поворот камеры на 45°</span></div>
@@ -108,6 +119,6 @@
   </dialog>
 
   <script src="../shared/engine-bootstrap.js" defer></script>
-  <script type="module" src="src/main.js?v=truck-camera-1"></script>
+  <script type="module" src="src/main.js?v=sections-1"></script>
 </body>
 </html>

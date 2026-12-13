@@ -103,6 +103,7 @@ jobs:
           node isocity/tests/responsive.mjs
           node isocity/tests/city-layout.mjs
           node isocity/tests/world.mjs
+          node isocity/tests/countryside.mjs
           node isocity/tests/economy-incidents.mjs
       - name: Check that the RatCore browser bundle is up to date (engine is wired into every section)
         run: |

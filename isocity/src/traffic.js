@@ -10,9 +10,9 @@
    ============================================================ */
 
 import * as THREE from '../vendor/three.module.js';
-import { buildVehicle, VEHICLE_KINDS, glowMats } from './models.js?v=truck-camera-1';
-import { BLOCKS, PITCH } from './city.js?v=truck-camera-1';
-import { ROAD_TYPES } from './road-rules.js?v=truck-camera-1';
+import { buildVehicle, VEHICLE_KINDS, glowMats } from './models.js?v=sections-1';
+import { BLOCKS, PITCH } from './city.js?v=sections-1';
+import { ROAD_TYPES } from './road-rules.js?v=sections-1';
 
 export const TRAFFIC_PROFILES = {
   mixed: ['sedan', 'sedan', 'hatch', 'taxi', 'sport', 'van', 'bus', 'box', 'semi', 'pickup', 'dump', 'tanker', 'police', 'fire'],
@@ -291,4 +291,65 @@ export function setVehicleNight(night) {
   glowMats.headlight.emissiveIntensity = night ? 2.4 : 0.25;
   glowMats.taillight.emissiveIntensity = night ? 1.8 : 0.5;
   glowMats.lamp.emissiveIntensity = night ? 2.6 : 0.15;
+}
+
+// Редкий двусторонний поток на междугородней трассе.
+export class HighwayTraffic {
+  constructor(city, scene, rng) {
+    this.city = city; this.scene = scene; this.rng = rng;
+    this.vehicles = []; this.profile = 'mixed'; this.target = 0;
+  }
+  count() { return this.vehicles.length; }
+  setTarget(n) { this.target = Math.min(10, Math.max(0, Math.round(Number(n) / 4))); }
+  setProfile(profile, reset = false) {
+    this.profile = Object.hasOwn(TRAFFIC_PROFILES, profile) ? profile : 'mixed';
+    if (reset) while (this.vehicles.length) this.remove(this.vehicles[0]);
+  }
+  spawn(category, x) {
+    const rng = this.rng, direction = rng.next() < 0.5 ? -1 : 1;
+    const px = Number.isFinite(x) ? x : (rng.next() - 0.5) * (this.city.size || 220);
+    const z = this.city.roadZ[0] + direction * 2.3;
+    const player = this.getPlayer?.();
+    if (player && Math.hypot(player.x - px, player.z - z) < 18) return null;
+    if (this.vehicles.some(a => Math.hypot(a.pos.x - px, a.pos.z - z) < 12)) return null;
+    let kinds = TRAFFIC_PROFILES[this.profile];
+    if (category === 'car' || category === 'truck') kinds = Object.keys(VEHICLE_KINDS).filter(k => VEHICLE_KINDS[k].category === category);
+    const v = buildVehicle(kinds[Math.floor(rng.next() * kinds.length)], rng);
+    const pos = new THREE.Vector3(px, 0, z), heading = direction > 0 ? 0 : Math.PI;
+    v.group.position.copy(pos); v.group.rotation.y = -heading; this.scene.add(v.group);
+    const agent = { v, pos, heading, speed: Math.min(9, v.maxSpeed), direction };
+    this.vehicles.push(agent); return agent;
+  }
+  spawnNear(x, z, category) {
+    return this.city.onRoad(x, z) ? this.spawn(category, x) : null;
+  }
+  remove(agent) {
+    this.scene.remove(agent.v.group);
+    const i = this.vehicles.indexOf(agent); if (i >= 0) this.vehicles.splice(i, 1);
+  }
+  clearNear(x, z) {
+    for (const a of [...this.vehicles]) if (Math.hypot(a.pos.x - x, a.pos.z - z) < 18) this.remove(a);
+  }
+  update(dt) {
+    if (this.vehicles.length < this.target) this.spawn();
+    else if (this.vehicles.length > this.target) this.remove(this.vehicles[0]);
+    for (const a of this.vehicles) {
+      const limit = ROAD_TYPES[this.city.roadTypeAt(a.pos.x, a.pos.z)].limit;
+      let speed = Math.min(a.v.maxSpeed, limit, 10);
+      for (const other of this.vehicles) {
+        const gap = (other.pos.x - a.pos.x) * a.direction;
+        if (other !== a && other.direction === a.direction && gap > 0 && gap < 12) speed = Math.min(speed, Math.max(0, (gap - 6) * 1.5));
+      }
+      a.speed = speed; a.pos.x += a.direction * speed * dt;
+      const half = (this.city.size || 238) / 2;
+      if (a.pos.x > half + 5 || a.pos.x < -half - 5) {
+        const nextX = a.pos.x > 0 ? -half - 5 : half + 5;
+        const player = this.getPlayer?.();
+        if (player && Math.hypot(player.x - nextX, player.z - a.pos.z) < 18) { this.remove(a); continue; }
+        a.pos.x = nextX;
+      }
+      a.v.group.position.copy(a.pos);
+      for (const wheel of a.v.wheels) wheel.mesh.rotation.z -= speed / wheel.r * dt;
+    }
+  }
 }

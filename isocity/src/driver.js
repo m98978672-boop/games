@@ -1,17 +1,17 @@
 import * as THREE from '../vendor/three.module.js';
-import { buildVehicle } from './models.js?v=truck-camera-1';
-import { CITY_SIZE, ROAD, BLOCKS } from './city.js?v=truck-camera-1';
-import { CITIES, GATE_ROW, neighbour, directionTo, exitDirection } from './world.js?v=truck-camera-1';
-import { ROAD_TYPES } from './road-rules.js?v=truck-camera-1';
-import { followTruck } from './responsive.js?v=truck-camera-1';
-import { massOf, impactEnergy, accidentKind, rectanglesOverlap } from './incidents.js?v=truck-camera-1';
-import { TRUCKS, DEPOTS, DEALER, SERVICE, FUEL_PRICE, REPAIR_PRICE, initialState, restoreState, offers, takeJob, jobInfo, advanceJob, cancelJob, acquireTruck, advanceOrder, collectTruck, switchTruck, vehicleStatus, burnFuel, refuel, repair, emergencyFuel, recordAccident } from './logistics.js?v=truck-camera-1';
+import { buildVehicle } from './models.js?v=sections-1';
+import { CITY_SIZE, ROAD, BLOCKS } from './city.js?v=sections-1';
+import { CITIES, GATE_ROW, neighbour, directionTo, exitDirection, nextLocation, routeDirection, BIOME_NAMES, SECTIONS_PER_BIOME, routeSectionAt, routeSectionTarget, citySectionTarget } from './world.js?v=sections-1';
+import { ROAD_TYPES } from './road-rules.js?v=sections-1';
+import { followTruck } from './responsive.js?v=sections-1';
+import { massOf, impactEnergy, accidentKind, rectanglesOverlap } from './incidents.js?v=sections-1';
+import { TRUCKS, DEPOTS, DEALER, SERVICE, FUEL_PRICE, REPAIR_PRICE, initialState, restoreState, offers, takeJob, jobInfo, advanceJob, cancelJob, acquireTruck, advanceOrder, collectTruck, switchTruck, vehicleStatus, burnFuel, refuel, repair, emergencyFuel, recordAccident } from './logistics.js?v=sections-1';
 
 const SAVE = 'isocity-driver-v1';
 const money = n => `${Math.round(n).toLocaleString('ru-RU')} ₽`;
 const el = id => document.getElementById(id);
 
-export function createDriver({ scene, city, rng, camera, cam, resize, notify, onTravel, getTraffic }) {
+export function createDriver({ scene, city, rng, camera, cam, resize, notify, onTravel, getTraffic, isPaused = () => false }) {
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(SAVE)); } catch { /* storage unavailable */ }
   let state = saved ? restoreState(saved.state) : initialState();
@@ -22,6 +22,7 @@ export function createDriver({ scene, city, rng, camera, cam, resize, notify, on
   let heading = coordsValid && Number.isFinite(saved.heading) ? saved.heading : 0;
   let speed = 0, vehicle, navigateDealer = false, navigateService = false, navigateCity = null, refreshTimer = 0, saveTimer = 0, collisionCooldown = 0, lastAccident = null, fuelEmptyNotified = false;
   const keys = new Set();
+  let sectionMove = null;
   const markerGroup = new THREE.Group();
   scene.add(markerGroup);
   const markers = new Map();
@@ -64,8 +65,8 @@ export function createDriver({ scene, city, rng, camera, cam, resize, notify, on
   model();
   const depot = id => DEPOTS.find(d => d.id === id);
   const distance = p => Math.hypot(position.x - p.x, position.z - p.z);
-  const atDealer = () => city.id === 0 && distance(dealerPos) < 7 && Math.abs(speed) < 2;
-  const atService = () => distance(point(SERVICE)) < 7 && Math.abs(speed) < 1.5;
+  const atDealer = () => !city.isRoute && city.id === 0 && distance(dealerPos) < 7 && Math.abs(speed) < 2;
+  const atService = () => !city.isRoute && distance(point(SERVICE)) < 7 && Math.abs(speed) < 1.5;
   function currentTarget() {
     const job = jobInfo(state);
     const destination = navigateCity !== null ? { city: navigateCity, name: CITIES[navigateCity] }
@@ -74,6 +75,12 @@ export function createDriver({ scene, city, rng, camera, cam, resize, notify, on
       : job ? depot(state.job.stage === 'pickup' ? job.from : job.to) : null;
     if (!destination) return null;
     const destinationCity = destination.city ?? 0;
+    if (city.isRoute) {
+      const direction = routeDirection(city.edge, destinationCity, position.x, CITY_SIZE);
+      const endpoint = direction > 0 ? neighbour(city.edge, 1) : city.edge;
+      return { id: direction > 0 ? 'gate-east' : 'gate-west', i: direction > 0 ? BLOCKS : 0, j: GATE_ROW,
+        name: `Трасса → ${CITIES[endpoint]}`, gate: true };
+    }
     if (destinationCity !== city.id) {
       const direction = directionTo(city.id, destinationCity);
       return { id: direction > 0 ? 'gate-east' : 'gate-west', i: direction > 0 ? BLOCKS : 0, j: GATE_ROW,
@@ -82,7 +89,7 @@ export function createDriver({ scene, city, rng, camera, cam, resize, notify, on
     return destination.i === undefined ? null : destination;
   }
   function save() {
-    try { localStorage.setItem(SAVE, JSON.stringify({ state, position, heading, city: city.id })); } catch { /* private mode / full storage */ }
+    try { localStorage.setItem(SAVE, JSON.stringify({ state, position, heading, city: city.id, location: city.isRoute ? { type: 'route', edge: city.edge } : { type: 'city', id: city.id } })); } catch { /* private mode / full storage */ }
   }
   function notice(err, success) { notify(err || success); if (!err) save(); render(); }
   function button(text, action, disabled = false) {
@@ -90,7 +97,16 @@ export function createDriver({ scene, city, rng, camera, cam, resize, notify, on
   }
   function line(parent, text, className) { const p = document.createElement('p'); p.textContent = text; if (className) p.className = className; parent.append(p); return p; }
   function render() {
-    el('driverCity').textContent = `${CITIES[city.id]} · выезды ← →`;
+    el('driverCity').textContent = city.isRoute ? `Трасса: ${CITIES[city.edge]} ↔ ${CITIES[neighbour(city.edge, 1)]} · ${BIOME_NAMES[city.biomeAt(position.x)]}` : `${CITIES[city.id]} · выезды ← →`;
+    const section = city.isRoute ? routeSectionAt(city.edge, position.x, CITY_SIZE, ROAD) : null;
+    el('sectionLabel').textContent = section
+      ? `${BIOME_NAMES[section.biome]} · участок ${section.inBiome}/${SECTIONS_PER_BIOME} · трасса ${section.index + 1}/${section.total}`
+      : 'Город · перемещение по участкам';
+    for (const id of ['sectionWest', 'sectionEast', 'sectionNorth', 'sectionSouth']) {
+      el(id).disabled = !!sectionMove || (city.isRoute && (id === 'sectionNorth' || id === 'sectionSouth'));
+    }
+    el('sectionProgress').hidden = !sectionMove;
+    if (sectionMove) el('sectionProgress').value = Math.min(1, Math.abs(position[sectionMove.axis] - sectionMove.start) / sectionMove.distance);
     el('driverSummary').textContent = `${money(state.money)} · ★ ${state.reputation} · ${TRUCKS[state.truck].name} (${TRUCKS[state.truck].capacity} т)`;
     const status = vehicleStatus(state);
     const road = ROAD_TYPES[city.roadTypeAt(position.x, position.z)];
@@ -105,7 +121,7 @@ export function createDriver({ scene, city, rng, camera, cam, resize, notify, on
       arrow.style.transform = `rotate(${Math.atan2(b.x - a.x, b.y - a.y)}rad)`;
     }
     el('driverGoal').textContent = target ? `${target.gate ? '' : navigateService ? 'Сервис: ' : navigateDealer ? 'Дилер: ' : state.job ? (state.job.stage === 'pickup' ? 'Погрузка: ' : 'Доставка: ') : ''}${target.name} · ${Math.round(distance(point(target)))} м` : 'Выберите заказ или город';
-    for (const [id, marker] of markers) marker.visible = id.startsWith('gate-') || id === 'service' || (id === 'dealer' && city.id === 0) || id === target?.id;
+    for (const [id, marker] of markers) marker.visible = id.startsWith('gate-') || (!city.isRoute && (id === 'service' || (id === 'dealer' && city.id === 0) || id === target?.id));
     const orders = el('ordersContent');
     if (!panel.hidden && panel.dataset.tab === 'orders') {
     orders.replaceChildren();
@@ -132,10 +148,10 @@ export function createDriver({ scene, city, rng, camera, cam, resize, notify, on
     line(cities, 'Выберите город. Голубые маркеры — выезды по дороге на восток и запад.');
     for (let id = 0; id < CITIES.length; id++) {
       const item = document.createElement('div'); item.className = 'offer';
-      line(item, `${CITIES[id]}${id === city.id ? ' · вы здесь' : ''}`, 'driver-emphasis');
-      item.append(button(id === city.id ? 'Вы здесь' : 'Проложить маршрут', () => {
+      line(item, `${CITIES[id]}${!city.isRoute && id === city.id ? ' · вы здесь' : ''}`, 'driver-emphasis');
+      item.append(button(!city.isRoute && id === city.id ? 'Вы здесь' : 'Проложить маршрут', () => {
         navigateCity = id; navigateDealer = false; navigateService = false; panel.hidden = true; render();
-      }, id === city.id));
+      }, !city.isRoute && id === city.id));
       cities.append(item);
     }
     }
@@ -189,6 +205,36 @@ export function createDriver({ scene, city, rng, camera, cam, resize, notify, on
   el('serviceButton').addEventListener('click', () => openPanel('service'));
   el('dealerButton').addEventListener('click', () => openPanel('dealer'));
   el('driverClose').addEventListener('click', () => { panel.hidden = true; });
+  function travelSection(axis, direction) {
+    if (sectionMove) return;
+    if (isPaused()) { notify('Сначала снимите игру с паузы'); return; }
+    if (vehicleStatus(state).fuel <= 0) { notify('Нет топлива: вызовите помощь через «Сервис»'); return; }
+    let target;
+    if (city.isRoute) {
+      if (axis !== 'x') return;
+      target = routeSectionTarget(city.edge, position.x, direction, CITY_SIZE, ROAD);
+    } else {
+      const crossAxis = axis === 'x' ? 'z' : 'x';
+      const crossLines = axis === 'x' ? city.roadZ : city.roadX;
+      if (!crossLines.some(v => Math.abs(position[crossAxis] - v) < ROAD / 2 - 0.25)) {
+        notify('Повернуть можно на перекрёстке'); return;
+      }
+      const lines = axis === 'x' ? city.roadX : city.roadZ;
+      target = citySectionTarget(position[axis], lines, direction);
+      if (target === null && axis === 'x' && Math.abs(position.z - city.roadZ[GATE_ROW]) < ROAD / 2 - 0.25)
+        target = direction * (CITY_SIZE / 2 - 3);
+      if (target === null) { notify('Здесь край дороги'); return; }
+    }
+    const start = position[axis], distance = Math.abs(target - start);
+    if (distance < 0.001) return;
+    keys.clear();
+    sectionMove = { axis, direction, target, start, distance };
+    render();
+  }
+  el('sectionWest').addEventListener('click', () => travelSection('x', -1));
+  el('sectionEast').addEventListener('click', () => travelSection('x', 1));
+  el('sectionNorth').addEventListener('click', () => travelSection('z', -1));
+  el('sectionSouth').addEventListener('click', () => travelSection('z', 1));
   window.addEventListener('keydown', e => {
     if (/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName || '') || document.querySelector('dialog[open]')) return;
     if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'Space'].includes(e.code)) { e.preventDefault(); keys.add(e.code); }
@@ -203,6 +249,7 @@ export function createDriver({ scene, city, rng, camera, cam, resize, notify, on
   function accident(name, joules) {
     if (collisionCooldown > 0 || joules < 1500) return false;
     collisionCooldown = 4;
+    sectionMove = null;
     const outcome = recordAccident(state, joules);
     lastAccident = `${name}, ${outcome.label}, ${outcome.kilojoules} кДж, штраф ${money(outcome.charged)}`;
     notify(`ДТП: ${lastAccident} · состояние −${outcome.damage}%`);
@@ -216,17 +263,25 @@ export function createDriver({ scene, city, rng, camera, cam, resize, notify, on
     const status = vehicleStatus(state);
     const surfaceType = city.roadTypeAt(position.x, position.z);
     const max = Math.min(TRUCKS[state.truck].maxSpeed * (0.45 + 0.55 * status.condition / 100), ROAD_TYPES[surfaceType].limit);
-    if (status.fuel <= 0) throttle = 0;
-    if (throttle) speed = THREE.MathUtils.clamp(speed + throttle * 8 * dt, -max * 0.4, max);
-    else speed *= Math.exp((status.fuel <= 0 ? -5 : -2.2) * dt);
-    speed = THREE.MathUtils.clamp(speed, -max * 0.4, max);
-    if (keys.has('Space')) speed *= Math.exp(-8 * dt);
-    if (Math.abs(speed) < 0.03) speed = 0;
-    heading += steer * Math.min(1, Math.abs(speed) / 3) * Math.sign(speed) * 1.45 * dt;
+    if (sectionMove && keys.size) { sectionMove = null; render(); }
+    if (sectionMove && status.fuel <= 0) { sectionMove = null; speed = 0; notify('Топливо закончилось: вызовите помощь через «Сервис»'); render(); }
+    if (sectionMove) {
+      heading = sectionMove.axis === 'x' ? (sectionMove.direction > 0 ? 0 : Math.PI) : (sectionMove.direction > 0 ? Math.PI / 2 : -Math.PI / 2);
+      const remaining = Math.abs(sectionMove.target - position[sectionMove.axis]);
+      speed = Math.min(max, 9, remaining / Math.max(dt, 0.0001));
+    } else {
+      if (status.fuel <= 0) throttle = 0;
+      if (throttle) speed = THREE.MathUtils.clamp(speed + throttle * 8 * dt, -max * 0.4, max);
+      else speed *= Math.exp((status.fuel <= 0 ? -5 : -2.2) * dt);
+      speed = THREE.MathUtils.clamp(speed, -max * 0.4, max);
+      if (keys.has('Space')) speed *= Math.exp(-8 * dt);
+      if (Math.abs(speed) < 0.03) speed = 0;
+      heading += steer * Math.min(1, Math.abs(speed) / 3) * Math.sign(speed) * 1.45 * dt;
+    }
     const nx = THREE.MathUtils.clamp(position.x + Math.cos(heading) * speed * dt, -CITY_SIZE / 2 + 3, CITY_SIZE / 2 - 3);
     const nz = THREE.MathUtils.clamp(position.z + Math.sin(heading) * speed * dt, -CITY_SIZE / 2 + 3, CITY_SIZE / 2 - 3);
     // Машина остаётся на дорожной сети, а не проезжает сквозь кварталы.
-    const onRoad = (x, z) => city.roadX.some(r => Math.abs(x - r) < ROAD / 2 - 0.25) || city.roadZ.some(r => Math.abs(z - r) < ROAD / 2 - 0.25);
+    const onRoad = (x, z) => city.isRoute ? city.onRoad(x, z) : city.roadX.some(r => Math.abs(x - r) < ROAD / 2 - 0.25) || city.roadZ.some(r => Math.abs(z - r) < ROAD / 2 - 0.25);
     if (onRoad(nx, nz)) {
       const distanceDriven = Math.hypot(nx - position.x, nz - position.z);
       position.x = nx; position.z = nz;
@@ -239,6 +294,7 @@ export function createDriver({ scene, city, rng, camera, cam, resize, notify, on
         accident('Наезд на ограждение моста', impactEnergy(massOf(state.truck) + load, Infinity, Math.abs(speed)));
       }
       speed = 0;
+      if (sectionMove) { sectionMove = null; notify('Участок недоступен'); render(); }
     }
     if (collisionCooldown === 0) {
       const width = state.truck === 'pickup' ? 1.9 : 2.2;
@@ -265,20 +321,27 @@ export function createDriver({ scene, city, rng, camera, cam, resize, notify, on
     const deltaX = Math.cos(heading) * speed;
     const direction = exitDirection(position.x, position.z, deltaX, city.roadZ[GATE_ROW], CITY_SIZE, ROAD);
     if (direction) {
-      const next = neighbour(city.id, direction);
-      city = onTravel(next);
+      const location = nextLocation(city.isRoute ? { type: 'route', edge: city.edge } : { type: 'city', id: city.id }, direction);
+      city = onTravel(location, direction);
+      if (sectionMove) { sectionMove = null; speed = 0; }
       position.x = direction > 0 ? city.roadX[0] + 2 : city.roadX[BLOCKS] - 2;
       position.z = city.roadZ[GATE_ROW];
       followTruck(cam.target, position);
-      if (navigateCity === next) navigateCity = null;
-      notify(`Вы въехали в город ${CITIES[next]}`);
+      if (!city.isRoute && navigateCity === city.id) navigateCity = null;
+      notify(city.isRoute ? `Трасса: ${CITIES[city.edge]} ↔ ${CITIES[neighbour(city.edge, 1)]}` : `Вы въехали в город ${CITIES[city.id]}`);
       save(); render();
+    }
+    if (sectionMove) {
+      el('sectionProgress').value = Math.min(1, Math.abs(position[sectionMove.axis] - sectionMove.start) / sectionMove.distance);
+      if (Math.abs(position[sectionMove.axis] - sectionMove.target) < 0.001) {
+        sectionMove = null; speed = 0; save(); render();
+      }
     }
     vehicle.group.position.set(position.x, 0.2, position.z); vehicle.group.rotation.y = -heading;
     for (const wheel of vehicle.wheels) { wheel.mesh.rotation.z -= speed / wheel.r * dt; if (wheel.steer) wheel.mesh.rotation.y = -steer * 0.35; }
     followTruck(cam.target, position);
     advanceOrder(state, dt);
-    if (Math.abs(speed) < 1.5) {
+    if (!city.isRoute && Math.abs(speed) < 1.5) {
       for (const site of DEPOTS) if ((site.city ?? 0) === city.id && distance(point(site)) < 6) {
         const event = advanceJob(state, site.id);
         if (event) { navigateDealer = false; notice(null, event.type === 'pickup' ? `Груз «${event.job.cargo}» погружен. Везите к месту доставки!` : `Доставка завершена: ${money(event.job.pay)}, +${event.job.rep} репутации`); }
