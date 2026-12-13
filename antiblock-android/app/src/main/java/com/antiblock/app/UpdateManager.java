@@ -127,6 +127,11 @@ final class UpdateManager {
         }
     }
 
+    /** Приложение ушло с экрана: опрос останавливаем, чтобы не открывать установщик из фона. */
+    void onPause() {
+        main.removeCallbacks(watchDownload);
+    }
+
     void release() {
         released = true;
         main.removeCallbacks(watchDownload);

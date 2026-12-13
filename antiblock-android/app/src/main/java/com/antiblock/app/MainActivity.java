@@ -204,6 +204,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
+        if (updates != null) updates.onPause();
         if (web != null) {
             web.onPause();
             web.pauseTimers();
