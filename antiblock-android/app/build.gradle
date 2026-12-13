@@ -22,8 +22,6 @@ def checkAssets = tasks.register('checkAssets') {
     }
 }
 
-tasks.named('preBuild') { dependsOn checkAssets }
-
 android {
     namespace 'com.antiblock.app'
     compileSdk 34
@@ -82,3 +80,6 @@ dependencies {
     implementation 'androidx.core:core:1.13.1'
     testImplementation 'junit:junit:4.13.2'
 }
+
+// Сборка не должна проходить без страницы в assets.
+tasks.named('preBuild').configure { it.dependsOn checkAssets }
