@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b0d0c">
   <meta name="description" content="ИЗОСИТИ — изометрический 3D-город: управляй грузовиком, доставляй грузы, зарабатывай репутацию и покупай новую технику у дилера.">
   <title>ИЗОСИТИ — изометрический город: машины, грузовики, здания</title>
-  <link rel="stylesheet" href="style.css?v=sections-1">
+  <link rel="stylesheet" href="style.css?v=lane-map-1">
   <script src="../shared/engine.js"></script>
 </head>
 <body>
@@ -40,7 +40,7 @@
       <div id="vehicleStatus" class="vehicle-status"></div>
       <div class="driver-route"><span id="routeArrow" aria-hidden="true">↑</span><span id="driverGoal"></span></div>
       <div class="driver-buttons">
-        <button id="ordersButton">Заказы</button><button id="citiesButton">Города</button><button id="serviceButton">Сервис</button><button id="dealerButton">Дилер</button>
+        <button id="ordersButton">Заказы</button><button id="citiesButton">Города</button><button id="mapButton">Карта</button><button id="serviceButton">Сервис</button><button id="dealerButton">Дилер</button>
       </div>
       <div class="section-nav" aria-label="Переезд по участкам дороги">
         <div id="sectionLabel" class="section-label" aria-live="polite">Участки дороги</div>
@@ -58,11 +58,6 @@
       <h2>Карьера водителя</h2>
       <div id="ordersContent"></div><div id="citiesContent" hidden></div><div id="serviceContent" hidden></div><div id="dealerContent" hidden></div>
     </aside>
-    <div class="drive-controls" aria-label="Управление грузовиком">
-      <button data-drive="KeyA" aria-label="Поворот влево">◀</button>
-      <div><button data-drive="KeyW" aria-label="Газ">▲</button><button data-drive="KeyS" aria-label="Назад и тормоз">▼</button></div>
-      <button data-drive="KeyD" aria-label="Поворот вправо">▶</button>
-    </div>
     <div class="hint" id="hint"></div>
     <div class="stats" id="stats"></div>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -97,15 +92,41 @@
     <button class="tool-btn mode-btn active" data-mode="select">Осмотр</button>
   </footer>
 
+  <dialog id="worldMapDialog" class="world-map-dialog" aria-labelledby="worldMapTitle">
+    <form method="dialog" class="dialog-close"><button aria-label="Закрыть карту">×</button></form>
+    <span class="eyebrow">11 ГОРОДОВ · КОЛЬЦЕВЫЕ ТРАССЫ</span>
+    <h2 id="worldMapTitle">Карта мира</h2>
+    <p class="map-intro">Схема всех городов и дорог. Нажмите на город, чтобы выбрать маршрут. Голубой круг — ваше положение.</p>
+    <div class="world-map-layout">
+      <div class="world-map-panel">
+        <div class="map-controls"><button id="mapZoom" type="button" aria-pressed="false">Увеличить карту</button><span>Нажмите на город</span></div>
+        <div class="world-map-scroll" id="worldMap" aria-label="Общая карта городов"></div>
+        <details class="map-city-list"><summary>Все города (11)</summary><div id="mapCityList"></div></details>
+      </div>
+      <aside class="local-map-card">
+        <strong id="localMapTitle">Город</strong>
+        <div id="localMap" class="local-map"></div>
+        <p id="localMapInfo"></p>
+      </aside>
+    </div>
+    <div class="map-legend" aria-label="Обозначения биомов">
+      <span><i style="background:#d3b85f"></i>Поля</span><span><i style="background:#52a86b"></i>Лес</span>
+      <span><i style="background:#62b9db"></i>Река</span><span><i style="background:#a6a4ae"></i>Горы</span>
+      <span><i style="background:#e3996c"></i>Деревня</span>
+    </div>
+    <p class="map-mobile-hint">Увеличенную схему можно прокручивать в стороны.</p>
+  </dialog>
+
   <dialog id="helpDialog">
     <form method="dialog" class="dialog-close"><button aria-label="Закрыть">×</button></form>
     <span class="eyebrow">ИЗОСИТИ</span>
     <h2>Как играть</h2>
-    <div class="help-row"><b>WASD / стрелки</b><span>Управление своим грузовиком; пробел — тормоз. На телефоне используйте кнопки на экране.</span></div>
+    <div class="help-row"><b>Движение</b><span>Нажмите стрелку в карточке водителя: грузовик проедет следующий участок по своей полосе. Повороты доступны на перекрёстках.</span></div>
     <div class="help-row"><b>Заказы и дилер</b><span>Возьмите заказ, остановитесь у жёлтых маркеров погрузки и доставки. Голубой маркер — дилер. Репутация открывает спецзаказ тягача.</span></div>
     <div class="help-row"><b>Дороги и аварии</b><span>На грунте и мостах скорость ниже. При столкновении учитываются масса и энергия удара: грузовик повреждается, а водитель платит штраф.</span></div>
     <div class="help-row"><b>АЗС и сервис</b><span>Следите за топливом и состоянием грузовика. Заправка и ремонт доступны у зелёного маркера в каждом городе.</span></div>
     <div class="help-row"><b>Участки дороги</b><span>Стрелки в карточке водителя перемещают грузовик на соседний участок с анимацией. На трассе доступны стрелки влево и вправо; в каждом биоме по девять участков.</span></div>
+    <div class="help-row"><b>Карта</b><span>Кнопка «Карта» показывает все города, трассы, биомы и ваше положение; нажмите на город, чтобы проложить маршрут.</span></div>
     <div class="help-row"><b>Города</b><span>Выберите город и следуйте к выезду. Между городами нужно проехать по трассе через поля, леса, реки и горы; иногда встречаются деревни.</span></div>
     <div class="help-row"><b>Перетаскивание</b><span>Вращение камеры вокруг грузовика</span></div>
     <div class="help-row"><b>Колесо / щипок</b><span>Масштаб камеры</span></div>
@@ -119,6 +140,6 @@
   </dialog>
 
   <script src="../shared/engine-bootstrap.js" defer></script>
-  <script type="module" src="src/main.js?v=sections-1"></script>
+  <script type="module" src="src/main.js?v=lane-map-1"></script>
 </body>
 </html>

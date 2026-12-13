@@ -250,10 +250,6 @@ dialog p { color: var(--ink-dim); font-size: 13px; line-height: 1.5; }
 .driver-panel .driver-emphasis { color:var(--ink); font-weight:700; }
 .driver-close { position:absolute; right:12px; top:9px; background:none; border:0; color:white; font-size:23px; cursor:pointer; }
 .offer { padding:9px 0; border-top:1px solid var(--line); margin-top:8px; }
-.drive-controls { position:absolute; z-index:2; right:12px; bottom:12px; display:flex; align-items:center; gap:5px; }
-.drive-controls div { display:flex; flex-direction:column; gap:5px; }
-.drive-controls button { touch-action:none; width:43px; height:43px; border:1px solid var(--line-strong); border-radius:10px; background:rgba(16,20,19,.85); color:white; font-size:18px; user-select:none; }
-.drive-controls button:active { background:var(--accent); color:var(--accent-ink); }
 .hint { display:none; }
 @media (max-width:760px) {
   .driver-hud { left:6px; top:6px; width:min(280px, calc(100vw - 12px)); padding:9px; }
@@ -270,7 +266,6 @@ body { height: 100vh; height: 100dvh; min-width: 0; }
 .tool-group { flex: none; }
 .toast { max-width: calc(100% - 24px); white-space: normal; text-align: center; }
 dialog { max-height: calc(100dvh - 24px); overflow: auto; }
-.drive-controls { right: max(12px, env(safe-area-inset-right)); }
 .driver-panel { overscroll-behavior: contain; }
 
 @media (max-width: 900px) {
@@ -301,8 +296,6 @@ dialog { max-height: calc(100dvh - 24px); overflow: auto; }
   .driver-hud { padding: 7px; }
   .driver-route { margin: 4px 0; }
   .driver-panel { top: 6px; bottom: 6px; left: 6px; max-height: none; width: min(320px, calc(100% - 12px)); }
-  .drive-controls { bottom: 6px; }
-  .drive-controls button { width: 40px; height: 40px; }
 }
 
 .toolbar-scroll-hint { display: none; }
@@ -325,7 +318,7 @@ dialog { max-height: calc(100dvh - 24px); overflow: auto; }
   .driver-buttons button { padding-left: 5px; padding-right: 5px; }
 }
 
-/* Пошаговая поездка: обычное рулевое управление остаётся доступным. */
+/* Переезд только по участкам дороги. */
 .section-nav { margin-top:8px; border-top:1px solid var(--line); padding-top:7px; }
 .section-label { color:#a8dfcf; font-size:11px; margin-bottom:5px; }
 .section-buttons { display:flex; gap:5px; }
@@ -345,3 +338,40 @@ dialog { max-height: calc(100dvh - 24px); overflow: auto; }
   .section-label { margin-bottom:3px; }
   .section-buttons button { min-height:30px; }
 }
+/* Общая схема мира и подробная схема текущей локации. */
+.world-map-dialog { width:min(1120px, calc(100vw - 24px)); max-width:none; max-height:calc(100dvh - 20px); padding:20px; }
+.world-map-dialog h2 { margin:3px 30px 5px 0; }
+.world-map-dialog .map-intro { margin:0 26px 12px 0; }
+.world-map-layout { display:grid; grid-template-columns:minmax(0, 2fr) minmax(230px, 1fr); gap:12px; align-items:start; }
+.world-map-scroll { overflow:auto; border-radius:12px; background:#162d2a; }
+.world-map-scroll svg { display:block; width:100%; height:auto; }
+.world-map-scroll.zoomed svg { width:950px; max-width:none; }
+.map-city { cursor:pointer; outline:none; }
+.map-city:hover circle, .map-city:focus circle { fill:#f4c46d; stroke:#fff3bd; }
+.local-map-card { background:#182b25; border:1px solid #ffffff24; border-radius:12px; padding:12px; }
+.local-map-card strong { display:block; color:#d4f0e0; font-size:13px; }
+.local-map { margin-top:9px; }
+.local-map svg { display:block; width:100%; height:auto; }
+.local-map-card p { margin:7px 0 0; font-size:11px; }
+.map-legend { display:flex; flex-wrap:wrap; gap:8px 16px; margin-top:12px; color:#d4e4d9; font-size:12px; }
+.map-legend span { display:inline-flex; gap:6px; align-items:center; }
+.map-legend i { width:10px; height:10px; border-radius:3px; }
+.world-map-dialog .map-mobile-hint { display:none; margin:8px 0 0; font-size:11px; }
+@media (max-width:760px) {
+  .world-map-dialog { padding:14px; width:calc(100vw - 16px); }
+  .world-map-layout { grid-template-columns:1fr; }
+  .world-map-dialog .map-mobile-hint { display:block; }
+  .driver-buttons { gap:3px; }
+  .driver-buttons button { font-size:10px; padding-left:4px; padding-right:4px; }
+}
+
+.map-controls { display:flex; align-items:center; gap:10px; margin-bottom:7px; color:#b5cbc2; font-size:11px; }
+.map-controls button, .map-city-list button { border:1px solid var(--line-strong); border-radius:7px; background:#263b30; color:var(--ink); padding:6px 9px; cursor:pointer; font-size:12px; }
+.map-controls button:hover, .map-city-list button:hover { border-color:var(--accent); }
+.map-city-list { margin-top:8px; color:#cde3d4; font-size:12px; }
+.map-city-list summary { cursor:pointer; padding:5px 0; }
+#mapCityList { display:flex; flex-wrap:wrap; gap:5px; padding:4px 0; }
+.world-map-panel { min-width:0; }
+@media (max-width:760px) { .world-map-layout { grid-template-columns:minmax(0, 1fr); } }
+.world-map-dialog > .eyebrow { display:block; padding-right:30px; }
+@media (max-width:520px) { .world-map-dialog > .eyebrow { font-size:9px; letter-spacing:.07em; } }

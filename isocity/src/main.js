@@ -10,13 +10,13 @@
    ============================================================ */
 
 import * as THREE from '../vendor/three.module.js';
-import { buildCity, updateTrafficLights, CITY_SIZE, BLOCKS } from './city.js?v=sections-1';
-import { Traffic, HighwayTraffic, setVehicleNight } from './traffic.js?v=sections-1';
-import { buildVehicle, setNightMode, BUILDING_KINDS } from './models.js?v=sections-1';
-import { createDriver } from './driver.js?v=sections-1';
-import { cameraBounds, truckCameraZoom } from './responsive.js?v=sections-1';
-import { savedLocation, GATE_ROW } from './world.js?v=sections-1';
-import { buildCountryside } from './countryside.js?v=sections-1';
+import { buildCity, updateTrafficLights, CITY_SIZE, BLOCKS } from './city.js?v=lane-map-1';
+import { Traffic, HighwayTraffic, setVehicleNight } from './traffic.js?v=lane-map-1';
+import { buildVehicle, setNightMode, BUILDING_KINDS } from './models.js?v=lane-map-1';
+import { createDriver } from './driver.js?v=lane-map-1';
+import { cameraBounds, truckCameraZoom } from './responsive.js?v=lane-map-1';
+import { savedLocation, GATE_ROW } from './world.js?v=lane-map-1';
+import { buildCountryside } from './countryside.js?v=lane-map-1';
 
 /* ---------------------------------------------------------- движок RatCore */
 const rng = window.GamesEngine.rng(20261213);
@@ -140,7 +140,7 @@ window.addEventListener('resize', resize);
 // Размер сцены может измениться и без resize окна, например при изменении HUD.
 if (typeof ResizeObserver !== 'undefined') new ResizeObserver(resize).observe(viewport);
 if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
-const driver = createDriver({ scene, city, rng, camera, cam, resize, notify: toast, getTraffic: () => traffic, isPaused: () => paused,
+const driver = createDriver({ scene, city, rng, camera, cam, resize, notify: toast, getTraffic: () => traffic, isPaused: () => paused || $('worldMapDialog').open,
   onTravel(location, direction) { hideInfo(); const destination = switchLocation(location); if (destination.isRoute) traffic.clearNear(direction > 0 ? destination.roadX[0] + 2 : destination.roadX[BLOCKS] - 2, destination.roadZ[GATE_ROW]); setNightMode(night); return destination; }
 });
 window.addEventListener('pagehide', () => driver.save());
@@ -201,6 +201,7 @@ canvas.addEventListener('wheel', (e) => {
 }, { passive: false });
 
 window.addEventListener('keydown', (e) => {
+  if (document.querySelector('dialog[open]') || /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName || '')) return;
   if (e.key === 'q' || e.key === 'Q' || e.key === 'й' || e.key === 'Й') rotateCam(-1);
   if (e.key === 'e' || e.key === 'E' || e.key === 'у' || e.key === 'У') rotateCam(1);
   if (e.key === 'Escape') setMode('select');
@@ -420,7 +421,7 @@ function animate(now) {
   cam.az += (cam.azTarget - cam.az) * Math.min(1, dt * 5);
   cam.el += (cam.elTarget - cam.el) * Math.min(1, dt * 5);
 
-  if (!paused) {
+  if (!paused && !$('worldMapDialog').open) {
     const step = (s) => {
       traffic.update(s);
       updateTrafficLights(city, s);
