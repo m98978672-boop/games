@@ -4,10 +4,8 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.DownloadManager;
-import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.net.Uri;
@@ -63,30 +61,28 @@ final class UpdateManager {
     private boolean checking;
     private boolean released;
 
-    private final BroadcastReceiver onDownloaded = new BroadcastReceiver() {
+    /**
+     * Пока идёт загрузка, раз в две секунды смотрим, не закончилась ли она.
+     * Оповещение DownloadManager на новых Android не всегда доходит до
+     * незарегистрированного на экспорт получателя, поэтому не полагаемся на него.
+     */
+    private final Runnable watchDownload = new Runnable() {
         @Override
-        public void onReceive(Context context, Intent intent) {
-            long id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, NO_DOWNLOAD);
-            if (id != NO_DOWNLOAD && id == prefs.getLong(KEY_DOWNLOAD_ID, NO_DOWNLOAD)) {
-                main.post(new Runnable() {
-                    @Override
-                    public void run() {
-                        onDownloadFinished(id);
-                    }
-                });
+        public void run() {
+            long id = prefs.getLong(KEY_DOWNLOAD_ID, NO_DOWNLOAD);
+            if (released || id == NO_DOWNLOAD || prefs.getBoolean(KEY_INSTALL_SHOWN, false)) return;
+            int status = downloadStatus(id);
+            if (status == DownloadManager.STATUS_SUCCESSFUL || status == DownloadManager.STATUS_FAILED) {
+                onDownloadFinished(id);
+                return;
             }
+            main.postDelayed(this, 2000L);
         }
     };
 
     UpdateManager(Activity activity) {
         this.activity = activity;
         this.prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        IntentFilter filter = new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            activity.registerReceiver(onDownloaded, filter, Context.RECEIVER_NOT_EXPORTED);
-        } else {
-            activity.registerReceiver(onDownloaded, filter);
-        }
         String pendingVersion = prefs.getString(KEY_PENDING_VERSION, null);
         if (pendingVersion != null && UpdateLogic.compare(pendingVersion, BuildConfig.VERSION_NAME) <= 0) {
             // Обновление уже стоит (или файл остался от прошлой версии) — убираем.
@@ -126,17 +122,20 @@ final class UpdateManager {
             Log.w(TAG, "download failed while away, id=" + id);
             toast(activity.getString(R.string.update_download_failed));
             clearPending();
+        } else {
+            watchDownloads(); // ещё качается
         }
     }
 
     void release() {
         released = true;
-        try {
-            activity.unregisterReceiver(onDownloaded);
-        } catch (IllegalArgumentException e) {
-            // уже был снят
-        }
+        main.removeCallbacks(watchDownload);
         io.shutdownNow();
+    }
+
+    private void watchDownloads() {
+        main.removeCallbacks(watchDownload);
+        main.postDelayed(watchDownload, 2000L);
     }
 
     private void startCheck(final boolean manual) {
@@ -293,6 +292,7 @@ final class UpdateManager {
                     .apply();
             toast(activity.getString(R.string.update_download_started));
             Log.i(TAG, "download started id=" + id + " version=" + apk.version);
+            watchDownloads();
         } catch (Exception e) {
             Log.e(TAG, "download failed", e);
             toast(activity.getString(R.string.update_download_failed));
