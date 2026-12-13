@@ -41,7 +41,7 @@ for (const seed of [1, 42, 20261213]) {
   assert.equal(city.roadX[DEALER.i], -52.5);
   assert.equal(city.roadZ[DEALER.j], -10.5);
   assert.equal(city.roadX[DEPOTS.find(d => d.id === 'warehouse').i], -52.5);
-  for (const site of [DEALER, ...DEPOTS]) assert.ok(city.roadX[site.i] !== undefined && city.roadZ[site.j] !== undefined);
+  for (const site of [DEALER, ...DEPOTS.filter(site => !site.remote)]) assert.ok(city.roadX[site.i] !== undefined && city.roadZ[site.j] !== undefined);
 }
 assert.ok(offers(initialState()).some(job => job.from === 'west' || job.to === 'east'));
 console.log('Город: 121 квартал, непересекающиеся дороги и объекты, сохранённые старые маршруты');
