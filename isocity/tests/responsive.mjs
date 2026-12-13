@@ -19,7 +19,7 @@ followTruck(target, { x: -80, z: 27 }); // После движения или с
 assert.deepEqual({ x: target.x, y: target.y, z: target.z }, { x: -80, y: 0, z: 27 });
 // Все локальные модули одной версии, чтобы браузер не смешивал старый и новый код.
 const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
-const version = html.match(/src="src\/main\.js\?v=([^"]+)"/)?.[1];
+const version = html.match(/import\(['\"]\.\/src\/main\.js\?v=([^'\"]+)['\"]\)/)?.[1];
 assert.ok(version, 'у точки входа есть версия для обновления кеша');
 assert.ok(html.includes(`style.css?v=${version}`));
 for (const name of await readdir(new URL('../src/', import.meta.url))) {

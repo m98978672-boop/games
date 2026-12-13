@@ -6,10 +6,30 @@
   <meta name="theme-color" content="#0b0d0c">
   <meta name="description" content="ИЗОСИТИ — изометрический 3D-город: управляй грузовиком, доставляй грузы, зарабатывай репутацию и покупай новую технику у дилера.">
   <title>ИЗОСИТИ — изометрический город: машины, грузовики, здания</title>
-  <link rel="stylesheet" href="style.css?v=rural-network-2">
+  <script>
+    // На нестабильной сети GitHub Pages иногда возвращает ошибку для отдельных файлов.
+    // Повторно загружаем стили и показываем понятную ошибку вместо пустой страницы.
+    window.isocityStartup = { styleFailed: false, appFailed: false };
+    window.isocityStartup.showError = function () {
+      var message = document.getElementById('startupError');
+      if (message) message.hidden = !(this.styleFailed || this.appFailed);
+    };
+    window.isocityStartup.retryStyle = function (link) {
+      var attempt = Number(link.dataset.attempt || 0) + 1;
+      if (attempt > 3) { this.styleFailed = true; this.showError(); return; }
+      link.dataset.attempt = attempt;
+      link.href = 'style.css?v=rural-network-2&retry=' + Date.now() + '-' + attempt;
+    };
+  </script>
+  <link rel="stylesheet" href="style.css?v=rural-network-2" onerror="window.isocityStartup.retryStyle(this)">
   <script src="../shared/engine.js"></script>
 </head>
 <body>
+  <div id="startupError" hidden role="alert" style="position:fixed;inset:0;z-index:10000;padding-top:20vh;padding:24px;text-align:center;background:#101413;color:#f2ecdf;font:16px system-ui,sans-serif">
+    <p>Не удалось загрузить файлы игры. Проверьте соединение и попробуйте снова.</p>
+    <button type="button" onclick="location.reload()" style="padding:12px;border:0;border-radius:8px;background:#ffd98a;color:#241a06;font:inherit;cursor:pointer">Перезагрузить игру</button>
+  </div>
+  <noscript>Для запуска ИЗОСИТИ включите JavaScript в браузере.</noscript>
   <div class="engine-hud-slot" data-engine-badge aria-label="Движок игры"></div>
 
   <header class="topbar">
@@ -147,6 +167,51 @@
   </dialog>
 
   <script src="../shared/engine-bootstrap.js" defer></script>
-  <script type="module" src="src/main.js?v=rural-network-2"></script>
+  <script type="module">
+    const startup = window.isocityStartup;
+    startup.showError();
+    function loadEngine(attempt) {
+      return new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = `../shared/engine.js?isocity-retry=${Date.now()}-${attempt}`;
+        script.onload = () => window.GamesEngine ? resolve() : reject(new Error('Движок не загрузился'));
+        script.onerror = () => reject(new Error('Не удалось загрузить движок'));
+        document.head.appendChild(script);
+      });
+    }
+    async function startGame() {
+      const engineWasMissing = !window.GamesEngine;
+      for (let attempt = 1; !window.GamesEngine && attempt <= 3; attempt++) {
+        try { await loadEngine(attempt); } catch (error) { if (attempt === 3) throw error; }
+      }
+      // Если первая загрузка движка не удалась, повторно подключаем его HUD.
+      if (engineWasMissing) {
+        const bootstrap = document.createElement('script');
+        bootstrap.src = '../shared/engine-bootstrap.js';
+        document.body.appendChild(bootstrap);
+      }
+      await import('./src/main.js?v=rural-network-2');
+    }
+    const reloadKey = 'isocity-startup-retries';
+    startGame().then(() => {
+      try { sessionStorage.removeItem(reloadKey); } catch { /* хранилище недоступно */ }
+    }).catch(error => {
+      console.error('ИЗОСИТИ: запуск не удался', error);
+      // Неудачные ES-модули запоминаются браузером; повторить их можно только
+      // после перезагрузки страницы. Ограничиваем повторы, не трогая сохранения.
+      if (/failed to fetch dynamically imported module|error loading dynamically imported module|importing a module script failed/i.test(String(error))) {
+        try {
+          const attempts = Number(sessionStorage.getItem(reloadKey) || 0);
+          if (attempts < 2) {
+            sessionStorage.setItem(reloadKey, String(attempts + 1));
+            location.reload();
+            return;
+          }
+        } catch { /* если хранилище недоступно, просто показываем ошибку */ }
+      }
+      startup.appFailed = true;
+      startup.showError();
+    });
+  </script>
 </body>
 </html>
