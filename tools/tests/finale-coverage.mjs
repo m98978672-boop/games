@@ -139,10 +139,10 @@ for (const name of sections) {
   }
 }
 
-// PolyCity is an open-ended sandbox with an in-progress campaign and no
-// finished finale yet. It remains a game and must retain its tested free-roam
-// entry. This is a named exception, not a generic keyword bypass.
-const FREE_ROAM = new Set(['polycity']);
+// Named sandbox exceptions remain games and must retain their tested free-roam
+// entry points. PolyCity has an unfinished campaign; Isocity is an open-ended
+// city editor and delivery sandbox with repeatable jobs, not a finite campaign.
+const FREE_ROAM = new Set(['polycity', 'isocity']);
 const results = [];
 for (const name of games) {
   const files = await sources(path.join(root, name));
@@ -150,9 +150,17 @@ for (const name of games) {
   const endHits = END_MARKERS.filter((re) => re.test(all));
   const uiHits = UI_MARKERS.filter((re) => re.test(all));
   if (FREE_ROAM.has(name)) {
-    const free=files.find(f=>f.file===`${name}/free-roam.js`);
-    const main=files.find(f=>f.file===`${name}/main.js`);
-    const ok=Boolean(free && main && /export function configureFreeRoam\(/.test(free.text) && /configureFreeRoam\(city\.van\)/.test(main.text));
+    let ok;
+    if (name === 'polycity') {
+      const free = files.find(f => f.file === 'polycity/free-roam.js');
+      const main = files.find(f => f.file === 'polycity/main.js');
+      ok = Boolean(free && main && /export function configureFreeRoam\(/.test(free.text) && /configureFreeRoam\(city\.van\)/.test(main.text));
+    } else {
+      const main = files.find(f => f.file === 'isocity/src/main.js');
+      const driver = files.find(f => f.file === 'isocity/src/driver.js');
+      const logistics = files.find(f => f.file === 'isocity/src/logistics.js');
+      ok = Boolean(main && driver && logistics && /createDriver\s*\(/.test(main.text) && /export function createDriver\s*\(/.test(driver.text) && /export function takeJob\s*\(/.test(logistics.text));
+    }
     results.push({name,files:files.length,end:0,ui:uiHits.length,ok,free:true});
   } else results.push({ name, files: files.length, end: endHits.length, ui: uiHits.length, ok: endHits.length > 0 && uiHits.length > 0 });
 }
@@ -181,6 +189,7 @@ const GUARDED = {
   'last-shore': 'last-shore/tests/escape.mjs',
   'bot-gladiators': 'bot-gladiators/tests/finale.mjs',
   polycity: 'polycity/tests/finale.mjs',
+  isocity: 'isocity/tests/logistics.mjs',
 };
 for (const [name, test] of Object.entries(GUARDED)) {
   const exists = existsSync(path.join(root, test));
