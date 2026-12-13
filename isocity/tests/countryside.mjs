@@ -45,16 +45,30 @@ for (let edge = 0; edge < CITY_COUNT; edge++) {
   assert.deepEqual(zoneGroups.map(o => o.userData.biome), zones);
   road.group.updateMatrixWorld(true);
   for (const zone of zoneGroups) {
-    assert.ok(zone.children.length > 0, `${zone.userData.biome}: видимый ландшафт`);
-    if (zone.userData.biome === 'forest' || zone.userData.biome === 'mountain' || zone.userData.biome === 'village') {
-      const props = zone.userData.biome === 'village' ? zone.children.filter(o => o.userData.isBuilding) : zone.children;
-      assert.ok(props.length > 0, `${zone.userData.biome}: объекты ландшафта`);
-      for (const prop of props) {
-        const bounds = new THREE.Box3().setFromObject(prop);
-        assert.ok(bounds.max.z < road.roadZ[5] - ROAD / 2 || bounds.min.z > road.roadZ[5] + ROAD / 2, `${zone.userData.biome}: дорога свободна`);
+    const sections = zone.children.filter(o => Number.isInteger(o.userData.landscapeSection));
+    assert.equal(sections.length, 9, `${zone.userData.biome}: 9 благоустроенных участков`);
+    for (const section of sections) {
+      assert.ok(section.children.length >= 4, `${zone.userData.biome}: ландшафт с обеих сторон дороги`);
+      assert.deepEqual(section.children.filter(o => o.userData.landscapeSide).map(o => o.userData.landscapeSide).sort(), [-1, 1]);
+      if (zone.userData.biome === 'forest' || zone.userData.biome === 'mountain' || zone.userData.biome === 'village') {
+        section.traverse(prop => {
+          if (!prop.isMesh) return;
+          const bounds = new THREE.Box3().setFromObject(prop);
+          assert.ok(bounds.max.z < road.roadZ[5] - ROAD / 2 || bounds.min.z > road.roadZ[5] + ROAD / 2, `${zone.userData.biome}: дорога свободна`);
+        });
+      }
+    }
+    if (zone.userData.biome === 'river') assert.deepEqual(zone.children.filter(o=>o.userData.river).map(o=>o.userData.river), ['west', 'east', 'bridge']);
+    if (zone.userData.biome === 'village') {
+      const houses = zone.children.filter(o => o.userData.isBuilding);
+      assert.ok(houses.length >= 5, 'в редкой деревне несколько домов');
+      for (const house of houses) {
+        const bounds = new THREE.Box3().setFromObject(house);
+        assert.ok(bounds.max.z < road.roadZ[5] - ROAD / 2 || bounds.min.z > road.roadZ[5] + ROAD / 2, 'дома в стороне от дороги');
       }
     }
   }
+  assert.equal(road.group.children.filter(o=>o.userData.cityApproach).length, 6, 'окраины у обоих городов');
   assert.ok(road.onRoad(0, road.roadZ[5]));
   assert.ok(!road.onRoad(road.branch.x + ROAD * 2, road.roadZ[5] + ROAD));
   assert.ok(road.onRoad(road.branch.x, road.branch.stops.at(-1)));

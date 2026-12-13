@@ -1,5 +1,6 @@
 // Города расположены неравномерно; трассы по-прежнему соединяют соседей кольца.
-import { CITIES, CITY_COUNT, neighbour, routeBiomes, routeSectionAt, BIOME_NAMES } from './world.js?v=highways-park-1';
+import { ruralSitePosition, RURAL_SPAN } from './rural.js?v=rural-network-2';
+import { CITIES, CITY_COUNT, neighbour, routeBiomes, routeSectionAt, BIOME_NAMES } from './world.js?v=rural-network-2';
 
 export const BIOME_COLORS = { field: '#d3b85f', forest: '#52a86b', river: '#62b9db', mountain: '#a6a4ae', village: '#e3996c' };
 export function worldMapData(location, position, size, roadWidth, destination = null) {
@@ -63,19 +64,23 @@ export function renderWorldMap(container, data, onChoose) {
 export function renderLocalMap(container, city, position, sites, size, roadWidth) {
   if (city.isRoute) {
     const section = routeSectionAt(city.edge, position.x, size, roadWidth);
-    const svg = svgEl('svg', { viewBox: '0 0 450 125', role: 'img', 'aria-label': `Трасса: участок ${section.index + 1} из ${section.total}` });
-    const biomes = routeBiomes(city.edge);
+    const svg = svgEl('svg', { viewBox: '0 0 450 150', role: 'img', 'aria-label': `Трасса и окружающие дороги: участок ${section.index + 1} из ${section.total}` });
+    const biomes = routeBiomes(city.edge), network = city.network;
+    const projectX = x => 8 + Math.max(0, Math.min(1, (x + (size - roadWidth) / 2) / (size - roadWidth))) * 432;
+    const projectZ = z => 65 + Math.max(-1, Math.min(1, (z - network.gateZ) / RURAL_SPAN)) * 37;
+    line(svg, projectX(network.xs[0]), 28, projectX(network.xs.at(-1)), 28, { stroke: '#dfd0a8', 'stroke-width': 3 });
+    line(svg, projectX(network.xs[0]), 102, projectX(network.xs.at(-1)), 102, { stroke: '#dfd0a8', 'stroke-width': 3 });
+    for (const x of network.xs) line(svg, projectX(x), 28, projectX(x), 102, { stroke: '#dfd0a8', 'stroke-width': 2 });
     biomes.forEach((biome, i) => {
-      for (let n = 0; n < 9; n++) svg.append(svgEl('rect', { x: 8 + (i * 9 + n) * 9.6, y: 35, width: 8, height: 22, rx: 2, fill: BIOME_COLORS[biome] }));
-      label(svg, 8 + i * 86.4, 78, BIOME_NAMES[biome], { fill: '#d6e7db', 'font-size': 16 });
+      for (let n = 0; n < 9; n++) svg.append(svgEl('rect', { x: 8 + (i * 9 + n) * 9.6, y: 57, width: 8, height: 16, rx: 2, fill: BIOME_COLORS[biome] }));
+      label(svg, 8 + i * 86.4, 133, BIOME_NAMES[biome], { fill: '#d6e7db', 'font-size': 14 });
     });
-    if (city.branch) {
-      const bx = 12 + city.branch.section * 9.6;
-      line(svg, bx, 58, bx, 91, { stroke: '#ebd292', 'stroke-width': 2, 'stroke-dasharray': '4 3' });
-      svg.append(svgEl('circle', { cx: bx, cy: 94, r: 4, fill: sites.length ? '#ffd45b' : '#7d927c' }));
-      if (sites.length) label(svg, bx + 8, 100, 'Лесная база', { fill: '#f1d99c', 'font-size': 13 });
+    for (const site of sites) {
+      const p = ruralSitePosition(site, network);
+      const dot = svgEl('circle', { cx: projectX(p.x), cy: projectZ(p.z), r: 4, fill: '#ffd45b', stroke: '#433a27', 'stroke-width': 1 });
+      dot.append(svgEl('title', {}, site.name)); svg.append(dot);
     }
-    svg.append(svgEl('path', { d: `M ${12 + section.index * 9.6} 12 l -6 12 h 12 z`, fill: '#75e1f4' }));
+    svg.append(svgEl('circle', { cx: projectX(position.x), cy: projectZ(position.z), r: 5, fill: '#75e1f4', stroke: '#102b2a', 'stroke-width': 1.5 }));
     container.replaceChildren(svg); return;
   }
   const svg = svgEl('svg', { viewBox: '0 0 260 260', role: 'img', 'aria-label': `Схема улиц города ${CITIES[city.id]}` });

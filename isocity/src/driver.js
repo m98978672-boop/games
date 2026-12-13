@@ -1,17 +1,18 @@
 import * as THREE from '../vendor/three.module.js';
-import { buildVehicle } from './models.js?v=highways-park-1';
-import { CITY_SIZE, ROAD, BLOCKS } from './city.js?v=highways-park-1';
-import { CITIES, GATE_ROW, neighbour, directionTo, exitDirection, nextLocation, routeDirection, BIOME_NAMES, SECTIONS_PER_BIOME, routeSectionAt, routeSectionTarget, citySectionTarget, forestBranch } from './world.js?v=highways-park-1';
-import { ROAD_TYPES } from './road-rules.js?v=highways-park-1';
-import { followTruck } from './responsive.js?v=highways-park-1';
-import { worldMapData, renderWorldMap, renderLocalMap } from './world-map.js?v=highways-park-1';
-import { ROUTE_SIZE, migrateRoutePosition } from './routes.js?v=highways-park-1';
-import { sectionSpeed } from './motion.js?v=highways-park-1';
-import { signalStep } from './signals.js?v=highways-park-1';
-import { guidance, remoteExit } from './navigation.js?v=highways-park-1';
-import { nearestRoadLine, laneCenter, alignSavedPosition, lanePoint, intersectionAnchor } from './lanes.js?v=highways-park-1';
-import { massOf, impactEnergy, accidentKind, rectanglesOverlap } from './incidents.js?v=highways-park-1';
-import { TRUCKS, DEPOTS, DEALER, SERVICE, FUEL_PRICE, REPAIR_PRICE, initialState, restoreState, offers, takeJob, jobInfo, startCargoOperation, advanceCargoOperation, cancelJob, acquireTruck, advanceOrder, collectTruck, switchTruck, vehicleStatus, burnFuel, refuel, repair, emergencyFuel, recordAccident } from './logistics.js?v=highways-park-1';
+import { buildVehicle } from './models.js?v=rural-network-2';
+import { CITY_SIZE, ROAD, BLOCKS } from './city.js?v=rural-network-2';
+import { CITIES, GATE_ROW, neighbour, directionTo, exitDirection, nextLocation, routeDirection, BIOME_NAMES, SECTIONS_PER_BIOME, routeSectionAt, citySectionTarget } from './world.js?v=rural-network-2';
+import { ROAD_TYPES } from './road-rules.js?v=rural-network-2';
+import { followTruck } from './responsive.js?v=rural-network-2';
+import { worldMapData, renderWorldMap, renderLocalMap } from './world-map.js?v=rural-network-2';
+import { ROUTE_SIZE, migrateRoutePosition } from './routes.js?v=rural-network-2';
+import { ruralNetwork, ruralSitePosition, ruralStep } from './rural.js?v=rural-network-2';
+import { sectionSpeed } from './motion.js?v=rural-network-2';
+import { signalStep } from './signals.js?v=rural-network-2';
+import { guidance, remoteExit } from './navigation.js?v=rural-network-2';
+import { nearestRoadLine, laneCenter, alignSavedPosition, lanePoint, intersectionAnchor } from './lanes.js?v=rural-network-2';
+import { massOf, impactEnergy, accidentKind, rectanglesOverlap } from './incidents.js?v=rural-network-2';
+import { TRUCKS, DEPOTS, DEALER, SERVICE, FUEL_PRICE, REPAIR_PRICE, initialState, restoreState, offers, takeJob, jobInfo, startCargoOperation, advanceCargoOperation, cancelJob, acquireTruck, advanceOrder, collectTruck, switchTruck, vehicleStatus, burnFuel, refuel, repair, emergencyFuel, recordAccident } from './logistics.js?v=rural-network-2';
 
 const SAVE = 'isocity-driver-v1';
 const money = n => `${Math.round(n).toLocaleString('ru-RU')} ₽`;
@@ -21,8 +22,12 @@ export function createDriver({ scene, city, rng, camera, cam, resize, notify, on
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(SAVE)); } catch { /* storage unavailable */ }
   let state = saved ? restoreState(saved.state) : initialState();
+  const ruralNets = new Map();
   const point = site => {
-    if (site.remote) { const b = forestBranch(site.edge, ROUTE_SIZE, ROAD, city.roadZ[GATE_ROW]); return { x: b.x, z: b.stops.at(-1) }; }
+    if (site.remote) {
+      if (!ruralNets.has(site.edge)) ruralNets.set(site.edge, ruralNetwork(site.edge, ROUTE_SIZE, ROAD, city.roadZ[GATE_ROW]));
+      return ruralSitePosition(site, ruralNets.get(site.edge));
+    }
     return { x: city.roadX[site.i], z: city.roadZ[site.j] };
   };
   const dealerPos = point(DEALER);
@@ -134,13 +139,13 @@ export function createDriver({ scene, city, rng, camera, cam, resize, notify, on
     el('driverCity').textContent = city.isRoute ? `Трасса: ${CITIES[city.edge]} ↔ ${CITIES[neighbour(city.edge, 1)]} · ${BIOME_NAMES[city.biomeAt(position.x)]}` : `${CITIES[city.id]} · выезды ← →`;
     const section = city.isRoute ? routeSectionAt(city.edge, position.x, city.size, ROAD) : null;
     el('sectionLabel').textContent = section
-      ? `${BIOME_NAMES[section.biome]} · участок ${section.inBiome}/${SECTIONS_PER_BIOME} · трасса ${section.index + 1}/${section.total}`
+      ? `${BIOME_NAMES[section.biome]}${Math.abs(position.z - city.network.gateZ) > ROAD / 2 ? ' · местная дорога' : ''} · участок ${section.inBiome}/${SECTIONS_PER_BIOME} · трасса ${section.index + 1}/${section.total}`
       : 'Город · перемещение по участкам';
     for (const id of ['sectionWest', 'sectionEast', 'sectionNorth', 'sectionSouth']) {
       const vertical = id === 'sectionNorth' || id === 'sectionSouth';
-      const atBranch = city.isRoute && city.branch && Math.abs(position.x - city.branch.x) < ROAD / 2 - 0.25;
-      const away = city.isRoute && Math.abs(position.z - city.roadZ[GATE_ROW]) > ROAD / 2 - 0.25;
-      el(id).disabled = !!sectionMove || !!state.operation || (city.isRoute && (vertical ? !atBranch : away));
+      const direction = id === 'sectionWest' || id === 'sectionNorth' ? -1 : 1;
+      const available = !city.isRoute || ruralStep(city.network, position, vertical ? 'z' : 'x', direction) !== null;
+      el(id).disabled = !!sectionMove || !!state.operation || !available;
       el(id).classList.remove('recommended'); el(id).removeAttribute('aria-current');
     }
     const op = state.operation;
@@ -281,7 +286,7 @@ export function createDriver({ scene, city, rng, camera, cam, resize, notify, on
     if (city.isRoute) {
       const section = routeSectionAt(city.edge, position.x, city.size, ROAD);
       el('localMapTitle').textContent = `${CITIES[city.edge]} ↔ ${CITIES[neighbour(city.edge, 1)]}`;
-      el('localMapInfo').textContent = `${BIOME_NAMES[section.biome]} · участок ${section.inBiome}/${SECTIONS_PER_BIOME} · трасса ${section.index + 1}/${section.total}. Голубая стрелка — вы; пунктир — лесной съезд.`;
+      el('localMapInfo').textContent = `${BIOME_NAMES[section.biome]} · участок ${section.inBiome}/${SECTIONS_PER_BIOME} · трасса ${section.index + 1}/${section.total}. Голубая точка — вы, светлые линии — проезжие дороги, жёлтые точки — базы.`;
     } else {
       el('localMapTitle').textContent = `Улицы: ${CITIES[city.id]}`;
       el('localMapInfo').textContent = 'Голубая точка — вы, жёлтые — склады, зелёная — сервис.' + (city.id === 0 ? ' Голубой маркер — дилер.' : '');
@@ -312,16 +317,8 @@ export function createDriver({ scene, city, rng, camera, cam, resize, notify, on
     if (vehicleStatus(state).fuel <= 0) { notify('Нет топлива: вызовите помощь через «Сервис»'); return; }
     let target;
     if (city.isRoute) {
-      const branch = city.branch;
-      if (axis === 'z') {
-        if (!branch || Math.abs(position.x - branch.x) >= ROAD / 2 - 0.25) return;
-        const anchor = Math.abs(position.z - branch.gateZ) < ROAD / 2 - 0.25 ? branch.gateZ : position.z;
-        target = citySectionTarget(anchor, [...branch.stops].sort((a, b) => a - b), direction);
-        if (target === null) { notify('Здесь конец лесной дороги'); return; }
-      } else {
-        if (Math.abs(position.z - city.roadZ[GATE_ROW]) >= ROAD / 2 - 0.25) return;
-        target = routeSectionTarget(city.edge, position.x, direction, city.size, ROAD);
-      }
+      target = ruralStep(city.network, position, axis, direction);
+      if (target === null) { notify('В этом направлении нет дороги'); return; }
     } else {
       const crossAxis = axis === 'x' ? 'z' : 'x';
       const crossLines = axis === 'x' ? city.roadZ : city.roadX;
@@ -337,7 +334,7 @@ export function createDriver({ scene, city, rng, camera, cam, resize, notify, on
     const start = position[axis], distance = Math.abs(target - start);
     if (distance < 0.001) return;
     const crossAxis = axis === 'x' ? 'z' : 'x';
-    const crossLines = city.isRoute && axis === 'z' ? [city.branch.x] : axis === 'x' ? city.roadZ : city.roadX;
+    const crossLines = city.isRoute ? (axis === 'z' ? city.network.xs : city.network.rows) : axis === 'x' ? city.roadZ : city.roadX;
     const lane = laneCenter(axis, direction, nearestRoadLine(crossLines, position[crossAxis]));
     const crossLine = nearestRoadLine(crossLines, position[crossAxis]);
     const signal = city.isRoute ? null : city.intersections.find(i => i.lights.length && Math.abs(i[axis] - target) < 0.01 && Math.abs(i[crossAxis] - crossLine) < 0.01);

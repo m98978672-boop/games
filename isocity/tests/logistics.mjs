@@ -38,5 +38,5 @@ const restored = restoreState(JSON.parse(JSON.stringify(s)));
 assert.deepEqual(restored, s);
 assert.equal(jobInfo(restored).weight, 18);
 assert.equal(restoreState({ money: -1 }).money, 1000);
-assert.equal(offers(s).length, 21);
+assert.equal(offers(s).length, 24);
 console.log('Логистика: покупка, репутация, спецзаказ, доставка и сохранение проверены');

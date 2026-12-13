@@ -9,16 +9,17 @@ export function laneCenter(axis, direction, roadLine) {
 // Старые сохранения могли находиться посередине дороги или на другой полосе.
 export function alignSavedPosition(position, heading, city) {
   const p = { x: position.x, z: position.z };
-  if (city.isRoute) {
+  // Совместимость со старыми описаниями трасс без местной дорожной сети.
+  if (city.isRoute && !city.network) {
     if (city.branch && Math.abs(p.z - city.branch.gateZ) > 3.25 && Math.abs(p.x - city.branch.x) < 3.5) {
       p.x = laneCenter('z', Math.sin(heading) < 0 ? -1 : 1, city.branch.x);
     } else {
-      const dir = Math.cos(heading) < 0 ? -1 : 1;
-      p.z = laneCenter('x', dir, city.roadZ[0]);
+      p.z = laneCenter('x', Math.cos(heading) < 0 ? -1 : 1, city.roadZ[0]);
     }
     return p;
   }
-  const xLine = nearestRoadLine(city.roadX, p.x), zLine = nearestRoadLine(city.roadZ, p.z);
+  const roadX = city.network?.xs ?? city.roadX, roadZ = city.network?.rows ?? city.roadZ;
+  const xLine = nearestRoadLine(roadX, p.x), zLine = nearestRoadLine(roadZ, p.z);
   const dx = Math.abs(p.x - xLine), dz = Math.abs(p.z - zLine);
   // На перекрёстке выбираем направление по сохранённому курсу.
   const horizontal = dx < 3.25 && dz < 3.25 ? Math.abs(Math.cos(heading)) >= Math.abs(Math.sin(heading)) : dz <= dx;
