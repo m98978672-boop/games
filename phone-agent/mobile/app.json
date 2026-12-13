@@ -1,0 +1,54 @@
+{
+  "expo": {
+    "name": "Phone Agent",
+    "slug": "phone-agent",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "plugins": [
+      [
+        "expo-sqlite",
+        {
+          "useSQLCipher": true
+        }
+      ],
+      [
+        "expo-secure-store",
+        {
+          "configureAndroidBackup": true
+        }
+      ],
+      [
+        "llama.rn",
+        {
+          "enableEntitlements": false,
+          "forceCxx20": true,
+          "enableOpenCLAndHexagon": true
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "ios": {
+            "deploymentTarget": "16.4"
+          }
+        }
+      ]
+    ],
+    "ios": {
+      "supportsTablet": false,
+      "infoPlist": {
+        "NSDocumentPickerUsageDescription": "Выберите локальный файл модели GGUF, который вы проверили по открытой лицензии."
+      },
+      "bundleIdentifier": "com.anonymous.phoneagent"
+    },
+    "android": {
+      "allowBackup": false,
+      "adaptiveIcon": {
+        "backgroundColor": "#10201D"
+      },
+      "package": "com.anonymous.phoneagent"
+    }
+  }
+}
