@@ -19,6 +19,8 @@ import android.provider.Settings;
 import android.util.Log;
 import android.widget.Toast;
 
+import androidx.core.content.FileProvider;
+
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
@@ -348,7 +350,7 @@ final class UpdateManager {
             return;
         }
         try {
-            Uri uri = android.content.FileProvider.getUriForFile(
+            Uri uri = FileProvider.getUriForFile(
                     activity, activity.getPackageName() + ".fileprovider", file);
             Intent intent = new Intent(Intent.ACTION_VIEW);
             intent.setDataAndType(uri, "application/vnd.android.package-archive");
