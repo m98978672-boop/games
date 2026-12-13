@@ -324,3 +324,24 @@ dialog { max-height: calc(100dvh - 24px); overflow: auto; }
 @media (max-width: 520px) {
   .driver-buttons button { padding-left: 5px; padding-right: 5px; }
 }
+
+/* Пошаговая поездка: обычное рулевое управление остаётся доступным. */
+.section-nav { margin-top:8px; border-top:1px solid var(--line); padding-top:7px; }
+.section-label { color:#a8dfcf; font-size:11px; margin-bottom:5px; }
+.section-buttons { display:flex; gap:5px; }
+.section-buttons button { flex:1; min-height:34px; border:1px solid var(--line-strong); border-radius:7px; background:#26332d; color:var(--ink); font-size:17px; cursor:pointer; touch-action:manipulation; }
+.section-buttons button:hover:not(:disabled) { border-color:var(--accent); }
+.section-buttons button:disabled { opacity:.35; cursor:not-allowed; }
+.section-nav progress { display:block; margin-top:5px; width:100%; height:4px; accent-color:var(--accent); }
+@media (max-height:500px) { .section-nav { margin-top:4px; padding-top:4px; } .section-buttons button { min-height:30px; } }
+@media (max-width:520px) {
+  /* На узких экранах карточка не закрывает грузовик в центре сцены. */
+  .driver-hud { padding:7px; }
+  .driver-hud .driver-title, .driver-hud .release-note { display:none; }
+  .driver-city { margin-bottom:2px; }
+  .driver-route { margin:4px 0; }
+  .driver-buttons button { min-height:30px; padding-top:4px; padding-bottom:4px; }
+  .section-nav { margin-top:4px; padding-top:4px; }
+  .section-label { margin-bottom:3px; }
+  .section-buttons button { min-height:30px; }
+}
