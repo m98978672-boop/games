@@ -8,7 +8,11 @@
 # 2. Запускает приложение и ждёт, пока страница из APK загрузится.
 # 3. Если версия устарела — ждёт диалог обновления, качает APK с GitHub,
 #    подтверждает установку и проверяет, что версия сменилась.
-# 4. Поворачивает экран и жмёт «Назад»: приложение не должно падать.
+# 4. Проверяет, что window.open не сносит страницу.
+# 5. Поворачивает экран и жмёт «Назад»: приложение не должно падать.
+#
+# Эмулятор на runner'е идёт без KVM (программно), поэтому все ожидания
+# с запасом, а число попыток большое.
 set -euo pipefail
 
 APK="${1:?путь к APK}"
@@ -38,15 +42,32 @@ wait_log() {
 }
 
 # Нажимает на кнопку с таким текстом (диалоги приложения и установщика).
+# Регистр не важен: тема может выводить кнопки капсом.
 tap_text() {
-  local text="$1" i=0 xml bounds cx cy
-  while [ "$i" -lt 25 ]; do
+  local text="$1" i=0 xml coords cx cy
+  while [ "$i" -lt 40 ]; do
     adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
     xml="$(adb shell cat /sdcard/ui.xml 2>/dev/null || true)"
-    bounds="$(printf '%s' "$xml" | grep -o "text=\"$text\"[^>]*bounds=\"[^\"]*\"" | head -n 1 | grep -o 'bounds="[^"]*"' || true)"
-    if [ -n "$bounds" ]; then
-      cx="$(printf '%s' "$bounds" | sed -E 's/.*\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\].*/\1 \3/' | awk '{print int(($1 + $2) / 2)}')"
-      cy="$(printf '%s' "$bounds" | sed -E 's/.*\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\].*/\2 \4/' | awk '{print int(($1 + $2) / 2)}')"
+    coords="$(printf '%s' "$xml" | python3 -c '
+import html, re, sys
+
+xml = sys.stdin.read()
+want = sys.argv[1].strip().lower()
+for m in re.finditer(r"<node\b[^>]*>", xml):
+    tag = m.group(0)
+    t = re.search(r"\btext=\"([^\"]*)\"", tag)
+    b = re.search(r"\bbounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"", tag)
+    if not t or not b:
+        continue
+    if html.unescape(t.group(1)).strip().lower() != want:
+        continue
+    x1, y1, x2, y2 = (int(v) for v in b.groups())
+    print((x1 + x2) // 2, (y1 + y2) // 2)
+    break
+' "$text" || true)"
+    if [ -n "$coords" ]; then
+      cx="${coords%% *}"
+      cy="${coords##* }"
       log "нажимаю «$text» ($cx, $cy)"
       adb shell input tap "$cx" "$cy"
       return 0
@@ -67,15 +88,42 @@ code_of() {
   echo $((major * 10000 + minor * 100 + patch))
 }
 
+# Ставит APK, повторяя попытки: сразу после загрузки менеджер пакетов может ещё отваливаться.
+install_apk() {
+  local file="$1" what="$2" i=0
+  while [ "$i" -lt 6 ]; do
+    if adb install -r "$file" >/dev/null 2>&1; then return 0; fi
+    log "установка $what не удалась (попытка $((i + 1)) из 6), жду и повторяю"
+    sleep 10
+    i=$((i + 1))
+  done
+  fail "не установился $what"
+}
+
+# Запуск приложения: ошибку am start не считаем фатальной — решает журнал.
+start_app() {
+  adb shell am start -W -n "$PKG/.MainActivity" "$@" >/dev/null 2>&1 \
+    || log "am start ответил ошибкой — смотрим журнал"
+}
+
 adb wait-for-device
+adb shell settings put global window_animation_scale 0 >/dev/null 2>&1 || true
+adb shell settings put global transition_animation_scale 0 >/dev/null 2>&1 || true
+adb shell settings put global animator_duration_scale 0 >/dev/null 2>&1 || true
+adb shell svc power stayon true >/dev/null 2>&1 || true
 adb shell input keyevent 82 >/dev/null 2>&1 || true
+adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+adb shell dumpsys webviewupdate 2>/dev/null | grep -m1 -i "current webview package" || true
 adb logcat -c || true
 
 # ── Что ставим: прошлый релиз (если есть) или текущую сборку ──────────────
 PREV_VER=""
 PREV_URL=""
 if [ -n "${GH_TOKEN:-}" ]; then
-  info="$(gh api "repos/$REPO/releases?per_page=30" 2>/dev/null | python3 -c '
+  # В репозитории много чужих релизов, поэтому листаем страницы, а не только первую.
+  info="$(for page in 1 2 3; do
+    gh api "repos/$REPO/releases?per_page=100&page=$page" 2>/dev/null || true
+  done | python3 -c '
 import json, sys
 
 cur = sys.argv[1]
@@ -87,13 +135,27 @@ def key(v):
         out.append(int(digits or 0))
     return tuple(out)
 
+# На входе несколько JSON-массивов подряд (страницы) — склеиваем их.
+dec = json.JSONDecoder()
+text = sys.stdin.read()
+pos = 0
+releases = []
+while True:
+    while pos < len(text) and text[pos].isspace():
+        pos += 1
+    if pos >= len(text):
+        break
+    try:
+        val, pos = dec.raw_decode(text, pos)
+    except ValueError:
+        break
+    if not isinstance(val, list):
+        break
+    releases.extend(val)
+
 best = None
-try:
-    releases = json.load(sys.stdin)
-except Exception:
-    sys.exit(0)
 for rel in releases:
-    if rel.get("draft") or rel.get("prerelease"):
+    if not isinstance(rel, dict) or rel.get("draft") or rel.get("prerelease"):
         continue
     tag = rel.get("tag_name", "")
     if not tag.startswith("apk-v"):
@@ -117,37 +179,37 @@ fi
 if [ -n "$PREV_URL" ]; then
   log "есть прошлый релиз $PREV_VER — проверяем обновление поверх него"
   curl -fsSL -o /tmp/prev.apk "$PREV_URL" || fail "не скачался прошлый релиз"
-  adb install -r /tmp/prev.apk >/dev/null || fail "не установился прошлый релиз"
+  install_apk /tmp/prev.apk "прошлый релиз"
 else
   log "прошлого релиза нет — проверяем текущую сборку $VERSION"
-  adb install -r "$APK" >/dev/null || fail "не установился APK"
+  install_apk "$APK" "APK"
 fi
 
 # Разрешаем приложению ставить обновления (иначе оно откроет настройки).
 adb shell appops set "$PKG" REQUEST_INSTALL_PACKAGES allow >/dev/null 2>&1 || true
 
 # ── Запуск и страница ─────────────────────────────────────────────────────
-adb shell am start -W -n "$PKG/.MainActivity" >/dev/null || fail "приложение не запустилось"
-wait_log "page loaded" 60 "страница загрузилась"
-wait_log "page state" 15 "состояние страницы"
+start_app
+wait_log "page loaded" 300 "страница загрузилась"
+wait_log "page state" 60 "состояние страницы"
 app_log | grep -q "appassets.androidplatform.net/assets/antiblock/index.html" || fail "открылась не та страница"
 app_log | grep -q "next=1" || fail "на странице нет панели «что нажать дальше»"
 log "страница на месте"
 
 # ── Обновление ────────────────────────────────────────────────────────────
 if [ -n "$PREV_VER" ]; then
-  wait_log "update dialog shown" 60 "диалог обновления"
+  wait_log "update dialog shown" 300 "диалог обновления"
   tap_text "Скачать и установить" || fail "нет кнопки «Скачать и установить»"
-  wait_log "download started" 15 "начало загрузки"
-  wait_log "download complete" 120 "загрузка обновления"
-  wait_log "install prompt launched" 20 "запуск установщика"
+  wait_log "download started" 60 "начало загрузки"
+  wait_log "download complete" 300 "загрузка обновления"
+  wait_log "install prompt launched" 120 "запуск установщика"
   tap_text "Install" || tap_text "Установить" || tap_text "Update" || tap_text "Обновить" \
     || fail "в установщике нет кнопки установки"
 
   want="$(code_of "$VERSION")"
   got=""
   i=0
-  while [ "$i" -lt 90 ]; do
+  while [ "$i" -lt 180 ]; do
     got="$(installed_code)"
     if [ "$got" = "$want" ]; then break; fi
     sleep 1
@@ -157,10 +219,10 @@ if [ -n "$PREV_VER" ]; then
   log "обновление $PREV_VER → $VERSION установлено"
 
   adb logcat -c || true
-  adb shell am start -W -n "$PKG/.MainActivity" >/dev/null || fail "новая версия не запустилась"
-  wait_log "page loaded" 60 "страница в новой версии"
+  start_app
+  wait_log "page loaded" 300 "страница в новой версии"
 else
-  wait_log "update check: installed=" 60 "проверка обновлений"
+  wait_log "update check: installed=" 300 "проверка обновлений"
   if app_log | grep -q "update dialog shown"; then
     fail "приложение просит обновление, хотя стоит последняя версия"
   fi
@@ -170,24 +232,24 @@ fi
 # ── Новое окно: window.open('about:blank') не должен сносить страницу ─────
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb logcat -c || true
-adb shell am start -W -n "$PKG/.MainActivity" --es apkcheck popup >/dev/null || fail "не запустилось для проверки окна"
-wait_log 'selfcheck: "popup=object' 60 "window.open вернул окно"
+start_app --es apkcheck popup
+wait_log 'selfcheck: "popup=object' 300 "window.open вернул окно"
 app_log | grep -q 'next=1"' || fail "страница пропала после window.open"
 log "window.open возвращает окно, страница на месте"
 
 # ── Поворот экрана и «Назад» ──────────────────────────────────────────────
 adb shell settings put system accelerometer_rotation 0 >/dev/null 2>&1 || true
 adb shell settings put system user_rotation 1 >/dev/null 2>&1 || true
-sleep 3
+sleep 5
 adb shell settings put system user_rotation 0 >/dev/null 2>&1 || true
-sleep 2
+sleep 5
 adb shell pidof "$PKG" >/dev/null 2>&1 || fail "приложение упало после поворота экрана"
 log "поворот экрана пережили"
 
 i=0
 while [ "$i" -lt 6 ]; do
   adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
-  sleep 2
+  sleep 3
   if ! adb shell pidof "$PKG" >/dev/null 2>&1; then break; fi
   i=$((i + 1))
 done

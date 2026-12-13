@@ -56,6 +56,8 @@ android {
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
+        // В исходниках и тестах есть русский текст: не полагаемся на кодировку системы.
+        encoding 'UTF-8'
     }
 
     lint {

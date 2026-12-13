@@ -237,7 +237,7 @@ jobs:
        (github.event_name == 'workflow_dispatch' && inputs.release && inputs.emulator)) &&
       needs.build.outputs.released == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - name: Код
         uses: actions/checkout@v4
@@ -259,27 +259,54 @@ jobs:
           exec > >(tee -a /tmp/job.log) 2>&1
           antiblock-android/ci/setup-android-sdk.sh \
             "platform-tools" "emulator" "system-images;android-30;default;x86_64"
+
+      # avdmanager появляется в PATH только в следующем шаге (так работает GITHUB_PATH).
+      - name: Виртуальное устройство
+        run: |
+          exec > >(tee -a /tmp/job.log) 2>&1
           echo no | avdmanager create avd -n test -k "system-images;android-30;default;x86_64" \
             --device "pixel_5" --force
 
       - name: Запуск эмулятора
         run: |
           exec > >(tee -a /tmp/job.log) 2>&1
-          if [ -e /dev/kvm ]; then echo "KVM есть"; else echo "KVM нет — эмулятор пойдёт медленно"; fi
+          accel=on
+          if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
+            echo "KVM есть — аппаратное ускорение"
+          else
+            # На обычных runner'ах KVM нет: без этих двух строк эмулятор x86_64
+            # отказывается стартовать, а с ними идёт программно (медленно).
+            echo "KVM нет — программная эмуляция, загрузка может занять 10-20 минут"
+            accel=off
+            export ANDROID_I_WANT_MY_TCG=yes
+          fi
           nohup emulator -avd test -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect \
-            -no-snapshot > /tmp/emulator.log 2>&1 &
-          timeout 300 adb wait-for-device
+            -no-snapshot -accel "$accel" -memory 2048 > /tmp/emulator.log 2>&1 &
+          timeout 600 adb wait-for-device
           booted=0
-          for i in $(seq 1 150); do
+          for i in $(seq 1 600); do
             if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then booted=1; break; fi
+            if ! pgrep -f "qemu-system" >/dev/null 2>&1 && ! pgrep -x emulator >/dev/null 2>&1; then
+              echo "::error::эмулятор завершился до загрузки"
+              tail -n 40 /tmp/emulator.log
+              exit 1
+            fi
             sleep 2
           done
           if [ "$booted" != 1 ]; then
-            echo "::error::эмулятор не загрузился за 5 минут"
-            tail -n 30 /tmp/emulator.log
+            echo "::error::эмулятор не загрузился за 20 минут"
+            tail -n 40 /tmp/emulator.log
             exit 1
           fi
+          # Ждём, пока менеджер пакетов начнёт отвечать.
+          ready=0
+          for i in $(seq 1 60); do
+            if adb shell pm path android >/dev/null 2>&1; then ready=1; break; fi
+            sleep 2
+          done
+          [ "$ready" = 1 ] || { echo "::error::менеджер пакетов не отвечает"; exit 1; }
           adb shell input keyevent 82 || true
+          adb shell wm dismiss-keyguard || true
           echo "эмулятор загружен"
 
       - name: Смоук-тест

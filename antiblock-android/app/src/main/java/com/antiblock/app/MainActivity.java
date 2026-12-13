@@ -77,23 +77,28 @@ public class MainActivity extends Activity {
      *    а скачать файл из WebView всё равно нельзя.
      */
     private static final String PAGE_BRIDGE =
-            "(function(){try{"
+            "(function(){"
+                    + "try{"
                     + "var bad=location.origin+location.pathname;"
                     + "var c=document.querySelector('link[rel=\"canonical\"]');"
                     + "var good=c&&c.href?c.href.split('#')[0]:'';"
+                    + "var fix=function(s){return typeof s==='string'&&good&&good!==bad?s.split(bad).join(good):s;};"
                     + "if(good&&good!==bad){"
-                    + "var fix=function(s){return typeof s==='string'?s.split(bad).join(good):s;};"
                     + "var open=window.open;"
                     + "window.open=function(u){var a=Array.prototype.slice.call(arguments);a[0]=fix(u);return open.apply(window,a);};"
-                    + "var clip=navigator.clipboard;"
-                    + "if(clip&&clip.writeText){var wt=clip.writeText.bind(clip);clip.writeText=function(t){return wt(fix(t));};}"
                     + "}"
+                    // Буфер обмена может не дать себя подменить — тогда остальное всё равно делаем.
+                    + "try{var clip=navigator.clipboard;"
+                    + "if(clip&&clip.writeText){var wt=clip.writeText.bind(clip);clip.writeText=function(t){return wt(fix(t));};}}catch(e2){}"
+                    + "}catch(e){}"
+                    + "try{"
                     + "var ob=document.getElementById('ab-offline');"
                     + "if(ob){ob.parentNode.hidden=true;"
                     + "var os=document.getElementById('ab-offline-status');"
                     + "if(os){os.textContent='В приложении офлайн-копия не нужна: страница уже лежит внутри и работает без сети.';"
                     + "var nx=os.nextElementSibling;if(nx&&nx.classList.contains('hint'))nx.hidden=true;}}"
-                    + "}catch(e){}})();";
+                    + "}catch(e3){}"
+                    + "})();";
 
     private FrameLayout root;
     private WebView web;
@@ -521,7 +526,7 @@ public class MainActivity extends Activity {
             popup.setWebChromeClient(new WebChromeClient() {
                 @Override
                 public void onCloseWindow(WebView window) {
-                    destroyPopup(window);
+                    closePopupLater(window);
                 }
             });
             if (!(resultMsg.obj instanceof WebView.WebViewTransport)) {
@@ -536,7 +541,7 @@ public class MainActivity extends Activity {
 
         @Override
         public void onCloseWindow(WebView window) {
-            destroyPopup(window);
+            closePopupLater(window);
         }
 
         @Override
@@ -630,15 +635,17 @@ public class MainActivity extends Activity {
                 handled = true;
             }
         }
-        if (handled) {
-            // Убираем окно не прямо в его обработчике, а следующим шагом.
-            root.post(new Runnable() {
-                @Override
-                public void run() {
-                    destroyPopup(popup);
-                }
-            });
-        }
+        if (handled) closePopupLater(popup);
+    }
+
+    /** Убираем окно не прямо в его обработчике, а следующим шагом. */
+    private void closePopupLater(final WebView popup) {
+        root.post(new Runnable() {
+            @Override
+            public void run() {
+                destroyPopup(popup);
+            }
+        });
     }
 
     private void destroyPopup(WebView popup) {

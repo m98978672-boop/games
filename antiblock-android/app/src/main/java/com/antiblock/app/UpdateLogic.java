@@ -25,6 +25,17 @@ public final class UpdateLogic {
     /** Список релизов репозитория с приложением. */
     public static final String RELEASES_URL =
             "https://api.github.com/repos/m98978672-boop/games/releases?per_page=" + PAGE_SIZE;
+    /** Репозиторий с приложением. */
+    public static final String REPO_URL = "https://github.com/m98978672-boop/games";
+    /**
+     * Список всех меток репозитория, как его отдаёт git-сервер: без API, без
+     * лимита запросов и без ограничения на число релизов. Запасной путь, когда
+     * API недоступен, упёрся в лимит (60 в час на один IP, а IP у мобильных
+     * операторов общий) или наш релиз оказался дальше первых страниц.
+     */
+    public static final String REFS_URL = REPO_URL + ".git/info/refs?service=git-upload-pack";
+    private static final String DOWNLOAD_BASE = REPO_URL + "/releases/download/";
+    private static final String TAG_REF = "refs/tags/";
 
     private UpdateLogic() { }
 
@@ -159,6 +170,61 @@ public final class UpdateLogic {
     public static int countReleases(String json) {
         Object root = MiniJson.parse(json);
         return root instanceof List ? ((List<?>) root).size() : -1;
+    }
+
+    /** Тег вида apk-v1.2.3: из него собирается адрес файла, поэтому ничего лишнего. */
+    private static final Pattern SAFE_TAG = Pattern.compile("apk-v[0-9]+(?:\\.[0-9]+)*");
+
+    /**
+     * Ищет самую новую нашу метку в ответе git-сервера (info/refs).
+     * Списка файлов там нет, поэтому адрес APK собираем по правилам, которым
+     * следует сборка: antiblock-<версия>.apk в релизе apk-v<версия>.
+     * Возвращает null, если нашей метки нет или ответ не разобран.
+     */
+    public static Apk pickLatestFromRefs(String refs) {
+        if (refs == null || refs.isEmpty()) return null;
+        Apk best = null;
+        int pos = 0;
+        int guard = 0;
+        while (pos + 4 <= refs.length() && guard++ < 100000) {
+            int len;
+            try {
+                len = Integer.parseInt(refs.substring(pos, pos + 4), 16);
+            } catch (NumberFormatException e) {
+                break;
+            }
+            if (len == 0) { // пустой пакет-разделитель
+                pos += 4;
+                continue;
+            }
+            if (len < 4 || len > 8192 || pos + len > refs.length()) break;
+            String line = refs.substring(pos + 4, pos + len);
+            pos += len;
+            int sp = line.indexOf(' ');
+            if (sp < 0) continue;
+            int end = line.length();
+            for (int i = sp + 1; i < line.length(); i++) {
+                char c = line.charAt(i);
+                if (c == '\n' || c == '\0') {
+                    end = i;
+                    break;
+                }
+            }
+            String ref = line.substring(sp + 1, end);
+            // В имени метки пробелов и табов быть не может: такая строка битая.
+            if (ref.indexOf(' ') >= 0 || ref.indexOf('\t') >= 0 || ref.indexOf('\r') >= 0) continue;
+            if (!ref.startsWith(TAG_REF + TAG_PREFIX)) continue;
+            String tag = ref.substring(TAG_REF.length());
+            if (!SAFE_TAG.matcher(tag).matches()) continue;
+            String version = versionOf(tag);
+            if (version.isEmpty()) continue;
+            if (best != null && compare(version, best.version) <= 0) continue;
+            String name = ASSET_PREFIX + version + ".apk";
+            String url = DOWNLOAD_BASE + tag + "/" + name;
+            if (!isReleaseDownload(url)) continue;
+            best = new Apk(tag, version, url, name, 0L, "");
+        }
+        return best;
     }
 
     /** Ссылка на файл релиза: только https и только github.com. */

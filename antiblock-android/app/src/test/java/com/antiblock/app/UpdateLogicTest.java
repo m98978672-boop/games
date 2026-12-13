@@ -97,6 +97,42 @@ public class UpdateLogicTest {
     }
 
     @Test
+    public void refsPickNewestOurTag() {
+        String refs = pkt("# service=git-upload-pack\n") + "0000"
+                + pkt(sha('a') + " HEAD\0multi_ack symref=HEAD:refs/heads/main\n")
+                + pkt(sha('b') + " refs/tags/apk-v1.0.0\n")
+                + pkt(sha('c') + " refs/tags/apk-v1.2.0\n")
+                + pkt(sha('d') + " refs/tags/apk-v1.2.0^{}\n")
+                + pkt(sha('e') + " refs/tags/apk-v1.10.0\n")
+                + pkt(sha('f') + " refs/tags/phone-skins-v9.9.9\n")
+                + pkt(sha('0') + " refs/tags/apk-v9/../evil\n")
+                + pkt(sha('1') + " refs/tags/apk-v3.0.0 beta\n")
+                + pkt(sha('2') + " refs/heads/main\n")
+                + "0000";
+        UpdateLogic.Apk apk = UpdateLogic.pickLatestFromRefs(refs);
+        assertNotNull(apk);
+        assertEquals("apk-v1.10.0", apk.tag);
+        assertEquals("1.10.0", apk.version);
+        assertEquals("antiblock-1.10.0.apk", apk.name);
+        assertEquals(BASE + "apk-v1.10.0/antiblock-1.10.0.apk", apk.url);
+        assertEquals(0L, apk.size);
+        assertEquals("", apk.notes);
+    }
+
+    @Test
+    public void refsIgnoreGarbage() {
+        assertNull(UpdateLogic.pickLatestFromRefs(null));
+        assertNull(UpdateLogic.pickLatestFromRefs(""));
+        assertNull(UpdateLogic.pickLatestFromRefs("не git"));
+        assertNull(UpdateLogic.pickLatestFromRefs("0000"));
+        assertNull(UpdateLogic.pickLatestFromRefs("zzzz"));
+        assertNull(UpdateLogic.pickLatestFromRefs("004dabc")); // пакет длиннее ответа
+        assertNull(UpdateLogic.pickLatestFromRefs("0002ab")); // длина меньше заголовка
+        assertNull(UpdateLogic.pickLatestFromRefs(pkt(sha('a') + " refs/tags/phone-skins-v1.0.0\n")));
+        assertNull(UpdateLogic.pickLatestFromRefs(pkt(sha('a') + " refs/tags/apk-v\n")));
+    }
+
+    @Test
     public void releaseDownloadMustBeGithubHttps() {
         assertTrue(UpdateLogic.isReleaseDownload(BASE + "apk-v1.0.0/antiblock-1.0.0.apk"));
         assertTrue(UpdateLogic.isReleaseDownload("https://GitHub.com/o/r/releases/download/t/a.apk"));
@@ -176,5 +212,16 @@ public class UpdateLogicTest {
 
     private static String asset(String name, String url, long size) {
         return "{\"name\":\"" + name + "\",\"browser_download_url\":\"" + url + "\",\"size\":" + size + "}";
+    }
+
+    /** Строка ответа git-сервера: 4 hex-цифры длины (вместе с ними) и сама строка. */
+    private static String pkt(String line) {
+        return String.format("%04x", line.length() + 4) + line;
+    }
+
+    private static String sha(char c) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < 40; i++) sb.append(c);
+        return sb.toString();
     }
 }

@@ -51,6 +51,8 @@ final class UpdateManager {
     private static final String KEY_INSTALL_SHOWN = "install_shown";
     private static final String KEY_WAITING_PERMISSION = "waiting_permission";
     private static final long CHECK_INTERVAL_MS = 6L * 60L * 60L * 1000L;
+    /** После неудачной проверки (сеть отвалилась) повторяем не через 6 часов, а через полчаса. */
+    private static final long RETRY_INTERVAL_MS = 30L * 60L * 1000L;
     private static final long NO_DOWNLOAD = -1L;
     private static final String FILE_PREFIX = "antiblock-update-";
 
@@ -94,7 +96,9 @@ final class UpdateManager {
     /** Тихая проверка при запуске: не чаще раза в 6 часов. */
     void checkAuto() {
         long last = prefs.getLong(KEY_LAST_CHECK, 0L);
-        if (System.currentTimeMillis() - last < CHECK_INTERVAL_MS) return;
+        long elapsed = System.currentTimeMillis() - last;
+        // Часы могли перевести назад: отрицательный интервал считаем «пора проверять».
+        if (last > 0L && elapsed >= 0L && elapsed < CHECK_INTERVAL_MS) return;
         startCheck(false);
     }
 
@@ -161,8 +165,24 @@ final class UpdateManager {
         });
     }
 
-    /** Спрашивает у GitHub последний релиз с нашим APK (до трёх страниц). */
+    /** Спрашивает у GitHub последний релиз с нашим APK. */
     private Result fetchLatest() {
+        Result api = fetchFromApi();
+        if (api.error == null && api.apk != null) return api;
+        // API мог упереться в лимит запросов, а наш релиз — уйти на дальние
+        // страницы: тогда спрашиваем список меток у git-сервера, там лимитов нет.
+        if (api.error != null) Log.i(TAG, "API не ответил (" + api.error + "), пробуем список меток");
+        else Log.i(TAG, "в первых страницах API нашего релиза нет, пробуем список меток");
+        Result refs = fetchFromRefs();
+        if (refs.error == null && refs.apk != null) return refs;
+        // Метки не помогли: говорим то, что известно про API.
+        if (api.error != null) return api;
+        if (refs.error != null) return refs;
+        return Result.ok(null);
+    }
+
+    /** Список релизов через API: до трёх страниц. */
+    private Result fetchFromApi() {
         for (int page = 1; page <= 3; page++) {
             HttpURLConnection conn = null;
             try {
@@ -170,8 +190,7 @@ final class UpdateManager {
                 conn = (HttpURLConnection) url.openConnection();
                 conn.setRequestProperty("Accept", "application/vnd.github+json");
                 conn.setRequestProperty("X-GitHub-Api-Version", "2022-11-28");
-                conn.setRequestProperty("User-Agent",
-                        "AntiblockApp/" + BuildConfig.VERSION_NAME + " (Android " + Build.VERSION.RELEASE + ")");
+                conn.setRequestProperty("User-Agent", userAgent());
                 conn.setConnectTimeout(10000);
                 conn.setReadTimeout(15000);
                 conn.setInstanceFollowRedirects(true);
@@ -196,13 +215,72 @@ final class UpdateManager {
         return Result.ok(null);
     }
 
+    /** Запасной путь: метки репозитория из ответа git-сервера. */
+    private Result fetchFromRefs() {
+        HttpURLConnection conn = null;
+        try {
+            URL url = new URL(UpdateLogic.REFS_URL);
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setRequestProperty("User-Agent", userAgent());
+            conn.setConnectTimeout(8000);
+            conn.setReadTimeout(12000);
+            conn.setInstanceFollowRedirects(true);
+            int code = conn.getResponseCode();
+            if (code != 200) {
+                return Result.fail(activity.getString(R.string.update_error_http, code));
+            }
+            String body = readAll(conn.getInputStream(), 4 * 1024 * 1024);
+            UpdateLogic.Apk apk = UpdateLogic.pickLatestFromRefs(body);
+            if (apk == null) return Result.ok(null);
+            if (!assetExists(apk.url)) {
+                // Метка есть, а файла в релизе нет — обновление не предлагаем.
+                Log.w(TAG, "tag " + apk.tag + " has no apk asset");
+                return Result.ok(null);
+            }
+            return Result.ok(apk);
+        } catch (Exception e) {
+            Log.w(TAG, "refs check failed", e);
+            return Result.fail(activity.getString(R.string.update_error_network));
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
+    /** Есть ли файл в релизе: спрашиваем адрес без тела и не идём за переадресацией. */
+    private boolean assetExists(String url) {
+        HttpURLConnection conn = null;
+        try {
+            conn = (HttpURLConnection) new URL(url).openConnection();
+            conn.setRequestMethod("HEAD");
+            conn.setRequestProperty("User-Agent", userAgent());
+            conn.setConnectTimeout(8000);
+            conn.setReadTimeout(8000);
+            conn.setInstanceFollowRedirects(false);
+            int code = conn.getResponseCode();
+            return code >= 200 && code < 400;
+        } catch (Exception e) {
+            // Сеть моргнула — не выдумываем: пусть лучше пользователь попробует скачать.
+            Log.w(TAG, "asset check failed", e);
+            return true;
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
+    private static String userAgent() {
+        return "AntiblockApp/" + BuildConfig.VERSION_NAME + " (Android " + Build.VERSION.RELEASE + ")";
+    }
+
     private void onChecked(Result result, boolean manual) {
-        prefs.edit().putLong(KEY_LAST_CHECK, System.currentTimeMillis()).apply();
+        long now = System.currentTimeMillis();
         if (result.error != null) {
+            // Сеть могла отвалиться на минуту: не ждём полные 6 часов, пробуем ещё раз через полчаса.
+            prefs.edit().putLong(KEY_LAST_CHECK, now - CHECK_INTERVAL_MS + RETRY_INTERVAL_MS).apply();
             Log.w(TAG, "update check failed: " + result.error);
             if (manual) toast(result.error);
             return;
         }
+        prefs.edit().putLong(KEY_LAST_CHECK, now).apply();
         UpdateLogic.Apk apk = result.apk;
         if (apk == null) {
             Log.i(TAG, "update check: no apk release yet");

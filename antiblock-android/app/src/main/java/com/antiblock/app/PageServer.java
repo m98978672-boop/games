@@ -49,8 +49,12 @@ final class PageServer {
     private static final int LIVE_CONNECT_MS = 4000;
     private static final int LIVE_READ_MS = 6000;
     private static final int LIVE_MAX_BYTES = 8 * 1024 * 1024;
+    /** Если сайт недоступен, не мучаем сеть на каждом запросе: 10 минут отдаём снимок. */
+    private static final long LIVE_RETRY_MS = 10L * 60L * 1000L;
 
     private final Context context;
+    /** До какого момента считаем сайт недоступным (0 — пробуем снова). */
+    private volatile long liveDownUntil;
 
     PageServer(Context context) {
         this.context = context.getApplicationContext();
@@ -89,6 +93,7 @@ final class PageServer {
 
     /** Свежие данные с сайта; null — сеть недоступна, отдаём снимок из APK. */
     private WebResourceResponse fetchLive(String rel, String encodedQuery) {
+        if (System.currentTimeMillis() < liveDownUntil) return null;
         HttpURLConnection conn = null;
         try {
             String name = rel.substring(rel.lastIndexOf('/') + 1);
@@ -99,10 +104,15 @@ final class PageServer {
             conn.setInstanceFollowRedirects(true);
             conn.setRequestProperty("Accept", "application/json");
             conn.setRequestProperty("Cache-Control", "no-cache");
-            if (conn.getResponseCode() != 200) return null;
+            if (conn.getResponseCode() != 200) {
+                liveDownUntil = System.currentTimeMillis() + LIVE_RETRY_MS;
+                return null;
+            }
             byte[] body = readAll(conn.getInputStream(), LIVE_MAX_BYTES);
+            liveDownUntil = 0L;
             return response("application/json", 200, "OK", new ByteArrayInputStream(body));
         } catch (Exception e) {
+            liveDownUntil = System.currentTimeMillis() + LIVE_RETRY_MS;
             Log.d(TAG, "живые данные недоступны (" + rel + "): " + e);
             return null;
         } finally {
