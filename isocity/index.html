@@ -34,16 +34,18 @@
 
     <section class="driver-hud" aria-label="Карьера водителя">
       <div class="driver-title">КАРЬЕРА ВОДИТЕЛЯ <span>● В РЕЙСЕ</span></div>
+      <div id="driverCity" class="driver-city"></div>
       <strong id="driverSummary"></strong>
+      <div id="vehicleStatus" class="vehicle-status"></div>
       <div class="driver-route"><span id="routeArrow" aria-hidden="true">↑</span><span id="driverGoal"></span></div>
       <div class="driver-buttons">
-        <button id="ordersButton">Заказы</button><button id="dealerButton">Дилер</button><button id="followButton" class="active" title="Камера следует за грузовиком">Камера</button>
+        <button id="ordersButton">Заказы</button><button id="citiesButton">Города</button><button id="serviceButton">Сервис</button><button id="dealerButton">Дилер</button><button id="followButton" class="active" aria-label="Камера следует за грузовиком" title="Камера следует за грузовиком">Камера</button>
       </div>
     </section>
     <aside class="driver-panel" id="driverPanel" hidden aria-label="Карьера водителя">
       <button id="driverClose" class="driver-close" aria-label="Закрыть">×</button>
       <h2>Карьера водителя</h2>
-      <div id="ordersContent"></div><div id="dealerContent" hidden></div>
+      <div id="ordersContent"></div><div id="citiesContent" hidden></div><div id="serviceContent" hidden></div><div id="dealerContent" hidden></div>
     </aside>
     <div class="drive-controls" aria-label="Управление грузовиком">
       <button data-drive="KeyA" aria-label="Поворот влево">◀</button>
@@ -77,6 +79,7 @@
     </div>
     <div class="tool-group sliders">
       <label>Трафик <input type="range" id="density" min="0" max="64" value="26"></label>
+      <label>Поток <select id="trafficProfile"><option value="mixed">Смешанный</option><option value="cars">Легковые</option><option value="freight">Грузовой</option><option value="services">Службы и автобусы</option></select></label>
       <label>Время <input type="range" id="timeSlider" min="0" max="24" step="0.1" value="10.5"></label>
       <label class="check"><input type="checkbox" id="autoTime"> Сутки сами</label>
     </div>
@@ -89,6 +92,9 @@
     <h2>Как играть</h2>
     <div class="help-row"><b>WASD / стрелки</b><span>Управление своим грузовиком; пробел — тормоз. На телефоне используйте кнопки на экране.</span></div>
     <div class="help-row"><b>Заказы и дилер</b><span>Возьмите заказ, остановитесь у жёлтых маркеров погрузки и доставки. Голубой маркер — дилер. Репутация открывает спецзаказ тягача.</span></div>
+    <div class="help-row"><b>Дороги и аварии</b><span>На грунте и мостах скорость ниже. При столкновении учитываются масса и энергия удара: грузовик повреждается, а водитель платит штраф.</span></div>
+    <div class="help-row"><b>АЗС и сервис</b><span>Следите за топливом и состоянием грузовика. Заправка и ремонт доступны у зелёного маркера в каждом городе.</span></div>
+    <div class="help-row"><b>Города</b><span>Выберите город в меню и следуйте к отмеченному восточному или западному выезду. Всего 11 городов.</span></div>
     <div class="help-row"><b>Перетаскивание</b><span>Панорама по городу</span></div>
     <div class="help-row"><b>Колесо / щипок</b><span>Масштаб камеры</span></div>
     <div class="help-row"><b>Q / E или ⟲ ⟳</b><span>Поворот камеры на 45°</span></div>

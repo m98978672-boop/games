@@ -15,6 +15,7 @@ import { Traffic, setVehicleNight } from './traffic.js';
 import { buildVehicle, setNightMode, BUILDING_KINDS } from './models.js';
 import { createDriver } from './driver.js';
 import { cameraBounds } from './responsive.js';
+import { savedCity } from './world.js';
 
 /* ---------------------------------------------------------- движок RatCore */
 const rng = window.GamesEngine.rng(20261213);
@@ -65,24 +66,40 @@ sun.shadow.bias = -0.0006;
 scene.add(sun);
 scene.add(sun.target);
 
-/* ---------------------------------------------------------- город и трафик */
-const city = buildCity(scene, rng);
-const traffic = new Traffic(city, scene, rng);
-traffic.setTarget(26);
-for (let i = 0; i < 26; i++) traffic.spawn();
-
-/* припаркованные машины на паркингах */
-for (const block of city.blocks) {
-  if (block.buildings.some((b) => b.kind === 'parking')) {
-    const n = 2 + Math.floor(rng.next() * 2);
-    for (let k = 0; k < n; k++) {
-      const v = buildVehicle(rng.next() < 0.7 ? 'sedan' : 'hatch', rng);
-      v.group.position.set(-3 + k * 2.6, 0.3, 2.4);
-      v.group.rotation.y = Math.PI / 2;
-      block.group.add(v.group);
+/* Города создаются по мере посещения и сохраняются в памяти до закрытия вкладки. */
+const cityCache = new Map();
+let city, traffic;
+function switchCity(id) {
+  if (city) city.group.visible = false;
+  if (!cityCache.has(id)) {
+    const cityRng = id === 0 ? rng : window.GamesEngine.rng(20261213 + id * 1009);
+    const nextCity = buildCity(scene, cityRng, id);
+    const trafficGroup = new THREE.Group();
+    nextCity.group.add(trafficGroup);
+    const nextTraffic = new Traffic(nextCity, trafficGroup, cityRng);
+    nextTraffic.setTarget(Number($('density').value));
+    nextTraffic.setProfile($('trafficProfile').value);
+    for (let i = 0; i < nextTraffic.target; i++) nextTraffic.spawn();
+    for (const block of nextCity.blocks) {
+      const parking = block.buildings.find((b) => b.kind === 'parking');
+      if (!parking) continue;
+      for (const z of [-1.3, 1.3]) {
+        const v = buildVehicle(cityRng.next() < 0.7 ? 'sedan' : 'hatch', cityRng);
+        v.group.position.set(0, 3.4, z);
+        parking.group.add(v.group);
+      }
     }
+    cityCache.set(id, { city: nextCity, traffic: nextTraffic });
   }
+  ({ city, traffic } = cityCache.get(id));
+  city.group.visible = true;
+  traffic.setTarget(Number($('density').value));
+  if (traffic.profile !== $('trafficProfile').value) traffic.setProfile($('trafficProfile').value, true);
+  return city;
 }
+let startingCity = 0;
+try { startingCity = savedCity(JSON.parse(localStorage.getItem('isocity-driver-v1'))); } catch { /* первый запуск */ }
+switchCity(startingCity);
 
 /* ---------------------------------------------------------- изометрическая камера */
 const ISO_EL = Math.atan(1 / Math.SQRT2); /* 35.264° — настоящая изометрия */
@@ -116,7 +133,9 @@ window.addEventListener('resize', resize);
 // Размер сцены может измениться и без resize окна, например при изменении HUD.
 if (typeof ResizeObserver !== 'undefined') new ResizeObserver(resize).observe(viewport);
 if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
-const driver = createDriver({ scene, city, rng, camera, cam, resize, notify: toast });
+const driver = createDriver({ scene, city, rng, camera, cam, resize, notify: toast, getTraffic: () => traffic,
+  onTravel(id) { hideInfo(); const destination = switchCity(id); setNightMode(night); return destination; }
+});
 window.addEventListener('pagehide', () => driver.save());
 
 /* ---------------------------------------------------------- управление камерой */
@@ -234,7 +253,7 @@ function pickAt(e) {
   const r = canvas.getBoundingClientRect();
   ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   raycaster.setFromCamera(ndc, camera);
-  const hits = raycaster.intersectObjects(scene.children, true);
+  const hits = raycaster.intersectObjects([city.group, driver.player], true);
   for (const h of hits.slice(0, 1)) {
     let o = h.object;
     while (o) {
@@ -370,6 +389,7 @@ $('dayNight').addEventListener('click', () => {
 
 /* ---------------------------------------------------------- панель */
 $('density').addEventListener('input', (e) => traffic.setTarget(parseInt(e.target.value, 10)));
+$('trafficProfile').addEventListener('change', e => { for (const entry of cityCache.values()) entry.traffic.setProfile(e.target.value, true); });
 $('pause').addEventListener('click', () => {
   paused = !paused;
   $('pause').classList.toggle('active', paused);

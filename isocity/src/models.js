@@ -648,16 +648,19 @@ export function buildBuilding(kind, rng, opts) {
 /* ============================================================
    РЕКВИЗИТ
    ============================================================ */
+// Кроны разделяют геометрию: при расширении карты не создаём сотни её копий.
+const treeCrown = [new THREE.SphereGeometry(1.15, 10, 8), new THREE.SphereGeometry(0.8, 10, 8), new THREE.SphereGeometry(0.7, 10, 8)];
 export function buildTree(rng, scale = 1) {
   const g = new THREE.Group();
-  const trunk = mesh(cylGeo(0.16 * scale, 1.4 * scale, 8), mat(0x6e4a3a, { roughness: 1 }), 0, 0.7 * scale, 0);
+  const trunk = mesh(cylGeo(0.16, 1.4, 8), mat(0x6e4a3a, { roughness: 1 }), 0, 0.7, 0);
   g.add(trunk);
   const greens = [0x4a8a4a, 0x5a9a4a, 0x3f7a44, 0x6aa84f];
   const c = pick(rng, greens);
-  const s1 = mesh(new THREE.SphereGeometry(1.15 * scale, 10, 8), mat(c, { roughness: 1 }), 0, 2.1 * scale, 0);
-  const s2 = mesh(new THREE.SphereGeometry(0.8 * scale, 10, 8), mat(c, { roughness: 1 }), 0.55 * scale, 1.6 * scale, 0.3 * scale);
-  const s3 = mesh(new THREE.SphereGeometry(0.7 * scale, 10, 8), mat(c, { roughness: 1 }), -0.5 * scale, 1.7 * scale, -0.3 * scale);
+  const s1 = mesh(treeCrown[0], mat(c, { roughness: 1 }), 0, 2.1, 0);
+  const s2 = mesh(treeCrown[1], mat(c, { roughness: 1 }), 0.55, 1.6, 0.3);
+  const s3 = mesh(treeCrown[2], mat(c, { roughness: 1 }), -0.5, 1.7, -0.3);
   g.add(s1, s2, s3);
+  g.scale.setScalar(scale);
   g.userData = { isTree: true };
   return g;
 }
