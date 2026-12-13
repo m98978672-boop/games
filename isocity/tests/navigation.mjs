@@ -19,16 +19,16 @@ const positions = worldMapData({type:'city',id:0}, cp(0,0), CITY_SIZE, ROAD).nod
 assert.ok(new Set(positions.map(p => Math.round(Math.hypot(p.x-500,p.y-350)))).size > 6, 'города размещены неравномерно');
 for (let edge=0;edge<CITIES.length;edge++) {
   const road = buildCountryside(new THREE.Scene(), rng(), edge), b = road.branch;
-  assert.deepEqual(b, forestBranch(edge,CITY_SIZE,ROAD,road.roadZ[5]));
+  assert.deepEqual(b, forestBranch(edge,road.size,ROAD,road.roadZ[5]));
   assert.equal(routeBiomes(edge)[Math.floor(b.section/9)], 'forest');
-  assert.equal(routeSectionAt(edge,b.x,CITY_SIZE,ROAD).index,b.section);
+  assert.equal(routeSectionAt(edge,b.x,road.size,ROAD).index,b.section);
   assert.ok(road.onRoad(b.x,b.stops.at(-1)));
   assert.equal(road.roadTypeAt(b.x,b.stops[2]),'gravel');
   assert.ok(!road.onRoad(b.x+ROAD,b.stops[2]));
   const t = {remote:true,edge,x:b.x,z:b.stops.at(-1)};
-  assert.equal(guidance(road,{x:b.x-5,z:b.gateZ+1.7},t,CITY_SIZE,ROAD).id,'sectionEast');
-  assert.equal(guidance(road,{x:b.x,z:b.gateZ+1.7},t,CITY_SIZE,ROAD).id,b.side<0?'sectionNorth':'sectionSouth');
-  assert.equal(guidance(road,{x:b.x-1.7,z:b.stops[2]}, {direction:1}, CITY_SIZE, ROAD).id,b.side<0?'sectionSouth':'sectionNorth');
+  assert.equal(guidance(road,{x:b.x-50,z:b.gateZ+1.7},t,road.size,ROAD).id,'sectionEast');
+  assert.equal(guidance(road,{x:b.x,z:b.gateZ+1.7},t,road.size,ROAD).id,b.side<0?'sectionNorth':'sectionSouth');
+  assert.equal(guidance(road,{x:b.x-1.7,z:b.stops[2]}, {direction:1}, road.size, ROAD).id,b.side<0?'sectionSouth':'sectionNorth');
   assert.deepEqual(alignSavedPosition({x:b.x,z:b.stops[2]},b.side*Math.PI/2,road), {x:laneCenter('z',b.side,b.x),z:b.stops[2]});
   assert.equal(remoteExit(edge,edge),1);
   assert.equal(remoteExit((edge+1)%CITIES.length,edge),-1);

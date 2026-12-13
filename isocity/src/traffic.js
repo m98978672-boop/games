@@ -10,9 +10,10 @@
    ============================================================ */
 
 import * as THREE from '../vendor/three.module.js';
-import { buildVehicle, VEHICLE_KINDS, glowMats } from './models.js?v=guide-1';
-import { BLOCKS, PITCH } from './city.js?v=guide-1';
-import { ROAD_TYPES } from './road-rules.js?v=guide-1';
+import { buildVehicle, VEHICLE_KINDS, glowMats } from './models.js?v=highways-park-1';
+import { BLOCKS, PITCH } from './city.js?v=highways-park-1';
+import { ROAD_TYPES } from './road-rules.js?v=highways-park-1';
+import { STOP_LINE_OFFSET } from './signals.js?v=highways-park-1';
 
 export const TRAFFIC_PROFILES = {
   mixed: ['sedan', 'sedan', 'hatch', 'taxi', 'sport', 'van', 'bus', 'box', 'semi', 'pickup', 'dump', 'tanker', 'police', 'fire'],
@@ -23,7 +24,6 @@ export const TRAFFIC_PROFILES = {
 
 const LANE = 1.7;          // смещение полосы от оси дороги
 const EDGE_LEN = PITCH;       // длина ребра = шаг решётки (BLOCK + ROAD)
-const STOP_LINE = 4.4;     // стоп-линия перед перекрёстком
 
 function angleLerp(a, b, maxStep) {
   let d = b - a;
@@ -197,6 +197,7 @@ export class Traffic {
     agent.pathIdx = 1;
     agent.traveled = 0;
     agent.axis = this.axisOf(at, chosen);
+    agent.enteredSignal = undefined;
     return true;
   }
 
@@ -245,11 +246,16 @@ export class Traffic {
 
     /* светофор: стоп-линия перед перекрёстком */
     const far = a.to;
+    let stopGap = Infinity, projection = 1, red = false;
     if (far.lights && far.lights.length) {
-      const canGo = (a.axis === 'NS' && far.phase === 'NS') || (a.axis === 'EW' && far.phase === 'EW');
-      const distToStop = (EDGE_LEN - a.traveled) - STOP_LINE;
-      // Уже въехавшие в перекрёсток машины не останавливаются посередине.
-      if (!canGo && distToStop >= -0.3) want = Math.min(want, Math.max(0, distToStop * 1.5));
+      const horizontal = a.axis === 'EW';
+      const sign = Math.sign(horizontal ? far.x - a.from.x : far.z - a.from.z);
+      stopGap = (horizontal ? far.x - a.pos.x : far.z - a.pos.z) * sign - STOP_LINE_OFFSET - a.v.length / 2 - 0.15;
+      projection = (horizontal ? dx : dz) / dist * sign;
+      // При появлении внутри перекрёстка не откатываем машину назад.
+      if (a.enteredSignal === undefined) a.enteredSignal = stopGap < 0;
+      red = far.phase !== a.axis && !a.enteredSignal;
+      if (red) want = Math.min(want, Math.sqrt(18 * Math.max(0, stopGap)));
     }
 
     /* дистанция до машины впереди */
@@ -271,7 +277,11 @@ export class Traffic {
     a.speed += THREE.MathUtils.clamp(want - a.speed, -accel * dt, accel * dt);
     a.speed = Math.max(0, a.speed);
 
-    const travel = Math.min(dist, a.speed * dt);
+    let travel = Math.min(dist, a.speed * dt);
+    if (red && projection > 0) {
+      travel = Math.min(travel, Math.max(0, stopGap) / projection);
+      if (stopGap - travel * projection < 0.001) a.speed = 0;
+    } else if (Number.isFinite(stopGap) && projection > 0 && stopGap - travel * projection <= 0) a.enteredSignal = true;
     a.pos.x += dx / dist * travel;
     a.pos.z += dz / dist * travel;
     a.traveled += travel;
@@ -317,7 +327,7 @@ export class HighwayTraffic {
     const v = buildVehicle(kinds[Math.floor(rng.next() * kinds.length)], rng);
     const pos = new THREE.Vector3(px, 0, z), heading = direction > 0 ? 0 : Math.PI;
     v.group.position.copy(pos); v.group.rotation.y = -heading; this.scene.add(v.group);
-    const agent = { v, pos, heading, speed: Math.min(9, v.maxSpeed), direction };
+    const agent = { v, pos, heading, speed: Math.min(ROAD_TYPES.highway.limit, v.maxSpeed), direction };
     this.vehicles.push(agent); return agent;
   }
   spawnNear(x, z, category) {
@@ -335,7 +345,7 @@ export class HighwayTraffic {
     else if (this.vehicles.length > this.target) this.remove(this.vehicles[0]);
     for (const a of this.vehicles) {
       const limit = ROAD_TYPES[this.city.roadTypeAt(a.pos.x, a.pos.z)].limit;
-      let speed = Math.min(a.v.maxSpeed, limit, 10);
+      let speed = Math.min(a.v.maxSpeed, limit);
       for (const other of this.vehicles) {
         const gap = (other.pos.x - a.pos.x) * a.direction;
         if (other !== a && other.direction === a.direction && gap > 0 && gap < 12) speed = Math.min(speed, Math.max(0, (gap - 6) * 1.5));

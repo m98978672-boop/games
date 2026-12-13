@@ -1,5 +1,5 @@
-import { routeSectionAt, directionTo, neighbour, CITY_COUNT } from './world.js?v=guide-1';
-import { nearestRoadLine } from './lanes.js?v=guide-1';
+import { routeSectionAt, directionTo, neighbour, CITY_COUNT } from './world.js?v=highways-park-1';
+import { nearestRoadLine } from './lanes.js?v=highways-park-1';
 
 // На какой конец трассы выгоднее сначала попасть из города.
 export function remoteExit(cityId, edge) {

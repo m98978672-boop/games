@@ -1,6 +1,6 @@
-import { CITIES } from './world.js?v=guide-1';
-import { severity } from './incidents.js?v=guide-1';
-import { ROAD_TYPES } from './road-rules.js?v=guide-1';
+import { CITIES } from './world.js?v=highways-park-1';
+import { severity } from './incidents.js?v=highways-park-1';
+import { ROAD_TYPES } from './road-rules.js?v=highways-park-1';
 // Игровые правила перевозок без зависимости от браузера и Three.js.
 export const TRUCKS = {
   pickup: { name: 'Пикап', capacity: 3, price: 0, maxSpeed: 13 },
@@ -37,7 +37,7 @@ const JOBS = [
   { cargo: 'Материалы на лесную базу', from: 'factory', to: 'forest-7', weight: 6, pay: 16000, rep: 25 },
 ];
 export function initialState() {
-  return { money: 1000, reputation: 0, completed: 0, owned: ['pickup'], truck: 'pickup', job: null, pending: null, fleet: { pickup: { fuel: 100, condition: 100 } }, earnings: 0, expenses: 0, accidents: 0 };
+  return { money: 1000, reputation: 0, completed: 0, owned: ['pickup'], truck: 'pickup', job: null, operation: null, pending: null, fleet: { pickup: { fuel: 100, condition: 100 } }, earnings: 0, expenses: 0, accidents: 0 };
 }
 export function offers(state) {
   // Новые перевозки открываются грузоподъёмностью, а не случайностью.
@@ -66,10 +66,26 @@ export function advanceJob(state, depotId) {
   }
   return null;
 }
+// Погрузка и разгрузка занимают игровое время; состояние операции сохраняется.
+export function startCargoOperation(state, depotId) {
+  const job = jobInfo(state);
+  if (!job || state.operation || !state.job || (state.job.stage === 'pickup' ? job.from : job.to) !== depotId) return false;
+  const total = 10 + job.weight * 2;
+  state.operation = { jobId: job.id, stage: state.job.stage, depotId, remaining: total, total };
+  return true;
+}
+export function advanceCargoOperation(state, seconds) {
+  const op = state.operation;
+  if (!op || !Number.isFinite(seconds) || seconds < 0) return null;
+  op.remaining = Math.max(0, op.remaining - seconds);
+  if (op.remaining > 0) return null;
+  state.operation = null;
+  return advanceJob(state, op.depotId);
+}
 export function cancelJob(state) {
   if (!state.job) return false;
   state.reputation = Math.max(0, state.reputation - 5);
-  state.job = null;
+  state.job = null; state.operation = null;
   return true;
 }
 export function acquireTruck(state, kind, atDealer) {
@@ -117,6 +133,11 @@ export function restoreState(data) {
   if (data.job && Number.isInteger(data.job.id) && ['pickup', 'delivery'].includes(data.job.stage)) {
     const job = JOBS[data.job.id];
     if (job && job.weight <= TRUCKS[state.truck].capacity) state.job = { id: data.job.id, stage: data.job.stage };
+  }
+  const op = data.operation, job = jobInfo(state);
+  if (job && op && op.jobId === job.id && op.stage === state.job.stage && op.depotId === (op.stage === 'pickup' ? job.from : job.to)
+      && Number.isFinite(op.total) && op.total === 10 + job.weight * 2 && Number.isFinite(op.remaining) && op.remaining > 0 && op.remaining <= op.total) {
+    state.operation = { jobId: op.jobId, stage: op.stage, depotId: op.depotId, remaining: op.remaining, total: op.total };
   }
   return state;
 }

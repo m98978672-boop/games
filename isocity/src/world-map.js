@@ -1,5 +1,5 @@
 // Города расположены неравномерно; трассы по-прежнему соединяют соседей кольца.
-import { CITIES, CITY_COUNT, neighbour, routeBiomes, routeSectionAt, BIOME_NAMES } from './world.js?v=guide-1';
+import { CITIES, CITY_COUNT, neighbour, routeBiomes, routeSectionAt, BIOME_NAMES } from './world.js?v=highways-park-1';
 
 export const BIOME_COLORS = { field: '#d3b85f', forest: '#52a86b', river: '#62b9db', mountain: '#a6a4ae', village: '#e3996c' };
 export function worldMapData(location, position, size, roadWidth, destination = null) {
