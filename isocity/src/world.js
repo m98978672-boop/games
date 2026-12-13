@@ -2,6 +2,7 @@
 export const CITIES = ['Изосити', 'Сосновск', 'Речной', 'Луговой', 'Горный', 'Солнечный', 'Озерск', 'Берёзов', 'Новый порт', 'Заречье', 'Каменск'];
 export const CITY_COUNT = CITIES.length;
 export const GATE_ROW = 5;
+export const CITY_EXIT_LENGTH = 60;
 export function validCity(id) { return Number.isInteger(id) && id >= 0 && id < CITY_COUNT; }
 export function neighbour(id, direction) { return (id + direction + CITY_COUNT) % CITY_COUNT; }
 export function directionTo(from, to) {
@@ -34,9 +35,9 @@ export function urbanCell(id, x, z, blocks) {
 }
 export function savedCity(data) { return validCity(data?.city) ? data.city : 0; }
 // Переход разрешён только у края и только при движении по соединительной дороге.
-export function exitDirection(x, z, deltaX, gateZ, citySize, roadWidth) {
+export function exitDirection(x, z, deltaX, gateZ, citySize, roadWidth, approach = 0) {
   if (Math.abs(z - gateZ) >= roadWidth / 2 - 0.25) return 0;
-  const exit = citySize / 2 - 3.5;
+  const exit = citySize / 2 - 3.5 + approach;
   return x >= exit && deltaX > 0.1 ? 1 : x <= -exit && deltaX < -0.1 ? -1 : 0;
 }
 

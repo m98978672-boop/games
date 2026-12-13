@@ -10,13 +10,13 @@
    ============================================================ */
 
 import * as THREE from '../vendor/three.module.js';
-import { buildCity, updateTrafficLights, CITY_SIZE, BLOCKS } from './city.js?v=auto-drive-1';
-import { Traffic, HighwayTraffic, setVehicleNight } from './traffic.js?v=auto-drive-1';
-import { buildVehicle, setNightMode, BUILDING_KINDS } from './models.js?v=auto-drive-1';
-import { createDriver } from './driver.js?v=auto-drive-1';
-import { cameraBounds, truckCameraZoom } from './responsive.js?v=auto-drive-1';
-import { savedLocation, GATE_ROW } from './world.js?v=auto-drive-1';
-import { buildCountryside } from './countryside.js?v=auto-drive-1';
+import { buildCity, updateTrafficLights, CITY_SIZE, BLOCKS } from './city.js?v=traffic-pass-1';
+import { Traffic, HighwayTraffic, setVehicleNight } from './traffic.js?v=traffic-pass-1';
+import { buildVehicle, setNightMode, BUILDING_KINDS } from './models.js?v=traffic-pass-1';
+import { createDriver } from './driver.js?v=traffic-pass-1';
+import { cameraBounds, truckCameraZoom } from './responsive.js?v=traffic-pass-1';
+import { savedLocation, GATE_ROW } from './world.js?v=traffic-pass-1';
+import { buildCountryside } from './countryside.js?v=traffic-pass-1';
 
 /* ---------------------------------------------------------- движок RatCore */
 const rng = window.GamesEngine.rng(20261213);
@@ -85,8 +85,8 @@ function switchLocation(location) {
     nextTraffic.setProfile($('trafficProfile').value);
     // Трасса создаётся до водителя при загрузке сохранения: поток спавнится
     // в следующих кадрах и не возникает вплотную к управляемой машине.
-    if (isRoute) nextTraffic.getPlayer = () => driver.player.position;
-    else for (let i = 0; i < nextTraffic.target; i++) nextTraffic.spawn();
+    if (!isRoute) for (let i = 0; i < nextTraffic.target; i++) nextTraffic.spawn();
+    nextTraffic.getPlayer = () => driver.trafficState;
     if (!isRoute) for (const block of nextCity.blocks) {
       const parking = block.buildings.find((b) => b.kind === 'parking');
       if (!parking) continue;
@@ -147,7 +147,7 @@ const driver = createDriver({ scene, city, rng, camera, cam, resize, notify: toa
     timeOfDay = (timeOfDay + seconds * 0.12) % 24;
     $('timeSlider').value = timeOfDay; applyTime();
   },
-  onTravel(location, direction) { hideInfo(); const destination = switchLocation(location); if (destination.isRoute) traffic.clearNear(direction > 0 ? destination.roadX[0] + 2 : destination.roadX[BLOCKS] - 2, destination.roadZ[GATE_ROW]); setNightMode(night); return destination; }
+  onTravel(location, direction) { hideInfo(); const destination = switchLocation(location); traffic.clearNear(direction > 0 ? destination.roadX[0] + 2 : destination.roadX[BLOCKS] - 2, destination.roadZ[GATE_ROW]); setNightMode(night); return destination; }
 });
 window.addEventListener('pagehide', () => driver.save());
 

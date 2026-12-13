@@ -1,5 +1,5 @@
-import { forestBranch, routeBiomes, SECTIONS_PER_BIOME, routeSectionAt, routeSectionTarget, citySectionTarget } from './world.js?v=auto-drive-1';
-import { nearestRoadLine, intersectionAnchor } from './lanes.js?v=auto-drive-1';
+import { forestBranch, routeBiomes, SECTIONS_PER_BIOME, routeSectionAt, routeSectionTarget, citySectionTarget } from './world.js?v=traffic-pass-1';
+import { nearestRoadLine, intersectionAnchor } from './lanes.js?v=traffic-pass-1';
 
 // Три поперечные дороги в каждом биоме и две продольные дороги через все биомы.
 export const RURAL_SPAN = 60;
