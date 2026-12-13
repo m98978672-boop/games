@@ -152,12 +152,13 @@ function OrbitArt() {
   );
 }
 
-function TaskCard({ task, onApprove, onDeny, onCancel, busy }) {
+function TaskCard({ task, onApprove, onDeny, onCancel, onShareResult, busy }) {
   const waitingApproval = task.state === 'awaiting-confirmation';
   const waitingConsent = task.state === 'awaiting-consent';
   const blocked = task.state === 'blocked';
   const cloudTask = task.kind === 'model' && task.routePreference === 'cloud';
-  const taskTitle = task.kind === 'native-action'
+  const shareTask = task.kind === 'native-action';
+  const taskTitle = shareTask
     ? 'Передача через системное меню'
     : cloudTask ? `Запрос · ${OPENROUTER_MODEL_NAME}` : 'Локальный запрос';
   return (
@@ -196,13 +197,25 @@ function TaskCard({ task, onApprove, onDeny, onCancel, busy }) {
         <View style={ui.resultBox}>
           <Text style={ui.resultLabel}>{cloudTask ? `ОТВЕТ ИЗ ОБЛАКА · ${OPENROUTER_MODEL_NAME}` : 'ОТВЕТ НА УСТРОЙСТВЕ'}</Text>
           <Text selectable style={ui.resultText}>{task.result.text}</Text>
+          {task.kind === 'model' && typeof onShareResult === 'function' ? (
+            <PrimaryButton title="Поделиться ответом" secondary onPress={() => onShareResult(task)} disabled={busy} />
+          ) : null}
         </View>
       ) : null}
       {blocked ? <Text style={ui.blockedNote}>{task.lastError?.message ?? 'Не запускайте задачу повторно, пока не проверите результат предыдущего действия.'}</Text> : null}
       {waitingApproval ? (
         <View style={ui.taskActions}>
-          <PrimaryButton title="Подтвердить и открыть меню" onPress={() => onApprove(task.id)} busy={busy} />
-          <PrimaryButton title="Не делиться" onPress={() => onDeny(task.id)} secondary disabled={busy} />
+          {shareTask ? (
+            <>
+              <PrimaryButton title="Подтвердить и открыть меню" onPress={() => onApprove(task.id)} busy={busy} />
+              <PrimaryButton title="Не делиться" onPress={() => onDeny(task.id)} secondary disabled={busy} />
+            </>
+          ) : (
+            <>
+              <PrimaryButton title="Подтвердить задачу" onPress={() => onApprove(task.id)} busy={busy} />
+              <PrimaryButton title="Отменить" onPress={() => onDeny(task.id)} secondary disabled={busy} />
+            </>
+          )}
         </View>
       ) : waitingConsent ? (
         <View style={ui.taskActions}>
@@ -221,6 +234,13 @@ function TaskCard({ task, onApprove, onDeny, onCancel, busy }) {
         </View>
       ) : ['pending', 'queued'].includes(task.state) || (task.state === 'running' && task.kind === 'model') ? (
         <View style={ui.taskActions}>
+          {task.state === 'queued' && !shareTask ? (
+            <Text style={ui.blockedNote}>
+              {cloudTask
+                ? 'Запрос ждёт подключённого OpenRouter. Подключите облако в карточке выше — задача отправится сразу после проверки квоты.'
+                : 'Запрос ждёт загрузки локальной модели. Скачайте рекомендованную модель или импортируйте свою в карточке выше — задача выполнится сразу.'}
+            </Text>
+          ) : null}
           <PrimaryButton title="Отменить задачу" onPress={() => onCancel(task.id)} secondary disabled={busy} />
         </View>
       ) : task.state === 'running' && task.kind === 'native-action' ? (
@@ -843,6 +863,14 @@ export default function App() {
   const onApprove = (taskId) => perform(() => agentRef.current.resolveApproval(taskId, true), { taskId });
   const onDeny = (taskId) => perform(() => agentRef.current.resolveApproval(taskId, false), { taskId });
   const onCancel = (taskId) => perform(() => agentRef.current.cancelTask(taskId), { taskId });
+  const onShareResult = (task) => {
+    const text = task?.result?.text;
+    if (typeof text !== 'string' || !text.trim()) return;
+    perform(async () => {
+      await agentRef.current.prepareShare(text.trim());
+      setNotice('Ответ подготовлен к передаче. Проверьте точный текст и подтвердите — системное меню откроется только после подтверждения.');
+    });
+  };
 
   const onLoadConfiguredModel = () => perform(async () => {
     const model = agentRef.current.getConfiguredModel();
@@ -1196,6 +1224,7 @@ export default function App() {
                     onApprove={onApprove}
                     onDeny={onDeny}
                     onCancel={onCancel}
+                    onShareResult={onShareResult}
                     busy={busy && busyTaskId === task.id}
                   />
                 ))}
@@ -1221,6 +1250,7 @@ export default function App() {
                   onApprove={onApprove}
                   onDeny={onDeny}
                   onCancel={onCancel}
+                  onShareResult={onShareResult}
                   busy={busy && busyTaskId === task.id}
                 />
               ))}
