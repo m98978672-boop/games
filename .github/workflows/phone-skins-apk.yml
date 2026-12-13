@@ -42,7 +42,7 @@ jobs:
       - name: Android SDK (cmdline-tools вручную, platform 34, build-tools 34)
         run: |
           set -e
-          SDK_ROOT="$RUNNER_HOME/android-sdk"
+          SDK_ROOT="${RUNNER_HOME:-$HOME}/android-sdk"
           mkdir -p "$SDK_ROOT/cmdline-tools"
           curl -sSL -o /tmp/cmdtools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
           unzip -q /tmp/cmdtools.zip -d "$SDK_ROOT/cmdline-tools"
