@@ -1,3 +1,6 @@
+import { CITIES } from './world.js';
+import { severity } from './incidents.js';
+import { ROAD_TYPES } from './road-rules.js';
 // Игровые правила перевозок без зависимости от браузера и Three.js.
 export const TRUCKS = {
   pickup: { name: 'Пикап', capacity: 3, price: 0, maxSpeed: 13 },
@@ -6,21 +9,31 @@ export const TRUCKS = {
   semi: { name: 'Седельный тягач', capacity: 20, price: 19000, maxSpeed: 10, reputation: 30, delay: 40 },
 };
 export const DEPOTS = [
-  { id: 'warehouse', name: 'Северный склад', i: 1, j: 1 },
-  { id: 'market', name: 'Городской рынок', i: 5, j: 1 },
-  { id: 'factory', name: 'Завод', i: 6, j: 5 },
-  { id: 'port', name: 'Грузовой терминал', i: 1, j: 6 },
+  { id: 'warehouse', name: 'Северный склад', i: 3, j: 3 },
+  { id: 'market', name: 'Городской рынок', i: 7, j: 3 },
+  { id: 'factory', name: 'Завод', i: 8, j: 7 },
+  { id: 'port', name: 'Грузовой терминал', i: 3, j: 8 },
+  { id: 'west', name: 'Западная база', i: 1, j: 10 },
+  { id: 'east', name: 'Восточный логопарк', i: 10, j: 1 },
+  ...CITIES.slice(1).map((name, index) => ({ id: `city-${index + 1}`, name: `${name}: склад`, city: index + 1, i: 5, j: 5 })),
 ];
-export const DEALER = { id: 'dealer', name: 'Дилер грузовиков', i: 1, j: 3 };
+export const DEALER = { id: 'dealer', name: 'Дилер грузовиков', i: 3, j: 5 };
+export const SERVICE = { id: 'service', name: 'АЗС и сервис', i: 2, j: 5 };
+export const FUEL_PRICE = 40;
+export const REPAIR_PRICE = 25;
 const JOBS = [
   { cargo: 'Продукты', from: 'warehouse', to: 'market', weight: 2, pay: 2500, rep: 10 },
   { cargo: 'Запчасти', from: 'market', to: 'factory', weight: 3, pay: 3000, rep: 10 },
   { cargo: 'Стройматериалы', from: 'factory', to: 'port', weight: 6, pay: 5200, rep: 15 },
   { cargo: 'Промышленное оборудование', from: 'port', to: 'warehouse', weight: 10, pay: 8000, rep: 20 },
   { cargo: 'Контейнеры', from: 'warehouse', to: 'factory', weight: 18, pay: 13000, rep: 25 },
+  { cargo: 'Посылки в пригород', from: 'warehouse', to: 'west', weight: 3, pay: 4500, rep: 12 },
+  { cargo: 'Дальняя доставка', from: 'west', to: 'east', weight: 8, pay: 9500, rep: 20 },
+  { cargo: 'Тяжёлая техника', from: 'east', to: 'port', weight: 18, pay: 16000, rep: 30 },
+  ...CITIES.slice(1).map((name, index) => ({ cargo: `Груз в ${name}`, from: 'warehouse', to: `city-${index + 1}`, weight: index < 3 ? 3 : index < 7 ? 8 : 18, pay: 6000 + index * 1200, rep: 15 + index * 2 })),
 ];
 export function initialState() {
-  return { money: 1000, reputation: 0, completed: 0, owned: ['pickup'], truck: 'pickup', job: null, pending: null };
+  return { money: 1000, reputation: 0, completed: 0, owned: ['pickup'], truck: 'pickup', job: null, pending: null, fleet: { pickup: { fuel: 100, condition: 100 } }, earnings: 0, expenses: 0, accidents: 0 };
 }
 export function offers(state) {
   // Новые перевозки открываются грузоподъёмностью, а не случайностью.
@@ -43,7 +56,7 @@ export function advanceJob(state, depotId) {
     return { type: 'pickup', job };
   }
   if (state.job.stage === 'delivery' && depotId === job.to) {
-    state.money += job.pay; state.reputation += job.rep; state.completed++;
+    state.money += job.pay; state.earnings += job.pay; state.reputation += job.rep; state.completed++;
     state.job = null;
     return { type: 'delivery', job };
   }
@@ -63,9 +76,9 @@ export function acquireTruck(state, kind, atDealer) {
   if (state.pending) return 'Сначала получите заказанный грузовик';
   if (state.reputation < (truck.reputation || 0)) return `Нужна репутация ${truck.reputation}`;
   if (state.money < truck.price) return 'Недостаточно денег';
-  state.money -= truck.price;
+  state.money -= truck.price; state.expenses += truck.price;
   if (truck.delay) state.pending = { kind, remaining: truck.delay };
-  else state.owned.push(kind);
+  else { state.owned.push(kind); state.fleet[kind] = { fuel: 100, condition: 100 }; }
   return null;
 }
 export function advanceOrder(state, dt) {
@@ -74,7 +87,7 @@ export function advanceOrder(state, dt) {
 export function collectTruck(state, atDealer) {
   if (!atDealer) return 'Подъезжайте к дилеру';
   if (!state.pending || state.pending.remaining > 0) return 'Грузовик ещё не прибыл';
-  state.owned.push(state.pending.kind); state.pending = null;
+  state.owned.push(state.pending.kind); state.fleet[state.pending.kind] = { fuel: 100, condition: 100 }; state.pending = null;
   return null;
 }
 export function switchTruck(state, kind, atDealer) {
@@ -90,10 +103,61 @@ export function restoreState(data) {
   const owned = Array.isArray(data.owned) ? [...new Set(data.owned.filter(k => Object.hasOwn(TRUCKS, k)))] : [];
   if (!owned.includes('pickup')) owned.push('pickup');
   const state = { ...fallback, money: data.money, reputation: data.reputation, completed: Number.isInteger(data.completed) && data.completed >= 0 ? data.completed : 0, owned, truck: owned.includes(data.truck) ? data.truck : 'pickup' };
+  state.fleet = Object.fromEntries(owned.map(kind => {
+    const value = data.fleet?.[kind];
+    const clamp = (n, fallback) => Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : fallback;
+    return [kind, { fuel: clamp(value?.fuel, 100), condition: clamp(value?.condition, 100) }];
+  }));
+  for (const key of ['earnings', 'expenses', 'accidents']) state[key] = Number.isFinite(data[key]) && data[key] >= 0 ? data[key] : 0;
   if (data.pending && TRUCKS[data.pending.kind]?.delay && !owned.includes(data.pending.kind) && Number.isFinite(data.pending.remaining) && data.pending.remaining >= 0) state.pending = { kind: data.pending.kind, remaining: data.pending.remaining };
   if (data.job && Number.isInteger(data.job.id) && ['pickup', 'delivery'].includes(data.job.stage)) {
     const job = JOBS[data.job.id];
     if (job && job.weight <= TRUCKS[state.truck].capacity) state.job = { id: data.job.id, stage: data.job.stage };
   }
   return state;
+}
+
+// Баланс, топливо и состояние относятся к конкретному купленному грузовику.
+export function vehicleStatus(state) { return state.fleet[state.truck]; }
+export function burnFuel(state, metres, roadType) {
+  const status = vehicleStatus(state);
+  const load = state.job?.stage === 'delivery' ? (jobInfo(state)?.weight || 0) : 0;
+  const sizeFactor = 1 + TRUCKS[state.truck].capacity * 0.025 + load * 0.02;
+  const used = Math.min(status.fuel, Math.max(0, metres) * 0.018 * sizeFactor * (ROAD_TYPES[roadType]?.fuelFactor || 1));
+  status.fuel = Math.max(0, status.fuel - used);
+  return used;
+}
+export function refuel(state, atService) {
+  if (!atService) return 'Остановитесь у АЗС';
+  const status = vehicleStatus(state);
+  const litres = Math.min(100 - status.fuel, Math.floor(state.money / FUEL_PRICE));
+  if (litres < 0.01) return status.fuel > 99.99 ? 'Бак уже полон' : 'Недостаточно денег на топливо';
+  const cost = Math.min(state.money, Math.ceil(litres * FUEL_PRICE));
+  status.fuel = Math.min(100, status.fuel + litres); state.money -= cost; state.expenses += cost;
+  return null;
+}
+export function repair(state, atService) {
+  if (!atService) return 'Остановитесь у сервиса';
+  const status = vehicleStatus(state);
+  const points = Math.min(100 - status.condition, Math.floor(state.money / REPAIR_PRICE));
+  if (points < 0.01) return status.condition > 99.99 ? 'Ремонт не нужен' : 'Недостаточно денег на ремонт';
+  const cost = Math.min(state.money, Math.ceil(points * REPAIR_PRICE));
+  status.condition = Math.min(100, status.condition + points); state.money -= cost; state.expenses += cost;
+  return null;
+}
+export function emergencyFuel(state) {
+  const status = vehicleStatus(state);
+  if (status.fuel > 1) return 'Аварийная доставка доступна при почти пустом баке';
+  const cost = Math.min(state.money, 400);
+  status.fuel = Math.min(100, status.fuel + 8); state.money -= cost; state.expenses += cost;
+  state.reputation = Math.max(0, state.reputation - 2);
+  return null;
+}
+export function recordAccident(state, joules) {
+  const effect = severity(joules), status = vehicleStatus(state);
+  const charged = Math.min(state.money, effect.penalty);
+  state.money -= charged; state.expenses += charged; state.accidents++;
+  state.reputation = Math.max(0, state.reputation - effect.reputation);
+  status.condition = Math.max(0, status.condition - effect.damage);
+  return { ...effect, charged, kilojoules: Math.round(joules / 1000) };
 }

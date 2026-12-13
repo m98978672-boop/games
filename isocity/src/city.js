@@ -17,8 +17,10 @@
 
 import * as THREE from '../vendor/three.module.js';
 import { buildBuilding, buildTree, buildLamp, buildTrafficLight, setTrafficLight, mat } from './models.js';
+import { terrainBoundary, urbanCell } from './world.js';
+import { segmentType, roadTypeAt } from './road-rules.js';
 
-export const BLOCKS = 7;        // кварталов по каждой оси
+export const BLOCKS = 11;        // кварталов по каждой оси
 export const BLOCK = 14;        // размер квартала
 export const ROAD = 7;          // ширина дороги
 export const PITCH = BLOCK + ROAD; // шаг решётки
@@ -86,7 +88,7 @@ function plane(w, d, material, x, y, z, rotY = 0) {
 }
 
 /* ---------------------------------------------------------- сборка города */
-export function buildCity(scene, rng) {
+export function buildCity(scene, rng, cityId = 0) {
   const group = new THREE.Group();
   group.name = 'city';
   scene.add(group);
@@ -94,39 +96,73 @@ export function buildCity(scene, rng) {
   const roadX = [], roadZ = [];
   for (let i = 0; i <= BLOCKS; i++) { roadX.push(roadLine(i)); roadZ.push(roadLine(i)); }
 
-  /* --- подставка-диорама и земля --- */
-  const base = new THREE.Mesh(
-    new THREE.BoxGeometry(CITY_SIZE + 10, 3, CITY_SIZE + 10),
-    mat(0x4a4238, { roughness: 0.9 })
-  );
-  base.position.y = -1.5;
+  /* Неровный контур новых городов — настоящая геометрия земли и её боков. */
+  let base, ground;
+  if (cityId === 0) {
+    base = new THREE.Mesh(new THREE.BoxGeometry(CITY_SIZE + 10, 3, CITY_SIZE + 10), mat(0x4a4238, { roughness: 0.9 }));
+    base.position.y = -1.52;
+    ground = plane(CITY_SIZE + 10, CITY_SIZE + 10, mat(0x6aa84f, { roughness: 1 }), 0, 0, 0);
+  } else {
+    const points = terrainBoundary(cityId, CITY_SIZE);
+    const shape = new THREE.Shape();
+    points.forEach(([x, z], i) => i ? shape.lineTo(x, -z) : shape.moveTo(x, -z));
+    shape.closePath();
+    const volume = new THREE.ExtrudeGeometry(shape, { depth: 3, bevelEnabled: false });
+    volume.translate(0, 0, -3.02); volume.rotateX(-Math.PI / 2);
+    base = new THREE.Mesh(volume, mat(0x4a4238, { roughness: 0.9 }));
+    const surface = new THREE.ShapeGeometry(shape); surface.rotateX(-Math.PI / 2);
+    const greens = [0x78a85b, 0x72a957, 0x86af65, 0x85a872, 0x99ac65];
+    ground = new THREE.Mesh(surface, mat(greens[(cityId - 1) % greens.length], { roughness: 1 }));
+    ground.receiveShadow = true;
+    ground.userData.irregularBoundary = points;
+  }
   base.receiveShadow = true;
-  group.add(base);
-
-  const ground = plane(CITY_SIZE + 10, CITY_SIZE + 10, mat(0x6aa84f, { roughness: 1 }), 0, 0, 0);
-  group.add(ground);
+  group.add(base, ground);
 
   /* --- дороги --- */
   const aTex = asphaltTex(rng);
-  const roadMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, map: aTex || null });
+  if (aTex) { aTex.wrapT = THREE.RepeatWrapping; aTex.repeat.set(1, BLOCK / PITCH); aTex.needsUpdate = true; }
+  const roadMat = new THREE.MeshStandardMaterial({ color: aTex ? 0xffffff : 0x33373c, roughness: 0.95, map: aTex || null });
+  const materials = { street: roadMat, highway: new THREE.MeshStandardMaterial({ color: 0x8899ae, roughness: 0.8, map: aTex }), gravel: mat(0x9e835f, { roughness: 1 }), bridge: new THREE.MeshStandardMaterial({ color: 0xc0d2dc, roughness: 0.7, map: aTex }) };
   const iTex = intersectionTex(rng);
-  const interMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, map: iTex || null });
-  const plainRoad = mat(0x33373c, { roughness: 0.95 });
+  const interMat = new THREE.MeshStandardMaterial({ color: iTex ? 0xffffff : 0x33373c, roughness: 0.95, map: iTex || null });
 
+  // Дороги состоят из непересекающихся отрезков. Перекрёсток — отдельный
+  // квадрат, а не две лежащие друг на друге полосы (z-fighting).
   for (let i = 0; i <= BLOCKS; i++) {
-    /* вертикальная дорога (вдоль Z) */
-    const seg = CITY_SIZE / PITCH;
-    const texV = aTex ? aTex.clone() : null;
-    if (texV) { texV.wrapT = THREE.RepeatWrapping; texV.repeat.set(1, seg); texV.needsUpdate = true; }
-    const mV = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, map: texV || null });
-    group.add(plane(ROAD, CITY_SIZE, mV, roadX[i], 0.02, 0));
-    /* горизонтальная дорога (вдоль X) */
-    const texH = aTex ? aTex.clone() : null;
-    if (texH) { texH.wrapT = THREE.RepeatWrapping; texH.repeat.set(1, seg); texH.needsUpdate = true; }
-    const mH = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, map: texH || null });
-    const pH = plane(ROAD, CITY_SIZE, mH, 0, 0.02, roadZ[i]);
-    pH.rotation.z = Math.PI / 2;
-    group.add(pH);
+    for (let j = 0; j < BLOCKS; j++) {
+      const middle = (roadX[j] + roadX[j + 1]) / 2;
+      const vertical = plane(ROAD, BLOCK, roadMat, roadX[i], 0.05, middle);
+      vertical.userData.roadSurface = 'vertical';
+      group.add(vertical);
+      const type = segmentType('horizontal', i, j);
+      const horizontal = plane(ROAD, BLOCK, materials[type], middle, 0.05, roadZ[i], Math.PI / 2);
+      horizontal.userData.roadSurface = 'horizontal';
+      horizontal.userData.roadType = type;
+      group.add(horizontal);
+    }
+  }
+
+  // Вода под настилом и барьеры вдоль моста, без совпадающих плоскостей.
+  const bridgeX = (roadX[6] + roadX[7]) / 2, bridgeZ = roadZ[5];
+  const water = plane(7, BLOCK * 2 + ROAD, mat(0x5798ae, { roughness: 0.55 }), bridgeX, 0.025, bridgeZ);
+  water.userData.water = true; group.add(water);
+  for (const side of [-1, 1]) {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(BLOCK, 0.35, 0.24), mat(0xc5c9c7));
+    rail.position.set(bridgeX, 0.8, bridgeZ + side * (ROAD / 2 + 0.12));
+    rail.castShadow = true; group.add(rail);
+    for (const offset of [-BLOCK / 2 + 0.5, 0, BLOCK / 2 - 0.5]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.8, 0.2), mat(0x6d777c));
+      post.position.set(bridgeX + offset, 0.4, bridgeZ + side * (ROAD / 2 + 0.12)); group.add(post);
+    }
+  }
+  // Дорожные работы занимают одну полосу грунтовой дороги, вторую можно объехать.
+  const hazards = [{ x: (roadX[4] + roadX[5]) / 2, z: roadZ[2] + 1.7, radius: 0.7, kind: 'Дорожные работы' }];
+  for (const h of hazards) {
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.3, 8), mat(0xf07a36));
+    cone.position.set(h.x, 0.7, h.z); cone.castShadow = true; group.add(cone);
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.12, 1.2), mat(0xe4d7b4));
+    foot.position.set(h.x, 0.11, h.z); group.add(foot);
   }
 
   /* --- перекрёстки и светофоры --- */
@@ -135,7 +171,9 @@ export function buildCity(scene, rng) {
   for (let i = 0; i <= BLOCKS; i++) {
     for (let j = 0; j <= BLOCKS; j++) {
       const x = roadX[i], z = roadZ[j];
-      group.add(plane(ROAD, ROAD, iTex ? interMat : plainRoad, x, 0.03, z));
+      const surface = plane(ROAD, ROAD, interMat, x, 0.05, z);
+      surface.userData.roadSurface = 'intersection';
+      group.add(surface);
       const inter = { x, z, i, j, lights: [], phase: 'NS', timer: rng.next() * 6 };
       if (inner(i) && inner(j)) {
         /* два светофора: по одному на каждую ось */
@@ -188,6 +226,7 @@ export function buildCity(scene, rng) {
 
   for (let bi = 0; bi < BLOCKS; bi++) {
     for (let bj = 0; bj < BLOCKS; bj++) {
+      if (!urbanCell(cityId, bi, bj, BLOCKS)) continue;
       const cx = -CITY_SIZE / 2 + ROAD + BLOCK / 2 + bi * PITCH;
       const cz = -CITY_SIZE / 2 + ROAD + BLOCK / 2 + bj * PITCH;
       const bg = new THREE.Group();
@@ -203,60 +242,67 @@ export function buildCity(scene, rng) {
       floor.receiveShadow = true;
       bg.add(floor);
 
-      const type = blockType(bi, bj);
+      // По обе стороны моста оставляем русло свободным от застройки.
+      const type = bi === 6 && (bj === 4 || bj === 5) ? 'river' : blockType(bi, bj);
       const block = { bi, bj, cx, cz, type, group: bg, buildings: [], w: BLOCK - 2.5, d: BLOCK - 2.5 };
 
-      if (type === 'park') {
-        const p = new THREE.Mesh(new THREE.BoxGeometry(BLOCK - 1, 0.2, BLOCK - 1), plazaMat);
-        p.position.y = 0.1;
-        p.receiveShadow = true;
-        bg.add(p);
-        const n = 5 + Math.floor(rng.next() * 4);
-        for (let k = 0; k < n; k++) {
-          const t = buildTree(rng, 0.9 + rng.next() * 0.7);
-          t.position.set((rng.next() - 0.5) * (BLOCK - 4), 0.18, (rng.next() - 0.5) * (BLOCK - 4));
-          bg.add(t);
+      // Запрещаем пересечение зданий и деревьев по их реальным габаритам.
+      // Это также оставляет пустое место между фасадами и краем дороги.
+      const occupied = [];
+      function place(object) {
+        object.updateMatrixWorld(true);
+        const bounds = new THREE.Box3().setFromObject(object);
+        const margin = 0.18;
+        if (bounds.min.x < -BLOCK / 2 + margin || bounds.max.x > BLOCK / 2 - margin ||
+            bounds.min.z < -BLOCK / 2 + margin || bounds.max.z > BLOCK / 2 - margin) return false;
+        if (occupied.some(other => bounds.min.x < other.max.x + margin && bounds.max.x + margin > other.min.x &&
+          bounds.min.z < other.max.z + margin && bounds.max.z + margin > other.min.z)) return false;
+        occupied.push(bounds);
+        bg.add(object);
+        return true;
+      }
+      function plantTrees(count) {
+        let placed = 0;
+        for (let attempt = 0; attempt < count * 12 && placed < count; attempt++) {
+          const tree = buildTree(rng, 0.75 + rng.next() * 0.45);
+          tree.position.set((rng.next() - 0.5) * (BLOCK - 3), 0.18, (rng.next() - 0.5) * (BLOCK - 3));
+          if (place(tree)) placed++;
         }
-        box2(bg, 3, 0.5, 0.8, mat(0x8a6f4d), 0, 0.45, 0); /* скамейка */
-      } else if (type === 'center') {
-        /* 2–4 здания в квартале */
-        const spots = [[-3.4, -3.4], [3.4, -3.4], [-3.4, 3.4], [3.4, 3.4]];
-        const kinds = ['office', 'tower', 'hotel', 'shop', 'office', 'tower'];
-        const n = 2 + Math.floor(rng.next() * 3);
-        for (let k = 0; k < n; k++) {
-          const b = buildBuilding(kinds[Math.floor(rng.next() * kinds.length)], rng, { w: 5.4, d: 5.4 });
-          b.group.position.set(spots[k][0], 0.18, spots[k][1]);
-          bg.add(b.group);
-          block.buildings.push(b);
-        }
+      }
+      if (type === 'river') {
+        walk.visible = false; floor.visible = false;
+      } else if (type === 'park') {
+        // Площадка заменяет пол, а не накладывается ещё одним слоем сверху.
+        floor.material = plazaMat;
+        const bench = box2(new THREE.Group(), 3, 0.5, 0.8, mat(0x8a6f4d), 0, 0.45, 0);
+        place(bench);
+        plantTrees(5 + Math.floor(rng.next() * 4));
       } else if (type === 'industrial') {
+        // Крупные объекты (в особенности АЗС) занимают квартал целиком.
         const kinds = ['warehouse', 'gas', 'parking', 'warehouse'];
-        const n = 1 + Math.floor(rng.next() * 2);
-        for (let k = 0; k < n; k++) {
-          const b = buildBuilding(kinds[Math.floor(rng.next() * kinds.length)], rng, { w: 9, d: 6 });
-          b.group.position.set(k === 0 ? -2.5 : 3.2, 0.18, k === 0 ? 0 : -3.4);
-          b.group.rotation.y = k === 0 ? 0 : Math.PI / 2;
-          bg.add(b.group);
-          block.buildings.push(b);
-        }
+        const b = buildBuilding(kinds[Math.floor(rng.next() * kinds.length)], rng, { w: 9, d: 6 });
+        b.group.position.set(0, 0.18, 0);
+        b.group.rotation.y = Math.floor(rng.next() * 4) * Math.PI / 2;
+        if (place(b.group)) block.buildings.push(b);
       } else {
-        /* жилой: дома и магазины */
-        const spots = [[-3.6, -3.6], [3.6, -3.6], [-3.6, 3.6], [3.6, 3.6]];
-        const kinds = ['house', 'house', 'cottage', 'shop', 'school', 'hospital'];
+        const spots = [[-3.4, -3.4], [3.4, -3.4], [-3.4, 3.4], [3.4, 3.4]];
+        const kinds = type === 'center'
+          ? ['office', 'tower', 'hotel', 'shop', 'office', 'tower']
+          : ['house', 'house', 'cottage', 'shop', 'school', 'hospital'];
         const n = 2 + Math.floor(rng.next() * 3);
         for (let k = 0; k < n; k++) {
-          const b = buildBuilding(kinds[Math.floor(rng.next() * kinds.length)], rng, { w: 5.6, d: 4.6 });
+          const b = buildBuilding(kinds[Math.floor(rng.next() * kinds.length)], rng,
+            type === 'center' ? { w: 5.4, d: 5.4 } : { w: 5.2, d: 4.4 });
           b.group.position.set(spots[k][0], 0.18, spots[k][1]);
-          b.group.rotation.y = Math.round(rng.next() * 3) * Math.PI / 2;
-          bg.add(b.group);
-          block.buildings.push(b);
+          b.group.rotation.y = Math.floor(rng.next() * 4) * Math.PI / 2;
+          if (place(b.group)) block.buildings.push(b);
         }
-        /* пара деревьев у домов */
-        for (let k = 0; k < 2; k++) {
-          const t = buildTree(rng, 0.8 + rng.next() * 0.5);
-          t.position.set((rng.next() - 0.5) * (BLOCK - 3), 0.18, (rng.next() - 0.5) * (BLOCK - 3));
-          bg.add(t);
+        if (!block.buildings.length) {
+          const fallback = buildBuilding('house', rng);
+          fallback.group.position.set(0, 0.18, 0);
+          if (place(fallback.group)) block.buildings.push(fallback);
         }
+        if (type !== 'center') plantTrees(2);
       }
       blocks.push(block);
     }
@@ -273,10 +319,11 @@ export function buildCity(scene, rng) {
   }
 
   return {
-    group, size: CITY_SIZE, roadX, roadZ, intersections, blocks,
+    id: cityId, group, size: CITY_SIZE, roadX, roadZ, intersections, blocks, hazards,
+    roadTypeAt(x, z) { return roadTypeAt(x, z, roadX, roadZ, ROAD); },
     addBuilding: addBuildingToBlock, clearBlock,
     blockAt(x, z) {
-      return blocks.find((b) => Math.abs(b.cx - x) <= BLOCK / 2 + 1 && Math.abs(b.cz - z) <= BLOCK / 2 + 1) || null;
+      return blocks.find((b) => b.type !== 'river' && Math.abs(b.cx - x) <= BLOCK / 2 + 1 && Math.abs(b.cz - z) <= BLOCK / 2 + 1) || null;
     },
   };
 }

@@ -12,6 +12,14 @@
 import * as THREE from '../vendor/three.module.js';
 import { buildVehicle, VEHICLE_KINDS, glowMats } from './models.js';
 import { BLOCKS, PITCH } from './city.js';
+import { ROAD_TYPES } from './road-rules.js';
+
+export const TRAFFIC_PROFILES = {
+  mixed: ['sedan', 'sedan', 'hatch', 'taxi', 'sport', 'van', 'bus', 'box', 'semi', 'pickup', 'dump', 'tanker', 'police', 'fire'],
+  cars: ['sedan', 'hatch', 'taxi', 'sport', 'van', 'bus'],
+  freight: ['box', 'semi', 'pickup', 'dump', 'tanker'],
+  services: ['police', 'fire', 'bus', 'van'],
+};
 
 const LANE = 1.7;          // смещение полосы от оси дороги
 const EDGE_LEN = PITCH;       // длина ребра = шаг решётки (BLOCK + ROAD)
@@ -31,6 +39,7 @@ export class Traffic {
     this.rng = rng;
     this.vehicles = [];
     this.target = 24;
+    this.profile = 'mixed';
     this.time = 0;
     /* сетка перекрёстков для быстрого доступа */
     this.grid = [];
@@ -46,6 +55,11 @@ export class Traffic {
   count() { return this.vehicles.length; }
 
   setTarget(n) { this.target = THREE.MathUtils.clamp(Math.round(n), 0, 64); }
+
+  setProfile(profile, reset = false) {
+    this.profile = Object.hasOwn(TRAFFIC_PROFILES, profile) ? profile : 'mixed';
+    if (reset) while (this.vehicles.length) this.remove(this.vehicles[this.vehicles.length - 1]);
+  }
 
   /* Точки полосы ребра from→to (две точки: у перекрёстков) */
   lanePoints(from, to) {
@@ -65,10 +79,8 @@ export class Traffic {
   axisOf(from, to) { return from.x !== to.x ? 'EW' : 'NS'; }
 
   randomKind() {
-    const r = this.rng.next();
-    if (r < 0.55) return 'car';
-    if (r < 0.8) return 'truck';
-    return 'any';
+    const kinds = TRAFFIC_PROFILES[this.profile];
+    return kinds[Math.floor(this.rng.next() * kinds.length)];
   }
 
   spawn(kind) {
@@ -89,9 +101,9 @@ export class Traffic {
       if (this.vehicles.some((v) => v.pos.distanceTo(pos) < 7)) continue;
 
       let kindName = kind;
-      if (!kindName || kindName === 'any') {
-        const cat = this.randomKind();
-        const kinds = Object.keys(VEHICLE_KINDS).filter((k) => cat === 'any' || VEHICLE_KINDS[k].category === cat);
+      if (!kindName || kindName === 'any') kindName = this.randomKind();
+      else if (kindName === 'car' || kindName === 'truck') {
+        const kinds = Object.keys(VEHICLE_KINDS).filter(k => VEHICLE_KINDS[k].category === kindName);
         kindName = kinds[Math.floor(rng.next() * kinds.length)];
       }
       const v = buildVehicle(kindName, rng);
@@ -222,7 +234,14 @@ export class Traffic {
     const steer = THREE.MathUtils.clamp((a.heading - prevHeading) / Math.max(dt, 1e-4) * 0.12, -0.5, 0.5);
 
     /* --- желаемая скорость --- */
-    let want = a.maxSpeed;
+    let want = Math.min(a.maxSpeed, ROAD_TYPES[this.city.roadTypeAt(a.pos.x, a.pos.z)].limit);
+    // Увидев конус на своей полосе, водитель замедляется.
+    for (const h of this.city.hazards) {
+      const dx = h.x - a.pos.x, dz = h.z - a.pos.z;
+      const ahead = dx * Math.cos(a.heading) + dz * Math.sin(a.heading);
+      const side = Math.abs(-dx * Math.sin(a.heading) + dz * Math.cos(a.heading));
+      if (ahead > 0 && ahead < 9 && side < 2) want = Math.min(want, 2.5);
+    }
 
     /* светофор: стоп-линия перед перекрёстком */
     const far = a.to;

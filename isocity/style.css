@@ -244,7 +244,7 @@ dialog p { color: var(--ink-dim); font-size: 13px; line-height: 1.5; }
 .driver-buttons button:hover, .driver-action:hover { border-color:var(--accent); }
 .driver-buttons button.active { background:var(--accent); color:var(--accent-ink); }
 .driver-action:disabled { opacity:.45; cursor:not-allowed; }
-.driver-panel { left:12px; top:150px; width:310px; max-height:calc(100% - 165px); overflow:auto; padding:14px; font-size:12px; }
+.driver-panel { left:12px; top:165px; width:310px; max-height:calc(100% - 180px); overflow:auto; padding:14px; font-size:12px; }
 .driver-panel h2 { margin:0 25px 10px 0; font-size:16px; }
 .driver-panel p { margin:5px 0; color:var(--ink-dim); line-height:1.4; }
 .driver-panel .driver-emphasis { color:var(--ink); font-weight:700; }
@@ -311,4 +311,18 @@ dialog { max-height: calc(100dvh - 24px); overflow: auto; }
 }
 @media (max-width: 360px) {
   .hud-btn { flex-basis: 36px; width: 36px; }
+}
+
+.driver-city { color: #8ddae8; font-size: 11px; margin-bottom: 4px; }
+.driver-buttons { flex-wrap: wrap; }
+@media (max-width: 520px) {
+  .driver-buttons { gap: 4px; }
+  .driver-buttons button { font-size: 11px; padding: 6px 7px; min-height: 36px; }
+}
+.vehicle-status { color: #c5d5c9; font-size: 11px; margin: 4px 0; line-height: 1.35; }
+#serviceContent .driver-action { margin: 3px 3px 3px 0; }
+@media (max-width: 520px) {
+  .driver-buttons button { padding-left: 5px; padding-right: 5px; }
+  #followButton { font-size: 0; }
+  #followButton::before { content: '◎'; font-size: 17px; }
 }
