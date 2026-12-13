@@ -37,11 +37,11 @@ jobs:
       - name: Install Android SDK command-line tools
         uses: android-actions/setup-android@v4
 
-      - name: Install Android API 37 platform
-        run: sdkmanager --install 'platforms;android-37'
+      - name: Install Android API 36 platform
+        run: sdkmanager --install 'platforms;android-36'
 
-      - name: Install Android Build Tools 37
-        run: sdkmanager --install 'build-tools;37.0.0'
+      - name: Install Android Build Tools 36
+        run: sdkmanager --install 'build-tools;36.0.0'
 
       - name: Install Android NDK
         run: sdkmanager --install 'ndk;27.1.12297006'
