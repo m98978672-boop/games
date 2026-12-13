@@ -84,9 +84,7 @@ android {
 
     sourceSets {
         main {
-            // Передаём саму задачу, а не папку: так сборщик и lint знают, что
-            // assets появляются после неё.
-            assets.srcDir stageAssets
+            assets.srcDir stagedAssets
         }
     }
 }

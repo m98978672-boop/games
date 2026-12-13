@@ -17,7 +17,7 @@ fi
 {
   grep -n -i -E "what went wrong|error|exception|failed|failure|caused by" "$file" | head -n 40
   echo "----- последние строки -----"
-  tail -n 40 "$file"
+  tail -n 90 "$file"
 } > "$tmp/annot.txt" 2>/dev/null || true
 
 python3 - "$title" "$tmp/annot.txt" <<'PY'
