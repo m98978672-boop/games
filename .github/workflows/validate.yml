@@ -101,6 +101,7 @@ jobs:
           node isocity/tests/models.mjs
           node isocity/tests/logistics.mjs
           node isocity/tests/responsive.mjs
+          node isocity/tests/startup.mjs
           node isocity/tests/city-layout.mjs
           node isocity/tests/world.mjs
           node isocity/tests/countryside.mjs

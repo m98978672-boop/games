@@ -7,7 +7,7 @@
     "storefront": 23,
     "collection": 216,
     "files": 2381,
-    "totalBytes": 93012789,
+    "totalBytes": 93016801,
     "chunks": 553,
     "blockedFiles": 5
   },
@@ -21,8 +21,8 @@
       "play": "isocity/index.html",
       "cover": "isocity/cover.svg",
       "dir": "isocity",
-      "infoHash": "be5f2823bc114c5c75f296f0b42597b6a5eb337cb46ec4774ebc6ef0cb716211",
-      "totalSize": 2352074,
+      "infoHash": "0fb6b7ecdd265cd2cf8b28334569782c00d6de1ed631357d652b44f4a87ccf18",
+      "totalSize": 2356086,
       "chunkSize": 262144,
       "chunkCount": 9,
       "fileCount": 24,
@@ -34,8 +34,8 @@
         },
         {
           "path": "index.html",
-          "size": 12680,
-          "sha256": "7f96e5c21b39b95d96bea3596d07ddd659ddd7cdc3212ce67c3360aba8d3f1b9"
+          "size": 16692,
+          "sha256": "7a690711dc8afa053a2d400b70a4ff9c0cd108e681fc00a76b28abec72ecedd2"
         },
         {
           "path": "src/city.js",
