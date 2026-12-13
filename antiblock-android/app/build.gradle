@@ -1,0 +1,76 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Версия по умолчанию лежит в файле VERSION рядом с проектом.
+// Сборка в CI может передать свои -PversionName и -PversionCode.
+def defaultVersion = rootProject.file('VERSION').exists() ? rootProject.file('VERSION').text.trim() : '1.0.0'
+def appVersionName = (project.findProperty('versionName') ?: defaultVersion).toString()
+def appVersionCode = Integer.parseInt((project.findProperty('versionCode') ?: '1').toString())
+
+android {
+    namespace 'com.antiblock.app'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.antiblock.app'
+        minSdk 24
+        targetSdk 34
+        versionCode appVersionCode
+        versionName appVersionName
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    signingConfigs {
+        release {
+            def keystorePath = System.getenv('ANTIBLOCK_KEYSTORE')
+            if (keystorePath) {
+                storeFile file(keystorePath)
+                storeType System.getenv('ANTIBLOCK_STORE_TYPE') ?: 'pkcs12'
+                storePassword System.getenv('ANTIBLOCK_STORE_PASSWORD')
+                keyAlias System.getenv('ANTIBLOCK_KEY_ALIAS')
+                keyPassword System.getenv('ANTIBLOCK_KEY_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            shrinkResources false
+            // Ключ подписи один и тот же для всех сборок: иначе обновление
+            // не встанет поверх старой версии.
+            if (System.getenv('ANTIBLOCK_KEYSTORE')) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError true
+        checkReleaseBuilds true
+        // Страница «Антиблок» — это и есть приложение, без JavaScript она не работает.
+        disable 'SetJavaScriptEnabled'
+    }
+
+    sourceSets {
+        main {
+            // Страница и общие токены едут в APK как есть: приложение открывает
+            // их локально, без сети, и обновляется вместе с APK.
+            assets.srcDir rootProject.file('../antiblock')
+            assets.srcDir rootProject.file('../shared')
+        }
+    }
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+}

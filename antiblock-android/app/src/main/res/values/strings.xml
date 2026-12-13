@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Антиблок</string>
+
+    <string name="menu_check_updates">Проверить обновления</string>
+    <string name="menu_reload">Обновить страницу</string>
+    <string name="menu_open_in_browser">Открыть в браузере</string>
+    <string name="menu_about">О приложении</string>
+
+    <string name="about_title">О приложении</string>
+    <string name="about_message">Антиблок %1$s (сборка %2$d)\n\nСтраница «Антиблок» внутри приложения: встроенный плеер, подбор зеркал и подписки в один тап. Обновления приходят с GitHub — приложение само проверяет новую версию при запуске.</string>
+
+    <string name="error_title">Не удалось загрузить страницу</string>
+    <string name="error_sub">Проверьте подключение к интернету и попробуйте ещё раз.</string>
+    <string name="error_retry">Повторить</string>
+    <string name="error_back">Назад</string>
+
+    <string name="no_app_for_link">На устройстве нет приложения для этой ссылки</string>
+    <string name="open_in_browser_failed">Не удалось открыть браузер</string>
+    <string name="download_only_in_browser">Такой файл скачать нельзя</string>
+    <string name="download_in_browser">Скачивание откроется в браузере</string>
+
+    <string name="update_checking">Проверяю обновления…</string>
+    <string name="update_none">Релизов с приложением пока нет</string>
+    <string name="update_up_to_date">Установлена последняя версия (%1$s)</string>
+    <string name="update_title">Доступно обновление</string>
+    <string name="update_message">Новая версия %1$s (сейчас %2$s)</string>
+    <string name="update_download">Скачать и установить</string>
+    <string name="update_install">Установить</string>
+    <string name="update_later">Позже</string>
+    <string name="update_downloading">Скачивается обновление %1$s</string>
+    <string name="update_download_started">Скачиваю обновление…</string>
+    <string name="update_download_failed">Не удалось скачать обновление</string>
+    <string name="update_install_title">Нужно разрешение</string>
+    <string name="update_need_permission">Чтобы приложение могло обновиться, разрешите установку приложений из этого источника:\n\nНастройки → «Установка неизвестных приложений» → Антиблок → «Разрешить».\n\nПотом вернитесь сюда — установщик откроется сам.</string>
+    <string name="update_open_settings">Открыть настройки</string>
+    <string name="update_install_failed">Не удалось открыть установщик</string>
+    <string name="update_error_rate_limit">GitHub временно ограничил запросы — попробуйте позже</string>
+    <string name="update_error_http">GitHub ответил кодом %1$d</string>
+    <string name="update_error_network">Не удалось связаться с GitHub</string>
+    <string name="update_no_storage">Нет доступа к памяти устройства</string>
+</resources>

@@ -1,0 +1,220 @@
+name: Антиблок APK
+
+on:
+  push:
+    branches: [arena/fe1e6700-games]
+    tags: ['apk-v*']
+  pull_request:
+    paths:
+      - 'antiblock-android/**'
+      - '.github/workflows/build-antiblock-apk.yml'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Версия X.Y.Z (пусто — взять из antiblock-android/VERSION)'
+        required: false
+        type: string
+      release:
+        description: 'Опубликовать релиз на GitHub'
+        required: false
+        type: boolean
+        default: true
+      emulator:
+        description: 'Проверить на эмуляторе Android'
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: antiblock-apk-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Сборка и проверки
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      code: ${{ steps.version.outputs.code }}
+      released: ${{ steps.release.outputs.released }}
+    steps:
+      - name: Код
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Компоненты SDK
+        run: sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Gradle
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.7'
+
+      - name: Версия
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          REF_NAME: ${{ github.ref_name }}
+          REF: ${{ github.ref }}
+        run: |
+          v="$INPUT_VERSION"
+          if [ -z "$v" ] && [[ "$REF" == refs/tags/apk-v* ]]; then v="${REF_NAME#apk-v}"; fi
+          if [ -z "$v" ]; then v="$(tr -d '[:space:]' < antiblock-android/VERSION)"; fi
+          if ! [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::версия должна быть X.Y.Z, получено «$v»"
+            exit 1
+          fi
+          IFS=. read -r major minor patch <<< "$v"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "code=$((major * 10000 + minor * 100 + patch))" >> "$GITHUB_OUTPUT"
+
+      - name: Ключ подписи
+        env:
+          ANTIBLOCK_KEYSTORE_B64: ${{ secrets.ANTIBLOCK_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$ANTIBLOCK_KEYSTORE_B64" ]; then
+            printf '%s' "$ANTIBLOCK_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/antiblock.p12"
+            echo "ключ подписи взят из секрета"
+          elif [ -f antiblock-android/ci/keystore/antiblock-release.p12 ]; then
+            cp antiblock-android/ci/keystore/antiblock-release.p12 "$RUNNER_TEMP/antiblock.p12"
+            echo "ключ подписи взят из репозитория"
+          else
+            echo "::error::Нет ключа подписи: добавь секрет ANTIBLOCK_KEYSTORE_B64 или файл antiblock-android/ci/keystore/antiblock-release.p12"
+            exit 1
+          fi
+
+      - name: Тесты, lint и сборка
+        working-directory: antiblock-android
+        env:
+          APP_VERSION: ${{ steps.version.outputs.version }}
+          APP_CODE: ${{ steps.version.outputs.code }}
+          ANTIBLOCK_KEYSTORE: ${{ runner.temp }}/antiblock.p12
+          ANTIBLOCK_STORE_TYPE: ${{ secrets.ANTIBLOCK_STORE_TYPE || 'pkcs12' }}
+          ANTIBLOCK_STORE_PASSWORD: ${{ secrets.ANTIBLOCK_STORE_PASSWORD || 'antiblock' }}
+          ANTIBLOCK_KEY_ALIAS: ${{ secrets.ANTIBLOCK_KEY_ALIAS || 'antiblock' }}
+          ANTIBLOCK_KEY_PASSWORD: ${{ secrets.ANTIBLOCK_KEY_PASSWORD || 'antiblock' }}
+        run: |
+          gradle --no-daemon \
+            :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease \
+            -PversionName="$APP_VERSION" -PversionCode="$APP_CODE"
+
+      - name: Проверка APK
+        working-directory: antiblock-android
+        env:
+          APP_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          apk=app/build/outputs/apk/release/app-release.apk
+          export PATH="$ANDROID_HOME/build-tools/34.0.0:$PATH"
+
+          apksigner verify --verbose --print-certs "$apk"
+
+          # Ключ должен быть тем же, что и в прошлых сборках: иначе обновление
+          # не встанет поверх установленного приложения.
+          want="$(tr -d '[:space:]' < ci/keystore/SHA256.txt | tr 'A-F' 'a-f')"
+          got="$(apksigner verify --print-certs "$apk" | grep -m1 -o 'SHA-256 digest: [0-9a-f:]*' | sed 's/.*: //' | tr -d ':' | tr 'A-F' 'a-f')"
+          echo "отпечаток ключа: $got"
+          if [ "$got" != "$want" ]; then
+            echo "::error::ключ подписи изменился (ожидали $want) — старые установки не обновятся"
+            exit 1
+          fi
+
+          badging="$(aapt2 dump badging "$apk")"
+          printf '%s\n' "$badging" | sed -n '1,14p'
+          printf '%s\n' "$badging" | grep -q "package: name='com.antiblock.app'" || { echo "::error::не тот пакет"; exit 1; }
+          printf '%s\n' "$badging" | grep -q "versionName='$APP_VERSION'" || { echo "::error::не та версия"; exit 1; }
+          printf '%s\n' "$badging" | grep -q "uses-permission: name='android.permission.REQUEST_INSTALL_PACKAGES'" || { echo "::error::нет права ставить обновления"; exit 1; }
+
+          for f in assets/antiblock/index.html assets/antiblock/app.js assets/antiblock/style.css \
+                   assets/antiblock/vendor/hls.min.js assets/shared/tokens.css; do
+            unzip -l "$apk" | grep -q " $f$" || { echo "::error::в APK нет $f"; exit 1; }
+          done
+          ls -la "$apk"
+
+      - name: Копия APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: antiblock-apk
+          path: antiblock-android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Релиз на GitHub
+        id: release
+        if: startsWith(github.ref, 'refs/tags/apk-v') || (github.event_name == 'workflow_dispatch' && inputs.release)
+        working-directory: antiblock-android
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APP_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          tag="apk-v$APP_VERSION"
+          cp app/build/outputs/apk/release/app-release.apk "antiblock-$APP_VERSION.apk"
+          prev="$(git tag -l 'apk-v*' --sort=-v:refname | grep -v "^$tag$" | head -n 1 || true)"
+          {
+            echo "## Антиблок $APP_VERSION"
+            echo
+            if [ -n "$prev" ]; then
+              echo "### Что изменилось с $prev"
+              git log "$prev..HEAD" --pretty=format:'- %s' -- antiblock-android antiblock shared | sed '/^$/d'
+              echo
+            fi
+            echo "### Как поставить"
+            echo "1. Скачай \`antiblock-$APP_VERSION.apk\` ниже."
+            echo "2. Открой файл и подтверди установку."
+            echo
+            echo "Дальше приложение обновляется само: при запуске оно проверяет этот релиз и предлагает обновиться."
+          } > "$RUNNER_TEMP/notes.md"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "antiblock-$APP_VERSION.apk" --clobber
+          else
+            gh release create "$tag" "antiblock-$APP_VERSION.apk" \
+              --title "Антиблок $APP_VERSION" --notes-file "$RUNNER_TEMP/notes.md" --target "$GITHUB_SHA"
+          fi
+          echo "released=true" >> "$GITHUB_OUTPUT"
+
+  emulator:
+    name: Проверка на эмуляторе
+    needs: build
+    if: >-
+      (startsWith(github.ref, 'refs/tags/apk-v') ||
+       (github.event_name == 'workflow_dispatch' && inputs.release && inputs.emulator)) &&
+      needs.build.outputs.released == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Код
+        uses: actions/checkout@v4
+
+      - name: APK
+        uses: actions/download-artifact@v4
+        with:
+          name: antiblock-apk
+          path: apk
+
+      - name: Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Эмулятор и смоук-тест
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          api-level: 30
+          target: default
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          script: antiblock-android/ci/emulator-test.sh apk/app-release.apk ${{ needs.build.outputs.version }}

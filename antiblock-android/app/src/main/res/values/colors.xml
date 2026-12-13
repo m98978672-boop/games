@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Те же цвета, что на странице: тёмный фон и тёплый текст. -->
+    <color name="window_bg">#0b0d0c</color>
+    <color name="ink">#f2ecdf</color>
+    <color name="ink_dim">#a9a294</color>
+    <color name="ic_launcher_background">#0b0d0c</color>
+</resources>

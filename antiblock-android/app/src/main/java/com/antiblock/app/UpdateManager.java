@@ -1,0 +1,440 @@
+package com.antiblock.app;
+
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.DownloadManager;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.SharedPreferences;
+import android.database.Cursor;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
+import android.util.Log;
+import android.widget.Toast;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * Обновление приложения прямо с GitHub.
+ *
+ * При запуске (раз в 6 часов) и по кнопке в меню спрашиваем список релизов
+ * репозитория, сравниваем версии, качаем APK и показываем системный
+ * установщик. Все сборки подписаны одним ключом, поэтому обновление
+ * ставится поверх старой версии, без удаления.
+ *
+ * Android не даёт установить APK молча: последний шаг всегда подтверждает
+ * человек. Всё до него приложение делает само.
+ */
+final class UpdateManager {
+
+    private static final String TAG = "AntiblockUpdate";
+    private static final String PREFS = "antiblock_updates";
+    private static final String KEY_LAST_CHECK = "last_check";
+    private static final String KEY_DOWNLOAD_ID = "download_id";
+    private static final String KEY_PENDING_PATH = "pending_path";
+    private static final String KEY_PENDING_VERSION = "pending_version";
+    private static final String KEY_INSTALL_SHOWN = "install_shown";
+    private static final String KEY_WAITING_PERMISSION = "waiting_permission";
+    private static final long CHECK_INTERVAL_MS = 6L * 60L * 60L * 1000L;
+    private static final long NO_DOWNLOAD = -1L;
+    private static final String FILE_PREFIX = "antiblock-update-";
+
+    private final Activity activity;
+    private final SharedPreferences prefs;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final ExecutorService io = Executors.newSingleThreadExecutor();
+    private boolean checking;
+    private boolean released;
+
+    private final BroadcastReceiver onDownloaded = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            long id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, NO_DOWNLOAD);
+            if (id != NO_DOWNLOAD && id == prefs.getLong(KEY_DOWNLOAD_ID, NO_DOWNLOAD)) {
+                main.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        onDownloadFinished(id);
+                    }
+                });
+            }
+        }
+    };
+
+    UpdateManager(Activity activity) {
+        this.activity = activity;
+        this.prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        IntentFilter filter = new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            activity.registerReceiver(onDownloaded, filter, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            activity.registerReceiver(onDownloaded, filter);
+        }
+        String pendingVersion = prefs.getString(KEY_PENDING_VERSION, null);
+        if (pendingVersion != null && UpdateLogic.compare(pendingVersion, BuildConfig.VERSION_NAME) <= 0) {
+            // Обновление уже стоит (или файл остался от прошлой версии) — убираем.
+            clearPending();
+        }
+        cleanOldFiles();
+    }
+
+    /** Тихая проверка при запуске: не чаще раза в 6 часов. */
+    void checkAuto() {
+        long last = prefs.getLong(KEY_LAST_CHECK, 0L);
+        if (System.currentTimeMillis() - last < CHECK_INTERVAL_MS) return;
+        startCheck(false);
+    }
+
+    /** Проверка по кнопке в меню: всегда говорит результат. */
+    void checkManual() {
+        if (checking) return;
+        toast(activity.getString(R.string.update_checking));
+        startCheck(true);
+    }
+
+    /** Вызывается, когда приложение снова на экране. */
+    void onResume() {
+        if (prefs.getBoolean(KEY_WAITING_PERMISSION, false) && canRequestInstall()) {
+            prefs.edit().putBoolean(KEY_WAITING_PERMISSION, false).apply();
+            installPending();
+            return;
+        }
+        long id = prefs.getLong(KEY_DOWNLOAD_ID, NO_DOWNLOAD);
+        if (id == NO_DOWNLOAD || prefs.getBoolean(KEY_INSTALL_SHOWN, false)) return;
+        // Загрузка могла закончиться, пока приложение было закрыто.
+        int status = downloadStatus(id);
+        if (status == DownloadManager.STATUS_SUCCESSFUL) {
+            installPending();
+        } else if (status == DownloadManager.STATUS_FAILED) {
+            Log.w(TAG, "download failed while away, id=" + id);
+            toast(activity.getString(R.string.update_download_failed));
+            clearPending();
+        }
+    }
+
+    void release() {
+        released = true;
+        try {
+            activity.unregisterReceiver(onDownloaded);
+        } catch (IllegalArgumentException e) {
+            // уже был снят
+        }
+        io.shutdownNow();
+    }
+
+    private void startCheck(final boolean manual) {
+        checking = true;
+        io.execute(new Runnable() {
+            @Override
+            public void run() {
+                final Result result = fetchLatest();
+                main.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        checking = false;
+                        if (released) return;
+                        onChecked(result, manual);
+                    }
+                });
+            }
+        });
+    }
+
+    /** Спрашивает у GitHub последний релиз с нашим APK (до трёх страниц). */
+    private Result fetchLatest() {
+        for (int page = 1; page <= 3; page++) {
+            HttpURLConnection conn = null;
+            try {
+                URL url = new URL(UpdateLogic.RELEASES_URL + "&page=" + page);
+                conn = (HttpURLConnection) url.openConnection();
+                conn.setRequestProperty("Accept", "application/vnd.github+json");
+                conn.setRequestProperty("X-GitHub-Api-Version", "2022-11-28");
+                conn.setRequestProperty("User-Agent",
+                        "AntiblockApp/" + BuildConfig.VERSION_NAME + " (Android " + Build.VERSION.RELEASE + ")");
+                conn.setConnectTimeout(10000);
+                conn.setReadTimeout(15000);
+                conn.setInstanceFollowRedirects(true);
+                int code = conn.getResponseCode();
+                if (code == 403 || code == 429) {
+                    return Result.fail(activity.getString(R.string.update_error_rate_limit));
+                }
+                if (code != 200) {
+                    return Result.fail(activity.getString(R.string.update_error_http, code));
+                }
+                String body = readAll(conn.getInputStream(), 8 * 1024 * 1024);
+                UpdateLogic.Apk apk = UpdateLogic.pickLatest(body);
+                if (apk != null) return Result.ok(apk);
+                if (UpdateLogic.countReleases(body) < UpdateLogic.PAGE_SIZE) break; // дальше релизов нет
+            } catch (Exception e) {
+                Log.w(TAG, "update check failed on page " + page, e);
+                return Result.fail(activity.getString(R.string.update_error_network));
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+        }
+        return Result.ok(null);
+    }
+
+    private void onChecked(Result result, boolean manual) {
+        prefs.edit().putLong(KEY_LAST_CHECK, System.currentTimeMillis()).apply();
+        if (result.error != null) {
+            Log.w(TAG, "update check failed: " + result.error);
+            if (manual) toast(result.error);
+            return;
+        }
+        UpdateLogic.Apk apk = result.apk;
+        if (apk == null) {
+            Log.i(TAG, "update check: no apk release yet");
+            if (manual) toast(activity.getString(R.string.update_none));
+            return;
+        }
+        int cmp = UpdateLogic.compare(apk.version, BuildConfig.VERSION_NAME);
+        Log.i(TAG, "update check: installed=" + BuildConfig.VERSION_NAME
+                + " latest=" + apk.version + " newer=" + (cmp > 0));
+        if (cmp <= 0) {
+            if (manual) toast(activity.getString(R.string.update_up_to_date, BuildConfig.VERSION_NAME));
+            return;
+        }
+        showUpdateDialog(apk);
+    }
+
+    private void showUpdateDialog(final UpdateLogic.Apk apk) {
+        if (!canShowDialogs()) return;
+        final boolean ready = apk.version.equals(prefs.getString(KEY_PENDING_VERSION, null))
+                && pendingFile().isFile();
+        StringBuilder msg = new StringBuilder(
+                activity.getString(R.string.update_message, apk.version, BuildConfig.VERSION_NAME));
+        String size = UpdateLogic.formatSize(apk.size);
+        if (!size.isEmpty()) msg.append(" (").append(size).append(')');
+        String notes = UpdateLogic.shortenNotes(apk.notes, 400);
+        if (!notes.isEmpty()) msg.append("\n\n").append(notes);
+        new AlertDialog.Builder(activity)
+                .setTitle(R.string.update_title)
+                .setMessage(msg.toString())
+                .setPositiveButton(ready ? R.string.update_install : R.string.update_download,
+                        new android.content.DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(android.content.DialogInterface dialog, int which) {
+                                if (ready) installPending();
+                                else download(apk);
+                            }
+                        })
+                .setNegativeButton(R.string.update_later, null)
+                .show();
+        Log.i(TAG, "update dialog shown for " + apk.version + (ready ? " (already downloaded)" : ""));
+    }
+
+    private void download(UpdateLogic.Apk apk) {
+        try {
+            DownloadManager dm = (DownloadManager) activity.getSystemService(Context.DOWNLOAD_SERVICE);
+            if (dm == null) {
+                toast(activity.getString(R.string.update_download_failed));
+                return;
+            }
+            File dir = activity.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+            if (dir == null) {
+                toast(activity.getString(R.string.update_no_storage));
+                return;
+            }
+            String fileName = FILE_PREFIX + apk.version + ".apk";
+            File target = new File(dir, fileName);
+            if (target.isFile() && !target.getAbsolutePath().equals(prefs.getString(KEY_PENDING_PATH, null))) {
+                //noinspection ResultOfMethodCallIgnored
+                target.delete();
+            }
+            DownloadManager.Request req = new DownloadManager.Request(Uri.parse(apk.url));
+            req.setTitle(activity.getString(R.string.app_name));
+            req.setDescription(activity.getString(R.string.update_downloading, apk.version));
+            req.setMimeType("application/vnd.android.package-archive");
+            req.setDestinationInExternalFilesDir(activity, Environment.DIRECTORY_DOWNLOADS, fileName);
+            req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+            req.setAllowedOverMetered(true);
+            req.setAllowedOverRoaming(true);
+            long id = dm.enqueue(req);
+            prefs.edit()
+                    .putLong(KEY_DOWNLOAD_ID, id)
+                    .putString(KEY_PENDING_PATH, target.getAbsolutePath())
+                    .putString(KEY_PENDING_VERSION, apk.version)
+                    .putBoolean(KEY_INSTALL_SHOWN, false)
+                    .putBoolean(KEY_WAITING_PERMISSION, false)
+                    .apply();
+            toast(activity.getString(R.string.update_download_started));
+            Log.i(TAG, "download started id=" + id + " version=" + apk.version);
+        } catch (Exception e) {
+            Log.e(TAG, "download failed", e);
+            toast(activity.getString(R.string.update_download_failed));
+        }
+    }
+
+    private void onDownloadFinished(long id) {
+        int status = downloadStatus(id);
+        if (status == DownloadManager.STATUS_SUCCESSFUL) {
+            Log.i(TAG, "download complete id=" + id);
+            installPending();
+        } else if (status == DownloadManager.STATUS_FAILED) {
+            Log.w(TAG, "download failed id=" + id);
+            toast(activity.getString(R.string.update_download_failed));
+            clearPending();
+        }
+    }
+
+    private int downloadStatus(long id) {
+        DownloadManager dm = (DownloadManager) activity.getSystemService(Context.DOWNLOAD_SERVICE);
+        if (dm == null) return DownloadManager.STATUS_FAILED;
+        try (Cursor c = dm.query(new DownloadManager.Query().setFilterById(id))) {
+            if (c != null && c.moveToFirst()) {
+                int idx = c.getColumnIndex(DownloadManager.COLUMN_STATUS);
+                if (idx >= 0) return c.getInt(idx);
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "query download failed", e);
+        }
+        return DownloadManager.STATUS_FAILED;
+    }
+
+    /** Показывает системный установщик для скачанного APK. */
+    private void installPending() {
+        File file = pendingFile();
+        if (!file.isFile() || file.length() < 1024L) {
+            clearPending();
+            return;
+        }
+        if (!canRequestInstall()) {
+            if (!canShowDialogs()) return;
+            prefs.edit().putBoolean(KEY_WAITING_PERMISSION, true).apply();
+            new AlertDialog.Builder(activity)
+                    .setTitle(R.string.update_install_title)
+                    .setMessage(R.string.update_need_permission)
+                    .setPositiveButton(R.string.update_open_settings,
+                            new android.content.DialogInterface.OnClickListener() {
+                                @Override
+                                public void onClick(android.content.DialogInterface dialog, int which) {
+                                    openInstallSettings();
+                                }
+                            })
+                    .setNegativeButton(R.string.update_later, null)
+                    .show();
+            return;
+        }
+        try {
+            Uri uri = android.content.FileProvider.getUriForFile(
+                    activity, activity.getPackageName() + ".fileprovider", file);
+            Intent intent = new Intent(Intent.ACTION_VIEW);
+            intent.setDataAndType(uri, "application/vnd.android.package-archive");
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            prefs.edit().putBoolean(KEY_INSTALL_SHOWN, true).apply();
+            activity.startActivity(intent);
+            Log.i(TAG, "install prompt launched for " + prefs.getString(KEY_PENDING_VERSION, "?"));
+        } catch (Exception e) {
+            Log.e(TAG, "install failed", e);
+            toast(activity.getString(R.string.update_install_failed));
+        }
+    }
+
+    private void openInstallSettings() {
+        try {
+            Intent intent = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:" + activity.getPackageName()));
+            activity.startActivity(intent);
+        } catch (Exception e) {
+            Log.w(TAG, "cannot open install settings", e);
+            toast(activity.getString(R.string.update_install_failed));
+        }
+    }
+
+    private boolean canRequestInstall() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return true;
+        return activity.getPackageManager().canRequestPackageInstalls();
+    }
+
+    private File pendingFile() {
+        String path = prefs.getString(KEY_PENDING_PATH, null);
+        return path == null ? new File("") : new File(path);
+    }
+
+    private void clearPending() {
+        File file = pendingFile();
+        if (file.isFile()) {
+            //noinspection ResultOfMethodCallIgnored
+            file.delete();
+        }
+        prefs.edit()
+                .remove(KEY_DOWNLOAD_ID)
+                .remove(KEY_PENDING_PATH)
+                .remove(KEY_PENDING_VERSION)
+                .remove(KEY_INSTALL_SHOWN)
+                .remove(KEY_WAITING_PERMISSION)
+                .apply();
+    }
+
+    /** Убирает старые скачанные обновления, чтобы не копить мусор. */
+    @SuppressLint("ResultOfMethodCallIgnored")
+    private void cleanOldFiles() {
+        File dir = activity.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+        if (dir == null) return;
+        File[] files = dir.listFiles();
+        if (files == null) return;
+        String keep = prefs.getString(KEY_PENDING_PATH, "");
+        for (File f : files) {
+            String name = f.getName();
+            if (f.isFile() && name.startsWith(FILE_PREFIX) && name.endsWith(".apk")
+                    && !f.getAbsolutePath().equals(keep)) {
+                f.delete();
+            }
+        }
+    }
+
+    private boolean canShowDialogs() {
+        return !activity.isFinishing() && !activity.isDestroyed();
+    }
+
+    private void toast(String text) {
+        Toast.makeText(activity, text, Toast.LENGTH_SHORT).show();
+    }
+
+    private static String readAll(InputStream in, int max) throws IOException {
+        try (InputStream stream = in; ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = stream.read(buf)) > 0) {
+                out.write(buf, 0, n);
+                if (out.size() > max) throw new IOException("ответ слишком большой");
+            }
+            return new String(out.toByteArray(), StandardCharsets.UTF_8);
+        }
+    }
+
+    /** Ответ проверки: либо APK (может быть null — релизов ещё нет), либо ошибка. */
+    private static final class Result {
+        final UpdateLogic.Apk apk;
+        final String error;
+
+        private Result(UpdateLogic.Apk apk, String error) {
+            this.apk = apk;
+            this.error = error;
+        }
+
+        static Result ok(UpdateLogic.Apk apk) {
+            return new Result(apk, null);
+        }
+
+        static Result fail(String error) {
+            return new Result(null, error);
+        }
+    }
+}

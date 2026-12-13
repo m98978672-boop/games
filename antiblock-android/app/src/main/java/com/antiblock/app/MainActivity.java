@@ -1,0 +1,621 @@
+package com.antiblock.app;
+
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
+import android.content.DialogInterface;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.net.Uri;
+import android.os.Bundle;
+import android.util.Log;
+import android.view.Gravity;
+import android.view.Menu;
+import android.view.MenuItem;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.webkit.ConsoleMessage;
+import android.webkit.CookieManager;
+import android.webkit.DownloadListener;
+import android.webkit.JsResult;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.util.Locale;
+
+/**
+ * Приложение «Антиблок»: страница из APK внутри WebView + обновление с GitHub.
+ *
+ * Всё, что умеет страница (встроенный плеер, подбор зеркал, подписки в один
+ * тап), работает и здесь. Ссылки на приложения (1.1.1.1, Hiddify, v2rayNG,
+ * Telegram) открываются системой, а не внутри WebView.
+ */
+public class MainActivity extends Activity {
+
+    private static final String TAG = "Antiblock";
+    /** Та же страница в интернете — для пункта «Открыть в браузере». */
+    private static final String SITE_URL = "https://m98978672-boop.github.io/games/antiblock/";
+    private static final int MENU_UPDATES = 1;
+    private static final int MENU_RELOAD = 2;
+    private static final int MENU_BROWSER = 3;
+    private static final int MENU_ABOUT = 4;
+
+    private FrameLayout root;
+    private WebView web;
+    private ProgressBar progress;
+    private View errorView;
+    private View fullscreenView;
+    private WebChromeClient.CustomViewCallback fullscreenCallback;
+    private int savedSystemUi;
+    private PageServer server;
+    private UpdateManager updates;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        root = new FrameLayout(this);
+        root.setBackgroundColor(getColor(R.color.window_bg));
+        setContentView(root);
+
+        progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        progress.setMax(100);
+        progress.setVisibility(View.GONE);
+        FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(3));
+        plp.gravity = Gravity.TOP;
+        root.addView(progress, plp);
+
+        server = new PageServer(this);
+        createWebView();
+
+        if (savedInstanceState == null
+                || web.restoreState(savedInstanceState) == null
+                || web.getUrl() == null) {
+            web.loadUrl(PageServer.PAGE_URL);
+        }
+
+        updates = new UpdateManager(this);
+        updates.checkAuto();
+        handleShare(getIntent());
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private void createWebView() {
+        web = new WebView(this);
+        web.setLayoutParams(new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        web.setBackgroundColor(getColor(R.color.window_bg));
+
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true); // страница «Антиблок» — это и есть приложение
+        s.setDomStorageEnabled(true);
+        s.setDatabaseEnabled(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        // Ссылки «в новой вкладке» открываем в этом же окне: так страница
+        // остаётся приложением, а не набором вкладок.
+        s.setSupportMultipleWindows(false);
+        s.setJavaScriptCanOpenWindowsAutomatically(true);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        s.setUseWideViewPort(true);
+        s.setLoadWithOverviewMode(true);
+        s.setBuiltInZoomControls(true);
+        s.setDisplayZoomControls(false);
+        s.setTextZoom(100);
+        CookieManager.getInstance().setAcceptCookie(true);
+
+        web.setWebViewClient(new PageClient());
+        web.setWebChromeClient(new PageChrome());
+        web.setDownloadListener(new PageDownloads());
+        if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true);
+        root.addView(web, 0);
+    }
+
+    /** Страница упала (например, не хватило памяти) — поднимаем заново. */
+    private void recreateWebView() {
+        if (web != null) {
+            root.removeView(web);
+            web.destroy();
+            web = null;
+        }
+        hideError();
+        createWebView();
+        web.loadUrl(PageServer.PAGE_URL);
+    }
+
+    // ─── Жизненный цикл ────────────────────────────────────────────────────
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleShare(intent);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (web != null) {
+            web.onResume();
+            web.resumeTimers();
+        }
+        if (updates != null) updates.onResume();
+    }
+
+    @Override
+    protected void onPause() {
+        if (web != null) {
+            web.onPause();
+            web.pauseTimers();
+        }
+        super.onPause();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        if (web != null) web.saveState(outState);
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (updates != null) updates.release();
+        if (web != null) {
+            root.removeView(web);
+            web.destroy();
+            web = null;
+        }
+        super.onDestroy();
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        if (fullscreenView != null) {
+            exitFullscreen();
+            return;
+        }
+        if (web != null && web.canGoBack()) {
+            hideError();
+            web.goBack();
+            return;
+        }
+        super.onBackPressed();
+    }
+
+    // ─── Меню ──────────────────────────────────────────────────────────────
+
+    @Override
+    public boolean onCreateOptionsMenu(Menu menu) {
+        menu.add(0, MENU_UPDATES, 0, R.string.menu_check_updates);
+        menu.add(0, MENU_RELOAD, 1, R.string.menu_reload);
+        menu.add(0, MENU_BROWSER, 2, R.string.menu_open_in_browser);
+        menu.add(0, MENU_ABOUT, 3, R.string.menu_about);
+        return true;
+    }
+
+    @Override
+    public boolean onOptionsItemSelected(MenuItem item) {
+        switch (item.getItemId()) {
+            case MENU_UPDATES:
+                if (updates != null) updates.checkManual();
+                return true;
+            case MENU_RELOAD:
+                hideError();
+                if (web != null) web.reload();
+                return true;
+            case MENU_BROWSER:
+                openCurrentInBrowser();
+                return true;
+            case MENU_ABOUT:
+                showAbout();
+                return true;
+            default:
+                return super.onOptionsItemSelected(item);
+        }
+    }
+
+    private void openCurrentInBrowser() {
+        String url = web == null ? null : web.getUrl();
+        if (url == null || url.startsWith(PageServer.BASE)) url = SITE_URL;
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        } catch (Exception e) {
+            Log.w(TAG, "cannot open browser", e);
+            toast(getString(R.string.open_in_browser_failed));
+        }
+    }
+
+    private void showAbout() {
+        if (!canShowDialogs()) return;
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.about_title)
+                .setMessage(getString(R.string.about_message, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE))
+                .setPositiveButton(android.R.string.ok, null)
+                .show();
+    }
+
+    // ─── Ссылки ────────────────────────────────────────────────────────────
+
+    /** true — ссылку обработала система, false — грузим в WebView. */
+    private boolean handleUrl(String url) {
+        if (url == null) return false;
+        String scheme;
+        try {
+            scheme = Uri.parse(url).getScheme();
+        } catch (Exception e) {
+            return false;
+        }
+        scheme = scheme == null ? "" : scheme.toLowerCase(Locale.ROOT);
+        if (scheme.equals("http") || scheme.equals("https") || scheme.equals("about")
+                || scheme.equals("javascript") || scheme.equals("data") || scheme.equals("blob")) {
+            return false;
+        }
+        if (scheme.equals("intent")) {
+            openIntentUri(url);
+            return true;
+        }
+        if (scheme.equals("mailto")) {
+            openExternal(new Intent(Intent.ACTION_SENDTO, Uri.parse(url)));
+            return true;
+        }
+        if (scheme.equals("tel")) {
+            openExternal(new Intent(Intent.ACTION_DIAL, Uri.parse(url)));
+            return true;
+        }
+        // tg://, hiddify://, v2rayng://, vless://, market:// и прочие схемы приложений
+        openExternal(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        return true;
+    }
+
+    private void openExternal(Intent intent) {
+        try {
+            startActivity(intent);
+        } catch (ActivityNotFoundException e) {
+            toast(getString(R.string.no_app_for_link));
+        } catch (Exception e) {
+            Log.w(TAG, "cannot open link", e);
+            toast(getString(R.string.no_app_for_link));
+        }
+    }
+
+    /**
+     * intent://… — ссылка «открыть приложение». Страница так зовёт 1.1.1.1.
+     * Чужой странице не даём запускать что попало: явные компоненты и
+     * селекторы выкидываем, а «просто открыть приложение по имени пакета»
+     * превращаем в запуск его главного экрана.
+     */
+    private void openIntentUri(String url) {
+        Intent intent;
+        try {
+            intent = Intent.parseUri(url, Intent.URI_INTENT_SCHEME);
+        } catch (Exception e) {
+            Log.w(TAG, "bad intent uri", e);
+            return;
+        }
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        String pkg = intent.getPackage();
+        String fallback = intent.getStringExtra("browser_fallback_url");
+        boolean hasTarget = intent.getAction() != null || intent.getData() != null;
+        if (!hasTarget && pkg != null) {
+            Intent launch = getPackageManager().getLaunchIntentForPackage(pkg);
+            if (launch != null) {
+                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                openExternal(launch);
+                return;
+            }
+            if (isHttp(fallback)) {
+                web.loadUrl(fallback);
+            } else {
+                toast(getString(R.string.no_app_for_link));
+            }
+            return;
+        }
+        intent.addCategory(Intent.CATEGORY_BROWSABLE);
+        intent.setComponent(null);
+        intent.setSelector(null);
+        try {
+            startActivity(intent);
+        } catch (ActivityNotFoundException e) {
+            if (isHttp(fallback)) web.loadUrl(fallback);
+            else toast(getString(R.string.no_app_for_link));
+        } catch (Exception e) {
+            Log.w(TAG, "intent failed", e);
+            toast(getString(R.string.no_app_for_link));
+        }
+    }
+
+    private static boolean isHttp(String url) {
+        return url != null && (url.startsWith("https://") || url.startsWith("http://"));
+    }
+
+    /** Ссылкой поделились в «Антиблок» из другого приложения. */
+    private void handleShare(Intent intent) {
+        if (intent == null || !Intent.ACTION_SEND.equals(intent.getAction()) || web == null) return;
+        String type = intent.getType();
+        if (type != null && !type.startsWith("text/")) return;
+        String text = intent.getStringExtra(Intent.EXTRA_TEXT);
+        if (text == null || text.trim().isEmpty()) return;
+        web.loadUrl(PageServer.PAGE_URL + "?text=" + Uri.encode(text));
+    }
+
+    // ─── WebView ───────────────────────────────────────────────────────────
+
+    private final class PageClient extends WebViewClient {
+
+        @Override
+        public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+            return server.serve(request);
+        }
+
+        @Override
+        public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+            Uri uri = request.getUrl();
+            return handleUrl(uri == null ? null : uri.toString());
+        }
+
+        @Override
+        public void onPageStarted(WebView view, String url, Bitmap favicon) {
+            hideError();
+            progress.setVisibility(View.VISIBLE);
+        }
+
+        @Override
+        public void onPageFinished(WebView view, String url) {
+            progress.setVisibility(View.GONE);
+            Log.i(TAG, "page loaded: " + url);
+            view.evaluateJavascript(
+                    "(document.title||'')+'|'+location.href+'|next='+document.querySelectorAll('#ab-next').length",
+                    new ValueCallback<String>() {
+                        @Override
+                        public void onReceiveValue(String value) {
+                            Log.i(TAG, "page state: " + value);
+                        }
+                    });
+        }
+
+        @Override
+        public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+            if (!request.isForMainFrame()) return;
+            Log.w(TAG, "main frame error " + error.getErrorCode() + " " + error.getDescription()
+                    + " " + request.getUrl());
+            showError();
+        }
+
+        @Override
+        public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
+            if (!request.isForMainFrame() || response.getStatusCode() < 400) return;
+            Log.w(TAG, "main frame http error " + response.getStatusCode() + " " + request.getUrl());
+            showError();
+        }
+
+        @Override
+        public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+            Log.e(TAG, "render process gone, didCrash=" + detail.didCrash());
+            recreateWebView();
+            return true;
+        }
+    }
+
+    private final class PageChrome extends WebChromeClient {
+
+        @Override
+        public void onProgressChanged(WebView view, int newProgress) {
+            progress.setProgress(newProgress);
+            progress.setVisibility(newProgress >= 100 ? View.GONE : View.VISIBLE);
+        }
+
+        @Override
+        public void onShowCustomView(View view, WebChromeClient.CustomViewCallback callback) {
+            if (fullscreenView != null) {
+                callback.onCustomViewHidden();
+                return;
+            }
+            fullscreenView = view;
+            fullscreenCallback = callback;
+            savedSystemUi = getWindow().getDecorView().getSystemUiVisibility();
+            root.addView(view, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            if (web != null) web.setVisibility(View.GONE);
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            getWindow().getDecorView().setSystemUiVisibility(
+                    View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                            | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                            | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                            | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                            | View.SYSTEM_UI_FLAG_FULLSCREEN
+                            | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+        }
+
+        @Override
+        public void onHideCustomView() {
+            exitFullscreen();
+        }
+
+        @Override
+        public boolean onJsAlert(WebView view, String url, String message, final JsResult result) {
+            if (!canShowDialogs()) {
+                result.cancel();
+                return true;
+            }
+            new AlertDialog.Builder(MainActivity.this)
+                    .setMessage(message)
+                    .setPositiveButton(android.R.string.ok, new DialogInterface.OnClickListener() {
+                        @Override
+                        public void onClick(DialogInterface dialog, int which) {
+                            result.confirm();
+                        }
+                    })
+                    .setOnCancelListener(new DialogInterface.OnCancelListener() {
+                        @Override
+                        public void onCancel(DialogInterface dialog) {
+                            result.cancel();
+                        }
+                    })
+                    .show();
+            return true;
+        }
+
+        @Override
+        public boolean onJsConfirm(WebView view, String url, String message, final JsResult result) {
+            if (!canShowDialogs()) {
+                result.cancel();
+                return true;
+            }
+            new AlertDialog.Builder(MainActivity.this)
+                    .setMessage(message)
+                    .setPositiveButton(android.R.string.ok, new DialogInterface.OnClickListener() {
+                        @Override
+                        public void onClick(DialogInterface dialog, int which) {
+                            result.confirm();
+                        }
+                    })
+                    .setNegativeButton(android.R.string.cancel, new DialogInterface.OnClickListener() {
+                        @Override
+                        public void onClick(DialogInterface dialog, int which) {
+                            result.cancel();
+                        }
+                    })
+                    .setOnCancelListener(new DialogInterface.OnCancelListener() {
+                        @Override
+                        public void onCancel(DialogInterface dialog) {
+                            result.cancel();
+                        }
+                    })
+                    .show();
+            return true;
+        }
+
+        @Override
+        public boolean onConsoleMessage(ConsoleMessage message) {
+            Log.d(TAG, "console " + message.messageLevel() + ": " + message.message()
+                    + " (" + message.sourceId() + ":" + message.lineNumber() + ")");
+            return true;
+        }
+    }
+
+    private final class PageDownloads implements DownloadListener {
+        @Override
+        public void onDownloadStart(String url, String userAgent, String contentDisposition,
+                                    String mimeType, long contentLength) {
+            if (!isHttp(url)) {
+                toast(getString(R.string.download_only_in_browser));
+                return;
+            }
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+                toast(getString(R.string.download_in_browser));
+            } catch (Exception e) {
+                Log.w(TAG, "cannot open download url", e);
+                toast(getString(R.string.open_in_browser_failed));
+            }
+        }
+    }
+
+    private void exitFullscreen() {
+        if (fullscreenView == null) return;
+        root.removeView(fullscreenView);
+        fullscreenView = null;
+        if (web != null) web.setVisibility(View.VISIBLE);
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        getWindow().getDecorView().setSystemUiVisibility(savedSystemUi);
+        WebChromeClient.CustomViewCallback callback = fullscreenCallback;
+        fullscreenCallback = null;
+        if (callback != null) callback.onCustomViewHidden();
+    }
+
+    // ─── Экран ошибки ──────────────────────────────────────────────────────
+
+    private void showError() {
+        if (errorView != null || web == null) return;
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER);
+        box.setPadding(dp(24), dp(24), dp(24), dp(24));
+        box.setBackgroundColor(getColor(R.color.window_bg));
+
+        TextView title = new TextView(this);
+        title.setText(R.string.error_title);
+        title.setTextSize(20f);
+        title.setTextColor(getColor(R.color.ink));
+        title.setGravity(Gravity.CENTER);
+        box.addView(title);
+
+        TextView sub = new TextView(this);
+        sub.setText(R.string.error_sub);
+        sub.setTextSize(15f);
+        sub.setTextColor(getColor(R.color.ink_dim));
+        sub.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        slp.topMargin = dp(12);
+        slp.bottomMargin = dp(20);
+        box.addView(sub, slp);
+
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+
+        Button retry = new Button(this);
+        retry.setText(R.string.error_retry);
+        retry.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                hideError();
+                if (web != null) web.reload();
+            }
+        });
+        box.addView(retry, blp);
+
+        if (web.canGoBack()) {
+            Button back = new Button(this);
+            back.setText(R.string.error_back);
+            back.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    hideError();
+                    if (web != null) web.goBack();
+                }
+            });
+            box.addView(back, blp);
+        }
+
+        errorView = box;
+        root.addView(box, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    private void hideError() {
+        if (errorView == null) return;
+        root.removeView(errorView);
+        errorView = null;
+    }
+
+    // ─── Мелочи ────────────────────────────────────────────────────────────
+
+    private boolean canShowDialogs() {
+        return !isFinishing() && !isDestroyed();
+    }
+
+    private int dp(int value) {
+        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    private void toast(String text) {
+        Toast.makeText(this, text, Toast.LENGTH_SHORT).show();
+    }
+}
