@@ -37,15 +37,17 @@ jobs:
       - name: Install Android SDK command-line tools
         uses: android-actions/setup-android@v4
 
-      - name: Install SDK, build tools and NDK used by Expo SDK 58
-        run: |
-          sdkmanager --licenses < <(yes)
-          sdkmanager \
-            'platform-tools' \
-            'platforms;android-37' \
-            'build-tools;37.0.0' \
-            'ndk;27.1.12297006' \
-            'cmake;3.22.1'
+      - name: Install Android API 37 platform
+        run: sdkmanager --install 'platforms;android-37'
+
+      - name: Install Android Build Tools 37
+        run: sdkmanager --install 'build-tools;37.0.0'
+
+      - name: Install Android NDK
+        run: sdkmanager --install 'ndk;27.1.12297006'
+
+      - name: Install CMake for native modules
+        run: sdkmanager --install 'cmake;3.22.1'
 
       - name: Install JavaScript dependencies and llama.rn native artifacts
         working-directory: phone-agent/mobile
