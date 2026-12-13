@@ -100,6 +100,11 @@ jobs:
             exit 1
           fi
 
+      - name: Страница в assets
+        run: |
+          exec > >(tee -a /tmp/job.log) 2>&1
+          antiblock-android/ci/stage-assets.sh
+
       - name: Тесты, lint и сборка
         working-directory: antiblock-android
         env:
@@ -159,8 +164,8 @@ jobs:
 
           echo "--- assets в APK ---"
           unzip -l "$apk" | awk 'NR>3 {print $4}' | grep -E '^assets/' | head -30
-          echo "--- build/staged-assets ---"
-          find app/build/staged-assets -type f 2>/dev/null | sed 's|app/build/staged-assets/||' | head -30
+          echo "--- app/src/main/assets ---"
+          find app/src/main/assets -type f 2>/dev/null | sed 's|app/src/main/assets/||' | head -30
           for f in assets/antiblock/index.html assets/antiblock/app.js assets/antiblock/style.css \
                    assets/antiblock/vendor/hls.min.js assets/shared/tokens.css; do
             unzip -l "$apk" | grep -q " $f$" || { echo "::error::в APK нет $f"; exit 1; }

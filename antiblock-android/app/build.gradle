@@ -9,25 +9,20 @@ def appVersionName = (project.findProperty('versionName') ?: defaultVersion).toS
 def appVersionCode = Integer.parseInt((project.findProperty('versionCode') ?: '1').toString())
 
 // Страница и общие токены едут в APK как есть: приложение открывает их
-// локально, без сети, и обновляется вместе с APK.
-//
-// Складываем их в каталог сборки, а не подключаем папки напрямую: в antiblock/
-// и shared/ есть файлы с одинаковыми именами (README.md), а сборщик ассетов
-// такие дубликаты не принимает. Заодно получается раскладка
-// assets/antiblock/… и assets/shared/…, которую ждёт PageServer.
-def stagedAssets = layout.buildDirectory.dir('staged-assets')
-
-def stageAssets = tasks.register('stageAssets', Sync) {
-    from(rootProject.file('../antiblock')) {
-        into 'antiblock'
-        exclude 'README.md'
+// локально, без сети, и обновляется вместе с APK. В app/src/main/assets их
+// кладёт ci/stage-assets.sh (в CI — шаг «Страница в assets»). Без них собирать
+// нельзя — проверяем перед сборкой.
+def checkAssets = tasks.register('checkAssets') {
+    def index = file('src/main/assets/antiblock/index.html')
+    def tokens = file('src/main/assets/shared/tokens.css')
+    doLast {
+        if (!index.isFile() || !tokens.isFile()) {
+            throw new GradleException('В app/src/main/assets нет страницы: сначала запусти ci/stage-assets.sh')
+        }
     }
-    from(rootProject.file('../shared')) {
-        into 'shared'
-        exclude 'README.md'
-    }
-    into stagedAssets
 }
+
+tasks.named('preBuild') { dependsOn checkAssets }
 
 android {
     namespace 'com.antiblock.app'
@@ -81,21 +76,6 @@ android {
         // Страница «Антиблок» — это и есть приложение, без JavaScript она не работает.
         disable 'SetJavaScriptEnabled'
     }
-
-    sourceSets {
-        main {
-            assets.srcDir stagedAssets
-        }
-    }
-}
-
-// Задачи, которые читают assets (сборщик, модели lint), должны дождаться
-// копирования страницы.
-tasks.configureEach { task ->
-    if (task.name != 'stageAssets') {
-        task.mustRunAfter stageAssets
-    }
-}
 
 dependencies {
     // FileProvider: без него нельзя отдать скачанный APK установщику.

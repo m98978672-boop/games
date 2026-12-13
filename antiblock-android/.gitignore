@@ -3,3 +3,5 @@ build/
 local.properties
 *.iml
 .idea/
+# Страница копируется сюда скриптом ci/stage-assets.sh
+app/src/main/assets/

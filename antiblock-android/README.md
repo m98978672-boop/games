@@ -21,7 +21,10 @@ APK-обёртка страницы «Антиблок» с обновление
 Локально нужны JDK 17, Android SDK (platform 34, build-tools 34.0.0) и Gradle 8.7:
 
     cd antiblock-android
+    ci/stage-assets.sh          # копирует страницу в app/src/main/assets
     gradle :app:assembleRelease
+
+Без `stage-assets.sh` сборка остановится: страницы в APK не будет.
 
 ## Новая версия
 
@@ -58,5 +61,5 @@ GitHub из этой среды было нельзя. **Лучше перене
   поверх старой версии, `window.open`, поворот экрана, «Назад».
 - `ci/setup-android-sdk.sh` — ставит Android SDK на runner'е (свой, без
   стороннего action); `ci/annotate-log.sh` — выносит причину ошибки сборки
-  в аннотации.
+  в аннотации; `ci/stage-assets.sh` — копирует страницу в `app/src/main/assets`.
 - `ci/make-icons.py`, `ci/make-keystore.sh` — как сделаны иконки и ключ.
