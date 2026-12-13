@@ -1,18 +1,18 @@
 import * as THREE from '../vendor/three.module.js';
-import { buildVehicle } from './models.js?v=rural-network-2';
-import { CITY_SIZE, ROAD, BLOCKS } from './city.js?v=rural-network-2';
-import { CITIES, GATE_ROW, neighbour, directionTo, exitDirection, nextLocation, routeDirection, BIOME_NAMES, SECTIONS_PER_BIOME, routeSectionAt, citySectionTarget } from './world.js?v=rural-network-2';
-import { ROAD_TYPES } from './road-rules.js?v=rural-network-2';
-import { followTruck } from './responsive.js?v=rural-network-2';
-import { worldMapData, renderWorldMap, renderLocalMap } from './world-map.js?v=rural-network-2';
-import { ROUTE_SIZE, migrateRoutePosition } from './routes.js?v=rural-network-2';
-import { ruralNetwork, ruralSitePosition, ruralStep } from './rural.js?v=rural-network-2';
-import { sectionSpeed } from './motion.js?v=rural-network-2';
-import { signalStep } from './signals.js?v=rural-network-2';
-import { guidance, remoteExit } from './navigation.js?v=rural-network-2';
-import { nearestRoadLine, laneCenter, alignSavedPosition, lanePoint, intersectionAnchor } from './lanes.js?v=rural-network-2';
-import { massOf, impactEnergy, accidentKind, rectanglesOverlap } from './incidents.js?v=rural-network-2';
-import { TRUCKS, DEPOTS, DEALER, SERVICE, FUEL_PRICE, REPAIR_PRICE, initialState, restoreState, offers, takeJob, jobInfo, startCargoOperation, advanceCargoOperation, cancelJob, acquireTruck, advanceOrder, collectTruck, switchTruck, vehicleStatus, burnFuel, refuel, repair, emergencyFuel, recordAccident } from './logistics.js?v=rural-network-2';
+import { buildVehicle } from './models.js?v=world-map-3';
+import { CITY_SIZE, ROAD, BLOCKS } from './city.js?v=world-map-3';
+import { CITIES, GATE_ROW, neighbour, directionTo, exitDirection, nextLocation, routeDirection, BIOME_NAMES, SECTIONS_PER_BIOME, routeSectionAt, citySectionTarget } from './world.js?v=world-map-3';
+import { ROAD_TYPES } from './road-rules.js?v=world-map-3';
+import { followTruck } from './responsive.js?v=world-map-3';
+import { worldMapData, renderWorldMap, renderLocalMap } from './world-map.js?v=world-map-3';
+import { ROUTE_SIZE, migrateRoutePosition } from './routes.js?v=world-map-3';
+import { ruralNetwork, ruralSitePosition, ruralStep } from './rural.js?v=world-map-3';
+import { sectionSpeed } from './motion.js?v=world-map-3';
+import { signalStep } from './signals.js?v=world-map-3';
+import { guidance, remoteExit } from './navigation.js?v=world-map-3';
+import { nearestRoadLine, laneCenter, alignSavedPosition, lanePoint, intersectionAnchor } from './lanes.js?v=world-map-3';
+import { massOf, impactEnergy, accidentKind, rectanglesOverlap } from './incidents.js?v=world-map-3';
+import { TRUCKS, DEPOTS, DEALER, SERVICE, FUEL_PRICE, REPAIR_PRICE, initialState, restoreState, offers, takeJob, jobInfo, startCargoOperation, advanceCargoOperation, cancelJob, acquireTruck, advanceOrder, collectTruck, switchTruck, vehicleStatus, burnFuel, refuel, repair, emergencyFuel, recordAccident } from './logistics.js?v=world-map-3';
 
 const SAVE = 'isocity-driver-v1';
 const money = n => `${Math.round(n).toLocaleString('ru-RU')} ₽`;
@@ -276,21 +276,45 @@ export function createDriver({ scene, city, rng, camera, cam, resize, notify, on
       }
       panel.hidden = true; dialog.close(); render();
     };
-    renderWorldMap(el('worldMap'), data, chooseCity);
+    const routeSelect = el('mapRouteSelect');
+    routeSelect.replaceChildren();
+    const placeholder = document.createElement('option'); placeholder.value = ''; placeholder.textContent = 'Выберите трассу'; placeholder.disabled = true; routeSelect.append(placeholder);
+    data.edges.forEach(edge => {
+      const option = document.createElement('option'); option.value = edge.edge;
+      option.textContent = `${edge.from.name} ↔ ${edge.to.name}`; routeSelect.append(option);
+    });
     const list = el('mapCityList'); list.replaceChildren();
     CITIES.forEach((name, id) => list.append(button(name, () => chooseCity(id))));
     el('worldMap').classList.remove('zoomed'); el('worldMap').scrollLeft = 0;
     el('mapZoom').setAttribute('aria-pressed', 'false'); el('mapZoom').textContent = 'Увеличить карту';
-    const sites = city.isRoute ? DEPOTS.filter(site => site.remote && site.edge === city.edge) : [SERVICE, ...(city.id === 0 ? [DEALER] : []), ...DEPOTS.filter(site => !site.remote && (site.city ?? 0) === city.id)];
-    renderLocalMap(el('localMap'), city, position, sites, city.size, ROAD);
-    if (city.isRoute) {
-      const section = routeSectionAt(city.edge, position.x, city.size, ROAD);
-      el('localMapTitle').textContent = `${CITIES[city.edge]} ↔ ${CITIES[neighbour(city.edge, 1)]}`;
-      el('localMapInfo').textContent = `${BIOME_NAMES[section.biome]} · участок ${section.inBiome}/${SECTIONS_PER_BIOME} · трасса ${section.index + 1}/${section.total}. Голубая точка — вы, светлые линии — проезжие дороги, жёлтые точки — базы.`;
-    } else {
+    const siteList = el('mapRouteSites');
+    const showRoute = (edgeId, scroll = false) => {
+      const edge = data.edges[edgeId];
+      if (!edge) return;
+      routeSelect.value = String(edgeId);
+      renderWorldMap(el('worldMap'), data, chooseCity, id => showRoute(id, true), edgeId);
+      const here = city.isRoute && city.edge === edgeId;
+      const routeCity = { isRoute: true, edge: edgeId, network: edge.network };
+      renderLocalMap(el('localMap'), routeCity, here ? position : null, edge.sites, ROUTE_SIZE, ROAD);
+      el('localMapTitle').textContent = `${edge.from.name} ↔ ${edge.to.name}`;
+      const section = here ? routeSectionAt(edgeId, position.x, ROUTE_SIZE, ROAD) : null;
+      el('localMapInfo').textContent = (section ? `${BIOME_NAMES[section.biome]} · участок ${section.index + 1}/${section.total}. Голубая точка — вы. ` : '') + 'Цвета — биомы, светлые линии — местные дороги, жёлтые точки — базы.';
+      siteList.replaceChildren();
+      if (edge.sites.length) edge.sites.forEach(site => { const item = document.createElement('li'); item.textContent = site.name; siteList.append(item); });
+      else { const item = document.createElement('li'); item.textContent = 'Баз на этой трассе нет'; siteList.append(item); }
+      if (scroll && matchMedia('(max-width: 760px)').matches) el('localMapTitle').scrollIntoView({ block: 'nearest' });
+    };
+    routeSelect.onchange = () => showRoute(Number(routeSelect.value));
+    const cityView = el('mapCityView'); cityView.hidden = city.isRoute;
+    cityView.onclick = () => {
+      const sites = [SERVICE, ...(city.id === 0 ? [DEALER] : []), ...DEPOTS.filter(site => !site.remote && (site.city ?? 0) === city.id)];
+      renderLocalMap(el('localMap'), city, position, sites, city.size, ROAD);
+      renderWorldMap(el('worldMap'), data, chooseCity, id => showRoute(id, true));
       el('localMapTitle').textContent = `Улицы: ${CITIES[city.id]}`;
       el('localMapInfo').textContent = 'Голубая точка — вы, жёлтые — склады, зелёная — сервис.' + (city.id === 0 ? ' Голубой маркер — дилер.' : '');
-    }
+      siteList.replaceChildren(); routeSelect.value = '';
+    };
+    showRoute(city.isRoute ? city.edge : city.id);
     panel.hidden = true;
     dialog.showModal();
   });

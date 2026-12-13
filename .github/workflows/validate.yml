@@ -110,6 +110,7 @@ jobs:
           node isocity/tests/signals-cargo.mjs
           node isocity/tests/highways-parks.mjs
           node isocity/tests/rural-world.mjs
+          node isocity/tests/world-map-routes.mjs
           node isocity/tests/economy-incidents.mjs
       - name: Check that the RatCore browser bundle is up to date (engine is wired into every section)
         run: |
