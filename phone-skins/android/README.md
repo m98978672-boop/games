@@ -12,8 +12,8 @@
 **https://github.com/m98978672-boop/games/releases/latest/download/phone-skins.apk**
 
 Скачайте и откройте на телефоне, Android попросит разрешить установку
-для приложения — подтвердите. (Собирается debug-подписью: файл сразу
-ставится, но для публикации в Google Play понадобится своя подпись.)
+для приложения — подтвердите. (Подписан постоянным ключом проекта в release/: обновления будут
+ставиться поверх старых версий. Для Google Play ключ заменить своим.)
 
 ## Что умеет приложение сверх веба
 
@@ -49,8 +49,8 @@
 ```bash
 node phone-skins/android/tools/sync-factory-assets.mjs   # заводские ассеты из веба
 cd phone-skins/android
-gradle assembleDebug    # или ./gradlew, если сгенерируете wrapper локально
-# APK: app/build/outputs/apk/debug/app-debug.apk
+gradle assembleRelease    # или ./gradlew, если сгенерируете wrapper локально
+# APK: app/build/outputs/apk/release/app-release.apk
 ```
 
 В CI всё это делает [`.github/workflows/phone-skins-apk.yml`](../../.github/workflows/phone-skins-apk.yml):

@@ -65,10 +65,10 @@ jobs:
       - name: Синхронизация заводских ассетов из веба
         run: node phone-skins/android/tools/sync-factory-assets.mjs
 
-      - name: Сборка APK (debug-подпись, файл сразу ставится на телефон)
+      - name: Сборка APK (постоянная release-подпись проекта)
         working-directory: phone-skins/android
         run: |
-          gradle assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log
+          gradle assembleRelease --no-daemon --stacktrace 2>&1 | tee build.log
           test ${PIPESTATUS[0]} -eq 0
 
       - name: Ошибки сборки — в аннотации и сводку задания
@@ -84,7 +84,7 @@ jobs:
 
       - name: Подготовка phone-skins.apk
         run: |
-          cp phone-skins/android/app/build/outputs/apk/debug/app-debug.apk ./phone-skins.apk
+          cp phone-skins/android/app/build/outputs/apk/release/app-release.apk ./phone-skins.apk
           ls -lh ./phone-skins.apk
 
       - name: APK как артефакт запуска

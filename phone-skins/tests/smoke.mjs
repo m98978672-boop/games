@@ -201,7 +201,7 @@ ok(html.includes('id="btn-fetch-mod"') && html.includes('id="btn-factory"'), 'в
 
 const workflow = readFileSync(join(root, androidFiles[13]), 'utf8');
 for (const [needle, label] of [
-  ['assembleDebug', 'CI собирает APK'],
+  ['assembleRelease', 'CI собирает APK (release-подпись постоянного ключа)'],
   ['action-gh-release', 'CI публикует релиз GitHub'],
   ['sync-factory-assets', 'CI синхронизирует заводские ассеты из веба']
 ]) ok(workflow.includes(needle), label);

@@ -16,9 +16,23 @@ android {
         versionName '1.0.0'
     }
 
+    // Постоянный ключ проекта (release/phone-skins.keystore): без него
+    // Android не даст обновляться поверх старой версии (подпись новая
+    // каждый раз на CI). Личный сайдлоад-проект; для Google Play ключ
+    // заменить своим и не светить в публичном репозитории.
+    signingConfigs {
+        release {
+            storeFile file('../release/phone-skins.keystore')
+            storePassword 'phoneskins'
+            keyAlias 'phoneskins'
+            keyPassword 'phoneskins'
+        }
+    }
+
     buildTypes {
         release {
             minifyEnabled false
+            signingConfig signingConfigs.release
         }
     }
 
