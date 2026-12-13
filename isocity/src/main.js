@@ -10,13 +10,13 @@
    ============================================================ */
 
 import * as THREE from '../vendor/three.module.js';
-import { buildCity, updateTrafficLights, CITY_SIZE, BLOCKS } from './city.js?v=traffic-pass-1';
-import { Traffic, HighwayTraffic, setVehicleNight } from './traffic.js?v=traffic-pass-1';
-import { buildVehicle, setNightMode, BUILDING_KINDS } from './models.js?v=traffic-pass-1';
-import { createDriver } from './driver.js?v=traffic-pass-1';
-import { cameraBounds, truckCameraZoom } from './responsive.js?v=traffic-pass-1';
-import { savedLocation, GATE_ROW } from './world.js?v=traffic-pass-1';
-import { buildCountryside } from './countryside.js?v=traffic-pass-1';
+import { buildCity, updateTrafficLights, CITY_SIZE, BLOCKS } from './city.js?v=realism-speed-1';
+import { Traffic, HighwayTraffic, setVehicleNight } from './traffic.js?v=realism-speed-1';
+import { buildVehicle, setNightMode, BUILDING_KINDS } from './models.js?v=realism-speed-1';
+import { createDriver } from './driver.js?v=realism-speed-1';
+import { cameraBounds, truckCameraZoom } from './responsive.js?v=realism-speed-1';
+import { savedLocation, GATE_ROW } from './world.js?v=realism-speed-1';
+import { buildCountryside } from './countryside.js?v=realism-speed-1';
 
 /* ---------------------------------------------------------- движок RatCore */
 const rng = window.GamesEngine.rng(20261213);

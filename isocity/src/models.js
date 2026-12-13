@@ -161,10 +161,27 @@ function carBody(group, L, W, bodyColor, opts = {}) {
   return body;
 }
 
+const cabinGeometry = new Map();
 function cabin(group, L, W, x, y, h, color) {
-  /* салон: цветной низ + стеклянный верх */
-  box(group, L, h * 0.45, W - 0.16, mat(color, { roughness: 0.35, metalness: 0.25 }), x, y + h * 0.22, 0);
-  box(group, L * 0.86, h * 0.55, W - 0.24, glowMats.windowGlass, x, y + h * 0.72, 0);
+  // Стёкла со скошенным лобовым и задним окном, а не прямоугольный куб.
+  box(group, L, h * 0.44, W - 0.16, mat(color, { roughness: 0.35, metalness: 0.25 }), x, y + h * 0.22, 0);
+  const depth = W - .24, key = `${L}:${depth}:${h}`;
+  let geo = cabinGeometry.get(key);
+  if (!geo) {
+    const shape = new THREE.Shape();
+    shape.moveTo(-L*.48, 0); shape.lineTo(L*.48, 0);
+    shape.lineTo(L*.29, h*.54); shape.lineTo(-L*.32, h*.54); shape.closePath();
+    geo = new THREE.ExtrudeGeometry(shape, {depth, bevelEnabled:false});
+    geo.translate(0, 0, -depth/2); cabinGeometry.set(key, geo);
+  }
+  const glass = mesh(geo, glowMats.windowGlass, x, y + h*.45, 0);
+  glass.userData.vehiclePart = 'cabinGlass'; group.add(glass);
+  const roof = box(group, L*.61, .045, depth + .02, mat(color, {roughness:.35,metalness:.25}), x-L*.015, y+h*.995+.025, 0);
+  roof.userData.vehiclePart = 'cabinRoof';
+  for (const side of [-1, 1]) {
+    const pillar = box(group, .065, h*.52, .025, mat(0x333c40), x-.04, y+h*.72, side*(depth/2+.016));
+    pillar.userData.vehiclePart = 'windowPillar';
+  }
 }
 
 function finishVehicle(group, meta, wheels) {
@@ -230,7 +247,7 @@ function buildPolice(rng, color) {
   const c = color ?? 0xf2ecdf;
   carBody(g, 4.2, 1.8, c);
   cabin(g, 2.1, 1.8, -0.15, 0.9, 0.55, c);
-  box(g, 1.1, 0.14, 1.5, mat(0x1c3a6e, { roughness: 0.4 }), 0, 0.62, 0); /* синяя полоса */
+  for (const side of [-1,1]) box(g, 1.6, .12, .025, mat(0x1c3a6e, {roughness:.4}), -.1, .68, side*.918);
   const bar = new THREE.Group();
   bar.position.set(-0.15, 1.52, 0);
   const red = box(bar, 0.5, 0.18, 0.55, glowMats.policeRed, 0, 0, 0.3);
@@ -258,7 +275,11 @@ function buildVan(rng, color) {
   const g = new THREE.Group();
   const c = color ?? pick(rng, CAR_COLORS);
   carBody(g, 4.6, 1.9, c, { bodyY: 0.75, bodyH: 1.15 });
-  box(g, 1.1, 0.55, 1.7, glowMats.windowGlass, 1.55, 1.35, 0); /* лобовое */
+  box(g, .025, .57, 1.55, glowMats.windowGlass, 2.316, 1.34, 0);
+  for (const side of [-1,1]) {
+    box(g, 1.25, .57, .025, glowMats.windowGlass, 1.15, 1.34, side*.966);
+    box(g, .045, .55, .04, mat(0x343c3f), 1.1, 1.34, side*.987);
+  }
   const wheels = addWheels(g, [[1.5, 0.88, true], [1.5, -0.88, true], [-1.5, 0.88, false], [-1.5, -0.88, false]], 0.35, 0.26);
   return finishVehicle(g, { kind: 'van', name: 'Фургон', category: 'car', maxSpeed: 9, length: 4.8, color: c }, wheels);
 }
@@ -267,9 +288,19 @@ function buildBus(rng, color) {
   const g = new THREE.Group();
   const c = color ?? pick(rng, [0x5aa9e6, 0x6fbf8b, 0xe8b45a, 0xf2ecdf]);
   box(g, 9, 2.1, 2.4, mat(c, { roughness: 0.4, metalness: 0.15 }), 0, 1.55, 0);
-  box(g, 9.02, 0.5, 2.42, glowMats.windowGlass, 0, 2.15, 0); /* лента окон */
-  box(g, 0.9, 1.6, 0.08, mat(0x2b2e33), 3.2, 1.2, 1.21); /* дверь */
-  box(g, 0.9, 1.6, 0.08, mat(0x2b2e33), 0.4, 1.2, 1.21);
+  for (const side of [-1, 1]) {
+    for (let i=0; i<6; i++) {
+      const window = box(g, 1.13, .68, .025, glowMats.windowGlass, -3.65+i*1.35, 2.05, side*1.216);
+      window.userData.vehiclePart = 'busWindow';
+    }
+    box(g, 8.5, .06, .025, mat(0x30383b), 0, 1.58, side*1.216);
+  }
+  box(g, .025, 1.0, 1.95, glowMats.windowGlass, 4.516, 2.05, 0); /* лобовое */
+  for (const x of [3.2,.4]) {
+    box(g, .75, 1.62, .04, mat(0x343d3f), x, 1.31, 1.235);
+    box(g, .58, .68, .025, glowMats.windowGlass, x, 1.86, 1.27);
+  }
+  for (const side of [-1,1]) box(g,.18,.24,.18,mat(0x30383b),4.1,2.18,side*1.26);
   addLights(g, 4.52, 1.0, 0.85, 0.06, 0.2, 0.4, glowMats.headlight);
   addLights(g, 4.52, 1.0, -0.85, 0.06, 0.2, 0.4, glowMats.headlight);
   addLights(g, -4.52, 1.0, 0.85, 0.06, 0.2, 0.4, glowMats.taillight);
@@ -321,9 +352,28 @@ function buildSemi(rng, color) {
   truckCab(g, c, 4.6);
   box(g, 1.2, 0.5, 1.6, mat(0x2b2e33), 3.4, 1.0, 0); /* седельно-сцепное */
   const trailer = new THREE.Group();
+  trailer.name = 'Полуприцеп'; trailer.userData.vehiclePart = 'trailer';
   trailer.position.set(-1.6, 0, 0);
   box(trailer, 8.4, 2.8, 2.5, mat(pick(rng, [0xf2ecdf, 0xd8d3c8, 0x5aa9e6, 0xe2604f]), { roughness: 0.5 }), 0, 2.0, 0);
   box(trailer, 8.42, 0.35, 2.52, mat(c, { roughness: 0.5 }), 0, 0.8, 0);
+  const frame = box(trailer, 8.2, .22, 1.65, mat(0x30363a, {metalness:.45}), 0, .57, 0);
+  frame.userData.vehiclePart = 'trailerChassis';
+  // Две створки и запорные штанги вынесены от торца на разные глубины.
+  for (const side of [-1, 1]) {
+    const door = box(trailer, .035, 1.65, 1.08, mat(0xc8cbca, {metalness:.2}), -4.225, 2.05, side*.57);
+    door.userData.vehiclePart = 'trailerDoor';
+    const lock = box(trailer, .035, 1.35, .055, mat(0x657176, {metalness:.55}), -4.27, 2.05, side*.73);
+    lock.userData.vehiclePart = 'trailerLock';
+    for (const yy of [1.42, 2.68]) box(trailer, .04, .09, .18, mat(0x657176, {metalness:.55}), -4.27, yy, side*.22);
+    // Боковой отбойник и светоотражающие полосы не совпадают с бортом.
+    box(trailer, 7.6, .11, .035, mat(0xd9d8c5), -.1, 1.02, side*1.28);
+    for (let n=0;n<5;n++) {
+      const brace = box(trailer, .045, 1.85, .025, mat(0xb4b9b7, {metalness:.2}), -3.2+n*1.6, 2.05, side*1.267);
+      brace.userData.vehiclePart = 'trailerRib';
+    }
+    for (const px of [-3.4,0,3.1]) box(trailer,.24,.1,.025,mat(0xe5ad4b),px,.88,side*1.285);
+    box(trailer, 5.0, .12, .035, mat(0x454c50), .4, .58, side*.84);
+  }
   g.add(trailer);
   cargoRear(g, -5.8, 2.5);
   const wheels = addWheels(g, [[4.6, 1.0, true], [4.6, -1.0, true], [-4.4, 1.0, false], [-4.4, -1.0, false], [-5.4, 1.0, false], [-5.4, -1.0, false]], 0.46, 0.34);
@@ -333,13 +383,13 @@ function buildSemi(rng, color) {
 function buildPickup(rng, color) {
   const g = new THREE.Group();
   const c = color ?? pick(rng, TRUCK_COLORS);
-  carBody(g, 4.8, 1.9, c, { bodyY: 0.7, bodyH: 0.6 });
-  cabin(g, 1.6, 1.8, 0.7, 1.0, 0.6, c);
+  carBody(g, 4.8, 1.9, c, { bodyY: 0.65, bodyH: 0.45 });
+  cabin(g, 1.6, 1.8, 0.7, 0.875, 0.7, c);
   /* открытый кузов */
-  box(g, 2.0, 0.12, 1.8, mat(0x2b2e33), -1.3, 0.75, 0);
-  box(g, 2.0, 0.45, 0.08, mat(c), -1.3, 1.0, 0.9);
-  box(g, 2.0, 0.45, 0.08, mat(c), -1.3, 1.0, -0.9);
-  box(g, 0.08, 0.45, 1.8, mat(c), -2.3, 1.0, 0);
+  const bed = box(g, 2.0, .06, 1.68, mat(0x343b3b), -1.3, .91, 0);
+  bed.userData.vehiclePart = 'pickupBed';
+  for (const side of [-1,1]) box(g, 2.0, .33, .08, mat(c), -1.3, 1.04, side*.9);
+  box(g, .08, .33, 1.8, mat(c), -2.3, 1.04, 0);
   const wheels = addWheels(g, [[1.55, 0.88, true], [1.55, -0.88, true], [-1.55, 0.88, false], [-1.55, -0.88, false]], 0.38, 0.28);
   return finishVehicle(g, { kind: 'pickup', name: 'Пикап', category: 'truck', maxSpeed: 10, length: 5.0, color: c }, wheels);
 }
@@ -435,6 +485,9 @@ function makeFacadeTexture(base, floors, cols, lit, rng) {
         g.fillStyle = `rgb(${Math.round(52 * v)},${Math.round(72 * v)},${Math.round(92 * v)})`;
       }
       g.fillRect(x, y, w, h);
+      g.strokeStyle = 'rgba(230,225,211,0.7)'; g.lineWidth = 2;
+      g.strokeRect(x, y, w, h); g.fillStyle = 'rgba(232,226,210,0.8)';
+      g.fillRect(x-1, y+h, w+2, 2);
       g.fillStyle = 'rgba(255,255,255,0.18)';
       g.fillRect(x, y, w, h * 0.35);
     }
@@ -482,6 +535,25 @@ function finishBuilding(group, meta) {
   return { group, ...meta };
 }
 
+const signMaterials = new Map();
+function buildingSign(parent, text, w, h, x, y, z) {
+  let material = signMaterials.get(text);
+  if (!material) {
+    let map = null;
+    if (typeof document !== 'undefined') {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+      const ctx = c.getContext('2d'); ctx.fillStyle = '#263c45'; ctx.fillRect(0,0,512,128);
+      ctx.fillStyle = '#f2ead8'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = 'bold 70px sans-serif'; ctx.fillText(text, 256, 66, 485);
+      map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
+    }
+    material = new THREE.MeshBasicMaterial({color:map ? 0xffffff : 0x263c45, map});
+    signMaterials.set(text, material);
+  }
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(w,h), material);
+  sign.position.set(x,y,z); sign.userData.buildingPart = 'sign'; parent.add(sign);
+}
+
 export const BUILDING_KINDS = {
   house:     { name: 'Дом', build: (rng, o) => buildHouse(rng, o) },
   cottage:   { name: 'Коттедж', build: (rng, o) => buildCottage(rng, o) },
@@ -489,6 +561,7 @@ export const BUILDING_KINDS = {
   office:    { name: 'Офис', build: (rng, o) => buildOffice(rng, o) },
   tower:     { name: 'Небоскрёб', build: (rng, o) => buildTower(rng, o) },
   warehouse: { name: 'Склад', build: (rng, o) => buildWarehouse(rng, o) },
+  garage:    { name: 'Гараж', build: (rng, o) => buildGarage(rng, o) },
   church:    { name: 'Церковь', build: (rng, o) => buildChurch(rng, o) },
   parking:   { name: 'Паркинг', build: (rng, o) => buildParking(rng, o) },
   gas:       { name: 'АЗС', build: (rng, o) => buildGas(rng, o) },
@@ -508,7 +581,9 @@ function buildHouse(rng, o = {}) {
   roof.position.y = h;
   g.add(roof);
   box(g, 0.7, 1.4, 0.7, mat(0x9a8a7a), w * 0.28, h + 1.2, 0); /* труба */
-  box(g, 1.0, 1.8, 0.15, mat(0x5a3a28), 0, 0.9, d / 2 + 0.02); /* дверь */
+  box(g, 1.0, 1.8, 0.08, mat(0x5a3a28), 0, 0.9, d / 2 + 0.05); /* дверь */
+  box(g, .08, .08, .035, mat(0xdac08a, {metalness:.5}), .33, .9, d/2+.105);
+  box(g, 1.35, .12, .42, mat(0xddd2bd), 0, .06, d/2+.25);
   return finishBuilding(g, { kind: 'house', name: 'Дом', floors: 2, height: h + 1.8 });
 }
 
@@ -535,6 +610,7 @@ function buildShop(rng, o = {}) {
   awn.rotation.x = 0.35;
   box(g, w * 0.7, 0.7, 0.2, mat(0x1c1e20, { emissive: 0xffd98a, emissiveIntensity: 0.35 }), 0, h - 0.5, d / 2 + 0.05); /* вывеска */
   box(g, w * 0.6, 1.6, 0.15, glowMats.windowGlass, 0, 0.8, d / 2 + 0.02); /* витрина */
+  buildingSign(g,'МАГАЗИН',w*.62,.44,0,h-.5,d/2+.17);
   return finishBuilding(g, { kind: 'shop', name: 'Магазин', floors: 2, height: h });
 }
 
@@ -582,8 +658,36 @@ function buildWarehouse(rng, o = {}) {
   s1.rotation.x = 0.3;
   const s2 = box(g, w + 0.4, 0.15, d * 0.55, mat(0x5a626c), 0, h + 0.7, d * 0.22);
   s2.rotation.x = -0.3;
-  for (let i = -1; i <= 1; i++) box(g, 1.6, 2.2, 0.15, mat(0x3a4048), i * 3, 1.1, d / 2 + 0.02); /* ворота */
+  for (let i = -1; i <= 1; i++) {
+    const x = i * Math.min(3, w/3);
+    box(g, 1.6, 2.2, .06, mat(0x657477), x, 1.1, d/2+.045).userData.buildingPart = 'loadingDoor';
+    for (let j=0;j<5;j++) box(g,1.52,.025,.025,mat(0x424e50),x,.3+j*.4,d/2+.086);
+    for (const side of [-1,1]) box(g,.12,2.3,.08,mat(0xd1c9b6),x+side*.86,1.15,d/2+.05);
+  }
+  buildingSign(g,'СКЛАД', Math.min(w*.4,3.5),.5,0,h-.35,d/2+.065);
   return finishBuilding(g, { kind: 'warehouse', name: 'Склад', floors: 1, height: h + 1.4 });
+}
+
+// Гараж с настоящими отдельными воротами, направляющими и площадкой.
+// Пока это здание-объект города: внутрь управляемый транспорт не заезжает.
+function buildGarage(rng, o = {}) {
+  const g = new THREE.Group();
+  const w = o.w ?? 9, d = o.d ?? 6, h = o.h ?? 3.5;
+  const wall = box(g, w, h, d, mat(0xc1b9a7), 0, h/2, 0);
+  wall.userData.buildingPart = 'garageWalls';
+  box(g, w+.25, .22, d+.25, mat(0x4d5556), 0, h+.11, 0);
+  box(g, w-.2, .12, d-.2, mat(0x737c7c), 0, h+.28, 0);
+  const count = 3, bay = Math.min(2.2, (w-.9)/count-.2);
+  for (let n=0; n<count; n++) {
+    const x = (n-1)*w/3;
+    const door = box(g, bay, 2.15, .06, mat(0x6a7b80, {metalness:.25}), x, 1.1, d/2+.045);
+    door.userData.buildingPart = 'garageDoor';
+    for (let j=0;j<5;j++) box(g, bay-.08, .025, .025, mat(0x405155), x, .35+j*.38, d/2+.086);
+    for (const side of [-1,1]) box(g, .09, 2.25, .08, mat(0xddd3be), x+side*(bay/2+.06), 1.13, d/2+.05);
+    box(g, bay-.15, .04, .6, mat(0x8a908b), x, .04, d/2+.32);
+  }
+  buildingSign(g, 'ГАРАЖ', Math.min(w*.48,4), .55, 0, h-.38, d/2+.065);
+  return finishBuilding(g, {kind:'garage', name:'Гараж', floors:1, height:h+.34});
 }
 
 function buildChurch(rng, o = {}) {
@@ -615,6 +719,11 @@ function buildParking(rng, o = {}) {
     box(g, 0.5, 3.2, 0.5, mat(0x8a9096), sx * (w / 2 - 0.6), 1.6, sz * (d / 2 - 0.6));
   }
   box(g, w * 0.7, 0.8, 0.2, mat(0x3a4048), 0, 3.8, d / 2 - 0.1);
+  buildingSign(g,'P',1.05,.65,0,3.8,d/2+.015);
+  for (const side of [-1,1]) {
+    box(g, w-.8, .12, .12, mat(0xbcc3bf), 0, 3.85, side*(d/2-.2));
+    for (let n=-1;n<=1;n++) box(g,.055,.025,d*.34,mat(0xe7e4d2),n*w/4,3.417,side*d*.23);
+  }
   return finishBuilding(g, { kind: 'parking', name: 'Паркинг', floors: 2, height: 4.2 });
 }
 
@@ -642,6 +751,7 @@ function buildHotel(rng, o = {}) {
   g.add(body);
   box(g, 4, 0.3, 2.4, mat(0x3a4048), 0, 3.4, d / 2 + 1.0); /* козырёк */
   box(g, 2.4, 0.8, 0.2, mat(0x1c1e20, { emissive: 0xffd98a, emissiveIntensity: 0.4 }), 0, h - 0.6, d / 2 + 0.05);
+  buildingSign(g,'ОТЕЛЬ',2.0,.46,0,h-.6,d/2+.17);
   return finishBuilding(g, { kind: 'hotel', name: 'Гостиница', floors, height: h });
 }
 
@@ -654,6 +764,9 @@ function buildHospital(rng, o = {}) {
   box(g, 1.6, 0.5, 1.6, mat(0xe2604f, { emissive: 0xd43a2e, emissiveIntensity: 0.3 }), 0, h + 0.25, 0);
   box(g, 0.5, 1.3, 0.5, mat(0xf2ecdf), 0, h + 0.25, 0);
   box(g, 1.3, 0.5, 0.5, mat(0xf2ecdf), 0, h + 0.25, 0);
+  box(g, 1.3, 1.3, .06, mat(0xf2ecdf), 0, h-.95, d/2+.045);
+  box(g, .32, 1.0, .025, mat(0xd43a2e), 0, h-.95, d/2+.09);
+  box(g, 1.0, .32, .025, mat(0xd43a2e), 0, h-.95, d/2+.12);
   return finishBuilding(g, { kind: 'hospital', name: 'Больница', floors: Math.round(h / 2.6), height: h + 1 });
 }
 
@@ -666,6 +779,7 @@ function buildSchool(rng, o = {}) {
   box(g, w * 0.4, 1.0, d * 0.4, mat(0x8a4a3a), 0, h + 0.5, 0);
   box(g, 0.12, 3.4, 0.12, mat(0xb9bec4, { metalness: 0.6, roughness: 0.3 }), w / 2 + 0.8, 1.7, 0); /* флагшток */
   box(g, 1.1, 0.7, 0.06, mat(0xe2604f), w / 2 + 1.35, 3.0, 0); /* флаг */
+  buildingSign(g,'ШКОЛА',2.5,.45,0,2.7,d/2+.045);
   return finishBuilding(g, { kind: 'school', name: 'Школа', floors: 2, height: h + 1 });
 }
 
