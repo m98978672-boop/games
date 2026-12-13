@@ -176,7 +176,7 @@ adb shell pidof "$PKG" >/dev/null 2>&1 || fail "приложение упало 
 log "поворот экрана пережили"
 
 i=0
-while [ "$i" -lt 3 ]; do
+while [ "$i" -lt 6 ]; do
   adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
   sleep 2
   if ! adb shell pidof "$PKG" >/dev/null 2>&1; then break; fi
