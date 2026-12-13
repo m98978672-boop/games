@@ -10,17 +10,7 @@ def appVersionCode = Integer.parseInt((project.findProperty('versionCode') ?: '1
 
 // Страница и общие токены едут в APK как есть: приложение открывает их
 // локально, без сети, и обновляется вместе с APK. В app/src/main/assets их
-// кладёт ci/stage-assets.sh (в CI — шаг «Страница в assets»). Без них собирать
-// нельзя — проверяем перед сборкой.
-def checkAssets = tasks.register('checkAssets') {
-    def index = file('src/main/assets/antiblock/index.html')
-    def tokens = file('src/main/assets/shared/tokens.css')
-    doLast {
-        if (!index.isFile() || !tokens.isFile()) {
-            throw new GradleException('В app/src/main/assets нет страницы: сначала запусти ci/stage-assets.sh')
-        }
-    }
-}
+// кладёт ci/stage-assets.sh, он же проверяет, что файлы на месте.
 
 android {
     namespace 'com.antiblock.app'
@@ -80,6 +70,3 @@ dependencies {
     implementation 'androidx.core:core:1.13.1'
     testImplementation 'junit:junit:4.13.2'
 }
-
-// Сборка не должна проходить без страницы в assets.
-tasks.named('preBuild').configure { it.dependsOn checkAssets }

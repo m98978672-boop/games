@@ -191,6 +191,8 @@ jobs:
           exec > >(tee -a /tmp/job.log) 2>&1
           tag="apk-v$APP_VERSION"
           cp app/build/outputs/apk/release/app-release.apk "antiblock-$APP_VERSION.apk"
+          sha256sum "antiblock-$APP_VERSION.apk" > "antiblock-$APP_VERSION.apk.sha256"
+          sum="$(cut -d' ' -f1 "antiblock-$APP_VERSION.apk.sha256")"
           prev="$(git tag -l 'apk-v*' --sort=-v:refname | grep -v "^$tag$" | head -n 1 || true)"
           changes=""
           if [ -n "$prev" ]; then
@@ -209,11 +211,13 @@ jobs:
             echo "2. Открой файл и подтверди установку."
             echo
             echo "Дальше приложение обновляется само: при запуске оно проверяет этот релиз и предлагает обновиться."
+            echo
+            echo "SHA-256 файла: \`$sum\` (файл \`antiblock-$APP_VERSION.apk.sha256\` лежит рядом)."
           } > "$RUNNER_TEMP/notes.md"
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" "antiblock-$APP_VERSION.apk" --clobber
+            gh release upload "$tag" "antiblock-$APP_VERSION.apk" "antiblock-$APP_VERSION.apk.sha256" --clobber
           else
-            gh release create "$tag" "antiblock-$APP_VERSION.apk" \
+            gh release create "$tag" "antiblock-$APP_VERSION.apk" "antiblock-$APP_VERSION.apk.sha256" \
               --title "Антиблок $APP_VERSION" --notes-file "$RUNNER_TEMP/notes.md" --target "$GITHUB_SHA"
           fi
           echo "released=true" >> "$GITHUB_OUTPUT"

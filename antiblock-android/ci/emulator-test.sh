@@ -141,7 +141,8 @@ if [ -n "$PREV_VER" ]; then
   wait_log "download started" 15 "начало загрузки"
   wait_log "download complete" 120 "загрузка обновления"
   wait_log "install prompt launched" 20 "запуск установщика"
-  tap_text "Install" || tap_text "Установить" || fail "в установщике нет кнопки Install"
+  tap_text "Install" || tap_text "Установить" || tap_text "Update" || tap_text "Обновить" \
+    || fail "в установщике нет кнопки установки"
 
   want="$(code_of "$VERSION")"
   got=""
