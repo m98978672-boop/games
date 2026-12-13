@@ -5,6 +5,8 @@ import vm from 'node:vm';
 const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 const startupScript = html.match(/<script>\s*([\s\S]*?isocityStartup[\s\S]*?)<\/script>/)?.[1];
 assert.ok(startupScript, 'загрузчик доступен до внешних файлов');
+const version = html.match(/style\.css\?v=([\w-]+)/)?.[1];
+assert.ok(version, 'версия стилей задана');
 const alert = { hidden: true };
 const context = { window: {}, document: { getElementById: id => id === 'startupError' ? alert : null }, Date };
 vm.runInNewContext(startupScript, context);
@@ -13,7 +15,7 @@ const link = { dataset: {}, href: '' };
 for (let attempt = 1; attempt <= 3; attempt++) {
   startup.retryStyle(link);
   assert.equal(link.dataset.attempt, attempt);
-  assert.ok(link.href.includes('style.css?v=rural-network-2&retry='));
+  assert.ok(link.href.includes(`style.css?v=${version}&retry=`));
   assert.equal(alert.hidden, true);
 }
 startup.retryStyle(link);

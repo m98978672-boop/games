@@ -1,5 +1,5 @@
-import { CITY_SIZE, ROAD } from './city.js?v=rural-network-2';
-import { forestBranch } from './world.js?v=rural-network-2';
+import { CITY_SIZE, ROAD } from './city.js?v=world-map-3';
+import { forestBranch } from './world.js?v=world-map-3';
 // 45 протяжённых участков с местом для разгона, а не один сжатый экран.
 export const ROUTE_SIZE = (CITY_SIZE - ROAD) * 8 + ROAD;
 export function migrateRoutePosition(position, oldSize, edge, gateZ) {

@@ -18,10 +18,10 @@
       var attempt = Number(link.dataset.attempt || 0) + 1;
       if (attempt > 3) { this.styleFailed = true; this.showError(); return; }
       link.dataset.attempt = attempt;
-      link.href = 'style.css?v=rural-network-2&retry=' + Date.now() + '-' + attempt;
+      link.href = 'style.css?v=world-map-3&retry=' + Date.now() + '-' + attempt;
     };
   </script>
-  <link rel="stylesheet" href="style.css?v=rural-network-2" onerror="window.isocityStartup.retryStyle(this)">
+  <link rel="stylesheet" href="style.css?v=world-map-3" onerror="window.isocityStartup.retryStyle(this)">
   <script src="../shared/engine.js"></script>
 </head>
 <body>
@@ -123,17 +123,21 @@
     <form method="dialog" class="dialog-close"><button aria-label="Закрыть карту">×</button></form>
     <span class="eyebrow">11 ГОРОДОВ · КОЛЬЦЕВЫЕ ТРАССЫ</span>
     <h2 id="worldMapTitle">Карта мира</h2>
-    <p class="map-intro">Схема всех городов и дорог. Нажмите на город, чтобы выбрать маршрут. Голубой круг — ваше положение.</p>
+    <p class="map-intro">Биомы и местные дороги показаны вдоль каждой трассы. Нажмите на трассу для подробностей или на город, чтобы проложить маршрут. Схема не в масштабе.</p>
     <div class="world-map-layout">
       <div class="world-map-panel">
-        <div class="map-controls"><button id="mapZoom" type="button" aria-pressed="false">Увеличить карту</button><span>Нажмите на город</span></div>
+        <div class="map-controls"><button id="mapZoom" type="button" aria-pressed="false">Увеличить карту</button><span>Нажмите на трассу или город</span></div>
         <div class="world-map-scroll" id="worldMap" aria-label="Общая карта городов"></div>
         <details class="map-city-list"><summary>Все города (11)</summary><div id="mapCityList"></div></details>
       </div>
       <aside class="local-map-card">
-        <strong id="localMapTitle">Город</strong>
+        <label class="map-route-picker" for="mapRouteSelect">Посмотреть трассу</label>
+        <select id="mapRouteSelect" aria-label="Выбрать трассу для просмотра"></select>
+        <button id="mapCityView" class="map-city-view" type="button">Улицы моего города</button>
+        <strong id="localMapTitle">Трасса</strong>
         <div id="localMap" class="local-map"></div>
         <p id="localMapInfo"></p>
+        <ul id="mapRouteSites" class="map-route-sites" aria-label="Базы на трассе"></ul>
       </aside>
     </div>
     <div class="map-legend" aria-label="Обозначения биомов">
@@ -141,7 +145,7 @@
       <span><i style="background:#62b9db"></i>Река</span><span><i style="background:#a6a4ae"></i>Горы</span>
       <span><i style="background:#e3996c"></i>Деревня</span>
     </div>
-    <p class="map-mobile-hint">Увеличенную схему можно прокручивать в стороны.</p>
+    <p class="map-mobile-hint">Увеличенную схему можно прокручивать в стороны. Список трасс — под картой.</p>
   </dialog>
 
   <dialog id="helpDialog">
@@ -190,7 +194,7 @@
         bootstrap.src = '../shared/engine-bootstrap.js';
         document.body.appendChild(bootstrap);
       }
-      await import('./src/main.js?v=rural-network-2');
+      await import('./src/main.js?v=world-map-3');
     }
     const reloadKey = 'isocity-startup-retries';
     startGame().then(() => {

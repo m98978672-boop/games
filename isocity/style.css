@@ -386,3 +386,10 @@ dialog { max-height: calc(100dvh - 24px); overflow: auto; }
 .signal-status { margin-bottom:3px; color:#ffa895; font-size:11px; font-weight:700; }
 /* На невысоком экране все элементы ожидания и кнопки остаются доступны прокруткой. */
 .driver-hud { max-height:calc(100% - 12px); overflow-y:auto; overscroll-behavior:contain; }
+/* Обзор трасс и локальной сети доступны и из города. */
+.map-route { cursor: pointer; }
+.map-route:focus { stroke: #fff2ad; stroke-opacity: .2; outline: none; }
+.map-route-picker { display:block; color:#abc9b9; font-size:11px; margin-bottom:5px; }
+#mapRouteSelect { width:100%; min-width:0; padding:7px; margin-bottom:8px; border:1px solid #ffffff40; border-radius:7px; background:#263b30; color:#f2ecdf; font-size:12px; }
+.map-city-view { display:block; margin:0 0 10px; padding:5px 8px; border:1px solid #ffffff40; border-radius:7px; background:#263b30; color:#f2ecdf; font-size:11px; cursor:pointer; }
+.map-route-sites { margin:8px 0 0; padding-left:17px; color:#e8d797; font-size:11px; line-height:1.45; }
