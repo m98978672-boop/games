@@ -10,13 +10,13 @@
    ============================================================ */
 
 import * as THREE from '../vendor/three.module.js';
-import { buildVehicle, VEHICLE_KINDS, glowMats } from './models.js?v=proper-speeds-1';
-import { BLOCKS, PITCH } from './city.js?v=proper-speeds-1';
-import { ROAD_TYPES } from './road-rules.js?v=proper-speeds-1';
-import { STOP_LINE_OFFSET } from './signals.js?v=proper-speeds-1';
-import { trafficSpeedLimit } from './autotravel.js?v=proper-speeds-1';
-import { passingCandidate, canReturn, passingLaneStep } from './overtaking.js?v=proper-speeds-1';
-import { rectanglesOverlap } from './incidents.js?v=proper-speeds-1';
+import { buildVehicle, VEHICLE_KINDS, glowMats } from './models.js?v=steady-cruise-1';
+import { BLOCKS, PITCH } from './city.js?v=steady-cruise-1';
+import { ROAD_TYPES } from './road-rules.js?v=steady-cruise-1';
+import { STOP_LINE_OFFSET } from './signals.js?v=steady-cruise-1';
+import { trafficSpeedLimit } from './autotravel.js?v=steady-cruise-1';
+import { passingCandidate, canReturn, passingLaneStep } from './overtaking.js?v=steady-cruise-1';
+import { rectanglesOverlap } from './incidents.js?v=steady-cruise-1';
 
 export const TRAFFIC_PROFILES = {
   mixed: ['sedan', 'sedan', 'hatch', 'taxi', 'sport', 'van', 'bus', 'box', 'semi', 'pickup', 'dump', 'tanker', 'police', 'fire'],

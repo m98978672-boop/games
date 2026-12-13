@@ -1,6 +1,6 @@
-import { CITIES } from './world.js?v=proper-speeds-1';
-import { severity } from './incidents.js?v=proper-speeds-1';
-import { ROAD_TYPES } from './road-rules.js?v=proper-speeds-1';
+import { CITIES } from './world.js?v=steady-cruise-1';
+import { severity } from './incidents.js?v=steady-cruise-1';
+import { ROAD_TYPES } from './road-rules.js?v=steady-cruise-1';
 // Игровые правила перевозок без зависимости от браузера и Three.js.
 export const TRUCKS = {
   pickup: { name: 'Пикап', capacity: 3, price: 0, maxSpeed: 110 / 3.6 },

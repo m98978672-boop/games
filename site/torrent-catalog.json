@@ -7,7 +7,7 @@
     "storefront": 23,
     "collection": 216,
     "files": 2383,
-    "totalBytes": 93053361,
+    "totalBytes": 93056758,
     "chunks": 554,
     "blockedFiles": 5
   },
@@ -21,8 +21,8 @@
       "play": "isocity/index.html",
       "cover": "isocity/cover.svg",
       "dir": "isocity",
-      "infoHash": "7f2032768880e2609360de4301459558f51493bab1b08e0e6ba976c933713692",
-      "totalSize": 2392646,
+      "infoHash": "d548f66110bc5a4ee29df6bd1f1b74bf8e1333bd90049d077755ba5a6dcd5ed2",
+      "totalSize": 2396043,
       "chunkSize": 262144,
       "chunkCount": 10,
       "fileCount": 26,
@@ -34,28 +34,28 @@
         },
         {
           "path": "index.html",
-          "size": 18877,
-          "sha256": "73858a54e2de25e1ebb6df7b07591796a3ba56260dd09db468676a139133aed0"
+          "size": 19361,
+          "sha256": "d68b3fc8de45a6aac70691549ca7060e3204d7c38702fff4a504dbadf55e9208"
         },
         {
           "path": "src/autotravel.js",
-          "size": 2324,
-          "sha256": "cbd40b144f74eaa5df2626e2e185a9f06b68e39d3af07d0b3ea243cfd9310375"
+          "size": 2402,
+          "sha256": "b9060745dacf866d8acdb00f1074606b2e41e359c088eaee89835c7ef9effe7d"
         },
         {
           "path": "src/city.js",
           "size": 20669,
-          "sha256": "8d3798663246534474cf58721ae441401b75d056d8ddd981ac55174289bbf61e"
+          "sha256": "42ee2dadc95bc100a2aea80ee72bc1f0b0b373bfe4e2ad00e52394cf6b75f86d"
         },
         {
           "path": "src/countryside.js",
-          "size": 15847,
-          "sha256": "36b78df18d1ff153635c05d9b244672f4d26feef3a3cb392a14b307a18d3c96c"
+          "size": 15854,
+          "sha256": "f2ced65a062eef7141bf07e95d354d99bc95034297ffe920db7fb3532c295e17"
         },
         {
           "path": "src/driver.js",
-          "size": 45387,
-          "sha256": "2ac225dcac053c87700c5ad3c6105fa51740b8b87b86c9c275c6664c23587394"
+          "size": 47816,
+          "sha256": "c4ea4875268b207992ed1d9f9e825771a3495bee9bebdb4afdb7f20582d6ab14"
         },
         {
           "path": "src/incidents.js",
@@ -70,12 +70,12 @@
         {
           "path": "src/logistics.js",
           "size": 12782,
-          "sha256": "0687483c5ac9db7037e280c947f9be1077963563ef9bae5f1ad2673a35175b09"
+          "sha256": "645d8ac1a33ebf3f88475621ecc34bfa72d8d4f6c3e8afb5b0bb5bf32b88aa7c"
         },
         {
           "path": "src/main.js",
           "size": 19921,
-          "sha256": "1b57cf2abf966053110b7144425eb98ee2bbac29635a776fca8f1f98f655d56b"
+          "sha256": "4b7ccbcd530d604cecb356871c5939f2b70742381f0a82e306a8733e8a99e416"
         },
         {
           "path": "src/models.js",
@@ -90,7 +90,7 @@
         {
           "path": "src/navigation.js",
           "size": 2890,
-          "sha256": "14e5400196b2d1b113754c48473e37bc3db071e89a9571805f21de81e75a6495"
+          "sha256": "d0d40c257cc18ec9a14b006d40936cc06cdd3a2b163bb60224900c57d9d6f499"
         },
         {
           "path": "src/overtaking.js",
@@ -104,18 +104,18 @@
         },
         {
           "path": "src/road-rules.js",
-          "size": 1544,
-          "sha256": "7894b4e0a08ce925fcb6f86d8b8cc52a784210003a1b45ce04672058a63aeabf"
+          "size": 1654,
+          "sha256": "77b596aab50c708e4be3f7bd3420357a0acd374789ec28bc39bfd44b81b1b15b"
         },
         {
           "path": "src/routes.js",
           "size": 984,
-          "sha256": "c9ffe0b2fb55c08dc8ea9f071f2aaa9616b9081bcde803c7a587031156d52325"
+          "sha256": "0d4081ed2c5f01b0ab2d5f2a8f63cbcaa6e3c181f732e07b1efe74600e591d6d"
         },
         {
           "path": "src/rural.js",
           "size": 6099,
-          "sha256": "0a7fdc2607f7a203a9a1b9af934ceb021e225ab111ce39d0e94c2832423115ca"
+          "sha256": "de483acbab36a3dc8c236c6e86909a8d277a31d8abc73c80ea7f49fe41b015a3"
         },
         {
           "path": "src/signals.js",
@@ -125,12 +125,12 @@
         {
           "path": "src/traffic.js",
           "size": 19000,
-          "sha256": "5ead6c21f3d3646168315965af2f08600afb112a47ce5bcde058c1af3e4c72e2"
+          "sha256": "7eb746dc23fa82158e0ce56850315fba297617d2d6b6179ac6ed73e0ccf25a72"
         },
         {
           "path": "src/world-map.js",
           "size": 10914,
-          "sha256": "c1576fd786d3d4f3a9df034965864ab6603a530c953a04bdefc8070bbb90f623"
+          "sha256": "02d50afd74c79ce9d6d83fd17da79786ed5a09c341bb2f0b4e6a4659ad8443bb"
         },
         {
           "path": "src/world.js",
@@ -139,8 +139,8 @@
         },
         {
           "path": "style.css",
-          "size": 19254,
-          "sha256": "dc54341c20dfc8fd37c3990bd43806f8dcd9af9a6c0acb081f2ed9bff552d8bb"
+          "size": 19543,
+          "sha256": "caf49c1a8c478f51874306224d6afe7b816fc4e20539a8207fafdf121a04fd0a"
         },
         {
           "path": "vendor/THREE-LICENSE.txt",

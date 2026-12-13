@@ -10,6 +10,7 @@ assert.equal(kmh(ROAD_TYPES.street.limit),60);
 assert.equal(kmh(ROAD_TYPES.highway.limit),90);
 assert.equal(kmh(ROAD_TYPES.gravel.limit),40);
 assert.equal(kmh(ROAD_TYPES.bridge.limit),60);
+assert.equal(kmh(ROAD_TYPES.highwayBridge.limit),90);
 assert.equal(kmh(permittedSpeed(TRUCKS.pickup.maxSpeed,100,ROAD_TYPES.highway.limit)),90);
 assert.equal(kmh(permittedSpeed(TRUCKS.pickup.maxSpeed,0,ROAD_TYPES.highway.limit)),77);
 assert.equal(kmh(permittedSpeed(TRUCKS.pickup.maxSpeed,100,ROAD_TYPES.street.limit)),60);

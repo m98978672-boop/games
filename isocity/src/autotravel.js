@@ -7,7 +7,10 @@ export function highwayCruiseTarget(city, position, target, direction) {
   if (target.remote && target.edge === city.edge && Number.isFinite(target.x)) {
     return direction * (target.x - position.x) > threshold ? target.x : null;
   }
-  if (target.gate && target.direction === direction) return direction * (city.size / 2 - 3);
+  if (target.gate && target.direction === direction) {
+    const end = direction * (city.size / 2 - 3);
+    return direction * (end - position.x) > .001 ? end : null;
+  }
   return null;
 }
 
