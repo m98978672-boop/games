@@ -18,10 +18,10 @@
       var attempt = Number(link.dataset.attempt || 0) + 1;
       if (attempt > 3) { this.styleFailed = true; this.showError(); return; }
       link.dataset.attempt = attempt;
-      link.href = 'style.css?v=world-map-3&retry=' + Date.now() + '-' + attempt;
+      link.href = 'style.css?v=auto-drive-1&retry=' + Date.now() + '-' + attempt;
     };
   </script>
-  <link rel="stylesheet" href="style.css?v=world-map-3" onerror="window.isocityStartup.retryStyle(this)">
+  <link rel="stylesheet" href="style.css?v=auto-drive-1" onerror="window.isocityStartup.retryStyle(this)">
   <script src="../shared/engine.js"></script>
 </head>
 <body>
@@ -52,7 +52,7 @@
   <main class="stage" id="viewport">
     <canvas id="scene" aria-label="Изометрический город ИЗОСИТИ"></canvas>
 
-    <section class="driver-hud" aria-label="Карьера водителя">
+    <section class="driver-hud" id="driverHud" aria-label="Карьера водителя">
       <div class="driver-title">КАРЬЕРА ВОДИТЕЛЯ <span>● В РЕЙСЕ</span></div>
       <div id="driverCity" class="driver-city"></div>
       <div class="vehicle-status release-note">11 городов · трассы и биомы</div>
@@ -71,6 +71,7 @@
         <div id="signalStatus" class="signal-status" hidden>Красный свет — остановка перед стоп-линией</div>
         <div id="navigationHint" class="navigation-hint" aria-live="polite"></div>
         <div id="sectionLabel" class="section-label" aria-live="polite">Участки дороги</div>
+        <button id="autoDrive" class="auto-drive" type="button" aria-pressed="false" disabled>▶ Ехать к цели</button>
         <div class="section-buttons">
           <button id="sectionWest" aria-label="Участок на запад">←</button>
           <button id="sectionNorth" aria-label="Участок на север">↑</button>
@@ -158,7 +159,7 @@
     <div class="help-row"><b>АЗС и сервис</b><span>Следите за топливом и состоянием грузовика. Заправка и ремонт доступны у зелёного маркера в каждом городе.</span></div>
     <div class="help-row"><b>Участки дороги</b><span>Стрелки в карточке водителя перемещают грузовик на соседний участок с анимацией. На трассе 45 участков с полями, лесами, реками, горами и редкими деревнями. На развязках сворачивайте к фермам и удалённым базам; местные дороги показаны на карте.</span></div>
     <div class="help-row"><b>Карта</b><span>Кнопка «Карта» показывает все города, трассы, биомы и ваше положение; нажмите на город, чтобы проложить маршрут.</span></div>
-    <div class="help-row"><b>Города</b><span>Выберите город и следуйте к выезду. Между городами нужно проехать по трассе через поля, леса, реки и горы; иногда встречаются деревни.</span></div>
+    <div class="help-row"><b>Поездка без пропуска</b><span>Выберите город или заказ и нажмите «Ехать к цели». Машина сама едет по дороге, а камера показывает поездку через поля, леса, реки и горы. В любой момент можно остановиться и снова управлять стрелками.</span></div>
     <div class="help-row"><b>Перетаскивание</b><span>Вращение камеры вокруг грузовика</span></div>
     <div class="help-row"><b>Колесо / щипок</b><span>Масштаб камеры</span></div>
     <div class="help-row"><b>Q / E или ⟲ ⟳</b><span>Поворот камеры на 45°</span></div>
@@ -194,7 +195,7 @@
         bootstrap.src = '../shared/engine-bootstrap.js';
         document.body.appendChild(bootstrap);
       }
-      await import('./src/main.js?v=world-map-3');
+      await import('./src/main.js?v=auto-drive-1');
     }
     const reloadKey = 'isocity-startup-retries';
     startGame().then(() => {

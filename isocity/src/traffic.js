@@ -10,10 +10,10 @@
    ============================================================ */
 
 import * as THREE from '../vendor/three.module.js';
-import { buildVehicle, VEHICLE_KINDS, glowMats } from './models.js?v=world-map-3';
-import { BLOCKS, PITCH } from './city.js?v=world-map-3';
-import { ROAD_TYPES } from './road-rules.js?v=world-map-3';
-import { STOP_LINE_OFFSET } from './signals.js?v=world-map-3';
+import { buildVehicle, VEHICLE_KINDS, glowMats } from './models.js?v=auto-drive-1';
+import { BLOCKS, PITCH } from './city.js?v=auto-drive-1';
+import { ROAD_TYPES } from './road-rules.js?v=auto-drive-1';
+import { STOP_LINE_OFFSET } from './signals.js?v=auto-drive-1';
 
 export const TRAFFIC_PROFILES = {
   mixed: ['sedan', 'sedan', 'hatch', 'taxi', 'sport', 'van', 'bus', 'box', 'semi', 'pickup', 'dump', 'tanker', 'police', 'fire'],

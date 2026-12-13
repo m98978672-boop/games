@@ -393,3 +393,11 @@ dialog { max-height: calc(100dvh - 24px); overflow: auto; }
 #mapRouteSelect { width:100%; min-width:0; padding:7px; margin-bottom:8px; border:1px solid #ffffff40; border-radius:7px; background:#263b30; color:#f2ecdf; font-size:12px; }
 .map-city-view { display:block; margin:0 0 10px; padding:5px 8px; border:1px solid #ffffff40; border-radius:7px; background:#263b30; color:#f2ecdf; font-size:11px; cursor:pointer; }
 .map-route-sites { margin:8px 0 0; padding-left:17px; color:#e8d797; font-size:11px; line-height:1.45; }
+/* Непрерывная поездка: компактная панель не заслоняет грузовик и пейзаж. */
+.auto-drive { width:100%; margin:0 0 5px; padding:7px 9px; border:1px solid #e6c676; border-radius:7px; background:#e8c76b; color:#241a06; font-weight:800; font-size:12px; cursor:pointer; }
+.auto-drive:disabled { opacity:.45; cursor:not-allowed; }
+.driver-hud.touring { width:min(210px, calc(100% - 12px)); }
+.driver-hud.touring .driver-title, .driver-hud.touring .release-note, .driver-hud.touring #driverSummary,
+.driver-hud.touring .driver-route, .driver-hud.touring .driver-buttons,
+.driver-hud.touring .navigation-hint, .driver-hud.touring .section-buttons { display:none; }
+.driver-hud.touring .auto-drive { background:#b24a37; color:#fff; border-color:#ffb4a5; }
