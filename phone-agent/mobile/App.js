@@ -1,8 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  AppState,
   KeyboardAvoidingView,
+  Linking,
   Modal,
   Platform,
   Pressable,
@@ -24,6 +26,9 @@ import { LlamaRnRuntime } from './src/models/llama-rn-runtime.mjs';
 import { APPROVED_OPEN_MODEL_LICENSES } from './src/models/local-model-worker.mjs';
 import { inspectPickedModel, copyPickedModelToAppCache } from './src/models/model-file-picker.mjs';
 import { createSqlCipherKeyValueStorage } from './src/storage/sqlcipher-kv.mjs';
+import { checkForPhoneAgentUpdate } from './src/updates/github-updates.mjs';
+
+const UPDATE_CHECK_COOLDOWN_MS = 6 * 60 * 60 * 1_000;
 
 const COLORS = {
   ink: '#13211F',
@@ -320,6 +325,63 @@ export default function App() {
   const [license, setLicense] = useState('');
   const [sourceUrl, setSourceUrl] = useState('');
   const [licenseVerified, setLicenseVerified] = useState(false);
+  const [updateStatus, setUpdateStatus] = useState({ checking: false, result: null, error: '' });
+  const updateCheckInProgressRef = useRef(false);
+  const lastUpdateCheckAtRef = useRef(0);
+  const lastPromptedUpdateTagRef = useRef(null);
+
+  const openUpdateRelease = useCallback(async (release) => {
+    try {
+      await Linking.openURL(release.releaseUrl);
+    } catch {
+      setUpdateStatus((current) => ({
+        ...current,
+        error: 'Не удалось открыть страницу обновления GitHub. Попробуйте ещё раз.',
+      }));
+    }
+  }, []);
+
+  const checkForUpdates = useCallback(async ({ force = false } = {}) => {
+    if (Platform.OS !== 'android' || updateCheckInProgressRef.current) return;
+    const now = Date.now();
+    if (!force && now - lastUpdateCheckAtRef.current < UPDATE_CHECK_COOLDOWN_MS) return;
+
+    updateCheckInProgressRef.current = true;
+    lastUpdateCheckAtRef.current = now;
+    setUpdateStatus((current) => ({ ...current, checking: true, error: '' }));
+    try {
+      const result = await checkForPhoneAgentUpdate({ platform: Platform.OS });
+      setUpdateStatus({ checking: false, result, error: '' });
+      if (result.available && lastPromptedUpdateTagRef.current !== result.latestTag) {
+        lastPromptedUpdateTagRef.current = result.latestTag;
+        Alert.alert(
+          'Доступно обновление Phone Agent',
+          `Найдена версия ${result.versionLabel}. Открыть страницу GitHub, чтобы скачать APK? После загрузки Android попросит подтвердить установку.`,
+          [
+            { text: 'Позже', style: 'cancel' },
+            { text: 'Открыть релиз', onPress: () => { void openUpdateRelease(result); } },
+          ],
+        );
+      }
+    } catch {
+      setUpdateStatus((current) => ({
+        ...current,
+        checking: false,
+        error: 'Не удалось проверить обновления. Проверьте подключение к интернету и повторите попытку.',
+      }));
+    } finally {
+      updateCheckInProgressRef.current = false;
+    }
+  }, [openUpdateRelease]);
+
+  useEffect(() => {
+    if (!ready || Platform.OS !== 'android') return undefined;
+    void checkForUpdates();
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') void checkForUpdates();
+    });
+    return () => subscription.remove();
+  }, [ready, checkForUpdates]);
 
   useEffect(() => {
     let cancelled = false;
@@ -518,6 +580,48 @@ export default function App() {
             <Pill tone={loadedModelId ? 'green' : 'orange'}>{loadedModelId ? 'НА УСТРОЙСТВЕ' : 'НАСТРОЙКА'}</Pill>
           </View>
 
+          <View style={ui.updateCard}>
+            <View style={ui.updateCardHeader}>
+              <View style={{ flex: 1 }}>
+                <Text style={ui.cardEyebrow}>ОБНОВЛЕНИЕ ПРИЛОЖЕНИЯ</Text>
+                <Text style={ui.updateTitle}>{Platform.OS === 'android' ? 'Версии Android' : 'Версии iOS'}</Text>
+              </View>
+              {Platform.OS === 'android' && updateStatus.checking ? <ActivityIndicator color={COLORS.green} size="small" /> : null}
+            </View>
+            {Platform.OS === 'android' ? (
+              <Text style={ui.updateBody}>
+                {updateStatus.error
+                  || (updateStatus.checking
+                    ? 'Проверяем GitHub Releases…'
+                    : updateStatus.result?.available
+                      ? `Доступно обновление ${updateStatus.result.versionLabel}. Установка будет подтверждена системным установщиком Android.`
+                      : updateStatus.result
+                        ? `Установлена последняя найденная версия ${updateStatus.result.currentVersionLabel}.`
+                        : 'Проверяем новые версии автоматически при запуске и возвращении в приложение.')}
+              </Text>
+            ) : (
+              <Text style={ui.updateBody}>
+                APK из GitHub Releases предназначены только для Android. Обновления iOS распространяются отдельно.
+              </Text>
+            )}
+            {Platform.OS === 'android' ? (
+              <View style={ui.updateActions}>
+                <PrimaryButton
+                  title="Проверить обновления"
+                  onPress={() => { void checkForUpdates({ force: true }); }}
+                  busy={updateStatus.checking}
+                  secondary
+                />
+                {updateStatus.result?.available ? (
+                  <PrimaryButton
+                    title="Открыть страницу релиза"
+                    onPress={() => { void openUpdateRelease(updateStatus.result); }}
+                  />
+                ) : null}
+              </View>
+            ) : null}
+          </View>
+
           <View style={ui.hero}>
             <Text style={ui.heroEyebrow}>ЛОКАЛЬНО ПО УМОЛЧАНИЮ</Text>
             <Text style={ui.heroTitle}>Помощник,{ '\n' }который ждёт вашего решения.</Text>
@@ -712,6 +816,11 @@ const ui = StyleSheet.create({
   heroStatusRow: { flexDirection: 'row', alignItems: 'center', gap: 8, borderTopWidth: 1, borderTopColor: '#31443E', paddingTop: 12, marginTop: 2 },
   statusDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#84DBA7' },
   heroStatusText: { flex: 1, color: '#D5E0DB', fontSize: 11, lineHeight: 16 },
+  updateCard: { backgroundColor: COLORS.surface, borderRadius: 20, padding: 16, borderWidth: 1, borderColor: COLORS.line, gap: 12 },
+  updateCardHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  updateTitle: { color: COLORS.ink, fontSize: 15, fontWeight: '800', marginTop: 3 },
+  updateBody: { color: COLORS.muted, fontSize: 12, lineHeight: 18 },
+  updateActions: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
   modelCard: { backgroundColor: COLORS.surface, borderRadius: 22, padding: 18, borderWidth: 1, borderColor: COLORS.line, gap: 14 },
   modelCardTop: { flexDirection: 'row', alignItems: 'center', gap: 11 },
   modelIcon: { width: 42, height: 42, borderRadius: 15, backgroundColor: COLORS.mint, alignItems: 'center', justifyContent: 'center' },

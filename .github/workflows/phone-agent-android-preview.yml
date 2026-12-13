@@ -13,10 +13,12 @@ permissions:
   contents: write
 
 jobs:
-  build-debug-apk:
-    name: Build and publish sideload test APK
+  build-preview-apk:
+    name: Build and publish standalone sideload APK
     runs-on: ubuntu-latest
     timeout-minutes: 75
+    env:
+      EXPO_PUBLIC_PHONE_AGENT_RELEASE_TAG: phone-agent-preview-${{ github.run_number }}-${{ github.run_attempt }}
     steps:
       - name: Check out the current branch
         uses: actions/checkout@v7
@@ -65,13 +67,23 @@ jobs:
         working-directory: phone-agent/mobile
         run: npx expo prebuild --platform android --no-install --clean
 
-      - name: Build installable debug APK
+      - name: Verify the stable sideload signing key
+        working-directory: phone-agent/mobile
+        run: |
+          expected='221e0a3106aa4c3ccc154e0a418b55020b3f9ea6e84f92e8749cd9e2f39f5e58'
+          actual="$(sha256sum android/app/debug.keystore | cut -d ' ' -f 1)"
+          if [[ "$actual" != "$expected" ]]; then
+            echo "::error::Expo's Android debug signing key changed; publishing this APK could make in-place updates impossible."
+            exit 1
+          fi
+
+      - name: Build standalone Android Release APK with embedded JS bundle
         working-directory: phone-agent/mobile/android
         run: |
           set -o pipefail
           ./gradlew --no-daemon --console=plain --stacktrace \
             -PreactNativeArchitectures=arm64-v8a,x86_64 \
-            assembleDebug 2>&1 | tee "$RUNNER_TEMP/phone-agent-gradle-build.log"
+            assembleRelease 2>&1 | tee "$RUNNER_TEMP/phone-agent-gradle-build.log"
 
       - name: Surface Gradle failure in the check summary
         if: failure()
@@ -93,20 +105,25 @@ jobs:
       - name: Prepare APK and checksum
         id: apk
         run: |
-          apk_path='phone-agent/mobile/android/app/build/outputs/apk/debug/app-debug.apk'
+          apk_path='phone-agent/mobile/android/app/build/outputs/apk/release/app-release.apk'
           test -s "$apk_path"
+          apk_entries="$(unzip -Z1 "$apk_path")"
+          if ! grep -Fxq 'assets/index.android.bundle' <<< "$apk_entries"; then
+            echo '::error::Standalone APK is missing assets/index.android.bundle; refusing to publish a Metro-dependent app.'
+            exit 1
+          fi
           mkdir -p "$RUNNER_TEMP/phone-agent-release"
-          cp "$apk_path" "$RUNNER_TEMP/phone-agent-release/PhoneAgent-Android-debug.apk"
+          cp "$apk_path" "$RUNNER_TEMP/phone-agent-release/PhoneAgent-Android-preview.apk"
           cd "$RUNNER_TEMP/phone-agent-release"
-          sha256sum PhoneAgent-Android-debug.apk > SHA256SUMS.txt
-          echo "apk_path=$RUNNER_TEMP/phone-agent-release/PhoneAgent-Android-debug.apk" >> "$GITHUB_OUTPUT"
+          sha256sum PhoneAgent-Android-preview.apk > SHA256SUMS.txt
+          echo "apk_path=$RUNNER_TEMP/phone-agent-release/PhoneAgent-Android-preview.apk" >> "$GITHUB_OUTPUT"
           echo "checksum_path=$RUNNER_TEMP/phone-agent-release/SHA256SUMS.txt" >> "$GITHUB_OUTPUT"
-          ls -lh PhoneAgent-Android-debug.apk SHA256SUMS.txt
+          ls -lh PhoneAgent-Android-preview.apk SHA256SUMS.txt
 
       - name: Upload APK as a workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: PhoneAgent-Android-debug-${{ github.run_number }}
+          name: PhoneAgent-Android-preview-${{ github.run_number }}
           path: |
             ${{ steps.apk.outputs.apk_path }}
             ${{ steps.apk.outputs.checksum_path }}
@@ -128,9 +145,10 @@ jobs:
           cat > "$RUNNER_TEMP/phone-agent-release-notes.md" <<NOTES
           # Phone Agent Android preview
 
-          This is a **debug/sideload test build**, not a production or Play Store release.
+          This is a **sideload test build**, not a production or Play Store release. It uses Android's Release build variant so the JavaScript bundle is embedded and Metro is not required; it is signed with the stable development debug key, not a production key.
 
           - Install the APK manually on Android and allow installation from the browser/file manager when Android asks.
+          - Existing Android preview installs check GitHub Releases on launch/return and offer the release page for a newer APK; downloading and installation remain user-controlled.
           - The APK contains no model weights. To try local inference, import a GGUF model smaller than 40,000,000,000 bytes and verify its upstream and quantized-model license.
           - No cloud GPU worker is configured; prompts are not uploaded by this build.
           - The available device action is the system share sheet and it requires an in-app confirmation.
@@ -139,7 +157,7 @@ jobs:
           Source commit: ${GITHUB_SHA}
           NOTES
           gh release create "$tag" \
-            "$APK_PATH#PhoneAgent-Android-debug.apk" \
+            "$APK_PATH#PhoneAgent-Android-preview.apk" \
             "$CHECKSUM_PATH#SHA256SUMS.txt" \
             --repo "$GITHUB_REPOSITORY" \
             --title "$title" \
@@ -147,7 +165,7 @@ jobs:
             --prerelease \
             --target "$GITHUB_SHA"
           release_url="https://github.com/${GITHUB_REPOSITORY}/releases/tag/${tag}"
-          apk_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${tag}/PhoneAgent-Android-debug.apk"
+          apk_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${tag}/PhoneAgent-Android-preview.apk"
           {
             echo '## Phone Agent Android test APK is ready'
             echo "Release/download page: ${release_url}"

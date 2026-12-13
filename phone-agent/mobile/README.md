@@ -31,12 +31,19 @@ The app currently targets iOS 16.4+ (Expo SDK 58 baseline). Android uses the SDK
 5. “Share text” is a separate native action. The exact text is previewed in the queue, the user must approve it, and only then does Android/iOS show its share UI. Phone Agent does not select a recipient; the user can dismiss the system sheet.
 6. On restart, tasks found in `running` state become `blocked` for review; the app will not replay a possibly completed native action automatically.
 
+## Android preview updates
+
+- Android checks the public GitHub Releases API for prereleases in `m98978672-boop/games` on each fresh app launch. While the process stays alive, foreground-return checks are throttled to once per six hours; the in-app **Check for updates** button can run one immediately.
+- Only tags matching `phone-agent-preview-<run>-<attempt>` that contain the expected `PhoneAgent-Android-preview.apk` asset are considered. A newer preview opens a confirmation dialog. Choosing **Open release** takes the user to GitHub; they download the APK there and explicitly approve installation in Android's package installer. Phone Agent does not download or silently install APKs.
+- The GitHub preview workflow sets Android `versionCode` from the tag (`run * 1000 + attempt`) so each successive run and retry can be installed over the previous APK. It also verifies the SHA-256 hash of Expo's sideload debug keystore against the established value; a changed signing key makes Android reject an in-place update. These are debug/sideload builds, not production signing.
+- This updater is Android-only. GitHub's APK cannot update the iOS app; iOS distribution and updates need a separate channel.
+
 ## Safety / current limits
 
 - No cloud worker is configured in the app, no prompt is uploaded, and the generic HTTP worker in the core is not wired to this UI.
 - No model weights are bundled. `llama.rn` is an MIT-licensed runtime binding; each GGUF model has its own license and must be checked separately.
 - Only the app's text sharing action is connected. There is no arbitrary Accessibility/UI control, contacts access, calendar write, or autonomous action execution.
 - User queue/config records are stored in SQLCipher; the database key is kept in Keychain/Keystore. Android app backup is disabled to avoid restoring an encrypted database without its protected key. Model files are in cache and are not part of the durable queue.
-- The native targets have not been compiled or run on physical phones in this workspace (no Java/Android SDK/Xcode and the llama.rn artifact download failed TLS verification).
+- The previously published `phone-agent-preview-10-1` used the Android Debug build variant, which expects Metro and produced the shown “Unable to load script” screen when Metro was absent. The workflow is now changed to build the Android Release variant with its JavaScript bundle embedded and checks that bundle before publishing. The corrected APK still needs a physical-device install test; native builds are not compiled locally here (no Java/Android SDK/Xcode; the earlier `llama.rn` artifact download failed TLS verification).
 
 See [`../README.md`](../README.md), [`../ARCHITECTURE.md`](../ARCHITECTURE.md), and [`../WORKER_PROTOCOL.md`](../WORKER_PROTOCOL.md) for the broader project scope and the still-unconnected GPU gateway.
