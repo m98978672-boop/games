@@ -8,7 +8,9 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Message;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.Menu;
@@ -36,7 +38,9 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.util.HashSet;
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * Приложение «Антиблок»: страница из APK внутри WebView + обновление с GitHub.
@@ -54,6 +58,42 @@ public class MainActivity extends Activity {
     private static final int MENU_RELOAD = 2;
     private static final int MENU_BROWSER = 3;
     private static final int MENU_ABOUT = 4;
+    /** Смоук-тест запускает приложение с этим extra: страница сама проверит окна. */
+    private static final String EXTRA_SELFCHECK = "apkcheck";
+    private static final String PAGE_STATE_JS =
+            "(document.title||'')+'|'+location.href+'|next='+document.querySelectorAll('#ab-next').length";
+    /** Что страница сообщает о себе после загрузки (для смоук-теста). */
+    private static final String SELFCHECK_JS =
+            "(function(){try{var w=window.open('about:blank','_blank');"
+                    + "var kind=w?(typeof w):'null';var closed='';"
+                    + "if(w){try{w.close();closed=String(w.closed);}catch(e){closed='error';}}"
+                    + "return 'popup='+kind+' closed='+closed+' next='+document.querySelectorAll('#ab-next').length;"
+                    + "}catch(e){return 'error '+e;}})()";
+    /**
+     * Правки страницы под приложение:
+     *  — адрес страницы внутри приложения (appassets…) заменяем на публичный
+     *    в том, что уходит наружу: кнопка «Поделиться» и буфер обмена;
+     *  — кнопку «Скачать офлайн-копию» прячем: приложение и есть офлайн-копия,
+     *    а скачать файл из WebView всё равно нельзя.
+     */
+    private static final String PAGE_BRIDGE =
+            "(function(){try{"
+                    + "var bad=location.origin+location.pathname;"
+                    + "var c=document.querySelector('link[rel=\"canonical\"]');"
+                    + "var good=c&&c.href?c.href.split('#')[0]:'';"
+                    + "if(good&&good!==bad){"
+                    + "var fix=function(s){return typeof s==='string'?s.split(bad).join(good):s;};"
+                    + "var open=window.open;"
+                    + "window.open=function(u){var a=Array.prototype.slice.call(arguments);a[0]=fix(u);return open.apply(window,a);};"
+                    + "var clip=navigator.clipboard;"
+                    + "if(clip&&clip.writeText){var wt=clip.writeText.bind(clip);clip.writeText=function(t){return wt(fix(t));};}"
+                    + "}"
+                    + "var ob=document.getElementById('ab-offline');"
+                    + "if(ob){ob.parentNode.hidden=true;"
+                    + "var os=document.getElementById('ab-offline-status');"
+                    + "if(os){os.textContent='В приложении офлайн-копия не нужна: страница уже лежит внутри и работает без сети.';"
+                    + "var nx=os.nextElementSibling;if(nx&&nx.classList.contains('hint'))nx.hidden=true;}}"
+                    + "}catch(e){}})();";
 
     private FrameLayout root;
     private WebView web;
@@ -62,6 +102,8 @@ public class MainActivity extends Activity {
     private View fullscreenView;
     private WebChromeClient.CustomViewCallback fullscreenCallback;
     private int savedSystemUi;
+    /** Окна-пустышки, которые страница открыла через window.open. */
+    private final Set<WebView> popups = new HashSet<WebView>();
     private PageServer server;
     private UpdateManager updates;
 
@@ -106,9 +148,11 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true);
         s.setDatabaseEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
-        // Ссылки «в новой вкладке» открываем в этом же окне: так страница
-        // остаётся приложением, а не набором вкладок.
-        s.setSupportMultipleWindows(false);
+        // «Новое окно» (target="_blank", window.open) разбираем сами в
+        // onCreateWindow: приложение открывает система, обычную страницу грузим
+        // в этом же WebView. Так страница остаётся приложением, а не набором
+        // вкладок, и window.open('about:blank') не сносит страницу.
+        s.setSupportMultipleWindows(true);
         s.setJavaScriptCanOpenWindowsAutomatically(true);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
@@ -128,6 +172,7 @@ public class MainActivity extends Activity {
 
     /** Страница упала (например, не хватило памяти) — поднимаем заново. */
     private void recreateWebView() {
+        destroyPopups();
         if (web != null) {
             root.removeView(web);
             web.destroy();
@@ -175,6 +220,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         if (updates != null) updates.release();
+        destroyPopups();
         if (web != null) {
             root.removeView(web);
             web.destroy();
@@ -379,14 +425,22 @@ public class MainActivity extends Activity {
         public void onPageFinished(WebView view, String url) {
             progress.setVisibility(View.GONE);
             Log.i(TAG, "page loaded: " + url);
-            view.evaluateJavascript(
-                    "(document.title||'')+'|'+location.href+'|next='+document.querySelectorAll('#ab-next').length",
-                    new ValueCallback<String>() {
-                        @Override
-                        public void onReceiveValue(String value) {
-                            Log.i(TAG, "page state: " + value);
-                        }
-                    });
+            view.evaluateJavascript(PAGE_STATE_JS, new ValueCallback<String>() {
+                @Override
+                public void onReceiveValue(String value) {
+                    Log.i(TAG, "page state: " + value);
+                }
+            });
+            view.evaluateJavascript(PAGE_BRIDGE, null);
+            Intent intent = getIntent();
+            if (intent != null && intent.hasExtra(EXTRA_SELFCHECK)) {
+                view.evaluateJavascript(SELFCHECK_JS, new ValueCallback<String>() {
+                    @Override
+                    public void onReceiveValue(String value) {
+                        Log.i(TAG, "selfcheck: " + value);
+                    }
+                });
+            }
         }
 
         @Override
@@ -406,7 +460,9 @@ public class MainActivity extends Activity {
 
         @Override
         public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
-            Log.e(TAG, "render process gone, didCrash=" + detail.didCrash());
+            // Метод есть только с Android 8; на более старых сюда не попадаем.
+            boolean crashed = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && detail.didCrash();
+            Log.e(TAG, "render process gone, didCrash=" + crashed);
             recreateWebView();
             return true;
         }
@@ -445,6 +501,41 @@ public class MainActivity extends Activity {
         @Override
         public void onHideCustomView() {
             exitFullscreen();
+        }
+
+        @Override
+        public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, Message resultMsg) {
+            // Страница просит новое окно (target="_blank", window.open). Само
+            // окно не показываем: ссылку разбираем здесь — приложение открывает
+            // система, обычную страницу грузим в этом же WebView.
+            final WebView popup = new WebView(MainActivity.this);
+            popup.setWebViewClient(new WebViewClient() {
+                @Override
+                public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest request) {
+                    Uri uri = request.getUrl();
+                    openPopup(uri == null ? null : uri.toString(), v);
+                    return true;
+                }
+            });
+            popup.setWebChromeClient(new WebChromeClient() {
+                @Override
+                public void onCloseWindow(WebView window) {
+                    destroyPopup(window);
+                }
+            });
+            if (!(resultMsg.obj instanceof WebView.WebViewTransport)) {
+                popup.destroy();
+                return false;
+            }
+            popups.add(popup);
+            ((WebView.WebViewTransport) resultMsg.obj).setWebView(popup);
+            resultMsg.sendToTarget();
+            return true;
+        }
+
+        @Override
+        public void onCloseWindow(WebView window) {
+            destroyPopup(window);
         }
 
         @Override
@@ -525,6 +616,37 @@ public class MainActivity extends Activity {
                 toast(getString(R.string.open_in_browser_failed));
             }
         }
+    }
+
+    /** Ссылка из окна-пустышки: приложение — системой, страницу — в основном WebView. */
+    private void openPopup(String url, final WebView popup) {
+        boolean handled = false;
+        if (url != null) {
+            if (handleUrl(url)) {
+                handled = true;
+            } else if (isHttp(url) && web != null) {
+                web.loadUrl(url);
+                handled = true;
+            }
+        }
+        if (handled) {
+            // Убираем окно не прямо в его обработчике, а следующим шагом.
+            root.post(new Runnable() {
+                @Override
+                public void run() {
+                    destroyPopup(popup);
+                }
+            });
+        }
+    }
+
+    private void destroyPopup(WebView popup) {
+        if (popup != null && popups.remove(popup)) popup.destroy();
+    }
+
+    private void destroyPopups() {
+        for (WebView popup : popups) popup.destroy();
+        popups.clear();
     }
 
     private void exitFullscreen() {

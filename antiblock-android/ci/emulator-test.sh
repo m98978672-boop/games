@@ -166,6 +166,14 @@ else
   log "обновлений нет — так и должно быть"
 fi
 
+# ── Новое окно: window.open('about:blank') не должен сносить страницу ─────
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb logcat -c || true
+adb shell am start -W -n "$PKG/.MainActivity" --es apkcheck popup >/dev/null || fail "не запустилось для проверки окна"
+wait_log 'selfcheck: "popup=object' 60 "window.open вернул окно"
+app_log | grep -q 'next=1"' || fail "страница пропала после window.open"
+log "window.open возвращает окно, страница на месте"
+
 # ── Поворот экрана и «Назад» ──────────────────────────────────────────────
 adb shell settings put system accelerometer_rotation 0 >/dev/null 2>&1 || true
 adb shell settings put system user_rotation 1 >/dev/null 2>&1 || true

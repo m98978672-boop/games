@@ -67,6 +67,9 @@ android {
             // их локально, без сети, и обновляется вместе с APK.
             assets.srcDir rootProject.file('../antiblock')
             assets.srcDir rootProject.file('../shared')
+            // README.md есть и там, и там — два файла с одним именем в assets
+            // сборка не принимает.
+            assets.exclude 'README.md'
         }
     }
 }

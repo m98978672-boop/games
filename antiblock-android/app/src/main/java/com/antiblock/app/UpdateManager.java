@@ -241,6 +241,22 @@ final class UpdateManager {
 
     private void download(UpdateLogic.Apk apk) {
         try {
+            // Пока идёт загрузка той же версии, вторую не запускаем: два
+            // DownloadManager'а писали бы в один файл и оба упали бы.
+            long pendingId = prefs.getLong(KEY_DOWNLOAD_ID, NO_DOWNLOAD);
+            if (pendingId != NO_DOWNLOAD && apk.version.equals(prefs.getString(KEY_PENDING_VERSION, null))) {
+                int status = downloadStatus(pendingId);
+                if (status == DownloadManager.STATUS_SUCCESSFUL) {
+                    installPending();
+                    return;
+                }
+                if (status == DownloadManager.STATUS_PENDING || status == DownloadManager.STATUS_RUNNING
+                        || status == DownloadManager.STATUS_PAUSED) {
+                    toast(activity.getString(R.string.update_download_started));
+                    Log.i(TAG, "download already in progress id=" + pendingId);
+                    return;
+                }
+            }
             DownloadManager dm = (DownloadManager) activity.getSystemService(Context.DOWNLOAD_SERVICE);
             if (dm == null) {
                 toast(activity.getString(R.string.update_download_failed));
@@ -253,7 +269,7 @@ final class UpdateManager {
             }
             String fileName = FILE_PREFIX + apk.version + ".apk";
             File target = new File(dir, fileName);
-            if (target.isFile() && !target.getAbsolutePath().equals(prefs.getString(KEY_PENDING_PATH, null))) {
+            if (target.isFile()) {
                 //noinspection ResultOfMethodCallIgnored
                 target.delete();
             }
