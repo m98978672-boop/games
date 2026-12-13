@@ -96,6 +96,11 @@ jobs:
           node supabase/functions/youtube-bot/tests/oidc-policy.test.mjs
           node youtube-bot/gameplay/test-solver2048.cjs
           node --check youtube-bot/gameplay/play2048.cjs
+      - name: Test isometric city models and delivery career
+        run: |
+          node isocity/tests/models.mjs
+          node isocity/tests/logistics.mjs
+          node isocity/tests/responsive.mjs
       - name: Check that the RatCore browser bundle is up to date (engine is wired into every section)
         run: |
           node ratcore/tools/build-browser-bundle.mjs --check
