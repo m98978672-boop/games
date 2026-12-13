@@ -106,6 +106,8 @@ jobs:
           node isocity/tests/countryside.mjs
           node isocity/tests/lanes-map.mjs
           node isocity/tests/navigation.mjs
+          node isocity/tests/signals-cargo.mjs
+          node isocity/tests/highways-parks.mjs
           node isocity/tests/economy-incidents.mjs
       - name: Check that the RatCore browser bundle is up to date (engine is wired into every section)
         run: |

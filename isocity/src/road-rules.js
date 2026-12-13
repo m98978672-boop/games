@@ -8,7 +8,6 @@ export const ROAD_TYPES = {
 export function segmentType(axis, row, segment) {
   if (axis !== 'horizontal') return 'street';
   if (row === 5 && segment === 6) return 'bridge';
-  if (row === 2) return 'gravel';
   if (row === 8) return 'highway';
   return 'street';
 }

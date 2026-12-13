@@ -10,13 +10,13 @@
    ============================================================ */
 
 import * as THREE from '../vendor/three.module.js';
-import { buildCity, updateTrafficLights, CITY_SIZE, BLOCKS } from './city.js?v=guide-1';
-import { Traffic, HighwayTraffic, setVehicleNight } from './traffic.js?v=guide-1';
-import { buildVehicle, setNightMode, BUILDING_KINDS } from './models.js?v=guide-1';
-import { createDriver } from './driver.js?v=guide-1';
-import { cameraBounds, truckCameraZoom } from './responsive.js?v=guide-1';
-import { savedLocation, GATE_ROW } from './world.js?v=guide-1';
-import { buildCountryside } from './countryside.js?v=guide-1';
+import { buildCity, updateTrafficLights, CITY_SIZE, BLOCKS } from './city.js?v=highways-park-1';
+import { Traffic, HighwayTraffic, setVehicleNight } from './traffic.js?v=highways-park-1';
+import { buildVehicle, setNightMode, BUILDING_KINDS } from './models.js?v=highways-park-1';
+import { createDriver } from './driver.js?v=highways-park-1';
+import { cameraBounds, truckCameraZoom } from './responsive.js?v=highways-park-1';
+import { savedLocation, GATE_ROW } from './world.js?v=highways-park-1';
+import { buildCountryside } from './countryside.js?v=highways-park-1';
 
 /* ---------------------------------------------------------- движок RatCore */
 const rng = window.GamesEngine.rng(20261213);
@@ -141,6 +141,12 @@ window.addEventListener('resize', resize);
 if (typeof ResizeObserver !== 'undefined') new ResizeObserver(resize).observe(viewport);
 if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
 const driver = createDriver({ scene, city, rng, camera, cam, resize, notify: toast, getTraffic: () => traffic, isPaused: () => paused || $('worldMapDialog').open,
+  onSkipTime(seconds) {
+    // Время и светофоры переходят вперёд без опасной перемотки физики транспорта.
+    updateTrafficLights(city, seconds);
+    timeOfDay = (timeOfDay + seconds * 0.12) % 24;
+    $('timeSlider').value = timeOfDay; applyTime();
+  },
   onTravel(location, direction) { hideInfo(); const destination = switchLocation(location); if (destination.isRoute) traffic.clearNear(direction > 0 ? destination.roadX[0] + 2 : destination.roadX[BLOCKS] - 2, destination.roadZ[GATE_ROW]); setNightMode(night); return destination; }
 });
 window.addEventListener('pagehide', () => driver.save());
@@ -368,7 +374,7 @@ function applyTime() {
   skyAt(timeOfDay);
   const dayT = THREE.MathUtils.clamp((timeOfDay - 6) / 12, 0, 1);
   const ang = dayT * Math.PI;
-  sun.position.set(Math.cos(ang) * 220, Math.max(24, Math.sin(ang) * 190), 70);
+  sun.position.set(cam.target.x + Math.cos(ang) * 220, Math.max(24, Math.sin(ang) * 190), cam.target.z + 70);
   const isNight = timeOfDay < 5.5 || timeOfDay > 19.5;
   if (isNight !== night) {
     night = isNight;
@@ -376,7 +382,8 @@ function applyTime() {
     setVehicleNight(night);
 
   }
-  if (night) sun.position.set(-140, 170, -60); /* луна */
+  if (night) sun.position.set(cam.target.x - 140, 170, cam.target.z - 60); /* луна */
+  sun.target.position.set(cam.target.x, 0, cam.target.z);
   $('clock').textContent = `${String(Math.floor(timeOfDay)).padStart(2, '0')}:${String(Math.floor((timeOfDay % 1) * 60)).padStart(2, '0')}`;
 }
 $('timeSlider').addEventListener('input', (e) => { timeOfDay = parseFloat(e.target.value); applyTime(); });
@@ -435,6 +442,9 @@ function animate(now) {
     }
   }
 
+  sun.position.x += cam.target.x - sun.target.position.x;
+  sun.position.z += cam.target.z - sun.target.position.z;
+  sun.target.position.set(cam.target.x, 0, cam.target.z);
   applyCamera();
   if (selBox && selected) selBox.update();
 

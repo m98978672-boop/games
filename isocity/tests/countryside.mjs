@@ -59,8 +59,8 @@ for (let edge = 0; edge < CITY_COUNT; edge++) {
   assert.ok(!road.onRoad(road.branch.x + ROAD * 2, road.roadZ[5] + ROAD));
   assert.ok(road.onRoad(road.branch.x, road.branch.stops.at(-1)));
   for (let i = 0; i < zones.length; i++) {
-    const x = -CITY_SIZE / 2 + CITY_SIZE / 5 * (i + 0.5);
-    assert.equal(routeBiomeAt(edge, x, CITY_SIZE), zones[i]);
+    const x = -road.size / 2 + road.size / 5 * (i + 0.5);
+    assert.equal(routeBiomeAt(edge, x, road.size), zones[i]);
     assert.equal(road.biomeAt(x), zones[i]);
     assert.equal(road.roadTypeAt(x, road.roadZ[5]), zones[i] === 'river' ? 'bridge' : 'highway');
   }

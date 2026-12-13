@@ -105,6 +105,8 @@ traffic.vehicles.forEach((v, i) => {
 ok(moved >= 5, `машины ездят: сдвинулись ${moved} из ${traffic.vehicles.length}`);
 ok(inBounds, 'все машины внутри границ города');
 
+// Свободный участок: если рядом есть машина, spawnNear обязан отказать, а не создавать столкновение.
+while (traffic.vehicles.length) traffic.remove(traffic.vehicles[0]);
 const near = traffic.spawnNear(0, 0, 'truck');
 ok(near && near.v.category === 'truck', 'спавн грузовика у точки');
 traffic.remove(near);

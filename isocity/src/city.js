@@ -16,9 +16,10 @@
    ============================================================ */
 
 import * as THREE from '../vendor/three.module.js';
-import { buildBuilding, buildTree, buildLamp, buildTrafficLight, setTrafficLight, mat } from './models.js?v=guide-1';
-import { terrainBoundary, urbanCell } from './world.js?v=guide-1';
-import { segmentType, roadTypeAt } from './road-rules.js?v=guide-1';
+import { buildBuilding, buildTree, buildLamp, buildTrafficLight, setTrafficLight, mat } from './models.js?v=highways-park-1';
+import { terrainBoundary, urbanCell } from './world.js?v=highways-park-1';
+import { STOP_LINE_OFFSET } from './signals.js?v=highways-park-1';
+import { segmentType, roadTypeAt } from './road-rules.js?v=highways-park-1';
 
 export const BLOCKS = 11;        // кварталов по каждой оси
 export const BLOCK = 14;        // размер квартала
@@ -123,7 +124,7 @@ export function buildCity(scene, rng, cityId = 0) {
   const aTex = asphaltTex(rng);
   if (aTex) { aTex.wrapT = THREE.RepeatWrapping; aTex.repeat.set(1, BLOCK / PITCH); aTex.needsUpdate = true; }
   const roadMat = new THREE.MeshStandardMaterial({ color: aTex ? 0xffffff : 0x33373c, roughness: 0.95, map: aTex || null });
-  const materials = { street: roadMat, highway: new THREE.MeshStandardMaterial({ color: 0x8899ae, roughness: 0.8, map: aTex }), gravel: mat(0x9e835f, { roughness: 1 }), bridge: new THREE.MeshStandardMaterial({ color: 0xc0d2dc, roughness: 0.7, map: aTex }) };
+  const materials = { street: roadMat, highway: new THREE.MeshStandardMaterial({ color: 0x8899ae, roughness: 0.8, map: aTex }), bridge: new THREE.MeshStandardMaterial({ color: 0xc0d2dc, roughness: 0.7, map: aTex }) };
   const iTex = intersectionTex(rng);
   const interMat = new THREE.MeshStandardMaterial({ color: iTex ? 0xffffff : 0x33373c, roughness: 0.95, map: iTex || null });
 
@@ -167,6 +168,7 @@ export function buildCity(scene, rng, cityId = 0) {
 
   /* --- перекрёстки и светофоры --- */
   const intersections = [];
+  const stopMat = new THREE.MeshBasicMaterial({ color: 0xf4f1dd });
   const inner = (i) => i > 0 && i < BLOCKS; /* светофоры не на границе города */
   for (let i = 0; i <= BLOCKS; i++) {
     for (let j = 0; j <= BLOCKS; j++) {
@@ -185,6 +187,12 @@ export function buildCity(scene, rng, cityId = 0) {
         l2.rotation.y = -Math.PI * 0.25;
         group.add(l1, l2);
         inter.lights = [l1, l2];
+        for (const side of [-1, 1]) {
+          const horizontalStop = plane(0.18, ROAD - 0.5, stopMat, x + side * STOP_LINE_OFFSET, 0.07, z);
+          const verticalStop = plane(ROAD - 0.5, 0.18, stopMat, x, 0.07, z + side * STOP_LINE_OFFSET);
+          horizontalStop.userData.stopLine = true; verticalStop.userData.stopLine = true;
+          group.add(horizontalStop, verticalStop);
+        }
         setTrafficLight(l1, 'green');
         setTrafficLight(l2, 'red');
       }
@@ -195,15 +203,22 @@ export function buildCity(scene, rng, cityId = 0) {
   /* --- кварталы --- */
   const blocks = [];
   const sidewalkMat = mat(0xb9b2a4, { roughness: 1 });
-  const plazaMat = mat(0x9aa5ad, { roughness: 1 });
   const grassMat = mat(0x74b45a, { roughness: 1 });
 
+  // Один озеленённый парк примерно на каждые 18 городских кварталов.
+  const eligible = [];
+  for (let bi = 0; bi < BLOCKS; bi++) for (let bj = 0; bj < BLOCKS; bj++) {
+    if (urbanCell(cityId, bi, bj, BLOCKS) && !(bi === 6 && (bj === 4 || bj === 5))) eligible.push(`${bi},${bj}`);
+  }
+  const parkCount = Math.max(1, Math.round(eligible.length / 18));
+  const parkSlots = new Set(Array.from({ length: parkCount }, (_, n) => eligible[Math.floor((n + 0.5) * eligible.length / parkCount)]));
   function blockType(bi, bj) {
+    if (parkSlots.has(`${bi},${bj}`)) return 'park';
     const c = (BLOCKS - 1) / 2;
     const ring = Math.max(Math.abs(bi - c), Math.abs(bj - c));
     if (ring <= 1) return 'center';
-    if (ring <= 2) return rng.next() < 0.25 ? 'park' : 'residential';
-    return rng.next() < 0.3 ? 'park' : (rng.next() < 0.5 ? 'industrial' : 'residential');
+    if (ring <= 2) return 'residential';
+    return rng.next() < 0.5 ? 'industrial' : 'residential';
   }
 
   function addBuildingToBlock(block, kind, rng) {
@@ -272,11 +287,27 @@ export function buildCity(scene, rng, cityId = 0) {
       if (type === 'river') {
         walk.visible = false; floor.visible = false;
       } else if (type === 'park') {
-        // Площадка заменяет пол, а не накладывается ещё одним слоем сверху.
-        floor.material = plazaMat;
-        const bench = box2(new THREE.Group(), 3, 0.5, 0.8, mat(0x8a6f4d), 0, 0.45, 0);
+        // Газон, дорожки, пруд и цветники образуют единый благоустроенный парк.
+        floor.material = mat(0x6cb453, { roughness: 1 });
+        floor.userData.parkLandscape = true;
+        const pathMat = mat(0xd5c8a7, { roughness: 1 });
+        const walkway = (w, d) => {
+          const p = new THREE.Mesh(new THREE.BoxGeometry(w, 0.04, d), pathMat);
+          p.position.set(0, 0.115, 0); floor.add(p);
+        };
+        walkway(1.25, 12.5); walkway(12.5, 1.25);
+        const pond = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.55, 0.06, 24), mat(0x67bdd0, { roughness: 0.45 }));
+        pond.position.set(0, 0.16, 0); floor.add(pond);
+        const fountain = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.4, 0.8, 10), mat(0xe4e0cb));
+        fountain.position.set(0, 0.55, 0); floor.add(fountain);
+        occupied.push(new THREE.Box3(new THREE.Vector3(-2.6, 0, -2.6), new THREE.Vector3(2.6, 8, 2.6)));
+        for (let n = 0; n < 12; n++) {
+          const flower = new THREE.Mesh(new THREE.SphereGeometry(0.2, 6, 4), mat([0xe88586, 0xf6d55c, 0xc698db][n % 3]));
+          const a = n * Math.PI / 6; flower.position.set(Math.cos(a) * 2.1, 0.18, Math.sin(a) * 2.1); floor.add(flower);
+        }
+        const bench = box2(new THREE.Group(), 2, 0.5, 0.7, mat(0x8a6f4d), 4.2, 0.45, 3.2);
         place(bench);
-        plantTrees(5 + Math.floor(rng.next() * 4));
+        plantTrees(5 + Math.floor(rng.next() * 3));
       } else if (type === 'industrial') {
         // Крупные объекты (в особенности АЗС) занимают квартал целиком.
         const kinds = ['warehouse', 'gas', 'parking', 'warehouse'];
