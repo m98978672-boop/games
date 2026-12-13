@@ -84,15 +84,18 @@ android {
 
     sourceSets {
         main {
-            assets.srcDir stagedAssets
+            // Передаём саму задачу, а не папку: так сборщик и lint знают, что
+            // assets появляются после неё.
+            assets.srcDir stageAssets
         }
     }
 }
 
-// Сборщик ассетов должен дождаться, пока страница скопируется в каталог сборки.
+// Задачи, которые читают assets (сборщик, модели lint), должны дождаться
+// копирования страницы.
 tasks.configureEach { task ->
-    if (task.name.endsWith('Assets') && !task.name.startsWith('stage')) {
-        task.dependsOn stageAssets
+    if (task.name != 'stageAssets') {
+        task.mustRunAfter stageAssets
     }
 }
 

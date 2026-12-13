@@ -169,12 +169,16 @@ jobs:
           tag="apk-v$APP_VERSION"
           cp app/build/outputs/apk/release/app-release.apk "antiblock-$APP_VERSION.apk"
           prev="$(git tag -l 'apk-v*' --sort=-v:refname | grep -v "^$tag$" | head -n 1 || true)"
+          changes=""
+          if [ -n "$prev" ]; then
+            changes="$(git log "$prev..HEAD" --pretty=format:'- %s' -- antiblock-android antiblock shared | sed '/^$/d' || true)"
+          fi
           {
             echo "## Антиблок $APP_VERSION"
             echo
-            if [ -n "$prev" ]; then
+            if [ -n "$changes" ]; then
               echo "### Что изменилось с $prev"
-              git log "$prev..HEAD" --pretty=format:'- %s' -- antiblock-android antiblock shared | sed '/^$/d'
+              printf '%s\n' "$changes"
               echo
             fi
             echo "### Как поставить"
