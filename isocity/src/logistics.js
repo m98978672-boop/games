@@ -1,6 +1,6 @@
-import { CITIES } from './world.js';
-import { severity } from './incidents.js';
-import { ROAD_TYPES } from './road-rules.js';
+import { CITIES } from './world.js?v=truck-camera-1';
+import { severity } from './incidents.js?v=truck-camera-1';
+import { ROAD_TYPES } from './road-rules.js?v=truck-camera-1';
 // Игровые правила перевозок без зависимости от браузера и Three.js.
 export const TRUCKS = {
   pickup: { name: 'Пикап', capacity: 3, price: 0, maxSpeed: 13 },
