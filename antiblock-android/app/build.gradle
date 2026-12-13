@@ -8,58 +8,25 @@ def defaultVersion = rootProject.file('VERSION').exists() ? rootProject.file('VE
 def appVersionName = (project.findProperty('versionName') ?: defaultVersion).toString()
 def appVersionCode = Integer.parseInt((project.findProperty('versionCode') ?: '1').toString())
 
-/**
- * Страница и общие токены едут в APK как есть: приложение открывает их
- * локально, без сети, и обновляется вместе с APK.
- *
- * Складываем их в каталог сборки, а не подключаем папки напрямую: в antiblock/
- * и shared/ есть файлы с одинаковыми именами (README.md), а сборщик ассетов
- * такие дубликаты не принимает. Заодно в APK получается правильная раскладка:
- * assets/antiblock/… и assets/shared/… — как ждёт PageServer.
- */
-abstract class StageAssets extends DefaultTask {
+// Страница и общие токены едут в APK как есть: приложение открывает их
+// локально, без сети, и обновляется вместе с APK.
+//
+// Складываем их в каталог сборки, а не подключаем папки напрямую: в antiblock/
+// и shared/ есть файлы с одинаковыми именами (README.md), а сборщик ассетов
+// такие дубликаты не принимает. Заодно получается раскладка
+// assets/antiblock/… и assets/shared/…, которую ждёт PageServer.
+def stagedAssets = layout.buildDirectory.dir('staged-assets')
 
-    @InputDirectory
-    @PathSensitive(PathSensitivity.RELATIVE)
-    abstract DirectoryProperty getAntiblockDir()
-
-    @InputDirectory
-    @PathSensitive(PathSensitivity.RELATIVE)
-    abstract DirectoryProperty getSharedDir()
-
-    @OutputDirectory
-    abstract DirectoryProperty getOutputDir()
-
-    @TaskAction
-    void stage() {
-        File out = outputDir.get().asFile
-        if (out.exists()) {
-            out.deleteDir()
-        }
-        copyTree(antiblockDir.get().asFile, new File(out, 'antiblock'))
-        copyTree(sharedDir.get().asFile, new File(out, 'shared'))
+def stageAssets = tasks.register('stageAssets', Sync) {
+    from(rootProject.file('../antiblock')) {
+        into 'antiblock'
+        exclude 'README.md'
     }
-
-    private static void copyTree(File src, File dst) {
-        src.eachFileRecurse { File f ->
-            if (!f.isFile() || f.name == 'README.md') return
-            File target = new File(dst, src.toPath().relativize(f.toPath()).toString())
-            target.parentFile.mkdirs()
-            target.bytes = f.bytes
-        }
+    from(rootProject.file('../shared')) {
+        into 'shared'
+        exclude 'README.md'
     }
-}
-
-def stageAssets = tasks.register('stageAssets', StageAssets) {
-    antiblockDir.set(rootProject.file('../antiblock'))
-    sharedDir.set(rootProject.file('../shared'))
-    outputDir.set(layout.buildDirectory.dir('staged-assets'))
-}
-
-androidComponents {
-    onVariants { variant ->
-        variant.sources.assets?.addGeneratedSourceDirectory(stageAssets, StageAssets::getOutputDir)
-    }
+    into stagedAssets
 }
 
 android {
@@ -113,6 +80,19 @@ android {
         checkReleaseBuilds true
         // Страница «Антиблок» — это и есть приложение, без JavaScript она не работает.
         disable 'SetJavaScriptEnabled'
+    }
+
+    sourceSets {
+        main {
+            assets.srcDir stagedAssets
+        }
+    }
+}
+
+// Сборщик ассетов должен дождаться, пока страница скопируется в каталог сборки.
+tasks.configureEach { task ->
+    if (task.name.endsWith('Assets') && !task.name.startsWith('stage')) {
+        task.dependsOn stageAssets
     }
 }
 
