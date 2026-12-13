@@ -1,11 +1,13 @@
-// Схема кольца отражает реальные связи мира, не является географической картой.
-import { CITIES, CITY_COUNT, neighbour, routeBiomes, routeSectionAt, BIOME_NAMES } from './world.js?v=lane-map-1';
+// Города расположены неравномерно; трассы по-прежнему соединяют соседей кольца.
+import { CITIES, CITY_COUNT, neighbour, routeBiomes, routeSectionAt, BIOME_NAMES } from './world.js?v=guide-1';
 
 export const BIOME_COLORS = { field: '#d3b85f', forest: '#52a86b', river: '#62b9db', mountain: '#a6a4ae', village: '#e3996c' };
 export function worldMapData(location, position, size, roadWidth, destination = null) {
+  const positions = [[435, 82], [650, 110], [843, 185], [680, 310], [852, 505], [654, 606], [495, 490], [338, 615], [164, 505], [300, 290], [225, 170]];
   const nodes = CITIES.map((name, id) => {
-    const a = -Math.PI / 2 + id * Math.PI * 2 / CITY_COUNT;
-    return { id, name, x: 500 + Math.cos(a) * 320, y: 350 + Math.sin(a) * 265, dx: Math.cos(a), dy: Math.sin(a), selected: destination === id };
+    const [x, y] = positions[id];
+    const dx = x - 500, dy = y - 350, length = Math.hypot(dx, dy);
+    return { id, name, x, y, dx: dx / length, dy: dy / length, selected: destination === id };
   });
   const edges = nodes.map((from, edge) => ({ edge, from, to: nodes[neighbour(edge, 1)], biomes: routeBiomes(edge) }));
   let marker;
@@ -29,6 +31,10 @@ function label(root, x, y, text, attrs = {}) { root.append(svgEl('text', { x, y,
 export function renderWorldMap(container, data, onChoose) {
   const svg = svgEl('svg', { viewBox: '0 0 1000 700', role: 'group', 'aria-label': 'Карта всех одиннадцати городов и соединяющих трасс' });
   svg.append(svgEl('rect', { x: 0, y: 0, width: 1000, height: 700, rx: 20, fill: '#162d2a' }));
+  // На карте показаны территории между разбросанными городами, а не идеальный круг.
+  svg.append(svgEl('path', { d: 'M 45 430 Q 90 245 260 230 T 425 385 Q 330 545 45 570 Z', fill: '#214936', opacity: 0.7 }));
+  svg.append(svgEl('path', { d: 'M 560 205 Q 690 125 932 235 L 965 420 Q 795 445 655 370 Z', fill: '#42573a', opacity: 0.6 }));
+  svg.append(svgEl('path', { d: 'M 470 35 Q 385 190 515 325 T 565 670', fill: 'none', stroke: '#46889a', 'stroke-width': 11, opacity: 0.45 }));
   for (const edge of data.edges) {
     const { from, to } = edge;
     line(svg, from.x, from.y, to.x, to.y, { stroke: '#0d1c1b', 'stroke-width': 20, 'stroke-linecap': 'round' });
@@ -38,9 +44,6 @@ export function renderWorldMap(container, data, onChoose) {
       line(svg, a.x, a.y, b.x, b.y, { stroke: BIOME_COLORS[biome], 'stroke-width': 8 });
     });
   }
-  label(svg, 500, 328, 'ИЗОСИТИ', { 'text-anchor': 'middle', fill: '#ebd79d', 'font-size': 32, 'font-weight': 800, 'letter-spacing': 3 });
-  label(svg, 500, 359, '11 городов · кольцевые трассы', { 'text-anchor': 'middle', fill: '#b5cbc2', 'font-size': 18 });
-  label(svg, 500, 386, 'Выберите город для маршрута', { 'text-anchor': 'middle', fill: '#8cb6a9', 'font-size': 16 });
   for (const node of data.nodes) {
     const g = svgEl('g', { role: 'button', tabindex: 0, 'aria-label': `${node.name}: выбрать маршрут`, class: 'map-city', 'data-city': node.id });
     g.append(svgEl('circle', { cx: node.x, cy: node.y, r: 13, fill: node.selected ? '#f1bf60' : '#d9eee3', stroke: '#17362d', 'stroke-width': 4 }));
@@ -60,12 +63,18 @@ export function renderWorldMap(container, data, onChoose) {
 export function renderLocalMap(container, city, position, sites, size, roadWidth) {
   if (city.isRoute) {
     const section = routeSectionAt(city.edge, position.x, size, roadWidth);
-    const svg = svgEl('svg', { viewBox: '0 0 450 105', role: 'img', 'aria-label': `Трасса: участок ${section.index + 1} из ${section.total}` });
+    const svg = svgEl('svg', { viewBox: '0 0 450 125', role: 'img', 'aria-label': `Трасса: участок ${section.index + 1} из ${section.total}` });
     const biomes = routeBiomes(city.edge);
     biomes.forEach((biome, i) => {
       for (let n = 0; n < 9; n++) svg.append(svgEl('rect', { x: 8 + (i * 9 + n) * 9.6, y: 35, width: 8, height: 22, rx: 2, fill: BIOME_COLORS[biome] }));
       label(svg, 8 + i * 86.4, 78, BIOME_NAMES[biome], { fill: '#d6e7db', 'font-size': 16 });
     });
+    if (city.branch) {
+      const bx = 12 + city.branch.section * 9.6;
+      line(svg, bx, 58, bx, 91, { stroke: '#ebd292', 'stroke-width': 2, 'stroke-dasharray': '4 3' });
+      svg.append(svgEl('circle', { cx: bx, cy: 94, r: 4, fill: sites.length ? '#ffd45b' : '#7d927c' }));
+      if (sites.length) label(svg, bx + 8, 100, 'Лесная база', { fill: '#f1d99c', 'font-size': 13 });
+    }
     svg.append(svgEl('path', { d: `M ${12 + section.index * 9.6} 12 l -6 12 h 12 z`, fill: '#75e1f4' }));
     container.replaceChildren(svg); return;
   }

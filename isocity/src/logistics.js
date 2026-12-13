@@ -1,6 +1,6 @@
-import { CITIES } from './world.js?v=lane-map-1';
-import { severity } from './incidents.js?v=lane-map-1';
-import { ROAD_TYPES } from './road-rules.js?v=lane-map-1';
+import { CITIES } from './world.js?v=guide-1';
+import { severity } from './incidents.js?v=guide-1';
+import { ROAD_TYPES } from './road-rules.js?v=guide-1';
 // Игровые правила перевозок без зависимости от браузера и Three.js.
 export const TRUCKS = {
   pickup: { name: 'Пикап', capacity: 3, price: 0, maxSpeed: 13 },
@@ -15,6 +15,7 @@ export const DEPOTS = [
   { id: 'port', name: 'Грузовой терминал', i: 3, j: 8 },
   { id: 'west', name: 'Западная база', i: 1, j: 10 },
   { id: 'east', name: 'Восточный логопарк', i: 10, j: 1 },
+  ...[0, 2, 7].map(edge => ({ id: `forest-${edge}`, name: `Лесная база · трасса ${CITIES[edge]} — ${CITIES[(edge + 1) % CITIES.length]}`, edge, remote: true })),
   ...CITIES.slice(1).map((name, index) => ({ id: `city-${index + 1}`, name: `${name}: склад`, city: index + 1, i: 5, j: 5 })),
 ];
 export const DEALER = { id: 'dealer', name: 'Дилер грузовиков', i: 3, j: 5 };
@@ -31,6 +32,9 @@ const JOBS = [
   { cargo: 'Дальняя доставка', from: 'west', to: 'east', weight: 8, pay: 9500, rep: 20 },
   { cargo: 'Тяжёлая техника', from: 'east', to: 'port', weight: 18, pay: 16000, rep: 30 },
   ...CITIES.slice(1).map((name, index) => ({ cargo: `Груз в ${name}`, from: 'warehouse', to: `city-${index + 1}`, weight: index < 3 ? 3 : index < 7 ? 8 : 18, pay: 6000 + index * 1200, rep: 15 + index * 2 })),
+  { cargo: 'Припасы лесникам', from: 'warehouse', to: 'forest-0', weight: 3, pay: 7200, rep: 15 },
+  { cargo: 'Оборудование лесной станции', from: 'warehouse', to: 'forest-2', weight: 3, pay: 10500, rep: 20 },
+  { cargo: 'Материалы на лесную базу', from: 'factory', to: 'forest-7', weight: 6, pay: 16000, rep: 25 },
 ];
 export function initialState() {
   return { money: 1000, reputation: 0, completed: 0, owned: ['pickup'], truck: 'pickup', job: null, pending: null, fleet: { pickup: { fuel: 100, condition: 100 } }, earnings: 0, expenses: 0, accidents: 0 };

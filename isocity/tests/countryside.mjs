@@ -56,7 +56,8 @@ for (let edge = 0; edge < CITY_COUNT; edge++) {
     }
   }
   assert.ok(road.onRoad(0, road.roadZ[5]));
-  assert.ok(!road.onRoad(0, road.roadZ[5] + ROAD));
+  assert.ok(!road.onRoad(road.branch.x + ROAD * 2, road.roadZ[5] + ROAD));
+  assert.ok(road.onRoad(road.branch.x, road.branch.stops.at(-1)));
   for (let i = 0; i < zones.length; i++) {
     const x = -CITY_SIZE / 2 + CITY_SIZE / 5 * (i + 0.5);
     assert.equal(routeBiomeAt(edge, x, CITY_SIZE), zones[i]);

@@ -1,8 +1,8 @@
 /* Проезжая трасса между соседними городами, одна и та же с обеих сторон. */
 import * as THREE from '../vendor/three.module.js';
-import { buildBuilding, buildTree, mat } from './models.js?v=lane-map-1';
-import { BLOCKS, CITY_SIZE, ROAD, PITCH } from './city.js?v=lane-map-1';
-import { GATE_ROW, routeBiomes, routeBiomeAt } from './world.js?v=lane-map-1';
+import { buildBuilding, buildTree, mat } from './models.js?v=guide-1';
+import { BLOCKS, CITY_SIZE, ROAD, PITCH } from './city.js?v=guide-1';
+import { GATE_ROW, routeBiomes, routeBiomeAt, forestBranch } from './world.js?v=guide-1';
 
 const GATE_Z = -CITY_SIZE / 2 + ROAD / 2 + GATE_ROW * PITCH;
 function plane(w, d, color, x, z, y = 0.02) {
@@ -20,6 +20,7 @@ export function buildCountryside(scene, rng, edge) {
   const zoneWidth = (CITY_SIZE - ROAD) / 5;
   group.add(plane(CITY_SIZE + 8, 118, 0x729f5a, 0, GATE_Z, 0));
   const biomes = routeBiomes(edge);
+  const branch = forestBranch(edge, CITY_SIZE, ROAD, GATE_Z);
   biomes.forEach((biome, i) => {
     const x = -(CITY_SIZE - ROAD) / 2 + zoneWidth * (i + 0.5);
     const zone = new THREE.Group(); zone.name = `biome-${biome}`; zone.userData.biome = biome; zone.userData.index = i; group.add(zone);
@@ -36,9 +37,11 @@ export function buildCountryside(scene, rng, edge) {
       }
     } else if (biome === 'forest') {
       for (const side of [-1, 1]) for (let n = 0; n < 20; n++) {
+        const tx = x - zoneWidth / 2 + 4 + rng.next() * (zoneWidth - 8);
+        const tz = GATE_Z + side * (9 + rng.next() * 40);
+        if (Math.abs(tx - branch.x) < ROAD / 2 + 2 && side === branch.side) continue;
         const tree = buildTree(rng, 0.8 + rng.next() * 0.8);
-        tree.position.set(x - zoneWidth / 2 + 4 + rng.next() * (zoneWidth - 8), 0, GATE_Z + side * (9 + rng.next() * 40));
-        zone.add(tree);
+        tree.position.set(tx, 0, tz); zone.add(tree);
       }
     } else if (biome === 'river') {
       zone.add(plane(16, 118, 0x4c9db6, x, GATE_Z, 0.03));
@@ -58,13 +61,19 @@ export function buildCountryside(scene, rng, edge) {
   for (let x = -CITY_SIZE / 2; x <= CITY_SIZE / 2; x += 8)
     group.add(plane(4, 0.16, 0xf1d88e, x, GATE_Z, 0.1));
   for (const side of [-1, 1]) group.add(plane(CITY_SIZE + 8, 0.14, 0xe4e1d4, 0, GATE_Z + side * (ROAD / 2 - 0.35), 0.1));
+  // Грунтовая лесная дорога ведёт к удалённой базе, а не к декоративной точке у шоссе.
+  const endZ = branch.stops.at(-1);
+  group.add(plane(ROAD, Math.abs(endZ - GATE_Z) + ROAD, 0x806f50, branch.x, (endZ + GATE_Z) / 2, 0.11));
+  for (const side of [-1, 1]) group.add(plane(0.12, Math.abs(endZ - GATE_Z), 0xd7cba5, branch.x + side * (ROAD / 2 - 0.35), (endZ + GATE_Z) / 2, 0.12));
+  const cabin = buildBuilding('cottage', rng, { w: 5, d: 4 });
+  cabin.group.position.set(branch.x + 8, 0.1, endZ); group.add(cabin.group);
   const roadX = Array.from({ length: BLOCKS + 1 }, (_, i) => -CITY_SIZE / 2 + ROAD / 2 + i * PITCH);
   const roadZ = Array(BLOCKS + 1).fill(GATE_Z);
   return {
-    id: edge, edge, isRoute: true, size: CITY_SIZE, group, roadX, roadZ, blocks: [], intersections: [], hazards: [],
+    id: edge, edge, isRoute: true, size: CITY_SIZE, group, roadX, roadZ, branch, blocks: [], intersections: [], hazards: [],
     biomeAt(x) { return routeBiomeAt(edge, x, CITY_SIZE); },
-    roadTypeAt(x) { return routeBiomeAt(edge, x, CITY_SIZE) === 'river' && Math.abs((x + (CITY_SIZE - ROAD) / 2) % zoneWidth - zoneWidth / 2) < 8 ? 'bridge' : 'highway'; },
-    onRoad(x, z) { return Math.abs(z - GATE_Z) < ROAD / 2 - 0.25; },
+    roadTypeAt(x, z) { if (Math.abs(x - branch.x) < ROAD / 2 && Math.abs(z - GATE_Z) > ROAD / 2) return 'gravel'; return routeBiomeAt(edge, x, CITY_SIZE) === 'river' && Math.abs((x + (CITY_SIZE - ROAD) / 2) % zoneWidth - zoneWidth / 2) < 8 ? 'bridge' : 'highway'; },
+    onRoad(x, z) { return Math.abs(z - GATE_Z) < ROAD / 2 - 0.25 || (Math.abs(x - branch.x) < ROAD / 2 - 0.25 && branch.side * (z - GATE_Z) >= -ROAD / 2 && branch.side * (z - endZ) <= ROAD / 2); },
     blockAt() { return null; },
   };
 }

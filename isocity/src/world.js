@@ -96,3 +96,13 @@ export function citySectionTarget(coordinate, lines, direction) {
   const ordered = direction > 0 ? lines : [...lines].reverse();
   return ordered.find(value => direction * (value - coordinate) > 0.2) ?? null;
 }
+
+// Одна лесная просека на каждой трассе: примыкает к центру участка в лесном биоме.
+export function forestBranch(edge, size, roadWidth, gateZ) {
+  const section = routeBiomes(edge).indexOf('forest') * SECTIONS_PER_BIOME + 4;
+  const total = routeBiomes(edge).length * SECTIONS_PER_BIOME;
+  const half = (size - roadWidth) / 2;
+  const x = -half + (section + 0.5) * (2 * half / total);
+  const side = edge % 2 ? 1 : -1;
+  return { x, gateZ, side, section, stops: [gateZ, gateZ + side * 14, gateZ + side * 28, gateZ + side * 42] };
+}

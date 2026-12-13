@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b0d0c">
   <meta name="description" content="ИЗОСИТИ — изометрический 3D-город: управляй грузовиком, доставляй грузы, зарабатывай репутацию и покупай новую технику у дилера.">
   <title>ИЗОСИТИ — изометрический город: машины, грузовики, здания</title>
-  <link rel="stylesheet" href="style.css?v=lane-map-1">
+  <link rel="stylesheet" href="style.css?v=guide-1">
   <script src="../shared/engine.js"></script>
 </head>
 <body>
@@ -43,6 +43,7 @@
         <button id="ordersButton">Заказы</button><button id="citiesButton">Города</button><button id="mapButton">Карта</button><button id="serviceButton">Сервис</button><button id="dealerButton">Дилер</button>
       </div>
       <div class="section-nav" aria-label="Переезд по участкам дороги">
+        <div id="navigationHint" class="navigation-hint" aria-live="polite"></div>
         <div id="sectionLabel" class="section-label" aria-live="polite">Участки дороги</div>
         <div class="section-buttons">
           <button id="sectionWest" aria-label="Участок на запад">←</button>
@@ -121,11 +122,11 @@
     <form method="dialog" class="dialog-close"><button aria-label="Закрыть">×</button></form>
     <span class="eyebrow">ИЗОСИТИ</span>
     <h2>Как играть</h2>
-    <div class="help-row"><b>Движение</b><span>Нажмите стрелку в карточке водителя: грузовик проедет следующий участок по своей полосе. Повороты доступны на перекрёстках.</span></div>
+    <div class="help-row"><b>Движение</b><span>Нажмите стрелку в карточке водителя: грузовик проедет следующий участок по своей полосе. Подсвеченная стрелка ведёт к выбранной цели. Повороты доступны на перекрёстках.</span></div>
     <div class="help-row"><b>Заказы и дилер</b><span>Возьмите заказ, остановитесь у жёлтых маркеров погрузки и доставки. Голубой маркер — дилер. Репутация открывает спецзаказ тягача.</span></div>
     <div class="help-row"><b>Дороги и аварии</b><span>На грунте и мостах скорость ниже. При столкновении учитываются масса и энергия удара: грузовик повреждается, а водитель платит штраф.</span></div>
     <div class="help-row"><b>АЗС и сервис</b><span>Следите за топливом и состоянием грузовика. Заправка и ремонт доступны у зелёного маркера в каждом городе.</span></div>
-    <div class="help-row"><b>Участки дороги</b><span>Стрелки в карточке водителя перемещают грузовик на соседний участок с анимацией. На трассе доступны стрелки влево и вправо; в каждом биоме по девять участков.</span></div>
+    <div class="help-row"><b>Участки дороги</b><span>Стрелки в карточке водителя перемещают грузовик на соседний участок с анимацией. На трассе доступны стрелки влево и вправо, а у лесных съездов — повороты; в каждом биоме по девять участков.</span></div>
     <div class="help-row"><b>Карта</b><span>Кнопка «Карта» показывает все города, трассы, биомы и ваше положение; нажмите на город, чтобы проложить маршрут.</span></div>
     <div class="help-row"><b>Города</b><span>Выберите город и следуйте к выезду. Между городами нужно проехать по трассе через поля, леса, реки и горы; иногда встречаются деревни.</span></div>
     <div class="help-row"><b>Перетаскивание</b><span>Вращение камеры вокруг грузовика</span></div>
@@ -140,6 +141,6 @@
   </dialog>
 
   <script src="../shared/engine-bootstrap.js" defer></script>
-  <script type="module" src="src/main.js?v=lane-map-1"></script>
+  <script type="module" src="src/main.js?v=guide-1"></script>
 </body>
 </html>
