@@ -64,6 +64,7 @@ android {
         // Страница «Антиблок» — это и есть приложение, без JavaScript она не работает.
         disable 'SetJavaScriptEnabled'
     }
+}
 
 dependencies {
     // FileProvider: без него нельзя отдать скачанный APK установщику.
