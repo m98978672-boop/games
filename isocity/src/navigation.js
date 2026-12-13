@@ -1,5 +1,6 @@
-import { routeSectionAt, directionTo, neighbour, CITY_COUNT } from './world.js?v=highways-park-1';
-import { nearestRoadLine } from './lanes.js?v=highways-park-1';
+import { routeSectionAt, directionTo, neighbour, CITY_COUNT } from './world.js?v=rural-network-2';
+import { ruralGuide } from './rural.js?v=rural-network-2';
+import { nearestRoadLine } from './lanes.js?v=rural-network-2';
 
 // На какой конец трассы выгоднее сначала попасть из города.
 export function remoteExit(cityId, edge) {
@@ -15,6 +16,7 @@ export function guidance(city, position, target, size, roadWidth) {
   if (!target) return null;
   const pick = (axis, direction) => ({ axis, direction, id: axis === 'x' ? (direction > 0 ? 'sectionEast' : 'sectionWest') : (direction > 0 ? 'sectionSouth' : 'sectionNorth') });
   if (city.isRoute) {
+    if (city.network) return ruralGuide(city.network, position, target);
     const b = city.branch;
     if (b && Math.abs(position.z - b.gateZ) > roadWidth / 2 - 0.25) {
       if (target.remote && target.edge === city.edge && Math.abs(position.z - b.stops.at(-1)) > 3) return pick('z', b.side);

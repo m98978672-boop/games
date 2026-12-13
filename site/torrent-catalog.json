@@ -6,8 +6,8 @@
     "games": 239,
     "storefront": 23,
     "collection": 216,
-    "files": 2380,
-    "totalBytes": 92995301,
+    "files": 2381,
+    "totalBytes": 93012789,
     "chunks": 553,
     "blockedFiles": 5
   },
@@ -21,11 +21,11 @@
       "play": "isocity/index.html",
       "cover": "isocity/cover.svg",
       "dir": "isocity",
-      "infoHash": "d2fed882083a8aedf976293afdfdda1cc0014d74af01d2be8e31313815bea829",
-      "totalSize": 2334586,
+      "infoHash": "be5f2823bc114c5c75f296f0b42597b6a5eb337cb46ec4774ebc6ef0cb716211",
+      "totalSize": 2352074,
       "chunkSize": 262144,
       "chunkCount": 9,
-      "fileCount": 23,
+      "fileCount": 24,
       "files": [
         {
           "path": "cover.svg",
@@ -34,23 +34,23 @@
         },
         {
           "path": "index.html",
-          "size": 12559,
-          "sha256": "5a75d97f564fed46085dfe9e4bad5e22591b38d75060647a078f7598b4f37ae4"
+          "size": 12680,
+          "sha256": "7f96e5c21b39b95d96bea3596d07ddd659ddd7cdc3212ce67c3360aba8d3f1b9"
         },
         {
           "path": "src/city.js",
           "size": 18984,
-          "sha256": "3496615a72d5137c74d513274ed9ce2378d99a540f5fc521fbb219e083f6035c"
+          "sha256": "949e93248250a5c4e52d21390cd2cb502de1246fbd4f126499bacf86cbd985f0"
         },
         {
           "path": "src/countryside.js",
-          "size": 6067,
-          "sha256": "73db6a4cdf6bd9976ef5f1bddbd0b6e3a1fc4c78422d75cbb92ccb119658717e"
+          "size": 15847,
+          "sha256": "ff452499dc81fba1822851b01fcee1ef4940185fb2583c7b2b58021e66724920"
         },
         {
           "path": "src/driver.js",
-          "size": 35166,
-          "sha256": "c22f95c45a5b4244a31cf979757fc1730cfe890bea34d57375bf4414fa95e7f5"
+          "size": 34990,
+          "sha256": "f7f800a159598b9281d25901d6551e86e92082b9c611bba2a938d36eb1236e93"
         },
         {
           "path": "src/incidents.js",
@@ -59,18 +59,18 @@
         },
         {
           "path": "src/lanes.js",
-          "size": 2905,
-          "sha256": "7581c30d12cc4f10446b323dbce5e7292506c1a19aa9d9dcf6d9746808aff859"
+          "size": 3112,
+          "sha256": "82b896050cf8a79f96d7b5424f1cb8228ad07923006ae6580a5db6df09115d56"
         },
         {
           "path": "src/logistics.js",
-          "size": 12083,
-          "sha256": "5a864907848e2892a34ad7a90825ac570998151defc96fd98996c07d5e572264"
+          "size": 12757,
+          "sha256": "7f5dd25899d1b6638ac43ae0cb9523e1929083d4f63e60566aca2b0748861ffd"
         },
         {
           "path": "src/main.js",
           "size": 19937,
-          "sha256": "3fe1fa2f2fb4ef8bc42fcd8143c632193a0ca0edd977d8fa887f146e96194007"
+          "sha256": "f5a37fee148bce96ef9db7a2f301ee8d03830f7321d16ddb8a9febdb95a472a9"
         },
         {
           "path": "src/models.js",
@@ -84,8 +84,8 @@
         },
         {
           "path": "src/navigation.js",
-          "size": 2602,
-          "sha256": "eab78e277ef14ab907aa0972fb7331e637bff1b1a6596a303093a73e4c1a6479"
+          "size": 2734,
+          "sha256": "65570f118566a6b5d192974396aaf3e0db91e52aecfdaf53cf4a627f97668dc8"
         },
         {
           "path": "src/responsive.js",
@@ -100,7 +100,12 @@
         {
           "path": "src/routes.js",
           "size": 984,
-          "sha256": "d8f901ad1eed6484e2032944ff789d40bb036cf4e7a9d6d9fa46fce6d32e2750"
+          "sha256": "5be981e2c93a3a4a2022e0d466f15e14649d65a95cda04293997aa26b4de1aa8"
+        },
+        {
+          "path": "src/rural.js",
+          "size": 6099,
+          "sha256": "d86747d680514fccf7f87b21800f15b809820e0f1ec8fcdf1ca23059d0c91ac5"
         },
         {
           "path": "src/signals.js",
@@ -110,12 +115,12 @@
         {
           "path": "src/traffic.js",
           "size": 15975,
-          "sha256": "2587929766e488387c7ad644ebaa00d0a0e08f33aab9ff9f099674ba3283a6a6"
+          "sha256": "4883b4ac44a1b545e095c77dce064d6a15290b97dd8183ceae71368c164686fe"
         },
         {
           "path": "src/world-map.js",
-          "size": 6758,
-          "sha256": "2eff6fe71aedc0bf93ee96b1d6557324ca013a70ac3443c6a09880bc326294ad"
+          "size": 7409,
+          "sha256": "a073e651ca7c48071b1ce16b007d666ac7fd57bf474ee4a649f0b3b584701e09"
         },
         {
           "path": "src/world.js",
