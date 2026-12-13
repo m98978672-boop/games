@@ -13,6 +13,7 @@ const west = {gate:true, direction:-1};
 assert.equal(highwayCruiseTarget(city, start, east, 1), ROUTE_SIZE/2-3);
 assert.equal(highwayCruiseTarget(city, start, west, -1), -ROUTE_SIZE/2+3);
 assert.equal(highwayCruiseTarget(city, start, east, -1), null);
+assert.equal(highwayCruiseTarget(city, { ...start, x: ROUTE_SIZE / 2 - 2 }, east, 1), null, 'не выбираем цель позади автомобиля');
 assert.equal(highwayCruiseTarget({isRoute:false}, start, east, 1), null);
 assert.equal(highwayCruiseTarget(city, {...start,z:network.rows[0]}, east, 1), null);
 const site = {remote:true,edge:0,...ruralSitePosition({node:10,side:1},network)};

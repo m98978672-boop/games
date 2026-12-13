@@ -1,11 +1,11 @@
 /* Проезжая трасса между соседними городами, одна и та же с обеих сторон. */
 import * as THREE from '../vendor/three.module.js';
-import { buildBuilding, mat } from './models.js?v=proper-speeds-1';
-import { BLOCKS, CITY_SIZE, ROAD, PITCH } from './city.js?v=proper-speeds-1';
-import { ruralNetwork, ruralOnRoad, ruralSitePosition, RURAL_SPAN } from './rural.js?v=proper-speeds-1';
-import { DEPOTS } from './logistics.js?v=proper-speeds-1';
-import { ROUTE_SIZE } from './routes.js?v=proper-speeds-1';
-import { GATE_ROW, routeBiomes, routeBiomeAt } from './world.js?v=proper-speeds-1';
+import { buildBuilding, mat } from './models.js?v=steady-cruise-1';
+import { BLOCKS, CITY_SIZE, ROAD, PITCH } from './city.js?v=steady-cruise-1';
+import { ruralNetwork, ruralOnRoad, ruralSitePosition, RURAL_SPAN } from './rural.js?v=steady-cruise-1';
+import { DEPOTS } from './logistics.js?v=steady-cruise-1';
+import { ROUTE_SIZE } from './routes.js?v=steady-cruise-1';
+import { GATE_ROW, routeBiomes, routeBiomeAt } from './world.js?v=steady-cruise-1';
 
 const GATE_Z = -CITY_SIZE / 2 + ROAD / 2 + GATE_ROW * PITCH;
 function plane(w, d, color, x, z, y = 0.02) {
@@ -228,7 +228,7 @@ export function buildCountryside(scene, rng, edge) {
   return {
     id: edge, edge, isRoute: true, size: ROUTE_SIZE, group, roadX, roadZ, branch, network, blocks: [], intersections: [], hazards: [],
     biomeAt(x) { return routeBiomeAt(edge, x, ROUTE_SIZE); },
-    roadTypeAt(x, z) { if (Math.abs(z - GATE_Z) > ROAD / 2 && ruralOnRoad(network, x, z)) return 'gravel'; return routeBiomeAt(edge, x, ROUTE_SIZE) === 'river' && Math.abs((x + (ROUTE_SIZE - ROAD) / 2) % zoneWidth - zoneWidth / 2) < 8 ? 'bridge' : 'highway'; },
+    roadTypeAt(x, z) { if (Math.abs(z - GATE_Z) > ROAD / 2 && ruralOnRoad(network, x, z)) return 'gravel'; return routeBiomeAt(edge, x, ROUTE_SIZE) === 'river' && Math.abs((x + (ROUTE_SIZE - ROAD) / 2) % zoneWidth - zoneWidth / 2) < 8 ? 'highwayBridge' : 'highway'; },
     onRoad(x, z) { return ruralOnRoad(network, x, z); },
     blockAt() { return null; },
   };

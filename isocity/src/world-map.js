@@ -1,10 +1,10 @@
 // Города расположены неравномерно; трассы по-прежнему соединяют соседей кольца.
-import { ruralNetwork, ruralSitePosition, RURAL_SPAN } from './rural.js?v=proper-speeds-1';
-import { CITIES, CITY_COUNT, GATE_ROW, neighbour, routeBiomes, routeSectionAt, BIOME_NAMES } from './world.js?v=proper-speeds-1';
+import { ruralNetwork, ruralSitePosition, RURAL_SPAN } from './rural.js?v=steady-cruise-1';
+import { CITIES, CITY_COUNT, GATE_ROW, neighbour, routeBiomes, routeSectionAt, BIOME_NAMES } from './world.js?v=steady-cruise-1';
 
-import { CITY_SIZE, ROAD, PITCH } from './city.js?v=proper-speeds-1';
-import { ROUTE_SIZE } from './routes.js?v=proper-speeds-1';
-import { DEPOTS } from './logistics.js?v=proper-speeds-1';
+import { CITY_SIZE, ROAD, PITCH } from './city.js?v=steady-cruise-1';
+import { ROUTE_SIZE } from './routes.js?v=steady-cruise-1';
+import { DEPOTS } from './logistics.js?v=steady-cruise-1';
 
 const GATE_Z = -CITY_SIZE / 2 + ROAD / 2 + GATE_ROW * PITCH;
 const MAP_SIDE = 14; // Схематически расширяем окрестности, чтобы на карте читались дороги.

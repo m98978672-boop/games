@@ -1,5 +1,5 @@
-import { CITY_SIZE, ROAD } from './city.js?v=proper-speeds-1';
-import { forestBranch } from './world.js?v=proper-speeds-1';
+import { CITY_SIZE, ROAD } from './city.js?v=steady-cruise-1';
+import { forestBranch } from './world.js?v=steady-cruise-1';
 // 45 протяжённых участков с местом для разгона, а не один сжатый экран.
 export const ROUTE_SIZE = (CITY_SIZE - ROAD) * 8 + ROAD;
 export function migrateRoutePosition(position, oldSize, edge, gateZ) {

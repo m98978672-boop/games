@@ -406,3 +406,7 @@ dialog { max-height: calc(100dvh - 24px); overflow: auto; }
 .overtake:disabled { opacity:.45; cursor:not-allowed; }
 
 .speed-reason { margin-top:2px; color:#f3d28b; font-size:11px; line-height:1.25; }
+
+.cruise-drive { width:100%; margin:0 0 5px; padding:7px; border:1px solid #8bc6b6; border-radius:7px; background:#276553; color:#f4fff9; font-weight:800; font-size:12px; cursor:pointer; }
+.cruise-drive:disabled { opacity:.45; cursor:not-allowed; }
+.cruise-drive[hidden] { display:none; }

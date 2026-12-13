@@ -4,6 +4,9 @@ import { CITIES, CITY_COUNT, neighbour, nextLocation, routeDirection, routeBiome
 import { CITY_SIZE, ROAD } from '../src/city.js';
 import { buildCountryside } from '../src/countryside.js';
 import { HighwayTraffic } from '../src/traffic.js';
+import { ROAD_TYPES } from '../src/road-rules.js';
+import { sectionSpeed } from '../src/motion.js';
+import { highwayCruiseTarget } from '../src/autotravel.js';
 function rng(seed) { let s = seed; return { next() { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; } }; }
 assert.deepEqual(savedLocation({ city: 3 }), { type: 'city', id: 3 });
 assert.deepEqual(savedLocation({ city: 3, location: { type: 'route', edge: 4 } }), { type: 'route', edge: 4 });
@@ -76,7 +79,26 @@ for (let edge = 0; edge < CITY_COUNT; edge++) {
     const x = -road.size / 2 + road.size / 5 * (i + 0.5);
     assert.equal(routeBiomeAt(edge, x, road.size), zones[i]);
     assert.equal(road.biomeAt(x), zones[i]);
-    assert.equal(road.roadTypeAt(x, road.roadZ[5]), zones[i] === 'river' ? 'bridge' : 'highway');
+    assert.equal(road.roadTypeAt(x, road.roadZ[5]), zones[i] === 'river' ? 'highwayBridge' : 'highway');
+  }
+  // Фактические типы покрытия не должны менять скорость на свободной
+  // магистрали, в том числе при переходе с шоссе на мост и обратно.
+  for (const direction of [-1, 1]) {
+    const z = road.network.gateZ + direction * 1.7;
+    let x = -direction * (road.size / 2 - 5.5), speed = 0, crossedBridge = false;
+    const goal = highwayCruiseTarget(road, { x, z }, { gate: true, direction }, direction);
+    const sections = new Set();
+    for (let n = 0; n < 10000 && Math.abs(goal - x) > .001; n++) {
+      const type = road.roadTypeAt(x, z), limit = ROAD_TYPES[type].limit;
+      if (type === 'highwayBridge') crossedBridge = true;
+      const remaining = Math.abs(goal - x);
+      speed = sectionSpeed(speed, limit, remaining, .04);
+      if (Math.abs(x) < road.size / 2 - 130) assert.ok(Math.abs(speed - 25) < 1e-8, `трасса ${edge}, направление ${direction}, ${type}: ${speed}`);
+      x += direction * speed * .04;
+      sections.add(routeSectionAt(edge, x, road.size, ROAD).index);
+    }
+    assert.equal(sections.size, 45);
+    assert.ok(crossedBridge);
   }
   const traffic = new HighwayTraffic(road, new THREE.Group(), rng(edge));
   traffic.getPlayer = () => ({ x: 0, z: road.roadZ[5] });

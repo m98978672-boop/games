@@ -3,7 +3,8 @@ export const ROAD_TYPES = {
   street: { name: 'Городская дорога', limit: 60 / 3.6, fuelFactor: 1 },
   highway: { name: 'Шоссе', limit: 90 / 3.6, fuelFactor: 0.85 },
   gravel: { name: 'Грунтовая дорога', limit: 40 / 3.6, fuelFactor: 1.4 },
-  bridge: { name: 'Мост', limit: 60 / 3.6, fuelFactor: 1.1 },
+  bridge: { name: 'Городской мост', limit: 60 / 3.6, fuelFactor: 1.1 },
+  highwayBridge: { name: 'Мост на трассе', limit: 90 / 3.6, fuelFactor: 1.1 },
 };
 export function segmentType(axis, row, segment) {
   if (axis !== 'horizontal') return 'street';
