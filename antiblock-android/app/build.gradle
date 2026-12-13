@@ -19,15 +19,15 @@ def appVersionCode = Integer.parseInt((project.findProperty('versionCode') ?: '1
  */
 abstract class StageAssets extends DefaultTask {
 
-    @get:InputDirectory
-    @get:PathSensitive(PathSensitivity.RELATIVE)
+    @InputDirectory
+    @PathSensitive(PathSensitivity.RELATIVE)
     abstract DirectoryProperty getAntiblockDir()
 
-    @get:InputDirectory
-    @get:PathSensitive(PathSensitivity.RELATIVE)
+    @InputDirectory
+    @PathSensitive(PathSensitivity.RELATIVE)
     abstract DirectoryProperty getSharedDir()
 
-    @get:OutputDirectory
+    @OutputDirectory
     abstract DirectoryProperty getOutputDir()
 
     @TaskAction
