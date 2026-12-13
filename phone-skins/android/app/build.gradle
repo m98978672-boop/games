@@ -12,8 +12,8 @@ android {
         targetSdk 34
         // versionCode дублируется в теге релиза: phone-skins-v<versionName>-<versionCode>.
         // Приложение сравнивает его с последним релизом на GitHub и предлагает обнову.
-        versionCode 1
-        versionName '1.0.0'
+        versionCode 2
+        versionName '1.0.1'
     }
 
     // Постоянный ключ проекта (release/phone-skins.keystore): без него
@@ -55,4 +55,6 @@ android {
 dependencies {
     // Нужен только FileProvider (установка скачанной обновы по ссылке из приложения).
     implementation 'androidx.core:core:1.13.1'
+    // WebViewAssetLoader: отдача ассетов APK как https-origin (нормальный путь в APK).
+    implementation 'androidx.webkit:webkit:1.10.0'
 }

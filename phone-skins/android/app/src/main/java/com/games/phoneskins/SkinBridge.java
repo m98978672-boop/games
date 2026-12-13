@@ -21,13 +21,13 @@ public class SkinBridge {
     /** Снимок рабочей папки перед установкой мода; возвращает id или "". */
     @JavascriptInterface
     public String snapshotDir() {
-        return SkinFiles.snapshotCurrent(ctx);
+        return SkinFiles.snapshotState(ctx);
     }
 
     /** Восстановить всю папку снимка в рабочую (код, текстуры, файлы). */
     @JavascriptInterface
     public boolean restoreDir(String id) {
-        return SkinFiles.restoreSnapshot(ctx, id);
+        return SkinFiles.restoreState(ctx, id);
     }
 
     /** Заводская внешность из эталона в APK — без сброса телефона. */

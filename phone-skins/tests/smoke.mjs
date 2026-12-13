@@ -181,10 +181,10 @@ ok(factoryHtml.includes('id="btn-factory"') && factoryHtml.includes('id="btn-upl
 // нативный слой: снимки папок, заводской откат, автообновление с GitHub
 const skinFiles = readFileSync(join(root, androidFiles[5]), 'utf8');
 for (const [needle, label] of [
-  ['snapshotCurrent', 'нативный снимок рабочей папки'],
-  ['restoreSnapshot', 'восстановление папки снимка целиком'],
+  ['snapshotState', 'нативный снимок состояния в файлы приложения'],
+  ['restoreState', 'восстановление снимка целиком'],
   ['factoryReset', 'заводская внешность из эталона APK'],
-  ['copyAssets', 'распаковка эталона factory/']
+  ['MAX_SNAPSHOTS', 'хранятся последние 10 снимков состояния']
 ]) ok(skinFiles.includes(needle), 'SkinFiles: ' + label);
 const updater = readFileSync(join(root, androidFiles[7]), 'utf8');
 for (const [needle, label] of [
@@ -195,6 +195,10 @@ for (const [needle, label] of [
 ]) ok(updater.includes(needle), 'UpdateChecker: ' + label);
 const bridge = readFileSync(join(root, androidFiles[6]), 'utf8');
 ok(bridge.includes('snapshotDir') && bridge.includes('factoryReset'), 'SkinBridge отдаёт веб-интерфейсу снимок и заводской откат');
+const mainAct = readFileSync(join(root, androidFiles[4]), 'utf8');
+ok(mainAct.includes('WebViewAssetLoader') && mainAct.includes('appassets.androidplatform.net'), 'MainActivity отдаёт ассеты через WebViewAssetLoader (без ручной распаковки)');
+ok(!mainAct.includes('ensureBootCopy'), 'MainActivity не распаковывает файлы вручную (рабочая папка не нужна)');
+ok(readFileSync(join(root, androidFiles[2]), 'utf8').includes('androidx.webkit'), 'в gradle подключён androidx.webkit');
 ok(js.includes('window.AndroidSkin') && js.includes('resetToFactory'), 'web app.js ходит в нативный мост при наличии APK');
 ok(js.includes('fetchModByLink'), 'web умеет качать мод по ссылке');
 ok(html.includes('id="btn-fetch-mod"') && html.includes('id="btn-factory"'), 'в разметке есть «мод по ссылке» и «к заводской»');

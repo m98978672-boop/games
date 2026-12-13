@@ -1,45 +1,44 @@
 package com.games.phoneskins;
 
 import android.content.Context;
-import android.content.res.AssetManager;
 
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
-import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.Comparator;
 
 /**
- * Файловый слой внешности телефона.
+ * Файловое хранилище состояния внешности (НЕ кода телефона).
+ *
+ * Сам телефон (index.html/style.css/app.js, картинки и текстуры)
+ * живёт внутри APK как assets/factory/ и отдаётся WebView нативно
+ * через WebViewAssetLoader (см. MainActivity) — моды его никогда
+ * не меняют и не могут изменить: мод — это JSON-тема в состоянии веба.
+ * Поэтому «откат к заводской» буквален: заводские код и текстуры —
+ * это всегда файлы из APK, а откатить нужно только состояние.
  *
  * Раскладка в filesDir приложения:
- *   skin/current/        — рабочая копия телефона (её грузит WebView):
- *                          index.html/style.css/app.js + файлы модов.
- *   skin/snapshots/<id>/ — ПОЛНЫЕ копии current/ на момент снимка
- *                          (код, текстуры, картинки — всё как было),
- *                          внутри лежит ещё и _state.json (тема/снимки веба).
- *   skin/state.json      — зеркало состояния веб-интерфейса.
- *   skin/packs.json      — пак модов, скачанный с GitHub при входе.
- *
- * Эталон factory/ внутри APK (assets/factory) модами НИКОГДА не трогается:
- * откат «к заводской» = переписать current/ из эталона байт-в-байт.
- * Сброс телефона не нужен и не используется.
+ *   skin/state.json          — зеркало состояния веб-интерфейса
+ *                              (тема, свои моды, список снимков).
+ *   skin/packs.json          — пак модов, скачанный с GitHub при входе.
+ *   skin/snapshots/<id>/     — снимки состояния на момент установки мода:
+ *                              state.json (+ packs.json, если был).
+ *                              Восстановление снимка = вернуть эти файлы
+ *                              и перегрузить интерфейс с темой снимка.
  */
 final class SkinFiles {
+
+    private static final int MAX_SNAPSHOTS = 10;
 
     private SkinFiles() {
     }
 
     static File skinRoot(Context c) {
         File d = new File(c.getFilesDir(), "skin");
-        d.mkdirs();
-        return d;
-    }
-
-    static File currentDir(Context c) {
-        File d = new File(skinRoot(c), "current");
         d.mkdirs();
         return d;
     }
@@ -58,49 +57,29 @@ final class SkinFiles {
         return new File(skinRoot(c), "packs.json");
     }
 
-    private static File bootVersionFile(Context c) {
-        return new File(skinRoot(c), "boot-version.txt");
-    }
-
-    /**
-     * Первый запуск / обновление приложения: рабочая папка собирается
-     * из эталона в APK. При обнове приложения код и текстуры обновляются,
-     * а снимки, паки и состояние темы (state.json) сохраняются.
-     */
-    static void ensureBootCopy(Context c) {
-        try {
-            File cur = currentDir(c);
-            int stored = parseInt(readText(bootVersionFile(c)), 0);
-            boolean need = stored != BuildConfig.VERSION_CODE
-                    || !new File(cur, "index.html").exists();
-            if (need) {
-                copyAssets(c, "factory", cur);
-                writeText(bootVersionFile(c), String.valueOf(BuildConfig.VERSION_CODE));
-            }
-        } catch (Exception ignored) {
-            // Не удалось распаковать эталон — WebView покажет пустую страницу,
-            // следующий запуск повторит попытку.
-        }
-    }
-
-    /** Полная копия рабочей папки перед установкой мода. Возвращает id снимка. */
-    static String snapshotCurrent(Context c) {
+    /** Снимок состояния перед установкой мода; возвращает id или "". */
+    static String snapshotState(Context c) {
         try {
             String id = "snap-" + System.currentTimeMillis();
             File dest = new File(snapshotsDir(c), id);
-            copyDir(currentDir(c), dest);
+            dest.mkdirs();
             File st = stateFile(c);
             if (st.exists()) {
-                copyFile(st, new File(dest, "_state.json"));
+                copyFile(st, new File(dest, "state.json"));
             }
+            File pk = packsFile(c);
+            if (pk.exists()) {
+                copyFile(pk, new File(dest, "packs.json"));
+            }
+            pruneSnapshots(c);
             return id;
         } catch (Exception e) {
             return "";
         }
     }
 
-    /** Буквальный откат: вся папка снимка возвращается в current/ как была. */
-    static boolean restoreSnapshot(Context c, String id) {
+    /** Восстановить состояние из снимка целиком (файлы состояния назад). */
+    static boolean restoreState(Context c, String id) {
         try {
             if (id == null || id.contains("..") || id.contains("/") || id.contains("\\")) {
                 return false;
@@ -109,13 +88,13 @@ final class SkinFiles {
             if (!src.isDirectory()) {
                 return false;
             }
-            File cur = currentDir(c);
-            deleteRecursively(cur);
-            cur.mkdirs();
-            copyDir(src, cur);
-            File st = new File(src, "_state.json");
+            File st = new File(src, "state.json");
             if (st.exists()) {
                 copyFile(st, stateFile(c));
+            }
+            File pk = new File(src, "packs.json");
+            if (pk.exists()) {
+                copyFile(pk, packsFile(c));
             }
             return true;
         } catch (Exception e) {
@@ -123,16 +102,36 @@ final class SkinFiles {
         }
     }
 
-    /** Заводская внешность: current/ целиком переписывается из эталона в APK. */
+    /**
+     * Заводская внешность: состояние темы сбрасывается к исходному
+     * (веб-интерфейс после этого стартует с заводской темой, а код
+     * и текстуры берутся из неизменяемых ассетов APK). Снимки
+     * сохраняются — откат на прошлый мод остаётся возможным.
+     * Сброс телефона не используется.
+     */
     static boolean factoryReset(Context c) {
         try {
-            File cur = currentDir(c);
-            deleteRecursively(cur);
-            cur.mkdirs();
-            copyAssets(c, "factory", cur);
+            stateFile(c).delete();
+            packsFile(c).delete();
             return true;
         } catch (Exception e) {
             return false;
+        }
+    }
+
+    private static void pruneSnapshots(Context c) {
+        File[] dirs = snapshotsDir(c).listFiles();
+        if (dirs == null || dirs.length <= MAX_SNAPSHOTS) {
+            return;
+        }
+        Arrays.sort(dirs, new Comparator<File>() {
+            @Override
+            public int compare(File a, File b) {
+                return a.getName().compareTo(b.getName());
+            }
+        });
+        for (int i = 0; i < dirs.length - MAX_SNAPSHOTS; i++) {
+            deleteRecursively(dirs[i]);
         }
     }
 
@@ -158,54 +157,14 @@ final class SkinFiles {
         }
     }
 
-    private static int parseInt(String s, int dflt) {
-        try {
-            return Integer.parseInt(s.trim());
-        } catch (Exception e) {
-            return dflt;
-        }
-    }
-
-    private static void copyAssets(Context c, String assetPath, File dest) throws IOException {
-        AssetManager am = c.getAssets();
-        String[] entries = am.list(assetPath);
-        dest.mkdirs();
-        if (entries != null && entries.length > 0) {
-            for (String e : entries) {
-                copyAssets(c, assetPath + "/" + e, new File(dest, e));
-            }
-        } else {
-            try (InputStream in = am.open(assetPath);
-                 FileOutputStream o = new FileOutputStream(dest)) {
-                copy(in, o);
-            }
-        }
-    }
-
-    private static void copyDir(File src, File dest) throws IOException {
-        dest.mkdirs();
-        File[] files = src.listFiles();
-        if (files == null) {
-            return;
-        }
-        for (File f : files) {
-            File d = new File(dest, f.getName());
-            if (f.isDirectory()) {
-                copyDir(f, d);
-            } else {
-                copyFile(f, d);
-            }
-        }
-    }
-
-    private static void copyFile(File src, File dest) throws IOException {
+    private static void copyFile(File src, File dest) throws java.io.IOException {
         try (InputStream in = new FileInputStream(src);
              FileOutputStream o = new FileOutputStream(dest)) {
             copy(in, o);
         }
     }
 
-    private static void copy(InputStream in, OutputStream out) throws IOException {
+    private static void copy(InputStream in, OutputStream out) throws java.io.IOException {
         byte[] buf = new byte[8192];
         int n;
         while ((n = in.read(buf)) != -1) {
