@@ -16,10 +16,10 @@
    ============================================================ */
 
 import * as THREE from '../vendor/three.module.js';
-import { buildBuilding, buildTree, buildLamp, buildTrafficLight, setTrafficLight, mat } from './models.js?v=world-map-3';
-import { terrainBoundary, urbanCell } from './world.js?v=world-map-3';
-import { STOP_LINE_OFFSET } from './signals.js?v=world-map-3';
-import { segmentType, roadTypeAt } from './road-rules.js?v=world-map-3';
+import { buildBuilding, buildTree, buildLamp, buildTrafficLight, setTrafficLight, mat } from './models.js?v=auto-drive-1';
+import { terrainBoundary, urbanCell } from './world.js?v=auto-drive-1';
+import { STOP_LINE_OFFSET } from './signals.js?v=auto-drive-1';
+import { segmentType, roadTypeAt } from './road-rules.js?v=auto-drive-1';
 
 export const BLOCKS = 11;        // кварталов по каждой оси
 export const BLOCK = 14;        // размер квартала
